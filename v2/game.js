@@ -1,6 +1,6 @@
 // 游戏系统（照设计稿）：手机（接单 / 钱包 / 打卡 / 美食 / 委托 / 背包 / 地图）、钱包收支、体力、小店、景点印章、每日委托
 // 价格、奖励都是游戏内示意数值，可调
-import {nearDoorOf} from './places.js?v=540';   // 打卡：站在景点大门口也算到了（G8）
+import {nearDoorOf} from './places.js?v=539';   // 打卡：站在景点大门口也算到了（G8）
 export function makeGame(ctx, api) {
   const {ground} = ctx;
   const ride = api.ride, guide = api.guide;
