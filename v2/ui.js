@@ -1,6 +1,6 @@
-import {ENTRANCES} from './entrances.js?v=538';
-import './mediaui.js?v=538';   // 影城选片 / KTV 点歌 / 歌词 / 播放控制条（xmUI.mediaPicker、karaoke、lyrics、playbar）
-import './metroui.js?v=538';   // 地铁界面（线路图、到站屏、闸机选站、报站条、跨海横幅、手机地铁 App：xmUI.metro）
+import {ENTRANCES} from './entrances.js?v=539';
+import './mediaui.js?v=539';   // 影城选片 / KTV 点歌 / 歌词 / 播放控制条（xmUI.mediaPicker、karaoke、lyrics、playbar）
+import './metroui.js?v=539';   // 地铁界面（线路图、到站屏、闸机选站、报站条、跨海横幅、手机地铁 App：xmUI.metro）
 // 界面公共层（UI设计会话）：样式在 ui.css。
 // 1) 右侧一列 HUD（小地图、钱包时间、体力、任务卡、接单卡）放进 #hudR，自动往下排，窗口矮了也不叠。
 // 2) 各模块的 <style> 是运行时才插进 <head> 的，会排在 ui.css 后面把它盖掉，所以模块加载完后把 ui.css 挪到最后。
