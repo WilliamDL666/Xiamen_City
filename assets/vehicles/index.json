@@ -1,0 +1,38 @@
+{
+ "note": "Kenney Car Kit 3.1（kenney.nl，CC0），见 Kenney_License.txt",
+ "files": {
+  "taxi": {
+   "file": "taxi.glb"
+  },
+  "sedan": {
+   "file": "sedan.glb"
+  },
+  "suv": {
+   "file": "suv.glb"
+  },
+  "suv-luxury": {
+   "file": "suv-luxury.glb"
+  },
+  "van": {
+   "file": "van.glb"
+  },
+  "delivery": {
+   "file": "delivery.glb"
+  },
+  "sedan-sports": {
+   "file": "sedan-sports.glb"
+  },
+  "race": {
+   "file": "race.glb"
+  },
+  "hatchback-sports": {
+   "file": "hatchback-sports.glb"
+  },
+  "police": {
+   "file": "police.glb"
+  },
+  "ambulance": {
+   "file": "ambulance.glb"
+  }
+ }
+}

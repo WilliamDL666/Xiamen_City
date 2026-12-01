@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>厦门 · 1:1 玩具城市</title>
+<style>
+:root{--ink:#f4efe6;--dim:rgba(244,239,230,.65);--glass:rgba(10,16,28,.5);--line:rgba(255,255,255,.16)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#9fb7cc;color:var(--ink);font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;user-select:none;touch-action:none}
+#app canvas{display:block}
+.panel{background:var(--glass);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(8px)}
+#brand{position:fixed;left:16px;top:14px;padding:8px 14px;font-size:13px;z-index:5}
+#brand b{font-size:17px;margin-right:8px}
+#where{position:fixed;left:16px;top:58px;padding:6px 12px;font-size:12px;color:var(--dim);z-index:5}
+#bar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:4px;padding:5px;z-index:5;max-width:calc(100vw - 32px);overflow-x:auto}
+#bar button{font:inherit;font-size:13px;color:var(--ink);background:transparent;border:0;padding:8px 12px;border-radius:8px;cursor:pointer;white-space:nowrap}
+#bar button.on{background:rgba(255,255,255,.2)}
+#bar kbd{font-size:10px;opacity:.55;margin-left:4px;font-family:inherit}
+#help{position:fixed;left:16px;bottom:16px;padding:10px 14px;font-size:12px;line-height:1.8;color:var(--dim);z-index:5}
+#load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;background:#0b1220;z-index:20;font-size:15px;transition:opacity .6s}
+#load .p{width:260px;height:4px;background:rgba(255,255,255,.15);border-radius:2px;overflow:hidden}
+#load .p i{display:block;height:100%;width:0;background:#ffb35c;transition:width .2s}
+#toast{position:fixed;left:50%;top:16%;transform:translateX(-50%);text-align:center;z-index:6;pointer-events:none;opacity:0;transition:opacity .8s}
+#toast .a{font-size:clamp(30px,5vw,54px);font-weight:900;text-shadow:0 4px 30px rgba(0,0,0,.55)}
+#toast .b{font-size:13px;letter-spacing:.2em;opacity:.85;margin-top:4px;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+#credit{position:fixed;right:10px;bottom:6px;font-size:10px;color:rgba(255,255,255,.7);z-index:5;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+#speed{position:fixed;right:22px;bottom:74px;z-index:5;display:none;text-align:right;text-shadow:0 2px 12px rgba(0,0,0,.55)}
+#speed .v{font-size:52px;font-weight:800;font-variant-numeric:tabular-nums}
+#speed .u{font-size:13px;margin-left:6px;opacity:.8}
+#cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.8);z-index:5;display:none}
+
+@media (max-width:700px){#help{display:none}#brand{display:none}}
+</style>
+<link rel="stylesheet" href="ui.css?v=537">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="app"></div>
+<div id="load"><div class="lw"><div class="tip"><i></i><span>小知识：鼓浪屿上不能开车，只能走路。</span></div><div class="p"><i></i><b>0%</b></div><div class="lt">正在搭建厦门……</div><div class="t"></div></div></div>
+<script>
+// 加载画面：轮播小知识、进度条上的百分比（main.js 只改进度条宽度和 .t 小字）
+(function () {
+  var T = ['鼓浪屿上不能开车，只能走路。', '沙茶面是厦门人的早餐，汤底用沙茶酱熬。', '中山路的骑楼，楼下是走廊，楼上住人，下雨不用打伞。', '世茂海峡大厦两座塔像两片船帆，高的那座 300 米。',
+    '厦门大学被叫作「中国最美大学」，校门对着演武大桥。', '轮渡从厦门轮渡码头到鼓浪屿，只要十几分钟。', '环岛路边上就是海，骑车吹海风最舒服。', '钟鼓索道翻过钟鼓山，从虎园路坐到南站。'];
+  var L = document.getElementById('load'), sp = L.querySelector('.tip span'), bar = L.querySelector('.p i'), pc = L.querySelector('.p b'), k = Math.floor(Math.random() * T.length), n = 0;
+  sp.textContent = '小知识：' + T[k];
+  var id = setInterval(function () {
+    if (!document.body.contains(L)) {clearInterval(id); return;}
+    var w = parseFloat(bar.style.width) || 0; pc.textContent = Math.round(w) + '%';
+    if (++n % 18 === 0) {k = (k + 1) % T.length; sp.textContent = '小知识：' + T[k];}
+  }, 250);
+})();
+</script>
+<div id="brand" class="panel"><b>厦门</b>1:1 样板区 · 中山路—鹭江道—演武大桥—厦大—鼓浪屿</div>
+<div id="where" class="panel">—</div>
+<div id="bar" class="panel">
+ <div class="grp">
+ <button data-m="fly" class="on"><img src="../assets/ui/icons/home.png" alt="">俯瞰<kbd>1</kbd></button>
+ <button data-m="walk"><img src="../assets/ui/icons/walk.png" alt="">步行<kbd>2</kbd></button>
+ <button data-m="drive"><img src="../assets/ui/icons/car.png" alt="">开车<kbd>3</kbd></button>
+ <button data-m="bike"><img src="../assets/ui/icons/scooter.png" alt="">骑车<kbd>4</kbd></button>
+ </div><span class="sep"></span><div class="grp">
+ <button data-gar="1"><img src="../assets/ui/icons/garage.png" alt="">车库<kbd>C</kbd></button>
+ <button data-qs="1"><img src="../assets/ui/icons/task.png" alt="">任务<kbd>J</kbd></button>
+ <button data-ph="1"><img src="../assets/ui/icons/phone.png" alt="">手机<kbd>Tab</kbd></button>
+ <button data-map="1"><img src="../assets/ui/icons/map.png" alt="">地图<kbd>M</kbd></button>
+ <button data-go="1"><img src="../assets/ui/icons/compass.png" alt="">导览<kbd>G</kbd></button>
+ </div><span class="sep"></span><div class="grp tod">
+ <button data-t="day"><img src="../assets/ui/icons/day.png" alt="">白天</button>
+ <button data-t="dusk"><img src="../assets/ui/icons/dusk.png" alt="">黄昏</button>
+ <button data-t="night"><img src="../assets/ui/icons/night.png" alt="">夜晚</button>
+ <button data-t="sand"><img src="../assets/ui/icons/stamp.png" alt="">沙盘<kbd>B</kbd></button>
+ <button id="snd" title="厦门站里的提示音、鸣笛、列车声"><img src="../assets/ui/icons/sound.png" alt="">声音</button>
+ </div>
+</div>
+<div id="help" class="panel">俯瞰：左键拖动平移 · 右键旋转 · 滚轮缩放<br>步行：点画面锁定鼠标或按住拖动转头 · WASD 走 · Shift 跑 · 空格跳 · F 互动<br>导览：G 打开景点列表 · T 下一个景点<br>开车：步行时按 3 叫车、4 骑电动车，走到车边按 F 上车 · 停稳按 F 下车 · V 切视角 · C 车库换车<br>任务：J 任务列表，左上角是正在追踪的任务 · 网约车：Tab 上线 · E 接单 · F 上下客<br>体力：体力条旁的 ∞ 是无限体力开关，点一下切换（开始界面「设置」里也能改）</div>
+<div id="toast"><div class="a"></div><div class="b"></div></div>
+<div id="cross"></div>
+<div id="speed"><i class="g"></i><span class="v">0</span><span class="u">km/h</span></div>
+<div id="credit">楼：3D-GloBFP (CC BY 4.0) · 地图：© OpenStreetMap contributors · 高程：AWS Terrain Tiles · 贴图：Poly Haven · 车模型：Kenney Car Kit (CC0)</div>
+<script type="module" src="main.js?v=537"></script>
+<script type="module" src="ui.js?v=537"></script>
+</body>
+</html>

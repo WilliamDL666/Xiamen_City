@@ -1,0 +1,335 @@
+{
+ "qilou_a3": {
+  "w": 12.0,
+  "d": 16.0,
+  "h": 19.0,
+  "bays": 3,
+  "bay": 4.0,
+  "fascia": [
+   4.4,
+   5.2
+  ],
+  "arcade": 4.0,
+  "style": "A",
+  "floors": 3,
+  "top": 16.0
+ },
+ "qilou_a4": {
+  "w": 16.0,
+  "d": 16.0,
+  "h": 22.6,
+  "bays": 4,
+  "bay": 4.0,
+  "fascia": [
+   4.4,
+   5.2
+  ],
+  "arcade": 4.0,
+  "style": "A",
+  "floors": 4,
+  "top": 19.6
+ },
+ "qilou_a2": {
+  "w": 8.0,
+  "d": 16.0,
+  "h": 22.6,
+  "bays": 2,
+  "bay": 4.0,
+  "fascia": [
+   4.4,
+   5.2
+  ],
+  "arcade": 4.0,
+  "style": "A",
+  "floors": 4,
+  "top": 19.6
+ },
+ "qilou_b3": {
+  "w": 12.0,
+  "d": 16.0,
+  "h": 22.6,
+  "bays": 3,
+  "bay": 4.0,
+  "fascia": [
+   4.4,
+   5.2
+  ],
+  "arcade": 4.0,
+  "style": "B",
+  "floors": 4,
+  "top": 19.6
+ },
+ "qilou_b2": {
+  "w": 8.0,
+  "d": 16.0,
+  "h": 19.0,
+  "bays": 2,
+  "bay": 4.0,
+  "fascia": [
+   4.4,
+   5.2
+  ],
+  "arcade": 4.0,
+  "style": "B",
+  "floors": 3,
+  "top": 16.0
+ },
+ "qilou_b4": {
+  "w": 16.0,
+  "d": 16.0,
+  "h": 19.0,
+  "bays": 4,
+  "bay": 4.0,
+  "fascia": [
+   4.4,
+   5.2
+  ],
+  "arcade": 4.0,
+  "style": "B",
+  "floors": 3,
+  "top": 16.0
+ },
+ "qilou_c3": {
+  "w": 12.0,
+  "d": 16.0,
+  "h": 26.2,
+  "bays": 3,
+  "bay": 4.0,
+  "fascia": [
+   4.4,
+   5.2
+  ],
+  "arcade": 4.0,
+  "style": "C",
+  "floors": 5,
+  "top": 23.2
+ },
+ "qilou_c2": {
+  "w": 8.0,
+  "d": 16.0,
+  "h": 22.6,
+  "bays": 2,
+  "bay": 4.0,
+  "fascia": [
+   4.4,
+   5.2
+  ],
+  "arcade": 4.0,
+  "style": "C",
+  "floors": 4,
+  "top": 19.6
+ },
+ "qilou_d3": {
+  "w": 12.0,
+  "d": 16.0,
+  "h": 19.0,
+  "bays": 3,
+  "bay": 4.0,
+  "fascia": [
+   4.4,
+   5.2
+  ],
+  "arcade": 4.0,
+  "style": "D",
+  "floors": 3,
+  "top": 16.0
+ },
+ "qilou_d2": {
+  "w": 8.0,
+  "d": 16.0,
+  "h": 19.0,
+  "bays": 2,
+  "bay": 4.0,
+  "fascia": [
+   4.4,
+   5.2
+  ],
+  "arcade": 4.0,
+  "style": "D",
+  "floors": 3,
+  "top": 16.0
+ },
+ "qilou_e3": {
+  "w": 12.0,
+  "d": 16.0,
+  "h": 22.6,
+  "bays": 3,
+  "bay": 4.0,
+  "fascia": [
+   4.4,
+   5.2
+  ],
+  "arcade": 4.0,
+  "style": "E",
+  "floors": 4,
+  "top": 19.6
+ },
+ "qilou_e2": {
+  "w": 8.0,
+  "d": 16.0,
+  "h": 26.2,
+  "bays": 2,
+  "bay": 4.0,
+  "fascia": [
+   4.4,
+   5.2
+  ],
+  "arcade": 4.0,
+  "style": "E",
+  "floors": 5,
+  "top": 23.2
+ },
+ "qilou_f3": {
+  "w": 12.0,
+  "d": 16.0,
+  "h": 22.6,
+  "bays": 3,
+  "bay": 4.0,
+  "fascia": [
+   4.4,
+   5.2
+  ],
+  "arcade": 4.0,
+  "style": "C",
+  "floors": 4,
+  "top": 19.6
+ },
+ "qilou_f4": {
+  "w": 16.0,
+  "d": 16.0,
+  "h": 22.6,
+  "bays": 4,
+  "bay": 4.0,
+  "fascia": [
+   4.4,
+   5.2
+  ],
+  "arcade": 4.0,
+  "style": "A",
+  "floors": 4,
+  "top": 19.6
+ },
+ "qilou_g3": {
+  "w": 12.0,
+  "d": 16.0,
+  "h": 22.6,
+  "bays": 3,
+  "bay": 4.0,
+  "fascia": [
+   4.4,
+   5.2
+  ],
+  "arcade": 4.0,
+  "style": "B",
+  "floors": 4,
+  "top": 19.6
+ },
+ "qilou_kr2": {
+  "w": 14.0,
+  "d": 16.0,
+  "h": 28.6,
+  "bays": 2,
+  "bay": 4.0,
+  "fascia": [
+   4.4,
+   5.2
+  ],
+  "arcade": 4.0,
+  "style": "B",
+  "floors": 4,
+  "top": 19.6,
+  "corner": "R",
+  "cr": 6.0,
+  "x0": 0
+ },
+ "qilou_kl2": {
+  "w": 14.0,
+  "d": 16.0,
+  "h": 28.6,
+  "bays": 2,
+  "bay": 4.0,
+  "fascia": [
+   4.4,
+   5.2
+  ],
+  "arcade": 4.0,
+  "style": "B",
+  "floors": 4,
+  "top": 19.6,
+  "corner": "L",
+  "cr": 6.0,
+  "x0": 6.0
+ },
+ "qilou_kr3": {
+  "w": 18.0,
+  "d": 16.0,
+  "h": 22.6,
+  "bays": 3,
+  "bay": 4.0,
+  "fascia": [
+   4.4,
+   5.2
+  ],
+  "arcade": 4.0,
+  "style": "C",
+  "floors": 4,
+  "top": 19.6,
+  "corner": "R",
+  "cr": 6.0,
+  "x0": 0
+ },
+ "qilou_kl3": {
+  "w": 18.0,
+  "d": 16.0,
+  "h": 22.6,
+  "bays": 3,
+  "bay": 4.0,
+  "fascia": [
+   4.4,
+   5.2
+  ],
+  "arcade": 4.0,
+  "style": "C",
+  "floors": 4,
+  "top": 19.6,
+  "corner": "L",
+  "cr": 6.0,
+  "x0": 6.0
+ },
+ "qilou_kr1": {
+  "w": 10.0,
+  "d": 16.0,
+  "h": 19.0,
+  "bays": 1,
+  "bay": 4.0,
+  "fascia": [
+   4.4,
+   5.2
+  ],
+  "arcade": 4.0,
+  "style": "A",
+  "floors": 3,
+  "top": 16.0,
+  "corner": "R",
+  "cr": 6.0,
+  "x0": 0
+ },
+ "qilou_kl1": {
+  "w": 10.0,
+  "d": 16.0,
+  "h": 19.0,
+  "bays": 1,
+  "bay": 4.0,
+  "fascia": [
+   4.4,
+   5.2
+  ],
+  "arcade": 4.0,
+  "style": "A",
+  "floors": 3,
+  "top": 16.0,
+  "corner": "L",
+  "cr": 6.0,
+  "x0": 6.0
+ }
+}

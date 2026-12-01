@@ -1,0 +1,154 @@
+// ---------- 街上车流：汽车第二批模型（生图建模，2026-11-30）----------
+// assets/cars/<key>.glb（近处，3k–6k 面）+ <key>_lo.glb（远处，1k–2k 面）→ 每款每档合成一个几何体（顶点色 + aLit 车灯标记），一个 InstancedMesh
+//   所有车共用一个材质：顶点色 + 夜里车灯 / 尾灯 / 路牌屏自己亮（aLit，跟着昼夜调），所以每款每档只有 1 次绘制；公交 / BRT 的车窗另一个半透明网格（看得见里面的座椅）
+// street.js 里车怎么走（车道、跟车、换道）不变，只是：spawn 时用 pick(车道) 挑车型、画车时 put(car)、每帧最后 flush()
+// 另外自己管：BRT 快速公交（只跑 data/brt.json 的 BRT 高架专用道，双向靠右）、共享单车（停在公交站旁、地铁口，镜头附近才摆）
+// 观光电瓶车只在环岛路、厦大一带的车道上出现（离开那一带就收掉）
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+
+export function makeStreetCars(ctx, {ST, ground}) {
+  const {THREE, GL, scene} = ctx;
+  const VER = '?v=4';
+  // 车型：w = 车道上出现的权重；len = 车长（跟车、碰撞用）；hiOnly：只有一档；hiFile：近处那档另用一个文件（出租车：第一批玩家车 1.25 万面带内饰，街上用减面的 car_taxi_st 4k / car_taxi_lo 1.5k，tools/v2/bld/cars/taxi_lo.py）
+  const K = {
+    car_ev_ride: {w: 20, len: 4.4}, car_hatch: {w: 13, len: 4.0}, car_mpv: {w: 8, len: 5.1}, car_taxi: {w: 12, len: 4.5, hiFile: 'car_taxi_st'},
+    truck_light: {w: 6, len: 5.0}, bus_city: {w: 5, len: 12, glass: true}, ebike_city: {w: 12, len: 1.65}, trike_express: {w: 5, len: 3.1},
+    cart_sightseeing: {w: 0, len: 5.0}, bus_brt: {w: 0, len: 18, glass: true, n: 14}, bike_share: {w: 0, len: 1.72, n: 260},
+    // 汽车第三批（二）特种车：数量少一点；救护车、消防车警灯红蓝交替闪（材质 c_siren_r / c_siren_b → aLit 2 / 3）
+    car_ambulance: {w: 1.2, len: 5.5, n: 8}, truck_fire: {w: .8, len: 9.0, n: 6}, truck_sanitation: {w: 1.2, len: 6.0, n: 8}, truck_sprinkler: {w: .8, len: 8.0, n: 6},
+    truck_mixer: {w: 1.2, len: 9.0, n: 8}, truck_box: {w: 2.2, len: 7.0, n: 12}, bus_tour: {w: 1.5, len: 12, n: 8}, bus_school: {w: 1.0, len: 9.0, n: 6},
+  };
+  const NEAR = 60;                                   // 近处 / 远处分界（米）；生图建模 2026-11-30 降面数：90 → 60（近处那档投影，远处不投影）
+  const uLit = {value: .25}, uSirR = {value: 0}, uSirB = {value: 0};
+  const mat = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .55, metalness: 0}); mat.userData.noToy = true;
+  mat.onBeforeCompile = s => {s.uniforms.uLit = uLit; s.uniforms.uSirR = uSirR; s.uniforms.uSirB = uSirB;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aLit;\nvarying float vLit;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = aLit;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLit;\nuniform float uLit, uSirR, uSirB;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * (vLit < 1.5 ? vLit * uLit : vLit < 2.5 ? uSirR : uSirB);');};   // aLit：1 车灯、2 红警灯、3 蓝警灯
+  mat.customProgramCacheKey = () => 'streetcars';
+  const glassMat = new THREE.MeshStandardMaterial({color: '#3a4a56', roughness: .12, metalness: .1, transparent: true, opacity: .5, depthWrite: false}); glassMat.userData.noToy = true;
+  let night = 0; (ctx.onTod = ctx.onTod || []).push(t => {night = t.night || 0; uLit.value = .2 + night * 3.4;});
+
+  // glb → {g: 不透明（顶点色 + aLit）, glass: 半透明车窗（只有 glass: true 的车型单独拿出来）}
+  function bake(sc, keepGlass) {
+    sc.updateMatrixWorld(true);
+    const opq = [], gls = [];
+    sc.traverse(o => {
+      if (!o.isMesh) return;
+      for (let p = o; p; p = p.parent) if (/^(interior|steer|eye)/.test(p.name)) return;     // 第一批的车：内饰、方向盘不要
+      const m = o.material, glass = !!m.userData.glass;
+      let g = o.geometry.clone().applyMatrix4(o.matrixWorld);
+      for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+      if (g.index) g = g.toNonIndexed();
+      if (glass && keepGlass) {gls.push(g); return;}
+      const n = g.attributes.position.count, ca = new Float32Array(n * 3), la = new Float32Array(n);
+      const c = glass ? new THREE.Color('#2c3944') : m.color, l = m.name === 'c_siren_r' ? 2 : m.name === 'c_siren_b' ? 3 : m.userData.lit ? 1 : 0;
+      for (let i = 0; i < n; i++) {ca[i * 3] = c.r; ca[i * 3 + 1] = c.g; ca[i * 3 + 2] = c.b; la[i] = l;}
+      g.setAttribute('color', new THREE.BufferAttribute(ca, 3)); g.setAttribute('aLit', new THREE.BufferAttribute(la, 1));
+      opq.push(g);
+    });
+    return {g: opq.length ? mergeGeometries(opq) : null, glass: gls.length ? mergeGeometries(gls) : null};
+  }
+  const T = {};                                     // key → {hi, lo, ghi, glo（InstancedMesh）, c: 本帧计数}
+  const inst = (geo, m, n) => {const im = new THREE.InstancedMesh(geo, m, n); im.count = 0; im.visible = false; im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true; if (m === glassMat) {im.castShadow = false; im.renderOrder = 2;} scene.add(im); return im;};
+  const load = async key => {
+    const k = K[key], n = k.n || 40;
+    const hi = bake((await GL.loadAsync(`../assets/cars/${k.hiFile || key}.glb${VER}`)).scene, k.glass);
+    const lo = k.hiOnly ? hi : bake((await GL.loadAsync(`../assets/cars/${key}_lo.glb${VER}`)).scene, false);
+    T[key] = {hi: inst(hi.g, mat, n), lo: k.hiOnly ? null : inst(lo.g, mat, n), ghi: hi.glass ? inst(hi.glass, glassMat, n) : null, c: [0, 0], n, geoLo: lo.g, geoHi: hi.g};
+    if (T[key].lo) T[key].lo.castShadow = false;                 // 性能：远处那档不投影子（90 米外看不出来，省阴影那一遍的绘制）
+    if (key === 'bike_share') T[key].hi.castShadow = false;
+  };
+  const api = {ok: false, K, CLEN: {}};
+  for (const [k, v] of Object.entries(K)) api.CLEN[k] = v.len;
+  const ready = Promise.all(Object.keys(K).map(k => load(k).catch(e => console.warn('街车模型没读到', k, e)))).then(() => {api.ok = Object.keys(T).length > 0; initBikes();});
+  api.ready = ready;
+
+  // ---------- 车道车流：挑车型 ----------
+  // 观光车：环岛路、厦大一带（这些地名点 400 米内的车道）；地名点优先用游戏里的 spots，找不到就用经纬度换算的几个点
+  const ZONE = [];
+  {const LAT0 = 24.443, LON0 = 118.09, KX = Math.cos(LAT0 * Math.PI / 180) * 111320, KY = 110574, P = (lon, lat) => [(lon - LON0) * KX, -(lat - LAT0) * KY];
+    for (const [lon, lat] of [[118.0975, 24.4365], [118.1058, 24.4335], [118.1155, 24.4318], [118.1265, 24.4313], [118.1405, 24.4352], [118.1525, 24.4385], [118.1655, 24.4425], [118.1785, 24.4495]]) ZONE.push(P(lon, lat));
+    for (const s of ctx.spots || []) if (/厦门大学|厦大|胡里山|曾厝垵|环岛路|白城|黄厝|椰风寨|书法广场|演武/.test((s.name || '') + (s.sub || ''))) ZONE.push([s.x, s.z]);}
+  const zoneCache = new Map();
+  api.inZone = l => {if (zoneCache.has(l)) return zoneCache.get(l); const p = l.p[l.p.length >> 1]; const z = ZONE.some(([x, zz]) => Math.hypot(p[0] - x, p[1] - zz) < 400); zoneCache.set(l, z); return z;};
+  const WSUM = Object.values(K).reduce((a, k) => a + k.w, 0);
+  api.pick = l => {
+    if (api.inZone(l) && Math.random() < .15 && T.cart_sightseeing) return 'cart_sightseeing';
+    let r = Math.random() * WSUM;
+    for (const [k, v] of Object.entries(K)) {if ((r -= v.w) < 0) return T[k] ? k : null;}
+    return null;
+  };
+  api.keep = (c, nl) => c.t !== 'cart_sightseeing' || api.inZone(nl);          // 观光车开出那一带就收掉
+  api.has = t => !!T[t];
+
+  // ---------- 画 ----------
+  const mm = new THREE.Matrix4(), q4 = new THREE.Quaternion(), e3 = new THREE.Euler(0, 0, 0, 'YXZ'), one = new THREE.Vector3(1, 1, 1), pv = new THREE.Vector3();
+  function put(key, x, y, z, yaw, pitch = 0) {
+    const t = T[key]; if (!t) return;
+    const cam = ctx.camera.position, near = !t.lo || Math.hypot(x - cam.x, z - cam.z) < NEAR;
+    const im = near ? t.hi : t.lo, k = near ? 0 : 1; if (t.c[k] >= t.n) return;
+    mm.compose(pv.set(x, y, z), q4.setFromEuler(e3.set(-pitch, yaw, 0)), one);
+    im.setMatrixAt(t.c[k], mm); if (near && t.ghi) t.ghi.setMatrixAt(t.c[k], mm); t.c[k]++;
+  }
+  api.put = (c, x, y, z) => put(c.t, x, y, z, c.yaw);
+  api.begin = () => {for (const t of Object.values(T)) t.c[0] = t.c[1] = 0;};
+  api.flush = (dt, f) => {
+    brtUpdate(dt, f); bikesUpdate(f);
+    {const ph = Math.floor(performance.now() / 160) % 4, on = .5 + night * 3; uSirR.value = ph < 2 ? on : .08; uSirB.value = ph < 2 ? .08 : on;}   // 警灯：红蓝交替闪（夜里更亮）
+    for (const t of Object.values(T)) {
+      for (const [im, n] of [[t.hi, t.c[0]], [t.lo, t.c[1]], [t.ghi, t.c[0]]]) {if (!im) continue; im.count = n; im.visible = n > 0; if (n) im.instanceMatrix.needsUpdate = true;}
+    }
+  };
+  // 路边停的车（street.js parked）：用远处那档（每块合成一个网格，面数省一点）
+  const PK = ['car_ev_ride', 'car_hatch', 'car_mpv', 'car_ev_ride', 'car_hatch'];
+  api.parkedGeo = h => {const k = PK[Math.floor(h * PK.length) % PK.length]; return T[k] ? T[k].geoLo : null;};
+  api.mat = mat;
+
+  // ---------- BRT 快速公交：只跑 BRT 高架专用道 ----------
+  let BR = null; const buses = [];
+  fetch('data/brt.json' + VER).then(r => r.json()).then(d => {
+    BR = d.routes.map(r => {const L = [0]; for (let k = 1; k < r.p.length; k++) L.push(L[k - 1] + Math.hypot(r.p[k][0] - r.p[k - 1][0], r.p[k][1] - r.p[k - 1][1])); return {p: r.p, L, len: L[L.length - 1]};});
+    // 长线每 900 米一辆、两个方向错开；短的联络线不放
+    for (const r of BR) if (r.len > 1500) for (let s = 200; s < r.len - 100; s += 900) for (const dir of [1, -1]) buses.push({r, s: dir > 0 ? s : r.len - s, dir, v: rr(10, 13), wait: 0});
+  }).catch(e => console.warn('BRT 线路没读到', e));
+  function rr(a, b) {return a + Math.random() * (b - a);}
+  function at(r, s) {let lo = 0, hi = r.L.length - 1; while (lo < hi) {const m = (lo + hi + 1) >> 1; if (r.L[m] <= s) lo = m; else hi = m - 1;} const k = Math.min(lo, r.p.length - 2), a = r.p[k], b = r.p[k + 1], t = (s - r.L[k]) / ((r.L[k + 1] - r.L[k]) || 1);
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, b[0] - a[0], b[1] - a[1], b[2] - a[2]];}
+  function brtUpdate(dt, f) {
+    if (!BR || !T.bus_brt) return;
+    const cam = ctx.camera.position;
+    for (const b of buses) {
+      b.s += b.dir * b.v * Math.min(dt, .1);
+      if (b.s > b.r.len - 12 || b.s < 12) {b.dir = -b.dir; b.s = Math.max(12, Math.min(b.r.len - 12, b.s));}   // 到头掉头（换到对面车道）
+      // 车身中点前后各取一点：车长 18 米，按两点连线定朝向和坡度，跟着高架弯
+      const [x1, z1, y1] = at(b.r, Math.max(0, Math.min(b.r.len, b.s + b.dir * 7))), [x0, z0, y0] = at(b.r, Math.max(0, Math.min(b.r.len, b.s - b.dir * 7)));
+      const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz) || 1, x = (x0 + x1) / 2 - dz / L * 1.3, z = (z0 + z1) / 2 + dx / L * 1.3;   // 靠右 1.3 米（行进方向 (dx, dz) 的右手 = (−dz, dx)，x 东 z 南）
+      if (Math.abs(x - cam.x) > 800 || Math.abs(z - cam.z) > 800) continue;
+      put('bus_brt', x, (y0 + y1) / 2 + .02, z, Math.atan2(dx, dz), Math.atan2(y1 - y0, L));
+    }
+  }
+  api.brtBuses = buses;
+
+  // ---------- 共享单车：公交站旁、地铁口，一排排停着（镜头 160 米内才摆）----------
+  const BIKE_SPOTS = [];
+  function initBikes() {
+    const h = (x, z) => {const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s);};
+    for (const [x, z, a] of ST.bus || []) {
+      const r = a + Math.PI, cx = Math.cos(r), sx = Math.sin(r), n = 3 + Math.floor(h(x, z) * 5);       // 雨棚本地 x 轴 = (cos r, −sin r)，本地 z 轴 = (sin r, cos r)，开口朝本地 +z
+      for (let i = 0; i < n; i++) {const u = 4.4 + i * .72, w = -.25; BIKE_SPOTS.push([x + u * cx + w * sx, z - u * sx + w * cx, r + (h(i, x) - .5) * .25]);}
+    }
+    for (const st of (ctx.metro && ctx.metro.stations) || []) for (const E of st.ENTS || []) {
+      const [x, z] = E.stand, sx = Math.cos(E.yaw), sz = -Math.sin(E.yaw), n = 5 + Math.floor(h(x, z) * 5);
+      for (let i = 0; i < n; i++) {const u = 3.4 + i * .72; BIKE_SPOTS.push([x + sx * u, z + sz * u, E.yaw + Math.PI / 2 + (h(i, z) - .5) * .3]);}
+    }
+  }
+  function bikesUpdate(f) {
+    if (!T.bike_share || !BIKE_SPOTS.length) return;
+    const cam = ctx.camera.position;
+    for (const [x, z, a] of BIKE_SPOTS) {
+      if (Math.abs(x - cam.x) > 160 || Math.abs(z - cam.z) > 160) continue;
+      put('bike_share', x, ground(x, z) + .15, z, a);
+    }
+  }
+  return api;
+}

@@ -1,0 +1,127 @@
+// 性能：把横跨全城的大网格切成一块块（每块九百米），让视锥裁剪和阴影裁剪能把看不见的块整块跳过。
+// 原来的网格对象留着（别处可能拿着它改材质、开关显示），只是自己不画了（换到第 31 层），切出来的小块挂在它下面。
+export function splitBig(THREE, scene, {tile = 900, minExt = 1500, minTris = 40000} = {}) {
+  const tmp = new THREE.Matrix4();
+  let nMesh = 0, nInst = 0, made = 0;
+  const list = [];
+  scene.traverse(o => {if (o.isMesh && o.parent === scene && !o.userData.noSplit) list.push(o);});
+  for (const m of list) {
+    m.updateMatrixWorld();
+    if (!m.matrixWorld.equals(tmp.identity())) continue;               // 只切没挪过、没转过的（合并好的城市级网格都是这样）
+    if (m.isInstancedMesh) {
+      const gt = (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3;
+      if (!m.frustumCulled || m.count < 100 || gt * m.count < minTris) continue;   // 不裁剪的多半是每帧在动的（车、人）；面数少的不值得多出几次绘制
+      let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+      const pos = [];
+      for (let i = 0; i < m.count; i++) {m.getMatrixAt(i, tmp); const e = tmp.elements; pos.push(e[12], e[14]); x0 = Math.min(x0, e[12]); x1 = Math.max(x1, e[12]); z0 = Math.min(z0, e[14]); z1 = Math.max(z1, e[14]);}
+      if (Math.max(x1 - x0, z1 - z0) < minExt) continue;
+      const B = new Map();
+      for (let i = 0; i < m.count; i++) {const k = Math.floor(pos[i * 2] / tile) + ',' + Math.floor(pos[i * 2 + 1] / tile); if (!B.has(k)) B.set(k, []); B.get(k).push(i);}
+      for (const ids of B.values()) {
+        const im = new THREE.InstancedMesh(m.geometry, m.material, ids.length);
+        ids.forEach((i, k) => {m.getMatrixAt(i, tmp); im.setMatrixAt(k, tmp); if (m.instanceColor) {const c = new THREE.Color(); m.getColorAt(i, c); im.setColorAt(k, c);}});
+        im.castShadow = m.castShadow; im.receiveShadow = m.receiveShadow; im.renderOrder = m.renderOrder;
+        im.computeBoundingSphere(); m.add(im); made++;
+      }
+      m.layers.set(31); nInst++;
+      continue;
+    }
+    const g0 = m.geometry;
+    if (Array.isArray(m.material) || (g0.groups && g0.groups.length > 1) || !g0.attributes.position) continue;
+    g0.computeBoundingBox();
+    const bb = g0.boundingBox;
+    if (Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) < minExt || (g0.index ? g0.index.count : g0.attributes.position.count) / 3 < minTris) continue;
+    const g = g0.index ? g0.toNonIndexed() : g0, P = g.attributes.position, nt = P.count / 3;
+    const B = new Map();
+    for (let t = 0; t < nt; t++) {
+      const cx = (P.getX(t * 3) + P.getX(t * 3 + 1) + P.getX(t * 3 + 2)) / 3, cz = (P.getZ(t * 3) + P.getZ(t * 3 + 1) + P.getZ(t * 3 + 2)) / 3;
+      const k = Math.floor(cx / tile) + ',' + Math.floor(cz / tile);
+      let a = B.get(k); if (!a) B.set(k, a = []); a.push(t);
+    }
+    const names = Object.keys(g.attributes);
+    for (const tris of B.values()) {
+      const ng = new THREE.BufferGeometry();
+      for (const nm of names) {
+        const A = g.attributes[nm], s = A.itemSize, src = A.array, dst = new src.constructor(tris.length * 3 * s);
+        let o = 0;
+        for (const t of tris) {const b = t * 3 * s; for (let q = 0; q < 3 * s; q++) dst[o++] = src[b + q];}
+        ng.setAttribute(nm, new THREE.BufferAttribute(dst, s, A.normalized));
+      }
+      ng.computeBoundingSphere();
+      const c = new THREE.Mesh(ng, m.material);
+      c.castShadow = m.castShadow; c.receiveShadow = m.receiveShadow; c.renderOrder = m.renderOrder;
+      m.add(c); made++;
+    }
+    if (g !== g0) g.dispose();
+    m.geometry = new THREE.BufferGeometry(); g0.dispose();
+    m.layers.set(31); nMesh++;
+  }
+  return {nMesh, nInst, made};
+}
+
+// 自适应分辨率：帧率掉下来就先降渲染分辨率（画面略糊一点，但不卡），帧率富余了再慢慢升回去
+export function makeAutoRes(renderer, onChange) {
+  const top = Math.min(devicePixelRatio || 1, 1.5), low = Math.min(top, .6);
+  let pr = Math.min(top, 1.25), good = 0, bad = 0, calm = 0, drops = 0;
+  renderer.setPixelRatio(pr);
+  return {
+    get pr() {return pr;},
+    feed(fps) {                         // 每秒喂一次帧率
+      if (document.hidden) return;
+      // 来回调分辨率画面会跳一下：降要连着 3 秒卡才降；升要连着 12 秒很流畅才升，降过两次以后就不再往上试了；每次调完至少隔 15 秒
+      calm++;
+      if (fps < 40) {bad++; good = 0;} else if (fps > 58) {good++; bad = 0;} else {good = 0; bad = 0;}
+      let np = pr;
+      if (calm < 15) return;
+      if (bad >= 3 && pr > low) {np = Math.max(low, pr - .15); bad = 0; drops++;}
+      else if (good >= 12 && pr < top && drops < 2) {np = Math.min(top, pr + .1); good = 0;}
+      if (np !== pr) calm = 0;
+      if (np !== pr) {pr = +np.toFixed(2); renderer.setPixelRatio(pr); onChange?.(pr);}
+    },
+  };
+}
+
+// 远处的小东西不画（生图建模 2026-11-30，总策划派的整帧绘制回涨排查）：
+// 场景里有很多「自己一个对象」的小物件（地标的零件、招牌、小品、远处的道具），视锥裁剪管不住——它们在镜头前方就会画，哪怕在 3 公里外只有几个像素。
+// 每 0.5 秒看一遍场景的顶层对象：离镜头超过 minD 米、且「最大边长 / 距离」< ratio（大约十几个像素以内）的整组藏起来，变大了再放回来。
+// 用图层藏（把网格的 layers 换到第 30 层，相机和阴影都看不见），不动 .visible —— 别的模块（室内、商场、地铁）自己开关 visible 不受影响。
+// 跳过：实例化网格（车流、行人、居民楼这些自己管远近）、灯、userData.metroKeep / noFarCull 的、本来就不在第 0 层的（perf.js 切块的原网格在第 31 层）。
+export function makeFarCull(THREE, scene, camera, {ratio = .03, minD = 800, every = .5, refresh = 150} = {}) {
+  const BOX = new WeakMap(), hid = new Set(), HM = new WeakSet(), HIDE = 1 << 30; let t = 0, rr = 0;
+  const skip = o => o.isInstancedMesh || o.isLight || o.isCamera || o.userData.metroKeep || o.userData.noFarCull;
+  // 藏起来的网格记在 HM 里（不写 userData，免得 clone 时被复制）；从藏着的网格 clone 出来的新网格恢复成正常图层
+  // （例：drive.js 摩托骑手是从远处被藏起来的自行车骑手 clone 的，以前会一直看不见）
+  const O3 = THREE.Object3D.prototype, copy0 = O3.copy;
+  // 从藏着的顶层对象里拿出来的子物体（例：开局存档里的街车摩托装在停在远处的车上被藏了，换车时卸下来再装回去）也恢复图层
+  const remove0 = O3.remove, topOf = o => {while (o.parent && o.parent !== scene) o = o.parent; return o;};
+  const unhideSub = o => o.traverse(q => {if (HM.has(q)) {q.layers.mask = 1; HM.delete(q);}});
+  if (!O3.__fcPatched) {O3.__fcPatched = true;
+    O3.copy = function (src, rec) {copy0.call(this, src, rec); if (HM.has(src) && this.layers.mask === HIDE) this.layers.mask = 1; return this;};
+    O3.remove = function (...objs) {if (hid.size && this !== scene && hid.has(topOf(this))) for (const o of objs) if (o && o.parent === this) unhideSub(o); return remove0.apply(this, objs);};}
+  const setHidden = (o, on) => o.traverse(q => {
+    if (!q.isMesh && !q.isLine && !q.isPoints && !q.isSprite) return;
+    if (on) {if (!HM.has(q) && q.layers.mask === 1) {HM.add(q); q.layers.mask = HIDE;}}
+    else if (HM.has(q)) {q.layers.mask = 1; HM.delete(q);}});
+  // 包围盒缓存；对象自己挪了位置（玩家的车被叫到身边、上车传送、游船）马上重算，不等轮流刷新——以前玩家的车会拿着旧位置的盒子被藏好几秒
+  const calc = o => {const b = new THREE.Box3().setFromObject(o); b.__p = o.position.clone(); BOX.set(o, b); return b;};
+  const boxOf = o => {const b = BOX.get(o); return !b || b.__p.distanceToSquared(o.position) > 4 ? calc(o) : b;};
+  return {
+    update(dt) {
+      t -= dt; if (t > 0) return; t = every;
+      const P = camera.position, ch = scene.children;
+      for (let k = 0; k < refresh && ch.length; k++) {const o = ch[rr++ % ch.length]; if (!skip(o)) calc(o);}   // 轮流重算包围盒（会动的对象，比如游船）
+      for (const o of ch) {
+        if (skip(o)) continue;
+        const b = boxOf(o); if (b.isEmpty()) continue;
+        const s = Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z);
+        const d = Math.hypot(Math.max(b.min.x - P.x, 0, P.x - b.max.x), Math.max(b.min.y - P.y, 0, P.y - b.max.y), Math.max(b.min.z - P.z, 0, P.z - b.max.z));
+        const cull = d > minD && s / d < ratio;
+        if (cull && !hid.has(o)) {setHidden(o, true); hid.add(o);}
+        else if (!cull && hid.has(o)) {setHidden(o, false); hid.delete(o);}
+      }
+      for (const o of hid) if (o.parent !== scene) {setHidden(o, false); hid.delete(o);}   // 已经从场景里拿掉或挪到别处的：图层恢复，免得挂到别的地方还藏着
+    },
+    get hidden() {return hid.size;},
+    off() {for (const o of hid) setHidden(o, false); hid.clear();},
+  };
+}

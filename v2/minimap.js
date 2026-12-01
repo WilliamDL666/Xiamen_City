@@ -1,0 +1,410 @@
+// 地图：右上角小地图 + 按 M（或点小地图）打开的大地图，样子照着高德的二维地图
+// 小地图：步行/开车时车头朝上跟着转，俯瞰时上北下南，只标大地名和路名
+// 大地图：拖动平移、滚轮/双击/双指缩放；地名按缩放分级出现（区 → 街道、山、湖 → 社区、景点、学校 → 商店、餐馆、公交站），
+//         路名顺着路写；点一下弹出地点卡片，可以"去这里"；左上角能搜地名和路名
+import {ENTRANCES} from './entrances.js?v=537';
+// 入口图标（UI设计 U6）：门 = 橙色、轮渡 = 蓝色、缆车 = 青色；A 塔电梯在商场里面，并到商场正门那个图标上
+const ENT_IC = {door: ['#ff7a45', '门'], ferry: ['#2f8fe0', '船'], cable: ['#16a6a0', '缆']};
+const ENT_SHOW = ENTRANCES.filter(e => e.kind !== 'lift').map(e => {
+  const sub = ENTRANCES.filter(l => l.kind === 'lift' && l.via === e.id).map(l => l.name.replace('电梯', '') + ' · 由商场进');
+  return {e, x: e.door[0], z: e.door[1], ic: ENT_IC[e.kind === 'board' ? e.scene : 'door'] || ENT_IC.door, sub: sub.join('、')};
+});
+export async function makeMinimap(ctx) {
+  const {W} = ctx;
+  const D = await (await fetch('data/map.json', {cache: 'no-cache'})).json();
+
+  // ---------------- 样式 ----------------
+  const st = document.createElement('style');
+  st.textContent = `
+#mini{position:fixed;right:14px;top:14px;width:230px;height:230px;border-radius:14px;overflow:hidden;z-index:6;box-shadow:0 4px 18px rgba(0,0,0,.35);border:2px solid rgba(255,255,255,.85);background:#f2efe9;cursor:pointer}
+#mini canvas{width:100%;height:100%;display:block}
+#mini .mn{position:absolute;left:8px;top:6px;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.9);color:#d33;font:bold 12px/22px sans-serif;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+#mini .ms{position:absolute;right:8px;bottom:6px;font:11px sans-serif;color:#555;background:rgba(255,255,255,.75);padding:1px 5px;border-radius:4px}
+#bigmap{position:fixed;inset:0;z-index:20;background:rgba(20,26,34,.45);display:none;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
+#bigmap.on{display:block}
+#bigmap .frame{position:absolute;left:3vw;top:4vh;right:3vw;bottom:4vh;border-radius:12px;overflow:hidden;background:#f2efe9;box-shadow:0 10px 40px rgba(0,0,0,.45)}
+#bigmap canvas{width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+#bigmap canvas.drag{cursor:grabbing}
+#bigmap .search{position:absolute;left:14px;top:14px;width:300px}
+#bigmap .search input{width:100%;box-sizing:border-box;height:40px;border:none;border-radius:8px;padding:0 14px 0 36px;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.22);outline:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2.5'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E") 12px center no-repeat}
+#bigmap .res{margin-top:4px;background:#fff;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.22);overflow:hidden;display:none}
+#bigmap .res div{padding:8px 14px;font-size:13px;cursor:pointer;display:flex;justify-content:space-between;gap:10px;color:#333}
+#bigmap .search input{color:#222}
+#bigmap .res div:hover{background:#f0f5ff}
+#bigmap .res i{font-style:normal;color:#999;font-size:12px;white-space:nowrap}
+#bigmap .btns{position:absolute;right:14px;bottom:44px;display:flex;flex-direction:column;gap:8px}
+#bigmap .btns button,#bigmap .close{width:36px;height:36px;border:none;border-radius:8px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.22);font-size:18px;color:#444;cursor:pointer;line-height:36px;padding:0}
+#bigmap .btns button:hover,#bigmap .close:hover{background:#f3f6fb}
+#bigmap .close{position:absolute;right:14px;top:14px;font-size:16px}
+#bigmap .scale{position:absolute;left:14px;bottom:12px;font-size:11px;color:#444;display:flex;flex-direction:column;gap:2px}
+#bigmap .scale b{display:block;height:5px;border:2px solid #555;border-top:none}
+#bigmap .tip{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);font-size:12px;color:#555;background:rgba(255,255,255,.85);padding:3px 10px;border-radius:10px}
+#bigmap .card{position:absolute;min-width:180px;max-width:280px;background:#fff;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.3);padding:10px 12px;transform:translate(-50%,calc(-100% - 34px));display:none}
+#bigmap .card:after{content:'';position:absolute;left:50%;bottom:-7px;margin-left:-7px;border:7px solid transparent;border-bottom:none;border-top-color:#fff}
+#bigmap .card h4{margin:0 22px 3px 0;font-size:15px;color:#222}
+#bigmap .card p{margin:0 0 8px;font-size:12px;color:#888}
+#bigmap .card .go{border:none;background:#2f80ff;color:#fff;border-radius:6px;padding:6px 14px;font-size:13px;cursor:pointer}
+#bigmap .card .go:hover{background:#1f6fee}
+#bigmap .card .x{position:absolute;right:8px;top:6px;border:none;background:none;color:#aaa;font-size:16px;cursor:pointer}
+@media (max-width:700px){#mini{width:150px;height:150px}#bigmap .frame{left:0;top:0;right:0;bottom:0;border-radius:0}#bigmap .search{width:calc(100% - 80px)}}`;
+  document.head.appendChild(st);
+
+  // 小地图
+  const wrap = document.createElement('div');
+  wrap.id = 'mini';
+  wrap.innerHTML = '<canvas></canvas><div class="mn">N</div><div class="ms"></div>';
+  document.body.appendChild(wrap);
+  const cvs = wrap.querySelector('canvas'), g = cvs.getContext('2d'), north = wrap.querySelector('.mn'), scaleEl = wrap.querySelector('.ms');
+  // 大地图
+  const big = document.createElement('div');
+  big.id = 'bigmap';
+  big.innerHTML = `<div class="frame"><canvas></canvas>
+    <div class="search"><input placeholder="搜索地点、路名" spellcheck="false"><div class="res"></div></div>
+    <button class="close" title="关闭（M / Esc）">✕</button><div class="ttl">厦门 · 大地图</div>
+    <div class="btns"><button data-z="in" title="放大">＋</button><button data-z="out" title="缩小">－</button><button data-z="me" title="回到我的位置">◎</button></div>
+    <div class="scale"><span></span><b></b></div>
+    <div class="tip">拖动平移 · 滚轮缩放 · 点地图看地点</div>
+    <div class="card"><button class="x">✕</button><h4></h4><p></p><button class="go">去这里</button></div></div>`;
+  document.body.appendChild(big);
+  const bcv = big.querySelector('canvas'), bg = bcv.getContext('2d'), frame = big.querySelector('.frame');
+  const inp = big.querySelector('input'), resEl = big.querySelector('.res'), card = big.querySelector('.card');
+  const bscale = big.querySelector('.scale span'), bbar = big.querySelector('.scale b');
+
+  // ---------------- 道路样式（宽度按米，跟着比例尺换算；min 是最细几像素） ----------------
+  const RS = [
+    {w: 22, fill: '#f9a83a', edge: '#d9821a', min: 3.2},     // 0 快速路
+    {w: 16, fill: '#ffd76a', edge: '#e2b145', min: 2.8},     // 1 主干道
+    {w: 12, fill: '#fff1a8', edge: '#dcc88a', min: 2.2},     // 2 次干道
+    {w: 9, fill: '#ffffff', edge: '#cfc9bd', min: 1.8},      // 3 支路
+    {w: 6, fill: '#ffffff', edge: '#d8d3c8', min: 1.3},      // 4 小区路
+    {w: 4, fill: '#ffffff', edge: '#dedad0', min: .9},       // 5 辅路
+    {w: 5, fill: '#f6f2ea', edge: '#d9d2c4', min: 1},        // 6 步行街
+    {w: 2, fill: '#e3ddd2', edge: null, min: .7},            // 7 小路
+    {w: 3.5, fill: '#ffffff', edge: '#8e9399', min: 2.2},    // 8 铁路（灰底白段）
+  ];
+  // 地名样式：类别 → 颜色、字号、图标
+  const CAT = {
+    dist: {c: '#4a4a4a', s: 15, b: 1, t: '地名'}, comm: {c: '#6e6e6e', s: 12, t: '社区'}, peak: {c: '#8b6f47', s: 12, pre: '▲', t: '山峰'},
+    isl: {c: '#4f6f8f', s: 11, t: '岛礁'}, water: {c: '#3576b8', s: 12, t: '水域'}, hill: {c: '#3f7f3f', s: 12, t: '山'}, beach: {c: '#a07a3a', s: 11, t: '沙滩'},
+    res: {c: '#8a8a8a', s: 11, t: '小区'},
+    food: {c: '#d9822b', s: 11.5, ic: '餐', t: '餐饮'}, shop: {c: '#c25fa0', s: 11.5, ic: '购', t: '购物'}, hotel: {c: '#7a5fc2', s: 11.5, ic: '住', t: '酒店住宿'},
+    sight: {c: '#2f8f4e', s: 11.5, ic: '景', t: '景点'}, edu: {c: '#3d7cc9', s: 11.5, ic: '学', t: '学校'}, med: {c: '#d9534f', s: 11.5, ic: '医', t: '医疗'},
+    bank: {c: '#2a9d8f', s: 11.5, ic: '银', t: '银行'}, trans: {c: '#3d7cc9', s: 11, ic: '交', t: '交通'}, gov: {c: '#5b6b7b', s: 11.5, ic: '政', t: '政府机构'},
+    other: {c: '#6b6b6b', s: 11, ic: '·', t: '地点'},
+  };
+  // 级别 → 最大比例（米/像素）才显示：缩得越近，出来的越多
+  const RKMAX = [1e9, 40, 9, 2.4, .9];
+
+  // ---------------- 空间索引：200 米一格 ----------------
+  const GS = 200, idx = new Map();
+  const put = (o, x0, z0, x1, z1) => {for (let a = Math.floor(x0 / GS); a <= Math.floor(x1 / GS); a++) for (let b = Math.floor(z0 / GS); b <= Math.floor(z1 / GS); b++) {const k = a + ',' + b; if (!idx.has(k)) idx.set(k, []); idx.get(k).push(o);}};
+  const bb = pts => {let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const [x, z] of pts) {x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z);} return [x0, z0, x1, z1];};
+  const items = [];
+  for (const r of D.land) items.push({t: 'land', r, b: bb(r[0])});
+  for (const r of D.green) items.push({t: 'green', r, b: bb(r[0])});
+  for (const r of D.water) items.push({t: 'water', r, b: bb(r[0])});
+  for (const p of D.bld) items.push({t: 'bld', p, b: bb(p)});
+  for (const [c, p] of D.roads) items.push({t: 'road', c, p, b: bb(p)});
+  const LABS = (D.labels || []).map(([x, z, n, cat, rk], k) => ({t: 'lab', x, z, n, cat, rk, k}));
+  for (const o of LABS) items.push(o);
+  items.forEach((o, k) => {o.id = k; if (o.t === 'lab') put(o, o.x, o.z, o.x, o.z); else put(o, ...o.b);});
+  // 路名：沿着路写
+  const NAMES = W.names.filter(([n, p]) => p.length > 1).map(([n, p]) => {let L = 0; for (let k = 1; k < p.length; k++) L += Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1]); return {n, p, L};}).filter(o => o.L > 60);
+
+  // 线段裁到矩形里（Liang–Barsky）：返回 [x0,y0,x1,y1,长度] 或 null
+  function clip([x0, y0], [x1, y1], X0, Y0, X1, Y1) {
+    let t0 = 0, t1 = 1; const dx = x1 - x0, dy = y1 - y0;
+    for (const [p, q] of [[-dx, x0 - X0], [dx, X1 - x0], [-dy, y0 - Y0], [dy, Y1 - y0]]) {
+      if (p === 0) {if (q < 0) return null; continue;}
+      const r = q / p; if (p < 0) {if (r > t1) return null; if (r > t0) t0 = r;} else {if (r < t0) return null; if (r < t1) t1 = r;}
+    }
+    const a = x0 + dx * t0, b = y0 + dy * t0, c = x0 + dx * t1, d = y0 + dy * t1, L = Math.hypot(c - a, d - b);
+    return L > .5 ? [a, b, c, d, L] : null;
+  }
+  // ---------------- 画一张地图（大小地图共用） ----------------
+  // v: {cx, cz, mpp(设备像素), rot, ox, oy}；o: {big, me, maxLab, rkCap}
+  function render(g, Wc, Hc, v, dpr, o) {
+    const {cx, cz, mpp, rot, ox, oy} = v, mcss = mpp * dpr, cs = Math.cos(rot), sn = Math.sin(rot);
+    const proj = (x, z) => {const dx = x - cx, dz = z - cz; return [ox + (dx * cs - dz * sn) / mpp, oy + (dx * sn + dz * cs) / mpp];};
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = '#7ccaf4'; g.fillRect(0, 0, Wc, Hc);           // 海（玩具风配色，UI设计）
+    g.save();
+    g.translate(ox, oy); g.rotate(rot); g.scale(1 / mpp, 1 / mpp); g.translate(-cx, -cz);
+    const R = Math.hypot(Math.max(ox, Wc - ox), Math.max(oy, Hc - oy)) * mpp + 40;
+    const seen = new Set(), vis = [];
+    for (let a = Math.floor((cx - R) / GS); a <= Math.floor((cx + R) / GS); a++) for (let b = Math.floor((cz - R) / GS); b <= Math.floor((cz + R) / GS); b++) {const l = idx.get(a + ',' + b); if (l) for (const it of l) if (!seen.has(it.id)) {seen.add(it.id); vis.push(it);}}
+    const poly = (r, fill) => {g.beginPath(); for (const ring of r) {ring.forEach(([px, pz], k) => k ? g.lineTo(px, pz) : g.moveTo(px, pz)); g.closePath();} g.fillStyle = fill; g.fill('evenodd');};
+    for (const it of vis) if (it.t === 'land') poly(it.r, '#fbedc4');
+    for (const it of vis) if (it.t === 'green') poly(it.r, '#a9dc8b');
+    for (const it of vis) if (it.t === 'water') poly(it.r, '#7ccaf4');
+    if (mcss < 3.5) {g.fillStyle = '#f4dfbe'; g.strokeStyle = '#e3c79c'; g.lineWidth = mpp; for (const it of vis) if (it.t === 'bld') {g.beginPath(); it.p.forEach(([px, pz], k) => k ? g.lineTo(px, pz) : g.moveTo(px, pz)); g.closePath(); g.fill(); g.stroke();}}
+    // 路：先画所有描边再画填充；低级的在下面；缩得很远时小路不画
+    const roads = vis.filter(it => it.t === 'road').sort((a, b) => (b.c % 10) - (a.c % 10));
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    const line = it => {g.beginPath(); it.p.forEach(([px, pz], k) => k ? g.lineTo(px, pz) : g.moveTo(px, pz));};
+    const skip = c => (c >= 6 && c !== 8 && mcss > 2.5) || (c >= 4 && c <= 5 && mcss > 6) || (c === 3 && mcss > 12);
+    for (const pass of [0, 1]) for (const it of roads) {
+      const c = it.c % 10, s = RS[c], tun = it.c >= 10;
+      if (skip(c)) continue;
+      const wpx = Math.max(s.min * dpr, s.w / mpp) * mpp;
+      if (pass === 0) {if (!s.edge) continue; line(it); g.strokeStyle = s.edge; g.lineWidth = wpx + 1.6 * dpr * mpp; g.setLineDash(tun ? [6 * dpr * mpp, 4 * dpr * mpp] : []); g.stroke();}
+      else {line(it); g.strokeStyle = tun ? '#f4f1ea' : s.fill; g.lineWidth = wpx; g.setLineDash(c === 7 ? [3 * dpr * mpp, 3 * dpr * mpp] : c === 8 ? [7 * dpr * mpp, 7 * dpr * mpp] : []); g.stroke();}
+    }
+    g.setLineDash([]);
+    // 导航路线（网约车）：橙色粗线，终点一个红点
+    const nav = ctx.nav;
+    if (nav && nav.route && nav.route.length > 1) {
+      const rp = nav.route;
+      g.beginPath(); rp.forEach(([px, pz], k) => k ? g.lineTo(px, pz) : g.moveTo(px, pz));
+      g.strokeStyle = 'rgba(30,30,30,.35)'; g.lineWidth = Math.max(7 * dpr * mpp, 4); g.stroke();
+      g.strokeStyle = '#ff9a2e'; g.lineWidth = Math.max(4.5 * dpr * mpp, 2.5); g.stroke();
+      const [ex, ez] = rp[rp.length - 1];
+      g.beginPath(); g.arc(ex, ez, 7 * dpr * mpp, 0, 7); g.fillStyle = nav.endColor || '#d8322c'; g.fill(); g.lineWidth = 2.5 * dpr * mpp; g.strokeStyle = '#fff'; g.stroke();
+    }
+    g.restore();
+
+    // ---- 文字：先大地名，再路名，再小地名和店；互相不压 ----
+    const placed = [], boxes = [];
+    const free = (x0, y0, x1, y1) => {for (const q of boxes) if (x0 < q[2] && x1 > q[0] && y0 < q[3] && y1 > q[1]) return false; return true;};
+    const halo = (txt, x, y) => {g.strokeText(txt, x, y); g.fillText(txt, x, y);};
+    g.textBaseline = 'middle'; g.lineJoin = 'round';
+    const M = 6 * dpr;
+    if (o.me) {const [mx, my] = proj(o.me.x, o.me.z), r = 20 * dpr; boxes.push([mx - r, my - r, mx + r, my + r]);}   // 自己的箭头那儿不写字
+    if (o.pin) {const [px, py] = proj(o.pin.x, o.pin.z), r = 13 * dpr; boxes.push([px - r, py - 38 * dpr, px + r, py]);}
+    for (const q of ENT_SHOW) {const [ex, ey] = proj(q.x, q.z), r = 12 * dpr; boxes.push([ex - r, ey - r, ex + r, ey + r]);}   // 入口图标那儿不写别的字
+    const labs = vis.filter(it => it.t === 'lab' && it.rk <= o.rkCap && mcss <= RKMAX[it.rk]);
+    labs.sort((a, b) => a.rk - b.rk || ((a.x - cx) ** 2 + (a.z - cz) ** 2) - ((b.x - cx) ** 2 + (b.z - cz) ** 2));
+    let nLab = 0;
+    const drawLab = it => {
+      if (nLab >= o.maxLab) return;
+      const S = CAT[it.cat] || CAT.other, [sx, sy] = proj(it.x, it.z);
+      if (sx < -50 || sy < -20 || sx > Wc + 50 || sy > Hc + 20) return;
+      const fs = S.s * dpr, txt = (S.pre ? S.pre + ' ' : '') + it.n;
+      g.font = `${S.b ? 'bold ' : ''}${fs}px "PingFang SC","Microsoft YaHei",sans-serif`;
+      const tw = g.measureText(txt).width, ic = S.ic ? fs * 1.35 : 0;
+      // 有图标的：图标在点上，字在右边；没有图标的：字居中
+      const x0 = S.ic ? sx - ic / 2 : sx - tw / 2, x1 = S.ic ? sx + ic / 2 + 3 * dpr + tw : sx + tw / 2, y0 = sy - Math.max(fs, ic) / 2, y1 = sy + Math.max(fs, ic) / 2;
+      if (!free(x0 - M / 2, y0 - M / 3, x1 + M / 2, y1 + M / 3)) return;
+      boxes.push([x0 - M / 2, y0 - M / 3, x1 + M / 2, y1 + M / 3]); nLab++;
+      placed.push({it, x0, y0, x1, y1});
+      if (S.ic) {
+        g.beginPath(); g.arc(sx, sy, ic / 2, 0, 6.2832); g.fillStyle = S.c; g.fill(); g.lineWidth = 1.5 * dpr; g.strokeStyle = '#fff'; g.stroke();
+        g.font = `bold ${fs * .78}px "PingFang SC","Microsoft YaHei",sans-serif`; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText(S.ic, sx, sy + .5 * dpr);
+        g.font = `${fs}px "PingFang SC","Microsoft YaHei",sans-serif`; g.textAlign = 'left';
+        g.lineWidth = 3 * dpr; g.strokeStyle = 'rgba(255,255,255,.95)'; g.fillStyle = S.c; halo(txt, sx + ic / 2 + 3 * dpr, sy);
+      } else {
+        g.textAlign = 'center'; g.lineWidth = 3.2 * dpr; g.strokeStyle = 'rgba(255,255,255,.95)'; g.fillStyle = S.c; halo(txt, sx, sy);
+      }
+    };
+    for (const it of labs) if (it.rk <= 1) drawLab(it);
+    // 路名
+    if (mcss < 7) {
+      const fs = 11 * dpr, done = new Map(); let nRoad = 0;
+      g.font = `${fs}px "PingFang SC","Microsoft YaHei",sans-serif`; g.textAlign = 'center';
+      for (const r of NAMES) {
+        if (nRoad >= o.maxRoad) break;
+        if (r.L / mpp < 40) continue;
+        const sp = r.p.map(([x, z]) => proj(x, z));
+        // 每段裁到画面里，量出看得见的总长，字写在看得见部分的正中间
+        const mg = 14 * dpr, segs = []; let vis = 0;
+        for (let k = 0; k < sp.length - 1; k++) {const c = clip(sp[k], sp[k + 1], mg, mg, Wc - mg, Hc - mg); if (c) {segs.push(c); vis += c[4];}}
+        const tw = g.measureText(r.n).width;
+        if (vis < tw * 1.15) continue;
+        let h = vis / 2, sg = segs[0]; for (const c of segs) {sg = c; if (h <= c[4]) break; h -= c[4];}
+        const [ax, ay, bx, by, sl] = sg, f = Math.min(1, h / sl);
+        let ang = Math.atan2(by - ay, bx - ax); if (ang > Math.PI / 2) ang -= Math.PI; if (ang < -Math.PI / 2) ang += Math.PI;
+        const mx = ax + (bx - ax) * f, my = ay + (by - ay) * f;
+        const k = Math.max(0, r.p.length > 1 ? Math.min(r.p.length - 2, Math.floor(r.p.length / 2)) : 0);
+        const prev = done.get(r.n); if (prev && prev.some(([px, py]) => Math.hypot(px - mx, py - my) < 260 * dpr)) continue;
+        const hw = Math.abs(Math.cos(ang)) * tw / 2 + Math.abs(Math.sin(ang)) * fs / 2, hh = Math.abs(Math.sin(ang)) * tw / 2 + Math.abs(Math.cos(ang)) * fs / 2;
+        if (!free(mx - hw - 3, my - hh - 3, mx + hw + 3, my + hh + 3)) continue;
+        boxes.push([mx - hw - 3, my - hh - 3, mx + hw + 3, my + hh + 3]); nRoad++;
+        if (!done.has(r.n)) done.set(r.n, []); done.get(r.n).push([mx, my]);
+        placed.push({it: {n: r.n, cat: 'road', x: r.p[k][0], z: r.p[k][1]}, x0: mx - hw, y0: my - hh, x1: mx + hw, y1: my + hh});
+        g.save(); g.translate(mx, my); g.rotate(ang); g.lineWidth = 3 * dpr; g.strokeStyle = 'rgba(255,255,255,.95)'; g.fillStyle = '#505050'; halo(r.n, 0, 0); g.restore();
+      }
+    }
+    for (const it of labs) if (it.rk > 1) drawLab(it);
+    // 入口（U6）：圆角方块 + 字；大地图在旁边写名字，A 塔电梯写在商场正门下面
+    for (const q of ENT_SHOW) {
+      const [ex, ey] = proj(q.x, q.z), s = o.big ? 11 * dpr : 8.5 * dpr;
+      if (ex < -s || ey < -s || ex > Wc + s || ey > Hc + s) continue;
+      g.beginPath(); if (g.roundRect) g.roundRect(ex - s, ey - s, 2 * s, 2 * s, s * .45); else g.rect(ex - s, ey - s, 2 * s, 2 * s);
+      g.fillStyle = q.ic[0]; g.fill(); g.lineWidth = 2 * dpr; g.strokeStyle = '#fff'; g.stroke();
+      g.font = `900 ${s * 1.15}px "PingFang SC","Microsoft YaHei",sans-serif`; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText(q.ic[1], ex, ey + .5 * dpr);
+      if (o.big && mcss < 6) {
+        const fs = 12.5 * dpr; g.font = `bold ${fs}px "PingFang SC","Microsoft YaHei",sans-serif`; g.textAlign = 'left';
+        g.lineWidth = 3.2 * dpr; g.strokeStyle = 'rgba(255,255,255,.96)'; g.fillStyle = '#2b3242'; halo(q.e.name, ex + s + 4 * dpr, ey);
+        if (q.sub) {g.font = `${fs * .88}px "PingFang SC","Microsoft YaHei",sans-serif`; g.fillStyle = q.ic[0]; halo(q.sub, ex + s + 4 * dpr, ey + fs * 1.2);}
+      }
+    }
+    // 选中的点：红色大头针
+    if (o.pin) {
+      const [px, py] = proj(o.pin.x, o.pin.z), s = dpr;
+      g.beginPath(); g.moveTo(px, py); g.bezierCurveTo(px - 9 * s, py - 13 * s, px - 11 * s, py - 20 * s, px - 11 * s, py - 24 * s); g.arc(px, py - 24 * s, 11 * s, Math.PI, 0); g.bezierCurveTo(px + 11 * s, py - 20 * s, px + 9 * s, py - 13 * s, px, py);
+      g.fillStyle = '#f0453a'; g.fill(); g.lineWidth = 1.5 * s; g.strokeStyle = '#fff'; g.stroke();
+      g.beginPath(); g.arc(px, py - 24 * s, 4 * s, 0, 6.2832); g.fillStyle = '#fff'; g.fill();
+    }
+    // 自己：蓝色箭头（带一圈淡蓝光晕）
+    if (o.me) {
+      const [mx, my] = proj(o.me.x, o.me.z);
+      g.save(); g.translate(mx, my);
+      g.beginPath(); g.arc(0, 0, 20 * dpr, 0, 6.2832); g.fillStyle = 'rgba(255,122,69,.2)'; g.fill();
+      g.rotate(Math.PI - o.me.h + rot);   // heading = atan2(dx,dz)，屏幕上 +z 朝下
+      const s = 9 * dpr;
+      g.beginPath(); g.moveTo(0, -s * 1.3); g.lineTo(s, s); g.lineTo(0, s * .45); g.lineTo(-s, s); g.closePath();
+      g.fillStyle = '#ff7a45'; g.fill(); g.lineWidth = 2.2 * dpr; g.strokeStyle = '#fff'; g.stroke();
+      g.restore();
+    }
+    return placed;
+  }
+
+  // ---------------- 小地图 ----------------
+  let dpr = 1, t = 0, me = {x: 0, z: 0, h: 0}, lastMode = 'fly';
+  wrap.addEventListener('click', () => openBig());
+  function drawSmall(x, z, heading, mode, speed = 0, height = 0) {
+    dpr = Math.min(2, devicePixelRatio || 1);
+    const Wc = Math.round(wrap.clientWidth * dpr), Hc = Math.round(wrap.clientHeight * dpr);
+    if (!Wc || !Hc) return;
+    if (cvs.width !== Wc || cvs.height !== Hc) {cvs.width = Wc; cvs.height = Hc;}
+    // 比例：米/像素。步行近、开车随速度拉远、俯瞰按高度
+    const mcss = mode === 'walk' ? .55 : mode === 'drive' ? .8 + speed * .05 : Math.min(8, Math.max(1, height / 180));
+    const rot = mode === 'fly' ? 0 : heading - Math.PI;   // 朝前的方向放到上面
+    const ox = Wc / 2, oy = mode === 'drive' ? Hc * .66 : Hc / 2;
+    render(g, Wc, Hc, {cx: x, cz: z, mpp: mcss / dpr, rot, ox, oy}, dpr, {me: {x, z, h: heading}, maxLab: 8, maxRoad: 6, rkCap: 2});
+    north.style.transform = `rotate(${rot}rad)`;
+    scaleEl.textContent = `1 像素 ≈ ${mcss.toFixed(1)} 米`;
+  }
+
+  // ---------------- 大地图 ----------------
+  const B = {on: false, cx: 0, cz: 0, mpp: 2.2, pin: null, dirty: true, placed: []};
+  const MPPMIN = .18, MPPMAX = 30;
+  function openBig() {
+    B.on = true; B.cx = me.x; B.cz = me.z; B.mpp = 2.2; B.pin = null; B.dirty = true;
+    big.classList.add('on'); card.style.display = 'none';
+    document.exitPointerLock?.();
+  }
+  function closeBig() {B.on = false; big.classList.remove('on'); resEl.style.display = 'none'; inp.blur();}
+  big.querySelector('.close').addEventListener('click', closeBig);
+  big.addEventListener('pointerdown', e => {if (e.target === big) closeBig();});   // 点外面的暗处关闭
+  addEventListener('keydown', e => {
+    if (e.target === inp) return;
+    if (e.code === 'KeyM') {B.on ? closeBig() : openBig();}
+    if (e.code === 'Escape' && B.on) closeBig();
+  });
+  // 屏幕 ↔ 世界（大地图不转，上北下南）
+  const bsize = () => [bcv.clientWidth, bcv.clientHeight];
+  const toWorld = (px, py) => {const [w, h] = bsize(); return [B.cx + (px - w / 2) * B.mpp, B.cz + (py - h / 2) * B.mpp];};
+  const toScreen = (x, z) => {const [w, h] = bsize(); return [w / 2 + (x - B.cx) / B.mpp, h / 2 + (z - B.cz) / B.mpp];};
+  function zoomAt(px, py, f) {
+    const [wx, wz] = toWorld(px, py), [w, h] = bsize();
+    B.mpp = Math.min(MPPMAX, Math.max(MPPMIN, B.mpp * f));
+    B.cx = wx - (px - w / 2) * B.mpp; B.cz = wz - (py - h / 2) * B.mpp; B.dirty = true;
+  }
+  // 拖动 / 双指缩放 / 点击
+  const ptrs = new Map(); let pd = null, pinch = null;
+  const local = e => {const r = bcv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top];};
+  bcv.addEventListener('pointerdown', e => {
+    e.stopPropagation(); bcv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, local(e));
+    if (ptrs.size === 1) pd = {p: local(e), cx: B.cx, cz: B.cz, moved: false};
+    else if (ptrs.size === 2) {const [a, b] = [...ptrs.values()]; pinch = {d: Math.hypot(a[0] - b[0], a[1] - b[1]), mpp: B.mpp}; if (pd) pd.moved = true;}
+    resEl.style.display = 'none'; inp.blur();
+  });
+  bcv.addEventListener('pointermove', e => {
+    if (!ptrs.has(e.pointerId)) return;
+    ptrs.set(e.pointerId, local(e));
+    if (pinch && ptrs.size >= 2) {
+      const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+      zoomAt(mx, my, (pinch.mpp * pinch.d / Math.max(d, 1)) / B.mpp); return;
+    }
+    if (!pd) return;
+    const [x, y] = local(e), dx = x - pd.p[0], dy = y - pd.p[1];
+    if (Math.hypot(dx, dy) > 4) {pd.moved = true; bcv.classList.add('drag');}
+    if (pd.moved) {B.cx = pd.cx - dx * B.mpp; B.cz = pd.cz - dy * B.mpp; B.dirty = true; card.style.display = B.pin ? card.style.display : 'none'; placeCard();}
+  });
+  const up = e => {
+    if (!ptrs.has(e.pointerId)) return;
+    ptrs.delete(e.pointerId); bcv.classList.remove('drag');
+    if (ptrs.size < 2) pinch = null;
+    if (ptrs.size === 0) {if (pd && !pd.moved) clickAt(...local(e)); pd = null;}
+  };
+  bcv.addEventListener('pointerup', up); bcv.addEventListener('pointercancel', up);
+  bcv.addEventListener('wheel', e => {e.preventDefault(); e.stopPropagation(); const [x, y] = local(e); zoomAt(x, y, Math.exp(e.deltaY * (e.deltaMode ? .05 : .0018)));}, {passive: false});
+  bcv.addEventListener('dblclick', e => {const [x, y] = local(e); zoomAt(x, y, .5);});
+  big.querySelectorAll('.btns button').forEach(b => b.addEventListener('click', () => {
+    const [w, h] = bsize();
+    if (b.dataset.z === 'in') zoomAt(w / 2, h / 2, .5);
+    else if (b.dataset.z === 'out') zoomAt(w / 2, h / 2, 2);
+    else {B.cx = me.x; B.cz = me.z; B.mpp = Math.min(B.mpp, 1.2); B.dirty = true;}
+  }));
+  // 点一下：看看点到了什么（地名、路名、或者附近最近的地名），弹出卡片
+  const dist = (x, z) => {const d = Math.hypot(x - me.x, z - me.z); return d < 1000 ? `距你 ${Math.round(d)} 米` : `距你 ${(d / 1000).toFixed(1)} 公里`;};
+  function clickAt(px, py) {
+    const dprB = Math.min(2, devicePixelRatio || 1), X = px * dprB, Y = py * dprB;
+    let hit = null, bd = 1e9;
+    for (const q of B.placed) {const cxp = Math.max(q.x0, Math.min(X, q.x1)), cyp = Math.max(q.y0, Math.min(Y, q.y1)), d = Math.hypot(cxp - X, cyp - Y); if (d < 14 * dprB && d < bd) {bd = d; hit = q.it;}}
+    const [wx, wz] = toWorld(px, py);
+    if (hit) {
+      const S = hit.cat === 'road' ? {t: '道路'} : (CAT[hit.cat] || CAT.other);
+      const x = hit.cat === 'road' ? wx : hit.x, z = hit.cat === 'road' ? wz : hit.z;
+      showCard(x, z, hit.n, `${S.t} · ${dist(x, z)}`);
+    } else {
+      // 没点中：报附近最近的地名
+      let nb = null, nd = 1e9;
+      for (const o of LABS) {if (o.rk > 3) continue; const d = Math.hypot(o.x - wx, o.z - wz); if (d < nd) {nd = d; nb = o;}}
+      showCard(wx, wz, '地图上的位置', (nb && nd < 600 ? `${nb.n}附近 · ` : '') + dist(wx, wz));
+    }
+  }
+  function showCard(x, z, title, sub) {
+    B.pin = {x, z}; B.dirty = true;
+    card.querySelector('h4').textContent = title; card.querySelector('p').textContent = sub;
+    card.style.display = 'block'; placeCard();
+  }
+  function placeCard() {if (!B.pin || card.style.display === 'none') return; const [sx, sy] = toScreen(B.pin.x, B.pin.z); card.style.left = sx + 'px'; card.style.top = sy + 'px';}
+  card.querySelector('.x').addEventListener('click', () => {card.style.display = 'none'; B.pin = null; B.dirty = true;});
+  card.querySelector('.go').addEventListener('click', () => {if (B.pin) {ctx.teleport?.(B.pin.x, B.pin.z); B.pin = null; closeBig();}});
+  // 搜索：地名 + 路名
+  const SEARCH = LABS.map(o => ({n: o.n, x: o.x, z: o.z, t: (CAT[o.cat] || CAT.other).t, rk: o.rk}));
+  {const seenR = new Set(); for (const r of NAMES) {if (seenR.has(r.n)) continue; seenR.add(r.n); const m = r.p[Math.floor(r.p.length / 2)]; SEARCH.push({n: r.n, x: m[0], z: m[1], t: '道路', rk: 1.5});}}
+  inp.addEventListener('keydown', e => {e.stopPropagation(); if (e.key === 'Escape') {inp.value = ''; resEl.style.display = 'none'; inp.blur();} if (e.key === 'Enter') resEl.firstChild?.click();});
+  inp.addEventListener('keyup', e => e.stopPropagation());
+  inp.addEventListener('input', () => {
+    const q = inp.value.trim(); resEl.innerHTML = '';
+    if (!q) {resEl.style.display = 'none'; return;}
+    const r = SEARCH.filter(o => o.n.includes(q)).sort((a, b) => (a.n.startsWith(q) ? 0 : 1) - (b.n.startsWith(q) ? 0 : 1) || a.rk - b.rk || a.n.length - b.n.length).slice(0, 8);
+    if (!r.length) {resEl.innerHTML = '<div><span>没有找到</span></div>'; resEl.style.display = 'block'; return;}
+    for (const o of r) {
+      const d = document.createElement('div'); d.innerHTML = `<span></span><i></i>`; d.querySelector('span').textContent = o.n; d.querySelector('i').textContent = o.t;
+      d.addEventListener('click', () => {B.cx = o.x; B.cz = o.z; B.mpp = Math.min(B.mpp, o.t === '道路' ? 2 : 1); resEl.style.display = 'none'; inp.blur(); showCard(o.x, o.z, o.n, `${o.t} · ${dist(o.x, o.z)}`);});
+      resEl.appendChild(d);
+    }
+    resEl.style.display = 'block';
+  });
+  // 比例尺：挑一个整数长度，大概 60~120 像素
+  function drawScale() {
+    const steps = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
+    let L = steps[0]; for (const s of steps) if (s / B.mpp <= 120) L = s;
+    bscale.textContent = L >= 1000 ? `${L / 1000} 公里` : `${L} 米`; bbar.style.width = (L / B.mpp) + 'px';
+  }
+  let bt = 0;
+  function drawBig(dt) {
+    bt -= dt;
+    if (!B.dirty && bt > 0) return;
+    bt = .25; B.dirty = false;
+    const d = Math.min(2, devicePixelRatio || 1), Wc = Math.round(bcv.clientWidth * d), Hc = Math.round(bcv.clientHeight * d);
+    if (!Wc || !Hc) return;
+    if (bcv.width !== Wc || bcv.height !== Hc) {bcv.width = Wc; bcv.height = Hc;}
+    B.placed = render(bg, Wc, Hc, {cx: B.cx, cz: B.cz, mpp: B.mpp / d, rot: 0, ox: Wc / 2, oy: Hc / 2}, d, {me, big: true, maxLab: 400, maxRoad: 120, rkCap: 4, pin: B.pin});
+    drawScale(); placeCard();
+  }
+
+  return {
+    get big() {return B.on;},
+    open: openBig, close: closeBig, B,
+    update(dt, x, z, heading, mode, speed, height) {
+      me.x = x; me.z = z; me.h = heading; lastMode = mode;
+      if (B.on) {drawBig(dt); return;}
+      t -= dt; if (t > 0) return; t = .08; drawSmall(x, z, heading, mode, speed, height);
+    },
+  };
+}

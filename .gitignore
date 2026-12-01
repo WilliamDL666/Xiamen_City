@@ -1,0 +1,10 @@
+# 原始下载数据和 Tripo 原件（单个文件超过 GitHub 100MB 上限，只在重新生成世界数据时用，本地保留）
+raw/
+
+# 缓存和临时文件
+__pycache__/
+*.pyc
+*.blend1
+*.tmp
+Thumbs.db
+desktop.ini

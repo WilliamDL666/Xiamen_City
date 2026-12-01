@@ -1,0 +1,1764 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>厦门试玩版</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@600;900&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#f4efe6;--dim:rgba(244,239,230,.62);--glass:rgba(10,16,28,.48);--line:rgba(255,255,255,.16);--acc:#ffb35c;--sea:#5fd0ff}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#0b1220;color:var(--ink);font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+#app canvas{display:block}
+.serif{font-family:"Noto Serif SC","Songti SC","SimSun",serif}
+#title{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:0 7vw 9vh;background:linear-gradient(180deg,rgba(5,10,20,0) 30%,rgba(5,10,20,.75) 100%);z-index:20;transition:opacity .8s}
+#title .en{letter-spacing:.3em;font-size:13px;color:var(--dim);margin-bottom:6px}
+#title h1{font-size:clamp(64px,13vw,150px);font-weight:900;line-height:1;text-shadow:0 6px 40px rgba(0,0,0,.5)}
+#title .sub{font-size:16px;margin:16px 0 26px;color:var(--ink);opacity:.9}
+#title .row{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+#title button{font:inherit;font-size:17px;padding:12px 34px;border-radius:999px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.12);color:#fff;cursor:pointer;backdrop-filter:blur(6px)}
+#title button:hover{background:rgba(255,255,255,.25)}
+#title button:disabled{opacity:.4;cursor:wait}
+#title .keys{font-size:12px;color:var(--dim);line-height:1.8}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10;opacity:0;transition:opacity .6s}
+#hud.on{opacity:1}
+.panel{background:var(--glass);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(8px)}
+#brand{position:absolute;left:16px;top:14px;padding:8px 14px;font-size:13px}
+#brand b{font-size:18px;margin-right:8px}
+#mini{position:absolute;right:16px;top:14px;padding:6px}
+#mini canvas{display:block;border-radius:8px}
+#speed{position:absolute;right:20px;bottom:74px;text-align:right}
+#speed .v{font-size:56px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 2px 12px rgba(0,0,0,.5)}
+#speed .u{font-size:12px;color:var(--dim)}
+#bar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:4px;padding:5px;pointer-events:auto;max-width:calc(100vw - 32px);overflow-x:auto}
+#bar button{font:inherit;font-size:13px;color:var(--ink);background:transparent;border:0;padding:8px 12px;border-radius:8px;cursor:pointer;white-space:nowrap}
+#bar button.on{background:rgba(255,255,255,.18)}
+#bar button kbd{font-size:10px;opacity:.55;margin-left:4px;font-family:inherit}
+#help{position:absolute;left:16px;bottom:16px;padding:10px 14px;font-size:12px;line-height:1.8;color:var(--dim)}
+#toast{position:fixed;left:50%;top:18%;transform:translateX(-50%);text-align:center;z-index:11;pointer-events:none;opacity:0;transition:opacity 1s}
+#toast .a{font-size:clamp(36px,6vw,64px);font-weight:900;text-shadow:0 4px 30px rgba(0,0,0,.6)}
+#toast .b{font-size:13px;letter-spacing:.3em;color:var(--ink);opacity:.8;margin-top:4px}
+#count{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:140px;font-weight:900;z-index:12;pointer-events:none;text-shadow:0 6px 40px rgba(0,0,0,.6)}
+#raceHud{position:absolute;left:50%;top:14px;transform:translateX(-50%);padding:8px 18px;text-align:center;display:none}
+#raceHud .t{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
+#raceHud .c{font-size:12px;color:var(--dim)}
+#result{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:26px 34px;text-align:center;z-index:15;display:none;min-width:280px}
+#result h2{font-size:30px;margin-bottom:8px}
+#result .t{font-size:48px;font-weight:700;font-variant-numeric:tabular-nums}
+#result .b{color:var(--dim);margin:6px 0 18px;font-size:14px}
+#result button{font:inherit;padding:9px 20px;margin:0 4px;border-radius:999px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.1);color:#fff;cursor:pointer}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:9;transition:opacity .9s}
+#touch{position:fixed;inset:auto 0 70px 0;display:none;justify-content:space-between;padding:0 16px;z-index:11;pointer-events:none}
+#touch .g{display:flex;gap:12px;pointer-events:auto}
+#touch div[data-k]{width:70px;height:70px;border-radius:50%;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);display:flex;align-items:center;justify-content:center;font-size:15px;backdrop-filter:blur(4px)}
+@media (max-width:700px){#help{display:none}#speed{bottom:160px}#speed .v{font-size:40px}#brand{font-size:11px}#mini canvas{width:150px!important;height:auto!important}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="app"></div>
+<div id="fade"></div>
+<div id="title">
+  <div class="en">鹭 岛 实 景</div>
+  <h1 class="serif">厦门</h1>
+  <div class="sub serif">中山路骑楼 · 鹭江道 · 双子塔 · 演武大桥 · 鼓浪屿</div>
+  <div class="row">
+    <button id="go" disabled>正在搭城市…</button>
+    <div class="keys">W A S D 或方向键开车 · 空格手刹 · 1 开车 2 飞 3 观光 · N 昼夜 · K 计时赛</div>
+  </div>
+  <div class="keys" style="margin-top:14px">地图数据 © OpenStreetMap 贡献者（ODbL）· 地形高程：AWS 地形瓦片 · 材质：Poly Haven · 车和楼：Kenney</div>
+</div>
+<div id="hud">
+  <div id="brand" class="panel serif"><b>厦门</b><span id="zone">中山路</span></div>
+  <div id="mini" class="panel"><canvas id="mc" width="220" height="150"></canvas></div>
+  <div id="raceHud" class="panel"><div class="t" id="rt">0.00</div><div class="c" id="rc"></div></div>
+  <div id="speed"><div class="v" id="sv">0</div><div class="u">公里/小时</div></div>
+  <div id="help" class="panel">W/↑ 油门 · S/↓ 刹车倒车 · A D 转向<br>空格 手刹漂移 · R 回到路上 · C 换镜头<br>N 白天/黄昏/雨夜 · K 计时赛 · M 静音<br><span style="opacity:.6">地图 © OpenStreetMap 贡献者</span></div>
+  <div id="bar" class="panel">
+    <button data-m="drive">开车<kbd>1</kbd></button>
+    <button data-m="fly">飞<kbd>2</kbd></button>
+    <button data-m="tour">观光<kbd>3</kbd></button>
+    <button data-m="walk">步行<kbd>4</kbd></button>
+    <button id="bt">昼夜<kbd>N</kbd></button>
+    <button id="br">计时赛<kbd>K</kbd></button>
+  </div>
+</div>
+<div id="toast"><div class="a serif" id="ta"></div><div class="b" id="tb"></div></div>
+<div id="count"></div>
+<div id="result" class="panel"><h2 class="serif">完成</h2><div class="t" id="rr"></div><div class="b" id="rb"></div><button id="again">再来一次</button><button id="quit">退出</button></div>
+<div id="touch"><div class="g"><div data-k="left">◀</div><div data-k="right">▶</div></div><div class="g"><div data-k="hb">漂</div><div data-k="down">刹</div><div data-k="up">油</div></div></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { SSRPass } from 'three/addons/postprocessing/SSRPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// ---------- 小工具 ----------
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), lerp=(a,b,t)=>a+(b-a)*t;
+const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+let seed=20261122; const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+const rr=(a,b)=>a+(b-a)*rnd(), pick=a=>a[Math.floor(rnd()*a.length)];
+const V3=THREE.Vector3, $=id=>document.getElementById(id);
+const M=(x,y,z,ry=0)=>new THREE.Matrix4().compose(new V3(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,ry,0)),new V3(1,1,1));
+const ML=(base,x,y,z,rx=0,ry=0,rz=0)=>base.clone().multiply(new THREE.Matrix4().compose(new V3(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry,rz)),new V3(1,1,1)));
+
+// ---------- 渲染器 ----------
+const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
+const PR=Math.min(devicePixelRatio,1.5);
+renderer.setPixelRatio(PR); renderer.setSize(innerWidth,innerHeight);
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+$('app').appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+scene.fog=new THREE.FogExp2(0xcfe2ef,0.00032);
+const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.5,9000);
+camera.position.set(0,300,600);
+const rt=new THREE.WebGLRenderTarget(innerWidth*PR,innerHeight*PR,{type:THREE.HalfFloatType,samples:4});
+const composer=new EffectComposer(renderer,rt);
+const renderPass=new RenderPass(scene,camera);composer.addPass(renderPass);
+// 雨夜的湿路面：屏幕空间反射，只在路面上算（wetMeshes），白天关掉省性能
+const wetMeshes=[];
+const ssr=new SSRPass({renderer,scene,camera,width:innerWidth,height:innerHeight,selects:wetMeshes,groundReflector:null});
+Object.assign(ssr,{thickness:.03,infiniteThick:false,maxDistance:120,opacity:.14,blur:true,fresnel:true,distanceAttenuation:true,bouncing:false});ssr.enabled=false;composer.addPass(ssr);
+const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.2,.75,.85);
+composer.addPass(bloom); composer.addPass(new OutputPass());
+// 最后一道：色差、暗角、胶片颗粒
+const finalPass=new ShaderPass({uniforms:{tDiffuse:{value:null},uT:{value:0},uCA:{value:.004},uVig:{value:.3},uGrain:{value:.02}},
+  vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`uniform sampler2D tDiffuse;uniform float uT,uCA,uVig,uGrain;varying vec2 vUv;
+float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+void main(){vec2 d=vUv-.5;float r=length(d);vec2 o=d*r*uCA*1.2;
+ vec3 c=vec3(texture2D(tDiffuse,vUv+o).r,texture2D(tDiffuse,vUv).g,texture2D(tDiffuse,vUv-o).b);
+ c*=1.-uVig*smoothstep(.2,.85,r);c+=(h(vUv*1000.+fract(uT)*91.)-.5)*uGrain;gl_FragColor=vec4(c,1.);}`});
+composer.addPass(finalPass);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);});
+
+// ---------- 真实材质（Poly Haven CC0，1K：颜色 / 法线 / 粗糙度） ----------
+const TL=new THREE.TextureLoader();
+function pbr(id,rep,extra={}){const f=(n,srgb)=>{const t=TL.load(`assets/tex/${id}_${n}.jpg`);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep);t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());if(srgb)t.colorSpace=THREE.SRGBColorSpace;return t;};
+  return new THREE.MeshStandardMaterial({map:f('diff',true),normalMap:f('nor'),roughnessMap:f('rough'),roughness:1,...extra});}
+// 模型：Kenney Car Kit（CC0 低模车）、Poly Haven 路灯（CC0）
+const GL=new GLTFLoader(),CARS={},lampGlow=[];
+const CAR_NAMES=['sedan','sedan-sports','hatchback-sports','suv','suv-luxury','taxi','van','delivery','police','ambulance','truck'];
+const [lampGLTF]=await Promise.all([GL.loadAsync('assets/models/street_lamp_01/street_lamp_01.gltf'),...CAR_NAMES.map(async n=>{CARS[n]=(await GL.loadAsync(`assets/models/cars/${n}.glb`)).scene;})]);
+// 大楼：Kenney City Kit Commercial（CC0），14 栋普通楼 + 5 栋摩天楼
+const BLD_NAMES=[...'abcdefghijklmn'].map(c=>'building-'+c).concat([...'abcde'].map(c=>'building-skyscraper-'+c));
+const BLD=await Promise.all(BLD_NAMES.map(async n=>{const sc=(await GL.loadAsync(`assets/models/city/${n}.glb`)).scene;let geo;sc.traverse(o=>{if(o.isMesh&&!geo){o.updateWorldMatrix(true,false);geo=o.geometry.clone().applyMatrix4(o.matrixWorld);}});
+  geo.computeBoundingBox();const bb=geo.boundingBox,sx=bb.max.x-bb.min.x,sy=bb.max.y-bb.min.y,sz=bb.max.z-bb.min.z,foot=Math.max(sx,sz);
+  return {name:n,geo,foot,h:sy,d:sz,ratio:sy/foot,pre:new THREE.Matrix4().makeTranslation(-(bb.min.x+bb.max.x)/2,-bb.min.y,-(bb.min.z+bb.max.z)/2),inst:[]};}));
+const loadImg=src=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('贴图没加载上：'+src));i.src=src;});
+const [imPlaster,imConc,imPal]=await Promise.all([loadImg('assets/tex/white_plaster_rough_02_diff.jpg'),loadImg('assets/tex/concrete_wall_008_diff.jpg'),loadImg('assets/models/city/Textures/colormap.png')]);
+// Kenney 楼的材质：调色板贴图；夜里的窗灯——把调色板里淡蓝色的玻璃色块挑出来做自发光遮罩，
+// 再在着色器里按 3 米左右的格子随机关掉一半，冷暖也随机，免得整栋楼一样亮
+const bldMat=(()=>{const W=imPal.width,H=imPal.height,[c,g]=cv(W,H);g.drawImage(imPal,0,0);const d=g.getImageData(0,0,W,H),p=d.data;
+  for(let i=0;i<p.length;i+=4){const r=p[i],gg=p[i+1],b=p[i+2],glass=b>190&&r>150&&b>r+12;p[i]=glass?255:0;p[i+1]=glass?214:0;p[i+2]=glass?160:0;}
+  const[c2,g2]=cv(W,H);g2.putImageData(d,0,0);
+  const map=new THREE.Texture(imPal);map.colorSpace=THREE.SRGBColorSpace;map.flipY=false;map.needsUpdate=true;
+  const em=new THREE.CanvasTexture(c2);em.colorSpace=THREE.SRGBColorSpace;em.flipY=false;
+  const m=new THREE.MeshStandardMaterial({map,emissiveMap:em,emissive:0xffffff,emissiveIntensity:0,roughness:.65,metalness:.15});
+  m.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;').replace('#include <project_vertex>','#include <project_vertex>\nvWP=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;\nfloat hh(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}')
+      .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nvec3 cell=floor(vWP*vec3(.3,.31,.3));float rn=hh(cell);totalEmissiveRadiance*=step(.58,rn)*(.45+hh(cell+3.1))*mix(vec3(1.),vec3(.75,.9,1.25),step(.7,hh(cell+7.7)));');};
+  return m;})();
+
+// ---------- 贴图（窗户立面用 canvas 画，墙面底子用真实灰泥 / 混凝土照片铺） ----------
+function cv(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return [c,c.getContext('2d')];}
+function tex(c,rep=true){const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;if(rep)t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;}
+function noise(g,w,h,base,amt,n){g.fillStyle=base;g.fillRect(0,0,w,h);for(let i=0;i<n;i++){const v=(rnd()-.5)*amt;g.fillStyle=v>0?`rgba(255,255,255,${v})`:`rgba(0,0,0,${-v})`;g.fillRect(rnd()*w,rnd()*h,1+rnd()*3,1+rnd()*3);}}
+function makeWin({size=512,cols=8,rows=8,wall='#d9d6cf',glass='#3a4552',lit=['#ffd9a0','#fff1d0','#cfe6ff','#ffc070'],p=.45,mx=.18,my=.22}){
+  const [c,g]=cv(size,size),[e,ge]=cv(size,size);
+  noise(g,size,size,wall,.08,4000); ge.fillStyle='#000'; ge.fillRect(0,0,size,size);
+  const cw=size/cols, rh=size/rows;
+  for(let r=0;r<rows;r++)for(let k=0;k<cols;k++){
+    const x=k*cw+cw*mx,y=r*rh+rh*my,w=cw*(1-2*mx),h=rh*(1-2*my);
+    g.fillStyle=glass;g.fillRect(x,y,w,h);g.fillStyle='rgba(255,255,255,.1)';g.fillRect(x,y,w,h*.3);
+    if(rnd()<p){ge.globalAlpha=.55+rnd()*.45;ge.fillStyle=pick(lit);ge.fillRect(x,y,w,h);ge.globalAlpha=1;}
+  }
+  return {map:tex(c),em:tex(e)};
+}
+// 立面：楼板线、窗框、竖梃、玻璃上亮下暗的反光、亮灯的窗带窗帘渐变；arch=拱形窗（骑楼）
+function makeFacade({size=1024,cols=12,rows=9,wall='#d9d6cf',slab='#bdb8ae',frame='#e9e7e2',glass=['#4d6070','#2e3b47'],lit=['#ffd9a0','#fff1d0','#cfe6ff','#ffc070'],p=.35,mx=.14,my=.2,arch=false,balcony=0,wallImg=null,tileM=28}){
+  const [c,g]=cv(size,size),[e,ge]=cv(size,size);
+  noise(g,size,size,wall,.06,14000); ge.fillStyle='#000'; ge.fillRect(0,0,size,size);
+  if(wallImg){const ts=size/(tileM/2.5);for(let y=0;y<size;y+=ts)for(let x=0;x<size;x+=ts)g.drawImage(wallImg,x,y,ts+1,ts+1);
+    g.globalCompositeOperation='screen';g.fillStyle='#8a8a8a';g.fillRect(0,0,size,size);              // 照片偏灰，提亮成接近白墙，颜色交给顶点色去染
+    g.globalCompositeOperation='multiply';g.fillStyle=wall;g.fillRect(0,0,size,size);g.globalCompositeOperation='source-over';}
+  const cw=size/cols,rh=size/rows;
+  for(let r=0;r<rows;r++){g.fillStyle=slab;g.fillRect(0,(r+1)*rh-rh*.07,size,rh*.07);g.fillStyle='rgba(0,0,0,.12)';g.fillRect(0,(r+1)*rh-rh*.01,size,rh*.02);
+    for(let k=0;k<cols;k++){const x=k*cw+cw*mx,y=r*rh+rh*my,w=cw*(1-2*mx),h=rh*(1-2*my)-rh*.07;
+      const path=()=>{g.beginPath();if(arch){g.moveTo(x,y+h);g.lineTo(x,y+w/2);g.arc(x+w/2,y+w/2,w/2,Math.PI,0);g.lineTo(x+w,y+h);g.closePath();}else g.rect(x,y,w,h);};
+      g.save();g.translate(0,0);g.lineWidth=cw*.05;g.strokeStyle=frame;path();g.stroke();
+      const gr=g.createLinearGradient(0,y,0,y+h);gr.addColorStop(0,glass[0]);gr.addColorStop(1,glass[1]);g.fillStyle=gr;path();g.fill();
+      g.fillStyle='rgba(255,255,255,.07)';g.beginPath();g.moveTo(x,y+h*.7);g.lineTo(x+w*.5,y);g.lineTo(x+w*.75,y);g.lineTo(x,y+h);g.fill();
+      g.fillStyle=frame;g.fillRect(x+w/2-cw*.015,y,cw*.03,h);g.fillRect(x,y+h*.62,w,cw*.025);
+      if(balcony&&rnd()<balcony){g.fillStyle='rgba(235,232,225,.95)';g.fillRect(x-cw*.06,y+h*.72,w+cw*.12,h*.28);g.fillStyle='rgba(0,0,0,.15)';g.fillRect(x-cw*.06,y+h*.72,w+cw*.12,h*.03);}
+      if(rnd()<p){const col=pick(lit),lg=ge.createLinearGradient(0,y,0,y+h);lg.addColorStop(0,col);lg.addColorStop(1,'rgba(0,0,0,0)');ge.globalAlpha=.45+rnd()*.55;ge.fillStyle=rnd()<.6?col:lg;
+        ge.beginPath();if(arch){ge.moveTo(x,y+h);ge.lineTo(x,y+w/2);ge.arc(x+w/2,y+w/2,w/2,Math.PI,0);ge.lineTo(x+w,y+h);ge.closePath();}else ge.rect(x,y,w,h);ge.fill();
+        if(rnd()<.4){ge.fillStyle='rgba(0,0,0,.55)';ge.fillRect(x,y,w*rr(.2,.5),h);}ge.globalAlpha=1;}
+      g.restore();}}
+  const t1=tex(c),t2=tex(e);t1.generateMipmaps=t2.generateMipmaps=true;return {map:t1,em:t2};
+}
+const WC=makeFacade({balcony:.25,wallImg:imConc,tileM:28,wall:'#e4e0d8'});                                                                                // 城市楼：12 列 × 9 层 / 28 米
+const WH=makeFacade({size:512,cols:6,rows:4,wall:'#efe9dd',slab:'#e2d9c8',frame:'#f7f3ea',glass:['#5a4a3c','#2e241c'],lit:['#ffc27a','#ffb060','#ffe0a8'],p:.45,mx:.2,my:.16,arch:true,wallImg:imPlaster,tileM:12}); // 骑楼、老房子
+const WV=makeFacade({size:512,cols:4,rows:3,wall:'#f3ece0',slab:'#e6dccb',frame:'#ffffff',glass:['#47685a','#25382f'],lit:['#ffc27a','#ffb060','#ffe0a8'],p:.4,mx:.17,my:.14,arch:true,balcony:.45,wallImg:imPlaster,tileM:12}); // 鼓浪屿灰泥别墅
+const WBK=(()=>{const f=makeFacade({size:512,cols:4,rows:3,wall:'#a9533b',slab:'#e9e1d2',frame:'#f6f1e6',glass:['#3c574b','#22322a'],lit:['#ffc27a','#ffb060','#ffe0a8'],p:.4,mx:.17,my:.14,arch:true,balcony:.3,tileM:12});
+  const c=f.map.image,g=c.getContext('2d');g.globalCompositeOperation='multiply';g.strokeStyle='rgba(60,25,15,.35)';g.lineWidth=1;     // 砖缝
+  for(let y=0;y<c.height;y+=8){g.beginPath();g.moveTo(0,y);g.lineTo(c.width,y);g.stroke();for(let x=((y/8)%2)*10;x<c.width;x+=20){g.beginPath();g.moveTo(x,y);g.lineTo(x,y+8);g.stroke();}}
+  g.globalCompositeOperation='source-over';f.map.needsUpdate=true;return f;})();   // 鼓浪屿红砖别墅
+const WT=makeFacade({cols:16,rows:12,wall:'#7c95ab',slab:'#8ea5b8',frame:'#a9bccb',glass:['#9fbcd6','#2a4561'],lit:['#e8f4ff','#bfe0ff','#fff6dc'],p:.4,mx:.04,my:.06}); // 双子塔幕墙
+
+// 路面标线：透明底，只画线和红色自行车道，叠在真实沥青上；带一点磨损
+function markTex(){const W=256,S=1024,[c,g]=cv(W,S),X=o=>(o+10)/20*W;
+  g.fillStyle='rgba(170,58,46,.82)';g.fillRect(X(7.2),0,X(9.6)-X(7.2),S);
+  const line=(o,col,dash,w=3)=>{g.fillStyle=col;if(!dash)g.fillRect(X(o)-w/2,0,w,S);else for(let y=0;y<S;y+=320)g.fillRect(X(o)-w/2,y,w,160);};
+  const wh='rgba(236,236,230,.92)',ye='rgba(240,190,50,.92)';
+  line(-7.4,wh);line(7.2,wh);line(-3.6,wh,true);line(3.6,wh,true);line(-.22,ye,false,2.5);line(.22,ye,false,2.5);
+  g.fillStyle=wh;for(let y=120;y<S;y+=512){g.beginPath();g.arc(X(8.4)-9,y,6,0,7);g.arc(X(8.4)+9,y,6,0,7);g.fill();}
+  g.globalCompositeOperation='destination-out';for(let k=0;k<9000;k++){g.fillStyle=`rgba(0,0,0,${rnd()*.7})`;g.fillRect(rnd()*W,rnd()*S,1+rnd()*2,1+rnd()*2);}g.globalCompositeOperation='source-over';
+  const t=tex(c);t.wrapS=THREE.ClampToEdgeWrapping;return t;}
+
+// ---------- 材质 ----------
+const cityMat=new THREE.MeshStandardMaterial({map:WC.map,emissiveMap:WC.em,emissive:0xffffff,emissiveIntensity:0,vertexColors:true,roughness:.75,metalness:.05});
+const villaMat=new THREE.MeshStandardMaterial({map:WV.map,emissiveMap:WV.em,emissive:0xffffff,emissiveIntensity:0,vertexColors:true,roughness:.85});
+const brickMat=new THREE.MeshStandardMaterial({map:WBK.map,emissiveMap:WBK.em,emissive:0xffffff,emissiveIntensity:0,vertexColors:true,roughness:.9});
+const houseMat=new THREE.MeshStandardMaterial({map:WH.map,emissiveMap:WH.em,emissive:0xffffff,emissiveIntensity:0,vertexColors:true,roughness:.85});
+const towerMat=new THREE.MeshStandardMaterial({map:WT.map,emissiveMap:WT.em,emissive:0xffffff,emissiveIntensity:0,vertexColors:true,roughness:.18,metalness:.35,envMapIntensity:1.3});
+const roofMat=pbr('clay_roof_tiles_02',.45,{vertexColors:true});                 // 闽南红瓦
+const plainMat=pbr('white_plaster_rough_02',1,{vertexColors:true});plainMat.color.setScalar(1.35);  // 廊柱、山花、桥墩这些小件
+const hillMat=pbr('aerial_grass_rock',7,{vertexColors:true});                      // 山、鼓浪屿
+const concMat=pbr('concrete_wall_008',1,{color:'#c9c4ba',side:THREE.DoubleSide}); // 桥身
+// 会被雨打湿的材质：粗糙度跟着 cur.wet 走（下雨时路面像镜子，水洼更亮）
+const WET=[];const wetMat=m=>{WET.push(m);return m;};
+const markMat=new THREE.MeshStandardMaterial({map:markTex(),transparent:true,roughness:.6,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+const railMat=new THREE.MeshStandardMaterial({color:'#c9ced4',metalness:.6,roughness:.4,side:THREE.DoubleSide});
+const railLight=new THREE.MeshStandardMaterial({color:'#000',emissive:'#3fb8ff',emissiveIntensity:.3,side:THREE.DoubleSide});
+const lampMat=new THREE.MeshStandardMaterial({color:'#444',emissive:'#ffd59a',emissiveIntensity:0});
+const ledMat=new THREE.MeshStandardMaterial({color:'#111',emissive:'#55ddff',emissiveIntensity:0});
+const signCols=['#ff3b4a','#38e1ff','#ffd43b','#ff5fd2'];
+const signMats=signCols.map(c=>new THREE.MeshStandardMaterial({color:'#222',emissive:c,emissiveIntensity:.4}));
+
+// ---------- 霓虹招牌：全部是 OSM 里的真实店名，挂在真实位置 ----------
+// 图集 2048×4096：上面 96 格横招牌（512×128，一行 4 个），下面 16 格竖招牌（128×512，一行 16 个，给中山路的店）
+const NEON=['#ff3b6b','#38e1ff','#ffd43b','#ff5fd2','#6dff8a','#ff8a3b','#a77bff'];
+const SHOP_COL={restaurant:['#ff5a3c','#ffb03b'],fast_food:['#ff3b4a','#ffd43b'],cafe:['#6dff8a','#38e1ff'],bar:['#ff5fd2','#a77bff'],hotel:['#a77bff','#38e1ff'],guest_house:['#a77bff','#ff8a3b'],
+  bank:['#38a8ff','#e8f4ff'],pharmacy:['#6dff8a','#e8f4ff'],shop:['#ff5fd2','#ffd43b','#38e1ff'],attraction:['#ffd43b'],museum:['#ffd43b','#ff8a3b']};
+const shortName=n=>n.replace(/[（(].*?[)）]/g,'').trim()||n;
+const neonTexC=(()=>{const[c]=cv(2048,4096);return c;})();
+const neonTex=tex(neonTexC,false);neonTex.generateMipmaps=true;
+const neonMat=new THREE.MeshStandardMaterial({map:neonTex,emissiveMap:neonTex,emissive:0xffffff,emissiveIntensity:.6,roughness:.45});
+async function drawShopAtlas(H,V){   // H：横招牌 [{name,col}]，V：竖招牌
+  try{await Promise.race([document.fonts.load('900 64px "Noto Serif SC"',H.concat(V).map(s=>s.name).join('')),new Promise(r=>setTimeout(r,3000))]);}catch(e){}
+  const g=neonTexC.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,2048,4096);g.textAlign='center';g.textBaseline='middle';
+  const FONT=s=>`900 ${s}px "Noto Serif SC","PingFang SC","Microsoft YaHei",sans-serif`;
+  const board=(x,y,w,h,col)=>{g.fillStyle='#08070d';g.fillRect(x+4,y+4,w-8,h-8);g.save();g.shadowColor=col;g.shadowBlur=18;g.strokeStyle=col;g.lineWidth=5;g.strokeRect(x+12,y+12,w-24,h-24);g.restore();};
+  const glow=(fn,col)=>{g.save();g.fillStyle=col;g.shadowColor=col;g.shadowBlur=26;fn();g.shadowBlur=10;fn();g.fillStyle='#fff8f0';g.shadowBlur=3;g.globalAlpha=.75;fn();g.restore();};
+  H.forEach((s,k)=>{const x=(k%4)*512,y=Math.floor(k/4)*128;board(x,y,512,128,s.col);let f=76;g.font=FONT(f);while(g.measureText(s.name).width>460&&f>22){f-=3;g.font=FONT(f);}glow(()=>g.fillText(s.name,x+256,y+66),s.col);});
+  V.forEach((s,k)=>{const x=(k%16)*128,y=3072+Math.floor(k/16)*512,ch=[...s.name],n=ch.length,f=Math.min(84,440/n);board(x,y,128,512,s.col);g.font=FONT(f);glow(()=>ch.forEach((c,j)=>g.fillText(c,x+64,y+256+(j-(n-1)/2)*f*1.04)),s.col);});
+  neonTex.needsUpdate=true;}
+function neonGeo(vert,k,w,h){const g=new THREE.PlaneGeometry(w,h),uv=g.attributes.uv;let u0,v0,du,dv;
+  if(vert){u0=(k%16)*128/2048;du=128/2048;v0=1-(3072+Math.floor(k/16)*512+512)/4096;dv=512/4096;}
+  else{u0=(k%4)*512/2048;du=512/2048;v0=1-(Math.floor(k/4)*128+128)/4096;dv=128/4096;}
+  for(let i=0;i<uv.count;i++)uv.setXY(i,u0+uv.getX(i)*du,v0+uv.getY(i)*dv);return g;}
+// 招牌朝 -z（在局部坐标里朝向街面）；hang=true 是垂直于墙挑出去的竖招牌，两面都贴，背面不会是反字
+function neon(vert,k,w,h,m,hang){if(hang){push(G.neon,neonGeo(vert,k,w,h),'#fff',ML(m,0,0,0,0,Math.PI/2));push(G.neon,neonGeo(vert,k,w,h),'#fff',ML(m,0,0,0,0,-Math.PI/2));}
+  else push(G.neon,neonGeo(vert,k,w,h),'#fff',ML(m,0,0,0,0,Math.PI));}
+
+// ---------- 几何体收集，最后合并成几个大网格 ----------
+const COLL=[];   // 步行模式的碰撞：楼的占地（朝向矩形或圆）
+const G={villa:[],brick:[],trim:[],stall:[],city:[],house:[],tower:[],roof:[],plain:[],hill:[],led:[],neon:[],sign:[[],[],[],[]]};
+function push(list,g,col,m,cf){
+  if(g.index) g=g.toNonIndexed();
+  if(!g.attributes.uv) g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count*2),2));
+  if(m) g.applyMatrix4(m);
+  const n=g.attributes.position.count,c=new Float32Array(n*3),cc=new THREE.Color(col),p=g.attributes.position;
+  let y0=1e9;if(AO.on)for(let i=0;i<n;i++)y0=Math.min(y0,p.getY(i));
+  for(let i=0;i<n;i++){const q=cf?cf(p.getX(i),p.getY(i),p.getZ(i)):cc;const a=AO.on&&p.getY(i)<y0+.05?.68:1;c[i*3]=q.r*a;c[i*3+1]=q.g*a;c[i*3+2]=q.b*a;}
+  g.setAttribute('color',new THREE.BufferAttribute(c,3)); list.push(g);
+}
+const AO={on:false};                  // 有窗贴图的楼：墙根压暗一点，假装环境光遮蔽
+function addBox(list,w,h,d,T,col,m){
+  const g=new THREE.BoxGeometry(w,h,d);AO.on=!!T&&h>3;
+  if(T){const uv=g.attributes.uv,F=[[d,h],[d,h],[w,d],[w,d],[w,h],[w,h]],ox=Math.floor(rnd()*12)/12,oy=0;
+    for(let f=0;f<6;f++)for(let v=0;v<4;v++){const j=f*4+v;if(f===2||f===3)uv.setXY(j,.003,.003);else uv.setXY(j,uv.getX(j)*F[f][0]/T+ox,uv.getY(j)*F[f][1]/T+oy);}}
+  push(list,g,col,m);AO.on=false;
+}
+const addBoxL=(list,w,h,d,T,col,base,x,y,z,rx=0,ry=0)=>addBox(list,w,h,d,T,col,ML(base,x,y,z,rx,ry));
+function bake(list,mat,cast=true,recv=true){if(!list.length)return null;const m=new THREE.Mesh(mergeGeometries(list,false),mat);m.castShadow=cast;m.receiveShadow=recv;scene.add(m);return m;}
+
+// ---------- 真实厦门：OpenStreetMap 的海岸线、道路、楼 + AWS 地形高程（数据由 tools/build_osm.py 生成） ----------
+// 坐标：x 向东、z 向南，单位米，原点在北纬 24.443°、东经 118.090°
+const XM=await (await fetch('assets/xiamen.json',{cache:'no-store'})).json();
+const GR=XM.grid,GH=Float32Array.from(GR.h,v=>v/10),GM=Uint8Array.from(GR.m);
+function groundH(x,z){const i=(x-GR.x0)/GR.cell,j=(z-GR.z0)/GR.cell,i0=clamp(Math.floor(i),0,GR.nx-2),j0=clamp(Math.floor(j),0,GR.nz-2),a=clamp(i-i0,0,1),b=clamp(j-j0,0,1),k=j0*GR.nx+i0;
+  return GH[k]*(1-a)*(1-b)+GH[k+1]*a*(1-b)+GH[k+GR.nx]*(1-a)*b+GH[k+GR.nx+1]*a*b;}
+const maskAt=(x,z)=>{const i=clamp(Math.round((x-GR.x0)/GR.cell),0,GR.nx-1),j=clamp(Math.round((z-GR.z0)/GR.cell),0,GR.nz-1);return GM[j*GR.nx+i];};
+const inLand=(x,z)=>groundH(x,z)>.6;
+const GLY={x:XM.gly[0],z:XM.gly[1]},TWP={x:XM.towers[0],z:XM.towers[1]},XMU={x:XM.xmu[0],z:XM.xmu[1]};
+
+// ---------- 开车路线：OSM 里 中山路 → 鹭江道 → 演武大桥 这条真实路径，去掉太密的点后用样条连起来 ----------
+const RAW=[];for(const p of XM.route){const q=RAW[RAW.length-1];if(!q||Math.hypot(p[0]-q[0],p[1]-q[1])>6)RAW.push(p);}
+const curve=new THREE.CatmullRomCurve3(RAW.map(([x,z])=>new V3(x,0,z)),false,'centripetal',.5);
+const L=curve.getLength(), N=Math.round(L), ds=L/N;
+const R={x:new Float32Array(N+1),z:new Float32Array(N+1),tx:new Float32Array(N+1),tz:new Float32Array(N+1),nx:new Float32Array(N+1),nz:new Float32Array(N+1),y:new Float32Array(N+1),wet:new Float32Array(N+1),name:new Array(N+1)};
+{const p=new V3(),t=new V3();let ri=0,last='中山路';
+ for(let i=0;i<=N;i++){curve.getPointAt(i/N,p);curve.getTangentAt(i/N,t);R.x[i]=p.x;R.z[i]=p.z;R.tx[i]=t.x;R.tz[i]=t.z;R.nx[i]=-t.z;R.nz[i]=t.x;
+   while(ri<RAW.length-1&&Math.hypot(RAW[ri+1][0]-p.x,RAW[ri+1][1]-p.z)<Math.hypot(RAW[ri][0]-p.x,RAW[ri][1]-p.z))ri++;
+   const nm=RAW[ri][2]||last;last=nm;R.name[i]=nm;R.wet[i]=nm==='演武大桥'?1:0;}}
+// 路面高度：跟着真实地形走，贴海那段不低于海堤；演武大桥是贴着海面的低桥，抬 4.5 米，两头有坡
+{const g=new Float32Array(N+1);for(let i=0;i<=N;i++)g[i]=Math.max(groundH(R.x[i],R.z[i]),1)+.3;
+ const blur=(a,W)=>{const b=new Float32Array(N+1);for(let i=0;i<=N;i++){let s=0,n=0;for(let k=-W;k<=W;k+=2){const j=clamp(i+k,0,N);s+=a[j];n++;}b[i]=s/n;}return b;};
+ const gs=blur(g,20),br=blur(blur(R.wet,60),60);for(let i=0;i<=N;i++)R.y[i]=Math.max(gs[i],lerp(gs[i],6.5,smooth(.05,.6,br[i])));}   // 演武大桥桥面离海面约 6.5 米
+// 路两侧 22 米内的地形压到路面以下：坡地不会再从路面里拱出来（相当于修路时挖出来的路堑）
+for(let i=0;i<=N;i+=3){const x=R.x[i],z=R.z[i],ci=Math.round((x-GR.x0)/GR.cell),cj=Math.round((z-GR.z0)/GR.cell);
+  for(let dj=-2;dj<=2;dj++)for(let di=-2;di<=2;di++){const a=ci+di,b=cj+dj;if(a<0||b<0||a>=GR.nx||b>=GR.nz)continue;
+    /* 中山路连骑楼一起压平（骑楼背面离街心约 28 米） */if(Math.hypot(GR.x0+a*GR.cell-x,GR.z0+b*GR.cell-z)>(R.name[i]==='中山路'?36:22))continue;const k=b*GR.nx+a;if(GH[k]>0&&GH[k]>R.y[i]-.45)GH[k]=Math.max(.7,R.y[i]-.45);}}
+const P=(i,off)=>({x:R.x[i]+R.nx[i]*off,z:R.z[i]+R.nz[i]*off});
+const ang=i=>Math.atan2(R.tx[i],R.tz[i]);
+let ZS_END=0;while(ZS_END<N&&R.name[ZS_END]==='中山路')ZS_END++;
+let BR0=0;while(BR0<N&&R.y[BR0]-groundH(R.x[BR0],R.z[BR0])<2.5)BR0++; let BR1=N;while(BR1>0&&R.y[BR1]-groundH(R.x[BR1],R.z[BR1])<2.5)BR1--;
+// 地名：沿路按真实路名分段；靠近双子塔那段单独叫「双子塔」
+const ZSUB={'中山路':'骑楼老街 · 百年商埠','鹭江道':'海滨大道 · 隔水对望鼓浪屿','演武大桥':'贴海而行 · 左手厦门大学','双子塔':'世茂海峡大厦 · 演武路口','白城':'白城沙滩 · 胡里山方向'};
+const ZONES=[];{let s=0;const nm=i=>{const n=R.name[i];return n==='鹭江道'&&Math.hypot(R.x[i]-TWP.x,R.z[i]-TWP.z)<380?'双子塔':n;};
+ for(let i=1;i<=N+1;i++)if(i>N||nm(i)!==nm(s)){ZONES.push([s,i,nm(s),ZSUB[nm(s)]||'']);s=i;}}
+const zoneAt=i=>ZONES.find(z=>i>=z[0]&&i<z[1]);
+
+// ---------- 鹭江道海边（照百度街景）：没有沙滩——路边一道绿篱 + 红花带，往外是种着榕树、椰子树的绿化带和花岗岩步道，临海一圈白色石栏杆，下面是海堤 ----------
+let LJ0=ZS_END+4,LJ1=LJ0;while(LJ1<N-1&&R.name[LJ1]==='鹭江道'&&R.y[LJ1]-groundH(R.x[LJ1],R.z[LJ1])<1.5)LJ1++;LJ1-=30;
+const LJW=new Float32Array(N+1),LJS=new Uint8Array(N+1);   // 每个采样点：步道外沿离路中心多远；外沿外面是不是海
+{const raw=new Float32Array(N+1);for(let i=LJ0;i<=LJ1;i++){let o=12;while(o<80&&inLand(R.x[i]+R.nx[i]*o,R.z[i]+R.nz[i]*o))o+=1;raw[i]=o;LJS[i]=o<80?1:0;}
+ for(let i=LJ0;i<=LJ1;i++){let s=0,n=0;for(let k=-15;k<=15;k++){const j=clamp(i+k,LJ0,LJ1);s+=raw[j];n++;}LJW[i]=clamp(s/n-1.5,22,70);}
+ for(let i=LJ0;i<=LJ1;i+=2)for(let o=10;o<=LJW[i]+6;o+=5){const x=R.x[i]+R.nx[i]*o,z=R.z[i]+R.nz[i]*o,a=Math.round((x-GR.x0)/GR.cell),b=Math.round((z-GR.z0)/GR.cell);
+   if(a<0||b<0||a>=GR.nx||b>=GR.nz)continue;const k=b*GR.nx+a;if(GM[k]===2)GM[k]=0;if(GH[k]>0&&o<LJW[i]-3)GH[k]=Math.min(GH[k],Math.max(.7,R.y[i]-.2));}
+ for(let i=LJ0;i<=LJ1;i+=2){if(!LJS[i])continue;for(let o=LJW[i]+12;o<=95;o+=5){const x=R.x[i]+R.nx[i]*o,z=R.z[i]+R.nz[i]*o,a=Math.round((x-GR.x0)/GR.cell),b=Math.round((z-GR.z0)/GR.cell);   // 步道外面多出来的那点沙滩、滩涂改成海：鹭江道是海堤直接下水
+   if(a<0||b<0||a>=GR.nx||b>=GR.nz)continue;const k=b*GR.nx+a;if(GH[k]>-1.5)GH[k]=-1.8;}}}   // 沙滩改铺装，步道底下的地形压到步道以下
+
+// 鼓浪屿：满岛花园和大榕树，地表按绿地铺（之后再密密地种树）
+for(let b=0;b<GR.nz;b++)for(let a=0;a<GR.nx;a++){const k=b*GR.nx+a;if(GH[k]>.6&&GR.x0+a*GR.cell<-450&&GM[k]!==2)GM[k]=1;}
+// 双子塔周边是填海出来的广场，不是沙滩：260 米内的沙地改成铺装
+for(let b=0;b<GR.nz;b++)for(let a=0;a<GR.nx;a++){const k=b*GR.nx+a;if(GM[k]===2&&GH[k]>0&&Math.hypot(GR.x0+a*GR.cell-TWP.x,GR.z0+b*GR.cell-TWP.z)<260)GM[k]=0;}
+// ---------- 地形：20 米一格的真实高程；城区铺装、山林草地、海边沙滩三种地表在着色器里混 ----------
+{const nx=GR.nx,nz=GR.nz,pos=new Float32Array(nx*nz*3),uv=new Float32Array(nx*nz*2),gA=new Float32Array(nx*nz),sA=new Float32Array(nx*nz),idx=[];
+ for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const k=j*nx+i,x=GR.x0+i*GR.cell,z=GR.z0+j*GR.cell;pos.set([x,GH[k],z],k*3);uv.set([x/6,z/6],k*2);gA[k]=GM[k]===1?1:0;sA[k]=GM[k]===2||GH[k]<0?1:0;}
+ for(let j=0;j<nz-1;j++)for(let i=0;i<nx-1;i++){const a=j*nx+i,b=a+1,c=a+nx,d=c+1;idx.push(a,c,b,b,c,d);}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+ g.setAttribute('aG',new THREE.BufferAttribute(gA,1));g.setAttribute('aS',new THREE.BufferAttribute(sA,1));g.setIndex(idx);g.computeVertexNormals();
+ const mat=pbr('concrete_pavement',1,{color:'#d0cbc0'}),grass=pbr('aerial_grass_rock',1).map,sand=pbr('coast_sand_01',1).map;
+ mat.onBeforeCompile=sh=>{sh.uniforms.tGrass={value:grass};sh.uniforms.tSand={value:sand};
+   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aG,aS;varying float vG,vS;').replace('#include <uv_vertex>','#include <uv_vertex>\nvG=aG;vS=aS;');
+   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D tGrass,tSand;varying float vG,vS;')
+     .replace('#include <map_fragment>','#include <map_fragment>\n{vec2 tu=vMapUv;vec3 gr=texture2D(tGrass,tu*.12).rgb*vec3(.62,.8,.5);vec3 sa=texture2D(tSand,tu*.6).rgb*vec3(1.,.95,.85);diffuseColor.rgb=mix(diffuseColor.rgb,gr,smoothstep(.15,.85,vG));diffuseColor.rgb=mix(diffuseColor.rgb,sa,smoothstep(.15,.85,vS));}');};
+ const m=new THREE.Mesh(g,mat);m.receiveShadow=true;scene.add(m);}
+// 湖（芙蓉湖、演武池……）、运动场、跑道
+{const flat=(rings,mat,dy,collect)=>{const gs=[];for(const r of rings){if(r.length<4)continue;const pts=r.map(([x,z])=>new THREE.Vector2(x,-z));const sh=new THREE.Shape(pts);const g=new THREE.ShapeGeometry(sh);g.rotateX(-Math.PI/2);
+     const c=r.reduce((a,p)=>[a[0]+p[0]/r.length,a[1]+p[1]/r.length],[0,0]);g.translate(0,groundH(c[0],c[1])+dy,0);const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)/6,uv.getY(i)/6);gs.push(g.index?g.toNonIndexed():g);}
+   if(!gs.length)return;const m=new THREE.Mesh(mergeGeometries(gs),mat);m.receiveShadow=true;scene.add(m);if(collect)wetMeshes.push(m);};
+ flat(XM.water,new THREE.MeshStandardMaterial({color:'#1f3d4a',roughness:.08,metalness:.2}),.25,true);
+ flat(XM.pitch,new THREE.MeshStandardMaterial({color:'#4f8a43',roughness:.9}),.18);
+ flat(XM.track,new THREE.MeshStandardMaterial({color:'#b5523d',roughness:.85}),.15);}
+
+// ---------- 路面、桥（开车这条路做得细：车道线、人行道、自行车道、桥墩、护栏灯带） ----------
+function strip(i0,i1,step,cols,uvf){const pos=[],uv=[],idx=[],C=cols.length,list=[];for(let i=i0;i<i1;i+=step)list.push(i);list.push(i1);
+  list.forEach((i,k)=>{for(let c=0;c<C;c++){const[o,y]=cols[c](i);pos.push(R.x[i]+R.nx[i]*o,y,R.z[i]+R.nz[i]*o);if(uvf)uv.push(...uvf(i,c,o));}
+    if(k>0)for(let c=0;c<C-1;c++){const a=(k-1)*C+c,b=k*C+c;idx.push(a,a+1,b,a+1,b+1,b);}});
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));if(uvf)g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;}
+const addMesh=(g,mat,cast=false,recv=true)=>{const m=new THREE.Mesh(g,mat);m.castShadow=cast;m.receiveShadow=recv;scene.add(m);return m;};
+const BRIDGE_LIGHTS=[],BRIDGE_POOLS=[],lampsExtra=[];
+function hashf(x,y,z){const s=Math.sin(x*12.99+y*78.23+z*37.71)*43758.5;return s-Math.floor(s);}
+const herringMat=wetMat(pbr('herringbone_pavement',.7,{color:'#e2d8ca'})),asphaltMat=wetMat(pbr('asphalt_02',1,{color:'#a8a8a8'}));
+{const top=[i=>[-10,R.y[i]],i=>[10,R.y[i]]],uvm=(i,c,o)=>[o/4,i*ds/4],uvf=(i,c,o)=>[(o+10)/20,i*ds/20];
+ wetMeshes.push(addMesh(strip(0,ZS_END+2,2,top,uvm),wetMat(pbr('granite_tile_04',.5,{color:'#f6f4ef'}))));   // 中山路：浅灰大块花岗岩石板（照片里的样子）
+ wetMeshes.push(addMesh(strip(ZS_END,N,2,top,uvm),asphaltMat));
+ addMesh(strip(ZS_END,N,2,top.map(f=>i=>{const[o,y]=f(i);return[o,y+.01];}),uvf),markMat);
+ addMesh(strip(ZS_END,N,2,[i=>[-10,R.y[i]+.15],i=>[-7.8,R.y[i]+.15]],uvm),wetMat(pbr('concrete_pavement',.6)));   // 人行道，高出路面 15 厘米
+ addMesh(strip(ZS_END,N,2,[i=>[-7.8,R.y[i]+.15],i=>[-7.8,R.y[i]-.05]],(i,c)=>[i*ds/4,c*.05]),concMat);   // 路缘石
+ const e=i=>R.y[i]-Math.max(groundH(R.x[i],R.z[i]),0), hr=i=>1.1*smooth(1.5,3.5,e(i)),uvw=(i,c)=>[i*ds/4,c*.4];
+ addMesh(strip(0,N,4,[i=>[-10,R.y[i]-2.5],i=>[-10,R.y[i]]],uvw),concMat);   // 路基两侧，落在地形里的部分看不见
+ addMesh(strip(0,N,4,[i=>[10,R.y[i]],i=>[10,R.y[i]-2.5]],uvw),concMat);
+ addMesh(strip(0,N,4,[i=>[10,R.y[i]-1.6],i=>[-10,R.y[i]-1.6]],(i,c,o)=>[i*ds/4,o/4]),concMat);
+ const b0=Math.max(0,BR0-150),b1=Math.min(N,BR1+150),platTop0=wetMat(pbr('granite_tile_04',.4,{color:'#d3cfc8'}));
+ // ---- 演武大桥（照实景照片）：白色桥身侧板、白色护栏（立柱 + 三道横杆，顶杆下藏灯带）、单柱 T 形桥墩、西段桥下观景平台 ----
+ const bw=new THREE.MeshStandardMaterial({color:'#e8e6e0',roughness:.55});
+ const hb=i=>smooth(1.5,3.5,e(i));const bwD=new THREE.MeshStandardMaterial({color:'#eeece6',roughness:.55,side:THREE.DoubleSide});                                                  // 在桥上的程度（0 地面 → 1 桥上）
+ for(const s of [-1,1]){
+   addMesh(strip(b0,b1,3,[i=>[s*10.3,R.y[i]+.85*hb(i)],i=>[s*10.3,R.y[i]-1.5*hb(i)-.05]]),bwD);                // 桥身侧板 + 矮墙外侧（白）
+   addMesh(strip(b0,b1,3,[i=>[s*9.95,R.y[i]],i=>[s*9.95,R.y[i]+.85*hb(i)],i=>[s*10.3,R.y[i]+.85*hb(i)]]),bwD);  // 矮墙内侧和墙顶
+   addMesh(strip(b0,b1,3,[i=>[s*10.12,R.y[i]+1.05*hb(i)],i=>[s*10.12,R.y[i]+1.15*hb(i)]]),bwD);                // 圆管扶手
+   addMesh(strip(b0,b1,3,[i=>[s*9.93,R.y[i]+.74*hb(i)],i=>[s*9.93,R.y[i]+.79*hb(i)]]),railLight,false,false);  // 墙顶下的灯带
+   addMesh(strip(b0,b1,3,[i=>[s*10.3,R.y[i]-.05*hb(i)],i=>[s*10.62,R.y[i]-.05*hb(i)],i=>[s*10.62,R.y[i]-.42*hb(i)],i=>[s*10.3,R.y[i]-.42*hb(i)]]),bwD);   // 挑出的檐口（桥身侧面不再是一整块平板）
+   addMesh(strip(b0,b1,3,[i=>[s*10.34,R.y[i]-.86*hb(i)],i=>[s*10.34,R.y[i]-.94*hb(i)]]),railLight,false,false);   // 侧板灯带（夜里从远处看是一条蓝线）
+   addMesh(strip(b0,b1,3,[i=>[s*10.32,R.y[i]-1.25*hb(i)],i=>[s*10.32,R.y[i]-1.5*hb(i)-.05]]),new THREE.MeshStandardMaterial({color:'#b9b5ad',roughness:.7,side:THREE.DoubleSide}));   // 侧板底下一道深色线脚
+ }
+ {const posts=[];for(let i=b0;i<b1;i+=2){if(hb(i)<.5)continue;for(const s of[-1,1]){const p=P(i,s*10.12);posts.push(M(p.x,R.y[i]+1,p.z,ang(i)));}}
+  const m=new THREE.InstancedMesh(new THREE.BoxGeometry(.18,.32,.12),bw,Math.max(1,posts.length));posts.forEach((a,k)=>m.setMatrixAt(k,a));m.count=posts.length;scene.add(m);}
+ // 厦大那一段的隔音屏：白色钢框，下面一大片透明玻璃，顶上一道白色实板（照百度街景）——只装在靠厦大的一侧
+ {const glassM=new THREE.MeshStandardMaterial({color:'#cfe3ea',transparent:true,opacity:.22,roughness:.05,metalness:.1,side:THREE.DoubleSide,depthWrite:false});
+  let a=-1;const segs=[];for(let i=b0;i<=b1;i++){const ok=R.x[i]>360&&R.x[i]<900&&hb(i)>.9;if(ok&&a<0)a=i;if((!ok||i===b1)&&a>=0){if(i-a>20)segs.push([a,i-1]);a=-1;}}
+  for(const[a0,a1]of segs){const sd=i=>R.nz[i]<0?1:-1;
+    addMesh(strip(a0,a1,3,[i=>[sd(i)*10.45,R.y[i]+1.2],i=>[sd(i)*10.45,R.y[i]+3.7]]),glassM,false,false);
+    addMesh(strip(a0,a1,3,[i=>[sd(i)*10.45,R.y[i]+3.7],i=>[sd(i)*10.45,R.y[i]+4.7]]),bwD);
+    addMesh(strip(a0,a1,3,[i=>[sd(i)*10.45,R.y[i]+1.12],i=>[sd(i)*10.45,R.y[i]+1.22]]),bwD);
+    for(let i=a0;i<=a1;i+=Math.max(1,Math.round(2.6/ds))){const p=P(i,sd(i)*10.45);addBox(G.trim,.22,3.9,.26,0,'#f1efea',M(p.x,R.y[i]+2.8,p.z,ang(i)));}}}
+ // 路中间：双波形钢护栏（矮立柱 + 两道横板），只在桥上
+ for(const hh of[.42,.66])addMesh(strip(b0,b1,3,[i=>[0,R.y[i]+hh*hb(i)],i=>[0,R.y[i]+(hh+.14)*hb(i)]]),new THREE.MeshStandardMaterial({color:'#dfe3e6',metalness:.6,roughness:.35,side:THREE.DoubleSide}));
+ {const mp=[];for(let i=b0;i<b1;i+=2){if(hb(i)<.9)continue;mp.push(M(R.x[i],R.y[i]+.4,R.z[i],ang(i)));}const m=new THREE.InstancedMesh(new THREE.BoxGeometry(.12,.8,.12),new THREE.MeshStandardMaterial({color:'#c7ccd0',metalness:.5,roughness:.4}),Math.max(1,mp.length));mp.forEach((a,k)=>m.setMatrixAt(k,a));m.count=mp.length;scene.add(m);}
+ // T 形桥墩：一根椭圆柱从海床升起，顶上宽大的盖梁托住桥面；盖梁下面一排向下照的灯（夜里亮）
+ const pierLight=new THREE.MeshStandardMaterial({color:'#222',emissive:'#f4f8ff',emissiveIntensity:0});BRIDGE_LIGHTS.push(pierLight);
+ for(let i=b0;i<b1;i+=30){if(e(i)<3)continue;const gnd=Math.min(groundH(R.x[i],R.z[i]),-1.5),top=R.y[i]-1.6,th=ang(i);
+   const col=new THREE.CylinderGeometry(1,1,top-1.5-gnd,16);col.scale(1.5,1,1);push(G.plain,col,'#e2dfd8',M(R.x[i],(top-1.5+gnd)/2,R.z[i],th+Math.PI/2));
+   const cap=M(R.x[i],top,R.z[i],th+Math.PI/2);addBoxL(G.plain,18,.9,2.6,0,'#ebe8e2',cap,0,-.45,0);addBoxL(G.plain,9,.7,2.2,0,'#e2dfd8',cap,0,-1.25,0);
+   const ld=new THREE.Mesh(new THREE.BoxGeometry(14,.08,.5),pierLight);ld.applyMatrix4(ML(cap,0,-.93,0));scene.add(ld);
+   BRIDGE_POOLS.push([R.x[i],.15,R.z[i]]);}
+ // 西段桥下的观景平台：比桥面低 3.5 米，往海那边伸出去，外沿有栏杆
+ {const p0=Math.max(b0,BR0-40),p1=Math.min(b1,BR0+260);
+  addMesh(strip(p0,p1,3,[i=>[-6,R.y[i]-3.6],i=>[19,R.y[i]-3.6]],(i,c,o)=>[o/4,i*ds/4]),platTop0);
+  addMesh(strip(p0,p1,3,[i=>[19,R.y[i]-3.6],i=>[19,R.y[i]-4.4]]),bw);
+  addMesh(strip(p0,p1,3,[i=>[18.9,R.y[i]-2.55],i=>[18.9,R.y[i]-2.45]]),bw);addMesh(strip(p0,p1,3,[i=>[18.9,R.y[i]-3.1],i=>[18.9,R.y[i]-3.04]]),bw);
+  addMesh(strip(p0,p1,3,[i=>[18.95,R.y[i]-2.6],i=>[18.95,R.y[i]-2.56]]),railLight,false,false);}
+ for(const i of [2,N-2]){const b=M(R.x[i],R.y[i],R.z[i],ang(i));for(let k=-4;k<=4;k++)addBoxL(G.plain,2,1.1,.5,0,k%2?'#e33':'#eee',b,k*2.2,.55,0);}   // 两头的路障
+ // ---- 演武大桥海上环形匝道 + 水滴形观景平台（照卫星图：双子塔东南，从高架分出匝道下到海面，绕一个水滴形的环） ----
+ // band：沿一条三维样条铺一条带——路面、两侧白色侧板（往下 1.2 米）、两侧护栏（两道横杆 + 顶杆下的灯带）、底面
+ const BAL=[],bwB=new THREE.MeshStandardMaterial({color:'#f1eee8',roughness:.5,side:THREE.DoubleSide});
+ const band=(pts,closed,W,top,rail=true)=>{const cv3=new THREE.CatmullRomCurve3(pts.map(([x,y,z])=>new V3(x,y,z)),closed,'centripetal');const n=Math.max(8,Math.round(cv3.getLength()/2));
+   const P0=[],T0=[];for(let k=0;k<=n;k++){P0.push(cv3.getPointAt(k/n));T0.push(cv3.getTangentAt(k/n));}
+   const mk=(cols,mat,uv)=>{const pos=[],uvs=[],idx=[];P0.forEach((p,k)=>{const t=T0[k],nx=-t.z,nz=t.x,l=Math.hypot(nx,nz)||1;cols.forEach(([o,dy],c)=>{pos.push(p.x+nx/l*o,p.y+dy,p.z+nz/l*o);uvs.push(o/4,k*2/4);});
+       if(k>0)for(let c=0;c<cols.length-1;c++){const a=(k-1)*cols.length+c,b=k*cols.length+c;idx.push(a,a+1,b,a+1,b+1,b);}});
+     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.setIndex(idx);g.computeVertexNormals();return addMesh(g,mat);};
+   const h=W/2;wetMeshes.push(mk([[-h,0],[h,0]],top));mk([[h,-1.2],[-h,-1.2]],bw);
+   for(const s of[-1,1]){mk(s<0?[[-h,-1.2],[-h,.05]]:[[h,.05],[h,-1.2]],bw);
+     if(rail){const H=s*h,I=s*(h-.34);mk([[H,.05],[H,.2],[I,.2],[I,0]],bwB);mk([[H,.9],[H,1.06],[I,1.06],[I,.9]],bwB);mk([[s*(h-.35),.84],[s*(h-.35),.89]],railLight);
+       P0.forEach((p,k)=>{if(k===P0.length-1)return;const q=P0[k+1],t=T0[k],l=Math.hypot(t.z,t.x)||1,nx=-t.z/l,nz=t.x/l,ry=Math.atan2(t.x,t.z),L=Math.hypot(q.x-p.x,q.z-p.z),n=Math.max(1,Math.round(L/.34));
+         for(let j=0;j<n;j++){const f=(j+.5)/n,x=p.x+(q.x-p.x)*f+nx*s*(h-.17),z=p.z+(q.z-p.z)*f+nz*s*(h-.17),y=p.y+(q.y-p.y)*f;if(j===0&&k%2===0)addBox(G.trim,.4,.9,.4,0,'#f1eee8',M(x,y+.55,z,ry));else BAL.push(M(x,y+.2,z,ry));}});}}
+   return P0;};
+ const platTop=wetMat(pbr('granite_tile_04',.4,{color:'#d3cfc8'}));
+ // 水滴形观景平台：贴着海面（离水 2.6 米），宽 12 米，从桥下伸出去绕一圈
+ const plat=band([[78,2.6,32],[112,2.6,62],[148,2.6,120],[186,2.6,158],[226,2.6,150],[238,2.6,112],[212,2.6,72],[170,2.6,46],[124,2.6,34]],true,12,platTop);
+ // 匝道：从桥面（6.5 米）分出来，沿水滴里圈盘旋下到平台
+ band([[96,6.3,24],[134,5.7,48],[168,4.6,82],[192,3.6,114],[202,2.9,136],[205,2.62,150]],false,8,asphaltMat);  // 匝道从桥面盘下来，接到观景平台南端
+ // 平台、匝道下面的柱子
+ {const cols=[];plat.forEach((p,k)=>{if(k%9===0)cols.push(p);});for(const p of cols){const c=new THREE.CylinderGeometry(.9,1,9,12);push(G.plain,c,'#e2dfd8',M(p.x,p.y-1.2-4.5,p.z));}}
+ // 平台上的路灯（和桥上同款）
+ plat.forEach((p,k)=>{if(k%14===0&&lampsExtra)lampsExtra.push(M(p.x,p.y,p.z,0));});
+ // 宝瓶栏杆的小立柱（车削出来的瓶身），实例化
+ if(BAL.length){const g=new THREE.LatheGeometry([[0,0],[.1,0],[.1,.05],[.06,.1],[.075,.22],[.11,.36],[.09,.5],[.05,.6],[.06,.64],[.1,.66],[.1,.7],[0,.7]].map(([x,y])=>new THREE.Vector2(x,y)),10);
+   const m=new THREE.InstancedMesh(g,bwB,BAL.length);BAL.forEach((a,k)=>m.setMatrixAt(k,a));m.castShadow=true;scene.add(m);}
+ // 平台上的不锈钢鹅卵石雕塑：几块扁圆、亮面的大石头，三两成堆
+ {const steel=new THREE.MeshStandardMaterial({color:'#e8ecef',metalness:1,roughness:.12});
+  plat.forEach((p,k)=>{if(k%23!==6)return;for(let j=0;j<3;j++){const g=new THREE.SphereGeometry(1,20,12),q=g.attributes.position;for(let v=0;v<q.count;v++){const a=q.getX(v),b=q.getY(v),c=q.getZ(v),n=1+(hashf(a*2+k,b*2,c*2+j)-.5)*.25;q.setXYZ(v,a*n,b*n,c*n);}g.computeVertexNormals();
+    const r=rr(.7,1.3),m=new THREE.Mesh(g,steel);m.scale.set(r*rr(1.1,1.6),r*.55,r);m.position.set(p.x+rr(-2.5,2.5),p.y+r*.4,p.z+rr(-2.5,2.5));m.rotation.y=rr(0,6);m.castShadow=true;scene.add(m);}});}
+}
+
+// 鹭江道海边的绿篱、花带、绿化带、步道、石栏杆、海堤
+const LJT=[],LJL=[];
+{const gT=(base,dots,n,r0,r1)=>{const[c,g]=cv(256,256);noise(g,256,256,base,.25,6000);for(let k=0;k<n;k++){g.fillStyle=pick(dots);g.beginPath();g.arc(rnd()*256,rnd()*256,r0+rnd()*(r1-r0),0,7);g.fill();}return tex(c);};
+ const hedgeM=new THREE.MeshStandardMaterial({map:gT('#3a6631',['#2a4f24','#4c7e3d','#5c9046','#22441d'],3000,1.5,4),roughness:.95,side:THREE.DoubleSide});
+ const flowerM=new THREE.MeshStandardMaterial({map:gT('#3d6b33',['#d61f3d','#e8335a','#c2102c','#f0607e','#b80f29','#e04a2a'],2600,2,5.5),roughness:.9});
+ const lawnM=new THREE.MeshStandardMaterial({map:gT('#5a8a41',['#4a7836','#699a4b','#547e3c','#7aa85a'],2500,1,3),roughness:.95});
+ const paveM=wetMat(pbr('granite_tile_04',.5,{color:'#dcd6ca'})),stoneM=new THREE.MeshStandardMaterial({color:'#e9e5dc',roughness:.55,side:THREE.DoubleSide});
+ const W=i=>LJW[i],GE=i=>Math.min(21,LJW[i]-6),Y=i=>R.y[i];
+ const runs=f=>{const out=[];let a=-1;for(let i=LJ0;i<=LJ1;i++){if(f(i)){if(a<0)a=i;}else if(a>=0){out.push([a,i-1]);a=-1;}}if(a>=0)out.push([a,LJ1]);return out.filter(([a,b])=>b-a>4);};
+ const uo=s=>(i,c,o)=>[o/s,i*ds/s],uc=s=>(i,c)=>[c*.35,i*ds/s];
+ addMesh(strip(LJ0,LJ1,2,[i=>[10,Y(i)],i=>[10,Y(i)+.25],i=>[10.4,Y(i)+.25]],uc(2)),stoneM);                                   // 路缘石
+ addMesh(strip(LJ0,LJ1,2,[i=>[10.4,Y(i)+.25],i=>[10.4,Y(i)+1.0],i=>[11.8,Y(i)+1.0],i=>[11.8,Y(i)+.36]],uc(3)),hedgeM);        // 修剪成方条的绿篱
+ addMesh(strip(LJ0,LJ1,2,[i=>[11.8,Y(i)+.38],i=>[14.5,Y(i)+.38]],uo(5)),flowerM);                                              // 红花带（街景里路边一整条红的）
+ addMesh(strip(LJ0,LJ1,2,[i=>[14.5,Y(i)+.38],i=>[14.5,Y(i)+.32],i=>[GE(i),Y(i)+.32]],uo(8)),lawnM);                             // 绿化带草地
+ addMesh(strip(LJ0,LJ1,2,[i=>[GE(i),Y(i)+.33],i=>[GE(i)+.25,Y(i)+.33]],uc(2)),stoneM);
+ wetMeshes.push(addMesh(strip(LJ0,LJ1,2,[i=>[GE(i)+.25,Y(i)+.3],i=>[W(i)-.3,Y(i)+.3]],uo(4)),paveM));                          // 花岗岩步道
+ for(const[a,b]of runs(i=>LJS[i])){                                                                                            // 临海：石栏杆 + 海堤
+   addMesh(strip(a,b,2,[i=>[W(i)-.65,Y(i)+.3],i=>[W(i)-.65,Y(i)+.5],i=>[W(i)-.05,Y(i)+.5],i=>[W(i)-.05,Y(i)-2.8]],uc(2)),stoneM);
+   addMesh(strip(a,b,2,[i=>[W(i)-.6,Y(i)+.95],i=>[W(i)-.6,Y(i)+1.1],i=>[W(i)-.1,Y(i)+1.1],i=>[W(i)-.1,Y(i)+.95]],uc(2)),stoneM);
+   const st=Math.max(1,Math.round(1.1/ds));for(let i=a;i<=b;i+=st){const p=P(i,W(i)-.35),big=(i-a)%(st*10)===0;addBox(G.trim,big?.5:.16,big?.75:.45,big?.5:.16,0,'#ece8e0',M(p.x,Y(i)+(big?.85:.72),p.z,ang(i)));}}
+ for(const[a,b]of runs(i=>!LJS[i]))addMesh(strip(a,b,2,[i=>[W(i)-.3,Y(i)+.3],i=>[W(i)-.3,Y(i)-1.5]],uc(2)),stoneM);
+ // 绿化带里榕树和椰子树轮着种；步道临海一侧一排椰子树、路灯、石凳
+ let k=0;for(let i=LJ0+6;i<LJ1-4;i+=Math.round(8.5/ds),k++){const p=P(i,(14.5+GE(i))/2+rr(-.8,.8));LJT.push([p.x,Y(i)+.32,p.z,k%3===1?1:0]);}
+ for(let i=LJ0+10;i<LJ1-4;i+=Math.round(15/ds)){const p=P(i,W(i)-2.6);LJT.push([p.x,Y(i)+.3,p.z,1]);}
+ for(let i=LJ0+20;i<LJ1-4;i+=Math.round(32/ds)){const p=P(i,W(i)-2);LJL.push(M(p.x,Y(i)+.3,p.z,ang(i)));}
+ for(let i=LJ0+28;i<LJ1-4;i+=Math.round(19/ds)){const q=P(i,W(i)-4.2),t=M(q.x,Y(i)+.3,q.z,ang(i));
+   addBoxL(G.trim,2.2,.12,.6,0,'#f2ede3',t,0,.48,0);addBoxL(G.trim,.3,.42,.5,0,'#cfc8ba',t,-.8,.21,0);addBoxL(G.trim,.3,.42,.5,0,'#cfc8ba',t,.8,.21,0);}
+}
+
+// ---------- 空间索引：路线采样点、OSM 楼占地，用来避让 ----------
+const coarse=[];for(let i=0;i<=N;i+=6)coarse.push(i);
+let roadI=0;const roadD=(x,z)=>{let m=1e9;for(const i of coarse){const d=Math.hypot(R.x[i]-x,R.z[i]-z);if(d<m){m=d;roadI=i;}}return m;};
+const HC=40,hash=new Map(),hkey=(x,z)=>Math.floor(x/HC)+','+Math.floor(z/HC);
+const hadd=(x,z,r,tag)=>{const o={x,z,r,tag};for(let a=Math.floor((x-r)/HC);a<=Math.floor((x+r)/HC);a++)for(let b=Math.floor((z-r)/HC);b<=Math.floor((z+r)/HC);b++){const k=a+','+b;if(!hash.has(k))hash.set(k,[]);hash.get(k).push(o);}};
+const near=(x,z,r,tag)=>{for(let a=Math.floor((x-r-60)/HC);a<=Math.floor((x+r+60)/HC);a++)for(let b=Math.floor((z-r-60)/HC);b<=Math.floor((z+r+60)/HC);b++){const l=hash.get(a+','+b);if(l)for(const o of l)if((!tag||o.tag===tag)&&Math.hypot(o.x-x,o.z-z)<o.r+r)return true;}return false;};
+const occ={push(...a){for(const o of a)hadd(o.x,o.z,o.r,'b');}};const blocked=(x,z,r)=>near(x,z,r,'b');
+// 其它 OSM 道路：普通路面（步行街用人字纹石板），也登记进索引，补楼时避开
+{const asp=[],ped=[];const rd=coarse.map(i=>[R.x[i],R.z[i]]);
+ for(const r of XM.roads){const p=r.p,hw=r.w/2;if(p.length<2)continue;
+   if(p.every(q=>rd.some(([x,z])=>Math.hypot(x-q[0],z-q[1])<16)))continue;     // 和开车路线重合的不再画
+   const pos=[],uv=[];let dist=0;
+   for(let k=0;k<p.length-1;k++){const[ax,az,ag]=p[k],[bx,bz,bg]=p[k+1],dx=bx-ax,dz=bz-az,l=Math.hypot(dx,dz)||1,nx=-dz/l*hw,nz=dx/l*hw,ya=Math.max(ag,1)+.12,yb=Math.max(bg,1)+.12;
+     const A=[ax-nx,ya,az-nz],B=[ax+nx,ya,az+nz],C=[bx-nx,yb,bz-nz],D=[bx+nx,yb,bz+nz];pos.push(...A,...B,...C,...B,...D,...C);
+     uv.push(0,dist/4,r.w/4,dist/4,0,(dist+l)/4,r.w/4,dist/4,r.w/4,(dist+l)/4,0,(dist+l)/4);dist+=l;
+     for(let t=0;t<=l;t+=12)hadd(ax+dx*t/l,az+dz*t/l,hw+2,'r');}
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();
+   (r.t==='pedestrian'||r.t==='living_street'?ped:asp).push(g);}
+ const mk=(gs,mat)=>{if(!gs.length)return;const m=new THREE.Mesh(mergeGeometries(gs),mat);m.receiveShadow=true;m.material.polygonOffset=true;m.material.polygonOffsetFactor=-1;scene.add(m);wetMeshes.push(m);};
+ mk(asp,asphaltMat);mk(ped,herringMat);}
+for(const i of coarse)hadd(R.x[i],R.z[i],13,'r');
+// ---------- 演武路：鹭江道南端往东南拐，贴着世茂商场门口过去，一座小桥跨过沙坡尾避风坞，接上大学路；双向四车道，两边人行道、椰子树、路灯 ----------
+// （OSM 压缩后这一段缺了：大学路、思明南路的端头直接插进了商场，这里按实景的走法补一条）
+{const TH=-Math.PI/4,cs=Math.cos(TH),sn=Math.sin(TH),L2W=(lx,lz)=>[TWP.x+lx*cs+lz*sn,TWP.z-lx*sn+lz*cs];
+ let ai=ZS_END,ad=1e9;for(let i=ZS_END;i<N;i++){const d=Math.hypot(R.x[i]+115,R.z[i]+356);if(d<ad){ad=d;ai=i;}}
+ const a0=P(ai,-9),pts=[[a0.x,a0.z],L2W(-185,-74),L2W(-40,-74),L2W(20,-80),[150,-230]];
+ const cv3=new THREE.CatmullRomCurve3(pts.map(([x,z])=>new V3(x,0,z)),false,'centripetal'),n=Math.round(cv3.getLength()/2),P0=[],T0=[];
+ for(let k=0;k<=n;k++){const p=cv3.getPointAt(k/n);p.y=Math.max(groundH(p.x,p.z),1.8)+.14;P0.push(p);T0.push(cv3.getTangentAt(k/n));}
+ {const ys=P0.map((p,k)=>{let s=0,c=0;for(let j=-8;j<=8;j++){s+=P0[clamp(k+j,0,n)].y;c++;}return s/c;});P0.forEach((p,k)=>p.y=Math.max(ys[k],p.y));}
+ const wat=P0.map(p=>groundH(p.x,p.z)<.6);                                     // 跨在水面上的那几段（避风坞口）
+ const mk=(cols,mat,k0=0,k1=n)=>{const pos=[],uvs=[],idx=[];for(let k=k0;k<=k1;k++){const p=P0[k],t=T0[k],l=Math.hypot(t.x,t.z)||1,nx=-t.z/l,nz=t.x/l;
+     cols.forEach(([o,dy])=>{pos.push(p.x+nx*o,p.y+dy,p.z+nz*o);uvs.push(o/4,k*2/4);});
+     if(k>k0)for(let c=0;c<cols.length-1;c++){const a=(k-1-k0)*cols.length+c,b=(k-k0)*cols.length+c;idx.push(a,a+1,b,a+1,b+1,b);}}
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.setIndex(idx);g.computeVertexNormals();return addMesh(g,mat);};
+ const sw=wetMat(pbr('concrete_pavement',.6)),wD=new THREE.MeshStandardMaterial({color:'#eeece6',roughness:.55,side:THREE.DoubleSide});
+ wetMeshes.push(mk([[-8,0],[8,0]],asphaltMat));
+ mk([[-8,0],[-8,.15],[-11.5,.15]],sw);mk([[11.5,.15],[8,.15],[8,0]],sw);                                       // 人行道（高出路面 15 厘米）
+ mk([[-11.5,.15],[-11.5,-2]],concMat);mk([[11.5,-2],[11.5,.15]],concMat);
+ const yl=new THREE.MeshStandardMaterial({color:'#e9b836',roughness:.6,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});mk([[-.22,.01],[-.1,.01]],yl);mk([[.1,.01],[.22,.01]],yl);
+ for(let k=0;k<n;k+=3){const p=P0[k],t=T0[k],ry=Math.atan2(t.x,t.z);for(const o of[-4,4]){const l=Math.hypot(t.x,t.z)||1,x=p.x-t.z/l*o,z=p.z+t.x/l*o;addBox(G.trim,.14,.02,2.6,0,'#ecebe6',M(x,p.y+.01,z,ry));}}   // 白色虚线
+ // 避风坞口的小桥：两边白色矮墙 + 圆管扶手，桥下两排桥墩
+ {let a=-1;for(let k=0;k<=n;k++){if(wat[k]&&a<0)a=Math.max(0,k-3);if((!wat[k]||k===n)&&a>=0){const b=Math.min(n,k+3);
+     for(const sd of[-1,1]){mk(sd<0?[[-11.5,.15],[-11.5,.95],[-11.2,.95],[-11.2,.15]]:[[11.2,.15],[11.2,.95],[11.5,.95],[11.5,.15]],wD,a,b);mk([[sd*11.35,1.12],[sd*11.35,1.2]],wD,a,b);}
+     for(let j=a;j<=b;j+=6){const p=P0[j],t=T0[j];push(G.plain,new THREE.BoxGeometry(18,p.y+2.2,1.4),'#d9d5cc',M(p.x,(p.y-2.2)/2-.2,p.z,Math.atan2(t.x,t.z)+Math.PI/2));}a=-1;}}}
+ // 椰子树、路灯；登记进索引，楼和草坪都让开
+ for(let k=4;k<n-2;k+=8)for(const o of[-10.2,10.2]){if(wat[k])continue;const p=P0[k],t=T0[k],l=Math.hypot(t.x,t.z)||1;LJT.push([p.x-t.z/l*o,p.y+.15,p.z+t.x/l*o,1]);}
+ for(let k=10;k<n-2;k+=15)for(const sd of[-1,1]){const p=P0[k],t=T0[k],l=Math.hypot(t.x,t.z)||1,o=sd*9.2;lampsExtra.push(M(p.x-t.z/l*o,p.y+.15,p.z+t.x/l*o,Math.atan2(t.x,t.z)+(sd<0?Math.PI:0)));}
+ for(let k=0;k<=n;k+=4)hadd(P0[k].x,P0[k].z,13,'r');}
+
+
+// ---------- 中山路骑楼：Blender 建的骑楼套件（tools/blender/qilou.py），对照中山路实景照片做的 ----------
+// 每栋三个网格：body（颜色和环境光遮蔽已烘进贴图）、glow（夜里的金色灯带）、shop（廊里的店面）。正面朝 +Z，楼往 -Z 方向伸
+const ARC=['#f3e3c8','#efc9b8','#e6d39a','#d8e2cc','#f0d6d0','#e9e1d3','#f2d2a6'];
+const QFRONT=8.5;                                     // 骑楼柱子离街心的距离：柱间街宽约 17 米
+const QK=await (await fetch('assets/qilou/kit.json',{cache:'no-store'})).json();
+const qGlow=new THREE.MeshStandardMaterial({color:'#2a2010',emissive:'#ffc46b',emissiveIntensity:0});
+const qShop=new THREE.MeshStandardMaterial({color:'#e8e2d6',emissive:'#fff0d4',emissiveIntensity:.4});
+// ---------- 店面室内：室内映射（interior mapping）——玻璃还是一块平面，着色器顺着视线往里算出一间 5 米深的房间 ----------
+// 图集 2048×2048：上两行是四类店的后墙（1024×512），第三行四类店的侧墙（512×512），最后一行左地板、右天花板
+const shopAtlas=(()=>{const S=2048,[c,g]=cv(S,S);
+  const rect=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h);};
+  const grad=(x,y,w,h,a,b)=>{const q=g.createLinearGradient(0,y,0,y+h);q.addColorStop(0,a);q.addColorStop(1,b);g.fillStyle=q;g.fillRect(x,y,w,h);};
+  const light=(x,y,w,h)=>{const q=g.createRadialGradient(x+w/2,y,10,x+w/2,y,w*.8);q.addColorStop(0,'rgba(255,240,210,.35)');q.addColorStop(1,'rgba(0,0,0,.25)');g.fillStyle=q;g.fillRect(x,y,w,h);};
+  const FONT=s=>`700 ${s}px "Noto Serif SC","PingFang SC","Microsoft YaHei",sans-serif`;
+  const shelves=(x,y,w,h,rows,wood,items)=>{const rh=h/rows;for(let r=0;r<rows;r++){const yy=y+r*rh;rect(x,yy+rh-10,w,10,wood);rect(x,yy+rh-4,w,4,'rgba(0,0,0,.35)');
+      let xx=x+6;while(xx<x+w-20){const iw=rr(14,34),ih=rh*rr(.45,.82);rect(xx,yy+rh-10-ih,iw,ih,pick(items));rect(xx,yy+rh-10-ih,iw,4,'rgba(255,255,255,.25)');rect(xx+iw-3,yy+rh-10-ih,3,ih,'rgba(0,0,0,.2)');xx+=iw+rr(2,6);}}
+    rect(x,y,8,h,wood);rect(x+w-8,y,8,h,wood);};
+  // 0 小吃店：菜单牌、白瓷砖、不锈钢台面、汤锅
+  {const x=0,y=0,w=1024,h=512;grad(x,y,w,h,'#f2ece0','#d8cfbf');for(let i=0;i<w;i+=32)for(let j=180;j<h;j+=32){g.strokeStyle='rgba(0,0,0,.08)';g.strokeRect(x+i,y+j,32,32);}
+   rect(x+60,y+30,w-120,140,'#1d2a22');g.strokeStyle='#c9a24a';g.lineWidth=4;g.strokeRect(x+66,y+36,w-132,128);g.fillStyle='#f4e9c8';g.font=FONT(30);g.textBaseline='middle';
+   const menu=['沙茶面 18','花生汤 8','海蛎煎 25','土笋冻 15','鱼丸汤 12','面线糊 10'];menu.forEach((t,k)=>{g.fillText(t,x+100+(k%3)*290,y+75+Math.floor(k/3)*55);});
+   grad(x,y+330,w,182,'#c9ccd0','#7d8288');rect(x,y+330,w,8,'#e8eaec');
+   for(let k=0;k<5;k++){const cx=x+140+k*180;g.fillStyle='#55595e';g.beginPath();g.ellipse(cx,y+332,62,18,0,0,7);g.fill();g.fillStyle='#8a5a2a';g.beginPath();g.ellipse(cx,y+330,54,13,0,0,7);g.fill();
+     g.fillStyle='rgba(255,255,255,.18)';for(let s=0;s<3;s++){g.beginPath();g.ellipse(cx+rr(-20,20),y+300-s*30,26,14,0,0,7);g.fill();}}
+   rect(x+880,y+200,110,130,'#2a2420');light(x,y,w,h);}
+  // 1 服装店：挂衣杆、衣服、叠好的衣服、镜子
+  {const x=1024,y=0,w=1024,h=512;grad(x,y,w,h,'#f6f2ec','#e2dbd0');rect(x+40,y+120,w-80,6,'#9a9a9a');
+   for(let xx=x+60;xx<x+w-80;xx+=rr(26,40)){const col=pick(['#2b3a55','#c43c3c','#e8e2d0','#3b5f45','#d9a441','#7a5a8a','#222','#9fb9cf']);g.fillStyle=col;g.beginPath();g.moveTo(xx,y+126);g.lineTo(xx+30,y+126);g.lineTo(xx+36,y+300);g.lineTo(xx-6,y+300);g.fill();rect(xx,y+126,30,10,'rgba(0,0,0,.2)');}
+   for(let k=0;k<4;k++){const sx=x+80+k*230;rect(sx,y+380,180,90,'#cdbfa8');for(let j=0;j<5;j++)rect(sx+10,y+380+8+j*15,160,12,pick(['#e9e1d0','#2b3a55','#b8323a','#556b4a','#d8c8a8']));}
+   rect(x+900,y+150,90,320,'#b9c6cf');rect(x+905,y+155,80,310,'#dfe8ee');light(x,y,w,h);}
+  // 2 特产茶叶店：木货架、茶叶罐、礼盒、红横幅
+  {const x=0,y=512,w=1024,h=512;grad(x,y,w,h,'#5a3a24','#3a2416');rect(x+120,y+20,w-240,70,'#a3161c');g.strokeStyle='#e6b84a';g.lineWidth=3;g.strokeRect(x+126,y+26,w-252,58);
+   g.fillStyle='#f3cf6a';g.font=FONT(40);g.textAlign='center';g.fillText('厦门特产 · 铁观音',x+w/2,y+57);g.textAlign='left';
+   shelves(x+40,y+110,w-80,280,4,'#7a4a28',['#b8202a','#d4a02a','#2f6b4a','#8a1a1a','#e2c08a','#1f3a5a','#c86a2a']);
+   grad(x+60,y+400,w-120,112,'#6a3e22','#3e2412');rect(x+60,y+400,w-120,8,'#9a6a40');light(x,y,w,h);}
+  // 3 便利店：白货架、饮料柜
+  {const x=1024,y=512,w=1024,h=512;grad(x,y,w,h,'#f4f6f7','#d8dde0');shelves(x+30,y+60,680,430,6,'#c9ced2',['#e33','#3a7bd5','#f2c12e','#2fa84f','#ff8c1a','#8e44ad','#eee','#1abc9c']);
+   rect(x+740,y+50,250,450,'#9aa4ab');grad(x+750,y+60,230,430,'#e8f6ff','#bfe4f7');
+   for(let r=0;r<6;r++)for(let k=0;k<9;k++)rect(x+760+k*24,y+80+r*68,14,48,pick(['#e33','#1e88e5','#43a047','#ffb300','#fff','#6d4c41']));light(x,y,w,h);}
+  // 侧墙：四类店各一张，接着后墙的风格
+  const sideCols=[['#ece5d8','#d4cbbb'],['#f3efe8','#ddd5c9'],['#5a3a24','#3a2416'],['#f2f4f5','#d6dbde']];
+  for(let k=0;k<4;k++){const x=k*512,y=1024;grad(x,y,512,512,...sideCols[k]);
+    if(k===0){rect(x+60,y+120,180,240,'#8a2a20');g.fillStyle='#f4e0b0';g.font=FONT(46);g.fillText('招牌',x+100,y+250);rect(x,y+380,512,132,'#9a9ea3');}
+    if(k===1){rect(x+40,y+130,432,6,'#9a9a9a');for(let xx=x+50;xx<x+460;xx+=34){g.fillStyle=pick(['#2b3a55','#c43c3c','#e8e2d0','#3b5f45','#d9a441']);g.fillRect(xx,y+136,28,170);}}
+    if(k===2)shelves(x+20,y+80,472,340,4,'#7a4a28',['#b8202a','#d4a02a','#2f6b4a','#8a1a1a','#e2c08a']);
+    if(k===3)shelves(x+20,y+60,472,420,6,'#c9ced2',['#e33','#3a7bd5','#f2c12e','#2fa84f','#ff8c1a','#eee']);
+    light(x,y,512,512);}
+  // 地板：浅色地砖；天花板：白色吊顶加灯片
+  {const x=0,y=1536;rect(x,y,1024,512,'#cfc6b8');for(let i=0;i<1024;i+=64)for(let j=0;j<512;j+=64){g.fillStyle=(i+j)%128?'#d8d0c3':'#c6bdae';g.fillRect(x+i+1,y+j+1,62,62);}}
+  {const x=1024,y=1536;rect(x,y,1024,512,'#ecebe6');for(let i=0;i<1024;i+=128)for(let j=0;j<512;j+=128){g.strokeStyle='rgba(0,0,0,.1)';g.strokeRect(x+i,y+j,128,128);}
+   for(let i=64;i<1024;i+=256)for(let j=64;j<512;j+=256)rect(x+i-40,y+j-14,80,28,'#fffdf2');}
+  const t=tex(c,false);t.generateMipmaps=true;return t;})();
+const shopIM={tAtlas:{value:shopAtlas},uLit:{value:1},uNight:{value:1}};
+const qShopIM=new THREE.ShaderMaterial({uniforms:shopIM,
+  vertexShader:`varying vec3 vP,vC;varying float vSeed;
+void main(){mat4 im=modelMatrix;
+#ifdef USE_INSTANCING
+im=modelMatrix*instanceMatrix;
+#endif
+ vP=position;vC=(inverse(im)*vec4(cameraPosition,1.)).xyz;vec4 o=im*vec4(0.,0.,0.,1.);float k=floor(position.x/4.);
+ vSeed=fract(sin(dot(o.xz+k*7.31,vec2(12.9898,78.233)))*43758.5453);gl_Position=projectionMatrix*viewMatrix*(im*vec4(position,1.));}`,
+  fragmentShader:`uniform sampler2D tAtlas;uniform float uLit,uNight;varying vec3 vP,vC;varying float vSeed;
+vec2 reg(vec4 r,vec2 q){return vec2((r.x+q.x*r.z)/2048.,1.-(r.y+(1.-q.y)*r.w)/2048.);}
+void main(){float B=4.,k=floor(vP.x/B),x0=k*B+.4,x1=(k+1.)*B-.4,W=x1-x0,zg=vP.z,D=5.,yf=0.,yc=4.;
+ vec3 o=vP,d=normalize(vP-vC);
+ if(vSeed>.92){float s=step(.5,fract(vP.y*6.));vec3 c=mix(vec3(.42,.44,.46),vec3(.55,.57,.6),s)*(uLit*.45+.1);gl_FragColor=vec4(c,1.);return;}   // 拉着卷帘门的店
+ float tx=d.x>0.?(x1-o.x)/d.x:(x0-o.x)/d.x,ty=d.y>0.?(yc-o.y)/d.y:(yf-o.y)/d.y,tz=d.z<-1e-4?((zg-D)-o.z)/d.z:1e5;
+ float t=min(min(tx,ty),tz);vec3 h=o+d*t;float ty_=floor(vSeed*4.);vec2 uv;
+ if(t==tz)uv=reg(vec4(mod(ty_,2.)*1024.,floor(ty_/2.)*512.,1024.,512.),vec2((h.x-x0)/W,(h.y-yf)/(yc-yf)));
+ else if(t==tx){float q=(zg-h.z)/D;uv=reg(vec4(ty_*512.,1024.,512.,512.),vec2(d.x>0.?q:1.-q,(h.y-yf)/(yc-yf)));}
+ else if(d.y>0.)uv=reg(vec4(1024.,1536.,1024.,512.),vec2((h.x-x0)/W,(zg-h.z)/D));
+ else uv=reg(vec4(0.,1536.,1024.,512.),vec2((h.x-x0)/W,(zg-h.z)/D));
+ vec3 c=texture2D(tAtlas,uv).rgb;c*=mix(.55,1.,exp(-t*.12));
+ c*=mix(vec3(1.05,.96,.84),vec3(.94,1.,1.06),fract(vSeed*13.7))*mix(.85,1.15,fract(vSeed*29.3));   // 每家店灯光冷暖、亮度不同
+ float fr=pow(1.-abs(d.z),4.)*.6;                                     // 斜着看，玻璃反光多一点
+ c=mix(c*uLit,vec3(.12,.14,.17)+vec3(.25)*(1.-uNight),fr);
+ gl_FragColor=vec4(c,1.);
+#include <colorspace_fragment>
+}`});
+const qBodyMats=[];
+const QV=await Promise.all(Object.entries(QK).map(async([name,info])=>{const gl=await GL.loadAsync(`assets/qilou/${name}.glb?v=2`);gl.scene.updateMatrixWorld(true);const parts={};
+  gl.scene.traverse(o=>{if(!o.isMesh)return;const g=o.geometry.clone().applyMatrix4(o.matrixWorld);const k=/glow/.test(o.name)?'glow':/shop/.test(o.name)?'shop':'body';
+    if(k==='body'){const m=o.material;m.emissiveMap=m.map;m.emissive=new THREE.Color('#ffcf8a');m.emissiveIntensity=0;m.roughness=.85;qBodyMats.push(m);parts.body={g,m};}else parts[k]={g};});
+  return {name,...info,parts,inst:[]};}));
+const qBlank=[];
+const QBAYS=[];                                     // 每个开间：招牌位置的世界矩阵、在哪一边、离路线哪个点
+// 中山路的真实横街（思明南路、大中路、水仙路……）：在哪个路线点、往哪一侧开口、半宽（按路线点数算）。骑楼、廊下地面、后墙都在这里断开
+const ZSX=(XM.zsx||[]).map(X=>{let i=0,bd=1e9;for(let k=0;k<ZS_END+20;k++){const d=Math.hypot(R.x[k]-X.x,R.z[k]-X.z);if(d<bd){bd=d;i=k;}}const sides=new Set((X.m||[]).map(([mx,mz])=>Math.sign((mx-R.x[i])*R.nx[i]+(mz-R.z[i])*R.nz[i])||1));
+  return {...X,i,sides,h:(X.w/2+1.2)/ds};});
+const QB=[],ZSVSIGN=[];                                        // 每栋骑楼：世界矩阵 + 套件变体（查露出来的山墙用）
+const qSideMat=new THREE.MeshStandardMaterial({map:WH.map,emissiveMap:WH.em,emissive:0xffffff,emissiveIntensity:0,color:'#f3ecdf',roughness:.85});
+const zsGap=(i0,i1,sg)=>ZSX.find(X=>X.sides.has(sg)&&i1>=X.i-X.h&&i0<=X.i+X.h);
+{const sideP=(i,sg)=>new V3(R.x[i]+R.nx[i]*sg*QFRONT,0,R.z[i]+R.nz[i]*sg*QFRONT);
+ for(const sg of [-1,1]){let i=4,prev=null;
+   while(i<ZS_END-6){let v=pick(QV);if(v===prev)v=pick(QV);prev=v;
+     let j=i;const a=sideP(i,sg);while(j<N&&sideP(j,sg).distanceTo(a)<v.w)j++;if(j>ZS_END+4)break;   // 沿这一侧量出楼宽对应的那段
+     const gx=zsGap(i,j,sg);if(gx){i=Math.ceil(gx.i+gx.h)+1;prev=null;continue;}                     // 压到横街路口：跳到路口另一边再摆
+     const b=sideP(j,sg),[o,e]=sg<0?[a,b]:[b,a],dx=e.x-o.x,dz=e.z-o.z,th=Math.atan2(-dz,dx);       // 左手边从前往后摆，右手边倒着摆，正面才会朝街
+     const y=Math.min(R.y[i],R.y[j])-.15,mat=new THREE.Matrix4().compose(new V3(o.x,y,o.z),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,th,0)),new V3(1,1,1));
+     v.inst.push(mat);QB.push({m:mat,v});
+     for(let k=0;k<v.bays;k++){const cx=k*v.bay+v.bay/2;const wp=new V3(cx,0,0).applyMatrix4(mat);roadD(wp.x,wp.z);
+       QBAYS.push({m:mat,cx,side:sg,i:roadI,x:wp.x,z:wp.z,y,v,k,used:false});}
+     const c=new V3(v.w/2,0,-v.d/2).applyMatrix4(mat);occ.push({x:c.x,z:c.z,r:Math.max(v.w,v.d)/2});
+     i=j+1;}}
+ for(const v of QV){for(const[k,mat]of[['body',v.parts.body?.m],['glow',qGlow],['shop',qShopIM]]){const p=v.parts[k];if(!p||!v.inst.length)continue;
+   const m=new THREE.InstancedMesh(p.g,mat,v.inst.length);v.inst.forEach((a,q)=>m.setMatrixAt(q,a));m.castShadow=k==='body';m.receiveShadow=true;scene.add(m);}}}
+// 路口、街头露出来的骑楼山墙：套件只做了正面，侧面是白板。外侧 1.5 米不在任何一栋骑楼里的侧面，就贴上老房子的开窗立面（廊下那一截留空，人能从侧面走进骑楼）
+{const inv=QB.map(b=>b.m.clone().invert()),inside=(w)=>QB.some((b,k)=>{const l=w.clone().applyMatrix4(inv[k]);return l.x>-.05&&l.x<b.v.w+.05&&l.z<.5&&l.z>-b.v.d;});
+ const gs=[];
+ const VW=['老字号','百货','金店','茶庄','药房','鞋帽','钟表','布行'],[vc,vg]=cv(96*VW.length,384);VW.forEach((t,k)=>{const x=k*96;vg.fillStyle=k%2?'#7b1c14':'#a8231b';vg.fillRect(x,0,96,384);vg.strokeStyle='#e8c46a';vg.lineWidth=5;vg.strokeRect(x+5,5,86,374);
+   vg.fillStyle='#f3d27a';vg.font='bold 70px "KaiTi","STKaiti","SimHei",serif';vg.textAlign='center';vg.textBaseline='middle';[...t].forEach((ch,j,arr)=>vg.fillText(ch,x+48,192+(j-(arr.length-1)/2)*92));});
+ const vsm=new THREE.MeshStandardMaterial({map:tex(vc,false),emissive:'#ffffff',emissiveMap:tex(vc,false),emissiveIntensity:.1,roughness:.6});ZSVSIGN.push(vsm);const vgs=[];let vk=0;
+ for(const b of QB){const{w,d,h}=b.v,AR=(b.v.fascia?b.v.fascia[1]:5.2),AD=4.6,H=h-1.6;
+   for(const[x,sx]of[[0,-1],[w,1]]){if(inside(new V3(x+sx*1.5,2,-d*.5).applyMatrix4(b.m)))continue;
+     {const n=vk++%VW.length,g=new THREE.PlaneGeometry(1.1,4.2),uv=g.attributes.uv;for(let q=0;q<uv.count;q++)uv.setX(q,(n+uv.getX(q))/VW.length);g.rotateY(sx*Math.PI/2);g.translate(x+sx*.09,3.1,-.75);g.applyMatrix4(b.m);vgs.push(g);}
+     const quad=(z0,z1,y0,y1)=>{const g=new THREE.PlaneGeometry(z1-z0,y1-y0),uv=g.attributes.uv,pp=g.attributes.position;
+       g.rotateY(sx*Math.PI/2);g.translate(x+sx*.04,(y0+y1)/2,(z0+z1)/2);
+       for(let k=0;k<uv.count;k++)uv.setXY(k,-pp.getZ(k)/18,pp.getY(k)/14.4);g.applyMatrix4(b.m);gs.push(g);};
+     quad(-d,0,AR,H);quad(-d,-AD,0,AR);}}
+ if(gs.length){const m=new THREE.Mesh(mergeGeometries(gs),qSideMat);m.castShadow=m.receiveShadow=true;scene.add(m);}
+ if(vgs.length)scene.add(new THREE.Mesh(mergeGeometries(vgs),vsm));}
+// 两侧连续的廊下地面和后墙：盖住相邻两栋骑楼之间（街道转弯处）的接缝
+{const gm=wetMat(pbr('granite_tile_04',.5,{color:'#ebe8e1'})),wm=new THREE.MeshStandardMaterial({color:'#cfc5b5',roughness:.9,side:THREE.DoubleSide});
+ for(const sg of [-1,1]){const a=sg*8.3,b=sg*12.7,[o0,o1]=a<b?[a,b]:[b,a];
+   const runs=[];let r0=0;for(const X of ZSX.filter(X=>X.sides.has(sg)).sort((p,q)=>p.i-q.i)){const e=Math.floor(X.i-X.h);if(e>r0+1)runs.push([r0,e]);r0=Math.ceil(X.i+X.h);}if(ZS_END>r0+1)runs.push([r0,ZS_END]);
+   for(const[i0,i1]of runs){wetMeshes.push(addMesh(strip(i0,i1,1,[i=>[o0,R.y[i]+.13],i=>[o1,R.y[i]+.13]],(i,c,o)=>[o/4,i*ds/4]),gm));
+     addMesh(strip(i0,i1,1,[i=>[sg*12.6,R.y[i]-.2],i=>[sg*12.6,R.y[i]+4.45]]),wm);}}}
+// 中山路路面细节：廊外沿一道深灰花岗岩镶边石、路中间一道浅色石带；骑楼外沿每 26 米一盏铸铁路灯（横街路口留空）
+const ZSL=[];
+{const dm=wetMat(pbr('granite_tile_04',.5,{color:'#8d877d',polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})),lm=wetMat(pbr('granite_tile_04',.5,{color:'#fbfaf6',polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));
+ for(const sg of[-1,1]){const runs=[];let r0=2;for(const X of ZSX.filter(X=>X.sides.has(sg)).sort((p,q)=>p.i-q.i)){const e=Math.floor(X.i-X.h);if(e>r0+1)runs.push([r0,e]);r0=Math.ceil(X.i+X.h);}if(ZS_END-2>r0+1)runs.push([r0,ZS_END-2]);
+   for(const[i0,i1]of runs){const[a,b]=sg<0?[-8.1,-7.5]:[7.5,8.1];addMesh(strip(i0,i1,1,[i=>[a,R.y[i]+.135],i=>[b,R.y[i]+.135]],(i,c,o)=>[o/2,i*ds/2]),dm);
+     for(let i=i0+6;i<i1-4;i+=Math.round(26/ds)){const p=P(i,sg*7.1);ZSL.push(M(p.x,R.y[i]+.13,p.z,ang(i)+(sg<0?Math.PI:0)));}}}
+ addMesh(strip(2,ZS_END-2,1,[i=>[-.45,R.y[i]+.135],i=>[.45,R.y[i]+.135]],(i,c,o)=>[o/2,i*ds/2]),lm);}
+// 红灯笼（每个开间廊下一盏）、柱子上斜插的红旗、街边花岗岩树池
+const QTREES=[];
+const qLantern=new THREE.MeshStandardMaterial({color:'#8a1010',emissive:'#ff3a1a',emissiveIntensity:.15,roughness:.6});
+{const lan=[],flag=[],pole=[];
+ for(const b of QBAYS){lan.push(b.m.clone().multiply(new THREE.Matrix4().makeTranslation(b.cx,3.75,.35)));
+   if(b.k===0||rnd()<.5){const px=b.k*b.v.bay+.2;pole.push(b.m.clone().multiply(new THREE.Matrix4().compose(new V3(px,5.7,.35),new THREE.Quaternion().setFromEuler(new THREE.Euler(.7,0,0)),new V3(1,1,1))));
+     flag.push(b.m.clone().multiply(new THREE.Matrix4().compose(new V3(px+.42,6.05,.95),new THREE.Quaternion().setFromEuler(new THREE.Euler(.7,0,0)),new V3(1,1,1))));}}
+ const lg=new THREE.SphereGeometry(.32,12,8);lg.scale(1,.85,1);
+ const inst=(g,mat,arr)=>{if(!arr.length)return;const m=new THREE.InstancedMesh(g,mat,arr.length);arr.forEach((a,k)=>m.setMatrixAt(k,a));scene.add(m);};
+ inst(lg,qLantern,lan);inst(new THREE.CylinderGeometry(.025,.025,1.8,5),new THREE.MeshStandardMaterial({color:'#d9d4c8',metalness:.6,roughness:.4}),pole);
+ inst(new THREE.PlaneGeometry(.8,.55),new THREE.MeshStandardMaterial({color:'#c8161d',side:THREE.DoubleSide,roughness:.8}),flag);
+ for(let i=20;i<ZS_END-10;i+=26){const sg=(Math.floor(i/26)%2)?1:-1,p=P(i,sg*6.4);if(zsGap(i-3,i+3,sg))continue;addBox(G.plain,2.8,.55,2.8,0,'#b9b4aa',M(p.x,R.y[i]+.27,p.z,ang(i)));QTREES.push([p.x,R.y[i]+.5,p.z]);}}
+
+// ---------- 局口街小吃巷：中山路北侧的小巷，两边一溜小吃摊（不锈钢台面、彩色雨棚、灯泡、塑料凳），巷口一座红色牌楼 ----------
+// 摊位招牌：局口拌面、40号海鲜大排档是百度地图上这条巷子里的真实店；其余只写闽南小吃的菜名（海蛎煎、土笋冻……），不编店名
+const SNACK_POOLS=[];
+const snackSignMat=new THREE.MeshStandardMaterial({roughness:.5,emissive:'#ffffff',emissiveIntensity:.15});
+const snackBulbMat=new THREE.MeshStandardMaterial({color:'#fff3d0',emissive:'#ffcf7a',emissiveIntensity:.5});
+{const SXS=ZSX.filter(X=>X.snack&&X.p&&X.p.length>1);
+ const NAMES=['局口街','局口拌面','40号海鲜大排档','海蛎煎','土笋冻','沙茶面','花生汤','烧肉粽','鱼丸汤','面线糊','春卷','炸五香','芋包','姜母鸭','油葱粿','虾面'];
+ const COLS=[['#c8161d','#ffe9a6'],['#1d5fa8','#ffffff'],['#e8a317','#5a1a08'],['#2e7d32','#ffffff'],['#7a1f12','#ffd37a']];
+ const[c,g]=cv(1024,1024);g.textAlign='center';g.textBaseline='middle';
+ NAMES.forEach((n,k)=>{const x=(k%2)*512,y=Math.floor(k/2)*128,[bg,fg]=k===0?['#9e1b16','#ffd76a']:COLS[k%COLS.length];g.fillStyle=bg;g.fillRect(x,y,512,128);g.strokeStyle=fg;g.lineWidth=4;g.strokeRect(x+6,y+6,500,116);
+   let f=74;g.font=`900 ${f}px "Noto Serif SC","Microsoft YaHei",serif`;while(g.measureText(n).width>470&&f>24){f-=3;g.font=`900 ${f}px "Noto Serif SC","Microsoft YaHei",serif`;}g.fillStyle=fg;g.fillText(n,x+256,y+68);});
+ const st=tex(c,false);snackSignMat.map=st;snackSignMat.emissiveMap=st;snackSignMat.needsUpdate=true;
+ const signG=(k,w,h)=>{const pg=new THREE.PlaneGeometry(w,h),uv=pg.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,((k%2)*512+uv.getX(i)*512)/1024,1-(Math.floor(k/2)*128+128-uv.getY(i)*128)/1024);return pg;};
+ const signs=[],bulbs=[],lans=[];
+ for(const X of SXS){const pl=X.p.map(([x,z])=>new V3(x,0,z));
+   const at=t=>{let acc=0;for(let k=0;k<pl.length-1;k++){const l=pl[k].distanceTo(pl[k+1]);if(acc+l>=t||k===pl.length-2){const p=pl[k].clone().lerp(pl[k+1],Math.min(1,(t-acc)/l));return{p,d:pl[k+1].clone().sub(pl[k]).normalize()};}acc+=l;}};
+   const yAt=(x,z)=>Math.max(groundH(x,z),1)+.12;
+   {const{p,d}=at(13.2),gm=M(p.x,yAt(p.x,p.z),p.z,Math.atan2(d.x,d.z)),RED='#9e1b16';                       // 巷口牌楼：朝中山路
+     for(const sx of[-2.55,2.55]){addBoxL(G.stall,.38,4.7,.38,0,RED,gm,sx,2.35,0);addBoxL(G.stall,.6,.5,.6,0,'#6b6259',gm,sx,.25,0);}
+     addBoxL(G.stall,5.9,.42,.42,0,RED,gm,0,4.55,0);addBoxL(G.stall,6.7,.22,1.1,0,'#3b3733',gm,0,4.92,0);addBoxL(G.stall,5.4,.12,.9,0,'#2f7a52',gm,0,4.78,0);
+     const sg0=signG(0,2.6,.68);sg0.rotateY(Math.PI);sg0.applyMatrix4(ML(gm,0,3.98,-.24));signs.push(sg0);
+     const sg1=signG(0,2.6,.68);sg1.applyMatrix4(ML(gm,0,3.98,.24));signs.push(sg1);}
+   for(let t=16.5,k=0;t<X.p.length*4-3;t+=4.4,k++){const sd=k%2?1:-1,{p,d}=at(t),n=new V3(-d.z,0,d.x),q=p.clone().addScaledVector(n,sd*2.05),y=yAt(q.x,q.z);
+     const m=M(q.x,y,q.z,Math.atan2(sd*n.x,sd*n.z)),[aw]=COLS[(k+1)%COLS.length];                              // 局部 -z 朝巷子中间
+     addBoxL(G.stall,2.0,.95,.85,0,'#c3c7cc',m,0,.475,0);addBoxL(G.stall,2.04,.06,.9,0,'#e4e7ea',m,0,.98,0);     // 不锈钢台面
+     addBoxL(G.stall,2.0,2.3,.14,0,'#8c7a62',m,0,1.15,.5);                                                        // 后面的柜子/墙板
+     for(const sx of[-.97,.97])addBoxL(G.stall,.06,2.55,.06,0,'#9aa0a6',m,sx,1.27,-.42);
+     push(G.stall,new THREE.BoxGeometry(2.3,.05,1.4),aw,ML(m,0,2.55,-.35,.32,0,0));                             // 雨棚往外斜
+     addBoxL(G.stall,.5,.32,.5,0,'#55595e',m,-.5,1.15,0);addBoxL(G.stall,.42,.2,.42,0,'#e8e2d4',m,.45,1.08,0);      // 锅、蒸笼
+     for(const sx of[-.55,.55])push(G.stall,new THREE.CylinderGeometry(.16,.13,.44,8),k%3?'#d23a2a':'#2b6cb0',ML(m,sx+rr(-.1,.1),.22,-1.35));
+     const sg=signG(1+(k%15),1.7,.42);sg.rotateY(Math.PI);sg.applyMatrix4(ML(m,0,2.95,-.06));signs.push(sg);
+     const b=new THREE.SphereGeometry(.09,8,6);b.applyMatrix4(ML(m,0,2.2,-.75));bulbs.push(b);
+     const wp=new V3(0,0,-1.1).applyMatrix4(m);SNACK_POOLS.push([wp.x,y+.06,wp.z,'#ffcf8a',4.2]);}
+   for(let t=17,k=0;t<X.p.length*4-3;t+=5.5,k++){const{p}=at(t),y=yAt(p.x,p.z);                               // 巷子上空一串小红灯笼
+     const lg=new THREE.SphereGeometry(.22,10,7);lg.scale(1,.85,1);lg.translate(p.x,y+4.15,p.z);lans.push(lg);}}
+ if(signs.length){const ms=new THREE.Mesh(mergeGeometries(signs),snackSignMat);scene.add(ms);const mb=new THREE.Mesh(mergeGeometries(bulbs),snackBulbMat);scene.add(mb);if(lans.length)scene.add(new THREE.Mesh(mergeGeometries(lans),qLantern));}}
+
+// ---------- OSM 的楼：按真实占地挤出来；鼓浪屿、厦大、老城、寺庙各一套样式 ----------
+function hip(list,w,d,rh,col,m){const g=new THREE.ConeGeometry(1,1,4);{const uv=g.attributes.uv,s=Math.max(w,d)/.9;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*s,uv.getY(i)*rh/.9);}g.rotateY(Math.PI/4);g.scale((w/2+1)/.7071,rh,(d/2+1)/.7071);g.translate(0,rh/2,0);push(list,g,col,m);}
+const TINT=['#ffffff','#f1e9dc','#dfe7ee','#e9dccb','#cfd8df','#f4efe6'],GT=['#f2e6d0','#e8c98f','#f5f0e6','#d9a97a','#efd9c0'];
+function extrude(ring,y0,y1,T,wallList,col,roofList,roofCol){
+  let A=0;for(let k=0;k<ring.length-1;k++)A+=ring[k][0]*ring[k+1][1]-ring[k+1][0]*ring[k][1];
+  const r=A>0?ring.slice().reverse():ring,pos=[],uv=[];let per=0;
+  for(let k=0;k<r.length-1;k++){const[ax,az]=r[k],[bx,bz]=r[k+1],l=Math.hypot(bx-ax,bz-az);if(l<.05)continue;const u0=per/T,u1=(per+l)/T,v1=(y1-y0)/T;
+    pos.push(ax,y0,az,bx,y0,bz,bx,y1,bz,ax,y0,az,bx,y1,bz,ax,y1,az);uv.push(u0,0,u1,0,u1,v1,u0,0,u1,v1,u0,v1);per+=l;}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();
+  AO.on=true;push(wallList,g,col);AO.on=false;
+  if(roofList){const pts=r.slice(0,-1).map(([x,z])=>new THREE.Vector2(x,z));const tris=THREE.ShapeUtils.triangulateShape(pts,[]),rp=[];
+    for(const t of tris){const[a,b,c]=t.map(i=>pts[i]);const cr=(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);const q=cr>0?[a,c,b]:[a,b,c];for(const v of q)rp.push(v.x,y1,v.y);}
+    const rg=new THREE.BufferGeometry();rg.setAttribute('position',new THREE.Float32BufferAttribute(rp,3));rg.computeVertexNormals();push(roofList,rg,roofCol);}
+}
+const nearRoute=[],BIDX=[];
+for(const b of XM.buildings){
+  const ring=b.p;if(ring.length<4)continue;
+  const cx=ring.reduce((s,p)=>s+p[0],0)/ring.length,cz=ring.reduce((s,p)=>s+p[1],0)/ring.length;
+  let rad=0;for(const p of ring)rad=Math.max(rad,Math.hypot(p[0]-cx,p[1]-cz));
+  const rd=roadD(cx,cz);
+  if(ring.some(p=>roadD(p[0],p[1])<12))continue;                                   // 压到开车那条路上的不要
+  if(roadI<ZS_END&&rd<30)continue;                                                // 中山路两边让给骑楼
+  let lo=1e9;for(const p of ring)lo=Math.min(lo,groundH(p[0],p[1]));const y0=Math.max(lo,0)-1.5,y1=Math.max(lo,0)+b.h;
+  const[rx,rz,rw,rdp,ra]=b.r;
+  if(b.s==='gly'){const bk=rnd()<.4;extrude(ring,y0,y1,12,bk?G.brick:G.villa,bk?'#ffffff':pick(['#ffffff','#fbf3e6','#f6ecd8','#eef0e6','#f7e6dc']),G.trim,'#cdc5b5');extrude(ring,y1-.05,y1+.75,12,G.trim,'#f6f1e7',null);if(rw>3&&rdp>3&&(rnd()<.7||b.n))hip(G.roof,rdp,rw,Math.min(4,Math.max(2,Math.min(rw,rdp)*.35)),'#ffffff',M(rx,y1,rz,ra));
+    if(b.n.includes('风琴博物馆')){push(G.roof,new THREE.CylinderGeometry(8,8,4,20),'#e9dcc2',M(cx,y1+3,cz));push(G.roof,new THREE.SphereGeometry(9,20,10,0,Math.PI*2,0,Math.PI/2),'#c8553d',M(cx,y1+5,cz));}}   // 八卦楼的红圆顶
+  else if(b.s==='xmu'){extrude(ring,y0,y1,12,G.house,'#f1eadc',null);hip(G.roof,rdp,rw,Math.min(6,Math.max(3,Math.min(rw,rdp)*.3)),'#f4ece6',M(rx,y1,rz,ra));
+    if(b.n.includes('建南')){const t=M(rx,y1,rz,ra);addBoxL(G.house,24,16,24,12,'#f1eadc',t,0,8,0);hip(G.roof,24,24,7,'#f4ece6',ML(t,0,16,0));}}   // 建南大礼堂中间的塔楼
+  else if(b.s==='temple'){extrude(ring,y0,y1,12,G.plain,'#e2b85a',null);hip(G.roof,rdp,rw,4,'#ffc46a',M(rx,y1,rz,ra));}
+  else if(b.s==='old'){extrude(ring,y0,y1,12,G.house,pick(ARC),G.plain,'#9d968b');if(rnd()<.3&&rw<30&&rdp<30)hip(G.roof,rdp,rw,3,'#e8ddd6',M(rx,y1,rz,ra));}
+  else{extrude(ring,y0,y1,28,G.city,pick(TINT),G.plain,'#8f8b84');if(rd<70&&b.h>14)nearRoute.push({cx,cz,y0:Math.max(lo,0),h:b.h,rw,rdp,ra,rx,rz});}
+  occ.push({x:cx,z:cz,r:rad});BIDX.push({ring,cx,cz,rad,lo:Math.max(lo,0),h:b.h});
+}
+
+// ---------- 鼓浪屿地标（照百度街景）：日光岩——岛上最高处一堆巨大的浅色花岗岩，顶上观景台、白色栏杆、旗杆；皓月园郑成功像——东南海边礁石上一尊花岗岩巨像，面朝厦门 ----------
+{const rock=(x,y,z,s,col)=>{const g=new THREE.IcosahedronGeometry(1,2),q=g.attributes.position;for(let v=0;v<q.count;v++){const a=q.getX(v),b=q.getY(v),c=q.getZ(v),n=1+(hashf(a*2+x,b*2,c*2+z)-.5)*.35;q.setXYZ(v,a*n,b*n*.8,c*n);}
+   g.scale(s*rr(1,1.4),s*rr(.75,1),s);g.computeVertexNormals();push(G.trim,g,col,M(x,y,z,rr(0,6)));};
+ // 日光岩：在数据里那个山头附近找最高点
+ let px=-1500,pz=-140,ph=-1;for(let dx=-140;dx<=140;dx+=10)for(let dz=-140;dz<=140;dz+=10){const h=groundH(-1500+dx,-140+dz);if(h>ph){ph=h;px=-1500+dx;pz=-140+dz;}}
+ const RC=['#9f9583','#8f8676','#aaa08d','#857c6c'];let top=ph;
+ for(let k=0;k<16;k++){const a=rr(0,6.28),d=rr(0,16),s=rr(5,12),x=px+Math.cos(a)*d,z=pz+Math.sin(a)*d,y=groundH(x,z)+s*.3+(d<8?rr(4,12):0);rock(x,y,z,s,pick(RC));top=Math.max(top,y+s*.55);}
+ rock(px,top-2,pz,7,'#a39a88');top+=3;
+ addBox(G.trim,7,.5,5,0,'#cfc8ba',M(px,top,pz,.4));                                                   // 观景台
+ for(let k=0;k<24;k++){const a=k/24*6.283;push(G.trim,new THREE.CylinderGeometry(.04,.04,1.1,4),'#f4f4f2',M(px+Math.cos(a)*3.3,top+.8,pz+Math.sin(a)*2.4));}
+ push(G.trim,new THREE.TorusGeometry(1,.05,4,32).rotateX(Math.PI/2).scale(3.3,1,2.4),'#f4f4f2',M(px,top+1.3,pz));
+ push(G.trim,new THREE.CylinderGeometry(.08,.1,9,6),'#e8e8e8',M(px+1.5,top+4.5,pz));
+ {const f=new THREE.Mesh(new THREE.PlaneGeometry(2.4,1.6),new THREE.MeshStandardMaterial({color:'#d8261c',side:THREE.DoubleSide,roughness:.8}));f.position.set(px+2.7,top+8.1,pz);scene.add(f);}
+ // 山坡上的白色栏杆步道：从山脚绕上去
+ for(let k=0;k<60;k++){const a=k*.22,d=34-k*.45,x=px+Math.cos(a)*d,z=pz+Math.sin(a)*d,y=groundH(x,z);if(y<1)continue;push(G.trim,new THREE.CylinderGeometry(.05,.05,1.1,4),'#f2f2f0',M(x,y+.55,z));}
+ occ.push({x:px,z:pz,r:28});
+ // 郑成功像：岛东南岸、面朝厦门的那块礁石
+ let bx=0,bz=0,bs=-1e9;for(let k=0;k<4000;k++){const x=GLY.x+rr(-200,1000),z=GLY.z+rr(0,900);if(x>-450||!inLand(x,z))continue;let sea=false;for(const[dx,dz]of[[12,0],[0,12],[12,12]])if(!inLand(x+dx,z+dz))sea=true;if(!sea)continue;const sc=x*1+z*.55;if(sc>bs){bs=sc;bx=x;bz=z;}}
+ if(bs>-1e9){const y0=Math.max(groundH(bx,bz),.8),gc='#d8d0c0';for(let k=0;k<5;k++)rock(bx+rr(-4,4),y0+rr(1,4),bz+rr(-4,4),rr(4,7),pick(['#9d968a','#8f887c','#a8a094']));
+   const t=M(bx,y0+8,bz,Math.atan2(1,0)),add=(g,x,y,z,col=gc)=>push(G.trim,g,col,ML(t,x,y,z));
+   add(new THREE.CylinderGeometry(1.5,2.6,7.5,12),0,3.75,0);                 // 战袍下摆
+   add(new THREE.CylinderGeometry(1.35,1.5,4,12),0,9.5,0);                   // 上身
+   add(new THREE.BoxGeometry(4.2,1.2,2.2),0,11.3,0);                         // 肩
+   add(new THREE.CylinderGeometry(.5,.55,.8,10),0,12.3,0);
+   add(new THREE.SphereGeometry(1.05,14,10),0,13.3,0);                       // 头
+   add(new THREE.ConeGeometry(1.3,1.3,12),0,14.5,0);                         // 盔
+   add(new THREE.CylinderGeometry(.42,.38,4.2,8),-2,9.3,.4);                 // 左臂下垂
+   add(new THREE.CylinderGeometry(.42,.38,3.4,8),2,10,.9);                   // 右臂握剑
+   add(new THREE.BoxGeometry(.25,7,.25),2.2,7.2,1.3);                        // 剑
+   add(new THREE.BoxGeometry(5,2.6,3.2),0,12,-1.6,'#cfc7b6');                // 披风
+   occ.push({x:bx,z:bz,r:12});}
+}
+
+// ---------- 鼓浪屿的小路（OSM 真实路网，和楼一起平移过来）：全是步行的花岗岩小巷；龙头路照百度街景做细——宽的花岗岩步行街、路中间一棵棵大榕树围着石砌树池、长石凳、两边小店招牌、铸铁路灯 ----------
+const GLYL=[],BANY=[],GLYSIGN=[],GLYPATHS=[];
+{const gm=wetMat(pbr('granite_tile_04',.5,{color:'#e4ded2',polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));const gs=[];
+ const lane=(p,w,dy)=>{const pos=[],uv=[];let dist=0;const pts=[];for(let k=0;k<p.length-1;k++){const[ax,az]=p[k],[bx,bz]=p[k+1],l=Math.hypot(bx-ax,bz-az),n=Math.max(1,Math.ceil(l/4));for(let j=0;j<n;j++)pts.push([ax+(bx-ax)*j/n,az+(bz-az)*j/n]);}pts.push(p[p.length-1]);
+   for(let k=0;k<pts.length-1;k++){const[ax,az]=pts[k],[bx,bz]=pts[k+1],dx=bx-ax,dz=bz-az,l=Math.hypot(dx,dz)||1,nx=-dz/l*w/2,nz=dx/l*w/2,ya=groundH(ax,az)+dy,yb=groundH(bx,bz)+dy;
+     pos.push(ax-nx,ya,az-nz,ax+nx,ya,az+nz,bx-nx,yb,bz-nz,ax+nx,ya,az+nz,bx+nx,yb,bz+nz,bx-nx,yb,bz-nz);uv.push(0,dist/4,w/4,dist/4,0,(dist+l)/4,w/4,dist/4,w/4,(dist+l)/4,0,(dist+l)/4);dist+=l;hadd(ax,az,w/2+1,'r');}
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();gs.push(g);return pts;};
+ let LT=null;
+ for(const r of XM.glyroads||[]){const w=r.n==='龙头路'?9:r.t==='pedestrian'?5:r.t==='living_street'?4.2:5;const pts=lane(r.p,w,.22);if(r.n==='龙头路')LT=pts;GLYPATHS.push({n:r.n,w,pts});}
+ if(gs.length){const m=new THREE.Mesh(mergeGeometries(gs),gm);m.receiveShadow=true;scene.add(m);wetMeshes.push(m);}
+ if(LT){
+   // 沿龙头路每隔一段取一个点：位置、切线
+   const S=[];let acc=0;for(let k=0;k<LT.length-1;k++){const[ax,az]=LT[k],[bx,bz]=LT[k+1],l=Math.hypot(bx-ax,bz-az);S.push({x:ax,z:az,tx:(bx-ax)/l,tz:(bz-az)/l,d:acc});acc+=l;}
+   const at=d=>{let q=S[0];for(const s of S)if(s.d<=d)q=s;return q;};
+   // 大榕树 + 石砌圆树池（街景里街心公园那种），每 30 米一棵，左右错开
+   for(let d=12;d<acc-8;d+=30){const q=at(d),o=(Math.round(d/30)%2?1.6:-1.6),x=q.x-q.tz*o,z=q.z+q.tx*o,y=groundH(x,z)+.22;BANY.push(new THREE.Matrix4().compose(new V3(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,rr(0,6.3),0)),new V3(1,1,1).multiplyScalar(rr(.85,1.15))));
+     push(G.trim,new THREE.CylinderGeometry(2.1,2.2,.55,20),'#bdb6a8',M(x,y+.27,z));push(G.trim,new THREE.CylinderGeometry(1.8,1.8,.58,20),'#5a4a36',M(x,y+.3,z));occ.push({x,z,r:2.4});}
+   // 长石凳，面朝路中间
+   for(let d=26;d<acc-8;d+=30){const q=at(d),ry=Math.atan2(q.tx,q.tz);for(const o of[-3.4,3.4]){const x=q.x-q.tz*o,z=q.z+q.tx*o,y=groundH(x,z)+.22,t=M(x,y,z,ry);addBoxL(G.trim,.55,.12,2.4,0,'#d3cdc1',t,0,.46,0);addBoxL(G.trim,.45,.42,.4,0,'#c4bdb0',t,0,.21,-.85);addBoxL(G.trim,.45,.42,.4,0,'#c4bdb0',t,0,.21,.85);}}
+   // 铸铁路灯
+   for(let d=6;d<acc-4;d+=24){const q=at(d);for(const o of[-4.3,4.3]){const x=q.x-q.tz*o,z=q.z+q.tx*o;GLYL.push(M(x,groundH(x,z)+.22,z,Math.atan2(q.tx,q.tz)));}}
+   // 两边小店招牌：真实店名（百度地图上龙头路的店）夹着小吃类别字，挂在路边一层的高度、朝路
+   const NM=['糖村花生汤','叶氏麻糍','古茗','中国邮政','农贸市场','馅饼','鱼丸','海蛎煎','芒果干','肉松','沙茶面','烧肉粽','特产','奶茶','土笋冻','花生汤'];
+   const W=512,Hh=96,[c,g]=cv(W,Hh*NM.length);NM.forEach((t,k)=>{const y=k*Hh,bg=['#b3261e','#1d4e5f','#f2ead8','#2c2c2c','#7a3b1e'][k%5];g.fillStyle=bg;g.fillRect(0,y,W,Hh);g.strokeStyle='#e8c46a';g.lineWidth=5;g.strokeRect(5,y+5,W-10,Hh-10);
+     g.fillStyle=bg==='#f2ead8'?'#a8231b':'#f3d27a';g.font='bold 58px "KaiTi","STKaiti","SimHei",serif';g.textAlign='center';g.textBaseline='middle';const sx=Math.min(1,(W-40)/g.measureText(t).width);g.save();g.translate(W/2,y+Hh/2);g.scale(sx,1);g.fillText(t,0,2);g.restore();});
+   const sm=new THREE.MeshStandardMaterial({map:tex(c,false),emissive:'#ffffff',emissiveMap:tex(c,false),emissiveIntensity:.15,roughness:.6});GLYSIGN.push(sm);const sg=[];let k=0;
+   for(let d=8;d<acc-6;d+=11){const q=at(d);for(const sd of[-1,1]){let hit=0;for(let o=5;o<14;o+=1)if(blocked(q.x-q.tz*o*sd,q.z+q.tx*o*sd,.5)){hit=o;break;}if(!hit)continue;
+       const o=(hit-.6)*sd,x=q.x-q.tz*o,z=q.z+q.tx*o,y=groundH(x,z)+.22,ry=Math.atan2(q.tx,q.tz)+(sd>0?Math.PI/2:-Math.PI/2),n=k++%NM.length;
+       const pg=new THREE.PlaneGeometry(3.6,.68);const uv=pg.attributes.uv;for(let v=0;v<uv.count;v++)uv.setY(v,1-(n+1-uv.getY(v))/NM.length);pg.applyMatrix4(M(x,y+3.3,z,ry));sg.push(pg);
+       addBox(G.trim,3.9,.9,.12,0,'#3a3530',ML(M(x,y+3.3,z,ry),0,0,-.07));}}
+   if(sg.length){const m=new THREE.Mesh(mergeGeometries(sg),sm);scene.add(m);}
+ }}
+
+// ---------- 双子塔（世茂海峡大厦）：Blender 按用户给的实景照片建（tools/blender/towers.py） ----------
+// 两栋子弹头形椭圆玻璃塔（东塔 300 米、西塔 280 米）+ 西侧帆形阶梯裙楼 + 商业裙房。幕墙贴图一格 = 一个开间 × 一层
+// 一整片反光玻璃：贴图 8 个开间 × 8 层；每个开间里两道细竖梃（照片里那种细密竖向分格），层间只有一条很淡的线；
+// 颜色几乎是均匀的蓝灰，靠金属度去反射天空（日落时就会整片泛金）；亮灯的窗少而暗，只在夜里亮
+const twGlass=(()=>{const S=1024,n=8,cw=S/n,[c,g]=cv(S,S),[e,ge]=cv(S,S);
+  g.fillStyle='#6f8ba6';g.fillRect(0,0,S,S);ge.fillStyle='#000';ge.fillRect(0,0,S,S);
+  for(let k=0;k<n;k++){const gr=g.createLinearGradient(k*cw,0,k*cw+cw,0);gr.addColorStop(0,'rgba(255,255,255,.05)');gr.addColorStop(.5,'rgba(255,255,255,0)');gr.addColorStop(1,'rgba(0,0,0,.05)');g.fillStyle=gr;g.fillRect(k*cw,0,cw,S);}
+  for(let r=0;r<n;r++){g.fillStyle='rgba(40,55,72,.35)';g.fillRect(0,r*cw+cw*.86,S,cw*.14);g.fillStyle='rgba(220,232,242,.5)';g.fillRect(0,r*cw+cw*.86,S,2);
+    for(let k=0;k<n;k++)if(rnd()<.22){ge.globalAlpha=rr(.25,.7);ge.fillStyle=pick(['#fff1d6','#ffe0a8','#e6f0ff']);ge.fillRect(k*cw+3,r*cw+4,cw-6,cw*.8);ge.globalAlpha=1;}}
+  g.fillStyle='rgba(215,228,238,.75)';for(let k=0;k<n*2;k++)g.fillRect(k*cw/2-1,0,2,S);                    // 细竖梃
+  const t1=tex(c),t2=tex(e);t1.repeat.set(1/n,1/n);t2.repeat.set(1/n,1/n);
+  return new THREE.MeshStandardMaterial({map:t1,emissiveMap:t2,emissive:'#ffffff',emissiveIntensity:0,color:'#dde9f3',metalness:.65,roughness:.08,envMapIntensity:1.5});})();
+// 塔身另用一份玻璃材质：夜里叠一层灯光秀（彩色渐变沿楼层线流动 + 一道亮带从底往上扫），照片里双子塔夜里整面都是 LED
+const TWU={uT:{value:0},uN:{value:0}};
+const twLed=twGlass.clone();
+twLed.onBeforeCompile=s=>{Object.assign(s.uniforms,TWU);
+  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vTW;').replace('#include <begin_vertex>','#include <begin_vertex>\nvTW=(modelMatrix*vec4(transformed,1.)).xyz;');
+  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vTW;uniform float uT,uN;').replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+  {float y=vTW.y;vec3 led=mix(vec3(.9,.95,1.),.55+.45*cos(6.2832*(vec3(0.,.33,.67)+y*.0025-uT*.05)),.55);
+   float fl=smoothstep(.8,1.,fract(y/3.3));
+   float w=exp(-pow(fract(y/170.-uT*.09)-.5,2.)*70.);
+   float sw=.5+.5*sin((vTW.x+vTW.z)*.06-uT*1.1);
+   totalEmissiveRadiance+=led*uN*(fl*(.12+.3*sw)+w*.35);}`);};
+twLed.customProgramCacheKey=()=>'twled';
+// 竖缝和弧线的金属肋：白天是亮银色线条，夜里是发光的轮廓
+const finMat=new THREE.MeshStandardMaterial({color:'#e9eef2',metalness:.85,roughness:.25,emissive:'#d6ecff',emissiveIntensity:0,side:THREE.DoubleSide});
+// 裙房：浅色石材窗间墙 + 深色玻璃带，一格 = 一开间 × 一层；夜里玻璃带透出暖光
+const podMat=(()=>{const S=256,[c,g]=cv(S,S),[e,ge]=cv(S,S);
+  g.fillStyle='#3e4b57';g.fillRect(0,0,S,S);const gr=g.createLinearGradient(0,0,0,S*.4);gr.addColorStop(0,'rgba(170,195,215,.35)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,S,S*.4);
+  g.fillStyle='#eeebe4';g.fillRect(0,S*.4,S,S*.6);g.fillStyle='#d6d1c7';g.fillRect(0,S*.4,S,4);g.fillStyle='rgba(0,0,0,.05)';for(let y=S*.4+S*.15;y<S;y+=S*.15)g.fillRect(0,y,S,2);
+  g.fillStyle='#e8e5df';g.fillRect(0,0,8,S*.4);g.fillRect(S/2-3,0,6,S*.4);
+  ge.fillStyle='#000';ge.fillRect(0,0,S,S);ge.fillStyle='#ffd9a0';ge.fillRect(8,6,S-8,S*.34);
+  return new THREE.MeshStandardMaterial({map:tex(c),emissiveMap:tex(e),emissive:'#ffffff',emissiveIntensity:0,roughness:.45,metalness:.15});})();
+let twScreenMat=null;const ENTM=new THREE.MeshStandardMaterial({emissive:'#ffffff',emissiveIntensity:.2,roughness:.1,metalness:.3}),ENTSIGN=[];
+// 商场玻璃带：一格 3 米宽，中间一道竖梃；靠下是店铺橱窗（夜里亮暖光、有的格子亮有的暗），横向一道窗框
+const mallGlass=(()=>{const S=512,n=8,cw=S/n,[c,g]=cv(S,S),[e,ge]=cv(S,S);g.fillStyle='#3a5264';g.fillRect(0,0,S,S);ge.fillStyle='#000';ge.fillRect(0,0,S,S);
+  for(let r=0;r<n;r++)for(let k=0;k<n;k++){const x=k*cw,y=r*cw,gr=g.createLinearGradient(0,y,0,y+cw);gr.addColorStop(0,'#6f8ea6');gr.addColorStop(.5,'#2f4658');gr.addColorStop(1,'#25384a');g.fillStyle=gr;g.fillRect(x+3,y+3,cw-6,cw-6);
+    if(rnd()<.6){ge.globalAlpha=rr(.35,1);ge.fillStyle=pick(['#ffe2b0','#fff1d6','#ffd08a','#f6f0ff']);ge.fillRect(x+3,y+cw*.25,cw-6,cw*.72);ge.globalAlpha=1;}}
+  g.fillStyle='#d9dde0';for(let k=0;k<=n;k++){g.fillRect(k*cw-2,0,4,S);g.fillRect(k*cw+cw/2-1,0,2,S);}for(let r=0;r<=n;r++)g.fillRect(0,r*cw-2,S,4);
+  const t1=tex(c),t2=tex(e);t1.repeat.set(1/n,1/n);t2.repeat.set(1/n,1/n);
+  return new THREE.MeshStandardMaterial({map:t1,emissiveMap:t2,emissive:'#ffffff',emissiveIntensity:0,metalness:.45,roughness:.15,envMapIntensity:1.2});})();
+const drumMat=new THREE.MeshStandardMaterial({color:'#eef1f3',metalness:.6,roughness:.3});
+// 按卫星图：两塔沿西北—东南斜向错开（西塔在西北），帆形裙楼伸向西北，东南方紧挨一座椭圆穹顶裙房
+{const TH=-Math.PI/4,cs=Math.cos(TH),sn=Math.sin(TH),L2W=(lx,lz)=>({x:TWP.x+lx*cs+lz*sn,z:TWP.z-lx*sn+lz*cs});
+ const gl=await GL.loadAsync('assets/towers/towers.glb?v=3');const g0=Math.max(groundH(TWP.x,TWP.z),1);
+ gl.scene.position.set(TWP.x,g0-.5,TWP.z);gl.scene.rotation.y=TH;gl.scene.updateMatrixWorld(true);
+ gl.scene.traverse(o=>{if(!o.isMesh)return;const nm=o.name||o.parent?.name||'';if(/podium/.test(nm))return;const mat=/fins/.test(nm)?finMat:/podium/.test(nm)?podMat:/drum/.test(nm)?drumMat:twLed;const m=new THREE.Mesh(o.geometry.clone().applyMatrix4(o.matrixWorld),mat);m.castShadow=m.receiveShadow=true;scene.add(m);});
+ // 塔底下的商场（厦门海峡世茂广场，tools/blender/mall.py，照百度街景）：白色石材圆角体量、每层石材横带 + 缩进玻璃带、首层圆柱 + 一圈雨棚、上层收进的实墙
+ {const ml=await GL.loadAsync('assets/towers/mall.glb?v=2');ml.scene.position.set(TWP.x,g0-.5,TWP.z);ml.scene.rotation.y=TH;ml.scene.updateMatrixWorld(true);
+  const MM={mall_stone:new THREE.MeshStandardMaterial({color:'#efece5',roughness:.5}),mall_glass:mallGlass,mall_col:new THREE.MeshStandardMaterial({color:'#f8f7f3',roughness:.4,metalness:.05})};
+  ml.scene.traverse(o=>{if(!o.isMesh)return;const nm=o.name||o.parent?.name||'',key=Object.keys(MM).find(k=>nm.includes(k));if(!key)return;const m=new THREE.Mesh(o.geometry.clone().applyMatrix4(o.matrixWorld),MM[key]);m.castShadow=m.receiveShadow=true;scene.add(m);});}
+ // 椭圆穹顶裙房（卫星图里双子塔东南那个圆顶）：椭圆柱身 + 扁穹顶 + 一圈白色檐口
+ const dp=L2W(122,-10),dg=Math.max(groundH(dp.x,dp.z),1);   /* 贴在商场东头外面（原来插进了商场里，从里面看是一堵蓝玻璃墙） */
+ const body=new THREE.CylinderGeometry(1,1,1,48);body.scale(28,16,21);body.translate(0,8,0);
+ const dome=new THREE.SphereGeometry(1,48,16,0,Math.PI*2,0,Math.PI/2);dome.scale(28,10,21);dome.translate(0,16,0);
+ const ring=new THREE.CylinderGeometry(1,1,1,48,1,true);ring.scale(29.5,1.4,22.5);ring.translate(0,16,0);
+ for(const[g,mat]of[[body,twGlass],[dome,twGlass],[ring,new THREE.MeshStandardMaterial({color:'#eef0f2',roughness:.4,side:THREE.DoubleSide})]]){const m=new THREE.Mesh(g,mat);m.position.set(dp.x,dg-.3,dp.z);m.rotation.y=TH;m.castShadow=m.receiveShadow=true;scene.add(m);}
+ for(const[lx,lz,r]of[[45,0,40],[-45,0,40],[-110,6,50],[-160,12,40],[-195,20,32],[0,0,95],[122,-10,30]]){const p=L2W(lx,lz);occ.push({x:p.x,z:p.z,r});}
+ // 商场正门（正对大雨棚）：两层高的玻璃门厅往外凸一点，白色厚门框，玻璃门里透出大堂的暖光；门头上是商场名字
+ {const fr=new THREE.MeshStandardMaterial({color:'#f4f3ef',roughness:.35,metalness:.1}),put=(g,m,lx,y,lz,ry=0)=>{const p=L2W(lx,lz),o=new THREE.Mesh(g,m);o.position.set(p.x,g0-.5+y,p.z);o.rotation.y=TH+ry;o.castShadow=true;scene.add(o);return o;};
+  const[c,g]=cv(512,320);g.fillStyle='#1d2a33';g.fillRect(0,0,512,320);
+  for(let k=0;k<6;k++){const x=8+k*83;const gr=g.createLinearGradient(0,0,0,320);gr.addColorStop(0,'#c9b48c');gr.addColorStop(1,'#7a6748');g.fillStyle=gr;g.fillRect(x,8,77,304);g.fillStyle='rgba(255,255,255,.18)';g.fillRect(x,8,77,60);
+    g.fillStyle='#e7e9ea';g.fillRect(x+37,8,3,304);g.fillRect(x,200,77,4);if(k===2||k===3){g.fillStyle='#d8dcdf';g.fillRect(x+30,150,4,60);g.fillRect(x+43,150,4,60);}}
+  const[e,ge]=cv(512,320);ge.fillStyle='#000';ge.fillRect(0,0,512,320);ge.fillStyle='#ffe6bf';for(let k=0;k<6;k++)ge.fillRect(10+k*83,10,73,300);
+  ENTM.map=tex(c,false);ENTM.emissiveMap=tex(e,false);ENTM.needsUpdate=true;
+  put(new THREE.PlaneGeometry(16,6.8),ENTM,5,3.4,-54.9,Math.PI);                                          // 玻璃门厅正面
+  put(new THREE.BoxGeometry(18,1,3),fr,5,7.3,-53.5);put(new THREE.BoxGeometry(1,7.8,3),fr,-3.5,3.9,-53.5);put(new THREE.BoxGeometry(1,7.8,3),fr,13.5,3.9,-53.5);   // 门框
+  for(const lx of[-2.9,12.9])put(new THREE.PlaneGeometry(2.8,6.8),ENTM,lx,3.4,-53.5,lx<5?-Math.PI/2:Math.PI/2);                         // 两侧玻璃
+  const[nc,ng]=cv(1024,128);ng.clearRect(0,0,1024,128);ng.fillStyle='#ffffff';ng.font='bold 92px "Microsoft YaHei","SimHei",sans-serif';ng.textAlign='center';ng.textBaseline='middle';ng.fillText('厦门海峡世茂广场',512,66);
+  const nm=new THREE.MeshStandardMaterial({map:tex(nc,false),transparent:true,emissive:'#ffffff',emissiveMap:tex(nc,false),emissiveIntensity:.3,depthWrite:false});ENTSIGN.push(nm);
+  put(new THREE.PlaneGeometry(16,2),nm,5,9.6,-52.1,Math.PI);}
+ // 首层店招：雨棚上面那道石材横带上，一家一块；名字是百度地图上世茂 Emall 里真实的店，中间夹着商场常见的业态字
+ {const NM=['泡泡玛特','达美乐比萨','太哼冰室','BOLON','万达影城','The Green Party','咖啡','珠宝','服饰','运动','美妆','童装','餐厅','眼镜','书店','甜品'];
+  const W=512,Hh=80,[c,g]=cv(W,Hh*NM.length);NM.forEach((t,k)=>{const y=k*Hh,bg=['#151515','#f4f1ea','#1f3b57','#8c1d18','#2b2b2b','#e9e2d4'][k%6],fg=['#ffffff','#1d1d1d','#f2e3b3','#ffffff','#e8c46a','#7a2a1a'][k%6];
+    g.fillStyle=bg;g.fillRect(0,y,W,Hh);g.fillStyle=fg;g.font=`bold ${/^[A-Za-z ]+$/.test(t)?52:56}px "Microsoft YaHei","SimHei",sans-serif`;g.textAlign='center';g.textBaseline='middle';const sx=Math.min(1,(W-40)/g.measureText(t).width);g.save();g.translate(W/2,y+Hh/2+2);g.scale(sx,1);g.fillText(t,0,0);g.restore();});
+  const sm=new THREE.MeshStandardMaterial({map:tex(c,false),emissive:'#ffffff',emissiveMap:tex(c,false),emissiveIntensity:.15,roughness:.5});ENTSIGN.push(sm);const gs=[];let k=0;
+  const add=(lx,lz,ry)=>{const n=k++%NM.length,pg=new THREE.PlaneGeometry(6.4,1.0),uv=pg.attributes.uv;for(let v=0;v<uv.count;v++)uv.setY(v,1-(n+1-uv.getY(v))/NM.length);const p=L2W(lx,lz);pg.applyMatrix4(M(p.x,g0-.5+6.28,p.z,TH+ry));gs.push(pg);};
+  for(let x=-74;x<=74;x+=11.5){if(Math.abs(x-5)<12)continue;add(x,-52.06,Math.PI);add(x,46.06,0);}
+  for(let z=-26;z<=20;z+=11.5){add(-98.06,z,-Math.PI/2);add(98.06,z,Math.PI/2);}
+  scene.add(new THREE.Mesh(mergeGeometries(gs),sm));}
+ // 裙楼屋顶：两侧露出来的屋面做成屋顶花园（草坪、灌木、小树），两塔之间二层屋面上一座玻璃中庭（白色钢框）
+ {for(const[lx0,lx1]of[[-93,-69],[78,93]]){const p=L2W((lx0+lx1)/2,-4),w=lx1-lx0;addBox(G.trim,w,.5,80,0,'#5f8a45',M(p.x,g0+23.05,p.z,TH));
+    for(let k=0;k<10;k++){const q=L2W(rr(lx0+2,lx1-2),rr(-40,34));addBox(G.trim,rr(1.5,3),.8,rr(1.5,3),0,'#3f6a33',M(q.x,g0+23.5,q.z,TH+rr(0,1)));if(k%2)LJT.push([q.x,g0+23.3,q.z,0]);}}
+  const c=L2W(0,-2),gm=new THREE.Mesh(new THREE.BoxGeometry(26,10,40),twGlass);gm.position.set(c.x,g0+36.4,c.z);gm.rotation.y=TH;gm.castShadow=true;scene.add(gm);
+  const fr=new THREE.MeshStandardMaterial({color:'#f1f2f2',metalness:.4,roughness:.35});for(let k=-3;k<=3;k++){const q=L2W(k*4.3,-22.05);const f=new THREE.Mesh(new THREE.BoxGeometry(.3,10,.3),fr);f.position.set(q.x,g0+36.4,q.z);f.rotation.y=TH;scene.add(f);}
+  const rf=new THREE.Mesh(new THREE.BoxGeometry(27,.5,41),fr);rf.position.set(c.x,g0+41.65,c.z);rf.rotation.y=TH;scene.add(rf);}
+ // 商场外墙的大屏（街景里裙房外墙上挂着几块大 LED 屏）：抽象的彩色画面，夜里亮
+ {const[c,g]=cv(512,160);const gr=g.createLinearGradient(0,0,512,160);gr.addColorStop(0,'#1b2a6b');gr.addColorStop(.5,'#c2337a');gr.addColorStop(1,'#f2a33a');g.fillStyle=gr;g.fillRect(0,0,512,160);
+  for(let k=0;k<14;k++){g.fillStyle=`rgba(255,255,255,${rr(.05,.25)})`;g.beginPath();g.arc(rnd()*512,rnd()*160,rr(10,60),0,7);g.fill();}g.fillStyle='rgba(0,0,0,.25)';for(let y=0;y<160;y+=3)g.fillRect(0,y,512,1);
+  twScreenMat=new THREE.MeshStandardMaterial({color:'#111',map:tex(c,false),emissive:'#ffffff',emissiveMap:tex(c,false),emissiveIntensity:.25,roughness:.3,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
+  for(const[lx,lz,ry]of[[-30,-36.45,Math.PI],[40,-36.45,Math.PI],[0,32.45,0]]){const p=L2W(lx,lz),m=new THREE.Mesh(new THREE.PlaneGeometry(30,6.5),twScreenMat);m.position.set(p.x,g0+27.2,p.z);m.rotation.y=TH+ry;scene.add(m);
+    const f=new THREE.Mesh(new THREE.BoxGeometry(31,7.5,.3),new THREE.MeshStandardMaterial({color:'#2a2d31',roughness:.5}));f.position.set(p.x,g0+27.2,p.z);f.rotation.y=TH+ry;f.translateZ(-.6);/* 框往后退：离屏幕面 0.4 米，远看不再和屏幕抢深度 */scene.add(f);}}
+ // 入口的弧形白色雨棚：一片扁椭圆薄板，三根细柱撑着
+ {const wm=new THREE.MeshStandardMaterial({color:'#f2f2ef',roughness:.35,metalness:.2});const p=L2W(5,-60);
+  const cg=new THREE.CylinderGeometry(1,1,.45,48);cg.scale(18,1,8);const c=new THREE.Mesh(cg,wm);c.position.set(p.x,g0+7.6,p.z);c.rotation.y=TH;c.castShadow=true;scene.add(c);
+  for(const lx of[-9,5,19]){const q=L2W(lx,-65);const pm=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,7.4,10),wm);pm.position.set(q.x,g0+3.7,q.z);scene.add(pm);}}}
+// ---------- 双子塔周边（照百度街景）：塔下一大片花岗岩广场，草坪圈着椰子树、方形花池、石球路障；北面几栋高层住宅 ----------
+{const Rp=175,pos=[],uv=[];const c0=Math.floor((TWP.x-Rp-GR.x0)/GR.cell),c1=Math.ceil((TWP.x+Rp-GR.x0)/GR.cell),r0=Math.floor((TWP.z-Rp-GR.z0)/GR.cell),r1=Math.ceil((TWP.z+Rp-GR.z0)/GR.cell);
+ for(let b=r0;b<r1;b++)for(let a=c0;a<c1;a++){if(a<0||b<0||a>=GR.nx-1||b>=GR.nz-1)continue;const ks=[[a,b],[a+1,b],[a+1,b+1],[a,b+1]].map(([x,z])=>z*GR.nx+x);if(ks.some(k=>GH[k]<.6))continue;
+   if(Math.hypot(GR.x0+(a+.5)*GR.cell-TWP.x,GR.z0+(b+.5)*GR.cell-TWP.z)>Rp)continue;
+   const V=k=>[GR.x0+(k%GR.nx)*GR.cell,GH[k]+.07,GR.z0+Math.floor(k/GR.nx)*GR.cell],[A,B,C,D]=ks.map(V);
+   for(const p of[A,D,B,B,D,C]){pos.push(...p);uv.push(p[0]/4,p[2]/4);}}
+ if(pos.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();
+   const m=wetMat(pbr('granite_tile_04',.5,{color:'#f3f0e9',polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));wetMeshes.push(addMesh(g,m));}
+ // 草坪：圆形、椭圆形的几块，各种两三棵椰子树
+ const[lc,lg]=cv(256,256);noise(lg,256,256,'#5a8a41',.25,6000);const lawnM=new THREE.MeshStandardMaterial({map:tex(lc),roughness:.95});const lawns=[];
+ for(let k=0;k<200&&lawns.length<14;k++){const a=rr(0,6.28),d=rr(50,168),x=TWP.x+Math.cos(a)*d,z=TWP.z+Math.sin(a)*d,r=rr(6,12);
+   if(groundH(x,z)<.8||blocked(x,z,r+2)||near(x,z,r+2,'r')||roadD(x,z)<r+14||lawns.some(l=>Math.hypot(l.x-x,l.z-z)<l.r+r+6))continue;lawns.push({x,z,r});
+   const g=new THREE.CircleGeometry(1,28);g.rotateX(-Math.PI/2);const rz=r*rr(.6,1);g.scale(r,1,rz);const m=new THREE.Mesh(g,lawnM);m.position.set(x,groundH(x,z)+.4,z);m.rotation.y=a;m.receiveShadow=true;scene.add(m);{const cg=new THREE.CylinderGeometry(1,1,.42,28,1,true);cg.scale(r+.15,1,rz+.15);const cm=new THREE.Mesh(cg,new THREE.MeshStandardMaterial({color:'#cfc9bd',roughness:.7,side:THREE.DoubleSide}));cm.position.set(x,groundH(x,z)+.2,z);cm.rotation.y=a;scene.add(cm);}
+   for(let j=0;j<3;j++){const b=rr(0,6.28),q=rr(0,r*.5);LJT.push([x+Math.cos(b)*q,groundH(x,z)+.4,z+Math.sin(b)*q,1]);}occ.push({x,z,r});}
+ // 方形花池（石头池沿 + 修剪的灌木）
+ for(let k=0;k<160;k++){const a=rr(0,6.28),d=rr(45,165),x=TWP.x+Math.cos(a)*d,z=TWP.z+Math.sin(a)*d;if(groundH(x,z)<.8||blocked(x,z,3)||near(x,z,3,'r')||roadD(x,z)<15)continue;
+   const y=groundH(x,z),th=rr(0,1.57);addBox(G.trim,3.2,.55,3.2,0,'#bdb7ab',M(x,y+.3,z,th));addBox(G.trim,2.7,.6,2.7,0,'#4c7b3a',M(x,y+.75,z,th));occ.push({x,z,r:2.5});if(k>60)break;}
+ // 路边一排花岗岩石球（街景里人行道边上那种）
+ for(let i=0;i<N;i+=Math.max(1,Math.round(3.5/ds))){if(Math.hypot(R.x[i]-TWP.x,R.z[i]-TWP.z)>200||R.y[i]-groundH(R.x[i],R.z[i])>1.2)continue;
+   const sd=Math.sign((TWP.x-R.x[i])*R.nx[i]+(TWP.z-R.z[i])*R.nz[i])||1,p=P(i,sd*12.3);if(groundH(p.x,p.z)<.6)continue;push(G.trim,new THREE.SphereGeometry(.42,12,8),'#d3cec5',M(p.x,R.y[i]+.42,p.z));}
+ // 北面、东面几栋三四十层的住宅塔楼
+ let n=0;for(let k=0;k<120&&n<5;k++){const a=rr(0,6.28),d=rr(150,270),x=TWP.x+Math.cos(a)*d,z=TWP.z+Math.sin(a)*d,w=rr(20,26),dd=rr(18,24);
+   if(groundH(x,z)<1||blocked(x,z,17)||near(x,z,15,'r')||roadD(x,z)<34)continue;const y=groundH(x,z)-.4,h=Math.round(rr(30,40))*3,th=ang(roadI)+rr(-.1,.1);
+   addBox(G.city,w,h,dd,28,pick(['#ece7dd','#e4dfd6','#efe9e0']),M(x,y+h/2,z,th));addBox(G.trim,w*.5,5,dd*.5,0,'#d8d3c9',M(x,y+h+2.5,z,th));addBox(G.trim,w+.6,.8,dd+.6,0,'#f2efe8',M(x,y+h+.4,z,th));occ.push({x,z,r:Math.max(w,dd)*.65});n++;}
+}
+// ---------- 商场里面（能走进去）：中间一个通到顶的椭圆中庭、顶上天窗；三层能走（另外两层从中庭往上看得见），四周和两座塔的核心筒外面一圈店铺门面；中庭边玻璃栏板；两部自动扶梯（1→2、2→3）----------
+// 平面全在商场自己的坐标里（和 mall.glb 一样：原点两塔中点、X 沿两塔连线），最后整体摆到世界里
+const MALL=(()=>{const TH=-Math.PI/4,cs=Math.cos(TH),sn=Math.sin(TH),g0=Math.max(groundH(TWP.x,TWP.z),1),Y0=g0-.5;
+ const toW=(lx,lz)=>[TWP.x+lx*cs+lz*sn,TWP.z-lx*sn+lz*cs],toL=(x,z)=>{const dx=x-TWP.x,dz=z-TWP.z;return[dx*cs-dz*sn,dx*sn+dz*cs];};
+ const BASE=new THREE.Matrix4().compose(new V3(TWP.x,Y0,TWP.z),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,TH,0)),new V3(1,1,1));
+ const LV=[.72,6.8,11.4],DECO=[16,20.6],TOP=23;                                                                   // 能走的三层 + 两层只看得见 + 顶
+ const rr=(inset,seg=10)=>{const x0=-98+inset,x1=98-inset,z0=-52+inset,z1=46-inset,r=Math.max(.5,20-inset),p=[];for(const[cx,cz,a0]of[[x1-r,z1-r,0],[x0+r,z1-r,90],[x0+r,z0+r,180],[x1-r,z0+r,270]])for(let k=0;k<=seg;k++){const a=(a0+90*k/seg)*Math.PI/180;p.push([cx+r*Math.cos(a),cz+r*Math.sin(a)]);}return p;};
+ const inRR=(x,z,inset)=>{const x0=-98+inset,x1=98-inset,z0=-52+inset,z1=46-inset,r=Math.max(.5,20-inset);if(x<x0||x>x1||z<z0||z>z1)return false;const qx=clamp(x,x0+r,x1-r),qz=clamp(z,z0+r,z1-r);return Math.hypot(x-qx,z-qz)<=r;};
+ const CORE=[[-45,0],[45,0]],CRX=26,CRZ=18.4,core=(x,z,m)=>CORE.some(([cx,cz])=>((x-cx)/(CRX+m))**2+((z-cz)/(CRZ+m))**2<1);
+ const ATX=12,ATZ=18,ATC=-3,atrium=(x,z,m)=>(x/(ATX+m))**2+((z-ATC)/(ATZ+m))**2<1;
+ const E=[{x0:12.9,x1:16.3,z0:-12,z1:0,y0:LV[0],y1:LV[1],up:0},{x0:-16.3,x1:-12.9,z0:-10,z1:-2,y0:LV[1],y1:LV[2],up:1}],inE=(e,x,z)=>x>=e.x0&&x<=e.x1&&z>=e.z0&&z<=e.z1;
+ const SH=10.8,door=(x,z)=>x>-3&&x<13&&z>-56&&z<-40;
+ // 某处能站的高度（世界坐标）：商场里按楼层、扶梯；门外是地面
+ function surfaces(x,z){const[lx,lz]=toL(x,z),out=[];
+   if(inRR(lx,lz,2.6)||door(lx,lz)){
+     if((inRR(lx,lz,SH)||door(lx,lz))&&!core(lx,lz,1.8))out.push(Y0+LV[0]);
+     if(inRR(lx,lz,SH)&&!core(lx,lz,1.8)&&!atrium(lx,lz,.45)){if(!inE(E[0],lx,lz))out.push(Y0+LV[1]);if(!inE(E[1],lx,lz))out.push(Y0+LV[2]);}
+     for(const e of E)if(inE(e,lx,lz))out.push(Y0+lerp(e.y0,e.y1,(lz-e.z0)/(e.z1-e.z0)));}
+   else return outsideSurf(x,z);
+   return out;}
+ // ---- 材质 ----
+ const NM=['泡泡玛特','达美乐比萨','太哼冰室','BOLON','万达影城','The Green Party','星巴克','优衣库','周大福','名创优品','西西弗书店','喜茶','小米之家','屈臣氏','海底捞','安踏'];
+ const NMV=NM.map((t,k)=>/星巴克|优衣库|周大福|名创优品|西西弗|喜茶|小米|屈臣氏|海底捞|安踏/.test(t)?['咖啡','服饰','珠宝','生活馆','书店','茶饮','数码','美妆','火锅','运动'][k-6]:t);   // 百度上能查到在这家商场的用真名，查不到的用业态字
+ const shopTex=(()=>{const W=128*NMV.length,H=256,[c,g]=cv(W,H),[e,ge]=cv(W,H);ge.fillStyle='#000';ge.fillRect(0,0,W,H);
+   NMV.forEach((t,k)=>{const x=k*128,bg=['#1b1b1b','#f2efe8','#203a52','#7e1d17','#2c2c2c','#e6dfd2','#0f4d3a','#5a3b1f'][k%8],fg=['#fff','#222','#f2e3b3','#fff','#e8c46a','#7a2a1a','#fff','#f6e2b8'][k%8];
+     g.fillStyle='#f4f2ec';g.fillRect(x,0,128,H);g.fillStyle=bg;g.fillRect(x+4,4,120,58);g.fillStyle=fg;g.font='bold 34px "Microsoft YaHei","SimHei",sans-serif';g.textAlign='center';g.textBaseline='middle';const sx=Math.min(1,112/g.measureText(t).width);g.save();g.translate(x+64,34);g.scale(sx,1);g.fillText(t,0,0);g.restore();
+     ge.fillStyle='rgba(255,255,255,.9)';ge.fillRect(x+4,4,120,58);ge.globalCompositeOperation='multiply';ge.drawImage(c,x+4,4,120,58,x+4,4,120,58);ge.globalCompositeOperation='source-over';
+     const gr=g.createLinearGradient(0,70,0,H);gr.addColorStop(0,'#e9dcc4');gr.addColorStop(1,'#b8a481');g.fillStyle=gr;g.fillRect(x+6,70,116,H-74);                      // 橱窗里暖光的店堂
+     for(let q=0;q<5;q++){g.fillStyle=pick(['#7d5a3c','#3d4a5a','#a35a4a','#e8e2d6','#556b4a']);g.fillRect(x+12+q*22,150+rr0(30),14,H-160);}                    // 货架、衣架的影子
+     g.fillStyle='#d9dde0';g.fillRect(x+4,66,4,H-66);g.fillRect(x+120,66,4,H-66);g.fillRect(x+62,130,4,H-130);g.fillRect(x+4,66,120,4);
+     ge.fillStyle='#ffe9c7';ge.globalAlpha=.75;ge.fillRect(x+8,72,112,H-76);ge.globalAlpha=1;});
+   const t1=tex(c),t2=tex(e);t1.wrapS=t2.wrapS=THREE.RepeatWrapping;return[t1,t2];})();
+ function rr0(n){return Math.floor(rnd()*n);}
+ const shopM=new THREE.MeshStandardMaterial({map:shopTex[0],emissive:'#ffffff',emissiveMap:shopTex[1],emissiveIntensity:.85,roughness:.25,metalness:.1,side:THREE.DoubleSide});
+ const floorM=new THREE.MeshStandardMaterial({map:pbr('granite_tile_04',.25,{}).map,color:'#f3e6cf',roughness:.14,envMapIntensity:.5,metalness:.05,emissive:'#4a3f30',emissiveIntensity:.55,side:THREE.DoubleSide});   // 米色抛光大理石
+ const ceilTex=(()=>{const[c,g]=cv(256,256),[e,ge]=cv(256,256);g.fillStyle='#f4f4f2';g.fillRect(0,0,256,256);ge.fillStyle='#6b5f4c';ge.fillRect(0,0,256,256);   /* 天花板本身也微微发暖光，不再发灰 */ge.fillStyle='#fff';
+   g.fillStyle='#f6f2ea';g.fillRect(0,0,256,256);for(let a=0;a<4;a++)for(let b=0;b<4;b++){const x=32+a*64,y=32+b*64;const gr=g.createRadialGradient(x,y,0,x,y,9);gr.addColorStop(0,'#fff');gr.addColorStop(1,'#e8e2d6');g.fillStyle=gr;g.beginPath();g.arc(x,y,9,0,7);g.fill();
+     const ge2=ge.createRadialGradient(x,y,0,x,y,10);ge2.addColorStop(0,'#fff');ge2.addColorStop(.6,'rgba(255,240,215,.9)');ge2.addColorStop(1,'rgba(0,0,0,0)');ge.fillStyle=ge2;ge.beginPath();ge.arc(x,y,10,0,7);ge.fill();}
+   const a=tex(c),b=tex(e);return[a,b];})();   // 暖白天花板 + 一排排筒灯
+ const ceilM=new THREE.MeshStandardMaterial({map:ceilTex[0],emissive:'#ffe2b8',emissiveMap:ceilTex[1],emissiveIntensity:1.2,color:'#ffffff',roughness:.6,side:THREE.DoubleSide});
+ const ledM=new THREE.MeshStandardMaterial({color:'#fff1d0',emissive:'#ffcf7a',emissiveIntensity:2.2,side:THREE.DoubleSide});   // 金色灯带（扶手下、楼板边、扶梯玻璃底边）
+ const whiteM=new THREE.MeshStandardMaterial({color:'#f7f3ea',roughness:.35,emissive:'#5e564a',emissiveIntensity:.6,side:THREE.DoubleSide});
+ const glassM=new THREE.MeshStandardMaterial({color:'#bcd6e0',transparent:true,opacity:.25,roughness:.05,metalness:.2,side:THREE.DoubleSide,depthWrite:false});
+ const steelM=new THREE.MeshStandardMaterial({color:'#c9ced2',metalness:.8,roughness:.25,emissive:'#3a3c3e',emissiveIntensity:.5});
+ const stepM=new THREE.MeshStandardMaterial({color:'#3a3d40',metalness:.5,roughness:.4});
+ const skyM=(()=>{const[c,g]=cv(256,256);const gr=g.createLinearGradient(0,0,0,256);gr.addColorStop(0,'#eaf5ff');gr.addColorStop(1,'#cfe4f5');g.fillStyle=gr;g.fillRect(0,0,256,256);g.fillStyle='#8c969e';for(let k=0;k<=4;k++){g.fillRect(k*64-2,0,4,256);g.fillRect(0,k*64-2,256,4);}
+   const t=tex(c);t.repeat.set(.25,.25);return new THREE.MeshStandardMaterial({map:t,emissive:'#ffffff',emissiveMap:t,emissiveIntensity:1.3,side:THREE.DoubleSide});})();   // 天窗：玻璃方格
+ const parts=[];const add=(g,m)=>{g.applyMatrix4(BASE);const o=new THREE.Mesh(g,m);o.receiveShadow=false;o.castShadow=false;scene.add(o);parts.push(o);return o;};
+ // ---- 楼板：外轮廓内缩 2.6（玻璃店面那条线），挖掉两座塔的核心筒、中庭、扶梯洞 ----
+ const shp=(holes)=>{const o=rr(2.6),sh=new THREE.Shape(o.map(([x,z])=>new THREE.Vector2(x,-z)));
+   for(const h of holes)sh.holes.push(h);return sh;};
+ const ell=(cx,cz,rx,rz)=>{const p=new THREE.Path();p.absellipse(cx,-cz,rx,rz,0,Math.PI*2,true);return p;};
+ const rect=(e)=>{const p=new THREE.Path();p.moveTo(e.x0,-e.z0);p.lineTo(e.x0,-e.z1);p.lineTo(e.x1,-e.z1);p.lineTo(e.x1,-e.z0);p.lineTo(e.x0,-e.z0);return p;};
+ const slab=(y,holes,m,isFloor)=>{const g=new THREE.ShapeGeometry(shp(holes),12);g.rotateX(-Math.PI/2);const uv=g.attributes.uv,p=g.attributes.position;for(let k=0;k<uv.count;k++)uv.setXY(k,p.getX(k)/4,p.getZ(k)/4);g.translate(0,y,0);return add(g,m);};
+ const cores=()=>CORE.map(([cx,cz])=>ell(cx,cz,CRX,CRZ));
+ slab(LV[0],cores(),floorM);
+ const lv=[{y:LV[1],e:E[0]},{y:LV[2],e:E[1]},{y:DECO[0]},{y:DECO[1]}];
+ for(const L of lv){const holes=[...cores(),ell(0,ATC,ATX,ATZ)];if(L.e)holes.push(rect(L.e));slab(L.y,holes,floorM);
+   const hc=[...cores(),ell(0,ATC,ATX,ATZ)];if(L.e)hc.push(rect(L.e));slab(L.y-.45,hc,ceilM);}
+ slab(TOP,[...cores(),ell(0,ATC,ATX,ATZ)],ceilM);
+ // 天窗：中庭顶上一块发光的椭圆顶棚 + 白色钢梁
+ {const g=new THREE.ShapeGeometry(new THREE.Shape(new THREE.EllipseCurve(0,-ATC,ATX,ATZ).getPoints(48)),24);g.rotateX(-Math.PI/2);g.translate(0,TOP+.05,0);add(g,skyM);
+  {const uv=g.attributes.uv,p=g.attributes.position;for(let k=0;k<uv.count;k++)uv.setXY(k,p.getX(k)/1.5,p.getZ(k)/1.5);}
+  for(let k=-4;k<=4;k++){const b=new THREE.BoxGeometry(.45,.9,ATZ*2*Math.sqrt(Math.max(0,1-(k*2.6/ATX)**2)));b.translate(k*2.6,TOP-.4,ATC);add(b,steelM);}
+  for(let k=-6;k<=6;k++){const z=ATC+k*2.8,w=ATX*2*Math.sqrt(Math.max(0,1-((k*2.8)/ATZ)**2));if(w<.5)continue;const b=new THREE.BoxGeometry(w,.35,.25);b.translate(0,TOP-.15,z);add(b,steelM);}
+  // 天窗下一圈弧形吊顶带，带暖光灯槽
+  {const P=[];for(let k=0;k<72;k++){const a=k/72*Math.PI*2;P.push([(ATX+1.2)*Math.cos(a),ATC+(ATZ+1.2)*Math.sin(a)]);}const Q=[...P,P[0]];
+   const pos=[];for(let k=0;k<72;k++){const[a,b]=[Q[k],Q[k+1]];pos.push(a[0],TOP-1.6,a[1],b[0],TOP-1.6,b[1],b[0],TOP-.45,b[1],a[0],TOP-1.6,a[1],b[0],TOP-.45,b[1],a[0],TOP-.45,a[1]);}
+   const g2=new THREE.BufferGeometry();g2.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g2.computeVertexNormals();add(g2,whiteM);}}
+ // ---- 竖向的墙：一条折线往上拉成一圈墙（u 按 8 米一家店） ----
+ const wallStrip=(pts,y0,y1,m,closed=true,skip=null,uScale=8)=>{const pos=[],uv=[],n=pts.length;let per=0;for(let k=0;k<(closed?n:n-1);k++){const[a,b]=[pts[k],pts[(k+1)%n]],L=Math.hypot(b[0]-a[0],b[1]-a[1]);
+     if(skip&&skip((a[0]+b[0])/2,(a[1]+b[1])/2)){per+=L;continue;}
+     pos.push(a[0],y0,a[1],b[0],y0,b[1],b[0],y1,b[1],a[0],y0,a[1],b[0],y1,b[1],a[0],y1,a[1]);const u0=per/uScale,u1=(per+L)/uScale;uv.push(u0,0,u1,0,u1,1,u0,0,u1,1,u0,1);per+=L;}
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();return add(g,m);};
+ const ellPts=(cx,cz,rx,rz,n=64)=>{const p=[];for(let k=0;k<n;k++){const a=k/n*Math.PI*2;p.push([cx+rx*Math.cos(a),cz+rz*Math.sin(a)]);}return p;};
+ const bands=[[LV[0],LV[1]-.45],[LV[1],LV[2]-.45],[LV[2],DECO[0]-.45],[DECO[0],DECO[1]-.45],[DECO[1],TOP]];
+ bands.forEach(([y0,y1],k)=>{wallStrip(rr(SH),y0,y1,shopM,true,k===0?door:null,8*NMV.length);for(const[cx,cz]of CORE)wallStrip(ellPts(cx,cz,CRX+1.25,CRZ+1.25).reverse(),y0,y1,shopM,true,null,8*NMV.length);   /* 核心筒外面一圈：反着绕，招牌字从走廊上看是正的 */   /* 一家店 8 米宽 */});
+ // 门厅两边的白墙
+ for(const x of[-3,13])wallStrip([[x,-49.4],[x,-41.2]],LV[0],LV[1]-.45,whiteM,false);
+ // 中庭边：每层一圈白色楼板边（看得出厚度）+ 一圈玻璃栏板 + 不锈钢扶手
+ for(const L of lv){const P=ellPts(0,ATC,ATX,ATZ,72);wallStrip(P,L.y-1.1,L.y,whiteM);wallStrip(ellPts(0,ATC,ATX-.03,ATZ-.03,72),L.y-1.12,L.y-1.04,ledM);wallStrip(ellPts(0,ATC,ATX+.05,ATZ+.05,72),L.y,L.y+1.1,glassM);wallStrip(ellPts(0,ATC,ATX+.1,ATZ+.1,72),L.y+1.08,L.y+1.16,ledM);}
+ // 扶梯洞的栏板（长边）+ 扶梯本身：斜着的梯身、两侧不锈钢裙板、黑色扶手带
+ const ESTEPS=[];
+ const stepTex=(()=>{const[c,g]=cv(64,64);g.fillStyle='#2c2f33';g.fillRect(0,0,64,64);g.fillStyle='#3e4247';for(let x=2;x<64;x+=6)g.fillRect(x,0,3,64);g.fillStyle='#e8c23a';g.fillRect(0,0,64,5);g.fillRect(0,0,4,64);g.fillRect(60,0,4,64);return tex(c);})();
+ const stepMat=new THREE.MeshStandardMaterial({map:stepTex,metalness:.6,roughness:.35});
+ for(const e of E){for(const x of[e.x0,e.x1]){wallStrip([[x,e.z0],[x,e.z1]],e.y1,e.y1+1.1,glassM,false);wallStrip([[x,e.z0],[x,e.z1]],e.y1-1.1,e.y1,whiteM,false);}
+   wallStrip([[e.x0,e.z0],[e.x1,e.z0]],e.y1,e.y1+1.1,glassM,false);
+   const len=Math.hypot(e.z1-e.z0,e.y1-e.y0),ang=Math.atan2(e.y1-e.y0,e.z1-e.z0),dz=e.z1-e.z0,dy=e.y1-e.y0;
+   const lanes=[[e.x0+.15,e.x0+1.65],[e.x1-1.65,e.x1-.15]];
+   lanes.forEach(([a,b],li)=>{const w=b-a,cx=(a+b)/2,n=Math.ceil(len/.4),sz=dz/n,sy=dy/n;
+     // 台阶：每级一块踏板 + 一块踢板，做成一整条，靠位移来“走”
+     const parts=[];for(let k=-1;k<=n;k++){const t=new THREE.BoxGeometry(w,.05,sz*1.02);t.translate(cx,e.y0+(k+1)*sy-.025,e.z0+(k+.5)*sz);parts.push(t);const r=new THREE.BoxGeometry(w,sy,.04);r.translate(cx,e.y0+(k+.5)*sy,e.z0+k*sz+sz);parts.push(r);}
+     const g=mergeGeometries(parts.map(q=>q.index?q.toNonIndexed():q));g.applyMatrix4(BASE);const m=new THREE.Mesh(g,stepMat);scene.add(m);
+     const dir=li===e.up?1:-1;ESTEPS.push({m,dir,sz,sy,ux:Math.sin(TH),uz:Math.cos(TH)});
+     // 两侧：玻璃栏板（底边金色灯带）+ 黑色扶手带 + 不锈钢裙板
+     for(const x of[a-.08,b+.08]){const gl=new THREE.BoxGeometry(.03,.95,len);gl.rotateX(-ang);gl.translate(x,(e.y0+e.y1)/2+.6,(e.z0+e.z1)/2);add(gl,glassM);
+       const hr=new THREE.BoxGeometry(.1,.08,len+.6);hr.rotateX(-ang);hr.translate(x,(e.y0+e.y1)/2+1.1,(e.z0+e.z1)/2);add(hr,stepM);
+       const ld=new THREE.BoxGeometry(.05,.04,len);ld.rotateX(-ang);ld.translate(x,(e.y0+e.y1)/2+.14,(e.z0+e.z1)/2);add(ld,ledM);}
+     const sk=new THREE.BoxGeometry(w+.4,.9,len);sk.rotateX(-ang);sk.translate(cx,(e.y0+e.y1)/2-.5,(e.z0+e.z1)/2);add(sk,steelM);});
+   // 两条之间的不锈钢隔板
+   {const cx=(e.x0+e.x1)/2,sk=new THREE.BoxGeometry(.3,1.1,len);sk.rotateX(-ang);sk.translate(cx,(e.y0+e.y1)/2+.4,(e.z0+e.z1)/2);add(sk,steelM);}}
+ // 中庭底层：一圈休息座椅和几棵室内绿植
+ for(let k=0;k<8;k++){const a=k/8*Math.PI*2,x=Math.cos(a)*(ATX-3),z=ATC+Math.sin(a)*(ATZ-4);const b=new THREE.BoxGeometry(2.2,.45,.7);b.rotateY(-a);b.translate(x,LV[0]+.22,z);add(b,whiteM);
+   const pot=new THREE.CylinderGeometry(.6,.5,.8,12);pot.translate(x*.6,LV[0]+.4,ATC+(z-ATC)*.6);add(pot,whiteM);const lf=new THREE.IcosahedronGeometry(1.1,1);lf.translate(x*.6,LV[0]+1.8,ATC+(z-ATC)*.6);add(lf,new THREE.MeshStandardMaterial({color:'#3f7a3a',emissive:'#14301a',emissiveIntensity:.6,flatShading:true}));}
+ // 商场里的人：每层沿外圈走廊和中庭一圈来回走
+ const paths=[];const mk=(pts,y)=>{const X=[],Z=[],Y=[],NX=[],NZ=[],A=[];const n=pts.length;for(let k=0;k<n;k++){const[a0,b0]=pts[k],[a1,b1]=pts[(k+1)%n],l=Math.hypot(a1-a0,b1-b0);if(l<.01)continue;const tx=(a1-a0)/l,tz=(b1-b0)/l;
+     for(let d=0;d<l;d+=1){const lx=a0+tx*d,lz=b0+tz*d,[wx,wz]=toW(lx,lz);X.push(wx);Z.push(wz);Y.push(Y0+y);const ntx=tx*cs+tz*sn,ntz=-tx*sn+tz*cs;NX.push(-ntz);NZ.push(ntx);A.push(Math.atan2(ntx,ntz));}}return{X,Z,Y,NX,NZ,A,L:X.length};};
+ LV.forEach((y,k)=>{paths.push({p:mk(rr(14.2,6),y),n:34,w:2.4});paths.push({p:mk(ellPts(0,ATC,ATX+(k?.6:-2),ATZ+(k?1:-3),48),y),n:12,w:1});});
+ // ---- 中庭装饰 ----
+ // 1) 地面拼花：中庭底下几圈深色大理石同心环 + 中间一圈铜色细线
+ {const ringM=new THREE.MeshStandardMaterial({color:'#8f7b62',roughness:.15,metalness:.1,emissive:'#2a2218',emissiveIntensity:.5}),brass=new THREE.MeshStandardMaterial({color:'#c9a35a',metalness:.9,roughness:.25,emissive:'#4a3a1a',emissiveIntensity:.5});
+  for(const[r0,r1,m]of[[ATX*.95,ATX*1.02,ringM],[ATX*.72,ATX*.75,brass],[ATX*.55,ATX*.62,ringM],[3.6,3.75,brass]]){const g=new THREE.RingGeometry(r0,r1,96,1);g.rotateX(-Math.PI/2);g.scale(1,1,ATZ/ATX);g.translate(0,LV[0]+.012,ATC);add(g,m);}}
+ // 2) 白鹭雕塑（厦门市鸟）：圆形白石台座 + 一圈暖光灯带 + 抽象的白鹭——长颈、展翅
+ {const wm=new THREE.MeshStandardMaterial({color:'#fbfaf6',roughness:.25,metalness:.05,emissive:'#6a6458',emissiveIntensity:.55}),y0=LV[0];
+  const ped=new THREE.CylinderGeometry(3.2,3.4,.6,48);ped.translate(0,y0+.3,ATC);add(ped,whiteM);const led=new THREE.CylinderGeometry(3.42,3.42,.06,48,1,true);led.translate(0,y0+.05,ATC);add(led,ledM);
+  const body=new THREE.SphereGeometry(1,32,16);body.scale(1.1,.75,2.1);body.rotateX(-.35);body.translate(0,y0+3.3,ATC);add(body,wm);
+  const neck=new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new V3(0,y0+3.6,ATC-1.6),new V3(0,y0+4.9,ATC-2.1),new V3(0,y0+5.9,ATC-1.6),new V3(0,y0+6.5,ATC-2.2)]),24,.22,10);add(neck,wm);
+  const head=new THREE.SphereGeometry(.38,16,10);head.scale(1,.9,1.4);head.translate(0,y0+6.55,ATC-2.35);add(head,wm);
+  const beak=new THREE.ConeGeometry(.12,1.2,10);beak.rotateX(-Math.PI/2+.15);beak.translate(0,y0+6.45,ATC-3.2);add(beak,new THREE.MeshStandardMaterial({color:'#2b2b2b',roughness:.4}));
+  for(const sd of[-1,1]){const sh=new THREE.Shape();sh.moveTo(0,0);sh.bezierCurveTo(1.5,.6,3.6,2.2,5.2,4.6);sh.bezierCurveTo(4.2,3.2,3.4,2.2,2.2,1.6);sh.bezierCurveTo(2.6,1.1,1.6,.3,0,-.5);
+    const wg=new THREE.ExtrudeGeometry(sh,{depth:.1,bevelEnabled:true,bevelThickness:.04,bevelSize:.04,bevelSegments:2,curveSegments:16});wg.scale(sd,1,1);wg.rotateY(sd*.35);wg.translate(sd*.6,y0+3.4,ATC+.2);add(wg,wm);}
+  const legs=[-.35,.35].map(x=>{const g=new THREE.CylinderGeometry(.06,.06,2.6,8);g.translate(x,y0+1.9,ATC+.3);return g;});for(const g of legs)add(g,new THREE.MeshStandardMaterial({color:'#2b2b2b'}));
+  // 台座外一圈花池
+  const pl=new THREE.TorusGeometry(4.6,.55,10,48);pl.rotateX(Math.PI/2);pl.scale(1,.6,1);pl.translate(0,y0+.35,ATC);add(pl,whiteM);
+  const fl=new THREE.TorusGeometry(4.6,.42,8,48);fl.rotateX(Math.PI/2);fl.scale(1,.5,1);fl.translate(0,y0+.62,ATC);add(fl,new THREE.MeshStandardMaterial({color:'#5d8f45',emissive:'#1e3a16',emissiveIntensity:.6,flatShading:true}));}
+ // 3) 天窗下吊着的一群暖光灯球：粗细高低不一，整串慢慢转
+ const MOBILE=new THREE.Group();{const outer=new THREE.Group();outer.matrixAutoUpdate=false;outer.matrix.copy(BASE);outer.add(MOBILE);MOBILE.position.set(0,0,ATC);scene.add(outer);
+  const bm=new THREE.MeshStandardMaterial({color:'#fff6e4',emissive:'#ffd79a',emissiveIntensity:1.6,roughness:.3}),cm=new THREE.MeshBasicMaterial({color:'#b9b2a6'});
+  const n=70,ball=new THREE.InstancedMesh(new THREE.SphereGeometry(1,20,12),bm,n),cab=new THREE.InstancedMesh(new THREE.CylinderGeometry(.012,.012,1,4),cm,n),mm=new THREE.Matrix4();
+  for(let k=0;k<n;k++){const a=k*2.39996,r=Math.sqrt(k/n)*(ATX-2.5),x=Math.cos(a)*r,z=Math.sin(a)*r*(ATZ/ATX)*.9,yb=LV[2]+2+((Math.sin(r*.7)+1)*.5)*(TOP-LV[2]-5)*.8+rr(-.6,.6),sc=rr(.18,.5);
+    ball.setMatrixAt(k,mm.compose(new V3(x,yb,z),new THREE.Quaternion(),new V3(sc,sc,sc)));const cl=TOP-.9-yb;cab.setMatrixAt(k,mm.compose(new V3(x,yb+cl/2,z),new THREE.Quaternion(),new V3(1,cl,1)));}
+  ball.frustumCulled=cab.frustumCulled=false;MOBILE.add(ball,cab);}   /* 实例的包围球只按单个球算，会被误判在画面外 */
+ // 4) 三楼栏板上挂的欢迎横幅（街景里中庭栏板上挂着一条「欢迎……」），朝着正门
+ {const[c,g]=cv(1024,160);g.fillStyle='#9e1c1c';g.fillRect(0,0,1024,160);g.strokeStyle='#e8c46a';g.lineWidth=8;g.strokeRect(10,10,1004,140);g.fillStyle='#f6dc8f';g.font='bold 76px "KaiTi","STKaiti","Microsoft YaHei",serif';g.textAlign='center';g.textBaseline='middle';g.fillText('欢迎光临 厦门海峡世茂广场',512,84);
+  const bm=new THREE.MeshStandardMaterial({map:tex(c,false),emissive:'#ffffff',emissiveMap:tex(c,false),emissiveIntensity:.35,side:THREE.DoubleSide});const pg=new THREE.PlaneGeometry(13,2);pg.rotateY(Math.PI);pg.translate(0,LV[2]-1.9,ATC-ATZ-.15);add(pg,bm);}
+ // 5) 每层天花在中庭四周做一道起伏的白色弧形吊顶带，底边一条暖光灯带
+ for(const L of[LV[1],LV[2],DECO[0],DECO[1]]){const n=96,P=[];for(let k=0;k<=n;k++){const a=k/n*Math.PI*2,w=1.2+.9*Math.sin(a*3);P.push([(ATX+2.2+w)*Math.cos(a),ATC+(ATZ+2.2+w)*Math.sin(a)]);}
+   const pos=[],pos2=[];for(let k=0;k<n;k++){const[a,b]=[P[k],P[k+1]],h0=L-.45,h1=L-1.35;pos.push(a[0],h1,a[1],b[0],h1,b[1],b[0],h0,b[1],a[0],h1,a[1],b[0],h0,b[1],a[0],h0,a[1]);pos2.push(a[0],h1-.04,a[1],b[0],h1-.04,b[1],b[0],h1+.04,b[1],a[0],h1-.04,a[1],b[0],h1+.04,b[1],a[0],h1+.04,a[1]);}
+   for(const[arr,m]of[[pos,whiteM],[pos2,ledM]]){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));g.computeVertexNormals();add(g,m);}}
+ // 扶梯：站在哪一条上、往哪边走
+ const escAt=(x,z)=>{const[lx,lz]=toL(x,z);for(const e of E)if(inE(e,lx,lz)){const mid=(e.x0+e.x1)/2,li=lx<mid?0:1;return{e,dir:li===e.up?1:-1};}return null;};
+ const escTick=T=>{MOBILE.rotation.y=T*.05;for(const s of ESTEPS){const ph=((T*.5*s.dir)%s.sz+s.sz)%s.sz-s.sz/2,f=ph/s.sz;s.m.position.set(s.ux*ph,f*s.sy,s.uz*ph);}};
+ return{surfaces,toW,toL,Y0,TH,paths,LV,shopM,ceilM,floorM,whiteM,escAt,escTick,ledM};})();
+// 沙坡尾避风坞：岸边一圈石砌驳岸，水里停几条渔船
+{const H=XM.harbor;if(H){const wall=[];for(let k=0;k<H.length-1;k++){const[a,c]=[H[k],H[k+1]];wall.push(a[0],1.6,a[1],c[0],1.6,c[1],a[0],-2,a[1],c[0],1.6,c[1],c[0],-2,c[1],a[0],-2,a[1]);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(wall,3));g.computeVertexNormals();scene.add(new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:'#9a948a',roughness:1,side:THREE.DoubleSide})));
+  const cx=H.reduce((s,p)=>s+p[0],0)/H.length,cz=H.reduce((s,p)=>s+p[1],0)/H.length;
+  for(let k=0;k<10;k++){const t=rr(-55,55),o=rr(-12,12),x=cx+t*.707+o*.707,z=cz+t*.707-o*.707;const b=new THREE.Group();
+    const hull=new THREE.Mesh(new THREE.BoxGeometry(2.6,1,8),new THREE.MeshStandardMaterial({color:pick(['#2a5aa0','#c43a2a','#e8e2d0','#2f7a52'])}));hull.position.y=.4;b.add(hull);
+    const cab=new THREE.Mesh(new THREE.BoxGeometry(2,1.4,2.4),new THREE.MeshStandardMaterial({color:'#f2efe6'}));cab.position.set(0,1.5,-1.5);b.add(cab);
+    b.position.set(x,0,z);b.rotation.y=Math.PI/4+rr(-.3,.3);scene.add(b);}}}
+
+// ---------- 厦门大学：Blender 建的嘉庚建筑（tools/blender/jiageng.py）——颂恩楼、两侧嘉庚楼、建南大会堂，围着芙蓉湖 ----------
+const xmuMats=[];
+{const load=async n=>{const gl=await GL.loadAsync(`assets/xmu/${n}.glb`);gl.scene.updateMatrixWorld(true);let g,mat;gl.scene.traverse(o=>{if(o.isMesh&&!g){g=o.geometry.clone().applyMatrix4(o.matrixWorld);mat=o.material;}});
+   mat.emissiveMap=mat.map;mat.emissive=new THREE.Color('#ffd9a0');mat.emissiveIntensity=0;mat.roughness=.85;xmuMats.push(mat);return{g,mat};};
+ const[S,Wg,J]=await Promise.all(['songen','wing','jiannan'].map(load));
+ const put=(o,x,z,th,r)=>{COLL.push({x,z,r:r*.75});const m=new THREE.Mesh(o.g,o.mat);m.position.set(x,groundH(x,z)-.3,z);m.rotation.y=th;m.castShadow=m.receiveShadow=true;scene.add(m);occ.push({x,z,r});};
+ // 按卫星图：建南大会堂居中，两边四栋排成一道弧，围着上弦场、面朝大海；芙蓉湖在它们北面，颂恩楼在湖北岸
+ put(J,650,-205,0,42);                                                         // 建南大会堂
+ put(Wg,577,-196,.28,26);put(Wg,723,-196,-.28,26);                             // 弧上内侧两栋，微微朝向跑道
+ put(Wg,517,-168,.62,26);put(Wg,783,-168,-.62,26);                             // 弧上外侧两栋
+ put(S,600,-440,0,34);
+ for(const r of XM.water){const cx=r.reduce((a,p)=>a+p[0],0)/r.length,cz=r.reduce((a,p)=>a+p[1],0)/r.length;let m=0;for(const p of r)m=Math.max(m,Math.hypot(p[0]-cx,p[1]-cz));occ.push({x:cx,z:cz,r:m*.8});}   // 湖面登记占用：树不再种进湖里
+ // 芙蓉楼群：芙蓉湖东西两岸各两栋嘉庚式宿舍楼，面朝湖
+ {const lk=XM.water.map(r=>({r,cx:r.reduce((a,p)=>a+p[0],0)/r.length,cz:r.reduce((a,p)=>a+p[1],0)/r.length})).sort((a,b)=>Math.hypot(a.cx-602,a.cz+335)-Math.hypot(b.cx-602,b.cz+335))[0];
+  if(lk&&Math.hypot(lk.cx-602,lk.cz+335)<120){const xs=lk.r.map(p=>p[0]),zs=lk.r.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
+    for(const[x,th]of[[x0-22,Math.PI/2],[x1+22,-Math.PI/2]])for(const z of[lk.cz-30,lk.cz+30]){if(z>z1+40||z<z0-60||blocked(x,z,20))continue;put(Wg,x,z,th,26);}}}
+ // 上弦场：跑道北半圈外面一级一级的花岗岩看台（厦大实景里坐满人看海的那片台阶），正对建南大会堂
+ {const tr=XM.track.map(r=>({r,cx:r.reduce((a,p)=>a+p[0],0)/r.length,cz:r.reduce((a,p)=>a+p[1],0)/r.length})).sort((a,b)=>Math.hypot(a.cx-650,a.cz+125)-Math.hypot(b.cx-650,b.cz+125))[0];
+  if(tr){const r=tr.r,gy=groundH(tr.cx,tr.cz);for(let k=0;k<r.length-1;k++){const[ax,az]=r[k],[bx,bz]=r[k+1],mx=(ax+bx)/2,mz=(az+bz)/2;if(mz>tr.cz-4)continue;
+      let ux=mx-tr.cx,uz=mz-tr.cz;const ul=Math.hypot(ux,uz)||1;ux/=ul;uz/=ul;const L=Math.hypot(bx-ax,bz-az),th=Math.atan2(bx-ax,bz-az)+Math.PI/2;
+      for(let st=0;st<7;st++){const d=3+st*.95,h=.42*(st+1);addBox(G.trim,L*(1+d/ul)+.15,h,.95,0,st%2?'#a49e92':'#b3ada1',M(mx+ux*d,gy+h/2-.1,mz+uz*d,th));}}
+    occ.push({x:tr.cx,z:tr.cz,r:60});}}}                                                        // 颂恩楼：芙蓉湖北岸，坐北朝南
+
+// ---------- 鹭江道沿街的楼（照百度街景）：靠城一侧一整排十几到三十层的楼——白色塔楼顶上压暗红坡顶、蓝玻璃塔、底层红拱廊的米黄色老洋楼、中高层办公楼；中山路口是鹭江宾馆 ----------
+let ljSignMat=null;const RYSIGN=[];
+// 瑞颐大酒店立面：米灰石材网格，每格一扇深陷的窗，窗洞内侧有阴影（照百度街景）
+const RYG=[],ryMat=(()=>{const S=256,[c,g]=cv(S,S),[e,ge]=cv(S,S);g.fillStyle='#d8d0bf';g.fillRect(0,0,S,S);ge.fillStyle='#000';ge.fillRect(0,0,S,S);
+  for(let r=0;r<4;r++)for(let k=0;k<4;k++){const x=k*64+12,y=r*64+10;g.fillStyle='#8f897d';g.fillRect(x-3,y-3,46,50);g.fillStyle='#2f3c44';g.fillRect(x,y,40,44);g.fillStyle='rgba(160,190,210,.35)';g.fillRect(x,y,40,14);g.fillStyle='#c8c0ae';g.fillRect(x+19,y,2,44);
+    if(rnd()<.4){ge.globalAlpha=rr(.4,.9);ge.fillStyle=pick(['#ffe2b0','#fff1d6','#ffd08a']);ge.fillRect(x,y,40,44);ge.globalAlpha=1;}}
+  const t1=tex(c),t2=tex(e);return new THREE.MeshStandardMaterial({map:t1,emissiveMap:t2,emissive:'#ffffff',emissiveIntensity:0,vertexColors:true,roughness:.8});})();
+{
+ // 鹭江宾馆：花岗岩底座两层、上面红砖墙配石头隅石和壁柱、正门四根大石柱撑起门廊，门廊上一块米白招牌
+ let hi=ZS_END+20;for(;hi<ZS_END+90;hi+=3){const p=P(hi,-33);if(!blocked(p.x,p.z,18))break;}
+ {const p=P(hi,-33),t=M(p.x,Math.max(groundH(p.x,p.z),R.y[hi])-.3,p.z,ang(hi)-Math.PI/2),Wd=42,D=28,st='#ece3d2';
+  addBoxL(G.house,Wd,7.4,D,12,'#f4ecdc',t,0,3.7,0);addBoxL(G.house,Wd-.6,16.6,D-.6,12,'#b8644c',t,0,15.7,0);
+  addBoxL(G.trim,Wd+.6,.6,D+.6,0,st,t,0,7.4,0);addBoxL(G.trim,Wd+1.4,1.1,D+1.4,0,st,t,0,24.4,0);addBoxL(G.trim,Wd+.4,1.2,D+.4,0,st,t,0,25.5,0);addBoxL(G.trim,Wd-.4,.3,D-.4,0,'#b9b3a7',t,0,25.95,0);addBoxL(G.trim,12,3.2,9,0,st,t,0,27.6,-3);
+  for(const x of[-Wd/2,-Wd/2+10,-5,5,Wd/2-10,Wd/2])addBoxL(G.trim,1.3,16.6,.6,0,st,t,x,15.7,D/2-.1);                         // 壁柱、隅石
+  for(const z of[-D/2,D/2])for(const x of[-Wd/2,Wd/2])addBoxL(G.trim,1.3,16.6,1.3,0,st,t,x,15.7,z);
+  for(const x of[-6.6,-2.2,2.2,6.6]){push(G.trim,new THREE.CylinderGeometry(.62,.7,7.6,16),st,ML(t,x,4.3,D/2+4));addBoxL(G.trim,1.6,.5,1.6,0,'#d9cfbd',t,x,.25,D/2+4);}
+  addBoxL(G.trim,17,1.6,5.4,0,st,t,0,8.9,D/2+2.6);addBoxL(G.trim,17.6,.4,6,0,'#f2ebdd',t,0,9.9,D/2+2.6);addBoxL(G.trim,18,.5,7,0,'#d9cfbd',t,0,.1,D/2+3);
+  const[c,g]=cv(512,96);g.fillStyle='#f3ecdc';g.fillRect(0,0,512,96);g.strokeStyle='#b49a6a';g.lineWidth=5;g.strokeRect(5,5,502,86);
+  g.fillStyle='#3a2c22';g.font='bold 52px "KaiTi","STKaiti","SimSun",serif';g.textAlign='center';g.textBaseline='middle';g.fillText('鹭 江 宾 馆',256,44);g.font='15px serif';g.fillText('LU JIANG HARBOURVIEW HOTEL',256,80);
+  const sm=new THREE.MeshStandardMaterial({map:tex(c,false),emissive:'#fff2d8',emissiveMap:tex(c,false),emissiveIntensity:.05});ljSignMat=sm;
+  const pl=new THREE.Mesh(new THREE.PlaneGeometry(9,1.7),sm);pl.applyMatrix4(ML(t,0,8.9,D/2+5.32));scene.add(pl);
+  occ.push({x:p.x,z:p.z,r:27});COLL.push({x:p.x,z:p.z,th:ang(hi)-Math.PI/2,hw:Wd/2,hd:D/2});}
+ // 鹭江道上的真实地标（百度街景对照，从中山路口往南的顺序）：先按它们在整条鹭江道上的相对位置摆好，空当再用下面的随机楼补
+ {const at=f=>Math.round(LJ0+f*(LJ1-LJ0)),put=(f,o,fn,r)=>{const i=at(f),p=P(i,-o);if(blocked(p.x,p.z,r*.6))return null;const g0=Math.max(groundH(p.x,p.z),R.y[i])-.4,t=M(p.x,g0,p.z,ang(i)-Math.PI/2);fn(t,i);occ.push({x:p.x,z:p.z,r});COLL.push({x:p.x,z:p.z,r:r*.62});return t;};
+  // 米黄老洋楼（鹭江宾馆南边那一排，底层红色拱廊）
+  const oldArc=(w,d,h)=>t=>{addBoxL(G.house,w,h,d,12,'#efe2c6',t,0,h/2,0);addBoxL(G.house,w+.2,4.6,d+.2,12,'#b45a44',t,0,2.3,0);addBoxL(G.trim,w+1,.9,d+1,0,'#f6efe2',t,0,h+.2,0);addBoxL(G.trim,w-.2,.3,d-.2,0,'#b9b3a7',t,0,h+.15,0);addBoxL(G.trim,w+.3,1,d+.3,0,'#f6efe2',t,0,4.9,0);
+    for(let x=-w/2+1;x<=w/2-1;x+=(w-2)/Math.round((w-2)/4))addBoxL(G.trim,.7,h-5.5,.4,0,'#f6efe2',t,x,5.4+(h-5.5)/2,d/2+.1);};
+  put(.07,10+4.6+12,oldArc(30,22,17),17);
+  // 白色塔楼，顶上暗红四坡顶（街景里鹭江宾馆南边最显眼的那栋）
+  put(.15,10+4.6+13,t=>{const w=24,d=22,h=24*3.1;addBoxL(G.house,w+2,8,d+2,12,'#efe9dd',t,0,4,0);addBoxL(G.trim,w+1.8,.3,d+1.8,0,'#bcb6aa',t,0,8.05,0);addBoxL(G.city,w,h,d,28,'#f5f3ee',t,0,8+h/2,0);
+    addBoxL(G.trim,w+.8,.8,d+.8,0,'#f7f5f0',t,0,8+h+.4,0);hip(G.roof,w+.4,d+.4,7,'#8a3228',ML(t,0,8+h+.8,0));},18);
+  // 蓝玻璃高塔（白塔后面那栋，比白塔高一截）
+  put(.24,10+4.6+14,t=>{const w=26,d=24,h=104;addBoxL(G.city,w+4,10,d+4,28,'#dcd8d0',t,0,5,0);addBoxL(G.tower,w,h,d,40,'#c9d9e8',t,0,10+h/2,0);addBoxL(G.tower,w*.72,6,d*.72,40,'#c9d9e8',t,0,10+h+3,0);addBoxL(G.trim,.5,12,.5,0,'#d6d6d6',t,0,10+h+12,0);},19);
+  put(.32,10+4.6+11,oldArc(26,20,15),15);
+  // 瑞颐大酒店：26 层宽板楼，米灰色石材网格立面、窗洞很深，底下四层深绿色玻璃裙楼，楼顶一排玻璃小穹顶
+  put(.5,10+4.6+14,t=>{const w=64,d=24,h=86,pod=15;
+    addBoxL(G.tower,w+6,pod,d+8,40,'#7fa59a',t,0,pod/2,2);addBoxL(G.trim,w+6.4,.6,d+8.4,0,'#5f6a68',t,0,pod+.3,2);
+    addBoxL(RYG,w,h,d,13.6,'#efe4cf',t,0,pod+h/2,0);addBoxL(G.trim,w+1,1.4,d+1,0,'#d9d3c6',t,0,pod+h+.7,0);
+    for(let k=0;k<8;k++){const x=-w/2+4+k*(w-8)/7;push(G.tower,new THREE.SphereGeometry(2.6,16,8,0,Math.PI*2,0,Math.PI/2),'#cfe0ea',ML(t,x,pod+h+1.4,0));push(G.trim,new THREE.CylinderGeometry(2.7,2.7,1.4,16),'#e8e3d8',ML(t,x,pod+h+.7,0));}
+    const[c,g]=cv(512,64);g.fillStyle='#2c3434';g.fillRect(0,0,512,64);g.fillStyle='#e9e2cf';g.font='bold 40px "SimHei","Microsoft YaHei",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('瑞 颐 大 酒 店',256,34);
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(16,2),new THREE.MeshStandardMaterial({map:tex(c,false),emissive:'#ffffff',emissiveMap:tex(c,false),emissiveIntensity:.3}));m.applyMatrix4(ML(t,0,pod-2.2,d/2+6.05));scene.add(m);RYSIGN.push(m.material);},40);
+  // 紧挨着的细高圆角塔楼，顶上一个玻璃穹顶
+  put(.62,10+4.6+14,t=>{const r=12.5,h=112;const g=new THREE.CylinderGeometry(r,r,h,20,1,true);{const uv=g.attributes.uv;for(let k=0;k<uv.count;k++)uv.setXY(k,uv.getX(k)*2*Math.PI*r/28,uv.getY(k)*h/28);}
+    push(G.city,g,'#ecebe6',ML(t,0,h/2+6,0));addBoxL(G.city,r*2+8,6,r*2+8,28,'#dcd8d0',t,0,3,0);
+    push(G.trim,new THREE.CylinderGeometry(r+.5,r+.5,1.2,20),'#f2f0ea',ML(t,0,h+6.6,0));push(G.tower,new THREE.SphereGeometry(r-.5,20,10,0,Math.PI*2,0,Math.PI/2),'#bfd6e6',ML(t,0,h+7.2,0));addBoxL(G.trim,.4,8,.4,0,'#dddddd',t,0,h+7.2+r+3,0);},17);
+  // 对面海边绿化带里的假山，山顶一尊白色雕像（街景里瑞颐大酒店正对面）
+  {const i=at(.5),c=(14.5+Math.min(21,LJW[i]-6))/2,p=P(i,c),y=R.y[i]+.32;
+   for(let k=0;k<7;k++){const g=new THREE.IcosahedronGeometry(1,1),q=g.attributes.position;for(let v=0;v<q.count;v++){const a=q.getX(v),b=q.getY(v),cc=q.getZ(v),n=1+(hashf(a*3+k,b*3,cc*3)-.5)*.5;q.setXYZ(v,a*n,b*n,cc*n);}
+     const sc=rr(1.2,2.4);g.scale(sc*rr(1,1.5),sc*rr(.7,1.1),sc);push(G.trim,g,pick(['#b9ad98','#a99d88','#c4b8a2']),M(p.x+rr(-2.6,2.6),y+sc*.4,p.z+rr(-2,2),rr(0,6)));}
+   push(G.trim,new THREE.CylinderGeometry(.55,.75,1.2,10),'#f2f0ec',M(p.x,y+3.4,p.z));push(G.trim,new THREE.CylinderGeometry(.32,.55,2.4,10),'#f6f4f0',M(p.x,y+5.2,p.z));push(G.trim,new THREE.SphereGeometry(.3,10,8),'#f6f4f0',M(p.x,y+6.7,p.z));}
+ }
+ // 空当里补楼：按街景里的四种样子随机挑，楼间留 4~12 米的缝
+ let i=hi+Math.round(30/ds);
+ while(i<LJ1-8){
+   const ty=rnd(),w=ty<.55?rr(20,28):rr(24,34),d=rr(18,25),o=10+4.6+rr(.5,3)+d/2,p=P(i,-o),th=ang(i)-Math.PI/2,adv=Math.round((w+rr(4,12))/ds);
+   if(!inLand(p.x,p.z)||blocked(p.x,p.z,Math.min(w,d)/2)||near(p.x,p.z,Math.min(w,d)/2-4.5,'r')||Math.hypot(p.x-TWP.x,p.z-TWP.z)<230){i+=Math.round(6/ds);continue;}   /* 双子塔广场留空 */
+   const g0=Math.max(groundH(p.x,p.z),R.y[i])-.4,t=M(p.x,g0,p.z,th);
+   if(ty<.3){                                                                   // 白色塔楼 + 暗红坡顶
+     const h=Math.round(rr(18,28))*3.1;addBoxL(G.house,w+2,8,d+2,12,'#efe9dd',t,0,4,0);addBoxL(G.trim,w+1.8,.3,d+1.8,0,'#bcb6aa',t,0,8.05,0);addBoxL(G.city,w,h,d,28,'#f5f3ee',t,0,8+h/2,0);
+     addBoxL(G.trim,w+.8,.8,d+.8,0,'#f7f5f0',t,0,8+h+.4,0);hip(G.roof,w+.4,d+.4,rr(5,8),'#8a3228',ML(t,0,8+h+.8,0));}
+   else if(ty<.55){                                                             // 蓝玻璃塔
+     const h=rr(72,110);addBoxL(G.city,w+4,10,d+4,28,'#dcd8d0',t,0,5,0);addBoxL(G.tower,w,h,d,40,'#c9d9e8',t,0,10+h/2,0);
+     addBoxL(G.tower,w*.72,6,d*.72,40,'#c9d9e8',t,0,10+h+3,0);addBoxL(G.trim,.5,12,.5,0,'#d6d6d6',t,0,10+h+12,0);}
+   else if(ty<.8){                                                              // 米黄老洋楼：底层红拱廊、檐口线脚
+     const h=rr(15,21),cl=pick(['#efe3c8','#f1e6d2','#e9dcc0','#f0dcc4']);addBoxL(G.house,w,h,d,12,cl,t,0,h/2,0);addBoxL(G.house,w+.2,4.6,d+.2,12,'#b45a44',t,0,2.3,0);
+     addBoxL(G.trim,w+1,.9,d+1,0,'#f6efe2',t,0,h+.2,0);addBoxL(G.trim,w-.2,.3,d-.2,0,'#b9b3a7',t,0,h+.15,0);addBoxL(G.trim,w+.3,1,d+.3,0,'#f6efe2',t,0,4.9,0);
+     for(let x=-w/2+1;x<=w/2-1;x+=(w-2)/Math.round((w-2)/4))addBoxL(G.trim,.7,h-5.5,.4,0,'#f6efe2',t,x,5.4+(h-5.5)/2,d/2+.1);}
+   else{                                                                        // 中高层办公楼
+     const h=Math.round(rr(10,15))*3.1;addBoxL(G.city,w,h,d,28,pick(['#e8e2d6','#dcd6cc','#efe9df','#d6dde3']),t,0,h/2,0);addBoxL(G.trim,w*.4,3,d*.4,0,'#cfc9be',t,0,h+1.5,0);}
+   occ.push({x:p.x,z:p.z,r:Math.max(w,d)*.6});COLL.push({x:p.x,z:p.z,th,hw:w/2,hd:d/2});i+=adv;}
+}
+
+// ---------- 老城（中山路—鹭江道—双子塔之间）：密密的旧楼，楼顶水箱、空调外机，部分红瓦顶（照片前景里那种） ----------
+{const tanks=[];
+ for(let x=-165;x<345;x+=17)for(let z=-800;z<-215;z+=17){   // 中山路两侧都铺满（中山路北边到大同路一带也是老城）
+const px=x+rr(-3,3),pz=z+rr(-3,3),w=rr(9,14),d=rr(9,14),qr=Math.max(w,d)*.55;
+   if(!inLand(px,pz)||roadD(px,pz)<qr+12||near(px,pz,qr+1))continue;roadD(px,pz);if(roadI<ZS_END&&roadD(px,pz)<34)continue;
+   const g0=groundH(px,pz),h=rr(9,24),th=ang(roadI)+rr(-.08,.08),m=M(px,g0+h/2-.5,pz,th);
+   addBox(G.house,w,h+1,d,12,pick([...ARC,'#e6e1d6','#d9d2c4','#efe6d2']),m);COLL.push({x:px,z:pz,th,hw:w/2,hd:d/2});
+   if(rnd()<.28)hip(G.roof,w,d,2.6,'#e8ddd6',M(px,g0+h+.5,pz,th));
+   else{if(rnd()<.6)tanks.push(M(px+rr(-w/4,w/4),g0+h+1.1,pz+rr(-d/4,d/4),0));if(rnd()<.5)addBox(G.plain,w*.35,2.2,d*.35,0,'#cfc8bb',M(px,g0+h+1.6,pz,th));}
+   occ.push({x:px,z:pz,r:qr});}
+ if(tanks.length){const m=new THREE.InstancedMesh(new THREE.CylinderGeometry(.75,.75,1.6,14).rotateZ(Math.PI/2),new THREE.MeshStandardMaterial({color:'#c9ccd0',metalness:.8,roughness:.25}),tanks.length);tanks.forEach((a,k)=>m.setMatrixAt(k,a));m.castShadow=true;scene.add(m);}}
+
+// ---------- 真实店铺招牌：OSM 里有名字的店（离路线 600 米内最近的 96 家），挂在真实位置 ----------
+const SHOPS=[];const ZS_NAMES=new Map();
+{const inPoly=(x,z,r)=>{let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const[xi,zi]=r[i],[xj,zj]=r[j];if(((zi>z)!==(zj>z))&&(x<(xj-xi)*(z-zi)/(zj-zi)+xi))c=!c;}return c;};
+ const bAt=(x,z)=>{for(const b of BIDX){if(Math.abs(b.cx-x)>b.rad||Math.abs(b.cz-z)>b.rad)continue;if(inPoly(x,z,b.ring))return b;}return null;};
+ const list=XM.shops.map(s=>({x:s[0],z:s[1],name:shortName(s[2]),kind:s[3],d:roadD(s[0],s[1]),i:roadI})).filter(s=>s.d<600).sort((a,b)=>a.d-b.d).slice(0,96);
+ const H=[],V=[];
+ list.forEach((s,k)=>{const cols=SHOP_COL[s.kind]||NEON;s.col=cols[k%cols.length];s.h=H.length;H.push(s);});
+ list.filter(s=>s.i<ZS_END&&s.d<45&&[...s.name].length<=6).slice(0,16).forEach(s=>{s.v=V.length;V.push(s);});
+ await drawShopAtlas(H,V);
+ for(const s of list){
+   const i=s.i,sg=(i>=LJ0-4&&i<=LJ1)?-1:(Math.sign((s.x-R.x[i])*R.nx[i]+(s.z-R.z[i])*R.nz[i])||-1),   /* 鹭江道海边是绿化带和步道，店招一律挂在靠城一侧 */n=[...s.name].length,bw=clamp(n*1.15+1,3.6,10),bh=bw/4;
+   const th=Math.atan2(sg*R.nx[i],sg*R.nz[i]);   // 局部 +z 背对路，招牌朝 -z，也就是朝路
+   if(i<ZS_END&&s.d<45){                         // 中山路：挂在离店最近的那个骑楼开间的招牌横梁上；名字短的柱子上再挑出竖招牌
+     let best=null,bd=1e9;for(const q of QBAYS){if(q.used||q.side!==sg)continue;const d=Math.hypot(q.x-s.x,q.z-s.z);if(d<bd){bd=d;best=q;}}
+     if(best){best.used=true;
+       if(!ZS_NAMES.has(best.m))ZS_NAMES.set(best.m,{name:s.name,kind:s.kind});               // 这栋楼的大招牌写这家店的名字（下面统一画）
+       if(s.v!==undefined)neon(true,s.v,1.1,4.4,ML(best.m,best.k*best.v.bay+.3,8.2,.8,0,Math.PI,0),true);
+       SHOPS.push({...s,where:'中山路骑楼'});continue;}}
+   if(s.d<90){                                   // 开车那条路边：从路边往店的方向，找到第一栋楼的墙挂上去
+     let hit=null,t=11;for(;t<60;t+=1.5){const b=bAt(R.x[i]+R.nx[i]*sg*t,R.z[i]+R.nz[i]*sg*t);if(b){hit=b;break;}}
+     if(hit){const px=R.x[i]+R.nx[i]*sg*(t-1.6),pz=R.z[i]+R.nz[i]*sg*(t-1.6);neon(false,s.h,bw,bh,ML(M(px,hit.lo,pz,th),0,clamp(hit.h*.35,4.5,8),0));SHOPS.push({...s,where:'临街墙面'});continue;}
+     const px=R.x[i]+R.nx[i]*sg*12.5,pz=R.z[i]+R.nz[i]*sg*12.5,base=M(px,Math.max(groundH(px,pz),R.y[i]),pz,th);   // 没有楼：路边立灯箱
+     addBoxL(G.plain,.25,4.2,.25,0,'#555',base,0,2.1,.3);neon(false,s.h,bw,bh,ML(base,0,4.2+bh/2,0));SHOPS.push({...s,where:'路边灯箱'});continue;}
+   const b=bAt(s.x,s.z)||BIDX.find(q=>Math.hypot(q.cx-s.x,q.cz-s.z)<25);  // 离路远：立在所在楼的楼顶，朝向开车那条路
+   const dx=R.x[i]-s.x,dz=R.z[i]-s.z,l=Math.hypot(dx,dz)||1,tf=Math.atan2(-dx/l,-dz/l);
+   if(b){const W=Math.max(bw*1.6,8);neon(false,s.h,W,W/4,M(s.x,b.lo+b.h+W/8+.4,s.z,tf));SHOPS.push({...s,where:'楼顶'});}
+   else{const base=M(s.x,groundH(s.x,s.z),s.z,tf);addBoxL(G.plain,.3,5,.3,0,'#555',base,0,2.5,0);neon(false,s.h,bw,bh,ML(base,0,5+bh/2,0));SHOPS.push({...s,where:'路边灯箱'});}
+ }}
+
+// ---------- 中山路骑楼大招牌：照百度街景——每栋楼的骑楼檐口上横着一整块招牌，红底金字最多，也有青底白字、深棕底金字、米白底红字 ----------
+// 有真实店铺的楼写真实店名；没有店铺数据的楼只写经营类别（金店、茶叶、特产……），不编造店名
+const zsBoardMat=new THREE.MeshStandardMaterial({roughness:.5,metalness:.05,emissive:'#ffffff',emissiveIntensity:0});
+{const GEN=['金店','茶叶','厦门特产','服饰','鞋城','馅饼','银饰','珠宝','眼镜','钟表','百货','海味干货','药房','书店','箱包','手信'];
+ const blds=[],seen=new Set();for(const q of QBAYS){if(seen.has(q.m))continue;seen.add(q.m);blds.push(q);}
+ const SW=1024,SH=112,COLS=2,ROWS=Math.ceil(blds.length/COLS),CH=Math.max(256,2**Math.ceil(Math.log2(ROWS*SH)));
+ const[c,g]=cv(SW*COLS,CH),[e,ge]=cv(SW*COLS,CH);ge.fillStyle='#000';ge.fillRect(0,0,SW*COLS,CH);
+ const FONT=f=>`900 ${f}px "Noto Serif SC","PingFang SC","Microsoft YaHei",serif`;
+ const names=blds.map((q,k)=>ZS_NAMES.get(q.m)?.name||GEN[k%GEN.length]);
+ try{await Promise.race([document.fonts.load(FONT(64),names.join('')),new Promise(r=>setTimeout(r,3000))]);}catch(err){}
+ const STY=[['#b5161b','#8e0f12','#f2c766','#ffe9a8','#5a0a06'],['#b5161b','#8e0f12','#f2c766','#ffe9a8','#5a0a06'],['#b5161b','#8e0f12','#f2c766','#ffe9a8','#5a0a06'],
+            ['#1c8a80','#13675f','#ffffff','#ffffff','#0b3a35'],['#3b1a10','#24100a','#e9b85a','#ffdf9a','#000'],['#f1ece1','#ddd5c5','#b5161b','#c91f24','#fff']];
+ g.textAlign=ge.textAlign='center';g.textBaseline=ge.textBaseline='middle';
+ blds.forEach((q,k)=>{const x=(k%COLS)*SW,y=Math.floor(k/COLS)*SH,real=ZS_NAMES.has(q.m),st=STY[real?k%3:(k*7)%STY.length],[b0,b1,gold,gold2,ink]=st;
+   const W=q.v.w-.7,Hh=1.05,sx=(SW/SH)/(W/Hh);                                  // 贴图格子和招牌长宽比不一样，横向缩放抵消，字不会被拉扁
+   const bg=g.createLinearGradient(0,y,0,y+SH);bg.addColorStop(0,b0);bg.addColorStop(1,b1);g.fillStyle=bg;g.fillRect(x,y,SW,SH);
+   g.strokeStyle=gold;g.lineWidth=5;g.strokeRect(x+5,y+5,SW-10,SH-10);g.lineWidth=1.5;g.strokeRect(x+13,y+13,SW-26,SH-26);
+   ge.fillStyle='rgba(255,255,255,.07)';ge.fillRect(x,y,SW,SH);
+   const ch=[...names[k]],n=ch.length;let f=SH*.62;const avail=(SW-60)*sx;          // 在“未缩放”的坐标里排字
+   const pitch=Math.min(f*1.9,avail/n);if(pitch<f*1.02)f=pitch/1.02;
+   for(const[ctx,fill,stroke]of[[g,null,ink],[ge,gold2,null]]){ctx.save();ctx.translate(x+SW/2,y+SH/2+3);ctx.scale(1/sx,1);ctx.font=FONT(f);
+     ch.forEach((t,j)=>{const cx=(j-(n-1)/2)*pitch;
+       if(ctx===g){ctx.lineWidth=f*.12;ctx.strokeStyle=stroke;ctx.strokeText(t,cx,0);const gr=ctx.createLinearGradient(0,-f/2,0,f/2);gr.addColorStop(0,gold2);gr.addColorStop(1,gold);ctx.fillStyle=gr;ctx.fillText(t,cx,0);}
+       else{ctx.fillStyle=fill;ctx.fillText(t,cx,0);}});ctx.restore();}
+   q.board={x,y,W,Hh};});
+ const tm=tex(c,false),te=tex(e,false);tm.anisotropy=te.anisotropy=8;zsBoardMat.map=tm;zsBoardMat.emissiveMap=te;zsBoardMat.needsUpdate=true;
+ const gs=[],fr=[];
+ for(const q of blds){const{x,y,W,Hh}=q.board,pg=new THREE.PlaneGeometry(W,Hh),uv=pg.attributes.uv;
+   for(let i=0;i<uv.count;i++)uv.setXY(i,(x+uv.getX(i)*SW)/(SW*COLS),1-(y+SH-uv.getY(i)*SH)/CH);
+   const fy=(q.v.fascia?(q.v.fascia[0]+q.v.fascia[1])/2:4.8);
+   pg.applyMatrix4(q.m.clone().multiply(new THREE.Matrix4().makeTranslation(q.v.w/2,fy,.34)));gs.push(pg);
+   const bx=new THREE.BoxGeometry(W+.12,Hh+.12,.16);bx.applyMatrix4(q.m.clone().multiply(new THREE.Matrix4().makeTranslation(q.v.w/2,fy,.25)));fr.push(bx);}
+ if(gs.length){scene.add(new THREE.Mesh(mergeGeometries(gs),zsBoardMat));const fm=new THREE.Mesh(mergeGeometries(fr),new THREE.MeshStandardMaterial({color:'#2a1410',roughness:.6}));fm.castShadow=true;scene.add(fm);}}
+
+// ---------- 远景：海沧、对岸的山（数据范围外），免得看出去是一圈海平线 ----------
+const greens=['#a9c991','#b5d39b','#9cbf86','#bcd8a4'].map(c=>new THREE.Color(c));
+for(const[x,z,r,h]of[[-6200,-1500,1400,260],[-5600,1600,1100,180],[-2500,4800,1300,150],[1800,5200,1500,140],[6400,2600,1200,120]]){const g=new THREE.SphereGeometry(1,22,11);const p=g.attributes.position;
+  for(let i=0;i<p.count;i++){const a=p.getX(i),b=p.getY(i),c=p.getZ(i),n=1+(hashf(a,b,c)-.5)*.18;p.setXYZ(i,a*n,b*n,c*n);}
+  g.scale(r,h,r*.8);push(G.hill,g,'#fff',M(x,-h*.15,z),(X,Y,Z)=>greens[Math.floor(hashf(X,Y,Z)*4)]);}
+
+// ---------- 轮渡码头：中山路口伸向鼓浪屿 ----------
+const PIER=(()=>{const i=ZS_END,dx=GLY.x-R.x[i],dz=GLY.z-R.z[i],l=Math.hypot(dx,dz),ux=dx/l,uz=dz/l;let t=10;while(t<400&&inLand(R.x[i]+ux*t,R.z[i]+uz*t))t+=5;
+  const x=R.x[i]+ux*(t+30),z=R.z[i]+uz*(t+30);addBox(G.plain,10,1.2,70,0,'#b8b2a6',M(R.x[i]+ux*(t+5),1.2,R.z[i]+uz*(t+5),Math.atan2(ux,uz)));return new V3(x,0,z);})();
+const ISL=(()=>{const dx=PIER.x-GLY.x,dz=PIER.z-GLY.z,l=Math.hypot(dx,dz),ux=dx/l,uz=dz/l;let t=0;while(t<2000&&inLand(GLY.x+ux*t,GLY.z+uz*t))t+=10;return new V3(GLY.x+ux*(t+40),0,GLY.z+uz*(t+40));})();
+
+// ---------- 补楼：OSM 没画到的城区，用 Kenney 的楼补上（只补平地城区，离路线 1.6 公里内） ----------
+for(let gx=GR.x0;gx<GR.x0+GR.nx*GR.cell;gx+=46)for(let gz=GR.z0;gz<GR.z0+GR.nz*GR.cell;gz+=46){
+  const x=gx+rr(-12,12),z=gz+rr(-12,12),w=rr(14,30),d=rr(14,28),r=Math.max(w,d)*.62;
+  if(!inLand(x,z)||maskAt(x,z)!==0)continue;
+  const gh=groundH(x,z);if(gh>30||Math.abs(groundH(x+20,z)-gh)>4||Math.abs(groundH(x,z+20)-gh)>4)continue;   // 太高、太陡的坡不补
+  const rd=roadD(x,z);if(rd>1600||rd<r+16)continue;if(roadI<ZS_END+3&&rd<230)continue;   // 中山路周边是老城，不放现代楼
+  if(near(x,z,r+4)||Math.hypot(x-GLY.x,z-GLY.z)<900||Math.hypot(x-XMU.x,z-XMU.z)<420)continue;
+  const th=ang(roadI)+rr(-.12,.12);
+  let want=rr(14,40)+(rd>200?rr(0,25):0);if(Math.hypot(x-TWP.x,z-TWP.z)<600)want+=rr(10,50);
+  const ratio=want/(2*r*.8),cand=BLD.slice().sort((a,b)=>Math.abs(a.ratio-ratio)-Math.abs(b.ratio-ratio)).slice(0,4),B=pick(cand);
+  const s=2*r*.8/B.foot,h=B.h*s,dz=B.d*s;
+  COLL.push({x,z,r:r*.72});B.inst.push(new THREE.Matrix4().compose(new V3(x,gh-.5,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,th+(rnd()<.5?0:Math.PI),0)),new V3(s,s,s)).multiply(B.pre));
+  occ.push({x,z,r});}
+for(const B of BLD){if(!B.inst.length)continue;const m=new THREE.InstancedMesh(B.geo,bldMat,B.inst.length);B.inst.forEach((a,k)=>m.setMatrixAt(k,a));m.castShadow=m.receiveShadow=true;scene.add(m);}
+
+// ---------- Blender 长出来的行道树（tools/blender/trees.py）：三个品种，树皮 + 带透明的叶簇面片 ----------
+const TREEV=await Promise.all(['tree_a','tree_b','tree_c'].map(async n=>{const gl=await GL.loadAsync(`assets/trees/${n}.glb`);gl.scene.updateMatrixWorld(true);const o={};
+  gl.scene.traverse(m=>{if(m.isMesh)o[/leaves/.test(m.name)?'leaf':'bark']=m.geometry.clone().applyMatrix4(m.matrixWorld);});return o;}));
+const leafTex=TL.load('assets/trees/leaf.png');leafTex.colorSpace=THREE.SRGBColorSpace;leafTex.anisotropy=4;
+const leafMat=new THREE.MeshStandardMaterial({map:leafTex,alphaTest:.45,side:THREE.DoubleSide,vertexColors:true,roughness:.9});
+const barkMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1});
+
+// ---------- 椰子树、普通树、路灯（实例化） ----------
+function palmGeo(){const t=new THREE.CylinderGeometry(.18,.32,9,6,6);t.translate(0,4.5,0);const p=t.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i);p.setX(i,p.getX(i)+.015*y*y);}t.computeVertexNormals();
+  const ls=[];for(let k=0;k<9;k++){const l=new THREE.PlaneGeometry(.9,5,1,4);l.translate(0,2.5,0);l.rotateX(Math.PI/2-.35);const q=l.attributes.position;for(let i=0;i<q.count;i++){const z=q.getZ(i);q.setY(i,q.getY(i)-.09*z*z);}l.rotateY(k*Math.PI*2/9+rr(-.2,.2));l.translate(1.2,9,0);ls.push(l);}
+  const f=mergeGeometries(ls);f.computeVertexNormals();return[t,f];}
+const palms=[],trees=[],lamps=[];
+const addPalm=(x,y,z)=>palms.push(new THREE.Matrix4().compose(new V3(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(rr(-.05,.05),rr(0,6.3),rr(-.05,.05))),new V3(1,1,1).multiplyScalar(rr(.8,1.2))));
+const addTree=(x,y,z)=>trees.push(new THREE.Matrix4().compose(new V3(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,rr(0,6),0)),new V3(1,1,1).multiplyScalar(rr(.8,1.6))));
+for(const t of QTREES)addTree(...t);                 // 中山路树池里的树
+for(let i=ZS_END+10;i<N-5;i+=16){if(R.y[i]-groundH(R.x[i],R.z[i])>2)continue;for(const o of[-13,14,20]){if(o>0&&i>=LJ0-4&&i<=LJ1)continue;const p=P(i,o+rr(-1,1));if(!inLand(p.x,p.z)||blocked(p.x,p.z,2))continue;addPalm(p.x,groundH(p.x,p.z),p.z);}}
+// 绿地、山上、鼓浪屿、厦大里撒树：地表类型是「绿」的格子
+{let n=0;for(let k=0;k<20000&&n<5500;k++){const x=GLY.x+rr(-1000,1000),z=GLY.z+rr(-1000,1000);if(x>-450||!inLand(x,z)||blocked(x,z,2)||near(x,z,.5,'r'))continue;const y=groundH(x,z);rnd()<.1?addPalm(x,y,z):addTree(x,y,z);n++;}}   // 鼓浪屿：满岛大树
+for(let k=0;k<9000&&trees.length+palms.length<8800;k++){const x=GR.x0+rnd()*GR.nx*GR.cell,z=GR.z0+rnd()*GR.nz*GR.cell;if(maskAt(x,z)!==1||!inLand(x,z)||blocked(x,z,3)||near(x,z,2,'r'))continue;
+  if(roadD(x,z)>2200)continue;const y=groundH(x,z);(Math.hypot(x-GLY.x,z-GLY.z)<1000||Math.hypot(x-XMU.x,z-XMU.z)<500)&&rnd()<.4?addPalm(x,y,z):addTree(x,y,z);}
+const BLAMPS=[];for(let i=ZS_END+10;i<N-5;i+=36){const br=R.y[i]-groundH(R.x[i],R.z[i])>2,sides=br?[-1,1]:[-1];for(const s of sides){const p=P(i,s*(br?9.65:9));(br?BLAMPS:lamps).push(M(p.x,R.y[i]+(br?0:.15),p.z,ang(i)+(br&&s<0?Math.PI:0)));}}
+for(const[x,y,z,k]of LJT)k?addPalm(x,y,z):addTree(x,y,z);   // 鹭江道海边绿化带
+lamps.push(...LJL,...GLYL,...ZSL);
+if(BANY.length){const parts=[new THREE.CylinderGeometry(.55,.95,4.2,9).translate(0,2.1,0)];for(let k=0;k<4;k++){const a=k*1.57+.4;parts.push(new THREE.CylinderGeometry(.16,.34,3.4,7).translate(0,1.7,0).rotateZ(.55).rotateY(a).translate(0,3.7,0));}
+  for(let k=0;k<16;k++){const a=rr(0,6.3),d=rr(1.5,5.5);parts.push(new THREE.CylinderGeometry(.04,.06,rr(3.5,5.5),4).translate(Math.cos(a)*d,3.3,Math.sin(a)*d));}
+  const wood=mergeGeometries(parts.map(g=>g.index?g.toNonIndexed():g));
+  const cr=[];for(let k=0;k<11;k++){const a=k/11*6.3,d=k?rr(2.5,5.6):0,g=new THREE.IcosahedronGeometry(rr(2.2,3.2),1);g.scale(1.25,.6,1.25);g.translate(Math.cos(a)*d,rr(6.2,7.6),Math.sin(a)*d);cr.push(g);}
+  const crown=mergeGeometries(cr);crown.computeVertexNormals();{const p=crown.attributes.position,c=new Float32Array(p.count*3);for(let i=0;i<p.count;i++){const v=.75+.35*hashf(p.getX(i),p.getY(i),p.getZ(i));c.set([.13*v,.27*v,.11*v],i*3);}crown.setAttribute('color',new THREE.BufferAttribute(c,3));}
+  for(const[g,m]of[[wood,new THREE.MeshStandardMaterial({color:'#5d4c3c',roughness:1})],[crown,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,flatShading:true})]]){const im=new THREE.InstancedMesh(g,m,BANY.length);BANY.forEach((a,k)=>im.setMatrixAt(k,a));im.castShadow=im.receiveShadow=true;scene.add(im);}}BLAMPS.push(...lampsExtra);
+{const pole=mergeGeometries([new THREE.CylinderGeometry(.09,.15,10,10).translate(0,5,0),new THREE.CylinderGeometry(.05,.05,2.5,6).rotateZ(Math.PI/2-.12).translate(1.2,9.95,0)]);
+ const head=new THREE.BoxGeometry(.95,.13,.36).translate(2.4,10.1,0),hm=new THREE.MeshStandardMaterial({color:'#dfe3e6',emissive:'#fff1d6',emissiveIntensity:0});lampGlow.push(hm);
+ const pm=new THREE.MeshStandardMaterial({color:'#bfc5ca',metalness:.7,roughness:.35});
+ for(const[g,m]of[[pole,pm],[head,hm]]){const im=new THREE.InstancedMesh(g,m,Math.max(1,BLAMPS.length));BLAMPS.forEach((a,k)=>im.setMatrixAt(k,a));im.count=BLAMPS.length;im.castShadow=g===pole;scene.add(im);}}                           // 海上观景平台的路灯
+{const[t,f]=palmGeo();
+ const inst=(g,mat,arr,cast=true)=>{if(!arr.length)return;const m=new THREE.InstancedMesh(g,mat,arr.length);arr.forEach((a,k)=>m.setMatrixAt(k,a));m.castShadow=cast;m.receiveShadow=true;scene.add(m);return m;};
+ inst(t,new THREE.MeshStandardMaterial({color:'#8a6e4f',roughness:1}),palms);
+ inst(f,new THREE.MeshStandardMaterial({color:'#3f7f3a',roughness:.9,side:THREE.DoubleSide}),palms);
+ // 路线 300 米内的树（含中山路树池）用 Blender 的真树，三个品种轮着用；远处山上的用下面的简模
+ const nearT=[[],[],[]],farTrees=[];
+ trees.forEach((m,k)=>{const x=m.elements[12],z=m.elements[14];if(roadD(x,z)<300)nearT[k%3].push(m);else farTrees.push(m);});
+ TREEV.forEach((t,s)=>{if(nearT[s].length){inst(t.bark,barkMat,nearT[s],true);inst(t.leaf,leafMat,nearT[s],true);}});
+ // 远处的简模：树干分两叉，树冠是五六团叶团叠在一起
+ const tt=mergeGeometries([new THREE.CylinderGeometry(.18,.3,3.6,6).translate(0,1.8,0),new THREE.CylinderGeometry(.08,.14,2,5).rotateZ(.5).translate(.5,4,0),new THREE.CylinderGeometry(.08,.14,2,5).rotateZ(-.45).translate(-.45,4,0)]);
+ inst(tt,new THREE.MeshStandardMaterial({color:'#5e4a3a',roughness:1}),farTrees,false);
+ const tc=(()=>{const parts=[];for(const[x,y,z,r]of[[0,5.6,0,2.3],[1.4,5,.6,1.6],[-1.3,5.1,-.4,1.7],[.3,6.6,-.8,1.5],[-.5,5.2,1.3,1.5],[.6,4.6,-1.4,1.3]]){const g=new THREE.IcosahedronGeometry(r,1);const p=g.attributes.position;
+   for(let i=0;i<p.count;i++){const a=p.getX(i),b=p.getY(i),c=p.getZ(i),n=1+(hashf(a*3,b*3,c*3)-.5)*.35;p.setXYZ(i,a*n,b*n*.85,c*n);}g.translate(x,y,z);parts.push(g);}
+   const g=mergeGeometries(parts);g.computeVertexNormals();const p=g.attributes.position,col=new Float32Array(p.count*3);
+   for(let i=0;i<p.count;i++){const s=.7+.3*hashf(p.getX(i),p.getY(i),p.getZ(i))+(p.getY(i)-5)*.06;col.set([.17*s,.31*s,.13*s],i*3);}g.setAttribute('color',new THREE.BufferAttribute(col,3));return g;})();
+ inst(tc,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95}),farTrees,false);
+ // 路灯：Poly Haven street_lamp_01（CC0），每个子网格各做一个实例化网格；灯罩和灯泡夜里自发光
+ const lampScene=lampGLTF.scene;lampScene.updateMatrixWorld(true);const S=new THREE.Matrix4().makeScale(1.6,1.6,1.6);
+ lampScene.traverse(o=>{if(!o.isMesh)return;const mat=o.material;if(/glass|bulb/i.test(mat.name)){mat.emissive=new THREE.Color('#ffd9a0');mat.emissiveIntensity=0;lampGlow.push(mat);}
+   const m=new THREE.InstancedMesh(o.geometry,mat,lamps.length);lamps.forEach((a,k)=>m.setMatrixAt(k,a.clone().multiply(S).multiply(o.matrixWorld)));m.receiveShadow=true;scene.add(m);});}
+
+// ---------- 行人（tools/blender/peds.py）：中山路骑楼廊下和街边、鹭江道两侧人行道上走来走去；雨夜打伞 ----------
+// 走路动作在顶点着色器里算：UV 里存着部位（腿/手臂）和关节高度，按时间和每人的相位前后摆
+const PEDG=await Promise.all([1,2,3,4,5,6].map(async n=>{const gl=await GL.loadAsync(`assets/peds/ped_${n}.glb`);let g;gl.scene.traverse(m=>{if(m.isMesh&&!g){m.updateWorldMatrix(true,false);g=m.geometry.clone().applyMatrix4(m.matrixWorld);}});g.setAttribute('aPart',g.attributes.uv);return g;}));
+const UMBG=await(async()=>{const gl=await GL.loadAsync('assets/peds/umbrella.glb');let g;gl.scene.traverse(m=>{if(m.isMesh&&!g){m.updateWorldMatrix(true,false);g=m.geometry.clone().applyMatrix4(m.matrixWorld);}});return g;})();
+const pedU={uT:{value:0},uUmb:{value:0}};
+const pedMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8});
+pedMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,pedU);
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 aPart;attribute float aPhase;uniform float uT,uUmb;')
+   .replace('#include <begin_vertex>',`vec3 transformed=vec3(position);
+    float part=floor(aPart.x*10.+.001),piv=aPart.y,ph=uT*5.8+aPhase,sw=sin(ph),an=0.;
+    if(part==1.)an=sw*.5;else if(part==2.)an=-sw*.5;else if(part==3.)an=-sw*.38;else if(part==4.)an=mix(sw*.38,-1.15,uUmb);
+    if(part>.5){float y=transformed.y-piv,z=transformed.z,c=cos(an),s=sin(an);transformed.y=piv+y*c-z*s;transformed.z=y*s+z*c;}
+    transformed.y+=abs(sin(ph))*.03;`);};
+const PEDS=[];
+{const add=(i0,i1,offs,yfn,n)=>{for(let k=0;k<n;k++){const off=offs();PEDS.push({i:rr(i0,i1),i0,i1,off,yfn,dir:rnd()<.5?1:-1,sp:rr(1,1.5),ph:rr(0,6.3),sc:rr(.93,1.07),v:Math.floor(rnd()*6)});}};
+ const sgn=()=>rnd()<.5?-1:1;
+ add(12,ZS_END-12,()=>sgn()*rr(9.7,11.8),i=>R.y[i],320);                                   // 中山路骑楼廊下
+ add(12,ZS_END-12,()=>sgn()*rr(5.7,7.6),i=>R.y[i],140);                                        // 中山路街边
+ const b1=Math.max(ZS_END+30,BR0-60);
+ add(ZS_END+20,Math.max(b1,LJ1),()=>-rr(8.3,9.6),i=>R.y[i]+.15,70);                                         // 鹭江道靠城一侧人行道
+ add(ZS_END+20,LJ1-4,()=>rr(17.5,21),i=>R.y[i]+.3,60);
+ // 鼓浪屿：龙头路上人最多（贴着两边店门走，避开路中间的榕树池），其它小巷里零零散散几个
+ const mkPath=pts=>{const X=[],Z=[],Y=[],NX=[],NZ=[],A=[];for(let k=0;k<pts.length-1;k++){const[ax,az]=pts[k],[bx,bz]=pts[k+1],l=Math.hypot(bx-ax,bz-az);if(l<.01)continue;const tx=(bx-ax)/l,tz=(bz-az)/l;
+     for(let d=0;d<l;d+=1){const x=ax+tx*d,z=az+tz*d;X.push(x);Z.push(z);Y.push(groundH(x,z)+.22);NX.push(-tz);NZ.push(tx);A.push(Math.atan2(tx,tz));}}return{X,Z,Y,NX,NZ,A,L:X.length};};
+ for(const q of MALL.paths)for(let k=0;k<q.n;k++)PEDS.push({path:q.p,i:rr(0,q.p.L-1),i0:0,i1:q.p.L-1,off:rr(-q.w,q.w),dir:rnd()<.5?1:-1,sp:rr(.8,1.3),ph:rr(0,6.3),sc:rr(.93,1.07),v:Math.floor(rnd()*6)});   // 商场里逛街的人
+ for(const g of GLYPATHS){const path=mkPath(g.pts);if(path.L<8)continue;const lt=g.n==='龙头路',n=lt?110:Math.min(8,Math.floor(path.L/25));
+   for(let k=0;k<n;k++){const off=lt?(rnd()<.5?-1:1)*rr(3.9,4.4):rr(-g.w*.3,g.w*.3);PEDS.push({path,i:rr(0,path.L-1),i0:0,i1:path.L-1,off,dir:rnd()<.5?1:-1,sp:rr(.9,1.4),ph:rr(0,6.3),sc:rr(.93,1.07),v:Math.floor(rnd()*6)});}}   // 鹭江道海边步道
+}
+const pedMeshes=PEDG.map((g,v)=>{const list=PEDS.filter(p=>p.v===v);list.forEach((p,k)=>p.slot=k);const ph=new Float32Array(list.length);list.forEach((p,k)=>ph[k]=p.ph);
+  g.setAttribute('aPhase',new THREE.InstancedBufferAttribute(ph,1));const m=new THREE.InstancedMesh(g,pedMat,Math.max(1,list.length));m.count=list.length;m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false;scene.add(m);return m;});
+const umbMesh=(()=>{const m=new THREE.InstancedMesh(UMBG,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.5,side:THREE.DoubleSide}),PEDS.length);const pal=['#b8202a','#1d2a4a','#151515','#e8e4da','#d9a22a','#2f6b4a','#6a2a6a'];
+  PEDS.forEach((p,k)=>m.setColorAt(k,new THREE.Color(pick(pal))));m.frustumCulled=false;m.visible=false;scene.add(m);return m;})();
+const _pm=new THREE.Matrix4(),_pq=new THREE.Quaternion(),_pe=new THREE.Euler(),_pv=new V3(),_ps=new V3();
+function pedsUpdate(dt){pedU.uT.value=T;pedU.uUmb.value=lerp(pedU.uUmb.value,cur.rain>.5?1:0,1-Math.exp(-dt*3));umbMesh.visible=pedU.uUmb.value>.5;
+  PEDS.forEach((p,k)=>{p.i+=p.dir*p.sp*dt/(p.path?1:ds);if(p.i<p.i0||p.i>p.i1){p.dir*=-1;p.i=clamp(p.i,p.i0,p.i1);}
+    if(p.path){const q=p.path,i=clamp(Math.floor(p.i),0,q.L-1);_pv.set(q.X[i]+q.NX[i]*p.off,q.Y[i],q.Z[i]+q.NZ[i]*p.off);_pe.set(0,q.A[i]+(p.dir<0?Math.PI:0),0);}
+    else{const i=clamp(Math.floor(p.i),0,N);_pv.set(R.x[i]+R.nx[i]*p.off,p.yfn(i),R.z[i]+R.nz[i]*p.off);_pe.set(0,ang(i)+(p.dir<0?Math.PI:0),0);}_pq.setFromEuler(_pe);_ps.setScalar(p.sc);
+    _pm.compose(_pv,_pq,_ps);pedMeshes[p.v].setMatrixAt(p.slot,_pm);umbMesh.setMatrixAt(k,_pm);});
+  for(const m of pedMeshes)m.instanceMatrix.needsUpdate=true;umbMesh.instanceMatrix.needsUpdate=true;}
+
+// ---------- 地上的光斑：路灯底下暖黄，中山路招牌底下彩色（加法混合，夜里才亮，湿路面上再被 SSR 反一次） ----------
+const poolMat=(()=>{const[c,g]=cv(128,128),gr=g.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.35,'rgba(255,255,255,.45)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,128,128);
+  return new THREE.MeshBasicMaterial({map:tex(c,false),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:0,fog:false,polygonOffset:true,polygonOffsetFactor:-4});})();
+{const P2=[];const add=(i,off,col,sz)=>{const p=P(i,off);P2.push([p.x,R.y[i]+(off<-7.8&&i>=ZS_END?.17:.04),p.z,col,sz]);};
+ for(let i=ZS_END+10;i<N-5;i+=36){const br=R.y[i]-groundH(R.x[i],R.z[i])>2;add(i,br?-6:-6.5,'#ffc88a',15);if(br)add(i,6,'#ffc88a',15);}
+ for(const q of QBAYS){const p=new V3(q.cx,0,.6).applyMatrix4(q.m);P2.push([p.x,q.y+.36,p.z,'#ffd9a8',6.5]);}   // 高过廊下地面，光斑不会被地面切成方块
+ for(const[x,y,z]of BRIDGE_POOLS)P2.push([x,y,z,'#dfe9ff',22]);for(const a of SNACK_POOLS)P2.push(a);                                      // 演武大桥：桥墩灯照在海面上的光斑   // 中山路：骑楼廊口店面透出来的暖光
+ const m=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),poolMat,P2.length);
+ P2.forEach(([x,y,z,col,s],k)=>{m.setMatrixAt(k,new THREE.Matrix4().compose(new V3(x,y,z),new THREE.Quaternion(),new V3(s,1,s)));m.setColorAt(k,new THREE.Color(col));});
+ m.frustumCulled=false;scene.add(m);}
+
+// ---------- 雨：8000 条雨丝，在相机周围一个 80 米的箱子里循环下落，全在着色器里算 ----------
+const rainMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false,
+  uniforms:{uT:{value:0},uCam:{value:new V3()},uA:{value:0},uCol:{value:new THREE.Color('#9fb6e0')}},
+  vertexShader:`attribute float aEnd;uniform float uT;uniform vec3 uCam;varying float vA;
+void main(){vec3 p=position;p.y=mod(p.y-uT*26.,44.)-14.;p.xz=mod(p.xz-uCam.xz+40.+uT*vec2(1.5,.6),80.)-40.;
+ p-=aEnd*vec3(.06,1.,.025)*1.1;vA=1.-aEnd*.85;p.xz+=uCam.xz;p.y+=uCam.y;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+  fragmentShader:`uniform float uA;uniform vec3 uCol;varying float vA;void main(){gl_FragColor=vec4(uCol*uA*vA,1.);}`});
+{const n=8000,pos=new Float32Array(n*6),end=new Float32Array(n*2);for(let k=0;k<n;k++){const x=rr(0,80),y=rr(0,44),z=rr(0,80);pos.set([x,y,z,x,y,z],k*6);end[k*2+1]=1;}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('aEnd',new THREE.BufferAttribute(end,1));
+ const r=new THREE.LineSegments(g,rainMat);r.frustumCulled=false;r.renderOrder=5;scene.add(r);}
+// ---------- 合并 ----------
+bake(G.city,cityMat); bake(G.house,houseMat); bake(G.villa,villaMat); bake(G.brick,brickMat); bake(G.tower,towerMat); bake(G.roof,roofMat); bake(G.plain,plainMat);bake(G.stall,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:.25}));bake(G.trim,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.62}));bake(RYG,ryMat); bake(G.hill,hillMat,false,true);
+bake(G.led,ledMat,false,false);bake(G.neon,neonMat,false,false); G.sign.forEach((l,k)=>bake(l,signMats[k],false,false));
+
+// ---------- 海 ----------
+const seaMat=new THREE.ShaderMaterial({fog:true,
+  uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{uT:{value:0},uDeep:{value:new THREE.Color()},uShal:{value:new THREE.Color()},uTop:{value:new THREE.Color()},uHor:{value:new THREE.Color()},uSun:{value:new V3(0,1,0)},uSunCol:{value:new THREE.Color()}}]),
+  vertexShader:`varying vec3 vW;
+#include <fog_pars_vertex>
+void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vec4 mvPosition=viewMatrix*w;gl_Position=projectionMatrix*mvPosition;
+#include <fog_vertex>
+}`,
+  fragmentShader:`uniform float uT;uniform vec3 uDeep,uShal,uTop,uHor,uSun,uSunCol;varying vec3 vW;
+#include <fog_pars_fragment>
+void main(){vec2 p=vW.xz;vec2 g=vec2(0.);float a=.35,f=.05;
+ for(int k=0;k<7;k++){float an=float(k)*2.39+.3;vec2 d=vec2(cos(an),sin(an));float ph=dot(d,p)*f+uT*(1.1+float(k)*.4);g+=d*a*f*cos(ph);a*=.62;f*=1.9;}
+ float dist=length(cameraPosition-vW);float k=1.6/(1.+dist*.003);
+ vec3 n=normalize(vec3(-g.x*k,1.,-g.y*k));vec3 v=normalize(cameraPosition-vW);
+ float fr=.02+.98*pow(1.-max(dot(n,v),0.),5.);vec3 r=reflect(-v,n);r.y=abs(r.y);
+ vec3 sky=mix(uHor,uTop,pow(clamp(r.y,0.,1.),.45));
+ vec3 base=mix(uDeep,uShal,clamp(1.-dot(n,v),0.,1.)*.7);
+ vec3 col=mix(base,sky,fr);float s=max(dot(r,uSun),0.);col+=uSunCol*(pow(s,350.)*6.+pow(s,24.)*.12);
+ gl_FragColor=vec4(col,1.);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+#include <fog_fragment>
+}`});
+{const sea=new THREE.Mesh(new THREE.PlaneGeometry(16000,16000).rotateX(-Math.PI/2),seaMat);scene.add(sea);}
+
+// ---------- 天空、星星、光 ----------
+const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{uTop:{value:new THREE.Color()},uHor:{value:new THREE.Color()},uSun:{value:new V3()},uSunCol:{value:new THREE.Color()},uGlow:{value:1}},
+  vertexShader:`varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`uniform vec3 uTop,uHor,uSun,uSunCol;uniform float uGlow;varying vec3 vD;
+void main(){vec3 d=normalize(vD);float y=d.y;vec3 c=mix(uHor,uTop,pow(clamp(y,0.,1.),.45));if(y<0.)c=mix(uHor,uHor*.6,clamp(-y*4.,0.,1.));
+ float s=max(dot(d,uSun),0.);c+=uSunCol*(pow(s,1200.)*25.+pow(s,14.)*.3*uGlow+pow(s,3.)*.08*uGlow);gl_FragColor=vec4(c,1.);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}`});
+// 天空球半径取大：SSR 的法线/深度渲染里，小球会被当成 100 米外的一堵墙
+const sky=new THREE.Mesh(new THREE.SphereGeometry(8000,32,16),skyMat);sky.frustumCulled=false;sky.renderOrder=-1;scene.add(sky);
+const stars=(()=>{const a=[];for(let i=0;i<1600;i++){const u=rnd()*Math.PI*2,v=Math.acos(rnd()*.95);a.push(Math.sin(v)*Math.cos(u)*5000,Math.cos(v)*5000,Math.sin(v)*Math.sin(u)*5000);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(a,3));
+  const m=new THREE.Points(g,new THREE.PointsMaterial({size:1.6,sizeAttenuation:false,color:'#fff',transparent:true,opacity:0,depthWrite:false,fog:false}));m.frustumCulled=false;scene.add(m);return m;})();
+const hemi=new THREE.HemisphereLight('#cfe6ff','#8a7f6a',.9);scene.add(hemi);
+const sun=new THREE.DirectionalLight('#fff',3);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);
+Object.assign(sun.shadow.camera,{left:-150,right:150,top:150,bottom:-150,near:10,far:1600});sun.shadow.bias=-.0003;sun.shadow.normalBias=.6;sun.shadow.radius=3;
+// 环境光：把当前的天空烘成一张环境贴图（PMREM），楼面有天光、玻璃能反出天和太阳。昼夜过渡时每秒重烘一次
+const pmrem=new THREE.PMREMGenerator(renderer),envScene=new THREE.Scene();
+envScene.add(new THREE.Mesh(new THREE.SphereGeometry(100,32,16),skyMat));
+{const gnd=new THREE.Mesh(new THREE.CircleGeometry(90,24).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:'#6f6a60'}));gnd.position.y=-3;envScene.add(gnd);}
+let envRT=null,envT=0;
+function updateEnv(dt){envT-=dt;if(envT>0)return;envT=1;gndEnv();const old=envRT;envRT=pmrem.fromScene(envScene,0,.1,500);scene.environment=envRT.texture;if(old)old.dispose();}
+const GREY=new THREE.Color('#8a8f94');function gndEnv(){envScene.children[1].material.color.copy(cur.hor).lerp(GREY,.6).multiplyScalar(.75);}
+scene.add(sun,sun.target);
+
+// ---------- 昼夜 ----------
+const PRE={
+ day:{top:'#3a78c8',hor:'#d6e6ee',fog:'#d3e1e8',fogD:.00028,el:48,az:-.55,sunCol:'#fff4e6',sunI:2.6,hs:'#dcecff',hg:'#9a968c',hi:1.05,exp:1,bloom:.06,win:0,lamp:0,night:0,deep:'#24505a',shal:'#5a8c86',glow:1,rain:0,wet:0},
+ dusk:{top:'#2a3a70',hor:'#f6a878',fog:'#cf9c86',fogD:.00038,el:11,az:-1.1,sunCol:'#ffab70',sunI:2.1,hs:'#a4a8cc',hg:'#6a5444',hi:.75,exp:1,bloom:.25,win:.9,lamp:1,night:.35,deep:'#1a2f45',shal:'#6a5a68',glow:2.4,rain:0,wet:0},
+ night:{top:'#060a16',hor:'#1d2436',fog:'#151b28',fogD:.0006,el:40,az:2.4,sunCol:'#a8b8e0',sunI:.3,hs:'#46506e',hg:'#14161e',hi:.5,exp:1,bloom:.3,win:.55,lamp:1.6,night:1,deep:'#05060e',shal:'#141026',glow:0,rain:1,wet:1}};   // 雨夜：紫色雾气、湿路面、雨丝
+const TOD=['day','dusk','night'],TODN={day:'白天',dusk:'黄昏',night:'雨夜'};let todI=2;
+const cur={};const toVal=v=>typeof v==='string'?new THREE.Color(v):v;
+for(const k in PRE.night)cur[k]=toVal(PRE.night[k]);
+function stepTOD(dt){const tg=PRE[TOD[todI]],t=1-Math.exp(-dt*2.2);for(const k in tg){if(cur[k].isColor)cur[k].lerp(toVal(tg[k]),t);else cur[k]=lerp(cur[k],tg[k],t);}}
+const sunDir=new V3();
+function applyTOD(focus){
+  const el=cur.el*Math.PI/180;sunDir.set(Math.cos(el)*Math.sin(cur.az),Math.sin(el),Math.cos(el)*Math.cos(cur.az));
+  skyMat.uniforms.uTop.value.copy(cur.top);skyMat.uniforms.uHor.value.copy(cur.hor);skyMat.uniforms.uSun.value.copy(sunDir);
+  skyMat.uniforms.uSunCol.value.copy(cur.sunCol).multiplyScalar(cur.sunI/3);skyMat.uniforms.uGlow.value=cur.glow;
+  scene.fog.color.copy(cur.fog);scene.fog.density=cur.fogD;renderer.toneMappingExposure=cur.exp;bloom.strength=cur.bloom;
+  sun.color.copy(cur.sunCol);sun.intensity=cur.sunI;hemi.color.copy(cur.hs);hemi.groundColor.copy(cur.hg);hemi.intensity=cur.hi;
+  sun.position.copy(focus).addScaledVector(sunDir,700);sun.target.position.copy(focus);
+  const u=seaMat.uniforms;u.uDeep.value.copy(cur.deep);u.uShal.value.copy(cur.shal);u.uTop.value.copy(cur.top);u.uHor.value.copy(cur.hor);u.uSun.value.copy(sunDir);u.uSunCol.value.copy(cur.sunCol).multiplyScalar(cur.sunI/3);
+  cityMat.emissiveIntensity=cur.win;bldMat.emissiveIntensity=cur.win*1.3;houseMat.emissiveIntensity=cur.win*1.1;villaMat.emissiveIntensity=cur.win;brickMat.emissiveIntensity=cur.win;towerMat.emissiveIntensity=cur.win*.18;
+  BRIDGE_LIGHTS.forEach(m=>m.emissiveIntensity=cur.night*4);twGlass.emissiveIntensity=cur.night*.6;twLed.emissiveIntensity=cur.night*.3;TWU.uN.value=cur.night;finMat.emissiveIntensity=cur.night*.7;podMat.emissiveIntensity=cur.night*.9;mallGlass.emissiveIntensity=.05+cur.night*.9;xmuMats.forEach(m=>m.emissiveIntensity=cur.night*.12);
+  lampMat.emissiveIntensity=cur.lamp*3;lampGlow.forEach(m=>m.emissiveIntensity=cur.lamp*2.5);
+  // 中山路骑楼夜景：楼面金色泛光、檐口腰线壁柱灯带、廊里店面、红灯笼
+  qBodyMats.forEach(m=>m.emissiveIntensity=cur.night*.15);qGlow.emissiveIntensity=cur.night*1.3;qShop.emissiveIntensity=.35+cur.night*1.5;shopIM.uLit.value=.75+cur.night*.55;shopIM.uNight.value=cur.night;
+  qLantern.emissiveIntensity=.15+cur.night*2.4;qBlank.forEach(m=>m.emissiveIntensity=cur.night*.25);zsBoardMat.emissiveIntensity=.05+cur.night*1.6;if(ljSignMat)ljSignMat.emissiveIntensity=.05+cur.night*.9;ZSVSIGN.forEach(m=>m.emissiveIntensity=.1+cur.night*1.3);GLYSIGN.forEach(m=>m.emissiveIntensity=.15+cur.night*1.3);ryMat.emissiveIntensity=cur.win*1.1;RYSIGN.forEach(m=>m.emissiveIntensity=.3+cur.night*1.2);if(twScreenMat)twScreenMat.emissiveIntensity=.35+cur.night*1.4;ENTM.emissiveIntensity=.25+cur.night*1.1;ENTSIGN.forEach(m=>m.emissiveIntensity=.2+cur.night*1.3);qSideMat.emissiveIntensity=cur.win*1.1;snackSignMat.emissiveIntensity=.12+cur.night*1.3;snackBulbMat.emissiveIntensity=.5+cur.night*3.5;railLight.emissiveIntensity=.3+cur.night*4;ledMat.emissiveIntensity=cur.night*4;
+  signMats.forEach(m=>m.emissiveIntensity=.5+cur.night*4);stars.material.opacity=cur.night;
+  carLights(cur.night);
+  // 雨夜：路面变亮滑、SSR 开、雨丝、光斑、霓虹、胶片感
+  for(const m of WET){m.roughness=lerp(1,.55,cur.wet);m.envMapIntensity=1+cur.wet*.3;}
+  ssr.enabled=false;renderPass.enabled=true;   /* 屏幕空间反射关掉：湿路面像镜子太假，只留环境反光的湿亮感 */
+  rainMat.uniforms.uA.value=cur.rain*.45;poolMat.opacity=cur.night*.6;neonMat.emissiveIntensity=.35+cur.night*1.1;
+  bloom.threshold=lerp(.95,.85,cur.night);
+  finalPass.uniforms.uCA.value=0;finalPass.uniforms.uVig.value=.12+cur.night*.1;finalPass.uniforms.uGrain.value=0;
+}
+
+// ---------- 车 ----------
+// Kenney 的车：量出最长的水平方向当车身，缩放到真实长度，底贴地、居中；四个 wheel-* 节点单独转，前轮转向
+const CAR_LEN={truck:7,delivery:6,van:5,ambulance:5.8};
+function makeCar(name,player){
+  const g=new THREE.Group(),src=CARS[name].clone(true);
+  src.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  let sz=new THREE.Box3().setFromObject(src).getSize(new V3());const alongX=sz.x>sz.z;if(alongX)src.rotation.y=-Math.PI/2;
+  src.scale.setScalar((CAR_LEN[name]||4.5)/Math.max(sz.x,sz.z));src.updateMatrixWorld(true);
+  const b=new THREE.Box3().setFromObject(src);src.position.set(-(b.min.x+b.max.x)/2,-b.min.y,-(b.min.z+b.max.z)/2);g.add(src);g.updateMatrixWorld(true);
+  const bb=new THREE.Box3().setFromObject(src),H=bb.max.y,W=bb.max.x-bb.min.x;
+  const wheels=[];src.traverse(o=>{if(/^wheel/i.test(o.name)){o.rotation.order='YXZ';o.userData.baseY=o.rotation.y;o.userData.front=/front/i.test(o.name);wheels.push(o);}});
+  let wr=.34;if(wheels[0])wr=new THREE.Box3().setFromObject(wheels[0]).getSize(new V3()).y/2;
+  const hg=new THREE.BoxGeometry(W*.22,H*.07,.04);
+  for(const s of[-1,1]){const h=new THREE.Mesh(hg,player?headMat:npcHead);h.position.set(s*W*.3,H*.42,bb.max.z+.02);g.add(h);const t=new THREE.Mesh(hg,player?tailMat:npcTail);t.position.set(s*W*.3,H*.45,bb.min.z-.02);g.add(t);}
+  g.userData={wheels,wr,ax:alongX?'z':'x',front:bb.max.z};scene.add(g);return g;
+}
+function spinWheels(g,dist,steer){const u=g.userData;for(const w of u.wheels){w.rotation[u.ax]+=dist/u.wr*Math.sign(Math.cos(w.userData.baseY)||1);if(w.userData.front)w.rotation.y=w.userData.baseY+steer;}}
+const headMat=new THREE.MeshStandardMaterial({color:'#fff',emissive:'#fff6e0',emissiveIntensity:.3});
+const tailMat=new THREE.MeshStandardMaterial({color:'#500',emissive:'#ff2020',emissiveIntensity:.3});
+const npcHead=headMat.clone(),npcTail=tailMat.clone();
+const carMesh=makeCar('sedan-sports',true);carMesh.rotation.order='YXZ';
+const spot=new THREE.SpotLight('#fff3dd',0,90,.5,.5,1.4);spot.position.set(0,.9,carMesh.userData.front);spot.target.position.set(0,0,25);carMesh.add(spot,spot.target);
+function carLights(n){headMat.emissiveIntensity=.3+n*5;npcHead.emissiveIntensity=.2+n*5;npcTail.emissiveIntensity=.3+n*3;tailMat.emissiveIntensity=(car.brk?2.5:.3)+n*2.5;spot.intensity=n*1800;}
+const car={x:0,z:0,y:1,h:0,vx:0,vz:0,steer:0,i:0,s:0,off:0,fwd:0,brk:false,thr:0};
+function nearest(x,z,hint){let a=0,b=N;if(hint>=0){a=Math.max(0,hint-80);b=Math.min(N,hint+80);}let best=1e18,bi=hint<0?0:hint;for(let i=a;i<=b;i++){const d=(R.x[i]-x)**2+(R.z[i]-z)**2;if(d<best){best=d;bi=i;}}return bi;}
+function resetCar(s,off=1.8){const i=clamp(Math.round(s/ds),2,N-2);car.x=R.x[i]+R.nx[i]*off;car.z=R.z[i]+R.nz[i]*off;car.h=ang(i);car.vx=car.vz=0;car.i=i;car.steer=0;car.s=i*ds;car.y=R.y[i];}
+resetCar(40);
+
+// ---------- 别的车 ----------
+const traffic=[];const NPC=['sedan','sedan','suv','suv-luxury','taxi','taxi','taxi','van','delivery','hatchback-sports','truck','police'];   // 厦门街上出租车多
+const TS0=(ZS_END+8)*ds;   // 中山路是步行街：车只在鹭江道以后跑
+for(let k=0;k<22;k++){const lane=[1.8,5.4,-1.8,-5.4][k%4];traffic.push({lane,dir:lane>0?1:-1,s:rr(TS0+20,L-30),v:rr(10,16),cur:12,mesh:makeCar(pick(NPC),false)});}
+function trafficUpdate(dt){for(const c of traffic){let tv=c.v;const ahead=(car.s-c.s)*c.dir;if(ahead>0&&ahead<20&&Math.abs(car.off-c.lane)<2.4)tv=Math.min(tv,Math.max(0,(ahead-7)*.8));
+  c.cur=lerp(c.cur,tv,1-Math.exp(-dt*2));c.s+=c.cur*c.dir*dt;if(c.s>L-8)c.s=TS0;if(c.s<TS0-2)c.s=L-10;
+  const f=c.s/ds,i=Math.floor(f);c.i=i;const x=R.x[i]+R.nx[i]*c.lane,z=R.z[i]+R.nz[i]*c.lane;c.mesh.position.set(x,lerp(R.y[i],R.y[Math.min(i+1,N)],f-i),z);c.mesh.rotation.y=ang(i)+(c.dir<0?Math.PI:0);
+  spinWheels(c.mesh,c.cur*dt,0);}}
+
+// ---------- 输入 ----------
+const keys={};const KM={KeyW:'up',ArrowUp:'up',KeyS:'down',ArrowDown:'down',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'hb',ShiftLeft:'hb'};
+let started=false,mode='tour',camMode=0,shake=0;
+addEventListener('keydown',e=>{if(KM[e.code]){keys[KM[e.code]]=true;e.preventDefault();}if(!started||e.repeat)return;
+  const c=e.code;if(c==='Digit1')setMode('drive');else if(c==='Digit2')setMode('fly');else if(c==='Digit3')setMode('tour');else if(c==='Digit4')setMode('walk');else if(c==='KeyT'&&mode==='walk'){WSI=(WSI+1)%WSPOT.length;walkTo(WSI);}else if(c==='KeyN')cycleTOD();
+  else if(c==='KeyK')race.state==='off'?raceStart():raceQuit();else if(c==='KeyR')resetAfterCrash();else if(c==='KeyC')camMode=(camMode+1)%2;else if(c==='KeyM')toggleMute();else if(c==='Escape')raceQuit();});
+addEventListener('keyup',e=>{if(KM[e.code])keys[KM[e.code]]=false;});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
+document.querySelectorAll('#touch [data-k]').forEach(el=>{const k=el.dataset.k;const on=e=>{keys[k]=true;e.preventDefault();},off=()=>keys[k]=false;el.addEventListener('pointerdown',on);el.addEventListener('pointerup',off);el.addEventListener('pointercancel',off);el.addEventListener('pointerleave',off);});
+if(matchMedia('(pointer:coarse)').matches)$('touch').style.display='flex';
+document.querySelectorAll('#bar [data-m]').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+$('bt').onclick=cycleTOD;$('br').onclick=()=>race.state==='off'?raceStart():raceQuit();
+const TODSUB={day:'阳光正好',dusk:'海上落日',night:'霓虹 · 湿漉漉的街'};
+function cycleTOD(){todI=(todI+1)%3;toast(TODN[TOD[todI]],TODSUB[TOD[todI]]);}
+
+// ---------- 模式：开车 / 飞 / 观光 ----------
+const controls=new OrbitControls(camera,renderer.domElement);controls.enabled=false;controls.enableDamping=true;controls.maxPolarAngle=1.48;controls.maxDistance=3500;
+let prevMode='tour';
+function setMode(m){if(m!=='drive'&&race.state!=='off')raceQuit();prevMode=mode;mode=m;controls.enabled=m==='fly';
+  if(m==='fly'){controls.target.set(car.x,car.y,car.z);camera.position.set(car.x+120,car.y+180,car.z+260);controls.update();}
+  if(m==='tour'){tourS=car.s;tourT=0;shot=-1;}
+  if(m==='drive'){const fx=Math.sin(car.h),fz=Math.cos(car.h);camera.position.set(car.x-fx*9,car.y+3.5,car.z-fz*9);}
+  if(m==='walk')walkStart();else if(document.pointerLockElement)document.exitPointerLock();
+  document.querySelectorAll('#bar [data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===m));}
+function resetAfterCrash(){if(race.state==='run'){const g=race.k>0?race.gates[race.k-1].s+6:30;resetCar(g);}else{car.i=nearest(car.x,car.z,-1);resetCar(car.i*ds,1.8);}}
+
+function driveUpdate(dt){
+  let thr=keys.up?1:0,brk=keys.down?1:0,st=(keys.left?1:0)-(keys.right?1:0);const hb=!!keys.hb;
+  if(race.state==='count'){thr=brk=0;}
+  car.steer+=(st-car.steer)*Math.min(1,dt*(st?5:8));
+  let fwd=car.vx*Math.sin(car.h)+car.vz*Math.cos(car.h);const sp=Math.abs(fwd);
+  const sa=car.steer*clamp(.55-sp*.011,.1,.55);car.h+=fwd*Math.tan(sa)/2.7*(hb?1.4:1)*dt;
+  const fx=Math.sin(car.h),fz=Math.cos(car.h);fwd=car.vx*fx+car.vz*fz;let lx=car.vx-fx*fwd,lz=car.vz-fz*fwd;
+  const dec=Math.exp(-(hb?1.1:7)*dt);lx*=dec;lz*=dec;
+  if(thr){if(fwd<-.5)fwd+=20*dt;else fwd+=10*dt*clamp(1-fwd/52,0,1)*(fwd<12?1.4:1);}
+  if(brk){if(fwd>.5)fwd-=24*dt;else fwd=Math.max(fwd-6*dt,-9);}
+  if(hb)fwd-=Math.sign(fwd)*Math.min(Math.abs(fwd),5*dt);
+  fwd-=fwd*.05*dt;if(!thr&&!brk)fwd-=Math.sign(fwd)*Math.min(Math.abs(fwd),1.2*dt);
+  car.vx=fx*fwd+lx;car.vz=fz*fwd+lz;car.x+=car.vx*dt;car.z+=car.vz*dt;
+  car.fwd=fwd;car.brk=brk&&fwd>.5;car.thr=thr;
+  constrain();collideTraffic();
+  // 车身姿态
+  const i=car.i,grade=(R.y[Math.min(i+3,N)]-R.y[Math.max(i-3,0)])/(6*ds)*(fx*R.tx[i]+fz*R.tz[i]);
+  carMesh.position.set(car.x,car.y,car.z);carMesh.rotation.y=car.h;carMesh.rotation.x=-Math.atan(grade);carMesh.rotation.z=lerp(carMesh.rotation.z,-car.steer*sp*.004,.1);
+  spinWheels(carMesh,fwd*dt,sa);
+}
+function constrain(){
+  car.i=nearest(car.x,car.z,car.i);const i=car.i;let off=(car.x-R.x[i])*R.nx[i]+(car.z-R.z[i])*R.nz[i];
+  const lim=i<ZS_END?5.2:(off<0?7.2:9);                                // 中山路只在街心开（两边是树池和骑楼柱）；海边那段左手是高出来的人行道
+  if(Math.abs(off)>lim){const sg=Math.sign(off),pen=Math.abs(off)-lim;car.x-=R.nx[i]*pen*sg;car.z-=R.nz[i]*pen*sg;
+    const vn=(car.vx*R.nx[i]+car.vz*R.nz[i])*sg;if(vn>0){car.vx-=R.nx[i]*vn*sg*1.35;car.vz-=R.nz[i]*vn*sg*1.35;if(vn>4)shake=Math.min(1,vn*.05);}car.vx*=.99;car.vz*=.99;off=sg*lim;}
+  car.off=off;let s=i*ds+(car.x-R.x[i])*R.tx[i]+(car.z-R.z[i])*R.tz[i];
+  if(s<4||s>L-4){const tg=s<4?4:L-4,d=tg-s;car.x+=R.tx[i]*d;car.z+=R.tz[i]*d;const vt=car.vx*R.tx[i]+car.vz*R.tz[i];if((s<4&&vt<0)||(s>L-4&&vt>0)){car.vx-=R.tx[i]*vt*1.3;car.vz-=R.tz[i]*vt*1.3;}s=tg;}
+  car.s=s;const f=clamp(s/ds,0,N-1),i0=Math.floor(f);car.y=lerp(R.y[i0],R.y[i0+1],f-i0);
+}
+function collideTraffic(){for(const c of traffic){const dx=car.x-c.mesh.position.x,dz=car.z-c.mesh.position.z;if(dx*dx+dz*dz>40)continue;
+  const th=c.mesh.rotation.y,tx=Math.sin(th),tz=Math.cos(th),al=dx*tx+dz*tz,lt=dx*tz-dz*tx;const pa=4.4-Math.abs(al),pl=1.95-Math.abs(lt);
+  if(pa>0&&pl>0){let nx,nz,pen;if(pa<pl){nx=tx*Math.sign(al);nz=tz*Math.sign(al);pen=pa;}else{nx=tz*Math.sign(lt);nz=-tx*Math.sign(lt);pen=pl;}
+    car.x+=nx*pen;car.z+=nz*pen;const vn=car.vx*nx+car.vz*nz;if(vn<0){car.vx-=nx*vn*1.5;car.vz-=nz*vn*1.5;shake=Math.min(1,-vn*.08);}car.vx*=.8;car.vz*=.8;}}}
+
+const look=new V3(),focus=new V3();
+function chaseCam(dt){const fx=Math.sin(car.h),fz=Math.cos(car.h),sp=Math.abs(car.fwd);
+  const dist=camMode===0?8.5+sp*.06:4.6,hgt=camMode===0?3.2:1.7;
+  const want=new V3(car.x-fx*dist,car.y+hgt,car.z-fz*dist);camera.position.lerp(want,1-Math.exp(-dt*(camMode?12:5)));camera.position.y=Math.max(camera.position.y,car.y+1);
+  if(shake>0){camera.position.x+=(Math.random()-.5)*shake;camera.position.y+=(Math.random()-.5)*shake;shake=Math.max(0,shake-dt*2.5);}
+  look.set(car.x+fx*6,car.y+1.3,car.z+fz*6);camera.lookAt(look);camera.fov=lerp(camera.fov,60+sp*.25,.05);camera.updateProjectionMatrix();focus.set(car.x,car.y,car.z);}
+
+// ---------- 步行游全城：地面高度跟着真实的路面走（马路、人行道、骑楼廊下、桥面、鹭江道海边步道、鼓浪屿小巷），楼挡人，走不下桥、走不进海 ----------
+let COLLH=null;
+function collBuild(){COLLH=new Map();const add=(o,x0,x1,z0,z1)=>{for(let a=Math.floor(x0/24);a<=Math.floor(x1/24);a++)for(let b=Math.floor(z0/24);b<=Math.floor(z1/24);b++){const k=a+','+b;if(!COLLH.has(k))COLLH.set(k,[]);COLLH.get(k).push(o);}};
+  for(const o of COLL){const r=o.r||Math.hypot(o.hw,o.hd);add(o,o.x-r,o.x+r,o.z-r,o.z+r);}
+  for(const b of BIDX){if(b.rad>200)continue;add({poly:b.ring},b.cx-b.rad,b.cx+b.rad,b.cz-b.rad,b.cz+b.rad);}
+  // 中山路骑楼：廊下能走，后面的楼身挡人
+  for(const q of QB){const e=q.m.elements,th=Math.atan2(-e[2],e[0]),AD=4.6,{w,d}=q.v,c=new V3(w/2,0,-(d+AD)/2).applyMatrix4(q.m);const o={x:c.x,z:c.z,th,hw:w/2,hd:(d-AD)/2};const r=Math.hypot(o.hw,o.hd);add(o,o.x-r,o.x+r,o.z-r,o.z+r);}
+  // 帆形楼和它底下的低裙房（商场主体由 MALL 自己管）
+  {const[sx,sz]=MALL.toW(-148,-12);const o={x:sx,z:sz,th:MALL.TH,hw:56,hd:24};add(o,sx-62,sx+62,sz-62,sz+62);}}
+function collide(x,z,pad=.3){if(!COLLH)collBuild();const l=COLLH.get(Math.floor(x/24)+','+Math.floor(z/24));if(!l)return false;
+  for(const o of l){if(o.poly){const r=o.poly;let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const[xi,zi]=r[i],[xj,zj]=r[j];if(((zi>z)!==(zj>z))&&(x<(xj-xi)*(z-zi)/(zj-zi)+xi))c=!c;}if(c)return true;continue;}
+    if(o.r){if(Math.hypot(x-o.x,z-o.z)<o.r+pad)return true;continue;}
+    const dx=x-o.x,dz=z-o.z,c=Math.cos(o.th),s=Math.sin(o.th),a=dx*c-dz*s,b=dx*s+dz*c;if(Math.abs(a)<o.hw+pad&&Math.abs(b)<o.hd+pad)return true;}
+  return false;}
+let WI=0;
+function outsideSurf(x,z){if(collide(x,z))return[];
+  WI=nearest(x,z,WI>0&&Math.hypot(R.x[WI]-x,R.z[WI]-z)<60?WI:-1);const i=WI,off=(x-R.x[i])*R.nx[i]+(z-R.z[i])*R.nz[i],along=(x-R.x[i])*R.tx[i]+(z-R.z[i])*R.tz[i];
+  const g=groundH(x,z),onBr=R.y[i]-groundH(R.x[i],R.z[i])>2;
+  if(Math.abs(along)<3){
+    if(i<ZS_END){if(Math.abs(off)<=8.3)return[R.y[i]+.13];if(Math.abs(off)<=12.7)return[R.y[i]+.13];}             // 中山路街面、骑楼廊下
+    else if(Math.abs(off)<=10.2)return[R.y[i]+(off<-7.8&&!onBr?.15:0)];                                              // 马路、靠城一侧人行道
+    if(onBr&&Math.abs(off)<40)return[];                                                                               // 桥上：护栏外面是海
+    if(i>=LJ0&&i<=LJ1&&off>10&&off<LJW[i]-.6)return[R.y[i]+.3];                                                     // 鹭江道海边绿化带和步道
+    if(i>=LJ0&&i<=LJ1&&LJS[i]&&off>=LJW[i]-.6&&off<LJW[i]+30)return[];                                               // 栏杆外是海
+  }
+  if(g<.35)return[];                                                                                                  // 海里
+  return[g+.07];}
+// 传送点：按 T 轮流去这几处
+const WSPOT=(()=>{const L=[];const at=(i,off)=>[R.x[i]+R.nx[i]*off,R.z[i]+R.nz[i]*off,ang(i)];
+  L.push(['中山路',...at(Math.round(ZS_END*.35),0)]);L.push(['鹭江道海边步道',...at(Math.round((LJ0+LJ1)*.45),19)]);
+  {const[x,z]=MALL.toW(5,-66);L.push(['世茂广场门口',x,z,MALL.TH]);}
+  {let a=-1,b=-1;for(let i=0;i<=N;i++)if(R.name[i]==='演武大桥'){if(a<0)a=i;b=i;}const i=Math.round(a+(b-a)*.4);L.push(['演武大桥',...at(i,-8.8)]);}
+  L.push(['厦大上弦场',650,-112,Math.PI]);
+  const lt=(XM.glyroads||[]).find(r=>r.n==='龙头路');if(lt){const p=lt.p[Math.floor(lt.p.length*.3)],q=lt.p[Math.floor(lt.p.length*.3)+1];L.push(['鼓浪屿龙头路',p[0],p[1],Math.atan2(q[0]-p[0],q[1]-p[1])]);}
+  return L;})();
+let WSI=-1;
+function walkTo(k){const sp=WSPOT[k];W.x=sp[1];W.z=sp[2];const ss=MALL.surfaces(W.x,W.z);W.y=ss.length?Math.max(...ss):groundH(W.x,W.z)+.07;W.yaw=sp[3]+Math.PI;W.pitch=.05;toast('步行 · '+sp[0],'T 换地方 · 1 回车上');}
+
+// 步行：从世茂广场商场门口开始走；WASD / 方向键走，鼠标看（点一下画面锁定鼠标），Shift 跑。撞墙、掉不进中庭，扶梯能上下楼
+const W={x:0,y:0,z:0,yaw:0,pitch:0,bob:0};
+function walkStart(){camera.fov=70;camera.updateProjectionMatrix();
+  let x=car.x,z=car.z,h=car.h;if(prevMode==='fly'){x=controls.target.x;z=controls.target.z;h=Math.atan2(camera.position.x-x,camera.position.z-z);}else if(prevMode==='tour'){x=camera.position.x;z=camera.position.z;}
+  if(prevMode==='drive'||prevMode==='tour'){const i=nearest(x,z,-1);const side=i<ZS_END?-1:-1;x+=R.nx[i]*side*(i<ZS_END?7:9);z+=R.nz[i]*side*(i<ZS_END?7:9);}
+  let ss=MALL.surfaces(x,z);if(!ss.length){walkTo(2);return;}
+  W.x=x;W.z=z;W.y=Math.max(...ss);W.yaw=h+Math.PI;W.pitch=.05;
+  if(started)toast('步行','WASD 走 · 鼠标看（点画面锁定）· Shift 跑 · T 换地方 · 1 回车上');}
+renderer.domElement.addEventListener('pointerdown',()=>{if(mode==='walk'&&!document.pointerLockElement)renderer.domElement.requestPointerLock?.();});
+addEventListener('pointermove',e=>{if(mode!=='walk')return;if(document.pointerLockElement===renderer.domElement||e.buttons){W.yaw-=e.movementX*.0024;W.pitch=clamp(W.pitch-e.movementY*.0024,-1.35,1.35);}});
+function walkFloor(x,z){const ss=MALL.surfaces(x,z);   // 商场里按楼层，商场外按 outsideSurf
+ let best=-1e9;for(const h of ss)if(h<=W.y+.6&&h>best)best=h;return best>-1e9&&W.y-best<.7?best:null;}
+function walkUpdate(dt){const f=(keys.up?1:0)-(keys.down?1:0),st=(keys.right?1:0)-(keys.left?1:0),sp=keys.hb?4.2:1.7;
+  const fx=-Math.sin(W.yaw),fz=-Math.cos(W.yaw),rx=Math.cos(W.yaw),rz=-Math.sin(W.yaw);let mx=(fx*f+rx*st),mz=(fz*f+rz*st);const l=Math.hypot(mx,mz);
+  if(l>0){mx=mx/l*sp*dt;mz=mz/l*sp*dt;let h=walkFloor(W.x+mx,W.z+mz);
+    if(h!==null){W.x+=mx;W.z+=mz;W.y=h;}else{h=walkFloor(W.x+mx,W.z);if(h!==null){W.x+=mx;W.y=h;}else{h=walkFloor(W.x,W.z+mz);if(h!==null){W.z+=mz;W.y=h;}}}
+    W.bob+=dt*sp*2.2;}
+  {const es=MALL.escAt(W.x,W.z);if(es){const d=.5*es.dir*dt,nx=W.x+Math.sin(MALL.TH)*d,nz=W.z+Math.cos(MALL.TH)*d,h=walkFloor(nx,nz);if(h!==null){W.x=nx;W.z=nz;W.y=h;}}}
+  const by=Math.sin(W.bob*2)*.035*(l>0?1:0);camera.position.set(W.x,W.y+1.65+by,W.z);camera.rotation.set(W.pitch,W.yaw,0,'YXZ');focus.set(W.x,W.y,W.z);}
+
+// 观光：镜头沿着路走，几种机位轮换，换机位时黑一下
+let tourS=40,tourT=0,shot=-1;const tPos=new V3(),tLook=new V3(),cLook=new V3();
+function flash(){const f=$('fade');f.style.transition='none';f.style.opacity=1;requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.transition='opacity .9s';f.style.opacity=0;}));}
+function tourUpdate(dt){tourS+=16*dt;if(tourS>L-150){tourS=40;}tourT+=dt;TWU.uT.value=T;
+  const inZS=tourS/ds<ZS_END,ns=Math.floor(tourT/10)%4,jump=ns!==shot;shot=ns;
+  const Q=(s,off,y)=>{const j=clamp(Math.round(s/ds),0,N);return new V3(R.x[j]+R.nx[j]*off,R.y[j]+y,R.z[j]+R.nz[j]*off);};
+  if(inZS){if(ns%2===0){tPos.copy(Q(tourS,0,5));tLook.copy(Q(tourS+70,0,6));}else{tPos.copy(Q(tourS,0,32));tLook.copy(Q(tourS+70,0,10));}}
+  else if(ns===0){tPos.copy(Q(tourS,90,30));tLook.copy(Q(tourS+50,-140,45));}
+  else if(ns===1){tPos.copy(Q(tourS,3,5));tLook.copy(Q(tourS+80,3,5));}
+  else if(ns===2){tPos.copy(Q(tourS,-40,110));tLook.copy(Q(tourS+260,420,0));}
+  else{tPos.copy(Q(tourS,170,10));tLook.copy(Q(tourS+25,0,10));}
+  if(jump){camera.position.copy(tPos);cLook.copy(tLook);if(started)flash();}else{const t=1-Math.exp(-dt*2);camera.position.lerp(tPos,t);cLook.lerp(tLook,t);}
+  camera.lookAt(cLook);if(camera.fov!==60){camera.fov=60;camera.updateProjectionMatrix();}focus.copy(cLook).lerp(camera.position,.5);}
+
+// ---------- 计时赛：中山路 → 白城，一路过门 ----------
+const LS='xm-race-v1';const loadBest=()=>{try{return Number(localStorage.getItem(LS))||0;}catch(e){return 0;}};
+const race={state:'off',gates:[],k:0,t:0,cd:0,best:loadBest(),lastCd:0};
+const gateOn=new THREE.MeshStandardMaterial({color:'#331a00',emissive:'#ffa030',emissiveIntensity:3}),gateOff=new THREE.MeshStandardMaterial({color:'#222',emissive:'#ffffff',emissiveIntensity:.25,transparent:true,opacity:.5});
+const fmt=t=>{const m=Math.floor(t/60),s=t%60;return(m?m+':'+(s<10?'0':''):'')+s.toFixed(2);};
+function raceStart(){setMode('drive');raceClear();const S=[];for(let s=90;s<L-60;s+=360)S.push(s);S.push(L-30);
+  for(const s of S){const i=Math.round(s/ds),g=new THREE.Group();for(const o of[-10.8,10.8]){const p=new THREE.Mesh(new THREE.BoxGeometry(.6,7,.6),gateOff);p.position.set(o,3.5,0);g.add(p);}
+    const bar=new THREE.Mesh(new THREE.BoxGeometry(22.2,.7,.6),gateOff);bar.position.y=7;g.add(bar);g.position.set(R.x[i],R.y[i],R.z[i]);g.rotation.y=ang(i);scene.add(g);race.gates.push({s,g});}
+  resetCar(30);race.k=0;race.t=0;race.cd=3.2;race.state='count';$('raceHud').style.display='block';$('result').style.display='none';hiGate();}
+function hiGate(){race.gates.forEach((q,k)=>q.g.children.forEach(m=>m.material=k===race.k?gateOn:gateOff));}
+function raceClear(){race.gates.forEach(q=>scene.remove(q.g));race.gates=[];}
+function raceQuit(){if(race.state==='off')return;raceClear();race.state='off';$('raceHud').style.display='none';$('result').style.display='none';$('count').textContent='';}
+function raceUpdate(dt){if(race.state==='count'){race.cd-=dt;const n=Math.ceil(race.cd);$('count').textContent=n>0?n:'';if(race.cd<=0){race.state='run';toast('出发','冲向演武大桥');}}
+  else if(race.state==='run'){race.t+=dt;const g=race.gates[race.k];if(car.s>=g.s){race.k++;if(race.k>=race.gates.length){raceFinish();return;}hiGate();}}
+  if(race.state!=='off'){$('rt').textContent=fmt(race.t);$('rc').textContent=`检查点 ${race.k}/${race.gates.length} · R 回上一个门 · Esc 退出`;}}
+function raceFinish(){race.state='done';const t=race.t,pb=!race.best||t<race.best;if(pb){race.best=t;try{localStorage.setItem(LS,String(t));}catch(e){}}
+  $('rr').textContent=fmt(t);$('rb').textContent=pb?'刷新了个人最好':'个人最好 '+fmt(race.best);$('result').style.display='block';}
+$('again').onclick=raceStart;$('quit').onclick=raceQuit;
+
+// ---------- 小地图 ----------
+// 范围：路线加上鼓浪屿，按 OSM 真实陆地、道路画
+const MB=(()=>{let x0=GLY.x-450,x1=-1e9,z0=1e9,z1=-1e9;for(let i=0;i<=N;i+=20){x1=Math.max(x1,R.x[i]);z0=Math.min(z0,R.z[i]);z1=Math.max(z1,R.z[i]);}
+  x1+=400;z0-=400;z1+=400;const cx=(x0+x1)/2,cz=(z0+z1)/2,sx=x1-x0,sz=Math.max(z1-z0,sx*150/220);return{x0:cx-sx/2,x1:cx+sx/2,z0:cz-sz/2,z1:cz+sz/2};})();
+const mc=$('mc'),mx=mc.getContext('2d'),MW=mc.width,MH=mc.height;
+const w2m=(x,z)=>[(x-MB.x0)/(MB.x1-MB.x0)*MW,(z-MB.z0)/(MB.z1-MB.z0)*MH];
+const mbase=document.createElement('canvas');mbase.width=MW;mbase.height=MH;
+{const g=mbase.getContext('2d');g.fillStyle='#123b55';g.fillRect(0,0,MW,MH);
+ const ring=r=>r.forEach(([x,z],k)=>{const[a,b]=w2m(x,z);k?g.lineTo(a,b):g.moveTo(a,b);});
+ g.fillStyle='#3a4636';for(const l of XM.land){g.beginPath();ring(l.o);for(const h of l.h)ring(h);g.fill('evenodd');}
+ g.fillStyle='#43603f';for(const r of XM.green){g.beginPath();ring(r);g.fill();}
+ g.strokeStyle='rgba(220,215,200,.35)';g.lineWidth=.7;for(const r of XM.roads){g.beginPath();ring(r.p);g.stroke();}
+ g.lineWidth=2.4;for(let i=0;i<N;i+=4){const j=Math.min(N,i+4),[a,b]=w2m(R.x[i],R.z[i]),[c,d]=w2m(R.x[j],R.z[j]);g.strokeStyle=R.wet[i]?'#5fd0ff':i<ZS_END?'#ffb35c':'#efe6d2';g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.stroke();}
+ g.font='10px sans-serif';g.fillStyle='rgba(255,255,255,.9)';g.textAlign='center';const lab=(t,x,z)=>{const[a,b]=w2m(x,z);g.fillText(t,a,b);};
+ lab('鼓浪屿',GLY.x,GLY.z);lab('中山路',R.x[Math.floor(ZS_END/2)],R.z[Math.floor(ZS_END/2)]-60);lab('双子塔',TWP.x+60,TWP.z-140);lab('厦大',XMU.x,XMU.z);lab('演武大桥',R.x[N-300],R.z[N-300]+120);}
+function drawMini(){mx.drawImage(mbase,0,0);let x,z,h;if(mode==='drive'){x=car.x;z=car.z;h=car.h;}else{x=camera.position.x;z=camera.position.z;const d=new V3();camera.getWorldDirection(d);h=Math.atan2(d.x,d.z);}
+  const[a,b]=w2m(x,z);mx.save();mx.translate(a,b);mx.rotate(Math.atan2(Math.cos(h),Math.sin(h)));mx.fillStyle='#ff4040';mx.strokeStyle='#fff';mx.lineWidth=1.2;mx.beginPath();mx.moveTo(7,0);mx.lineTo(-5,4.5);mx.lineTo(-3,0);mx.lineTo(-5,-4.5);mx.closePath();mx.fill();mx.stroke();mx.restore();}
+
+// ---------- 提示、地名 ----------
+let toastT=0;function toast(a,b){$('ta').textContent=a;$('tb').textContent=b||'';$('toast').style.opacity=1;toastT=2.6;}
+let lastZone='';function zoneCheck(i){const z=zoneAt(i);if(z&&z[2]!==lastZone){lastZone=z[2];$('zone').textContent=z[2];if(started)toast(z[2],z[3]);}}
+
+// ---------- 声音：发动机两个振荡器 + 海浪噪声 ----------
+let AC,eA,eB,eG,wG,master,muted=false;
+function initAudio(){try{AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.35;master.connect(AC.destination);
+  const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=700;eG=AC.createGain();eG.gain.value=0;lp.connect(eG);eG.connect(master);
+  eA=AC.createOscillator();eA.type='sawtooth';eB=AC.createOscillator();eB.type='square';const gb=AC.createGain();gb.gain.value=.3;eA.connect(lp);eB.connect(gb);gb.connect(lp);eA.start();eB.start();
+  const len=AC.sampleRate*4,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);let v=0;for(let i=0;i<len;i++){v=v*.985+(Math.random()*2-1)*.015;d[i]=v*5;}
+  const src=AC.createBufferSource();src.buffer=buf;src.loop=true;const wf=AC.createBiquadFilter();wf.type='lowpass';wf.frequency.value=800;wG=AC.createGain();wG.gain.value=.1;src.connect(wf);wf.connect(wG);wG.connect(master);src.start();}catch(e){AC=null;}}
+function toggleMute(){muted=!muted;if(master)master.gain.value=muted?0:.35;toast(muted?'静音':'声音开','');}
+const GEARS=[0,11,20,29,38,60];
+function audioUpdate(T){if(!AC)return;const sp=Math.abs(car.fwd);let g=1;while(g<GEARS.length-1&&sp>GEARS[g])g++;const fr=(sp-GEARS[g-1])/(GEARS[g]-GEARS[g-1]);
+  const f=42+fr*85+g*7,t=AC.currentTime;eA.frequency.setTargetAtTime(f,t,.05);eB.frequency.setTargetAtTime(f*.5,t,.05);
+  eG.gain.setTargetAtTime(mode==='drive'?.04+car.thr*.1+sp*.0015:0,t,.1);wG.gain.setTargetAtTime(.07+.05*Math.sin(T*.5)+.03*Math.sin(T*1.3),t,.2);}
+
+// ---------- 船：轮渡往返鼓浪屿，海上几条帆船 ----------
+const boats=[];
+function makeBoat(ferry){const g=new THREE.Group();const hull=new THREE.Mesh(new THREE.BoxGeometry(ferry?7:2.4,ferry?2:.8,ferry?26:7),new THREE.MeshStandardMaterial({color:ferry?'#f2f2f2':'#ffffff'}));hull.position.y=ferry?1:.4;g.add(hull);
+  if(ferry){const top=new THREE.Mesh(new THREE.BoxGeometry(6,2.6,15),houseMat);top.position.y=3.3;g.add(top);const st=new THREE.Mesh(new THREE.BoxGeometry(6.2,.6,26.2),new THREE.MeshStandardMaterial({color:'#1f6fb2'}));st.position.y=.5;g.add(st);}
+  else{const sh=new THREE.Shape([new THREE.Vector2(0,0),new THREE.Vector2(0,8),new THREE.Vector2(3.2,0)]);const s=new THREE.Mesh(new THREE.ShapeGeometry(sh),new THREE.MeshStandardMaterial({color:'#fffaf0',side:THREE.DoubleSide}));s.rotation.y=Math.PI/2;s.position.set(0,1,1);g.add(s);}
+  g.traverse(o=>o.castShadow=true);scene.add(g);return g;}
+for(let k=0;k<2;k++)boats.push({type:'ferry',ph:k*Math.PI,m:makeBoat(true)});
+for(let k=0;k<40&&boats.length<12;k++){const x=rr(-2600,1500),z=rr(300,2400);if(inLand(x,z)||groundH(x,z)>-3)continue;boats.push({type:'sail',x,z,v:rr(1,3),h:rr(0,6.3),m:makeBoat(false)});}   // 帆船只放在海里
+function boatsUpdate(T,dt){for(const b of boats){if(b.type==='ferry'){const u=(1-Math.cos(T*.035+b.ph))/2;const p=PIER.clone().lerp(ISL,u);b.m.position.set(p.x+Math.sin(b.ph)*25,Math.sin(T*1.3+b.ph)*.15,p.z);b.m.rotation.y=Math.atan2(ISL.x-PIER.x,ISL.z-PIER.z);}
+  else{b.x+=Math.sin(b.h)*b.v*dt;b.z+=Math.cos(b.h)*b.v*dt;b.m.position.set(b.x,Math.sin(T+b.x)*.2,b.z);b.m.rotation.set(Math.sin(T*.8+b.z)*.05,b.h,Math.sin(T*.6+b.x)*.08);}}}
+
+// ---------- 主循环 ----------
+let last=performance.now(),T=0,ledHue=0;
+function loop(now){requestAnimationFrame(loop);frame(now);}
+function frame(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;T+=dt;
+  stepTOD(dt);
+  if(mode==='drive'){driveUpdate(dt);chaseCam(dt);zoneCheck(car.i);}
+  else if(mode==='fly'){controls.update();focus.copy(controls.target);zoneCheck(nearest(controls.target.x,controls.target.z,-1));}
+  else if(mode==='walk'){walkUpdate(dt);}
+  else{tourUpdate(dt);zoneCheck(clamp(Math.round(tourS/ds),0,N));}
+  if(mode!=='drive'){carMesh.position.set(car.x,car.y,car.z);carMesh.rotation.y=car.h;}
+  trafficUpdate(dt);boatsUpdate(T,dt);raceUpdate(dt);pedsUpdate(dt);MALL.escTick(T);
+  ledHue=(ledHue+dt*.04)%1;ledMat.emissive.setHSL(ledHue,.75,.55);
+  sky.position.copy(camera.position);stars.position.copy(camera.position);seaMat.uniforms.uT.value=T;
+  rainMat.uniforms.uT.value=T;rainMat.uniforms.uCam.value.copy(camera.position);finalPass.uniforms.uT.value=T;
+  applyTOD(focus);updateEnv(dt);audioUpdate(T);
+  $('sv').textContent=Math.round(Math.abs(car.fwd)*3.6);drawMini();
+  if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').style.opacity=0;}
+  composer.render();}
+setMode('tour');requestAnimationFrame(loop);
+const go=$('go');go.disabled=false;go.textContent='开始';
+go.onclick=()=>{started=true;initAudio();$('title').style.opacity=0;setTimeout(()=>$('title').style.display='none',800);$('hud').classList.add('on');resetCar(40);setMode('drive');lastZone='';};
+window.__xm={R,car,setMode,raceStart,SHOPS,PEDS,W,MALL,get mode(){return mode;},
+  walkTo(k){setMode('walk');walkTo(k);walkUpdate(0);},WSPOT:null,
+  walkAt(lx,lz,y,yawDeg,pitch=0){setMode('walk');const[x,z]=MALL.toW(lx,lz);W.x=x;W.z=z;W.y=MALL.Y0+y;W.yaw=MALL.TH+Math.PI+yawDeg*Math.PI/180;W.pitch=pitch;walkUpdate(0);},
+  view(x,y,z,tx,ty,tz){setMode('fly');camera.position.set(x,y,z);controls.target.set(tx,ty,tz);controls.update();},
+  tod(k){todI=TOD.indexOf(k);for(const q in PRE[k])cur[q]=toVal(PRE[k][q]);},
+  step(n=1){for(let k=0;k<n;k++)frame(last+33);},dbg:{sky,camera,skyMat,ssr,renderPass,scene,renderer}};   // 调试用：页面在后台时手动推几帧
+</script>
+</body>
+</html>

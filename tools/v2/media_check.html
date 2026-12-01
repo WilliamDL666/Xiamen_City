@@ -1,0 +1,36 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>影音检查</title>
+<!-- 玩法设计：检查 assets/media 里的影片（均匀抽 16 帧拼成缩略图墙）和伴奏（时长、能否解码）。只在本地开发时用。
+     用法：/tools/v2/media_check.html?f=wingit-480.mp4   或   ?audio=1 列出全部伴奏 -->
+<style>body{margin:0;background:#1b1c22;color:#eee;font:13px "Microsoft YaHei",sans-serif}h1{font-size:16px;margin:8px 12px}#g{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:0 8px}#g div{position:relative}#g canvas{width:100%;display:block}#g span{position:absolute;left:4px;top:2px;background:rgba(0,0,0,.6);padding:0 4px;border-radius:3px}#a{padding:8px 12px;line-height:1.9}</style>
+<h1 id="h">加载中…</h1><div id="g"></div><div id="a"></div>
+<script>
+const q = new URLSearchParams(location.search), f = q.get('f'), N = +(q.get('n') || 16);
+const fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+async function film() {
+  const v = document.createElement('video'); v.src = '../../assets/media/' + f; v.muted = true; v.preload = 'auto'; v.playsInline = true;
+  Object.assign(v.style, {position: 'fixed', right: '0', bottom: '0', width: '160px', opacity: '.01'}); document.body.appendChild(v);   // 挂进页面，浏览器才会解码画面
+  await new Promise((ok, no) => {v.onloadeddata = ok; v.onerror = () => no(new Error('解码失败'));});
+  const frame = () => new Promise(ok => {if (v.requestVideoFrameCallback) {v.requestVideoFrameCallback(() => ok()); setTimeout(ok, 1500);} else setTimeout(ok, 300);});
+  document.getElementById('h').textContent = `${f} · ${v.videoWidth}×${v.videoHeight} · 时长 ${fmt(v.duration)}（${v.duration.toFixed(1)} 秒）`;
+  // 本地 python http.server 不支持 Range，mp4 没法跳转：静音倍速（默认 8 倍）从头播一遍，到时间点就截一帧
+  const marks = Array.from({length: N}, (_, i) => (i + .5) * v.duration / N); let k = 0;
+  v.playbackRate = +(q.get('rate') || 8); await v.play();
+  await new Promise(done => {const tick = () => {
+    while (k < N && v.currentTime >= marks[k]) {const c = document.createElement('canvas'); c.width = 320; c.height = Math.round(320 * v.videoHeight / v.videoWidth); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+      const d = document.createElement('div'); d.appendChild(c); const s = document.createElement('span'); s.textContent = fmt(v.currentTime); d.appendChild(s); document.getElementById('g').appendChild(d); k++;}
+    if (k >= N || v.ended) done(); else setTimeout(tick, 40);}; tick();});   // 用定时器：后台标签页里 requestAnimationFrame 会被限速
+  v.pause();
+  window.__done = {w: v.videoWidth, h: v.videoHeight, dur: v.duration};
+}
+async function audio() {
+  const L = ['km-carefree.mp3', 'km-life-of-riley.mp3', 'km-island-meet-and-greet.mp3', 'km-beachfront-celebration.mp3', 'km-there-is-romance.mp3', 'km-shenyang.mp3'];
+  document.getElementById('h').textContent = '伴奏检查'; const out = [];
+  for (const n of L) {const a = new Audio('../../assets/media/' + n); a.preload = 'metadata';
+    try {await new Promise((ok, no) => {a.onloadedmetadata = ok; a.onerror = () => no(1);}); out.push({n, dur: +a.duration.toFixed(1)}); document.getElementById('a').innerHTML += `${n} · ${fmt(a.duration)}<br>`;}
+    catch (e) {out.push({n, err: true}); document.getElementById('a').innerHTML += `${n} · 解码失败<br>`;}}
+  window.__done = out;
+}
+(q.get('audio') ? audio() : film()).catch(e => {document.getElementById('h').textContent = '出错：' + e.message; window.__done = {err: e.message};});
+</script>

@@ -1,0 +1,65 @@
+// ---------- 画风试验：整个画面最后过一道后处理 ----------
+// pixel：先按 270 行的低分辨率画，再放大成方块像素；颜色压成少量色阶 + 4×4 抖动；物体轮廓描一圈深色像素边
+// toon ：全分辨率；明暗压成几档（像赛璐璐/绘本），按深度找轮廓描深棕色线
+// hd（默认）：环境光遮蔽（墙角、家具底下、人脚下压暗）+ 对比、饱和度提一点 + 暗角
+// 用法：网址加 ?style=pixel / toon / none；测试时 __v2.style('pixel' | 'toon' | 'none')
+export function makeStyle(THREE, renderer, scene, camera) {
+  let mode = 'none', rt = null;
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {tCol: {value: null}, tDep: {value: null}, res: {value: new THREE.Vector2(1, 1)}, near: {value: .1}, far: {value: 1000}, md: {value: 1}, fy: {value: 1}},
+    vertexShader: 'varying vec2 vUv; void main(){vUv=uv; gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader: `uniform sampler2D tCol,tDep; uniform vec2 res; uniform float near,far,md,fy; varying vec2 vUv;
+      float lin(float d){return near*far/(far-d*(far-near));}
+      float b2(vec2 a){a=floor(a);return fract(dot(a,vec2(.5,a.y*.75)));}
+      float b4(vec2 a){return b2(.5*a)*.25+b2(a);}
+      void main(){
+        vec2 uv=vUv; if(md<1.5) uv=(floor(vUv*res)+.5)/res;
+        vec2 px=1./res; vec3 c=texture2D(tCol,uv).rgb; float z=lin(texture2D(tDep,uv).r);
+        float zn=max(max(lin(texture2D(tDep,uv-vec2(px.x,0.)).r),lin(texture2D(tDep,uv+vec2(px.x,0.)).r)),max(lin(texture2D(tDep,uv-vec2(0.,px.y)).r),lin(texture2D(tDep,uv+vec2(0.,px.y)).r)));
+        float edge=smoothstep(.035,.09,(zn-z)/z)*step(z,far*.6)*step(md,2.5);
+        if(md>2.5){                                                          // 精修：深度做的环境光遮蔽（墙角、家具底下、人脚下压暗一点）
+          float occ=0.; float rad=clamp(.6*res.y/(2.*z*fy),2.,60.);
+          for(int i=0;i<16;i++){float a=float(i)*2.39996+b4(gl_FragCoord.xy)*6.283; float r=rad*(float(i)+.5)/16.; vec2 o=vec2(cos(a),sin(a))*r*px;
+            float zs=lin(texture2D(tDep,uv+o).r); float dz=z-zs; occ+=clamp(dz/(.25+z*.02),0.,1.)*(1.-smoothstep(.12,.5,dz));}   // 只算贴近的接触阴影：落差超过半米（橱窗图在玻璃框后 0.45 米、门洞、栏杆后面）不算，不然抖动采样在大片平面上起细网纹
+          c*=1.-clamp(occ/16.*1.25,0.,.6);
+        }
+        gl_FragColor=vec4(c,1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        vec3 d=gl_FragColor.rgb; float l=dot(d,vec3(.299,.587,.114));
+        if(md<1.5){
+          d=mix(vec3(l),d,1.18);                                             // 颜色稍微艳一点
+          float lv=7.; d=floor(d*lv+b4(floor(vUv*res))*.9)/lv;                // 色阶 + 抖动
+          d=mix(d,d*.32,edge);                                               // 轮廓
+        } else if(md>2.5){
+          d=mix(vec3(l),d,1.12); d=(d-.5)*1.08+.5; d=pow(max(d,0.),vec3(1.06));   // 对比、饱和度提一点
+          vec2 q2=vUv-.5; d*=1.-dot(q2,q2)*.35;                                  // 暗角
+        } else {
+          float q=floor(l*4.+.5)/4.; d*=mix(1.,(q+.06)/max(l,.02),.65);        // 明暗压成几档
+          d=mix(d,vec3(.17,.12,.1),edge*.85);                                // 深棕描边
+        }
+        gl_FragColor.rgb=clamp(d,0.,1.);
+      }`,
+    depthTest: false, depthWrite: false,
+  });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); quad.frustumCulled = false;
+  const pScene = new THREE.Scene(); pScene.add(quad); const pCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  function size() {
+    if (mode === 'none') return; const v = new THREE.Vector2(); renderer.getDrawingBufferSize(v);
+    const w = mode === 'pixel' ? Math.round(v.x * 270 / v.y) : v.x, h = mode === 'pixel' ? 270 : v.y;
+    if (rt && rt.width === w && rt.height === h) return; if (rt) rt.dispose();
+    const f = mode === 'pixel' ? THREE.NearestFilter : THREE.LinearFilter;
+    rt = new THREE.WebGLRenderTarget(w, h, {type: THREE.HalfFloatType, minFilter: f, magFilter: f, samples: mode === 'pixel' ? 0 : 4});
+    rt.depthTexture = new THREE.DepthTexture(w, h); rt.depthTexture.type = THREE.UnsignedIntType;
+    mat.uniforms.tCol.value = rt.texture; mat.uniforms.tDep.value = rt.depthTexture; mat.uniforms.res.value.set(w, h);
+  }
+  function set(m) {mode = m || 'none'; mat.uniforms.md.value = mode === 'pixel' ? 1 : mode === 'toon' ? 2 : 3; size(); return mode;}
+  function render() {
+    if (mode === 'none') return false; size();
+    mat.uniforms.near.value = camera.near; mat.uniforms.far.value = camera.far; mat.uniforms.fy.value = Math.tan(camera.fov * Math.PI / 360);
+    renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.render(pScene, pCam); return true;
+  }
+  addEventListener('resize', size);
+  const q = /[?&]style=(pixel|toon|hd|none)/.exec(location.search); set(q ? q[1] : 'hd');   // 默认：环境光遮蔽 + 调色（玩具风精修）
+  return {set, render, get mode() {return mode;}};
+}

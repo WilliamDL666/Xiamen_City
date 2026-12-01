@@ -1,0 +1,1175 @@
+// 城市：按 256 米一块读数据，造地形（路面/人行道/绿地画进地块贴图）、楼（自动立面）、标线、斑马线、树、路灯
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {makeResBld} from './resbld.js?v=537';
+
+export async function makeCity(ctx) {
+  const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL, TL, MAXANI} = ctx;
+  // 地形挖洞（地编 地铁）：地铁出入口楼梯口这些旋转矩形里，地形片元直接丢掉，露出下面的楼梯；metro.js 往里填（中心 x,z + 朝向 sin,cos；半宽、半长）
+  const TH = ctx.terrainHoles = {A: {value: Array.from({length: 32}, () => new THREE.Vector4())}, B: {value: Array.from({length: 32}, () => new THREE.Vector4())}, n: {value: 0}};
+  const CH = W.chunk;
+  const V3 = THREE.Vector3;
+
+  // ================= 立面贴图：颜色图（墙按楼着色）+ 遮罩图（R 墙会被染色 / G 玻璃 / B 夜里能亮的窗） =================
+  // 每张贴图 = bays 个开间 × floors 层；楼的 UV 以米为单位，除以 (tw, th) 就对上开间和层
+  // 每种楼型 4 套设计（别墅 3、厦大 2、寺庙 1），按楼随机分
+  const CFG = {low: [4, 4, 3.3, 3.0], old: [4, 4, 3.6, 3.2], mid: [4, 4, 3.4, 3.0], res: [4, 4, 3.3, 3.0], office: [8, 4, 1.5, 3.8], villa: [3, 2, 3.6, 3.8], xmu: [3, 2, 3.8, 4.0], temple: [3, 1, 4, 5], mn: [3, 3, 3.2, 3.2]};
+  const NV = {low: 4, old: 4, mid: 4, res: 4, office: 4, villa: 6, xmu: 2, temple: 1, mn: 2};   // 鼓浪屿：0-2 红砖/白券廊洋楼，3-5 照龙头路实景（粉米灰泥、花岗岩砌块、底层小店）
+  // 竖直渐变：逐行填纯色（Chrome 画布渐变带抖动噪点，放大后像雪花）
+  const hex = c => {const n = parseInt(c.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255];};
+  function vgrad(g, x, y, w, h, stops) {
+    const S = stops.map(([t, c]) => [t, hex(c)]);
+    for (let r = 0; r < h; r += 1) {
+      const t = r / Math.max(1, h); let i = 0; while (i < S.length - 2 && t > S[i + 1][0]) i++;
+      const [t0, a] = S[i], [t1, b] = S[i + 1], f = Math.min(1, Math.max(0, (t - t0) / (t1 - t0 || 1)));
+      g.fillStyle = `rgb(${a[0] + (b[0] - a[0]) * f | 0},${a[1] + (b[1] - a[1]) * f | 0},${a[2] + (b[2] - a[2]) * f | 0})`; g.fillRect(x, y + r, w, 1.6);
+    }
+  }
+  const TOYF = true;   // 玩具风立面：干净、没有污渍和防盗网
+  function facade(kind, v) {
+    const S = 1024, k = S / 512;
+    const [c, g] = cv(S, S), [m, gm] = cv(S, S);
+    const [bays, floors, bw, fh] = CFG[kind], cw = S / bays, rh = S / floors;
+    const MK = {w: '#ff0000', a: '#000000', g: '#00ffff', n: '#00ff00', d: '#000000'};
+    const R = (x, y, w, h, col, l = 'a') => {if (col.stops) vgrad(g, x, y, w, h, col.stops); else {g.fillStyle = col; g.fillRect(x, y, w, h);} gm.fillStyle = MK[l]; gm.fillRect(x, y, w, h);};
+    const tone = (x, y, w, h, col) => {if (TOYF && /rgba\((0,0,0|40,35,30|55,48,40|60,20,10|90,30,20)/.test(col.replace(/ /g, ''))) col = col.replace(/,([\d.]+)\)$/, (m, a) => ',' + (parseFloat(a) * .35).toFixed(3) + ')'); g.fillStyle = col; g.fillRect(x, y, w, h);};   // 玩具风：阴影、污渍、雨痕淡到三分之一          // 只改颜色：墙上的阴影、污渍（仍然被染色）
+    const glassG = () => TOYF ? ({stops: [[0, '#d2ecfc'], [.5, '#a2d2f2'], [1, '#7cb6e2']]}) : ({stops: [[0, '#aec3cf'], [.35, pick(['#4a5862', '#3c4952', '#56646d', '#4b443b', '#5d6a70', '#40505a'])], [1, '#20272c']]});
+    // 一扇窗：墙上的凹进阴影、窗框、玻璃、竖梃、窗台、窗台下雨痕
+    // 玩具风窗户：圆角白框、浅天蓝玻璃（上浅下深一点）、一道斜白高光，没有防盗网和雨痕
+    const rr_ = (x, y, w, h, r, col, l) => {for (const [cc, fill] of [[g, col], [gm, MK[l]]]) {cc.fillStyle = fill; cc.beginPath(); cc.roundRect(x, y, w, h, r); cc.fill();}};
+    const winToy = (x, y, w, h, o = {}) => {
+      const f = Math.max(5, (o.f ?? 3) * 1.6) * k, rad = Math.min(w, h) * .18;
+      rr_(x - f, y - f, w + 2 * f, h + 2 * f, rad + f, '#ffffff', 'd');
+      const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#bfe3fb'); gr.addColorStop(1, '#7fb9e6');
+      for (const [cc, fill, lay] of [[g, gr, 0], [gm, MK[o.lit === false ? 'n' : 'g'], 1]]) {cc.fillStyle = fill; cc.beginPath(); cc.roundRect(x, y, w, h, rad); cc.fill();}
+      g.save(); g.beginPath(); g.roundRect(x, y, w, h, rad); g.clip(); g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.moveTo(x + w * .15, y + h); g.lineTo(x + w * .45, y); g.lineTo(x + w * .62, y); g.lineTo(x + w * .32, y + h); g.fill(); g.restore();
+      const nm = o.mul ?? (w > 70 * k ? 2 : 1); g.fillStyle = '#ffffff'; for (let i = 1; i <= nm; i++) g.fillRect(x + w * i / (nm + 1) - 2 * k, y, 4 * k, h);
+      if (o.shutter) {const sc = o.shutter, sw = w * .42; for (const sx of [x - f - sw - 2 * k, x + w + f + 2 * k]) rr_(sx, y - f, sw, h + 2 * f, 4 * k, sc, 'a');}
+    };
+    const win = (x, y, w, h, o = {}) => {
+      if (TOYF) return winToy(x, y, w, h, o);
+      const f = (o.f ?? 3) * k, fc = o.frame || '#c9cdd0';
+      tone(x - f - 3 * k, y - f - 3 * k, w + 2 * f + 6 * k, h + 2 * f + 6 * k, 'rgba(0,0,0,.08)');
+      R(x - f, y - f, w + 2 * f, h + 2 * f, fc, 'd');
+      R(x, y, w, h, glassG(y, h), o.lit === false ? 'n' : 'g');
+      g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(x, y, w, 4 * k); g.fillRect(x, y, 3 * k, h);
+      g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x + w * .1, y + 6 * k, w * .25, h * .5);
+      g.fillStyle = fc; const nm = o.mul ?? (w > 70 * k ? 2 : 1); for (let i = 1; i <= nm; i++) g.fillRect(x + w * i / (nm + 1) - 1.5 * k, y, 3 * k, h);
+      if (o.tr) g.fillRect(x, y + h * .28, w, 3 * k);
+      if (o.sill !== false) {R(x - f - 3 * k, y + h + f, w + 2 * f + 6 * k, 4 * k, o.sillc || '#e6e4de', 'd'); tone(x - f - 3 * k, y + h + f + 4 * k, w + 2 * f + 6 * k, 5 * k, 'rgba(0,0,0,.12)');
+        for (let s = 0; s < 3; s++) tone(x + rr(0, w), y + h + f + 9 * k, rr(2, 5) * k, rr(15, 60) * k, 'rgba(40,35,30,.06)');}
+      if (o.grille && !TOYF) {   // 防盗网（玩具风不画）
+        g.strokeStyle = 'rgba(60,62,64,.9)'; g.lineWidth = 2 * k; gm.strokeStyle = '#000'; gm.lineWidth = 2 * k;
+        const px = x - 8 * k, pw = w + 16 * k, py = y - 6 * k, ph = h + 14 * k;
+        for (let xx = px; xx <= px + pw + .1; xx += 8 * k) {for (const cc of [g, gm]) {cc.beginPath(); cc.moveTo(xx, py); cc.lineTo(xx, py + ph); cc.stroke();}}
+        for (const cc of [g, gm]) {cc.strokeRect(px, py, pw, ph); cc.beginPath(); cc.moveTo(px, py + ph * .5); cc.lineTo(px + pw, py + ph * .5); cc.stroke();}
+        R(px, py + ph - 5 * k, pw, 5 * k, '#4a4c4e', 'd');
+      }
+      if (o.shutter) {const sc = o.shutter, sw = w * .45;
+        for (const sx of [x - f - sw - 2 * k, x + w + f + 2 * k]) {R(sx, y - f, sw, h + 2 * f, sc, 'a'); g.fillStyle = 'rgba(0,0,0,.22)'; for (let yy = y; yy < y + h; yy += 5 * k) g.fillRect(sx, yy, sw, 1.5 * k);}}
+    };
+    const arch = (x, y, w, h, o = {}) => {   // 拱窗：白色窗套 + 半圆顶 + 拱心石
+      const r = w / 2, f = 7 * k, sc = o.surround || '#efeae0';
+      g.fillStyle = sc; gm.fillStyle = '#000';
+      for (const cc of [g, gm]) {cc.beginPath(); cc.rect(x - f, y + r, w + 2 * f, h - r + f); cc.arc(x + r, y + r, r + f, Math.PI, 0); cc.fill();}
+      gm.fillStyle = '#00ffff';
+      for (const cc of [g, gm]) {cc.save(); cc.beginPath(); cc.rect(x, y + r, w, h - r); cc.arc(x + r, y + r, r, Math.PI, 0); cc.clip(); if (cc === g) vgrad(g, x - 1, y - 1, w + 2, h + 2, glassG().stops); else cc.fillRect(x - 1, y - 1, w + 2, h + 2); cc.restore();}
+      g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(x, y + r, 3 * k, h - r);
+      g.fillStyle = sc; g.fillRect(x + r - 2 * k, y + 4 * k, 4 * k, h - 4 * k); g.fillRect(x, y + r, w, 3 * k);
+      R(x + r - 6 * k, y - f - 4 * k, 12 * k, 14 * k, o.key || '#e2dccf', 'd');
+      R(x - f - 4 * k, y + h + f, w + 2 * f + 8 * k, 5 * k, sc, 'd');
+      if (o.shutter) {const sw = w * .45; for (const sx of [x - f - sw - 2 * k, x + w + f + 2 * k]) {R(sx, y + r, sw, h - r, o.shutter, 'a'); g.fillStyle = 'rgba(0,0,0,.25)'; for (let yy = y + r; yy < y + h; yy += 5 * k) g.fillRect(sx, yy, sw, 1.5 * k);}}
+    };
+    const ac = (x, y, w = cw * .17) => {R(x, y, w, w * .7, '#e4e5e2', 'd'); g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.arc(x + w * .35, y + w * .35, w * .24, 0, 7); g.fill(); g.fillStyle = 'rgba(0,0,0,.15)'; g.fillRect(x, y + w * .7, w, 3 * k); R(x - 2 * k, y + w * .7, w + 4 * k, 2 * k, '#888', 'd');};
+    const rail = (x, y, w, h, col = TOYF ? '#ffffff' : 'rgba(60,62,64,.9)') => {g.fillStyle = col; gm.fillStyle = '#000'; for (const cc of [g, gm]) {cc.fillRect(x, y, w, 3 * k); cc.fillRect(x, y + h - 2 * k, w, 2 * k); for (let xx = x; xx <= x + w; xx += 7 * k) cc.fillRect(xx, y, 1.6 * k, h);}};
+    const tiles = (step, a) => {g.fillStyle = `rgba(0,0,0,${a})`; for (let y = 0; y < S; y += step * k) g.fillRect(0, y, S, 1); for (let x = 0; x < S; x += step * k) g.fillRect(x, 0, 1, S);};
+    const stains = n => {if (TOYF) return;for (let q = 0; q < n; q++) {g.fillStyle = `rgba(${rnd() < .6 ? '55,48,40' : '255,255,255'},${rr(.02, .07)})`; g.beginPath(); g.ellipse(rr(0, S), rr(0, S), rr(10, 70) * k, rr(6, 45) * k, 0, 0, 7); g.fill();}};
+    const floorLine = (y, col = 'rgba(0,0,0,.07)', h = 3) => tone(0, y, S, h * k, col);
+    R(0, 0, S, S, '#ffffff', 'w');
+    const F = (fn) => {for (let f = 0; f < floors; f++) for (let b = 0; b < bays; b++) fn(b * cw, S - (f + 1) * rh, b, f);};
+    const accent = pick(['#3f6f8f', '#2f6b5a', '#8a3b2e', '#b07a3a', '#5a6f86', '#7b8c4e', '#a24a3a', '#356c8c']);
+    const D = kind + v;
+    if (kind === 'low') {
+      if (v === 3) tiles(5, .07); else tiles(v === 1 ? 8 : 12, .05);
+      stains(40);
+      F((x, y, b, f) => {
+        if (D === 'low0') {const ww = cw * .46, wh = rh * .5, wx = x + (cw - ww) / 2, wy = y + rh * .2; win(wx, wy, ww, wh, {grille: rnd() < .6}); if (rnd() < .45) ac(rnd() < .5 ? wx - cw * .2 : wx + ww + 6 * k, wy + wh + 10 * k);}
+        else if (D === 'low1') {const ww = cw * .3, wh = rh * .46, wy = y + rh * .2; win(x + cw * .12, wy, ww, wh, {mul: 1, grille: rnd() < .4}); win(x + cw * .58, wy, ww, wh, {mul: 1, grille: rnd() < .4}); R(x, y + rh * .74, cw, rh * .07, accent, 'a'); g.fillStyle = 'rgba(255,255,255,.18)'; for (let xx = x; xx < x + cw; xx += 6 * k) g.fillRect(xx, y + rh * .74, 1, rh * .07); if (rnd() < .35) ac(x + cw * .44, y + rh * .83);}
+        else if (D === 'low2') {const ww = cw * .36, wh = rh * .42, wx = x + cw * .1, wy = y + rh * .22; win(wx, wy, ww, wh, {grille: rnd() < .5});
+          if ((b + f) % 2 === 0) {R(x + cw * .54, y + rh * .1, cw * .4, rh * .78, '#2f2d2a', 'n'); g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(x + cw * .56, y + rh * .14, cw * .1, rh * .4); rail(x + cw * .54, y + rh * .58, cw * .4, rh * .3);} else win(x + cw * .58, wy, cw * .3, wh, {});}
+        else {const ww = cw * .5, wh = rh * .48, wx = x + (cw - ww) / 2, wy = y + rh * .2; win(wx, wy, ww, wh, {frame: pick(['#2f7f86', '#3a8f6e', '#c9cdd0', '#8a6b4a']), tr: true, grille: rnd() < .35}); if (rnd() < .4) ac(wx + ww + 6 * k, wy + wh * .6);}
+        floorLine(y + rh - 3 * k);
+      });
+    } else if (kind === 'mid') {
+      tiles(v === 2 ? 6 : 10, .05);
+      stains(20);
+      F((x, y, b, f) => {
+        if (D === 'mid0') {const ww = cw * .55, wh = rh * .5, wx = x + (cw - ww) / 2, wy = y + rh * .18; win(wx, wy, ww, wh, {});
+          if ((b + f) % 2 === 0) {R(x + 6 * k, y + rh * .7, cw - 12 * k, rh * .3 - 2 * k, '#e6e0d4', 'd'); tone(x + 6 * k, y + rh * .7, cw - 12 * k, 4 * k, 'rgba(0,0,0,.15)');} else if (rnd() < .5) ac(wx + ww + 5 * k, wy + wh * .55);}
+        else if (D === 'mid1') {R(x, y + rh * .2, cw, rh * .45, glassG(y + rh * .2, rh * .45), 'g'); g.fillStyle = '#d0d4d6'; for (let q = 0; q <= 3; q++) g.fillRect(x + q * cw / 3 - 2 * k, y + rh * .2, 4 * k, rh * .45); R(x, y + rh * .65, cw, rh * .2, accent, 'a'); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(x, y + rh * .65, cw, 4 * k);}
+        else if (D === 'mid2') {const ww = cw * .62, wh = rh * .55, wx = x + (cw - ww) / 2, wy = y + rh * .14;   // 凸窗：两侧暗、顶板亮
+          tone(wx - 12 * k, wy - 10 * k, ww + 24 * k, wh + 24 * k, 'rgba(0,0,0,.12)'); win(wx, wy, ww, wh, {f: 5, mul: 2}); R(wx - 14 * k, wy - 14 * k, ww + 28 * k, 6 * k, '#f2f0ea', 'd'); R(wx - 14 * k, wy + wh + 6 * k, ww + 28 * k, 8 * k, '#f2f0ea', 'd');
+          if (rnd() < .5) {R(x + cw * .02, wy + wh * .45, cw * .14, rh * .32, '#cfd2d2', 'd'); g.fillStyle = 'rgba(0,0,0,.3)'; for (let yy = wy + wh * .45; yy < wy + wh * .45 + rh * .32; yy += 4 * k) g.fillRect(x + cw * .02, yy, cw * .14, 1.5 * k);}}
+        else {if (b === 1) {win(x + cw * .35, y + rh * .55, cw * .3, rh * .25, {mul: 0, lit: false});} else {const ww = cw * .55, wh = rh * .5, wx = x + (cw - ww) / 2, wy = y + rh * .18; win(wx, wy, ww, wh, {}); if (f % 2) {rail(x + 6 * k, y + rh * .72, cw - 12 * k, rh * .24, 'rgba(225,228,230,.95)');}}}
+        floorLine(y + rh - 3 * k);
+      });
+    } else if (kind === 'res') {
+      tiles(8, .045);
+      F((x, y, b, f) => {
+        if (D === 'res0') {const ww = cw * .62, wh = rh * .5, wx = x + (cw - ww) / 2, wy = y + rh * .2; win(wx, wy, ww, wh, {});
+          if ((b + f) % 2 === 0) {R(x + 6 * k, y + rh * .7, cw - 12 * k, rh * .3 - 2 * k, '#e9ecee', 'd'); g.fillStyle = 'rgba(140,170,190,.6)'; g.fillRect(x + 10 * k, y + rh * .72, cw - 20 * k, rh * .24);} else if (rnd() < .3) ac(wx - cw * .19, wy + wh * .6);}
+        else if (D === 'res1') {if (f % 2 === 0) R(x, y + rh * .72, cw, rh * .28, '#f4f4f1', 'a'); win(x + cw * .08, y + rh * .2, cw * .84, rh * .46, {mul: 3, sill: false});}
+        else if (D === 'res2') {const ww = cw * .5, wh = rh * .58, wx = x + cw * .1, wy = y + rh * .12; tone(wx - 10 * k, wy - 8 * k, ww + 20 * k, wh + 20 * k, 'rgba(0,0,0,.1)'); win(wx, wy, ww, wh, {f: 5});
+          R(x + cw * .68, y + rh * .3, cw * .26, rh * .45, '#d9dcdc', 'd'); g.fillStyle = 'rgba(0,0,0,.28)'; for (let yy = y + rh * .3; yy < y + rh * .75; yy += 4 * k) g.fillRect(x + cw * .68, yy, cw * .26, 1.5 * k);}
+        else {if (b === 0) {R(x, y, cw * .4, rh, accent, 'a'); g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(x, y + rh - 4 * k, cw * .4, 4 * k); win(x + cw * .5, y + rh * .2, cw * .42, rh * .5, {});} else {const ww = cw * .6, wh = rh * .5; win(x + (cw - ww) / 2, y + rh * .2, ww, wh, {}); if (f % 2) R(x + 6 * k, y + rh * .74, cw - 12 * k, rh * .24, '#eef0f1', 'd');}}
+        floorLine(y + rh - 3 * k, 'rgba(0,0,0,.06)');
+      });
+    } else if (kind === 'office') {
+      F((x, y, b, f) => {
+        const tint = TOYF ? pick(['#8cc8ee', '#7dbfe8', '#9ad0f0', '#86c4e6']) : pick(['#5d7d92', '#56778c', '#6a8799', '#4f6e82', '#5e7480']);
+        const gl = () => TOYF ? ({stops: [[0, '#d6eefc'], [.6, tint], [1, '#6aa8d8']]}) : ({stops: [[0, '#9fbcd0'], [.6, tint], [1, '#3b5466']]});
+        if (D === 'office0') {R(x + 2 * k, y + 2 * k, cw - 4 * k, rh * .74, gl(y, rh * .74), 'g'); R(x, y + rh * .76, cw, rh * .24, '#2e3a44', 'd'); tone(x, y, 3 * k, rh, 'rgba(230,238,244,.9)'); tone(x, y + rh * .76, cw, 3 * k, 'rgba(230,238,244,.9)');}
+        else if (D === 'office1') {R(x, y, cw, rh, gl(y, rh), 'g'); R(x, y + rh * .8, cw, rh * .2, '#33414c', 'd'); R(x + cw * .42, y, cw * .16, rh, '#e9edf0', 'd'); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x + cw * .58, y, cw * .1, rh);}
+        else if (D === 'office2') {if (b % 2 === 0) {const ww = cw * 1.5, wx = x + cw * .25; win(wx, y + rh * .2, ww, rh * .52, {frame: '#2b2f33', f: 4, mul: 2});} tone(x, y + rh - 4 * k, cw, 4 * k, 'rgba(0,0,0,.08)');}
+        else {R(x, y + rh * .1, cw, rh * .55, gl(y + rh * .1, rh * .55), 'g'); R(x, y + rh * .65, cw, rh * .35, '#e8ebed', 'd'); tone(x, y + rh * .1, 2 * k, rh * .55, 'rgba(220,226,230,.9)');}
+      });
+    } else if (kind === 'old') {
+      stains(140); g.fillStyle = 'rgba(40,35,30,.08)'; for (let q = 0; q < 40; q++) g.fillRect(rr(0, S), rr(0, S), rr(1, 3) * k, rr(20, 90) * k);
+      F((x, y, b, f) => {
+        const ww = cw * .42, wh = rh * .52, wx = x + (cw - ww) / 2, wy = y + rh * .18;
+        if (D === 'old0') win(wx, wy, ww, wh, {frame: '#d9d2c4', shutter: pick(['#3e6b4f', '#5a7a8c', '#7a4a32', '#8f8a5a']), tr: true});
+        else if (D === 'old1') arch(wx, wy - rh * .04, ww, wh + rh * .06, {surround: '#ece4d4'});
+        else if (D === 'old2') {win(wx, wy, ww, wh * 1.18, {frame: '#d9d2c4', tr: true, sill: false}); if (f > 0) {R(x + cw * .12, y + rh * .7, cw * .76, 6 * k, '#e2dacb', 'd'); rail(x + cw * .14, y + rh * .58, cw * .72, rh * .12, 'rgba(45,45,45,.92)');}}
+        else win(wx, wy, ww, wh, {frame: '#bfb8aa', grille: true});
+        tone(0, y + rh - 6 * k, S, 6 * k, 'rgba(255,255,255,.35)'); tone(0, y + rh, S, 3 * k, 'rgba(0,0,0,.1)');
+      });
+    } else if (kind === 'villa') {
+      if (v === 4) {   // 灰色花岗岩砌块：一行行错缝，每块深浅不同
+        for (let y = 0; y < S; y += 17 * k) {const row = Math.round(y / (17 * k)); tone(0, y, S, 1.2 * k, 'rgba(0,0,0,.08)'); for (let x = (row % 2) * 21 * k + rr(-4, 4) * k; x < S; x += rr(34, 50) * k) {tone(x, y, 1.2 * k, 17 * k, 'rgba(0,0,0,.07)'); tone(x + 1.2 * k, y + 1.2 * k, 44 * k, 16 * k, rnd() < .5 ? `rgba(255,255,255,${rr(0, .05)})` : `rgba(0,0,0,${rr(0, .05)})`);}}
+        for (let q = 0; q < 3000; q++) tone(rr(0, S), rr(0, S), 1.5 * k, 1.5 * k, `rgba(${rnd() < .5 ? '0,0,0' : '255,255,255'},${rr(.03, .08)})`);   // 花岗岩的麻点
+      } else if (v === 3 || v === 5) stains(90);
+      else if (v !== 1) {for (let y = 0; y < S; y += 8 * k) {g.fillStyle = 'rgba(255,240,220,.2)'; g.fillRect(0, y, S, k); for (let x = (y / (8 * k)) % 2 * 12 * k; x < S; x += 24 * k) g.fillRect(x, y, k, 8 * k);}
+        for (let q = 0; q < 500; q++) {g.fillStyle = `rgba(${rnd() < .5 ? '90,30,20' : '255,200,170'},${rr(.05, .14)})`; g.fillRect(rr(0, S), rr(0, S), 22 * k, 7 * k);}}
+      else stains(60);
+      F((x, y, b, f) => {
+        const ww = cw * .38, wh = rh * .58, wx = x + (cw - ww) / 2, wy = y + rh * .14;
+        if (v === 3) {win(wx - cw * .02, wy, ww * 1.05, wh * .95, {frame: '#ece6da', f: 6, tr: true, shutter: rnd() < .4 ? pick(['#6b4a32', '#3e6b4f', '#5a6f86']) : null}); R(0, y + rh - 8 * k, S, 8 * k, '#efe8da', 'a'); return;}
+        if (v === 4) {arch(wx, wy, ww, wh, {surround: '#d9d3c7', key: '#cfc8ba'}); R(0, y + rh - 6 * k, S, 6 * k, '#cfc9bc', 'a'); return;}
+        if (v === 5) {win(x + cw * .14, wy, cw * .28, wh, {frame: '#e9e2d4', f: 5}); win(x + cw * .58, wy, cw * .28, wh, {frame: '#e9e2d4', f: 5}); if (f > 0 && (b % 2 === 0)) rail(x + cw * .08, y + rh * .6, cw * .84, rh * .3, 'rgba(50,50,50,.9)'); R(0, y + rh - 7 * k, S, 7 * k, '#ece4d4', 'a'); return;}
+        if (v === 1 && f === 0) {R(x + 6 * k, y + rh * .1, cw - 12 * k, rh * .9, '#3a332c', 'n'); g.fillStyle = '#f3efe6'; gm.fillStyle = '#ff0000'; for (const cc of [g, gm]) {cc.beginPath(); cc.rect(x, y, cw, rh * .26); cc.arc(x + cw / 2, y + rh * .26, cw / 2 - 12 * k, Math.PI, 0, true); cc.fill(); cc.fillRect(x, y, 14 * k, rh); cc.fillRect(x + cw - 14 * k, y, 14 * k, rh);} rail(x + 14 * k, y + rh * .72, cw - 28 * k, rh * .26, 'rgba(240,236,228,.95)');}
+        else arch(wx, wy, ww, wh, {shutter: rnd() < .6 ? pick(['#3e6b4f', '#2f5a45', '#6b4a32']) : null});
+        if (v === 2) {R(x, y, 16 * k, rh, '#efe9dd', 'a'); for (let yy = y; yy < y + rh; yy += 20 * k) tone(x, yy, 16 * k, 2 * k, 'rgba(0,0,0,.12)');}
+        R(0, y + rh - 7 * k, S, 7 * k, '#f2ede2', 'a');
+      });
+    } else if (kind === 'xmu') {
+      if (v === 0) {for (let y = 0; y < S; y += 21 * k) {tone(0, y, S, 2 * k, 'rgba(0,0,0,.08)'); for (let x = (y / (21 * k)) % 2 * 30 * k; x < S; x += 60 * k) tone(x, y, 2 * k, 21 * k, 'rgba(0,0,0,.08)');}}
+      for (let q = 0; q < 900; q++) tone(rr(0, S), rr(0, S), 2 * k, 2 * k, `rgba(0,0,0,${rr(.02, .06)})`);
+      F((x, y, b, f) => {
+        const ww = cw * .38, wh = rh * .56, wx = x + (cw - ww) / 2, wy = y + rh * .16;
+        if (v === 1) {for (let yy = y; yy < y + rh; yy += 9 * k) {R(x, yy, cw * .22, 8 * k, rnd() < .5 ? '#b5523b' : '#a8472f', 'a'); R(x + cw * .78, yy, cw * .22, 8 * k, rnd() < .5 ? '#b5523b' : '#a8472f', 'a');}}
+        arch(wx, wy, ww, wh, {surround: '#f0ece2'});
+        R(0, y + rh - 6 * k, S, 6 * k, '#f3efe6', 'a');
+      });
+    } else if (kind === 'mn') {
+      // 闽南红砖（曾厝垵实景照片：牌坊两边转角楼、巷里古厝）：素面橙红砖一皮皮错缝，花岗岩窗框、每层一道石腰线；
+      // v1 有的开间是镂空花砖墙（方孔格子，后面是暗的）
+      for (let y = 0, r = 0; y < S; y += 6 * k, r++) {
+        tone(0, y, S, 1.2 * k, 'rgba(255,245,235,.55)');                                   // 灰缝（染色后偏浅）
+        for (let x = (r % 2) * 9 * k; x < S; x += 18 * k) {tone(x, y, 1.2 * k, 6 * k, 'rgba(255,245,235,.45)'); if (rnd() < .35) tone(x + 1.2 * k, y + 1.2 * k, 16.8 * k, 4.8 * k, `rgba(${rnd() < .5 ? '60,20,10' : '255,220,200'},${rr(.05, .16)})`);}
+      }
+      stains(50);
+      F((x, y, b, f) => {
+        const ww = cw * .4, wh = rh * .46, wx = x + (cw - ww) / 2, wy = y + rh * .2;
+        if (v === 1 && (b + f) % 3 === 1) {                                                // 镂空花砖：一块方格子
+          const px = x + cw * .16, py = y + rh * .16, pw = cw * .68, ph = rh * .6, n = 7, cs = pw / n;
+          R(px - 5 * k, py - 5 * k, pw + 10 * k, ph + 10 * k, '#c9c2b2', 'd');
+          for (let i = 0; i < n; i++) for (let j = 0; j < Math.round(ph / cs); j++) {R(px + i * cs + cs * .2, py + j * cs + cs * .2, cs * .6, cs * .6, '#2a1a14', 'd');}
+        } else win(wx, wy, ww, wh, {frame: '#cbc5b6', f: 7, mul: 1, sillc: '#cbc5b6', grille: rnd() < .3});
+        R(x, y + rh - 7 * k, cw, 7 * k, '#cdc6b6', 'd');                                    // 花岗岩腰线
+        if (f === 0) R(x, y + rh - 26 * k, cw, 26 * k, '#bdb6a6', 'd');                    // 勒脚
+      });
+    } else {   // temple
+      F((x, y, b) => {if (b === 1) {R(x + cw * .3, y + rh * .35, cw * .4, rh * .65, '#5a1f14', 'n'); R(x + cw * .3 - 4 * k, y + rh * .35 - 6 * k, cw * .4 + 8 * k, 6 * k, '#d9b25a', 'a');} else {R(x + cw * .32, y + rh * .4, cw * .36, rh * .3, '#3a1a12', 'n'); g.fillStyle = '#c9a24a'; for (let xx = x + cw * .32; xx < x + cw * .68; xx += 6 * k) g.fillRect(xx, y + rh * .4, 2 * k, rh * .3);}});
+    }
+    // 遮罩缩成 512 省显存
+    const [m2, g2] = cv(512, 512); g2.drawImage(m, 0, 0, 512, 512);
+    return {map: ctex(c), mask: ctex(m2, true, false), tw: bays * bw, th: floors * fh, cells: [bays, floors]};
+  }
+
+  // 首层店面：一张 8 家，每家 4 米宽、4.5 米高；招牌只用颜色块（不编店名）
+  function shopTex() {
+    const SW = 2048, SH = 288, [c, g] = cv(SW, SH), [m, gm] = cv(SW, SH);
+    g.fillStyle = '#d8d2c6'; g.fillRect(0, 0, SW, SH); gm.fillStyle = '#ff0000'; gm.fillRect(0, 0, SW, SH);
+    for (let q = 0; q < 8; q++) {
+      const x = q * 256, sb = pick(['#b8241c', '#1f4f8a', '#e0b030', '#2d6b3c', '#efefef', '#20262c', '#c85a1e', '#7a1d4a', '#0f6e6e', '#f2f0ea']);
+      g.fillStyle = sb; g.fillRect(x + 4, 18, 248, 50); gm.fillStyle = '#0000ff'; gm.fillRect(x + 4, 18, 248, 50);
+      g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(x + 4, 18, 248, 5); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x + 4, 63, 248, 5);
+      // 招牌上一块浅色字牌位（不写字）
+      if (rnd() < .7) {g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(x + 60, 30, 136, 26); if (sb === '#efefef' || sb === '#f2f0ea') {g.fillStyle = 'rgba(180,40,30,.85)'; g.fillRect(x + 60, 30, 136, 26);}}
+      const mode = rnd();
+      if (mode < .18) {   // 拉下来的卷帘门
+        g.fillStyle = '#9da3a8'; g.fillRect(x + 14, 76, 228, SH - 76); gm.fillStyle = '#000'; gm.fillRect(x + 14, 76, 228, SH - 76);
+        g.fillStyle = 'rgba(0,0,0,.18)'; for (let y = 76; y < SH; y += 6) g.fillRect(x + 14, y, 228, 2);
+        g.fillStyle = 'rgba(60,40,30,.12)'; g.fillRect(x + 14, SH - 40, 228, 40);
+      } else {
+        vgrad(g, x + 14, 76, 228, SH - 76, [[0, '#7a7060'], [.5, '#544b3e'], [1, '#2c2822']]); gm.fillStyle = '#00ffff'; gm.fillRect(x + 14, 76, 228, SH - 76);
+        for (let s = 0; s < 7; s++) {g.fillStyle = `rgba(${rr(150, 255) | 0},${rr(120, 220) | 0},${rr(80, 200) | 0},.35)`; g.fillRect(x + 22 + s * 31, rr(110, 170), 24, rr(40, 100));}
+        g.fillStyle = 'rgba(255,240,210,.55)'; for (let s = 0; s < 3; s++) g.fillRect(x + 40 + s * 70, 82, 30, 4);
+        g.fillStyle = 'rgba(255,255,255,.15)'; g.fillRect(x + 30, 90, 40, 150);
+        g.fillStyle = '#cfd3d6'; g.fillRect(x + 126, 76, 4, SH - 76); g.fillRect(x + 14, 76, 228, 4);
+        if (mode > .8) {g.fillStyle = '#2b2b2b'; g.fillRect(x + 100, 140, 56, SH - 140); gm.fillStyle = '#000'; gm.fillRect(x + 100, 140, 56, SH - 140);}   // 开着的门
+      }
+      g.fillStyle = '#bdb6a8'; g.fillRect(x, 0, 8, SH); g.fillRect(x, 70, 256, 6);
+      g.fillStyle = 'rgba(0,0,0,.1)'; g.fillRect(x, SH - 12, 256, 12);
+    }
+    return {map: ctex(c), mask: ctex(m, true, false), tw: 32, th: 4.5, cells: [8, 1]};
+  }
+
+  // 墙材质：贴图 × 楼的颜色（只染墙），玻璃更光滑；每格窗有自己的窗帘/明暗；墙脚脏、窗下有雨痕；夜里按窗格随机亮灯
+  function wallMat(F, opt = {}) {
+    const mat = new THREE.MeshStandardMaterial({map: F.map, roughness: opt.rough ?? .85, metalness: 0, envMapIntensity: opt.env ?? .6});
+    mat.onBeforeCompile = s => {
+      Object.assign(s.uniforms, {tLight: U.tLight, uLB: U.uLB, tMask: {value: F.mask}, uNight: U.uNight, uCells: {value: new THREE.Vector2(...F.cells)}, uTW: {value: new THREE.Vector2(F.tw, F.th)},
+        uGlassRough: {value: opt.gr ?? .12}, uGlassMetal: {value: opt.gm ?? .35}, uLitP: {value: opt.litp ?? .38}, uCurt: {value: opt.curt ?? .45}});
+      mat.userData.shader = s;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 tint;attribute vec2 bh;varying vec4 vTint;varying vec2 vBH;varying float vWY;varying vec2 vWXZ;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTint=tint;vBH=bh;vec4 wq=modelMatrix*vec4(transformed,1.);vWY=wq.y;vWXZ=wq.xz;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+varying vec4 vTint;varying vec2 vBH;varying float vWY;varying vec2 vWXZ;uniform sampler2D tLight;uniform vec4 uLB;vec3 LM(vec3 w){vec2 q=(w.xz-uLB.xy)/uLB.zw;return texture2D(tLight,q).rgb;}uniform sampler2D tMask;uniform float uNight,uGlassRough,uGlassMetal,uLitP,uCurt;uniform vec2 uCells,uTW;vec3 gM;
+float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float hi(vec2 c,float sd){vec3 p=vec3(mod(c,vec2(251.,241.)),sd);p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}`)
+        .replace('#include <map_fragment>', `vec4 tx=texture2D(map,vMapUv);gM=texture2D(tMask,vMapUv).rgb;
+diffuseColor.rgb*=mix(tx.rgb,tx.rgb*vTint.rgb,gM.r);
+float SD=floor(vTint.a*997.+.5);
+{vec2 cg=vMapUv*uCells;vec2 ci=floor(cg),cf=fract(cg);float h2=hi(ci,SD+3.);
+ vec3 cur=mix(vec3(.86,.8,.68),mix(vec3(.72,.78,.84),vec3(.8,.62,.55),step(.7,fract(h2*5.))),step(.45,fract(h2*7.)));
+ float side=fract(h2*3.);float cov=step(h2,uCurt)*(side<.5?step(cf.x,.25+side):step(.75-side+.5,cf.x))*gM.g;
+ diffuseColor.rgb=mix(diffuseColor.rgb,cur*.6,cov*(1.-uNight)*.85);
+ diffuseColor.rgb*=mix(1.,.72+.55*fract(h2*11.),gM.g);
+ float wy=vWY-vBH.x,mx=vMapUv.x*uTW.x;
+ float st=vn(vec2(mx*1.7,wy*.06+vTint.a*20.));
+ float dirt=((1.-smoothstep(0.,2.2,wy))*.2+smoothstep(.6,.92,st)*.12*(1.-smoothstep(0.,1.,wy/max(vBH.y,1.)))+.06*vn(vec2(mx*.15,wy*.15+vTint.a*9.)))*.25;   /* 玩具风：墙脚脏污只留四分之一 */
+ diffuseColor.rgb*=1.-dirt*gM.r;
+ diffuseColor.rgb*=1.+.05*(fract(vTint.a*31.)-.5);}`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,uGlassRough,gM.g);')
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=mix(metalnessFactor,uGlassMetal,gM.g);')
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+{vec2 cell=floor(vMapUv*uCells);float h=hi(cell,SD+500.);float on=step(h,uLitP*(.45+1.1*fract(vTint.a*7.31)))*gM.b;   /* 生图建模 夜景：每栋楼亮灯比例不一样，有疏有密 */
+ vec3 lc=mix(vec3(1.,.66,.34),vec3(.78,.88,1.),step(.72,fract(h*9.1)))*mix(.45,1.15,fract(h*17.3));   /* 暖黄更暖、冷白更清楚 */
+ totalEmissiveRadiance+=lc*on*uNight*1.25;   /* 原来 1.6，色调映射后暖色都冲成白 */
+ totalEmissiveRadiance+=diffuseColor.rgb*LM(vec3(vWXZ.x,0.,vWXZ.y))*uNight*2.*(1.-smoothstep(0.,9.,vWY-vBH.x));
+ diffuseColor.rgb*=1.-gM.g*uNight*.55;}`);
+    };
+    mat.customProgramCacheKey = () => 'wall2' + (opt.key || '');
+    mat.userData.opt = opt;
+    return mat;
+  }
+  const STY = W.styles;   // ['low','mid','res','office','old','villa','xmu','temple']
+  const PAL = {
+    // 地编（2026-12-02，用户：「我的房屋颜色要跟现实一样，不要给我粉粉绿绿的」，长期规则）：照厦门街景、卫星图的真实楼色——
+    //   第二版（总策划验收：太白、像褪色）：白 + 米白压到四成左右，其余是米黄、浅土黄、浅灰褐、灰、浅砖红；新区高楼浅灰、米白瓷砖 + 蓝灰玻璃
+    //   重复的项 = 权重（按楼号哈希挑）
+    low: ['#ebe9e3', '#e4ddcf', '#e8e2d4', '#ddd0b4', '#d6c39c', '#cdb48a', '#c7b8a0', '#b9ab98', '#bcbab4', '#a9a7a2', '#bd8268', '#ad7660'],
+    mid: ['#ecebe6', '#e4dfd4', '#e9e3d6', '#dfd2b8', '#d8c7a4', '#cfbb96', '#c9bca6', '#bdb09e', '#c4c2bc', '#b1afaa', '#b9846d', '#e0d8c8'],
+    res: ['#efeee9', '#e6e1d6', '#e9e4d8', '#e1d4b9', '#d9c8a6', '#cdbb98', '#cbbfaa', '#c2c0ba', '#b3b1ab', '#bb8a73'],
+    office: ['#e2e7ea', '#c9d4dc', '#b9c7d1', '#d6dcdf'],
+    // 老城（中山路、思明南北路、大同路一带）：米黄、土黄灰泥、红砖为主，旧墙深浅不一；骑楼另外照实景做（landmarks.js）
+    old: ['#e3d3b2', '#d8bf94', '#cdae80', '#c4a278', '#d2bc9a', '#bfa98a', '#b46c55', '#a35f48', '#9a5a46', '#c9b79c', '#b8a68c', '#ddd2bf'],
+    villa: ['#b9583f', '#ad4c33', '#c56a4c', '#c97a5a', '#a9503a'],
+    villaW: ['#f0e9dc', '#e9e0cc', '#efe2c8', '#e6dccf', '#f2e6d0', '#e8d4c0'],
+    glyS: ['#cf9f86', '#d9b48f', '#dfc6a3', '#c7a88a', '#d6b4a2', '#c39a80', '#d2c0a2'],   // 龙头路实景：粉米、米黄、浅褐灰泥
+    glyG: ['#a7a194', '#b3ab9d', '#9b968a', '#ada291'],                                   // 灰色花岗岩
+    xmu: ['#dcd8cf', '#d2cdc2', '#e2ddd2'],
+    temple: ['#b23c2e', '#a8362a'],
+    mn: ['#b65a3c', '#ae5338', '#bf6447', '#a94f36'],                 // 闽南红砖：照片里偏橙的砖红
+  };
+  const MATS = {};
+  for (const k of STY) {
+    MATS[k] = [];
+    for (let v = 0; v < NV[k]; v++) {
+      const F = facade(k, v);
+      const m = wallMat(F, k === 'office' ? {rough: v === 2 ? .8 : .4, gr: .06, gm: .75, env: 1.2, litp: .3, curt: .15, key: 'o'} : {litp: k === 'villa' || k === 'xmu' ? .25 : .38});
+      m.userData.F = F;
+      m.userData.pal = k === 'villa' ? (v === 1 ? PAL.villaW : v === 4 ? PAL.glyG : v >= 3 ? PAL.glyS : PAL.villa) : PAL[k];
+      m.userData.vi = v;
+      MATS[k].push(m);
+    }
+  }
+  MATS.mn = [0, 1].map(v => {const F = facade('mn', v), m = wallMat(F, {litp: .3}); m.userData.F = F; m.userData.pal = PAL.mn; m.userData.vi = v; return m;});
+  const SHOP = [0, 1, 2].map(() => {const F = shopTex(); const m = wallMat(F, {rough: .7, gr: .08, gm: .3, litp: .85, curt: 0, key: 's'}); m.userData.F = F; return m;});
+  // ---- 所有立面合成一张纹理数组：一块地的墙一次画完（每个顶点记着用第几层） ----
+  const LAYERS = [...Object.values(MATS).flat(), ...SHOP];
+  LAYERS.forEach((m, k) => m.userData.layer = k);
+  const WALL = (() => {
+    const NL = LAYERS.length, CS = 1024, MS = 512;
+    const col = new Uint8Array(CS * CS * 4 * NL), msk = new Uint8Array(MS * MS * 4 * NL);
+    const [cc, cg] = cv(CS, CS), [mc, mg] = cv(MS, MS);
+    LAYERS.forEach((m, k) => {
+      const F = m.userData.F;
+      cg.clearRect(0, 0, CS, CS); cg.drawImage(F.map.image, 0, 0, CS, CS); col.set(cg.getImageData(0, 0, CS, CS).data, k * CS * CS * 4);
+      mg.clearRect(0, 0, MS, MS); mg.drawImage(F.mask.image, 0, 0, MS, MS); msk.set(mg.getImageData(0, 0, MS, MS).data, k * MS * MS * 4);
+    });
+    const mkArr = (data, S, srgb) => {const t = new THREE.DataArrayTexture(data, S, S, NL); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = MAXANI; t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;};
+    const tCol = mkArr(col, CS, true), tMsk = mkArr(msk, MS, false);
+    const O = LAYERS.map(m => m.userData.opt), Fs = LAYERS.map(m => m.userData.F);
+    const arr = f => O.map(f);
+    const mat = new THREE.MeshStandardMaterial({roughness: .85, metalness: 0, envMapIntensity: .8});
+    mat.onBeforeCompile = s => {
+      Object.assign(s.uniforms, {tCol: {value: tCol}, tMsk: {value: tMsk}, tLight: U.tLight, uLB: U.uLB, uNight: U.uNight, uSand: U.uSand,
+        uGR: {value: arr(o => o.gr ?? .12)}, uGM: {value: arr(o => o.gm ?? .35)}, uLitP: {value: arr(o => o.litp ?? .38)}, uCurt: {value: arr(o => o.curt ?? .45)},
+        uRgh: {value: arr(o => o.rough ?? .85)}, uCells: {value: Fs.map(F => new THREE.Vector2(...F.cells))}, uTWa: {value: Fs.map(F => F.tw)}});
+      const N = LAYERS.length;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 tint;attribute vec2 bh;attribute float lay;varying vec4 vTint;varying vec2 vBH;varying float vWY;varying vec2 vWXZ;varying vec2 vUv2;flat varying int vLay;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTint=tint;vBH=bh;vUv2=uv;vLay=int(lay+.5);vec4 wq=modelMatrix*vec4(transformed,1.);vWY=wq.y;vWXZ=wq.xz;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+precision highp sampler2DArray;
+varying vec4 vTint;varying vec2 vBH;varying float vWY;varying vec2 vWXZ;varying vec2 vUv2;flat varying int vLay;
+uniform sampler2DArray tCol,tMsk;uniform sampler2D tLight;uniform vec4 uLB;uniform float uNight,uSand;
+uniform float uGR[${N}],uGM[${N}],uLitP[${N}],uCurt[${N}],uRgh[${N}],uTWa[${N}];uniform vec2 uCells[${N}];vec3 gM;
+float hi(vec2 c,float sd){vec3 p=vec3(mod(c,vec2(251.,241.)),sd);p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
+vec3 LM(vec3 w){vec2 q=(w.xz-uLB.xy)/uLB.zw;return texture2D(tLight,q).rgb;}`)
+        .replace('#include <map_fragment>', `vec4 tx=texture(tCol,vec3(vUv2,float(vLay)));gM=texture(tMsk,vec3(vUv2,float(vLay))).rgb;
+vec2 CELLS=uCells[vLay];float TW=uTWa[vLay];
+diffuseColor.rgb*=mix(tx.rgb,tx.rgb*vTint.rgb,gM.r);
+{float hy=clamp((vWY-vBH.x)/max(vBH.y,1.),0.,1.);float two=step(fract(vTint.a*17.3),.45);diffuseColor.rgb*=mix(1.,mix(.88,1.03,smoothstep(.12,.2,hy)),two*gM.r)*(.96+.07*hy);}   /* 地编：一半的楼底下一段（约两成高）颜色深一点；整栋从下到上微微变亮 */
+float SD=floor(vTint.a*997.+.5);
+{vec2 cg=vUv2*CELLS;vec2 ci=floor(cg),cf=fract(cg);float h2=hi(ci,SD+3.);
+ vec3 cur=mix(vec3(.86,.8,.68),mix(vec3(.72,.78,.84),vec3(.8,.62,.55),step(.7,fract(h2*5.))),step(.45,fract(h2*7.)));
+ float side=fract(h2*3.);float cov=step(h2,uCurt[vLay])*(side<.5?step(cf.x,.25+side):step(.75-side+.5,cf.x))*gM.g;
+ diffuseColor.rgb=mix(diffuseColor.rgb,cur*.6,cov*(1.-uNight)*.85);
+ diffuseColor.rgb*=mix(1.,.72+.55*fract(h2*11.),gM.g);
+ float wy=vWY-vBH.x,mx=vUv2.x*TW;
+ float st=vn(vec2(mx*1.7,wy*.06+vTint.a*20.));
+ float dirt=(1.-smoothstep(0.,2.2,wy))*.2+smoothstep(.6,.92,st)*.12*(1.-smoothstep(0.,1.,wy/max(vBH.y,1.)))+.06*vn(vec2(mx*.15,wy*.15+vTint.a*9.));
+ diffuseColor.rgb*=1.-dirt*gM.r;
+ diffuseColor.rgb*=1.+.05*(fract(vTint.a*31.)-.5);
+ /* 沙盘模式：普通楼变成浅白体块，窗只留一点淡灰蓝 */
+ diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.8,.79,.76),vec3(.64,.69,.73),gM.g*.5)*(.95+.05*vn(vec2(mx*.2,wy*.2))),uSand);}`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(uRgh[vLay],uGR[vLay],gM.g);')
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=mix(0.,uGM[vLay],gM.g);')
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+{vec2 cell=floor(vUv2*CELLS);float h=hi(cell,SD+500.);float on=step(h,uLitP[vLay]*(.45+1.1*fract(vTint.a*7.31)))*gM.b;
+ vec3 lc=mix(vec3(1.,.66,.34),vec3(.78,.88,1.),step(.72,fract(h*9.1)))*mix(.45,1.15,fract(h*17.3));   /* 暖黄更暖、冷白更清楚 */
+ totalEmissiveRadiance+=lc*on*uNight*1.25;   /* 原来 1.6，色调映射后暖色都冲成白 */
+ totalEmissiveRadiance+=diffuseColor.rgb*LM(vec3(vWXZ.x,0.,vWXZ.y))*uNight*2.*(1.-smoothstep(0.,9.,vWY-vBH.x));
+ diffuseColor.rgb*=1.-gM.g*uNight*.55;}`);
+    };
+    mat.customProgramCacheKey = () => 'wallarr';
+    mat.userData.sand = true;
+    return mat;
+  })();
+
+  // 屋顶：平屋顶是水泥（带一点油毡、水渍），坡屋顶用红瓦
+  const roofFlat = (() => {
+    const S = 256, [c, g] = cv(S, S);
+    g.fillStyle = '#d8d4cc'; g.fillRect(0, 0, S, S);
+    for (let k = 0; k < 120; k++) {g.fillStyle = `rgba(${rnd() < .5 ? '0,0,0' : '255,255,255'},${rr(.02, .07)})`; g.fillRect(rr(0, S), rr(0, S), rr(4, 40), rr(4, 40));}
+    g.strokeStyle = 'rgba(0,0,0,.07)'; for (let x = 0; x < S; x += 32) {g.beginPath(); g.moveTo(x, 0); g.lineTo(x, S); g.stroke(); g.beginPath(); g.moveTo(0, x); g.lineTo(S, x); g.stroke();}
+    const t = ctex(c);
+    const m = new THREE.MeshStandardMaterial({map: t, roughness: .95, vertexColors: true});
+    return m;
+  })();
+  const tileD = img('clay_roof_tiles_02'), tileN = img('clay_roof_tiles_02', 'nor', false);
+  const roofTile = new THREE.MeshStandardMaterial({map: tileD, normalMap: tileN, roughness: .8, vertexColors: true});
+  const clutterMat = new THREE.MeshStandardMaterial({color: '#cfccc5', roughness: .9, vertexColors: true});
+  // 沙盘模式：给材质加一个「往某种浅色靠」的开关（U.uSand 0~1）；col 为空就是整体提亮成粉彩
+  function sandify(m, col, amt = 1) {
+    if (m.userData.sand) return; m.userData.sand = true;
+    const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
+    m.onBeforeCompile = (s, r) => {
+      if (prev) prev.call(m, s, r);
+      s.uniforms.uSand = U.uSand;
+      const f = col ? `vec3(${col})` : 'clamp(.38+diffuseColor.rgb*1.35,0.,1.)';
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSand;')
+        .replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,${f},uSand*${amt.toFixed(2)});`);
+    };
+    m.customProgramCacheKey = () => key + '|sand' + (col || '') + amt;
+    m.needsUpdate = true;
+  }
+  ctx.sandify = sandify;
+  sandify(roofFlat, '.91,.9,.87'); sandify(roofTile, '.86,.84,.8', .85); sandify(clutterMat, '.9,.9,.88');
+
+  // ================= 地形：每块一张「地块贴图」（路面、人行道、绿地……画进 RGB 通道），着色器按权重混 PBR 贴图 =================
+  const TX = {
+    asph: img('asphalt_02'), pave: img('concrete_pavement'), grass: img('aerial_grass_rock'), gran: img('granite_tile_04'),
+    sand: img('coast_sand_01'), base: img('herringbone_pavement'), rock: img('aerial_grass_rock'), wall: img('concrete_wall_008'),
+  };
+  function terrainMat(s1, s2, i, j, size = CH) {
+    const m = new THREE.MeshStandardMaterial({roughness: .92, metalness: 0});
+    m.onBeforeCompile = s => {
+      Object.assign(s.uniforms, {tLight: U.tLight, uLB: U.uLB, tS1: {value: s1}, tS2: {value: s2}, uChunk: {value: new THREE.Vector3(i * CH, j * CH, size)}, uNight: U.uNight, uSand: U.uSand, uHoleA: TH.A, uHoleB: TH.B, uHoleN: TH.n});
+      for (const k in TX) s.uniforms['t_' + k] = {value: TX[k]};
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vW;uniform vec4 uHoleA[32],uHoleB[32];uniform int uHoleN;uniform sampler2D tLight;uniform vec4 uLB;vec3 LM(vec3 w){vec2 q=(w.xz-uLB.xy)/uLB.zw;return texture2D(tLight,q).rgb;}uniform sampler2D tS1,tS2,t_asph,t_pave,t_grass,t_gran,t_sand,t_base,t_rock,t_wall;uniform vec3 uChunk;uniform float uNight,uSand;float gRough;vec3 gGlow;
+float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(dot(i,vec2(127.1,311.7)))*43758.5),b=fract(sin(dot(i+vec2(1,0),vec2(127.1,311.7)))*43758.5),c=fract(sin(dot(i+vec2(0,1),vec2(127.1,311.7)))*43758.5),d=fract(sin(dot(i+vec2(1,1),vec2(127.1,311.7)))*43758.5);return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}
+vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
+        .replace('#include <map_fragment>', `for(int i=0;i<32;i++){if(i>=uHoleN)break;vec2 d=vW.xz-uHoleA[i].xy;vec2 l=vec2(d.x*uHoleA[i].w-d.y*uHoleA[i].z,d.x*uHoleA[i].z+d.y*uHoleA[i].w);if(abs(l.x)<uHoleB[i].x&&abs(l.y)<uHoleB[i].y)discard;}   /* 地铁出入口：挖洞 */
+{vec2 su=(vW.xz-uChunk.xy)/uChunk.z;vec3 s1=texture2D(tS1,su).rgb,s2=texture2D(tS2,su).rgb;
+ vec2 p=vW.xz;float big=n2(p*.013)*.6+n2(p*.05)*.4;
+ float a=s1.r,sw=s1.g*(1.-a),gr=s1.b*(1.-a)*(1.-sw),fo=s2.r*(1.-a)*(1.-sw),sa=s2.g*(1.-a),sp=s2.b*(1.-a);
+ vec3 base=mix(mix(T(t_pave,p/3.)*.88,T(t_wall,p/5.)*.92,.35+.3*n2(p*.03)),vec3(.55,.53,.5),.22);   /* 玩具风：楼间空地浅暖灰 */
+ float hill=smoothstep(28.,45.,vW.y);vec3 green=mix(T(t_grass,p/9.)*vec3(.5,1.,1.45),vec3(.075,.24,.04),.35)*mix(1.,.82,hill);   /* 玩具风：草地往饱满的亮绿靠，纹理只留一点 */   /* 贴图本身偏枯黄：拉成卫星图上厦门绿地的颜色（草坪偏亮绿，山上林下更暗） */
+ vec3 c=mix(base,green,max(hill,0.));
+ c=mix(c,T(t_sand,p/5.),sa);
+ c=mix(c,green*mix(.85,1.1,big),gr);
+ float spw=min(1.,s2.b*2.2)*(1.-a);c=mix(c,vec3(.055,.17,.045)*mix(.85,1.15,n2(p*.3)),spw*step(s2.b,.75));c=mix(c,vec3(.42,.075,.05),spw*step(.75,s2.b));   /* 线性颜色：草坪深绿、跑道砖红 */
+ c=mix(c,mix(T(t_gran,p/2.4)*.95,vec3(.7,.6,.54),.2),fo);   /* 玩具风：步行街、广场是暖米粉色砖 */
+ c=mix(c,mix(T(t_pave,p/2.6)*.95,vec3(.6,.57,.55),.15),sw);   /* 人行道：浅暖灰砖 */
+ vec3 as=mix(T(t_asph,p/6.)*.55,vec3(.16,.16,.16),.25)*mix(.92,1.05,big);   /* 玩具风：路面是干净的中灰，裂缝几乎看不见 */
+ c=mix(c,as,a);
+ c*=mix(.9,1.06,big);
+ gRough=mix(.95,.82,a)-a*uNight*.3;
+ {vec3 q=mix(vec3(.6,.7,.5),vec3(.5,.64,.4),max(hill,0.));            /* 沙盘：陆地浅绿，山上深一点 */
+  q=mix(q,vec3(.86,.8,.62),sa);q=mix(q,vec3(.46,.62,.38),gr);
+  q=mix(q,vec3(.5,.68,.42),spw*step(s2.b,.75));q=mix(q,vec3(.85,.55,.5),spw*step(.75,s2.b));
+  q=mix(q,vec3(.8,.8,.77),max(fo,sw));q=mix(q,vec3(.93,.93,.91),a);
+  diffuseColor.rgb=mix(c,q*mix(.96,1.03,big),uSand);}
+ gGlow=c*uNight*(.06*(a+sw+fo)+.02+LM(vW)*2.2);}`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=gRough;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=gGlow;');
+    };
+    m.customProgramCacheKey = () => 'terrain';
+    m.userData.sand = true;
+    return m;
+  }
+  // 画地块贴图：两张画布，每个通道一类地面
+  function drawSplat(c, res) {return drawSplatArea([c.d], res, c.i * CH, c.j * CH, CH);}
+  function drawSplatArea(ds, res, x0, z0, SZ) {
+    const s = res / SZ;
+    const mk = () => {const [cc, g] = cv(res, res); g.fillStyle = '#000'; g.fillRect(0, 0, res, res); g.globalCompositeOperation = 'lighter'; return [cc, g];};
+    const [c1, g1] = mk(), [c2, g2] = mk();
+    const poly = (g, rings, col, blur = 0) => {
+      g.fillStyle = col;
+      for (const r of rings) {g.beginPath(); for (const ring of r) {ring.forEach(([x, z], k) => k ? g.lineTo((x - x0) * s, (z - z0) * s) : g.moveTo((x - x0) * s, (z - z0) * s)); g.closePath();} g.fill('evenodd');}
+    };
+    for (const d of ds) {
+      poly(g1, d.car, '#ff0000');
+      poly(g1, d.side, '#00ff00');
+      for (const k of ['park', 'grass', 'wood']) if (d.green[k]) poly(g1, d.green[k], '#0000ff');
+      if (d.green.open) poly(g1, d.green.open, '#0000c8');
+      poly(g2, d.foot, '#ff0000');
+      if (d.green.sand) poly(g2, d.green.sand, '#00ff00');
+      if (d.green.pitch) poly(g2, d.green.pitch, '#000080');
+      if (d.green.track) poly(g2, d.green.track, '#0000ff');
+    }
+    // 地标的广场（双子塔下的花岗岩广场、鹭江道步道……）
+    for (const pl of ctx.plazas) {
+      if (pl.bb[2] < x0 || pl.bb[0] > x0 + SZ || pl.bb[3] < z0 || pl.bb[1] > z0 + SZ) continue;
+      const g = pl.ch === 'foot' ? g2 : pl.ch === 'side' ? g1 : pl.ch === 'grass' ? g1 : g2;
+      const col = {foot: '#ff0000', side: '#00ff00', grass: '#0000ff', sand: '#00ff00'}[pl.ch];
+      if (pl.clear) {g1.globalCompositeOperation = 'source-over'; g2.globalCompositeOperation = 'source-over'; poly(g1, [pl.rings], '#000'); poly(g2, [pl.rings], '#000'); g1.globalCompositeOperation = 'lighter'; g2.globalCompositeOperation = 'lighter';}
+      poly(g, [pl.rings], col);
+    }
+    // 城区湖一圈岸边按人行道铺装描边（生图建模查到：v=377 把湖外 12 米的地抬到 2 米后，这一圈贴图里什么都没画，走「楼间空地」默认色，阳光下发白、边上还是网格锯齿）；湖里那一半在水下看不见
+    if (ctx.shore && ctx.shore.lakes && !/[?&]noshore/.test(location.search)) {   /* ?noshore：看改前的样子（对比截图用） */ g1.strokeStyle = '#00ff00'; g1.lineWidth = 24 * s; g1.lineJoin = 'round'; for (const [wl, rings] of ctx.shore.lakes) for (const r of rings) {let bx0 = 1e9, bx1 = -1e9, bz0 = 1e9, bz1 = -1e9; for (const [x, z] of r) {bx0 = Math.min(bx0, x); bx1 = Math.max(bx1, x); bz0 = Math.min(bz0, z); bz1 = Math.max(bz1, z);}
+      if (bx1 < x0 - 20 || bx0 > x0 + SZ + 20 || bz1 < z0 - 20 || bz0 > z0 + SZ + 20) continue; g1.beginPath(); r.forEach(([x, z], k) => k ? g1.lineTo((x - x0) * s, (z - z0) * s) : g1.moveTo((x - x0) * s, (z - z0) * s)); g1.closePath(); g1.stroke();}}
+    const t1 = ctex(c1, false, false), t2 = ctex(c2, false, false);
+    for (const t of [t1, t2]) {t.flipY = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;}
+    return [t1, t2];
+  }
+  function terrainGeo(i, j, n) {
+    const g = new THREE.PlaneGeometry(CH, CH, n, n);
+    g.rotateX(-Math.PI / 2);
+    g.translate(i * CH + CH / 2, 0, j * CH + CH / 2);
+    const p = g.attributes.position;
+    for (let k = 0; k < p.count; k++) {const x = p.getX(k), z = p.getZ(k); let y = ground(x, z); if (ctx.groundCap) {const c = ctx.groundCap(x, z); if (c !== null && y > c) y = c;} p.setY(k, y);}   // 室内（商场）里地形不许冒出地板
+    g.computeVertexNormals();
+    return g;
+  }
+
+  // ================= 楼 =================
+  // 龙头路（鼓浪屿商业街）的线段：附近的楼换成照片里那种灰泥/花岗岩店屋
+  const LTS = []; for (const [n, p] of W.names) if (n === '龙头路') for (let q = 1; q < p.length; q++) LTS.push([p[q - 1], p[q]]);
+  const distLT = (x, z) => {let d = 1e9; for (const [[ax, az], [bx, bz]] of LTS) {const vx = bx - ax, vz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1))); d = Math.min(d, Math.hypot(ax + vx * t - x, az + vz * t - z));} return d;};
+  const nearLT = (x, z) => LTS.some(([[ax, az], [bx, bz]]) => {const vx = bx - ax, vz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1))); return Math.hypot(ax + vx * t - x, az + vz * t - z) < 70;});
+  const hsh = (x, z) => {const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s);};
+  const tmpC = new THREE.Color();
+  // 生图建模：近处的普通居民楼换成 Blender 模型（resbld.js）；鼓浪屿龙头路两边的店屋照实景另做，不换
+  const RB = makeResBld(ctx, {STY, ground, skip: bd => STY[bd.s] === 'villa' && nearLT(bd.p[0][0], bd.p[0][1])});
+  // far=true：远处简模——每种楼型只用第一套立面，不做店面、线脚、女儿墙、屋顶杂物
+  const hslB = {h: 0, s: 0, l: 0};
+  function buildBuildings(list, far = false) {
+    const buckets = new Map();     // 材质 → {pos, nrm, uv, tint}
+    const B = mat => {let b = buckets.get(mat); if (!b) {b = {pos: [], nrm: [], uv: [], tint: [], col: [], bh: [], lay: []}; buckets.set(mat, b);} return b;};
+    let LAY = 0;
+    let BH = [0, 10];
+    const quad = (b, ax, az, bx, bz, y0, y1, u0, u1, v0, v1, nx, nz, tint) => {
+      b.pos.push(ax, y0, az, bx, y1, bz, bx, y0, bz, ax, y0, az, ax, y1, az, bx, y1, bz);
+      for (let k = 0; k < 6; k++) {b.nrm.push(nx, 0, nz); b.tint.push(...tint); b.bh.push(BH[0], BH[1]); b.lay.push(LAY);}
+      b.uv.push(u0, v0, u1, v1, u1, v0, u0, v0, u0, v1, u1, v1);
+    };
+    for (const bd of list) {
+      const st = STY[bd.s], vs = MATS[st], ki = bd.k;
+      // 远处：只分「写字楼玻璃」和「其它」两种立面，一块地最多 4 次绘制；鼓浪屿龙头路两边 70 米内用灰泥/花岗岩/底层小店那三套（照实景）
+      const vsel = st === 'villa' ? (nearLT(bd.p[0][0], bd.p[0][1]) ? 3 + Math.floor(ki * 997) % 3 : Math.floor(ki * 997) % vs.length) : Math.floor(ki * 997) % vs.length;
+      const mat = far ? (st === 'office' ? MATS.office[0] : st === 'villa' ? MATS.villa[nearLT(bd.p[0][0], bd.p[0][1]) ? 3 : 0] : st === 'xmu' ? MATS[st][0] : MATS.mid[0]) : bd.rb ? MATS.mn[ki * 13 % 1 < .5 ? 0 : 1] : vs[vsel], F = mat.userData.F;   // rb：闽南红砖墙（曾厝垵）
+      const pal = mat.userData.pal; tmpC.set(pal[Math.floor(ki * 7919) % pal.length]);
+      // 地编（2026-12-02）：不再给墙色提饱和度（原来 ×1.3 做糖果色）；用户要写实楼色
+      //   老城一片（中山路、思明南北路、大同路，约 x −2350~−900、z −2450~−950）：不管楼型，普通楼一半改用老城灰泥 / 红砖色（远看那批也一样）
+      if (st !== 'office' && st !== 'villa' && st !== 'xmu' && st !== 'temple' && !bd.rb) {const [bx, bz] = bd.p[0]; if (bx > -2350 && bx < -900 && bz > -2450 && bz < -950 && hsh(ki, 5.7) < .6) tmpC.set(PAL.old[Math.floor(hsh(ki, 8.3) * PAL.old.length)]);}
+      // 每栋楼颜色再抖一点
+      // 画面整体偏亮（曝光、天光、雾、画布滤镜），实景色直接用会洗成一片白：有颜色的（米黄、土黄、灰褐、砖红）补一点饱和、压一点亮度，白和灰不动
+      if (st !== 'office' && st !== 'xmu') {tmpC.getHSL(hslB); if (hslB.s > .06) tmpC.setHSL(hslB.h, Math.min(.72, hslB.s * (far ? 2.1 : 1.55) + .04), hslB.l * (far ? .82 : .9)); else if (far) tmpC.multiplyScalar(.9);}   // 远处合块再浓一点（隔着雾、贴图缩小后窗格的白会冲淡墙色）
+      const jit = .87 + hsh(ki, 3.1) * .17;   // 地编：相邻楼明暗拉开一点（原来 .94~1.04）
+      const tint = [tmpC.r * jit, tmpC.g * jit, tmpC.b * jit, ki];
+      // 玩具风：近处的楼墙角削成圆弧（积木感）；原来第几条边是临街店面，换成圆角后的边号
+      const FP = far ? null : filletRing(bd.p), p = FP ? FP.pts : bd.p, n = p.length, h = bd.h;
+      // 坡地上：楼底（首层地坪）按占地里最高那处地面（最多抬 10 米），墙一直往下砌到最低处地面以下，楼不会半截埋进坡里
+      let gHi = bd.g, gMn = bd.g; for (const [x, z] of p) {const q = ground(x, z); gHi = Math.max(gHi, q); gMn = Math.min(gMn, q);}
+      const gLo = gMn, g = bd.g + Math.min(12, Math.max(0, gHi - bd.g - .05)), dLo = g - gLo;   // 首层 = 数据里定的门前路面高；还有比它高的地面就抬到那儿（不陷）；墙砌到占地最低处以下
+      const top = g + h;
+      BH = [g, h];
+      const fr = new Set((bd.f || []).map(k => FP ? FP.map[k] : k));
+      const shopOK = !far && (st === 'low' || st === 'mid' || st === 'old' || st === 'res' || (st === 'villa' && mat.userData.vi >= 3)) && h > 6.5;
+      const shopMat = SHOP[Math.floor(ki * 131) % SHOP.length];
+      let s = (ki * 37.7) % F.tw;   // 立面起点错开，相邻楼的窗不对齐
+      const vOff = 0;
+      const b = B(WALL); LAY = mat.userData.layer;
+      const canC = st === 'villa' ? [[.24, .45, .3], [.86, .68, .2], [.2, .4, .33], [.88, .74, .3]][Math.floor(ki * 53) % 4]   // 龙头路实景：黄、绿帆布遮阳篷
+        : [[.22, .25, .28], [.55, .2, .16], [.18, .32, .45], [.78, .78, .76], [.25, .38, .27]][Math.floor(ki * 53) % 5];
+      for (let k = 0; k < n; k++) {
+        const [ax, az] = p[k], [bx, bz] = p[(k + 1) % n];
+        const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz);
+        if (L < .05) continue;
+        const nx = dz / L, nz = -dx / L;
+        if (shopOK && (fr.has(k) || (st === 'villa' && L > 3 && distLT((ax + bx) / 2 + nx * 4, (az + bz) / 2 + nz * 4) < 7))) {   // 龙头路是步行街：朝着它的墙底层都开店
+          if (st === 'villa') canopy(B(clutterMat), ax, az, bx, bz, nx, nz, g + 3.4, 1.6, canC, .6, .3); else canopy(B(clutterMat), ax, az, bx, bz, nx, nz, g + 3.2, st === 'old' ? 1.0 : 1.3, canC);
+          const su = shopMat.userData.F;
+          LAY = shopMat.userData.layer; quad(b, ax, az, bx, bz, gLo - 1.5, g + 4.5, s / su.tw, (s + L) / su.tw, -(1.5 + dLo) / su.th, 1, nx, nz, tint);
+          LAY = mat.userData.layer; quad(b, ax, az, bx, bz, g + 4.5, top, s / F.tw, (s + L) / F.tw, 0, (h - 4.5) / F.th, nx, nz, tint);
+        } else {
+          quad(b, ax, az, bx, bz, gLo - 1.5, top, s / F.tw, (s + L) / F.tw, -(1.5 + dLo) / F.th + vOff, h / F.th + vOff, nx, nz, tint);
+        }
+        s += L;
+      }
+      for (const hr of bd.hl || []) for (let k = 0; k < hr.length; k++) {
+        const [ax, az] = hr[k], [bx, bz] = hr[(k + 1) % hr.length], dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz);
+        if (L < .05) continue;
+        quad(b, ax, az, bx, bz, gLo - 1.5, top, s / F.tw, (s + L) / F.tw, -(1.5 + dLo) / F.th, h / F.th, dz / L, -dx / L, tint); s += L;
+      }
+      // ---- 立面细节（近处）：深一号的勒脚、住宅楼门厅雨棚 + 大门、楼梯间白色竖条、逐层阳台 ----
+      if (!far && h > 5 && !(bd.hl && bd.hl.length) && st !== 'temple' && st !== 'xmu') {
+        const cb = B(clutterMat), dk = [tint[0] * .72, tint[1] * .72, tint[2] * .72];
+        band(cb, p, gLo - .3, g + .75, .12, dk);                                   // 勒脚：墙根一圈深色
+        // 最长的那条墙当正面
+        let kl = 0, Lm = 0; for (let k = 0; k < n; k++) {const L = Math.hypot(p[(k + 1) % n][0] - p[k][0], p[(k + 1) % n][1] - p[k][1]); if (L > Lm) {Lm = L; kl = k;}}
+        const [ax, az] = p[kl], [bx, bz] = p[(kl + 1) % n], ux = (bx - ax) / Lm, uz = (bz - az) / Lm, ang = Math.atan2(ux, uz) + Math.PI / 2;
+        let nx = uz, nz = -ux; {let cx = 0, cz = 0; for (const q of p) {cx += q[0]; cz += q[1];} cx /= n; cz /= n; if (((ax + bx) / 2 - cx) * nx + ((az + bz) / 2 - cz) * nz < 0) {nx = -nx; nz = -nz;}}   // 外法线：轮廓绕向不一定，朝楼心的就翻过来
+        const at = (t, off) => [ax + (bx - ax) * t + nx * off, az + (bz - az) * t + nz * off];
+        const resi = st === 'res' || st === 'mid' || st === 'low';
+        if (resi && Lm > 6 && !fr.has(kl)) {                                       // 门厅：门 + 白雨棚 + 两级台阶
+          const [mx, mz] = at(.5, 0), dw = Math.min(2.4, Lm * .3);
+          addG(cb, boxG, mx + nx * .04, g + 1.25, mz + nz * .04, dw, 2.5, .08, ang, [.42, .33, .26]);
+          addG(cb, boxG, mx + nx * .08, g + 1.25, mz + nz * .08, dw * .06, 2.3, .06, ang, [.85, .78, .55]);
+          canopy(cb, mx - ux * (dw / 2 + .6), mz - uz * (dw / 2 + .6), mx + ux * (dw / 2 + .6), mz + uz * (dw / 2 + .6), nx, nz, g + 2.9, 1.3, [.97, .96, .93]);
+          addG(cb, boxG, mx + nx * .7, g + .08, mz + nz * .7, dw + 1, .16, 1.2, ang, [.8, .78, .74]);
+        }
+        if ((st === 'res' || st === 'mid') && h > 15 && Lm > 10) {                // 楼梯间：正面正中一道通高的白色竖条
+          const [mx, mz] = at(.5, .14); addG(cb, boxG, mx, (g + .75 + top + .5) / 2, mz, 1.5, top + .5 - g - .75, .3, ang, [.97, .96, .93]);
+        }
+        if ((st === 'res' || st === 'mid') && h > 9 && h < 75 && Lm > 9) {        // 阳台：正面两侧逐层挑出一块白板 + 浅蓝玻璃栏板
+          const fl = Math.min(22, Math.floor((h - 3) / 3)), bw = Math.min(4.2, Lm * .26), acc = [tint[0] * .78, tint[1] * .78, tint[2] * .82];
+          const stacks = Lm > 16 ? [.22, .78] : [.25, .75];
+          for (const t of stacks) {
+            const [sx, sz] = at(t, .55);
+            for (let f = 1; f <= fl; f++) {
+              const y = g + f * 3;
+              addG(cb, boxG, sx, y, sz, bw, .14, 1.1, ang, [.97, .96, .94]);
+              const [rx, rz] = at(t, 1.06); addG(cb, boxG, rx, y + .5, rz, bw, .86, .07, ang, acc);                 // 栏板：墙色深一号，和窗、墙分得开
+              addG(cb, boxG, rx, y + .96, rz, bw + .08, .08, .14, ang, [.99, .98, .96]);                              // 白扶手
+            }
+          }
+        }
+      }
+      // 屋顶
+      // 鼓浪屿：卫星图上八成是橙红瓦坡顶（龙头路两边的店屋也是），剩下两成是平顶女儿墙
+      const villaPitch = st === 'villa' && hsh(ki, 5.5) < .8;
+      if (bd.r && (villaPitch || st === 'xmu' || st === 'temple' || bd.pr)) {
+        hipRoof(B(roofTile), bd.r, top, bd.pr ? 'villa' : st, ki);     // bd.pr：白城教工宿舍那片的橙红瓦四坡顶
+        // 坡屋顶下面也封一个平顶，免得从缝里看穿
+        flatRoof(B(roofFlat), p, top - .05, [.75, .73, .7]);
+      } else if ((villaPitch || bd.pr) && !(bd.hl && bd.hl.length) && insetRoof(B(roofTile), p, top, ki)) {   // 不是方的（L 形等）：沿轮廓往里收的四坡顶
+        flatRoof(B(roofFlat), p, top - .05, [.75, .73, .7]);
+      } else {
+        // 地编（2026-12-02，楼色照现实第二版）：平屋顶原来是墙色浅一号（俯瞰一片白）；改成墙色和水泥灰各半、深浅不一，两成是深一点的旧水泥 / 防水层
+        const c = (hsh(ki, 4.4) < .2 ? .68 : .8) + hsh(ki, 9.7) * .16;
+        flatRoof(B(roofFlat), p, top, [c * (tint[0] * .55 + .3), c * (tint[1] * .55 + .3), c * (tint[2] * .55 + .29)], bd.hl);
+        // 女儿墙：屋顶外沿一圈 0.9 米高的矮墙（外面贴同一张立面，里面是水泥）
+        const pc = [tint[0] * .92, tint[1] * .92, tint[2] * .92];
+        // 高层住宅、写字楼：屋顶一圈高出来的「帽子」（框架/装饰墙），颜色比墙浅
+        if (far) {}
+        else if ((st === 'res' || st === 'office') && h > 40) parapet(B(clutterMat), p, top, 3.2 + hsh(ki, 4.4) * 2.5, st === 'office' ? [.82, .85, .88] : [Math.min(1, pc[0] * 1.08), Math.min(1, pc[1] * 1.08), Math.min(1, pc[2] * 1.08)]);
+        else if (st !== 'office') parapet(B(clutterMat), p, top, .9, pc);
+        if (!far) for (const hr of bd.hl || []) parapet(B(clutterMat), hr, top, .9, pc);
+        // 檐口线脚：屋顶下面一圈挑出来的白色线条；老房子和中层楼多一道腰线
+        if (!far && st !== 'office') band(B(clutterMat), p, top - .75, top + .05, .38, [.98, .97, .95]);   // 玩具风：屋顶一圈厚实的白色帽檐
+        if (!far && (st === 'old' || st === 'low' || st === 'mid') && h > 9) band(B(clutterMat), p, g + 4.4, g + 4.75, .18, [.9, .89, .86]);
+        if (!far && st === 'office' && h > 20) band(B(clutterMat), p, g + 5.5, g + 6.1, .5, [.85, .87, .88]);
+        if (!far && st !== 'office' && h > 5) clutter(B(clutterMat), bd, top, ki);
+      }
+    }
+    const out = [];
+    for (const [mat, b] of buckets) {
+      if (!b.pos.length) continue;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
+      if (b.nrm.length) geo.setAttribute('normal', new THREE.Float32BufferAttribute(b.nrm, 3)); else geo.computeVertexNormals();
+      if (b.uv.length) geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
+      if (b.tint.length) {geo.setAttribute('tint', new THREE.Float32BufferAttribute(b.tint, 4)); geo.setAttribute('bh', new THREE.Float32BufferAttribute(b.bh, 2)); geo.setAttribute('lay', new THREE.Float32BufferAttribute(b.lay, 1));}
+      if (b.col.length) geo.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
+      if (!b.nrm.length) geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = mesh.receiveShadow = true;
+      out.push(mesh);
+    }
+    return out;
+  }
+  // 多边形每个角削成圆弧：半径最多 1.4 米、不超过两边各自的 30%；几乎是直线的角不削。map[原边号] = 新多边形里那条直边的编号
+  function filletRing(P) {
+    const n = P.length, pts = [], map = [], starts = [];
+    for (let i = 0; i < n; i++) {
+      const A = P[(i + n - 1) % n], Bv = P[i], C = P[(i + 1) % n];
+      const ax = A[0] - Bv[0], az = A[1] - Bv[1], cx = C[0] - Bv[0], cz = C[1] - Bv[1], la = Math.hypot(ax, az), lc = Math.hypot(cx, cz);
+      starts.push(pts.length);
+      if (la < .2 || lc < .2) {pts.push(Bv); continue;}
+      const cos = (ax * cx + az * cz) / (la * lc);
+      const r = Math.min(1.4, la * .3, lc * .3);
+      if (cos < -.94 || r < .25) {pts.push(Bv); continue;}                            // 几乎是直线、或者边太短：不削
+      const p1 = [Bv[0] + ax / la * r, Bv[1] + az / la * r], p2 = [Bv[0] + cx / lc * r, Bv[1] + cz / lc * r], SEG = 4;
+      for (let k = 0; k <= SEG; k++) {const t = k / SEG, u = 1 - t; pts.push([u * u * p1[0] + 2 * u * t * Bv[0] + t * t * p2[0], u * u * p1[1] + 2 * u * t * Bv[1] + t * t * p2[1]]);}
+    }
+    for (let i = 0; i < n; i++) map[i] = (starts[(i + 1) % n] - 1 + pts.length) % pts.length;   // 第 i 个角的最后一点 → 第 i+1 个角的第一点，就是原来的第 i 条边
+    return {pts, map};
+  }
+  function flatRoof(b, p, y, col, hl = []) {
+    const contour = p.map(([x, z]) => new THREE.Vector2(x, z));
+    const holes = (hl || []).map(r => r.map(([x, z]) => new THREE.Vector2(x, z)));
+    const all = [...p, ...(hl || []).flat()];
+    let tris;
+    try {tris = THREE.ShapeUtils.triangulateShape(contour, holes);} catch (e) {return;}
+    for (const t of tris) {
+      const [a, c, d] = t.map(k => all[k]);
+      // 朝上：(c-a)×(d-a) 的 y 分量要 > 0
+      const cr = (c[1] - a[1]) * (d[0] - a[0]) - (c[0] - a[0]) * (d[1] - a[1]);
+      const ord = cr > 0 ? [a, c, d] : [a, d, c];
+      for (const q of ord) {b.pos.push(q[0], y, q[1]); b.uv.push(q[0] / 8, q[1] / 8); b.col.push(...col); b.nrm.push(0, 1, 0);}
+    }
+  }
+  // 一圈挑出来的线脚：外面、顶面、底面
+  function band(b, p, y0, y1, d, col) {
+    const n = p.length, q = offRing(p, d);
+    const push = (pts, nn) => {for (const v of pts) {b.pos.push(...v); b.nrm.push(...nn); b.uv.push(0, 0); b.col.push(...col);}};
+    for (let k = 0; k < n; k++) {
+      const a = p[k], c = p[(k + 1) % n], A = q[k], C = q[(k + 1) % n], dx = c[0] - a[0], dz = c[1] - a[1], L = Math.hypot(dx, dz);
+      if (L < .05) continue;
+      const nx = dz / L, nz = -dx / L;
+      push([[A[0], y0, A[1]], [C[0], y1, C[1]], [C[0], y0, C[1]], [A[0], y0, A[1]], [A[0], y1, A[1]], [C[0], y1, C[1]]], [nx, 0, nz]);
+      push([[a[0], y1, a[1]], [C[0], y1, C[1]], [A[0], y1, A[1]], [a[0], y1, a[1]], [c[0], y1, c[1]], [C[0], y1, C[1]]], [0, 1, 0]);
+      push([[a[0], y0, a[1]], [A[0], y0, A[1]], [C[0], y0, C[1]], [a[0], y0, a[1]], [C[0], y0, C[1]], [c[0], y0, c[1]]], [0, -1, 0]);
+    }
+  }
+  function offRing(p, d) {
+    const n = p.length, out = [];
+    for (let k = 0; k < n; k++) {
+      const a = p[(k - 1 + n) % n], c = p[k], e = p[(k + 1) % n];
+      const l1 = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, l2 = Math.hypot(e[0] - c[0], e[1] - c[1]) || 1;
+      const n1 = [(c[1] - a[1]) / l1, -(c[0] - a[0]) / l1], n2 = [(e[1] - c[1]) / l2, -(e[0] - c[0]) / l2];
+      let mx = n1[0] + n2[0], mz = n1[1] + n2[1]; const ml = Math.hypot(mx, mz) || 1; mx /= ml; mz /= ml;
+      const cosA = Math.max(.35, mx * n2[0] + mz * n2[1]);
+      out.push([c[0] + mx * d / cosA, c[1] + mz * d / cosA]);
+    }
+    return out;
+  }
+  // 店门口的雨棚：从墙上挑出去一块薄板
+  // sl：外沿往下斜多少（帆布遮阳篷），fl：前沿垂下的帘边高
+  function canopy(b, ax, az, bx, bz, nx, nz, y, d, col, sl = 0, fl = 0) {
+    const t = .18, A = [ax + nx * d, az + nz * d], C = [bx + nx * d, bz + nz * d];
+    const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz), ux = dx / L * .3, uz = dz / L * .3;
+    const a = [ax + ux, az + uz], c = [bx - ux, bz - uz], A2 = [A[0] + ux, A[1] + uz], C2 = [C[0] - ux, C[1] - uz];
+    const push = (pts, nn, cc = col) => {for (const v of pts) {b.pos.push(...v); b.nrm.push(...nn); b.uv.push(0, 0); b.col.push(...cc);}};
+    const yo = y - sl;
+    push([[a[0], y + t, a[1]], [C2[0], yo + t, C2[1]], [A2[0], yo + t, A2[1]], [a[0], y + t, a[1]], [c[0], y + t, c[1]], [C2[0], yo + t, C2[1]]], sl ? [nx * .45, .89, nz * .45] : [0, 1, 0]);
+    push([[a[0], y, a[1]], [A2[0], yo, A2[1]], [C2[0], yo, C2[1]], [a[0], y, a[1]], [C2[0], yo, C2[1]], [c[0], y, c[1]]], [0, -1, 0], [col[0] * .6, col[1] * .6, col[2] * .6]);
+    push([[A2[0], yo - fl, A2[1]], [C2[0], yo + t, C2[1]], [C2[0], yo - fl, C2[1]], [A2[0], yo - fl, A2[1]], [A2[0], yo + t, A2[1]], [C2[0], yo + t, C2[1]]], [nx, 0, nz], [col[0] * .9, col[1] * .9, col[2] * .9]);
+  }
+  function parapet(b, p, top, hh, wc = [.86, .84, .8]) {
+    const n = p.length;
+    for (let k = 0; k < n; k++) {
+      const [ax, az] = p[k], [bx, bz] = p[(k + 1) % n], dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz);
+      if (L < .05) continue;
+      const nx = dz / L, nz = -dx / L, ix = -nx * .25, iz = -nz * .25;
+      // 外面一圈（接着墙往上）、顶面、里面
+      const push = (pts, nn, c) => {for (const q of pts) {b.pos.push(...q); b.nrm.push(...nn); b.uv.push(0, 0); b.col.push(...c);}};
+      push([[ax, top, az], [bx, top + hh, bz], [bx, top, bz], [ax, top, az], [ax, top + hh, az], [bx, top + hh, bz]], [nx, 0, nz], wc);
+      push([[ax + ix, top + hh, az + iz], [bx, top + hh, bz], [ax, top + hh, az], [ax + ix, top + hh, az + iz], [bx + ix, top + hh, bz + iz], [bx, top + hh, bz]], [0, 1, 0], [.8, .79, .76]);
+      push([[bx + ix, top, bz + iz], [ax + ix, top + hh, az + iz], [ax + ix, top, az + iz], [bx + ix, top, bz + iz], [bx + ix, top + hh, bz + iz], [ax + ix, top + hh, az + iz]], [-nx, 0, -nz], [.7, .69, .66]);
+    }
+  }
+  // 屋顶杂物：楼梯间、水箱（不锈钢圆罐）、太阳能
+  const boxG = new THREE.BoxGeometry(1, 1, 1).toNonIndexed(), cylG = new THREE.CylinderGeometry(.5, .5, 1, 12).toNonIndexed();
+  const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpE = new THREE.Euler();
+  function addG(b, geo, x, y, z, sx, sy, sz, ry, col) {
+    tmpM.compose(new V3(x, y, z), tmpQ.setFromEuler(tmpE.set(0, ry, 0)), new V3(sx, sy, sz));
+    const pp = geo.attributes.position, nn = geo.attributes.normal, v = new V3(), w = new V3(), nm = new THREE.Matrix3().getNormalMatrix(tmpM);
+    for (let k = 0; k < pp.count; k++) {v.fromBufferAttribute(pp, k).applyMatrix4(tmpM); w.fromBufferAttribute(nn, k).applyMatrix3(nm).normalize(); b.pos.push(v.x, v.y, v.z); b.nrm.push(w.x, w.y, w.z); b.uv.push(0, 0); b.col.push(...col);}
+  }
+  function pipIn(p, x, z) {let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) {const xi = p[i][0], zi = p[i][1], xj = p[j][0], zj = p[j][1]; if (((zi > z) !== (zj > z)) && (x < (xj - xi) * (z - zi) / (zj - zi) + xi)) c = !c;} return c;}
+  function clutter(b, bd, top, ki) {
+    const p = bd.p;
+    let cx = 0, cz = 0; for (const q of p) {cx += q[0]; cz += q[1];} cx /= p.length; cz /= p.length;
+    const [ax, az] = p[0], [bx, bz] = p[1], ang = Math.atan2(bx - ax, bz - az);
+    let r = 0;
+    for (const q of p) r = Math.max(r, Math.hypot(q[0] - cx, q[1] - cz));
+    const n = Math.min(5, 1 + Math.floor(r / 9));
+    for (let k = 0; k < n; k++) {
+      const hk = hsh(ki * 13 + k, k * 7.7);
+      const x = cx + (hsh(ki + k, 1.3) - .5) * r * .9, z = cz + (hsh(ki + k, 2.7) - .5) * r * .9;
+      if (!pipIn(p, x, z) || !pipIn(p, x + 2, z) || !pipIn(p, x - 2, z) || !pipIn(p, x, z + 2) || !pipIn(p, x, z - 2)) continue;
+      if (k === 0 && bd.h > 12) addG(b, boxG, x, top + 1.5, z, 3.2, 3, 4.2, ang, [.86, .84, .79]);           // 楼梯间
+      else if (hk < .5) {addG(b, cylG, x, top + .9, z, 1.6, 1.8, 1.6, 0, [.92, .93, .94]); addG(b, boxG, x, top + .2, z, 2, .4, 2, ang, [.5, .5, .5]);}  // 不锈钢水箱
+      else if (hk < .75) addG(b, boxG, x, top + .45, z, 1.1, .9, .7, ang, [.9, .9, .88]);                   // 空调外机
+      else addG(b, boxG, x, top + .8, z, 3, .08, 1.6, ang, [.25, .3, .38]);                              // 太阳能板
+    }
+  }
+  // 鼓浪屿瓦色：卫星图上是橙红、砖红、褐红深浅不一
+  const villaTile = ki => {const k = Math.floor(ki * 4513) % 5, j = .9 + hsh(ki, 6.6) * .14; return [[1, .82, .72], [1, .74, .62], [.92, .7, .6], [1, .86, .76], [.85, .66, .58]][k].map(v => Math.min(1.05, v * j));};
+  // 任意轮廓的四坡顶：外圈挑檐、往里收 d 米升高、中间一块平顶
+  function insetRoof(b, p, y0, ki) {
+    const n = p.length; if (n < 3 || n > 40) return false;
+    let A = 0, per = 0; for (let k = 0; k < n; k++) {const [ax, az] = p[k], [bx, bz] = p[(k + 1) % n]; A += ax * bz - bx * az; per += Math.hypot(bx - ax, bz - az);}
+    A = Math.abs(A) / 2; if (A < 20) return false;
+    const off = d => {   // 每个角点按两条边的内法线斜接偏移 d（d<0 往外）
+      const o = [];
+      for (let k = 0; k < n; k++) {
+        const [px_, pz_] = p[(k + n - 1) % n], [cx_, cz_] = p[k], [qx, qz] = p[(k + 1) % n];
+        let l1 = Math.hypot(cx_ - px_, cz_ - pz_) || 1, l2 = Math.hypot(qx - cx_, qz - cz_) || 1;
+        const n1 = [-(cz_ - pz_) / l1, (cx_ - px_) / l1], n2 = [-(qz - cz_) / l2, (qx - cx_) / l2];   // 内法线（外法线是 (dz,-dx)）
+        const dt = 1 + n1[0] * n2[0] + n1[1] * n2[1]; if (dt < .25) return null;
+        o.push([cx_ + (n1[0] + n2[0]) / dt * d, cz_ + (n1[1] + n2[1]) / dt * d]);
+      }
+      return o;
+    };
+    const sArea = r => {let s = 0; for (let k = 0; k < r.length; k++) s += r[k][0] * r[(k + 1) % r.length][1] - r[(k + 1) % r.length][0] * r[k][1]; return s / 2;};
+    const sA = sArea(p);
+    let d = Math.min(3.2, A / per * .85), inn = null;
+    for (let t = 0; t < 3 && !inn; t++, d *= .6) {
+      const q = off(d); if (!q) return false;
+      // 往里收以后面积要同号、不能太小，每条边也不能翻过来（窄的地方收过头）
+      let ok = Math.sign(sArea(q)) === Math.sign(sA) && Math.abs(sArea(q)) > A * .12;
+      for (let k = 0; ok && k < n; k++) {const ex = p[(k + 1) % n][0] - p[k][0], ez = p[(k + 1) % n][1] - p[k][1], fx = q[(k + 1) % n][0] - q[k][0], fz = q[(k + 1) % n][1] - q[k][1]; if (ex * fx + ez * fz < 0) ok = false;}
+      if (ok) inn = q;
+    }
+    d /= .6;   // 循环出来多乘了一次
+    if (!inn || d < .8) return false;
+    const out = off(-.5); if (!out) return false;
+    const rh = d * .62 + .5 * .62, col = villaTile(ki), yo = y0 - .5 * .62 + .3;
+    const rt = (a, c, e) => roofTri(b, a, c, e, col);
+    for (let k = 0; k < n; k++) {
+      const k2 = (k + 1) % n, a = [out[k][0], yo, out[k][1]], c = [out[k2][0], yo, out[k2][1]], e = [inn[k2][0], y0 + rh - .5 * .62 + .3, inn[k2][1]], f = [inn[k][0], y0 + rh - .5 * .62 + .3, inn[k][1]];
+      rt(a, c, e); rt(a, e, f);
+      // 屋檐底面
+      for (const q of [a, [p[k2][0], yo, p[k2][1]], c, a, [p[k][0], yo, p[k][1]], [p[k2][0], yo, p[k2][1]]]) {b.pos.push(q[0], q[1] - .02, q[2]); b.nrm.push(0, -1, 0); b.uv.push(0, 0); b.col.push(.5, .4, .35);}
+    }
+    // 中间平顶
+    let tris; try {tris = THREE.ShapeUtils.triangulateShape(inn.map(([x, z]) => new THREE.Vector2(x, z)), []);} catch (e) {tris = [];}
+    const yt = y0 + rh - .5 * .62 + .3;
+    for (const t of tris) rt(...t.map(k => [inn[k][0], yt, inn[k][1]]));
+    return true;
+  }
+  function roofTri(b, a, c, d, col) {
+    const ab = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], ad = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+    let nx = ab[1] * ad[2] - ab[2] * ad[1], ny = ab[2] * ad[0] - ab[0] * ad[2], nz = ab[0] * ad[1] - ab[1] * ad[0];
+    if (ny < 0) {[c, d] = [d, c]; nx = -nx; ny = -ny; nz = -nz;}
+    const l = Math.hypot(nx, ny, nz) || 1;
+    if (l < 1e-6) return;
+    const sx = nx / l, sz = nz / l, sl = Math.hypot(sx, sz), tx = sl > 1e-3 ? -sz / sl : 1, tz = sl > 1e-3 ? sx / sl : 0, gx = sl > 1e-3 ? sx / sl : 0, gz = sl > 1e-3 ? sz / sl : 1;
+    for (const q of [a, c, d]) {b.pos.push(...q); b.nrm.push(nx / l, ny / l, nz / l); b.uv.push((q[0] * tx + q[2] * tz) / 2.5, (q[1] * 1.6 - (q[0] * gx + q[2] * gz)) / 2.5); b.col.push(...col);}
+  }
+  function hipRoof(b, r, y0, st, ki) {
+    let [cx, cz, L, Wd, ang] = r;
+    const isT = st === 'temple', ov = isT ? 1.0 : .6;
+    let ux = Math.cos(ang), uz = Math.sin(ang);
+    if (Wd > L) {[L, Wd] = [Wd, L]; [ux, uz] = [-uz, ux];}
+    const vx = -uz, vz = ux;
+    const hl = L / 2 + ov, hw = Wd / 2 + ov, rh = Math.min(8, Wd * (st === 'temple' ? .45 : .34)), rl = Math.max(0, hl - hw);
+    const P = (a, c, y) => [cx + ux * a + vx * c, y, cz + uz * a + vz * c];
+    const y00 = y0; if (isT) y0 += 2.2;                 // 寺庙：重檐，上檐抬高 2.2 米，下面一圈下檐 + 一段红墙
+    const lift = isT ? .75 : 0;                          // 寺庙屋檐四角起翘
+    const e = [P(-hl, -hw, y0 + lift), P(hl, -hw, y0 + lift), P(hl, hw, y0 + lift), P(-hl, hw, y0 + lift)], r0 = P(-rl, 0, y0 + rh), r1 = P(rl, 0, y0 + rh);
+    const col = st === 'xmu' ? [.95, .62, .5] : st === 'temple' ? [1.2, 1.7, .7] : villaTile(ki);   // 寺庙：金黄琉璃瓦（瓦贴图偏红，绿通道要拉高）
+    const tri = (a, c, d) => {
+      const ab = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], ad = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+      let nx = ab[1] * ad[2] - ab[2] * ad[1], ny = ab[2] * ad[0] - ab[0] * ad[2], nz = ab[0] * ad[1] - ab[1] * ad[0];
+      if (ny < 0) {[c, d] = [d, c]; nx = -nx; ny = -ny; nz = -nz;}
+      const l = Math.hypot(nx, ny, nz) || 1;
+      // 瓦的方向顺着坡：u 沿屋檐，v 沿坡
+      const sx = nx / l, sz = nz / l, sl = Math.hypot(sx, sz) || 1, tx = -sz / sl, tz = sx / sl;
+      for (const q of [a, c, d]) {b.pos.push(...q); b.nrm.push(nx / l, ny / l, nz / l); b.uv.push((q[0] * tx + q[2] * tz) / 2.5, (q[1] * 1.6 - (q[0] * sx + q[2] * sz) / sl) / 2.5); b.col.push(...col);}
+    };
+    if (isT) {                                    // 寺庙：檐口中点不抬、四角起翘，屋面拆成几片显出弧度
+      const m01 = P(0, -hw, y0), m23 = P(0, hw, y0), m12 = P(hl, 0, y0), m30 = P(-hl, 0, y0);
+      tri(e[0], m01, r0); tri(m01, r1, r0); tri(m01, e[1], r1);
+      tri(e[2], m23, r1); tri(m23, r0, r1); tri(m23, e[3], r0);
+      tri(e[1], m12, r1); tri(m12, e[2], r1); tri(e[3], m30, r0); tri(m30, e[0], r0);
+    } else {
+    tri(e[0], e[1], r1); tri(e[0], r1, r0);       // 长边两坡
+    tri(e[2], e[3], r0); tri(e[2], r0, r1);
+    tri(e[1], e[2], r1); tri(e[3], e[0], r0);     // 两头的三角坡
+    }
+    // 屋檐底面
+    for (const [a, c, d] of [[e[0], e[2], e[1]], [e[0], e[3], e[2]]]) for (const q of [a, c, d]) {b.pos.push(q[0], q[1] - .02, q[2]); b.nrm.push(0, -1, 0); b.uv.push(0, 0); b.col.push(.5, .4, .35);}
+    if (isT) {
+      const push = (q, n, c) => {b.pos.push(...q); b.nrm.push(...n); b.uv.push((q[0] + q[2]) / 2.5, q[1] / 2.5); b.col.push(...c);};
+      const cl = [.95, .62, .3];
+      // 下檐：外沿比墙伸出 2.4 米、四角起翘，往里斜上到墙线
+      const H0 = L / 2 + 2.4, W0 = Wd / 2 + 2.4, Hi = L / 2 - .2, Wi = Wd / 2 - .2, yl = y00 - .2, yh = y00 + 1.0;
+      const o = [P(-H0, -W0, yl + .6), P(H0, -W0, yl + .6), P(H0, W0, yl + .6), P(-H0, W0, yl + .6)], im = [P(-Hi, -Wi, yh), P(Hi, -Wi, yh), P(Hi, Wi, yh), P(-Hi, Wi, yh)];
+      for (let q = 0; q < 4; q++) {const a = o[q], c = o[(q + 1) % 4], d = im[(q + 1) % 4], f2 = im[q], mo = [(a[0] + c[0]) / 2, yl, (a[2] + c[2]) / 2], mi = [(d[0] + f2[0]) / 2, yh, (d[2] + f2[2]) / 2]; tri(a, mo, mi); tri(a, mi, f2); tri(mo, c, d); tri(mo, d, mi);}
+      // 两层檐之间一圈红墙（法线朝外）
+      const wc = [.72, .24, .2];
+      for (let q = 0; q < 4; q++) {const a = im[q], c = im[(q + 1) % 4], mx = (a[0] + c[0]) / 2 - cx, mz = (a[2] + c[2]) / 2 - cz, ml = Math.hypot(mx, mz) || 1, n = [mx / ml, 0, mz / ml];
+        const A = a, B_ = c, C = [c[0], y0 + .1, c[2]], D = [a[0], y0 + .1, a[2]]; for (const t of [A, B_, C, A, C, D]) push(t, n, wc);}
+      // 正脊：一道脊 + 两头燕尾往外往上翘
+      const rc = [.95, .78, .35], rb = [ux, uz];
+      for (const [p0, sg] of [[r0, -1], [r1, 1]]) {
+        const tip = [p0[0] + rb[0] * sg * 2.2, p0[1] + 1.5, p0[2] + rb[1] * sg * 2.2], low = [p0[0] - rb[0] * sg * .8, p0[1] + .15, p0[2] - rb[1] * sg * .8], up = [p0[0], p0[1] + .7, p0[2]];
+        for (const n of [[vx, 0, vz], [-vx, 0, -vz]]) for (const t of [low, tip, up]) push(t, n, rc);
+      }
+      {const a = [r0[0], r0[1] + .05, r0[2]], c = [r1[0], r1[1] + .05, r1[2]], a2 = [r0[0], r0[1] + .6, r0[2]], c2 = [r1[0], r1[1] + .6, r1[2]];
+        for (const n of [[vx, 0, vz], [-vx, 0, -vz]]) for (const t of [a, c, c2, a, c2, a2]) push(t, n, rc);}
+    }
+  }
+
+  // ================= 标线、斑马线 =================
+  const lineMat = new THREE.MeshStandardMaterial({color: '#f2f2ee', roughness: .7, vertexColors: true});
+  function buildMarks(d) {
+    const pos = [], col = [];
+    const strip = (pts, w, dash, c) => {
+      // 每 3 米取一个点，贴着地形
+      const P = [];
+      for (let k = 0; k < pts.length - 1; k++) {
+        const [ax, az] = pts[k], [bx, bz] = pts[k + 1], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 3));
+        for (let s = 0; s < n; s++) P.push([ax + (bx - ax) * s / n, az + (bz - az) * s / n]);
+      }
+      P.push(pts[pts.length - 1]);
+      let acc = 0;
+      for (let k = 0; k < P.length - 1; k++) {
+        const [ax, az] = P[k], [bx, bz] = P[k + 1], L = Math.hypot(bx - ax, bz - az);
+        if (L < .01) continue;
+        const nx = -(bz - az) / L * w / 2, nz = (bx - ax) / L * w / 2;
+        let s0 = 0;
+        while (s0 < L) {
+          let s1 = L;
+          if (dash) {const ph = (acc + s0) % 9; if (ph >= 3) {s0 += 9 - ph; continue;} s1 = Math.min(L, s0 + 3 - ph);}
+          const x0 = ax + (bx - ax) * s0 / L, z0 = az + (bz - az) * s0 / L, x1 = ax + (bx - ax) * s1 / L, z1 = az + (bz - az) * s1 / L;
+          const y0 = ground(x0, z0) + .05, y1 = ground(x1, z1) + .05;
+          pos.push(x0 - nx, y0, z0 - nz, x1 + nx, y1, z1 + nz, x1 - nx, y1, z1 - nz, x0 - nx, y0, z0 - nz, x0 + nx, y0, z0 + nz, x1 + nx, y1, z1 + nz);
+          for (let q = 0; q < 6; q++) col.push(...c);
+          s0 = s1 + .001;
+        }
+        acc += L;
+      }
+    };
+    for (const l of d.mk.y || []) strip(l, .15, false, [.92, .72, .2]);
+    for (const l of d.mk.d || []) strip(l, .15, true, [.95, .95, .93]);
+    for (const l of d.mk.e || []) strip(l, .15, false, [.95, .95, .93]);
+    // 斑马线：横穿马路一道道白条
+    for (const [x, z, a, w] of d.z || []) {
+      const ux = Math.sin(a), uz = Math.cos(a), vx = uz, vz = -ux;
+      for (let s = -w / 2 + .5; s < w / 2 - .3; s += 1.0) {
+        const cx = x + vx * s, cz = z + vz * s, y = ground(cx, cz) + .055, hl = 2, hw = .25;
+        const q = (a_, b_) => [cx + ux * a_ + vx * b_, y, cz + uz * a_ + vz * b_];
+        const A = q(-hl, -hw), B = q(hl, -hw), C = q(hl, hw), D = q(-hl, hw);
+        // 朝上
+        pos.push(...A, ...C, ...B, ...A, ...D, ...C);
+        for (let k = 0; k < 6; k++) col.push(.96, .96, .94);
+      }
+    }
+    if (!pos.length) return null;
+    // 顶点顺序不保证都朝上：法线直接给向上，双面画
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    const nn = new Float32Array(pos.length); for (let k = 1; k < nn.length; k += 3) nn[k] = 1;
+    g.setAttribute('normal', new THREE.BufferAttribute(nn, 3));
+    const m = new THREE.Mesh(g, lineMat);
+    m.receiveShadow = true;
+    return m;
+  }
+  lineMat.side = THREE.DoubleSide;
+
+  // ================= 树、路灯 =================
+  // 玩具风树（宣传图）：圆滚滚的树冠球 + 短粗树干。三种：大圆球、三球一簇、高椭圆
+  const ball = (r, x, y, z, sx = 1, sy = 1, sz = 1) => {const g = new THREE.IcosahedronGeometry(r, 2); g.scale(sx, sy, sz); g.translate(x, y, z); g.deleteAttribute('uv'); return g;};
+  const trunk = (h, r0, r1) => {const t = new THREE.CylinderGeometry(r1, r0, h, 9); t.translate(0, h / 2, 0); t.deleteAttribute('uv'); return t;};
+  const TREEV = [
+    {leaf: mergeGeometries([ball(2.5, 0, 5.4, 0, 1, .92, 1), ball(1.4, 1.6, 4.4, .6), ball(1.3, -1.4, 4.6, -.8)]), bark: trunk(4.2, .34, .24)},
+    {leaf: mergeGeometries([ball(1.9, 0, 6.2, 0), ball(1.7, 1.5, 4.9, .3), ball(1.7, -1.3, 5.0, .9), ball(1.6, .2, 4.8, -1.5)]), bark: trunk(4.6, .3, .2)},
+    {leaf: mergeGeometries([ball(1.9, 0, 6.0, 0, 1, 1.55, 1), ball(1.2, 0, 3.9, 0)]), bark: trunk(3.6, .28, .2)},
+  ];
+  const leafTex = TL.load('../assets/trees/leaf.png'); leafTex.colorSpace = THREE.SRGBColorSpace; leafTex.anisotropy = 4;
+  const leafMat = new THREE.MeshStandardMaterial({roughness: .72, color: '#3a962a'});   // 玩具风：哑光亮绿，没有树叶贴图
+  const barkMat = new THREE.MeshStandardMaterial({color: '#6a5442', roughness: .85});
+  // 椰子树（鹭江道、演武路）
+  function palmGeo() {
+    const t = new THREE.CylinderGeometry(.18, .32, 9, 6, 6); t.translate(0, 4.5, 0);
+    const p = t.attributes.position; for (let i = 0; i < p.count; i++) {const y = p.getY(i); p.setX(i, p.getX(i) + .015 * y * y);} t.computeVertexNormals();
+    const ls = []; for (let k = 0; k < 9; k++) {const l = new THREE.PlaneGeometry(1.7, 5, 2, 5); l.translate(0, 2.5, 0); l.rotateX(Math.PI / 2 - .35); const q = l.attributes.position; for (let i = 0; i < q.count; i++) {const z = q.getZ(i); q.setY(i, q.getY(i) - .09 * z * z);} l.rotateY(k * Math.PI * 2 / 9 + rr(-.2, .2)); l.translate(1.2, 9, 0); ls.push(l);}
+    const f = mergeGeometries(ls); f.computeVertexNormals(); return {bark: t, leaf: f};
+  }
+  TREEV.push(palmGeo());
+  const palmLeaf = new THREE.MeshStandardMaterial({color: '#4fae32', side: THREE.DoubleSide, roughness: .7});
+  // 远处的树：一个低面数的树冠球 + 树干
+  const farTree = (() => {const c = new THREE.IcosahedronGeometry(2.6, 1); c.scale(1, .92, 1); c.translate(0, 5.4, 0); const t = new THREE.CylinderGeometry(.22, .3, 4, 5); t.translate(0, 2, 0); return {leaf: c, bark: t};})();
+  const farLeafMat = new THREE.MeshStandardMaterial({color: '#3a962a', roughness: .8});
+  // 地编 降绘制：远处（200~1000 米）的椰子树用低面数版（原来远处也用近处那棵，约 1000 面一棵、四五千棵 → 一百多万面）：5 棱弯树干 + 6 片两段的叶子，约 50 面
+  const farPalm = (() => {const t = new THREE.CylinderGeometry(.18, .32, 9, 5, 3); t.translate(0, 4.5, 0); const p = t.attributes.position; for (let i = 0; i < p.count; i++) {const y = p.getY(i); p.setX(i, p.getX(i) + .015 * y * y);} t.computeVertexNormals();
+    const ls = []; for (let k = 0; k < 6; k++) {const l = new THREE.PlaneGeometry(1.9, 5, 1, 2); l.translate(0, 2.5, 0); l.rotateX(Math.PI / 2 - .35); const q = l.attributes.position; for (let i = 0; i < q.count; i++) {const z = q.getZ(i); q.setY(i, q.getY(i) - .09 * z * z);} l.rotateY(k / 6 * Math.PI * 2); l.translate(1.2, 9, 0); ls.push(l);}
+    const f = mergeGeometries(ls); f.computeVertexNormals(); return {bark: t, leaf: f};})();
+  sandify(leafMat, '.22,.44,.15', .6); sandify(farLeafMat, '.22,.44,.15', .6); sandify(palmLeaf, '.25,.48,.18', .5);   // 沙盘里的树：清新的中绿
+  // 路灯：灰色灯杆 + 弯臂 + 灯头（夜里亮）
+  // 玩具风路灯（宣传图）：圆润的白灯杆、底下一个圆座、顶上弯出去一个圆灯罩
+  const lampGeo = (() => {
+    const pole = new THREE.CylinderGeometry(.11, .15, 8.6, 14); pole.translate(0, 4.3, 0);
+    const base = new THREE.CylinderGeometry(.3, .36, .5, 16); base.translate(0, .25, 0);
+    const knob = new THREE.SphereGeometry(.17, 14, 10); knob.translate(0, 8.65, 0);
+    const arm = new THREE.CylinderGeometry(.07, .07, 1.9, 10); arm.rotateZ(Math.PI / 2); arm.translate(.95, 8.7, 0);
+    const cap = new THREE.SphereGeometry(.42, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2); cap.translate(1.95, 8.62, 0);
+    return mergeGeometries([pole, base, knob, arm, cap].map(g => {g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g;}));
+  })();
+  const headGeo = new THREE.SphereGeometry(.34, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2); headGeo.translate(1.95, 8.64, 0);   // 灯罩底下发光的半球
+  // 地编 降绘制：远处（200~1000 米）的路灯低面数版——原来远处也用近处那盏（灯杆 + 灯头约 1000 面、一千多盏 → 一百多万面）：5 棱灯杆 + 方臂 + 小灯罩，约 50 面
+  const farLampGeo = (() => {const pole = new THREE.CylinderGeometry(.11, .15, 8.6, 5); pole.translate(0, 4.3, 0); const arm = new THREE.BoxGeometry(1.9, .12, .12); arm.translate(.95, 8.7, 0); const cap = new THREE.CylinderGeometry(.2, .42, .22, 6); cap.translate(1.95, 8.73, 0);
+    return mergeGeometries([pole, arm, cap].map(g => {g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g;}));})();
+  const farHeadGeo = new THREE.CylinderGeometry(.34, .2, .12, 6); farHeadGeo.translate(1.95, 8.56, 0);
+  const lampMat = new THREE.MeshStandardMaterial({color: '#f3f1ea', metalness: 0, roughness: .5});
+  const headMat = new THREE.MeshStandardMaterial({color: '#fff6dc', emissive: '#ffd9a0', emissiveIntensity: 0, roughness: .3});
+  ctx.onTod.push(t => {headMat.emissiveIntensity = t.night * 3;});
+  const tmpO = new THREE.Object3D();
+  function buildTrees(d, near) {
+    const out = [];
+    const byT = [[], [], [], []];
+    for (const t of d.t || []) {
+      if (ctx.noTree && ctx.noTree(t[0], t[1], t[3] * (t[2] === 0 ? 1.1 : 1))) continue;   // 室内（商场里）、桥面投影外扩 3 米 + 树冠半径内不长树（第三个参数：树的缩放）
+      // 类型：0 林地，1 行道树，2 公园，3 椰子
+      const ty = t[2] === 3 ? 3 : t[2] === 1 ? 1 : t[2] === 2 ? (Math.floor(hsh(t[0], t[1]) * 3)) : (hsh(t[0], t[1]) < .5 ? 0 : 2);
+      byT[ty].push(t);
+    }
+    byT.forEach((arr, ty) => {
+      if (!arr.length) return;
+      const V = near ? TREEV[ty] : (ty === 3 ? farPalm : farTree);
+      const lm = ty === 3 ? palmLeaf : near ? leafMat : farLeafMat;
+      const im1 = new THREE.InstancedMesh(V.bark, barkMat, arr.length), im2 = new THREE.InstancedMesh(V.leaf, lm, arr.length);
+      arr.forEach((t, k) => {
+        tmpO.position.set(t[0], ground(t[0], t[1]) - .1, t[1]); tmpO.rotation.set(0, hsh(t[1], t[0]) * 6.28, 0); const s = t[3] * (ty === 0 ? 1.1 : 1); tmpO.scale.set(s, s, s); tmpO.updateMatrix();
+        im1.setMatrixAt(k, tmpO.matrix); im2.setMatrixAt(k, tmpO.matrix);
+        const c = new THREE.Color().setHSL(.25 + hsh(t[0], 5) * .07, .35 + hsh(t[1], 3) * .2, .75 + hsh(t[0], t[1]) * .25);
+        im2.setColorAt(k, c);
+      });
+      im1.castShadow = im2.castShadow = true; im2.receiveShadow = true; im1.userData.tree = im2.userData.tree = true;
+      out.push(im1, im2);
+    });
+    const LL = (d.l || []).filter(([x, z]) => !(ctx.deckOver && ctx.deckOver(x, z, 10)));   // 头顶上的桥面离地不到 10 米：路灯（9.5 米高）会从桥面里穿出来，不画
+    if (LL.length) {
+      const a = new THREE.InstancedMesh(near ? lampGeo : farLampGeo, lampMat, LL.length), b = new THREE.InstancedMesh(near ? headGeo : farHeadGeo, headMat, LL.length);
+      LL.forEach(([x, z, r], k) => {tmpO.position.set(x, ground(x, z), z); tmpO.rotation.set(0, r - Math.PI / 2, 0); tmpO.scale.set(1, 1, 1); tmpO.updateMatrix(); a.setMatrixAt(k, tmpO.matrix); b.setMatrixAt(k, tmpO.matrix);});
+      a.castShadow = true; out.push(a, b);
+    }
+    return out;
+  }
+
+  // ================= 水面（湖、池塘） =================
+  // 湖：比海暗一点、偏绿，浪小，岸边按水深变浅
+  const lakeMat = ctx.waterMat ? ctx.waterMat({lake: true, deep: [.02, .075, .085], shallow: [.07, .16, .13], amp: .12, foam: 0, graze: .5})   /* 生图建模 风景第 3 步：湖水从发暗的灰绿调成亮一些的蓝绿，平视倒影 0.28 → 0.5 */ : new THREE.MeshStandardMaterial({color: '#2c4f52', roughness: .05});
+  function buildWater(d) {
+    const geos = [];
+    for (const [lvl, r] of d.water || []) {
+      const [outer, ...holes] = r;
+      const y = lvl < 3 ? Math.min(lvl, 1.4) : lvl;   // 整片湖统一的水位；城区湖（原水位 < 3 米）统一 1.4 米，比 2 米的岸低 0.6 米（地编 水边返修：main.js 的 ground() 按 data/shore.json 把湖外的岸抬到 2 米、湖底压到水位下）
+      const sh = new THREE.Shape(outer.map(([x, z]) => new THREE.Vector2(x, -z)));
+      sh.holes = holes.map(h => new THREE.Path(h.map(([x, z]) => new THREE.Vector2(x, -z))));
+      const g = new THREE.ShapeGeometry(sh); g.rotateX(-Math.PI / 2); g.translate(0, y, 0); geos.push(g);
+    }
+    if (!geos.length) return null;
+    const m = new THREE.Mesh(mergeGeometries(geos), lakeMat); m.receiveShadow = true; return m;
+  }
+
+  // ================= 分块管理：按距离流式读数据，近处细楼、远处简模，太远就卸掉 =================
+  const chunks = W.chunks.map(([i, j, n]) => ({i, j, n, d: null, cx: i * CH + CH / 2, cz: j * CH + CH / 2, lod: -1, bldLod: 0, terrain: null, near: null, trees: null, treeMode: 0, loading: false}));
+  const CK = new Map(chunks.map(c => [c.i + ',' + c.j, c]));
+  const QS = new URLSearchParams(location.search), LOADR = 5200, NEARB = +QS.get('nearb') || 800, UNLOADR = 6500, MDLR = 520;   // MDLR：这个圈里的块套居民楼模型（resbld.js）
+  let inflight = 0;
+  async function fetchChunk(c) {
+    if (c.d) return c.d;
+    if (c.loading) return c.loading;
+    inflight++;
+    c.loading = (async () => {
+      const d = await (await fetch(`data/c/${c.i}_${c.j}.json`, {cache: "no-cache"})).json();
+      c.d = d;
+      // 碰撞
+      for (const b of d.b) {
+        let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+        for (const [x, z] of b.p) {x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z);}
+        const o = {p: b.p, hl: b.hl, bb: [x0, z0, x1, z1], y0: (b.g ?? 2) - 3, y1: (b.g ?? 2) + (b.h || 30)};   // 楼的碰撞只到楼顶（地编 高架返修）：高架从矮楼顶上跨过时，桥上的车、人不再撞到看不见的楼
+        if (ctx.addColl) ctx.addColl(o); else ctx.colliders.push(o);
+      }
+      // 小障碍：树干、路灯杆、街具（车和人都过不去）
+      if (ctx.addObs) {
+        // 不长树的地方（商场里、高架底下）树干也不登记；头顶上有高架的路灯杆、街具也不登记——小障碍不分高度，不然会挡住桥面上开过去的车（地编）
+        // 第 4 个参数：高度（米，玩法设计的「跳过矮障碍」按它判断能不能跳）——按 street.js 里画出来的样子：树干到树冠 6 米 × 缩放、路灯 9.5 米、路牌 3 米；
+        // 垃圾桶 1.1、长椅靠背 0.95、路桩 0.95、消防栓 0.8 米（含 0.15 米路缘）
+        const FH = {sign: 3.0, bin: 1.1, bench: .95, bollard: .95, hydrant: .8};
+        for (const t of d.t || []) if (!(ctx.noTree && ctx.noTree(t[0], t[1], t[3] * (t[2] === 0 ? 1.1 : 1)))) ctx.addObs(t[0], t[1], (t[2] === 3 ? .28 : .34) * Math.min(1.6, t[3] || 1), 6 * (t[3] || 1));
+        for (const [x, z] of d.l || []) if (!(ctx.deckOver && ctx.deckOver(x, z))) ctx.addObs(x, z, .24, 9.5);
+        for (const f of d.fu || []) if (!(ctx.deckOver && ctx.deckOver(f[0], f[1]))) ctx.addObs(f[0], f[1], .45, FH[f[2]] ?? 1.1);
+      }
+      c.water = buildWater(d); if (c.water) scene.add(c.water);
+      inflight--;
+      return d;
+    })();
+    return c.loading;
+  }
+  function setBld(c, lod, mdl = false) {          // 0 无，1 简模，2 细模；mdl：套居民楼模型的楼不再拉体块（resbld.js 实例化画）
+    mdl = !!(mdl && lod === 2 && RB.ready);
+    if ((c.bldLod === lod && !!c.mdl === mdl) || !c.d) return;
+    if (c.bld) for (const m of c.bld) {scene.remove(m); m.geometry.dispose();}
+    c.bld = lod ? buildBuildings(mdl ? c.d.b.filter(b => !RB.pick(b)) : c.d.b, lod === 1) : null;
+    c.mdl = mdl; if (mdl) RB.add(c); else RB.remove(c);
+    if (c.bld && lod === 1) for (const m of c.bld) m.castShadow = false;   // 远处简模不投影
+    if (c.bld) for (const m of c.bld) scene.add(m);
+    c.bldLod = lod;
+  }
+  // 起步：先把起点周围读进来再开场
+  async function loadAround(x, z, R, onp) {
+    const list = chunks.filter(c => Math.hypot(c.cx - x, c.cz - z) < R).sort((a, b) => Math.hypot(a.cx - x, a.cz - z) - Math.hypot(b.cx - x, b.cz - z));
+    let done = 0, k = 0;
+    await Promise.all(Array.from({length: 6}, async () => {while (k < list.length) {const c = list[k++]; await fetchChunk(c); setBld(c, Math.hypot(c.cx - x, c.cz - z) < NEARB ? 2 : 1); onp?.(++done / list.length, done, list.length);}}));
+  }
+  // 地形 LOD：近处 512 像素地块贴图 + 细网格，远处 64 像素 + 粗网格
+  function setTerrain(c, lod) {
+    if (c.lod === lod) return;
+    if (c.terrain) {scene.remove(c.terrain); c.terrain.geometry.dispose(); c.terrain.material.dispose(); c.tex?.forEach(t => t.dispose());}
+    const res = lod === 2 ? 1024 : lod === 1 ? 256 : 64, n = lod === 2 ? 64 : lod === 1 ? 32 : 16;
+    c.tex = drawSplat(c, res);
+    const m = new THREE.Mesh(terrainGeo(c.i, c.j, n), terrainMat(c.tex[0], c.tex[1], c.i, c.j));
+    m.receiveShadow = true;
+    scene.add(m);
+    c.terrain = m; c.lod = lod;
+  }
+  function setDetail(c, on) {
+    if (!!c.near === on) return;
+    if (on) {
+      c.near = [];
+      const mk = buildMarks(c.d); if (mk) c.near.push(mk);
+      for (const f of ctx.detailHooks || []) c.near.push(...f(c));
+      for (const m of c.near) scene.add(m);
+    } else {for (const m of c.near) {scene.remove(m); if (m.isInstancedMesh) m.dispose(); else m.geometry.dispose();} c.near = null;}
+  }
+  function setTrees(c, mode) {   // 0 无，1 远处简模，2 近处细模
+    if (c.treeMode === mode) return;
+    if (c.trees) for (const m of c.trees) {scene.remove(m); m.dispose();}
+    c.trees = mode ? buildTrees(c.d, mode === 2) : null;
+    if (c.trees) for (const m of c.trees) scene.add(m);
+    c.treeMode = mode;
+  }
+  let busyT = 0;
+  function update(camPos, focus, dt, force = false) {
+    busyT -= dt;
+    if (busyT > 0 && !force) return;
+    busyT = .25;
+    const h = Math.max(0, camPos.y - focus.y);
+    // 每次最多升级几块，免得卡一下
+    let budget = force ? 999 : 3;
+    const sorted = chunks.map(c => ({c, d: Math.hypot(c.cx - focus.x, c.cz - focus.z)})).sort((a, b) => a.d - b.d);
+    let bb = force ? 999 : 2;
+    for (const {c, d} of sorted) {
+      const dc = Math.hypot(c.cx - camPos.x, c.cz - camPos.z, camPos.y - focus.y);   // 真 3D 距离：镜头在高空时脚下的块也算远
+      const dd = Math.min(d, dc);
+      if (!c.d) {if (dd < LOADR + h && inflight < 6 && !c.loading) fetchChunk(c); continue;}
+      if (dd > UNLOADR + h) {          // 卸掉
+        if (c.terrain) {scene.remove(c.terrain); c.terrain.geometry.dispose(); c.terrain.material.dispose(); c.tex?.forEach(t => t.dispose()); c.terrain = null; c.lod = -1;}
+        c.farB = false; c.ftree = false; setBld(c, 0); setDetail(c, false); setTrees(c, 0); continue;
+      }
+      const hc = Math.min(h, 900);
+      c.farB = dd > FARB + hc * .3;
+      if (!c.farB) {
+        const bl = dd < NEARB + hc * .4 ? 2 : 1, md = RB.ready && h < 420 && dd < MDLR + hc * .3;
+        if ((c.bldLod !== bl || !!c.mdl !== (md && bl === 2)) && (bb > 0 || c.bldLod === 0)) {setBld(c, bl, md); bb--;}
+        const lod = dd < 300 + hc * .3 ? 2 : dd < 1100 + hc ? 1 : 0;
+        if (c.lod !== lod && (budget > 0 || c.lod < 0)) {setTerrain(c, lod); budget--;}
+      }
+      setDetail(c, h < 350 && dd < 420 + h * .3);
+      const tm = dd < 200 + Math.min(h, 150) * .4 ? 2 : dd < 1000 + Math.min(h, 1500) * .3 ? 1 : 0;   // 近处细模树很重（几千面一棵），高空时只在脚下一小圈
+      // 地编 降绘制：中距离（简模）的树不再每块自己画（一块最多 10 次绘制），交给 4×4 合块的树（updateTreeBlocks）；合块建好之前先留着自己原来的
+      c.ftree = tm === 1 && !OLDC;
+      const twant = tm === 2 ? 2 : tm === 1 ? (OLDC ? 1 : c.inTB ? 0 : c.treeMode) : 0;
+      if (c.treeMode !== twant && (budget > 0 || twant === 0)) {setTrees(c, twant); if (twant) budget--;}
+    }
+    updateBlocks(force ? 999 : 2);
+    updateTreeBlocks(force ? 999 : 2);
+    RB.update(camPos);
+  }
+  // 远处：4×4 块合成一个大块（楼、地形各几次绘制），代替每块单独画
+  const OLDC = /[?&]oldcity/.test(location.search), BLK = 4, FARB = OLDC ? 2200 : (+QS.get('farb') || 900), blocks = new Map();   /* 地编 降面数（2026-11-30）：细模楼 1300 → 800 米、远处合块 1300 → 900 米（半空俯瞰对比看不出差别；?nearb= / ?farb= 可调，?oldcity 回到最早的样子） */   /* ?oldcity：改前的样子（对比用） */   // 地编 降绘制（2026-11-30）：原 2200。1100 米外的地形本来就是 64 像素 + 粗网格、1300 米外的楼本来就是简模，和大块里的一样，往里收画面不变
+  function dropTerrain(c) {if (c.terrain) {scene.remove(c.terrain); c.terrain.geometry.dispose(); c.terrain.material.dispose(); c.tex?.forEach(t => t.dispose()); c.terrain = null; c.lod = -1;}}
+  function disposeBlock(b) {for (const m of b.meshes) {scene.remove(m); m.geometry.dispose(); if (m.userData.own) {m.material.dispose();}} b.tex?.forEach(t => t.dispose()); b.meshes = [];}
+  function updateBlocks(budget) {
+    const want = new Map();
+    for (const c of chunks) if (c.d && c.farB && !(c.dd > UNLOADR)) {const k = Math.floor(c.i / BLK) + ',' + Math.floor(c.j / BLK); if (!want.has(k)) want.set(k, []); want.get(k).push(c);}
+    for (const [k, b] of blocks) if (!want.has(k)) {disposeBlock(b); blocks.delete(k);}
+    for (const [k, cs] of want) {
+      const sig = cs.map(c => c.i + '_' + c.j).sort().join('|');
+      let b = blocks.get(k);
+      if (b && b.sig === sig) {for (const c of cs) {if (c.bldLod) setBld(c, 0); if (c.terrain) dropTerrain(c);} continue;}   // 地编：块里某块出去又回来（合块还没来得及重建、成员又一样了）时，它自己的楼、地形别留着和合块叠着画
+      if (budget-- <= 0) continue;
+      if (b) disposeBlock(b); else {b = {meshes: []}; blocks.set(k, b);}
+      b.sig = sig;
+      const [bi, bj] = k.split(',').map(Number), x0 = bi * BLK * CH, z0 = bj * BLK * CH, SZ = BLK * CH;
+      // 楼
+      const list = cs.flatMap(c => c.d.b);
+      if (list.length) for (const m of buildBuildings(list, true)) {m.castShadow = false; scene.add(m); b.meshes.push(m);}
+      // 地形：只铺这些块（旁边的近处块自己有地形）
+      b.tex = drawSplatArea(cs.map(c => c.d), 256, x0, z0, SZ);
+      const tg = mergeGeometries(cs.map(c => terrainGeo(c.i, c.j, 8)));
+      const tm = new THREE.Mesh(tg, terrainMat(b.tex[0], b.tex[1], bi * BLK, bj * BLK, SZ)); tm.receiveShadow = true; tm.userData.own = true; scene.add(tm); b.meshes.push(tm);
+      // 大块建好了，块里各自的楼和地形就收掉
+      for (const c of cs) {setBld(c, 0); dropTerrain(c);}
+    }
+  }
+  // 中距离的树：4×4 块合成一组（简模树 2 次、椰子 2 次、路灯 2 次绘制），不投影子（200 米外的树影本来就看不清）
+  const treeBlocks = new Map();
+  function disposeTB(b) {for (const m of b.meshes) {scene.remove(m); m.dispose();} for (const c of b.cs) c.inTB = false; b.meshes = []; b.cs = [];}
+  function updateTreeBlocks(budget) {
+    const want = new Map();
+    for (const c of chunks) if (c.d && c.ftree) {const k = Math.floor(c.i / BLK) + ',' + Math.floor(c.j / BLK); if (!want.has(k)) want.set(k, []); want.get(k).push(c);}
+    for (const [k, b] of treeBlocks) if (!want.has(k)) {disposeTB(b); treeBlocks.delete(k);}
+    for (const [k, cs] of want) {
+      const sig = cs.map(c => c.i + '_' + c.j).sort().join('|');
+      let b = treeBlocks.get(k);
+      if (b && b.sig === sig) {for (const c of cs) {c.inTB = true; if (c.treeMode) setTrees(c, 0);} continue;}   // 同上：出去又回来的块，自己的树收掉
+      if (budget-- <= 0) continue;
+      if (b) disposeTB(b); else {b = {meshes: [], cs: []}; treeBlocks.set(k, b);}
+      b.sig = sig; b.cs = cs;
+      b.meshes = buildTrees({t: cs.flatMap(c => c.d.t || []), l: cs.flatMap(c => c.d.l || [])}, false);
+      for (const m of b.meshes) {m.castShadow = false; m.computeBoundingSphere(); scene.add(m);}
+      for (const c of cs) {c.inTB = true; if (c.treeMode) setTrees(c, 0);}
+    }
+  }
+  function refreshPlazas() {for (const c of chunks) {if (!c.d || !c.terrain) continue; const l = c.lod; c.lod = -9; setTerrain(c, Math.max(0, l));}}
+  // 夜里的灯光图：全城 0.5 像素/米，路灯一圈暖光、店面一条光带、地标登记的灯
+  function buildLightmap(ST) {
+    const [X0, Z0, X1, Z1] = W.bounds, S = .25, w = Math.ceil((X1 - X0) * S), h = Math.ceil((Z1 - Z0) * S);
+    const [c, g] = cv(w, h); g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'lighter';
+    const pt = (x, z, r, col, a) => {const px = (x - X0) * S, pz = (z - Z0) * S, rr_ = r * S; const gr = g.createRadialGradient(px, pz, 0, px, pz, rr_); gr.addColorStop(0, `rgba(${col},${a})`); gr.addColorStop(1, `rgba(${col},0)`); g.fillStyle = gr; g.fillRect(px - rr_, pz - rr_, rr_ * 2, rr_ * 2);};
+    for (const [x, z, r] of ST.lamps || []) pt(x + Math.sin(r) * 2, z + Math.cos(r) * 2, 15, '255,205,140', .55);
+    for (const [x, z] of ST.shops || []) pt(x, z, 6, '255,225,180', .35);
+    for (const l of ctx.lights || []) pt(l[0], l[1], l[2], l[3] || '255,210,150', l[4] ?? .5);
+    const t = ctex(c, false, true); t.flipY = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    U.tLight.value = t; U.uLB.value.set(X0, Z0, X1 - X0, Z1 - Z0);
+  }
+  return {RB, blocks, treeBlocks, buildLightmap, loadAround, fetchChunk, CK, update, refreshPlazas, chunks, MATS, SHOP, wallMat, facade, roofTile, roofFlat, buildBuildings};
+}

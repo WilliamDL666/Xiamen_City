@@ -1,0 +1,9 @@
+{
+ "c": [
+  -2056.0,
+  -1472.3
+ ],
+ "face": -1.1515,
+ "g": 0,
+ "备注": "和旧 assets/xmmarks/lujiang.glb、assets/xmmarks/lujiang_fp.json 同一套坐标（put('lujiang', c, face)），可以直接替换旧 glb；outer / porch 仍用 lujiang_fp.json（W = ([bx, by]) => r.P(bx, -by)）。门廊额枋前脸在 porch 外法线 v=6.8、高 7.4–9.6 米，游戏里匾额（v=6.9、高 8.9）正好贴在前面。圆鼓楼以门廊为中心比 OSM 墙面鼓出约 2 米（门廊前落客区不受影响）。檐口 25.6 米；两翼和圆弧段整片绿琉璃瓦下凹坡屋面，屋脊约 30.6 米；鼓楼八层到 31 米，弧形四坡绿瓦顶屋脊约 37 米。窗玻璃 win_lj（glass=1）；檐下小灯笼 lantern_lj、门廊暖光 lobby_lj 带 lit=1，替代旧的 glowNight。"
+}

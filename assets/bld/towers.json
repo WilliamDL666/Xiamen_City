@@ -1,0 +1,9 @@
+{
+ "c": [
+  -639.0,
+  522.0
+ ],
+ "face": -0.7853981633974483,
+ "g": "g0-0.5（g0 = max(ground(W.towers.x, W.towers.z), 1)）",
+ "备注": "坐标原点 = 两塔中点、X 沿两塔连线（+X 是 B 塔），和 assets/towers/towers.glb、mall.glb 一样；rotation.y = W.towers.th。一个 glb 里包含双子塔 + 商场 + 帆形副楼 + 圆鼓，替换旧的两个文件。A 塔玻璃 = 物体 tw_a_glass（tower.js 的楼板截面取它），名字带 fins 的是银色竖鳍、带 drum 的是圆鼓；mall_lit / 带 glass 的材质夜里按 userData.lit/glass 处理。"
+}

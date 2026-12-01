@@ -1,0 +1,17 @@
+{
+ "c": null,
+ "face": null,
+ "g": null,
+ "备注": "一栋模型给五栋用：位置/朝向/缩放按 xmmarks.js 的 frame() 和拆分逻辑逐栋算（c = F.P(um, wm)，rotation.y = atan2(F.fx, F.fz)，scale = (hu/18.47, H/251.1, hw/22.85)，y = g）。裙楼（dj_stone/dj_pod_glass/dj_lit/dj_cap 里 14 米以下的部分）只配最高那栋的方地块；两栋一块地的长地块裙楼要另做或把裙楼物体单独拉伸。最高那栋把 dj_ph_* 隐藏，让 penthouse.js 的大平层（Yf=g+H-28 ~ Yf+10.2）露出来。",
+ "hu": 18.47,
+ "hw": 22.85,
+ "r": 7.76,
+ "H": 251.1,
+ "PH": 14.0,
+ "Yf_local": 223.1,
+ "Yt_local": 233.29999999999998,
+ "ph_band": [
+  220.1,
+  233.29999999999998
+ ]
+}
