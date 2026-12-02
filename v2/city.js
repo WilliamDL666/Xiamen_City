@@ -1015,6 +1015,9 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
         let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
         for (const [x, z] of b.p) {x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z);}
         const o = {p: b.p, hl: b.hl, bb: [x0, z0, x1, z1], y0: (b.g ?? 2) - 3, y1: (b.g ?? 2) + (b.h || 30)};   // 楼的碰撞只到楼顶（地编 高架返修）：高架从矮楼顶上跨过时，桥上的车、人不再撞到看不见的楼
+        // 地编 2026-12-03：楼的占地被车行高架压着（OSM 的 BRT 车站、山坡上的楼，桥面从楼身穿过）：碰撞只算到桥底（桥面 − 1.6 米），桥上的车不被楼挡。?olddeckbld 看原来的
+        if (ctx.deckYOver && !/olddeckbld/.test(location.search)) {let dmin = null; for (const [x, z] of [...b.p, [(x0 + x1) / 2, (z0 + z1) / 2]]) {const y = ctx.deckYOver(x, z); if (y !== null && (dmin === null || y < dmin)) dmin = y;}
+          if (dmin !== null && dmin < o.y1) o.y1 = Math.max(o.y0 + .5, dmin - 1.6);}
         if (ctx.addColl) ctx.addColl(o); else ctx.colliders.push(o);
       }
       // 小障碍：树干、路灯杆、街具（车和人都过不去）

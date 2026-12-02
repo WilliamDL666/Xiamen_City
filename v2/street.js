@@ -1,6 +1,6 @@
 // 街景：人行道抬高 + 路缘石、树池、街具、红绿灯、公交站（真实站名）、路边停车、车流、行人
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=544';
+import {makeToy} from './toy.js?v=545';
 
 export async function makeStreet(ctx, onp) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL} = ctx;
@@ -170,7 +170,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   const CARG = {};
   for (const n of new Set(CARN)) {const [k, col] = CDEF[n]; const g = mergeGeometries(TOYS.bake(TOYS.vehicle(k, col))); CARG[n] = {g, mat: carMat};}
   // 生图建模（汽车第二批）：街上车流换成 assets/cars 的街车模型（street_cars.js：每款近 / 远两档实例化、BRT 高架、观光车、共享单车）；模型读好之前先用上面的玩具车
-  const SCAR = (await import('./street_cars.js?v=544')).makeStreetCars(ctx, {ST, ground});
+  const SCAR = (await import('./street_cars.js?v=545')).makeStreetCars(ctx, {ST, ground});
   Object.assign(CLEN, SCAR.CLEN);
   onp?.(.3);
   // 路边停车（每块近景）
@@ -546,6 +546,8 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
     // 地编（2026-12-01）：地铁口前的铺装广场、接人行道的步道上不要护栏（中点落在里面、或者跨过它的边）
     if (ctx.metroPads) {const nk = kill.size; for (const it of [...ctx.metroPads.pads, ...ctx.metroPads.paths]) for (const rs of it.rings) {const o = rs[0], y = ground(o[0][0], o[0][1]) + .3; railBox(o, y, kill);}
       if (ctx.metroPadAt) RAILS.forEach((q, i) => {if (ctx.metroPadAt((q[0] + q[2]) / 2, (q[1] + q[3]) / 2)) kill.add(i);}); ctx._railPadCut = kill.size - nk;}
+    // 地编 2026-12-03（开车实测：匝道落地那头横着一段街道护栏，起步就撞上）：护栏中点落在离地不到 1.2 米的桥面（匝道落地段）上的，不画、不挡。?oldramprail 看原来的
+    if (ctx.deckOver && !/oldramprail/.test(location.search)) {let nr = 0; RAILS.forEach((q, i) => {if (!kill.has(i) && ctx.deckOver((q[0] + q[2]) / 2, (q[1] + q[3]) / 2, 1.2)) {kill.add(i); nr++;}}); ctx._railRampCut = nr;}
     const keep = RAILS.filter((q, i) => !kill.has(i)); ctx._railCut = [RAILS.length, kill.size];
     RAILS.length = 0; for (const q of keep) RAILS.push(q);
     index();

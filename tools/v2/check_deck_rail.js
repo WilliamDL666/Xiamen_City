@@ -20,10 +20,12 @@ window.DECKCHECK = (async () => {
   if (window.DECK_NOLANE) return {wall: {n: wn, bad: wbad, ex: wex}};
   // 车道障碍：分几片挪镜头加载城市块
   const samp = []; D.forEach((d, i) => {if (d.k === 'foot') return; for (let k = 0; k + 1 < d.p.length; k++) {const [ax, az, ay] = d.p[k], [bx, bz, by] = d.p[k + 1], L = Math.hypot(bx - ax, bz - az), yaw = Math.atan2(bx - ax, bz - az); for (let s = 0; s < L; s += 3) {const t = s / L; samp.push([i, ax + (bx - ax) * t, az + (bz - az) * t, ay + (by - ay) * t, yaw]);}}});
+  const LOWF = new Set(C._lowFootDecks || []), R2D = []; {let c = 0; D.forEach((d, i) => {if (!LOWF.has(i)) R2D[i] = c++;});}
+  const ownY = (x, z, wd) => {let best = null; for (const s of segs) {if (s.i !== wd) continue; const dx = s.bx - s.ax, dz = s.bz - s.az, t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(s.ax + dx * t - x, s.az + dz * t - z); if (!best || d < best[0]) best = [d, s.ay + (s.by - s.ay) * t];} return best && best[0] < 3 ? best[1] : null;};
   const cells = new Map(); for (const p of samp) {const k = Math.floor(p[1] / 3000) + ',' + Math.floor(p[2] / 3000); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(p);}
   let cn = 0, cbad = 0; const by = {}, cex = [];
   for (const arr of cells.values()) {const cx = arr.reduce((a, p) => a + p[1], 0) / arr.length, cz = arr.reduce((a, p) => a + p[2], 0) / arr.length; __v2.view(cx, cz, 300); await new Promise(r => setTimeout(r, 6000));
-    for (const [i, x, z, y0, yaw] of arr) {cn++; const r0 = road(x, z, y0), y = r0 === null ? y0 : r0;   // 车摆在真正的路面高度上（找平以后可能比原始数据高）
+    for (const [i, x, z, y0, yaw] of arr) {cn++; const wd = R2D[i], own = wd == null ? null : ownY(x, z, wd), r0 = own ?? road(x, z, y0), y = r0 === null ? y0 : r0;   // 地编 2026-12-03：按画出来的编号取这条桥面求解后的高度（v=542 去掉矮天桥后编号错开，v=541 起桥面高度重新求过，原始高度会把车摆到桥下半空）   // 车摆在真正的路面高度上（找平以后可能比原始数据高）
       if (y - __v2.ground(x, z) < .3) {cn--; continue;}   // 贴着地面的那段（离地 < 0.3 米）是普通马路，归街道系统管（双向路的 OSM 中线正好压在中央隔离栏上），不算桥上车道
       if (__v2.drive.hit(x, z, yaw, y)) {cbad++; const h = __v2.drive.lastHit; by[h] = (by[h] || 0) + 1; if (cex.length < 10) cex.push([i, +x.toFixed(1), +z.toFixed(1), h]);}}}
   return {wall: {n: wn, bad: wbad, ex: wex}, lane: {n: cn, bad: cbad, by, ex: cex}};
