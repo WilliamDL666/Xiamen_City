@@ -37,6 +37,15 @@ window.VD = (() => {
     // 同一条路：同名（或同 ref），或者都没名字、同等级、同 layer、同宽的单行道（分幅路的两幅）；BRT 只和 BRT 算同路
     const same = (i, j) => {if (i === j) return true; const a = mt(i), b = mt(j); if ((a.svc === 'bus') !== (b.svc === 'bus')) return false;
       if (a.nm && b.nm) return a.nm === b.nm; if (a.ref && b.ref) return a.ref === b.ref; if (!a.nm && !b.nm && !a.ref && !b.ref) return a.hw === b.hw && a.layer === b.layer && Math.abs(dk(i).w - dk(j).w) <= .8; return false;};
+    // b2 / b3 专用（地编 2026-12-03，总策划：「同一条路一幅有名字、一幅没名字，被统计成两条路……查实后排除掉」）：
+    //   ① 分幅路一幅有名字一幅没名字（湖明桥 / 无名 tertiary 那种）：同层、同等级、同宽 ±0.8 米 → 同一条路
+    //   ② 匝道并线：xxx_link 和它的主线等级（trunk_link ↔ trunk / 环岛干道…）同层、平面贴着走——实景并线段本来就和主线同高，不算「不同道路叠成一块」
+    //   不同层的（L1 叠 L2）照报
+    const base = h => (h || '').replace('_link', '');
+    const sameB = (i, j) => {if (same(i, j)) return true; const a = mt(i), b = mt(j); if ((a.svc === 'bus') !== (b.svc === 'bus') || a.layer !== b.layer) return false;
+      if (!!(a.nm || a.ref) !== !!(b.nm || b.ref) && a.hw === b.hw && Math.abs(dk(i).w - dk(j).w) <= 1.2) return true;
+      if ((/_link$/.test(a.hw || '') || /_link$/.test(b.hw || '')) && base(a.hw) === base(b.hw)) return true;
+      return false;};
     // 每条画出来的桥面的点（找平之后）
     const segs = (C._deckSegs || []).filter(s => !s.fill), fills = (C._deckSegs || []).filter(s => s.fill);
     const WP = new Map(); for (const s of segs) {if (!WP.has(s.wi)) WP.set(s.wi, []); WP.get(s.wi).push(s);}
@@ -66,7 +75,7 @@ window.VD = (() => {
               if (foot(s.wi) && foot(o.wi)) continue;
               if (joinedNear(s.wi, o.wi, x, z, 80)) {if (!foot(s.wi) && !foot(o.wi) && ad > .15) put('e', 'e1', x, z, s.wi, o.wi, R(ad, 2)); continue;}
               put('a', ad < 1.4 ? 'a1' : 'a2', x, z, s.wi, o.wi, R(ad, 2));
-            } else if (ad < .3 && s.wi < o.wi && !same(s.wi, o.wi) && !joinedNear(s.wi, o.wi, x, z, 150) && !(foot(s.wi) || foot(o.wi))) put('b', 'b3', x, z, s.wi, o.wi, R(ad, 2));
+            } else if (ad < .3 && s.wi < o.wi && !sameB(s.wi, o.wi) && !joinedNear(s.wi, o.wi, x, z, 150) && !(foot(s.wi) || foot(o.wi))) put('b', 'b3', x, z, s.wi, o.wi, R(ad, 2));
           }
         }
       }
@@ -79,7 +88,7 @@ window.VD = (() => {
       if (by != null) put('b', 'b1', x, z, s.wi, by, R(y - r, 2));}}
     // b2：补缝连到不同道路
     for (const f of fills) {const x = (f.ax + f.bx) / 2, z = (f.az + f.bz) / 2; let to = null; for (const o of near(x, z)) {if (o.wi === f.wi || o.fill) continue; const [d, yo] = prj(o, x, z); if (d <= o.hw + .45 + 1 && Math.abs(yo - (f.ay + f.by) / 2) < .5) {to = o.wi; break;}}
-      if (to != null && !same(f.wi, to) && !joinedNear(f.wi, to, x, z, 150)) put('b', 'b2', x, z, f.wi, to, 1.6);}
+      if (to != null && !sameB(f.wi, to) && !joinedNear(f.wi, to, x, z, 150)) put('b', 'b2', x, z, f.wi, to, 1.6);}
     // b4 / c4 / e2：坡度（连续 > 7%：离接口 / 端点 120 米内的算 e2 接口陡坡，其余 > 8% 且 ≥ 20 米的算 b4 斜坡板）
     const nearJoint = (wi, x, z) => JOIN.some(q => (q[0] === wi || q[1] === wi) && Math.hypot(q[2] - x, q[3] - z) < 120) || ENDS.some(e => e.wi === wi && Math.hypot(e.x - x, e.z - z) < 120);
     const steep = (wi, x, z, run, mx) => {if (foot(wi) || run < 12) return; if (nearJoint(wi, x, z)) put('e', 'e2', x, z, wi, null, R(mx * 100, 0) + '% ' + R(run, 0) + 'm'); else if (mx > .08 && run >= 20) put('b', 'b4', x, z, wi, null, R(mx * 100, 0) + '% ' + R(run, 0) + 'm');};

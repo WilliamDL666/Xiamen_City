@@ -1,7 +1,7 @@
 // 景点导览（参考「城市沙盘」那种做法）：左边分片区的景点列表 + 搜索，点一个镜头飞过去，右边出景点卡片；
 // 俯瞰时地标上方浮着带编号的白色标签，点标签也能打开卡片。
 // 坐标都来自 OSM（地图数据里的地名点）或游戏里已有的落脚点；简介只写公开的常识性事实，不放照片。
-import {ENTRANCES} from './entrances.js?v=543';
+import {ENTRANCES} from './entrances.js?v=544';
 export function makeGuide(ctx, api) {
   const {THREE, W, ground} = ctx;
   const spot = n => (ctx.spots || []).find(s => s.name === n);
@@ -66,6 +66,7 @@ export function makeGuide(ctx, api) {
   //   不是地铁站的：门要在 40 米内，或者门名里有景点名的前两个字（世茂、厦门站、钢琴码头…）——不然会把「前日本领事馆」落到 200 米外的钢琴码头
   const landOf = o => {const s = o.sp ? spot(o.sp) : null, x = s ? s.x : o.x, z = s ? s.z : o.z;
     if (o.doorPre) return ctx.doorFront(x, z, {R: 600, pre: o.doorPre});
+    {const own = ENTRANCES.find(e => e.kind === 'gate' && e.name.startsWith(o.n + ' · ')); if (own) return doorFront(own);}   // 地编 2026-12-03：entrances.js 里登记了这个景点自己的大门 / 主入口（kind: gate）
     const f = ctx.doorFront(x, z, {R: 250, noMetro: true}); if (!f) return null;   // 景点不落到地铁口（中山公园原来会落到中山公园站 3A 号口）
     const d = Math.hypot(f.e.door[0] - x, f.e.door[1] - z), key = o.n.replace(/^厦门/, '').slice(0, 2);
     return d <= 40 || f.e.name.includes(key) ? f : null;};
