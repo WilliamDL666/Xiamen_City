@@ -47,5 +47,20 @@ window.WT = (() => {
     }
     return out;
   }
-  return {run, floorAt, who};
+  // 地编 2026-12-02：站厅 ↔ 站台。每站两组（u = −8 → −20.6、8 → 20.6），楼梯（v = −1.2）、扶梯（v = +1.2）两条线：
+  //   付费区站厅（楼梯顶外 3 米）→ 楼梯顶 → 楼梯底外 2 米（站台）→ 原路回到站厅；到站台时看脚下高度是不是站台面
+  function runPlat() {
+    const out = [];
+    for (const st of C.metro.stations) for (const [topU, botU] of [[-8, -20.6], [8, 20.6]]) for (const [lane, v] of [['楼梯', -1.2], ['扶梯', 1.2]]) {
+      const dir = Math.sign(botU - topU), at = (u, vv = v) => st.L2W(u, vv);
+      const [sx, sz] = at(topU - dir * 3), P = {x: sx, z: sz, y: st.G - 7};
+      let r = {ok: true}; for (const q of [at(topU - dir * .3), at(topU + dir * 1), at(botU + dir * 2)]) if (r.ok) r = walk(P, q[0], q[1]);
+      const yPlat = +(P.y - st.G).toFixed(2), down = r.ok && Math.abs(yPlat - (-14)) < .3;   // 站台面 HP = −14、站厅 HC = −7（相对站中心地面 G，metro.js）
+      const res = {k: st.name + ' ' + (topU < 0 ? '西' : '东') + lane, down: down ? 'ok' : r.ok ? '没到站台面 y=' + yPlat : r.stuck.why + ' ' + (r.stuck.who || []).join('|'), yPlat};
+      if (down) {let u = {ok: true}; for (const q of [at(botU), at(topU + dir * 1), at(topU - dir * .3), [sx, sz]]) if (u.ok) u = walk(P, q[0], q[1]); res.up = u.ok && Math.abs(P.y - st.G - (-7)) < .3 ? 'ok' : (u.ok ? '没回到站厅 y=' + (P.y - st.G).toFixed(2) : u.stuck.why + ' ' + (u.stuck.who || []).join('|'));}
+      out.push(res);
+    }
+    return out;
+  }
+  return {run, runPlat, floorAt, who};
 })();

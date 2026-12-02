@@ -8,7 +8,7 @@
 //   L2W(u, v) → 世界 (x, z)：x = sx + u·sin a + v·cos a，z = sz + u·cos a − v·sin a（a = 线路走向 yaw）
 // 给别的会话用：ctx.metro = {stations, line, train, L2W, W2L, inside(P), doorsOf(st, side)}（见 地编-地铁交接.md）
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {drawMetroMap} from './metroui.js?v=541';   // UI设计：站厅线路图墙和手机地铁 App 同一套画法
+import {drawMetroMap} from './metroui.js?v=542';   // UI设计：站厅线路图墙和手机地铁 App 同一套画法
 
 export async function makeMetro(ctx) {
   const {THREE, scene, ground, cv, ctex} = ctx;
@@ -27,6 +27,7 @@ export async function makeMetro(ctx) {
   const TRACK_V = PW + 1.75, RAIL = HP - 1.08;                                // 轨道中心离站台中心 7.75 米；轨面比站台低 1.08 米
   const ST = [];
   const NEWENT = !/oldent/.test(location.search);   // 生图建模 2026-11-30：地面出入口换成 metro_ent.js 的 Blender 模型（照 1 号线实拍）；?oldent 看原来的雨棚
+  const OLDSTAIR = /oldstair/.test(location.search);   // 地编 2026-12-02：?oldstair 看原来站厅楼梯口上那块斜顶
   // ---- 材质（玩具风：素色、自带一点自发光，地下不靠太阳也看得清）----
   const MM = {}, mat = (k, c, o = {}) => MM[k] || (MM[k] = Object.assign(new THREE.MeshStandardMaterial(Object.assign({color: c, roughness: .6, emissive: c, emissiveIntensity: .16, envMapIntensity: .15}, o)), {userData: {toy: true}}));
   const M = {
@@ -36,7 +37,8 @@ export async function makeMetro(ctx) {
     glass: Object.assign(new THREE.MeshStandardMaterial({color: '#cfe6ee', roughness: .05, metalness: .1, transparent: true, opacity: .32, depthWrite: false, side: THREE.DoubleSide}), {userData: {toy: true}}),
     track: mat('track', '#5b5650', {roughness: .9, emissiveIntensity: .12}), rail: mat('rail', '#9aa0a5', {metalness: .7, roughness: .3, emissiveIntensity: .15}),
     tunnel: mat('tunnel', '#1d2023', {emissiveIntensity: 0}), seat: mat('seat', '#c9ced3', {metalness: .5, roughness: .35}), screen: mat('screen', '#173a6a', {emissive: '#3f8cff', emissiveIntensity: .7}),
-    green: mat('green', '#2e9e5b'), red: mat('red', '#d8392c'), tile: mat('tile', '#b5b1a9', {roughness: .5}), roof: mat('roof', '#eef0f1', {emissiveIntensity: .15}),
+    well: mat('well', '#dcdfe0', {emissiveIntensity: .55}), stepS: mat('stepS', '#c4cacf', {metalness: .5, roughness: .35, emissiveIntensity: .45}),   // 地编 2026-12-02：楼梯井壁、扶梯梯级（在阴影里也要看得清）
+        green: mat('green', '#2e9e5b'), red: mat('red', '#d8392c'), tile: mat('tile', '#b5b1a9', {roughness: .5}), roof: mat('roof', '#eef0f1', {emissiveIntensity: .15}),
   };
   const GH = ctx.groundHoles = ctx.groundHoles || [];                          // main.js floorAt：落在洞里不算地面（出入口楼梯口）
   const TH = ctx.terrainHoles;                                                  // city.js 地形着色器：在这些旋转矩形里挖掉地面
@@ -118,10 +120,19 @@ export async function makeMetro(ctx) {
       const n = 26, L = Math.abs(botU - topU);
       for (let k = 0; k < n; k++) {const ua = topU + dir * L * k / n, ub = topU + dir * L * (k + 1) / n, ya = c0 + (HP - HC) * k / n; B(M.tile, -2.3, -.1, ya - (HP - HC) / n - .02, ya - (HP - HC) / n + .02 + .0, Math.min(ua, ub), Math.max(ua, ub));}   // 楼梯一级级
       SEG(M.floor2, [topU, -1.2], [botU, -1.2], 2.2, c0 - .35, HP - .35, c0 - .02, HP - .02);   // 楼梯斜面底板
-      SEG(M.dark, [topU, 1.2], [botU, 1.2], 1.9, c0 - .3, HP - .3, c0, HP);           // 扶梯
-      for (const dv of [.1, 2.3]) SEG(M.dark, [topU, dv], [botU, dv], .12, c0, HP, c0 + .95, HP + .95);   // 扶梯两侧黑扶手带
-      SEG(M.ceil, [topU, 0], [botU, 0], 4.8, c0 - 3.6, HP + 3.4, c0 - 3.3, HP + 3.7);   // 楼梯上方斜顶（站厅地板下面）
-      for (const sg of [-1, 1]) SEG(M.wall, [topU, sg * 2.45], [botU, sg * 2.45], .1, c0 - 3.6, HP, c0, HP + 3.7);
+      // 扶梯：原来整块深灰（#2b2f33），从站厅往下看像一块黑三角挡在口上；改成不锈钢梯级 + 两边黄色安全边 + 一级级梯级缝（地编 2026-12-02）
+      if (OLDSTAIR) SEG(M.dark, [topU, 1.2], [botU, 1.2], 1.9, c0 - .3, HP - .3, c0, HP);
+      else {SEG(M.stepS, [topU, 1.2], [botU, 1.2], 1.9, c0 - .3, HP - .3, c0, HP);
+        for (const e of [.3, 2.1]) SEG(M.yellow, [topU, e], [botU, e], .08, c0, HP, c0 + .01, HP + .01);
+        for (let k = 1; k < n; k++) {const ua = topU + dir * L * k / n, ya = c0 + (HP - HC) * k / n; B(M.wall2, .3, 2.1, ya - .005, ya + .015, ua - .03, ua + .03);}}
+      // 扶梯两侧：原来是 0.95 米高的实心深灰侧板，从站厅往下看就是两块黑三角（用户截图「口里有一块黑色三角挡着」）；照实景改成玻璃栏板 + 顶上一条黑扶手带
+      for (const dv of [.1, 2.3]) {if (OLDSTAIR) {SEG(M.dark, [topU, dv], [botU, dv], .12, c0, HP, c0 + .95, HP + .95); continue;}
+        SEG(M.glass, [topU, dv], [botU, dv], .04, c0 + .02, HP + .02, c0 + .88, HP + .88); SEG(M.dark, [topU, dv], [botU, dv], .1, c0 + .88, HP + .88, c0 + .98, HP + .98);
+        SEG(M.stepS, [topU, dv], [botU, dv], .14, c0 - .1, HP - .1, c0 + .04, HP + .04);}   // 栏板底下的不锈钢裙板
+      // 地编（2026-12-02，用户「每个扶梯都被挡着」）：原来这里有一块「楼梯上方斜顶」，顶那头在站厅地板下 3.6 米、底那头在站台上 3.4 米——
+      //   正好斜着横穿楼梯，从站厅往下看是盖在口上的灰板。楼梯井整段在站厅地板开口下面，本来就不要顶，删掉；两侧墙从楼梯面一直到站厅地板（不露空）
+      if (OLDSTAIR) SEG(M.ceil, [topU, 0], [botU, 0], 4.8, c0 - 3.6, HP + 3.4, c0 - 3.3, HP + 3.7);
+      for (const sg of [-1, 1]) SEG(OLDSTAIR ? M.wall : M.well, [topU, sg * 2.45], [botU, sg * 2.45], .1, c0 - .35, HP - .35, c0, c0);   // 楼梯井在站厅地板的阴影里，普通墙（自发光 0.16）看着是黑的，用亮一点的井壁
       RAMP.push({lv: 'r', u0: Math.min(topU, botU), u1: Math.max(topU, botU), v0: -2.3, v1: 2.3, ya: G + c0, yb: G + HP, top: topU, bot: botU});
     }
     // 闸机两道（u = ±23）：每道 7 条通道，机柜 0.3 宽、1 米高，通道 0.65；两边留 1.2 米宽的边门
@@ -191,10 +202,13 @@ export async function makeMetro(ctx) {
       SEG(M.line, [eu - du * .62, ev - dv * .62], [eu + du * 8.42, ev + dv * 8.42], W + .95, 2.6, 2.6, 2.8, 2.8, true);   // 顶边一圈橙色线路色
       SEG(M.wall2, [eu + du * 8 + nu * (W / 2 + .1), ev + dv * 8 + nv * (W / 2 + .1)], [eu + du * 8 - nu * (W / 2 + .1), ev + dv * 8 - nv * (W / 2 + .1)], .1, 0, 0, 2.8, 2.8, true);   // 后墙（楼梯往下走的那头已经在地下）
       }
+      // 地编 2026-12-02（用户截图「前方有一块黑墙」）：metro_ent 玻璃盒子的后墙（门口往里 8 ~ 8.12 米、深炭灰）朝楼梯那面地面以上没贴面板，从楼梯顶往下看是一整块黑墙；
+      //   贴一块浅色面板（地面以下那段生图建模已经贴了白板）
+      if (NEWENT && !OLDSTAIR) SEG(M.well, [eu + du * 7.97 + nu * 2.33, ev + dv * 7.97 + nv * 2.33], [eu + du * 7.97 - nu * 2.33, ev + dv * 7.97 - nv * 2.33], .03, ge, ge, ge + 2.94, ge + 2.94, true);
       // 楼梯：落差 7 米、长 14 米；两侧墙（从地面到楼梯面）、斜顶（地面以下 3.2 米起才有）
       const n = 28; for (let k = 0; k < n; k++) {const f0 = k / n, f1 = (k + 1) / n, y = ge + (HC - ge) * f1; SEG(M.tile, [eu + du * LS * f0, ev + dv * LS * f0], [eu + du * LS * f1, ev + dv * LS * f1], W - .3, y - .25, y - .25, y, y);}
       for (const sg of [-1, 1]) SEG(M.wall, [eu + nu * sg * W / 2, ev + nv * sg * W / 2], [su0 + nu * sg * W / 2, sv0 + nv * sg * W / 2], .2, ge, HC, ge, HC + 3.2);
-      const cut = Math.min(.9, 3.2 / Math.max(3.3, ge - HC));   // 楼梯走到这个比例时，楼梯面离地面 3.2 米，开始有顶
+      const cut = NEWENT && !OLDSTAIR ? Math.max(8.12 / LS, Math.min(.9, 3.2 / Math.max(3.3, ge - HC))) : Math.min(.9, 3.2 / Math.max(3.3, ge - HC));   // 楼梯走到这个比例时，楼梯面离地面 3.2 米，开始有顶；地编 2026-12-02：新雨棚的玻璃盒子到 8.12 米，顶板不能早于它（坡上的中山公园 3A 原来 4.7 米就起顶，盒子里悬着一块灰板）
       if (!NEWENT) SEG(M.ceil, [eu + du * LS * cut, ev + dv * LS * cut], [su0, sv0], W, ge - .35, HC + 3.2, ge - .05, HC + 3.5);
       else {const f8 = 8.12 / LS, k8 = (f8 - cut) / (1 - cut), yb = ge - .35 + (HC + 3.2 - ge + .35) * k8, yt = ge - .05 + (HC + 3.5 - ge + .05) * k8;   // 生图建模 2026-12-01：新雨棚的玻璃盒子往里 8 米，顶板原来从 6.4 米开始，露在盒子里像一块斜插的深色板；改成从盒子后墙（8.12 米）接着往下（metro_ent 的后墙往下伸到顶板底）
         SEG(M.ceil, [eu + du * LS * f8, ev + dv * LS * f8], [su0, sv0], W, yb, HC + 3.2, yt, HC + 3.5);}
@@ -337,6 +351,13 @@ export async function makeMetro(ctx) {
         const [x, z] = st.L2W(w.a[0] + tu * t2 - tv * n, w.a[1] + tv * t2 + tu * n); P.x = x; P.z = z; break;}}});
   // 门：屏蔽门中心（世界坐标）；side = 1 / −1（v 正 / 负那侧的轨道）
   const doorsOf = (st, side) => st.DOORS[side].map(u => {const [x, z] = st.L2W(u, side * PW); return {u, x, z, y: st.HP};});
-  if (NEWENT) import('./metro_ent.js?v=541').then(m => m.makeMetroEnts(ctx, ST)).catch(e => console.warn('地铁出入口新模型', e));   // 生图建模
+  if (NEWENT) import('./metro_ent.js?v=542').then(m => m.makeMetroEnts(ctx, ST)).catch(e => console.warn('地铁出入口新模型', e));   // 生图建模
+  // 地编 2026-12-02（用户截图：镇海路出入口楼梯往下看「下面一片透蓝」）：整张海面是 y = 0 的一大块平面，楼梯井从地面（约 2 米）往下穿过它，
+  //   地形在楼梯口挖了洞，海面没挖——在楼梯上往下看，楼梯 4 米以下被海面盖住，一片蓝。给海面套上同一组洞（city.js 地形用的 terrainHoles）
+  if (TH && !/oldseahole/.test(location.search)) {const sea = scene.children.find(o => o.isMesh && o.geometry && o.geometry.parameters && o.geometry.parameters.width >= 30000 && o.material && o.material.userData && 'dbg' in o.material.userData);
+    if (sea) {const m = sea.material, prev = m.onBeforeCompile, key = m.customProgramCacheKey;
+      m.onBeforeCompile = (s, r) => {if (prev) prev.call(m, s, r); Object.assign(s.uniforms, {uHoleA: TH.A, uHoleB: TH.B, uHoleN: TH.n});
+        s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform vec4 uHoleA[32],uHoleB[32];uniform int uHoleN;\nvoid main() {\nfor(int i=0;i<32;i++){if(i>=uHoleN)break;vec2 d=vW.xz-uHoleA[i].xy;vec2 l=vec2(d.x*uHoleA[i].w-d.y*uHoleA[i].z,d.x*uHoleA[i].z+d.y*uHoleA[i].w);if(abs(l.x)<uHoleB[i].x&&abs(l.y)<uHoleB[i].y)discard;}');};
+      m.customProgramCacheKey = () => (key ? key.call(m) : '') + '-metrohole'; m.needsUpdate = true; ctx._seaHole = true;}}
   return ctx.metro = {stations: ST, line: D.line, train: TR, inside, enclosed, doorsOf, PW, TRACK_V};
 }

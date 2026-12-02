@@ -2,7 +2,7 @@
 // 小地图：步行/开车时车头朝上跟着转，俯瞰时上北下南，只标大地名和路名
 // 大地图：拖动平移、滚轮/双击/双指缩放；地名按缩放分级出现（区 → 街道、山、湖 → 社区、景点、学校 → 商店、餐馆、公交站），
 //         路名顺着路写；点一下弹出地点卡片，可以"去这里"；左上角能搜地名和路名
-import {ENTRANCES} from './entrances.js?v=541';
+import {ENTRANCES} from './entrances.js?v=542';
 // 入口图标（UI设计 U6）：门 = 橙色、轮渡 = 蓝色、缆车 = 青色；A 塔电梯在商场里面，并到商场正门那个图标上
 const ENT_IC = {door: ['#ff7a45', '门'], ferry: ['#2f8fe0', '船'], cable: ['#16a6a0', '缆']};
 const ENT_SHOW = ENTRANCES.filter(e => e.kind !== 'lift').map(e => {
@@ -347,7 +347,7 @@ export async function makeMinimap(ctx) {
     if (hit) {
       const S = hit.cat === 'road' ? {t: '道路'} : (CAT[hit.cat] || CAT.other);
       const x = hit.cat === 'road' ? wx : hit.x, z = hit.cat === 'road' ? wz : hit.z;
-      showCard(x, z, hit.n, `${S.t} · ${dist(x, z)}`);
+      showCard(x, z, hit.n, `${S.t} · ${dist(x, z)}`); if (hit.cat !== 'road') B.pin.door = true;   // 地编：点中的是地名（店、景点、地铁站），传送落在它的大门前
     } else {
       // 没点中：报附近最近的地名
       let nb = null, nd = 1e9;
@@ -362,7 +362,7 @@ export async function makeMinimap(ctx) {
   }
   function placeCard() {if (!B.pin || card.style.display === 'none') return; const [sx, sy] = toScreen(B.pin.x, B.pin.z); card.style.left = sx + 'px'; card.style.top = sy + 'px';}
   card.querySelector('.x').addEventListener('click', () => {card.style.display = 'none'; B.pin = null; B.dirty = true;});
-  card.querySelector('.go').addEventListener('click', () => {if (B.pin) {ctx.teleport?.(B.pin.x, B.pin.z); B.pin = null; closeBig();}});
+  card.querySelector('.go').addEventListener('click', () => {if (B.pin) {const f = B.pin.door && ctx.doorFront ? ctx.doorFront(B.pin.x, B.pin.z, {R: 80}) : null; if (f) ctx.teleport?.(f.x, f.z, f.yaw); else ctx.teleport?.(B.pin.x, B.pin.z); B.pin = null; closeBig();}});   // 地编 2026-12-03：80 米内有登记的大门就落在门前 3 米、脸朝门
   // 搜索：地名 + 路名
   const SEARCH = LABS.map(o => ({n: o.n, x: o.x, z: o.z, t: (CAT[o.cat] || CAT.other).t, rk: o.rk}));
   {const seenR = new Set(); for (const r of NAMES) {if (seenR.has(r.n)) continue; seenR.add(r.n); const m = r.p[Math.floor(r.p.length / 2)]; SEARCH.push({n: r.n, x: m[0], z: m[1], t: '道路', rk: 1.5});}}

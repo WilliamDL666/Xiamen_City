@@ -1,7 +1,7 @@
 // 景点导览（参考「城市沙盘」那种做法）：左边分片区的景点列表 + 搜索，点一个镜头飞过去，右边出景点卡片；
 // 俯瞰时地标上方浮着带编号的白色标签，点标签也能打开卡片。
 // 坐标都来自 OSM（地图数据里的地名点）或游戏里已有的落脚点；简介只写公开的常识性事实，不放照片。
-import {ENTRANCES} from './entrances.js?v=541';
+import {ENTRANCES} from './entrances.js?v=542';
 export function makeGuide(ctx, api) {
   const {THREE, W, ground} = ctx;
   const spot = n => (ctx.spots || []).find(s => s.name === n);
@@ -55,6 +55,21 @@ export function makeGuide(ctx, api) {
   const CIMG = {'鼓浪屿': 'cat_gly', '老城 · 鹭江': 'cat_lc', '厦大 · 南普陀': 'cat_xd', '海边 · 环岛路': 'newday', '城区': 'cat_lc'}, SIMG = {'日光岩': 'spot_rgy'};
   // 景点 → 附近能进的大门（U6）：A 塔电梯这种在室内的，换成它要先进的那个门；600 米内最近的一个
   const doorOf = o => {let best = null, bd = 600; for (const e0 of ENTRANCES) {if (o.doorPre && !e0.id.startsWith(o.doorPre)) continue;const e = e0.kind === 'lift' ? ENTRANCES.find(q => q.id === e0.via) || e0 : e0; const d = Math.hypot(e.door[0] - o.x, e.door[1] - o.z); if (d < bd) {bd = d; best = e;}} return best;};
+  // 地编 2026-12-03（用户：「我传送到大门就是刚好要到大门那，不用再走那么远」）：传送落点 = 入口大门正前方 3 米（挡着就试 2、4、5 米，再不行用登记的 stand），脸朝门
+  //   门的朝外方向：stand → 门的反方向（stand 就站在门外正对大门）；stand 和门重合的（上船点）用 yaw 反推。R：离目标多远以内的门才算它的门
+  const doorFront = (e, back = [3, 2, 4, 5]) => {const [dx0, dz0] = e.door, sx = e.stand ? e.stand[0] - dx0 : 0, sz = e.stand ? e.stand[1] - dz0 : 0, L = Math.hypot(sx, sz);
+    const [ox, oz] = L > .5 ? [sx / L, sz / L] : e.yaw != null ? [-Math.sin(e.yaw), -Math.cos(e.yaw)] : [0, 1];
+    for (const b of back) {const x = dx0 + ox * b, z = dz0 + oz * b; if (!(ctx.blocked && ctx.blocked(x, z, ctx.ground(x, z) + .1))) return {x, z, yaw: Math.atan2(dx0 - x, dz0 - z), e, back: b};}
+    return e.stand ? {x: e.stand[0], z: e.stand[1], yaw: Math.atan2(dx0 - e.stand[0], dz0 - e.stand[1]), e, back: L} : null;};
+  ctx.doorFront = (x, z, {R = 250, pre = null, noMetro = false} = {}) => {let best = null, bd = R; for (const e0 of ENTRANCES) {if (e0.built === false || (pre && !e0.id.startsWith(pre)) || (noMetro && e0.id.startsWith('metro_'))) continue; const e = e0.kind === 'lift' ? ENTRANCES.find(q => q.id === e0.via) || e0 : e0; const d = Math.hypot(e.door[0] - x, e.door[1] - z); if (d < bd) {bd = d; best = e;}} return best ? doorFront(best) : null;};
+  // 导览景点的落点：这个景点自己的门（地铁站只找本站的口 doorPre；其它找离景点中心或传送点 250 米内最近的门），没有门的照旧落在传送点
+  //   不是地铁站的：门要在 40 米内，或者门名里有景点名的前两个字（世茂、厦门站、钢琴码头…）——不然会把「前日本领事馆」落到 200 米外的钢琴码头
+  const landOf = o => {const s = o.sp ? spot(o.sp) : null, x = s ? s.x : o.x, z = s ? s.z : o.z;
+    if (o.doorPre) return ctx.doorFront(x, z, {R: 600, pre: o.doorPre});
+    const f = ctx.doorFront(x, z, {R: 250, noMetro: true}); if (!f) return null;   // 景点不落到地铁口（中山公园原来会落到中山公园站 3A 号口）
+    const d = Math.hypot(f.e.door[0] - x, f.e.door[1] - z), key = o.n.replace(/^厦门/, '').slice(0, 2);
+    return d <= 40 || f.e.name.includes(key) ? f : null;};
+  ctx.guideLand = landOf;
   const stamped = () => (ctx.game && ctx.game.S && ctx.game.S.stamps) || {};
   const CC = {'鼓浪屿': '#c8553d', '老城 · 鹭江': '#b07a2a', '厦大 · 南普陀': '#2f7a55', '海边 · 环岛路': '#2f6f9f', '城区': '#6a5a9a'};
   // 有模型摆放数据的地标，用模型的真实中心
@@ -145,7 +160,7 @@ export function makeGuide(ctx, api) {
     if (!cur) return;
     const s = cur.sp ? spot(cur.sp) : null, x = s ? s.x : cur.x, z = s ? s.z : cur.z;
     if (b.dataset.a === 'door') {const e = doorOf(cur); if (e && ctx.quests && ctx.quests.navTo) {ctx.quests.navTo({x: e.door[0], z: e.door[1], n: e.name, d: e.hint, r: e.r || 8}); card.style.display = 'none'; ctx.toast && ctx.toast('开始带路：' + e.name, ctx.getMode && ctx.getMode() === 'fly' ? '按 2 步行或 3 开车，跟着顶部箭头和光柱走' : '跟着顶部箭头和光柱走');} return;}
-    if (b.dataset.a === 'walk') {api.walkAt(x, z, s ? s.yaw : 0); card.style.display = 'none';}
+    if (b.dataset.a === 'walk') {const f = landOf(cur); if (f) api.walkAt(f.x, f.z, f.yaw); else api.walkAt(x, z, s ? s.yaw : 0); card.style.display = 'none';}   // 地编：有大门的落在门前
     else if (b.dataset.a === 'drive') {api.drive(x, z); card.style.display = 'none';}
     else next();
   }));

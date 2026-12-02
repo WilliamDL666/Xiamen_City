@@ -1,6 +1,6 @@
 // 街景：人行道抬高 + 路缘石、树池、街具、红绿灯、公交站（真实站名）、路边停车、车流、行人
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=541';
+import {makeToy} from './toy.js?v=542';
 
 export async function makeStreet(ctx, onp) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL} = ctx;
@@ -170,7 +170,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   const CARG = {};
   for (const n of new Set(CARN)) {const [k, col] = CDEF[n]; const g = mergeGeometries(TOYS.bake(TOYS.vehicle(k, col))); CARG[n] = {g, mat: carMat};}
   // 生图建模（汽车第二批）：街上车流换成 assets/cars 的街车模型（street_cars.js：每款近 / 远两档实例化、BRT 高架、观光车、共享单车）；模型读好之前先用上面的玩具车
-  const SCAR = (await import('./street_cars.js?v=541')).makeStreetCars(ctx, {ST, ground});
+  const SCAR = (await import('./street_cars.js?v=542')).makeStreetCars(ctx, {ST, ground});
   Object.assign(CLEN, SCAR.CLEN);
   onp?.(.3);
   // 路边停车（每块近景）
@@ -671,7 +671,17 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
     }
     const mk = (pos, uv, nrm, mat) => {if (!pos.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); g.computeBoundingSphere(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.userData.noSplit = true; scene.add(m); return m;};
     const curbM = sideMat.clone(); curbM.side = THREE.DoubleSide; curbM.color = new THREE.Color('#c9c5bd');
-    mk(P, U, Nn, sideMat); mk(CP, CU, CN, curbM);
+    // 地编 2026-12-02（湖滨东路 1A、1B、莲坂 4 楼梯口被地台盖住一半）：地台数据里挖的楼梯洞和游戏里楼梯的实际位置对不齐时，
+    //   着色器里按 metro.js 登记的楼梯洞（ctx.terrainHoles，和地形、海面同一组）再挖一次，楼梯挪了也不会再盖住
+    //   人行道铺装（sideMat）也一样：挪过的口落在人行道上，人行道没挖洞会盖住半个楼梯口（湖滨东路 1A）——直接给 sideMat 本身挖
+    const padM = sideMat, TH = ctx.terrainHoles;
+    const prev0 = sideMat.onBeforeCompile, key0 = sideMat.customProgramCacheKey;   // 先存原来的（循环里会改掉 sideMat 的）
+    if (TH && !/oldpadhole/.test(location.search)) for (const m of [padM, curbM]) {const prev = prev0, key = key0;
+      m.onBeforeCompile = (sh, r) => {if (prev) prev.call(m, sh, r); Object.assign(sh.uniforms, {uHoleA: TH.A, uHoleB: TH.B, uHoleN: TH.n});
+        sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vPW;\nvoid main() {').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec4 uHoleA[32],uHoleB[32];uniform int uHoleN;varying vec3 vPW;\nvoid main() {\nfor(int i=0;i<32;i++){if(i>=uHoleN)break;vec2 d=vPW.xz-uHoleA[i].xy;vec2 l=vec2(d.x*uHoleA[i].w-d.y*uHoleA[i].z,d.x*uHoleA[i].z+d.y*uHoleA[i].w);if(abs(l.x)<uHoleB[i].x&&abs(l.y)<uHoleB[i].y)discard;}');};
+      m.customProgramCacheKey = () => (key ? key.call(m) : '') + '-padhole' + (m === curbM ? 'c' : ''); m.needsUpdate = true;}
+    mk(P, U, Nn, padM); mk(CP, CU, CN, curbM);
     ctx._metroPadTris = P.length / 9;
   }
   // ---------- 环岛路庭院灯（百度街景 环岛南路书法广场段）：黑色细杆、下面方底座，顶上四坡小屋顶罩着一个暖光灯箱 ----------
