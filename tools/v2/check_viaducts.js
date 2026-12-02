@@ -71,8 +71,9 @@ window.VD = (() => {
       const L = Math.hypot(s.bx - s.ax, s.bz - s.az), n = Math.max(1, Math.ceil(L / 2)), nx = -(s.bz - s.az) / (L || 1), nz = (s.bx - s.ax) / (L || 1), hw = s.hw + .45;
       for (let k = 0; k <= n; k++) {const t = k / n, cx = s.ax + (s.bx - s.ax) * t, cz = s.az + (s.bz - s.az) * t, y = s.ay + (s.by - s.ay) * t;
         for (const off of [0, hw * .9, -hw * .9]) {const x = cx + nx * off, z = cz + nz * off;
-          for (const o of near(x, z)) {if (o.wi === s.wi || o.fill || o.gore) continue; const [d, yo] = prj(o, x, z); if (d > o.hw + .45) continue;
-            const dy = y - yo, ad = Math.abs(dy);
+          // 对方每条桥面取高差最小的那段（地编 2026-12-03：桥面段按圆头算，点落在一段的端头外、坡上，拿端点高度比会多出 0.3 米左右的假高差——桥面加宽后圆头更大，a1 / e1 多报一倍）
+          const MO = new Map(); for (const o of near(x, z)) {if (o.wi === s.wi || o.fill || o.gore) continue; const [d, yo] = prj(o, x, z); if (d > o.hw + .45) continue; const m = MO.get(o.wi); if (!m || Math.abs(y - yo) < Math.abs(m[1])) MO.set(o.wi, [o, y - yo]);}
+          for (const [o, dy] of MO.values()) {const ad = Math.abs(dy);
             if (ad >= .3 && ad < CLR && dy > 0) {   // 只从上面那条量一次
               if (foot(s.wi) && foot(o.wi)) continue;
               if (joinedNear(s.wi, o.wi, x, z, 80)) {if (!foot(s.wi) && !foot(o.wi) && ad > .15) put('e', 'e1', x, z, s.wi, o.wi, R(ad, 2)); continue;}

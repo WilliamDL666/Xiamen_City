@@ -8,8 +8,8 @@
 // 平面在自己的坐标里：x 横向，z 朝海为正，y 从地板算起；整组按塔楼位置、朝海方向摆到世界里。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {buildUpper} from './penthouse_up.js?v=553';
-import {makePlayer, filmList} from './media.js?v=553';   // 影音室放片（玩法设计）
+import {buildUpper} from './penthouse_up.js?v=554';
+import {makePlayer, filmList} from './media.js?v=554';   // 影音室放片（玩法设计）
 
 export function makePenthouse(ctx, T) {
   const {THREE, scene, W, ground} = ctx;
@@ -900,6 +900,12 @@ export function makePenthouse(ctx, T) {
       end: () => {if (dir > 0) toast(`帝景苑 · ${NF} 楼顶层大平层`, '整层一户 · 走到东西跟前看提示按 F · 回电梯门口按 F 下楼'); else toast('帝景苑 · 大堂', '鹭江道');}});}
 
   let cur = null, lobbyNear = false;
+  // 生图建模 12-03（玩法内容与数值 6.2）：帝景苑没买的时候是样板间——能参观（坐电梯、开关灯和窗帘、看船模、看闹钟、望远镜、坐沙发看海），
+  //   冰箱、做饭、影音室、电竞房、钢琴、泡澡、睡觉这些都提示「买下后可用」；买下后（ctx.homes.state().owned 里有 dijing）恢复正常；没有买房系统时照旧都能用
+  const SHOW = new Set(['lift', 'lift2', 'lights', 'curtain', 'ship', 'clock', 'scope', 'sofa', 'shoe']);
+  const owned = () => {try {return !ctx.homes || ctx.homes.state().owned.includes('dijing');} catch (e) {return true;}};
+  const locked = o => !!o && !owned() && !SHOW.has(o.id);
+  const LOCKTIP = '样板间 · 买下后可用（按 H 打开「房产」）';
   addEventListener('keydown', e => {
     if (!(ctx.getMode && ctx.getMode() === 'walk') || fx) return;
     if (st && st.kind === 'pc' && UP) {                        // 坐在电脑前：按键都给游戏，F / Esc 离开
@@ -914,7 +920,7 @@ export function makePenthouse(ctx, T) {
     if (e.code === 'KeyE' && st && st.kind === 'ktv' && UP && UP.ktvOpen) {UP.ktvOpen(); e.stopImmediatePropagation(); return;}   // KTV：E 点歌
     if (e.code !== 'KeyF') return;
     if (st) {getUp(); e.stopImmediatePropagation(); return;}
-    if (cur) {cur.act(); e.stopImmediatePropagation(); return;}
+    if (cur) {if (locked(cur)) toast('帝景苑样板间 · 买下后可用', '¥6000 · 按 H 打开「房产」买下，就能用冰箱、影音室、电竞房，还能在这儿过夜'); else cur.act(); e.stopImmediatePropagation(); return;}
     if (lobbyNear) {liftGo(1); e.stopImmediatePropagation();}
   }, true);
   addEventListener('keyup', e => {if (st && st.kind === 'pc' && UP) UP.key(e.code, false);}, true);
@@ -986,7 +992,7 @@ export function makePenthouse(ctx, T) {
       for (const o of IA) {if ((o.lv || 0) !== lvl) continue; const ddx = o.x - lx, ddz = o.z - lz, d = Math.hypot(ddx, ddz); if (d > o.r) continue; const dot = (ddx * fx_ + ddz * fz_) / (d || 1); if (d > .8 && dot < .25) continue; const sc = d - dot * .6; if (sc < bd) {bd = sc; cur = o;}}
       if (!cur && !lvl && diveT < 0 && nearPoolEdge(lx, lz) && fx_ > .3) cur = {label: () => ['跳进泳池', '水深 1.3 米'], act: () => {dive0 = {a: [lx, lz], b: [Math.min(px1 - 1, lx + 2.2), lz]}; diveT = 0; emit('dive');}};
       if (!lvl && inPool(lx, lz) && lz > pz0 + 1.6) {if (!poolTold && diveT < 0) {poolTold = true; toast('游泳池', '水深 1.3 米 · 从有扶手的那头台阶上岸');}} else if (!inPool(lx, lz)) poolTold = false;
-      if (cur) {const [a, b] = cur.label(); showPrompt('F', a, b);} else showPrompt();
+      if (cur) {const [a, b] = cur.label(); showPrompt('F', a, locked(cur) ? LOCKTIP : b);} else showPrompt();
     } else if (Math.hypot(P.x - standPt[0], P.z - standPt[1]) < 6 && P.y < Yf - 50) {lobbyNear = true; showPrompt('F', `进帝景苑大堂 · 坐电梯上 ${NF} 楼`, '顶层整层大平层');}
     else showPrompt();
   });
