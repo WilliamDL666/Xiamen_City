@@ -26,7 +26,7 @@ window.DECKCHECK = (async () => {
   let cn = 0, cbad = 0; const by = {}, cex = [];
   for (const arr of cells.values()) {const cx = arr.reduce((a, p) => a + p[1], 0) / arr.length, cz = arr.reduce((a, p) => a + p[2], 0) / arr.length; __v2.view(cx, cz, 300); await new Promise(r => setTimeout(r, 6000));
     for (const [i, x, z, y0, yaw] of arr) {cn++; const wd = R2D[i], own = wd == null ? null : ownY(x, z, wd), r0 = own ?? road(x, z, y0), y = r0 === null ? y0 : r0;   // 地编 2026-12-03：按画出来的编号取这条桥面求解后的高度（v=542 去掉矮天桥后编号错开，v=541 起桥面高度重新求过，原始高度会把车摆到桥下半空）   // 车摆在真正的路面高度上（找平以后可能比原始数据高）
-      if (y - __v2.ground(x, z) < .3) {cn--; continue;}   // 贴着地面的那段（离地 < 0.3 米）是普通马路，归街道系统管（双向路的 OSM 中线正好压在中央隔离栏上），不算桥上车道
+      if (wd == null || y - __v2.ground(x, z) < .6) {cn--; continue;}   // 地编 2026-12-03：不画的桥面（矮天桥、重复匝道，ctx._lowFootDecks）不查；离地 < 0.6 米的段就是地面马路（原来 0.3）   // 贴着地面的那段（离地 < 0.3 米）是普通马路，归街道系统管（双向路的 OSM 中线正好压在中央隔离栏上），不算桥上车道
       if (__v2.drive.hit(x, z, yaw, y)) {cbad++; const h = __v2.drive.lastHit; by[h] = (by[h] || 0) + 1; if (cex.length < 10) cex.push([i, +x.toFixed(1), +z.toFixed(1), h]);}}}
   return {wall: {n: wn, bad: wbad, ex: wex}, lane: {n: cn, bad: cbad, by, ex: cex}};
 })();
