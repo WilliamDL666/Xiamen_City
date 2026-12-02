@@ -8,8 +8,8 @@
 // 平面在自己的坐标里：x 横向，z 朝海为正，y 从地板算起；整组按塔楼位置、朝海方向摆到世界里。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {buildUpper} from './penthouse_up.js?v=544';
-import {makePlayer, filmList} from './media.js?v=544';   // 影音室放片（玩法设计）
+import {buildUpper} from './penthouse_up.js?v=545';
+import {makePlayer, filmList} from './media.js?v=545';   // 影音室放片（玩法设计）
 
 export function makePenthouse(ctx, T) {
   const {THREE, scene, W, ground} = ctx;

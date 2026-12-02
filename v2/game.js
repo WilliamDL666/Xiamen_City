@@ -1,6 +1,6 @@
 // 游戏系统（照设计稿）：手机（接单 / 钱包 / 打卡 / 美食 / 委托 / 背包 / 地图）、钱包收支、体力、小店、景点印章、每日委托
 // 价格、奖励都是游戏内示意数值，可调
-import {nearDoorOf} from './places.js?v=544';   // 打卡：站在景点大门口也算到了（G8）
+import {nearDoorOf} from './places.js?v=545';   // 打卡：站在景点大门口也算到了（G8）
 export function makeGame(ctx, api) {
   const {ground} = ctx;
   const ride = api.ride, guide = api.guide;
@@ -354,9 +354,10 @@ ${todo ? `<div class="card qc" data-go="task"><span class="qi">${IMG(TK_IC[todo.
   }
   function render() {
     if (!phone.open) return;
-    phoneEl.querySelector('.tt').textContent = TITLE[phone.page] || ''; phoneEl.querySelector('.bk').style.visibility = phone.page === 'home' ? 'hidden' : 'visible';
+    const EXT = ctx.phonePages || {};   // UI设计 12-03：phone_ui.js 提供的新主屏 / 任务 App / 设置等页面（{页名: {title, html()}}），没有就用下面原来的
+    phoneEl.querySelector('.tt').textContent = (EXT[phone.page] && EXT[phone.page].title) || TITLE[phone.page] || ''; phoneEl.querySelector('.bk').style.visibility = phone.page === 'home' ? 'hidden' : 'visible';
     phoneEl.querySelector('.tm').textContent = '第 ' + (day() + 1) + ' 天 ' + hhmm(clock());
-    const f = {home, job, wallet, stamp: stampPg, food: foodPg, task: taskPg, bag: bagPg, metro: () => window.xmUI && window.xmUI.metro ? window.xmUI.metro.phoneHTML() : ''}[phone.page] || home;   // 地铁 App：UI设计 metroui.js
+    const f = EXT[phone.page] ? EXT[phone.page].html : {home, job, wallet, stamp: stampPg, food: foodPg, task: taskPg, bag: bagPg, metro: () => window.xmUI && window.xmUI.metro ? window.xmUI.metro.phoneHTML() : ''}[phone.page] || home;   // 地铁 App：UI设计 metroui.js
     phoneEl.querySelector('.bd').innerHTML = f();
     phoneEl.querySelectorAll('.nav button').forEach(b => b.classList.toggle('on', b.dataset.go === phone.page));
     phoneEl.dataset.page = phone.page;

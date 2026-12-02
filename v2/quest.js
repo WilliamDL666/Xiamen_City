@@ -1,7 +1,7 @@
 // 任务系统：主线「鹭岛新生活」一章接一章 + 支线（长期目标）+ 每日委托（game.js 里那三个）
 // 屏幕左上角任务追踪卡、目标点上一道光柱、画面上方一个指路箭头；手机「任务」里切换追踪哪一个
 // 奖励都是游戏内示意数值
-import {doorOf} from './places.js?v=544';   // 地点名 → 真实大门（G8）
+import {doorOf} from './places.js?v=545';   // 地点名 → 真实大门（G8）
 export function makeQuests(ctx, api) {
   const {THREE, scene, ground} = ctx, W = ctx.wallet;
   const store = {get(k, d) {try {const v = localStorage.getItem('xm.' + k); return v === null ? d : JSON.parse(v);} catch (e) {return d;}}, set(k, v) {try {localStorage.setItem('xm.' + k, JSON.stringify(v));} catch (e) {}}};
@@ -86,10 +86,11 @@ export function makeQuests(ctx, api) {
   const toDoor = at => (at && doorOf(at.n, here())) || at;   // 主线、支线的地点：是能进的楼 / 码头 / 索道站就改指大门
   function navTo(o) {nav = o ? {x: o.x, z: o.z, n: o.n, d: o.d || '', r0: o.r || 8} : null; lastHTML = ''; renderTrack(); if (ctx.phoneUI && ctx.phoneUI.open) ctx.phoneUI.render();}
   function tracked() {
-    if (nav) return {lb: '带路', t: '去 ' + nav.n, d: nav.d, c: 0, n: 1, at: {x: nav.x, z: nav.z, n: nav.n}, r: 0, nav: true};
-    if (Q.track && Q.track.startsWith('side:')) {const s = SIDE.find(x => 'side:' + x.id === Q.track), st = s && sideS(s.id); if (s && !st.done) return {lb: '支线', t: s.t, d: s.d, c: st.c, n: goalN(s.g), at: toDoor(s.g.at || s.at), r: s.r};}
-    if (Q.track === 'daily') {const tl = api.game.S.tasks ? api.game.S.tasks.list : [], t = tl.find(x => !x.done); if (t) return {lb: '每日委托', t: t.t, d: '', c: t.c, n: t.n, at: placeOf(t.atn, t.door), r: t.r};}
-    const m = curMain(); if (m) return {lb: m.ch, t: m.t, d: m.d, c: Q.mc, n: goalN(m.g), at: toDoor(m.g.at || m.at), r: m.r};
+    // UI设计 12-03：多带 key（追踪键）、g / k（目标类型，手机任务 App 和追踪卡「下一步」用）；每日委托可以追踪某一条（daily:序号）
+    if (nav) return {lb: '带路', t: '去 ' + nav.n, d: nav.d, c: 0, n: 1, at: {x: nav.x, z: nav.z, n: nav.n}, r: 0, nav: true, key: 'nav'};
+    if (Q.track && Q.track.startsWith('side:')) {const s = SIDE.find(x => 'side:' + x.id === Q.track), st = s && sideS(s.id); if (s && !st.done) return {lb: '支线', t: s.t, d: s.d, c: st.c, n: goalN(s.g), at: toDoor(s.g.at || s.at), r: s.r, key: Q.track, g: s.g, side: s};}
+    if (Q.track && Q.track.startsWith('daily')) {const tl = api.game.S.tasks ? api.game.S.tasks.list : [], i = +(Q.track.split(':')[1]), pick = Number.isInteger(i) && tl[i] && !tl[i].done ? i : tl.findIndex(x => !x.done), t = tl[pick]; if (t) return {lb: '每日委托', t: t.t, d: t.d || '', c: t.c, n: t.n, at: placeOf(t.atn, t.door), r: t.r, key: 'daily:' + pick, k: t.k, daily: t};}
+    const m = curMain(); if (m) return {lb: m.ch, t: m.t, d: m.d, c: Q.mc, n: goalN(m.g), at: toDoor(m.g.at || m.at), r: m.r, key: 'main', g: m.g, main: m};
     return null;
   }
 
@@ -124,7 +125,9 @@ export function makeQuests(ctx, api) {
     const t = tracked();
     if (!t) {trackEl.style.display = 'none'; return;}
     trackEl.style.display = 'flex';
-    const h = `<span class="lb">${t.lb}</span><span class="tt">${t.t}</span>${t.d ? `<span class="dd">${t.d}</span>` : ''}<span class="pg"><i><b style="width:${Math.round(Math.min(1, t.c / t.n) * 100)}%"></b></i>${Math.min(t.c, t.n)} / ${t.n}</span><span class="ds"></span>`;
+    // UI设计 12-03：追踪卡精简成「当前追踪这一条 + 下一步」，右上角可以折叠（折叠状态由 phone_ui.js 记）；描述放到手机任务 App 里
+    const nx = window.xmUI && window.xmUI.questNext ? window.xmUI.questNext(t) : '';
+    const h = `<span class="lb">${t.lb}<button class="qx" title="折叠 / 展开">▾</button></span><span class="tt">${t.t}</span>${nx ? `<span class="nx">下一步：${nx}</span>` : t.d ? `<span class="dd">${t.d}</span>` : ''}<span class="pg"><i><b style="width:${Math.round(Math.min(1, t.c / t.n) * 100)}%"></b></i>${Math.min(t.c, t.n)} / ${t.n}</span><span class="ds"></span>`;
     if (h !== lastHTML) {trackEl.innerHTML = h; lastHTML = h;}
   }
   renderTrack();
@@ -173,6 +176,6 @@ export function makeQuests(ctx, api) {
     return h;
   }
   function setTrack(k) {Q.track = k; nav = null; save(); lastHTML = ''; renderTrack();}
-  ctx.quests = {phoneHTML, setTrack, on, Q, MAIN, SIDE, tracked, banner, placeOf, navTo, get nav() {return nav;}};
+  ctx.quests = {phoneHTML, setTrack, on, Q, MAIN, SIDE, tracked, banner, placeOf, navTo, get nav() {return nav;}, goalN, sideS, toDoor, renderTrack: () => {lastHTML = ''; renderTrack();}};   // goalN / sideS / toDoor / renderTrack：手机任务 App 用（UI设计 12-03）
   return ctx.quests;
 }

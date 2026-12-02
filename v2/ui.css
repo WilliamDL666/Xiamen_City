@@ -848,6 +848,127 @@ body.xdrive #xmtut .ks kbd{min-width:34px;height:34px;font-size:14px}
 body.xdrive #xmtut.pop{animation:xtutInL .35s cubic-bezier(.3,1.5,.5,1)}
 body.xdrive:has(#xmtut) #xtip{top:auto;bottom:190px;left:50%;transform:translateX(-50%)}
 
+/* ===================== 手机 v2（UI设计 2026-12-03，phone_ui.js）：一部竖屏手机 =====================
+   石墨色机身 + 一圈橙色描边（和 HUD 主题统一）、挖孔摄像头、状态栏、底部横条；打开滑入、收起滑出；背后变暗虚化（不暂停游戏） */
+#gphone.xp{right:288px;bottom:18px;width:352px;height:min(724px,calc(100vh - 32px));z-index:10;padding:0;border:11px solid #222938;border-radius:54px;
+  background:linear-gradient(180deg,var(--ui-paper),var(--ui-paper2));box-shadow:0 0 0 3px var(--ui-orange2),0 0 0 5px #222938,0 26px 60px rgba(10,15,30,.5),inset 0 0 0 1.5px rgba(255,255,255,.08)}
+#gphone.xp::before{display:none}
+#gphone.xp.xp-in{animation:xpIn .34s cubic-bezier(.25,1.3,.45,1)}
+#gphone.xp-ghost{pointer-events:none!important;animation:xpOut .25s ease-in forwards}
+@keyframes xpIn{from{transform:translateY(70px) rotate(3deg) scale(.94)}}
+@keyframes xpOut{to{transform:translateY(90px) rotate(3deg) scale(.94);opacity:0}}
+#xphbg{position:fixed;inset:0;z-index:8;display:none;background:rgba(18,24,40,.26);backdrop-filter:blur(3px) saturate(.9)}
+body.xphone #xphbg{display:block}
+/* 状态栏：时间 · 挖孔 · 信号 5G 电量 */
+#gphone.xp .xp-sb{flex:none;position:relative;display:flex;align-items:center;justify-content:space-between;height:34px;padding:6px 24px 0 30px;font:800 13px/1 var(--ui-font);color:var(--ui-ink);font-variant-numeric:tabular-nums}
+#gphone.xp .xp-sb .cam{position:absolute;left:50%;top:9px;width:13px;height:13px;margin-left:-6.5px;border-radius:50%;background:#10141e;box-shadow:inset 0 0 0 3px #222938,0 0 0 2px rgba(0,0,0,.12)}
+#gphone.xp .xp-sb .ic{display:flex;align-items:center;gap:5px}
+#gphone.xp .xp-sb .sig{display:flex;align-items:flex-end;gap:1.5px;height:11px}
+#gphone.xp .xp-sb .sig b{width:3px;border-radius:1px;background:currentColor}
+#gphone.xp .xp-sb .sig b:nth-child(1){height:4px}#gphone.xp .xp-sb .sig b:nth-child(2){height:6px}#gphone.xp .xp-sb .sig b:nth-child(3){height:8.5px}#gphone.xp .xp-sb .sig b:nth-child(4){height:11px}
+#gphone.xp .xp-sb em{font-style:normal;font-size:10px;font-weight:900}
+#gphone.xp .xp-sb .bat{position:relative;width:22px;height:11px;border-radius:3px;border:1.5px solid currentColor;box-sizing:border-box}
+#gphone.xp .xp-sb .bat::after{content:'';position:absolute;right:-4px;top:2.5px;width:2px;height:4px;border-radius:0 1px 1px 0;background:currentColor}
+#gphone.xp .xp-sb .bat b{position:absolute;left:1.5px;top:1.5px;bottom:1.5px;width:68%;border-radius:1px;background:var(--ui-mint)}
+/* App 页头：圆形返回键 + 标题；主屏不要页头 */
+#gphone.xp .top{padding:4px 16px 8px;gap:10px}
+#gphone.xp .top .bk{width:34px;height:34px;border-radius:50%;font-size:20px}
+#gphone.xp .top .tt{font-size:20px}
+#gphone.xp .top .tm{display:none}
+#gphone.xp[data-page="home"] .top{display:none}
+#gphone.xp .nav{display:none}
+#gphone.xp .bd{padding:4px 14px 6px}
+/* 底部横条：点了回主屏 */
+#gphone.xp .xp-hb{flex:none;height:24px;border:0;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+#gphone.xp .xp-hb i{width:118px;height:5px;border-radius:5px;background:var(--ui-ink);opacity:.55;transition:opacity .15s,width .15s}
+#gphone.xp .xp-hb:hover i{opacity:.9;width:132px}
+/* ---------- 主屏：厦门插画壁纸、时间小组件、追踪任务、12 个 App ---------- */
+#gphone.xp[data-page="home"]{background:linear-gradient(180deg,rgba(255,255,255,0) 40%,rgba(20,40,70,.28)),url("../assets/ui/img/bg_title_clean.jpg") 58% 50%/cover}
+:root[data-tod="night"] #gphone.xp[data-page="home"]{background:linear-gradient(180deg,rgba(10,20,50,.45),rgba(10,15,35,.62)),url("../assets/ui/img/bg_title_clean.jpg") 58% 50%/cover}
+#gphone.xp[data-page="home"] .xp-sb{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.35)}
+#gphone.xp[data-page="home"] .xp-hb i{background:#fff;opacity:.8}
+.xp-home{display:flex;flex-direction:column;gap:12px;padding-top:6px}
+.xp-wid,.xp-trk{border-radius:22px;background:linear-gradient(180deg,rgba(40,60,95,.34),rgba(30,45,75,.42));border:1.5px solid rgba(255,255,255,.5);backdrop-filter:blur(10px) saturate(1.2);box-shadow:0 6px 18px rgba(20,40,70,.18);color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.35)}
+.xp-wid{padding:14px 16px 12px;display:flex;flex-direction:column;gap:2px}
+.xp-clock{font:900 46px/1 var(--ui-font);letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.xp-date{font-size:13px;font-weight:800;opacity:.95}
+.xp-mini{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.xp-mini span{font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.22)}
+#gphone.xp[data-page="home"] .ft{color:#fff;opacity:.85;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+#gphone.xp .ft{padding:0 0 2px}
+.xp-trk{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto auto;gap:1px 8px;padding:10px 14px;text-align:left;cursor:pointer;font-family:var(--ui-font)}
+.xp-trk .k{grid-column:1;font-size:11px;font-weight:900;letter-spacing:.1em;opacity:.95}
+.xp-trk b{grid-column:1;font-size:16px;font-weight:900}
+.xp-trk small{grid-column:1;font-size:11.5px;font-weight:700;opacity:.95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xp-trk i{grid-column:2;grid-row:1/4;align-self:center;font-style:normal;font-size:24px;font-weight:900}
+.xp-apps{display:grid;grid-template-columns:repeat(4,1fr);gap:16px 6px;padding:8px 2px 4px}
+.xp-app{position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;border:0;background:none;cursor:pointer;padding:0;font:800 12px/1 var(--ui-font);color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+.xp-app img{width:58px;height:58px;filter:drop-shadow(0 4px 6px rgba(20,30,60,.28));transition:transform .15s}
+.xp-app:hover img{transform:translateY(-3px) scale(1.06)}.xp-app:active img{transform:scale(.94)}
+.xp-app em{position:absolute;right:8px;top:-4px;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:var(--ui-coral);color:#fff;font:900 11px/18px var(--ui-font);font-style:normal;text-shadow:none;box-shadow:0 0 0 2px #fff}
+/* ---------- 任务 App ---------- */
+.xp-tabs{flex:none;position:sticky;top:-4px;z-index:2;display:flex;gap:3px;padding:4px;border-radius:999px;background:var(--ui-chip);box-shadow:0 2px 0 var(--ui-rim)}
+.xp-tabs button{flex:1;display:flex;align-items:center;justify-content:center;gap:3px;height:32px;border:0;border-radius:999px;background:none;cursor:pointer;font:900 12.5px/1 var(--ui-font);color:var(--ui-dim);white-space:nowrap}
+.xp-tabs button i{font-style:normal;font-size:10px;min-width:16px;height:16px;line-height:16px;border-radius:999px;background:var(--ui-white);color:var(--ui-dim)}
+.xp-tabs button.on{color:#fff;background:linear-gradient(180deg,var(--ui-orange2),var(--ui-orange));box-shadow:0 2px 0 var(--ui-orange-d)}
+.xp-tabs button.on i{background:rgba(255,255,255,.3);color:#fff}
+.xp-cd{flex:none;display:flex;flex-direction:column;gap:2px;padding:9px 12px;border-radius:16px;background:var(--ui-tag);font-size:13px;font-weight:800}
+.xp-cd b{color:var(--ui-orange-t)}.xp-cd small{font-size:11px;font-weight:700;color:var(--ui-dim)}
+.xq{flex:none;display:flex;flex-direction:column;gap:7px;padding:12px 13px;border-radius:20px;background:linear-gradient(180deg,var(--ui-hi),var(--ui-paper2));border:2px solid var(--ui-rim);box-shadow:0 3px 0 var(--ui-rim2)}
+.xq.on{border-color:var(--ui-orange2);box-shadow:0 3px 0 var(--ui-orange-s),0 0 0 4px var(--ui-orange-l)}
+.xq.fin{opacity:.9}
+.xq-top{display:flex;align-items:center;gap:9px}
+.xq .av,.xq.lock .av{flex:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--c);color:#fff;font:900 16px/1 var(--ui-font);box-shadow:0 2px 0 rgba(0,0,0,.15),inset 0 2px 0 rgba(255,255,255,.3)}
+.xq-p{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.xq-p b{font-size:13px;font-weight:900}.xq-p small{font-size:11px;font-weight:700;color:var(--ui-dim)}
+.xq-tag{flex:none;font-size:11px;font-weight:900;padding:3px 9px;border-radius:999px;color:#fff;background:linear-gradient(180deg,var(--ui-orange2),var(--ui-orange))}
+.xq-tag.ok{background:var(--ui-gr-bg);color:var(--ui-gr-t)}.xq-tag.k{background:var(--ui-chip);color:var(--ui-dim)}
+.xq-t{font-size:17px;font-weight:900;line-height:1.3}
+.xq-d{font-size:12.5px;font-weight:700;line-height:1.6;color:var(--ui-text2)}
+.xq-s{list-style:none;margin:0;padding:8px 10px;display:flex;flex-direction:column;gap:5px;border-radius:14px;background:var(--ui-paper)}
+.xq-s li{display:flex;align-items:flex-start;gap:7px;font-size:12.5px;font-weight:800;line-height:1.4;color:var(--ui-ink)}
+.xq-s li i{flex:none;width:16px;height:16px;margin-top:1px;border-radius:50%;border:2px solid var(--ui-rim2);box-sizing:border-box}
+.xq-s li.ok{color:var(--ui-dim);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--ui-dim) 60%,transparent)}
+.xq-s li.ok i{border:0;background:var(--ui-mint) no-repeat center/10px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E")}
+.xq-pg{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:900}
+.xq-pg i{flex:1;height:9px;border-radius:999px;background:var(--ui-track);overflow:hidden}.xq-pg i b{display:block;height:100%;border-radius:999px;background:linear-gradient(180deg,var(--ui-mint2),var(--ui-mint));min-width:4px}
+.xq-f{display:flex;flex-wrap:wrap;gap:6px}
+.xq-r,.xq-at{font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:999px}
+.xq-r{background:var(--ui-tag);color:var(--ui-ink)}.xq-at{background:var(--ui-bl-bg);color:var(--ui-bl-t)}
+.xq-btn{display:flex;gap:8px}
+.xq-btn button{flex:1;height:36px;border-radius:999px;font:900 13.5px/1 var(--ui-font);cursor:pointer}
+.xq-btn .b1{border:0;color:#fff;background:linear-gradient(180deg,var(--ui-orange2),var(--ui-orange));box-shadow:0 3px 0 var(--ui-orange-d)}
+.xq-btn .b2{border:2px solid var(--ui-rim);color:var(--ui-ink);background:linear-gradient(180deg,var(--ui-white),var(--ui-cream));box-shadow:0 3px 0 var(--ui-rim2)}
+.xq-btn .b2:disabled{opacity:.6;cursor:default}
+.xq-btn button:active{transform:translateY(2px)}
+.xq-paid{flex:1;text-align:center;font-size:13px;font-weight:900;padding:8px;border-radius:999px;background:var(--ui-gr-bg);color:var(--ui-gr-t)}
+.xq.lock{flex-direction:row;align-items:center;gap:10px;padding:10px 12px;opacity:.6;filter:grayscale(.6)}
+.xq.lock .xq-b{flex:1;display:flex;flex-direction:column;gap:2px}.xq.lock .xq-h{font-size:11px;font-weight:800;color:var(--ui-dim)}.xq.lock b{font-size:14px;font-weight:900}
+.xq-lk{font-size:18px}
+/* ---------- 设置、说明 App ---------- */
+.xs-row{display:flex;align-items:center;gap:10px;padding:8px 0}.xs-row+.xs-row{border-top:1.5px dashed var(--ui-rim)}
+.xs-row>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.xs-row b{font-size:15px;font-weight:900}.xs-row small{font-size:11.5px;font-weight:700;color:var(--ui-dim)}
+.xs-sw{flex:none;position:relative;width:64px;height:32px;padding:0;border:0;border-radius:999px;cursor:pointer;background:var(--ui-track);color:var(--ui-dim)}
+.xs-sw i{position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:var(--ui-white);box-shadow:0 2px 0 rgba(0,0,0,.15);transition:left .2s}
+.xs-sw em{position:absolute;right:9px;top:0;line-height:32px;font:900 12px/32px var(--ui-font);font-style:normal}
+.xs-sw.on{background:linear-gradient(180deg,var(--ui-mint2),var(--ui-mint));color:#fff}.xs-sw.on i{left:35px;background:#fff}.xs-sw.on em{right:auto;left:10px}
+.xs-h{font-size:14px;font-weight:900}
+.xs-tod{display:flex;gap:6px}.xs-tod button{flex:1;height:34px;border-radius:999px;border:2px solid var(--ui-rim);background:var(--ui-white);color:var(--ui-ink);font:900 13px/1 var(--ui-font);cursor:pointer}
+.xs-tod button.on{border:0;color:#fff;background:linear-gradient(180deg,var(--ui-orange2),var(--ui-orange));box-shadow:0 2px 0 var(--ui-orange-d)}
+.xh-r{display:flex;flex-direction:column;gap:2px;padding:7px 0;font-size:12.5px;line-height:1.6;color:var(--ui-text2);font-weight:700}.xh-r+.xh-r{border-top:1.5px dashed var(--ui-rim)}.xh-r b{font-size:13.5px;color:var(--ui-ink);font-weight:900}
+/* ---------- 右侧追踪卡：当前追踪这一条 + 下一步；▾ 折叠成一行 ---------- */
+#qtrack .lb{position:relative;padding-right:30px}
+#qtrack .qx{position:absolute;right:-4px;top:-2px;width:26px;height:26px;border-radius:50%;border:2px solid var(--ui-rim);background:var(--ui-white);color:var(--ui-ink);font:900 12px/1 var(--ui-font);cursor:pointer;padding:0;transition:transform .2s}
+#qtrack .qx:hover{border-color:var(--ui-orange2)}
+#qtrack .nx{display:flex;gap:6px;align-items:flex-start;font-size:12.5px;font-weight:800;line-height:1.5;color:var(--ui-ink);padding:6px 9px;border-radius:12px;background:var(--ui-tag)}
+#qtrack .nx::before{content:'➜';color:var(--ui-orange-t);font-weight:900}
+#qtrack.mini{padding:9px 12px!important;gap:3px!important}
+#qtrack.mini .lb{padding-bottom:0!important;border-bottom:0!important}
+#qtrack.mini .lb::before{width:22px!important;height:22px!important}
+#qtrack.mini .qx{transform:rotate(-90deg)}
+#qtrack.mini .tt{font-size:14px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#qtrack.mini .nx,#qtrack.mini .dd,#qtrack.mini .pg{display:none!important}
+#qtrack.mini .ds{font-size:11.5px!important}
+
 /* ---------- 窄屏 ---------- */
 @media (max-width:700px){#help{display:none}#hudR{width:180px;bottom:100px}#hudR #mini{height:140px!important}#hudR #qtrack{display:none!important}#where{font-size:14px;max-width:50vw}#bar button{min-width:52px}#bar button img{width:32px;height:32px}}
 @media (max-height:620px){#hudR #mini{height:150px!important}#qtrack .dd{display:none}}

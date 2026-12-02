@@ -1,0 +1,212 @@
+// 手机界面（UI设计 · 2026-12-03，用户：「打开手机就是手机的界面，然后委托就是有任务系统啥的」）
+// 手机的开关、钱包 / 接单 / 印章这些页面的内容仍然在 game.js；任务数据和规则在 quest.js（玩法设计）。这里只管「长得像一部手机」：
+//   · 机身外壳：挖孔摄像头、状态栏（游戏时间、信号、5G、电量）、底部横条（点了回主屏）、打开滑入 / 收起滑出、背后变暗虚化（不暂停游戏）
+//   · 新主屏（ctx.phonePages.home）：时间小组件 + 当前追踪任务 + 12 个 App 图标
+//   · 任务 App（ctx.phonePages.task）：主线 / 支线 / 每日委托 / 已完成 四个页签；每条任务有发布人、描述、步骤打勾、奖励、地点距离、「追踪」「前往」
+//   · 设置 App（ctx.phonePages.settings）：声音、无限体力、无限金钱、昼夜
+//   · 右侧追踪卡的「下一步」（xmUI.questNext）和折叠
+// 样式在 ui.css「手机」一节。
+const xmUI = window.xmUI = window.xmUI || {};
+const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const IC = n => `<img src="../assets/ui/icons/${n}.png" alt="">`;
+const V = () => window.__v2, C = () => V() && V().ctx;
+const hhmm = m => {m = ((m % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(Math.floor(m % 60)).padStart(2, '0');};
+const clock = () => {const v = V(); return v && v.ride && v.ride.G ? v.ride.G.min : 480;};
+const fmtD = d => d > 1000 ? (d / 1000).toFixed(1) + ' 公里' : Math.round(d) + ' 米';
+const ls = {get(k, d) {try {const v = localStorage.getItem('xm.ui.' + k); return v === null ? d : JSON.parse(v);} catch (e) {return d;}}, set(k, v) {try {localStorage.setItem('xm.ui.' + k, JSON.stringify(v));} catch (e) {}}};
+
+// ================= 任务的展示数据：发布人、步骤 =================
+// 发布人（占位头像：一个圆，里面一个字）。只是展示，不影响任务规则
+const NPC = {
+  guide: {n: '阿鹭', r: '新手向导', a: '鹭', c: '#ff7a45'}, chen: {n: '老陈', r: '鹭约车车队长', a: '陈', c: '#2f8fe0'}, qiang: {n: '阿强', r: '外卖站站长', a: '强', c: '#f5b81d'},
+  ferry: {n: '林阿姨', r: '轮渡售票员', a: '林', c: '#16a6a0'}, car: {n: '小林', r: '车行店长', a: '车', c: '#6a5a9a'}, food: {n: '吃货小吴', r: '美食博主', a: '吴', c: '#e8612d'},
+  qin: {n: '阿琴', r: '鼓浪屿导游', a: '琴', c: '#c8553d'}, gift: {n: '黄老板', r: '手信店老板', a: '黄', c: '#b07a2a'}, cable: {n: '小周', r: '索道站站务', a: '周', c: '#3a9be8'},
+  fort: {n: '老许', r: '炮台讲解员', a: '许', c: '#5d6b7a'}, metro: {n: '地铁客服', r: '厦门地铁 1 号线', a: '铁', c: '#ff7300'}, city: {n: '小鹭', r: '城市生活委托', a: '委', c: '#21b38e'},
+  stamp: {n: '小鹭', r: '文旅打卡活动', a: '章', c: '#d8473a'}, pc: {n: '阿杰', r: '帝景苑电竞房', a: '杰', c: '#7f5ae0'}, shop: {n: '店员', r: '世茂商场', a: '店', c: '#ff9a4d'}};
+const npcOf = (type, o) => {
+  if (type === 'main') {const k = (o.g && o.g.k) || ''; return k === 'taxi' ? NPC.chen : k === 'food' ? NPC.qiang : k === 'ferry' ? NPC.ferry : k === 'vehicle_buy' ? NPC.car : NPC.guide;}
+  if (type === 'side') return {foodie: NPC.food, gly: NPC.qin, driver: NPC.chen, rider: NPC.qiang, gift: NPC.gift, cable: NPC.cable, fort: NPC.fort}[o.id] || NPC.city;
+  const k = o.k; return {taxi: NPC.chen, food: NPC.qiang, ferry: NPC.ferry, cable: NPC.cable, eat: NPC.food, buy: NPC.gift, stamp: NPC.stamp, metro: NPC.metro, pcscore: NPC.pc}[k] || (/商场|为系|喜茶|罗森|泡泡玛特|书吧/.test(o.t) ? NPC.shop : NPC.city);
+};
+const avatar = p => `<span class="av" style="--c:${p.c}">${esc(p.a)}</span>`;
+// 目标步骤：按目标类型拆成 2–3 步，前面几步在有进度时打勾，最后一步显示 c / n
+function stepsOf(k, place, c, n, done, near) {   // near：人已经在目的地附近（80 米内），「前往」那一步算打勾
+  const go = place ? `前往${place}` : '', fin = (t) => ({t: n > 1 ? `${t}（${Math.min(c, n)} / ${n}）` : t, ok: done || c >= n});
+  const pre = (...ts) => ts.filter(Boolean).map(t => ({t, ok: done || c > 0 || (near && t === go)}));
+  switch (k) {
+    case 'arrive': return [{t: go || '前往目的地', ok: done || c >= n}];
+    case 'eat': return [...pre(go || '去小吃店', '走到店门口按 F 进店'), fin('点一份尝尝')];
+    case 'eat_kinds': return [...pre('在中山路、曾厝垵找小吃店'), fin('吃到不同的厦门小吃')];
+    case 'taxi': return [...pre('按 3 叫车，走过去按 F 上车', '按 Tab 打开手机，在「接单」里上线'), fin('完成网约车订单')];
+    case 'food': return [...pre('按 4 骑上电动车', '在「接单」里上线接外卖'), fin('按时把餐送到')];
+    case 'ferry': return [...pre(go || '去轮渡码头', '在售票窗口买票，按 F 上船'), fin('坐船到对岸')];
+    case 'cable': return [...pre(go || '去钟鼓索道', '买票上缆车'), fin('坐完一趟索道')];
+    case 'vehicle_buy': return [...pre('按 C 打开车库'), fin('买下一辆新车')];
+    case 'stamp_cat': return [...pre(go), fin('在景点附近盖章')];
+    case 'stamp': return [...pre(go), fin('走到景点附近盖章')];
+    case 'buy': case 'gift_kinds': return [...pre(go || '去手信店或商场'), fin('买下手信')];
+    case 'metro': return [...pre(go ? `去${place}闸机刷码进站` : '去地铁站刷码进站'), fin('坐到目的地站下车')];
+    default: return [...pre(go), fin('完成委托')];
+  }
+}
+// 一条任务统一成展示用的对象
+function itemsAll() {
+  const c = C(), q = c && c.quests; if (!q) return null;
+  const G = c.game, tl = G && G.S && G.S.tasks ? G.S.tasks.list : [], P = here();
+  const dist = at => at && P ? Math.hypot(at.x - P.x, at.z - P.z) : null;
+  const main = [], side = [], daily = [], done = [];
+  q.MAIN.forEach((m, i) => {
+    const cur = i === q.Q.main, fin = i < q.Q.main; if (!cur && !fin) return;
+    const at = q.toDoor ? q.toDoor(m.g.at || m.at) : (m.g.at || m.at), n = q.goalN ? q.goalN(m.g) : (m.g.n || 1), cc = fin ? n : q.Q.mc;
+    const o = {type: 'main', key: 'main', tab: fin ? 'done' : 'main', head: m.ch, t: m.t, d: m.d, c: cc, n, r: m.r, extra: m.unlock ? '解锁警车' : '', at, dist: dist(at), done: fin, npc: npcOf('main', m),
+      steps: stepsOf(m.g.k, (m.g.at || m.at) && (m.g.at || m.at).n, cc, n, fin, dist(at) != null && dist(at) < 80)};
+    (fin ? done : main).push(o);
+  });
+  if (q.MAIN[q.Q.main]) {   // 主线后面几章先露个标题（锁着）
+    q.MAIN.slice(q.Q.main + 1, q.Q.main + 3).forEach(m => main.push({type: 'main', locked: true, head: m.ch, t: m.t, r: m.r, npc: npcOf('main', m)}));
+  }
+  q.SIDE.forEach(s => {
+    const st = q.sideS ? q.sideS(s.id) : (q.Q.side[s.id] || {c: 0, done: false}), n = q.goalN ? q.goalN(s.g) : (s.g.n || 1), at0 = s.g.at || s.at, at = at0 && q.toDoor ? q.toDoor(at0) : at0;
+    const o = {type: 'side', key: 'side:' + s.id, tab: st.done ? 'done' : 'side', head: '支线', t: s.t, d: s.d, c: st.done ? n : st.c, n, r: s.r, at, dist: dist(at), done: st.done, npc: npcOf('side', s),
+      steps: stepsOf(s.g.k, at0 && at0.n, st.done ? n : st.c, n, st.done, dist(at) != null && dist(at) < 80)};
+    (st.done ? done : side).push(o);
+  });
+  tl.forEach((t, i) => {
+    const at = q.placeOf ? q.placeOf(t.atn, t.door) : null;
+    const o = {type: 'daily', key: 'daily:' + i, tab: t.done ? 'done' : 'daily', head: '每日委托', t: t.t, d: t.d || '', c: t.done ? t.n : t.c, n: t.n, r: t.r, at, dist: dist(at), done: t.done, npc: npcOf('daily', t),
+      steps: stepsOf(t.k, t.atn, t.done ? t.n : t.c, t.n, t.done, dist(at) != null && dist(at) < 80)};
+    (t.done ? done : daily).push(o);
+  });
+  return {main, side, daily, done, tracked: q.tracked && q.tracked()};
+}
+const here = () => {const v = V(); if (!v || !v.ctx) return null; const m = v.ctx.getMode && v.ctx.getMode(); return m === 'drive' ? v.drive && v.drive.S : m === 'walk' ? v.P : null;};
+// 追踪卡的「下一步」：当前追踪这一条里第一个没打勾的步骤
+xmUI.questNext = t => {
+  if (!t) return ''; if (t.nav) return '走到大门口';
+  const k = t.g ? t.g.k : t.k; if (!k) return '';
+  const place = t.g ? (t.g.at || (t.main && t.main.at) || (t.side && t.side.at) || {}).n : t.daily && t.daily.atn;
+  const P = here(), near = !!(P && t.at && Math.hypot(t.at.x - P.x, t.at.z - P.z) < 80);
+  const st = stepsOf(k, place, t.c, t.n, false, near), nx = st.find(s => !s.ok); return nx ? nx.t : '';
+};
+
+// ================= 任务 App =================
+let tab = null;
+const TABS = [['main', '主线'], ['side', '支线'], ['daily', '每日委托'], ['done', '已完成']];
+function taskHTML() {
+  const A = itemsAll(); if (!A) return '<div class="card tip">任务系统还没准备好</div>';
+  const trk = A.tracked ? A.tracked.key : '';
+  if (!tab) tab = trk.startsWith('side') ? 'side' : trk.startsWith('daily') ? 'daily' : 'main';
+  const cnt = {main: A.main.filter(o => !o.locked).length, side: A.side.length, daily: A.daily.length, done: A.done.length};
+  let h = `<div class="xp-tabs">${TABS.map(([k, n]) => `<button data-xp="tab:${k}" class="${tab === k ? 'on' : ''}">${n}<i>${cnt[k]}</i></button>`).join('')}</div>`;
+  if (tab === 'daily') {   // 每日委托：刷新倒计时（游戏时间；游戏里 1 分钟 = 现实 1 秒）
+    const m = clock(), left = 1440 - (((m % 1440) + 1440) % 1440);
+    h += `<div class="xp-cd"><span>⏱ 还有 <b>${Math.floor(left / 60)} 小时 ${Math.floor(left % 60)} 分</b>（游戏时间）刷新</span><small>约现实 ${Math.ceil(left / 60)} 分钟 · 每个游戏日 3 条</small></div>`;
+  }
+  const list = A[tab];
+  if (!list.length) h += `<div class="card tip">${tab === 'done' ? '还没有完成的任务，先去追踪一条吧' : tab === 'daily' ? '今天的委托都做完了，明天再来' : '这里的任务都做完了'}</div>`;
+  for (const o of list) {
+    if (o.locked) {h += `<div class="xq lock">${avatar(o.npc)}<div class="xq-b"><span class="xq-h">${esc(o.head)} · 未解锁</span><b>${esc(o.t)}</b></div><span class="xq-lk">🔒</span></div>`; continue;}
+    const on = o.key === trk && !o.done, pct = Math.round(Math.min(1, o.c / o.n) * 100);
+    h += `<div class="xq${on ? ' on' : ''}${o.done ? ' fin' : ''}">
+<div class="xq-top">${avatar(o.npc)}<div class="xq-p"><b>${esc(o.npc.n)}</b><small>${esc(o.npc.r)}</small></div>${on ? '<span class="xq-tag">追踪中</span>' : o.done ? '<span class="xq-tag ok">已完成</span>' : `<span class="xq-tag k">${esc(o.head)}</span>`}</div>
+<div class="xq-t">${esc(o.t)}</div>${o.d ? `<div class="xq-d">${esc(o.d)}</div>` : ''}
+<ul class="xq-s">${o.steps.map(s => `<li class="${s.ok ? 'ok' : ''}"><i></i>${esc(s.t)}</li>`).join('')}</ul>
+<div class="xq-pg"><i><b style="width:${pct}%"></b></i><span>${Math.min(o.c, o.n)} / ${o.n}</span></div>
+<div class="xq-f"><span class="xq-r">💰 ¥${o.r}${o.extra ? ` · ${esc(o.extra)}` : ''}</span>${o.at ? `<span class="xq-at">📍 ${esc(o.at.n || '')}${o.dist != null ? ' · ' + fmtD(o.dist) : ''}</span>` : ''}</div>
+${o.done ? `<div class="xq-btn"><span class="xq-paid">✓ 奖励已到账 +¥${o.r}</span></div>` : `<div class="xq-btn">${on ? '<button class="b2" disabled>正在追踪</button>' : `<button class="b2" data-xp="track:${o.key}">追踪</button>`}${o.at ? `<button class="b1" data-xp="go:${o.key}">前往 ›</button>` : ''}</div>`}
+</div>`;
+  }
+  h += `<div class="card tip">完成后奖励自动到账（钱包里能看到）。「前往」会直接传送到目的地大门前。</div>`;
+  return h;
+}
+
+// ================= 新主屏 =================
+const APPS = [['job', 'car', '接单'], ['task', 'task', '任务'], ['wallet', 'wallet', '钱包'], ['map', 'map', '地图'],
+  ['stamp', 'stamp', '印章'], ['food', 'food', '美食'], ['bag', 'bag', '背包'], ['garage', 'garage', '车库'],
+  ['metro', 'metro', '地铁'], ['xp:guide', 'compass', '导览'], ['help', 'help', '说明'], ['settings', 'gear', '设置']];
+function homeHTML() {
+  const c = C(), m = clock(), d = Math.floor(m / 1440) + 1, A = itemsAll(), t = A && A.tracked, W = c && c.wallet, G = c && c.game;
+  const tod = document.documentElement.dataset.tod || 'day', w = {day: '☀️ 晴', dusk: '🌇 傍晚', night: '🌙 夜'}[tod] || '☀️ 晴';
+  const nSt = G && G.S ? Object.keys(G.S.stamps || {}).length : 0, gd = V() && V().guide, nAll = (gd && gd.items ? gd.items.filter(o => !o.nostamp).length : 0) || 43;
+  const daily = A ? A.daily.length : 0;
+  return `<div class="xp-home">
+<div class="xp-wid"><div class="xp-clock">${hhmm(m)}</div><div class="xp-date">第 ${d} 天 · 厦门 · ${w}</div>
+<div class="xp-mini"><span>💰 ${W && W.infinite ? '∞' : '¥ ' + (W ? W.money.toLocaleString('zh-CN') : 0)}</span><span>🏷️ 印章 ${nSt} / ${nAll}</span><span>📋 委托 ${daily}</span></div></div>
+${t ? `<button class="xp-trk" data-go="task"><span class="k">${esc(t.lb)}</span><b>${esc(t.t)}</b><small>下一步：${esc(xmUI.questNext(t) || t.d || '')}</small><i>›</i></button>` : ''}
+<div class="xp-apps">${APPS.map(([go, ic, nm]) => `<button class="xp-app" ${go.startsWith('xp:') ? `data-xp="${go.slice(3)}"` : `data-go="${go}"`}>${IC(ic)}<span>${nm}</span>${go === 'task' && daily ? `<em>${daily}</em>` : ''}</button>`).join('')}</div>
+</div>`;
+}
+
+// ================= 设置 App =================
+function settingsHTML() {
+  const c = C(), snd = document.getElementById('snd'), sOn = snd && snd.classList.contains('on');
+  const inf = c && c.infStamina ? c.infStamina.on() : true, W = c && c.wallet, mon = W ? W.infinite : false, tod = document.documentElement.dataset.tod || 'day';
+  const sw = (k, on, t, s) => `<div class="xs-row"><span><b>${t}</b><small>${s}</small></span><button class="xs-sw${on ? ' on' : ''}" data-xp="set:${k}"><i></i><em>${on ? '开' : '关'}</em></button></div>`;
+  return `<div class="card">${sw('snd', sOn, '声音', '厦门站提示音、鸣笛、列车声')}${sw('inf', inf, '无限体力', '跑步、跳跃、接单都不扣体力')}${sw('money', mon, '无限金钱', '测试用：花钱不扣，挣的钱照常记')}</div>
+<div class="card"><div class="xs-h">时间和天色</div><div class="xs-tod">${[['day', '白天'], ['dusk', '黄昏'], ['night', '夜晚']].map(([k, n]) => `<button data-xp="tod:${k}" class="${tod === k ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+<div class="card tip">Tab 打开 / 收起手机 · Esc 关闭 · 点底部横条回主屏</div>`;
+}
+
+// ================= 操作说明 App：和左下角「?」同一份内容，一行一个场景 =================
+function helpHTML() {
+  const h = document.getElementById('help'), rows = h ? h.innerHTML.split(/<br\s*\/?>/i) : [];
+  return `<div class="card">${rows.map(r => {const [k, ...rest] = r.split('：'); return rest.length ? `<div class="xh-r"><b>${k}</b><span>${rest.join('：')}</span></div>` : `<div class="xh-r"><span>${r}</span></div>`;}).join('')}</div><div class="card tip">开始界面的「操作说明」里有按场景分组的键位表</div>`;
+}
+
+// ================= 外壳、事件 =================
+function install() {
+  const c = C(), ph = document.getElementById('gphone'); if (!c || !c.phoneUI || !ph) return false;
+  c.phonePages = Object.assign(c.phonePages || {}, {home: {title: '', html: homeHTML}, task: {title: '任务', html: taskHTML}, settings: {title: '设置', html: settingsHTML}, help: {title: '操作说明', html: helpHTML}});
+  ph.classList.add('xp');
+  // 状态栏（挖孔摄像头在中间）、底部横条
+  const sb = document.createElement('div'); sb.className = 'xp-sb'; sb.innerHTML = '<span class="t"></span><i class="cam"></i><span class="ic"><i class="sig"><b></b><b></b><b></b><b></b></i><em>5G</em><i class="bat"><b></b></i></span>';
+  ph.insertBefore(sb, ph.firstChild);
+  const hb = document.createElement('button'); hb.className = 'xp-hb'; hb.title = '回主屏'; hb.innerHTML = '<i></i>'; ph.appendChild(hb);
+  hb.addEventListener('click', () => {c.phoneUI.page = 'home'; c.phoneUI.render();});
+  const tick = () => {sb.querySelector('.t').textContent = hhmm(clock());}; tick(); setInterval(tick, 1000);
+  // 背后变暗虚化（点空白处收起手机）
+  const bg = document.createElement('div'); bg.id = 'xphbg'; document.body.appendChild(bg);
+  bg.addEventListener('click', () => c.phoneUI.toggle(false));
+  // 打开：CSS 滑入；收起：拍一张快照滑出去（game.js 直接把手机 display:none，这里不改它的开关逻辑）
+  let was = getComputedStyle(ph).display !== 'none';
+  new MutationObserver(() => {
+    const now = ph.style.display !== 'none' && getComputedStyle(ph).display !== 'none';
+    document.body.classList.toggle('xphone', now);
+    if (was && !now) {const g = ph.cloneNode(true); g.classList.add('xp-ghost'); g.classList.remove('xp-in'); /* 留着 id 让样式照旧生效（只存在 0.26 秒，game.js 取到的还是排在前面的原件） */ g.style.display = 'flex'; document.body.appendChild(g); setTimeout(() => g.remove(), 260);}
+    if (!was && now) {ph.classList.remove('xp-in'); void ph.offsetWidth; ph.classList.add('xp-in'); tick();}
+    was = now;
+  }).observe(ph, {attributes: true, attributeFilter: ['style']});
+  // 手机里自己的按钮：页签、追踪、前往、设置开关、导览、轮渡
+  ph.addEventListener('click', e => {
+    const b = e.target.closest('[data-xp]'); if (!b) return; e.stopPropagation();
+    const [k, a] = b.dataset.xp.split(/:(.*)/), q = c.quests, v = V();
+    if (k === 'tab') {tab = a; c.phoneUI.render(); ph.querySelector('.bd').scrollTop = 0;}
+    else if (k === 'track') {q.setTrack(a); flash(b, '已接取 · 开始追踪'); c.phoneUI.render();}
+    else if (k === 'go') {   // 前往：先切到追踪这一条，再传送到目的地大门正前方（借导览的落点规则 ctx.doorFront），收起手机
+      if (!a.startsWith('main') || !q.nav) q.setTrack(a);
+      const A = itemsAll(), o = A && [...A.main, ...A.side, ...A.daily].find(x => x.key === a); if (!o || !o.at) return;
+      const f = c.doorFront ? c.doorFront(o.at.x, o.at.z, {R: 60}) : null;
+      c.phoneUI.toggle(false); v.setMode && v.setMode('walk');
+      if (f) v.walkAt(f.x, f.z, f.yaw); else v.walkAt(o.at.x, o.at.z, 0);
+      if (xmUI.tip) xmUI.tip({title: '到了附近', text: `${o.at.n || o.t} · 光柱指着的就是目标`, ms: 3500});
+    }
+    else if (k === 'guide') {c.phoneUI.toggle(false); const g = v.guide || c.guide; if (g && g.toggle) g.toggle(true);}
+    else if (k === 'set') {
+      if (a === 'snd') {const s = document.getElementById('snd'); if (s) s.click();}
+      else if (a === 'inf' && c.infStamina) {c.infStamina.set(!c.infStamina.on()); dispatchEvent(new Event('xm-infstamina'));}
+      else if (a === 'money') {const on = c.wallet && c.wallet.infinite; try {localStorage.setItem('xm.infMoney', JSON.stringify(!on));} catch (er) {}}
+      c.phoneUI.render();
+    }
+    else if (k === 'tod') {v.setTod(a); c.phoneUI.render();}
+  }, true);
+  // 追踪卡：右上角 ▾ 折叠 / 展开（记住），点卡片别的地方照旧打开任务 App
+  const qt = document.getElementById('qtrack');
+  if (qt) {
+    qt.classList.toggle('mini', !!ls.get('qmini', false));
+    qt.addEventListener('click', e => {if (e.target.closest('.qx')) {e.stopPropagation(); const m = !qt.classList.contains('mini'); qt.classList.toggle('mini', m); ls.set('qmini', m); return;} tab = null;}, true);
+  }
+  if (c.quests && c.quests.renderTrack) c.quests.renderTrack();
+  return true;
+}
+function flash(b, t) {const r = b.getBoundingClientRect(); if (xmUI.float) xmUI.float(t, {at: [r.left + r.width / 2, r.top], kind: 'up'});}
+{const t = setInterval(() => {try {if (install()) clearInterval(t);} catch (e) {console.error('手机界面', e); clearInterval(t);}}, 300);}

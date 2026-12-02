@@ -11,8 +11,8 @@
 //   性能：列车只在玩家所在车站附近、或者玩家在车上时才画（最多 3 列，每列 8 次绘制调用）；车上时接 indoor.js 的 metro 模式（四面封死，城市全藏）
 // 对外：ctx.metroRide = {state(), eta(st), fare(a, b), R, dbg}
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {drawMetroLed} from './metroui.js?v=544';
-import {makeFolk} from './toyfolk.js?v=544';   // 站台候车的 Q 版小人   // UI设计：门上到站屏画法
+import {drawMetroLed} from './metroui.js?v=545';
+import {makeFolk} from './toyfolk.js?v=545';   // 站台候车的 Q 版小人   // UI设计：门上到站屏画法
 
 export function makeMetroRide(ctx) {
   const MT = ctx.metro; if (!MT) return null;
