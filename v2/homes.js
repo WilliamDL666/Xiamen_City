@@ -7,7 +7,7 @@
 // 买下的可以「设为家」：开局在家门口出生；按 H 打开「房产」菜单，能回家、买房、去参观；在家里的床上睡觉不收钱
 // 对外接口（给 UI设计 的「房产」App）：ctx.homes = {HOMES, state(), buy(id), setHome(id), goHome(), visit(id), sleepGate(), open(), close()}；状态变了发 ctx.emit('homes', state)
 // 存档 xm.homes = {owned: [id], cur: id | null}
-import {ENTRANCES} from './entrances.js?v=553';
+import {ENTRANCES} from './entrances.js?v=554';
 
 export function makeHomes(ctx) {
   const {THREE, scene} = ctx;
@@ -126,7 +126,7 @@ export function makeHomes(ctx) {
     if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName || '')) return;
     const stop = () => {e.stopImmediatePropagation(); e.preventDefault();};
     if (menu) {const m = /^(?:Digit|Numpad)([1-9])$/.exec(e.code); if (m) {const it = menu.items[+m[1] - 1]; if (it) {closeMenu(); it.act && it.act();} stop(); return;} if (e.code === 'Escape' || e.code === 'KeyH') {closeMenu(); stop(); return;} return;}
-    if (e.code === 'KeyH' && !e.repeat && ctx.getMode && ctx.getMode() !== 'fly') {homeMenu(); stop(); return;}
+    if (e.code === 'KeyH' && !e.repeat && ctx.getMode && ctx.getMode() !== 'fly') {const api = ctx.homes; if (api && api.openApp) api.openApp(); else homeMenu(); stop(); return;}   // UI设计 12-03：H 打开手机里的「房产」App（phone_ui.js），没有就用原来的菜单
     if (e.code === 'KeyF' && act && !e.repeat) {const f = act; act = null; f(); stop();}
   }, true);
 

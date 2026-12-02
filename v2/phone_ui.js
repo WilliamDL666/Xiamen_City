@@ -123,7 +123,7 @@ ${o.done ? `<div class="xq-btn"><span class="xq-paid">✓ 奖励已到账 +¥${o
 // ================= 新主屏 =================
 const APPS = [['job', 'car', '接单'], ['task', 'task', '任务'], ['wallet', 'wallet', '钱包'], ['map', 'map', '地图'],
   ['stamp', 'stamp', '印章'], ['food', 'food', '美食'], ['bag', 'bag', '背包'], ['garage', 'garage', '车库'],
-  ['metro', 'metro', '地铁'], ['xp:guide', 'compass', '导览'], ['help', 'help', '说明'], ['settings', 'gear', '设置']];
+  ['metro', 'metro', '地铁'], ['xp:guide', 'compass', '导览'], ['homes', 'home', '房产'], ['settings', 'gear', '设置']];   // 「说明」挪进设置页底部
 function homeHTML() {
   const c = C(), m = clock(), d = Math.floor(m / 1440) + 1, A = itemsAll(), t = A && A.tracked, W = c && c.wallet, G = c && c.game;
   const tod = document.documentElement.dataset.tod || 'day', w = {day: '☀️ 晴', dusk: '🌇 傍晚', night: '🌙 夜'}[tod] || '☀️ 晴';
@@ -144,7 +144,32 @@ function settingsHTML() {
   const sw = (k, on, t, s) => `<div class="xs-row"><span><b>${t}</b><small>${s}</small></span><button class="xs-sw${on ? ' on' : ''}" data-xp="set:${k}"><i></i><em>${on ? '开' : '关'}</em></button></div>`;
   return `<div class="card">${sw('snd', sOn, '声音', '厦门站提示音、鸣笛、列车声')}${sw('inf', inf, '无限体力', '跑步、跳跃、接单都不扣体力')}${sw('money', mon, '无限金钱', '测试用：花钱不扣，挣的钱照常记')}</div>
 <div class="card"><div class="xs-h">时间和天色</div><div class="xs-tod">${[['day', '白天'], ['dusk', '黄昏'], ['night', '夜晚']].map(([k, n]) => `<button data-xp="tod:${k}" class="${tod === k ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+<button class="xs-link" data-go="help">📖 操作说明<i>›</i></button>
 <div class="card tip">Tab 打开 / 收起手机 · Esc 关闭 · 点底部横条回主屏</div>`;
+}
+
+// ================= 房产 App（玩法设计 homes.js 的 ctx.homes，v=553）：三档住处，参观、购买、设为家、回家；H 键打开 =================
+// 效果图：assets/ui/home/home_<id>.jpg（缺图清单第 6 类），没有图时用渐变占位
+const HOME_LOOK = {bnb: ['#f2c27a', '#d9824a', '🏮'], conrad: ['#7cc4f2', '#2f6db5', '🌊'], dijing: ['#c9a6f2', '#6a4fc8', '🏙️']};
+let homeMsg = null;   // {id, t, bad}：买房没成之类的提示，显示在那张卡片上
+function homesHTML() {
+  const c = C(), H = c && c.homes; if (!H) return '<div class="card tip">房产系统还没准备好</div>';
+  const st = H.state(), cur = st.cur && H.byId ? H.byId(st.cur) : null, W = c.wallet, money = W ? (W.infinite ? '∞' : '¥ ' + W.money.toLocaleString('zh-CN')) : '';
+  let h = `<div class="xh-top"><div><small>我的家</small><b>${cur ? esc(cur.n) : '还没有家'}</b><span>${cur ? esc(cur.where) : '买下一套房，就能设为家：开局在家门口，按 H 随时回家'}</span></div>${cur ? '<button class="b1" data-xp="home:go">🏠 回家</button>' : ''}</div>
+<div class="xh-money">余额 <b>${money}</b><small>价格是游戏内示意价</small></div>`;
+  for (const o of H.HOMES) {
+    const own = st.owned.includes(o.id), isCur = st.cur === o.id, [c1, c2, ic] = HOME_LOOK[o.id] || ['#ffb35c', '#e8612d', '🏠'];
+    const poor = !own && W && !W.infinite && W.money < o.price, msg = homeMsg && homeMsg.id === o.id ? homeMsg : null;
+    h += `<div class="xhm${isCur ? ' cur' : own ? ' own' : ''}">
+<div class="xhm-pic" style="--c1:${c1};--c2:${c2}"><span class="ph">${ic}</span><img src="../assets/ui/home/home_${o.id}.jpg" alt="" onerror="this.remove()"><i class="tier">${'★'.repeat(o.tier)}</i>${isCur ? '<em class="tg cur">当前的家</em>' : own ? '<em class="tg own">已拥有</em>' : o.id === 'dijing' ? '<em class="tg show">样板间可参观</em>' : ''}</div>
+<div class="xhm-b"><div class="xhm-n"><b>${esc(o.n)}</b><span class="pr${own ? ' ok' : ''}">${own ? '已购' : '¥ ' + o.price.toLocaleString('zh-CN')}</span></div>
+<div class="xhm-w">📍 ${esc(o.where)}</div><p>${esc(o.desc)}</p>
+<ul>${(o.perks || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+${msg ? `<div class="xhm-msg${msg.bad ? ' bad' : ''}">${esc(msg.t)}</div>` : ''}
+<div class="xhm-btn"><button class="b2" data-xp="home:visit:${o.id}">${own ? '去看看' : o.id === 'dijing' ? '参观样板间' : '去看看'}</button>${!own ? `<button class="b1${poor ? ' poor' : ''}" data-xp="home:buy:${o.id}">买下 ¥${o.price.toLocaleString('zh-CN')}</button>` : isCur ? '<button class="b1" data-xp="home:go">回家</button>' : `<button class="b1" data-xp="home:set:${o.id}">设为家</button>`}</div></div></div>`;
+  }
+  h += `<div class="card tip">买了更高一档会自动设为家，低档的留着，随时能改回去 · 在自己家的床上睡觉不收钱 · 按 H 打开这里</div>`;
+  return h;
 }
 
 // ================= 操作说明 App：和左下角「?」同一份内容，一行一个场景 =================
@@ -156,7 +181,10 @@ function helpHTML() {
 // ================= 外壳、事件 =================
 function install() {
   const c = C(), ph = document.getElementById('gphone'); if (!c || !c.phoneUI || !ph) return false;
-  c.phonePages = Object.assign(c.phonePages || {}, {home: {title: '', html: homeHTML}, task: {title: '任务', html: taskHTML}, settings: {title: '设置', html: settingsHTML}, help: {title: '操作说明', html: helpHTML}});
+  c.phonePages = Object.assign(c.phonePages || {}, {home: {title: '', html: homeHTML}, task: {title: '任务', html: taskHTML}, settings: {title: '设置', html: settingsHTML}, help: {title: '操作说明', html: helpHTML}, homes: {title: '房产', html: homesHTML}});
+  // 房产：状态变了（买房、设为家）就刷新；H 键由 homes.js 调 ctx.homes.openApp 打开这里
+  if (c.on) c.on('homes', () => {if (c.phoneUI.open && c.phoneUI.page === 'homes') c.phoneUI.render();});
+  if (c.homes) c.homes.openApp = () => {const p = c.phoneUI; if (p.open && p.page === 'homes') {p.toggle(false); return;} if (!p.open) p.toggle(true); homeMsg = null; p.page = 'homes'; p.render();};
   ph.classList.add('xp');
   // 状态栏（挖孔摄像头在中间）、底部横条
   const sb = document.createElement('div'); sb.className = 'xp-sb'; sb.innerHTML = '<span class="t"></span><i class="cam"></i><span class="ic"><i class="sig"><b></b><b></b><b></b><b></b></i><em>5G</em><i class="bat"><b></b></i></span>';
@@ -198,6 +226,13 @@ function install() {
       c.phoneUI.render();
     }
     else if (k === 'tod') {v.setTod(a); c.phoneUI.render();}
+    else if (k === 'home') {   // 房产：home:go / home:visit:id / home:buy:id / home:set:id
+      const H = c.homes; if (!H) return; const [act, id] = a.split(':'); homeMsg = null; const rc = b.getBoundingClientRect();   // 先记下按钮位置：买房会触发 'homes' 事件马上重绘，按钮就不在了
+      if (act === 'go') {c.phoneUI.toggle(false); H.goHome();}
+      else if (act === 'visit') {c.phoneUI.toggle(false); H.visit(id);}
+      else if (act === 'buy') {const r = H.buy(id); homeMsg = {id, t: r.ok ? '买下了！' : r.msg, bad: !r.ok}; if (r.ok) flash(rc, '🏠 买下了'); c.phoneUI.render();}
+      else if (act === 'set') {const r = H.setHome(id); if (r.ok) flash(rc, '已设为家'); else homeMsg = {id, t: r.msg, bad: true}; c.phoneUI.render();}
+    }
   }, true);
   // 追踪卡：右上角 ▾ 折叠 / 展开（记住），点卡片别的地方照旧打开任务 App
   const qt = document.getElementById('qtrack');
@@ -208,5 +243,5 @@ function install() {
   if (c.quests && c.quests.renderTrack) c.quests.renderTrack();
   return true;
 }
-function flash(b, t) {const r = b.getBoundingClientRect(); if (xmUI.float) xmUI.float(t, {at: [r.left + r.width / 2, r.top], kind: 'up'});}
+function flash(b, t) {const r = b.getBoundingClientRect ? b.getBoundingClientRect() : b; if (xmUI.float) xmUI.float(t, {at: [r.left + r.width / 2, r.top], kind: 'up'});}
 {const t = setInterval(() => {try {if (install()) clearInterval(t);} catch (e) {console.error('手机界面', e); clearInterval(t);}}, 300);}
