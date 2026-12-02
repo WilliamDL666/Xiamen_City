@@ -8,9 +8,9 @@
 // 坐标：商场本地 (lx, lz)（原点两塔中点、x 沿两塔连线），y 是相对商场地坪 Y0 的高度；整体挂在 MALL.inner 下面、跟着商场一起显示/隐藏
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeFolk} from './toyfolk.js?v=544';
-import {buildShops} from './mall_shops.js?v=544';
-import {makePlayer, filmList} from './media.js?v=544';   // 影城放真片（玩法设计）
+import {makeFolk} from './toyfolk.js?v=545';
+import {buildShops} from './mall_shops.js?v=545';
+import {makePlayer, filmList} from './media.js?v=545';   // 影城放真片（玩法设计）
 
 export function makeMallMore(ctx, MALL) {
   const {THREE} = ctx, PI = Math.PI, DS = THREE.DoubleSide, V3 = THREE.Vector3;
@@ -548,7 +548,7 @@ export function makeMallMore(ctx, MALL) {
     const TP = []; for (const x of [37, 45, 53]) for (const z of [-27.6, -23.2]) TP.push([x, z]); if (SF) for (const u of [-1.9, 1.9]) TP.push(SF.F.p(u, 2.4));
     let n = 0; for (const [x, z] of TP) {const T3 = at(x, z, 0, L2); T3.c(0, 0, .55, .55, .72, .76, tableM, 24); T3.c(0, 0, .04, .04, 0, .72, steelM, 8); T3.c(0, 0, .25, .28, 0, .02, steelM, 16);
       const seats = []; for (const [u, v, rr_] of [[0, .78, PI], [0, -.78, 0], [.78, 0, -PI / 2], [-.78, 0, PI / 2]]) {const C = at(...T3.p(u, v), rr_, L2); C.b(0, 0, .42, .05, .42, .43, chairM); C.b(0, -.2, .42, .42, .04, .48, chairM); for (const [a, b] of [[-.18, -.18], [.18, -.18], [-.18, .18], [.18, .18]]) C.c(a, b, .015, .015, 0, .43, steelM, 6);
-        const busy = ((n * 7 + seats.length * 3) % 10) < 4; if (busy) {sitP(2, C, 0, .02); const [bx, bz] = T3.p(u * .55, v * .55); add(new THREE.CylinderGeometry(.09, .06, .07, 14).translate(bx, L2 + .8, bz), bowlM); add(new THREE.CylinderGeometry(.08, .08, .01, 14).translate(bx, L2 + .83, bz), soupM);}
+        const busy = ((n * 7 + seats.length * 3) % 10) < 4; if (busy) {sitP(2, C, 0, .02); const [bx, bz] = T3.p(u * .55, v * .55); (ctx.foodDecor = ctx.foodDecor || []).push({parent: root, x: bx, y: L2 + .765, z: bz, ry: rr_, id: DISH[(n + seats.length) % DISH.length][4]});}   // 生图建模 12-03：桌上摆真的闽南小吃模型（food3d.js 合并成 1 次绘制），原来是圆柱占位碗
         seats.push({C, busy});}
       n++; blkC(2, x, z, 1.25);
       ia(2, T3, 0, 0, 2.1, () => ['找个位子坐', FOOD.order ? '等叫号' : '美食广场'], () => {const P = ctx.__P, [lx, lz] = toL(P.x, P.z); let best = null, bd = 1e9; for (const s of seats) if (!s.busy) {const [x2, z2] = s.C.p(0, 0), d = Math.hypot(x2 - lx, z2 - lz); if (d < bd) {bd = d; best = s;}}

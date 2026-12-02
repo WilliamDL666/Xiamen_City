@@ -23,6 +23,8 @@ export function makeGame(ctx, api) {
 
   // ---------------- 界面：样式都在 ui.css（照 参考图/UI 的效果图） ----------------
   const UI = '../assets/ui/', IMG = n => `<img src="${UI}icons/${n}.png" alt="">`, ART = n => `${UI}img/${n}.png`;
+  // 生图建模 12-03：美食 3D 图标（tools/v2/bld/food/food_all.py 渲染，256×256 透明底），点单、美食图鉴都用这个
+  const FOODPIC = /^(scm|hst|tsd|hlj|ywt|rz|xb|yp|tea|water|tea2|ice|bun|mxh|jmy|bb|jch|yb|sgt|zwx|mc|nzt|fls|mjg|hxz|yrz)$/, FOODART = id => `${UI}food/${id}.png`;
   const money = n => n.toLocaleString('zh-CN');
   const pbar = (c, n, cls = '') => `<div class="pbar ${cls}"><i style="width:${Math.round(Math.min(1, n ? c / n : 0) * 100)}%"></i><span>${Math.min(c, n)} / ${n}</span></div>`;
   const el = h => {const d = document.createElement('div'); d.innerHTML = h.trim(); const n = d.firstChild; document.body.appendChild(n); return n;};
@@ -121,12 +123,26 @@ export function makeGame(ctx, api) {
     {id: 'tsd', n: '土笋冻', m: '冻', d: '配酱油、芥末、蒜蓉', st: 10, p: 10, c: '#8d8a72'},
     {id: 'hlj', n: '海蛎煎', m: '煎', d: '海蛎、鸡蛋、地瓜粉', st: 25, p: 20, c: '#c08a3a'},
     {id: 'ywt', n: '鱼丸汤', m: '丸', d: '鲨鱼丸，汤清', st: 15, p: 12, c: '#5f8f9f'},
-    {id: 'rz', n: '烧肉粽', m: '粽', d: '五花肉、香菇、蛋黄', st: 30, p: 15, c: '#7a7a3a'}];
+    {id: 'rz', n: '烧肉粽', m: '粽', d: '五花肉、香菇、蛋黄', st: 30, p: 15, c: '#7a7a3a'},
+    // 生图建模 12-03：补齐厦门代表小吃（都有 3D 模型和图标，assets/bld/food/、assets/ui/food/）；价格照街边常见价
+    {id: 'mxh', n: '面线糊', m: '糊', d: '米灰的糊，加油条、大肠、醋肉', st: 20, p: 10, c: '#d8c7a2'},
+    {id: 'jmy', n: '姜母鸭', m: '鸭', d: '砂锅焖的，姜片多，油亮', st: 40, p: 38, c: '#5a2c16'},
+    {id: 'bb', n: '厦门薄饼', m: '卷', d: '薄饼皮卷包菜、豆干、虾仁、浒苔', st: 20, p: 10, c: '#f1e6c8'},
+    {id: 'jch', n: '韭菜盒', m: '盒', d: '油炸的圆饼，韭菜馅', st: 12, p: 5, c: '#d4923c'},
+    {id: 'yb', n: '芋包', m: '芋', d: '芋头皮，蒸的，蘸甜辣酱', st: 15, p: 8, c: '#a99aa6'},
+    {id: 'sgt', n: '四果汤', m: '冰', d: '冰沙糖水，石花、果冻、红豆', st: 12, p: 12, c: '#e3cf9a'},
+    {id: 'zwx', n: '炸五香', m: '卷', d: '腐皮卷肉，炸得金黄', st: 22, p: 15, c: '#b8742e'},
+    {id: 'mc', n: '叶氏麻糍', m: '糍', d: '滚满黑芝麻粉、花生粉', st: 12, p: 10, c: '#55504a'},
+    {id: 'mjg', n: '满煎糕', m: '糕', d: '厚煎饼对折，夹花生糖', st: 15, p: 6, c: '#c8883a'},
+    {id: 'hxz', n: '海鲜粥', m: '粥', d: '白粥，虾、花蛤、芹菜', st: 30, p: 28, c: '#f1ead8'},
+    {id: 'yrz', n: '鸭肉粥', m: '粥', d: '鸭肉片、炸葱酥，配油条', st: 25, p: 15, c: '#e4d2ac'}];
   const GIFT = [
     {id: 'xb', n: '馅饼', m: '饼', d: '一盒六个，绿豆馅', p: 30, c: '#c8964a'},
     {id: 'yp', n: '鱼皮花生', m: '花', d: '一袋，外脆里香', p: 18, c: '#b07a40'},
     {id: 'tea', n: '铁观音', m: '茶', d: '一罐', p: 60, c: '#4f7a3a'},
-    {id: 'card', n: '明信片', m: '信', d: '鼓浪屿风景一套', p: 15, c: '#3f7faf'}];
+    {id: 'card', n: '明信片', m: '信', d: '鼓浪屿风景一套', p: 15, c: '#3f7faf'},
+    {id: 'nzt', n: '牛轧糖', m: '糖', d: '一盒，花生牛轧', p: 35, c: '#f4efe4'},
+    {id: 'fls', n: '凤梨酥', m: '酥', d: '一盒八个', p: 40, c: '#e2a54c'}];
   const SNACK = [
     {id: 'water', n: '矿泉水', m: '水', d: '一瓶', st: 6, p: 3, c: '#4fa8d8'},
     {id: 'tea2', n: '奶茶', m: '奶', d: '珍珠奶茶，少糖', st: 12, p: 15, c: '#b98a6a'},
@@ -164,7 +180,7 @@ export function makeGame(ctx, api) {
   function openShop() {
     if (!shopNear) return; shopOpen = shopNear; const K = SHOPK[shopNear.kind];
     try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
-    const pic = i => i.st && /^(scm|hst|tsd|hlj|ywt|rz)$/.test(i.id) ? `<img class="pic" src="${ART('f_' + i.id)}" alt="">` : `<span class="ic" style="background:${i.c}">${i.m}</span>`;
+    const pic = i => FOODPIC.test(i.id) ? `<img class="pic" src="${FOODART(i.id)}" alt="">` : `<span class="ic" style="background:${i.c}">${i.m}</span>`;
     shopEl.innerHTML = `<button class="back">‹ 返回</button><div class="aw"></div><div class="hd"><h2>${K.n} · ${shopNear.where || '街边'}</h2></div><div class="mn">¥ ${money(W.money)}</div>
 <div class="grid">${K.items.map(i => `<div class="it">${i.st && !S.food[i.id] ? '<span class="new">新</span>' : ''}${pic(i)}<div class="tx"><div class="nm">${i.n}</div><div class="ds">${i.d}</div><span class="ef ${i.st ? '' : 'bag'}">${i.st ? '体力 +' + i.st : '放进背包'}</span></div><div class="by"><span class="pr">¥ ${i.p}</span><button class="bb" data-id="${i.id}">买</button></div></div>`).join('')}</div>
 <div class="ft"><span class="msg"></span><span>${shopNear.kind === 1 ? '带点什么回去' : '来点什么'} · 价格是游戏内示意价 · <kbd>Esc</kbd> 离开</span></div>`;
@@ -301,7 +317,6 @@ export function makeGame(ctx, api) {
   const TK_IC = {taxi: 'car', food: 'scooter', stamp: 'stamp', eat: 'food', cable: 'cable', ferry: 'ferry', buy: 'bag'};
   const recIcon = t => /^网约车/.test(t) ? 'car' : /^外卖/.test(t) ? 'scooter' : /打卡|集齐/.test(t) ? 'stamp' : /轮渡/.test(t) ? 'ferry' : /索道/.test(t) ? 'cable' : /委托|任务|主线|支线/.test(t) ? 'task' : /小吃|便利|吃|面|汤|茶|咖啡|餐/.test(t) ? 'food' : /手信|背包/.test(t) ? 'bag' : /车库|买车/.test(t) ? 'garage' : 'wallet';
   const sec = (ic, t, right = '') => `<div class="sec"><i>${IMG(ic)}</i><b>${t}</b>${right ? `<span class="pill">${right}</span>` : ''}</div>`;
-  const FOODPIC = /^(scm|hst|tsd|hlj|ywt|rz)$/;
   function home() {
     const nSt = Object.keys(S.stamps).length, tl = S.tasks ? S.tasks.list : [], todo = tl.find(t => !t.done);
     const earnToday = S.log.filter(l => l.d === day() && l.amt > 0).reduce((s, l) => s + l.amt, 0);
@@ -339,7 +354,7 @@ ${todo ? `<div class="card qc" data-go="task"><span class="qi">${IMG(TK_IC[todo.
   }
   function foodPg() {
     const more = Object.keys(S.food).filter(k => S.food[k] > 0 && !ALLF.some(f => f.id === k) && ITEMX[k]);
-    const pic = f => FOODPIC.test(f.id) ? `<img class="pic" src="${ART('f_' + f.id)}" alt="">` : `<span class="ic" style="background:${f.c}">${f.m}</span>`;
+    const pic = f => FOODPIC.test(f.id) ? `<img class="pic" src="${FOODART(f.id)}" alt="">` : `<span class="ic" style="background:${f.c}">${f.m}</span>`;
     return `<div class="card tip">在小吃店、便利店、商场、酒店里吃到的东西都记在这里</div><div class="fgrid">` + ALLF.map(f => `<div class="card fd ${S.food[f.id] ? '' : 'lock'}">${pic(f)}<b>${S.food[f.id] ? f.n : '？？？'}</b><span class="chip ${S.food[f.id] ? 'gr' : ''}">${S.food[f.id] ? '吃过 ' + S.food[f.id] + ' 次' : '还没吃过'}</span></div>`).join('') + '</div>'
       + (more.length ? `<div class="card">${sec('food', '别处吃到的')}${more.map(k => `<div class="row"><span>${ITEMX[k].n}</span><span class="chip gr">吃过 ${S.food[k]} 次</span></div>`).join('')}</div>` : '');
   }
