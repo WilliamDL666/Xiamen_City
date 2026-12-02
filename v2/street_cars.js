@@ -116,6 +116,7 @@ export function makeStreetCars(ctx, {ST, ground}) {
     return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, b[0] - a[0], b[1] - a[1], b[2] - a[2]];}
   function brtUpdate(dt, f) {
     if (!BR || !T.bus_brt) return;
+    if (!BR.fixY && ctx.deckYAt) {BR.fixY = true; for (const r of BR) for (const q of r.p) q[2] = ctx.deckYAt(q[0], q[1], q[2]);}   // 地编 v=540：BRT 高架高度在 landmarks.js 里重新求过（顺地形、过路拱起），线路高度按它对回来
     const cam = ctx.camera.position;
     for (const b of buses) {
       b.s += b.dir * b.v * Math.min(dt, .1);

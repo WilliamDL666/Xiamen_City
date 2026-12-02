@@ -28,7 +28,7 @@ export async function makeNightLights(ctx) {
   // 高架、桥面：两侧护栏高度一条灯带
   const BC = [.85, 1.5, 2.1];
   for (const [flat, w] of D.d) {
-    const pts = []; for (let i = 0; i < flat.length; i += 3) pts.push([flat[i], flat[i + 1], flat[i + 2]]);
+    const pts = []; for (let i = 0; i < flat.length; i += 3) pts.push([flat[i], flat[i + 1], ctx.deckYAt ? ctx.deckYAt(flat[i], flat[i + 1], flat[i + 2]) : flat[i + 2]]);   // 地编 v=540：桥面高度在 landmarks.js 里重新求过（顺地形、封顶、过路拱起），按它对回来，灯带不悬空、不埋进桥面
     for (let i = 0; i < pts.length - 1; i++) {const [x1, z1, y1] = pts[i], [x2, z2, y2] = pts[i + 1], L = Math.hypot(x2 - x1, z2 - z1) || 1, nx = -(z2 - z1) / L, nz = (x2 - x1) / L;
       for (const s of [-1, 1]) {const o = (w / 2 + .15) * s; quad([x1 + nx * o, y1 + .75, z1 + nz * o], [x2 + nx * o, y2 + .75, z2 + nz * o], [x2 + nx * o, y2 + 1.0, z2 + nz * o], [x1 + nx * o, y1 + 1.0, z1 + nz * o], BC);}}
   }
