@@ -1,7 +1,7 @@
 // 任务系统：主线「鹭岛新生活」一章接一章 + 支线（长期目标）+ 每日委托（game.js 里那三个）
 // 屏幕左上角任务追踪卡、目标点上一道光柱、画面上方一个指路箭头；手机「任务」里切换追踪哪一个
 // 奖励都是游戏内示意数值
-import {doorOf} from './places.js?v=548';   // 地点名 → 真实大门（G8）
+import {doorOf} from './places.js?v=550';   // 地点名 → 真实大门（G8）
 export function makeQuests(ctx, api) {
   const {THREE, scene, ground} = ctx, W = ctx.wallet;
   const store = {get(k, d) {try {const v = localStorage.getItem('xm.' + k); return v === null ? d : JSON.parse(v);} catch (e) {return d;}}, set(k, v) {try {localStorage.setItem('xm.' + k, JSON.stringify(v));} catch (e) {}}};
@@ -133,7 +133,7 @@ export function makeQuests(ctx, api) {
   renderTrack();
   // 光柱：目标点上一根半透明的橙色光柱 + 顶上一个转着的菱形
   const beam = new THREE.Group();
-  {const m = new THREE.MeshBasicMaterial({color: '#ffb35c', transparent: true, opacity: .32, depthWrite: false, fog: false}); const c = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 160, 20, 1, true), m); c.position.y = 80; beam.add(c);
+  {const m = new THREE.MeshBasicMaterial({color: '#ffb35c', transparent: true, opacity: .32, depthWrite: false, fog: false}); const c = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 160, 20, 1, true), m); c.position.y = 80; beam.add(c); beam.userData.cyl = c;
     const d = new THREE.Mesh(new THREE.OctahedronGeometry(3.2), new THREE.MeshStandardMaterial({color: '#ff7a45', emissive: '#ff7a45', emissiveIntensity: .6})); d.position.y = 14; d.material.userData.toy = true; beam.add(d); beam.userData.dia = d;
     const ring = new THREE.Mesh(new THREE.RingGeometry(6, 7.4, 40), new THREE.MeshBasicMaterial({color: '#ffb35c', transparent: true, opacity: .6, side: THREE.DoubleSide, depthWrite: false})); ring.rotation.x = -Math.PI / 2; ring.position.y = .4; beam.add(ring); beam.userData.ring = ring;}
   beam.visible = false; scene.add(beam);
@@ -153,7 +153,9 @@ export function makeQuests(ctx, api) {
     if (nav && p && Math.hypot(p.x - nav.x, p.z - nav.z) < nav.r0) {const n = nav.n; navTo(null); banner('到了', n, 0, '大门就在眼前');}
     const t = tracked(), at = t && t.at;
     beam.visible = !!at;
-    if (at) {beam.position.set(at.x, Math.max(0, ground(at.x, at.z)), at.z); beam.userData.dia.rotation.y += dt * 1.5; beam.userData.dia.position.y = 14 + Math.sin(t0 * 2) * 1.2; const s = 1 + (t0 * .8 % 1) * .6; beam.userData.ring.scale.set(s, s, 1); beam.userData.ring.material.opacity = .6 * (1 - (t0 * .8 % 1));}
+    if (at) {beam.position.set(at.x, Math.max(0, ground(at.x, at.z)), at.z); beam.userData.dia.rotation.y += dt * 1.5; beam.userData.dia.position.y = 14 + Math.sin(t0 * 2) * 1.2; const s = 1 + (t0 * .8 % 1) * .6; beam.userData.ring.scale.set(s, s, 1); beam.userData.ring.material.opacity = .6 * (1 - (t0 * .8 % 1));
+      // 玩法设计 12-03（用户反馈：人站进光柱，满屏染成半透明橙色）：镜头离光柱越近越淡，25 米处开始变淡，5 米内完全不画；地上的圈和顶上的菱形照旧
+      const cp = api.camera.position, cd = Math.hypot(cp.x - at.x, cp.z - at.z), cy = beam.userData.cyl; cy.material.opacity = .32 * Math.max(0, Math.min(1, (cd - 5) / 20)); cy.visible = cd > 5;}
     // 指路箭头（步行 / 开车）：相对镜头朝向
     if (at && p && mode !== 'fly') {
       const cam = api.camera, dir = new THREE.Vector3(); cam.getWorldDirection(dir);

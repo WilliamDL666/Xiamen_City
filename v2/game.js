@@ -1,6 +1,6 @@
 // 游戏系统（照设计稿）：手机（接单 / 钱包 / 打卡 / 美食 / 委托 / 背包 / 地图）、钱包收支、体力、小店、景点印章、每日委托
 // 价格、奖励都是游戏内示意数值，可调
-import {nearDoorOf} from './places.js?v=548';   // 打卡：站在景点大门口也算到了（G8）
+import {nearDoorOf} from './places.js?v=550';   // 打卡：站在景点大门口也算到了（G8）
 export function makeGame(ctx, api) {
   const {ground} = ctx;
   const ride = api.ride, guide = api.guide;
@@ -152,6 +152,8 @@ export function makeGame(ctx, api) {
   let shopNear = null, shopT = 0, shopOpen = null;
   const segD = (px, pz, ax, az, bx, bz) => {const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / L2)); return [Math.hypot(ax + dx * t - px, az + dz * t - pz), t];};
   function findShop(P) {
+    // 固定的小吃摊（stalls.js，比如主线沙茶面的中山路摊）先查：站在摊前就是它
+    for (const s of ctx.stalls || []) if (Math.hypot(P.x - s.x, P.z - s.z) < s.r) return {key: s.key, kind: s.kind, where: s.where, name: s.name};
     let best = null, bd = 2.8;
     for (const c of ctx.city.chunks || []) {
       if (!c.d || Math.abs(c.cx - P.x) > 200 || Math.abs(c.cz - P.z) > 200) continue;
@@ -174,14 +176,14 @@ export function makeGame(ctx, api) {
     if (mode !== 'walk' || !ctx.__P) {shopNear = null; if (!shopOpen) promptEl.style.display = 'none'; return;}
     shopT -= dt; if (shopT < 0) {shopT = .25; shopNear = findShop(ctx.__P);}
     if (shopOpen) {if (!shopNear || shopNear.key !== shopOpen.key) closeShop(); promptEl.style.display = 'none'; return;}
-    if (shopNear) {const K = SHOPK[shopNear.kind]; promptEl.style.display = 'flex'; promptEl.querySelector('span').textContent = '进店：' + K.n; promptEl.querySelector('small').textContent = K.items.slice(0, 3).map(i => i.n).join('、') + '……';}
+    if (shopNear) {const K = SHOPK[shopNear.kind]; promptEl.style.display = 'flex'; promptEl.querySelector('span').textContent = shopNear.name ? '点单：' + shopNear.name : '进店：' + K.n; promptEl.querySelector('small').textContent = K.items.slice(0, 3).map(i => i.n).join('、') + '……';}
     else promptEl.style.display = 'none';
   }
   function openShop() {
     if (!shopNear) return; shopOpen = shopNear; const K = SHOPK[shopNear.kind];
     try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
     const pic = i => FOODPIC.test(i.id) ? `<img class="pic" src="${FOODART(i.id)}" alt="">` : `<span class="ic" style="background:${i.c}">${i.m}</span>`;
-    shopEl.innerHTML = `<button class="back">‹ 返回</button><div class="aw"></div><div class="hd"><h2>${K.n} · ${shopNear.where || '街边'}</h2></div><div class="mn">¥ ${money(W.money)}</div>
+    shopEl.innerHTML = `<button class="back">‹ 返回</button><div class="aw"></div><div class="hd"><h2>${shopNear.name || K.n + ' · ' + (shopNear.where || '街边')}</h2></div><div class="mn">¥ ${money(W.money)}</div>
 <div class="grid">${K.items.map(i => `<div class="it">${i.st && !S.food[i.id] ? '<span class="new">新</span>' : ''}${pic(i)}<div class="tx"><div class="nm">${i.n}</div><div class="ds">${i.d}</div><span class="ef ${i.st ? '' : 'bag'}">${i.st ? '体力 +' + i.st : '放进背包'}</span></div><div class="by"><span class="pr">¥ ${i.p}</span><button class="bb" data-id="${i.id}">买</button></div></div>`).join('')}</div>
 <div class="ft"><span class="msg"></span><span>${shopNear.kind === 1 ? '带点什么回去' : '来点什么'} · 价格是游戏内示意价 · <kbd>Esc</kbd> 离开</span></div>`;
     shopEl.querySelector('.back').addEventListener('click', closeShop);
@@ -434,5 +436,6 @@ ${todo ? `<div class="card qc" data-go="task"><span class="qi">${IMG(TK_IC[todo.
     renderT -= dt; if (phone.open && renderT < 0) {renderT = 1; render();}
   });
   ctx.phoneUI = phone;
+  import('./stalls.js?v=550').then(m => m.makeStalls(ctx)).catch(e => console.error('小吃摊', e));   // 玩法设计 12-03：中山路沙茶面摊（主线「吃一碗沙茶面」的交互点）
   return {S, stampAt, phone, openShop, closeShop, findShop, progress, newTasks, FOOD, GIFT, SNACK, consume, rest, sleep, isNight, itemName, REST_CAP, STAND_CAP};
 }
