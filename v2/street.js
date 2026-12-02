@@ -1,6 +1,6 @@
 // 街景：人行道抬高 + 路缘石、树池、街具、红绿灯、公交站（真实站名）、路边停车、车流、行人
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=550';
+import {makeToy} from './toy.js?v=551';
 
 export async function makeStreet(ctx, onp) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL} = ctx;
@@ -170,7 +170,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   const CARG = {};
   for (const n of new Set(CARN)) {const [k, col] = CDEF[n]; const g = mergeGeometries(TOYS.bake(TOYS.vehicle(k, col))); CARG[n] = {g, mat: carMat};}
   // 生图建模（汽车第二批）：街上车流换成 assets/cars 的街车模型（street_cars.js：每款近 / 远两档实例化、BRT 高架、观光车、共享单车）；模型读好之前先用上面的玩具车
-  const SCAR = (await import('./street_cars.js?v=550')).makeStreetCars(ctx, {ST, ground});
+  const SCAR = (await import('./street_cars.js?v=551')).makeStreetCars(ctx, {ST, ground});
   Object.assign(CLEN, SCAR.CLEN);
   onp?.(.3);
   // 路边停车（每块近景）
@@ -221,6 +221,9 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
       const s = Math.random() * l.len, [x, z] = posAt(l, s);
       const d = Math.hypot(x - fx, z - fz);
       if (d > R || d < 40) continue;
+      // 玩法设计 12-03（用户：「道路太小，车堵住」）：路口附近（车道两头 15 米）不放车；窄路（限速 7 m/s 以下的小路，占一半车道）只放三成
+      if (s < 15 || s > l.len - 15) continue;
+      if (l.v <= 7 && Math.random() > .35) continue;
       if (l.cars.some(c => Math.abs(c.s - s) < 12)) continue;
       const t = (SCAR.ok && SCAR.pick(l)) || types[Math.floor(Math.random() * types.length)];
       const car = {l, s, v: l.v * rr(.7, 1), t, yaw: 0, x, z, vm: /ebike|trike|cart/.test(t) ? rr(.45, .6) : undefined};   // 电动车、三轮、观光车开得慢
@@ -243,6 +246,9 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
       const target = gap < 9 ? 0 : gap < 20 ? c.l.v * .4 : c.l.v * (c.vm || (c.vm = rr(.75, 1.05)));
       c.v += (target - c.v) * Math.min(1, dt * (target < c.v ? 4 : 1));
       c.s += c.v * dt;
+      // 玩法设计 12-03：堵着不动超过 10 秒、又离玩家 12 米以外（不会在眼前凭空消失）→ 收掉，空出来的名额在别处重新放一辆
+      c.stuck = c.v < .3 ? (c.stuck || 0) + dt : 0;
+      if (c.stuck > 10) {const D = ctx.drive, px = D && D.S.on ? D.S.x : f.x, pz = D && D.S.on ? D.S.z : f.z; if (Math.hypot(c.x - px, c.z - pz) > 12) {c.l.cars.splice(c.l.cars.indexOf(c), 1); c.x = 1e9; continue;}}
       if (c.s >= c.l.len) {
         const nl = nextLane(c.l);
         c.l.cars.splice(c.l.cars.indexOf(c), 1);

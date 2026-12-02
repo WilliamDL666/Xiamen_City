@@ -1,6 +1,6 @@
 // 开车：一辆车（Kenney 轿车，缩放到 4.5 米），WASD/方向键开，空格手刹，R 回到最近的路上
 // 路面高度跟着地形 + 桥面/高架（ctx.surfaces），只有真实的楼会撞；开不进海
-import {makeToy} from './toy.js?v=550';
+import {makeToy} from './toy.js?v=551';
 
 export async function makeDrive(ctx) {
   const {THREE, scene, ground} = ctx;
@@ -89,8 +89,33 @@ export async function makeDrive(ctx) {
     if (ctx.peds) for (const p of ctx.peds) if (Math.abs(p.x - x) < 5 && Math.abs(p.z - z) < 5 && inBox(p.x, p.z, .3)) {lastHit = 'ped'; return true;}
     return false;
   }
+  // ---- 脱困（玩法设计 12-03，用户：「经常开车撞到了走不动」）----
+  // 原来车身一旦和楼、护栏、别的车叠在一起，往哪挪都算撞，就永远卡死。现在：
+  //   ① 车身叠着东西超过 0.25 秒 → 在周围 0.4~4.5 米找一个空位挪过去（先试车后方，再试两侧）
+  //   ② 按着油门或倒车 2 秒都没动、前后各 0.5 米也都过不去 → 同样挪一下
+  //   ③ 还是不行（四周全堵）→ 提示按 R 回到最近的车道（main.js 的 R 键复位后也会再找一次空位）
+  const free = (x, z, yaw) => {const f = floor(x, z, S.y + .6); return f > -1e8 && f <= S.y + 1.2 && f >= S.y - 3 && !hit(x, z, yaw, Math.max(f, S.y - .2));};
+  function unstick(quiet, force) {   // force：车身没叠着东西、但前后都被夹住，也要挪到一个能往前或往后开的空位
+    if (!force && free(S.x, S.z, S.yaw)) return true;
+    const sy = Math.sin(S.yaw), cy = Math.cos(S.yaw), roomy = (x, z) => free(x + sy * .6, z + cy * .6, S.yaw) || free(x - sy * .6, z - cy * .6, S.yaw);
+    for (const r of [.4, .8, 1.3, 2, 3, 4.5]) for (let k = 0; k < 16; k++) {
+      const a = S.yaw + Math.PI + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 8, x = S.x + Math.sin(a) * r, z = S.z + Math.cos(a) * r;
+      if (free(x, z, S.yaw) && (!force || roomy(x, z))) {S.x = x; S.z = z; S.v = 0; const f = floor(x, z, S.y + .6); S.y = f; S.vy = 0; if (!quiet && ctx.toast) ctx.toast('卡住了，帮你挪开了一点', '还不行就按 R 回到最近的车道'); return true;}
+    }
+    if (!quiet && ctx.toast) ctx.toast('四周都堵住了', '按 R 回到最近的车道');
+    return false;
+  }
+  let olT = 0, stallT = 0, stallX = 0, stallZ = 0, tipT = 0;
+  function stuckCheck(dt, up, dn) {
+    tipT -= dt;
+    if (hit(S.x, S.z, S.yaw, S.y) && lastHit !== 'ped') {olT += dt; if (olT > .25) {olT = 0; const ok = unstick(tipT > 0); if (!ok) tipT = 4; else tipT = 2;}} else olT = 0;
+    if ((up || dn) && Math.hypot(S.x - stallX, S.z - stallZ) < .5) {stallT += dt;
+      if (stallT > 2) {stallT = 0; const s = Math.sin(S.yaw), c = Math.cos(S.yaw); if (!free(S.x + s * .5, S.z + c * .5, S.yaw) && !free(S.x - s * .5, S.z - c * .5, S.yaw)) {unstick(false, true); tipT = 2;}}}
+    else {stallT = 0; stallX = S.x; stallZ = S.z;}
+  }
   function update(dt, keys) {
     const up = keys.KeyW || keys.ArrowUp, dn = keys.KeyS || keys.ArrowDown, lf = keys.KeyA || keys.ArrowLeft, rt = keys.KeyD || keys.ArrowRight, hb = keys.Space;
+    if (dt > 0 && S.on) stuckCheck(dt, up, dn);
     // 油门、刹车、倒车
     const MAX = V.MAX, ACC = V.ACC, BRK = V.BRK;
     if (up) S.v += (S.v < 0 ? BRK : ACC * (1 - Math.max(0, S.v) / MAX)) * dt;
@@ -173,7 +198,7 @@ export async function makeDrive(ctx) {
     cam.position.copy(camPos); cam.lookAt(look);
   }
   return {
-    S, car, bike, update, camera, zoom, cycleCam, get camMode() {return CAMS[camMode];}, placeOnRoad, setVehicle, setCarModel, flashLights, hit, get lastHit() {return lastHit;}, get vehicle() {return veh;}, get parked() {return parked;},
+    S, car, bike, update, camera, zoom, cycleCam, unstick, get camMode() {return CAMS[camMode];}, placeOnRoad, setVehicle, setCarModel, flashLights, hit, get lastHit() {return lastHit;}, get vehicle() {return veh;}, get parked() {return parked;},
     start(x, z) {placeOnRoad(x, z); S.on = true; parked = false; vis(); update(0, {}); },
     resume() {S.on = true; parked = false; S.v = 0; vis(); update(0, {});},             // 停在路边的车直接开走（上车动画之后）
     park(v = true) {parked = v; if (v) {S.on = false; S.v = 0;} vis(); if (v) update(0, {});},   // 车停着（人下车了 / 叫车到路边）
