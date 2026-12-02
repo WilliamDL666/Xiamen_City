@@ -8,3 +8,6 @@ __pycache__/
 *.tmp
 Thumbs.db
 desktop.ini
+
+# Tripo 原件（动辄上百 MB，只在本机）；整理好的 assets/tripo/out/ 要提交
+assets/tripo/*.glb

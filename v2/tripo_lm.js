@@ -1,0 +1,57 @@
+// Tripo 地标模型（生图建模 2026-12-03）：用户用 AI 生图 + Tripo 做的地标，经 tools/v2/tripo_import.py 整理后放在 assets/tripo/out/
+// - 清单 assets/tripo/out/index.json 里有、配置表 data/tripo_landmarks.json 里有坐标的，才摆出来；没有就什么都不做
+// - 摆放和 xmmarks.js 的 put 一样：position = (x, y, z)，rotation.y = face（模型正面 +Z）
+// - replace：同一位置的旧简化模型整个藏掉（按位置找场景里的顶层对象，不改 xmmarks.js / landmarks.js）；y 跟旧模型一样高
+// - 近处高模（≤ 3～4 万面、1～2 次绘制），350 米外换远景版 _lo（≤ 3000 面、贴图 512）——40 个全摆上，远景合计也就 12 万面、40 次绘制
+// - 网址加 ?notripo 不加载（看旧的简化模型）
+export async function makeTripoLm(ctx) {
+  if (/notripo/.test(location.search)) return;
+  const {THREE, scene, ground, GL} = ctx;
+  const nc = '?t=' + Date.now();          // 清单和配置很小，不走缓存：导入完刷新页面就能看到，不用升版本号
+  let idx = null, cfg = null;
+  try {const r = await fetch('../assets/tripo/out/index.json' + nc); if (r.ok) idx = await r.json();} catch (e) {}
+  if (!Array.isArray(idx) || !idx.length) return;
+  try {cfg = (await (await fetch('data/tripo_landmarks.json' + nc)).json()).items || {};} catch (e) {console.warn('Tripo 地标：配置表读不到', e); return;}
+  const list = ctx.tripoLm = [], hidden = [];
+  const prep = (root, e) => root.traverse(o => {
+    if (!o.isMesh) return; o.castShadow = o.receiveShadow = true;
+    for (const m of [].concat(o.material)) {
+      if (!m || !m.isMeshStandardMaterial || m.userData.__tp) continue; m.userData.__tp = 1;
+      m.metalness = Math.min(m.metalness, .05); m.roughness = Math.max(m.roughness, .8);   // 哑光（导入脚本已经改过，这里再兜一道）
+      if (!e.toyfy) m.userData.toy = true;                                                   // 照贴图原色，不套 toyfy 的提饱和
+      if (m.map) {m.emissive = new THREE.Color('#ffffff'); m.emissiveMap = m.map; m.emissiveIntensity = 0; const k = e.glow ?? .25; ctx.onTod.push(t => {m.emissiveIntensity = k * t.night;});}   // 夜里贴图里的窗透一点光（和 xmmarks.js 的 glowNight 一样）
+    }
+  });
+  // 旧简化模型：场景顶层、位置在 (x, z) 半径 r 内、带网格的对象
+  const findOld = (R, mine) => scene.children.filter(o => o !== mine && !o.isLight && !o.isCamera && !o.userData.tripo && Math.hypot(o.position.x - R.x, o.position.z - R.z) <= (R.r ?? 3) && (() => {let n = false; o.traverse(q => {if (q.isMesh) n = true;}); return n;})());
+  const coll = (o, b) => {   // 新地标（没有旧模型可藏）：按包围盒加碰撞
+    const c = Math.cos(o.rotation.y), s = Math.sin(o.rotation.y), P = (a, d) => [o.position.x + a * c + d * s, o.position.z - a * s + d * c];
+    const p = [[b.min.x, b.min.z], [b.max.x, b.min.z], [b.max.x, b.max.z], [b.min.x, b.max.z]].map(([a, d]) => P(a, d));
+    const C = {p, bb: [Math.min(...p.map(q => q[0])), Math.min(...p.map(q => q[1])), Math.max(...p.map(q => q[0])), Math.max(...p.map(q => q[1]))]};
+    if (ctx.addColl) ctx.addColl(C); else ctx.colliders.push(C);
+  };
+  let tris = 0;
+  await Promise.all(idx.map(async it => {
+    const e = cfg[it.id];
+    if (!e || e.x == null || e.z == null) {console.info('Tripo 地标：', it.id, '配置表里没有坐标，先不摆'); return;}
+    try {
+      const v = '?v=' + (it.v || 1);
+      const [hi, lo] = await Promise.all([GL.loadAsync(`../assets/tripo/out/${it.id}.glb${v}`), it.lo ? GL.loadAsync(`../assets/tripo/out/${it.id}_lo.glb${v}`).catch(() => null) : null]);
+      const lod = new THREE.LOD(); lod.userData.tripo = it.id; lod.name = 'tripo:' + it.id;
+      prep(hi.scene, e); lod.addLevel(hi.scene, 0);
+      if (lo) {prep(lo.scene, e); lo.scene.traverse(o => {if (o.isMesh) o.castShadow = false;}); lod.addLevel(lo.scene, e.lod ?? 350);}
+      const old = e.replace ? findOld(e.replace, lod) : [];
+      const y = e.y ?? (old.length ? old[0].position.y : ground(e.x, e.z));
+      lod.position.set(e.x, y + (e.dy || 0), e.z); lod.rotation.y = e.face || 0;
+      scene.add(lod); lod.updateMatrixWorld(true);
+      for (const o of old) {o.visible = false; hidden.push(o);}
+      if (!old.length) coll(lod, new THREE.Box3().setFromObject(hi.scene));
+      hi.scene.traverse(o => {if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;});
+      list.push({id: it.id, name: e.名称, lod, old});
+      if (e.replace && !old.length) console.warn('Tripo 地标：', it.id, '附近没找到要藏的旧模型（replace 的坐标或半径不对？）');
+    } catch (err) {console.error('Tripo 地标：', it.id, '加载失败', err);}
+  }));
+  // 旧模型可能被别的模块（远景切换、室内裁剪）重新打开，过一阵再按一次
+  let T = 0; (ctx.onFrame = ctx.onFrame || []).push(dt => {T -= dt || 0; if (T > 0) return; T = 2; for (const o of hidden) if (o.visible) o.visible = false;});
+  console.log(`Tripo 地标：摆了 ${list.length} 个（${list.map(o => o.name || o.id).join('、')}），藏掉旧模型 ${hidden.length} 个，高模合计 ${Math.round(tris / 1000)}k 面`);
+}

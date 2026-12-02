@@ -1,0 +1,538 @@
+{
+ "说明": [
+  "一个地标一条：x、z = 游戏世界坐标（米），face = 朝向（模型正面 +Z 转到世界里，rotation.y = face，和 xmmarks.js 的 put 一样），h = 真实高度（米，导入脚本按这个缩放）。",
+  "yaw：Tripo 模型正面没朝 +Z 时补转的角度（度，逆时针为正；看 assets/tripo/out/<id>_front.png 对不对）。",
+  "replace：要藏掉的旧简化模型——在 (x, z) 半径 r 米内摆着的旧模型整个不画（不改 xmmarks.js / landmarks.js）；null = 不藏。",
+  "y（可选）：底面高度，缺省用旧模型的高度，没有旧模型时取地面；dy（可选）：再往上抬几米；lod（可选）：多远换远景版，缺省 350 米。",
+  "toyfy（可选）：true = 也套玩具风贴图处理（模糊细节、提饱和）；缺省不套，照贴图原色。",
+  "文件名 lm_<id>.glb、bld_<id>.glb、<id>.glb 或「别名」里的都认。坐标从 v2/data/world.json 的 lmk 和 assets/bld/*.json 读来（只读）。"
+ ],
+ "待补坐标": [
+  "wanshou_pagoda 万寿塔",
+  "jiannan 建南大会堂（旧的是 landmarks2.js 程序拼的）",
+  "riguangyan_temple 日光岩寺",
+  "haoyueyuan 皓月园",
+  "yuyuan 毓园",
+  "songen 颂恩楼",
+  "qunxian 群贤楼群",
+  "wutong_lighthouse 五通灯塔",
+  "jimei_school 集美学村",
+  "xinglin_pavilion 杏林阁",
+  "以及厦门地标总清单.md 里「待做」的商场、酒店（这些位置现在是城市数据楼块，接入时要把楼块也藏掉）"
+ ],
+ "items": {
+  "kempinski": {
+   "名称": "凯宾斯基大酒店",
+   "别名": [
+    "lm_kempinski",
+    "bld_kempinski"
+   ],
+   "x": 574.9,
+   "z": -3561.1,
+   "face": -1.0237,
+   "h": 198,
+   "yaw": 0,
+   "replace": {
+    "x": 574.9,
+    "z": -3561.1,
+    "r": 3
+   },
+   "来源": "world.json lmk.kempinski（xmmarks.js put 摆的位置）；高度：凯宾斯基官方新闻稿：楼高 198 米",
+   "len": 139.5,
+   "wid": 71.8
+  },
+  "westin": {
+   "名称": "威斯汀酒店",
+   "别名": [
+    "lm_westin",
+    "bld_westin"
+   ],
+   "x": 1722.4,
+   "z": -5688.7,
+   "face": 1.8614,
+   "h": 190,
+   "yaw": 0,
+   "replace": {
+    "x": 1722.4,
+    "z": -5688.7,
+    "r": 3
+   },
+   "来源": "world.json lmk.westin（xmmarks.js put 摆的位置）；高度：现有模型高度（待核实：网上没查到官方楼高）",
+   "len": 84.1,
+   "wid": 65.7
+  },
+  "zhonghua": {
+   "名称": "中华城",
+   "别名": [
+    "lm_zhonghua"
+   ],
+   "x": -1195.6,
+   "z": -1310.3,
+   "face": -0.8488,
+   "h": 26.7,
+   "yaw": 0,
+   "replace": {
+    "x": -1195.6,
+    "z": -1310.3,
+    "r": 3
+   },
+   "来源": "world.json lmk.zhonghua（xmmarks.js put 摆的位置）；高度：现有模型高度",
+   "len": 234.2,
+   "wid": 66.3
+  },
+  "bagua": {
+   "名称": "八卦楼（风琴博物馆）",
+   "别名": [
+    "lm_bagua",
+    "bld_bagua",
+    "bld_organ"
+   ],
+   "x": -2712.6,
+   "z": -788.3,
+   "face": 2.3337,
+   "h": 38,
+   "yaw": 0,
+   "replace": {
+    "x": -2712.6,
+    "z": -788.3,
+    "r": 3
+   },
+   "来源": "world.json lmk.bagua（xmmarks.js put 摆的位置）；高度：现有模型高度（含穹顶）",
+   "len": 55.5,
+   "wid": 36.7
+  },
+  "xiehe": {
+   "名称": "协和礼拜堂",
+   "别名": [
+    "lm_xiehe",
+    "bld_xiehe_church"
+   ],
+   "x": -2279.9,
+   "z": -406.2,
+   "face": 0.638,
+   "h": 13.2,
+   "yaw": 0,
+   "replace": {
+    "x": -2279.9,
+    "z": -406.2,
+    "r": 3
+   },
+   "来源": "world.json lmk.xiehe（xmmarks.js put 摆的位置）；高度：现有模型高度",
+   "len": 20.7,
+   "wid": 10.0
+  },
+  "huangry": {
+   "名称": "黄荣远堂",
+   "别名": [
+    "lm_huangry",
+    "bld_huangrongyuan"
+   ],
+   "x": -2191.8,
+   "z": -344.0,
+   "face": 2.5986,
+   "h": 18,
+   "yaw": 0,
+   "replace": {
+    "x": -2191.8,
+    "z": -344.0,
+    "r": 3
+   },
+   "来源": "world.json lmk.huangry（xmmarks.js put 摆的位置）；高度：现有模型高度",
+   "len": 21.2,
+   "wid": 20.9
+  },
+  "haitian": {
+   "名称": "海天堂构",
+   "别名": [
+    "lm_haitian",
+    "bld_haitiantianguo"
+   ],
+   "x": -2258.5,
+   "z": -289.8,
+   "face": -2.355,
+   "h": 20.8,
+   "yaw": 0,
+   "replace": {
+    "x": -2258.5,
+    "z": -289.8,
+    "r": 3
+   },
+   "来源": "world.json lmk.haitian（xmmarks.js put 摆的位置）；高度：现有模型高度"
+  },
+  "catholic": {
+   "名称": "鼓浪屿天主堂",
+   "别名": [
+    "lm_catholic",
+    "bld_tianzhutang"
+   ],
+   "x": -2253.7,
+   "z": -380.9,
+   "face": -0.9759,
+   "h": 23.2,
+   "yaw": 0,
+   "replace": {
+    "x": -2253.7,
+    "z": -380.9,
+    "r": 3
+   },
+   "来源": "world.json lmk.catholic（xmmarks.js put 摆的位置）；高度：现有模型高度（含钟楼尖顶）",
+   "len": 28.8,
+   "wid": 10.5
+  },
+  "jpcons": {
+   "名称": "前日本领事馆",
+   "别名": [
+    "lm_jpcons"
+   ],
+   "x": -2244.5,
+   "z": -443.7,
+   "face": -2.7149,
+   "h": 15.1,
+   "yaw": 0,
+   "replace": {
+    "x": -2244.5,
+    "z": -443.7,
+    "r": 3
+   },
+   "来源": "world.json lmk.jpcons（xmmarks.js put 摆的位置）；高度：现有模型高度",
+   "len": 30.2,
+   "wid": 23.6
+  },
+  "hulishan": {
+   "名称": "胡里山炮台",
+   "别名": [
+    "lm_hulishan",
+    "bld_hulishan_fort"
+   ],
+   "x": 1169.6,
+   "z": 1310.0,
+   "face": -0.165,
+   "h": 16.5,
+   "yaw": 0,
+   "replace": {
+    "x": 1169.6,
+    "z": 1310.0,
+    "r": 3
+   },
+   "来源": "world.json lmk.hulishan（xmmarks.js put 摆的位置）；高度：现有模型高度"
+  },
+  "qiaobo": {
+   "名称": "华侨博物院",
+   "别名": [
+    "lm_qiaobo"
+   ],
+   "x": -475.7,
+   "z": -172.3,
+   "face": -0.7786,
+   "h": 42.6,
+   "yaw": 0,
+   "replace": {
+    "x": -475.7,
+    "z": -172.3,
+    "r": 3
+   },
+   "来源": "world.json lmk.qiaobo（xmmarks.js put 摆的位置）；高度：现有模型高度",
+   "len": 101.8,
+   "wid": 53.0
+  },
+  "lundu": {
+   "名称": "厦门轮渡码头",
+   "别名": [
+    "lm_lundu"
+   ],
+   "x": -2208.7,
+   "z": -1588.7,
+   "face": -0.9499,
+   "h": 11.6,
+   "yaw": 0,
+   "replace": {
+    "x": -2208.7,
+    "z": -1588.7,
+    "r": 3
+   },
+   "来源": "world.json lmk.lundu（xmmarks.js put 摆的位置）；高度：现有模型高度",
+   "len": 76.2,
+   "wid": 12.2
+  },
+  "shuyuan": {
+   "名称": "筼筜书院",
+   "别名": [
+    "lm_shuyuan"
+   ],
+   "x": 248.6,
+   "z": -4229.9,
+   "face": -1.1889,
+   "h": 10.9,
+   "yaw": 0,
+   "replace": {
+    "x": 248.6,
+    "z": -4229.9,
+    "r": 3
+   },
+   "来源": "world.json lmk.shuyuan（xmmarks.js put 摆的位置）；高度：现有模型高度",
+   "len": 43.3,
+   "wid": 37.2
+  },
+  "theatre": {
+   "名称": "海峡大剧院",
+   "别名": [
+    "lm_theatre"
+   ],
+   "x": 9298.9,
+   "z": -3116.0,
+   "face": 2.7075,
+   "h": 41.3,
+   "yaw": 0,
+   "replace": {
+    "x": 9298.9,
+    "z": -3116.0,
+    "r": 3
+   },
+   "来源": "world.json lmk.theatre（xmmarks.js put 摆的位置）；高度：现有模型高度",
+   "len": 214.0,
+   "wid": 118.9
+  },
+  "tianwang": {
+   "名称": "南普陀天王殿",
+   "别名": [
+    "lm_tianwang",
+    "bld_nanputuo_tianwang"
+   ],
+   "x": 182.28,
+   "z": -45.72,
+   "face": -0.4799,
+   "h": 22.6,
+   "yaw": 0,
+   "replace": {
+    "x": 182.28,
+    "z": -45.72,
+    "r": 3
+   },
+   "来源": "world.json lmk.nanputuo 中轴第 37 米（xmmarks.js halls）；高度：现有模型"
+  },
+  "daxiong": {
+   "名称": "南普陀大雄宝殿",
+   "别名": [
+    "lm_daxiong",
+    "bld_nanputuo_main"
+   ],
+   "x": 202.14,
+   "z": -83.86,
+   "face": -0.4799,
+   "h": 25,
+   "yaw": 0,
+   "replace": {
+    "x": 202.14,
+    "z": -83.86,
+    "r": 3
+   },
+   "来源": "world.json lmk.nanputuo 中轴第 80 米（xmmarks.js halls）；高度：现有模型"
+  },
+  "dabei": {
+   "名称": "南普陀大悲殿",
+   "别名": [
+    "lm_dabei",
+    "bld_nanputuo_dabei"
+   ],
+   "x": 224.76,
+   "z": -127.32,
+   "face": -0.4799,
+   "h": 24.2,
+   "yaw": 0,
+   "replace": {
+    "x": 224.76,
+    "z": -127.32,
+    "r": 3
+   },
+   "来源": "world.json lmk.nanputuo 中轴第 129 米（xmmarks.js halls）；高度：现有模型"
+  },
+  "cangjing": {
+   "名称": "南普陀藏经阁",
+   "别名": [
+    "lm_cangjing",
+    "bld_nanputuo_cangjing"
+   ],
+   "x": 240.92,
+   "z": -158.37,
+   "face": -0.4799,
+   "h": 20.8,
+   "yaw": 0,
+   "replace": {
+    "x": 240.92,
+    "z": -158.37,
+    "r": 3
+   },
+   "来源": "world.json lmk.nanputuo 中轴第 164 米（xmmarks.js halls）；高度：现有模型"
+  },
+  "ccb": {
+   "名称": "建设银行大厦",
+   "别名": [
+    "lm_ccb"
+   ],
+   "x": -2237.92,
+   "z": -1884.19,
+   "face": -1.6666,
+   "h": 197,
+   "yaw": 0,
+   "replace": {
+    "x": -2237.92,
+    "z": -1884.19,
+    "r": 3
+   },
+   "来源": "assets/bld/ccb.json（xmmarks.js bldPlace 摆的位置）；高度：现有模型（主体 176.7 + 尖塔）"
+  },
+  "fortune": {
+   "名称": "财富中心",
+   "别名": [
+    "lm_fortune"
+   ],
+   "x": -2230.65,
+   "z": -1960.18,
+   "face": -1.1381,
+   "h": 198.3,
+   "yaw": 0,
+   "replace": {
+    "x": -2230.65,
+    "z": -1960.18,
+    "r": 3
+   },
+   "来源": "assets/bld/fortune.json（xmmarks.js bldPlace 摆的位置）；高度：现有模型"
+  },
+  "coast": {
+   "名称": "海岸大厦（鹭江道弧面蓝玻璃楼）",
+   "别名": [
+    "lm_coast"
+   ],
+   "x": -2177.21,
+   "z": -1794.95,
+   "face": -1.1927,
+   "h": 113.5,
+   "yaw": 0,
+   "replace": {
+    "x": -2177.21,
+    "z": -1794.95,
+    "r": 3
+   },
+   "来源": "assets/bld/coast.json（xmmarks.js bldPlace 摆的位置）；高度：现有模型"
+  },
+  "lujiang": {
+   "名称": "鹭江宾馆",
+   "别名": [
+    "lm_lujiang"
+   ],
+   "x": -2056.0,
+   "z": -1472.3,
+   "face": -1.1515,
+   "h": 37.1,
+   "yaw": 0,
+   "replace": {
+    "x": -2056.0,
+    "z": -1472.3,
+    "r": 3
+   },
+   "来源": "assets/bld/lujiang.json（xmmarks.js bldPlace 摆的位置）；高度：现有模型"
+  },
+  "lvfa": {
+   "名称": "绿发新时代广场",
+   "别名": [
+    "lm_lvfa"
+   ],
+   "x": -1972.0,
+   "z": -2714.29,
+   "face": -2.3387,
+   "h": 339.9,
+   "yaw": 0,
+   "replace": {
+    "x": -1972.0,
+    "z": -2714.29,
+    "r": 3
+   },
+   "来源": "assets/bld/lvfa.json（xmmarks.js bldPlace 摆的位置）；高度：world.json：339.9 米（实际 339.88 米）"
+  },
+  "laiya": {
+   "名称": "莱雅百货",
+   "别名": [
+    "lm_laiya"
+   ],
+   "x": -1364.29,
+   "z": -1542.46,
+   "face": -0.6605,
+   "h": 36.2,
+   "yaw": 0,
+   "replace": {
+    "x": -1364.29,
+    "z": -1542.46,
+    "r": 3
+   },
+   "来源": "assets/bld/laiya.json（xmmarks.js bldPlace 摆的位置）；高度：现有模型"
+  },
+  "dyterm": {
+   "名称": "东渡码头候船楼",
+   "别名": [
+    "lm_dyterm"
+   ],
+   "x": -2376.5,
+   "z": -2169.55,
+   "face": 1.334,
+   "h": 12.3,
+   "yaw": 0,
+   "replace": {
+    "x": -2376.5,
+    "z": -2169.55,
+    "r": 3
+   },
+   "来源": "assets/bld/dyterm.json（xmmarks.js bldPlace 摆的位置）；高度：现有模型"
+  },
+  "gangqin": {
+   "名称": "钢琴码头",
+   "别名": [
+    "lm_gangqin"
+   ],
+   "x": -2177.6,
+   "z": -660.0,
+   "face": -1.0289,
+   "h": 15.5,
+   "yaw": 0,
+   "replace": {
+    "x": -2177.6,
+    "z": -660.0,
+    "r": 3
+   },
+   "来源": "assets/bld/gangqin.json（xmmarks.js bldPlace 摆的位置）；高度：现有模型"
+  },
+  "huizhan": {
+   "名称": "国际会展中心",
+   "别名": [
+    "lm_huizhan"
+   ],
+   "x": 8970.2,
+   "z": -2957.3,
+   "face": -2.0068,
+   "h": 48.4,
+   "yaw": 0,
+   "replace": {
+    "x": 8970.2,
+    "z": -2957.3,
+    "r": 3
+   },
+   "来源": "assets/bld/huizhan.json（xmmarks.js bldPlace 摆的位置）；高度：现有模型"
+  },
+  "cterm": {
+   "名称": "东渡邮轮中心",
+   "别名": [
+    "lm_cterm"
+   ],
+   "x": -2006.25,
+   "z": -4664.13,
+   "face": 1.7607,
+   "h": 21.3,
+   "yaw": 0,
+   "replace": {
+    "x": -2006.25,
+    "z": -4664.13,
+    "r": 3
+   },
+   "来源": "assets/bld/cterm.json（xmmarks.js bldPlace 摆的位置）；高度：现有模型"
+  }
+ }
+}
