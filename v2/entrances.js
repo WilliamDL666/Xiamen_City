@@ -173,7 +173,7 @@ export const ENTRANCES = [
     hint: '景点大门（不能进室内，传送落在门前 3 米）', basis: '游戏里这个景点的传送点原来就照实景放在正立面前、朝着楼（xmmarks.js / landmarks.js 的 spotSet）；从传送点朝楼打水平射线，碰到的外墙当大门（地编 2026-12-03）', check: false},
   {id: 'gate_kempinski', name: '凯宾斯基大酒店 · 大门', kind: 'gate', scene: 'spot', door: [541.5, -3540.8], stand: [538.9, -3539.2], yaw: 2.118, width: null,
     hint: '景点大门（不能进室内，传送落在门前 3 米）', basis: '游戏里这个景点的传送点原来就照实景放在正立面前、朝着楼（xmmarks.js / landmarks.js 的 spotSet）；从传送点朝楼打水平射线，碰到的外墙当大门（地编 2026-12-03）', check: false},
-  {id: 'gate_westin', name: '威斯汀酒店 · 大门', kind: 'gate', scene: 'spot', door: [1751.1, -5697.3], stand: [1754.0, -5698.2], yaw: -1.280, width: null,
+  {id: 'gate_westin', name: '佰翔澜悦酒店 · 大门', kind: 'gate', scene: 'spot', door: [1751.1, -5697.3], stand: [1754.0, -5698.2], yaw: -1.280, width: null,
     hint: '景点大门（不能进室内，传送落在门前 3 米）', basis: '游戏里这个景点的传送点原来就照实景放在正立面前、朝着楼（xmmarks.js / landmarks.js 的 spotSet）；从传送点朝楼打水平射线，碰到的外墙当大门（地编 2026-12-03）', check: false},
   {id: 'gate_botanic', name: '园林植物园 · 大门', kind: 'gate', scene: 'spot', door: [-92.0, -1493.3], stand: [-95.0, -1492.8], yaw: 1.738, width: null,
     hint: '景点大门（不能进室内，传送落在门前 3 米）', basis: '门楼照维基共享资源实景照片做了模型（xmmarks.js），大门 = 门楼正面（模型中心往外 3 米；传送点在门楼正前方，往里量到中心的距离照 xmmarks.js 的 r.P(0, d)）', check: true},

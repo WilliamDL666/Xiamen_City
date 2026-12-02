@@ -464,7 +464,7 @@ if _ht is not None:
     _pg = Polygon(wline(_ht)).buffer(0); _c = _pg.centroid; _q = _path_pt(_c.x, _c.y, 120)
     LMK['haitian'] = {'c': [round(_c.x, 1), round(_c.y, 1)], 'face': round(math.atan2(_q[0] - _c.x, _q[1] - _c.y), 4) if _q else 0.0}
     _r = _lrect(LMK['haitian']['c'], LMK['haitian']['face'], -15, 15, -12, 14); LMZ.append(_r.buffer(2)); NOTREE.append(_r.buffer(3))   # 按模型占地清掉旧楼
-# ---------- 第五批：凯宾斯基、威斯汀、中华城；东渡邮轮中心的邮轮 ----------
+# ---------- 第五批：凯宾斯基、佰翔澜悦（原威斯汀）、中华城；东渡邮轮中心的邮轮 ----------
 for _id, _key in ((386932613, 'kempinski'), (538106995, 'westin'), (1490462363, 'zhonghua')):
     _pg = _wpoly(_id)
     if _pg is None: print('没找到', _key); continue
@@ -1818,11 +1818,13 @@ for nm, ls in byname.items():
 print('有名字的路', len(byname))
 
 # ---------- POI ----------
+RENAME = {'厦门威斯汀酒店': '厦门佰翔澜悦酒店', '威斯汀酒店': '佰翔澜悦酒店', '厦门威斯汀': '厦门佰翔澜悦酒店'}
 cjk = lambda s: any('一' <= ch <= '鿿' for ch in s or '')
 pois, seen = [], set()
 for e in els:
     t = e.get('tags', {})
     nm = next((t[k] for k in ('name:zh', 'name', 'brand:zh', 'brand') if cjk(t.get(k))), '')
+    nm = RENAME.get(nm, nm)   # 地编 2026-12-03：OSM 还是旧名的（威斯汀 2026-03-20 改名佰翔澜悦酒店，用户定）
     if not nm:
         continue
     if e['type'] == 'node':
