@@ -1,6 +1,6 @@
 // 游戏系统（照设计稿）：手机（接单 / 钱包 / 打卡 / 美食 / 委托 / 背包 / 地图）、钱包收支、体力、小店、景点印章、每日委托
 // 价格、奖励都是游戏内示意数值，可调
-import {nearDoorOf} from './places.js?v=552';   // 打卡：站在景点大门口也算到了（G8）
+import {nearDoorOf} from './places.js?v=553';   // 打卡：站在景点大门口也算到了（G8）
 export function makeGame(ctx, api) {
   const {ground} = ctx;
   const ride = api.ride, guide = api.guide;
@@ -297,6 +297,10 @@ export function makeGame(ctx, api) {
   }
   function sleep(o = {}) {
     if (LIM.sleep !== undefined && clock() - LIM.sleep < 360) return {ok: false, why: 'cd', msg: o.cdMsg || '刚睡醒，还不困（睡完 6 个小时后才能再睡）'};
+    // 住处（homes.js，玩法设计 12-03）：帝景苑样板间没买不能过夜；康莱德套房没包下，睡一晚 ¥388
+    const gate = ctx.homes && ctx.homes.sleepGate ? ctx.homes.sleepGate() : null;
+    if (gate && !gate.ok) return {ok: false, why: gate.why, msg: gate.msg};
+    if (gate && gate.pay && !W.spend(gate.pay, gate.text)) return {ok: false, why: 'money', msg: `住一晚要 ¥${gate.pay}，手里只有 ¥${W.money}`};
     const night = isNight(), m = ((clock() % 1440) + 1440) % 1440;
     const to = night ? (m >= 300 ? 1440 - m + 450 : 450 - m) : (m < 1110 ? 1110 - m : 180);   // 夜里 → 次日 07:30；白天 → 18:30（太晚就睡 3 小时）
     advance(to); LIM.sleep = clock(); limSave();
@@ -436,6 +440,7 @@ ${todo ? `<div class="card qc" data-go="task"><span class="qi">${IMG(TK_IC[todo.
     renderT -= dt; if (phone.open && renderT < 0) {renderT = 1; render();}
   });
   ctx.phoneUI = phone;
-  import('./stalls.js?v=552').then(m => m.makeStalls(ctx)).catch(e => console.error('小吃摊', e));   // 玩法设计 12-03：中山路沙茶面摊（主线「吃一碗沙茶面」的交互点）
+  import('./homes.js?v=553').then(m => m.makeHomes(ctx)).catch(e => console.error('住处', e));   // 玩法设计 12-03：住处成长线（买房、设为家、回家、在家睡觉）
+  import('./stalls.js?v=553').then(m => m.makeStalls(ctx)).catch(e => console.error('小吃摊', e));   // 玩法设计 12-03：中山路沙茶面摊（主线「吃一碗沙茶面」的交互点）
   return {S, stampAt, phone, openShop, closeShop, findShop, progress, newTasks, FOOD, GIFT, SNACK, consume, rest, sleep, isNight, itemName, REST_CAP, STAND_CAP};
 }

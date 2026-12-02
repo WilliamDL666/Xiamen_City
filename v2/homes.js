@@ -1,0 +1,139 @@
+// ---------- 住处成长线：买房、设为家、回家、在家睡觉（玩法设计 2026-12-03）----------
+// 用户原话：「设置家，然后不同钱买不同的家，帝景苑可以是体验，然后价格不同，家的豪华程度也不同」
+// 三档（数值见 docs/玩法内容与数值.md 6.2）：
+//   ① 沙坡尾民宿小屋 ¥600：没有室内，门口按 F 进屋睡一觉（过场），体力回满、时间快进
+//   ② 康莱德海景套房（双子塔 45F，长包房）¥3000：复用 tower.js 的套房；没买的照旧能在 37F 前台办入住，但睡一晚收 ¥388
+//   ③ 帝景苑顶层大平层 ¥6000：复用 penthouse.js；没买之前是「样板间」，能参观、不能过夜；买了就是家
+// 买下的可以「设为家」：开局在家门口出生；按 H 打开「房产」菜单，能回家、买房、去参观；在家里的床上睡觉不收钱
+// 对外接口（给 UI设计 的「房产」App）：ctx.homes = {HOMES, state(), buy(id), setHome(id), goHome(), visit(id), sleepGate(), open(), close()}；状态变了发 ctx.emit('homes', state)
+// 存档 xm.homes = {owned: [id], cur: id | null}
+import {ENTRANCES} from './entrances.js?v=553';
+
+export function makeHomes(ctx) {
+  const {THREE, scene} = ctx;
+  const store = {get(k, d) {try {const v = localStorage.getItem('xm.' + k); return v === null ? d : JSON.parse(v);} catch (e) {return d;}}, set(k, v) {try {localStorage.setItem('xm.' + k, JSON.stringify(v));} catch (e) {}}};
+  const ent = id => ENTRANCES.find(e => e.id === id);
+  const stand = (id, fb) => {const e = ent(id); return e ? {x: e.stand[0], z: e.stand[1], yaw: e.yaw || 0} : fb;};
+  // 民宿门：沙坡尾导览点东边 12 米那栋 5 层老楼朝西的那面（游戏里实测楼面中点 (-692.7, 261.3)、朝外法线 (-0.878, -0.479)）
+  const BNB = {x: -692.7, z: 261.3, nx: -.878, nz: -.479};
+  const HOMES = [
+    {id: 'bnb', tier: 1, n: '沙坡尾民宿小屋', where: '沙坡尾 · 避风坞边的老楼', price: 600,
+      desc: '一间朝街的小屋：一张床、一扇窗，楼下就是沙坡尾的小店和避风坞。',
+      perks: ['门口按 F 进屋睡觉：体力回满、时间快进到天亮 / 傍晚'],
+      door: {x: BNB.x + BNB.nx * 2, z: BNB.z + BNB.nz * 2, yaw: Math.atan2(-BNB.nx, -BNB.nz)}},
+    {id: 'conrad', tier: 2, n: '康莱德海景套房（长包房）', where: '双子塔 A 塔 45F', price: 3000,
+      desc: '世茂海峡大厦 A 塔 45 层的海景套房，包下来就是你的房间，房卡一直有效。',
+      perks: ['床上睡觉不收钱（没包下的话，前台入住后睡一晚 ¥388）', '套房里的电视、浴缸、海景都能用'],
+      door: stand('towerA_ground', {x: -693, z: 535, yaw: 2.36})},
+    {id: 'dijing', tier: 3, n: '帝景苑顶层大平层', where: '鹭江道 · 帝景苑顶层', price: 6000,
+      desc: '鹭江道边整层一户的海景大平层，两层，二楼是娱乐层。没买之前是售楼处的样板间，可以随便参观。',
+      perks: ['床上睡觉不收钱（样板间不能过夜）', '整层两层都是你的：钢琴、KTV、电竞房、博饼……'],
+      door: stand('dijing_lobby', {x: -1447, z: -2979, yaw: 1.84})},
+  ];
+  const byId = id => HOMES.find(h => h.id === id);
+  const S = store.get('homes', {owned: [], cur: null}); S.owned = S.owned || [];
+  const save = () => {store.set('homes', S); ctx.emit && ctx.emit('homes', state());};
+  const state = () => ({owned: S.owned.slice(), cur: S.cur});
+  const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
+
+  function buy(id) {
+    const h = byId(id); if (!h) return {ok: false, why: 'id', msg: '没有这套房'};
+    if (S.owned.includes(id)) return {ok: false, why: 'owned', msg: '已经是你的了'};
+    const W = ctx.wallet; if (W && !W.spend(h.price, '买房 · ' + h.n)) return {ok: false, why: 'money', msg: `钱不够：要 ¥${h.price}，手里 ¥${W.money}`};
+    S.owned.push(id); if (!S.cur || byId(S.cur).tier < h.tier) S.cur = id; save();   // 买了更好的，自动设为家
+    toast('买下了 · ' + h.n, S.cur === id ? '已经设为你的家 · 按 H 回家' : '按 H 可以把它设为家');
+    ctx.emit && ctx.emit('home_buy', id);
+    return {ok: true, msg: '买下了'};
+  }
+  function setHome(id) {
+    if (!S.owned.includes(id)) return {ok: false, why: 'not_owned', msg: '先买下来才能设为家'};
+    S.cur = id; save(); toast('设为家 · ' + byId(id).n, '以后开局就在家门口，按 H 随时回家'); return {ok: true};
+  }
+  const tp = d => {if (!d) return; const sm = ctx.setMode || (window.__v2 && window.__v2.setMode); if (ctx.getMode && ctx.getMode() !== 'walk' && sm) sm('walk'); if (ctx.teleport) ctx.teleport(d.x, d.z); const P = ctx.__P; if (P) P.yaw = d.yaw;};
+  function goHome() {
+    const h = byId(S.cur); if (!h) {toast('还没有家', '按 H 看看能买哪套房'); return false;}
+    tp(h.door); toast('到家了 · ' + h.n, h.id === 'bnb' ? '门口按 F 进屋睡觉' : h.id === 'conrad' ? '按 F 坐电梯，到 45F 套房睡觉' : '门口按 F 坐电梯上顶层'); return true;
+  }
+  function visit(id) {const h = byId(id); if (!h) return false; tp(h.door); toast(h.n, S.owned.includes(id) ? '这是你的房子' : h.id === 'dijing' ? '样板间可以随便参观 · 门口按 F 坐电梯上顶层' : `还没买 · ¥${h.price} · 按 H 买下`); return true;}
+
+  // ---- 睡觉的门禁：game.sleep() 先问这里（帝景苑样板间不能过夜；康莱德套房没包下要付一晚 ¥388；其它地方照旧）----
+  function where() {
+    const ind = ctx.indoor && ctx.indoor.state && ctx.indoor.state().on, P = ctx.__P;
+    if (ind === 'penthouse') return 'dijing';
+    if (ind === 'tower' && P && ctx.towerA) {const f = (ctx.towerA.FL || []).find(q => q.k === 'room'); if (f && Math.abs(P.y - f.y) < 3) return 'conrad';}
+    return null;
+  }
+  function sleepGate() {
+    const w = where(); if (!w || S.owned.includes(w)) return null;
+    if (w === 'dijing') return {ok: false, why: 'showroom', msg: '这是样板间：可以参观，不能过夜 · 买下帝景苑（¥6000，按 H）就是你的家'};
+    if (w === 'conrad') return {ok: true, pay: 388, text: '康莱德海景套房 · 住一晚'};
+    return null;
+  }
+  // 进帝景苑没买：提示一次「样板间参观中」
+  let lastW = null;
+  (ctx.onFrame = ctx.onFrame || []).push(() => {const w = where(); if (w !== lastW) {lastW = w; if (w === 'dijing' && !S.owned.includes('dijing')) toast('帝景苑 · 样板间参观中', '随便看 · 床不能睡 · 买下 ¥6000 就是你的家（按 H）');}});
+
+  // ---- 民宿门口：一扇木门 + 「鹭岛民宿」招牌 + 一盏红灯笼；走近按 F ----
+  {const g = new THREE.Group(), y = ctx.ground(BNB.x, BNB.z), yaw = Math.atan2(BNB.nx, BNB.nz);
+    g.position.set(BNB.x + BNB.nx * .42, y, BNB.z + BNB.nz * .42);   // 楼面底下有一圈窗台线挑出来，门往外放 0.42 米压在它前面 g.rotation.y = yaw;
+    const mt = c => {const m = new THREE.MeshStandardMaterial({color: c, roughness: .7}); m.userData.toy = true; return m;};
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.3, .12), mt('#6b4226')); door.position.set(0, 1.15, 0); g.add(door);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.55, .08), mt('#efe6d2')); frame.position.set(0, 1.27, -.03); g.add(frame);
+    const [c, q] = ctx.cv(256, 96); q.fillStyle = '#5a3a22'; q.fillRect(0, 0, 256, 96); q.strokeStyle = '#d8b46a'; q.lineWidth = 6; q.strokeRect(6, 6, 244, 84);
+    q.fillStyle = '#f6e3b4'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.font = 'bold 44px "Microsoft YaHei","PingFang SC",sans-serif'; q.fillText('鹭岛民宿', 128, 50);
+    const sm = new THREE.MeshStandardMaterial({map: ctx.ctex(c, false), roughness: .7}); sm.userData.toy = true;
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.4, .52), sm); sign.position.set(0, 2.85, .08); g.add(sign);
+    const lan = new THREE.Mesh(new THREE.SphereGeometry(.2, 12, 10), new THREE.MeshStandardMaterial({color: '#e0392b', emissive: '#ff5a3a', emissiveIntensity: .8})); lan.material.userData.toy = true; lan.scale.y = 1.2; lan.position.set(1.0, 2.4, .35); g.add(lan);
+    g.traverse(o => {if (o.isMesh) o.castShadow = true;}); scene.add(g);}
+
+  // ---- 界面：门口 F 提示、H 房产菜单、睡觉过场 ----
+  const pr = document.createElement('div'); pr.className = 'panel xprompt'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; document.body.appendChild(pr); let prK = '';
+  const prompt = (a, b = '') => {const k = a ? a + b : ''; if (k === prK) return; prK = k; if (!a) {pr.style.display = 'none'; return;} pr.style.display = 'flex'; pr.querySelector('span').textContent = a; pr.querySelector('small').textContent = b;};
+  const mEl = document.createElement('div'); mEl.className = 'panel xmenu'; document.body.appendChild(mEl); let menu = null;
+  mEl.addEventListener('click', e => {const r = e.target.closest('[data-i]'); if (!r || !menu) return; const it = menu.items[+r.dataset.i]; closeMenu(); if (it && it.act) it.act();});
+  function openMenu(title, items, ft) {menu = {items}; mEl.innerHTML = `<div class="mhd">${title}</div>` + items.map((q, i) => `<div class="mi" data-i="${i}"><b>${i + 1}</b><span>${q.n}<small>${q.sub || ''}</small></span><i>›</i></div>`).join('') + `<div class="mft">${ft || '按数字键或点击选择 · <kbd>Esc</kbd> 关闭'}</div>`; mEl.style.display = 'block'; try {document.exitPointerLock();} catch (e) {}}
+  const closeMenu = () => {menu = null; mEl.style.display = 'none';};
+  const cut = document.createElement('div'); cut.style.cssText = 'position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;flex-direction:column;background:#0b1020;color:#fff;font:700 40px "Microsoft YaHei","PingFang SC",sans-serif;transition:opacity .6s';
+  document.body.appendChild(cut);
+  function sleepCut(text, mid) {cut.innerHTML = `<div>Zzz…</div><div style="font-size:18px;font-weight:400;margin-top:12px;opacity:.8">${text}</div>`; cut.style.display = 'flex'; cut.style.opacity = 0; requestAnimationFrame(() => {cut.style.opacity = 1;}); setTimeout(() => {mid && mid();}, 1500); setTimeout(() => {cut.style.opacity = 0;}, 2600); setTimeout(() => {cut.style.display = 'none';}, 3300);}
+  function bnbSleep() {
+    const g = ctx.game; if (!g || !g.sleep) return;
+    const s = g.sleep({lateTod: true}); if (!s.ok) {toast(s.msg || '现在睡不着'); return;}
+    sleepCut(s.morning ? '在民宿睡到天亮' : '在民宿睡了个午觉', () => {s.applyTod && s.applyTod(); toast(s.morning ? '早上好 · 沙坡尾' : '睡醒了', '体力回满了');});
+  }
+  function homeMenu() {
+    const items = [];
+    if (S.cur) items.push({n: '回家', sub: byId(S.cur).n + ' · 传送到家门口', act: goHome});
+    for (const h of HOMES) {
+      const own = S.owned.includes(h.id), cur = S.cur === h.id, tag = '★'.repeat(h.tier);
+      if (!own) items.push({n: `买下 ${h.n}`, sub: `${tag} · ¥${h.price} · ${h.where}`, act: () => {const r = buy(h.id); if (!r.ok) toast('没买成', r.msg);}});
+      else if (!cur) items.push({n: `设为家：${h.n}`, sub: `${tag} · 已拥有`, act: () => setHome(h.id)});
+      items.push({n: (own ? '去 ' : h.id === 'dijing' ? '参观样板间 · ' : '去看看 · ') + h.n, sub: h.desc, act: () => visit(h.id)});
+    }
+    openMenu(`房产 · ${S.cur ? '家：' + byId(S.cur).n : '还没有家'}`, items.slice(0, 9), '买下的房子可以设为家：开局在家门口，按 H 随时回家 · 价格是游戏内示意价 · <kbd>Esc</kbd> 关闭');
+  }
+  // 民宿门口的 F
+  let act = null;
+  (ctx.onFrame = ctx.onFrame || []).push(() => {
+    const P = ctx.__P, walk = ctx.getMode && ctx.getMode() === 'walk'; act = null;
+    if (!P || !walk || menu) {prompt(''); return;}
+    const d = HOMES[0].door; if (Math.hypot(P.x - d.x, P.z - d.z) < 2.6 && Math.abs(P.y - ctx.ground(d.x, d.z)) < 2) {
+      if (S.owned.includes('bnb')) {prompt('进屋睡一觉', '鹭岛民宿 · 体力回满、时间快进'); act = bnbSleep;}
+      else {prompt('鹭岛民宿 · 买下小屋', `¥${HOMES[0].price} · 买了就能在这儿睡觉`); act = () => {const r = buy('bnb'); if (!r.ok) toast('没买成', r.msg);};}
+    } else prompt('');
+  });
+  addEventListener('keydown', e => {
+    if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName || '')) return;
+    const stop = () => {e.stopImmediatePropagation(); e.preventDefault();};
+    if (menu) {const m = /^(?:Digit|Numpad)([1-9])$/.exec(e.code); if (m) {const it = menu.items[+m[1] - 1]; if (it) {closeMenu(); it.act && it.act();} stop(); return;} if (e.code === 'Escape' || e.code === 'KeyH') {closeMenu(); stop(); return;} return;}
+    if (e.code === 'KeyH' && !e.repeat && ctx.getMode && ctx.getMode() !== 'fly') {homeMenu(); stop(); return;}
+    if (e.code === 'KeyF' && act && !e.repeat) {const f = act; act = null; f(); stop();}
+  }, true);
+
+  // ---- 开局在家门口：有家的话，加载完（新手教学没在跑）传送过去一次 ----
+  if (S.cur && !/[?&]nohome\b/.test(location.search)) {let n = 0; const t = setInterval(() => {n++;
+    const tut = document.querySelector('.xtut, #xtut'), ready = ctx.__P && ctx.getMode && ctx.getMode() === 'walk' && !document.getElementById('load');
+    if (ready && !tut) {clearInterval(t); goHome();} else if (n > 60) clearInterval(t);}, 1000);}
+
+  return ctx.homes = {HOMES, state, buy, setHome, goHome, visit, sleepGate, open: homeMenu, close: closeMenu, byId};
+}
