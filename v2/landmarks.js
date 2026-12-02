@@ -1,8 +1,8 @@
 // 手工地标，按真实坐标摆：双子塔 + 世茂商场、演武大桥、中山路骑楼、海堤和鹭江道步道
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeMall} from './mall.js?v=547';
-import {makeLedShow} from './ledshow.js?v=547';
+import {makeMall} from './mall.js?v=548';
+import {makeLedShow} from './ledshow.js?v=548';
 
 export async function makeLandmarks(ctx, onp) {
   // 地编 降绘制（2026-11-30）：全城一张的大网格被 perf.js splitBig 切成 900 米一块，镜头前每块都算一次绘制（远到看不见的细东西也画）。
@@ -170,11 +170,11 @@ vec3 ledSample(vec3 P,out float um){
     // A 塔（300 米那栋）里面：电梯上 37F 康莱德空中大堂、45F 海景套房、55F 云上厦门观光厅、58F 户外空中步道（tower.js）
     // 加载提速（生图建模）：A 塔室内（tower.js）+ 大门招牌挪到开场后的后台任务（ctx.deferBuild）；玩家开局就在塔边（读档在里面）时 main.js 会在开场前先建好
     (ctx.deferBuild = ctx.deferBuild || []).push({name: '双子塔室内', x: TW.x, z: TW.z, r: 320, run: async () => {
-    try {const tall = twMeshes.reduce((a, m) => {m.geometry.computeBoundingBox(); return !a || m.geometry.boundingBox.max.y > a.geometry.boundingBox.max.y ? m : a;}, null); const {makeTowerInterior} = await import('./tower.js?v=547'); ctx.towerA = await makeTowerInterior(ctx, {TW, MALL, mesh: tall});} catch (e) {console.error('双子塔室内', e);}
-    try {const {makeEntranceSigns} = await import('./entrance_signs.js?v=547'); ctx.entranceSigns = makeEntranceSigns(ctx);} catch (e) {console.error('大门招牌', e);}
+    try {const tall = twMeshes.reduce((a, m) => {m.geometry.computeBoundingBox(); return !a || m.geometry.boundingBox.max.y > a.geometry.boundingBox.max.y ? m : a;}, null); const {makeTowerInterior} = await import('./tower.js?v=548'); ctx.towerA = await makeTowerInterior(ctx, {TW, MALL, mesh: tall});} catch (e) {console.error('双子塔室内', e);}
+    try {const {makeEntranceSigns} = await import('./entrance_signs.js?v=548'); ctx.entranceSigns = makeEntranceSigns(ctx);} catch (e) {console.error('大门招牌', e);}
     }});
     // 商场走廊里能玩的东西：小火车、抓娃娃、打地鼠、投篮、美食广场、影城……（mall_more.js）
-    try {const {makeMallMore} = await import('./mall_more.js?v=547'); ctx.mallMore = makeMallMore(ctx, MALL);} catch (e) {console.error('商场里的玩意', e);}
+    try {const {makeMallMore} = await import('./mall_more.js?v=548'); ctx.mallMore = makeMallMore(ctx, MALL);} catch (e) {console.error('商场里的玩意', e);}
     // 大门看得见（地编 D7）：门头招牌、地面发光引导、商场里去 A 塔电梯的指路、A 塔 3号入口（entrance_signs.js，位置取自 entrances.js）
     // 大门招牌（entrance_signs.js）要用到 ctx.towerA，跟 A 塔室内一起放进上面那个后台任务里建
     // 新引擎曝光和环境光不一样：室内自发光压一压
@@ -215,6 +215,21 @@ vec3 ledSample(vec3 P,out float um){
     ctx._lowFootDecks = lowFoot.reduce((a, v, i) => (v && a.push(i), a), []);
     const ways = []; W.decks.forEach((d, i) => {if (!lowFoot[i]) ways.push({p: d.p.map(q => [q[0], q[1]]), y: d.p.map(q => q[2]), w: d.w, layer: d.layer, main: d.k === 'main', foot: d.k === 'foot', lanes: d.lanes, di: i, m: META[i] || {}});});
     for (const w of ways) {w.L = [0]; for (let k = 1; k < w.p.length; k++) w.L.push(w.L[k - 1] + Math.hypot(w.p[k][0] - w.p[k - 1][0], w.p[k][1] - w.p[k - 1][1]));}
+    // ===== 地编 2026-12-03 高架标准断面（用户：「高架道路大小不一样，宽窄程度不一样」）=====
+    //   每车道 3.5 米 + 两侧路肩各 0.5 米 + 护栏各 0.5 米：桥面宽 = 车道数 × 3.5 + 2 米。车道数：同一条路（同名 / 同 ref、同等级、同单双向）里 OSM 有标 lanes 的取众数 → 没名字的用自己标的 →
+    //   等级默认：匝道（_link）1 条；trunk / primary 单行 3 条、双向 4 条；secondary / tertiary 单行 2 条、双向 2 条。BRT、service 小路、人行天桥照原宽（BRT 车站、公交按它摆）。
+    //   同一条路全程一个宽度；只在首尾相接、宽度不同的接口两边各 60 米渐变（见求解器后面「渐变」）。?oldstd 看原来的
+    const OLDDECK_ = /[?&]olddeck/.test(location.search), STD = !OLDDECK_ && !/[?&]oldstd(&|$)/.test(location.search);
+    if (STD) {const grp = w => (w.m.nm || w.m.ref || '') + '|' + (w.m.hw || '').replace('_link', '') + (/_link/.test(w.m.hw || '') ? 'L' : ''), one = w => w.m.one === 'yes' || w.m.one === '-1';
+      const G = new Map(); for (const w of ways) {if (w.foot || !(w.m.nm || w.m.ref) || !w.m.ln) continue; const k = grp(w) + (one(w) ? '1' : '2'); if (!G.has(k)) G.set(k, []); G.get(k).push(w.m.ln);}
+      const mode = a => {const c = {}; let b = a[0]; for (const v of a) {c[v] = (c[v] || 0) + 1; if (c[v] > c[b]) b = v;} return b;};
+      let ns = 0; for (const w of ways) {if (w.foot || w.m.svc === 'bus' || /^(service|living_street|footway|path|cycleway)/.test(w.m.hw || '')) continue;
+        const h = (w.m.hw || '').replace('_link', ''), link = /_link/.test(w.m.hw || ''), o = one(w) || w.main && !w.m.hw;
+        let ln = ((w.m.nm || w.m.ref) && G.has(grp(w) + (o ? '1' : '2')) ? mode(G.get(grp(w) + (o ? '1' : '2'))) : 0) || w.m.ln;   /* 同一条路一律取众数（OSM 个别段标的车道数不一样也不跟，全程一个宽度） */
+        if (!ln) ln = link ? 1 : /^(trunk|primary|motorway)$/.test(h) ? (o ? 3 : 4) : (o ? 2 : 2);
+        w.stdLanes = ln; w.stdOne = o; w.w0 = w.w; w.w = ln * 3.5 + 2; ns++;}
+      ctx._deckStd = ns;}
+    ctx._deckWays = ways;   // 检查脚本用（check_viaducts.js 的 f 类：同一条路宽度、收窄段）
     // 桥面：沥青面 + 侧面 + 两边护栏（混凝土矮墙 + 钢管扶手），桥墩每 30 米一对
     // ?olddeck 看 v=539（这轮改前）的样子；?olddeck=537 看 v=538 之前的样子（对比截图用）
     const OLDDECK = /[?&]olddeck/.test(location.search), OLD537 = /[?&]olddeck=537/.test(location.search);
@@ -413,10 +428,18 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
       for (const w of ways) for (const p of w.pts) p.hw = w.w / 2;
       const HT = new Map(); for (const w of car) HT.set(w, w.pts.map(() => w.w / 2));
       let narrowed = 0;
-      for (const o of OV) {if (o.B.foot || o.cos < .7) continue; const p = o.A.pts[o.k], dy = Math.abs(p.y - yAt(o.B, o.k2, o.t)); if (dy < .3 || dy >= CLR - .2) continue;
+      for (const o of OV) {if (o.B.foot || o.cos < .7) continue; const p = o.A.pts[o.k], dy = Math.abs(p.y - yAt(o.B, o.k2, o.t));   /* 标准断面也照收：分层（叠着的同高合并或拉开 6 米）做完之前，不同高、平面叠着的两条不收窄，车从叠着那边的边开下去（开车实测仙岳路 3 处） */ if (dy < .3 || dy >= CLR - .2) continue;
         const ex = (o.A.w + o.B.w) / 2 - (o.d - .3); if (ex <= 0) continue; const T = HT.get(o.A); T[o.k] = Math.min(T[o.k], Math.max(/oldnarrow/.test(location.search) || !/_link/.test(o.A.m.hw || '') ? 2.6 : 2.2, o.A.w / 2 - ex / 2));   /* 地编 2026-12-03：匝道（_link）最窄收到 4.4 米（一条车道 + 路肩），湖滨西路南那种上下匝道并排、中线只隔 4~8 米的不再叠着 */ narrowed++;}
       for (const w of car) {const T = HT.get(w), P = w.pts; for (let k = 1; k < P.length; k++) T[k] = Math.min(T[k], T[k - 1] + (P[k].s - P[k - 1].s) / 8); for (let k = P.length - 2; k >= 0; k--) T[k] = Math.min(T[k], T[k + 1] + (P[k + 1].s - P[k].s) / 8); P.forEach((p, k) => {p.hw = T[k];});}
       ctx._deckNarrow = narrowed;
+      // 标准断面的渐变：两条车行桥面首尾相接（共用端点、方向差 < 35°）、宽度不一样——两边各在接口 60 米内渐变到两者的平均宽度，不出台阶
+      if (STD) {let nt = 0; for (const w of car) for (const end of [0, 1]) {const P = w.pts, e = end ? P[P.length - 1] : P[0], e2 = end ? P[Math.max(0, P.length - 2)] : P[Math.min(1, P.length - 1)];
+          let best = null; for (const o of NW[e.n]) {if (o === w || o.foot) continue; const Q = o.pts, oe = Q[0].n === e.n ? Q[0] : Q[Q.length - 1].n === e.n ? Q[Q.length - 1] : null; if (!oe) continue; if (Math.abs(o.w - w.w) < .1) {best = null; break;}
+            const oe2 = oe === Q[0] ? Q[Math.min(1, Q.length - 1)] : Q[Math.max(0, Q.length - 2)], ax = e.x - e2.x, az = e.z - e2.z, bx = oe2.x - oe.x, bz = oe2.z - oe.z, c = (ax * bx + az * bz) / ((Math.hypot(ax, az) * Math.hypot(bx, bz)) || 1);
+            if (c > Math.cos(35 * Math.PI / 180)) best = o;}
+          if (!best) continue; const mid = (w.w + best.w) / 4, s0 = end ? P[P.length - 1].s : 0; nt++;
+          for (const p of P) {const d = Math.abs(p.s - s0); if (d < 60) p.hw = mid + (w.w / 2 - mid) * (d / 60);}}
+        ctx._deckTaper = nt;}
     }
     // 桥面下方 0.06~1.4 米内最近的别的桥面顶面高度（20 米网格）：桥身往下延伸时遇到就收住，不插进下层路面（用户：高低两层不能重叠穿插）
     const DG = new Map();
@@ -513,11 +536,12 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
       const onDeck = (x, z, y, wi) => {for (const sg of MG.get(Math.floor(x / 20) + ',' + Math.floor(z / 20)) || []) {if (sg.wi === wi || ways[sg.wi].foot) continue; const dx = sg.bx - sg.ax, dz = sg.bz - sg.az, t = Math.max(0, Math.min(1, ((x - sg.ax) * dx + (z - sg.az) * dz) / (dx * dx + dz * dz || 1)));
         if (Math.hypot(sg.ax + dx * t - x, sg.az + dz * t - z) <= sg.hw + .65 && Math.abs(sg.ay + (sg.by - sg.ay) * t - y) < .6) return true;} return false;};
       const MC = new Map(), YL = [.92, .72, .2], WH = [.95, .95, .93];   // 按 300 米分块，离镜头 700 米外整块不画（细线远了也看不见）
-      for (const w of ways) {if (w.foot) continue; const m = w.m, wd = w.w - 1; if (/^(service|living_street)/.test(m.hw || '') || wd < 6) continue;
-        const one = m.one === 'yes' || m.one === '-1' || w.main, lanes = one ? Math.max(1, Math.round(wd / 3.4)) : Math.max(2, 2 * Math.round(wd / 6.8)), LN = [];
+      for (const w of ways) {if (w.foot) continue; const m = w.m, wd = w.stdLanes ? w.stdLanes * 3.5 : w.w - 1; if (/^(service|living_street)/.test(m.hw || '') || (!w.stdLanes && wd < 6)) continue;
+        const one = w.stdLanes ? w.stdOne : m.one === 'yes' || m.one === '-1' || w.main, lanes = w.stdLanes || (one ? Math.max(1, Math.round(wd / 3.4)) : Math.max(2, 2 * Math.round(wd / 6.8))), LN = [];   // 标准断面：车道线条数 = 定好的车道数，每条 3.5 米
         if (!one) {LN.push([-.15, 0, YL], [.15, 0, YL]); const per = Math.max(1, lanes >> 1); for (let k = 1; k < per; k++) for (const sd of [-1, 1]) LN.push([sd * k * (wd / 2) / per, 1, WH]);}
         else for (let k = 1; k < lanes; k++) LN.push([-wd / 2 + k * wd / lanes, 1, WH]);
-        if (/^(trunk|primary|secondary)$/.test(m.hw || '') || w.main) for (const sd of [-1, 1]) LN.push([sd * (wd / 2 - .5), 0, WH]);
+        if (w.stdLanes) for (const sd of [-1, 1]) LN.push([sd * wd / 2, 0, WH]);   // 标准断面：车行道两边白实线（外面是 0.5 米路肩）
+        else if (/^(trunk|primary|secondary)$/.test(m.hw || '') || w.main) for (const sd of [-1, 1]) LN.push([sd * (wd / 2 - .5), 0, WH]);
         const P = w.pts;
         for (const [off, dash, c] of LN) for (let k = 0; k + 1 < P.length; k++) {const a = P[k], b = P[k + 1], len = b.s - a.s; if (len < .01) continue;
           const pcs = []; if (!dash) pcs.push([a.s, b.s]); else {let s0 = a.s; while (s0 < b.s - .01) {const ph = ((s0 % 9) + 9) % 9; if (ph < 3) {const s1 = Math.min(b.s, s0 + 3 - ph); pcs.push([s0, s1]); s0 = s1 + .001;} else s0 += 9 - ph;}}
@@ -568,6 +592,32 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
       {const prevNT = ctx.noTree; ctx.noTree = (x, z, sc = 1) => {const R = 3 + 3 * sc; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const s of GG.get((Math.floor(x / 20) + i) + ',' + (Math.floor(z / 20) + j)) || []) {
         const dx = s.bx - s.ax, dz = s.bz - s.az, t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / (dx * dx + dz * dz || 1)));
         if (Math.hypot(s.ax + dx * t - x, s.az + dz * t - z) <= s.hw + .45 + R) return true;} return !!(prevNT && prevNT(x, z, sc));};}
+      // ===== 地编 2026-12-03 高架标准断面 · 分岔导流区（用户：「栏杆连接特别奇怪」）=====
+      //   两条车行桥面从同一个节点分开（方向差 < 35°、高差 < 0.6 米）：沿两条往外走，量两块桥面边缘之间的缝——从不再重叠到缝宽 1.5 米这一段是导流区：
+      //   铺路面（登记成两边桥面都认的路面，下面判墙时墙外是导流区就不做墙；分流鼻之前不露地面缝）+ 白色导流斜纹；缝到 1.5 米处是分流鼻（下面两侧护栏用半圆收住、摆防撞桶）
+      //   ?oldstdrail 看不做导流区、护栏不连成整条的
+      const STDRAIL = STD && !/oldstdrail/.test(location.search), GORE = [], NOSE = [];
+      if (STDRAIL) {const carW = ways.filter(w => !w.foot), GSEG = [];
+        // 沿一条桥面从第 k0 个点往 dir 方向走 s 米：中线点、法线、半宽、高
+        const walk = (w, k0, dir, s) => {const P = w.pts; let acc = 0, k = k0; while (true) {const k2 = k + dir; if (k2 < 0 || k2 >= P.length) return null; const a = P[k], b = P[k2], l = Math.abs(b.s - a.s) || .001;
+            if (acc + l >= s) {const f = (s - acc) / l, nx = a.nx + (b.nx - a.nx) * f, nz = a.nz + (b.nz - a.nz) * f, nl = Math.hypot(nx, nz) || 1; return {x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, y: a.y + (b.y - a.y) * f, nx: nx / nl, nz: nz / nl, hw: (a.hw || w.w / 2) + ((b.hw || w.w / 2) - (a.hw || w.w / 2)) * f};}
+            acc += l; k = k2;}};
+        const NM = new Map(); for (const w of carW) w.pts.forEach((p, k) => {if (p.n == null) return; if (!NM.has(p.n)) NM.set(p.n, []); NM.get(p.n).push([w, k]);});
+        for (const L of NM.values()) {if (L.length < 2) continue; const D = []; for (const [w, k] of L) for (const dir of [1, -1]) {const q = w.pts[k + dir]; if (!q) continue; const p = w.pts[k], l = Math.hypot(q.x - p.x, q.z - p.z) || 1; D.push({w, k, dir, ux: (q.x - p.x) / l, uz: (q.z - p.z) / l});}
+          for (let i = 0; i < D.length; i++) for (let j = i + 1; j < D.length; j++) {const A = D[i], B = D[j]; if (A.w === B.w || A.ux * B.ux + A.uz * B.uz < Math.cos(35 * Math.PI / 180)) continue;
+            let s0 = null, s1 = null, side = 0; const pa = [], pb = [];
+            for (let s = 0; s <= 160; s += 1.5) {const a = walk(A.w, A.k, A.dir, s), b = walk(B.w, B.k, B.dir, s); if (!a || !b) break; if (Math.abs(a.y - b.y) > .6) break;
+              const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), gap = d - a.hw - b.hw; if (!side && d > .3) side = Math.sign(dx * a.nx + dz * a.nz) || 1; if (!side) continue;
+              const sb = d > .3 ? (-Math.sign(dx * b.nx + dz * b.nz) || -side) : -side;   // B 朝 A 那一侧
+              if (gap > -.05 && s0 === null) s0 = s;
+              if (s0 !== null) {pa.push([a.x + a.nx * side * a.hw, a.y, a.z + a.nz * side * a.hw]); pb.push([b.x + b.nx * sb * b.hw, b.y, b.z + b.nz * sb * b.hw]);}
+              if (s0 !== null && gap >= 1.6) {s1 = s; break;}}
+            if (s0 === null || s1 === null || pa.length < 2) continue;
+            GORE.push([...pa, ...pb.slice().reverse()]);
+            for (let q = 0; q + 1 < pa.length; q++) {const m0 = [(pa[q][0] + pb[q][0]) / 2, (pa[q][2] + pb[q][2]) / 2], m1 = [(pa[q + 1][0] + pb[q + 1][0]) / 2, (pa[q + 1][2] + pb[q + 1][2]) / 2], hw = Math.max(Math.hypot(pa[q + 1][0] - pb[q + 1][0], pa[q + 1][2] - pb[q + 1][2]), Math.hypot(pa[q][0] - pb[q][0], pa[q][2] - pb[q][2])) / 2 + .15;
+              for (const wi of [A.w.i, B.w.i]) GSEG.push({ax: m0[0], az: m0[1], bx: m1[0], bz: m1[1], ay: pa[q][1], by: pa[q + 1][1], hw, wi, gore: true});}   // 两份：各算「对方」的路面，两边桥面判墙时都认
+            const e1 = pa[pa.length - 1], e2 = pb[pb.length - 1]; NOSE.push({a: e1, b: e2, c: [(e1[0] + e2[0]) / 2, (e1[1] + e2[1]) / 2, (e1[2] + e2[2]) / 2], g: [(pa[0][0] + pb[0][0]) / 2, (pa[0][2] + pb[0][2]) / 2]});}}
+        for (const g of GSEG) {segs.push(g); const r = g.hw + 4; for (let i = Math.floor((Math.min(g.ax, g.bx) - r) / 20); i <= Math.floor((Math.max(g.ax, g.bx) + r) / 20); i++) for (let j = Math.floor((Math.min(g.az, g.bz) - r) / 20); j <= Math.floor((Math.max(g.az, g.bz) + r) / 20); j++) {const k = i + ',' + j; if (!GG.has(k)) GG.set(k, []); GG.get(k).push(g);}}}
       if (OLDDECK) for (const c of BC) {
         const mx = (c.p0[0] + c.p1[0]) / 2, mz = (c.p0[1] + c.p1[1]) / 2, my = (c.a.y + c.b.y) / 2, ix = -c.sg * (c.a.nx + c.b.nx) / 2, iz = -c.sg * (c.a.nz + c.b.nz) / 2;
         // 墙线（离桥边 0.23 米）每米一个点、再加中间往里 0.3 米那点：哪一点落在别的车行桥面上（高差 < 1.6 米）就不做——墙会陷进别人的路面、或者杵在两幅叠着的路中间
@@ -648,13 +698,66 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
               const L = Math.hypot(f.x - e.x, f.z - e.z), nx = -(f.z - e.z) / L, nz = (f.x - e.x) / L;
               BC.push({wi: e.wi, sg: 1, keep: true, patch: true, p0: [e.x + nx * .23, e.z + nz * .23], p1: [f.x + nx * .23, f.z + nz * .23], a: {x: e.x, z: e.z, y: e.y, nx, nz}, b: {x: f.x, z: f.z, y: f.y, nx, nz}}); done.add(e); done.add(f); np++;}}
           ctx._railPatch = np;}}
+      // ===== 地编 2026-12-03 高架标准断面 · 护栏连成整条 + 分流鼻（用户：「栏杆连接特别奇怪」）=====
+      //   哪里要墙还是上面那套规则定（墙外是别的同高桥面 / 导流区 / 补缝不做，墙线进了别的车道不做，最后补漏）——这些规则开车实测过，不动；
+      //   这里把它们出来的一小段一小段墙首尾相接的连成整条线（跨桥面也接），拐角平滑（转角 < 25° 的切角，急转的保留），相邻段共用法线、只在整条线两头做端面：
+      //   没有台阶、没有一截截凸出来的墙头；分岔处两侧护栏的线头在分流鼻用半圆连起来，鼻子前摆三个防撞桶
+      if (STDRAIL) {
+        const K = BC.filter(c => c.keep && !c.fill), REST = BC.filter(c => !c.keep || c.fill);
+        const S = K.map(c => {const ox = c.sg * (c.a.nx + c.b.nx) / 2, oz = c.sg * (c.a.nz + c.b.nz) / 2, ol = Math.hypot(ox, oz) || 1; return {c, e: [{x: c.p0[0], z: c.p0[1], y: c.a.y}, {x: c.p1[0], z: c.p1[1], y: c.b.y}], ox: ox / ol, oz: oz / ol, link: [null, null]};});
+        const EG = new Map(); S.forEach(s => s.e.forEach((p, k) => {const key = Math.floor(p.x / 2) + ',' + Math.floor(p.z / 2); if (!EG.has(key)) EG.set(key, []); EG.get(key).push([s, k]);}));
+        // 线头配对：0.35 米内、高差 < 0.3 米、朝外方向一致，互为最近的才接
+        const cand = (s, k) => {const p = s.e[k]; let best = null; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [t, m] of EG.get((Math.floor(p.x / 2) + i) + ',' + (Math.floor(p.z / 2) + j)) || []) {if (t === s || t.link[m]) continue;
+          const q = t.e[m], d = Math.hypot(q.x - p.x, q.z - p.z); if (d > .35 || Math.abs(q.y - p.y) > .3 || s.ox * t.ox + s.oz * t.oz < .3) continue; if (!best || d < best[0]) best = [d, t, m];} return best;};
+        for (const s of S) for (const k of [0, 1]) {if (s.link[k]) continue; const b = cand(s, k); if (!b) continue; const back = cand(b[1], b[2]); if (!back || back[1] !== s || back[2] !== k) continue; s.link[k] = [b[1], b[2]]; b[1].link[b[2]] = [s, k];}
+        const seen = new Set(), CH = [];
+        const trace = (s0, k0) => {const P = [{...s0.e[k0], ox: s0.ox, oz: s0.oz, c: s0.c}]; let s = s0, k = k0; while (s && !seen.has(s)) {seen.add(s); const o = 1 - k; P.push({...s.e[o], ox: s.ox, oz: s.oz, c: s.c}); const nx = s.link[o]; if (!nx) break; s = nx[0]; k = nx[1];} return P;};
+        for (const s of S) for (const k of [0, 1]) if (!seen.has(s) && !s.link[k]) CH.push({P: trace(s, k)});
+        for (const s of S) if (!seen.has(s)) CH.push({P: trace(s, 0), closed: true});
+        // 分流鼻：两侧离鼻子最近的线头（3 米内）用半圆连起来，半圆朝导流区那边鼓（鼻子尖对着来车）
+        const ends = () => {const E = []; CH.forEach((h, i) => {if (h.dead || h.closed || h.P.length < 2) return; E.push({i, end: 0, p: h.P[0]}, {i, end: 1, p: h.P[h.P.length - 1]});}); return E;};
+        const joinCH = (ei, ej, mid) => {const A = CH[ei.i], B = CH[ej.i]; let a = A.P, b = B.P; if (ei.end === 0) a = a.slice().reverse(); if (ej.end === 1) b = b.slice().reverse(); A.P = [...a, ...(mid || []), ...b]; B.dead = true;};
+        for (const N of NOSE) {const E = ends(); let ba = null, bb = null; for (const e of E) {const da = Math.hypot(e.p.x - N.a[0], e.p.z - N.a[2]), db = Math.hypot(e.p.x - N.b[0], e.p.z - N.b[2]); if (da < 3 && (!ba || da < ba[0])) ba = [da, e]; if (db < 3 && (!bb || db < bb[0])) bb = [db, e];}
+          if (!ba || !bb || ba[1].i === bb[1].i) continue; const pa = ba[1].p, pb = bb[1].p, cx = (pa.x + pb.x) / 2, cz = (pa.z + pb.z) / 2, r = Math.hypot(pa.x - pb.x, pa.z - pb.z) / 2; if (r < .3 || Math.abs(pa.y - pb.y) > .4) continue;
+          const a0 = Math.atan2(pa.z - cz, pa.x - cx), dir = Math.sign(Math.cos(a0 + Math.PI / 2) * (N.g[0] - cx) + Math.sin(a0 + Math.PI / 2) * (N.g[1] - cz)) || 1, mid = [];
+          for (let q = 1; q < 6; q++) {const t = a0 + dir * Math.PI * q / 6; mid.push({x: cx + Math.cos(t) * r, z: cz + Math.sin(t) * r, y: pa.y + (pb.y - pa.y) * q / 6, ox: -Math.cos(t), oz: -Math.sin(t), c: pa.c});}   // 鼻子外侧（朝外）是两幅中间的空当
+          joinCH(ba[1], bb[1], mid); N.done = true;}
+        // 再接一遍：线头 1 米内、朝外方向几乎一样、连线顺着墙走（不横穿路面）的也接上
+        {const E = ends(), used = new Set(); for (const e of E) {if (used.has(e.i)) continue; let best = null; for (const f of E) {if (f.i === e.i || used.has(f.i)) continue; const dx = f.p.x - e.p.x, dz = f.p.z - e.p.z, d = Math.hypot(dx, dz);
+            if (d > 1 || Math.abs(f.p.y - e.p.y) > .3 || e.p.ox * f.p.ox + e.p.oz * f.p.oz < .8 || Math.abs(dx * e.p.ox + dz * e.p.oz) > .3 * d + .05) continue; if (!best || d < best[0]) best = [d, f];}
+          if (best) {joinCH(e, best[1]); used.add(e.i); used.add(best[1].i);}}}
+        // 平滑：转角 < 25° 的点切成两个点（离拐点 ≤ 1/4 段长、最多 1 米），急转的保留；两遍
+        const turn = (a, b, c) => {const ux = b.x - a.x, uz = b.z - a.z, vx = c.x - b.x, vz = c.z - b.z, l = (Math.hypot(ux, uz) * Math.hypot(vx, vz)) || 1; return Math.acos(Math.max(-1, Math.min(1, (ux * vx + uz * vz) / l)));};
+        const lp = (a, b, d) => {const l = Math.hypot(b.x - a.x, b.z - a.z) || 1, f = Math.min(.25, d / l); return {x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, y: a.y + (b.y - a.y) * f, ox: a.ox, oz: a.oz, c: a.c};};
+        BC.length = 0; BC.push(...REST); let nb = 0, nc = 0;
+        for (const h of CH) {if (h.dead) continue; let P = []; for (const p of h.P) if (!P.length || Math.hypot(p.x - P[P.length - 1].x, p.z - P[P.length - 1].z) > .05) P.push(p); if (P.length < 2) continue;
+          for (let it = 0; it < 2; it++) {const Q = [P[0]]; for (let q = 1; q + 1 < P.length; q++) {if (turn(P[q - 1], P[q], P[q + 1]) > 25 * Math.PI / 180) {Q.push(P[q]); continue;} Q.push(lp(P[q], P[q - 1], 1), lp(P[q], P[q + 1], 1));} Q.push(P[P.length - 1]); P = Q;}
+          // 平滑完点太密：直的地方每 3 米留一个点，弯处（方向变 > 4°）、坡度变的地方（省掉会差 2 厘米以上）照留
+          {const R = [P[0]]; for (let q = 1; q + 1 < P.length; q++) {const L = R[R.length - 1]; const d0 = Math.hypot(P[q].x - L.x, P[q].z - L.z) || .01, d1 = Math.hypot(P[q + 1].x - P[q].x, P[q + 1].z - P[q].z) || .01; if (d0 >= 3 || turn(L, P[q], P[q + 1]) > 4 * Math.PI / 180 || Math.abs((P[q].y - L.y) / d0 - (P[q + 1].y - P[q].y) / d1) * d0 > .02) R.push(P[q]);} R.push(P[P.length - 1]); P = R;}
+          const NV = P.map((p, q) => {const a = P[Math.max(0, q - 1)], b = P[Math.min(P.length - 1, q + 1)], tx = b.x - a.x, tz = b.z - a.z, tl = Math.hypot(tx, tz) || 1; let nx = -tz / tl, nz = tx / tl; if (nx * p.ox + nz * p.oz < 0) {nx = -nx; nz = -nz;} return {nx, nz};});
+          nc++;
+          for (let q = 0; q + 1 < P.length; q++) {const a = P[q], b = P[q + 1]; if (Math.hypot(b.x - a.x, b.z - a.z) < .05) continue;
+            BC.push({wi: b.c.wi, ck: 'c' + nc, sg: 1, keep: true, std: true, nz: !!b.c.nz,   /* 点的 c 是「以这点为终点」的那段原墙，这一段归它 */ p0: [a.x, a.z], p1: [b.x, b.z], a: {x: a.x, z: a.z, y: a.y, nx: NV[q].nx, nz: NV[q].nz}, b: {x: b.x, z: b.z, y: b.y, nx: NV[q + 1].nx, nz: NV[q + 1].nz}}); nb++;}}
+        // 导流区路面 + 白色斜纹；分流鼻防撞桶
+        {const top2 = [], hatch = [];
+          for (const poly of GORE) {try {const tri = THREE.ShapeUtils.triangulateShape(poly.map(q => new THREE.Vector2(q[0], q[2])), []); for (const t of tri) for (const k of t) top2.push([poly[k][0], poly[k][1] + .005, poly[k][2]]);} catch (e) {}
+            const n = poly.length / 2; for (let q = 1; q < n - 1; q += 2) {const a = poly[q], b = poly[poly.length - 2 - q], dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, ox = -dz / l * .12, oz = dx / l * .12;   // 斜纹：一边的点连到另一边错一格的点
+              hatch.push([a[0] - ox, a[1] + .04, a[2] - oz], [b[0] + ox, b[1] + .04, b[2] + oz], [b[0] - ox, b[1] + .04, b[2] - oz], [a[0] - ox, a[1] + .04, a[2] - oz], [a[0] + ox, a[1] + .04, a[2] + oz], [b[0] + ox, b[1] + .04, b[2] + oz]);}}
+          const gm = mk(top2, deckMat); if (gm) {const nn = gm.geometry.attributes.normal; for (let k = 0; k < nn.count; k++) if (nn.getY(k) < 0) nn.setXYZ(k, -nn.getX(k), -nn.getY(k), -nn.getZ(k)); farTiles(gm, 3500);}
+          const hm = mk(hatch, lineM); if (hm) {const nn = hm.geometry.attributes.normal; for (let k = 0; k < nn.count; k++) if (nn.getY(k) < 0) nn.setXYZ(k, -nn.getX(k), -nn.getY(k), -nn.getZ(k)); farTiles(hm, 700);}
+          const BAR3 = []; for (const N of NOSE) {if (!N.done) continue; const ex = N.a[0] - N.b[0], ez = N.a[2] - N.b[2], el = Math.hypot(ex, ez) || 1, gx = N.g[0] - N.c[0], gz = N.g[1] - N.c[2], gl = Math.hypot(gx, gz) || 1;
+            for (const [u, v] of [[.9, 0], [2.1, -.5], [2.1, .5]]) BAR3.push([N.c[0] + gx / gl * u + ex / el * v, N.c[1], N.c[2] + gz / gl * u + ez / el * v]);}
+          if (BAR3.length) {const bg = new THREE.CylinderGeometry(.42, .42, .9, 12); bg.translate(0, .45, 0); const bm = new THREE.MeshStandardMaterial({color: '#f2a623', roughness: .6}); bm.userData.toy = true; const im = new THREE.InstancedMesh(bg, bm, BAR3.length), o3 = new THREE.Object3D();
+            BAR3.forEach(([x, y, z], k) => {o3.position.set(x, y, z); o3.updateMatrix(); im.setMatrixAt(k, o3.matrix);}); im.castShadow = true; scene.add(im); farTiles(im, 700);}}
+        ctx._deckNose = NOSE; ctx._deckGore = GORE;   // 调试 / 截图找位置用
+        ctx._deckStdRail = {chains: nc, walls: nb, gore: GORE.length, nose: NOSE.filter(n => n.done).length, noseAll: NOSE.length};}
       const cells = new Map(), BAR = [];
-      const ENDK = new Set(); if (!OLDDECK) for (const c of BC) if (c.keep) {ENDK.add(c.wi + '|' + c.sg + '|' + c.p1[0].toFixed(2) + ',' + c.p1[1].toFixed(2) + 'e'); ENDK.add(c.wi + '|' + c.sg + '|' + c.p0[0].toFixed(2) + ',' + c.p0[1].toFixed(2) + 's');}   // 墙段首尾相接的不做端面
+      const ENDK = new Set(); if (!OLDDECK) for (const c of BC) if (c.keep) {ENDK.add((c.ck ?? c.wi) + '|' + c.sg + '|' + c.p1[0].toFixed(2) + ',' + c.p1[1].toFixed(2) + 'e'); ENDK.add((c.ck ?? c.wi) + '|' + c.sg + '|' + c.p0[0].toFixed(2) + ',' + c.p0[1].toFixed(2) + 's');}   // 墙段首尾相接的不做端面
       const cellOf = (x, z) => {const k = Math.floor(x / 400) + ',' + Math.floor(z / 400); if (!cells.has(k)) cells.set(k, {p: [], c: [], g: []}); return cells.get(k);};
       BC.forEach((c, n) => {
         if (!c.keep) return;
         const pv = BC[n - 2], nx_ = BC[n + 2];
-        const first = OLDDECK ? !(pv && pv.keep && pv.wi === c.wi && pv.b === c.a) : !ENDK.has(c.wi + '|' + c.sg + '|' + c.p0[0].toFixed(2) + ',' + c.p0[1].toFixed(2) + 'e'), last = OLDDECK ? !(nx_ && nx_.keep && nx_.wi === c.wi && nx_.a === c.b) : !ENDK.has(c.wi + '|' + c.sg + '|' + c.p1[0].toFixed(2) + ',' + c.p1[1].toFixed(2) + 's');
+        const first = OLDDECK ? !(pv && pv.keep && pv.wi === c.wi && pv.b === c.a) : !ENDK.has((c.ck ?? c.wi) + '|' + c.sg + '|' + c.p0[0].toFixed(2) + ',' + c.p0[1].toFixed(2) + 'e'), last = OLDDECK ? !(nx_ && nx_.keep && nx_.wi === c.wi && nx_.a === c.b) : !ENDK.has((c.ck ?? c.wi) + '|' + c.sg + '|' + c.p1[0].toFixed(2) + ',' + c.p1[1].toFixed(2) + 's');
         const cell = cellOf((c.p0[0] + c.p1[0]) / 2, (c.p0[1] + c.p1[1]) / 2), P = cell.p, C = cell.c;
         const ia = [-c.sg * c.a.nx, -c.sg * c.a.nz], ib = [-c.sg * c.b.nx, -c.sg * c.b.nz];
         let tx = c.p1[0] - c.p0[0], tz = c.p1[1] - c.p0[1]; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;

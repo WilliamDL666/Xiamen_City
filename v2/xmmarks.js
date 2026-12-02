@@ -2,8 +2,8 @@
 // 摆放数据（中心、朝向）由数据管线按 OSM 算好放在 W.lmk 里；原来这些位置上的数据楼块已经去掉。
 // 模型的正面朝自己的 +Z；放到世界里 rotation.y = 朝向角（正面朝 (sin, cos)）。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=547';
-import {makePenthouse} from './penthouse.js?v=547';
+import {makeToy} from './toy.js?v=548';
+import {makePenthouse} from './penthouse.js?v=548';
 
 export async function makeXmMarks(ctx) {
   const {THREE, scene, W, ground, GL} = ctx;
@@ -490,7 +490,7 @@ export async function makeXmMarks(ctx) {
   const glowNight = (m, k = .3) => m.traverse(o => {if (o.isMesh) {o.material.emissive = new THREE.Color('#ffffff'); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = 0; ctx.onTod.push(t => o.material.emissiveIntensity = k * t.night);}});
   for (const [k, name, sub, hw, hd, sd, glow] of [
     ['kempinski', '凯宾斯基大酒店', '帆形蓝色玻璃塔楼', 62, 30, 90, .35],
-    ['westin', '佰翔澜悦酒店', '翔业大厦 · 塔顶斜着的白色「帽檐」', 41, 31, 80, .35]]) {   // 地编 2026-12-03：原威斯汀，2026-03-20 改名佰翔澜悦酒店（用户定）；模型 id westin 不动
+    ['westin', '佰翔澜悦酒店', '翔业大厦 · 折纸一样上宽下窄、楼顶上翘的「纸飞机」', 41, 31, 80, .35]]) {   // 地编 2026-12-03：原威斯汀，2026-03-20 改名佰翔澜悦酒店（用户定）；模型 id westin 不动
     if (!L[k]) continue;
     const g = L[k], r = await put(k, g.c[0], g.c[1], g.face, hw, hd, 0);
     r.coll(-hw, hw, -hd, hd);
@@ -533,7 +533,7 @@ export async function makeXmMarks(ctx) {
     const [sx, sz] = P(0, -70);
     spotSet('东渡邮轮中心', '靠港的大邮轮', sx, sz, L.cruise.c[0], L.cruise.c[1]);
   }
-  if (L.cterm) {try {const {makeCruiseTerminal} = await import('./cruise.js?v=547'); ctx.cruiseTerm = makeCruiseTerminal(ctx, L.cterm, L.cruise);} catch (e) {console.error('邮轮中心', e);}}
+  if (L.cterm) {try {const {makeCruiseTerminal} = await import('./cruise.js?v=548'); ctx.cruiseTerm = makeCruiseTerminal(ctx, L.cterm, L.cruise);} catch (e) {console.error('邮轮中心', e);}}
   ctx.onFrame = ctx.onFrame || [];
   // 鹭江轮渡：厦门轮渡码头 ⇄ 钢琴码头，两条船对开；靠港 40 秒，海上 5 米/秒，航线微微弯
   if (ctx._lunduPt && ctx._gqPt) {

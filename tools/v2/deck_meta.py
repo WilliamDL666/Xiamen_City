@@ -1,7 +1,7 @@
 # 高架桥面 ↔ OSM 原始数据对照表（地编 高架普查，2026-12-01）
 # world.json 的 decks 只有几何、宽度、layer，没有路名；这里按首尾点把每条桥面对回 raw/osm3/osm.json 的 way，
 # 记下 OSM 编号、路名、ref、等级、layer、oneway、bridge、service，以及首尾 OSM 节点（看两条桥面是不是真的接在一起）
-# 输出 v2/data/deck_meta.json：[{id, nm, ref, hw, layer, one, br, svc, n0, n1}, ...]，和 world.json decks 一一对应
+# 输出 v2/data/deck_meta.json：[{id, nm, ref, hw, layer, one, br, svc, n0, n1, nodes, ln（OSM lanes，没有为 0）}, ...]，和 world.json decks 一一对应
 # 用法：python tools/v2/deck_meta.py   （需要本机 raw/osm3/osm.json）
 import json, math, os
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
@@ -26,6 +26,7 @@ for i, d in enumerate(W['decks']):
     if not hit: miss += 1; out.append(None); continue
     t = hit['tags']
     out.append({'id': hit['id'], 'nm': t.get('name', ''), 'ref': t.get('ref', ''), 'hw': t.get('highway'), 'layer': t.get('layer', ''), 'one': t.get('oneway', ''),
-                'br': t.get('bridge', ''), 'svc': t.get('service', ''), 'n0': hit['nodes'][0], 'n1': hit['nodes'][-1], 'nodes': len(hit['nodes'])})
+                'br': t.get('bridge', ''), 'svc': t.get('service', ''), 'n0': hit['nodes'][0], 'n1': hit['nodes'][-1], 'nodes': len(hit['nodes']),
+                'ln': int(t['lanes']) if str(t.get('lanes', '')).isdigit() else 0})   # 地编 2026-12-03：OSM lanes（高架标准断面用）
 json.dump(out, open(os.path.join(ROOT, 'v2', 'data', 'deck_meta.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 print('桥面', len(out), '对不上', miss)

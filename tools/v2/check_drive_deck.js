@@ -5,7 +5,7 @@
 //   await DD.ramps()      一头落地、最高 5 米以上的匝道（_link）从落地那头开上去，方向自动对准前方 8 米；记开到哪、撞了什么
 window.DD = (() => {
   const v = __v2, C = v.ctx, D = C.drive;
-  const segsAll = () => C._deckSegs.filter(s => !s.fill);
+  const segsAll = () => C._deckSegs.filter(s => !s.fill && !s.gore);
   const drop = (x, z, y, yaw, frames = 90) => {v.setMode('drive'); D.S.x = x; D.S.z = z; D.S.y = y; D.S.yaw = yaw; D.S.v = 6; D.S.on = true; for (let f = 0; f < frames; f++) D.update(1 / 30, {KeyW: true}); return D.S.y < y - 2;};
   function rails(n = 40) {const el = segsAll().filter(s => s.hw > 2 && Math.hypot(s.bx - s.ax, s.bz - s.az) > 3 && s.ay - Math.max(v.ground(s.ax, s.az), 0) > 5); let fell = 0; const ex = [];
     for (let i = 0; i < n; i++) {const s = el[(i * 7919) % el.length], mx = (s.ax + s.bx) / 2, mz = (s.az + s.bz) / 2, my = (s.ay + s.by) / 2, L = Math.hypot(s.bx - s.ax, s.bz - s.az), nx = -(s.bz - s.az) / L, nz = (s.bx - s.ax) / L;
