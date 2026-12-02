@@ -27,44 +27,98 @@ export async function makeNightLights(ctx) {
   }
   // 高架、桥面：两侧护栏高度一条灯带
   const BC = [.85, 1.5, 2.1];
+  const DP = [], DT = 9; let deckDots = null;
   for (const [flat, w] of D.d) {
-    const pts = []; for (let i = 0; i < flat.length; i += 3) pts.push([flat[i], flat[i + 1], ctx.deckYAt ? ctx.deckYAt(flat[i], flat[i + 1], flat[i + 2]) : flat[i + 2]]);   // 地编 v=540：桥面高度在 landmarks.js 里重新求过（顺地形、封顶、过路拱起），按它对回来，灯带不悬空、不埋进桥面
+    let acc = 0; const pts = []; for (let i = 0; i < flat.length; i += 3) pts.push([flat[i], flat[i + 1], ctx.deckYAt ? ctx.deckYAt(flat[i], flat[i + 1], flat[i + 2]) : flat[i + 2]]);   // 地编 v=540：桥面高度在 landmarks.js 里重新求过（顺地形、封顶、过路拱起），按它对回来，灯带不悬空、不埋进桥面
     for (let i = 0; i < pts.length - 1; i++) {const [x1, z1, y1] = pts[i], [x2, z2, y2] = pts[i + 1], L = Math.hypot(x2 - x1, z2 - z1) || 1, nx = -(z2 - z1) / L, nz = (x2 - x1) / L;
-      for (const s of [-1, 1]) {const o = (w / 2 + .15) * s; quad([x1 + nx * o, y1 + .75, z1 + nz * o], [x2 + nx * o, y2 + .75, z2 + nz * o], [x2 + nx * o, y2 + 1.0, z2 + nz * o], [x1 + nx * o, y1 + 1.0, z1 + nz * o], BC);}}
+      for (const s of [-1, 1]) {const o = (w / 2 + .15) * s; quad([x1 + nx * o, y1 + .6, z1 + nz * o], [x2 + nx * o, y2 + .6, z2 + nz * o], [x2 + nx * o, y2 + 1.15, z2 + nz * o], [x1 + nx * o, y1 + 1.15, z1 + nz * o], BC);   // 2026-12-03：0.25 → 0.55 米高
+        for (let t = (DT - acc % DT) % DT; t < L; t += DT) {const k = t / L; DP.push(x1 + (x2 - x1) * k + nx * o, y1 + (y2 - y1) * k + 1.0, z1 + (z2 - z1) * k + nz * o);}}
+      acc += L;}
   }
+  // 桥面灯点（2026-12-03）：上面那条灯带只有半米高，几百米外不到一个像素，厦门大桥（BRT 高架过海那段）、演武大桥远看是黑的；
+  //   沿两侧每 9 米一个固定像素大小的亮点（远近都是几个像素），叠加混合，一次绘制
+  if (DP.length) {const c = document.createElement('canvas'); c.width = c.height = 32; const g2 = c.getContext('2d'), gr = g2.createRadialGradient(16, 16, 0, 16, 16, 16);
+    gr.addColorStop(0, 'rgba(235,248,255,1)'); gr.addColorStop(.35, 'rgba(160,215,255,.7)'); gr.addColorStop(1, 'rgba(120,190,255,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, 32, 32);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(DP, 3)); pg.computeBoundingSphere();
+    const pm = new THREE.PointsMaterial({map: tex, size: 5, sizeAttenuation: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: new THREE.Color(1.3, 1.5, 1.7), fog: true}); pm.userData.noToy = true;
+    deckDots = new THREE.Points(pg, pm); deckDots.frustumCulled = false; deckDots.userData.noFarCull = true; deckDots.visible = false; scene.add(deckDots);}
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); geo.computeBoundingSphere();
   const mat = new THREE.MeshBasicMaterial({vertexColors: true, side: THREE.DoubleSide, fog: true, toneMapped: true}); mat.userData.toy = true; mat.userData.noToy = true;
   const mesh = new THREE.Mesh(geo, mat); mesh.visible = false; mesh.frustumCulled = false; mesh.userData.noFarCull = true; scene.add(mesh);
   // 地标高楼（xmmarks / landmarks 的模型，不在城市楼块数据里，比如鹭江道的建行、富邦）：等模型加载完，按模型自己朝向的包围盒补楼顶一圈 + 楼角竖线
   const extra = new THREE.Mesh(new THREE.BufferGeometry(), mat); extra.visible = false; extra.frustumCulled = false; extra.userData.noFarCull = true; scene.add(extra);
   const TW = ctx.W && ctx.W.towers;   // 双子塔有自己的灯光秀，跳过
+  // 2026-12-03 修：原来按整个包围盒的最高点画一圈，尖塔（建行）、楼顶构架把盒子撑高，双塔（财富中心）一个盒子框两栋 → 灯带框悬在半空。
+  //   现在读模型自己的顶点（转到模型朝向）：按 1 米分层，取「这一层的横向范围还有全楼八成以上」的最高一层当屋顶；
+  //   屋顶那层的顶点沿 x、z 找 6 米以上的空档拆开（双塔各一圈），每块各画一圈 + 楼角竖线
   const addLandmarks = () => {
-    const MB = new THREE.Box3();
-    const boxOf = (o, B) => {B.makeEmpty(); o.updateMatrixWorld(true); o.traverse(q => {if (!q.isMesh || !q.visible || !q.geometry) return; const m = [].concat(q.material)[0]; if (!m || m.transparent || m.blending !== THREE.NormalBlending) return;   // 半透明 / 光柱不算
+    const MB = new THREE.Box3(), v3 = new THREE.Vector3(), M4 = new THREE.Matrix4();
+    const solid = q => {if (!q.isMesh || !q.geometry || q.userData.farProxy) return false; const m = [].concat(q.material)[0]; return !!m && !m.transparent && m.blending === THREE.NormalBlending;};   // 半透明 / 光柱 / 远景合并件不算
+    const showing = o => {for (let p = o; p; p = p.parent) if (!p.visible && !p.userData.__det) return false; return true;};   // 被藏掉的不算（xmmarks 远景切换藏的细节件 __det 照算）
+    const boxOf = (o, B) => {B.makeEmpty(); o.updateMatrixWorld(true); o.traverse(q => {if (!solid(q) || !showing(q)) return;
       if (!q.geometry.boundingBox) q.geometry.computeBoundingBox(); MB.copy(q.geometry.boundingBox).applyMatrix4(q.matrixWorld); if (Math.max(MB.max.x - MB.min.x, MB.max.z - MB.min.z) < 4) return;   // 天线、细杆不算
       B.union(MB);}); return B;};
+    // 模型局部（转正、原点挪到 o.position）的顶点 → 屋顶高度和屋顶各块的矩形 [x0, x1, z0, z1]
+    const roofs = o => {
+      const inv = M4.makeRotationY(-o.rotation.y), V = [], MS = [];   // MS：每个网格转到模型局部的顶点 + 索引（下面找屋顶边线用）
+      o.updateMatrixWorld(true);
+      o.traverse(q => {if (!solid(q) || !showing(q)) return; const pa = q.geometry.attributes.position; if (!pa || pa.count > 300000) return; const L = new Float32Array(pa.count * 3);
+        for (let i = 0; i < pa.count; i++) {v3.fromBufferAttribute(pa, i).applyMatrix4(q.matrixWorld); v3.x -= o.position.x; v3.z -= o.position.z; v3.applyMatrix4(inv); L[i * 3] = v3.x; L[i * 3 + 1] = v3.y; L[i * 3 + 2] = v3.z; V.push(v3.x, v3.y, v3.z);}
+        MS.push({L, ix: q.geometry.index ? q.geometry.index.array : null, n: q.geometry.index ? q.geometry.index.count : pa.count});});
+      if (V.length < 12) return null;
+      let y0 = 1e9, y1 = -1e9; for (let i = 1; i < V.length; i += 3) {y0 = Math.min(y0, V[i]); y1 = Math.max(y1, V[i]);}
+      const nb = Math.ceil(y1 - y0) + 1, X0 = new Float32Array(nb).fill(1e9), X1 = new Float32Array(nb).fill(-1e9), Z0 = new Float32Array(nb).fill(1e9), Z1 = new Float32Array(nb).fill(-1e9);
+      for (let i = 0; i < V.length; i += 3) {const b = Math.floor(V[i + 1] - y0); X0[b] = Math.min(X0[b], V[i]); X1[b] = Math.max(X1[b], V[i]); Z0[b] = Math.min(Z0[b], V[i + 2]); Z1[b] = Math.max(Z1[b], V[i + 2]);}
+      // 塔身宽度：楼高 35%～85% 那段各层横向范围的中位数（避开裙楼比塔身宽、尖塔比塔身窄）；没有顶点的层跳过
+      const EX = [], EZ = []; for (let b = Math.floor(nb * .35); b < Math.ceil(nb * .85); b++) if (X1[b] > X0[b]) {EX.push(X1[b] - X0[b]); EZ.push(Z1[b] - Z0[b]);}
+      if (!EX.length) return null; EX.sort((a, b) => a - b); EZ.sort((a, b) => a - b); const fx = EX[EX.length >> 1], fz = EZ[EZ.length >> 1];
+      let tb = -1; for (let b = nb - 1; b >= 0; b--) if (X1[b] - X0[b] >= fx * .8 && Z1[b] - Z0[b] >= fz * .8) {tb = b; break;}
+      if (tb < 0) return null;
+      const top = y0 + tb + 1, ylo = y0 + tb - 1.5, R = [];   // 屋顶那一层（往下多看 1.5 米）：两头都在这一层的三角形边，每 2 米取一个点（顶点太稀，直接拿顶点会把一栋楼拆碎）
+      const inB = y => y >= ylo && y <= top;
+      for (const {L, ix, n} of MS) for (let t = 0; t + 2 < n; t += 3) for (let e = 0; e < 3; e++) {
+        const a = ix ? ix[t + e] : t + e, b = ix ? ix[t + (e + 1) % 3] : t + (e + 1) % 3; if (!inB(L[a * 3 + 1]) || !inB(L[b * 3 + 1])) continue;
+        const ax = L[a * 3], az = L[a * 3 + 2], bx = L[b * 3], bz = L[b * 3 + 2], k = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 2));
+        for (let j = 0; j <= k; j++) R.push([ax + (bx - ax) * j / k, az + (bz - az) * j / k]);}
+      const split = (P, k) => {P.sort((a, b) => a[k] - b[k]); const out = []; let s = 0; for (let i = 1; i <= P.length; i++) if (i === P.length || P[i][k] - P[i - 1][k] > 6) {out.push(P.slice(s, i)); s = i;} return out;};
+      const hull = P => {P = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]); const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];   // 凸包（单调链）
+        for (const q of P) {while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q);}
+        for (let i = P.length - 1; i >= 0; i--) {const q = P[i]; while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q);}
+        lo.pop(); up.pop(); return lo.concat(up);};
+      const polys = []; for (const a of split(R, 0)) for (const b of split(a, 1)) {let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of b) {x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);} if (x1 - x0 >= 8 && z1 - z0 >= 8) polys.push(hull(b));}
+      return {top: Math.min(top, y1), bot: y0, polys};
+    };
     const Pe = [], Ce = [], B = new THREE.Box3(), q4 = (a, b, c, d, col) => {for (const v of [a, b, c, a, c, d]) {Pe.push(v[0], v[1], v[2]); Ce.push(col[0], col[1], col[2]);}};
+    const report = [];
     for (const o of scene.children) {
-      if (o === mesh || o === extra || o.isInstancedMesh || o.isLight || !o.children) continue;
+      if (o === mesh || o === extra || o.isInstancedMesh || o.isLight || !o.children || !o.visible) continue;
       boxOf(o, B); if (B.isEmpty()) continue; const h = B.max.y - B.min.y, fx = B.max.x - B.min.x, fz = B.max.z - B.min.z;
       if (h < 60 || h > 400 || Math.max(fx, fz) > 110 || Math.max(fx, fz) < 8) continue;
       const cx = (B.min.x + B.max.x) / 2, cz = (B.min.z + B.max.z) / 2; if (TW && Math.hypot(cx - TW.x, cz - TW.z) < 160) continue;
-      const ry = o.rotation.y; o.rotation.y = 0; boxOf(o, B); o.rotation.y = ry; o.updateMatrixWorld(true);   // 转正量自己朝向的包围盒
-      const lx = (B.max.x - B.min.x) / 2 + .15, lz = (B.max.z - B.min.z) / 2 + .15, ox = (B.min.x + B.max.x) / 2 - o.position.x, oz = (B.min.z + B.max.z) / 2 - o.position.z, top = B.max.y, bot = B.min.y + 3;
-      const c = Math.cos(ry), s = Math.sin(ry), W2 = (x, z) => [o.position.x + x * c + z * s, o.position.z - x * s + z * c];
-      const cn = [[-lx, -lz], [lx, -lz], [lx, lz], [-lx, lz]].map(([x, z]) => W2(ox + x, oz + z)), col = PAL[Math.floor((Math.abs(Math.sin(cx * 3.1 + cz)) * 3)) % 3];
-      for (let i = 0; i < 4; i++) {const [x1, z1] = cn[i], [x2, z2] = cn[(i + 1) % 4]; q4([x1, top - 2.4, z1], [x2, top - 2.4, z2], [x2, top + .05, z2], [x1, top + .05, z1], col);}
-      for (const [x, z] of cn) {const dx = x - (o.position.x + ox * c + oz * s), dz = z - (o.position.z - ox * s + oz * c), L = Math.hypot(dx, dz) || 1, tx = -dz / L * .3, tz = dx / L * .3;
-        q4([x - tx, bot, z - tz], [x + tx, bot, z + tz], [x + tx, top, z + tz], [x - tx, top, z - tz], col.map(v => v * .8));}
+      const r = roofs(o); if (!r || r.top - r.bot < 50) continue;
+      const ry = o.rotation.y, c = Math.cos(ry), s = Math.sin(ry), W2 = (x, z) => [o.position.x + x * c + z * s, o.position.z - x * s + z * c];
+      const col = PAL[Math.floor((Math.abs(Math.sin(cx * 3.1 + cz)) * 3)) % 3], top = r.top, bot = r.bot + 3;
+      report.push([Math.round(cx), Math.round(cz), Math.round(top), Math.round(B.max.y), r.polys.length]);
+      for (const H of r.polys) {
+        let mx = 0, mz = 0; for (const [x, z] of H) {mx += x; mz += z;} mx /= H.length; mz /= H.length;
+        const cn = H.map(([x, z]) => {const L = Math.hypot(x - mx, z - mz) || 1; return W2(x + (x - mx) / L * .15, z + (z - mz) / L * .15);}), n = cn.length;   // 往外让 0.15 米，不埋进墙
+        for (let i = 0; i < n; i++) {const [x1_, z1_] = cn[i], [x2_, z2_] = cn[(i + 1) % n]; q4([x1_, top - 2.4, z1_], [x2_, top - 2.4, z2_], [x2_, top + .05, z2_], [x1_, top + .05, z1_], col);}
+        for (let i = 0; i < n; i++) {   // 楼角竖线：只在拐得明显（> 35°）的角上画（圆楼、椭圆楼不画一圈密密的竖线）
+          const p0 = H[(i - 1 + n) % n], p1 = H[i], p2 = H[(i + 1) % n], a1 = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]), a2 = Math.atan2(p2[1] - p1[1], p2[0] - p1[0]); let d = Math.abs(a2 - a1); if (d > Math.PI) d = 2 * Math.PI - d; if (d < .61) continue;
+          const [x, z] = cn[i], [wx, wz] = W2(mx, mz), dx = x - wx, dz = z - wz, L = Math.hypot(dx, dz) || 1, tx = -dz / L * .3, tz = dx / L * .3;
+          q4([x - tx, bot, z - tz], [x + tx, bot, z + tz], [x + tx, top, z + tz], [x - tx, top, z - tz], col.map(v => v * .8));}
+      }
     }
+    ctx.nightLights.lmReport = report;   // [x, z, 灯带高度, 包围盒最高点, 几圈]：调试用
     if (!Pe.length) return 0;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(Pe, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Ce, 3)); g.computeBoundingSphere();
     extra.geometry.dispose(); extra.geometry = g; return Pe.length / 72;};
   let lmDone = false; const t0 = performance.now(); const tryLm = () => {if (lmDone || performance.now() - t0 < 20000) return; lmDone = true; ctx.nightLights.landmarks = addLandmarks();};
-  // 暂时关掉（2026-12-01）：有几栋地标量出来的包围盒比楼高很多，灯带框悬在半空；原因没查完，先不画。要试就在控制台 __v2.ctx.nightLights.tryLm()
-  const LM_ON = /lmoutline/.test(location.search); if (LM_ON) setTimeout(tryLm, 25000);
-  (ctx.onTod = ctx.onTod || []).push(t => {mesh.visible = extra.visible = (t.night || 0) >= .9; if (extra.visible && LM_ON) tryLm();});
-  if (ctx.getTod) mesh.visible = extra.visible = ctx.getTod() === 'night';
+  // 2026-12-03 起默认打开（悬空的问题已修，见 addLandmarks 上面的说明）；网址加 ?nolmoutline 关掉
+  const LM_ON = !/nolmoutline/.test(location.search); if (LM_ON) setTimeout(tryLm, 25000);
+  (ctx.onTod = ctx.onTod || []).push(t => {mesh.visible = extra.visible = (t.night || 0) >= .9; if (deckDots) deckDots.visible = mesh.visible; if (extra.visible && LM_ON) tryLm();});
+  if (ctx.getTod) mesh.visible = extra.visible = ctx.getTod() === 'night'; if (deckDots) deckDots.visible = mesh.visible;
   // 被换成居民楼模型（resbld）的楼：模型比数据里的楼高，灯带会被盖住 → 夜里每 4 秒按模型实际高度把这栋楼灯带的顶部顶点抬上去
   let rt = 0; const pos = geo.attributes.position;
   (ctx.onFrame = ctx.onFrame || []).push(dt => {rt -= dt || 0; if (rt > 0 || !mesh.visible) return; rt = 4;
@@ -75,7 +129,7 @@ export async function makeNightLights(ctx) {
         if (Math.abs(top - e.top) < .3) continue; const d = top - e.top;
         for (let i = e.s; i < e.e; i++) {const y = pos.getY(i); if (y > e.top - 2.6) pos.setY(i, y + d);} e.top = top; moved = true;}}
     if (moved) pos.needsUpdate = true;});
-  return ctx.nightLights = {mesh, extra, tryLm, tris: P.length / 9};
+  return ctx.nightLights = {mesh, extra, deckDots, tryLm, tris: P.length / 9};
 }
 
 // ---------- 路灯光晕（夜景第二轮 ③）：全城路灯（street.ST.lamps，和灯光图同一份）灯头处一团暖光，一个点精灵网格（一次绘制），叠加混合，只在夜里显示 ----------
