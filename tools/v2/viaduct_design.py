@@ -17,8 +17,19 @@ CORRIDORS = [
   {'name': '成功大道·思明小学段（厦港公交场站 — 鸿山隧道口）',
    'pair': [[127162482], [179613788]], 'median': 3.0,          # 上行 / 下行两幅，中间 3 米绿化隔离带（百度 3D 图）
    'lanes': {127162482: 3, 179613788: 3, 127162514: 1, 179613785: 1},
-   'ramps': [{'id': 127162514, 'parent': 127162482, 'attach': 'start'},    # 上行出口：从上行外侧（远离下行那边）分出去，落到地面
-             {'id': 179613785, 'parent': 179613788, 'attach': 'end'}]},   # 下行入口：地面上来，从下行外侧并进去
+   'ramps': [{'id': 127162514, 'parent': 127162482, 'attach': 'start', 'ground': True},    # 上行出口：从上行外侧（远离下行那边）分出去，落到地面
+             {'id': 179613785, 'parent': 179613788, 'attach': 'end', 'ground': True}]},   # 下行入口：地面上来，从下行外侧并进去
+  {'name': '演武大桥靠岸段 + 厦港互通（海军码头 — 演武路）',
+   # 演武大桥实景一整幅 26 米（维基）：OSM 是东向、西向两条单向线，各 3 车道 12.5 米，边挨边并成一整幅（中央隔离带 0）
+   'pair': [[1551188279, 1551188282], [127162259, 1551188287, 1551188284]], 'median': 0.0, 'pull': True,   # OSM 两条隔 14~23 米，往中间拉拢成一整幅
+   'lanes': {1551188279: 3, 1551188282: 3, 127162259: 3, 1551188287: 3, 1551188284: 3,
+             106281064: 1, 177861912: 1, 127162577: 1, 127162544: 1, 127162285: 2},
+   # 互通的四条匝道都从演武大桥外侧按渐变段分出 / 并入；两头都接着别的桥面，端点不动
+   'ramps': [{'id': 106281064, 'parent': 1551188287, 'attach': 'start'},   # 演武大桥西向 → 成功大道上行
+             {'id': 177861912, 'parent': 1551188279, 'attach': 'end'},     # 成功大道下行（跨线桥下来）→ 演武大桥东向
+             {'id': 127162577, 'parent': 1551188287, 'attach': 'end'},     # 成功大道下行 → 演武大桥西向（去鹭江道）
+             {'id': 127162544, 'parent': 1551188279, 'attach': 'start'},   # 鹭江道 → 演武大桥东向起点分出 → 成功大道上行
+             {'id': 127162285, 'parent': 127162577, 'attach': 'start', 'flatLen': 20, 'taper': 12}]},   # 成功大道下行 → 跨线桥（往白城）：和去鹭江道的匝道并排出来，12 米内往外让开；头 20 米和母线同高再爬坡（一出来就爬，它的墙挡在旁边匝道的车道上）
 ]
 LANE_W = 3.5
 def width(ln): return 8.5 if ln == 1 else ln * LANE_W + 2   # 和 landmarks.js 标准断面一致：单车道匝道带 3 米应急车道
@@ -71,6 +82,10 @@ for C in CORRIDORS:
   ln = C['lanes']
   # ② 双幅拉开
   g1, g2 = C['pair']; NP = {}
+  def joined(i, end, group):   # 这条的 start / end 和同组别的路首尾相接
+    q = deck(i)['p'][0 if end == 0 else -1]
+    return any(math.hypot(q[0] - e[0], q[1] - e[1]) < 1 for j in group if j != i for e in (deck(j)['p'][0], deck(j)['p'][-1]))
+  cont = {i: (joined(i, 0, g), joined(i, 1, g)) for g in (g1, g2) for i in g}
   for mine, other in ((g1, g2), (g2, g1)):
     for i in mine:
       p = P[i]; s = cum(p); L = s[-1]; q = []
@@ -81,8 +96,8 @@ for C in CORRIDORS:
           if best is None or r[0] < best[0]: best = r + (j,)
         d, px, pz, inside = best[:4]; j = best[-1]
         target = (width(ln[i]) + width(ln[j])) / 2 + C['median']
-        w = min(1, s[k] / 40, (L - s[k]) / 40)                        # 两头 40 米渐变回原位，接得上别的桥面
-        if inside and d < target and d > .01:
+        w = min(1, s[k] / 40 if not cont[i][0] else 1, (L - s[k]) / 40 if not cont[i][1] else 1)   # 接别的路的那头 40 米渐变回原位；和同一幅下一段相接的那头不渐变
+        if inside and d > .01 and (d < target or (C.get('pull') and d < target + 15)):   # 太近往外推；pull 的走廊太远也往里拉
           m = (target - d) / 2 * w; ux, uz = (pt[0] - px) / d, (pt[1] - pz) / d
           q.append([pt[0] + ux * m, pt[1] + uz * m, pt[2]])
         else: q.append(pt)
@@ -98,20 +113,21 @@ for C in CORRIDORS:
     r = proj(par, p[far][0], p[far][1]); side = 1 if (p[far][0] - r[1]) * r[4] + (p[far][1] - r[2]) * r[5] > 0 else -1
     q = []
     for k, pt in enumerate(p):
-      d, px, pz, inside, nx, nz = proj(par, pt[0], pt[1]); req = min(full, full * s[k] / 50)
+      d, px, pz, inside, nx, nz = proj(par, pt[0], pt[1]); req = min(full, full * s[k] / R.get('taper', 50))
       if inside and d < req:
         q.append([px + nx * side * req, pz + nz * side * req, pt[2]])
       else: q.append(pt)
     q = chaikin(q, 1)
     q[0] = p[0][:]   # 接口节点不动
     P[R['id']] = q[::-1] if R['attach'] == 'end' else q
-  rampEnd = {R['id']: R['attach'] for R in C['ramps']}
+  rampEnd = {R['id']: R['attach'] for R in C['ramps'] if R.get('ground')}   # 只有落地的匝道，落地那头跟着挪；两头都接桥面的不动
   for i in ids:
     p = P[i]; o = deck(i)['p']
     # 接别的桥面的那头节点和原来一模一样（求解器靠坐标认共用节点）；匝道落地那头跟着往外挪（OSM 里它从主线正下方起坡，不挪就钻在主线底下）
     if rampEnd.get(i) != 'end': p[0] = list(o[0])
     if rampEnd.get(i) != 'start': p[-1] = list(o[-1])
     par = next((R['parent'] for R in C['ramps'] if R['id'] == i), None)
-    out['roads'].append({'id': i, 'corridor': C['name'], 'lanes': ln[i], 'parent': par, 'p': [[round(v, 2) for v in pt] for pt in p]})
+    flatLen = next((R.get('flatLen', 50) for R in C['ramps'] if R['id'] == i), 50)
+    out['roads'].append({'id': i, 'corridor': C['name'], 'lanes': ln[i], 'parent': par, 'flatLen': flatLen, 'p': [[round(v, 2) for v in pt] for pt in p]})
 json.dump(out, open(os.path.join(ROOT, 'v2/data/viaduct_design.json'), 'w', encoding='utf-8'), ensure_ascii=False)
 for r in out['roads']: print(r['id'], len(r['p']), 'lanes', r['lanes'])
