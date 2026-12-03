@@ -1125,3 +1125,93 @@ body.xphoto #hudR,body.xphoto #toast,body.xphoto .xfloat{visibility:hidden!impor
 .xa-pg i b{display:block;height:100%;border-radius:999px;background:linear-gradient(180deg,var(--ui-orange2),var(--ui-orange));min-width:3px}
 .xa.ok .xa-pg i b{background:linear-gradient(180deg,var(--ui-mint2),var(--ui-mint))}
 .xa.hid .xa-pg{opacity:.55}
+
+/* ---------- 打工（UI设计 12-03，workui.js）：手机「打工」App、打卡上班提示 #xwin、上班记分牌 #xwhud、下班结算 #xwres ---------- */
+.xw-top{flex:none;display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:20px;color:#fff;background:linear-gradient(135deg,var(--ui-orange2),var(--ui-orange-d));box-shadow:0 3px 0 var(--ui-orange-d)}
+.xw-top>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.xw-top small{font-size:11px;font-weight:900;letter-spacing:.12em;opacity:.9}.xw-top b{font-size:16px;font-weight:900;line-height:1.3}.xw-top span{font-size:11.5px;font-weight:700;opacity:.92;line-height:1.5}
+.xwav{flex:none;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--c,#e8612d);color:#fff;font:900 17px/1 var(--ui-font);border:2px solid rgba(255,255,255,.85);box-shadow:0 2px 0 rgba(0,0,0,.14)}
+.xwav img{width:100%;height:100%;object-fit:cover;display:block}.xwav.big{width:56px;height:56px;font-size:22px}
+.xwav.ic{background:rgba(255,255,255,.22);font-size:22px}
+.xwj{flex:none;display:flex;flex-direction:column;border-radius:22px;overflow:hidden;background:linear-gradient(180deg,var(--ui-hi),var(--ui-paper2));border:2px solid var(--ui-rim);box-shadow:0 3px 0 var(--ui-rim2)}
+.xwj.cur{border-color:var(--ui-mint);box-shadow:0 3px 0 var(--ui-mint-d),0 0 0 4px var(--ui-gr-bg)}
+.xwb{position:relative;height:118px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(circle at 78% 24%,rgba(255,255,255,.4) 0 16%,transparent 17%),linear-gradient(140deg,var(--c1),var(--c2))}
+.xwb.big{height:140px}.xwb .ph{font-size:46px;filter:drop-shadow(0 3px 0 rgba(0,0,0,.15))}
+.xwb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.xwj.shut .xwb{filter:saturate(.45) brightness(.92)}
+.xwb .tg{position:absolute;right:10px;top:9px;z-index:1;font-style:normal;font-size:11.5px;font-weight:900;padding:3px 10px;border-radius:999px;color:#fff;background:rgba(20,30,50,.5)}
+.xwb .tg.on{background:var(--ui-mint)}.xwb .tg.lock{background:rgba(20,30,50,.6)}
+.xwb .hr{position:absolute;left:10px;top:9px;z-index:1;font-style:normal;font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:999px;color:#fff;background:rgba(20,30,50,.42);font-variant-numeric:tabular-nums}
+.xwj-b{display:flex;flex-direction:column;gap:6px;padding:11px 13px 6px;cursor:pointer}
+.xwj.big .xwj-b{cursor:default;padding-bottom:13px;gap:9px}
+.xwj-n{display:flex;align-items:center;gap:8px}.xwj-n b{flex:1;font-size:16px;font-weight:900;line-height:1.3}
+.xwj-n .pr{flex:none;font-size:11.5px;font-weight:900;padding:3px 9px;border-radius:999px;background:var(--ui-tag);color:var(--ui-orange-t)}
+.xwj-w{font-size:12px;font-weight:800;color:var(--ui-bl-t)}
+.xwj p{margin:0;font-size:12.5px;line-height:1.6;font-weight:700;color:var(--ui-text2)}
+.xwj>.xhm-btn{padding:4px 13px 13px}
+.xwj .xhm-btn .b1.on{background:linear-gradient(180deg,var(--ui-mint2),var(--ui-mint));box-shadow:0 3px 0 var(--ui-mint-d)}
+.xwj .xhm-btn .b1.closed{background:linear-gradient(180deg,#a9b4c2,#8693a4);box-shadow:0 3px 0 #66717f}
+.xwj .xhm-btn .b1.poor{filter:grayscale(.6);opacity:.7;cursor:default}
+.xwlv{display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:4px 8px;padding:7px 10px;border-radius:12px;background:var(--ui-paper)}
+.xwlv .lv{font:900 12px/1 var(--ui-font);color:#fff;padding:4px 8px;border-radius:999px;background:linear-gradient(180deg,var(--ui-orange2),var(--ui-orange))}
+.xwlv b{font-size:13px;font-weight:900}.xwlv small{grid-column:3;grid-row:1;justify-self:end;font-size:11px;font-weight:800;color:var(--ui-dim)}
+.xwlv .bar{grid-column:1/4;height:8px;border-radius:999px;background:var(--ui-rim);overflow:hidden;display:block}
+.xwlv .bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--ui-mint2),var(--ui-mint))}
+.xw-back{height:40px}
+.xwboss{display:flex;align-items:flex-start;gap:10px}
+.xwboss>div{position:relative;flex:1;min-width:0;padding:8px 12px;border-radius:4px 16px 16px 16px;background:var(--ui-paper);border:2px solid var(--ui-rim)}
+.xwboss small{font-size:11px;font-weight:900;color:var(--ui-dim)}.xwboss p{margin:2px 0 0}
+.xwsec{display:flex;flex-direction:column;gap:6px;padding-top:8px;border-top:1.5px dashed var(--ui-rim)}
+.xwsec h4{margin:0;font-size:13px;font-weight:900;color:var(--ui-orange-t)}
+.xwpay{display:flex;gap:6px}.xwpay span{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 4px;border-radius:12px;background:var(--ui-paper);font-size:11px;font-weight:800;color:var(--ui-dim)}
+.xwpay b{font-size:17px;font-weight:900;color:var(--ui-ink)}
+.xwnote{font-size:11.5px;font-weight:700;color:var(--ui-dim);line-height:1.5}
+.xwranks{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px}
+.xwranks li{display:flex;align-items:center;gap:8px;padding:5px 10px;border-radius:10px;font-size:12.5px;font-weight:800;color:var(--ui-dim)}
+.xwranks li i{font-style:normal;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;background:var(--ui-rim);color:var(--ui-ink)}
+.xwranks li.ok{color:var(--ui-ink)}.xwranks li.ok i{background:var(--ui-gr-bg);color:var(--ui-gr-t)}
+.xwranks li.now{color:var(--ui-ink);background:var(--ui-tag)}.xwranks li.now i{background:var(--ui-orange);color:#fff}
+/* 打卡上班提示：和「新的一天」同一位置、同一套卡片样式 */
+#xwin{position:fixed;left:50%;top:16%;z-index:11;width:340px;transform:translate(-50%,-10px) scale(.92);opacity:0;pointer-events:none;transition:opacity .3s,transform .3s cubic-bezier(.25,1.3,.45,1);
+  display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px 12px;padding:34px 16px 14px;border-radius:26px;color:var(--ui-ink);background:linear-gradient(180deg,var(--ui-hi),var(--ui-cream));border:3px solid var(--ui-rim);box-shadow:var(--ui-shadow),inset 0 2px 0 var(--ui-hl);font-family:var(--ui-font)}
+#xwin.on{opacity:1;transform:translate(-50%,0) scale(1)}
+#xwin .k{position:absolute;left:50%;top:-20px;transform:translateX(-50%);font-size:19px;white-space:nowrap;display:inline-flex;padding:6px 26px;border-radius:999px;background:linear-gradient(180deg,var(--ui-orange2),var(--ui-orange));color:#fff;font-weight:900;letter-spacing:.08em;box-shadow:0 4px 0 var(--ui-orange-d)}
+#xwin .tx{min-width:0;padding:8px 12px;border-radius:4px 16px 16px 16px;background:var(--ui-paper);border:2px solid var(--ui-rim)}
+#xwin .tx small{font-size:11px;font-weight:900;color:var(--ui-dim)}#xwin .tx p{margin:2px 0 0;font-size:14px;font-weight:800;line-height:1.5}
+#xwin .sub{grid-column:1/3;justify-self:center;font-size:12.5px;font-weight:900;color:#fff;padding:4px 14px;border-radius:999px;background:var(--c)}
+body.xmann #xwin{top:calc(16% + 56px)}
+/* 上班记分牌：右侧 HUD 列最上面 */
+#xwhud{display:flex;flex-direction:column;gap:6px;padding:10px 12px!important}
+#xwhud .hd{display:flex;align-items:center;gap:6px}
+#xwhud .hd span{width:28px;height:28px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:16px;background:var(--c);box-shadow:0 2px 0 rgba(0,0,0,.15)}
+#xwhud .hd b{flex:1;min-width:0;font-size:14px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#xwhud .lt{font-style:normal;font-size:16px;font-weight:900;font-variant-numeric:tabular-nums;color:var(--ui-ink)}#xwhud .lt.hurry{color:var(--ui-coral);animation:xwHurry 1s ease-in-out infinite}
+@keyframes xwHurry{50%{transform:scale(1.12)}}
+#xwhud .rs{display:flex;flex-direction:column;gap:3px}
+#xwhud .r{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:3px 8px;border-radius:9px;background:var(--ui-paper);font-size:12px;font-weight:800;color:var(--ui-dim)}
+#xwhud .r b{font-size:15px;font-weight:900;color:var(--ui-ink);font-variant-numeric:tabular-nums}
+/* 下班结算：正中，背后变暗，点「好的」才收 */
+#xwres{position:fixed;inset:0;z-index:16;display:none;align-items:center;justify-content:center;background:rgba(20,26,40,.42);backdrop-filter:blur(2px);font-family:var(--ui-font);color:var(--ui-ink)}
+#xwres.on{display:flex}
+#xwres>.card{position:relative;width:min(380px,calc(100vw - 32px));display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:0 0 16px;border-radius:28px;overflow:visible;background:linear-gradient(180deg,var(--ui-hi),var(--ui-cream));border:3px solid var(--ui-rim);box-shadow:var(--ui-shadow),inset 0 2px 0 var(--ui-hl);animation:xwPop .34s cubic-bezier(.25,1.3,.45,1)}
+@keyframes xwPop{from{transform:scale(.9)}to{transform:scale(1)}}
+#xwres .xwb.res{height:110px;border-radius:25px 25px 0 0}
+#xwres .k{position:absolute;left:50%;bottom:-18px;transform:translateX(-50%);z-index:2;font-size:20px;white-space:nowrap;padding:6px 28px;border-radius:999px;background:linear-gradient(180deg,var(--ui-orange2),var(--ui-orange));color:#fff;font-weight:900;letter-spacing:.1em;box-shadow:0 4px 0 var(--ui-orange-d)}
+#xwres .xwb.res{overflow:visible}#xwres .xwb.res img{border-radius:25px 25px 0 0}
+#xwres .stars{display:flex;justify-content:center;gap:6px;margin-top:22px}
+#xwres .stars i{font-style:normal;font-size:34px;line-height:1;color:var(--ui-rim);text-shadow:0 2px 0 var(--ui-rim2)}
+#xwres .stars i.on{color:#ffc93c;text-shadow:0 3px 0 #e0a000,0 0 12px rgba(255,201,60,.5);animation:xwStar .45s var(--d) both cubic-bezier(.25,1.5,.45,1)}
+@keyframes xwStar{from{transform:scale(0) rotate(-40deg)}to{transform:none}}
+#xwres .who{text-align:center;font-size:13px;font-weight:900;color:var(--ui-dim)}
+#xwres .bill{margin:0 16px;padding:8px 12px;border-radius:16px;background:var(--ui-paper);border:2px solid var(--ui-rim);display:flex;flex-direction:column;gap:2px}
+#xwres .bill .r{display:flex;justify-content:space-between;padding:4px 0;font-size:14px;font-weight:800;color:var(--ui-text2)}
+#xwres .bill .r b{font-weight:900;color:var(--ui-ink);font-variant-numeric:tabular-nums}
+#xwres .bill .tot{margin-top:4px;padding-top:8px;border-top:2px dashed var(--ui-rim);font-size:16px;color:var(--ui-ink)}#xwres .bill .tot b{font-size:22px;color:var(--ui-orange-t)}
+#xwres .say{display:flex;align-items:flex-start;gap:10px;margin:0 16px}
+#xwres .say>div{flex:1;min-width:0;padding:7px 12px;border-radius:4px 16px 16px 16px;background:var(--ui-white);border:2px solid var(--ui-rim)}
+#xwres .say small{font-size:11px;font-weight:900;color:var(--ui-dim)}#xwres .say p{margin:2px 0 0;font-size:13.5px;font-weight:800;line-height:1.5}
+#xwres .up{align-self:center;font-size:14px;font-weight:900;color:#fff;padding:5px 16px;border-radius:999px;background:var(--c);box-shadow:0 3px 0 rgba(0,0,0,.15);animation:xwStar .5s .4s both}
+#xwres .ok{align-self:center;min-width:150px;height:44px;border:0;border-radius:999px;font:900 17px/1 var(--ui-font);color:#fff;cursor:pointer;background:linear-gradient(180deg,var(--ui-orange2),var(--ui-orange));box-shadow:0 4px 0 var(--ui-orange-d)}
+#xwres .ok:active{transform:translateY(2px);box-shadow:0 2px 0 var(--ui-orange-d)}
+.xwlk{font-size:12px;font-weight:900;padding:5px 10px;border-radius:10px;background:var(--ui-paper);color:var(--ui-dim);border:1.5px dashed var(--ui-rim)}
+.xwb .tg{max-width:58%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

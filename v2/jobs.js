@@ -6,7 +6,7 @@
 //   上班 / HUD / 结算用 window.xmUI.workIn / workHud / workResult，没加载时用这里的简易兜底。
 // 员工位：地编搭好店以后 ctx.work.setStation(id, {x, z, y, yaw}) 对位置；现在是中山路骑楼廊下的占位点。
 // 事件：job_shift {id, served, stars, total}（每日委托、成就）、job_unit 岗位 id（每做一单发一次，成就「奶茶 100 杯」这种）、job_level 'id:lv'。存档 xm.jobs
-import {makeToy} from './toy.js?v=585';
+import {makeToy} from './toy.js?v=586';
 
 // 数值（每现实分钟 ¥8~14）：一班约 2.5 分钟；底薪 + 每单提成 + 小费。等级每升一级底薪和提成 +12%
 const JOBS = [

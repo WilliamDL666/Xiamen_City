@@ -136,3 +136,14 @@ ctx.ui.tip({title: '小提示', text: '按 M 打开大地图', keys: ['M'], ms: 
 - **正中 · 面板**：菜单、选片卡、点歌台、闸机面板。面板打开时，「按 F」提示和教学卡先收起；和控制条同时开着时，面板变矮。
 - **层级**：场景浮标 #xent 7 < 通知带 7–9 < 弹窗 11 < 面板 12–13 < 教学卡 14 < 全屏放映 30 < 播放控制条 31。
 - 新加顶部浮层的话：给 body 加一个 class（参考 metroui.js 的 `body.xmann`），再在「屏幕分区」那一节加一行让教学卡靠左。
+
+## 9. 打工界面 `workui.js`（UI设计 12-03，phone_ui.js 引入，挂在 window.xmUI）
+数据和逻辑在玩法设计的 `ctx.work`，界面只读它：
+- `ctx.work.jobs()` → `[{id, title, shop, where, hours:[开门分钟, 打烊分钟], open, pay:{base, per, unit}, lv, rank, xp, xpNext（满级 null）, st, ad, boss:{n}, at, shifts, best, locked（没开放的原因，可省）, how（玩法说明，可省）, ranks（1～5 级称号，可省）}]`
+- `ctx.work.go(id)` 点「去上班」（手机界面自己收起）；`ctx.work.cur()` 正在上班的岗位 id；数据变了 `ctx.emit('work')`，开着打工页会自动重画。
+- id 用 `milktea / waiter / courier / cook`。横幅图 `assets/ui/job/job_<id>.webp`，老板头像 `assets/ui/npc/job_<id>.webp`，App 图标 `assets/ui/icons/work.png`，都由 `tools/v2/ui_art_export.py` 从 `raw/ui_1203/{job,npc}/` 导出；没图时用色块和表情占位。
+
+界面函数：
+- `xmUI.workIn({job, line})`：打卡上班提示（老板头像 + 一句话），走弹窗队列，停 3.2 秒。`job` 可以是 id 或 jobs() 里的对象。
+- `xmUI.workHud({job, rows:[[名, 值], …], left})` → `{set({rows, left}), close()}`：右侧 HUD 列最上面的记分牌，`left` 是剩余秒数（≤20 秒变红跳动，传 null 不显示）。开着时 body 带 `.xwork`。
+- `xmUI.workResult({job, base, per:{n, amt, unit}, tips, bonus, total, stars, line, lvUp:{lv, rank}, onClose})`：下班结算（正中，背后变暗）。不会自动消失，点「好的」或按 Enter / Space / Esc 关，关的时候调 `onClose`（钱在这里加）。会顺手关掉记分牌。`total` 不传就自己加。

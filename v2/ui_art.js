@@ -11,3 +11,4 @@ export const PHONE_ART = new Set(["hd_home", "hd_job", "hd_metro", "hd_stamp", "
 export const SHOP_ART = new Set(["shop_conv", "shop_gift", "shop_snack"]);   // assets/ui/shop/<名>.webp 小店面板横幅
 export const LOAD_BG = ["bg_load", "bg_load_2", "bg_load_3", "bg_load_4"];   // assets/ui/img/<名>.jpg 加载画面轮换
 export const TITLE_NIGHT = true;   // assets/ui/img/bg_title_night.jpg
+export const JOB_ART = new Set([]);   // 打工：assets/ui/job/job_<id>.webp 岗位横幅；app_job → assets/ui/icons/work.png

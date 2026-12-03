@@ -103,6 +103,14 @@ def main():
         im = Image.open(tn).convert('RGB'); W0, H0 = im.size; cw = round(H0 * 720 / 1560); x0 = round(W0 * 800 / 1920)
         webp(im.crop((x0, 0, x0 + cw, H0)).resize((720, 1560), Image.LANCZOS), os.path.join(OUT, 'phone', 'wall_night.webp'), q=78)
         if 'wall_night' not in extra['phone']: extra['phone'].append('wall_night')
+    # ---- 第三批（外包任务书 17）：打工岗位横幅、App 图标、明信片 ----
+    extra['job'] = []
+    for k, p in raw('job', ('.png',)):
+        if k == 'app_job':   # 打工 App 图标 → icons/work.png（和别的 App 图标一样 128 像素 PNG）
+            save(fit_square(Image.open(p).convert('RGBA'), 128), os.path.join(OUT, 'icons', 'work.png'), optimize=True); extra['job'].append(k)
+        else: webp(rgb_or_rgba(p).resize((960, 360), Image.LANCZOS), os.path.join(OUT, 'job', k + '.webp')); extra['job'].append(k)
+    cp = os.path.join(SRC, 'food_hd', 'card.png')   # 背包里的「明信片」（文件名没带 food_ 前缀）
+    if os.path.exists(cp): save(fit_square(Image.open(cp).convert('RGB'), 512), os.path.join(OUT, 'food_hd', 'card.webp'), quality=80, method=4); food.append('card')
     for k, p in raw('shop'):
         webp(rgb_or_rgba(p).resize((1200, 200), Image.LANCZOS), os.path.join(OUT, 'shop', k + '.webp')); extra['shop'].append(k)
     for k, p in raw('img', ('.jpg', '.png')):
@@ -121,7 +129,8 @@ def main():
           f'export const PHONE_ART = new Set({json.dumps(extra["phone"])});   // assets/ui/phone/<名>.webp 手机壁纸、App 页头\n'
           f'export const SHOP_ART = new Set({json.dumps(extra["shop"])});   // assets/ui/shop/<名>.webp 小店面板横幅\n'
           f'export const LOAD_BG = {json.dumps(["bg_load"] + extra["load"])};   // assets/ui/img/<名>.jpg 加载画面轮换\n'
-          f'export const TITLE_NIGHT = {"true" if extra["title_night"] else "false"};   // assets/ui/img/bg_title_night.jpg\n')
+          f'export const TITLE_NIGHT = {"true" if extra["title_night"] else "false"};   // assets/ui/img/bg_title_night.jpg\n'
+          f'export const JOB_ART = new Set({json.dumps(extra["job"])});   // 打工：assets/ui/job/job_<id>.webp 岗位横幅；app_job → assets/ui/icons/work.png\n')
     open(os.path.join(ROOT, 'v2', 'ui_art.js'), 'w', encoding='utf-8').write(js)
     print(f'美食 {len(food)} · 头像 {len(npc)} · 景点卡 {len(spot)} · 印章 {len(stamp)} · ' + ' · '.join(f'{k} {len(v) if isinstance(v, list) else int(v)}' for k, v in extra.items()) + f' · 合计 {total / 1024 / 1024:.2f} MB')
     big = sorted(rows, key=lambda r: -r[1])[:5]; print('最大的 5 张：', ', '.join(f'{os.path.basename(p)} {n // 1024}KB' for p, n in big))

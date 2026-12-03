@@ -8,8 +8,8 @@
 // 平面在自己的坐标里：x 横向，z 朝海为正，y 从地板算起；整组按塔楼位置、朝海方向摆到世界里。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {buildUpper} from './penthouse_up.js?v=585';
-import {makePlayer, filmList} from './media.js?v=585';   // 影音室放片（玩法设计）
+import {buildUpper} from './penthouse_up.js?v=586';
+import {makePlayer, filmList} from './media.js?v=586';   // 影音室放片（玩法设计）
 
 export function makePenthouse(ctx, T) {
   const {THREE, scene, W, ground} = ctx;
@@ -873,7 +873,7 @@ export function makePenthouse(ctx, T) {
     //   泡完按分数给体力：6 + 分数 × 0.14（0 分 +6，100 分 +20），每天 3 泡；中途 Esc 不算
     {id: 'tea', x: TTX, z: TTZ, r: 1.7, label: () => ['泡一壶功夫茶', '安溪铁观音 · 泡得越好体力加得越多（+6~20）'], act: () => {
       seat({kind: 'sit', x: TTX - .6, z: TTZ - .95, dy: -.6, face: [.3, 1], pitch: -.35, out: [TTX - .6, TTZ - 1.7]});
-      import('./tea.js?v=585').then(m => m.openTea({scene: true, tea: '安溪铁观音', toast, onEnd: g => {
+      import('./tea.js?v=586').then(m => m.openTea({scene: true, tea: '安溪铁观音', toast, onEnd: g => {
         if (g.quit) {toast('这泡不泡了', `做完 ${g.steps || 0} 步 · ${g.score || 0} 分 · 不算数 · F 起身`); return;}
         const want = Math.round(6 + (g.score || 0) * .14);
         eat({n: '自家泡的功夫茶', id: 'home_tea', st: want, daily: 3, d: '安溪铁观音，烫杯、高冲、低斟', dailyMsg: '今天的铁观音泡淡了，明天再开一泡新茶'}, r => {puff(TTX - .1, .9, TTZ); toast(`一壶铁观音 · ${g.score} 分 · ${g.grade || ''}`, '体力 +' + r.gain + ' · F 起身'); emit('tea');});}})).catch(() => {});}},
