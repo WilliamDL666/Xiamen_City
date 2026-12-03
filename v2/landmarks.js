@@ -758,7 +758,8 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
       //   哪里要墙还是上面那套规则定（墙外是别的同高桥面 / 导流区 / 补缝不做，墙线进了别的车道不做，最后补漏）——这些规则开车实测过，不动；
       //   这里把它们出来的一小段一小段墙首尾相接的连成整条线（跨桥面也接），拐角平滑（转角 < 25° 的切角，急转的保留），相邻段共用法线、只在整条线两头做端面：
       //   没有台阶、没有一截截凸出来的墙头；分岔处两侧护栏的线头在分流鼻用半圆连起来，鼻子前摆三个防撞桶
-      if (STDRAIL) {const LOWRAIL = /lowrail/.test(location.search);
+      if (STDRAIL) {const LOWRAIL = /lowrail/.test(location.search), RAILIN = /railin/.test(location.search); let nRailIn = 0, nInOther = 0;
+        const RG = new Map(); for (const B of ways) if (B.pts) for (let k = 0; k + 1 < B.pts.length; k++) {const q = B.pts[k], key = Math.floor(q.x / 20) + ',' + Math.floor(q.z / 20); if (!RG.has(key)) RG.set(key, []); RG.get(key).push([B, k]);}
         const K = BC.filter(c => c.keep && !c.fill), REST = BC.filter(c => !c.keep || c.fill);
         const S = K.map(c => {const ox = c.sg * (c.a.nx + c.b.nx) / 2, oz = c.sg * (c.a.nz + c.b.nz) / 2, ol = Math.hypot(ox, oz) || 1; return {c, e: [{x: c.p0[0], z: c.p0[1], y: c.a.y}, {x: c.p1[0], z: c.p1[1], y: c.b.y}], ox: ox / ol, oz: oz / ol, link: [null, null]};});
         const EG = new Map(); S.forEach(s => s.e.forEach((p, k) => {const key = Math.floor(p.x / 2) + ',' + Math.floor(p.z / 2); if (!EG.has(key)) EG.set(key, []); EG.get(key).push([s, k]);}));
@@ -787,15 +788,26 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
         const lp = (a, b, d) => {const l = Math.hypot(b.x - a.x, b.z - a.z) || 1, f = Math.min(.25, d / l); return {x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, y: a.y + (b.y - a.y) * f, ox: a.ox, oz: a.oz, c: a.c};};
         BC.length = 0; BC.push(...REST); let nb = 0, nc = 0;
         for (const h of CH) {if (h.dead) continue; let P = []; for (const p of h.P) if (!P.length || Math.hypot(p.x - P[P.length - 1].x, p.z - P[P.length - 1].z) > .05) P.push(p); if (P.length < 2) continue;
+          // 地编 12-04（总策划：护栏拐进车道 18 段 / 8 条桥面，逆行卡车）：点离自己那条桥面中线比半宽近 0.5 米以上的，沿横向推回桥面边线（离边 0.23 米）；分流鼻 6 米内不动（那里本来就要拐进来）。?railin 看改前
+          if (!RAILIN) for (const p of P) {const W_ = ways[p.c.wi]; if (!W_ || !W_.pts || W_.pts.length < 2 || NOSE.some(N => N.done && Math.hypot(N.c[0] - p.x, N.c[2] - p.z) < 6)) continue;
+            let best = null; const Q = W_.pts; for (let k = 0; k + 1 < Q.length; k++) {const a = Q[k], b = Q[k + 1], dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / L2)), qx = a.x + dx * t, qz = a.z + dz * t, d = Math.hypot(p.x - qx, p.z - qz);
+              if (t > 0 && t < 1 && (!best || d < best[0])) best = [d, qx, qz, (a.hw || W_.w / 2) + ((b.hw || W_.w / 2) - (a.hw || W_.w / 2)) * t];}
+            if (!best || best[0] < .3) continue; const [d, qx, qz, hw] = best; if (d > hw - .5) continue; const k = (hw - .23) / d; p.x = qx + (p.x - qx) * k; p.z = qz + (p.z - qz) * k; nRailIn++;}
           for (let it = 0; it < 2; it++) {const Q = [P[0]]; for (let q = 1; q + 1 < P.length; q++) {if (turn(P[q - 1], P[q], P[q + 1]) > 25 * Math.PI / 180) {Q.push(P[q]); continue;} Q.push(lp(P[q], P[q - 1], 1), lp(P[q], P[q + 1], 1));} Q.push(P[P.length - 1]); P = Q;}
           // 平滑完点太密：直的地方每 3 米留一个点，弯处（方向变 > 4°）、坡度变的地方（省掉会差 2 厘米以上）照留
           {const R = [P[0]]; for (let q = 1; q + 1 < P.length; q++) {const L = R[R.length - 1]; const d0 = Math.hypot(P[q].x - L.x, P[q].z - L.z) || .01, d1 = Math.hypot(P[q + 1].x - P[q].x, P[q + 1].z - P[q].z) || .01; if (d0 >= 3 || turn(L, P[q], P[q + 1]) > 4 * Math.PI / 180 || Math.abs((P[q].y - L.y) / d0 - (P[q + 1].y - P[q].y) / d1) * d0 > .02) R.push(P[q]);} R.push(P[P.length - 1]); P = R;}
           const NV = P.map((p, q) => {const a = P[Math.max(0, q - 1)], b = P[Math.min(P.length - 1, q + 1)], tx = b.x - a.x, tz = b.z - a.z, tl = Math.hypot(tx, tz) || 1; let nx = -tz / tl, nz = tx / tl; if (nx * p.ox + nz * p.oz < 0) {nx = -nx; nz = -nz;} return {nx, nz};});
+          // 落在别的车行桥面里、同一层（高差 < 0.6 米，开过去不会掉）的点记下来，两头都落在里面的那段墙不做（主线护栏斜穿进并进来的匝道，逆行迎面撞上：演武大桥 × trunk_link #662747831）
+          if (!RAILIN) for (const p of P) {p.inOther = false; const kx = Math.floor(p.x / 20), kz = Math.floor(p.z / 20);
+            for (let i = -1; i <= 1 && !p.inOther; i++) for (let j = -1; j <= 1 && !p.inOther; j++) for (const [B, k] of RG.get((kx + i) + ',' + (kz + j)) || []) {if (B === ways[p.c.wi] || B.foot) continue; const a = B.pts[k], b = B.pts[k + 1];
+              const dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / L2)), d = Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t), hw = (a.hw || B.w / 2) + ((b.hw || B.w / 2) - (a.hw || B.w / 2)) * t, yb = a.y + (b.y - a.y) * t;
+              if (t > 0 && t < 1 && d < hw - .5 && Math.abs(yb - p.y) < .6) {p.inOther = true; break;}}}
           nc++;
           // 墙段朝向要和原来一致（朝外法线 = 前进方向往左转 90°，(-tz, tx)），整条线反着走的倒过来——不然墙顶、扶手的面朝下，从上面看是一块块黑方块
           {const a = P[0], b = P[1], tx = b.x - a.x, tz = b.z - a.z; if (NV[0].nx * -tz + NV[0].nz * tx < 0) {P.reverse(); NV.reverse();}}
           for (let q = 0; q + 1 < P.length; q++) {const a = P[q], b = P[q + 1]; if (Math.hypot(b.x - a.x, b.z - a.z) < .05) continue;
             // 地编 12-04（玩法设计查出来的：吕厝匝道 #179613790 坡脚那几段护栏斜着拐进车道，宽车模卡住）：匝道（_link）落地那头两头都离地不到 1.5 米的护栏不做——贴着地，开出去也摔不着（一头高的照做，不然从高的那头冲出去会摔）
+            if (a.inOther && b.inOther) {nInOther++; continue;}
             if (!LOWRAIL && /_link/.test((ways[b.c.wi] && ways[b.c.wi].m && ways[b.c.wi].m.hw) || '') && Math.max(a.y - Math.max(ground(a.x, a.z), 0), b.y - Math.max(ground(b.x, b.z), 0), a.y - Math.max(ground(a.x + NV[q].nx * 2.5, a.z + NV[q].nz * 2.5), 0), b.y - Math.max(ground(b.x + NV[q + 1].nx * 2.5, b.z + NV[q + 1].nz * 2.5), 0)) < 1.5) continue;   // 墙外 2.5 米的地面也要够高（外面是坡下 / 水边的照做）   // ?lowrail 看改前
             BC.push({wi: b.c.wi, ck: 'c' + nc, sg: 1, keep: true, std: true, nz: !!b.c.nz,   /* 点的 c 是「以这点为终点」的那段原墙，这一段归它 */ p0: [a.x, a.z], p1: [b.x, b.z], a: {x: a.x, z: a.z, y: a.y, nx: NV[q].nx, nz: NV[q].nz}, b: {x: b.x, z: b.z, y: b.y, nx: NV[q + 1].nx, nz: NV[q + 1].nz}}); nb++;}}
         // 导流区路面 + 白色斜纹；分流鼻防撞桶
@@ -810,7 +822,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
           if (BAR3.length) {const bg = new THREE.CylinderGeometry(.42, .42, .9, 12); bg.translate(0, .45, 0); const bm = new THREE.MeshStandardMaterial({color: '#f2a623', roughness: .6}); bm.userData.toy = true; const im = new THREE.InstancedMesh(bg, bm, BAR3.length), o3 = new THREE.Object3D();
             BAR3.forEach(([x, y, z], k) => {o3.position.set(x, y, z); o3.updateMatrix(); im.setMatrixAt(k, o3.matrix);}); im.castShadow = true; scene.add(im); farTiles(im, 700);}}
         ctx._deckNose = NOSE; ctx._deckGore = GORE;   // 调试 / 截图找位置用
-        ctx._deckStdRail = {chains: nc, walls: nb, gore: GORE.length, nose: NOSE.filter(n => n.done).length, noseAll: NOSE.length};}
+        ctx._deckStdRail = {railIn: nRailIn, inOther: nInOther, chains: nc, walls: nb, gore: GORE.length, nose: NOSE.filter(n => n.done).length, noseAll: NOSE.length};}
       const cells = new Map(), BAR = [];
       const ENDK = new Set(); if (!OLDDECK) for (const c of BC) if (c.keep) {ENDK.add((c.ck ?? c.wi) + '|' + c.sg + '|' + c.p1[0].toFixed(2) + ',' + c.p1[1].toFixed(2) + 'e'); ENDK.add((c.ck ?? c.wi) + '|' + c.sg + '|' + c.p0[0].toFixed(2) + ',' + c.p0[1].toFixed(2) + 's');}   // 墙段首尾相接的不做端面
       const cellOf = (x, z) => {const k = Math.floor(x / 400) + ',' + Math.floor(z / 400); if (!cells.has(k)) cells.set(k, {p: [], c: [], g: []}); return cells.get(k);};
