@@ -126,7 +126,7 @@ ${o.done ? `<div class="xq-btn"><span class="xq-paid">✓ 奖励已到账 +¥${o
 // ================= 新主屏 =================
 const APPS = [['job', 'car', '接单'], ['task', 'task', '任务'], ['wallet', 'wallet', '钱包'], ['map', 'map', '地图'],
   ['stamp', 'stamp', '印章'], ['food', 'food', '美食'], ['bag', 'bag', '背包'], ['garage', 'garage', '车库'],
-  ['metro', 'metro', '地铁'], ['xp:guide', 'compass', '导览'], ['homes', 'home', '房产'], ['photos', '📷', '相册'], ['settings', 'gear', '设置']];   // 「说明」挪进设置页底部；「相册」是外包任务书 2 加的
+  ['metro', 'metro', '地铁'], ['xp:guide', 'compass', '导览'], ['homes', 'home', '房产'], ['photos', '📷', '相册'], ['achv', '🏅', '成就'], ['settings', 'gear', '设置']];   // 「说明」挪进设置页底部；「相册」是外包任务书 2 加的；「成就」是外包任务书 5 加的
 function homeHTML() {
   const c = C(), m = clock(), d = Math.floor(m / 1440) + 1, A = itemsAll(), t = A && A.tracked, W = c && c.wallet, G = c && c.game;
   const tod = document.documentElement.dataset.tod || 'day', w = {day: '☀️ 晴', dusk: '🌇 傍晚', night: '🌙 夜'}[tod] || '☀️ 晴';
@@ -204,6 +204,31 @@ function photosHTML() {
 <div class="xph-grid">${phList.map(o => `<button class="xph-i" data-xp="photo:open:${o.id}"><img src="${o.data}" alt=""><i>${esc(fname(o.filter))}</i></button>`).join('')}</div>`;
 }
 
+// ================= 成就 App（外包任务书 5）：数据在 achv.js（ctx.achv），按分类分组，隐藏成就解锁前只显示「？？？」 =================
+const ACHV_CATS = ['美食', '逛', '接单', '交通', '生活', '娱乐', '收集'];   // 和 achv.js 的分类顺序一致
+function achvHTML() {
+  const c = C(), A = c && c.achv;
+  if (!A) return '<div class="card tip">成就系统还没准备好</div>';
+  const L = A.list(), st = A.stats();
+  let h = `<div class="xa-hd"><span class="xa-medal">🏅</span><div class="xa-hb"><b>已解锁 ${st.done} / ${st.total}</b><small>逛吃逛吃，把厦门收进成就里</small></div><i class="xa-pct">${st.pct}<em>%</em></i></div>
+<div class="xa-bar"><i style="width:${st.pct}%"></i></div>`;
+  for (const cat of ACHV_CATS) {
+    const arr = L.filter(a => a.cat === cat); if (!arr.length) continue;
+    const dn = arr.filter(a => a.done).length;
+    h += `<div class="xa-cat"><b>${cat}</b><span>${dn} / ${arr.length}</span></div>`;
+    for (const a of arr) {
+      const hl = a.hid && !a.done, pct = Math.round(a.c / a.goal * 100);
+      h += `<div class="xa${a.done ? ' ok' : ''}${hl ? ' hid' : ''}">
+<span class="xa-ic">${hl ? '❓' : a.ic}</span>
+<div class="xa-bd"><div class="xa-t"><b>${hl ? '？？？' : esc(a.n)}</b>${a.done ? '<i class="xa-ck">✓</i>' : `<span class="xa-rw">💰 ${hl ? '？' : a.r}</span>`}</div>
+<small>${hl ? '隐藏成就 · 解锁后揭晓' : esc(a.d)}</small>
+<div class="xa-pg"><i><b style="width:${hl ? 0 : pct}%"></b></i><span>${hl ? '秘密' : Math.min(a.c, a.goal) + ' / ' + a.goal}</span></div></div></div>`;
+    }
+  }
+  h += `<div class="card tip">解锁时会弹提示，有奖励的直接进钱包 · 进度自动保存，刷新不丢</div>`;
+  return h;
+}
+
 // ================= 操作说明 App：和左下角「?」同一份内容，一行一个场景 =================
 function helpHTML() {
   const h = document.getElementById('help'), rows = h ? h.innerHTML.split(/<br\s*\/?>/i) : [];
@@ -213,9 +238,11 @@ function helpHTML() {
 // ================= 外壳、事件 =================
 function install() {
   const c = C(), ph = document.getElementById('gphone'); if (!c || !c.phoneUI || !ph) return false;
-  c.phonePages = Object.assign(c.phonePages || {}, {home: {title: '', html: homeHTML}, task: {title: '任务', html: taskHTML}, settings: {title: '设置', html: settingsHTML}, help: {title: '操作说明', html: helpHTML}, homes: {title: '房产', html: homesHTML}, photos: {title: '相册', html: photosHTML}});
+  c.phonePages = Object.assign(c.phonePages || {}, {home: {title: '', html: homeHTML}, task: {title: '任务', html: taskHTML}, settings: {title: '设置', html: settingsHTML}, help: {title: '操作说明', html: helpHTML}, homes: {title: '房产', html: homesHTML}, photos: {title: '相册', html: photosHTML}, achv: {title: '成就', html: achvHTML}});
   // 房产：状态变了（买房、设为家）就刷新；H 键由 homes.js 调 ctx.homes.openApp 打开这里
   if (c.on) c.on('homes', () => {if (c.phoneUI.open && c.phoneUI.page === 'homes') c.phoneUI.render();});
+  // 成就：解锁时发 ctx.emit('achv', id)（achv.js），正开着「成就」页就重画一下
+  if (c.on) c.on('achv', () => {if (c.phoneUI.open && c.phoneUI.page === 'achv') c.phoneUI.render();});
   if (c.homes) c.homes.openApp = () => {const p = c.phoneUI; if (p.open && p.page === 'homes') {p.toggle(false); return;} if (!p.open) p.toggle(true); homeMsg = null; p.page = 'homes'; p.render();};
   ph.classList.add('xp');
   // 状态栏（挖孔摄像头在中间）、底部横条

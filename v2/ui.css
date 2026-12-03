@@ -1070,3 +1070,31 @@ body.xphone #xphbg{display:block}
 #gphone .xphv-b{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #gphone .xphv-b a{display:flex;align-items:center;justify-content:center;text-decoration:none}
 #gphone .xphv-b .b2.arm{background:linear-gradient(180deg,var(--ui-coral-l,#ffb3a7),var(--ui-coral,#ff6a52));color:#fff}
+/* ---------- 成就 App（外包任务书 5，phone_ui.js achvHTML；数据 achv.js 的 ctx.achv） ---------- */
+.xa-hd{flex:none;display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:20px;color:#fff;background:linear-gradient(135deg,var(--ui-orange2),var(--ui-orange-d));box-shadow:0 3px 0 var(--ui-orange-d)}
+.xa-medal{flex:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--ui-white);font-size:24px;line-height:1;box-shadow:0 3px 0 rgba(0,0,0,.15)}
+.xa-hb{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.xa-hb b{font-size:17px;font-weight:900}
+.xa-hb small{font-size:11px;font-weight:700;opacity:.92}
+.xa-pct{flex:none;font:900 26px/1 var(--ui-font);font-style:normal;font-variant-numeric:tabular-nums}
+.xa-pct em{font-size:13px;font-style:normal;margin-left:1px}
+.xa-bar{flex:none;height:12px;border-radius:999px;background:var(--ui-track);overflow:hidden;box-shadow:inset 0 2px 0 var(--ui-rim)}
+.xa-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--ui-yellow),var(--ui-orange));min-width:6px;transition:width .35s}
+.xa-cat{flex:none;display:flex;align-items:baseline;gap:8px;padding:2px 6px 0;font-size:14px;font-weight:900;color:var(--ui-ink)}
+.xa-cat span{margin-left:auto;font-size:11.5px;font-weight:800;color:var(--ui-dim)}
+.xa{flex:none;display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:18px;background:linear-gradient(180deg,var(--ui-hi),var(--ui-paper2));border:2px solid var(--ui-rim);box-shadow:0 3px 0 var(--ui-rim2);opacity:.62;filter:saturate(.7)}
+.xa.ok{opacity:1;filter:none;border-color:var(--ui-mint);box-shadow:0 3px 0 var(--ui-mint-d),0 0 0 3px var(--ui-gr-bg)}
+.xa.hid{border-style:dashed;background:var(--ui-paper)}
+.xa-ic{flex:none;width:40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:13px;background:var(--ui-chip);font-size:22px;line-height:1}
+.xa.ok .xa-ic{background:var(--ui-gr-bg);box-shadow:inset 0 0 0 2px var(--ui-mint)}
+.xa-bd{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.xa-t{display:flex;align-items:center;gap:6px}
+.xa-t b{flex:1;min-width:0;font-size:14px;font-weight:900;line-height:1.3;color:var(--ui-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xa-rw{flex:none;font-size:11px;font-weight:900;padding:2px 8px;border-radius:999px;background:var(--ui-tag);color:var(--ui-orange-t)}
+.xa-ck{flex:none;width:20px;height:20px;border-radius:50%;background:var(--ui-mint);color:#fff;font:900 12px/20px var(--ui-font);font-style:normal;text-align:center;box-shadow:0 2px 0 var(--ui-mint-d)}
+.xa-bd small{font-size:11.5px;font-weight:700;line-height:1.45;color:var(--ui-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xa-pg{display:flex;align-items:center;gap:7px;font-size:10.5px;font-weight:900;color:var(--ui-dim);font-variant-numeric:tabular-nums}
+.xa-pg i{flex:1;height:7px;border-radius:999px;background:var(--ui-track);overflow:hidden}
+.xa-pg i b{display:block;height:100%;border-radius:999px;background:linear-gradient(180deg,var(--ui-orange2),var(--ui-orange));min-width:3px}
+.xa.ok .xa-pg i b{background:linear-gradient(180deg,var(--ui-mint2),var(--ui-mint))}
+.xa.hid .xa-pg{opacity:.55}
