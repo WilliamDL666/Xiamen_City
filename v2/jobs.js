@@ -6,7 +6,7 @@
 //   上班 / HUD / 结算用 window.xmUI.workIn / workHud / workResult，没加载时用这里的简易兜底。
 // 员工位：地编搭好店以后 ctx.work.setStation(id, {x, z, y, yaw}) 对位置；现在是中山路骑楼廊下的占位点。
 // 事件：job_shift {id, served, stars, total}（每日委托、成就）、job_unit 岗位 id（每做一单发一次，成就「奶茶 100 杯」这种）、job_level 'id:lv'。存档 xm.jobs
-import {makeToy} from './toy.js?v=586';
+import {makeToy} from './toy.js?v=589';
 
 // 数值（每现实分钟 ¥8~14）：一班约 2.5 分钟；底薪 + 每单提成 + 小费。等级每升一级底薪和提成 +12%
 const JOBS = [
@@ -15,7 +15,7 @@ const JOBS = [
     st0: {x: -1613.33, z: -1480.92, yaw: -3.03}},
   {id: 'waiter', title: '服务员', shop: '月华沙茶面', where: '中山路', hours: [420, 1290], base: 15, per: 4, unit: '桌', st: 14, mode: 'B',
     ad: '领座、点单、上菜、收桌，眼观六路', boss: {n: '月华姨', k: 'job_waiter'}, ranks: ['见习服务员', '跑堂', '熟手服务员', '店堂能手', '金牌服务员'],
-    st0: {x: -1636.4, z: -1499.6, yaw: .112}},
+    st0: {x: -1634.16, z: -1500.12, yaw: .112}},   // 出菜窗口（员工位），在后厨员工位旁边 3.5 米
   {id: 'courier', title: '快递员', shop: '鹭岛快递驿站', where: '镇海路', hours: [480, 1200], base: 0, per: 4, unit: '件', st: 16, mode: 'B',
     ad: '一趟七八件，路线自己排，老小区要爬楼', boss: {n: '老郑', k: 'job_courier'}, ranks: ['见习快递员', '跑腿小哥', '熟手快递员', '片区能手', '鹭岛快递王'],
     st0: {x: -1003, z: -1640, yaw: 0}},
@@ -91,6 +91,7 @@ export async function makeJobs(ctx) {
     const boss = txt(j, 'boss') || j.boss, line = (ctx.content && ctx.content.jobs && ctx.content.jobs[j.id] && ctx.content.jobs[j.id].hello) || `来啦！今天也拜托你了。`;
     if (window.xmUI && xmUI.workIn) xmUI.workIn({job: jobRow(j.id), line}); else toast(`${boss.n}：${line}`, `${txt(j, 'shop')} · ${txt(j, 'title')} · 上班啦`);
     cur = {j, t0: performance.now()}; emit('work');
+    if (j.mode === 'C' && window.xmUI && xmUI.hold) xmUI.hold('job');   // UI设计 12-03：C 模式期间弹窗排队、教学卡藏起来
     runner(j, lvOf(j.id), r => clockOut(j, r));
   }
   const jobRow = id => jobs().find(o => o.id === id);
@@ -109,6 +110,7 @@ export async function makeJobs(ctx) {
     const pay = () => {ctx.wallet && ctx.wallet.add(total, `打工 · ${txt(j, 'shop')}${txt(j, 'title')}`);};
     const res = {job: jobRow(j.id), base, per: {n: served, amt: per, unit: j.unit}, tips, bonus: bonus || undefined, total, stars, line: `${boss.n}：${line}`, lvUp};
     pay();   // 钱下班就到账，不等结算弹窗关掉（弹窗只负责显示）
+    if (window.xmUI && xmUI.release) xmUI.release('job');   // 先放开弹窗队列再出结算（UI设计 建议的顺序）
     if (window.xmUI && xmUI.workResult) xmUI.workResult(Object.assign(res, {onClose: () => {}})); else fallbackResult(j, res);
   }
   function fallbackResult(j, r) {
@@ -124,10 +126,18 @@ export async function makeJobs(ctx) {
     const P = ctx.__P, back = {x: P.x, z: P.z, y: P.y, yaw: P.yaw, pitch: P.pitch};
     // 镜头：站在员工位往外看，略低头看柜台和排队的人；每帧按住，不让走开
     const hold = {x: at.x, z: at.z, y: y0, yaw: at.yaw, pitch: -.12};
+    // 地编给了固定镜头（月华沙茶面后厨 cookCam：pos 眼睛位置、look 看向哪）：照它摆（步行镜头眼睛高 1.62 米）
+    const cam = j.id === 'cook' && ctx.workShops && ctx.workShops.yuehua && ctx.workShops.yuehua.cookCam;
+    if (cam) {const p = cam.pos, l = cam.look, dx = l.x - p.x, dz = l.z - p.z; hold.x = p.x; hold.z = p.z; hold.y = p.y - 1.62; hold.yaw = Math.atan2(dx, dz); hold.pitch = Math.atan2(l.y - p.y, Math.hypot(dx, dz));}
     const onWalk = Pp => {if (!cur || cur.j !== j) return; Pp.x = hold.x; Pp.z = hold.z; Pp.y = hold.y; Pp.yaw = hold.yaw; Pp.pitch = hold.pitch;};
     (ctx.onWalk = ctx.onWalk || []).push(onWalk);
     // 3D 客人：从门外（员工位前 9 米）走到排队位（前 1.6 米，左右错开），拿到东西开心地蹦一下走掉；等太久红着脸走掉
-    const people = new Map(), slotPos = k => [at.x + fx * 1.7 + sx * (k - 1) * 1.1, at.z + fz * 1.7 + sz * (k - 1) * 1.1], doorPos = [at.x + fx * 9 + sx * 2, at.z + fz * 9 + sz * 2];
+    let slotPos = k => [at.x + fx * 1.7 + sx * (k - 1) * 1.1, at.z + fz * 1.7 + sz * (k - 1) * 1.1], doorPos = [at.x + fx * 9 + sx * 2, at.z + fz * 9 + sz * 2];
+    const SH = j.id === 'cook' && ctx.workShops && ctx.workShops.yuehua;
+    if (SH && SH.counter && SH.door) {   // 月华沙茶面：客人从店门外走进来，在配料柜前（点单处）一字排开；counter.yaw 是客人面朝柜子的方向
+      const cy = SH.counter.yaw, ox = -Math.sin(cy), oz = -Math.cos(cy), px = Math.cos(cy), pz = -Math.sin(cy);
+      slotPos = k => [SH.counter.x + px * (k - 1) * .9 + ox * .2, SH.counter.z + pz * (k - 1) * .9 + oz * .2]; doorPos = [SH.door.x + ox * 7, SH.door.z + oz * 7];}
+    const people = new Map();
     let slotUse = [null, null, null];
     function onCustomer(ev) {
       if (!ev) return;
@@ -139,7 +149,7 @@ export async function makeJobs(ctx) {
     const walkTo = (p, tx, tz, dt, sp = 1.6) => {const a = p.av.position, dx = tx - a.x, dz = tz - a.z, d = Math.hypot(dx, dz); if (d < .05) return true; const s = Math.min(d, sp * dt); a.x += dx / d * s; a.z += dz / d * s; a.y = ctx.ground(a.x, a.z); p.av.rotation.y = Math.atan2(dx, dz);
       const L = p.av.userData.legs; if (L) {const w = Math.sin(performance.now() / 90) * .5; L[0].rotation.x = w; L[1].rotation.x = -w;} return false;};
     cur.tick = dt => {for (const [id, p] of people) {p.t += dt;
-      if (p.st === 'in') {const [tx, tz] = slotPos(p.k); if (walkTo(p, tx, tz, dt)) {p.av.rotation.y = at.yaw + PI; const L = p.av.userData.legs; if (L) L[0].rotation.x = L[1].rotation.x = 0;}}
+      if (p.st === 'in') {const [tx, tz] = slotPos(p.k); if (walkTo(p, tx, tz, dt)) {p.av.rotation.y = SH && SH.counter ? SH.counter.yaw : at.yaw + PI; const L = p.av.userData.legs; if (L) L[0].rotation.x = L[1].rotation.x = 0;}}
       else {const leave = [doorPos[0] + (p.st === 'angry' ? -sx * 3 : sx * 3), doorPos[1] + (p.st === 'angry' ? -sz * 3 : sz * 3)];
         if (p.st === 'happy' && p.t < .5) {p.av.position.y = ctx.ground(p.av.position.x, p.av.position.z) + Math.sin(p.t / .5 * PI) * .35; continue;}
         if (walkTo(p, leave[0], leave[1], dt, p.st === 'angry' ? 2.4 : 1.5) || p.t > 12) {scene.remove(p.av); people.delete(id);}}}};
@@ -179,6 +189,7 @@ export async function makeJobs(ctx) {
   const api = ctx.work = {jobs, go, cur: () => cur ? cur.j.id : null, state: () => JSON.parse(JSON.stringify(S)), JOBS, B,
     setStation(id, pos) {const j = byId(id); if (!j || !pos) return false; S.pos = S.pos || {}; S.pos[id] = {x: pos.x, z: pos.z, y: pos.y, yaw: pos.yaw || 0}; save(); placeMark(j); emit('work'); return true;},
     resetStation(id) {if (S.pos) delete S.pos[id]; save(); const j = byId(id); if (j) placeMark(j);}};
+  import('./jobs_b.js?v=589').then(m => m.makeJobsB(ctx)).catch(e => console.error('打工 B 模式', e));   // 服务员、送快递（在场景里玩）
   console.log('打工：' + JOBS.map(j => txt(j, 'shop') + txt(j, 'title')).join('、'));
   emit('work');
   return api;

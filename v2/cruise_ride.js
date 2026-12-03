@@ -221,7 +221,7 @@ export async function makeCruiseRide(ctx) {
       import('./shuffle.js').then(m => {if (!m.openShuffle) throw 0; if (!W() || !W().spend(10, '鼓浪屿号 · 沙狐球')) {no({msg: '钱不够：一局 ¥10'}); return;}
         // 再来一局也收 ¥10，钱不够就不开新局（shuffle.js 的 onAgain 钩子）
         // C 模式（玩法设计 12-03）：站到发球线、镜头顺着球道看，面板不盖黑遮罩、球道靠右；面板关掉（离开 / Esc）就放人
-        {const a = D.ia.ia_shuffle; R.seat = {X: a[0], Y: a[1], Z: a[2], k: 'ia_shuffle', kind: 'game'}; const w = iaW('ia_shuffle'), P = P_(); P.yaw = w[3]; P.pitch = -.25;}
+        {const a = D.ia.ia_shuffle; R.seat = {X: a[0], Y: a[1], Z: a[2], k: 'ia_shuffle', kind: 'game'}; if (window.xmUI && xmUI.hold) xmUI.hold('shuffle'); const w = iaW('ia_shuffle'), P = P_(); P.yaw = w[3]; P.pitch = -.25;}
         shuffleOpen = m.openShuffle({scene: true, toast, onAgain: () => {if (W() && W().spend(10, '鼓浪屿号 · 沙狐球')) return true; beep(220); toast('钱不够', `再来一局要 ¥10，手里只有 ¥${W() ? W().money : 0}`); return false;}, onEnd: r => {shuffleOpen = null; if (r && !r.quit) {toast(r.win ? '沙狐球赢了！' : '沙狐球输了', `你 ${r.me} : ${r.ai} 电脑`); ctx.emit && ctx.emit('cruise', 'shuffle');}}}) || {};})
         .catch(() => toast('沙狐球台在保养', '球盘还没摆出来（小游戏在做）· 过两天再来'));}},
   ].filter(o => D.ia[o.k]);
@@ -253,7 +253,7 @@ export async function makeCruiseRide(ctx) {
     if (subT > 0) {subT -= dt; if (subT <= 0) sub.style.display = 'none';}
     if (cardT > 0) {cardT -= dt; if (cardT <= 0) card.style.display = 'none';}
     if (R.scope) {R.scope.t -= dt; R.scope.cam.fov = 14; R.scope.cam.updateProjectionMatrix(); if (R.scope.t <= 0) {endScope(); getUp();}}
-    if (R.seat && R.seat.kind === 'game' && !document.querySelector('[id^="shfl"]')) {R.seat = null; shuffleOpen = null;}   // 沙狐球面板关了：放人
+    if (R.seat && R.seat.kind === 'game' && !document.querySelector('[id^="shfl"]')) {R.seat = null; shuffleOpen = null; if (window.xmUI && xmUI.release) xmUI.release('shuffle');}   // 沙狐球面板关了：放人
     if (R.seat && R.seat.kind !== 'scope' && R.seat.kind !== 'game' && ctx.game && ctx.game.rest) ctx.game.rest(dt, 1.5);
     // 顶部航次条
     const here = onShip(P);
