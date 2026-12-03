@@ -32,8 +32,12 @@ CUR = [None]
 import bmesh
 
 
+import lux as LX
+STEER_KIND = ['s']    # 当前在建哪台（方向盘的饰条按车型）
+
+
 def _steer_thin(M_wheel, M_hub, R=.178):
-    """方向盘（奔驰）：照真车外径约 38 厘米、轮辋粗 2.4 厘米（通用的 3.6 厘米显得笨重），三辐 + 气囊盖"""
+    """方向盘（奔驰）：外径约 38 厘米、轮辋粗 2.4 厘米；三辐，辐条上银色饰条，左右辐上一块钢琴黑触控键，中间气囊盖 + 三叉星（照 W223 / W463A 实拍）"""
     TAU = math.tau; bm = lib.bm_of(M_wheel); seg, ss = 32, 8; r = .012; rings = []
     for k in range(seg):
         a = TAU * k / seg; c = V((math.cos(a) * R, math.sin(a) * R, 0)); nrm = V((math.cos(a), math.sin(a), 0))
@@ -41,8 +45,15 @@ def _steer_thin(M_wheel, M_hub, R=.178):
     for k in range(seg):
         A, B_ = rings[k], rings[(k + 1) % seg]
         for j in range(ss): bm.faces.new((A[j], B_[j], B_[(j + 1) % ss], A[(j + 1) % ss]))
-    for a in (0, math.pi, -math.pi / 2): bar((0, 0, .008), (math.cos(a) * R, math.sin(a) * R, 0), .03, .01, M_wheel, up=(0, 0, 1))
-    cyl(0, 0, -.01, .055, .045, M_hub, 18)
+    chrome = mat('i_chrome', '#dfe3e6', .2, .9); piano = mat('i_piano', '#0b0c0e', .12, .2)
+    for a in (0, math.pi, -math.pi / 2):
+        bar((0, 0, .008), (math.cos(a) * R, math.sin(a) * R, 0), .034, .012, M_wheel, up=(0, 0, 1))
+        bar((math.cos(a) * .06, math.sin(a) * .06, .016), (math.cos(a) * (R - .02), math.sin(a) * (R - .02), .016), .008, .004, chrome, up=(0, 0, 1))   # 辐条银色饰条
+    for sx in (1, -1): box(sx * .1, 0, .014, .045, .032, .008, piano)          # 左右辐上的触控键
+    cyl(0, 0, -.01, .058, .046, M_hub, 20)                                     # 气囊盖
+    cyl(0, 0, .036, .034, .004, chrome, 20); star((0, 0, .042), .026, piano, 'Z', .004)   # 中间银圈 + 星标
+
+
 C.steer_geo = _steer_thin
 
 
@@ -59,34 +70,112 @@ def star(c, r, m, axis='Y', th=.012):
         bar(V(c), q, th * 1.6, th, m, up=(0, 1, 0) if axis == 'Y' else (0, 0, 1))
 
 
-def screens(q, M, io, info, wide=True, center=True, amb='#7fb8ff'):
-    """奔驰内饰：驾驶员面前一块悬浮的大仪表屏（黑框 + 发光屏），中控竖屏 / 横屏，仪表台一条氛围灯"""
-    lat, sy, sz = info['steer']; dx = io['dash_x']; Y = q.Y
-    dz = io.get('dash_z', q.zt(q.cab['ws']) + .02)
-    blk = mat('i_bezel', '#121315', .3)
-    scr = mat('i_screen_benz', '#2f5878', .25, 0, 1.0, lit=True)     # 深蓝灰的屏（游戏里 lit 材质按名字带 screen 给 0.9 发光，颜色压暗免得一片亮青）
+def turbine(c, r, chrome, dark):
+    """G 级圆形涡轮出风口：凸出台面的镀铬外圈 + 黑色内腔 + 6 片叶片 + 中心轴（朝 +Y，驾驶员那边）"""
+    x, y, z = c
+    cyl(x, y - .005, z, r, .03, chrome, 14, axis='Y'); cyl(x, y + .005, z, r * .8, .026, dark, 14, axis='Y')
+    for k in range(6):
+        a = math.tau * k / 6 + .3
+        bar(V((x, y + .028, z)), V((x + math.cos(a) * r * .74, y + .028, z + math.sin(a) * r * .74)), .009, .003, mat('i_ventblade', '#4d5157', .45, .5), up=(0, 1, 0))
+    cyl(x, y + .012, z, r * .22, .022, chrome, 10, axis='Y')
+
+
+def lux_interior(q, M, io, info, kind):
+    """奔驰豪华内饰（总策划 12-03：「奔驰车内饰要豪华一些」，照 W223 S 级 / W463A G 级内饰实拍）"""
+    lat, sy, sz = info['steer']; dx = io['dash_x']; Y = q.Y; S_ = kind == 's'
+    dz0 = io.get('dash_z', q.zt(q.cab['ws']) + .02); fl = io.get('floor', .3); hip = io['hip']; sx = io['seat_x']
     g = lib.BMS.get('i_gauge')
-    if g: g[1].clear()            # 去掉通用内饰那块亮青色仪表（换成下面奔驰的屏）
-    # 总策划 12-03：方向盘太大太高（几乎占满车内视角屏幕中间）。照真车坐姿：方向盘中心在眼睛前 0.58 米、下 0.38 米，
-    #   从驾驶座看只露在视野下方三分之一，上沿大概在仪表屏中间。同时去掉通用内饰驾驶员面前那个高高的仪表罩方盒（顶比仪表台高 12 厘米，挡视线）
-    ex, ey, ez = info['eye']; info['steer'] = (lat, max(ey - .58, Y(dx + .44)), ez - io.get('steer_dz', .4))   # 方向盘不进仪表台（台子后沿 dash_x + 0.34）
+    if g: g[1].clear()            # 去掉通用内饰那块亮青色仪表
+    ex, ey, ez = info['eye']; info['steer'] = (lat, max(ey - .58, Y(dx + .44)), ez - io.get('steer_dz', .4))   # 方向盘照真车坐姿（见 12-03 比例那一轮）
     dm = lib.BMS.get('i_dash')
-    if dm:
-        y0 = Y(dx + .2); kill = [f for f in dm[1].faces if all(abs(v.co.x - lat) < .19 and abs(v.co.y - y0) < .07 and dz + .015 < v.co.z < dz + .125 for v in f.verts)]
+    if dm:                        # 去掉通用的仪表罩方盒
+        y0 = Y(dx + .2); kill = [f for f in dm[1].faces if all(abs(v.co.x - lat) < .19 and abs(v.co.y - y0) < .07 and dz0 + .015 < v.co.z < dz0 + .125 for v in f.verts)]
         if kill: bmesh.ops.delete(dm[1], geom=kill, context='FACES')
-    dz += io.get('scr_dz', 0)     # S 级：仪表屏、中控屏往下放 7 厘米，屏顶低于眼睛约 0.16 米、方向盘上沿在屏中间
-    if wide:     # 一整块横贯驾驶员面前到中控的双联屏（G 级）
-        box(lat * .45, Y(dx + .3), dz - .02, .8, .03, .14, blk); box(lat * .45, Y(dx + .316), dz - .01, .76, .006, .11, scr)
-    else:        # S 级：仪表悬浮屏 + 中控竖屏
-        box(lat, Y(dx + .3), dz + .0, .36, .03, .12, blk); box(lat, Y(dx + .316), dz + .01, .33, .006, .095, scr)
-    if center:
-        box(0, Y(dx + .3), dz - .42, .24, .04, .34, blk); box(0, Y(dx + .322), dz - .41, .21, .006, .31, scr)
-    am = mat('i_ambient', amb, .3, 0, 1.4, lit=True)
-    dw = q.surf_y(dx + .15, dz - .1) * 2 - .2
-    box(0, Y(dx + .36), dz - .16, dw, .012, .012, am)                                                     # 仪表台氛围灯
+    mm_ = lib.BMS.get('i_metal')
+    if mm_:                       # 去掉通用内饰的球头挡把（S 级是方向盘后的怀挡，G 级换成中控台上的旋钮）
+        yg = Y(dx + .55); kill = [f for f in mm_[1].faces if all(abs(v.co.x) < .06 and abs(v.co.y - yg) < .08 for v in f.verts)]
+        if kill: bmesh.ops.delete(mm_[1], geom=kill, context='FACES')
+    piano = mat('i_piano', '#0b0c0e', .12, .2); chrome = mat('i_chrome', '#dfe3e6', .2, .9); dark = mat('i_ventdark', '#151618', .7)
+    leather = mat('i_leather', '#c9b18e' if S_ else '#2a2c2f', .55)
+    amb = mat('c_ambient', '#ffb070' if S_ else '#8fc8ff', .3, 0, 1.4, lit=True)        # 氛围灯：不带 i_，车内补光不动它，夜里自己亮
+    wood = LX.tex_mat('i_wood', 'benz_wood.png', .35, uvm='tile', uvs=.3) if S_ else None
+    trimband = wood or piano                                                            # S 级木纹，G 级钢琴黑
+    # ---- 座椅：真皮菱格绗缝（贴图），换掉通用的纯色座椅材质 ----
+    qm = LX.tex_mat('i_seat_quilt', 'benz_quilt_beige.png' if S_ else 'benz_quilt_black.png', .6, uvm='tile', uvs=.16)
+    for k in ('i_seat', 'i_seat2'):
+        if k in lib.BMS: lib.BMS[k] = (qm, lib.BMS[k][1])
+    # ---- 地毯 + 脚垫（不同颜色、带包边）----
+    carpet = mat('i_carpet', '#4a3a2e' if S_ else '#202123', .95)
+    if 'i_floor' in lib.BMS: lib.BMS['i_floor'] = (carpet, lib.BMS['i_floor'][1])
+    fm = mat('i_floormat', '#bfa982' if S_ else '#3d4044', .95); fe = mat('i_matedge', '#7a6448' if S_ else '#5a5e63', .8)
+    for sd in (1, -1):
+        for yy, ln in ((dx + .66, .46), (io.get('rear_x', sx + .82) - .42, .4)):
+            box(sd * .4, Y(yy), fl + .02, .44, ln + .02, .008, fe); box(sd * .4, Y(yy), fl + .028, .4, ln, .008, fm)
+    # ---- 仪表台：屏（贴图）+ 钢琴黑边框 ----
+    dw = q.surf_y(dx + .15, dz0 - .1) * 2 - .2
+    dz = dz0 + io.get('scr_dz', 0)
+    if S_:
+        cl = LX.tex_mat('i_screen_cluster', 'benz_cluster.png', .25, lit=True, uvm='fit')
+        nv = LX.tex_mat('i_screen_nav', 'benz_nav_v.png', .25, lit=True, uvm='fit')
+        box(lat, Y(dx + .3), dz - .005, .37, .03, .13, piano); box(lat, Y(dx + .316), dz + .01, .34, .006, .1, cl)       # 悬浮仪表屏
+        box(0, Y(dx + .3), dz - .43, .25, .04, .36, piano); box(0, Y(dx + .322), dz - .415, .22, .006, .32, nv)          # 中控竖屏
+    else:
+        wd = LX.tex_mat('i_screen_wide', 'benz_wide.png', .25, lit=True, uvm='fit')
+        box(lat * .45, Y(dx + .3), dz - .03, .82, .03, .16, piano); box(lat * .45, Y(dx + .316), dz - .01, .78, .006, .12, wd)   # 横贯双联屏
+    # 仪表台横饰板（S 级木纹、G 级钢琴黑）+ 上下两条镀铬细条
+    yb = Y(dx + .345); zb = dz0 - (.2 if S_ else .27)        # G 级饰板低一点，让开屏下面两个圆出风口
+    box(0, yb, zb, dw, .012, .085, trimband); box(0, yb + .004, zb + .085, dw, .01, .008, chrome); box(0, yb + .004, zb - .008, dw, .01, .008, chrome)
+    box(0, Y(dx + .36), zb + (.1 if S_ else -.025), dw, .012, .012, amb)                                     # 饰板上沿（G 级下沿）一条氛围灯
+    # ---- 出风口 ----
+    if S_:      # 中间一组四格（镀铬框 + 竖隔条）+ 两端横条镀铬出风口
+        box(0, Y(dx + .335), dz0 - .08, .3, .02, .055, chrome); box(0, Y(dx + .34), dz0 - .075, .28, .02, .045, dark)
+        for k in range(1, 4): box(-.14 + k * .07, Y(dx + .345), dz0 - .075, .008, .012, .045, chrome)
+        for sd in (1, -1):
+            xv = sd * (dw / 2 - .08); box(xv, Y(dx + .335), dz0 - .085, .12, .02, .07, chrome); box(xv, Y(dx + .34), dz0 - .08, .105, .02, .06, dark)
+            for k in range(4): box(xv, Y(dx + .348), dz0 - .075 + k * .015, .1, .012, .004, chrome)
+    else:       # G 级：屏下中间两个、两端各一个圆形涡轮出风口；副驾前面一根镀铬拉手
+        for x in (-.1, .1): turbine((x, Y(dx + .355), dz0 - .14), .045, chrome, dark)
+        for sd in (1, -1): turbine((sd * (dw / 2 - .07), Y(dx + .345), dz0 - .06), .042, chrome, dark)
+        bar(V((-.3, Y(dx + .37), dz0 - .02)), V((-.62, Y(dx + .37), dz0 - .02)), .025, .03, chrome)
+        for x in (-.3, -.62): bar(V((x, Y(dx + .345), dz0 - .02)), V((x, Y(dx + .37), dz0 - .02)), .02, .02, chrome)
+    # ---- 中控台：前段饰板 + 换挡区（钢琴黑面板、镀铬旋钮、触控板）+ 后段真皮扶手 ----
+    zc = hip + .1; y0c, y1c = dx + .5, sx + .32
+    box(0, Y((y0c + y1c) / 2), fl, .3, y1c - y0c, zc - fl, leather)
+    box(0, Y(y0c + .2), zc, .26, .36, .012, trimband); box(0, Y(y0c + .2), zc + .012, .27, .37, .004, chrome)
+    box(0, Y(y0c + .48), zc, .24, .2, .016, piano); cyl(-.05, Y(y0c + .48), zc + .016, .028, .02, chrome, 16); box(.05, Y(y0c + .48), zc + .016, .07, .09, .004, dark)
+    if not S_:
+        for k in range(3): box(-.06 + k * .06, Y(y0c + .06), zc + .012, .03, .05, .014, chrome)            # G 级三个差速锁按键
+    box(0, Y(y1c - .17), zc, .24, .34, .07, leather); box(0, Y(y1c - .17), zc + .07, .245, .345, .006, chrome)   # 扶手
+    for sd in (1, -1): box(sd * .152, Y((y0c + y1c) / 2), zc - .06, .006, (y1c - y0c) * .9, .01, amb)           # 中控台两侧氛围灯
+    # ---- 门板：横饰板 + 镀铬细条 + 氛围灯（细长，doors.py 切门时跟门走）----
     for sd in (1, -1):
         for xa, xb in io.get('doors', []):
-            box(sd * (q.surf_y((xa + xb) / 2, io['hip'] + .4) - .1), Y((xa + xb) / 2), io['hip'] + .42, .012, (xb - xa) * .7, .012, am)   # 门板氛围灯（跟门板一起切进门里）
+            xm = (xa + xb) / 2; ztop = min(q.zt(xa), q.zt(xm), q.zt(xb)) - .03
+            w = min(q.surf_y(x_, z_) for x_ in (xa + .05, xm, xb - .05) for z_ in (fl + .1, hip + .25, ztop)) - .05
+            L_ = (xb - xa) * .78
+            box(sd * (w - .025), Y(xm), hip + .3, .012, L_, .075, trimband); box(sd * (w - .028), Y(xm), hip + .375, .012, L_, .007, chrome)
+            box(sd * (w - .03), Y(xm), hip + .42, .012, L_ * .9, .01, amb)
+    # ---- 车顶：阅读灯 + 顶置控制盒 + 天窗边框（深色玻璃）----
+    rf = q.cab['rf']; zr = q.roof_z(rf + .25)
+    box(0, Y(rf + .22), zr - .085, .3, .16, .04, piano if not S_ else mat('i_overhead', '#cfc6b6', .6))
+    rl = mat('c_readlamp', '#fff3d6', .3, 0, 1.0, lit=True)
+    for sd in (1, -1): box(sd * .1, Y(rf + .22), zr - .09, .07, .05, .006, rl)
+    xa, xb = rf + .45, q.cab['rr'] - .35; zf = q.roof_z((xa + xb) / 2) - .06; hw_ = .42
+    if xb - xa > .4:
+        fr = mat('i_roofframe', '#8f8a80' if S_ else '#3a3b3e', .6); sg = mat('i_sunroof', '#1d2a33', .2, .3)
+        box(0, Y((xa + xb) / 2), zf + .005, hw_ * 2 - .06, xb - xa - .06, .006, sg)
+        for yy in (xa, xb): box(0, Y(yy), zf, hw_ * 2, .05, .02, fr)
+        for sd in (1, -1): box(sd * hw_, Y((xa + xb) / 2), zf, .05, xb - xa, .02, fr)
+
+
+def _export_uv(key):
+    """导出前算 UV，导出时带 UV（贴图）"""
+    LX.apply_uvs()
+    os.makedirs(C.OUT, exist_ok=True); fp = os.path.join(C.OUT, key + '.glb')
+    bpy.ops.export_scene.gltf(filepath=fp, export_format='GLB', export_apply=True, export_extras=True, export_yup=True, export_texcoords=True, export_normals=True,
+                              use_selection=False, export_cameras=False, export_lights=False)
+    return fp
+C.export = _export_uv
 
 
 # ------------------------------------------------------------------ 奔驰 S 级（W223）：曜岩黑、镀铬框横条格栅 + 立标、细长大灯、横向三角尾灯、隐藏式门把手
@@ -100,7 +189,7 @@ def benz_s():
     P['grille_rows'] = (4, 5)
     S = B.make(P)
     COL = dict(body='#16181b', body2='#16181b', roof='#16181b', frame='#121315', rim='#c3c8cc', trim='#d8dcdf', grille_bar='#c9ced2', grille='#1a1c1f', dish=.05,
-               seat='#d6c4a6', seat2='#d6c4a6', dash='#2a2b2e', itrim='#5a3e2b', ihead='#d6c4a6', headliner='#d9d3c7')
+               seat='#d6c4a6', seat2='#d6c4a6', dash='#2a2b2e', itrim='#5a3e2b', ihead='#d6c4a6', headliner='#e3dccf')
     def det(S_, q, M, *a):
         X = S.X; Y = q.Y
         SL.common_details(S, q, M, seams=[X['cowl'] + .06, (X['b0'] + X['b1']) / 2, X['c_glass'] - .02], handles=[X['b0'] - .34, X['c_glass'] - .36], handle_mat=M['trim'],
@@ -132,7 +221,7 @@ def benz_s():
         SL.front_band(q, (-.6, .6), .5, .02, M['trim'], front=False, out=.01)
     io = G4.io_of(P, seat_dx=-.28); io['steer_tilt'] = 62
     io.update(dash_z=.93, steer_dz=.40, scr_dz=-.07)   # 总策划 12-03：座椅往后 10 厘米（眼睛离方向盘 0.58 米），仪表台压低 5 厘米
-    def inner(q, M, io_, info): screens(q, M, io_, info, wide=False, center=True, amb='#ffb070')
+    def inner(q, M, io_, info): lux_interior(q, M, io_, info, 's')
     doors = dict(doors=__import__('doors').sedan4(P['cowl'], P['b0'], P['b1'], P['c_glass'] - .02, P['zk'], P['zbelt'], P['zrail'], P['a_top']),
                  roof=(P['a_top'] + .05, P['roof_end'] - .1, P['zroof'], .68), headliner=COL['headliner'])
     return S, COL, det, io, dict(spokes=10, style='multi', rim=.72), inner, doors
@@ -151,7 +240,7 @@ def benz_g():
              lower_grille=False, fog_vent=False, arch_gap=.07, hood_ridge=0, roof_crown=.008)
     S = B.make(P)
     COL = dict(body='#5b5f63', body2='#5b5f63', roof='#5b5f63', frame='#1d1f21', rim='#25272a', trim='#c9ced2', grille='#1c1e20', grille_bar='#2a2c2f', dish=.07,
-               seat='#26282b', seat2='#26282b', dash='#202224', itrim='#2e3033', ihead='#26282b', headliner='#3a3c3f')
+               seat='#26282b', seat2='#26282b', dash='#202224', itrim='#2e3033', ihead='#26282b', headliner='#2b2c2f')
     def det(S_, q, M, *a):
         X = S.X; Y = q.Y
         SL.common_details(S, q, M, seams=[X['cowl'] + .06, (X['b0'] + X['b1']) / 2, X['c0'] + .03], handles=[X['b0'] - .32, X['c0'] - .3], handle_mat=M['trim'],
@@ -183,7 +272,7 @@ def benz_g():
         box(0, q.end_y(.6, False, 0) + .05, .46, 1.84, .12, .2, M['black'])
     io = G4.io_of(P, seat_dx=-.2, hip=.86); io['floor'] = .62; io['steer_tilt'] = 60
     io.update(steer_dz=.42)        # 总策划 12-03：座椅往后 18 厘米，方向盘离眼睛 0.58 米、往下 0.42 米
-    def inner(q, M, io_, info): screens(q, M, io_, info, wide=True, center=False, amb='#8fc8ff')
+    def inner(q, M, io_, info): lux_interior(q, M, io_, info, 'g')
     doors = dict(doors=__import__('doors').sedan4(P['cowl'], P['b0'], P['b1'], P['c0'] + .03, P['zk'], P['zbelt'], P['zrail'], P['a_top']),
                  roof=(P['a_top'] + .05, P['roof_end'] - .12, P['zroof'], .78), headliner=COL['headliner'])
     return S, COL, det, io, dict(spokes=6, style='y', rim=.62), inner, doors

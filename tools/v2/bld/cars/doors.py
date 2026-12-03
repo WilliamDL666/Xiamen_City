@@ -12,6 +12,7 @@ import bpy, bmesh, math, os, sys, json
 from mathutils import Vector, Matrix
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.path.insert(0, os.path.dirname(HERE))
 import lib
+import lux as LX
 
 ROOT = lib.ROOT; OUT = os.path.join(ROOT, 'assets', 'cars'); IMG = os.path.join(ROOT, 'docs', 'img', 'cars', 'doors')
 SKIP_MAT = ('liner', 'under', 'wheelin')
@@ -205,7 +206,8 @@ def fix_only(key):
     if cd is None and eye: cd = bpy.data.objects.new('cam_driver', None); bpy.context.scene.collection.objects.link(cd); cd.location = eye.matrix_world.translation.copy()
     if cd: cd.location = eye.matrix_world.translation.copy() if eye else cd.location; fix_cam(cd)
     dst = fp if TEST is None else os.path.join(TEST, key + '.glb')
-    bpy.ops.export_scene.gltf(filepath=dst, export_format='GLB', export_apply=True, export_extras=True, export_yup=True, export_texcoords=False, export_normals=True,
+    LX.apply_uvs()
+    bpy.ops.export_scene.gltf(filepath=dst, export_format='GLB', export_apply=True, export_extras=True, export_yup=True, export_texcoords=True, export_normals=True,
                               use_selection=False, export_cameras=False, export_lights=False)
     print('FIXED', key, flush=True)
 
@@ -294,12 +296,12 @@ def process(key, render=True):
     # ---- 2) 车里：门内饰板（i_trim 整块）、扶手（i_dash 里顺着车长的细长块）跟门走 ----
     for ob in imeshes:
         mname = ob.material_slots[0].material.name if ob.material_slots else ''
-        if mname not in ('i_trim', 'i_dash'): continue
+        if mname in ('i_seat', 'i_seat2', 'i_seat_quilt', 'i_floor', 'i_carpet', 'i_belt'): continue
         bm = bmesh.new(); bm.from_mesh(ob.data); bm.transform(ob.matrix_world); taken = set()
         for isl in islands(bm, list(bm.faces)):
             vs = [v.co for f in isl for v in f.verts]; c = sum(vs, Vector()) / len(vs)
             ext = Vector((max(v.x for v in vs) - min(v.x for v in vs), max(v.y for v in vs) - min(v.y for v in vs), max(v.z for v in vs) - min(v.z for v in vs)))
-            if mname == 'i_dash' and not (ext.y > .2 and ext.x < .12): continue
+            if mname != 'i_trim' and not (ext.y > .2 and ext.x < .12): continue      # 门板上顺着车长的细长件（扶手、木纹饰板、镀铬条、氛围灯）跟门走
             if abs(c.x) < W2 - .42 or ext.x > .2: continue
             for d in doors:
                 if d['s'] * c.x > 0 and poly_in(d['poly'], c.y - ymin, max(c.z, d['poly'][0][1] + .01)):
@@ -356,7 +358,8 @@ def process(key, render=True):
         fix_cam(cd)
     # ---- 导出 ----
     dst = fp if TEST is None else os.path.join(TEST, key + '.glb')
-    bpy.ops.export_scene.gltf(filepath=dst, export_format='GLB', export_apply=True, export_extras=True, export_yup=True, export_texcoords=False, export_normals=True,
+    LX.apply_uvs()
+    bpy.ops.export_scene.gltf(filepath=dst, export_format='GLB', export_apply=True, export_extras=True, export_yup=True, export_texcoords=True, export_normals=True,
                               use_selection=False, export_cameras=False, export_lights=False)
     print('DOORS', key, made, flush=True)
     if render: render_open(key, made)
