@@ -12,7 +12,7 @@ from shapely.ops import unary_union
 from shapely.strtree import STRtree
 from shapely import affinity
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-V2 = os.path.join(ROOT, 'v2')
+V2 = os.environ.get('V2DIR') or os.path.join(ROOT, 'v2')   # V2DIR：拿别处的一份数据来量（比如 git 里改前的）
 ST = json.load(open(os.path.join(V2, 'data', 'street.json'), encoding='utf-8'))
 side, car, zeb = [], [], []
 for f in glob.glob(os.path.join(V2, 'data', 'c', '*.json')):
@@ -23,9 +23,10 @@ for f in glob.glob(os.path.join(V2, 'data', 'c', '*.json')):
                 p = Polygon(r[0], r[1:]).buffer(0)
                 if not p.is_empty: arr.append(p)
             except Exception: pass
-    for x, z, a, w in d.get('z', []):
+    for zz in d.get('z', []):
+        x, z, a, w = zz[:4]; hl = (zz[4] if len(zz) > 4 else 4) / 2
         ux, uz, vx, vz = math.sin(a), math.cos(a), math.cos(a), -math.sin(a)
-        zeb.append(Polygon([(x + ux * su + vx * sv, z + uz * su + vz * sv) for su, sv in ((-2, -w / 2), (2, -w / 2), (2, w / 2), (-2, w / 2))]))
+        zeb.append(Polygon([(x + ux * su + vx * sv, z + uz * su + vz * sv) for su, sv in ((-hl, -w / 2), (hl, -w / 2), (hl, w / 2), (-hl, w / 2))]))
 PED = [LineString(q['p']).buffer(q.get('w', 1.4) / 2, cap_style=2) for q in ST['peds'] if len(q['p']) > 1]
 PEDL = [LineString(q['p']) for q in ST['peds'] if len(q['p']) > 1]
 TS, TZ, TL = STRtree(PED), STRtree(zeb), STRtree(PEDL)
@@ -77,3 +78,71 @@ if '--fix' in sys.argv:
     cut['rails'] = badR   # 护栏小段 [第几条, 第几段]：street.js 不画、不挡
     json.dump(cut, open(fp, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     print('写出', fp, '：改了', len(cut), '块')
+
+# ---------- 地面道路标准化（地编 2026-12-03，用户截图 docs/img/用户反馈/1203_斑马线和路面标线乱.webp）----------
+#   g1 杆子在车道上：路灯 / 庭院灯 / 红绿灯杆 / 路牌等街具，落在车行道里（离车行道边 > 0.2 米）
+#   g2 路口里有标线：标线（双黄、白虚、白实边线；停止线不算）上每 1 米取一点，落在一条横过来的车道里（车道中线 1.6 米内、方向夹角 > 25°）——按 20 米格子并成一处
+#   g3 斑马线不垂直：斑马线条纹方向和脚下车道方向差 > 5°；g3b 斑马线一成以上铺出车行道
+import collections
+POLES, ZZ, MK = [], [], []
+for f in glob.glob(os.path.join(V2, 'data', 'c', '*.json')):
+    d = json.load(open(f, encoding='utf-8'))
+    for q in d.get('l', []): POLES.append(('路灯', q[0], q[1]))
+    for q in d.get('fu', []): POLES.append(('街具·' + q[2], q[0], q[1]))
+    for zz in d.get('z', []):
+        ZZ.append(zz)
+        if len(zz) > 4:     # 新格式：有灯才有杆（[5] 有灯，[6][7] 杆的位置）
+            if zz[5] and len(zz) > 7: POLES.append(('红绿灯', zz[6], zz[7]))
+        else:   # 老格式：street.js 按 [x, z, a, w] 自己算灯杆位置
+            x, z, a, w = zz[:4]; ux, uz = math.sin(a), math.cos(a); rx, rz = uz, -ux
+            POLES.append(('红绿灯', x + rx * (w / 2 + 1.1) + ux * 2.5, z + rz * (w / 2 + 1.1) + uz * 2.5))
+    for tp, arr in d.get('mk', {}).items():
+        for l in arr: MK.append((tp, l))
+for q in ST.get('glamps', []): POLES.append(('庭院灯', q[0], q[1]))
+CARU = unary_union(car); CARI = CARU.buffer(-.2)
+from shapely.geometry import Point
+from shapely.prepared import prep
+CIP = prep(CARI)
+g1 = collections.Counter(); g1at = []
+for k, x, z in POLES:
+    if CIP.contains(Point(x, z)): g1[k.split('·')[0]] += 1; g1at.append((k, round(x), round(z)))
+# 车道段
+LS, LD, LR = [], [], []
+for li, l in enumerate(ST['lanes']):
+    p = l['p']
+    for a, b in zip(p, p[1:]):
+        L = math.hypot(b[0] - a[0], b[1] - a[1])
+        if L < .1: continue
+        LS.append(LineString([a, b])); LD.append(((b[0] - a[0]) / L, (b[1] - a[1]) / L)); LR.append(l.get('r', -1 - li))
+LT = STRtree(LS)
+def lanes_near(x, z, r):
+    pt = Point(x, z)
+    return [(LD[i], LS[i].distance(pt), LR[i]) for i in LT.query(pt.buffer(r)) if LS[i].distance(pt) <= r]
+g2 = set(); g2n = 0
+for tp, l in MK:
+    if tp == 's': continue          # 停止线本来就横过车道
+    for a, b in zip(l, l[1:]):
+        L = math.hypot(b[0] - a[0], b[1] - a[1])
+        if L < .05: continue
+        tx, tz = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+        n = max(1, int(L))
+        for k in range(n):
+            x, z = a[0] + (b[0] - a[0]) * (k + .5) / n, a[1] + (b[1] - a[1]) * (k + .5) / n
+            nb = lanes_near(x, z, 4.5); own = {r for (dx, dz), dd, r in nb if abs(dx * tx + dz * tz) > .97}   # 标线自己那条路的车道（急弯处车道偏移线会横过自己的中线，不算）
+            if any(abs(dx * tx + dz * tz) < math.cos(math.radians(25)) and r not in own for (dx, dz), dd, r in nb if dd <= 1.6):
+                g2.add((int(x // 20), int(z // 20))); g2n += 1
+g3, g3b, g3at = 0, 0, []
+for zz in ZZ:
+    x, z, a, w = zz[:4]; ux, uz = math.sin(a), math.cos(a)
+    nb = lanes_near(x, z, 3.5)
+    if nb:
+        (dx, dz), _, _ = min(nb, key=lambda t: t[1])
+        if abs(dx * ux + dz * uz) < math.cos(math.radians(5)): g3 += 1; g3at.append((round(x), round(z)))
+    hl = (zz[4] if len(zz) > 4 else 4) / 2; vx, vz = uz, -ux
+    q = Polygon([(x + ux * su + vx * sv, z + uz * su + vz * sv) for su, sv in ((-hl, -w / 2), (hl, -w / 2), (hl, w / 2), (-hl, w / 2))])
+    if q.intersection(CARU).area < .9 * q.area: g3b += 1
+print(f'g1 杆子在车道上 {sum(g1.values())}：' + '、'.join(f'{k} {v}' for k, v in g1.most_common()))
+print(f'g2 路口里有标线 {len(g2)} 处（{g2n} 米）')
+print(f'g3 斑马线不垂直 {g3} / {len(ZZ)} 道；g3b 斑马线铺出车行道 {g3b}')
+if '--where' in sys.argv:
+    print('g1 前 30：', g1at[:30]); print('g2 前 30：', sorted(g2)[:30]); print('g3 前 30：', g3at[:30])

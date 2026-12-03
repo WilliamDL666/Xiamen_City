@@ -646,12 +646,32 @@ _zczn = 0
 # 没标车道数的单行道：OSM 里分幅路的一幅、辅路，按双向路宽度铺会宽出一倍（湖滨南路一幅主路铺成 16 米、辅路 12 米）→ 按实景常见车道数给宽度
 from shapely.strtree import STRtree
 ONEW = {'trunk': 11.0, 'primary': 10.2, 'secondary': 7.2, 'tertiary': 6.8}
-def _wd0(t, hw, one):
+def _wdOld(t, hw, one):
     wd = CW[hw]; lanes = t.get('lanes')
     try:
         if lanes: return max(wd * .6, float(lanes) * 3.4 + (0 if one else .6))
     except ValueError: pass
     return ONEW.get(hw, wd) if one else wd
+# 地编 2026-12-03 地面道路标准化（总策划：地面路按标准断面加宽）：车行道宽 = 车道数 × 车道宽 + 两边路缘带各 0.5 米
+#   车道宽：快速路 / 主干道 / 次干道 / 匝道 3.5 米，支路 3.25 米，小区路 / 无等级路 3.0 米
+#   车道数：OSM 标了的照标；没标的按等级（双向 / 单向）：快速路 6 / 3，主干道 4 / 3，次干道 4 / 2（老城片区 2 / 2），支路 2 / 2，其余 2 / 1，匝道 1
+#   只加宽不收窄；加宽后路缘 + 人行道不能压楼（下面按楼距限宽）
+LANEW = {'trunk': 3.5, 'primary': 3.5, 'secondary': 3.5, 'tertiary': 3.25, 'unclassified': 3.0, 'residential': 3.0,
+         'trunk_link': 3.5, 'primary_link': 3.5, 'secondary_link': 3.5, 'tertiary_link': 3.5}
+DEFL = {'trunk': (6, 3), 'primary': (4, 3), 'secondary': (4, 2), 'tertiary': (2, 2), 'unclassified': (2, 1), 'residential': (2, 1),
+        'trunk_link': (1, 1), 'primary_link': (1, 1), 'secondary_link': (1, 1), 'tertiary_link': (1, 1)}
+def _lanesN(t, hw, one, ln=None):
+    try:
+        n = int(float(t.get('lanes'))) if t.get('lanes') else 0
+    except ValueError: n = 0
+    if n > 0: return n
+    if hw not in DEFL: return 2 if not one else 1
+    if hw == 'secondary' and not one and ln is not None and OLDP.contains(ln.interpolate(.5, normalized=True)): return 2
+    return DEFL[hw][1 if one else 0]
+def _wd0(t, hw, one, ln=None):
+    old = _wdOld(t, hw, one)
+    if hw not in DEFL: return old
+    return max(old, _lanesN(t, hw, one, ln) * LANEW[hw] + 1.0)
 # 辅路外挪（百度街景 湖滨南路辅路：主路和辅路之间是一条 4~5 米的绿篱 + 大树带）：OSM 里辅路的中心线画得贴着主路，
 # 铺开宽度后两块路面几乎连在一起 → 和主干道平行、空当不到 4 米的那一段往外推，推到留出 4 米
 def _flat(t):
@@ -739,6 +759,35 @@ if _MT is not None:
         if max(math.hypot(*v) for v in sm) > .3:
             _SHIFT[wid] = [(x + dx, z + dz) for (x, z), (dx, dz) in zip(pts, sm)]
 print('辅路外挪', len(_SHIFT) - _n0, '条 / 候选', len(_cand))
+# 楼距限宽：先读一遍楼的占地（GBFP 卫星图轮廓 + OSM 楼），沿路每 8 米量路中线到楼的距离（两头 10 米不量，那是路口），
+#   取近的那一成（10% 分位，个别伸到路上的错轮廓不算）减人行道宽、减 0.3 米 = 一半宽的上限；加宽不超过它（原来就比它宽的照旧）
+import shapefile as _shf
+_EB = []
+_R0 = _shf.Reader(os.path.join(ROOT, 'raw', 'gbfp', '2274_117.5_23.75_118.75_25.0_fujianCN.shp'))
+for _k in range(len(_R0)):
+    _sh = _R0.shape(_k); _b = _sh.bbox
+    if not (_b[0] > W and _b[2] < E and _b[1] > S and _b[3] < N): continue
+    _pp = _sh.points[:(_sh.parts[1] if len(_sh.parts) > 1 else len(_sh.points))]
+    if len(_pp) >= 4:
+        try:
+            _g = Polygon([P(*q) for q in _pp]).buffer(0)
+            if _g.area >= 14: _EB.append(_g)
+        except Exception: pass
+for w in ways:
+    if 'building' in w.get('tags', {}) and len(w.get('geometry', [])) > 3:
+        try: _EB.append(Polygon(wline(w)).buffer(0))
+        except Exception: pass
+_EBT = STRtree(_EB)
+def _bclear(ln, sw):
+    L = ln.length; out = []
+    s_ = 10.0
+    while s_ < L - 10:
+        q = ln.interpolate(s_); near = _EBT.query(q.buffer(30))
+        out.append(min([_EB[k].distance(q) for k in near] or [30]))
+        s_ += 8
+    if not out: return 1e9
+    return float(np.percentile(out, 10)) - sw - .3
+_nwide = [0, 0, 0]
 for w in ways:
     t = w.get('tags', {})
     hw = t.get('highway')
@@ -770,7 +819,12 @@ for w in ways:
     lanes = t.get('lanes')
     one = t.get('oneway') == 'yes'
     if hw in CW:
-        wd = _wd0(t, hw, one)
+        wd = _wd0(t, hw, one, ln); _wo = _wdOld(t, hw, one)
+        if wd > _wo + .05:
+            _sw = (min(SIDE[hw], 2.0) if _oldSmall(ln, hw) else SIDE[hw]) if hw in SIDE else 0
+            _lim = 2 * _bclear(ln, _sw)
+            if _lim < wd: _nwide[2] += 1
+            wd = max(_wo, min(wd, _lim)); _nwide[0 if wd > _wo + .05 else 1] += 1
         if hw in ('residential', 'service', 'unclassified', 'living_street') and ln.intersection(ZCZV).length >= .5 * ln.length:
             foot.append(ln.buffer(2.4, cap_style=1, join_style=2)); _zczn += 1
             continue
@@ -779,18 +833,19 @@ for w in ways:
             continue
         br = t.get('bridge') in ('yes', 'viaduct') or int(t.get('layer', '0') or 0) > 0
         if br:
-            deckraw.append({'nodes': w['nodes'], 'pts': pts, 'w': wd + 1, 'layer': max(1, int(t.get('layer', '1') or 1)), 'kind': 'car', 'lanes': 0, 'via': t.get('bridge') == 'viaduct'})
+            deckraw.append({'nodes': w['nodes'], 'pts': pts, 'w': _wo + 1, 'layer': max(1, int(t.get('layer', '1') or 1)), 'kind': 'car', 'lanes': 0, 'via': t.get('bridge') == 'viaduct'})
             continue
         car.append(ln.buffer(wd / 2, cap_style=1, join_style=2))
         if hw in SIDE:
             side.append(ln.buffer(wd / 2 + (min(SIDE[hw], 2.0) if _oldSmall(ln, hw) else SIDE[hw]), cap_style=1, join_style=2))   # 老城：窄人行道
-        roadlines.append((ln, wd, hw, one, int(float(lanes)) if lanes and lanes.replace('.', '').isdigit() else (2 if not one else 1), t.get('name', '')))
+        roadlines.append((ln, wd, hw, one, _lanesN(t, hw, one, ln) if wd >= _lanesN(t, hw, one, ln) * 3.0 + .5 else max(1, int(wd // 3.25)), t.get('name', '')))   # 车道数按标准断面（加宽受楼距限制没够宽的按实际宽度折算）
     else:
         if t.get('bridge') in ('yes', 'viaduct') and hw != 'pedestrian':
             deckraw.append({'nodes': w['nodes'], 'pts': pts, 'w': FW[hw] + 1.2, 'layer': max(1, int(t.get('layer', '1') or 1)), 'kind': 'foot', 'lanes': 0})
             continue
         foot.append(ln.buffer(FW[hw] / 2, cap_style=1, join_style=2))
 carU = unary_union(car).buffer(0)
+print('地面路按标准断面加宽', _nwide[0], '条；楼太近没加宽', _nwide[1], '条；受楼距限制的', _nwide[2], '条')
 print('曾厝垵村里改成步行巷的路', _zczn)
 # 单独建模的高楼（按 OSM 轮廓/地块）让开车行道：轮廓压到路面的部分裁掉（路边留 1.5 米）
 for _k in ('fortune', 'ccb', 'xib', 'lvfa', 'coast'):
@@ -955,26 +1010,218 @@ print('桥/高架', len(decks), '跨路的', sum(d['over'] for d in decks), '人
 print('车道 km²', round(carU.area / 1e6, 3), '人行道', round(sideU.area / 1e6, 3), '步道', round(footU.area / 1e6, 3))
 carP, sideP = shapely.prepared.prep(carU.buffer(.5)), shapely.prepared.prep(sideU)
 
+# ===== 地编 2026-12-03 地面道路标准化（用户截图 docs/img/用户反馈/1203_斑马线和路面标线乱.webp；总策划：路口合成一块铺装、里面不画车道线，
+#   斑马线垂直于路、白色 0.45 米条 0.6 米缝、和停止线对齐，杆子只立在人行道 / 隔离带上）=====
+# 路口：两条以上的路（不算 service、living_street）在同一处相交 / 搭上，那一处伸出去的「路臂」≥ 3 条。
+# 每条路臂从路口中心往外每 1 米取一道横断面：这道横断面还压着别的路（方向差 > 20°）的车行道，就还在路口里；第一次不压了，路口到这为止（d）。
+#   斑马线：d 往外 1 米起铺，长 zl（主干道 5 米、次干道 / 支路 4 米、小路 3 米），宽 = 这条路的车行道宽，条纹顺着路走、方向取脚下的路向——和路垂直。
+#   停止线：斑马线外 1.5 米，只画进路口那半幅（单行道驶出路口的那臂不画），0.4 米宽白实线。
+#   导向箭头：停止线外 6 米，每条进口车道一个（最左转弯、最右直右、其余直行）。
+#   路口铺装：路口范围 + 斑马线 + 停止线这一段，所有车道线、黄线、边线都断开。
+# 有信号的路口（两条以上不同名的主次干道 / 支路相交）：每臂斑马线 + 停止线 + 箭头 + 红绿灯；
+# 主路上的小路口（只有一条主次干道）：只在小路那几臂画斑马线（主路的线在路口范围里照样断开）。
+from shapely.ops import substring as _substr
+from shapely.prepared import prep as _prep
+from shapely.strtree import STRtree as _STR
+MAJ = ('trunk', 'primary', 'secondary', 'tertiary')
+if os.environ.get('ROADDUMP'):      # 调路口用：路网算完存一份就退出（ROADDUMP=文件路径）
+    import pickle
+    pickle.dump({'roadlines': roadlines, 'carU': carU, 'sideU': sideU, 'marks0': len(marks)}, open(os.environ['ROADDUMP'], 'wb')); raise SystemExit
+def _junctions():
+    _JRI = [i for i, r in enumerate(roadlines) if r[2] not in ('service', 'living_street') and r[1] >= 4]
+    _JRL = [roadlines[i][0] for i in _JRI]
+    _JT = _STR(_JRL)
+    _PF = {i: roadlines[i][0].buffer(roadlines[i][1] / 2, cap_style=2, join_style=2) for i in _JRI}
+    _PFL = {i: _prep(g) for i, g in _PF.items()}
+    def _tan(ln, s):
+        L = ln.length; a = ln.interpolate(max(0, s - 1.5)); b = ln.interpolate(min(L, s + 1.5))
+        dx, dz = b.x - a.x, b.y - a.y; T = math.hypot(dx, dz) or 1
+        return dx / T, dz / T
+    _jp = []
+    for a in _JRI:
+        la = roadlines[a][0]
+        for kk in _JT.query(la.buffer(1.5)):
+            b = _JRI[kk]
+            if b <= a: continue
+            lb = roadlines[b][0]
+            P = []
+            x = la.intersection(lb)
+            P += [g for g in (x.geoms if hasattr(x, 'geoms') else [x]) if isinstance(g, Point)]
+            for e in (Point(la.coords[0]), Point(la.coords[-1])):
+                if e.distance(lb) < 1.5: P.append(e)
+            for e in (Point(lb.coords[0]), Point(lb.coords[-1])):
+                if e.distance(la) < 1.5: P.append(e)
+            for p in P: _jp.append((p.x, p.y, a, b))
+    _cl, _cg = [], {}
+    for x, z, a, b in _jp:
+        kx, kz = int(x // 4), int(z // 4); hit = None
+        for di in (-1, 0, 1):
+            for dj in (-1, 0, 1):
+                for c in _cg.get((kx + di, kz + dj), []):
+                    if math.hypot(c['x'] - x, c['z'] - z) < 3: hit = c; break
+                if hit: break
+            if hit: break
+        if hit is None:
+            hit = {'x': x, 'z': z, 'r': set()}; _cl.append(hit); _cg.setdefault((kx, kz), []).append(hit)
+        hit['r'].update((a, b))
+    JX = []
+    for c in _cl:
+        C = Point(c['x'], c['z']); arms = []
+        for i in c['r']:
+            ln = roadlines[i][0]; L = ln.length; s = ln.project(C)
+            if s > 2: arms.append([i, s, -1])
+            if L - s > 2: arms.append([i, s, 1])
+        corner = False
+        if len(arms) == 2:                                    # 两条路首尾相接：拐角大于 35° 的转角也当路口（转角里不画线，不画斑马线）；顺着走的是同一条路接续
+            (i1, s1, g1), (i2, s2, g2) = arms
+            t1, t2 = _tan(roadlines[i1][0], s1), _tan(roadlines[i2][0], s2)
+            if (g1 * t1[0]) * (g2 * t2[0]) + (g1 * t1[1]) * (g2 * t2[1]) < math.cos(math.radians(145)): continue
+            corner = True
+        elif len(arms) < 3: continue
+        near = [_JRI[k] for k in _JT.query(C.buffer(45))]
+        for arm in arms:
+            i, s0, sg = arm; ln, wd = roadlines[i][0], roadlines[i][1]; L = ln.length
+            a0, a1 = (s0, min(L, s0 + 42)) if sg > 0 else (max(0, s0 - 42), s0)
+            seg42 = _substr(ln, a0, a1)
+            others = [k for k in near if k != i and _PFL[k].intersects(seg42)]
+            d, s = 0.0, 0.0
+            while s <= 40:
+                st = s0 + sg * s
+                if st < 0 or st > L: break
+                p = ln.interpolate(st); tx, tz = _tan(ln, st); h = wd / 2 - .3
+                cs = LineString([(p.x + tz * h, p.y - tx * h), (p.x - tz * h, p.y + tx * h)])
+                hit = False
+                for k in others:
+                    if not _PFL[k].intersects(cs): continue
+                    lk = roadlines[k][0]; ux, uz = _tan(lk, lk.project(p))
+                    if abs(ux * tx + uz * tz) < .94: hit = True; break
+                if not hit: break
+                d = s; s += 1
+            arm.append(d + .5)
+        c['arms'] = arms
+        names = {roadlines[i][5] for i in c['r'] if roadlines[i][2] in MAJ}           # 没名字的主次干道合算一个（单行道分岔不当成两条路相交）
+        c['sig'] = len(names) >= 2 and not corner
+        c['maj'] = len(names) >= 1 and not corner
+        JX.append(c)
+    def _armpoly(i, s0, sg, a, b, extra=.6):
+        ln, wd = roadlines[i][0], roadlines[i][1]; L = ln.length
+        u0, u1 = (s0 + a, s0 + b) if sg > 0 else (s0 - b, s0 - a)
+        u0, u1 = max(0, u0), min(L, u1)
+        if u1 - u0 < .05: return None
+        return _substr(ln, u0, u1).buffer(wd / 2 + extra, cap_style=2, join_style=2)
+    _cores = []
+    for c in JX:
+        ps = [q for q in (_armpoly(i, s0, sg, 0, d) for i, s0, sg, d in c['arms']) if q is not None]
+        c['core'] = unary_union(ps).buffer(.3) if ps else Point(c['x'], c['z']).buffer(3)
+        _cores.append(c['core'])
+    _coreT = _STR(_cores)
+    zebras, stopl, arrows = [], [], []
+    _zT = []
+    # 同一条路上相距 35 米以内、横路同名的两个路口（双幅路相交时的四个口）：中间那段整段算路口，里面不画线
+    _rjs = defaultdict(list)
+    for ci, c in enumerate(JX):
+        for i, s0, sg, d in c['arms']: _rjs[i].append((s0, ci))
+    for ci, c in enumerate(JX):
+        cutp = []
+        for i, s0, sg, d in c['arms']:
+            ln, wd, hw, one, nl, nm = roadlines[i]; L = ln.length
+            cutlen = d
+            ok = c['maj'] and hw in CW and hw not in ('service', 'living_street') and wd >= 5.5 and (c['sig'] or hw not in MAJ)
+            zl = 5.0 if hw in ('trunk', 'primary') else 4.0 if hw in MAJ or hw.endswith('_link') else 3.0
+            rem = (L - s0) if sg > 0 else s0
+            # 斑马线从路口边外 1 米起，往外一米一米挪（最多 12 米），挪到：不压别的路口、不压别的路的车行道（并进来 / 分岔的路也算）、
+            #   脚下这段路是直的（斑马线两头路向差 < 8°）、在车行道上——第一个满足的位置铺；都不满足就不铺
+            found = None
+            for ex in range(0, 13) if ok else []:
+                z0 = d + 1.0 + ex; sz = z0 + zl / 2
+                if rem < sz + zl / 2 + 6: break
+                st = s0 + sg * sz; p = ln.interpolate(st)
+                _pa, _pb = ln.interpolate(max(0, st - zl / 2 - 1)), ln.interpolate(min(L, st + zl / 2 + 1)); tx, tz = _pb.x - _pa.x, _pb.y - _pa.y; _tl = math.hypot(tx, tz) or 1; tx, tz = tx / _tl, tz / _tl   # 斑马线整段长度上的平均路向
+                t1, t2 = _tan(ln, max(0, st - zl / 2)), _tan(ln, min(L, st + zl / 2))
+                if t1[0] * t2[0] + t1[1] * t2[1] < math.cos(math.radians(8)): continue
+                ux, uz = sg * tx, sg * tz
+                vx, vz = uz, -ux
+                rect = Polygon([(p.x + ux * su + vx * sv, p.y + uz * su + vz * sv) for su, sv in ((-zl / 2, -wd / 2), (zl / 2, -wd / 2), (zl / 2, wd / 2), (-zl / 2, wd / 2))])
+                if not carP.contains(p) or any(k != ci and _cores[k].intersects(rect) for k in _coreT.query(rect)): continue
+                _rs = rect.buffer(-.3); clash = False
+                for kk in _JT.query(_rs):
+                    k = _JRI[kk]
+                    if k == i: continue
+                    if _PFL[k].intersects(_rs) and _PF[k].intersection(_rs).area > .5:
+                        lk = roadlines[k][0]; _tb = _tan(lk, lk.project(p)); wk = roadlines[k][1]
+                        if abs(_tb[0] * tx + _tb[1] * tz) > .985 and lk.buffer(wk / 2).intersection(ln).length > 25 and (wk < wd or (wk == wd and k > i)): continue   # 同向并排、比自己窄的那条压着不算（斑马线铺在宽的那条上）
+                        clash = True; break
+                if clash: continue
+                found = (z0, p, ux, uz); break
+            if found:
+                z0, p, ux, uz = found
+                dup = any(math.hypot(q[0] - p.x, q[1] - p.y) < 4 for q in _zT if abs(math.cos(q[2] - math.atan2(ux, uz))) > .9)
+                if not dup:
+                    a_ = math.atan2(ux, uz)
+                    zebras.append([round(p.x, 2), round(p.y, 2), round(a_, 4), round(wd, 1), zl, 1 if c['sig'] else 0, i, sg])
+                    _zT.append((p.x, p.y, a_))
+                    cutlen = z0 + zl
+                    if c['sig'] and wd >= 6:
+                        ss = z0 + zl + 1.5; stS = s0 + sg * ss
+                        if 0 <= stS <= L:
+                            q = ln.interpolate(stS); tx, tz = _tan(ln, stS); ux, uz = sg * tx, sg * tz; Rx, Rz = uz, -ux
+                            inc = (not one) or sg < 0
+                            if inc:
+                                lo, hi = (.3, wd / 2 - .3) if not one else (-wd / 2 + .3, wd / 2 - .3)
+                                stopl.append(LineString([(q.x + Rx * lo, q.y + Rz * lo), (q.x + Rx * hi, q.y + Rz * hi)]))
+                                cutlen = ss + .3
+                                sa = ss + 6
+                                if rem >= sa + 6:
+                                    q2 = ln.interpolate(s0 + sg * sa); tx, tz = _tan(ln, s0 + sg * sa); ux, uz = sg * tx, sg * tz; Rx, Rz = uz, -ux
+                                    per = max(1, nl // 2) if not one else max(1, nl)
+                                    lw = (wd / 2) / per if not one else wd / per
+                                    for k in range(per):
+                                        off = (k + .5) * lw if not one else -wd / 2 + (k + .5) * lw
+                                        t_ = 0 if per == 1 else (1 if per >= 3 else 3) if k == 0 else 2 if k == per - 1 else 0
+                                        arrows.append([round(q2.x + Rx * off, 2), round(q2.y + Rz * off, 2), round(math.atan2(-ux, -uz), 3), t_])
+            _nm = {roadlines[k][5] for k in c['r'] if k != i and roadlines[k][5]}
+            _nx = [abs(s1 - s0) for s1, cj in _rjs[i] if cj != ci and (s1 - s0) * sg > 1 and abs(s1 - s0) <= 35 and _nm & {roadlines[k][5] for k in JX[cj]['r'] if k != i}]   # 只连「横路是同一条（同名）」的两个口：双幅路相交那个方框
+            if _nx: cutlen = max(cutlen, min(_nx))
+            q = _armpoly(i, s0, sg, 0, cutlen)
+            if q is not None: cutp.append((i, q))
+        c['cut'] = cutp
+    print('路口', len(JX), '有信号', sum(c['sig'] for c in JX), '斑马线', len(zebras), '停止线', len(stopl), '导向箭头', len(arrows))
+    # 每条路要断开标线的范围：它所在的每个路口（整个路口 + 各臂斑马线 / 停止线段），
+    # 加上压在别的路（不是首尾相接的同一条路）车行道上的那段（斜着并进来的路、分岔、贴着走叠在一起的路）——重叠的路面就是路口，里面一律不画线
+    _rcut, _rcutE = defaultdict(list), defaultdict(list)
+    for c in JX:
+        rs = c['r']
+        for i in rs:
+            _rcut[i] += [q for _, q in c['cut']]
+    for i in _JRI:
+        ln, wd = roadlines[i][0], roadlines[i][1]
+        for kk in _JT.query(ln.buffer(wd / 2)):
+            k = _JRI[kk]
+            if k == i: continue
+            wk = roadlines[k][1]
+            lk = roadlines[k][0]
+            cont = False
+            for e in (0, -1):
+                for f in (0, -1):
+                    if Point(ln.coords[e]).distance(Point(lk.coords[f])) < 1.0 and not any(math.hypot(c['x'] - ln.coords[e][0], c['z'] - ln.coords[e][1]) < 3 for c in _cg.get((int(ln.coords[e][0] // 4), int(ln.coords[e][1] // 4)), [])):   # 接口是路口（分岔）的不算首尾相接
+                        ta = _tan(ln, 0 if e == 0 else ln.length); tb = _tan(lk, 0 if f == 0 else lk.length)
+                        if abs(ta[0] * tb[0] + ta[1] * tb[1]) > .85: cont = True
+            if cont: continue
+            g = lk.buffer(max(.5, wk / 2), cap_style=3, join_style=2)        # 两头方头（往外多半个路宽）：路头搭在别的路上那一块也算
+            _ov = g.intersection(ln)
+            if not _ov.is_empty and _ov.length > 0:                            # 同向并排叠着走的两条（OSM 主路 + 辅路画得挤在一起）：只断窄的那条，宽的照画
+                _m = _ov.interpolate(.5, normalized=True); _ta = _tan(ln, ln.project(_m)); _tb = _tan(lk, lk.project(_m))
+                if _ov.length > 25 and abs(_ta[0] * _tb[0] + _ta[1] * _tb[1]) > .985 and not (wk > wd or (wk == wd and k < i)):
+                    _rcutE[i].append(g); continue                              # 宽的那条：车道线照画，路边白实线在窄的那条路面里断开（合起来的路面只在外沿留边线）
+            if g.intersects(ln): _rcut[i].append(g)
+    return _JRI, JX, zebras, stopl, arrows, _rcut, _rcutE
+_JRI, JX, zebras, stopl, arrows, _rcut, _rcutE = _junctions()
+
 # 标线：双向路中间双黄线，多车道白虚线，边线白实线
 # 路口里不画：一条路碰上差不多宽或更宽的路，就在对方车行道范围内（路口点周围）把自己的标线断开——实景标线停在停止线/斑马线前，
 # 支路的双黄线不会一直画到主路中间
 from shapely.strtree import STRtree as _STR
 _mkT = _STR([r[0] for r in roadlines])
-def _mkcut(i):
-    ln, wd = roadlines[i][0], roadlines[i][1]
-    cs = []
-    for k in _mkT.query(ln.buffer(wd / 2 + 2)):
-        if k == i: continue
-        o = roadlines[k]
-        if o[2] in ('service', 'living_street', 'footway', 'path', 'cycleway', 'steps', 'pedestrian') or o[1] < wd * .6: continue
-        x = ln.intersection(o[0])
-        pts = [g for g in (x.geoms if hasattr(x, 'geoms') else [x]) if isinstance(g, Point)]
-        if not pts:                                                       # 端点搭在对方路边上、没真正相交（T 字口）
-            for e in (Point(ln.coords[0]), Point(ln.coords[-1])):
-                if e.distance(o[0]) < o[1] / 2 + 1.5: pts.append(e)
-        for pt in pts:
-            cs.append(pt.buffer(max(wd, o[1]) / 2 + 5).intersection(o[0].buffer(o[1] / 2 + 1.8, cap_style=2)))
-    return unary_union(cs) if cs else None
 def _mkadd(tp, g, cut):
     if g.is_empty: return
     if cut is not None and not cut.is_empty:
@@ -986,7 +1233,7 @@ for _i, (ln, wd, hw, one, lanes, nm) in enumerate(roadlines):
     if hw in ('service', 'living_street') or wd < 6:
         continue
     seg = ln.simplify(.3)
-    _cut = _mkcut(_i)
+    _cut = unary_union(_rcut[_i]) if _rcut.get(_i) else None          # 地编 12-03：按上面量出来的路口范围断开（原来按相交点画圆断，同一条路断成两段的接口处也断）
     if _cut is not None: _nmc += 1
     _m0 = len(marks)
     if not one:
@@ -1006,42 +1253,11 @@ for _i, (ln, wd, hw, one, lanes, nm) in enumerate(roadlines):
         for sd in (-1, 1):
             marks.append(('y', seg.offset_curve(sd * (wd / 2 - .35))))
     _new = marks[_m0:]; del marks[_m0:]
-    for tp, g in _new: _mkadd(tp, g, _cut)
+    _cutE = unary_union(_rcut.get(_i, []) + _rcutE[_i]) if _rcutE.get(_i) else _cut
+    for tp, g in _new: _mkadd(tp, g, _cutE if tp == 'e' else _cut)
 print('标线在路口断开的路', _nmc)
+for _g in stopl: marks.append(('s', _g))
 
-# 斑马线：主次干道的路口，每条路离路口一点画一道
-nodeways = {}
-for w in ways:
-    t = w.get('tags', {})
-    if t.get('highway') in CW and t.get('name') != '演武大桥':
-        for k, nid in enumerate(w['nodes']):
-            nodeways.setdefault(nid, []).append((w, k))
-zebras = []
-for nid, lst in nodeways.items():
-    if len(lst) < 3 and not (len(lst) == 2 and all(0 < k < len(w['nodes']) - 1 for w, k in lst)):
-        continue
-    if len(lst) < 3:
-        continue
-    cls = [w['tags']['highway'] for w, _ in lst]
-    if not any(c in ('primary', 'secondary', 'tertiary', 'trunk') for c in cls):
-        continue
-    wmax = max(CW[c] for c in cls)
-    for w, k in lst:
-        pts = wline(w)
-        c0 = pts[k]
-        for d in (-1, 1):
-            if not (0 <= k + d < len(pts)):
-                continue
-            nx_, nz_ = pts[k + d]
-            dx, dz = nx_ - c0[0], nz_ - c0[1]
-            L = math.hypot(dx, dz)
-            off = wmax / 2 + 3
-            if L < off + 2:
-                continue
-            ux, uz = dx / L, dz / L
-            wd = CW[w['tags']['highway']]
-            zebras.append([round(c0[0] + ux * off, 1), round(c0[1] + uz * off, 1), round(math.atan2(ux, uz), 3), round(wd, 1)])
-print('斑马线', len(zebras))
 
 # ---------- 楼 ----------
 R = shapefile.Reader(os.path.join(ROOT, 'raw', 'gbfp', '2274_117.5_23.75_118.75_25.0_fujianCN.shp'))
@@ -1849,7 +2065,7 @@ def dens(ln, step=4.0):
     return [[round(ln.interpolate(L * k / n).x, 1), round(ln.interpolate(L * k / n).y, 1)] for k in range(n + 1)]
 SPD = {'trunk': 16, 'primary': 13, 'secondary': 11, 'tertiary': 9, 'unclassified': 7, 'residential': 6, 'trunk_link': 10, 'primary_link': 9, 'secondary_link': 8, 'tertiary_link': 7}
 lanes_out, pedp, furn, parks = [], [], [], []
-for ln, wd, hw, one, nl, nm in roadlines:
+for _ri, (ln, wd, hw, one, nl, nm) in enumerate(roadlines):
     if hw not in SPD or ln.length < 12 or nm == '中山路' or zsl.distance(ln) < 6 and zsl.buffer(9).contains(ln.interpolate(.5, normalized=True)):
         continue
     ln2 = ln.simplify(.5)
@@ -1870,7 +2086,7 @@ for ln, wd, hw, one, nl, nm in roadlines:
             pts = dens(o, 4)
             if rev:
                 pts = pts[::-1]
-            lanes_out.append({'p': pts, 'v': SPD[hw]})
+            lanes_out.append({'p': pts, 'v': SPD[hw], 'r': _ri})          # r：第几条路（check_blockers 分得清是不是同一条路的车道）
     # 人行道上走路的线、街具、停车
     sw = SIDE.get(hw, 0)
     rng2 = random.Random(hash(nm) & 0xffff)
@@ -1964,6 +2180,47 @@ for e in els:
         px, pz = q.x + nx * sd * (wd / 2 + 2.2), q.y + nz * sd * (wd / 2 + 2.2)
         bus.append([round(px, 2), round(pz, 2), round(math.atan2(nx * sd, nz * sd), 3), t.get('name', '')])
 print('车道', len(lanes_out), '行人路径', len(pedp), '街具', len(furn), '停车', len(parks), '公交站', len(bus))
+# 地编 12-03 地面道路标准化：杆子只立在人行道 / 隔离带上——路灯落进车行道（离路边 0.3 米以内也算）、斑马线前后 1 米内的不要；
+# 红绿灯杆在这里定位置写进斑马线数据（[x, z, 角度, 宽, 长, 有灯, 杆x, 杆z, 横臂朝向x, 横臂朝向z, 横臂长]）：
+#   进口方向右手边路缘外 1~2.4 米、斑马线外 1~4 米，先找落在人行道上的，没有再找不在车行道、不在楼里的；右手边都不行再试对面路缘；还不行就不立
+_carP3 = shapely.prepared.prep(carU.buffer(.3))
+_sideP = shapely.prepared.prep(sideU)
+_zrect = []
+for zb in zebras:
+    _ux, _uz = math.sin(zb[2]), math.cos(zb[2]); _vx, _vz = _uz, -_ux; _hl = zb[4] / 2 + 1; _hw = zb[3] / 2 + 1
+    _zrect.append(Polygon([(zb[0] + _ux * su + _vx * sv, zb[1] + _uz * su + _vz * sv) for su, sv in ((-_hl, -_hw), (_hl, -_hw), (_hl, _hw), (-_hl, _hw))]))
+_zrT = STRtree(_zrect) if _zrect else None
+_nl0 = len(lamps)
+lamps[:] = [l for l in lamps if not _carP3.contains(Point(l[0], l[1])) and not (_zrT is not None and any(_zrect[k].contains(Point(l[0], l[1])) for k in _zrT.query(Point(l[0], l[1]))))]
+print('路灯：车行道 / 斑马线上去掉', _nl0 - len(lamps), '/', _nl0)
+_nf0 = len(furn)
+furn[:] = [f for f in furn if not _carP3.contains(Point(f[0], f[1]))]          # 长椅等挪到最终位置后再查一遍（原来只查挪之前的点）
+print('街具：车行道上去掉', _nf0 - len(furn), '/', _nf0)
+def _tlights():
+    _ntl = 0
+    for zb in zebras:
+        x, z, a, w, zl, sig, i, sg = zb
+        pole = None
+        if sig and ((not roadlines[i][3]) or sg < 0):
+            ux, uz = math.sin(a), math.cos(a); Rx, Rz = uz, -ux
+            for strict in (True, False):
+                for side_ in (1, -1):
+                    for lat in (1.0, 1.6, 2.4):
+                        for lon in (zl / 2 + 1.0, zl / 2 + 2.5, zl / 2 + 4):
+                            px, pz = x + Rx * side_ * (w / 2 + lat) + ux * lon, z + Rz * side_ * (w / 2 + lat) + uz * lon
+                            q = Point(px, pz)
+                            if _carP3.contains(q) or bldP.contains(q) or (strict and not _sideP.contains(q)): continue
+                            pole = (px, pz, -Rx * side_, -Rz * side_); break
+                        if pole: break
+                    if pole: break
+                if pole: break
+        if pole:
+            zb[5:] = [1, round(pole[0], 2), round(pole[1], 2), round(pole[2], 3), round(pole[3], 3), round(min(5, w * .35), 1)]; _ntl += 1
+        else:
+            zb[5:] = [0]
+    return _ntl
+_ntl = _tlights()
+print('红绿灯杆', _ntl, '/ 斑马线', len(zebras))
 # 夜里灯光图用的点：路灯 + 店面（每段朝街的墙每 4 米一个）
 lightpts = [[x, z, round(a, 2)] for x, z, a in lamps]
 shoppts = []
@@ -1993,16 +2250,20 @@ for i_, (ln_, wd_, hw_, one_, nl_, nm_) in enumerate(roadlines):
         for g_ in (x_.geoms if hasattr(x_, 'geoms') else [x_]):
             if isinstance(g_, Point): _gaps.append(g_.buffer(max(wd_, o_[1]) / 2 + 6))
     for e_ in (Point(ln_.coords[0]), Point(ln_.coords[-1])): _gaps.append(e_.buffer(wd_ / 2 + 6))    # 路的两头（接路口、断头）
-for zx, zz, za, zw in zebras: _gaps.append(Point(zx, zz).buffer(zw / 2 + 2.5))
+for zb_ in zebras: _gaps.append(Point(zb_[0], zb_[1]).buffer(zb_[3] / 2 + 2.5))
 for b_ in bus: _gaps.append(Point(b_[0], b_[1]).buffer(16))
 # 留口的范围：原来把所有路口、楼合成一个全城的大多边形再逐条裁，内存吃紧时 GEOS 会 bad allocation；
 # 改成按空间索引只取这条路附近的路口和楼来裁，结果一样
 _gapL = _gaps + [g.buffer(.5) for g in (bld_union.geoms if hasattr(bld_union, 'geoms') else [bld_union]) if not g.is_empty]
 _gapT = STRtree(_gapL)
 _gapHit = lambda q: any(_gapL[i].contains(q) for i in _gapT.query(q))
-def _emit(line, kind):
+_carIn = carU.buffer(-1.0)          # 地编 12-03：车行道里面（离路边 1 米以上）
+_carInT = STRtree([g for g in (_carIn.geoms if hasattr(_carIn, 'geoms') else [_carIn])]); _carInL = list(_carIn.geoms if hasattr(_carIn, 'geoms') else [_carIn])
+def _emit(line, kind, off=False):
     if line.is_empty or not isinstance(line, LineString) or line.length < 8: return
     _c = [_gapL[i] for i in _gapT.query(line)]
+    if kind != 'm' or off:      # 路边 / 单行道隔离带一侧的护栏：落进别的路车行道里的那段不立（OSM 两条路叠着走，护栏横在车道上）
+        _c += [_carInL[i] for i in _carInT.query(line)]
     cut = line.difference(unary_union(_c)) if _c else line
     for g_ in (cut.geoms if hasattr(cut, 'geoms') else [cut]):
         if isinstance(g_, LineString) and g_.length >= 8:
@@ -2021,7 +2282,7 @@ for ln_, wd_, hw_, one_, nl_, nm_ in roadlines:
             q_ = ln_.interpolate(.5, normalized=True); q2_ = ln_.interpolate(min(ln_.length, ln_.project(q_) + 1))
             tx_, tz_ = q2_.x - q_.x, q2_.y - q_.y; L_ = math.hypot(tx_, tz_) or 1
             probe = Point(q_.x + tz_ / L_ * (wd_ / 2 + 9), q_.y - tx_ / L_ * (wd_ / 2 + 9))
-            if carP.contains(probe) or probe.distance(carU) < 6: _emit(o_, 'm')
+            if carP.contains(probe) or probe.distance(carU) < 6: _emit(o_, 'm', True)
     if hw_ in ('trunk', 'primary'):                                                             # 人行道护栏：贴路缘
         for sd_ in ((1,) if one_ else (-1, 1)):                     # 单行道只放右手边（人行道那侧）
             o_ = ln_.offset_curve(sd_ * (wd_ / 2 + .35))
@@ -2279,7 +2540,9 @@ for pk in parks:
     bins.setdefault(key(pk[0], pk[1]), {}).setdefault('pk', []).append(pk)
 for zb in zebras:
     bins.setdefault(key(zb[0], zb[1]), {}).setdefault('z', []).append(zb)
-markU = {'y': [], 'd': [], 'e': []}
+markU = {'y': [], 'd': [], 'e': [], 's': []}
+for ar in arrows:
+    bins.setdefault(key(ar[0], ar[1]), {}).setdefault('ar', []).append(ar)
 for tp, g in marks:
     if not g.is_empty:
         markU[tp].append(g)
@@ -2295,7 +2558,7 @@ for i in range(I0, I1 + 1):
     for j in range(J0, J1 + 1):
         cb = box(i * CH, j * CH, (i + 1) * CH, (j + 1) * CH)
         d = bins.get((i, j), {})
-        c = {'b': d.get('b', []), 't': d.get('t', []), 'l': d.get('l', []), 'z': d.get('z', []), 'fu': d.get('fu', []), 'pk': d.get('pk', []),
+        c = {'b': d.get('b', []), 't': d.get('t', []), 'l': d.get('l', []), 'z': d.get('z', []), 'fu': d.get('fu', []), 'pk': d.get('pk', []), 'ar': d.get('ar', []),
              'car': rings(carU.intersection(cb)), 'side': rings(sideU.intersection(cb)), 'foot': rings(footU.intersection(cb)),
              'water': [[lv, rg] for wc, lv in WCOMP if wc.intersects(cb) for rg in rings(wc.intersection(cb), .5)],
              'green': {k: rings(g.intersection(cb), .6) for k, g in greenK.items()},

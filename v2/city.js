@@ -1,6 +1,6 @@
 // 城市：按 256 米一块读数据，造地形（路面/人行道/绿地画进地块贴图）、楼（自动立面）、标线、斑马线、树、路灯
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeResBld} from './resbld.js?v=570';
+import {makeResBld} from './resbld.js?v=582';
 
 export async function makeCity(ctx) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL, TL, MAXANI} = ctx;
@@ -845,9 +845,30 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   }
 
   // ================= 标线、斑马线 =================
-  const lineMat = new THREE.MeshStandardMaterial({color: '#f2f2ee', roughness: .7, vertexColors: true});
+  // 地编 12-03（用户：「斑马线的质感很差，要像现实的一样」）：标线、斑马线用一张路面漆贴图（2×2 米一格、四方连续）——
+  //   漆面米白、细颗粒深浅不匀，压着车轮的灰印子，零星黑点是透出来的沥青骨料，再有一些剥落的小坑（贴图透明，alphaTest 镂空，露出底下的路面）；
+  //   哑光；不走玩具风统一处理（toyfy 会把贴图模糊掉、提亮成一片白）。黄线照样乘顶点色
+  const paintTex = (() => {
+    const S = 256, [c, g] = cv(S, S), R = Math.random;
+    g.fillStyle = 'rgb(238,237,231)'; g.fillRect(0, 0, S, S);
+    const wrap = (f) => {for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) f(ox, oy);};
+    for (let i = 0; i < 46; i++) {const x = R() * S, y = R() * S, rx = 8 + R() * 30, ry = 4 + R() * 14, a = R() * 3.14, al = .04 + R() * .08;   // 车轮压出来的灰印子
+      wrap((ox, oy) => {g.fillStyle = `rgba(120,118,110,${al})`; g.beginPath(); g.ellipse(x + ox, y + oy, rx, ry, a, 0, 7); g.fill();});}
+    for (let i = 0; i < 1800; i++) {const x = R() * S, y = R() * S, r = .5 + R() * 1.1, al = .25 + R() * .5;                          // 透出来的骨料黑点
+      g.fillStyle = `rgba(60,60,58,${al})`; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();}
+    const id = g.getImageData(0, 0, S, S), D = id.data;                                                                       // 漆面细颗粒
+    for (let i = 0; i < D.length; i += 4) {const n = (R() - .5) * 18; D[i] += n; D[i + 1] += n; D[i + 2] += n;}
+    g.putImageData(id, 0, 0);
+    g.globalCompositeOperation = 'destination-out';                                                                         // 剥落的小坑：镂空
+    for (let i = 0; i < 70; i++) {const x = R() * S, y = R() * S, n = 2 + Math.floor(R() * 4);
+      for (let k = 0; k < n; k++) {const bx = x + (R() - .5) * 7, by = y + (R() - .5) * 7, r = .8 + R() * 2.4; wrap((ox, oy) => {g.beginPath(); g.arc(bx + ox, by + oy, r, 0, 7); g.fill();});}}
+    g.globalCompositeOperation = 'source-over';
+    const t = ctex(c); t.anisotropy = MAXANI; return t;
+  })();
+  const lineMat = new THREE.MeshStandardMaterial({color: '#ffffff', map: paintTex, alphaTest: .5, roughness: .86, metalness: 0, vertexColors: true});
+  lineMat.userData.noToy = true;
   function buildMarks(d) {
-    const pos = [], col = [];
+    const pos = [], col = [], uv = [];
     const strip = (pts, w, dash, c) => {
       // 每 3 米取一个点，贴着地形
       const P = [];
@@ -856,7 +877,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
         for (let s = 0; s < n; s++) P.push([ax + (bx - ax) * s / n, az + (bz - az) * s / n]);
       }
       P.push(pts[pts.length - 1]);
-      let acc = 0;
+      let acc = 0; const vo = (Math.abs(pts[0][0] * 12.9898 + pts[0][1] * 78.233) % 1);   // 每条线贴图错开一点，不至于条条一样
       for (let k = 0; k < P.length - 1; k++) {
         const [ax, az] = P[k], [bx, bz] = P[k + 1], L = Math.hypot(bx - ax, bz - az);
         if (L < .01) continue;
@@ -869,31 +890,49 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
           const y0 = ground(x0, z0) + .05, y1 = ground(x1, z1) + .05;
           pos.push(x0 - nx, y0, z0 - nz, x1 + nx, y1, z1 + nz, x1 - nx, y1, z1 - nz, x0 - nx, y0, z0 - nz, x0 + nx, y0, z0 + nz, x1 + nx, y1, z1 + nz);
           for (let q = 0; q < 6; q++) col.push(...c);
+          {const u0 = (acc + s0) / 2, u1 = (acc + s1) / 2, v1 = w / 2 + vo; uv.push(u0, vo, u1, v1, u1, vo, u0, vo, u0, v1, u1, v1);}   // 贴图 2 米一格
           s0 = s1 + .001;
         }
         acc += L;
       }
     };
-    for (const l of d.mk.y || []) strip(l, .15, false, [.92, .72, .2]);
-    for (const l of d.mk.d || []) strip(l, .15, true, [.95, .95, .93]);
-    for (const l of d.mk.e || []) strip(l, .15, false, [.95, .95, .93]);
-    // 斑马线：横穿马路一道道白条
-    for (const [x, z, a, w] of d.z || []) {
-      const ux = Math.sin(a), uz = Math.cos(a), vx = uz, vz = -ux;
-      for (let s = -w / 2 + .5; s < w / 2 - .3; s += 1.0) {
-        const cx = x + vx * s, cz = z + vz * s, y = ground(cx, cz) + .055, hl = 2, hw = .25;
-        const q = (a_, b_) => [cx + ux * a_ + vx * b_, y, cz + uz * a_ + vz * b_];
-        const A = q(-hl, -hw), B = q(hl, -hw), C = q(hl, hw), D = q(-hl, hw);
-        // 朝上
+    const WH = [.95, .95, .92];   // 漆白：略带暖灰，不是纯白
+    for (const l of d.mk.y || []) strip(l, .15, false, [.95, .74, .22]);
+    for (const l of d.mk.d || []) strip(l, .15, true, WH);
+    for (const l of d.mk.e || []) strip(l, .15, false, WH);
+    for (const l of d.mk.s || []) strip(l, .4, false, WH);   // 地编 12-03：停止线（0.4 米白实线，只画进口那半幅）
+    // 斑马线：横穿马路一道道白条。地编 12-03 地面道路标准化：条宽 0.45 米、缝 0.6 米，条长 = 斑马线长（d.z 第 5 项，主干道 5 米、次干道 4 米、小路 3 米），
+    //   整组在车行道宽度里居中；四个角各自贴地（原来只按条中心取一个高度，路面有横坡时半截沉到路面下，看着发灰）
+    for (const zz of d.z || []) {
+      const [x, z, a, w] = zz, hl = (zz[4] || 4) / 2, ux = Math.sin(a), uz = Math.cos(a), vx = uz, vz = -ux;
+      const n = Math.max(1, Math.floor((w - .6 + .6) / 1.05)), s0 = -(n * 1.05 - .6) / 2;
+      for (let k = 0; k < n; k++) {
+        const s = s0 + k * 1.05 + .225;
+        const q = (a_, b_) => {const px = x + ux * a_ + vx * (s + b_), pz = z + uz * a_ + vz * (s + b_); return [px, ground(px, pz) + .055, pz];};
+        const A = q(-hl, -.225), B = q(hl, -.225), C = q(hl, .225), D = q(-hl, .225);
         pos.push(...A, ...C, ...B, ...A, ...D, ...C);
-        for (let k = 0; k < 6; k++) col.push(.96, .96, .94);
+        for (let k2 = 0; k2 < 6; k2++) col.push(...WH);
+        const uo = (x * .37 + k * .731) % 1, vo2 = (z * .53 + k * .419) % 1, ua = (-hl) / 2 + uo, ub = hl / 2 + uo, va = vo2, vb = vo2 + .225;   // 条纹顺着长度方向走贴图，每条错开
+        uv.push(ua, va, ub, vb, ub, va, ua, va, ua, vb, ub, vb);
       }
+    }
+    // 导向箭头（地编 12-03）：停止线外 6 米、每条进口车道一个。[x, z, 车头朝向, 种类 0 直行 / 1 左转 / 2 直右 / 3 直左]；箭头长 6 米
+    for (const [x, z, a, t] of d.ar || []) {
+      const fx = Math.sin(a), fz = Math.cos(a), rx = -fz, rz = fx;   // 前、右（世界坐标 z 朝南）
+      const tri = (P) => {for (const [f, r] of P) {const px = x + fx * f + rx * r, pz = z + fz * f + rz * r; pos.push(px, ground(px, pz) + .055, pz); col.push(...WH); uv.push(px / 2, pz / 2);}};
+      const rect = (f0, f1, r0, r1) => tri([[f0, r0], [f1, r1], [f1, r0], [f0, r0], [f0, r1], [f1, r1]]);
+      const head = (f, r, dx, dr) => tri([[f + dx * 1.6, r + dr * 1.6], [f - dr * .6, r + dx * .6], [f + dr * .6, r - dx * .6]]);   // 朝 (dx, dr) 的三角箭头
+      if (t !== 1) {rect(-3, 1.4, -.1, .1); head(1.4, 0, 1, 0);}
+      if (t === 1) {rect(-3, 0, -.1, .1); rect(-.2, 0, -.1, -1.3); head(-.1, -1.3, 0, -1);}
+      if (t === 3) {rect(-1.2, -1, -.1, -1.1); head(-1.1, -1.1, 0, -1);}
+      if (t === 2) {rect(-1.2, -1, .1, 1.1); head(-1.1, 1.1, 0, 1);}
     }
     if (!pos.length) return null;
     // 顶点顺序不保证都朝上：法线直接给向上，双面画
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     const nn = new Float32Array(pos.length); for (let k = 1; k < nn.length; k += 3) nn[k] = 1;
     g.setAttribute('normal', new THREE.BufferAttribute(nn, 3));
     const m = new THREE.Mesh(g, lineMat);

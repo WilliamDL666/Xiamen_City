@@ -1,6 +1,6 @@
 // 街景：人行道抬高 + 路缘石、树池、街具、红绿灯、公交站（真实站名）、路边停车、车流、行人
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=570';
+import {makeToy} from './toy.js?v=582';
 
 export async function makeStreet(ctx, onp) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL} = ctx;
@@ -131,11 +131,13 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
     const zs = c.d.z || [];
     if (zs.length) {
       const P = [], HB = [], LR = [], LY = [], LG = [];
-      for (const [x, z, a, w] of zs) {
-        const ux = Math.sin(a), uz = Math.cos(a), hx = -ux, hz = -uz, rx = -hz, rz = hx;
-        const px = x + rx * (w / 2 + 1.1) + ux * 2.5, pz = z + rz * (w / 2 + 1.1) + uz * 2.5, y = ground(px, pz) + .15;
-        const yaw = Math.atan2(-rx, -rz);
-        const L = Math.min(5, w * .35), hx2 = px - rx * L, hz2 = pz - rz * L;
+      for (const zz of zs) {
+        // 地编 12-03 地面道路标准化：灯杆位置由 build_world.py 定好（只立在人行道 / 隔离带上，没地方立的不立）：[x, z, a, w, 长, 有灯, 杆x, 杆z, 横臂朝向x, 横臂朝向z, 横臂长]；老数据（4 项）照原来的算法
+        const [x, z, a, w] = zz; if (zz.length > 4 && !(zz[5] && zz.length > 10)) continue;
+        const ux = Math.sin(a), uz = Math.cos(a), hx = -ux, hz = -uz;
+        let rx = -hz, rz = hx, px = x + rx * (w / 2 + 1.1) + ux * 2.5, pz = z + rz * (w / 2 + 1.1) + uz * 2.5, L = Math.min(5, w * .35);
+        if (zz.length > 10) {px = zz[6]; pz = zz[7]; rx = -zz[8]; rz = -zz[9]; L = zz[10];}
+        const y = ground(px, pz) + .15, yaw = Math.atan2(-rx, -rz), hx2 = px - rx * L, hz2 = pz - rz * L;
         P.push([px, y, pz, yaw, L]);
         HB.push([hx2, y + 5.25, hz2, Math.atan2(ux, uz)]);
         const grp = (Math.abs(Math.round(a / (Math.PI / 2))) % 2);
@@ -170,7 +172,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   const CARG = {};
   for (const n of new Set(CARN)) {const [k, col] = CDEF[n]; const g = mergeGeometries(TOYS.bake(TOYS.vehicle(k, col))); CARG[n] = {g, mat: carMat};}
   // 生图建模（汽车第二批）：街上车流换成 assets/cars 的街车模型（street_cars.js：每款近 / 远两档实例化、BRT 高架、观光车、共享单车）；模型读好之前先用上面的玩具车
-  const SCAR = (await import('./street_cars.js?v=570')).makeStreetCars(ctx, {ST, ground});
+  const SCAR = (await import('./street_cars.js?v=582')).makeStreetCars(ctx, {ST, ground});
   Object.assign(CLEN, SCAR.CLEN);
   onp?.(.3);
   // 路边停车（每块近景）
