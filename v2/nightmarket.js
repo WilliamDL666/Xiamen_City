@@ -63,7 +63,7 @@ export async function makeNightMarket(ctx) {
   // ===== 2. 烧烤店「阿海烧烤」（打工员工位；用户：「烤串要有专门的店铺」；店名虚构通用，不用真品牌）=====
   //   单层小店：开间 6.4 米、进深 7.5 米，门楣红底白字灯箱；临街明档一条长炭烤炉（炭火发光、冒烟、架上摆串）+ 玻璃生串冷柜 + 沙茶酱罐；
   //   店里三张矮桌、塑料凳，后墙中文菜单灯箱；门口一排灯泡串。白天（17:00 前、22:30 后）卷帘拉下一半、炉子不亮、没客人
-  let bbq = null; const BULB = [];
+  let bbq = null; const BULB = [], STRS = [];   // STRS：[一端, 另一端, 下垂量]，下面统一画电线 + 灯泡
   // 从南口往北找第一块放得下的空地
   for (let s = LEN - 14; s > 12 && !bbq; s -= 1) for (const sg of [1, -1]) {if (bbq) break; const v0 = sg * 2.5, v1 = sg * 10.2; if (!clear(s, -3.4, 3.4, Math.min(v0, v1), Math.max(v0, v1))) continue; bbq = {s, sg};}
   const OPENG = new THREE.Group(); OPENG.name = 'bbq_open';   // 开张才有的：炭火、烟、坐着的客人、灯泡亮
@@ -109,7 +109,7 @@ export async function makeNightMarket(ctx) {
     {const [x1, z1] = W(s, V(6.5)), [x2, z2] = W(s - 1.2, V(1.0)); const L1 = new THREE.PointLight('#ffe2b0', 16, 13, 1.4), L2 = new THREE.PointLight('#ffb468', 12, 11, 1.5); L1.position.set(x1, ground(x1, z1) + 3.2, z1); L2.position.set(x2, ground(x2, z2) + 2.6, z2); OPENG.add(L1, L2);
       for (let k = 0; k < 2; k++) {const t = new THREE.Mesh(new THREE.BoxGeometry(1.6, .05, .08), new THREE.MeshStandardMaterial({color: '#fff', emissive: '#fff6e0', emissiveIntensity: 1.2})); const [x, z] = W(s - 1.2 + k * 2.4, V(6.5)); t.position.set(x, ground(x, z) + 3.5, z); t.rotation.y = yawAt(s, 1, 0) - PI / 2; OPENG.add(t);}}
     // 门口灯泡串（亮）
-    for (let a = A0 + .1; a < A1; a += .35) {const [x, z] = W(s + a, V(F - .15)); BULB.push([x, ground(x, z) + 2.75 - Math.abs(Math.sin(a * 1.3)) * .1, z]);}
+    {const [x0, z0] = W(s + A0 + .1, V(F - .15)), [x1, z1] = W(s + A1 - .1, V(F - .15)); STRS.push([[x0, ground(x0, z0) + 2.85, z0], [x1, ground(x1, z1) + 2.85, z1], .14]);}   // 门口一串
     // 坐着吃宵夜的人（开张才有）
     {const FKb = makeFolk(THREE), sitters = []; tables.forEach(([ta, tv], k) => {for (const [da, dv, fu, fv] of [[-.7, 0, 1, 0], [.7, 0, -1, 0], [0, .6, 0, -1]]) {if ((k + da) % 2 === 0 && k === 2) continue; const [x, z] = W(s + ta + da, V(tv + dv)); sitters.push({x, y: ground(x, z), z, ry: yawAt(s, fu, sg * fv), v: 300 + k * 3 + Math.round(da)});}});
       FKb.crowd(OPENG, sitters, 'sit');}
@@ -140,11 +140,19 @@ export async function makeNightMarket(ctx) {
     blkR(s, -1.15, 1.15, Math.min(V(2.55), V(3.6)), Math.max(V(2.55), V(3.6)), 1.2);
     stalls.push({s, sg, food});}
 
-  // ===== 4. 串灯：两侧摊子上沿顺着挂一串，每 10 米横拉一串过巷子（灯泡实例化，夜里亮）=====
-  for (let s = 8; s < LEN - 4; s += .6) for (const sg of [1, -1]) {const [x, z] = W(s, sg * 2.45); BULB.push([x, ground(x, z) + 2.5 + Math.sin(s * 1.3) * .08, z]);}
-  for (let s = 12; s < LEN - 6; s += 10) for (let k = 0; k <= 10; k++) {const v = -2.5 + k * .5, [x, z] = W(s + k * .25, v); BULB.push([x, ground(x, z) + 3.6 - Math.sin(k / 10 * PI) * .45, z]);}
-  const bulbM = new THREE.MeshStandardMaterial({color: '#fff1c8', emissive: '#ffc26a', emissiveIntensity: 1.2}); bulbM.userData.noToy = true;
-  const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(.055, 6, 4), bulbM, BULB.length); {const m4 = new THREE.Matrix4(); BULB.forEach(([x, y, z], i) => {m4.makeTranslation(x, y, z); bulbs.setMatrixAt(i, m4);});} G.add(bulbs);
+  // ===== 4. 串灯（总策划 12-04 验收意见：要画电线、下垂成弧，灯泡小、暖黄、光晕小）=====
+  //   一根根电线横拉在摊棚檐下（顺着巷子，每 5 米一个挂点）和过巷子（每 10 米一根）；灯泡直径 7 厘米、间距 40 厘米、#FFC46B，
+  //   发光只比泛光门槛高一点（光晕只有灯泡周围一圈），白天不亮
+  for (const sg of [1, -1]) for (let s = 8; s + 5 < LEN - 4; s += 5) {const [x0, z0] = W(s, sg * 2.45), [x1, z1] = W(s + 5, sg * 2.45); STRS.push([[x0, ground(x0, z0) + 2.6, z0], [x1, ground(x1, z1) + 2.6, z1], .18]);}
+  for (let s = 12; s < LEN - 6; s += 10) {const [x0, z0] = W(s, -2.6), [x1, z1] = W(s + 2.5, 2.6); STRS.push([[x0, ground(x0, z0) + 3.7, z0], [x1, ground(x1, z1) + 3.7, z1], .45]);}
+  const WIRE = [];
+  for (const [A, B_, sag] of STRS) {const L = Math.hypot(B_[0] - A[0], B_[2] - A[2]), n = Math.max(2, Math.round(L / .2)), P_ = [];
+    for (let i = 0; i <= n; i++) {const t = i / n; P_.push([A[0] + (B_[0] - A[0]) * t, A[1] + (B_[1] - A[1]) * t - sag * 4 * t * (1 - t), A[2] + (B_[2] - A[2]) * t]);}
+    for (let i = 0; i < n; i++) WIRE.push(...P_[i], ...P_[i + 1]);
+    const nb = Math.max(1, Math.round(L / .4)); for (let i = 1; i < nb; i++) {const t = i / nb; BULB.push([A[0] + (B_[0] - A[0]) * t, A[1] + (B_[1] - A[1]) * t - sag * 4 * t * (1 - t) - .05, A[2] + (B_[2] - A[2]) * t]);}}
+  {const gw = new THREE.BufferGeometry(); gw.setAttribute('position', new THREE.Float32BufferAttribute(WIRE, 3)); const wm = new THREE.LineBasicMaterial({color: '#1c1c1c'}); FIX.add(new THREE.LineSegments(gw, wm));}   // 电线白天也挂着
+  const bulbM = new THREE.MeshStandardMaterial({color: '#4a3a22', emissive: '#ffc46b', emissiveIntensity: 0, roughness: .3}); bulbM.userData.noToy = true;
+  const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(.035, 8, 6), bulbM, BULB.length); {const m4 = new THREE.Matrix4(); BULB.forEach(([x, y, z], i) => {m4.makeTranslation(x, y, z); bulbs.setMatrixAt(i, m4);});} FIX.add(bulbs);
 
   // ===== 5. 合并、暖光 =====
   const vc = () => {const m = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .6}); m.userData.noToy = true; return m;};
@@ -173,7 +181,7 @@ export async function makeNightMarket(ctx) {
     G.visible = near && open; FIX.visible = near; OPENG.visible = near && open; if (shutter) shutter.visible = !open;   // 白天卷帘拉下一半、炉子不亮、没客人
     const night = ctx.tod ? ctx.tod.night : (mday() != null && (mday() > 18 * 60 + 30 || mday() < 6 * 60) ? 1 : 0);
     for (const L of LTS) L.intensity = open && d < 120 ? 8 * Math.max(.3, night) : 0;
-    for (const m of signs) m.emissiveIntensity = .35 + .9 * night; bulbM.emissiveIntensity = .4 + 1.4 * night;});
+    for (const m of signs) m.emissiveIntensity = .35 + .9 * night; bulbM.emissiveIntensity = open ? .2 + .55 * night : 0;});   // 暖黄小亮点：只比泛光门槛高一点
 
   {let tt = 0; (ctx.onFrame = ctx.onFrame || []).push(dt => {if (!OPENG.visible || !smoke.length) return; tt += dt || 0; for (const me of smoke) {const [x, y, z, ph] = me.userData.base, k = ((tt * .35 + ph) % 2.4) / 2.4; me.position.set(x + Math.sin(tt + ph) * .15, y + k * 2.2, z); me.scale.setScalar(.7 + k * 1.2); me.material.opacity = .3 * (1 - k);}});}
   // ===== 9. 给打工框架的点位（阿海烧烤）=====
