@@ -373,6 +373,7 @@ try {const {makeMetroDeco} = await import('./metro_deco.js?v=568'); makeMetroDec
 prog(.895, '南普陀、胡里山、华侨博物院……');
 await makeXmMarks(ctx);
 try {const {makeTripoLm} = await import('./tripo_lm.js?v=568'); makeTripoLm(ctx).catch(e => console.error('Tripo 地标', e));} catch (e) {console.error('Tripo 地标', e);}   // 生图建模：用户用 Tripo 做的地标（assets/tripo/out/，tools/v2/tripo_import.py 整理），有就替换同位置的旧简化模型，没有就什么都不做；?notripo 关掉
+try {const {makeHaicangBridge} = await import('./haicang_bridge.js?v=568'); makeHaicangBridge(ctx);} catch (e) {console.error('海沧大桥', e);}   // 生图建模：海沧大桥悬索部分（门式桥塔、主缆、吊索、锚碇、夜里灯带），只读地编的桥面、不动它；?nohaicang 关掉
 try {const {makeFountain} = await import('./fountain.js?v=568'); makeFountain(ctx);} catch (e) {console.error('音乐喷泉', e);}   // 地编：白鹭洲公园音乐喷泉（照卫星图钥匙孔水池、110 个喷头、每晚 20:00 开演、跟着音乐节拍跳），fountain.js
 prog(.9, '街道：车流、行人、街具');
 const street = await makeStreet(ctx);
