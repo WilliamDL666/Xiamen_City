@@ -15,7 +15,7 @@ export function makeWorkShops(ctx) {
   out.milktea = milktea(ctx, THREE, scene, ground);
   out.courier = courier(ctx, THREE, scene, ground);
   // 邮轮中心候船厅补满（cruise_hall.js，等 cruise.js 的航站楼起来）
-  import('./cruise_hall.js?v=602').then(m => m.makeCruiseHall(ctx)).catch(e => console.error('候船厅补满', e));
+  import('./cruise_hall.js?v=603').then(m => m.makeCruiseHall(ctx)).catch(e => console.error('候船厅补满', e));
   // 员工位交给打工框架（jobs.js 晚一点才起来，等它）
   (async () => {for (let n = 0; n < 240 && !(ctx.work && ctx.work.setStation); n++) await new Promise(r => setTimeout(r, 500));
     if (!ctx.work || !ctx.work.setStation) return;

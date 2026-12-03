@@ -26,6 +26,8 @@ const LEVELS = [
   {gap: 10.5, max: 3, nmin: 2, nmax: 3, kinds: 6}, {gap: 9.5, max: 3, nmin: 3, nmax: 4, kinds: 7},
   {gap: 8.5, max: 3, nmin: 3, nmax: 4, kinds: 7},
 ];
+// 独立模式的夜市远景：暖色灯光虚化光斑（UI设计 12-04）
+const BOKEH = Array.from({length: 26}, (_, i) => ({x: ((i * 53) % 100) / 100, y: .06 + ((i * 29) % 100) / 100 * .42, r: .018 + ((i * 7) % 6) * .009, c: ['255,184,90', '255,140,70', '255,220,150', '240,110,80', '255,200,120'][i % 5], ph: i * 1.37}));
 const COALS = Array.from({length: 30}, (_, i) => ({x: ((i * 37) % 100) / 100, y: ((i * 61) % 100) / 100, r: .06 + ((i * 7) % 5) * .02, ph: i * .63}));
 const HEX = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 const CC = {}, mix = (a, b, t) => { const A = HEX(a), B = HEX(b); return 'rgb(' + A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',') + ')'; };
@@ -93,6 +95,22 @@ export function openBBQ(opts = {}) {
   const txt = (s, x, y, size, color, align = 'center', weight = 700) => { ctx.font = weight + ' ' + size + 'px ' + FONT; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillText(s, x, y); };
   const lab = (s, x, y, size, color, align = 'center') => { ctx.save(); ctx.shadowColor = 'rgba(16,7,2,.8)'; ctx.shadowBlur = 4; txt(s, x, y, size, color, align, 800); ctx.restore(); };
   const art = (n, x, y, w, h) => { const im = ART[n]; if (!im || !im.complete || !im.naturalWidth) return false; ctx.drawImage(im, x, y, w, h); return true; };
+  // UI设计 12-04 精修用的画图小工具
+  const okArt = n => { const im = ART[n]; return !!(im && im.complete && im.naturalWidth); };
+  const SRC = {grill: [0, 128, 509, 251], tray: [0, 85, 506, 341], bag: [64, 60, 385, 416], sauce: [69, 33, 347, 450], chili: [0, 22, 495, 436]};   // 图里实际有内容的范围（按 512 原图量的）
+  const srcOf = n => { const im = ART[n], b = SRC[n], k = im.width / 512; return b ? [b[0] * k, b[1] * k, b[2] * k, b[3] * k] : [0, 0, im.width, im.height]; };
+  function artFit(n, cx, cy, mw, mh, o = {}) {   // 等比画进 mw×mh，(cx, cy) 对准中心；o: {alpha, rot, sx, sy, filter}
+    if (!okArt(n)) return null; const [sx, sy, sw, sh] = srcOf(n), k = Math.min(mw / sw, mh / sh), w = sw * k, h = sh * k;
+    ctx.save(); if (o.alpha != null) ctx.globalAlpha *= o.alpha; if (o.filter && FILTER) ctx.filter = o.filter;
+    ctx.translate(cx, cy); if (o.rot) ctx.rotate(o.rot); ctx.scale(o.sx || 1, o.sy || 1); ctx.drawImage(ART[n], sx, sy, sw, sh, -w / 2, -h / 2, w, h); ctx.restore();
+    return {w, h};
+  }
+  function nine(n, x, y, w, h, cf = .16) {   // 九宫格：四角不变形，中间拉伸（托盘这种圆角容器用）
+    const im = ART[n], [sx, sy, sw, sh] = srcOf(n), c = Math.min(sw, sh) * cf, d = Math.min(c * h / sh * 1.4, w / 3, h / 3);
+    const xs = [sx, sx + c, sx + sw - c, sx + sw], ys = [sy, sy + c, sy + sh - c, sy + sh], X = [x, x + d, x + w - d, x + w], Y = [y, y + d, y + h - d, y + h];
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) ctx.drawImage(im, xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j], X[i], Y[j], X[i + 1] - X[i], Y[j + 1] - Y[j]);
+  }
+  const FILTER = 'filter' in ctx;
   const fs = n => Math.max(9, n * LAY.u), inRect = (r, x, y, pad = 0) => r && x >= r.x - pad && x <= r.x + r.w + pad && y >= r.y - pad && y <= r.y + r.h + pad;
   const ptr = e => { const r = cv.getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top}; }, rect = (x, y, w, h) => ({x: x, y: y, w: w, h: h, cx: x + w / 2, cy: y + h / 2});
   function fit() {  // ---- 布局：画布跟着窗口缩放；台面在下方约 44%，中间不画东西 ----
@@ -107,21 +125,21 @@ export function openBBQ(opts = {}) {
     LAY.panel = p; LAY.u = clamp(Math.min(pw / 1250, ph / 330), .8, 1.9);
     LAY.tray = {x: fx(.014), y: fy(.07), w: pw * .235, h: ph * .73};
     LAY.grillBox = {x: fx(.265), y: fy(.40), w: pw * .455, h: ph * .31};
-    const slotW = LAY.grillBox.w * .148, side = Math.min(slotW * 1.15, ph * .31), cy0 = fy(.315);
+    const slotW = LAY.grillBox.w * .148, side = Math.min(slotW * 1.15, ph * .34), cy0 = fy(.53);   // UI设计 12-04：串位放到烤网正中（原来悬在炉子上方），熟度条跟着在上面
     LAY.slotSide = side; LAY.slotCy = cy0; LAY.slots = [];
     for (let i = 0; i < 6; i++) { const cx = LAY.grillBox.x + LAY.grillBox.w * (.10 + i * .16); LAY.slots.push({cx: cx, cy: cy0, x: cx - slotW / 2, y: cy0 - side * .56, w: slotW, h: side * .98}); }
     LAY.barH = Math.max(9, ph * .03); LAY.tagY = cy0 - side * .56 - Math.max(10, ph * .028);
     LAY.barY = LAY.tagY - LAY.barH - Math.max(9, ph * .026);
     LAY.trayItems = [];
-    const n = kinds.length, cols = n <= 4 ? 2 : 3, rows = Math.ceil(n / cols), iw = LAY.tray.w * .86 / cols, ih = LAY.tray.h * .9 / rows;
-    for (let i = 0; i < n; i++) { const c = i % cols, r = (i / cols) | 0; LAY.trayItems.push(rect(LAY.tray.x + LAY.tray.w * .07 + c * iw, LAY.tray.y + LAY.tray.h * .05 + r * ih + (LAY.tray.h * .9 - rows * ih) / 2, iw, ih)); }
+    const n = kinds.length, cols = n <= 4 ? 2 : 3, rows = Math.ceil(n / cols), iw = LAY.tray.w * .84 / cols, ih = LAY.tray.h * .7 / rows;   // UI设计 12-04：只排在托盘底板范围内（托盘有透视，前沿那圈不放）
+    for (let i = 0; i < n; i++) { const c = i % cols, r = (i / cols) | 0, inRow = Math.min(cols, n - r * cols); LAY.trayItems.push(rect(LAY.tray.x + LAY.tray.w * .08 + c * iw + (cols - inRow) * iw / 2, LAY.tray.y + LAY.tray.h * .1 + r * ih, iw, ih)); }
     LAY.sauce = rect(fx(.745), fy(.06), pw * .085, ph * .26); LAY.chili = rect(fx(.845), fy(.08), pw * .075, ph * .24);
     LAY.bag = rect(fx(.735), fy(.43), pw * .11, ph * .36); LAY.trash = rect(fx(.86), fy(.45), pw * .095, ph * .34);
     const tw = clamp(W * .155, 190, 236), th = tw * .74, gx = Math.max(8, W * .008);
     LAY.ticketW = tw; LAY.ticketH = th;
     LAY.tickets = [0, 1, 2].map(i => rect(W * .012 + i * (tw + gx), H * .018, tw, th));
     const hw = clamp(W * .235, 252, 360);
-    LAY.hud = rect(W - hw - Math.max(10, W * .012), H * .018, hw, hw * .25);
+    LAY.hud = rect(W - hw - Math.max(10, W * .012), H * .018, hw, 64 * LAY.u);
     LAY.banner = {cx: LAY.grillBox.x + LAY.grillBox.w * .5, y: fy(.938)};
   }
   const tutSeen = () => { try { return localStorage.getItem('xm.job.bbq.tut') === '1'; } catch (e) { return false; } };
@@ -160,18 +178,18 @@ export function openBBQ(opts = {}) {
     for (let i = 0; i < 6; i++) { if (S.slots[i]) continue; const d = Math.abs(LAY.slots[i].cx - x) + Math.abs(LAY.slots[i].cy - y) * .35; if (d < bd) { bd = d; best = i; } }
     return best;
   }
-  function placeNew(k, i) { S.slots[i] = {kind: k, side: 0, p: [0, 0], sauce: false, chili: false, flipped: false, warned: false}; S.drag = null; addFx(LAY.slots[i].cx, LAY.slots[i].cy, 'spark', 5); note('放上烤炉了：点串翻面，两面都要烤到金黄'); }
+  function placeNew(k, i) { S.slots[i] = {kind: k, side: 0, p: [0, 0], sauce: false, chili: false, flipped: false, warned: false, inT: .22}; S.drag = null; addFx(LAY.slots[i].cx, LAY.slots[i].cy, 'spark', 5); sizzle(i, 6); note('放上烤炉了：点串翻面，两面都要烤到金黄'); }
   function flip(i) {
     const sk = S.slots[i]; if (!sk) return;
-    sk.side = sk.side ? 0 : 1; sk.flipped = true; addFx(LAY.slots[i].cx, LAY.slots[i].cy, 'spark', 4);
+    sk.side = sk.side ? 0 : 1; sk.flipped = true; sk.flipT = .32; sizzle(i, 4); addFx(LAY.slots[i].cx, LAY.slots[i].cy, 'spark', 4);
     note('翻面了：现在烤' + (sk.side ? '反面' : '正面') + '，两面都要金黄');
   }
   function applyTool(type, x, y) {
     const i = slotAt(x, y);
     if (i < 0) return note(type === 'sauce' ? '把刷子拖到烤炉上的串上再松手' : '把辣椒罐拖到烤炉上的串上再松手', true);
     const sk = S.slots[i];
-    if (type === 'sauce') { if (sk.sauce) return note('这串已经刷过沙茶酱了', true); sk.sauce = true; addFx(LAY.slots[i].cx, LAY.slots[i].cy, 'sauce', 8); note('刷上沙茶酱了'); }
-    else { if (sk.chili) return note('这串已经撒过辣椒了', true); sk.chili = true; addFx(LAY.slots[i].cx, LAY.slots[i].cy, 'chili', 8); note('撒上辣椒粉了'); }
+    if (type === 'sauce') { if (sk.sauce) return note('这串已经刷过沙茶酱了', true); sk.sauce = true; sk.sauceT = .8; sizzle(i, 5); addFx(LAY.slots[i].cx, LAY.slots[i].cy, 'sauce', 4); note('刷上沙茶酱了'); }
+    else { if (sk.chili) return note('这串已经撒过辣椒了', true); sk.chili = true; sk.chiliT = .7; note('撒上辣椒粉了'); }
   }
   function findTarget(sk) {
     for (const o of S.orders) for (const it of o.items) if (!it.got && it.k === sk.kind && it.sauce === sk.sauce && it.chili === sk.chili) return {o: o, it: it};
@@ -184,13 +202,13 @@ export function openBBQ(opts = {}) {
     const tg = findTarget(sk);
     if (!tg) return note('现在没有客人要「' + SKEWERS[sk.kind].name + '」，先留在炉上', true);
     tg.it.got = {sauce: sk.sauce, chili: sk.chili, p: [sk.p[0], sk.p[1]]};
-    S.slots[i] = null; S.bag.push({oid: tg.o.id, k: sk.kind}); S.drag = null; S.bagPulse = .5;
+    flyTo(sk, i, LAY.bag); S.slots[i] = null; S.bag.push({oid: tg.o.id, k: sk.kind}); S.drag = null; S.bagPulse = .5;
     addFx(LAY.bag.cx, LAY.bag.y + LAY.bag.h * .5, 'spark', 6);
     if (S.tutOn) { S.tutOn = false; try { localStorage.setItem('xm.job.bbq.tut', '1'); } catch (e) { /* 存不了就下次再教 */ } }
     if (tg.o.items.every(it => it.got)) completeOrder(tg.o);
     else note('装进袋子了：第 ' + tg.o.id + ' 单还差 ' + tg.o.items.filter(it => !it.got).length + ' 串');
   }
-  function trashSkewer(i) { if (!S.slots[i]) return; S.slots[i] = null; S.drag = null; addFx(LAY.trash.cx, LAY.trash.y + LAY.trash.h * .55, 'puff', 10); note('扔掉了'); }
+  function trashSkewer(i) { if (!S.slots[i]) return; flyTo(S.slots[i], i, LAY.trash); S.slots[i] = null; S.drag = null; addFx(LAY.trash.cx, LAY.trash.y + LAY.trash.h * .55, 'puff', 10); note('扔掉了'); }
   function completeOrder(o) {
     const errs = []; let lo = 9, hi = 0;
     o.items.forEach(it => {
@@ -230,6 +248,15 @@ export function openBBQ(opts = {}) {
       S.fx.push({x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - (type === 'spark' ? 60 : 20), g: type === 'puff' ? 100 : 40, life: rnd(.3, .7), max: .7, type: type, color: color, size: rnd(2, 4)});
     }
   }
+  // UI设计 12-04：滋滋声的画面——串上冒白烟、迸油星；装袋 / 扔掉时串沿弧线飞过去
+  function sizzle(i, n) {
+    const r = LAY.slots[i]; if (!r) return;
+    for (let k = 0; k < n; k++) S.fx.push({x: r.cx + rnd(-r.w * .3, r.w * .3), y: r.cy + rnd(-r.h * .2, r.h * .25), vx: rnd(-70, 70), vy: rnd(-150, -60), g: 260, life: rnd(.25, .5), max: .5, type: 'oil', color: Math.random() < .5 ? '#ffd27a' : '#ffb04a', size: rnd(1.2, 2.4)});
+  }
+  function flyTo(sk, i, dst) {
+    const r = LAY.slots[i], d = S.drag && S.drag.kind === 'move' && S.drag.i === i ? S.drag : null;
+    S.fx.push({type: 'fly', kind: sk.kind, sauce: sk.sauce, chili: sk.chili, done: Math.max(ratio(sk, 0), ratio(sk, 1)) >= RAW * .8, x0: d ? d.x - d.dx : r.cx, y0: d ? d.y - d.dy : r.cy, x1: dst.cx, y1: dst.y + dst.h * .35, x: 0, y: 0, vx: 0, vy: 0, g: 0, life: .42, max: .42, size: 1});
+  }
   function startFlare() {
     const slot = (Math.random() * 6) | 0;
     S.flare = {slot: slot, until: S.t + 2.4};
@@ -242,7 +269,7 @@ export function openBBQ(opts = {}) {
     S.spawnSmoke = rnd(.04, .09);
     const gb = LAY.grillBox;
     S.smoke.push({x: gb.x + gb.w * rnd(.06, .94), y: gb.y + gb.h * .32, vy: rnd(-36, -16), ph: rnd(0, 6), r: Math.max(5, gb.h * (.05 + Math.random() * .04)), life: rnd(1.1, 1.9), max: 1.9});
-    if (S.smoke.length > 46) S.smoke.shift();
+    if (S.smoke.length > 90) S.smoke.shift();
   }
   function update(dt) {  // ---- 更新 ----
     S.dt = dt;
@@ -255,6 +282,11 @@ export function openBBQ(opts = {}) {
         const boost = S.flare && Math.abs(i - S.flare.slot) <= 1 ? 2 : 1;
         sk.p[sk.side] = Math.min(SKEWERS[sk.kind].t * (SHOW + .5), sk.p[sk.side] + dt * boost);
         if (isBurnt(sk) && !sk.warned) { sk.warned = true; note('有串烤焦了！只能拖到垃圾桶', true); }
+      }
+      for (let i = 0; i < 6; i++) {   // 烤炉上每串：滋滋冒烟、迸油星；焦了冒黑烟
+        const sk = S.slots[i]; if (!sk) continue; const r = LAY.slots[i], burnt = isBurnt(sk);
+        if (Math.random() < dt * (burnt ? 9 : 4)) S.smoke.push({x: r.cx + rnd(-r.w * .25, r.w * .25), y: r.cy - r.h * .1, vy: rnd(-46, -24), ph: rnd(0, 6), r: Math.max(5, r.w * (burnt ? .22 : .14)), life: rnd(.9, 1.5), max: 1.5, dark: burnt});
+        if (!burnt && Math.random() < dt * 3.5) sizzle(i, 1);
       }
       if (!S.flare) { if (S.t >= S.nextFlare) startFlare(); }
       else if (S.t >= S.flare.until) { S.flare = null; S.nextFlare = S.t + rnd(9, 16); }
@@ -271,6 +303,26 @@ export function openBBQ(opts = {}) {
     S.noteT = Math.max(0, S.noteT - dt); S.bagPulse = Math.max(0, S.bagPulse - dt);
   }
   function drawBackdrop() {  // ---- 画：夜市场景底（只有独立模式画；场景模式全透明）----
+    if (artState === 1) {   // UI设计 12-04：夜空 + 远处暖光虚化 + 一串彩灯，像站在曾厝垵夜市摊位后面
+      const w = L.w, h = L.h, g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, '#0d1230'); g.addColorStop(.45, '#251a3a'); g.addColorStop(.7, '#3d2230'); g.addColorStop(1, '#1a0f10');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      const hz = ctx.createRadialGradient(w * .5, h * .55, 0, w * .5, h * .55, w * .6); hz.addColorStop(0, 'rgba(255,150,70,.22)'); hz.addColorStop(1, 'rgba(255,120,60,0)');
+      ctx.fillStyle = hz; ctx.fillRect(0, 0, w, h);
+      for (const b of BOKEH) {   // 远处的摊灯、霓虹：虚化光斑，慢慢明暗
+        const x = w * b.x, y = h * b.y, r = Math.max(w, h) * b.r, a = .28 + .14 * Math.sin(S.t * .9 + b.ph);
+        const bg = ctx.createRadialGradient(x, y, 0, x, y, r); bg.addColorStop(0, `rgba(${b.c},${a})`); bg.addColorStop(.55, `rgba(${b.c},${a * .55})`); bg.addColorStop(1, `rgba(${b.c},0)`);
+        ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(12,8,14,.55)';   // 远处摊棚剪影
+      for (let i = 0; i < 9; i++) { const x0 = w * (i / 9) - 10, ww = w / 9 + 20, top = h * (.43 + ((i * 37) % 7) * .012); ctx.beginPath(); ctx.moveTo(x0, h * .6); ctx.lineTo(x0, top + 14); ctx.lineTo(x0 + ww / 2, top); ctx.lineTo(x0 + ww, top + 14); ctx.lineTo(x0 + ww, h * .6); ctx.fill(); }
+      ctx.strokeStyle = 'rgba(40,30,30,.8)'; ctx.lineWidth = 1.2; ctx.beginPath();   // 一串彩灯
+      for (let x = 0; x <= w; x += 8) { const y = h * .05 + Math.sin(x / w * Math.PI) * h * .06; x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke();
+      for (let i = 0; i < 22; i++) { const x = w * (i + .5) / 22, y = h * .05 + Math.sin(x / w * Math.PI) * h * .06 + 5, on = .6 + .4 * Math.sin(S.t * 2 + i * 1.9);
+        const c = ['255,214,120', '255,120,90', '140,210,255', '255,180,80'][i % 4], lg = ctx.createRadialGradient(x, y, 0, x, y, 14); lg.addColorStop(0, `rgba(${c},${.9 * on})`); lg.addColorStop(1, `rgba(${c},0)`);
+        ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(x, y, 14, 0, TAU); ctx.fill(); ctx.fillStyle = `rgba(${c},${on})`; ctx.beginPath(); ctx.arc(x, y, 2.6, 0, TAU); ctx.fill(); }
+      return;
+    }
     const w = L.w, h = L.h, g = ctx.createRadialGradient(w * .5, h * .22, 0, w * .5, h * .34, Math.max(w, h) * .82);
     g.addColorStop(0, '#3a2416'); g.addColorStop(.55, '#1d120c'); g.addColorStop(1, '#0a0604');
     ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
@@ -311,12 +363,12 @@ export function openBBQ(opts = {}) {
       ctx.fillStyle = g; rr(t.x, t.y, t.w, t.h, 14 * u); ctx.fill();
       ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2; rr(t.x + 2, t.y + 2, t.w - 4, t.h - 4, 12 * u); ctx.stroke();
       ctx.fillStyle = 'rgba(60,72,78,.32)'; rr(t.x + t.w * .03, t.y + t.h * .03, t.w * .94, t.h * .94, 11 * u); ctx.fill(); ctx.restore();
-    } else art('tray', t.x, t.y, t.w, t.h);
+    } else nine('tray', t.x, t.y, t.w, t.h);   // UI设计 12-04：九宫格，圆角不再被拉变形
     for (let i = 0; i < kinds.length; i++) {
-      const r = LAY.trayItems[i], s = Math.min(r.w * .72, r.h * .84);
-      if (hasArt(SKEWERS[i].art)) art(SKEWERS[i].art, r.cx - s / 2, r.cy - s / 2, s, s);
+      const r = LAY.trayItems[i], s = Math.min(r.w * .95, r.h * 1.02);
+      if (hasArt(SKEWERS[i].art)) { const hov = S.drag && S.drag.kind === 'new' && S.drag.k === i; art(SKEWERS[i].art, r.cx - s / 2, r.cy - s / 2 - (hov ? 4 : 0), s, s); }
       else drawSkewerShape(i, r.cx, r.cy, s, 0, false, false);
-      lab(SKEWERS[i].name, r.cx, r.y + r.h * .97, fs(10.5), 'rgba(255,233,194,.92)');
+      lab(SKEWERS[i].name, r.cx, r.y + r.h * .93, fs(10), 'rgba(255,240,214,.98)');
     }
     lab('生串托盘 · 拖一串到烤炉', t.cx, t.y + t.h * .035, fs(9.5), 'rgba(255,233,194,.6)');
   }
@@ -325,8 +377,20 @@ export function openBBQ(opts = {}) {
     const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, gb.w * .62);
     glow.addColorStop(0, 'rgba(255,96,26,' + (.14 + .05 * Math.sin(S.t * 2.6)) + ')'); glow.addColorStop(1, 'rgba(255,70,10,0)');
     ctx.save(); ctx.fillStyle = glow; ctx.fillRect(gb.x - gb.w * .2, gb.y - gb.h * 1.2, gb.w * 1.4, gb.h * 3.2); ctx.restore();
-    if (hasArt('grill')) art('grill', gb.x, gb.y, gb.w, gb.h);
-    else {
+    if (hasArt('grill')) {   // UI设计 12-04：两头保留、中间那段平铺（原来整张拉成长条会变形），再叠一层呼吸的炭火光
+      const im = ART.grill, [sx, sy, sw, sh] = srcOf('grill'), k = gb.h * 1.08 / sh, dh = sh * k, dy = gb.y + gb.h * .5 - dh / 2;
+      const lw = sw * .28, mw = sw * .44, L0 = lw * k, M0 = mw * k, R0 = lw * k, n = Math.max(1, Math.round((gb.w - L0 - R0) / M0)), mstep = (gb.w - L0 - R0) / n;
+      ctx.drawImage(im, sx, sy, lw, sh, gb.x, dy, L0, dh);
+      for (let i = 0; i < n; i++) ctx.drawImage(im, sx + lw, sy, mw, sh, gb.x + L0 + i * mstep, dy, mstep + .6, dh);
+      ctx.drawImage(im, sx + sw - lw, sy, lw, sh, gb.x + gb.w - R0, dy, R0, dh);
+      const bed = {x: gb.x + gb.w * .05, y: dy + dh * .4, w: gb.w * .9, h: dh * .2}, br = .55 + .45 * Math.sin(S.t * 1.4);   // 炭火呼吸
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (const c of COALS) { const x = bed.x + bed.w * c.x, y = bed.y + bed.h * c.y, r = bed.h * (1.1 + c.r * 6) * (.8 + .2 * Math.sin(S.t * 2.3 + c.ph)), a = (.10 + .12 * br) * (.7 + .3 * Math.sin(S.t * 3.1 + c.ph));
+        const cg = ctx.createRadialGradient(x, y, 0, x, y, r); cg.addColorStop(0, `rgba(255,120,40,${a})`); cg.addColorStop(1, 'rgba(255,60,10,0)'); ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }
+      ctx.restore();
+      const og = ctx.createLinearGradient(0, dy, 0, dy - gb.h * 1.2); og.addColorStop(0, `rgba(255,120,40,${.10 + .08 * br})`); og.addColorStop(1, 'rgba(255,120,40,0)');
+      ctx.fillStyle = og; ctx.fillRect(gb.x + gb.w * .04, dy - gb.h * 1.2, gb.w * .92, gb.h * 1.2);
+    } else {
       const body = ctx.createLinearGradient(0, gb.y, 0, gb.y + gb.h);
       body.addColorStop(0, '#3d3633'); body.addColorStop(.45, '#262120'); body.addColorStop(1, '#161110');
       ctx.save(); ctx.fillStyle = body; rr(gb.x, gb.y, gb.w, gb.h, Math.min(18, gb.h * .16)); ctx.fill();
@@ -351,8 +415,9 @@ export function openBBQ(opts = {}) {
       ctx.beginPath(); ctx.moveTo(gb.x + gb.w * .01, gb.y + gb.h * .9); ctx.lineTo(gb.x + gb.w * .99, gb.y + gb.h * .9); ctx.stroke(); ctx.restore();
     }
     for (const s of S.smoke) {
-      const a = clamp(s.life / s.max, 0, 1) * .55, g2 = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r);
-      g2.addColorStop(0, 'rgba(238,231,218,' + a + ')'); g2.addColorStop(1, 'rgba(220,212,200,0)');
+      const a = clamp(s.life / s.max, 0, 1) * (s.dark ? .75 : .55), g2 = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r);
+      if (s.dark) { g2.addColorStop(0, 'rgba(40,32,28,' + a + ')'); g2.addColorStop(1, 'rgba(30,24,20,0)'); }   // 焦了：黑烟
+      else { g2.addColorStop(0, 'rgba(238,231,218,' + a + ')'); g2.addColorStop(1, 'rgba(220,212,200,0)'); }
       ctx.fillStyle = g2; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, TAU); ctx.fill();
     }
     drawFlare();
@@ -370,12 +435,13 @@ export function openBBQ(opts = {}) {
   }
   function drawFlare() {
     const f = S.flare; if (!f) return;
-    const r = LAY.slots[f.slot], gb = LAY.grillBox, x = r.cx, y = gb.y + gb.h * .46;
+    const r = LAY.slots[f.slot], gb = LAY.grillBox, x = r.cx, y = gb.y + gb.h * .46, age = S.t - (f.until - 2.4);
+    const rise = age < .25 ? age / .25 * 1.6 : age < .6 ? 1.6 - (age - .25) / .35 * .6 : f.until - S.t < .4 ? Math.max(0, (f.until - S.t) / .4) : 1;   // 窜火：先猛地蹿高再回落
     const g = ctx.createRadialGradient(x, y, 0, x, y, gb.w * .15);
     g.addColorStop(0, 'rgba(255,170,60,.5)'); g.addColorStop(1, 'rgba(255,80,10,0)');
     ctx.save(); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, gb.w * .15, 0, TAU); ctx.fill(); ctx.restore();
     for (let i = 0; i < 6; i++) {
-      const ph = S.t * 7 + i * 1.7, hh = gb.h * (.3 + .32 * Math.abs(Math.sin(ph))), w = gb.w * .022 * (1 + .4 * Math.sin(ph * 1.3));
+      const ph = S.t * 7 + i * 1.7, hh = gb.h * (.3 + .32 * Math.abs(Math.sin(ph))) * rise, w = gb.w * .022 * (1 + .4 * Math.sin(ph * 1.3));
       const fx0 = x + (i - 2.5) * gb.w * .018 + Math.sin(ph) * gb.w * .006;
       const fg = ctx.createLinearGradient(0, y, 0, y - hh);
       fg.addColorStop(0, 'rgba(255,222,92,.95)'); fg.addColorStop(.5, 'rgba(255,132,30,.85)'); fg.addColorStop(1, 'rgba(255,60,10,0)');
@@ -400,7 +466,13 @@ export function openBBQ(opts = {}) {
     txt(t, x, y + fs(.3), fs(8.5), '#fff3dc', 'center', 900);
   }
   function drawSkewerAt(sk, cx, cy, s) {
-    const kd = SKEWERS[sk.kind], kmax = Math.max(ratio(sk, 0), ratio(sk, 1));
+    const kd = SKEWERS[sk.kind], kmax = Math.max(ratio(sk, 0), ratio(sk, 1)), dt = S.dt || .016;
+    // UI设计 12-04 动画状态（只管画面，玩法不读）：放上去的落下、翻面、生→熟淡入、刷酱、撒辣
+    {const cur = sk.doneK || 0, d = (kmax >= RAW * .8 ? 1 : 0) - cur; sk.doneK = cur + Math.sign(d) * Math.min(Math.abs(d), dt / .2);}
+    for (const k of ['inT', 'flipT', 'sauceT', 'chiliT']) if (sk[k] > 0) sk[k] = Math.max(0, sk[k] - dt);
+    const fp = sk.flipT > 0 ? 1 - sk.flipT / .32 : 1, sxk = sk.flipT > 0 ? Math.max(.06, Math.abs(Math.cos(fp * Math.PI))) : 1, lift = sk.flipT > 0 ? Math.sin(fp * Math.PI) * s * .12 : 0;
+    const drop = sk.inT > 0 ? sk.inT / .22 : 0; cy = cy - lift - drop * s * .18;
+    const pop = 1 + Math.sin(sk.doneK * Math.PI) * .07 * (sk.doneK < 1 ? 1 : 0), sc = (1 + drop * .12) * pop;
     if (isReady(sk) && !isBurnt(sk)) {
       const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, s * .72);
       g.addColorStop(0, 'rgba(255,202,80,' + (.16 + .1 * Math.sin(S.t * 6)) + ')'); g.addColorStop(1, 'rgba(255,170,40,0)');
@@ -408,11 +480,27 @@ export function openBBQ(opts = {}) {
     }
     const doneA = kd.art + '_done';
     if (hasArt(kd.art) || hasArt(doneA)) {
-      const im = hasArt(doneA) && kmax >= RAW * .8 ? ART[doneA] : (hasArt(kd.art) ? ART[kd.art] : ART[doneA]);
-      ctx.drawImage(im, cx - s / 2, cy - s / 2, s, s);
-      if (kmax > BURN) { ctx.save(); ctx.globalAlpha = clamp((kmax - BURN) / .3, .3, .85) * .9; ctx.fillStyle = '#1b0e06'; ctx.beginPath(); ctx.ellipse(cx, cy + s * .04, s * .27, s * .3, 0, 0, TAU); ctx.fill(); ctx.restore(); }
-      if (sk.sauce) drawSauceOn(cx, cy, s);
-      if (sk.chili) drawChiliOn(cx, cy, s);
+      // 生图 → 熟图：0.2 秒淡入 + 轻微缩放（鸡翅、鱿鱼的熟图本来就大一圈）；翻面是横向压扁再展开；焦了整串变暗
+      const burnK = kmax > BURN ? clamp((kmax - BURN) / .35, 0, 1) : 0, flt = burnK > 0 ? `brightness(${1 - burnK * .62}) saturate(${1 - burnK * .5})` : null;
+      const draw1 = (im, a) => { if (!im || a <= .01) return; ctx.save(); ctx.globalAlpha *= a; if (flt && FILTER) ctx.filter = flt; ctx.translate(cx, cy); ctx.scale(sxk * sc, sc); ctx.drawImage(im, -s / 2, -s / 2, s, s); ctx.restore(); };
+      const rawIm = hasArt(kd.art) ? ART[kd.art] : ART[doneA], doneIm = hasArt(doneA) ? ART[doneA] : rawIm;
+      draw1(rawIm, 1 - sk.doneK); draw1(doneIm, sk.doneK);
+      if (burnK > 0 && !FILTER) { ctx.save(); ctx.globalAlpha = clamp((kmax - BURN) / .3, .3, .85) * .9; ctx.fillStyle = '#1b0e06'; ctx.beginPath(); ctx.ellipse(cx, cy + s * .04, s * .27, s * .3, 0, 0, TAU); ctx.fill(); ctx.restore(); }
+      if (sk.sauce) {   // 刷酱：刷子来回刷，串上一层层挂上酱色（同一张图染成酱褐色叠上去，只染在串身上）
+        const k = sk.sauceT > 0 ? 1 - sk.sauceT / .8 : 1;
+        ctx.save(); if (FILTER) { ctx.globalAlpha *= .55 * k; ctx.filter = 'sepia(1) saturate(4) hue-rotate(-18deg) brightness(.55)'; ctx.translate(cx, cy); ctx.scale(sxk * sc, sc); ctx.drawImage(doneIm, -s / 2, -s / 2, s, s); } ctx.restore();
+        if (!FILTER) drawSauceOn(cx, cy, s);
+        ctx.save(); ctx.globalAlpha = .55 * k; ctx.strokeStyle = 'rgba(255,230,190,.8)'; ctx.lineWidth = Math.max(1, s * .015); ctx.beginPath(); ctx.moveTo(cx - s * .1, cy - s * .25); ctx.quadraticCurveTo(cx - s * .02, cy, cx - s * .08, cy + s * .2); ctx.stroke(); ctx.restore();   // 酱的反光
+        if (sk.sauceT > 0) { const ph = Math.sin((1 - sk.sauceT / .8) * Math.PI * 5), by = cy + ph * s * .26;   // 刷子
+          ctx.save(); ctx.translate(cx + s * .05, by); ctx.rotate(-.5 + ph * .08); ctx.strokeStyle = '#c9a267'; ctx.lineWidth = Math.max(3, s * .05); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(s * .32, -s * .3); ctx.stroke();
+          ctx.fillStyle = '#7a3a18'; rr(-s * .09, -s * .05, s * .14, s * .1, s * .03); ctx.fill(); ctx.fillStyle = 'rgba(150,60,20,.95)'; ctx.beginPath(); ctx.ellipse(-s * .03, s * .06, s * .07, s * .035, 0, 0, TAU); ctx.fill(); ctx.restore(); }
+      }
+      if (sk.chili) {   // 撒辣：颗粒从上面落下来，落定的辣椒点越来越多
+        const k = sk.chiliT > 0 ? 1 - sk.chiliT / .7 : 1, n = Math.round(12 * k);
+        ctx.save(); ctx.fillStyle = '#d63a1e'; for (let i = 0; i < n; i++) { ctx.beginPath(); ctx.arc(cx - s * .15 + (i * 37 % 100) / 100 * s * .3, cy - s * .28 + (i * 53 % 100) / 100 * s * .52, Math.max(1.2, s * .017), 0, TAU); ctx.fill(); } ctx.restore();
+        if (sk.chiliT > 0) { artFit('chili', cx + s * .2, cy - s * .62 + Math.sin(S.t * 30) * 2, s * .5, s * .5, {rot: 2.4});
+          ctx.save(); ctx.fillStyle = '#d63a1e'; for (let i = 0; i < 10; i++) { const t = ((1 - sk.chiliT / .7) * 3 + i / 10) % 1; ctx.globalAlpha = 1 - t * .5; ctx.beginPath(); ctx.arc(cx + s * .06 + Math.sin(i * 2.1) * s * .1, cy - s * .45 + t * s * .55, Math.max(1.2, s * .016), 0, TAU); ctx.fill(); } ctx.restore(); }
+      }
     } else drawSkewerShape(sk.kind, cx, cy, s, kmax, sk.sauce, sk.chili);
     if (sk.sauce) badge(cx + s * .29, cy - s * .44, '酱', '#8a3a12');
     if (sk.chili) badge(cx - s * .29, cy - s * .44, '辣', '#c8321a');
@@ -459,11 +547,15 @@ export function openBBQ(opts = {}) {
     const gap = Math.max(2, 2.5 * u), hw = (w - gap) / 2, x0 = r.cx - w / 2;
     for (let sd = 0; sd < 2; sd++) {
       const x = x0 + sd * (hw + gap), q = ratio(sk, sd), down = sk.side === sd;
-      ctx.save(); rr(x, LAY.barY, hw, h, h / 2); ctx.fillStyle = 'rgba(22,11,5,.72)'; ctx.fill();
-      ctx.fillStyle = 'rgba(255,190,70,.2)'; ctx.fillRect(x + hw * (RAW / SHOW), LAY.barY + 1, hw * ((BURN - RAW) / SHOW), h - 2);
+      ctx.save(); rr(x, LAY.barY, hw, h, h / 2); ctx.fillStyle = 'rgba(255,248,236,.92)'; ctx.fill();   // UI设计 12-04：和奶茶、后厨一样的奶白底条
+      ctx.save(); rr(x, LAY.barY, hw, h, h / 2); ctx.clip();
+      ctx.fillStyle = 'rgba(110,200,100,.28)'; ctx.fillRect(x + hw * (RAW / SHOW), LAY.barY, hw * ((BURN - RAW) / SHOW), h);   // 刚好区
       const fw = clamp(q / SHOW, 0, 1) * hw;
-      if (fw > 1.2) { ctx.fillStyle = q > BURN ? '#d0401f' : cookColor(sk.kind, q); rr(x, LAY.barY, Math.max(fw, h), h, h / 2); ctx.fill(); }
-      ctx.strokeStyle = down ? 'rgba(255,176,84,.95)' : 'rgba(255,233,194,.26)'; ctx.lineWidth = down ? Math.max(1.4, 1.6 * u) : 1;
+      if (fw > 1.2) { const gq = ctx.createLinearGradient(x, 0, x + hw, 0); gq.addColorStop(0, '#ffe08a'); gq.addColorStop(RAW / SHOW, '#f0b445'); gq.addColorStop(BURN / SHOW, '#d9822c'); gq.addColorStop(1, '#5a2a10');
+        ctx.fillStyle = q > BURN ? '#c8401f' : gq; ctx.fillRect(x, LAY.barY, fw, h); ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(x, LAY.barY, fw, h * .35); }
+      ctx.restore();
+      ctx.fillStyle = 'rgba(90,58,29,.55)'; for (const m of [RAW, BURN]) ctx.fillRect(x + hw * m / SHOW - .5, LAY.barY - 1, 1.2, h + 2);
+      ctx.strokeStyle = down ? 'rgba(240,165,42,' + (.75 + .25 * Math.sin(S.t * 6)) + ')' : 'rgba(160,120,80,.45)'; ctx.lineWidth = down ? Math.max(1.6, 2 * u) : 1;
       rr(x, LAY.barY, hw, h, h / 2); ctx.stroke(); ctx.restore();
       txt(sd ? '反' : '正', x + hw / 2, LAY.tagY, fs(10), down ? '#ffb054' : 'rgba(255,233,194,.5)', 'center', 800);
       if (down) { ctx.save(); ctx.fillStyle = '#ff9a3c'; ctx.beginPath(); ctx.arc(x + hw / 2 + fs(9), LAY.tagY, Math.max(1.4, 1.6 * u), 0, TAU); ctx.fill(); ctx.restore(); }
@@ -472,7 +564,7 @@ export function openBBQ(opts = {}) {
   function drawStations() {  // ---- 画：右边沙茶酱、辣椒罐、打包袋、垃圾桶 ----
     const u = LAY.u;
     const sa = LAY.sauce, scx = sa.cx, sby = sa.y + sa.h * .9, sw = sa.w * .7, sh = sa.h * .62;
-    if (hasArt('sauce')) art('sauce', sa.x + sa.w * .08, sa.y + sa.h * .04, sa.w * .84, sa.h * .9);
+    if (hasArt('sauce')) artFit('sauce', sa.cx, sa.cy - sa.h * .02, sa.w * .9, sa.h * .92, {alpha: S.tool && S.tool.type === 'sauce' ? .55 : 1});
     else {
       ctx.save(); const g = ctx.createLinearGradient(scx - sw / 2, 0, scx + sw / 2, 0);
       g.addColorStop(0, '#8a4522'); g.addColorStop(.4, '#bb6c3c'); g.addColorStop(1, '#7c3a1c');
@@ -484,7 +576,7 @@ export function openBBQ(opts = {}) {
     }
     lab('沙茶酱 · 刷子', scx, sa.y + sa.h * 1.1, fs(9.5), CREAM);
     const ch = LAY.chili, ccx = ch.cx, cby = ch.y + ch.h * .9, cw = ch.w * .6, chh = ch.h * .55;
-    if (hasArt('chili')) art('chili', ch.x + ch.w * .08, ch.y + ch.h * .06, ch.w * .84, ch.h * .86);
+    if (hasArt('chili')) artFit('chili', ch.cx, ch.cy, ch.w * .9, ch.h * .9, {alpha: S.tool && S.tool.type === 'chili' ? .35 : 1});
     else {
       ctx.save(); const g = ctx.createLinearGradient(ccx - cw / 2, 0, ccx + cw / 2, 0);
       g.addColorStop(0, '#a8a196'); g.addColorStop(.45, '#d9d3c8'); g.addColorStop(1, '#968f84');
@@ -498,7 +590,8 @@ export function openBBQ(opts = {}) {
     lab('辣椒粉', ccx, ch.y + ch.h * 1.08, fs(9.5), CREAM);
     const bg = LAY.bag, bcx = bg.cx, bby = bg.y + bg.h * .92, bw = bg.w * .62, bh = bg.h * .6;
     if (S.bagPulse > 0) { ctx.save(); ctx.strokeStyle = 'rgba(255,190,70,' + (S.bagPulse * 1.4) + ')'; ctx.lineWidth = 3; rr(bg.x - 4, bg.y - 4, bg.w + 8, bg.h + 8, 16 * u); ctx.stroke(); ctx.restore(); }
-    if (hasArt('bag')) art('bag', bcx - bw * .55, bby - bh * 1.1, bw * 1.1, bh * 1.1);
+    if (hasArt('bag')) { const bp = S.bagPulse > 0 ? Math.sin((1 - S.bagPulse / .5) * Math.PI) : 0;   // 装袋时纸袋鼓一下
+      ctx.save(); ctx.translate(bcx, bby); ctx.scale(1 + bp * .1, 1 - bp * .05); artFit('bag', 0, -bh * .58, bw * 1.25, bh * 1.2); ctx.restore(); }
     else {
       ctx.save(); ctx.fillStyle = '#c99b62'; ctx.beginPath();
       ctx.moveTo(bcx - bw / 2, bby - bh); ctx.lineTo(bcx - bw * .62, bby); ctx.lineTo(bcx + bw * .62, bby); ctx.lineTo(bcx + bw / 2, bby - bh); ctx.closePath(); ctx.fill();
@@ -532,7 +625,8 @@ export function openBBQ(opts = {}) {
         ctx.save(); ctx.strokeStyle = 'rgba(255,225,150,' + (.4 + .3 * Math.sin(S.t * 6)) + ')'; ctx.lineWidth = 2; ctx.setLineDash([6, 5]);
         for (let i = 0; i < 6; i++) if (!S.slots[i]) { const r = LAY.slots[i], hw = LAY.slotSide * .5; rr(r.cx - hw * .85, r.cy - hw, hw * 1.7, hw * 2, 12 * LAY.u); ctx.stroke(); }
         ctx.restore();
-        drawSkewerShape(d.k, d.x - d.dx, d.y - d.dy, LAY.slotSide * .92, 0, false, false);
+        if (hasArt(SKEWERS[d.k].art)) { const s2 = LAY.slotSide * .98; ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 8; art(SKEWERS[d.k].art, d.x - d.dx - s2 / 2, d.y - d.dy - s2 / 2, s2, s2); ctx.restore(); }
+        else drawSkewerShape(d.k, d.x - d.dx, d.y - d.dy, LAY.slotSide * .92, 0, false, false);
       } else { const sk = S.slots[d.i]; if (sk) drawSkewerAt(sk, d.x - d.dx, d.y - d.dy, LAY.slotSide); }
     }
     if (S.tool) drawTool(S.tool.type, S.tool.x, S.tool.y);
@@ -545,6 +639,7 @@ export function openBBQ(opts = {}) {
       ctx.beginPath(); ctx.moveTo(x + 14 * u, y + 14 * u); ctx.lineTo(x - 8 * u, y - 16 * u); ctx.stroke();
       ctx.fillStyle = '#7a3a18'; rr(x - 18 * u, y - 26 * u, 18 * u, 10 * u, 5 * u); ctx.fill();
       ctx.fillStyle = 'rgba(150,60,20,.9)'; ctx.beginPath(); ctx.ellipse(x - 8 * u, y + 3 * u, 10 * u, 6 * u, -.6, 0, TAU); ctx.fill();
+    } else if (okArt('chili')) { ctx.restore(); artFit('chili', x, y - 6 * u, 54 * u, 54 * u, {rot: .5 + Math.sin(S.t * 18) * .12}); return;
     } else {
       ctx.fillStyle = '#b8b0a4'; rr(x - 15 * u, y - 18 * u, 30 * u, 32 * u, 7 * u); ctx.fill();
       ctx.fillStyle = '#8f877c'; rr(x - 16 * u, y - 25 * u, 32 * u, 9 * u, 4 * u); ctx.fill();
@@ -574,6 +669,7 @@ export function openBBQ(opts = {}) {
         const yy = y0 + j * rowH, dim = it.got ? .45 : 1;
         ctx.save(); ctx.globalAlpha = e * dim;
         if (it.got) txt('✓', x + 18, yy + fs(1), fs(12), '#3d7a3a', 'center', 900);
+        else if (hasArt(SKEWERS[it.k].art + '_done')) { const s2 = rowH * 1.15; ctx.drawImage(ART[SKEWERS[it.k].art + '_done'], x + 18 - s2 / 2, yy - s2 / 2, s2, s2); }   // UI设计：小票上画熟串小图
         else { ctx.fillStyle = SKEWERS[it.k].deep; ctx.beginPath(); ctx.arc(x + 18, yy, fs(4.2), 0, TAU); ctx.fill(); }
         txt(SKEWERS[it.k].name, x + 27, yy, fs(11), '#4b3018', 'left', 800);
         ctx.font = '800 ' + tagS + 'px ' + FONT;
@@ -595,11 +691,11 @@ export function openBBQ(opts = {}) {
     ctx.save(); ctx.shadowColor = 'rgba(30,14,4,.35)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
     ctx.fillStyle = 'rgba(255,250,240,.9)'; rr(r.x, r.y, r.w, r.h, 14 * u); ctx.fill(); ctx.restore();
     ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 1.5; rr(r.x, r.y, r.w, r.h, 14 * u); ctx.stroke(); ctx.restore();
-    const c1 = r.x + r.w * .17, c2 = r.x + r.w * .5, c3 = r.x + r.w * .82;
-    txt('出餐', c1, r.y + r.h * .27, fs(10), INK2); txt(S.served + ' 单', c1, r.y + r.h * .64, fs(15), INK, 'center', 900);
-    txt('收入', c2, r.y + r.h * .27, fs(10), INK2); txt('¥' + (S.skew * PER_SK + S.tips), c2, r.y + r.h * .62, fs(18), '#b06a12', 'center', 900);
+    const c1 = r.x + r.w * .18, c2 = r.x + r.w * .5, c3 = r.x + r.w * .81;   // UI设计 12-04：和摇奶茶的记分牌同一套字号、排法
+    txt('已出', c1, r.y + r.h * .28, Math.max(9, 10 * u), INK2); txt(String(S.served), c1, r.y + r.h * .64, 23 * u, INK, 'center', 900); txt('单', c1 + 21 * u, r.y + r.h * .70, Math.max(9, 10 * u), INK2, 'left', 700);
+    txt('收入', c2, r.y + r.h * .28, Math.max(9, 10 * u), INK2); txt('¥' + (S.skew * PER_SK + S.tips), c2, r.y + r.h * .64, 20 * u, '#b06a12', 'center', 900);
     const left = Math.max(0, SHIFT - S.t), mm = Math.floor(left / 60), ss = Math.floor(left % 60);
-    txt('剩余', c3, r.y + r.h * .27, fs(10), INK2); txt(mm + ':' + String(ss).padStart(2, '0'), c3, r.y + r.h * .63, fs(17), left < 20 ? '#d4543a' : INK, 'center', 900);
+    txt('剩余', c3, r.y + r.h * .28, Math.max(9, 10 * u), INK2); txt(mm + ':' + String(ss).padStart(2, '0'), c3, r.y + r.h * .64, 20 * u, left < 20 ? '#d4543a' : INK, 'center', 900);
   }
   function hintMsg() {  // ---- 画：底部提示 / 新手引导 ----
     if (S.slots.some(sk => sk && isBurnt(sk))) return '有串烤焦了！拖到右边垃圾桶，别卖给客人';
@@ -662,6 +758,12 @@ export function openBBQ(opts = {}) {
       const a = clamp(f.life / f.max, 0, 1);
       ctx.save(); ctx.globalAlpha = a * .9; ctx.fillStyle = f.color;
       if (f.type === 'spark') { ctx.translate(f.x, f.y); ctx.rotate(f.life * 6); ctx.fillRect(-f.size / 2, -f.size / 2, f.size, f.size * 1.8); }
+      else if (f.type === 'oil') { ctx.globalAlpha = a; ctx.beginPath(); ctx.arc(f.x, f.y, f.size, 0, TAU); ctx.fill(); ctx.strokeStyle = f.color; ctx.lineWidth = f.size * .8; ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x - f.vx * .02, f.y - f.vy * .02); ctx.stroke(); }
+      else if (f.type === 'fly') {   // 串沿弧线飞进打包袋 / 垃圾桶，越飞越小、转一点
+        const k = 1 - a, e = 1 - Math.pow(1 - k, 2), x = f.x0 + (f.x1 - f.x0) * e, y = f.y0 + (f.y1 - f.y0) * e - Math.sin(k * Math.PI) * 70 * LAY.u, s = LAY.slotSide * (1 - k * .55), kd = SKEWERS[f.kind];
+        const im = hasArt(kd.art + '_done') && f.done ? ART[kd.art + '_done'] : ART[kd.art];
+        ctx.globalAlpha = 1; ctx.translate(x, y); ctx.rotate(k * 1.1); if (im) ctx.drawImage(im, -s / 2, -s / 2, s, s); else drawSkewerShape(f.kind, 0, 0, s, f.done ? 1 : 0, f.sauce, f.chili);
+      }
       else { ctx.beginPath(); ctx.arc(f.x, f.y, f.size * 1.3, 0, TAU); ctx.fill(); }
       ctx.restore();
     });
