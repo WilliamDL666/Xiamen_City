@@ -7,7 +7,7 @@
 // 能送的：街边手信六样（馅饼、鱼皮花生、铁观音、明信片、牛轧糖、凤梨酥）、博饼博到的饼。
 // 事件：gift {npc, id}（每日委托「带一份手信给某人」）、favor_max 人物 id（成就）。存档 xm.favor。
 // 对外：ctx.gifts = {NPC, favor(id), ticketDeal(o), state(), give(npc, itemId)}；game.js 的售票窗口调 ticketDeal
-import {makeToy} from './toy.js?v=607';
+import {makeToy} from './toy.js?v=608';
 
 const NPC = [
   {id: 'lin', n: '林阿姨', role: '轮渡售票员', key: 'ferry', spot: '轮渡码头 · 林阿姨', fav: 'xb', favN: '馅饼', shirt: '#3f7faf', pants: '#2b3a55', hair: '#2a2220',

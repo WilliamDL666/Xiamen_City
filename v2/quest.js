@@ -1,7 +1,7 @@
 // 任务系统：主线「鹭岛新生活」一章接一章 + 支线（长期目标）+ 每日委托（game.js 里那三个）
 // 屏幕左上角任务追踪卡、目标点上一道光柱、画面上方一个指路箭头；手机「任务」里切换追踪哪一个
 // 奖励都是游戏内示意数值
-import {doorOf} from './places.js?v=607';   // 地点名 → 真实大门（G8）
+import {doorOf} from './places.js?v=608';   // 地点名 → 真实大门（G8）
 export function makeQuests(ctx, api) {
   const {THREE, scene, ground} = ctx, W = ctx.wallet;
   const store = {get(k, d) {try {const v = localStorage.getItem('xm.' + k); return v === null ? d : JSON.parse(v);} catch (e) {return d;}}, set(k, v) {try {localStorage.setItem('xm.' + k, JSON.stringify(v));} catch (e) {}}};

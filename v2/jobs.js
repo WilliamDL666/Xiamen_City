@@ -6,7 +6,7 @@
 //   上班 / HUD / 结算用 window.xmUI.workIn / workHud / workResult，没加载时用这里的简易兜底。
 // 员工位：地编搭好店以后 ctx.work.setStation(id, {x, z, y, yaw}) 对位置；现在是中山路骑楼廊下的占位点。
 // 事件：job_shift {id, served, stars, total}（每日委托、成就）、job_unit 岗位 id（每做一单发一次，成就「奶茶 100 杯」这种）、job_level 'id:lv'。存档 xm.jobs
-import {makeToy} from './toy.js?v=607';
+import {makeToy} from './toy.js?v=608';
 
 // 数值（每现实分钟 ¥12~14，总策划 12-03 定：和网约车相当或略高）：一班约 2.5 分钟；底薪 + 每单提成 + 小费。等级每升一级底薪和提成 +12%
 //   C 模式外包面板：底薪 ¥8（传 base 给面板）、提成 ¥3 照面板、小费按面板的减半（传 tipK: .5），面板记分牌和游戏结算对得上
@@ -51,7 +51,7 @@ export async function makeJobs(ctx) {
   //   老板 boss 是字符串「阿珍姨 · 老板娘」，这里包成 {n, k} 给 UI；台词字段：boss_in 上班、boss_out_good / boss_out_bad 下班、levelup 升级、
   //   cust_happy / cust_meh / cust_angry 客人头顶气泡、tips 上班时左上角轮播、orders_flavor 奶茶点单、table_lines 服务员记单、recipient / notes 快递、basket_call 后厨吆喝
   let TX = {};
-  fetch('./data/content/jobs.json?v=607').then(r => r.json()).then(d => {TX = d || {}; emit('work');}).catch(() => {});
+  fetch('./data/content/jobs.json?v=608').then(r => r.json()).then(d => {TX = d || {}; emit('work');}).catch(() => {});
   const raw = (id, k) => {const c = (ctx.content && ctx.content.jobs && ctx.content.jobs[id]) || TX[id]; return c ? c[k] : undefined;};
   const say = (id, k, def = '') => {const a = raw(id, k); return Array.isArray(a) ? (a.length ? a[Math.floor(Math.random() * a.length)] : def) : (a || def);};
   const txt = (j, k) => {const v = raw(j.id, k);
@@ -164,7 +164,7 @@ export async function makeJobs(ctx) {
     // C 模式外包面板左上角放点单小票，这时提示挪到面板上沿左边
     if (cur.j.mode === 'C') {tipEl.style.top = 'auto'; tipEl.style.bottom = 'calc(46% + 10px)';} else {tipEl.style.top = '66px'; tipEl.style.bottom = 'auto';}}
   // C 模式面板期间（打工 C 模式、功夫茶、沙狐球）：藏底栏、小地图、右侧 HUD 列（打工记分牌留着）、左上地名和准星；全部关掉才还原（总策划 12-03）
-  {const st = document.createElement('style'); st.textContent = 'body.xscene #bar,body.xscene #help,body.xscene #where,body.xscene #credit,body.xscene #cross,body.xscene #xmann,body.xscene #xmsea,body.xscene #xent,body.xscene .xprompt{display:none!important}body.xscene #hudR>*:not(#xwhud){visibility:hidden!important}'; document.head.appendChild(st);}
+  {const st = document.createElement('style'); st.textContent = 'body.xscene #bar,body.xscene #help,body.xscene #where,body.xscene #credit,body.xscene #cross,body.xscene #xmann,body.xscene #xmsea,body.xscene #xent,body.xscene #phprompt,body.xscene .xprompt{display:none!important}body.xscene #hudR>*:not(#xwhud){visibility:hidden!important}'; document.head.appendChild(st);}
   const PM = new Set();
   function panelMode(key, on) {if (on) PM.add(key); else PM.delete(key); document.body.classList.toggle('xscene', PM.size > 0);}
   ctx.panelMode = panelMode;
@@ -235,7 +235,7 @@ export async function makeJobs(ctx) {
       onEnd: r => {if (r && r.skew != null) {r.perAmt = r.skew; r.unitN = r.skew;}   // 烤串面板按串算提成，结算里写「提成 · N 串」
         try {panel && panel.close && panel.close();} catch (e) {} setTimeout(() => {try {panel && panel.close && panel.close();} catch (e) {}}, 0); finish(r || {});}};
     const [file, fn] = j.panel || [];
-    import(file + '?v=607').then(m => {if (!m[fn]) throw 0; panel = m[fn](opts);}).catch(() => {hud = placeholderPanel(j, lv, opts);});
+    import(file + '?v=608').then(m => {if (!m[fn]) throw 0; panel = m[fn](opts);}).catch(() => {hud = placeholderPanel(j, lv, opts);});
   }
   // 占位操作面板（外包面板没到之前）：屏幕下方半透明，最多挂 3 单，数字键 1~3「做好递出」（做一杯要 2 秒），等太久客人走掉
   function placeholderPanel(j, lv, o) {
@@ -266,10 +266,11 @@ export async function makeJobs(ctx) {
   const api = ctx.work = {jobs, go, cur: () => cur ? cur.j.id : null, state: () => JSON.parse(JSON.stringify(S)), JOBS, B, say, panelMode,   // say(岗位, 字段)：jobs.json 里随机一条（B 模式用）
     setStation(id, pos) {const j = byId(id); if (!j || !pos) return false; S.pos = S.pos || {}; S.pos[id] = {x: pos.x, z: pos.z, y: pos.y, yaw: pos.yaw || 0}; save(); placeMark(j); emit('work'); return true;},
     resetStation(id) {if (S.pos) delete S.pos[id]; save(); const j = byId(id); if (j) placeMark(j);}};
-  import('./chatter.js?v=607').then(m => m.makeChatter(ctx)).catch(e => console.error('路人闲聊', e));   // 玩法设计 12-04：街上路人头顶偶尔冒一句（chatter.json）
-  import('./jobs_b.js?v=607').then(m => m.makeJobsB(ctx)).catch(e => console.error('打工 B 模式', e));   // 服务员、送快递（在场景里玩）
-  import('./sports.js?v=607').then(m => m.makeSports(ctx)).catch(e => console.error('体育运动', e));   // 玩法设计 12-04：跑圈计时、点球大战（上弦场）
-  import('./jobs_tour.js?v=607').then(m => m.makeTour(ctx)).catch(e => console.error('打工 · 鼓浪屿导游', e));   // 第二批：鼓浪屿导游（B 模式）   // 服务员、送快递（在场景里玩）
+  import('./chatter.js?v=608').then(m => m.makeChatter(ctx)).catch(e => console.error('路人闲聊', e));   // 玩法设计 12-04：街上路人头顶偶尔冒一句（chatter.json）
+  import('./jobs_b.js?v=608').then(m => m.makeJobsB(ctx)).catch(e => console.error('打工 B 模式', e));   // 服务员、送快递（在场景里玩）
+  import('./wear.js?v=608').then(m => m.makeWear(ctx)).catch(e => console.error('换装', e));   // 玩法设计 12-04：帝景苑衣帽间换装、外观存档
+  import('./sports.js?v=608').then(m => m.makeSports(ctx)).catch(e => console.error('体育运动', e));   // 玩法设计 12-04：跑圈计时、点球大战（上弦场）
+  import('./jobs_tour.js?v=608').then(m => m.makeTour(ctx)).catch(e => console.error('打工 · 鼓浪屿导游', e));   // 第二批：鼓浪屿导游（B 模式）   // 服务员、送快递（在场景里玩）
   console.log('打工：' + JOBS.map(j => txt(j, 'shop') + txt(j, 'title')).join('、'));
   emit('work');
   return api;

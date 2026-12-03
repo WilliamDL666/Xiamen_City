@@ -1,7 +1,7 @@
 // 车库：车型目录（出租车、轿车、SUV、厢式货车、跑车、警车、电动车）、买车 / 选车、叫车到路边、上下车动画
 // 模型：优先用 assets/vehicles/*.glb（Kenney Car Kit，CC0）；没有就用玩具风程序模型顶上
 // 价格、性能都是游戏内示意数值
-import {makeToy} from './toy.js?v=607';
+import {makeToy} from './toy.js?v=608';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -177,7 +177,9 @@ export function makeGarage(ctx, api) {
   // ---------------- 上下车动画：小人走到驾驶座那侧 → 开门坐进去 → 车身一沉、车灯一闪、排气冒两口烟；下车反着来 ----------------
   const av = TOY.chibi({shirt: '#ff8a5c', pants: '#3a5a9a', hair: '#3a2a20'}); av.traverse(o => {if (o.isMesh) o.castShadow = true;}); av.visible = false; scene.add(av);
   {const shirts = []; av.traverse(o => {if (o.isMesh && o.material && o.material.color && o.material.color.getHexString() === 'ff8a5c') {o.material = o.material.clone(); shirts.push(o.material);}});   // 出场小人穿玩家换上的衣服（商场为系试衣间：ctx.outfit = {n, c}，换的时候发 'outfit'）
-    const dress = () => {for (const m of shirts) m.color.set((ctx.outfit && ctx.outfit.c) || '#ff8a5c');}; dress(); ctx.on && ctx.on('outfit', dress);}
+    const dress = () => {if (ctx.wear) {TOY.setLook(av, ctx.wear.look()); av.traverse(o => {if (o.isMesh) o.castShadow = true;}); return;}   // 玩法设计 12-04：帝景苑衣帽间换的那一身（wear.js）
+      for (const m of shirts) m.color.set((ctx.outfit && ctx.outfit.c) || '#ff8a5c');};
+    dress(); ctx.on && ctx.on('outfit', dress); ctx.on && ctx.on('wear', dress);}
   const puffM = new THREE.MeshStandardMaterial({color: '#e8e8e8', transparent: true, opacity: .7, roughness: 1}); puffM.userData.toy = true;
   const puffs = []; for (let k = 0; k < 6; k++) {const p = new THREE.Mesh(new THREE.IcosahedronGeometry(.22, 1), puffM.clone()); p.visible = false; scene.add(p); puffs.push(p);}
   const door = new THREE.Group(); scene.add(door); door.visible = false;     // 驾驶座车门（程序做的一块门板，跟车身同色，开合动画用）

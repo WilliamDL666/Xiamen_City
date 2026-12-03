@@ -5,8 +5,8 @@
 //   中间：旋转楼梯、电梯厅、空中酒吧
 // 坐标同 penthouse.js：x 横向，z 朝海为正；y 从一楼地板算起，二楼地板在 U0。
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makePCs} from './pcdesk.js?v=607';
-import {makePlayer, MEDIA} from './media.js?v=607';   // KTV 伴奏（玩法设计）   // 电竞房四台电脑：游戏桌面 + 四个小游戏（玩法设计）
+import {makePCs} from './pcdesk.js?v=608';
+import {makePlayer, MEDIA} from './media.js?v=608';   // KTV 伴奏（玩法设计）   // 电竞房四台电脑：游戏桌面 + 四个小游戏（玩法设计）
 
 export function buildUpper(K) {
   const {THREE, ctx, G, add, box, cyl, sph, disc, strip, shapeOf, ring, inRR, M, tex, cvs, rn, ht, hs, R, HH, CX, CZ0, CZ1, U0, UC, SX, SZ, SR0, SR1, HOLE, A0, TOT, PIE, Yf, W2L} = K;
@@ -617,7 +617,7 @@ export function buildUpper(K) {
       hint: () => ['起身', (ktv ? (ktv.real ? `正在唱《${ktv.song.title}》 · 跟着屏幕上的歌词唱` : '正在唱《茉莉花》 · 跟着屏幕上跳的小球') : (ktvMsg || '点一首歌开唱吧')) + (kpan ? ' · E 点歌' : '')],
       on: () => {ktvMsg = ''; if (ktvPanel()) {K.toast('KTV · 点歌台', '选歌、点歌，空格暂停、N 切歌 · E 再打开点歌台 · F 起身'); return;} const sg = ktvSing(); K.toast('《' + sg.title + '》', 'KTV · ' + (sg.synth ? '跟着屏幕上的简谱唱 · F 起身' : `伴奏：${sg.orig}（${sg.author}）· 词：游戏原创 · F 起身`)); K.emit('ktv');}, off: () => {ktvLeave(); ktvStop(); ktvMsg = ''; drawKTV(0, -1, 0);}})},
     {id: 'watch', lv: 1, x: -9.6, z: -15, r: 2.0, label: () => ['挑块手表', '首饰岛台 · 玻璃台面下一排表'], act: () => {K.toast('戴上了', pick(['一块铜色机械表', '一块钢带潜水表', '一块小巧的金表', '一块皮带的月相表'])); K.emit('watch');}},
-    {id: 'dress', lv: 1, x: -7.9, z: -15.3, r: 1.7, label: () => ['换一身衣服', '整面衣柜'], act: () => {curOutfit = outfits[outfitI++ % outfits.length]; K.toast('换好了', curOutfit); K.emit('dress');}},
+    {id: 'dress', lv: 1, x: -7.9, z: -15.3, r: 1.7, label: () => ['换装', '整面衣柜 · 发型、衣服、配饰随便换'], act: () => {if (ctx.wear) {ctx.wear.dress(); K.emit('dress'); return;} curOutfit = outfits[outfitI++ % outfits.length]; K.toast('换好了', curOutfit); K.emit('dress');}},   // 玩法设计 12-04：换装（wear.js）
     {id: 'sauna', lv: 1, x: -13.5, z: -13.5, r: 2.2, label: () => ['蒸桑拿', '85℃ · 体力慢慢恢复'], act: () => seat({kind: 'sauna', x: -13.78, z: -13.5, dy: -.37, face: [-1, 0], pitch: 0, out: [-15.2, -13.5],
       hint: () => ['出来', `蒸了 ${Math.floor(saunaT)} 秒 · 体力慢慢恢复`], on: () => {saunaT = 0; K.puff(-16.8, U + .9, -12, 5); K.toast('桑拿房 · 85℃', '往石头上浇一勺水，蒸汽一下冒起来 · F 出来'); K.emit('sauna');}})},
     ...TMX.map((x, i) => ({id: 'run' + i, lv: 1, x, z: TMZ - .7, r: 1.5, label: () => ['上跑步机', '朝着海跑 · 时速 10 公里'], act: () => seat({kind: 'run', x, z: TMZ - .1, dy: .17, face: [0, 1], pitch: 0, out: [x, TMZ - 1.75],
@@ -706,7 +706,7 @@ export function buildUpper(K) {
 
   // ---- 衣帽间：穿衣镜、鞋包柜、软凳、挂烫机 ----
   {cy(-11.4, -9.4, .015, .015, 0, 1.7, steelM, 6); cy(-11.4, -9.4, .18, .2, 0, .25, whiteM, 16); bx(-11.52, -11.28, 1.55, 1.75, -9.45, -9.35, whiteM); blk(-11.7, -11.1, -9.7, -9.1);}
-  tip('mirror', -11.5, -11.5, 1.5, ['照照镜子', '穿衣镜'], () => say('镜子里的你', '穿着：' + curOutfit));
+  tip('mirror', -11.5, -11.5, 1.5, ['照照镜子 · 换装', '穿衣镜'], () => {if (ctx.wear) {ctx.wear.dress(); return;} say('镜子里的你', '穿着：' + curOutfit);});
   tip('shelf', -11.3, -17.5, 1.6, ['挑个包、换双鞋', '鞋包柜'], () => say('换好了', pick(['一双白色帆布鞋 + 帆布托特包', '一双乐福鞋 + 皮质公文包', '一双跑鞋 + 双肩包', '一双凉拖 + 草编包（去海边）'])));
   sitAt('otto', -9.6, -11.3, [1, 0], [-9.6, -12.5], '坐在软凳上', '换鞋', -.6, 1.3);
   tip('steamer', -11.4, -10.3, 1.2, ['熨一下衬衫', '挂烫机'], () => {K.puff(-11.4, U + 1.4, -9.4, 2); sizzle(); say('衬衫熨平了');});
