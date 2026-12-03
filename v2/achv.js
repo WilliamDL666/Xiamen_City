@@ -39,6 +39,12 @@ const ACHV = [
   {id: 'cruise_night', cat: '交通', n: '夜游鹭江', d: '坐完一趟鹭江夜游，看到双子塔灯光秀', ic: '🌃', goal: 1, r: 30, on: 'cruise_voyage', count: 'times', arg: 'B'},
   // 送手信（玩法设计 12-03，gifts.js 好感满 5 颗心发 favor_max = 人物 id）；奖励总额要压在 3000 以内：30 + 20
   {id: 'favor_xu', cat: '逛', n: '老许的讲解', d: '和胡里山炮台的老许成了熟人，听他讲完克虏伯大炮的故事', ic: '💣', goal: 1, r: 30, on: 'favor_max', count: 'times', arg: 'xu'},
+  // 打工（玩法设计 12-03，jobs.js 发 job_shift / job_unit 岗位 id / job_level 'id:lv'）：奖励总额已到 3000 上限，这几个只给称号
+  {id: 'job_first', cat: '生活', n: '打工人', d: '在厦门的店里上完第一个班', ic: '💼', goal: 1, r: 0, on: 'job_shift', count: 'times'},
+  {id: 'job_milktea100', cat: '生活', n: '奶茶 100 杯', d: '在鹭岛茶语摇出 100 杯奶茶', ic: '🧋', goal: 100, r: 0, on: 'job_unit', count: 'times', arg: 'milktea'},
+  {id: 'job_cook100', cat: '生活', n: '沙茶面 100 碗', d: '在月华沙茶面后厨烫出 100 碗面', ic: '🍜', goal: 100, r: 0, on: 'job_unit', count: 'times', arg: 'cook'},
+  {id: 'job_waiter5', cat: '生活', n: '金牌服务员', d: '月华沙茶面服务员升到 5 级', ic: '🍽️', goal: 1, r: 0, on: 'job_level', count: 'times', arg: 'waiter:5'},
+  {id: 'job_courier100', cat: '生活', n: '快递 100 件', d: '在鹭岛快递驿站送出 100 件快递', ic: '📦', goal: 100, r: 0, on: 'job_unit', count: 'times', arg: 'courier'},
   {id: 'shelf_6', cat: '生活', n: '我的厦门小屋', d: '在家里的置物架上摆满一层（6 样）', ic: '🧸', goal: 1, r: 0, on: 'shelf_full', count: 'times'},   // 奖励总额已经到 3000 上限，这个只给成就不给钱（shelf.js）
   {id: 'favor_all', cat: '逛', n: '厦门有熟人', d: '林阿姨、小周、老许、阿琴，四个熟人的好感都满了', ic: '🤝', goal: 4, r: 20, on: 'favor_max', count: 'unique'},
   {id: 'cruise_photog', cat: '收集', n: '邮轮摄影师', d: '在「鼓浪屿号」上把船头、船名牌、救生圈墙、两台望远镜都拍一遍', ic: '🛳️', goal: 5, r: 50, on: 'cruise_photo', count: 'unique'},

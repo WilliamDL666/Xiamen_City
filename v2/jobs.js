@@ -1,0 +1,185 @@
+// ---------- 打工（玩法设计 2026-12-03，总策划《总策划-打工玩法设计》，用户：「赚钱的东西可以多一些，还可以摇奶茶，当服务员，送快递，当厨师」）----------
+// 框架：岗位表、营业时间、打卡上班（员工位按 F）、班次、下班结算（底薪 / 提成 / 小费 / 星级分开列）、等级 1~5（按好评升级）、体力、成就和每日委托事件。
+// 做法（三点五节）：C 模式 = 镜头固定在员工位 + 外包的半透明操作面板（摇奶茶 milktea.js、沙茶面后厨 cook.js），3D 里 Q 版客人排队、拿到东西笑着走、等太久生气走；
+//   面板没到之前用这里的占位面板（数字键 1~3 做好递出），流程照样走通。B 模式（服务员、送快递）在场景里玩，见 jobs_b.js（后面几块）。
+// 界面（UI设计 12-03 接口）：ctx.work = {jobs(), go(id), cur(), state(), setStation(id, pos)}；数据变了发 ctx.emit('work')；
+//   上班 / HUD / 结算用 window.xmUI.workIn / workHud / workResult，没加载时用这里的简易兜底。
+// 员工位：地编搭好店以后 ctx.work.setStation(id, {x, z, y, yaw}) 对位置；现在是中山路骑楼廊下的占位点。
+// 事件：job_shift {id, served, stars, total}（每日委托、成就）、job_unit 岗位 id（每做一单发一次，成就「奶茶 100 杯」这种）、job_level 'id:lv'。存档 xm.jobs
+import {makeToy} from './toy.js?v=584';
+
+// 数值（每现实分钟 ¥8~14）：一班约 2.5 分钟；底薪 + 每单提成 + 小费。等级每升一级底薪和提成 +12%
+const JOBS = [
+  {id: 'milktea', title: '奶茶店员', shop: '鹭岛茶语', where: '中山路', hours: [600, 1320], base: 15, per: 3, unit: '杯', st: 12, mode: 'C', panel: ['./milktea.js', 'openMilktea'],
+    ad: '摇得一手好奶茶，半糖少冰记得牢', boss: {n: '阿芬姐', k: 'job_milktea'}, ranks: ['见习店员', '摇茶学徒', '熟手店员', '摇茶能手', '金牌奶茶师'],
+    st0: {x: -1613.33, z: -1480.92, yaw: -3.03}},
+  {id: 'waiter', title: '服务员', shop: '月华沙茶面', where: '中山路', hours: [420, 1290], base: 15, per: 4, unit: '桌', st: 14, mode: 'B',
+    ad: '领座、点单、上菜、收桌，眼观六路', boss: {n: '月华姨', k: 'job_waiter'}, ranks: ['见习服务员', '跑堂', '熟手服务员', '店堂能手', '金牌服务员'],
+    st0: {x: -1636.4, z: -1499.6, yaw: .112}},
+  {id: 'courier', title: '快递员', shop: '鹭岛快递驿站', where: '镇海路', hours: [480, 1200], base: 0, per: 4, unit: '件', st: 16, mode: 'B',
+    ad: '一趟七八件，路线自己排，老小区要爬楼', boss: {n: '老郑', k: 'job_courier'}, ranks: ['见习快递员', '跑腿小哥', '熟手快递员', '片区能手', '鹭岛快递王'],
+    st0: {x: -1003, z: -1640, yaw: 0}},
+  {id: 'cook', title: '后厨', shop: '月华沙茶面', where: '中山路', hours: [420, 1290], base: 18, per: 3, unit: '碗', st: 14, mode: 'C', panel: ['./cook.js', 'openCook'],
+    ad: '配料下漏勺，鱿鱼烫老了要挨骂', boss: {n: '月华姨', k: 'job_cook'}, ranks: ['帮厨', '烫面学徒', '熟手师傅', '大师傅', '沙茶面大师'],
+    st0: {x: -1637.64, z: -1499.73, yaw: .112}},
+];
+const XP = [0, 4, 10, 18, 30];   // 累计好评到这么多升到 2~5 级（★2 算 1 个好评，★3 算 2 个）
+const SHIFT_S = 150;            // 占位面板一班 150 秒
+
+export async function makeJobs(ctx) {
+  const {THREE, scene} = ctx, PI = Math.PI;
+  for (let n = 0; n < 120 && !(ctx.game && ctx.game.clock && ctx.__P); n++) await new Promise(r => setTimeout(r, 500));
+  const G = ctx.game; if (!G || !G.clock) return null;
+  const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
+  const emit = (e, v) => {try {ctx.emit && ctx.emit(e, v);} catch (err) {}};
+  const LS = 'xm.jobs', S = (() => {try {return Object.assign({j: {}}, JSON.parse(localStorage.getItem(LS)) || {});} catch (e) {return {j: {}};}})();
+  const save = () => {try {localStorage.setItem(LS, JSON.stringify(S));} catch (e) {}};
+  const js = id => S.j[id] || (S.j[id] = {xp: 0, shifts: 0, best: 0, units: 0, earned: 0});
+  const lvOf = id => {const x = js(id).xp; let l = 1; for (let i = 1; i < XP.length; i++) if (x >= XP[i]) l = i + 1; return l;};
+  const byId = id => JOBS.find(j => j.id === id);
+  // 外包文案（任务书 15，jobs.json → ctx.content.jobs）到了就用：岗位名、店名、招聘语、老板、称号
+  const txt = (j, k) => {const c = ctx.content && ctx.content.jobs && ctx.content.jobs[j.id]; return c && c[k] != null ? c[k] : j[k];};
+  const mday = () => ((G.clock() % 1440) + 1440) % 1440;
+  const isOpen = j => {const [a, b] = j.hours, m = mday(); return a <= b ? m >= a && m < b : m >= a || m < b;};
+  const hm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const mult = lv => 1 + .12 * (lv - 1);
+  const station = j => S.pos && S.pos[j.id] || j.st0;
+
+  // ---- 给 UI设计 的接口 ----
+  function jobs() {
+    return JOBS.map(j => {const s = js(j.id), lv = lvOf(j.id), m = mult(lv), at = station(j);
+      return {id: j.id, title: txt(j, 'title'), shop: txt(j, 'shop'), where: j.where, hours: j.hours.slice(), open: isOpen(j),
+        pay: {base: Math.round(j.base * m), per: Math.round(j.per * m * 10) / 10, unit: j.unit}, lv, rank: (txt(j, 'ranks') || j.ranks)[lv - 1], xp: s.xp, xpNext: lv < 5 ? XP[lv] : null,
+        st: j.st, ad: txt(j, 'ad'), boss: txt(j, 'boss') || j.boss, at: {x: at.x, z: at.z, n: txt(j, 'shop')}, shifts: s.shifts, best: s.best || 0,
+        locked: j.mode === 'B' && !B[j.id] ? '岗位还在准备中（店面搭好就开）' : undefined};});
+  }
+  function go(id) {const j = byId(id); if (!j) return false; const at = station(j);
+    if (ctx.quests && ctx.quests.navTo) ctx.quests.navTo({x: at.x, z: at.z, n: txt(j, 'shop') + ' · ' + txt(j, 'title'), d: `${hm(j.hours[0])}–${hm(j.hours[1])} 营业 · 到员工位按 F 打卡上班`});
+    toast('去上班：' + txt(j, 'shop'), `跟着光柱走 · ${j.where} · ${isOpen(j) ? '现在营业中' : '现在还没开门，' + hm(j.hours[0]) + ' 开'}`); return true;}
+  let cur = null;   // 正在上班：{j, t0, ...}
+
+  // ---- 打卡：员工位 F 提示 ----
+  const pr = document.createElement('div'); pr.className = 'panel xprompt'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; pr.style.display = 'none'; document.body.appendChild(pr);
+  let prK = '', near = null;
+  const show = (a, b = '') => {const k = a ? a + b : ''; if (k === prK) return; prK = k; if (!a) {pr.style.display = 'none'; return;} pr.style.display = 'flex'; pr.querySelector('span').textContent = a; pr.querySelector('small').textContent = b;};
+  // 员工位小标记：地上一块「员工通道」黄牌（走近才看得出是哪）
+  const signM = new THREE.MeshStandardMaterial({color: '#f2c14e', roughness: .6}); signM.userData.toy = true;
+  const marks = {};
+  function placeMark(j) {const at = station(j); if (marks[j.id]) scene.remove(marks[j.id]);
+    // 落脚点（每日委托「今天去××上一个班」的光柱按名字找）：站在员工位前 1.2 米
+    const sn = j.shop + ' · ' + j.title, sp = {name: sn, sub: `打工 · 到员工位按 F 打卡上班`, x: at.x + Math.sin(at.yaw) * 1.2, z: at.z + Math.cos(at.yaw) * 1.2, yaw: at.yaw + PI}, k = ctx.spots.findIndex(s => s.name === sn); if (k >= 0) ctx.spots[k] = sp; else ctx.spots.push(sp); const g = new THREE.Mesh(new THREE.CylinderGeometry(.45, .45, .03, 20), signM); g.position.set(at.x, (at.y != null ? at.y : ctx.ground(at.x, at.z)) + .02, at.z); g.name = 'job_mark_' + j.id; scene.add(g); marks[j.id] = g;}
+  JOBS.forEach(placeMark);
+  addEventListener('keydown', e => {if (e.code !== 'KeyF' || e.repeat || cur || !near || !(ctx.getMode && ctx.getMode() === 'walk')) return; e.stopImmediatePropagation(); e.preventDefault(); clockIn(near);}, true);
+  let wasOpen = '';
+  (ctx.onFrame = ctx.onFrame || []).push(dt => {
+    const P = ctx.__P; near = null;
+    for (const id in marks) if (marks[id].parent !== scene) scene.add(marks[id]);   // 城市地块卸载时被一起摘掉的话挂回去
+    const op = JOBS.map(j => isOpen(j) ? 1 : 0).join(''); if (op !== wasOpen) {wasOpen = op; emit('work');}
+    if (cur) {cur.tick && cur.tick(dt); show(); return;}
+    if (!P || !(ctx.getMode && ctx.getMode() === 'walk')) {show(); return;}
+    for (const j of JOBS) {const at = station(j); if (Math.hypot(P.x - at.x, P.z - at.z) < 1.6 && Math.abs(P.y - (at.y != null ? at.y : ctx.ground(at.x, at.z))) < 2) {near = j; break;}}
+    if (!near) {show(); return;}
+    const lv = lvOf(near.id), m = mult(lv);
+    show(isOpen(near) ? `打卡上班 · ${txt(near, 'shop')}${txt(near, 'title')}` : `${txt(near, 'shop')} · 还没开门`,
+      isOpen(near) ? `Lv${lv} · 底薪 ¥${Math.round(near.base * m)} + 每${near.unit} ¥${Math.round(near.per * m * 10) / 10} · 一班约 2~3 分钟 · 体力 -${near.st}` : `营业时间 ${hm(near.hours[0])}–${hm(near.hours[1])}`);
+  });
+
+  function clockIn(j) {
+    if (!isOpen(j)) {toast(txt(j, 'shop') + '还没开门', `营业时间 ${hm(j.hours[0])}–${hm(j.hours[1])}`); return;}
+    if ((G.S.st || 0) < j.st) {toast('太累了，上不了班', `体力要 ${j.st} 以上 · 先去吃点东西`); return;}
+    const runner = j.mode === 'C' ? runC : B[j.id]; if (!runner) {toast(txt(j, 'shop') + '还在装修', '这个岗位的店面还在搭，过几天再来'); return;}
+    const boss = txt(j, 'boss') || j.boss, line = (ctx.content && ctx.content.jobs && ctx.content.jobs[j.id] && ctx.content.jobs[j.id].hello) || `来啦！今天也拜托你了。`;
+    if (window.xmUI && xmUI.workIn) xmUI.workIn({job: jobRow(j.id), line}); else toast(`${boss.n}：${line}`, `${txt(j, 'shop')} · ${txt(j, 'title')} · 上班啦`);
+    cur = {j, t0: performance.now()}; emit('work');
+    runner(j, lvOf(j.id), r => clockOut(j, r));
+  }
+  const jobRow = id => jobs().find(o => o.id === id);
+
+  // ---- 下班结算：底薪（乱玩也给）+ 提成（每单）+ 小费 + 星级；好评升级 ----
+  function clockOut(j, r = {}) {
+    const lv = lvOf(j.id), m = mult(lv), served = Math.max(0, r.served | 0), stars = Math.max(1, Math.min(3, r.stars | 0 || 1)), quitEarly = !!r.quit && served < 3;
+    const base = quitEarly ? Math.round(j.base * m * .4) : Math.round(j.base * m), per = Math.round(served * j.per * m), tips = Math.max(0, Math.round(r.tips || 0)), bonus = Math.max(0, Math.round(r.bonus || 0));
+    const total = base + per + tips + bonus, s = js(j.id), lv0 = lv;
+    s.shifts++; s.units += served; s.earned += total; s.best = Math.max(s.best || 0, stars); s.xp += stars >= 3 ? 2 : stars >= 2 ? 1 : 0; save();
+    G.S.st = Math.max(0, (G.S.st || 0) - j.st);
+    const lv1 = lvOf(j.id), lvUp = lv1 > lv0 ? {lv: lv1, rank: (txt(j, 'ranks') || j.ranks)[lv1 - 1]} : undefined;
+    cur = null; emit('work');
+    emit('job_shift', {id: j.id, served, stars, total}); for (let k = 0; k < served; k++) emit('job_unit', j.id); if (lvUp) emit('job_level', j.id + ':' + lv1);
+    const boss = txt(j, 'boss') || j.boss, cl = ctx.content && ctx.content.jobs && ctx.content.jobs[j.id], line = (cl && cl['bye' + stars]) || (stars >= 3 ? '干得漂亮！明天还来啊。' : stars >= 2 ? '不错不错，辛苦了。' : '今天有点手忙脚乱，慢慢来。');
+    const pay = () => {ctx.wallet && ctx.wallet.add(total, `打工 · ${txt(j, 'shop')}${txt(j, 'title')}`);};
+    const res = {job: jobRow(j.id), base, per: {n: served, amt: per, unit: j.unit}, tips, bonus: bonus || undefined, total, stars, line: `${boss.n}：${line}`, lvUp};
+    pay();   // 钱下班就到账，不等结算弹窗关掉（弹窗只负责显示）
+    if (window.xmUI && xmUI.workResult) xmUI.workResult(Object.assign(res, {onClose: () => {}})); else fallbackResult(j, res);
+  }
+  function fallbackResult(j, r) {
+    const el = document.createElement('div'); el.className = 'panel'; el.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;padding:18px 22px;border-radius:18px;min-width:280px;font:14px "Microsoft YaHei",sans-serif;background:var(--card,#fffdf6);color:var(--cink,#33281f);box-shadow:0 14px 40px rgba(0,0,0,.3)';
+    el.innerHTML = `<h3 style="margin:0 0 8px">下班啦 · ${txt(j, 'shop')}${txt(j, 'title')}</h3><div>底薪 ¥${r.base}</div><div>提成 ${r.per.n} ${j.unit} × ¥${Math.round(j.per * mult(lvOf(j.id)) * 10) / 10} = ¥${r.per.amt}</div><div>小费 ¥${r.tips}</div>${r.bonus ? `<div>奖金 ¥${r.bonus}</div>` : ''}<div style="font-size:18px;font-weight:700;margin:6px 0">合计 ¥${r.total}　<span style="color:#e0a020">${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}</span></div><div style="color:#7a5a3a">${r.line}</div>${r.lvUp ? `<div style="color:#2f7a55;font-weight:700">升到 Lv${r.lvUp.lv} · ${r.lvUp.rank}！</div>` : ''}<div style="margin-top:10px;font-size:12px;color:#8a7a6a">点一下关闭</div>`;
+    el.addEventListener('click', () => el.remove()); document.body.appendChild(el); setTimeout(() => el.remove(), 9000);
+  }
+
+  // =================== C 模式：镜头固定在员工位 + 操作面板 + 3D 排队客人 ===================
+  const TOY = makeToy(THREE), SHIRTS = ['#e0463c', '#3f7faf', '#f2c14e', '#5fbf7f', '#c86fb0', '#ef8c3a'];
+  function runC(j, lv, done) {
+    const at = station(j), y0 = at.y != null ? at.y : ctx.ground(at.x, at.z), fx = Math.sin(at.yaw), fz = Math.cos(at.yaw), sx = Math.cos(at.yaw), sz = -Math.sin(at.yaw);
+    const P = ctx.__P, back = {x: P.x, z: P.z, y: P.y, yaw: P.yaw, pitch: P.pitch};
+    // 镜头：站在员工位往外看，略低头看柜台和排队的人；每帧按住，不让走开
+    const hold = {x: at.x, z: at.z, y: y0, yaw: at.yaw, pitch: -.12};
+    const onWalk = Pp => {if (!cur || cur.j !== j) return; Pp.x = hold.x; Pp.z = hold.z; Pp.y = hold.y; Pp.yaw = hold.yaw; Pp.pitch = hold.pitch;};
+    (ctx.onWalk = ctx.onWalk || []).push(onWalk);
+    // 3D 客人：从门外（员工位前 9 米）走到排队位（前 1.6 米，左右错开），拿到东西开心地蹦一下走掉；等太久红着脸走掉
+    const people = new Map(), slotPos = k => [at.x + fx * 1.7 + sx * (k - 1) * 1.1, at.z + fz * 1.7 + sz * (k - 1) * 1.1], doorPos = [at.x + fx * 9 + sx * 2, at.z + fz * 9 + sz * 2];
+    let slotUse = [null, null, null];
+    function onCustomer(ev) {
+      if (!ev) return;
+      if (ev.type === 'arrive') {const k = slotUse.indexOf(null); const av = TOY.chibi({shirt: SHIRTS[Math.floor(Math.random() * SHIRTS.length)], pants: '#3a4a6a', hair: Math.random() < .5 ? '#2a2220' : '#5a3a22'}); av.traverse(o => {if (o.isMesh) o.castShadow = true;});
+        av.position.set(doorPos[0], ctx.ground(doorPos[0], doorPos[1]), doorPos[1]); scene.add(av); const p = {av, k: k < 0 ? 0 : k, st: 'in', t: 0}; if (k >= 0) slotUse[k] = ev.id; people.set(ev.id, p);}
+      else if (people.has(ev.id)) {const p = people.get(ev.id); p.st = ev.type === 'served' ? 'happy' : 'angry'; p.t = 0; if (slotUse[p.k] === ev.id) slotUse[p.k] = null;
+        if (p.st === 'angry') p.av.traverse(o => {if (o.isMesh && o.material && o.material.color && /f5c|ffd|f0c|fce/i.test(o.material.color.getHexString())) {o.material = o.material.clone(); o.material.color.set('#ff9a8a');}});}   // 脸红了
+    }
+    const walkTo = (p, tx, tz, dt, sp = 1.6) => {const a = p.av.position, dx = tx - a.x, dz = tz - a.z, d = Math.hypot(dx, dz); if (d < .05) return true; const s = Math.min(d, sp * dt); a.x += dx / d * s; a.z += dz / d * s; a.y = ctx.ground(a.x, a.z); p.av.rotation.y = Math.atan2(dx, dz);
+      const L = p.av.userData.legs; if (L) {const w = Math.sin(performance.now() / 90) * .5; L[0].rotation.x = w; L[1].rotation.x = -w;} return false;};
+    cur.tick = dt => {for (const [id, p] of people) {p.t += dt;
+      if (p.st === 'in') {const [tx, tz] = slotPos(p.k); if (walkTo(p, tx, tz, dt)) {p.av.rotation.y = at.yaw + PI; const L = p.av.userData.legs; if (L) L[0].rotation.x = L[1].rotation.x = 0;}}
+      else {const leave = [doorPos[0] + (p.st === 'angry' ? -sx * 3 : sx * 3), doorPos[1] + (p.st === 'angry' ? -sz * 3 : sz * 3)];
+        if (p.st === 'happy' && p.t < .5) {p.av.position.y = ctx.ground(p.av.position.x, p.av.position.z) + Math.sin(p.t / .5 * PI) * .35; continue;}
+        if (walkTo(p, leave[0], leave[1], dt, p.st === 'angry' ? 2.4 : 1.5) || p.t > 12) {scene.remove(p.av); people.delete(id);}}}};
+    const finish = r => {ctx.onWalk = (ctx.onWalk || []).filter(f => f !== onWalk); for (const [, p] of people) scene.remove(p.av); people.clear();
+      if (hud) hud.close(); const Pp = ctx.__P; Pp.x = back.x; Pp.z = back.z; Pp.y = back.y; Pp.yaw = back.yaw; Pp.pitch = 0; done(r);};
+    let hud = null;
+    const opts = {level: lv, toast, onCustomer, scene: true, onEnd: r => finish(r || {})};
+    const [file, fn] = j.panel || [];
+    import(file).then(m => {if (!m[fn]) throw 0; m[fn](opts);}).catch(() => {hud = placeholderPanel(j, lv, opts);});
+  }
+  // 占位操作面板（外包面板没到之前）：屏幕下方半透明，最多挂 3 单，数字键 1~3「做好递出」（做一杯要 2 秒），等太久客人走掉
+  function placeholderPanel(j, lv, o) {
+    const el = document.createElement('div'); el.className = 'panel'; el.style.cssText = 'position:fixed;left:50%;bottom:104px;transform:translateX(-50%);z-index:30;width:min(720px,94vw);padding:12px 16px;border-radius:18px;background:rgba(255,250,240,.86);font:14px "Microsoft YaHei",sans-serif;color:#3a2a20;box-shadow:0 10px 30px rgba(0,0,0,.25)';
+    document.body.appendChild(el);
+    const ITEMS = j.id === 'cook' ? ['沙茶面 · 大肠 + 鱿鱼', '沙茶面 · 鸭血 + 豆腐', '沙茶面 · 虾 + 瘦肉', '面线糊 · 油条'] : ['珍珠奶茶 · 半糖少冰', '四季春 · 去冰', '杨枝甘露 · 正常糖', '芋泥波波 · 少糖'];
+    let t = 0, nid = 1, served = 0, tips = 0, happy = 0, lost = 0, next = 2, making = null; const orders = [];
+    const endIt = quit => {clearInterval(iv); removeEventListener('keydown', key, true); el.remove(); for (const q of orders) o.onCustomer({type: 'leave', id: q.id, happy: false});
+      const stars = served === 0 ? 1 : lost === 0 && happy >= served * .7 ? 3 : happy >= served * .4 ? 2 : 1; o.onEnd({pay: 0, tips, stars, served, quit});};
+    const key = e => {const m = /^(?:Digit|Numpad)([1-3])$/.exec(e.code); if (m) {e.stopImmediatePropagation(); e.preventDefault(); const q = orders[+m[1] - 1]; if (q && !making) making = {q, t: 0};}
+      else if (e.code === 'Escape') {e.stopImmediatePropagation(); endIt(true);}};
+    addEventListener('keydown', key, true);
+    const iv = setInterval(() => {const dt = .1; t += dt; next -= dt;
+      // 数值：一班 150 秒来 6~7 位客人，做一杯 4 秒；全做好约 ¥15 + 7×¥3 + 小费 ¥7 ≈ ¥43 / 2.5 分钟 ≈ 每分钟 ¥17（Lv1 满分上限；正常玩 ¥11~14，乱玩只拿底薪约 ¥6）
+      if (next <= 0 && orders.length < 3 && t < SHIFT_S - 10) {const q = {id: nid++, item: ITEMS[Math.floor(Math.random() * ITEMS.length)], wait: 0, max: Math.max(16, 30 - lv * 1.5 - t / 20)}; orders.push(q); o.onCustomer({type: 'arrive', id: q.id}); next = Math.max(17, 25 - t / 30);}
+      for (const q of orders.slice()) {if (making && making.q === q) continue; q.wait += dt; if (q.wait > q.max) {orders.splice(orders.indexOf(q), 1); lost++; o.onCustomer({type: 'leave', id: q.id, happy: false}); o.toast('客人等太久走了', q.item);}}
+      if (making) {making.t += dt; if (making.t >= 4) {const q = making.q; making = null; orders.splice(orders.indexOf(q), 1); served++; const left = 1 - q.wait / q.max; const tip = left > .5 ? 1 : 0; tips += tip; if (tip) happy++; o.onCustomer({type: 'served', id: q.id, happy: tip > 0});}}
+      if (t >= SHIFT_S) {endIt(false); return;}
+      el.innerHTML = `<div style="display:flex;justify-content:space-between;margin-bottom:6px"><b>${txt(j, 'shop')} · ${txt(j, 'title')}（占位面板，外包的${j.id === 'cook' ? '后厨' : '摇奶茶'}面板到了就换）</b><span>还剩 ${Math.ceil(SHIFT_S - t)} 秒 · 已做 ${served} ${j.unit} · 小费 ¥${tips}</span></div>`
+        + `<div style="display:flex;gap:8px">${[0, 1, 2].map(i => {const q = orders[i]; if (!q) return '<div style="flex:1;padding:8px;border-radius:12px;background:rgba(0,0,0,.05);color:#aaa">（空）</div>'; const left = Math.max(0, 1 - q.wait / q.max), mk = making && making.q === q;
+          return `<div style="flex:1;padding:8px;border-radius:12px;background:#fff"><b>${i + 1}</b> ${q.item}<div style="height:6px;border-radius:3px;background:#eee;margin-top:6px"><div style="height:6px;border-radius:3px;width:${mk ? making.t / 4 * 100 : left * 100}%;background:${mk ? '#3f7faf' : left > .5 ? '#5fbf7f' : left > .25 ? '#f2c14e' : '#e0463c'}"></div></div><small>${mk ? '做着呢…' : '按 ' + (i + 1) + ' 做好递出'}</small></div>`;}).join('')}</div>`
+        + `<div style="margin-top:6px;font-size:12px;color:#8a7a6a">数字键 1~3 选单子做（每${j.unit}约 4 秒）· 客人等太久会生气走掉 · Esc 提前下班（只拿四成底薪）</div>`;}, 100);
+    return {close() {}};
+  }
+
+  // =================== B 模式（服务员、送快递）：后面几块做，接口 B[id](j, lv, done) ===================
+  const B = {};
+  const api = ctx.work = {jobs, go, cur: () => cur ? cur.j.id : null, state: () => JSON.parse(JSON.stringify(S)), JOBS, B,
+    setStation(id, pos) {const j = byId(id); if (!j || !pos) return false; S.pos = S.pos || {}; S.pos[id] = {x: pos.x, z: pos.z, y: pos.y, yaw: pos.yaw || 0}; save(); placeMark(j); emit('work'); return true;},
+    resetStation(id) {if (S.pos) delete S.pos[id]; save(); const j = byId(id); if (j) placeMark(j);}};
+  console.log('打工：' + JOBS.map(j => txt(j, 'shop') + txt(j, 'title')).join('、'));
+  emit('work');
+  return api;
+}
