@@ -6,11 +6,12 @@
 //   上班 / HUD / 结算用 window.xmUI.workIn / workHud / workResult，没加载时用这里的简易兜底。
 // 员工位：地编搭好店以后 ctx.work.setStation(id, {x, z, y, yaw}) 对位置；现在是中山路骑楼廊下的占位点。
 // 事件：job_shift {id, served, stars, total}（每日委托、成就）、job_unit 岗位 id（每做一单发一次，成就「奶茶 100 杯」这种）、job_level 'id:lv'。存档 xm.jobs
-import {makeToy} from './toy.js?v=596';
+import {makeToy} from './toy.js?v=597';
 
-// 数值（每现实分钟 ¥8~14）：一班约 2.5 分钟；底薪 + 每单提成 + 小费。等级每升一级底薪和提成 +12%
+// 数值（每现实分钟 ¥12~14，总策划 12-03 定：和网约车相当或略高）：一班约 2.5 分钟；底薪 + 每单提成 + 小费。等级每升一级底薪和提成 +12%
+//   C 模式外包面板：底薪 ¥8（传 base 给面板）、提成 ¥3 照面板、小费按面板的减半（传 tipK: .5），面板记分牌和游戏结算对得上
 const JOBS = [
-  {id: 'milktea', title: '奶茶店员', shop: '鹭岛茶语', where: '中山路', hours: [600, 1320], base: 15, per: 3, unit: '杯', st: 12, mode: 'C', panel: ['./milktea.js', 'openMilkTea'],
+  {id: 'milktea', title: '奶茶店员', shop: '鹭岛茶语', where: '中山路', hours: [600, 1320], base: 8, per: 3, unit: '杯', st: 12, mode: 'C', panel: ['./milktea.js', 'openMilkTea'],
     ad: '摇得一手好奶茶，半糖少冰记得牢', boss: {n: '阿芬姐', k: 'job_milktea'}, ranks: ['见习店员', '摇茶学徒', '熟手店员', '摇茶能手', '金牌奶茶师'],
     st0: {x: -1613.33, z: -1480.92, yaw: -3.03}},
   {id: 'waiter', title: '服务员', shop: '月华沙茶面', where: '中山路', hours: [420, 1290], base: 15, per: 4, unit: '桌', st: 14, mode: 'B',
@@ -19,7 +20,7 @@ const JOBS = [
   {id: 'courier', title: '快递员', shop: '鹭岛快递驿站', where: '镇海路', hours: [480, 1200], base: 0, per: 4, unit: '件', st: 16, mode: 'B',
     ad: '一趟七八件，路线自己排，老小区要爬楼', boss: {n: '老郑', k: 'job_courier'}, ranks: ['见习快递员', '跑腿小哥', '熟手快递员', '片区能手', '鹭岛快递王'],
     st0: {x: -1190, z: -1140, yaw: 2.36}},   // 占位：镇海路地铁站旁边（地编搭好驿站会 setStation）
-  {id: 'cook', title: '后厨', shop: '月华沙茶面', where: '中山路', hours: [420, 1290], base: 18, per: 3, unit: '碗', st: 14, mode: 'C', panel: ['./cook.js', 'openCook'],
+  {id: 'cook', title: '后厨', shop: '月华沙茶面', where: '中山路', hours: [420, 1290], base: 8, per: 3, unit: '碗', st: 14, mode: 'C', panel: ['./cook.js', 'openCook'],
     ad: '配料下漏勺，鱿鱼烫老了要挨骂', boss: {n: '阿珍姨', k: 'job_cook'}, ranks: ['帮厨', '烫面学徒', '熟手师傅', '大师傅', '沙茶面大师'],
     st0: {x: -1637.64, z: -1499.73, yaw: .112}},
 ];
@@ -41,7 +42,7 @@ export async function makeJobs(ctx) {
   //   老板 boss 是字符串「阿珍姨 · 老板娘」，这里包成 {n, k} 给 UI；台词字段：boss_in 上班、boss_out_good / boss_out_bad 下班、levelup 升级、
   //   cust_happy / cust_meh / cust_angry 客人头顶气泡、tips 上班时左上角轮播、orders_flavor 奶茶点单、table_lines 服务员记单、recipient / notes 快递、basket_call 后厨吆喝
   let TX = {};
-  fetch('./data/content/jobs.json?v=596').then(r => r.json()).then(d => {TX = d || {}; emit('work');}).catch(() => {});
+  fetch('./data/content/jobs.json?v=597').then(r => r.json()).then(d => {TX = d || {}; emit('work');}).catch(() => {});
   const raw = (id, k) => {const c = (ctx.content && ctx.content.jobs && ctx.content.jobs[id]) || TX[id]; return c ? c[k] : undefined;};
   const say = (id, k, def = '') => {const a = raw(id, k); return Array.isArray(a) ? (a.length ? a[Math.floor(Math.random() * a.length)] : def) : (a || def);};
   const txt = (j, k) => {const v = raw(j.id, k);
@@ -144,6 +145,7 @@ export async function makeJobs(ctx) {
   tipEl.style.cssText = 'position:fixed;left:16px;top:66px;max-width:300px;padding:8px 12px;font-size:13px;line-height:1.5;z-index:7;display:none;pointer-events:none;transition:opacity .3s';
   document.body.appendChild(tipEl);
   let tipJ = null, tipT = 0;
+  function note(t) {if (!cur) return; tipEl.innerHTML = t; tipEl.style.display = 'block'; tipT = 3.5;}
   // 后厨新篮子进来：前厅吆喝一声（jobs.json 的 basket_call 取「三号桌，」这种开头，后面换成面板里真的那一碗），在提示位置停 4 秒
   function shout(order) {if (!cur) return; const m = /^(.+?桌)[，,]/.exec(say(cur.j.id, 'basket_call')); if (!m || !order) return;
     tipEl.innerHTML = `📣 ${m[1]}，${order.replace(/、/g, '').replace(' + ', '')}！`; tipEl.style.display = 'block'; tipT = 4;}
@@ -190,7 +192,8 @@ export async function makeJobs(ctx) {
     // 点单气泡说面板里真的那一单：外包奶茶面板来客后马上 toast('新客点单', '第 N 位：杨枝甘露 · 大杯 · 半糖 · 少冰 · 无小料')，从这里记下
     //   （jobs.json 的 orders_flavor 是随机说法，和面板的单子对不上，所以点单不用它）
     const ORD = new Map();
-    const toastC = (a, b = '') => {const m = a === '新客点单' && /^第 (\d+) 位：(.+)$/.exec(b); if (m) {ORD.set(+m[1], m[2].replace(/ · 无小料$/, '')); return;} toast(a, b);};   // 新客点单不出大字横幅（总策划 v=594）：小票 + 客人头顶气泡已经说了
+    const toastC = (a, b = '') => {const m = a === '新客点单' && /^第 (\d+) 位：(.+)$/.exec(b); if (m) {ORD.set(+m[1], m[2].replace(/ · 无小料$/, '')); return;}
+      if (a === '客人满意' || a === '客人不满意') {note(`${a === '客人满意' ? '😊' : '😕'} ${b}`); return;} toast(a, b);};   // 新客点单不出大字横幅（总策划 v=594）：小票 + 客人头顶气泡已经说了
     const say1 = (p, k, sec = 4) => {const t = say(j.id, k); if (!t) return; p.bub.userData.draw(t); p.bubT = sec;};
     function onCustomer(ev) {
       if (!ev) return;
@@ -218,9 +221,10 @@ export async function makeJobs(ctx) {
     let hud = null;
     let panel = null;
     // 外包面板打完会画自己的结算卡；我们统一用 UI设计 的结算弹窗，所以收到 onEnd 就把面板静默关掉
-    const opts = {level: lv, toast: toastC, onCustomer, scene: true, onEnd: r => {setTimeout(() => {try {panel && panel.close && panel.close();} catch (e) {}}, 0); finish(r || {});}};
+    const opts = {level: lv, toast: toastC, onCustomer, scene: true, base: Math.round(j.base * mult(lv)), tipK: .5,
+      onEnd: r => {try {panel && panel.close && panel.close();} catch (e) {} setTimeout(() => {try {panel && panel.close && panel.close();} catch (e) {}}, 0); finish(r || {});}};
     const [file, fn] = j.panel || [];
-    import(file + '?v=596').then(m => {if (!m[fn]) throw 0; panel = m[fn](opts);}).catch(() => {hud = placeholderPanel(j, lv, opts);});
+    import(file + '?v=597').then(m => {if (!m[fn]) throw 0; panel = m[fn](opts);}).catch(() => {hud = placeholderPanel(j, lv, opts);});
   }
   // 占位操作面板（外包面板没到之前）：屏幕下方半透明，最多挂 3 单，数字键 1~3「做好递出」（做一杯要 2 秒），等太久客人走掉
   function placeholderPanel(j, lv, o) {
@@ -251,7 +255,7 @@ export async function makeJobs(ctx) {
   const api = ctx.work = {jobs, go, cur: () => cur ? cur.j.id : null, state: () => JSON.parse(JSON.stringify(S)), JOBS, B, say, panelMode,   // say(岗位, 字段)：jobs.json 里随机一条（B 模式用）
     setStation(id, pos) {const j = byId(id); if (!j || !pos) return false; S.pos = S.pos || {}; S.pos[id] = {x: pos.x, z: pos.z, y: pos.y, yaw: pos.yaw || 0}; save(); placeMark(j); emit('work'); return true;},
     resetStation(id) {if (S.pos) delete S.pos[id]; save(); const j = byId(id); if (j) placeMark(j);}};
-  import('./jobs_b.js?v=596').then(m => m.makeJobsB(ctx)).catch(e => console.error('打工 B 模式', e));   // 服务员、送快递（在场景里玩）
+  import('./jobs_b.js?v=597').then(m => m.makeJobsB(ctx)).catch(e => console.error('打工 B 模式', e));   // 服务员、送快递（在场景里玩）
   console.log('打工：' + JOBS.map(j => txt(j, 'shop') + txt(j, 'title')).join('、'));
   emit('work');
   return api;

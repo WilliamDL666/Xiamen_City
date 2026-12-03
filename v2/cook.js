@@ -40,6 +40,8 @@ export function openCook(opts = {}) {
   const toast = typeof opts.toast === 'function' ? opts.toast : null;
   const onCustomer = typeof opts.onCustomer === 'function' ? opts.onCustomer : null;
   const onEnd = typeof opts.onEnd === 'function' ? opts.onEnd : null;
+  // 玩法设计 12-03（总策划定数值）：游戏里接入时传 base（满班底薪，默认 BASE）、tipK（小费倍率，默认 1）；记分牌、结算卡、onEnd 都按它算
+  const BASE_ = opts.base != null ? Math.max(0, +opts.base || 0) : BASE, TIPK = opts.tipK > 0 ? +opts.tipK : 1;
   const uid = 'ck' + (++SEQ), ac = new AbortController();
   let closed = false, raf = 0, last = performance.now() / 1000;
   const S = {
@@ -195,7 +197,7 @@ export function openCook(opts = {}) {
     const ok = S.bowl.good && wait <= PATIENCE;
     if (o) { o.served = true; o.servedAt = S.t; }
     S.served++; if (ok) S.satisfied++;
-    const tip = ok ? (wait <= 20 ? 3 : wait <= 32 ? 2 : 1) : 0; S.tips += tip;
+    const tipRaw = ok ? (wait <= 20 ? 3 : wait <= 32 ? 2 : 1) : 0, tips0 = S.tips; S.tipR = (S.tipR || 0) + tipRaw; S.tips = Math.round(S.tipR * TIPK); const tip = S.tips - tips0;
     call(onCustomer, {type: ok ? 'ok' : 'bad', order: o ? bowlName(o) : '出餐', tip, wait: +wait.toFixed(1)});
     note(ok ? '客人满意！' + (tip ? ' 小费 ¥' + tip : '') : '客人不太满意', !ok);
     tone(ok ? 1040 : 260, .16, .11, ok ? 'sine' : 'square');
@@ -241,7 +243,7 @@ export function openCook(opts = {}) {
   function finish(quit) {
     if (S.ended) return false;
     S.ended = true; S.quit = !!quit; S.done = true;
-    const base = quit ? 0 : BASE, pay = base + S.served * PER_BOWL;
+    const base = quit ? 0 : BASE_, pay = base + S.served * PER_BOWL;
     const st = stars();
     const res = {pay, tips: S.tips, stars: st, served: S.served, satisfied: S.satisfied, quit: !!quit};
     endEl.hidden = false;
@@ -249,7 +251,7 @@ export function openCook(opts = {}) {
     endEl.innerHTML = `<div class="card"><div class="cap">${quit ? '提前下班' : '一个班结束'}</div>
 <div class="stars">${starHtml}</div>
 <div class="title">${quit ? '辛苦了' : st >= 3 ? '师傅手艺真好！' : st >= 2 ? '干得不错' : '再练练'}</div>
-<div class="sub">${quit ? '没上满班，只有提成和小费' : '底薪 ¥' + BASE + ' + 提成 + 小费'}</div>
+<div class="sub">${quit ? '没上满班，只有提成和小费' : '底薪 ¥' + BASE_ + ' + 提成 + 小费'}</div>
 <div class="rows"><div><span>出了几碗</span><b>${S.served} 碗</b></div><div><span>满意的</span><b>${S.satisfied} 碗</b></div>
 <div><span>底薪</span><b>¥${base}${quit ? '（没上满班）' : ''}</b></div><div><span>提成</span><b>¥${S.served * PER_BOWL}</b></div><div><span>小费</span><b>¥${S.tips}</b></div></div>
 <div class="total"><span>总收入</span><b>¥${pay + S.tips}</b></div>
@@ -262,7 +264,7 @@ export function openCook(opts = {}) {
   function restart() {
     endEl.hidden = true;
     S.t = 0; S.orders = []; S.slots = []; S.bowl = null; S.sel = null; S.oid = 0; S.nextAt = 1.0;
-    S.served = S.satisfied = S.tips = 0; S.ended = false; S.quit = false; S.note = ''; S.noteT = 0; S.fx = []; S.done = false;
+    S.served = S.satisfied = S.tips = S.tipR = 0; S.ended = false; S.quit = false; S.note = ''; S.noteT = 0; S.fx = []; S.done = false;
     for (const id of timers) clearTimeout(id); timers.length = 0;
   }
   let sent = false;

@@ -34,6 +34,8 @@ export function openMilkTea(opts = {}) {
   const level = clamp(Math.round(Number(opts.level) || 1), 1, 5), cfg = LEVELS[level - 1];
   const scene = !!opts.scene;
   const toast = typeof opts.toast === 'function' ? opts.toast : null, onCustomer = typeof opts.onCustomer === 'function' ? opts.onCustomer : null, onEnd = typeof opts.onEnd === 'function' ? opts.onEnd : null;
+  // 玩法设计 12-03（总策划定数值）：游戏里接入时传 base（满班底薪，默认 15）、tipK（小费倍率，默认 1）；记分牌、结算卡、onEnd 都按它算，和游戏结算对得上
+  const BASE_ = opts.base != null ? Math.max(0, +opts.base || 0) : 15, TIPK = opts.tipK > 0 ? +opts.tipK : 1;
   const uid = 'mt' + (++SEQ), ac = new AbortController(), signal = ac.signal;
   let closed = false, raf = 0, last = performance.now() / 1000;
   const S = {t: 0, orders: [], tr: [], cup: null, sel: null, oid: 0, nextAt: 1.2, served: 0, satisfied: 0,
@@ -96,7 +98,7 @@ export function openMilkTea(opts = {}) {
   // ---- 一个班 ----
   function tutSeen() { try { return localStorage.getItem('xm.job.milktea.tut') === '1'; } catch (e) { return false; } }
   function startShift() {
-    S.t = 0; S.ended = false; S.quit = false; S.served = 0; S.satisfied = 0; S.tips = 0;
+    S.t = 0; S.ended = false; S.quit = false; S.served = 0; S.satisfied = 0; S.tips = 0; S.tipR = 0;
     S.orders = []; S.cup = null; S.sel = null; S.oid = 0; S.nextAt = 1.2; S.tr = []; S.fx = []; S.sh = {pos: 0, vel: 0, good: 0, target: 0};
     S.pourJar = -1; S.drag = null; S.shakeHold = false; S.spillCD = 0; S.noteT = 0; S.pumpT = 0; S.sealT = 0;
     S.sh = {pos: 0, vel: 0, good: 0, target: 0}; S.tutOn = !tutSeen();
@@ -197,20 +199,20 @@ export function openMilkTea(opts = {}) {
     if (c.top.length !== o.top.length || c.top.slice().sort().join() !== o.top.slice().sort().join()) errs.push('小料不对');
     if (c.shake < .6) errs.push('摇得不够');
     const ok = !errs.length, tip = ok ? 1 + (c.shake >= .92 ? 1 : 0) + (waited <= 14 ? 1 : 0) : 0;
-    S.served++; if (ok) S.satisfied++; S.tips += tip;
+    S.served++; if (ok) S.satisfied++; const tips0 = S.tips; S.tipR = (S.tipR || 0) + tip; S.tips = Math.round(S.tipR * TIPK); const tipShown = S.tips - tips0;
     S.orders = S.orders.filter(x => x !== o); if (S.sel === o.id) S.sel = null;
     S.cup = null; S.drag = null; S.shakeHold = false; S.pourJar = -1;
     addFx(LAY.serve.cx, LAY.serve.cy, ok ? 'spark' : 'puff', ok ? 18 : 10);
     note(ok ? '客人满意！小费 +¥' + tip : '客人不满意：' + errs[0], !ok);
     call(onCustomer, {type: 'served', id: o.id, happy: ok});
-    call(toast, ok ? '客人满意' : '客人不满意', '第 ' + o.id + ' 位：' + (ok ? '小费 +¥' + tip : errs[0]));
+    call(toast, ok ? '客人满意' : '客人不满意', '第 ' + o.id + ' 位：' + (ok ? (tipShown ? '小费 +¥' + tipShown : '谢谢') : errs[0]));
     if (S.tutOn) { S.tutOn = false; try { localStorage.setItem('xm.job.milktea.tut', '1'); } catch (e) { /* 存不了就下次再教 */ } }
   }
   // ---- 结算 ----
   function finishShift(quit) {
     if (S.ended) return;
     S.ended = true; S.quit = quit; S.pourJar = -1; S.shakeHold = false; S.drag = null;
-    const base = quit ? 0 : 15, comm = S.served * 3, pay = base + comm;
+    const base = quit ? 0 : BASE_, comm = S.served * 3, pay = base + comm;
     const rate = S.served ? S.satisfied / S.served : 0;
     const stars = rate >= .85 ? 3 : rate >= .6 ? 2 : 1;
     const res = {pay: pay, tips: S.tips, stars: stars, served: S.served, quit: quit};
