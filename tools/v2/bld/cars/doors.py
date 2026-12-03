@@ -164,7 +164,7 @@ def roof_liner(shell, inter, col):
         bm = mesh_from('hl', [m], {0: polys}, Vector()); bm_to_obj(bm, 'interior__i_headliner', [m], inter)
 
 
-def fix_cam(cd, need=.35, need_up=.24):
+def fix_cam(cd, need=.35, need_up=.30):
     """cam_driver 往前 / 两侧 / 上方（驾驶员会看的方向）离车里东西至少 need 米（游戏里镜头近裁剪面 0.3 米）；
     不够就往下、往车里、往后挪一点（挪得最少的那个），挪不到就取最好的"""
     from mathutils.bvhtree import BVHTree
