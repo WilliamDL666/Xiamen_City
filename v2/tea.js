@@ -10,6 +10,17 @@ const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
 const FONT = '"PingFang SC","Microsoft YaHei",system-ui,sans-serif';
+// ---- 插画（UI设计 12-04，外包任务书 18）：assets/ui/minigame/tea/*.webp，模块加载就开始下载；
+//      没下完 / 下载失败时 ART 里没有这一项，各个 draw 函数照旧用代码画（剖面图），不会白屏 ----
+const ART = {};
+for (const k of ['bg_tray', 'teapot', 'teapot_open', 'teapot_lid', 'kettle', 'cup_empty', 'cup_full', 'caddy', 'leaves', 'clip', 'towel']) {
+  try {const im = new Image(); im.onload = () => {ART[k] = im;}; im.src = new URL(`../assets/ui/minigame/tea/${k}.webp`, import.meta.url).href;} catch (e) {}
+}
+const POT_W = 210, KET_W = 150, CUP_W = 100;                    // 插画画多宽（场景坐标）
+// 按宽画一张图：(x, y) 是图里 (ax, ay) 那个比例点要对准的位置
+function img(c, im, x, y, w, ax = .5, ay = .5, rot = 0, alpha = 1) {
+  const h = w * im.height / im.width; c.save(); c.globalAlpha *= alpha; c.translate(x, y); if (rot) c.rotate(rot); c.drawImage(im, -ax * w, -ay * h, w, h); c.restore();
+}
 // ---- 场景坐标（画布内部逻辑尺寸 900×520，所有绘制和判定都按这个坐标系算） ----
 const SCENE = {w: 900, h: 520};
 const TRAY = {x: 64, y: 58, w: 772, h: 400};
@@ -134,6 +145,7 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
     leaves: 0, fills: [0, 0, 0], drops: [0, 0, 0], left: 9, clicked: false, idleT: 0, spill: 0, spillT: 0,
     hSum: 0, hT: 0, settleT: 0, msg: null});
   let S = fresh(), raf = 0, closed = false, resultSent = false, last = performance.now(), tNow = 0;
+  let lidK = 1, tiltK = 0, dripT = 0;                                       // 插画动画：壶盖拿起（1）/ 盖上（0）、巡城时壶往前倾
   // ---- 顶部提示 / 右侧进度 / 结束卡片 ----
   function syncHint() {
     const i = Math.min(S.step, STEPS.length - 1);
@@ -223,7 +235,7 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
   }
   function drip(p) {
     if (S.left <= 0) return;
-    S.left--;
+    S.left--; dripT = .3;                                      // 插画版：壶跟着往前点一下
     let hit = -1;
     for (let i = 0; i < 3; i++) if (Math.abs(p.x - CUPS[i].x) <= CUP.rx + 7) hit = i;
     if (hit >= 0) S.drops[hit]++; else showMsg('滴到茶盘上了', '要把每一滴滴进杯子里', true, .85);
@@ -248,6 +260,9 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
   // ---- 每帧更新 ----
   function update(dt) {
     tNow += dt;
+    dripT = Math.max(0, dripT - dt);
+    lidK += ((S.step <= 2 && S.phase !== 'over' ? 1 : 0) - lidK) * Math.min(1, dt * 5);   // 前三步壶盖拿下来放一边，之后盖回去
+    tiltK += ((S.step === 3 && S.hold) || (S.step === 4 && dripT > 0) ? 1 : 0) * Math.min(1, dt * 8) - tiltK * Math.min(1, dt * 8);
     if (S.msg && (S.msg.t += dt) >= S.msg.life) { S.msg = null; syncMsg(); }
     for (let i = fx.length - 1; i >= 0; i--) {
       const p = fx[i]; p.t += dt;
@@ -335,6 +350,14 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
     ctx.fillStyle = rg; ctx.fillRect(0, 0, SCENE.w, SCENE.h);
   }
   function drawTray() {
+    if (ART.bg_tray) {                                          // 实木茶盘插画（自带排水格栅）
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 26; ctx.shadowOffsetY = 12;
+      ctx.drawImage(ART.bg_tray, TRAY.x - 30, TRAY.y - 10, TRAY.w + 60, TRAY.h + 20); ctx.restore();
+      if (ART.towel) img(ctx, ART.towel, 790, 424, 92, .5, .5, -.08);   // 茶巾、茶夹、一小撮茶叶：摆设
+      if (ART.clip) img(ctx, ART.clip, 372, 448, 78, .5, .5, -.12);
+      if (ART.leaves) img(ctx, ART.leaves, 262, 432, 56);
+      return;
+    }
     ctx.save();                                                 // 盘子的影子
     ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 26; ctx.shadowOffsetY = 12;
     ctx.fillStyle = '#3b2416'; rr(TRAY.x, TRAY.y, TRAY.w, TRAY.h, 26); ctx.fill(); ctx.restore();
@@ -353,6 +376,7 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
     }
   }
   function drawGrate() {
+    if (ART.bg_tray) return;
     const {x, y, w, h} = GRATE, g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, '#4c311d'); g.addColorStop(1, '#2e1c10');
     ctx.fillStyle = 'rgba(0,0,0,.26)'; rr(x - 4, y - 4, w + 8, h + 8, 12); ctx.fill();
     ctx.fillStyle = g; rr(x, y, w, h, 10); ctx.fill();
@@ -365,6 +389,7 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
     const active = S.step === 1 && S.phase === 'play', pulse = active ? 1 + Math.sin(tNow * 4) * .035 : 1;
     ctx.save(); ctx.translate(CADDY.x, CADDY.y); ctx.scale(pulse, pulse);
     ctx.fillStyle = 'rgba(0,0,0,.3)'; ell(0, 26, 40, 12); ctx.fill();
+    if (ART.caddy) {img(ctx, ART.caddy, 0, 32, 66, .5, 1); ctx.restore();} else {
     const g = ctx.createLinearGradient(-34, -14, 34, 44); g.addColorStop(0, '#d4e0cb'); g.addColorStop(.55, '#b0c1a7'); g.addColorStop(1, '#7f9278');
     ctx.fillStyle = g; rr(-34, -14, 68, 50, 10); ctx.fill();
     ctx.strokeStyle = 'rgba(80,96,72,.45)'; ctx.lineWidth = 2; rr(-34, -14, 68, 50, 10); ctx.stroke();
@@ -373,6 +398,7 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
     ctx.fillStyle = '#71856a'; ell(0, -23, 8, 4); ctx.fill();
     txt('茶', 0, 28, 17, 'rgba(70,55,30,.85)');
     ctx.restore();
+    }
     if (active) {                                               // 「点我放茶」浮标
       ctx.font = `700 12px ${FONT}`;
       const by = CADDY.y - 64 + Math.sin(tNow * 3.4) * 3, tw = ctx.measureText('点我放茶').width + 18;
@@ -386,12 +412,13 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
     return {x: KET.x, y: KET.y, tilt: 0};
   }
   function kettleTip(k) {
-    const c = Math.cos(k.tilt), s = Math.sin(k.tilt), lx = -84, ly = -24;
+    const c = Math.cos(k.tilt), s = Math.sin(k.tilt), lx = ART.kettle ? -74 : -84, ly = ART.kettle ? -18 : -24;   // 壶嘴尖（插画的壶嘴位置量过）
     return {x: k.x + lx * c - ly * s, y: k.y + lx * s + ly * c};
   }
   function drawKettle() {
     const k = kettleState(), g = ctx.createLinearGradient(-50, -20, 44, 74);
     ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.26)'; ell(k.x + 8, k.y + 88, 58, 14); ctx.fill();
+    if (ART.kettle) {ctx.restore(); img(ctx, ART.kettle, k.x, k.y + 20, KET_W, .5, .5, k.tilt); return;}   // 白瓷随手泡，倒水时绕壶身中心往左倾
     ctx.translate(k.x, k.y); ctx.rotate(k.tilt);
     ctx.strokeStyle = '#8b6b45'; ctx.lineWidth = 10; ctx.lineCap = 'round';      // 提把
     ctx.beginPath(); ctx.moveTo(28, -22); ctx.bezierCurveTo(66, -18, 66, 34, 24, 40); ctx.stroke();
@@ -406,7 +433,33 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
     ctx.restore();
   }
   // ---- 紫砂壶（剖开画，能看见水位 / 茶叶；壶嘴朝左下，倒茶水线从壶嘴尖落下） ----
+  // 插画版紫砂壶：(px, py) 是壶口；前三步壶盖拿下来（teapot_open + 壶口里的液面 / 茶叶），之后盖回去（teapot）
+  function drawPotArt(px, py, fill, kind) {
+    const cx = px, cy = py + 40, h = POT_W * ART.teapot.height / ART.teapot.width, rot = -.5 * tiltK;
+    ctx.fillStyle = 'rgba(0,0,0,.28)'; ell(px + 4, py + POT.dep + 18, POT.rx * .95, POT.ry * .6); ctx.fill();
+    const open = lidK > .02 && ART.teapot_open;
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot); ctx.drawImage(open ? ART.teapot_open : ART.teapot, -POT_W / 2 - 4, -74, POT_W, h);
+    if (open && fill > .02) {                                   // 壶口里看得见的液面：越满越大、越靠上
+      const my = -74 + .22 * h, f = clamp(fill, 0, 1), a = clamp((f - .3) / .4, 0, 1);
+      ctx.save(); ell(0, my, 35, 12); ctx.clip();
+      if (kind === 'leaf' && ART.leaves) {ctx.globalAlpha = a; ctx.drawImage(ART.leaves, -30, my - 14 + (1 - f) * 10, 60, 60 * ART.leaves.height / ART.leaves.width);}
+      else {const g = ctx.createRadialGradient(-8, my - 3, 2, 0, my, 36); g.addColorStop(0, `rgba(255,226,150,${a})`); g.addColorStop(1, `rgba(196,120,40,${a})`);
+        ctx.fillStyle = g; ell(0, my + (1 - f) * 8, 35 * lerp(.55, 1, f), 12 * lerp(.55, 1, f)); ctx.fill();
+        ctx.strokeStyle = `rgba(255,245,215,${a * .6})`; ctx.lineWidth = 1.2; ell(Math.sin(tNow * 3) * 4, my + (1 - f) * 8, 14, 4); ctx.stroke();}
+      ctx.restore();
+    }
+    ctx.restore();
+    if (lidK > .02 && ART.teapot_lid) {                         // 壶盖：放在壶左边的茶盘上，盖回去时沿一道弧线飞回壶口
+      const k = lidK, x = lerp(px + 2, px - 150, k), y = lerp(py - 14, py + 30, k) - Math.sin(k * Math.PI) * 46;
+      img(ctx, ART.teapot_lid, x, y, 64, .5, .5, (1 - k) * 0 + Math.sin(k * Math.PI) * .25);
+    }
+  }
+  function potSpout(px, py) {                                   // 插画壶嘴尖（随倾斜角转）
+    const r = -.5 * tiltK, x = -103, y = -30, c = Math.cos(r), s = Math.sin(r);
+    return {x: px + x * c - y * s, y: py + 40 + x * s + y * c};
+  }
   function drawPot(px, py, fill, ref, kind) {
+    if (ART.teapot) return drawPotArt(px, py, fill, kind);
     const {rx, ry, dep} = POT, baseY = py + dep;
     ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.28)'; ell(px + 4, baseY + 20, rx * .92, ry * .62); ctx.fill();
     ctx.fillStyle = '#7e4227'; ctx.beginPath(); ctx.moveTo(px - rx + 14, py + 26); ctx.quadraticCurveTo(px - rx - 28, py + 30, px - rx - 24, py + 54); // 壶嘴
@@ -460,7 +513,30 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
     return null;
   }
   // ---- 白瓷小杯（剖开画，茶汤高度一目了然） ----
+  // 插画版白瓷杯：(cx, cy) 是杯口中心；杯口里画茶汤液面（越满越大越靠上），快满时叠一张满杯图渐显
+  function drawCupArt(cx, cy, fill, dark, ref) {
+    ctx.fillStyle = 'rgba(0,0,0,.26)'; ell(cx + 3, cy + CUP.dep + 6, CUP.rx * .9, CUP.ry * .55); ctx.fill();
+    img(ctx, ART.cup_empty, cx, cy, CUP_W, .5, .37);
+    const f = clamp(fill, 0, 1);
+    if (f > .01) {
+      const ly = cy + lerp(20, 3, f), lr = lerp(13, 33, f), d = dark > .55;
+      ctx.save(); ell(cx, cy + 2, 35, 19); ctx.clip();
+      const g = ctx.createRadialGradient(cx - lr * .3, ly - 3, 1, cx, ly, lr);
+      g.addColorStop(0, d ? '#d27a2c' : '#f6cf6e'); g.addColorStop(1, d ? '#8a3a0c' : '#c9841c');
+      ctx.fillStyle = g; ell(cx, ly, lr, lr * .5); ctx.fill();
+      ctx.fillStyle = 'rgba(255,250,225,.45)'; ell(cx - lr * .35, ly - lr * .12, lr * .28, lr * .08); ctx.fill();
+      ctx.restore();
+      if (ART.cup_full && f > .55) img(ctx, ART.cup_full, cx, cy, CUP_W * 1.0, .5, .39, 0, clamp((f - .55) / .35, 0, 1) * (d ? .55 : .9));
+    }
+    if (ref) {                                                  // 杯下的小水位条，标出「八分满」
+      const bx = cx - 30, by = cy + 62, bw = 60;
+      ctx.fillStyle = 'rgba(0,0,0,.35)'; rr(bx, by, bw, 7, 3.5); ctx.fill();
+      ctx.fillStyle = f > ref + .12 ? '#ff8a5c' : f >= ref - .07 ? '#8ef0a8' : '#ffd166'; rr(bx + 1, by + 1, (bw - 2) * clamp(f / 1.05, 0, 1), 5, 2.5); ctx.fill();
+      ctx.fillStyle = 'rgba(220,255,228,.95)'; ctx.fillRect(bx + bw * ref / 1.05 - 1, by - 3, 2, 13);
+    }
+  }
   function drawCup(cx, cy, fill, dark, ref) {
+    if (ART.cup_empty) return drawCupArt(cx, cy, fill, dark, ref);
     const {rx, ry, dep} = CUP, ix = cx - rx + 7, iw = rx * 2 - 14, iy = cy + 5, ih = dep - 10;
     ctx.fillStyle = 'rgba(0,0,0,.26)'; ell(cx + 3, cy + dep + 9, rx * .95, ry * .6); ctx.fill();
     const g = ctx.createLinearGradient(cx - rx, cy, cx + rx, cy + dep);
@@ -492,7 +568,7 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
         ctx.fillStyle = k < S.drops[i] ? '#ffc65c' : 'rgba(255,255,255,.16)'; ctx.fill();
       }
     }
-    if (S.step === 3) txt('八分满', CUPS[1].x, 432, 11, 'rgba(210,255,220,.75)');
+    if (S.step === 3) txt('八分满', CUPS[1].x, ART.cup_empty ? 449 : 432, 11, 'rgba(210,255,220,.75)');
   }
   // ---- 水流、热气、粒子 ----
   function stream(x1, y1, x2, y2, w) {
@@ -513,7 +589,7 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
       const t = kettleTip(kettleState());
       stream(t.x, t.y, POT.x + 6, POT.y - 8, S.step === 2 ? .9 : .72);
     } else if (S.step === 3 && S.hold) {
-      const px = potPourX(); stream(px, ROW_Y + 54, px, 352, .85);
+      const px = potPourX(); if (ART.teapot) {const t = potSpout(potRowX(), ROW_Y); stream(t.x, t.y, px, 352, .85);} else stream(px, ROW_Y + 54, px, 352, .85);
     }
   }
   function steam(x, y, n, spread, alpha) {
