@@ -87,6 +87,7 @@ export async function makeNightLights(ctx) {
         for (let i = P.length - 1; i >= 0; i--) {const q = P[i]; while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q);}
         lo.pop(); up.pop(); return lo.concat(up);};
       const polys = []; for (const a of split(R, 0)) for (const b of split(a, 1)) {let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of b) {x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);} if (x1 - x0 >= 8 && z1 - z0 >= 8) polys.push(hull(b));}
+      if (!polys.length && R.length > 8) {const H = hull(R); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of H) {x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);} if (x1 - x0 >= 6 && z1 - z0 >= 6) polys.push(H);}   // 生图建模 12-03（总策划：海岸大厦夜里没灯带）：拆块后每块都不够 8 米（弧面板楼的屋顶边很碎）→ 整层点取一个凸包，贴着屋顶画一圈
       return {top: Math.min(top, y1), bot: y0, polys};
     };
     const Pe = [], Ce = [], B = new THREE.Box3(), q4 = (a, b, c, d, col) => {for (const v of [a, b, c, a, c, d]) {Pe.push(v[0], v[1], v[2]); Ce.push(col[0], col[1], col[2]);}};
@@ -114,6 +115,46 @@ export async function makeNightLights(ctx) {
     if (!Pe.length) return 0;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(Pe, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Ce, 3)); g.computeBoundingSphere();
     extra.geometry.dispose(); extra.geometry = g; return Pe.length / 72;};
+  // ---- 颂恩楼（厦大嘉庚楼群主楼，Tripo 模型）：中式屋檐 + 屋脊暖白勾边（生图建模 12-03，总策划：嘉庚楼群夜里是暖色泛光，不要彩色；两翼也要有）----
+  //   上面的通用灯带把宽过 110 米的楼都跳过了（颂恩楼连两翼 148 米），这里单独做：模型顶点按 1 米一格做「俯视最高点」高度图，
+  //   檐口 = 这一格比旁边一格高出 2.5 米以上（或者旁边是空地）的那条边；屋脊 = 沿某个方向两边都低下去、连成 4 格以上的格子。再给模型本身加一点暖黄泛光
+  const SG = {mesh: null, mats: [], done: false};
+  const songenLights = () => {
+    if (SG.done) return; const e = (ctx.tripoLm || []).find(x => x.id === 'songen'); if (!e || !e.lod) return; SG.done = true;
+    const L = e.lod, hi = L.levels[0].object; L.updateMatrixWorld(true);
+    const ry = L.rotation.y, c = Math.cos(ry), sn = Math.sin(ry), ox = L.position.x, oz = L.position.z;
+    const loc = (x, z) => {const dx = x - ox, dz = z - oz; return [dx * c - dz * sn, dx * sn + dz * c];}, W2 = (u, w) => [ox + u * c + w * sn, oz - u * sn + w * c];
+    const S = [], A = new THREE.Vector3(), B = new THREE.Vector3(), C3 = new THREE.Vector3(); let u0 = 1e9, u1 = -1e9, w0 = 1e9, w1 = -1e9, gy = 1e9;
+    const WT = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [.5, .5, 0], [0, .5, .5], [.5, 0, .5], [1 / 3, 1 / 3, 1 / 3]];
+    hi.traverse(q => {if (!q.isMesh) return; const pa = q.geometry.attributes.position, ix = q.geometry.index, n = ix ? ix.count : pa.count, M = q.matrixWorld;
+      const g = (i, o) => o.fromBufferAttribute(pa, ix ? ix.array[i] : i).applyMatrix4(M);
+      for (let t = 0; t + 2 < n; t += 3) {g(t, A); g(t + 1, B); g(t + 2, C3);
+        for (const [a, b, d] of WT) {const x = A.x * a + B.x * b + C3.x * d, y = A.y * a + B.y * b + C3.y * d, z = A.z * a + B.z * b + C3.z * d, [u, w] = loc(x, z);
+          S.push(u, w, y); u0 = Math.min(u0, u); u1 = Math.max(u1, u); w0 = Math.min(w0, w); w1 = Math.max(w1, w); gy = Math.min(gy, y);}}});
+    if (!S.length) return;
+    const NU = Math.ceil(u1 - u0) + 1, NW = Math.ceil(w1 - w0) + 1, H = new Float32Array(NU * NW).fill(-1e9);
+    for (let i = 0; i < S.length; i += 3) {const iu = Math.floor(S[i] - u0), iw = Math.floor(S[i + 1] - w0), k = iu * NW + iw; if (S[i + 2] > H[k]) H[k] = S[i + 2];}
+    const h = (iu, iw) => iu < 0 || iw < 0 || iu >= NU || iw >= NW ? -1e9 : H[iu * NW + iw], solid = v => v > gy + 3;
+    const P = [], col = [1.0, .84, .58], q4 = (a, b, d, e2) => {for (const v of [a, b, d, a, d, e2]) P.push(v[0], v[1], v[2]);};
+    const seg = (ua, wa, ub, wb, y, t = .32) => {const [xa, za] = W2(ua, wa), [xb, zb] = W2(ub, wb); q4([xa, y - t, za], [xb, y - t, zb], [xb, y + .05, zb], [xa, y + .05, za]);};
+    for (let iu = 0; iu < NU; iu++) for (let iw = 0; iw < NW; iw++) {const y = h(iu, iw); if (!solid(y)) continue; const u = u0 + iu, w = w0 + iw;
+      // 檐口：四个方向里，旁边一格是空地或低 3.5 米以上 → 沿这条格子边画一段
+      if (!solid(h(iu - 1, iw)) || y - h(iu - 1, iw) > 3.5) seg(u, w, u, w + 1, y);
+      if (!solid(h(iu + 1, iw)) || y - h(iu + 1, iw) > 3.5) seg(u + 1, w, u + 1, w + 1, y);
+      if (!solid(h(iu, iw - 1)) || y - h(iu, iw - 1) > 3.5) seg(u, w, u + 1, w, y);
+      if (!solid(h(iu, iw + 1)) || y - h(iu, iw + 1) > 3.5) seg(u, w + 1, u + 1, w + 1, y);}
+    // 屋脊：沿 w 方向两边都低（脊顺着 u 走）/ 沿 u 方向两边都低（脊顺着 w 走），连成 7 格以上才画（去掉 Tripo 表面的小鼓包）
+    const ridgeW = (iu, iw) => {const y = h(iu, iw), a = h(iu, iw - 1), b = h(iu, iw + 1); return solid(y) && solid(a) && solid(b) && y - a > .45 && y - b > .45 && y - a < 2.5 && y - b < 2.5;};
+    const ridgeU = (iu, iw) => {const y = h(iu, iw), a = h(iu - 1, iw), b = h(iu + 1, iw); return solid(y) && solid(a) && solid(b) && y - a > .45 && y - b > .45 && y - a < 2.5 && y - b < 2.5;};
+    for (let iw = 0; iw < NW; iw++) {let run = []; for (let iu = 0; iu <= NU; iu++) {if (iu < NU && ridgeW(iu, iw)) {run.push(iu); continue;} if (run.length >= 7) for (const k of run) seg(u0 + k, w0 + iw + .5, u0 + k + 1, w0 + iw + .5, h(k, iw) + .1, .28); run = [];}}
+    for (let iu = 0; iu < NU; iu++) {let run = []; for (let iw = 0; iw <= NW; iw++) {if (iw < NW && ridgeU(iu, iw)) {run.push(iw); continue;} if (run.length >= 7) for (const k of run) seg(u0 + iu + .5, w0 + k, u0 + iu + .5, w0 + k + 1, h(iu, k) + .1, .28); run = [];}}
+    if (P.length) {const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeBoundingSphere();
+      const m = new THREE.MeshBasicMaterial({color: new THREE.Color(col[0] * 1.25, col[1] * 1.25, col[2] * 1.25), side: THREE.DoubleSide, fog: true}); m.userData.noToy = true;
+      SG.mesh = new THREE.Mesh(g, m); SG.mesh.frustumCulled = false; SG.mesh.userData.noFarCull = true; SG.mesh.visible = false; scene.add(SG.mesh); ctx.nightLights.songen = P.length / 18;}
+    // 模型本身：夜里一点暖黄泛光（贴图当发光图，乘暖黄）
+    for (const lv of L.levels) lv.object.traverse(o => {if (!o.isMesh || !o.material) return; for (const mm of [].concat(o.material)) {if (SG.mats.includes(mm) || !mm.emissive) continue; mm.emissive.set('#ffcf8a'); if (mm.map) mm.emissiveMap = mm.map; mm.emissiveIntensity = 0; mm.needsUpdate = true; SG.mats.push(mm);}});
+  };
+  (ctx.onTod = ctx.onTod || []).push(t => {const n = t.night || 0; if (n >= .9) songenLights(); if (SG.mesh) SG.mesh.visible = n >= .9; for (const mm of SG.mats) mm.emissiveIntensity = n * .32;});
   let lmDone = false; const t0 = performance.now(); const tryLm = () => {if (lmDone || performance.now() - t0 < 20000) return; lmDone = true; ctx.nightLights.landmarks = addLandmarks();};
   // 2026-12-03 起默认打开（悬空的问题已修，见 addLandmarks 上面的说明）；网址加 ?nolmoutline 关掉
   const LM_ON = !/nolmoutline/.test(location.search); if (LM_ON) setTimeout(tryLm, 25000);
@@ -162,6 +203,6 @@ export function addZslLanterns(ctx, W, ground) {
   spots.forEach(([x, z], i) => {m4.makeTranslation(x, ground(x, z) + 5.2, z); for (const im of ims) im.setMatrixAt(i, m4);});
   for (const im of ims) {im.userData.noFarCull = true; scene.add(im);}
   (ctx.onTod = ctx.onTod || []).push(t => {const n = t.night || 0; ims[0].material.emissiveIntensity = .25 + n * 2.2; ims[1].material.emissiveIntensity = .1 + n * .6;});
-  import('./zsl_neon.js?v=592').then(m => m.makeZslNeon(ctx, W)).catch(e => console.error('中山路霓虹', e));   // 2026-12-03：骑楼霓虹灯管 + 竖灯箱（zsl_neon.js，?nozslneon 关掉）
+  import('./zsl_neon.js?v=593').then(m => m.makeZslNeon(ctx, W)).catch(e => console.error('中山路霓虹', e));   // 2026-12-03：骑楼霓虹灯管 + 竖灯箱（zsl_neon.js，?nozslneon 关掉）
   return ctx.zslLanterns = {n: spots.length};
 }
