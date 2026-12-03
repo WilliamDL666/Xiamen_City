@@ -5,20 +5,20 @@
   "replace：要藏掉的旧简化模型——在 (x, z) 半径 r 米内摆着的旧模型整个不画（不改 xmmarks.js / landmarks.js）；null = 不藏。",
   "y（可选）：底面高度，缺省用旧模型的高度，没有旧模型时取地面；dy（可选）：再往上抬几米；lod（可选）：多远换远景版，缺省 350 米。",
   "toyfy（可选）：true = 也套玩具风贴图处理（模糊细节、提饱和）；缺省不套，照贴图原色。",
-  "文件名 lm_<id>.glb、bld_<id>.glb、<id>.glb 或「别名」里的都认。坐标从 v2/data/world.json 的 lmk 和 assets/bld/*.json 读来（只读）。"
+  "文件名 lm_<id>.glb、bld_<id>.glb、<id>.glb 或「别名」里的都认。坐标从 v2/data/world.json 的 lmk 和 assets/bld/*.json 读来（只读）。",
+  "ground（可选）：'min' = 按占地四角 + 中心最低的地面放（坡地上不悬空）",
+  "base（可选）：true = 坡地上补一块花岗岩台基，从占地最低的地面垫到模型底下"
  ],
  "待补坐标": [
   "wanshou_pagoda 万寿塔",
   "jiannan 建南大会堂（旧的是 landmarks2.js 程序拼的）",
-  "riguangyan_temple 日光岩寺",
-  "haoyueyuan 皓月园",
-  "yuyuan 毓园",
   "songen 颂恩楼",
   "qunxian 群贤楼群",
   "wutong_lighthouse 五通灯塔",
   "jimei_school 集美学村",
   "xinglin_pavilion 杏林阁",
-  "以及厦门地标总清单.md 里「待做」的商场、酒店（这些位置现在是城市数据楼块，接入时要把楼块也藏掉）"
+  "以及厦门地标总清单.md 里「待做」的商场、酒店（这些位置现在是城市数据楼块，接入时要把楼块也藏掉）",
+  "longtou 龙头路商业街：Tripo 模型已整理，要选定替换龙头路上哪一栋（cityHide）"
  ],
  "items": {
   "kempinski": {
@@ -91,7 +91,7 @@
    "z": -788.3,
    "face": 2.3337,
    "h": 38,
-   "yaw": 0,
+   "yaw": -90,
    "replace": {
     "x": -2712.6,
     "z": -788.3,
@@ -111,7 +111,7 @@
    "z": -406.2,
    "face": 0.638,
    "h": 13.2,
-   "yaw": 0,
+   "yaw": -90,
    "replace": {
     "x": -2279.9,
     "z": -406.2,
@@ -125,19 +125,20 @@
    "名称": "黄荣远堂",
    "别名": [
     "lm_huangry",
+    "bld_huangrongyuan",
     "bld_huangrongyuan"
    ],
    "x": -2191.8,
    "z": -344.0,
    "face": 2.5986,
-   "h": 18,
-   "yaw": 0,
+   "h": 14,
+   "yaw": -90,
    "replace": {
     "x": -2191.8,
     "z": -344.0,
     "r": 3
    },
-   "来源": "world.json lmk.huangry（xmmarks.js put 摆的位置）；高度：现有模型高度",
+   "来源": "world.json lmk.huangry（xmmarks.js put 摆的位置）；高度：现有模型高度；12-03 Tripo 模型比实物胖，按 18 米缩放长边 35 米（实际约 21 米），改 14 米（两层洋楼）",
    "len": 21.2,
    "wid": 20.9
   },
@@ -151,13 +152,14 @@
    "z": -289.8,
    "face": -2.355,
    "h": 20.8,
-   "yaw": 0,
+   "yaw": -90,
    "replace": {
     "x": -2258.5,
     "z": -289.8,
     "r": 3
    },
-   "来源": "world.json lmk.haitian（xmmarks.js put 摆的位置）；高度：现有模型高度"
+   "来源": "world.json lmk.haitian（xmmarks.js put 摆的位置）；高度：现有模型高度；12-03 Tripo 是五栋整组（约 43 米见方），城市数据里两侧别墅另有楼块（中心 18～22 米处 3 块）→ cityHide 23 米藏掉，整组替代",
+   "cityHide": 23
   },
   "catholic": {
    "名称": "鼓浪屿天主堂",
@@ -168,14 +170,14 @@
    "x": -2253.7,
    "z": -380.9,
    "face": -0.9759,
-   "h": 23.2,
-   "yaw": 0,
+   "h": 19,
+   "yaw": -90,
    "replace": {
     "x": -2253.7,
     "z": -380.9,
     "r": 3
    },
-   "来源": "world.json lmk.catholic（xmmarks.js put 摆的位置）；高度：现有模型高度（含钟楼尖顶）",
+   "来源": "world.json lmk.catholic（xmmarks.js put 摆的位置）；高度：现有模型高度（含钟楼尖顶）；12-03 Tripo 模型比实物宽（25.8 × 36.9 米，实际约 10.5 × 28.8），按 23.2 米缩放会压进旁边的楼，改 19 米",
    "len": 28.8,
    "wid": 10.5
   },
@@ -302,7 +304,7 @@
    "z": -45.72,
    "face": -0.4799,
    "h": 22.6,
-   "yaw": 0,
+   "yaw": -90,
    "replace": {
     "x": 182.28,
     "z": -45.72,
@@ -320,7 +322,7 @@
    "z": -83.86,
    "face": -0.4799,
    "h": 25,
-   "yaw": 0,
+   "yaw": -90,
    "replace": {
     "x": 202.14,
     "z": -83.86,
@@ -338,7 +340,7 @@
    "z": -127.32,
    "face": -0.4799,
    "h": 24.2,
-   "yaw": 0,
+   "yaw": -90,
    "replace": {
     "x": 224.76,
     "z": -127.32,
@@ -356,7 +358,7 @@
    "z": -158.37,
    "face": -0.4799,
    "h": 20.8,
-   "yaw": 0,
+   "yaw": -90,
    "replace": {
     "x": 240.92,
     "z": -158.37,
@@ -533,6 +535,182 @@
     "r": 3
    },
    "来源": "assets/bld/cterm.json（xmmarks.js bldPlace 摆的位置）；高度：现有模型"
+  },
+  "haoyueyuan": {
+   "名称": "皓月园（覆鼎岩郑成功像）",
+   "别名": [
+    "lm_haoyueyuan",
+    "bld_haoyueyuan",
+    "lm_koxinga"
+   ],
+   "x": -1845.9,
+   "z": -95.3,
+   "face": 1.5708,
+   "h": 30,
+   "yaw": -90,
+   "replace": {
+    "x": -1845.9,
+    "z": -95.3,
+    "r": 3
+   },
+   "来源": "world.json lmk.zcg（xmmarks.js 精修郑成功像的位置和朝向）；高度：现有模型 33.2 米含礁石，石像本身约 15.7 米",
+   "备注": "Tripo 模型连礁石一起，替换现有 koxinga 模型"
+  },
+  "riguangyan_temple": {
+   "名称": "日光岩寺",
+   "别名": [
+    "lm_riguangyan_temple",
+    "bld_riguangyan_temple"
+   ],
+   "x": null,
+   "z": null,
+   "face": 0,
+   "h": 16,
+   "yaw": -90,
+   "replace": null,
+   "来源": "poi.json「日光岩寺」(OSM place_of_worship)；高度：小殿约 8 米 + 两侧巨石，整体约 16 米（照参考图 06 的比例）",
+   "备注": "12-03 poi 点在陡坡上（占地内地面 8～34 米）、四周是城市楼块，朝向也没依据：先不摆，等照卫星图 / 实景定位置和朝向"
+  },
+  "yuyuan": {
+   "名称": "毓园（林巧稚纪念园）",
+   "别名": [
+    "lm_yuyuan",
+    "bld_yuyuan"
+   ],
+   "x": -2230.1,
+   "z": -29.4,
+   "face": 0,
+   "h": 14,
+   "yaw": -90,
+   "replace": null,
+   "来源": "poi.json「毓园」(OSM attraction)；高度：园里的树约 14 米（模型最高的是树）；坡地（中间高四周低）：按中心高度放，底下补花岗岩台基（base）",
+   "base": true
+  },
+  "koxinga_museum": {
+   "名称": "郑成功纪念馆（西林别墅）",
+   "别名": [
+    "lm_koxinga_museum",
+    "lm_xilin"
+   ],
+   "x": -2833.0,
+   "z": -265.6,
+   "face": 0,
+   "h": 18,
+   "yaw": -90,
+   "replace": null,
+   "来源": "地标生图提示词 B02：鼓浪屿永春路 73 号，日光岩北麓，poi.json「郑成功纪念馆」(-2842.1, -262.1)；三层局部四层 + 地下室，按 18 米",
+   "备注": "坐北朝南（face 0 = 正面朝 +z 南）；原地城市楼块用 cityHide 藏掉",
+   "cityHide": 10,
+   "base": true
+  },
+  "songen": {
+   "名称": "厦大颂恩楼（嘉庚楼群主楼）",
+   "别名": [
+    "lm_songen",
+    "bld_songen"
+   ],
+   "x": 253.2,
+   "z": 302.4,
+   "face": 1.011,
+   "h": 92.6,
+   "yaw": -90,
+   "replace": [
+    {
+     "x": 253.2,
+     "z": 302.4,
+     "r": 3
+    },
+    {
+     "x": 278.71,
+     "z": 261.74,
+     "r": 3
+    },
+    {
+     "x": 227.69,
+     "z": 343.06,
+     "r": 3
+    }
+   ],
+   "来源": "world.json lmk.jiageng（landmarks2.js 颂恩楼 + 两侧 ±48 米翼楼的位置）；高度：颂恩楼 21 层、约 92.6 米（Tripo 模型自带两翼，翼楼一起换掉，±86 米那两栋留着）"
+  },
+  "jiannan": {
+   "名称": "厦大建南大会堂",
+   "别名": [
+    "lm_jiannan",
+    "bld_jiannan"
+   ],
+   "x": 299.0,
+   "z": 649.6,
+   "face": -0.12,
+   "h": 30,
+   "yaw": -90,
+   "replace": {
+    "x": 299.0,
+    "z": 649.6,
+    "r": 3
+   },
+   "来源": "world.json lmk.jiannan（landmarks2.js：Esri 卫星图校正，楼心偏东 7、偏北 9 米）；高度：正面门楼约 30 米（待核实）"
+  },
+  "wanshou_pagoda": {
+   "名称": "南普陀万寿塔",
+   "别名": [
+    "lm_wanshou_pagoda",
+    "bld_wanshou_pagoda"
+   ],
+   "x": 119.5,
+   "z": -14.8,
+   "face": 0,
+   "h": 18,
+   "yaw": -90,
+   "replace": null,
+   "cityHide": 8,
+   "来源": "城市数据楼块（119.5, -14.8，12.8×16.8 米、高 15.9 米，就是这座塔）；poi「南普陀寺万寿塔」(121.4, -19.8)；高度约 18 米（含塔基，待核实）"
+  },
+  "qunxian": {
+   "名称": "厦大群贤楼群",
+   "别名": [
+    "lm_qunxian",
+    "bld_qunxian"
+   ],
+   "x": 45.1,
+   "z": 406.0,
+   "face": 0,
+   "h": 20,
+   "yaw": -90,
+   "replace": null,
+   "cityHide": 30,
+   "来源": "poi「群贤楼群」(45.1, 406.0)，藏掉那里的两块城市楼块；Tripo 是缩微的整组（中间广场陈嘉庚像），高度按主楼约 20 米；朝南（待照卫星图核实）"
+  },
+  "linyutang": {
+   "名称": "林语堂故居（廖家别墅）",
+   "别名": [
+    "lm_linyutang",
+    "bld_liaoyutang",
+    "bld_linyutang"
+   ],
+   "x": -2380.4,
+   "z": -214.1,
+   "face": 0,
+   "h": 14,
+   "yaw": -90,
+   "replace": null,
+   "cityHide": 7,
+   "来源": "城市数据楼块（-2380.4, -214.1，15×11 米、高 12 米）；poi「林语堂故居」(-2382.1, -204.9)；两层洋楼约 14 米"
+  },
+  "concert_hall": {
+   "名称": "鼓浪屿音乐厅",
+   "别名": [
+    "lm_concert_hall",
+    "bld_concert_hall"
+   ],
+   "x": -2414.9,
+   "z": -260.4,
+   "face": 0,
+   "h": 14,
+   "yaw": -90,
+   "replace": null,
+   "cityHide": 12,
+   "来源": "城市数据楼块（-2414.9, -260.4，23×33 米、高 13.4 米）；poi「音乐厅」(-2396.1, -271.9)；高度约 14 米"
   }
  }
 }

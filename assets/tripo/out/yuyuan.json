@@ -1,0 +1,18 @@
+{
+ "id": "yuyuan",
+ "src": "lm_yuyuan.glb",
+ "src_hash": "855298d89506",
+ "in_cfg": true,
+ "tris_src": 4841034,
+ "tris": 29400,
+ "tris_lo": 4192,
+ "scale": 31.60429,
+ "size": [
+  28.37,
+  30.96,
+  14.0
+ ],
+ "kb": 2678,
+ "kb_lo": 463,
+ "time": "2026-12-03 05:51"
+}

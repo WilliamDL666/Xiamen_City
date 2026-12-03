@@ -1,0 +1,18 @@
+{
+ "id": "catholic",
+ "src": "lm_catholic.glb",
+ "src_hash": "42a3c6d05e2d",
+ "in_cfg": true,
+ "tris_src": 4862822,
+ "tris": 29400,
+ "tris_lo": 2940,
+ "scale": 30.79242,
+ "size": [
+  21.13,
+  30.19,
+  19.0
+ ],
+ "kb": 1971,
+ "kb_lo": 258,
+ "time": "2026-12-03 08:12"
+}

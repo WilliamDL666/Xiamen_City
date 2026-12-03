@@ -1,0 +1,18 @@
+{
+ "id": "jiannan",
+ "src": "lm_jiannan.glb",
+ "src_hash": "4115e2ceb1f1",
+ "in_cfg": true,
+ "tris_src": 4670156,
+ "tris": 29400,
+ "tris_lo": 2940,
+ "scale": 63.20175,
+ "size": [
+  43.72,
+  61.98,
+  30.0
+ ],
+ "kb": 1900,
+ "kb_lo": 298,
+ "time": "2026-12-03 08:29"
+}

@@ -1,0 +1,18 @@
+{
+ "id": "songen",
+ "src": "lm_songen.glb",
+ "src_hash": "5cd3bd07c4ed",
+ "in_cfg": true,
+ "tris_src": 4890966,
+ "tris": 29400,
+ "tris_lo": 2940,
+ "scale": 150.84096,
+ "size": [
+  147.98,
+  72.08,
+  92.6
+ ],
+ "kb": 2050,
+ "kb_lo": 298,
+ "time": "2026-12-03 08:27"
+}

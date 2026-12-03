@@ -1,0 +1,18 @@
+{
+ "id": "dabei",
+ "src": "lm_dabei.glb",
+ "src_hash": "b27f04cb04a3",
+ "in_cfg": true,
+ "tris_src": 4920720,
+ "tris": 29400,
+ "tris_lo": 3534,
+ "scale": 28.56679,
+ "size": [
+  25.49,
+  28.01,
+  24.2
+ ],
+ "kb": 2225,
+ "kb_lo": 380,
+ "time": "2026-12-03 08:20"
+}

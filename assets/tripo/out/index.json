@@ -1,1 +1,97 @@
-[]
+[
+{
+"id": "bagua",
+"v": "cf3c9b9f7782",
+"lo": true
+},
+{
+"id": "cangjing",
+"v": "d1c28971bcc2",
+"lo": true
+},
+{
+"id": "catholic",
+"v": "42a3c6d05e2d",
+"lo": true
+},
+{
+"id": "concert_hall",
+"v": "56467b2a9b51",
+"lo": true
+},
+{
+"id": "dabei",
+"v": "b27f04cb04a3",
+"lo": true
+},
+{
+"id": "daxiong",
+"v": "9a8267dbabfb",
+"lo": true
+},
+{
+"id": "haitian",
+"v": "23a1450e5f8f",
+"lo": true
+},
+{
+"id": "haoyueyuan",
+"v": "9f4084b39ff4",
+"lo": true
+},
+{
+"id": "huangry",
+"v": "3ce47a633719",
+"lo": true
+},
+{
+"id": "jiannan",
+"v": "4115e2ceb1f1",
+"lo": true
+},
+{
+"id": "koxinga_museum",
+"v": "36b19008e1ec",
+"lo": true
+},
+{
+"id": "linyutang",
+"v": "8034070429e6",
+"lo": true
+},
+{
+"id": "qunxian",
+"v": "b6beb41b1f45",
+"lo": true
+},
+{
+"id": "riguangyan_temple",
+"v": "12dc5923095b",
+"lo": true
+},
+{
+"id": "songen",
+"v": "5cd3bd07c4ed",
+"lo": true
+},
+{
+"id": "tianwang",
+"v": "4bfb77b45715",
+"lo": true
+},
+{
+"id": "wanshou_pagoda",
+"v": "ea9ff3c705b7",
+"lo": true
+},
+{
+"id": "xiehe",
+"v": "e3f62caa4cbd",
+"lo": true
+},
+{
+"id": "yuyuan",
+"v": "855298d89506",
+"lo": true
+}
+]

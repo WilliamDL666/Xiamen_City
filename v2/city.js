@@ -1,6 +1,6 @@
 // 城市：按 256 米一块读数据，造地形（路面/人行道/绿地画进地块贴图）、楼（自动立面）、标线、斑马线、树、路灯
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeResBld} from './resbld.js?v=556';
+import {makeResBld} from './resbld.js?v=562';
 
 export async function makeCity(ctx) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL, TL, MAXANI} = ctx;
@@ -1036,11 +1036,20 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     })();
     return c.loading;
   }
+  // 生图建模 12-03：藏掉被地标模型替换的城市楼块（Tripo 地标原地就是这栋楼的数据块，不藏会叠在一起）。
+  //   ctx.cityHide = [{x, z, r}]：楼心落在圆里的楼不拉体块、不套居民楼模型；city.hideAt(x, z, r) 登记后把附近已经建好的地块重建
+  const HIDE = ctx.cityHide = ctx.cityHide || [];
+  const hiddenB = b => {if (!HIDE.length) return false; if (b.__hdN === HIDE.length) return b.__hd;
+    let cx = 0, cz = 0; for (const q of b.p) {cx += q[0]; cz += q[1];} cx /= b.p.length; cz /= b.p.length;
+    b.__hdN = HIDE.length; b.__hd = HIDE.some(h => Math.hypot(cx - h.x, cz - h.z) < h.r); if (b.__hd) b.__rb = null; return b.__hd;};
+  function hideAt(x, z, r = 8) {HIDE.push({x, z, r});
+    for (const c of chunks) if (c.bld && c.d && Math.abs(c.cx - x) < W.chunk + r && Math.abs(c.cz - z) < W.chunk + r && c.d.b.some(hiddenB)) {const l = c.bldLod, m = c.mdl; c.bldLod = -1; setBld(c, l, m);}}
   function setBld(c, lod, mdl = false) {          // 0 无，1 简模，2 细模；mdl：套居民楼模型的楼不再拉体块（resbld.js 实例化画）
     mdl = !!(mdl && lod === 2 && RB.ready);
     if ((c.bldLod === lod && !!c.mdl === mdl) || !c.d) return;
     if (c.bld) for (const m of c.bld) {scene.remove(m); m.geometry.dispose();}
-    c.bld = lod ? buildBuildings(mdl ? c.d.b.filter(b => !RB.pick(b)) : c.d.b, lod === 1) : null;
+    const src = HIDE.length ? c.d.b.filter(b => !hiddenB(b)) : c.d.b;
+    c.bld = lod ? buildBuildings(mdl ? src.filter(b => !RB.pick(b)) : src, lod === 1) : null;
     c.mdl = mdl; if (mdl) RB.add(c); else RB.remove(c);
     if (c.bld && lod === 1) for (const m of c.bld) m.castShadow = false;   // 远处简模不投影
     if (c.bld) for (const m of c.bld) scene.add(m);
@@ -1174,5 +1183,5 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     const t = ctex(c, false, true); t.flipY = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
     U.tLight.value = t; U.uLB.value.set(X0, Z0, X1 - X0, Z1 - Z0);
   }
-  return {RB, blocks, treeBlocks, buildLightmap, loadAround, fetchChunk, CK, update, refreshPlazas, chunks, MATS, SHOP, wallMat, facade, roofTile, roofFlat, buildBuildings};
+  return {RB, blocks, treeBlocks, buildLightmap, loadAround, fetchChunk, CK, update, refreshPlazas, chunks, MATS, SHOP, wallMat, facade, roofTile, roofFlat, buildBuildings, hideAt};
 }

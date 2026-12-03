@@ -1,0 +1,18 @@
+{
+ "id": "concert_hall",
+ "src": "lm_concert_hall.glb",
+ "src_hash": "56467b2a9b51",
+ "in_cfg": true,
+ "tris_src": 4948516,
+ "tris": 29399,
+ "tris_lo": 3039,
+ "scale": 38.20068,
+ "size": [
+  37.47,
+  28.64,
+  14.0
+ ],
+ "kb": 1815,
+ "kb_lo": 308,
+ "time": "2026-12-03 08:37"
+}

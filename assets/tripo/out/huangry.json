@@ -1,0 +1,18 @@
+{
+ "id": "huangry",
+ "src": "lm_huangry.glb",
+ "src_hash": "3ce47a633719",
+ "in_cfg": true,
+ "tris_src": 4731010,
+ "tris": 29400,
+ "tris_lo": 3808,
+ "scale": 27.59411,
+ "size": [
+  27.02,
+  19.06,
+  14.0
+ ],
+ "kb": 2866,
+ "kb_lo": 440,
+ "time": "2026-12-03 05:47"
+}

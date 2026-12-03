@@ -1,0 +1,18 @@
+{
+ "id": "koxinga_museum",
+ "src": "lm_koxinga_museum.glb",
+ "src_hash": "36b19008e1ec",
+ "in_cfg": true,
+ "tris_src": 4874202,
+ "tris": 29400,
+ "tris_lo": 4621,
+ "scale": 26.38561,
+ "size": [
+  25.84,
+  22.16,
+  18.0
+ ],
+ "kb": 3018,
+ "kb_lo": 503,
+ "time": "2026-12-03 08:46"
+}

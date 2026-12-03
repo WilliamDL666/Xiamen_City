@@ -1,0 +1,18 @@
+{
+ "id": "cangjing",
+ "src": "lm_cangjing.glb",
+ "src_hash": "d1c28971bcc2",
+ "in_cfg": true,
+ "tris_src": 4839996,
+ "tris": 29400,
+ "tris_lo": 2940,
+ "scale": 27.411,
+ "size": [
+  26.87,
+  22.91,
+  20.8
+ ],
+ "kb": 2105,
+ "kb_lo": 309,
+ "time": "2026-12-03 08:22"
+}

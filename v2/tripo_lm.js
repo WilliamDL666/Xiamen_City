@@ -2,6 +2,7 @@
 // - 清单 assets/tripo/out/index.json 里有、配置表 data/tripo_landmarks.json 里有坐标的，才摆出来；没有就什么都不做
 // - 摆放和 xmmarks.js 的 put 一样：position = (x, y, z)，rotation.y = face（模型正面 +Z）
 // - replace：同一位置的旧简化模型整个藏掉（按位置找场景里的顶层对象，不改 xmmarks.js / landmarks.js）；y 跟旧模型一样高
+// - cityHide：原地是城市数据楼块的，用 city.hideAt 藏掉那栋楼块（12-03 加）
 // - 近处高模（≤ 3～4 万面、1～2 次绘制），350 米外换远景版 _lo（≤ 3000 面、贴图 512）——40 个全摆上，远景合计也就 12 万面、40 次绘制
 // - 网址加 ?notripo 不加载（看旧的简化模型）
 export async function makeTripoLm(ctx) {
@@ -30,6 +31,7 @@ export async function makeTripoLm(ctx) {
     const C = {p, bb: [Math.min(...p.map(q => q[0])), Math.min(...p.map(q => q[1])), Math.max(...p.map(q => q[0])), Math.max(...p.map(q => q[1]))]};
     if (ctx.addColl) ctx.addColl(C); else ctx.colliders.push(C);
   };
+  const STONE = new THREE.MeshStandardMaterial({color: '#a39c8f', roughness: .9}); STONE.userData.toy = true;
   let tris = 0;
   await Promise.all(idx.map(async it => {
     const e = cfg[it.id];
@@ -40,12 +42,21 @@ export async function makeTripoLm(ctx) {
       const lod = new THREE.LOD(); lod.userData.tripo = it.id; lod.name = 'tripo:' + it.id;
       prep(hi.scene, e); lod.addLevel(hi.scene, 0);
       if (lo) {prep(lo.scene, e); lo.scene.traverse(o => {if (o.isMesh) o.castShadow = false;}); lod.addLevel(lo.scene, e.lod ?? 350);}
-      const old = e.replace ? findOld(e.replace, lod) : [];
-      const y = e.y ?? (old.length ? old[0].position.y : ground(e.x, e.z));
+      const old = e.replace ? [].concat(e.replace).flatMap(R => findOld(R, lod)) : [];   // replace 可以是一个或几个位置（颂恩楼连两侧翼楼一起换）
+      // cityHide：原地是城市数据楼块的（林语堂故居、音乐厅、万寿塔……），把楼心落在圆里的楼块藏掉：数字 = 以 (x, z) 为圆心的半径，或 [{x, z, r}]
+      if (e.cityHide && ctx.city && ctx.city.hideAt) for (const h of (typeof e.cityHide === 'number' ? [{x: e.x, z: e.z, r: e.cityHide}] : e.cityHide)) ctx.city.hideAt(h.x, h.z, h.r);
+      // y：配置里给了就用；有旧模型跟旧模型一样高；ground:'min' = 按占地四角 + 中心最低的地面放（坡地上不悬空，上坡那侧埋进坡里）；否则取中心地面
+      const bb = new THREE.Box3().setFromObject(hi.scene), hx = (bb.max.x - bb.min.x) / 2, hz = (bb.max.z - bb.min.z) / 2, cf = Math.cos(e.face || 0), sf = Math.sin(e.face || 0);
+      const gMin = () => Math.min(...[[0, 0], [hx, hz], [-hx, hz], [hx, -hz], [-hx, -hz]].map(([a, b]) => ground(e.x + a * cf + b * sf, e.z - a * sf + b * cf)));
+      const y = e.y ?? (e.ground === 'min' ? gMin() : old.length ? old[0].position.y : ground(e.x, e.z));
       lod.position.set(e.x, y + (e.dy || 0), e.z); lod.rotation.y = e.face || 0;
       scene.add(lod); lod.updateMatrixWorld(true);
+      // base：坡地上补一块花岗岩台基（从占地最低的地面垫到模型底下，悬空那一侧变成挡土台，和 xmmarks.js 的 put 一样）
+      if (e.base) {const g0 = gMin(), hh = y + (e.dy || 0) - g0 + .6; if (hh > .8) {
+        const bm = new THREE.Mesh(new THREE.BoxGeometry((bb.max.x - bb.min.x) * .96, hh, (bb.max.z - bb.min.z) * .96), STONE);
+        bm.position.set(e.x, g0 - .6 + hh / 2 - .05, e.z); bm.rotation.y = e.face || 0; bm.castShadow = bm.receiveShadow = true; bm.userData.tripo = it.id; scene.add(bm);}}
       for (const o of old) {o.visible = false; hidden.push(o);}
-      if (!old.length) coll(lod, new THREE.Box3().setFromObject(hi.scene));
+      if (!old.length) coll(lod, bb);
       hi.scene.traverse(o => {if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;});
       list.push({id: it.id, name: e.名称, lod, old});
       if (e.replace && !old.length) console.warn('Tripo 地标：', it.id, '附近没找到要藏的旧模型（replace 的坐标或半径不对？）');

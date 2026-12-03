@@ -1,0 +1,18 @@
+{
+ "id": "haitian",
+ "src": "lm_haitian.glb",
+ "src_hash": "23a1450e5f8f",
+ "in_cfg": true,
+ "tris_src": 4696720,
+ "tris": 29400,
+ "tris_lo": 2746,
+ "scale": 44.18635,
+ "size": [
+  43.3,
+  43.34,
+  20.8
+ ],
+ "kb": 2371,
+ "kb_lo": 339,
+ "time": "2026-12-03 08:19"
+}

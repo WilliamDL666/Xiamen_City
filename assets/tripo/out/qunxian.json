@@ -1,0 +1,18 @@
+{
+ "id": "qunxian",
+ "src": "lm_qunxian.glb",
+ "src_hash": "b6beb41b1f45",
+ "in_cfg": true,
+ "tris_src": 4895992,
+ "tris": 29400,
+ "tris_lo": 2484,
+ "scale": 61.35755,
+ "size": [
+  60.19,
+  35.77,
+  20.0
+ ],
+ "kb": 2500,
+ "kb_lo": 313,
+ "time": "2026-12-03 08:31"
+}

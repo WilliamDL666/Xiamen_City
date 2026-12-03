@@ -1,0 +1,18 @@
+{
+ "id": "bagua",
+ "src": "lm_bagua.glb",
+ "src_hash": "cf3c9b9f7782",
+ "in_cfg": true,
+ "tris_src": 4961970,
+ "tris": 29398,
+ "tris_lo": 2685,
+ "scale": 56.69204,
+ "size": [
+  54.78,
+  55.38,
+  38.0
+ ],
+ "kb": 2110,
+ "kb_lo": 318,
+ "time": "2026-12-03 05:40"
+}

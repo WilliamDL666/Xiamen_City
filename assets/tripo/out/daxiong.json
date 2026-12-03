@@ -1,0 +1,18 @@
+{
+ "id": "daxiong",
+ "src": "lm_daxiong.glb",
+ "src_hash": "9a8267dbabfb",
+ "in_cfg": true,
+ "tris_src": 4686040,
+ "tris": 29400,
+ "tris_lo": 2920,
+ "scale": 36.21414,
+ "size": [
+  35.42,
+  30.42,
+  25.0
+ ],
+ "kb": 2354,
+ "kb_lo": 346,
+ "time": "2026-12-03 08:17"
+}

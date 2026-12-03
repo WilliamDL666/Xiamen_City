@@ -1,0 +1,18 @@
+{
+ "id": "xiehe",
+ "src": "lm_xiehe.glb",
+ "src_hash": "e3f62caa4cbd",
+ "in_cfg": true,
+ "tris_src": 4746720,
+ "tris": 29399,
+ "tris_lo": 2939,
+ "scale": 20.33653,
+ "size": [
+  16.04,
+  19.95,
+  13.2
+ ],
+ "kb": 1681,
+ "kb_lo": 223,
+ "time": "2026-12-03 05:34"
+}

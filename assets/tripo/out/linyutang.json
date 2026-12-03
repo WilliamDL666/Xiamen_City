@@ -1,0 +1,18 @@
+{
+ "id": "linyutang",
+ "src": "lm_linyutang.glb",
+ "src_hash": "8034070429e6",
+ "in_cfg": true,
+ "tris_src": 4719442,
+ "tris": 29400,
+ "tris_lo": 3005,
+ "scale": 22.55751,
+ "size": [
+  22.13,
+  16.08,
+  14.0
+ ],
+ "kb": 2739,
+ "kb_lo": 361,
+ "time": "2026-12-03 08:33"
+}

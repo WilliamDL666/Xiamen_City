@@ -1,0 +1,18 @@
+{
+ "id": "haoyueyuan",
+ "src": "lm_haoyueyuan.glb",
+ "src_hash": "9f4084b39ff4",
+ "in_cfg": true,
+ "tris_src": 4985734,
+ "tris": 29400,
+ "tris_lo": 2685,
+ "scale": 56.86914,
+ "size": [
+  55.75,
+  43.6,
+  30.0
+ ],
+ "kb": 2485,
+ "kb_lo": 333,
+ "time": "2026-12-03 05:46"
+}

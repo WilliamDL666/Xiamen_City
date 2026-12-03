@@ -1,0 +1,20 @@
+tripo_convert_7b6112e8-e8cc-43a9-8722-b2476f5f7c6c.glb -> lm_bagua.glb
+tripo_convert_5d784433-785f-434b-813c-c82b73568df0.glb -> lm_xiehe.glb
+tripo_convert_c6b92d5e-9530-4376-a146-dbf846ca583a.glb -> lm_catholic.glb
+tripo_convert_c082da6b-b3f6-4f4f-a3a1-c2124fc9520c.glb -> lm_haitian.glb
+tripo_convert_6dbb910b-659c-4ca0-9d3d-da5565980e38.glb -> lm_huangry.glb
+tripo_convert_8a0a0e5d-a050-4ff0-9224-5769e4fd7e4b.glb -> lm_jpcons.glb（12-03 用户原图核对：其实是西林别墅，已改名 lm_koxinga_museum.glb）
+tripo_convert_e58c4829-d7d5-489a-a950-abf0beaaa804.glb -> lm_haoyueyuan.glb
+tripo_convert_fb6e21e8-7b4f-4ab2-8b89-b0160876f45a.glb -> lm_riguangyan_temple.glb
+tripo_convert_d2dde61f-1aec-419f-b5dc-b30a9779bf43.glb -> lm_yuyuan.glb
+tripo_convert_9aaa22af-f3fd-478b-9889-af310d01db05.glb -> lm_longtou.glb
+tripo_convert_5e61c0ef-619e-4107-9d63-436ad9fd2fb7.glb -> lm_cangjing.glb（第二批）
+tripo_convert_a0e7218e-7896-4871-9595-bdb2964c1d0c.glb -> lm_wanshou_pagoda.glb（第二批）
+tripo_convert_c3239bd7-d504-4ce3-bd7c-e7cfcb1ba412.glb -> lm_dabei.glb（第二批）
+tripo_convert_b55fcc5a-1dfd-43b4-b20f-846685193df6.glb -> lm_songen.glb（第二批）
+tripo_convert_3146a1f0-e192-4c25-a5be-5fc70ef53e60.glb -> lm_jiannan.glb（第二批）
+tripo_convert_74e32550-0f5a-4d12-a3e6-b9447e3165c5.glb -> lm_daxiong.glb（第二批）
+tripo_convert_80739052-fe84-4f25-b57a-0b09ca7341c1.glb -> lm_tianwang.glb（第二批）
+tripo_convert_9ef162d6-18cf-4941-b888-a0698ba1f907.glb -> lm_qunxian.glb（第二批）
+tripo_convert_6f31d40e-2856-418f-8bc3-0f8a60438943.glb -> lm_linyutang.glb（第二批）
+tripo_convert_eafd6a37-52ef-4aaa-930f-71e755c60d5a.glb -> lm_concert_hall.glb（第二批）

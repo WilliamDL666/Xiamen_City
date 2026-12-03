@@ -121,19 +121,29 @@ def normalize(ob, h, yaw_deg):
     return s
 
 
-def decimate(ob, target):
+def weld_mod(ob, dist):
+    bpy.context.view_layer.objects.active = ob
+    md = ob.modifiers.new('weld', 'WELD'); md.merge_threshold = dist
+    bpy.ops.object.modifier_apply(modifier=md.name)
+
+
+def decimate(ob, target, weld=0.0):
+    """减到 target 面以内。weld > 0（远景版用）：减不动时先把 weld 米以内的点焊在一起再减——Tripo 原件 UV 缝多、碎块多，
+    碎块之间不能合并，光靠 COLLAPSE 会卡在一万多面；远景版 350 米外才用，缝边贴图稍微错一点看不出来"""
     n = tri_count(ob)
     if n <= target:
         return n
     bpy.context.view_layer.objects.active = ob
     # 先把重合的点合掉（Tripo 原件 UV 缝两边常有重复点，不合的话减面会裂缝）
-    bm = bmesh.new(); bm.from_mesh(ob.data)
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
-    bm.to_mesh(ob.data); bm.free()
+    #   12-03：原来用 bmesh.remove_doubles，500 万面的原件整个转 bmesh 会内存不够直接崩（EXCEPTION_ACCESS_VIOLATION，崩在 BM_mesh_bm_from_me）
+    #   → 改用「焊接」修改器（C 里做，省内存）
+    weld_mod(ob, 1e-5)
     n = tri_count(ob)
-    for _ in range(3):  # 减面比例是近似的，差得多就再来一轮
+    for k in range(6):  # 减面比例是近似的，差得多就再来一轮（UV 缝多的模型一轮减不到位）
         if n <= target:
             break
+        if weld and k >= 2 and n > target * 1.3:
+            weld_mod(ob, weld * (k - 1))
         md = ob.modifiers.new('dec', 'DECIMATE')
         md.decimate_type = 'COLLAPSE'
         md.ratio = max(.002, target / n * .98)
@@ -326,7 +336,7 @@ def process(path, items, force, norender):
     bpy.context.scene.collection.objects.link(lo)
     matte(ob)
     matte(lo, lo=True)
-    n2 = decimate(lo, LO_TRIS)
+    n2 = decimate(lo, LO_TRIS, weld=max(dims) * .004)
     for o in (ob, lo):
         bpy.context.view_layer.objects.active = o
         o.select_set(True)

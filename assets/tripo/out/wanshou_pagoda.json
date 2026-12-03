@@ -1,0 +1,18 @@
+{
+ "id": "wanshou_pagoda",
+ "src": "lm_wanshou_pagoda.glb",
+ "src_hash": "ea9ff3c705b7",
+ "in_cfg": true,
+ "tris_src": 4950692,
+ "tris": 29400,
+ "tris_lo": 2940,
+ "scale": 18.35285,
+ "size": [
+  9.06,
+  10.18,
+  18.0
+ ],
+ "kb": 1589,
+ "kb_lo": 220,
+ "time": "2026-12-03 08:25"
+}
