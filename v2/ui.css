@@ -1000,6 +1000,28 @@ body.xphone #xphbg{display:block}
 .xs-link{flex:none;display:flex;align-items:center;justify-content:space-between;height:46px;padding:0 16px;border-radius:16px;border:2px solid var(--ui-rim);background:linear-gradient(180deg,var(--ui-hi),var(--ui-paper2));color:var(--ui-ink);font:900 14px/1 var(--ui-font);cursor:pointer;box-shadow:0 3px 0 var(--ui-rim2)}
 .xs-link i{font-style:normal;font-size:20px;color:var(--ui-dim)}
 
+/* ---------- 接插画（UI设计 12-03，图由 tools/v2/ui_art_export.py 导出，清单 v2/ui_art.js）---------- */
+/* 发布人头像：任务 App、主屏追踪卡 */
+.xq .av.img,.xp-trk .av.img{background:none;padding:0;overflow:hidden;box-shadow:0 2px 0 rgba(0,0,0,.12)}
+.xq .av.img img,.xp-trk .av img{width:100%;height:100%;object-fit:cover;display:block}
+.xq .av.img{width:42px;height:42px}
+.xp-trk.hasav{grid-template-columns:auto 1fr auto}
+.xp-trk.hasav .av{grid-column:1;grid-row:1/4;align-self:center;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--c);color:#fff;font:900 18px/1 var(--ui-font);border:2px solid rgba(255,255,255,.8)}
+.xp-trk.hasav .k,.xp-trk.hasav b,.xp-trk.hasav small{grid-column:2}
+.xp-trk.hasav i{grid-column:3}
+/* 高清美食图（webp，浅米色底的方图）：图鉴、点单都铺满成圆角方块 */
+#gphone .fd .pic[src$=".webp"]{width:100%;max-width:132px;height:auto;aspect-ratio:1;object-fit:cover;border-radius:16px;box-shadow:0 3px 0 var(--ui-rim2)}
+#gphone .fd.lock .pic[src$=".webp"]{filter:grayscale(1) brightness(1.1) opacity(.4)}
+#gshop .it .pic[src$=".webp"]{width:104px;height:104px;object-fit:cover;border-radius:16px;box-shadow:0 3px 0 var(--ui-rim2)}
+/* 印章图：盖过的是红色印章，没盖的淡淡一层灰影；名字压在下沿 */
+#gphone .st.img{position:relative;border:0!important;padding:0;background:none!important;transform:none;box-shadow:none}
+#gphone .st.img img{width:100%;height:100%;object-fit:contain;display:block;filter:grayscale(1) opacity(.22)}
+#gphone .st.img.on img{filter:none;transform:rotate(-8deg)}
+#gphone .st.img b{position:absolute;left:50%;bottom:-2px;transform:translateX(-50%);max-width:110%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:9.5px;font-weight:900;padding:1px 6px;border-radius:999px;background:var(--ui-paper);color:var(--ui-dim)}
+#gphone .st.img.on b{color:var(--ui-stamp)}
+#gstamp .s.img{border:0!important;box-shadow:none!important;background-color:transparent!important;background-repeat:no-repeat!important;background-position:center!important;background-size:contain!important;color:transparent}
+#gstamp .s.img b{opacity:0}
+
 /* ---------- 窄屏 ---------- */
 @media (max-width:700px){#help{display:none}#hudR{width:180px;bottom:100px}#hudR #mini{height:140px!important}#hudR #qtrack{display:none!important}#where{font-size:14px;max-width:50vw}#bar button{min-width:52px}#bar button img{width:32px;height:32px}}
 @media (max-height:620px){#hudR #mini{height:150px!important}#qtrack .dd{display:none}}

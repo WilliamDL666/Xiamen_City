@@ -1,6 +1,7 @@
 // 游戏系统（照设计稿）：手机（接单 / 钱包 / 打卡 / 美食 / 委托 / 背包 / 地图）、钱包收支、体力、小店、景点印章、每日委托
 // 价格、奖励都是游戏内示意数值，可调
-import {nearDoorOf} from './places.js?v=561';   // 打卡：站在景点大门口也算到了（G8）
+import {nearDoorOf} from './places.js?v=562';
+import {FOOD_HD, STAMP_ART} from './ui_art.js?v=562';   // UI设计 12-03：用户生成的高清美食图、印章图（tools/v2/ui_art_export.py 导出）   // 打卡：站在景点大门口也算到了（G8）
 export function makeGame(ctx, api) {
   const {ground} = ctx;
   const ride = api.ride, guide = api.guide;
@@ -24,7 +25,7 @@ export function makeGame(ctx, api) {
   // ---------------- 界面：样式都在 ui.css（照 参考图/UI 的效果图） ----------------
   const UI = '../assets/ui/', IMG = n => `<img src="${UI}icons/${n}.png" alt="">`, ART = n => `${UI}img/${n}.png`;
   // 生图建模 12-03：美食 3D 图标（tools/v2/bld/food/food_all.py 渲染，256×256 透明底），点单、美食图鉴都用这个
-  const FOODPIC = /^(scm|hst|tsd|hlj|ywt|rz|xb|yp|tea|water|tea2|ice|bun|mxh|jmy|bb|jch|yb|sgt|zwx|mc|nzt|fls|mjg|hxz|yrz)$/, FOODART = id => `${UI}food/${id}.png`;
+  const FOODPIC = /^(scm|hst|tsd|hlj|ywt|rz|xb|yp|tea|water|tea2|ice|bun|mxh|jmy|bb|jch|yb|sgt|zwx|mc|nzt|fls|mjg|hxz|yrz)$/, FOODART = id => FOOD_HD.has(id) ? `${UI}food_hd/${id}.webp` : `${UI}food/${id}.png`;   // 有高清插画用插画，没有用 3D 小图标
   const money = n => n.toLocaleString('zh-CN');
   const pbar = (c, n, cls = '') => `<div class="pbar ${cls}"><i style="width:${Math.round(Math.min(1, n ? c / n : 0) * 100)}%"></i><span>${Math.min(c, n)} / ${n}</span></div>`;
   const el = h => {const d = document.createElement('div'); d.innerHTML = h.trim(); const n = d.firstChild; document.body.appendChild(n); return n;};
@@ -85,7 +86,7 @@ export function makeGame(ctx, api) {
   // 弹窗排队（UI设计 v=369）：有 xmUI.popup 就排队一张一张出（点一下跳过），没有就照旧直接出
   const pop = (o, fb) => {const P = window.xmUI && window.xmUI.popup; if (P) P(o); else fb();};
   function showStamp(name, sub, got, all) {
-    const run = () => {stampEl.querySelector('.s b').textContent = name.length > 6 ? name.slice(0, 6) : name; stampEl.querySelector('.t').textContent = sub; stampEl.querySelector('.pb i').style.width = Math.round((got || 0) / (all || 1) * 100) + '%';
+    const run = () => {const sa = STAMP_ART[name], se = stampEl.querySelector('.s'); se.classList.toggle('img', !!sa); se.style.backgroundImage = sa ? `url(${UI}stamp/${sa}.png)` : '';   /* UI设计：有印章图就盖图 */ stampEl.querySelector('.s b').textContent = name.length > 6 ? name.slice(0, 6) : name; stampEl.querySelector('.t').textContent = sub; stampEl.querySelector('.pb i').style.width = Math.round((got || 0) / (all || 1) * 100) + '%';
       stampEl.style.opacity = 1; stampEl.classList.remove('on'); void stampEl.offsetWidth; stampEl.classList.add('on');};
     pop({el: stampEl, ms: 2600, show: run, hide: () => {stampEl.style.opacity = 0;}}, () => {run(); stampShow = 3.2;});}
   let dayShow = 0;
@@ -356,7 +357,7 @@ ${todo ? `<div class="card qc" data-go="task"><span class="qi">${IMG(TK_IC[todo.
   function stampPg() {
     return `<div class="hero sm"><img src="${ART('banner')}" alt=""><div class="ht"><span class="tag">厦门城市景点印章收集册</span></div></div>` + CATS.map(c => {
       const its = ITEMS.filter(o => o.cat === c), got = its.filter(o => S.stamps[o.n]).length;
-      return `<div class="card book"><div class="bh"><span class="cat">${c}</span>${pbar(got, its.length, 'gr')}</div><div class="stamps">${its.map(o => `<span class="st ${S.stamps[o.n] ? 'on' : ''}"><b>${o.n}</b></span>`).join('')}</div></div>`;
+      return `<div class="card book"><div class="bh"><span class="cat">${c}</span>${pbar(got, its.length, 'gr')}</div><div class="stamps">${its.map(o => {const a = STAMP_ART[o.n], on = S.stamps[o.n]; return a ? `<span class="st img ${on ? 'on' : ''}" title="${o.n}${on ? '' : ' · 还没盖'}"><img src="${UI}stamp/${a}.png" alt=""><b>${o.n}</b></span>` : `<span class="st ${on ? 'on' : ''}"><b>${o.n}</b></span>`;}).join('')}</div></div>`;
     }).join('') + `<div class="card tip">走到景点附近自动盖章，每个 +¥10；集齐一个片区再奖 ¥100</div>`;
   }
   function foodPg() {
@@ -441,8 +442,8 @@ ${todo ? `<div class="card qc" data-go="task"><span class="qi">${IMG(TK_IC[todo.
     renderT -= dt; if (phone.open && renderT < 0) {renderT = 1; render();}
   });
   ctx.phoneUI = phone;
-  import('./homes.js?v=561').then(m => m.makeHomes(ctx)).catch(e => console.error('住处', e));   // 玩法设计 12-03：住处成长线（买房、设为家、回家、在家睡觉）
-  import('./stalls.js?v=561').then(m => m.makeStalls(ctx)).catch(e => console.error('小吃摊', e));   // 玩法设计 12-03：中山路沙茶面摊（主线「吃一碗沙茶面」的交互点）
-  import('./content.js?v=561').then(m => m.makeContent(ctx)).catch(e => console.error('外包文案', e));   // 外包文案：邮轮广播、美食小故事、人物台词、每日委托
+  import('./homes.js?v=562').then(m => m.makeHomes(ctx)).catch(e => console.error('住处', e));   // 玩法设计 12-03：住处成长线（买房、设为家、回家、在家睡觉）
+  import('./stalls.js?v=562').then(m => m.makeStalls(ctx)).catch(e => console.error('小吃摊', e));   // 玩法设计 12-03：中山路沙茶面摊（主线「吃一碗沙茶面」的交互点）
+  import('./content.js?v=562').then(m => m.makeContent(ctx)).catch(e => console.error('外包文案', e));   // 外包文案：邮轮广播、美食小故事、人物台词、每日委托
   return {S, stampAt, phone, openShop, closeShop, findShop, progress, newTasks, FOOD, GIFT, SNACK, consume, rest, sleep, isNight, itemName, REST_CAP, STAND_CAP};
 }

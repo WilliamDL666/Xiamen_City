@@ -6,6 +6,7 @@
 //   · 设置 App（ctx.phonePages.settings）：声音、无限体力、无限金钱、昼夜
 //   · 右侧追踪卡的「下一步」（xmUI.questNext）和折叠
 // 样式在 ui.css「手机」一节。
+import {NPC_ART} from './ui_art.js?v=562';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
 const xmUI = window.xmUI = window.xmUI || {};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const IC = n => `<img src="../assets/ui/icons/${n}.png" alt="">`;
@@ -23,13 +24,14 @@ const NPC = {
   qin: {n: '阿琴', r: '鼓浪屿导游', a: '琴', c: '#c8553d'}, gift: {n: '黄老板', r: '手信店老板', a: '黄', c: '#b07a2a'}, cable: {n: '小周', r: '索道站站务', a: '周', c: '#3a9be8'},
   fort: {n: '老许', r: '炮台讲解员', a: '许', c: '#5d6b7a'}, metro: {n: '地铁客服', r: '厦门地铁 1 号线', a: '铁', c: '#ff7300'}, city: {n: '小鹭', r: '城市生活委托', a: '委', c: '#21b38e'},
   stamp: {n: '小鹭', r: '文旅打卡活动', a: '章', c: '#d8473a'}, pc: {n: '阿杰', r: '帝景苑电竞房', a: '杰', c: '#7f5ae0'}, shop: {n: '店员', r: '世茂商场', a: '店', c: '#ff9a4d'}};
+for (const k in NPC) NPC[k].k = k;   // 头像文件名 = 键名
 const npcOf = (type, o) => {
   if (o && o.who && NPC[o.who]) return NPC[o.who];   // 外包文案：每日委托指定发布人
   if (type === 'main') {const k = (o.g && o.g.k) || ''; return k === 'taxi' ? NPC.chen : k === 'food' ? NPC.qiang : k === 'ferry' ? NPC.ferry : k === 'vehicle_buy' ? NPC.car : NPC.guide;}
   if (type === 'side') return {foodie: NPC.food, gly: NPC.qin, driver: NPC.chen, rider: NPC.qiang, gift: NPC.gift, cable: NPC.cable, fort: NPC.fort}[o.id] || NPC.city;
   const k = o.k; return {taxi: NPC.chen, food: NPC.qiang, ferry: NPC.ferry, cable: NPC.cable, eat: NPC.food, buy: NPC.gift, stamp: NPC.stamp, metro: NPC.metro, pcscore: NPC.pc}[k] || (/商场|为系|喜茶|罗森|泡泡玛特|书吧/.test(o.t) ? NPC.shop : NPC.city);
 };
-const avatar = p => `<span class="av" style="--c:${p.c}">${esc(p.a)}</span>`;
+const avatar = p => NPC_ART.has(p.k) ? `<span class="av img" style="--c:${p.c}"><img src="../assets/ui/npc/${p.k}.webp" alt="${esc(p.n)}"></span>` : `<span class="av" style="--c:${p.c}">${esc(p.a)}</span>`;
 // 目标步骤：按目标类型拆成 2–3 步，前面几步在有进度时打勾，最后一步显示 c / n
 function stepsOf(k, place, c, n, done, near) {   // near：人已经在目的地附近（80 米内），「前往」那一步算打勾
   const go = place ? `前往${place}` : '', fin = (t) => ({t: n > 1 ? `${t}（${Math.min(c, n)} / ${n}）` : t, ok: done || c >= n});
@@ -130,10 +132,11 @@ function homeHTML() {
   const tod = document.documentElement.dataset.tod || 'day', w = {day: '☀️ 晴', dusk: '🌇 傍晚', night: '🌙 夜'}[tod] || '☀️ 晴';
   const nSt = G && G.S ? Object.keys(G.S.stamps || {}).length : 0, gd = V() && V().guide, nAll = (gd && gd.items ? gd.items.filter(o => !o.nostamp).length : 0) || 43;
   const daily = A ? A.daily.length : 0;
+  const trkO = A && t ? [...A.main, ...A.side, ...A.daily].find(o => o.key === t.key) : null, trkNpc = trkO && trkO.npc;   // 主屏追踪卡的发布人头像
   return `<div class="xp-home">
 <div class="xp-wid"><div class="xp-clock">${hhmm(m)}</div><div class="xp-date">第 ${d} 天 · 厦门 · ${w}</div>
 <div class="xp-mini"><span>💰 ${W && W.infinite ? '∞' : '¥ ' + (W ? W.money.toLocaleString('zh-CN') : 0)}</span><span>🏷️ 印章 ${nSt} / ${nAll}</span><span>📋 委托 ${daily}</span></div></div>
-${t ? `<button class="xp-trk" data-go="task"><span class="k">${esc(t.lb)}</span><b>${esc(t.t)}</b><small>下一步：${esc(xmUI.questNext(t) || t.d || '')}</small><i>›</i></button>` : ''}
+${t ? `<button class="xp-trk${trkNpc ? ' hasav' : ''}" data-go="task">${trkNpc ? avatar(trkNpc) : ''}<span class="k">${esc(t.lb)}</span><b>${esc(t.t)}</b><small>下一步：${esc(xmUI.questNext(t) || t.d || '')}</small><i>›</i></button>` : ''}
 <div class="xp-apps">${APPS.map(([go, ic, nm]) => `<button class="xp-app" ${go.startsWith('xp:') ? `data-xp="${go.slice(3)}"` : `data-go="${go}"`}>${IC(ic)}<span>${nm}</span>${go === 'task' && daily ? `<em>${daily}</em>` : ''}</button>`).join('')}</div>
 </div>`;
 }

@@ -1,7 +1,8 @@
 // 景点导览（参考「城市沙盘」那种做法）：左边分片区的景点列表 + 搜索，点一个镜头飞过去，右边出景点卡片；
 // 俯瞰时地标上方浮着带编号的白色标签，点标签也能打开卡片。
 // 坐标都来自 OSM（地图数据里的地名点）或游戏里已有的落脚点；简介只写公开的常识性事实，不放照片。
-import {ENTRANCES} from './entrances.js?v=561';
+import {ENTRANCES} from './entrances.js?v=562';
+import {SPOT_ART} from './ui_art.js?v=562';   // UI设计 12-03：用户生成的景点卡图（assets/ui/spot/<缩写>.jpg）
 export function makeGuide(ctx, api) {
   const {THREE, W, ground} = ctx;
   const spot = n => (ctx.spots || []).find(s => s.name === n);
@@ -140,7 +141,7 @@ export function makeGuide(ctx, api) {
     for (const c of CATS) {
       const its = IT.filter(o => o.cat === c && (!q || o.n.includes(q) || o.d.includes(q)));
       if (!its.length) continue;
-      const h = document.createElement('div'); h.className = 'cat'; const all = IT.filter(o => o.cat === c && !o.nostamp); h.innerHTML = `<img src="${ART(CIMG[c] || 'cat_lc')}" alt=""><span>${c}</span><em>${all.filter(o => stp[o.n]).length} / ${all.length}</em>`; ls.appendChild(h);
+      const h = document.createElement('div'); h.className = 'cat'; const all = IT.filter(o => o.cat === c && !o.nostamp); const cs = {'海边 · 环岛路': '世茂海峡大厦', '城区': '筼筜湖'}[c], ci = cs && SPOT_ART[cs] ? '../assets/ui/spot/' + SPOT_ART[cs] + '.jpg' : ART(CIMG[c] || 'cat_lc'); h.innerHTML = `<img src="${ci}" alt=""><span>${c}</span><em>${all.filter(o => stp[o.n]).length} / ${all.length}</em>`; ls.appendChild(h);
       for (const o of its) {
         const r = document.createElement('div'); r.className = 'it' + (cur === o ? ' on' : '') + (stp[o.n] ? ' got' : ''); r.innerHTML = `<b>${o.no}</b><span></span><span class="ar"></span>`; r.querySelector('span').textContent = o.n;
         r.addEventListener('click', () => select(o)); ls.appendChild(r); rows.push([o, r]);
@@ -190,7 +191,7 @@ export function makeGuide(ctx, api) {
     cur = o;
     card.querySelector('.no').textContent = o.no; card.querySelector('.nm').textContent = o.n; card.querySelector('.ds').textContent = o.d;
     const cg = card.querySelector('.cg'); cg.textContent = o.cat; cg.style.background = CC[o.cat];
-    card.querySelector('.pic').src = ART(SIMG[o.n] || CIMG[o.cat] || 'cat_lc');
+    card.querySelector('.pic').src = SPOT_ART[o.n] ? '../assets/ui/spot/' + SPOT_ART[o.n] + '.jpg' : ART(SIMG[o.n] || CIMG[o.cat] || 'cat_lc');   // UI设计：有景点图用景点图
     const de = doorOf(o), db = card.querySelector('[data-a="door"]'); db.style.display = de ? '' : 'none'; db.title = de ? de.name : '';
     card.style.display = 'block';
     mark();
