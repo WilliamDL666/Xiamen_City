@@ -1,6 +1,7 @@
 // v2/tea.js
 // 帝景苑顶楼茶桌的「功夫茶」小游戏：独立 Canvas 2D 实现，只用浏览器自带能力，不 import 项目里任何文件。
-// 用法：const game = openTea({onEnd, toast, tea})；game.close() 静默关闭；游戏里按 Esc 会回调 quit。
+// 用法：const game = openTea({onEnd, toast, tea, scene})；game.close() 静默关闭；游戏里按 Esc 会回调 quit（score = 已经做完的几步的分，steps = 做完几步）。
+// scene: true（玩法设计 12-03，C 模式）：不盖黑遮罩，操作台缩小贴屏幕下方，上面看真实的 3D 茶桌。
 // 五步：温壶烫杯 → 纳茶 → 高冲 → 关公巡城 → 韩信点兵，每步 0~20 分，总分 0~100。
 // 评级：0~59 茶艺新手，60~84 有模有样，85~100 功夫茶师傅。
 // 清理：遮罩、<style>、AbortController 监听、requestAnimationFrame 全在关闭时清掉，不留定时器。
@@ -59,8 +60,11 @@ export function openTea(opts = {}) {
   const stepsHtml = STEPS.map((s, i) => `<div class="st"><b>${i + 1}</b><span>${s.name}</span><i>—</i></div>`).join('');
   // ---- 样式（跟着遮罩一起插、一起删） ----
   const styleEl = document.createElement('style');
+  // 玩法设计 12-03：opts.scene = true 是 C 模式（固定镜头看真实的茶桌）：不盖黑遮罩，操作台贴屏幕下方，上面留空看 3D
+  const SC = !!opts.scene;
   styleEl.textContent = `
-#${uid}{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;overflow:hidden;background:radial-gradient(120% 90% at 50% 0%,rgba(62,38,22,.92),rgba(9,5,3,.95));color:#f7efdf;user-select:none;touch-action:none;font-family:${FONT};animation:${uid}fin .24s ease-out}
+#${uid}{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:${SC ? 'flex-end' : 'center'};gap:8px;overflow:hidden;${SC ? 'padding-bottom:12px;background:transparent;pointer-events:none' : 'background:radial-gradient(120% 90% at 50% 0%,rgba(62,38,22,.92),rgba(9,5,3,.95))'};color:#f7efdf;user-select:none;touch-action:none;font-family:${FONT};animation:${uid}fin .24s ease-out}
+${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:scale(.78);transform-origin:50% 100%} #${uid} .end{pointer-events:auto}` : ''}
 @keyframes ${uid}fin{from{opacity:0}to{opacity:1}}
 #${uid} *{box-sizing:border-box} #${uid} .head{text-align:center}
 #${uid} .title{font-size:clamp(20px,3.4vh,30px);font-weight:900;letter-spacing:.16em;color:#ffe9bd;text-shadow:0 2px 0 rgba(0,0,0,.45),0 0 30px rgba(255,190,100,.28)} #${uid} .title em{font-style:normal;color:#ffc65c;margin:0 2px}
@@ -577,8 +581,8 @@ export function openTea(opts = {}) {
     if (styleEl.parentNode) styleEl.remove();
     fx.length = 0;
     if (mode === 'silent' || resultSent) return;                  // 外部关闭 / 这一壶结果已经给过：静默收工
-    const total = S.scores.reduce((a, b) => a + b, 0);
-    if (onEnd) { try { onEnd({score: total, grade: '', quit: true}); } catch (e) { /* 调用方的报错不能挡住关闭 */ } }
+    const total = S.scores.reduce((a, b) => a + b, 0), steps = Math.min(STEPS.length, S.step + (S.phase === 'pause' ? 1 : 0));   // 当前分 = 已经做完的几步的分；steps = 做完了几步
+    if (onEnd) { try { onEnd({score: total, grade: gradeOf(total), quit: true, steps}); } catch (e) { /* 调用方的报错不能挡住关闭 */ } }
   }
   // ---- 开跑 ----
   fit(); startRound();

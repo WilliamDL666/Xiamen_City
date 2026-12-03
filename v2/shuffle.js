@@ -12,6 +12,7 @@
 //   中途按 Esc 退出回调 onEnd({win: false, me, ai, quit: true})；close() 是外部强制关闭，静默不回调；
 //   结束画面的「离开」只关闭遮罩（本局结果在打完时已经回调过了）；toast(title, sub) 可选，用来弹提示。
 //   onAgain() 可选：点「再来一局」时先问它，返回 false 就不开新局（邮轮上用来收费）。
+//   scene: true 可选（玩法设计 12-03，C 模式）：不盖黑遮罩，球道靠屏幕右边，左边看真实的邮轮甲板。
 // 本文件只用浏览器自带的 Canvas 2D，界面文字全部是简体中文。
 // ===================== 纯逻辑：力度、计分、物理（不碰 DOM，方便单独验证） =====================
 const LANE_W = 100, LANE_L = 300;                                  // 球道世界坐标：宽 100、长 300（约 1:3）
@@ -103,8 +104,8 @@ export function openShuffle(opts = {}) {
   // ---- 样式（跟着遮罩一起插、一起删） ----
   const styleEl = document.createElement('style');
   styleEl.textContent = `
-#${uid}{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;overflow:hidden;
-  background:radial-gradient(130% 100% at 50% 0%,rgba(27,47,72,.82),rgba(3,7,14,.9));color:#f4efe6;user-select:none;touch-action:none;
+#${uid}{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;align-items:${opts.scene ? 'flex-end' : 'center'};justify-content:center;gap:10px;overflow:hidden;
+  ${opts.scene ? 'padding-right:2vw;background:linear-gradient(90deg,rgba(0,0,0,0) 45%,rgba(3,7,14,.35));' : 'background:radial-gradient(130% 100% at 50% 0%,rgba(27,47,72,.82),rgba(3,7,14,.9));'}color:#f4efe6;user-select:none;touch-action:none;
   font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;animation:${uid}fin .22s ease-out}
 @keyframes ${uid}fin{from{opacity:0}to{opacity:1}}
 #${uid} *{box-sizing:border-box}
