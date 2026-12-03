@@ -6,7 +6,7 @@
 //   上班 / HUD / 结算用 window.xmUI.workIn / workHud / workResult，没加载时用这里的简易兜底。
 // 员工位：地编搭好店以后 ctx.work.setStation(id, {x, z, y, yaw}) 对位置；现在是中山路骑楼廊下的占位点。
 // 事件：job_shift {id, served, stars, total}（每日委托、成就）、job_unit 岗位 id（每做一单发一次，成就「奶茶 100 杯」这种）、job_level 'id:lv'。存档 xm.jobs
-import {makeToy} from './toy.js?v=595';
+import {makeToy} from './toy.js?v=596';
 
 // 数值（每现实分钟 ¥8~14）：一班约 2.5 分钟；底薪 + 每单提成 + 小费。等级每升一级底薪和提成 +12%
 const JOBS = [
@@ -41,7 +41,7 @@ export async function makeJobs(ctx) {
   //   老板 boss 是字符串「阿珍姨 · 老板娘」，这里包成 {n, k} 给 UI；台词字段：boss_in 上班、boss_out_good / boss_out_bad 下班、levelup 升级、
   //   cust_happy / cust_meh / cust_angry 客人头顶气泡、tips 上班时左上角轮播、orders_flavor 奶茶点单、table_lines 服务员记单、recipient / notes 快递、basket_call 后厨吆喝
   let TX = {};
-  fetch('./data/content/jobs.json?v=595').then(r => r.json()).then(d => {TX = d || {}; emit('work');}).catch(() => {});
+  fetch('./data/content/jobs.json?v=596').then(r => r.json()).then(d => {TX = d || {}; emit('work');}).catch(() => {});
   const raw = (id, k) => {const c = (ctx.content && ctx.content.jobs && ctx.content.jobs[id]) || TX[id]; return c ? c[k] : undefined;};
   const say = (id, k, def = '') => {const a = raw(id, k); return Array.isArray(a) ? (a.length ? a[Math.floor(Math.random() * a.length)] : def) : (a || def);};
   const txt = (j, k) => {const v = raw(j.id, k);
@@ -144,6 +144,9 @@ export async function makeJobs(ctx) {
   tipEl.style.cssText = 'position:fixed;left:16px;top:66px;max-width:300px;padding:8px 12px;font-size:13px;line-height:1.5;z-index:7;display:none;pointer-events:none;transition:opacity .3s';
   document.body.appendChild(tipEl);
   let tipJ = null, tipT = 0;
+  // 后厨新篮子进来：前厅吆喝一声（jobs.json 的 basket_call 取「三号桌，」这种开头，后面换成面板里真的那一碗），在提示位置停 4 秒
+  function shout(order) {if (!cur) return; const m = /^(.+?桌)[，,]/.exec(say(cur.j.id, 'basket_call')); if (!m || !order) return;
+    tipEl.innerHTML = `📣 ${m[1]}，${order.replace(/、/g, '').replace(' + ', '')}！`; tipEl.style.display = 'block'; tipT = 4;}
   function tipTick(dt) {if (!cur) {if (tipJ) {tipJ = null; tipEl.style.display = 'none';} return;}
     if (tipJ !== cur.j) {tipJ = cur.j; tipT = 0;}
     if ((tipT -= dt) > 0) return; tipT = 9; const t = say(cur.j.id, 'tips'); if (!t) {tipEl.style.display = 'none'; return;} tipEl.innerHTML = `💡 ${t}`; tipEl.style.display = 'block';
@@ -191,6 +194,9 @@ export async function makeJobs(ctx) {
     const say1 = (p, k, sec = 4) => {const t = say(j.id, k); if (!t) return; p.bub.userData.draw(t); p.bubT = sec;};
     function onCustomer(ev) {
       if (!ev) return;
+      // 外包后厨 cook.js 的事件名不一样：come {id, order} = 来客；ok / bad {order, tip}（没带 id，出的是最早那一单）= 拿到了满意 / 不满意；leave {id} = 等太久走了
+      if (ev.type === 'come') {ORD.set(ev.id, ev.order); shout(ev.order); ev = {type: 'arrive', id: ev.id};}
+      else if (ev.type === 'ok' || ev.type === 'bad') {let first = null; for (const [id, q] of people) if (q.st === 'in') {first = id; break;} if (first == null) return; ev = {type: 'served', id: first, happy: ev.type === 'ok'};}
       if (ev.type === 'arrive') {const k = slotUse.indexOf(null); const av = TOY.chibi({shirt: SHIRTS[Math.floor(Math.random() * SHIRTS.length)], pants: '#3a4a6a', hair: Math.random() < .5 ? '#2a2220' : '#5a3a22'}); av.traverse(o => {if (o.isMesh) o.castShadow = true;});
         av.position.set(doorPos[0], ctx.ground(doorPos[0], doorPos[1]), doorPos[1]); scene.add(av); const p = {av, k: k < 0 ? 0 : k, st: 'in', t: 0, bub: talkBubble(), bubT: 0}; av.add(p.bub); if (k >= 0) slotUse[k] = ev.id; people.set(ev.id, p);
 }
@@ -214,7 +220,7 @@ export async function makeJobs(ctx) {
     // 外包面板打完会画自己的结算卡；我们统一用 UI设计 的结算弹窗，所以收到 onEnd 就把面板静默关掉
     const opts = {level: lv, toast: toastC, onCustomer, scene: true, onEnd: r => {setTimeout(() => {try {panel && panel.close && panel.close();} catch (e) {}}, 0); finish(r || {});}};
     const [file, fn] = j.panel || [];
-    import(file + '?v=595').then(m => {if (!m[fn]) throw 0; panel = m[fn](opts);}).catch(() => {hud = placeholderPanel(j, lv, opts);});
+    import(file + '?v=596').then(m => {if (!m[fn]) throw 0; panel = m[fn](opts);}).catch(() => {hud = placeholderPanel(j, lv, opts);});
   }
   // 占位操作面板（外包面板没到之前）：屏幕下方半透明，最多挂 3 单，数字键 1~3「做好递出」（做一杯要 2 秒），等太久客人走掉
   function placeholderPanel(j, lv, o) {
@@ -245,7 +251,7 @@ export async function makeJobs(ctx) {
   const api = ctx.work = {jobs, go, cur: () => cur ? cur.j.id : null, state: () => JSON.parse(JSON.stringify(S)), JOBS, B, say, panelMode,   // say(岗位, 字段)：jobs.json 里随机一条（B 模式用）
     setStation(id, pos) {const j = byId(id); if (!j || !pos) return false; S.pos = S.pos || {}; S.pos[id] = {x: pos.x, z: pos.z, y: pos.y, yaw: pos.yaw || 0}; save(); placeMark(j); emit('work'); return true;},
     resetStation(id) {if (S.pos) delete S.pos[id]; save(); const j = byId(id); if (j) placeMark(j);}};
-  import('./jobs_b.js?v=595').then(m => m.makeJobsB(ctx)).catch(e => console.error('打工 B 模式', e));   // 服务员、送快递（在场景里玩）
+  import('./jobs_b.js?v=596').then(m => m.makeJobsB(ctx)).catch(e => console.error('打工 B 模式', e));   // 服务员、送快递（在场景里玩）
   console.log('打工：' + JOBS.map(j => txt(j, 'shop') + txt(j, 'title')).join('、'));
   emit('work');
   return api;
