@@ -9,7 +9,7 @@
 import {NPC_ART} from './ui_art.js?v=562';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
 const xmUI = window.xmUI = window.xmUI || {};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const IC = n => `<img src="../assets/ui/icons/${n}.png" alt="">`;
+const IC = n => /^[a-z0-9_]+$/i.test(n) ? `<img src="../assets/ui/icons/${n}.png" alt="">` : `<span class="xp-em">${n}</span>`;   // 外包任务书 2：图标名是英文就用 png，传 emoji 就直接显示
 const V = () => window.__v2, C = () => V() && V().ctx;
 const hhmm = m => {m = ((m % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(Math.floor(m % 60)).padStart(2, '0');};
 const clock = () => {const v = V(); return v && v.ride && v.ride.G ? v.ride.G.min : 480;};
@@ -126,7 +126,7 @@ ${o.done ? `<div class="xq-btn"><span class="xq-paid">✓ 奖励已到账 +¥${o
 // ================= 新主屏 =================
 const APPS = [['job', 'car', '接单'], ['task', 'task', '任务'], ['wallet', 'wallet', '钱包'], ['map', 'map', '地图'],
   ['stamp', 'stamp', '印章'], ['food', 'food', '美食'], ['bag', 'bag', '背包'], ['garage', 'garage', '车库'],
-  ['metro', 'metro', '地铁'], ['xp:guide', 'compass', '导览'], ['homes', 'home', '房产'], ['settings', 'gear', '设置']];   // 「说明」挪进设置页底部
+  ['metro', 'metro', '地铁'], ['xp:guide', 'compass', '导览'], ['homes', 'home', '房产'], ['photos', '📷', '相册'], ['settings', 'gear', '设置']];   // 「说明」挪进设置页底部；「相册」是外包任务书 2 加的
 function homeHTML() {
   const c = C(), m = clock(), d = Math.floor(m / 1440) + 1, A = itemsAll(), t = A && A.tracked, W = c && c.wallet, G = c && c.game;
   const tod = document.documentElement.dataset.tod || 'day', w = {day: '☀️ 晴', dusk: '🌇 傍晚', night: '🌙 夜'}[tod] || '☀️ 晴';
@@ -176,6 +176,34 @@ ${msg ? `<div class="xhm-msg${msg.bad ? ' bad' : ''}">${esc(msg.t)}</div>` : ''}
   return h;
 }
 
+// ================= 相册 App（外包任务书 2）：照片存在 IndexedDB（photo.js 的 xm_photos 库），网格 → 大图 → 下载 / 删除 =================
+let phList = [], phId = null, phBusy = false, phArm = 0, phLoaded = false;   // 照片缓存、正在看的大图 id、加载中、删除二次确认的 id、是否已经读过一次库
+const phTime = t => {const d = new Date(t || Date.now()), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;};
+const phFN = o => '厦门_' + String(o.where || '风景').replace(/[\\/:*?"<>|]/g, '') + '_' + phTime(o.time).replace(/[-: ]/g, '') + '.jpg';
+function loadPhotos(done) {
+  const c = C(), PH = c && c.photo;
+  if (!PH) {phList = []; phBusy = false; return done && done();}
+  phBusy = true;
+  PH.all().then(a => {a.sort((x, y) => y.id - x.id); phList = a; phBusy = false; done && done();}).catch(() => {phList = []; phBusy = false; done && done();});
+}
+function photosHTML() {
+  const c = C(), PH = c && c.photo;
+  if (!PH) return '<div class="card tip">相册还没准备好</div>';
+  if (!phLoaded) {phLoaded = true; loadPhotos(() => c.phoneUI && c.phoneUI.render && c.phoneUI.render());}   // 第一次打开先读库，读完自动重画
+  const F = PH.FILTERS || [], fname = k => (F.find(f => f.k === k) || {}).n || '原图';
+  const big = phId != null ? phList.find(o => o.id === phId) : null;
+  if (big) {   // 看大图：地名、时间、滤镜、下载 / 删除 / 返回
+    const armed = phArm === big.id;
+    return `<div class="xphv"><img class="xphv-pic" src="${big.data}" alt="">
+<div class="xphv-m"><b>${esc(big.where || '厦门')}</b><span>${phTime(big.time)}${big.gameTime ? ' · ' + esc(big.gameTime) : ''} · ${fname(big.filter)}</span></div>
+<div class="xphv-b"><a class="b1" download="${esc(phFN(big))}" href="${big.data}">下载</a><button class="b2${armed ? ' arm' : ''}" data-xp="photo:del:${big.id}">${armed ? '再点一次删除' : '删除'}</button><button class="b2" data-xp="photo:back">返回</button></div></div>`;
+  }
+  if (phBusy) return '<div class="card tip">照片读取中…</div>';
+  if (!phList.length) return '<div class="xph-none"><span>📷</span><b>还没有照片</b><small>出门按 K 拍一张吧</small></div>';
+  return `<div class="card tip">共 ${phList.length} 张 · 在外面按 K 拍照${phList.length >= PH.MAX ? ' · 满了会自动删最旧的' : ''}</div>
+<div class="xph-grid">${phList.map(o => `<button class="xph-i" data-xp="photo:open:${o.id}"><img src="${o.data}" alt=""><i>${esc(fname(o.filter))}</i></button>`).join('')}</div>`;
+}
+
 // ================= 操作说明 App：和左下角「?」同一份内容，一行一个场景 =================
 function helpHTML() {
   const h = document.getElementById('help'), rows = h ? h.innerHTML.split(/<br\s*\/?>/i) : [];
@@ -185,7 +213,7 @@ function helpHTML() {
 // ================= 外壳、事件 =================
 function install() {
   const c = C(), ph = document.getElementById('gphone'); if (!c || !c.phoneUI || !ph) return false;
-  c.phonePages = Object.assign(c.phonePages || {}, {home: {title: '', html: homeHTML}, task: {title: '任务', html: taskHTML}, settings: {title: '设置', html: settingsHTML}, help: {title: '操作说明', html: helpHTML}, homes: {title: '房产', html: homesHTML}});
+  c.phonePages = Object.assign(c.phonePages || {}, {home: {title: '', html: homeHTML}, task: {title: '任务', html: taskHTML}, settings: {title: '设置', html: settingsHTML}, help: {title: '操作说明', html: helpHTML}, homes: {title: '房产', html: homesHTML}, photos: {title: '相册', html: photosHTML}});
   // 房产：状态变了（买房、设为家）就刷新；H 键由 homes.js 调 ctx.homes.openApp 打开这里
   if (c.on) c.on('homes', () => {if (c.phoneUI.open && c.phoneUI.page === 'homes') c.phoneUI.render();});
   if (c.homes) c.homes.openApp = () => {const p = c.phoneUI; if (p.open && p.page === 'homes') {p.toggle(false); return;} if (!p.open) p.toggle(true); homeMsg = null; p.page = 'homes'; p.render();};
@@ -236,6 +264,17 @@ function install() {
       else if (act === 'visit') {c.phoneUI.toggle(false); H.visit(id);}
       else if (act === 'buy') {const r = H.buy(id); homeMsg = {id, t: r.ok ? '买下了！' : r.msg, bad: !r.ok}; if (r.ok) flash(rc, '🏠 买下了'); c.phoneUI.render();}
       else if (act === 'set') {const r = H.setHome(id); if (r.ok) flash(rc, '已设为家'); else homeMsg = {id, t: r.msg, bad: true}; c.phoneUI.render();}
+    }
+    else if (k === 'photo') {   // 相册：photo:open:id / photo:back / photo:del:id（第一次点进入待确认，再点才删）
+      const PH = c.photo; if (!PH) return;
+      const [act, id] = a.split(':');
+      if (act === 'open') {phId = +id; phArm = 0; loadPhotos(() => c.phoneUI.render());}
+      else if (act === 'back') {phId = null; phArm = 0; c.phoneUI.render();}
+      else if (act === 'del') {
+        const n = +id;
+        if (phArm !== n) {phArm = n; c.phoneUI.render(); return;}
+        PH.del(n).then(() => {phArm = 0; phId = null; loadPhotos(() => c.phoneUI.render());});
+      }
     }
   }, true);
   // 追踪卡：右上角 ▾ 折叠 / 展开（记住），点卡片别的地方照旧打开任务 App
