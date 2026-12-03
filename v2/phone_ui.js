@@ -176,32 +176,44 @@ ${msg ? `<div class="xhm-msg${msg.bad ? ' bad' : ''}">${esc(msg.t)}</div>` : ''}
   return h;
 }
 
-// ================= 相册 App（外包任务书 2）：照片存在 IndexedDB（photo.js 的 xm_photos 库），网格 → 大图 → 下载 / 删除 =================
-let phList = [], phId = null, phBusy = false, phArm = 0, phLoaded = false;   // 照片缓存、正在看的大图 id、加载中、删除二次确认的 id、是否已经读过一次库
+// ================= 相册 App（外包任务书 2；任务书 9：网格只读 320 缩略图，点开大图才读原图） =================
+// 照片在 IndexedDB（photo.js 的 xm_photos 库）：photos 存原图，thumbs 存缩略图 + 地名 / 时间 / 滤镜。
+// 网格只读 thumbs（打开相册时不再搬几十 MB 的原图）；点开某一张才按 id 读那一张原图。旧照片的缩略图由 photo.js 自动补做。
+let phList = [], phId = null, phBusy = false, phArm = 0, phLoaded = false, phBig = null, phBigId = null, phFilling = false;
+// phList：网格用的缩略图记录；phId：正在看大图的 id；phArm：删除二次确认的 id；phLoaded：是否已经读过一次库
+// phBig / phBigId：正在看的那一张原图（单独读完才换上去）；phFilling：正在给旧照片补缩略图
 const phTime = t => {const d = new Date(t || Date.now()), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;};
 const phFN = o => '厦门_' + String(o.where || '风景').replace(/[\\/:*?"<>|]/g, '') + '_' + phTime(o.time).replace(/[-: ]/g, '') + '.jpg';
+function phRedraw() {const c = C(); if (c && c.phoneUI && c.phoneUI.open && c.phoneUI.page === 'photos') c.phoneUI.render();}
 function loadPhotos(done) {
   const c = C(), PH = c && c.photo;
   if (!PH) {phList = []; phBusy = false; return done && done();}
   phBusy = true;
-  PH.all().then(a => {a.sort((x, y) => y.id - x.id); phList = a; phBusy = false; done && done();}).catch(() => {phList = []; phBusy = false; done && done();});
+  const p = PH.album ? PH.album() : PH.all().then(a => a.sort((x, y) => y.id - x.id));   // album：id + 缩略图，不读原图
+  p.then(a => {
+    phList = a; phBusy = false; done && done();
+    if (PH.ensureThumbs && !phFilling) {   // 旧照片没有缩略图的：photo.js 一张一张补，补完再刷新网格（下次打开就快了）
+      phFilling = true;
+      PH.ensureThumbs().then(n => {phFilling = false; if (n > 0) loadPhotos(phRedraw);}).catch(() => {phFilling = false;});
+    }
+  }).catch(() => {phList = []; phBusy = false; done && done();});
 }
 function photosHTML() {
   const c = C(), PH = c && c.photo;
   if (!PH) return '<div class="card tip">相册还没准备好</div>';
-  if (!phLoaded) {phLoaded = true; loadPhotos(() => c.phoneUI && c.phoneUI.render && c.phoneUI.render());}   // 第一次打开先读库，读完自动重画
+  if (!phLoaded) {phLoaded = true; loadPhotos(phRedraw);}   // 第一次打开先读库（只有缩略图），读完自动重画
   const F = PH.FILTERS || [], fname = k => (F.find(f => f.k === k) || {}).n || '原图';
-  const big = phId != null ? phList.find(o => o.id === phId) : null;
-  if (big) {   // 看大图：地名、时间、滤镜、下载 / 删除 / 返回
-    const armed = phArm === big.id;
-    return `<div class="xphv"><img class="xphv-pic" src="${big.data}" alt="">
-<div class="xphv-m"><b>${esc(big.where || '厦门')}</b><span>${phTime(big.time)}${big.gameTime ? ' · ' + esc(big.gameTime) : ''} · ${fname(big.filter)}</span></div>
-<div class="xphv-b"><a class="b1" download="${esc(phFN(big))}" href="${big.data}">下载</a><button class="b2${armed ? ' arm' : ''}" data-xp="photo:del:${big.id}">${armed ? '再点一次删除' : '删除'}</button><button class="b2" data-xp="photo:back">返回</button></div></div>`;
+  if (phId != null) {   // 看大图：这时候才按 id 去读那一张原图；读出来之前先拿缩略图顶着
+    const meta = phList.find(o => o.id === phId) || {};
+    const big = phBigId === phId ? phBig : null, info = big || meta, armed = phArm === phId;
+    return `<div class="xphv"><img class="xphv-pic" src="${big ? big.data : (meta.data || '')}" alt="">
+<div class="xphv-m"><b>${esc(info.where || '厦门')}</b><span>${info.time ? phTime(info.time) : ''}${big && big.gameTime ? ' · ' + esc(big.gameTime) : ''} · ${fname(info.filter)}</span></div>
+<div class="xphv-b"><a class="b1${big ? '' : ' off'}" download="${esc(phFN(info))}" href="${big ? big.data : '#'}">下载</a><button class="b2${armed ? ' arm' : ''}" data-xp="photo:del:${phId}">${armed ? '再点一次删除' : '删除'}</button><button class="b2" data-xp="photo:back">返回</button></div></div>`;
   }
   if (phBusy) return '<div class="card tip">照片读取中…</div>';
   if (!phList.length) return '<div class="xph-none"><span>📷</span><b>还没有照片</b><small>出门按 K 拍一张吧</small></div>';
   return `<div class="card tip">共 ${phList.length} 张 · 在外面按 K 拍照${phList.length >= PH.MAX ? ' · 满了会自动删最旧的' : ''}</div>
-<div class="xph-grid">${phList.map(o => `<button class="xph-i" data-xp="photo:open:${o.id}"><img src="${o.data}" alt=""><i>${esc(fname(o.filter))}</i></button>`).join('')}</div>`;
+<div class="xph-grid">${phList.map(o => `<button class="xph-i" data-xp="photo:open:${o.id}">${o.data ? `<img src="${o.data}" alt="">` : '<span class="xph-wait">补图中…</span>'}<i>${esc(fname(o.filter))}</i></button>`).join('')}</div>`;
 }
 
 // ================= 成就 App（外包任务书 5）：数据在 achv.js（ctx.achv），按分类分组，隐藏成就解锁前只显示「？？？」 =================
@@ -299,12 +311,15 @@ function install() {
     else if (k === 'photo') {   // 相册：photo:open:id / photo:back / photo:del:id（第一次点进入待确认，再点才删）
       const PH = c.photo; if (!PH) return;
       const [act, id] = a.split(':');
-      if (act === 'open') {phId = +id; phArm = 0; loadPhotos(() => c.phoneUI.render());}
-      else if (act === 'back') {phId = null; phArm = 0; c.phoneUI.render();}
+      if (act === 'open') {   // 网格里只有缩略图：先切到大图（缩略图顶着），再单独读这一张原图
+        phId = +id; phArm = 0; phBig = null; phBigId = null; c.phoneUI.render();
+        PH.get(phId).then(o => {if (phId === +id && o) {phBig = o; phBigId = +id; phRedraw();}}).catch(() => {});
+      }
+      else if (act === 'back') {phId = null; phArm = 0; phBig = null; phBigId = null; c.phoneUI.render();}
       else if (act === 'del') {
         const n = +id;
         if (phArm !== n) {phArm = n; c.phoneUI.render(); return;}
-        PH.del(n).then(() => {phArm = 0; phId = null; loadPhotos(() => c.phoneUI.render());});
+        PH.del(n).then(() => {phArm = 0; phId = null; phBig = null; phBigId = null; loadPhotos(phRedraw);});   // 原图 + 缩略图一起删
       }
     }
   }, true);

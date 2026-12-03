@@ -1,8 +1,12 @@
-﻿// 拍照模式（外包任务书 2 · 2026-12-03）：按 K 进/退出；1–4 切滤镜；滚轮远近；空格拍照
+// 拍照模式（外包任务书 2 · 2026-12-03；任务书 9 收尾：连弹窗一起藏、相册缩略图、G 九宫格）
+//   按 K 进/退出；1–4 切滤镜；G 九宫格；滚轮远近；空格拍照
 //   照片存 IndexedDB（库 xm_photos，最多 60 张，超了删最旧的）；手机「相册」App 读同一份库
-//   对外：ctx.photo = {on, open, close, toggle, all, get, del, count, ready, EVT}
-//   发事件 ctx.emit('photo', {where, filter})（以后成就「邮轮摄影师」用）
-const DB = 'xm_photos', STORE = 'photos', MAX = 60;
+//   库版本 2：原图还在 photos store；另开一个 thumbs store，只放宽 320 的缩略图和地名、时间、滤镜
+//   相册网格只读缩略图，点开大图时才读那一张原图；旧照片没有缩略图，打开相册时自动补做
+//   对外：ctx.photo = {on, open, close, toggle, all, get, del, count, album, ensureThumbs, ready, FILTERS, MAX, db}
+//   发事件 ctx.emit('photo', {where, filter})（成就「随手拍」等用）
+const DB = 'xm_photos', STORE = 'photos', TSTORE = 'thumbs', DBV = 2, MAX = 60;
+const THUMB_W = 320, THUMB_Q = .75;   // 缩略图宽 320、JPEG 质量 0.75（任务书 9）
 // 滤镜：name 显示用，css 同时加在画布和照片上
 const FILTERS = [
   {k: 'none', n: '原图', css: ''},
@@ -11,15 +15,23 @@ const FILTERS = [
   {k: 'mono', n: '黑白', css: 'grayscale(1)'},
 ];
 // 进拍照时藏起来的 HUD（退出按原值还原；原来就藏着的不会变显示）
-const HUD = ['#brand', '#where', '#bar', '#help', '#cross', '#speed', '#credit', '#toast', '#hudR', '#qtrack', '#mini', '#gphone', '#xphbg', '#gshop'];
+//   任务书 9 补的十样（都逐个查过）：
+//   #gstamp 盖章弹窗、#qdone 任务完成横幅、#gday「新的一天」、#gprompt「按 F」互动提示、#qarrow 任务指路箭头、
+//   #xmtut 新手教学卡、#xtip 一次性小提示、#xent 入口引导、#gtk 轮渡/索道售票窗口、#gst 体力条（在 #hudR 里，加一道保险）
+const HUD = ['#brand', '#where', '#bar', '#help', '#cross', '#speed', '#credit', '#toast', '#hudR', '#qtrack', '#mini', '#gphone', '#xphbg', '#gshop',
+  '#gstamp', '#qdone', '#gday', '#gprompt', '#qarrow', '#xmtut', '#xtip', '#xent', '#gtk', '#gst'];
 
-// ---------- IndexedDB ----------
+// ---------- IndexedDB（版本 2：原图 photos store 不动，只多一个 thumbs） ----------
 let dbP = null;
 function db() {
   if (dbP) return dbP;
   dbP = new Promise((res, rej) => {
-    let r; try {r = indexedDB.open(DB, 1);} catch (e) {rej(e); return;}
-    r.onupgradeneeded = () => {const d = r.result; if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE, {keyPath: 'id', autoIncrement: true});};
+    let r; try {r = indexedDB.open(DB, DBV);} catch (e) {rej(e); return;}
+    r.onupgradeneeded = () => {   // 从版本 1 升级：photos 已经有了，只新建 thumbs（原图一张都不动）
+      const d = r.result;
+      if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE, {keyPath: 'id', autoIncrement: true});
+      if (!d.objectStoreNames.contains(TSTORE)) d.createObjectStore(TSTORE, {keyPath: 'id'});
+    };
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
   });
@@ -27,12 +39,71 @@ function db() {
 }
 function req(r) {return new Promise((res, rej) => {r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);});}
 async function dbAll() {try {const d = await db(); return await req(d.transaction(STORE, 'readonly').objectStore(STORE).getAll());} catch (e) {return [];}}
+async function dbGet(id) {try {const d = await db(); return await req(d.transaction(STORE, 'readonly').objectStore(STORE).get(id));} catch (e) {return null;}}
 async function dbPut(rec) {const d = await db(); return req(d.transaction(STORE, 'readwrite').objectStore(STORE).add(rec));}
-async function dbDel(id) {const d = await db(); return req(d.transaction(STORE, 'readwrite').objectStore(STORE).delete(id));}
-async function dbTrim() {   // 超过 MAX 张就删最旧的（id 自增，id 小 = 旧）
-  const a = await dbAll(); if (a.length <= MAX) return;
-  a.sort((x, y) => x.id - y.id);
-  for (let k = 0; k < a.length - MAX; k++) await dbDel(a[k].id);
+async function dbKeys() {try {const d = await db(); return await req(d.transaction(STORE, 'readonly').objectStore(STORE).getAllKeys());} catch (e) {return [];}}
+async function thAll() {try {const d = await db(); return await req(d.transaction(TSTORE, 'readonly').objectStore(TSTORE).getAll());} catch (e) {return [];}}
+async function thPut(t) {const d = await db(); return req(d.transaction(TSTORE, 'readwrite').objectStore(TSTORE).put(t));}
+// 删一张照片：原图和缩略图一起删（任务书 9 验收 5）
+async function delBoth(id) {
+  const d = await db();
+  return new Promise((res, rej) => {
+    const t = d.transaction([STORE, TSTORE], 'readwrite');
+    t.objectStore(STORE).delete(id); t.objectStore(TSTORE).delete(id);
+    t.oncomplete = () => res(); t.onerror = () => rej(t.error);
+  });
+}
+async function dbTrim() {   // 超过 MAX 张就删最旧的（id 自增，id 小 = 旧）；原图、缩略图一起删
+  const ks = (await dbKeys()).sort((a, b) => a - b);
+  if (ks.length <= MAX) return;
+  const d = await db();
+  const t = d.transaction([STORE, TSTORE], 'readwrite');
+  for (let k = 0; k < ks.length - MAX; k++) {t.objectStore(STORE).delete(ks[k]); t.objectStore(TSTORE).delete(ks[k]);}
+  await new Promise((res, rej) => {t.oncomplete = () => res(); t.onerror = () => rej(t.error);});
+}
+
+// ---------- 缩略图 ----------
+function thumbMake(src, sw, sh) {   // 从画布/图片缩到宽 320，返回 JPEG dataURL
+  try {
+    const w = THUMB_W, h = Math.max(1, Math.round(sh / Math.max(1, sw) * w));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    c.getContext('2d').drawImage(src, 0, 0, w, h);
+    return c.toDataURL('image/jpeg', THUMB_Q);
+  } catch (e) {return '';}
+}
+function thumbFromData(data) {   // 旧照片只有原图 dataURL：解出来再缩
+  return new Promise(res => {
+    if (!data) return res('');
+    const im = new Image();
+    im.onload = () => res(thumbMake(im, im.naturalWidth || 1280, im.naturalHeight || 960));
+    im.onerror = () => res('');
+    im.src = data;
+  });
+}
+// 相册网格用：每张照片的 id + 缩略图记录（旧照片还没缩略图时 data 为空，ensureThumbs 会补）
+async function album() {
+  const [ks, ts] = await Promise.all([dbKeys(), thAll()]);
+  const m = new Map(ts.map(t => [t.id, t]));
+  return ks.sort((a, b) => b - a).map(id => m.get(id) || {id, data: '', where: '', time: 0, filter: ''});
+}
+// 旧照片补做缩略图：打开相册时调；补几张算几张，返回补了几张（有失败的不算，下次再补）
+let fillP = null;
+function ensureThumbs() {
+  if (!fillP) fillP = doEnsure().finally(() => {fillP = null;});
+  return fillP;
+}
+async function doEnsure() {
+  let ks = [], ts = [];
+  try {[ks, ts] = await Promise.all([dbKeys(), thAll()]);} catch (e) {return 0;}
+  const have = new Set(ts.map(t => t.id));
+  const miss = ks.filter(k => !have.has(k)).sort((a, b) => a - b);
+  let n = 0;
+  for (const id of miss) {
+    const rec = await dbGet(id); if (!rec || !rec.data) continue;
+    const data = await thumbFromData(rec.data); if (!data) continue;
+    try {await thPut({id, data, where: rec.where || '厦门', time: rec.time || 0, filter: rec.filter || 'none'}); n++;} catch (e) {}
+  }
+  return n;
 }
 
 // ---------- 声音：WebAudio 合成一声「咔嚓」 ----------
@@ -60,7 +131,8 @@ function shutter() {
 export function makePhoto(ctx) {
   const P = {
     on: false, ready: false, thumbs: [],      // 最近拍的照片（方便别处用）
-    open, close, toggle: () => (P.on ? close() : open()), all: dbAll, get: id => dbAll().then(a => a.find(x => x.id === id)), del: dbDel, count: () => dbAll().then(a => a.length),
+    open, close, toggle: () => (P.on ? close() : open()), all: dbAll, get: id => dbGet(id), del: id => delBoth(id),
+    count: () => dbKeys().then(a => a.length), album, ensureThumbs,
     FILTERS, MAX, db,   // 给手机相册用
   };
   ctx.photo = P;
@@ -68,18 +140,21 @@ export function makePhoto(ctx) {
   // ---------- 界面 ----------
   let frameEl = null, tipEl = null, flashEl = null, thumbEl = null, cv = null;
   let fi = 0, camBack = null, cvFilter0 = '', hudSaved = [];
+  let gridOn = false;   // 九宫格辅助线开着没有（拍照模式里按 G 开关）
 
   function build() {
     if (frameEl) return;
     frameEl = document.createElement('div'); frameEl.id = 'xph'; frameEl.style.display = 'none';
     frameEl.innerHTML = '<i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>'
-      + '<div class="ft"><span class="k">空格</span> 拍照 · <span class="k">1–4</span> 滤镜 · <span class="k">滚轮</span> 远近 · <span class="k">K / Esc</span> 退出</div>'
+      + '<div class="gx"><i></i><i></i><i></i><i></i></div>'   // 九宫格：两横两竖，纯 DOM 覆盖层，拍不到照片里
+      + '<div class="ft"><span class="k">空格</span> 拍照 · <span class="k">1–4</span> 滤镜 · <span class="k">G</span> 九宫格 · <span class="k">滚轮</span> 远近 · <span class="k">K / Esc</span> 退出</div>'
       + '<div class="fl"><b></b><span></span></div>';
     document.body.appendChild(frameEl);
     flashEl = document.createElement('div'); flashEl.id = 'xphflash'; document.body.appendChild(flashEl);
     thumbEl = document.createElement('div'); thumbEl.id = 'xphthumb'; document.body.appendChild(thumbEl);
   }
   function setFl() {if (!frameEl) return; const f = FILTERS[fi]; frameEl.querySelector('.fl b').textContent = f.n; frameEl.querySelector('.fl span').textContent = '点击画面可锁定鼠标转头';}
+  function setGrid() {if (!frameEl) return; const g = frameEl.querySelector('.gx'); if (g) g.classList.toggle('on', gridOn);}
 
   // ---------- 滤镜：原调色 + 拍照滤镜叠在一起（退出还原） ----------
   function baseFilter() {return cv ? cvFilter0 : '';}
@@ -129,15 +204,18 @@ export function makePhoto(ctx) {
     cv = document.querySelector('canvas'); if (!cv) return;
     P.on = true;
     cvFilter0 = cv.style.filter || '';
-    // 藏 HUD（记原值）
+    // 藏 HUD（记原值）；body 再加 .xphoto：拍照期间新冒出来的弹窗（待会盖的章、任务完成）也一直藏住
+    document.body.classList.add('xphoto');
     hudSaved = [];
     for (const sel of HUD) {const el = document.querySelector(sel); if (!el) continue; hudSaved.push([el, el.style.visibility, el.style.display]); el.style.visibility = 'hidden';}
     frameEl.style.display = 'block';
+    setGrid();
     fi = 0; setFl(); applyFilter(); camOn();
   }
   function close() {
     if (!P.on) return;
     P.on = false;
+    document.body.classList.remove('xphoto');
     for (const [el, v, d] of hudSaved) {el.style.visibility = v; el.style.display = d;}
     hudSaved = [];
     if (frameEl) frameEl.style.display = 'none';
@@ -170,6 +248,7 @@ export function makePhoto(ctx) {
     let data = '';
     try {data = c.toDataURL('image/jpeg', .85);} catch (e) {return;}
     if (!data || data.length < 200) return;
+    const tdata = thumbMake(c, w, h);   // 缩略图直接从这张画布缩，不用再解一遍 JPEG
     // 闪光 + 咔嚓
     if (flashEl) {flashEl.classList.remove('on'); void flashEl.offsetWidth; flashEl.classList.add('on');}
     shutter();
@@ -183,9 +262,13 @@ export function makePhoto(ctx) {
     let gameTime = '';
     try {const G = ctx.game && ctx.game.S; if (G && G.day != null) gameTime = '第 ' + (G.day + 1) + ' 天';} catch (e) {}
     const rec = {time: now, gameTime, where, filter: f.k, data};
-    try {await dbPut(rec); await dbTrim();} catch (e) {console.error('照片存库', e);}
-    // 右下角小缩略图，约 2 秒
-    if (thumbEl) {thumbEl.innerHTML = '<img src="' + data + '" alt="">'; thumbEl.classList.add('on'); clearTimeout(thumbEl._t); thumbEl._t = setTimeout(() => thumbEl.classList.remove('on'), 2000);}
+    try {
+      const id = await dbPut(rec);
+      if (tdata) {try {await thPut({id, data: tdata, where, time: now, filter: f.k});} catch (e) {}}   // 缩略图：网格只读它
+      await dbTrim();
+    } catch (e) {console.error('照片存库', e);}
+    // 右下角小缩略图，约 2 秒（用缩略图显示，省内存）
+    if (thumbEl) {thumbEl.innerHTML = '<img src="' + (tdata || data) + '" alt="">'; thumbEl.classList.add('on'); clearTimeout(thumbEl._t); thumbEl._t = setTimeout(() => thumbEl.classList.remove('on'), 2000);}
     try {ctx.emit && ctx.emit('photo', {where, filter: f.k});} catch (e) {}
   }
 
@@ -199,6 +282,7 @@ export function makePhoto(ctx) {
     if (!P.on) return;
     if (e.code === 'Escape' || e.code === 'KeyK') {e.preventDefault(); e.stopImmediatePropagation(); close();}
     else if (e.code === 'Space') {e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) shoot();}
+    else if (e.code === 'KeyG') {e.preventDefault(); e.stopImmediatePropagation(); gridOn = !gridOn; setGrid();}   // 拍照模式里 G 只管九宫格（平时 G 是导览，退出后照旧）
     else if (/^Digit[1-4]$/.test(e.code)) {e.preventDefault(); e.stopImmediatePropagation(); fi = +e.code.slice(5) - 1; setFl(); applyFilter();}
   }, true);
   // 滚轮：fly 模式下 main.js 自己的 wheel 会处理远近；这里只在非 fly 兜底（拍照期间相机在 fly，一般用不到）

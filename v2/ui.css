@@ -1058,6 +1058,22 @@ body.xphone #xphbg{display:block}
 #xphthumb{position:fixed;right:22px;bottom:96px;z-index:41;pointer-events:none;opacity:0;transform:translateY(10px) scale(.94);transition:opacity .22s,transform .22s}
 #xphthumb.on{opacity:1;transform:none}
 #xphthumb img{display:block;width:132px;height:auto;border-radius:12px;border:3px solid #fff;box-shadow:0 6px 18px rgba(0,0,0,.32)}
+/* 九宫格辅助线（拍照模式里 G 开关）：两横两竖细白线，半透明；纯 DOM 覆盖层，拍出来的照片里不会有这些线 */
+#xph .gx{position:absolute;inset:0;display:none;pointer-events:none}
+#xph .gx.on{display:block}
+#xph .gx i{position:absolute;background:rgba(255,255,255,.5);box-shadow:0 0 2px rgba(0,0,0,.22)}
+#xph .gx i:nth-child(1),#xph .gx i:nth-child(2){top:0;bottom:0;width:1px}
+#xph .gx i:nth-child(1){left:33.333%}
+#xph .gx i:nth-child(2){left:66.666%}
+#xph .gx i:nth-child(3),#xph .gx i:nth-child(4){left:0;right:0;height:1px}
+#xph .gx i:nth-child(3){top:33.333%}
+#xph .gx i:nth-child(4){top:66.666%}
+/* 拍照期间把会挡画面的 HUD / 弹窗一律压住（photo.js 进拍照时给 body 加 .xphoto）：
+   盖章、任务完成、新的一天、F 提示、指路箭头、教学卡、小提示、入口引导、售票窗口、体力、右上追踪卡、飘字
+   这样拍照中才冒出来的新弹窗也一直藏；退出时 .xphoto 去掉，photo.js 再按原值还原，原来藏着的还是藏着 */
+body.xphoto #gstamp,body.xphoto #qdone,body.xphoto #gday,body.xphoto #gprompt,body.xphoto #qarrow,
+body.xphoto #xmtut,body.xphoto #xtip,body.xphoto #xent,body.xphoto #gtk,body.xphoto #gst,
+body.xphoto #hudR,body.xphoto #toast,body.xphoto .xfloat{visibility:hidden!important}
 /* 手机里：emoji 图标 */
 #gphone .xp-em{font-size:26px;line-height:1;display:block;text-align:center}
 /* 相册：网格、空状态、大图 */
@@ -1066,6 +1082,8 @@ body.xphone #xphbg{display:block}
 #gphone .xph-i img{display:block;width:100%;height:100%;object-fit:cover}
 #gphone .xph-i i{position:absolute;left:4px;bottom:4px;font:900 9px/1 var(--ui-font);font-style:normal;color:#fff;background:rgba(24,18,12,.5);border-radius:5px;padding:2px 5px}
 #gphone .xph-i:hover{transform:translateY(-1px)}
+/* 旧照片的缩略图还在补：网格里先占个位 */
+#gphone .xph-wait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 11px/1 var(--ui-font);color:var(--ui-dim);background:var(--ui-paper2)}
 #gphone .xph-none{display:flex;flex-direction:column;align-items:center;gap:8px;padding:34px 14px;border:2px dashed var(--ui-rim);border-radius:18px;background:var(--ui-paper)}
 #gphone .xph-none span{font-size:40px;line-height:1;opacity:.65}
 #gphone .xph-none b{font:900 16px/1.3 var(--ui-font);color:var(--ui-ink)}
@@ -1077,6 +1095,7 @@ body.xphone #xphbg{display:block}
 #gphone .xphv-m span{font:700 11px/1.4 var(--ui-font);color:var(--ui-dim)}
 #gphone .xphv-b{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #gphone .xphv-b a{display:flex;align-items:center;justify-content:center;text-decoration:none}
+#gphone .xphv-b a.off{opacity:.45;pointer-events:none}   /* 原图还没读出来时「下载」先点不了 */
 #gphone .xphv-b .b2.arm{background:linear-gradient(180deg,var(--ui-coral-l,#ffb3a7),var(--ui-coral,#ff6a52));color:#fff}
 /* ---------- 成就 App（外包任务书 5，phone_ui.js achvHTML；数据 achv.js 的 ctx.achv） ---------- */
 .xa-hd{flex:none;display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:20px;color:#fff;background:linear-gradient(135deg,var(--ui-orange2),var(--ui-orange-d));box-shadow:0 3px 0 var(--ui-orange-d)}
