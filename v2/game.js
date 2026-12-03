@@ -1,7 +1,7 @@
 // 游戏系统（照设计稿）：手机（接单 / 钱包 / 打卡 / 美食 / 委托 / 背包 / 地图）、钱包收支、体力、小店、景点印章、每日委托
 // 价格、奖励都是游戏内示意数值，可调
-import {nearDoorOf} from './places.js?v=566';
-import {FOOD_HD, STAMP_ART} from './ui_art.js?v=566';   // UI设计 12-03：用户生成的高清美食图、印章图（tools/v2/ui_art_export.py 导出）   // 打卡：站在景点大门口也算到了（G8）
+import {nearDoorOf} from './places.js?v=567';
+import {FOOD_HD, STAMP_ART} from './ui_art.js?v=567';   // UI设计 12-03：用户生成的高清美食图、印章图（tools/v2/ui_art_export.py 导出）   // 打卡：站在景点大门口也算到了（G8）
 export function makeGame(ctx, api) {
   const {ground} = ctx;
   const ride = api.ride, guide = api.guide;
@@ -230,6 +230,9 @@ export function makeGame(ctx, api) {
     {const f = FOOD[Math.floor(rnd(4) * FOOD.length)]; pool.push({k: 'eat', target: f.id, n: 1, r: 20, t: '尝一尝' + f.n});}
     pool.push({k: 'cable', n: 1, r: 25, t: '坐一趟钟鼓索道'});
     pool.push({k: 'ferry', n: 1, r: 25, t: '坐轮渡去一趟鼓浪屿'});
+    // 邮轮（玩法设计 12-03，cruise_ride.js）：坐完一整趟（环岛、夜游都算）；在船上拍照（拍照点、望远镜都算）
+    pool.push({k: 'cruise_trip', n: 1, r: 40, t: '坐一趟「鼓浪屿号」邮轮', atn: '东渡邮轮中心', d: '值机柜台买票（环岛 ¥128 / 夜游 ¥168），坐完一整趟回到东渡码头就算；船上按住 Shift 能快进'});
+    pool.push({k: 'cruise_photo', n: 3, r: 30, t: '在邮轮上拍 3 张照片', atn: '东渡邮轮中心', d: '船头、观景台船名牌、船尾救生圈墙、两舷望远镜，走近按 F'});
     // 地铁 1 号线（地铁第二部分）：从 A 站坐到 B 站（至少隔一站），在 A 站上车、B 站下车就算
     {const MS = ['镇海路', '中山公园', '将军祠', '文灶', '湖滨东路', '莲坂', '莲花路口', '吕厝'], a = Math.floor(rnd(7) * MS.length), cand = MS.map((_, i) => i).filter(i => Math.abs(i - a) >= 2), b = cand[Math.floor(rnd(8) * cand.length)];
       pool.push({k: 'metro', target: MS[a] + '→' + MS[b], n: 1, r: 30, t: `坐地铁从${MS[a]}站到${MS[b]}站`, atn: MS[a] + '站', d: `在${MS[a]}站闸机刷码进站，到${MS[b]}站下车`});}
@@ -256,7 +259,7 @@ export function makeGame(ctx, api) {
   ctx.on('buy', id => {if (MALL_DOLLS.includes(id)) progress('claw'); else if (/^盲盒·/.test(id)) progress('blind');});
   ctx.on('eat', id => {if (id === 'hotel_coffee') progress('skycafe');});
   for (const ev of ['eat', 'buy']) ctx.on(ev, id => {for (const m of MALLSHOP) if (m.ev === ev && m.re.test(id)) progress(m.k);});
-  ctx.on('cruise', a => {if (a === 'board') progress('cruise');}); ctx.on('home', id => {if (id === 'bobing') progress('bobing');});
+  ctx.on('cruise', a => {if (a === 'board') progress('cruise'); else if (a === 'voyage') progress('cruise_trip'); else if (a === 'photo') progress('cruise_photo');}); ctx.on('home', id => {if (id === 'bobing') progress('bobing');});
   ctx.on('pcscore', o => {if (o && PC_GOAL[o.id] && o.sc >= PC_GOAL[o.id]) progress('pcscore');});
 
   // ---------------- 统一消费 / 休息 / 睡觉：商场、酒店、豪宅、邮轮等所有场景都走这里 ----------------
@@ -442,9 +445,10 @@ ${todo ? `<div class="card qc" data-go="task"><span class="qi">${IMG(TK_IC[todo.
     renderT -= dt; if (phone.open && renderT < 0) {renderT = 1; render();}
   });
   ctx.phoneUI = phone;
-  import('./homes.js?v=566').then(m => m.makeHomes(ctx)).catch(e => console.error('住处', e));   // 玩法设计 12-03：住处成长线（买房、设为家、回家、在家睡觉）
-  import('./stalls.js?v=566').then(m => m.makeStalls(ctx)).catch(e => console.error('小吃摊', e));   // 玩法设计 12-03：中山路沙茶面摊（主线「吃一碗沙茶面」的交互点）
-  import('./content.js?v=566').then(m => m.makeContent(ctx)).catch(e => console.error('外包文案', e));   // 外包文案：邮轮广播、美食小故事、人物台词、每日委托
-  import('./photo.js?v=566').then(m => m.makePhoto(ctx)).catch(e => console.error('拍照', e));   // 外包任务书 2：拍照模式（K 进入、1-4 滤镜、空格拍照、存 IndexedDB；手机「相册」读它）
-  return {S, stampAt, phone, openShop, closeShop, findShop, progress, newTasks, FOOD, GIFT, SNACK, consume, rest, sleep, isNight, itemName, REST_CAP, STAND_CAP};
+  import('./homes.js?v=567').then(m => m.makeHomes(ctx)).catch(e => console.error('住处', e));   // 玩法设计 12-03：住处成长线（买房、设为家、回家、在家睡觉）
+  import('./stalls.js?v=567').then(m => m.makeStalls(ctx)).catch(e => console.error('小吃摊', e));   // 玩法设计 12-03：中山路沙茶面摊（主线「吃一碗沙茶面」的交互点）
+  import('./content.js?v=567').then(m => m.makeContent(ctx)).catch(e => console.error('外包文案', e));   // 外包文案：邮轮广播、美食小故事、人物台词、每日委托
+  import('./photo.js?v=567').then(m => m.makePhoto(ctx)).catch(e => console.error('拍照', e));   // 外包任务书 2：拍照模式（K 进入、1-4 滤镜、空格拍照、存 IndexedDB；手机「相册」读它）
+  // clock()：游戏时钟（分钟，从第 1 天 0 点算，1 秒 = 1 分钟）；advance(分钟)：往前拨并存档；hhmm(分钟) → 'HH:MM'（玩法设计 12-03，邮轮开船时刻 / Shift 快进用）
+  return {S, stampAt, phone, openShop, closeShop, findShop, progress, newTasks, FOOD, GIFT, SNACK, consume, rest, sleep, isNight, itemName, REST_CAP, STAND_CAP, clock, advance, hhmm};
 }

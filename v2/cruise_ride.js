@@ -6,8 +6,8 @@
 //   · 开船：船真的在海上开（航线照游戏里的海岸线定，检查过船身 260 × 32 米一路不碰岸），人跟着船走（每帧按船身坐标搬人）
 //   · 广播：外包写的广播稿 ctx.content.cruise（A 环岛 / B 夜游），到景点停 40 秒放一段
 //   · 船上玩的：自助餐、泳池、按摩池、躺椅、吧台、望远镜、三个拍照点、纪念品亭、观景台沙发、汽笛、沙狐球（外包的 shuffle.js 到了就能玩）
-//   · 回到东渡：过场「靠港」，盖章「邮轮 · 环鼓浪屿」（guide.js 那行还没加，UI设计 占着），坐完一趟发 cruise / voyage 事件
-// 时钟：game.js 现在被 UI设计 占着，没法把时钟交出来，先读调试接口里的 ride.G（1 秒 = 1 游戏分钟）。等 game.js 释放后改成 game.clock()
+//   · 回到东渡：过场「靠港」，盖章「邮轮 · 环鼓浪屿」（guide.js 片区「海上」），坐完一趟发 cruise / voyage 事件（每日委托「坐一趟邮轮」）；拍照发 cruise / photo（「拍 3 张照片」）
+// 时钟：game.clock() / game.advance()（1 秒 = 1 游戏分钟）
 // 对外：ctx.cruiseRide = {buy, ckLabel, passText, boardPos, onBoard, sailing, state, R, dbg}
 // 网址带 ?nocruiseride 关掉（cruise.js 那边判断），回到原来「值机 → 登船 → 甲板」的流程
 
@@ -35,11 +35,14 @@ export async function makeCruiseRide(ctx) {
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
   const W = () => ctx.wallet;
   // ---- 时钟 ----
+  // game.js 12-03 交出了 clock / advance；老版本没有时退回调试接口里的 ride.G
+  const GM = () => ctx.game && ctx.game.clock ? ctx.game : null;
   const GC = () => (window.__v2 && window.__v2.ride && window.__v2.ride.G) || null;
-  const now = () => {const g = GC(); return g ? g.min : 0;};
+  const now = () => {const g = GM(); if (g) return g.clock(); const r = GC(); return r ? r.min : 0;};
   const mday = m => ((m % 1440) + 1440) % 1440;
   const hhmm = m => {m = mday(m); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(Math.floor(m % 60)).padStart(2, '0');};
-  const addMin = k => {const g = GC(); if (g) g.min += k;};
+  let ffAcc = 0;   // 快进攒满 1 分钟再拨一次（advance 每次都存档，别每帧写）
+  const addMin = k => {ffAcc += k; if (ffAcc < 1) return; const m = Math.floor(ffAcc); ffAcc -= m; const g = GM(); if (g && g.advance) g.advance(m); else {const r = GC(); if (r) r.min += m;}};
   // ---- 存档 ----
   const LS = 'xm.cruise', st0 = (() => {try {return JSON.parse(localStorage.getItem(LS)) || {};} catch (e) {return {};}})();
   const R = {st: 'dock', tk: st0.tk || null, trips: st0.trips || 0, photos: st0.photos || {}, ach: st0.ach || {}, onboard: false, s: 0, v: 0, si: 0, hold: 0, route: null, seat: null, scope: null, rebookT: 0};

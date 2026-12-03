@@ -1,8 +1,8 @@
 // 景点导览（参考「城市沙盘」那种做法）：左边分片区的景点列表 + 搜索，点一个镜头飞过去，右边出景点卡片；
 // 俯瞰时地标上方浮着带编号的白色标签，点标签也能打开卡片。
 // 坐标都来自 OSM（地图数据里的地名点）或游戏里已有的落脚点；简介只写公开的常识性事实，不放照片。
-import {ENTRANCES} from './entrances.js?v=566';
-import {SPOT_ART} from './ui_art.js?v=566';   // UI设计 12-03：用户生成的景点卡图（assets/ui/spot/<缩写>.jpg）
+import {ENTRANCES} from './entrances.js?v=567';
+import {SPOT_ART} from './ui_art.js?v=567';   // UI设计 12-03：用户生成的景点卡图（assets/ui/spot/<缩写>.jpg）
 export function makeGuide(ctx, api) {
   const {THREE, W, ground} = ctx;
   const spot = n => (ctx.spots || []).find(s => s.name === n);
@@ -89,6 +89,10 @@ export function makeGuide(ctx, api) {
   // 地编：白鹭洲音乐喷泉（fountain.js）——看满一首曲子才盖章（manual，fountain.js 调 game.stampAt）
   if (ctx.fountain) {const [x, z] = ctx.fountain.view; IT.push({k: IT.length, no: String(IT.length + 1).padStart(2, '0'), n: '白鹭洲音乐喷泉', cat: '城区', x, z, sp: '白鹭洲音乐喷泉', dist: 420, manual: true,
     d: '白鹭洲西园的钥匙孔形水池，110 个喷头、池底彩色水下灯，中心水柱最高 40 米。每晚（游戏时间）20:00 开演，一场三首曲子约 9 分钟：直线排浪、扇形、旋转、水拱、欢乐花篮、高喷，跟着音乐节拍跳；画面切到「夜晚」时走到跟前也会开演。在池边看满一首曲子盖章。'});}
+  // 玩法设计 12-03：坐邮轮「鼓浪屿号」绕鼓浪屿一整趟才盖章（manual，cruise_ride.js 靠港时调 game.stampAt）；单独一个片区「海上」，只有这一个章，集齐 +¥100
+  if (LM.cruise && LM.cruise.c) {const [x, z] = LM.cruise.c; IT.push({k: IT.length, no: String(IT.length + 1).padStart(2, '0'), n: '邮轮 · 环鼓浪屿', cat: '海上', x, z, sp: '东渡邮轮中心', dist: 420, manual: true,
+    d: '东渡邮轮中心值机柜台买船票（环鼓浪屿海上观光 ¥128：10:00 / 14:00 / 16:30；鹭江夜游 ¥168：19:30 / 21:00），过安检从登船口上「鼓浪屿号」。船绕鼓浪屿开一圈，经过海沧大桥、日光岩、菽庄花园、皓月园、鹭江，每到一处停下来广播讲解。坐完一整趟、回到东渡码头盖章。'});
+    CATS.push('海上'); CC['海上'] = '#1f6fb2';}
 
   // ---------------- 样式 ----------------
   const st = document.createElement('style');
