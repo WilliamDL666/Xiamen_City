@@ -164,7 +164,7 @@ def roof_liner(shell, inter, col):
         bm = mesh_from('hl', [m], {0: polys}, Vector()); bm_to_obj(bm, 'interior__i_headliner', [m], inter)
 
 
-def fix_cam(cd, need=.35):
+def fix_cam(cd, need=.35, need_up=.24):
     """cam_driver 往前 / 两侧 / 上方（驾驶员会看的方向）离车里东西至少 need 米（游戏里镜头近裁剪面 0.3 米）；
     不够就往下、往车里、往后挪一点（挪得最少的那个），挪不到就取最好的"""
     from mathutils.bvhtree import BVHTree
@@ -179,11 +179,11 @@ def fix_cam(cd, need=.35):
     for i in range(900):
         y = 1 - 2 * (i + .5) / 900; r = math.sqrt(1 - y * y); th = i * 2.39996; d = Vector((math.cos(th) * r, math.sin(th) * r, y))
         if -d.y > .15: dirs.append(d)              # 车头 −Y：只看前半球
-    def clear(p):
+    def clear(p):     # 返回「最紧的那个方向」还差多少（≥ 0 就够）+ need：正上方（抬头）只要 need_up，平时看不到，不为它把人压矮（玩法设计 12-03：S 级被压到 1.10 米像坐得太矮）
         best = 9
         for d in dirs:
             h = T_.ray_cast(p, d, 1.0)
-            if h[0] is not None: best = min(best, (h[0] - p).length)
+            if h[0] is not None: best = min(best, (h[0] - p).length - (need_up if d.z > .55 else need) + need)
         return best
     p0 = cd.location.copy(); s = 1 if p0.x > 0 else -1; c0 = clear(p0)
     if c0 >= need: print('  cam_driver 余量', round(c0, 3), flush=True); return
