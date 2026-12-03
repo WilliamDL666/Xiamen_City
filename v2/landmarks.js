@@ -758,7 +758,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
       //   哪里要墙还是上面那套规则定（墙外是别的同高桥面 / 导流区 / 补缝不做，墙线进了别的车道不做，最后补漏）——这些规则开车实测过，不动；
       //   这里把它们出来的一小段一小段墙首尾相接的连成整条线（跨桥面也接），拐角平滑（转角 < 25° 的切角，急转的保留），相邻段共用法线、只在整条线两头做端面：
       //   没有台阶、没有一截截凸出来的墙头；分岔处两侧护栏的线头在分流鼻用半圆连起来，鼻子前摆三个防撞桶
-      if (STDRAIL) {
+      if (STDRAIL) {const LOWRAIL = /lowrail/.test(location.search);
         const K = BC.filter(c => c.keep && !c.fill), REST = BC.filter(c => !c.keep || c.fill);
         const S = K.map(c => {const ox = c.sg * (c.a.nx + c.b.nx) / 2, oz = c.sg * (c.a.nz + c.b.nz) / 2, ol = Math.hypot(ox, oz) || 1; return {c, e: [{x: c.p0[0], z: c.p0[1], y: c.a.y}, {x: c.p1[0], z: c.p1[1], y: c.b.y}], ox: ox / ol, oz: oz / ol, link: [null, null]};});
         const EG = new Map(); S.forEach(s => s.e.forEach((p, k) => {const key = Math.floor(p.x / 2) + ',' + Math.floor(p.z / 2); if (!EG.has(key)) EG.set(key, []); EG.get(key).push([s, k]);}));
@@ -795,6 +795,8 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
           // 墙段朝向要和原来一致（朝外法线 = 前进方向往左转 90°，(-tz, tx)），整条线反着走的倒过来——不然墙顶、扶手的面朝下，从上面看是一块块黑方块
           {const a = P[0], b = P[1], tx = b.x - a.x, tz = b.z - a.z; if (NV[0].nx * -tz + NV[0].nz * tx < 0) {P.reverse(); NV.reverse();}}
           for (let q = 0; q + 1 < P.length; q++) {const a = P[q], b = P[q + 1]; if (Math.hypot(b.x - a.x, b.z - a.z) < .05) continue;
+            // 地编 12-04（玩法设计查出来的：吕厝匝道 #179613790 坡脚那几段护栏斜着拐进车道，宽车模卡住）：匝道（_link）落地那头两头都离地不到 1.5 米的护栏不做——贴着地，开出去也摔不着（一头高的照做，不然从高的那头冲出去会摔）
+            if (!LOWRAIL && /_link/.test((ways[b.c.wi] && ways[b.c.wi].m && ways[b.c.wi].m.hw) || '') && Math.max(a.y - Math.max(ground(a.x, a.z), 0), b.y - Math.max(ground(b.x, b.z), 0), a.y - Math.max(ground(a.x + NV[q].nx * 2.5, a.z + NV[q].nz * 2.5), 0), b.y - Math.max(ground(b.x + NV[q + 1].nx * 2.5, b.z + NV[q + 1].nz * 2.5), 0)) < 1.5) continue;   // 墙外 2.5 米的地面也要够高（外面是坡下 / 水边的照做）   // ?lowrail 看改前
             BC.push({wi: b.c.wi, ck: 'c' + nc, sg: 1, keep: true, std: true, nz: !!b.c.nz,   /* 点的 c 是「以这点为终点」的那段原墙，这一段归它 */ p0: [a.x, a.z], p1: [b.x, b.z], a: {x: a.x, z: a.z, y: a.y, nx: NV[q].nx, nz: NV[q].nz}, b: {x: b.x, z: b.z, y: b.y, nx: NV[q + 1].nx, nz: NV[q + 1].nz}}); nb++;}}
         // 导流区路面 + 白色斜纹；分流鼻防撞桶
         {const top2 = [], hatch = [];
