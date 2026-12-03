@@ -1,8 +1,8 @@
 // 景点导览（参考「城市沙盘」那种做法）：左边分片区的景点列表 + 搜索，点一个镜头飞过去，右边出景点卡片；
 // 俯瞰时地标上方浮着带编号的白色标签，点标签也能打开卡片。
 // 坐标都来自 OSM（地图数据里的地名点）或游戏里已有的落脚点；简介只写公开的常识性事实，不放照片。
-import {ENTRANCES} from './entrances.js?v=574';
-import {SPOT_ART} from './ui_art.js?v=574';   // UI设计 12-03：用户生成的景点卡图（assets/ui/spot/<缩写>.jpg）
+import {ENTRANCES} from './entrances.js?v=576';
+import {SPOT_ART} from './ui_art.js?v=576';   // UI设计 12-03：用户生成的景点卡图（assets/ui/spot/<缩写>.jpg）
 export function makeGuide(ctx, api) {
   const {THREE, W, ground} = ctx;
   const spot = n => (ctx.spots || []).find(s => s.name === n);
