@@ -180,6 +180,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   onp?.(.3);
   // 路边停车（每块近景）
   function parked(c) {
+    if (!/[?&]parked\b/.test(location.search)) return [];   // 用户 12-04：「路边不要停车，车辆越少越好，不然容易撞到人」→ 默认不摆路边停车；?parked 看原样
     const pk = c.d.pk || [];
     if (!pk.length) return [];
     const by = {};
@@ -208,7 +209,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
     }
     return c.length ? c[Math.floor(Math.random() * c.length)] : null;
   }
-  const NCAR = 70;   // 路上的车不要太多（玩家反馈）
+  const NCAR = /[?&]morecars\b/.test(location.search) ? 70 : 28;   // 路上的车不要太多（玩家反馈）；用户 12-04 再减：车越少越好，70 → 28，?morecars 回到 70
   const carMesh = {};
   const types = [...new Set(CARN)];
   for (const n of types) {const m = new THREE.InstancedMesh(CARG[n].g, CARG[n].mat, NCAR); m.count = 0; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); carMesh[n] = m;}
