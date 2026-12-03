@@ -1485,5 +1485,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
       for (const [o, fi, c, r] of pairs) {const far = c.distanceTo(cp) - r > FAR; if (o.userData.__far === far) continue; o.userData.__far = far; o.visible = !far; fi.visible = far;}});
     ctx._lmFarBoxes = pairs.length;}
 
+  // 地编 12-03：打工用的店（月华沙茶面店，镇邦路 78 号；以后奶茶店、快递驿站也放这）
+  import('./workshops.js?v=586').then(m => m.makeWorkShops(ctx)).catch(e => console.error('打工店面', e));
   return {update(dt, camera) {for (const f of updaters) f(dt, camera);}};
 }
