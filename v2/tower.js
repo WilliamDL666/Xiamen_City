@@ -220,7 +220,14 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
     {const dx_ = cx + 4, dz_ = z0 + 4; if (inPoly(f.walk, dx_, dz_)) {bx(dx_ - 1.1, dx_ + 1.1, y + .72, y + .76, dz_ - .4, dz_ + .4, woodM); for (const s of [-1, 1]) bx(dx_ + s * 1 - .04, dx_ + s * 1 + .04, y, y + .72, dz_ - .35, dz_ + .35, brassM); cy(dx_ + .6, dz_, .12, .16, y + .76, y + 1.1, linenM, 14); blk(f, dx_ - 1.2, dx_ + 1.2, dz_ - .5, dz_ + .5);
       IA.push({f, x: dx_, z: dz_ + 1.3, r: 1.6, label: () => ['写张明信片', '书桌'], act: () => say('写了张明信片', '「寄自世茂海峡大厦 45 层」')});}}
     {const mx = cx + 7, mz = cz + 5.2; bx(mx - .6, mx + .6, y, y + .9, mz - .3, mz + .3, woodM); bx(mx - .62, mx + .62, y + .9, y + .94, mz - .32, mz + .32, marbleM); for (let k = 0; k < 4; k++) cy(mx - .4 + k * .26, mz, .035, .03, y + .94, y + 1.16, [redM, greenM, whiteM, brassM][k], 8); blk(f, mx - .7, mx + .7, mz - .4, mz + .4);
-      IA.push({f, x: mx, z: mz + 1.2, r: 1.5, label: () => ['开迷你吧', '¥20 · 体力 +10'], act: () => {const r = use({n: '迷你吧椰子水', p: 20, st: 10, kind: 'food', id: 'hotel_minibar', d: '45F 套房迷你吧里的冰椰子水'}); if (!r.ok) return; say('拿了瓶椰子水', `¥20 · 体力 +${r.gain}`);}});}}
+      IA.push({f, x: mx, z: mz + 1.2, r: 1.5, label: () => ['开迷你吧', '¥20 · 体力 +10'], act: () => {const r = use({n: '迷你吧椰子水', p: 20, st: 10, kind: 'food', id: 'hotel_minibar', d: '45F 套房迷你吧里的冰椰子水'}); if (!r.ok) return; say('拿了瓶椰子水', `¥20 · 体力 +${r.gain}`);}});}
+    // 地编 12-04：长包房小厨房（迷你吧旁边）：台面 + 两眼电磁炉 + 小冰箱；点位给做饭（ctx.homeKitchens.conrad）
+    {const mx = cx + 7, mz = cz + 5.2; let kx = null; for (const d of [2.2, -2.2, 3.4, -3.4]) {const a = mx + d; if ([-1.3, 0, 1.1].every(o => inPoly(f.walk, a + o, mz)) && inPoly(f.walk, a, mz + 1.4)) {kx = a; break;}}
+      if (kx != null) {bx(kx - 1.2, kx + .3, y, y + .9, mz - .3, mz + .3, whiteM); bx(kx - 1.22, kx + .32, y + .9, y + .94, mz - .32, mz + .32, marbleM); bx(kx - 1.0, kx - .35, y + .94, y + .955, mz - .25, mz + .2, blackM);
+        bx(kx + .35, kx + 1.05, y, y + 1.75, mz - .32, mz + .32, whiteM); bx(kx + .97, kx + 1.0, y + .9, y + 1.5, mz + .32, mz + .36, brassM); blk(f, kx - 1.3, kx + 1.1, mz - .4, mz + .4);
+        const pt = (sx, sz, tx, tz) => {const [X0, Z0] = L2W(sx, sz), [X1, Z1] = L2W(tx, tz); return {x: X0, z: Z0, y, yaw: Math.atan2(X1 - X0, Z1 - Z0)};};
+        (ctx.homeKitchens = ctx.homeKitchens || {}).conrad = {n: '康莱德海景套房', stove: pt(kx - .68, mz + 1, kx - .68, mz), fridge: pt(kx + .7, mz + 1, kx + .7, mz)};}}
+  }
 
   await yieldT();
   // ---- 55F 云上厦门观光厅：咖啡座、纪念品、投币望远镜、长凳、介绍牌 ----

@@ -642,6 +642,8 @@ export function makePenthouse(ctx, T) {
     box(KX + .7, KX + 1.3, .94, .97, -9.6, -9.2, woodM); box(KX + 1.32, KX + 1.42, .94, 1.2, -9.55, -9.3, darkM); for (let k = 0; k < 3; k++) box(KX + 1.34 + k * .025, KX + 1.35 + k * .025, 1.2, 1.32, -9.5, -9.45, steelM);
     cyl(KX + 2.3, -9.4, .09, .1, .94, 1.16, steelM, 14); box(KX + 2.38, KX + 2.42, 1.0, 1.12, -9.42, -9.38, darkM);}
   MORE.push({id: 'cook', x: KX - .3, z: -7.15, r: 1.7, label: () => ['煮一碗沙茶面', '中岛的电磁炉 · 体力 +25 · 每天一碗'], act: () => eat({n: '自己煮的沙茶面', id: 'home_scm', st: 25, daily: 1, d: '在家用虾干熬的沙茶汤底，加大肠、鱿鱼、豆腐泡', dailyMsg: '今天的沙茶酱用完了，明天阿姨会再熬一锅'}, r => {puff(KX - .25, 1.3, -9.15, 5); snd2(300, 200, .6, .05, 'sawtooth'); toast('煮了一碗沙茶面', '虾干熬的沙茶汤底，加大肠、鱿鱼、豆腐泡 · 体力 +' + r.gain);})});
+  {const pt = (sx, sz, tx, tz) => {const [x, z] = L2W(sx, sz), [X, Z] = L2W(tx, tz); return {x, z, y: Yf, yaw: Math.atan2(X - x, Z - z)};};   // 地编 12-04：厨房点位给做饭（人站的位置 + 面朝灶台 / 冰箱）
+    (ctx.homeKitchens = ctx.homeKitchens || {}).dijing = {n: '帝景苑大平层', stove: pt(KX - .3, -7.6, KX - .3, -9), fridge: pt(FRX, FRZ + 1.25, FRX, FRZ)};}
   MORE.push({id: 'oven', x: KX - 2.2, z: -7.2, r: 1.6, label: () => [bakeT >= 0 ? `蛋挞还要 ${Math.ceil(bakeT)} 秒` : '烤一盘蛋挞', '台面小烤箱'], act: () => {if (bakeT >= 0) return; eat({n: '自家烤的蛋挞', id: 'home_tart', st: 12, daily: 2, d: '台面小烤箱现烤，酥皮一层层的', dailyMsg: '蛋挞皮用完了，明天阿姨会再买一盒回来'}, r => {bakeGain = r.gain; bakeT = 12; ovenWin.emissiveIntensity = .9; snd2(800, 800, .1, .06, 'square'); toast('蛋挞进了烤箱', '12 秒后好');});}});
   // 餐桌：三根蜡烛能点
   let candles = false; const cFl = [-1.4, 0, 1.4].map(z => flame(DX, 1.2, DZ + z));
