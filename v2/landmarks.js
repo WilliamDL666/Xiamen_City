@@ -1,8 +1,8 @@
 // 手工地标，按真实坐标摆：双子塔 + 世茂商场、演武大桥、中山路骑楼、海堤和鹭江道步道
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeMall} from './mall.js?v=561';
-import {makeLedShow} from './ledshow.js?v=561';
+import {makeMall} from './mall.js?v=563';
+import {makeLedShow} from './ledshow.js?v=563';
 
 export async function makeLandmarks(ctx, onp) {
   // 地编 降绘制（2026-11-30）：全城一张的大网格被 perf.js splitBig 切成 900 米一块，镜头前每块都算一次绘制（远到看不见的细东西也画）。
@@ -170,11 +170,11 @@ vec3 ledSample(vec3 P,out float um){
     // A 塔（300 米那栋）里面：电梯上 37F 康莱德空中大堂、45F 海景套房、55F 云上厦门观光厅、58F 户外空中步道（tower.js）
     // 加载提速（生图建模）：A 塔室内（tower.js）+ 大门招牌挪到开场后的后台任务（ctx.deferBuild）；玩家开局就在塔边（读档在里面）时 main.js 会在开场前先建好
     (ctx.deferBuild = ctx.deferBuild || []).push({name: '双子塔室内', x: TW.x, z: TW.z, r: 320, run: async () => {
-    try {const tall = twMeshes.reduce((a, m) => {m.geometry.computeBoundingBox(); return !a || m.geometry.boundingBox.max.y > a.geometry.boundingBox.max.y ? m : a;}, null); const {makeTowerInterior} = await import('./tower.js?v=561'); ctx.towerA = await makeTowerInterior(ctx, {TW, MALL, mesh: tall});} catch (e) {console.error('双子塔室内', e);}
-    try {const {makeEntranceSigns} = await import('./entrance_signs.js?v=561'); ctx.entranceSigns = makeEntranceSigns(ctx);} catch (e) {console.error('大门招牌', e);}
+    try {const tall = twMeshes.reduce((a, m) => {m.geometry.computeBoundingBox(); return !a || m.geometry.boundingBox.max.y > a.geometry.boundingBox.max.y ? m : a;}, null); const {makeTowerInterior} = await import('./tower.js?v=563'); ctx.towerA = await makeTowerInterior(ctx, {TW, MALL, mesh: tall});} catch (e) {console.error('双子塔室内', e);}
+    try {const {makeEntranceSigns} = await import('./entrance_signs.js?v=563'); ctx.entranceSigns = makeEntranceSigns(ctx);} catch (e) {console.error('大门招牌', e);}
     }});
     // 商场走廊里能玩的东西：小火车、抓娃娃、打地鼠、投篮、美食广场、影城……（mall_more.js）
-    try {const {makeMallMore} = await import('./mall_more.js?v=561'); ctx.mallMore = makeMallMore(ctx, MALL);} catch (e) {console.error('商场里的玩意', e);}
+    try {const {makeMallMore} = await import('./mall_more.js?v=563'); ctx.mallMore = makeMallMore(ctx, MALL);} catch (e) {console.error('商场里的玩意', e);}
     // 大门看得见（地编 D7）：门头招牌、地面发光引导、商场里去 A 塔电梯的指路、A 塔 3号入口（entrance_signs.js，位置取自 entrances.js）
     // 大门招牌（entrance_signs.js）要用到 ctx.towerA，跟 A 塔室内一起放进上面那个后台任务里建
     // 新引擎曝光和环境光不一样：室内自发光压一压
@@ -202,6 +202,9 @@ vec3 ledSample(vec3 P,out float um){
     const lowFoot = W.decks.map((d, i) => d.k === 'foot' && DC[i].mx < 4.5 && DC[i].land > .5 && !W.decks.some((e, j) => j !== i && DC[j].mx >= 4.5 && ends(d).some(a => e.p.some(b => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1.5))));
     // 每条桥面对回 OSM 的路名、ref、等级、单行（tools/v2/deck_meta.py 从 raw/osm3/osm.json 生成，和 world.json decks 一一对应）
     const META = await fetch('data/deck_meta.json?v=1').then(r => r.json()).catch(() => []);
+    // 地编 2026-12-03 高架按走廊手工设计（用户：「按照真实地图，真实高架情况」）：data/viaduct_design.json（tools/v2/viaduct_design.py 生成）里有的桥面，
+    //   中线用设计好的线代替（双幅主线拉开留中央隔离带、匝道从外侧按渐变段分出去），车道数照设计；高度、护栏、分流鼻、桥墩、碰撞照下面的标准流程。?olddesign 看原来的 OSM 线
+    const DESIGN = /olddesign|[?&]olddeck|[?&]oldstd(&|$)/.test(location.search) ? new Map() : new Map(((await fetch('data/viaduct_design.json', {cache: 'no-cache'}).then(r => r.json()).catch(() => ({}))).roads || []).map(r => [r.id, r]));
     // 地编 2026-12-03（求解器判主线，湖滨西路南）：OSM 里同一条匝道画了两遍（#179613790 和 #912621818 起点差 9 米、终点同一点、一路叠着），两条各自求高度、各自做墙，
     //   就成了互相插着的两块桥面。车行桥面两两比：一条八成以上的点落在另一条路面里、另一条也有六成以上落在它上面——只画长的那条（另一条不画、不挡，和矮天桥一样记进 _lowFootDecks）。?olddup 看原来的
     if (!/olddup/.test(location.search)) {const on = (A, B) => {let k = 0; for (const [x, z] of A.p) {let ok = false; for (let i = 0; i + 1 < B.p.length && !ok; i++) {const [ax, az] = B.p[i], [bx, bz] = B.p[i + 1], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(ax + dx * t - x, az + dz * t - z) < B.w / 2) ok = true;} if (ok) k++;} return k / A.p.length;};
@@ -213,7 +216,7 @@ vec3 ledSample(vec3 P,out float um){
         lowFoot[len(A) >= len(B) ? CI[b] : CI[a]] = true; nd++;}
       ctx._deckDup = nd;}
     ctx._lowFootDecks = lowFoot.reduce((a, v, i) => (v && a.push(i), a), []);
-    const ways = []; W.decks.forEach((d, i) => {if (!lowFoot[i]) ways.push({p: d.p.map(q => [q[0], q[1]]), y: d.p.map(q => q[2]), w: d.w, layer: d.layer, main: d.k === 'main', foot: d.k === 'foot', lanes: d.lanes, di: i, m: META[i] || {}});});
+    const ways = []; W.decks.forEach((d, i) => {if (lowFoot[i]) return; const D = DESIGN.get((META[i] || {}).id), P = D ? D.p : d.p; ways.push({p: P.map(q => [q[0], q[1]]), y: P.map(q => q[2]), w: d.w, layer: d.layer, main: d.k === 'main', foot: d.k === 'foot', lanes: d.lanes, di: i, m: META[i] || {}, des: D || null});});
     for (const w of ways) {w.L = [0]; for (let k = 1; k < w.p.length; k++) w.L.push(w.L[k - 1] + Math.hypot(w.p[k][0] - w.p[k - 1][0], w.p[k][1] - w.p[k - 1][1]));}
     // ===== 地编 2026-12-03 高架标准断面（用户：「高架道路大小不一样，宽窄程度不一样」）=====
     //   每车道 3.5 米 + 两侧路肩各 0.5 米 + 护栏各 0.5 米：桥面宽 = 车道数 × 3.5 + 2 米。车道数：同一条路（同名 / 同 ref、同等级、同单双向）里 OSM 有标 lanes 的取众数 → 没名字的用自己标的 →
@@ -227,7 +230,8 @@ vec3 ledSample(vec3 P,out float um){
         const h = (w.m.hw || '').replace('_link', ''), link = /_link/.test(w.m.hw || ''), o = one(w) || w.main && !w.m.hw;
         let ln = ((w.m.nm || w.m.ref) && G.has(grp(w) + (o ? '1' : '2')) ? mode(G.get(grp(w) + (o ? '1' : '2'))) : 0) || w.m.ln;   /* 同一条路一律取众数（OSM 个别段标的车道数不一样也不跟，全程一个宽度） */
         if (!ln) ln = link ? 1 : /^(trunk|primary|motorway)$/.test(h) ? (o ? 3 : 4) : (o ? 2 : 2);
-        if (!link && o && /^(trunk|primary|secondary|motorway)$/.test(h)) ln = Math.max(ln, 3);   // 总策划 12-03（用户：「高架路是不是太窄了，只能一辆车通过」）：主线单向不少于 3 车道
+        if (!link && o && /^(trunk|primary|secondary|motorway)$/.test(h)) ln = Math.max(ln, 3);
+        if (w.des) ln = w.des.lanes;   // 手工设计的走廊：车道数照设计   // 总策划 12-03（用户：「高架路是不是太窄了，只能一辆车通过」）：主线单向不少于 3 车道
         w.stdLanes = ln; w.stdOne = o; w.w0 = w.w; w.stdEmg = link && ln === 1 ? 3 : 0;   // 单车道匝道：1 车道 3.5 + 右侧应急车道 3 米，桥面 8.5 米，能并排两辆车、能超车
         w.w = ln * 3.5 + w.stdEmg + 2; ns++;}
       ctx._deckStd = ns;}
@@ -352,10 +356,12 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
         return V;};
       // a. 地面基准上包络
       const E = env(NG.slice(), GT, PIN);
+      for (let n = 0; n < NN; n++) if ([...NW[n]].every(w => w.des)) E[n] = NG[n];   // 手工设计的走廊：层高按脚下地面算（地面包络会从远处山坡沿路网传过来，成功大道下行被垫高到 16.8 米）
       // b. 离地高度封顶 7 米（BRT 照旧），接口处按 5.6% 顺坡
       const HA = HR.map((h, n) => PIN[n] ? h : ([...NW[n]].some(brt) ? (LVL && h > 4 ? 15.05 : h) : (LVL ? (h > 4 ? 7.05 : h) : Math.min(h, 7.05))));   /* 架起来（离地 > 4 米）的一律放到一层（7 米），不再 5 米、6 米高低不一；放 8 米试过：OSM 匝道多数 130~150 米长，6% 爬不上 8 米，匝道顶头比主线低 0.4 米、被主线的墙挡住 */
       env(HA, .056, PIN);
       const Y = HA.map((h, n) => PIN[n] ? NG[n] + .05 : E[n] + h);   // 落地点贴着地面路（+5 厘米），不悬着、不埋着
+      const DBGN = +((location.search.match(/dbgnode=(\d+)/) || [])[1] ?? -1), rec = tag => {if (DBGN >= 0) (ctx._dbg = ctx._dbg || []).push([tag, +Y[DBGN].toFixed(2), +HA[DBGN].toFixed(2), +E[DBGN].toFixed(2)]);}; rec('init');
       // 落地点往外按 ≤ 6.5% 放开：旁边再怎么拱（地形、过路），落地那一截也不会一下子跳上去
       const pinClamp = () => {const PU = new Array(NN).fill(Infinity); for (let n = 0; n < NN; n++) if (PIN[n]) PU[n] = Y[n]; env(PU, .065, null, false); for (let n = 0; n < NN; n++) if (!PIN[n]) Y[n] = Math.min(Y[n], PU[n]);};
       // 车行桥面的线段网格（20 米一格）
@@ -371,7 +377,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
           let on = false; for (const [o, k] of PG.get(Math.floor(p.x / 20) + ',' + Math.floor(p.z / 20)) || []) {if (o === w) continue; const [d, t] = prj(o, k, p.x, p.z); if (d < o.w / 2 + 1 && Math.abs(yrAt(o, k, t) - p.yr) < 2) {on = true; break;}}   // 端点落在别的桥面上、高度也差不多（接在一起）才不算断头
           if (on) continue; PIN[p.n] = 1; Y[p.n] = NG[p.n] + .05; U[p.n] = Y[p.n]; nd++;}
         env(U, .055, null, false); for (let n = 0; n < NN; n++) if (!PIN[n]) Y[n] = Math.min(Y[n], U[n]); ctx._deckDangle = nd;}
-      pinClamp();
+      rec('dangle'); pinClamp(); rec('pinClamp');
       // 人行天桥（不动高度，只当障碍）：车行高架从它上面过要高出 6 米
       const FG = new Map(); for (const w of ways) if (w.foot) for (let k = 0; k + 1 < w.pts.length; k++) {const a = w.pts[k], b = w.pts[k + 1], r = w.w / 2 + 2;
         for (let i = Math.floor((Math.min(a.x, b.x) - r) / 20); i <= Math.floor((Math.max(a.x, b.x) + r) / 20); i++) for (let j = Math.floor((Math.min(a.z, b.z) - r) / 20); j <= Math.floor((Math.max(a.z, b.z) + r) / 20); j++) {const kk = i + ',' + j; if (!FG.has(kk)) FG.set(kk, []); FG.get(kk).push([w, k]);}}
@@ -384,7 +390,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
       const role = (w, n) => rank(w) * 100 + w.w + (w.pts[0].n !== n && w.pts[w.pts.length - 1].n !== n ? 50 : 0) + w.i * 1e-6;
       const LOCK = new Map(), JZ = [];
       for (let n = 0; n < NN; n++) {if (NW[n].size < 2) continue; const ws = [...NW[n]];
-        for (const A of ws) for (const B of ws) {if (A === B || role(A, n) > role(B, n)) continue; let r = 0; const jp = A.pts.find(p => p.n === n);
+        for (const A of ws) for (const B of ws) {if (A === B || role(A, n) > role(B, n)) continue; if (A.des && A.des.parent && +B.m.id !== A.des.parent) continue;   /* 手工设计的匝道只锁在它的母线上（接口上别的连接道高，锁上去匝道在并线段比主线高 1~2 米） */ let r = 0; const jp = A.pts.find(p => p.n === n);
           A.pts.forEach((p, i) => {if (p.n !== n) return; for (const dir of [1, -1]) for (let k = i + dir; k >= 0 && k < A.pts.length; k += dir) {const o = OVK.get(A.i + ':' + k + ':' + B.i); if (!o) break; if (!PIN[A.pts[k].n]) LOCK.set(A.pts[k].n, o); r = Math.max(r, Math.hypot(A.pts[k].x - jp.x, A.pts[k].z - jp.z));}});
           JZ.push([A, B, jp.x, jp.z, r + 25]);}}
       const nearJ = (A, B, x, z) => JZ.some(([a, b, jx, jz, r]) => ((a === A && b === B) || (a === B && b === A)) && Math.hypot(x - jx, z - jz) < r);
@@ -394,11 +400,14 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
       for (const o of OV) {const p = o.A.pts[o.k]; if (o.B.foot) {if (p.yr > o.B.pts[o.k2].y) CR.push(o); continue;}
         // 接口附近：平行的那截（并线 / 分岔）交给 d；斜着交叉的只在接口本身 (两条路宽) 以内不管，再远就是从对方上面跨过去，照样要让开 6 米
         if (LOCK.has(p.n) || (o.cos > .7 ? nearJ(o.A, o.B, p.x, p.z) : JZ.some(([a, b, jx, jz]) => ((a === o.A && b === o.B) || (a === o.B && b === o.A)) && Math.hypot(p.x - jx, p.z - jz) < o.A.w + o.B.w))) continue;
+        if (LVL && o.cos > .7 && !o.ov) continue;   // 第三版：并排走、没压上（中间有缝）的两条不用上下让开——原来离 1 米内就当交叉，成功大道下行被旁边的入口匝道顶高一层（16 米）
         const la = o.A.layer, lb = o.B.layer, ya = p.yr, yb = yrAt(o.B, o.k2, o.t);
         // 同名的两幅（分幅路上下行、并排两座桥，弯道上也算）并成同高；不同名的平行段原来就差不到 3 米、又都是 / 都不是 BRT 也并成同高；
         // 不同名、原来就上下分开 3 米以上的平行段是真叠层（一条从另一条上面斜跨过去，比如 BRT 斜跨嘉禾路），按交叉处理
         if ((o.cos > .7 && sameNm(o.A, o.B)) || (o.cos > .94 && Math.abs(ya - yb) < 3 && brt(o.A) === brt(o.B))) {if (o.ov) SR.push(o); continue;}
         if (la > lb || (la === lb && (ya > yb + .05 || (Math.abs(ya - yb) <= .05 && o.A.i > o.B.i)))) CR.push(o);}
+      ctx._deckCR = CR; ctx._deckSR = SR; ctx._deckLOCK = LOCK;   // 调试：交叉 / 平行并高 / 锁定的点对
+      const DESM = car.filter(w => w.des && !/_link/.test(w.m.hw || '')).map(w => {const D = []; w.pts.forEach(p => {if (!D.length || D[D.length - 1][0] !== p.n) D.push([p.n, p.s]);}); return D;});
       for (let it = 0; it < 10; it++) {
         const Y0 = Y.slice();
         // 只抬不压：交叉的上层、平行叠着的低的那幅
@@ -408,21 +417,27 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
         env(R, GR, PIN); for (let n = 0; n < NN; n++) if (!PIN[n] && R[n] > Y[n]) Y[n] = R[n];
         // 匝道锁在主线高度，往外按 ≤ 6% 放开
         const Lo = new Array(NN).fill(-Infinity), Hi = new Array(NN).fill(Infinity);
+        // 手工设计的走廊：主线高度照设计——一层（地面 + 7 米）走平，两头按 ≤ 5% 顺到接着的桥面高度；在锁匝道之前定死（匝道锁的是主线这一轮的高度）（别处的抬高沿路网传过来会把成功大道下行顶成 16.8 米的驼峰）
+        for (const D of DESM) {const y0 = Y0[D[0][0]], y1 = Y0[D[D.length - 1][0]], L = D[D.length - 1][1];   /* 两头高度取这一轮开始时的（轮中途接口会被临时抬到 20 米，轮末又压回 12 米） */
+          for (const [n, s] of D) {if (PIN[n]) continue; const T = NG[n] + 7.05; let v = T + Math.max(0, y0 - T - .05 * s, y1 - T - .05 * (L - s)); v = Math.min(v, y0 + .05 * s, y1 + .05 * (L - s)); Y[n] = v; Hi[n] = Lo[n] = v;}}
         for (const [n, o] of LOCK) {const v = yAt(o.B, o.k2, o.t); Y[n] = v; Lo[n] = Hi[n] = v;}
         // 平行叠着、低的那幅是落地点（抬不动）：高的那幅压到和它一样
         for (const o of SR) {const n = o.A.pts[o.k].n, nb = o.B.pts[o.t < .5 ? o.k2 : o.k2 + 1].n; if (PIN[nb] && !PIN[n] && !LOCK.has(n)) {const v = yAt(o.B, o.k2, o.t); if (v < Y[n] - .02) {Y[n] = v; Hi[n] = Math.min(Hi[n], v);}}}
         env(Lo, GLK, PIN); env(Hi, GLK, PIN, false);
         for (let n = 0; n < NN; n++) if (!PIN[n] && !LOCK.has(n)) Y[n] = Math.min(Math.max(Y[n], Lo[n]), Hi[n]);
         pinClamp();
-        let mx = 0; for (let n = 0; n < NN; n++) mx = Math.max(mx, Math.abs(Y[n] - Y0[n])); if (mx < .02) break;
+        rec('it' + it);         let mx = 0; for (let n = 0; n < NN; n++) mx = Math.max(mx, Math.abs(Y[n] - Y0[n])); if (mx < .02) break;
       }
+      rec('loopEnd');
       // 收尾：平行叠着的两幅最后再对齐一遍（前面各种放坡可能让它们差几十厘米，路面露台阶）——低的抬到高的，低的是落地点就把高的压下来
-      for (let it = 0; it < 4; it++) for (const o of SR) {const n = o.A.pts[o.k].n, v = yAt(o.B, o.k2, o.t), nb = o.B.pts[o.t < .5 ? o.k2 : o.k2 + 1].n; if (PIN[n] || Math.abs(v - Y[n]) > 1.5) continue; if (v > Y[n] + .02 || (PIN[nb] && v < Y[n] - .02)) Y[n] = v;}
+      for (let it = 0; it < 4; it++) for (const o of SR) {const n = o.A.pts[o.k].n, v = yAt(o.B, o.k2, o.t), nb = o.B.pts[o.t < .5 ? o.k2 : o.k2 + 1].n; if (PIN[n] || (LVL && LOCK.has(n)) || Math.abs(v - Y[n]) > 1.5) continue;   /* 第三版：锁在主线上的匝道段不再被旁边并排的连接道拽高 */ if (v > Y[n] + .02 || (PIN[nb] && v < Y[n] - .02)) Y[n] = v;}
+      rec('srFinal');
       // 地编 2026-12-03（高架收尾，普查 c4「桥面内部高度突变」25 处，湖滨西路南匝道群、海沧大桥东立交那几处 21~70% 的陡坎）：
       //   上面锁匝道、收尾对齐是直接改点的高度，邻点没跟着顺坡；最后再限一遍坡度：落地点和锁定点不动，其余先削掉冒尖（≤ 7%，和普查 e2 一样），再填平凹坑。?oldslope 看原来的
       if (!/oldslope/.test(location.search)) {const FX = new Uint8Array(NN); for (let n = 0; n < NN; n++) if (PIN[n] || (/oldlockfx/.test(location.search) && LOCK.has(n))) FX[n] = 1;   /* 地编 2026-12-03：锁定点也参与限坡（两个锁定点挨着、锁的高度不一样时中间是陡坎，湖滨西路南 51~70%） */
         const D = Y.slice(); env(D, .07, FX, false); for (let n = 0; n < NN; n++) if (!FX[n]) Y[n] = Math.min(Y[n], D[n]);
         const U = Y.slice(); env(U, .07, FX, true); for (let n = 0; n < NN; n++) if (!FX[n]) Y[n] = Math.max(Y[n], U[n]);}
+      rec('limiter');
       for (const w of car) for (const p of w.pts) p.y = Y[p.n];
       let raised = 0; for (const w of car) for (const p of w.pts) if (Math.abs(p.y - p.yr) > .05) raised++;
       ctx._deckLevel = raised; ctx._deckSolve = {nodes: NN, lock: LOCK.size, cross: CR.length, par: SR.length};
@@ -432,7 +447,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
       //   求完高度后，次要的那条（匝道 / 等级低的）上每个点：平面压着别的车行桥面、高差 0.3 米 ~ 层间距（并不成同高、又没分开一层）的，
       //   沿自己的法线往离开对方中线的方向挪，挪到两块桥面边缘留 0.3 米缝；挪动量前后按 1:8 渐变，接口节点（几条共用的点）不挪，最多挪 8 米。?oldshift 看不挪的
       if (LVL && !/oldshift/.test(location.search)) {let nsh = 0;
-        for (const A of car) {if (!/_link/.test(A.m.hw || '')) continue; const P = A.pts, POS = new Array(P.length).fill(0), NEG = new Array(P.length).fill(0); let any = false;
+        for (const A of car) {if (!/_link/.test(A.m.hw || '') || A.des) continue; const P = A.pts, POS = new Array(P.length).fill(0), NEG = new Array(P.length).fill(0); let any = false;
           P.forEach((p, k) => {const ck = Math.floor(p.x / 20) + ',' + Math.floor(p.z / 20); for (const [B, k2] of PG.get(ck) || []) {if (B === A || role(A, -1) > role(B, -1)) continue;
             const [d, t, ux, uz] = prj(B, k2, p.x, p.z), yb = yAt(B, k2, t); if (Math.abs(ux * p.nz - uz * p.nx) < .7) continue;   /* 斜着交叉的不挪（交叉按层高让开） */ if (Math.abs(p.y - yb) < .3 || Math.abs(p.y - yb) >= CLR - .2) continue;
             const need = (A.w + B.w) / 2 + .3 - d; if (need <= 0) continue; const a = B.pts[k2], b = B.pts[k2 + 1], px = a.x + (b.x - a.x) * t, pz = a.z + (b.z - a.z) * t;
