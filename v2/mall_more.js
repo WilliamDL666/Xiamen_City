@@ -8,9 +8,9 @@
 // 坐标：商场本地 (lx, lz)（原点两塔中点、x 沿两塔连线），y 是相对商场地坪 Y0 的高度；整体挂在 MALL.inner 下面、跟着商场一起显示/隐藏
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeFolk} from './toyfolk.js?v=609';
-import {buildShops} from './mall_shops.js?v=609';
-import {makePlayer, filmList} from './media.js?v=609';   // 影城放真片（玩法设计）
+import {makeFolk} from './toyfolk.js?v=610';
+import {buildShops} from './mall_shops.js?v=610';
+import {makePlayer, filmList} from './media.js?v=610';   // 影城放真片（玩法设计）
 
 export function makeMallMore(ctx, MALL) {
   const {THREE} = ctx, PI = Math.PI, DS = THREE.DoubleSide, V3 = THREE.Vector3;
@@ -907,5 +907,5 @@ export function makeMallMore(ctx, MALL) {
     let a = by.get(ch.material); if (!a) by.set(ch.material, a = []); a.push(geo); g.remove(ch);} for (const [m, arr] of by) {const me = new THREE.Mesh(arr.length > 1 ? mergeGeometries(arr) : arr[0], m); g.add(me);}}
   mergeGroup(CAR.G); TR.groups.forEach(mergeGroup); MOLE.moles.forEach(q => mergeGroup(q.g)); mergeGroup(MOLE.mal); CLAW.forEach(C => {mergeGroup(C.prize); mergeGroup(C.claw);}); (BLIND.m || []).forEach(B => mergeGroup(B.arm));
 
-  return {IA, BL, root, state: () => ({sit: sitK && sitK.kind, menu: !!menu, game: game && game.kind, film: film && film.i, tickets, train: TR.state, order: !!FOOD.order}), TR, CLAW, HOOP, MOLE, FOOD, CIN, WHEEL, BLIND, getUp, closeMenu, endFilm, menuPick: i => {if (menu && menu.items[i]) {const it = menu.items[i]; closeMenu(); it.act();}}, key: code => {const e = new KeyboardEvent('keydown', {code}); dispatchEvent(e);}};
+  return {MALL, IA, BL, root, state: () => ({sit: sitK && sitK.kind, menu: !!menu, game: game && game.kind, film: film && film.i, tickets, train: TR.state, order: !!FOOD.order}), TR, CLAW, HOOP, MOLE, FOOD, CIN, WHEEL, BLIND, getUp, closeMenu, endFilm, menuPick: i => {if (menu && menu.items[i]) {const it = menu.items[i]; closeMenu(); it.act();}}, key: code => {const e = new KeyboardEvent('keydown', {code}); dispatchEvent(e);}};
 }
