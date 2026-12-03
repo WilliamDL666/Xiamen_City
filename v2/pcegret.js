@@ -2,7 +2,7 @@
 // 白鹭是厦门市鸟。黄昏的鹭江上，按住 ↑ / 空格往上飞，松开慢慢滑翔下降；
 // 躲开渔船的桅杆（从水面伸上来）和风筝线（从天上垂下来），捞起跳出水面的小鱼；碰到水面也会被浪打一下。
 // 一局 90 秒，3 颗心。得分 = 每条鱼 10 分 + 飞过的距离（每 10 米 1 分）。
-import {FONT, bestStore, pill, bigText, resultCard, blip, rng} from './pccommon.js?v=599';
+import {FONT, bestStore, pill, bigText, resultCard, blip, rng} from './pccommon.js?v=600';
 
 export function makeEgret(W = 640, H = 360) {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;

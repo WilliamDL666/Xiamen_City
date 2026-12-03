@@ -10,6 +10,15 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const FONT = '"PingFang SC","Microsoft YaHei",system-ui,sans-serif';
 const SHIFT = 150, PATIENCE = 40, TEA_LINE = .7, POUR_SPEED = .62, GREEN = .62, GOOD_NEED = 3;
 const INK = '#5a3a1c', INK2 = '#8a6a45';
+// ---- 插画（UI设计 12-04，外包任务书 18）：assets/ui/minigame/milktea/*.webp，模块加载就开始下载。
+//      物件图全部到齐才换成插画（artReady），没到齐 / 下载失败就照旧用代码画，不会白屏 ----
+const ART = {};
+const TEAK = ['tea_milk', 'tea_fruit', 'tea_mango', 'tea_oolong'], TOPK = ['top_pearl', 'top_coconut', 'top_taro', 'top_pudding'];
+const ART_KEYS = ['bg_counter', 'cup_m', 'cup_l', ...TEAK, 'syrup', 'ice', ...TOPK, 'shaker', 'sealer', 'pickup', 'trash'];
+for (const k of ART_KEYS) {
+  try {const im = new Image(); im.onload = () => {ART[k] = im;}; im.src = new URL(`../assets/ui/minigame/milktea/${k}.webp`, import.meta.url).href;} catch (e) {}
+}
+const artReady = () => ART_KEYS.every(k => ART[k]);
 const TEA = [
   {name: '奶茶', light: '#f0dcbb', deep: '#dfc69a'}, {name: '果茶', light: '#f6b246', deep: '#e2932a'},
   {name: '杨枝甘露', light: '#f7d45e', deep: '#e7b936'}, {name: '乌龙奶茶', light: '#bd8a5c', deep: '#95643c'},
@@ -144,14 +153,14 @@ export function openMilkTea(opts = {}) {
   function addIce() {
     const c = S.cup; if (!c) return note('先点小票、再点杯子架取杯', true);
     if (c.sealed || c.inShaker) return note('这杯不能再加了', true);
-    c.ice = Math.min(3, c.ice + 1);
+    c.ice = Math.min(3, c.ice + 1); dropIn('cube');
     const o = orderOf(c.orderId); if (o && c.ice > o.ice) note('冰加多了！', true);
   }
   function addTopping(i) {
     const c = S.cup; if (!c) return note('先点小票、再点杯子架取杯', true);
     if (c.sealed || c.inShaker) return note('这杯不能再加了', true);
     if (c.top.length >= 4) return note('小料盒满了', true);
-    c.top.push(i);
+    c.top.push(i); dropIn('bead', TOPPINGS[i].color);
     const o = orderOf(c.orderId); if (o && !o.top.includes(i)) note('加了单子上没有的小料', true);
   }
   function startPour(i) {
@@ -236,6 +245,15 @@ export function openMilkTea(opts = {}) {
     }
   }
   const addSplash = () => addFx(S.cup ? S.cup.px : LAY.mat.cx, S.cup ? S.cup.py - 40 : LAY.mat.cy, 'puff', 6);
+  // 插画版小动画：冰块 / 小料从杯口上方掉进杯里；摇杯时雪克杯口甩出几颗水珠
+  function dropIn(type, color) {
+    const c = S.cup; if (!c || !artReady()) return; const d = cupDim(), u = LAY.u;
+    for (let i = 0; i < (type === 'cube' ? 1 : 3); i++) S.fx.push({x: c.px + rnd(-d.w * .18, d.w * .18), y: c.py - d.h * .75, vx: rnd(-10, 10), vy: rnd(20, 60), g: 900,
+      life: .32, max: .32, type, color: color || '#fff', size: (type === 'cube' ? 7 : 3.4) * u, rot: rnd(0, 3)});
+  }
+  function spray(x, y, color) {
+    for (let i = 0; i < 2; i++) S.fx.push({x, y, vx: rnd(-140, 140), vy: rnd(-160, -60), g: 520, life: .55, max: .55, type: 'drop', color, size: rnd(1.6, 3) * LAY.u});
+  }
   // ---- 更新 ----
   function updateCup(dt) {
     const c = S.cup; if (!c) return;
@@ -271,6 +289,7 @@ export function openMilkTea(opts = {}) {
           S.sh.vel = (S.sh.pos - prev) / Math.max(dt, .001);
           if (S.shakeHold && Math.abs(S.sh.pos) <= GREEN && Math.abs(S.sh.vel) > .3) S.sh.good += dt;
           c.shake = clamp(S.sh.good / GOOD_NEED, 0, 1);
+          if (S.shakeHold && Math.abs(S.sh.vel) > 1.2 && Math.random() < dt * 7 && artReady()) spray(LAY.shaker.cx + S.sh.pos * 14 * LAY.u, LAY.baseY - 96 * LAY.u, c.tea >= 0 ? TEA[c.tea].light : '#f0dcbb');
           if (c.shake >= 1) finishShake();
         }
       }
@@ -298,6 +317,13 @@ export function openMilkTea(opts = {}) {
   // ---- 画：操作台 ----
   function drawPanel() {
     const p = LAY.panel, rad = Math.min(p.h * .09, 30);
+    if (artReady()) {                                           // 原木台面底图：按面板比例裁（偏下，多留台面少留墙砖）
+      const im = ART.bg_counter, ar = p.w / p.h, sw = Math.min(im.width, im.height * ar), sh = sw / ar, sx = (im.width - sw) / 2, sy = (im.height - sh) * .7;
+      ctx.save(); ctx.shadowColor = 'rgba(60,30,8,.32)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 9; ctx.fillStyle = '#e8c99a'; rr(p.x, p.y, p.w, p.h, rad); ctx.fill(); ctx.restore();
+      ctx.save(); rr(p.x, p.y, p.w, p.h, rad); ctx.clip(); ctx.drawImage(im, sx, sy, sw, sh, p.x, p.y, p.w, p.h); ctx.restore();
+      ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2; rr(p.x + 1, p.y + 1, p.w - 2, p.h - 2, rad); ctx.stroke(); ctx.restore();
+      return;
+    }
     ctx.save(); ctx.shadowColor = 'rgba(60,30,8,.32)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 9;
     const g = ctx.createLinearGradient(0, p.y, 0, p.y + p.h);
     g.addColorStop(0, 'rgba(255,251,243,.95)'); g.addColorStop(.55, 'rgba(253,243,227,.93)'); g.addColorStop(1, 'rgba(246,229,203,.94)');
@@ -317,7 +343,58 @@ export function openMilkTea(opts = {}) {
     ctx.strokeStyle = 'rgba(240,165,42,.5)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(cx - w * .44, by - h * .34); ctx.lineTo(cx + w * .44, by - h * .34); ctx.stroke(); ctx.restore();
   }
+  // 按宽 / 高上限等比画一张插画，底边中点对准 (cx, by)；返回画出来的框
+  function pic(im, cx, by, mw, mh, alpha = 1) {
+    const k = Math.min(mw / im.width, mh / im.height), w = im.width * k, h = im.height * k;
+    if (alpha < 1) {ctx.save(); ctx.globalAlpha *= alpha;} ctx.drawImage(im, cx - w / 2, by - h, w, h); if (alpha < 1) ctx.restore();
+    return {x: cx - w / 2, y: by - h, w, h};
+  }
+  function drawStationsArt() {
+    const u = LAY.u, baseY = LAY.baseY, lp = LAY.labelY, ls = Math.max(9.5, 10.5 * u), lab = (t, x, sz) => txt(t, x, lp, sz || ls, INK, 'center', 800);
+    const s0 = LAY.cupSlots[0], s1 = LAY.cupSlots[1];
+    pic(ART.cup_m, s0.cx, baseY, 46 * u, 64 * u); pic(ART.cup_l, s1.cx, baseY, 50 * u, 78 * u); lab('中杯', s0.cx); lab('大杯', s1.cx);
+    LAY.tap = [];
+    LAY.jars.forEach((r, i) => {                                // 茶桶：倒茶时出水龙头那里出一道液柱（不再整桶倾斜）
+      if (S.pourJar === i) {ctx.save(); ctx.shadowColor = 'rgba(255,190,80,.85)'; ctx.shadowBlur = 16 * u;}
+      const b = pic(ART[TEAK[i]], r.cx, baseY, r.w * 1.08, r.h * .58);
+      if (S.pourJar === i) ctx.restore();
+      LAY.tap[i] = {x: b.x + b.w * .5, y: b.y + b.h * .86};
+      lab(TEA[i].name, r.cx, TEA[i].name.length > 3 ? 9 * u : ls);
+    });
+    const sy = LAY.syrup, pump = S.pumpT > 0 ? Math.sin(Math.PI * S.pumpT / .22) : 0;   // 糖浆：按一下泵头，瓶子往下一压
+    ctx.save(); ctx.translate(sy.cx, baseY); ctx.scale(1 + pump * .03, 1 - pump * .07); pic(ART.syrup, 0, 0, sy.w * .62, sy.h * .6); ctx.restore(); lab('糖浆', sy.cx);
+    const ic = LAY.ice; pic(ART.ice, ic.cx, baseY, ic.w * 1.15, ic.h * .5); lab('冰桶', ic.cx);
+    const m = LAY.mat;
+    ctx.save(); ctx.fillStyle = 'rgba(255,246,228,.55)'; ctx.beginPath(); ctx.ellipse(m.cx, baseY - 2 * u, m.w * .40, m.h * .075, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(160,120,70,.6)'; ctx.lineWidth = 1.5; ctx.setLineDash([4 * u, 4 * u]); ctx.stroke(); ctx.restore();
+    LAY.toppings.forEach((r, i) => {pic(ART[TOPK[i]], r.cx, baseY, r.w * 1.1, r.h * .48); lab(TOPPINGS[i].name, r.cx);});
+    const sk = LAY.shaker, shaking = S.cup && S.cup.inShaker;
+    if (shaking) {                                              // 杯子倒进雪克杯：左右跟着手甩、上下颠，甩得起劲时杯口溅水珠
+      const act = S.shakeHold ? 1 : .15, toss = Math.abs(Math.sin(S.t * 15)) * 14 * u * act;
+      ctx.save(); ctx.translate(sk.cx + S.sh.pos * 14 * u, baseY - toss); ctx.rotate(S.sh.pos * .35);
+      pic(ART.shaker, 0, 0, sk.w * 1.0, sk.h * .78); ctx.restore();
+    } else pic(ART.shaker, sk.cx, baseY, sk.w * .82, sk.h * .62);
+    lab('雪克杯', sk.cx);
+    if (S.cup && !S.cup.inShaker && !S.cup.sealed && !S.drag) {
+      ctx.save(); ctx.strokeStyle = 'rgba(240,165,42,' + (.4 + .3 * Math.sin(S.t * 4)) + ')'; ctx.lineWidth = 2.5;
+      rr(sk.cx - sk.w * .44, LAY.rowY + 4, sk.w * .88, LAY.rowH * .82, 14 * u); ctx.stroke(); ctx.restore();
+    }
+    const se = LAY.sealer, press = S.sealT > 0 ? Math.sin(Math.PI * (1 - S.sealT / .5)) : 0;   // 封口机：压头整段压下来再抬起
+    {const im = ART.sealer, k = Math.min(se.w * .95 / im.width, se.h * .62 / im.height), w = im.width * k, h = im.height * k, x = se.cx - w / 2, y = baseY - h, cut = .52;
+      ctx.drawImage(im, 0, im.height * cut, im.width, im.height * (1 - cut), x, y + h * cut, w, h * (1 - cut));
+      ctx.drawImage(im, 0, 0, im.width, im.height * cut, x, y + press * h * .12, w, h * cut);
+      if (press > .2) {ctx.fillStyle = `rgba(255,224,130,${press * .55})`; ctx.beginPath(); ctx.ellipse(se.cx, y + h * .62, w * .32, h * .06, 0, 0, TAU); ctx.fill();}}
+    lab('封口机', se.cx);
+    const sf = LAY.serve; pic(ART.pickup, sf.x + sf.w * .42, baseY + 4 * u, sf.w * .92, sf.h * .5); lab('出杯口', sf.x + sf.w * .42, ls + .5);
+    if (S.cup && S.cup.sealed) {
+      ctx.save(); ctx.strokeStyle = 'rgba(240,165,42,' + (.45 + .3 * Math.sin(S.t * 4)) + ')'; ctx.lineWidth = 3;
+      rr(sf.x - 3, sf.y + sf.h * .12, sf.w * .9, sf.h * .74, 14 * u); ctx.stroke(); ctx.restore();
+    }
+    const tr = LAY.trash; pic(ART.trash, tr.cx, tr.y + tr.h, tr.w * 1.05, tr.h * 1.25);
+    txt('倒掉', tr.x + tr.w + 8 * u, tr.y + tr.h * .6, Math.max(9, 10 * u), INK, 'left', 800);
+  }
   function drawStations() {
+    if (artReady()) return drawStationsArt();
     const u = LAY.u, baseY = LAY.baseY, lp = LAY.labelY, ls = Math.max(9.5, 10.5 * u);
     // 杯子架
     const s0 = LAY.cupSlots[0], s1 = LAY.cupSlots[1], sx1 = s0.cx - s0.w * .56, sx2 = s1.cx + s1.w * .56;
@@ -414,7 +491,71 @@ export function openMilkTea(opts = {}) {
     txt('倒掉', tr.x + tr.w + 8 * u, tr.y + tr.h * .6, Math.max(9, 10 * u), INK2, 'left', 700);
   }
   // ---- 画：杯子 ----
+  // 插画版杯子：先画杯里的东西（沉底的小料、茶、浮着的冰），再叠透明杯子插画，最后杯壁水珠、封膜、液柱
+  function drawCupArt() {
+    const c = S.cup; if (!c || c.inShaker) return;               // 倒进雪克杯时杯子在雪克杯里，不单独画
+    const u = LAY.u, d = cupDim(), im = c.size ? ART.cup_l : ART.cup_m;
+    const H = d.h * 1.02, W = H * im.width / im.height, cx = c.px, cy = c.py - (S.drag ? 8 * u : 0), top = cy - H / 2, bot = cy + H / 2;
+    const iT = top + H * .13, iB = top + H * .90, hT = W * .42, hB = W * .25;   // 杯里能装东西的梯形（按杯子插画量的：杯底厚底座不算）
+    const body = () => {ctx.beginPath(); ctx.moveTo(cx - hT, iT); ctx.lineTo(cx - hB, iB); ctx.lineTo(cx + hB, iB); ctx.lineTo(cx + hT, iT); ctx.closePath();};
+    const halfAt = y => hB + (hT - hB) * (iB - y) / (iB - iT);
+    ctx.save(); ctx.globalAlpha = .18; ctx.fillStyle = '#4a2c12'; ctx.beginPath(); ctx.ellipse(cx, bot + 2 * u, W * .38, H * .04, 0, 0, TAU); ctx.fill(); ctx.restore();
+    const lh = (iB - iT) * c.fill, ly = iB - lh, wob = S.pourJar >= 0 ? Math.sin(S.t * 18) * 1.6 * u : 0;
+    ctx.drawImage(im, cx - W / 2, top, W, H);                    // 杯子插画（几乎不透明）先画在后面，杯里的东西画在它上面，最后再叠一层淡的杯子当反光
+    ctx.save(); body(); ctx.clip();
+    if (c.tea >= 0 && c.fill > 0) {
+      const t = TEA[c.tea], g = ctx.createLinearGradient(0, ly, 0, iB); g.addColorStop(0, t.light); g.addColorStop(1, t.deep);
+      ctx.fillStyle = g; ctx.fillRect(cx - W, ly, W * 2, iB - ly + 2);
+      ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.ellipse(cx, ly + wob * .3, halfAt(ly), Math.max(2, W * .05), 0, 0, TAU); ctx.fill();   // 液面
+      if (!c.shake && c.sugar) {ctx.fillStyle = 'rgba(214,150,60,.28)'; ctx.fillRect(cx - W, iB - lh * .22, W * 2, lh * .22);}   // 没摇匀：糖浆沉在底下一层
+    }
+    c.top.forEach((ti, k) => {                                  // 小料沉底：珍珠、芋圆是球（带高光），椰果、布丁是小块
+      const t = TOPPINGS[ti], r = Math.max(2.8, 4.2 * u);
+      for (let j = 0; j < 3; j++) {
+        const px = cx - hB * .7 + ((k * 3 + j) % 5) * hB * .35, py = iB - r * 1.1 - Math.floor((k * 3 + j) / 5) * r * 1.7;
+        if (t.kind === 0) {const g = ctx.createRadialGradient(px - r * .35, py - r * .4, r * .1, px, py, r); g.addColorStop(0, ti === 0 ? '#8a7466' : '#d9c3ee'); g.addColorStop(1, t.color);
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.arc(px - r * .35, py - r * .38, r * .22, 0, TAU); ctx.fill();}
+        else {ctx.fillStyle = t.color; rr(px - r, py - r, r * 2, r * 1.8, r * .45); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.08)'; ctx.lineWidth = 1; ctx.stroke();}
+      }
+    });
+    if (c.fill > .05) for (let i = 0; i < c.ice; i++) {        // 冰块浮在液面，轻轻上下晃
+      const s = W * .2, px = cx - hT * .5 + i * hT * .5, py = ly + s * .2 + Math.sin(S.t * 2.2 + i * 1.7) * 1.4 * u;
+      ctx.save(); ctx.translate(px, py); ctx.rotate(.25 * (i - 1)); ctx.fillStyle = 'rgba(245,252,255,.78)'; rr(-s / 2, -s / 2, s, s * .85, s * .2); ctx.fill();
+      ctx.strokeStyle = 'rgba(170,210,228,.9)'; ctx.lineWidth = 1; ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fillRect(-s * .3, -s * .3, s * .22, s * .12); ctx.restore();
+    }
+    ctx.restore();
+    ctx.save(); ctx.globalAlpha = .32; ctx.drawImage(im, cx - W / 2, top, W, H); ctx.restore();   // 杯壁反光
+    if (c.ice > 0 && c.fill > .2) {                             // 加了冰：杯壁挂水珠
+      ctx.fillStyle = 'rgba(255,255,255,.7)';
+      for (let i = 0; i < 7; i++) {const yy = iB - (iB - ly) * ((i * 37 % 10) / 10), xx = cx + (i % 2 ? 1 : -1) * halfAt(yy) * (.55 + (i * 13 % 7) / 18);
+        ctx.beginPath(); ctx.ellipse(xx, yy, 1.4 * u, 2 * u, 0, 0, TAU); ctx.fill();}
+    }
+    const tl = iB - (iB - iT) * TEA_LINE;                       // 「茶」刻度线照留（判分要靠它）
+    ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = 'rgba(120,80,40,.7)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(cx - halfAt(tl) * .85, tl); ctx.lineTo(cx + halfAt(tl) * .85, tl); ctx.stroke(); ctx.restore();
+    txt('茶', cx + hT + 7 * u, tl, Math.max(9, 10 * u), '#8a6a42', 'left', 800);
+    if (c.sealed) {                                             // 封膜（封口时渐显）+ 粗吸管
+      const a = S.sealT > 0 ? 1 - S.sealT / .5 : 1;
+      ctx.save(); ctx.globalAlpha = a; const g = ctx.createLinearGradient(cx - W / 2, top, cx + W / 2, top);
+      g.addColorStop(0, 'rgba(255,248,232,.95)'); g.addColorStop(.5, 'rgba(255,255,255,.98)'); g.addColorStop(1, 'rgba(250,236,210,.95)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(cx, top + H * .035, W * .48, W * .1, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(240,165,42,.75)'; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.fillStyle = 'rgba(240,165,42,.35)'; ctx.beginPath(); ctx.ellipse(cx, top + H * .035, W * .25, W * .05, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#b58ad6'; ctx.lineWidth = 3.4 * u; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(cx + W * .1, top + H * .03); ctx.lineTo(cx + W * .24, top - 24 * u); ctx.stroke(); ctx.restore();
+    }
+    txt(CUPS[c.size].name, cx, bot + H * .07, Math.max(8, 9 * u), 'rgba(90,58,28,.5)', 'center', 700);
+    if (S.pourJar >= 0) {                                       // 液柱：茶桶在发光，杯口正上方落下一道茶，落点有一点溅
+      const t = TEA[S.pourJar], x2 = cx + wob * .4, y2 = Math.max(iT, ly - 2), y1 = top - 56 * u;
+      ctx.save(); const g = ctx.createLinearGradient(0, y1, 0, y2); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.25, t.deep); g.addColorStop(1, t.deep);
+      ctx.strokeStyle = g; ctx.lineWidth = Math.max(4, 6 * u); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(cx, y1); ctx.quadraticCurveTo(cx + wob, (y1 + y2) / 2, x2, y2); ctx.stroke();
+      const g2 = ctx.createLinearGradient(0, y1, 0, y2); g2.addColorStop(0, 'rgba(255,255,255,0)'); g2.addColorStop(.3, 'rgba(255,255,255,.55)'); g2.addColorStop(1, 'rgba(255,255,255,.4)');
+      ctx.strokeStyle = g2; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(cx - 1.2 * u, y1); ctx.quadraticCurveTo(cx - 1.2 * u + wob, (y1 + y2) / 2, x2 - 1.2 * u, y2); ctx.stroke();
+      ctx.fillStyle = t.light; for (let i = 0; i < 3; i++) {const a = S.t * 9 + i * 2.1; ctx.beginPath(); ctx.arc(x2 + Math.cos(a) * 6 * u, y2 - Math.abs(Math.sin(a)) * 5 * u, 1.8 * u, 0, TAU); ctx.fill();}
+      ctx.restore();
+    }
+  }
   function drawCup() {
+    if (artReady()) return drawCupArt();
     const c = S.cup; if (!c) return;
     const u = LAY.u, d = cupDim(), cx = c.px, cy = c.py - (S.drag ? 8 * u : 0), w = d.w, h = d.h;
     const top = cy - h / 2, bot = cy + h / 2;
@@ -600,6 +741,9 @@ export function openMilkTea(opts = {}) {
       const a = clamp(f.life / f.max, 0, 1);
       ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = f.color;
       if (f.type === 'spark') { ctx.translate(f.x, f.y); ctx.rotate(f.life * 6); ctx.fillRect(-f.size / 2, -f.size / 2, f.size, f.size * 1.8); }
+      else if (f.type === 'cube') { ctx.globalAlpha = 1; ctx.translate(f.x, f.y); ctx.rotate(f.rot + f.life * 5); ctx.fillStyle = 'rgba(240,250,255,.9)'; rr(-f.size / 2, -f.size / 2, f.size, f.size, f.size * .25); ctx.fill(); ctx.strokeStyle = 'rgba(160,200,220,.9)'; ctx.lineWidth = 1; ctx.stroke(); }
+      else if (f.type === 'bead') { ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(f.x, f.y, f.size, 0, TAU); ctx.fill(); }
+      else if (f.type === 'drop') { ctx.beginPath(); ctx.ellipse(f.x, f.y, f.size * .8, f.size * 1.2, 0, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.beginPath(); ctx.arc(f.x - f.size * .25, f.y - f.size * .4, f.size * .3, 0, TAU); ctx.fill(); }
       else { ctx.beginPath(); ctx.arc(f.x, f.y, f.size * 1.4, 0, TAU); ctx.fill(); }
       ctx.restore();
     });
