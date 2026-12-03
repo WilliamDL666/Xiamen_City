@@ -2,7 +2,7 @@
 // 位置全部取自 v2/entrances.js（和 UI 的入口标签对齐）；招牌高度按各门实测的门洞 / 门头 / 雨棚高度定（下面 CFG），不挡门、不穿雨棚
 // 玩具风：圆角灯箱、糖果色边框、地面是一条柔光的圆角引导带（箭头一闪一闪往门里走），不做科幻光效
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {ENTRANCES} from './entrances.js?v=592';
+import {ENTRANCES} from './entrances.js?v=593';
 
 export function makeEntranceSigns(ctx) {
   const {THREE, scene} = ctx, V3 = THREE.Vector3, PI = Math.PI;

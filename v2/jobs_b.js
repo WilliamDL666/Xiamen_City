@@ -5,13 +5,14 @@
 // 每桌有耐心条（等领座、等点单、等上菜、等买单时往下掉），掉光了客人生气走掉。考验先做哪件事。
 // 一班 180 秒；结算：每桌 ¥4（随等级涨）+ 小费（耐心剩得越多越多）+ 底薪，交给 jobs.js 的 clockOut。
 // 位置：地编搭好月华沙茶面以后照店里的桌子、出菜窗口对；现在是中山路那栋骑楼门口的占位堂食区（桌椅只在上班时摆出来）。
-import {makeToy} from './toy.js?v=592';
+import {makeToy} from './toy.js?v=593';
 
 export async function makeJobsB(ctx) {
   for (let n = 0; n < 120 && !(ctx.work && ctx.work.B); n++) await new Promise(r => setTimeout(r, 500));
   const W = ctx.work; if (!W || !W.B) return null;
   const {THREE, scene} = ctx, PI = Math.PI, TOY = makeToy(THREE);
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
+  const Y = (x, z) => ctx.ground(x, z);
   const SHIRTS = ['#e0463c', '#3f7faf', '#f2c14e', '#5fbf7f', '#c86fb0', '#ef8c3a', '#6b6bd6'];
   const mat = c => {const m = new THREE.MeshStandardMaterial({color: c, roughness: .7}); m.userData.toy = true; return m;};
   const woodM = mat('#8a5a34'), topM = mat('#f2ead8'), stoolM = mat('#c23b2c');
@@ -122,6 +123,73 @@ export async function makeJobsB(ctx) {
     const frame = dt => {if (ctx.getMode && ctx.getMode() !== 'walk') return; step(Math.min(dt, .1));};
     (ctx.onFrame = ctx.onFrame || []).push(frame);
     toast('上班啦 · 月华沙茶面服务员', '客人到门口就去领座（F）→ 记单 → 出菜窗口取菜 → 上对的桌 → 收钱收桌 · 头顶的条是耐心 · Esc 提前下班');
+  };
+  // =================== 送快递（玩法设计 12-03）===================
+  // 驿站员工位打卡 → 分拣（按片区把件放上 1~4 号架，几秒钟）→ 一趟 5~8 件，地图上标出全部送货点（3D 光柱 + 小地图编号）→ 自己排路线，开车 / 骑车去，
+  //   到楼下下车走到楼门口按 F 放进快递柜。大件（Lv2 起每趟一件）要开厢式货车或皮卡。每件 ¥3~6（按离驿站多远、几楼），全部按时送完奖金 ¥10，超时每件扣 ¥1。
+  // 送货点：地编给了 ctx.workShops.courier.drops（楼门口）就用；没有就在驿站 120~550 米内找贴着楼墙、能站人的点当占位楼门。
+  W.B.courier = (j, lv, done) => {
+    const s0 = (W.state().pos && W.state().pos.courier) || j.st0, SHC = ctx.workShops && ctx.workShops.courier;
+    const ok = (x, z) => {const g = Y(x, z); return g > -.5 && !(ctx.blocked && ctx.blocked(x, z, g + .5));};
+    const wallNear = (x, z) => {const g = Y(x, z) + .5; for (let k = 0; k < 8; k++) {const a = k / 8 * 2 * PI; if (ctx.blocked && ctx.blocked(x + Math.sin(a) * 2.5, z + Math.cos(a) * 2.5, g)) return a;} return null;};
+    const road = (x, z) => {const w = ctx.whereAmI ? ctx.whereAmI(x, z).split(' · ').pop() : ''; return w || '老小区';};
+    const n = Math.min(8, 5 + Math.floor((lv - 1) / 1.5) + (Math.random() < .5 ? 1 : 0));
+    let drops = [];
+    const SRC = SHC && ((SHC.drops && SHC.drops.length && SHC.drops) || (SHC.doors && SHC.doors.length && SHC.doors));   // 地编 12-03 给的是 doors（9 个楼门，站位离门 1.1 米）
+    if (SRC) drops = SRC.slice().sort(() => Math.random() - .5).slice(0, n).map(d => ({x: d.x, z: d.z, name: d.name || road(d.x, d.z) + ' 楼门'}));
+    else {for (let tries = 0; tries < 900 && drops.length < n; tries++) {const a = Math.random() * 2 * PI, r = 120 + Math.random() * 430, x = s0.x + Math.sin(a) * r, z = s0.z + Math.cos(a) * r;
+        if (!ok(x, z) || wallNear(x, z) === null || drops.some(d => Math.hypot(d.x - x, d.z - z) < 70)) continue; drops.push({x, z, name: `${road(x, z)} ${10 + Math.floor(Math.random() * 180)} 号 楼门`});}}
+    if (!drops.length) {toast('今天没有件', '驿站附近没找到送货点'); done({served: 0, stars: 1, quit: true}); return;}
+    drops.forEach((d, i) => {const dist = Math.hypot(d.x - s0.x, d.z - s0.z); d.no = i + 1; d.floor = 1 + Math.floor(Math.random() * 7); d.pay = Math.min(6, Math.max(3, Math.round(3 + dist / 220 + (d.floor >= 5 ? 1 : 0)))); d.big = lv >= 2 && i === 0; d.done = false;
+      const a = Math.atan2(d.x - s0.x, d.z - s0.z); d.zone = ['南片', '东片', '北片', '西片'][((Math.round(a / (PI / 2)) % 4) + 4) % 4];});
+    // ---- 分拣：每件按片区按 1~4（南 / 东 / 北 / 西），按错了这件晚一秒 ----
+    const ZN = ['南片', '东片', '北片', '西片'];
+    const panel = document.createElement('div'); panel.className = 'panel'; panel.style.cssText = 'position:fixed;left:50%;bottom:104px;transform:translateX(-50%);z-index:30;width:min(560px,94vw);padding:14px 18px;border-radius:18px;background:rgba(255,250,240,.92);font:14px "Microsoft YaHei",sans-serif;color:#3a2a20;box-shadow:0 10px 30px rgba(0,0,0,.25)';
+    document.body.appendChild(panel);
+    let si = 0, miss = 0, phase = 'sort', t = 0, lim = 300 + drops.length * 15;
+    const drawSort = msg => {const d = drops[si]; panel.innerHTML = `<b>鹭岛快递驿站 · 分拣（${si + 1} / ${drops.length}）</b><div style="font-size:20px;margin:8px 0">📦 ${d.name}${d.big ? ' <span style="color:#c23b2c">大件</span>' : ''}</div><div>放哪个架？${ZN.map((z, k) => `<kbd>${k + 1}</kbd> ${z}`).join('　')}</div><div style="color:#c23b2c;min-height:18px">${msg || ''}</div><small>片区按离驿站的方向分：南、东、北、西 · Esc 不干了</small>`;};
+    drawSort();
+    // ---- 光柱 + 小地图 ----
+    const root = new THREE.Group(); root.name = 'job_courier'; scene.add(root);
+    const beamM = new THREE.MeshBasicMaterial({color: '#2fa8ff', transparent: true, opacity: .55, depthWrite: false, side: THREE.DoubleSide}); beamM.userData.toy = true;
+    const bigM = new THREE.MeshBasicMaterial({color: '#ff7a1a', transparent: true, opacity: .58, depthWrite: false, side: THREE.DoubleSide}); bigM.userData.toy = true;
+    function showDrops() {for (const d of drops) {const y = Y(d.x, d.z), b = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 90, 14, 1, true), d.big ? bigM : beamM); b.position.set(d.x, y + 45, d.z); b.renderOrder = 3; root.add(b); d.beam = b;
+        const lb = bubble(); lb.position.set(d.x, y + 3.2, d.z); lb.scale.set(2.4, 1.4, 1); root.add(lb); lb.userData.draw(`${d.no} · ${d.floor} 楼${d.big ? ' 大件' : ''}`, null, d.big ? '#c23b2c' : '#2f6fb3'); d.lb = lb;}
+      ctx.mapMarks = drops.filter(d => !d.done).map(d => ({x: d.x, z: d.z, label: String(d.no), color: d.big ? '#e0702a' : '#2f6fb3'}));}
+    const hud = window.xmUI && xmUI.workHud ? xmUI.workHud({job: W.jobs().find(o => o.id === 'courier'), rows: [['已送', '0 件'], ['还剩', drops.length + ' 件']], left: lim}) : null;
+    const pr = document.createElement('div'); pr.className = 'panel xprompt'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; pr.style.display = 'none'; document.body.appendChild(pr);
+    let act = null, prK = '', got = 0, earned = 0, late = 0;
+    const show = (a, b = '') => {const k = a ? a + b : ''; if (k === prK) return; prK = k; if (!a) {pr.style.display = 'none'; return;} pr.style.display = 'flex'; pr.querySelector('span').textContent = a; pr.querySelector('small').textContent = b;};
+    const veh = () => {const g = ctx.garage, c = g && g.byId && g.byId(g.G.cur); return c ? c.id : '';};
+    const key = e => {
+      if (phase === 'sort') {const m = /^(?:Digit|Numpad)([1-4])$/.exec(e.code); if (m) {e.stopImmediatePropagation(); e.preventDefault(); const d = drops[si];
+          if (ZN[+m[1] - 1] === d.zone) {si++; if (si >= drops.length) {phase = 'go'; panel.remove(); showDrops(); toast(`分拣完了 · ${drops.length} 件上车`, `地图上的蓝点、光柱就是送货点，路线自己排 · 橙色是大件${drops.some(x => x.big) ? '，要开厢式货车或皮卡' : ''} · 到楼下下车走到楼门口按 F`);} else drawSort();}
+          else {miss++; t += 1; drawSort(`放错了，这件是${d.zone}的`);} return;}}
+      if (e.code === 'KeyF' && !e.repeat && act) {e.stopImmediatePropagation(); e.preventDefault(); const f = act; act = null; f(); return;}
+      if (e.code === 'Escape' && (phase === 'sort' || ctx.getMode() === 'walk')) {e.stopImmediatePropagation(); end(true);}};
+    addEventListener('keydown', key, true);
+    const frame = dt => {
+      t += Math.min(dt, .1); act = null;
+      if (phase !== 'go') return;
+      const P = ctx.__P, mode = ctx.getMode ? ctx.getMode() : 'walk', left = drops.filter(d => !d.done);
+      if (hud) hud.set({rows: [['已送', got + ' 件'], ['还剩', left.length + ' 件'], ['挣了', '¥' + earned]], left: Math.max(0, Math.ceil(lim - t))});
+      if (!left.length || t > lim + 120) {end(false); return;}
+      // 最近的未送件：步行到 2.2 米内按 F；开着车提示下车
+      let best = null, bd = 1e9; for (const d of left) {const dd = Math.hypot(P.x - d.x, P.z - d.z); if (dd < bd) {bd = dd; best = d;}}
+      if (mode === 'walk' && bd < 2.4) {
+        if (best.big && !['van', 'pickup'].includes(veh())) {show(`${best.no} 号 · 大件`, '大件要开厢式货车或皮卡来送（车库换车）'); return;}
+        show(`放快递柜 · ${best.no} 号`, `${best.name} · ${best.floor} 楼 · ¥${best.pay}${t > lim ? ' · 超时了' : ''}`);
+        act = () => {best.done = true; got++; const pay = best.pay - (t > lim ? 1 : 0); earned += pay; if (t > lim) late++; root.remove(best.beam); root.remove(best.lb); ctx.mapMarks = drops.filter(d => !d.done).map(d => ({x: d.x, z: d.z, label: String(d.no), color: d.big ? '#e0702a' : '#2f6fb3'}));
+          toast(`送到了 · ${best.no} 号`, `${best.name} · 放进快递柜 · ¥${pay} · 还剩 ${drops.filter(d => !d.done).length} 件`);};
+      } else if (mode !== 'walk' && bd < 30) show(`${best.no} 号就在附近`, '下车走到楼门口按 F 放快递柜');
+      else show();
+    };
+    (ctx.onFrame = ctx.onFrame || []).push(frame);
+    let ended = false;
+    function end(quit) {if (ended) return; ended = true; ctx.onFrame = (ctx.onFrame || []).filter(f => f !== frame); removeEventListener('keydown', key, true); panel.remove(); pr.remove(); if (hud) hud.close(); scene.remove(root); ctx.mapMarks = [];
+      const all = got === drops.length, bonus = all && !late ? 10 : 0, stars = got === 0 ? 1 : all && !late && miss <= 1 ? 3 : got >= drops.length * .6 ? 2 : 1;
+      done({served: got, perAmt: earned, bonus, tips: 0, stars, quit});}
+    toast('上班啦 · 鹭岛快递驿站', '先分拣：按数字键把每件放到对的片区架子上');
   };
   ctx.emit && ctx.emit('work');
   return true;
