@@ -23,13 +23,17 @@ CORRIDORS = [
    # 演武大桥实景一整幅 26 米（维基）：OSM 是东向、西向两条单向线，各 3 车道 12.5 米，边挨边并成一整幅（中央隔离带 0）
    'pair': [[1551188279, 1551188282], [127162259, 1551188287, 1551188284]], 'median': 0.0, 'pull': True,   # OSM 两条隔 14~23 米，往中间拉拢成一整幅
    'lanes': {1551188279: 3, 1551188282: 3, 127162259: 3, 1551188287: 3, 1551188284: 3,
-             106281064: 1, 177861912: 1, 127162577: 1, 127162544: 1, 127162285: 2},
+             106281064: 1, 177861912: 1, 127162577: 1, 127162544: 1, 127162285: 2, 177861904: 2},
    # 互通的四条匝道都从演武大桥外侧按渐变段分出 / 并入；两头都接着别的桥面，端点不动
    'ramps': [{'id': 106281064, 'parent': 1551188287, 'attach': 'start'},   # 演武大桥西向 → 成功大道上行
              {'id': 177861912, 'parent': 1551188279, 'attach': 'end'},     # 成功大道下行（跨线桥下来）→ 演武大桥东向
              {'id': 127162577, 'parent': 1551188287, 'attach': 'end'},     # 成功大道下行 → 演武大桥西向（去鹭江道）
-             {'id': 127162544, 'parent': 1551188279, 'attach': 'start'},   # 鹭江道 → 演武大桥东向起点分出 → 成功大道上行
-             {'id': 127162285, 'parent': 127162577, 'attach': 'start', 'flatLen': 20, 'taper': 12}]},   # 成功大道下行 → 跨线桥（往白城）：和去鹭江道的匝道并排出来，12 米内往外让开；头 20 米和母线同高再爬坡（一出来就爬，它的墙挡在旁边匝道的车道上）
+             {'id': 127162544, 'parent': 1551188279, 'attach': 'start'}],   # 鹭江道 → 演武大桥东向起点分出 → 成功大道上行
+   # 成功大道口那束：去鹭江道的匝道（127162577）、跨线桥起点（127162285，往白城，一出来就爬坡）、从鹭江道来接成功大道上行的连接道（177861904）
+   #   OSM 三条中线挤在 13 米里（三条桥面要 19 米），叠着走、高度又不一样 → 跨线桥起点照 OSM 线不动，两边那两条各往外让开到留 0.8 米缝，20 米渐变，两头端点不动
+   'extra': [127162285, 177861904],
+   'seps': [{'id': 127162577, 'from': 127162285, 'gap': .8, 'taper': 20},
+            {'id': 177861904, 'from': 127162285, 'gap': .8, 'taper': 20}]},
 ]
 LANE_W = 3.5
 def width(ln): return 8.5 if ln == 1 else ln * LANE_W + 2   # 和 landmarks.js 标准断面一致：单车道匝道带 3 米应急车道
@@ -77,7 +81,7 @@ def cum(p):
 out = {'note': '高架按走廊手工设计（tools/v2/viaduct_design.py 生成）：这些 OSM 桥面在 landmarks.js 里用这里的线代替，车道数照 lanes', 'roads': []}
 for C in CORRIDORS:
   P = {}
-  ids = [i for g in C['pair'] for i in g] + [r['id'] for r in C['ramps']]
+  ids = [i for g in C['pair'] for i in g] + [r['id'] for r in C['ramps']] + C.get('extra', [])
   for i in ids: P[i] = chaikin(densify(deck(i)['p']))
   ln = C['lanes']
   # ② 双幅拉开
@@ -120,6 +124,14 @@ for C in CORRIDORS:
     q = chaikin(q, 1)
     q[0] = p[0][:]   # 接口节点不动
     P[R['id']] = q[::-1] if R['attach'] == 'end' else q
+  # ⑤ 并排挤着的几条：id 那条从 from 那条旁边往外让开，中线间距 ≥ 两条半宽之和 + gap；两头 taper 米内渐变回原位（端点接着别的路，不动）
+  for S_ in C.get('seps', []):
+    p = P[S_['id']]; o = P[S_['from']]; s_ = cum(p); L = s_[-1]; need = (width(ln[S_['id']]) + width(ln[S_['from']])) / 2 + S_['gap']; q = []
+    for k, pt in enumerate(p):
+      d, px, pz, inside, nx, nz = proj(o, pt[0], pt[1]); w = min(1, s_[k] / S_['taper'], (L - s_[k]) / S_['taper'])
+      if d < need and d > .01: m = (need - d) * w; q.append([pt[0] + (pt[0] - px) / d * m, pt[1] + (pt[1] - pz) / d * m, pt[2]])
+      else: q.append(pt)
+    P[S_['id']] = chaikin(q, 1)
   rampEnd = {R['id']: R['attach'] for R in C['ramps'] if R.get('ground')}   # 只有落地的匝道，落地那头跟着挪；两头都接桥面的不动
   for i in ids:
     p = P[i]; o = deck(i)['p']

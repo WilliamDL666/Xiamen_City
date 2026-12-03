@@ -1,8 +1,8 @@
 // 手工地标，按真实坐标摆：双子塔 + 世茂商场、演武大桥、中山路骑楼、海堤和鹭江道步道
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeMall} from './mall.js?v=567';
-import {makeLedShow} from './ledshow.js?v=567';
+import {makeMall} from './mall.js?v=568';
+import {makeLedShow} from './ledshow.js?v=568';
 
 export async function makeLandmarks(ctx, onp) {
   // 地编 降绘制（2026-11-30）：全城一张的大网格被 perf.js splitBig 切成 900 米一块，镜头前每块都算一次绘制（远到看不见的细东西也画）。
@@ -170,11 +170,11 @@ vec3 ledSample(vec3 P,out float um){
     // A 塔（300 米那栋）里面：电梯上 37F 康莱德空中大堂、45F 海景套房、55F 云上厦门观光厅、58F 户外空中步道（tower.js）
     // 加载提速（生图建模）：A 塔室内（tower.js）+ 大门招牌挪到开场后的后台任务（ctx.deferBuild）；玩家开局就在塔边（读档在里面）时 main.js 会在开场前先建好
     (ctx.deferBuild = ctx.deferBuild || []).push({name: '双子塔室内', x: TW.x, z: TW.z, r: 320, run: async () => {
-    try {const tall = twMeshes.reduce((a, m) => {m.geometry.computeBoundingBox(); return !a || m.geometry.boundingBox.max.y > a.geometry.boundingBox.max.y ? m : a;}, null); const {makeTowerInterior} = await import('./tower.js?v=567'); ctx.towerA = await makeTowerInterior(ctx, {TW, MALL, mesh: tall});} catch (e) {console.error('双子塔室内', e);}
-    try {const {makeEntranceSigns} = await import('./entrance_signs.js?v=567'); ctx.entranceSigns = makeEntranceSigns(ctx);} catch (e) {console.error('大门招牌', e);}
+    try {const tall = twMeshes.reduce((a, m) => {m.geometry.computeBoundingBox(); return !a || m.geometry.boundingBox.max.y > a.geometry.boundingBox.max.y ? m : a;}, null); const {makeTowerInterior} = await import('./tower.js?v=568'); ctx.towerA = await makeTowerInterior(ctx, {TW, MALL, mesh: tall});} catch (e) {console.error('双子塔室内', e);}
+    try {const {makeEntranceSigns} = await import('./entrance_signs.js?v=568'); ctx.entranceSigns = makeEntranceSigns(ctx);} catch (e) {console.error('大门招牌', e);}
     }});
     // 商场走廊里能玩的东西：小火车、抓娃娃、打地鼠、投篮、美食广场、影城……（mall_more.js）
-    try {const {makeMallMore} = await import('./mall_more.js?v=567'); ctx.mallMore = makeMallMore(ctx, MALL);} catch (e) {console.error('商场里的玩意', e);}
+    try {const {makeMallMore} = await import('./mall_more.js?v=568'); ctx.mallMore = makeMallMore(ctx, MALL);} catch (e) {console.error('商场里的玩意', e);}
     // 大门看得见（地编 D7）：门头招牌、地面发光引导、商场里去 A 塔电梯的指路、A 塔 3号入口（entrance_signs.js，位置取自 entrances.js）
     // 大门招牌（entrance_signs.js）要用到 ctx.towerA，跟 A 塔室内一起放进上面那个后台任务里建
     // 新引擎曝光和环境光不一样：室内自发光压一压
@@ -785,11 +785,13 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
           {const R = [P[0]]; for (let q = 1; q + 1 < P.length; q++) {const L = R[R.length - 1]; const d0 = Math.hypot(P[q].x - L.x, P[q].z - L.z) || .01, d1 = Math.hypot(P[q + 1].x - P[q].x, P[q + 1].z - P[q].z) || .01; if (d0 >= 3 || turn(L, P[q], P[q + 1]) > 4 * Math.PI / 180 || Math.abs((P[q].y - L.y) / d0 - (P[q + 1].y - P[q].y) / d1) * d0 > .02) R.push(P[q]);} R.push(P[P.length - 1]); P = R;}
           const NV = P.map((p, q) => {const a = P[Math.max(0, q - 1)], b = P[Math.min(P.length - 1, q + 1)], tx = b.x - a.x, tz = b.z - a.z, tl = Math.hypot(tx, tz) || 1; let nx = -tz / tl, nz = tx / tl; if (nx * p.ox + nz * p.oz < 0) {nx = -nx; nz = -nz;} return {nx, nz};});
           nc++;
+          // 墙段朝向要和原来一致（朝外法线 = 前进方向往左转 90°，(-tz, tx)），整条线反着走的倒过来——不然墙顶、扶手的面朝下，从上面看是一块块黑方块
+          {const a = P[0], b = P[1], tx = b.x - a.x, tz = b.z - a.z; if (NV[0].nx * -tz + NV[0].nz * tx < 0) {P.reverse(); NV.reverse();}}
           for (let q = 0; q + 1 < P.length; q++) {const a = P[q], b = P[q + 1]; if (Math.hypot(b.x - a.x, b.z - a.z) < .05) continue;
             BC.push({wi: b.c.wi, ck: 'c' + nc, sg: 1, keep: true, std: true, nz: !!b.c.nz,   /* 点的 c 是「以这点为终点」的那段原墙，这一段归它 */ p0: [a.x, a.z], p1: [b.x, b.z], a: {x: a.x, z: a.z, y: a.y, nx: NV[q].nx, nz: NV[q].nz}, b: {x: b.x, z: b.z, y: b.y, nx: NV[q + 1].nx, nz: NV[q + 1].nz}}); nb++;}}
         // 导流区路面 + 白色斜纹；分流鼻防撞桶
         {const top2 = [], hatch = [];
-          for (const poly of GORE) {try {const tri = THREE.ShapeUtils.triangulateShape(poly.map(q => new THREE.Vector2(q[0], q[2])), []); for (const t of tri) for (const k of t) top2.push([poly[k][0], poly[k][1] + .005, poly[k][2]]);} catch (e) {}
+          for (const poly of GORE) {try {const tri = THREE.ShapeUtils.triangulateShape(poly.map(q => new THREE.Vector2(q[0], q[2])), []); for (const t of tri) {const [a, b, c] = t.map(k => poly[k]), up = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) > 0; for (const k of (up ? t : [t[0], t[2], t[1]])) top2.push([poly[k][0], poly[k][1] + .005, poly[k][2]]);}} catch (e) {}   /* 三角形一律朝上（导流区轮廓顺时针时朝下，双面材质背面一翻就是黑方块） */
             const n = poly.length / 2; for (let q = 1; q < n - 1; q += 2) {const a = poly[q], b = poly[poly.length - 2 - q], dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, ox = -dz / l * .12, oz = dx / l * .12;   // 斜纹：一边的点连到另一边错一格的点
               hatch.push([a[0] - ox, a[1] + .04, a[2] - oz], [b[0] + ox, b[1] + .04, b[2] + oz], [b[0] - ox, b[1] + .04, b[2] - oz], [a[0] - ox, a[1] + .04, a[2] - oz], [a[0] + ox, a[1] + .04, a[2] + oz], [b[0] + ox, b[1] + .04, b[2] + oz]);}}
           const gm = mk(top2, deckMat); if (gm) {const nn = gm.geometry.attributes.normal; for (let k = 0; k < nn.count; k++) if (nn.getY(k) < 0) nn.setXYZ(k, -nn.getX(k), -nn.getY(k), -nn.getZ(k)); farTiles(gm, 3500);}
