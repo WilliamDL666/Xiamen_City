@@ -38,7 +38,10 @@ export function makePlay(ctx) {
     // 出游
     // 坐邮轮：站到值机柜台前、往旁边让开 1.6 米（柜台正前面排着队）
     {cat: '出游', id: 'cruise', ic: '🛳️', n: '坐邮轮', d: '环鼓浪屿海上观光 ¥128 · 鹭江夜游 ¥168', where: '东渡邮轮中心 · 值机柜台', cruise: true,
-      resolve: () => {const T = ctx.cruiseTerm; if (!T || !T.IA) return SPOT(/东渡邮轮中心/)(); const ck = T.IA.find(q => {try {return /船票|值机/.test(q.label()[0]);} catch (e) {return false;}}) || T.IA[1]; const [x, z] = T.toW(ck.s + 1.6, ck.t - 2), [fx, fz] = T.toW(ck.s, ck.t); return {x, z, y: T.g, yaw: Math.atan2(fx - x, fz - z)};},
+      resolve: () => {const T = ctx.cruiseTerm; if (!T || !T.IA) return SPOT(/东渡邮轮中心/)(); const st = cruiseStep(); const lab = (o, re) => {try {return re.test(o.label()[0]);} catch (e) {return false;}};
+        if (st === 2) {const b = nearestGate(); if (b) {const [x, z] = T.toW(b.s - 1.2, b.t); return {x, z, y: T.g, yaw: Math.atan2(b.x - x, b.z - z)};}}   // 已经值机、过了安检：直接到最近的登船口前
+        if (st === 1) {const o = T.IA.find(q => lab(q, /安检/)); if (o) {const [x, z] = T.toW(o.s - 2, o.t), [fx, fz] = T.toW(o.s, o.t); return {x, z, y: T.g, yaw: Math.atan2(fx - x, fz - z)};}}
+        const ck = T.IA.find(q => lab(q, /船票|值机/)) || T.IA[1]; const [x, z] = T.toW(ck.s + 1.6, ck.t - 2), [fx, fz] = T.toW(ck.s, ck.t); return {x, z, y: T.g, yaw: Math.atan2(fx - x, fz - z)};},
       state: () => {const n = cruiseNext(); return n.w <= 75 ? {open: true, txt: `下一班 ${hm(n.d)} 开船 · 现在去值机`} : {open: false, txt: `下一班 ${hm(n.d)}（还有 ${Math.floor(n.w / 60)} 小时 ${n.w % 60} 分）`, wake: (n.d - 45 + 1440) % 1440};}},
     {cat: '出游', id: 'ferry', ic: '⛴️', n: '坐轮渡', d: '过鹭江去鼓浪屿（钢琴码头）', where: '轮渡码头', resolve: () => {const F = ctx._ferry; if (!F || !F.FST) return SPOT(/轮渡码头/)(); const [x, z] = F.FST[0].c; return {x, z, yaw: 0};}, state: () => ({open: true, txt: '05:45 首班 · 00:30 末班'})},
     {cat: '出游', id: 'cable', ic: '🚡', n: '坐索道', d: '钟鼓索道，坐缆车看海', where: '钟鼓索道下站', resolve: SPOT(/钟鼓索道/), state: () => ({open: true, txt: '随时能坐'})},
@@ -75,6 +78,7 @@ export function makePlay(ctx) {
     if (ctx.sport && ctx.sport.busy && ctx.sport.busy()) return '正在运动，先结束（Esc）';
     const CR = ctx.cruiseRide; if (CR && CR.state && (() => {const s = CR.state(); return s.onboard && s.st !== 'dock';})()) return '船正在开，靠港了再下船';
     if (document.body.classList.contains('xscene')) return '先把手上的小游戏玩完（Esc）';
+    try {if ((ctx.penthouse && ctx.penthouse.state().fx) || (ctx.cruiseTerm && ctx.cruiseTerm.state().fx)) return '正在坐电梯 / 上下船，等一下';} catch (e) {}
     return null;
   }
 
@@ -82,29 +86,62 @@ export function makePlay(ctx) {
   function teleport(t) {
     const sm = ctx.setMode || (window.__v2 && window.__v2.setMode); if (ctx.getMode && ctx.getMode() !== 'walk' && sm) sm('walk');
     const P = ctx.__P; if (!P) return;
+    // 先站起来：坐在帝景苑沙发 / 茶桌、商场座位、邮轮甲板座位上时，那边每帧会把人按回座位，传送不过去
+    for (const o of [ctx.penthouse, ctx.mallMore, ctx.towerA, ctx.cruiseTerm]) {try {const st = o && o.state && o.state(); if (st && (st.st || st.sit) && o.getUp) o.getUp();} catch (e) {}}
+    try {const CR = ctx.cruiseRide; if (CR && CR.R && CR.R.seat && CR.getUp) CR.getUp(); else if (CR && CR.R) CR.R.seat = null;} catch (e) {}
     // 楼里、楼上、地下的点（帝景苑、商场、双子塔、地铁站厅）直接放过去：ctx.teleport 落在楼里会往外找空地，就被挪到楼外了
     if (t.y != null) {P.x = t.x; P.z = t.z; P.y = t.y; let n = 0; const keep = () => {if (++n > 10) return; if (Math.hypot(P.x - t.x, P.z - t.z) < .5) P.y = t.y; requestAnimationFrame(keep);}; requestAnimationFrame(keep);}
     else {if (ctx.teleport) ctx.teleport(t.x, t.z, t.yaw); P.y = ctx.ground(P.x, P.z);}
     P.yaw = t.yaw || 0; P.pitch = 0;
   }
 
-  // 邮轮：值机 → 安检 → 登船口，地上光柱（任务指路 navTo）一路指过去
-  let cruiseGuide = null;
-  function guideCruise() {
-    const T = ctx.cruiseTerm, Q = ctx.quests; if (!T || !Q || !Q.navTo) return;
-    const pt = re => {const o = T.IA.find(q => {try {return re.test(q.label()[0]) || re.test(q.label()[1] || '');} catch (e) {return false;}}); return o ? T.toW(o.s, o.t) : null;};
-    const ck = pt(/船票|值机/), sc = pt(/安检/), gate = pt(/^登船$/) || pt(/登船/);
-    let step = -1; clearInterval(cruiseGuide);
-    cruiseGuide = setInterval(() => {const s = T.state ? T.state() : {}, CR = ctx.cruiseRide, on = CR && CR.state && CR.state().onboard;
-      const k = on ? 3 : s.cleared ? 2 : s.pass || (CR && CR.R && CR.R.tk) ? 1 : 0;
-      if (k === step) return; step = k;
-      if (k === 0 && ck) Q.navTo({x: ck[0], z: ck[1], n: '邮轮 · 值机柜台', d: '按 F 买船票、拿登船牌', r: 4});
-      else if (k === 1 && sc) {Q.navTo({x: sc[0], z: sc[1], n: '邮轮 · 安检', d: '跟着光柱走，按 F 过安检', r: 4}); toast('下一步：安检', '跟着地上的光柱走，到 X 光机前按 F');}
-      else if (k === 2 && gate) {Q.navTo({x: gate[0], z: gate[1], n: '邮轮 · 登船口 GATE 1', d: '南头登船口，按 F 上船', r: 4}); toast('下一步：登船口 GATE 1', '往南头走，到玻璃门前按 F 上船');}
-      else if (k === 3) {Q.navTo(null); clearInterval(cruiseGuide); cruiseGuide = null; toast('上船啦', '甲板上有沙狐球、观景台、望远镜');}}, 500);
-  }
+  // ===== 邮轮候船厅带路（总策划 12-04 急，用户：「登船口1在哪，根本找不到」）=====
+  // 进候船厅弹一次「先去中间的值机柜台办登船牌」；值机以后：地上光柱（navTo）+ 一串地面箭头 + 顶部「下一步：安检（还有 XX 米）」，
+  //   过了安检再指到最近的登船口（GATE 1、2 号、3 号，ctx.cruiseHall.board）；上了船都收掉
+  const cruiseStep = () => {const T = ctx.cruiseTerm, CR = ctx.cruiseRide, s = T && T.state ? T.state() : {}; if (CR && CR.state && CR.state().onboard) return 3; if (s.cleared) return 2; return s.pass ? 1 : 0;};   // 只认 cruise.js 自己的登船牌：重新加载后船票还在、登船牌没了，要回值机柜台再按一次（不再收钱）
+  function nearestGate(from) {const T = ctx.cruiseTerm, H = ctx.cruiseHall; let L = H && H.board && H.board.length ? H.board : null;
+    if (!L && T) {const g1 = T.IA.find(o => {try {return o.label()[0] === '登船';} catch (e) {return false;}}); if (g1) {const [x, z] = T.toW(g1.s, g1.t); L = [{n: '登船口 GATE 1', s: g1.s, t: g1.t, x, z}];}}
+    if (!L) return null; const P = from || ctx.__P; let b = null, bd = 1e9; for (const o of L) {const d = P ? Math.hypot(o.x - P.x, o.z - P.z) : 0; if (d < bd) {bd = d; b = o;}} return b;}
+  const hintEl = document.createElement('div'); hintEl.className = 'panel';
+  hintEl.style.cssText = 'position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:29;padding:8px 18px;border-radius:16px;background:rgba(255,250,240,.95);font:bold 16px "Microsoft YaHei",sans-serif;color:#c8553d;box-shadow:0 6px 18px rgba(0,0,0,.18);display:none;white-space:nowrap';
+  document.body.appendChild(hintEl);
+  // 地面箭头：一串黄色箭头从脚下指向下一个目标，每 2.2 米一个
+  const ARW = new ctx.THREE.Group(); ARW.name = 'cruise_arrows'; ARW.userData.noFarCull = true; ctx.scene.add(ARW);   // noFarCull：组在原点、箭头跟着人挪，perf.js 的远处小物件剔除会按旧包围盒把它藏掉
+  {const sh = new ctx.THREE.Shape(); sh.moveTo(0, .55); sh.lineTo(.42, .05); sh.lineTo(.16, .05); sh.lineTo(.16, -.45); sh.lineTo(-.16, -.45); sh.lineTo(-.16, .05); sh.lineTo(-.42, .05); sh.lineTo(0, .55);
+    const geo = new ctx.THREE.ShapeGeometry(sh).rotateX(PI / 2), mat = new ctx.THREE.MeshBasicMaterial({color: '#ffcf3a', transparent: true, opacity: .9, depthWrite: false, side: ctx.THREE.DoubleSide});   // 箭头尖朝 +z，再按 yaw 转向目标 mat.userData.toy = true;
+    for (let k = 0; k < 14; k++) {const m = new ctx.THREE.Mesh(geo, mat); m.renderOrder = 4; m.visible = false; ARW.add(m);}}
+  let hallIn = false, navKey = '', at0 = 0;
+  const lab = (o, re) => {try {return re.test(o.label()[0]);} catch (e) {return false;}};
+  (ctx.onFrame = ctx.onFrame || []).push(dt => {
+    at0 -= dt || 0; if (at0 > 0) return; at0 = .2;
+    const T = ctx.cruiseTerm, P = ctx.__P, Q = ctx.quests; if (!T || !P || !T.toL) return;
+    if (ARW.parent !== ctx.scene) ctx.scene.add(ARW);
+    const [s, t] = T.toL(P.x, P.z), r = T.tR ? T.tR(s) : null;
+    const inside = ctx.getMode && ctx.getMode() === 'walk' && Math.abs(P.y - T.g) < 3 && s > T.s0 - 2 && s < T.s1 + 2 && r && t > r[0] - 1 && t < r[1] + 1;
+    const off = () => {hintEl.style.display = 'none'; for (const m of ARW.children) m.visible = false; if (navKey && Q && Q.navTo) Q.navTo(null); navKey = '';};
+    if (!inside) {if (hallIn) off(); hallIn = false; return;}
+    const step = cruiseStep();
+    if (!hallIn) {hallIn = true; if (step === 0) toast('先去中间的值机柜台办登船牌', '值机 → 安检 → 登船口 · 不知道怎么走就问问询台');}
+    if (step === 0 || step === 3) {off(); return;}
+    let tx, tz, name;
+    if (step === 1) {let b = null, bd = 1e9; for (const o of T.IA) if (lab(o, /安检/)) {const [x, z] = T.toW(o.s, o.t), d = Math.hypot(x - P.x, z - P.z); if (d < bd) {bd = d; b = [x, z];}} if (!b) {off(); return;} [tx, tz] = b; name = '安检';}
+    else {const g = nearestGate(); if (!g) {off(); return;} tx = g.x; tz = g.z; name = g.n;}
+    const d = Math.hypot(tx - P.x, tz - P.z);
+    hintEl.textContent = d < 3 ? (step === 1 ? '按 F 过安检' : `按 F 登船 · ${name}`) : `下一步：${step === 1 ? '安检' : '登船口 · ' + name}（还有 ${Math.round(d)} 米）`; hintEl.style.display = 'block';
+    const key = step + name; if (key !== navKey && Q && Q.navTo) {navKey = key; Q.navTo({x: tx, z: tz, n: '邮轮 · ' + name, d: step === 1 ? '按 F 过安检' : '按 F 登船', r: 3});}
+    // 箭头沿路线摆：去安检时人还在值机岛前面（t < 20），先横着走到最近的两个值机岛之间的空当，再往里走，免得箭头穿过柜台
+    const pts = [[P.x, P.z]];
+    if (step === 1) {const [, tt] = T.toL(tx, tz), ck = T.IA.find(o => lab(o, /船票|值/)), ct = ck ? ck.t : null;   // 值机岛那一排的 t（本地坐标，可能是负的）
+      if (ct != null && (t - ct) * (tt - ct) < 0) {const gaps = [-47, -30, -9, 12, 29].map(o => T.smid + o), gs = gaps.reduce((a, b) => Math.abs(b - s) < Math.abs(a - s) ? b : a); pts.push(T.toW(gs, t), T.toW(gs, ct + (tt - ct) * .55));}}
+    pts.push([tx, tz]);
+    const segs = []; let tot = 0; for (let i = 1; i < pts.length; i++) {const L = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); segs.push([pts[i - 1], pts[i], tot, L]); tot += L;}
+    const at = dd => {for (const [a, b, s0, L] of segs) if (dd <= s0 + L) {const f = (dd - s0) / (L || 1); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, Math.atan2(b[0] - a[0], b[1] - a[1])];} return null;};
+    const ph = performance.now() / 600 % 1;
+    ARW.children.forEach((m, k) => {const dd = 1.6 + (k + ph) * 2.2, q = dd < tot - 1.2 ? at(dd) : null; if (!q) {m.visible = false; return;} m.visible = true; m.position.set(q[0], T.g + .08, q[1]); m.rotation.y = q[2];});
+  });
+  function guideCruise() {at0 = 0; hallIn = false;}   // 「去玩」传送过来：下一帧重新判断，进厅提示再弹一次
   function arrive(a) {
-    if (a.cruise) {guideCruise(); toast(`到了 · ${a.n}`, a.id === 'shuffle' ? '先在值机柜台买船票，上船后沙狐球在甲板上' : '值机柜台按 F 买船票 → 跟着光柱过安检 → 南头登船口');}
+    if (a.cruise) {guideCruise(); if (a.id === 'shuffle') toast('沙狐球在邮轮甲板上', '先在值机柜台买船票，上船后去甲板');}   // 坐邮轮：进候船厅的提示和顶部「下一步」会接着说
     else if (a.job) toast(`到了 · ${val(a.n)}`, '站进地上的黄圈按 F 打卡上班');
     else toast(`到了 · ${a.n}`, '按 F 开始');
   }
@@ -115,7 +152,6 @@ export function makePlay(ctx) {
     if (st.needHome && !opts.bought) {ask(`花 ¥6000 买下帝景苑？`, `${a.n}在帝景苑大平层里，买下就是你的家，钢琴、KTV、博饼都能玩`, [['买下帝景苑', () => {const r = ctx.homes && ctx.homes.buy('dijing'); if (r && r.ok) go(id, {bought: true}); else toast('没买成', (r && r.msg) || '钱不够');}], ['先不买', null]]); return;}
     if (!st.open && st.wake != null && !opts.now) {ask(`${a.n} · ${st.txt}`, '现在去还没开门，要不要等一等？', [[`等到开门（快进到 ${hm(st.wake)}）`, () => {const G0 = G(); if (G0 && G0.advance) G0.advance(until(st.wake)); go(id, {now: true});}], ['先过去看看', () => go(id, {now: true})]]); return;}
     const t = a.resolve && a.resolve(); if (!t) {toast(`${a.n}还找不到`, '那边还在搭，过一会儿再来'); return;}
-    if (cruiseGuide && !a.cruise) {clearInterval(cruiseGuide); cruiseGuide = null; if (ctx.quests && ctx.quests.navTo) ctx.quests.navTo(null);}   // 换去别处：邮轮的带路光柱收掉
     close(); teleport(t); setTimeout(() => arrive(a), 400);
   }
 

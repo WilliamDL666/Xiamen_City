@@ -7,7 +7,7 @@
 //   北头做「通关区」（中国海关门架 → 黄色隔离带排队 → 一排边检查验台 + 快捷通道闸机），南头做「候船登船区」（成排深色连排椅 → 黄色隔离带 → 2 号 / 3 号登船口 + LED 检票屏），
 //   整个吊顶加黑色线性灯带网格；坐着、排队的 Q 版旅客。只往 cruise.js 的 BLc 里加挡人的盒子，不改 cruise.js。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=610';
+import {makeFolk} from './toyfolk.js?v=611';
 
 export async function makeCruiseHall(ctx) {
   for (let n = 0; n < 240 && !ctx.cruiseTerm; n++) await new Promise(r => setTimeout(r, 500));
@@ -133,10 +133,17 @@ export async function makeCruiseHall(ctx) {
   booths.forEach(([s, t], k) => {if (k % 2 === 0) {const [x, z] = toW(s - 1.4, t); stand.push({x, y: g, z, ry: face(1, 0), v: 80 + k});}});
   xray.forEach(([s, t], k) => {let [x, z] = toW(s + 1.05, t + 2.1); stand.push({x, y: g, z, ry: face(0, -1), v: 140 + k}); [x, z] = toW(s - 5.3, t); stand.push({x, y: g, z, ry: face(1, 0), v: 150 + k}); [x, z] = toW(s - 6.4, t); stand.push({x, y: g, z, ry: face(1, 0), v: 160 + k});});
   if (stand.length) FK.crowd(scene, stand, 'stand');
+  // 玩法设计 12-04（总策划急：用户站在「登船口」牌子下找不到能上船的口）：2 号、3 号登船口也能按 F 登船，
+  //   和 cruise.js 南头尽头的 GATE 1 同一套（没值机提示先值机、没安检提示先安检），三个口谁近用谁；站位在检票台北边、闸机通道口前
+  const board = [];
+  {const g1 = T.IA.find(o => {try {return o.label()[0] === '登船';} catch (e) {return false;}});
+    if (g1) {const [x1, z1] = toW(g1.s, g1.t); board.push({n: '登船口 GATE 1', s: g1.s, t: g1.t, x: x1, z: z1});
+      for (const [gt, name] of [[gateT0, '2 号登船口'], [gateT1, '3 号登船口']]) {const s = LED_S - 3.2, t = gt + 1, [x, z] = toW(s, t); board.push({n: name, s, t, x, z});
+        T.IA.push({s, t, r: 2.6, label: () => ['登船 · ' + name, g1.label()[1]], act: () => g1.act()});}}}
   const cops = booths.map(([s, t], k) => {const [x, z] = toW(s + 1.15, t); return {x, y: g, z, ry: face(-1, 0), v: 120 + k};});
   if (cops.length) FK.crowd(scene, cops, 'sit');
 
   const out = {xray: xray.length, booths: booths.length, gates: gates.length, seats: SEATS.length, seated: sit.length, standing: stand.length, shops: shops.length, lights: LIT.length,
-    zones: {customs: [NA, NB], boarding: [SA, SB]}, led: {s: LED_S, t: ledT}};
+    zones: {customs: [NA, NB], boarding: [SA, SB]}, led: {s: LED_S, t: ledT}, board};   // board：三个能登船的口（世界坐标），「去玩」和候船厅带路用
   ctx.cruiseHall = out; console.log('候船厅补满', out); return out;
 }
