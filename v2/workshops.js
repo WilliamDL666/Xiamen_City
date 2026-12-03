@@ -13,11 +13,13 @@ export function makeWorkShops(ctx) {
   const out = ctx.workShops = ctx.workShops || {};
   out.yuehua = yuehua(ctx, THREE, scene, ground);
   out.milktea = milktea(ctx, THREE, scene, ground);
+  out.courier = courier(ctx, THREE, scene, ground);
   // 员工位交给打工框架（jobs.js 晚一点才起来，等它）
   (async () => {for (let n = 0; n < 240 && !(ctx.work && ctx.work.setStation); n++) await new Promise(r => setTimeout(r, 500));
     if (!ctx.work || !ctx.work.setStation) return;
     const Y = out.yuehua; for (const id of ['cook', 'waiter']) try {ctx.work.setStation(id, Y.stations[id]);} catch (e) {}
-    try {ctx.work.setStation('milktea', out.milktea.stations.milktea);} catch (e) {}})();
+    try {ctx.work.setStation('milktea', out.milktea.stations.milktea);} catch (e) {}
+    try {ctx.work.setStation('courier', out.courier.stations.courier);} catch (e) {}})();
   return out;
 }
 
@@ -277,4 +279,113 @@ function milktea(ctx, THREE, scene, ground) {
   const queue = [pt(-1.55, F - .85, 0, 1)]; for (let k = 1; k < 6; k++) queue.push(pt(-1.55 + k * .85, F - 1.9, -1, 0));   // 第一个站柜台前，后面顺着廊下往东排
   return {name: '鹭岛茶语', addr: '中山路（骑楼下）', stations: {milktea: st}, cam: {pos: {x: +cpx.toFixed(2), y: +(y0 + 1.75).toFixed(2), z: +cpz.toFixed(2)}, look: {x: +clx.toFixed(2), y: +(y0 + 1.25).toFixed(2), z: +clz.toFixed(2)}},
     queue, counter: pt(-1.55, F - .4, 0, 1, CH), door: pt(U1 - .37, F - .5, 0, 1), y: y0, group: G};
+}
+
+// ---------- 第三家：鹭岛快递驿站（通用店名；总策划：镇海路或文灶的老小区附近）----------
+// 位置：镇海路东头（中山公园南边那段）北侧，人行道外一块 8 米宽的空地；周围 80 米内是一片 4~9 层的老楼。
+// 驿站：单层小铺面 6 × 5.4 米，蓝底灯箱「鹭岛快递驿站」，一半玻璃门脸、一半卷帘门开着；里面一排货架堆满纸箱、柜台（电脑、扫码枪、秤）；
+//   门口一排智能快递柜；人行道上停一辆电动三轮（送件车，装饰），路边是货车停靠点。
+// 楼门：附近 9 栋老楼，各在朝空地 / 路的那面墙正中做一个楼门（雨棚、深绿铁门、白底楼号牌），门边挂一台小快递柜——送快递的放件点。
+//   楼里面不做（门是装饰，人走到门口按 F 放件）。
+// 接口：ctx.workShops.courier = {stations: {courier}, sort（驿站门口装车的点）, park: {tricycle, van}, lockers（驿站门口快递柜）, doors: [{id, name, x, z, y, yaw, locker: {x, z, y}}]}
+function courier(ctx, THREE, scene, ground) {
+  const O = [-589.46, -1580.69], D = [-.6625, .749], N = [-.749, -.6625];   // 原点：镇海路（北幅）路中心；u 顺着车流方向，v 往北离开路面（人行道外沿 v = 8.25）
+  const W = (u, v) => [O[0] + D[0] * u + N[0] * v, O[1] + D[1] * u + N[1] * v];
+  const yawOf = (fu, fv) => Math.atan2(D[0] * fu + N[0] * fv, D[1] * fu + N[1] * fv);
+  let y0 = -1e9; for (let u = -4; u <= 7; u += 1) for (const v of [8.4, 11, 14]) {const [x, z] = W(u, v); y0 = Math.max(y0, ground(x, z));}
+  y0 += .02;
+  const G = new THREE.Group(); G.position.set(O[0], y0, O[1]); G.rotation.y = Math.atan2(-D[1], D[0]); G.name = 'courier';
+  const parts = [], col = c => new THREE.Color(c);
+  const paint = (g, c) => {const k = col(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) {a[i * 3] = k.r; a[i * 3 + 1] = k.g; a[i * 3 + 2] = k.b;} if (g.attributes.uv) g.deleteAttribute('uv'); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;};
+  const box = (u0, u1, a0, a1, v0, v1, c, arr = parts) => {const g = new THREE.BoxGeometry(u1 - u0, a1 - a0, v1 - v0).toNonIndexed(); g.translate((u0 + u1) / 2, (a0 + a1) / 2, (v0 + v1) / 2); arr.push(paint(g, c));};
+  const cyl = (r0, r1, h, c, u, a, v, seg = 14, rx = 0) => {const g = new THREE.CylinderGeometry(r0, r1, h, seg).toNonIndexed(); if (rx) g.rotateX(rx); g.translate(u, a + (rx ? 0 : h / 2), v); parts.push(paint(g, c));};
+  const cv = (w, h) => {const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')];};
+  const tex = c => {const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;};
+  const HEI = '"Microsoft YaHei","PingFang SC","SimHei",sans-serif';
+  const quad = (mat, w, h, u, a, v, ry = 0, grp = G) => {const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(u, a, v); m.rotation.y = ry; grp.add(m); return m;};
+  const FRONT = Math.PI, BLUE = '#1f5fae';
+  // ===== 驿站小铺面（u -3~3，v 8.6~14，高 3.4）=====
+  const U0 = -3, U1 = 3, V0 = 8.6, V1 = 14, H = 3.4;
+  box(U0, U0 + .2, 0, H, V0, V1, '#e6e4df'); box(U1 - .2, U1, 0, H, V0, V1, '#e6e4df'); box(U0, U1, 0, H, V1 - .2, V1, '#e6e4df');
+  box(U0 - .1, U1 + .1, H, H + .15, V0 - .1, V1 + .1, '#9aa0a6'); box(U0, U1, -.03, .02, V0, V1, '#c8c4bb');
+  box(U0, -.2, 2.55, H, V0, V0 + .2, '#e6e4df'); box(-.2, U1, 2.55, H, V0, V0 + .2, '#e6e4df');
+  // 左半：玻璃门脸（铝框）；右半：卷帘门卷上去（门洞上沿一个卷帘盒）
+  {const gm = new THREE.MeshStandardMaterial({color: '#cfe6ef', transparent: true, opacity: .28, roughness: .05, depthWrite: false}); gm.userData.noToy = true; quad(gm, 2.6, 2.5, -1.6, 1.27, V0 + .1, FRONT);
+    for (const u of [U0 + .2, -1.6, -.25]) box(u - .04, u + .04, 0, 2.55, V0 + .05, V0 + .15, '#8d949a'); box(U0 + .2, -.2, 1.0, 1.06, V0 + .05, V0 + .15, '#8d949a');
+    box(-.2, U1 - .2, 2.35, 2.55, V0 - .05, V0 + .25, '#b7bcc1');}
+  // 门头灯箱：蓝底白字「鹭岛快递驿站」+ 橙色小字
+  {const [c, g] = cv(1024, 160); g.fillStyle = BLUE; g.fillRect(0, 0, 1024, 160); g.fillStyle = '#f39a2a'; g.fillRect(0, 140, 1024, 20);
+    g.fillStyle = '#fff'; g.font = `bold 88px ${HEI}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('鹭岛快递驿站', 440, 74);
+    g.fillStyle = '#ffd59a'; g.font = `bold 28px ${HEI}`; g.fillText('代收 · 寄件', 880, 52); g.fillText('凭取件码取件', 880, 96);
+    const m = new THREE.MeshStandardMaterial({map: tex(c), emissive: '#ffffff', emissiveMap: tex(c), emissiveIntensity: .3, roughness: .5}); m.userData.noToy = true;
+    box(U0 - .1, U1 + .1, 2.6, 3.35, V0 - .25, V0 - .02, '#d9dde0'); quad(m, U1 - U0 + .2, .72, 0, 2.975, V0 - .255, FRONT);}
+  // 里面：两排货架堆满纸箱（靠左墙、后墙）、柜台
+  const BOXC = ['#b88a55', '#c99a62', '#a9784a', '#d4ad78', '#9c7046'];
+  const rack = (u0, u1, v0, v1) => {for (const a of [.05, .7, 1.35, 1.95]) box(u0, u1, a, a + .04, v0, v1, '#7d858c'); for (const u of [u0, u1 - .05]) for (const v of [v0, v1 - .05]) box(u, u + .05, 0, 2.3, v, v + .05, '#6b7379');
+    let k = 0; for (const a of [.09, .74, 1.39, 1.99]) for (let u = u0 + .05; u < u1 - .3; u += .42) {const w = .3 + (k % 3) * .04, h = .22 + (k % 4) * .07; box(u, u + w, a, a + h, v0 + .05, v1 - .08, BOXC[k++ % 5]);}};
+  rack(U0 + .25, U0 + .85, V0 + 1.2, V1 - .3);   // 左墙一排（顺进深）
+  rack(U0 + 1.1, U1 - .3, V1 - .85, V1 - .25);   // 后墙一排
+  box(.4, 2.6, 0, 1.0, V0 + 2.0, V0 + 2.6, '#f0f0ec'); box(.35, 2.65, 1.0, 1.04, V0 + 1.95, V0 + 2.65, '#c8b28a');   // 柜台
+  box(1.6, 2.1, 1.04, 1.38, V0 + 2.3, V0 + 2.34, '#1d2024'); box(1.8, 1.9, 1.04, 1.18, V0 + 2.36, V0 + 2.4, '#2c2f33');   // 电脑
+  box(.6, 1.05, 1.04, 1.1, V0 + 2.1, V0 + 2.5, '#d8dde0'); box(1.15, 1.3, 1.04, 1.2, V0 + 2.15, V0 + 2.3, '#ffcf3a');   // 秤、扫码枪
+  for (let i = 0; i < 6; i++) box(.5 + i * .33, .78 + i * .33, 0, .25 + (i % 3) * .1, V0 + .8, V0 + 1.15, BOXC[i % 5]);   // 门口地上一摞待分拣的件
+  // ===== 门口一排智能快递柜（u 3.4~7.6，靠人行道外沿，柜门朝街）=====
+  const LU0 = 3.4, LU1 = 7.6, LV = 8.75;
+  box(LU0, LU1, 0, 1.95, LV, LV + .55, '#c9ced3'); box(LU0, LU1, 1.95, 2.15, LV - .02, LV + .57, BLUE);
+  {const [c, g] = cv(512, 256); g.fillStyle = '#d3d8dc'; g.fillRect(0, 0, 512, 256); g.strokeStyle = '#9aa1a8'; g.lineWidth = 3;
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) if (!(i === 3 && j < 3)) g.strokeRect(6 + i * 63, 6 + j * 61, 57, 55);
+    g.fillStyle = '#1d2a3a'; g.fillRect(196, 14, 52, 70); g.fillStyle = '#5ab0e8'; g.fillRect(200, 18, 44, 40); g.fillStyle = '#f39a2a'; g.fillRect(200, 66, 44, 10);
+    const m = new THREE.MeshStandardMaterial({map: tex(c), roughness: .45, metalness: .2}); m.userData.noToy = true; quad(m, LU1 - LU0, 1.9, (LU0 + LU1) / 2, 1.0, LV - .005, FRONT);
+    const [c2, g2] = cv(512, 48); g2.fillStyle = BLUE; g2.fillRect(0, 0, 512, 48); g2.fillStyle = '#fff'; g2.font = `bold 32px ${HEI}`; g2.textAlign = 'center'; g2.fillText('智能快递柜 · 24 小时取件', 256, 35);
+    const m2 = new THREE.MeshStandardMaterial({map: tex(c2), roughness: .5}); m2.userData.noToy = true; quad(m2, LU1 - LU0, .19, (LU0 + LU1) / 2, 2.05, LV - .03, FRONT);}
+  // ===== 电动三轮（送件车，装饰）：停在驿站左边空地 =====
+  {const u = -4.6, v = 10.6; box(u - .45, u + .45, .55, 1.65, v - .2, v + 1.3, '#2f6fb8'); box(u - .47, u + .47, 1.65, 1.7, v - .22, v + 1.32, '#245a96');   // 货厢
+    box(u - .3, u + .3, .45, .6, v - 1.1, v - .2, '#3b3f44'); box(u - .2, u + .2, .6, 1.05, v - 1.05, v - .8, '#2a2d31'); box(u - .35, u + .35, 1.15, 1.2, v - 1.2, v - 1.1, '#2a2d31');   // 车身、座、把手
+    for (const [a, b] of [[0, -1.2], [-.5, .9], [.5, .9]]) cyl(.24, .24, .1, '#1e2023', u + a, .24, v + b, 14, Math.PI / 2);}
+  {const g = mergeGeometries(parts); g.computeVertexNormals(); const m = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .6}); m.userData.noToy = true; const me = new THREE.Mesh(g, m); me.castShadow = true; me.receiveShadow = true; G.add(me);}
+  const LT = new THREE.PointLight('#f4f8ff', 4, 8, 1.6); LT.position.set(0, 3.0, (V0 + V1) / 2); G.add(LT);
+  scene.add(G);
+  // 碰撞
+  const poly = (u0, u1, v0, v1) => [W(u0, v0), W(u1, v0), W(u1, v1), W(u0, v1)];
+  const coll = (u0, u1, v0, v1, y1 = y0 + 3.6) => {const p = poly(u0, u1, v0, v1), xs = p.map(q => q[0]), zs = p.map(q => q[1]); const o = {p, bb: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], y0: y0 - 1, y1}; if (ctx.addColl) ctx.addColl(o); else (ctx.colliders = ctx.colliders || []).push(o);};
+  coll(U0, U0 + .2, V0, V1); coll(U1 - .2, U1, V0, V1); coll(U0, U1, V1 - .2, V1); coll(U0, -.2, V0, V0 + .2);   // 墙、玻璃门脸（右半卷帘门洞能进）
+  coll(U0 + .25, U0 + .85, V0 + 1.2, V1 - .3); coll(U0 + 1.1, U1 - .3, V1 - .85, V1 - .25); coll(.35, 2.65, V0 + 1.95, V0 + 2.65, y0 + 1.1);
+  coll(LU0, LU1, LV, LV + .55); coll(-5.1, -4.1, 9.4, 12, y0 + 1.8);
+  // ===== 老楼楼门（9 栋）：门洞、雨棚、铁门、楼号牌，门边一台小快递柜 =====
+  // [门中点 x, z, 外法线 x, z]（墙面中点；Python 按楼轮廓、朝空地 / 路的那面墙挑的）
+  // 墙面位置按游戏里实际的楼（居民楼模型比数据轮廓凸出或缩进 0~1.2 米）射线量过，门贴在真墙上
+  const DOORS = [[-622.66, -1556.13, .623, .783], [-622.79, -1602.43, -.982, -.188], [-563.69, -1546.24, -.147, .989], [-595.65, -1539.4, -.78, -.626], [-543.63, -1573.29, .151, -.989],
+    [-620.3, -1624.95, .109, -.994], [-574.71, -1634.03, .912, .41], [-527.45, -1604.38, -.969, -.246], [-565.85, -1651.98, .689, .725]];
+  const NAMES = DOORS.map((d, i) => (i + 1) + ' 号楼');   // 这片老小区的真名查不到，不编小区名，只写楼号
+  const DP = [], doors = [];
+  const doorM = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .55}); doorM.userData.noToy = true;
+  for (const d of DOORS) {d[0] += d[2] * .1; d[1] += d[3] * .1;}   // 再往外 0.1 米，免得和墙面打架
+  DOORS.forEach(([mx, mz, ox, oz], i) => {
+    const y = ground(mx + ox, mz + oz) + .02, tx = -oz, tz = ox;   // 沿墙方向
+    const L = (a, b, h, c, w, d, hh, dd) => {const g = new THREE.BoxGeometry(w, hh, d).toNonIndexed(); const m4 = new THREE.Matrix4().makeBasis(new THREE.Vector3(tx, 0, tz), new THREE.Vector3(0, 1, 0), new THREE.Vector3(ox, 0, oz)); m4.setPosition(mx + tx * a + ox * b, y + h + hh / 2, mz + tz * a + oz * b); g.applyMatrix4(m4); DP.push(paint(g, c));};
+    L(0, .02, 0, '#2f4a3a', 1.3, .08, 2.15);                 // 深绿铁门
+    L(0, .07, 1.05, '#c9b27a', .05, .02, .05);               // 门把手
+    L(0, .04, 2.15, '#d8d4cc', 1.6, .12, .15);               // 门楣
+    L(-.7, .05, 0, '#d8d4cc', .12, .12, 2.15); L(.7, .05, 0, '#d8d4cc', .12, .12, 2.15);   // 门框
+    L(0, .45, 2.5, '#8f969c', 1.9, .9, .08);                 // 雨棚
+    L(-1.55, .25, .1, '#c9ced3', .9, .45, 1.6); L(-1.55, .25, 1.7, '#1f5fae', .92, .47, .1);   // 门边小快递柜（灰柜身 + 蓝顶）
+    L(-1.55, .48, .25, '#9aa1a8', .8, .01, 1.3);             // 柜门格
+    L(.95, .03, 1.75, '#ffffff', .5, .02, .22);              // 楼号牌（白底）
+    const yaw = Math.atan2(-ox, -oz);
+    doors.push({id: i + 1, name: NAMES[i], x: +(mx + ox * 1.1).toFixed(2), z: +(mz + oz * 1.1).toFixed(2), y: +y.toFixed(2), yaw: +yaw.toFixed(3),
+      locker: {x: +(mx + tx * -1.55 + ox * .75).toFixed(2), z: +(mz + tz * -1.55 + oz * .75).toFixed(2), y: +(y + 1.0).toFixed(2)}});
+    // 快递柜挡人
+    const p = [[-2, 0], [-1.1, 0], [-1.1, .5], [-2, .5]].map(([a, b]) => [mx + tx * a + ox * b, mz + tz * a + oz * b]), xs = p.map(q => q[0]), zs = p.map(q => q[1]);
+    const o = {p, bb: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], y0: y - 1, y1: y + 1.8}; if (ctx.addColl) ctx.addColl(o); else (ctx.colliders = ctx.colliders || []).push(o);
+  });
+  {const g = mergeGeometries(DP); g.computeVertexNormals(); const me = new THREE.Mesh(g, doorM); me.castShadow = true; me.receiveShadow = true; me.name = 'courierDoors'; scene.add(me);}
+  // 楼号牌上的字：每个门一块小平面贴字
+  doors.forEach((d, i) => {const [mx, mz, ox, oz] = DOORS[i], tx = -oz, tz = ox; const [c, g] = cv(256, 112); g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 112); g.strokeStyle = '#2b5aa6'; g.lineWidth = 6; g.strokeRect(4, 4, 248, 104);
+    g.fillStyle = '#2b5aa6'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `bold 56px ${HEI}`; g.fillText(d.name.replace(' ', ''), 128, 58);
+    const m = new THREE.MeshStandardMaterial({map: tex(c), roughness: .5}); m.userData.noToy = true; const pl = new THREE.Mesh(new THREE.PlaneGeometry(.48, .21), m);
+    pl.position.set(mx + tx * .95 + ox * .045, d.y - .02 + 1.86, mz + tz * .95 + oz * .045); pl.rotation.y = Math.atan2(ox, oz); scene.add(pl);});
+  {const [cx, cz] = W(0, 11), C = new THREE.Vector3(cx, y0, cz); let t = 0; (ctx.onFrame = ctx.onFrame || []).push(dt => {t -= dt || 0; if (t > 0) return; t = .5; const P = ctx.camera && ctx.camera.position; if (P) {const d = P.distanceTo(C); G.visible = d < 700; LT.visible = d < 50;}});}
+  const pt = (u, v, fu, fv, h = 0) => {const [x, z] = W(u, v); return {x: +x.toFixed(2), z: +z.toFixed(2), y: +(y0 + h).toFixed(2), yaw: +yawOf(fu, fv).toFixed(3)};};
+  return {name: '鹭岛快递驿站', addr: '镇海路', stations: {courier: pt(1.5, V0 + 3.2, 0, -1)}, sort: pt(1.4, V0 - .9, 0, 1),
+    park: {tricycle: pt(-1.5, 6.4, 1, 0), van: pt(0, 2.0, 1, 0)}, lockers: pt((LU0 + LU1) / 2, LV - .6, 0, 1, 1.0), doors, y: y0, group: G};
 }
