@@ -11,6 +11,7 @@
 // 人：广场舞阿姨 19:00–21:00；踢毽子的早上、傍晚；体育场外圈早晚有人跑步
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {makeFolk} from './toyfolk.js?v=609';
+import {loadProp, placeProp} from './sportprops.js?v=609';
 
 const C0 = [1380.6, -5082.7], U = [.2831, .9591];                // 体育场中心、长轴（朝南略偏东）
 const STAD = [[1275.1, -5052.9], [1270.9, -5079.1], [1273.1, -5107.5], [1283.9, -5138.0], [1311.6, -5170.4], [1339.9, -5187.5], [1371.0, -5193.8], [1394.3, -5191.1], [1414.7, -5182.9], [1449.1, -5166.4], [1470.8, -5146.5], [1484.5, -5119.7], [1484.3, -5080.9], [1476.0, -5050.4], [1458.3, -5016.7], [1439.0, -4990.9], [1415.4, -4976.0], [1391.0, -4970.9], [1366.0, -4972.3], [1337.4, -4978.3], [1309.5, -4991.4], [1290.1, -5007.3], [1279.4, -5023.9], [1275.1, -5052.9]];
@@ -114,6 +115,9 @@ export async function makeSportsCenter(ctx) {
   return out;
 
   async function build() {
+    // 生图建模的运动道具（球门、篮球架、分道线、出发台）：到了就用模型，没到用下面代码拼的几何体
+    const [hg, hh, hr, hb] = await Promise.all(['sport_soccer_goal', 'sport_basket_hoop', 'sport_lane_rope_25m', 'sport_start_block'].map(n => loadProp(ctx, n)));
+    const HAS = {goal: !!hg, hoop: !!hh, rope: !!hr, block: !!hb}, PROPS = {goal: [], hoop: [], rope: [], block: []};
     const scene = ctx.scene, G = [], GI = [], GL = [], GN = [];   // GN：夜里才亮的（灯塔灯盘、外墙顶灯带、广场路灯头）                       // G 室外（不发光），GI 室内（带一点自发光免得黑），GL 灯
     const col = (g, c) => {g = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
       if (!g.attributes.normal) g.computeVertexNormals(); const cc = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([cc.r, cc.g, cc.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;};
@@ -154,7 +158,8 @@ export async function makeSportsCenter(ctx) {
       return texOf(c);};
     // ---- 球门（同上弦场）----
     const NETS = [];
-    const goal = (gx, gz, fx, fz, w, h, dep) => {const rx = -fz, rz = fx, ry = Math.atan2(rx, rz), at = (s, d) => [gx + rx * s - fx * d, gz + rz * s - fz * d];
+    const goal = (gx, gz, fx, fz, w, h, dep) => {if (HAS.goal) {PROPS.goal.push({x: gx, y: y0, z: gz, ry: Math.atan2(fx, fz), sx: w / 7.32, sy: h / 2.44, sz: dep / 2}); return;}
+      const rx = -fz, rz = fx, ry = Math.atan2(rx, rz), at = (s, d) => [gx + rx * s - fx * d, gz + rz * s - fz * d];
       for (const s of [-w / 2, w / 2]) {const [x, z] = at(s, 0); box(.12, h, .12, x, y0 + h / 2, z, ry, '#f7f6f0'); const [xb, zb] = at(s, dep); box(.06, h * .75, .06, xb, y0 + h * .375, zb, ry, '#dcdcd4');}
       {const [x, z] = at(0, 0); box(w + .12, .12, .12, x, y0 + h, z, ry, '#f7f6f0'); const [xb, zb] = at(0, dep); box(w, .06, .06, xb, y0 + h * .75, zb, ry, '#dcdcd4');}
       const c = (s, d, y) => [at(s, d)[0], y0 + y, at(s, d)[1]];
@@ -162,7 +167,8 @@ export async function makeSportsCenter(ctx) {
       for (const s of [-w / 2, w / 2]) NETS.push([c(s, 0, h), c(s, dep, h * .75), c(s, dep, 0), c(s, 0, 0), dep, h]);};
     const meshTex = (op = .95) => {const [c, q] = cvs(64, 64); q.strokeStyle = `rgba(255,255,255,${op})`; q.lineWidth = 3; for (let i = 0; i <= 64; i += 16) {q.beginPath(); q.moveTo(i, 0); q.lineTo(i, 64); q.stroke(); q.beginPath(); q.moveTo(0, i); q.lineTo(64, i); q.stroke();} const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;};
     // 篮球架（单柱悬臂，篮板朝球场）：底座在 (bx, bz)，篮筐在朝场内 fx, fz 方向
-    const hoop = (rimX, rimZ, fx, fz, base) => {const ry = Math.atan2(fx, fz), bx = rimX - fx * (1.575 + 1.2), bz = rimZ - fz * (1.575 + 1.2);
+    const hoop = (rimX, rimZ, fx, fz, base) => {if (HAS.hoop) {PROPS.hoop.push({x: rimX - fx * .375, y: base, z: rimZ - fz * .375, ry: Math.atan2(fx, fz)}); return;}
+      const ry = Math.atan2(fx, fz), bx = rimX - fx * (1.575 + 1.2), bz = rimZ - fz * (1.575 + 1.2);
       box(.2, 3.3, .2, bx, base + 1.65, bz, ry, '#2d5a8c'); box(.12, .12, 1.4, bx + fx * .6, base + 3.25, bz + fz * .6, ry, '#2d5a8c');
       const px = rimX - fx * .375 - fx * .05, pz = rimZ - fz * .375 - fz * .05;
       const g = new THREE.BoxGeometry(1.8, 1.05, .05); g.rotateY(ry); g.translate(px - fx * .03, base + 3.425, pz - fz * .03); push(g, '#f4f4f2');
@@ -287,9 +293,12 @@ export async function makeSportsCenter(ctx) {
       // 池岸外沿：台子侧面（门口那段是坡道）
       // 泳道线（池底深蓝线）+ 分道浮标（红白蓝相间）
       for (let k = 0; k < 10; k++) {const t = POOL.t0 + 2.5 * (k + .5); fbox(PO, (POOL.s0 + POOL.s1) / 2, t, .25, 46, y0 + .07, .01, '#1d4f7a'); for (const s of [POOL.s0 + 2, POOL.s1 - 2]) fbox(PO, s, t, 1, .25, y0 + .07, .01, '#1d4f7a');}
-      for (let k = 1; k < 10; k++) {const t = POOL.t0 + 2.5 * k; for (let s = POOL.s0 + .3; s < POOL.s1; s += .6) {const d = Math.min(s - POOL.s0, POOL.s1 - s), c = d < 5 ? '#d63b2f' : (Math.floor(s / .6) % 2 ? '#f3f3f0' : '#2f6fb8'); const [x, z] = PO.P(s, t), g = new THREE.SphereGeometry(.1, 5, 3); g.translate(x, y0 + WATER + .02, z); push(g, c);}}
+      const rRy = Math.atan2(-PO.sz, PO.sx);   // 分道线模型沿 +X
+      if (HAS.rope) for (let k = 1; k < 10; k++) {const t = POOL.t0 + 2.5 * k, [x0, z0] = PO.P(POOL.s0, t), [x1, z1] = PO.P(POOL.s1, t); PROPS.rope.push({x: x0, y: y0 + WATER, z: z0, ry: rRy}, {x: x1, y: y0 + WATER, z: z1, ry: rRy + PI});}
+      else for (let k = 1; k < 10; k++) {const t = POOL.t0 + 2.5 * k; for (let s = POOL.s0 + .3; s < POOL.s1; s += .6) {const d = Math.min(s - POOL.s0, POOL.s1 - s), c = d < 5 ? '#d63b2f' : (Math.floor(s / .6) % 2 ? '#f3f3f0' : '#2f6fb8'); const [x, z] = PO.P(s, t), g = new THREE.SphereGeometry(.1, 5, 3); g.translate(x, y0 + WATER + .02, z); push(g, c);}}
       // 出发台（池东头 s1 那边）
-      for (let k = 0; k < 10; k++) {const t = POOL.t0 + 2.5 * (k + .5); fbox(PO, POOL.s1 + .4, t, .55, .7, y0 + DECK, .7, '#f4f4f2'); fbox(PO, POOL.s1 + .4, t, .58, .73, y0 + DECK + .7, .08, k % 2 ? '#2f6fb8' : '#d63b2f');}
+      if (HAS.block) for (let k = 0; k < 10; k++) {const [x, z] = PO.P(POOL.s1, POOL.t0 + 2.5 * (k + .5)); PROPS.block.push({x, y: y0 + DECK, z, ry: Math.atan2(-PO.sx, -PO.sz)});}
+      else for (let k = 0; k < 10; k++) {const t = POOL.t0 + 2.5 * (k + .5); fbox(PO, POOL.s1 + .4, t, .55, .7, y0 + DECK, .7, '#f4f4f2'); fbox(PO, POOL.s1 + .4, t, .58, .73, y0 + DECK + .7, .08, k % 2 ? '#2f6fb8' : '#d63b2f');}
       // 跳台塔（跳水池东头）：3 / 5 / 7.5 / 10 米台，1 米 / 3 米跳板
       {const sT = DIVE.s1 + 3.2; fbox(PO, sT, 0, 7, 4, y0 + DECK, 10.6, '#e8e5de');
         for (const [h, t, len] of [[3, -2.5, 4], [5, 2.5, 5], [7.5, -1.5, 5.5], [10, 1.5, 6]]) {fbox(PO, sT - 2 - len / 2, t, 2.2, len, y0 + DECK + h - .3, .3, '#f1eee8'); fbox(PO, sT - 2 - len + .05, t, 2.2, .1, y0 + DECK + h, 1, '#cfd3d6');}
@@ -344,6 +353,7 @@ export async function makeSportsCenter(ctx) {
         for (let i = 0; i < pos.length; i++) {let g = pos[i].index ? pos[i].toNonIndexed() : pos[i]; for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); pos[i] = g;}
         const lm = new THREE.MeshStandardMaterial({color: '#f6f3ea', emissive: '#fff4d6', emissiveIntensity: 0}); lm.userData.noToy = true; const me = mk(pos, lm, 'tyzx_lamps');
         (ctx.onTod = ctx.onTod || []).push(tt => {lm.emissiveIntensity = 1.6 * (tt.night || 0);});}
+      for (const [k, n] of [['goal', 'sport_soccer_goal'], ['hoop', 'sport_basket_hoop'], ['rope', 'sport_lane_rope_25m'], ['block', 'sport_start_block']]) placeProp(ctx, n, PROPS[k], {shadow: k !== 'rope'});
       {const pos = [], uv = []; for (const [p0, p1, p2, p3, uw, vh] of NETS) {const U_ = uw / .12, V_ = vh / .12; pos.push(...p0, ...p2, ...p1, ...p0, ...p3, ...p2); uv.push(0, V_, U_, 0, U_, V_, 0, V_, 0, 0, U_, 0);}
         for (const [a, b, h] of FENCE) {const L = Math.hypot(b[0] - a[0], b[1] - a[1]), p0 = [a[0], y0, a[1]], p1 = [b[0], y0, b[1]], p2 = [b[0], y0 + h, b[1]], p3 = [a[0], y0 + h, a[1]]; pos.push(...p0, ...p1, ...p2, ...p0, ...p2, ...p3); uv.push(0, 0, L / .4, 0, L / .4, h / .4, 0, 0, L / .4, h / .4, 0, h / .4);}
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();

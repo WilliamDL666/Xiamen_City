@@ -11,6 +11,7 @@
 // 人：看台上零星坐着学生（白天多、半夜没人）；跑道上跑步的人早 6–8 点、晚 18–21 点多，白天少，半夜一两个。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {makeFolk} from './toyfolk.js?v=609';
+import {loadProp, placeProp} from './sportprops.js?v=609';
 
 const C0 = [276.4, 756.7], ANG = 5 * Math.PI / 180, LS = 84.39, RIN = 36.5, LW = 1.22, NL = 6, ROUT = RIN + NL * LW;
 // 看台顶边（挨着北边的路）、底边（挨着跑道 / 小球场 / 沙地），从西头到东南头
@@ -108,6 +109,7 @@ export async function makeXianchang(ctx) {
   return out;
 
   async function build() {
+    const HAS = {goal: !!(await loadProp(ctx, 'sport_soccer_goal'))}, GOALS = [];   // 生图建模的球门模型（到了就用，没到用下面的几何体）
     const scene = ctx.scene, G = [];
     const col = (g, c) => {g = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
       if (!g.attributes.normal) g.computeVertexNormals(); const cc = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([cc.r, cc.g, cc.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;};
@@ -167,6 +169,7 @@ export async function makeXianchang(ctx) {
     const NETS = [];
     const goal = (a, b, dirA, dirB, w, h, dep) => {   // (dirA, dirB)：从球门朝场内的方向（a、b 坐标里）
       const [gx, gz] = P(a, b), fx = ux * dirA + vx * dirB, fz = uz * dirA + vz * dirB, rx = -fz, rz = fx, ry = Math.atan2(rx, rz);
+      if (HAS.goal) {GOALS.push({x: gx, y: y0, z: gz, ry: Math.atan2(fx, fz), sx: w / 7.32, sy: h / 2.44, sz: dep / 2}); return {x: gx, z: gz};}
       const at = (s, d) => [gx + rx * s - fx * d, gz + rz * s - fz * d];
       for (const s of [-w / 2, w / 2]) {const [x, z] = at(s, 0); box(.12, h, .12, x, y0 + h / 2, z, ry, '#f7f6f0'); const [xb, zb] = at(s, dep); box(.06, h * .75, .06, xb, y0 + h * .375, zb, ry, '#dcdcd4');
         const [xm, zm] = at(s, dep / 2); const g = new THREE.BoxGeometry(.06, .06, Math.hypot(dep, h * .25)); g.rotateX(Math.atan2(h * .25, dep)); g.rotateY(Math.atan2(-fx, -fz)); g.translate(xm, y0 + h * .875, zm); push(g, '#dcdcd4');
@@ -181,7 +184,8 @@ export async function makeXianchang(ctx) {
       return {x: gx, z: gz};};
     goal(FA - FL / 2, 0, 1, 0, 7.32, 2.44, 2.2); goal(FA + FL / 2, 0, -1, 0, 7.32, 2.44, 2.2);
     goal(SMALL.a, SMALL.b - SMALL.L / 2, 0, 1, 5, 2, 1.5); goal(SMALL.a, SMALL.b + SMALL.L / 2, 0, -1, 5, 2, 1.5);
-    {const [c, q] = (() => {const c = document.createElement('canvas'); c.width = c.height = 64; return [c, c.getContext('2d')];})();
+    if (GOALS.length) placeProp(ctx, 'sport_soccer_goal', GOALS);
+    if (NETS.length) {const [c, q] = (() => {const c = document.createElement('canvas'); c.width = c.height = 64; return [c, c.getContext('2d')];})();
       q.clearRect(0, 0, 64, 64); q.strokeStyle = 'rgba(255,255,255,.95)'; q.lineWidth = 3; for (let i = 0; i <= 64; i += 16) {q.beginPath(); q.moveTo(i, 0); q.lineTo(i, 64); q.stroke(); q.beginPath(); q.moveTo(0, i); q.lineTo(64, i); q.stroke();}
       const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
       const pos = [], uv = []; for (const [p0, p1, p2, p3, uw, vh] of NETS) {const U = uw / .12, V = vh / .12; pos.push(...p0, ...p2, ...p1, ...p0, ...p3, ...p2); uv.push(0, V, U, 0, U, V, 0, V, 0, 0, U, 0);}
