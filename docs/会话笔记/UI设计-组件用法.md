@@ -82,6 +82,7 @@ ctx.ui.tip({title: '小提示', text: '按 M 打开大地图', keys: ['M'], ms: 
 - `xmUI.popupBusy()`：还有没有弹窗在出或在排；`xmUI.popupSkip()`：跳过当前这张。
 - 有弹窗时 `<body>` 带 `.xpop`：教学卡、小提示（`#xmtut`、`#xtip`）会先淡出让位。
 - 写法参考 game.js 的 `pop()`：先判断有没有 `window.xmUI.popup`，没有就照旧直接显示。
+- **暂停 / 恢复（v=590 起）**：`xmUI.hold(key)` / `xmUI.release(key)` / `xmUI.held()`。打工 C 模式、功夫茶、沙狐球这类面板打开时调 hold，关掉时 release（几处同时 hold，全部 release 才恢复）。暂停时：弹窗排着不出（正在出的那张收起、放回队首），只出带 `pass: true` 的；教学卡、小提示藏起来，按键不算教学进度；body 带 `.xhold`。
 
 ## 7. 影音界面 `mediaui.js`（v=369 起，ui.js 已经引入，直接用 window.xmUI / ctx.ui）
 四个组件只管界面，播放仍走 media.js 的 player。字段和 mediadata.js 的 FILMS / SONGS 一致，可以直接传。

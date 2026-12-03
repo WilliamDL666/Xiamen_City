@@ -587,6 +587,7 @@ body:has(#xmtut) #xtip{top:auto;bottom:190px}
 .xskip{cursor:pointer}
 #gstamp.xskip::after,#qdone.xskip::after,#gday.xskip::after{content:'点一下跳过';position:absolute;left:50%;bottom:-24px;transform:translateX(-50%);font:800 11px/1 var(--ui-font);color:var(--ui-ink);background:color-mix(in srgb,var(--ui-paper) 88%,transparent);border-radius:999px;padding:4px 10px;white-space:nowrap;opacity:.85}
 body.xpop #xmtut,body.xpop #xtip{opacity:0!important;pointer-events:none!important;transition:opacity .25s}
+body.xhold #xmtut,body.xhold #xtip{opacity:0!important;pointer-events:none!important;transition:opacity .25s}   /* xmUI.hold：打工 / 小游戏面板期间先藏起来 */
 
 /* ---------- 影音界面（v=369，mediaui.js）：影城选片、KTV 点歌台、歌词预览、播放控制条。只用 --ui-* 变量，昼夜主题自动跟着变 ---------- */
 .xmedia{position:fixed;z-index:12;color:var(--ui-ink);font-family:var(--ui-font)}

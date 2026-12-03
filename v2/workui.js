@@ -7,7 +7,7 @@
 //   xmUI.workHud({job, rows:[[名, 值], …], left}) → {set({rows, left}), close()}   右侧 HUD 列顶上的小记分牌
 //   xmUI.workResult({job, base, per:{n, amt, unit}, tips, bonus, total, stars, line, lvUp:{lv, rank}, onClose})   下班结算
 // 图：横幅 assets/ui/job/job_<id>.webp，老板头像 assets/ui/npc/job_<id>.webp（tools/v2/ui_art_export.py 导出），没有就用色块占位。
-import {JOB_ART, NPC_ART} from './ui_art.js?v=586';
+import {JOB_ART, NPC_ART} from './ui_art.js?v=590';
 const xmUI = window.xmUI = window.xmUI || {};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const C = () => window.__v2 && window.__v2.ctx;
@@ -85,7 +85,7 @@ xmUI.workIn = function ({job, line} = {}) {
   if (!inEl) {inEl = document.createElement('div'); inEl.id = 'xwin'; document.body.appendChild(inEl);}
   const show = () => {inEl.innerHTML = `<div class="k">打卡上班</div>${bossAv(o, 'big')}<div class="tx"><small>${esc((o.boss && o.boss.n) || o.shop || '')}</small><p>${esc(line || '来啦！今天也拜托了。')}</p></div><div class="sub" style="--c:${L.c2}">${L.ic} ${esc(o.title || '')} · ${esc(o.shop || '')}</div>`; inEl.classList.add('on');};
   const hide = () => inEl.classList.remove('on');
-  if (xmUI.popup) xmUI.popup({el: inEl, show, hide, ms: 3200, key: 'workIn'}); else {show(); setTimeout(hide, 3200);}
+  if (xmUI.popup) xmUI.popup({el: inEl, show, hide, ms: 3200, key: 'workIn', pass: true}); else {show(); setTimeout(hide, 3200);}
 };
 
 // ================= 上班记分牌（右侧 HUD 列最上面） =================

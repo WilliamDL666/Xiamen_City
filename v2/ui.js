@@ -1,7 +1,7 @@
-import {ENTRANCES} from './entrances.js?v=586';
-import './mediaui.js?v=586';   // 影城选片 / KTV 点歌 / 歌词 / 播放控制条（xmUI.mediaPicker、karaoke、lyrics、playbar）
-import './metroui.js?v=586';   // 地铁界面（线路图、到站屏、闸机选站、报站条、跨海横幅、手机地铁 App：xmUI.metro）
-import './phone_ui.js?v=586';   // 手机界面（机身外壳、新主屏、任务 App、设置、追踪卡下一步 / 折叠）
+import {ENTRANCES} from './entrances.js?v=590';
+import './mediaui.js?v=590';   // 影城选片 / KTV 点歌 / 歌词 / 播放控制条（xmUI.mediaPicker、karaoke、lyrics、playbar）
+import './metroui.js?v=590';   // 地铁界面（线路图、到站屏、闸机选站、报站条、跨海横幅、手机地铁 App：xmUI.metro）
+import './phone_ui.js?v=590';   // 手机界面（机身外壳、新主屏、任务 App、设置、追踪卡下一步 / 折叠）
 // 界面公共层（UI设计会话）：样式在 ui.css。
 // 1) 右侧一列 HUD（小地图、钱包时间、体力、任务卡、接单卡）放进 #hudR，自动往下排，窗口矮了也不叠。
 // 2) 各模块的 <style> 是运行时才插进 <head> 的，会排在 ui.css 后面把它盖掉，所以模块加载完后把 ui.css 挪到最后。
@@ -118,7 +118,7 @@ ${s.keys && s.keys.length ? `<div class="ks">${s.keys.map(k => `<kbd data-k="${e
     const nx = el.querySelector('.nx'); if (nx) nx.onclick = () => ctl.next();
     el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
   }
-  const onKey = e => {
+  const onKey = e => {if (xmUI.held && xmUI.held()) return;   // 暂停中（打工 / 小游戏面板）按的键不算教学进度
     if (closed) return; const s = steps[i]; if (!s || !s.keys) return;
     for (const k of s.keys) if (keyHit(k, e.code)) {hit.add(k); const kb = el.querySelector(`kbd[data-k="${CSS.escape(k)}"]`); if (kb) {kb.classList.add('hit'); kb.classList.remove('press'); void kb.offsetWidth; kb.classList.add('press');}}
     if (s.need === 'any' && hit.size) setTimeout(() => ctl.next(), 450);
@@ -169,7 +169,7 @@ xmUI.teach = function (o = {}) {
 ${o.keys && o.keys.length ? `<div class="ks">${o.keys.map(x => `<kbd data-k="${esc(x)}">${esc(x)}</kbd>`).join('')}</div>` : ''}
 <div class="tf"><span class="dots">${Array.from({length: n}, (_, i) => `<i class="${i === k - 1 ? 'on' : i < k - 1 ? 'ok' : ''}"></i>`).join('')}</span><span class="wait">完成上面的操作就会继续</span></div><div class="ok">✓</div>`;
   let closed = false;
-  const onKey = e => {if (closed || !o.keys) return; for (const x of o.keys) if (keyHit(x, e.code)) {const kb = el.querySelector(`kbd[data-k="${CSS.escape(x)}"]`); if (kb) {kb.classList.add('hit'); kb.classList.remove('press'); void kb.offsetWidth; kb.classList.add('press');}}};
+  const onKey = e => {if (closed || !o.keys || (xmUI.held && xmUI.held())) return; for (const x of o.keys) if (keyHit(x, e.code)) {const kb = el.querySelector(`kbd[data-k="${CSS.escape(x)}"]`); if (kb) {kb.classList.add('hit'); kb.classList.remove('press'); void kb.offsetWidth; kb.classList.add('press');}}};
   addEventListener('keydown', onKey, true);
   const ctl = {
     close() {if (closed) return; closed = true; removeEventListener('keydown', onKey, true); el.classList.add('out'); setTimeout(() => el.remove(), 300); if (xmUI._tut === ctl) xmUI._tut = null;},
@@ -269,8 +269,8 @@ xmUI.setWeather = function (w) {const r = document.documentElement; if (w) r.dat
     if (c.el) {c.el.style.pointerEvents = ''; c.el.removeEventListener('pointerdown', c.skip); c.el.classList.remove('xskip');}
     timer = setTimeout(next, 450);};
   const next = () => {
-    timer = 0; if (cur) return; const c = Q.shift();
-    if (!c) {document.body.classList.remove('xpop'); return;}
+    timer = 0; if (cur) return; const qi = H.size ? Q.findIndex(q => q.pass) : 0, c = qi >= 0 ? Q.splice(qi, 1)[0] : null;   // 暂停中只出带 pass 的
+    if (!c) {if (!Q.length) document.body.classList.remove('xpop'); return;}
     cur = c; document.body.classList.add('xpop');
     try {c.show && c.show();} catch (e) {console.error('弹窗显示', e); cur = null; return next();}
     if (c.el) {c.skip = e => {e.stopPropagation(); done();}; c.el.style.pointerEvents = 'auto'; c.el.classList.add('xskip'); c.el.addEventListener('pointerdown', c.skip);}
@@ -281,6 +281,15 @@ xmUI.setWeather = function (w) {const r = document.documentElement; if (w) r.dat
     Q.push(o); document.body.classList.add('xpop'); if (!cur && !timer) next();   // 正在等上一张淡出时，淡出完会自己接着出
   };
   xmUI.popupBusy = () => !!cur || Q.length > 0;
+  // 暂停 / 恢复（12-03，总策划：打工、功夫茶、沙狐球这类 C 模式面板上，别让教学卡、新的一天、盖章压在上面）
+  //   xmUI.hold(key)：开始暂停（key 随便起，比如 'job'；几处同时暂停，全部 release 才恢复）。正在出的弹窗先收起，放回队首，恢复后重出
+  //   xmUI.release(key)：恢复，排着的弹窗接着出；xmUI.held()：现在是不是暂停中
+  //   暂停期间：弹窗只出带 pass: true 的（打卡上班提示 workIn 就带）；教学卡、小提示藏起来，按键也不算教学进度。body 带 .xhold
+  const H = new Set();
+  xmUI.hold = (key = 'x') => {const was = H.size; H.add(key); document.body.classList.add('xhold');
+    if (!was && cur && !cur.pass) {const c = cur; clearTimeout(timer); cur = null; try {c.hide && c.hide();} catch (e) {} if (c.el) {c.el.style.pointerEvents = ''; c.el.removeEventListener('pointerdown', c.skip); c.el.classList.remove('xskip');} Q.unshift(c); timer = 0;}};
+  xmUI.release = (key = 'x') => {H.delete(key); if (H.size) return; document.body.classList.remove('xhold'); if (!cur && !timer) timer = setTimeout(next, 450);};
+  xmUI.held = () => H.size > 0;
   xmUI.popupSkip = () => done();
 }
 

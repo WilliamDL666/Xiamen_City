@@ -73,7 +73,7 @@ def main():
     # 原图在 raw/ui_1203/<类别>/，照原名导出（只换扩展名）
     def raw(sub, ext=('.png', '.jpg')):
         d = os.path.join(SRC, sub)
-        return sorted((os.path.splitext(f)[0], os.path.join(d, f)) for f in os.listdir(d) if f.lower().endswith(ext)) if os.path.isdir(d) else []
+        return sorted((os.path.splitext(f)[0], os.path.join(d, f)) for f in os.listdir(d) if f.lower().endswith(ext) and '旧版' not in f)   # 「xx_旧版带按钮.png」这类备份不导出 if os.path.isdir(d) else []
     def has_alpha(im): return im.mode == 'RGBA' and im.getchannel('A').getextrema()[0] < 250
     def jpg(im, dst, cap=150, qs=(82, 78, 74, 70, 65)):   # 逐档降画质，压到 cap KB 以内
         os.makedirs(os.path.dirname(dst), exist_ok=True)
@@ -97,7 +97,7 @@ def main():
         webp(rgb_or_rgba(p).resize((720, 1560) if k.startswith('wall') else (960, 360), Image.LANCZOS), os.path.join(OUT, 'phone', k + '.webp'), q=78); extra['phone'].append(k)
     # 用户给的 wall_night.png 里画进了 logo 和「开始游戏 / 继续 / 设置」按钮，当不了壁纸：先从夜间开始界面竖着裁一块（双子塔、轮渡、海）
     # 画师重出无按钮版后，把下面这个开关改成 False 就照原图导出
-    WALL_NIGHT_FROM_TITLE = True
+    WALL_NIGHT_FROM_TITLE = False   # 12-03 晚：外包任务书 17 重出了无按钮的 wall_night.png，照原图导出
     tn = os.path.join(SRC, 'img', 'bg_title_night.jpg')
     if WALL_NIGHT_FROM_TITLE and os.path.exists(tn):
         im = Image.open(tn).convert('RGB'); W0, H0 = im.size; cw = round(H0 * 720 / 1560); x0 = round(W0 * 800 / 1920)
