@@ -8,8 +8,8 @@
 // 平面在自己的坐标里：x 横向，z 朝海为正，y 从地板算起；整组按塔楼位置、朝海方向摆到世界里。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {buildUpper} from './penthouse_up.js?v=608';
-import {makePlayer, filmList} from './media.js?v=608';   // 影音室放片（玩法设计）
+import {buildUpper} from './penthouse_up.js?v=609';
+import {makePlayer, filmList} from './media.js?v=609';   // 影音室放片（玩法设计）
 
 export function makePenthouse(ctx, T) {
   const {THREE, scene, W, ground} = ctx;
@@ -875,7 +875,7 @@ export function makePenthouse(ctx, T) {
       seat({kind: 'sit', x: TTX - .6, z: TTZ - .95, dy: -.6, face: [.3, 1], pitch: -.35, out: [TTX - .6, TTZ - 1.7]});
       if (window.xmUI && xmUI.hold) xmUI.hold('tea'); if (ctx.panelMode) ctx.panelMode('tea', true);   // 玩法设计：C 模式藏底栏、右侧 HUD（jobs.js）
         // UI设计 12-03：小游戏开着时弹窗排队、教学卡藏起来
-      import('./tea.js?v=608').then(m => m.openTea({scene: true, tea: '安溪铁观音', toast, onEnd: g => {
+      import('./tea.js?v=609').then(m => m.openTea({scene: true, tea: '安溪铁观音', toast, onEnd: g => {
         if (window.xmUI && xmUI.release) xmUI.release('tea'); if (ctx.panelMode) ctx.panelMode('tea', false);
         if (g.quit) {toast('这泡不泡了', `做完 ${g.steps || 0} 步 · ${g.score || 0} 分 · 不算数 · F 起身`); return;}
         const want = Math.round(6 + (g.score || 0) * .14);
@@ -888,7 +888,9 @@ export function makePenthouse(ctx, T) {
         if (!movPick()) {toast('影音室', '《鹭岛风光》 · F 关掉起身'); }
         emit('movie');},
       off: () => {movieOn = false; const U = window.xmUI; if (U && U._picker) U._picker.close(true); if (movBar) {movBar.close(); movBar = null;} movP.stop(true); screenM.emissiveMap = movT; screenM.emissiveIntensity = 0; scn = scnPrev; applyScene(); curGoal = 0;}})},
-    {id: 'fridge', x: FRX, z: FRZ + .7, r: 1.4, label: () => ['开冰箱拿瓶饮料', '体力 +15'], act: () => eat({n: '冰箱里的椰子水', id: 'home_fridge', st: 15, daily: 3, d: '双开门冰箱里冰着的椰子水', dailyMsg: '冰箱空了，明天阿姨会来补货'}, r => {fridgeT = 2.6; toast('冰箱里拿了瓶椰子水', '体力 +' + r.gain); emit('fridge');})},
+    {id: 'fridge', x: FRX, z: FRZ + .7, r: 1.4, label: () => ctx.grocery ? ['开冰箱', '放菜、取菜 · 拿瓶椰子水'] : ['开冰箱拿瓶饮料', '体力 +15'], act: () => {   // 玩法设计 12-04：买菜放冰箱（grocery.js）
+      const drink = () => eat({n: '冰箱里的椰子水', id: 'home_fridge', st: 15, daily: 3, d: '双开门冰箱里冰着的椰子水', dailyMsg: '冰箱空了，明天阿姨会来补货'}, r => {fridgeT = 2.6; toast('冰箱里拿了瓶椰子水', '体力 +' + r.gain); emit('fridge');});
+      if (ctx.grocery) ctx.grocery.fridge('dijing', {label: '拿瓶椰子水（体力 +15）', act: drink}); else drink();}},
     {id: 'coffee', x: CMX, z: CMZ, r: 1.3, label: () => ['做一杯拿铁', '体力 +10'], act: () => eat({n: '自己做的拿铁', id: 'home_latte', st: 10, daily: 3, d: '咖啡机现磨，打一层奶泡', dailyMsg: '咖啡豆磨完了，明天阿姨会带一包新豆子来'}, r => {puff(CMX, 1.1, CMZ + .1); toast('做了杯拿铁', '体力 +' + r.gain); emit('coffee');})},
     {id: 'jacuzzi', x: JX, z: JZ, r: 2.1, label: () => ['泡按摩池', '体力慢慢恢复'], act: () => seat({kind: 'jacuzzi', x: JX, z: JZ - .6, dy: -.35, face: [1, .4], pitch: 0, out: [JX - 1.9, JZ + .8], on: () => {toast('按摩池', '水温 38℃ · 气泡开到最大 · F 出来'); emit('jacuzzi');}})},
     {id: 'bed', x: BDX + 1.6, z: BDZ, r: 3.1, label: () => [ctx.game && ctx.game.isNight && ctx.game.isNight() ? '睡到天亮' : '睡个午觉（睡到傍晚）', '体力回满'], act: () => {

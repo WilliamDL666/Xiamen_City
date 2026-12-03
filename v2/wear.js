@@ -4,8 +4,8 @@
 // 用 toy.js 的 TOY.setLook 套到玩家出现的小人身上：上下车的小人（garage.js 听 'wear' 事件）、电动车骑手、摩托骑手。（拍照模式里没有玩家小人，所以不用套）
 // 衣帽间：镜头转到穿衣镜前正面看自己（摆一个和你一样的小人，镜头站在对面），屏幕左边一列分类，点一下当场换上；「运动服」「泳衣」成套也在里面。界面先用简单样式，UI设计 以后精修。
 // 对外：ctx.wear = {look(), set(patch), reset(), dress()}；变了发 ctx.emit('wear', look)。
-import {makeToy} from './toy.js?v=608';
-import {OUTFIT, HAIR_COLORS, PLAYER_DEFAULT, SETS} from './looks.js?v=608';
+import {makeToy} from './toy.js?v=609';
+import {OUTFIT, HAIR_COLORS, PLAYER_DEFAULT, SETS} from './looks.js?v=609';
 
 export function makeWear(ctx) {
   const {THREE, scene} = ctx, TOY = makeToy(THREE), PI = Math.PI;
@@ -38,7 +38,7 @@ export function makeWear(ctx) {
 #xwear .list{flex:1;overflow:auto;padding:10px 12px}#xwear .it{display:flex;align-items:center;gap:8px;padding:8px 10px;margin-bottom:6px;border-radius:12px;background:#fff;border:2px solid transparent;cursor:pointer}
 #xwear .it.on{border-color:#e8612d}#xwear .it b{flex:1;font-weight:600}#xwear .dots{display:flex;gap:6px;flex-wrap:wrap}#xwear .dot{width:22px;height:22px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #c9b9a0;cursor:pointer}
 #xwear .dot.on{box-shadow:0 0 0 3px #e8612d}#xwear .ft{display:flex;gap:8px;padding:10px 12px;border-top:1px solid #eadfcc}#xwear .ft button{flex:1;border:0;border-radius:12px;padding:10px;font:inherit;font-weight:700;cursor:pointer}
-#xwear .ft .ok{background:#e8612d;color:#fff}#xwear .ft .rs{background:#f1e6d2;color:#6a4a2a}#xwear h3{margin:12px 14px 0;font-size:17px}`;
+body.xwear #toast{display:none!important}#xwear .ft .ok{background:#e8612d;color:#fff}#xwear .ft .rs{background:#f1e6d2;color:#6a4a2a}#xwear h3{margin:12px 14px 0;font-size:17px}`;
   document.head.appendChild(st);
   const CATS = [['hairStyle', '发型'], ['hairColor', '发色'], ['top', '上衣'], ['bottom', '下装'], ['shoe', '鞋'], ['hat', '帽子'], ['glasses', '眼镜'], ['bag', '包'], ['sets', '成套']];
   const colorKey = {top: 'topColor', bottom: 'bottomColor', shoe: 'shoeColor', hat: 'hatColor', bag: 'bagColor'};
@@ -74,21 +74,21 @@ export function makeWear(ctx) {
     const w = (x, z) => {const r = PH.L2W(x, z); return Array.isArray(r) ? r : [r.x, r.z];};
     const [ax, az] = w(-11.45, -11.5), [cx, cz] = w(-9.05, -13.0), [fx, fz] = w(-10.45, -11.5);   // 小人、镜头、小人面朝的方向点
     const av = TOY.chibi(LOOK); av.position.set(ax, fy, az); av.rotation.y = Math.atan2(fx - ax, fz - az); av.traverse(o => {if (o.isMesh) o.castShadow = true;}); scene.add(av);
-    const eye = 1.05, yaw = Math.atan2(ax - cx, az - cz), dist = Math.hypot(ax - cx, az - cz), pitch = Math.atan2(.62 - eye, dist);
+    const eye = 1.3, yaw = Math.atan2(ax - cx, az - cz), dist = Math.hypot(ax - cx, az - cz), pitch = Math.atan2(.6 - eye, dist);   // 镜头抬高一点往下看：从头到鞋都在画面里，软凳在镜头下方
     const hold = Pp => {Pp.x = cx; Pp.z = cz; Pp.y = fy + eye - 1.62; Pp.yaw = yaw; Pp.pitch = pitch;};
     const back = {x: P.x, z: P.z, y: P.y, yaw: P.yaw};
     (ctx.onWalk = ctx.onWalk || []).push(hold);
     const key = e => {if (e.code === 'Escape') {e.stopImmediatePropagation(); e.preventDefault(); close();} else if (e.code === 'KeyF') {e.stopImmediatePropagation(); e.preventDefault();}};   // 换装时 F 不触发帝景苑别的互动
     addEventListener('keydown', key, true);
     dressing = {av, hold, key, back};
-    if (ctx.panelMode) ctx.panelMode('wear', true); if (window.xmUI && xmUI.hold) xmUI.hold('wear');
+    if (ctx.panelMode) ctx.panelMode('wear', true); if (window.xmUI && xmUI.hold) xmUI.hold('wear'); document.body.classList.add('xwear');   // 换装时连楼层横幅（#toast）也藏
     if (document.pointerLockElement) document.exitPointerLock();
     panel.style.display = 'flex'; draw();
   }
   function close() {if (!dressing) return; const d = dressing; dressing = null;
     ctx.onWalk = (ctx.onWalk || []).filter(f => f !== d.hold); removeEventListener('keydown', d.key, true); scene.remove(d.av);
     const P = ctx.__P; if (P) {P.x = d.back.x; P.z = d.back.z; P.y = d.back.y; P.yaw = d.back.yaw; P.pitch = 0;}
-    panel.style.display = 'none'; if (ctx.panelMode) ctx.panelMode('wear', false); if (window.xmUI && xmUI.release) xmUI.release('wear');
+    panel.style.display = 'none'; document.body.classList.remove('xwear'); if (ctx.panelMode) ctx.panelMode('wear', false); if (window.xmUI && xmUI.release) xmUI.release('wear');
     ctx.toast && ctx.toast('换好了', '出门骑车、上下车都是这一身');}
   return ctx.wear = {look: () => Object.assign({}, LOOK), set, reset, dress, close, applyAll};
 }
