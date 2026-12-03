@@ -1,7 +1,7 @@
 // 车库：车型目录（出租车、轿车、SUV、厢式货车、跑车、警车、电动车）、买车 / 选车、叫车到路边、上下车动画
 // 模型：优先用 assets/vehicles/*.glb（Kenney Car Kit，CC0）；没有就用玩具风程序模型顶上
 // 价格、性能都是游戏内示意数值
-import {makeToy} from './toy.js?v=578';
+import {makeToy} from './toy.js?v=580';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -33,7 +33,7 @@ export function makeGarage(ctx, api) {
     {id: 'evsedan', n: '新能源轿跑', sub: '溜背纯电轿跑：加速最快，辅助驾驶撞车扣分 ×0.7，网约车 +10%', color: '#9cc3da', price: 3300, len: 4.8, glb: 'car_evsedan', files: ['sedan'], fx: {fare: 1.1, crash: .7}, st: {MAX: 36, ACC: 13.5, BRK: 20, steer: 1.05}},
     {id: 'exec', n: '行政轿车', sub: '黑色行政轿车：商务单车费 ×1.5，但招手的人少', color: '#1e2124', price: 3800, len: 5.1, glb: 'car_exec', files: ['sedan'], fx: {fare: 1.5, hail: 2}, st: {MAX: 33, ACC: 9, BRK: 18, steer: .9}},
     // 玩法设计 12-03（总策划：S 级行政车定位、比行政轿车稍强；G 级硬派越野、比硬派越野再强一点）：生图建模的真车模，四扇门都能开、有 cam_driver
-    {id: 'benz_s', n: '奔驰 S 级', sub: '曜岩黑豪华轿车：老板专车，网约车车费 ×1.6、招手的人比行政轿车多，坐得稳撞车扣分 ×0.8', color: '#141518', price: 5000, len: 5.29, glb: 'car_benz_s', files: ['sedan'], fx: {fare: 1.6, hail: 3, crash: .8}, st: {MAX: 35, ACC: 10, BRK: 19, steer: .92}},
+    {id: 'benz_s', n: '奔驰 S 级', sub: '曜岩黑豪华轿车：老板专车，网约车车费 ×1.6、招手的人比行政轿车多，坐得稳撞车扣分 ×0.8', color: '#141518', price: 5000, len: 5.29, glb: 'car_benz_s', glbV: 13, files: ['sedan'], fx: {fare: 1.6, hail: 3, crash: .8}, st: {MAX: 35, ACC: 10, BRK: 19, steer: .92}},
     {id: 'benz_g', n: '奔驰 G 级', sub: '石墨灰方盒子越野：路边矮街具直接压过去、撞车扣分 ×0.4，外卖 +15%，比硬派越野快', color: '#4a4d52', price: 4800, len: 4.82, glb: 'car_benz_g', files: ['suv'], fx: {sturdy: true, crash: .4, food: 1.15}, st: {MAX: 31, ACC: 9, BRK: 17, steer: .88}},
     // 生图建模（汽车第三批，2026-11-30）：车库新车 11 款，模型 assets/cars/<glb>.glb（带内饰 / 方向盘 / eye）；价格、性能先照同类车占位，玩法设计再定；moto：两轮摩托（现在还按小车开，玩法设计接摩托手感）（模型）
     {id: 'police', n: '警车', sub: '主线通关奖励，不卖', color: '#2f3138', price: -1, len: 4.7, glb: 'car_police', files: ['police'], unlock: 'main', st: {MAX: 34, ACC: 10, BRK: 19, steer: 1.05}},
@@ -109,7 +109,8 @@ export function makeGarage(ctx, api) {
   (ctx.onTod = ctx.onTod || []).push(t => {night = Math.min(1, t.night || 0); for (const f of litFns) f();});
   async function carGlb(c) {
     // v=12：生图建模 12-03 把老车拆出真车门（door_*）、加 cam_driver
-    const gl = await GL.loadAsync(`../assets/cars/${c.glb}.glb?v=12`), sc = gl.scene; let red = null, blue = null, interior = null, steer = null, eye = null, camDriver = null; const glass = [], doors = {};
+    // glbV：单独改过某一台车模时只升这一台（奔驰 S 级 12-03 抬高 cam_driver → 13）。注意：这一行后面的 let 声明不能被注释吞掉
+    const gl = await GL.loadAsync(`../assets/cars/${c.glb}.glb?v=${c.glbV || 12}`), sc = gl.scene; let red = null, blue = null, interior = null, steer = null, eye = null, camDriver = null; const glass = [], doors = {};
     sc.traverse(o => {
       if (o.name === 'interior') interior = o; else if (o.name === 'steer') steer = o; else if (o.name === 'eye') eye = o;
       else if (o.name === 'cam_driver') camDriver = o;                                  // 玩法设计 12-03：车内视角的机位（新车有；老车退回 eye）
