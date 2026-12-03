@@ -29,6 +29,21 @@ def _interior(q, M, io):
     return info
 C.interior = _interior
 CUR = [None]
+import bmesh
+
+
+def _steer_thin(M_wheel, M_hub, R=.178):
+    """方向盘（奔驰）：照真车外径约 38 厘米、轮辋粗 2.4 厘米（通用的 3.6 厘米显得笨重），三辐 + 气囊盖"""
+    TAU = math.tau; bm = lib.bm_of(M_wheel); seg, ss = 32, 8; r = .012; rings = []
+    for k in range(seg):
+        a = TAU * k / seg; c = V((math.cos(a) * R, math.sin(a) * R, 0)); nrm = V((math.cos(a), math.sin(a), 0))
+        rings.append([bm.verts.new(c + nrm * math.cos(TAU * j / ss) * r + V((0, 0, 1)) * math.sin(TAU * j / ss) * r) for j in range(ss)])
+    for k in range(seg):
+        A, B_ = rings[k], rings[(k + 1) % seg]
+        for j in range(ss): bm.faces.new((A[j], B_[j], B_[(j + 1) % ss], A[(j + 1) % ss]))
+    for a in (0, math.pi, -math.pi / 2): bar((0, 0, .008), (math.cos(a) * R, math.sin(a) * R, 0), .03, .01, M_wheel, up=(0, 0, 1))
+    cyl(0, 0, -.01, .055, .045, M_hub, 18)
+C.steer_geo = _steer_thin
 
 
 def star(c, r, m, axis='Y', th=.012):
@@ -47,11 +62,19 @@ def star(c, r, m, axis='Y', th=.012):
 def screens(q, M, io, info, wide=True, center=True, amb='#7fb8ff'):
     """奔驰内饰：驾驶员面前一块悬浮的大仪表屏（黑框 + 发光屏），中控竖屏 / 横屏，仪表台一条氛围灯"""
     lat, sy, sz = info['steer']; dx = io['dash_x']; Y = q.Y
-    dz = q.zt(q.cab['ws']) + .02
+    dz = io.get('dash_z', q.zt(q.cab['ws']) + .02)
     blk = mat('i_bezel', '#121315', .3)
     scr = mat('i_screen_benz', '#2f5878', .25, 0, 1.0, lit=True)     # 深蓝灰的屏（游戏里 lit 材质按名字带 screen 给 0.9 发光，颜色压暗免得一片亮青）
     g = lib.BMS.get('i_gauge')
     if g: g[1].clear()            # 去掉通用内饰那块亮青色仪表（换成下面奔驰的屏）
+    # 总策划 12-03：方向盘太大太高（几乎占满车内视角屏幕中间）。照真车坐姿：方向盘中心在眼睛前 0.58 米、下 0.38 米，
+    #   从驾驶座看只露在视野下方三分之一，上沿大概在仪表屏中间。同时去掉通用内饰驾驶员面前那个高高的仪表罩方盒（顶比仪表台高 12 厘米，挡视线）
+    ex, ey, ez = info['eye']; info['steer'] = (lat, max(ey - .58, Y(dx + .44)), ez - io.get('steer_dz', .4))   # 方向盘不进仪表台（台子后沿 dash_x + 0.34）
+    dm = lib.BMS.get('i_dash')
+    if dm:
+        y0 = Y(dx + .2); kill = [f for f in dm[1].faces if all(abs(v.co.x - lat) < .19 and abs(v.co.y - y0) < .07 and dz + .015 < v.co.z < dz + .125 for v in f.verts)]
+        if kill: bmesh.ops.delete(dm[1], geom=kill, context='FACES')
+    dz += io.get('scr_dz', 0)     # S 级：仪表屏、中控屏往下放 7 厘米，屏顶低于眼睛约 0.16 米、方向盘上沿在屏中间
     if wide:     # 一整块横贯驾驶员面前到中控的双联屏（G 级）
         box(lat * .45, Y(dx + .3), dz - .02, .8, .03, .14, blk); box(lat * .45, Y(dx + .316), dz - .01, .76, .006, .11, scr)
     else:        # S 级：仪表悬浮屏 + 中控竖屏
@@ -107,7 +130,8 @@ def benz_s():
         SL.front_band(q, (-.26, .26), .9, .018, M['trim'], front=False, out=.012, n=6)
         star((0, q.end_y(.98, False, 0) + .015, .98), .045, M['trim'], 'Y', .006)
         SL.front_band(q, (-.6, .6), .5, .02, M['trim'], front=False, out=.01)
-    io = G4.io_of(P); io['steer_tilt'] = 62
+    io = G4.io_of(P, seat_dx=-.28); io['steer_tilt'] = 62
+    io.update(dash_z=.93, steer_dz=.40, scr_dz=-.07)   # 总策划 12-03：座椅往后 10 厘米（眼睛离方向盘 0.58 米），仪表台压低 5 厘米
     def inner(q, M, io_, info): screens(q, M, io_, info, wide=False, center=True, amb='#ffb070')
     doors = dict(doors=__import__('doors').sedan4(P['cowl'], P['b0'], P['b1'], P['c_glass'] - .02, P['zk'], P['zbelt'], P['zrail'], P['a_top']),
                  roof=(P['a_top'] + .05, P['roof_end'] - .1, P['zroof'], .68), headliner=COL['headliner'])
@@ -157,7 +181,8 @@ def benz_g():
         star((0, yb + .275, zw), .09, M['trim'], 'Y', .01)
         for sd in (1, -1): box(sd * .86, q.end_y(1.1, False, sd * .86) - .01, 1.02, .1, .03, .3, M['tail'])
         box(0, q.end_y(.6, False, 0) + .05, .46, 1.84, .12, .2, M['black'])
-    io = G4.io_of(P, hip=.86); io['floor'] = .62; io['steer_tilt'] = 60
+    io = G4.io_of(P, seat_dx=-.2, hip=.86); io['floor'] = .62; io['steer_tilt'] = 60
+    io.update(steer_dz=.42)        # 总策划 12-03：座椅往后 18 厘米，方向盘离眼睛 0.58 米、往下 0.42 米
     def inner(q, M, io_, info): screens(q, M, io_, info, wide=True, center=False, amb='#8fc8ff')
     doors = dict(doors=__import__('doors').sedan4(P['cowl'], P['b0'], P['b1'], P['c0'] + .03, P['zk'], P['zbelt'], P['zrail'], P['a_top']),
                  roof=(P['a_top'] + .05, P['roof_end'] - .12, P['zroof'], .78), headliner=COL['headliner'])
