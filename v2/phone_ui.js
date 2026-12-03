@@ -6,8 +6,8 @@
 //   · 设置 App（ctx.phonePages.settings）：声音、无限体力、无限金钱、昼夜
 //   · 右侧追踪卡的「下一步」（xmUI.questNext）和折叠
 // 样式在 ui.css「手机」一节。
-import {NPC_ART, PHONE_ART, JOB_ART} from './ui_art.js?v=590';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
-import {workHTML, workClick, workReset} from './workui.js?v=590';   // 打工 App、上班提示、记分牌、下班结算（xmUI.workIn / workHud / workResult）
+import {NPC_ART, PHONE_ART, JOB_ART} from './ui_art.js?v=592';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
+import {workHTML, workClick, workReset} from './workui.js?v=592';   // 打工 App、上班提示、记分牌、下班结算（xmUI.workIn / workHud / workResult）
 const xmUI = window.xmUI = window.xmUI || {};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const IC = n => /^[a-z0-9_]+$/i.test(n) ? `<img src="../assets/ui/icons/${n}.png" alt="">` : `<span class="xp-em">${n}</span>`;   // 外包任务书 2：图标名是英文就用 png，传 emoji 就直接显示
@@ -280,6 +280,8 @@ function install() {
   new MutationObserver(() => {
     const now = ph.style.display !== 'none' && getComputedStyle(ph).display !== 'none';
     document.body.classList.toggle('xphone', now);
+    // 手机开着时弹窗（新任务、盖章、新的一天……）和教学卡先排着，收起手机再出（ui.js 的 xmUI.hold；打卡上班提示带 pass 照出）
+    if (now !== was && xmUI.hold) {if (now) xmUI.hold('phone'); else xmUI.release('phone');}
     if (was && !now) {const g = ph.cloneNode(true); g.classList.add('xp-ghost'); g.classList.remove('xp-in'); /* 留着 id 让样式照旧生效（只存在 0.26 秒，game.js 取到的还是排在前面的原件） */ g.style.display = 'flex'; document.body.appendChild(g); setTimeout(() => g.remove(), 260);}
     if (!was && now) {ph.classList.remove('xp-in'); void ph.offsetWidth; ph.classList.add('xp-in'); tick();}
     was = now;
