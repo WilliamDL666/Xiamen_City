@@ -14,9 +14,11 @@ export async function makeStreet(ctx, onp) {
   const paveD = img('concrete_pavement'), paveN = img('concrete_pavement', 'nor', false);
   const sideMat = new THREE.MeshStandardMaterial({map: paveD, normalMap: paveN, roughness: .92, color: '#d6d3cc'});
   // 人行道、路缘石夜里也吃灯光图
-  const lit = m => {m.onBeforeCompile = s => {s.uniforms.tLight = U.tLight; s.uniforms.uLB = U.uLB; s.uniforms.uNight = U.uNight;
+  // litSh：着色器里加「路灯灯光图」：夜里 = 自身颜色 × 脚下灯光图 × k + 自身颜色 × fill（fill：不在路灯下也看得出人形）
+  const litSh = (s, k = 2.2, fill = 0) => {s.uniforms.tLight = U.tLight; s.uniforms.uLB = U.uLB; s.uniforms.uNight = U.uNight;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLW;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvLW=(modelMatrix*vec4(transformed,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLW;uniform float uNight;uniform sampler2D tLight;uniform vec4 uLB;vec3 LM(vec3 w){vec2 q=(w.xz-uLB.xy)/uLB.zw;return texture2D(tLight,q).rgb;}').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*LM(vLW)*uNight*2.2;');};
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLW;uniform float uNight;uniform sampler2D tLight;uniform vec4 uLB;vec3 LM(vec3 w){vec2 q=(w.xz-uLB.xy)/uLB.zw;return texture2D(tLight,q).rgb;}').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*(LM(vLW)*${k.toFixed(2)}+${fill.toFixed(2)})*uNight;`);};
+  const lit = m => {m.onBeforeCompile = s => litSh(s);
     m.customProgramCacheKey = () => 'lit' + m.uuid;};
   lit(sideMat);
   paveD.repeat.set(1, 1);
@@ -295,9 +297,9 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
     if (tint) sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', 'vColor = vec3(1.0); vColor *= color; vColor = mix(vColor, vColor * instanceColor.xyz, aTint);');
   };
   const pedMat = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .8});
-  pedMat.onBeforeCompile = sh => pedWalk(sh, false);
+  pedMat.onBeforeCompile = sh => {pedWalk(sh, false); litSh(sh, 1.6, .22);}; pedMat.customProgramCacheKey = () => 'ped-lit';   // 生图建模 12-03（总策划：夜里路人是黑影）：行人原来不吃路灯灯光图，夜里只剩月光 → 黑剪影；照人行道加灯光图 + 一点底光
   const pedMatT = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .8});
-  pedMatT.onBeforeCompile = sh => pedWalk(sh, true); pedMatT.customProgramCacheKey = () => 'ped-tint';
+  pedMatT.onBeforeCompile = sh => {pedWalk(sh, true); litSh(sh, 1.6, .22);}; pedMatT.customProgramCacheKey = () => 'ped-tint-lit';
   // ---- 行人分档（生图建模 · 性能 2026-11-30）：近处 30 米内原样（2.2k 面、六套衣服）；
   //      中档 90 米内（ctx.pedLod 可调，near 设成 1e9 就是原来全用近处版，对比用）简化小人（胶囊 / 球分段减少，去掉眼睛高光、腮红、小嘴，约 0.9k 面）；再远是剪影（方块身子 + 圆脑袋 + 头发，约 0.2k 面、不投影）
   const PL = ctx.pedLod = {near: 30, mid: 90}, SHIRT = '#ff00ff', PED_NOWHERE = new THREE.Sphere(new THREE.Vector3(0, -1e7, 0), 0);
