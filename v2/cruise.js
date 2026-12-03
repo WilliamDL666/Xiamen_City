@@ -41,7 +41,10 @@ export function makeCruiseTerminal(ctx, S, ship) {
     q.fillStyle = 'rgba(255,255,255,.08)'; for (let k = 0; k < 4; k++) {q.beginPath(); q.moveTo(k * 32 + 4, h); q.lineTo(k * 32 + 14, 0); q.lineTo(k * 32 + 20, 0); q.lineTo(k * 32 + 10, h); q.fill();}
     q.fillStyle = '#9aa4aa'; for (let x = 0; x < w; x += 32) q.fillRect(x, 0, 3, h); q.fillRect(0, 0, w, 5); q.fillRect(0, 62, w, 2);}));
   const cwGlowT = tex(cvs(128, 128, (q, w, h) => {q.fillStyle = '#000'; q.fillRect(0, 0, w, h); q.fillStyle = '#ffd59a'; for (let x = 0; x < w; x += 32) {q.globalAlpha = .55 + (x % 64 ? .2 : 0); q.fillRect(x + 4, 8, 26, 52); q.fillRect(x + 4, 68, 26, 56);} q.globalAlpha = 1;}));
-  const floorT = tex(cvs(128, 128, (q, w, h) => {q.fillStyle = '#c4c0b8'; q.fillRect(0, 0, w, h); for (let k = 0; k < 500; k++) {q.fillStyle = rn() < .5 ? 'rgba(0,0,0,.05)' : 'rgba(255,255,255,.07)'; q.fillRect(rn() * w, rn() * h, 2, 2);} q.fillStyle = 'rgba(90,85,75,.35)'; q.fillRect(0, 0, w, 2); q.fillRect(0, 0, 2, h);}), [1 / 1.2, 1 / 1.2]);
+  // 地编 12-04（总策划拍板，外包资料照片 13/15/16）：浅灰抛光石材大板（0.9 × 0.9 米），细纹 + 浅色细缝；少反天空（原来地砖反出一片蓝）
+  const floorT = tex(cvs(256, 256, (q, w, h) => {q.fillStyle = '#d3d2ce'; q.fillRect(0, 0, w, h); for (let k = 0; k < 1400; k++) {q.fillStyle = rn() < .5 ? 'rgba(0,0,0,.035)' : 'rgba(255,255,255,.08)'; q.fillRect(rn() * w, rn() * h, 2, 2);}
+    q.strokeStyle = 'rgba(120,118,112,.12)'; q.lineWidth = 1.2; for (let k = 0; k < 7; k++) {q.beginPath(); let x = rn() * w, y = rn() * h; q.moveTo(x, y); for (let j = 0; j < 6; j++) {x += (rn() - .4) * 50; y += (rn() - .5) * 30; q.lineTo(x, y);} q.stroke();}
+    q.fillStyle = 'rgba(150,148,142,.45)'; q.fillRect(0, 0, w, 1.5); q.fillRect(0, 0, 1.5, h);}), [1 / .9, 1 / .9]);
   const ceilT = tex(cvs(128, 128, (q, w, h) => {q.fillStyle = '#eceeee'; q.fillRect(0, 0, w, h); q.strokeStyle = 'rgba(120,125,130,.35)'; q.lineWidth = 2; for (let k = 0; k <= 4; k++) {q.beginPath(); q.moveTo(k * 32, 0); q.lineTo(k * 32, h); q.stroke(); q.beginPath(); q.moveTo(0, k * 32); q.lineTo(w, k * 32); q.stroke();} q.fillStyle = '#fffbe8'; q.fillRect(44, 44, 40, 40);}), [1 / 4.8, 1 / 4.8]);
   const ceilEmT = tex(cvs(128, 128, (q, w, h) => {q.fillStyle = '#000'; q.fillRect(0, 0, w, h); q.fillStyle = '#fff4d8'; q.fillRect(44, 44, 40, 40);}), [1 / 4.8, 1 / 4.8]);
   const roofM = M({map: roofT, metalness: .25, roughness: .42, side: DS, emissive: '#30363a', emissiveIntensity: .25});
@@ -53,7 +56,7 @@ export function makeCruiseTerminal(ctx, S, ship) {
   const whiteM = M({color: '#f2f2ee', roughness: .5, emissive: '#3a3a38', emissiveIntensity: .15});
   const greyM = M({color: '#9aa0a4', roughness: .45, metalness: .4});
   const darkM = M({color: '#2a2d31', roughness: .4});
-  const floorM = M({map: floorT, roughness: .25, metalness: .05, emissive: '#3a372f', emissiveIntensity: .12}, false);
+  const floorM = M({map: floorT, color: '#f6ede0', roughness: .22, metalness: 0, envMapIntensity: .35,   /* 底色压一点暖：室内主要是天光，偏蓝 */ emissive: '#3a3936', emissiveIntensity: .1}, false);
   const ceilM = M({map: ceilT, roughness: .8, side: DS, emissive: '#ffffff', emissiveMap: ceilEmT, emissiveIntensity: .45}, false);
   const seatM = M({color: '#2f5fb0', roughness: .5, emissive: '#0a1a3a', emissiveIntensity: .25});
   const redM = M({color: '#c8281e', roughness: .5});
