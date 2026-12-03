@@ -14,3 +14,6 @@ assets/tripo/*.glb
 # 导入脚本渲染的朝向对照图（本地核对用，不进 git）
 assets/tripo/out/*_front.png
 assets/tripo/out/*_top.png
+
+# 外包「高架实景」截图：网图/卫星图，只供内部参考，不进仓库
+docs/外包/高架实景/*.jpg
