@@ -83,7 +83,8 @@ export async function makeShelf(ctx) {
     for (const h in shelves) {const p = shelves[h].p; if (Math.hypot(P.x - p.x, P.z - p.z) < 2.3 && Math.abs(P.y - p.y) < 2) near = true;}
     if (near) show('置物架', `摆了 ${S.slots.filter(Boolean).length} / ${N} · 按 F 摆东西或拿回来`); else show();
     // 第一次进自己家（还没摆架子）提示一次
-    const h = H.inHome(); if (h && h !== hinted && !S.pos[h]) {hinted = h; toast('家里可以摆个置物架', '按 L 在面前摆一个，把玩偶、纪念品摆上去');}
+    const h = H.inHome(); if (h && h !== hinted && !S.pos[h] && !(window.xmUI && xmUI.held && xmUI.held())) {   // 功夫茶、打工面板开着时先不提示，放开后再说
+     hinted = h; toast('家里可以摆个置物架', '按 L 在面前摆一个，把玩偶、纪念品摆上去');}
   });
   return ctx.shelf = {S, MODELS, build, refresh, put, take, displayable, close: closeMenu};
 }

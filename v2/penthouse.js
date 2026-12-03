@@ -8,8 +8,8 @@
 // 平面在自己的坐标里：x 横向，z 朝海为正，y 从地板算起；整组按塔楼位置、朝海方向摆到世界里。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {buildUpper} from './penthouse_up.js?v=593';
-import {makePlayer, filmList} from './media.js?v=593';   // 影音室放片（玩法设计）
+import {buildUpper} from './penthouse_up.js?v=594';
+import {makePlayer, filmList} from './media.js?v=594';   // 影音室放片（玩法设计）
 
 export function makePenthouse(ctx, T) {
   const {THREE, scene, W, ground} = ctx;
@@ -873,12 +873,13 @@ export function makePenthouse(ctx, T) {
     //   泡完按分数给体力：6 + 分数 × 0.14（0 分 +6，100 分 +20），每天 3 泡；中途 Esc 不算
     {id: 'tea', x: TTX, z: TTZ, r: 1.7, label: () => ['泡一壶功夫茶', '安溪铁观音 · 泡得越好体力加得越多（+6~20）'], act: () => {
       seat({kind: 'sit', x: TTX - .6, z: TTZ - .95, dy: -.6, face: [.3, 1], pitch: -.35, out: [TTX - .6, TTZ - 1.7]});
-      if (window.xmUI && xmUI.hold) xmUI.hold('tea');   // UI设计 12-03：小游戏开着时弹窗排队、教学卡藏起来
-      import('./tea.js?v=593').then(m => m.openTea({scene: true, tea: '安溪铁观音', toast, onEnd: g => {
-        if (window.xmUI && xmUI.release) xmUI.release('tea');
+      if (window.xmUI && xmUI.hold) xmUI.hold('tea'); if (ctx.panelMode) ctx.panelMode('tea', true);   // 玩法设计：C 模式藏底栏、右侧 HUD（jobs.js）
+        // UI设计 12-03：小游戏开着时弹窗排队、教学卡藏起来
+      import('./tea.js?v=594').then(m => m.openTea({scene: true, tea: '安溪铁观音', toast, onEnd: g => {
+        if (window.xmUI && xmUI.release) xmUI.release('tea'); if (ctx.panelMode) ctx.panelMode('tea', false);
         if (g.quit) {toast('这泡不泡了', `做完 ${g.steps || 0} 步 · ${g.score || 0} 分 · 不算数 · F 起身`); return;}
         const want = Math.round(6 + (g.score || 0) * .14);
-        eat({n: '自家泡的功夫茶', id: 'home_tea', st: want, daily: 3, d: '安溪铁观音，烫杯、高冲、低斟', dailyMsg: '今天的铁观音泡淡了，明天再开一泡新茶'}, r => {puff(TTX - .1, .9, TTZ); toast(`一壶铁观音 · ${g.score} 分 · ${g.grade || ''}`, '体力 +' + r.gain + ' · F 起身'); emit('tea');});}})).catch(() => {if (window.xmUI && xmUI.release) xmUI.release('tea');});}},
+        eat({n: '自家泡的功夫茶', id: 'home_tea', st: want, daily: 3, d: '安溪铁观音，烫杯、高冲、低斟', dailyMsg: '今天的铁观音泡淡了，明天再开一泡新茶'}, r => {puff(TTX - .1, .9, TTZ); toast(`一壶铁观音 · ${g.score} 分 · ${g.grade || ''}`, '体力 +' + r.gain + ' · F 起身'); emit('tea');});}})).catch(() => {if (window.xmUI && xmUI.release) xmUI.release('tea'); if (ctx.panelMode) ctx.panelMode('tea', false);});}},
     {id: 'music', x: recX, z: recZ, r: 1.5, label: () => [music ? '停掉唱片' : '放一张黑胶唱片', '餐边柜上的黑胶唱机'], act: () => {music = !music; if (music) {const a = ac(); musicNext = a ? a.currentTime + .1 : 0; musicBar = 0; toast('黑胶唱片', '轻音乐循环播放 · 再按一次停'); emit('music');} else toast('唱片停了');}},
     {id: 'wine', x: WX0, z: -1, r: 1.7, label: () => ['从酒柜里开瓶红酒', '体力 +5'], act: () => eat({n: '酒柜里的红酒', id: 'home_wine', st: 5, daily: 2, d: '醒好的红酒，倒一杯', dailyMsg: '今天已经喝了两杯，酒柜先锁上，明天再开'}, r => {toast('开了一瓶红酒', '醒酒、倒一杯 · 体力 +' + r.gain + ' · 喝了酒就别开车了'); emit('wine');})},
     {id: 'fish', x: AQ.x1, z: -1, r: 1.7, label: () => ['喂鱼', '嵌墙海水鱼缸'], act: () => {feedT = 7; flakes.visible = true; for (let i = 0; i < 40; i++) FL[i] = {x: AQ.x0 + .15 + rn() * .5, y: AQ.y1 - .05, z: -2.2 + rn() * 2.4, v: .05 + rn() * .08}; toast('撒了一点鱼食', '小丑鱼、蓝吊都游上来抢了'); emit('fish');}},
