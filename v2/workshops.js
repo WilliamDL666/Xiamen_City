@@ -1,6 +1,6 @@
 // ---------- 打工用的店（地编 2026-12-03，总策划《总策划-打工玩法设计》）----------
 // 第一家：月华沙茶面店（镇邦路 78 号，民立小学斜对面；外包资料 docs/外包/沙茶面老店/资料.md 第 2 节 + 照片 01~06）
-//   实景：单开间旧二层老屋（一层是店，二层旧木窗、深色水刷石墙），门楣白底红字毛笔招牌「傅陈｜月华沙茶面店」「电话 2984332」「S400052」「本店独家没有分店」，
+//   实景：单开间旧二层老屋（一层是店，二层旧木窗、深色水刷石墙），门楣白底红字毛笔招牌「傅陈｜月华沙茶面店」「本店独家没有分店」（实景招牌上还有电话和登记编号，游戏里不放真实店铺的联系方式，总策划 12-03），
 //   二层顶上红黄条纹布篷；一层整面敞开、白瓷砖墙，门口玻璃配料柜（柜面竖排红字「沙茶面 清汤面 烧肉粽」，柜上一摞白纸碗），柜后不锈钢灶台、一锅橙红沙茶汤、一排配料盆；
 //   店里只放得下两三张小桌，大部分座位在门口街边：木纹折叠长桌 + 蓝、红塑料矮凳；门牌蓝底白字「78」钉在门右侧墙上。
 //   游戏里：店址在镇邦路西侧（升平路口往南约 40 米，游戏里那块正好是空地），店门口那块空地铺水泥摆 6 张折叠桌（服务员玩法的堂食区）。
@@ -79,7 +79,6 @@ function yuehua(ctx, THREE, scene, ground) {
     g.fillStyle = '#c8261f'; g.textBaseline = 'middle';
     g.font = `bold 118px ${KAI}`; g.textAlign = 'center'; g.fillText('月华沙茶面店', 560, 92);
     g.font = `bold 38px ${KAI}`; g.fillText('傅', 92, 70); g.fillText('陈', 92, 118);
-    g.font = `bold 30px ${HEI}`; g.textAlign = 'left'; g.fillText('S400052', 130, 170); g.fillText('电话 2984332', 800, 170);
     g.fillStyle = '#ffffff'; g.fillRect(300, 152, 240, 38); g.fillStyle = '#c8261f'; g.font = `bold 26px ${KAI}`; g.fillText('本店独家没有分店', 308, 172);
     const m = new THREE.MeshStandardMaterial({map: tex(c), roughness: .6}); m.userData.noToy = true;
     box(U0 - .05, U1 + .05, 2.55, 3.35, V0 - .2, V0 - .02, '#e8e4da');
@@ -99,7 +98,7 @@ function yuehua(ctx, THREE, scene, ground) {
     const m2 = new THREE.MeshStandardMaterial({map: tex(c2), roughness: .5}); m2.userData.noToy = true; quad(m2, .3, .125, U1 - .19, 1.25, V0 - .012, FRONT);}
   // ===== 布篷：二层顶上，红黄条纹，往街上挑出 1.3 米，篷面印着褪色的店名电话（照片 02）=====
   {const [c, g] = cv(512, 256); const sw = 512 / 18; for (let i = 0; i < 18; i++) {g.fillStyle = i % 2 ? '#f2c443' : '#d9473a'; g.fillRect(i * sw, 0, sw + 1, 256);}
-    g.globalAlpha = .55; g.fillStyle = '#3b4fa0'; g.font = `bold 46px ${KAI}`; g.textAlign = 'center'; g.fillText('月华沙茶面店  电话 2984332', 256, 150); g.globalAlpha = 1;
+    g.globalAlpha = .55; g.fillStyle = '#3b4fa0'; g.font = `bold 46px ${KAI}`; g.textAlign = 'center'; g.fillText('月华沙茶面店', 256, 150); g.globalAlpha = 1;
     const t = tex(c), m = new THREE.MeshStandardMaterial({map: t, roughness: .8, side: THREE.DoubleSide}); m.userData.noToy = true;
     {const a = U0 - .25, b = U1 + .25, g = new THREE.BufferGeometry();   // 斜板：墙根（v = V0，高 TOP - .05）→ 篷沿（v = V0 - 1.3，高 TOP - .62）
       g.setAttribute('position', new THREE.Float32BufferAttribute([a, TOP - .05, V0, b, TOP - .05, V0, b, TOP - .62, V0 - 1.3, a, TOP - .05, V0, b, TOP - .62, V0 - 1.3, a, TOP - .62, V0 - 1.3], 3));
@@ -236,13 +235,13 @@ function milktea(ctx, THREE, scene, ground) {
   const CG = U1 - .75, CV0 = F - .1, CV1 = F + .5, CH = 1.05;
   box(U0, CG, 0, CH, CV0, CV1, '#f4f3ef'); box(U0 - .02, CG + .02, CH, CH + .05, CV0 - .06, CV1 + .02, '#b98a58'); box(U0, CG, .78, .86, CV0 - .005, CV0 + .01, GREEN);
   box(CG + .05, U1, CH - .02, CH + .03, CV0, CV1, '#b98a58');                                                    // 活动门上翻板
-  {const [c, g] = cv(512, 192); g.fillStyle = '#fbfaf6'; g.fillRect(0, 0, 512, 192); g.fillStyle = GREEN; g.font = `bold 34px ${HEI}`; g.fillText('点单 ORDER', 24, 48);
+  {const [c, g] = cv(512, 192); g.fillStyle = '#fbfaf6'; g.fillRect(0, 0, 512, 192); g.fillStyle = GREEN; g.font = `bold 34px ${HEI}`; g.fillText('点单', 24, 48);
     g.fillStyle = '#555'; g.font = `24px ${HEI}`; ['珍珠奶茶  ¥12', '四季春轻乳茶  ¥14', '满杯百香果  ¥13', '杨枝甘露  ¥16'].forEach((t, i) => g.fillText(t, 24 + (i % 2) * 250, 104 + Math.floor(i / 2) * 44));
     const m = new THREE.MeshStandardMaterial({map: tex(c), roughness: .6}); m.userData.noToy = true; quad(m, 1.5, .56, (U0 + CG) / 2, .45, CV0 - .012, FRONT);}
   // 台面上：收银机、一排展示杯（三种颜色的饮品）、取餐提示牌
   box(U0 + .15, U0 + .55, CH + .05, CH + .1, CV0 + .1, CV0 + .4, '#2c2f33'); box(U0 + .2, U0 + .5, CH + .1, CH + .32, CV0 + .3, CV0 + .34, '#1d2024');
   [['#e8dcc6', '#3b2a22'], ['#f0c44a', '#f8f2e0'], ['#f29a6a', '#fff2e4']].forEach(([a, b], i) => {const u = U0 + .9 + i * .28; cyl(.045, .04, .16, a, u, CH + .05, CV0 + .2, 12); cyl(.046, .046, .015, b, u, CH + .21, CV0 + .2, 12); box(u - .004, u + .004, CH + .21, CH + .33, CV0 + .2, CV0 + .208, '#e65a4a');});
-  {const [c, g] = cv(128, 96); g.fillStyle = GREEN; g.fillRect(0, 0, 128, 96); g.fillStyle = '#fff'; g.font = `bold 30px ${HEI}`; g.textAlign = 'center'; g.fillText('取餐', 64, 44); g.font = `18px ${HEI}`; g.fillText('PICK UP', 64, 74);
+  {const [c, g] = cv(128, 96); g.fillStyle = GREEN; g.fillRect(0, 0, 128, 96); g.fillStyle = '#fff'; g.font = `bold 30px ${HEI}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('取餐', 64, 50);
     const m = new THREE.MeshStandardMaterial({map: tex(c), roughness: .6}); m.userData.noToy = true; quad(m, .26, .195, CG - .3, CH + .17, CV0 + .02, FRONT); box(CG - .43, CG - .17, CH + .05, CH + .07, CV0 + .01, CV0 + .1, '#e0e0dc');}
   // ===== 后柜：不锈钢操作台 + 机器 =====
   const BV0 = B - .65, BH = .9;
