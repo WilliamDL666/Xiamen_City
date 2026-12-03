@@ -10,7 +10,7 @@
 //   ③ 檐口线脚 + 小红旗 + 屋顶绿植：一个顶点色网格（1 次）
 //   ④ 路灯 + 垃圾桶 + 路牌杆：一个顶点色网格（1 次），灯罩一个发光网格（1 次，夜里亮）
 //   ⑤ 老字号店招、中华城 / 来雅百货大招牌、路牌字：一张贴图集一个网格（1 次）
-// 一共新增 5 次绘制。?nozslrefine 关掉，看改前
+// 一共新增 6 次绘制（路灯换成生图建模的铸铁路灯模型后：灯杆、灯罩各 1 次实例化，代码拼的灯罩网格不再建）。?nozslrefine 关掉，看改前
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 export async function makeZslRefine(ctx, W) {
@@ -95,6 +95,8 @@ export async function makeZslRefine(ctx, W) {
   const addF = addTo(P2, N2, C2), addGlow = addTo(GP, GN, GC);
   const W4 = (x, y, z, ry = 0) => new THREE.Matrix4().compose(new V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new V3(1, 1, 1));
   const SIGNS = [];   // 贴图集里的牌子：{tex 画法, w, h, mat}
+  // 铸铁路灯：生图建模 12-03 交的低模（assets/bld/zsl_lamp.glb，386 面，八角台座 + 双臂两盏六角灯笼；原点杆底，灯臂沿 ±X）。两种材质各一个实例化网格 = 2 次绘制
+  const LAMPS = [], lampGlb = ctx.GL ? await ctx.GL.loadAsync('../assets/bld/zsl_lamp.glb?v=1').catch(() => null) : null;
   // 路灯、垃圾桶只摆在骑楼正前方（楼的局部坐标：沿立面 0～w，离立面 0～3.5 米），不摆进大中路这种横街路口
   const INV = PL.map(p => ({inv: p.mat.clone().invert(), x0: p.v.x0 || 0, w: p.v.bays * p.v.bay, x: p.x, z: p.z}));
   const _t = new V3();
@@ -105,10 +107,11 @@ export async function makeZslRefine(ctx, W) {
         const w = ctx.whereAmI ? ctx.whereAmI(x, z) : '', onCar = /思明南路|新华路|公园南路/.test(w.split(' · ').pop()) && !/中山路/.test(w.split(' · ').pop());
         if (acc >= nextL && !onCar && fronted(x + nx * (QF - 1.5), z + nz * (QF - 1.5)) && fronted(x - nx * (QF - 1.5), z - nz * (QF - 1.5))) {nextL = acc + 24;   // 路灯：两侧各一盏，每 24 米，立在廊柱外 1.5 米
           for (const sg of [-1, 1]) {const lx = x + nx * sg * (QF - 1.5), lz = z + nz * sg * (QF - 1.5), y = ctx.ground(lx, lz);
+            LAMPS.push([lx, y, lz, Math.atan2(ux, uz) + PI / 2]); ctx.addObs && ctx.addObs(lx, lz, .22, 4.4);
+            if (lampGlb) continue;   // 有生图建模的铸铁路灯模型就用模型（下面实例化），没有才用代码拼的简化版
             addF(new THREE.CylinderGeometry(.16, .22, .5, 8), '#1f2326', W4(lx, y + .25, lz)); addF(new THREE.CylinderGeometry(.07, .09, 3.6, 8), '#22272b', W4(lx, y + 2.3, lz));
             addF(new THREE.BoxGeometry(1.1, .06, .06), '#22272b', W4(lx, y + 3.9, lz, Math.atan2(ux, uz) + PI / 2));
-            for (const e of [-.5, .5]) {const hx = lx + ux * e, hz = lz + uz * e; addF(new THREE.CylinderGeometry(.13, .1, .12, 8), '#22272b', W4(hx, y + 4.0, hz)); addGlow(new THREE.SphereGeometry(.2, 10, 8), '#fff4dc', W4(hx, y + 3.72, hz));}
-            ctx.addObs && ctx.addObs(lx, lz, .22, 4.4);}}
+            for (const e of [-.5, .5]) {const hx = lx + ux * e, hz = lz + uz * e; addF(new THREE.CylinderGeometry(.13, .1, .12, 8), '#22272b', W4(hx, y + 4.0, hz)); addGlow(new THREE.SphereGeometry(.2, 10, 8), '#fff4dc', W4(hx, y + 3.72, hz));}}}
         const bsg = (Math.floor(acc / 48) % 2) ? 1 : -1;
         if (acc >= nextB && !onCar && fronted(x + nx * bsg * (QF - 1.2) + ux * 3, z + nz * bsg * (QF - 1.2) + uz * 3) && fronted(x + nx * bsg * (QF - 1.2) + ux * 3.5, z + nz * bsg * (QF - 1.2) + uz * 3.5)) {nextB = acc + 48;   // 垃圾桶：每 48 米一对（可回收蓝、其他灰）
           const sg = bsg, lx = x + nx * sg * (QF - 1.2) + ux * 3, lz = z + nz * sg * (QF - 1.2) + uz * 3, y = ctx.ground(lx, lz);
@@ -167,6 +170,18 @@ export async function makeZslRefine(ctx, W) {
   const furn = mk(P2, N2, C2, toyM({vertexColors: true, roughness: .45, metalness: .2}), 'zsl_refine_street');
   const glowM = toyM({vertexColors: true, emissive: '#ffe7b0', emissiveIntensity: .15}); const glow = mk(GP, GN, GC, glowM, 'zsl_refine_lamps'); if (glow) glow.castShadow = false;
   ctx.onTod && ctx.onTod.push(tt => {glowM.emissiveIntensity = .15 + (tt.night || 0) * 2.4;});
-  console.log(`中山路精修：楼 ${PL.length} 栋换色、铺装 1 条、牌子 ${SIGNS.length} 块，新增 5 次绘制`);
-  return ctx.zslRefine = {PL, signs: SIGNS.length, meshes: [detail, furn, glow, signMesh]};
+  const lampIMs = [];
+  if (lampGlb && LAMPS.length) {
+    const byMat = new Map(); lampGlb.scene.updateMatrixWorld(true);
+    lampGlb.scene.traverse(o => {if (!o.isMesh) return; const g = o.geometry.clone().applyMatrix4(o.matrixWorld); const k = o.material; if (!byMat.has(k)) byMat.set(k, []); byMat.get(k).push(g);});
+    const m4 = new THREE.Matrix4();
+    for (const [mat, gs] of byMat) {
+      const g = gs.length > 1 ? mergeGeometries(gs) : gs[0]; if (!g) continue; mat.userData.toy = true;
+      if (mat.userData.lit || /glass/.test(mat.name)) {mat.emissive = mat.color.clone(); mat.emissiveIntensity = .1; ctx.onTod && ctx.onTod.push(tt => {mat.emissiveIntensity = .1 + (tt.night || 0) * 2.2;});}   // 灯罩夜里亮
+      const im = new THREE.InstancedMesh(g, mat, LAMPS.length); im.name = 'zsl_refine_lamp_' + (mat.name || 'm'); im.castShadow = !(mat.userData.lit || /glass/.test(mat.name)); im.receiveShadow = true;
+      LAMPS.forEach(([x, y, z, ry], i) => {m4.compose(new V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new V3(1, 1, 1)); im.setMatrixAt(i, m4);});
+      im.computeBoundingSphere(); ctx.scene.add(im); lampIMs.push(im);}
+  }
+  console.log(`中山路精修：楼 ${PL.length} 栋换色、铺装 1 条、牌子 ${SIGNS.length} 块、路灯 ${LAMPS.length} 盏${lampGlb ? "（铸铁路灯模型）" : ""}，新增 ${[detail, furn, glow, signMesh].filter(Boolean).length + 1 + lampIMs.length} 次绘制`);
+  return ctx.zslRefine = {PL, signs: SIGNS.length, meshes: [detail, furn, glow, signMesh, ...lampIMs], lamps: LAMPS.length};
 }

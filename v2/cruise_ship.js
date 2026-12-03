@@ -5,9 +5,10 @@
 // 船的本地坐标 (X 船首, Y 船宽, Z 离水线) → 世界：x = c.x + X·cos f − Y·sin f... 见 S2W（和 cruise.js 的 SPw(a, b) 一致：a = X，b = −Y）
 // 交互物件（泳池、按摩池、躺椅、吧台、吧凳、望远镜、船首）的世界坐标：ctx.cruiseShip.ia[名字] = [x, y, z, 朝向]，玩法设计接着做
 export function makeCruiseShip(ctx, ship) {
-  const {THREE, scene, GL} = ctx, f = ship.face, cf = Math.cos(f), sf = Math.sin(f), [cx, cz] = ship.c;
-  const S2W = (X, Y) => [cx + X * cf - Y * sf, cz - X * sf - Y * cf];          // SPw(a = X, b = −Y)
-  const W2S = (x, z) => {const dx = x - cx, dz = z - cz; return [dx * cf - dz * sf, -(dx * sf + dz * cf)];};
+  const {THREE, scene, GL} = ctx, f = ship.face, [cx, cz] = ship.c;
+  // 玩法设计 12-03：船要开出去（cruise_ride.js 改 ship.c / ship.face），换算每次现读，不用常量；能走的面、挡人、互动点都跟着船走
+  const S2W = (X, Y) => {const cf = Math.cos(ship.face), sf = Math.sin(ship.face); return [ship.c[0] + X * cf - Y * sf, ship.c[1] - X * sf - Y * cf];};          // SPw(a = X, b = −Y)
+  const W2S = (x, z) => {const cf = Math.cos(ship.face), sf = Math.sin(ship.face), dx = x - ship.c[0], dz = z - ship.c[1]; return [dx * cf - dz * sf, -(dx * sf + dz * cf)];};
   const out = {S2W, W2S, ia: {}, ready: false};
   const pip = (p, x, y) => {let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) {const [xi, yi] = p[i], [xj, yj] = p[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;} return c;};
   Promise.all([GL.loadAsync('../assets/bld/cruise_ship.glb?v=1'), fetch('../assets/bld/cruise_ship.json?v=1').then(r => r.json())]).then(([g, D]) => {
@@ -35,9 +36,10 @@ export function makeCruiseShip(ctx, ship) {
     (ctx.freeZones = ctx.freeZones || []).push((x, z, y) => {if (y < 12) return false; const [X, Y] = W2S(x, z); return inBox(X, Y);});
     // 交互物件世界坐标
     // 互动点世界坐标：[x, y(离水线高 = 世界高度), z, yaw]，yaw 和 spots / __v2.walk 一样：看的方向 = (sin yaw, cos yaw)
+    const cf = Math.cos(f), sf = Math.sin(f);   // 停在码头时的朝向（开船以后 cruise_ride.js 每帧重算 ia）
     for (const [k, [X, Y, Z, phi]] of Object.entries(D.ia)) {const [x, z] = S2W(X, Y), c = Math.cos(phi), s = Math.sin(phi), dx = c * cf - s * sf, dz = -c * sf - s * cf;
       out.ia[k] = [+x.toFixed(2), +Z.toFixed(2), +z.toFixed(2), +Math.atan2(dx, dz).toFixed(3)];}
-    out.decks = DK; out.stairs = ST; out.model = m; out.ready = true;
+    out.decks = DK; out.stairs = ST; out.model = m; out.D = D; out.ship = ship; out.heights = heights; out.ready = true;
     console.log(`邮轮「鼓浪屿号」：${D.tris} 面，甲板 ${DK.length} 块、楼梯 ${ST.length} 段、交互点 ${Object.keys(D.ia).length} 个`);
   }).catch(e => console.error('邮轮模型', e));
   return out;
