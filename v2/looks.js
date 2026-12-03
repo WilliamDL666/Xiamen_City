@@ -29,3 +29,33 @@ export function makeLooks(n, seed = 1, {kids = true, sit = false} = {}) {
   }
   return out;
 }
+
+// ---------- 玩家换装目录（生图建模 12-04，总策划「换装理发」；玩法设计接存档、服装店「鹭岛衣铺」、理发店「老街理发」、衣柜）----------
+// 用法：const look = {...PLAYER_DEFAULT, top: 'hoodie', topColor: OUTFIT.top.hoodie.colors[2]}; TOY.setLook(avatar, look)
+// 每类：key → {n 中文名, colors 可选颜色（照现实，不要荧光色）}；hairColor 单独一张表（理发店染发用）
+export const HAIR_COLORS = {black: {n: '黑色', c: '#1d1a18'}, dark: {n: '深棕', c: '#3a2a20'}, chestnut: {n: '栗色', c: '#6b3a24'}, flax: {n: '亚麻', c: '#b8956a'}, grey: {n: '奶奶灰', c: '#b9b8b4'}};
+export const OUTFIT = {
+  hairStyle: {short: {n: '短发'}, pony: {n: '马尾'}, bun: {n: '丸子头'}, buzz: {n: '寸头'}, bob: {n: '齐耳短发'}, mid: {n: '中分'}, curly: {n: '卷发'}},
+  top: {
+    tee: {n: 'T 恤', colors: ['#f4f2ea', '#2b2d31', '#7d8790', '#2b3a55', '#c0503f', '#5a8f7a']},
+    shirt: {n: '衬衫', colors: ['#f4f2ea', '#8fb3d9', '#c9b48f', '#2b3a55', '#d398a6']},
+    hoodie: {n: '连帽卫衣', colors: ['#7d8790', '#2b2d31', '#6b7a4a', '#7a2e33', '#e8e0d0']},
+    tank: {n: '背心', colors: ['#f4f2ea', '#2b2d31', '#4f74b8', '#d9b04a']},
+    polo: {n: 'POLO 衫', colors: ['#2b3a55', '#f4f2ea', '#3f8a5f', '#7a2e33', '#c9b48f']},
+  },
+  bottom: {
+    pants: {n: '长裤', colors: ['#3a4a6a', '#2b2d31', '#5a6f8f', '#c4ae86', '#6e747a']},
+    shorts: {n: '短裤', colors: ['#3a4a6a', '#c4ae86', '#2b2d31', '#6b7a4a', '#e8e4da']},
+    skirt: {n: '半身裙', colors: ['#2b2d31', '#c4ae86', '#7a2e33', '#5a6f8f', '#d398a6']},
+  },
+  shoe: {
+    canvas: {n: '帆布鞋', colors: ['#f4f2ea', '#2b2d31', '#2b3a55', '#c0503f']},
+    sneaker: {n: '运动鞋', colors: ['#f4f4f2', '#2b2d31', '#7d8790', '#4f74b8']},
+    flipflop: {n: '人字拖', colors: ['#2b2d31', '#4f74b8', '#c0503f', '#d9b04a']},
+  },
+  hat: {none: {n: '不戴'}, bucket: {n: '渔夫帽', colors: ['#c9b48f', '#2b2d31', '#f4f2ea', '#6b7a4a']}, cap: {n: '鸭舌帽', colors: ['#2b3a55', '#2b2d31', '#f4f2ea', '#7a2e33']}, straw: {n: '草帽', colors: ['#d9bf7f', '#e8d7a8']}},
+  glasses: {none: {n: '不戴'}, frame: {n: '黑框眼镜'}, sun: {n: '墨镜'}},
+  bag: {none: {n: '不背'}, backpack: {n: '双肩包', colors: ['#3a4a6a', '#2b2d31', '#c0503f', '#6b7a4a']}, tote: {n: '帆布袋', colors: ['#e6dcc4', '#2b2d31', '#c9b48f']}},
+};
+// 玩家默认（开局）：和原来的橙色短袖小人一样配色
+export const PLAYER_DEFAULT = {hairStyle: 'short', hairColor: '#3a2a20', top: 'tee', topColor: '#ff8a5c', bottom: 'pants', bottomColor: '#3a5a9a', shoe: 'sneaker', shoeColor: '#f4f4f2', hat: null, glasses: null, bag: null};
