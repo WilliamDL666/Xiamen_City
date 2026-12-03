@@ -111,6 +111,22 @@ def main():
         else: webp(rgb_or_rgba(p).resize((960, 360), Image.LANCZOS), os.path.join(OUT, 'job', k + '.webp')); extra['job'].append(k)
     cp = os.path.join(SRC, 'food_hd', 'card.png')   # 背包里的「明信片」（文件名没带 food_ 前缀）
     if os.path.exists(cp): save(fit_square(Image.open(cp).convert('RGB'), 512), os.path.join(OUT, 'food_hd', 'card.webp'), quality=80, method=4); food.append('card')
+    # ---- 第四批（外包任务书 18）：四个小游戏的物件和台面底图 → assets/ui/minigame/<游戏>/<名>.webp ----
+    # 物件：先裁掉四周的透明边（留 4 像素），长边缩到 256，保留透明；底图 bg_*：缩到 1600 宽（竖图 1600 高）
+    extra['minigame'] = {}
+    for g in ('milktea', 'cook', 'tea', 'shuffle'):
+        lst = extra['minigame'][g] = []
+        for k, p in raw(os.path.join('minigame', g), ('.png',)):
+            im = Image.open(p)
+            if k.startswith('bg_'):
+                im = im.convert('RGB'); w, h = im.size; sc = 1600 / max(w, h)
+                webp(im.resize((round(w * sc), round(h * sc)), Image.LANCZOS), os.path.join(OUT, 'minigame', g, k + '.webp'), q=76)
+            else:
+                im = im.convert('RGBA'); bb = im.getchannel('A').point(lambda a: 255 if a > 8 else 0).getbbox() or (0, 0) + im.size
+                bb = (max(0, bb[0] - 4), max(0, bb[1] - 4), min(im.width, bb[2] + 4), min(im.height, bb[3] + 4)); im = im.crop(bb)
+                sc = 256 / max(im.size); im = im.resize((max(1, round(im.width * sc)), max(1, round(im.height * sc))), Image.LANCZOS)
+                webp(im, os.path.join(OUT, 'minigame', g, k + '.webp'), q=82)
+            lst.append(k)
     for k, p in raw('shop'):
         webp(rgb_or_rgba(p).resize((1200, 200), Image.LANCZOS), os.path.join(OUT, 'shop', k + '.webp')); extra['shop'].append(k)
     for k, p in raw('img', ('.jpg', '.png')):
@@ -130,9 +146,10 @@ def main():
           f'export const SHOP_ART = new Set({json.dumps(extra["shop"])});   // assets/ui/shop/<名>.webp 小店面板横幅\n'
           f'export const LOAD_BG = {json.dumps(["bg_load"] + extra["load"])};   // assets/ui/img/<名>.jpg 加载画面轮换\n'
           f'export const TITLE_NIGHT = {"true" if extra["title_night"] else "false"};   // assets/ui/img/bg_title_night.jpg\n'
-          f'export const JOB_ART = new Set({json.dumps(extra["job"])});   // 打工：assets/ui/job/job_<id>.webp 岗位横幅；app_job → assets/ui/icons/work.png\n')
+          f'export const JOB_ART = new Set({json.dumps(extra["job"])});   // 打工：assets/ui/job/job_<id>.webp 岗位横幅；app_job → assets/ui/icons/work.png\n'
+          f'export const MINIGAME = {json.dumps(extra["minigame"])};   // 小游戏插画：assets/ui/minigame/<游戏>/<名>.webp（外包任务书 18）\n')
     open(os.path.join(ROOT, 'v2', 'ui_art.js'), 'w', encoding='utf-8').write(js)
-    print(f'美食 {len(food)} · 头像 {len(npc)} · 景点卡 {len(spot)} · 印章 {len(stamp)} · ' + ' · '.join(f'{k} {len(v) if isinstance(v, list) else int(v)}' for k, v in extra.items()) + f' · 合计 {total / 1024 / 1024:.2f} MB')
+    print(f'美食 {len(food)} · 头像 {len(npc)} · 景点卡 {len(spot)} · 印章 {len(stamp)} · ' + ' · '.join(f'{k} {len(v) if isinstance(v, list) else sum(map(len, v.values())) if isinstance(v, dict) else int(v)}' for k, v in extra.items()) + f' · 合计 {total / 1024 / 1024:.2f} MB')
     big = sorted(rows, key=lambda r: -r[1])[:5]; print('最大的 5 张：', ', '.join(f'{os.path.basename(p)} {n // 1024}KB' for p, n in big))
     miss = [n for k, n in SPOT_NAMES.items() if n not in spot and k != 'rgy'] + [f'{len(v)} 个地铁站（共用 spot_{k}.png）' for k, v in SHARED.items() if v[0] not in spot]
     if miss: print('还没有景点卡的：', '、'.join(miss))

@@ -30,6 +30,13 @@ const Z7_Y = TRI_Y0 + (TRI_Y1 - TRI_Y0) / 3;                       // 7 / 8 分�
 const Z8_Y = TRI_Y0 + (TRI_Y1 - TRI_Y0) * 2 / 3;                   // 8 / 10 分界
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const rnd = (a, b) => a + Math.random() * (b - a);
+// ---- 插画（UI设计 12-04，外包任务书 18）：assets/ui/minigame/shuffle/*.webp。模块加载时就开始下载，
+//      没下完 / 下载失败时 ART 里没有这一项，各个 draw 函数照旧用代码画，不会白屏 ----
+const ART = {};
+for (const k of ['bg_deck', 'bg_lane', 'puck_yellow', 'puck_blue', 'flag']) {
+  try {const im = new Image(); im.onload = () => {ART[k] = im;}; im.src = new URL(`../assets/ui/minigame/shuffle/${k}.webp`, import.meta.url).href;} catch (e) {}
+}
+const LANE_SRC = [182, 46, 304, 1826].map((v, i) => v / [640, 1920, 640, 1920][i]);   // bg_lane 里浅色枫木球道的位置（按原图 640×1920 量的比例）
 const fmt = n => (n > 0 ? '+' + n : n < 0 ? '−' + (-n) : '0');     // 带正负号的中文分数
 const num = n => String(n).replace('-', '−');                      // 负号用全角
 function speedOfPower(p) {return MAX_V * Math.sqrt(clamp(p, 0, 100) / 100);}
@@ -359,6 +366,11 @@ export function openShuffle(opts = {}) {
   }
   function drawDeck() {
     const {cw, ch, scale} = LAY;
+    if (ART.bg_deck) {   // 柚木甲板底图：原图木条是横的，转 90° 顺着球道方向
+      const im = ART.bg_deck, sc = Math.max(ch / im.width, cw / im.height);
+      ctx.save(); ctx.translate(cw / 2, ch / 2); ctx.rotate(Math.PI / 2); ctx.drawImage(im, -im.width * sc / 2, -im.height * sc / 2, im.width * sc, im.height * sc); ctx.restore();
+      ctx.fillStyle = 'rgba(20,12,6,.18)'; ctx.fillRect(0, 0, cw, ch);
+    } else {
     const g = ctx.createLinearGradient(0, 0, cw, ch);
     g.addColorStop(0, '#4b3627'); g.addColorStop(.5, '#3a281c'); g.addColorStop(1, '#231710');
     ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch);
@@ -370,6 +382,7 @@ export function openShuffle(opts = {}) {
       const jy = (i * 73) % Math.max(40, ch * .4);
       ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.fillRect(x, jy, pw, Math.max(1, scale * .5));
     }
+    }
     const vg = ctx.createRadialGradient(cw / 2, ch * .42, Math.min(cw, ch) * .12, cw / 2, ch * .5, Math.max(cw, ch) * .78);
     vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.5)');
     ctx.fillStyle = vg; ctx.fillRect(0, 0, cw, ch);
@@ -378,6 +391,12 @@ export function openShuffle(opts = {}) {
   }
   function drawLane() {
     const {x, y, w, h, scale} = LAY;
+    if (ART.bg_lane) {   // 枫木球道底图：只取图里的木板那一块，贴满球道（得分区、数字照旧用代码画在上面）
+      const im = ART.bg_lane, [sx, sy, sw, sh] = LANE_SRC;
+      ctx.drawImage(im, sx * im.width, sy * im.height, sw * im.width, sh * im.height, x, y, w, h);
+      ctx.fillStyle = 'rgba(146,96,38,.1)'; ctx.fillRect(x, py(6), w, py(0) - py(6));
+      return;
+    }
     const g = ctx.createLinearGradient(x, 0, x + w, 0);
     g.addColorStop(0, '#e2c48a'); g.addColorStop(.3, '#f8e9c4'); g.addColorStop(.65, '#f2dcae'); g.addColorStop(1, '#dfbf85');
     ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
@@ -435,6 +454,12 @@ export function openShuffle(opts = {}) {
     ctx.globalAlpha = alpha == null ? 1 : alpha;
     ctx.fillStyle = 'rgba(60,32,8,.3)'; ctx.beginPath();
     ctx.ellipse(cxp + r * .18, cyp + r * .28, r * 1.02, r * .9, 0, 0, 7); ctx.fill();
+    const im = ART[me ? 'puck_yellow' : 'puck_blue'];
+    if (im) {   // 圆盘插画：滑动时跟着走过的路转一点，看得出在滑
+      const s = r * 2.12, k = s / Math.max(im.width, im.height);
+      ctx.save(); ctx.translate(cxp, cyp); ctx.rotate((d.x * .9 + d.y * .35) * .06 * (me ? 1 : -1)); ctx.drawImage(im, -im.width * k / 2, -im.height * k / 2, im.width * k, im.height * k); ctx.restore();
+      ctx.globalAlpha = 1; return;
+    }
     const g = ctx.createRadialGradient(cxp - r * .35, cyp - r * .38, r * .12, cxp, cyp, r * 1.05);
     if (me) {g.addColorStop(0, '#fffbe0'); g.addColorStop(.42, '#ffd84a'); g.addColorStop(.82, '#f2a91c'); g.addColorStop(1, '#c87f0e');}
     else {g.addColorStop(0, '#f0fbff'); g.addColorStop(.42, '#6ecbf7'); g.addColorStop(.82, '#2f8fc9'); g.addColorStop(1, '#1b5f8e');}
@@ -514,6 +539,11 @@ export function openShuffle(opts = {}) {
     ctx.restore();
   }
   function drawConfetti() {
+    if (ART.flag) {   // 结算时球道两头挂一串三角彩旗，跟着海风轻轻晃
+      const im = ART.flag, fw = Math.max(26, LAY.scale * 12), fh = fw * im.height / im.width, t = performance.now() / 1000;
+      for (let i = 0; i < 5; i++) {const fx = LAY.x + LAY.w * (i + .5) / 5, fy = LAY.y - fh * .2;
+        ctx.save(); ctx.translate(fx, fy); ctx.rotate(Math.sin(t * 2.2 + i * 1.3) * .12); ctx.drawImage(im, -fw / 2, 0, fw, fh); ctx.restore();}
+    }
     for (const c of CON) {
       ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.a); ctx.fillStyle = c.c;
       ctx.fillRect(-c.r / 2, -c.r, c.r, c.r * 2); ctx.restore();
