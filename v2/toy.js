@@ -41,10 +41,23 @@ export function makeToy(THREE0, {lo = false} = {}) {
     // 头：大圆脑袋 + 头发（盖住头顶和后脑勺）+ 黑豆眼 + 腮红 + 小嘴
     const head = new THREE.Group(); head.position.set(0, 1.32, 0); g.add(head);
     put(head, new THREE.SphereGeometry(.3, 22, 16), skin, 0, 0, 0).scale.set(1, .96, .95);
-    if (!o.helmet) {
+    // 发型（生图建模 12-04，总策划：小人重复感重）：hairStyle = short 短发（默认，原来的样子）/ pony 马尾 / bun 丸子头 / buzz 寸头 / cap 戴帽子 / bob 齐耳短发 / elder 老人短发
+    const hs = o.hairStyle || 'short';
+    if (!o.helmet && hs === 'cap') {
+      const cm = M(o.cap || '#2b3a55', {roughness: .7});
+      put(head, new THREE.SphereGeometry(.315, 22, 14, Math.PI + .2, Math.PI - .4, Math.PI * .45, Math.PI * .35), hair, 0, .02, -.03).rotation.x = -.35;   // 帽子下面露出后脑勺头发（只在后半圈，不绕到脸上）
+      put(head, new THREE.SphereGeometry(.33, 22, 12, 0, Math.PI * 2, 0, Math.PI * .42), cm, 0, .03, -.01).rotation.x = -.18;              // 棒球帽帽顶
+      put(head, RB(.34, .035, .2, .015), cm, 0, .13, .27).rotation.x = .12;                                                                // 帽檐
+    } else if (!o.helmet && (hs === 'buzz' || hs === 'elder')) {
+      put(head, new THREE.SphereGeometry(.307, 22, 14, 0, Math.PI * 2, 0, Math.PI * (hs === 'buzz' ? .47 : .5)), hair, 0, .015, -.02).rotation.x = -.38;   // 贴着头皮，没有刘海
+      if (hs === 'elder') for (const sd of [-1, 1]) put(head, new THREE.SphereGeometry(.07, 8, 6), hair, sd * .27, -.02, -.06);                   // 老人：两鬓一点白发
+    } else if (!o.helmet) {
       put(head, new THREE.SphereGeometry(.315, 22, 14, 0, Math.PI * 2, 0, Math.PI * .52), hair, 0, .02, -.02).rotation.x = -.35;
+      if (hs === 'bob') put(head, new THREE.SphereGeometry(.33, 22, 14, Math.PI / 2 + .95, Math.PI * 2 - 1.9, 0, Math.PI * .66), hair, 0, -.01, -.05).rotation.x = -.12;   // 齐耳：两边和后面垂下来（前面脸那一块空出来）
       put(head, new THREE.SphereGeometry(.12, 10, 8), hair, .1, .2, .14);
       put(head, new THREE.SphereGeometry(.11, 10, 8), hair, -.12, .21, .12);
+      if (hs === 'pony') {put(head, new THREE.CapsuleGeometry(.075, .2, 4, 8), hair, 0, -.06, -.33).rotation.x = .45; put(head, new THREE.SphereGeometry(.055, 8, 6), M(o.band || '#c0503f'), 0, .08, -.3);}   // 马尾 + 发圈
+      if (hs === 'bun') put(head, new THREE.SphereGeometry(.13, 12, 10), hair, 0, .29, -.1);                                                   // 丸子头
     } else {
       const hm = M(o.helmet, {roughness: .35});
       put(head, new THREE.SphereGeometry(.345, 22, 14, 0, Math.PI * 2, 0, Math.PI * .55), hm, 0, .02, -.01).rotation.x = -.25;
@@ -58,6 +71,10 @@ export function makeToy(THREE0, {lo = false} = {}) {
       put(head, new THREE.CircleGeometry(.04, 12), M('#ff9a9a', {transparent: true, opacity: .55}), sd * .17, -.08, .262).rotation.y = sd * .5;
     }
     put(head, new THREE.SphereGeometry(.04, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), M('#c8463a'), 0, -.1, .27).rotation.x = -.3;
+    if (o.glasses) {const gm = M('#2b2d31', {roughness: .4}); for (const sd of [-1, 1]) put(head, new THREE.TorusGeometry(.058, .009, 5, 12), gm, sd * .1, .0, .29); put(head, RB(.06, .012, .012, .005), gm, 0, .01, .295);}   // 老人眼镜
+    // 年龄：kid 小孩整体缩到 0.7、头相对大一点；elder 老人矮一点（0.95）。身材高矮胖瘦由摆放的人按实例缩放（looks.js 给 k / w）
+    if (o.age === 'kid') {g.scale.setScalar(.7); head.scale.setScalar(1.12); head.position.y = 1.34;}
+    else if (o.age === 'elder') g.scale.setScalar(.95);
     g.userData = {arms, legs, head};
     return g;
   }
@@ -162,8 +179,8 @@ export function makeToy(THREE0, {lo = false} = {}) {
   }
   // 走路的行人：Q 版小人合成一个几何体，腿、胳膊带上部位编号和关节高度（街上行人的着色器拿来摆腿摆手）
   function walkerGeo(opts) {
-    const ch = chibi(opts), {legs, arms} = ch.userData;
-    const partOf = o => {for (let p = o; p; p = p.parent) {const i = legs.indexOf(p); if (i >= 0) return [(1 + i) / 10, p.position.y]; const j = arms.indexOf(p); if (j >= 0) return [(3 + j) / 10, p.position.y];} return [0, 0];};
+    const ch = chibi(opts), {legs, arms} = ch.userData, sc = ch.scale.y;   // 小孩、老人整体缩放过：关节高度（摆腿摆手的支点）也要跟着缩
+    const partOf = o => {for (let p = o; p; p = p.parent) {const i = legs.indexOf(p); if (i >= 0) return [(1 + i) / 10, p.position.y * sc]; const j = arms.indexOf(p); if (j >= 0) return [(3 + j) / 10, p.position.y * sc];} return [0, 0];};
     return bake(ch, partOf);
   }
 

@@ -1,6 +1,7 @@
 // 街景：人行道抬高 + 路缘石、树池、街具、红绿灯、公交站（真实站名）、路边停车、车流、行人
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=602';
+import {makeToy} from './toy.js?v=603';
+import {makeLooks} from './looks.js?v=603';
 
 export async function makeStreet(ctx, onp) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL} = ctx;
@@ -174,7 +175,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   const CARG = {};
   for (const n of new Set(CARN)) {const [k, col] = CDEF[n]; const g = mergeGeometries(TOYS.bake(TOYS.vehicle(k, col))); CARG[n] = {g, mat: carMat};}
   // 生图建模（汽车第二批）：街上车流换成 assets/cars 的街车模型（street_cars.js：每款近 / 远两档实例化、BRT 高架、观光车、共享单车）；模型读好之前先用上面的玩具车
-  const SCAR = (await import('./street_cars.js?v=602')).makeStreetCars(ctx, {ST, ground});
+  const SCAR = (await import('./street_cars.js?v=603')).makeStreetCars(ctx, {ST, ground});
   Object.assign(CLEN, SCAR.CLEN);
   onp?.(.3);
   // 路边停车（每块近景）
@@ -283,7 +284,8 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
 
   // ---------- 行人（旧版的走路动作：UV 里存部位，顶点着色器摆腿摆手） ----------
   // 行人：玩具风 Q 版小人（宣传图），六套衣服配色；腿和胳膊带部位编号，着色器照旧摆腿摆手
-  const PEDV = [{shirt: '#4f86e0', collar: true}, {shirt: '#e2554a', hair: '#2b211c'}, {shirt: '#3fb07a', pants: '#5a6f8f'}, {shirt: '#f2b632', hair: '#6b4a32'}, {shirt: '#f08ab0', pants: '#f4f2ea', hair: '#3a2c26'}, {shirt: '#9a6ad6', pants: '#5a6f8f', collar: true}];
+  // 生图建模 12-04（总策划：路人闲聊截图里两个并排走的人连衣服都一样）：6 套固定穿着 → 16 种长相（looks.js：发型、发色、肤色、上衣下装分开、大人老人小孩、高矮胖瘦）
+  const PEDV = makeLooks(16, 3);
   const PEDG = PEDV.map(o => mergeGeometries(TOYS.walkerGeo(o)));
   const pedWalk = (sh, tint) => {
     sh.uniforms.uT = U.uTime;
@@ -349,7 +351,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
       const p = PP[PW[Math.floor(Math.random() * PW.length)]]; const s = Math.random() * p.len;
       const [x, z] = posAt(p, s); const d = Math.hypot(x - fx, z - fz);
       if (d > R) continue;
-      peds.push({p, s, dir: Math.random() < .5 ? 1 : -1, v: rr(1, 1.5), off: rr(-p.w, p.w), m: Math.floor(Math.random() * 6), sc: rr(.93, 1.07), x, z}); return;
+      peds.push({p, s, dir: Math.random() < .5 ? 1 : -1, v: rr(1, 1.5), off: rr(-p.w, p.w), m: Math.floor(Math.random() * PEDV.length), sc: rr(.96, 1.04), x, z}); return;
     }
   }
   function pedsUpdate(dt, f) {
@@ -365,7 +367,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
       let y;
       if (p.p.ys) {const P = p.p, L = P.L; let k = 1; while (k < L.length - 1 && L[k] < p.s) k++; const t = Math.max(0, Math.min(1, (p.s - L[k - 1]) / ((L[k] - L[k - 1]) || 1))); y = P.ys[k - 1] + (P.ys[k] - P.ys[k - 1]) * t;}
       else y = p.p.y !== undefined ? p.p.y : Math.max(ground(p.x, p.z), .5) + .15;
-      mm.compose(pv.set(p.x, y, p.z), q4.setFromEuler(e3.set(0, a + (p.dir < 0 ? Math.PI : 0), 0)), new V3(p.sc, p.sc, p.sc));
+      mm.compose(pv.set(p.x, y, p.z), q4.setFromEuler(e3.set(0, a + (p.dir < 0 ? Math.PI : 0), 0)), new V3(p.sc * (PEDV[p.m].w || 1), p.sc * (PEDV[p.m].k || 1), p.sc * (PEDV[p.m].w || 1)));
       const d = Math.hypot(p.x - cam.x, y - (cam.y ?? y), p.z - cam.z);
       if (d < PL.near) pedMesh[p.m].setMatrixAt(cnt[p.m]++, mm);
       else if (d < PL.mid) {pedMid.setMatrixAt(nM, mm); pedMid.setColorAt(nM++, PEDC[p.m]);}
