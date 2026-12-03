@@ -8,9 +8,9 @@
 // 坐标：商场本地 (lx, lz)（原点两塔中点、x 沿两塔连线），y 是相对商场地坪 Y0 的高度；整体挂在 MALL.inner 下面、跟着商场一起显示/隐藏
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeFolk} from './toyfolk.js?v=571';
-import {buildShops} from './mall_shops.js?v=571';
-import {makePlayer, filmList} from './media.js?v=571';   // 影城放真片（玩法设计）
+import {makeFolk} from './toyfolk.js?v=574';
+import {buildShops} from './mall_shops.js?v=574';
+import {makePlayer, filmList} from './media.js?v=574';   // 影城放真片（玩法设计）
 
 export function makeMallMore(ctx, MALL) {
   const {THREE} = ctx, PI = Math.PI, DS = THREE.DoubleSide, V3 = THREE.Vector3;
@@ -503,8 +503,10 @@ export function makeMallMore(ctx, MALL) {
     F.pl(0, .432, 1.2, .26, .62, signM('冰淇淋 ¥15', '芒果 · 抹茶 · 海盐', '#ffffff', '#e0463c', 384, 84));
     standP(1, F, 0, -.85, 0); blk(1, ...F.p(0, -.25), 2.0, 1.8, F.r);
     const FL = [['芒果', 10, 'mango'], ['抹茶', 10, 'matcha'], ['海盐椰子', 10, 'coco'], ['花生（厦门风味）', 12, 'peanut']];
-    ia(1, F, 0, 1.1, 1.8, () => ['买个冰淇淋', '¥15 · 体力 +10'], () => openMenu('冰淇淋车 · ¥15 一个', FL.map(([n, st, id]) => ({n, sub: '体力 +' + st, act: () => {
-      const r = buy({n: n + '冰淇淋', p: 15, st, kind: 'food', id: 'mall_icecream_' + id, d: '世茂商场 2F 冰淇淋车 · ' + n + '口味', where: '世茂商场 · 冰淇淋车'}); if (!r.ok) return; say(n + '冰淇淋，好凉！', '体力 +' + r.gain);}}))));
+    // 玩法设计 12-03：背包里有「冰淇淋券」就免费换一个（每次用一张）
+    const ICN = '冰淇淋券', icN = () => ctx.game && ctx.game.countItem ? ctx.game.countItem(ICN) : 0;
+    ia(1, F, 0, 1.1, 1.8, () => ['买个冰淇淋', icN() ? `有 ${icN()} 张冰淇淋券 · 免费换一个` : '¥15 · 体力 +10'], () => {const nc = icN(); openMenu(nc ? `冰淇淋车 · 用券免费（还有 ${nc} 张）` : '冰淇淋车 · ¥15 一个', FL.map(([n, st, id]) => ({n, sub: (nc ? '用券免费 · ' : '') + '体力 +' + st, act: () => {
+      const free = icN() > 0, r = buy({n: n + '冰淇淋', p: free ? 0 : 15, st, kind: 'food', id: 'mall_icecream_' + id, d: '世茂商场 2F 冰淇淋车 · ' + n + '口味', where: '世茂商场 · 冰淇淋车'}); if (!r.ok) return; if (free) ctx.game.useItem(ICN); say(n + '冰淇淋，好凉！', (free ? '用了一张冰淇淋券 · ' : '') + '体力 +' + r.gain);}})));});
   }
 
   // ---------- 文创市集（南边三个小摊） ----------
@@ -711,8 +713,11 @@ export function makeMallMore(ctx, MALL) {
     {const [x, z] = F.p(1.1, D - 1.32); cup.position.set(x, LV[k] + 1.22, z);} HEYTEA.cup = cup;
     ia(k, F, -1.4, D - 2.1, 1.7, () => HEYTEA.order ? (HEYTEA.order.ready ? ['奶茶好了', '去右边出杯口取'] : ['正在做…', HEYTEA.order.n + ' · 稍等一下']) : ['点一杯喜茶', '多肉葡萄 · 芝芝莓莓 · 波波牛乳……'], () => {
       if (HEYTEA.order) {say(HEYTEA.order.ready ? '你的' + HEYTEA.order.n + '好了' : '还在做', HEYTEA.order.ready ? '到右边出杯口拿' : '店员在摇，马上好'); return;}
-      openMenu('喜茶 · 点单', TEA.map(([n, p, st, d, id]) => ({n, sub: `¥${p} · 体力 +${st}`, act: () => {if (!pay(p, W + ' · ' + n)) return;   // 点单时付钱；取茶时才喝（回体力、记图鉴）
-        HEYTEA.order = {n, st, d, id, t: 0, ready: false}; say(`点了一杯${n}`, '大约十秒 · 好了会叫你'); blip(990, .1);}})));});
+      // 玩法设计 12-03：背包里有「喜茶 5 元券」（大转盘转到的）就自动用一张，每杯减 ¥5
+      const G_ = ctx.game, CPN = '喜茶 5 元券', nc = G_ && G_.countItem ? G_.countItem(CPN) : 0;
+      openMenu('喜茶 · 点单' + (nc ? ` · 有 ${nc} 张 5 元券，自动用一张` : ''), TEA.map(([n, p, st, d, id]) => {const q = nc ? Math.max(0, p - 5) : p; return {n, sub: nc ? `用券 ¥${q}（原价 ¥${p}）· 体力 +${st}` : `¥${p} · 体力 +${st}`, act: () => {
+        if (nc && G_.countItem(CPN) > 0) {if (!pay(q, W + ' · ' + n + '（用 5 元券）')) return; G_.useItem(CPN);} else if (!pay(p, W + ' · ' + n)) return;   // 点单时付钱；取茶时才喝（回体力、记图鉴）
+        HEYTEA.order = {n, st, d, id, t: 0, ready: false}; say(`点了一杯${n}`, nc ? '用了一张 5 元券 · 大约十秒，好了会叫你' : '大约十秒 · 好了会叫你'); blip(990, .1);}};}));});
     ia(k, F, 1.1, D - 2.1, 1.6, () => HEYTEA.order && HEYTEA.order.ready ? ['取茶', HEYTEA.order.n + ' · 出杯口'] : ['出杯口', HEYTEA.order ? '还在做…' : '先在左边吧台点单'], () => {const o = HEYTEA.order;
       if (!o) {say('出杯口还空着', '先到左边吧台点一杯'); return;} if (!o.ready) {say('还在做', '店员在摇了，再等几秒'); return;}
       HEYTEA.order = null; cup.visible = false; ate(buy(eatO(o.n, 0, o.st, o.id, '1F 喜茶 · ' + o.d, W)), o.n, o.d);});

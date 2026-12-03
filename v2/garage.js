@@ -1,7 +1,7 @@
 // 车库：车型目录（出租车、轿车、SUV、厢式货车、跑车、警车、电动车）、买车 / 选车、叫车到路边、上下车动画
 // 模型：优先用 assets/vehicles/*.glb（Kenney Car Kit，CC0）；没有就用玩具风程序模型顶上
 // 价格、性能都是游戏内示意数值
-import {makeToy} from './toy.js?v=571';
+import {makeToy} from './toy.js?v=574';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -363,7 +363,16 @@ ${c.bike ? '<div class="stat"><span>速度</span>' + bar(8.6, 40) + '</div><div 
     const S = drive.S; if (Math.abs(S.v) > 1.2) {ctx.toast && ctx.toast('先停车', '车速降到 0 再下车'); return;}
     const R = api.ride && api.ride.R; if (R && (R.st === 'trip' || (R.st === 'pickup' && R.boarded))) {ctx.toast && ctx.toast('车上有乘客', '先把乘客送到再下车'); return;}
     api.lock(true); S.v = 0;
+    parkFee(S);
     animate('out', p => {api.lock(false); api.exitDrive(p);});
+  }
+  // 地库停车费（玩法设计 12-03，总策划拍板 A）：开车到世茂商场 / 双子塔一带（双子塔中心 180 米内）下车，收 ¥10；背包里有「停车 2 小时」券就用券抵；钱不够保安也放行
+  function parkFee(S) {
+    const T = ctx.W && ctx.W.towers; if (!T || Math.hypot(S.x - T.x, S.z - T.z) > 180 || byId(G.cur).bike) return;
+    const g = ctx.game, CPN = '停车 2 小时';
+    if (g && g.countItem && g.countItem(CPN) > 0 && g.useItem(CPN)) {ctx.toast && ctx.toast('世茂地库 · 用了一张停车券', `「停车 2 小时」抵掉 ¥10 停车费 · 还剩 ${g.countItem(CPN)} 张`); return;}
+    if (W && W.spend(10, '世茂地库 · 停车费')) ctx.toast && ctx.toast('世茂地库 · 停车费 ¥10', '商场大转盘转到「停车 2 小时」券可以抵');
+    else ctx.toast && ctx.toast('停车费 ¥10 付不起', '保安挥挥手让你先停着');
   }
   // 3 键：步行时叫车 + 走过去上车；俯瞰时直接上车（老办法）
   function pressDrive() {

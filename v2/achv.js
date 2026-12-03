@@ -37,6 +37,10 @@ const ACHV = [
   {id: 'cruise_1', cat: '交通', n: '出海看厦门', d: '登一次东渡邮轮', ic: '🛳️', goal: 1, r: 60, on: 'cruise', count: 'times'},
   // 邮轮（玩法设计 12-03，cruise_ride.js 发 cruise_voyage = 航线 'A' / 'B'、cruise_photo = 拍照点 id）；原来记在 xm.cruise.ach，旧存档在 makeAchv 里迁过来、不重复发奖
   {id: 'cruise_night', cat: '交通', n: '夜游鹭江', d: '坐完一趟鹭江夜游，看到双子塔灯光秀', ic: '🌃', goal: 1, r: 30, on: 'cruise_voyage', count: 'times', arg: 'B'},
+  // 送手信（玩法设计 12-03，gifts.js 好感满 5 颗心发 favor_max = 人物 id）；奖励总额要压在 3000 以内：30 + 20
+  {id: 'favor_xu', cat: '逛', n: '老许的讲解', d: '和胡里山炮台的老许成了熟人，听他讲完克虏伯大炮的故事', ic: '💣', goal: 1, r: 30, on: 'favor_max', count: 'times', arg: 'xu'},
+  {id: 'shelf_6', cat: '生活', n: '我的厦门小屋', d: '在家里的置物架上摆满一层（6 样）', ic: '🧸', goal: 1, r: 0, on: 'shelf_full', count: 'times'},   // 奖励总额已经到 3000 上限，这个只给成就不给钱（shelf.js）
+  {id: 'favor_all', cat: '逛', n: '厦门有熟人', d: '林阿姨、小周、老许、阿琴，四个熟人的好感都满了', ic: '🤝', goal: 4, r: 20, on: 'favor_max', count: 'unique'},
   {id: 'cruise_photog', cat: '收集', n: '邮轮摄影师', d: '在「鼓浪屿号」上把船头、船名牌、救生圈墙、两台望远镜都拍一遍', ic: '🛳️', goal: 5, r: 50, on: 'cruise_photo', count: 'unique'},
   // ---------------- 生活 ----------------
   {id: 'buy_1', cat: '生活', n: '买买买', d: '买下第一样手信', ic: '🛍️', goal: 1, r: 20, on: 'buy', count: 'unique'},
