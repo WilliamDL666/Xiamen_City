@@ -106,7 +106,10 @@ export async function makeZslRefine(ctx, W) {
       for (let s = 0; s < Lg; s += 1) {const x = ax + ux * s, z = az + uz * s; acc += 1;
         const w = ctx.whereAmI ? ctx.whereAmI(x, z) : '', onCar = /思明南路|新华路|公园南路/.test(w.split(' · ').pop()) && !/中山路/.test(w.split(' · ').pop());
         if (acc >= nextL && !onCar && fronted(x + nx * (QF - 1.5), z + nz * (QF - 1.5)) && fronted(x - nx * (QF - 1.5), z - nz * (QF - 1.5))) {nextL = acc + 24;   // 路灯：两侧各一盏，每 24 米，立在廊柱外 1.5 米
-          for (const sg of [-1, 1]) {const lx = x + nx * sg * (QF - 1.5), lz = z + nz * sg * (QF - 1.5), y = ctx.ground(lx, lz);
+          for (const sg of [-1, 1]) {let lx = x + nx * sg * (QF - 1.5), lz = z + nz * sg * (QF - 1.5);
+            // 地编 12-03（总策划）：奶茶店「鹭岛茶语」（workshops.js）柜台正前方那盏挡住柜台镜头和排队的人 → 顺街往西挪 0.96 米，正好对齐西边那根廊柱（藏在柱子前面）
+            if (Math.hypot(lx - -1613.6, lz - -1484.6) < 3) {lx -= ux * .96; lz -= uz * .96;}
+            const y = ctx.ground(lx, lz);
             LAMPS.push([lx, y, lz, Math.atan2(ux, uz) + PI / 2]); ctx.addObs && ctx.addObs(lx, lz, .22, 4.4);
             if (lampGlb) continue;   // 有生图建模的铸铁路灯模型就用模型（下面实例化），没有才用代码拼的简化版
             addF(new THREE.CylinderGeometry(.16, .22, .5, 8), '#1f2326', W4(lx, y + .25, lz)); addF(new THREE.CylinderGeometry(.07, .09, 3.6, 8), '#22272b', W4(lx, y + 2.3, lz));
