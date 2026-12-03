@@ -164,7 +164,7 @@ for T in TOWERS: make_tower(T)
 
 # ------------------------------------------------------------------ 商场（三层，0~23 米）
 MO = rrect(0, 3, 98, 49, 20, seg=8)
-prism(offset(MO, -3.2), 0, 6.0, lit)                                  # 首层店堂的暖光面
+prism(offset(MO, -3.2), 0, 6.0, lit, cap_top=False)                   # 首层店堂的暖光面（2026-12-03：不要顶盖——顶盖横在商场中庭 6 米高处，挡住中庭往上看和扶梯口，用户截图「中庭看不到上面」）
 prism(offset(MO, -1.3), 0, 6.2, sglass, cap_top=False)                # 首层橱窗玻璃（往里收 1.3 米，上面石材挑出来）
 for p, t, nrm, s_ in resample(MO, 9.0):
     if 40 < p.y and -4 < p.x < 14: continue                            # 正门门洞

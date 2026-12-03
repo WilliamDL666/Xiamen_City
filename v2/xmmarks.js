@@ -45,8 +45,8 @@ export async function makeXmMarks(ctx) {
   const farReg = o => {if (o) FARL.push(o);};
   (ctx.onFrame = ctx.onFrame || []).push(dt => {farT -= dt || 0; if (farT > 0) return; farT = .5; const P = ctx.camera && ctx.camera.position; if (!P) return; let built = 0;
     for (const o of FARL) {if (!o.parent) continue; const far = o.position.distanceTo(P) > FAR_D; if (o.userData.__far === far) continue;
-      if (far && !o.userData.__farG) {if (built++ >= 2) continue; for (const c of o.children) c.userData.__det = true; const g = farOf(o); o.add(g); o.userData.__farG = g;}   // 一次最多现做两栋
-      o.userData.__far = far; for (const c of o.children) {if (c === o.userData.__farG) c.visible = far; else if (c.userData.__det) c.visible = !far;}}});
+      if (far && !o.userData.__farG) {if (built++ >= 2) continue; for (const c of o.children) {c.userData.__det = true; c.userData.__vis0 = c.visible;} const g = farOf(o); o.add(g); o.userData.__farG = g;}   // 一次最多现做两栋；__vis0 记下原来藏没藏（生图建模 12-03：帝景苑最高那栋的 dj_ph_* 是故意藏掉的，回到近处不能再打开，不然大平层窗外被模型玻璃挡住）
+      o.userData.__far = far; for (const c of o.children) {if (c === o.userData.__farG) c.visible = far; else if (c.userData.__det) c.visible = !far && c.userData.__vis0 !== false;}}});
   const loadBld = n => cache['bld:' + n] || (cache['bld:' + n] = GL.loadAsync(`../assets/bld/${n}.glb?v=2`).then(g => {prepBld(g.scene); return g.scene;}));
   const bldJson = n => fetch(`../assets/bld/${n}.json?v=2`).then(r => r.json());
   // 按 assets/bld/<n>.json 的 c / face 摆，y 给定（缺省用 json 的 g）；返回 {m, y, P}，P(lx, lz) = 模型局部 → 世界 xz

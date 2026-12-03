@@ -1,8 +1,8 @@
 // 手工地标，按真实坐标摆：双子塔 + 世茂商场、演武大桥、中山路骑楼、海堤和鹭江道步道
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeMall} from './mall.js?v=555';
-import {makeLedShow} from './ledshow.js?v=555';
+import {makeMall} from './mall.js?v=556';
+import {makeLedShow} from './ledshow.js?v=556';
 
 export async function makeLandmarks(ctx, onp) {
   // 地编 降绘制（2026-11-30）：全城一张的大网格被 perf.js splitBig 切成 900 米一块，镜头前每块都算一次绘制（远到看不见的细东西也画）。
@@ -84,7 +84,7 @@ vec3 ledSample(vec3 P,out float um){
     // 生图建模：Blender 重建的双子塔 + 商场 + 帆形副楼（assets/bld/towers.glb，tools/v2/bld/b_towers.py），坐标系和旧 towers.glb / mall.glb 一样，一个文件替代两个。
     // 材质自带 userData.toy；两座塔的玻璃（tw_a_glass / tw_b_glass）换成带夜间灯光秀的版本；lit（商场里的暖光面）夜里亮
     const ledOf = m0 => {const m = m0.clone(); m.userData.toy = true; m.envMapIntensity = 1.1; m.onBeforeCompile = twLed.onBeforeCompile; m.customProgramCacheKey = () => 'twled-bld'; return m;};
-    const gl = await GL.loadAsync('../assets/bld/towers.glb?v=2');
+    const gl = await GL.loadAsync('../assets/bld/towers.glb?v=3');
     gl.scene.position.set(TW.x, g0 - .5, TW.z); gl.scene.rotation.y = TH; gl.scene.updateMatrixWorld(true);
     const ledM = new Map(), litMs = new Set(), TWPLAIN = [];
     gl.scene.traverse(o => {
@@ -170,11 +170,11 @@ vec3 ledSample(vec3 P,out float um){
     // A 塔（300 米那栋）里面：电梯上 37F 康莱德空中大堂、45F 海景套房、55F 云上厦门观光厅、58F 户外空中步道（tower.js）
     // 加载提速（生图建模）：A 塔室内（tower.js）+ 大门招牌挪到开场后的后台任务（ctx.deferBuild）；玩家开局就在塔边（读档在里面）时 main.js 会在开场前先建好
     (ctx.deferBuild = ctx.deferBuild || []).push({name: '双子塔室内', x: TW.x, z: TW.z, r: 320, run: async () => {
-    try {const tall = twMeshes.reduce((a, m) => {m.geometry.computeBoundingBox(); return !a || m.geometry.boundingBox.max.y > a.geometry.boundingBox.max.y ? m : a;}, null); const {makeTowerInterior} = await import('./tower.js?v=555'); ctx.towerA = await makeTowerInterior(ctx, {TW, MALL, mesh: tall});} catch (e) {console.error('双子塔室内', e);}
-    try {const {makeEntranceSigns} = await import('./entrance_signs.js?v=555'); ctx.entranceSigns = makeEntranceSigns(ctx);} catch (e) {console.error('大门招牌', e);}
+    try {const tall = twMeshes.reduce((a, m) => {m.geometry.computeBoundingBox(); return !a || m.geometry.boundingBox.max.y > a.geometry.boundingBox.max.y ? m : a;}, null); const {makeTowerInterior} = await import('./tower.js?v=556'); ctx.towerA = await makeTowerInterior(ctx, {TW, MALL, mesh: tall});} catch (e) {console.error('双子塔室内', e);}
+    try {const {makeEntranceSigns} = await import('./entrance_signs.js?v=556'); ctx.entranceSigns = makeEntranceSigns(ctx);} catch (e) {console.error('大门招牌', e);}
     }});
     // 商场走廊里能玩的东西：小火车、抓娃娃、打地鼠、投篮、美食广场、影城……（mall_more.js）
-    try {const {makeMallMore} = await import('./mall_more.js?v=555'); ctx.mallMore = makeMallMore(ctx, MALL);} catch (e) {console.error('商场里的玩意', e);}
+    try {const {makeMallMore} = await import('./mall_more.js?v=556'); ctx.mallMore = makeMallMore(ctx, MALL);} catch (e) {console.error('商场里的玩意', e);}
     // 大门看得见（地编 D7）：门头招牌、地面发光引导、商场里去 A 塔电梯的指路、A 塔 3号入口（entrance_signs.js，位置取自 entrances.js）
     // 大门招牌（entrance_signs.js）要用到 ctx.towerA，跟 A 塔室内一起放进上面那个后台任务里建
     // 新引擎曝光和环境光不一样：室内自发光压一压

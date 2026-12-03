@@ -14,6 +14,7 @@ export function makeFood3D(ctx) {
   if (/nofood3d/.test(location.search)) return null;
   const {THREE, scene, camera, GL} = ctx, V3 = THREE.Vector3;
   const mat = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .6, metalness: 0}); mat.userData.toy = true;
+  const SCALE = 1.25;   // 总策划 12-03 定：玩具小人头大，真实尺寸的菜看着偏小 → 所有菜统一放大 1.25 倍（碗口 15～22 厘米）
   // ---- GLB → 一块顶点色几何（材质颜色烘进顶点色）----
   const cache = new Map();
   const geoOf = id => {
@@ -24,7 +25,7 @@ export function makeFood3D(ctx) {
         for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k);
         const c = o.material.color || new THREE.Color(1, 1, 1), n = q.attributes.position.count, a = new Float32Array(n * 3);
         for (let i = 0; i < n; i++) {a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b;} q.setAttribute('color', new THREE.BufferAttribute(a, 3)); gs.push(q);});
-      const m = mergeGeometries(gs); m.computeBoundingSphere(); return m;}).catch(e => {console.warn('美食模型', id, e); return null;}));
+      const m = mergeGeometries(gs); m.scale(SCALE, SCALE, SCALE); m.computeBoundingSphere(); return m;}).catch(e => {console.warn('美食模型', id, e); return null;}));
     return cache.get(id);
   };
   // 一批摆放 [{x, y, z, ry, id}] → 合并成一个网格（父节点坐标系里）
@@ -62,7 +63,7 @@ export function makeFood3D(ctx) {
   (ctx.onFrame = ctx.onFrame || []).push(dt => {
     for (let i = shown.length - 1; i >= 0; i--) {const o = shown[i]; o.t += dt || 0;
       if (!o.table) {   // 端在手边：镜头右下方 0.5 米，略朝下倾
-        tmp.set(.17, -.26, -.52).applyQuaternion(camera.quaternion).add(camera.position); o.me.position.copy(tmp);
+        tmp.set(.2, -.3, -.62).applyQuaternion(camera.quaternion).add(camera.position); o.me.position.copy(tmp);
         o.me.quaternion.copy(camera.quaternion).multiply(qy.setFromAxisAngle(new V3(1, 0, 0), .55));}
       const P = ctx.__P, away = P && Math.hypot(P.x - o.x0, P.z - o.z0) > 4;
       const k = o.t > o.life - 3 ? Math.max(0, (o.life - o.t) / 3) : 1;   // 最后 3 秒慢慢「吃完」
@@ -91,7 +92,7 @@ export function makeFood3D(ctx) {
       const m4 = new THREE.Matrix4(); for (let n = 0; n < im.count; n++) {im.getMatrixAt(n, m4); if (nearZ(m4.elements[12], m4.elements[14])) PL.push({mat: m4.clone(), v});}}
     if (!PL.length) return;
     PL.sort((a, b) => a.mat.elements[12] - b.mat.elements[12]);
-    const DISH = ['scm', 'hlj', 'tsd', 'mxh', 'hst', 'sgt', 'ywt', 'bb', 'zwx', 'yb', 'mc', 'jch'];
+    const DISH = ['scm', 'hlj', 'tsd', 'mxh', 'sgt', 'ywt', 'bb', 'zwx', 'yb', 'hxz'];
     const T = [], F = [], C = [];   // 桌凳几何、菜的摆放、碰撞
     const red = new THREE.Color('#d2352b'), blue = new THREE.Color('#2f6fc0'), steel = new THREE.Color('#b8bec4');
     const piece = (geo, col, m4) => {geo = geo.toNonIndexed(); geo.applyMatrix4(m4); const n = geo.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) {a[i * 3] = col.r; a[i * 3 + 1] = col.g; a[i * 3 + 2] = col.b;} geo.deleteAttribute('uv'); geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); T.push(geo);};
@@ -103,8 +104,9 @@ export function makeFood3D(ctx) {
       piece(new THREE.BoxGeometry(.62, .03, .62), red, L(0, .5, 0)); for (const [a, b] of [[-.27, -.27], [.27, -.27], [.27, .27], [-.27, .27]]) piece(new THREE.BoxGeometry(.04, .5, .04), red, L(a, .25, b));
       for (const [a, b] of [[0, .55], [0, -.55], [.55, 0], [-.55, 0]].slice(0, 2 + (n % 3))) {const col = (n + a * 10 + b * 7) % 2 > .5 ? blue : red; piece(new THREE.CylinderGeometry(.15, .17, .03, 14), col, L(a, .42, b)); piece(new THREE.CylinderGeometry(.13, .16, .41, 14, 1, true), col, L(a, .205, b));}
       // 桌上两三份
-      const k = 2 + (n % 2), y = new V3().setFromMatrixPosition(L(0, .515, 0)).y;
-      for (let j = 0; j < k; j++) {const p = new V3().setFromMatrixPosition(L((j - (k - 1) / 2) * .2, .515, (j % 2 ? .1 : -.08))); F.push({x: p.x, y, z: p.z, ry: n + j, id: DISH[(n * 3 + j) % DISH.length]});}
+      // 桌面 0.62×0.62：两份斜对角摆（中心距 0.38 米）；三份时第三份放小碗小吃（花生汤 / 麻糍 / 韭菜盒）在另一角，放大 1.25 倍后也不叠
+      const k = 2 + (n % 2), y = new V3().setFromMatrixPosition(L(0, .515, 0)).y, SPOT = [[-.15, -.13], [.15, .14], [.17, -.16]], SMALL = ['hst', 'mc', 'jch'];
+      for (let j = 0; j < k; j++) {const p = new V3().setFromMatrixPosition(L(SPOT[j][0], .515, SPOT[j][1])); F.push({x: p.x, y, z: p.z, ry: n + j, id: j < 2 ? DISH[(n * 2 + j) % DISH.length] : SMALL[n % SMALL.length]});}
       const c4 = [[-.35, -.35], [.35, -.35], [.35, .35], [-.35, .35]].map(([a, b]) => {const p = new V3().setFromMatrixPosition(L(a, 0, b)); return [p.x, p.z];});
       C.push({p: c4, bb: [Math.min(...c4.map(q => q[0])), Math.min(...c4.map(q => q[1])), Math.max(...c4.map(q => q[0])), Math.max(...c4.map(q => q[1]))]});
     }
