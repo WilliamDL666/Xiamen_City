@@ -148,3 +148,15 @@ ctx.ui.tip({title: '小提示', text: '按 M 打开大地图', keys: ['M'], ms: 
 - `xmUI.workIn({job, line})`：打卡上班提示（老板头像 + 一句话），走弹窗队列，停 3.2 秒。`job` 可以是 id 或 jobs() 里的对象。
 - `xmUI.workHud({job, rows:[[名, 值], …], left})` → `{set({rows, left}), close()}`：右侧 HUD 列最上面的记分牌，`left` 是剩余秒数（≤20 秒变红跳动，传 null 不显示）。开着时 body 带 `.xwork`。
 - `xmUI.workResult({job, base, per:{n, amt, unit}, tips, bonus, total, stars, line, lvUp:{lv, rank}, onClose})`：下班结算（正中，背后变暗）。不会自动消失，点「好的」或按 Enter / Space / Esc 关，关的时候调 `onClose`（钱在这里加）。会顺手关掉记分牌。`total` 不传就自己加。
+
+## 10. 运动界面 `sportsui.js`（UI设计 12-04，phone_ui.js 引入，挂在 window.xmUI）
+游泳、广场舞的节奏条是外包 `v2/rhythm.js`（任务书 29），不在这里。
+- `xmUI.sportMode(on)`：运动开始 true、结束 false。藏掉右侧 HUD 列、底栏、任务指路、地名、「?」、按 F 提示（body.xsport），并 `xmUI.hold('sport')` 让弹窗、教学卡先排着。
+- `xmUI.countdown(n=3, onGo, goText='开跑！')`：正中大字倒数，数到 0 调 onGo。
+- `xmUI.sportHud({icon, title})` → `{set(o), close()}`：顶部正中计时牌。`o` 里能给 `time`（秒，大字）、`best`、`lap / laps / lapTimes`、`stamina`（0~1，竖条，<25% 变红）、`sprint`（冲刺时体力条描橙边）、`pace: 'ahead'|'behind'`（大字变绿 / 变红）、`extra: [[名, 值]]`（投篮挑战放进球数）。
+- `xmUI.dirPick({cols=3, rows=2, onPick(i)})`：点球选方向，球门格子从左上到右下编号 0~5；方向键 / WASD 移、空格或回车确认，也能鼠标点。
+- `xmUI.charge({label, speed, sweet: [a, b], onRelease(v)})`：按住空格或左键蓄力，0~1 来回涨落，松开回调；进绿区时外框变绿。
+- `xmUI.angle({label, min, max, sweet: [a, b], speed, onLock(deg)})`：半圆表，指针来回摆，按空格或点击锁定。投篮先 angle 再 charge。
+- `xmUI.sportResult({icon, title, main, sub, rows: [[名, 值]], record, prize, line, onClose})`：成绩弹窗；record 为真时有彩纸和「新纪录」印章；点「好的」或回车 / Esc 关。
+- 手机「运动」App：读 `ctx.sports.stats()` → `[{id, n, icon, place, best（文本）, times, rank, board: [{n, v, me}], tip}]`；数据变了 `ctx.emit('sports')`。
+- 秒数格式化：`xmUI.fmtTime(s)` → 「1:05.3」/「42.7」。
