@@ -23,6 +23,7 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const ease = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
 const rnd = s => {const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x);};
 const FONT = '"Microsoft YaHei","PingFang SC","SimHei",sans-serif';
+const BOXLINE = /[?&]ledbox\b/.test(location.search);   // 透视盒子的框线：默认不画
 
 function festival(d = new Date()) {
   const y = d.getFullYear(), md = (d.getMonth() + 1) * 100 + d.getDate(), day = s => {const [m, dd] = s.split('-').map(Number); return new Date(y, m - 1, dd);};
@@ -71,6 +72,7 @@ export function makeLedShow(ctx, {meshes, U}) {
     const d = o.depth ?? .3, x0 = 10, x1 = W - 10, vx = W / 2, vy = y0 + (y1 - y0) * (o.vy ?? .55);
     const bx0 = x0 + (vx - x0) * d * 1.4, bx1 = x1 - (x1 - vx) * d * 1.4, by0 = y0 + (vy - y0) * d, by1 = y1 - (y1 - vy) * d;
     const col = o.line || 'rgba(120,200,255,', a = o.a ?? .55;
+    if (!BOXLINE) return {x0, x1, y0, y1, bx0, bx1, by0, by1, vx, vy, w: x1 - x0};   // 用户 12-03：「厦门你好外面那个框框太奇怪」→ 默认只算位置不画框；?ledbox 看原来的框
     const quad = (pts, fill) => {g.beginPath(); g.moveTo(...pts[0]); for (const q of pts.slice(1)) g.lineTo(...q); g.closePath(); g.fillStyle = fill; g.fill();};
     quad([[x0, y1], [x1, y1], [bx1, by1], [bx0, by1]], lin(y1, by1, [col + (a * .35) + ')', col + '0)']));     // 地板一点反光
     quad([[x0, y0], [bx0, by0], [bx0, by1], [x0, y1]], col + (a * .12) + ')');
