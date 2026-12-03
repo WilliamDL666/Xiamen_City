@@ -1,0 +1,18 @@
+{
+ "id": "longtou",
+ "src": "lm_longtou.glb",
+ "src_hash": "53f849365d2d",
+ "in_cfg": true,
+ "tris_src": 4948340,
+ "tris": 29398,
+ "tris_lo": 3288,
+ "scale": 19.60199,
+ "size": [
+  19.23,
+  12.51,
+  12.0
+ ],
+ "kb": 2711,
+ "kb_lo": 398,
+ "time": "2026-12-03 08:58"
+}

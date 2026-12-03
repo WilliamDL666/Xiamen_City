@@ -330,6 +330,8 @@ def process(path, items, force, norender):
     target = (HI_TALL if h >= TALL_H else HI_NORM) if it else HI_NORM
     if it and it.get('tris'):
         target = min(target, int(it['tris']))
+    if it and it.get('weld'):   # 12-03：碎叶子多的模型（日光岩寺）先焊一遍再减，不然配额全被树叶占了，墙面塌成尖刺
+        weld_mod(ob, float(it['weld']))
     n1 = decimate(ob, target)
     # 远景版：从高模复制再减
     lo = ob.copy(); lo.data = ob.data.copy(); lo.name = 'tripo_lo'
