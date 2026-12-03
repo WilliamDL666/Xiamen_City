@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>沙狐球 · 测试页</title>
+<style>
+  html,body{height:100%;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+    background:radial-gradient(120% 90% at 50% 0%,#24405f,#0a1420 70%);color:#f4efe6;user-select:none;
+    font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+  button{font:inherit;font-size:18px;font-weight:800;letter-spacing:.12em;color:#5a3208;padding:14px 34px;border:0;border-radius:14px;cursor:pointer;
+    background:linear-gradient(180deg,#ffd95e,#f5a623);box-shadow:0 6px 0 #c47c0d,0 14px 30px rgba(0,0,0,.35)}
+  button:active{transform:translateY(4px);box-shadow:0 2px 0 #c47c0d}
+  .tip{font-size:12px;letter-spacing:.08em;color:rgba(244,239,230,.5)}
+  #out{min-height:18px;font-size:13px;color:#ffcf6a;font-variant-numeric:tabular-nums;text-align:center}
+</style>
+</head>
+<body>
+<button id="go" type="button">开始沙狐球</button>
+<div class="tip">一局 3 回合 · 每回合双方各 4 个盘 · Esc 随时离开</div>
+<div id="out"></div>
+<script type="module">
+  import {openShuffle} from './shuffle.js';
+  const out = document.getElementById('out');
+  let game = null;
+  document.getElementById('go').addEventListener('click', () => {
+    if (game) return;
+    game = openShuffle({
+      onEnd: r => {console.log(r); out.textContent = 'onEnd：' + JSON.stringify(r); game = null;},
+      toast: (title, sub) => console.log('[toast]', title, sub),
+    });
+  });
+</script>
+</body>
+</html>
