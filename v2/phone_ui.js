@@ -24,6 +24,7 @@ const NPC = {
   fort: {n: '老许', r: '炮台讲解员', a: '许', c: '#5d6b7a'}, metro: {n: '地铁客服', r: '厦门地铁 1 号线', a: '铁', c: '#ff7300'}, city: {n: '小鹭', r: '城市生活委托', a: '委', c: '#21b38e'},
   stamp: {n: '小鹭', r: '文旅打卡活动', a: '章', c: '#d8473a'}, pc: {n: '阿杰', r: '帝景苑电竞房', a: '杰', c: '#7f5ae0'}, shop: {n: '店员', r: '世茂商场', a: '店', c: '#ff9a4d'}};
 const npcOf = (type, o) => {
+  if (o && o.who && NPC[o.who]) return NPC[o.who];   // 外包文案：每日委托指定发布人
   if (type === 'main') {const k = (o.g && o.g.k) || ''; return k === 'taxi' ? NPC.chen : k === 'food' ? NPC.qiang : k === 'ferry' ? NPC.ferry : k === 'vehicle_buy' ? NPC.car : NPC.guide;}
   if (type === 'side') return {foodie: NPC.food, gly: NPC.qin, driver: NPC.chen, rider: NPC.qiang, gift: NPC.gift, cable: NPC.cable, fort: NPC.fort}[o.id] || NPC.city;
   const k = o.k; return {taxi: NPC.chen, food: NPC.qiang, ferry: NPC.ferry, cable: NPC.cable, eat: NPC.food, buy: NPC.gift, stamp: NPC.stamp, metro: NPC.metro, pcscore: NPC.pc}[k] || (/商场|为系|喜茶|罗森|泡泡玛特|书吧/.test(o.t) ? NPC.shop : NPC.city);
@@ -109,7 +110,7 @@ function taskHTML() {
     const on = o.key === trk && !o.done, pct = Math.round(Math.min(1, o.c / o.n) * 100);
     h += `<div class="xq${on ? ' on' : ''}${o.done ? ' fin' : ''}">
 <div class="xq-top">${avatar(o.npc)}<div class="xq-p"><b>${esc(o.npc.n)}</b><small>${esc(o.npc.r)}</small></div>${on ? '<span class="xq-tag">追踪中</span>' : o.done ? '<span class="xq-tag ok">已完成</span>' : `<span class="xq-tag k">${esc(o.head)}</span>`}</div>
-<div class="xq-t">${esc(o.t)}</div>${o.d ? `<div class="xq-d">${esc(o.d)}</div>` : ''}
+<div class="xq-t">${esc(o.t)}</div>${(() => {const C = window.xmContent, L = C && C.npcLine ? C.npcLine(o.npc.n, o.npc.r, o.done, (o.t || '').length) : ''; return L ? `<div class="xq-d">「${esc(L)}」</div>` : '';})()}${o.d ? `<div class="xq-d">${esc(o.d)}</div>` : ''}
 <ul class="xq-s">${o.steps.map(s => `<li class="${s.ok ? 'ok' : ''}"><i></i>${esc(s.t)}</li>`).join('')}</ul>
 <div class="xq-pg"><i><b style="width:${pct}%"></b></i><span>${Math.min(o.c, o.n)} / ${o.n}</span></div>
 <div class="xq-f"><span class="xq-r">💰 ¥${o.r}${o.extra ? ` · ${esc(o.extra)}` : ''}</span>${o.at ? `<span class="xq-at">📍 ${esc(o.at.n || '')}${o.dist != null ? ' · ' + fmtD(o.dist) : ''}</span>` : ''}</div>

@@ -1003,3 +1003,4 @@ body.xphone #xphbg{display:block}
 /* ---------- 窄屏 ---------- */
 @media (max-width:700px){#help{display:none}#hudR{width:180px;bottom:100px}#hudR #mini{height:140px!important}#hudR #qtrack{display:none!important}#where{font-size:14px;max-width:50vw}#bar button{min-width:52px}#bar button img{width:32px;height:32px}}
 @media (max-height:620px){#hudR #mini{height:150px!important}#qtrack .dd{display:none}}
+.fd .fstory{display:block;font-size:11px;line-height:1.35;color:#8a6a4a;margin-top:4px}

@@ -1,6 +1,6 @@
 // 游戏系统（照设计稿）：手机（接单 / 钱包 / 打卡 / 美食 / 委托 / 背包 / 地图）、钱包收支、体力、小店、景点印章、每日委托
 // 价格、奖励都是游戏内示意数值，可调
-import {nearDoorOf} from './places.js?v=556';   // 打卡：站在景点大门口也算到了（G8）
+import {nearDoorOf} from './places.js?v=560';   // 打卡：站在景点大门口也算到了（G8）
 export function makeGame(ctx, api) {
   const {ground} = ctx;
   const ride = api.ride, guide = api.guide;
@@ -233,6 +233,7 @@ export function makeGame(ctx, api) {
     {const MS = ['镇海路', '中山公园', '将军祠', '文灶', '湖滨东路', '莲坂', '莲花路口', '吕厝'], a = Math.floor(rnd(7) * MS.length), cand = MS.map((_, i) => i).filter(i => Math.abs(i - a) >= 2), b = cand[Math.floor(rnd(8) * cand.length)];
       pool.push({k: 'metro', target: MS[a] + '→' + MS[b], n: 1, r: 30, t: `坐地铁从${MS[a]}站到${MS[b]}站`, atn: MS[a] + '站', d: `在${MS[a]}站闸机刷码进站，到${MS[b]}站下车`});}
     pool.push({k: 'buy', target: 'xb', n: 2, r: 30, t: '买两盒馅饼当手信'});
+    if (ctx.content && ctx.content.dailyPick) pool.push(...ctx.content.dailyPick(rnd, S.stamps));   // 外包文案：每日委托扩充
     // 室内场景委托：只用各场景已经发出的事件。每天只放 1 条候选进池子（和打卡委托一样），大约三天抽中一次（atn = 目标地点名，任务追踪拿它找光柱位置）
     pool.push(Object.assign({n: 1, indoor: true}, INDOOR[Math.floor(rnd(5) * INDOOR.length)]));
     const pick = [Object.assign({c: 0, done: false, n: 1}, MALLSHOP[Math.floor(rnd(6) * MALLSHOP.length)])]; const idx = pool.map((_, i) => i).sort((a, b) => rnd(10 + a) - rnd(10 + b));
@@ -361,7 +362,7 @@ ${todo ? `<div class="card qc" data-go="task"><span class="qi">${IMG(TK_IC[todo.
   function foodPg() {
     const more = Object.keys(S.food).filter(k => S.food[k] > 0 && !ALLF.some(f => f.id === k) && ITEMX[k]);
     const pic = f => FOODPIC.test(f.id) ? `<img class="pic" src="${FOODART(f.id)}" alt="">` : `<span class="ic" style="background:${f.c}">${f.m}</span>`;
-    return `<div class="card tip">在小吃店、便利店、商场、酒店里吃到的东西都记在这里</div><div class="fgrid">` + ALLF.map(f => `<div class="card fd ${S.food[f.id] ? '' : 'lock'}">${pic(f)}<b>${S.food[f.id] ? f.n : '？？？'}</b><span class="chip ${S.food[f.id] ? 'gr' : ''}">${S.food[f.id] ? '吃过 ' + S.food[f.id] + ' 次' : '还没吃过'}</span></div>`).join('') + '</div>'
+    return `<div class="card tip">在小吃店、便利店、商场、酒店里吃到的东西都记在这里</div><div class="fgrid">` + ALLF.map(f => `<div class="card fd ${S.food[f.id] ? '' : 'lock'}">${pic(f)}<b>${S.food[f.id] ? f.n : '？？？'}</b>${S.food[f.id] && ctx.content && ctx.content.foodStory(f.id) ? `<small class="fstory">${ctx.content.foodStory(f.id).story.replace(/[<>&]/g, '')}</small>` : ''}<span class="chip ${S.food[f.id] ? 'gr' : ''}">${S.food[f.id] ? '吃过 ' + S.food[f.id] + ' 次' : '还没吃过'}</span></div>`).join('') + '</div>'
       + (more.length ? `<div class="card">${sec('food', '别处吃到的')}${more.map(k => `<div class="row"><span>${ITEMX[k].n}</span><span class="chip gr">吃过 ${S.food[k]} 次</span></div>`).join('')}</div>` : '');
   }
   function taskPg() {
@@ -440,7 +441,8 @@ ${todo ? `<div class="card qc" data-go="task"><span class="qi">${IMG(TK_IC[todo.
     renderT -= dt; if (phone.open && renderT < 0) {renderT = 1; render();}
   });
   ctx.phoneUI = phone;
-  import('./homes.js?v=556').then(m => m.makeHomes(ctx)).catch(e => console.error('住处', e));   // 玩法设计 12-03：住处成长线（买房、设为家、回家、在家睡觉）
-  import('./stalls.js?v=556').then(m => m.makeStalls(ctx)).catch(e => console.error('小吃摊', e));   // 玩法设计 12-03：中山路沙茶面摊（主线「吃一碗沙茶面」的交互点）
+  import('./homes.js?v=560').then(m => m.makeHomes(ctx)).catch(e => console.error('住处', e));   // 玩法设计 12-03：住处成长线（买房、设为家、回家、在家睡觉）
+  import('./stalls.js?v=560').then(m => m.makeStalls(ctx)).catch(e => console.error('小吃摊', e));   // 玩法设计 12-03：中山路沙茶面摊（主线「吃一碗沙茶面」的交互点）
+  import('./content.js?v=560').then(m => m.makeContent(ctx)).catch(e => console.error('外包文案', e));   // 外包文案：邮轮广播、美食小故事、人物台词、每日委托
   return {S, stampAt, phone, openShop, closeShop, findShop, progress, newTasks, FOOD, GIFT, SNACK, consume, rest, sleep, isNight, itemName, REST_CAP, STAND_CAP};
 }
