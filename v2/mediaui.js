@@ -5,7 +5,9 @@
 //   xmUI.karaoke(songs, opts)             KTV 点歌台（歌单、已点队列、切歌、暂停）
 //   xmUI.lyrics(opts)                     大屏歌词滚动（画在 canvas 上，可直接当 three.js CanvasTexture）
 //   xmUI.playbar(opts)                    播放控制条（暂停 / 继续 / 音量 / 切歌 / 退出）
+import {SONG_ART} from './ui_art.js?v=570';
 const xmUI = window.xmUI = window.xmUI || {};
+const songCv = (s, c = 'cv') => SONG_ART.has(s.id) ? `<img class="${c}" src="../assets/ui/media/song_${s.id}.webp" alt="" onerror="this.remove()">` : '';   // KTV 歌曲封面
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const mmss = s => {s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');};
 const durTxt = s => {s = Math.round(s || 0); const m = Math.floor(s / 60), r = s % 60; return m ? (r ? `${m} 分 ${r} 秒` : `${m} 分钟`) : `${r} 秒`;};
@@ -109,9 +111,9 @@ xmUI.karaoke = function (songs, opts = {}) {
     if (!el) return;
     const f = S.filter, list = songs.filter(s => !f || (s.title + s.orig + s.author).toLowerCase().includes(f));
     const inQ = id => S.queue.some(s => s.id === id), isNow = id => S.now && S.now.id === id;
-    el.querySelector('.lib .ls').innerHTML = list.map((s, i) => `<div class="song${isNow(s.id) ? ' cur' : ''}" data-id="${esc(s.id)}"><span class="no">${String(songs.indexOf(s) + 1).padStart(2, '0')}</span><div class="tx"><b>${esc(s.title)}</b><small>原曲 ${esc(s.orig || '')} · ${esc(s.author || '')}</small></div><span class="du">${mmss(s.dur)}</span>${isNow(s.id) ? '<span class="chip gr">正在唱</span>' : inQ(s.id) ? '<span class="chip">已点</span>' : `<button data-a="add" data-id="${esc(s.id)}">点歌</button>`}</div>`).join('') || '<div class="empty">没找到这首歌</div>';
+    el.querySelector('.lib .ls').innerHTML = list.map((s, i) => `<div class="song${isNow(s.id) ? ' cur' : ''}" data-id="${esc(s.id)}"><span class="no">${String(songs.indexOf(s) + 1).padStart(2, '0')}</span>${songCv(s)}<div class="tx"><b>${esc(s.title)}</b><small>原曲 ${esc(s.orig || '')} · ${esc(s.author || '')}</small></div><span class="du">${mmss(s.dur)}</span>${isNow(s.id) ? '<span class="chip gr">正在唱</span>' : inQ(s.id) ? '<span class="chip">已点</span>' : `<button data-a="add" data-id="${esc(s.id)}">点歌</button>`}</div>`).join('') || '<div class="empty">没找到这首歌</div>';
     const n = S.now;
-    el.querySelector('.now').innerHTML = n ? `<div class="eq${S.paused ? ' off' : ''}"><i></i><i></i><i></i><i></i></div><div class="tx"><small>${S.paused ? '已暂停' : '正在唱'}</small><b>${esc(n.title)}</b><span>原曲 ${esc(n.orig || '')} · ${esc(n.author || '')}</span></div>` : `<div class="tx idle"><small>还没点歌</small><b>从左边挑一首吧</b></div>`;
+    el.querySelector('.now').innerHTML = n ? `${songCv(n, 'cv big')}<div class="eq${S.paused ? ' off' : ''}"><i></i><i></i><i></i><i></i></div><div class="tx"><small>${S.paused ? '已暂停' : '正在唱'}</small><b>${esc(n.title)}</b><span>原曲 ${esc(n.orig || '')} · ${esc(n.author || '')}</span></div>` : `<div class="tx idle"><small>还没点歌</small><b>从左边挑一首吧</b></div>`;
     el.querySelector('.qn').textContent = S.queue.length ? `${S.queue.length} 首` : '';
     el.querySelector('.q').innerHTML = S.queue.map((s, i) => `<div class="qi"><span class="no">${i + 1}</span><div class="tx"><b>${esc(s.title)}</b><small>${mmss(s.dur)}</small></div>${i ? `<button data-a="top" data-id="${esc(s.id)}" title="置顶">↑</button>` : ''}<button data-a="rm" data-id="${esc(s.id)}" title="删掉">✕</button></div>`).join('') || '<div class="empty">队列是空的</div>';
     const pp = el.querySelector('.pp'); pp.textContent = S.paused ? '▶ 继续' : '⏸ 暂停'; pp.disabled = !n; el.querySelector('.nx').disabled = !n;

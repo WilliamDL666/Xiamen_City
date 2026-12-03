@@ -1,7 +1,7 @@
-import {ENTRANCES} from './entrances.js?v=569';
-import './mediaui.js?v=569';   // 影城选片 / KTV 点歌 / 歌词 / 播放控制条（xmUI.mediaPicker、karaoke、lyrics、playbar）
-import './metroui.js?v=569';   // 地铁界面（线路图、到站屏、闸机选站、报站条、跨海横幅、手机地铁 App：xmUI.metro）
-import './phone_ui.js?v=569';   // 手机界面（机身外壳、新主屏、任务 App、设置、追踪卡下一步 / 折叠）
+import {ENTRANCES} from './entrances.js?v=570';
+import './mediaui.js?v=570';   // 影城选片 / KTV 点歌 / 歌词 / 播放控制条（xmUI.mediaPicker、karaoke、lyrics、playbar）
+import './metroui.js?v=570';   // 地铁界面（线路图、到站屏、闸机选站、报站条、跨海横幅、手机地铁 App：xmUI.metro）
+import './phone_ui.js?v=570';   // 手机界面（机身外壳、新主屏、任务 App、设置、追踪卡下一步 / 折叠）
 // 界面公共层（UI设计会话）：样式在 ui.css。
 // 1) 右侧一列 HUD（小地图、钱包时间、体力、任务卡、接单卡）放进 #hudR，自动往下排，窗口矮了也不叠。
 // 2) 各模块的 <style> 是运行时才插进 <head> 的，会排在 ui.css 后面把它盖掉，所以模块加载完后把 ui.css 挪到最后。
@@ -39,8 +39,11 @@ setInterval(() => {
   if (ss || /[?&]notitle\b/.test(location.search)) return;
   const saved = (() => {try {return localStorage.getItem('xm.money') !== null;} catch (e) {return false;}})();
   const el = document.createElement('div'); el.id = 'xtitle';
+  // 夜里进游戏用夜景开始界面：有存档看存档里的游戏时钟（xm.clock，分钟），没存档看电脑本地时间；19 点到 5 点算夜里（和 game.js isNight 一样）
+  const night = (() => {let m = null; try {m = JSON.parse(localStorage.getItem('xm.clock'));} catch (e) {} const h = typeof m === 'number' ? ((m % 1440) + 1440) % 1440 / 60 : new Date().getHours(); return h >= 19 || h < 5;})();
+  if (night) el.classList.add('night');
   // 背景是去掉了旧 Logo / 按钮的插画（tools/ui/clean_title_bg.py），Logo、按钮按窗口大小缩放
-  el.innerHTML = `<img class="bg" src="../assets/ui/img/bg_title_clean.jpg" alt=""><div class="side"><img class="logo" src="../assets/ui/img/logo.png" alt="厦门 · 1:1 玩具城市">
+  el.innerHTML = `<img class="bg" src="../assets/ui/img/${night ? 'bg_title_night' : 'bg_title_clean'}.jpg" alt=""><div class="side"><img class="logo" src="../assets/ui/img/logo.png" alt="厦门 · 1:1 玩具城市">
 <div class="btns"><button class="go"><i>▶</i>${saved ? '继续游戏' : '开始游戏'}</button><button class="hp"><i>?</i>操作说明</button><button class="st"><i>⚙</i>设置</button></div></div>
 <div class="dim"></div><div class="pop" hidden></div>`;
   const pop = el.querySelector('.pop');

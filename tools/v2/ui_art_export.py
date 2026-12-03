@@ -69,13 +69,61 @@ def main():
         save(im, os.path.join(OUT, 'stamp', k + '.png'), optimize=True)
         if k in SPOT_NAMES: stamp[SPOT_NAMES[k]] = k
         else: warn.append(f'印章 stamp_{k}.png 对不上导览里的景点')
+    # ---- 第二批（12-03 晚）：住处效果图、邮轮海报、KTV 封面、地铁广告、手机壁纸和页头、小店横幅、加载图、夜间开始界面 ----
+    # 原图在 raw/ui_1203/<类别>/，照原名导出（只换扩展名）
+    def raw(sub, ext=('.png', '.jpg')):
+        d = os.path.join(SRC, sub)
+        return sorted((os.path.splitext(f)[0], os.path.join(d, f)) for f in os.listdir(d) if f.lower().endswith(ext)) if os.path.isdir(d) else []
+    def has_alpha(im): return im.mode == 'RGBA' and im.getchannel('A').getextrema()[0] < 250
+    def jpg(im, dst, cap=150, qs=(82, 78, 74, 70, 65)):   # 逐档降画质，压到 cap KB 以内
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        for q in qs:
+            im.save(dst, quality=q, optimize=True, progressive=True)
+            if os.path.getsize(dst) <= cap * 1024: break
+        save(im, dst, quality=q, optimize=True, progressive=True)
+    def webp(im, dst, q=80): save(im, dst, quality=q, method=4)
+    def rgb_or_rgba(p):
+        im = Image.open(p).convert('RGBA'); return im if has_alpha(im) else im.convert('RGB')
+    extra = {'home': [], 'cruise': [], 'song': [], 'metro': [], 'phone': [], 'shop': [], 'load': [], 'title_night': False}
+    for k, p in raw('home'):
+        jpg(Image.open(p).convert('RGB').resize((1280, 640), Image.LANCZOS), os.path.join(OUT, 'home', k + '.jpg')); extra['home'].append(k[5:] if k.startswith('home_') else k)
+    for k, p in raw('cruise'):
+        jpg(Image.open(p).convert('RGB').resize((768, 1152), Image.LANCZOS), os.path.join(OUT, 'cruise', k + '.jpg')); extra['cruise'].append(k)
+    for k, p in raw('media'):
+        webp(fit_square(rgb_or_rgba(p), 384), os.path.join(OUT, 'media', k + '.webp')); extra['song'].append(k[5:] if k.startswith('song_') else k)
+    for k, p in raw('metro'):
+        jpg(Image.open(p).convert('RGB').resize((1024, 368), Image.LANCZOS), os.path.join(OUT, 'metro', k + '.jpg'), cap=120); extra['metro'].append(k)
+    for k, p in raw('phone'):
+        webp(rgb_or_rgba(p).resize((720, 1560) if k.startswith('wall') else (960, 360), Image.LANCZOS), os.path.join(OUT, 'phone', k + '.webp'), q=78); extra['phone'].append(k)
+    # 用户给的 wall_night.png 里画进了 logo 和「开始游戏 / 继续 / 设置」按钮，当不了壁纸：先从夜间开始界面竖着裁一块（双子塔、轮渡、海）
+    # 画师重出无按钮版后，把下面这个开关改成 False 就照原图导出
+    WALL_NIGHT_FROM_TITLE = True
+    tn = os.path.join(SRC, 'img', 'bg_title_night.jpg')
+    if WALL_NIGHT_FROM_TITLE and os.path.exists(tn):
+        im = Image.open(tn).convert('RGB'); W0, H0 = im.size; cw = round(H0 * 720 / 1560); x0 = round(W0 * 800 / 1920)
+        webp(im.crop((x0, 0, x0 + cw, H0)).resize((720, 1560), Image.LANCZOS), os.path.join(OUT, 'phone', 'wall_night.webp'), q=78)
+        if 'wall_night' not in extra['phone']: extra['phone'].append('wall_night')
+    for k, p in raw('shop'):
+        webp(rgb_or_rgba(p).resize((1200, 200), Image.LANCZOS), os.path.join(OUT, 'shop', k + '.webp')); extra['shop'].append(k)
+    for k, p in raw('img', ('.jpg', '.png')):
+        im = Image.open(p).convert('RGB')
+        if k.startswith('bg_load'): jpg(im.resize((1672, 610), Image.LANCZOS), os.path.join(OUT, 'img', k + '.jpg'), cap=230); extra['load'].append(k)
+        elif k == 'bg_title_night': jpg(im.resize((1672, 941), Image.LANCZOS), os.path.join(OUT, 'img', k + '.jpg'), cap=260); extra['title_night'] = True
     js = ('// 自动生成，别手改：python tools/v2/ui_art_export.py（UI设计）。游戏据此知道哪些插画已经有了，没有的照旧用占位\n'
           f'export const FOOD_HD = new Set({json.dumps(food)});   // assets/ui/food_hd/<id>.webp\n'
           f'export const NPC_ART = new Set({json.dumps(npc)});   // assets/ui/npc/<key>.webp\n'
           f'export const SPOT_ART = {json.dumps(spot, ensure_ascii=False)};   // 景点名 → assets/ui/spot/<缩写>.jpg\n'
-          f'export const STAMP_ART = {json.dumps(stamp, ensure_ascii=False)};   // 景点名 → assets/ui/stamp/<缩写>.png\n')
+          f'export const STAMP_ART = {json.dumps(stamp, ensure_ascii=False)};   // 景点名 → assets/ui/stamp/<缩写>.png\n'
+          f'export const HOME_ART = new Set({json.dumps(extra["home"])});   // 住处 id → assets/ui/home/home_<id>.jpg\n'
+          f'export const CRUISE_ART = {json.dumps(extra["cruise"])};   // assets/ui/cruise/<名>.jpg 邮轮航线海报\n'
+          f'export const SONG_ART = new Set({json.dumps(extra["song"])});   // 歌曲 id → assets/ui/media/song_<id>.webp\n'
+          f'export const METRO_AD = {json.dumps(extra["metro"])};   // assets/ui/metro/<名>.jpg 地铁车厢广告\n'
+          f'export const PHONE_ART = new Set({json.dumps(extra["phone"])});   // assets/ui/phone/<名>.webp 手机壁纸、App 页头\n'
+          f'export const SHOP_ART = new Set({json.dumps(extra["shop"])});   // assets/ui/shop/<名>.webp 小店面板横幅\n'
+          f'export const LOAD_BG = {json.dumps(["bg_load"] + extra["load"])};   // assets/ui/img/<名>.jpg 加载画面轮换\n'
+          f'export const TITLE_NIGHT = {"true" if extra["title_night"] else "false"};   // assets/ui/img/bg_title_night.jpg\n')
     open(os.path.join(ROOT, 'v2', 'ui_art.js'), 'w', encoding='utf-8').write(js)
-    print(f'美食 {len(food)} · 头像 {len(npc)} · 景点卡 {len(spot)} · 印章 {len(stamp)} · 合计 {total / 1024 / 1024:.2f} MB')
+    print(f'美食 {len(food)} · 头像 {len(npc)} · 景点卡 {len(spot)} · 印章 {len(stamp)} · ' + ' · '.join(f'{k} {len(v) if isinstance(v, list) else int(v)}' for k, v in extra.items()) + f' · 合计 {total / 1024 / 1024:.2f} MB')
     big = sorted(rows, key=lambda r: -r[1])[:5]; print('最大的 5 张：', ', '.join(f'{os.path.basename(p)} {n // 1024}KB' for p, n in big))
     miss = [n for k, n in SPOT_NAMES.items() if n not in spot and k != 'rgy'] + [f'{len(v)} 个地铁站（共用 spot_{k}.png）' for k, v in SHARED.items() if v[0] not in spot]
     if miss: print('还没有景点卡的：', '、'.join(miss))

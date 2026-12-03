@@ -7,7 +7,8 @@
 // 坐标：x 东、z 南；航站楼自己的坐标 s 沿长边（朝南为正）、t 横向（朝海为正）。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeFolk} from './toyfolk.js?v=569';
+import {makeFolk} from './toyfolk.js?v=570';
+import {CRUISE_ART} from './ui_art.js?v=570';
 
 export function makeCruiseTerminal(ctx, S, ship) {
   const {THREE, scene} = ctx;
@@ -165,6 +166,11 @@ export function makeCruiseTerminal(ctx, S, ship) {
   {const q = fidsC.getContext('2d'); q.fillStyle = '#071427'; q.fillRect(0, 0, 512, 256); q.fillStyle = '#ffd23f'; q.font = 'bold 22px "Microsoft YaHei",sans-serif'; q.fillText('出港航次  DEPARTURES', 16, 32);
     q.font = '18px "Microsoft YaHei",sans-serif'; ROUTES.forEach(([tm, r, n, st], i) => {const y = 74 + i * 44; q.fillStyle = i % 2 ? '#0c1f3a' : '#0a1830'; q.fillRect(8, y - 26, 496, 38); q.fillStyle = '#fff'; q.fillText(tm, 18, y); q.fillText(r, 88, y); q.fillText(n, 360, y); q.fillStyle = st === '值机中' ? '#5cff8a' : st === '已登船' ? '#9aa' : '#ffd23f'; q.fillText(st, 420, y);}); fidsT.needsUpdate = true;}
   {const s = smid, t = at(smid, 13); bxL(s - 3.4, s + 3.4, t - .3, t + .3, 2.2, 6.0, darkM); plL(6.4, 3.4, s, t - .31, 4.1, 0, -1, M({color: '#000', emissive: '#ffffff', emissiveMap: fidsT, emissiveIntensity: 1}, false)); bxL(s - .3, s + .3, t - .25, t + .25, 0, 2.2, greyM); blk(s - .5, s + .5, t - .5, t + .5);}
+  // 航班屏两边：四块邮轮航线海报灯箱（图在 assets/ui/cruise/，没有就不挂）
+  CRUISE_ART.forEach((k, i) => {const s = smid + [-8.2, -5.4, 5.4, 8.2][i], t = at(smid, 13); if (i > 3) return;
+    const pt = new THREE.TextureLoader().load(`../assets/ui/cruise/${k}.jpg`); pt.colorSpace = THREE.SRGBColorSpace; pt.anisotropy = 8;
+    bxL(s - 1.25, s + 1.25, t - .15, t + .15, 2.25, 6.05, darkM); bxL(s - .12, s + .12, t - .1, t + .1, 0, 2.25, greyM);
+    plL(2.2, 3.3, s, t - .16, 4.15, 0, -1, M({color: '#ffffff', map: pt, emissive: '#ffffff', emissiveMap: pt, emissiveIntensity: .35, roughness: .5}, false)); blk(s - .3, s + .3, t - .3, t + .3);});
   // 值机岛：四个，各 14 米长
   const ckT = tex(cvs(512, 64 * 4, q => {for (let i = 0; i < 4; i++) {q.fillStyle = '#123a6a'; q.fillRect(0, i * 64, 512, 64); q.fillStyle = '#fff'; q.font = 'bold 34px "Microsoft YaHei",sans-serif'; q.textAlign = 'center'; q.fillText(`值机 CHECK-IN  ${String.fromCharCode(65 + i)}`, 256, i * 64 + 44);}}));
   ckT.wrapS = ckT.wrapT = THREE.ClampToEdgeWrapping; const ckM = M({map: ckT, emissive: '#ffffff', emissiveMap: ckT, emissiveIntensity: .6}, false);
@@ -375,8 +381,8 @@ export function makeCruiseTerminal(ctx, S, ship) {
   // 生图建模 12-03：换成 Blender 建的「鼓浪屿号」（cruise_ship.js：船身、10 层上层建筑、丽都甲板 44 米和这里 DECK 同高、能走的甲板和楼梯）；
   //   下面这层旧的程序甲板（玻璃栏杆、躺椅、泳池、汽笛台）只在网址带 ?oldship 时才建；登船 toDeck、下船、汽笛、泳池、躺椅这些交互（DIA）照旧
   const OLDSHIP = /oldship/.test(location.search);
-  if (ship && !OLDSHIP) import('./cruise_ship.js?v=569').then(m => {ctx.cruiseShip = m.makeCruiseShip(ctx, ship);}).catch(e => console.error('邮轮（新）', e));
-  if (ship && !OLDSHIP && !/nocruiseride/.test(location.search)) import('./cruise_ride.js?v=569').then(m => m.makeCruiseRide(ctx)).catch(e => console.error('坐邮轮', e));   // 玩法设计 12-03：买票、开船环鼓浪屿 / 鹭江夜游、广播、船上玩的（cruise_ride.js）
+  if (ship && !OLDSHIP) import('./cruise_ship.js?v=570').then(m => {ctx.cruiseShip = m.makeCruiseShip(ctx, ship);}).catch(e => console.error('邮轮（新）', e));
+  if (ship && !OLDSHIP && !/nocruiseride/.test(location.search)) import('./cruise_ride.js?v=570').then(m => m.makeCruiseRide(ctx)).catch(e => console.error('坐邮轮', e));   // 玩法设计 12-03：买票、开船环鼓浪屿 / 鹭江夜游、广播、船上玩的（cruise_ride.js）
   if (ship && OLDSHIP) {
     ctx.surfaces.push((x, z, yNow) => {if (yNow < DECK - 6) return null; const [a, b] = toShip(x, z); return a > dA0 && a < dA1 && Math.abs(b) < dB ? DECK : null;});
     (ctx.freeZones = ctx.freeZones || []).push((x, z, y) => {if (y < DECK - 6) return false; const [a, b] = toShip(x, z); return a > dA0 - 2 && a < dA1 + 2 && Math.abs(b) < dB + 2;});

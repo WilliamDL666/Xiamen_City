@@ -32,7 +32,7 @@ html,body{height:100%;overflow:hidden;background:#9fb7cc;color:var(--ink);font-f
 
 @media (max-width:700px){#help{display:none}#brand{display:none}}
 </style>
-<link rel="stylesheet" href="ui.css?v=569">
+<link rel="stylesheet" href="ui.css?v=570">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
@@ -45,6 +45,8 @@ html,body{height:100%;overflow:hidden;background:#9fb7cc;color:var(--ink);font-f
     '厦门大学被叫作「中国最美大学」，校门对着演武大桥。', '轮渡从厦门轮渡码头到鼓浪屿，只要十几分钟。', '环岛路边上就是海，骑车吹海风最舒服。', '钟鼓索道翻过钟鼓山，从虎园路坐到南站。'];
   var L = document.getElementById('load'), sp = L.querySelector('.tip span'), bar = L.querySelector('.p i'), pc = L.querySelector('.p b'), k = Math.floor(Math.random() * T.length), n = 0;
   sp.textContent = '小知识：' + T[k];
+  // 背景每次随机一张（和 v2/ui_art.js 的 LOAD_BG 一致；图都是 1672×610，尺寸规则在 ui.css #load）
+  var BG = ['bg_load', 'bg_load_2', 'bg_load_3', 'bg_load_4']; L.style.backgroundImage = 'url("../assets/ui/img/' + BG[Math.floor(Math.random() * BG.length)] + '.jpg")';
   var id = setInterval(function () {
     if (!document.body.contains(L)) {clearInterval(id); return;}
     var w = parseFloat(bar.style.width) || 0; pc.textContent = Math.round(w) + '%';
@@ -79,7 +81,7 @@ html,body{height:100%;overflow:hidden;background:#9fb7cc;color:var(--ink);font-f
 <div id="cross"></div>
 <div id="speed"><i class="g"></i><span class="v">0</span><span class="u">km/h</span></div>
 <div id="credit">楼：3D-GloBFP (CC BY 4.0) · 地图：© OpenStreetMap contributors · 高程：AWS Terrain Tiles · 贴图：Poly Haven · 车模型：Kenney Car Kit (CC0)</div>
-<script type="module" src="main.js?v=569"></script>
-<script type="module" src="ui.js?v=569"></script>
+<script type="module" src="main.js?v=570"></script>
+<script type="module" src="ui.js?v=570"></script>
 </body>
 </html>

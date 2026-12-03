@@ -6,7 +6,7 @@
 //   · 设置 App（ctx.phonePages.settings）：声音、无限体力、无限金钱、昼夜
 //   · 右侧追踪卡的「下一步」（xmUI.questNext）和折叠
 // 样式在 ui.css「手机」一节。
-import {NPC_ART} from './ui_art.js?v=569';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
+import {NPC_ART, PHONE_ART} from './ui_art.js?v=570';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
 const xmUI = window.xmUI = window.xmUI || {};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const IC = n => /^[a-z0-9_]+$/i.test(n) ? `<img src="../assets/ui/icons/${n}.png" alt="">` : `<span class="xp-em">${n}</span>`;   // 外包任务书 2：图标名是英文就用 png，传 emoji 就直接显示
@@ -251,6 +251,10 @@ function install() {
   const hb = document.createElement('button'); hb.className = 'xp-hb'; hb.title = '回主屏'; hb.innerHTML = '<i></i>'; ph.appendChild(hb);
   hb.addEventListener('click', () => {c.phoneUI.page = 'home'; c.phoneUI.render();});
   const tick = () => {sb.querySelector('.t').textContent = hhmm(clock());}; tick(); setInterval(tick, 1000);
+  // App 页头插画（assets/ui/phone/hd_*.webp）：页面画好后插到最上面；接单、印章、地铁页是 game.js 画的，所以盯着 .bd 换内容
+  const HD = {task: 'hd_task', job: 'hd_job', metro: 'hd_metro', homes: 'hd_home', stamp: 'hd_stamp'}, bd = ph.querySelector('.bd');
+  if (bd) new MutationObserver(() => {const k = HD[c.phoneUI.page]; if (!k || !PHONE_ART.has(k) || (bd.firstElementChild && bd.firstElementChild.classList.contains('xp-hd'))) return;
+    const d = document.createElement('div'); d.className = 'xp-hd'; d.style.backgroundImage = `url(../assets/ui/phone/${k}.webp)`; bd.insertBefore(d, bd.firstChild);}).observe(bd, {childList: true});
   // 背后变暗虚化（点空白处收起手机）
   const bg = document.createElement('div'); bg.id = 'xphbg'; document.body.appendChild(bg);
   bg.addEventListener('click', () => c.phoneUI.toggle(false));

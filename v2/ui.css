@@ -203,6 +203,9 @@ body{font-family:var(--ui-font)}
 #xtitle.out{opacity:0;pointer-events:none}
 #xtitle .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:62% 50%;display:block}
 #xtitle::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(255,236,226,.42),rgba(255,236,226,.12) 34%,transparent 52%);pointer-events:none}
+#xtitle.night{background:#0d1a3a}#xtitle.night .bg{object-position:50% 50%}   /* 夜间开始界面（ui.js 看存档时钟） */
+#xtitle.night::after{background:linear-gradient(90deg,rgba(8,16,48,.5),rgba(8,16,48,.16) 34%,transparent 52%)}
+#xtitle.night .logo{filter:drop-shadow(0 0 18px rgba(255,214,150,.35)) drop-shadow(0 6px 14px rgba(0,0,30,.4))}
 #xtitle .side{position:absolute;z-index:1;left:clamp(28px,5.5vw,110px);top:50%;transform:translateY(-52%);display:flex;flex-direction:column;align-items:flex-start;gap:clamp(18px,3.4vh,40px)}
 #xtitle .logo{width:clamp(300px,25vw,520px);height:auto;display:block;filter:drop-shadow(0 6px 14px rgba(150,70,60,.18))}
 #xtitle .btns{display:flex;flex-direction:column;gap:clamp(10px,1.6vh,16px);margin-left:clamp(10px,1.2vw,22px)}
@@ -391,6 +394,8 @@ body{font-family:var(--ui-font)}
 /* ---------- 小店（UI_05） ---------- */
 #gshop{position:fixed;left:50%;top:52%;transform:translate(-50%,-50%);z-index:9;width:min(900px,calc(100vw - 40px));max-height:calc(100vh - 150px);overflow:visible;padding:64px 22px 16px!important;display:none;flex-direction:column;gap:12px;border-radius:30px!important;border-width:3px}
 #gshop .aw{position:absolute;left:-14px;right:-14px;top:-16px;height:58px;border-radius:26px 26px 18px 18px;background:repeating-linear-gradient(90deg,var(--ui-orange) 0 46px,var(--ui-paper2) 46px 92px);box-shadow:0 5px 0 rgba(232,97,45,.35);-webkit-mask:radial-gradient(23px 14px at 23px 100%,transparent 98%,#000) -0px 0/46px 100%;mask:radial-gradient(23px 14px at 23px 100%,transparent 98%,#000) 0 0/46px 100%}
+#gshop.bn{padding-top:128px!important}#gshop.bn .grid{max-height:calc(100vh - 360px)}   /* 有门头横幅（game.js openShop） */
+#gshop .aw.img{height:136px;background:var(--ui-paper2) 50% 50%/cover no-repeat;box-shadow:0 5px 0 var(--ui-rim2);-webkit-mask:none;mask:none;border:3px solid var(--ui-rim)}
 #gshop .hd{position:absolute;left:0;right:0;top:-34px;display:flex;justify-content:center;pointer-events:none}
 #gshop .hd h2{margin:0;font-size:26px;padding:8px 34px;background:linear-gradient(180deg,var(--ui-hi),var(--ui-paper2));color:var(--ui-ink);text-shadow:none;border:3px solid var(--ui-rim);box-shadow:0 5px 0 var(--ui-rim2),0 10px 20px color-mix(in srgb,var(--ui-shc) 20%,transparent)}
 #gshop .mn{position:absolute;z-index:2;right:18px;top:-28px;display:flex;align-items:center;gap:8px;font-size:18px;font-weight:900;background:linear-gradient(180deg,var(--ui-hi),var(--ui-cream));border:2.5px solid var(--ui-rim);border-radius:999px;padding:6px 16px 6px 8px;box-shadow:var(--ui-shadow-s)}
@@ -654,6 +659,8 @@ body.xpop #xmtut,body.xpop #xtip{opacity:0!important;pointer-events:none!importa
 .xktv .now{display:flex;align-items:center;gap:12px;padding:12px;border-radius:18px;color:#fff;background:linear-gradient(135deg,#7f5ae0,#c2557a);box-shadow:0 3px 0 #5b3db8}
 .xktv .now .tx small{color:rgba(255,255,255,.8);font-weight:800}.xktv .now .tx b{font-size:17px}.xktv .now .tx span{font-size:11px;font-weight:700;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .xktv .now .tx.idle b{font-size:15px}
+.xktv .cv{flex:none;width:44px;height:44px;border-radius:12px;object-fit:cover;border:2px solid var(--ui-rim);box-shadow:0 2px 0 var(--ui-rim2);background:var(--ui-paper2)}
+.xktv .cv.big{width:64px;height:64px;border-radius:14px;border-color:rgba(255,255,255,.7);box-shadow:0 3px 8px rgba(40,10,80,.35)}
 .xktv .eq{flex:none;display:flex;align-items:flex-end;gap:3px;height:30px}
 .xktv .eq i{width:5px;border-radius:3px;background:#ffe27a;transform-origin:bottom;animation:xeq .9s ease-in-out infinite}
 .xktv .eq i:nth-child(1){height:40%}.xktv .eq i:nth-child(2){height:90%;animation-delay:-.3s}.xktv .eq i:nth-child(3){height:60%;animation-delay:-.6s}.xktv .eq i:nth-child(4){height:75%;animation-delay:-.15s}
@@ -883,8 +890,9 @@ body.xphone #xphbg{display:block}
 #gphone.xp .xp-hb i{width:118px;height:5px;border-radius:5px;background:var(--ui-ink);opacity:.55;transition:opacity .15s,width .15s}
 #gphone.xp .xp-hb:hover i{opacity:.9;width:132px}
 /* ---------- 主屏：厦门插画壁纸、时间小组件、追踪任务、12 个 App ---------- */
-#gphone.xp[data-page="home"]{background:linear-gradient(180deg,rgba(255,255,255,0) 40%,rgba(20,40,70,.28)),url("../assets/ui/img/bg_title_clean.jpg") 58% 50%/cover}
-:root[data-tod="night"] #gphone.xp[data-page="home"]{background:linear-gradient(180deg,rgba(10,20,50,.45),rgba(10,15,35,.62)),url("../assets/ui/img/bg_title_clean.jpg") 58% 50%/cover}
+#gphone.xp[data-page="home"]{background:linear-gradient(180deg,rgba(255,255,255,0) 40%,rgba(20,40,70,.28)),url("../assets/ui/phone/wall_day.webp") 50% 50%/cover}   /* 手机壁纸：白天 / 傍晚一张，夜里一张（跟 data-tod） */
+:root[data-tod="night"] #gphone.xp[data-page="home"]{background:linear-gradient(180deg,rgba(10,20,50,.25),rgba(10,15,35,.4)),url("../assets/ui/phone/wall_night.webp") 50% 50%/cover}
+#gphone.xp .xp-hd{flex:none;height:112px;margin:-2px -2px 0;border-radius:18px;background:var(--ui-paper2) 50% 50%/cover no-repeat;border:2px solid var(--ui-rim);box-shadow:0 3px 0 var(--ui-rim2)}   /* App 页头插画（phone_ui.js） */
 #gphone.xp[data-page="home"] .xp-sb{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.35)}
 #gphone.xp[data-page="home"] .xp-hb i{background:#fff;opacity:.8}
 .xp-home{display:flex;flex-direction:column;gap:12px;padding-top:6px}

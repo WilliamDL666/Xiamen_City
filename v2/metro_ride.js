@@ -11,8 +11,9 @@
 //   性能：列车只在玩家所在车站附近、或者玩家在车上时才画（最多 3 列，每列 8 次绘制调用）；车上时接 indoor.js 的 metro 模式（四面封死，城市全藏）
 // 对外：ctx.metroRide = {state(), eta(st), fare(a, b), R, dbg}
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {drawMetroLed} from './metroui.js?v=569';
-import {makeFolk} from './toyfolk.js?v=569';   // 站台候车的 Q 版小人   // UI设计：门上到站屏画法
+import {drawMetroLed} from './metroui.js?v=570';
+import {METRO_AD} from './ui_art.js?v=570';   // UI设计：车厢广告生图（有 4 张就换成横幅广告）
+import {makeFolk} from './toyfolk.js?v=570';   // 站台候车的 Q 版小人   // UI设计：门上到站屏画法
 
 export function makeMetroRide(ctx) {
   const MT = ctx.metro; if (!MT) return null;
@@ -159,9 +160,10 @@ export function makeMetroRide(ctx) {
     return g.merge();}
   function cabGlowGeo() {const g = GB(); for (const x of [-.95, .95]) g.box(x - .16, x + .16, .1, .3, HB + .1, HB + .14, '#fffbe6'); g.box(-.5, .5, 2.06, 2.18, HB + .13, HB + .135, '#ff9a3c'); return g.merge();}   // 车头灯 + 头部线路牌
   function ledGeo() {const g = GB(); for (const sx of [-1, 1]) for (const d of DOOR_Z) g.put(new THREE.PlaneGeometry(1.34, .24).rotateY(-sx * PI / 2).translate(sx * 1.248, 2.035, d), '#ffffff'); return g.merge();}   // 门上报站屏（朝车厢里；生图建模：放大到正式车模门楣屏框的尺寸）
+  const AD_IMG = METRO_AD.length >= 4;
   function adGeo() {   // 端墙广告（游戏里的宣传，4 张拼一张图）
     const g = GB(); let k = 0;
-    for (const sz of [-1, 1]) for (const sx of [-1, 1]) {const p = new THREE.PlaneGeometry(.5, .72); if (sz > 0) p.rotateY(PI); p.translate(sx * 1.0, 1.45, sz * (HB - .07)); const uv = p.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, (k + uv.getX(i)) / 4); g.put(p, '#ffffff'); k++;}
+    for (const sz of [-1, 1]) for (const sx of [-1, 1]) {const p = AD_IMG ? new THREE.PlaneGeometry(.76, .273) : new THREE.PlaneGeometry(.5, .72); if (sz > 0) p.rotateY(PI); p.translate(sx * 1.0, AD_IMG ? 1.7 : 1.45, sz * (HB - .07)); const uv = p.attributes.uv; for (let i = 0; i < uv.count; i++) if (AD_IMG) uv.setY(i, (3 - k + uv.getY(i)) / 4); else uv.setX(i, (k + uv.getX(i)) / 4); g.put(p, '#ffffff'); k++;}
     return g.merge();}
   function sleeveGeo() {   // 隧道套筒：跟着车走的一截隧道（只有左右墙、顶、道床，两头敞开，看得见前后车厢）
     const g = GB(), L = CL + .02, mk = (w, h) => new THREE.PlaneGeometry(L, h, 1, 1);
@@ -183,6 +185,8 @@ export function makeMetroRide(ctx) {
       adG.font = `bold 40px ${FONT}`; adG.fillText(a, x + 128, 80); adG.fillStyle = '#2b2a26'; adG.font = `bold 24px ${FONT}`; adG.fillText(b, x + 128, 210, 230); adG.font = `20px ${FONT}`; adG.fillStyle = '#6b665c'; adG.fillText(c, x + 128, 260, 230);
       adG.fillStyle = col; adG.fillRect(x + 4, 330, 248, 34); adG.fillStyle = '#fff'; adG.font = `bold 18px ${FONT}`; adG.fillText('厦门 · 山海之间', x + 128, 348);});}
   MAT.ad = toy(new THREE.MeshBasicMaterial({map: ctex(adC, false)}));
+  if (AD_IMG) {const [c2, g2] = cv(1024, 1472), t2 = ctex(c2, false); g2.fillStyle = '#fbf7ef'; g2.fillRect(0, 0, 1024, 1472); MAT.ad.map = t2;   // 生图广告：4 张 1024×368 横幅竖着拼一张
+    METRO_AD.slice(0, 4).forEach((k, i) => {const im = new Image(); im.onload = () => {g2.drawImage(im, 0, i * 368, 1024, 368); t2.needsUpdate = true;}; im.src = `../assets/ui/metro/${k}.jpg`;});}
   const [slC, slG] = cv(512, 256); {const g = slG, gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#2a2d30'); gr.addColorStop(.5, '#3a3d40'); gr.addColorStop(1, '#232527'); g.fillStyle = gr; g.fillRect(0, 0, 512, 256);
     g.fillStyle = '#1b1c1e'; g.fillRect(0, 150, 512, 10); g.fillRect(0, 168, 512, 6); g.fillStyle = '#4a4d51'; g.fillRect(0, 0, 6, 256); g.fillRect(256, 0, 4, 256);   // 电缆、管片缝
     g.fillStyle = '#fff3d0'; g.fillRect(120, 96, 60, 14); const rg = g.createRadialGradient(150, 103, 2, 150, 103, 60); rg.addColorStop(0, 'rgba(255,240,200,.55)'); rg.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = rg; g.fillRect(80, 40, 140, 130);}   // 一盏隧道灯
