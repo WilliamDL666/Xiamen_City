@@ -23,6 +23,11 @@ const JOBS = [
   {id: 'cook', title: '后厨', shop: '月华沙茶面', where: '中山路', hours: [420, 1290], base: 8, per: 3, unit: '碗', st: 14, mode: 'C', panel: ['./cook.js', 'openCook'],
     ad: '配料下漏勺，鱿鱼烫老了要挨骂', boss: {n: '阿珍姨', k: 'job_cook'}, ranks: ['帮厨', '烫面学徒', '熟手师傅', '大师傅', '沙茶面大师'],
     st0: {x: -1637.64, z: -1499.73, yaw: .112}},
+  // 第二批（总策划 12-04）：夜市烤串，C 模式，外包 bbq.js（openBBQ）；店是地编曾厝垵夜市里的「阿海烧烤」（ctx.workShops.nightmarket，员工位自动 setStation('stall')），17:00–22:30
+  //   面板按串算提成（每串 ¥1），onEnd 里有 skew（烤了几串）就按串算；没有就按单 ¥3 估。底薪 ¥8、小费减半，和奶茶、后厨一样（每分钟约 ¥12）
+  {id: 'stall', title: '夜市烤串', shop: '阿海烧烤', where: '曾厝垵', hours: [1020, 1350], base: 8, per: 3, unit: '单', st: 14, mode: 'C', panel: ['./bbq.js', 'openBBQ'],
+    ad: '炭火烤串，两面金黄，刷酱撒辣照单来', boss: {n: '阿海', k: 'job_stall'}, ranks: ['递串小工', '烤串学徒', '熟手烤串', '炭火师傅', '曾厝垵串神'],
+    st0: {x: 2997.24, z: 1664.70, yaw: 1.116}},
   // 第二批（总策划 12-04）：鼓浪屿导游，B 模式，jobs_tour.js；员工位在三丘田游客中心旁的空地，面朝海；白天营业；每个讲解点的钱按这一段距离算（这里的 per 只是打工 App 上显示的大概数）
   {id: 'tour', title: '鼓浪屿导游', shop: '三丘田码头', where: '鼓浪屿', hours: [480, 1020], base: 8, per: 5, unit: '个点', st: 18, mode: 'B',
     ad: '举着小旗带团走老街，讲得好游客给小费', boss: {n: '阿雯姐', k: 'job_tour'}, ranks: ['见习导游', '带团小哥', '熟手导游', '金牌讲解', '鼓浪屿活地图'],
@@ -159,7 +164,7 @@ export async function makeJobs(ctx) {
     // C 模式外包面板左上角放点单小票，这时提示挪到面板上沿左边
     if (cur.j.mode === 'C') {tipEl.style.top = 'auto'; tipEl.style.bottom = 'calc(46% + 10px)';} else {tipEl.style.top = '66px'; tipEl.style.bottom = 'auto';}}
   // C 模式面板期间（打工 C 模式、功夫茶、沙狐球）：藏底栏、小地图、右侧 HUD 列（打工记分牌留着）、左上地名和准星；全部关掉才还原（总策划 12-03）
-  {const st = document.createElement('style'); st.textContent = 'body.xscene #bar,body.xscene #help,body.xscene #where,body.xscene #credit,body.xscene #cross,body.xscene #xmann,body.xscene #xmsea,body.xscene .xprompt{display:none!important}body.xscene #hudR>*:not(#xwhud){visibility:hidden!important}'; document.head.appendChild(st);}
+  {const st = document.createElement('style'); st.textContent = 'body.xscene #bar,body.xscene #help,body.xscene #where,body.xscene #credit,body.xscene #cross,body.xscene #xmann,body.xscene #xmsea,body.xscene #xent,body.xscene .xprompt{display:none!important}body.xscene #hudR>*:not(#xwhud){visibility:hidden!important}'; document.head.appendChild(st);}
   const PM = new Set();
   function panelMode(key, on) {if (on) PM.add(key); else PM.delete(key); document.body.classList.toggle('xscene', PM.size > 0);}
   ctx.panelMode = panelMode;
@@ -170,7 +175,7 @@ export async function makeJobs(ctx) {
     const hold = {x: at.x, z: at.z, y: y0, yaw: at.yaw, pitch: -.12};
     // 地编给了固定镜头（月华沙茶面后厨 cookCam：pos 眼睛位置、look 看向哪）：照它摆（步行镜头眼睛高 1.62 米）
     // 哪个工种用地编哪家店：后厨 → 月华沙茶面（cookCam、配料柜 counter）；奶茶 → 鹭岛茶语（cam、排队位 queue）
-    const SH = ctx.workShops && ctx.workShops[{cook: 'yuehua', milktea: 'milktea'}[j.id]];
+    const SH = ctx.workShops && ctx.workShops[{cook: 'yuehua', milktea: 'milktea', stall: 'nightmarket'}[j.id]];
     const cam = SH && (j.id === 'cook' ? SH.cookCam : SH.cam);
     if (cam) {const p = cam.pos, l = cam.look, dx = l.x - p.x, dz = l.z - p.z; hold.x = p.x; hold.z = p.z; hold.y = p.y - 1.62; hold.yaw = Math.atan2(dx, dz); hold.pitch = Math.atan2(l.y - p.y, Math.hypot(dx, dz));}
     const onWalk = Pp => {if (!cur || cur.j !== j) return; Pp.x = hold.x; Pp.z = hold.z; Pp.y = hold.y; Pp.yaw = hold.yaw; Pp.pitch = hold.pitch;};
@@ -179,14 +184,14 @@ export async function makeJobs(ctx) {
     let slotPos = k => [at.x + fx * 2.6 + sx * (k - 1) * 1.2, at.z + fz * 2.6 + sz * (k - 1) * 1.2], doorPos = [at.x + fx * 9 + sx * 2, at.z + fz * 9 + sz * 2];
     let leaveAt = st => [doorPos[0] + (st === 'angry' ? -sx * 3 : sx * 3), doorPos[1] + (st === 'angry' ? -sz * 3 : sz * 3)];
     let faceK = k => SH && SH.counter ? SH.counter.yaw : at.yaw + PI;
-    if (SH && SH.queue && SH.queue.length >= 3 && SH.door) {   // 鹭岛茶语：排队位 queue[0] 在柜台前点单，后面依次排；客人从门外 6 米进来
+    if (SH && SH.queue && SH.queue.length >= 3) {   // 鹭岛茶语、阿海烧烤：排队位 queue[0] 在柜台（炉）前点单，后面依次排；客人从队尾那头走来
       // 客人顺着骑楼廊下从排队尾巴那头走过来；买到了从店门正对的柱子空当出去上街，生气的顺廊下快步走掉
-      const q = SH.queue, a = q[q.length - 1], b = q[q.length - 2], ex = a.x - b.x, ez = a.z - b.z, e = Math.hypot(ex, ez) || 1, dy = SH.door.yaw || 0;
+      const q = SH.queue, a = q[q.length - 1], b = q[q.length - 2], ex = a.x - b.x, ez = a.z - b.z, e = Math.hypot(ex, ez) || 1, dy = SH.door ? SH.door.yaw || 0 : 0;
       slotPos = k => [q[k].x, q[k].z]; faceK = k => q[k].yaw; doorPos = [a.x + ex / e * 5, a.z + ez / e * 5];
       // 奶茶面板占了屏幕下半截：镜头再低一点头，让柜台前点单的客人（头顶约 1.05 米）露在面板上面
       if (cam) {const eye = hold.y + 1.62, hd = Math.hypot(q[0].x - hold.x, q[0].z - hold.z), fv = ((ctx.camera && ctx.camera.fov) || 70) / 2 * PI / 180;
         hold.pitch = Math.min(hold.pitch, -Math.atan2(eye - (q[0].y + 1.05), hd) - Math.atan(.12 * Math.tan(fv)));}
-      leaveAt = st => st === 'angry' ? [doorPos[0] + ex / e * 3, doorPos[1] + ez / e * 3] : [SH.door.x - Math.sin(dy) * 6, SH.door.z - Math.cos(dy) * 6];}
+      leaveAt = st => st === 'angry' ? [doorPos[0] + ex / e * 3, doorPos[1] + ez / e * 3] : SH.door ? [SH.door.x - Math.sin(dy) * 6, SH.door.z - Math.cos(dy) * 6] : [q[0].x - ex / e * 8, q[0].z - ez / e * 8];}   // 没有门（夜市摊）：买到的顺巷子往另一头走
     else if (SH && SH.counter && SH.door) {   // 月华沙茶面：客人从店门外走进来，在配料柜前（点单处）一字排开；counter.yaw 是客人面朝柜子的方向
       const cy = SH.counter.yaw, ox = -Math.sin(cy), oz = -Math.cos(cy), px = Math.cos(cy), pz = -Math.sin(cy);
       slotPos = k => [SH.counter.x + px * (k - 1) * .9 + ox * .2, SH.counter.z + pz * (k - 1) * .9 + oz * .2]; doorPos = [SH.door.x + ox * 7, SH.door.z + oz * 7];}
@@ -197,6 +202,7 @@ export async function makeJobs(ctx) {
     //   （jobs.json 的 orders_flavor 是随机说法，和面板的单子对不上，所以点单不用它）
     const ORD = new Map();
     const toastC = (a, b = '') => {const m = a === '新客点单' && /^第 (\d+) 位：(.+)$/.exec(b); if (m) {ORD.set(+m[1], m[2].replace(/ · 无小料$/, '')); return;}
+      if (a === '客人走了') {note(`😤 ${b}`); return;}
       if (a === '客人满意' || a === '客人不满意') {note(`${a === '客人满意' ? '😊' : '😕'} ${b}`); return;} toast(a, b);};   // 新客点单不出大字横幅（总策划 v=594）：小票 + 客人头顶气泡已经说了
     const say1 = (p, k, sec = 4) => {const t = say(j.id, k); if (!t) return; p.bub.userData.draw(t); p.bubT = sec;};
     function onCustomer(ev) {
@@ -226,7 +232,8 @@ export async function makeJobs(ctx) {
     let panel = null;
     // 外包面板打完会画自己的结算卡；我们统一用 UI设计 的结算弹窗，所以收到 onEnd 就把面板静默关掉
     const opts = {level: lv, toast: toastC, onCustomer, scene: true, base: Math.round(j.base * mult(lv)), tipK: .5,
-      onEnd: r => {try {panel && panel.close && panel.close();} catch (e) {} setTimeout(() => {try {panel && panel.close && panel.close();} catch (e) {}}, 0); finish(r || {});}};
+      onEnd: r => {if (r && r.skew != null) r.perAmt = r.skew;   // 烤串面板按串算提成
+        try {panel && panel.close && panel.close();} catch (e) {} setTimeout(() => {try {panel && panel.close && panel.close();} catch (e) {}}, 0); finish(r || {});}};
     const [file, fn] = j.panel || [];
     import(file + '?v=605').then(m => {if (!m[fn]) throw 0; panel = m[fn](opts);}).catch(() => {hud = placeholderPanel(j, lv, opts);});
   }
