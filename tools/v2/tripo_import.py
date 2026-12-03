@@ -18,6 +18,9 @@
 #
 # 文件名：lm_<id>.glb / bld_<id>.glb / <id>.glb 都认，按配置表的 id 或「别名」对上。
 # 配置表里没有的文件照样处理（不缩放，原样大小），但游戏里不会摆出来，导入时会提示。
+# 道具（12-04，总策划第三批提示词 42_Tripo建模提示词_第三批_道具.md）：文件名 prop_*.glb，配置表里「类」= 道具、没有坐标：
+#   照样转正、缩放到 h、按 tris 减面（远景版 = 1/4），输出 out/prop_*.glb 给地编按需摆；index.json 里标 prop，tripo_lm.js 不会自动摆
+# 新邮轮航站楼 lm_cruise_new.glb → 配置 id cruise_new（先登记名字，位置等地编的新航站楼方案）
 import bpy, bmesh, json, math, os, sys, hashlib, time
 from mathutils import Vector, Matrix
 
@@ -338,7 +341,8 @@ def process(path, items, force, norender):
     bpy.context.scene.collection.objects.link(lo)
     matte(ob)
     matte(lo, lo=True)
-    n2 = decimate(lo, LO_TRIS, weld=max(dims) * .004)
+    prop = cid.startswith('prop_') or bool(it and it.get('类') == '道具')   # 12-04 道具（总策划第三批）：不摆固定位置，导出给地编按需摆；远景版只要高模的 1/4
+    n2 = decimate(lo, max(300, target // 4) if prop else LO_TRIS, weld=max(dims) * .004)
     for o in (ob, lo):
         bpy.context.view_layer.objects.active = o
         o.select_set(True)
@@ -356,7 +360,7 @@ def process(path, items, force, norender):
             render_views(ob, os.path.join(OUT, cid), h)
         except Exception as e:
             log('对照图没渲染出来：', e)
-    meta = {'id': cid, 'src': os.path.basename(path), 'src_hash': src_hash, 'in_cfg': bool(it),
+    meta = {'id': cid, 'src': os.path.basename(path), 'src_hash': src_hash, 'in_cfg': bool(it), 'prop': prop,
             'tris_src': n0, 'tris': n1, 'tris_lo': n2, 'scale': round(s, 5), 'size': dims,
             'kb': os.path.getsize(os.path.join(OUT, cid + '.glb')) // 1024,
             'kb_lo': os.path.getsize(os.path.join(OUT, cid + '_lo.glb')) // 1024,
@@ -384,7 +388,7 @@ def write_index():
             except Exception:
                 continue
             if os.path.exists(os.path.join(OUT, m['id'] + '.glb')):
-                L.append({'id': m['id'], 'v': m['src_hash'], 'lo': os.path.exists(os.path.join(OUT, m['id'] + '_lo.glb'))})
+                L.append({'id': m['id'], 'v': m['src_hash'], 'lo': os.path.exists(os.path.join(OUT, m['id'] + '_lo.glb')), **({'prop': True} if m.get('prop') else {})})
     json.dump(L, open(os.path.join(OUT, 'index.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
     return L
 

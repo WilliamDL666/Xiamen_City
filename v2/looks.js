@@ -42,20 +42,32 @@ export const OUTFIT = {
     hoodie: {n: '连帽卫衣', colors: ['#7d8790', '#2b2d31', '#6b7a4a', '#7a2e33', '#e8e0d0']},
     tank: {n: '背心', colors: ['#f4f2ea', '#2b2d31', '#4f74b8', '#d9b04a']},
     polo: {n: 'POLO 衫', colors: ['#2b3a55', '#f4f2ea', '#3f8a5f', '#7a2e33', '#c9b48f']},
+    jersey: {n: '运动背心', colors: ['#c0392f', '#2b5fb5', '#f2f2ee', '#2b2d31', '#e8a530'], sport: true},
+    swim: {n: '连体泳衣', colors: ['#2b2d31', '#2b3a55', '#c0392f', '#2b6fb5'], swim: true},
+    bare: {n: '光膀子（配泳裤）', swim: true},
   },
   bottom: {
     pants: {n: '长裤', colors: ['#3a4a6a', '#2b2d31', '#5a6f8f', '#c4ae86', '#6e747a']},
     shorts: {n: '短裤', colors: ['#3a4a6a', '#c4ae86', '#2b2d31', '#6b7a4a', '#e8e4da']},
     skirt: {n: '半身裙', colors: ['#2b2d31', '#c4ae86', '#7a2e33', '#5a6f8f', '#d398a6']},
+    sportshorts: {n: '运动短裤', colors: ['#2b2d31', '#2b3a55', '#c0392f', '#f2f2ee'], sport: true},
+    trunks: {n: '泳裤', colors: ['#2b2d31', '#2b3a55', '#2b6fb5', '#c0392f'], swim: true},
+    swim: {n: '连体泳衣（下摆）', colors: ['#2b2d31', '#2b3a55', '#c0392f', '#2b6fb5'], swim: true},
   },
   shoe: {
     canvas: {n: '帆布鞋', colors: ['#f4f2ea', '#2b2d31', '#2b3a55', '#c0503f']},
     sneaker: {n: '运动鞋', colors: ['#f4f4f2', '#2b2d31', '#7d8790', '#4f74b8']},
     flipflop: {n: '人字拖', colors: ['#2b2d31', '#4f74b8', '#c0503f', '#d9b04a']},
   },
-  hat: {none: {n: '不戴'}, bucket: {n: '渔夫帽', colors: ['#c9b48f', '#2b2d31', '#f4f2ea', '#6b7a4a']}, cap: {n: '鸭舌帽', colors: ['#2b3a55', '#2b2d31', '#f4f2ea', '#7a2e33']}, straw: {n: '草帽', colors: ['#d9bf7f', '#e8d7a8']}},
-  glasses: {none: {n: '不戴'}, frame: {n: '黑框眼镜'}, sun: {n: '墨镜'}},
+  hat: {none: {n: '不戴'}, bucket: {n: '渔夫帽', colors: ['#c9b48f', '#2b2d31', '#f4f2ea', '#6b7a4a']}, cap: {n: '鸭舌帽', colors: ['#2b3a55', '#2b2d31', '#f4f2ea', '#7a2e33']}, straw: {n: '草帽', colors: ['#d9bf7f', '#e8d7a8']}, swimcap: {n: '泳帽', colors: ['#f2f2ee', '#2b2d31', '#2b6fb5', '#c0392f'], swim: true}},
+  glasses: {none: {n: '不戴'}, frame: {n: '黑框眼镜'}, sun: {n: '墨镜'}, goggles: {n: '泳镜', swim: true}},
   bag: {none: {n: '不背'}, backpack: {n: '双肩包', colors: ['#3a4a6a', '#2b2d31', '#c0503f', '#6b7a4a']}, tote: {n: '帆布袋', colors: ['#e6dcc4', '#2b2d31', '#c9b48f']}},
 };
 // 玩家默认（开局）：和原来的橙色短袖小人一样配色
 export const PLAYER_DEFAULT = {hairStyle: 'short', hairColor: '#3a2a20', top: 'tee', topColor: '#ff8a5c', bottom: 'pants', bottomColor: '#3a5a9a', shoe: 'sneaker', shoeColor: '#f4f4f2', hat: null, glasses: null, bag: null};
+// 成套（总策划《体育运动设计》：跑步 / 球类换运动服，游泳换泳衣）：在玩家当前 look 上叠加，换回来时用原来的 look
+export const SETS = {
+  sport: {n: '运动服', look: {top: 'jersey', topColor: '#c0392f', bottom: 'sportshorts', bottomColor: '#2b2d31', shoe: 'sneaker', shoeColor: '#f4f4f2', hat: null, bag: null}},
+  swim: {n: '连体泳衣', look: {top: 'swim', topColor: '#2b3a55', bottom: 'swim', bottomColor: '#2b3a55', shoe: 'flipflop', shoeColor: '#2b2d31', hat: 'swimcap', hatColor: '#f2f2ee', glasses: 'goggles', bag: null}},
+  trunks: {n: '泳裤', look: {top: 'bare', bottom: 'trunks', bottomColor: '#2b3a55', shoe: 'flipflop', shoeColor: '#2b2d31', hat: 'swimcap', hatColor: '#2b2d31', glasses: 'goggles', bag: null}},
+};

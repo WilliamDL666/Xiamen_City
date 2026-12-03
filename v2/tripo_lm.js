@@ -35,6 +35,7 @@ export async function makeTripoLm(ctx) {
   let tris = 0;
   await Promise.all(idx.map(async it => {
     const e = cfg[it.id];
+    if (it.prop || (e && e['类'] === '道具')) return;   // 12-04 道具（prop_*）：不摆固定位置，地编按需加载 assets/tripo/out/prop_*.glb
     if (!e || e.x == null || e.z == null) {console.info('Tripo 地标：', it.id, '配置表里没有坐标，先不摆'); return;}
     try {
       const v = '?v=' + (it.v || 1);

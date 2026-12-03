@@ -16,11 +16,11 @@ export function makeToy(THREE0, {lo = false} = {}) {
   // 老参数照旧（路人、店员、骑手都在用）：shirt 衣服色, pants, shoes, hair, helmet(颜色), stripe(反光条), sit(坐着), skin, collar, hairStyle, cap, band, glasses, age
   // 换装部件（生图建模 12-04，总策划「换装理发」；不给就是原来的样子）——统一用 look 对象，玩家身上用 setLook(group, look) 当场换：
   //   hairStyle  short 短发 / pony 马尾 / bun 丸子头 / buzz 寸头 / bob 齐耳 / mid 中分 / curly 卷发（路人另有 elder 老人短发、cap 戴帽子）；hairColor（= hair）
-  //   top        basic 原来的长袖 / tee T 恤 / shirt 衬衫（领子 + 扣子）/ hoodie 连帽卫衣（帽兜）/ tank 背心 / polo POLO 衫；topColor（= shirt）
-  //   bottom     pants 长裤（默认）/ shorts 短裤 / skirt 半身裙；bottomColor（= pants）
+  //   top        basic 原来的长袖 / tee T 恤 / shirt 衬衫（领子 + 扣子）/ hoodie 连帽卫衣（帽兜）/ tank 背心 / polo POLO 衫 / jersey 运动背心（号码布）/ swim 连体泳衣上身 / bare 光膀子；topColor（= shirt）
+  //   bottom     pants 长裤（默认）/ shorts 短裤 / skirt 半身裙 / sportshorts 运动短裤（侧边白条）/ trunks 泳裤 / swim 连体泳衣下摆；bottomColor（= pants）
   //   shoe       basic 原来的 / canvas 帆布鞋 / sneaker 运动鞋 / flipflop 人字拖；shoeColor（= shoes）
-  //   hat        bucket 渔夫帽 / cap 鸭舌帽 / straw 草帽；hatColor（草帽默认草色）
-  //   glasses    frame 黑框 / sun 墨镜（老参数 glasses: true = 细框老花镜）
+  //   hat        bucket 渔夫帽 / cap 鸭舌帽 / straw 草帽 / swimcap 泳帽（头发全塞进去）；hatColor
+  //   glasses    frame 黑框 / sun 墨镜 / goggles 泳镜（goggleColor）（老参数 glasses: true = 细框老花镜）
   //   bag        backpack 双肩包 / tote 帆布袋；bagColor
   // 部件都挂在腿、胳膊、头那几组下面：街上行人走路（着色器按组摆腿摆手）、骑车坐姿、上下车动画都会跟着动
   function chibi(o = {}) {
@@ -30,7 +30,7 @@ export function makeToy(THREE0, {lo = false} = {}) {
     const shirt = M(topC), pants = M(botC), shoes = M(shoeC), hair = M(o.hairColor || o.hair || '#4a3428', {roughness: .8});
     const white = M('#f4f2ec', {roughness: .55}), dark = M('#2b2d31', {roughness: .5});
     const sit = !!o.sit, top = o.top || 'basic', bot = o.bottom || 'pants', shoe = o.shoe || 'basic';
-    const hatK = o.hat || (o.hairStyle === 'cap' ? 'cap' : null), hatC = o.hatColor || o.cap || (hatK === 'straw' ? '#d9bf7f' : '#2b3a55');
+    const hatK = o.hat || (o.hairStyle === 'cap' ? 'cap' : null), hatC = o.hatColor || o.cap || (hatK === 'straw' ? '#d9bf7f' : hatK === 'swimcap' ? '#f2f2ee' : '#2b3a55');
     // 腿 + 鞋（每条腿一组，原点在胯）
     const legs = [];
     for (const sd of [-1, 1]) {
@@ -38,7 +38,9 @@ export function makeToy(THREE0, {lo = false} = {}) {
       if (bot === 'pants') put(leg, new THREE.CapsuleGeometry(.095, .3, 4, 10), pants, 0, -.22, 0);
       else {
         put(leg, new THREE.CapsuleGeometry(.085, .3, 4, 10), skin, 0, -.24, 0);                                                    // 光腿
-        if (bot === 'shorts') put(leg, new THREE.CylinderGeometry(.11, .115, .2, 12), pants, 0, -.08, 0);                       // 短裤裤腿
+        if (bot === 'shorts' || bot === 'sportshorts') put(leg, new THREE.CylinderGeometry(.11, .115, .2, 12), pants, 0, -.08, 0);   // 短裤裤腿
+        if (bot === 'sportshorts') put(leg, RBp(.012, .2, .05, .004), white, sd * .112, -.08, 0);                                 // 运动短裤侧边白条
+        if (bot === 'trunks') put(leg, new THREE.CylinderGeometry(.1, .1, .08, 12), pants, 0, -.04, 0);                           // 泳裤：短短一截
       }
       if (shoe === 'canvas') {put(leg, RBp(.17, .05, .28, .02), white, 0, -.5, .05); put(leg, RBp(.16, .08, .26, .05), shoes, 0, -.45, .05); put(leg, RBp(.1, .012, .1, .005), white, 0, -.405, .09);}   // 帆布鞋：白胶底 + 帆布鞋面 + 鞋带
       else if (shoe === 'sneaker') {put(leg, RBp(.18, .06, .3, .03), white, 0, -.5, .05); put(leg, RBp(.17, .1, .28, .06), shoes, 0, -.44, .05); put(leg, RBp(.175, .02, .12, .01), white, 0, -.45, -.02);}   // 运动鞋：厚白底 + 鞋面 + 侧面一道
@@ -48,9 +50,9 @@ export function makeToy(THREE0, {lo = false} = {}) {
       legs.push(leg);
     }
     // 身子
-    put(g, RB(.46, .46, .3, .13), shirt, 0, .8, 0);
+    put(g, RB(.46, .46, .3, .13), top === 'bare' ? skin : shirt, 0, .8, 0);   // 身子（光膀子就是肤色）
     if (bot === 'skirt') put(g, new THREE.CylinderGeometry(.24, .31, .3, 16), pants, 0, .52, 0).scale.set(1, 1, .8);           // 半身裙（挂在身子上，不跟腿摆）
-    else if (bot === 'shorts') put(g, RBp(.44, .1, .29, .04), pants, 0, .55, 0);                                                // 短裤裤腰
+    else if (bot === 'shorts' || bot === 'sportshorts' || bot === 'trunks' || bot === 'swim') put(g, RBp(.44, .1, .29, .04), pants, 0, .55, 0);   // 短裤 / 泳裤 / 泳衣下摆的裤腰
     if (o.stripe) {put(g, RB(.47, .05, .31, .02), M('#f4f4f2', {roughness: .4}), 0, .8, 0); put(g, new THREE.CylinderGeometry(.018, .018, .44, 6), M('#2b2d31'), 0, .8, .155);}
     if (o.collar && top === 'basic') put(g, RB(.26, .06, .08, .03), shirt, 0, 1.02, .1);
     if (top === 'shirt' || top === 'polo') {                                                                                    // 领子（两片往两边翻）+ 门襟扣子
@@ -59,13 +61,17 @@ export function makeToy(THREE0, {lo = false} = {}) {
     } else if (top === 'hoodie') {                                                                                              // 帽兜（后脖子一圈）+ 前兜 + 两根抽绳
       put(g, new THREE.TorusGeometry(.17, .065, 8, 16), shirt, 0, 1.04, -.04, Math.PI / 2 + .25, 0, 0);
       put(g, RBp(.3, .12, .04, .02), shirt, 0, .66, .145); for (const sd of [-1, 1]) put(g, new THREE.CylinderGeometry(.008, .008, .16, 5), white, sd * .05, .93, .155);
-    } else if (top === 'tank') put(g, RBp(.3, .05, .02, .01), skin, 0, 1.0, .145);                                              // 背心：领口露一块皮肤
+    } else if (top === 'tank' || top === 'jersey' || top === 'swim') {
+      put(g, RBp(.3, .05, .02, .01), skin, 0, 1.0, .145);                                                                          // 背心 / 泳衣：领口露一块皮肤
+      if (top === 'jersey') {put(g, RBp(.2, .16, .01, .01), white, 0, .78, .152); put(g, RBp(.08, .1, .012, .004), M(o.numColor || '#2b2d31'), 0, .78, .156);   // 运动背心：胸前白号码布 + 号码
+        for (const sd of [-1, 1]) put(g, RBp(.02, .2, .31, .01), white, sd * .232, .9, 0);}                                        // 袖口两道白滚边
+    }
     else if (top === 'tee') put(g, new THREE.TorusGeometry(.075, .012, 5, 12), shirt, 0, 1.03, .1, Math.PI / 2, 0, 0);          // T 恤圆领
     // 胳膊（右胳膊单独一组，招手 / 竖大拇指）：长袖 / 短袖（上臂袖子 + 光胳膊）/ 背心（整条光胳膊）
     const arms = [];
     for (const sd of [-1, 1]) {
       const arm = new THREE.Group(); arm.position.set(sd * .27, .97, 0); g.add(arm);
-      if (top === 'tank') put(arm, new THREE.CapsuleGeometry(.062, .22, 4, 8), skin, 0, -.15, 0);
+      if (top === 'tank' || top === 'jersey' || top === 'swim' || top === 'bare') put(arm, new THREE.CapsuleGeometry(.062, .22, 4, 8), skin, 0, -.15, 0);
       else if (top === 'tee' || top === 'polo') {put(arm, new THREE.CapsuleGeometry(.062, .22, 4, 8), skin, 0, -.16, 0); put(arm, new THREE.CylinderGeometry(.085, .09, .14, 10), shirt, 0, -.05, 0);}
       else put(arm, new THREE.CapsuleGeometry(.072, .22, 4, 8), shirt, 0, -.15, 0);
       put(arm, new THREE.SphereGeometry(.075, 10, 8), skin, 0, -.32, 0);
@@ -79,7 +85,7 @@ export function makeToy(THREE0, {lo = false} = {}) {
     // 头：大圆脑袋 + 头发 + 黑豆眼 + 腮红 + 小嘴
     const head = new THREE.Group(); head.position.set(0, 1.32, 0); g.add(head);
     put(head, new THREE.SphereGeometry(.3, 22, 16), skin, 0, 0, 0).scale.set(1, .96, .95);
-    const hs = o.hairStyle === 'cap' ? 'short' : (o.hairStyle || 'short'), tufts = !hatK;   // 戴帽子：前面的刘海、头顶的丸子收起来，不戳穿帽子
+    const hs = o.hairStyle === 'cap' ? 'short' : o.hat === 'swimcap' ? 'buzz' : (o.hairStyle || 'short'), tufts = !hatK;   // 泳帽：头发全塞进帽子   // 戴帽子：前面的刘海、头顶的丸子收起来，不戳穿帽子
     if (o.helmet) {
       const hm = M(o.helmet, {roughness: .35});
       put(head, new THREE.SphereGeometry(.345, 22, 14, 0, Math.PI * 2, 0, Math.PI * .55), hm, 0, .02, -.01).rotation.x = -.25;
@@ -110,6 +116,7 @@ export function makeToy(THREE0, {lo = false} = {}) {
       const hm = M(hatC, {roughness: hatK === 'straw' ? .9 : .7});
       if (hatK === 'cap') {put(head, new THREE.SphereGeometry(.33, 22, 12, 0, Math.PI * 2, 0, Math.PI * .42), hm, 0, .03, -.01).rotation.x = -.18; put(head, RBp(.34, .035, .2, .015), hm, 0, .13, .27).rotation.x = .12;}   // 鸭舌帽
       else if (hatK === 'bucket') {put(head, new THREE.CylinderGeometry(.25, .3, .2, 18), hm, 0, .24, -.01); put(head, new THREE.CylinderGeometry(.42, .44, .025, 22), hm, 0, .135, -.01).rotation.x = -.06;}   // 渔夫帽：帽身 + 往下斜的一圈短檐
+      else if (hatK === 'swimcap') put(head, new THREE.SphereGeometry(.322, 20, 12, 0, Math.PI * 2, 0, Math.PI * .52), hm, 0, .02, -.02).rotation.x = -.3;   // 泳帽：紧贴脑袋的半球
       else if (hatK === 'straw') {put(head, new THREE.CylinderGeometry(.22, .28, .17, 16), hm, 0, .25, -.01); put(head, new THREE.CylinderGeometry(.58, .6, .02, 24), hm, 0, .155, -.01); put(head, new THREE.CylinderGeometry(.285, .285, .05, 16), M(o.ribbon || '#3a3f47'), 0, .19, -.01);}   // 草帽：宽檐 + 一圈帽带
     }
     const eye = M('#1d1a18', {roughness: .3});
@@ -121,6 +128,7 @@ export function makeToy(THREE0, {lo = false} = {}) {
     put(head, new THREE.SphereGeometry(.04, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), M('#c8463a'), 0, -.1, .27).rotation.x = -.3;
     // 眼镜：frame 黑框（方框）/ sun 墨镜（两片深色镜片）/ true 老人细框
     if (o.glasses === 'frame') {for (const sd of [-1, 1]) {put(head, RBp(.13, .1, .02, .02), dark, sd * .1, .0, .292); put(head, RBp(.1, .07, .022, .015), M('#d8e4ea', {roughness: .1}), sd * .1, .0, .294);} put(head, RBp(.06, .015, .015, .006), dark, 0, .02, .298);}
+    else if (o.glasses === 'goggles') {const gm = M(o.goggleColor || '#2b6fb5', {roughness: .15, metalness: .2}); for (const sd of [-1, 1]) put(head, RBp(.11, .07, .03, .03), gm, sd * .09, .01, .29); put(head, new THREE.TorusGeometry(.305, .01, 4, 24), dark, 0, .01, -.01, Math.PI / 2, 0, 0);}   // 泳镜：两片镜 + 一圈带子
     else if (o.glasses === 'sun') {for (const sd of [-1, 1]) put(head, RBp(.14, .1, .025, .04), M('#15171a', {roughness: .1, metalness: .3}), sd * .1, .0, .292); put(head, RBp(.07, .02, .02, .008), dark, 0, .03, .298);}
     else if (o.glasses) {const gm = M('#2b2d31', {roughness: .4}); for (const sd of [-1, 1]) put(head, new THREE.TorusGeometry(.058, .009, 5, 12), gm, sd * .1, .0, .29); put(head, RBp(.06, .012, .012, .005), gm, 0, .01, .295);}   // 老人眼镜
     // 年龄：kid 小孩整体缩到 0.7、头相对大一点；elder 老人矮一点（0.95）。身材高矮胖瘦由摆放的人按实例缩放（looks.js 给 k / w）
