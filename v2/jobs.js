@@ -6,7 +6,7 @@
 //   上班 / HUD / 结算用 window.xmUI.workIn / workHud / workResult，没加载时用这里的简易兜底。
 // 员工位：地编搭好店以后 ctx.work.setStation(id, {x, z, y, yaw}) 对位置；现在是中山路骑楼廊下的占位点。
 // 事件：job_shift {id, served, stars, total}（每日委托、成就）、job_unit 岗位 id（每做一单发一次，成就「奶茶 100 杯」这种）、job_level 'id:lv'。存档 xm.jobs
-import {makeToy} from './toy.js?v=606';
+import {makeToy} from './toy.js?v=607';
 
 // 数值（每现实分钟 ¥12~14，总策划 12-03 定：和网约车相当或略高）：一班约 2.5 分钟；底薪 + 每单提成 + 小费。等级每升一级底薪和提成 +12%
 //   C 模式外包面板：底薪 ¥8（传 base 给面板）、提成 ¥3 照面板、小费按面板的减半（传 tipK: .5），面板记分牌和游戏结算对得上
@@ -24,8 +24,8 @@ const JOBS = [
     ad: '配料下漏勺，鱿鱼烫老了要挨骂', boss: {n: '阿珍姨', k: 'job_cook'}, ranks: ['帮厨', '烫面学徒', '熟手师傅', '大师傅', '沙茶面大师'],
     st0: {x: -1637.64, z: -1499.73, yaw: .112}},
   // 第二批（总策划 12-04）：夜市烤串，C 模式，外包 bbq.js（openBBQ）；店是地编曾厝垵夜市里的「阿海烧烤」（ctx.workShops.nightmarket，员工位自动 setStation('stall')），17:00–22:30
-  //   面板按串算提成（每串 ¥1），onEnd 里有 skew（烤了几串）就按串算；没有就按单 ¥3 估。底薪 ¥8、小费减半，和奶茶、后厨一样（每分钟约 ¥12）
-  {id: 'stall', title: '夜市烤串', shop: '阿海烧烤', where: '曾厝垵', hours: [1020, 1350], base: 8, per: 3, unit: '单', st: 14, mode: 'C', panel: ['./bbq.js', 'openBBQ'],
+  //   面板按串算提成（每串 ¥1），onEnd 带 skew（烤了几串，12-04 加上了），提成和结算都按串算。底薪 ¥8、小费减半，和奶茶、后厨一样（每分钟约 ¥12）
+  {id: 'stall', title: '夜市烤串', shop: '阿海烧烤', where: '曾厝垵', hours: [1020, 1350], base: 8, per: 1, unit: '串', st: 14, mode: 'C', panel: ['./bbq.js', 'openBBQ'],
     ad: '炭火烤串，两面金黄，刷酱撒辣照单来', boss: {n: '阿海', k: 'job_stall'}, ranks: ['递串小工', '烤串学徒', '熟手烤串', '炭火师傅', '曾厝垵串神'],
     st0: {x: 2997.24, z: 1664.70, yaw: 1.116}},
   // 第二批（总策划 12-04）：鼓浪屿导游，B 模式，jobs_tour.js；员工位在三丘田游客中心旁的空地，面朝海；白天营业；每个讲解点的钱按这一段距离算（这里的 per 只是打工 App 上显示的大概数）
@@ -51,7 +51,7 @@ export async function makeJobs(ctx) {
   //   老板 boss 是字符串「阿珍姨 · 老板娘」，这里包成 {n, k} 给 UI；台词字段：boss_in 上班、boss_out_good / boss_out_bad 下班、levelup 升级、
   //   cust_happy / cust_meh / cust_angry 客人头顶气泡、tips 上班时左上角轮播、orders_flavor 奶茶点单、table_lines 服务员记单、recipient / notes 快递、basket_call 后厨吆喝
   let TX = {};
-  fetch('./data/content/jobs.json?v=606').then(r => r.json()).then(d => {TX = d || {}; emit('work');}).catch(() => {});
+  fetch('./data/content/jobs.json?v=607').then(r => r.json()).then(d => {TX = d || {}; emit('work');}).catch(() => {});
   const raw = (id, k) => {const c = (ctx.content && ctx.content.jobs && ctx.content.jobs[id]) || TX[id]; return c ? c[k] : undefined;};
   const say = (id, k, def = '') => {const a = raw(id, k); return Array.isArray(a) ? (a.length ? a[Math.floor(Math.random() * a.length)] : def) : (a || def);};
   const txt = (j, k) => {const v = raw(j.id, k);
@@ -128,7 +128,7 @@ export async function makeJobs(ctx) {
     emit('job_shift', {id: j.id, served, stars, total}); for (let k = 0; k < served; k++) emit('job_unit', j.id); if (lvUp) emit('job_level', j.id + ':' + lv1);
     const boss = txt(j, 'boss'), line = lvUp ? say(j.id, 'levelup', '升级啦！') : stars >= 2 ? say(j.id, 'boss_out_good', stars >= 3 ? '干得漂亮！明天还来啊。' : '不错不错，辛苦了。') : say(j.id, 'boss_out_bad', '今天有点手忙脚乱，慢慢来。');
     const pay = () => {ctx.wallet && ctx.wallet.add(total, `打工 · ${txt(j, 'shop')}${txt(j, 'title')}`);};
-    const res = {job: jobRow(j.id), base, per: {n: served, amt: per, unit: j.unit}, tips, bonus: bonus || undefined, total, stars, line: `${boss.n}：${line}`, lvUp};
+    const res = {job: jobRow(j.id), base, per: {n: r.unitN != null ? r.unitN : served, amt: per, unit: j.unit}, tips, bonus: bonus || undefined, total, stars, line: `${boss.n}：${line}`, lvUp};
     pay();   // 钱下班就到账，不等结算弹窗关掉（弹窗只负责显示）
     if (window.xmUI && xmUI.release) xmUI.release('job');   // 先放开弹窗队列再出结算（UI设计 建议的顺序）
     if (window.xmUI && xmUI.workResult) xmUI.workResult(Object.assign(res, {onClose: () => {}})); else fallbackResult(j, res);
@@ -232,10 +232,10 @@ export async function makeJobs(ctx) {
     let panel = null;
     // 外包面板打完会画自己的结算卡；我们统一用 UI设计 的结算弹窗，所以收到 onEnd 就把面板静默关掉
     const opts = {level: lv, toast: toastC, onCustomer, scene: true, base: Math.round(j.base * mult(lv)), tipK: .5,
-      onEnd: r => {if (r && r.skew != null) r.perAmt = r.skew;   // 烤串面板按串算提成
+      onEnd: r => {if (r && r.skew != null) {r.perAmt = r.skew; r.unitN = r.skew;}   // 烤串面板按串算提成，结算里写「提成 · N 串」
         try {panel && panel.close && panel.close();} catch (e) {} setTimeout(() => {try {panel && panel.close && panel.close();} catch (e) {}}, 0); finish(r || {});}};
     const [file, fn] = j.panel || [];
-    import(file + '?v=606').then(m => {if (!m[fn]) throw 0; panel = m[fn](opts);}).catch(() => {hud = placeholderPanel(j, lv, opts);});
+    import(file + '?v=607').then(m => {if (!m[fn]) throw 0; panel = m[fn](opts);}).catch(() => {hud = placeholderPanel(j, lv, opts);});
   }
   // 占位操作面板（外包面板没到之前）：屏幕下方半透明，最多挂 3 单，数字键 1~3「做好递出」（做一杯要 2 秒），等太久客人走掉
   function placeholderPanel(j, lv, o) {
@@ -266,10 +266,10 @@ export async function makeJobs(ctx) {
   const api = ctx.work = {jobs, go, cur: () => cur ? cur.j.id : null, state: () => JSON.parse(JSON.stringify(S)), JOBS, B, say, panelMode,   // say(岗位, 字段)：jobs.json 里随机一条（B 模式用）
     setStation(id, pos) {const j = byId(id); if (!j || !pos) return false; S.pos = S.pos || {}; S.pos[id] = {x: pos.x, z: pos.z, y: pos.y, yaw: pos.yaw || 0}; save(); placeMark(j); emit('work'); return true;},
     resetStation(id) {if (S.pos) delete S.pos[id]; save(); const j = byId(id); if (j) placeMark(j);}};
-  import('./chatter.js?v=606').then(m => m.makeChatter(ctx)).catch(e => console.error('路人闲聊', e));   // 玩法设计 12-04：街上路人头顶偶尔冒一句（chatter.json）
-  import('./jobs_b.js?v=606').then(m => m.makeJobsB(ctx)).catch(e => console.error('打工 B 模式', e));   // 服务员、送快递（在场景里玩）
-  import('./sports.js?v=606').then(m => m.makeSports(ctx)).catch(e => console.error('体育运动', e));   // 玩法设计 12-04：跑圈计时、点球大战（上弦场）
-  import('./jobs_tour.js?v=606').then(m => m.makeTour(ctx)).catch(e => console.error('打工 · 鼓浪屿导游', e));   // 第二批：鼓浪屿导游（B 模式）   // 服务员、送快递（在场景里玩）
+  import('./chatter.js?v=607').then(m => m.makeChatter(ctx)).catch(e => console.error('路人闲聊', e));   // 玩法设计 12-04：街上路人头顶偶尔冒一句（chatter.json）
+  import('./jobs_b.js?v=607').then(m => m.makeJobsB(ctx)).catch(e => console.error('打工 B 模式', e));   // 服务员、送快递（在场景里玩）
+  import('./sports.js?v=607').then(m => m.makeSports(ctx)).catch(e => console.error('体育运动', e));   // 玩法设计 12-04：跑圈计时、点球大战（上弦场）
+  import('./jobs_tour.js?v=607').then(m => m.makeTour(ctx)).catch(e => console.error('打工 · 鼓浪屿导游', e));   // 第二批：鼓浪屿导游（B 模式）   // 服务员、送快递（在场景里玩）
   console.log('打工：' + JOBS.map(j => txt(j, 'shop') + txt(j, 'title')).join('、'));
   emit('work');
   return api;

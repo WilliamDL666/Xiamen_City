@@ -7,7 +7,7 @@
 //   xmUI.workHud({job, rows:[[名, 值], …], left}) → {set({rows, left}), close()}   右侧 HUD 列顶上的小记分牌
 //   xmUI.workResult({job, base, per:{n, amt, unit}, tips, bonus, total, stars, line, lvUp:{lv, rank}, onClose})   下班结算
 // 图：横幅 assets/ui/job/job_<id>.webp，老板头像 assets/ui/npc/job_<id>.webp（tools/v2/ui_art_export.py 导出），没有就用色块占位。
-import {JOB_ART, NPC_ART} from './ui_art.js?v=606';
+import {JOB_ART, NPC_ART} from './ui_art.js?v=607';
 const xmUI = window.xmUI = window.xmUI || {};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const C = () => window.__v2 && window.__v2.ctx;
@@ -20,11 +20,14 @@ const LOOK = {
   waiter: {c1: '#f6a58a', c2: '#c8553d', ic: '🍜', how: '客人进门先领座，头上冒气泡就去记单，厨房出菜送到对的桌，吃完收拾、收钱。别让客人等太久。'},
   courier: {c1: '#8cc6f5', c2: '#2f8fe0', ic: '📦', how: '在驿站把包裹分拣上车，一趟 5～8 件。自己规划路线，开车或骑车送到楼门口，按门铃或放进快递柜。'},
   cook: {c1: '#ffc27a', c2: '#f08a24', ic: '🥢', how: '看篮子里的配料，按顺序放进漏勺下锅烫，进度条到点就捞，倒进碗里浇沙茶汤、撒葱。鱿鱼烫久了会老。'},
+  // 第二批（玩法设计 12-04 代加，总策划派；UI设计 待命）：img 是横幅先借用的图（还没有专门的 job_*.webp 时用）
+  stall: {c1: '#ffb36b', c2: '#d9481f', ic: '🍢', img: 'ui/minigame/bbq/bg_stall.webp', how: '从托盘拖串上烤网，两面都烤到金黄（别烤焦），照单刷酱、撒辣，凑齐一单装袋出餐。'},
+  tour: {c1: '#9fd3f5', c2: '#2f7ab8', ic: '🚩', img: 'ui/spot/bgl.jpg', how: '在三丘田码头接团，举着小旗带游客按路线走，到讲解点按 F 讲解；走太快会有人跟丢，路上游客提问按 1~3 回答，答对有小费。'},
 };
 const look = id => LOOK[id] || {c1: '#ffc27a', c2: '#e8612d', ic: '💼', how: ''};
 const jobOf = j => typeof j === 'string' ? (jobsAll().find(o => o.id === j) || {id: j}) : (j || {});
 function jobsAll() {const W = C() && C().work; try {return W && W.jobs ? W.jobs() || [] : [];} catch (e) {console.error('打工 jobs()', e); return [];}}
-const banner = (o, cls = '') => {const L = look(o.id); return `<div class="xwb ${cls}" style="--c1:${L.c1};--c2:${L.c2}"><span class="ph">${L.ic}</span>${JOB_ART.has('job_' + o.id) ? `<img src="../assets/ui/job/job_${o.id}.webp" alt="" onerror="this.remove()">` : ''}`;};
+const banner = (o, cls = '') => {const L = look(o.id); return `<div class="xwb ${cls}" style="--c1:${L.c1};--c2:${L.c2}"><span class="ph">${L.ic}</span>${L.img && !JOB_ART.has('job_' + o.id) ? `<img src="../assets/${L.img}" alt="" onerror="this.remove()">` : ''}${JOB_ART.has('job_' + o.id) ? `<img src="../assets/ui/job/job_${o.id}.webp" alt="" onerror="this.remove()">` : ''}`;};
 const bossAv = (o, cls = '') => {const L = look(o.id), k = 'job_' + o.id; return `<span class="xwav ${cls}" style="--c:${L.c2}">${NPC_ART.has(k) ? `<img src="../assets/ui/npc/${k}.webp" alt="">` : `<b>${esc(((o.boss && o.boss.n) || o.shop || '老板').slice(0, 1))}</b>`}</span>`;};
 const hoursTxt = h => h && h.length === 2 ? `${hhmm(h[0])}–${hhmm(h[1])}` : '全天';
 const payTxt = p => p ? [p.base ? `底薪 ¥${p.base}` : '', p.per ? `每${p.unit || '单'} ¥${p.per}` : '', '小费'].filter(Boolean).join(' + ') : '';
