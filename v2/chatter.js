@@ -4,11 +4,11 @@
 // 说话的人：街上的行人 ctx.peds（street.js，只在玩家 220 米内生成）+ toyfolk.js 摆的小人（地铁站台、商场、邮轮码头……，按实例化网格的包围球先筛附近的）。
 // 开车、打工 C 模式 / 功夫茶 / 沙狐球（body.xscene）、拍照模式、弹窗暂停（xmUI.held）时不出。
 // 性能：每 0.5 秒查一次附近的人；平时每帧只更新正在说话那一个的气泡位置。
-import {makeFolk} from './toyfolk.js?v=601';
+import {makeFolk} from './toyfolk.js?v=602';
 
 export async function makeChatter(ctx) {
   const {THREE, scene} = ctx;
-  const TX = await fetch('./data/content/chatter.json?v=601').then(r => r.json()).catch(() => null);
+  const TX = await fetch('./data/content/chatter.json?v=602').then(r => r.json()).catch(() => null);
   if (!TX) return null;
   const pick = a => a && a.length ? a[Math.floor(Math.random() * a.length)] : '';
 
@@ -61,10 +61,10 @@ export async function makeChatter(ctx) {
     }
     return out;
   }
-  // 说话那个人头顶在哪（每帧跟着走）
+  // 说话那个人头顶在哪（每帧跟着走）：街上行人、站着的小人头顶约 1.65 米，坐着的约 1.45 米；气泡中心再高 0.3 米，小尖角正好落在头顶上
   function headAt(s, P) {
-    if (s.ped) {const p = s.ped, pp = p.p; const y = pp.ys ? P.y : pp.y !== undefined ? pp.y : Math.max(ctx.ground(p.x, p.z), .5) + .15; return v3.set(p.x, y + 1.55 * (p.sc || 1), p.z);}
-    s.im.getMatrixAt(s.k, m4); v3.setFromMatrixPosition(m4).applyMatrix4(s.im.matrixWorld); return v3.set(v3.x, v3.y + (s.im.userData.folkL && s.im.userData.folkL.sit ? 1.25 : 1.55), v3.z);
+    if (s.ped) {const p = s.ped, pp = p.p; const y = pp.ys ? P.y : pp.y !== undefined ? pp.y : Math.max(ctx.ground(p.x, p.z), .5) + .15; return v3.set(p.x, y + 1.95 * (p.sc || 1), p.z);}
+    s.im.getMatrixAt(s.k, m4); v3.setFromMatrixPosition(m4).applyMatrix4(s.im.matrixWorld); return v3.set(v3.x, v3.y + (s.im.userData.folkL && s.im.userData.folkL.sit ? 1.75 : 1.95), v3.z);
   }
 
   // ---- 节奏 ----
