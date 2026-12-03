@@ -24,7 +24,9 @@ SPOT_NAMES = {
     'sxc': '厦门大学 · 上弦场', 'xxm': '厦门大学 · 西校门', 'srl': '嘉庚楼群 · 颂恩楼', 'frh': '芙蓉湖', 'nptsi': '南普陀寺', 'ywdq': '演武大桥', 'hqbwy': '华侨博物院',
     'smhx': '世茂海峡大厦', 'dgx': '双子塔灯光秀观景点', 'bcst': '白城沙滩', 'hlspt': '胡里山炮台', 'zzw': '珍珠湾', 'zcy': '曾厝垵', 'hzzx': '会展中心', 'hxdjy': '海峡大剧院',
     'ydh': '筼筜湖', 'blzgy': '白鹭洲公园', 'ydsy': '筼筜书院', 'xmz': '厦门站', 'kbsj': '凯宾斯基大酒店', 'bxly': '佰翔澜悦酒店', 'ylzx': '东渡邮轮中心',
-    'metro_jm': '地铁跨海 · 集美学村'}
+    'metro_jm': '地铁跨海 · 集美学村', 'ylzwy': '园林植物园', 'blzps': '白鹭洲音乐喷泉'}   # 后两个：缺图清单第 12 节补的
+# 一张图给好几个景点共用：地铁 1 号线 8 个站共用 spot_metro.png（缺图清单第 12 节）
+SHARED = {'metro': ['镇海路站', '中山公园站', '将军祠站', '文灶站', '湖滨东路站', '莲坂站', '莲花路口站', '吕厝站']}
 
 def fit_square(im, size):
     w, h = im.size; s = min(w, h); im = im.crop(((w - s) // 2, (h - s) // 2, (w - s) // 2 + s, (h - s) // 2 + s))
@@ -60,6 +62,7 @@ def main():
             if os.path.getsize(dst) <= 150 * 1024: break
         save(im, dst, quality=q, optimize=True, progressive=True)
         if k in SPOT_NAMES: spot[SPOT_NAMES[k]] = k
+        elif k in SHARED: spot.update({n: k for n in SHARED[k]})
         else: warn.append(f'景点卡 spot_{k}.png 对不上导览里的景点（缺图清单里没有这个缩写）')
     for k, p in files('stamp', 'stamp_'):
         im = fit_square(Image.open(p).convert('RGBA'), 256).quantize(64, method=Image.FASTOCTREE)
@@ -74,7 +77,7 @@ def main():
     open(os.path.join(ROOT, 'v2', 'ui_art.js'), 'w', encoding='utf-8').write(js)
     print(f'美食 {len(food)} · 头像 {len(npc)} · 景点卡 {len(spot)} · 印章 {len(stamp)} · 合计 {total / 1024 / 1024:.2f} MB')
     big = sorted(rows, key=lambda r: -r[1])[:5]; print('最大的 5 张：', ', '.join(f'{os.path.basename(p)} {n // 1024}KB' for p, n in big))
-    miss = [n for k, n in SPOT_NAMES.items() if n not in spot and k not in ('rgy', 'metro_jm')]
+    miss = [n for k, n in SPOT_NAMES.items() if n not in spot and k != 'rgy'] + [f'{len(v)} 个地铁站（共用 spot_{k}.png）' for k, v in SHARED.items() if v[0] not in spot]
     if miss: print('还没有景点卡的：', '、'.join(miss))
     for w in warn: print('注意：', w)
 
