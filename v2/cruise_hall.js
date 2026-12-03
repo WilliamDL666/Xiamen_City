@@ -48,6 +48,16 @@ export async function makeCruiseHall(ctx) {
   blk(CS - .4, CS + .4, cT0 - .4, cT0 + .4); blk(CS - .4, CS + .4, cT1 - .4, cT1 + .4);
   for (const ds of [-1, 1]) sign(12, 1.0, CS + ds * .36, (cT0 + cT1) / 2, 5.1, ds, 0, '中国海关', '#111214', '#e8c46a', null, .7, 150);
   sign(6, 1.0, CS - .38, cT0 + 6, 3.7, -1, 0, '海关旅检 · 一次过检', '#173f7a');
+  // 2a' 海关旅检：4 条通道（实景：海关旅检通道从 2 道扩到 4 道，行李和港站安检合成一次过检）——X 光机 + 进出传送带 + 取包台，旁边站一名关员
+  const XS = CS + 14, xr = tR(XS), xray = [];
+  for (let k = 0; k < 4; k++) {const t = xr[0] + 10 + k * 7; if (busy(XS - 5, XS + 6, t - 1, t + 1)) continue;
+    box(XS - 1.2, XS + 1.2, t - .75, t + .75, 0, 1.75, '#d8dcdf'); box(XS - 1.25, XS + 1.25, t - .55, t + .55, .55, 1.25, '#2a2d31');   // 机身、通道口
+    box(XS - 4.5, XS - 1.2, t - .45, t + .45, .65, .75, '#3a3d42'); box(XS + 1.2, XS + 4.5, t - .45, t + .45, .65, .75, '#3a3d42');   // 进出传送带
+    box(XS - 4.5, XS - 1.2, t - .45, t + .45, 0, .65, '#b9bec3'); box(XS + 1.2, XS + 4.5, t - .45, t + .45, 0, .65, '#b9bec3');
+    box(XS + 4.5, XS + 6, t - .7, t + .7, 0, .85, '#f2f3f1'); box(XS + .8, XS + 1.3, t + 1.0, t + 1.6, 0, 1.1, '#1d3f78'); box(XS + .7, XS + 1.4, t + .95, t + 1.65, 1.1, 1.5, '#2a2d31');   // 取包台、操作台 + 屏
+    for (let j = 0; j < 3; j++) box(XS - 4.2 + j * 1.1, XS - 3.6 + j * 1.1, t - .3, t + .3, .75, .95 + (j % 2) * .15, ['#2f6fc0', '#c0392b', '#3a3a3a'][j]);   // 传送带上的行李
+    blk(XS - 4.6, XS + 6.1, t - .8, t + .8); blk(XS + .7, XS + 1.4, t + .9, t + 1.7); xray.push([XS, t]);}
+  if (xray.length) sign(7, 1.0, XS, (xray[0][1] + xray[xray.length - 1][1]) / 2, 4.6, -1, 0, '海关旅检 · 安检', '#173f7a');
   // 2b 边检查验台：一排，白台面 + 深蓝裙板，每台头顶一块蓝底白字号牌
   const BS = NB - 8, br = tR(BS), booths = [];
   let bn = 1; for (let t = br[0] + 8; t < br[1] - 22; t += 3.4) {if (busy(BS - 1, BS + 1, t - 1, t + 1)) continue;
@@ -121,11 +131,12 @@ export async function makeCruiseHall(ctx) {
   qLanes.forEach((s, k) => {for (let j = 0; j < 6; j++) if ((k * 6 + j) % 3) {const t = qT0 + 2 + j * (qT1 - qT0 - 4) / 6; const [x, z] = toW(s, t); stand.push({x, y: g, z, ry: face(0, k % 2 ? -1 : 1), v: k * 7 + j});}});
   gq.forEach(([s, t], k) => {for (let j = 0; j < 3; j++) {const [x, z] = toW(s, t - 2 + j * 1.6); stand.push({x, y: g, z, ry: face(0, 1), v: 40 + k * 3 + j});}});
   booths.forEach(([s, t], k) => {if (k % 2 === 0) {const [x, z] = toW(s - 1.4, t); stand.push({x, y: g, z, ry: face(1, 0), v: 80 + k});}});
+  xray.forEach(([s, t], k) => {let [x, z] = toW(s + 1.05, t + 2.1); stand.push({x, y: g, z, ry: face(0, -1), v: 140 + k}); [x, z] = toW(s - 5.3, t); stand.push({x, y: g, z, ry: face(1, 0), v: 150 + k}); [x, z] = toW(s - 6.4, t); stand.push({x, y: g, z, ry: face(1, 0), v: 160 + k});});
   if (stand.length) FK.crowd(scene, stand, 'stand');
   const cops = booths.map(([s, t], k) => {const [x, z] = toW(s + 1.15, t); return {x, y: g, z, ry: face(-1, 0), v: 120 + k};});
   if (cops.length) FK.crowd(scene, cops, 'sit');
 
-  const out = {booths: booths.length, gates: gates.length, seats: SEATS.length, seated: sit.length, standing: stand.length, shops: shops.length, lights: LIT.length,
+  const out = {xray: xray.length, booths: booths.length, gates: gates.length, seats: SEATS.length, seated: sit.length, standing: stand.length, shops: shops.length, lights: LIT.length,
     zones: {customs: [NA, NB], boarding: [SA, SB]}, led: {s: LED_S, t: ledT}};
   ctx.cruiseHall = out; console.log('候船厅补满', out); return out;
 }
