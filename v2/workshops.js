@@ -18,6 +18,8 @@ export function makeWorkShops(ctx) {
   import('./cruise_hall.js?v=610').then(m => m.makeCruiseHall(ctx)).catch(e => console.error('候船厅补满', e));
   // 曾厝垵夜市（nightmarket.js，第二批打工「夜市摊主」）
   import('./nightmarket.js?v=610').then(m => m.makeNightMarket(ctx)).catch(e => console.error('曾厝垵夜市', e));
+  // 八市（bashi.js，买菜：grocery.js 读 ctx.market.stalls）
+  import('./bashi.js?v=610').then(m => m.makeBashi(ctx)).catch(e => console.error('八市', e));
   // 员工位交给打工框架（jobs.js 晚一点才起来，等它）
   (async () => {for (let n = 0; n < 240 && !(ctx.work && ctx.work.setStation); n++) await new Promise(r => setTimeout(r, 500));
     if (!ctx.work || !ctx.work.setStation) return;
