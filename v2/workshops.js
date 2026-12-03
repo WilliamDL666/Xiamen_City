@@ -12,10 +12,12 @@ export function makeWorkShops(ctx) {
   const {THREE, scene, ground} = ctx;
   const out = ctx.workShops = ctx.workShops || {};
   out.yuehua = yuehua(ctx, THREE, scene, ground);
+  out.milktea = milktea(ctx, THREE, scene, ground);
   // 员工位交给打工框架（jobs.js 晚一点才起来，等它）
   (async () => {for (let n = 0; n < 240 && !(ctx.work && ctx.work.setStation); n++) await new Promise(r => setTimeout(r, 500));
     if (!ctx.work || !ctx.work.setStation) return;
-    const Y = out.yuehua; for (const id of ['cook', 'waiter']) try {ctx.work.setStation(id, Y.stations[id]);} catch (e) {}})();
+    const Y = out.yuehua; for (const id of ['cook', 'waiter']) try {ctx.work.setStation(id, Y.stations[id]);} catch (e) {}
+    try {ctx.work.setStation('milktea', out.milktea.stations.milktea);} catch (e) {}})();
   return out;
 }
 
@@ -194,4 +196,85 @@ function yuehua(ctx, THREE, scene, ground) {
     cookCam: {pos: {x: +camP[0].toFixed(2), y: +(y0 + 1.8).toFixed(2), z: +camP[1].toFixed(2)}, look: {x: +camL[0].toFixed(2), y: +(y0 + 1.0).toFixed(2), z: +camL[1].toFixed(2)}},
     y: y0, group: G};
   return res;
+}
+
+// ---------- 第二家：奶茶店「鹭岛茶语」（通用店名，不用真品牌；总策划：中山路骑楼底下）----------
+// 位置：中山路南侧骑楼一层，莱雅百货往东那段（玩法设计原来的占位点就在这一间门口）。骑楼柱子离街中线 8.4 米，店面玻璃 12.4 米，这一间柱距 4 米。
+// 做法：骑楼模型的店面不动，开间里贴一套奶茶店门脸——门头绿底白字灯箱、点单柜台（右头 0.75 米活动门）、柜台两边菜单灯箱；
+//   店里自己围一个 3 × 3.6 米的小间（盖住模型里原来的书店）：后墙菜单灯箱、后柜上茶桶 / 封口机 / 摇杯机 / 冰槽 / 糖浆瓶 / 杯架，一台立式冷柜。
+//   人能走进柜台里（ctx.freeZones 放行这一小间，墙和柜台另外用 ctx.blockers 挡），员工位在柜台后面朝街；客人在骑楼廊下排队。
+// 接口：ctx.workShops.milktea = {stations: {milktea}, cam: {pos, look}, queue: [{x, z, y, yaw}...]（第一个是柜台前点单的位置）, counter, door}
+function milktea(ctx, THREE, scene, ground) {
+  const O = [-1613.3, -1491.65], D = [.9938, -.111], N = [.111, .9938];   // 原点：中山路街心；u 顺街往东，v 往南（这一侧骑楼）
+  const W = (u, v) => [O[0] + D[0] * u + N[0] * v, O[1] + D[1] * u + N[1] * v];
+  const yawOf = (fu, fv) => Math.atan2(D[0] * fu + N[0] * fv, D[1] * fu + N[1] * fv);
+  const U0 = -2.75, U1 = .25, F = 12.32, B = 15.9;    // 开间（两根柱子之间净宽 3 米）、门脸线、后墙
+  let y0 = -1e9; for (let u = U0; u <= U1; u += .5) for (const v of [F - 3, F, B]) {const [x, z] = W(u, v); y0 = Math.max(y0, ground(x, z));}
+  const G = new THREE.Group(); G.position.set(O[0], y0, O[1]); G.rotation.y = Math.atan2(-D[1], D[0]); G.name = 'milktea';
+  const parts = [], col = c => new THREE.Color(c);
+  const paint = (g, c) => {const k = col(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) {a[i * 3] = k.r; a[i * 3 + 1] = k.g; a[i * 3 + 2] = k.b;} if (g.attributes.uv) g.deleteAttribute('uv'); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;};
+  const box = (u0, u1, a0, a1, v0, v1, c) => {const g = new THREE.BoxGeometry(u1 - u0, a1 - a0, v1 - v0).toNonIndexed(); g.translate((u0 + u1) / 2, (a0 + a1) / 2, (v0 + v1) / 2); parts.push(paint(g, c));};
+  const cyl = (r0, r1, h, c, u, a, v, seg = 16) => {const g = new THREE.CylinderGeometry(r0, r1, h, seg).toNonIndexed(); g.translate(u, a + h / 2, v); parts.push(paint(g, c));};
+  const cv = (w, h) => {const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')];};
+  const tex = c => {const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;};
+  const HEI = '"Microsoft YaHei","PingFang SC","SimHei",sans-serif';
+  const quad = (mat, w, h, u, a, v, ry = 0) => {const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(u, a, v); m.rotation.y = ry; G.add(m); return m;};
+  const FRONT = Math.PI, GREEN = '#2f7d5b', H = 3.5;
+  // ===== 小间：两侧墙、后墙、吊顶、地砖（盖住骑楼模型里原来那间店）=====
+  box(U0 - .12, U0, 0, H, F, B, '#f3f1ec'); box(U1, U1 + .12, 0, H, F, B, '#f3f1ec'); box(U0, U1, 0, H, B, B + .12, '#eef3ef');
+  box(U0 - .12, U1 + .12, H - .08, H, F, B + .12, '#f7f7f4'); box(U0, U1, -.04, .015, F - .1, B, '#d9d4cb');
+  // ===== 门头灯箱：绿底白字「鹭岛茶语」+ 小字 =====
+  {const [c, g] = cv(1024, 192); g.fillStyle = GREEN; g.fillRect(0, 0, 1024, 192); g.fillStyle = '#f6efe0'; g.fillRect(0, 168, 1024, 24);
+    g.fillStyle = '#ffffff'; g.font = `bold 104px ${HEI}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('鹭岛茶语', 470, 86);
+    g.beginPath(); g.arc(150, 86, 56, 0, 7); g.fillStyle = '#f6efe0'; g.fill(); g.fillStyle = GREEN; g.font = `bold 60px ${HEI}`; g.fillText('茶', 150, 90);
+    g.fillStyle = '#d7efe2'; g.font = `bold 30px ${HEI}`; g.fillText('鲜茶 · 奶茶 · 果茶', 850, 70); g.fillText('现点现摇', 850, 112);
+    const m = new THREE.MeshStandardMaterial({map: tex(c), emissive: '#ffffff', emissiveMap: tex(c), emissiveIntensity: .35, roughness: .5}); m.userData.noToy = true;
+    box(U0 - .1, U1 + .1, 2.62, 3.42, F - .3, F - .05, '#e9ece8'); quad(m, U1 - U0 + .2, .8, (U0 + U1) / 2, 3.02, F - .305, FRONT);}
+  // ===== 点单柜台：白色台身 + 木纹台面，正面贴一圈绿色腰线和菜单贴纸；右头留 0.75 米活动门 =====
+  const CG = U1 - .75, CV0 = F - .1, CV1 = F + .5, CH = 1.05;
+  box(U0, CG, 0, CH, CV0, CV1, '#f4f3ef'); box(U0 - .02, CG + .02, CH, CH + .05, CV0 - .06, CV1 + .02, '#b98a58'); box(U0, CG, .78, .86, CV0 - .005, CV0 + .01, GREEN);
+  box(CG + .05, U1, CH - .02, CH + .03, CV0, CV1, '#b98a58');                                                    // 活动门上翻板
+  {const [c, g] = cv(512, 192); g.fillStyle = '#fbfaf6'; g.fillRect(0, 0, 512, 192); g.fillStyle = GREEN; g.font = `bold 34px ${HEI}`; g.fillText('点单 ORDER', 24, 48);
+    g.fillStyle = '#555'; g.font = `24px ${HEI}`; ['珍珠奶茶  ¥12', '四季春轻乳茶  ¥14', '满杯百香果  ¥13', '杨枝甘露  ¥16'].forEach((t, i) => g.fillText(t, 24 + (i % 2) * 250, 104 + Math.floor(i / 2) * 44));
+    const m = new THREE.MeshStandardMaterial({map: tex(c), roughness: .6}); m.userData.noToy = true; quad(m, 1.5, .56, (U0 + CG) / 2, .45, CV0 - .012, FRONT);}
+  // 台面上：收银机、一排展示杯（三种颜色的饮品）、取餐提示牌
+  box(U0 + .15, U0 + .55, CH + .05, CH + .1, CV0 + .1, CV0 + .4, '#2c2f33'); box(U0 + .2, U0 + .5, CH + .1, CH + .32, CV0 + .3, CV0 + .34, '#1d2024');
+  [['#e8dcc6', '#3b2a22'], ['#f0c44a', '#f8f2e0'], ['#f29a6a', '#fff2e4']].forEach(([a, b], i) => {const u = U0 + .9 + i * .28; cyl(.045, .04, .16, a, u, CH + .05, CV0 + .2, 12); cyl(.046, .046, .015, b, u, CH + .21, CV0 + .2, 12); box(u - .004, u + .004, CH + .21, CH + .33, CV0 + .2, CV0 + .208, '#e65a4a');});
+  {const [c, g] = cv(128, 96); g.fillStyle = GREEN; g.fillRect(0, 0, 128, 96); g.fillStyle = '#fff'; g.font = `bold 30px ${HEI}`; g.textAlign = 'center'; g.fillText('取餐', 64, 44); g.font = `18px ${HEI}`; g.fillText('PICK UP', 64, 74);
+    const m = new THREE.MeshStandardMaterial({map: tex(c), roughness: .6}); m.userData.noToy = true; quad(m, .26, .195, CG - .3, CH + .17, CV0 + .02, FRONT); box(CG - .43, CG - .17, CH + .05, CH + .07, CV0 + .01, CV0 + .1, '#e0e0dc');}
+  // ===== 后柜：不锈钢操作台 + 机器 =====
+  const BV0 = B - .65, BH = .9;
+  box(U0, U1, 0, BH, BV0, B, '#b3b9bf'); box(U0, U1, BH, BH + .04, BV0 - .02, B, '#dde2e5');
+  for (let i = 0; i < 3; i++) {const u = U0 + .35 + i * .42; cyl(.16, .16, .5, '#c9ced2', u, BH + .04, BV0 + .32, 18); cyl(.03, .03, .08, '#555', u, BH + .1, BV0 + .1, 8); box(u - .12, u + .12, BH + .44, BH + .48, BV0 + .2, BV0 + .44, ['#7b4a2a', '#5a7a2a', '#a8742a'][i]);}   // 三个茶桶（红茶、绿茶、乌龙）
+  box(U0 + 1.62, U0 + 1.98, BH + .04, BH + .5, BV0 + .1, BV0 + .5, '#e9eaec'); box(U0 + 1.66, U0 + 1.94, BH + .2, BH + .32, BV0 + .05, BV0 + .1, '#2c2f33');   // 封口机
+  box(U0 + 2.1, U0 + 2.6, BH + .04, BH + .42, BV0 + .1, BV0 + .5, '#dfe3e6'); cyl(.06, .06, .14, '#f4f4f0', U0 + 2.35, BH + .42, BV0 + .3, 12);              // 摇杯机 + 雪克杯
+  box(U0 + .1, U0 + 1.4, BH - .02, BH + .04, BV0 - .55, BV0 - .02, '#c3c9ce'); box(U0 + .15, U0 + 1.35, BH + .02, BH + .03, BV0 - .5, BV0 - .07, '#eaf6fb');   // 冰槽（后柜前沿）
+  for (let i = 0; i < 6; i++) cyl(.04, .04, .24, ['#7a3a1a', '#e8c24a', '#f08aa0', '#9ad04a', '#f4f0e8', '#c86a2a'][i], U0 + .25 + i * .2, BH + .04, BV0 - .3, 10);          // 糖浆 / 果酱瓶
+  box(U0 + .1, U1 - .1, 1.55, 1.58, B - .28, B - .02, '#d0d4d7'); for (let i = 0; i < 9; i++) cyl(.05, .04, .14 + (i % 3) * .04, '#f4f6f6', U0 + .25 + i * .3, 1.58, B - .15, 10);  // 杯架
+  box(U1 - .7, U1 - .05, 0, 1.9, F + 1.1, F + 1.75, '#e7ebee'); box(U1 - .66, U1 - .09, .2, 1.8, F + 1.08, F + 1.1, '#cfe6ee');                              // 立式冷柜（侧墙边）
+  // 后墙菜单灯箱：三块，饮品色块 + 名字 + 价格
+  {const [c, g] = cv(1024, 320); g.fillStyle = '#fbf8f1'; g.fillRect(0, 0, 1024, 320); const M = [['招牌鲜奶茶', '#3b2a22'], ['珍珠奶茶', '#5a3a28'], ['四季春轻乳', '#e8dcc6'], ['满杯百香果', '#f0c44a'], ['杨枝甘露', '#f29a6a'], ['柠檬绿茶', '#b9d86a'], ['芋泥波波', '#b9a2d8'], ['海盐芝士', '#f4efe0']];
+    M.forEach(([n, cc], i) => {const x = 20 + (i % 4) * 252, y = i < 4 ? 20 : 170; g.fillStyle = cc; g.beginPath(); g.moveTo(x + 30, y + 10); g.lineTo(x + 80, y + 10); g.lineTo(x + 72, y + 120); g.lineTo(x + 38, y + 120); g.fill(); g.fillStyle = GREEN; g.fillRect(x + 28, y + 2, 54, 10);
+      g.fillStyle = '#333'; g.font = `bold 28px ${HEI}`; g.fillText(n, x + 96, y + 56); g.fillStyle = '#d0493a'; g.font = `bold 26px ${HEI}`; g.fillText('¥' + (11 + (i * 3) % 7), x + 96, y + 100);});
+    const m = new THREE.MeshStandardMaterial({map: tex(c), emissive: '#ffffff', emissiveMap: tex(c), emissiveIntensity: .3, roughness: .5}); m.userData.noToy = true; quad(m, 2.7, .84, (U0 + U1) / 2, 2.35, B - .02, FRONT);}
+  // 门脸两侧竖条菜单灯箱（贴在柱子内侧的墙面上）
+  for (const [u, t] of [[U0 - .05, '今日推荐'], [U1 + .05, '第二杯半价']]) {const [c, g] = cv(96, 384); g.fillStyle = GREEN; g.fillRect(0, 0, 96, 384); g.fillStyle = '#fff'; g.font = `bold 40px ${HEI}`; g.textAlign = 'center'; [...t].forEach((ch, i) => g.fillText(ch, 48, 60 + i * 64));
+    const m = new THREE.MeshStandardMaterial({map: tex(c), emissive: '#ffffff', emissiveMap: tex(c), emissiveIntensity: .25}); m.userData.noToy = true; quad(m, .3, 1.2, u, 1.7, F - .31, FRONT);}
+  // 合并
+  {const g = mergeGeometries(parts); g.computeVertexNormals(); const m = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .55}); m.userData.noToy = true; const me = new THREE.Mesh(g, m); me.castShadow = true; me.receiveShadow = true; G.add(me);}
+  const LT = new THREE.PointLight('#fff6e8', 5, 7, 1.6); LT.position.set((U0 + U1) / 2, 3.1, (F + B) / 2); G.add(LT);
+  scene.add(G);
+  {const [cx, cz] = W(-1.25, 13), C = new THREE.Vector3(cx, y0, cz); let t = 0; (ctx.onFrame = ctx.onFrame || []).push(dt => {t -= dt || 0; if (t > 0) return; t = .5; const P = ctx.camera && ctx.camera.position; if (P) {const d = P.distanceTo(C); G.visible = d < 600; LT.visible = d < 50;}});}
+  // ===== 走动：小间里放行（盖过骑楼楼块的碰撞），墙、柜台、后柜、冷柜挡人 =====
+  const loc = (x, z) => [(x - O[0]) * D[0] + (z - O[1]) * D[1], (x - O[0]) * N[0] + (z - O[1]) * N[1]];
+  const solid = [[U0 - .2, U0 + .02, F - .3, B + .2], [U1 - .02, U1 + .2, F - .3, B + .2], [U0, U1, B - .02, B + .2], [U0, CG, CV0, CV1], [U0, U1, BV0 - .55, B], [U1 - .7, U1 - .05, F + 1.1, F + 1.75]];
+  (ctx.blockers = ctx.blockers || []).push((x, z, y) => {if (y > y0 + 2.6 || y < y0 - 1.5) return false; const [u, v] = loc(x, z); if (u < U0 - .3 || u > U1 + .3 || v < F - .4 || v > B + .3) return false; return solid.some(([a, b, c, d]) => u > a && u < b && v > c && v < d);});
+  (ctx.freeZones = ctx.freeZones || []).push((x, z, y) => {if (y > y0 + 2.6 || y < y0 - 1.5) return false; const [u, v] = loc(x, z); return u > U0 && u < U1 && v > F - .5 && v < B;});
+  // ===== 给打工框架的点位 =====
+  const pt = (u, v, fu, fv, h = 0) => {const [x, z] = W(u, v); return {x: +x.toFixed(2), z: +z.toFixed(2), y: +(y0 + h).toFixed(2), yaw: +yawOf(fu, fv).toFixed(3)};};
+  const st = pt(-1.55, F + 1.0, 0, -1);
+  const [cpx, cpz] = W(-1.55, F + 2.25), [clx, clz] = W(-1.4, F - 3.2);
+  const queue = [pt(-1.55, F - .85, 0, 1)]; for (let k = 1; k < 6; k++) queue.push(pt(-1.55 + k * .85, F - 1.9, -1, 0));   // 第一个站柜台前，后面顺着廊下往东排
+  return {name: '鹭岛茶语', addr: '中山路（骑楼下）', stations: {milktea: st}, cam: {pos: {x: +cpx.toFixed(2), y: +(y0 + 1.75).toFixed(2), z: +cpz.toFixed(2)}, look: {x: +clx.toFixed(2), y: +(y0 + 1.25).toFixed(2), z: +clz.toFixed(2)}},
+    queue, counter: pt(-1.55, F - .4, 0, 1, CH), door: pt(U1 - .37, F - .5, 0, 1), y: y0, group: G};
 }

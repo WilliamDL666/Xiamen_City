@@ -1089,6 +1089,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
         ['银饰', 'jewel'], ['箱包', 'shoe'], ['童装', 'cloth'], ['百货', 'goods'], ['文具', 'goods'], ['布艺', 'cloth']];
       const real = (ctx.POI || []).filter(p => p[3] !== 'transport' && p[3] !== 'bicycle_rental' && p[3] !== 'building' && p[3] !== 'post_box' && p[3] !== 'place_of_worship');
       const used = new Set();
+      const OWNBAY = [{x: -1613.82, z: -1485.08, r: 1.6, name: '鹭岛茶语'}];   // 自己建了真店面的开间（开间中心往街上 2 米那一点）
       const bays = [];   // 每个开间：{q, k, name, t}
       let gi = 0;
       for (const q of PL) {
@@ -1100,6 +1101,9 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
           let name, t;
           if (best) {used.add(best[2]); name = best[2].replace(/[（(].*?[)）]/g, ''); t = KIND2T[best[3]] || 'goods';}
           else {const g_ = GEN[(gi * 7 + Math.floor(rnd() * 3)) % GEN.length]; name = g_[0]; t = g_[1]; gi++;}   // 品类字轮着来，相邻开间不重复
+          // 地编 12-03：打工用的奶茶店「鹭岛茶语」（workshops.js）占这一间：横招写店名，不贴店内画面（真的店面在后面）
+          const own = OWNBAY.find(o => Math.hypot(o.x - c.x, o.z - c.z) < o.r);
+          if (own) {name = own.name; bays.push({q, k, name, t, own: true}); continue;}
           bays.push({q, k, name, t});
         }
       }
@@ -1193,7 +1197,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
         const {q, k} = b, B_ = q.v.bay, ox = q.v.x0 || 0, W_ = q.v.bays * B_, colx = i => ox + Math.min(Math.max(i * B_, .45), W_ - .45);   // 转角楼：正面开间从 x0 起
         // 店内
         const tIdx = TYPES.indexOf(b.t), cell = tIdx * 2 + ((k + Math.round(q.mat.elements[12])) & 1), cx0 = (cell % 4) * CS, cy0 = Math.floor(cell / 4) * CS;
-        pushQuad([[ox + k * B_ + .4, .15, -3.985], [ox + (k + 1) * B_ - .4, .15, -3.985], [ox + (k + 1) * B_ - .4, 3.9, -3.985], [ox + k * B_ + .4, 3.9, -3.985]], uvR(cx0, cy0, CS, CS, CS * 4, CS * 4), SP, SU, q.mat);
+        if (!b.own) pushQuad([[ox + k * B_ + .4, .15, -3.985], [ox + (k + 1) * B_ - .4, .15, -3.985], [ox + (k + 1) * B_ - .4, 3.9, -3.985], [ox + k * B_ + .4, 3.9, -3.985]], uvR(cx0, cy0, CS, CS, CS * 4, CS * 4), SP, SU, q.mat);
         // 横招：两根柱头之间、招牌横梁正面
         const cH = cellH[b.name][(k + q.v.bays) % cellH[b.name].length];
         const x0 = colx(k) + .5, x1 = colx(k + 1) - .5, y0 = fasc[0] + .03, y1 = fasc[1] - .13;   // 照片里招牌占满整根横梁
