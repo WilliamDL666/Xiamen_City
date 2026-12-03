@@ -10,7 +10,7 @@
 //   ③ 檐口线脚 + 小红旗 + 屋顶绿植：一个顶点色网格（1 次）
 //   ④ 路灯 + 垃圾桶 + 路牌杆：一个顶点色网格（1 次），灯罩一个发光网格（1 次，夜里亮）
 //   ⑤ 老字号店招、中华城 / 来雅百货大招牌、路牌字：一张贴图集一个网格（1 次）
-// 一共新增 6 次绘制（路灯换成生图建模的铸铁路灯模型后：灯杆、灯罩各 1 次实例化，代码拼的灯罩网格不再建）。?nozslrefine 关掉，看改前
+// 一共新增 6 次绘制 + 大中路口转角骑楼 5 次（路灯换成生图建模的铸铁路灯模型后：灯杆、灯罩各 1 次实例化，代码拼的灯罩网格不再建）。?nozslrefine 关掉，看改前
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 export async function makeZslRefine(ctx, W) {
@@ -182,6 +182,23 @@ export async function makeZslRefine(ctx, W) {
       LAMPS.forEach(([x, y, z, ry], i) => {m4.compose(new V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new V3(1, 1, 1)); im.setMatrixAt(i, m4);});
       im.computeBoundingSphere(); ctx.scene.add(im); lampIMs.push(im);}
   }
-  console.log(`中山路精修：楼 ${PL.length} 栋换色、铺装 1 条、牌子 ${SIGNS.length} 块、路灯 ${LAMPS.length} 盏${lampGlb ? "（铸铁路灯模型）" : ""}，新增 ${[detail, furn, glow, signMesh].filter(Boolean).length + 1 + lampIMs.length} 次绘制`);
-  return ctx.zslRefine = {PL, signs: SIGNS.length, meshes: [detail, furn, glow, signMesh, ...lampIMs], lamps: LAMPS.length};
+  // ---------- ⑥ 大中路口圆弧转角骑楼（生图建模 12-03：assets/bld/zsl_corner.glb，16 × 16 米，原点占地中心，正面 +Z、右侧 +X，圆弧转角在 +X +Z 角）----------
+  // 实景 06：大中路往南看，路口对面（中山路南侧）一栋奶油黄圆弧转角楼。游戏里南侧骑楼排到 x −1658 就断了，缺口里是一栋窄的明黄色城市楼块。
+  // 摆法：西墙贴着那排骑楼的东头，正面对中山路（朝北）、圆弧转角朝东北（路口那边）→ 模型 z 镜像（正面 +Z 朝北时 +X 要朝东），再转 8° 顺着街
+  let corner = null;
+  {const g = await (ctx.GL ? ctx.GL.loadAsync('../assets/bld/zsl_corner.glb?v=1').catch(() => null) : null);
+    if (g) {const a = .1396, ex = Math.cos(a), ez = -Math.sin(a), bx = Math.sin(a), bz = Math.cos(a);   // ex/ez 沿街朝东；bx/bz 朝南（楼的进深方向）
+      const cx = -1658 + 8.75 * ex + 8.3 * bx, cz = -1478 + 8.75 * ez + 8.3 * bz, y = ctx.ground(cx, cz);
+      corner = g.scene; corner.name = 'zsl_refine_corner'; corner.position.set(cx, y, cz); corner.rotation.y = a; corner.scale.set(1, 1, -1);
+      corner.traverse(o => {if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; const m = o.material; m.userData.toy = true;
+        if (/win/.test(m.name) || m.userData.lit) {m.emissive = new THREE.Color('#ffd9a0'); m.emissiveIntensity = 0; ctx.onTod && ctx.onTod.push(tt => {m.emissiveIntensity = .35 * (tt.night || 0);});}});   // 窗夜里亮一点
+      ctx.scene.add(corner);
+      // 原地的城市楼块（那栋窄的明黄色楼和占地里的楼）藏掉
+      if (ctx.city && ctx.city.hideAt) {ctx.city.hideAt(cx, cz, 11); ctx.city.hideAt(-1652, -1455, 8);}
+      // 挡人：占地四个角
+      const c4 = [[-8.6, -8.3], [8.3, -8.3], [8.3, 8.3], [-8.6, 8.3]].map(([lx, lz]) => [cx + lx * ex - lz * bx, cz + lx * ez - lz * bz]);
+      const coll = {p: c4, bb: [Math.min(...c4.map(p => p[0])), Math.min(...c4.map(p => p[1])), Math.max(...c4.map(p => p[0])), Math.max(...c4.map(p => p[1]))]};
+      if (ctx.addColl) ctx.addColl(coll); else if (ctx.colliders) ctx.colliders.push(coll);}}
+  console.log(`中山路精修：楼 ${PL.length} 栋换色、铺装 1 条、牌子 ${SIGNS.length} 块、路灯 ${LAMPS.length} 盏${lampGlb ? "（铸铁路灯模型）" : ""}，新增 ${[detail, furn, glow, signMesh].filter(Boolean).length + 1 + lampIMs.length} 次绘制${corner ? "，大中路口转角骑楼 1 栋（5 种材质 5 次）" : ""}`);
+  return ctx.zslRefine = {PL, signs: SIGNS.length, meshes: [detail, furn, glow, signMesh, ...lampIMs], lamps: LAMPS.length, corner};
 }
