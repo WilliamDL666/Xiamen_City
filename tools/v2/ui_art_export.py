@@ -114,13 +114,15 @@ def main():
     # ---- 第四批（外包任务书 18）：四个小游戏的物件和台面底图 → assets/ui/minigame/<游戏>/<名>.webp ----
     # 物件：先裁掉四周的透明边（留 4 像素），长边缩到 256，保留透明；底图 bg_*：缩到 1600 宽（竖图 1600 高）
     extra['minigame'] = {}
-    for g in ('milktea', 'cook', 'tea', 'shuffle'):
+    for g in ('milktea', 'cook', 'tea', 'shuffle', 'bbq'):   # bbq：外包任务书 22 的烤串（v2/bbq.js 用）
         lst = extra['minigame'][g] = []
         for k, p in raw(os.path.join('minigame', g), ('.png',)):
             im = Image.open(p)
             if k.startswith('bg_'):
                 im = im.convert('RGB'); w, h = im.size; sc = 1600 / max(w, h)
                 webp(im.resize((round(w * sc), round(h * sc)), Image.LANCZOS), os.path.join(OUT, 'minigame', g, k + '.webp'), q=76)
+            elif g == 'bbq':   # 烤串有生 / 熟成对的图（sk_pork / sk_pork_done…），烤熟时原地换图：不裁边，整张 256 正方形，两张取景一致
+                webp(im.convert('RGBA').resize((256, 256), Image.LANCZOS), os.path.join(OUT, 'minigame', g, k + '.webp'), q=82)
             else:
                 im = im.convert('RGBA'); bb = im.getchannel('A').point(lambda a: 255 if a > 8 else 0).getbbox() or (0, 0) + im.size
                 bb = (max(0, bb[0] - 4), max(0, bb[1] - 4), min(im.width, bb[2] + 4), min(im.height, bb[3] + 4)); im = im.crop(bb)
