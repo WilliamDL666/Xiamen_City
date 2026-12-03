@@ -147,6 +147,69 @@ def get_mat(name, col, rough=.85):
     m = lib.mat(name, col, rough); m['toy'] = 1; return m
 
 
+def roof_liner(shell, inter, col):
+    """车顶内衬：车身笼子外壳的车顶那一片（朝上、最高那一截）往下 3.5 厘米、反过来，贴在车顶里面"""
+    for o in [o for o in bpy.data.objects if o.name.startswith('interior__i_headliner')]: bpy.data.objects.remove(o)
+    m = get_mat('i_headliner', col, .95); polys = []
+    for ob in [o for o in shell if 'body_cage' in o.name] or shell:
+        bm = bmesh.new(); bm.from_mesh(ob.data); bm.transform(ob.matrix_world)
+        mn = [sl.material.name if sl.material else '' for sl in ob.material_slots]
+        zmax = max(v.co.z for v in bm.verts); W2 = max(abs(v.co.x) for v in bm.verts)
+        for f in bm.faces:
+            c = f.calc_center_median()
+            if f.normal.z > .55 and c.z > zmax - .14 and abs(c.x) < W2 * .86 and 'glass' not in mn[f.material_index]:
+                polys.append([v.co - Vector((0, 0, .035)) for v in reversed(f.verts)])
+        bm.free()
+    if polys:
+        bm = mesh_from('hl', [m], {0: polys}, Vector()); bm_to_obj(bm, 'interior__i_headliner', [m], inter)
+
+
+def fix_cam(cd, need=.35):
+    """cam_driver 往前 / 两侧 / 上方（驾驶员会看的方向）离车里东西至少 need 米（游戏里镜头近裁剪面 0.3 米）；
+    不够就往下、往车里、往后挪一点（挪得最少的那个），挪不到就取最好的"""
+    from mathutils.bvhtree import BVHTree
+    V_, F_ = [], []
+    for ob in bpy.data.objects:
+        if ob.type != 'MESH': continue
+        M = ob.matrix_world; mn = [sl.material.name if sl.material else '' for sl in ob.material_slots]; base = len(V_)
+        V_ += [M @ v.co for v in ob.data.vertices]
+        F_ += [[base + i for i in p.vertices] for p in ob.data.polygons if 'glass' not in (mn[p.material_index] if mn else '')]
+    T_ = BVHTree.FromPolygons(V_, F_)
+    dirs = []
+    for i in range(900):
+        y = 1 - 2 * (i + .5) / 900; r = math.sqrt(1 - y * y); th = i * 2.39996; d = Vector((math.cos(th) * r, math.sin(th) * r, y))
+        if -d.y > .15: dirs.append(d)              # 车头 −Y：只看前半球
+    def clear(p):
+        best = 9
+        for d in dirs:
+            h = T_.ray_cast(p, d, 1.0)
+            if h[0] is not None: best = min(best, (h[0] - p).length)
+        return best
+    p0 = cd.location.copy(); s = 1 if p0.x > 0 else -1; c0 = clear(p0)
+    if c0 >= need: print('  cam_driver 余量', round(c0, 3), flush=True); return
+    cands = sorted(((dz, dx, dy) for dz in [k * .02 for k in range(11)] for dx in [k * .02 for k in range(10)] for dy in [k * .03 for k in range(5)]), key=lambda t: t[0] + t[1] + t[2])
+    best = (c0, p0)
+    for dz, dx, dy in cands:
+        p = p0 + Vector((-s * dx, dy, -dz)); c = clear(p)
+        if c > best[0]: best = (c, p)
+        if c >= need: break
+    cd.location = best[1]; print('  cam_driver 挪', tuple(round(v, 3) for v in best[1] - p0), '余量', round(c0, 3), '→', round(best[0], 3), flush=True)
+
+
+def fix_only(key):
+    """已经拆过门的车：只重做车顶内衬 + 校 cam_driver"""
+    fp = os.path.join(OUT, key + '.glb'); import_glb(fp)
+    body = bpy.data.objects['body']; inter = bpy.data.objects.get('interior'); cd = bpy.data.objects.get('cam_driver'); eye = bpy.data.objects.get('eye')
+    shell = [o for o in body.children if o.type == 'MESH' and 'jamb' not in o.name]
+    if inter: roof_liner(shell, inter, (SPEC.get(key) or {}).get('headliner', '#d9d6cf'))
+    if cd is None and eye: cd = bpy.data.objects.new('cam_driver', None); bpy.context.scene.collection.objects.link(cd); cd.location = eye.matrix_world.translation.copy()
+    if cd: cd.location = eye.matrix_world.translation.copy() if eye else cd.location; fix_cam(cd)
+    dst = fp if TEST is None else os.path.join(TEST, key + '.glb')
+    bpy.ops.export_scene.gltf(filepath=dst, export_format='GLB', export_apply=True, export_extras=True, export_yup=True, export_texcoords=False, export_normals=True,
+                              use_selection=False, export_cameras=False, export_lights=False)
+    print('FIXED', key, flush=True)
+
+
 def process(key, render=True):
     fp = os.path.join(OUT, key + '.glb'); sp = SPEC.get(key) or dict(doors='auto')
     import_glb(fp)
@@ -287,12 +350,10 @@ def process(key, render=True):
             bm = mesh_from('jamb', [mat_jamb], {0: jq}, Vector()); bm_to_obj(bm, f"body__jamb_{d['name']}", [mat_jamb], body)
         made.append((d['name'], tuple(round(v, 3) for v in hinge), len(parts)))
     # ---- 4) 车顶内衬、cam_driver ----
-    if sp.get('roof') and inter:
-        x0, x1, zr, hw = sp['roof']; m = get_mat('i_headliner', sp.get('headliner', '#d9d6cf'), .95)
-        bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1, matrix=Matrix.Translation((0, Y((x0 + x1) / 2), zr - .075)) @ Matrix.Diagonal((hw * 2, x1 - x0, .025, 1)))
-        bm_to_obj(bm, 'interior__i_headliner', [m], inter)
+    if inter: roof_liner(shell, inter, sp.get('headliner', '#d9d6cf'))
     if eye:
         cd = bpy.data.objects.new('cam_driver', None); bpy.context.scene.collection.objects.link(cd); cd.location = eye.matrix_world.translation.copy()
+        fix_cam(cd)
     # ---- 导出 ----
     dst = fp if TEST is None else os.path.join(TEST, key + '.glb')
     bpy.ops.export_scene.gltf(filepath=dst, export_format='GLB', export_apply=True, export_extras=True, export_yup=True, export_texcoords=False, export_normals=True,
@@ -333,4 +394,6 @@ def render_open(key, made):
 
 if __name__ == '__main__':
     keys = [a for a in lib.ARGS if a.startswith('car_')]
-    for k in keys: process(k, render='norender' not in lib.ARGS)
+    for k in keys:
+        if 'fix' in lib.ARGS: fix_only(k)
+        else: process(k, render='norender' not in lib.ARGS)
