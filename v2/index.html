@@ -43,6 +43,7 @@ html,body{height:100%;overflow:hidden;background:#9fb7cc;color:var(--ink);font-f
 (function () {
   var T = ['鼓浪屿上不能开车，只能走路。', '沙茶面是厦门人的早餐，汤底用沙茶酱熬。', '中山路的骑楼，楼下是走廊，楼上住人，下雨不用打伞。', '世茂海峡大厦两座塔像两片船帆，高的那座 300 米。',
     '厦门大学被叫作「中国最美大学」，校门对着演武大桥。', '轮渡从厦门轮渡码头到鼓浪屿，只要十几分钟。', '环岛路边上就是海，骑车吹海风最舒服。', '钟鼓索道翻过钟鼓山，从虎园路坐到南站。'];
+  try {fetch('data/content/tips.json', {cache: 'no-cache'}).then(function (r) {return r.ok ? r.json() : null;}).then(function (a) {if (Array.isArray(a)) a.forEach(function (s) {if (typeof s === 'string' && s.length <= 30 && T.indexOf(s) < 0) T.push(s);});}).catch(function () {});} catch (e) {}   // 外包文案第二批：小知识 59 条
   var L = document.getElementById('load'), sp = L.querySelector('.tip span'), bar = L.querySelector('.p i'), pc = L.querySelector('.p b'), k = Math.floor(Math.random() * T.length), n = 0;
   sp.textContent = '小知识：' + T[k];
   // 背景每次随机一张（和 v2/ui_art.js 的 LOAD_BG 一致；图都是 1672×610，尺寸规则在 ui.css #load）

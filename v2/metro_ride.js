@@ -487,8 +487,8 @@ export function makeMetroRide(ctx) {
     const nm = i => i === 'jm' ? '集美学村' : ST[i].name;
     if (sg.k === 'run' && sg.to !== undefined) {const left = sg.pr.d - (t.s - sg.s0), toN = nm(sg.to); hi = sg.to === 'jm' ? NS : sg.to;
       if (sg.stage) {const go = sg.to === 'jm'; a = go ? '列车正在通过高集海峡 · 前方到站 集美学村' : '列车正在返回厦门岛 · 下一站 吕厝'; b = go ? '右手边是高集海堤和厦门大桥，远处是集美大桥 · 左手边远处是杏林大桥' : '左手边是高集海堤和厦门大桥 · 右手边远处是杏林大桥'; key = 'stage' + sg.to; l1 = go ? '跨海段 · 前方到站 集美学村' : '跨海段 · 下一站 吕厝'; l2 = go ? 'Next: Jimei Xuecun · 高集海峡' : 'Next: Lücuo · 返回厦门岛';}
-      else if (left < 380) {a = `前方到站 ${toN} · 开左侧门`; b = dest === sg.to ? '到你要去的站了，准备下车' : '下车的乘客请提前做好准备'; key = 'near' + sg.to; l1 = `前方到站  ${toN}`; l2 = `${ST[sg.to] ? ST[sg.to].en : 'Jimei Xuecun'} · 左侧开门 Doors open on the left`;}
-      else {a = `下一站 ${toN}`; b = `本次列车开往 ${dirTo}` + (sg.from === 'jm' ? ' · 已经回到厦门岛方向' : ''); key = 'next' + sg.to; l1 = `下一站  ${toN}`; l2 = `Next: ${ST[sg.to] ? ST[sg.to].en : 'Jimei Xuecun'} · 开往 ${dirTo}`;}}
+      else if (left < 380) {a = `前方到站 ${toN} · 开左侧门`; b = dest === sg.to ? '到你要去的站了，准备下车' : '下车的乘客请提前做好准备'; {const tr = ctx.content && ctx.content.metroTransfer ? ctx.content.metroTransfer(toN) : ''; if (tr) b = tr + ' · ' + b;} key = 'near' + sg.to; l1 = `前方到站  ${toN}`; l2 = `${ST[sg.to] ? ST[sg.to].en : 'Jimei Xuecun'} · 左侧开门 Doors open on the left`;}
+      else {a = `下一站 ${toN}`; b = (ctx.content && ctx.content.metroIntro ? ctx.content.metroIntro(toN) : '') || `本次列车开往 ${dirTo}` + (sg.from === 'jm' ? ' · 已经回到厦门岛方向' : ''); key = 'next' + sg.to; l1 = `下一站  ${toN}`; l2 = `Next: ${ST[sg.to] ? ST[sg.to].en : 'Jimei Xuecun'} · 开往 ${dirTo}`;}}
     else if (sg.k === 'run' && sg.out) {if (sg.dir === 'N') {a = '列车即将驶出地下 · 前方是跨海段'; b = '本次列车开往集美学村，请欣赏窗外的海景'; key = 'outN'; l1 = '前方 跨海段 · 开往集美学村'; l2 = '高崎 → 集美学村 · 过高集海峡';} else {a = '列车开往折返线'; b = ''; key = 'outS';}}
     else if (sg.k === 'dwell') {
       if (sg.jm) {a = '集美学村 到了'; b = '本次列车在这里折返，开回吕厝 · 游戏里不能在集美下车'; key = 'jm'; hi = NS; l1 = '集美学村  Jimei Xuecun'; l2 = '本站折返 · 开往 吕厝 · 镇海路';

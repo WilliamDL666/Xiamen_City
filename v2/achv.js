@@ -35,6 +35,9 @@ const ACHV = [
   {id: 'metro_3', cat: '交通', n: '地铁达人', d: '坐 3 趟地铁', ic: '🚇', goal: 3, r: 30, on: 'metro_ride', count: 'times'},
   {id: 'metro_sea3', cat: '交通', n: '跨海通勤', d: '坐 3 次地铁跨海段', ic: '🌉', goal: 3, r: 60, on: 'metro_ride', count: 'times', fn: v => !!(v && v.sea)},
   {id: 'cruise_1', cat: '交通', n: '出海看厦门', d: '登一次东渡邮轮', ic: '🛳️', goal: 1, r: 60, on: 'cruise', count: 'times'},
+  // 邮轮（玩法设计 12-03，cruise_ride.js 发 cruise_voyage = 航线 'A' / 'B'、cruise_photo = 拍照点 id）；原来记在 xm.cruise.ach，旧存档在 makeAchv 里迁过来、不重复发奖
+  {id: 'cruise_night', cat: '交通', n: '夜游鹭江', d: '坐完一趟鹭江夜游，看到双子塔灯光秀', ic: '🌃', goal: 1, r: 30, on: 'cruise_voyage', count: 'times', arg: 'B'},
+  {id: 'cruise_photog', cat: '收集', n: '邮轮摄影师', d: '在「鼓浪屿号」上把船头、船名牌、救生圈墙、两台望远镜都拍一遍', ic: '🛳️', goal: 5, r: 50, on: 'cruise_photo', count: 'unique'},
   // ---------------- 生活 ----------------
   {id: 'buy_1', cat: '生活', n: '买买买', d: '买下第一样手信', ic: '🛍️', goal: 1, r: 20, on: 'buy', count: 'unique'},
   {id: 'buy_10', cat: '生活', n: '手信达人', d: '买过 10 种不同的东西', ic: '🎁', goal: 10, r: 70, on: 'buy', count: 'unique'},
@@ -102,6 +105,12 @@ function saveState(S) {
 export function makeAchv(ctx) {
   if (!ctx || typeof ctx.on !== 'function') {console.error('成就：ctx.on 还没准备好，跳过'); return null;}
   const S = loadState();
+  // 玩法设计 12-03：邮轮的两个成就原来记在 xm.cruise（ach.photog 当时已经发过 ¥50）。旧存档直接记成已解锁，不弹提示、不再发钱
+  try {const oc = JSON.parse(localStorage.getItem('xm.cruise') || '{}'), oa = oc.ach || {}; let mv = false;
+    if (oa.photog && !S.u.cruise_photog) {S.u.cruise_photog = 1; mv = true;}
+    if (oa.night && !S.u.cruise_night) {S.u.cruise_night = 1; mv = true;}
+    if (oc.photos && !S.u.cruise_photog) {const ks = Object.keys(oc.photos); if (ks.length) {S.k.cruise_photog = Array.from(new Set([...(S.k.cruise_photog || []), ...ks])); mv = true;}}   // 拍过的拍照点也带上
+    if (mv) saveState(S);} catch (e) {}
   const byEv = {};                                          // 事件名 → 监听这个事件的成就
   for (const a of ACHV) (byEv[a.on] = byEv[a.on] || []).push(a);
 

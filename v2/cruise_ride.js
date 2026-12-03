@@ -141,7 +141,7 @@ export async function makeCruiseRide(ctx) {
       horn(2); const c = content(done); say('到港', c && c.bye ? c.bye : '船回到东渡码头了，下船请当心脚下。');
       R.trips++; const first = R.trips === 1; save();
       if (ctx.game && ctx.game.stampAt) ctx.game.stampAt('邮轮 · 环鼓浪屿');
-      if (done === 'B' && !R.ach.night) {R.ach.night = 1; save(); setTimeout(() => toast('成就：夜游鹭江', '坐完一趟鹭江夜游，看到了双子塔灯光秀'), 2600);}
+      ctx.emit && ctx.emit('cruise_voyage', done);   // achv.js：坐完夜游（B）解锁「夜游鹭江」
       toast('回到东渡码头', `${r.name}坐完了${first ? ' · 第一次坐邮轮！' : ''} · 舷梯口（散步甲板左舷）按 F 下船`);
       ctx.emit && ctx.emit('cruise', 'voyage');});
   }
@@ -182,8 +182,8 @@ export async function makeCruiseRide(ctx) {
   const sit = (k, kind, msg) => {const a = D.ia[k]; if (!a) return; R.seat = {X: a[0], Y: a[1], Z: a[2] - (kind === 'lie' ? .85 : .45), k, kind}; const P = P_(); const w = iaW(k); P.yaw = w[3]; P.pitch = kind === 'lie' ? .12 : 0; toast(msg, 'F 起身');};
   const getUp = () => {if (!R.seat) return; const w = iaW(R.seat.k), P = P_(); R.seat = null; if (w) {P.x = w[0]; P.y = w[1]; P.z = w[2];}};
   const PHOTO = {ia_photo_bow: '船头', ia_photo_name: '船名牌「鼓浪屿号」', ia_photo_ring: '船尾救生圈墙', ia_scope_l: '左舷望远镜', ia_scope_r: '右舷望远镜'};
-  const gotPhoto = k => {const first = !R.photos[k]; R.photos[k] = 1; save(); ctx.emit && ctx.emit('cruise', 'photo');
-    if (first && Object.keys(PHOTO).every(q => R.photos[q]) && !R.ach.photog) {R.ach.photog = 1; save(); W() && W().add(50, '成就 · 邮轮摄影师'); setTimeout(() => toast('成就：邮轮摄影师', '船头、船名牌、救生圈墙、两台望远镜都拍齐了 · 奖励 ¥50'), 3000);}};
+  // 成就「邮轮摄影师」「夜游鹭江」12-03 并进 achv.js（事件 cruise_photo = 拍照点 id、cruise_voyage = 航线 A / B），这里不再自己发奖
+  const gotPhoto = k => {R.photos[k] = 1; save(); ctx.emit && ctx.emit('cruise', 'photo'); ctx.emit && ctx.emit('cruise_photo', k);};
   const snap = (k, place) => {flash.style.transition = 'none'; flash.style.opacity = '.9'; requestAnimationFrame(() => {flash.style.transition = 'opacity .45s'; flash.style.opacity = '0';}); beep(1500); photoCard(place, routeLine()); gotPhoto(k);};
   // 望远镜：镜头拉近看景点（开着船时看最近的景点，停在码头看海沧大桥），8 秒或 F 结束
   const scope = k => {const w = iaW(k), cam = ctx.camera || (window.__v2 && window.__v2.camera); if (!w || !cam) return;
@@ -219,7 +219,8 @@ export async function makeCruiseRide(ctx) {
     {k: 'ia_shuffle', r: 2.6, label: () => ['玩沙狐球', '¥10 一局 · 和电脑比三回合'], act: () => {
       if (shuffleOpen) return;
       import('./shuffle.js').then(m => {if (!m.openShuffle) throw 0; if (!W() || !W().spend(10, '鼓浪屿号 · 沙狐球')) {no({msg: '钱不够：一局 ¥10'}); return;}
-        shuffleOpen = m.openShuffle({toast, onEnd: r => {shuffleOpen = null; if (r && !r.quit) {toast(r.win ? '沙狐球赢了！' : '沙狐球输了', `你 ${r.me} : ${r.ai} 电脑`); ctx.emit && ctx.emit('cruise', 'shuffle');}}}) || {};})
+        // 再来一局也收 ¥10，钱不够就不开新局（shuffle.js 的 onAgain 钩子）
+        shuffleOpen = m.openShuffle({toast, onAgain: () => {if (W() && W().spend(10, '鼓浪屿号 · 沙狐球')) return true; beep(220); toast('钱不够', `再来一局要 ¥10，手里只有 ¥${W() ? W().money : 0}`); return false;}, onEnd: r => {shuffleOpen = null; if (r && !r.quit) {toast(r.win ? '沙狐球赢了！' : '沙狐球输了', `你 ${r.me} : ${r.ai} 电脑`); ctx.emit && ctx.emit('cruise', 'shuffle');}}}) || {};})
         .catch(() => toast('沙狐球台在保养', '球盘还没摆出来（小游戏在做）· 过两天再来'));}},
   ].filter(o => D.ia[o.k]);
 

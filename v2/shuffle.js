@@ -11,6 +11,7 @@
 // 回调约定：onEnd({win, me, ai}) 在一局打满 3 回合时回调（每局一次；点「再来一局」会开始新的一局）；
 //   中途按 Esc 退出回调 onEnd({win: false, me, ai, quit: true})；close() 是外部强制关闭，静默不回调；
 //   结束画面的「离开」只关闭遮罩（本局结果在打完时已经回调过了）；toast(title, sub) 可选，用来弹提示。
+//   onAgain() 可选：点「再来一局」时先问它，返回 false 就不开新局（邮轮上用来收费）。
 // 本文件只用浏览器自带的 Canvas 2D，界面文字全部是简体中文。
 // ===================== 纯逻辑：力度、计分、物理（不碰 DOM，方便单独验证） =====================
 const LANE_W = 100, LANE_L = 300;                                  // 球道世界坐标：宽 100、长 300（约 1:3）
@@ -558,7 +559,7 @@ export function openShuffle(opts = {}) {
   window.addEventListener('resize', () => {if (!closed) {fit(); hudDirty = true;}}, {signal});
   window.addEventListener('blur', () => {if (!closed && S.phase === 'charge') {S.phase = 'aim'; S.power = 0; ptr.id = null; hudDirty = true;}}, {signal});
   root.addEventListener('contextmenu', e => e.preventDefault(), {signal});
-  q('.again').addEventListener('click', () => {if (!closed) startGame();}, {signal});
+  q('.again').addEventListener('click', () => {if (!closed && (!opts.onAgain || opts.onAgain() !== false)) startGame();}, {signal});   // 玩法设计 12-03：onAgain() 返回 false 就不开新局（邮轮上再来一局也收 ¥10，钱不够提示）
   q('.leave').addEventListener('click', () => close('leave'), {signal});
   // ---- 关闭：所有东西一次清干净 ----
   function close(mode) {                                           // 'quit' 中途退出 / 'leave' 正常离开 / 'silent' 外部关闭

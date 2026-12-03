@@ -116,6 +116,9 @@ export function makeGuide(ctx, api) {
 #gcard .no{font-size:26px;font-weight:800;color:#b9a46a;font-family:Georgia,serif;margin-right:8px}
 #gcard .nm{font-size:20px;font-weight:700;color:#1f2a24}
 #gcard .cg{display:inline-block;margin:6px 0 10px;font-size:11px;padding:2px 8px;border-radius:10px;color:#fff}
+#gcard .ex{margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(47,107,79,.07);font-size:12px;line-height:1.6;color:#3d4a42}
+#gcard .ex i{display:block;font-style:normal}
+#gcard .ex em{display:block;margin-top:4px;font-style:normal;color:#8a6a2a}
 #gcard .ds{font-size:13px;line-height:1.75;color:#4a463e}
 #gcard .bt{display:flex;gap:8px;margin-top:14px}
 #gcard .bt button{flex:1;height:34px;border-radius:8px;border:1px solid rgba(0,0,0,.12);background:#fff;font:inherit;font-size:13px;color:#333;cursor:pointer}
@@ -160,7 +163,7 @@ export function makeGuide(ctx, api) {
   // ---------------- 右边卡片 ----------------
   const card = document.createElement('div');
   card.id = 'gcard';
-  card.innerHTML = `<button class="x">✕</button><img class="pic" alt=""><div><span class="no"></span><span class="nm"></span></div><span class="cg"></span><div class="ds"></div>
+  card.innerHTML = `<button class="x">✕</button><img class="pic" alt=""><div><span class="no"></span><span class="nm"></span></div><span class="cg"></span><div class="ds"></div><div class="ex"></div>
     <div class="bt"><button class="door" data-a="door">带我去大门</button><button class="p" data-a="walk">步行进入</button><button data-a="drive">开车前往</button><button data-a="next">下一个 ›</button></div>`;
   document.body.appendChild(card);
   card.querySelector('.x').addEventListener('click', () => {card.style.display = 'none'; cur = null; mark();});
@@ -194,6 +197,8 @@ export function makeGuide(ctx, api) {
   function select(o, fly = true) {
     cur = o;
     card.querySelector('.no').textContent = o.no; card.querySelector('.nm').textContent = o.n; card.querySelector('.ds').textContent = o.d;
+    {const m = ctx.content && ctx.content.guideMore ? ctx.content.guideMore(o.n) : null, ex = card.querySelector('.ex'), es = s => String(s).replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'})[c]);   // 外包文案第二批：看点 3 条 + 小贴士
+      ex.innerHTML = m ? (m.see || []).map(s => `<i>· ${es(s)}</i>`).join('') + (m.tip ? `<em>💡 ${es(m.tip)}</em>` : '') : ''; ex.style.display = m ? '' : 'none';}
     const cg = card.querySelector('.cg'); cg.textContent = o.cat; cg.style.background = CC[o.cat];
     card.querySelector('.pic').src = SPOT_ART[o.n] ? '../assets/ui/spot/' + SPOT_ART[o.n] + '.jpg' : ART(SIMG[o.n] || CIMG[o.cat] || 'cat_lc');   // UI设计：有景点图用景点图
     const de = doorOf(o), db = card.querySelector('[data-a="door"]'); db.style.display = de ? '' : 'none'; db.title = de ? de.name : '';

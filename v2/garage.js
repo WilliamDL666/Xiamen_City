@@ -1,7 +1,7 @@
 // 车库：车型目录（出租车、轿车、SUV、厢式货车、跑车、警车、电动车）、买车 / 选车、叫车到路边、上下车动画
 // 模型：优先用 assets/vehicles/*.glb（Kenney Car Kit，CC0）；没有就用玩具风程序模型顶上
 // 价格、性能都是游戏内示意数值
-import {makeToy} from './toy.js?v=570';
+import {makeToy} from './toy.js?v=571';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -105,9 +105,11 @@ export function makeGarage(ctx, api) {
   const litFns = []; let night = 0;
   (ctx.onTod = ctx.onTod || []).push(t => {night = Math.min(1, t.night || 0); for (const f of litFns) f();});
   async function carGlb(c) {
-    const gl = await GL.loadAsync(`../assets/cars/${c.glb}.glb?v=11`), sc = gl.scene; let red = null, blue = null, interior = null, steer = null, eye = null; const glass = [];
+    const gl = await GL.loadAsync(`../assets/cars/${c.glb}.glb?v=11`), sc = gl.scene; let red = null, blue = null, interior = null, steer = null, eye = null, camDriver = null; const glass = [], doors = {};
     sc.traverse(o => {
       if (o.name === 'interior') interior = o; else if (o.name === 'steer') steer = o; else if (o.name === 'eye') eye = o;
+      else if (o.name === 'cam_driver') camDriver = o;                                  // 玩法设计 12-03：车内视角的机位（新车有；老车退回 eye）
+      else if (/^door_(fl|fr|rl|rr)$/.test(o.name)) doors[o.name.slice(5)] = o;          // 独立车门：原点在铰链，绕本地 Y 开
       if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true;
       const mm = o.material; if (!mm) return; if (mm.userData.glass) o.renderOrder = 2; if (mm.userData._prep) return; mm.userData._prep = true; mm.userData.toy = true;
       if (mm.userData.glass) {mm.transparent = true; mm.opacity = .5; mm.depthWrite = false; mm.side = THREE.DoubleSide; mm.roughness = .08; mm.metalness = .15; mm.envMapIntensity = .8; glass.push(mm);}
@@ -117,7 +119,12 @@ export function makeGarage(ctx, api) {
     });
     if (interior) interior.visible = false;
     const g = new THREE.Group(); g.add(sc); if (red && blue) g.userData.siren = [red, blue];
-    return {group: g, wheels: glbWheels(g), src: 'cars:' + c.glb, interior, steer, eye, glass};
+    // 车门往哪边开：门板中心在铰链外侧哪一边（车身左右），转的时候门尾就往那一边甩出去
+    for (const k in doors) {const d = doors[k]; d.userData.q0 = d.quaternion.clone(); sc.updateMatrixWorld(true);
+      const bb = new THREE.Box3().setFromObject(d), cen = bb.getCenter(new THREE.Vector3()), hinge = d.getWorldPosition(new THREE.Vector3());
+      const out = Math.sign(hinge.x) || (k[1] === 'l' ? 1 : -1), tail = cen.z - hinge.z;   // 车头朝 +Z，左舵：左边（驾驶座）是 +X
+      d.userData.openSign = out * Math.sign(tail || -1);}                                   // 绕 Y 转 θ 后门尾的 x 变化 ≈ tail·sinθ，要和 out 同号
+    return {group: g, wheels: glbWheels(g), src: 'cars:' + c.glb, interior, steer, eye: camDriver || eye, camDriver, doors, glass};
   }
   async function model(id) {
     if (cache[id]) return cache[id];
@@ -171,6 +178,14 @@ export function makeGarage(ctx, api) {
   const door = new THREE.Group(); scene.add(door); door.visible = false;     // 驾驶座车门（程序做的一块门板，跟车身同色，开合动画用）
   let doorMesh = null;
   const lerp = (a, b, t) => a + (b - a) * t, ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  // 真车门（door_* 节点）：开到 66°；关门「砰」一声：低频闷响 + 一点门锁的咔哒（WebAudio 现合成，不加音频文件）
+  const DOOR_OPEN = 1.15, _qd = new THREE.Quaternion(), _Yd = new THREE.Vector3(0, 1, 0);
+  let doorAC = null;
+  function slam() {try {doorAC = doorAC || new (window.AudioContext || window.webkitAudioContext)(); const a = doorAC; if (a.state === 'suspended') a.resume(); const t0 = a.currentTime;
+    const n = Math.floor(a.sampleRate * .18), buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+    const src = a.createBufferSource(), lp = a.createBiquadFilter(), g = a.createGain(); src.buffer = buf; lp.type = 'lowpass'; lp.frequency.value = 260; g.gain.value = .55; src.connect(lp); lp.connect(g); g.connect(a.destination); src.start(t0);
+    const o = a.createOscillator(), og = a.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(95, t0); o.frequency.exponentialRampToValueAtTime(48, t0 + .16); og.gain.setValueAtTime(.35, t0); og.gain.exponentialRampToValueAtTime(.001, t0 + .2); o.connect(og); og.connect(a.destination); o.start(t0); o.stop(t0 + .22);
+    const k = a.createOscillator(), kg = a.createGain(); k.type = 'square'; k.frequency.value = 1800; kg.gain.setValueAtTime(.025, t0 + .02); kg.gain.exponentialRampToValueAtTime(.0005, t0 + .06); k.connect(kg); kg.connect(a.destination); k.start(t0 + .02); k.stop(t0 + .07);} catch (e) {}}
   let cut = null;
   function sideOf() {   // 驾驶座在左（中国左舵车）：车头朝 (sin yaw, cos yaw)，左手边是 (cos yaw, -sin yaw)
     const S = drive.S, c = byId(G.cur), m = cache[G.cur], hw = c.bike ? .5 : (m ? m.hw : .85);
@@ -194,7 +209,14 @@ export function makeGarage(ctx, api) {
     av.visible = true; av.scale.setScalar(1);
     const walkD = kind === 'in' ? Math.hypot(sd.stand[0] - st[0], sd.stand[1] - st[1]) : 0;
     const T1 = kind === 'in' ? Math.min(3.2, walkD / 3.0 + .2) : .45, T2 = .55, T3 = .7;   // 正常走路 3 米/秒   // 走过去 / 开门进出 / 关门发动
-    makeDoor();
+    // 玩法设计 12-03（用户：「上车下车要打开车门……不要放一块板子就当车门打开」）：车模里有 door_fl（左前 = 驾驶座）就转这扇真车门；没有才用程序门板兜底
+    const md = cache[G.cur], realDoor = !c.bike && md && md.doors ? (md.doors.fl || null) : null;
+    if (!realDoor) makeDoor(); else {door.visible = false;}
+    let slammed = false;
+    const setDoor = (op, S_) => {op = Math.max(0, Math.min(1, op));
+      if (realDoor) realDoor.quaternion.copy(realDoor.userData.q0).multiply(_qd.setFromAxisAngle(_Yd, realDoor.userData.openSign * DOOR_OPEN * op));
+      else door.rotation.y = S_.yaw - op * 1.1;};
+    const closeDoor = (op, S_) => {setDoor(op, S_); if (op <= 0 && !slammed) {slammed = true; slam();}};   // 关上那一下「砰」
     let t = 0;
     const camWant = new THREE.Vector3(), look = new THREE.Vector3();
     cut = dt => {
@@ -205,42 +227,42 @@ export function makeGarage(ctx, api) {
       const k = Math.min(1, t / .6); cam.position.lerpVectors(from, camWant, ease(k));
       const q = new THREE.Quaternion(); {const m4 = new THREE.Matrix4().lookAt(cam.position, look, new THREE.Vector3(0, 1, 0)); q.setFromRotationMatrix(m4);} cam.quaternion.slerpQuaternions(fromQ, q, ease(k));
       // 门：铰链放在门前沿
-      if (!c.bike && doorMesh) {door.visible = true; door.position.set(sd.door[0] + sd.fx * .52, S_.y + .35 + doorMesh.geometry.parameters.height / 2, sd.door[1] + sd.fz * .52); door.rotation.y = S_.yaw;}
+      if (!c.bike && doorMesh && !realDoor) {door.visible = true; door.position.set(sd.door[0] + sd.fx * .52, S_.y + .35 + doorMesh.geometry.parameters.height / 2, sd.door[1] + sd.fz * .52); door.rotation.y = S_.yaw;}
       const legs = av.userData.legs, arms = av.userData.arms;
       if (kind === 'in') {
         if (t < T1) {         // 走到车门边
           const u = t / T1, x = lerp(st[0], sd.stand[0], u), z = lerp(st[1], sd.stand[1], u);
           av.position.set(x, yAt(x, z), z); av.rotation.y = Math.atan2(sd.stand[0] - st[0], sd.stand[1] - st[1]);
           const sw = Math.sin(t * 11) * .6; legs[0].rotation.x = sw; legs[1].rotation.x = -sw; arms[0].rotation.x = -sw * .7; arms[1].rotation.x = sw * .7;
-          door.rotation.y = S_.yaw;
+          setDoor(Math.max(0, (t - (T1 - .35)) / .35) * .55, S_);   // 走到最后几步先伸手拉开门
         } else if (t < T1 + T2) {   // 开门、侧身坐进去
           const u = (t - T1) / T2; legs[0].rotation.x = legs[1].rotation.x = -1.2 * u; arms[0].rotation.x = arms[1].rotation.x = 0;
-          door.rotation.y = S_.yaw - Math.sin(Math.min(1, u * 1.6) * Math.PI / 2) * 1.1;
+          setDoor(.55 + .45 * Math.sin(Math.min(1, u * 1.6) * Math.PI / 2), S_);
           const x = lerp(sd.stand[0], sd.seat[0], ease(u)), z = lerp(sd.stand[1], sd.seat[1], ease(u));
           av.position.set(x, S_.y + Math.sin(u * Math.PI) * .25, z); av.rotation.y = Math.atan2(-sd.lx, -sd.lz) + u * (S_.yaw - Math.atan2(-sd.lx, -sd.lz));
           av.scale.setScalar(1 - u * .25);
           if (c.bike) av.position.y = S_.y + Math.sin(u * Math.PI) * .55 + u * .35;
         } else if (t < T1 + T2 + T3) {   // 关门、车身一沉、发动冒烟
           const u = (t - T1 - T2) / T3; av.visible = c.bike ? false : u < .25;
-          door.rotation.y = S_.yaw - (1 - Math.min(1, u * 2.2)) * 1.1;
+          if (!c.bike) closeDoor(1 - ease(Math.min(1, u * 2.2)), S_);
           const car = c.bike ? drive.bike : drive.car; car.position.y = S_.y - Math.sin(Math.min(1, u * 2) * Math.PI) * .09;
           puffStep(u, S_);
           if (u > .3 && u < .45) drive.flashLights && drive.flashLights(true); else drive.flashLights && drive.flashLights(false);
-        } else {cut = null; av.visible = false; door.visible = false; puffs.forEach(p => p.visible = false); done && done();}
+        } else {cut = null; if (!c.bike) setDoor(0, S_); av.visible = false; door.visible = false; puffs.forEach(p => p.visible = false); done && done();}
       } else {   // 下车
-        if (t < T1) {const u = t / T1; door.rotation.y = S_.yaw - Math.sin(u * Math.PI / 2) * 1.1; av.visible = false;}
+        if (t < T1) {const u = t / T1; if (!c.bike) setDoor(ease(u), S_); av.visible = false;}
         else if (t < T1 + T2) {
           const u = (t - T1) / T2; av.visible = true; av.scale.setScalar(.75 + u * .25);
           const x = lerp(sd.seat[0], sd.stand[0], ease(u)), z = lerp(sd.seat[1], sd.stand[1], ease(u));
           av.position.set(x, yAt(x, z) + Math.sin(u * Math.PI) * .25, z); av.rotation.y = Math.atan2(sd.lx, sd.lz);
           legs[0].rotation.x = legs[1].rotation.x = -1.2 * (1 - u);
         } else if (t < T1 + T2 + T3) {
-          const u = (t - T1 - T2) / T3; door.rotation.y = S_.yaw - (1 - Math.min(1, u * 2)) * 1.1;
+          const u = (t - T1 - T2) / T3; if (!c.bike) closeDoor(1 - ease(Math.min(1, u * 2)), S_);
           const x = sd.stand[0] + sd.lx * u * .9, z = sd.stand[1] + sd.lz * u * .9; av.position.set(x, yAt(x, z), z);
           const sw = Math.sin(t * 11) * .5; legs[0].rotation.x = sw; legs[1].rotation.x = -sw;
           // 镜头最后几帧推到小人眼睛的位置，接上第一人称
           if (u > .55) {const w = (u - .55) / .45, eye = new THREE.Vector3(x, av.position.y + 1.62, z); cam.position.lerp(eye, ease(w)); }
-        } else {cut = null; av.visible = false; door.visible = false; done && done([sd.stand[0] + sd.lx * .9, sd.stand[1] + sd.lz * .9, Math.atan2(sd.lx, sd.lz)]);}
+        } else {cut = null; if (!c.bike) setDoor(0, S_); av.visible = false; door.visible = false; done && done([sd.stand[0] + sd.lx * .9, sd.stand[1] + sd.lz * .9, Math.atan2(sd.lx, sd.lz)]);}
       }
     };
     ctx.cutscene = dt => {if (cut) cut(dt); else ctx.cutscene = null;};

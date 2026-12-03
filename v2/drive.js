@@ -1,6 +1,6 @@
 // 开车：一辆车（Kenney 轿车，缩放到 4.5 米），WASD/方向键开，空格手刹，R 回到最近的路上
 // 路面高度跟着地形 + 桥面/高架（ctx.surfaces），只有真实的楼会撞；开不进海
-import {makeToy} from './toy.js?v=570';
+import {makeToy} from './toy.js?v=571';
 
 export async function makeDrive(ctx) {
   const {THREE, scene, ground} = ctx;
@@ -153,16 +153,16 @@ export async function makeDrive(ctx) {
   const camPos = new V3(), look = new V3(); let camK = 1;
   // ---- 视角（玩法设计 · 操作手感）：V 循环 车后跟随 → 远跟随 → 驾驶座 → 引擎盖；记住上次选的；滚轮调跟车远近（平滑） ----
   // 驾驶座：新车模有 eye 节点就用它（见 camInside）；SEAT 是没有 eye 时的备用视点（老 Kenney 车、电动车）
-  const CAMS = ['follow', 'far', 'cockpit', 'hood'], CAMN = {follow: '车后跟随', far: '远跟随', cockpit: '驾驶座', hood: '引擎盖'};
+  // 玩法设计 12-03（用户：「可以切换车内视角」）：V 只在「车外跟车 / 车内驾驶座」两档之间切；远跟随改用滚轮拉远，引擎盖视角不再单列（老存档记的 far / hood 分别归到车外 / 车内）
+  const CAMS = ['follow', 'cockpit'], CAMN = {follow: '车外 · 跟车', cockpit: '车内 · 驾驶座'};
   const SEAT = {car: {f: .15, r: -.38, h: 1.15}, bike: {f: -.15, r: 0, h: 1.55}}, HOOD = {car: {f: 1.55, h: 1.12}, bike: {f: .55, h: 1.2}};
-  let camMode = 0; try {camMode = Math.max(0, CAMS.indexOf(localStorage.getItem('xm.camMode')));} catch (e) {}
+  let camMode = 0; try {const s = localStorage.getItem('xm.camMode'); camMode = s === 'cockpit' || s === 'hood' ? 1 : 0;} catch (e) {}
   let zoomK = 1, zoomKT = 1, lookOff = 0, lookT = 0, dragX = null, camT = 0, camJump = false;
   function cycleCam() {camMode = (camMode + 1) % CAMS.length; try {localStorage.setItem('xm.camMode', CAMS[camMode]);} catch (e) {} camJump = true; lookOff = lookT = 0;
-    if (ctx.toast) ctx.toast('视角：' + CAMN[CAMS[camMode]], CAMS[camMode] === 'cockpit' ? '按住鼠标左右拖可以看两边 · V 切换视角' : 'V 切换视角 · 滚轮调远近');}
-  addEventListener('keydown', e => {if (e.code === 'KeyV' && !e.repeat && ctx.getMode && ctx.getMode() === 'drive' && !ctx.cutscene) cycleCam();});
-  // 第一人称：按住鼠标左右拖看两边（最多约 50°），松开慢慢回正
+    if (ctx.toast) ctx.toast('视角：' + CAMN[CAMS[camMode]], CAMS[camMode] === 'cockpit' ? '按住鼠标左键左右拖，看两边车窗外 · V 回到车外' : 'V 切到车内驾驶座 · 滚轮调远近');}
+  addEventListener('keydown', e => {if (e.code === 'KeyV' && !e.repeat && ctx.getMode && ctx.getMode() === 'drive' && !ctx.cutscene) cycleCam();});  // 第一人称：按住鼠标左右拖看两边（最多约 50°），松开慢慢回正
   addEventListener('pointerdown', e => {if (e.button === 0 && CAMS[camMode] === 'cockpit' && ctx.getMode && ctx.getMode() === 'drive' && e.target && e.target.tagName === 'CANVAS') dragX = e.clientX;});
-  addEventListener('pointermove', e => {if (dragX !== null) lookT = Math.max(-.9, Math.min(.9, -(e.clientX - dragX) * .004));});
+  addEventListener('pointermove', e => {if (dragX !== null) lookT = Math.max(-1.4, Math.min(1.4, -(e.clientX - dragX) * .005));});   // 最多约 80°，看得到侧窗外
   addEventListener('pointerup', () => {dragX = null; lookT = 0;});
   function zoom(dy) {zoomKT = Math.max(.6, Math.min(2, zoomKT * Math.pow(1.05, dy * .01 / 3)));}
   function camInside(cam, dt, first) {            // 驾驶座 / 引擎盖：镜头固定在车上，不加延迟（不晕），轻微随速度晃
@@ -182,7 +182,7 @@ export async function makeDrive(ctx) {
     if (camJump) {first = true; camJump = false;}
     if (CAMS[camMode] === 'cockpit' || CAMS[camMode] === 'hood') return camInside(cam, dt, first);
     inside(false); SC.rider.visible = true; if (mdl && mdl._rider) mdl._rider.visible = true;
-    zoomK += (zoomKT - zoomK) * Math.min(1, dt * 6 || 1);
+    zoomK +=(zoomKT - zoomK) * Math.min(1, dt * 6 || 1);
     const far = CAMS[camMode] === 'far' ? 1.8 : 1;
     const s = Math.sin(S.yaw), c = Math.cos(S.yaw), back = (V.back + Math.abs(S.v) * .12) * far * zoomK, upH = (V.up + Math.abs(S.v) * .04) * (CAMS[camMode] === 'far' ? 1.5 : 1) * zoomK;
     const want = new V3(S.x - s * back, S.y + upH, S.z - c * back);
