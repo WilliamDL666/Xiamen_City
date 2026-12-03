@@ -1,0 +1,538 @@
+// v2/cook.js
+// 打工「沙茶面后厨」C 模式操作面板（外包任务书 14）：独立 Canvas 2D，不 import 项目里任何文件。
+// 用法：const g = openCook({level, scene, toast, onCustomer, onEnd}); g.close() 静默关闭，不回调。
+// scene:true → 画布全屏透明，只在屏幕下方约 45% 画灶台，左上角订单篮、右上角记分牌，中间留给 3D 店内客人；
+// scene:false → 画深色底方便单独测试。
+// 核心玩法：配料/面按「烫的时间」分三档，漏勺按里面最难熟的那样走进度——所以要先放久的、后放快的。
+// 一个班现实 150 秒；倒计时归零或按 Esc 都结算（Esc 提前下班 quit:true，不发满班底薪）。
+// 清理：root、<style>、AbortController 监听、requestAnimationFrame 关闭时一次清干净，不用任何定时器；界面文字全部简体中文。
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const rnd = (a, b) => a + Math.random() * (b - a);
+const FONT = '"PingFang SC","Microsoft YaHei",system-ui,sans-serif';
+const SHIFT = 150, PATIENCE = 45, SLOTS = 3, BASE = 18, PER_BOWL = 3;
+const INK = '#5a3a1c', INK2 = '#8a6a45';
+// 配料：颜色照真实（鸭血深红、鱿鱼白、大肠浅褐、虾橙红、猪肝暗红、肉片粉、豆腐米白、鱼丸白）
+const TOPPINGS = [
+  {name: '大肠', color: '#c9a06e', deep: '#a97c4c', t: 5.5},
+  {name: '鱿鱼', color: '#f2efe6', deep: '#d8d2c4', t: 3.5},
+  {name: '鸭血', color: '#7e3428', deep: '#5e2118', t: 7.5},
+  {name: '虾', color: '#e8702f', deep: '#c9531a', t: 3.5},
+  {name: '豆腐', color: '#f3ecdc', deep: '#ddd2bc', t: 5.5},
+  {name: '猪肝', color: '#8a4438', deep: '#66302a', t: 3.5},
+  {name: '肉片', color: '#e8b7a8', deep: '#cf9686', t: 5.5},
+  {name: '鱼丸', color: '#f7f2e8', deep: '#e0d8c8', t: 5.5},
+];
+const NOODLES = [{name: '油面', color: '#e8c86a', deep: '#cba844', t: 7.5}, {name: '米粉', color: '#f4f0e6', deep: '#ded8ca', t: 7.5}, {name: '面线', color: '#eee6d2', deep: '#d6ccb4', t: 7.5}];
+// 等级：来客间隔 / 同时最多几单 / 每碗几样配料
+const LEVELS = [
+  {gap: 12.5, max: 2, nmin: 2, nmax: 2}, {gap: 11.5, max: 2, nmin: 2, nmax: 3},
+  {gap: 10.5, max: 3, nmin: 2, nmax: 3}, {gap: 9.5, max: 3, nmin: 3, nmax: 3}, {gap: 8.5, max: 3, nmin: 3, nmax: 4},
+];
+// 熟度：<=生线算生，>=老线算老，中间刚好；漏勺里几样就取「最难熟」的那样的目标时间做环形进度
+const RAW = .78, OLD = 1.28;
+const bowlName = o => o.top.map(i => TOPPINGS[i].name).join('、') + ' + ' + NOODLES[o.nd].name;
+let SEQ = 0;
+// ===================== 界面 =====================
+export function openCook(opts = {}) {
+  const level = clamp(Math.round(Number(opts.level) || 1), 1, 5), cfg = LEVELS[level - 1];
+  const scene = !!opts.scene;
+  const toast = typeof opts.toast === 'function' ? opts.toast : null;
+  const onCustomer = typeof opts.onCustomer === 'function' ? opts.onCustomer : null;
+  const onEnd = typeof opts.onEnd === 'function' ? opts.onEnd : null;
+  const uid = 'ck' + (++SEQ), ac = new AbortController();
+  let closed = false, raf = 0, last = performance.now() / 1000;
+  const S = {
+    t: 0, orders: [], slots: [], bowl: null, sel: null, oid: 0, nextAt: 1.0, served: 0, satisfied: 0, tips: 0,
+    ended: false, quit: false, note: '', noteT: 0, noteBad: false, fx: [], drag: null, tutOn: false,
+    potT: 0, bubbles: [], steam: [], shakePulse: 0, bellT: 0, done: false,
+  };
+  // 一个漏勺：{items:[{kind,idx,t0}], cooking:bool, t0, w, h, x, y, drag}
+  const L = {}, LAY = {};
+  const call = (fn, ...a) => { if (fn) { try { fn(...a); } catch (e) { /* 调用方报错不能挡住游戏 */ } } };
+  const fresh = o => o && !o.cooking && !o.done;
+  const slat = id => S.slots.find(s => s.id === id);
+  const orderOf = id => S.orders.find(o => o.id === id);
+  // ---- 样式、根节点：跟着面板一起插、一起删 ----
+  const styleEl = document.createElement('style');
+  styleEl.textContent = `
+#${uid}{position:fixed;inset:0;z-index:80;pointer-events:none;font-family:${FONT};user-select:none}
+#${uid} canvas{position:absolute;inset:0;display:block;pointer-events:auto;touch-action:none;cursor:default}
+#${uid} .end{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none} #${uid} .end[hidden]{display:none}
+#${uid} .card{pointer-events:auto;width:min(392px,86vw);padding:20px 24px 16px;border-radius:20px;text-align:center;color:#5a3a1d;background:linear-gradient(180deg,#fffcf4,#ffe9c6);border:1px solid #fff;box-shadow:0 28px 70px rgba(30,15,4,.5),0 0 0 1px rgba(255,255,255,.5)}
+#${uid} .cap{font-size:10px;letter-spacing:.3em;color:rgba(90,58,29,.45)} #${uid} .stars{margin-top:4px;font-size:30px;line-height:1.1;letter-spacing:5px} #${uid} .stars i{font-style:normal;color:#ddcab0} #${uid} .stars i.on{color:#f5a623;text-shadow:0 2px 0 rgba(170,100,15,.22)}
+#${uid} .title{margin-top:1px;font-size:22px;font-weight:900;letter-spacing:.16em;color:#7a4a1e} #${uid} .sub{margin-top:3px;font-size:12px;color:rgba(90,58,29,.62)}
+#${uid} .rows{margin-top:11px;padding-top:7px;border-top:1px dashed rgba(122,74,30,.28);font-size:13px} #${uid} .rows div{display:flex;justify-content:space-between;padding:3px 8px;color:rgba(90,58,29,.7)} #${uid} .rows b{color:#7a4a1e;font-variant-numeric:tabular-nums}
+#${uid} .total{display:flex;justify-content:space-between;align-items:baseline;margin-top:5px;padding:7px 8px 0;border-top:1px dashed rgba(122,74,30,.28);font-size:13px;font-weight:800;color:#7a4a1e} #${uid} .total b{font-size:26px;font-weight:900;color:#a86b12;font-variant-numeric:tabular-nums}
+#${uid} .btns{display:flex;gap:10px;margin-top:13px} #${uid} .btns button{flex:1;border:0;border-radius:11px;padding:11px 4px;font:inherit;font-size:15px;font-weight:800;letter-spacing:.1em;cursor:pointer}
+#${uid} .again{background:linear-gradient(180deg,#ffd95e,#f0a52a);color:#5a3208;box-shadow:0 5px 0 #c47c0d} #${uid} .leave{background:#efe0c4;color:#7a5a34;box-shadow:0 5px 0 #cdb18b}
+#${uid} .btns button:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.2)}
+`;
+  document.head.appendChild(styleEl);
+  const root = document.createElement('div'); root.id = uid;
+  const cv = document.createElement('canvas'); root.appendChild(cv);
+  const endEl = document.createElement('div'); endEl.className = 'end'; endEl.hidden = true; root.appendChild(endEl);
+  document.body.appendChild(root);
+  const g = cv.getContext('2d');
+  // ---- 尺寸（跟随窗口 + DPR）----
+  let W = 0, H = 0, DPR = 1, POT = {};
+  const on = (t, f, o) => addEventListener(t, f, Object.assign({signal: ac.signal}, o || {}));
+  function resize() {
+    DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+    cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    g.setTransform(DPR, 0, 0, DPR, 0, 0);
+    lay();
+  }
+  function lay() {
+    const bh = Math.round(H * (scene ? .45 : .58));       // 灶台占下方高度
+    L.desk = {x: 0, y: H - bh, w: W, h: bh};
+    const podW = Math.min(W * .62, 980), podH = bh - 26;
+    POT = {x: (W - podW) / 2 + 8, y: H - podH * .52, w: podW * .46, h: podH * .46};
+    L.bell = {x: POT.x + POT.w + 34, y: H - 44, r: 20};
+    L.spoon = {x: L.bell.x + 66, y: H - 46, r: 17};
+    L.scallion = {x: L.spoon.x + 62, y: H - 46, r: 17};
+    L.baskets = [];
+    const bkW = 84, bkg = 14, y0 = H - bh + 26;
+    for (let k = 0; k < 3; k++) L.baskets.push({x: 20 + k * (bkW + bkg), y: y0, w: bkW, h: 96});
+    L.nood = [];
+    for (let k = 0; k < 3; k++) L.nood.push({x: 24 + k * 74, y: H - 66, w: 66, h: 40});
+    L.tops = [];
+    for (let k = 0; k < TOPPINGS.length; k++) L.tops.push({x: 300 + (k % 4) * 74 + (scene ? 0 : 0), y: H - 96 + Math.floor(k / 4) * 46, w: 64, h: 40});
+    for (const s of S.slots) if (!s.drag) { s.x = 0; s.y = 0; } // 槽位位置由 draw 里按 seq 排
+  }
+  resize(); on('resize', resize);
+  on('gesturestart', e => e.preventDefault(), {signal: ac.signal});
+  // ---- 声音（WebAudio 合成，几处小提示）----
+  let ac2 = null;
+  const tone = (freq, dur, vol = .12, type = 'sine') => {
+    try {
+      ac2 = ac2 || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac2.state === 'suspended') ac2.resume().catch(() => {});
+      const t = ac2.currentTime, o = ac2.createOscillator(), gn = ac2.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(Math.max(40, freq * .82), t + dur);
+      gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(.001, t + dur);
+      o.connect(gn); gn.connect(ac2.destination); o.start(t); o.stop(t + dur + .02);
+    } catch (e) {}
+  };
+  // ---- 引导 ----
+  const TUT_KEY = 'xm.job.cook.tut';
+  let tutDone = false;
+  try { tutDone = !!JSON.parse(localStorage.getItem(TUT_KEY) || '0'); } catch (e) {}
+  const tutSeen = () => { try { localStorage.setItem(TUT_KEY, '1'); } catch (e) {} tutDone = true; };
+  // ===================== 订单 / 漏勺 =====================
+  function newOrder() {
+    const n = Math.round(rnd(cfg.nmin, cfg.nmax));
+    const pool = TOPPINGS.map((_, i) => i).sort(() => Math.random() - .5);
+    const top = pool.slice(0, n).sort((a, b) => a - b);
+    const o = {id: ++S.oid, top, nd: Math.floor(rnd(0, NOODLES.length)), t0: S.t, served: false, gone: false, seat: 0};
+    S.orders.push(o); call(onCustomer, {type: 'come', order: bowlName(o), id: o.id});
+    return o;
+  }
+  function slotNew() {
+    if (S.slots.length >= SLOTS) return null;
+    const s = {id: ++SEQ * 100 + S.slots.length, items: [], cooking: false, t0: 0, done: false, hov: false};
+    S.slots.push(s); return s;
+  }
+  // 点订单：选中
+  function pickOrder(o) { S.sel = S.sel === o.id ? null : o.id; if (S.sel) tone(760, .05, .05, 'square'); }
+  // 往漏勺里放一样（从订单里拿）：kind 'top' idx / 'noodle'
+  function putItem(s, kind, idx) {
+    if (!s || s.cooking || s.done) return false;
+    if (kind === 'noodle') {
+      if (s.items.some(i => i.kind === 'noodle')) return false;
+      s.items.push({kind: 'noodle', idx, t0: S.t});
+    } else {
+      if (s.items.some(i => i.kind === 'top' && i.idx === idx)) return false;
+      if (s.items.length >= 6) return false;
+      s.items.push({kind: 'top', idx, t0: S.t});
+    }
+    tone(560, .05, .06, 'triangle'); return true;
+  }
+  function hang(s) {
+    if (!s || s.cooking || s.done || !s.items.length) return;
+    s.cooking = true; s.t0 = S.t; tone(420, .1, .1, 'sawtooth');
+    S.shakePulse = 1;
+  }
+  // 熟度：返回每样的 ratio
+  function ratios(s) {
+    const st = s.t0;
+    return s.items.map(it => {
+      const target = it.kind === 'noodle' ? NOODLES[it.idx].t : TOPPINGS[it.idx].t;
+      return {it, target, ratio: (S.t - st) / target};
+    });
+  }
+  function slotWorst(s) { const r = ratios(s); let w = 0; for (const q of r) w = Math.max(w, q.ratio); return w; }
+  function slotBest(s) { const r = ratios(s); let w = 9; for (const q of r) w = Math.min(w, q.ratio); return w; }
+  // 捞起：判定熟度，倒进碗里
+  function lift(s) {
+    if (!s || !s.cooking || s.done) return;
+    const r = ratios(s);
+    let allGood = true, allRaw = true, allOld = true;
+    const res = r.map(q => {
+      const c = q.ratio <= RAW ? 'raw' : q.ratio >= OLD ? 'old' : 'good';
+      if (c !== 'good') allGood = false; else allRaw = false;
+      if (c !== 'old') allOld = false; else allGood = false;
+      return {name: q.it.kind === 'noodle' ? NOODLES[q.it.idx].name : TOPPINGS[q.it.idx].name, c, ratio: q.ratio};
+    });
+    s.done = true; s.cooking = false;
+    S.bowl = S.bowl || {items: [], soup: false, scallion: false, good: true, order: null, res: []};
+    for (const it of s.items) S.bowl.items.push(it);
+    S.bowl.res = S.bowl.res.concat(res);
+    S.bowl.good = S.bowl.good && allGood;
+    S.fx.push({kind: 'lift', t: 0, x: s.x, y: s.y});
+    tone(allGood ? 880 : 300, .12, .1, allGood ? 'sine' : 'sawtooth');
+    if (allGood) note('全部刚好！', false); else note(allOld ? '烫老了' : allRaw ? '还没熟' : '有生有老', true);
+    if (S.tutOn) { S.tutOn = false; tutSeen(); }   // 第一次捞完就算学会，引导收起来
+    // 漏勺用完丢弃
+    S.slots = S.slots.filter(x => x !== s);
+  }
+  // 出餐
+  function serve() {
+    if (!S.bowl || !S.bowl.items.length) { note('碗里还没有东西', true); return; }
+    if (!S.bowl.soup || !S.bowl.scallion) { note(!S.bowl.soup ? '还没浇沙茶汤' : '还没撒葱花', true); return; }
+    const o = S.orders.find(x => !x.served && !x.gone);
+    const wait = o ? S.t - o.t0 : 0;
+    const ok = S.bowl.good && wait <= PATIENCE;
+    if (o) { o.served = true; o.servedAt = S.t; }
+    S.served++; if (ok) S.satisfied++;
+    const tip = ok ? (wait <= 20 ? 3 : wait <= 32 ? 2 : 1) : 0; S.tips += tip;
+    call(onCustomer, {type: ok ? 'ok' : 'bad', order: o ? bowlName(o) : '出餐', tip, wait: +wait.toFixed(1)});
+    note(ok ? '客人满意！' + (tip ? ' 小费 ¥' + tip : '') : '客人不太满意', !ok);
+    tone(ok ? 1040 : 260, .16, .11, ok ? 'sine' : 'square');
+    S.bowl = null; S.bellT = .5;
+    // 出餐后客人走
+    setTimeout0(() => { const k = S.orders.findIndex(x => x.served && !x.gone); if (k >= 0) { S.orders[k].gone = true; } }, .8);
+  }
+  const timers = [];
+  function setTimeout0(fn, ms) { const id = setTimeout(() => { const i = timers.indexOf(id); if (i >= 0) timers.splice(i, 1); try { fn(); } catch (e) {} }, ms * 1000); timers.push(id); return id; }
+  function note(t, bad) { S.note = t; S.noteT = 1.6; S.noteBad = !!bad; }
+  function pourSoup() { if (!S.bowl || !S.bowl.items.length) { note('先捞面进碗', true); return; } S.bowl.soup = true; tone(300, .12, .1, 'sine'); S.bubbles.push({x: L.spoon.x, y: L.spoon.y, t: 0, k: 8}); }
+  function scallion() { if (!S.bowl || !S.bowl.items.length) { note('先捞面进碗', true); return; } S.bowl.scallion = true; tone(700, .08, .08, 'triangle'); }
+  // ===================== 主循环 =====================
+  function tick(dt) {
+    S.t += dt; S.potT += dt;
+    // 来客
+    if (S.t >= S.nextAt && S.orders.filter(o => !o.gone).length < cfg.max) { newOrder(); S.nextAt = S.t + cfg.gap * rnd(.85, 1.15); }
+    // 客人等太久走掉
+    for (const o of S.orders) {
+      if (!o.served && !o.gone && S.t - o.t0 > PATIENCE) {
+        o.gone = true; call(onCustomer, {type: 'leave', order: bowlName(o), id: o.id});
+        note('客人等不及走了', true); tone(200, .25, .09, 'sawtooth');
+      }
+    }
+    S.orders = S.orders.filter(o => !o.gone);
+    // 漏勺里熟过头：提示（不自动捞，玩家自己负责）
+    for (const s of S.slots) if (s.cooking && slotBest(s) >= OLD) { if (!s.alerted) { s.alerted = true; note('有东西烫老了！', true); } }
+    // 特效
+    for (const f of S.fx) f.t += dt;
+    S.fx = S.fx.filter(f => f.t < .8);
+    for (const b of S.bubbles) b.t += dt; S.bubbles = S.bubbles.filter(b => b.t < 1.2);
+    S.shakePulse = Math.max(0, S.shakePulse - dt * 2);
+    S.bellT = Math.max(0, S.bellT - dt);
+    if (S.noteT > 0) S.noteT -= dt;
+    // 倒计时
+    if (!S.ended && S.t >= SHIFT) finish(false);
+  }
+  // ===================== 结算 =====================
+  function stars() {
+    const p = S.served ? S.satisfied / S.served : 0;
+    if (p >= .9 && S.served >= 10) return 3; if (p >= .7 && S.served >= 6) return 2; return S.served ? 1 : 0;
+  }
+  function finish(quit) {
+    if (S.ended) return false;
+    S.ended = true; S.quit = !!quit; S.done = true;
+    const base = quit ? 0 : BASE, pay = base + S.served * PER_BOWL;
+    const st = stars();
+    const res = {pay, tips: S.tips, stars: st, served: S.served, satisfied: S.satisfied, quit: !!quit};
+    endEl.hidden = false;
+    const starHtml = [0, 1, 2].map(i => `<i class="${i < st ? 'on' : ''}">★</i>`).join('');
+    endEl.innerHTML = `<div class="card"><div class="cap">${quit ? '提前下班' : '一个班结束'}</div>
+<div class="stars">${starHtml}</div>
+<div class="title">${quit ? '辛苦了' : st >= 3 ? '师傅手艺真好！' : st >= 2 ? '干得不错' : '再练练'}</div>
+<div class="sub">${quit ? '没上满班，只有提成和小费' : '底薪 ¥' + BASE + ' + 提成 + 小费'}</div>
+<div class="rows"><div><span>出了几碗</span><b>${S.served} 碗</b></div><div><span>满意的</span><b>${S.satisfied} 碗</b></div>
+<div><span>底薪</span><b>¥${base}${quit ? '（没上满班）' : ''}</b></div><div><span>提成</span><b>¥${S.served * PER_BOWL}</b></div><div><span>小费</span><b>¥${S.tips}</b></div></div>
+<div class="total"><span>总收入</span><b>¥${pay + S.tips}</b></div>
+<div class="btns"><button class="again">再上一个班</button><button class="leave">下班</button></div></div>`;
+    endEl.querySelector('.again').addEventListener('click', () => { if (!closed) restart(); }, {signal: ac.signal});   // 再开一班：不重复回调
+    endEl.querySelector('.leave').addEventListener('click', () => { close(); }, {signal: ac.signal});
+    call(onEnd, res);                      // 每班只在结束时回调一次
+    return true;
+  }
+  function restart() {
+    endEl.hidden = true;
+    S.t = 0; S.orders = []; S.slots = []; S.bowl = null; S.sel = null; S.oid = 0; S.nextAt = 1.0;
+    S.served = S.satisfied = S.tips = 0; S.ended = false; S.quit = false; S.note = ''; S.noteT = 0; S.fx = []; S.done = false;
+    for (const id of timers) clearTimeout(id); timers.length = 0;
+  }
+  let sent = false;
+  function closeFromEnd(res) {
+    if (!closed) { try { onEnd && onEnd(res); } catch (e) {} }
+    close();
+  }
+  // ===================== 绘制 =====================
+  function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  function drawDesk(ctx) {
+    const D = L.desk;
+    const gr = ctx.createLinearGradient(0, D.y, 0, H);
+    gr.addColorStop(0, 'rgba(120,84,52,.94)'); gr.addColorStop(.35, 'rgba(96,64,38,.95)'); gr.addColorStop(1, 'rgba(70,45,26,.96)');
+    if (!scene) { ctx.fillStyle = '#1a1512'; ctx.fillRect(0, 0, W, H); }
+    ctx.fillStyle = gr; ctx.fillRect(0, D.y, W, D.h);
+    ctx.fillStyle = 'rgba(255,220,170,.14)'; ctx.fillRect(0, D.y, W, 3);
+    // 灶台台面纹理
+    ctx.strokeStyle = 'rgba(0,0,0,.10)'; ctx.lineWidth = 1;
+    for (let y = D.y + 24; y < H; y += 26) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    // 汤锅
+    const P = POT, cx = P.x + P.w / 2, cy = P.y + P.h / 2;
+    ctx.save();
+    ctx.beginPath(); ctx.ellipse(cx, cy + P.h * .32, P.w * .52, P.h * .2, 0, 0, TAU); ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx, cy, P.w * .5, P.h * .42, 0, 0, TAU); ctx.fillStyle = '#3b3a38'; ctx.fill();
+    const soup = ctx.createRadialGradient(cx - P.w * .1, cy - P.h * .1, 4, cx, cy, P.w * .46);
+    soup.addColorStop(0, '#c4552c'); soup.addColorStop(.55, '#a63f1f'); soup.addColorStop(1, '#7e2c12');
+    ctx.beginPath(); ctx.ellipse(cx, cy, P.w * .44, P.h * .35, 0, 0, TAU); ctx.fillStyle = soup; ctx.fill();
+    // 滚动的汤：几圈波浪 + 气泡
+    ctx.save(); ctx.beginPath(); ctx.ellipse(cx, cy, P.w * .44, P.h * .35, 0, 0, TAU); ctx.clip();
+    ctx.strokeStyle = 'rgba(255,190,120,.32)'; ctx.lineWidth = 2;
+    for (let k = 0; k < 3; k++) {
+      const ph = S.potT * (1.4 + k * .5);
+      ctx.beginPath();
+      for (let i = 0; i <= 40; i++) {
+        const a = i / 40 * TAU, rr = .34 - k * .07;
+        const xx = cx + Math.cos(a) * P.w * rr, yy = cy + Math.sin(a) * P.h * rr + Math.sin(a * 3 + ph) * 2.4;
+        i ? ctx.lineTo(xx, yy) : ctx.moveTo(xx, yy);
+      }
+      ctx.stroke();
+    }
+    for (let k = 0; k < 7; k++) {
+      const tt = (S.potT * .5 + k / 7) % 1, a = k * 2.4 + S.potT * .6;
+      const xx = cx + Math.cos(a) * P.w * .3 * tt, yy = cy + Math.sin(a) * P.h * .3 * tt;
+      ctx.beginPath(); ctx.arc(xx, yy, 1.6 + tt * 2.4, 0, TAU); ctx.fillStyle = `rgba(255,225,180,${.22 * (1 - tt)})`; ctx.fill();
+    }
+    ctx.restore();
+    // 热气
+    for (let k = 0; k < 5; k++) {
+      const ph = (S.potT * .22 + k * .2) % 1, yy = cy - ph * P.h * .9, xx = cx + Math.sin(ph * 6 + k) * P.w * .18;
+      ctx.beginPath(); ctx.arc(xx, yy, 6 + ph * 14, 0, TAU); ctx.fillStyle = `rgba(255,248,236,${.14 * (1 - ph)})`; ctx.fill();
+    }
+    ctx.restore();
+    // 3 个挂勺位（画在锅上方）
+    const baseX = cx - 150;
+    S.slots.forEach((s, k) => {
+      if (s.drag) return;
+      drawSlot(ctx, s, baseX + k * 150, cy - P.h * .62);
+    });
+    // 配料碟 + 面筐
+    for (let k = 0; k < TOPPINGS.length; k++) {
+      const b = L.tops[k], tp = TOPPINGS[k];
+      ctx.beginPath(); ctx.ellipse(b.x + b.w / 2, b.y + b.h * .55, b.w * .46, b.h * .3, 0, 0, TAU); ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fill();
+      ctx.beginPath(); ctx.ellipse(b.x + b.w / 2, b.y + b.h * .5, b.w * .44, b.h * .3, 0, 0, TAU); ctx.fillStyle = '#efe6d2'; ctx.fill();
+      ctx.beginPath(); ctx.ellipse(b.x + b.w / 2, b.y + b.h * .46, b.w * .32, b.h * .2, 0, 0, TAU); ctx.fillStyle = tp.color; ctx.fill();
+      ctx.fillStyle = INK; ctx.font = `600 11px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText(tp.name, b.x + b.w / 2, b.y + b.h + 10);
+    }
+    for (let k = 0; k < NOODLES.length; k++) {
+      const b = L.nood[k], nd = NOODLES[k];
+      roundRect(ctx, b.x, b.y, b.w, b.h, 8); ctx.fillStyle = '#e4d6ba'; ctx.fill();
+      ctx.fillStyle = nd.color; roundRect(ctx, b.x + 5, b.y + 5, b.w - 10, b.h - 14, 6); ctx.fill();
+      ctx.fillStyle = INK; ctx.font = `600 11px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText(nd.name, b.x + b.w / 2, b.y + b.h + 12);
+    }
+    // 碗（中间偏右）
+    const bx = W - 250, by = H - 96;
+    if (S.bowl) {
+      ctx.beginPath(); ctx.ellipse(bx, by + 26, 58, 20, 0, 0, TAU); ctx.fillStyle = '#fffaf0'; ctx.fill();
+      ctx.beginPath(); ctx.ellipse(bx, by + 18, 52, 17, 0, 0, TAU); ctx.fillStyle = S.bowl.soup ? '#b8491f' : '#f6f0e2'; ctx.fill();
+      for (let i = 0; i < Math.min(4, S.bowl.items.length); i++) {
+        const it = S.bowl.items[i], c = it.kind === 'noodle' ? NOODLES[it.idx].color : TOPPINGS[it.idx].color;
+        ctx.beginPath(); ctx.ellipse(bx - 24 + (i % 2) * 46, by + 14 + Math.floor(i / 2) * 12, 15, 7, 0, 0, TAU); ctx.fillStyle = c; ctx.fill();
+      }
+      if (S.bowl.scallion) { for (let i = 0; i < 14; i++) { ctx.beginPath(); ctx.arc(bx - 34 + (i * 37) % 70, by + 8 + (i * 23) % 16, 1.8, 0, TAU); ctx.fillStyle = '#4fbf5a'; ctx.fill(); } }
+      ctx.fillStyle = INK2; ctx.font = `600 11px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('碗', bx, by + 46);
+    } else {
+      ctx.beginPath(); ctx.ellipse(bx, by + 26, 58, 20, 0, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.fill();
+      ctx.fillStyle = 'rgba(255,240,220,.6)'; ctx.font = `600 12px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('空碗（等着装）', bx, by + 4);
+    }
+    // 汤勺、葱碟、出餐铃
+    const sp = L.spoon, sc = L.scallion, be = L.bell;
+    ctx.beginPath(); ctx.arc(sp.x, sp.y, sp.r, 0, TAU); ctx.fillStyle = '#b9b3a6'; ctx.fill();
+    ctx.beginPath(); ctx.arc(sp.x, sp.y, sp.r - 4, 0, TAU); ctx.fillStyle = '#d9d3c4'; ctx.fill();
+    ctx.fillStyle = INK; ctx.font = `600 10px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('浇汤', sp.x, sp.y + sp.r + 12);
+    ctx.beginPath(); ctx.arc(sc.x, sc.y, sc.r, 0, TAU); ctx.fillStyle = '#e8f0dc'; ctx.fill();
+    for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc(sc.x - 8 + (i % 3) * 8, sc.y - 5 + Math.floor(i / 3) * 9, 3.2, 0, TAU); ctx.fillStyle = '#4fbf5a'; ctx.fill(); }
+    ctx.fillStyle = INK; ctx.font = `600 10px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('葱花', sc.x, sc.y + sc.r + 12);
+    const br = be.r + (S.bellT > 0 ? 4 : 0);
+    ctx.beginPath(); ctx.arc(be.x, be.y, br, 0, TAU); ctx.fillStyle = '#f2c14e'; ctx.fill();
+    ctx.beginPath(); ctx.arc(be.x, be.y, br - 5, 0, TAU); ctx.fillStyle = '#ffe7a3'; ctx.fill();
+    ctx.fillStyle = INK; ctx.font = `700 10px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('出餐', be.x, be.y + br + 12);
+    // 订单篮（左上）
+    ctx.textAlign = 'left';
+    S.orders.forEach((o, k) => {
+      const b = L.baskets[k]; if (!b) return;
+      const on_ = S.sel === o.id;
+      roundRect(ctx, b.x, b.y, b.w, b.h, 12);
+      ctx.fillStyle = on_ ? 'rgba(255,236,180,.96)' : 'rgba(255,250,238,.9)'; ctx.fill();
+      ctx.strokeStyle = on_ ? '#f0a52a' : 'rgba(120,84,52,.35)'; ctx.lineWidth = on_ ? 3 : 1.5; ctx.stroke();
+      ctx.fillStyle = INK; ctx.font = `700 10px ${FONT}`; ctx.textAlign = 'center';
+      ctx.fillText('第 ' + (k + 1) + ' 篮', b.x + b.w / 2, b.y + 14);
+      for (let i = 0; i < o.top.length; i++) { const t = TOPPINGS[o.top[i]]; ctx.beginPath(); ctx.arc(b.x + 16 + (i % 2) * 26, b.y + 32 + Math.floor(i / 2) * 18, 8, 0, TAU); ctx.fillStyle = t.color; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.15)'; ctx.lineWidth = 1; ctx.stroke(); }
+      const nd = NOODLES[o.nd];
+      roundRect(ctx, b.x + 8, b.y + b.h - 26, b.w - 16, 18, 5); ctx.fillStyle = nd.color; ctx.fill();
+      ctx.fillStyle = '#5a3a1c'; ctx.font = `600 9px ${FONT}`; ctx.fillText(nd.name, b.x + b.w / 2, b.y + b.h - 13);
+      // 剩余耐心条
+      const left = Math.max(0, 1 - (S.t - o.t0) / PATIENCE);
+      ctx.fillStyle = 'rgba(0,0,0,.16)'; ctx.fillRect(b.x + 8, b.y + b.h - 5, b.w - 16, 3);
+      ctx.fillStyle = left > .5 ? '#5fc46a' : left > .22 ? '#f0b02a' : '#e2533f'; ctx.fillRect(b.x + 8, b.y + b.h - 5, (b.w - 16) * left, 3);
+    });
+  }
+  function drawSlot(ctx, s, x, y) {
+    s.x = x; s.y = y;
+    const r = 46;
+    // 漏勺：长柄 + 圆勺
+    ctx.save();
+    ctx.strokeStyle = '#c9a06a'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x + r * .4, y + r * .4); ctx.lineTo(x + r * 1.9, y + r * 1.5); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fillStyle = s.cooking ? 'rgba(140,86,44,.95)' : '#dfd7c6'; ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 2; ctx.stroke();
+    // 里面的东西
+    const items = s.items;
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i], c = it.kind === 'noodle' ? NOODLES[it.idx].color : TOPPINGS[it.idx].color;
+      ctx.beginPath(); ctx.ellipse(x - 18 + (i % 3) * 18, y - 10 + Math.floor(i / 3) * 20, 11, 6.5, .3, 0, TAU); ctx.fillStyle = c; ctx.fill();
+    }
+    if (s.cooking) {
+      // 环形进度：绿区（刚好）在 RAW~OLD 之间；按最难熟的那样走
+      const worst = slotWorst(s), shown = Math.min(1.35, worst);
+      const a0 = -Math.PI / 2;
+      ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(0,0,0,.28)';
+      ctx.beginPath(); ctx.arc(x, y, r + 12, 0, TAU); ctx.stroke();
+      // 绿区
+      ctx.strokeStyle = 'rgba(90,220,120,.55)';
+      ctx.beginPath(); ctx.arc(x, y, r + 12, a0 + RAW * TAU, a0 + Math.min(OLD, 1) * TAU); ctx.stroke();
+      // 走过的
+      ctx.strokeStyle = worst > OLD ? '#e2533f' : worst >= RAW ? '#5fc46a' : '#f0b02a';
+      ctx.beginPath(); ctx.arc(x, y, r + 12, a0, a0 + shown / 1.35 * TAU); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.font = `700 11px ${FONT}`; ctx.textAlign = 'center';
+      ctx.fillText(worst > OLD ? '老了！' : worst >= RAW ? '刚好' : Math.round(worst * 100) + '%', x, y + r + 30);
+    } else {
+      ctx.fillStyle = 'rgba(255,250,238,.9)'; ctx.font = `600 10px ${FONT}`; ctx.textAlign = 'center';
+      ctx.fillText(items.length ? '点它挂锅' : '空漏勺', x, y + r + 20);
+    }
+    ctx.restore();
+  }
+  function drawHud(ctx) {
+    // 右上：已出 / 收入 / 剩余
+    const x = W - 214, y = 16, w = 198, h = 74;
+    roundRect(ctx, x, y, w, h, 14); ctx.fillStyle = 'rgba(38,25,14,.62)'; ctx.fill();
+    ctx.fillStyle = '#ffe7b8'; ctx.font = `900 13px ${FONT}`; ctx.textAlign = 'left';
+    ctx.fillText('沙茶面 · 后厨', x + 14, y + 22);
+    ctx.font = `700 12px ${FONT}`; ctx.fillStyle = 'rgba(255,235,200,.9)';
+    ctx.fillText('已出 ' + S.served + ' 碗', x + 14, y + 44);
+    ctx.fillText('收入 ¥' + (S.served * PER_BOWL + S.tips), x + 104, y + 44);
+    const left = Math.max(0, SHIFT - S.t);
+    ctx.fillText('剩余 ' + Math.ceil(left) + ' 秒', x + 14, y + 64);
+    // 倒计时条
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(x + 14, y + h - 6, w - 28, 4);
+    ctx.fillStyle = left > 40 ? '#5fc46a' : left > 15 ? '#f0b02a' : '#e2533f'; ctx.fillRect(x + 14, y + h - 6, (w - 28) * (left / SHIFT), 4);
+    // 提示
+    if (S.noteT > 0) {
+      ctx.globalAlpha = Math.min(1, S.noteT / .5); ctx.textAlign = 'center';
+      ctx.font = `800 17px ${FONT}`; ctx.fillStyle = S.noteBad ? '#ff9a7a' : '#a8f0a0';
+      ctx.fillText(S.note, W / 2, H * .34); ctx.globalAlpha = 1;
+    }
+    // 新手引导
+    if (S.tutOn) {
+      ctx.textAlign = 'center'; ctx.font = `800 16px ${FONT}`; ctx.fillStyle = 'rgba(255,240,210,.96)';
+      const y2 = H * .24;
+      roundRect(ctx, W / 2 - 250, y2 - 26, 500, 52, 16); ctx.fillStyle = 'rgba(40,24,12,.72)'; ctx.fill();
+      ctx.fillStyle = '#ffe7b8'; ctx.fillText('先放烫得久的（鸭血、面），过一会儿再放快的（鱿鱼、虾、猪肝）', W / 2, y2 + 6);
+    }
+    // 当前选中订单
+    const sel = S.sel && orderOf(S.sel);
+    if (sel) {
+      ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(255,240,210,.92)'; ctx.font = `700 12px ${FONT}`;
+      ctx.fillText('已选：' + bowlName(sel), 20, H - 150);
+    }
+  }
+  function draw() {
+    g.clearRect(0, 0, W, H);
+    drawDesk(g);
+    drawHud(g);
+  }
+  // ===================== 交互 =====================
+  function pos(e) { const r = cv.getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top}; }
+  on('pointerdown', e => {
+    if (S.ended) return;
+    const p = pos(e);
+    // 漏勺
+    for (const s of S.slots) {
+      if (Math.hypot(p.x - s.x, p.y - s.y) <= 52) {
+        if (s.cooking) lift(s);
+        else if (s.items.length) hang(s);
+        else { note('空漏勺：先放配料', true); }
+        return;
+      }
+    }
+    // 汤勺 / 葱花 / 出餐铃
+    if (Math.hypot(p.x - L.spoon.x, p.y - L.spoon.y) <= L.spoon.r + 6) { pourSoup(); return; }
+    if (Math.hypot(p.x - L.scallion.x, p.y - L.scallion.y) <= L.scallion.r + 6) { scallion(); return; }
+    if (Math.hypot(p.x - L.bell.x, p.y - L.bell.y) <= L.bell.r + 6) { serve(); return; }
+    // 订单篮：选中
+    for (let k = 0; k < 3; k++) { const b = L.baskets[k]; if (b && p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) { const o = S.orders[k]; if (o) pickOrder(o); return; } }
+    // 配料碟 → 放到第一个空漏勺
+    for (let k = 0; k < TOPPINGS.length; k++) {
+      const b = L.tops[k]; if (!b) continue;
+      if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y - 6 && p.y <= b.y + b.h + 6) {
+        if (!S.sel) { note('先点左上角的订单篮', true); return; }
+        const o = orderOf(S.sel); if (!o) return;
+        if (!o.top.includes(k)) { note('这篮没点「' + TOPPINGS[k].name + '」', true); return; }
+        let s = S.slots.find(fresh); if (!s) s = slotNew(); if (!s) { note('漏勺用完了', true); return; }
+        if (putItem(s, 'top', k)) {
+          // 引导：第一碗看完就记住
+          if (!tutDone) { S.tutOn = true; }
+        }
+        return;
+      }
+    }
+    // 面筐
+    for (let k = 0; k < NOODLES.length; k++) {
+      const b = L.nood[k]; if (!b) continue;
+      if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) {
+        if (!S.sel) { note('先点左上角的订单篮', true); return; }
+        const o = orderOf(S.sel); if (!o) return;
+        if (o.nd !== k) { note('这篮点的是「' + NOODLES[o.nd].name + '」', true); return; }
+        let s = S.slots.find(fresh); if (!s) s = slotNew(); if (!s) { note('漏勺用完了', true); return; }
+        putItem(s, 'noodle', k); return;
+      }
+    }
+  }, {passive: true});
+  // 引导：第一碗捞起后算看过（写 localStorage，以后不再出）
+  const tutCheck = () => {};
+  // Esc
+  on('keydown', e => {
+    if (e.code === 'Escape' || e.code === 'Esc') { e.preventDefault(); e.stopImmediatePropagation(); if (!S.ended) finish(true); else close(); }
+  }, true);
+  // ===================== 时钟 =====================
+  function loop(now) {
+    if (closed) return;
+    const t = now / 1000, dt = Math.min(.05, t - last); last = t;
+    if (!S.ended) tick(dt); else { for (const f of S.fx) f.t += dt; S.fx = S.fx.filter(f => f.t < .8); S.shakePulse = Math.max(0, S.shakePulse - dt * 2); }
+    tutCheck();
+    draw();
+    raf = requestAnimationFrame(loop);
+  }
+  // 开场：给第一个订单 + 引导
+  S.nextAt = .8;
+  if (!tutDone) S.tutOn = true;
+  raf = requestAnimationFrame(loop);
+  // ===================== 关闭 =====================
+  function close() {
+    if (closed) return;
+    closed = true;
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    for (const id of timers) clearTimeout(id); timers.length = 0;
+    ac.abort();
+    try { root.remove(); styleEl.remove(); } catch (e) {}
+    try { if (ac2 && ac2.state !== 'closed') ac2.close(); } catch (e) {}
+  }
+  window.xmCook = window.xmCook || {};
+  window.xmCook[uid] = {close, S};
+  return {close};
+}

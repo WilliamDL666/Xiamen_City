@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>沙茶面后厨 · 测试页</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    background:#141110 url(../assets/ui/img/bg_load.jpg) center/cover no-repeat}
+  body::after{content:'';position:fixed;inset:0;background:rgba(20,14,8,.35)}
+  .wrap{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;text-align:center;
+    background:rgba(38,25,14,.72);border:1px solid rgba(255,220,170,.28);border-radius:20px;padding:26px 34px;
+    box-shadow:0 24px 60px rgba(0,0,0,.5);backdrop-filter:blur(3px)}
+  h1{margin:0 0 4px;font-size:22px;letter-spacing:.14em;color:#ffe7b8}
+  p{margin:0 0 18px;font-size:12px;color:rgba(255,235,200,.62)}
+  button{display:block;width:260px;margin:10px auto 0;border:0;border-radius:12px;padding:13px 6px;
+    font:inherit;font-size:15px;font-weight:800;letter-spacing:.1em;cursor:pointer;
+    background:linear-gradient(180deg,#ffd95e,#f0a52a);color:#5a3208;box-shadow:0 5px 0 #c47c0d}
+  button:active{transform:translateY(3px);box-shadow:0 2px 0 #c47c0d}
+  .b2{background:linear-gradient(180deg,#cfe8d8,#8fc4a8);color:#1e3a29;box-shadow:0 5px 0 #6a9c80}
+  #log{margin-top:16px;font-size:11px;color:rgba(255,240,210,.7);line-height:1.7;min-height:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>沙茶面 · 后厨</h1>
+  <p>打工岗位测试页 · 外部任务书 14</p>
+  <button id="b1">上班（场景模式）</button>
+  <button id="b2" class="b2">上班（独立模式，5 级）</button>
+  <div id="log"></div>
+</div>
+<script type="module">
+  // 测试页：只负责调 openCook，回调打到控制台和页面上
+  import {openCook} from './cook.js';
+  const log = s => { document.getElementById('log').textContent = s; console.log(s); };
+  let game = null;
+  const run = (scene, level) => {
+    if (game) { game.close(); game = null; }
+    log('上班中…（Esc 提前下班）');
+    game = openCook({
+      level, scene,
+      toast: (t, s) => { console.log('[toast]', t, s); },
+      onCustomer: d => { console.log('[客人]', d); },
+      onEnd: r => { console.log('[结算]', r); log('结算：出 ' + r.served + ' 碗 / 满意 ' + r.satisfied + ' / 收入 ¥' + (r.pay + r.tips) + ' / ' + r.stars + ' 星' + (r.quit ? '（提前下班）' : '')); game = null; },
+    });
+  };
+  document.getElementById('b1').onclick = () => run(true, 1);
+  document.getElementById('b2').onclick = () => run(false, 5);
+</script>
+</body>
+</html>
