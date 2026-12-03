@@ -7,7 +7,7 @@
 // 买下的可以「设为家」：开局在家门口出生；按 H 打开「房产」菜单，能回家、买房、去参观；在家里的床上睡觉不收钱
 // 对外接口（给 UI设计 的「房产」App）：ctx.homes = {HOMES, state(), buy(id), setHome(id), goHome(), visit(id), sleepGate(), open(), close()}；状态变了发 ctx.emit('homes', state)
 // 存档 xm.homes = {owned: [id], cur: id | null}
-import {ENTRANCES} from './entrances.js?v=568';
+import {ENTRANCES} from './entrances.js?v=569';
 
 export function makeHomes(ctx) {
   const {THREE, scene} = ctx;

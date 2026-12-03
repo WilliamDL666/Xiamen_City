@@ -1,8 +1,8 @@
 // 手工地标，按真实坐标摆：双子塔 + 世茂商场、演武大桥、中山路骑楼、海堤和鹭江道步道
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeMall} from './mall.js?v=568';
-import {makeLedShow} from './ledshow.js?v=568';
+import {makeMall} from './mall.js?v=569';
+import {makeLedShow} from './ledshow.js?v=569';
 
 export async function makeLandmarks(ctx, onp) {
   // 地编 降绘制（2026-11-30）：全城一张的大网格被 perf.js splitBig 切成 900 米一块，镜头前每块都算一次绘制（远到看不见的细东西也画）。
@@ -170,11 +170,11 @@ vec3 ledSample(vec3 P,out float um){
     // A 塔（300 米那栋）里面：电梯上 37F 康莱德空中大堂、45F 海景套房、55F 云上厦门观光厅、58F 户外空中步道（tower.js）
     // 加载提速（生图建模）：A 塔室内（tower.js）+ 大门招牌挪到开场后的后台任务（ctx.deferBuild）；玩家开局就在塔边（读档在里面）时 main.js 会在开场前先建好
     (ctx.deferBuild = ctx.deferBuild || []).push({name: '双子塔室内', x: TW.x, z: TW.z, r: 320, run: async () => {
-    try {const tall = twMeshes.reduce((a, m) => {m.geometry.computeBoundingBox(); return !a || m.geometry.boundingBox.max.y > a.geometry.boundingBox.max.y ? m : a;}, null); const {makeTowerInterior} = await import('./tower.js?v=568'); ctx.towerA = await makeTowerInterior(ctx, {TW, MALL, mesh: tall});} catch (e) {console.error('双子塔室内', e);}
-    try {const {makeEntranceSigns} = await import('./entrance_signs.js?v=568'); ctx.entranceSigns = makeEntranceSigns(ctx);} catch (e) {console.error('大门招牌', e);}
+    try {const tall = twMeshes.reduce((a, m) => {m.geometry.computeBoundingBox(); return !a || m.geometry.boundingBox.max.y > a.geometry.boundingBox.max.y ? m : a;}, null); const {makeTowerInterior} = await import('./tower.js?v=569'); ctx.towerA = await makeTowerInterior(ctx, {TW, MALL, mesh: tall});} catch (e) {console.error('双子塔室内', e);}
+    try {const {makeEntranceSigns} = await import('./entrance_signs.js?v=569'); ctx.entranceSigns = makeEntranceSigns(ctx);} catch (e) {console.error('大门招牌', e);}
     }});
     // 商场走廊里能玩的东西：小火车、抓娃娃、打地鼠、投篮、美食广场、影城……（mall_more.js）
-    try {const {makeMallMore} = await import('./mall_more.js?v=568'); ctx.mallMore = makeMallMore(ctx, MALL);} catch (e) {console.error('商场里的玩意', e);}
+    try {const {makeMallMore} = await import('./mall_more.js?v=569'); ctx.mallMore = makeMallMore(ctx, MALL);} catch (e) {console.error('商场里的玩意', e);}
     // 大门看得见（地编 D7）：门头招牌、地面发光引导、商场里去 A 塔电梯的指路、A 塔 3号入口（entrance_signs.js，位置取自 entrances.js）
     // 大门招牌（entrance_signs.js）要用到 ctx.towerA，跟 A 塔室内一起放进上面那个后台任务里建
     // 新引擎曝光和环境光不一样：室内自发光压一压
@@ -266,6 +266,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
     const railMat = new THREE.MeshStandardMaterial({color: '#e8ecef', metalness: .7, roughness: .3});
     const lineM = new THREE.MeshStandardMaterial({color: '#f4f4f0', roughness: .6});
     const top = [], side = [], par = [], rail = [], lines = [], piers = [];
+    const HCPIER = !/oldhaicang/.test(location.search);
     const segs = [], BC = [];
     // 哪些桥面、哪一侧、哪一段挨着住宅楼要装声屏障：tools/v2/deck_noise.py 算好的 {桥面编号: [[起点弧长, 终点弧长, 侧], ...]}
     const NOISE = await fetch('data/deck_noise.json?v=1').then(r => r.json()).catch(() => ({}));
@@ -407,6 +408,11 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
         if ((o.cos > .7 && sameNm(o.A, o.B)) || (o.cos > .94 && Math.abs(ya - yb) < 3 && brt(o.A) === brt(o.B))) {if (o.ov) SR.push(o); continue;}
         if (la > lb || (la === lb && (ya > yb + .05 || (Math.abs(ya - yb) <= .05 && o.A.i > o.B.i)))) CR.push(o);}
       ctx._deckCR = CR; ctx._deckSR = SR; ctx._deckLOCK = LOCK;   // 调试：交叉 / 平行并高 / 锁定的点对
+      // 地编 2026-12-03 海沧大桥悬索段（总策划 / 生图建模：塔、主缆、吊索在 haicang_bridge.js，读这里的桥面）：实景跨中上拱、通航净空约 55 米，
+      //   原来按「离地 7 米」求出来是 V 形（跨中 8~13 米、两头 30~45 米），邮轮「鼓浪屿号」从桥下过会穿桥面。
+      //   x 在西锚碇 -2660 ~ 东锚碇 -1552 之间：抛物线 y = 55 − k (x + 2106)²，k 取两头坡度正好 4%（锚碇处约 44 米）；锚碇以外往引桥按 ≤ 4% 顺下（只当下限）。?oldhaicang 看原来的
+      const HC = !/oldhaicang/.test(location.search), HCX = [-2660, -1552], HCM = -2106, HCK = .04 / (2 * 554), HCY = x => 55 - HCK * (x - HCM) ** 2;
+      const HCN = []; if (HC) for (const w of car) {if (!/海沧大桥/.test(w.m.nm || '')) continue; for (const p of w.pts) if (p.z < -5930 && p.z > -6030 && p.x > -3300 && p.x < -1450) HCN.push([p.n, p.x]);}
       const DESM = car.filter(w => w.des && !/_link/.test(w.m.hw || '')).map(w => {const D = []; w.pts.forEach(p => {if (!D.length || D[D.length - 1][0] !== p.n) D.push([p.n, p.s]);}); return D;});
       // 手工设计主线两头的接口（三条以上桥面共用的节点）：接进来的每条桥面离接口 40 米内都和接口同高——几条在接口处平面叠着，同高才并成一块路面，
       //   差 0.3~0.6 米时中间立着一截截台阶墙（厦港互通成功大道口，用户截图「护栏斜插在车道中间」）
@@ -433,6 +439,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
         for (const D of DESR) {const yA = Y0[D[0][0]], yO = Y0[D[D.length - 1][0]], L = D[D.length - 1][1], S0 = Math.min(D.flat, L * .4);
           for (let i = 1; i < D.length - 1; i++) {const [n, s] = D[i]; if (PIN[n]) continue; const v = s <= S0 ? yA : yA + (yO - yA) * (s - S0) / Math.max(1, L - S0); Y[n] = s <= S0 ? v : Math.max(v, Y[n]);}}   /* 坡段只当下限：交叉要从别的桥上面跨过去时照样抬 */   /* 两头节点归接着的路管，只定中间；不设上下限（会顺着路网把跨线桥那头压低） */
         for (const [J, ns] of JPL) for (const n of ns) if (!PIN[n]) Y[n] = Y0[J];   // 接口 40 米内同高
+        for (const [n, x] of HCN) {if (PIN[n]) continue; if (x >= HCX[0] && x <= HCX[1]) {const v = HCY(x); Y[n] = v; Lo[n] = Hi[n] = v;} else {const v = HCY(x < HCX[0] ? HCX[0] : HCX[1]) - .04 * (x < HCX[0] ? HCX[0] - x : x - HCX[1]); if (v > Y[n]) Y[n] = v; Lo[n] = Math.max(Lo[n], v);}}   // 海沧大桥悬索段上拱
         for (const [n, o] of LOCK) {const v = yAt(o.B, o.k2, o.t); Y[n] = v; Lo[n] = Hi[n] = v;}
         // 平行叠着、低的那幅是落地点（抬不动）：高的那幅压到和它一样
         for (const o of SR) {const n = o.A.pts[o.k].n, nb = o.B.pts[o.t < .5 ? o.k2 : o.k2 + 1].n; if (PIN[nb] && !PIN[n] && !LOCK.has(n)) {const v = yAt(o.B, o.k2, o.t); if (v < Y[n] - .02) {Y[n] = v; Hi[n] = Math.min(Hi[n], v);}}}
@@ -556,7 +563,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
         }
         segs.push({ax: a.x, az: a.z, bx: b.x, bz: b.z, ay: a.y, by: b.y, ar: a.yr, br: b.yr, hw: hw - .45, wi: w.i, f: k === 0, l: k === pts.length - 2});   // f / l：这条桥面的头一段 / 末一段（桥面在端点齐头切断，超出去不算桥面）
         // 桥墩
-        if (elevated && Math.floor(a.s / 30) !== Math.floor(b.s / 30)) {
+        if (elevated && Math.floor(a.s / 30) !== Math.floor(b.s / 30) && !(HCPIER && /海沧大桥/.test(w.m.nm || '') && a.x > -2665 && a.x < -1547 && a.z < -5930 && a.z > -6030)) {   // 海沧大桥悬索段不立高架桥墩：两座塔就是支点（实景两塔之间、边跨都没有桥墩）
           const g = Math.min(ground(a.x, a.z), -4);
           for (const o of [-hw * .5, hw * .5]) piers.push({x: a.x + a.nx * o, z: a.z + a.nz * o, y0: g, y1: a.y - 1.4});
         }
