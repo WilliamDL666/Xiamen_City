@@ -78,7 +78,9 @@ export async function makeLandmarks2(ctx) {
       const lim = maxD - 5.5;                                   // 车道中线往外半个路面 + 1 米
       if (D0 + n * SD + TER > lim) {TER = Math.max(1.5, lim - D0 - n * SD); if (D0 + n * SD + TER > lim) {n = Math.max(6, Math.floor((lim - 1.5 - D0) / SD)); TER = Math.max(1.5, lim - D0 - n * SD); SH = (gj - gy) / n;}}
       ctx._xcStand = {maxD: +maxD.toFixed(1), n, TER: +TER.toFixed(1)};}
-    for (let k = 0; k < r.length; k++) {
+    // 地编 12-04：上弦场照卫星图重做（xianchang.js：跑道、球场、月牙看台），旧的半圈台阶只在 ?oldxc 时还建
+    const OLDXC = /oldxc/.test(location.search);
+    if (OLDXC) for (let k = 0; k < r.length; k++) {
       const [ax, az] = r[k], [bx, bz] = r[(k + 1) % r.length], mx = (ax + bx) / 2, mz = (az + bz) / 2;
       let ux = mx - cx, uz = mz - cz; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
       if ((ux * jx + uz * jz) / jl < .15) continue;      // 只做朝建南那半圈
@@ -97,7 +99,7 @@ export async function makeLandmarks2(ctx) {
     // 能走上看台：离场地边多远就在第几级
     const segD = (x, z) => {let best = 1e9, inside = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) {const [x1, z1] = r[i], [x0, z0] = r[j]; if (((z1 > z) !== (z0 > z)) && (x < (x0 - x1) * (z - z1) / (z0 - z1) + x1)) inside = !inside;
       const vx = x1 - x0, vz = z1 - z0, t = Math.max(0, Math.min(1, ((x - x0) * vx + (z - z0) * vz) / (vx * vx + vz * vz || 1))); best = Math.min(best, Math.hypot(x0 + vx * t - x, z0 + vz * t - z));} return inside ? -1 : best;};
-    ctx.surfaces.push((x, z) => {
+    if (OLDXC) ctx.surfaces.push((x, z) => {
       if (Math.abs(x - cx) > 140 || Math.abs(z - cz) > 140 || !half(x, z)) return null;
       const d = segD(x, z);
       if (d < D0) return null;
@@ -108,6 +110,7 @@ export async function makeLandmarks2(ctx) {
     ctx.spots.push({name: '厦门大学', sub: '上弦场 · 建南大会堂', x: cx + jx / jl * 30, z: cz + jz / jl * 30, yaw: Math.atan2(jx, jz)});
     ctx.areas = ctx.areas || []; ctx.areas.push({name: '厦门大学', x: cx, z: cz - 200, r: 600});
   }
+  if (!/oldxc/.test(location.search)) try {(await import('./xianchang.js?v=605')).makeXianchang(ctx);} catch (e) {console.error('上弦场', e);}
 
   // ===================== 鼓浪屿 =====================
   const rock = (x, y, z, s, c) => {const g = new THREE.IcosahedronGeometry(1, 2), q = g.attributes.position; for (let v = 0; v < q.count; v++) {const a = q.getX(v), b = q.getY(v), cc = q.getZ(v), n = 1 + (hashf(a * 2 + x, b * 2, cc * 2 + z) - .5) * .35; q.setXYZ(v, a * n, b * n * .8, cc * n);}

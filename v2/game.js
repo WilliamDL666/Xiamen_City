@@ -1,7 +1,7 @@
 // 游戏系统（照设计稿）：手机（接单 / 钱包 / 打卡 / 美食 / 委托 / 背包 / 地图）、钱包收支、体力、小店、景点印章、每日委托
 // 价格、奖励都是游戏内示意数值，可调
-import {nearDoorOf} from './places.js?v=605';
-import {FOOD_HD, STAMP_ART, SHOP_ART} from './ui_art.js?v=605';   // UI设计 12-03：用户生成的高清美食图、印章图（tools/v2/ui_art_export.py 导出）   // 打卡：站在景点大门口也算到了（G8）
+import {nearDoorOf} from './places.js?v=606';
+import {FOOD_HD, STAMP_ART, SHOP_ART} from './ui_art.js?v=606';   // UI设计 12-03：用户生成的高清美食图、印章图（tools/v2/ui_art_export.py 导出）   // 打卡：站在景点大门口也算到了（G8）
 export function makeGame(ctx, api) {
   const {ground} = ctx;
   const ride = api.ride, guide = api.guide;
@@ -39,6 +39,8 @@ export function makeGame(ctx, api) {
 
   // ---------------- 体力 ----------------
   ctx.canRun = () => S.st > 8;
+  // 体力上限：平时 100；运动完「神清气爽」（玩法设计 12-04，sports.js 调 fresh(分钟)）那段游戏时间里 110
+  const stCap = () => 100 + ((S.fresh || 0) > clock() ? 10 : 0), fresh = mins => {S.fresh = Math.max(S.fresh || 0, clock() + mins); save();};
   const STAND_RATE = .6, STAND_CAP = 100, STAND_WAIT = 2;   // 站着不动：停下 2 秒后每秒 +0.6，一直回到 100（从 0 回满约 2 分 50 秒）
   let stillT = 0;
   {const c2 = document.createElement('style'); c2.textContent = '#gst.regen .b i{animation:xregen 1.2s ease-in-out infinite}@keyframes xregen{50%{filter:brightness(1.35) saturate(1.25)}}#gst.regen .b{box-shadow:0 0 0 2px rgba(47,191,134,.45),0 0 10px rgba(47,191,134,.55)}#gst.regen>span:last-child::after{content:"↑";margin-left:2px;color:#2fbf86;font-weight:900}'; document.head.appendChild(c2);}   // 「正在恢复」：条发亮 + 小箭头（样式之后交给 UI 美化）
@@ -65,16 +67,16 @@ export function makeGame(ctx, api) {
       // 站着歇：停下满 2 秒后开始回，每秒 +0.6 回到 100；跑步扣、慢走微扣；在空中（跳跃）不算停下
       const still = v <= .5 && !P.air && !P.jT; stillT = still ? stillT + dt : 0;
       if (v > 4) S.st -= 2.6 * dt; else if (v > .5) S.st -= .06 * dt; else if (stillT >= STAND_WAIT && S.st < STAND_CAP) S.st = Math.min(STAND_CAP, S.st + STAND_RATE * dt);
-      stEl.classList.toggle('regen', stillT >= STAND_WAIT && S.st < 100);
+      stEl.classList.toggle('regen', stillT >= STAND_WAIT && S.st < stCap());
     } else {lastP = null; stillT = 0; if (mode !== 'fly') S.st += .05 * dt;
       // 敞篷车海边兜风（玩法设计 2026-11-30）：离海 150 米内、车速 30 km/h 以上，每秒 +0.4，回到 90 为止；离海判断每秒算一次（周围 8 个点有没有海）
       const fx = mode === 'drive' && ctx.carFx ? ctx.carFx() : null, DS = ctx.drive && ctx.drive.S; let breeze = false;
       if (fx && fx.breeze && DS && Math.abs(DS.v) > 8.3) {seaT -= dt; if (seaT <= 0) {seaT = 1; seaNear = false; for (let k = 0; k < 8 && !seaNear; k++) {const a = k / 8 * 6.283; if (ctx.ground(DS.x + Math.cos(a) * 150, DS.z + Math.sin(a) * 150) < .3) seaNear = true;}}
         if (seaNear && S.st < 90) {S.st = Math.min(90, S.st + .4 * dt); breeze = true;}}
       stEl.classList.toggle('regen', breeze);}
-    S.st = Math.max(0, Math.min(100, S.st));
-    if (infC) {S.st = 100; stEl.classList.remove('regen');}   // 无限体力：保持满格
-    stEl.querySelector('i').style.width = S.st + '%'; stEl.querySelector('.b').classList.toggle('low', S.st < 20);
+    const cap = stCap(); S.st = Math.max(0, Math.min(cap, S.st));
+    if (infC) {S.st = cap; stEl.classList.remove('regen');}   // 无限体力：保持满格
+    stEl.querySelector('i').style.width = (S.st / cap * 100) + '%'; stEl.title = cap > 100 ? '神清气爽：体力上限 +10' : ''; stEl.querySelector('.b').classList.toggle('low', S.st < 20);
     stEl.querySelector('span:last-child').textContent = Math.round(S.st);
     stSave += dt; if (stSave > 5) {stSave = 0; save();}
   }
@@ -197,7 +199,7 @@ export function makeGame(ctx, api) {
     const msg = shopEl.querySelector('.msg');
     if (!W.spend(it.p, shopName + ' · ' + it.n)) {msg.className = 'msg bad'; msg.textContent = `钱不够：要 ¥${it.p}，手里 ¥${W.money}`; return;}
     msg.className = 'msg ok';
-    if (it.st) {const first = !S.food[it.id]; S.food[it.id] = (S.food[it.id] || 0) + 1; S.st = Math.min(100, S.st + it.st); msg.textContent = `${it.n}，好吃！体力 +${it.st}` + (first ? ' · 记进美食图鉴' : ''); ctx.emit('eat', it.id);}
+    if (it.st) {const first = !S.food[it.id]; S.food[it.id] = (S.food[it.id] || 0) + 1; S.st = Math.min(stCap(), S.st + it.st); msg.textContent = `${it.n}，好吃！体力 +${it.st}` + (first ? ' · 记进美食图鉴' : ''); ctx.emit('eat', it.id);}
     else {S.bag[it.id] = (S.bag[it.id] || 0) + 1; msg.textContent = `${it.n} 放进背包了（共 ${S.bag[it.id]} 份）`; ctx.emit('buy', it.id);}
     shopEl.querySelector('.mn').textContent = '¥ ' + money(W.money); save();
   }
@@ -239,6 +241,9 @@ export function makeGame(ctx, api) {
     // 打工（玩法设计 12-03，jobs.js）：按日子轮到一个开放的岗位；atn = jobs.js 登记的落脚点名（店名 · 岗位名）
     {const JB = [['milktea', '鹭岛茶语', '奶茶店员'], ['cook', '月华沙茶面', '后厨']].concat(ctx.work && ctx.work.B && ctx.work.B.waiter ? [['waiter', '月华沙茶面', '服务员']] : []).concat(ctx.work && ctx.work.B && ctx.work.B.courier ? [['courier', '鹭岛快递驿站', '快递员']] : []).concat(ctx.work && ctx.work.B && ctx.work.B.tour ? [['tour', '三丘田码头', '鼓浪屿导游']] : []).concat([['stall', '阿海烧烤', '夜市烤串']]), o = JB[d % JB.length];
       pool.push({k: 'job', target: o[0], n: 1, r: 30, t: `今天去${o[1]}上一个班（${o[2]}）`, atn: o[1] + ' · ' + o[2], d: '到店里的员工位（地上黄色圆牌）按 F 打卡上班，上完一个班就算'});}
+    // 运动（玩法设计 12-04，sports.js 发 sport 事件）：上弦场 400 米 2 分钟内、点球大战进 3 个
+    pool.push({k: 'run2min', n: 1, r: 30, t: '去上弦场跑一圈，2 分钟以内', atn: '厦大上弦场 · 跑道起跑线', d: '站上起跑线按 F 选 400 米；Shift 冲刺扣体力，体力 8 以下跑不动，要省着用'});
+    pool.push({k: 'pk3', n: 1, r: 30, t: '在上弦场点球大战踢进 3 个', atn: '上弦场足球场 · 点球点', d: '站到点球点按 F：选格子，按住空格蓄力，在绿区松开'});
     pool.push({k: 'cruise_photo', n: 3, r: 30, t: '在邮轮上拍 3 张照片', atn: '东渡邮轮中心', d: '船头、观景台船名牌、船尾救生圈墙、两舷望远镜，走近按 F'});
     // 地铁 1 号线（地铁第二部分）：从 A 站坐到 B 站（至少隔一站），在 A 站上车、B 站下车就算
     {const MS = ['镇海路', '中山公园', '将军祠', '文灶', '湖滨东路', '莲坂', '莲花路口', '吕厝'], a = Math.floor(rnd(7) * MS.length), cand = MS.map((_, i) => i).filter(i => Math.abs(i - a) >= 2), b = cand[Math.floor(rnd(8) * cand.length)];
@@ -268,6 +273,7 @@ export function makeGame(ctx, api) {
   for (const ev of ['eat', 'buy']) ctx.on(ev, id => {for (const m of MALLSHOP) if (m.ev === ev && m.re.test(id)) progress(m.k);});
   ctx.on('gift', o => progress('gift', o && o.npc));
   ctx.on('job_shift', o => progress('job', o && o.id));
+  ctx.on('sport', o => {if (!o) return; if (o.id === 'run' && o.dist === 400 && o.time <= 120) progress('run2min'); if (o.id === 'pk' && o.goals >= 3) progress('pk3');});
   ctx.on('cruise', a => {if (a === 'board') progress('cruise'); else if (a === 'voyage') progress('cruise_trip'); else if (a === 'photo') progress('cruise_photo');}); ctx.on('home', id => {if (id === 'bobing') progress('bobing');});
   ctx.on('pcscore', o => {if (o && PC_GOAL[o.id] && o.sc >= PC_GOAL[o.id]) progress('pcscore');});
 
@@ -295,7 +301,7 @@ export function makeGame(ctx, api) {
     LIM.n[c.k] = (LIM.n[c.k] || 0) + 1; LIM.t[c.k] = clock(); limSave();
     if (o.mins) advance(o.mins);
     let gain = 0;
-    if (o.st) {const cap = o.cap || 100, b = S.st; S.st = o.st > 0 ? Math.max(b, Math.min(cap, b + o.st)) : Math.max(0, b + o.st); gain = S.st - b;}
+    if (o.st) {const cap = o.cap || stCap(), b = S.st; S.st = o.st > 0 ? Math.max(b, Math.min(cap, b + o.st)) : Math.max(0, b + o.st); gain = S.st - b;}
     let count = 0;
     if (o.id && (o.kind === 'food' || o.kind === 'bag') && !ITEM[o.id] && !ITEMX[o.id]) {ITEMX[o.id] = {n: o.n, d: o.d || '', st: o.st || 0}; store.set('itemx', ITEMX);}
     if (o.kind === 'food' && o.id) {count = S.food[o.id] = (S.food[o.id] || 0) + 1; ctx.emit('eat', o.id);}
@@ -318,7 +324,7 @@ export function makeGame(ctx, api) {
     const night = isNight(), m = ((clock() % 1440) + 1440) % 1440;
     const to = night ? (m >= 300 ? 1440 - m + 450 : 450 - m) : (m < 1110 ? 1110 - m : 180);   // 夜里 → 次日 07:30；白天 → 18:30（太晚就睡 3 小时）
     advance(to); LIM.sleep = clock(); limSave();
-    S.st = 100; save();
+    S.st = stCap(); save();
     // 画面昼夜跟着换；o.lateTod = true 时不马上换，交给场景在过场黑屏中间调用返回的 applyTod()
     const cur = ctx.getTod && ctx.getTod(), next = night ? 'day' : (m < 1110 ? 'dusk' : 'night');
     const applyTod = () => {if (ctx.setTod && cur !== 'sand') ctx.setTod(next);};
@@ -417,7 +423,7 @@ ${todo ? `<div class="card qc" data-go="task"><span class="qi">${IMG(TK_IC[todo.
     if (b.dataset.do === 'online') {ride.setOnline(!ride.G.online); render();}
     if (b.dataset.do === 'car') {api.setMode('drive'); render();}
     if (b.dataset.do === 'bike') {api.setMode('bike'); render();}
-    if (b.dataset.do === 'eat' && b.dataset.id) {const k = b.dataset.id, st = cakeSt(k); if (st && useItem(k)) {const b0 = S.st; S.st = Math.min(100, S.st + st); save(); toast('吃掉了' + itemName(k), `体力 +${Math.round(S.st - b0)}`); ctx.emit('eat', 'bobing_cake'); render();}}
+    if (b.dataset.do === 'eat' && b.dataset.id) {const k = b.dataset.id, st = cakeSt(k); if (st && useItem(k)) {const b0 = S.st; S.st = Math.min(stCap(), S.st + st); save(); toast('吃掉了' + itemName(k), `体力 +${Math.round(S.st - b0)}`); ctx.emit('eat', 'bobing_cake'); render();}}
   });
   function toggle(v) {
     phone.open = v === undefined ? !phone.open : v; phoneEl.style.display = phone.open ? 'flex' : 'none';
@@ -466,11 +472,11 @@ ${todo ? `<div class="card qc" data-go="task"><span class="qi">${IMG(TK_IC[todo.
     renderT -= dt; if (phone.open && renderT < 0) {renderT = 1; render();}
   });
   ctx.phoneUI = phone;
-  import('./homes.js?v=605').then(m => m.makeHomes(ctx)).catch(e => console.error('住处', e));   // 玩法设计 12-03：住处成长线（买房、设为家、回家、在家睡觉）
-  import('./stalls.js?v=605').then(m => m.makeStalls(ctx)).catch(e => console.error('小吃摊', e));   // 玩法设计 12-03：中山路沙茶面摊（主线「吃一碗沙茶面」的交互点）
-  import('./content.js?v=605').then(m => m.makeContent(ctx)).catch(e => console.error('外包文案', e));   // 外包文案：邮轮广播、美食小故事、人物台词、每日委托
-  import('./photo.js?v=605').then(m => m.makePhoto(ctx)).catch(e => console.error('拍照', e));   // 外包任务书 2：拍照模式（K 进入、1-4 滤镜、空格拍照、存 IndexedDB；手机「相册」读它）
-  import('./achv.js?v=605').then(m => m.makeAchv(ctx)).catch(e => console.error('成就', e));   // 外包任务书 5：成就系统（手机「成就」App 看进度）
+  import('./homes.js?v=606').then(m => m.makeHomes(ctx)).catch(e => console.error('住处', e));   // 玩法设计 12-03：住处成长线（买房、设为家、回家、在家睡觉）
+  import('./stalls.js?v=606').then(m => m.makeStalls(ctx)).catch(e => console.error('小吃摊', e));   // 玩法设计 12-03：中山路沙茶面摊（主线「吃一碗沙茶面」的交互点）
+  import('./content.js?v=606').then(m => m.makeContent(ctx)).catch(e => console.error('外包文案', e));   // 外包文案：邮轮广播、美食小故事、人物台词、每日委托
+  import('./photo.js?v=606').then(m => m.makePhoto(ctx)).catch(e => console.error('拍照', e));   // 外包任务书 2：拍照模式（K 进入、1-4 滤镜、空格拍照、存 IndexedDB；手机「相册」读它）
+  import('./achv.js?v=606').then(m => m.makeAchv(ctx)).catch(e => console.error('成就', e));   // 外包任务书 5：成就系统（手机「成就」App 看进度）
   // clock()：游戏时钟（分钟，从第 1 天 0 点算，1 秒 = 1 分钟）；advance(分钟)：往前拨并存档；hhmm(分钟) → 'HH:MM'（玩法设计 12-03，邮轮开船时刻 / Shift 快进用）
-  return {S, stampAt, phone, openShop, closeShop, findShop, progress, newTasks, FOOD, GIFT, SNACK, consume, rest, sleep, isNight, itemName, REST_CAP, STAND_CAP, clock, advance, hhmm, day, countItem, useItem, addItem, cakeSt};
+  return {S, fresh, stCap, stampAt, phone, openShop, closeShop, findShop, progress, newTasks, FOOD, GIFT, SNACK, consume, rest, sleep, isNight, itemName, REST_CAP, STAND_CAP, clock, advance, hhmm, day, countItem, useItem, addItem, cakeSt};
 }

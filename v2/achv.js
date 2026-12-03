@@ -47,6 +47,8 @@ const ACHV = [
   {id: 'job_tour', cat: '生活', n: '带团出发', d: '在鼓浪屿从三丘田码头带团，一路讲到钢琴码头', ic: '🚩', goal: 1, r: 0, on: 'job_tour_done', count: 'times'},
   {id: 'job_tour_full', cat: '生活', n: '鼓浪屿活地图', d: '带完一趟全岛经典线（12 个讲解点）', ic: '🗺️', goal: 1, r: 0, on: 'job_tour_done', count: 'times', arg: 'full'},
   {id: 'job_stall50', cat: '生活', n: '阿海的接班人', d: '在曾厝垵阿海烧烤出 50 单烤串', ic: '🍢', goal: 50, r: 0, on: 'job_unit', count: 'times', arg: 'stall'},
+  {id: 'sport_run10', cat: '生活', n: '上弦场常客', d: '在跑道上跑完 10 次计时跑', ic: '🏃', goal: 10, r: 0, on: 'sport_run', count: 'times'},
+  {id: 'sport_pk5', cat: '生活', n: '点球王', d: '点球大战 5 罚全中', ic: '⚽', goal: 1, r: 0, on: 'sport_pk5', count: 'times'},
   {id: 'job_courier100', cat: '生活', n: '快递 100 件', d: '在鹭岛快递驿站送出 100 件快递', ic: '📦', goal: 100, r: 0, on: 'job_unit', count: 'times', arg: 'courier'},
   {id: 'shelf_6', cat: '生活', n: '我的厦门小屋', d: '在家里的置物架上摆满一层（6 样）', ic: '🧸', goal: 1, r: 0, on: 'shelf_full', count: 'times'},   // 奖励总额已经到 3000 上限，这个只给成就不给钱（shelf.js）
   {id: 'favor_all', cat: '逛', n: '厦门有熟人', d: '林阿姨、小周、老许、阿琴，四个熟人的好感都满了', ic: '🤝', goal: 4, r: 20, on: 'favor_max', count: 'unique'},

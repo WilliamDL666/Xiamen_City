@@ -232,7 +232,7 @@ export function openBBQ(opts = {}) {
     S.ended = true; S.quit = !!quit; S.drag = null; S.tool = null;
     const base = quit ? 0 : BASE_, comm = S.skew * PER_SK, pay = base + comm;
     const rate = S.served ? S.satisfied / S.served : 0, stars = rate >= .85 ? 3 : rate >= .6 ? 2 : 1;
-    const res = {pay: pay, tips: S.tips, stars: stars, served: S.served, quit: !!quit};
+    const res = {pay: pay, tips: S.tips, stars: stars, served: S.served, skew: S.skew, quit: !!quit};   // skew：烤了几串（玩法设计 12-04：游戏里按串算提成）
     q('.stars').innerHTML = [0, 1, 2].map(i => '<i class="' + (i < stars ? 'on' : '') + '">' + (i < stars ? '★' : '☆') + '</i>').join('');
     q('.title').textContent = quit ? '提前下班' : '下班了';
     q('.sub').textContent = '烤了 ' + S.skew + ' 串 · 满意 ' + S.satisfied + ' 单 · 满意率 ' + Math.round(rate * 100) + '%';
