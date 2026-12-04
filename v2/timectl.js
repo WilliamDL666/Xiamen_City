@@ -16,8 +16,11 @@ export function makeTimeCtl(ctx) {
   const rateV = () => (RATES.find(r => r[0] === rate) || RATES[2])[3];
   ctx.timeScale = () => {const T = ctx.showtime; if (T && T.sky && T.sky.playing) return 1 / 60; return rateV();};   // 放表演的时候 1 秒 = 1 秒
   function setRate(k) {if (!RATES.some(r => r[0] === k)) return; rate = k; try {localStorage.setItem('xm.timeRate', k);} catch (e) {} badge(); const r = RATES.find(q => q[0] === k); toast(`时间 · ${r[2]}`, k === 'pause' ? '时钟停了，天色不变；手机「时间」里恢复' : '');}
-  function jumpTo(m) {const now = clock(), cur = mday(); let d = (m - cur + 1440) % 1440; if (d < 1) d = 1440;   // 只往后跳：到下一个这个钟点
-    if (G() && G().advance) G().advance(d); const C = ctx.calendar; toast(`跳到 ${hm(m)}`, `${C ? C.text() : ''}${d >= 720 ? ' · 过了 ' + Math.round(d / 60) + ' 小时' : ''}`); badge();}
+  // m：分钟数（420 = 07:00），也收 '07:00' / '7:30' 这种字符串；别的一律不跳（以前传空值会把时钟弄成 NaN）
+  function jumpTo(m) {if (typeof m === 'string') {const t = /^(\d{1,2}):(\d{2})$/.exec(m.trim()); m = t ? +t[1] * 60 + +t[2] : NaN;}
+    if (typeof m !== 'number' || !isFinite(m)) {console.warn('timeCtl.jumpTo 要分钟数或 HH:MM', m); return false;} m = ((Math.round(m) % 1440) + 1440) % 1440;
+    const now = clock(), cur = mday(); let d = (m - cur + 1440) % 1440; if (d < 1) d = 1440;   // 只往后跳：到下一个这个钟点
+    if (G() && G().advance) G().advance(d); void now; const C = ctx.calendar; toast(`跳到 ${hm(m)}`, `${C ? C.text() : ''}${d >= 720 ? ' · 过了 ' + Math.round(d / 60) + ' 小时' : ''}`); badge(); return true;}
 
   // ---- 屏幕右上：暂停 / 快慢的时候一个小标签（正常不显示）----
   const bd = document.createElement('div');

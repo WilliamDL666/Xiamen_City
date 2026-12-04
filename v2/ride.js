@@ -1,7 +1,7 @@
 // 网约车「鹭约车」：开车时上线接单 → 开去接乘客 → 按导航送到 → 结算（车费 + 小费，看乘车体验）
 // 另外管着：钱包（存在本机浏览器里）、游戏时间（现实 1 秒 = 游戏 1 分钟）
 // 路线在车道网上算（和车流用的同一张网：车道首尾 9 米内相接，不掉头），A* 按长度
-import {makeToy} from './toy.js?v=642';
+import {makeToy} from './toy.js?v=643';
 export function makeRide(ctx) {
   const {THREE, scene, ground} = ctx;
   const ST = ctx.street.ST, drive = ctx.drive;
@@ -13,7 +13,8 @@ export function makeRide(ctx) {
   const INFM_URL_OFF = /[?&]money=normal/.test(location.search);
   const infMoney = () => {if (INFM_URL_OFF) return false; try {return localStorage.getItem('xm.infMoney') !== 'false';} catch (e) {return true;}};
   addEventListener('xm-infmoney', () => renderHud());
-  const G = {money: store.get('money', 200), min: store.get('clock', 8 * 60), today: {trips: 0, earn: 0}, online: false};
+  const G = {money: store.get('money', 200), min: (v => typeof v === 'number' && isFinite(v) ? v : 8 * 60)(store.get('clock', 8 * 60)),   // 玩法设计 12-06：存档里的时钟坏成 null / NaN（以前跳时间传了空值）就从早上 8 点重来
+    today: {trips: 0, earn: 0}, online: false};
   const fmtT = m => {m = ((m % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(Math.floor(m % 60)).padStart(2, '0');};
   const rush = m => {const h = (m % 1440) / 60; return (h >= 7.5 && h < 9.5) || (h >= 17 && h < 19.5);};
 
@@ -396,7 +397,8 @@ export function makeRide(ctx) {
   let cardT = 0, lastHtml = '';
   function update(dt) {
     // 时间
-    G.min += dt * (ctx.timeScale ? ctx.timeScale() : 1); G.clockSave = (G.clockSave || 0) + dt; if (G.clockSave > 10) {G.clockSave = 0; store.set('clock', G.min);}
+    {const k = ctx.timeScale ? ctx.timeScale() : 1, m = G.min + dt * (isFinite(k) ? k : 1); if (isFinite(m)) {G.min = m; G.lastGood = m;} else G.min = isFinite(G.lastGood) ? G.lastGood : 8 * 60;}   // 时钟坏了就退回上一个好的值，不让 NaN 存进档
+    G.clockSave = (G.clockSave || 0) + dt; if (G.clockSave > 10) {G.clockSave = 0; store.set('clock', G.min);}
     hudT -= dt; if (hudT < 0) {hudT = .5; renderHud();}
     const mode = ctx.getMode ? ctx.getMode() : 'fly', S = drive.S, driving = mode === 'drive' && S.on;
     // 来单
