@@ -1,7 +1,7 @@
 // 车库：车型目录（出租车、轿车、SUV、厢式货车、跑车、警车、电动车）、买车 / 选车、叫车到路边、上下车动画
 // 模型：优先用 assets/vehicles/*.glb（Kenney Car Kit，CC0）；没有就用玩具风程序模型顶上
 // 价格、性能都是游戏内示意数值
-import {makeToy} from './toy.js?v=627';
+import {makeToy} from './toy.js?v=628';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -335,12 +335,13 @@ ${c.bike ? '<div class="stat"><span>速度</span>' + bar(8.6, 40) + '</div><div 
 <div class="ft"><span class="pr">${own ? '已拥有' : c.price < 0 ? '—' : '¥' + c.price}</span>${btn}</div></div>`;
     };
     el.innerHTML = `<div class="hd"><div><small>车库</small><h2>选一辆车</h2></div><span class="money">钱包 ¥${W.money}</span></div>
-<div class="grid">${CAT.map(card).join('')}</div><div class="msg">${msg}</div><div class="tip">选好以后：步行时车会停到你身边的路上，走过去按 F 上车；开车时按 F 下车。C 打开 / 关闭车库 · Esc 关闭</div>`;
+<div class="grid">${CAT.map(card).join('')}</div>${ctx.carmodUI ? ctx.carmodUI.html(G.cur) : ''}<div class="msg">${msg}</div><div class="tip">选好以后：步行时车会停到你身边的路上，走过去按 F 上车；开车时按 F 下车。C 打开 / 关闭车库 · Esc 关闭</div>`;
     for (const im of el.querySelectorAll('img[data-th]')) thumb(im.dataset.th).then(u => {im.src = u;}).catch(() => {});
   }
   box.addEventListener('click', async e => {
     if (e.target === box) {toggle(false); return;}
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.cm && ctx.carmodUI) {msg = await ctx.carmodUI.click(b.dataset.cm, G.cur) || ''; render(); return;}   // 玩法设计 12-05：改装件（mycar.js）
     if (b.dataset.buy) {const r = buy(b.dataset.buy), c = byId(b.dataset.buy); msg = r === 'ok' ? `买下了 ${c.n}！点「选用」开走` : r === 'money' ? `钱不够：${c.n} 要 ¥${c.price}，钱包 ¥${W.money}。开网约车、送外卖、做任务能挣钱` : ''; render();}
     if (b.dataset.use) {await use(b.dataset.use); msg = ''; toggle(false);}
   });

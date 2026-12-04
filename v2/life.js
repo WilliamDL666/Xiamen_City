@@ -5,7 +5,7 @@
 //   家具 → 「已买」（家居 App 里点「摆放」）；
 //   盆栽、猫爬架、猫窝（to: 'home'）→ 直接送到家：自动摆在当前家里第一块空格子上，没地方就进「已买」；
 //   零食、收藏、黑胶、日用、猫粮、逗猫棒（to: 'bag'）→ 快递 30～60 分钟（游戏时间）送到，进背包；
-//   改车、出海这两类下一批再接（返回提示文字，不扣钱）。
+//   改车配件 → 车库的「改装件」（mycar.js，按 C 在车库最下面装上）；出海下一批再接（返回提示文字，不扣钱）。
 // 摆：onPlace(item, spot) 在 3D 里真的摆出来（spot 是 lifeui 摆放模式给的格子 + 世界坐标 + 朝向）；挡人（地毯除外），格子重算后那几格变成「不能摆」。
 //   模型：Tripo 家具（furn_*.glb，生图建模导入到 assets/bld/）到了把文件名加进 GLB_READY；没到之前按 size 画简单占位（每类一个样子）。
 // 收：onStow(id) 收回「已买」。存档 xm.life：每件 {uid, id, placed, home, c, r, rot, w, d, x, z, y, yaw}；开局等格子准备好再摆回去。
@@ -13,7 +13,7 @@
 // 对外：ctx.life = {owned, onBuy, onPlace, onStow, biz, onBizBuy, onBizUpgrade, onBizHire, state, items}；变了发 ctx.emit('life')。
 export async function makeLife(ctx) {
   const {THREE, scene} = ctx, PI = Math.PI;
-  const DATA = await fetch('./data/content/shop_items.json?v=627').then(r => r.json()).catch(() => null);
+  const DATA = await fetch('./data/content/shop_items.json?v=628').then(r => r.json()).catch(() => null);
   if (!DATA) return null;
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
   const emit = () => {try {ctx.emit && ctx.emit('life');} catch (e) {}};
@@ -84,11 +84,7 @@ export async function makeLife(ctx) {
   // 格子重算以后，把摆着的（含地毯）那几格标成「不能摆」
   const hooked = new Set();
   function hookGrid(h) {const G = grid(h); if (!G || hooked.has(h)) return; hooked.add(h); const r0 = G.refresh;
-    G.refresh = () => {r0();
-      // 地面高度不对的格子（帝景苑室内泳池、按摩池：池底比地板低 1.3 米，homegrid 当成了能摆）也不让摆
-      for (let r = 0; r < G.h; r++) for (let c = 0; c < G.w; c++) {if (G.cells[r * G.w + c] !== 0) continue; const a = G.at(c, r);
-        let top = null; for (const f of ctx.surfaces || []) {let y = null; try {y = f(a.x, a.z, G.y + 1);} catch (e) {} if (y != null && isFinite(y) && y <= G.y + 1 && (top == null || y > top)) top = y;}
-        if (top != null && top < G.y - .3) G.cells[r * G.w + c] = 1;}   // 脚下最高的那层面比地板低：是池子
+    G.refresh = () => {r0();   // 帝景苑泳池地编已在 homegrid.js 排除（v=625），这里只标已摆的家具
       for (const u of S.own) if (u.placed && u.home === h) for (let j = 0; j < u.d; j++) for (let i = 0; i < u.w; i++) {const c = u.c + i, r = u.r + j; if (c >= 0 && r >= 0 && c < G.w && r < G.h) G.cells[r * G.w + c] = 1;}
       G.free = G.cells.filter(v => v === 0).length; return G;};}
   const refresh = h => {const G = grid(h); if (G) {hookGrid(h); G.refresh();}};
@@ -120,9 +116,10 @@ export async function makeLife(ctx) {
   // ---- 买 ----
   function onBuy(item) {
     const o = ALL[item.id] || item, qty = Math.max(1, item.qty | 0 || 1), cost = (o.p || 0) * qty;
-    if (o.kind === 'car') return '改车配件下一批再开（先没扣钱）';
     if (o.kind === 'sea') return '出海项目下一批再开（先没扣钱）';
     const W = ctx.wallet; if (!W || !W.spend(cost, `网购 · ${o.n}${qty > 1 ? ' × ' + qty : ''}`)) return `钱不够：${o.n} 要 ¥${cost}，手里只有 ¥${W ? W.money : 0}`;
+    if (o.kind === 'car') {const CM = ctx.carmodUI; if (!CM) {W.add(cost); return '车库还没准备好，钱退回了';} CM.addPart(o.id, qty); emit();
+      toast('改装件送到车库了', `${o.n}${qty > 1 ? ' × ' + qty : ''} · 按 C 打开车库，在最下面「改装件」装上`); return true;}
     if (isHomeThing(o)) {const where = [];
       for (let k = 0; k < qty; k++) {const u = {uid: S.uid++, id: o.id, placed: false}; S.own.push(u); if (o.to === 'home') {const at = autoPlace(u); if (at) where.push(at);}}
       save(); emit();

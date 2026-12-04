@@ -201,7 +201,7 @@ ${td ? `<div class="card qc"><span class="qi"><img src="../assets/ui/icons/metro
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-xmnav]'); if (!b) return;
   const c = ctxOf(), st = c && c.metro && c.metro.stations[+b.dataset.xmnav], P = c && c.__P; if (!st || !P) return;
-  import('./entrances.js?v=627').then(({ENTRANCES}) => {
+  import('./entrances.js?v=628').then(({ENTRANCES}) => {
     const pos = x => x.stand || x.door || [x.x, x.z];
     const es = (ENTRANCES || []).filter(x => x.scene === 'metro' && x.name && x.name.includes(st.name + '站'));
     let best = null, bd = 1e9; for (const x of es) {const [ex, ez] = pos(x), d = Math.hypot(ex - P.x, ez - P.z); if (d < bd) {bd = d; best = x;}}

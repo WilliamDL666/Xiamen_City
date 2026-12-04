@@ -55,6 +55,8 @@ const ACHV = [
   {id: 'ferris_night', cat: '出游', n: '灯海里转一圈', d: '晚上七点以后坐一圈摩天轮', ic: '🌃', goal: 1, r: 0, on: 'ferris_night', count: 'times'},
   {id: 'flight_tour', cat: '出游', n: '鹭岛上空', d: '坐一班观光航班，绕厦门岛飞一圈', ic: '✈️', goal: 1, r: 0, on: 'flight_tour', count: 'times'},
   {id: 'flight_night', cat: '出游', n: '夜航', d: '晚上七点以后坐一班观光航班', ic: '🌙', goal: 1, r: 0, on: 'flight_night', count: 'times'},
+  {id: 'carmod_first', cat: '交通', n: '改装入门', d: '给自己的车装上第一件改装件', ic: '🔧', goal: 1, r: 0, on: 'carmod', count: 'times'},
+  {id: 'carmod_full', cat: '交通', n: '全副武装', d: '一台车车漆、轮毂、车贴、尾翼四样都装上', ic: '🏎️', goal: 1, r: 0, on: 'carmod_full', count: 'times'},
   {id: 'sport_pk5', cat: '生活', n: '点球王', d: '点球大战 5 罚全中', ic: '⚽', goal: 1, r: 0, on: 'sport_pk5', count: 'times'},
   {id: 'job_courier100', cat: '生活', n: '快递 100 件', d: '在鹭岛快递驿站送出 100 件快递', ic: '📦', goal: 100, r: 0, on: 'job_unit', count: 'times', arg: 'courier'},
   {id: 'shelf_6', cat: '生活', n: '我的厦门小屋', d: '在家里的置物架上摆满一层（6 样）', ic: '🧸', goal: 1, r: 0, on: 'shelf_full', count: 'times'},   // 奖励总额已经到 3000 上限，这个只给成就不给钱（shelf.js）
