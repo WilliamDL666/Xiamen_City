@@ -5,7 +5,7 @@
 // 只做场地和不动的东西：客机归生图建模（plane.glb），起降、飞行流程归玩法设计。
 // 对外：ctx.places.airport = {terminal, checkin, security, gates, stands, runway, taxi, tower, entrance, bus}
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=619';
+import {makeFolk} from './toyfolk.js?v=620';
 
 const A0 = [3000, -6950], RD = [.766, -.643];   // 原点、跑道方向（往东北）
 
@@ -53,7 +53,7 @@ export async function makeAirport(ctx) {
   // ===== 3. 停机坪、机位 =====
   const AP = {r0: -170, r1: 170, n0: TX + TW / 2, n1: 300};
   rect(AP.r0, AP.r1, AP.n0, AP.n1, y0 + .035, '#9a9b97');
-  const STANDS = [-70, 0, 90].map((r, k) => ({r, n: 262, k}));
+  const STANDS = [-40, 40, 125].map((r, k) => ({r, n: 262, k}));   // 机位点 = 前登机门那一排的机身中线（客机机头朝跑道，前门在机身左侧，主起落架在机位点往航站楼 16.5 米）
   for (const st of STANDS) {rect(st.r - .2, st.r + .2, AP.n0, st.n + 18, y0 + .045, '#f0c419'); rect(st.r - 2, st.r + 2, st.n + 18, st.n + 18.4, y0 + .046, '#f0c419'); rect(st.r - 15, st.r + 15, AP.n0 + 6, AP.n0 + 6.3, y0 + .045, '#ffffff');}
   // ===== 4. 航站楼（一层通高，长 140、深 38、高 14），朝城里那面是正门 =====
   const TB = {r0: -70, r1: 70, n0: 302, n1: 340, H: 14};
@@ -62,7 +62,7 @@ export async function makeAirport(ctx) {
   // 屋顶（挑檐）+ 吊顶
   box(tbr, tbn, tbW + 8, tbL + 6, y0 + TB.H, .8, '#f2f4f6'); box(tbr, tbn, tbW - .4, tbL - .4, y0 + TB.H - .3, .25, '#dfe3e8');
   // 墙：两头实墙；空侧（朝停机坪，n0）、陆侧（朝城里，n1）玻璃幕墙，开门洞
-  const GATES = [{r: -70 + 18, k: 0, bridge: true}, {r: 0, k: 1, bridge: true}, {r: 54, k: 2, bridge: false}];
+  const GATES = [{r: -40 - 22, k: 0, bridge: true}, {r: 40 - 22, k: 1, bridge: true}, {r: 58, k: 2, bridge: false}];   // 廊桥走廊在机身左边、翼尖外 4 米
   const DOORS = [-35, 0, 35];
   const wallLine = (n, doors, glass) => {let cuts = [[TB.r0, TB.r1]]; for (const [c, w] of doors) cuts = cuts.flatMap(([a, b]) => c - w / 2 > a && c + w / 2 < b ? [[a, c - w / 2], [c + w / 2, b]] : [[a, b]]);
     for (const [a, b] of cuts) {box((a + b) / 2, n, .4, b - a, y0, glass ? 1 : TB.H, '#c9cdd2'); if (glass) {box((a + b) / 2, n, .15, b - a, y0 + 1, TB.H - 1, '#9ccbe3', 'glass'); for (let r = a; r <= b; r += 5) box(r, n, .3, .2, y0, TB.H, '#c9cdd2');} solid(a, b, n - .3, n + .3, y0 + TB.H);}
@@ -86,15 +86,18 @@ export async function makeAirport(ctx) {
   // 候机座椅（空侧）
   const SEATS = [];
   for (let k = 0; k < 6; k++) for (let j = 0; j < 3; j++) {const r = -60 + k * 22, n = 306 + j * 2.6; box(r, n, .6, 9, y0, .45, '#3a6fb0'); box(r, n + .3, .08, 9, y0 + .45, .45, '#3a6fb0'); for (let s = 0; s < 6; s++) SEATS.push({r: r - 3.75 + s * 1.5, n: n - .05});}
-  // 登机口牌、廊桥（门口斜着伸到机位前门，地板从 0 慢慢升到 4.2 米）
-  const BRIDGES = [];
+  // 登机口牌、廊桥：固定走廊从登机口顺着机身左侧（翼尖外）往前伸到前门那一排，地板从 0 升到 3 米；转 90° 接活动桥头，对准机身左前门（桥头离机身 0.35 米），不压机身、不碰机翼
+  const BRIDGES = [], HB = 3.0, FUSE = 1.95;
+  const tube = (a, b, H0, H1, steps, c = '#d9dde1') => {const len = Math.hypot(b[0] - a[0], b[1] - a[1]), dirx = rx * (b[0] - a[0]) / len + nx * (b[1] - a[1]) / len, dirz = rz * (b[0] - a[0]) / len + nz * (b[1] - a[1]) / len;
+    for (let k = 0; k < steps; k++) {const f = (k + .5) / steps, r = a[0] + (b[0] - a[0]) * f, n = a[1] + (b[1] - a[1]) * f, h = H0 + (H1 - H0) * f;
+      const g3 = new THREE.BoxGeometry(3.2, 3, len / steps + .05); g3.rotateY(Math.atan2(dirx, dirz)); const [x, z] = P(r, n); g3.translate(x, y0 + h + 1.5 + .2, z); add(g3, c);}};
   for (const g of GATES) {box(g.r, TB.n0 + 1.2, .2, 3.2, y0 + 3, 1, '#1d4f91');
-    if (g.bridge) {const st = STANDS[g.k], doorR = st.r - 6, doorN = st.n - 4, a = [g.r, TB.n0 - .2], b = [doorR + 3, doorN + 4], len = Math.hypot(b[0] - a[0], b[1] - a[1]), ang = Math.atan2(b[0] - a[0], b[1] - a[1]);
-      const H0 = 0, H1 = 4.2, steps = 10; for (let k = 0; k < steps; k++) {const f0 = k / steps, f1 = (k + 1) / steps, r = a[0] + (b[0] - a[0]) * (f0 + f1) / 2, n = a[1] + (b[1] - a[1]) * (f0 + f1) / 2, h = H0 + (H1 - H0) * (f0 + f1) / 2;
-        const dirx = rx * (b[0] - a[0]) / len + nx * (b[1] - a[1]) / len, dirz = rz * (b[0] - a[0]) / len + nz * (b[1] - a[1]) / len;
-        const g3 = new THREE.BoxGeometry(3.4, 3.2, len / steps + .05); g3.rotateY(Math.atan2(dirx, dirz)); const [x, z] = P(r, n); g3.translate(x, y0 + h + 1.6 + .2, z); add(g3, '#d9dde1');}
-      cyl(b[0], b[1], .5, .5, y0, H1, '#9aa1a6'); box(b[0], b[1], 1.6, 3.6, y0 + H1 - .4, .4, '#5f6870');
-      BRIDGES.push({a, b, H1}); SURF.push({kind: 'bridge', a, b, H0: H0 + .2, H1: H1 + .2});}
+    if (g.bridge) {const st = STANDS[g.k], a = [g.r, TB.n0 - .2], c = [g.r, st.n], d = [st.r - FUSE - .35, st.n];
+      tube(a, c, 0, HB, 12); tube(c, d, HB, HB, 6, '#cfd4d9');
+      cyl(c[0], c[1], 1.9, 1.9, y0 + HB + .1, 3.1, '#c9ced3'); cyl(c[0], c[1], .55, .55, y0, HB + .1, '#9aa1a6');                       // 转台（圆筒）+ 立柱
+      cyl(d[0] - 3, d[1], .3, .3, y0, HB, '#9aa1a6'); box(d[0] - 3, d[1], 1.4, 2.2, y0, .5, '#5f6870');                                     // 桥头下的升降腿 + 轮架
+      box(d[0] + .1, d[1], 3.4, .3, y0 + HB + .2, 2.6, '#3d4246');                                                                         // 桥头软帘（贴机身那一面）
+      BRIDGES.push({a, c, d, H: HB}); SURF.push({kind: 'bridge', a, b: c, H0: .2, H1: HB + .2}, {kind: 'bridge', a: c, b: d, H0: HB + .2, H1: HB + .2});}
     else {box(g.r + 6, TB.n0 - 6, 3, 8, y0, .2, '#cfc8b8'); box(g.r + 6, TB.n0 - 8.5, .1, 2, y0 + 2.4, .6, '#1d4f91'); cyl(g.r + 6, TB.n0 - 9.5, .06, .06, y0, 2.4, '#9aa1a6');}}
   // 塔台、风向标
   const TW_ = {r: 240, n: 330}; cyl(TW_.r, TW_.n, 3, 4, y0, 38, '#e8ecef'); cyl(TW_.r, TW_.n, 6.5, 5, y0 + 38, 6, '#5e88a8', 'glass'); cyl(TW_.r, TW_.n, 7, 7, y0 + 44, .8, '#e8ecef'); cyl(TW_.r, TW_.n, .3, .3, y0 + 44.8, 6, '#c94f3d'); solid(TW_.r - 4, TW_.r + 4, TW_.n - 4, TW_.n + 4, y0 + 40);
@@ -133,7 +136,7 @@ export async function makeAirport(ctx) {
   // ===== 7. 走、挡 =====
   const bridgeAt = (r, n) => {for (const s of SURF) {const {a, b} = s, dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz, f = ((r - a[0]) * dx + (n - a[1]) * dz) / l2; if (f < 0 || f > 1) continue;
       const px = a[0] + dx * f, pz = a[1] + dz * f; if (Math.hypot(r - px, n - pz) > 1.6) continue; return y0 + s.H0 + (s.H1 - s.H0) * f;} return null;};
-  ctx.surfaces.push((x, z) => {const [r, n] = L(x, z); if (r < IR[0] - 5 || r > IR[1] + 5 || n < IN[0] - 5 || n > IN[1] + 160) return null; const b = bridgeAt(r, n); if (b != null) return b;
+  ctx.surfaces.push((x, z) => {const [r, n] = L(x, z); if (!(r === r && n === n)) return null; if (r < IR[0] - 5 || r > IR[1] + 5 || n < IN[0] - 5 || n > IN[1] + 160) return null; const b = bridgeAt(r, n); if (b != null) return b;
     if ((r > IR[0] && r < IR[1] && n > IN[0] && n < IN[1]) || (Math.abs(r - ER) < 17 && n >= IN[1] - 2 && n < IN[1] + 140)) return y0; return null;});
   (ctx.blockers = ctx.blockers || []).push((x, z, y) => {const [r, n] = L(x, z); if (r < TB.r0 - 30 || r > TB.r1 + 200 || n < TB.n0 - 60 || n > TB.n1 + 20) return false; if (bridgeAt(r, n) != null && y > y0 + .5) return false;
     for (const b of BLK) if (y < b[4] - .7 && r > b[0] - .3 && r < b[1] + .3 && n > b[2] - .3 && n < b[3] + .3) return true; return false;});
@@ -154,7 +157,7 @@ export async function makeAirport(ctx) {
   const out = {
     n: '高崎机场', entrance: pt(0, TB.n1 + 9, y0, 0, -1), terminal: {center: pt(tbr, tbn), box: TB},
     checkin: CHECK.map(c => pt(c.r, c.n + 1.2, y0, 0, -1)), security: SEC.map(s => pt(s.r, s.n + 4, y0, 0, -1)),
-    gates: GATES.map(g => ({n: `${g.k + 1} 号登机口`, ...pt(g.r, TB.n0 + 3, y0, 0, -1), bridge: g.bridge, stand: g.k, door: g.bridge ? (b => ({x: P(b.b[0], b.b[1])[0], z: P(b.b[0], b.b[1])[1], y: y0 + b.H1 + .2}))(BRIDGES[g.bridge ? (g.k) : 0]) : null})),
+    gates: GATES.map(g => {const B = g.bridge ? BRIDGES[g.k] : null; return {n: `${g.k + 1} 号登机口`, ...pt(g.r, TB.n0 + 3, y0, 0, -1), bridge: g.bridge, stand: g.k, door: B ? {x: P(B.d[0], B.d[1])[0], z: P(B.d[0], B.d[1])[1], y: y0 + B.H + .2} : null};}),
     bus: pt(GATES[2].r + 6, TB.n0 - 8, y0, 0, -1),
     stands: STANDS.map(s => ({...pt(s.r, s.n, y0, 0, -1), nose: 'yaw 是机头朝向（朝跑道那边）'})),
     runway: {a: pt(RW.r0, 0, y0, 1, 0), b: pt(RW.r1, 0, y0, -1, 0), w: RW.w, len: RW.r1 - RW.r0, dir: [rx, rz], names: ['05', '23']},
@@ -162,6 +165,9 @@ export async function makeAirport(ctx) {
     tower: pt(TW_.r, TW_.n), frame: {O: A0, r: [rx, rz], n: [nx, nz]},
   };
   ctx.places = Object.assign(ctx.places || {}, {airport: out});
+  // 飞行镜头的地图边界扩到包住机场岛、引道、跑道两头和起飞爬升段（往东北爬到 450 米约 3.3 公里）
+  {const B = (ctx.camBounds || (ctx.W && ctx.W.bounds) || [-1e9, -1e9, 1e9, 1e9]).slice(), pts = [P(IR[0], IN[0]), P(IR[1], IN[0]), P(IR[0], IN[1] + 140), P(IR[1], IN[1] + 140), P(RW.r1 + 3400, 0), P(RW.r0 - 1500, 0)];
+    for (const [x, z] of pts) {B[0] = Math.min(B[0], x - 200); B[1] = Math.min(B[1], z - 200); B[2] = Math.max(B[2], x + 200); B[3] = Math.max(B[3], z + 200);} ctx.camBounds = B; out.camBounds = B;}
   if (ctx.spots && !ctx.spots.some(s => s.name === '高崎机场')) ctx.spots.push({name: '高崎机场', sub: '航站楼 · 观光航班', x: out.entrance.x, z: out.entrance.z + 0, yaw: out.entrance.yaw});
   console.log(`高崎机场：跑道 ${RW.r1 - RW.r0} 米、机位 ${STANDS.length}、值机柜台 ${CHECK.length}、安检 ${SEC.length}、登机口 ${GATES.length}（廊桥 ${BRIDGES.length}）`);
   return out;
