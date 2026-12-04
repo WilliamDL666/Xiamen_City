@@ -148,7 +148,7 @@ void main() {
   float tw = 0.78 + 0.22 * sin(uTime * 2.1 + aPhase * 6.2832);
   vColor = aColor * uLight * aAlpha * tw;
   float vary = 0.9 + 0.2 * fract(aPhase * 7.3);
-  gl_PointSize = clamp(4.4 * vary * uPixelRatio * (680.0 / max(1.0, -mv.z)), 1.8, 18.0);
+  gl_PointSize = clamp(2.0 * vary * uPixelRatio * (680.0 / max(1.0, -mv.z)), 1.4, 9.0);   // 玩法设计 12-05：光点缩小（原 4.4，1.8～18），观赏点上看是一颗颗小亮点
 }`;
 
 const DR_FS = `
@@ -158,7 +158,7 @@ void main() {
   float d2 = dot(c, c) * 4.0;
   float halo = exp(-d2 * 3.0);
   float core = exp(-d2 * 18.0);
-  gl_FragColor = vec4(vColor * (halo * 0.65 + core * 1.35), 1.0);
+  gl_FragColor = vec4(vColor * (halo * 0.3 + core * 1.6), 1.0);   // 光晕调弱（原 0.65 / 1.35），邻居不糊成一片
 }`;
 // 海面反光贴片：炸开时在海面上亮一下
 const GLOW_VS = `
@@ -911,9 +911,11 @@ export function makeSkyShow(opts) {
     const n = dr.n;
     const raw = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
-      raw[i * 3] = dr.origin.x + sample.pts[i * 2];
-      raw[i * 3 + 1] = dr.origin.y + sample.pts[i * 2 + 1];
-      raw[i * 3 + 2] = dr.origin.z + rand(-0.8, 0.8);
+      // 玩法设计 12-05：origin.face（图案正面朝向观众的方向角，0 = 朝 +Z）、origin.scale（放大倍数）；不给就照原来（XY 平面、朝 +Z）
+      const sc = dr.scale || 1, px = sample.pts[i * 2] * sc, dz = rand(-0.8, 0.8), cf = dr.face == null ? 1 : Math.cos(dr.face), sf = dr.face == null ? 0 : Math.sin(dr.face);
+      raw[i * 3] = dr.origin.x + px * cf + dz * sf;
+      raw[i * 3 + 1] = dr.origin.y + sample.pts[i * 2 + 1] * sc;
+      raw[i * 3 + 2] = dr.origin.z - px * sf + dz * cf;
     }
     const map = pairToGoal(dr.pos, raw, n);
     const goal = new Float32Array(n * 3);
@@ -991,6 +993,7 @@ export function makeSkyShow(opts) {
     drInit(n);
     const o = origin || {x: 0, y: 120, z: 0};
     dr.origin = {x: o.x || 0, y: o.y || 0, z: o.z || 0};
+    dr.face = o.face == null ? null : o.face; dr.scale = o.scale || 1;   // 玩法设计 12-05
     dr.launch = o.launch
       ? {x: o.launch.x || 0, y: o.launch.y || 0, z: o.launch.z || 0, spread: o.launch.spread || 520}
       : {x: dr.origin.x, y: 0, z: dr.origin.z + 260, spread: 520};

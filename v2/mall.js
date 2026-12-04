@@ -1,7 +1,7 @@
 // ---------- 商场里面（能走进去）：中间一个通到顶的椭圆中庭、顶上天窗；三层能走（另外两层从中庭往上看得见），四周和两座塔的核心筒外面一圈店铺门面；中庭边玻璃栏板；两部自动扶梯（1→2、2→3）----------
 // 平面全在商场自己的坐标里（和 mall.glb 一样：原点两塔中点、X 沿两塔连线），最后整体摆到世界里
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {SHOPS} from './mall_shops.js?v=634';
+import {SHOPS} from './mall_shops.js?v=635';
 export function makeMall(ctx){const {THREE,scene,W,ground,cv,ctex,img,rnd,pick}=ctx;const V3=THREE.Vector3,rnd0=ctx.rr;
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t,TWP=W.towers;
  const TH=TWP.th,cs=Math.cos(TH),sn=Math.sin(TH),g0=Math.max(ground(TWP.x,TWP.z),1),Y0=g0-.5;
