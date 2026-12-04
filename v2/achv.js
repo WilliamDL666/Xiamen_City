@@ -49,6 +49,8 @@ const ACHV = [
   {id: 'job_stall50', cat: '生活', n: '阿海的接班人', d: '在曾厝垵阿海烧烤出 50 单烤串', ic: '🍢', goal: 50, r: 0, on: 'job_unit', count: 'times', arg: 'stall'},
   {id: 'sport_run10', cat: '生活', n: '上弦场常客', d: '在跑道上跑完 10 次计时跑', ic: '🏃', goal: 10, r: 0, on: 'sport_run', count: 'times'},
   {id: 'sport_three', cat: '生活', n: '三分手', d: '在三分线投进 30 个球（60 秒投篮）', ic: '🏀', goal: 30, r: 0, on: 'sport_three', count: 'times'},
+  {id: 'sport_swim100', cat: '生活', n: '浪里白条', d: '100 米游泳游进 90 秒', ic: '🏊', goal: 1, r: 0, on: 'sport_swim100', count: 'times'},
+  {id: 'sport_dance90', cat: '生活', n: '广场舞 C 位', d: '一支广场舞准确率 90% 以上', ic: '💃', goal: 1, r: 0, on: 'sport_dance90', count: 'times'},
   {id: 'sport_pk5', cat: '生活', n: '点球王', d: '点球大战 5 罚全中', ic: '⚽', goal: 1, r: 0, on: 'sport_pk5', count: 'times'},
   {id: 'job_courier100', cat: '生活', n: '快递 100 件', d: '在鹭岛快递驿站送出 100 件快递', ic: '📦', goal: 100, r: 0, on: 'job_unit', count: 'times', arg: 'courier'},
   {id: 'shelf_6', cat: '生活', n: '我的厦门小屋', d: '在家里的置物架上摆满一层（6 样）', ic: '🧸', goal: 1, r: 0, on: 'shelf_full', count: 'times'},   // 奖励总额已经到 3000 上限，这个只给成就不给钱（shelf.js）

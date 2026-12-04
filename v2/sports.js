@@ -5,8 +5,10 @@
 // 道具：生图建模的 assets/bld/sport_soccer_ball.glb、sport_soccer_goal.glb（没加载好就先用简单几何体）。
 // 都在场景里玩（B 模式）：跑圈是真的在跑道上跑（Shift 冲刺每秒扣 2.6 体力，体力 8 以下跑不动，要分配）；点球站在点球点后面，选格子、按住空格蓄力、松开射门。
 // 奖励：个人最好（存 xm.sports）；每项第一次打破自己的纪录给 ¥20；玩完一次「神清气爽」：接下来 2 小时（游戏时间）体力上限 +10（game.js 的 fresh）。
-// 事件：sport {id: 'run' | 'pk', ...}（每日委托）、sport_run（跑完一次）、sport_pk5（点球 5 罚全中）、sports（成绩变了，「运动」App 刷新）。
-import {makeToy} from './toy.js?v=616';
+// 12-05 加了 60 秒投篮、游泳（体育中心游泳馆）、广场舞（体育中心广场 19–21 点），节奏条用外包 rhythm.js。
+// 事件：sport {id: 'run' | 'pk' | 'hoop' | 'swim' | 'dance', ...}（每日委托）、sport_run（跑完一次）、sport_pk5（点球 5 罚全中）、sports（成绩变了，「运动」App 刷新）。
+import {makeToy} from './toy.js?v=617';
+import {openRhythm} from './rhythm.js?v=617';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 export function makeSports(ctx) {
@@ -261,32 +263,150 @@ export function makeSports(ctx) {
       if (hud) hud.close(); UI().sportMode && UI().sportMode(false); setTimeout(() => scene.remove(root), keep ? 1500 : 0);}
   }
 
+  // =================== 游泳、广场舞（玩法设计 12-05；节奏条是外包的 rhythm.js，台词和对手 v2/data/content/sports.json）===================
+  // 两项都是第三人称：场景里摆一个你（ctx.wear 的那身；游泳换成泳衣），镜头站在它身后上方，屏幕下方是 rhythm.js 的节奏条。
+  // rhythm.js：Esc 第一下是提前结束（onEnd 里 quit = true，这里马上 close、不记成绩）；正常结束也在 onEnd 里 close，然后弹 sportResult。
+  let TX = null; fetch('./data/content/sports.json?v=617').then(r => r.json()).then(j => {TX = j; emit('sports');}).catch(() => {});
+  const line = (a, b) => {const L = TX && TX[a] && TX[a][b]; return L && L.length ? L[Math.floor(Math.random() * L.length)] : '';};
+  const freshL = () => {const L = TX && TX.fresh; return L && L.length ? L[Math.floor(Math.random() * L.length)] + ' · ' : '';};
+  const clockM = () => {const G = ctx.game; return G && G.clock ? ((G.clock() % 1440) + 1440) % 1440 : 720;};
+  const camHold = C => {const f = Pp => {Pp.x = C.x; Pp.z = C.z; Pp.y = C.y - 1.62; Pp.yaw = C.yaw; Pp.pitch = C.pitch;}; (ctx.onWalk = ctx.onWalk || []).push(f); return () => {ctx.onWalk = (ctx.onWalk || []).filter(g => g !== f);};};
+  const stopE = e => {e.stopImmediatePropagation(); e.preventDefault();};
+  const meAv = look => {const av = TOY.chibi(look); av.traverse(o => {if (o.isMesh) o.castShadow = true;}); return av;};
+  const curLook = () => ctx.wear && ctx.wear.look ? ctx.wear.look() : {};
+
+  // ---- 游泳：出发台旁按 F → 选 50 / 100 米 → 换泳衣下水，← → 交替、踩在拍点上越游越快 ----
+  // rhythm.js 游泳的距离 = length × 1.25 米，所以 50 米传 40、100 米传 80。它不往外报距离：这里照它的公式（完美 +0.16、不错 +0.05、失误 -0.3，每秒往 1 回落，0.7~2.4 米/秒）自己算一份摆小人，成绩用它报的用时
+  const SWIM_LOOK = {top: 'swim', topColor: '#2b3a55', bottom: 'swim', bottomColor: '#2b3a55', shoe: null, hat: 'swimcap', hatColor: '#f2f2ee', glasses: 'goggles', bag: null};
+  function startSwim(k) {
+    busy = 'swim'; const PL = ctx.sports.pool, ln = PL.lanes[k], P = ctx.__P;
+    const ax = ln.x1, az = ln.z1, L = Math.hypot(ln.x0 - ax, ln.z0 - az), fx = (ln.x0 - ax) / L, fz = (ln.z0 - az) / L, yaw = Math.atan2(fx, fz);
+    const C = {x: P.x, z: P.z, y: P.y + 1.62, yaw, pitch: -.25}; const unhold = camHold(C);
+    const root = new THREE.Group(); root.name = 'swim'; root.userData.noFarCull = true; scene.add(root);
+    let ended = false, phase = 'pick', g = null, target = 50, hud = null, av = null, body = null, sp = 1, dist = 0, t0 = 0, ph = 0, done = false;
+    UI().sportMode && UI().sportMode(true);
+    const b = n => S.best['swim' + n] != null ? '最好 ' + fmt(S.best['swim' + n]) : '还没游过';
+    pick.style.display = 'block'; pick.innerHTML = `<b>${PL.n} · 第 ${k + 1} 道</b><br><kbd>1</kbd> 50 米（${b(50)}）　<kbd>2</kbd> 100 米（${b(100)}，游到头折返）<br><small>换上泳衣下水 · ← → 轮流按，踩在拍点上越游越快 · Esc 不游了</small>`;
+    const key = e => {if (ended || phase !== 'pick') return;
+      if (e.code === 'Escape') {stopE(e); end(true); return;}
+      const m = /^(?:Digit|Numpad)([12])$/.exec(e.code); if (m) {stopE(e); go(m[1] === '1' ? 50 : 100);}};
+    addEventListener('keydown', key, true);
+    function place() {   // 小人趴在水面上（从出发台往前 2 米下水），镜头在身后 3.2 米、高 2.8 米往下看，别让出发台挡住
+      const p = dist <= 50 ? dist : 100 - dist, back = dist > 50, s = 2 + (L - 3.5) * Math.min(1, p / 50), x = ax + fx * s, z = az + fz * s, dx = back ? -fx : fx, dz = back ? -fz : fz;
+      body.position.set(x, PL.y - .1, z); body.rotation.y = Math.atan2(dx, dz);
+      C.x = x - dx * 3.2; C.z = z - dz * 3.2; C.y = PL.y + 2.8; C.yaw = Math.atan2(dx, dz); C.pitch = -.62;}
+    function go(m) {target = m; phase = 'swim'; pick.style.display = 'none';
+      const cl = curLook(); av = meAv(Object.assign({}, cl, /^(swim|trunks)$/.test(cl.bottom) ? {} : SWIM_LOOK));   // 已经穿着泳衣 / 泳裤就不换
+      av.rotation.x = PI / 2; body = new THREE.Group(); body.add(av); root.add(body); place();
+      toast('换上泳衣下水', line('swim', 'start') || '出发前吸口气');
+      hud = UI().sportHud ? UI().sportHud({icon: '🏊', title: `${PL.n} · ${target} 米`}) : null;
+      g = openRhythm({mode: 'swim', bpm: 90, length: target * .8,
+        onBeat(kind) {sp = Math.max(.7, Math.min(2.4, sp + (kind === 'perfect' ? .16 : kind === 'good' ? .05 : -.3)));},
+        onEnd(res) {const g0 = g; g = null; try {g0 && g0.close();} catch (e) {} if (res.quit) {end(true); return;} finish(res);}});}
+    function frame(dt) {if (ended || phase !== 'swim' || !body) return; dt = Math.min(dt || 0, .05);
+      if (root.parent !== scene) scene.add(root);
+      t0 += dt; const go_ = t0 > 4 * 60 / 90;   // rhythm.js 开场 4 拍准备
+      if (go_ && !done) {sp += (1 - sp) * (1 - Math.exp(-.8 * dt)); dist = Math.min(target, dist + sp * dt);}
+      place();
+      const A = av.userData.arms, Lg = av.userData.legs; ph += dt * (go_ ? 2.2 + sp * 2 : 0);
+      if (A) {A[0].rotation.x = -(ph % (2 * PI)); A[1].rotation.x = -((ph + PI) % (2 * PI));}
+      if (Lg) {const k2 = go_ ? Math.sin(t0 * 11) * .35 : 0; Lg[0].rotation.x = k2; Lg[1].rotation.x = -k2;}
+      if (hud) hud.set({time: go_ ? t0 - 4 * 60 / 90 : 0, extra: [['距离', `${Math.floor(dist)} / ${target} 米`]].concat(S.best['swim' + target] != null ? [['最好', fmt(S.best['swim' + target])]] : [])});}
+    (ctx.onFrame = ctx.onFrame || []).push(frame);
+    function finish(res) {done = true; dist = target; const time = +(+res.score).toFixed(1), id = 'swim' + target, r = record(id, time, (a, c) => a < c, `${target} 米游泳`);
+      emit('sport', {id: 'swim', dist: target, time, acc: res.accuracy}); if (target === 100 && time < 90) emit('sport_swim100', time);
+      end(false, true);
+      if (UI().sportResult) UI().sportResult({icon: '🏊', title: `${PL.n} · ${target} 米`, main: fmt(time), sub: r.newBest ? (r.old != null ? '破纪录了！' : '第一次的成绩记下了') : `最好 ${fmt(S.best[id])}`,
+        rows: [['准确率', Math.round(res.accuracy * 100) + '%'], ['最高连击', res.maxCombo + ''], ['完美 / 不错 / 失误', `${res.perfect} / ${res.good} / ${res.miss}`], ['个人最好', fmt(S.best[id])]],
+        record: r.newBest && r.old != null, prize: r.paid || 0, line: line('swim', 'finish') || '神清气爽：接下来 2 小时体力上限 +10', onClose: () => {}});
+      else toast(`${target} 米 · ${fmt(time)}`, '');}
+    function end(quit, keep) {if (ended) return; ended = true; busy = null;
+      ctx.onFrame = (ctx.onFrame || []).filter(f => f !== frame); removeEventListener('keydown', key, true); unhold(); pick.style.display = 'none';
+      try {g && g.close();} catch (e) {} g = null; if (hud) hud.close(); UI().sportMode && UI().sportMode(false);
+      setTimeout(() => scene.remove(root), keep ? 1200 : 0);
+      if (phase === 'swim') {const p = ctx.__P; p.x = ax - fx * 1.6; p.z = az - fz * 1.6; p.y = PL.deck; p.yaw = yaw + PI; p.pitch = 0;}}   // 上岸：回到出发台后面
+  }
+
+  // ---- 广场舞：19:00–21:00 体育中心广场，站到最后一排后面按 F，跟着箭头按方向键 ----
+  // 地编的阿姨 4 × 4，前排在 s = -2，最后一排 s = -6.8（s 沿 dance.yaw，领舞在 s = 2.5 面朝大家）；你站 s = -8.4 正中，镜头在你身后 4 米、高 3.4 米往下看（小人落在画面中间偏下，别被底下的节奏条挡住）
+  // 分数：rhythm.js 完美 1000、不错 600；sports.json 对手的 dance 是 6800~7300 这个量级，所以记成绩时除以 10
+  const DANCE_BPM = [104, 108, 112, 116, 100, 120, 110, 114];
+  function startDance() {
+    const D = ctx.sports.dance, m = clockM();
+    if (m < D.hours[0] || m >= D.hours[1]) {toast('阿姨们还没来', '广场舞 19:00 – 21:00'); return;}
+    busy = 'dance'; const sx = Math.sin(D.yaw), sz = Math.cos(D.yaw), at = (s, t) => [D.x + sx * s + sz * t, D.z + sz * s - sx * t];
+    const songs = (TX && TX.dance && TX.dance.songs) || ['厦门小夜曲'], si = Math.floor(Math.random() * songs.length), song = songs[si], bpm = DANCE_BPM[si % DANCE_BPM.length];
+    const root = new THREE.Group(); root.name = 'dance'; root.userData.noFarCull = true; scene.add(root);
+    const [px, pz] = at(-8.4, 0), av = meAv(curLook()); av.position.set(px, D.y, pz); av.rotation.y = D.yaw; root.add(av);
+    const [cx, cz] = at(-12.4, 0), C = {x: cx, z: cz, y: D.y + 3.4, yaw: D.yaw, pitch: -.45}; const unhold = camHold(C);
+    const bb = bub(); bb.position.y = 0; root.add(bb);
+    const AUNT = [[-6.8, -.8], [-6.8, .8], [-6.8, -2.4], [-6.8, 2.4], [-5.2, .8], [-5.2, -.8]];
+    let ended = false, g = null, t = 0, mv = null, bT = 1, bOn = 0;
+    const say = s => {const [a, c] = AUNT[Math.floor(Math.random() * AUNT.length)], [x, z] = at(a, c); bb.position.set(x, D.y + 1.95, z); bb.userData.draw(s); bOn = 3.5;};
+    UI().sportMode && UI().sportMode(true);
+    const key = e => {if (ended) return; const k = {ArrowLeft: 'L', ArrowRight: 'R', ArrowUp: 'U', ArrowDown: 'D'}[e.code]; if (k && !e.repeat) mv = {k, t: .35};};   // 只看不拦，按键交给 rhythm.js
+    addEventListener('keydown', key, true);
+    function frame(dt) {if (ended) return; dt = Math.min(dt || 0, .05); t += dt;
+      if (root.parent !== scene) scene.add(root);
+      const A = av.userData.arms, bounce = Math.abs(Math.sin(t * PI * bpm / 60)) * .05;
+      let ox = 0, lean = 0, up = 0, dn = 0; if (mv) {mv.t -= dt; const f = Math.max(0, mv.t / .35); if (mv.k === 'L') {ox = -.3 * f; lean = .18 * f;} else if (mv.k === 'R') {ox = .3 * f; lean = -.18 * f;} else if (mv.k === 'U') up = f; else dn = f; if (mv.t <= 0) mv = null;}
+      const [x, z] = at(-8.4, ox); av.position.set(x, D.y + bounce - dn * .12, z); av.rotation.z = lean;
+      if (A) {const sw = Math.sin(t * PI * bpm / 60) * .3; A[0].rotation.set(-dn * 1.2 + sw, 0, -up * 2.6); A[1].rotation.set(-dn * 1.2 - sw, 0, up * 2.6);}
+      if (bOn > 0) {bOn -= dt; if (bOn <= 0) bb.userData.draw('');} else {bT -= dt; if (bT <= 0) {bT = 6 + Math.random() * 4; say(line('dance', 'aunties') || '跟着我跳');}}}
+    (ctx.onFrame = ctx.onFrame || []).push(frame);
+    say((TX && TX.dance && TX.dance.aunties && TX.dance.aunties[0]) || '来啦，站我后头');
+    g = openRhythm({mode: 'dance', song, bpm, length: 60, onBeat() {},
+      onEnd(res) {const g0 = g; g = null; try {g0 && g0.close();} catch (e) {} if (res.quit) {end(); return;} finish(res);}});
+    function finish(res) {const sc = Math.round(res.score / 10), r = record('dance', sc, (a, c) => a > c, '广场舞');
+      emit('sport', {id: 'dance', score: sc, acc: res.accuracy}); if (res.accuracy >= .9) emit('sport_dance90', sc);
+      end(true);
+      if (UI().sportResult) UI().sportResult({icon: '💃', title: `${D.n} · 《${song}》`, main: `${sc} 分`, sub: r.newBest ? (r.old != null ? '破纪录了！' : '第一次的成绩记下了') : `最好 ${S.best.dance} 分`,
+        rows: [['准确率', Math.round(res.accuracy * 100) + '%'], ['最高连击', res.maxCombo + ''], ['完美 / 不错 / 失误', `${res.perfect} / ${res.good} / ${res.miss}`], ['个人最好', S.best.dance + ' 分']],
+        record: r.newBest && r.old != null, prize: r.paid || 0, line: freshL() + '神清气爽：接下来 2 小时体力上限 +10', onClose: () => {}});
+      else toast(`广场舞 · ${sc} 分`, '');}
+    function end(keep) {if (ended) return; ended = true; busy = null;
+      ctx.onFrame = (ctx.onFrame || []).filter(f => f !== frame); removeEventListener('keydown', key, true); unhold();
+      try {g && g.close();} catch (e) {} g = null; UI().sportMode && UI().sportMode(false);
+      setTimeout(() => scene.remove(root), keep ? 1200 : 0);
+      const p = ctx.__P; p.x = px; p.z = pz; p.y = D.y; p.yaw = D.yaw; p.pitch = 0;}   // 结束：站到你刚才跳舞的位置
+  }
+
   // ---- 走近起跑线 / 点球点按 F ----
-  let nearT = null, nearP = null, nearH = null;
+  let nearT = null, nearP = null, nearH = null, nearS = null, nearD = false;
   addEventListener('keydown', e => {if (e.code !== 'KeyF' || e.repeat || busy || !(ctx.getMode && ctx.getMode() === 'walk')) return; if (ctx.work && ctx.work.cur && ctx.work.cur()) return;
     if (nearT) {e.stopImmediatePropagation(); e.preventDefault(); show(); startRun(nearT.t, nearT.k);}
     else if (nearP) {e.stopImmediatePropagation(); e.preventDefault(); show(); startPK(nearP);}
-    else if (nearH) {e.stopImmediatePropagation(); e.preventDefault(); show(); startHoop(nearH.h, nearH.k);}}, true);
+    else if (nearH) {e.stopImmediatePropagation(); e.preventDefault(); show(); startHoop(nearH.h, nearH.k);}
+    else if (nearS != null) {e.stopImmediatePropagation(); e.preventDefault(); show(); startSwim(nearS);}
+    else if (nearD) {e.stopImmediatePropagation(); e.preventDefault(); show(); startDance();}}, true);
   let look = 0;
   (ctx.onFrame = ctx.onFrame || []).push(dt => {
     look -= dt || 0; if (look > 0) return; look = .2;
     if (!ctx.sports || !ctx.sports.stats) attach();   // 地编要是后来整个换掉 ctx.sports，把 stats 挂回去
-    const P = ctx.__P; nearT = nearP = nearH = null;
+    const P = ctx.__P; nearT = nearP = nearH = null; nearS = null; nearD = false;
     if (busy || !P || !(ctx.getMode && ctx.getMode() === 'walk') || (ctx.work && ctx.work.cur && ctx.work.cur())) {if (!busy) show(); return;}
     const D = SP(); if (!D) {show(); return;}
     for (const t of D.tracks || []) {const k = trackOf(t), [sx, sz] = k.at(0, .6); if (Math.abs(sx - P.x) > 250 || Math.abs(sz - P.z) > 250) continue;
       const [s, lat] = k.proj(P.x, P.z), ds = Math.min(s, k.P - s); if (ds < 3 && lat > -1.5 && lat < k.lanes * k.laneW + 1) {nearT = {t, k}; break;}}
     if (!nearT) for (const p of D.pitches || []) if (Math.hypot(P.x - p.spot.x, P.z - p.spot.z) < 3) {nearP = p; break;}
     if (!nearT && !nearP) for (const h of (ctx.sports && ctx.sports.hoops) || []) {for (const k of ['ft', 'tp']) if (h[k] && Math.hypot(P.x - h[k].x, P.z - h[k].z) < 1.4 && Math.abs(P.y - (h.y - 3.05)) < 2) {nearH = {h, k}; break;} if (nearH) break;}
+    const PL = ctx.sports && ctx.sports.pool, DA = ctx.sports && ctx.sports.dance;
+    if (!nearT && !nearP && !nearH && PL && PL.lanes && Math.abs(P.y - PL.deck) < 1.2) PL.lanes.some((l, i) => {if (Math.hypot(P.x - l.x1, P.z - l.z1) < 1.6) {nearS = i; return true;} return false;});
+    if (!nearT && !nearP && !nearH && nearS == null && DA && Math.hypot(P.x - DA.x, P.z - DA.z) < (DA.r || 9) + 4 && Math.abs(P.y - DA.y) < 2) {const m = clockM(); nearD = m >= DA.hours[0] && m < DA.hours[1];}
     if (nearT) show(`跑圈计时 · ${nearT.t.n}`, `站在起跑线上 · 400 米 / 800 米${S.best.run400 ? ' · 最好 ' + fmt(S.best.run400) : ''}`);
     else if (nearP) show(`点球大战 · ${nearP.n}`, `5 个点球${S.best.pk != null ? ' · 最好进 ' + S.best.pk + ' 个' : ''}`);
     else if (nearH) show(`60 秒投篮 · ${SHOT[nearH.k].n}`, `每个进球 ${SHOT[nearH.k].pts} 分${S.best.hoop60 != null ? ' · 最好 ' + S.best.hoop60 + ' 分' : ''}`);
+    else if (nearS != null) show(`游泳 · ${PL.n} · 第 ${nearS + 1} 道`, `50 米 / 100 米${S.best.swim50 != null ? ' · 50 米最好 ' + fmt(S.best.swim50) : ''}`);
+    else if (nearD) show(`跳广场舞 · ${DA.n}`, `阿姨们 19:00 – 21:00 在这儿跳${S.best.dance != null ? ' · 最好 ' + S.best.dance + ' 分' : ''}`);
     else show();
   });
   // 起跑线、点球点进落脚点（导览、每日委托的光柱按名字找）
   setTimeout(() => {const D = SP(); if (!D || !ctx.spots) return;
     for (const t of D.tracks || []) {const k = trackOf(t), [x, z] = k.at(0, .6), [x2, z2] = k.at(4, .6), n = t.n + ' · 跑道起跑线'; if (!ctx.spots.some(s => s.name === n)) ctx.spots.push({name: n, sub: '运动 · 站上起跑线按 F 跑圈计时', x: x - (x2 - x) * .5, z: z - (z2 - z) * .5, yaw: Math.atan2(x2 - x, z2 - z)});}
     for (const h of (ctx.sports && ctx.sports.hoops) || []) if (h.indoor && h.ft) {const n = h.n + ' · 罚球线'; if (!ctx.spots.some(s => s.name === n)) ctx.spots.push({name: n, sub: '运动 · 站到罚球线按 F 60 秒投篮', x: h.ft.x, z: h.ft.z, yaw: Math.atan2(h.x - h.ft.x, h.z - h.ft.z)});}
+    {const PL = ctx.sports && ctx.sports.pool, l = PL && PL.lanes && PL.lanes[4]; if (l) {const L = Math.hypot(l.x0 - l.x1, l.z0 - l.z1), fx = (l.x0 - l.x1) / L, fz = (l.z0 - l.z1) / L, n = PL.n + ' · 出发台';
+      if (!ctx.spots.some(s => s.name === n)) ctx.spots.push({name: n, sub: '运动 · 站到出发台旁按 F 游 50 / 100 米', x: l.x1 - fx * 1, z: l.z1 - fz * 1, y: PL.deck, yaw: Math.atan2(fx, fz)});}}
+    {const DA = ctx.sports && ctx.sports.dance; if (DA) {const n = DA.n + ' · 广场舞'; if (!ctx.spots.some(s => s.name === n)) ctx.spots.push({name: n, sub: '运动 · 19:00 – 21:00 站到最后一排后面按 F', x: DA.x - Math.sin(DA.yaw) * 9, z: DA.z - Math.cos(DA.yaw) * 9, yaw: DA.yaw});}}
     for (const p of D.pitches || []) {const n = p.n + ' · 点球点'; if (!ctx.spots.some(s => s.name === n)) ctx.spots.push({name: n, sub: '运动 · 站到点球点按 F 点球大战', x: p.spot.x - Math.sin(p.spot.yaw) * 1.5, z: p.spot.z - Math.cos(p.spot.yaw) * 1.5, yaw: p.spot.yaw});}}, 3000);
 
   // ---- 手机「运动」App：ctx.sports.stats()（UI设计 读）。排行榜对手先放几个虚构的厦大学生，外包 sports.json 到了换 ----
@@ -295,12 +415,16 @@ export function makeSports(ctx) {
     hoop60: [['体育教学部 郑同学', 46], ['数学系 许同学', 34], ['法学院 苏同学', 26], ['新闻传播学院 吴同学', 18]],
     pk: [['数学系 许同学', 5], ['软件学院 蔡同学', 4], ['法学院 苏同学', 3], ['艺术学院 何同学', 2]]};
   function stats() {
-    const row = (id, n, icon, place, lowBetter, fm, tip) => {const me = S.best[id], board = RIVAL[id].map(([nm, v]) => ({n: nm, v: fm(v), raw: v}));
+    const RV = TX && TX.rivals, key2 = {pk: 'penalty'}, riv = id => RV && RV.some(r => r.best && r.best[key2[id] || id] != null) ? RV.filter(r => r.best && r.best[key2[id] || id] != null).map(r => [r.name, r.best[key2[id] || id]]) : RIVAL[id] || [];
+    const row = (id, n, icon, place, lowBetter, fm, tip) => {const me = S.best[id], board = riv(id).map(([nm, v]) => ({n: nm, v: fm(v), raw: v}));
       if (me != null) board.push({n: '我', v: fm(me), raw: me, me: true}); board.sort((a, b) => lowBetter ? a.raw - b.raw : b.raw - a.raw);
       return {id, n, icon, place, best: me != null ? fm(me) : '还没成绩', times: S.cnt[id] || 0, rank: me != null ? board.findIndex(b => b.me) + 1 : null, board: board.map(({n, v, me}) => ({n, v, me: !!me})), tip};};
     return [row('run400', '400 米', '🏃', '厦大上弦场', true, fmt, 'Shift 冲刺扣体力，前半圈别全冲'), row('run800', '800 米', '🏃', '厦大上弦场', true, fmt, '两圈要省着体力，第二圈后程再冲'),
       row('hoop60', '60 秒投篮', '🏀', '体育中心体育馆 · 室外篮球场', false, v => v + ' 分', '罚球线稳，三分线一球 3 分'),
-      row('pk', '点球大战', '⚽', '上弦场足球场', false, v => v + ' 个', '上排两个角最难扑，力度在绿区松开')];
+      row('pk', '点球大战', '⚽', '上弦场足球场', false, v => v + ' 个', '上排两个角最难扑，力度在绿区松开'),
+      row('swim50', '50 米游泳', '🏊', '体育中心游泳馆', true, fmt, '← → 轮流按，踩准拍点越游越快，失误一下掉速很多'),
+      row('swim100', '100 米游泳', '🏊', '体育中心游泳馆', true, fmt, '游到头折返；连击断了别慌，下一拍接上'),
+      row('dance', '广场舞', '💃', '体育中心广场 19:00 – 21:00', false, v => v + ' 分', '跟着箭头按方向键，完美 100 分、不错 60 分')];
   }
   function attach() {ctx.sports = ctx.sports || {}; ctx.sports.stats = stats;}
   attach();
