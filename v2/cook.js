@@ -112,6 +112,7 @@ export function openCook(opts = {}) {
     const cw = Math.min(W - 32, 1500), x0 = (W - cw) / 2, X = f => x0 + cw * f, Y = f => D.y + bh * f;
     L.cw = cw; L.x0 = x0;
     const potW = Math.min(cw * .27, bh * .74), potH = potW * 227 / 256, pcx = X(.37), pBot = Y(.80);   // UI设计 12-04：整体往上挪，下排名字不贴屏幕底边
+    L.burn = {x: pcx, y: pBot - potH * .27};   // 12-04 用户：锅要正坐在灶眼上。汤锅插画的锅底中心在 (50%, 73%)，灶台图的火圈中心在 (50%, 32.5%)，两点对齐
     L.pot = {cx: pcx, w: potW, h: potH, top: pBot - potH, bot: pBot, soupY: pBot - potH + potH * .27, soupRx: potW * .36, soupRy: potH * .14};
     POT = {x: pcx - potW / 2, y: pBot - potH * .6, w: potW, h: potH * .6};   // 旧画法兜底用
     L.sr = potW * .115;                                                         // 漏勺头半径（也是点击范围）
@@ -583,9 +584,15 @@ export function openCook(opts = {}) {
       ctx.drawImage(im, (im.width - sw) / 2, Math.max(0, (im.height - sh) * .35), sw, sh, D.x, D.y, D.w, D.h);
       const gr = ctx.createLinearGradient(0, D.y, 0, D.y + 18); gr.addColorStop(0, 'rgba(0,0,0,.25)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = gr; ctx.fillRect(0, D.y, W, 18);}
     // 燃气灶 + 汤锅（锅一直冒泡、冒热气）
-    pic(ctx, ART.stove, P.cx, P.bot + P.h * .06, P.w * 1.05, P.h * .7);
+    {const B = L.burn, sw = P.w * .84, sh = sw * 215 / 256; ctx.drawImage(ART.stove, B.x - sw / 2, B.y - sh * .325, sw, sh);}   // 灶台图的火圈中心正对锅底中心
     const fl = .75 + Math.sin(S.potT * 23) * .12 + Math.sin(S.potT * 37) * .08;   // 锅底火苗一闪一闪
-    ctx.save(); ctx.globalAlpha = .35 * fl; ctx.fillStyle = '#6fb6ff'; ctx.beginPath(); ctx.ellipse(P.cx, P.bot - P.h * .02, P.w * .38, P.h * .07, 0, 0, TAU); ctx.fill(); ctx.restore();
+    ctx.save(); ctx.globalAlpha = .35 * fl; ctx.fillStyle = '#6fb6ff'; ctx.beginPath(); ctx.ellipse(L.burn.x, L.burn.y, P.w * .4, P.h * .16, 0, 0, TAU); ctx.fill(); ctx.restore();
+    for (let i = 0; i < 9; i++) {   // 火苗一圈画在锅后面、比锅底宽一点：锅挡住中间，两边和锅底前沿露出火苗尖
+      const a = Math.PI * (-.1 + 1.2 * i / 8), c = Math.cos(a), x = L.burn.x + c * P.w * .345, y = L.burn.y + Math.sin(a) * P.h * .27;
+      const hh = P.h * (.06 + .05 * Math.abs(c)) * (.75 + .35 * Math.sin(S.potT * 17 + i * 2.1)), bw = P.w * .022;
+      const g = ctx.createLinearGradient(0, y, 0, y - hh); g.addColorStop(0, 'rgba(90,150,255,.95)'); g.addColorStop(.6, 'rgba(140,200,255,.75)'); g.addColorStop(1, 'rgba(200,230,255,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - bw, y); ctx.quadraticCurveTo(x - bw * .3, y - hh * .6, x + c * bw, y - hh); ctx.quadraticCurveTo(x + bw * .3, y - hh * .6, x + bw, y); ctx.fill();
+    }
     ctx.drawImage(ART.pot, P.cx - P.w / 2, P.top, P.w, P.h);
     const sk = S.soupLow ? .42 : 1, sy = P.soupY + P.soupRy * (1 - sk);   // 小意外：汤快干了 → 汤面下降、变小
     ctx.save(); ctx.beginPath(); ctx.ellipse(P.cx, sy, P.soupRx * (.55 + .45 * sk), P.soupRy * sk, 0, 0, TAU); ctx.clip();
