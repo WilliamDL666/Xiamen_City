@@ -7,7 +7,7 @@
 // 买下的可以「设为家」：开局在家门口出生；按 H 打开「房产」菜单，能回家、买房、去参观；在家里的床上睡觉不收钱
 // 对外接口（给 UI设计 的「房产」App）：ctx.homes = {HOMES, state(), buy(id), setHome(id), goHome(), visit(id), sleepGate(), open(), close()}；状态变了发 ctx.emit('homes', state)
 // 存档 xm.homes = {owned: [id], cur: id | null}
-import {ENTRANCES} from './entrances.js?v=638';
+import {ENTRANCES} from './entrances.js?v=639';
 
 export function makeHomes(ctx) {
   const {THREE, scene} = ctx;
@@ -133,13 +133,14 @@ export function makeHomes(ctx) {
   // ---- 开局在家门口：有家的话，加载完（新手教学没在跑）传送过去一次 ----
   if (S.cur && !/[?&]nohome\b/.test(location.search)) {let n = 0; const t = setInterval(() => {n++;
     const tut = document.querySelector('.xtut, #xtut'), ready = ctx.__P && ctx.getMode && ctx.getMode() === 'walk' && !document.getElementById('load');
+    if (ctx._skipAutoHome) {clearInterval(t); return;}   // 玩法设计 12-06：开局还没回家之前玩家已经用「去玩」传送走了，就别再把人拉回家（用户：第一次去玩总回帝景苑）
     if (ready && !tut) {clearInterval(t); goHome();} else if (n > 60) clearInterval(t);}, 1000);}
 
   // 置物架（shelf.js）用：玩家现在是不是在自己买下的家里（帝景苑 / 康莱德套房按室内判断，民宿按门口 10 米）
   const inHome = () => {const w = where(); if (w && S.owned.includes(w)) return w; const P = ctx.__P, d = HOMES[0].door; if (P && S.owned.includes('bnb') && Math.hypot(P.x - d.x, P.z - d.z) < 10 && Math.abs(P.y - ctx.ground(d.x, d.z)) < 2) return 'bnb'; return null;};
   // 玩法设计 12-03：家里的置物架、送手信给熟人（《玩法设计-背包物品用途方案》）
-  import('./shelf.js?v=638').then(m => m.makeShelf(ctx)).catch(e => console.error('置物架', e));
-  import('./jobs.js?v=638').then(m => m.makeJobs(ctx)).catch(e => console.error('打工', e));   // 玩法设计 12-03：打工（摇奶茶、后厨、服务员、送快递）
-  import('./gifts.js?v=638').then(m => m.makeGifts(ctx)).catch(e => console.error('送手信', e));
+  import('./shelf.js?v=639').then(m => m.makeShelf(ctx)).catch(e => console.error('置物架', e));
+  import('./jobs.js?v=639').then(m => m.makeJobs(ctx)).catch(e => console.error('打工', e));   // 玩法设计 12-03：打工（摇奶茶、后厨、服务员、送快递）
+  import('./gifts.js?v=639').then(m => m.makeGifts(ctx)).catch(e => console.error('送手信', e));
   return ctx.homes = {HOMES, state, buy, setHome, goHome, visit, sleepGate, open: homeMenu, close: closeMenu, byId, where, inHome};
 }
