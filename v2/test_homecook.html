@@ -33,7 +33,7 @@
 </div>
 <script type="module">
   // 测试页：只负责调 openHomeCook，回调打到控制台和页面上；debug:true 给自动化验收留窗口对象（关闭时自己删掉）
-  import {openHomeCook} from './homecook.js';
+  import {openHomeCook} from './homecook.js?v=613';
   const out = document.getElementById('out'), btns = document.getElementById('btns'), solo = document.getElementById('solo');
   const DISHES = [['squid', '酱油水小管'], ['fish', '清蒸鱼'], ['shrimp', '白灼虾'], ['clam', '炒花蛤'], ['egg', '番茄炒蛋'], ['greens', '炒地瓜叶'], ['soup', '紫菜蛋花汤'], ['noodle', '自家沙茶面']];
   window.__homeCookLog = [];
