@@ -4,7 +4,7 @@
 // 只做场地和不动的东西：摩天轮的转盘、吊舱归生图建模（assets/bld/ferris.glb，第 2 批）；没到之前画一圈细线占位（到了自动不画）。
 // 对外：ctx.places.seaworld = {center, entrance, ferris: {hub, axis, R, n, platform, ticket, queue, exit}, fountain, marina: {pier, berths}, shops, benches, spots}
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=624';
+import {makeFolk} from './toyfolk.js?v=625';
 
 const O = [-1990, -5240], SD = [.16, -.987];
 const FERRIS = {s: -42, t: -2, H: 45, R: 40, n: 36};
@@ -144,6 +144,54 @@ export async function makeSeaWorld(ctx) {
   for (let s = S0 + 6; s < S1 - 4; s += 14) {const c = cAt(s); for (let t = c.tc + 15; t < c.te - 26; t += 14) {
     if (Math.abs(s - F.s) < 26 && t < F.t + 27) continue; if (Math.hypot(s - FC.s, t - FC.t) < 22) continue; if (Math.abs(s - MS) < 10) continue; if (Math.abs(s - 62) < 18 && t < cAt(s).tc + 22) continue;
     cyl(s, t, 1.3, 1.3, y0, .45, '#cfc6b4'); cyl(s, t, 1.15, 1.15, y0 + .4, .06, '#6b5a40'); cyl(s, t, .16, .22, y0 + .45, 3.4, '#8a6a4a'); {const g = new THREE.SphereGeometry(1.9, 10, 7); g.scale(1, .8, 1); const [x, z] = P(s, t); g.translate(x, y0 + 4.6, z); add(g, '#4f9a45');} solid(s - 1.3, s + 1.3, t - 1.3, t + 1.3, y0 + .45);}}
+  // ===== 5b. 广场人气（总策划 12-05：照真实的海上世界、摩天轮广场）：小吃推车、饮料亭、遮阳伞桌椅、花坛和棕榈、街头艺人点、拍照打卡框、地灯、灯串 =====
+  // 不挡：摩天轮排队口和站台（s −60～−20、t −8～22）、看烟花的台阶（s 48～76）、码头路（s 94～106）
+  const VEND = [], UMB = [], BUSK = [], PHOTO = [];
+  const okHere = (s_, t_) => !(s_ > -62 && s_ < -18 && t_ < 24) && !(s_ > 46 && s_ < 78 && t_ < cAt(s_).tc + 20) && !(s_ > 93 && s_ < 107);
+  // 小吃推车：车身 + 两个轮子 + 条纹篷 + 品类牌（朝海那边的栈道）
+  for (const [s_, dt, nm, c] of [[-10, 11.5, '烤肠', '#d9534f'], [8, 11.5, '冰淇淋', '#f08cb3'], [40, 11.5, '鱼丸串', '#e8a33d'], [84, 11.5, '椰子水', '#4caf6d']]) {const t_ = cAt(s_).tc + dt; if (!okHere(s_, t_)) continue;
+    box(s_, t_, 1.2, 2.2, y0 + .35, .9, c); box(s_, t_, 1.25, 2.25, y0 + 1.25, .06, '#f4f1ea'); for (const e of [-.7, .7]) {const g = new THREE.CylinderGeometry(.3, .3, .12, 14); g.rotateX(PI / 2); g.rotateY(RY + PI / 2); const [x, z] = P(s_ + e, t_ + .6); g.translate(x, y0 + .3, z); add(g, '#3d4246');}
+    for (const e of [-1, 1]) for (const f of [-1, 1]) box(s_ + e * 1, t_ + f * .5, .05, .05, y0 + 1.3, 1.1, '#c9ced3');
+    for (let k = 0; k < 5; k++) box(s_ - .9 + k * .45, t_, 1.5, .45, y0 + 2.4, .08, k % 2 ? '#ffffff' : c);
+    SIGNS.push({s: s_, t: t_ - .63, y: y0 + .55, w: 1.8, txt: nm, bg: c}); solid(s_ - 1.2, s_ + 1.2, t_ - .7, t_ + .7, y0 + 1.3);
+    const [x, z] = P(s_, t_ - 1.6); VEND.push({n: nm + '推车', kind: 'cart', x, z, y: y0, yaw: Math.atan2(tx, tz), seller: P(s_, t_ + 1.1)});}
+  // 饮料亭：小方亭 + 招牌
+  for (const [s_, t_, nm, c] of [[-14, 21, '饮料', '#2f8fb8'], [16, 30, '奶茶', '#b5651d']]) {if (!okHere(s_, t_)) continue;
+    box(s_, t_, 2.6, 3, y0, 2.6, '#f6f2ea'); box(s_, t_, 3.2, 3.6, y0 + 2.6, .3, c); box(s_, t_ - 1.32, .08, 2.2, y0 + 1, 1.1, '#9ccbe3', 'glass'); box(s_, t_ - 1.6, .5, 2.6, y0 + .95, .08, '#e8e2d6');
+    SIGNS.push({s: s_, t: t_ - 1.82, y: y0 + 2.62, w: 3, txt: nm, bg: c}); solid(s_ - 1.6, s_ + 1.6, t_ - 1.4, t_ + 1.4, y0 + 2.9);
+    const [x, z] = P(s_, t_ - 2.6); VEND.push({n: nm + '亭', kind: 'kiosk', x, z, y: y0, yaw: Math.atan2(tx, tz), seller: P(s_, t_)});}
+  // 遮阳伞桌椅：商场门前一排 + 码头边两套
+  const UC = ['#d9534f', '#2f8fb8', '#f0b429', '#4caf6d'];
+  for (const [s_, t_] of [[10, 27], [22, 27], [34, 27], [46, 26], [86, cAt(86).tc + 19], [114, cAt(114).tc + 19], [-96, cAt(-96).tc + 20], [-82, cAt(-82).tc + 20]]) {if (!okHere(s_, t_)) continue;
+    cyl(s_, t_, .55, .55, y0 + .72, .05, '#f4f1ea'); cyl(s_, t_, .05, .08, y0, .72, '#8f969c'); cyl(s_, t_, .04, .04, y0, 2.5, '#c9ced3');
+    {const g = new THREE.ConeGeometry(1.7, .55, 8, 1, true); const [x, z] = P(s_, t_); g.translate(x, y0 + 2.45, z); add(g, UC[UMB.length % 4]);}
+    const seats = []; for (let k = 0; k < 4; k++) {const a = k / 4 * PI * 2 + .4, ss = s_ + Math.cos(a) * 1.05, tt = t_ + Math.sin(a) * 1.05; box(ss, tt, .42, .42, y0 + .42, .05, '#e8e2d6'); box(ss + Math.cos(a) * .2, tt + Math.sin(a) * .2, .42, .06, y0 + .45, .45, '#e8e2d6', 'fix', a); seats.push({s: ss, t: tt, a});}
+    solid(s_ - .6, s_ + .6, t_ - .6, t_ + .6, y0 + .75); UMB.push({s: s_, t: t_, seats});}
+  // 花坛（广场一圈，跟长椅错开）+ 棕榈（栈道内侧）
+  const FLW = ['#e4572e', '#f3a712', '#e86fa6', '#ffffff', '#a65fd1'];
+  for (let k = 0; k < 6; k++) {const a = k / 6 * PI * 2 + .3 + PI / 6, s_ = FC.s + Math.cos(a) * 17.5, t_ = FC.t + Math.sin(a) * 17.5; if (!okHere(s_, t_)) continue;
+    cyl(s_, t_, 1.7, 1.8, y0, .45, '#cfc6b4'); cyl(s_, t_, 1.55, 1.55, y0 + .4, .08, '#5a4632');
+    for (let j = 0; j < 22; j++) {const b = j * 2.4, rr = .3 + (j % 4) * .32, g = new THREE.SphereGeometry(.16, 6, 4); const [x, z] = P(s_ + Math.cos(b) * rr, t_ + Math.sin(b) * rr); g.translate(x, y0 + .62, z); add(g, j % 3 ? FLW[(j + k) % 5] : '#3f8a3a');}
+    solid(s_ - 1.7, s_ + 1.7, t_ - 1.7, t_ + 1.7, y0 + .45);}
+  const palm = (s_, t_) => {cyl(s_, t_, 1, 1, y0, .3, '#cfc6b4'); {const g = new THREE.CylinderGeometry(.16, .26, 6.5, 8); g.translate(0, 3.25, 0); g.rotateZ(.06); const [x, z] = P(s_, t_); g.translate(x, y0, z); add(g, '#9a7650');}
+    for (let k = 0; k < 7; k++) {const a = k / 7 * PI * 2, g = new THREE.BoxGeometry(.5, .06, 3.2); g.translate(0, 0, 1.6); g.rotateX(.45); g.rotateY(a); const [x, z] = P(s_, t_); g.translate(x + .39, y0 + 6.4, z); add(g, k % 2 ? '#3f8a3a' : '#4f9a45');}
+    solid(s_ - .5, s_ + .5, t_ - .5, t_ + .5, y0 + 3);};
+  for (const s_ of [-114, -98, -66, 2, 18, 34, 84, 116]) {const t_ = cAt(s_).tc + 12.8; if (okHere(s_, t_)) palm(s_, t_);}
+  // 街头艺人站点：地上画一个圈 + 小牌（以后放表演）
+  for (const [s_, t_, fs, ft] of [[FC.s - 20, FC.t, 1, 0], [-6, cAt(-6).tc + 14, 0, -1]]) {if (!okHere(s_, t_)) continue;
+    for (let k = 0; k < 24; k++) {const a = k / 24 * PI * 2, g = new THREE.BoxGeometry(.35, .02, .1); g.rotateY(-a); const [x, z] = P(s_ + Math.cos(a) * 1.8, t_ + Math.sin(a) * 1.8); g.translate(x, y0 + .06, z); add(g, '#f0c419');}
+    cyl(s_ - fs * 2.4 + ft * 1.6, t_ - ft * 2.4 - fs * 1.6, .04, .04, y0, 1.2, '#3d4246'); const [x, z] = P(s_, t_); BUSK.push({x, z, y: y0, r: 1.8, yaw: Math.atan2(sx * fs + tx * ft, sz * fs + tz * ft)});}
+  // 海边拍照打卡框：栈道上一个大框，背后是海；人站框里、拍的人站在岸上这边
+  {const s_ = 20, c = cAt(s_), t_ = c.tc + 4.5; for (const e of [-1.7, 1.7]) box(s_ + e, t_, .25, .25, y0, 3.4, '#ffffff'); box(s_, t_, .25, 3.65, y0 + 3.3, .3, '#ffffff'); box(s_, t_, .25, 3.65, y0, .12, '#ffffff');
+    SIGNS.push({s: s_, t: t_ + .14, y: y0 + 3.62, w: 3.4, txt: '厦门 · 海上世界', bg: '#e8733a', face: 1}); solid(s_ - 1.9, s_ - 1.5, t_ - .2, t_ + .2, y0 + 3); solid(s_ + 1.5, s_ + 1.9, t_ - .2, t_ + .2, y0 + 3);
+    const [x, z] = P(s_, t_), [cx, cz] = P(s_, t_ + 6); PHOTO.push({x, z, y: y0, yaw: Math.atan2(tx, tz), cam: {x: cx, y: y0 + 1.6, z: cz, lx: x, ly: y0 + 1.6, lz: z}});}
+  // 地灯（栈道内侧、广场一圈）、灯串（喷泉顶上往 8 根杆子拉）—— 夜里亮
+  for (let s_ = S0 + 4; s_ < S1 - 2; s_ += 6) {const c = cAt(s_); if (s_ > 93 && s_ < 107) continue; const g = new THREE.CylinderGeometry(.14, .14, .05, 10); const [x, z] = P(s_, c.tc + 9.1); g.translate(x, y0 + .06, z); add(g, '#fff1cc', 'lit');}
+  for (let k = 0; k < 32; k++) {const a = k / 32 * PI * 2, g = new THREE.CylinderGeometry(.12, .12, .05, 10); const [x, z] = P(FC.s + Math.cos(a) * 20.3, FC.t + Math.sin(a) * 20.3); g.translate(x, y0 + .07, z); add(g, '#fff1cc', 'lit');}
+  {const top = W3(FC.s, FC.t, y0 + 4.9); for (let k = 0; k < 8; k++) {const a = k / 8 * PI * 2 + PI / 8, s_ = FC.s + Math.cos(a) * 19, t_ = FC.t + Math.sin(a) * 19; cyl(s_, t_, .07, .09, y0, 4.6, '#3d4246');
+    const end = W3(s_, t_, y0 + 4.55), N = 24; let prev = top;
+    for (let j = 1; j <= N; j++) {const u = j / N, p = [top[0] + (end[0] - top[0]) * u, top[1] + (end[1] - top[1]) * u - Math.sin(u * PI) * .8, top[2] + (end[2] - top[2]) * u]; beam(prev, p, .012, '#2b2b2b'); prev = p;
+      if (j < N && j % 1 === 0) {const g = new THREE.SphereGeometry(.07, 6, 4); g.translate(p[0], p[1] - .1, p[2]); add(g, ['#ffd27a', '#ff8a8a', '#8ad0ff', '#b7ff8a'][j % 4], 'lit');}}}}
   // ===== 6. 招牌（一张贴图集）=====
   {const cw = 512, ch = 96, cv = document.createElement('canvas'); cv.width = cw; cv.height = ch * SIGNS.length; const q = cv.getContext('2d');
     SIGNS.forEach((g, i) => {q.fillStyle = g.bg; q.fillRect(0, i * ch, cw, ch); q.fillStyle = '#ffffff'; q.font = `bold ${g.big ? 70 : 54}px "Microsoft YaHei","SimHei",sans-serif`; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(g.txt, cw / 2, i * ch + ch / 2 + 3);});
@@ -151,7 +199,7 @@ export async function makeSeaWorld(ctx) {
     const pos = [], uv = []; SIGNS.forEach((g, i) => {const h = g.h || g.w * ch / cw * 1.1, fc = g.face || -1, v1 = 1 - i / SIGNS.length, v0 = v1 - 1 / SIGNS.length;
       const a = W3(g.s - g.w / 2, g.t, g.y), b = W3(g.s + g.w / 2, g.t, g.y), c = W3(g.s + g.w / 2, g.t, g.y + h), d = W3(g.s - g.w / 2, g.t, g.y + h);
       // 朝 −t（海那边）看：s 增大的方向在左手，所以 u 反过来
-      pos.push(...a, ...b, ...c, ...a, ...c, ...d); uv.push(1, v0, 0, v0, 0, v1, 1, v0, 0, v1, 1, v1);});
+      pos.push(...a, ...b, ...c, ...a, ...c, ...d); if (g.face === 1) uv.push(0, v0, 1, v0, 1, v1, 0, v0, 1, v1, 0, v1); else uv.push(1, v0, 0, v0, 0, v1, 1, v0, 0, v1, 1, v1);});   // face 1：从岸上这边看
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
     const m = new THREE.MeshStandardMaterial({map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: .3, roughness: .6, side: THREE.DoubleSide}); m.userData.noToy = true; const me = new THREE.Mesh(g, m); me.name = 'seaworld_signs'; scene.add(me);
     (ctx.onTod = ctx.onTod || []).push(tt => {m.emissiveIntensity = .3 + .8 * (tt.night || 0);});}
@@ -187,10 +235,25 @@ export async function makeSeaWorld(ctx) {
   FK.crowd(scene, idle, 'stand');
   const WK = []; for (let i = 0; i < 18; i++) WK.push({s: S0 + 10 + hash(i + 20) * 240, dir: hash(i + 21) < .5 ? 1 : -1, off: 2 + hash(i + 22) * 5, sp: .9 + hash(i + 23) * .5, bob: hash(i + 24) * 6});
   const WC = FK.crowd(scene, WK.map((w, i) => ({x: 0, y: -50, z: 0, ry: 0, v: 720 + i * 3})), 'stand');
+  // 广场人气：摊主、伞下坐着的人、广场和商场门前逛的人（白天多、夜里少）
+  const sellers = VEND.map((v, i) => ({x: v.seller[0], y: y0, z: v.seller[1], ry: v.yaw + PI, v: 760 + i}));
+  const SELL = sellers.length ? FK.crowd(scene, sellers, 'stand') : null;
+  const seated = []; UMB.forEach((u, i) => u.seats.forEach((q, k) => {if ((i * 4 + k) % 3 === 1) return; const [x, z] = P(q.s, q.t), [cx_, cz_] = P(u.s, u.t); seated.push({x, y: y0, z, ry: Math.atan2(cx_ - x, cz_ - z), v: 780 + i * 4 + k});}));
+  const SEAT = seated.length ? FK.crowd(scene, seated, 'sit') : null;
+  const PW = []; for (let i = 0; i < 28; i++) PW.push(i < 16 ? {kind: 'ring', a: hash(i + 40) * PI * 2, r: 9 + hash(i + 41) * 10, sp: (.6 + hash(i + 42) * .5) * (hash(i + 43) < .5 ? 1 : -1), bob: hash(i + 44) * 6, w: hash(i + 45)}
+    : {kind: 'front', s: -120 + hash(i + 46) * 240, dir: hash(i + 47) < .5 ? 1 : -1, sp: .8 + hash(i + 48) * .5, bob: hash(i + 49) * 6, w: hash(i + 45)});
+  const PWC = FK.crowd(scene, PW.map((w, i) => ({x: 0, y: -50, z: 0, ry: 0, v: 820 + i * 3})), 'stand');
+  const busy = () => {const c = ctx.game && ctx.game.clock ? ctx.game.clock() : 720, m = ((c % 1440) + 1440) % 1440; return m >= 600 && m < 1260 ? 1 : m >= 420 && m < 600 ? .6 : m >= 1260 && m < 1380 ? .35 : .08;};
+  let chk = 0;
   let tAll = 0;
   (ctx.onFrame = ctx.onFrame || []).push(dt => {dt = Math.min(dt || 0, .1); tAll += dt; const cam = ctx.camera && ctx.camera.position; if (!cam || Math.abs(cam.x - O[0]) > 700 || Math.abs(cam.z - O[1]) > 700) return;
     jets.forEach((j, i) => {j.scale.y = (i === jets.length - 1 ? 2.2 : 1.6) + Math.sin(tAll * 2.2 + i) * .5;});
-    WK.forEach((w, i) => {w.s += w.dir * w.sp * dt; if (w.s > S1 - 6) w.dir = -1; if (w.s < S0 + 6) w.dir = 1; w.bob += dt * 6; const c = cAt(w.s), [x, z] = P(w.s, c.tc + w.off); WC.set(i, x, y0 + .05 + Math.abs(Math.sin(w.bob)) * .04, z, Math.atan2(sx * w.dir, sz * w.dir));});});
+    WK.forEach((w, i) => {w.s += w.dir * w.sp * dt; if (w.s > S1 - 6) w.dir = -1; if (w.s < S0 + 6) w.dir = 1; w.bob += dt * 6; const c = cAt(w.s), [x, z] = P(w.s, c.tc + w.off); WC.set(i, x, y0 + .05 + Math.abs(Math.sin(w.bob)) * .04, z, Math.atan2(sx * w.dir, sz * w.dir));});
+    chk -= dt; if (chk <= 0) {chk = 1; const b = busy(); for (const w of PW) w.on = w.w < b; const day = b > .3; if (SEAT) for (const im of SEAT.ims) im.visible = day; if (SELL) for (const im of SELL.ims) im.visible = b > .2;}
+    PW.forEach((w, i) => {if (!w.on) {if (w.shown !== false) {PWC.set(i, 0, -50, 0, 0, .01); w.shown = false;} return;} w.bob += dt * 6; let s_, t_, hs, ht;
+      if (w.kind === 'ring') {w.a += w.sp * dt / w.r; s_ = FC.s + Math.cos(w.a) * w.r; t_ = FC.t + Math.sin(w.a) * w.r; hs = -Math.sin(w.a) * w.sp; ht = Math.cos(w.a) * w.sp;}
+      else {w.s += w.dir * w.sp * dt; if (w.s > 120) w.dir = -1; if (w.s < -120) w.dir = 1; s_ = w.s; t_ = Math.min(cAt(w.s).te - 26, 30); hs = w.dir; ht = 0;}
+      const [x, z] = P(s_, t_); PWC.set(i, x, y0 + .05 + Math.abs(Math.sin(w.bob)) * .04, z, Math.atan2(sx * hs + tx * ht, sz * hs + tz * ht)); w.shown = true;});});
 
   // ===== 10. 点位 =====
   const pt = (s, t, y, fs, ft) => {const [x, z] = P(s, t); return {x, z, y, yaw: Math.atan2(sx * fs + tx * ft, sz * fs + tz * ft)};};
@@ -201,6 +264,7 @@ export async function makeSeaWorld(ctx) {
     fountain: {x: P(FC.s, FC.t)[0], z: P(FC.s, FC.t)[1], y: y0, r: 6.5},
     marina: {pier: pt(MS, mc.tc + 2, y0, 0, -1), berths: BERTHS, deck: DK},
     shops: SHOPS, benches: BENCH, frame: {O, s: [sx, sz], t: [tx, tz]},
+    vendors: VEND.map(({seller, ...v}) => v), umbrellas: UMB.map(u => ({x: P(u.s, u.t)[0], z: P(u.s, u.t)[1], y: y0, seats: u.seats.length})), busk: BUSK, photo: PHOTO,
   };
   ctx.places = Object.assign(ctx.places || {}, {seaworld: out});
   if (ctx.spots && !ctx.spots.some(s => s.name === '海上世界')) ctx.spots.push({name: '海上世界', sub: '摩天轮 · 海边步道 · 游艇码头', x: out.entrance.x, z: out.entrance.z, yaw: out.entrance.yaw});
