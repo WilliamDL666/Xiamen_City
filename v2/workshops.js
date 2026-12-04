@@ -26,7 +26,7 @@ export function makeWorkShops(ctx) {
   // 海上世界（seaworld.js，第三期：海边街区 + 摩天轮底座；点位 ctx.places.seaworld）
   import('./seaworld.js?v=618').then(m => m.makeSeaWorld(ctx)).then(() => import('./ferris.js?v=618')).then(m => m.makeFerris(ctx)).catch(e => console.error('海上世界', e));   // 生图建模 12-05：底座摆好以后接着装摩天轮转盘 + 吊舱（ferris.js）
   // 高崎机场（airport.js，第三期：北边界外的机场岛；点位 ctx.places.airport）
-  import('./airport.js?v=618').then(m => m.makeAirport(ctx)).catch(e => console.error('高崎机场', e));
+  import('./airport.js?v=618').then(m => m.makeAirport(ctx)).then(() => import('./airliner.js?v=618')).then(m => m.makeAirliner(ctx)).catch(e => console.error('高崎机场', e));   // 生图建模 12-05：场地摆好以后接着放客机（airliner.js：停机位 / 滑行 / 起降）
   // 夜空表演观赏点（showspots.js：海上世界看烟花、鹭江边看无人机秀；ctx.places.showSpots）
   import('./showspots.js?v=618').then(m => m.makeShowSpots(ctx)).catch(e => console.error('观赏点', e));
   // 家里摆家具的格子（homegrid.js：ctx.homeGrid[帝景苑 / 康莱德 / 民宿]）

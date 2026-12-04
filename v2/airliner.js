@@ -1,0 +1,133 @@
+// ---------- 高崎机场观光客机：停机位 / 滑行 / 起飞 / 降落（生图建模 2026-12-05，总策划第三期第 2 批）----------
+// 模型：assets/bld/airliner.glb（tools/v2/bld/b_airliner.py）：白色窄体双发、海蓝腰线、无标志；节点 body + gear（起落架，起飞后藏）
+//   原点 = 主起落架正下方地面（抬头绕这一点转）；机头 +Z；前登机门在原点前约 16.5 米、机身左侧
+// 场地照地编 airport.js 的 ctx.places.airport：frame（r 沿跑道往东北、n 往东南朝航站楼）、stands、runway、taxi
+//   停机位：机头朝跑道（−n），前门对着廊桥头（stand 点）→ 主起落架在 stand 点往航站楼方向 16.5 米
+// 段：park（停在机位，默认 0 号）→ taxi_out（沿机位线到滑行道 → 西南头联络道 → 05 跑道头对正）
+//     → takeoff（05 方向往东北：加速到 66 m/s 抬头 10°，离地后 8° 爬升、5 秒收起落架，450 米高后藏起来 = away）
+//     land（23 方向从东北进近：3° 下滑、拉平、接地后刹车到 9 m/s）→ taxi_in（西南头联络道 → 滑行道 → 过机位 35 米停 → 拖车倒推进机位，机头朝跑道）
+// 对外：ctx.airliner = {play(段名, {stand}) → Promise（段跑完 resolve）, update(dt), pos, root, seg(), rate}
+//   pos 每帧更新：{x, y, z, yaw, pitch, v（米/秒）, seg}；rate 是播放倍速（默认 1，真实速度，滑出约 1.5 分钟）
+//   play 不接前一段也行：takeoff 不在跑道头就先放到跑道头，taxi_out 不在机位就先放到机位，taxi_in 不在跑道上就先放到脱离点
+//   坐飞机的玩法（玩法设计）：镜头挂 root 下（例：root.add(cam)，舷窗位置约 (±1.8, 3.6, 0~14)）
+export async function makeAirliner(ctx) {
+  const A = ctx.places && ctx.places.airport; if (!A || !A.frame) return null;
+  const {THREE, scene} = ctx, D2R = Math.PI / 180, DOOR = 16.5;
+  const gl = await ctx.GL.loadAsync('../assets/bld/airliner.glb?v=1');
+  const body = gl.scene; body.traverse(o => {if (o.isMesh) {o.castShadow = !/light/.test(o.material.name); o.material.userData.toy = true;}});
+  const gear = body.getObjectByName('gear');
+  const root = new THREE.Group(); root.name = 'airliner'; root.userData.noFarCull = true; root.userData.noNightOutline = true; root.add(body); scene.add(root);
+  // ---- 航行灯（模型里的灯珠太小，这里另放发光点）：左翼尖红、右翼尖绿常亮；背上 / 肚下红色防撞灯闪、翼尖和机尾白色频闪 ----
+  const lg = new THREE.SphereGeometry(.32, 8, 6), lm = c => {const m = new THREE.MeshBasicMaterial({color: c}); m.userData.noToy = true; return m;};
+  const dot = (c, x, y, z, s = 1) => {const o = new THREE.Mesh(lg, lm(c)); o.position.set(x, y, z); o.scale.setScalar(s); root.add(o); return o;};
+  dot('#ff3a2e', 18.1, 3.56, -4.1); dot('#3aff7a', -18.1, 3.56, -4.1);                    // glTF：+X 是飞机左边
+  const BEACON = [dot('#ff2a1e', 0, 5.5, -1, 1.3), dot('#ff2a1e', 0, 1.3, 0, 1.3)], STROBE = [dot('#ffffff', 18.1, 3.7, -4.5, 1.1), dot('#ffffff', -18.1, 3.7, -4.5, 1.1), dot('#ffffff', 0, 4.75, -17.7, 1.1)];
+  let blinkT = 0;
+  const blink = dt => {blinkT = (blinkT + dt) % 1.2; for (const o of BEACON) o.visible = blinkT < .15; for (const o of STROBE) o.visible = (blinkT > .6 && blinkT < .66) || (blinkT > .75 && blinkT < .81);};
+  // ---- 机场本地坐标 (r, n) ↔ 世界 ----
+  const {O, r: RV, n: NV} = A.frame, Y0 = A.runway.a.y;
+  const W = (r, n) => [O[0] + RV[0] * r + NV[0] * n, O[1] + RV[1] * r + NV[1] * n];
+  const L = (x, z) => {const dx = x - O[0], dz = z - O[1]; return [dx * RV[0] + dz * RV[1], dx * NV[0] + dz * NV[1]];};
+  const RW1 = L(A.runway.b.x, A.runway.b.z)[0], TX = L(A.taxi[1].x, A.taxi[1].z)[1], LINK = L(A.taxi[2].x, A.taxi[2].z)[0];
+  const STANDS = A.stands.map(s => {const [r, n] = L(s.x, s.z); return {r, n: n + DOOR};});   // 主起落架位置
+  const S = {r: 0, n: 0, h: 0, dr: 0, dn: -1, pitch: 0, v: 0};   // 状态：位置、离地高、机头方向（r, n 平面单位向量）、俯仰、速度
+  const pos = {x: 0, y: 0, z: 0, yaw: 0, pitch: 0, v: 0, seg: 'park'};
+  let seg = 'park', Q = [], cur = null, done = null, stand = 0;
+
+  // ---- 路径：折线拐角倒圆（二次贝塞尔），按弧长取点 ----
+  function dense(pts, fil) {
+    const P = [pts[0]];
+    for (let k = 1; k < pts.length - 1; k++) {
+      const a = pts[k - 1], b = pts[k], c = pts[k + 1], l1 = Math.hypot(a[0] - b[0], a[1] - b[1]), l2 = Math.hypot(c[0] - b[0], c[1] - b[1]);
+      if (l1 < 1e-3 || l2 < 1e-3) {P.push(b); continue;}
+      const t = Math.min(fil, l1 / 2, l2 / 2), p1 = [b[0] + (a[0] - b[0]) / l1 * t, b[1] + (a[1] - b[1]) / l1 * t], p2 = [b[0] + (c[0] - b[0]) / l2 * t, b[1] + (c[1] - b[1]) / l2 * t];
+      for (let j = 0; j <= 12; j++) {const u = j / 12, w0 = (1 - u) * (1 - u), w1 = 2 * u * (1 - u), w2 = u * u; P.push([w0 * p1[0] + w1 * b[0] + w2 * p2[0], w0 * p1[1] + w1 * b[1] + w2 * p2[1]]);}
+    }
+    P.push(pts[pts.length - 1]);
+    const Q2 = [P[0]]; for (const p of P) {const q = Q2[Q2.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-3) Q2.push(p);}
+    const cum = [0]; for (let k = 1; k < Q2.length; k++) cum.push(cum[k - 1] + Math.hypot(Q2[k][0] - Q2[k - 1][0], Q2[k][1] - Q2[k - 1][1]));
+    return {P: Q2, cum, L: cum[cum.length - 1]};
+  }
+  function at(D, s) {
+    if (D.P.length < 2) return D.P[0];
+    s = Math.max(0, Math.min(D.L, s)); let k = 1; while (k < D.P.length - 1 && D.cum[k] < s) k++;
+    const a = D.P[k - 1], b = D.P[k], u = (s - D.cum[k - 1]) / ((D.cum[k] - D.cum[k - 1]) || 1); return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+  }
+  // 沿路径走：起步加速、快到终点按刹车距离减速；rev = 倒着走（拖车推，机头朝反方向）
+  function pathStep(pts, {v = 9, a = 1.2, rev = false, fil = 28} = {}) {
+    let D, s = 0;
+    return {start() {D = dense([[S.r, S.n], ...pts], fil);},
+      update(dt) {
+        const rem = D.L - s, vt = Math.min(v, Math.sqrt(2 * a * Math.max(rem, 0)));
+        S.v += Math.max(-a * 2 * dt, Math.min(a * dt, vt - S.v)); s += Math.max(S.v, .4) * dt;
+        const p = at(D, s), q1 = at(D, s - 3), q2 = at(D, s + 3); S.r = p[0]; S.n = p[1];
+        const dr = q2[0] - q1[0], dn = q2[1] - q1[1], l = Math.hypot(dr, dn); if (l > 1e-3) {S.dr = (rev ? -dr : dr) / l; S.dn = (rev ? -dn : dn) / l;}
+        if (s >= D.L) {S.v = 0; return true;}
+      }};
+  }
+  const waitStep = sec => ({update(dt) {return (sec -= dt) <= 0;}});
+  const gearDown = on => {if (gear) gear.visible = on;};
+  function placeAt(r, n, dr, dn) {Object.assign(S, {r, n, h: 0, dr, dn, pitch: 0, v: 0}); root.visible = true; gearDown(true);}
+  const parkAt = k => {stand = k; const st = STANDS[k]; placeAt(st.r, st.n, 0, -1);};
+  const onRunwayLineup = () => S.h === 0 && Math.abs(S.n) < 3 && Math.abs(S.r - (LINK + 50)) < 15 && S.dr > .9;
+
+  // 起飞（05：往 +r）：滑跑加速 → 抬头 → 爬升收轮 → 450 米高藏起来
+  function takeoffStep() {
+    let ph = 'roll', tl = 0, gam = 0;
+    return {update(dt) {
+      if (ph === 'roll') {S.v += 3.8 * dt; if (S.v >= 66) {ph = 'rot'; tl = 0;}}
+      else if (ph === 'rot') {tl += dt; S.v += 2.5 * dt; S.pitch = Math.min(1, tl / 3) * 10 * D2R; if (tl >= 3) {ph = 'climb'; tl = 0;}}
+      else {tl += dt; S.v = Math.min(85, S.v + dt); gam = Math.min(1, tl / 4) * 8 * D2R; S.h += S.v * Math.sin(gam) * dt; S.pitch = gam + 3 * D2R; if (tl > 5) gearDown(false);}
+      const hv = S.v * Math.cos(gam); S.r += S.dr * hv * dt; S.n += S.dn * hv * dt;
+      if (S.h > 450) {root.visible = false; return true;}
+    }};
+  }
+  // 降落（23：从东北往 −r）：3° 下滑 → 最后 120 米拉平抬头 → 接地刹车，到西南头联络道前减到滑行速度
+  function landStep() {
+    const rTD = RW1 - 90, tg = Math.tan(3 * D2R), rEnd = LINK + 50;
+    let ph = 'app', aB = 0;
+    return {start() {placeAt(rTD + 3200, 0, -1, 0); S.h = 3200 * tg; S.v = 70; S.pitch = 2.5 * D2R; aB = (70 * 70 - 81) / (2 * (rTD - rEnd));},
+      update(dt) {
+        if (ph === 'app') {S.r -= S.v * dt; const d = S.r - rTD; S.h = Math.max(0, d * tg); S.pitch = (2.5 + (d < 120 ? (1 - Math.max(d, 0) / 120) * 3 : 0)) * D2R; if (d <= 0) {ph = 'roll'; S.h = 0;}}
+        else {S.v = Math.max(9, S.v - aB * dt); S.r -= S.v * dt; S.pitch = Math.max(0, S.pitch - 2 * D2R * dt); if (S.r <= rEnd) {S.pitch = 0; return true;}}
+      }};
+  }
+  const SEGS = {
+    park: o => [{start() {parkAt(o.stand ?? stand);}, update: () => true}],
+    taxi_out: o => {const k = o.stand ?? stand, st = STANDS[k];
+      return [{start() {if (o.prev !== 'park' || k !== stand) parkAt(k);}, update: () => true},
+        pathStep([[st.r, TX], [LINK, TX], [LINK, 0], [LINK + 50, 0]]), waitStep(2)];},
+    takeoff: () => [{start() {if (!onRunwayLineup()) placeAt(LINK + 50, 0, 1, 0);}, update: () => true}, takeoffStep()],
+    land: () => [landStep()],
+    taxi_in: o => {const k = o.stand ?? stand, st = STANDS[k];
+      return [{start() {if (o.prev !== 'landed') placeAt(LINK + 50, 0, -1, 0);}, update: () => true},
+        pathStep([[LINK, 0], [LINK, TX], [st.r + 35, TX]]), waitStep(2),
+        pathStep([[st.r, TX], [st.r, st.n]], {v: 3, a: .5, rev: true, fil: 22}), {start() {stand = k;}, update: () => true}];},
+  };
+  const END = {park: 'park', taxi_out: 'lineup', takeoff: 'away', land: 'landed', taxi_in: 'park'};
+  function play(name, o = {}) {
+    if (!SEGS[name]) return Promise.reject(new Error('客机没有这一段：' + name));
+    if (done) done(false);
+    Q = SEGS[name]({...o, prev: seg}); cur = null; seg = name;
+    return new Promise(res => {done = ok => {done = null; res(ok);}; ctx.airliner._end = END[name];});
+  }
+  function apply() {
+    const [x, z] = W(S.r, S.n), yaw = Math.atan2(RV[0] * S.dr + NV[0] * S.dn, RV[1] * S.dr + NV[1] * S.dn);
+    root.position.set(x, Y0 + S.h, z); root.rotation.set(-S.pitch, yaw, 0, 'YXZ');
+    Object.assign(pos, {x, y: Y0 + S.h, z, yaw, pitch: S.pitch, v: S.v, seg});
+  }
+  function update(dt) {
+    blink(Math.min(dt || 0, .1));
+    dt = Math.min(dt || 0, .1) * (api.rate || 1);
+    let guard = 4;
+    while (guard-- > 0) {
+      if (!cur) {if (!Q.length) break; cur = Q.shift(); if (cur.start) cur.start();}
+      if (cur.update(dt)) {cur = null; dt = 0; if (!Q.length) {seg = api._end || seg; if (done) done(true);}} else break;
+    }
+    apply();
+  }
+  const api = ctx.airliner = {play, update, pos, root, seg: () => seg, rate: 1, stands: STANDS.length, _end: 'park'};
+  parkAt(0); apply();
+  (ctx.onFrame = ctx.onFrame || []).push(update);
+  return api;
+}
