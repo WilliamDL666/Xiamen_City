@@ -10,7 +10,9 @@
 
 Tripo：单图生成；家具 3k～6k 面，交通工具 10k～20k 面，客机 25k 面；贴图 2K。
 
-## 一、家具（30 件，四种风格）
+## 一、家具（12-04 减到 12 件）
+
+> 用户说商品不用那么多（家具一共 10 样、猫用品 2 样要摆在家里），所以下表**只做这 12 件**：furn_sofa_rattan、furn_table_tea、furn_lantern、furn_sofa_modern、furn_floor_lamp、furn_bed_double、furn_hammock、furn_aquarium、furn_rug_round、furn_record_player、furn_cat_tree、furn_cat_bed。其余的不用做。
 
 | 文件名 | 描述 | 风格 |
 |---|---|---|
