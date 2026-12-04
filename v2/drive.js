@@ -1,6 +1,6 @@
 // 开车：一辆车（Kenney 轿车，缩放到 4.5 米），WASD/方向键开，空格手刹，R 回到最近的路上
 // 路面高度跟着地形 + 桥面/高架（ctx.surfaces），只有真实的楼会撞；开不进海
-import {makeToy} from './toy.js?v=637';
+import {makeToy} from './toy.js?v=638';
 
 export async function makeDrive(ctx) {
   const {THREE, scene, ground} = ctx;

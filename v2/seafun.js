@@ -9,11 +9,11 @@
 //   摩托 90 秒、帆船 150 秒（帆船顺风快、顶风慢，屏幕上有风向箭头）。到时间自动开回码头。
 // 模型：先用简单占位；用户 Tripo 的 veh_yacht / veh_jetski / veh_sailboat（生图建模导入到 assets/bld/）到了，把文件名加进 GLB_READY 就换上。
 // 事件：sea_trip（id，成就按不同项目计数）。对外 ctx.sea = {busy(), state(), addVoucher(id, n)}
-import {makeToy} from './toy.js?v=637';
+import {makeToy} from './toy.js?v=638';
 
 export async function makeSeaFun(ctx) {
   const {THREE, scene} = ctx, PI = Math.PI, TAU = PI * 2;
-  const DATA = await fetch('./data/content/shop_items.json?v=637').then(r => r.json()).catch(() => null);
+  const DATA = await fetch('./data/content/shop_items.json?v=638').then(r => r.json()).catch(() => null);
   const ITEMS = {}; for (const o of (DATA && DATA.sea) || []) ITEMS[o.id] = o;
   const ORDER = ['yacht_tour', 'jet_ski', 'sailing_lesson', 'night_boat'];
   const HOURS = {yacht_tour: [540, 1080], jet_ski: [540, 1080], sailing_lesson: [540, 1020], night_boat: [1140, 1380]};
@@ -100,7 +100,8 @@ export async function makeSeaFun(ctx) {
     if (e.code === 'KeyV') {e.stopImmediatePropagation(); e.preventDefault(); R.view = R.view === 'seat' ? 'out' : 'seat'; R.offY = R.offP = 0; R.lastY = null; return;}
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyF', 'KeyE', 'ShiftLeft'].includes(e.code)) {keys[e.code] = true; e.stopImmediatePropagation(); e.preventDefault();}};
   const keyUp = e => {keys[e.code] = false;};
-  const seatLocal = {yacht: [0, 2.7, 4.6], night: [0, 2.5, 2.8], jet: [0, 1.7, -.6], sail: [0, 1.7, -1.8]}, outLocal = {yacht: [0, 9, -26], night: [0, 7, -18], jet: [0, 3.2, -8], sail: [0, 5, -13]};
+  const seatLocal = {yacht: [0, 2.7, 4.6], night: [-1.2, 2.45, -.1], jet: [0, 1.7, -.6], sail: [0, 1.7, -1.8]}, outLocal = {yacht: [0, 9, -26], night: [0, 8, -22], jet: [0, 3.2, -8], sail: [0, 5, -13]};
+  // 生图建模 12-05：夜游小艇换成 12 米 Tripo 模型后实测——甲板 1.22 米、两侧一排排座垫 1.62～1.78 米、顶棚 3.7～3.9 米；坐在左边座位上（眼高 2.45），两侧敞开看得到两岸
   const v3 = new THREE.Vector3();
   function hold(Pp) {if (!R) return; const b = R.boat; if (b.userData.rider) b.userData.rider.visible = R.view === 'out'; b.updateMatrixWorld(true);   // 坐着看时小人在镜头位置上，藏掉
     if (R.lastY == null) {R.lastY = Pp.yaw; R.lastP = Pp.pitch;}
@@ -171,6 +172,6 @@ export async function makeSeaFun(ctx) {
     else show();});
   setTimeout(() => {const A = MA(); if (A && ctx.spots && !ctx.spots.some(s => s.name === '海上世界 · 游艇码头')) ctx.spots.push({name: '海上世界 · 游艇码头', sub: '海上体验：游艇、海上摩托、帆船、夜游小艇', x: A.pier.x, z: A.pier.z, yaw: A.pier.yaw});}, 5000);
   const addVoucher = (id, n = 1) => {if (!ITEMS[id]) return false; S.vouchers[id] = (S.vouchers[id] || 0) + n; save(); return true;};
-  import('./boats.js?v=637').then(m => m.makeBoats(ctx)).catch(e => console.error('风景船', e));   // 生图建模 12-05：码头外、鹭江边的渔船和码头里停的游艇
+  import('./boats.js?v=638').then(m => m.makeBoats(ctx)).catch(e => console.error('风景船', e));   // 生图建模 12-05：码头外、鹭江边的渔船和码头里停的游艇
   return ctx.sea = {busy, addVoucher, state: () => JSON.parse(JSON.stringify(S)), start};
 }
