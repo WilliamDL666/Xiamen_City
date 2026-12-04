@@ -20,6 +20,11 @@
 "lo": true
 },
 {
+"id": "cruise_new",
+"v": "ff1bcc3c60a4",
+"lo": true
+},
+{
 "id": "dabei",
 "v": "b27f04cb04a3",
 "lo": true
@@ -83,6 +88,66 @@
 "id": "tianwang",
 "v": "4bfb77b45715",
 "lo": true
+},
+{
+"id": "veh_apron_bus",
+"v": "f5563879bde9",
+"lo": true,
+"prop": true
+},
+{
+"id": "veh_baggage_tug",
+"v": "96e912090d6d",
+"lo": true,
+"prop": true
+},
+{
+"id": "veh_fishing_boat",
+"v": "ceeed9bf5f33",
+"lo": true,
+"prop": true
+},
+{
+"id": "veh_fuel_truck",
+"v": "d616b84ea9c0",
+"lo": true,
+"prop": true
+},
+{
+"id": "veh_jetski",
+"v": "429b2e7a8c30",
+"lo": true,
+"prop": true
+},
+{
+"id": "veh_nightboat",
+"v": "fd086ec5bebe",
+"lo": true,
+"prop": true
+},
+{
+"id": "veh_pushback_tug",
+"v": "504c198776bc",
+"lo": true,
+"prop": true
+},
+{
+"id": "veh_sailboat",
+"v": "42acdc8a6f5e",
+"lo": true,
+"prop": true
+},
+{
+"id": "veh_unknown_b7e12b67",
+"v": "862cc14e1726",
+"lo": true,
+"prop": true
+},
+{
+"id": "veh_yacht",
+"v": "b2a155fa519e",
+"lo": true,
+"prop": true
 },
 {
 "id": "wanshou_pagoda",

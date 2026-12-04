@@ -1,0 +1,19 @@
+{
+ "id": "veh_pushback_tug",
+ "src": "veh_pushback_tug.glb",
+ "src_hash": "504c198776bc",
+ "in_cfg": true,
+ "prop": true,
+ "tris_src": 18322,
+ "tris": 7840,
+ "tris_lo": 1960,
+ "scale": 6.62062,
+ "size": [
+  2.28,
+  6.5,
+  2.26
+ ],
+ "kb": 835,
+ "kb_lo": 184,
+ "time": "2026-12-04 21:39"
+}

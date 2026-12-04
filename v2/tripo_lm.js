@@ -20,6 +20,7 @@ export async function makeTripoLm(ctx) {
       if (!m || !m.isMeshStandardMaterial || m.userData.__tp) continue; m.userData.__tp = 1;
       m.metalness = Math.min(m.metalness, .05); m.roughness = Math.max(m.roughness, .8);   // 哑光（导入脚本已经改过，这里再兜一道）
       if (!e.toyfy) m.userData.toy = true;                                                   // 照贴图原色，不套 toyfy 的提饱和
+      if (e.double) m.side = THREE.DoubleSide;                                                // 12-05：人能走进去的（新邮轮航站楼，里面是 cruise.js 的候船厅）从里面也看得见墙
       if (m.map) {m.emissive = new THREE.Color('#ffffff'); m.emissiveMap = m.map; m.emissiveIntensity = 0; const k = e.glow ?? .25; ctx.onTod.push(t => {m.emissiveIntensity = k * t.night;});}   // 夜里贴图里的窗透一点光（和 xmmarks.js 的 glowNight 一样）
     }
   });
@@ -60,10 +61,14 @@ export async function makeTripoLm(ctx) {
       if (!old.length) coll(lod, bb);
       hi.scene.traverse(o => {if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;});
       list.push({id: it.id, name: e.名称, lod, old});
+      // inside（12-05 新邮轮航站楼）：人走进老航站楼占地（cruise.js 的候船厅）时换回老外壳（玻璃幕墙、吊顶），出来再换成 Tripo 新楼
+      if (e.inside === 'cruiseTerm') {let it2 = 0, was = null; (ctx.onFrame = ctx.onFrame || []).push(dt => {it2 -= dt || 0; if (it2 > 0) return; it2 = .3; const CT = ctx.cruiseTerm, c = ctx.camera && ctx.camera.position; if (!CT || !c) return;
+        const [s0, t0] = CT.toL(c.x, c.z), r = s0 > CT.s0 && s0 < CT.s1 ? CT.tR(s0) : null, inn = !!r && t0 > r[0] - 2 && t0 < r[1] + 2 && c.y < CT.g + 24;
+        if (inn === was) return; was = inn; lod.visible = !inn; for (const o of old) {o.userData.tripoShow = inn; o.visible = inn;}});}
       if (e.replace && !old.length) console.warn('Tripo 地标：', it.id, '附近没找到要藏的旧模型（replace 的坐标或半径不对？）');
     } catch (err) {console.error('Tripo 地标：', it.id, '加载失败', err);}
   }));
   // 旧模型可能被别的模块（远景切换、室内裁剪）重新打开，过一阵再按一次
-  let T = 0; (ctx.onFrame = ctx.onFrame || []).push(dt => {T -= dt || 0; if (T > 0) return; T = 2; for (const o of hidden) if (o.visible) o.visible = false;});
+  let T = 0; (ctx.onFrame = ctx.onFrame || []).push(dt => {T -= dt || 0; if (T > 0) return; T = 2; for (const o of hidden) if (o.visible && !o.userData.tripoShow) o.visible = false;});
   console.log(`Tripo 地标：摆了 ${list.length} 个（${list.map(o => o.name || o.id).join('、')}），藏掉旧模型 ${hidden.length} 个，高模合计 ${Math.round(tris / 1000)}k 面`);
 }

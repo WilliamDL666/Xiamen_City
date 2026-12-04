@@ -21,6 +21,7 @@
 # 道具（12-04，总策划第三批提示词 42_Tripo建模提示词_第三批_道具.md）：文件名 prop_*.glb，配置表里「类」= 道具、没有坐标：
 #   照样转正、缩放到 h、按 tris 减面（远景版 = 1/4），输出 out/prop_*.glb 给地编按需摆；index.json 里标 prop，tripo_lm.js 不会自动摆
 # 新邮轮航站楼 lm_cruise_new.glb → 配置 id cruise_new（先登记名字，位置等地编的新航站楼方案）
+# 船和车（12-05，文件名 veh_*.glb）：配置表里「类」= 道具、L = 真实长度（米，水平最长边），不给 h；导出后由各模块按需摆（seafun.js、airliner.js、boats.js）
 import bpy, bmesh, json, math, os, sys, hashlib, time
 from mathutils import Vector, Matrix
 
@@ -328,6 +329,13 @@ def process(path, items, force, norender):
     ob = join_meshes(import_glb(path))
     n0 = tri_count(ob)
     s = normalize(ob, h, yaw)
+    if it and it.get('L') and not h:   # 12-05 船和车（总策划：Tripo 模型最长边约 1）：按水平最长边缩放到真实长度 L 米
+        mn, mx = bbox(ob); s2 = float(it['L']) / max(mx.x - mn.x, mx.y - mn.y, 1e-6)
+        ob.data.transform(Matrix.Scale(s2, 4)); ob.data.update(); s *= s2
+    elif it and it.get('L') and it.get('W') and h:   # 12-05 新邮轮航站楼：高度照 h，平面拉到占地长 L × 宽 W（不等比，Tripo 出的比例偏短胖）
+        mn, mx = bbox(ob); dx, dy = mx.x - mn.x, mx.y - mn.y
+        sx, sy = (float(it['L']) / dx, float(it['W']) / dy) if dx >= dy else (float(it['W']) / dx, float(it['L']) / dy)
+        ob.data.transform(Matrix.Diagonal((sx, sy, 1, 1))); ob.data.update()
     mn, mx = bbox(ob)
     dims = [round(mx.x - mn.x, 2), round(mx.y - mn.y, 2), round(mx.z - mn.z, 2)]
     target = (HI_TALL if h >= TALL_H else HI_NORM) if it else HI_NORM

@@ -1,0 +1,19 @@
+{
+ "id": "veh_apron_bus",
+ "src": "veh_apron_bus.glb",
+ "src_hash": "f5563879bde9",
+ "in_cfg": true,
+ "prop": true,
+ "tris_src": 18572,
+ "tris": 9800,
+ "tris_lo": 2450,
+ "scale": 13.25195,
+ "size": [
+  3.47,
+  13.0,
+  3.39
+ ],
+ "kb": 858,
+ "kb_lo": 199,
+ "time": "2026-12-04 21:39"
+}

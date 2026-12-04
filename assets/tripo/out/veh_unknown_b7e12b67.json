@@ -1,0 +1,19 @@
+{
+ "id": "veh_unknown_b7e12b67",
+ "src": "veh_unknown_b7e12b67.glb",
+ "src_hash": "862cc14e1726",
+ "in_cfg": true,
+ "prop": true,
+ "tris_src": 18428,
+ "tris": 9800,
+ "tris_lo": 2450,
+ "scale": 15.28786,
+ "size": [
+  4.48,
+  15.0,
+  6.06
+ ],
+ "kb": 832,
+ "kb_lo": 190,
+ "time": "2026-12-04 21:39"
+}

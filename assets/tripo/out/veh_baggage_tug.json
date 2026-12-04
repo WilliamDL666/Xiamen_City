@@ -1,0 +1,19 @@
+{
+ "id": "veh_baggage_tug",
+ "src": "veh_baggage_tug.glb",
+ "src_hash": "96e912090d6d",
+ "in_cfg": true,
+ "prop": true,
+ "tris_src": 18672,
+ "tris": 9800,
+ "tris_lo": 2450,
+ "scale": 10.21574,
+ "size": [
+  1.25,
+  10.0,
+  1.72
+ ],
+ "kb": 996,
+ "kb_lo": 263,
+ "time": "2026-12-04 21:40"
+}

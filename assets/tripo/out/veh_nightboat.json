@@ -1,0 +1,19 @@
+{
+ "id": "veh_nightboat",
+ "src": "veh_nightboat.glb",
+ "src_hash": "fd086ec5bebe",
+ "in_cfg": true,
+ "prop": true,
+ "tris_src": 18430,
+ "tris": 9800,
+ "tris_lo": 2370,
+ "scale": 12.22535,
+ "size": [
+  3.66,
+  12.0,
+  4.42
+ ],
+ "kb": 1222,
+ "kb_lo": 289,
+ "time": "2026-12-04 21:36"
+}

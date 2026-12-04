@@ -1,0 +1,19 @@
+{
+ "id": "veh_jetski",
+ "src": "veh_jetski.glb",
+ "src_hash": "429b2e7a8c30",
+ "in_cfg": true,
+ "prop": true,
+ "tris_src": 19230,
+ "tris": 7840,
+ "tris_lo": 1960,
+ "scale": 3.2605,
+ "size": [
+  1.38,
+  3.2,
+  1.38
+ ],
+ "kb": 686,
+ "kb_lo": 138,
+ "time": "2026-12-04 21:37"
+}

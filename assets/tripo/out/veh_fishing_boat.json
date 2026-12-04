@@ -1,0 +1,19 @@
+{
+ "id": "veh_fishing_boat",
+ "src": "veh_fishing_boat.glb",
+ "src_hash": "ceeed9bf5f33",
+ "in_cfg": true,
+ "prop": true,
+ "tris_src": 18238,
+ "tris": 9800,
+ "tris_lo": 1976,
+ "scale": 10.19318,
+ "size": [
+  3.71,
+  10.0,
+  4.22
+ ],
+ "kb": 1234,
+ "kb_lo": 249,
+ "time": "2026-12-04 21:39"
+}

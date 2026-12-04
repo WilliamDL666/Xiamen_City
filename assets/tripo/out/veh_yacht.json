@@ -1,0 +1,19 @@
+{
+ "id": "veh_yacht",
+ "src": "veh_yacht.glb",
+ "src_hash": "b2a155fa519e",
+ "in_cfg": true,
+ "prop": true,
+ "tris_src": 18322,
+ "tris": 9799,
+ "tris_lo": 2449,
+ "scale": 15.28738,
+ "size": [
+  4.32,
+  15.0,
+  5.93
+ ],
+ "kb": 818,
+ "kb_lo": 187,
+ "time": "2026-12-04 21:39"
+}

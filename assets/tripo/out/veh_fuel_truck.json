@@ -1,0 +1,19 @@
+{
+ "id": "veh_fuel_truck",
+ "src": "veh_fuel_truck.glb",
+ "src_hash": "d616b84ea9c0",
+ "in_cfg": true,
+ "prop": true,
+ "tris_src": 18830,
+ "tris": 9800,
+ "tris_lo": 2450,
+ "scale": 9.5,
+ "size": [
+  4.14,
+  9.5,
+  4.58
+ ],
+ "kb": 978,
+ "kb_lo": 268,
+ "time": "2026-12-04 21:38"
+}

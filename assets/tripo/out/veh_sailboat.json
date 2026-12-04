@@ -1,0 +1,19 @@
+{
+ "id": "veh_sailboat",
+ "src": "veh_sailboat.glb",
+ "src_hash": "42acdc8a6f5e",
+ "in_cfg": true,
+ "prop": true,
+ "tris_src": 19378,
+ "tris": 7840,
+ "tris_lo": 1960,
+ "scale": 6.41211,
+ "size": [
+  2.14,
+  6.0,
+  6.29
+ ],
+ "kb": 863,
+ "kb_lo": 222,
+ "time": "2026-12-04 21:37"
+}

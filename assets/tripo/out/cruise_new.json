@@ -1,0 +1,19 @@
+{
+ "id": "cruise_new",
+ "src": "lm_cruise_new.glb",
+ "src_hash": "ff1bcc3c60a4",
+ "in_cfg": true,
+ "prop": false,
+ "tris_src": 17854,
+ "tris": 17854,
+ "tris_lo": 2966,
+ "scale": 169.21614,
+ "size": [
+  325.0,
+  75.0,
+  36.0
+ ],
+ "kb": 1383,
+ "kb_lo": 307,
+ "time": "2026-12-04 21:48"
+}
