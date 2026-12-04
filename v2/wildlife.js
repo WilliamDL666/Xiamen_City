@@ -1,6 +1,6 @@
 // ---------- 海上生物：海豚、海鸥、白鹭（生图建模 2026-12-05，总策划）----------
 // 模型：assets/bld/wildlife.glb（tools/v2/bld/b_wildlife.py）：dolphin（2.4 米）、gull（翼展 1.3）、egret（翼展 1.0、腿长 0.45），翅膀 *_wl / *_wr 单独节点
-// 海豚：同一时间最多一群（3～5 只），在镜头 900 米内的海面随机冒出来——鹭江、鼓浪屿周边、海上世界码头外；
+// 海豚（中华白海豚）：大的粉白色、一群里一只灰色小幼豚；同一时间最多一群（3～5 只），在镜头 900 米内的海面随机冒出来——鹭江、鼓浪屿周边、海上世界码头外；
 //   一边游一边轮流跃出水面（抛物线、身子跟着弧线抬头低头），出水、入水各溅一圈水花；游的时候背鳍露出水面；约 25 秒后潜下去不见
 // 海鸥、白鹭：海上世界码头、鹭江边、鼓浪屿东边海面三处各一小群，在上空绕圈（扇几下翅膀滑一段），
 //   不时有一只滑下来落在码头栈桥栏杆 / 风景船上（翅膀收起），过一会儿再飞回去
@@ -32,10 +32,15 @@ export async function makeWildlife(ctx) {
   // ================= 海豚 =================
   const AREAS = [off(170, 0), off(220, 120), [-2500, -3000], [-2450, -2000], [-2300, -1500], [-3850, -500], [-3500, -1400], [-3100, 600]].filter(([x, z]) => water(x, z));
   const pods = []; let podT = rnd(4, 10);
+  // 12-05 总策划：照厦门的中华白海豚——大的粉白色（身上带点粉红），一群里一只灰色小的（幼豚，模型原色）
+  const PINK = {}; SRC.dolphin.traverse(o => {if (!o.isMesh || PINK[o.material.name]) return; const m = o.material.clone(); m.userData.toy = true;
+    if (o.material.name === 'wl_dolphin_back') m.color.set('#f1c9c4'); else if (o.material.name === 'wl_dolphin_belly') m.color.set('#fbecea'); PINK[o.material.name] = m;});
+  const pinkify = o => o.traverse(q => {if (q.isMesh && PINK[q.material.name]) q.material = PINK[q.material.name];});
   function spawnPod(cx, cz) {
     let dir = null; for (let k = 0; k < 12 && !dir; k++) {const a = Math.random() * 6.28, dx = Math.cos(a), dz = Math.sin(a); if (water(cx + dx * 160, cz + dz * 160) && water(cx + dx * 80, cz + dz * 80)) dir = [dx, dz];} if (!dir) return null;
     const n = 3 + Math.floor(Math.random() * 3), P = {c: [cx, cz], d: dir, v: rnd(5, 7), t: 0, life: rnd(22, 30), m: []};
-    for (let i = 0; i < n; i++) {const o = SRC.dolphin.clone(true); o.scale.setScalar(rnd(.85, 1.1)); root.add(o); P.m.push({o, side: (i - (n - 1) / 2) * rnd(2.2, 3.2), back: rnd(0, 6), jT: rnd(.5, 4), j: -1, H: 0});}
+    for (let i = 0; i < n; i++) {const calf = i === n - 1, o = SRC.dolphin.clone(true); if (calf) o.scale.setScalar(rnd(.55, .65)); else {o.scale.setScalar(rnd(.9, 1.1)); pinkify(o);} root.add(o);
+      P.m.push({o, side: calf ? (n - 2 - (n - 1) / 2) * 2.7 + 1.4 : (i - (n - 1) / 2) * rnd(2.2, 3.2), back: calf ? rnd(1, 2.5) : rnd(0, 6), jT: rnd(.5, 4), j: -1, H: 0, calf});}   // 幼豚贴着最后一只大的游
     pods.push(P); return P;
   }
   function podsTick(dt) {
@@ -45,7 +50,7 @@ export async function makeWildlife(ctx) {
       const P = pods[k]; P.t += dt; const [dx, dz] = P.d, end = P.t > P.life;
       for (const D of P.m) {
         const s = P.v * P.t - D.back, x = P.c[0] + dx * s - dz * D.side, z = P.c[1] + dz * s + dx * D.side; let y = -.25, pitch = 0;
-        if (D.j < 0 && !end && (D.jT -= dt) <= 0) {D.j = 0; D.H = rnd(1.3, 2.2); splash(x, z, 12);}
+        if (D.j < 0 && !end && (D.jT -= dt) <= 0) {D.j = 0; D.H = D.calf ? rnd(.8, 1.2) : rnd(1.3, 2.2); splash(x, z, D.calf ? 8 : 12);}
         if (D.j >= 0) {D.j += dt / 1.1; const u = D.j; y = -.4 + 4 * u * (1 - u) * D.H; pitch = Math.atan2(4 * (1 - 2 * u) * D.H, P.v * 1.1);
           if (D.j >= 1) {D.j = -1; D.jT = rnd(2.5, 6); splash(x, z, 16);}}
         if (end) y = -.25 - (P.t - P.life) * 1.2;
