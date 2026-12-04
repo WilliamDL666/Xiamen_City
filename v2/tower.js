@@ -6,7 +6,7 @@
 // 坐标：塔楼本地 (lx, lz) 和 landmarks.js / mall.js 一样（原点两塔中点、x 沿两塔连线）；y 是世界高度。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeToy} from './toy.js?v=618';
+import {makeToy} from './toy.js?v=619';
 
 export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分段建（开场后在后台跑，每段之间让出主线程给画面，不再一口气卡一秒）
   const {THREE, scene} = ctx, {TW, MALL, mesh} = o;
