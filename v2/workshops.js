@@ -23,6 +23,8 @@ export function makeWorkShops(ctx) {
     (ctx.homeKitchens = ctx.homeKitchens || {}).bnb = {n: '沙坡尾民宿小屋', stove: p, fridge: p, virtual: true};}
   // 八市（bashi.js，买菜：grocery.js 读 ctx.market.stalls）
   import('./bashi.js?v=616').then(m => m.makeBashi(ctx)).catch(e => console.error('八市', e));
+  // 海上世界（seaworld.js，第三期：海边街区 + 摩天轮底座；点位 ctx.places.seaworld）
+  import('./seaworld.js?v=616').then(m => m.makeSeaWorld(ctx)).catch(e => console.error('海上世界', e));
   // 员工位交给打工框架（jobs.js 晚一点才起来，等它）
   (async () => {for (let n = 0; n < 240 && !(ctx.work && ctx.work.setStation); n++) await new Promise(r => setTimeout(r, 500));
     if (!ctx.work || !ctx.work.setStation) return;
