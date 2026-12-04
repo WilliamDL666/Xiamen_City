@@ -5,11 +5,13 @@
 // 流程：售票窗口按 F 买票（白天 ¥60、18:00 以后 ¥80，营业 09:00–23:00）→ 地上光柱带你走排队栏杆上站台 → 站到上客口按 F 排队，等下一个转到最低点的空舱
 //   → 舱底比站台高 0.1 米：0.6 秒把你从站台送进舱里（抬一步）→ 转一圈，镜头钉在舱里、鼠标可以自由看
 //   → 看向鼓浪屿、双子塔、邮轮中心、海沧大桥（傍晚是落日、夜里是灯海）那一边时，屏幕上方出一句看点；到最高点一句；转回最低点下舱、走到出口，再一句。
-// 中途 Esc：工作人员让舱停一下、提前下来（不退票）。
+// 中途 Esc：工作人员让舱停一下、提前下来（不退票）。舱里收起底部工具栏、任务卡（body.xferris）；排队栏杆里白天多、夜里少站几个路人。
 // 事件：ferris_ride（坐完一圈）、ferris_night（夜里坐完一圈）→ achv.js。对外 ctx.ferrisRide = {busy(), state()}
+import {makeFolk} from './toyfolk.js?v=623';
+
 export async function makeFerrisRide(ctx) {
   const PI = Math.PI, TAU = PI * 2;
-  const TX = await fetch('./data/content/shows.json?v=622').then(r => r.json()).then(j => j.ferris).catch(() => null) || {};
+  const TX = await fetch('./data/content/shows.json?v=623').then(r => r.json()).then(j => j.ferris).catch(() => null) || {};
   const pick = a => a && a.length ? a[Math.floor(Math.random() * a.length)] : '';
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
   const emit = (e, v) => {try {ctx.emit && ctx.emit(e, v);} catch (err) {}};
@@ -23,6 +25,8 @@ export async function makeFerrisRide(ctx) {
   const pr = document.createElement('div'); pr.className = 'panel xprompt'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; pr.style.display = 'none'; document.body.appendChild(pr);
   let prK = '';
   const show = (a, b = '') => {const k = a ? a + b : ''; if (k === prK) return; prK = k; if (!a) {pr.style.display = 'none'; return;} pr.style.display = 'flex'; pr.querySelector('span').textContent = a; pr.querySelector('small').textContent = b;};
+  // 舱里看风景：收起底部工具栏、右边任务卡和体力条，只留小地图、钱和时间（#mini、#hudw）和顶上的看点（总策划 12-05）
+  {const st = document.createElement('style'); st.textContent = 'body.xferris #bar,body.xferris #help,body.xferris #where,body.xferris #xent,body.xferris #qarrow,body.xferris .xprompt,body.xferris #gst,body.xferris #qtrack,body.xferris #rcard{opacity:0!important;pointer-events:none!important;transition:opacity .3s}'; document.head.appendChild(st);}
   const top = document.createElement('div');
   top.style.cssText = 'position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:30;max-width:min(560px,86vw);padding:10px 20px;border-radius:16px;background:rgba(255,250,240,.94);font:bold 17px "Microsoft YaHei",sans-serif;color:#3a2a20;box-shadow:0 8px 24px rgba(0,0,0,.18);text-align:center;display:none;transition:opacity .4s';
   document.body.appendChild(top);
@@ -69,7 +73,7 @@ export async function makeFerrisRide(ctx) {
   }
   function finish(early) {
     const r = ride; if (!r) return; ride = null;
-    ctx.onWalk = (ctx.onWalk || []).filter(f => f !== r.hold); removeEventListener('keydown', r.key, true);
+    ctx.onWalk = (ctx.onWalk || []).filter(f => f !== r.hold); removeEventListener('keydown', r.key, true); document.body.classList.remove('xferris');
     const F = SW(), P = ctx.__P, X = F.exit;
     P.x = X.x; P.z = X.z; P.y = X.y; P.yaw = X.yaw; P.pitch = 0;
     if (early) {say('提前下来了', '工作人员让舱停了一下，票就不退了');}
@@ -82,7 +86,7 @@ export async function makeFerrisRide(ctx) {
     const r = ride; r.t += dt;
     if (r.phase === 'wait') {if (lowAng(r.i) < .03 || lowAng(r.i) > TAU - .2) {r.phase = 'board'; r.t = 0; r.a0 = ctx.ferris.angle(); say('上舱', '舱底比站台高一点，抬脚 · 鼠标可以四处看 · Esc 提前下');}
       return;}
-    if (r.phase === 'board' && r.t >= .6) {r.phase = 'ride'; r.t = 0;}
+    if (r.phase === 'board' && r.t >= .6) {r.phase = 'ride'; r.t = 0; document.body.classList.add('xferris');}
     // 转了多少：angle 一直往上加，绕回 0 时补 2π
     const a = ctx.ferris.angle(); let d = a - r.a0; if (d < -PI) d += TAU; r.acc += d; r.a0 = a;
     if (r.phase !== 'ride') return;
@@ -96,6 +100,19 @@ export async function makeFerrisRide(ctx) {
       // 朝向约定：P.yaw = atan2(dx, dz) 就是看向 (dx, dz)（和 wear.js、sports.js 摆镜头一样）
       const dot = (fx * dx + fz * dz) / L; if (dot > Math.cos(25 / 180 * PI)) {r.seen[k] = true; say(pick(TX.views[k]), `约 ${L > 1000 ? (L / 1000).toFixed(1) + ' 公里' : Math.round(L) + ' 米'}`); break;}}
   });
+
+  // ---- 排队栏杆里的路人（总策划 12-05）：地编 queue 是 4 道之字形，每道两个端点；每道摆 6 个位置，白天站满七成、夜里两成，没开门不站 ----
+  let QF = null, QS = [], qT = 0;
+  function makeQueue() {const F = SW(); if (!F || !F.queue || F.queue.length < 2) return;
+    const items = []; for (let k = 0; k + 1 < F.queue.length; k += 2) {const a = F.queue[k], b = F.queue[k + 1], ry = Math.atan2(a.x - b.x, a.z - b.z);   // 往上客口那头走：每道从 b 走向 a（之字形，下一道反过来）
+      for (let j = 0; j < 6; j++) {const f = (j + .5) / 6; items.push({x: a.x + (b.x - a.x) * f, y: a.y, z: a.z + (b.z - a.z) * f, ry: k % 4 ? ry + PI : ry, v: 200 + items.length});}}
+    QF = makeFolk(ctx.THREE).crowd(ctx.scene, items, 'stand'); QS = items.map((it, i) => ({it, r: (Math.sin(i * 91.7 + 13.1) * 43758.5) % 1, on: null}));}
+  (ctx.onFrame = ctx.onFrame || []).push(dt => {qT -= dt || 0; if (qT > 0) return; qT = 2;
+    const F = SW(), cam = ctx.camera && ctx.camera.position; if (!F || !cam || Math.hypot(cam.x - F.hub.x, cam.z - F.hub.z) > 400) return;
+    if (!QF) {makeQueue(); if (!QF) return;}
+    const m = mday(), open = m >= OPEN[0] && m < OPEN[1], fill = !open ? 0 : (m >= 1140 || m < 360) ? .22 : .7;
+    QS.forEach((q, i) => {const on = Math.abs(q.r) < fill; if (on === q.on) return; q.on = on; const it = q.it; QF.set(i, it.x, on ? it.y : it.y - 8, it.z, it.ry, on ? 1 : .01);});
+    for (const im of QF.ims) im.instanceMatrix.needsUpdate = true;});
 
   // ---- 走近售票窗口 / 上客口按 F ----
   let near = null;

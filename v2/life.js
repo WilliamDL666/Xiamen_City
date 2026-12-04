@@ -1,0 +1,149 @@
+// ---------- 网购、摆家具（玩法设计 2026-12-05，总策划第三期第 3 批 ②）----------
+// 界面是 UI设计 的 lifeui.js（手机「网购」「家居」App，接口见 docs/会话笔记/UI设计-组件用法.md 第 11 节），这里提供 ctx.life。
+// 商品：v2/data/content/shop_items.json（外包 33 号）。家里的格子：地编 homegrid.js 的 ctx.homeGrid[帝景苑 dijing / 康莱德 conrad / 民宿 bnb]。
+// 买：onBuy(item) 扣钱（数量 × 单价），按种类送：
+//   家具 → 「已买」（家居 App 里点「摆放」）；
+//   盆栽、猫爬架、猫窝（to: 'home'）→ 直接送到家：自动摆在当前家里第一块空格子上，没地方就进「已买」；
+//   零食、收藏、黑胶、日用、猫粮、逗猫棒（to: 'bag'）→ 快递 30～60 分钟（游戏时间）送到，进背包；
+//   改车、出海这两类下一批再接（返回提示文字，不扣钱）。
+// 摆：onPlace(item, spot) 在 3D 里真的摆出来（spot 是 lifeui 摆放模式给的格子 + 世界坐标 + 朝向）；挡人（地毯除外），格子重算后那几格变成「不能摆」。
+//   模型：Tripo 家具（furn_*.glb，生图建模导入到 assets/bld/）到了把文件名加进 GLB_READY；没到之前按 size 画简单占位（每类一个样子）。
+// 收：onStow(id) 收回「已买」。存档 xm.life：每件 {uid, id, placed, home, c, r, rot, w, d, x, z, y, yaw}；开局等格子准备好再摆回去。
+// 对外：ctx.life = {owned, onBuy, onPlace, onStow, state, items}；变了发 ctx.emit('life')。
+export async function makeLife(ctx) {
+  const {THREE, scene} = ctx, PI = Math.PI;
+  const DATA = await fetch('./data/content/shop_items.json?v=623').then(r => r.json()).catch(() => null);
+  if (!DATA) return null;
+  const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
+  const emit = () => {try {ctx.emit && ctx.emit('life');} catch (e) {}};
+  const clock = () => ctx.game && ctx.game.clock ? ctx.game.clock() : 0;
+  const LS = 'xm.life', S = (() => {try {return Object.assign({own: [], ship: [], uid: 1}, JSON.parse(localStorage.getItem(LS)) || {});} catch (e) {return {own: [], ship: [], uid: 1};}})();
+  const save = () => {try {localStorage.setItem(LS, JSON.stringify(S));} catch (e) {}};
+  const ALL = {}; for (const k of ['online', 'furniture', 'cat', 'car', 'sea']) for (const o of DATA[k] || []) ALL[o.id] = Object.assign({kind: k}, o);
+  const isHomeThing = o => o && (o.kind === 'furniture' || o.to === 'home');   // 能摆在家里的
+  const sizeOf = o => (o && o.size) || [1, 1];
+
+  // ---- 3D：占位模型（每类一个样子；正面朝本地 +z，宽沿 x、深沿 z，脚底在 y = 0）----
+  const GLB_READY = new Set([]);   // 生图建模导入 Tripo 家具后，把文件名（不带 .glb）加进来，比如 'furn_sofa_rattan'
+  const GLB_NAME = {sofa_rattan: 'furn_sofa_rattan', sofa_modern: 'furn_sofa_modern', table_tea: 'furn_table_tea', bed_double: 'furn_bed_double', lamp_lantern: 'furn_lantern', lamp_floor: 'furn_floor_lamp',
+    rug_round: 'furn_rug_round', deco_gramophone: 'furn_record_player', deco_shell_mirror: 'furn_shell_mirror', aquarium: 'furn_aquarium', cat_tree: 'furn_cat_tree', cat_bed: 'furn_cat_bed', plant_bougainvillea: 'furn_bougainvillea'};
+  const MC = {};
+  const M = (c, o = {}) => MC[c + JSON.stringify(o)] || (MC[c + JSON.stringify(o)] = (() => {const m = new THREE.MeshStandardMaterial(Object.assign({color: c, roughness: .75}, o)); m.userData.toy = true; return m;})());
+  function box(g, w, h, d, x, y, z, c, o) {const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(c, o)); m.position.set(x, y + h / 2, z); m.castShadow = m.receiveShadow = true; g.add(m); return m;}
+  function cyl(g, r0, r1, h, x, y, z, c, o, seg = 16) {const m = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, seg), M(c, o)); m.position.set(x, y + h / 2, z); m.castShadow = m.receiveShadow = true; g.add(m); return m;}
+  function ball(g, r, x, y, z, c, o) {const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), M(c, o)); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m;}
+  function placeholder(o) {
+    const g = new THREE.Group(), [W, D] = sizeOf(o), w = W - .12, d = D - .12, id = o.id, cat = o.cat;
+    if (cat === 'sofa') {const c = id === 'sofa_rattan' ? '#c9a46a' : '#b9bcc0', cu = id === 'sofa_rattan' ? '#efe3c8' : '#d8dadd';
+      box(g, w, .38, d, 0, 0, 0, c); box(g, w - .2, .14, d - .25, 0, .38, .08, cu); box(g, w, .5, .18, 0, .38, -d / 2 + .09, c); for (const s of [-1, 1]) box(g, .16, .26, d, s * (w / 2 - .08), .38, 0, c);}
+    else if (cat === 'table') {box(g, w, .07, d, 0, .68, 0, '#7a3b22'); for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, .08, .68, .08, sx * (w / 2 - .1), 0, sz * (d / 2 - .1), '#6a321d');
+      box(g, .5, .02, .3, 0, .75, 0, '#4a2a18'); for (let i = 0; i < 3; i++) cyl(g, .04, .035, .06, -.12 + i * .12, .77, 0, '#f4f1ea');}
+    else if (cat === 'bed') {box(g, w, .3, d, 0, 0, 0, '#a8774a'); box(g, w - .08, .2, d - .15, 0, .3, .05, '#eef0f2'); box(g, w - .1, .06, d * .55, 0, .5, .2, '#b8c4cf');
+      for (const s of [-1, 1]) box(g, .55, .1, .3, s * w / 4, .5, -d / 2 + .3, '#ffffff'); box(g, w, .8, .1, 0, 0, -d / 2 + .05, '#8a5c38');}
+    else if (cat === 'lamp') {if (id === 'lamp_lantern') {cyl(g, .18, .2, .04, 0, 0, 0, '#3d2a20'); cyl(g, .025, .025, 1.2, 0, .04, 0, '#3d2a20'); const b = ball(g, .24, 0, 1.45, 0, '#d63b2f', {emissive: '#ff5a2a', emissiveIntensity: .5}); b.scale.y = 1.2; cyl(g, .1, .1, .05, 0, 1.71, 0, '#d9b24a');}
+      else {cyl(g, .18, .2, .04, 0, 0, 0, '#3a3f47'); const p = cyl(g, .02, .02, 1.6, -.15, .04, 0, '#3a3f47'); p.rotation.z = .12; const sh = cyl(g, .12, .22, .2, .05, 1.45, 0, '#f4efe2', {emissive: '#ffe7b0', emissiveIntensity: .4});}}
+    else if (cat === 'rug') {const m = cyl(g, w / 2, w / 2, .02, 0, 0, 0, '#e8dcc4', {}, 40); m.castShadow = false; const m2 = cyl(g, w / 2 - .18, w / 2 - .18, .022, 0, 0, 0, '#9cc0d6', {}, 40); m2.castShadow = false; const m3 = cyl(g, w / 2 - .32, w / 2 - .32, .024, 0, 0, 0, '#e8dcc4', {}, 40); m3.castShadow = false;}
+    else if (cat === 'aquarium') {box(g, w, .6, d, 0, 0, 0, '#8a5c38'); box(g, w - .06, .55, d - .06, 0, .6, 0, '#6ec6e8', {transparent: true, opacity: .55, roughness: .1}); box(g, w, .04, d, 0, 1.15, 0, '#3d2a20');
+      for (let i = 0; i < 4; i++) ball(g, .05, -w / 3 + i * w / 4.5, .78 + (i % 2) * .15, (i % 3 - 1) * .12, ['#ff8a3d', '#ffd23d', '#ff5a7a', '#5ad2ff'][i]); box(g, .1, .25, .1, w / 3, .6, 0, '#3fae6a');}
+    else if (id === 'deco_gramophone') {box(g, .7, .6, .6, 0, 0, 0, '#8a5c38'); box(g, .5, .12, .45, 0, .6, 0, '#5a3a22'); cyl(g, .19, .19, .02, 0, .72, 0, '#1d1a18'); const h = cyl(g, .22, .03, .4, .12, .78, -.12, '#d9b24a'); h.rotation.x = -.7;}
+    else if (id === 'deco_shell_mirror') {box(g, .3, .05, .3, 0, 0, 0, '#c9b48f'); box(g, .05, 1.0, .05, 0, .05, 0, '#c9b48f'); const r = new THREE.Mesh(new THREE.TorusGeometry(.32, .07, 8, 24), M('#f2e6d6')); r.position.set(0, 1.35, 0); g.add(r);
+      const mi = new THREE.Mesh(new THREE.CircleGeometry(.3, 24), M('#cfe3ee', {metalness: .6, roughness: .1})); mi.position.set(0, 1.35, .01); g.add(mi);}
+    else if (cat === 'plant') {cyl(g, .2, .15, .32, 0, 0, 0, id === 'plant_succulent' ? '#d9cbb4' : '#b5653a');
+      if (id === 'plant_succulent') {for (let i = 0; i < 5; i++) ball(g, .07, Math.cos(i * 1.3) * .1, .37, Math.sin(i * 1.3) * .1, i % 2 ? '#7fb37a' : '#a6c98a');}
+      else {ball(g, .34, 0, .72, 0, '#3f8a4a'); for (let i = 0; i < 9; i++) ball(g, .1, Math.cos(i * 2.1) * .28, .62 + (i % 3) * .14, Math.sin(i * 2.1) * .28, '#d63a8a');}}
+    else if (id === 'cat_tree') {box(g, .8, .06, .8, 0, 0, 0, '#c9b48f'); cyl(g, .07, .07, 1.5, -.2, .06, -.2, '#d9c7a0'); cyl(g, .07, .07, 1.0, .22, .06, .2, '#d9c7a0');
+      box(g, .55, .05, .45, -.1, .6, .05, '#c9b48f'); box(g, .5, .05, .5, -.15, 1.05, -.1, '#c9b48f'); box(g, .45, .3, .4, -.2, 1.56, -.2, '#a8774a');}
+    else if (id === 'cat_bed') {const t = new THREE.Mesh(new THREE.TorusGeometry(.3, .1, 8, 20), M('#c9a46a')); t.rotation.x = -PI / 2; t.position.y = .12; t.castShadow = true; g.add(t); cyl(g, .3, .3, .06, 0, 0, 0, '#efe3c8');}
+    else box(g, w, .6, d, 0, 0, 0, '#c9b48f');
+    return g;
+  }
+  const GL = ctx.GL;
+  function modelFor(o) {
+    const g = new THREE.Group(), nm = GLB_NAME[o.id];
+    if (nm && GLB_READY.has(nm) && GL) {const [W, D] = sizeOf(o);
+      GL.loadAsync(`../assets/bld/${nm}.glb`).then(gl => {const m = gl.scene; m.traverse(q => {if (q.isMesh) {q.castShadow = q.receiveShadow = true; [].concat(q.material).forEach(x => x && (x.userData.toy = true));}});
+        const b = new THREE.Box3().setFromObject(m), sz = b.getSize(new THREE.Vector3()), k = Math.min((W - .1) / (sz.x || 1), (D - .1) / (sz.z || 1));   // 缩到脚印里，脚底贴地
+        m.scale.setScalar(k); const b2 = new THREE.Box3().setFromObject(m), c = b2.getCenter(new THREE.Vector3()); m.position.set(-c.x, -b2.min.y, -c.z); g.add(m);})
+        .catch(() => g.add(placeholder(o)));}
+    else g.add(placeholder(o));
+    return g;
+  }
+
+  // ---- 摆好的家具：场景、挡人、格子 ----
+  // 每件家具单独挂在 scene 下：indoor.js / perf.js 按顶层对象缓存包围盒，几处家的家具放一个组里，盒子会落在别处，进了双子塔就被当成远处小东西藏掉
+  const MESH = new Map();   // uid → group
+  const grid = h => ctx.homeGrid && ctx.homeGrid[h];
+  function show(u) {const o = ALL[u.id]; if (!o) return; hide(u);
+    const g = modelFor(o); g.position.set(u.x, u.y, u.z); g.rotation.y = u.yaw; g.userData.noFarCull = true; g.name = 'furn_' + u.id; scene.add(g); MESH.set(u.uid, g);}
+  function hide(u) {const g = MESH.get(u.uid); if (g) {scene.remove(g); MESH.delete(u.uid);}}
+  // 挡人：每件摆好的（地毯除外）按格子方向的矩形；人脚在地板上下 1.5 米内才算
+  const inRect = (u, x, z, pad = 0) => {const G = grid(u.home); if (!G) return false; const dx = x - u.x, dz = z - u.z, a = Math.hypot(G.ax[0], G.ax[1]) || 1, b = Math.hypot(G.az[0], G.az[1]) || 1;
+    const p = (dx * G.ax[0] + dz * G.ax[1]) / a, q = (dx * G.az[0] + dz * G.az[1]) / b; return Math.abs(p) < u.w / 2 + pad && Math.abs(q) < u.d / 2 + pad;};
+  (ctx.blockers = ctx.blockers || []).push((x, z, y) => {for (const u of S.own) {if (!u.placed || u.id === 'rug_round' || Math.abs(y - u.y) > 1.5) continue; if (Math.abs(x - u.x) > 3 || Math.abs(z - u.z) > 3) continue; if (inRect(u, x, z)) return true;} return false;});
+  // 格子重算以后，把摆着的（含地毯）那几格标成「不能摆」
+  const hooked = new Set();
+  function hookGrid(h) {const G = grid(h); if (!G || hooked.has(h)) return; hooked.add(h); const r0 = G.refresh;
+    G.refresh = () => {r0();
+      // 地面高度不对的格子（帝景苑室内泳池、按摩池：池底比地板低 1.3 米，homegrid 当成了能摆）也不让摆
+      for (let r = 0; r < G.h; r++) for (let c = 0; c < G.w; c++) {if (G.cells[r * G.w + c] !== 0) continue; const a = G.at(c, r);
+        let top = null; for (const f of ctx.surfaces || []) {let y = null; try {y = f(a.x, a.z, G.y + 1);} catch (e) {} if (y != null && isFinite(y) && y <= G.y + 1 && (top == null || y > top)) top = y;}
+        if (top != null && top < G.y - .3) G.cells[r * G.w + c] = 1;}   // 脚下最高的那层面比地板低：是池子
+      for (const u of S.own) if (u.placed && u.home === h) for (let j = 0; j < u.d; j++) for (let i = 0; i < u.w; i++) {const c = u.c + i, r = u.r + j; if (c >= 0 && r >= 0 && c < G.w && r < G.h) G.cells[r * G.w + c] = 1;}
+      G.free = G.cells.filter(v => v === 0).length; return G;};}
+  const refresh = h => {const G = grid(h); if (G) {hookGrid(h); G.refresh();}};
+
+  // ---- 摆、收 ----
+  function placeUnit(u, spot) {Object.assign(u, {placed: true, home: spot.home, c: spot.c, r: spot.r, rot: spot.rot || 0, w: spot.w, d: spot.d, x: spot.x, z: spot.z, y: spot.y != null ? spot.y : grid(spot.home).y, yaw: spot.yaw});
+    show(u); save(); refresh(spot.home); emit();}
+  function onPlace(item, spot) {
+    const G = spot && grid(spot.home); if (!G) return '家里的格子还没准备好';
+    hookGrid(spot.home);
+    if (!G.can(spot.c, spot.r, spot.w, spot.d)) {toast('放不下', '换个地方，绿色才能放'); return false;}
+    const u = S.own.find(q => q.id === item.id && !q.placed); if (!u) {toast('没有这件', '先在「网购」里买'); return false;}
+    placeUnit(u, spot); toast('摆好了', `${ALL[u.id] ? ALL[u.id].n : u.id} · ${G.n}`); return true;
+  }
+  function onStow(id) {
+    const cur = ctx.homes && ctx.homes.state ? ctx.homes.state().cur : null;
+    const u = S.own.find(q => q.id === id && q.placed && q.home === cur) || S.own.find(q => q.id === id && q.placed); if (!u) return false;
+    hide(u); const h = u.home; u.placed = false; save(); refresh(h); emit(); toast('收起来了', `${ALL[id] ? ALL[id].n : id} · 在「家居」里可以再摆`); return true;
+  }
+  // 直接送到家：当前家里第一块放得下的空格（绕开留空格）
+  function autoPlace(u) {
+    const h = ctx.homes && ctx.homes.state ? ctx.homes.state().cur : null, G = h && grid(h); if (!G) return false; hookGrid(h);
+    const [W, D] = sizeOf(ALL[u.id]);
+    for (let r = 0; r < G.h; r++) for (let c = 0; c < G.w; c++) if (G.can(c, r, W, D)) {const a = G.at(c, r), b = G.at(c + W - 1, r + D - 1);
+      placeUnit(u, {home: h, c, r, rot: 0, w: W, d: D, x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, y: G.y, yaw: G.yaw}); return G.n;}
+    return false;
+  }
+
+  // ---- 买 ----
+  function onBuy(item) {
+    const o = ALL[item.id] || item, qty = Math.max(1, item.qty | 0 || 1), cost = (o.p || 0) * qty;
+    if (o.kind === 'car') return '改车配件下一批再开（先没扣钱）';
+    if (o.kind === 'sea') return '出海项目下一批再开（先没扣钱）';
+    const W = ctx.wallet; if (!W || !W.spend(cost, `网购 · ${o.n}${qty > 1 ? ' × ' + qty : ''}`)) return `钱不够：${o.n} 要 ¥${cost}`;
+    if (isHomeThing(o)) {const where = [];
+      for (let k = 0; k < qty; k++) {const u = {uid: S.uid++, id: o.id, placed: false}; S.own.push(u); if (o.to === 'home') {const at = autoPlace(u); if (at) where.push(at);}}
+      save(); emit();
+      if (o.to === 'home') toast('送到家了', where.length ? `${o.n} 摆在${where[0]}，「家居」里可以挪` : `${o.n} · 家里没地方了，在「家居」里摆`);
+      else toast('家具送到了', `${o.n} · 打开「家居」App 点「摆放」`);
+      return true;}
+    // 快递：30～60 分钟（游戏时间）到，进背包
+    S.ship.push({id: o.id, n: o.n, d: o.d || '', qty, due: clock() + 30 + Math.floor(Math.random() * 31)}); save(); emit();
+    return true;
+  }
+  let shipT = 0;
+  (ctx.onFrame = ctx.onFrame || []).push(dt => {shipT -= dt || 0; if (shipT > 0 || !S.ship.length) return; shipT = 2;
+    const now = clock(), due = S.ship.filter(s => s.due <= now); if (!due.length) return;
+    S.ship = S.ship.filter(s => s.due > now);
+    const G = ctx.game; for (const s of due) {if (G && G.consume) {G.consume({id: s.id, n: s.n, d: s.d, p: 0, kind: 'bag'}); if (s.qty > 1 && G.addItem) G.addItem(s.id, s.qty - 1);}}
+    save(); emit(); toast('快递到了', due.map(s => s.n + (s.qty > 1 ? ' × ' + s.qty : '')).join('、') + ' · 放进背包了');});
+
+  // ---- 开局：等格子准备好，把摆着的摆回去 ----
+  (async () => {for (let n = 0; n < 240 && !(ctx.homeGrid && ['dijing', 'conrad', 'bnb'].some(h => ctx.homeGrid[h])); n++) await new Promise(r => setTimeout(r, 500));
+    for (const u of S.own) if (u.placed && grid(u.home)) show(u);
+    for (const h of ['dijing', 'conrad', 'bnb']) if (grid(h)) refresh(h);})();   // 每处都挂上钩子重算一次（泳池格子、已摆的格子）
+
+  const owned = () => S.own.map(u => ({id: u.id, placed: !!u.placed, home: u.home || null}));
+  return ctx.life = Object.assign(ctx.life || {}, {owned, onBuy, onPlace, onStow, items: () => ALL, state: () => JSON.parse(JSON.stringify(S))});
+}
