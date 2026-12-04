@@ -114,20 +114,46 @@ def main():
     # ---- 第四批（外包任务书 18）：四个小游戏的物件和台面底图 → assets/ui/minigame/<游戏>/<名>.webp ----
     # 物件：先裁掉四周的透明边（留 4 像素），长边缩到 256，保留透明；底图 bg_*：缩到 1600 宽（竖图 1600 高）
     extra['minigame'] = {}
-    for g in ('milktea', 'cook', 'tea', 'shuffle', 'bbq'):   # bbq：外包任务书 22 的烤串（v2/bbq.js 用）
+    # 第五批（外包任务书 25、30，12-04）：customers / ui / fx / boss / deco / upgrade / home 七个新目录，四个小游戏目录也加了新图
+    # 规则：头像（customers、boss）256 正方形不裁；底图（bg_*、deco_*、rush_bg、*_shop_bg、shop_star_bg）按原比例、长边超过 1600 才缩，带透明的保留透明；
+    #       烤串整张 256 正方形不裁（生熟原地换图）；其余物件裁透明边、长边缩到 256（原图不到 256 的不放大）。
+    #       「成组」的图（生 / 烫好 / 烫老、空碗和各种满碗、杯子、蒸汽帧……）用同一个裁剪框（全组内容范围的并集），换图时取景一致。
+    import re
+    def is_bg(k): return k.startswith(('bg_', 'deco_')) or k in ('rush_bg', 'upgrade_shop_bg', 'shop_star_bg')
+    def group_of(g, k):
+        if g == 'cook':
+            if k.startswith('bowl_'): return 'bowl'
+            return re.sub(r'_(ok|over)$', '', k)
+        if g == 'tea':
+            if k.startswith('cup_'): return 'cup'
+            if k.startswith('leaves'): return 'leaves'
+            if k in ('teapot', 'teapot_open'): return 'teapot'
+            if re.match(r'pet_\d+$', k): return 'pet'
+        if g == 'milktea' and k.startswith('done_'): return 'done'
+        if g == 'fx': return re.sub(r'_\d+$', '', k)
+        if g == 'ui' and k.startswith('star_'): return 'star'
+        return k
+    def abox(im):   # 内容范围（alpha > 8），四周留 4 像素
+        bb = im.getchannel('A').point(lambda a: 255 if a > 8 else 0).getbbox() or (0, 0) + im.size
+        return (max(0, bb[0] - 4), max(0, bb[1] - 4), min(im.width, bb[2] + 4), min(im.height, bb[3] + 4))
+    for g in ('milktea', 'cook', 'tea', 'shuffle', 'bbq', 'customers', 'ui', 'fx', 'boss', 'deco', 'upgrade', 'home'):
         lst = extra['minigame'][g] = []
-        for k, p in raw(os.path.join('minigame', g), ('.png',)):
-            im = Image.open(p)
-            if k.startswith('bg_'):
-                im = im.convert('RGB'); w, h = im.size; sc = 1600 / max(w, h)
-                webp(im.resize((round(w * sc), round(h * sc)), Image.LANCZOS), os.path.join(OUT, 'minigame', g, k + '.webp'), q=76)
-            elif g == 'bbq':   # 烤串有生 / 熟成对的图（sk_pork / sk_pork_done…），烤熟时原地换图：不裁边，整张 256 正方形，两张取景一致
-                webp(im.convert('RGBA').resize((256, 256), Image.LANCZOS), os.path.join(OUT, 'minigame', g, k + '.webp'), q=82)
+        items = raw(os.path.join('minigame', g), ('.png',)); groups = {}
+        for k, p in items:
+            if not is_bg(k) and g not in ('bbq', 'customers', 'boss'):
+                im = Image.open(p).convert('RGBA'); b = abox(im); gk = group_of(g, k); u = groups.get(gk)
+                groups[gk] = b if not u else (min(u[0], b[0]), min(u[1], b[1]), max(u[2], b[2]), max(u[3], b[3]))
+        for k, p in items:
+            im = Image.open(p); dst = os.path.join(OUT, 'minigame', g, k + '.webp')
+            if is_bg(k):
+                im = rgb_or_rgba(p); w, h = im.size; sc = min(1, 1600 / max(w, h))
+                webp(im.resize((round(w * sc), round(h * sc)), Image.LANCZOS) if sc < 1 else im, dst, q=76)
+            elif g in ('bbq', 'customers', 'boss'):   # 烤串、头像：整张 256 正方形
+                webp(fit_square(im.convert('RGBA'), 256), dst, q=82)
             else:
-                im = im.convert('RGBA'); bb = im.getchannel('A').point(lambda a: 255 if a > 8 else 0).getbbox() or (0, 0) + im.size
-                bb = (max(0, bb[0] - 4), max(0, bb[1] - 4), min(im.width, bb[2] + 4), min(im.height, bb[3] + 4)); im = im.crop(bb)
-                sc = 256 / max(im.size); im = im.resize((max(1, round(im.width * sc)), max(1, round(im.height * sc))), Image.LANCZOS)
-                webp(im, os.path.join(OUT, 'minigame', g, k + '.webp'), q=82)
+                im = im.convert('RGBA').crop(groups[group_of(g, k)]); sc = min(1, 256 / max(im.size))
+                if sc < 1: im = im.resize((max(1, round(im.width * sc)), max(1, round(im.height * sc))), Image.LANCZOS)
+                webp(im, dst, q=82)
             lst.append(k)
     for k, p in raw('shop'):
         webp(rgb_or_rgba(p).resize((1200, 200), Image.LANCZOS), os.path.join(OUT, 'shop', k + '.webp')); extra['shop'].append(k)
