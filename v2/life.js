@@ -9,10 +9,11 @@
 // 摆：onPlace(item, spot) 在 3D 里真的摆出来（spot 是 lifeui 摆放模式给的格子 + 世界坐标 + 朝向）；挡人（地毯除外），格子重算后那几格变成「不能摆」。
 //   模型：Tripo 家具（furn_*.glb，生图建模导入到 assets/bld/）到了把文件名加进 GLB_READY；没到之前按 size 画简单占位（每类一个样子）。
 // 收：onStow(id) 收回「已买」。存档 xm.life：每件 {uid, id, placed, home, c, r, rot, w, d, x, z, y, yaw}；开局等格子准备好再摆回去。
-// 对外：ctx.life = {owned, onBuy, onPlace, onStow, state, items}；变了发 ctx.emit('life')。
+// 我的店：biz(id)、onBizBuy / onBizUpgrade / onBizHire（数值见下面「我的店」一节）。
+// 对外：ctx.life = {owned, onBuy, onPlace, onStow, biz, onBizBuy, onBizUpgrade, onBizHire, state, items}；变了发 ctx.emit('life')。
 export async function makeLife(ctx) {
   const {THREE, scene} = ctx, PI = Math.PI;
-  const DATA = await fetch('./data/content/shop_items.json?v=623').then(r => r.json()).catch(() => null);
+  const DATA = await fetch('./data/content/shop_items.json?v=624').then(r => r.json()).catch(() => null);
   if (!DATA) return null;
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
   const emit = () => {try {ctx.emit && ctx.emit('life');} catch (e) {}};
@@ -121,7 +122,7 @@ export async function makeLife(ctx) {
     const o = ALL[item.id] || item, qty = Math.max(1, item.qty | 0 || 1), cost = (o.p || 0) * qty;
     if (o.kind === 'car') return '改车配件下一批再开（先没扣钱）';
     if (o.kind === 'sea') return '出海项目下一批再开（先没扣钱）';
-    const W = ctx.wallet; if (!W || !W.spend(cost, `网购 · ${o.n}${qty > 1 ? ' × ' + qty : ''}`)) return `钱不够：${o.n} 要 ¥${cost}`;
+    const W = ctx.wallet; if (!W || !W.spend(cost, `网购 · ${o.n}${qty > 1 ? ' × ' + qty : ''}`)) return `钱不够：${o.n} 要 ¥${cost}，手里只有 ¥${W ? W.money : 0}`;
     if (isHomeThing(o)) {const where = [];
       for (let k = 0; k < qty; k++) {const u = {uid: S.uid++, id: o.id, placed: false}; S.own.push(u); if (o.to === 'home') {const at = autoPlace(u); if (at) where.push(at);}}
       save(); emit();
@@ -144,6 +145,58 @@ export async function makeLife(ctx) {
     for (const u of S.own) if (u.placed && grid(u.home)) show(u);
     for (const h of ['dijing', 'conrad', 'bnb']) if (grid(h)) refresh(h);})();   // 每处都挂上钩子重算一次（泳池格子、已摆的格子）
 
+  // =================== 我的店（第三期第 3 批 ③）：盘店、升级装修、雇人、每天结账 ===================
+  // 数值（玩法设计定，别让钱涨得太快）：
+  //   解锁：对应岗位打工到 Lv3（奶茶店 ← 摇奶茶、烤串摊 ← 夜市烤串、沙茶面店 ← 后厨）。
+  //   每天营业额 = 底数 × (1 + 已做装修的 % 之和) × (1 + 在岗员工的 % 之和) × (1 + 今天小事的 %)；一个员工都没有：老板一个人只开半天（× 0.5）。
+  //   进账 = 营业额 × 40%（扣掉原料、水电、房租）− 员工日薪，最少 0（不会倒扣钱）。
+  //   底数：奶茶店 1200、烤串摊 900、沙茶面店 1400。例：奶茶店刚盘下、不雇人每天约 ¥240；装修全满 + 三个员工约 ¥660，回本 40～90 天（游戏日）。
+  //   每天 0 点结账：前一天的进账打进钱包（最多补 7 天），记 1～2 条评价（装修、员工越多好评越多）。小事按日子和店算，一天一条。
+  const BZ = DATA.biz || {}, BIZ_BASE = {milktea: 1200, bbq: 900, noodle: 1400}, BIZ_JOB = {milktea: ['milktea', '摇奶茶'], bbq: ['stall', '夜市烤串'], noodle: ['cook', '后厨']}, NEED_LV = 3;
+  S.biz = S.biz || {};
+  const day = () => ctx.game && ctx.game.day ? ctx.game.day() : 0;
+  const hash = n => {const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x);};
+  const jobLv = j => {try {const o = ctx.work && ctx.work.jobs && ctx.work.jobs().find(q => q.id === j); return o ? o.lv || 1 : 1;} catch (e) {return 1;}};
+  function eventOf(id, d) {const ev = (BZ[id] && BZ[id].events) || []; if (!ev.length) return null; const k = ['milktea', 'bbq', 'noodle'].indexOf(id) + 1;
+    return hash(d * 7.3 + k * 13.1) < .25 ? null : ev[Math.floor(hash(d * 3.1 + k * 5.7) * ev.length)];}   // 四天里大约三天有一件小事
+  function dayCalc(id, d) {const b = BZ[id], st = S.biz[id]; if (!b || !st) return null;
+    const lvP = b.levels.slice(0, st.level).reduce((a, l) => a + (l.income || 0), 0);
+    const stP = st.staff.reduce((a, k) => a + ((+String(b.staff[k] && b.staff[k].effect).match(/([+-]?\d+)%/)?.[1]) || 0), 0);
+    const ev = eventOf(id, d), evP = ev ? ev.income : 0, wage = st.staff.reduce((a, k) => a + (b.staff[k] ? b.staff[k].wage : 0), 0);
+    const rev = Math.round(BIZ_BASE[id] * (1 + lvP / 100) * (1 + stP / 100) * (1 + evP / 100) * (st.staff.length ? 1 : .5));
+    return {rev, wage, income: Math.max(0, Math.round(rev * .4 - wage)), ev, evP};}
+  function biz(id) {const b = BZ[id]; if (!b) return null; const st = S.biz[id], [j, jn] = BIZ_JOB[id] || [], lv = jobLv(j);
+    if (!st) return {owned: false, canBuy: lv >= NEED_LV, need: `${jn}打工 Lv${NEED_LV}（现在 Lv${lv}）`, level: 0, staff: []};
+    const t = dayCalc(id, day());
+    return {owned: true, canBuy: false, level: st.level, staff: st.staff.slice(), days: Math.max(1, day() - st.since + 1), income: t.income,
+      today: {t: t.ev ? t.ev.t : '', pct: t.evP, income: t.income}, reviews: st.reviews.slice()};}
+  const money = () => ctx.wallet ? ctx.wallet.money : 0;
+  const pay = (n, what) => {const W = ctx.wallet; if (!W) return '钱包还没好'; if (!W.spend(n, what)) return `钱不够：${what}要 ¥${n}，手里只有 ¥${money()}`; return null;};
+  function onBizBuy(id) {const b = BZ[id], s0 = biz(id); if (!b) return '没有这家店'; if (s0.owned) return '已经是你的店了';
+    if (!s0.canBuy) return `还没解锁：${s0.need}`;
+    const e = pay(b.buy, `盘下${BIZ_NAME[id]}`); if (e) return e;
+    S.biz[id] = {level: 0, staff: [], since: day(), last: day(), reviews: [], earned: 0}; save(); emit(); ctx.emit && ctx.emit('biz_buy', id);
+    toast(`${BIZ_NAME[id]}是你的了`, '先雇个人看店，不然只开半天 · 每天 0 点结账进钱包'); return true;}
+  function onBizUpgrade(id) {const b = BZ[id], st = S.biz[id]; if (!st) return '先盘下这家店'; if (st.level >= b.levels.length) return '装修已经做满了';
+    const u = b.levels[st.level], e = pay(u.p, `${BIZ_NAME[id]} · ${u.n}`); if (e) return e;
+    st.level++; save(); emit(); toast(`${BIZ_NAME[id]} · ${u.n}`, `装修第 ${st.level} 档 · 每天营业额 +${u.income}%`); return true;}
+  function onBizHire(id, k) {const b = BZ[id], st = S.biz[id], p = b && b.staff[k]; if (!st) return '先盘下这家店'; if (!p) return '没有这个岗位'; if (st.staff.includes(k)) return '已经在岗了';
+    const e = pay(p.p, `${BIZ_NAME[id]} · 雇${p.n}`); if (e) return e;
+    st.staff.push(k); save(); emit(); toast(`雇了${p.n}`, `${p.effect} · 日薪 ¥${p.wage}（每天结账时扣）`); return true;}
+  const BIZ_NAME = {milktea: '奶茶店', bbq: '烤串摊', noodle: '沙茶面店'};
+  // 每天 0 点结账
+  function settle() {const d = day(); let tot = 0; const lines = [];
+    for (const id in S.biz) {const st = S.biz[id], b = BZ[id]; if (st.last == null) st.last = d; let n = 0;
+      while (st.last < d && n < 7) {const t = dayCalc(id, st.last); tot += t.income; st.earned += t.income; n++;
+        const good = hash(st.last * 9.7 + st.level) < Math.min(.95, .55 + .08 * st.level + .05 * st.staff.length), pool = (b.reviews || []).filter(r => !!r.good === good);
+        if (pool.length) st.reviews.unshift(pool[Math.floor(hash(st.last * 4.3 + 1) * pool.length)]); if (hash(st.last * 2.9) < .5 && pool.length > 1) st.reviews.unshift(pool[Math.floor(hash(st.last * 6.1 + 2) * pool.length)]);
+        st.reviews = st.reviews.slice(0, 8); st.last++;}
+      st.last = d; if (n) lines.push(id);}
+    if (tot > 0 && ctx.wallet) {ctx.wallet.add(tot, '我的店 · 结账'); toast(`我的店结账 +¥${tot}`, Object.keys(S.biz).map(id => BIZ_NAME[id]).join('、') + ' · 打开「我的店」看评价');}
+    if (lines.length) {save(); emit();}}
+  let bizT = 0;
+  (ctx.onFrame = ctx.onFrame || []).push(dt => {bizT -= dt || 0; if (bizT > 0) return; bizT = 3; if (Object.keys(S.biz).length) settle();});
+
   const owned = () => S.own.map(u => ({id: u.id, placed: !!u.placed, home: u.home || null}));
-  return ctx.life = Object.assign(ctx.life || {}, {owned, onBuy, onPlace, onStow, items: () => ALL, state: () => JSON.parse(JSON.stringify(S))});
+  return ctx.life = Object.assign(ctx.life || {}, {owned, onBuy, onPlace, onStow, biz, onBizBuy, onBizUpgrade, onBizHire, settle, items: () => ALL, state: () => JSON.parse(JSON.stringify(S))});
 }
