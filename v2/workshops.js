@@ -24,7 +24,7 @@ export function makeWorkShops(ctx) {
   // 八市（bashi.js，买菜：grocery.js 读 ctx.market.stalls）
   import('./bashi.js?v=617').then(m => m.makeBashi(ctx)).catch(e => console.error('八市', e));
   // 海上世界（seaworld.js，第三期：海边街区 + 摩天轮底座；点位 ctx.places.seaworld）
-  import('./seaworld.js?v=617').then(m => m.makeSeaWorld(ctx)).catch(e => console.error('海上世界', e));
+  import('./seaworld.js?v=617').then(m => m.makeSeaWorld(ctx)).then(() => import('./ferris.js?v=617')).then(m => m.makeFerris(ctx)).catch(e => console.error('海上世界', e));   // 生图建模 12-05：底座摆好以后接着装摩天轮转盘 + 吊舱（ferris.js）
   // 高崎机场（airport.js，第三期：北边界外的机场岛；点位 ctx.places.airport）
   import('./airport.js?v=617').then(m => m.makeAirport(ctx)).catch(e => console.error('高崎机场', e));
   // 夜空表演观赏点（showspots.js：海上世界看烟花、鹭江边看无人机秀；ctx.places.showSpots）

@@ -93,7 +93,7 @@ export async function makeNightLights(ctx) {
     const Pe = [], Ce = [], B = new THREE.Box3(), q4 = (a, b, c, d, col) => {for (const v of [a, b, c, a, c, d]) {Pe.push(v[0], v[1], v[2]); Ce.push(col[0], col[1], col[2]);}};
     const report = [];
     for (const o of scene.children) {
-      if (o === mesh || o === extra || o.isInstancedMesh || o.isLight || !o.children || !o.visible) continue;
+      if (o === mesh || o === extra || o.isInstancedMesh || o.isLight || !o.children || !o.visible || o.userData.noNightOutline) continue;   // noNightOutline：摩天轮这种不是楼的高东西不画楼顶灯带
       boxOf(o, B); if (B.isEmpty()) continue; const h = B.max.y - B.min.y, fx = B.max.x - B.min.x, fz = B.max.z - B.min.z;
       if (h < 60 || h > 400 || Math.max(fx, fz) > 110 || Math.max(fx, fz) < 8) continue;
       const cx = (B.min.x + B.max.x) / 2, cz = (B.min.z + B.max.z) / 2; if (TW && Math.hypot(cx - TW.x, cz - TW.z) < 160) continue;
