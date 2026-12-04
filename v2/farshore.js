@@ -44,8 +44,34 @@ export function makeFarShore(ctx) {
   {const x = 5794.8, z = -11517.3, h = 14.55; box(16, h, 10, x, h / 2, z - 4, 0, '#b9b4a8');}
   (ctx.blockers = ctx.blockers || []).push((x, z, y) => {for (const b of BLK) {if (y < b.y0) continue; const dx = x - b.x, dz = z - b.z, a = dx * b.ux + dz * b.uz, t = dx * -b.uz + dz * b.ux; if (Math.abs(a) < .6 && Math.abs(t) < b.w) return true;} return false;});
 
+  // ---- 护岸（12-05，总策划：城区北缘、机场岛四周那条 2 米直边）：往海里 5 米的灰色斜坡石块护岸，顶上一道矮栏，挡人挡车 ----
+  const WALLS = [];   // [x0, z0, x1, z1]
+  const seawall = (pts, ox, oz, gapFn) => {   // pts：沿岸折线（地面 2 米那条边），(ox, oz)：往海的方向
+    for (let i = 0; i + 1 < pts.length; i++) {const [ax, az] = pts[i], [bx, bz] = pts[i + 1]; if (gapFn && (gapFn(ax, az) || gapFn(bx, bz))) continue;
+      const q = (x, z, d, y) => [x + ox * d, y, z + oz * d], A = [q(ax, az, 0, 2), q(bx, bz, 0, 2), q(bx, bz, 5, -1.2), q(ax, az, 5, -1.2)], B = [q(ax, az, -.6, 2.05), q(bx, bz, -.6, 2.05), q(bx, bz, 0, 2.05), q(ax, az, 0, 2.05)];
+      for (const [Q, c] of [[A, '#8d8a83'], [B, '#b8b3a8']]) {const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...Q[0], ...Q[1], ...Q[2], ...Q[0], ...Q[2], ...Q[3]], 3)); g.computeVertexNormals();
+        if (g.attributes.normal.getY(0) < 0) g.setAttribute('position', new THREE.Float32BufferAttribute([...Q[0], ...Q[2], ...Q[1], ...Q[0], ...Q[3], ...Q[2]], 3)); g.computeVertexNormals(); G.push(col(g, c));}
+      const l = Math.hypot(bx - ax, bz - az), ry = Math.atan2(bx - ax, bz - az), mx = (ax + bx) / 2 - ox * .3, mz = (az + bz) / 2 - oz * .3;
+      box(.06, .06, l + .02, mx, 2.85, mz, ry, '#e8e6e0'); box(.1, .85, .1, ax - ox * .3, 2.42, az - oz * .3, 0, '#9a9a94');
+      WALLS.push([ax - ox * .3, az - oz * .3, bx - ox * .3, bz - oz * .3]);}};
+  // 城区北缘：地形块北界 z = −6400，只在地面高过海、地形块存在的地方；机场连城里那块地（x 3100～3305）留口
+  {const CK = ctx.city && ctx.city.CK, CH = ctx.W ? ctx.W.chunk : 256, ZE = -6400; let run = [];
+    // 往外 5 米落在机场岛或连城里那块地上的（岛的南边在这一带直接压着城区北缘，中间没有海）不做
+    const O = [3000, -6950], rl = Math.hypot(.766, -.643), rx = .766 / rl, rz = -.643 / rl, nx = -rz, nz = rx, onAirport = (x, z) => {const dx = x - O[0], dz = z - O[1], r = dx * rx + dz * rz, n = dx * nx + dz * nz; return (r > -640 && r < 640 && n > -120 && n < 470) || (r > -260 && r < -90 && n > 460 && n < 600);};
+    const flush = () => {if (run.length > 1) seawall(run, 0, -1, (x) => onAirport(x, ZE - 5)); run = [];};
+    for (let x = -4096; x <= 10752; x += 6) {const land = ctx.ground(x, ZE + 5) > 1 && (!CK || CK.get(Math.floor(x / CH) + ',-25')); if (land) run.push([x, ZE]); else flush();} flush();}
+  // 机场岛四周 + 连城里那块地的两边（照 airport.js 的机场坐标系；地块北界以南的那段在城里，不做）
+  {const O = [3000, -6950], rl = Math.hypot(.766, -.643), rx = .766 / rl, rz = -.643 / rl, nx = -rz, nz = rx, P = (r, n) => [O[0] + rx * r + nx * n, O[1] + rz * r + nz * n];
+    const line = (r0, n0, r1, n1, sr, sn, step = 4) => {const L = Math.hypot(r1 - r0, n1 - n0), k = Math.max(1, Math.round(L / step)), pts = []; for (let i = 0; i <= k; i++) pts.push(P(r0 + (r1 - r0) * i / k, n0 + (n1 - n0) * i / k));
+      const ox = rx * sr + nx * sn, oz = rz * sr + nz * sn; seawall(pts.filter(([x, z]) => z < -6402), ox, oz);};
+    line(-640, -120, 640, -120, 0, -1); line(640, -120, 640, 470, 1, 0); line(640, 470, -90, 470, 0, 1); line(-260, 470, -640, 470, 0, 1); line(-640, 470, -640, -120, -1, 0);
+    line(-90, 470, -90, 600, 1, 0); line(-260, 470, -260, 600, -1, 0);}
+  const segD = (x, z, w) => {const dx = w[2] - w[0], dz = w[3] - w[1], t = Math.max(0, Math.min(1, ((x - w[0]) * dx + (z - w[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(w[0] + dx * t - x, w[1] + dz * t - z);};
+  const WG = new Map(); for (const w of WALLS) {const k = Math.floor((w[0] + w[2]) / 2 / 64) + ',' + Math.floor((w[1] + w[3]) / 2 / 64); if (!WG.has(k)) WG.set(k, []); WG.get(k).push(w);}
+  ctx.blockers.push((x, z, y) => {if (y > 5 || z > -6300) return false; const i = Math.floor(x / 64), j = Math.floor(z / 64); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const w of WG.get((i + a) + ',' + (j + b)) || []) if (segD(x, z, w) < .4) return true; return false;});
+
   const m = new THREE.MeshLambertMaterial({vertexColors: true}); m.userData.noToy = true;
   const me = new THREE.Mesh(mergeGeometries(G.map(g => col(g))), m); me.name = 'farshore'; me.receiveShadow = false; me.castShadow = false; me.frustumCulled = false; scene.add(me);
-  console.log('远处对岸：北岸、西岸、断头收尾 2 处');
+  console.log(`远处对岸：北岸、西岸、断头收尾 2 处、护岸 ${WALLS.length} 段`);
   return me;
 }
