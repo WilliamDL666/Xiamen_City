@@ -49,10 +49,22 @@ export async function makeSeaFun(ctx) {
   const bx = (g, w, h, d, x, y, z, c, o) => {const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(c, o)); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m;};
   function hull(g, L, W, H, c) {const sh = new THREE.Shape(); sh.moveTo(-W / 2, -L / 2); sh.lineTo(W / 2, -L / 2); sh.lineTo(W / 2, L * .2); sh.quadraticCurveTo(W / 2, L * .42, 0, L / 2); sh.quadraticCurveTo(-W / 2, L * .42, -W / 2, L * .2); sh.lineTo(-W / 2, -L / 2);
     const geo = new THREE.ExtrudeGeometry(sh, {depth: H, bevelEnabled: false}); geo.rotateX(-PI / 2); geo.translate(0, -H * .35, 0); const m = new THREE.Mesh(geo, M(c)); m.castShadow = true; g.add(m); return m;}
+  // 生图建模 12-05：夜游小艇棚边一圈小灯泡（Tripo 模型里的灯泡是贴图，夜里不亮）——模型坐标里量的棚边：x ±1.62、z −4.65～2.75、棚边底 3.85；
+  //   每 0.45 米一颗，暖黄 / 橙 / 浅蓝轮流（和摩天轮灯珠一样用 MeshBasicMaterial + InstancedMesh）；夜里（ctx.onTod night > 0.5）亮，白天藏
+  let isNight = false; const BULBS = [];
+  (ctx.onTod = ctx.onTod || []).push(t => {const on = (t.night || 0) > .5; if (on === isNight) return; isNight = on; for (const b of BULBS) b.visible = on;});
+  function nightBulbs() {
+    const pts = [], X = 1.62, Z0 = -4.65, Z1 = 2.75, Y = 3.74, step = .45;
+    for (const [a, b] of [[[-X, Z0], [X, Z0]], [[X, Z0], [X, Z1]], [[X, Z1], [-X, Z1]], [[-X, Z1], [-X, Z0]]]) {const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / step)); for (let i = 0; i < n; i++) pts.push([a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]);}
+    const mat = new THREE.MeshBasicMaterial({color: '#ffffff'}); mat.userData.noToy = true;
+    const im = new THREE.InstancedMesh(new THREE.SphereGeometry(.075, 8, 6), mat, pts.length), m4 = new THREE.Matrix4(), COL = ['#ffd36a', '#ff9a4a', '#ffe9b0', '#7ad6ff'].map(c => new THREE.Color(c));
+    pts.forEach(([x, z], i) => {im.setMatrixAt(i, m4.makeTranslation(x, Y - (i % 2) * .05, z)); im.setColorAt(i, COL[i % COL.length]);});
+    im.frustumCulled = false; im.visible = isNight; BULBS.push(im); return im;
+  }
   function model(kind) {
     const g = new THREE.Group(), nm = {yacht: 'veh_yacht', jet: 'veh_jetski', sail: 'veh_sailboat', night: 'veh_nightboat'}[kind];
     if (GLB_READY.has(nm) && ctx.GL) {const len = {yacht: 15, jet: 3.2, sail: 6, night: 12}[kind];   // 生图建模 12-05：夜游小艇照实物 12 米
-      ctx.GL.loadAsync(`../assets/tripo/out/${nm}.glb?v=1`).then(gl => {const m = gl.scene, b = new THREE.Box3().setFromObject(m), sz = b.getSize(new THREE.Vector3()); m.scale.setScalar(len / Math.max(sz.x, sz.z)); const b2 = new THREE.Box3().setFromObject(m), c = b2.getCenter(new THREE.Vector3()); m.position.set(-c.x, -b2.min.y - len * .04, -c.z); m.traverse(o => {if (o.isMesh) o.castShadow = true;}); g.clear(); g.add(m);}).catch(() => {});}
+      ctx.GL.loadAsync(`../assets/tripo/out/${nm}.glb?v=1`).then(gl => {const m = gl.scene, b = new THREE.Box3().setFromObject(m), sz = b.getSize(new THREE.Vector3()); m.scale.setScalar(len / Math.max(sz.x, sz.z)); const b2 = new THREE.Box3().setFromObject(m), c = b2.getCenter(new THREE.Vector3()); m.position.set(-c.x, -b2.min.y - len * .04, -c.z); m.traverse(o => {if (o.isMesh) o.castShadow = true;}); g.clear(); g.add(m); if (kind === 'night') m.add(nightBulbs());}).catch(() => {});}
     if (kind === 'yacht' || kind === 'night') {const L = kind === 'yacht' ? 15 : 9, W = kind === 'yacht' ? 4.2 : 3;
       hull(g, L, W, 1.6, '#f4f4f2'); bx(g, W * .98, .12, L * .9, 0, 1.1, -L * .05, '#c9a47a');   // 甲板
       bx(g, W * .7, 1.4, L * .35, 0, 1.85, -L * .05, '#f4f4f2'); bx(g, W * .72, .5, L * .3, 0, 2.2, L * .02, '#2a5f86', {roughness: .2});   // 驾驶舱 + 窗
