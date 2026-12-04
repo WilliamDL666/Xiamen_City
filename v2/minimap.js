@@ -2,7 +2,7 @@
 // 小地图：步行/开车时车头朝上跟着转，俯瞰时上北下南，只标大地名和路名
 // 大地图：拖动平移、滚轮/双击/双指缩放；地名按缩放分级出现（区 → 街道、山、湖 → 社区、景点、学校 → 商店、餐馆、公交站），
 //         路名顺着路写；点一下弹出地点卡片，可以"去这里"；左上角能搜地名和路名
-import {ENTRANCES} from './entrances.js?v=626';
+import {ENTRANCES} from './entrances.js?v=627';
 // 入口图标（UI设计 U6）：门 = 橙色、轮渡 = 蓝色、缆车 = 青色；A 塔电梯在商场里面，并到商场正门那个图标上
 const ENT_IC = {door: ['#ff7a45', '门'], ferry: ['#2f8fe0', '船'], cable: ['#16a6a0', '缆']};
 const ENT_SHOW = ENTRANCES.filter(e => e.kind !== 'lift').map(e => {
@@ -101,10 +101,12 @@ export async function makeMinimap(ctx) {
   const bb = pts => {let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const [x, z] of pts) {x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z);} return [x0, z0, x1, z1];};
   const items = [];
   for (const r of D.land) items.push({t: 'land', r, b: bb(r[0])});
+  for (const r of ctx.mapLand || []) items.push({t: 'land', r, b: bb(r[0])});   // 地编 12-05：机场岛
   for (const r of D.green) items.push({t: 'green', r, b: bb(r[0])});
   for (const r of D.water) items.push({t: 'water', r, b: bb(r[0])});
   for (const p of D.bld) items.push({t: 'bld', p, b: bb(p)});
   for (const [c, p] of D.roads) items.push({t: 'road', c, p, b: bb(p)});
+  for (const [c, p] of ctx.mapRoads || []) items.push({t: 'road', c, p, b: bb(p)});   // 地编 12-05：运行时加的路（机场进岛车道）
   const LABS = (D.labels || []).map(([x, z, n, cat, rk], k) => ({t: 'lab', x, z, n, cat, rk, k}));
   for (const o of LABS) items.push(o);
   items.forEach((o, k) => {o.id = k; if (o.t === 'lab') put(o, o.x, o.z, o.x, o.z); else put(o, ...o.b);});

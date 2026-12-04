@@ -1,11 +1,13 @@
 // ---------- 高崎机场（地编 2026-12-05，总策划第三期设计第 4 节：坐观光航班）----------
-// 按游戏设定做：真实高崎机场在地图北边界外约 5 公里，这里在北边界外做一块「机场岛」，南边一条引道连回城里。
+// 按游戏设定做：真实高崎机场在地图北边界外约 5 公里，这里在北边界外做一块「机场岛」。进岛车道（12-05）从城里南北主路的断头接进来，
+//   到航站楼前一圈单行环路：门口那条是出发层落客车道（一排落客位），环路中间是停车场；车道数据在 airport_road.js（main.js 并进 street.json，车流、导航、小地图都认得）。
 // 跑道照真实方向 05 / 23（东北—西南），长 1100 米（游戏缩短）、宽 45 米；北边平行一条滑行道，两条联络道；停机坪 3 个机位（2 个廊桥、1 个远机位坐摆渡车）。
 // 航站楼能走进去：值机岛、安检 3 道、候机座椅、1～3 号登机口；塔台、风向标、跑道边灯（夜里亮）。
 // 只做场地和不动的东西：客机归生图建模（plane.glb），起降、飞行流程归玩法设计。
 // 对外：ctx.places.airport = {terminal, checkin, security, gates, stands, runway, taxi, tower, entrance, bus}
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=626';
+import {makeFolk} from './toyfolk.js?v=627';
+import {airportRoads} from './airport_road.js?v=627';
 
 const A0 = [3000, -6950], RD = [.766, -.643];   // 原点、跑道方向（往东北）
 
@@ -31,11 +33,29 @@ export async function makeAirport(ctx) {
   rect(IR[0], IR[1], IN[0], IN[1], y0 - .02, '#7fa35a');                                       // 草地
   {const q = (r, n, y) => W3(r, n, y); for (const [a, b] of [[[IR[0], IN[0]], [IR[1], IN[0]]], [[IR[1], IN[0]], [IR[1], IN[1]]], [[IR[1], IN[1]], [IR[0], IN[1]]], [[IR[0], IN[1]], [IR[0], IN[0]]]]) {
     const arr = [...q(...a, y0 - .02), ...q(...b, y0 - .02), ...q(...b, -3), ...q(...a, y0 - .02), ...q(...b, -3), ...q(...a, -3)]; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); g.computeVertexNormals(); add(g, '#8c877c');}}   // 护岸
-  // 引道：航站楼正门往南（朝城里）一直铺到地图北边界里面
-  const ER = 0; rect(ER - 14, ER + 14, IN[1] - 2, IN[1] + 140, y0 + .01, '#5d6166'); rect(ER - .15, ER + .15, IN[1], IN[1] + 140, y0 + .03, '#f2f2ee');
-  for (const s of [-1, 1]) rect(ER + s * 14, ER + s * 17, IN[1] - 2, IN[1] + 140, y0 + .02, '#cfc8b8');
-  if (ctx.city && ctx.city.hideAt) for (let n = IN[1]; n < IN[1] + 150; n += 12) ctx.city.hideAt(...P(ER, n), 18);
-  {const prev = ctx.noTree; ctx.noTree = (x, z, sc) => {const [r, n] = L(x, z); return (r > IR[0] && r < IR[1] && n > IN[0] && n < IN[1]) || (Math.abs(r - ER) < 18 && n > IN[1] - 5 && n < IN[1] + 150) || !!(prev && prev(x, z, sc));};}
+  // ---- 进岛车道、环路、停车场（车道数据 airport_road.js）----
+  const AR = ctx.airportRoad || airportRoads(), NECK = {r0: -260, r1: -90, n0: IN[1] - 2, n1: 600}, yw = (fr, fn) => Math.atan2(rx * fr + nx * fn, rz * fr + nz * fn);
+  rect(NECK.r0, NECK.r1, NECK.n0, NECK.n1, y0 - .02, '#7fa35a');                                   // 岛和主路断头之间补一块地
+  const roadStrip = (C, w, y, c) => {const arr = []; for (let i = 0; i + 1 < C.length; i++) {const a = C[i], b = C[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, er = -(b[1] - a[1]) / l * w / 2, en = (b[0] - a[0]) / l * w / 2;
+      const q = (r, n) => W3(r, n, y); arr.push(...q(a[0] + er, a[1] + en), ...q(b[0] + er, b[1] + en), ...q(b[0] - er, b[1] - en), ...q(a[0] + er, a[1] + en), ...q(b[0] - er, b[1] - en), ...q(a[0] - er, a[1] - en));}
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); g.computeVertexNormals(); if (g.attributes.normal.getY(0) < 0) {const p2 = g.attributes.position; for (let i = 0; i < p2.count; i += 3) {const t = [p2.getX(i + 1), p2.getY(i + 1), p2.getZ(i + 1)]; p2.setXYZ(i + 1, p2.getX(i + 2), p2.getY(i + 2), p2.getZ(i + 2)); p2.setXYZ(i + 2, ...t);} g.computeVertexNormals();} add(g, c);};
+  const offC = (C, o) => C.map((p, i) => {const a = C[Math.max(0, i - 1)], b = C[Math.min(C.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - (b[1] - a[1]) / l * o, p[1] + (b[0] - a[0]) / l * o];});
+  const dashed = (C, o, y, c, on = 3, off = 3) => {const D = offC(C, o); for (let i = 0; i + on < D.length; i += on + off) roadStrip(D.slice(i, i + on + 1), .15, y, c);};
+  // 主路断头那一段（地形网格到 z −6400 就没了）也补上路面，跟进岛路接齐
+  {const tail = [AR.L(3216, -6372), AR.L(3196.5, -6451)]; roadStrip(tail, 26, y0 + .015, '#4a4e53');}
+  roadStrip(AR.ACC, 15.5, y0 + .02, '#4a4e53'); for (const o of [-.18, .18]) roadStrip(offC(AR.ACC, o), .12, y0 + .03, '#f0c419'); dashed(AR.ACC, 3.5, y0 + .03, '#f4f4f0'); dashed(AR.ACC, -3.5, y0 + .03, '#f4f4f0');
+  for (const o of [-7.4, 7.4]) roadStrip(offC(AR.ACC, o), .15, y0 + .03, '#f4f4f0');
+  roadStrip(AR.LOOP, 8.5, y0 + .02, '#4a4e53'); dashed(AR.LOOP, 0, y0 + .03, '#f4f4f0'); for (const o of [-4, 4]) roadStrip(offC(AR.LOOP, o), .15, y0 + .03, '#f4f4f0');
+  // 航站楼门口人行道 + 落客位（门口那段靠楼的车道，每 6.5 米一个，地上白框）
+  rect(-76, 76, 340, AR.curb.n0 - .2, y0 + .035, '#d8d2c6');   // 航站楼陆侧墙在 n = 340
+  const DROP = []; for (let r = AR.curb.r0; r + 6 <= AR.curb.r1; r += 6.5) {for (const [a, b, c2, d2] of [[r, r + 6, AR.curb.n0, AR.curb.n0 + .15], [r, r + 6, AR.curb.n1 - .15, AR.curb.n1], [r, r + .15, AR.curb.n0, AR.curb.n1], [r + 5.85, r + 6, AR.curb.n0, AR.curb.n1]]) rect(a, b, c2, d2, y0 + .04, '#f4f4f0');
+    const [x, z] = P(r + 3, (AR.curb.n0 + AR.curb.n1) / 2); DROP.push({x, z, y: y0, yaw: yw(-1, 0)});}
+  // 停车场：四排车位（2.6 × 5 米），中间通道
+  const PK = AR.PARK; rect(PK.r0, PK.r1, PK.n0, PK.n1, y0 + .025, '#5a5e63');
+  for (const [r, n] of [[-3.2, AR.curb.n0 - .6], [3.2, AR.curb.n0 - .6], [-42.3, PK.n1 + .6], [-37.7, PK.n1 + .6]]) box(r, n, .12, .12, y0, 2.5, '#9aa1a6');   // 两块新牌子的杆
+  const PARKS = []; for (const [n0, n1, fn] of [[PK.n0, PK.n0 + 5, 1], [PK.n0 + 11, PK.n0 + 16, -1], [PK.n1 - 16, PK.n1 - 11, 1], [PK.n1 - 5, PK.n1, -1]]) for (let r = PK.r0 + 1; r + 2.6 <= PK.r1 - 1; r += 2.6) {rect(r, r + .12, n0, n1, y0 + .035, '#f4f4f0'); const [x, z] = P(r + 1.3, (n0 + n1) / 2); PARKS.push({x, z, y: y0, yaw: yw(0, fn)});}
+  {const prev = ctx.noTree; ctx.noTree = (x, z, sc) => {const [r, n] = L(x, z); return (r > IR[0] && r < IR[1] && n > IN[0] && n < IN[1]) || (r > NECK.r0 && r < NECK.r1 && n > NECK.n0 && n < NECK.n1 + 30) || !!(prev && prev(x, z, sc));};}
+  if (ctx.city && ctx.city.hideAt) for (let n = NECK.n0; n < NECK.n1 + 30; n += 14) for (let r = NECK.r0; r < NECK.r1; r += 14) ctx.city.hideAt(...P(r, n), 9);
 
   // ===== 2. 跑道 05 / 23、滑行道、联络道 =====
   const RW = {r0: -550, r1: 550, w: 45};
@@ -71,7 +91,7 @@ export async function makeAirport(ctx) {
   wallLine(TB.n1, DOORS.map(c => [c, 6]), true); wallLine(TB.n0, GATES.map(g => [g.r, 4]), true);
   for (const r of [TB.r0, TB.r1]) {box(r, tbn, tbW, .5, y0, TB.H, '#eef0f2'); solid(r - .3, r + .3, TB.n0, TB.n1, y0 + TB.H);}
   // 正门雨篷 + 大字
-  box(tbr, TB.n1 + 6, 12, tbL - 20, y0 + 6.5, .5, '#f2f4f6'); for (const r of [-40, -10, 10, 40]) cyl(r, TB.n1 + 11, .25, .25, y0, 6.5, '#c9cdd2');
+  box(tbr, TB.n1 + 6, 12, tbL - 20, y0 + 6.5, .5, '#f2f4f6'); for (const r of [-40, -10, 10, 40]) cyl(r, TB.n1 + 5, .25, .25, y0, 6.5, '#c9cdd2');   // 雨篷柱子在人行道上，不压落客车道
   // 值机岛（陆侧进门往里，两排各 6 个柜台）
   const CHECK = [];
   for (const [rc, sg] of [[-35, 1], [35, 1]]) {box(rc, 327, 2.2, 18, y0, 1.05, '#7c8a96'); box(rc, 327, 2.3, 18.2, y0 + 1.05, .06, '#e8ecef'); box(rc, 325.6, .6, 18, y0, .5, '#3d4246');   // 柜台 + 行李传送带
@@ -112,7 +132,7 @@ export async function makeAirport(ctx) {
   // ===== 5. 招牌（贴图集）=====
   const SG = [{r: tbr, n: TB.n1 + .5, y: y0 + TB.H - 4.2, w: 36, h: 4, txt: '厦门高崎国际机场', bg: '#1d4f91', face: 1},
     ...[-35, 35].map(rc => ({r: rc, n: 329 - .2, y: y0 + 3.55, w: 8, h: 1.4, txt: '值机', bg: '#1d4f91', face: 1})), {r: 0, n: 316 + .45, y: y0 + 3.25, w: 10, h: 1.1, txt: '安检', bg: '#1d4f91', face: 1},
-    ...GATES.map(g => ({r: g.r, n: TB.n0 + 1.05, y: y0 + 3.05, w: 3, h: .9, txt: `${g.k + 1} 号登机口`, bg: '#1d4f91', face: 1})), {r: GATES[2].r + 6, n: TB.n0 - 8.56, y: y0 + 2.45, w: 2, h: .55, txt: '摆渡车', bg: '#1d4f91', face: -1},
+    ...GATES.map(g => ({r: g.r, n: TB.n0 + 1.05, y: y0 + 3.05, w: 3, h: .9, txt: `${g.k + 1} 号登机口`, bg: '#1d4f91', face: 1})), {r: GATES[2].r + 6, n: TB.n0 - 8.56, y: y0 + 2.45, w: 2, h: .55, txt: '摆渡车', bg: '#1d4f91', face: -1}, {r: 0, n: AR.curb.n0 - .6, y: y0 + 2.4, w: 7, h: 1.1, txt: '出发 · 落客区', bg: '#1d4f91', face: 1}, {r: -40, n: PK.n1 + .6, y: y0 + 2.2, w: 5, h: 1.1, txt: 'P 停车场', bg: '#1d4f91', face: 1},
     {r: RW.r0 + 60, n: 0, y: y0 + .07, w: 16, h: 24, txt: '05', bg: '#3c3f44', ground: true, face: 1}, {r: RW.r1 - 60, n: 0, y: y0 + .07, w: 16, h: 24, txt: '23', bg: '#3c3f44', ground: true, face: -1}];
   {const cw = 512, ch = 128, cv = document.createElement('canvas'); cv.width = cw; cv.height = ch * SG.length; const q = cv.getContext('2d');
     SG.forEach((g, i) => {q.fillStyle = g.bg; q.fillRect(0, i * ch, cw, ch); q.fillStyle = '#ffffff'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.font = `bold ${g.ground ? 110 : g.txt.length > 6 ? 62 : 78}px "Microsoft YaHei","SimHei",sans-serif`; q.fillText(g.txt, cw / 2, i * ch + ch / 2 + 4);});
@@ -138,7 +158,7 @@ export async function makeAirport(ctx) {
   const bridgeAt = (r, n) => {for (const s of SURF) {const {a, b} = s, dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz, f = ((r - a[0]) * dx + (n - a[1]) * dz) / l2; if (f < 0 || f > 1) continue;
       const px = a[0] + dx * f, pz = a[1] + dz * f; if (Math.hypot(r - px, n - pz) > 1.6) continue; return y0 + s.H0 + (s.H1 - s.H0) * f;} return null;};
   ctx.surfaces.push((x, z) => {const [r, n] = L(x, z); if (!(r === r && n === n)) return null; if (r < IR[0] - 5 || r > IR[1] + 5 || n < IN[0] - 5 || n > IN[1] + 160) return null; const b = bridgeAt(r, n); if (b != null) return b;
-    if ((r > IR[0] && r < IR[1] && n > IN[0] && n < IN[1]) || (Math.abs(r - ER) < 17 && n >= IN[1] - 2 && n < IN[1] + 140)) return y0; return null;});
+    if ((r > IR[0] && r < IR[1] && n > IN[0] && n < IN[1]) || (r > NECK.r0 && r < NECK.r1 && n >= NECK.n0 && n < NECK.n1)) return y0; return null;});
   (ctx.blockers = ctx.blockers || []).push((x, z, y) => {const [r, n] = L(x, z); if (r < TB.r0 - 30 || r > TB.r1 + 200 || n < TB.n0 - 60 || n > TB.n1 + 20) return false; if (bridgeAt(r, n) != null && y > y0 + .5) return false;
     for (const b of BLK) if (y < b[4] - .7 && r > b[0] - .3 && r < b[1] + .3 && n > b[2] - .3 && n < b[3] + .3) return true; return false;});
   (ctx.freeZones = ctx.freeZones || []).push((x, z) => {const [r, n] = L(x, z); return r > TB.r0 && r < TB.r1 && n > TB.n0 && n < TB.n1;});
@@ -163,11 +183,12 @@ export async function makeAirport(ctx) {
     stands: STANDS.map(s => ({...pt(s.r, s.n, y0, 0, 1), nose: 'yaw 是机头朝向（朝航站楼）'})),
     runway: {a: pt(RW.r0, 0, y0, 1, 0), b: pt(RW.r1, 0, y0, -1, 0), w: RW.w, len: RW.r1 - RW.r0, dir: [rx, rz], names: ['05', '23']},
     taxi: [pt(0, AP.n0), pt(0, TX), pt(RW.r0 + 20, TX), pt(RW.r0 + 20, 0, y0, 1, 0)].map(p => ({x: p.x, z: p.z})),
+    dropoff: DROP, parking: PARKS, road: {lanes: AR.lanes.map(l => l.r), entry: (([x, z]) => ({x, z}))(P(...AR.ACC[0]))},
     tower: pt(TW_.r, TW_.n), frame: {O: A0, r: [rx, rz], n: [nx, nz]},
   };
   ctx.places = Object.assign(ctx.places || {}, {airport: out});
   // 飞行镜头的地图边界扩到包住机场岛、引道、跑道两头和起飞爬升段（往东北爬到 450 米约 3.3 公里）
-  {const B = (ctx.camBounds || (ctx.W && ctx.W.bounds) || [-1e9, -1e9, 1e9, 1e9]).slice(), pts = [P(IR[0], IN[0]), P(IR[1], IN[0]), P(IR[0], IN[1] + 140), P(IR[1], IN[1] + 140), P(RW.r1 + 3400, 0), P(RW.r0 - 1500, 0)];
+  {const B = (ctx.camBounds || (ctx.W && ctx.W.bounds) || [-1e9, -1e9, 1e9, 1e9]).slice(), pts = [P(IR[0], IN[0]), P(IR[1], IN[0]), P(IR[0], IN[1]), P(IR[1], IN[1]), P(NECK.r0, NECK.n1), P(NECK.r1, NECK.n1), P(RW.r1 + 3400, 0), P(RW.r0 - 1500, 0)];
     for (const [x, z] of pts) {B[0] = Math.min(B[0], x - 200); B[1] = Math.min(B[1], z - 200); B[2] = Math.max(B[2], x + 200); B[3] = Math.max(B[3], z + 200);} ctx.camBounds = B; out.camBounds = B;}
   if (ctx.spots && !ctx.spots.some(s => s.name === '高崎机场')) ctx.spots.push({name: '高崎机场', sub: '航站楼 · 观光航班', x: out.entrance.x, z: out.entrance.z + 0, yaw: out.entrance.yaw});
   console.log(`高崎机场：跑道 ${RW.r1 - RW.r0} 米、机位 ${STANDS.length}、值机柜台 ${CHECK.length}、安检 ${SEC.length}、登机口 ${GATES.length}（廊桥 ${BRIDGES.length}）`);
