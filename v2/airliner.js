@@ -2,10 +2,11 @@
 // 模型：assets/bld/airliner.glb（tools/v2/bld/b_airliner.py）：白色窄体双发、海蓝腰线、无标志；节点 body + gear（起落架，起飞后藏）
 //   原点 = 主起落架正下方地面（抬头绕这一点转）；机头 +Z；前登机门在原点前约 16.5 米、机身左侧
 // 场地照地编 airport.js 的 ctx.places.airport：frame（r 沿跑道往东北、n 往东南朝航站楼）、stands、runway、taxi
-//   停机位：机头朝跑道（−n），前门对着廊桥头（stand 点）→ 主起落架在 stand 点往航站楼方向 16.5 米
+//   停机位：机头朝航站楼（+n，照真实机场；地编 12-05 改），前门对着廊桥头（stand 点）→ 主起落架在 stand 点往跑道方向 16.5 米
 // 段：park（停在机位，默认 0 号）→ taxi_out（沿机位线到滑行道 → 西南头联络道 → 05 跑道头对正）
+//     （滑出先由拖车往后推出机位、推到滑行道上机头转向西南，停 3 秒摘拖车，再自己滑）
 //     → takeoff（05 方向往东北：加速到 66 m/s 抬头 10°，离地后 8° 爬升、5 秒收起落架，450 米高后藏起来 = away）
-//     land（23 方向从东北进近：3° 下滑、拉平、接地后刹车到 9 m/s）→ taxi_in（西南头联络道 → 滑行道 → 过机位 35 米停 → 拖车倒推进机位，机头朝跑道）
+//     land（23 方向从东北进近：3° 下滑、拉平、接地后刹车到 9 m/s）→ taxi_in（西南头联络道 → 滑行道 → 拐进机位，机头朝前自己开进去，停在停止线）
 // 对外：ctx.airliner = {play(段名, {stand}) → Promise（段跑完 resolve）, update(dt), pos, root, seg(), rate}
 //   pos 每帧更新：{x, y, z, yaw, pitch, v（米/秒）, seg}；rate 是播放倍速（默认 1，真实速度，滑出约 1.5 分钟）
 //   play 不接前一段也行：takeoff 不在跑道头就先放到跑道头，taxi_out 不在机位就先放到机位，taxi_in 不在跑道上就先放到脱离点
@@ -29,7 +30,7 @@ export async function makeAirliner(ctx) {
   const W = (r, n) => [O[0] + RV[0] * r + NV[0] * n, O[1] + RV[1] * r + NV[1] * n];
   const L = (x, z) => {const dx = x - O[0], dz = z - O[1]; return [dx * RV[0] + dz * RV[1], dx * NV[0] + dz * NV[1]];};
   const RW1 = L(A.runway.b.x, A.runway.b.z)[0], TX = L(A.taxi[1].x, A.taxi[1].z)[1], LINK = L(A.taxi[2].x, A.taxi[2].z)[0];
-  const STANDS = A.stands.map(s => {const [r, n] = L(s.x, s.z); return {r, n: n + DOOR};});   // 主起落架位置
+  const STANDS = A.stands.map(s => {const [r, n] = L(s.x, s.z); return {r, n: n - DOOR};});   // 主起落架位置（机头朝楼，起落架在前门往跑道 16.5 米）
   const S = {r: 0, n: 0, h: 0, dr: 0, dn: -1, pitch: 0, v: 0};   // 状态：位置、离地高、机头方向（r, n 平面单位向量）、俯仰、速度
   const pos = {x: 0, y: 0, z: 0, yaw: 0, pitch: 0, v: 0, seg: 'park'};
   let seg = 'park', Q = [], cur = null, done = null, stand = 0;
@@ -68,7 +69,7 @@ export async function makeAirliner(ctx) {
   const waitStep = sec => ({update(dt) {return (sec -= dt) <= 0;}});
   const gearDown = on => {if (gear) gear.visible = on;};
   function placeAt(r, n, dr, dn) {Object.assign(S, {r, n, h: 0, dr, dn, pitch: 0, v: 0}); root.visible = true; gearDown(true);}
-  const parkAt = k => {stand = k; const st = STANDS[k]; placeAt(st.r, st.n, 0, -1);};
+  const parkAt = k => {stand = k; const st = STANDS[k]; placeAt(st.r, st.n, 0, 1);};   // 机头朝航站楼
   const onRunwayLineup = () => S.h === 0 && Math.abs(S.n) < 3 && Math.abs(S.r - (LINK + 50)) < 15 && S.dr > .9;
 
   // 起飞（05：往 +r）：滑跑加速 → 抬头 → 爬升收轮 → 450 米高藏起来
@@ -96,13 +97,13 @@ export async function makeAirliner(ctx) {
     park: o => [{start() {parkAt(o.stand ?? stand);}, update: () => true}],
     taxi_out: o => {const k = o.stand ?? stand, st = STANDS[k];
       return [{start() {if (o.prev !== 'park' || k !== stand) parkAt(k);}, update: () => true},
-        pathStep([[st.r, TX], [LINK, TX], [LINK, 0], [LINK + 50, 0]]), waitStep(2)];},
+        pathStep([[st.r, TX + 26], [st.r + 26, TX]], {v: 1.6, a: .3, rev: true, fil: 26}), waitStep(3),   // 拖车往后推出机位，推上滑行道时机头转向西南（−r）；停 3 秒摘拖车
+        pathStep([[LINK, TX], [LINK, 0], [LINK + 50, 0]]), waitStep(2)];},
     takeoff: () => [{start() {if (!onRunwayLineup()) placeAt(LINK + 50, 0, 1, 0);}, update: () => true}, takeoffStep()],
     land: () => [landStep()],
     taxi_in: o => {const k = o.stand ?? stand, st = STANDS[k];
       return [{start() {if (o.prev !== 'landed') placeAt(LINK + 50, 0, -1, 0);}, update: () => true},
-        pathStep([[LINK, 0], [LINK, TX], [st.r + 35, TX]]), waitStep(2),
-        pathStep([[st.r, TX], [st.r, st.n]], {v: 3, a: .5, rev: true, fil: 22}), {start() {stand = k;}, update: () => true}];},
+        pathStep([[LINK, 0], [LINK, TX], [st.r, TX], [st.r, st.n]], {v: 8, a: .8, fil: 26}), {start() {stand = k;}, update: () => true}];},   // 沿滑行道过来，拐进机位，机头朝前开到停止线
   };
   const END = {park: 'park', taxi_out: 'lineup', takeoff: 'away', land: 'landed', taxi_in: 'park'};
   function play(name, o = {}) {

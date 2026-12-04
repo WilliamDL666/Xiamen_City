@@ -9,7 +9,7 @@
 // 事件：ferris_ride（坐完一圈）、ferris_night（夜里坐完一圈）→ achv.js。对外 ctx.ferrisRide = {busy(), state()}
 export async function makeFerrisRide(ctx) {
   const PI = Math.PI, TAU = PI * 2;
-  const TX = await fetch('./data/content/shows.json?v=621').then(r => r.json()).then(j => j.ferris).catch(() => null) || {};
+  const TX = await fetch('./data/content/shows.json?v=622').then(r => r.json()).then(j => j.ferris).catch(() => null) || {};
   const pick = a => a && a.length ? a[Math.floor(Math.random() * a.length)] : '';
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
   const emit = (e, v) => {try {ctx.emit && ctx.emit(e, v);} catch (err) {}};

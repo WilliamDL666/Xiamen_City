@@ -5,7 +5,7 @@
 // 只做场地和不动的东西：客机归生图建模（plane.glb），起降、飞行流程归玩法设计。
 // 对外：ctx.places.airport = {terminal, checkin, security, gates, stands, runway, taxi, tower, entrance, bus}
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=621';
+import {makeFolk} from './toyfolk.js?v=622';
 
 const A0 = [3000, -6950], RD = [.766, -.643];   // 原点、跑道方向（往东北）
 
@@ -53,8 +53,9 @@ export async function makeAirport(ctx) {
   // ===== 3. 停机坪、机位 =====
   const AP = {r0: -170, r1: 170, n0: TX + TW / 2, n1: 300};
   rect(AP.r0, AP.r1, AP.n0, AP.n1, y0 + .035, '#9a9b97');
-  const STANDS = [-40, 40, 125].map((r, k) => ({r, n: 262, k}));   // 机位点 = 前登机门那一排的机身中线（客机机头朝跑道，前门在机身左侧，主起落架在机位点往航站楼 16.5 米）
-  for (const st of STANDS) {rect(st.r - .2, st.r + .2, AP.n0, st.n + 18, y0 + .045, '#f0c419'); rect(st.r - 2, st.r + 2, st.n + 18, st.n + 18.4, y0 + .046, '#f0c419'); rect(st.r - 15, st.r + 15, AP.n0 + 6, AP.n0 + 6.3, y0 + .045, '#ffffff');}
+  const STANDS = [-40, 40, 125].map((r, k) => ({r, n: 289, k}));   // 机头朝航站楼（照真实机场）：机位点 = 前登机门那一排的机身中线（离楼 13 米），机头再往前 3.8 米（离楼约 9 米），主起落架在机位点往跑道方向 16.5 米；前门在机身左侧 = +r 那边
+  // 机位：引导线 + 机头停止线
+  for (const st of STANDS) {rect(st.r - .2, st.r + .2, AP.n0, st.n + 3.8, y0 + .045, '#f0c419'); rect(st.r - 2, st.r + 2, st.n + 3.8, st.n + 4.2, y0 + .046, '#f0c419'); rect(st.r - 15, st.r + 15, AP.n0 + 6, AP.n0 + 6.3, y0 + .045, '#ffffff');}
   // ===== 4. 航站楼（一层通高，长 140、深 38、高 14），朝城里那面是正门 =====
   const TB = {r0: -70, r1: 70, n0: 302, n1: 340, H: 14};
   const tbW = TB.n1 - TB.n0, tbL = TB.r1 - TB.r0, tbr = (TB.r0 + TB.r1) / 2, tbn = (TB.n0 + TB.n1) / 2;
@@ -62,7 +63,7 @@ export async function makeAirport(ctx) {
   // 屋顶（挑檐）+ 吊顶
   box(tbr, tbn, tbW + 8, tbL + 6, y0 + TB.H, .8, '#f2f4f6'); box(tbr, tbn, tbW - .4, tbL - .4, y0 + TB.H - .3, .25, '#dfe3e8');
   // 墙：两头实墙；空侧（朝停机坪，n0）、陆侧（朝城里，n1）玻璃幕墙，开门洞
-  const GATES = [{r: -40 - 22, k: 0, bridge: true}, {r: 40 - 22, k: 1, bridge: true}, {r: 58, k: 2, bridge: false}];   // 廊桥走廊在机身左边、翼尖外 4 米
+  const GATES = [{r: -40 + 9, k: 0, bridge: true}, {r: 40 + 9, k: 1, bridge: true}, {r: 62, k: 2, bridge: false}];   // 廊桥在机身左边（+r）9 米处出楼
   const DOORS = [-35, 0, 35];
   const wallLine = (n, doors, glass) => {let cuts = [[TB.r0, TB.r1]]; for (const [c, w] of doors) cuts = cuts.flatMap(([a, b]) => c - w / 2 > a && c + w / 2 < b ? [[a, c - w / 2], [c + w / 2, b]] : [[a, b]]);
     for (const [a, b] of cuts) {box((a + b) / 2, n, .4, b - a, y0, glass ? 1 : TB.H, '#c9cdd2'); if (glass) {box((a + b) / 2, n, .15, b - a, y0 + 1, TB.H - 1, '#9ccbe3', 'glass'); for (let r = a; r <= b; r += 5) box(r, n, .3, .2, y0, TB.H, '#c9cdd2');} solid(a, b, n - .3, n + .3, y0 + TB.H);}
@@ -86,17 +87,17 @@ export async function makeAirport(ctx) {
   // 候机座椅（空侧）
   const SEATS = [];
   for (let k = 0; k < 6; k++) for (let j = 0; j < 3; j++) {const r = -60 + k * 22, n = 306 + j * 2.6; box(r, n, .6, 9, y0, .45, '#3a6fb0'); box(r, n + .3, .08, 9, y0 + .45, .45, '#3a6fb0'); for (let s = 0; s < 6; s++) SEATS.push({r: r - 3.75 + s * 1.5, n: n - .05});}
-  // 登机口牌、廊桥：固定走廊从登机口顺着机身左侧（翼尖外）往前伸到前门那一排，地板从 0 升到 3 米；转 90° 接活动桥头，对准机身左前门（桥头离机身 0.35 米、地板 2.8 米对门槛），不压机身、不碰机翼
+  // 登机口牌、廊桥：机头朝楼，廊桥从登机口直着伸出 13 米到前门那一排（地板从 0 升到 2.8 米），转 90° 接活动桥头，对准机身左前门（桥头离机身 0.35 米、地板 2.8 米对门槛），不压机身、不碰机翼
   const BRIDGES = [], HB = 2.6, FUSE = 1.97;   // 地板高 HB + 0.2 = 2.8 米：量 airliner.glb 前门那截机身（底 1.37、顶 5.43、半宽 1.97、舷窗下沿 3.45）按 A320 比例推的门槛
   const tube = (a, b, H0, H1, steps, c = '#d9dde1') => {const len = Math.hypot(b[0] - a[0], b[1] - a[1]), dirx = rx * (b[0] - a[0]) / len + nx * (b[1] - a[1]) / len, dirz = rz * (b[0] - a[0]) / len + nz * (b[1] - a[1]) / len;
     for (let k = 0; k < steps; k++) {const f = (k + .5) / steps, r = a[0] + (b[0] - a[0]) * f, n = a[1] + (b[1] - a[1]) * f, h = H0 + (H1 - H0) * f;
       const g3 = new THREE.BoxGeometry(3.2, 3, len / steps + .05); g3.rotateY(Math.atan2(dirx, dirz)); const [x, z] = P(r, n); g3.translate(x, y0 + h + 1.5 + .2, z); add(g3, c);}};
   for (const g of GATES) {box(g.r, TB.n0 + 1.2, .2, 3.2, y0 + 3, 1, '#1d4f91');
-    if (g.bridge) {const st = STANDS[g.k], a = [g.r, TB.n0 - .2], c = [g.r, st.n], d = [st.r - FUSE - .35, st.n];
-      tube(a, c, 0, HB, 12); tube(c, d, HB, HB, 6, '#cfd4d9');
+    if (g.bridge) {const st = STANDS[g.k], a = [g.r, TB.n0 - .2], c = [g.r, st.n], d = [st.r + FUSE + .35, st.n];
+      tube(a, c, 0, HB, 6); tube(c, d, HB, HB, 4, '#cfd4d9');
       cyl(c[0], c[1], 1.9, 1.9, y0 + HB + .1, 3.1, '#c9ced3'); cyl(c[0], c[1], .55, .55, y0, HB + .1, '#9aa1a6');                       // 转台（圆筒）+ 立柱
-      cyl(d[0] - 3, d[1], .3, .3, y0, HB, '#9aa1a6'); box(d[0] - 3, d[1], 1.4, 2.2, y0, .5, '#5f6870');                                     // 桥头下的升降腿 + 轮架
-      box(d[0] + .1, d[1], 3.4, .3, y0 + HB + .2, 2.6, '#3d4246');                                                                         // 桥头软帘（贴机身那一面）
+      cyl(d[0] + 2.5, d[1], .3, .3, y0, HB, '#9aa1a6'); box(d[0] + 2.5, d[1], 1.4, 2.2, y0, .5, '#5f6870');                                     // 桥头下的升降腿 + 轮架
+      box(d[0] - .1, d[1], 3.4, .3, y0 + HB + .2, 2.6, '#3d4246');                                                                         // 桥头软帘（贴机身那一面）
       BRIDGES.push({a, c, d, H: HB}); SURF.push({kind: 'bridge', a, b: c, H0: .2, H1: HB + .2}, {kind: 'bridge', a: c, b: d, H0: HB + .2, H1: HB + .2});}
     else {box(g.r + 6, TB.n0 - 6, 3, 8, y0, .2, '#cfc8b8'); box(g.r + 6, TB.n0 - 8.5, .1, 2, y0 + 2.4, .6, '#1d4f91'); cyl(g.r + 6, TB.n0 - 9.5, .06, .06, y0, 2.4, '#9aa1a6');}}
   // 塔台、风向标
@@ -159,7 +160,7 @@ export async function makeAirport(ctx) {
     checkin: CHECK.map(c => pt(c.r, c.n + 1.2, y0, 0, -1)), security: SEC.map(s => pt(s.r, s.n + 4, y0, 0, -1)),
     gates: GATES.map(g => {const B = g.bridge ? BRIDGES[g.k] : null; return {n: `${g.k + 1} 号登机口`, ...pt(g.r, TB.n0 + 3, y0, 0, -1), bridge: g.bridge, stand: g.k, door: B ? {x: P(B.d[0], B.d[1])[0], z: P(B.d[0], B.d[1])[1], y: y0 + B.H + .2} : null};}),
     bus: pt(GATES[2].r + 6, TB.n0 - 8, y0, 0, -1),
-    stands: STANDS.map(s => ({...pt(s.r, s.n, y0, 0, -1), nose: 'yaw 是机头朝向（朝跑道那边）'})),
+    stands: STANDS.map(s => ({...pt(s.r, s.n, y0, 0, 1), nose: 'yaw 是机头朝向（朝航站楼）'})),
     runway: {a: pt(RW.r0, 0, y0, 1, 0), b: pt(RW.r1, 0, y0, -1, 0), w: RW.w, len: RW.r1 - RW.r0, dir: [rx, rz], names: ['05', '23']},
     taxi: [pt(0, AP.n0), pt(0, TX), pt(RW.r0 + 20, TX), pt(RW.r0 + 20, 0, y0, 1, 0)].map(p => ({x: p.x, z: p.z})),
     tower: pt(TW_.r, TW_.n), frame: {O: A0, r: [rx, rz], n: [nx, nz]},
