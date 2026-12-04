@@ -64,6 +64,8 @@ export function makePlay(ctx) {
       where: () => {const W = ctx.work, o = W && W.jobs && W.jobs().find(j => j.id === id); return o ? `${o.where} · 员工位黄圈` : '';}, resolve: jobSpot(id), state: jobState(id)})),
     // 运动
     {cat: '运动', id: 'run', ic: '🏃', n: '跑圈计时', d: '400 / 800 米，Shift 冲刺扣体力', where: '厦大上弦场 · 起跑线', resolve: SPOT(/跑道起跑线/)},
+    {cat: '运动', id: 'hoop60', ic: '🏀', n: '60 秒投篮', d: '罚球线每球 2 分、三分线每球 3 分', where: '厦门体育中心 · 体育馆', resolve: () => {const H = (ctx.sports && ctx.sports.hoops) || [], h = H.find(q => q.indoor) || H[0]; if (!h || !h.ft) return null;
+      return {x: h.ft.x, z: h.ft.z, y: h.indoor ? h.y - 3.05 : undefined, yaw: Math.atan2(h.x - h.ft.x, h.z - h.ft.z)};}},
     {cat: '运动', id: 'pk', ic: '⚽', n: '点球大战', d: '5 个点球，守门员越到后面越会猜', where: '上弦场足球场 · 点球点', resolve: SPOT(/点球点/)},
   ];
   const val = v => typeof v === 'function' ? v() : v;

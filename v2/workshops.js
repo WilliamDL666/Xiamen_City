@@ -15,14 +15,14 @@ export function makeWorkShops(ctx) {
   out.milktea = milktea(ctx, THREE, scene, ground);
   out.courier = courier(ctx, THREE, scene, ground);
   // 邮轮中心候船厅补满（cruise_hall.js，等 cruise.js 的航站楼起来）
-  import('./cruise_hall.js?v=615').then(m => m.makeCruiseHall(ctx)).catch(e => console.error('候船厅补满', e));
+  import('./cruise_hall.js?v=616').then(m => m.makeCruiseHall(ctx)).catch(e => console.error('候船厅补满', e));
   // 曾厝垵夜市（nightmarket.js，第二批打工「夜市摊主」）
-  import('./nightmarket.js?v=615').then(m => m.makeNightMarket(ctx)).catch(e => console.error('曾厝垵夜市', e));
+  import('./nightmarket.js?v=616').then(m => m.makeNightMarket(ctx)).catch(e => console.error('曾厝垵夜市', e));
   // 沙坡尾民宿小屋没有室内（homes.js：门口按 F 进屋睡觉），做饭、冰箱的点位先放在门口，virtual 表示没有实物灶台（玩法设计用门口菜单）
   {const BNB = {x: -692.7, z: 261.3, nx: -.878, nz: -.479}, x = BNB.x + BNB.nx * 1.6, z = BNB.z + BNB.nz * 1.6, p = {x, z, y: ctx.ground(x, z), yaw: Math.atan2(-BNB.nx, -BNB.nz), virtual: true};
     (ctx.homeKitchens = ctx.homeKitchens || {}).bnb = {n: '沙坡尾民宿小屋', stove: p, fridge: p, virtual: true};}
   // 八市（bashi.js，买菜：grocery.js 读 ctx.market.stalls）
-  import('./bashi.js?v=615').then(m => m.makeBashi(ctx)).catch(e => console.error('八市', e));
+  import('./bashi.js?v=616').then(m => m.makeBashi(ctx)).catch(e => console.error('八市', e));
   // 员工位交给打工框架（jobs.js 晚一点才起来，等它）
   (async () => {for (let n = 0; n < 240 && !(ctx.work && ctx.work.setStation); n++) await new Promise(r => setTimeout(r, 500));
     if (!ctx.work || !ctx.work.setStation) return;

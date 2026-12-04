@@ -6,7 +6,7 @@
 // 都在场景里玩（B 模式）：跑圈是真的在跑道上跑（Shift 冲刺每秒扣 2.6 体力，体力 8 以下跑不动，要分配）；点球站在点球点后面，选格子、按住空格蓄力、松开射门。
 // 奖励：个人最好（存 xm.sports）；每项第一次打破自己的纪录给 ¥20；玩完一次「神清气爽」：接下来 2 小时（游戏时间）体力上限 +10（game.js 的 fresh）。
 // 事件：sport {id: 'run' | 'pk', ...}（每日委托）、sport_run（跑完一次）、sport_pk5（点球 5 罚全中）、sports（成绩变了，「运动」App 刷新）。
-import {makeToy} from './toy.js?v=615';
+import {makeToy} from './toy.js?v=616';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 export function makeSports(ctx) {
@@ -201,39 +201,105 @@ export function makeSports(ctx) {
       setTimeout(() => scene.remove(root), keepScene ? 2500 : 0);}
   }
 
+  // =================== 60 秒投篮（玩法设计 12-05；地编 ctx.sports.hoops：体育馆 2 个、室外 24 个）===================
+  // 站到罚球线（每球 2 分）或三分线顶（每球 3 分）按 F：倒数后 60 秒，先在角度表上锁出手角度，再按住空格蓄力、松开出手。
+  // 判定：角度和力度离这条线的「最佳」越近越好——都在绿区里就进（差得少是空心），擦着边一半机会弹进，差远了打铁 / 三不沾。
+  const SHOT = {ft: {deg: 52, pw: .6, pts: 2, n: '罚球线'}, tp: {deg: 50, pw: .78, pts: 3, n: '三分线'}};
+  function startHoop(h, kind) {
+    busy = 'hoop'; const P = ctx.__P, sp = h[kind], K = SHOT[kind], fy = h.y - 3.05;   // 篮筐离地 3.05 米：地板高 = 篮筐高 - 3.05
+    const dx = h.x - sp.x, dz = h.z - sp.z, dist = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz), fx = dx / dist, fz = dz / dist;
+    const unhold = hold(sp.x, sp.z, fy, yaw, Math.atan2(h.y - (fy + 1.62), dist) * .55);
+    const root = new THREE.Group(); root.name = 'hoop'; root.userData.noFarCull = true; scene.add(root);
+    const ball = new THREE.Group(); root.add(ball);
+    {const bm = new THREE.MeshStandardMaterial({color: '#e8742a', roughness: .6}); bm.userData.toy = true; const b0 = new THREE.Mesh(new THREE.SphereGeometry(.12, 18, 12), bm); b0.castShadow = true; ball.add(b0);
+      glb('sport_basketball').then(m => {if (!m || !root.parent) return; ball.remove(b0); ball.add(m.clone());});}
+    const handAt = () => new THREE.Vector3(sp.x + fx * .7 - fz * .28, fy + 1.3, sp.z + fz * .7 + fx * .28);   // 右手边、胸口高，球别挡住镜头
+    ball.position.copy(handAt()); ball.visible = false;
+    UI().sportMode && UI().sportMode(true);
+    const hud = UI().sportHud ? UI().sportHud({icon: '🏀', title: `${h.n} · ${K.n} · 60 秒投篮`}) : null;
+    let left = 60, running = false, ended = false, score = 0, makes = 0, shots = 0, fl = null, ang = null, ch = null;
+    const best = () => S.best.hoop60;
+    const drawHud = () => {if (hud) hud.set({time: Math.max(0, left), extra: [['进球', `${makes} / ${shots}`], ['得分', `${score}`]].concat(best() != null ? [['最好', best() + ' 分']] : [])});};
+    function next() {if (ended) return; if (left <= 0) {finish(); return;} ball.visible = true; ball.position.copy(handAt());
+      if (!UI().angle) {shoot(K.deg, K.pw); return;}
+      ang = UI().angle({label: '出手角度', min: 35, max: 70, sweet: [K.deg - 4, K.deg + 4], onLock(deg) {ang = null; if (ended) return;
+        ch = UI().charge ? UI().charge({label: '力度', sweet: [K.pw - .08, K.pw + .08], onRelease(v) {ch = null; if (!ended) shoot(deg, v);}}) : (shoot(deg, K.pw), null);}});}
+    function shoot(deg, pw) {shots++;
+      const eA = (deg - K.deg) / 6, eP = (pw - K.pw) / .09, e = Math.hypot(eA, eP);
+      const out = e < 1 ? (e < .5 ? 'swish' : 'in') : e < 1.6 ? (Math.random() < .45 ? 'in' : 'rim') : e < 2.6 ? 'rim' : 'air';
+      const rim = new THREE.Vector3(h.x, h.y, h.z), a = handAt(), side = new THREE.Vector3(-fz, 0, fx);
+      // 没进：力度大就飞过筐、小就够不着；左右偏一点
+      const b = out === 'in' || out === 'swish' ? rim.clone() : rim.clone().addScaledVector(new THREE.Vector3(fx, 0, fz), Math.sign(eP || 1) * (out === 'air' ? .9 : .28)).addScaledVector(side, (Math.random() - .5) * (out === 'air' ? .8 : .3));
+      const apex = Math.max(a.y, b.y) + .6 + (deg - 35) / 35 * 2.2;
+      fl = {t: 0, dur: .95 + dist * .03, a, b, apex, out}; ball.visible = true;}
+    const key = e => {if (ended) return; if (e.code === 'Escape' && e.type === 'keydown' && !fl) {e.stopImmediatePropagation(); e.preventDefault(); end(true);}};
+    addEventListener('keydown', key, true);
+    function frame(dt) {if (ended) return; dt = Math.min(dt || 0, .1);
+      if (root.parent !== scene) scene.add(root);
+      if (running) {left -= dt; drawHud();}
+      if (!fl) return;
+      fl.t += dt; const f = Math.min(1, fl.t / fl.dur);
+      if (f < 1) {const y0 = fl.a.y, y1 = fl.b.y, H = fl.apex; ball.position.set(fl.a.x + (fl.b.x - fl.a.x) * f, (1 - f) * (1 - f) * y0 + 2 * f * (1 - f) * (2 * H - (y0 + y1) / 2) + f * f * y1, fl.a.z + (fl.b.z - fl.a.z) * f);}
+      else {const t2 = fl.t - fl.dur;   // 进了往下掉过网；打铁弹出去
+        if (fl.out === 'in' || fl.out === 'swish') ball.position.set(fl.b.x, Math.max(fy + .12, fl.b.y - t2 * 3.2), fl.b.z);
+        else {ball.position.x += (fl.b.x - fl.a.x) * .02; ball.position.z += (fl.b.z - fl.a.z) * .02; ball.position.y = Math.max(fy + .12, fl.b.y + Math.sin(Math.min(1, t2 * 2) * Math.PI) * .5 - t2 * t2 * 4);}
+        if (t2 > .7) {const ok = fl.out === 'in' || fl.out === 'swish'; if (ok) {makes++; score += K.pts; if (kind === 'tp') emit('sport_three', h.id);}
+          toast(fl.out === 'swish' ? '空心！' : ok ? '进了！' : fl.out === 'air' ? '三不沾' : '打铁', ok ? `+${K.pts} 分 · ${score} 分` : fl.out === 'air' ? '力度、角度都差得有点远' : (fl.b.distanceTo(new THREE.Vector3(h.x, h.y, h.z)) > 0 ? '再调一调力度' : ''));
+          fl = null; drawHud(); next();}}
+      ball.rotation.x += dt * 9;}
+    (ctx.onFrame = ctx.onFrame || []).push(frame);
+    const go = () => {if (ended) return; running = true; next();};
+    if (UI().countdown) UI().countdown(3, go, '开投！'); else go();
+    function finish() {const r = record('hoop60', score, (a, b) => a > b, '投篮');
+      emit('sport', {id: 'hoop', makes, score, kind, where: h.id}); end(false, true);
+      if (UI().sportResult) UI().sportResult({icon: '🏀', title: `${h.n} · ${K.n} · 60 秒投篮`, main: `${score} 分`, sub: r.newBest ? (r.old != null ? '破纪录了！' : '第一次的成绩记下了') : `最好 ${S.best.hoop60} 分`,
+        rows: [['进球', `${makes} / ${shots}`], ['命中率', shots ? Math.round(makes / shots * 100) + '%' : '—'], ['个人最好', S.best.hoop60 + ' 分']], record: r.newBest && r.old != null, prize: r.paid || 0, line: '神清气爽：接下来 2 小时体力上限 +10', onClose: () => {}});
+      else toast(`60 秒投篮 · ${score} 分`, '');}
+    function end(quit, keep) {if (ended) return; ended = true; busy = null;
+      ctx.onFrame = (ctx.onFrame || []).filter(f => f !== frame); removeEventListener('keydown', key, true); unhold();
+      try {ang && ang.close && ang.close();} catch (e) {} try {ch && ch.close && ch.close();} catch (e) {}
+      if (hud) hud.close(); UI().sportMode && UI().sportMode(false); setTimeout(() => scene.remove(root), keep ? 1500 : 0);}
+  }
+
   // ---- 走近起跑线 / 点球点按 F ----
-  let nearT = null, nearP = null;
+  let nearT = null, nearP = null, nearH = null;
   addEventListener('keydown', e => {if (e.code !== 'KeyF' || e.repeat || busy || !(ctx.getMode && ctx.getMode() === 'walk')) return; if (ctx.work && ctx.work.cur && ctx.work.cur()) return;
     if (nearT) {e.stopImmediatePropagation(); e.preventDefault(); show(); startRun(nearT.t, nearT.k);}
-    else if (nearP) {e.stopImmediatePropagation(); e.preventDefault(); show(); startPK(nearP);}}, true);
+    else if (nearP) {e.stopImmediatePropagation(); e.preventDefault(); show(); startPK(nearP);}
+    else if (nearH) {e.stopImmediatePropagation(); e.preventDefault(); show(); startHoop(nearH.h, nearH.k);}}, true);
   let look = 0;
   (ctx.onFrame = ctx.onFrame || []).push(dt => {
     look -= dt || 0; if (look > 0) return; look = .2;
     if (!ctx.sports || !ctx.sports.stats) attach();   // 地编要是后来整个换掉 ctx.sports，把 stats 挂回去
-    const P = ctx.__P; nearT = nearP = null;
+    const P = ctx.__P; nearT = nearP = nearH = null;
     if (busy || !P || !(ctx.getMode && ctx.getMode() === 'walk') || (ctx.work && ctx.work.cur && ctx.work.cur())) {if (!busy) show(); return;}
     const D = SP(); if (!D) {show(); return;}
     for (const t of D.tracks || []) {const k = trackOf(t), [sx, sz] = k.at(0, .6); if (Math.abs(sx - P.x) > 250 || Math.abs(sz - P.z) > 250) continue;
       const [s, lat] = k.proj(P.x, P.z), ds = Math.min(s, k.P - s); if (ds < 3 && lat > -1.5 && lat < k.lanes * k.laneW + 1) {nearT = {t, k}; break;}}
     if (!nearT) for (const p of D.pitches || []) if (Math.hypot(P.x - p.spot.x, P.z - p.spot.z) < 3) {nearP = p; break;}
+    if (!nearT && !nearP) for (const h of (ctx.sports && ctx.sports.hoops) || []) {for (const k of ['ft', 'tp']) if (h[k] && Math.hypot(P.x - h[k].x, P.z - h[k].z) < 1.4 && Math.abs(P.y - (h.y - 3.05)) < 2) {nearH = {h, k}; break;} if (nearH) break;}
     if (nearT) show(`跑圈计时 · ${nearT.t.n}`, `站在起跑线上 · 400 米 / 800 米${S.best.run400 ? ' · 最好 ' + fmt(S.best.run400) : ''}`);
     else if (nearP) show(`点球大战 · ${nearP.n}`, `5 个点球${S.best.pk != null ? ' · 最好进 ' + S.best.pk + ' 个' : ''}`);
+    else if (nearH) show(`60 秒投篮 · ${SHOT[nearH.k].n}`, `每个进球 ${SHOT[nearH.k].pts} 分${S.best.hoop60 != null ? ' · 最好 ' + S.best.hoop60 + ' 分' : ''}`);
     else show();
   });
   // 起跑线、点球点进落脚点（导览、每日委托的光柱按名字找）
   setTimeout(() => {const D = SP(); if (!D || !ctx.spots) return;
     for (const t of D.tracks || []) {const k = trackOf(t), [x, z] = k.at(0, .6), [x2, z2] = k.at(4, .6), n = t.n + ' · 跑道起跑线'; if (!ctx.spots.some(s => s.name === n)) ctx.spots.push({name: n, sub: '运动 · 站上起跑线按 F 跑圈计时', x: x - (x2 - x) * .5, z: z - (z2 - z) * .5, yaw: Math.atan2(x2 - x, z2 - z)});}
+    for (const h of (ctx.sports && ctx.sports.hoops) || []) if (h.indoor && h.ft) {const n = h.n + ' · 罚球线'; if (!ctx.spots.some(s => s.name === n)) ctx.spots.push({name: n, sub: '运动 · 站到罚球线按 F 60 秒投篮', x: h.ft.x, z: h.ft.z, yaw: Math.atan2(h.x - h.ft.x, h.z - h.ft.z)});}
     for (const p of D.pitches || []) {const n = p.n + ' · 点球点'; if (!ctx.spots.some(s => s.name === n)) ctx.spots.push({name: n, sub: '运动 · 站到点球点按 F 点球大战', x: p.spot.x - Math.sin(p.spot.yaw) * 1.5, z: p.spot.z - Math.cos(p.spot.yaw) * 1.5, yaw: p.spot.yaw});}}, 3000);
 
   // ---- 手机「运动」App：ctx.sports.stats()（UI设计 读）。排行榜对手先放几个虚构的厦大学生，外包 sports.json 到了换 ----
   const RIVAL = {run400: [['化学系 陈同学', 68.4], ['外文学院 黄同学', 79.2], ['经济学院 林同学', 88.6], ['新闻传播学院 吴同学', 101.5]],
     run800: [['化学系 陈同学', 158.3], ['体育教学部 郑同学', 171.0], ['经济学院 林同学', 205.4], ['外文学院 黄同学', 226.8]],
+    hoop60: [['体育教学部 郑同学', 46], ['数学系 许同学', 34], ['法学院 苏同学', 26], ['新闻传播学院 吴同学', 18]],
     pk: [['数学系 许同学', 5], ['软件学院 蔡同学', 4], ['法学院 苏同学', 3], ['艺术学院 何同学', 2]]};
   function stats() {
     const row = (id, n, icon, place, lowBetter, fm, tip) => {const me = S.best[id], board = RIVAL[id].map(([nm, v]) => ({n: nm, v: fm(v), raw: v}));
       if (me != null) board.push({n: '我', v: fm(me), raw: me, me: true}); board.sort((a, b) => lowBetter ? a.raw - b.raw : b.raw - a.raw);
       return {id, n, icon, place, best: me != null ? fm(me) : '还没成绩', times: S.cnt[id] || 0, rank: me != null ? board.findIndex(b => b.me) + 1 : null, board: board.map(({n, v, me}) => ({n, v, me: !!me})), tip};};
     return [row('run400', '400 米', '🏃', '厦大上弦场', true, fmt, 'Shift 冲刺扣体力，前半圈别全冲'), row('run800', '800 米', '🏃', '厦大上弦场', true, fmt, '两圈要省着体力，第二圈后程再冲'),
+      row('hoop60', '60 秒投篮', '🏀', '体育中心体育馆 · 室外篮球场', false, v => v + ' 分', '罚球线稳，三分线一球 3 分'),
       row('pk', '点球大战', '⚽', '上弦场足球场', false, v => v + ' 个', '上排两个角最难扑，力度在绿区松开')];
   }
   function attach() {ctx.sports = ctx.sports || {}; ctx.sports.stats = stats;}
