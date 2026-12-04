@@ -29,6 +29,8 @@ export function makeWorkShops(ctx) {
   import('./airport.js?v=617').then(m => m.makeAirport(ctx)).catch(e => console.error('高崎机场', e));
   // 夜空表演观赏点（showspots.js：海上世界看烟花、鹭江边看无人机秀；ctx.places.showSpots）
   import('./showspots.js?v=617').then(m => m.makeShowSpots(ctx)).catch(e => console.error('观赏点', e));
+  // 家里摆家具的格子（homegrid.js：ctx.homeGrid[帝景苑 / 康莱德 / 民宿]）
+  import('./homegrid.js?v=617').then(m => m.makeHomeGrid(ctx)).catch(e => console.error('摆家具格子', e));
   // 员工位交给打工框架（jobs.js 晚一点才起来，等它）
   (async () => {for (let n = 0; n < 240 && !(ctx.work && ctx.work.setStation); n++) await new Promise(r => setTimeout(r, 500));
     if (!ctx.work || !ctx.work.setStation) return;

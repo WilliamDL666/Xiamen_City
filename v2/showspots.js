@@ -66,6 +66,11 @@ export async function makeShowSpots(ctx) {
     dv = spot('lujiang', '鹭江边 · 看无人机秀', C, best.dx, best.dz, {len: 22, stand: 6, rail: true, sign: '看灯光秀', dist: 280, h: 90, w: 220});
     ctx.places = ctx.places || {}; ctx.places.lujiang = Object.assign(ctx.places.lujiang || {}, {droneView: dv});}
 
+  // 鹭江那处站着看的空地里原有的树池（树已经不长了）：种上矮灌木
+  if (dv && ctx.city && ctx.city.CK && ctx.city.fetchChunk) {const CH = ctx.W ? ctx.W.chunk : 256, cx = dv.stand.x, cz = dv.stand.z;
+    for (let ci = Math.floor((cx - 30) / CH); ci <= Math.floor((cx + 30) / CH); ci++) for (let cj = Math.floor((cz - 30) / CH); cj <= Math.floor((cz + 30) / CH); cj++) {const c = ctx.city.CK.get(ci + ',' + cj); if (!c) continue;
+      try {const d = await ctx.city.fetchChunk(c); for (const [x, z, ty] of d.t || []) if ((ty === 1 || ty === 3) && Math.hypot(x - cx, z - cz) < 22) {const g0 = ground(x, z);
+        for (const [dx, dz, r] of [[0, 0, .55], [.35, .2, .4], [-.3, .25, .42], [.1, -.35, .38]]) {const g = new THREE.SphereGeometry(r, 8, 6); g.scale(1, .75, 1); g.translate(x + dx, g0 + .3 + r * .5, z + dz); GR.fix.push(col(g, '#4c8f3f'));}}} catch (e) {}}}
   // ---- 牌子 ----
   {const cw = 512, ch = 128, cv = document.createElement('canvas'); cv.width = cw; cv.height = ch * SIGNS.length; const q = cv.getContext('2d');
     SIGNS.forEach((g, i) => {q.fillStyle = '#1d4f91'; q.fillRect(0, i * ch, cw, ch); q.fillStyle = '#fff'; q.font = 'bold 72px "Microsoft YaHei","SimHei",sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(g.txt, cw / 2, i * ch + ch / 2 + 4);});
