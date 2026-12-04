@@ -105,18 +105,23 @@ export function openMilkTea(opts = {}) {
     L.w = vw; L.h = vh; L.dpr = dpr;
     const mx = Math.max(10, vw * .012), mh = Math.max(6, vh * .012), ph = vh * .44, pw = vw - mx * 2, u = clamp(Math.min(pw / 1250, ph / 300), .78, 1.9);
     const panel = {x: mx, y: vh - ph - mh, w: pw, h: ph};
-    const cx = f => panel.x + pw * f, rowY = panel.y + ph * .205, rowH = ph * .635;
-    const reg = (f, wb) => ({x: cx(f) - wb * u / 2, y: rowY, w: wb * u, h: rowH, cx: cx(f), cy: rowY + rowH * .5});
+    // UI设计 12-04 重排（总策划：原来所有东西挤成中间细细一排、台面前半截全空）：分前后两排，物件和字都放大。
+    // 后排（靠墙）：垃圾桶、四个茶桶、糖浆、冰桶，右边是摇杯节奏条；前排（靠人）：杯架、操作垫、四盒小料、雪克杯、封口机、出杯口。
+    const cx = f => panel.x + pw * f, bTop = panel.y + ph * .07, bBase = panel.y + ph * .47, fTop = panel.y + ph * .50, fBase = panel.y + ph * .885;
+    const regB = (f, wb) => ({x: cx(f) - wb * u / 2, y: bTop, w: wb * u, h: bBase - bTop, cx: cx(f), cy: (bTop + bBase) / 2, by: bBase, lab: bBase + 11 * u});
+    const reg = (f, wb) => ({x: cx(f) - wb * u / 2, y: fTop, w: wb * u, h: fBase - fTop, cx: cx(f), cy: (fTop + fBase) / 2, by: fBase, lab: fBase + 11 * u});
+    const rowY = fTop, rowH = fBase - fTop;
     LAY.panel = panel; LAY.u = u; LAY.rowY = rowY; LAY.rowH = rowH;
-    LAY.cupSlots = [reg(.038, 48), reg(.084, 48)];
-    LAY.jars = [.136, .187, .238, .289].map(f => reg(f, 58));
-    LAY.syrup = reg(.345, 62); LAY.ice = reg(.400, 64); LAY.mat = reg(.478, 102);
-    LAY.toppings = [.548, .599, .650, .701].map(f => reg(f, 58));
-    LAY.shaker = reg(.762, 68); LAY.sealer = reg(.827, 74);
-    LAY.serve = {x: cx(.872), y: rowY, w: pw * .118, h: rowH, cx: cx(.931), cy: rowY + rowH * .5};
-    LAY.trash = {x: cx(.014), y: panel.y + ph * .862, w: 44 * u, h: ph * .12, cx: cx(.014) + 22 * u, cy: panel.y + ph * .922};
-    LAY.bar = {x: cx(.30), y: panel.y + ph * .062, w: pw * .40, h: ph * .105, cx: cx(.5), cy: panel.y + ph * .114};
-    LAY.baseY = rowY + rowH * .70; LAY.labelY = rowY + rowH * .90;
+    LAY.trash = regB(.045, 62);
+    LAY.jars = [.32, .395, .47, .545].map(f => regB(f, 78));   // 操作垫（前排 .215）后面空着，杯子放上去不挡后排的名字
+    LAY.syrup = regB(.615, 62); LAY.ice = regB(.69, 96);
+    LAY.bar = {x: cx(.765), y: bTop + (bBase - bTop) * .34, w: pw * .215, h: Math.max(22, ph * .1), cx: cx(.8725), cy: bTop + (bBase - bTop) * .34 + Math.max(22, ph * .1) / 2};
+    LAY.cupSlots = [reg(.04, 58), reg(.10, 62)];
+    LAY.mat = reg(.215, 140); LAY.mat.cy = fBase - 72 * u;   // 杯子立在操作垫上（updateCup 把杯子中心挪到 mat.cy）
+    LAY.toppings = [.335, .41, .485, .56].map(f => reg(f, 76));
+    LAY.shaker = reg(.65, 84); LAY.sealer = reg(.75, 96);
+    LAY.serve = {x: cx(.825), y: fTop, w: pw * .13, h: rowH, cx: cx(.89),   /* 右下角留给 kitchen_fx 的声音按钮 */ cy: (fTop + fBase) / 2, by: fBase, lab: fBase + 11 * u};
+    LAY.baseY = fBase; LAY.labelY = fBase + 11 * u;   // 旧画法兜底用
   }
   // ---- 画图小工具 ----
   const rr = (x, y, w, h, r) => { r = Math.min(r, w / 2, h / 2); ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); };
@@ -453,32 +458,32 @@ export function openMilkTea(opts = {}) {
     return {x: cx - w / 2, y: by - h, w, h};
   }
   function drawStationsArt() {
-    const u = LAY.u, baseY = LAY.baseY, lp = LAY.labelY, ls = Math.max(9.5, 10.5 * u), lab = (t, x, sz) => txt(t, x, lp, sz || ls, INK, 'center', 800);
+    const u = LAY.u, ls = Math.max(10.5, 12 * u), lab = (t, r, sz) => {const x = r.cx != null ? r.cx : r, y = r.lab != null ? r.lab : LAY.labelY; ctx.save(); ctx.font = '800 ' + (sz || ls) + 'px ' + FONT; ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(255,248,236,.85)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.strokeText(t, x, y); ctx.restore(); txt(t, x, y, sz || ls, INK, 'center', 800);};   // 名字描一圈浅边，原木台面上看得清
     const s0 = LAY.cupSlots[0], s1 = LAY.cupSlots[1];
-    pic(ART.cup_m, s0.cx, baseY, 46 * u, 64 * u); pic(ART.cup_l, s1.cx, baseY, 50 * u, 78 * u); lab('中杯', s0.cx); lab('大杯', s1.cx);
+    pic(ART.cup_m, s0.cx, s0.by, 54 * u, 76 * u); pic(ART.cup_l, s1.cx, s1.by, 58 * u, 92 * u); lab('中杯', s0); lab('大杯', s1);
     LAY.tap = [];
     LAY.jars.forEach((r, i) => {                                // 茶桶：倒茶时出水龙头那里出一道液柱（不再整桶倾斜）
       if (S.pourJar === i) {ctx.save(); ctx.shadowColor = 'rgba(255,190,80,.85)'; ctx.shadowBlur = 16 * u;}
-      const b = pic(ART[TEAK[i]], r.cx, baseY, r.w * 1.08, r.h * .58);
+      const b = pic(ART[TEAK[i]], r.cx, r.by, r.w * 1.1, r.h * .86);
       if (S.pourJar === i) ctx.restore();
       LAY.tap[i] = {x: b.x + b.w * .5, y: b.y + b.h * .86};
-      lab(TEA[i].name, r.cx, TEA[i].name.length > 3 ? 9 * u : ls);
+      lab(TEA[i].name, r, TEA[i].name.length > 3 ? ls * .88 : ls);
     });
     const sy = LAY.syrup, pump = S.pumpT > 0 ? Math.sin(Math.PI * S.pumpT / .22) : 0;   // 糖浆：按一下泵头，瓶子往下一压
-    ctx.save(); ctx.translate(sy.cx, baseY); ctx.scale(1 + pump * .03, 1 - pump * .07); pic(ART.syrup, 0, 0, sy.w * .62, sy.h * .6); ctx.restore(); lab('糖浆', sy.cx);
-    const ic = LAY.ice; pic(ART.ice, ic.cx, baseY, ic.w * 1.15, ic.h * .5); lab('冰桶', ic.cx);
+    ctx.save(); ctx.translate(sy.cx, sy.by); ctx.scale(1 + pump * .03, 1 - pump * .07); pic(ART.syrup, 0, 0, sy.w * .9, sy.h * .88); ctx.restore(); lab('糖浆', sy);
+    const ic = LAY.ice; pic(ART.ice, ic.cx, ic.by, ic.w * 1.1, ic.h * .8); lab('冰桶', ic);
     const m = LAY.mat;
-    ctx.save(); ctx.fillStyle = 'rgba(255,246,228,.55)'; ctx.beginPath(); ctx.ellipse(m.cx, baseY - 2 * u, m.w * .40, m.h * .075, 0, 0, TAU); ctx.fill();
+    ctx.save(); ctx.fillStyle = 'rgba(255,246,228,.55)'; ctx.beginPath(); ctx.ellipse(m.cx, m.by - 4 * u, m.w * .40, m.h * .1, 0, 0, TAU); ctx.fill();
     ctx.strokeStyle = 'rgba(160,120,70,.6)'; ctx.lineWidth = 1.5; ctx.setLineDash([4 * u, 4 * u]); ctx.stroke(); ctx.restore();
-    LAY.toppings.forEach((r, i) => {pic(ART[TOPK[i]], r.cx, baseY, r.w * 1.1, r.h * .48); lab(TOPPINGS[i].name, r.cx);});
+    LAY.toppings.forEach((r, i) => {pic(ART[TOPK[i]], r.cx, r.by, r.w * 1.1, r.h * .66); lab(TOPPINGS[i].name, r);});
     const sk = LAY.shaker, shaking = S.cup && S.cup.inShaker;
     const shaker2 = hasUp('shaker') ? fx.art('upgrade', 'up_shaker') : null;   // 第三阶段升级：电动摇杯机
     if (shaking) {                                              // 杯子倒进雪克杯：左右跟着手甩、上下颠，甩得起劲时杯口溅水珠
       const act = (S.shakeHold || S.autoShake) ? 1 : .15, toss = Math.abs(Math.sin(S.t * (S.autoShake ? 22 : 15))) * 14 * u * act;
-      ctx.save(); ctx.translate(sk.cx + S.sh.pos * 14 * u, baseY - toss); ctx.rotate(S.sh.pos * .35);
-      pic(shaker2 || ART.shaker, 0, 0, sk.w * (shaker2 ? 1.35 : 1.0), sk.h * .78); ctx.restore();
-    } else pic(shaker2 || ART.shaker, sk.cx, baseY, sk.w * (shaker2 ? 1.08 : .82), sk.h * (shaker2 ? .72 : .62));
-    lab(hasUp('shaker') ? '电动摇杯机' : '雪克杯', sk.cx);
+      ctx.save(); ctx.translate(sk.cx + S.sh.pos * 14 * u, sk.by - toss); ctx.rotate(S.sh.pos * .35);
+      pic(shaker2 || ART.shaker, 0, 0, sk.w * (shaker2 ? 1.35 : 1.1), sk.h * .95); ctx.restore();
+    } else pic(shaker2 || ART.shaker, sk.cx, sk.by, sk.w * (shaker2 ? 1.1 : .9), sk.h * (shaker2 ? .8 : .78));
+    lab(hasUp('shaker') ? '电动摇杯机' : '雪克杯', sk);
     if (S.cup && !S.cup.inShaker && !S.cup.sealed && !S.drag) {
       ctx.save(); ctx.strokeStyle = 'rgba(240,165,42,' + (.4 + .3 * Math.sin(S.t * 4)) + ')'; ctx.lineWidth = 2.5;
       rr(sk.cx - sk.w * .44, LAY.rowY + 4, sk.w * .88, LAY.rowH * .82, 14 * u); ctx.stroke(); ctx.restore();
@@ -486,23 +491,22 @@ export function openMilkTea(opts = {}) {
     const se = LAY.sealer, press = S.sealT > 0 ? Math.sin(Math.PI * (1 - S.sealT / (S.sealDur || .5))) : 0;   // 封口机：压头整段压下来再抬起
     const sealer2 = hasUp('sealer2') ? fx.art('upgrade', 'up_sealer2') : null;
     if (sealer2) {                                              // 第三阶段升级：双杯封口机（更宽的两个压头）
-      pic(sealer2, se.cx, baseY, se.w * 1.7, se.h * .78);
-      if (press > .2) {ctx.fillStyle = `rgba(255,224,130,${press * .55})`; ctx.beginPath(); ctx.ellipse(se.cx, baseY - se.h * .3, se.w * .55, se.h * .06, 0, 0, TAU); ctx.fill();}
-      lab('双杯封口机', se.cx);
+      pic(sealer2, se.cx, se.by, se.w * 1.5, se.h * .82);
+      if (press > .2) {ctx.fillStyle = `rgba(255,224,130,${press * .55})`; ctx.beginPath(); ctx.ellipse(se.cx, se.by - se.h * .3, se.w * .55, se.h * .06, 0, 0, TAU); ctx.fill();}
+      lab('双杯封口机', se);
     } else {
-    {const im = ART.sealer, k = Math.min(se.w * .95 / im.width, se.h * .62 / im.height), w = im.width * k, h = im.height * k, x = se.cx - w / 2, y = baseY - h, cut = .52;
+    {const im = ART.sealer, k = Math.min(se.w * .95 / im.width, se.h * .82 / im.height), w = im.width * k, h = im.height * k, x = se.cx - w / 2, y = se.by - h, cut = .52;
       ctx.drawImage(im, 0, im.height * cut, im.width, im.height * (1 - cut), x, y + h * cut, w, h * (1 - cut));
       ctx.drawImage(im, 0, 0, im.width, im.height * cut, x, y + press * h * .12, w, h * cut);
       if (press > .2) {ctx.fillStyle = `rgba(255,224,130,${press * .55})`; ctx.beginPath(); ctx.ellipse(se.cx, y + h * .62, w * .32, h * .06, 0, 0, TAU); ctx.fill();}}
-    lab('封口机', se.cx);
+    lab('封口机', se);
     }
-    const sf = LAY.serve; pic(ART.pickup, sf.x + sf.w * .42, baseY + 4 * u, sf.w * .92, sf.h * .5); lab('出杯口', sf.x + sf.w * .42, ls + .5);
+    const sf = LAY.serve; pic(ART.pickup, sf.cx, sf.by, sf.w * .95, sf.h * .7); lab('出杯口', sf);
     if (S.cup && S.cup.sealed) {
       ctx.save(); ctx.strokeStyle = 'rgba(240,165,42,' + (.45 + .3 * Math.sin(S.t * 4)) + ')'; ctx.lineWidth = 3;
       rr(sf.x - 3, sf.y + sf.h * .12, sf.w * .9, sf.h * .74, 14 * u); ctx.stroke(); ctx.restore();
     }
-    const tr = LAY.trash; pic(ART.trash, tr.cx, tr.y + tr.h, tr.w * 1.05, tr.h * 1.25);
-    txt('倒掉', tr.x + tr.w + 8 * u, tr.y + tr.h * .6, Math.max(9, 10 * u), INK, 'left', 800);
+    const tr = LAY.trash; pic(ART.trash, tr.cx, tr.by, tr.w * 1.05, tr.h * .62); lab('倒掉', tr);
   }
   function drawStations() {
     if (artReady()) return drawStationsArt();
@@ -748,10 +752,10 @@ export function openMilkTea(opts = {}) {
     if (!S.iceOut) return;
     const r = LAY.ice, u = LAY.u, pulse = .5 + .5 * Math.sin(S.t * 5);
     ctx.save();
-    ctx.fillStyle = 'rgba(40,24,10,.52)'; rr(r.x - 2, LAY.rowY + LAY.rowH * .16, r.w + 4, LAY.rowH * .52, 10 * u); ctx.fill();
+    ctx.fillStyle = 'rgba(40,24,10,.52)'; rr(r.x - 2, r.y + r.h * .16, r.w + 4, r.h * .7, 10 * u); ctx.fill();
     txt(S.iceRestock > 0 ? '补货中 ' + Math.ceil(S.iceRestock) + ' 秒' : '点一下补货', r.cx, r.cy, Math.max(9, 10 * u), S.iceRestock > 0 ? '#ffe9a8' : '#ffd75e', 'center', 800);
     ctx.strokeStyle = 'rgba(255,200,90,' + (.45 + .4 * pulse) + ')'; ctx.lineWidth = 2.5 * u;
-    rr(r.x - 4, LAY.rowY + LAY.rowH * .13, r.w + 8, LAY.rowH * .58, 12 * u); ctx.stroke();
+    rr(r.x - 4, r.y + r.h * .13, r.w + 8, r.h * .76, 12 * u); ctx.stroke();
     ctx.restore();
   }
   // ---- 画：订单条（第二阶段：小票变「客人卡」——左边客人头像 + 耐心环，纸用 ui/ticket，特殊订单带图标） ----
@@ -812,7 +816,7 @@ export function openMilkTea(opts = {}) {
     parts.push('小料 ' + (c.top.length ? c.top.map(i => TOPPINGS[i].name).join('·') : '无'));
     const text = parts.join('　'), size = Math.max(10, 11.5 * LAY.u);
     ctx.font = '700 ' + size + 'px ' + FONT;
-    const w = ctx.measureText(text).width + 22 * LAY.u, x = LAY.mat.cx - w / 2, y = LAY.rowY - 17 * LAY.u;
+    const w = ctx.measureText(text).width + 22 * LAY.u, x = LAY.mat.cx - w / 2, y = LAY.panel.y - 16 * LAY.u;   // 杯子信息条放在台面上沿外，不压后排的茶桶
     ctx.save(); ctx.fillStyle = 'rgba(255,255,255,.74)'; rr(x, y - 11 * LAY.u, w, 22 * LAY.u, 11 * LAY.u); ctx.fill();
     ctx.strokeStyle = 'rgba(200,170,130,.55)'; ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
     txt(text, LAY.mat.cx, y, size, INK2, 'center', 700);
@@ -829,8 +833,7 @@ export function openMilkTea(opts = {}) {
     ctx.save(); ctx.shadowColor = 'rgba(120,70,20,.35)'; ctx.shadowBlur = 8;
     ctx.fillStyle = '#7a4a1e'; ctx.beginPath(); ctx.arc(px, y + h / 2, h * .36, 0, TAU); ctx.fill();
     ctx.fillStyle = '#ffd45e'; ctx.beginPath(); ctx.arc(px - h * .09, y + h / 2 - h * .1, h * .1, 0, TAU); ctx.fill(); ctx.restore();
-    txt('摇匀 ' + Math.round(c.shake * 100) + '%', x - 12 * u, y + h / 2, Math.max(10, 12 * u), INK, 'right', 800);
-    txt('左右甩', x + w + 12 * u, y + h / 2, Math.max(10, 12 * u), INK2, 'left', 700);
+    txt('摇匀 ' + Math.round(c.shake * 100) + '% · 左右甩', r.cx, y - 11 * u, Math.max(10.5, 12 * u), INK, 'center', 800);   // 写在条的正上方（两边挨着冰桶和台面边）
   }
   function drawBanner() {
     if (S.ended) return;
@@ -850,11 +853,11 @@ export function openMilkTea(opts = {}) {
     else msg = '点封口机封口';
     const size = Math.max(11, 12.5 * LAY.u);
     ctx.font = '800 ' + size + 'px ' + FONT;
-    const w = Math.min(LAY.panel.w * .9, ctx.measureText(msg).width + 34 * LAY.u);
-    const x = L.w / 2 - w / 2, y = LAY.panel.y + LAY.panel.h * .925;
+    const w = Math.min(LAY.panel.w * .55, ctx.measureText(msg).width + 34 * LAY.u);   // UI设计 12-04：放在台面上沿外、右半边（左半边是杯子信息条），不压前排物件的名字
+    const bx = clamp(LAY.panel.x + LAY.panel.w * .66, LAY.panel.x + w / 2, LAY.panel.x + LAY.panel.w - w / 2), x = bx - w / 2, y = LAY.panel.y - 16 * LAY.u;
     ctx.save(); ctx.fillStyle = 'rgba(255,252,245,.8)'; rr(x, y - size * .85, w, size * 1.7, size); ctx.fill();
     ctx.strokeStyle = 'rgba(210,180,140,.6)'; ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
-    txt(msg, L.w / 2, y, size, S.noteT > 0 && S.noteBad ? '#c04e2c' : (S.noteT > 0 ? '#3d7a3a' : INK2), 'center', 800);
+    txt(msg, bx, y, size, S.noteT > 0 && S.noteBad ? '#c04e2c' : (S.noteT > 0 ? '#3d7a3a' : INK2), 'center', 800);
   }
   // ---- 画：新手引导（第一杯，localStorage 记住） ----
   function tutTarget() {

@@ -6,7 +6,7 @@
 // 都在场景里玩（B 模式）：跑圈是真的在跑道上跑（Shift 冲刺每秒扣 2.6 体力，体力 8 以下跑不动，要分配）；点球站在点球点后面，选格子、按住空格蓄力、松开射门。
 // 奖励：个人最好（存 xm.sports）；每项第一次打破自己的纪录给 ¥20；玩完一次「神清气爽」：接下来 2 小时（游戏时间）体力上限 +10（game.js 的 fresh）。
 // 事件：sport {id: 'run' | 'pk', ...}（每日委托）、sport_run（跑完一次）、sport_pk5（点球 5 罚全中）、sports（成绩变了，「运动」App 刷新）。
-import {makeToy} from './toy.js?v=611';
+import {makeToy} from './toy.js?v=612';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 export function makeSports(ctx) {

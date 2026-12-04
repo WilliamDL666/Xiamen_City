@@ -29,7 +29,7 @@ const TRAY = {x: 64, y: 58, w: 772, h: 400};
 const POT = {x: 300, y: 250, rx: 76, ry: 25, dep: 94};          // 紫砂壶（默认位置）
 const CUPS = [{x: 452, y: 360}, {x: 568, y: 360}, {x: 684, y: 360}];
 const CUP = {rx: 42, ry: 13, dep: 50};
-const KET = {x: 168, y: 152};                                   // 烧水壶的休息位置
+const KET = {x: 168, y: 104};                                   // 烧水壶的休息位置：茶盘后半边的平木面上（UI设计 12-04：原来落在排水格栅上，看着像飘着）
 const CADDY = {x: 176, y: 380};                                 // 茶叶罐
 const GRATE = {x: 396, y: 314, w: 412, h: 112};                 // 排水格栅
 const ROW_Y = 188;                                              // 巡城时壶悬在杯子上方的高度
@@ -311,6 +311,7 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
     petFlash = Math.max(0, petFlash - dt * 1.6);
     guestBounce = Math.max(0, guestBounce - dt * 2.3);
     if (guestMsgT > 0) guestMsgT = Math.max(0, guestMsgT - dt);
+    kettleStep(dt);
     lidK += ((S.step <= 2 && S.phase !== 'over' ? 1 : 0) - lidK) * Math.min(1, dt * 5);   // 前三步壶盖拿下来放一边，之后盖回去
     tiltK += ((S.step === 3 && S.hold) || (S.step === 4 && dripT > 0) ? 1 : 0) * Math.min(1, dt * 8) - tiltK * Math.min(1, dt * 8);
     if (S.msg && (S.msg.t += dt) >= S.msg.life) { S.msg = null; syncMsg(); }
@@ -403,7 +404,7 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
   function drawTray() {
     if (ART.bg_tray) {                                          // 实木茶盘插画（自带排水格栅）
       ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 26; ctx.shadowOffsetY = 12;
-      ctx.drawImage(ART.bg_tray, TRAY.x - 30, TRAY.y - 10, TRAY.w + 60, TRAY.h + 20); ctx.restore();
+      ctx.drawImage(ART.bg_tray, TRAY.x - 6, TRAY.y - 10, TRAY.w + 12, TRAY.h + 20); ctx.restore();   // 两边让出左右两根刻度尺
       if (ART.towel) img(ctx, ART.towel, 790, 424, 92, .5, .5, -.08);   // 茶巾、茶夹、一小撮茶叶：摆设
       if (ART.clip) img(ctx, ART.clip, 372, 448, 78, .5, .5, -.12);
       if (ART.leaves) img(ctx, ART.leaves, 262, 432, 56);
@@ -458,10 +459,17 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
     }
   }
   // ---- 烧水壶（第 1 / 3 步会移到壶边倒水，第 3 步随鼠标抬高） ----
-  function kettleState() {
-    if (S.step === 0 || S.step === 2) return {x: POT.x + 104, y: POT.y - 90 - (S.step === 2 ? S.lift * 100 : 0), tilt: S.hold ? -.5 : 0};
+  function kettleTarget() {   // 倒水（按住）时提起来到紫砂壶上方、往前倾；不倒的时候放在茶盘上（倒水的两步放在紫砂壶右边，平时放回左上角）
+    if ((S.step === 0 || S.step === 2) && S.hold) return {x: POT.x + 104, y: POT.y - 90 - (S.step === 2 ? S.lift * 100 : 0), tilt: -.5};
+    if (S.step === 0 || S.step === 2) return {x: POT.x + 178, y: KET.y, tilt: 0};
     return {x: KET.x, y: KET.y, tilt: 0};
   }
+  let kp = null;   // 壶现在的位置（往目标平滑移动，提起 / 放下不是一下子跳过去）
+  function kettleState() {
+    const t = kettleTarget(); if (!kp) kp = {...t};
+    return kp;
+  }
+  function kettleStep(dt) {const t = kettleTarget(); if (!kp) kp = {...t}; const k = Math.min(1, dt * 11); kp.x += (t.x - kp.x) * k; kp.y += (t.y - kp.y) * k; kp.tilt += (t.tilt - kp.tilt) * k;}
   function kettleTip(k) {
     const c = Math.cos(k.tilt), s = Math.sin(k.tilt), lx = ART.kettle ? -74 : -84, ly = ART.kettle ? -18 : -24;   // 壶嘴尖（插画的壶嘴位置量过）
     return {x: k.x + lx * c - ly * s, y: k.y + lx * s + ly * c};

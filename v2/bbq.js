@@ -133,7 +133,7 @@ export function openBBQ(opts = {}) {
     const p = {x: mx, y: H - ph - mh, w: pw, h: ph};
     const fx = f => p.x + pw * f, fy = f => p.y + ph * f;
     LAY.panel = p; LAY.u = clamp(Math.min(pw / 1250, ph / 330), .8, 1.9);
-    LAY.tray = {x: fx(.014), y: fy(.07), w: pw * .235, h: ph * .73};
+    LAY.tray = {x: fx(.014), y: fy(.05), w: pw * .235, h: ph * .86};   // UI设计 12-04：托盘加高，9 种串每格上图下字不挤
     LAY.grillBox = {x: fx(.265), y: fy(.40), w: pw * .455, h: ph * .31};
     const slotW = LAY.grillBox.w * (SLOT_N > 6 ? .088 : .148), side = Math.min(slotW * 1.15, ph * .34), cy0 = fy(.53);   // UI设计 12-04：串位放到烤网正中（原来悬在炉子上方），熟度条跟着在上面
     LAY.slotSide = side; LAY.slotCy = cy0; LAY.slots = [];
@@ -142,8 +142,8 @@ export function openBBQ(opts = {}) {
     LAY.barH = Math.max(9, ph * .03); LAY.tagY = cy0 - side * .56 - Math.max(10, ph * .028);
     LAY.barY = LAY.tagY - LAY.barH - Math.max(9, ph * .026);
     LAY.trayItems = [];
-    const n = kinds.length, cols = n <= 4 ? 2 : 3, rows = Math.ceil(n / cols), iw = LAY.tray.w * .84 / cols, ih = LAY.tray.h * .7 / rows;   // UI设计 12-04：只排在托盘底板范围内（托盘有透视，前沿那圈不放）
-    for (let i = 0; i < n; i++) { const c = i % cols, r = (i / cols) | 0, inRow = Math.min(cols, n - r * cols); LAY.trayItems.push(rect(LAY.tray.x + LAY.tray.w * .08 + c * iw + (cols - inRow) * iw / 2, LAY.tray.y + LAY.tray.h * .1 + r * ih, iw, ih)); }
+    const n = kinds.length, cols = n <= 4 ? 2 : 3, rows = Math.ceil(n / cols), iw = LAY.tray.w * .84 / cols, ih = LAY.tray.h * .66 / rows;   // UI设计 12-04：只排在托盘底板范围内（托盘有透视，前沿那圈不放）
+    for (let i = 0; i < n; i++) { const c = i % cols, r = (i / cols) | 0, inRow = Math.min(cols, n - r * cols); LAY.trayItems.push(rect(LAY.tray.x + LAY.tray.w * .08 + c * iw + (cols - inRow) * iw / 2, LAY.tray.y + LAY.tray.h * .2 + r * ih, iw, ih)); }
     LAY.sauce = rect(fx(.745), fy(.06), pw * .085, ph * .26); LAY.chili = rect(fx(.845), fy(.08), pw * .075, ph * .24);
     LAY.bag = rect(fx(.735), fy(.43), pw * .11, ph * .36); LAY.trash = rect(fx(.86), fy(.45), pw * .095, ph * .34);
     const tw = clamp(W * .155, 190, 236), th = tw * .74, gx = Math.max(8, W * .008);
@@ -427,10 +427,10 @@ export function openBBQ(opts = {}) {
       ctx.fillStyle = 'rgba(60,72,78,.32)'; rr(t.x + t.w * .03, t.y + t.h * .03, t.w * .94, t.h * .94, 11 * u); ctx.fill(); ctx.restore();
     } else nine('tray', t.x, t.y, t.w, t.h);   // UI设计 12-04：九宫格，圆角不再被拉变形
     for (let i = 0; i < kinds.length; i++) {
-      const r = LAY.trayItems[i], s = Math.min(r.w * .95, r.h * 1.02);
-      if (hasArt(SKEWERS[i].art)) { const hov = S.drag && S.drag.kind === 'new' && S.drag.k === i; art(SKEWERS[i].art, r.cx - s / 2, r.cy - s / 2 - (hov ? 4 : 0), s, s); }
+      const r = LAY.trayItems[i], s = Math.min(r.w * .8, r.h * .74), icy = r.y + r.h * .4;   // 每格上部 ~75% 放串，下面一行写名字
+      if (hasArt(SKEWERS[i].art)) { const hov = S.drag && S.drag.kind === 'new' && S.drag.k === i; art(SKEWERS[i].art, r.cx - s / 2, icy - s / 2 - (hov ? 4 : 0), s, s); }
       else drawSkewerShape(i, r.cx, r.cy, s, 0, false, false);
-      lab(SKEWERS[i].name, r.cx, r.y + r.h * .93, fs(10), 'rgba(255,240,214,.98)');
+      lab(SKEWERS[i].name, r.cx, r.y + r.h * .9, fs(10), 'rgba(255,240,214,.98)');
     }
     lab('生串托盘 · 拖一串到烤炉', t.cx, t.y + t.h * .035, fs(9.5), 'rgba(255,233,194,.6)');
   }

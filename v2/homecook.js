@@ -230,25 +230,31 @@ export function openHomeCook(opts = {}) {
     const ph = H * .45, pw = W - mx * 2, p = {x: mx, y: H - ph - mh, w: pw, h: ph};
     LAY.p = p; LAY.u = clamp(Math.min(pw / 1250, ph / 360), .8, 2.1);
     const fx = f => p.x + pw * f, fy = f => p.y + ph * f;
-    LAY.sink = rect(fx(.010), fy(.14), pw * .100, ph * .40);
-    LAY.board = rect(fx(.138), fy(.17), pw * .160, ph * .52);
-    LAY.saltbowl = rect(fx(.118), fy(.76), pw * .080, ph * .18);
-    LAY.stove = rect(fx(.328), fy(.09), pw * .445, ph * .68);
-    LAY.wok = rect(fx(.352), fy(.16), pw * .172, ph * .40);
-    LAY.pot = rect(fx(.552), fy(.13), pw * .175, ph * .44);
-    LAY.knob = {x: fx(.405), y: fy(.80), r: Math.min(ph * .068, pw * .024)};
-    LAY.shelf = rect(fx(.778), fy(.02), pw * .214, ph * .25);
-    LAY.plate = rect(fx(.784), fy(.36), pw * .096, ph * .27);
-    LAY.bowl = rect(fx(.890), fy(.37), pw * .096, ph * .25);
-    LAY.action = rect(fx(.778), fy(.75), pw * .214, ph * .15);
-    LAY.meter = rect(fx(.328), fy(.006), pw * .445, ph * .075);
+    // UI设计 12-04 重排（总策划：用户说「位置都没有放对」）：东西都摆在台面上（台面在面板高度约 27%~88%，下面是抽屉）。
+    // 左：水槽、挨着水槽的盐水碗、砧板（刀平放在砧板上）；中：燃气灶，炒锅 / 汤锅坐在两个灶眼上，旋钮在灶台正面，火候条挨着灶台下沿；
+    // 右：后排调料瓶立在台面上，前排盘子和碗，「关火起锅」按钮在右下。灶眼、旋钮位置按 stove 插画量的（灶眼 29% / 74%、高 36%；旋钮高 85%）。
+    LAY.sink = rect(fx(.008), fy(.30), pw * .112, ph * .50);
+    LAY.saltbowl = rect(fx(.118), fy(.64), pw * .058, ph * .20);
+    LAY.board = rect(fx(.180), fy(.36), pw * .150, ph * .42);
+    const stH = Math.min(ph * .56, pw * .34 / 1.66), stW = stH * 1.66, stCx = fx(.545), stBot = fy(.78);
+    LAY.stove = rect(stCx - stW / 2, stBot - stH, stW, stH);
+    const bL = {x: LAY.stove.x + stW * .29, y: LAY.stove.y + stH * .36}, bR = {x: LAY.stove.x + stW * .735, y: LAY.stove.y + stH * .36};
+    {const w = stW * .50, h = w * 155 / 256; LAY.wok = rect(bL.x + w * .1 - w / 2, bL.y + stH * .05 - h * .86, w, h);}   // 锅身在图里偏左（右边是长柄），往右挪一点让锅底对准灶眼
+    {const w = stW * .44, h = w * 191 / 256; LAY.pot = rect(bR.x - w / 2, bR.y + stH * .06 - h * .92, w, h);}
+    LAY.knob = {x: LAY.stove.x + stW * .31, y: LAY.stove.y + stH * .85, r: Math.max(9, Math.min(stH * .085, pw * .02))};
+    LAY.meter = rect(LAY.stove.x, stBot + ph * .015, stW, ph * .085);
+    LAY.shelf = rect(fx(.785), fy(.20), pw * .205, ph * .30);
+    LAY.plate = rect(fx(.785), fy(.56), pw * .098, ph * .26);
+    LAY.bowl = rect(fx(.890), fy(.56), pw * .098, ph * .26);
+    LAY.action = rect(fx(.79), fy(.845), pw * .155, ph * .13);   // 右下角留给 kitchen_fx 的声音按钮
     LAY.rowH = clamp(H * .027, 16, 30); LAY.cardW = clamp(W * .225, 232, 340);
     const n = dish.steps.length, ch = 52 + LAY.rowH * n + 12;
     LAY.card = rect(p.x + 6, p.y - 12 - ch, LAY.cardW, ch);
-    LAY.tip = rect(LAY.card.x + LAY.card.w + 14, p.y - 56, Math.max(180, W - mx - LAY.card.x - LAY.card.w - 26), 30);
+    {const left = LAY.card.x + LAY.card.w + 14, tw = Math.min(W * .5, 620), cx = clamp(LAY.stove.cx, left + tw / 2, W - mx - tw / 2);   // 提示气泡：灶台正上方的空处，不压菜谱卡
+      LAY.tip = rect(Math.max(left, cx - tw / 2), p.y - 46, Math.min(tw, W - mx - left), 30);}
     const hw = clamp(W * .215, 246, 330);
     LAY.hud = rect(W - hw - mx, mh, hw, Math.max(56, ph * .16));
-    LAY.bottles = BOTTLES.map((b, i) => ({id: b.id, name: b.name, box: rect(LAY.shelf.x + LAY.shelf.w * i / 5, LAY.shelf.y, LAY.shelf.w / 5, LAY.shelf.h)}));
+    LAY.bottles = BOTTLES.map((b, i) => ({id: b.id, name: b.name, box: rect(LAY.shelf.x + LAY.shelf.w * i / 5, LAY.shelf.y, LAY.shelf.w / 5, LAY.shelf.h)}));   // 调料瓶一字排开立在台面后排
     LAY.boardChip = chipRectsFor(1)[0];
     S.smoke.length = 0; S.fx.length = 0; S.steam.length = 0;   // 窗口变了，旧粒子位置作废
   }
@@ -508,8 +514,8 @@ export function openHomeCook(opts = {}) {
   function drawKnife() {   // 菜刀：切的时候会抬起落下
     const r = LAY.board, u = LAY.u, ch = S.act && S.act.k === 'chop';
     const lift = ch && S.ch.hitT > 0 ? Math.sin((1 - S.ch.hitT / .18) * Math.PI) * 10 * u : 0;
-    const x = r.x + r.w * .5, y = r.y + r.h * .08 - lift;
-    if (hasArt('knife')) { ctx.save(); ctx.translate(x, y); ctx.rotate(-.7 + (ch ? Math.sin(S.t * 3) * .05 : 0)); artFitG(ctx, 'knife', 0, 0, r.w * .5, r.h * .42); ctx.restore(); return; }
+    const x = r.x + r.w * .66, y = r.y + r.h * .2 - lift;   // 刀平放在砧板右上角（切的时候抬起落下）
+    if (hasArt('knife')) { ctx.save(); ctx.translate(x, y); ctx.rotate(-.12 + (ch ? Math.sin(S.t * 3) * .04 : 0) - (lift ? .15 : 0)); artFitG(ctx, 'knife', 0, 0, r.w * .58, r.h * .32); ctx.restore(); return; }
     ctx.save(); ctx.translate(x, y); ctx.rotate(-.7 + (ch && S.ch.hitT > 0 ? -Math.sin((1 - S.ch.hitT / .18) * Math.PI) * .3 : 0));
     ctx.fillStyle = '#d9dde0'; ctx.strokeStyle = 'rgba(90,90,90,.55)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(-6 * u, -22 * u); ctx.lineTo(8 * u, -22 * u); ctx.lineTo(14 * u, 18 * u); ctx.lineTo(-14 * u, 18 * u); ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -530,7 +536,7 @@ export function openHomeCook(opts = {}) {
   // ---- 画：燃气灶、锅、火、锅里的东西 ----
   function drawStove() {
     const r = LAY.stove, u = LAY.u;
-    if (hasArt('stove')) { artFitG(ctx, 'stove', r.cx, r.y + r.h * .42, r.w * 1.02, r.h * .82); }
+    if (hasArt('stove')) { ctx.save(); ctx.globalAlpha = .22; el(ctx, r.cx, r.y + r.h * .97, r.w * .5, r.h * .06, 0, '#2a1a0c'); ctx.restore(); artFitG(ctx, 'stove', r.cx, r.cy, r.w, r.h); }   // 灶台图正好铺满 LAY.stove（锅、旋钮都按它算）
     else {
       ctx.save(); const g = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
       g.addColorStop(0, '#e7e9e8'); g.addColorStop(.6, '#cfd3d2'); g.addColorStop(1, '#aeb4b3');
@@ -539,9 +545,9 @@ export function openHomeCook(opts = {}) {
       for (const v of [LAY.wok, LAY.pot]) { el(ctx, v.cx, v.y + v.h * .62, v.w * .34, v.h * .11, 0, 'rgba(55,60,62,.5)'); el(ctx, v.cx, v.y + v.h * .62, v.w * .26, v.h * .08, 0, 'rgba(40,44,46,.55)'); }
       ctx.restore();
     }
+    drawFlames();   // 火苗先画：从锅底四周冒出来，不盖在锅身上
     drawVessel(LAY.wok, 'wok');
     drawVessel(LAY.pot, dishId === 'fish' ? 'steamer' : 'pot');
-    drawFlames();
     drawPanFood();
     drawKnob();
     if (S.act && !S.ended && S.act.k === 'heat') pulseRect(S.act.to === 'pot' ? LAY.pot : LAY.wok, 'rgba(255,150,60,.85)');
@@ -549,11 +555,11 @@ export function openHomeCook(opts = {}) {
   }
   function drawFlames() {   // 火苗：在锅底舔上来，档位越大越旺
     if (!(S.act && S.act.k === 'heat' && S.h.fire >= 0 && !S.h.stopped)) return;
-    const r = S.act.to === 'pot' ? LAY.pot : LAY.wok, lvl = S.h.fire + 1, base = r.y + r.h * .82;
+    const r = S.act.to === 'pot' ? LAY.pot : LAY.wok, lvl = S.h.fire + 1, base = r.y + r.h * .9;
     ctx.save(); const gg = ctx.createRadialGradient(r.cx, base, 0, r.cx, base, r.w * .55); gg.addColorStop(0, 'rgba(255,150,60,' + (.18 + .06 * lvl) + ')'); gg.addColorStop(1, 'rgba(255,90,20,0)');
     ctx.fillStyle = gg; ctx.beginPath(); ctx.ellipse(r.cx, base, r.w * .55, r.h * .2, 0, 0, TAU); ctx.fill(); ctx.restore();
     for (let i = 0; i < 9; i++) {
-      const x = r.cx + (i - 4) * r.w * .105, hh = r.h * (.075 + .045 * lvl) * (.7 + .4 * Math.sin(S.t * 11 + i * 1.9)), bw = r.w * .03;
+      const x = r.cx + (i - 4) * r.w * .09 - (r === LAY.wok ? r.w * .1 : 0), hh = r.h * (.12 + .07 * lvl) * (.7 + .4 * Math.sin(S.t * 11 + i * 1.9)), bw = r.w * .03;
       const g = ctx.createLinearGradient(0, base, 0, base - hh); g.addColorStop(0, 'rgba(255,214,96,.95)'); g.addColorStop(.5, 'rgba(255,138,38,.8)'); g.addColorStop(1, 'rgba(255,70,20,0)');
       ctx.save(); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - bw, base); ctx.quadraticCurveTo(x - bw * .3, base - hh * .6, x, base - hh); ctx.quadraticCurveTo(x + bw * .3, base - hh * .6, x + bw, base); ctx.fill(); ctx.restore();
     }
@@ -619,22 +625,22 @@ export function openHomeCook(opts = {}) {
     ctx.beginPath(); ctx.moveTo(k.x, k.y); ctx.lineTo(k.x + Math.cos(ang) * k.r * .72, k.y + Math.sin(ang) * k.r * .72); ctx.stroke();
     ctx.restore();
     const name = f < 0 ? '关火' : FIRES[f];
-    lab(name, k.x, k.y + k.r * 1.55, fs(11), on ? '#ffcf7a' : 'rgba(255,233,194,.85)');
+    lab(name, k.x + k.r * 1.35, k.y, fs(11), on ? '#ffcf7a' : 'rgba(255,240,214,.95)', 'left');   // 档位字写在旋钮右边（下面挨着火候条）
   }
   // ---- 画：调料架、盘子、碗、操作按钮、备料 ----
   function drawShelf() {
     const r = LAY.shelf, u = LAY.u;
-    ctx.save(); ctx.fillStyle = hasArt('bg_kitchen') ? 'rgba(120,86,50,.18)' : 'rgba(150,110,65,.28)'; rr(r.x, r.y + r.h * .55, r.w, r.h * .42, 10 * u); ctx.fill();
-    ctx.fillStyle = 'rgba(245,232,208,.75)'; rr(r.x, r.y + r.h * .55, r.w, r.h * .08, 4 * u); ctx.fill(); ctx.restore();
+    // 调料瓶直接立在台面上（每个瓶子底下一小块影子）
     const need = S.act && S.act.k === 'season' ? S.act.need : null;
     LAY.bottles.forEach(b => {
-      const box = b.box, bw = box.w * .60, bh = box.h * .72;
-      drawBottle(ctx, b.id, box.cx, box.y + box.h * .92, bw, bh);
+      const box = b.box, bw = box.w * .92, bh = box.h * .86;
+      ctx.save(); ctx.globalAlpha = .2; el(ctx, box.cx, box.y + box.h * .86, bw * .36, box.h * .035, 0, '#2a1a0c'); ctx.restore();
+      drawBottle(ctx, b.id, box.cx, box.y + box.h * .88, bw, bh);
       if (need && need[b.id]) {
         ctx.save(); ctx.strokeStyle = 'rgba(255,180,70,' + (.45 + .4 * Math.sin(S.t * 5)) + ')'; ctx.lineWidth = 2; rr(box.x + 2, box.y + box.h * .08, box.w - 4, box.h * .84, 8 * u); ctx.stroke(); ctx.restore();
         const got = (S.se.cnt[b.id] || 0);
         lab(got + '/' + need[b.id], box.cx, box.y + box.h * .1, fs(10), got > need[b.id] ? '#d4543a' : '#7a4a1e');
-      } else lab(b.name, box.cx, box.y + box.h * 1.0, fs(9), 'rgba(90,58,29,.65)');
+      } else txt(b.name, box.cx, box.y + box.h * .97, fs(10), 'rgba(90,58,29,.8)', 'center', 800);
     });
   }
   function drawServe() {
@@ -736,7 +742,7 @@ function drawChip(id, r, name, dim) {
     const msg = S.noteT > 0 ? S.note : hintText(), bad = S.noteT > 0 && S.noteBad;
     const size = fs(12.5);
     ctx.font = '800 ' + size + 'px ' + FONT;
-    const w = Math.min(r.w, Math.max(150, ctx.measureText(msg).width + 30 * u)), x = r.x, y = r.y + r.h * .5;
+    const w = Math.min(r.w, Math.max(150, ctx.measureText(msg).width + 30 * u)), x = r.cx - w / 2, y = r.y + r.h * .5;   // 居中在灶台上方
     ctx.save(); ctx.shadowColor = 'rgba(30,14,4,.3)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 4;
     ctx.fillStyle = 'rgba(28,16,6,.72)'; rr(x, y - r.h * .55, w, r.h * 1.1, r.h * .55); ctx.fill(); ctx.restore();
     ctx.save(); ctx.strokeStyle = bad ? 'rgba(255,150,110,.7)' : 'rgba(255,210,140,.35)'; ctx.lineWidth = 1.2; rr(x, y - r.h * .55, w, r.h * 1.1, r.h * .55); ctx.stroke(); ctx.restore();

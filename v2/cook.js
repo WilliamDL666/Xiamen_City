@@ -111,7 +111,7 @@ export function openCook(opts = {}) {
     L.desk = D; L.old = false;
     const cw = Math.min(W - 32, 1500), x0 = (W - cw) / 2, X = f => x0 + cw * f, Y = f => D.y + bh * f;
     L.cw = cw; L.x0 = x0;
-    const potW = Math.min(cw * .27, bh * .74), potH = potW * 227 / 256, pcx = X(.37), pBot = Y(.86);
+    const potW = Math.min(cw * .27, bh * .74), potH = potW * 227 / 256, pcx = X(.37), pBot = Y(.80);   // UI设计 12-04：整体往上挪，下排名字不贴屏幕底边
     L.pot = {cx: pcx, w: potW, h: potH, top: pBot - potH, bot: pBot, soupY: pBot - potH + potH * .27, soupRx: potW * .36, soupRy: potH * .14};
     POT = {x: pcx - potW / 2, y: pBot - potH * .6, w: potW, h: potH * .6};   // 旧画法兜底用
     L.sr = potW * .115;                                                         // 漏勺头半径（也是点击范围）
@@ -123,14 +123,14 @@ export function openCook(opts = {}) {
       L.slotXc = [-.22, 0, .22].map(f => pcx + potW * f);                        // 挂锅时收进汤里
     }
     const pw = cw * .066, ph = bh * .27;                                       // 配料碟
-    L.tops = []; for (let k = 0; k < TOPPINGS.length; k++) {const cx = X(.565 + (k % 4) * .071), by = Y(k < 4 ? .47 : .87); L.tops.push({x: cx - pw / 2, y: by - ph, w: pw, h: ph, cx, by});}
+    L.tops = []; for (let k = 0; k < TOPPINGS.length; k++) {const cx = X(.565 + (k % 4) * .071), by = Y(k < 4 ? .42 : .77); L.tops.push({x: cx - pw / 2, y: by - ph, w: pw, h: ph, cx, by});}
     const nw = cw * .072, nh = bh * .3;                                        // 面筐
-    L.nood = []; for (let k = 0; k < 3; k++) {const cx = X(.05 + k * .08), by = Y(.78); L.nood.push({x: cx - nw / 2, y: by - nh, w: nw, h: nh, cx, by});}
-    L.bowl = {cx: X(.905), by: Y(.55), w: Math.min(cw * .125, bh * .5)};
-    const ib = Y(.93), isz = Math.min(cw * .05, bh * .24);
-    L.spoon = {x: X(.845), y: ib - isz * .5, r: isz * .55, by: ib, s: isz};
-    L.scallion = {x: X(.905), y: ib - isz * .45, r: isz * .55, by: ib, s: isz};
-    L.bell = {x: X(.962), y: ib - isz * .45, r: isz * .5, by: ib, s: isz};
+    L.nood = []; for (let k = 0; k < 3; k++) {const cx = X(.05 + k * .08), by = Y(.70); L.nood.push({x: cx - nw / 2, y: by - nh, w: nw, h: nh, cx, by});}
+    L.bowl = {cx: X(.905), by: Y(.49), w: Math.min(cw * .125, bh * .46)};
+    const ib = Y(.85), isz = Math.min(cw * .05, bh * .23);
+    L.spoon = {x: X(.835), y: ib - isz * .5, r: isz * .55, by: ib, s: isz};
+    L.scallion = {x: X(.885), y: ib - isz * .45, r: isz * .55, by: ib, s: isz};
+    L.bell = {x: X(.935),   /* 右下角留给 kitchen_fx 的声音按钮 */ y: ib - isz * .45, r: isz * .5, by: ib, s: isz};
     const bkW = 112, bkH = 120;
     L.baskets = []; for (let k = 0; k < 3; k++) L.baskets.push({x: 16 + k * (bkW + 12), y: 16, w: bkW, h: bkH});
     for (const s of S.slots) if (!s.drag) { s.x = 0; s.y = 0; }
@@ -611,7 +611,7 @@ export function openCook(opts = {}) {
       label(ctx, '汤快干了！点汤勺加高汤', P.cx, P.top - 12, 12);
     }
     // 漏勺：S.slots 按顺序挂在锅沿三处；没用上的位置挂着空漏勺（装饰）
-    for (let k = 0; k < L.slotX.length; k++) {const s = S.slots[k]; if (s && !s.drag) drawSlotArt(ctx, s, k); else if (!s) drawStrainer(ctx, L.slotX[k], P.top - L.sr * .15, k, [], false, .55);}
+    for (let k = 0; k < L.slotX.length; k++) {const s = S.slots[k]; if (s && !s.drag) drawSlotArt(ctx, s, k); else if (!s) drawStrainer(ctx, L.slotX[k], P.top + P.h * .13, k, [], false, .92);}   // 空漏勺挂在锅里：勺头靠着后锅沿，柄斜靠出锅外
     // 面筐（左）、配料碟（右两行）
     for (let k = 0; k < 3; k++) {const b = L.nood[k]; pic(ctx, ART[NDK[k]], b.cx, b.by, b.w, b.h); label(ctx, NOODLES[k].name, b.cx, b.by + 14);}
     for (let k = 0; k < TOPPINGS.length; k++) {const b = L.tops[k]; pic(ctx, ART[INGK[k]], b.cx, b.by, b.w, b.h); label(ctx, TOPPINGS[k].name, b.cx, b.by + 13);}
@@ -690,7 +690,7 @@ export function openCook(opts = {}) {
     }
   }
   function drawSlotArt(ctx, s, k) {
-    const P = L.pot, r = L.sr, x = (s.cooking ? L.slotXc : L.slotX)[k], y = s.cooking ? P.soupY + r * .1 : P.top - r * .15;
+    const P = L.pot, r = L.sr, x = (s.cooking ? L.slotXc : L.slotX)[k], y = s.cooking ? P.soupY + r * .1 : P.top + P.h * .13;
     s.x = x; s.y = y;
     drawStrainer(ctx, x, y, k, s.items, s.cooking);
     if (s.cooking) {                                       // 环形进度：绿区在 RAW~OLD 之间，按最难熟的那样走
