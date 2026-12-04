@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>夜空表演 · 烟花与无人机测试页</title>
+<style>
+  html, body {margin: 0; height: 100%; overflow: hidden; background: #03060e; color: #dce8ff;
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; user-select: none;}
+  #c {position: fixed; inset: 0; display: block; width: 100%; height: 100%;}
+  #hud {position: fixed; top: 10px; right: 10px; width: 300px; padding: 10px 12px; z-index: 10;
+    background: rgba(8, 15, 30, .82); border: 1px solid rgba(90, 130, 200, .35); border-radius: 10px;
+    font-size: 12px; line-height: 1.65; box-shadow: 0 8px 26px rgba(0, 0, 0, .45);
+    font-variant-numeric: tabular-nums; backdrop-filter: blur(4px);}
+  #hud .fps {font-size: 20px; font-weight: 900; color: #9fe6ff; letter-spacing: .02em;}
+  #hud b {color: #ffe08a;}
+  #hud .sub {font-size: 10px; color: #8096b8; line-height: 1.5; margin-top: 3px;}
+  #hud .prog {color: #b9d4ff; border-top: 1px solid rgba(90, 130, 200, .25); margin-top: 5px; padding-top: 5px; min-height: 22px;}
+  #hud .warn {color: #ff9a9a;}
+  #hud label {font-size: 10px; color: #8096b8; cursor: pointer;}
+  #panel {position: fixed; left: 10px; bottom: 10px; width: min(780px, 60vw); max-height: 52vh; overflow: auto;
+    z-index: 10; padding: 9px 10px; background: rgba(8, 15, 30, .82); border: 1px solid rgba(90, 130, 200, .3);
+    border-radius: 10px; backdrop-filter: blur(4px);}
+  #panel .ttl {font-size: 11px; color: #8ea9cf; margin: 6px 2px 3px; letter-spacing: .08em;}
+  #panel .row {display: flex; flex-wrap: wrap; gap: 5px;}
+  #panel button {font: inherit; font-size: 12px; padding: 4px 9px; cursor: pointer; color: #cfe3ff;
+    background: linear-gradient(180deg, #1a2a46, #121e34); border: 1px solid #2e4a74; border-radius: 7px;}
+  #panel button:hover {background: linear-gradient(180deg, #24405f, #17283f); border-color: #4d7ab0;}
+  #panel button:active {transform: translateY(1px);}
+  #panel button.big {font-weight: 800; color: #2c1c04; background: linear-gradient(180deg, #ffd968, #f2a72c); border-color: #c98a1c;}
+  #panel button.dbig {font-weight: 800; color: #04222e; background: linear-gradient(180deg, #a8ecff, #57c4ee); border-color: #2a8fb8;}
+  #panel button.stop {font-weight: 800; color: #ffe3e3; background: linear-gradient(180deg, #b33a3a, #7c1f1f); border-color: #922d2d;}
+  #err {position: fixed; top: 10px; left: 50%; transform: translateX(-50%); max-width: 64vw; z-index: 20;
+    padding: 8px 14px; background: rgba(120, 16, 16, .95); border: 1px solid #ff6b6b; border-radius: 8px;
+    font-size: 12px; line-height: 1.5; display: none; white-space: pre-wrap;}
+  #tip {position: fixed; left: 12px; top: 10px; z-index: 10; font-size: 11px; color: #7f95b8;
+    background: rgba(8, 15, 30, .7); padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(90, 130, 200, .22);}
+  #tip b {color: #cfe3ff;}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="tip"><b>夜空表演测试页</b> · 鼠标左键拖动转视角、滚轮缩放 · 声音按相机距离延迟 340m/s</div>
+<div id="hud">
+  <div class="fps"><span id="hFps">--</span> FPS</div>
+  <div>帧时间 <b id="hMs">--</b> ms（含 GPU 同步）</div>
+  <div>基线 <b id="hBase">测量中…</b> · 增加 <b id="hDelta">--</b> ms</div>
+  <div>天空更新 <b id="hSky">--</b> ms · 场景 <b id="hScene">--</b> 个物体</div>
+  <div>粒子 <b id="hPart">0</b> / 6000 · 无人机 <b id="hDrone">0</b></div>
+  <div>声音 <span id="hAudio">--</span></div>
+  <div class="prog" id="hProg">没有节目在放</div>
+  <div class="sub">
+    <label><input type="checkbox" id="exact" checked> 精确计时（gl.finish，含软件光栅）</label>
+    <label style="margin-left:8px"><input type="checkbox" id="hudOn" checked> 显示面板</label><br>
+    无头 Edge 用软件渲染，FPS 低是正常的；这里量的是渲染本身耗时和天空模块的增量。
+  </div>
+</div>
+<div id="panel">
+  <div class="row">
+    <button id="b_full_fire" class="big">放一整场烟花（测试节目）</button>
+    <button id="b_full_drone" class="dbig">放一整场无人机秀（测试节目）</button>
+    <button id="b_stop" class="stop">停止</button>
+  </div>
+  <div class="ttl">烟花 style（10 种）</div>
+  <div class="row" id="fxBtns"></div>
+  <div class="ttl">无人机图案 shape（14 种）</div>
+  <div class="row" id="drBtns"></div>
+</div>
+<div id="err"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {makeSkyShow} from './skyshow.js';
+import {SHAPE_IDS, SHAPES} from './skyshow_shapes.js';
+
+// ============================== 报错显示（验收 1） ==============================
+const errBox = document.getElementById('err');
+const errors = [];
+window.__skyErrors = errors;
+function showErr(msg) {
+  errors.push(String(msg));
+  errBox.style.display = 'block';
+  errBox.textContent = '页面报错：' + errors.slice(-3).join(' ｜ ');
+}
+window.addEventListener('error', e => showErr(e.message || e.error || '未知错误'));
+window.addEventListener('unhandledrejection', e => showErr('Promise: ' + ((e.reason && e.reason.message) || e.reason)));
+
+// ============================== 渲染器 / 场景 ==============================
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({canvas, antialias: false, powerPreference: 'high-performance'});
+renderer.setPixelRatio(1);                       // 测试页固定 1 倍像素，便于量真实耗时
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.setClearColor(0x02040a, 1);
+const gl = renderer.getContext();
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, 0.5, 12000);
+camera.position.set(0, 16, 470);
+const listener = new THREE.AudioListener();
+camera.add(listener);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 185, -260);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.minDistance = 130;
+controls.maxDistance = 3200;
+controls.maxPolarAngle = Math.PI * 0.62;   // 允许站在岸边往上看（相机比目标低一点）
+controls.update();
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight, false);
+});
+
+// 固定随机数，保证每次截图构图一样
+let rseed = 20261204;
+function rnd01() { rseed = (rseed * 1664525 + 1013904223) >>> 0; return rseed / 4294967296; }
+
+// ---- 夜空穹顶（渐变 + 星星） ----
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false,
+  vertexShader: `
+    varying vec3 vDir;
+    void main() {
+      vDir = normalize(position);
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }`,
+  fragmentShader: `
+    varying vec3 vDir;
+    float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453); }
+    void main() {
+      float h = clamp(vDir.y, 0.0, 1.0);
+      vec3 col = mix(vec3(0.028, 0.044, 0.092), vec3(0.003, 0.008, 0.022), pow(h, 0.55));
+      col += vec3(0.07, 0.045, 0.075) * exp(-h * 14.0);            // 地平线一层暖紫
+      vec3 p = floor(vDir * 900.0);
+      float s = hash(p);
+      float star = step(0.9986, s);
+      float tw = 0.55 + 0.45 * sin(s * 120.0 + h * 40.0);
+      col += vec3(0.75, 0.82, 1.0) * star * tw * (0.35 + 0.65 * h);
+      gl_FragColor = vec4(col, 1.0);
+    }`,
+});
+const skyDome = new THREE.Mesh(new THREE.SphereGeometry(6000, 40, 20), skyMat);
+scene.add(skyDome);
+
+// ---- 海面 ----
+const seaMat = new THREE.ShaderMaterial({
+  uniforms: {uTime: {value: 0}},
+  vertexShader: `
+    varying vec3 vWorld;
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorld = wp.xyz;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }`,
+  fragmentShader: `
+    uniform float uTime;
+    varying vec3 vWorld;
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    void main() {
+      vec2 p = vWorld.xz;
+      float dist = length(p);
+      float w1 = sin(p.x * 0.055 + uTime * 0.55) * sin(p.y * 0.041 - uTime * 0.42);
+      float w2 = sin(p.x * 0.016 - uTime * 0.27 + p.y * 0.019);
+      vec3 col = mix(vec3(0.014, 0.052, 0.098), vec3(0.004, 0.014, 0.032), smoothstep(0.0, 3200.0, dist));
+      col += vec3(0.030, 0.062, 0.090) * (0.5 + 0.5 * w1) * 0.55;
+      col += vec3(0.012, 0.030, 0.050) * (0.5 + 0.5 * w2) * 0.45;
+      // 水面细碎反光
+      float sp = step(0.9975, hash(floor(p * 0.55) + floor(uTime * 0.65)));
+      col += vec3(0.45, 0.58, 0.80) * sp * 0.16;
+      // 远处岸边灯光在水里的倒影
+      float warm = exp(-abs(vWorld.z + 2300.0) / 950.0) * exp(-abs(vWorld.x) / 1500.0);
+      col += vec3(0.14, 0.085, 0.03) * warm * (0.35 + 0.65 * (0.5 + 0.5 * w1));
+      gl_FragColor = vec4(col, 1.0);
+    }`,
+});
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(10000, 10000), seaMat);
+sea.rotation.x = -Math.PI / 2;
+scene.add(sea);
+
+// ---- 远处发光的楼（一层简单的窗格 shader） ----
+const buildingMat = new THREE.ShaderMaterial({
+  vertexShader: `
+    attribute float aSeed;
+    varying vec2 vUv;
+    varying float vSeed;
+    varying vec3 vN;
+    varying vec3 vWorld;
+    void main() {
+      vUv = uv;
+      vSeed = aSeed;
+      vN = normal;
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorld = wp.xyz;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }`,
+  fragmentShader: `
+    varying vec2 vUv;
+    varying float vSeed;
+    varying vec3 vN;
+    varying vec3 vWorld;
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main() {
+      vec3 base = vec3(0.008, 0.015, 0.032);
+      if (abs(vN.y) > 0.5) { gl_FragColor = vec4(base * 0.7, 1.0); return; }
+      float rows = max(7.0, floor(vSeed / 9.0));
+      vec2 grid = vec2(9.0, rows);
+      vec2 cell = fract(vUv * grid);
+      vec2 id = floor(vUv * grid);
+      float win = step(0.16, cell.x) * step(0.20, cell.y) * step(cell.x, 0.84) * step(cell.y, 0.82);
+      float h = hash(id + vSeed);
+      float lit = step(0.48, h);
+      vec3 warm = mix(vec3(1.0, 0.66, 0.28), vec3(0.55, 0.80, 1.0), step(0.74, h));
+      vec3 col = base + win * lit * warm * (0.20 + 0.40 * h);
+      col += smoothstep(0.94, 1.0, 1.0 - vUv.x) * vec3(0.02, 0.06, 0.11);
+      float fog = exp(-max(0.0, -vWorld.z - 1300.0) / 3200.0);
+      col = mix(vec3(0.010, 0.017, 0.034), col, fog);
+      gl_FragColor = vec4(col, 1.0);
+    }`,
+});
+function addBuilding(x, z, w, h, d, seed) {
+  const geo = new THREE.BoxGeometry(w, h, d);
+  const n = geo.attributes.position.count;
+  const arr = new Float32Array(n);
+  arr.fill(seed);
+  geo.setAttribute('aSeed', new THREE.Float32BufferAttribute(arr, 1));
+  const mesh = new THREE.Mesh(geo, buildingMat);
+  mesh.position.set(x, h / 2, z);
+  scene.add(mesh);
+  return mesh;
+}
+for (let i = 0; i < 20; i++) {
+  const x = -1550 + rnd01() * 3100;
+  const z = -2200 - rnd01() * 900;
+  addBuilding(x, z, 55 + rnd01() * 110, 60 + rnd01() * 230, 55 + rnd01() * 90, 160 + rnd01() * 900);
+}
+// 双子塔（更高的两座，加青色边线）
+const towerPos = [[-265, -2550, 118, 118, 330], [270, -2580, 110, 110, 400]];
+for (const [x, z, w, h, d] of towerPos) {
+  const t = addBuilding(x, z, w, h, d, 1350);
+  const edges = new THREE.LineSegments(
+    new THREE.EdgesGeometry(t.geometry),
+    new THREE.LineBasicMaterial({color: 0x86e6ff, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false}),
+  );
+  edges.position.copy(t.position);
+  scene.add(edges);
+}
+// 岸边一串暖色灯
+{
+  const pts = [];
+  for (let i = 0; i < 160; i++) pts.push(-1800 + i * 22.6, 2.5, -1470 + Math.sin(i * 0.7) * 40);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  const m = new THREE.PointsMaterial({color: 0xffc477, size: 2, sizeAttenuation: false,
+    transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false});
+  scene.add(new THREE.Points(g, m));
+}
+
+// ============================== 夜空表演模块 ==============================
+const sky = makeSkyShow({THREE, scene, camera, listener});
+const FIRE_ORIGIN = {x: 0, y: 0, z: -180};
+const DRONE_ORIGIN = {x: 0, y: 190, z: -280, launch: {x: 0, y: 0, z: 60, spread: 560}};
+
+// 测试节目（shows.json 没到之前先用这两场）
+const FIRE_SHOW = {
+  id: 'test_fire_show', n: '测试烟花秀 · 十种都放一遍', where: 'seaworld', when: '测试',
+  acts: [
+    {name: '开场 · 红牡丹', style: 'peony_red', secs: 4},
+    {name: '金牡丹', style: 'peony_gold', secs: 4},
+    {name: '白牡丹', style: 'peony_white', secs: 3.5},
+    {name: '金柳', style: 'willow_gold', secs: 4},
+    {name: '蓝色光环', style: 'ring_blue', secs: 3.5},
+    {name: '心形', style: 'heart_pink', secs: 4},
+    {name: '十字分裂', style: 'crossette', secs: 3.5},
+    {name: '噼啪闪', style: 'crackle', secs: 3.5},
+    {name: '扇形', style: 'fan', secs: 4},
+    {name: '终场齐放', style: 'finale', secs: 6},
+  ],
+  line: '测试烟花秀',
+};
+const DRONE_SHOW = {
+  id: 'test_drone_show', n: '测试无人机秀 · 八种图案', when: '测试',
+  shapes: [
+    {name: '白鹭展翅', shape: 'egret', color: '#ffffff', secs: 6},
+    {name: '双子塔', shape: 'twin_towers', color: '#7fd3ff', secs: 6},
+    {name: '「厦门」', shape: 'text_xiamen', color: '#ff9d5c', secs: 6},
+    {name: '日光岩', shape: 'rock', color: '#ffd27a', secs: 6},
+    {name: '摩天轮', shape: 'ferris', color: '#7fe0ff', secs: 6},
+    {name: '心形', shape: 'heart', color: '#ff6fa8', secs: 6},
+    {name: '鱼', shape: 'fish', color: '#6fe0d0', secs: 6},
+    {name: '「欢迎你」', shape: 'text_welcome', color: '#ffd36e', secs: 6},
+  ],
+  line: '测试无人机秀',
+};
+const SHAPE_COLORS = {
+  egret: '#ffffff', twin_towers: '#7fd3ff', rock: '#ffd27a', text_xiamen: '#ff9d5c',
+  text_welcome: '#ffd36e', heart: '#ff6fa8', bowl: '#ffb35c', piano: '#f2f6ff',
+  ferris: '#7fe0ff', wave: '#6fc9ff', star: '#ffe98a', flower: '#ff7fb0',
+  plane: '#dfefff', fish: '#6fe0d0',
+};
+const FIRE_LABELS = {
+  peony_red: '红牡丹', peony_gold: '金牡丹', peony_white: '白牡丹', willow_gold: '金柳',
+  ring_blue: '蓝色光环', heart_pink: '心形', crossette: '十字分裂', crackle: '噼啪闪',
+  fan: '扇形一排', finale: '终场齐放',
+};
+const FIRE_STYLES = Object.keys(FIRE_LABELS);
+
+let endCount = 0;
+let lastEndInfo = null;
+sky.onEnd(info => {
+  endCount++;
+  lastEndInfo = info;
+  console.log('[skyshow] onEnd 第 ' + endCount + ' 次：' + JSON.stringify(info));
+});
+
+function playFire(style) {
+  sky.playFireworks({
+    id: 'one_' + style, n: '单发试放 · ' + FIRE_LABELS[style],
+    acts: [{name: FIRE_LABELS[style], style, secs: 9}],
+  }, FIRE_ORIGIN);
+}
+function playDrone(shape) {
+  sky.playDrones({
+    id: 'one_' + shape, n: '单个图案 · ' + SHAPES[shape].name,
+    shapes: [{name: SHAPES[shape].name, shape, color: SHAPE_COLORS[shape], secs: 12}],
+  }, DRONE_ORIGIN);
+}
+function playFullFire() { sky.playFireworks(FIRE_SHOW, FIRE_ORIGIN); }
+function playFullDrone() { sky.playDrones(DRONE_SHOW, DRONE_ORIGIN); }
+function stopAll() { sky.stop(); }
+
+// ---- 按钮 ----
+const fxBtns = document.getElementById('fxBtns');
+const drBtns = document.getElementById('drBtns');
+for (const s of FIRE_STYLES) {
+  const b = document.createElement('button');
+  b.id = 'b_fx_' + s;
+  b.textContent = FIRE_LABELS[s];
+  b.onclick = () => playFire(s);
+  fxBtns.appendChild(b);
+}
+for (const s of SHAPE_IDS) {
+  const b = document.createElement('button');
+  b.id = 'b_dr_' + s;
+  b.textContent = SHAPES[s].name;
+  b.onclick = () => playDrone(s);
+  drBtns.appendChild(b);
+}
+document.getElementById('b_full_fire').onclick = playFullFire;
+document.getElementById('b_full_drone').onclick = playFullDrone;
+document.getElementById('b_stop').onclick = stopAll;
+
+// ============================== 帧时间测量 ==============================
+// 量的是「这一帧渲染本身」的耗时：renderer.render + gl.finish（同步到软件光栅画完），
+// 而不是 headless 里的总 FPS。空闲时持续更新基线，放节目时冻结基线算增量。
+const exactBox = document.getElementById('exact');
+let emaRender = 0, emaBase = 0, emaSky = 0, emaFrame = 0, frameNo = 0;
+let baseExact = true;
+const syncPx = new Uint8Array(4);
+let lastT = performance.now();
+let panelOn = true;
+// 基线只在「精确计时模式一致、且没在放节目」时累积；换模式就重新量
+function resetBase() { emaBase = 0; baseExact = exactBox.checked; frameNo = 0; }
+exactBox.addEventListener('change', resetBase);
+document.getElementById('hudOn').onchange = e => {
+  panelOn = e.target.checked;
+  document.getElementById('panel').style.display = panelOn ? '' : 'none';
+  document.getElementById('tip').style.display = panelOn ? '' : 'none';
+};
+
+function tick(now) {
+  requestAnimationFrame(tick);
+  const rawDt = (now - lastT) / 1000;
+  lastT = now;
+  const dt = Math.min(0.1, Math.max(0.0005, rawDt));
+  frameNo++;
+  emaFrame = emaFrame ? emaFrame * 0.9 + rawDt * 0.1 : rawDt;
+
+  const t0 = performance.now();
+  sky.update(dt);
+  const t1 = performance.now();
+  emaSky = emaSky ? emaSky * 0.92 + (t1 - t0) * 0.08 : t1 - t0;
+
+  seaMat.uniforms.uTime.value += dt;
+  controls.update();
+  if (camera.position.y < 8) camera.position.y = 8;   // 别钻到海面以下
+  renderer.render(scene, camera);
+  if (exactBox.checked) {
+    // gl.finish 在 Chrome 里不一定同步等到软件光栅画完，再读 1 个像素强制同步，
+    // 这样量到的才是真实渲染耗时（含 SwiftShader 的软件光栅）。
+    gl.finish();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, syncPx);
+  }
+  const t2 = performance.now();
+  const renderMs = t2 - t1;
+  emaRender = emaRender ? emaRender * 0.9 + renderMs * 0.1 : renderMs;
+  if (frameNo > 12 && !sky.playing && exactBox.checked === baseExact) {
+    emaBase = emaBase ? emaBase * 0.94 + renderMs * 0.06 : renderMs;
+  }
+}
+requestAnimationFrame(tick);
+
+// ---- HUD 刷新 ----
+const $ = id => document.getElementById(id);
+function fmt(v, n) { return (Math.round(v * Math.pow(10, n)) / Math.pow(10, n)).toFixed(n); }
+setInterval(() => {
+  const d = sky.debug();
+  $('hFps').textContent = (1 / Math.max(emaFrame, 0.001)).toFixed(1);
+  $('hMs').textContent = fmt(emaRender, 2);
+  if (emaBase > 0) {
+    $('hBase').textContent = fmt(emaBase, 2);
+    $('hDelta').textContent = (emaRender - emaBase >= 0 ? '+' : '') + fmt(emaRender - emaBase, 2);
+  } else {
+    $('hBase').textContent = '测量中…（先空放几秒帧）';
+    $('hDelta').textContent = '--';
+  }
+  $('hSky').textContent = fmt(emaSky, 3);
+  $('hScene').textContent = String(scene.children.length);
+  $('hPart').textContent = String(d.particles);
+  $('hDrone').textContent = String(d.drones);
+  const a = d.audio;
+  $('hAudio').textContent = a.state === 'running'
+    ? ('运行中 · 声源 ' + a.sources + (a.last ? ' · 最近：' + a.last.kind + ' 距离 ' + a.last.dist + 'm 延迟 ' + a.last.delay + 's 音量 ' + a.last.vol : ''))
+    : (a.state === 'none' ? '没有声音（还没放过）' : ('音频状态 ' + a.state));
+  let prog = '没有节目在放';
+  if (d.fireworks.active) {
+    const f = d.fireworks;
+    prog = '烟花：' + f.name + ' · 第 ' + (f.actIndex + 1) + '/' + f.actCount + ' 段 '
+      + f.style + ' · ' + Math.round(f.percent * 100) + '%' + (f.ending ? ' · 收尾中' : '');
+  } else if (d.dronesInfo.active) {
+    const g = d.dronesInfo;
+    prog = '无人机：' + g.name + ' · ' + g.shape + ' · ' + g.phase + ' · 第 ' + (g.actIndex + 1) + '/' + g.actCount;
+  }
+  if (endCount) prog += ' ｜ 已结束 ' + endCount + ' 次';
+  $('hProg').textContent = prog;
+}, 200);
+
+// ============================== 给无头测试用的钩子 ==============================
+window.__sky = {
+  api: sky,
+  click(id) { const el = $(id); if (el) el.click(); },
+  playStyle(s) { playFire(s); },
+  playShape(s) { playDrone(s); },
+  playFullFireworks() { playFullFire(); },
+  playFullDrones() { playFullDrone(); },
+  stop() { stopAll(); },
+  setExact(v) { exactBox.checked = !!v; resetBase(); },
+  resetBaseline() { resetBase(); },
+  setSize(w, h) {
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    if (exactBox.checked) { gl.finish(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, syncPx); }
+  },
+  setCamera(pos, target) {
+    camera.position.set(pos[0], pos[1], pos[2]);
+    if (target) controls.target.set(target[0], target[1], target[2]);
+    controls.update();
+    renderer.render(scene, camera);
+    if (exactBox.checked) gl.finish();
+  },
+  // 自测用：把无人机当前点位画成小图，检查图案对不对
+  droneGeom() {
+    const grp = scene.children.find(o => o.name === 'skyshow_drones');
+    if (!grp) return null;
+    const pts = grp.children[0];
+    const attr = pts.geometry.attributes.position;
+    const arr = attr.array, n = attr.count;
+    let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+    for (let i = 0; i < n; i++) {
+      const x = arr[i * 3], y = arr[i * 3 + 1];
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+    }
+    const W = 340, H = 180;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#fff';
+    const sc = Math.min((W - 16) / Math.max(1, maxX - minX), (H - 16) / Math.max(1, maxY - minY));
+    const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+    for (let i = 0; i < n; i++) {
+      const x = W / 2 + (arr[i * 3] - cx) * sc;
+      const y = H / 2 - (arr[i * 3 + 1] - cy) * sc;
+      g.fillRect(x - 0.8, y - 0.8, 1.6, 1.6);
+    }
+    return {n, bounds: [minX, maxX, minY, maxY].map(v => +v.toFixed(1)),
+      sample: Array.from(arr.slice(0, 300)).map(v => +v.toFixed(1)), img: c.toDataURL('image/png')};
+  },
+  _scene: scene,
+  stats() {
+    const d = sky.debug();
+    return {
+      renderMs: +emaRender.toFixed(2),
+      baseMs: +emaBase.toFixed(2),
+      deltaMs: +(emaRender - emaBase).toFixed(2),
+      baseMode: baseExact,
+      skyUpdateMs: +emaSky.toFixed(3),
+      fps: +(1 / Math.max(emaFrame, 0.001)).toFixed(1),
+      exact: exactBox.checked,
+      playing: d.playing,
+      particles: d.particles,
+      maxParticles: d.maxParticles,
+      drones: d.drones,
+      fireworks: d.fireworks,
+      dronesInfo: d.dronesInfo,
+      audio: d.audio,
+      endCount,
+      lastEndInfo,
+      errors: errors.slice(),
+      sceneChildren: scene.children.length,
+      skyGroups: scene.children.filter(o => o.name && o.name.indexOf('skyshow') === 0).map(o => o.name),
+      size: [renderer.domElement.width, renderer.domElement.height],
+      camera: camera.position.toArray().map(v => +v.toFixed(1)),
+      shadow: undefined,
+    };
+  },
+};
+console.log('[测试页] 准备好了');
+</script>
+</body>
+</html>
