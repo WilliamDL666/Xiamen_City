@@ -7,7 +7,7 @@
 //     （滑出先由拖车往后推出机位、推到滑行道上机头转向西南，停 3 秒摘拖车，再自己滑）
 //     → takeoff（05 方向往东北：加速到 66 m/s 抬头 10°，离地后 8° 爬升、5 秒收起落架，450 米高后藏起来 = away）
 //     land（23 方向从东北进近：3° 下滑、拉平、接地后刹车到 9 m/s）→ taxi_in（西南头联络道 → 滑行道 → 拐进机位，机头朝前自己开进去，停在停止线）
-// 对外：ctx.airliner = {play(段名, {stand}) → Promise（段跑完 resolve）, update(dt), pos, root, seg(), rate}
+// 对外：ctx.airliner = {play(段名, {stand}) → Promise（段跑完 resolve）, update(dt), pos, root, seg(), rate, seat(row, col), onboard(), setOnboard(v)}（客舱见下面「客舱」一节）
 //   pos 每帧更新：{x, y, z, yaw, pitch, v（米/秒）, seg}；rate 是播放倍速（默认 1，真实速度，滑出约 1.5 分钟）
 //   play 不接前一段也行：takeoff 不在跑道头就先放到跑道头，taxi_out 不在机位就先放到机位，taxi_in 不在跑道上就先放到脱离点
 //   坐飞机的玩法（玩法设计）：镜头挂 root 下（例：root.add(cam)，舷窗位置约 (±1.8, 3.6, 0~14)）
@@ -127,7 +127,38 @@ export async function makeAirliner(ctx) {
     }
     apply();
   }
-  const api = ctx.airliner = {play, update, pos, root, seg: () => seg, rate: 1, stands: STANDS.length, _end: 'park'};
+  // ---- 客舱（生图建模 12-05，用户「像正常乘客一样看到飞机里的东西」）：assets/bld/airliner_cabin.glb（tools/v2/bld/b_airliner_cabin.py）----
+  //   24 排 3+3（A 左窗 … F 右窗，过道在 C / D 之间），排距 0.78，地板高 2.65；前门进来就是第一排；前厨房 + 帘子、后厨房 / 洗手间、行李架、阅读灯、舷窗
+  //   镜头或玩家进了机身（本地 |x| < 2.1、地板到 5.4 米高、机头到后隔板）才加载 / 显示客舱；在里面时机身外皮改单面、舷窗外板半透明（从里面看得到外面），出来复原
+  //   对外：seat(row, col) → {x, y, z（坐垫上面）, eye（坐着的眼睛）, yaw, pitch, local, window, aisle}；onboard() 现在是不是在机舱里；setOnboard(true / false / null = 自动)
+  const CAB = {FL: 2.65, ROW1: -14.9, PITCH: .78, ROWS: 24, X: [1.41, .95, .49, -.49, -.95, -1.41]};
+  let cabin = null, cabinLoading = false, onboard = false, forceOn = null, cabT = 0;
+  const hullMats = [], winMats = []; body.traverse(o => {if (!o.isMesh) return; const m = o.material; if (/air_(white|stripe)/.test(m.name) && !hullMats.includes(m)) hullMats.push(m); if (m.name === 'air_window' && !winMats.includes(m)) winMats.push(m);});
+  function loadCabin() {
+    cabinLoading = true;
+    ctx.GL.loadAsync('../assets/bld/airliner_cabin.glb?v=1').then(gl => {cabin = gl.scene; cabin.traverse(o => {if (o.isMesh) {o.material.userData.toy = true; o.castShadow = false; o.receiveShadow = true;}}); cabin.visible = onboard; root.add(cabin);
+      import('./toy.js?v=638').then(({makeToy}) => {const TOY = makeToy(THREE);   // 两个乘务员：一个在前门厨房、一个在过道中间，都面朝客舱
+        for (const [lk, z] of [[{top: 'shirt', topColor: '#2b3a55', bottom: 'skirt', bottomColor: '#2b3a55', shoeColor: '#2b2d31', hairStyle: 'bun', hairColor: '#1d1a18'}, 16.2], [{top: 'shirt', topColor: '#2b3a55', bottom: 'pants', bottomColor: '#2b3a55', shoeColor: '#2b2d31', hairStyle: 'short', hairColor: '#2a201b'}, -(CAB.ROW1 + 9.5 * CAB.PITCH)]]) {
+          const fa = TOY.chibi(lk); fa.position.set(0, CAB.FL, z); fa.rotation.y = Math.PI; fa.traverse(o => {if (o.isMesh) o.castShadow = false;}); cabin.add(fa);}}).catch(() => {});
+    }).catch(e => {console.warn('客舱', e); cabinLoading = false;});
+  }
+  function setInside(on) {
+    if (on === onboard) return; onboard = on;
+    if (on && !cabin && !cabinLoading) loadCabin(); if (cabin) cabin.visible = on;
+    for (const m of hullMats) {m.side = on ? THREE.FrontSide : THREE.DoubleSide; m.needsUpdate = true;}
+    for (const m of winMats) {m.transparent = on; m.opacity = on ? .22 : 1; m.depthWrite = !on; m.needsUpdate = true;}
+  }
+  const lv = new THREE.Vector3();
+  const inFuse = p => {if (!p) return false; lv.set(p.x, p.y, p.z); root.worldToLocal(lv); return Math.abs(lv.x) < 2.1 && lv.z > -7 && lv.z < 18.8 && lv.y > CAB.FL - .8 && lv.y < 5.4;};
+  function cabinTick(dt) {if ((cabT -= dt) > 0) return; cabT = .25; if (!root.visible) {setInside(false); return;} root.updateMatrixWorld(true); setInside(forceOn != null ? forceOn : inFuse(ctx.camera && ctx.camera.position) || inFuse(ctx.__P));}
+  function seat(row, col) {
+    const i = typeof col === 'number' ? col : 'ABCDEF'.indexOf(String(col).toUpperCase()); if (!(row >= 1 && row <= CAB.ROWS) || i < 0 || i > 5) return null;
+    const by = CAB.ROW1 + (row - 1) * CAB.PITCH, x = CAB.X[i]; root.updateMatrixWorld(true);
+    const p = new THREE.Vector3(x, CAB.FL + .43, -by).applyMatrix4(root.matrixWorld), e = new THREE.Vector3(x * .88, CAB.FL + 1.25, -(by + .08)).applyMatrix4(root.matrixWorld);   // 眼睛往过道收 12%（靠窗座位离墙太近会被近裁剪面切掉）
+    return {x: p.x, y: p.y, z: p.z, eye: {x: e.x, y: e.y, z: e.z}, yaw: pos.yaw, pitch: pos.pitch, local: {x, y: CAB.FL + .43, z: -by}, window: i === 0 || i === 5, aisle: i === 2 || i === 3};
+  }
+  (ctx.onFrame = ctx.onFrame || []).push(dt => cabinTick(Math.min(dt || 0, .1)));
+  const api = ctx.airliner = {play, update, pos, root, seg: () => seg, rate: 1, stands: STANDS.length, _end: 'park', seat, onboard: () => onboard, setOnboard: v => {forceOn = v; cabT = 0;}, cabinLayout: CAB};
   parkAt(0); apply();
   (ctx.onFrame = ctx.onFrame || []).push(update);
   import('./apron.js?v=640').then(m => m.makeApron(ctx)).catch(e => console.error('停机坪车', e));   // 生图建模 12-05：推飞机拖车、摆渡车、行李拖车、加油车（用户 Tripo 模型）
