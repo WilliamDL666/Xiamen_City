@@ -38,7 +38,7 @@ const GL = new GLTFLoader();
 async function loadCar(name) {   // 和 garage.js carGlb 一样的准备：车窗半透明、内饰藏起来
   const sc = (await GL.loadAsync(`../assets/cars/${name}.glb?v=12`)).scene;
   sc.traverse(o => {if (o.name === 'interior') o.visible = false; if (!o.isMesh) return; o.castShadow = true; const m = o.material; if (m.userData.glass) {m.transparent = true; m.opacity = .5; m.depthWrite = false; m.side = THREE.DoubleSide; o.renderOrder = 2;}});
-  const g = new THREE.Group(); g.add(sc); return g;
+  const g = new THREE.Group(); g.add(sc); g.userData.carId = name; return g;
 }
 const q = new URLSearchParams(location.search), info = document.getElementById('info');
 const labs = [];

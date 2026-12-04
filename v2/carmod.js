@@ -8,7 +8,10 @@
 //   车漆：材质名 c_body 的（车门上的同一个材质也算）+ 和车身同色的 c_roof / c_body2 换色（双色车的白顶、出租车上半截不动）；整张贴图的 Tripo 车（敞篷车）换贴图里车身主色那一片，加一点光泽（粗糙 0.3、金属 0.25）；车窗、灯、轮胎、内饰不动
 //   轮毂：每个 wheel-* 节点里材质 c_rim 的藏起来，换成 carmod_wheel_*.glb，按原轮毂的半径、朝外那一面对齐，挂在轮子节点下（跟着转、跟着打方向）
 //   车贴：从车两侧往里打射线，打在前门（door_fl / door_fr，没有就车身中段）离地 0.42 车高处，贴上去、跟着车门开；左边镜像，两边都是往车头飞
-//   尾翼：从车顶往下在车尾往前找第一块够高（≥ 0.6 车高）的水平面，装在上面，宽 = 车宽 × 0.85；车高 > 2.1 米（厢式货车）不装
+//   尾翼：从车顶往下在车尾往前找第一块够高（≥ 0.6 车高）的水平面，装在上面，宽 = 车宽 × 0.85；装在车顶后沿的（SUV、旅行车、两厢车）缩到 60%
+//     不装：越野车（offroad、benz_g）、皮卡、车高 > 2.1 米（厢式货车）
+//   警车、出租车（工作用车）不让改：applyMod 什么都不动，返回 {…, blocked: 原因}；canMod(car) 先问能不能改
+//   认车型：车库 model(id) 的 src（'cars:car_xxx'）；直接给 Object3D 就设 userData.carId = 'car_xxx'
 //   摩托（车宽 < 1 米）：只换车漆和轮毂，车贴、尾翼跳过
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as THREE from 'three';
@@ -19,6 +22,11 @@ const GL = new GLTFLoader(), cache = {};
 const load = id => cache[id] || (cache[id] = GL.loadAsync(`../assets/bld/${FILE[id]}.glb?v=1`).then(g => {g.scene.traverse(o => {if (o.isMesh) {o.castShadow = true; o.material.userData.toy = true; if (/mod_(silver|bronze|nut)/.test(o.material.name)) {o.material.metalness = .45; o.material.roughness = .3;} if (/sticker/.test(o.material.name)) {o.material.side = THREE.DoubleSide; o.material.polygonOffset = true; o.material.polygonOffsetFactor = -2; o.castShadow = false;}}}); return g.scene;}));
 
 const rootOf = car => car && (car.group || car);
+// 哪台车：车库 model(id) 的 src 是 'cars:car_xxx'；直接给 Object3D 时看 userData.carId（没有就不按车型限制）
+const carKey = (car, root) => {const s = (car && car.src) || (root && root.userData.carId) || ''; return String(s).replace(/^cars:/, '');};
+// 总策划 12-05：警车、出租车是工作用车，不让改；越野车和皮卡不装尾翼
+const NO_MOD = {car_police: '警车是工作用车，不能改装', car_taxi: '出租车是工作用车，不能改装', car_taxi_st: '出租车是工作用车，不能改装'};
+const NO_SPOILER = new Set(['car_offroad', 'car_benz_g', 'car_pickup']);
 function stateOf(root) {return root.userData.carmod || (root.userData.carmod = {cur: {paint: null, wheel: null, sticker: null, spoiler: null}, paint: [], rims: [], added: {wheel: [], sticker: [], spoiler: []}});}
 // 车在自己坐标里的尺寸（不管车现在摆在世界哪儿、朝哪边）
 function measure(root) {
@@ -115,9 +123,9 @@ async function setSticker(root, S, id) {
   return S.added.sticker.length ? id : null;
 }
 // ---------------- 尾翼 ----------------
-async function setSpoiler(root, S, id) {
+async function setSpoiler(root, S, id, key) {
   for (const o of S.added.spoiler) o.parent && o.parent.remove(o); S.added.spoiler = [];
-  if (!id || !FILE[id]) return null;
+  if (!id || !FILE[id] || NO_SPOILER.has(key)) return null;
   const src = await load(id), M = measure(root); if (isMoto(M) || M.size.y > 2.1) return null;   // 摩托、厢式货车（箱子顶上装尾翼不像话）跳过
   const {box, size} = M, list = meshes(root, bodyLike); let hit = null;
   for (let z = box.min.z + .12; z < box.min.z + size.z * .45; z += .05) {
@@ -126,7 +134,9 @@ async function setSpoiler(root, S, id) {
   }
   if (!hit) return null;
   const sp = src.clone(true); sp.traverse(o => {o.userData.carmodPart = true;});
-  const k = size.x * .85 / 1.4; sp.scale.set(k, Math.min(1, .6 + size.y * .25), 1); sp.position.copy(hit.point); sp.position.z += .08;
+  // 装在车顶后沿的（SUV、旅行车、两厢车：打中的面高过 0.8 车高）是顶翼，缩到 60%
+  const roof = hit.point.y > box.min.y + size.y * .8, f = roof ? .6 : 1, k = size.x * .85 / 1.4 * f;
+  sp.scale.set(k, Math.min(1, .6 + size.y * .25) * f, f); sp.position.copy(hit.point); sp.position.z += .08 * f;
   // 挂在车身根节点上（尾门不单独开）
   const wm = root.matrixWorld.clone().multiply(new THREE.Matrix4().compose(sp.position, sp.quaternion, sp.scale)), pm = root.matrixWorld.clone().invert().multiply(wm); pm.decompose(sp.position, sp.quaternion, sp.scale);
   root.add(sp); S.added.spoiler.push(sp);
@@ -134,12 +144,14 @@ async function setSpoiler(root, S, id) {
 }
 
 export async function applyMod(car, mod = {}) {
-  const root = rootOf(car); if (!root) return null; const S = stateOf(root);
+  const root = rootOf(car); if (!root) return null; const S = stateOf(root), key = carKey(car, root);
+  if (NO_MOD[key]) return {...S.cur, blocked: NO_MOD[key]};   // 工作用车：一样都不动，返回原因给界面提示
   if ('paint' in mod) S.cur.paint = setPaint(root, S, mod.paint);
   if ('wheel' in mod) S.cur.wheel = await setWheel(root, S, mod.wheel);
   if ('sticker' in mod) S.cur.sticker = await setSticker(root, S, mod.sticker);
-  if ('spoiler' in mod) S.cur.spoiler = await setSpoiler(root, S, mod.spoiler);
+  if ('spoiler' in mod) S.cur.spoiler = await setSpoiler(root, S, mod.spoiler, key);
   return {...S.cur};
 }
 export async function clear(car) {return applyMod(car, {paint: null, wheel: null, sticker: null, spoiler: null});}
+export const canMod = car => {const r = rootOf(car), k = carKey(car, r); return NO_MOD[k] ? {ok: false, why: NO_MOD[k]} : {ok: true, spoiler: !NO_SPOILER.has(k)};};
 export const current = car => {const r = rootOf(car); return r && r.userData.carmod ? {...r.userData.carmod.cur} : {paint: null, wheel: null, sticker: null, spoiler: null};};
