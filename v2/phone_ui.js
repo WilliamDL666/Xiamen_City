@@ -6,9 +6,10 @@
 //   · 设置 App（ctx.phonePages.settings）：声音、无限体力、无限金钱、昼夜
 //   · 右侧追踪卡的「下一步」（xmUI.questNext）和折叠
 // 样式在 ui.css「手机」一节。
-import {NPC_ART, PHONE_ART, JOB_ART} from './ui_art.js?v=617';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
-import {workHTML, workClick, workReset} from './workui.js?v=617';   // 打工 App、上班提示、记分牌、下班结算（xmUI.workIn / workHud / workResult）
-import {sportsHTML, sportsClick, sportsReset} from './sportsui.js?v=617';   // 运动：计时牌、点球、投篮、节奏条、成绩弹窗（xmUI.sport*），手机「运动」App
+import {NPC_ART, PHONE_ART, JOB_ART} from './ui_art.js?v=618';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
+import {workHTML, workClick, workReset} from './workui.js?v=618';   // 打工 App、上班提示、记分牌、下班结算（xmUI.workIn / workHud / workResult）
+import {sportsHTML, sportsClick, sportsReset} from './sportsui.js?v=618';
+import {LIFE_PAGES, lifeClick, lifeReset} from './lifeui.js?v=618';   // 第三期：网购、家居（摆放模式）、我的店（xmUI.placeMode），规则接 ctx.life   // 运动：计时牌、点球、投篮、节奏条、成绩弹窗（xmUI.sport*），手机「运动」App
 const xmUI = window.xmUI = window.xmUI || {};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const IC = n => /^[a-z0-9_]+$/i.test(n) ? `<img src="../assets/ui/icons/${n}.png" alt="">` : `<span class="xp-em">${n}</span>`;   // 外包任务书 2：图标名是英文就用 png，传 emoji 就直接显示
@@ -128,7 +129,7 @@ ${o.done ? `<div class="xq-btn"><span class="xq-paid">✓ 奖励已到账 +¥${o
 // ================= 新主屏 =================
 const APPS = [['job', 'car', '接单'], ['work', JOB_ART.has('app_job') ? 'work' : '💼', '打工'], ['sport', '🏃', '运动'], ['play', '🎡', '去玩'], ['task', 'task', '任务'], ['wallet', 'wallet', '钱包'], ['map', 'map', '地图'],
   ['stamp', 'stamp', '印章'], ['food', 'food', '美食'], ['bag', 'bag', '背包'], ['garage', 'garage', '车库'],
-  ['metro', 'metro', '地铁'], ['xp:guide', 'compass', '导览'], ['homes', 'home', '房产'], ['photos', '📷', '相册'], ['achv', '🏅', '成就'], ['settings', 'gear', '设置']];   // 「说明」挪进设置页底部；「相册」是外包任务书 2 加的；「成就」是外包任务书 5 加的
+  ['metro', 'metro', '地铁'], ['xp:guide', 'compass', '导览'], ['homes', 'home', '房产'], ['eshop', 'app_shop', '网购'], ['decor', 'app_home', '家居'], ['biz', 'app_biz', '我的店'], ['photos', '📷', '相册'], ['achv', '🏅', '成就'], ['settings', 'gear', '设置']];   // 「说明」挪进设置页底部；「相册」是外包任务书 2 加的；「成就」是外包任务书 5 加的
 function homeHTML() {
   const c = C(), m = clock(), d = Math.floor(m / 1440) + 1, A = itemsAll(), t = A && A.tracked, W = c && c.wallet, G = c && c.game;
   const tod = document.documentElement.dataset.tod || 'day', w = {day: '☀️ 晴', dusk: '🌇 傍晚', night: '🌙 夜'}[tod] || '☀️ 晴';
@@ -254,6 +255,7 @@ function install() {
   const c = C(), ph = document.getElementById('gphone'); if (!c || !c.phoneUI || !ph) return false;
   // 打工页：从别的页进来先回到岗位列表（prevPg 由下面盯 .bd 的观察器记）
   c.phonePages = Object.assign(c.phonePages || {}, {work: {title: '打工', html: () => {if (prevPg !== 'work') workReset(); return workHTML();}}, sport: {title: '运动', html: () => {if (prevPg !== 'sport') sportsReset(); return sportsHTML();}}});
+  for (const k in LIFE_PAGES) c.phonePages = Object.assign(c.phonePages || {}, {[k]: {title: LIFE_PAGES[k].title, html: () => {if (prevPg !== k) lifeReset(k); return LIFE_PAGES[k].html();}}});
   c.phonePages = Object.assign(c.phonePages || {}, {home: {title: '', html: homeHTML}, task: {title: '任务', html: taskHTML}, settings: {title: '设置', html: settingsHTML}, help: {title: '操作说明', html: helpHTML}, homes: {title: '房产', html: homesHTML}, photos: {title: '相册', html: photosHTML}, achv: {title: '成就', html: achvHTML}});
   // 房产：状态变了（买房、设为家）就刷新；H 键由 homes.js 调 ctx.homes.openApp 打开这里
   if (c.on) c.on('homes', () => {if (c.phoneUI.open && c.phoneUI.page === 'homes') c.phoneUI.render();});
@@ -292,6 +294,7 @@ function install() {
   ph.addEventListener('click', e => {
     const w = e.target.closest('[data-xw]'); if (w) {e.stopPropagation(); workClick(w.dataset.xw, w); return;}
     const sp = e.target.closest('[data-xsp]'); if (sp) {e.stopPropagation(); sportsClick(sp.dataset.xsp); return;}
+    const xl = e.target.closest('[data-xl]'); if (xl) {e.stopPropagation(); lifeClick(xl.dataset.xl); return;}
     const b = e.target.closest('[data-xp]'); if (!b) return; e.stopPropagation();
     const [k, a] = b.dataset.xp.split(/:(.*)/), q = c.quests, v = V();
     if (k === 'tab') {tab = a; c.phoneUI.render(); ph.querySelector('.bd').scrollTop = 0;}

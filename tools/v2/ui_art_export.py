@@ -161,6 +161,29 @@ def main():
         im = Image.open(p).convert('RGB')
         if k.startswith('bg_load'): jpg(im.resize((1672, 610), Image.LANCZOS), os.path.join(OUT, 'img', k + '.jpg'), cap=230); extra['load'].append(k)
         elif k == 'bg_title_night': jpg(im.resize((1672, 941), Image.LANCZOS), os.path.join(OUT, 'img', k + '.jpg'), cap=260); extra['title_night'] = True
+    # ---- 第六批（第三期第 2 批，12-05）：生活类 App 图标、网购商品图标、横幅、猫 → raw/ui_1203/life/<类>/ ----
+    # app/app_<名>.png → icons/app_<名>.png（128 像素；原图是白底圆角方块，四角的白底抠成透明）
+    # items/<商品 id>.png → life/items/<id>.webp（裁透明边、长边缩到 256）；banner/*.png → life/banner/*.webp（960×360）；cat/*.png → life/cat/*.webp（256）
+    extra['life'] = {'app': [], 'items': [], 'banner': [], 'cat': []}
+    from PIL import ImageDraw
+    LD = os.path.join(SRC, 'life')
+    def lfiles(sub):
+        d = os.path.join(LD, sub)
+        return sorted((f[:-4], os.path.join(d, f)) for f in os.listdir(d) if f.lower().endswith('.png')) if os.path.isdir(d) else []
+    for k, p in lfiles('app'):
+        im = Image.open(p).convert('RGBA')
+        if im.getpixel((0, 0))[3] > 200 and min(im.getpixel((0, 0))[:3]) > 235:   # 白底：从四角灌水抠透明
+            for xy in ((0, 0), (im.width - 1, 0), (0, im.height - 1), (im.width - 1, im.height - 1)): ImageDraw.floodfill(im, xy, (255, 255, 255, 0), thresh=40)
+        save(fit_square(im, 128), os.path.join(OUT, 'icons', k + '.png'), optimize=True); extra['life']['app'].append(k)
+    for k, p in lfiles('items'):
+        im = Image.open(p).convert('RGBA'); bb = im.split()[-1].getbbox()
+        if bb: im = im.crop((max(0, bb[0] - 4), max(0, bb[1] - 4), min(im.width, bb[2] + 4), min(im.height, bb[3] + 4)))
+        if max(im.size) > 256: im.thumbnail((256, 256), Image.LANCZOS)
+        save(im, os.path.join(OUT, 'life', 'items', k + '.webp'), quality=85, method=4); extra['life']['items'].append(k)
+    for k, p in lfiles('banner'):
+        save(Image.open(p).convert('RGB').resize((960, 360), Image.LANCZOS), os.path.join(OUT, 'life', 'banner', k + '.webp'), quality=80, method=4); extra['life']['banner'].append(k)
+    for k, p in lfiles('cat'):
+        save(fit_square(Image.open(p).convert('RGBA'), 256), os.path.join(OUT, 'life', 'cat', k + '.webp'), quality=85, method=4); extra['life']['cat'].append(k)
     js = ('// 自动生成，别手改：python tools/v2/ui_art_export.py（UI设计）。游戏据此知道哪些插画已经有了，没有的照旧用占位\n'
           f'export const FOOD_HD = new Set({json.dumps(food)});   // assets/ui/food_hd/<id>.webp\n'
           f'export const NPC_ART = new Set({json.dumps(npc)});   // assets/ui/npc/<key>.webp\n'
@@ -175,7 +198,8 @@ def main():
           f'export const LOAD_BG = {json.dumps(["bg_load"] + extra["load"])};   // assets/ui/img/<名>.jpg 加载画面轮换\n'
           f'export const TITLE_NIGHT = {"true" if extra["title_night"] else "false"};   // assets/ui/img/bg_title_night.jpg\n'
           f'export const JOB_ART = new Set({json.dumps(extra["job"])});   // 打工：assets/ui/job/job_<id>.webp 岗位横幅；app_job → assets/ui/icons/work.png\n'
-          f'export const MINIGAME = {json.dumps(extra["minigame"])};   // 小游戏插画：assets/ui/minigame/<游戏>/<名>.webp（外包任务书 18）\n')
+          f'export const MINIGAME = {json.dumps(extra["minigame"])};   // 小游戏插画：assets/ui/minigame/<游戏>/<名>.webp（外包任务书 18）\n'
+          f'export const LIFE_ART = {json.dumps(extra["life"])};   // 生活类：app → assets/ui/icons/<名>.png；items → assets/ui/life/items/<商品 id>.webp；banner、cat → assets/ui/life/<类>/<名>.webp\n')
     open(os.path.join(ROOT, 'v2', 'ui_art.js'), 'w', encoding='utf-8').write(js)
     print(f'美食 {len(food)} · 头像 {len(npc)} · 景点卡 {len(spot)} · 印章 {len(stamp)} · ' + ' · '.join(f'{k} {len(v) if isinstance(v, list) else sum(map(len, v.values())) if isinstance(v, dict) else int(v)}' for k, v in extra.items()) + f' · 合计 {total / 1024 / 1024:.2f} MB')
     big = sorted(rows, key=lambda r: -r[1])[:5]; print('最大的 5 张：', ', '.join(f'{os.path.basename(p)} {n // 1024}KB' for p, n in big))

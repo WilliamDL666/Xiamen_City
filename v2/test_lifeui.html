@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>生活 App · 测试页</title>
+<link rel="stylesheet" href="ui.css?v=618">
+<style>
+  html,body{height:100%;margin:0;overflow:hidden;background:#9cc3dd;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+  canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+  #bar{position:fixed;left:12px;top:12px;z-index:20;display:flex;gap:6px;flex-wrap:wrap}
+  #bar button{all:unset;font:800 13px/1 system-ui;padding:8px 12px;border-radius:10px;border:0;background:#fff;box-shadow:0 2px 0 rgba(0,0,0,.2);cursor:pointer}
+  #log{position:fixed;left:12px;top:52px;z-index:20;max-width:420px;font:12px/1.5 monospace;color:#123;background:rgba(255,255,255,.75);padding:6px 9px;border-radius:8px;white-space:pre-wrap}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="bar"><button data-p="eshop">网购</button><button data-p="decor">家居</button><button data-p="biz">我的店</button><button data-p="place">直接试摆放</button><button data-p="none">藏手机</button></div>
+<div id="log"></div>
+<div id="gphone" class="xp" style="display:flex"><div class="top"><button class="bk" aria-label="返回">‹</button><span class="tt"></span><span class="tm">第 3 天 10:24</span></div><div class="bd"></div><div class="ft">Tab 收起手机 · Esc 关闭</div></div>
+<script type="module">
+  // 测试页：假的 ctx（钱包、住处、ctx.life、一间 10×8 格的屋子），只为看 lifeui.js 的三个 App 和摆放模式；不加载 3D 游戏
+  import * as THREE from 'three';
+  const logEl = document.getElementById('log'), log = t => {logEl.textContent = (t + '\n' + logEl.textContent).slice(0, 600); console.log(t);};
+  // ---- 3D：一间屋子 ----
+  const cv = document.getElementById('c'), renderer = new THREE.WebGLRenderer({canvas: cv, antialias: true}); renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+  const scene = new THREE.Scene(); scene.background = new THREE.Color('#cfe3ef');
+  const camera = new THREE.PerspectiveCamera(50, 1, .1, 200); camera.position.set(5, 9, 13); camera.lookAt(5, 0, 4);
+  scene.add(new THREE.HemisphereLight('#ffffff', '#b9a58a', 1.1)); const sun = new THREE.DirectionalLight('#fff', 1.2); sun.position.set(6, 12, 8); scene.add(sun);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(10, 8), new THREE.MeshLambertMaterial({color: '#d9b98f'})); floor.rotation.x = -Math.PI / 2; floor.position.set(5, 0, 4); scene.add(floor);
+  const wallM = new THREE.MeshLambertMaterial({color: '#f3ece0'});
+  for (const [x, z, w, d] of [[5, -.1, 10.4, .2], [-.1, 4, .2, 8], [10.1, 4, .2, 8]]) {const m = new THREE.Mesh(new THREE.BoxGeometry(w, 2.6, d), wallM); m.position.set(x, 1.3, z); scene.add(m);}
+  const blk = [[0, 0, 3, 1, '#9aa4ad'], [7, 0, 3, 1, '#b07a4a'], [8, 5, 2, 2, '#7d9bb5']];   // 灶台、柜子、床（占格）
+  for (const [c, r, w, d, col] of blk) {const m = new THREE.Mesh(new THREE.BoxGeometry(w, .9, d), new THREE.MeshLambertMaterial({color: col})); m.position.set(c + w / 2, .45, r + d / 2); scene.add(m);}
+  const resize = () => {renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();}; addEventListener('resize', resize); resize();
+  const placed = [];
+  (function loop() {renderer.render(scene, camera); requestAnimationFrame(loop);})();
+  // ---- 假格子：和 homegrid.js 同样的接口 ----
+  const W = 10, H = 8, cells = new Array(W * H).fill(0);
+  for (const [c, r, w, d] of blk) for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) cells[(r + j) * W + c + i] = 1;
+  for (const [c, r] of [[4, 7], [5, 7], [4, 6], [5, 6], [3, 1], [4, 1], [5, 1]]) cells[r * W + c] = 2;   // 门口、灶台前留空
+  const G = {id: 'dijing', n: '帝景苑大平层（一楼）', y: 0, w: W, h: H, size: 1, cells, origin: {x: 0, z: 0}, ax: [1, 0], az: [0, 1], yaw: 0};
+  G.get = (c, r) => c < 0 || r < 0 || c >= W || r >= H ? 1 : cells[r * W + c];
+  G.can = (c, r, sw = 1, sh = 1) => {for (let j = 0; j < sh; j++) for (let i = 0; i < sw; i++) if (G.get(c + i, r + j) !== 0) return false; return true;};
+  G.cell = (x, z) => ({c: Math.floor(x), r: Math.floor(z)}); G.at = (c, r) => ({x: c + .5, z: r + .5, y: 0});
+  G.free = cells.filter(v => v === 0).length;
+  // ---- 假 ctx ----
+  const ev = {}, page = {open: true, page: 'eshop'};
+  const ctx = {THREE, scene, camera, renderer, homeGrid: {dijing: G},
+    wallet: {money: 26800, infinite: false},
+    homes: {state: () => ({cur: 'dijing'}), byId: id => ({id, n: '帝景苑大平层'})},
+    on: (k, f) => (ev[k] = ev[k] || []).push(f), emit: k => (ev[k] || []).forEach(f => f()), phonePages: {}};
+  const own = [{id: 'sofa_rattan', placed: false}, {id: 'lamp_lantern', placed: true}, {id: 'bed_double', placed: false}];
+  const biz = {milktea: {owned: true, level: 2, staff: [0], days: 6, today: {t: '放学时段学生排到门口，忙不过来', pct: 25, income: 1860}, reviews: [{t: '芋泥给得真足，甜度刚好', good: true}, {t: '排队太久了，等了二十分钟', good: false}, {t: '老板记得我少冰，太贴心了', good: true}]},
+    bbq: {owned: false, canBuy: true, need: '烤串摊打工 Lv5（已达成）'}, noodle: {owned: false, canBuy: false, need: '沙茶面后厨打工 Lv5（现在 Lv2）'}};
+  ctx.life = {
+    owned: () => own,
+    onBuy: it => {log(`onBuy ${it.id} × ${it.qty}  ¥${it.p * it.qty}`); if (it.kind === 'furniture' && !own.some(o => o.id === it.id)) own.push({id: it.id, placed: false}); return true;},
+    onPlace: (it, s) => {log(`onPlace ${it.id} c=${s.c} r=${s.r} rot=${s.rot} 宽${s.w}×深${s.d}`); const o = own.find(x => x.id === it.id); if (o) o.placed = true;
+      for (let j = 0; j < s.d; j++) for (let i = 0; i < s.w; i++) cells[(s.r + j) * W + s.c + i] = 1;
+      const m = new THREE.Mesh(new THREE.BoxGeometry(s.w * .9, .6, s.d * .9), new THREE.MeshLambertMaterial({color: '#c98b5a'})); m.position.set(s.x, .3, s.z); scene.add(m); placed.push(m);
+      page.open = true; page.page = 'decor'; page.render();},
+    onStow: id => {log('onStow ' + id); const o = own.find(x => x.id === id); if (o) o.placed = false; ctx.emit('life');},
+    biz: id => biz[id],
+    onBizBuy: id => {log('onBizBuy ' + id); if (!biz[id].canBuy) return '还没解锁'; Object.assign(biz[id], {owned: true, level: 0, staff: [], days: 1, today: {t: '新店开张，街坊都来捧场', pct: 20, income: 960}, reviews: []}); ctx.emit('life');},
+    onBizUpgrade: id => {log('onBizUpgrade ' + id); biz[id].level++; ctx.emit('life');},
+    onBizHire: (id, k) => {log(`onBizHire ${id} ${k}`); biz[id].staff.push(k); ctx.emit('life');}};
+  const ph = document.getElementById('gphone'), bd = ph.querySelector('.bd');
+  page.render = () => {if (!page.open) return; const P = ctx.phonePages[page.page]; ph.querySelector('.tt').textContent = P ? P.title : ''; bd.innerHTML = P ? P.html() : '';};
+  page.toggle = v => {page.open = v == null ? !page.open : v; ph.style.display = page.open ? 'flex' : 'none'; page.render();};
+  ctx.phoneUI = page; window.__v2 = {ctx};
+  const {LIFE_PAGES, lifeClick} = await import('./lifeui.js?x=' + Date.now());
+  Object.assign(ctx.phonePages, LIFE_PAGES);
+  ph.addEventListener('click', e => {const b = e.target.closest('[data-xl]'); if (b) lifeClick(b.dataset.xl); if (e.target.closest('.bk')) {page.page = 'eshop'; page.render();}});
+  document.getElementById('bar').addEventListener('click', e => {const p = e.target.dataset.p; if (!p) return;
+    if (p === 'none') return page.toggle(false);
+    if (p === 'place') {page.toggle(false); xmUI.placeMode({home: 'dijing', item: {id: 'sofa_rattan', n: '藤编沙发', size: [2, 1], kind: 'furniture', cat: 'sofa'}, onPlace: s => ctx.life.onPlace({id: 'sofa_rattan'}, s), onCancel: () => log('取消摆放')}); return;}
+    page.open = true; ph.style.display = 'flex'; page.page = p; page.render();});
+  window.__t = {ctx, page, G, own, biz};
+  setTimeout(() => page.render(), 600);
+</script>
+</body>
+</html>

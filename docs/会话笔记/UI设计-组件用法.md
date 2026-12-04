@@ -160,3 +160,27 @@ ctx.ui.tip({title: '小提示', text: '按 M 打开大地图', keys: ['M'], ms: 
 - `xmUI.sportResult({icon, title, main, sub, rows: [[名, 值]], record, prize, line, onClose})`：成绩弹窗；record 为真时有彩纸和「新纪录」印章；点「好的」或回车 / Esc 关。
 - 手机「运动」App：读 `ctx.sports.stats()` → `[{id, n, icon, place, best（文本）, times, rank, board: [{n, v, me}], tip}]`；数据变了 `ctx.emit('sports')`。
 - 秒数格式化：`xmUI.fmtTime(s)` → 「1:05.3」/「42.7」。
+
+## 11. 生活 App `lifeui.js`：网购、家居（摆放模式）、我的店（UI设计 12-05，phone_ui.js 引入）
+
+只做界面，按钮只调回调。玩法设计提供 `ctx.life`，状态变了 `ctx.emit('life')`，开着的页面会重画。没接上时页面照样能看，按钮提示「还没接上」。
+
+| 接口 | 说明 |
+|---|---|
+| `owned() → [{id, placed, home}]` | 已买的家具，`id` 对 `shop_items.json` 的 furniture |
+| `onBuy(item)` → `true` / `false` / `'提示文字'` | 下单时购物车每一行调一次。`item` = 商品数据 + `{kind: 'online'/'furniture'/'cat'/'car'/'sea', qty}`。界面不扣钱 |
+| `onPlace(item, spot)` | 摆放模式里左键放下时调用。`spot = {home, c, r, rot(0~3), w, d, x, y, z, yaw}`：<br>`c`、`r` 是左上角的格子；`w`、`d` 是转过之后的宽和深；`x`、`z` 是脚印中心的世界坐标；`yaw = 格子的 yaw + rot × 90°` |
+| `onStow(id)` | 家居里点「收起」 |
+| `biz(id) → {owned, canBuy, need, level, staff: [下标], today: {t, pct, income}, days, reviews: [{t, good}]}` | 店铺状态。`id` 是 `milktea` / `bbq` / `noodle` |
+| `onBizBuy(id)`、`onBizUpgrade(id)`、`onBizHire(id, k)` | 盘店、升到下一档、雇第 `k` 种员工。返回字符串时，界面把它当失败提示显示出来 |
+
+**摆放模式**也可以单独调用：`xmUI.placeMode({home, item: {id, n, size: [宽, 深]}, onPlace(spot), onCancel()}) → {close(), rotate(), spot()}`。
+- 格子读 `ctx.homeGrid[home]`：先铺一层淡色格子，黄色是要留空的格子。
+- 脚印和半透明体块跟着鼠标走，能放是绿色、放不下是红色；白色三角是家具正面朝向。
+- 操作：R 旋转，左键放下，Esc 或右键取消。
+- 进入时收起手机，退出鼠标锁定，弹窗先排队（`xmUI.hold('place')`）。如果鼠标锁着，就用屏幕中心瞄准。
+
+**图片**：
+- App 图标在 `assets/ui/icons/app_{shop,home,biz,cat}.png`。
+- 商品图标到了以后放进 `raw/ui_1203/life/items/<商品 id>.png`，跑一遍 `python tools/v2/ui_art_export.py`，就会导出到 `assets/ui/life/items/<id>.webp`。`ui_art.js` 的 `LIFE_ART.items` 记着哪些已经有图，没有图的用色块加 emoji 占位。
+- 测试页：`v2/test_lifeui.html`。它用的是假的 ctx 和一间 10×8 格的屋子。
