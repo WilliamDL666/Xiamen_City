@@ -49,6 +49,11 @@ export function makePlay(ctx) {
       resolve: () => {const s = (ctx.spots || []).find(q => q.name === '鼓浪屿 · 橘猫小橘'); return s ? {x: s.x, z: s.z, yaw: s.yaw} : null;}},
     {cat: '小游戏', id: 'cat', ic: '🐱', n: '撸猫', d: '小橘在帝景苑 · 喂食、逗猫、摸摸', where: '帝景苑大平层', hide: () => !(ctx.pet && ctx.pet.adopted()),
       resolve: () => {const P = ctx.pet, c = P && P.adopted() && P.cat; return c ? {x: c.pos.x + 1.2, z: c.pos.z + 1.2, y: c.pos.y, yaw: 0} : null;}},
+    ...[['fireworks', '🎆', '看烟花', 'seaworld', '海上世界岸边观赏台阶'], ['drones', '✨', '看无人机秀', 'lujiang', '鹭江边观赏台阶']].map(([k, ic, n, w, where]) => ({cat: '出游', id: 'show_' + k, ic, n, where,
+      d: () => {const T = ctx.showtime, s = T && T.next(k); return s ? `${s.p.n} · ${T.whenText(s)}` : '节目单还没到';},
+      resolve: () => {const V = ctx.showtime && ctx.showtime.venue(w); if (!V) return null; const s = V.seats[Math.floor(V.seats.length / 2)] || V.stand; return {x: s.x, z: s.z, y: s.y, yaw: V.face};},
+      state: () => {const T = ctx.showtime, pl = T && T.playing(); if (pl && pl.kind === k) return {open: true, txt: '正在放 · ' + pl.n}; const s = T && T.next(k); if (!s) return {open: false, txt: '没排期'}; const now = ctx.game.clock(), t = s.d * 1440 + s.start;
+        return now >= t - 60 ? {open: true, txt: now >= t ? '马上开始' : `${Math.ceil(t - now)} 分钟后开始`} : {open: false, txt: T.whenText(s), wake: s.d === Math.floor(now / 1440) ? s.start - 50 : undefined};}})),
     {cat: '出游', id: 'sea', ic: '🛥️', n: '海上体验', d: '游艇出海 · 海上摩托 · 帆船课 · 夜游小艇', where: '海上世界 · 游艇码头', resolve: () => {const A = ctx.places && ctx.places.seaworld && ctx.places.seaworld.marina; return A ? {x: A.pier.x, z: A.pier.z, yaw: A.pier.yaw} : null;},
       state: () => {const m = Math.floor(mday()); return m >= 540 && m < 1080 ? {open: true, txt: '游艇、摩托、帆船 · 18:00 前'} : m >= 1140 && m < 1380 ? {open: true, txt: '夜游小艇 · 23:00 前'} : {open: false, txt: '09:00 开', wake: 540};}},
     {cat: '出游', id: 'flight', ic: '✈️', n: '坐飞机', d: '高崎机场观光航班 ¥480 · 绕厦门岛一圈', where: '高崎机场 · 值机柜台', resolve: () => {const A = ctx.places && ctx.places.airport, c = A && A.checkin && A.checkin[0]; return c ? {x: c.x, z: c.z, y: c.y, yaw: c.yaw} : null;},

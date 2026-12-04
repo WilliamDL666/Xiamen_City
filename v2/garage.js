@@ -1,7 +1,7 @@
 // 车库：车型目录（出租车、轿车、SUV、厢式货车、跑车、警车、电动车）、买车 / 选车、叫车到路边、上下车动画
 // 模型：优先用 assets/vehicles/*.glb（Kenney Car Kit，CC0）；没有就用玩具风程序模型顶上
 // 价格、性能都是游戏内示意数值
-import {makeToy} from './toy.js?v=633';
+import {makeToy} from './toy.js?v=634';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -400,7 +400,7 @@ ${c.bike ? '<div class="stat"><span>速度</span>' + bar(8.6, 40) + '</div><div 
     if (gOpen || busy()) return;
     if (e.code === 'KeyF') {
       const mode = api.getMode();
-      if (mode === 'walk' && nearCar()) {enter(); e.stopImmediatePropagation();}
+      if (mode === 'walk' && nearCar() && !(ctx.fTake || []).some(f => {try {return f();} catch (er) {return false;}})) {enter(); e.stopImmediatePropagation();}   // ctx.fTake：别的互动（栈桥口买票……）说这一下 F 归它，就不上车（玩法设计 12-05）
       else if (mode === 'drive' && Math.abs(drive.S.v) < 1.2) {const R = api.ride && api.ride.R; if (!(R && (R.canF || R.hailF))) {exit(); e.stopImmediatePropagation();}}
     }
   }, true);

@@ -9,11 +9,11 @@
 //   摩托 90 秒、帆船 150 秒（帆船顺风快、顶风慢，屏幕上有风向箭头）。到时间自动开回码头。
 // 模型：先用简单占位；用户 Tripo 的 veh_yacht / veh_jetski / veh_sailboat（生图建模导入到 assets/bld/）到了，把文件名加进 GLB_READY 就换上。
 // 事件：sea_trip（id，成就按不同项目计数）。对外 ctx.sea = {busy(), state(), addVoucher(id, n)}
-import {makeToy} from './toy.js?v=633';
+import {makeToy} from './toy.js?v=634';
 
 export async function makeSeaFun(ctx) {
   const {THREE, scene} = ctx, PI = Math.PI, TAU = PI * 2;
-  const DATA = await fetch('./data/content/shop_items.json?v=633').then(r => r.json()).catch(() => null);
+  const DATA = await fetch('./data/content/shop_items.json?v=634').then(r => r.json()).catch(() => null);
   const ITEMS = {}; for (const o of (DATA && DATA.sea) || []) ITEMS[o.id] = o;
   const ORDER = ['yacht_tour', 'jet_ski', 'sailing_lesson', 'night_boat'];
   const HOURS = {yacht_tour: [540, 1080], jet_ski: [540, 1080], sailing_lesson: [540, 1020], night_boat: [1140, 1380]};
@@ -57,7 +57,7 @@ export async function makeSeaFun(ctx) {
       hull(g, L, W, 1.6, '#f4f4f2'); bx(g, W * .98, .12, L * .9, 0, 1.1, -L * .05, '#c9a47a');   // 甲板
       bx(g, W * .7, 1.4, L * .35, 0, 1.85, -L * .05, '#f4f4f2'); bx(g, W * .72, .5, L * .3, 0, 2.2, L * .02, '#2a5f86', {roughness: .2});   // 驾驶舱 + 窗
       bx(g, W + .05, .14, L * .7, 0, .5, 0, kind === 'night' ? '#d63b2f' : '#1f6fb2');
-      if (kind === 'night') for (let i = 0; i < 10; i++) {const b = new THREE.Mesh(new THREE.SphereGeometry(.12, 8, 6), new THREE.MeshBasicMaterial({color: ['#ffd36a', '#ff7a5a', '#7ad6ff'][i % 3]})); b.position.set(Math.cos(i / 10 * TAU) * W * .5, 2.7, Math.sin(i / 10 * TAU) * L * .35); g.add(b);}}
+      if (kind === 'night') for (let i = 0; i < 10; i++) {const b = new THREE.Mesh(new THREE.SphereGeometry(.12, 8, 6), new THREE.MeshBasicMaterial({color: ['#ffd36a', '#ff7a5a', '#7ad6ff'][i % 3]})); b.position.set((i % 2 ? 1 : -1) * W * .36, 2.65, -L * .22 + Math.floor(i / 2) * L * .07); g.add(b);}}   // 彩灯挂在驾驶舱顶两边（在船头座位后面，不挡镜头）
     else if (kind === 'jet') {hull(g, 3.2, 1.1, .8, '#f4f4f2'); bx(g, .5, .25, 1.2, 0, .55, -.3, '#1f6fb2'); bx(g, .7, .08, .12, 0, .95, .45, '#2b2d31');}
     else {hull(g, 6, 2.2, 1, '#f4f4f2'); bx(g, 2.1, .08, 5, 0, .66, -.2, '#c9a47a'); const mast = bx(g, .12, 7, .12, 0, 4.1, .6, '#d8d8d4');
       const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(0, 6.2); sh.lineTo(-2.8, 0); sh.lineTo(0, 0); const sail = new THREE.Mesh(new THREE.ShapeGeometry(sh), M('#fbfaf6', {side: THREE.DoubleSide})); sail.rotation.y = PI / 2; sail.position.set(0, .9, .6); sail.name = 'sail'; g.add(sail);}
@@ -162,6 +162,7 @@ export async function makeSeaFun(ctx) {
   addEventListener('keydown', e => {if (!menuOn) return; const m = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
     if (m) {e.stopImmediatePropagation(); e.preventDefault(); buy(+m[1] - 1);} else if (e.code === 'Escape' || e.code === 'KeyF') {e.stopImmediatePropagation(); e.preventDefault(); closeMenu();}}, true);
   let nearPier = false;
+  (ctx.fTake = ctx.fTake || []).push(() => nearPier && !R && !menuOn);   // 站在栈桥提示圈里：F 先给海上体验，别先上车（garage.js 会问）
   addEventListener('keydown', e => {if (e.code !== 'KeyF' || e.repeat || R || menuOn || !nearPier || !(ctx.getMode && ctx.getMode() === 'walk')) return; e.stopImmediatePropagation(); e.preventDefault(); show(); openMenu();}, true);
   let look = 0;
   (ctx.onFrame = ctx.onFrame || []).push(dt => {look -= dt || 0; if (look > 0) return; look = .25;
