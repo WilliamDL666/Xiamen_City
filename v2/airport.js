@@ -5,7 +5,7 @@
 // 只做场地和不动的东西：客机归生图建模（plane.glb），起降、飞行流程归玩法设计。
 // 对外：ctx.places.airport = {terminal, checkin, security, gates, stands, runway, taxi, tower, entrance, bus}
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=620';
+import {makeFolk} from './toyfolk.js?v=621';
 
 const A0 = [3000, -6950], RD = [.766, -.643];   // 原点、跑道方向（往东北）
 
@@ -86,8 +86,8 @@ export async function makeAirport(ctx) {
   // 候机座椅（空侧）
   const SEATS = [];
   for (let k = 0; k < 6; k++) for (let j = 0; j < 3; j++) {const r = -60 + k * 22, n = 306 + j * 2.6; box(r, n, .6, 9, y0, .45, '#3a6fb0'); box(r, n + .3, .08, 9, y0 + .45, .45, '#3a6fb0'); for (let s = 0; s < 6; s++) SEATS.push({r: r - 3.75 + s * 1.5, n: n - .05});}
-  // 登机口牌、廊桥：固定走廊从登机口顺着机身左侧（翼尖外）往前伸到前门那一排，地板从 0 升到 3 米；转 90° 接活动桥头，对准机身左前门（桥头离机身 0.35 米），不压机身、不碰机翼
-  const BRIDGES = [], HB = 3.0, FUSE = 1.95;
+  // 登机口牌、廊桥：固定走廊从登机口顺着机身左侧（翼尖外）往前伸到前门那一排，地板从 0 升到 3 米；转 90° 接活动桥头，对准机身左前门（桥头离机身 0.35 米、地板 2.8 米对门槛），不压机身、不碰机翼
+  const BRIDGES = [], HB = 2.6, FUSE = 1.97;   // 地板高 HB + 0.2 = 2.8 米：量 airliner.glb 前门那截机身（底 1.37、顶 5.43、半宽 1.97、舷窗下沿 3.45）按 A320 比例推的门槛
   const tube = (a, b, H0, H1, steps, c = '#d9dde1') => {const len = Math.hypot(b[0] - a[0], b[1] - a[1]), dirx = rx * (b[0] - a[0]) / len + nx * (b[1] - a[1]) / len, dirz = rz * (b[0] - a[0]) / len + nz * (b[1] - a[1]) / len;
     for (let k = 0; k < steps; k++) {const f = (k + .5) / steps, r = a[0] + (b[0] - a[0]) * f, n = a[1] + (b[1] - a[1]) * f, h = H0 + (H1 - H0) * f;
       const g3 = new THREE.BoxGeometry(3.2, 3, len / steps + .05); g3.rotateY(Math.atan2(dirx, dirz)); const [x, z] = P(r, n); g3.translate(x, y0 + h + 1.5 + .2, z); add(g3, c);}};
