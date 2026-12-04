@@ -6,9 +6,9 @@
 //   · 设置 App（ctx.phonePages.settings）：声音、无限体力、无限金钱、昼夜
 //   · 右侧追踪卡的「下一步」（xmUI.questNext）和折叠
 // 样式在 ui.css「手机」一节。
-import {NPC_ART, PHONE_ART, JOB_ART} from './ui_art.js?v=614';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
-import {workHTML, workClick, workReset} from './workui.js?v=614';   // 打工 App、上班提示、记分牌、下班结算（xmUI.workIn / workHud / workResult）
-import {sportsHTML, sportsClick, sportsReset} from './sportsui.js?v=614';   // 运动：计时牌、点球、投篮、节奏条、成绩弹窗（xmUI.sport*），手机「运动」App
+import {NPC_ART, PHONE_ART, JOB_ART} from './ui_art.js?v=615';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
+import {workHTML, workClick, workReset} from './workui.js?v=615';   // 打工 App、上班提示、记分牌、下班结算（xmUI.workIn / workHud / workResult）
+import {sportsHTML, sportsClick, sportsReset} from './sportsui.js?v=615';   // 运动：计时牌、点球、投篮、节奏条、成绩弹窗（xmUI.sport*），手机「运动」App
 const xmUI = window.xmUI = window.xmUI || {};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const IC = n => /^[a-z0-9_]+$/i.test(n) ? `<img src="../assets/ui/icons/${n}.png" alt="">` : `<span class="xp-em">${n}</span>`;   // 外包任务书 2：图标名是英文就用 png，传 emoji 就直接显示
@@ -87,7 +87,7 @@ function itemsAll() {
 const here = () => {const v = V(); if (!v || !v.ctx) return null; const m = v.ctx.getMode && v.ctx.getMode(); return m === 'drive' ? v.drive && v.drive.S : m === 'walk' ? v.P : null;};
 // 追踪卡的「下一步」：当前追踪这一条里第一个没打勾的步骤
 xmUI.questNext = t => {
-  if (!t) return ''; if (t.nav) return '走到大门口';
+  if (!t) return ''; if (t.nav) return t.d || '走到大门口';   // 玩法设计 12-05：带路卡的下一步用 navTo 传的说明（「按 F 过安检」这种），和顶部提示一致
   const k = t.g ? t.g.k : t.k; if (!k) return '';
   const place = t.g ? (t.g.at || (t.main && t.main.at) || (t.side && t.side.at) || {}).n : t.daily && t.daily.atn;
   const P = here(), near = !!(P && t.at && Math.hypot(t.at.x - P.x, t.at.z - P.z) < 80);

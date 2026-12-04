@@ -128,7 +128,7 @@ export function makePlay(ctx) {
     else {const g = nearestGate(); if (!g) {off(); return;} tx = g.x; tz = g.z; name = g.n;}
     const d = Math.hypot(tx - P.x, tz - P.z);
     hintEl.textContent = d < 3 ? (step === 1 ? '按 F 过安检' : `按 F 登船 · ${name}`) : `下一步：${step === 1 ? '安检' : '登船口 · ' + name}（还有 ${Math.round(d)} 米）`; hintEl.style.display = 'block';
-    const key = step + name; if (key !== navKey && Q && Q.navTo) {navKey = key; Q.navTo({x: tx, z: tz, n: '邮轮 · ' + name, d: step === 1 ? '按 F 过安检' : '按 F 登船', r: 3});}
+    const key = step + name; if (key !== navKey && Q && Q.navTo) {navKey = key; Q.navTo({x: tx, z: tz, n: step === 1 ? '安检' : '登船口 · ' + name, d: step === 1 ? '去安检，跟着地上的箭头走' : `去登船口 · ${name}，到了按 F 登船`, r: 3});}
     // 箭头沿路线摆：去安检时人还在值机岛前面（t < 20），先横着走到最近的两个值机岛之间的空当，再往里走，免得箭头穿过柜台
     const pts = [[P.x, P.z]];
     if (step === 1) {const [, tt] = T.toL(tx, tz), ck = T.IA.find(o => lab(o, /船票|值/)), ct = ck ? ck.t : null;   // 值机岛那一排的 t（本地坐标，可能是负的）
@@ -171,16 +171,22 @@ export function makePlay(ctx) {
   let askActs = [];
   function ask(title, sub, opts) {askActs = opts; askEl.innerHTML = `<b>${title}</b><p>${sub}</p><div class="bt">${opts.map(([t], i) => `<button data-ask="${i}" class="${i ? 'g' : ''}">${t}</button>`).join('')}</div>`; askEl.style.display = 'block'; if (document.pointerLockElement) document.exitPointerLock();}
   askEl.addEventListener('click', e => {const b = e.target.closest('[data-ask]'); if (!b) return; e.stopPropagation(); askEl.style.display = 'none'; const f = askActs[+b.dataset.ask] && askActs[+b.dataset.ask][1]; if (f) f();});
+  // 船上那一组（cruise_ride.js 的甲板导览）：在船上时「去玩」最上面显示；甲板导览指示牌只显示这一组
+  const onShip = () => {const CR = ctx.cruiseRide; try {return !!(CR && CR.state && CR.state().onboard);} catch (e) {return false;}};
+  function deckHTML() {const CR = ctx.cruiseRide; if (!CR || !CR.deckList) return ''; return `<div class="xpl-sec">船上 · 甲板导览</div>` + CR.deckList().map(o => `<div class="xpl-it"><span class="ic">${o.ic}</span><div class="tx"><b>${o.n}</b><small>${o.d}</small></div><button data-deck-go="${o.k}">带我去</button></div>`).join('');}
+  let deckOnly = false;
   function listHTML() {
-    let h = '', cat = '';
+    if (deckOnly) return deckHTML();
+    let h = onShip() ? deckHTML() : '', cat = '';
     for (const a of ACTS) {if (a.cat !== cat) {cat = a.cat; h += `<div class="xpl-sec">${cat}</div>`;}
       const s = stateOf(a); h += `<div class="xpl-it"><span class="ic">${a.ic}</span><div class="tx"><b>${val(a.n)}</b><em class="${s.open ? '' : 'off'}">${s.txt || (s.open ? '能玩' : '')}</em><small>${val(a.d)}</small><small>📍 ${val(a.where)}</small></div><button data-play-go="${a.id}">带我去</button></div>`;}
     return h;
   }
-  function draw() {panel.innerHTML = `<h3>🎡 去玩 · 点「带我去」直接到能玩的地方</h3><div class="list">${listHTML()}</div><div class="ft"><button data-play-x="1">关上（Y / Esc）</button></div>`;}
-  panel.addEventListener('click', e => {const b = e.target.closest('[data-play-go],[data-play-x]'); if (!b) return; e.stopPropagation(); if (b.dataset.playGo) go(b.dataset.playGo); else close();});
+  function draw() {panel.innerHTML = `<h3>${deckOnly ? '🛳️ 甲板导览 · 点一项直接过去' : '🎡 去玩 · 点「带我去」直接到能玩的地方'}</h3><div class="list">${listHTML()}</div><div class="ft"><button data-play-x="1">关上（Y / Esc）</button></div>`;}
+  panel.addEventListener('click', e => {const b = e.target.closest('[data-play-go],[data-play-x],[data-deck-go]'); if (!b) return; e.stopPropagation();
+    if (b.dataset.deckGo) {close(); ctx.cruiseRide && ctx.cruiseRide.deckGo(b.dataset.deckGo);} else if (b.dataset.playGo) go(b.dataset.playGo); else close();});
   let isOpen = false;
-  function open() {if (isOpen) return; isOpen = true; draw(); panel.style.display = 'flex'; if (document.pointerLockElement) document.exitPointerLock(); if (window.xmUI && xmUI.hold) xmUI.hold('play');}
+  function open(o = {}) {deckOnly = !!o.deck; if (isOpen) {draw(); return;} isOpen = true; draw(); panel.style.display = 'flex'; if (document.pointerLockElement) document.exitPointerLock(); if (window.xmUI && xmUI.hold) xmUI.hold('play');}
   function close() {if (!isOpen) return; isOpen = false; panel.style.display = 'none'; askEl.style.display = 'none'; if (window.xmUI && xmUI.release) xmUI.release('play');}
   addEventListener('keydown', e => {
     if (e.code === 'Escape' && (isOpen || askEl.style.display === 'block')) {e.stopImmediatePropagation(); e.preventDefault(); if (askEl.style.display === 'block') askEl.style.display = 'none'; else close(); return;}
@@ -193,7 +199,7 @@ export function makePlay(ctx) {
   // 手机「去玩」App（主屏图标在 phone_ui.js 的 APPS 里）
   ctx.phonePages = Object.assign(ctx.phonePages || {}, {play: {title: '去玩', html: () => `<div class="xplay-ph">${listHTML()}</div>`}});
   (function hookPhone(n = 0) {const ph = document.getElementById('gphone'); if (!ph) {if (n < 60) setTimeout(() => hookPhone(n + 1), 500); return;}
-    ph.addEventListener('click', e => {const b = e.target.closest('[data-play-go]'); if (!b) return; e.stopPropagation(); if (ctx.phoneUI && ctx.phoneUI.open) ctx.phoneUI.toggle(false); go(b.dataset.playGo);}, true);})();
+    ph.addEventListener('click', e => {const b = e.target.closest('[data-play-go],[data-deck-go]'); if (!b) return; e.stopPropagation(); if (ctx.phoneUI && ctx.phoneUI.open) ctx.phoneUI.toggle(false); if (b.dataset.deckGo) {ctx.cruiseRide && ctx.cruiseRide.deckGo(b.dataset.deckGo); return;} go(b.dataset.playGo);}, true);})();
 
   return ctx.play = {open, close, go, list: () => ACTS.map(a => ({id: a.id, cat: a.cat, n: val(a.n), state: stateOf(a)}))};
 }
