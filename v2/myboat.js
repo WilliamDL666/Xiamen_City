@@ -67,11 +67,16 @@ export function makeMyBoat(ctx) {
     e.stopImmediatePropagation(); e.preventDefault();};
   const keyUp = e => {keys[e.code] = false;};
   const wheel = e => {if (!R) return; e.preventDefault(); e.stopImmediatePropagation(); if (R.view === 'seat') {R.view = 'out'; R.lastY = null;} R.zoom = Math.max(.5, Math.min(3, R.zoom * (e.deltaY > 0 ? 1.12 : 1 / 1.12)));};
-  function hold(Pp) {if (!R) return; const b = R.boat, sea = SEA(); if (b.userData.rider) b.userData.rider.visible = R.view === 'out'; b.updateMatrixWorld(true);
+  // 镜头（玩法设计 12-06 修「开船太抖」）：
+  //   ① 船的运动挪到 onWalk 里先算（sim），再摆镜头——以前 onWalk 摆镜头在前、onFrame 动船在后，镜头总用上一帧的船位，帧长一抖船就前后跳；
+  //   ② 镜头不再挂在船的整个姿态上（不跟浪起伏、不跟船身侧倾），只用船的位置 + 平滑过的船头朝向，高度只带一点点浪（15%）。
+  const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+  function hold(Pp, dt) {if (!R) return; sim(dt); simmed = true; if (!R) return; const b = R.boat, sea = SEA(); if (b.userData.rider) b.userData.rider.visible = R.view === 'out';
+    dt = Math.min(dt || 0, .1); if (R.cy == null) R.cy = R.yaw; R.cy += wrapA(R.yaw - R.cy) * Math.min(1, dt * (R.view === 'seat' ? 14 : 4));
     if (R.lastY == null) {R.lastY = Pp.yaw; R.lastP = Pp.pitch;}
     R.offY += Pp.yaw - R.lastY; R.offP += Pp.pitch - R.lastP; R.offP = Math.max(-1, Math.min(1, R.offP));
-    const L = ((R.view === 'seat' ? sea.seatLocal : sea.outLocal) || {})[R.kind] || [0, 3, -10], z = R.view === 'out' ? R.zoom : 1; v3.set(L[0] * z, L[1] * z, L[2] * z); b.localToWorld(v3);
-    Pp.x = v3.x; Pp.z = v3.z; Pp.y = v3.y - 1.62; Pp.yaw = R.yaw + R.offY; Pp.pitch = (R.view === 'out' ? -.2 : -.05) + R.offP; R.lastY = Pp.yaw; R.lastP = Pp.pitch;}
+    const L = ((R.view === 'seat' ? sea.seatLocal : sea.outLocal) || {})[R.kind] || [0, 3, -10], z = R.view === 'out' ? R.zoom : 1, lx = L[0] * z, lz = L[2] * z, c = Math.cos(R.cy), sn = Math.sin(R.cy);
+    Pp.x = R.x + lx * c + lz * sn; Pp.z = R.z - lx * sn + lz * c; Pp.y = L[1] * z + (R.bob || 0) * .15 - 1.62; Pp.yaw = R.cy + R.offY; Pp.pitch = (R.view === 'out' ? -.2 : -.05) + R.offP; R.lastY = Pp.yaw; R.lastP = Pp.pitch;}
 
   // ---- 碰撞：岸、挡人规则（楼、栈桥）、大船 ----
   let OBS = [], obsT = 0;
@@ -121,7 +126,9 @@ export function makeMyBoat(ctx) {
   const hud = document.createElement('div');
   hud.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:30;padding:8px 16px;border-radius:14px;background:rgba(10,40,60,.72);color:#e8f6ff;font:bold 15px "Microsoft YaHei",sans-serif;display:none;text-align:center';
   document.body.appendChild(hud);
-  (ctx.onFrame = ctx.onFrame || []).push(dt => {
+  let simmed = false;   // 这一帧 hold 里已经动过船了，onFrame 就不再动（暂停、开菜单时 walkUpdate 不跑，就由 onFrame 动）
+  (ctx.onFrame = ctx.onFrame || []).push(dt => {if (simmed) {simmed = false; return;} sim(dt);});
+  function sim(dt) {
     dt = Math.min(dt || 0, .1); if (!R) return; R.t += dt;
     obsT -= dt; if (obsT <= 0) {obsT = 1; refreshObs();}
     const B = BOATS[R.kind], thr = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), st = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
@@ -134,14 +141,14 @@ export function makeMyBoat(ctx) {
     if (hit) {R.v = 0; R.hitT -= dt; if (R.hitT <= 0) {R.hitT = 3; toast(hit === 'ship' ? '前面有大船' : hit === 'edge' ? '再往外就出海了' : hit === 'dock' ? '靠上浮码头了' : '碰到岸边了', hit === 'dock' ? '按 F 停靠下船，或者倒车（S）退出来' : '倒车（S）退出来再转');}}
     else {R.x = nx; R.z = nz;}
     const b = R.boat, bob = Math.sin(R.t * 1.7) * (R.kind === 'yacht' ? .06 : .12), roll = Math.sin(R.t * 1.3) * .03 - st * Math.min(.12, Math.abs(R.v) / 120);
-    b.position.set(R.x, bob, R.z); b.rotation.set(R.kind === 'jet' ? -Math.min(.12, R.v / 160) : 0, R.yaw, roll, 'YXZ');
+    R.bob = bob; b.position.set(R.x, bob, R.z); b.rotation.set(R.kind === 'jet' ? -Math.min(.12, R.v / 160) : 0, R.yaw, roll, 'YXZ');
     // 租金：开满一个游戏小时自动续，钱不够就提醒
     if (R.rent && clock() >= R.paidTo) {if (W() && W().spend(B.rent, `租船 · ${B.n} 续一小时`)) {R.paidTo += 60; toast('续租一小时', `${B.n} ¥${B.rent}`);} else {R.paidTo += 60; toast('钱不够续租了', '赶紧开回码头还船（这一小时先欠着）');}}
     const sl = b.getObjectByName('sail'); if (sl) sl.rotation.y = PI / 2 + Math.max(-1, Math.min(1, Math.sin(R.wind - R.yaw))) * .6;
     const arrow = sail ? ['↓', '↙', '←', '↖', '↑', '↗', '→', '↘'][Math.round((((R.wind - R.yaw) % (2 * PI)) + 2 * PI) % (2 * PI) / (PI / 4)) % 8] : '';
     const d = nearDock();
     hud.style.display = 'block'; hud.textContent = `${B.ic} ${B.n} · ${Math.round(Math.abs(R.v) * 3.6)} km/h${R.v < -.1 ? ' 倒车' : ''}${sail ? ' · 风从 ' + arrow + ' 吹来' + (Math.cos(R.yaw - R.wind) > .5 ? '（顺风）' : Math.cos(R.yaw - R.wind) < -.3 ? '（顶风）' : '') : ''}${R.rent ? ` · 租到 ${String(Math.floor(((R.paidTo % 1440) + 1440) % 1440 / 60)).padStart(2, '0')}:${String(Math.round(((R.paidTo % 1440) + 1440) % 1440 % 60)).padStart(2, '0')}` : ''}${d ? ` · ${d.n} ${Math.round(d.dd)} 米 · 按 F 靠岸` : ''}`;
-  });
+  }
 
   // ---- 车库「船」一栏（接在 mycar.js 的 carmodUI.html 后面）----
   (function hookGarage(n = 0) {const CM = ctx.carmodUI; if (!CM) {if (n < 60) setTimeout(() => hookGarage(n + 1), 500); return;}
