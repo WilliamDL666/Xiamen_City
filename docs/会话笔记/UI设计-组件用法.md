@@ -171,7 +171,7 @@ ctx.ui.tip({title: '小提示', text: '按 M 打开大地图', keys: ['M'], ms: 
 | `onBuy(item)` → `true` / `false` / `'提示文字'` | 下单时购物车每一行调一次。`item` = 商品数据 + `{kind: 'online'/'furniture'/'cat'/'car'/'sea', qty}`。界面不扣钱 |
 | `onPlace(item, spot)` | 摆放模式里左键放下时调用。`spot = {home, c, r, rot(0~3), w, d, x, y, z, yaw}`：<br>`c`、`r` 是左上角的格子；`w`、`d` 是转过之后的宽和深；`x`、`z` 是脚印中心的世界坐标；`yaw = 格子的 yaw + rot × 90°` |
 | `onStow(id)` | 家居里点「收起」 |
-| `biz(id) → {owned, canBuy, need, level, staff: [下标], today: {t, pct, income}, days, reviews: [{t, good}]}` | 店铺状态。`id` 是 `milktea` / `bbq` / `noodle` |
+| `biz(id) → {owned, canBuy, need, level, staff: [下标], today: {t, pct, income 今天进账, rev 营业额}, days, reviews: [{t, good}]}` | 店铺状态。`id` 是 `milktea` / `bbq` / `noodle` |
 | `onBizBuy(id)`、`onBizUpgrade(id)`、`onBizHire(id, k)` | 盘店、升到下一档、雇第 `k` 种员工。返回字符串时，界面把它当失败提示显示出来 |
 
 **摆放模式**也可以单独调用：`xmUI.placeMode({home, item: {id, n, size: [宽, 深]}, onPlace(spot), onCancel()}) → {close(), rotate(), spot()}`。

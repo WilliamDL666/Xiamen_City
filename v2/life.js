@@ -13,7 +13,7 @@
 // 对外：ctx.life = {owned, onBuy, onPlace, onStow, biz, onBizBuy, onBizUpgrade, onBizHire, state, items}；变了发 ctx.emit('life')。
 export async function makeLife(ctx) {
   const {THREE, scene} = ctx, PI = Math.PI;
-  const DATA = await fetch('./data/content/shop_items.json?v=625').then(r => r.json()).catch(() => null);
+  const DATA = await fetch('./data/content/shop_items.json?v=626').then(r => r.json()).catch(() => null);
   if (!DATA) return null;
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
   const emit = () => {try {ctx.emit && ctx.emit('life');} catch (e) {}};
@@ -169,7 +169,7 @@ export async function makeLife(ctx) {
     if (!st) return {owned: false, canBuy: lv >= NEED_LV, need: `${jn}打工 Lv${NEED_LV}（现在 Lv${lv}）`, level: 0, staff: []};
     const t = dayCalc(id, day());
     return {owned: true, canBuy: false, level: st.level, staff: st.staff.slice(), days: Math.max(1, day() - st.since + 1), income: t.income,
-      today: {t: t.ev ? t.ev.t : '', pct: t.evP, income: t.income}, reviews: st.reviews.slice()};}
+      today: {t: t.ev ? t.ev.t : '', pct: t.evP, income: t.income, rev: t.rev}, reviews: st.reviews.slice()};}
   const money = () => ctx.wallet ? ctx.wallet.money : 0;
   const pay = (n, what) => {const W = ctx.wallet; if (!W) return '钱包还没好'; if (!W.spend(n, what)) return `钱不够：${what}要 ¥${n}，手里只有 ¥${money()}`; return null;};
   function onBizBuy(id) {const b = BZ[id], s0 = biz(id); if (!b) return '没有这家店'; if (s0.owned) return '已经是你的店了';

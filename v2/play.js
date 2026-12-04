@@ -45,6 +45,8 @@ export function makePlay(ctx) {
       state: () => {const n = cruiseNext(); return n.w <= 75 ? {open: true, txt: `下一班 ${hm(n.d)} 开船 · 现在去值机`} : {open: false, txt: `下一班 ${hm(n.d)}（还有 ${Math.floor(n.w / 60)} 小时 ${n.w % 60} 分）`, wake: (n.d - 45 + 1440) % 1440};}},
     {cat: '出游', id: 'ferry', ic: '⛴️', n: '坐轮渡', d: '过鹭江去鼓浪屿（钢琴码头）', where: '轮渡码头', resolve: () => {const F = ctx._ferry; if (!F || !F.FST) return SPOT(/轮渡码头/)(); const [x, z] = F.FST[0].c; return {x, z, yaw: 0};}, state: () => ({open: true, txt: '05:45 首班 · 00:30 末班'})},
     {cat: '出游', id: 'cable', ic: '🚡', n: '坐索道', d: '钟鼓索道，坐缆车看海', where: '钟鼓索道下站', resolve: SPOT(/钟鼓索道/), state: () => ({open: true, txt: '随时能坐'})},
+    {cat: '出游', id: 'flight', ic: '✈️', n: '坐飞机', d: '高崎机场观光航班 ¥480 · 绕厦门岛一圈', where: '高崎机场 · 值机柜台', resolve: () => {const A = ctx.places && ctx.places.airport, c = A && A.checkin && A.checkin[0]; return c ? {x: c.x, z: c.z, y: c.y, yaw: c.yaw} : null;},
+      state: () => {const m = Math.floor(mday()); return m >= 360 && m < 1320 ? {open: true, txt: '值机中 · 06:00–22:00'} : {open: false, txt: '06:00 开始值机', wake: 360};}},
     {cat: '出游', id: 'ferris', ic: '🎡', n: '坐摩天轮', d: '海上世界 · 一圈约 2 分钟 · 白天 ¥60 / 晚上 ¥80', where: '海上世界摩天轮 · 售票处', resolve: () => {const F = ctx.places && ctx.places.seaworld && ctx.places.seaworld.ferris; return F ? {x: F.ticket.x, z: F.ticket.z, yaw: F.ticket.yaw} : null;},
       state: () => {const m = Math.floor(mday()); return m >= 540 && m < 1380 ? {open: true, txt: '营业中 · 09:00–23:00'} : {open: false, txt: '09:00 开门', wake: 540};}},
     {cat: '出游', id: 'metro', ic: '🚇', n: '坐地铁跨海', d: '地铁 1 号线，进闸下到站台等车', where: '最近的地铁站 · 站厅', resolve: () => {const P = ctx.__P, L = (ctx.metro && ctx.metro.stations) || []; let b = null, bd = 1e9; for (const t of L) {const d = P ? Math.hypot(t.x - P.x, t.z - P.z) : 0; if (d < bd) {bd = d; b = t;}} return b ? {x: b.x, z: b.z, y: b.HC, yaw: b.yaw || 0, n: b.name + '站'} : null;}, state: () => ({open: true, txt: '06:00–23:00'})},
@@ -83,6 +85,7 @@ export function makePlay(ctx) {
     const MR = ctx.metroRide; if (MR && MR.R && MR.R.aboard) return '正在坐地铁，先到站下车';
     if (ctx.work && ctx.work.cur && ctx.work.cur()) return '正在上班，先下班（Esc）';
     if (ctx.sport && ctx.sport.busy && ctx.sport.busy()) return '正在运动，先结束（Esc）';
+    if (ctx.flight && ctx.flight.busy()) return '正在坐飞机（Esc 跳到降落）';
     if (ctx.ferrisRide && ctx.ferrisRide.busy()) return '正在坐摩天轮，转到底下才能走（Esc 提前下）';
     const CR = ctx.cruiseRide; if (CR && CR.state && (() => {const s = CR.state(); return s.onboard && s.st !== 'dock';})()) return '船正在开，靠港了再下船';
     if (document.body.classList.contains('xscene')) return '先把手上的小游戏玩完（Esc）';

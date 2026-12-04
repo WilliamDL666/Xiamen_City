@@ -7,11 +7,11 @@
 //   onBuy(item) → true / false / '提示文字'     下单，一行一次：item = 商品数据 + {kind: 'online'|'furniture'|'cat'|'car'|'sea', qty}；只调回调，不扣钱
 //   onPlace(item, spot)                       摆放模式里左键放下：spot = {home, c, r, rot(0~3), w, d, x, y, z, yaw}
 //   onStow(id)                                家居里点「收起」
-//   biz(id)  → {owned, canBuy, need, level, staff: [下标…], today: {t, pct, income}, income, days, reviews: [{t, good}]}
+//   biz(id)  → {owned, canBuy, need, level, staff: [下标…], today: {t, pct, income 今天进账, rev 营业额}, income, days, reviews: [{t, good}]}
 //   onBizBuy(id) / onBizUpgrade(id) / onBizHire(id, k)    盘店、升下一档、雇第 k 种员工
 // 状态变了请 ctx.emit('life')，开着的页面会重画。
 // 摆放模式也能单独调：xmUI.placeMode({home, item, onPlace(spot), onCancel()}) → {close()}
-import {LIFE_ART} from './ui_art.js?v=625';
+import {LIFE_ART} from './ui_art.js?v=626';
 const xmUI = window.xmUI = window.xmUI || {};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const C = () => window.__v2 && window.__v2.ctx;
@@ -21,7 +21,7 @@ const call = (fn, ...a) => {try {return fn(...a);} catch (e) {console.error('生
 
 // ---------- 商品数据 ----------
 let DATA = null;
-fetch(new URL('./data/content/shop_items.json?v=625', import.meta.url)).then(r => r.json()).then(d => {DATA = d; rerender();}).catch(e => console.error('商品数据', e));
+fetch(new URL('./data/content/shop_items.json?v=626', import.meta.url)).then(r => r.json()).then(d => {DATA = d; rerender();}).catch(e => console.error('商品数据', e));
 const ITEMS = () => {const A = []; if (DATA) for (const k of ['online', 'furniture', 'cat', 'car', 'sea']) for (const o of DATA[k] || []) A.push(Object.assign({kind: k}, o)); return A;};
 const byId = id => ITEMS().find(o => o.id === id);
 // 页签：网购的 5 类 + 家具、猫用品、改车、海上体验
@@ -224,7 +224,7 @@ function bizDetail(id, b, s) {
 <button class="xl-buy${s.canBuy ? '' : ' off'}" data-xl="bbuy:${id}">${s.canBuy ? `盘下这家店 · ${yuan(b.buy)}` : '还没解锁'}</button></div>`;
   } else {
     const t = s.today || {};
-    h += `<div class="card xl-today"><div class="lb">今天的经营</div><div class="xl-amt">${t.income != null ? '+' + yuan(t.income) : '—'}<small>营业额</small></div>${t.t ? `<p class="ev${t.pct < 0 ? ' bad' : ''}">📌 ${esc(t.t)}${t.pct ? `<b>${t.pct > 0 ? '+' : ''}${t.pct}%</b>` : ''}</p>` : '<p class="ev">今天风平浪静，照常营业</p>'}</div>`;
+    h += `<div class="card xl-today"><div class="lb">今天进账</div><div class="xl-amt">${t.income != null ? '+' + yuan(t.income) : '—'}<small>${t.rev != null ? '营业额 ' + yuan(t.rev) : '营业额'}</small></div>${t.t ? `<p class="ev${t.pct < 0 ? ' bad' : ''}">📌 ${esc(t.t)}${t.pct ? `<b>${t.pct > 0 ? '+' : ''}${t.pct}%</b>` : ''}</p>` : '<p class="ev">今天风平浪静，照常营业</p>'}</div>`;
   }
   h += `<div class="lb xl-lb">升级装修 · ${lv} / ${b.levels.length}</div><div class="xl-ups">${b.levels.map((u, i) => {const done = i < lv, next = i === lv && s.owned;
     return `<div class="xl-up${done ? ' done' : next ? ' next' : ''}"><i class="no">${done ? '✓' : i + 1}</i><div class="n"><b>${esc(u.n)}</b><small>${esc(u.d)} · 每天 +${u.income}%</small></div>
