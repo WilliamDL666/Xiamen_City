@@ -9,11 +9,11 @@
 //   摩托 90 秒、帆船 150 秒（帆船顺风快、顶风慢，屏幕上有风向箭头）。到时间自动开回码头。
 // 模型：先用简单占位；用户 Tripo 的 veh_yacht / veh_jetski / veh_sailboat（生图建模导入到 assets/bld/）到了，把文件名加进 GLB_READY 就换上。
 // 事件：sea_trip（id，成就按不同项目计数）。对外 ctx.sea = {busy(), state(), addVoucher(id, n)}
-import {makeToy} from './toy.js?v=639';
+import {makeToy} from './toy.js?v=640';
 
 export async function makeSeaFun(ctx) {
   const {THREE, scene} = ctx, PI = Math.PI, TAU = PI * 2;
-  const DATA = await fetch('./data/content/shop_items.json?v=639').then(r => r.json()).catch(() => null);
+  const DATA = await fetch('./data/content/shop_items.json?v=640').then(r => r.json()).catch(() => null);
   const ITEMS = {}; for (const o of (DATA && DATA.sea) || []) ITEMS[o.id] = o;
   const ORDER = ['yacht_tour', 'jet_ski', 'sailing_lesson', 'night_boat'];
   const HOURS = {yacht_tour: [540, 1080], jet_ski: [540, 1080], sailing_lesson: [540, 1020], night_boat: [1140, 1380]};
@@ -184,6 +184,6 @@ export async function makeSeaFun(ctx) {
     else show();});
   setTimeout(() => {const A = MA(); if (A && ctx.spots && !ctx.spots.some(s => s.name === '海上世界 · 游艇码头')) ctx.spots.push({name: '海上世界 · 游艇码头', sub: '海上体验：游艇、海上摩托、帆船、夜游小艇', x: A.pier.x, z: A.pier.z, yaw: A.pier.yaw});}, 5000);
   const addVoucher = (id, n = 1) => {if (!ITEMS[id]) return false; S.vouchers[id] = (S.vouchers[id] || 0) + n; save(); return true;};
-  import('./boats.js?v=639').then(m => m.makeBoats(ctx)).catch(e => console.error('风景船', e));   // 生图建模 12-05：码头外、鹭江边的渔船和码头里停的游艇
+  import('./boats.js?v=640').then(m => m.makeBoats(ctx)).catch(e => console.error('风景船', e));   // 生图建模 12-05：码头外、鹭江边的渔船和码头里停的游艇
   return ctx.sea = {busy, addVoucher, state: () => JSON.parse(JSON.stringify(S)), start};
 }

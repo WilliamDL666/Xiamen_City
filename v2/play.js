@@ -96,7 +96,7 @@ export function makePlay(ctx) {
       const S = ctx.drive && ctx.drive.S, RR = window.__v2 && window.__v2.ride && window.__v2.ride.R;
       if (S && Math.abs(S.v) > 1.5) return '先把车停稳';
       if (RR && (RR.st === 'trip' || (RR.st === 'pickup' && RR.boarded))) return '车上有乘客，先把人送到';}
-    const MR = ctx.metroRide; if (MR && MR.R && MR.R.aboard) return '正在坐地铁，先到站下车';
+    // 地铁上：当提前下车（票进闸时已经扣了），在 teleport 里下车（总策划 12-06）
     if (ctx.work && ctx.work.cur && ctx.work.cur()) return '正在上班，先下班（Esc）';
     if (ctx.sport && ctx.sport.busy && ctx.sport.busy()) return '正在运动，先结束（Esc）';
     if (ctx.sea && ctx.sea.busy()) return '正在海上（Esc 回码头）';
@@ -110,7 +110,8 @@ export function makePlay(ctx) {
 
   // ---- 传送 ----
   function teleport(t) {
-    ctx._skipAutoHome = true;   // homes.js 开局自动回家：去玩传送过就不再拉回家（第一次去玩总回帝景苑的原因）
+    ctx._skipAutoHome = true;
+    {const MR = ctx.metroRide; if (MR && MR.R && MR.R.aboard && MR.leave) {MR.leave(); ctx.toast && ctx.toast('提前下了地铁', '票进闸时已经扣过了');}}   // homes.js 开局自动回家：去玩传送过就不再拉回家（第一次去玩总回帝景苑的原因）
     const sm = ctx.setMode || (window.__v2 && window.__v2.setMode); if (ctx.getMode && ctx.getMode() !== 'walk' && sm) sm('walk');
     const P = ctx.__P; if (!P) return;
     // 先站起来：坐在帝景苑沙发 / 茶桌、商场座位、邮轮甲板座位上时，那边每帧会把人按回座位，传送不过去

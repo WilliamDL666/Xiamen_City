@@ -9,12 +9,12 @@
 // ③ 到点就放：在哪都会放（远处也看得到）；开场前 60 分钟（游戏时间，真 1 分钟）手机提醒一次。观赏点开场前 60 分钟到散场后 20 分钟有一群路人坐台阶、站岸边，头顶偶尔冒一句 crowd 里的话。
 // ④ 到观赏点按 F 坐下：坐到最近的空台阶，镜头切到观赏点的 cam（鼠标可以转头），Esc 站起来。去玩里「看烟花 / 看无人机秀」直达台阶。
 // 事件：show_watch {kind: 'fireworks' | 'drones', id}（在现场看完一场）→ achv.js。对外 ctx.showtime = {next(kind), calendar, playing(), sky}
-import {makeSkyShow} from './skyshow.js?v=639';
-import {makeFolk} from './toyfolk.js?v=639';
+import {makeSkyShow} from './skyshow.js?v=640';
+import {makeFolk} from './toyfolk.js?v=640';
 
 export async function makeShowTime(ctx) {
   const {THREE, scene} = ctx, PI = Math.PI;
-  const DATA = await fetch('./data/content/shows.json?v=639').then(r => r.json()).catch(() => null) || {};
+  const DATA = await fetch('./data/content/shows.json?v=640').then(r => r.json()).catch(() => null) || {};
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
   const emit = (e, v) => {try {ctx.emit && ctx.emit(e, v);} catch (err) {}};
   const clock = () => ctx.game && ctx.game.clock ? ctx.game.clock() : 0, mday = () => ((clock() % 1440) + 1440) % 1440, dayN = () => Math.floor(clock() / 1440);
@@ -62,8 +62,13 @@ export async function makeShowTime(ctx) {
     } catch (e) {console.warn('夜空表演', e); return;}
     cur = s; toast(`${s.p.n} 开始了`, near(s) ? '抬头看！' : `在${V.n}，远远也看得到`);}
   const near = s => {const V = VENUE[s.where] && VENUE[s.where](), P = ctx.__P; return V && P && Math.hypot(P.x - V.stand.x, P.z - V.stand.z) < 120;};
+  // 时钟一下跳很多（睡觉、手机「时间」里跳到某个时刻）：跳过去的场次算放过了，不补放；落在某场正放的几分钟里（mins 以内）才照放
+  let lastTick = null;
+  function skipJumped(now) {if (lastTick != null && now - lastTick > 10) {const d0 = Math.floor(lastTick / 1440);
+      for (let d = d0; d <= dayN(); d++) for (const s of showsOn(d)) {const t = d * 1440 + s.start, key = s.p.id + '@' + d; if (t > lastTick && now >= t + (s.p.mins || 5)) {played.add(key); reminded.add(key);}}}
+    lastTick = now;}
   function tick() {
-    const now = clock(), d = dayN();
+    const now = clock(), d = dayN(); skipJumped(now);
     for (const s of [...showsOn(d - 1), ...showsOn(d)]) {const t = s.d * 1440 + s.start, key = s.p.id + '@' + s.d;
       if (!reminded.has(key) && now >= t - 60 && now < t) {reminded.add(key); const V = VENUE[s.where] && VENUE[s.where](); toast(`📱 ${hm(s.start)} ${s.p.n}`, `${V ? V.n : ''} · 还有 ${Math.ceil(t - now)} 分钟 · 「去玩」里能直达`);}
       if (!played.has(key) && now >= t && now < t + 30 && !sky.playing) {played.add(key); launch(s);}}   // 开场后 30 分钟内进来都补放（游戏 1 秒 = 1 分钟，别错过）
@@ -119,7 +124,8 @@ export async function makeShowTime(ctx) {
 
   // 放的时候游戏时钟放慢到 1 秒 = 1 秒（平时 1 秒 = 1 分钟）：这一帧时钟往前走了多少，拿回 59/60。睡觉、快进这种一下跳很多的不管
   let lastClk = null;
-  function slowClock() {const now = clock(); if (sky.playing && lastClk != null) {const d = now - lastClk; if (d > 0 && d < 3 && ctx.game && ctx.game.advance) ctx.game.advance(-d * 59 / 60);} lastClk = clock();}
+  function slowClock() {const now = clock(); if (ctx.timeScale) {lastClk = now; return;}   // 有 timectl.js 的 ctx.timeScale 就由它在 ride.js 里直接放慢，这里不用再拿回
+    if (sky.playing && lastClk != null) {const d = now - lastClk; if (d > 0 && d < 3 && ctx.game && ctx.game.advance) ctx.game.advance(-d * 59 / 60);} lastClk = clock();}
   // 云：表演的时候，镜头看表演中心那个方向 35° 以内的玩具云藏起来（白云比加法混合的光点亮，叠在前面就看不清图案），散场放回来
   let cloudG = null, cloudHid = [];
   const cv1 = new THREE.Vector3(), cv2 = new THREE.Vector3();

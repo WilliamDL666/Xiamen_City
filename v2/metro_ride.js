@@ -11,9 +11,9 @@
 //   性能：列车只在玩家所在车站附近、或者玩家在车上时才画（最多 3 列，每列 8 次绘制调用）；车上时接 indoor.js 的 metro 模式（四面封死，城市全藏）
 // 对外：ctx.metroRide = {state(), eta(st), fare(a, b), R, dbg}
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {drawMetroLed} from './metroui.js?v=639';
-import {METRO_AD} from './ui_art.js?v=639';   // UI设计：车厢广告生图（有 4 张就换成横幅广告）
-import {makeFolk} from './toyfolk.js?v=639';   // 站台候车的 Q 版小人   // UI设计：门上到站屏画法
+import {drawMetroLed} from './metroui.js?v=640';
+import {METRO_AD} from './ui_art.js?v=640';   // UI设计：车厢广告生图（有 4 张就换成横幅广告）
+import {makeFolk} from './toyfolk.js?v=640';   // 站台候车的 Q 版小人   // UI设计：门上到站屏画法
 
 export function makeMetroRide(ctx) {
   const MT = ctx.metro; if (!MT) return null;
@@ -572,7 +572,8 @@ export function makeMetroRide(ctx) {
   }, true);
 
   // =================== 调试 / 测试 ===================
-  const api = {POOL, R, KT, HD, TT, SEG, KM, KM_JM, fare, eta, get T() {return T;}, set T(v) {T = v;}, trainAt: id => trainAt(id, {}), ride,
+  const api = {POOL, R, KT, HD, TT, SEG, KM, KM_JM, fare, eta, leave: () => {if (R.aboard) alight(null, true);},   // 玩法设计 12-06：去玩传送时当提前下车（票进闸时已经扣了）
+    get T() {return T;}, set T(v) {T = v;}, trainAt: id => trainAt(id, {}), ride,
     state: () => ({aboard: !!R.aboard, train: R.aboard && R.aboard.id, seg: R.aboard ? {k: ride.seg.k, dir: ride.seg.dir, st: ride.seg.st, to: ride.seg.to, stage: !!ride.seg.stage} : null, seat: !!R.seat, trip: R.trip, menu: !!menu, ff: ffOn, drawn: drawn.length, sea: ls('metroSea', 0)}),
     // 测试：让第 id 列车在 sec 秒后到 i 站（dir 'N' / 'S'）
     arriveIn(i, dir, sec = 5) {const t0 = ARR[dir][i]; T = ((t0 - sec) % TT + TT) % TT;},
