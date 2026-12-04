@@ -6,6 +6,8 @@
 // 评级：0~59 茶艺新手，60~84 有模有样，85~100 功夫茶师傅。
 // 清理：遮罩、<style>、AbortController 监听、requestAnimationFrame 全在关闭时清掉，不留定时器。
 // 界面文字全部是简体中文。
+// 外包任务书 31：画面手感（音效、完美星光、飞金币、连击）走公用的 v2/kitchen_fx.js。
+import {makeKitchenFx} from './kitchen_fx.js';
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -41,14 +43,22 @@ const STEPS = [
 ];
 const GRADES = ['茶艺新手', '有模有样', '功夫茶师傅'];
 const gradeOf = s => (s >= 85 ? GRADES[2] : s >= 60 ? GRADES[1] : GRADES[0]);
+// 第三阶段：三种茶叶（干茶图 / 茶汤颜色 / 最佳水温 / 出汤时间 / 每秒涨水速度都略有不同）
+const TEA_KINDS = {
+  tgy: {name: '安溪铁观音', leaves: 'leaves', cup: '', color: '#b8621f', light: '#f6cf6e', temp: '96°C', brew: '12 秒', warm: .86, leaf: .70, cup: .80, rate: 1},
+  dhp: {name: '武夷大红袍', leaves: 'leaves_dhp', cup: 'cup_dhp', color: '#9a3f12', light: '#e8a44c', temp: '100°C', brew: '15 秒', warm: .88, leaf: .72, cup: .82, rate: 1.12},
+  white: {name: '福鼎白茶', leaves: 'leaves_white', cup: 'cup_white', color: '#b98a2e', light: '#f2d489', temp: '85°C', brew: '20 秒', warm: .82, leaf: .66, cup: .78, rate: .9},
+};
+// 当前这壶茶的目标值（SCORE 是纯函数，靠这个模块级的 TUNE 换茶叶时改目标）
+let TUNE = {warm: .86, leaf: .70, cup: .80, rate: 1};
 // ---- 判分（纯函数，0~20 分；输入都是 0~1 的比例） ----
 // 通用：目标值附近给满分，偏了按比例扣，用在「刚好一档」的判定上
 function scoreNear(v, target, below, above) {
   return clamp(Math.round(20 - Math.abs(v - target) * (v < target ? below : above)), 0, 20);
 }
 const SCORE = {
-  warm: w => (w >= 1 ? Math.max(0, Math.round(6 - (w - 1) * 80)) : scoreNear(w, .86, 30, 45)),
-  leaf: v => (v >= 1 ? 2 : scoreNear(v, .70, 27, 40)),
+  warm: w => (w >= 1 ? Math.max(0, Math.round(6 - (w - 1) * 80)) : scoreNear(w, TUNE.warm, 30, 45)),
+  leaf: v => (v >= 1 ? 2 : scoreNear(v, TUNE.leaf, 27, 40)),
   high: (w, h) => {                                             // 8 分看水位 + 12 分看冲高
     let wp;
     if (w >= 1) wp = Math.max(0, 3 - (w - 1) * 30); else if (w >= .86) wp = 8 - Math.abs(w - .96) / .10 * 1.2;
@@ -56,7 +66,7 @@ const SCORE = {
     return clamp(Math.round(wp + 12 * clamp(h, 0, 1)), 0, 20);
   },
   patrol: (fs, spill) => {                                      // 三杯越接近八分满、越平均越好；倒到杯外扣分
-    const dev = fs.reduce((a, f) => a + Math.abs(f - .8), 0) / 3, spread = Math.max(...fs) - Math.min(...fs);
+    const tgt = TUNE.cup, dev = fs.reduce((a, f) => a + Math.abs(f - tgt), 0) / 3, spread = Math.max(...fs) - Math.min(...fs);
     return clamp(Math.round(20 - dev * 28 - spread * 14 - Math.min(8, spill * 3.5)), 0, 20);
   },
   drops: cs => clamp(Math.round(20 - cs.reduce((a, c) => a + Math.abs(c - 3), 0) / 2 * 5), 0, 20), // 三杯各 3 滴最匀
@@ -66,7 +76,14 @@ let SEQ = 0;                                                    // 每次打开�
 export function openTea(opts = {}) {
   const onEnd = typeof opts.onEnd === 'function' ? opts.onEnd : null;
   const toast = typeof opts.toast === 'function' ? opts.toast : null;
-  const teaName = (opts.tea && String(opts.tea).trim()) || '安溪铁观音';
+  // 第三阶段：opts.tea 可以是 'tgy' / 'dhp' / 'white'（也可以是老的显示名，照旧显示）
+  const rawTea = opts.tea == null ? '' : String(opts.tea).trim();
+  const KIND = TEA_KINDS[rawTea] || TEA_KINDS.tgy;
+  const teaName = TEA_KINDS[rawTea] ? KIND.name : (rawTea || KIND.name);
+  TUNE = {warm: KIND.warm, leaf: KIND.leaf, cup: KIND.cup, rate: KIND.rate};   // 换茶叶：最佳水位 / 八分满 / 涨水速度都变
+  const guest = opts.guest && typeof opts.guest === 'object' ? {name: String(opts.guest.name || '熟人'), face: typeof opts.guest.face === 'string' ? opts.guest.face : ''} : null;
+  const GUEST_LINES = Array.isArray(opts.lines) ? opts.lines : null;
+  const petN = clamp(Math.round(Number(opts.pet) || 0), 0, 3);   // 0 没有茶宠；1~3 是养的程度
   const uid = 'tea' + (++SEQ), ac = new AbortController(), signal = ac.signal;
   const stepsHtml = STEPS.map((s, i) => `<div class="st"><b>${i + 1}</b><span>${s.name}</span><i>—</i></div>`).join('');
   // ---- 样式（跟着遮罩一起插、一起删） ----
@@ -110,7 +127,7 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
   const root = document.createElement('div');
   root.id = uid;
   root.innerHTML = `
-<div class="head"><div class="title">功夫茶<em>·</em>帝景苑</div><div class="sub">${teaName} · 闽南功夫茶五步</div></div>
+<div class="head"><div class="title">功夫茶<em>·</em>帝景苑</div><div class="sub">${teaName} · 最佳水温 ${KIND.temp} · 出汤 ${KIND.brew} · 闽南功夫茶五步</div></div>
 <div class="main"><div class="stage">
   <div class="hint"><b>第 1 步</b><span>${STEPS[0].hint}</span></div><canvas></canvas><div class="msg"><b></b><span></span></div>
   <div class="end" hidden><div class="card">
@@ -123,6 +140,10 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
   document.body.appendChild(root);
   try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { /* 进小游戏前放开鼠标锁定 */ }
   const q = s => root.querySelector(s), cv = q('canvas'), ctx = cv.getContext('2d');
+  const kfx = makeKitchenFx(cv, {panel: 'tea', comboNote: '加成 ×{m}'});   // 公用厨房手感包（音效 / 完美 / 飞金币 / 连击）
+  // 功夫茶按 900×520 的场景坐标画：告诉手感包「1 场景单位 = 多少屏幕像素」，字号、粒子才不会被放大
+  const syncFxUnit = () => kfx.unit(1 / Math.max(.2, L.sc || 1));
+  kfx.setHud({x: 806, y: 24, w: 60, h: 46});                 // 连击标记画在右上、茶盘上方（这里没有记分牌）
   const u = {hintStep: q('.hint b'), hintText: q('.hint span'), msg: q('.msg'), msgT: q('.msg b'), msgS: q('.msg span'),
     end: q('.end'), grade: q('.grade'), scoreBig: q('.score b'), list: q('.list'), total: q('.total b'),
     steps: Array.from(root.querySelectorAll('.st'))};
@@ -134,6 +155,7 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
     const availW = Math.max(320, vw - (q('.side').offsetWidth || 176) - 70), ASPECT = SCENE.w / SCENE.h;
     const cw = Math.round(clamp(Math.min(availW, availH * ASPECT), 360, 980));
     L.cw = cw; L.ch = Math.round(cw / ASPECT); L.sc = cw / SCENE.w;
+    syncFxUnit();
     L.dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
     cv.style.width = cw + 'px'; cv.style.height = L.ch + 'px';
     cv.width = Math.round(cw * L.dpr); cv.height = Math.round(L.ch * L.dpr);
@@ -141,6 +163,12 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
   // ---- 游戏状态 ----
   const fx = [];                                                // 茶叶、水滴、水花等粒子
   const ptr = {x: 470, y: 300, id: null};
+  // 第三阶段：熟人客人（opts.guest）与茶宠（opts.pet）
+  const guestPos = {x: 858, y: 212};
+  const petPos = {x: 112, y: 440};
+  let petFlash = 0, guestBounce = 0, guestMsg = '', guestMsgT = 0, guestImg = null, guestComment = '';
+  if (guest && guest.face) { try { const im = new Image(); im.onload = () => { guestImg = im; }; im.onerror = () => {}; im.src = guest.face; } catch (e) {} }
+  const GUEST_DEFAULT = ['水开了，先烫杯。', '茶香不错。', '冲得有力！', '三杯一样满，好功夫。', '点点滴滴，讲究。'];
   const fresh = () => ({step: 0, phase: 'play', scores: [0, 0, 0, 0, 0], pauseT: 0, hold: false, lift: .5, water: 0,
     leaves: 0, fills: [0, 0, 0], drops: [0, 0, 0], left: 9, clicked: false, idleT: 0, spill: 0, spillT: 0,
     hSum: 0, hT: 0, settleT: 0, msg: null});
@@ -178,20 +206,35 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
     else if (i === 3) S.fills = [0, 0, 0]; else { S.drops = [0, 0, 0]; S.left = 9; }
     syncHint(); syncHud(); setCursor();
   }
-  function startRound() { fx.length = 0; S = fresh(); resultSent = false; u.end.hidden = true; syncMsg(); enterStep(0); }
+  function startRound() { fx.length = 0; S = fresh(); resultSent = false; u.end.hidden = true; syncMsg(); kfx.reset(); enterStep(0); }
   function endStep(score, title, sub, bad) {
     S.scores[S.step] = clamp(Math.round(score), 0, 20); S.phase = 'pause'; S.pauseT = 1.25; S.hold = false;
+    const sc = S.scores[S.step], p = potPos();                 // 每一步的手感反馈：高分「完美」+ 飞金币，失手「沉一下」
+    if (sc >= 17) kfx.perfect(p.x, p.y - 14, '这一步漂亮！');
+    else if (bad) kfx.sfx('meh', .8);
+    else kfx.sfx('happy', .75);
+    kfx.combo.hit(sc >= 15);
+    if (sc >= 15) kfx.coins(p.x, p.y, SCENE.w - 96, 52, Math.max(1, Math.min(5, Math.round(sc / 5))));
+    if (guest) {                                                 // 熟人客人：每一步点一下头、说一句
+      const gl = GUEST_LINES ? GUEST_LINES[S.step] : null;
+      guestMsg = gl ? String(gl) : GUEST_DEFAULT[S.step];
+      guestBounce = 1; guestMsgT = 2.6;
+    }
     showMsg(title, sub, bad, 1.25); syncHud(); setCursor();
   }
   function finishBrew() {
     const total = S.scores.reduce((a, b) => a + b, 0);
     S.phase = 'over'; S.msg = null; syncMsg();
     u.grade.textContent = gradeOf(total); u.scoreBig.textContent = total;
-    u.list.innerHTML = STEPS.map((s, i) => `<div><span>${i + 1} · ${s.name}</span><b>${S.scores[i]} 分</b></div>`).join('');
+    // 第三阶段：熟人客人最后评价这一壶
+    guestComment = guest ? (total >= 85 ? '好茶！有功夫。' : total >= 60 ? '不错，下次再来泡。' : '茶还生，再练练。') : '';
+    u.list.innerHTML = STEPS.map((s, i) => `<div><span>${i + 1} · ${s.name}</span><b>${S.scores[i]} 分</b></div>`).join('') +
+      (guest ? `<div><span>${guest.name}</span><b>${guestComment}</b></div>` : '');
     u.end.hidden = false; syncHint(); syncHud(); setCursor();
-    resultSent = true;                                          // 这一壶只回调一次 onEnd
-    if (toast) { try { toast('一壶好茶！', `功夫茶 · ${total} 分 · ${gradeOf(total)}`); } catch (e) {} }
-    if (onEnd) { try { onEnd({score: total, grade: gradeOf(total), quit: false}); } catch (e) {} }
+    if (guest) { guestMsg = guestComment; guestBounce = 1; guestMsgT = 4; }
+    kfx.sfx('bell', .9);
+    if (toast) { try { toast('一壶好茶！', `功夫茶 · ${teaName} · ${total} 分 · ${gradeOf(total)}`); } catch (e) {} }
+    if (onEnd) { try { onEnd({score: total, grade: gradeOf(total), quit: false, tea: KIND.name, temp: KIND.temp, guest: guest ? guest.name : '', guestComment: guestComment}); } catch (e) {} }
   }
   // ---- 五步各自的交互 ----
   function liftAt(y) { return clamp((430 - y) / 230, 0, 1); }   // 鼠标越高，冲高值越大
@@ -201,7 +244,7 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
     if (Math.abs(p.x - CADDY.x) > 60 || Math.abs(p.y - CADDY.y) > 56) {
       showMsg('点茶叶罐', '点左下角的茶叶罐，往壶里放茶叶', true, .9); return;
     }
-    S.leaves = Math.min(1.06, S.leaves + .10); S.idleT = 0; S.clicked = true; spawnLeaves();
+    S.leaves = Math.min(1.06, S.leaves + .10); S.idleT = 0; S.clicked = true; spawnLeaves(); kfx.sfx('shake', .5);
     if (S.leaves >= 1) { endStep(SCORE.leaf(S.leaves), '茶叶放多了', '七分满就够了，太满了茶会苦', true); return; }
     syncHint();
   }
@@ -236,6 +279,7 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
   function drip(p) {
     if (S.left <= 0) return;
     S.left--; dripT = .3;                                      // 插画版：壶跟着往前点一下
+    kfx.sfx('plop', .6);
     let hit = -1;
     for (let i = 0; i < 3; i++) if (Math.abs(p.x - CUPS[i].x) <= CUP.rx + 7) hit = i;
     if (hit >= 0) S.drops[hit]++; else showMsg('滴到茶盘上了', '要把每一滴滴进杯子里', true, .85);
@@ -260,7 +304,13 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
   // ---- 每帧更新 ----
   function update(dt) {
     tNow += dt;
+    kfx.update(dt);
+    // 倒水 / 巡城时的水声：按住才响，松开就淡出
+    kfx.sfx('pour', S.phase === 'play' && S.hold && (S.step === 0 || S.step === 2 || S.step === 3) ? (S.step === 3 ? .75 : S.step === 2 ? 1 : .8) : 0);
     dripT = Math.max(0, dripT - dt);
+    petFlash = Math.max(0, petFlash - dt * 1.6);
+    guestBounce = Math.max(0, guestBounce - dt * 2.3);
+    if (guestMsgT > 0) guestMsgT = Math.max(0, guestMsgT - dt);
     lidK += ((S.step <= 2 && S.phase !== 'over' ? 1 : 0) - lidK) * Math.min(1, dt * 5);   // 前三步壶盖拿下来放一边，之后盖回去
     tiltK += ((S.step === 3 && S.hold) || (S.step === 4 && dripT > 0) ? 1 : 0) * Math.min(1, dt * 8) - tiltK * Math.min(1, dt * 8);
     if (S.msg && (S.msg.t += dt) >= S.msg.life) { S.msg = null; syncMsg(); }
@@ -273,18 +323,19 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
       return;
     }
     if (S.phase !== 'play') return;
+    if (petN && S.hold && (S.step === 0 || S.step === 2)) petFlash = Math.max(petFlash, .6 + .4 * Math.sin(tNow * 8));   // 淋茶时茶宠反光
     if (S.step === 0 && S.hold) {
-      S.water = Math.min(1.06, S.water + RATE.water1 * dt);
+      S.water = Math.min(1.06, S.water + RATE.water1 * TUNE.rate * dt);
       if (S.water >= 1 && (S.spillT += dt) > .3) endStep(SCORE.warm(S.water), '水溢出来了', '壶满则溢 · 下次早点收手', true);
     } else if (S.step === 1) {
       if (S.clicked && (S.idleT += dt) > 1.5 && S.leaves >= .45) finishLeaves();
     } else if (S.step === 2 && S.hold) {
-      S.water = Math.min(1.06, S.water + RATE.water3 * dt); S.hSum += S.lift * dt; S.hT += dt;
+      S.water = Math.min(1.06, S.water + RATE.water3 * TUNE.rate * dt); S.hSum += S.lift * dt; S.hT += dt;
       if (S.water >= 1 && (S.spillT += dt) > .3) endStep(SCORE.high(S.water, S.hSum / Math.max(.01, S.hT)), '水溢出来了', '冲到壶口就该松手', true);
     } else if (S.step === 3 && S.hold) {
       const pourX = potPourX(); let hit = -1, best = 1e9;
       for (let i = 0; i < 3; i++) { const d = Math.abs(pourX - CUPS[i].x); if (d <= CUP.rx * .85 && d < best) { best = d; hit = i; } }
-      if (hit >= 0) S.fills[hit] = Math.min(1.05, S.fills[hit] + RATE.cups * dt); else S.spill += dt;
+      if (hit >= 0) S.fills[hit] = Math.min(1.05, S.fills[hit] + RATE.cups * TUNE.rate * dt); else S.spill += dt;
     } else if (S.step === 4 && S.left === 0 && (S.settleT += dt) >= .6) finishDrops();
   }
   // ---- 输入（pointer 事件，触摸也能用） ----
@@ -442,7 +493,8 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
     if (open && fill > .02) {                                   // 壶口里看得见的液面：越满越大、越靠上
       const my = -74 + .22 * h, f = clamp(fill, 0, 1), a = clamp((f - .3) / .4, 0, 1);
       ctx.save(); ell(0, my, 35, 12); ctx.clip();
-      if (kind === 'leaf' && ART.leaves) {ctx.globalAlpha = a; ctx.drawImage(ART.leaves, -30, my - 14 + (1 - f) * 10, 60, 60 * ART.leaves.height / ART.leaves.width);}
+      const leavesIm = ART[KIND.leaves] || ART.leaves;          // 第三阶段：不同茶叶用不同干茶图
+      if (kind === 'leaf' && leavesIm) {ctx.globalAlpha = a; ctx.drawImage(leavesIm, -30, my - 14 + (1 - f) * 10, 60, 60 * leavesIm.height / leavesIm.width);}
       else {const g = ctx.createRadialGradient(-8, my - 3, 2, 0, my, 36); g.addColorStop(0, `rgba(255,226,150,${a})`); g.addColorStop(1, `rgba(196,120,40,${a})`);
         ctx.fillStyle = g; ell(0, my + (1 - f) * 8, 35 * lerp(.55, 1, f), 12 * lerp(.55, 1, f)); ctx.fill();
         ctx.strokeStyle = `rgba(255,245,215,${a * .6})`; ctx.lineWidth = 1.2; ell(Math.sin(tNow * 3) * 4, my + (1 - f) * 8, 14, 4); ctx.stroke();}
@@ -522,11 +574,12 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
       const ly = cy + lerp(20, 3, f), lr = lerp(13, 33, f), d = dark > .55;
       ctx.save(); ell(cx, cy + 2, 35, 19); ctx.clip();
       const g = ctx.createRadialGradient(cx - lr * .3, ly - 3, 1, cx, ly, lr);
-      g.addColorStop(0, d ? '#d27a2c' : '#f6cf6e'); g.addColorStop(1, d ? '#8a3a0c' : '#c9841c');
+      g.addColorStop(0, d ? KIND.color : KIND.light); g.addColorStop(1, d ? '#6b2c08' : KIND.color);   // 第三阶段：茶汤颜色跟茶叶走
       ctx.fillStyle = g; ell(cx, ly, lr, lr * .5); ctx.fill();
       ctx.fillStyle = 'rgba(255,250,225,.45)'; ell(cx - lr * .35, ly - lr * .12, lr * .28, lr * .08); ctx.fill();
       ctx.restore();
-      if (ART.cup_full && f > .55) img(ctx, ART.cup_full, cx, cy, CUP_W * 1.0, .5, .39, 0, clamp((f - .55) / .35, 0, 1) * (d ? .55 : .9));
+      const cupFull = ART[KIND.cup] || ART.cup_full;            // 不同茶叶的满杯图
+      if (cupFull && f > .55) img(ctx, cupFull, cx, cy, CUP_W * 1.0, .5, .39, 0, clamp((f - .55) / .35, 0, 1) * (d ? .55 : .9));
     }
     if (ref) {                                                  // 杯下的小水位条，标出「八分满」
       const bx = cx - 30, by = cy + 62, bw = 60;
@@ -546,7 +599,7 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
     ctx.save(); rr(ix, iy, iw, ih, 14); ctx.clip(); ctx.fillStyle = '#38200f'; ctx.fillRect(ix, iy, iw, ih);
     if (fill > .01) {
       const lv = iy + ih - clamp(fill, 0, 1) * ih, fg = ctx.createLinearGradient(0, iy + ih, 0, lv);
-      fg.addColorStop(0, dark > .55 ? '#6d2c08' : '#c07a24'); fg.addColorStop(1, dark > .55 ? '#a34d16' : '#e8b45c');
+      fg.addColorStop(0, KIND.color); fg.addColorStop(1, KIND.light);
       ctx.fillStyle = fg; ctx.fillRect(ix, lv, iw, iy + ih - lv);
       ctx.fillStyle = dark > .55 ? 'rgba(214,120,50,.92)' : 'rgba(255,208,126,.95)'; ell(cx, lv, iw * .47, 5.5); ctx.fill();
     }
@@ -569,6 +622,60 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
       }
     }
     if (S.step === 3) txt('八分满', CUPS[1].x, ART.cup_empty ? 449 : 432, 11, 'rgba(210,255,220,.75)');
+  }
+  // ---- 第三阶段：右侧坐着的熟人客人（opts.guest） ----
+  function drawGuest() {
+    if (!guest) return;
+    const x = guestPos.x, y = guestPos.y, r = 30 + guestBounce * 3;
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ell(x + 2, y + r + 14, r * .9, r * .22); ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fillStyle = 'rgba(255,244,224,.95)'; ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.arc(x, y, r * .96, 0, TAU); ctx.clip();
+    if (guestImg) ctx.drawImage(guestImg, x - r, y - r, r * 2, r * 2);
+    else {                                             // 没有头像图就画一个笑眯眯的熟人
+      ctx.fillStyle = '#f2cfae'; ctx.beginPath(); ctx.ellipse(x, y, r * .62, r * .66, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#3a2a20'; ctx.beginPath(); ctx.ellipse(x, y - r * .3, r * .62, r * .36, 0, Math.PI, TAU); ctx.fill();
+      ctx.fillStyle = '#3a2a20'; ctx.beginPath(); ctx.arc(x - r * .22, y - r * .04, r * .08, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.arc(x + r * .22, y - r * .04, r * .08, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#7a3a2a'; ctx.lineWidth = Math.max(1.4, r * .06); ctx.beginPath(); ctx.arc(x, y + r * .12, r * .2, .2, Math.PI - .2); ctx.stroke();
+    }
+    ctx.restore();
+    ctx.font = `700 11px ${FONT}`; const nw = ctx.measureText(guest.name).width + 14;   // 名字小牌
+    ctx.fillStyle = 'rgba(40,24,10,.72)'; rr(x - nw / 2, y + r + 6, nw, 18, 9); ctx.fill();
+    txt(guest.name, x, y + r + 15, 11, '#ffe9bd');
+    if (guestMsgT > 0 && guestMsg) {                   // 说话气泡（在头像左边，少挡茶盘）
+      const size = 12; ctx.font = `700 ${size}px ${FONT}`;
+      const bw = Math.min(196, ctx.measureText(guestMsg).width + 22), bh = 30, bx = x - r - bw - 10, by = y - bh / 2;
+      ctx.save(); ctx.globalAlpha = Math.min(1, guestMsgT / .4);
+      ctx.fillStyle = 'rgba(255,250,238,.95)'; rr(bx, by, bw, bh, 10); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(bx + bw - 1, by + bh / 2 - 6); ctx.lineTo(bx + bw + 9, by + bh / 2); ctx.lineTo(bx + bw - 1, by + bh / 2 + 6); ctx.fill();
+      ctx.restore();
+      txt(guestMsg, bx + bw / 2, by + bh / 2, size, '#6a4420');
+    }
+    ctx.restore();
+  }
+  // ---- 第三阶段：茶盘角落的茶宠（opts.pet 1~3） ----
+  function drawPet() {
+    if (!petN) return;
+    const x = petPos.x, y = petPos.y, glow = clamp(petFlash, 0, 1);
+    ctx.save();
+    if (glow > .02) {                                  // 淋茶时茶宠闪一下光
+      const g = ctx.createRadialGradient(x, y - 12, 2, x, y - 12, 54);
+      g.addColorStop(0, 'rgba(255,236,170,' + (.55 * glow) + ')'); g.addColorStop(1, 'rgba(255,200,90,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - 12, 54, 0, TAU); ctx.fill();
+    }
+    const im = ART['pet_' + petN];
+    if (im) img(ctx, im, x, y + 18, 62, .5, 1);
+    else {                                             // 替身：一只紫砂小白鹭，养得越久颜色越深
+      const body = ['#a86a4e', '#94502f', '#7a3418'][petN - 1];
+      ctx.fillStyle = 'rgba(0,0,0,.25)'; ell(x, y + 15, 24, 7); ctx.fill();
+      ctx.fillStyle = body; ctx.beginPath(); ctx.ellipse(x, y - 4, 19, 15, 0, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(x + 8, y - 20, 9, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#f2e2c8'; ctx.beginPath(); ctx.ellipse(x - 4, y - 2, 8, 5, -.3, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#f0c14a'; ctx.beginPath(); ctx.moveTo(x + 15, y - 21); ctx.lineTo(x + 26, y - 18); ctx.lineTo(x + 15, y - 15); ctx.fill();
+      ctx.fillStyle = '#2a1a10'; ctx.beginPath(); ctx.arc(x + 11, y - 22, 1.6, 0, TAU); ctx.fill();
+      if (glow > .02) { ctx.fillStyle = 'rgba(255,246,200,' + (.9 * glow) + ')'; for (let i = 0; i < 3; i++) { const a = tNow * 3 + i * 2.1; ctx.beginPath(); ctx.arc(x + Math.cos(a) * 26, y - 20 + Math.sin(a) * 14, 2.2, 0, TAU); ctx.fill(); } }
+    }
+    ctx.restore();
   }
   // ---- 水流、热气、粒子 ----
   function stream(x1, y1, x2, y2, w) {
@@ -641,10 +748,10 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
   }
   function draw() {
     ctx.setTransform(L.dpr * L.sc, 0, 0, L.dpr * L.sc, 0, 0);
-    drawBackdrop(); drawTray(); drawGrate(); drawCaddy(); drawKettle(); drawCups();
+    drawBackdrop(); drawTray(); drawGrate(); drawCaddy(); drawPet(); drawKettle(); drawCups(); drawGuest();
     const p = potPos();
     drawPot(p.x, p.y, potFill(), potRef(), S.step === 1 ? 'leaf' : 'tea');
-    drawStreams(); drawSteam(); drawFx(); drawGauges();
+    drawStreams(); drawSteam(); drawFx(); drawGauges(); kfx.draw(ctx);
   }
   // ---- 关闭：所有东西一次清干净 ----
   function close(mode) {                                          // 'quit' 中途退出 / 'leave' 结束离开 / 'silent' 外部关闭
@@ -653,6 +760,7 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
     try { if (ptr.id !== null) cv.releasePointerCapture(ptr.id); } catch (e) {}
     ac.abort();                                                   // 一次摘掉所有事件监听
+    kfx.destroy();
     if (root.parentNode) root.remove();
     if (styleEl.parentNode) styleEl.remove();
     fx.length = 0;

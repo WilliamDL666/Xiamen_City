@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>回家做饭 · 测试页</title>
+<style>
+  html,body{height:100%;margin:0;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:#fff8ea;user-select:none;background:#1a120c}
+  body{background:url(../assets/ui/img/bg_load.jpg) center/cover no-repeat fixed}
+  body::before{content:'';position:fixed;inset:0;background:linear-gradient(180deg,rgba(24,14,6,.28),rgba(24,14,6,.64));pointer-events:none}
+  .wrap{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;padding:20px;text-align:center}
+  .title{font-size:clamp(24px,4vw,38px);font-weight:900;letter-spacing:.24em;color:#fff6e2;text-shadow:0 3px 0 rgba(0,0,0,.35),0 0 40px rgba(255,150,60,.4)}
+  .sub{font-size:12px;letter-spacing:.22em;color:rgba(255,246,226,.65)}
+  .switch{display:inline-flex;align-items:center;gap:9px;padding:8px 16px;border-radius:999px;background:rgba(40,22,8,.62);border:1px solid rgba(255,220,170,.3);font-size:13px;letter-spacing:.1em;cursor:pointer}
+  .switch input{width:16px;height:16px;accent-color:#f5a623;cursor:pointer}
+  .btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;max-width:860px;margin-top:2px}
+  .dish{font:inherit;font-size:15px;font-weight:800;letter-spacing:.08em;border:0;border-radius:13px;padding:11px 20px;cursor:pointer;color:#5a3208;background:linear-gradient(180deg,#ffe28a,#f5b13c);box-shadow:0 5px 0 #c47c0d,0 10px 22px rgba(0,0,0,.3)}
+  .dish:nth-child(2n){background:linear-gradient(180deg,#ffd9a8,#f0a060);box-shadow:0 5px 0 #b96f2f,0 10px 22px rgba(0,0,0,.3)}
+  .dish:active{transform:translateY(4px);box-shadow:0 2px 0 #c47c0d}
+  .tip{font-size:11px;letter-spacing:.14em;color:rgba(255,246,226,.55);max-width:760px;line-height:1.7}
+  #out{margin-top:2px;min-height:20px;max-width:92vw;font-size:13px;line-height:1.6;color:#ffd98a;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="title">回 家 做 饭</div>
+  <div class="sub">厦门家常菜 · 八道菜 · 照菜谱一步一步做</div>
+  <label class="switch"><input type="checkbox" id="solo">独立模式（画一张厨房底图；不勾选是场景模式，背景透明）</label>
+  <div class="btns" id="btns"></div>
+  <div class="tip" id="tip">场景模式背景透明，能看到后面 3D 的家；独立模式自己画厨房墙砖和台面。按 Esc 中途放弃会回调 quit:true。</div>
+  <div id="out"></div>
+</div>
+<script type="module">
+  // 测试页：只负责调 openHomeCook，回调打到控制台和页面上；debug:true 给自动化验收留窗口对象（关闭时自己删掉）
+  import {openHomeCook} from './homecook.js';
+  const out = document.getElementById('out'), btns = document.getElementById('btns'), solo = document.getElementById('solo');
+  const DISHES = [['squid', '酱油水小管'], ['fish', '清蒸鱼'], ['shrimp', '白灼虾'], ['clam', '炒花蛤'], ['egg', '番茄炒蛋'], ['greens', '炒地瓜叶'], ['soup', '紫菜蛋花汤'], ['noodle', '自家沙茶面']];
+  window.__homeCookLog = [];
+  let game = null;
+  function open(dish, scene) {
+    if (game) { try { game.close(); } catch (e) {} game = null; }
+    console.log('[openHomeCook]', dish, scene ? '场景模式' : '独立模式');
+    game = window.__homeCookGame = openHomeCook({
+      dish: dish, scene: scene, debug: true,
+      toast: (title, sub) => { console.log('[toast]', title, sub); window.__homeCookLog.push({k: 'toast', title: title, sub: sub}); },
+      onEnd: r => {
+        console.log('[onEnd]', JSON.stringify(r));
+        window.__homeCookLog.push(Object.assign({k: 'end'}, r));
+        out.textContent = '上一道菜结算：' + JSON.stringify(r);
+      },
+    });
+  }
+  DISHES.forEach(([id, name]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'dish'; b.textContent = name;
+    b.addEventListener('click', () => open(id, !solo.checked));
+    btns.appendChild(b);
+  });
+  window.__homeCookOpen = open;
+  window.__homeCookClose = () => { if (game) { game.close(); game = null; } };
+</script>
+</body>
+</html>

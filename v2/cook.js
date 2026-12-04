@@ -6,6 +6,8 @@
 // 核心玩法：配料/面按「烫的时间」分三档，漏勺按里面最难熟的那样走进度——所以要先放久的、后放快的。
 // 一个班现实 150 秒；倒计时归零或按 Esc 都结算（Esc 提前下班 quit:true，不发满班底薪）。
 // 清理：root、<style>、AbortController 监听、requestAnimationFrame 关闭时一次清干净，不用任何定时器；界面文字全部简体中文。
+// 外包任务书 31：画面手感（音效、完美星光、飞金币、飘字、连击）走公用的 v2/kitchen_fx.js。
+import {makeKitchenFx} from './kitchen_fx.js';
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -40,7 +42,7 @@ const LEVELS = [
 ];
 // 熟度：<=生线算生，>=老线算老，中间刚好；漏勺里几样就取「最难熟」的那样的目标时间做环形进度
 const RAW = .78, OLD = 1.28;
-const bowlName = o => o.top.map(i => TOPPINGS[i].name).join('、') + ' + ' + NOODLES[o.nd].name;
+const bowlName = o => (o.dry ? '干拌 ' : o.family ? '全家福 ' : o.big2 ? '加大份 ' : '') + o.top.map(i => TOPPINGS[i].name).join('、') + ' + ' + NOODLES[o.nd].name;
 let SEQ = 0;
 // ===================== 界面 =====================
 export function openCook(opts = {}) {
@@ -51,6 +53,10 @@ export function openCook(opts = {}) {
   const onEnd = typeof opts.onEnd === 'function' ? opts.onEnd : null;
   // 玩法设计 12-03（总策划定数值）：游戏里接入时传 base（满班底薪，默认 BASE）、tipK（小费倍率，默认 1）；记分牌、结算卡、onEnd 都按它算
   const BASE_ = opts.base != null ? Math.max(0, +opts.base || 0) : BASE, TIPK = opts.tipK > 0 ? +opts.tipK : 1;
+  // 第三阶段：opts.upgrades = ['strainer4'] 第四把漏勺
+  const UPS = Array.isArray(opts.upgrades) ? opts.upgrades.map(String) : [];
+  const hasUp = n => UPS.indexOf(n) >= 0;
+  const SLOT_N = hasUp('strainer4') ? 4 : 3, SLOTMAX = SLOT_N;
   const uid = 'ck' + (++SEQ), ac = new AbortController();
   let closed = false, raf = 0, last = performance.now() / 1000;
   const S = {
@@ -58,9 +64,11 @@ export function openCook(opts = {}) {
     ended: false, quit: false, note: '', noteT: 0, noteBad: false, fx: [], drag: null, tutOn: false,
     potT: 0, bubbles: [], steam: [], shakePulse: 0, bellT: 0, done: false,
     pourT: 0, scT: 0, bowlK: 0,                           // 插画版动画：浇汤（汤勺飞到碗上倾倒）、撒葱花、碗从空到满渐显
+    soupLow: false, accidentAt: 0, accidentDone: false, favorite: 'student',   // 第二阶段：小意外（汤快干了）、老顾客
   };
   // 一个漏勺：{items:[{kind,idx,t0}], cooking:bool, t0, w, h, x, y, drag}
   const L = {}, LAY = {};
+  let mixDrag = null;                                          // 第三阶段：干拌面「拌」的拖动状态
   const call = (fn, ...a) => { if (fn) { try { fn(...a); } catch (e) { /* 调用方报错不能挡住游戏 */ } } };
   const fresh = o => o && !o.cooking && !o.done;
   const slat = id => S.slots.find(s => s.id === id);
@@ -86,6 +94,7 @@ export function openCook(opts = {}) {
   const endEl = document.createElement('div'); endEl.className = 'end'; endEl.hidden = true; root.appendChild(endEl);
   document.body.appendChild(root);
   const g = cv.getContext('2d');
+  const fx = makeKitchenFx(cv, {panel: 'cook'});            // 公用厨房手感包（音效 / 完美 / 飞金币 / 连击）
   // ---- 尺寸（跟随窗口 + DPR）----
   let W = 0, H = 0, DPR = 1, POT = {};
   const on = (t, f, o) => addEventListener(t, f, Object.assign({signal: ac.signal}, o || {}));
@@ -106,8 +115,13 @@ export function openCook(opts = {}) {
     L.pot = {cx: pcx, w: potW, h: potH, top: pBot - potH, bot: pBot, soupY: pBot - potH + potH * .27, soupRx: potW * .36, soupRy: potH * .14};
     POT = {x: pcx - potW / 2, y: pBot - potH * .6, w: potW, h: potH * .6};   // 旧画法兜底用
     L.sr = potW * .115;                                                         // 漏勺头半径（也是点击范围）
-    L.slotX = [-.3, 0, .3].map(f => pcx + potW * f);                           // 放料时提在锅沿上方
-    L.slotXc = [-.22, 0, .22].map(f => pcx + potW * f);                        // 挂锅时收进汤里
+    if (SLOT_N === 4) {                                                        // 第三阶段升级：第四把漏勺
+      L.slotX = [-.36, -.12, .12, .36].map(f => pcx + potW * f);
+      L.slotXc = [-.27, -.09, .09, .27].map(f => pcx + potW * f);
+    } else {
+      L.slotX = [-.3, 0, .3].map(f => pcx + potW * f);                           // 放料时提在锅沿上方
+      L.slotXc = [-.22, 0, .22].map(f => pcx + potW * f);                        // 挂锅时收进汤里
+    }
     const pw = cw * .066, ph = bh * .27;                                       // 配料碟
     L.tops = []; for (let k = 0; k < TOPPINGS.length; k++) {const cx = X(.565 + (k % 4) * .071), by = Y(k < 4 ? .47 : .87); L.tops.push({x: cx - pw / 2, y: by - ph, w: pw, h: ph, cx, by});}
     const nw = cw * .072, nh = bh * .3;                                        // 面筐
@@ -117,7 +131,7 @@ export function openCook(opts = {}) {
     L.spoon = {x: X(.845), y: ib - isz * .5, r: isz * .55, by: ib, s: isz};
     L.scallion = {x: X(.905), y: ib - isz * .45, r: isz * .55, by: ib, s: isz};
     L.bell = {x: X(.962), y: ib - isz * .45, r: isz * .5, by: ib, s: isz};
-    const bkW = 92, bkH = 120;
+    const bkW = 112, bkH = 120;
     L.baskets = []; for (let k = 0; k < 3; k++) L.baskets.push({x: 16 + k * (bkW + 12), y: 16, w: bkW, h: bkH});
     for (const s of S.slots) if (!s.drag) { s.x = 0; s.y = 0; }
     if (!artReady()) layOld();
@@ -142,18 +156,6 @@ export function openCook(opts = {}) {
   }
   resize(); on('resize', resize);
   on('gesturestart', e => e.preventDefault(), {signal: ac.signal});
-  // ---- 声音（WebAudio 合成，几处小提示）----
-  let ac2 = null;
-  const tone = (freq, dur, vol = .12, type = 'sine') => {
-    try {
-      ac2 = ac2 || new (window.AudioContext || window.webkitAudioContext)();
-      if (ac2.state === 'suspended') ac2.resume().catch(() => {});
-      const t = ac2.currentTime, o = ac2.createOscillator(), gn = ac2.createGain();
-      o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(Math.max(40, freq * .82), t + dur);
-      gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(.001, t + dur);
-      o.connect(gn); gn.connect(ac2.destination); o.start(t); o.stop(t + dur + .02);
-    } catch (e) {}
-  };
   // ---- 引导 ----
   const TUT_KEY = 'xm.job.cook.tut';
   let tutDone = false;
@@ -164,17 +166,33 @@ export function openCook(opts = {}) {
     const n = Math.round(rnd(cfg.nmin, cfg.nmax));
     const pool = TOPPINGS.map((_, i) => i).sort(() => Math.random() - .5);
     const top = pool.slice(0, n).sort((a, b) => a - b);
-    const o = {id: ++S.oid, top, nd: Math.floor(rnd(0, NOODLES.length)), t0: S.t, served: false, gone: false, seat: 0};
+    const o = {id: ++S.oid, top, nd: Math.floor(rnd(0, NOODLES.length)), t0: S.t, served: false, gone: false, seat: 0,
+      cid: fx.pickCustomer(), special: fx.specialFor(S.oid), limit: PATIENCE, bigLeft: 1};
+    if (o.special === 'regular') {                       // 老顾客：固定的最爱 = 大肠、虾、肉片、鱼丸 + 油面
+      o.cid = S.favorite; o.top = [0, 3, 6, 7].slice(0, Math.max(2, Math.min(4, n))).sort((a, b) => a - b); o.nd = 0;
+    }
+    // 第三阶段新品：加大份 Lv2 / 全家福 Lv3 / 干拌沙茶面 Lv4（做法各不相同）
+    const roll = Math.random();
+    if (o.special !== 'regular') {
+      if (level >= 4 && roll < .16) { o.dry = true; o.top = pool.slice(0, Math.max(3, n)).sort((a, b) => a - b); }
+      else if (level >= 3 && roll < .34) { o.family = true; o.top = TOPPINGS.map((_, i) => i); }
+      else if (level >= 2 && roll < .5) { o.big2 = true; o.top = TOPPINGS.map((_, i) => i).sort(() => Math.random() - .5).slice(0, Math.max(5, Math.min(6, n + 2))).sort((a, b) => a - b); }
+    }
+    o.need = (o.family || o.big2 || o.dry) ? o.top.length + 1 : 0;   // 新品要下齐：面 + 所有配料
+    if (o.special === 'delivery') o.limit = 60;          // 外卖单：45 秒内出餐 +¥5，超时小费减半
+    if (o.special === 'big') { o.bigLeft = 3; o.limit = 100; }   // 大单：一张单 3 碗，奖励 ×1.5
     S.orders.push(o); call(onCustomer, {type: 'come', order: bowlName(o), id: o.id});
+    call(toast, o.special ? '特殊订单' : '新客点单', '第 ' + o.id + ' 位：' + bowlName(o) +
+      (o.special === 'delivery' ? '（外卖，45 秒内要出）' : o.special === 'regular' ? '（老顾客又来了）' : o.special === 'big' ? '（大单 3 碗）' : ''));
     return o;
   }
   function slotNew() {
-    if (S.slots.length >= SLOTS) return null;
+    if (S.slots.length >= SLOTMAX) return null;
     const s = {id: ++SEQ * 100 + S.slots.length, items: [], cooking: false, t0: 0, done: false, hov: false};
     S.slots.push(s); return s;
   }
   // 点订单：选中
-  function pickOrder(o) { S.sel = S.sel === o.id ? null : o.id; if (S.sel) tone(760, .05, .05, 'square'); }
+  function pickOrder(o) { S.sel = S.sel === o.id ? null : o.id; if (S.sel) fx.sfx('tick', .5); }
   // 往漏勺里放一样（从订单里拿）：kind 'top' idx / 'noodle'
   function putItem(s, kind, idx) {
     if (!s || s.cooking || s.done) return false;
@@ -186,11 +204,11 @@ export function openCook(opts = {}) {
       if (s.items.length >= 6) return false;
       s.items.push({kind: 'top', idx, t0: S.t});
     }
-    tone(560, .05, .06, 'triangle'); return true;
+    fx.sfx('plop', .45); return true;
   }
   function hang(s) {
     if (!s || s.cooking || s.done || !s.items.length) return;
-    s.cooking = true; s.t0 = S.t; tone(420, .1, .1, 'sawtooth');
+    s.cooking = true; s.t0 = S.t; fx.sfx('plop', .9);
     S.shakePulse = 1;
   }
   // 熟度：返回每样的 ratio
@@ -215,12 +233,12 @@ export function openCook(opts = {}) {
       return {name: q.it.kind === 'noodle' ? NOODLES[q.it.idx].name : TOPPINGS[q.it.idx].name, c, ratio: q.ratio};
     });
     s.done = true; s.cooking = false;
-    S.bowl = S.bowl || {items: [], soup: false, scallion: false, good: true, order: null, res: []};
+    S.bowl = S.bowl || {items: [], soup: false, scallion: false, good: true, order: null, res: [], mix: 0};
     for (const it of s.items) S.bowl.items.push(it);
     S.bowl.res = S.bowl.res.concat(res);
     S.bowl.good = S.bowl.good && allGood;
     S.fx.push({kind: 'lift', t: 0, x: s.x, y: s.y, items: s.items.slice()});
-    tone(allGood ? 880 : 300, .12, .1, allGood ? 'sine' : 'sawtooth');
+    if (allGood) fx.perfect(s.x, s.y - 8 * (LAY.u || 1), '刚好！'); else fx.sfx('meh', .8);
     if (allGood) note('全部刚好！', false); else note(allOld ? '烫老了' : allRaw ? '还没熟' : '有生有老', true);
     if (S.tutOn) { S.tutOn = false; tutSeen(); }   // 第一次捞完就算学会，引导收起来
     // 漏勺用完丢弃
@@ -229,35 +247,76 @@ export function openCook(opts = {}) {
   // 出餐
   function serve() {
     if (!S.bowl || !S.bowl.items.length) { note('碗里还没有东西', true); return; }
-    if (!S.bowl.soup || !S.bowl.scallion) { note(!S.bowl.soup ? '还没浇沙茶汤' : '还没撒葱花', true); return; }
     const o = S.orders.find(x => !x.served && !x.gone);
+    if (o && o.dry) {                                    // 第三阶段新品：干拌面不浇汤，要拌开
+      if (S.bowl.soup) { note('干拌沙茶面不用浇汤', true); return; }
+      if (!S.bowl.scallion) { note('还没撒葱花', true); return; }
+      if (!(S.bowl.mix >= .95)) { note('干拌面要拌一拌：按住碗左右拖几下', true); return; }
+    } else if (!S.bowl.soup || !S.bowl.scallion) { note(!S.bowl.soup ? '还没浇沙茶汤' : '还没撒葱花', true); return; }
+    if (o && o.need && S.bowl.items.length < o.need) { note('这单要下齐 ' + o.need + ' 样（现在 ' + S.bowl.items.length + ' 样）', true); return; }
     const wait = o ? S.t - o.t0 : 0;
-    const ok = S.bowl.good && wait <= PATIENCE;
-    if (o) { o.served = true; o.servedAt = S.t; }
+    const ok = S.bowl.good && wait <= (o ? (o.limit || PATIENCE) : PATIENCE);
+    let mul = 1, bonus = 0, specNote = '';                       // 特殊订单：老顾客 ×2、大单 ×1.5、外卖准时 +¥5 / 超时减半
+    if (o) {
+      if (o.special === 'regular') { mul *= 2; specNote = '（老顾客 ×2）'; }
+      if (o.special === 'big') { mul *= 1.5; specNote = '（大单 ×1.5）'; }
+      if (o.special === 'delivery') { if (wait <= 45) { bonus = 5; specNote = '（外卖准时 +¥5）'; } else { mul *= .5; specNote = '（外卖超时，小费减半）'; } }
+    }
+    const lastServe = !o || !o.big || (o.bigLeft || 1) <= 1;
+    if (o) { if (o.big) o.bigLeft = Math.max(0, (o.bigLeft || 1) - 1); if (lastServe) { o.served = true; o.servedAt = S.t; } }
     S.served++; if (ok) S.satisfied++;
-    const tipRaw = ok ? (wait <= 20 ? 3 : wait <= 32 ? 2 : 1) : 0, tips0 = S.tips; S.tipR = (S.tipR || 0) + tipRaw; S.tips = Math.round(S.tipR * TIPK); const tip = S.tips - tips0;
+    const tipRaw = ok ? (wait <= 20 ? 3 : wait <= 32 ? 2 : 1) : 0, tipK0 = ok ? fx.tip(tipRaw * mul) + bonus : 0, tips0 = S.tips; S.tipR = (S.tipR || 0) + tipK0; S.tips = Math.round(S.tipR * TIPK); const tip = S.tips - tips0;
     call(onCustomer, {type: ok ? 'ok' : 'bad', order: o ? bowlName(o) : '出餐', tip, wait: +wait.toFixed(1)});
-    note(ok ? '客人满意！' + (tip ? ' 小费 ¥' + tip : '') : '客人不太满意', !ok);
-    tone(ok ? 1040 : 260, .16, .11, ok ? 'sine' : 'square');
+    note(ok ? '客人满意！' + (tip ? ' 小费 ¥' + tip : '') + specNote : '客人不太满意', !ok);
+    if (o && !lastServe) note('大单还差 ' + o.bigLeft + ' 碗，接着下');
+    fx.combo.hit(ok);
+    if (ok) { fx.sfx('bell', .85); fx.sfx('happy', 1); const hd = LAY.hud; if (hd) fx.coins(L.bowl.cx, L.bowl.by - 20, hd.x + hd.w * .5, hd.y + hd.h * .5, Math.max(1, Math.min(6, tip || 1))); if (tip) fx.float('+¥' + tip, L.bowl.cx, L.bowl.by - 40, '#ffd75e'); }
+    else fx.sfx('meh', 1);
+    // 成品展示：屏幕中间放大半秒（bowl_*.webp，没图就画一个碗）+ 星星 + 客人评语，再飞向出餐铃
+    const bowlArtName = o ? (o.dry ? 'bowl_dry' : (o.family || o.big2) ? 'bowl_big' : o.nd === 1 ? 'bowl_rice' : o.nd === 2 ? 'bowl_thin' : 'bowl_rice') : 'bowl_rice';
+    const bowlArt = fx.art('cook', bowlArtName);
+    const words = ok ? ['汤头真香', '就是这个味', '好 Q！'] : ['火候差了点', '味道不太对'];
+    fx.showcase({stars: ok ? (tipRaw >= 3 ? 3 : 2) : 1, comment: words[(Math.random() * words.length) | 0], toX: L.bell.x, toY: L.bell.y,
+      draw: (c2, x2, y2, s2) => { if (bowlArt) c2.drawImage(bowlArt, x2 - s2 / 2, y2 - s2 / 2, s2, s2); else doneBowl(c2, x2, y2, s2, o); }});
     S.bowl = null; S.bellT = .5;
-    // 出餐后客人走
-    setTimeout0(() => { const k = S.orders.findIndex(x => x.served && !x.gone); if (k >= 0) { S.orders[k].gone = true; } }, .8);
+    // 出餐后客人走（大单要上完最后一碗）
+    if (lastServe) setTimeout0(() => { const k = S.orders.findIndex(x => x.served && !x.gone); if (k >= 0) { S.orders[k].gone = true; } }, .8);
   }
   const timers = [];
   function setTimeout0(fn, ms) { const id = setTimeout(() => { const i = timers.indexOf(id); if (i >= 0) timers.splice(i, 1); try { fn(); } catch (e) {} }, ms * 1000); timers.push(id); return id; }
   function note(t, bad) { S.note = t; S.noteT = 1.6; S.noteBad = !!bad; }
-  function pourSoup() { if (!S.bowl || !S.bowl.items.length) { note('先捞面进碗', true); return; } S.bowl.soup = true; S.pourT = .9; tone(300, .12, .1, 'sine'); S.bubbles.push({x: L.spoon.x, y: L.spoon.y, t: 0, k: 8}); }
-  function scallion() { if (!S.bowl || !S.bowl.items.length) { note('先捞面进碗', true); return; } S.bowl.scallion = true; S.scT = .6; tone(700, .08, .08, 'triangle'); }
+  // 成品替身：没有 bowl_*.webp 时画一碗沙茶面（成品展示用）
+  function doneBowl(c2, x, y, s, o) {
+    const w = s * .82, h = s * .5;
+    c2.save(); c2.translate(x, y);
+    c2.fillStyle = '#fffaf0'; c2.beginPath(); c2.ellipse(0, h * .12, w * .5, h * .44, 0, 0, TAU); c2.fill();
+    c2.fillStyle = '#f2e6cf'; c2.beginPath(); c2.ellipse(0, h * .05, w * .44, h * .3, 0, 0, TAU); c2.fill();
+    c2.fillStyle = '#b8491f'; c2.beginPath(); c2.ellipse(0, h * .02, w * .38, h * .24, 0, 0, TAU); c2.fill();
+    if (o) for (let i = 0; i < Math.min(4, o.top.length); i++) { c2.fillStyle = TOPPINGS[o.top[i]].color; c2.beginPath(); c2.ellipse(-w * .2 + (i % 2) * w * .4, -h * .02 + Math.floor(i / 2) * h * .16, w * .1, h * .06, 0, 0, TAU); c2.fill(); }
+    c2.fillStyle = '#4fbf5a';
+    for (let i = 0; i < 8; i++) { c2.beginPath(); c2.arc(-w * .2 + (i * 37 % 100) / 100 * w * .4, -h * .12 + (i * 23 % 100) / 100 * h * .14, Math.max(1, s * .012), 0, TAU); c2.fill(); }
+    c2.restore();
+  }
+  function pourSoup() { if (!S.bowl || !S.bowl.items.length) { note('先捞面进碗', true); return; } const cur = orderOf(S.sel) || S.orders.find(x => !x.served && !x.gone); if (cur && cur.dry) { note('这单是干拌沙茶面，不用浇汤，最后要拌酱', true); return; } S.bowl.soup = true; S.pourT = .9; fx.sfx('pour', .55); S.pourSnd = true; S.bubbles.push({x: L.spoon.x, y: L.spoon.y, t: 0, k: 8}); }
+  function addSoup() { S.soupLow = false; S.pourT = .7; S.pourSnd = true; fx.sfx('pour', .7); fx.float('加了一勺高汤', L.pot.cx, L.pot.top + 10, '#ffe9a8'); note('加了一勺高汤，汤回来了'); }
+  function scallion() { if (!S.bowl || !S.bowl.items.length) { note('先捞面进碗', true); return; } S.bowl.scallion = true; S.scT = .6; fx.sfx('chop', .45); }
   // ===================== 主循环 =====================
   function tick(dt) {
     S.t += dt; S.potT += dt;
-    // 来客
-    if (S.t >= S.nextAt && S.orders.filter(o => !o.gone).length < cfg.max) { newOrder(); S.nextAt = S.t + cfg.gap * rnd(.85, 1.15); }
+    fx.update(dt); fx.countdown(SHIFT - S.t);
+    fx.sfx('sizzle', S.slots.some(s => s.cooking) ? .38 : 0);   // 锅里一直咕嘟：有漏勺在锅里就「滋——」
+    fx.clock(S.t);                                               // 高峰期（第 60~90 秒）：横幅、节拍、小费翻倍
+    if (!S.accidentDone && S.t >= S.accidentAt) {                // 小意外：汤快干了
+      S.accidentDone = true; S.soupLow = true; fx.sfx('meh', .8);
+      note('汤快干了！点一下汤勺加一勺高汤', true); call(toast, '小意外', '锅里的汤快干了，点汤勺加高汤');
+    }
+    // 来客（高峰期来客间隔减半）
+    if (S.t >= S.nextAt && S.orders.filter(o => !o.gone).length < cfg.max) { newOrder(); S.nextAt = S.t + cfg.gap * (fx.rush ? .5 : 1) * rnd(.85, 1.15); }
     // 客人等太久走掉
     for (const o of S.orders) {
-      if (!o.served && !o.gone && S.t - o.t0 > PATIENCE) {
+      if (!o.served && !o.gone && S.t - o.t0 > (o.limit || PATIENCE)) {
         o.gone = true; call(onCustomer, {type: 'leave', order: bowlName(o), id: o.id});
-        note('客人等不及走了', true); tone(200, .25, .09, 'sawtooth');
+        note('客人等不及走了', true); fx.sfx('meh', .9); fx.combo.miss();
       }
     }
     S.orders = S.orders.filter(o => !o.gone);
@@ -269,6 +328,7 @@ export function openCook(opts = {}) {
     for (const b of S.bubbles) b.t += dt; S.bubbles = S.bubbles.filter(b => b.t < 1.2);
     S.shakePulse = Math.max(0, S.shakePulse - dt * 2);
     S.pourT = Math.max(0, S.pourT - dt); S.scT = Math.max(0, S.scT - dt);
+    if (S.pourSnd && S.pourT <= 0) { fx.sfx('pour', 0); S.pourSnd = false; }
     {const b = S.bowl, tgt = !b ? 0 : (b.items.length ? .4 : 0) + (b.soup ? .4 : 0) + (b.scallion ? .2 : 0); S.bowlK += (tgt - S.bowlK) * Math.min(1, dt * 3);}
     S.bellT = Math.max(0, S.bellT - dt);
     if (S.noteT > 0) S.noteT -= dt;
@@ -283,6 +343,7 @@ export function openCook(opts = {}) {
   function finish(quit) {
     if (S.ended) return false;
     S.ended = true; S.quit = !!quit; S.done = true;
+    fx.sfx('sizzle', 0); fx.sfx('pour', 0);
     const base = quit ? 0 : BASE_, pay = base + S.served * PER_BOWL;
     const st = stars();
     const res = {pay, tips: S.tips, stars: st, served: S.served, satisfied: S.satisfied, quit: !!quit};
@@ -303,6 +364,8 @@ export function openCook(opts = {}) {
   }
   function restart() {
     endEl.hidden = true;
+    fx.reset(); fx.sfx('sizzle', 0); fx.sfx('pour', 0); fx.planSpecials();
+    S.accidentAt = rnd(52, 90); S.accidentDone = false; S.soupLow = false;
     S.t = 0; S.orders = []; S.slots = []; S.bowl = null; S.sel = null; S.oid = 0; S.nextAt = 1.0;
     S.served = S.satisfied = S.tips = S.tipR = 0; S.ended = false; S.quit = false; S.note = ''; S.noteT = 0; S.fx = []; S.done = false;
     for (const id of timers) clearTimeout(id); timers.length = 0;
@@ -462,6 +525,7 @@ export function openCook(opts = {}) {
   function drawHud(ctx) {
     // 右上：已出 / 收入 / 剩余
     const x = W - 214, y = 16, w = 198, h = 74;
+    LAY.hud = {x: x, y: y, w: w, h: h}; fx.setHud(LAY.hud);
     roundRect(ctx, x, y, w, h, 14); ctx.fillStyle = 'rgba(38,25,14,.62)'; ctx.fill();
     ctx.fillStyle = '#ffe7b8'; ctx.font = `900 13px ${FONT}`; ctx.textAlign = 'left';
     ctx.fillText('沙茶面 · 后厨', x + 14, y + 22);
@@ -496,7 +560,7 @@ export function openCook(opts = {}) {
   function draw() {
     g.clearRect(0, 0, W, H);
     if (artReady()) { if (L.old) lay(); drawDeskArt(g); } else drawDesk(g);
-    drawHud(g);
+    drawHud(g); fx.draw(g);
   }
   // ---------- 插画版 ----------
   function pic(ctx, im, cx, by, mw, mh, alpha = 1, rot = 0, ay = 1) {   // 等比画进 mw×mh，(cx, by) 对准图的底边中点（ay=1）或中心（ay=.5）
@@ -523,24 +587,31 @@ export function openCook(opts = {}) {
     const fl = .75 + Math.sin(S.potT * 23) * .12 + Math.sin(S.potT * 37) * .08;   // 锅底火苗一闪一闪
     ctx.save(); ctx.globalAlpha = .35 * fl; ctx.fillStyle = '#6fb6ff'; ctx.beginPath(); ctx.ellipse(P.cx, P.bot - P.h * .02, P.w * .38, P.h * .07, 0, 0, TAU); ctx.fill(); ctx.restore();
     ctx.drawImage(ART.pot, P.cx - P.w / 2, P.top, P.w, P.h);
-    ctx.save(); ctx.beginPath(); ctx.ellipse(P.cx, P.soupY, P.soupRx, P.soupRy, 0, 0, TAU); ctx.clip();
+    const sk = S.soupLow ? .42 : 1, sy = P.soupY + P.soupRy * (1 - sk);   // 小意外：汤快干了 → 汤面下降、变小
+    ctx.save(); ctx.beginPath(); ctx.ellipse(P.cx, sy, P.soupRx * (.55 + .45 * sk), P.soupRy * sk, 0, 0, TAU); ctx.clip();
     for (let k = 0; k < 12; k++) {                         // 汤面翻滚的泡
       const tt = (S.potT * .9 + k / 12) % 1, a = k * 2.39;
-      const xx = P.cx + Math.cos(a) * P.soupRx * (.15 + .75 * ((k * .37) % 1)), yy = P.soupY + Math.sin(a) * P.soupRy * (.2 + .7 * ((k * .53) % 1));
+      const xx = P.cx + Math.cos(a) * P.soupRx * (.15 + .75 * ((k * .37) % 1)) * (.55 + .45 * sk), yy = sy + Math.sin(a) * P.soupRy * sk * (.2 + .7 * ((k * .53) % 1));
       const r = (1.5 + tt * 4.5) * P.w / 300;
       ctx.beginPath(); ctx.arc(xx, yy, r, 0, TAU); ctx.fillStyle = `rgba(255,190,130,${.55 * (1 - tt)})`; ctx.fill();
       ctx.strokeStyle = `rgba(255,236,200,${.6 * (1 - tt)})`; ctx.lineWidth = 1; ctx.stroke();
     }
     ctx.strokeStyle = 'rgba(255,200,140,.28)'; ctx.lineWidth = 2;   // 油花波纹
     for (let k = 0; k < 2; k++) {ctx.beginPath(); for (let i = 0; i <= 36; i++) {const a = i / 36 * TAU, rr = .55 - k * .22;
-      const xx = P.cx + Math.cos(a) * P.soupRx * rr, yy = P.soupY + Math.sin(a) * P.soupRy * rr + Math.sin(a * 3 + S.potT * (2 + k)) * 1.6; i ? ctx.lineTo(xx, yy) : ctx.moveTo(xx, yy);} ctx.stroke();}
+      const xx = P.cx + Math.cos(a) * P.soupRx * rr * (.55 + .45 * sk), yy = sy + Math.sin(a) * P.soupRy * sk * rr + Math.sin(a * 3 + S.potT * (2 + k)) * 1.6; i ? ctx.lineTo(xx, yy) : ctx.moveTo(xx, yy);} ctx.stroke();}
     ctx.restore();
-    for (let k = 0; k < 6; k++) {                          // 热气
-      const ph = (S.potT * .28 + k / 6) % 1, yy = P.soupY - ph * P.h * .9, xx = P.cx + (k - 2.5) * P.soupRx * .28 + Math.sin(ph * 5 + k) * P.w * .05;
-      ctx.beginPath(); ctx.arc(xx, yy, (8 + ph * 20) * P.w / 300, 0, TAU); ctx.fillStyle = `rgba(255,250,240,${.2 * Math.sin(ph * Math.PI)})`; ctx.fill();
+    for (let k = 0; k < 6; k++) {                          // 热气（汤少了热气也少）
+      const ph = (S.potT * .28 + k / 6) % 1, yy = sy - ph * P.h * .9 * sk, xx = P.cx + (k - 2.5) * P.soupRx * .28 + Math.sin(ph * 5 + k) * P.w * .05;
+      ctx.beginPath(); ctx.arc(xx, yy, (8 + ph * 20) * P.w / 300, 0, TAU); ctx.fillStyle = `rgba(255,250,240,${.2 * Math.sin(ph * Math.PI) * sk})`; ctx.fill();
+    }
+    if (S.soupLow) {                                       // 汤快干了的黄字提示（点汤勺加高汤）
+      const pulse = .55 + .45 * Math.sin(S.potT * 5);
+      ctx.save(); ctx.strokeStyle = 'rgba(255,170,60,' + pulse + ')'; ctx.lineWidth = 3 * (LAY.u || 1);
+      ctx.beginPath(); ctx.ellipse(P.cx, P.top + 6, P.w * .55, P.h * .08, 0, 0, TAU); ctx.stroke(); ctx.restore();
+      label(ctx, '汤快干了！点汤勺加高汤', P.cx, P.top - 12, 12);
     }
     // 漏勺：S.slots 按顺序挂在锅沿三处；没用上的位置挂着空漏勺（装饰）
-    for (let k = 0; k < 3; k++) {const s = S.slots[k]; if (s && !s.drag) drawSlotArt(ctx, s, k); else if (!s) drawStrainer(ctx, L.slotX[k], P.top - L.sr * .15, k, [], false, .55);}
+    for (let k = 0; k < L.slotX.length; k++) {const s = S.slots[k]; if (s && !s.drag) drawSlotArt(ctx, s, k); else if (!s) drawStrainer(ctx, L.slotX[k], P.top - L.sr * .15, k, [], false, .55);}
     // 面筐（左）、配料碟（右两行）
     for (let k = 0; k < 3; k++) {const b = L.nood[k]; pic(ctx, ART[NDK[k]], b.cx, b.by, b.w, b.h); label(ctx, NOODLES[k].name, b.cx, b.by + 14);}
     for (let k = 0; k < TOPPINGS.length; k++) {const b = L.tops[k]; pic(ctx, ART[INGK[k]], b.cx, b.by, b.w, b.h); label(ctx, TOPPINGS[k].name, b.cx, b.by + 13);}
@@ -552,6 +623,15 @@ export function openCook(opts = {}) {
     if (S.bowl && S.bowl.soup) for (let k = 0; k < 3; k++) {const ph = (S.potT * .35 + k / 3) % 1;   // 碗里冒热气
       ctx.beginPath(); ctx.arc(B.cx + (k - 1) * B.w * .18 + Math.sin(ph * 6 + k) * 4, B.by - bh * .75 - ph * B.w * .5, 6 + ph * 12, 0, TAU); ctx.fillStyle = `rgba(255,250,240,${.22 * Math.sin(ph * Math.PI)})`; ctx.fill();}
     label(ctx, S.bowl ? '碗' : '空碗（等着装）', B.cx, B.by + 14);
+    const dryOrd = S.bowl ? (orderOf(S.sel) || S.orders.find(x => !x.served && !x.gone)) : null;
+    if (S.bowl && dryOrd && dryOrd.dry) {                  // 第三阶段：干拌面——碗里是酱色，显示「拌」的进度
+      ctx.save(); ctx.globalAlpha = .8; ctx.fillStyle = '#8a3a12';
+      ctx.beginPath(); ctx.ellipse(B.cx, B.by - bh * .55, B.w * .26, B.w * .08, 0, 0, TAU); ctx.fill(); ctx.restore();
+      const k2 = clamp(S.bowl.mix || 0, 0, 1), bw2 = B.w * .7;
+      ctx.fillStyle = 'rgba(0,0,0,.3)'; roundRect(ctx, B.cx - bw2 / 2, B.by + 22, bw2, 6, 3); ctx.fill();
+      ctx.fillStyle = k2 >= .95 ? '#8ef0a8' : '#ffd166'; roundRect(ctx, B.cx - bw2 / 2 + 1, B.by + 23, Math.max(2, (bw2 - 2) * k2), 4, 2); ctx.fill();
+      label(ctx, '拌 ' + Math.round(k2 * 100) + '%', B.cx, B.by + 40, 11);
+    }
     // 汤勺（浇汤时飞到碗上方倾倒，一道红褐色液柱）、葱花碟、出餐铃
     const sp = L.spoon, sc = L.scallion, be = L.bell;
     if (S.pourT > 0) {
@@ -574,24 +654,29 @@ export function openCook(opts = {}) {
       ctx.fillStyle = 'rgba(176,70,30,.85)';
       for (let i = 0; i < 4; i++) {const dk = ((f.t * 3 + i / 4) % 1); ctx.beginPath(); ctx.ellipse(x - L.sr * .3 + i * L.sr * .2, y + L.sr * .9 + dk * 40, 2.2, 3.4, 0, 0, TAU); ctx.globalAlpha = 1 - dk; ctx.fill(); ctx.globalAlpha = 1;}
     }
-    // 订单篮（屏幕左上）：红篮子 + 配料小图 + 面 + 耐心条
+    // 订单篮（屏幕左上）：第二阶段变成「客人卡」——小票纸 + 客人头像 + 耐心环 + 特殊订单图标
     S.orders.forEach((o, k) => {
       const b = L.baskets[k]; if (!b) return; const on_ = S.sel === o.id;
-      roundRect(ctx, b.x, b.y, b.w, b.h, 12); ctx.fillStyle = on_ ? 'rgba(255,240,196,.97)' : 'rgba(255,251,242,.93)'; ctx.fill();
-      ctx.strokeStyle = on_ ? '#f0a52a' : 'rgba(120,84,52,.35)'; ctx.lineWidth = on_ ? 3 : 1.5; ctx.stroke();
-      ctx.fillStyle = INK; ctx.font = `800 11px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('第 ' + (k + 1) + ' 篮', b.x + b.w / 2, b.y + 15);
-      pic(ctx, ART.basket, b.x + b.w / 2, b.y + 66, b.w - 10, 50, .9);
-      o.top.forEach((ti, i) => pic(ctx, ART[INGK[ti]], b.x + 18 + (i % 3) * 28, b.y + 46 + Math.floor(i / 3) * 22, 26, 22));
-      pic(ctx, ART[NDK[o.nd]], b.x + 22, b.y + b.h - 12, 26, 22);
-      ctx.fillStyle = INK; ctx.font = `700 10px ${FONT}`; ctx.textAlign = 'left'; ctx.fillText(NOODLES[o.nd].name, b.x + 38, b.y + b.h - 17); ctx.textAlign = 'center';
-      const left = Math.max(0, 1 - (S.t - o.t0) / PATIENCE);
-      ctx.fillStyle = 'rgba(0,0,0,.16)'; ctx.fillRect(b.x + 8, b.y + b.h - 6, b.w - 16, 3);
-      ctx.fillStyle = left > .5 ? '#5fc46a' : left > .22 ? '#f0b02a' : '#e2533f'; ctx.fillRect(b.x + 8, b.y + b.h - 6, (b.w - 16) * left, 3);
+      fx.drawTicket(ctx, b.x, b.y, b.w, b.h, on_);
+      const lim = o.limit || PATIENCE, left = Math.max(0, 1 - (S.t - o.t0) / lim);
+      ctx.fillStyle = INK; ctx.font = `800 11px ${FONT}`; ctx.textAlign = 'left';
+      ctx.fillText('第 ' + (k + 1) + ' 篮', b.x + 46, b.y + 16);
+      if (o.special === 'big') ctx.fillText('大单 ×' + (o.bigLeft || 1), b.x + 46, b.y + 30);
+      fx.drawFace(ctx, b.x + 26, b.y + 40, 17, {id: o.cid, patience: left});
+      if (o.special) fx.drawSpecIcon(ctx, b.x + b.w - 15, b.y + 16, 20, o.special);
+      pic(ctx, ART.basket, b.x + b.w / 2 + 12, b.y + 74, b.w - 56, 34, .8);
+      o.top.forEach((ti, i) => pic(ctx, ART[INGK[ti]], b.x + 46 + (i % 3) * 22, b.y + 50 + Math.floor(i / 3) * 20, 21, 18));
+      pic(ctx, ART[NDK[o.nd]], b.x + 48, b.y + b.h - 12, 24, 20);
+      ctx.fillStyle = INK; ctx.font = `700 10px ${FONT}`; ctx.textAlign = 'left'; ctx.fillText(NOODLES[o.nd].name, b.x + 63, b.y + b.h - 17);
+      if (o.special === 'delivery') fx.drawDeliveryClock(ctx, b.x + b.w - 14, b.y + b.h - 16, 18, 45 - (S.t - o.t0), true);
+      else { ctx.fillStyle = 'rgba(0,0,0,.16)'; ctx.fillRect(b.x + 8, b.y + b.h - 6, b.w - 16, 3);
+        ctx.fillStyle = left > .5 ? '#5fc46a' : left > .22 ? '#f0b02a' : '#e2533f'; ctx.fillRect(b.x + 8, b.y + b.h - 6, (b.w - 16) * left, 3); }
     });
   }
   // 一把漏勺：长柄朝外斜插出去，勺头在 (x, y)；items 是勺里的东西；dip=挂在汤里（料在汤里翻，下半截没在汤下）
   function drawStrainer(ctx, x, y, k, items, dip, alpha = 1, rot0 = 0) {
-    const r = L.sr, im = ART.strainer, w = r * 2.5, h = w * im.height / im.width, rot = rot0 + [-.55, 0, .55][k] * (rot0 ? 0 : 1);
+    const r = L.sr, im = ART.strainer, w = r * 2.5, h = w * im.height / im.width;
+    const rots = SLOT_N === 4 ? [-.62, -.2, .2, .62] : [-.55, 0, .55], rot = rot0 + (rots[k] || 0) * (rot0 ? 0 : 1);
     ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y); ctx.rotate(rot);
     ctx.drawImage(im, -w / 2, -h * .78, w, h);             // 勺头中心约在图下方 22% 处
     ctx.restore();
@@ -626,6 +711,9 @@ export function openCook(opts = {}) {
   on('pointerdown', e => {
     if (S.ended) return;
     const p = pos(e);
+    // 第三阶段：干拌面——按住碗左右拖动来拌酱
+    const curDry = orderOf(S.sel) || S.orders.find(x => !x.served && !x.gone);
+    if (curDry && curDry.dry && S.bowl && S.bowl.items.length && Math.hypot(p.x - L.bowl.cx, p.y - (L.bowl.by - L.bowl.w * .2)) < L.bowl.w * .8) { mixDrag = {last: p.x, dir: 0, rev: 0}; return; }
     // 漏勺
     for (const s of S.slots) {
       if (Math.hypot(p.x - s.x, p.y - s.y) <= (L.sr || 46) + 6) {
@@ -636,7 +724,7 @@ export function openCook(opts = {}) {
       }
     }
     // 汤勺 / 葱花 / 出餐铃
-    if (Math.hypot(p.x - L.spoon.x, p.y - L.spoon.y) <= L.spoon.r + 6) { pourSoup(); return; }
+    if (Math.hypot(p.x - L.spoon.x, p.y - L.spoon.y) <= L.spoon.r + 6) { if (S.soupLow) addSoup(); else pourSoup(); return; }
     if (Math.hypot(p.x - L.scallion.x, p.y - L.scallion.y) <= L.scallion.r + 6) { scallion(); return; }
     if (Math.hypot(p.x - L.bell.x, p.y - L.bell.y) <= L.bell.r + 6) { serve(); return; }
     // 订单篮：选中
@@ -668,6 +756,19 @@ export function openCook(opts = {}) {
       }
     }
   }, {passive: true});
+  // 第三阶段：干拌面的「拌」——按住碗左右来回拖，方向换 4 次就拌开了
+  on('pointermove', e => {
+    if (!mixDrag || !S.bowl || S.ended) return;
+    const p = pos(e), dx = p.x - mixDrag.last;
+    if (Math.abs(dx) < 4) return;
+    const d = dx > 0 ? 1 : -1;
+    if (mixDrag.dir && d !== mixDrag.dir) mixDrag.rev++;
+    mixDrag.dir = d; mixDrag.last = p.x;
+    S.bowl.mix = clamp((S.bowl.mix || 0) + Math.abs(dx) / 300, 0, 1);
+    if (mixDrag.rev >= 4 && S.bowl.mix >= .95 && !S.bowl.mixed) { S.bowl.mixed = true; fx.perfect(L.bowl.cx, L.bowl.by - L.bowl.w * .4, '拌好了'); note('拌开了，酱香出来了'); }
+  }, {passive: true});
+  on('pointerup', () => { mixDrag = null; });
+  on('pointercancel', () => { mixDrag = null; });
   // 引导：第一碗捞起后算看过（写 localStorage，以后不再出）
   const tutCheck = () => {};
   // Esc
@@ -686,6 +787,7 @@ export function openCook(opts = {}) {
   // 开场：给第一个订单 + 引导
   S.nextAt = .8;
   if (!tutDone) S.tutOn = true;
+  S.favorite = fx.regular(); S.accidentAt = rnd(52, 90); fx.planSpecials();   // 老顾客 / 小意外 / 特殊订单
   raf = requestAnimationFrame(loop);
   // ===================== 关闭 =====================
   function close() {
@@ -695,7 +797,7 @@ export function openCook(opts = {}) {
     for (const id of timers) clearTimeout(id); timers.length = 0;
     ac.abort();
     try { root.remove(); styleEl.remove(); } catch (e) {}
-    try { if (ac2 && ac2.state !== 'closed') ac2.close(); } catch (e) {}
+    fx.destroy();
   }
   window.xmCook = window.xmCook || {};
   window.xmCook[uid] = {close, S};

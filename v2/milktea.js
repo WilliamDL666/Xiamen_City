@@ -4,6 +4,8 @@
 // scene:true → 画布全屏透明，只在屏幕下方约 45% 画操作台，左上角订单条、右上角记分牌，中间留给 3D 店面；scene:false → 画深色底方便单独测试。
 // 一个班现实 150 秒；倒计时归零或按 Esc 都结算（Esc 提前下班 quit:true，没有满班底薪 ¥15）。
 // 清理：root、<style>、AbortController 监听、requestAnimationFrame 关闭时一次清干净，不用任何定时器；界面文字全部简体中文，颜色照真实奶茶（奶茶奶白、乌龙茶褐、珍珠黑、芋圆紫）。
+// 外包任务书 31：画面手感（音效、完美星光、飞金币、飘字、连击）走公用的 v2/kitchen_fx.js。
+import {makeKitchenFx} from './kitchen_fx.js';
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -22,6 +24,11 @@ const artReady = () => ART_KEYS.every(k => ART[k]);
 const TEA = [
   {name: '奶茶', light: '#f0dcbb', deep: '#dfc69a'}, {name: '果茶', light: '#f6b246', deep: '#e2932a'},
   {name: '杨枝甘露', light: '#f7d45e', deep: '#e7b936'}, {name: '乌龙奶茶', light: '#bd8a5c', deep: '#95643c'},
+  // 第三阶段新品：smear = 要先在杯壁上抹开的料；line = 这杯茶要倒到哪条线（西瓜冰茶少冰多）
+  {name: '芋泥波波', light: '#e6d4f0', deep: '#b98fd4', smear: '芋泥', smearColor: '#b98fd4'},
+  {name: '西瓜冰', light: '#ff9c9c', deep: '#e05a5a', line: .52},
+  {name: '热红豆奶茶', light: '#e8b9a0', deep: '#c98868', line: .62, hot: true},
+  {name: '黑糖珍珠鲜奶', light: '#fdf0dc', deep: '#e8d0b0', smear: '黑糖', smearColor: '#7a3a12'},
 ];
 const CUPS = [{name: '中杯', w: 68, h: 132}, {name: '大杯', w: 78, h: 146}];
 const SUGAR = ['无糖', '半糖', '全糖'];
@@ -45,12 +52,26 @@ export function openMilkTea(opts = {}) {
   const toast = typeof opts.toast === 'function' ? opts.toast : null, onCustomer = typeof opts.onCustomer === 'function' ? opts.onCustomer : null, onEnd = typeof opts.onEnd === 'function' ? opts.onEnd : null;
   // 玩法设计 12-03（总策划定数值）：游戏里接入时传 base（满班底薪，默认 15）、tipK（小费倍率，默认 1）；记分牌、结算卡、onEnd 都按它算，和游戏结算对得上
   const BASE_ = opts.base != null ? Math.max(0, +opts.base || 0) : 15, TIPK = opts.tipK > 0 ? +opts.tipK : 1;
+  // 第三阶段：新品按等级解锁（芋泥波波 Lv2 / 季节限定 Lv3 / 黑糖珍珠鲜奶 Lv4）；opts.upgrades = ['sealer2', 'shaker']
+  const SEASON = opts.season === 'summer' || opts.season === 'winter' ? opts.season : '';
+  const UPS = Array.isArray(opts.upgrades) ? opts.upgrades.map(String) : [];
+  const hasUp = n => UPS.indexOf(n) >= 0;
+  const TEA_POOL = (() => {
+    const a = [0, 1, 2, 3];
+    if (level >= 2) a.push(4);
+    if (level >= 3 && SEASON === 'summer') a.push(5);
+    if (level >= 3 && SEASON === 'winter') a.push(6);
+    if (level >= 4) a.push(7);
+    return a;
+  })();
   const uid = 'mt' + (++SEQ), ac = new AbortController(), signal = ac.signal;
   let closed = false, raf = 0, last = performance.now() / 1000;
   const S = {t: 0, orders: [], tr: [], cup: null, sel: null, oid: 0, nextAt: 1.2, served: 0, satisfied: 0,
     tips: 0, ended: false, quit: false, note: '', noteT: 0, noteBad: false, fx: [], pumpT: 0, sealT: 0,
     pourJar: -1, drag: null, shakeHold: false, shakeX: 0, shakeOrigin: 0, spillCD: 0,
-    sh: {pos: 0, vel: 0, good: 0, target: 0}, tutOn: false};
+    sh: {pos: 0, vel: 0, good: 0, target: 0}, tutOn: false,
+    iceOut: false, iceRestock: 0, accidentAt: 0, accidentDone: false, favorite: 'student',   // 第二阶段：小意外（冰块用完了）、老顾客
+    autoShake: false, smearAng: null, sealDur: .5};          // 第三阶段：电动摇杯机、抹芋泥/黑糖时的绕圈角度
   const L = {}, LAY = {};
   const call = (fn, ...args) => { if (fn) { try { fn(...args); } catch (e) { /* 调用方的报错不能挡住游戏 */ } } };
   const orderOf = id => S.orders.find(o => o.id === id);
@@ -74,6 +95,7 @@ export function openMilkTea(opts = {}) {
   root.innerHTML = `<canvas></canvas><div class="end" hidden><div class="card"><div class="cap">厦门 · 奶茶店</div><div class="stars"></div><div class="title">下班了</div><div class="sub"></div><div class="rows"><div><span>底薪</span><b class="r1"></b></div><div><span>提成</span><b class="r2"></b></div><div><span>小费</span><b class="r3"></b></div></div><div class="total"><span>总计</span><b class="rt"></b></div><div class="btns"><button class="again" type="button">再上一个班</button><button class="leave" type="button">下班</button></div></div></div>`;
   document.body.appendChild(root);
   const q = sel => root.querySelector(sel), cv = q('canvas'), ctx = cv.getContext('2d');
+  const fx = makeKitchenFx(cv, {panel: 'milktea'});         // 公用厨房手感包（音效 / 完美 / 飞金币 / 连击）
   // ---- 布局：画布按窗口缩放；操作台在下方约 45% ----
   function fit() {
     const vw = Math.max(360, window.innerWidth || 1280), vh = Math.max(300, window.innerHeight || 720);
@@ -111,6 +133,10 @@ export function openMilkTea(opts = {}) {
     S.orders = []; S.cup = null; S.sel = null; S.oid = 0; S.nextAt = 1.2; S.tr = []; S.fx = []; S.sh = {pos: 0, vel: 0, good: 0, target: 0};
     S.pourJar = -1; S.drag = null; S.shakeHold = false; S.spillCD = 0; S.noteT = 0; S.pumpT = 0; S.sealT = 0;
     S.sh = {pos: 0, vel: 0, good: 0, target: 0}; S.tutOn = !tutSeen();
+    S.iceOut = false; S.iceRestock = 0; S.accidentAt = rnd(42, 78); S.accidentDone = false;   // 每班最多一次小意外
+    S.autoShake = false; S.smearAng = null; S.sealDur = .5;
+    S.favorite = fx.regular();                                     // 老顾客：每班都可能来的同一位
+    fx.reset(); fx.planSpecials();                                 // 高峰期 / 特殊订单按这一班重新排
     q('.end').hidden = true; last = performance.now() / 1000;
     call(toast, '上班打卡', '一个班 ' + SHIFT + ' 秒，做好一杯拖到「出杯口」');
   }
@@ -119,15 +145,32 @@ export function openMilkTea(opts = {}) {
     let n = clamp(cfg.tmin + (Math.random() < (level >= 3 ? .6 : .45) ? 1 : 0), cfg.tmin, cfg.tmax);
     const pool = [0, 1, 2, 3].sort(() => Math.random() - .5).slice(0, n).sort((a, b) => a - b);
     const o = {id: ++S.oid, tea: (Math.random() * 4) | 0, cup: Math.random() < .5 ? 0 : 1,
-      sugar: (Math.random() * 3) | 0, ice: (Math.random() * 3) | 0, top: pool, born: S.t, appear: 0};
-    S.orders.push(o); S.nextAt = S.t + cfg.gap * rnd(.88, 1.12);
+      sugar: (Math.random() * 3) | 0, ice: (Math.random() * 3) | 0, top: pool, born: S.t, appear: 0,
+      cid: fx.pickCustomer(), special: fx.specialFor(S.oid), limit: PATIENCE};
+    if (o.special === 'regular') {                                 // 老顾客：固定的最爱 = 珍珠奶茶 · 大杯 · 半糖 · 少冰 · 加珍珠
+      o.cid = S.favorite; o.tea = 0; o.cup = 1; o.sugar = 1; o.ice = 1; o.top = [0];
+    }
+    if (o.special === 'delivery') o.limit = 60;                    // 外卖单：45 秒内出餐 +¥5，超时小费减半
+    if (o.special === 'big') { o.bigLeft = 3; o.limit = 70; }      // 大单：一张单 3 杯，做完一起出，奖励 ×1.5
+    // 第三阶段新品：各自的做法不一样（西瓜冰要少茶多冰、热红豆不加冰、芋泥/黑糖要先抹开杯壁）
+    o.line = TEA[o.tea].line || TEA_LINE;
+    // 新品从哪个茶桶打底：芋泥波波 / 热红豆 / 黑糖鲜奶用奶茶底，西瓜冰用果茶底
+    o.jar = o.tea >= 4 ? (o.tea === 5 ? 1 : 0) : o.tea;
+    if (o.tea === 4) o.top = [0];
+    if (o.tea === 5) { o.sugar = 0; o.ice = 2; }              // 西瓜冰：无糖、正常冰、茶只倒一半（line 更矮）
+    if (o.tea === 6) { o.ice = 0; o.sugar = 2; }
+    if (o.tea === 7 && !o.top.includes(0)) o.top = [0].concat(o.top).sort();
+    S.orders.push(o); S.nextAt = S.t + cfg.gap * (fx.rush ? .5 : 1) * rnd(.88, 1.12);   // 高峰期来客间隔减半
     call(onCustomer, {type: 'arrive', id: o.id, happy: true});
-    call(toast, '新客点单', '第 ' + o.id + ' 位：' + teaFull(o));
+    call(toast, o.special ? '特殊订单' : '新客点单', '第 ' + o.id + ' 位：' + teaFull(o) +
+      (o.special === 'delivery' ? '（外卖，45 秒内要出）' : o.special === 'regular' ? '（老顾客又来了）' : o.special === 'big' ? '（大单 3 杯，一起出）' : ''));
   }
   function loseOrder(o) {
+    if (o.goneT != null) return;
     S.orders = S.orders.filter(x => x !== o); if (S.sel === o.id) S.sel = null;
     if (S.cup && S.cup.orderId === o.id) { S.cup = null; S.drag = null; S.shakeHold = false; S.pourJar = -1; }
     note('客人生气走了：等太久啦', true);
+    fx.combo.miss();
     call(onCustomer, {type: 'leave', id: o.id, happy: false});
     call(toast, '客人走了', '第 ' + o.id + ' 位等太久，这单不算');
   }
@@ -140,38 +183,45 @@ export function openMilkTea(opts = {}) {
     if (S.cup) return note('已经有一杯了，先递出去或倒掉', true);
     if (!S.sel) return note('先点左上角的小票选一单', true);
     S.cup = {orderId: S.sel, size: i, fill: 0, tea: -1, mixed: false, sugar: 0, ice: 0, top: [],
-      shake: 0, sealed: false, inShaker: false, px: LAY.mat.cx, py: LAY.mat.cy, spill: 0};
+      shake: 0, sealed: false, inShaker: false, px: LAY.mat.cx, py: LAY.mat.cy, spill: 0, smear: 0};
     S.sh = {pos: 0, vel: 0, good: 0, target: 0};
     note('拿了' + CUPS[i].name + '，先去倒茶底');
   }
   function addSugar() {
     const c = S.cup; if (!c) return note('先点小票、再点杯子架取杯', true);
     if (c.sealed || c.inShaker) return note('这杯不能再加了', true);
-    c.sugar = Math.min(3, c.sugar + 1); S.pumpT = .22;
+    c.sugar = Math.min(3, c.sugar + 1); S.pumpT = .22; fx.sfx('plop', .3);
     const o = orderOf(c.orderId); if (o && c.sugar > o.sugar) note('糖加多了！', true);
   }
   function addIce() {
     const c = S.cup; if (!c) return note('先点小票、再点杯子架取杯', true);
     if (c.sealed || c.inShaker) return note('这杯不能再加了', true);
-    c.ice = Math.min(3, c.ice + 1); dropIn('cube');
+    if (S.iceOut) return note(S.iceRestock > 0 ? '冰块补货中（' + Math.ceil(S.iceRestock) + ' 秒）' : '冰块用完了，点一下冰桶补货', true);
+    c.ice = Math.min(3, c.ice + 1); dropIn('cube'); fx.sfx('ice', .9);
     const o = orderOf(c.orderId); if (o && c.ice > o.ice) note('冰加多了！', true);
   }
   function addTopping(i) {
     const c = S.cup; if (!c) return note('先点小票、再点杯子架取杯', true);
     if (c.sealed || c.inShaker) return note('这杯不能再加了', true);
     if (c.top.length >= 4) return note('小料盒满了', true);
-    c.top.push(i); dropIn('bead', TOPPINGS[i].color);
+    c.top.push(i); dropIn('bead', TOPPINGS[i].color); fx.sfx('plop', .6);
     const o = orderOf(c.orderId); if (o && !o.top.includes(i)) note('加了单子上没有的小料', true);
   }
   function startPour(i) {
     const c = S.cup; if (!c) return note('先点小票、再点杯子架取杯', true);
     if (c.sealed || c.inShaker || S.drag) return note('这杯不能再倒茶了', true);
     if (c.tea >= 0 && c.tea !== i) c.mixed = true;
-    c.tea = i; S.pourJar = i; note('按住倒茶，到「茶」刻度线松手');
+    c.tea = i; S.pourJar = i; fx.sfx('pour', .9); note('按住倒茶，到「茶」刻度线松手');
   }
   function toShaker() {
     const c = S.cup; if (!c) return note('先点小票、再点杯子架取杯', true);
     if (c.sealed) return note('已经封口了，直接拖到出杯口', true);
+    if (hasUp('shaker')) {                                   // 电动摇杯机：自动摇好，但只能拿 80% 的摇匀分
+      c.inShaker = true; S.autoShake = true; S.sh.pos = 0; S.sh.target = 0; S.sh.vel = 0;
+      fx.sfx('shake', .9);
+      note('电动摇杯机：自动摇 2 秒（匀度只算 80%）');
+      return;
+    }
     if (c.inShaker) { note('按住杯子左右甩'); return; }
     c.inShaker = true; S.sh.pos = 0; S.sh.target = 0; S.sh.vel = 0;
     note('按住杯子左右甩，指针在绿色区间里摇满 3 秒');
@@ -179,7 +229,8 @@ export function openMilkTea(opts = {}) {
   function sealCup() {
     const c = S.cup; if (!c) return note('先点小票、再点杯子架取杯', true);
     if (c.sealed) return note('已经封好了，把杯子拖到「出杯口」', true);
-    c.sealed = true; c.inShaker = false; S.shakeHold = false; S.sealT = .5; S.pourJar = -1;
+    c.sealed = true; c.inShaker = false; S.shakeHold = false; S.sealT = hasUp('sealer2') ? .2 : .5; S.sealDur = S.sealT; S.pourJar = -1; fx.sfx('pour', 0); fx.sfx('seal', .9);
+    if (hasUp('sealer2')) fx.float('双杯封口机 · 封得快', c.px, c.py - cupDim().h * .55, '#ffe9a8', .9);
     addFx(c.px, c.py - 60, 'seal', 10); note('封口好了，把杯子拖到右边的出杯口');
   }
   function dump(msg) {
@@ -193,34 +244,61 @@ export function openMilkTea(opts = {}) {
     const c = S.cup; if (!c) return;
     c.shake = 1; c.inShaker = false; S.shakeHold = false;
     S.sh.pos = 0; S.sh.target = 0; S.sh.vel = 0;
-    addFx(c.px, c.py - 40, 'spark', 16); note('摇匀了，口感刚刚好！');
+    addFx(c.px, c.py - 40, 'spark', 16); fx.perfect(c.px, c.py - cupDim().h * .42); note('摇匀了，口感刚刚好！');
   }
   // ---- 出杯判分 ----
   function serve() {
     const c = S.cup, o = c && orderOf(c.orderId); if (!c) return;
     if (!o) return dump('这单的客人已经走了，倒掉');
-    const waited = S.t - o.born, errs = [];
+    const waited = S.t - o.born, lineV = o.line || TEA_LINE, errs = [];
     if (c.size !== o.cup) errs.push('杯型不对');
-    if (c.mixed || c.tea !== o.tea) errs.push('茶底不对');
-    else if (Math.abs(c.fill - TEA_LINE) > .10) errs.push('茶量不准');
+    const needTea = o.jar != null ? o.jar : o.tea;
+    if (c.mixed || c.tea !== needTea) errs.push('茶底不对');
+    else if (Math.abs(c.fill - lineV) > .10) errs.push('茶量不准');
     if (c.sugar !== o.sugar) errs.push('糖度不对');
     if (c.ice !== o.ice) errs.push('冰量不对');
     if (c.top.length !== o.top.length || c.top.slice().sort().join() !== o.top.slice().sort().join()) errs.push('小料不对');
     if (c.shake < .6) errs.push('摇得不够');
-    const ok = !errs.length, tip = ok ? 1 + (c.shake >= .92 ? 1 : 0) + (waited <= 14 ? 1 : 0) : 0;
+    if (TEA[o.tea].smear && c.smear < .75) errs.push(TEA[o.tea].smear + '没抹匀');   // 第三阶段新品：芋泥 / 黑糖要抹开
+    if (TEA[o.tea].hot && c.ice > 0) errs.push('热饮不能加冰');
+    const ok = !errs.length;
+    // 特殊订单的奖励 / 惩罚：老顾客 ×2、大单 ×1.5、外卖准时 +¥5、超时小费减半
+    let mul = 1, bonus = 0, specNote = '';
+    if (o.special === 'regular') { mul *= 2; specNote = '（老顾客 ×2）'; }
+    if (o.special === 'big') { mul *= 1.5; specNote = '（大单 ×1.5）'; }
+    if (o.special === 'delivery') { if (waited <= 45) { bonus = 5; specNote = '（外卖准时 +¥5）'; } else { mul *= .5; specNote = '（外卖超时，小费减半）'; } }
+    const tipRaw = ok ? 1 + (c.shake >= .92 ? 1 : 0) + (waited <= 14 ? 1 : 0) : 0, tip = ok ? fx.tip(tipRaw * mul) + bonus : 0;
     S.served++; if (ok) S.satisfied++; const tips0 = S.tips; S.tipR = (S.tipR || 0) + tip; S.tips = Math.round(S.tipR * TIPK); const tipShown = S.tips - tips0;
-    S.orders = S.orders.filter(x => x !== o); if (S.sel === o.id) S.sel = null;
+    o.happyT = .6;                                               // 客人换成笑脸、蹦一下再飘走
+    const bigLast = !o.big || (o.bigLeft || 1) <= 1;
+    if (o.big) o.bigLeft = Math.max(0, (o.bigLeft || 1) - 1);
+    if (bigLast) { o.goneT = .6; if (S.sel === o.id) S.sel = null; }
     S.cup = null; S.drag = null; S.shakeHold = false; S.pourJar = -1;
     addFx(LAY.serve.cx, LAY.serve.cy, ok ? 'spark' : 'puff', ok ? 18 : 10);
-    note(ok ? '客人满意！小费 +¥' + tip : '客人不满意：' + errs[0], !ok);
+    fx.combo.hit(ok);
+    if (ok) {
+      fx.sfx('bell', .85); fx.sfx('happy', 1);
+      const hd = LAY.hud || {x: L.w - 60, y: 40, w: 1, h: 1};
+      fx.coins(LAY.serve.cx, LAY.serve.cy, hd.x + hd.w * .5, hd.y + hd.h * .5, Math.max(1, Math.min(6, tipShown || 1)));
+      if (tipShown) fx.float('+¥' + tipShown, LAY.serve.cx, LAY.serve.cy - 34, '#ffd75e');
+    } else fx.sfx('meh', 1);
+    // 成品展示：屏幕中间放大半秒（成品插画 + 星星 + 客人评语）再飞向出杯口
+    const doneName = ['done_milk', 'done_fruit', 'done_mango', 'done_oolong', 'new_taro', 'new_watermelon', 'new_redbean', 'new_brownsugar'][o.tea];
+    const doneArt = fx.art('milktea', doneName);
+    const words = ok ? ['好喝！', '就是这一杯', '谢谢老板！', '下次还来'] : [errs[0], '不太对诶'];
+    fx.showcase({stars: ok ? (tipRaw >= 3 ? 3 : 2) : 1, comment: words[(Math.random() * words.length) | 0], toX: LAY.serve.cx, toY: LAY.serve.cy,
+      draw: (c2, x2, y2, s2) => { if (doneArt) c2.drawImage(doneArt, x2 - s2 / 2, y2 - s2 / 2, s2, s2); else doneCup(c2, x2, y2, s2, o.tea); }});
+    note(ok ? '客人满意！小费 +¥' + tip + specNote : '客人不满意：' + errs[0], !ok);
+    if (!bigLast) note('大单还差 ' + o.bigLeft + ' 杯，接着做');
     call(onCustomer, {type: 'served', id: o.id, happy: ok});
-    call(toast, ok ? '客人满意' : '客人不满意', '第 ' + o.id + ' 位：' + (ok ? (tipShown ? '小费 +¥' + tipShown : '谢谢') : errs[0]));
+    call(toast, ok ? '客人满意' : '客人不满意', '第 ' + o.id + ' 位：' + (ok ? (tipShown ? '小费 +¥' + tipShown + specNote : '谢谢') : errs[0]));
     if (S.tutOn) { S.tutOn = false; try { localStorage.setItem('xm.job.milktea.tut', '1'); } catch (e) { /* 存不了就下次再教 */ } }
   }
   // ---- 结算 ----
   function finishShift(quit) {
     if (S.ended) return;
     S.ended = true; S.quit = quit; S.pourJar = -1; S.shakeHold = false; S.drag = null;
+    fx.sfx('pour', 0); fx.sfx('sizzle', 0);
     const base = quit ? 0 : BASE_, comm = S.served * 3, pay = base + comm;
     const rate = S.served ? S.satisfied / S.served : 0;
     const stars = rate >= .85 ? 3 : rate >= .6 ? 2 : 1;
@@ -265,32 +343,57 @@ export function openMilkTea(opts = {}) {
   }
   function update(dt) {
     S.dt = dt;
+    fx.update(dt);
+    if (!S.ended) fx.countdown(SHIFT - S.t);
     if (!S.ended) {
       S.t += dt; S.spillCD = Math.max(0, S.spillCD - dt);
       if (S.t >= SHIFT) { S.t = SHIFT; finishShift(false); }
       if (!S.ended) {
+        fx.clock(S.t);                                               // 高峰期（第 60~90 秒）：横幅、节拍、小费翻倍
+        if (!S.accidentDone && S.t >= S.accidentAt) {                // 小意外：冰块用完了
+          S.accidentDone = true; S.iceOut = true; fx.sfx('meh', .8);
+          note('冰块用完了！点一下冰桶补货，等 3 秒', true); call(toast, '小意外', '冰块用完了，点冰桶补货');
+        }
+        if (S.iceOut && S.iceRestock > 0) {
+          S.iceRestock = Math.max(0, S.iceRestock - dt);
+          if (S.iceRestock <= 0) { S.iceOut = false; fx.sfx('ice', .8); note('冰块补好了'); }
+        }
         if (S.orders.length < cfg.max && S.t >= S.nextAt) spawnOrder();
-        for (let i = S.orders.length - 1; i >= 0; i--) if (S.t - S.orders[i].born >= PATIENCE) loseOrder(S.orders[i]);
+        for (let i = S.orders.length - 1; i >= 0; i--) { const o = S.orders[i]; if (o.goneT == null && S.t - o.born >= (o.limit || PATIENCE)) loseOrder(o); }
+        for (const o of S.orders) {                                  // 出餐后客人笑一下、蹦一下（0.6 秒后飘走）
+          if (o.happyT > 0) o.happyT = Math.max(0, o.happyT - dt);
+          if (o.goneT != null) o.goneT -= dt;
+        }
+        S.orders = S.orders.filter(o => o.goneT == null || o.goneT > 0);
         const c = S.cup;
         if (c && S.pourJar >= 0 && !c.sealed && !c.inShaker) {
           c.fill = Math.min(1, c.fill + dt * POUR_SPEED);
-          if (c.fill >= 1) { S.pourJar = -1; note('溢出来了，茶量肯定不准了', true); }
+          if (c.fill >= 1) { S.pourJar = -1; fx.sfx('pour', 0); note('溢出来了，茶量肯定不准了', true); }
         }
         if (c && c.inShaker) {
-          if (S.shakeHold) {
-            S.sh.target = clamp((S.shakeX - S.shakeOrigin) / (L.w * .15), -1, 1);
-            if (Math.abs(S.shakeX - S.shakeOrigin) > L.w * .20 && S.spillCD <= 0) {
-              S.spillCD = .55; c.spill++; c.fill = Math.max(0, c.fill - .012);
-              S.sh.good = Math.max(0, S.sh.good - .12); addSplash(); note('甩太猛，洒了一点！', true);
+          if (S.autoShake) {                                   // 电动摇杯机：自动摇，匀度封顶 80%（拿不到摇匀满分）
+            c.shake = Math.min(.8, c.shake + dt / 2.2);
+            if (c.shake >= .8) {
+              S.autoShake = false; c.inShaker = false;
+              fx.perfect(c.px, c.py - cupDim().h * .42, '自动摇好了');
+              note('电动摇杯机：摇好了，匀度 80%');
             }
-          } else S.sh.target = 0;
-          const prev = S.sh.pos;
-          S.sh.pos += (S.sh.target - S.sh.pos) * Math.min(1, dt * 22);
-          S.sh.vel = (S.sh.pos - prev) / Math.max(dt, .001);
-          if (S.shakeHold && Math.abs(S.sh.pos) <= GREEN && Math.abs(S.sh.vel) > .3) S.sh.good += dt;
-          c.shake = clamp(S.sh.good / GOOD_NEED, 0, 1);
-          if (S.shakeHold && Math.abs(S.sh.vel) > 1.2 && Math.random() < dt * 7 && artReady()) spray(LAY.shaker.cx + S.sh.pos * 14 * LAY.u, LAY.baseY - 96 * LAY.u, c.tea >= 0 ? TEA[c.tea].light : '#f0dcbb');
-          if (c.shake >= 1) finishShake();
+          } else {
+            if (S.shakeHold) {
+              S.sh.target = clamp((S.shakeX - S.shakeOrigin) / (L.w * .15), -1, 1);
+              if (Math.abs(S.shakeX - S.shakeOrigin) > L.w * .20 && S.spillCD <= 0) {
+                S.spillCD = .55; c.spill++; c.fill = Math.max(0, c.fill - .012);
+                S.sh.good = Math.max(0, S.sh.good - .12); addSplash(); note('甩太猛，洒了一点！', true);
+              }
+            } else S.sh.target = 0;
+            const prev = S.sh.pos;
+            S.sh.pos += (S.sh.target - S.sh.pos) * Math.min(1, dt * 22);
+            S.sh.vel = (S.sh.pos - prev) / Math.max(dt, .001);
+            if (S.shakeHold && Math.abs(S.sh.pos) <= GREEN && Math.abs(S.sh.vel) > .3) S.sh.good += dt;
+            c.shake = clamp(S.sh.good / GOOD_NEED, 0, 1);
+            if (S.shakeHold && Math.abs(S.sh.vel) > 1.2 && Math.random() < dt * 7 && artReady()) spray(LAY.shaker.cx + S.sh.pos * 14 * LAY.u, LAY.baseY - 96 * LAY.u, c.tea >= 0 ? TEA[c.tea].light : '#f0dcbb');
+            if (c.shake >= 1) finishShake();
+          }
         }
       }
     }
@@ -369,22 +472,30 @@ export function openMilkTea(opts = {}) {
     ctx.strokeStyle = 'rgba(160,120,70,.6)'; ctx.lineWidth = 1.5; ctx.setLineDash([4 * u, 4 * u]); ctx.stroke(); ctx.restore();
     LAY.toppings.forEach((r, i) => {pic(ART[TOPK[i]], r.cx, baseY, r.w * 1.1, r.h * .48); lab(TOPPINGS[i].name, r.cx);});
     const sk = LAY.shaker, shaking = S.cup && S.cup.inShaker;
+    const shaker2 = hasUp('shaker') ? fx.art('upgrade', 'up_shaker') : null;   // 第三阶段升级：电动摇杯机
     if (shaking) {                                              // 杯子倒进雪克杯：左右跟着手甩、上下颠，甩得起劲时杯口溅水珠
-      const act = S.shakeHold ? 1 : .15, toss = Math.abs(Math.sin(S.t * 15)) * 14 * u * act;
+      const act = (S.shakeHold || S.autoShake) ? 1 : .15, toss = Math.abs(Math.sin(S.t * (S.autoShake ? 22 : 15))) * 14 * u * act;
       ctx.save(); ctx.translate(sk.cx + S.sh.pos * 14 * u, baseY - toss); ctx.rotate(S.sh.pos * .35);
-      pic(ART.shaker, 0, 0, sk.w * 1.0, sk.h * .78); ctx.restore();
-    } else pic(ART.shaker, sk.cx, baseY, sk.w * .82, sk.h * .62);
-    lab('雪克杯', sk.cx);
+      pic(shaker2 || ART.shaker, 0, 0, sk.w * (shaker2 ? 1.35 : 1.0), sk.h * .78); ctx.restore();
+    } else pic(shaker2 || ART.shaker, sk.cx, baseY, sk.w * (shaker2 ? 1.08 : .82), sk.h * (shaker2 ? .72 : .62));
+    lab(hasUp('shaker') ? '电动摇杯机' : '雪克杯', sk.cx);
     if (S.cup && !S.cup.inShaker && !S.cup.sealed && !S.drag) {
       ctx.save(); ctx.strokeStyle = 'rgba(240,165,42,' + (.4 + .3 * Math.sin(S.t * 4)) + ')'; ctx.lineWidth = 2.5;
       rr(sk.cx - sk.w * .44, LAY.rowY + 4, sk.w * .88, LAY.rowH * .82, 14 * u); ctx.stroke(); ctx.restore();
     }
-    const se = LAY.sealer, press = S.sealT > 0 ? Math.sin(Math.PI * (1 - S.sealT / .5)) : 0;   // 封口机：压头整段压下来再抬起
+    const se = LAY.sealer, press = S.sealT > 0 ? Math.sin(Math.PI * (1 - S.sealT / (S.sealDur || .5))) : 0;   // 封口机：压头整段压下来再抬起
+    const sealer2 = hasUp('sealer2') ? fx.art('upgrade', 'up_sealer2') : null;
+    if (sealer2) {                                              // 第三阶段升级：双杯封口机（更宽的两个压头）
+      pic(sealer2, se.cx, baseY, se.w * 1.7, se.h * .78);
+      if (press > .2) {ctx.fillStyle = `rgba(255,224,130,${press * .55})`; ctx.beginPath(); ctx.ellipse(se.cx, baseY - se.h * .3, se.w * .55, se.h * .06, 0, 0, TAU); ctx.fill();}
+      lab('双杯封口机', se.cx);
+    } else {
     {const im = ART.sealer, k = Math.min(se.w * .95 / im.width, se.h * .62 / im.height), w = im.width * k, h = im.height * k, x = se.cx - w / 2, y = baseY - h, cut = .52;
       ctx.drawImage(im, 0, im.height * cut, im.width, im.height * (1 - cut), x, y + h * cut, w, h * (1 - cut));
       ctx.drawImage(im, 0, 0, im.width, im.height * cut, x, y + press * h * .12, w, h * cut);
       if (press > .2) {ctx.fillStyle = `rgba(255,224,130,${press * .55})`; ctx.beginPath(); ctx.ellipse(se.cx, y + h * .62, w * .32, h * .06, 0, 0, TAU); ctx.fill();}}
     lab('封口机', se.cx);
+    }
     const sf = LAY.serve; pic(ART.pickup, sf.x + sf.w * .42, baseY + 4 * u, sf.w * .92, sf.h * .5); lab('出杯口', sf.x + sf.w * .42, ls + .5);
     if (S.cup && S.cup.sealed) {
       ctx.save(); ctx.strokeStyle = 'rgba(240,165,42,' + (.45 + .3 * Math.sin(S.t * 4)) + ')'; ctx.lineWidth = 3;
@@ -494,6 +605,7 @@ export function openMilkTea(opts = {}) {
   // 插画版杯子：先画杯里的东西（沉底的小料、茶、浮着的冰），再叠透明杯子插画，最后杯壁水珠、封膜、液柱
   function drawCupArt() {
     const c = S.cup; if (!c || c.inShaker) return;               // 倒进雪克杯时杯子在雪克杯里，不单独画
+    const o0 = orderOf(c.orderId), smInfo = o0 ? TEA[o0.tea] : null;   // 这杯对应的单（新品要按它的颜色/抹料画）
     const u = LAY.u, d = cupDim(), im = c.size ? ART.cup_l : ART.cup_m;
     const H = d.h * 1.02, W = H * im.width / im.height, cx = c.px, cy = c.py - (S.drag ? 8 * u : 0), top = cy - H / 2, bot = cy + H / 2;
     const iT = top + H * .13, iB = top + H * .90, hT = W * .42, hB = W * .25;   // 杯里能装东西的梯形（按杯子插画量的：杯底厚底座不算）
@@ -504,7 +616,7 @@ export function openMilkTea(opts = {}) {
     ctx.drawImage(im, cx - W / 2, top, W, H);                    // 杯子插画（几乎不透明）先画在后面，杯里的东西画在它上面，最后再叠一层淡的杯子当反光
     ctx.save(); body(); ctx.clip();
     if (c.tea >= 0 && c.fill > 0) {
-      const t = TEA[c.tea], g = ctx.createLinearGradient(0, ly, 0, iB); g.addColorStop(0, t.light); g.addColorStop(1, t.deep);
+      const t = (o0 && o0.tea >= 4) ? TEA[o0.tea] : TEA[c.tea], g = ctx.createLinearGradient(0, ly, 0, iB); g.addColorStop(0, t.light); g.addColorStop(1, t.deep);
       ctx.fillStyle = g; ctx.fillRect(cx - W, ly, W * 2, iB - ly + 2);
       ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.ellipse(cx, ly + wob * .3, halfAt(ly), Math.max(2, W * .05), 0, 0, TAU); ctx.fill();   // 液面
       if (!c.shake && c.sugar) {ctx.fillStyle = 'rgba(214,150,60,.28)'; ctx.fillRect(cx - W, iB - lh * .22, W * 2, lh * .22);}   // 没摇匀：糖浆沉在底下一层
@@ -530,11 +642,25 @@ export function openMilkTea(opts = {}) {
       for (let i = 0; i < 7; i++) {const yy = iB - (iB - ly) * ((i * 37 % 10) / 10), xx = cx + (i % 2 ? 1 : -1) * halfAt(yy) * (.55 + (i * 13 % 7) / 18);
         ctx.beginPath(); ctx.ellipse(xx, yy, 1.4 * u, 2 * u, 0, 0, TAU); ctx.fill();}
     }
-    const tl = iB - (iB - iT) * TEA_LINE;                       // 「茶」刻度线照留（判分要靠它）
+    if (smInfo && smInfo.smear && c.smear > .02) {              // 第三阶段：抹开的芋泥 / 黑糖挂在杯壁上
+      ctx.save(); body(); ctx.clip(); ctx.globalAlpha = Math.min(1, .3 + c.smear * .7); ctx.fillStyle = smInfo.smearColor;
+      for (let k = 0; k < 7; k++) {
+        const y0 = iT + (iB - iT) * (k / 7), y1 = iT + (iB - iT) * ((k + .5) / 7), sideK = k % 2 ? 1 : -1;
+        ctx.beginPath();
+        ctx.moveTo(cx + sideK * halfAt(y0) * .9, y0);
+        ctx.quadraticCurveTo(cx + sideK * halfAt((y0 + y1) / 2) * .5, (y0 + y1) / 2, cx + sideK * halfAt(y1) * .88, y1);
+        ctx.lineTo(cx + sideK * halfAt(y1) * .62, y1);
+        ctx.quadraticCurveTo(cx + sideK * halfAt((y0 + y1) / 2) * .28, (y0 + y1) / 2, cx + sideK * halfAt(y0) * .64, y0);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    }
+    const lineV = o0 && o0.line ? o0.line : TEA_LINE;
+    const tl = iB - (iB - iT) * lineV;                          // 「茶」刻度线照留（判分要靠它）
     ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = 'rgba(120,80,40,.7)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(cx - halfAt(tl) * .85, tl); ctx.lineTo(cx + halfAt(tl) * .85, tl); ctx.stroke(); ctx.restore();
     txt('茶', cx + hT + 7 * u, tl, Math.max(9, 10 * u), '#8a6a42', 'left', 800);
     if (c.sealed) {                                             // 封膜（封口时渐显）+ 粗吸管
-      const a = S.sealT > 0 ? 1 - S.sealT / .5 : 1;
+      const a = S.sealT > 0 ? 1 - S.sealT / (S.sealDur || .5) : 1;
       ctx.save(); ctx.globalAlpha = a; const g = ctx.createLinearGradient(cx - W / 2, top, cx + W / 2, top);
       g.addColorStop(0, 'rgba(255,248,232,.95)'); g.addColorStop(.5, 'rgba(255,255,255,.98)'); g.addColorStop(1, 'rgba(250,236,210,.95)');
       ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(cx, top + H * .035, W * .48, W * .1, 0, 0, TAU); ctx.fill();
@@ -567,8 +693,9 @@ export function openMilkTea(opts = {}) {
     ctx.save(); ctx.globalAlpha = .16; ctx.fillStyle = '#4a2c12'; ctx.beginPath(); ctx.ellipse(cx, bot + 5 * u, w * .46, h * .045, 0, 0, TAU); ctx.fill(); ctx.restore();
     ctx.save(); body(); ctx.clip();
     if (c.tea >= 0 && c.fill > 0) {
-      const lh = Math.max(3, (h - 10) * c.fill);
-      const g = ctx.createLinearGradient(0, bot - lh, 0, bot); g.addColorStop(0, TEA[c.tea].light); g.addColorStop(1, TEA[c.tea].deep);
+      const lh = Math.max(3, (h - 10) * c.fill), oF = orderOf(c.orderId);
+      const tF = oF && oF.tea >= 4 ? TEA[oF.tea] : TEA[c.tea];
+      const g = ctx.createLinearGradient(0, bot - lh, 0, bot); g.addColorStop(0, tF.light); g.addColorStop(1, tF.deep);
       ctx.fillStyle = g; ctx.fillRect(cx - w, bot - lh, w * 2, lh);
       c.top.forEach((ti, k) => {
         const t = TOPPINGS[ti], r = Math.max(2.6, 4 * u);
@@ -585,7 +712,7 @@ export function openMilkTea(opts = {}) {
     ctx.restore();
     ctx.save(); body(); ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,.96)'; ctx.lineWidth = 1.8; ctx.stroke(); ctx.restore();
-    const ly = bot - (h - 10) * TEA_LINE;
+    const oLine = orderOf(c.orderId), ly = bot - (h - 10) * ((oLine && oLine.line) || TEA_LINE);
     ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = 'rgba(120,80,40,.62)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(cx - w * .36, ly); ctx.lineTo(cx + w * .36, ly); ctx.stroke(); ctx.restore();
     txt('茶', cx + w * .5 + 7 * u, ly, Math.max(9, 10 * u), '#8a6a42', 'left', 800);
     ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.96)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(cx, top + 2, w / 2, w * .075, 0, 0, TAU); ctx.stroke(); ctx.restore();
@@ -602,7 +729,32 @@ export function openMilkTea(opts = {}) {
       ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
     }
   }
-  // ---- 画：订单条 ----
+  // 成品替身：没有 done_*.webp 时画一杯做好的奶茶（成品展示用）
+  function doneCup(c2, x, y, s, tea) {
+    const w = s * .5, h = s * .74, t = TEA[tea];
+    c2.save(); c2.translate(x, y);
+    c2.fillStyle = 'rgba(255,255,255,.3)';
+    c2.beginPath(); c2.moveTo(-w / 2, -h * .5); c2.lineTo(-w * .4, h * .5); c2.lineTo(w * .4, h * .5); c2.lineTo(w / 2, -h * .5); c2.closePath(); c2.fill();
+    const g = c2.createLinearGradient(0, -h * .3, 0, h * .5); g.addColorStop(0, t.light); g.addColorStop(1, t.deep);
+    c2.fillStyle = g; c2.fillRect(-w * .40, -h * .28, w * .8, h * .76);
+    c2.fillStyle = '#fffdf5'; c2.beginPath(); c2.ellipse(0, -h * .5, w * .52, h * .05, 0, 0, TAU); c2.fill();
+    c2.fillStyle = '#2b2320'; c2.fillRect(-w * .3, h * .34, w * .6, h * .1);
+    c2.strokeStyle = '#b58ad6'; c2.lineWidth = Math.max(2, s * .035); c2.lineCap = 'round';
+    c2.beginPath(); c2.moveTo(w * .12, -h * .5); c2.lineTo(w * .26, -h * .72); c2.stroke();
+    c2.restore();
+  }
+  // 小意外：冰桶空了 / 补货中的提示（第二阶段 §3.2）
+  function drawIceOut() {
+    if (!S.iceOut) return;
+    const r = LAY.ice, u = LAY.u, pulse = .5 + .5 * Math.sin(S.t * 5);
+    ctx.save();
+    ctx.fillStyle = 'rgba(40,24,10,.52)'; rr(r.x - 2, LAY.rowY + LAY.rowH * .16, r.w + 4, LAY.rowH * .52, 10 * u); ctx.fill();
+    txt(S.iceRestock > 0 ? '补货中 ' + Math.ceil(S.iceRestock) + ' 秒' : '点一下补货', r.cx, r.cy, Math.max(9, 10 * u), S.iceRestock > 0 ? '#ffe9a8' : '#ffd75e', 'center', 800);
+    ctx.strokeStyle = 'rgba(255,200,90,' + (.45 + .4 * pulse) + ')'; ctx.lineWidth = 2.5 * u;
+    rr(r.x - 4, LAY.rowY + LAY.rowH * .13, r.w + 8, LAY.rowH * .58, 12 * u); ctx.stroke();
+    ctx.restore();
+  }
+  // ---- 画：订单条（第二阶段：小票变「客人卡」——左边客人头像 + 耐心环，纸用 ui/ticket，特殊订单带图标） ----
   function drawOrders() {
     S.tr = [];
     const tw = clamp(L.w * .135, 150, 206), th = tw * .6, gx = Math.max(8, L.w * .008);
@@ -612,23 +764,34 @@ export function openMilkTea(opts = {}) {
       const x = L.w * .012 + i * (tw + gx) - (1 - e) * (tw + 26), y = L.h * .018 + (sel ? -3 : 0);
       if (x + tw < -4) return;
       S.tr.push({x: x, y: y, w: tw, h: th, id: o.id});
-      ctx.save(); ctx.globalAlpha = e; ctx.shadowColor = 'rgba(40,20,4,.28)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 6;
-      ctx.fillStyle = sel ? '#fffdf4' : '#fffaf0'; rr(x, y, tw, th, 10); ctx.fill(); ctx.restore();
+      const ar = th * .29, ax = x + th * .38, ay = y + th * .41, tx = x + th * .78;   // 左头像 / 右写单子
+      const lim = o.limit || PATIENCE, remain = clamp(1 - (S.t - o.born) / lim, 0, 1);
+      ctx.save(); ctx.globalAlpha = e;
+      fx.drawTicket(ctx, x, y, tw, th, sel);
+      fx.drawFace(ctx, ax, ay, ar, {id: o.cid, patience: remain, mood: o.happyT > 0 ? 'happy' : undefined, bounce: o.happyT > 0 ? o.happyT / .6 : 0});
       const nm = o.tea === 0 && o.top.includes(0) ? '珍珠奶茶' : TEA[o.tea].name;
-      txt('#' + o.id, x + tw - 9, y + th * .16, Math.max(9, th * .085), 'rgba(122,90,55,.5)', 'right', 700);
-      ctx.fillStyle = TEA[o.tea].deep; ctx.beginPath(); ctx.arc(x + 16, y + th * .31, Math.max(4, th * .05), 0, TAU); ctx.fill();
-      txt(nm, x + 26, y + th * .31, Math.max(12, tw * .088), '#4b3018', 'left', 900);
-      txt(CUPS[o.cup].name + ' · ' + SUGAR[o.sugar] + ' · ' + ICE[o.ice], x + 13, y + th * .55, Math.max(10, tw * .066), INK2, 'left', 600);
-      txt(o.top.length ? '小料：' + o.top.map(k => TOPPINGS[k].name).join('、') : '小料：不加', x + 13, y + th * .72, Math.max(10, tw * .066), INK2, 'left', 600);
-      const remain = clamp(1 - (S.t - o.born) / PATIENCE, 0, 1), by = y + th - 9;
-      ctx.fillStyle = 'rgba(160,130,100,.22)'; rr(x + 10, by, tw - 20, 5, 2.5); ctx.fill();
-      ctx.fillStyle = remain > .5 ? '#6dbb6a' : remain > .22 ? '#eeb14a' : '#e0674a'; rr(x + 10, by, (tw - 20) * remain, 5, 2.5); ctx.fill();
-      if (sel) { ctx.save(); ctx.strokeStyle = '#f0a52a'; ctx.lineWidth = 2.5; rr(x - 1, y - 1, tw + 2, th + 2, 11); ctx.stroke(); ctx.restore(); }
+      txt('#' + o.id, x + tw - 10 - (o.special ? th * .36 : 0), y + th * .15, Math.max(9, th * .08), 'rgba(122,90,55,.5)', 'right', 700);
+      ctx.fillStyle = TEA[o.tea].deep; ctx.beginPath(); ctx.arc(tx + 4, y + th * .33, Math.max(4, th * .048), 0, TAU); ctx.fill();
+      txt(nm, tx + 12, y + th * .33, Math.max(11, tw * .078), '#4b3018', 'left', 900);
+      txt(CUPS[o.cup].name + ' · ' + SUGAR[o.sugar] + ' · ' + ICE[o.ice], tx, y + th * .53, Math.max(9, tw * .056), INK2, 'left', 600);
+      txt(o.top.length ? '小料：' + o.top.map(k => TOPPINGS[k].name).join('、') : '小料：不加', tx, y + th * .68, Math.max(9, tw * .056), INK2, 'left', 600);
+      if (o.special === 'delivery') fx.drawDeliveryClock(ctx, x + tw - th * .13, y + th * .84, th * .22, 45 - (S.t - o.born), true);
+      else if (o.special === 'big') txt('大单 · 还差 ' + (o.bigLeft || 1) + ' 杯', tx, y + th * .85, Math.max(9, tw * .056), '#c07818', 'left', 800);
+      else {
+        const by = y + th * .84, bw = tw - th * .82;
+        ctx.fillStyle = 'rgba(160,130,100,.22)'; rr(tx, by, bw, 5, 2.5); ctx.fill();
+        ctx.fillStyle = remain > .5 ? '#6dbb6a' : remain > .22 ? '#eeb14a' : '#e0674a'; rr(tx, by, bw * remain, 5, 2.5); ctx.fill();
+      }
+      if (o.special) fx.drawSpecIcon(ctx, x + tw - th * .17, y + th * .17, th * .28, o.special);
+      if (o.special === 'delivery' && S.t - o.born > 45) txt('超时', x + tw - th * .5, y + th * .42, Math.max(8, th * .07), '#d4543a', 'right', 800);
+      ctx.restore();
+      if (sel) { ctx.save(); ctx.strokeStyle = '#f0a52a'; ctx.lineWidth = 2.5 * LAY.u; rr(x - 1, y - 1, tw + 2, th + 2, 11); ctx.stroke(); ctx.restore(); }
     });
   }
   // ---- 画：右上角记分牌 ----
   function drawHud() {
     const u = LAY.u, w = clamp(L.w * .235, 252, 360), h = 64 * u, x = L.w - w - Math.max(10, L.w * .012), y = L.h * .018;
+    LAY.hud = {x: x, y: y, w: w, h: h}; fx.setHud(LAY.hud);
     ctx.save(); ctx.shadowColor = 'rgba(40,20,4,.26)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
     ctx.fillStyle = 'rgba(255,250,240,.9)'; rr(x, y, w, h, 14 * u); ctx.fill(); ctx.restore();
     ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 1.6; rr(x + 1, y + 1, w - 2, h - 2, 14 * u); ctx.stroke(); ctx.restore();
@@ -636,7 +799,7 @@ export function openMilkTea(opts = {}) {
     txt('已做', c1, y + h * .28, Math.max(9, 10 * u), INK2);
     txt(String(S.served), c1, y + h * .64, 23 * u, INK, 'center', 900);
     txt('杯', c1 + 21 * u, y + h * .70, Math.max(9, 10 * u), INK2, 'left', 700);
-    txt('收入', c2, y + h * .28, Math.max(9, 10 * u), INK2); txt('¥' + (S.served * 3 + S.tips), c2, y + h * .64, 20 * u, '#b06a12', 'center', 900);
+    txt('收入', c2, y + h * .28, Math.max(9, 10 * u), INK2); txt('¥' + (S.served * 3 + S.tips), c2, y + h * .64, 20 * u * (1 + fx.pulse * .22), '#b06a12', 'center', 900);
     const left = Math.max(0, SHIFT - S.t), mm = Math.floor(left / 60), ss = Math.floor(left % 60);
     txt('剩余', c3, y + h * .28, Math.max(9, 10 * u), INK2); txt(mm + ':' + String(ss).padStart(2, '0'), c3, y + h * .64, 20 * u, left < 20 ? '#d4543a' : INK, 'center', 900);
   }
@@ -677,8 +840,9 @@ export function openMilkTea(opts = {}) {
     else if (!S.sel) msg = '点左上角的小票，选一单开工';
     else if (!c) msg = '点左边杯子架取杯（这单要' + (so ? CUPS[so.cup].name : '') + '）';
     else if (c.sealed) msg = '把封好的杯子拖到右边的「出杯口」';
-    else if (c.inShaker) msg = '按住杯子左右甩，指针在绿色区间里摇满 3 秒';
-    else if (c.fill < .03) msg = '按住「' + (o ? TEA[o.tea].name : '茶底') + '」桶倒茶，到「茶」刻度线松手';
+    else if (c.inShaker) msg = S.autoShake ? '电动摇杯机正在摇…' : '按住杯子左右甩，指针在绿色区间里摇满 3 秒';
+    else if (o && TEA[o.tea].smear && c.smear < .8) msg = '按住杯子绕圈，把' + TEA[o.tea].smear + '抹满杯壁';
+    else if (c.fill < .03) { const bj = o && o.jar != null ? o.jar : (o ? o.tea : 0); msg = '按住「' + TEA[bj < 4 ? bj : 0].name + '」桶倒茶，到「茶」刻度线松手'; }
     else if (o && c.sugar < o.sugar) msg = '点糖浆瓶加糖（' + o.sugar + ' 泵）';
     else if (o && c.ice < o.ice) msg = '点冰桶加冰（' + o.ice + ' 勺）';
     else if (o && c.top.length < o.top.length) msg = '点小料盒把料加齐';
@@ -701,7 +865,7 @@ export function openMilkTea(opts = {}) {
       return {r: LAY.cupSlots[ord.cup], text: '点杯子架取一个' + CUPS[ord.cup].name};
     }
     const c = S.cup, o = orderOf(c.orderId) || ord; if (!o) return null;
-    if (c.fill < .03) return {r: LAY.jars[o.tea], text: '按住「' + TEA[o.tea].name + '」桶倒茶，到「茶」刻度线松手'};
+    if (c.fill < .03) { const bj = o && o.jar != null ? o.jar : (o ? o.tea : 0); return {r: LAY.jars[bj < 4 ? bj : 0], text: '按住「' + TEA[bj < 4 ? bj : 0].name + '」桶倒茶，到「茶」刻度线松手'}; }
     if (c.sugar < o.sugar) return {r: LAY.syrup, text: '点糖浆瓶加糖：' + o.sugar + ' 泵'};
     if (c.ice < o.ice) return {r: LAY.ice, text: '点冰桶加冰：' + o.ice + ' 勺'};
     if (c.top.length < o.top.length) {
@@ -751,8 +915,8 @@ export function openMilkTea(opts = {}) {
   function draw() {
     ctx.setTransform(L.dpr, 0, 0, L.dpr, 0, 0); ctx.clearRect(0, 0, L.w, L.h);
     if (!scene) drawBackdrop();
-    drawPanel(); drawStations(); drawCup(); drawBar(); drawChips();
-    drawOrders(); drawHud(); drawBanner(); drawTut(); drawFx();
+    drawPanel(); drawStations(); drawIceOut(); drawCup(); drawBar(); drawChips();
+    drawOrders(); drawHud(); drawBanner(); drawTut(); drawFx(); fx.draw(ctx);
   }
   // ---- 输入 ----
   function cupHit() {
@@ -760,7 +924,24 @@ export function openMilkTea(opts = {}) {
     const d = cupDim(), u = LAY.u;
     return {x: c.px - d.w / 2 - 6 * u, y: c.py - d.h / 2 - 6 * u, w: d.w + 12 * u, h: d.h + 12 * u};
   }
-  function startShake(p) { S.shakeHold = true; S.shakeOrigin = p.x; S.shakeX = p.x; S.sh.pos = 0; S.sh.vel = 0; note('左右甩，指针在绿色区间里摇满 3 秒'); }
+  // 第三阶段：按住杯子绕圈，把芋泥 / 黑糖抹满杯壁（绕满一圈 = 100%）
+  // 绕圈的圆心用「按下去时杯子在哪」，这样拖着杯子转圈也算（杯子会跟着手走）
+  function smearAt(p) {
+    const c = S.cup, o = c ? orderOf(c.orderId) : null;
+    if (!c || !o || !TEA[o.tea].smear || c.sealed || c.inShaker || !S.smearAnchor) { S.smearAng = null; return; }
+    const d = cupDim(), ax = S.smearAnchor.x, ay = S.smearAnchor.y, dx = p.x - ax, dy = p.y - ay, dist = Math.hypot(dx, dy);
+    if (dist < d.w * .3 || dist > d.w * 2.4) { S.smearAng = null; return; }
+    const ang = Math.atan2(dy, dx);
+    if (S.smearAng != null) {
+      let da = ang - S.smearAng;
+      while (da > Math.PI) da -= TAU;
+      while (da < -Math.PI) da += TAU;
+      c.smear = clamp(c.smear + Math.abs(da) / TAU, 0, 1);
+      if (c.smear >= 1 && !c.smearDone) { c.smearDone = true; fx.perfect(ax, ay - cupDim().h * .4, TEA[o.tea].smear + '抹好了'); }
+    }
+    S.smearAng = ang;
+  }
+  function startShake(p) { S.shakeHold = true; S.shakeOrigin = p.x; S.shakeX = p.x; S.sh.pos = 0; S.sh.vel = 0; fx.sfx('shake', .85); note('左右甩，指针在绿色区间里摇满 3 秒'); }
   function endShake() { S.shakeHold = false; S.sh.target = 0; }
   function endDrag() {
     const d = S.drag, c = S.cup; S.drag = null;
@@ -776,9 +957,11 @@ export function openMilkTea(opts = {}) {
     if (closed || S.ended) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.preventDefault();
+    S.smearAng = null;
     const p = ptrOf(e), ch = cupHit();
     if (ch && inRect(ch, p.x, p.y)) {
-      if (S.cup.inShaker) return startShake(p);
+      if (S.cup.inShaker) { if (!S.autoShake) startShake(p); return; }
+      S.smearAnchor = {x: S.cup.px, y: S.cup.py}; S.smearAng = null;
       S.drag = {x: p.x, y: p.y, dx: p.x - S.cup.px, dy: p.y - S.cup.py, x0: p.x, y0: p.y, moved: false};
       return;
     }
@@ -787,7 +970,14 @@ export function openMilkTea(opts = {}) {
     if (inRect(LAY.cupSlots[1], p.x, p.y)) return takeCup(1);
     for (let i = 0; i < 4; i++) if (inRect(LAY.jars[i], p.x, p.y)) return startPour(i);
     if (inRect(LAY.syrup, p.x, p.y)) return addSugar();
-    if (inRect(LAY.ice, p.x, p.y)) return addIce();
+    if (inRect(LAY.ice, p.x, p.y)) {
+      if (S.iceOut) {                                             // 小意外：点冰桶补货，等 3 秒
+        if (S.iceRestock > 0) return note('冰块还在补货，再等 ' + Math.ceil(S.iceRestock) + ' 秒', true);
+        S.iceRestock = 3; fx.sfx('plop', .8); note('补货中，等 3 秒就有冰了');
+        return;
+      }
+      return addIce();
+    }
     for (let i = 0; i < 4; i++) if (inRect(LAY.toppings[i], p.x, p.y)) return addTopping(i);
     if (inRect(LAY.shaker, p.x, p.y)) return toShaker();
     if (inRect(LAY.sealer, p.x, p.y)) return sealCup();
@@ -797,12 +987,18 @@ export function openMilkTea(opts = {}) {
   cv.addEventListener('pointermove', e => {
     if (closed) return;
     const p = ptrOf(e);
-    if (S.drag) { S.drag.x = p.x; S.drag.y = p.y; S.drag.moved = true; }
+    if (S.drag) { S.drag.x = p.x; S.drag.y = p.y; S.drag.moved = true; smearAt(p); }
+    else S.smearAng = null;
     if (S.shakeHold) S.shakeX = p.x;
   }, {signal});
   function onUp() {
     if (closed) return;
-    if (S.pourJar >= 0) { S.pourJar = -1; S.noteT = 0; }
+    if (S.pourJar >= 0) {
+      fx.sfx('pour', 0);
+      const c = S.cup, o = c ? orderOf(c.orderId) : null, lineV = o ? (o.line || TEA_LINE) : TEA_LINE;
+      if (c && !c.sealed && Math.abs(c.fill - lineV) <= .055) fx.perfect(c.px, c.py - cupDim().h * .5);
+      S.pourJar = -1; S.noteT = 0;
+    }
     if (S.shakeHold) endShake();
     if (S.drag) endDrag();
   }
@@ -815,7 +1011,7 @@ export function openMilkTea(opts = {}) {
     }
   }, {capture: true, signal});
   window.addEventListener('resize', () => { if (!closed) fit(); }, {signal});
-  window.addEventListener('blur', () => { if (!closed) { S.pourJar = -1; S.shakeHold = false; S.sh.target = 0; S.drag = null; } }, {signal});
+  window.addEventListener('blur', () => { if (!closed) { fx.sfx('pour', 0); S.pourJar = -1; S.shakeHold = false; S.sh.target = 0; S.drag = null; } }, {signal});
   root.addEventListener('contextmenu', e => e.preventDefault(), {signal});
   q('.again').addEventListener('click', () => { if (!closed) startShift(); }, {signal});
   q('.leave').addEventListener('click', () => close('silent'), {signal});
@@ -825,6 +1021,8 @@ export function openMilkTea(opts = {}) {
     closed = true; if (raf) { cancelAnimationFrame(raf); raf = 0; }
     ac.abort();
     if (root.parentNode) root.remove(); if (styleEl.parentNode) styleEl.remove();
+    fx.destroy();
+    if (opts.debug) { try { if (window.__mtDbg && window.__mtDbg.S === S) delete window.__mtDbg; } catch (e) {} }
     S.orders.length = 0; S.fx.length = 0; S.cup = null; S.tr = [];
   }
   // ---- 开跑 ----
@@ -836,5 +1034,6 @@ export function openMilkTea(opts = {}) {
     raf = requestAnimationFrame(tick);
   };
   raf = requestAnimationFrame(tick);
+  if (opts.debug) window.__mtDbg = {S: S, LAY: LAY, L: L, TEA: TEA};   // 验收用：只有测试页传 debug 才会挂出来，关闭时删掉
   return {close() { close(); }};
 }
