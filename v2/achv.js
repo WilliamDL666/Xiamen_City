@@ -64,6 +64,7 @@ const ACHV = [
   {id: 'sea_all', cat: '出游', n: '海上玩家', d: '四种海上体验都玩过', ic: '⛵', goal: 4, r: 0, on: 'sea_trip', count: 'unique'},
   {id: 'show_fireworks', cat: '出游', n: '看烟花', d: '在观赏台阶上看完一场烟花', ic: '🎆', goal: 1, r: 0, on: 'show_fw', count: 'times'},
   {id: 'show_drones', cat: '出游', n: '看无人机秀', d: '在鹭江边看完一场无人机灯光秀', ic: '✨', goal: 1, r: 0, on: 'show_dr', count: 'times'},
+  {id: 'boat_buy', cat: '出游', n: '船长', d: '买下一条自己的船', ic: '⚓', goal: 1, r: 0, on: 'boat_buy', count: 'times'},
   {id: 'sport_pk5', cat: '生活', n: '点球王', d: '点球大战 5 罚全中', ic: '⚽', goal: 1, r: 0, on: 'sport_pk5', count: 'times'},
   {id: 'job_courier100', cat: '生活', n: '快递 100 件', d: '在鹭岛快递驿站送出 100 件快递', ic: '📦', goal: 100, r: 0, on: 'job_unit', count: 'times', arg: 'courier'},
   {id: 'shelf_6', cat: '生活', n: '我的厦门小屋', d: '在家里的置物架上摆满一层（6 样）', ic: '🧸', goal: 1, r: 0, on: 'shelf_full', count: 'times'},   // 奖励总额已经到 3000 上限，这个只给成就不给钱（shelf.js）

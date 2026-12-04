@@ -9,11 +9,11 @@
 //   摩托 90 秒、帆船 150 秒（帆船顺风快、顶风慢，屏幕上有风向箭头）。到时间自动开回码头。
 // 模型：先用简单占位；用户 Tripo 的 veh_yacht / veh_jetski / veh_sailboat（生图建模导入到 assets/bld/）到了，把文件名加进 GLB_READY 就换上。
 // 事件：sea_trip（id，成就按不同项目计数）。对外 ctx.sea = {busy(), state(), addVoucher(id, n)}
-import {makeToy} from './toy.js?v=640';
+import {makeToy} from './toy.js?v=641';
 
 export async function makeSeaFun(ctx) {
   const {THREE, scene} = ctx, PI = Math.PI, TAU = PI * 2;
-  const DATA = await fetch('./data/content/shop_items.json?v=640').then(r => r.json()).catch(() => null);
+  const DATA = await fetch('./data/content/shop_items.json?v=641').then(r => r.json()).catch(() => null);
   const ITEMS = {}; for (const o of (DATA && DATA.sea) || []) ITEMS[o.id] = o;
   const ORDER = ['yacht_tour', 'jet_ski', 'sailing_lesson', 'night_boat'];
   const HOURS = {yacht_tour: [540, 1080], jet_ski: [540, 1080], sailing_lesson: [540, 1020], night_boat: [1140, 1380]};
@@ -163,7 +163,7 @@ export async function makeSeaFun(ctx) {
   let menuOn = false;
   function openMenu() {const m = mday();
     menu.innerHTML = '<b>🛥️ 海上世界游艇码头</b><br>' + ORDER.map((id, i) => {const it = ITEMS[id], [a, z] = HOURS[id], open = m >= a && m < z, v = S.vouchers[id] || 0;
-      return `<kbd>${i + 1}</kbd> ${it.n} · ${v ? `有券 ${v} 张` : '¥' + it.p}${open ? '' : `（${hm(a)}–${hm(z)}）`}`;}).join('<br>') + '<br><small>数字键选 · Esc 关 · 手机网购里买的券在这儿用</small>';
+      return `<kbd>${i + 1}</kbd> ${it.n} · ${v ? `有券 ${v} 张` : '¥' + it.p}${open ? '' : `（${hm(a)}–${hm(z)}）`}`;}).join('<br>') + '<br><kbd>5</kbd> 租船 · 买船 · 开自己的船（自己开，鹭江、鼓浪屿随便去）<br><small>数字键选 · Esc 关 · 手机网购里买的券在这儿用</small>';
     menu.style.display = 'block'; menuOn = true; if (window.xmUI && xmUI.hold) xmUI.hold('sea');}
   function closeMenu() {menu.style.display = 'none'; menuOn = false; if (window.xmUI && xmUI.release) xmUI.release('sea');}
   function buy(i) {const id = ORDER[i], it = ITEMS[id]; if (!it) return; const m = mday(), [a, z] = HOURS[id];
@@ -172,7 +172,8 @@ export async function makeSeaFun(ctx) {
     if (S.vouchers[id] > 0) {S.vouchers[id]--; save(); toast('用了一张券', it.n);}
     else {const W = ctx.wallet; if (!W || !W.spend(it.p, `海上体验 · ${it.n}`)) {toast('钱不够', `${it.n} ¥${it.p}，手里只有 ¥${W ? W.money : 0}`); return;}}
     start(id);}
-  addEventListener('keydown', e => {if (!menuOn) return; const m = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
+  addEventListener('keydown', e => {if (!menuOn) return; const m = /^(?:Digit|Numpad)([1-5])$/.exec(e.code);
+    if (m && m[1] === '5') {e.stopImmediatePropagation(); e.preventDefault(); closeMenu(); if (ctx.myboat) ctx.myboat.open(); return;}   // 租船、买船（myboat.js）
     if (m) {e.stopImmediatePropagation(); e.preventDefault(); buy(+m[1] - 1);} else if (e.code === 'Escape' || e.code === 'KeyF') {e.stopImmediatePropagation(); e.preventDefault(); closeMenu();}}, true);
   let nearPier = false;
   (ctx.fTake = ctx.fTake || []).push(() => nearPier && !R && !menuOn);   // 站在栈桥提示圈里：F 先给海上体验，别先上车（garage.js 会问）
@@ -184,6 +185,6 @@ export async function makeSeaFun(ctx) {
     else show();});
   setTimeout(() => {const A = MA(); if (A && ctx.spots && !ctx.spots.some(s => s.name === '海上世界 · 游艇码头')) ctx.spots.push({name: '海上世界 · 游艇码头', sub: '海上体验：游艇、海上摩托、帆船、夜游小艇', x: A.pier.x, z: A.pier.z, yaw: A.pier.yaw});}, 5000);
   const addVoucher = (id, n = 1) => {if (!ITEMS[id]) return false; S.vouchers[id] = (S.vouchers[id] || 0) + n; save(); return true;};
-  import('./boats.js?v=640').then(m => m.makeBoats(ctx)).catch(e => console.error('风景船', e));   // 生图建模 12-05：码头外、鹭江边的渔船和码头里停的游艇
-  return ctx.sea = {busy, addVoucher, state: () => JSON.parse(JSON.stringify(S)), start};
+  import('./boats.js?v=641').then(m => m.makeBoats(ctx)).catch(e => console.error('风景船', e));   // 生图建模 12-05：码头外、鹭江边的渔船和码头里停的游艇
+  return ctx.sea = {busy, addVoucher, state: () => JSON.parse(JSON.stringify(S)), start, model, berth, MA, seatLocal, outLocal};   // model / berth 给 myboat.js（租船、买船）用
 }

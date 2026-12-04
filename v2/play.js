@@ -99,6 +99,7 @@ export function makePlay(ctx) {
     // 地铁上：当提前下车（票进闸时已经扣了），在 teleport 里下车（总策划 12-06）
     if (ctx.work && ctx.work.cur && ctx.work.cur()) return '正在上班，先下班（Esc）';
     if (ctx.sport && ctx.sport.busy && ctx.sport.busy()) return '正在运动，先结束（Esc）';
+    if (ctx.myboat && ctx.myboat.busy()) return '正在开船，靠码头按 F 下船（连按两次 Esc 叫拖船）';
     if (ctx.sea && ctx.sea.busy()) return '正在海上（Esc 回码头）';
     if (ctx.flight && ctx.flight.busy()) return '正在坐飞机（Esc 跳到降落）';
     if (ctx.ferrisRide && ctx.ferrisRide.busy()) return '正在坐摩天轮，转到底下才能走（Esc 提前下）';
