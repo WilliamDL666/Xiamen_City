@@ -13,7 +13,7 @@
 // 对外：ctx.life = {owned, onBuy, onPlace, onStow, biz, onBizBuy, onBizUpgrade, onBizHire, state, items}；变了发 ctx.emit('life')。
 export async function makeLife(ctx) {
   const {THREE, scene} = ctx, PI = Math.PI;
-  const DATA = await fetch('./data/content/shop_items.json?v=644').then(r => r.json()).catch(() => null);
+  const DATA = await fetch('./data/content/shop_items.json?v=645').then(r => r.json()).catch(() => null);
   if (!DATA) return null;
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
   const emit = () => {try {ctx.emit && ctx.emit('life');} catch (e) {}};
@@ -166,10 +166,14 @@ export async function makeLife(ctx) {
   function biz(id) {const b = BZ[id]; if (!b) return null; const st = S.biz[id], [j, jn] = BIZ_JOB[id] || [], lv = jobLv(j);
     if (!st) return {owned: false, canBuy: lv >= NEED_LV, need: `${jn}打工 Lv${NEED_LV}（现在 Lv${lv}）`, level: 0, staff: []};
     const t = dayCalc(id, day());
-    return {owned: true, canBuy: false, level: st.level, staff: st.staff.slice(), days: Math.max(1, day() - st.since + 1), income: t.income,
+    return {owned: true, canBuy: false, name: st.name || defName(id), level: st.level, staff: st.staff.slice(), days: Math.max(1, day() - st.since + 1), income: t.income,
       today: {t: t.ev ? t.ev.t : '', pct: t.evP, income: t.income, rev: t.rev}, reviews: st.reviews.slice()};}
   const money = () => ctx.wallet ? ctx.wallet.money : 0;
   const pay = (n, what) => {const W = ctx.wallet; if (!W) return '钱包还没好'; if (!W.spend(n, what)) return `钱不够：${what}要 ¥${n}，手里只有 ¥${money()}`; return null;};
+  // 改店名（「我的店」App 里输入框）：默认「小鹭的××店」，最多 8 个字；招牌（myshop3d.js）读 biz(id).name
+  const defName = id => `${(() => {try {return localStorage.getItem('xm.shopOwner') || '小鹭';} catch (e) {return '小鹭';}})()}的${BIZ_NAME[id]}`;
+  function onBizRename(id, name) {const st = S.biz[id]; if (!st) return '先盘下这家店'; name = String(name || '').trim(); if (!name) return '店名不能空着';
+    if ([...name].length > 8) return '店名最多 8 个字'; st.name = name; save(); emit(); toast('店名改好了', `招牌换成「${name}」`); return true;}
   function onBizBuy(id) {const b = BZ[id], s0 = biz(id); if (!b) return '没有这家店'; if (s0.owned) return '已经是你的店了';
     if (!s0.canBuy) return `还没解锁：${s0.need}`;
     const e = pay(b.buy, `盘下${BIZ_NAME[id]}`); if (e) return e;
@@ -195,6 +199,11 @@ export async function makeLife(ctx) {
   let bizT = 0;
   (ctx.onFrame = ctx.onFrame || []).push(dt => {bizT -= dt || 0; if (bizT > 0) return; bizT = 3; if (Object.keys(S.biz).length) settle();});
 
+  // 手机里的输入框（改店名）打字时，按键别冒到 window 上触发游戏快捷键（走路、换模式、跳）；回车 = 点「改店名」
+  (function hookPhoneInput(n = 0) {const ph = document.getElementById('gphone'); if (!ph) {if (n < 60) setTimeout(() => hookPhoneInput(n + 1), 500); return;}
+    ph.addEventListener('keydown', e => {const t = e.target; if (!t || !/^(INPUT|TEXTAREA)$/.test(t.tagName)) return; e.stopPropagation();
+      if (e.key === 'Enter' && /^xl-bname-/.test(t.id)) {const b = ph.querySelector(`[data-xl="bname:${t.id.slice(9)}"]`); if (b) b.click();}});
+    ph.addEventListener('keyup', e => {if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) e.stopPropagation();});})();
   const owned = () => S.own.map(u => ({id: u.id, placed: !!u.placed, home: u.home || null}));
-  return ctx.life = Object.assign(ctx.life || {}, {owned, onBuy, onPlace, onStow, biz, onBizBuy, onBizUpgrade, onBizHire, settle, items: () => ALL, state: () => JSON.parse(JSON.stringify(S))});
+  return ctx.life = Object.assign(ctx.life || {}, {owned, onBuy, onPlace, onStow, biz, onBizBuy, onBizUpgrade, onBizHire, onBizRename, settle, items: () => ALL, state: () => JSON.parse(JSON.stringify(S))});
 }

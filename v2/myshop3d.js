@@ -6,7 +6,7 @@
 //   · 营业时间门口排队的客人：人数按今天的营业额（每 ¥350 一个，最多 6 个；奶茶店用店里原有的排队点，别的店沿门口往外排）。
 // 店的位置：奶茶店、沙茶面店读 ctx.workShops.milktea / yuehua 的 door（yaw 是朝店里看的方向）；烧烤店读打工员工位（ctx.work.jobs() 的 stall）。
 // 不改原来的店铺文件，全部是另加的小物件；每 2 秒按 ctx.life.biz() 刷新一次，离得远（400 米外）不画。
-import {makeToy} from './toy.js?v=644';
+import {makeToy} from './toy.js?v=645';
 
 export function makeMyShop3D(ctx) {
   const {THREE, scene} = ctx, PI = Math.PI, TOY = makeToy(THREE);
@@ -47,12 +47,13 @@ export function makeMyShop3D(ctx) {
   // ---- 招牌（画布）----
   function signTex(id) {const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256; const q = cv.getContext('2d'), [bg, fg] = COL[id];
     q.fillStyle = bg; q.fillRect(0, 0, 1024, 256); q.strokeStyle = fg; q.lineWidth = 10; q.strokeRect(14, 14, 996, 228);
-    const t = `${OWNER}的${KIND[id]}`; let fs = 130; q.font = `900 ${fs}px "Microsoft YaHei",sans-serif`; while (q.measureText(t).width > 900 && fs > 60) {fs -= 6; q.font = `900 ${fs}px "Microsoft YaHei",sans-serif`;}
+    // 店名：「我的店」App 里改的；没改过就是「店主名的××店」
+    const t = (NAME[id] || `${OWNER}的${KIND[id]}`); let fs = 130; q.font = `900 ${fs}px "Microsoft YaHei",sans-serif`; while (q.measureText(t).width > 900 && fs > 60) {fs -= 6; q.font = `900 ${fs}px "Microsoft YaHei",sans-serif`;}
     q.fillStyle = fg; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(t, 512, 120); q.font = '600 34px "Microsoft YaHei",sans-serif'; q.fillText('新店主 · 照常营业', 512, 214);
     const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; return tx;}
 
   // ---- 搭一家店的装饰（按档次、员工、排队人数重搭）----
-  const G = {}, KEY = {};
+  const G = {}, KEY = {}, NAME = {};
   const LOOKS = [{shirt: '#e85d4a', pants: '#2a2f3a', hair: '#1d1a18'}, {shirt: '#4a8fd8', pants: '#3a3f47', hair: '#4a3428'}, {shirt: '#f2c14e', pants: '#2b3a55', hair: '#1d1a18'}, {shirt: '#7cc47f', pants: '#5a4a3a', hair: '#2a201b'}, {shirt: '#ffffff', pants: '#2b2d31', hair: '#a19e97'}, {shirt: '#c08bd8', pants: '#3a4a6a', hair: '#1d1a18'}];
   function build(id, st) {
     const sp = spotOf(id); if (!sp) return;
@@ -70,7 +71,11 @@ export function makeMyShop3D(ctx) {
     // 2 档：门口两盆绿植
     if (st.level >= 2) for (const s of [-1, 1]) {const [x, , z] = at(.6, s * (sp.signW / 2 + .3)); cyl(g, .26, .2, .45, x, p.y, z, '#b5653a'); ball(g, .4, x, p.y + .85, z, '#3f8a4a'); ball(g, .22, x + .15, p.y + 1.15, z, '#4fa05a');}
     // 3 档：外摆两张小桌四张凳；4 档再加两张、门头一串灯泡
-    if (st.level >= 3) {const n = st.level >= 4 ? 4 : 2; for (let i = 0; i < n; i++) {const s = (i % 2 ? 1 : -1) * 1.4, o = 2.2 + Math.floor(i / 2) * 1.8, [x, , z] = at(o, s);
+    const pil = id === 'milktea' ? pillar(sp) : null;   // 奶茶店在骑楼下：外摆只留一套，贴着骑楼柱子放在柱子那一排，不挡人行道（总策划 12-06）
+    if (st.level >= 3 && pil) {const d = pil.s > 0 ? -1 : 1, [x, , z] = at(pil.o, pil.s + d * .95);
+      cyl(g, .38, .38, .05, x, p.y + .7, z, '#f4efe6'); cyl(g, .05, .05, .7, x, p.y, z, '#5a5f64');
+      for (const [o2, s2, c] of [[pil.o + .6, pil.s + d * .95, '#2f6fb8'], [pil.o, pil.s + d * 1.65, '#d63b2f']]) {const [sx, , sz] = at(o2, s2); cyl(g, .17, .17, .42, sx, p.y, sz, c);}}
+    else if (st.level >= 3) {const n = st.level >= 4 ? 4 : 2; for (let i = 0; i < n; i++) {const s = (i % 2 ? 1 : -1) * 1.4, o = 2.2 + Math.floor(i / 2) * 1.8, [x, , z] = at(o, s);
       cyl(g, .38, .38, .05, x, p.y + .7, z, '#f4efe6'); cyl(g, .05, .05, .7, x, p.y, z, '#5a5f64');
       for (const k of [-1, 1]) {const [sx, , sz] = at(o, s + k * .65); cyl(g, .17, .17, .42, sx, p.y, sz, k > 0 ? '#2f6fb8' : '#d63b2f');}}}
     if (st.level >= 4) {const lit = new THREE.MeshBasicMaterial({color: '#ffd98a'}); lit.userData.noToy = true; for (let i = 0; i <= 10; i++) {const s = -sp.signW / 2 - .3 + (sp.signW + .6) * i / 10 + (sp.sOff || 0), sag = Math.sin(i / 10 * PI) * .25, [x, y, z] = at((sp.oOff || 0) + .4, s, sp.signY + sp.signW / 8 + .35 - sag);
@@ -84,12 +89,20 @@ export function makeMyShop3D(ctx) {
       const av = TOY.chibi(LOOKS[i % LOOKS.length]); av.traverse(o => {if (o.isMesh) o.castShadow = true;}); av.position.set(x, y, z); av.rotation.y = yawOut + PI; g.add(av);}
     g.userData.noFarCull = false; scene.add(g); G[id] = g;
   }
+  // 骑楼柱子：门口往外 1～5 米、左右 4 米内按挡人规则扫一遍，离门最近的那根柱子的中心（门口坐标系里的 o 往外、s 横向）
+  function pillar(sp) {const {p, out, side} = sp; let best = null;
+    for (let o = 1; o <= 5; o += .25) for (let s = -4; s <= 4; s += .25) {const x = p.x + out[0] * o + side[0] * s, z = p.z + out[1] * o + side[1] * s;
+      if (ctx.blocked && ctx.blocked(x, z, p.y + .05)) {const d = Math.hypot(o, s); if (!best || d < best.d) best = {o, s, d};}}
+    if (!best) return null; let so = 0, ss = 0, n = 0;
+    for (let o = best.o - .8; o <= best.o + .8; o += .2) for (let s = best.s - .8; s <= best.s + .8; s += .2) {const x = p.x + out[0] * o + side[0] * s, z = p.z + out[1] * o + side[1] * s; if (ctx.blocked(x, z, p.y + .05)) {so += o; ss += s; n++;}}
+    return n ? {o: so / n, s: ss / n} : best;}
   function clear(id) {const g = G[id]; if (!g) return; scene.remove(g); g.traverse(o => {if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map && o.material.map.isCanvasTexture) o.material.map.dispose();}); G[id] = null;}
 
   // ---- 每 2 秒对一次状态 ----
   function want(id) {const L = ctx.life, b = L && L.biz ? L.biz(id) : null; if (!b || !b.owned) return null;
     const m = mday(), [a, z] = HOURS[id], open = m >= a && m < z, rev = (b.today && (b.today.rev || b.today.income)) || 0;
-    return {level: b.level || 0, staff: b.staff || [], queue: open ? Math.max(1, Math.min(6, Math.round(rev / 350))) : 0};}
+    NAME[id] = b.name || null;
+    return {name: b.name || '', level: b.level || 0, staff: b.staff || [], queue: open ? Math.max(1, Math.min(6, Math.round(rev / 350))) : 0};}
   let t = 0;
   (ctx.onFrame = ctx.onFrame || []).push(dt => {t -= dt || 0; if (t > 0) return; t = 2; const P = ctx.__P;
     for (const id of ['milktea', 'noodle', 'bbq']) {const st = want(id), k = st ? JSON.stringify(st) + OWNER : '';

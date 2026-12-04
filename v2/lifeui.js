@@ -11,7 +11,7 @@
 //   onBizBuy(id) / onBizUpgrade(id) / onBizHire(id, k)    盘店、升下一档、雇第 k 种员工
 // 状态变了请 ctx.emit('life')，开着的页面会重画。
 // 摆放模式也能单独调：xmUI.placeMode({home, item, onPlace(spot), onCancel()}) → {close()}
-import {LIFE_ART} from './ui_art.js?v=644';
+import {LIFE_ART} from './ui_art.js?v=645';
 const xmUI = window.xmUI = window.xmUI || {};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const C = () => window.__v2 && window.__v2.ctx;
@@ -21,7 +21,7 @@ const call = (fn, ...a) => {try {return fn(...a);} catch (e) {console.error('生
 
 // ---------- 商品数据 ----------
 let DATA = null;
-fetch(new URL('./data/content/shop_items.json?v=644', import.meta.url)).then(r => r.json()).then(d => {DATA = d; rerender();}).catch(e => console.error('商品数据', e));
+fetch(new URL('./data/content/shop_items.json?v=645', import.meta.url)).then(r => r.json()).then(d => {DATA = d; rerender();}).catch(e => console.error('商品数据', e));
 const ITEMS = () => {const A = []; if (DATA) for (const k of ['online', 'furniture', 'cat', 'car', 'sea']) for (const o of DATA[k] || []) A.push(Object.assign({kind: k}, o)); return A;};
 const byId = id => ITEMS().find(o => o.id === id);
 // 页签：网购的 5 类 + 家具、猫用品、改车、海上体验
@@ -218,7 +218,9 @@ ${s.owned ? `<span class="inc">${s.today && s.today.income != null ? '+' + yuan(
 function bizDetail(id, b, s) {
   const m = BIZ[id] || {n: id, e: '🏪', c1: '#eee', c2: '#999'}, lv = s.level || 0, staff = s.staff || [];
   let h = `<button class="xs-link" data-xl="bsel:"><span>‹ 全部店铺</span><i></i></button>
-<div class="xl-bhd" style="--c1:${m.c1};--c2:${m.c2}"><span class="pic">${m.e}</span><div><small>${s.owned ? '我的店' : '可以盘下的店'}</small><b>${m.n}</b><span>${s.owned ? `开张第 ${s.days || 1} 天 · 第 ${lv} 档装修` : `盘店价 ${yuan(b.buy)}`}</span></div></div>${msgHTML()}`;
+<div class="xl-bhd" style="--c1:${m.c1};--c2:${m.c2}"><span class="pic">${m.e}</span><div><small>${s.owned ? '我的店' : '可以盘下的店'}</small><b>${s.owned && s.name ? esc(s.name) : m.n}</b><span>${s.owned ? `开张第 ${s.days || 1} 天 · 第 ${lv} 档装修` : `盘店价 ${yuan(b.buy)}`}</span></div></div>${msgHTML()}`;
+  // 玩法设计 12-06：改店名（招牌跟着变，最多 8 个字）
+  if (s.owned) h += `<div class="card" style="padding:8px 10px"><div style="display:flex;gap:6px;align-items:center;text-align:left"><span style="font-size:12px;opacity:.7;white-space:nowrap">店名</span><input id="xl-bname-${id}" maxlength="8" value="${esc(s.name || '')}" spellcheck="false" style="flex:1;min-width:0;border:1px solid rgba(0,0,0,.15);border-radius:8px;padding:6px 8px;font:inherit"><button class="b1" data-xl="bname:${id}" style="white-space:nowrap">改店名</button></div></div>`;
   if (!s.owned) {
     h += `<div class="card xl-own"><div class="r"><span>盘店价</span><b>${yuan(b.buy)}</b></div><div class="r"><span>条件</span><b>${esc(s.need || `${m.job} Lv5`)}</b></div>
 <button class="xl-buy${s.canBuy ? '' : ' off'}" data-xl="bbuy:${id}">${s.canBuy ? `盘下这家店 · ${yuan(b.buy)}` : '还没解锁'}</button></div>`;
@@ -239,6 +241,7 @@ ${on ? '<span class="ok">在岗</span>' : s.owned ? `<button class="b1" data-xl=
 function bizClick(k, a, b) {
   const l = L();
   if (k === 'bsel') {bizSel = a || null; msg = null; rerender(); scrollTop(); return;}
+  if (k === 'bname') {const inp = document.getElementById('xl-bname-' + a); if (!l || !l.onBizRename) {note('改店名还没接上', true); return;} const r = call(l.onBizRename, a, inp ? inp.value : ''); if (typeof r === 'string') note(r, true); else {note('店名改好了，招牌跟着换'); rerender();} return;}
   const fn = {bbuy: 'onBizBuy', bup: 'onBizUpgrade', bhire: 'onBizHire'}[k]; if (!fn) return;
   if (!l || !l[fn]) {note(`开店还没接上（ctx.life.${fn}）`, true); return;}
   const r = call(l[fn], a, b != null ? +b : undefined);

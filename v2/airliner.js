@@ -177,6 +177,6 @@ export async function makeAirliner(ctx) {
   const api = ctx.airliner = {play, update, pos, root, seg: () => seg, rate: 1, stands: STANDS.length, _end: 'park', seat, onboard: () => onboard, setOnboard: v => {forceOn = v; cabT = 0;}, cabinLayout: CAB};
   parkAt(0); apply();
   (ctx.onFrame = ctx.onFrame || []).push(update);
-  import('./apron.js?v=644').then(m => m.makeApron(ctx)).catch(e => console.error('停机坪车', e));   // 生图建模 12-05：推飞机拖车、摆渡车、行李拖车、加油车（用户 Tripo 模型）
+  import('./apron.js?v=645').then(m => m.makeApron(ctx)).catch(e => console.error('停机坪车', e));   // 生图建模 12-05：推飞机拖车、摆渡车、行李拖车、加油车（用户 Tripo 模型）
   return api;
 }
