@@ -21,7 +21,7 @@
 import {SHAPES, sampleShape} from './skyshow_shapes.js';
 
 const MAX_PARTICLES = 6000;
-const MAX_DRONES = 1000;
+const MAX_DRONES = 1600;   // 玩法设计 12-05：1000 → 1600（光点缩小以后亮度靠数量撑，「厦」这种笔画多的字也要点够）
 const FIRE_STYLES = ['peony_red', 'peony_gold', 'peony_white', 'willow_gold', 'ring_blue',
   'heart_pink', 'crossette', 'crackle', 'fan', 'finale'];
 const SHAPE_COLORS = {
@@ -423,7 +423,7 @@ export function makeSkyShow(opts) {
     });
     const pts = new T.Points(geo, mat);
     pts.frustumCulled = false; pts.renderOrder = 20;
-    const group = new T.Group(); group.name = 'skyshow_fireworks'; group.add(pts);
+    const group = new T.Group(); group.name = 'skyshow_fireworks'; group.add(pts); group.userData.noFarCull = group.userData.metroKeep = true;   // 同上（玩法设计 12-05）
     scene.add(group);
     fx.group = group; fx.points = pts; fx.geo = geo; fx.mat = mat; fx.attrs = A;
     // 海面反光贴片：3 块轮流用（每块都是一次大面片，少一点省填充率）
@@ -854,7 +854,7 @@ export function makeSkyShow(opts) {
     });
     const pts = new T.Points(geo, mat);
     pts.frustumCulled = false; pts.renderOrder = 19;
-    const group = new T.Group(); group.name = 'skyshow_drones'; group.add(pts);
+    const group = new T.Group(); group.name = 'skyshow_drones'; group.add(pts); group.userData.noFarCull = group.userData.metroKeep = true;   // 玩法设计 12-05：别让游戏的远处剔除 / 室内隐藏按「点都在原点」的包围盒把它藏掉（stop 后马上再放就看不见）
     scene.add(group);
     dr.group = group; dr.points = pts; dr.geo = geo; dr.mat = mat;
     dr.n = n; dr.pos = pos; dr.aColor = col;

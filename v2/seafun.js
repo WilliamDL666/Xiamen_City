@@ -9,11 +9,11 @@
 //   摩托 90 秒、帆船 150 秒（帆船顺风快、顶风慢，屏幕上有风向箭头）。到时间自动开回码头。
 // 模型：先用简单占位；用户 Tripo 的 veh_yacht / veh_jetski / veh_sailboat（生图建模导入到 assets/bld/）到了，把文件名加进 GLB_READY 就换上。
 // 事件：sea_trip（id，成就按不同项目计数）。对外 ctx.sea = {busy(), state(), addVoucher(id, n)}
-import {makeToy} from './toy.js?v=635';
+import {makeToy} from './toy.js?v=636';
 
 export async function makeSeaFun(ctx) {
   const {THREE, scene} = ctx, PI = Math.PI, TAU = PI * 2;
-  const DATA = await fetch('./data/content/shop_items.json?v=635').then(r => r.json()).catch(() => null);
+  const DATA = await fetch('./data/content/shop_items.json?v=636').then(r => r.json()).catch(() => null);
   const ITEMS = {}; for (const o of (DATA && DATA.sea) || []) ITEMS[o.id] = o;
   const ORDER = ['yacht_tour', 'jet_ski', 'sailing_lesson', 'night_boat'];
   const HOURS = {yacht_tour: [540, 1080], jet_ski: [540, 1080], sailing_lesson: [540, 1020], night_boat: [1140, 1380]};

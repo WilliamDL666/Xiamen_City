@@ -49,12 +49,15 @@ function centeredText(g, str, W, H, maxW, maxH, color) {
   let size = maxH;
   g.textAlign = 'center'; g.textBaseline = 'middle';
   for (let i = 0; i < 40; i++) {
-    g.font = '900 ' + size.toFixed(1) + 'px "Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif';
+    g.font = '300 ' + size.toFixed(1) + 'px "Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif';
     if (g.measureText(str).width <= maxW) break;
     size *= 0.94;
   }
   g.fillStyle = color;
   g.fillText(str, W / 2, H / 2 + size * 0.03);
+  // 玩法设计 12-05：字用细体（300）再描一点点边：笔画面积小，按笔画均匀铺点时点距跟着变小，「厦」里面的横也分得开（粗体会糊成一块）；画布放大一倍保细节
+  g.strokeStyle = color; g.lineJoin = 'round'; g.lineWidth = size * 0.012;
+  g.strokeText(str, W / 2, H / 2 + size * 0.03);
 }
 // 竖向波浪线（热气、面条）
 function wiggleV(g, x, y0, y1, amp, width, color) {
@@ -180,12 +183,12 @@ export const SHAPES = {
   },
 
   text_xiamen: {
-    name: '「厦门」二字', w: 450, h: 230, size: 420, anim: 'shimmer',
+    name: '「厦门」二字', w: 900, h: 460, size: 290, anim: 'shimmer', grid: true,
     draw(g, W, H) { centeredText(g, '厦门', W, H, W * 0.90, H * 0.72, WHITE); },
   },
 
   text_welcome: {
-    name: '「欢迎你」', w: 580, h: 230, size: 450, anim: 'shimmer',
+    name: '「欢迎你」', w: 1160, h: 460, size: 340, anim: 'shimmer', grid: true,
     draw(g, W, H) { centeredText(g, '欢迎你', W, H, W * 0.92, H * 0.70, WHITE); },
   },
 
@@ -460,10 +463,22 @@ export function sampleShape(id, count) {
   if (!cand.length || maxX < 0) { minX = 0; maxX = W; minY = 0; maxY = H; }
 
   // 打乱后取前 count 个（点会落在图形上；特别小的图允许重复补足）
-  const n = cand.length / 3;
-  const order = new Uint32Array(n);
+  let n = cand.length / 3;
+  let order = new Uint32Array(n);
   for (let i = 0; i < n; i++) order[i] = i;
   shuffle(order);
+  // 玩法设计 12-05：字（def.grid）按笔画均匀铺点：在笔画像素上按方格取点，间距按「笔画面积 / 点数」算，点不扎堆、笔画不留洞
+  if (def.grid && n > count) {
+    const has = new Uint8Array(W * H); for (let i = 0; i < n; i++) has[cand[i * 3 + 1] * W + cand[i * 3]] = 1;
+    let step = Math.sqrt(n / count), pick = [];
+    for (let tries = 0; tries < 12; tries++) {pick = [];
+      for (let y = step / 2; y < H; y += step) for (let x = ((Math.floor(y / step) % 2) ? step : step / 2); x < W; x += step) {const xi = Math.round(x), yi = Math.round(y); if (xi < W && has[yi * W + xi]) pick.push(xi, yi);}
+      const m = pick.length / 2; if (m >= count && m < count * 1.12) break; step *= Math.sqrt(m / count);}
+    const idx = new Map(); for (let i = 0; i < n; i++) idx.set(cand[i * 3 + 1] * W + cand[i * 3], i);
+    const sel = []; for (let i = 0; i < pick.length; i += 2) sel.push(idx.get(pick[i + 1] * W + pick[i]));
+    const keep = new Uint32Array(sel.length); sel.forEach((v, i) => {keep[i] = v;}); shuffle(keep);   // 多出来的随机去掉几颗
+    if (keep.length >= count) {order = keep; n = keep.length;}
+  }
 
   const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
   const span = Math.max(maxX - minX, maxY - minY) || 1;

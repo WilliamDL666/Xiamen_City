@@ -9,12 +9,12 @@
 // ③ 到点就放：在哪都会放（远处也看得到）；开场前 60 分钟（游戏时间，真 1 分钟）手机提醒一次。观赏点开场前 60 分钟到散场后 20 分钟有一群路人坐台阶、站岸边，头顶偶尔冒一句 crowd 里的话。
 // ④ 到观赏点按 F 坐下：坐到最近的空台阶，镜头切到观赏点的 cam（鼠标可以转头），Esc 站起来。去玩里「看烟花 / 看无人机秀」直达台阶。
 // 事件：show_watch {kind: 'fireworks' | 'drones', id}（在现场看完一场）→ achv.js。对外 ctx.showtime = {next(kind), calendar, playing(), sky}
-import {makeSkyShow} from './skyshow.js?v=635';
-import {makeFolk} from './toyfolk.js?v=635';
+import {makeSkyShow} from './skyshow.js?v=636';
+import {makeFolk} from './toyfolk.js?v=636';
 
 export async function makeShowTime(ctx) {
   const {THREE, scene} = ctx, PI = Math.PI;
-  const DATA = await fetch('./data/content/shows.json?v=635').then(r => r.json()).catch(() => null) || {};
+  const DATA = await fetch('./data/content/shows.json?v=636').then(r => r.json()).catch(() => null) || {};
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
   const emit = (e, v) => {try {ctx.emit && ctx.emit(e, v);} catch (err) {}};
   const clock = () => ctx.game && ctx.game.clock ? ctx.game.clock() : 0, mday = () => ((clock() % 1440) + 1440) % 1440, dayN = () => Math.floor(clock() / 1440);
@@ -58,7 +58,7 @@ export async function makeShowTime(ctx) {
   sky.onEnd(() => {if (!cur) return; const c = cur; cur = null; endAt[c.where === 'yanwu' ? 'lujiang' : c.where] = {t: clock(), s: c}; if (watch && watch.kind === c.kind) {emit('show_watch', {kind: c.kind, id: c.p.id}); emit(c.kind === 'fireworks' ? 'show_fw' : 'show_dr', c.p.id); toast(`${c.p.n} 散场了`, pick(DATA.crowd && DATA.crowd.after) || '');}});
   function launch(s) {const V = VENUE[s.where] && VENUE[s.where](); if (!V) return; const sh = V.show, st = V.stand;
     try {if (s.kind === 'fireworks') sky.playFireworks(s.p, {x: sh.x, y: 0, z: sh.z});
-      else {const k = .55, C = V.cam; sky.playDrones(s.p, {x: sh.x, y: sh.y || 120, z: sh.z, face: Math.atan2(C.x - sh.x, C.z - sh.z), scale: 1.3, launch: {x: st.x + (sh.x - st.x) * k, y: 0, z: st.z + (sh.z - st.z) * k, spread: 300}});}   // 起飞场：岸边往表演中心 55% 的海面上，不从人头顶飞过去
+      else {const k = .55, C = V.cam; sky.playDrones(Object.assign({count: 1600}, s.p), {x: sh.x, y: sh.y || 120, z: sh.z, face: Math.atan2(C.x - sh.x, C.z - sh.z), scale: 1.3, launch: {x: st.x + (sh.x - st.x) * k, y: 0, z: st.z + (sh.z - st.z) * k, spread: 300}});}   // 起飞场：岸边往表演中心 55% 的海面上，不从人头顶飞过去
     } catch (e) {console.warn('夜空表演', e); return;}
     cur = s; toast(`${s.p.n} 开始了`, near(s) ? '抬头看！' : `在${V.n}，远远也看得到`);}
   const near = s => {const V = VENUE[s.where] && VENUE[s.where](), P = ctx.__P; return V && P && Math.hypot(P.x - V.stand.x, P.z - V.stand.z) < 120;};
@@ -120,11 +120,22 @@ export async function makeShowTime(ctx) {
   // 放的时候游戏时钟放慢到 1 秒 = 1 秒（平时 1 秒 = 1 分钟）：这一帧时钟往前走了多少，拿回 59/60。睡觉、快进这种一下跳很多的不管
   let lastClk = null;
   function slowClock() {const now = clock(); if (sky.playing && lastClk != null) {const d = now - lastClk; if (d > 0 && d < 3 && ctx.game && ctx.game.advance) ctx.game.advance(-d * 59 / 60);} lastClk = clock();}
+  // 云：表演的时候，镜头看表演中心那个方向 35° 以内的玩具云藏起来（白云比加法混合的光点亮，叠在前面就看不清图案），散场放回来
+  let cloudG = null, cloudHid = [];
+  const cv1 = new THREE.Vector3(), cv2 = new THREE.Vector3();
+  function clouds() {
+    if (!cloudG) cloudG = scene.children.find(o => o.isGroup && o.userData && o.userData.mat && o.children.length && o.children[0].isSprite) || null;
+    const want = cur && sky.playing ? VENUE[cur.where] && VENUE[cur.where]() : null, cam = ctx.camera && ctx.camera.position;
+    if (!want || !cloudG || !cam) {if (cloudHid.length) {for (const sp of cloudHid) sp.visible = true; cloudHid = [];} return;}
+    const sh = want.show; cv1.set(sh.x - cam.x, (sh.y || 120) - cam.y, sh.z - cam.z).normalize(); const cosA = Math.cos(35 / 180 * PI);
+    for (const sp of cloudG.children) {cv2.set(cloudG.position.x + sp.position.x - cam.x, cloudG.position.y + sp.position.y - cam.y, cloudG.position.z + sp.position.z - cam.z).normalize();
+      const hide = cv1.dot(cv2) > cosA; if (hide && sp.visible) {sp.visible = false; cloudHid.push(sp);} else if (!hide && !sp.visible && cloudHid.includes(sp)) {sp.visible = true; cloudHid = cloudHid.filter(q => q !== sp);}}
+  }
   let acc = 0;
   (ctx.onFrame = ctx.onFrame || []).push(dt => {
     dt = Math.min(dt || 0, .1);
     try {sky.update(dt);} catch (e) {}
-    slowClock();
+    slowClock(); clouds();
     if (bubT > 0) {bubT -= dt; if (bubT <= 0) bub.visible = false;}
     acc -= dt; if (acc > 0) return; acc = .5;
     syncTod(false); tick(); const want = crowdTick();
