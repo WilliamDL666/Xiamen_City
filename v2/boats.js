@@ -38,5 +38,7 @@ export async function makeBoats(ctx) {
     for (const b of boats) {if (cam && Math.abs(cam.x - b.g.position.x) + Math.abs(cam.z - b.g.position.z) > 1600) continue;
       b.g.position.y = Math.sin(t * 1.1 + b.ph) * .12; b.g.rotation.set(Math.sin(t * .8 + b.ph) * .025, b.yaw, Math.sin(t * 1.3 + b.ph * 2) * .035, 'YXZ');}
   });
-  return ctx.sceneryBoats = {boats, root};
+  ctx.sceneryBoats = {boats, root};
+  import('./wildlife.js?v=641').then(m => m.makeWildlife(ctx)).catch(e => console.error('海上生物', e));   // 12-05：海豚、海鸥、白鹭（要用上面的风景船当落脚点）
+  return ctx.sceneryBoats;
 }
