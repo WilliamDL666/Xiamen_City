@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>改车 · 测试页</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<style>
+  html,body{height:100%;margin:0;overflow:hidden;background:#dfe6ea;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+  #bar{position:fixed;left:12px;top:12px;display:flex;flex-wrap:wrap;gap:6px;max-width:760px;align-items:center}
+  #bar button,#bar select{font:inherit;font-size:13px;border:0;border-radius:9px;padding:6px 11px;cursor:pointer;background:#fff;color:#2b3a55;box-shadow:0 2px 0 #b9c4cc}
+  #bar button.on{background:#1f6fb2;color:#fff}
+  .lab{position:fixed;transform:translate(-50%,0);font-size:16px;font-weight:700;color:#2b3a55;pointer-events:none}
+  #info{position:fixed;left:12px;bottom:12px;font-size:12px;color:#2b3a55;background:rgba(255,255,255,.85);padding:6px 10px;border-radius:8px}
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<div id="info"></div>
+<script type="module">
+// 测试页（生图建模 12-05）：同一台车左边原样、右边改装；?car=car_sedan 指定车，?all 把所有车都改一遍看对不对齐
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {applyMod, clear, current} from './carmod.js?v=1';
+const CARS = ['car_mint', 'car_sedan', 'car_taxi', 'car_suv', 'car_van', 'car_sport', 'car_retro', 'car_mini_suv', 'car_wagon', 'car_pickup', 'car_offroad', 'car_hothatch', 'car_convert', 'car_bigsuv', 'car_evsedan', 'car_exec', 'car_benz_s', 'car_benz_g', 'car_police', 'moto_scooter', 'moto_sport'];
+const renderer = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true}); renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true; renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#dfe6ea');
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
+const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, .1, 300); camera.position.set(-4.5, 3.4, 11.5);
+const controls = new OrbitControls(camera, renderer.domElement); controls.target.set(0, .7, 0); controls.update();
+scene.add(new THREE.HemisphereLight('#ffffff', '#8a8f96', 1.0)); const sun = new THREE.DirectionalLight('#fff4e6', 2.4); sun.position.set(-6, 10, 8); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, {left: -10, right: 10, top: 10, bottom: -10}); scene.add(sun);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({color: '#c9d0d4', roughness: .9})); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const GL = new GLTFLoader();
+async function loadCar(name) {   // 和 garage.js carGlb 一样的准备：车窗半透明、内饰藏起来
+  const sc = (await GL.loadAsync(`../assets/cars/${name}.glb?v=12`)).scene;
+  sc.traverse(o => {if (o.name === 'interior') o.visible = false; if (!o.isMesh) return; o.castShadow = true; const m = o.material; if (m.userData.glass) {m.transparent = true; m.opacity = .5; m.depthWrite = false; m.side = THREE.DoubleSide; o.renderOrder = 2;}});
+  const g = new THREE.Group(); g.add(sc); return g;
+}
+const q = new URLSearchParams(location.search), info = document.getElementById('info');
+const labs = [];
+function label(t, p) {const el = document.createElement('div'); el.className = 'lab'; el.textContent = t; document.body.appendChild(el); labs.push([el, p]);}
+let A = null, B = null;
+window.__carmod = {applyMod, clear, current};
+if (q.has('all')) {
+  // 所有车排成几排，全部装上（银轮毂 + 车贴 + 尾翼 + 海蓝），报告每台装上了什么
+  const rep = []; let i = 0;
+  for (const n of CARS) {const g = await loadCar(n); g.position.set((i % 7 - 3) * 6.2, 0, Math.floor(i / 7) * 7 - 7); g.rotation.y = -.6; scene.add(g);
+    const r = await applyMod(g, {paint: i % 2 ? 'paint_ocean' : 'paint_champagne', wheel: i % 2 ? 'wheel_silver' : 'wheel_bronze', sticker: 'sticker_egret', spoiler: 'spoiler_carbon'}); rep.push([n, r]); label(n.replace(/^(car|moto)_/, ''), new THREE.Vector3(g.position.x, 0, g.position.z + 3)); i++;}
+  camera.position.set(0, 26, 34); controls.target.set(0, 0, 0); controls.update(); window.__report = rep;
+} else {
+  const bar = document.getElementById('bar'), sel = document.createElement('select'); for (const n of CARS) {const o = document.createElement('option'); o.value = o.textContent = n; sel.appendChild(o);} bar.appendChild(sel);
+  sel.value = q.get('car') || 'car_sedan';
+  const MOD = {paint: null, wheel: null, sticker: null, spoiler: null};
+  const btns = [];
+  const btn = (t, slot, v) => {const b = document.createElement('button'); b.textContent = t; b.onclick = async () => {MOD[slot] = MOD[slot] === v ? null : v; await applyMod(B, {[slot]: MOD[slot]}); sync();}; b.dataset.slot = slot; b.dataset.v = v; bar.appendChild(b); btns.push(b);};
+  for (const [v, t] of [['paint_pearl', '珍珠白'], ['paint_ocean', '海蓝'], ['paint_black', '曜石黑'], ['paint_champagne', '香槟金'], ['wheel_silver', '银色多辐'], ['wheel_bronze', '古铜五辐'], ['sticker_egret', '白鹭车贴'], ['spoiler_carbon', '碳纤尾翼']]) btn(t, v.split('_')[0], v);
+  const all = document.createElement('button'); all.textContent = '全部卸掉'; all.onclick = async () => {await clear(B); for (const k in MOD) MOD[k] = null; sync();}; bar.appendChild(all);
+  const sync = () => {for (const b of btns) b.classList.toggle('on', MOD[b.dataset.slot] === b.dataset.v); info.textContent = '右边这台：' + JSON.stringify(current(B));};
+  async function show(n) {for (const g of [A, B]) if (g) scene.remove(g); A = await loadCar(n); B = await loadCar(n); A.position.set(-2.7, 0, -.6); B.position.set(2.7, 0, .6); A.rotation.y = B.rotation.y = -1.15; scene.add(A, B);
+    for (const [el] of labs) el.remove(); labs.length = 0; label('改装前', new THREE.Vector3(-2.7, 0, 1.9)); label('改装后', new THREE.Vector3(2.7, 0, 3.1));
+    const pre = q.get('mod'); if (pre) Object.assign(MOD, JSON.parse(pre)); await applyMod(B, MOD); sync(); window.__ready = true;}
+  sel.onchange = () => show(sel.value); await show(sel.value);
+  window.__show = show; window.__B = () => B; window.__MOD = MOD;
+}
+window.__view = {camera, controls};
+(function loop() {requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera);
+  for (const [el, p] of labs) {const v = p.clone().project(camera); el.style.left = (v.x * .5 + .5) * innerWidth + 'px'; el.style.top = (-v.y * .5 + .5) * innerHeight + 'px';}})();
+addEventListener('resize', () => {camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);});
+</script>
+</body>
+</html>
