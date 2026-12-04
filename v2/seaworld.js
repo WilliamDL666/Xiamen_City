@@ -67,7 +67,7 @@ export async function makeSeaWorld(ctx) {
       if (i % 2 === 0) box(a.s, a.tc + .3, .08, .08, y0, 1.08, '#f2f2ee');}}
   // 路灯、长椅（沿木栈道内侧）
   const BENCH = [];
-  for (let s = S0 + 8; s < S1 - 4; s += 16) {const c = cAt(s); if (Math.abs(s - FERRIS.s) < 30 || Math.abs(s - 100) < 8) continue;
+  for (let s = S0 + 8; s < S1 - 4; s += 16) {const c = cAt(s); if (Math.abs(s - FERRIS.s) < 30 || Math.abs(s - 100) < 8 || Math.abs(s - 62) < 16) continue;   // s ≈ 62 留给看烟花的台阶（showspots.js）
     cyl(s, c.tc + 9.5, .09, .11, y0, 4.2, '#3d4246'); box(s, c.tc + 9.2, .7, .3, y0 + 4.1, .12, '#3d4246'); {const g = new THREE.SphereGeometry(.28, 10, 6); const [x, z] = P(s, c.tc + 8.9); g.translate(x, y0 + 3.95, z); add(g, '#fff4d6', 'lit');}
     const bs = s + 8, bc = cAt(bs); box(bs, bc.tc + 8.2, .45, 1.8, y0 + .42, .08, '#a8774a'); box(bs, bc.tc + 8.45, .08, 1.8, y0 + .5, .45, '#a8774a'); for (const d of [-.75, .75]) box(bs + d, bc.tc + 8.25, .4, .08, y0, .42, '#3d4246');
     BENCH.push({x: P(bs, bc.tc + 8)[0], z: P(bs, bc.tc + 8)[1], y: y0, yaw: Math.atan2(-tx, -tz)});}
@@ -142,7 +142,7 @@ export async function makeSeaWorld(ctx) {
 
   // 树池：铺地空着的地方每 14 米试一棵（避开摩天轮、广场、码头、商场前 4 米）
   for (let s = S0 + 6; s < S1 - 4; s += 14) {const c = cAt(s); for (let t = c.tc + 15; t < c.te - 26; t += 14) {
-    if (Math.abs(s - F.s) < 26 && t < F.t + 27) continue; if (Math.hypot(s - FC.s, t - FC.t) < 22) continue; if (Math.abs(s - MS) < 10) continue;
+    if (Math.abs(s - F.s) < 26 && t < F.t + 27) continue; if (Math.hypot(s - FC.s, t - FC.t) < 22) continue; if (Math.abs(s - MS) < 10) continue; if (Math.abs(s - 62) < 18 && t < cAt(s).tc + 22) continue;
     cyl(s, t, 1.3, 1.3, y0, .45, '#cfc6b4'); cyl(s, t, 1.15, 1.15, y0 + .4, .06, '#6b5a40'); cyl(s, t, .16, .22, y0 + .45, 3.4, '#8a6a4a'); {const g = new THREE.SphereGeometry(1.9, 10, 7); g.scale(1, .8, 1); const [x, z] = P(s, t); g.translate(x, y0 + 4.6, z); add(g, '#4f9a45');} solid(s - 1.3, s + 1.3, t - 1.3, t + 1.3, y0 + .45);}}
   // ===== 6. 招牌（一张贴图集）=====
   {const cw = 512, ch = 96, cv = document.createElement('canvas'); cv.width = cw; cv.height = ch * SIGNS.length; const q = cv.getContext('2d');
