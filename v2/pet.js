@@ -2,13 +2,13 @@
 // 猫：生图建模 v2/cat.js（makeCat(ctx, {home | at}) → {root, play, walkTo, update, auto, setNight, state, pos}；带骨骼动作 idle / walk / sit / lie / sleep / eat / play / rub / jump）
 // 猫用品：shop_items.json 的 cat（猫粮三斤装 cat_kibble、羽毛逗猫棒 cat_wand 进背包；猫爬架、猫窝 life.js 直接摆进家，cat.js 会自己跳上去）
 // 流程：
-//   ① 鼓浪屿海天堂构（红砖老房）大门口趴着一只橘猫，07:00–19:00 在（夜里不在）。走近按 F 喂它：要背包里有猫粮（一袋 10 顿），每顿隔 3 小时（游戏时间）。
+//   ① 鼓浪屿海天堂构（红砖老房）大门台阶上趴着一只橘猫晒太阳，07:00–19:00 在（夜里不在）。走近按 F 喂它：要背包里有猫粮（一袋 10 顿），每顿隔 3 小时（游戏时间）。
 //   ② 喂满 3 顿，它会跟你亲近；有家（帝景苑）时按 F「带小橘回家」→ 领养，以后在帝景苑一楼自己溜达（cat.js auto：走、坐、趴、跳上沙发 / 猫爬架 / 猫窝，夜里多睡、近了蹭脚）。
 //   ③ 家里走近小橘按 F 弹一个小菜单：1 喂食（猫粮一顿，隔 4 小时）、2 逗猫（要逗猫棒，不消耗，隔 2 小时）、3 摸摸（隔 30 分钟）。
 //   亲密度 0～100：喂 +6、逗 +8、摸 +2；一整天没喂 -5。30 会蹭你、60 黏人、100 最亲。
 //   帝景苑原来那只程序小猫「沙茶」在小橘进家以后藏起来（penthouse.js 看 ctx.pet.home）。
 // 事件：cat_adopt（领养）、cat_feed、cat_play、cat_love（亲密度变了，带数值）、cat_love100（到 100）→ achv.js。存档 xm.pet。对外 ctx.pet = {state(), home, adopted(), cat}
-import {makeCat} from './cat.js?v=632';
+import {makeCat} from './cat.js?v=633';
 
 export async function makePet(ctx) {
   const PI = Math.PI;
@@ -30,9 +30,14 @@ export async function makePet(ctx) {
   // ---- 两处：鼓浪屿门口（领养前）、帝景苑（领养后）----
   const spot = re => (ctx.spots || []).find(q => re.test(q.name));
   let stray = null, strayAt = null, homeCat = null, loading = false;
-  function strayPos() {const s = spot(/海天堂构 · 大门/) || spot(/海天堂构/) || spot(/^八卦楼/); if (!s) return null;
-    const fx = Math.sin(s.yaw || 0), fz = Math.cos(s.yaw || 0), x = s.x + fx * 1.2 + fz * 1.6, z = s.z + fz * 1.2 - fx * 1.6;   // 门口台阶边上
-    return {x, z, y: ctx.ground(x, z), yaw: Math.atan2(s.x - x, s.z - z) + PI};}
+  // 门口：趴在海天堂构大门前的台阶边上晒太阳（floorAt：脚下最高的那层面，有台阶就趴台阶上）
+  const floorAt = (x, z, yh) => {let y = ctx.ground(x, z); for (const f of ctx.surfaces || []) {let v = null; try {v = f(x, z, yh);} catch (e) {} if (v != null && isFinite(v) && v <= yh + .6 && v > y) y = v;} return y;};
+  function strayPos() {const s = spot(/海天堂构/) || spot(/^八卦楼/); if (!s) return null;
+    // 真的大门：地编入口表（ctx.doorFront 给 {e: {door: [x, z], yaw}}，yaw 是朝楼的方向）；没有就用景点落脚点往楼里 3 米
+    const D = ctx.doorFront ? ctx.doorFront(s.x, s.z, {R: 60}) : null, yaw = D ? D.yaw : (s.yaw || 0), fx = Math.sin(yaw), fz = Math.cos(yaw);
+    const [dx, dz] = D && D.e && D.e.door ? D.e.door : [s.x + fx * 3, s.z + fz * 3];
+    const x = dx - fx * .6 + fz * .8, z = dz - fz * .6 - fx * .8, y0 = ctx.ground(x, z);   // 门前 0.6 米、往旁边让 0.8 米，别挡门
+    return {x, z, y: floorAt(x, z, y0 + 2), yaw: yaw + PI};}   // 头朝外，晒太阳
   async function ensure() {if (loading) return; const P = ctx.__P; if (!P) return;
     if (!S.adopted) {if (!strayAt) strayAt = strayPos(); if (!strayAt) return;
       const d = Math.hypot(P.x - strayAt.x, P.z - strayAt.z);
@@ -102,6 +107,6 @@ export async function makePet(ctx) {
     else if (S.adopted && homeCat && Math.hypot(P.x - homeCat.pos.x, P.z - homeCat.pos.z) < 1.8 && Math.abs(P.y - homeCat.pos.y) < 2.5) {near = 'home'; show(`${S.name} · 亲密度 ${S.love}`, '喂食 · 逗猫 · 摸摸');}
     else show();
   });
-  setTimeout(() => {const p = strayPos(); if (p && ctx.spots && !ctx.spots.some(s => s.name === '鼓浪屿 · 橘猫小橘')) ctx.spots.push({name: '鼓浪屿 · 橘猫小橘', sub: '海天堂构门口的橘猫 · 07:00–19:00', x: p.x + 1.5, z: p.z + 1.5, yaw: p.yaw});}, 5000);
+  setTimeout(() => {const p = strayPos(); if (p && ctx.spots && !ctx.spots.some(s => s.name === '鼓浪屿 · 橘猫小橘')) {const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw); ctx.spots.push({name: '鼓浪屿 · 橘猫小橘', sub: '海天堂构门口台阶上的橘猫 · 07:00–19:00', x: p.x + fx * 2.2, z: p.z + fz * 2.2, yaw: p.yaw + PI});}}, 5000);
   return ctx.pet = {state: () => JSON.parse(JSON.stringify(S)), get home() {return S.adopted ? (S.home || 'dijing') : null;}, adopted: () => !!S.adopted, get cat() {return homeCat || stray;}};
 }
