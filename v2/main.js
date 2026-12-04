@@ -734,6 +734,7 @@ import('./night_lights.js?v=645').then(m => {m.addLampHalos(ctx, street.ST, grou
 const clock = new THREE.Clock();
 let whereT = 0, frames = 0, fpsT = 0, fps = 0;
 const autoRes = makeAutoRes(renderer, pr => {composer.setPixelRatio(pr); nightFX.setPixelRatio(pr);});
+ctx.fx = {composer, nightFX, autoRes};   // 玩法设计 12-06：拍高清宣传图时临时把几个画面通道的分辨率一起调高
 const focus = new THREE.Vector3();
 let shT = 0, shX = 0, shZ = 0;
 function tick(dt) {
