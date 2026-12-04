@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>家里的猫 · 测试页</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<style>
+  html,body{height:100%;margin:0;overflow:hidden;background:#e9e4da;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+  #bar{position:fixed;left:12px;top:12px;display:flex;flex-wrap:wrap;gap:6px;max-width:640px}
+  #bar button{font:inherit;font-size:13px;border:0;border-radius:9px;padding:6px 11px;cursor:pointer;background:#fff7ea;color:#5a3a1a;box-shadow:0 2px 0 #d9c3a0}
+  #bar button.on{background:#f5a623;color:#fff}
+  #info{position:fixed;left:12px;bottom:12px;font-size:12px;color:#5a4a3a;background:rgba(255,250,240,.85);padding:6px 10px;border-radius:8px;line-height:1.6}
+  .lab{position:fixed;transform:translate(-50%,-100%);font-size:15px;font-weight:700;color:#5a3a1a;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<div id="info">点地板：小人走过去（猫在附近会过来蹭）。?sheet 是动作总览。</div>
+<script type="module">
+// 测试页（生图建模 12-05）：一间 8 × 6 米的假房间 + 假 homeGrid（沙发、猫爬架、猫窝占的格子不能走）+ 一个小人当玩家
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {makeCat} from './cat.js?v=1';
+const renderer = new THREE.WebGLRenderer({antialias: true}); renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.outputColorSpace = THREE.SRGBColorSpace; document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#e9e4da');
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, .05, 200); camera.position.set(4, 5.5, 8.5);
+const controls = new OrbitControls(camera, renderer.domElement); controls.target.set(4, 0, 3); controls.update();
+const hemi = new THREE.HemisphereLight('#fff4e6', '#8a7a68', 1.1); scene.add(hemi);
+const sun = new THREE.DirectionalLight('#fff1dd', 2.2); sun.position.set(7, 10, 9); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, {left: -8, right: 8, top: 8, bottom: -8}); sun.target.position.set(4, 0, 3); scene.add(sun, sun.target);
+const ctx = {THREE, scene, onTod: [], homeGrid: {}};
+const M = c => new THREE.MeshStandardMaterial({color: c, roughness: .8});
+const box = (g, w, h, d, x, y, z, c) => {const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(c)); m.position.set(x, y + h / 2, z); m.castShadow = m.receiveShadow = true; g.add(m); return m;};
+const sheet = /sheet/.test(location.search);
+const clock = new THREE.Clock(), cats = [];
+
+if (!sheet) {
+  // ---- 房间 + 假格子（1 格 = 1 米，原点在房间左上角）----
+  const W = 8, H = 6, floor = new THREE.Mesh(new THREE.PlaneGeometry(W, H), M('#d9b98f')); floor.rotation.x = -Math.PI / 2; floor.position.set(W / 2, 0, H / 2); floor.receiveShadow = true; scene.add(floor);
+  for (let i = 0; i <= W; i++) {const l = new THREE.Mesh(new THREE.BoxGeometry(.01, .002, H), M('#c9a87e')); l.position.set(i, .001, H / 2); scene.add(l);}
+  box(scene, W, .5, .1, W / 2, 0, -.05, '#efe9df'); box(scene, .1, .5, H, -.05, 0, H / 2, '#efe9df');
+  const cells = new Array(W * H).fill(0);
+  const G = {id: 'test', n: '测试房间', y: 0, w: W, h: H, size: 1, cells, origin: {x: 0, z: 0}, ax: [1, 0], az: [0, 1], yaw: 0,
+    at: (c, r) => ({x: c + .5, z: r + .5, y: 0}), cell: (x, z) => ({c: Math.floor(x), r: Math.floor(z)}), get: (c, r) => c < 0 || r < 0 || c >= W || r >= H ? 1 : cells[r * W + c]};
+  ctx.homeGrid.test = G;
+  // 家具（和 life.js 的占位模型一样大）：沙发 3 × 1、猫爬架、猫窝
+  const FURN = [{id: 'sofa_modern', x: 2.5, z: .5, y: 0, yaw: 0, c: 1, r: 0, w: 3, d: 1}, {id: 'cat_tree', x: 6.5, z: .5, y: 0, yaw: 0, c: 6, r: 0, w: 1, d: 1}, {id: 'cat_bed', x: 6.5, z: 4.5, y: 0, yaw: 0, c: 6, r: 4, w: 1, d: 1}];
+  for (const f of FURN) for (let j = 0; j < f.d; j++) for (let i = 0; i < f.w; i++) cells[(f.r + j) * W + f.c + i] = 1;
+  {const g = new THREE.Group(); g.position.set(2.5, 0, .5); box(g, 2.88, .38, .88, 0, 0, 0, '#b9bcc0'); box(g, 2.68, .14, .63, 0, .38, .08, '#d8dadd'); box(g, 2.88, .5, .18, 0, .38, -.35, '#b9bcc0'); for (const s of [-1, 1]) box(g, .16, .26, .88, s * 1.36, .38, 0, '#b9bcc0'); scene.add(g);}
+  {const g = new THREE.Group(); g.position.set(6.5, 0, .5); box(g, .8, .06, .8, 0, 0, 0, '#c9b48f');
+    for (const [x, z, h] of [[-.2, -.2, 1.5], [.22, .2, 1.0]]) {const c = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, h, 12), M('#d9c7a0')); c.position.set(x, .06 + h / 2, z); c.castShadow = true; g.add(c);}
+    box(g, .55, .05, .45, -.1, .6, .05, '#c9b48f'); box(g, .5, .05, .5, -.15, 1.05, -.1, '#c9b48f'); box(g, .45, .3, .4, -.2, 1.56, -.2, '#a8774a'); scene.add(g);}
+  {const g = new THREE.Group(); g.position.set(6.5, 0, 4.5); const t = new THREE.Mesh(new THREE.TorusGeometry(.3, .1, 8, 20), M('#c9a46a')); t.rotation.x = -Math.PI / 2; t.position.y = .12; t.castShadow = true; g.add(t);
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, .06, 20), M('#efe3c8')); c.position.y = .03; g.add(c); scene.add(g);}
+  // 玩家：一个小人（点地板走过去）
+  const P = {x: 3.5, y: 0, z: 4, tx: 3.5, tz: 4};
+  const man = new THREE.Group(); box(man, .34, .55, .22, 0, .5, 0, '#ff8a5c'); box(man, .3, .5, .2, 0, 0, 0, '#3a5a9a'); const hd = new THREE.Mesh(new THREE.SphereGeometry(.2, 16, 12), M('#f6d2b8')); hd.position.y = 1.25; hd.castShadow = true; man.add(hd); scene.add(man);
+  const ray = new THREE.Raycaster(), mv = new THREE.Vector2();
+  renderer.domElement.addEventListener('dblclick', e => {mv.set(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1); ray.setFromCamera(mv, camera); const h = ray.intersectObject(floor)[0]; if (h) {P.tx = h.point.x; P.tz = h.point.z;}});
+  const cat = await makeCat(ctx, {home: 'test', furniture: () => FURN, getPlayer: () => P, at: {x: 4.5, z: 3.5}}); cats.push(cat);
+  window.__cat = cat; window.__P = P; window.__ctx = ctx; window.__view = {camera, controls};
+  const bar = document.getElementById('bar'), btn = (t, f) => {const b = document.createElement('button'); b.textContent = t; b.onclick = () => f(b); bar.appendChild(b); return b;};
+  const autoB = btn('自己溜达', () => {cat.auto(!cat.state().auto); sync();}); const nightB = btn('夜里', () => {night = !night; ctx.onTod.forEach(f => f({night: night ? 1 : 0})); scene.background.set(night ? '#2b3350' : '#e9e4da'); hemi.intensity = night ? .45 : 1.1; sun.intensity = night ? .4 : 2.2; sync();});
+  let night = false; const sync = () => {autoB.classList.toggle('on', cat.state().auto); nightB.classList.toggle('on', night);}; sync();
+  for (const [k, n] of [['idle', '站'], ['walk', '走'], ['run', '跑'], ['sit', '坐'], ['lie', '趴'], ['sleep', '睡'], ['eat', '吃'], ['play', '玩'], ['rub', '蹭腿'], ['jump', '跳']]) btn(n, () => {cat.play(k); sync();});
+  btn('走到小人身边', async () => {await cat.walkTo(P.x + .4, P.z); cat.play('rub'); sync();});
+  const info = document.getElementById('info');
+  (function loop() {requestAnimationFrame(loop); const dt = Math.min(.1, clock.getDelta());
+    const dx = P.tx - P.x, dz = P.tz - P.z, d = Math.hypot(dx, dz); if (d > .02) {const s = Math.min(d, 1.6 * dt); P.x += dx / d * s; P.z += dz / d * s; man.rotation.y = Math.atan2(dx, dz);} man.position.set(P.x, 0, P.z);
+    cat.update(dt); const st = cat.state(); info.textContent = `双击地板：小人走过去 ｜ 猫：${st.act} · ${st.mode}${st.on ? ' · 在' + st.on + '上' : ''} ｜ ${st.auto ? '自己溜达' : '手动'} ｜ ${st.night ? '夜里' : '白天'}`;
+    renderer.render(scene, camera);})();
+} else {
+  // ---- 动作总览：两排各 5 只猫，每只停在一个动作上 ----
+  document.getElementById('bar').remove(); document.getElementById('info').remove();
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 10), M('#e8dcc8')); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+  const LIST = [['idle', '站', 1], ['walk', '走', 1.27], ['run', '跑', 1.12], ['sit', '坐', 1], ['lie', '趴', 1], ['sleep', '睡', 1], ['eat', '吃', 1.12], ['play', '玩', 1.3], ['rub', '蹭腿', 1.2], ['jump', '跳', .4]];
+  camera.fov = 29; camera.position.set(0, 2.5, 5.8); controls.target.set(0, .12, .6); controls.update(); camera.updateProjectionMatrix();
+  sun.position.set(-3, 6, 5); sun.target.position.set(0, 0, 0); Object.assign(sun.shadow.camera, {left: -4, right: 4, top: 4, bottom: -4}); sun.shadow.camera.updateProjectionMatrix();
+  const labs = [];
+  for (let i = 0; i < LIST.length; i++) {const [k, n, t] = LIST[i], x = (i % 5 - 2) * .78, z = Math.floor(i / 5) * 1.15;
+    const c = await makeCat(ctx, {at: {x, z, yaw: k === 'sleep' ? 1.3 : -1.05}}); c.play(k, {fade: 0}); for (let s = 0; s < t / .02; s++) c.update(.02); c.update(0);
+    if (k === 'jump') c.root.position.y += .12;
+    cats.push(c); const el = document.createElement('div'); el.className = 'lab'; el.textContent = n; document.body.appendChild(el); labs.push([el, new THREE.Vector3(x, .5, z)]);}
+  (function loop() {requestAnimationFrame(loop); renderer.render(scene, camera);
+    for (const [el, p] of labs) {const q = p.clone().project(camera); el.style.left = (q.x * .5 + .5) * innerWidth + 'px'; el.style.top = (-q.y * .5 + .5) * innerHeight + 'px';}})();
+  window.__ready = true;
+}
+addEventListener('resize', () => {camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);});
+</script>
+</body>
+</html>
