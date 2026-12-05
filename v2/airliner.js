@@ -14,7 +14,7 @@
 export async function makeAirliner(ctx) {
   const A = ctx.places && ctx.places.airport; if (!A || !A.frame) return null;
   const {THREE, scene} = ctx, D2R = Math.PI / 180, DOOR = 16.5;
-  const gl = await ctx.GL.loadAsync('../assets/bld/airliner.glb?v=2');
+  const gl = await ctx.GL.loadAsync('../assets/bld/airliner.glb?v=648');
   const body = gl.scene; body.traverse(o => {if (o.isMesh) {o.castShadow = !/light/.test(o.material.name); o.material.userData.toy = true;}});
   const gear = body.getObjectByName('gear');
   const root = new THREE.Group(); root.name = 'airliner'; root.userData.noFarCull = true; root.userData.noNightOutline = true; root.add(body); scene.add(root);
@@ -136,8 +136,8 @@ export async function makeAirliner(ctx) {
   const hullMats = [], winMats = []; body.traverse(o => {if (!o.isMesh) return; const m = o.material; if (/air_(white|stripe)/.test(m.name) && !hullMats.includes(m)) hullMats.push(m); if (m.name === 'air_window' && !winMats.includes(m)) winMats.push(m);});
   function loadCabin() {
     cabinLoading = true;
-    ctx.GL.loadAsync('../assets/bld/airliner_cabin.glb?v=2').then(gl => {cabin = gl.scene; cabin.traverse(o => {if (o.isMesh) {o.material.userData.toy = true; o.castShadow = false; o.receiveShadow = true;}}); cabin.visible = onboard; root.add(cabin);
-      import('./toy.js?v=638').then(({makeToy}) => {const TOY = makeToy(THREE);   // 两个乘务员：一个在前门厨房、一个在过道中间，都面朝客舱
+    ctx.GL.loadAsync('../assets/bld/airliner_cabin.glb?v=648').then(gl => {cabin = gl.scene; cabin.traverse(o => {if (o.isMesh) {o.material.userData.toy = true; o.castShadow = false; o.receiveShadow = true;}}); cabin.visible = onboard; root.add(cabin);
+      import('./toy.js?v=648').then(({makeToy}) => {const TOY = makeToy(THREE);   // 两个乘务员：一个在前门厨房、一个在过道中间，都面朝客舱
         for (const [lk, z] of [[{top: 'shirt', topColor: '#2b3a55', bottom: 'skirt', bottomColor: '#2b3a55', shoeColor: '#2b2d31', hairStyle: 'bun', hairColor: '#1d1a18'}, 16.6], [{top: 'shirt', topColor: '#2b3a55', bottom: 'pants', bottomColor: '#2b3a55', shoeColor: '#2b2d31', hairStyle: 'short', hairColor: '#2a201b'}, -(CAB.ROW1 + 9.5 * CAB.PITCH)]]) {
           const fa = TOY.chibi(lk); fa.scale.setScalar(1.4); const atDoor = z > 16; fa.position.set(atDoor ? -.95 : 0, CAB.FL, z); if (atDoor) fa.rotation.y = Math.PI / 2 + .3;   // 前面那个站在门对面迎客（不挡门），过道那个朝客舱
             // 放大到正常人（小人默认 1.2 米）
@@ -177,6 +177,6 @@ export async function makeAirliner(ctx) {
   const api = ctx.airliner = {play, update, pos, root, seg: () => seg, rate: 1, stands: STANDS.length, _end: 'park', seat, onboard: () => onboard, setOnboard: v => {forceOn = v; cabT = 0;}, cabinLayout: CAB};
   parkAt(0); apply();
   (ctx.onFrame = ctx.onFrame || []).push(update);
-  import('./apron.js?v=647').then(m => m.makeApron(ctx)).catch(e => console.error('停机坪车', e));   // 生图建模 12-05：推飞机拖车、摆渡车、行李拖车、加油车（用户 Tripo 模型）
+  import('./apron.js?v=648').then(m => m.makeApron(ctx)).catch(e => console.error('停机坪车', e));   // 生图建模 12-05：推飞机拖车、摆渡车、行李拖车、加油车（用户 Tripo 模型）
   return api;
 }
