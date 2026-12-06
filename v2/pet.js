@@ -8,7 +8,7 @@
 //   亲密度 0～100：喂 +6、逗 +8、摸 +2；一整天没喂 -5。30 会蹭你、60 黏人、100 最亲。
 //   帝景苑原来那只程序小猫「沙茶」在小橘进家以后藏起来（penthouse.js 看 ctx.pet.home）。
 // 事件：cat_adopt（领养）、cat_feed、cat_play、cat_love（亲密度变了，带数值）、cat_love100（到 100）→ achv.js。存档 xm.pet。对外 ctx.pet = {state(), home, adopted(), cat}
-import {makeCat} from './cat.js?v=659';
+import {makeCat} from './cat.js?v=660';
 
 export async function makePet(ctx) {
   const PI = Math.PI;

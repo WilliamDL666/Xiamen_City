@@ -8,15 +8,18 @@
 //   · 在双子塔里（康莱德精修 2026-11-30，窗户能看到外面以后）：从 200 多米高往外看，远处小到只剩几个像素的东西（街具、小房子、车……按「包围盒尺寸 / 距离」< 0.012，约 0.7°）不画，每 3 秒按位置重算
 //   · 帝景苑大平层的室内（penthouse.js，一组 400 多次绘制）只在玩家离它 250 米以内才画——别处根本看不见（包在楼里），以前在双子塔里、街上都在白画
 // 走出去自动恢复。__v2.ctx.indoor.state() 可以看现在是不是室内模式
+import {makeInteriorLight} from './interior_light.js?v=660';
 export function makeIndoor(ctx) {
   const {scene, renderer} = ctx;
   let on = null, hid = [], far = [], shT = 0, scanT = 0, farT = 0; const T3 = ctx.THREE, BOX = new WeakMap();
   const near = (x, z, cx, cz, r) => Math.hypot(x - cx, z - cz) < r;
+  const lighting = makeInteriorLight(ctx);
   const where = P => {
     if (!P) return null;
     const ph = ctx.penthouse; if (ph) {const [cx, cz] = ph.L2W(0, 0); if (near(P.x, P.z, cx, cz, 30) && P.y > ph.Yf - 1 && P.y < ph.Yf + ph.U0 + 4.5) return 'penthouse';}
     const T = ctx.towerA; if (T) {for (const f of T.FL) {if (f.k === 'mall' || f.k === 'sky' || Math.abs(P.y - f.y) > 2.2) continue; const [lx, lz] = T.W2L(P.x, P.z); if (Math.abs(lx - f.c[0]) < 28 && Math.abs(lz - f.c[1]) < 24) return 'tower';}}
     if (ctx.metro && ctx.metro.inside(P)) return 'metro';   // 地编：地铁站里（地面以下 2.5 米、站附近）——四面是墙，跟商场一样把远处整块藏掉
+    const A = ctx.places?.airport; if (A && P.y >= A.terminal.center.y - 1 && P.y < A.terminal.center.y + A.terminal.box.H) {const F = A.frame, dx = P.x - F.O[0], dz = P.z - F.O[1], r = dx * F.r[0] + dz * F.r[1], n = dx * F.n[0] + dz * F.n[1], b = A.terminal.box; if (r > b.r0 + .5 && r < b.r1 - .5 && n > b.n0 + .5 && n < b.n1 - .5) return 'airport';}
     const M = ctx.MALL; if (M && M.surface) {const s = M.surface(P.x, P.z, P.y); if (s !== null && s !== undefined && Math.abs(P.y - s) < 1.5 && P.y < M.Y0 + 22) return 'mall';}
     return null;
   };
@@ -77,11 +80,13 @@ export function makeIndoor(ctx) {
     phT -= dt; if (phT < 0) {phT = .5; findPh(); const P = ctx.__P, ph = ctx.penthouse; if (phG && P && ph) {const [cx, cz] = ph.L2W(0, 0); phG.visible = Math.hypot(P.x - cx, P.z - cz) < 250;}}   // 大平层室内：250 米外不画
     scanT -= dt; if (scanT > 0 && !on) return; scanT = .25;                                         // 室外时每 0.25 秒看一次走没走进去
     const walk = ctx.getMode ? ctx.getMode() === 'walk' : true, k = walk ? where(ctx.__P) : null;
+    if (k !== on) lighting.restore();
     if (k && !on) enter(k); else if (!k && on) leave(); else if (k && on && k !== on) {leave(); enter(k);}
+    lighting.update(on);
     if (on) {shT += dt; if (shT > 1) {shT = 0; renderer.shadowMap.needsUpdate = true;}}
     if (on === 'metro') {const P = ctx.__P, st = ctx.metro.inside(P), lv = st ? st.id + (ctx.metro.enclosed(st, P) ? ':in' : ':open') : null; if (lv !== mLv) {mLv = lv; farT = 3; hideFar(P);} else if (st && lv.endsWith(':in')) seal(st);} else mLv = null;   // 地铁：站厅盒子 ↔ 通道 ↔ 站台换了地方，马上重算，不等 3 秒
     if (on === 'mall' || on === 'metro') {farT -= dt; if (farT < 0) {farT = 3; hideFar(ctx.__P);}}                     // 商场里走动，每 3 秒按新位置重算一次
     if (on === 'tower') {farT -= dt; if (farT < 0) {farT = 3; tiny(ctx.__P);}}
   });
-  return {state: () => ({on, hidden: hid.length, far: far.length, ph: phG ? phG.visible : null})};
+  return {lighting, state: () => ({on, hidden: hid.length, far: far.length, ph: phG ? phG.visible : null})};
 }

@@ -8,8 +8,8 @@
 // 平面在自己的坐标里：x 横向，z 朝海为正，y 从地板算起；整组按塔楼位置、朝海方向摆到世界里。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {buildUpper} from './penthouse_up.js?v=659';
-import {makePlayer, filmList} from './media.js?v=659';   // 影音室放片（玩法设计）
+import {buildUpper} from './penthouse_up.js?v=660';
+import {makePlayer, filmList} from './media.js?v=660';   // 影音室放片（玩法设计）
 
 export function makePenthouse(ctx, T) {
   const {THREE, scene, W, ground} = ctx;
@@ -823,8 +823,9 @@ export function makePenthouse(ctx, T) {
     {n: '夜灯', down: 0, cove: .7, cryst: 0, globe: .35, onyx: .35, base: .05, d: '只留灯带和床头灯'}];
   let scn = 0, scnPrev = 0;
   function applyScene() {const s = SCN[scn], n = ctx.getTod && ctx.getTod() === 'night' ? 1 : 0;
-    downM.emissiveIntensity = s.down; coveM.emissiveIntensity = s.cove; crystM.emissiveIntensity = s.cryst; globeM.emissiveIntensity = s.globe; onyxM.emissiveIntensity = s.onyx;
-    for (const m of baseList) m.emissiveIntensity = s.base * (1 + n * 3);}
+    const warm = n && ctx.roomLightingUniform?.value && scn < 2 ? 1 : 0;
+    downM.emissiveIntensity = s.down * (1 + warm * .22); coveM.emissiveIntensity = s.cove * (1 + warm * .18); crystM.emissiveIntensity = s.cryst * (1 + warm * .18); globeM.emissiveIntensity = s.globe * (1 + warm * .18); onyxM.emissiveIntensity = s.onyx;
+    for (const m of baseList) m.emissiveIntensity = s.base * (1 + n * (3 + warm * 1.5));}
   ctx.onTod && ctx.onTod.push(() => applyScene());
 
   // =================== UI：互动提示、全屏过场（电梯、睡觉、泡澡）、钢琴键 ===================
@@ -880,7 +881,7 @@ export function makePenthouse(ctx, T) {
       seat({kind: 'sit', x: TTX - .6, z: TTZ - .95, dy: -.6, face: [.3, 1], pitch: -.35, out: [TTX - .6, TTZ - 1.7]});
       if (window.xmUI && xmUI.hold) xmUI.hold('tea'); if (ctx.panelMode) ctx.panelMode('tea', true);   // 玩法设计：C 模式藏底栏、右侧 HUD（jobs.js）
         // UI设计 12-03：小游戏开着时弹窗排队、教学卡藏起来
-      import('./tea.js?v=659').then(m => m.openTea({scene: true, tea: '安溪铁观音', toast, onEnd: g => {
+      import('./tea.js?v=660').then(m => m.openTea({scene: true, tea: '安溪铁观音', toast, onEnd: g => {
         if (window.xmUI && xmUI.release) xmUI.release('tea'); if (ctx.panelMode) ctx.panelMode('tea', false);
         if (g.quit) {toast('这泡不泡了', `做完 ${g.steps || 0} 步 · ${g.score || 0} 分 · 不算数 · F 起身`); return;}
         const want = Math.round(6 + (g.score || 0) * .14);
@@ -1014,5 +1015,5 @@ export function makePenthouse(ctx, T) {
     else showPrompt();
   });
   applyScene();
-  return {Yf, NF, stand: standPt, L2W, W2L, IA, act: id => {const o = IA.find(q => q.id === id); if (o) o.act();}, getUp, U0, UC, stair: {SX, SZ}, UP, state: () => ({lvl: ctx.__P && ctx.__P.y > Yf + U0 - .8 ? 1 : 0, st: st && st.kind, scn: SCN[scn].n, curtain: curGoal, movieOn, music, fx: !!fx})};
+  return {Yf, NF, stand: standPt, L2W, W2L, IA, act: id => {const o = IA.find(q => q.id === id); if (o) o.act();}, getUp, refreshLighting: applyScene, U0, UC, stair: {SX, SZ}, UP, state: () => ({lvl: ctx.__P && ctx.__P.y > Yf + U0 - .8 ? 1 : 0, st: st && st.kind, scn: SCN[scn].n, curtain: curGoal, movieOn, music, fx: !!fx})};
 }
