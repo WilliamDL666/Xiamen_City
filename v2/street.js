@@ -1,7 +1,7 @@
 // 街景：人行道抬高 + 路缘石、树池、街具、红绿灯、公交站（真实站名）、路边停车、车流、行人
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=658';
-import {makeLooks} from './looks.js?v=658';
+import {makeToy} from './toy.js?v=659';
+import {makeLooks} from './looks.js?v=659';
 
 export async function makeStreet(ctx, onp) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL} = ctx;
@@ -175,7 +175,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   const CARG = {};
   for (const n of new Set(CARN)) {const [k, col] = CDEF[n]; const g = mergeGeometries(TOYS.bake(TOYS.vehicle(k, col))); CARG[n] = {g, mat: carMat};}
   // 生图建模（汽车第二批）：街上车流换成 assets/cars 的街车模型（street_cars.js：每款近 / 远两档实例化、BRT 高架、观光车、共享单车）；模型读好之前先用上面的玩具车
-  const SCAR = (await import('./street_cars.js?v=658')).makeStreetCars(ctx, {ST, ground});
+  const SCAR = (await import('./street_cars.js?v=659')).makeStreetCars(ctx, {ST, ground});
   Object.assign(CLEN, SCAR.CLEN);
   onp?.(.3);
   // 路边停车（每块近景）
@@ -645,12 +645,17 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
     // 地编（2026-12-01）：地铁口压着的中央绿化带换成挖开以后的几块（tools/v2/metro_pads.py 的 medCut：序号 → 剩下的几块）
     //   地编（2026-12-02）：check_blockers.py --fix 把压斑马线、人行步道的绿化带挖开（data/med_fix.json，已经套过地铁口那次），优先用它
     const MC = (ctx.metroPads && ctx.metroPads.medCut) || {}, MEDL = []; ST.med.forEach((m, k) => {const fx = MFX[k]; if (fx) MEDL.push(...fx); else if (MC[k]) MEDL.push(...MC[k]); else MEDL.push(m);});
+    // 地编 Claude 2026-12-06（高架统一重做）：落地的低桥面（离地 < 1.5 米）压着的绿化带那一块不种，不然方块从桥面里穿出来（湖滨西路 -1724,-4150）
+    const lowDeck = m => {if (!ctx.deckOver || /oldmeddeck/.test(location.search)) return false; const P = m.o, n = P.length; let cx = 0, cz = 0; for (const [x, z] of P) {cx += x / n; cz += z / n;} const S = [[cx, cz], ...P, ...P.map(([x, z], i) => [(x + P[(i + 1) % n][0]) / 2, (z + P[(i + 1) % n][1]) / 2])]; return S.some(([x, z]) => ctx.deckOver(x, z, 1.5));};
+    let nLow = 0;
     for (const m of MEDL) {
+      if (lowDeck(m)) {nLow++; continue;}
       const [x0, z0] = m.o[0], key = Math.floor(x0 / 1024) + ',' + Math.floor(z0 / 1024);   // 地编 降绘制：原来 256 米一格（全城 600 多块、镜头前 160 次绘制），合成 1 公里一格
       if (!cells.has(key)) cells.set(key, {r: [], g: [], h: [], f: []});
       const c = cells.get(key);
       try {if (m.k === 'fb') {prism(m.o, .35, c.f); continue;} prism(m.o, .4, m.k === 'gr' ? c.g : c.r); for (const q of m.i) prism(q, m.k === 'gr' ? .9 : 1.1, c.h);} catch (e) {}
     }
+    ctx._medLowDeck = nLow;
     const lowM = new THREE.MeshStandardMaterial({map: leafTex('#3f6e2c', [['#4f8a3a', .7], ['#2e5a22', .6], ['#5a9a42', .4]]), roughness: .9, side: THREE.DoubleSide});   // 主辅路绿化带外圈：矮绿灌木
     // 环岛路靠海路缘的花坛：红、黄、玫红的小花点在绿叶上（百度街景 环岛南路书法广场段）
     // 花点要大、不让玩具风模糊处理（模糊后红黄混成一片橙）

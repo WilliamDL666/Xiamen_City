@@ -17,7 +17,8 @@
 export function viaductCore({W, META, DESIGN, NOISE, ground, Q = ''}) {
   const G0 = (x, z) => Math.max(ground(x, z), 0);
   const ST = {};   // 统计
-  const CLR = 7, CL1 = 7.05, G_MAIN = .055, G_LINK = .065, G_BRT = .068;
+  const CLR = 7, CL1 = 7.05,   // CLR：不相干的两层交叉，上层桥面比下层高 7 米（任务书要 ≥ 6.3；按 6.3 求解时卡在冲突处的反而更低，普查 a2 变多）
+    G_MAIN = .055, G_LINK = .065, G_BRT = .068;
   const cellK = (x, z, c = 20) => Math.floor(x / c) + ',' + Math.floor(z / c);
   const gridAdd = (G, x0, z0, x1, z1, r, item, c = 20) => {for (let i = Math.floor((Math.min(x0, x1) - r) / c); i <= Math.floor((Math.max(x0, x1) + r) / c); i++) for (let j = Math.floor((Math.min(z0, z1) - r) / c); j <= Math.floor((Math.max(z0, z1) + r) / c); j++) {const k = i + ',' + j; let a = G.get(k); if (!a) G.set(k, a = []); a.push(item);}};
 
@@ -154,7 +155,7 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = ''}) {
       RUNS.push({A, B, R, eq, jk});
       if (eq) {const pk = Math.min(ai, bi) + '|' + Math.max(ai, bi); if (!EQLOC.has(pk)) EQLOC.set(pk, []); for (const e of R) EQLOC.get(pk).push([A.pts[e.k].x, A.pts[e.k].z]);}}}
   const UPIN = new Float64Array(NN).fill(Infinity); for (let n = 0; n < NN; n++) if (PIN[n]) UPIN[n] = PY[n];
-  {const Qu = []; for (let n = 0; n < NN; n++) if (PIN[n]) Qu.push(n); while (Qu.length) {const n = Qu.pop(); for (const [m, L] of ADJ[n]) {const c = UPIN[n] + .08 * L; if (c < UPIN[m] - 1e-4) {UPIN[m] = c; Qu.push(m);}}}}   // 从落地点按 8% 能爬到的最高
+  {const Qu = []; for (let n = 0; n < NN; n++) if (PIN[n]) Qu.push(n); while (Qu.length) {const n = Qu.pop(); for (const [m, L, g] of ADJ[n]) {const c = UPIN[n] + g * L; if (c < UPIN[m] - 1e-4) {UPIN[m] = c; Qu.push(m);}}}}   // 从落地点按这条路的限坡能爬到的最高（和收尾限坡同一个坡度，不然中间留台阶）
   const pairMaster = new Map();   // 一对路里谁是主：穿过接口的、等级高的、宽的
   for (const {A, B, eq, jk} of RUNS) {if (!eq) continue; const pk = Math.min(A.i, B.i) + '|' + Math.max(A.i, B.i); let sa = score(A), sb = score(B);
     if (jk !== undefined) {const n = A.pts[jk].n; if (interior(A, n)) sa += 300; if (interior(B, n)) sb += 300;}
@@ -168,7 +169,8 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = ''}) {
         const c = SLAVE.get(n); if (!c || c.sc < sb) SLAVE.set(n, {B, kb: e.kb, t: e.t, sc: sb, A});}
     } else {const ya = YAV.get(A.i + '|' + B.i), yb = YAV.get(B.i + '|' + A.i) ?? -1e9, up = A.layer !== B.layer ? A.layer > B.layer : Math.abs(ya - yb) > .05 ? ya > yb : A.i > B.i; if (!up) continue;
       const EL = EQLOC.get(pk) || [];
-      for (const e of R) {if (e.d >= A.w / 2 + B.w / 2 - .2) continue; const p = A.pts[e.k]; if (PIN[p.n] || (SLAVE.has(p.n) && SLAVE.get(p.n).B === B)) continue; if (EL.some(([x, z]) => Math.hypot(x - p.x, z - p.z) < 25)) continue; SEP.push({n: p.n, B, kb: e.kb, t: e.t, A});}}}
+      for (const e of R) {if (e.d >= A.w / 2 + B.w / 2 - .2) continue; const p = A.pts[e.k]; if (PIN[p.n] || (SLAVE.has(p.n) && SLAVE.get(p.n).B === B)) continue; if (EL.some(([x, z]) => Math.hypot(x - p.x, z - p.z) < 25)) continue; {const yb = B.pts[e.kb].yr * (1 - e.t) + B.pts[e.kb + 1].yr * e.t; if (HR[p.n] < 4 && Math.abs(p.yr - yb) < 1) continue;}   /* 数据里本来就同高平交（都不高）：不硬分上下 */
+        SEP.push({n: p.n, B, kb: e.kb, t: e.t, A});}}}
   ST.slave = SLAVE.size; ST.sep = SEP.length;
   // 求解：Y = min(max(目标, 下限), 上限)
   //   下限：交叉要让开的、海沧大桥引桥、固定点；从锁定点（跟主线的那截）往外按坡度传
@@ -196,6 +198,7 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = ''}) {
     for (const s of SEP) {const d = yOn(s.B, s.kb, s.t, Y) + CLR - Y[s.n]; if (d < .05) continue; for (const q of [s.B.pts[s.kb].n, s.B.pts[s.kb + 1].n]) {if (isFixed(q) || SLAVE.has(q)) continue; const v = Math.max(NG[q] + .05, PF[q], Y[q] - d); if (v < LOWCAP[q] - .01) LOWCAP[q] = v;}}
     let mx = 0, mn = -1; for (let n = 0; n < NN; n++) {const d = Math.abs(Y[n] - Y0[n]); if (d > mx) {mx = d; mn = n;}} (ST.conv = ST.conv || []).push([+mx.toFixed(3), mn]); if (mx < .03) break;}
   slaveCopy();
+  {let un = 0; for (const [n] of [...SLAVE]) if (Y[n] > UPIN[n] + .3) {SLAVE.delete(n); un++;} ST.unslave = un;}   // 锁出来比落地点按限坡能爬到的还高（锁的那条又被别的抬上去了）：解锁，交给下面限坡
   // 收尾限坡：落地点、固定点、锁定点不动，其余先削掉冒尖、再填平凹坑（约束打架的地方不会留陡坎）
   {const FX = new Uint8Array(NN); for (let n = 0; n < NN; n++) if (isFixed(n) || SLAVE.has(n)) FX[n] = 1;
     const env2 = (V, up) => {const Qu = [], inQ = new Uint8Array(NN); for (let n = 0; n < NN; n++) {Qu.push(n); inQ[n] = 1;}
@@ -216,6 +219,24 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = ''}) {
       if (c > Math.cos(35 * Math.PI / 180)) best = o;}
     if (!best) continue; const mid = (w.w + best.w) / 4, s0 = end ? w.len : 0;
     for (const p of P) {const d = Math.abs(p.s - s0); if (d < 60) p.hw = mid + (w.w / 2 - mid) * (d / 60);}}
+
+  // ---------- 3b. 贴着别的桥面走、平面叠上又不同高（高差 0.4~5.9 米、方向接近平行，多是匝道贴着主线爬坡 / 下坡）：等级低的那条把叠着的那一侧收窄（中线往另一侧挪），沿路按 15% 渐变；接口点不动 ----------
+  {const S2 = new Map(); for (const w of car) for (let k = 0; k + 1 < w.pts.length; k++) {const a = w.pts[k], b = w.pts[k + 1]; gridAdd(S2, a.x, a.z, b.x, b.z, Math.max(a.hw, b.hw) + 1, [w, k]);}
+    const yAt = (o, k, t) => o.pts[k].y * (1 - t) + o.pts[k + 1].y * t, hAt = (o, k, t) => o.pts[k].hw * (1 - t) + o.pts[k + 1].hw * t;
+    const SH = []; let nCut = 0;
+    for (const w of car) {const P = w.pts, sw = score(w), raw = [P.map(() => 0), P.map(() => 0)], rsh = [P.map(() => 0), P.map(() => 0)];   // rsh：收到最窄还叠着，整条往另一侧挪的量（按哪一侧叠着分开记）
+      P.forEach((p, k) => {const tx = p.nz, tz = -p.nx;
+        for (const [si, sg] of [[0, 1], [1, -1]]) {const nx = p.nx * sg, nz = p.nz * sg, ex = p.x + nx * p.hw, ez = p.z + nz * p.hw;
+          for (const [o, ko] of S2.get(cellK(ex, ez)) || []) {if (o === w || score(o) < sw) continue; const r = prj(o, ko, ex, ez); if (r.t0 < -.05 || r.t0 > 1.05) continue; if (Math.abs(r.ux * tx + r.uz * tz) < .85) continue;
+            const oh = hAt(o, ko, r.t); if (r.d >= oh + .3) continue; const dy = Math.abs(p.y - yAt(o, ko, r.t)); if (dy < .4 || dy > 5.9) continue;
+            const ox = o.pts[ko].x + (o.pts[ko + 1].x - o.pts[ko].x) * r.t, oz = o.pts[ko].z + (o.pts[ko + 1].z - o.pts[ko].z) * r.t, q = (ox - p.x) * nx + (oz - p.z) * nz; if (q <= 0) continue;
+            const need = p.hw - (q - oh - .3), c = Math.min(p.hw - 1.9, need); if (c > raw[si][k]) raw[si][k] = c; const sh = Math.min(4, need - c); if (sh > rsh[si][k]) rsh[si][k] = sh;}}});
+      if (!raw[0].some(v => v > 0) && !raw[1].some(v => v > 0)) continue;
+      const fix = P.map((p, k) => k === 0 || k === P.length - 1 || NW[p.n].size > 1);
+      const smooth = (R, cap) => P.map((p, k) => {let c = 0; P.forEach((q, j) => {if (R[j] > 0) c = Math.max(c, R[j] - .15 * Math.abs(q.s - p.s));}); P.forEach((q, j) => {if (fix[j]) c = Math.min(c, .15 * Math.abs(q.s - p.s));}); return Math.max(0, Math.min(c, cap(p)));});
+      const cut = raw.map(R => smooth(R, p => p.hw - 1.9)), mv = rsh.map(R => smooth(R, () => 4));
+      P.forEach((p, k) => {const c0 = cut[0][k], c1 = cut[1][k]; if (c0 + c1 + mv[0][k] + mv[1][k] < .01) return; const sh = (c1 - c0) / 2 - mv[0][k] + mv[1][k]; p.x += p.nx * sh; p.z += p.nz * sh; p.hw -= (c0 + c1) / 2; nCut++;});}
+    ST.narrow = nCut;}
 
   // ---------- 4. 人行天桥：高度照数据，跨车行桥面的地方让开（layer 高 / 本来在上面的抬到车行桥面 + 6 米，在下面的压到 − 5.9 米但不低于地面 + 5.5 米，两头按 25% 顺下）----------
   {const CG = new Map(); for (const w of car) for (let k = 0; k + 1 < w.pts.length; k++) {const a = w.pts[k], b = w.pts[k + 1]; gridAdd(CG, a.x, a.z, b.x, b.z, w.w / 2 + 1, [w, a, b]);}
@@ -271,14 +292,14 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = ''}) {
     for (let k = 0; k + 1 < P.length; k++) {const a = P[k], b = P[k + 1], len = b.s - a.s, m = Math.max(1, Math.round(len));
       for (let j = (k ? 1 : 0); j <= m; j++) {const f = j / m, ex = a.x + a.nx * sg * a.hw + (b.x + b.nx * sg * b.hw - a.x - a.nx * sg * a.hw) * f, ez = a.z + a.nz * sg * a.hw + (b.z + b.nz * sg * b.hw - a.z - a.nz * sg * a.hw) * f, y = a.y + (b.y - a.y) * f;
         let ox = a.nx + (b.nx - a.nx) * f, oz = a.nz + (b.nz - a.nz) * f; const ol = Math.hypot(ox, oz) || 1; ox = ox / ol * sg; oz = oz / ol * sg;
-        const att = !!surfAt(ex + ox * .9, ez + oz * .9, y, .5, w) || !!surfAt(ex, ez, y, 2.5, w, .15), up = y - G0(ex, ez);
-        const q = {k, j, m, f, s: a.s + len * f, x: ex, z: ez, y, ox, oz, att, up, wi: w.i}; L.push(q); if (att && up > .3) gridAdd(AG, ex, ez, ex, ez, 1.3, q);}}
+        const ins = !!surfAt(ex, ez, y, 2.5, w, .15), att = ins || !!surfAt(ex + ox * .9, ez + oz * .9, y, .5, w), up = y - G0(ex, ez);
+        const q = {k, j, m, f, s: a.s + len * f, x: ex, z: ez, y, ox, oz, att, ins, up, wi: w.i}; L.push(q); if (att && up > .3) gridAdd(AG, ex, ez, ex, ez, 1.3, q);}}
     SMP.push({w, sg, L});}}
   //   第二遍：这边是外边、旁边 1.2 米内别的桥面那边判成「接着」的（两幅之间缝宽 0.4~0.6 米，一会探到一会探不到），这边也算接着，两边一致
   for (const {L} of SMP) for (const q of L) {if (q.att || q.up <= .3) continue; for (const o of (AG.get(cellK(q.x, q.z)) || [])) if (o.wi !== q.wi && Math.abs(o.y - q.y) < .5 && Math.hypot(o.x - q.x, o.z - q.z) < 1.2 && o.ox * q.ox + o.oz * q.oz < -.7 && (o.x - q.x) * q.ox + (o.z - q.z) * q.oz > -.2) {   /* 对方那条边和这条边面对面（法线相反、在这边外面） */q.att = true; q.flip = 1; break;}}
   //   第三遍：短于 4 米的一截（护栏一截、空一截来回跳）并到两边
   for (const {L} of SMP) {let i = 0; while (i < L.length) {const o = L[i].att || L[i].up <= .3; let e = i; while (e + 1 < L.length && (L[e + 1].att || L[e + 1].up <= .3) === o) e++;
-      if (e - i < 3 && i > 0 && e < L.length - 1 && (L[i - 1].att || L[i - 1].up <= .3) === (L[e + 1].att || L[e + 1].up <= .3)) for (let t = i; t <= e; t++) if (L[t].up > .3) L[t].att = !o;
+      if (e - i < 3 && i > 0 && e < L.length - 1 && (L[i - 1].att || L[i - 1].up <= .3) === (L[e + 1].att || L[e + 1].up <= .3)) for (let t = i; t <= e; t++) if (L[t].up > .3 && !L[t].ins) L[t].att = !o;   /* 边落在别的桥面里面的不翻成护栏（护栏会杵在人家车道上） */
       i = e + 1;}}
   //   最后：连成护栏线、补窄条
   for (const {w, sg, L} of SMP) {const P = w.pts;
@@ -302,9 +323,10 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = ''}) {
     for (let q = 1; q < 8; q++) {const t = a0 + dir * Math.PI * q / 8; mid.push({x: cx + Math.cos(t) * r, z: cz + Math.sin(t) * r, y: pa.y + (pb.y - pa.y) * q / 8, ox: -Math.cos(t), oz: -Math.sin(t), wi: pa.wi, nose: true});}
     join(CH[ba[1].i], ba[1].end, CH[bb[1].i], bb[1].end, ba[1].end === 0 ? mid.slice().reverse() : mid); N.done = true; nNose++;}
   ST.nose = nNose;
-  {const E = endsOf(), used = new Set(); let nj = 0;
-    for (const e of E) {if (used.has(e.i)) continue; let best = null; for (const f of E) {if (f.i === e.i || used.has(f.i)) continue; const d = Math.hypot(f.p.x - e.p.x, f.p.z - e.p.z); if (d > 1 || Math.abs(f.p.y - e.p.y) > .3 || e.p.ox * f.p.ox + e.p.oz * f.p.oz < .5) continue; if (!best || d < best[0]) best = [d, f];}
+  {let nj = 0; for (let pass = 0; pass < 8; pass++) {const E = endsOf(), used = new Set(), nj0 = nj;   // 一条线两头都可能要接：一遍一遍接到没有可接的
+    for (const e of E) {if (used.has(e.i)) continue; let best = null; for (const f of E) {if (f.i === e.i || used.has(f.i)) continue; const d = Math.hypot(f.p.x - e.p.x, f.p.z - e.p.z); if (d > 2.5 || Math.abs(f.p.y - e.p.y) > .3 || e.p.ox * f.p.ox + e.p.oz * f.p.oz < .5) continue; if (d > 1 && Math.abs(((f.p.x - e.p.x) * (e.p.ox + f.p.ox) + (f.p.z - e.p.z) * (e.p.oz + f.p.oz)) / 2 / d) > .6) continue;   /* 1~2.5 米的（拐角外侧）只接顺着桥边的 */ if (!best || d < best[0]) best = [d, f];}
       if (best) {join(CH[e.i], e.end, CH[best[1].i], best[1].end); used.add(e.i); used.add(best[1].i); nj++;}}
+    if (nj === nj0) break;}
     ST.railJoin = nj;}
   // 两幅之间的缝：缝窄的地方两边都不装（铺窄条），缝变宽装护栏；两边护栏在这儿断开的线头（2.6 米内、面对面、同高）横着连起来，把缝口封上
   {const E = endsOf(), used = new Set(); let nc = 0; const tan = e => {const P = CH[e.i].P, q = e.end ? P[P.length - 2] : P[1]; const dx = e.p.x - q.x, dz = e.p.z - q.z, L = Math.hypot(dx, dz) || 1; return [dx / L, dz / L];};
