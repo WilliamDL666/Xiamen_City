@@ -1,0 +1,14 @@
+{
+  "tool": "内置 image_gen",
+  "date": "2026-12-06",
+  "assets": [
+    {
+      "file": "gulangyu_coast.jpg",
+      "prompt": "Use case: stylized-concept. Asset type: original panoramic mural texture for a warm walnut-and-brass cruise ship interior in a Three.js game. Create a refined landscape painting of Xiamen's Gulangyu coastline: warm terracotta-roof villas among palms, ivory lighthouse, turquoise sea, small white sailing boat and distant islands. Painterly gouache and subtle canvas grain, elegant hospitality artwork, restrained teal, cream, sand and terracotta palette. Wide 3:2 composition, balanced masses, generous sky, calm afternoon light. Flat straight-on artwork filling the entire image edge to edge; no picture frame, no room mockup, no perspective, no lettering, no logos, no people, no collage."
+    },
+    {
+      "file": "seaside_botanical.jpg",
+      "prompt": "Use case: stylized-concept. Asset type: original decorative art print texture for a cruise ship cabin and dining room. A delicate still-life botanical painting of white magnolia flowers, green sea-grape leaves and a small warm terracotta vase, resting on a sandy cream linen surface, with distant soft blue sea suggested behind it. Fine gouache brushwork and subtle cotton paper texture. Elegant understated hospitality art matching walnut wood, brass, navy upholstery. 3:2 horizontal composition, complete artwork edge to edge, flat front-facing image. No frame, no room mockup, no typography, no logo, no people, no collage."
+    }
+  ]
+}
