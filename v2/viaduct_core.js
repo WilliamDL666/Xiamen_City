@@ -120,7 +120,7 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = ''}) {
   const T = new Float64Array(NN);
   for (let n = 0; n < NN; n++) {const h = HR[n];
     if ([...NW[n]].some(brt)) T[n] = NG[n] + (h > 4 ? 15.05 : Math.max(h, .05));   // BRT 高架照原样 15 米（车站、公交、夜景灯带按它摆），两头的坡按坡度顺
-    else T[n] = h > 4 ? GS[n] + CL1 : NG[n] + Math.max(h, .05);}   // 低的（匝道坡上、过小河的平桥）照数据高度
+    else T[n] = h > 4 ? GS[n] + CL1 * Math.max(1, Math.round(h / 6.6)) : NG[n] + Math.max(h, .05);}   // 数据里是两层、三层的（互通里叠着的）照层数：每层 7.05 米，不压成一层   // 低的（匝道坡上、过小河的平桥）照数据高度
   // 海沧大桥悬索段（haicang_bridge.js 的塔、主缆读这里的桥面）：x 在两锚碇之间按抛物线上拱（跨中 55 米、两头坡 4%），锚碇以外往引桥按 ≤ 4% 顺下来（只当下限）
   const HCLB = new Float64Array(NN).fill(-Infinity);
   if (!/oldhaicang/.test(Q)) {const HCX = [-2660, -1552], HCM = -2106, HCK = .04 / (2 * 554), HCY = x => 55 - HCK * (x - HCM) ** 2;
@@ -156,6 +156,8 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = ''}) {
       if (eq) {const pk = Math.min(ai, bi) + '|' + Math.max(ai, bi); if (!EQLOC.has(pk)) EQLOC.set(pk, []); for (const e of R) EQLOC.get(pk).push([A.pts[e.k].x, A.pts[e.k].z]);}}}
   const UPIN = new Float64Array(NN).fill(Infinity); for (let n = 0; n < NN; n++) if (PIN[n]) UPIN[n] = PY[n];
   {const Qu = []; for (let n = 0; n < NN; n++) if (PIN[n]) Qu.push(n); while (Qu.length) {const n = Qu.pop(); for (const [m, L, g] of ADJ[n]) {const c = UPIN[n] + g * L; if (c < UPIN[m] - 1e-4) {UPIN[m] = c; Qu.push(m);}}}}   // 从落地点按这条路的限坡能爬到的最高（和收尾限坡同一个坡度，不然中间留台阶）
+  const LPIN = new Float64Array(NN).fill(-Infinity); for (let n = 0; n < NN; n++) if (PIN[n]) LPIN[n] = PY[n];
+  {const Qu = []; for (let n = 0; n < NN; n++) if (PIN[n]) Qu.push(n); while (Qu.length) {const n = Qu.pop(); for (const [m, L, g] of ADJ[n]) {const c = LPIN[n] - g * L; if (c > LPIN[m] + 1e-4) {LPIN[m] = c; Qu.push(m);}}}}   // 从落地点按限坡最低能到的
   const pairMaster = new Map();   // 一对路里谁是主：穿过接口的、等级高的、宽的
   for (const {A, B, eq, jk} of RUNS) {if (!eq) continue; const pk = Math.min(A.i, B.i) + '|' + Math.max(A.i, B.i); let sa = score(A), sb = score(B);
     if (jk !== undefined) {const n = A.pts[jk].n; if (interior(A, n)) sa += 300; if (interior(B, n)) sb += 300;}
@@ -167,7 +169,7 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = ''}) {
         if (PIN[n]) {for (const q of [B.pts[e.kb].n, B.pts[e.kb + 1].n]) if (HR[q] < 4 && isNaN(FIX[q]) && !PIN[q]) {PIN[q] = 1; PINBY.set(q, n); PY[q] = PY[n];} continue;}   // 跟着落地的取对方落地点的高度（地面网格在小河上凹下去，不能各按各的地面）   // 次要那条在这儿落地（同一条路两幅、一幅先落地）：主的那条在数据里也不高的话跟着落地，两幅同高
         if (!isNaN(FIX[n])) continue; if (UPIN[n] < T[B.pts[e.kb].n] * (1 - e.t) + T[B.pts[e.kb + 1].n] * e.t - .5) continue;   /* 匝道并进主线：从落地点按坡度爬还够不着主线的那截不锁（跟主线并排爬上去），只锁够得着的那截 */
         const c = SLAVE.get(n); if (!c || c.sc < sb) SLAVE.set(n, {B, kb: e.kb, t: e.t, sc: sb, A});}
-    } else {const ya = YAV.get(A.i + '|' + B.i), yb = YAV.get(B.i + '|' + A.i) ?? -1e9, up = A.layer !== B.layer ? A.layer > B.layer : Math.abs(ya - yb) > .05 ? ya > yb : A.i > B.i; if (!up) continue;
+    } else {const ya = YAV.get(A.i + '|' + B.i), yb = YAV.get(B.i + '|' + A.i) ?? -1e9, up = Math.abs(ya - yb) > 3 ? ya > yb : A.layer !== B.layer ? A.layer > B.layer : Math.abs(ya - yb) > .05 ? ya > yb : A.i > B.i;   /* 数据高差大的按数据定上下（OSM 的 layer 在互通里常常不对） */ if (!up) continue;
       const EL = EQLOC.get(pk) || [];
       for (const e of R) {if (e.d >= A.w / 2 + B.w / 2 - .2) continue; const p = A.pts[e.k]; if (PIN[p.n] || (SLAVE.has(p.n) && SLAVE.get(p.n).B === B)) continue; if (EL.some(([x, z]) => Math.hypot(x - p.x, z - p.z) < 25)) continue; {const yb = B.pts[e.kb].yr * (1 - e.t) + B.pts[e.kb + 1].yr * e.t; if (HR[p.n] < 4 && Math.abs(p.yr - yb) < 1) continue;}   /* 数据里本来就同高平交（都不高）：不硬分上下 */
         SEP.push({n: p.n, B, kb: e.kb, t: e.t, A});}}}
@@ -198,14 +200,18 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = ''}) {
     for (const s of SEP) {const d = yOn(s.B, s.kb, s.t, Y) + CLR - Y[s.n]; if (d < .05) continue; for (const q of [s.B.pts[s.kb].n, s.B.pts[s.kb + 1].n]) {if (isFixed(q) || SLAVE.has(q)) continue; const v = Math.max(NG[q] + .05, PF[q], Y[q] - d); if (v < LOWCAP[q] - .01) LOWCAP[q] = v;}}
     let mx = 0, mn = -1; for (let n = 0; n < NN; n++) {const d = Math.abs(Y[n] - Y0[n]); if (d > mx) {mx = d; mn = n;}} (ST.conv = ST.conv || []).push([+mx.toFixed(3), mn]); if (mx < .03) break;}
   slaveCopy();
-  {let un = 0; for (const [n] of [...SLAVE]) if (Y[n] > UPIN[n] + .3) {SLAVE.delete(n); un++;} ST.unslave = un;}   // 锁出来比落地点按限坡能爬到的还高（锁的那条又被别的抬上去了）：解锁，交给下面限坡
+  {let un = 0; for (const [n] of [...SLAVE]) if (Y[n] > UPIN[n] + .3 || Y[n] < LPIN[n] - .3) {SLAVE.delete(n); un++;} ST.unslave = un;}   // 锁出来比落地点按限坡能爬到的还高（锁的那条又被别的抬上去了）：解锁，交给下面限坡
   // 收尾限坡：落地点、固定点、锁定点不动，其余先削掉冒尖、再填平凹坑（约束打架的地方不会留陡坎）
   {const FX = new Uint8Array(NN); for (let n = 0; n < NN; n++) if (isFixed(n) || SLAVE.has(n)) FX[n] = 1;
-    const env2 = (V, up) => {const Qu = [], inQ = new Uint8Array(NN); for (let n = 0; n < NN; n++) {Qu.push(n); inQ[n] = 1;}
-      while (Qu.length) {const n = Qu.pop(); inQ[n] = 0; for (const [m, L, g] of ADJ[n]) {if (FX[m]) continue; const c = up ? V[n] - g * L : V[n] + g * L; if (up ? c > V[m] + 1e-4 : c < V[m] - 1e-4) {V[m] = c; if (!inQ[m]) {inQ[m] = 1; Qu.push(m);}}}}};
-    const D = Y.slice(); env2(D, false); for (let n = 0; n < NN; n++) if (!FX[n]) Y[n] = Math.min(Y[n], D[n]);
-    const Uu = Y.slice(); env2(Uu, true); for (let n = 0; n < NN; n++) if (!FX[n]) Y[n] = Math.max(Y[n], Uu[n]);
-    slaveCopy();}
+    const env2 = (V, up, cap) => {const Qu = [], inQ = new Uint8Array(NN); for (let n = 0; n < NN; n++) {Qu.push(n); inQ[n] = 1;}
+      while (Qu.length) {const n = Qu.pop(); inQ[n] = 0; for (const [m, L, g] of ADJ[n]) {if (FX[m]) continue; const gg = cap ? (g < .06 ? .06 : cap) : g, c = up ? V[n] - gg * L : V[n] + gg * L; if (up ? c > V[m] + 1e-4 : c < V[m] - 1e-4) {V[m] = c; if (!inQ[m]) {inQ[m] = 1; Qu.push(m);}}}}};
+    for (let r = 0; r < 4; r++) {   // 锁的那条（主）被限坡改了，锁定点跟着挪，再限一遍（不然锁定点和旁边的点之间留台阶）
+      const D = Y.slice(); env2(D, false); for (let n = 0; n < NN; n++) if (!FX[n]) Y[n] = Math.min(Y[n], D[n]);
+      const Uu = Y.slice(); env2(Uu, true); for (let n = 0; n < NN; n++) if (!FX[n]) Y[n] = Math.max(Y[n], Uu[n]);
+      slaveCopy();}
+    // 还有台阶的（两头都锁死、按本路坡度够不着）：放宽到任务书上限再限一遍（主线 6%；匝道先 7%，还不够再 8%）
+    for (const cp of [.0695, .0695, .08, .08]) {const D = Y.slice(); env2(D, false, cp); for (let n = 0; n < NN; n++) if (!FX[n]) Y[n] = Math.min(Y[n], D[n]);
+      const Uu = Y.slice(); env2(Uu, true, cp); for (let n = 0; n < NN; n++) if (!FX[n]) Y[n] = Math.max(Y[n], Uu[n]); slaveCopy();}}
   ST.iters = it; if (/dbgconv/.test(Q)) {const dn = n => ({n, x: +NX[n].toFixed(1), z: +NZ[n].toFixed(1), ways: [...NW[n]].map(w => w.i + ":" + (w.m.nm || w.m.hw)), slave: SLAVE.has(n) ? SLAVE.get(n).B.i : null, pinby: PINBY.has(n) ? [PINBY.get(n), [...NW[PINBY.get(n)]].map(w => w.i)] : null, hr: +HR[n].toFixed(2), ng: +NG[n].toFixed(2), y: +Y[n].toFixed(2), T: +T[n].toFixed(2), pin: PIN[n]}); ST.dbg = (Q.match(/dbgn=([\d,]+)/) || [0, ""])[1].split(",").filter(Boolean).map(Number).map(dn);}
   for (const w of car) for (const p of w.pts) p.y = Y[p.n];
   // 残留：交叉净空不够、平面叠着又不同高的（统计用，普查脚本另外量）
