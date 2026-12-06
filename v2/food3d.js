@@ -19,7 +19,7 @@ export function makeFood3D(ctx) {
   const cache = new Map();
   const geoOf = id => {
     if (!FOOD3D.includes(id)) return Promise.resolve(null);
-    if (!cache.has(id)) cache.set(id, GL.loadAsync(`../assets/bld/food/${id}.glb?v=649`).then(g => {
+    if (!cache.has(id)) cache.set(id, GL.loadAsync(`../assets/bld/food/${id}.glb?v=650`).then(g => {
       const gs = []; g.scene.updateMatrixWorld(true);
       g.scene.traverse(o => {if (!o.isMesh) return; let q = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); q.applyMatrix4(o.matrixWorld);
         for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k);
@@ -82,7 +82,7 @@ export function makeFood3D(ctx) {
   // ---- ③ 中山路骑楼廊下的小吃桌 ----
   const zsl = async () => {
     const W = ctx.W; if (!W || !W.zsl) return;
-    const KIT = await fetch('../assets/qilou/kit.json?v=649').then(r => r.json()).catch(() => null); if (!KIT) return;
+    const KIT = await fetch('../assets/qilou/kit.json?v=650').then(r => r.json()).catch(() => null); if (!KIT) return;
     const kits = Object.values(KIT), Z = W.zsl;
     const nearZ = (x, z) => {for (let i = 0; i < Z.length - 1; i++) {const [ax, az] = Z[i], [bx, bz] = Z[i + 1], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(ax + dx * t - x, az + dz * t - z) < 30) return true;} return false;};
     const PL = [];
