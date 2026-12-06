@@ -7,12 +7,11 @@
 //   260 米外换远景版（不到 100 面），1500 米外不画；23 个口一共约 12 次绘制
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
-import {METRO_CLEARANCE, entryLift, rampVolume, cutClearance} from './metro_clearance.js?v=653';
 
 export async function makeMetroEnts(ctx, ST) {
   const {THREE, scene, GL} = ctx;
   const LINE = '#ff7300', FONT = '"Microsoft YaHei","PingFang SC","SimHei",sans-serif';
-  const gl = await GL.loadAsync('../assets/bld/metro_ent.glb?v=653');
+  const gl = await GL.loadAsync('../assets/bld/metro_ent.glb?v=654');
   gl.scene.updateMatrixWorld(true);
   let night = 0; const uLit = {value: .3};
   // ---- 材质：顶点色 + aLit（灯条、灯箱夜里亮）----
@@ -23,15 +22,12 @@ export async function makeMetroEnts(ctx, ST) {
   mat.customProgramCacheKey = () => 'metro-ent';
   const glassMat = new THREE.MeshStandardMaterial({color: '#9cc3d2', roughness: .06, metalness: .1, transparent: true, opacity: .34, depthWrite: false, side: THREE.DoubleSide, emissive: '#ffd9a0', emissiveIntensity: 0}); glassMat.userData.toy = true;
   // ---- glb 节点 → {g: 不透明（顶点色 + aLit）, glass}，坐标是节点自己的局部（门口中心、地面、+Z 往楼梯里）----
-  // 所有雨棚共用抬高后的几何；梯级细节不拉伸。最小落差按 5.5 米裁后墙，各口均不压头。
-  const entryVolume = [rampVolume([0, 0], [0, 14], 0, -5.5, 1.93)];
   const bake = name => {
     const root = gl.scene.getObjectByName(name); if (!root) return {g: null, glass: null};
     const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), mm = new THREE.Matrix4(), opq = [], gls = [];
     root.traverse(o => {if (!o.isMesh) return; const m = o.material;
       let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); for (const k of Object.keys(g.attributes)) if (!['position', 'normal'].includes(k)) g.deleteAttribute(k);
       g.applyMatrix4(mm.multiplyMatrices(inv, o.matrixWorld));
-      if (METRO_CLEARANCE && name !== "stair_det") {const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, entryLift(p.getY(i))); g.computeVertexNormals(); g = cutClearance(THREE, g, entryVolume);}
       if (m.userData.glass) {gls.push(g); return;}
       const n = g.attributes.position.count, ca = new Float32Array(n * 3), la = new Float32Array(n), c = m.color, l = m.userData.lit ? 1 : /^e_red/.test(m.name) ? .12 : 0;   // 红雨棚、格栅夜里微微亮（实拍夜里被底面长条灯照亮）
       for (let i = 0; i < n; i++) {ca[i * 3] = c.r; ca[i * 3 + 1] = c.g; ca[i * 3 + 2] = c.b; la[i] = l;}
@@ -80,9 +76,9 @@ export async function makeMetroEnts(ctx, ST) {
   const sg = [];
   for (const a of all) {const P = VAR[a.v];
     const g = new THREE.PlaneGeometry(4.96, .72); uvRect(g, a.slot[0], a.slot[1], a.slot[0] + SW, a.slot[1] + SH);    // 门头：门框前面那面（局部 z = −0.06），朝外（−Z）
-    g.rotateY(Math.PI).translate(0, entryLift(2.935), -.068).applyMatrix4(a.m); sg.push(g);
+    g.rotateY(Math.PI).translate(0, 2.935, -.068).applyMatrix4(a.m); sg.push(g);
     if (P.pillar) for (const side of [-1, 1]) {const c = new THREE.CircleGeometry(.47, 28); uvRect(c, DX, DY, DX + 2 * DR, DY + 2 * DR);   // 圆灯箱两面
-      if (side < 0) c.rotateY(Math.PI); c.translate(P.HW + .55, entryLift(4.45), -P.cant + .5 + side * .116).applyMatrix4(a.m); sg.push(c);}}
+      if (side < 0) c.rotateY(Math.PI); c.translate(P.HW + .55, 4.45, -P.cant + .5 + side * .116).applyMatrix4(a.m); sg.push(c);}}
   const signMesh = new THREE.Mesh(mergeGeometries(sg), signMat); signMesh.userData.noFarCull = true; signMesh.userData.metroEnt = true; scene.add(signMesh);
   // ---- 挡人：立柱、花池（玻璃墙、后墙 metro.js 已经挡了）----
   const inv = all.map(a => new THREE.Matrix4().copy(a.m).invert()), pv = new THREE.Vector3();

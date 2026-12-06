@@ -2,7 +2,6 @@
 // ?oldmetroclearance 对照修正前。保护高度按人头 1.8 米 + 向上 2.5 米 + 台阶余量计算。
 export const METRO_CLEARANCE = !/oldmetroclearance/.test(location.search);
 export const METRO_HEADROOM = 4.8;
-export const entryLift = y => !METRO_CLEARANCE ? y : y >= 2.2 ? y + 2.1 : y > 0 ? y * (4.3 / 2.2) : y;
 
 // a、b 是站内 X=v、Z=u 坐标；保护体沿坡道，侧边不含栏杆所在位置。
 export function rampVolume(a, b, y0, y1, hw) {
@@ -10,8 +9,8 @@ export function rampVolume(a, b, y0, y1, hw) {
   return {a, b, y0, y1, hw, tx, tz, px, pz, len, slope};
 }
 export function stationVolumes(RAMP, G, W2L) {
-  return RAMP.map(r => {if (!r.world) return rampVolume([0, r.top], [0, r.bot], r.ya - G, r.yb - G, 2.35);
-    const w = r.world, a = W2L(w.ax, w.az), b = W2L(w.bx, w.bz); return rampVolume([a[1], a[0]], [b[1], b[0]], r.ya - G, r.yb - G, w.w / 2 - .05);});
+  // 总策划 12-06：只给站厅→站台的楼梯开井；地面出入口楼梯不切（切了以后顶板悬空、后墙漏空，用户「每个站都穿模挡住然后空掉」）
+  return RAMP.filter(r => !r.world).map(r => rampVolume([0, r.top], [0, r.bot], r.ya - G, r.yb - G, 2.35));
 }
 
 // 三角形减去凸保护体；相交边插值所有属性，不能整面丢弃，否则长顶板会被误删。
