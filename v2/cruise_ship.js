@@ -4,7 +4,7 @@
 // 由 cruise.js 加载（网址不带 ?oldship 时）：摆在 W.lmk.cruise 的位置和朝向（和旧的简化邮轮一样）、藏掉旧船；甲板能走、栏杆外挡人
 // 船的本地坐标 (X 船首, Y 船宽, Z 离水线) → 世界：x = c.x + X·cos f − Y·sin f... 见 S2W（和 cruise.js 的 SPw(a, b) 一致：a = X，b = −Y）
 // 交互物件（泳池、按摩池、躺椅、吧台、吧凳、望远镜、船首）的世界坐标：ctx.cruiseShip.ia[名字] = [x, y, z, 朝向]，玩法设计接着做
-import {makeCruiseInterior} from './cruise_interior.js?v=656';
+import {makeCruiseInterior} from './cruise_interior.js?v=657';
 
 export function makeCruiseShip(ctx, ship) {
   const {THREE, scene, GL} = ctx, f = ship.face, [cx, cz] = ship.c;
@@ -13,7 +13,7 @@ export function makeCruiseShip(ctx, ship) {
   const W2S = (x, z) => {const cf = Math.cos(ship.face), sf = Math.sin(ship.face), dx = x - ship.c[0], dz = z - ship.c[1]; return [dx * cf - dz * sf, -(dx * sf + dz * cf)];};
   const out = {S2W, W2S, ia: {}, ready: false};
   const pip = (p, x, y) => {let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) {const [xi, yi] = p[i], [xj, yj] = p[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;} return c;};
-  Promise.all([GL.loadAsync('../assets/bld/cruise_ship.glb?v=656'), fetch('../assets/bld/cruise_ship.json?v=656').then(r => r.json())]).then(([g, D]) => {
+  Promise.all([GL.loadAsync('../assets/bld/cruise_ship.glb?v=657'), fetch('../assets/bld/cruise_ship.json?v=657').then(r => r.json())]).then(async ([g, D]) => {
     const m = g.scene; m.position.set(cx, 0, cz); m.rotation.y = f; m.userData.newShip = true;
     m.traverse(o => {if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; const mt = o.material;
       if (mt.userData.lit) {mt.emissive = mt.color.clone(); mt.emissiveIntensity = 0; ctx.onTod.push(t => {mt.emissiveIntensity = 1.1 * t.night;});}   // 窗带夜里亮
@@ -21,7 +21,7 @@ export function makeCruiseShip(ctx, ship) {
     // 藏掉旧的简化邮轮（xmmarks.js 摆在同一个位置）
     for (const o of scene.children) if (o !== m && !o.userData.newShip && Math.hypot(o.position.x - cx, o.position.z - cz) < 2 && Math.abs(o.position.y) < 1 && o.children && o.children.length) o.visible = false;
     scene.add(m);
-    out.interior = makeCruiseInterior(ctx, out, m, D);
+    out.interior = makeCruiseInterior(ctx, out, m, D); if (out.interior) await out.interior.detailReady;
     // ---- 能走：甲板面（带洞）+ 楼梯 ----
     const DK = D.decks, ST = D.stairs;
     const heights = (X, Y) => {const hs = [];

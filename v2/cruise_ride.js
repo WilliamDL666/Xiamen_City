@@ -123,11 +123,11 @@ export async function makeCruiseRide(ctx) {
   const LAND = [-13.9, -6.2, 44.06];   // 泳池南边、躺椅那排里侧
   const boardPos = () => {const [x, y, z] = locW(...LAND), [px, , pz] = locW(-13.9, 0, 44.06); return [x, y, z, Math.atan2(px - x, pz - z)];};
   // 甲板导览：船上能玩的点（局部坐标的站位；不写就站在互动点上）
-  const DECK = [['ia_buffet', '🍲', '自助餐', '丽都甲板船头那边', [41.6, 0]], ['ia_bar', '🍹', '吧台', '泳池旁的圆吧台', [29.4, 0]], ['ia_pool', '🏊', '泳池', '07:00–19:00 开放', [-13.9, -6.2]],
+  const DECK = [['ia_buffet', '🍲', '自助餐', '丽都甲板船头那边', [41.6, 0]], ['ia_bar', '🍹', '吧台', '泳池旁的圆吧台', [32.5, 0]], ['ia_pool', '🏊', '泳池', '07:00–19:00 开放', [-13.9, -6.2]],
     ['ia_hottub_1', '♨️', '按摩池', '泡一泡回体力', [14, -5.2]], ['ia_shuffle', '🥌', '沙狐球', '¥10 一局，和电脑比三回合'], ['ia_shop', '🛍️', '纪念品亭', '船长帽、明信片', [-65.5, 4.6]],
     ['ia_lounge_1', '🌅', '观景台', '最高一层，看鼓浪屿'], ['ia_photo_bow', '📸', '船头拍照', '散步甲板最前面'], ['ia_photo_name', '📸', '船名牌拍照', '「鼓浪屿号」大字'], ['ia_scope_l', '🔭', '望远镜', '观景台两边']];
   const LIFE = CS.interior;
-  if (LIFE) DECK.unshift(['ia_lobby', '🏛️', '5层 · 中庭大堂', '挑空中庭、服务前台与散步甲板出口'], ['ia_cabin', '🛏️', '7层 · 我的705海景房', '客房走廊 · 床边按F睡觉，舷窗看海'], ['ia_dining', '🍽️', '9层 · 海景自助餐厅', '在取餐台按F吃饭，船票含一次'], ['ia_theatre', '🎭', '11层 · 星海剧场', '座椅、舞台与海上之夜表演']);
+  if (LIFE) DECK.unshift(['ia_lift_top', '☀️', '顶层 · 丽都泳池甲板', '泳池、躺椅、池畔酒吧与散步游客', [-20.5, -3.2]], ['ia_lobby', '🏛️', '5层 · 中庭大堂', '挑空中庭、服务前台与散步甲板出口'], ['ia_cabin', '🛏️', '7层 · 我的705海景房', '客房走廊 · 床边按F睡觉，舷窗看海'], ['ia_dining', '🍽️', '9层 · 海景自助餐厅', '在取餐台按F吃饭，船票含一次'], ['ia_theatre', '🎭', '11层 · 星海剧场', '座椅、舞台与海上之夜表演']);
   const deckList = (lift = false) => lift && LIFE ? LIFE.floors.map(f => ({k: '_lift_' + f.k, ic: '↕️', n: f.n, d: '乘电梯前往本层'})).concat([{k: '_lift_ia_lift_prom', ic: '🚪', n: '散步甲板 · 舷梯口', d: '靠港时可以下船'}]) : DECK.map(([k, ic, n, d]) => ({k, ic, n, d})).concat(R.st === 'dock' ? [{k: '_off', ic: '🚪', n: '下船', d: '回到候船厅（靠港时才能下）'}] : []);
   function standAt(X, Y, Z, fx, fy) {const P = P_(); if (!P) return; const [x, y, z] = locW(X, Y, Z), [tx, , tz] = locW(fx, fy, Z); P.x = x; P.z = z; P.y = y; P.yaw = Math.atan2(tx - x, tz - z); P.pitch = 0;}
   function deckGo(k) {
@@ -136,7 +136,7 @@ export async function makeCruiseRide(ctx) {
     const it = DECK.find(o => o[0] === k), a = D.ia[k]; if (!it || !a) return; if (R.seat) R.seat = null;
     const [X, Y] = it[4] || [a[0], a[1]]; standAt(X, Y, a[2], a[0], a[1]); toast(`到了 · ${it[2]}`, '按 F 开始');}
   const openLift = () => {if (LIFE && ctx.play) ctx.play.open({deck: true, lift: true}); else liftTo(!onShip(P_()) || P_().y < 40);};
-  function liftTo(top) {if (LIFE && typeof top === 'string' && top !== 'ia_lift_prom') {const f = LIFE.floors.find(f => f.k === top); if (!f) return; R.seat = null; endScope(); doCut('<div>电梯运行中</div><small>' + f.n + '</small>', 2.1, () => standAt(-22, 4.5, f.z, -10, 4.5), () => toast('电梯到了 · ' + f.n, '楼梯也能逐层步行 · Y打开船上导览')); return;}
+  function liftTo(top) {if (LIFE && typeof top === 'string' && top !== 'ia_lift_prom') {const f = LIFE.floors.find(f => f.k === top); if (!f) return; R.seat = null; endScope(); doCut('<div>电梯运行中</div><small>' + f.n + '</small>', 2.1, () => standAt(f.z > 43 ? -20.5 : -22, f.z > 43 ? -3.2 : 4.5, f.z, -10, f.z > 43 ? -3.2 : 4.5), () => toast('电梯到了 · ' + f.n, '楼梯也能逐层步行 · Y打开船上导览')); return;}
     if (top === 'ia_lift_prom') top = false; if (R.seat) R.seat = null; if (top) {standAt(-20.5, -3.2, 44.06, -13.9, -3.2); toast('电梯到了 · 顶层丽都甲板', '泳池、自助餐、沙狐球都在这层 · 旁边的「甲板导览」能直接过去');}
     else {standAt(-99.5, 12.4, 14.08, -104, 14.6); toast('电梯到了 · 散步甲板', R.st === 'dock' ? '舷梯口就在旁边，按 F 下船' : '船在海上，靠港以后舷梯口才开');}}
   function onBoard() {R.onboard = true; R.seat = null;
@@ -244,7 +244,7 @@ export async function makeCruiseRide(ctx) {
       act: () => {const [n, p, d] = SHOP[shopI++ % SHOP.length]; const r = use({n, p, kind: 'bag', id: n, d}); if (!r.ok) {no(r); return;} beep(1300); toast('买了' + n, `¥${p} · 放进背包（现在有 ${r.count} 件）`);}},
     {k: 'ia_shuffle', r: 2.6, label: () => ['玩沙狐球', '¥10 一局 · 和电脑比三回合'], act: () => {
       if (shuffleOpen) return;
-      import('./shuffle.js?v=656').then(m => {if (!m.openShuffle) throw 0; if (!W() || !W().spend(10, '鼓浪屿号 · 沙狐球')) {no({msg: '钱不够：一局 ¥10'}); return;}
+      import('./shuffle.js?v=657').then(m => {if (!m.openShuffle) throw 0; if (!W() || !W().spend(10, '鼓浪屿号 · 沙狐球')) {no({msg: '钱不够：一局 ¥10'}); return;}
         // 再来一局也收 ¥10，钱不够就不开新局（shuffle.js 的 onAgain 钩子）
         // C 模式（玩法设计 12-03）：站到发球线、镜头顺着球道看，面板不盖黑遮罩、球道靠右；面板关掉（离开 / Esc）就放人
         {const a = D.ia.ia_shuffle; R.seat = {X: a[0], Y: a[1], Z: a[2], k: 'ia_shuffle', kind: 'game'}; if (window.xmUI && xmUI.hold) xmUI.hold('shuffle'); if (ctx.panelMode) ctx.panelMode('shuffle', true); const w = iaW('ia_shuffle'), P = P_(); P.yaw = w[3]; P.pitch = -.25;}

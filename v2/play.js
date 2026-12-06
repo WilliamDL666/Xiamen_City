@@ -202,8 +202,8 @@ export function makePlay(ctx) {
   askEl.addEventListener('click', e => {const b = e.target.closest('[data-ask]'); if (!b) return; e.stopPropagation(); askEl.style.display = 'none'; const f = askActs[+b.dataset.ask] && askActs[+b.dataset.ask][1]; if (f) f();});
   // 船上那一组（cruise_ride.js 的甲板导览）：在船上时「去玩」最上面显示；甲板导览指示牌只显示这一组
   const onShip = () => {const CR = ctx.cruiseRide; try {return !!(CR && CR.state && CR.state().onboard);} catch (e) {return false;}};
-  function deckHTML() {const CR = ctx.cruiseRide; if (!CR || !CR.deckList) return ''; return `<div class="xpl-sec">船上 · 甲板导览</div>` + CR.deckList().map(o => `<div class="xpl-it"><span class="ic">${o.ic}</span><div class="tx"><b>${o.n}</b><small>${o.d}</small></div><button data-deck-go="${o.k}">带我去</button></div>`).join('');}
-  let deckOnly = false;
+  function deckHTML() {const CR = ctx.cruiseRide; if (!CR || !CR.deckList) return ''; return `<div class="xpl-sec">${liftOnly ? '邮轮电梯 · 选择目的楼层' : '船上 · 甲板与船内导览'}</div>` + CR.deckList(liftOnly).map(o => `<div class="xpl-it"><span class="ic">${o.ic}</span><div class="tx"><b>${o.n}</b><small>${o.d}</small></div><button data-deck-go="${o.k}">${liftOnly ? '到这一层' : '带我去'}</button></div>`).join('');}
+  let deckOnly = false, liftOnly = false;
   function listHTML() {
     if (deckOnly) return deckHTML();
     let h = onShip() ? deckHTML() : '', cat = '';
@@ -211,11 +211,11 @@ export function makePlay(ctx) {
       const s = stateOf(a); h += `<div class="xpl-it"><span class="ic">${a.ic}</span><div class="tx"><b>${val(a.n)}</b><em class="${s.open ? '' : 'off'}">${s.txt || (s.open ? '能玩' : '')}</em><small>${val(a.d)}</small><small>📍 ${val(a.where)}</small></div><button data-play-go="${a.id}">带我去</button></div>`;}
     return h;
   }
-  function draw() {panel.innerHTML = `<h3>${deckOnly ? '🛳️ 甲板导览 · 点一项直接过去' : '🎡 去玩 · 点「带我去」直接到能玩的地方'}</h3><div class="list">${listHTML()}</div><div class="ft"><button data-play-x="1">关上（Y / Esc）</button></div>`;}
+  function draw() {panel.innerHTML = `<h3>${deckOnly ? (liftOnly ? '↕️ 邮轮电梯 · 选择楼层' : '🛳️ 甲板与船内导览 · 点一项直接过去') : '🎡 去玩 · 点「带我去」直接到能玩的地方'}</h3><div class="list">${listHTML()}</div><div class="ft"><button data-play-x="1">关上（Y / Esc）</button></div>`;}
   panel.addEventListener('click', e => {const b = e.target.closest('[data-play-go],[data-play-x],[data-deck-go]'); if (!b) return; e.stopPropagation();
     if (b.dataset.deckGo) {close(); ctx.cruiseRide && ctx.cruiseRide.deckGo(b.dataset.deckGo);} else if (b.dataset.playGo) go(b.dataset.playGo); else close();});
   let isOpen = false;
-  function open(o = {}) {deckOnly = !!o.deck; if (isOpen) {draw(); return;} isOpen = true; draw(); panel.style.display = 'flex'; if (document.pointerLockElement) document.exitPointerLock(); if (window.xmUI && xmUI.hold) xmUI.hold('play');}
+  function open(o = {}) {deckOnly = !!o.deck; liftOnly = !!o.lift; if (isOpen) {draw(); return;} isOpen = true; draw(); panel.style.display = 'flex'; if (document.pointerLockElement) document.exitPointerLock(); if (window.xmUI && xmUI.hold) xmUI.hold('play');}
   function close() {if (!isOpen) return; isOpen = false; panel.style.display = 'none'; askEl.style.display = 'none'; if (window.xmUI && xmUI.release) xmUI.release('play');}
   addEventListener('keydown', e => {
     if (e.code === 'Escape' && (isOpen || askEl.style.display === 'block')) {e.stopImmediatePropagation(); e.preventDefault(); if (askEl.style.display === 'block') askEl.style.display = 'none'; else close(); return;}
