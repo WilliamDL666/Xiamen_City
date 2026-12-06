@@ -7,6 +7,8 @@
 // 绘制：每站约 14 次（按材质合并 + 一张文字/广告图集）；贴图（地砖、工字砖、吊顶板、盲道）8 站共用
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
+import {METRO_CLEARANCE, cutClearance} from './metro_clearance.js?v=653';
+
 export function makeMetroDeco(ctx) {
   const {THREE, cv, ctex} = ctx, MT = ctx.metro; if (!MT) return;
   const HC = -7, HP = -14, PW = 6, PL = 60, HALL_W = 11, CU = 32, CW = 11, LINE = MT.line.color;
@@ -164,7 +166,7 @@ export function makeMetroDeco(ctx) {
       for (const u of [-28, 28]) {B(M.steel, -.02, .02, y1 - .95, yr - .3, u - .02, u + .02); SQ2(R, {v: 0, y: y1 - 1.3, u, w: 3.2, h: .667, ry: 0});}}
 
     // =================== 站厅层 ===================
-    const c0 = HC, c1 = HC + 4, cr = c1 - .05, ce = c1 - .45, cSl = v => cr - (cr - ce) * Math.abs(v) / CW;
+    const c0 = HC, c1 = HC + (METRO_CLEARANCE ? 5.2 : 4), cr = c1 - .05, ce = c1 - .45, cSl = v => cr - (cr - ce) * Math.abs(v) / CW;
     for (const [u0, u1] of [[-CU, -20.6], [-8, 8], [20.6, CU]]) FLOOR(M.floor, -CW, CW, u0, u1, c0 + .006);
     for (const [u0, u1] of [[-20.6, -8], [8, 20.6]]) {FLOOR(M.floor, -CW, -2.4, u0, u1, c0 + .006); FLOOR(M.floor, 2.4, CW, u0, u1, c0 + .006);}
     for (const sg of [-1, 1]) {const dv = sg * CW, L = Math.hypot(CW, cr - ce); QD(M.ceil, [0, cr, -CU], [0, 0, 1], [dv / L, (ce - cr) / L, 0], 2 * CU, L, 1.2, 1.2);
@@ -207,7 +209,7 @@ export function makeMetroDeco(ctx) {
     for (const su of [-1, 1]) {TAC(su * (CU - .3), su * 23.95, 0, 0); TAC(su * 22.05, su * 21.15, 0, 0); TAC(su * 21.3, su * 21.3, .15, -3.15); TAC(su * 21.45, su * 7.25, -3, -3); TAC(su * 7.4, su * 7.4, -2.85, -1.2);}
 
     // ---- 合并：按材质一个网格；图集一个网格 ----
-    for (const [m, arr] of GEO) {const g = mergeGeometries(arr); if (!g) continue; const me = new THREE.Mesh(g, m); me.receiveShadow = true; me.castShadow = false; me.userData.noToy = false; grp.add(me); calls++;}
+    for (const [m, arr] of GEO) {const g = mergeGeometries(arr); if (!g) continue; const me = new THREE.Mesh(cutClearance(THREE, g, st.clearanceVolumes, [M.ceil, M.rib, M.red, M.light].includes(m)), m); me.receiveShadow = true; me.castShadow = false; me.userData.noToy = false; grp.add(me); calls++;}
     if (REG.length) {
       const AW = 2048; let x = 0, y = 0, row = 0; const items = REG.slice().sort((p, q) => q.h - p.h);
       for (const it of items) {if (x + it.w > AW) {x = 0; y += row; row = 0;} it.ax = x; it.ay = y; x += it.w; row = Math.max(row, it.h);}
@@ -218,7 +220,7 @@ export function makeMetroDeco(ctx) {
       for (const {r, p} of QS) {const pg = new THREE.PlaneGeometry(p.w, p.h), uv = pg.attributes.uv;
         for (let k = 0; k < uv.count; k++) uv.setXY(k, (r.ax + uv.getX(k) * r.w) / AW, 1 - (r.ay + (1 - uv.getY(k)) * r.h) / AH);
         pg.rotateY(p.ry || 0); pg.translate(p.v, p.y, p.u); arr.push(pg.toNonIndexed());}
-      const me = new THREE.Mesh(mergeGeometries(arr), sm); grp.add(me); calls++;
+      const me = new THREE.Mesh(cutClearance(THREE, mergeGeometries(arr), st.clearanceVolumes), sm); grp.add(me); calls++;
     }
   }
   ctx.metroDeco = {calls, perStation: calls / MT.stations.length};

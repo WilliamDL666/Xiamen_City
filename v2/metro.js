@@ -8,11 +8,12 @@
 //   L2W(u, v) → 世界 (x, z)：x = sx + u·sin a + v·cos a，z = sz + u·cos a − v·sin a（a = 线路走向 yaw）
 // 给别的会话用：ctx.metro = {stations, line, train, L2W, W2L, inside(P), doorsOf(st, side)}（见 地编-地铁交接.md）
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {drawMetroMap} from './metroui.js?v=652';   // UI设计：站厅线路图墙和手机地铁 App 同一套画法
+import {METRO_CLEARANCE, METRO_HEADROOM, stationVolumes, cutClearance} from './metro_clearance.js?v=653';
+import {drawMetroMap} from './metroui.js?v=653';   // UI设计：站厅线路图墙和手机地铁 App 同一套画法
 
 export async function makeMetro(ctx) {
   const {THREE, scene, ground, cv, ctex} = ctx;
-  const D = await (await fetch('data/metro.json?v=652', {cache: 'no-cache'})).json();
+  const D = await (await fetch('data/metro.json?v=653', {cache: 'no-cache'})).json();
   // 地编（2026-12-01）：出入口周边地面——口前铺装小广场、接到最近人行道的步道（tools/v2/metro_pads.py → data/metro_pads.json）
   //   画进地块贴图当人行道铺装（clear：先把草地、空地清掉）；street.js 读 ctx.metroPads 把压着的中央绿化带挖开、穿过的护栏拿掉
   const PADS = ctx.metroPads = await fetch('data/metro_pads.json', {cache: 'no-cache'}).then(r => r.json()).catch(() => null);
@@ -104,7 +105,7 @@ export async function makeMetro(ctx) {
       txt(q, '◂ 往' + (prev ? prev.name : '镇海路') + '方向', 290, 60, 40, '#ffffff', 'bold', 380); txt(q, '往' + (next ? next.name : '乌石浦') + '方向 ▸', 590, 60, 40, '#ffd29a', 'bold', 330); txt(q, S.name + '站 · 1 号线', 450, 125, 28, '#9fd0ff', '', 600);},
       {v: 0, y: y1 - 1.25, u, w: 4.8, h: 1, ry: 0, both: true});}   /* 正对站台两头（沿站台看过去看得到字） */
     // =================== 站厅层（地下一层） ===================
-    const c0 = HC, c1 = HC + 4;
+    const c0 = HC, c1 = HC + (METRO_CLEARANCE ? 5.2 : 4), passageH = METRO_CLEARANCE ? METRO_HEADROOM : 3.2;
     const OPEN = [[-20.6, -8], [8, 20.6]];                                         // 站厅地板上通往站台的两个楼梯口（u 范围），v −2.4 ~ 2.4
     // 站厅地面：避开两个楼梯口
     B(M.floor, -CW, CW, c0 - .3, c0, -CU, -20.6); B(M.floor, -CW, CW, c0 - .3, c0, -8, 8); B(M.floor, -CW, CW, c0 - .3, c0, 20.6, CU);
@@ -133,6 +134,8 @@ export async function makeMetro(ctx) {
       //   正好斜着横穿楼梯，从站厅往下看是盖在口上的灰板。楼梯井整段在站厅地板开口下面，本来就不要顶，删掉；两侧墙从楼梯面一直到站厅地板（不露空）
       if (OLDSTAIR) SEG(M.ceil, [topU, 0], [botU, 0], 4.8, c0 - 3.6, HP + 3.4, c0 - 3.3, HP + 3.7);
       for (const sg of [-1, 1]) SEG(OLDSTAIR ? M.wall : M.well, [topU, sg * 2.45], [botU, sg * 2.45], .1, c0 - .35, HP - .35, c0, c0);   // 楼梯井在站厅地板的阴影里，普通墙（自发光 0.16）看着是黑的，用亮一点的井壁
+      // 开井后，站台顶与站厅之间的端面封口，避免在楼梯中段越过顶板看见地面城市。
+      if (METRO_CLEARANCE) B(M.well, -2.5, 2.5, HP + 5.5, c1, botU, botU + dir * .18);
       RAMP.push({lv: 'r', u0: Math.min(topU, botU), u1: Math.max(topU, botU), v0: -2.3, v1: 2.3, ya: G + c0, yb: G + HP, top: topU, bot: botU});
     }
     // 闸机两道（u = ±23）：每道 7 条通道，机柜 0.3 宽、1 米高，通道 0.65；两边留 1.2 米宽的边门
@@ -204,20 +207,23 @@ export async function makeMetro(ctx) {
       }
       // 地编 2026-12-02（用户截图「前方有一块黑墙」）：metro_ent 玻璃盒子的后墙（门口往里 8 ~ 8.12 米、深炭灰）朝楼梯那面地面以上没贴面板，从楼梯顶往下看是一整块黑墙；
       //   贴一块浅色面板（地面以下那段生图建模已经贴了白板）
-      if (NEWENT && !OLDSTAIR) SEG(M.well, [eu + du * 7.97 + nu * 2.33, ev + dv * 7.97 + nv * 2.33], [eu + du * 7.97 - nu * 2.33, ev + dv * 7.97 - nv * 2.33], .03, ge, ge, ge + 2.94, ge + 2.94, true);
+      if (NEWENT && !OLDSTAIR) SEG(M.well, [eu + du * 7.97 + nu * 2.33, ev + dv * 7.97 + nv * 2.33], [eu + du * 7.97 - nu * 2.33, ev + dv * 7.97 - nv * 2.33], .03, METRO_CLEARANCE ? Math.max(ge, ge + (HC - ge) * 7.97 / LS + METRO_HEADROOM) : ge, METRO_CLEARANCE ? Math.max(ge, ge + (HC - ge) * 7.97 / LS + METRO_HEADROOM) : ge, ge + (METRO_CLEARANCE ? 5.04 : 2.94), ge + (METRO_CLEARANCE ? 5.04 : 2.94), true);
       // 楼梯：落差 7 米、长 14 米；两侧墙（从地面到楼梯面）、斜顶（地面以下 3.2 米起才有）
       const n = 28; for (let k = 0; k < n; k++) {const f0 = k / n, f1 = (k + 1) / n, y = ge + (HC - ge) * f1; SEG(M.tile, [eu + du * LS * f0, ev + dv * LS * f0], [eu + du * LS * f1, ev + dv * LS * f1], W - .3, y - .25, y - .25, y, y);}
-      for (const sg of [-1, 1]) SEG(M.wall, [eu + nu * sg * W / 2, ev + nv * sg * W / 2], [su0 + nu * sg * W / 2, sv0 + nv * sg * W / 2], .2, ge, HC, ge, HC + 3.2);
+      for (const sg of [-1, 1]) {const A = [eu + nu * sg * W / 2, ev + nv * sg * W / 2], Z = [su0 + nu * sg * W / 2, sv0 + nv * sg * W / 2];
+        if (!METRO_CLEARANCE) SEG(M.wall, A, Z, .2, ge, HC, ge, HC + passageH);
+        else {const f = 8.12 / LS, fy = ge + (HC - ge) * f, P8 = [A[0] + du * 8.12, A[1] + dv * 8.12]; SEG(M.wall, A, P8, .2, ge, fy, ge, Math.max(ge, fy + passageH)); SEG(M.wall, P8, Z, .2, fy, HC, Math.max(ge, fy + passageH), HC + passageH);}}
       const cut = NEWENT && !OLDSTAIR ? Math.max(8.12 / LS, Math.min(.9, 3.2 / Math.max(3.3, ge - HC))) : Math.min(.9, 3.2 / Math.max(3.3, ge - HC));   // 楼梯走到这个比例时，楼梯面离地面 3.2 米，开始有顶；地编 2026-12-02：新雨棚的玻璃盒子到 8.12 米，顶板不能早于它（坡上的中山公园 3A 原来 4.7 米就起顶，盒子里悬着一块灰板）
-      if (!NEWENT) SEG(M.ceil, [eu + du * LS * cut, ev + dv * LS * cut], [su0, sv0], W, ge - .35, HC + 3.2, ge - .05, HC + 3.5);
-      else {const f8 = 8.12 / LS, k8 = (f8 - cut) / (1 - cut), yb = ge - .35 + (HC + 3.2 - ge + .35) * k8, yt = ge - .05 + (HC + 3.5 - ge + .05) * k8;   // 生图建模 2026-12-01：新雨棚的玻璃盒子往里 8 米，顶板原来从 6.4 米开始，露在盒子里像一块斜插的深色板；改成从盒子后墙（8.12 米）接着往下（metro_ent 的后墙往下伸到顶板底）
-        SEG(M.ceil, [eu + du * LS * f8, ev + dv * LS * f8], [su0, sv0], W, yb, HC + 3.2, yt, HC + 3.5);}
+      if (METRO_CLEARANCE) {const f = NEWENT ? 8.12 / LS : cut, y = ge + (HC - ge) * f + passageH; SEG(M.ceil, [eu + du * LS * f, ev + dv * LS * f], [su0, sv0], W, y, HC + passageH, y + .3, HC + passageH + .3);}
+      else if (!NEWENT) SEG(M.ceil, [eu + du * LS * cut, ev + dv * LS * cut], [su0, sv0], W, ge - .35, HC + passageH, ge - .05, HC + passageH + .3);
+      else {const f8 = 8.12 / LS, k8 = (f8 - cut) / (1 - cut), yb = ge - .35 + (HC + passageH - ge + .35) * k8, yt = ge - .05 + (HC + passageH + .3 - ge + .05) * k8;   // 生图建模 2026-12-01：新雨棚的玻璃盒子往里 8 米，顶板原来从 6.4 米开始，露在盒子里像一块斜插的深色板；改成从盒子后墙（8.12 米）接着往下（metro_ent 的后墙往下伸到顶板底）
+        SEG(M.ceil, [eu + du * LS * f8, ev + dv * LS * f8], [su0, sv0], W, yb, HC + passageH, yt, HC + passageH + .3);}
       for (const sg of [-1, 1]) SEG(M.steel, [eu + nu * sg * (W / 2 - .25), ev + nv * sg * (W / 2 - .25)], [su0 + nu * sg * (W / 2 - .25), sv0 + nv * sg * (W / 2 - .25)], .06, ge + .95, HC + .95, ge + 1.0, HC + 1.0);   // 扶手
       // 地下通道：楼梯底 → 站厅
       const hh = HALLS[hallI], L1 = hh && su0 > hh.u0 && su0 < hh.u1 && sv0 > hh.v0 && sv0 < hh.v1 ? 0 : Math.hypot(tu - su0, tv - sv0);   // 楼梯已经下到换乘厅里：不要通道
-      if (L1 > .5) {SEG(M.floor, [su0, sv0], [tu, tv], W, HC - .3, HC - .3, HC, HC); SEG(M.ceil, [su0, sv0], [tu, tv], W, HC + 3.2, HC + 3.2, HC + 3.5, HC + 3.5);
-        for (const sg of [-1, 1]) {SEG(M.wall, [su0 + nu * sg * W / 2, sv0 + nv * sg * W / 2], [tu + nu * sg * W / 2, tv + nv * sg * W / 2], .2, HC, HC, HC + 3.2, HC + 3.2); SEG(M.line, [su0 + nu * sg * (W / 2 - .11), sv0 + nv * sg * (W / 2 - .11)], [tu + nu * sg * (W / 2 - .11), tv + nv * sg * (W / 2 - .11)], .02, HC + 2.3, HC + 2.3, HC + 2.5, HC + 2.5);}
-        SEG(M.light, [su0, sv0], [tu, tv], .4, HC + 3.18, HC + 3.18, HC + 3.2, HC + 3.2);
+      if (L1 > .5) {SEG(M.floor, [su0, sv0], [tu, tv], W, HC - .3, HC - .3, HC, HC); SEG(M.ceil, [su0, sv0], [tu, tv], W, HC + passageH, HC + passageH, HC + passageH + .3, HC + passageH + .3);
+        for (const sg of [-1, 1]) {SEG(M.wall, [su0 + nu * sg * W / 2, sv0 + nv * sg * W / 2], [tu + nu * sg * W / 2, tv + nv * sg * W / 2], .2, HC, HC, HC + passageH, HC + passageH); SEG(M.line, [su0 + nu * sg * (W / 2 - .11), sv0 + nv * sg * (W / 2 - .11)], [tu + nu * sg * (W / 2 - .11), tv + nv * sg * (W / 2 - .11)], .02, HC + 2.3, HC + 2.3, HC + 2.5, HC + 2.5);}
+        SEG(M.light, [su0, sv0], [tu, tv], .4, HC + passageH - .02, HC + passageH - .02, HC + passageH, HC + passageH);
         // 地编（2026-12-01，总策划：通道走路超过约 40 秒的铺双向自动人行道，2 米/秒）：两条带子各 1.1 米宽、离中线 ±1.05 米，中间 1 米留着走；
         //   右手那条往站厅（+）、左手那条往出口（−）；两头各留 3 米上下；超过 80 米的分两段，中间 4 米缓冲平台；
         //   实测（v=496）：2 米/秒时 1A 50 秒、5B 45 秒还是超——通道 150 米以上的带子提到 3 米/秒（1A 43 秒、5B 39 秒）；门槛放到 36 秒，镇海路 1、湖滨东路 6（原来 40 秒上下）也铺上
@@ -275,12 +281,14 @@ export async function makeMetro(ctx) {
       const openAt = (u, v) => RECTS.some(r => u > r.u0 && u < r.u1 && v > r.v0 && v < r.v1) || ENTS.some(e => segD(u, v, e) < 2.2);
       const wallLine = (fix, isU, a, b, out, band) => {   // isU：墙在 u = fix、沿 v 从 a 到 b；out：墙外是哪边
         const step = .25; let s0 = a, open0 = null;
-        const flush = (s1, op) => {if (s1 - s0 < .01) return; const yw = op ? c0 + 3.2 : c0; if (isU) B(M.wall, s0, s1, yw, c1, fix, fix + out * .3); else B(M.wall, fix, fix + out * .3, yw, c1, s0, s1);
+        const flush = (s1, op) => {if (s1 - s0 < .01) return; const yw = op ? c0 + passageH : c0; if (isU) B(M.wall, s0, s1, yw, c1, fix, fix + out * .3); else B(M.wall, fix, fix + out * .3, yw, c1, s0, s1);
           if (!op && band) {if (isU) B(M.line, s0, s1, c0 + 2.6, c0 + 2.85, fix - out * .01, fix - out * .02); else B(M.line, fix - out * .01, fix - out * .02, c0 + 2.6, c0 + 2.85, s0, s1);}};
         for (let s = a; s < b - 1e-6; s += step) {const m = Math.min(b, s + step / 2), op = isU ? openAt(fix + out * .35, m) : openAt(m, fix + out * .35); if (open0 === null) open0 = op; if (op !== open0) {flush(s, open0); s0 = s; open0 = op;}}
         flush(b, open0);};
       for (const su of [-1, 1]) wallLine(su * CU, true, -CW, CW, su, false);
       for (const h of HALLS) {wallLine(h.u0, true, h.v0, h.v1, -1, true); wallLine(h.u1, true, h.v0, h.v1, 1, true); wallLine(h.v0, false, h.u0, h.u1, -1, true); wallLine(h.v1, false, h.u0, h.u1, 1, true);}}
+    // 楼梯井同时裁开基础顶板、导向牌和装修层；不改通行面和碰撞路线。
+    const clearanceVolumes = stationVolumes(RAMP, G, W2L);
     // ---- 文字牌图集 ----
     if (SIGNS.length) {
       const AW = 2048; let x = 0, y = 0, row = 0; const items = SIGNS.slice().sort((p, q) => q.h - p.h);
@@ -294,10 +302,10 @@ export async function makeMetro(ctx) {
         const u = p.wu !== undefined ? p.wu : p.u, v = p.wv !== undefined ? p.wv : p.v;
         if (p.both) {const g2 = pg.clone().rotateY((p.ry || 0) + Math.PI).translate(v, p.y, u - .03); (p.upper ? hi : lo).push(g2.toNonIndexed());}   // 两面都有字：背面那块转过来，不然从背面看是反字
         pg.rotateY(p.ry || 0); pg.translate(v, p.y, u + (p.both ? .03 : 0)); (p.upper ? hi : lo).push(pg.toNonIndexed());}
-      if (lo.length) grp.add(new THREE.Mesh(mergeGeometries(lo), sm)); if (hi.length) top.add(new THREE.Mesh(mergeGeometries(hi), sm));
+      if (lo.length) grp.add(new THREE.Mesh(cutClearance(THREE, mergeGeometries(lo), clearanceVolumes), sm)); if (hi.length) top.add(new THREE.Mesh(cutClearance(THREE, mergeGeometries(hi), clearanceVolumes), sm));
     }
-    for (const [T, parent] of [[GEO, grp], [GEO2, top]]) for (const [m, arr] of T) {const me = new THREE.Mesh(mergeGeometries(arr.map(q => {for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k); return q;})), m); me.receiveShadow = true; me.castShadow = m !== M.glass && m !== M.light;   /* 地下的顶板、墙也投影子：挡住太阳，不然地下被太阳照得发白 */ if (m.transparent) me.renderOrder = 2; parent.add(me);}
-    const st = {id: S.id, name: S.name, en: S.en, x: sx, z: sz, yaw: a, G, HC: G + HC, HP: G + HP, L2W, W2L, grp, top, WALK, BLK, RAMP, ENTS, DOORS, HALLS, WALKWAYS, idx, basis: S.basis,
+    for (const [T, parent] of [[GEO, grp], [GEO2, top]]) for (const [m, arr] of T) {const me = new THREE.Mesh(mergeGeometries(arr.map(q => {for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k); return q;})), m); me.geometry = cutClearance(THREE, me.geometry, clearanceVolumes, m === M.ceil || m === M.light, [M.steel, M.dark, M.glass, M.stepS].includes(m)); me.name = "metroBase:" + S.name; me.receiveShadow = true; me.castShadow = m !== M.glass && m !== M.light;   /* 地下的顶板、墙也投影子：挡住太阳，不然地下被太阳照得发白 */ if (m.transparent) me.renderOrder = 2; parent.add(me);}
+    const st = {id: S.id, name: S.name, en: S.en, x: sx, z: sz, yaw: a, G, HC: G + HC, HP: G + HP, L2W, W2L, grp, top, WALK, BLK, RAMP, ENTS, DOORS, HALLS, WALKWAYS, clearanceVolumes, idx, basis: S.basis,
       platform: {u0: -PL, u1: PL, halfW: PW, y: G + HP}, tracks: [{side: -1, v: -TRACK_V, toward: next ? next.name : '乌石浦（图外）'}, {side: 1, v: TRACK_V, toward: prev ? prev.name : '镇海路终点'}], stopU: 0, railY: G + RAIL};
     // ---- 屏蔽门门扇（玩法设计 坐地铁）：每侧 24 樘 × 2 扇，玻璃 + 门扇内缘一根不锈钢竖框；st.setDoors(side, f) f = 0 关 ~ 1 全开（每扇往外滑 0.96 米）----
     {const n = LEAF.length * 2, lg = new THREE.BoxGeometry(.05, 2.2, .96), fg = new THREE.BoxGeometry(.08, 2.2, .06);
@@ -351,7 +359,7 @@ export async function makeMetro(ctx) {
         const [x, z] = st.L2W(w.a[0] + tu * t2 - tv * n, w.a[1] + tv * t2 + tu * n); P.x = x; P.z = z; break;}}});
   // 门：屏蔽门中心（世界坐标）；side = 1 / −1（v 正 / 负那侧的轨道）
   const doorsOf = (st, side) => st.DOORS[side].map(u => {const [x, z] = st.L2W(u, side * PW); return {u, x, z, y: st.HP};});
-  if (NEWENT) import('./metro_ent.js?v=652').then(m => m.makeMetroEnts(ctx, ST)).catch(e => console.warn('地铁出入口新模型', e));   // 生图建模
+  if (NEWENT) import('./metro_ent.js?v=653').then(m => m.makeMetroEnts(ctx, ST)).catch(e => console.warn('地铁出入口新模型', e));   // 生图建模
   // 地编 2026-12-02（用户截图：镇海路出入口楼梯往下看「下面一片透蓝」）：整张海面是 y = 0 的一大块平面，楼梯井从地面（约 2 米）往下穿过它，
   //   地形在楼梯口挖了洞，海面没挖——在楼梯上往下看，楼梯 4 米以下被海面盖住，一片蓝。给海面套上同一组洞（city.js 地形用的 terrainHoles）
   if (TH && !/oldseahole/.test(location.search)) {const sea = scene.children.find(o => o.isMesh && o.geometry && o.geometry.parameters && o.geometry.parameters.width >= 30000 && o.material && o.material.userData && 'dbg' in o.material.userData);
