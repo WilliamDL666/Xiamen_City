@@ -18,7 +18,8 @@
 // 性能：烟花全部粒子放在一个 THREE.Points（同屏上限 6000），动画在顶点着色器里算；
 //   无人机 1000 架也是一个 THREE.Points，每帧只改 position（1000 个点）。
 // 只依赖 three（由调用方传入）和本模块旁边的 skyshow_shapes.js（无人机图案点阵）。
-import {SHAPES, sampleShape} from './skyshow_shapes.js';
+import {SHAPES, sampleShape} from './skyshow_shapes.js?v=662';
+import {animalPose} from './skyshow_animals.js?v=662';
 
 const MAX_PARTICLES = 6000;
 const MAX_DRONES = 1600;   // 玩法设计 12-05：1000 → 1600（光点缩小以后亮度靠数量撑，「厦」这种笔画多的字也要点够）
@@ -29,6 +30,7 @@ const SHAPE_COLORS = {
   text_welcome: '#ffd36e', heart: '#ff6fa8', bowl: '#ffb35c', piano: '#f2f6ff',
   ferris: '#7fe0ff', wave: '#6fc9ff', star: '#ffe98a', flower: '#ff7fb0',
   plane: '#dfefff', fish: '#6fe0d0',
+  dolphin: '#ffb9d0', heron: '#e8f7ff', turtle: '#75edbb', cat: '#ffcb88', butterfly: '#d9a5ff', whale: '#83d9ff',
 };
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -138,6 +140,7 @@ const DR_VS = `
 uniform float uTime;
 uniform float uPixelRatio;
 uniform float uLight;
+uniform float uSize;
 attribute vec3 aColor;
 attribute float aPhase;
 attribute float aAlpha;
@@ -148,7 +151,7 @@ void main() {
   float tw = 0.78 + 0.22 * sin(uTime * 2.1 + aPhase * 6.2832);
   vColor = aColor * uLight * aAlpha * tw;
   float vary = 0.9 + 0.2 * fract(aPhase * 7.3);
-  gl_PointSize = clamp(2.0 * vary * uPixelRatio * (680.0 / max(1.0, -mv.z)), 1.4, 9.0);   // 玩法设计 12-05：光点缩小（原 4.4，1.8～18），观赏点上看是一颗颗小亮点
+  gl_PointSize = clamp(uSize * vary * uPixelRatio * (680.0 / max(1.0, -mv.z)), 1.4, 9.0);   // 字形沿用小光点，动物轮廓适度加亮，保留点与点之间的间隙
 }`;
 
 const DR_FS = `
@@ -831,7 +834,7 @@ export function makeSkyShow(opts) {
     aColor: null, colorFrom: null, colorTo: null, colorT: 0, colorDur: 1.3,
     phase: 'idle', t: 0, dur: 1, stagger: 0, arc: 0, delay: null,
     acts: [], actIndex: 0, shape: '', anim: 'none', pivot: [0, 0], halfW: 1, halfH: 1,
-    clock: 0, colorDirty: false,
+    clock: 0, colorDirty: false, depth: null, animal: false, cloud: null, flight: 'orbit',
   };
   function drInit(n) {
     drDispose();
@@ -848,7 +851,7 @@ export function makeSkyShow(opts) {
     geo.boundingSphere = new T.Sphere(new T.Vector3(), 1e6);
     for (let i = 0; i < n; i++) { phase[i] = Math.random(); alpha[i] = 1; }
     const mat = new T.ShaderMaterial({
-      uniforms: {uTime: {value: 0}, uPixelRatio: {value: pixelRatio()}, uLight: {value: 1}},
+      uniforms: {uTime: {value: 0}, uPixelRatio: {value: pixelRatio()}, uLight: {value: 1}, uSize: {value: 2}},
       vertexShader: DR_VS, fragmentShader: DR_FS,
       transparent: true, blending: T.AdditiveBlending, depthWrite: false, depthTest: true,
     });
@@ -876,6 +879,7 @@ export function makeSkyShow(opts) {
     }
     dr.group = null; dr.points = null; dr.geo = null; dr.mat = null;
     dr.pos = null; dr.from = null; dr.goal = null; dr.local = null; dr.kind = null;
+    dr.depth = null; dr.cloud = null; dr.animal = false;
     dr.aColor = null; dr.colorFrom = null; dr.colorTo = null;
     dr.n = 0; dr.active = false;
   }
@@ -912,22 +916,25 @@ export function makeSkyShow(opts) {
     const raw = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
       // 玩法设计 12-05：origin.face（图案正面朝向观众的方向角，0 = 朝 +Z）、origin.scale（放大倍数）；不给就照原来（XY 平面、朝 +Z）
-      const sc = dr.scale || 1, px = sample.pts[i * 2] * sc, dz = rand(-0.8, 0.8), cf = dr.face == null ? 1 : Math.cos(dr.face), sf = dr.face == null ? 0 : Math.sin(dr.face);
+      const sc = dr.scale || 1, px = sample.pts[i * 2] * sc, dz = sample.animal ? sample.depth[i]*sc : rand(-0.8, 0.8), cf = dr.face == null ? 1 : Math.cos(dr.face), sf = dr.face == null ? 0 : Math.sin(dr.face);
       raw[i * 3] = dr.origin.x + px * cf + dz * sf;
-      raw[i * 3 + 1] = dr.origin.y + sample.pts[i * 2 + 1] * sc;
+      raw[i * 3 + 1] = dr.origin.y + sample.pts[i * 2 + 1] * sc + (sample.animal ? Math.max(0,sample.halfH*sc+35-dr.origin.y) : 0);
       raw[i * 3 + 2] = dr.origin.z - px * sf + dz * cf;
     }
     const map = pairToGoal(dr.pos, raw, n);
     const goal = new Float32Array(n * 3);
-    const local = new Float32Array(n * 2);
+    const local = new Float32Array(n * 2), depth = new Float32Array(n);
     const kind = new Uint8Array(n);
     for (let i = 0; i < n; i++) {
       const j = map[i];
       goal[i * 3] = raw[j * 3]; goal[i * 3 + 1] = raw[j * 3 + 1]; goal[i * 3 + 2] = raw[j * 3 + 2];
       local[i * 2] = sample.pts[j * 2]; local[i * 2 + 1] = sample.pts[j * 2 + 1];
       kind[i] = sample.kind[j];
+      depth[i] = sample.depth[j];
     }
     dr.goal = goal; dr.local = local; dr.kind = kind;
+    dr.depth = depth; dr.animal = sample.animal;
+    dr.mat.uniforms.uSize.value = sample.animal ? 3 : 2;
     dr.shape = sample.shape; dr.anim = sample.anim;
     dr.pivot = sample.pivot; dr.halfW = sample.halfW || 1; dr.halfH = sample.halfH || 1;
     dr.colorFrom = dr.aColor.slice();
@@ -963,8 +970,15 @@ export function makeSkyShow(opts) {
     const act = dr.acts[idx];
     const sample = sampleShape(act.shape, dr.n);
     drAssignShape(sample, act.color);
-    dr.phase = 'transition';
-    dr.t = 0; dr.dur = 2.4; dr.stagger = 0; dr.arc = 7;
+    dr.phase = OLD_DRONES ? 'transition' : 'scatter';
+    dr.t = 0; dr.dur = OLD_DRONES ? 2.4 : 2; dr.stagger = 0; dr.arc = 7;
+    dr.flight = ['orbit','wave','meteor'][(idx-1)%3]; dr.cloud = new Float32Array(dr.n*3);
+    const cf=Math.cos(dr.face||0),sf=Math.sin(dr.face||0),sc=dr.scale;
+    for(let i=0;i<dr.n;i++){const f=i/dr.n,a=f*Math.PI*2*5,r=150+(i%8)*9;let x=Math.cos(a)*r,y=Math.sin(a)*65,z=((i%8)-3.5)*9;
+      if(dr.flight==='wave'){x=(i%40-19.5)*10;y=(Math.floor(i/40)-19.5)*3.8;z=Math.sin(x*.018)*22;}
+      else if(dr.flight==='meteor'){x=f*410-205;y=((i%6)-2.5)*21;z=Math.sin(a)*28;}
+      dr.cloud[i*3]=dr.origin.x+(x*cf+z*sf)*sc;dr.cloud[i*3+1]=Math.max(45,dr.origin.y+30+y*sc);dr.cloud[i*3+2]=dr.origin.z+(-x*sf+z*cf)*sc;
+    }
   }
   function drStartLand() {
     dr.from.set(dr.pos);
@@ -1007,6 +1021,7 @@ export function makeSkyShow(opts) {
     const launch = droneLaunchPositions(n);
     const pos = dr.pos;
     for (let i = 0; i < n * 3; i++) pos[i] = launch[i];
+    dr.from.set(launch);
     for (let i = 0; i < n; i++) dr.delay[i] = Math.random() * dr.stagger;
     const sample = sampleShape(acts[0].shape, n);
     drAssignShape(sample, acts[0].color);
@@ -1024,6 +1039,7 @@ export function makeSkyShow(opts) {
   }
 
   // 图案动画：每帧算偏移，只动 1000 个点
+  const animalOut = new Float32Array(3), OLD_DRONES = /[?&]olddroneshow(?:&|$)/.test(location.search);
   function drAnimStep() {
     const n = dr.n, pos = dr.pos, goal = dr.goal, local = dr.local, kind = dr.kind;
     const tt = dr.clock;
@@ -1035,7 +1051,8 @@ export function makeSkyShow(opts) {
       const lx = local[i2], ly = local[i2 + 1];
       let dx = 0, dy = 0, dz = 0;
       dy += Math.sin(tt * 1.6 + (i % 97) * 0.7) * 0.45;         // 群体呼吸感
-      if (anim === 'flap' && kind[i] === 1) {
+      if (dr.animal) {animalPose(anim,lx,ly,dr.depth[i],kind[i],tt,hw,hh,animalOut);dx=animalOut[0]-lx;dy=animalOut[1]-ly;dz=animalOut[2]-dr.depth[i];}
+      else if (anim === 'flap' && kind[i] === 1) {
         const f = Math.min(1, Math.abs(lx) / (hw * 0.85));
         dy += Math.sin(tt * 3.8) * hh * 0.15 * f;                 // 白鹭扇翅
         dx += -Math.abs(Math.sin(tt * 3.8)) * hh * 0.02 * f * (lx > 0 ? 1 : -1);
@@ -1064,9 +1081,10 @@ export function makeSkyShow(opts) {
         dy += Math.sin(tt * 1.25) * 5;
         dx += Math.sin(tt * 0.8) * 2;
       }
-      pos[i3] = goal[i3] + dx;
-      pos[i3 + 1] = goal[i3 + 1] + dy;
-      pos[i3 + 2] = goal[i3 + 2] + dz;
+      const blend=OLD_DRONES?1:ease(Math.min(1,dr.t/1.3)),sc=dr.scale*blend,cf=Math.cos(dr.face||0),sf=Math.sin(dr.face||0);
+      pos[i3] = goal[i3] + (dx*cf+dz*sf)*sc;
+      pos[i3 + 1] = goal[i3 + 1] + dy*sc;
+      pos[i3 + 2] = goal[i3 + 2] + (-dx*sf+dz*cf)*sc;
     }
   }
 
@@ -1075,7 +1093,16 @@ export function makeSkyShow(opts) {
     dr.clock += dt;
     const n = dr.n, pos = dr.pos, goal = dr.goal, from = dr.from;
     let moved = false;
-    if (dr.phase === 'takeoff' || dr.phase === 'transition' || dr.phase === 'land') {
+    if (dr.phase === 'flight') {
+      dr.t+=dt;const p=Math.min(1,dr.t/dr.dur),e=ease(p),env=Math.sin(Math.PI*p)**2,cf=Math.cos(dr.face||0),sf=Math.sin(dr.face||0);
+      for(let i=0;i<n;i++){const j=i*3,b=dr.cloud,wx=b[j]-dr.origin.x,wz=b[j+2]-dr.origin.z;let x=wx*cf-wz*sf,z=wx*sf+wz*cf,y=b[j+1];
+        if(dr.flight==='orbit'){const a=Math.PI*2*e,xx=x;x=xx*Math.cos(a)-z*Math.sin(a);z=xx*Math.sin(a)+z*Math.cos(a);}
+        else if(dr.flight==='wave'){y+=Math.sin(x*.018-p*Math.PI*4)*18*env;z+=Math.cos(x*.018-p*Math.PI*4)*24*env;}
+        else{x+=Math.sin(p*Math.PI*2)*90*env;y+=Math.sin(p*Math.PI*4+i/n*6)*25*env;z+=Math.sin(p*Math.PI*2)*35*env;}
+        pos[j]=dr.origin.x+x*cf+z*sf;pos[j+1]=y;pos[j+2]=dr.origin.z-x*sf+z*cf;
+      }
+      if(p>=1){dr.from.set(pos);dr.phase='transition';dr.t=0;dr.dur=3;dr.arc=10;}moved=true;
+    } else if (dr.phase === 'takeoff' || dr.phase === 'transition' || dr.phase === 'land' || dr.phase === 'scatter') {
       dr.t += dt;
       const isTakeoff = dr.phase === 'takeoff';
       for (let i = 0; i < n; i++) {
@@ -1084,13 +1111,15 @@ export function makeSkyShow(opts) {
         p = p < 0 ? 0 : p > 1 ? 1 : p;
         const e = ease(p);
         const i3 = i * 3;
-        pos[i3] = from[i3] + (goal[i3] - from[i3]) * e;
-        pos[i3 + 1] = from[i3 + 1] + (goal[i3 + 1] - from[i3 + 1]) * e + Math.sin(Math.PI * e) * dr.arc;
-        pos[i3 + 2] = from[i3 + 2] + (goal[i3 + 2] - from[i3 + 2]) * e;
+        const target=dr.phase==='scatter'?dr.cloud:goal;
+        pos[i3] = from[i3] + (target[i3] - from[i3]) * e;
+        pos[i3 + 1] = from[i3 + 1] + (target[i3 + 1] - from[i3 + 1]) * e + Math.sin(Math.PI * e) * dr.arc;
+        pos[i3 + 2] = from[i3 + 2] + (target[i3 + 2] - from[i3 + 2]) * e;
       }
       colorStep(dt);
       if (dr.t >= dr.dur + (isTakeoff ? dr.stagger : (dr.phase === 'land' ? dr.stagger : 0))) {
-        if (dr.phase === 'takeoff') { dr.phase = 'hold'; dr.t = 0; }
+        if (dr.phase === 'scatter') {dr.phase='flight';dr.t=0;dr.dur=3;}
+        else if (dr.phase === 'takeoff') { dr.phase = 'hold'; dr.t = 0; }
         else if (dr.phase === 'transition') { dr.phase = 'hold'; dr.t = 0; }
         else { drEndNatural(); return; }
       }
@@ -1133,7 +1162,7 @@ export function makeSkyShow(opts) {
     }));
   }
   function parseDroneActs(program) {
-    const arr = program && (program.shapes || program.acts || program.segments || program.items);
+    const arr = program && ((OLD_DRONES && program.legacyShapes) || program.shapes || program.acts || program.segments || program.items);
     const list = Array.isArray(arr) && arr.length ? arr : [{shape: 'egret', color: '#ffffff', secs: 10}];
     return list.map(a => {
       const shape = a && SHAPES[a.shape] ? a.shape : 'egret';
@@ -1186,6 +1215,7 @@ export function makeSkyShow(opts) {
         dronesInfo: {
           active: dr.active, name: dr.name, phase: dr.phase,
           actIndex: dr.actIndex, actCount: dr.acts.length, shape: dr.shape,
+          flight: dr.flight, phaseTime: dr.t, phaseDuration: dr.dur,
           percent: dr.acts.length ? +(dr.actIndex / dr.acts.length).toFixed(3) : 0,
         },
         audio: {

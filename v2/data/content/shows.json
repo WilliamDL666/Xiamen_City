@@ -203,15 +203,100 @@
       "when": "周三 21:00",
       "mins": 4,
       "shapes": [
-        {"name": "一只白鹭展翅", "shape": "egret", "color": "#ffffff", "secs": 35},
-        {"name": "双子塔亮起来", "shape": "twin_towers", "color": "#7fd6ff", "secs": 35},
-        {"name": "日光岩那块石头", "shape": "rock", "color": "#ffd27f", "secs": 35},
-        {"name": "「厦门」两个字", "shape": "text_xiamen", "color": "#ffe066", "secs": 35},
-        {"name": "一碗沙茶面", "shape": "bowl", "color": "#ff8a3d", "secs": 35},
-        {"name": "海浪翻过来", "shape": "wave", "color": "#59c8ff", "secs": 30},
-        {"name": "一颗心", "shape": "heart", "color": "#ff6f91", "secs": 35}
+        {
+          "name": "开场 · 厦门",
+          "shape": "text_xiamen",
+          "color": "#ffe066",
+          "secs": 18
+        },
+        {
+          "name": "中华白海豚跃起",
+          "shape": "dolphin",
+          "color": "#ffb9d0",
+          "secs": 23
+        },
+        {
+          "name": "鹭鸟振翅掠江",
+          "shape": "heron",
+          "color": "#e8f7ff",
+          "secs": 23
+        },
+        {
+          "name": "海龟划水漫游",
+          "shape": "turtle",
+          "color": "#75edbb",
+          "secs": 23
+        },
+        {
+          "name": "猫咪轻摆尾巴",
+          "shape": "cat",
+          "color": "#ffcb88",
+          "secs": 23
+        },
+        {
+          "name": "蝴蝶翻飞",
+          "shape": "butterfly",
+          "color": "#d9a5ff",
+          "secs": 23
+        },
+        {
+          "name": "鲸鱼摆尾巡游",
+          "shape": "whale",
+          "color": "#83d9ff",
+          "secs": 23
+        },
+        {
+          "name": "结尾 · 厦门欢迎你",
+          "shape": "text_welcome",
+          "color": "#ffd36e",
+          "secs": 18
+        }
       ],
-      "line": "周三晚上也这么多人"
+      "line": "周三晚上也这么多人",
+      "legacyShapes": [
+        {
+          "name": "一只白鹭展翅",
+          "shape": "egret",
+          "color": "#ffffff",
+          "secs": 35
+        },
+        {
+          "name": "双子塔亮起来",
+          "shape": "twin_towers",
+          "color": "#7fd6ff",
+          "secs": 35
+        },
+        {
+          "name": "日光岩那块石头",
+          "shape": "rock",
+          "color": "#ffd27f",
+          "secs": 35
+        },
+        {
+          "name": "「厦门」两个字",
+          "shape": "text_xiamen",
+          "color": "#ffe066",
+          "secs": 35
+        },
+        {
+          "name": "一碗沙茶面",
+          "shape": "bowl",
+          "color": "#ff8a3d",
+          "secs": 35
+        },
+        {
+          "name": "海浪翻过来",
+          "shape": "wave",
+          "color": "#59c8ff",
+          "secs": 30
+        },
+        {
+          "name": "一颗心",
+          "shape": "heart",
+          "color": "#ff6f91",
+          "secs": 35
+        }
+      ]
     },
     {
       "id": "lujiang_sun",
@@ -219,15 +304,100 @@
       "when": "周日 21:00",
       "mins": 4,
       "shapes": [
-        {"name": "「欢迎你」三个字", "shape": "text_welcome", "color": "#ffd166", "secs": 35},
-        {"name": "钢琴键浮起来", "shape": "piano", "color": "#ffffff", "secs": 35},
-        {"name": "摩天轮转一圈", "shape": "ferris", "color": "#ff9de2", "secs": 35},
-        {"name": "三角梅开满江", "shape": "flower", "color": "#ff5c8a", "secs": 35},
-        {"name": "一条鱼游过", "shape": "fish", "color": "#4dd0e1", "secs": 35},
-        {"name": "星星落下来", "shape": "star", "color": "#fff3b0", "secs": 30},
-        {"name": "飞机飞过江面", "shape": "plane", "color": "#b8c8ff", "secs": 35}
+        {
+          "name": "开场 · 厦门",
+          "shape": "text_xiamen",
+          "color": "#ffe066",
+          "secs": 18
+        },
+        {
+          "name": "鹭鸟振翅掠江",
+          "shape": "heron",
+          "color": "#e8f7ff",
+          "secs": 23
+        },
+        {
+          "name": "海龟划水漫游",
+          "shape": "turtle",
+          "color": "#75edbb",
+          "secs": 23
+        },
+        {
+          "name": "猫咪轻摆尾巴",
+          "shape": "cat",
+          "color": "#ffcb88",
+          "secs": 23
+        },
+        {
+          "name": "蝴蝶翻飞",
+          "shape": "butterfly",
+          "color": "#d9a5ff",
+          "secs": 23
+        },
+        {
+          "name": "鲸鱼摆尾巡游",
+          "shape": "whale",
+          "color": "#83d9ff",
+          "secs": 23
+        },
+        {
+          "name": "中华白海豚跃起",
+          "shape": "dolphin",
+          "color": "#ffb9d0",
+          "secs": 23
+        },
+        {
+          "name": "结尾 · 厦门欢迎你",
+          "shape": "text_welcome",
+          "color": "#ffd36e",
+          "secs": 18
+        }
       ],
-      "line": "本来只想散步，走不动了"
+      "line": "本来只想散步，走不动了",
+      "legacyShapes": [
+        {
+          "name": "「欢迎你」三个字",
+          "shape": "text_welcome",
+          "color": "#ffd166",
+          "secs": 35
+        },
+        {
+          "name": "钢琴键浮起来",
+          "shape": "piano",
+          "color": "#ffffff",
+          "secs": 35
+        },
+        {
+          "name": "摩天轮转一圈",
+          "shape": "ferris",
+          "color": "#ff9de2",
+          "secs": 35
+        },
+        {
+          "name": "三角梅开满江",
+          "shape": "flower",
+          "color": "#ff5c8a",
+          "secs": 35
+        },
+        {
+          "name": "一条鱼游过",
+          "shape": "fish",
+          "color": "#4dd0e1",
+          "secs": 35
+        },
+        {
+          "name": "星星落下来",
+          "shape": "star",
+          "color": "#fff3b0",
+          "secs": 30
+        },
+        {
+          "name": "飞机飞过江面",
+          "shape": "plane",
+          "color": "#b8c8ff",
+          "secs": 35
+        }
+      ]
     },
     {
       "id": "spring_drone",
@@ -235,16 +405,106 @@
       "when": "春节 21:00",
       "mins": 5,
       "shapes": [
-        {"name": "白鹭领头飞", "shape": "egret", "color": "#ffffff", "secs": 40},
-        {"name": "双子塔挂灯", "shape": "twin_towers", "color": "#ffd166", "secs": 40},
-        {"name": "「欢迎你」亮起", "shape": "text_welcome", "color": "#ff6b6b", "secs": 35},
-        {"name": "一颗心", "shape": "heart", "color": "#ff4d6d", "secs": 35},
-        {"name": "三角梅开一城", "shape": "flower", "color": "#ff8fa3", "secs": 40},
-        {"name": "日光岩守岁", "shape": "rock", "color": "#ffe08a", "secs": 35},
-        {"name": "星星压满天", "shape": "star", "color": "#fff3b0", "secs": 40},
-        {"name": "摩天轮转新年", "shape": "ferris", "color": "#9ad0ff", "secs": 35}
+        {
+          "name": "开场 · 厦门",
+          "shape": "text_xiamen",
+          "color": "#ffe066",
+          "secs": 24
+        },
+        {
+          "name": "海龟划水漫游",
+          "shape": "turtle",
+          "color": "#75edbb",
+          "secs": 31
+        },
+        {
+          "name": "猫咪轻摆尾巴",
+          "shape": "cat",
+          "color": "#ffcb88",
+          "secs": 31
+        },
+        {
+          "name": "蝴蝶翻飞",
+          "shape": "butterfly",
+          "color": "#d9a5ff",
+          "secs": 31
+        },
+        {
+          "name": "鲸鱼摆尾巡游",
+          "shape": "whale",
+          "color": "#83d9ff",
+          "secs": 31
+        },
+        {
+          "name": "中华白海豚跃起",
+          "shape": "dolphin",
+          "color": "#ffb9d0",
+          "secs": 31
+        },
+        {
+          "name": "鹭鸟振翅掠江",
+          "shape": "heron",
+          "color": "#e8f7ff",
+          "secs": 31
+        },
+        {
+          "name": "结尾 · 厦门欢迎你",
+          "shape": "text_welcome",
+          "color": "#ffd36e",
+          "secs": 24
+        }
       ],
-      "line": "江风有点冷，手都举僵了"
+      "line": "江风有点冷，手都举僵了",
+      "legacyShapes": [
+        {
+          "name": "白鹭领头飞",
+          "shape": "egret",
+          "color": "#ffffff",
+          "secs": 40
+        },
+        {
+          "name": "双子塔挂灯",
+          "shape": "twin_towers",
+          "color": "#ffd166",
+          "secs": 40
+        },
+        {
+          "name": "「欢迎你」亮起",
+          "shape": "text_welcome",
+          "color": "#ff6b6b",
+          "secs": 35
+        },
+        {
+          "name": "一颗心",
+          "shape": "heart",
+          "color": "#ff4d6d",
+          "secs": 35
+        },
+        {
+          "name": "三角梅开一城",
+          "shape": "flower",
+          "color": "#ff8fa3",
+          "secs": 40
+        },
+        {
+          "name": "日光岩守岁",
+          "shape": "rock",
+          "color": "#ffe08a",
+          "secs": 35
+        },
+        {
+          "name": "星星压满天",
+          "shape": "star",
+          "color": "#fff3b0",
+          "secs": 40
+        },
+        {
+          "name": "摩天轮转新年",
+          "shape": "ferris",
+          "color": "#9ad0ff",
+          "secs": 35
+        }
+      ]
     },
     {
       "id": "mid_autumn_drone",
@@ -252,15 +512,100 @@
       "when": "中秋 21:00",
       "mins": 5,
       "shapes": [
-        {"name": "白鹭掠过水面", "shape": "egret", "color": "#ffffff", "secs": 45},
-        {"name": "日光岩剪影", "shape": "rock", "color": "#ffd27f", "secs": 45},
-        {"name": "「厦门」映水里", "shape": "text_xiamen", "color": "#ffe066", "secs": 40},
-        {"name": "一碗沙茶面", "shape": "bowl", "color": "#ff8a3d", "secs": 40},
-        {"name": "三角梅开一城", "shape": "flower", "color": "#ff5c8a", "secs": 40},
-        {"name": "海浪一层层", "shape": "wave", "color": "#59c8ff", "secs": 45},
-        {"name": "一颗心", "shape": "heart", "color": "#ff6f91", "secs": 45}
+        {
+          "name": "开场 · 厦门",
+          "shape": "text_xiamen",
+          "color": "#ffe066",
+          "secs": 24
+        },
+        {
+          "name": "猫咪轻摆尾巴",
+          "shape": "cat",
+          "color": "#ffcb88",
+          "secs": 31
+        },
+        {
+          "name": "蝴蝶翻飞",
+          "shape": "butterfly",
+          "color": "#d9a5ff",
+          "secs": 31
+        },
+        {
+          "name": "鲸鱼摆尾巡游",
+          "shape": "whale",
+          "color": "#83d9ff",
+          "secs": 31
+        },
+        {
+          "name": "中华白海豚跃起",
+          "shape": "dolphin",
+          "color": "#ffb9d0",
+          "secs": 31
+        },
+        {
+          "name": "鹭鸟振翅掠江",
+          "shape": "heron",
+          "color": "#e8f7ff",
+          "secs": 31
+        },
+        {
+          "name": "海龟划水漫游",
+          "shape": "turtle",
+          "color": "#75edbb",
+          "secs": 31
+        },
+        {
+          "name": "结尾 · 厦门欢迎你",
+          "shape": "text_welcome",
+          "color": "#ffd36e",
+          "secs": 24
+        }
       ],
-      "line": "抬头看完，脖子酸了"
+      "line": "抬头看完，脖子酸了",
+      "legacyShapes": [
+        {
+          "name": "白鹭掠过水面",
+          "shape": "egret",
+          "color": "#ffffff",
+          "secs": 45
+        },
+        {
+          "name": "日光岩剪影",
+          "shape": "rock",
+          "color": "#ffd27f",
+          "secs": 45
+        },
+        {
+          "name": "「厦门」映水里",
+          "shape": "text_xiamen",
+          "color": "#ffe066",
+          "secs": 40
+        },
+        {
+          "name": "一碗沙茶面",
+          "shape": "bowl",
+          "color": "#ff8a3d",
+          "secs": 40
+        },
+        {
+          "name": "三角梅开一城",
+          "shape": "flower",
+          "color": "#ff5c8a",
+          "secs": 40
+        },
+        {
+          "name": "海浪一层层",
+          "shape": "wave",
+          "color": "#59c8ff",
+          "secs": 45
+        },
+        {
+          "name": "一颗心",
+          "shape": "heart",
+          "color": "#ff6f91",
+          "secs": 45
+        }
+      ]
     }
   ],
   "crowd": {

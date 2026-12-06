@@ -63,7 +63,7 @@ export async function makeShowSpots(ctx) {
   for (let k = 0; k < 32; k++) {const a = k / 32 * PI * 2, dx = Math.cos(a), dz = Math.sin(a); for (let d = 0; d < 120; d += 1) if (ground(seed[0] + dx * d, seed[1] + dz * d) < 1) {if (!best || d < best.d) best = {d, dx, dz}; break;}}
   let dv = null;
   if (best) {const C = [seed[0] + best.dx * (best.d - .5), seed[1] + best.dz * (best.d - .5)];
-    dv = spot('lujiang', '鹭江边 · 看无人机秀', C, best.dx, best.dz, {len: 22, stand: 6, rail: true, sign: '看灯光秀', dist: 280, h: 90, w: 220});
+    dv = spot('lujiang', '鹭江边 · 看无人机秀', C, best.dx, best.dz, {len: 22, stand: 6, rail: true, sign: '看灯光秀', dist: 280, h: /[?&]olddroneshow(?:&|$)/.test(location.search) ? 90 : 180, w: 220});
     ctx.places = ctx.places || {}; ctx.places.lujiang = Object.assign(ctx.places.lujiang || {}, {droneView: dv});}
 
   // 鹭江那处站着看的空地里原有的树池（树已经不长了）：种上矮灌木

@@ -7,6 +7,7 @@
 // 采样后：图案中心在原点，x 向右、y 向上，单位米；最大边尺寸 = size。
 // 本文件只给 v2/skyshow.js 用，不依赖 three。
 
+import {ANIMAL_SHAPES} from './skyshow_animals.js?v=662';
 const WHITE = '#ffffff', GREEN = '#00ff00', BLUE = '#0000ff';
 
 function canvas2d(w, h) {
@@ -91,6 +92,7 @@ function heartPath(g, cx, cy, s) {
 
 // 图案表：w/h 画布尺寸、size 世界最大边（米）、anim 动画类型、metaPx 动画中心（像素坐标）
 export const SHAPES = {
+  ...ANIMAL_SHAPES,
   // 白鹭展翅：绿翅膀（会扇）、白身体、长颈前伸、细长喙、后拖的腿
   egret: {
     name: '白鹭展翅', w: 380, h: 220, size: 380, anim: 'flap',
@@ -485,6 +487,7 @@ export function sampleShape(id, count) {
   const scale = def.size / span;          // 米 / 像素
   const pts = new Float32Array(count * 2);
   const kind = new Uint8Array(count);
+  const depth = new Float32Array(count);
   const jitter = 0.45;                    // 像素抖动，避免看出方格
   for (let i = 0; i < count; i++) {
     const j = order[i % n] * 3;
@@ -493,12 +496,13 @@ export function sampleShape(id, count) {
     pts[i * 2] = (px - cx) * scale;
     pts[i * 2 + 1] = (cy - py) * scale;
     kind[i] = cand[j + 2];
+    if (def.animal) {const nx = (px-cx)/Math.max(1,(maxX-minX)/2), ny = (cy-py)/Math.max(1,(maxY-minY)/2); depth[i] = Math.sqrt(Math.max(0,1-nx*nx)) * Math.cos(ny*1.1) * def.depth;}
   }
   const pivot = def.metaPx
     ? [(def.metaPx[0] * W - cx) * scale, (cy - def.metaPx[1] * H) * scale]
     : [0, 0];
   hit = {
-    pts, kind, size: def.size, anim: def.anim || 'none', pivot,
+    pts, kind, depth, animal: !!def.animal, size: def.size, anim: def.anim || 'none', pivot,
     halfW: (maxX - minX) / 2 * scale, halfH: (maxY - minY) / 2 * scale,
     name: def.name, shape: id,
   };

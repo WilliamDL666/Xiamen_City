@@ -6,9 +6,9 @@
 // 只做场地和不动的东西：客机归生图建模（plane.glb），起降、飞行流程归玩法设计。
 // 对外：ctx.places.airport = {terminal, checkin, security, gates, stands, runway, taxi, tower, entrance, bus}
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=661';
-import {airportRoads} from './airport_road.js?v=661';
-import {makeJetBridges} from './jetbridge.js?v=661';
+import {makeFolk} from './toyfolk.js?v=662';
+import {airportRoads} from './airport_road.js?v=662';
+import {makeJetBridges} from './jetbridge.js?v=662';
 
 const A0 = [3000, -6950], RD = [.766, -.643];   // 原点、跑道方向（往东北）
 

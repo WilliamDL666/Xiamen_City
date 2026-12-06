@@ -1,7 +1,7 @@
 // 地点名 → 真实大门（G8，玩法设计）。任务光柱、指路箭头、打卡判定都用它
 // 入口数据来自地编的入口登记表 entrances.js；这里只管"哪个地点对应哪几个门"
 // 指向门外落脚点 stand（人站这儿正对大门）；有好几个门的，指离玩家最近、已经做出来（built !== false）的那个
-import {ENTRANCES} from './entrances.js?v=661';
+import {ENTRANCES} from './entrances.js?v=662';
 
 // 地点名（导览景点名 / 任务地点名）→ 候选入口 id，按优先顺序
 export const PLACE_DOORS = {
