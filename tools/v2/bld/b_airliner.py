@@ -12,7 +12,7 @@ import lib, bpy, bmesh
 from mathutils import Vector
 V = Vector
 reset()
-WH = mat('air_white', '#f4f5f3', .38); ST = mat('air_stripe', '#1f6fb2', .4); WIN = mat('air_window', '#1c2630', .2, .3)
+WH = mat('air_white', '#f4f5f3', .38); ST = mat('air_stripe', '#1f6fb2', .4)
 GR = mat('air_grey', '#b9bec3', .4, .5); DK = mat('air_dark', '#2b2d31', .5); TY = mat('air_tire', '#26282b', .85)
 LR, LG, LW = mat('air_light_red', '#ff3a2e', .3, 0, 1.6, lit=True), mat('air_light_green', '#3aff7a', .3, 0, 1.6, lit=True), mat('air_light_white', '#ffffff', .3, 0, 1.6, lit=True)
 
@@ -24,33 +24,40 @@ def group(name, objs):
 
 
 # ---------------- 机身：沿 Y 放样（机头 −Y），截面圆、尾锥往上翘 ----------------
-SEC = [(-20.3, .05, 3.0), (-20.05, .55, 3.05), (-19.5, 1.05, 3.12), (-19.0, 1.30, 3.17), (-18.6, 1.48, 3.22), (-18.0, 1.67, 3.27), (-17.3, 1.82, 3.32), (-16.95, 1.851, 3.336), (-16.05, 1.93, 3.379), (-15.6, 1.97, 3.4), (7.5, 1.97, 3.4),
-       (10.0, 1.78, 3.62), (12.5, 1.35, 3.98), (15.0, .82, 4.4), (17.3, .26, 4.75)]
+# 用户要求内外玻璃全部移除：舷窗直接开孔，驾驶舱原风挡区域也不再生成玻璃面。
+SEC0 = [(-20.3, .05, 3.0), (-20.05, .55, 3.05), (-19.5, 1.05, 3.12), (-19.0, 1.30, 3.17), (-18.6, 1.48, 3.22), (-18.0, 1.67, 3.27), (-17.3, 1.82, 3.32), (-16.95, 1.851, 3.336), (-16.05, 1.93, 3.379), (-15.6, 1.97, 3.4), (7.5, 1.97, 3.4),
+        (10.0, 1.78, 3.62), (12.5, 1.35, 3.98), (15.0, .82, 4.4), (17.3, .26, 4.75)]
+# 舷窗尺寸照原模型：30 × 43 厘米，中心高3.96；内侧圆角窗框由客舱模型保留。
+WIN_ZC, WIN_HW, WIN_HH = 3.96, .15, .215
+WINS = []
+y = -15.2
+while y < 7.8:
+    if not (-6.0 < y < -5.0 or 2.2 < y < 3.2): WINS.append(y)
+    y += .76
+ys = sorted(set([q[0] for q in SEC0] + [y + d for y in WINS for d in (-WIN_HW, WIN_HW)]))
+def section(y):
+    for (ya, ra, ca), (yb, rb, cb) in zip(SEC0, SEC0[1:]):
+        if ya <= y <= yb:
+            t = (y - ya) / (yb - ya); return y, ra + (rb - ra) * t, ca + (cb - ca) * t
+SEC = [section(y) for y in ys]
 NS = 28
-rings = []
+angs = [k / NS * math.tau for k in range(NS)]
+for z in (WIN_ZC - WIN_HH, WIN_ZC + WIN_HH):
+    a = math.asin((z - 3.4) / (1.97 * 1.03)); angs.extend([a, math.pi - a])
+angs = sorted(set(angs)); rings = []
 for y, r, zc in SEC:
-    rings.append([(V((math.cos(k / NS * math.tau) * r, y, zc + math.sin(k / NS * math.tau) * r * 1.03)), zc, r) for k in range(NS)])
+    rings.append([(V((math.cos(a) * r, y, zc + math.sin(a) * r * 1.03)), zc, r) for a in angs])
 for i in range(len(rings) - 1):
     A, B = rings[i], rings[i + 1]
-    for k in range(NS):
-        p = [A[k][0], B[k][0], B[(k + 1) % NS][0], A[(k + 1) % NS][0]]
-        c = sum(p, V()) / 4; zc = (A[0][1] + B[0][1]) / 2; rr = max(A[0][2], B[0][2])
-        rel = (c.z - zc) / max(rr, .01)
-        m = ST if (-.36 < rel < -.12 and -17.6 < c.y < 13 and abs(c.x) > .5) else WH      # 腰线：机身中线下面一点
-        if -19.6 < c.y < -18.5 and rel > .3: m = WIN                                        # 驾驶舱风挡：机头上半圈一道深色
-        if c.x > .8 and -16.95 < c.y < -16.05 and 2.6 < c.z < 4.8: continue                 # 12-05 左前门真门洞（廊桥接这里；客舱地板 2.8 = 门槛）
+    for k in range(len(angs)):
+        kn = (k + 1) % len(angs); p = [A[k][0], B[k][0], B[kn][0], A[kn][0]]
+        c = sum(p, V()) / 4; zc = (A[0][1] + B[0][1]) / 2; rr = max(A[0][2], B[0][2]); rel = (c.z - zc) / max(rr, .01)
+        if -19.6 < c.y < -18.5 and rel > .3: continue                         # 驾驶舱风挡已去掉，保留开口
+        if c.x > .8 and -16.95 < c.y < -16.05 and 2.6 < c.z < 4.8: continue    # 左前门原门洞
+        if abs(c.x) > 1.5 and WIN_ZC - WIN_HH < c.z < WIN_ZC + WIN_HH and any(abs(c.y - y) < WIN_HW - 1e-6 for y in WINS): continue
+        m = ST if (-.36 < rel < -.12 and -17.6 < c.y < 13 and abs(c.x) > .5) else WH
         bm = bm_of(m); vs = [bm.verts.new(q) for q in p]; bm.faces.new(vs)
-# 舷窗：两侧各一排。12-05 照 A320 舷窗 23 × 33 厘米放大 1.3 倍 = 30 × 43，圆角；贴着机身弧面（不是平板）；中心高 3.96（客舱地板 2.8 + 1.16，窗下沿在坐着的肩膀高）
-WIN_ZC, WIN_HW, WIN_HH, WIN_R = 3.96, .15, .215, .075
-
-
-def rrect2(cy, cz, hw, hh, r, n=4):
-    pts = []
-    for (sy, sz, a0) in ((1, 1, 0), (-1, 1, .5), (-1, -1, 1), (1, -1, 1.5)):
-        for k in range(n + 1):
-            a = (a0 + k / n * .5) * math.pi; pts.append((cy + sy * (hw - r) + math.cos(a) * r, cz + sz * (hh - r) + math.sin(a) * r))
-    return pts
-
+# 门框仍使用贴合机身的浅灰面，已取消舷窗玻璃片。
 
 def hull_x(z, off=0.0, R=1.97, zc=3.4):
     return math.sqrt(max(0.0, R ** 2 - ((z - zc) / 1.03) ** 2)) + off
@@ -63,12 +70,6 @@ def hull_patch(pts, s, m, off=.012, th=.02, R=1.97, zc=3.4):
     for i in range(n): bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
 
 
-for s in (-1, 1):
-    y = -15.2
-    while y < 7.8:
-        if not (-6.0 < y < -5.0 or 2.2 < y < 3.2):                                          # 翼上应急出口那两格空着
-            hull_patch(rrect2(y, WIN_ZC, WIN_HW, WIN_HH, WIN_R), s, WIN)
-        y += .76
 # 左前门门框：门洞四周一圈浅灰（门洞 y −16.95～−16.05、z 2.8～4.75）
 for (ya, yb, za, zb) in ((-17.02, -16.95, 2.8, 4.8), (-16.05, -15.98, 2.8, 4.8), (-17.02, -15.98, 4.72, 4.8)):
     hull_patch([(ya, za), (yb, za), (yb, zb), (ya, zb)], 1, GR, off=.015, th=.05, R=1.89, zc=3.36)
