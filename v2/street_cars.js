@@ -8,7 +8,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 export function makeStreetCars(ctx, {ST, ground}) {
   const {THREE, GL, scene} = ctx;
-  const VER = '?v=648';
+  const VER = '?v=649';
   // 车型：w = 车道上出现的权重；len = 车长（跟车、碰撞用）；hiOnly：只有一档；hiFile：近处那档另用一个文件（出租车：第一批玩家车 1.25 万面带内饰，街上用减面的 car_taxi_st 4k / car_taxi_lo 1.5k，tools/v2/bld/cars/taxi_lo.py）
   const K = {
     car_ev_ride: {w: 20, len: 4.4}, car_hatch: {w: 13, len: 4.0}, car_mpv: {w: 8, len: 5.1}, car_taxi: {w: 12, len: 4.5, hiFile: 'car_taxi_st'},

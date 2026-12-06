@@ -2,15 +2,15 @@
 // 客机：生图建模 v2/airliner.js 的 ctx.airliner（play('park' | 'taxi_out' | 'takeoff' | 'land' | 'taxi_in') → Promise，pos，root，rate）
 // 机场：地编 airport.js 的 ctx.places.airport（checkin 值机柜台、security 安检口、gates 登机口（door 廊桥头）、stands、runway、frame）
 // 文案：v2/data/content/shows.json 的 flight（checkin 值机、cabin 各段广播、guide 飞过景点时的介绍）
-// 流程：值机柜台按 F 买票（¥480，06:00–22:00）→ 安检口按 F 过安检 → 1 号登机口按 F 登机：顺着廊桥走到前门 → 坐到左边靠窗
-//   → 拖车推出、滑行（2.5 倍速）→ 起飞（爬到 450 米 airliner.js 收尾）→ 这里接着自己飞：绕厦门岛一圈约 3.5 分钟
-//      （海沧大桥 → 鼓浪屿 → 双子塔 → 演武大桥 → 环岛路 → 回到 23 号跑道东北头进近），飞过景点 1.4 公里内出 guide
-//   → airliner 降落、滑入（2.5 倍速）→ 从前门顺着廊桥走回登机口。
-// 镜头：默认靠窗（左侧舷窗外 0.25 米 + 屏幕上的圆角窗框；鼠标可以转头），V 切到机外跟拍。Esc：没降落之前跳到降落。坐着时收起工具栏和任务卡（body.xflight）。
+// 流程：值机、安检 → 自行沿廊桥走入客舱 → 在随机分配座位旁按 F 坐下。
+// 推出、滑行、起飞、绕岛、降落期间保持第一人称客舱视角；鼠标转头，Esc 跳到降落。
+// 回到机位且廊桥接好后按 F 起身，自行从前门走回登机口。
+// 镜头取自 seat() 的座位眼睛位置，并继承机身俯仰、转弯侧倾；没有屏幕假窗框。
 // 事件：flight_tour（坐完一班）、flight_night（夜里坐完）→ achv.js。对外 ctx.flight = {busy(), state()}
 export async function makeFlight(ctx) {
+  if (/[?&]oldflight(?:&|$)/.test(location.search)) return (await import('./flight_legacy.js?v=649')).makeFlight(ctx);
   const {THREE} = ctx, PI = Math.PI, TAU = PI * 2;
-  const TX = await fetch('./data/content/shows.json?v=648').then(r => r.json()).then(j => j.flight).catch(() => null) || {};
+  const TX = await fetch('./data/content/shows.json?v=649').then(r => r.json()).then(j => j.flight).catch(() => null) || {};
   const pick = a => {a = (a || []).filter(s => !/六百八/.test(s)); return a.length ? a[Math.floor(Math.random() * a.length)] : '';};   // 外包写的「六百八」和定价对不上，不用那句
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
   const emit = (e, v) => {try {ctx.emit && ctx.emit(e, v);} catch (err) {}};
@@ -21,14 +21,10 @@ export async function makeFlight(ctx) {
   const save = () => {try {localStorage.setItem(LS, JSON.stringify(S));} catch (e) {}};
 
   // ---- 界面：F 提示、顶上一行广播 / 介绍、坐着时收起工具栏 ----
-  const pr = document.createElement('div'); pr.className = 'panel xprompt'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; pr.style.display = 'none'; document.body.appendChild(pr);
+  const pr = document.createElement('div'); pr.className = 'panel xprompt xflightprompt'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; pr.style.display = 'none'; document.body.appendChild(pr);
   let prK = '';
   const show = (a, b = '') => {const k = a ? a + b : ''; if (k === prK) return; prK = k; if (!a) {pr.style.display = 'none'; return;} pr.style.display = 'flex'; pr.querySelector('span').textContent = a; pr.querySelector('small').textContent = b;};
-  {const st = document.createElement('style'); st.textContent = 'body.xflight #bar,body.xflight #help,body.xflight #where,body.xflight #xent,body.xflight #qarrow,body.xflight .xprompt,body.xflight #gst,body.xflight #qtrack,body.xflight #rcard{opacity:0!important;pointer-events:none!important;transition:opacity .3s}'; document.head.appendChild(st);}
-  // 舷窗框：客机模型的舷窗玻璃是不透明的，镜头放在舷窗外面一点点，屏幕上盖一个圆角窗框（中间透明），看起来像坐在窗边
-  const win = document.createElement('div');
-  win.style.cssText = 'position:fixed;left:50%;top:50%;width:min(62vw,78vh);height:min(82vh,100vw);transform:translate(-50%,-50%);border-radius:44% / 34%;box-shadow:0 0 0 200vmax #e9e4da,inset 0 0 0 14px #d6cfc2,inset 0 0 40px rgba(0,0,0,.35);pointer-events:none;z-index:5;display:none';
-  document.body.appendChild(win);
+  {const st = document.createElement('style'); st.textContent = 'body.xflight #bar,body.xflight #help,body.xflight #where,body.xflight #xent,body.xflight #qarrow,body.xflight .xprompt:not(.xflightprompt),body.xflight #gst,body.xflight #qtrack,body.xflight #rcard{opacity:0!important;pointer-events:none!important;transition:opacity .3s}'; document.head.appendChild(st);}
   const top = document.createElement('div');
   top.style.cssText = 'position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:30;max-width:min(600px,86vw);padding:10px 20px;border-radius:16px;background:rgba(255,250,240,.94);font:bold 17px "Microsoft YaHei",sans-serif;color:#3a2a20;box-shadow:0 8px 24px rgba(0,0,0,.18);text-align:center;display:none;transition:opacity .4s';
   document.body.appendChild(top);
@@ -59,87 +55,89 @@ export async function makeFlight(ctx) {
     return {curve, L: curve.getLength(), M};
   }
 
-  // ---- 坐飞机 ----
-  let F = null;   // {phase, gen, view: 'win' | 'out', offY, offP, lastY, lastP, walk, circuit, seen, night}
-  const busy = () => !!F;
-  const seatLocal = new THREE.Vector3(2.05, 3.55, 9), outLocal = new THREE.Vector3(0, 14, -48), v3 = new THREE.Vector3(), d3 = new THREE.Vector3();
-  function hold(Pp) {if (!F) return; const R = ctx.airliner && ctx.airliner.root;
-    if (F.walk) {const w = F.walk, f = Math.min(1, w.t / w.dur), seg = f * (w.pts.length - 1), i = Math.min(w.pts.length - 2, Math.floor(seg)), u = seg - i, a = w.pts[i], b = w.pts[i + 1];
-      Pp.x = a.x + (b.x - a.x) * u; Pp.z = a.z + (b.z - a.z) * u; Pp.y = a.y + (b.y - a.y) * u; Pp.yaw = Math.atan2(b.x - a.x, b.z - a.z) || Pp.yaw; Pp.pitch = 0; F.lastY = Pp.yaw; F.lastP = 0; F.offY = F.offP = 0; return;}
-    if (!R) return; R.updateMatrixWorld(true);
-    if (F.lastY == null) {F.lastY = Pp.yaw; F.lastP = Pp.pitch;}
-    // 鼠标转头：上一帧设的朝向和现在的差，记成偏移（飞机转弯时视线跟着飞机走）
-    F.offY += (Pp.yaw - F.lastY); F.offP += (Pp.pitch - F.lastP); F.offP = Math.max(-1.2, Math.min(1.2, F.offP));
-    let yaw, pitch;
-    if (F.view === 'out') {v3.copy(outLocal); R.localToWorld(v3); yaw = ctx.airliner.pos.yaw; pitch = -.2;}
-    else {v3.copy(seatLocal); R.localToWorld(v3); d3.set(seatLocal.x + 1, seatLocal.y, seatLocal.z); R.localToWorld(d3); d3.sub(v3); yaw = Math.atan2(d3.x, d3.z); pitch = Math.asin(Math.max(-1, Math.min(1, d3.y))) - .12;}   // 左舷窗：模型 +X 是飞机左边
-    Pp.x = v3.x; Pp.z = v3.z; Pp.y = v3.y - 1.62; Pp.yaw = yaw + F.offY; Pp.pitch = pitch + F.offP; F.lastY = Pp.yaw; F.lastP = Pp.pitch;
+  // ---- 自己登机、入座、在客舱里飞行 ----
+  let F = null, serial = 0;
+  const busy = () => !!F, alive = g => F && F.gen === g;
+  const delta = a => Math.atan2(Math.sin(a), Math.cos(a));
+  const v3 = new THREE.Vector3(), lookQ = new THREE.Quaternion(), lookE = new THREE.Euler(0, 0, 0, 'YXZ');
+  const assigned = () => F && ctx.airliner.seat(F.row, F.col);
+  const localPlayer = () => {const P = ctx.__P, R = ctx.airliner.root; R.updateMatrixWorld(true); return R.worldToLocal(new THREE.Vector3(P.x, P.y, P.z));};
+  const atSeat = () => {const p = localPlayer(), s = assigned(); return s && Math.abs(p.x) < .4 && Math.abs(p.z - s.local.z) < .55 && Math.abs(p.y - ctx.airliner.cabinLayout.FL) < .4;};
+  function hold(P) {if (!F || !F.seated) return;
+    F.offY = Math.max(-PI * .85, Math.min(PI * .85, F.offY + delta(P.yaw - F.lastY)));
+    F.offP = Math.max(-1.05, Math.min(.85, F.offP + P.pitch - F.lastP)); syncSeat(false);
   }
-  const keyF = e => {if (!F) return;
-    if (e.code === 'Escape') {e.stopImmediatePropagation(); e.preventDefault(); if (['taxi_out', 'takeoff', 'circuit', 'seat'].includes(F.phase)) {say('跳到降落', '机长：各位旅客，我们准备下降了'); land(F.gen);}}
-    else if (e.code === 'KeyV' && !F.walk) {e.stopImmediatePropagation(); e.preventDefault(); F.view = F.view === 'win' ? 'out' : 'win'; F.offY = F.offP = 0; toast(F.view === 'win' ? '靠窗看' : '机外跟拍', 'V 切换');}
-    else if (e.code === 'KeyF' || e.code === 'KeyE') {e.stopImmediatePropagation(); e.preventDefault();}};
+  // 飞机本帧移动后再同步座位和相机，避免抖动或在起飞转弯时落在机身外。
+  function syncSeat(camera = true) {if (!F || !F.seated) return; const AL = ctx.airliner, P = ctx.__P, s = assigned(); if (!s) return;
+    Object.assign(P, {x: s.eye.x, y: s.eye.y - 1.62, z: s.eye.z, yaw: AL.pos.yaw + F.offY, pitch: F.offP, air: false, vy: 0, jT: 0});
+    F.lastY = P.yaw; F.lastP = P.pitch;
+    if (camera) {ctx.camera.position.set(s.eye.x, s.eye.y, s.eye.z); lookQ.setFromEuler(lookE.set(F.offP, PI + F.offY, 0)); ctx.camera.quaternion.copy(AL.root.quaternion).multiply(lookQ);}
+  }
   const wait = ms => new Promise(r => setTimeout(r, ms));
-  const alive = g => F && F.gen === g;
-  function walkTo(pts, dur) {return new Promise(res => {F.walk = {pts, dur, t: 0, res};});}
-  function bridgePath(gate) {   // 登机口 → 廊桥直段尽头（和前门同一排）→ 前门
-    const d = gate.door, fx = Math.sin(gate.yaw), fz = Math.cos(gate.yaw), k = (d.x - gate.x) * fx + (d.z - gate.z) * fz;
-    return [{x: gate.x, z: gate.z, y: gate.y}, {x: gate.x + fx * k, z: gate.z + fz * k, y: d.y}, {x: d.x, z: d.z, y: d.y}];
-  }
-  async function board() {
-    const A = AP(), AL = ctx.airliner, gate = A.gates.find(g => g.bridge && g.door) || A.gates[0]; if (!AL || !gate || !gate.door) {toast('飞机还没到', '稍后再来'); return;}
+  const readyBridge = () => {const J = AP().jetbridges, b = J && J.bridges.find(b => b.k === F.gate.stand); return b && b.e > .99 && J.parkedStand() === F.gate.stand;};
+  function board(gate) {
+    const AL = ctx.airliner; if (!AL || !gate || !gate.door) {toast('飞机还没到', '稍后再来'); return;}
     S.ticket = 0; S.sec = 0; save(); nav(null); show();
-    const g = Date.now(); F = {phase: 'board', gen: g, view: 'win', offY: 0, offP: 0, lastY: null, lastP: null, walk: null, seen: {}, night: mday() >= 1140 || mday() < 330, gate};
-    (ctx.onWalk = ctx.onWalk || []).push(hold); addEventListener('keydown', keyF, true);
-    if (AL.seg() !== 'park') {AL.rate = 1; AL.play('park', {stand: gate.stand});}
-    AL.root.visible = true;
-    say('顺着廊桥登机', '登机牌拿好 · 左边靠窗的位子');
-    const path = bridgePath(gate); await walkTo(path, 6); if (!alive(g)) return;
-    F.walk = null; F.phase = 'seat'; document.body.classList.add('xflight');
-    say(pick(TX.cabin && TX.cabin.before) || '欢迎登机，请系好安全带', '靠窗看外面 · V 切机外视角 · Esc 跳到降落'); await wait(5000); if (!alive(g) || F.phase !== 'seat') return;
-    say(pick(TX.cabin && TX.cabin.before) || '本班为环岛观光航班', '拖车推出，准备滑行');
-    F.phase = 'taxi_out'; AL.rate = 2.5; await AL.play('taxi_out', {stand: gate.stand}); if (!alive(g) || F.phase !== 'taxi_out') return;
-    F.phase = 'takeoff'; AL.rate = 1; say(pick(((TX.cabin && TX.cabin.takeoff) || []).filter(t => !/离地/.test(t))) || '飞机正在起飞，请坐好'); F.upSaid = false;
+    const row = 2 + Math.floor(Math.random() * 19), col = 'ABCDEF'[Math.floor(Math.random() * 6)];
+    F = {phase: 'board', gen: ++serial, row, col, seated: false, offY: 0, offP: 0, seen: {}, night: mday() >= 1140 || mday() < 330, gate};
+    AL.setPassengerSeat(row, col); AL.play('park', {stand: gate.stand}); AL.rate = 1;
+    // 确保更新顺序是客机移动 → 绕岛航线 → 座位相机。
+    ctx.onFrame = ctx.onFrame.filter(f => f !== flightTick); ctx.onFrame.push(flightTick);
+    (ctx.onWalk = ctx.onWalk || []).push(hold);
+    say(`登机牌：${row} 排 ${col} 座`, '自己沿廊桥进入客舱 · 走到座位旁按 F 坐下', 12);
+  }
+  async function sit() {if (!F || F.phase !== 'board' || !readyBridge() || !atSeat()) return;
+    const g = F.gen, AL = ctx.airliner; F.seated = true; F.phase = 'seat'; F.offY = F.offP = 0; F.lastY = ctx.__P.yaw; F.lastP = ctx.__P.pitch;
+    AL.setOnboard(true); document.body.classList.add('xflight'); show(); syncSeat();
+    say(`${F.row} 排 ${F.col} 座 · 已系好安全带`, '鼠标转头看客舱和窗外 · Esc 跳到降落'); await wait(3000); if (!alive(g) || F.phase !== 'seat') return;
+    F.phase = 'taxi_out'; AL.rate = 2.5; say('拖车推出，准备滑行', '请保持就座');
+    await AL.play('taxi_out', {stand: F.gate.stand}); if (!alive(g) || F.phase !== 'taxi_out') return;
+    F.phase = 'takeoff'; AL.rate = 1; say('飞机正在起飞，请坐好', '你仍坐在自己的客舱座位上');
     await AL.play('takeoff'); if (!alive(g) || F.phase !== 'takeoff') return;
-    // 自己飞：起飞收尾（450 米、藏起来）那一点接着往前
     const p = AL.pos, R = route(p, p.yaw); AL.root.visible = true;
-    F.phase = 'circuit'; F.circuit = {R, s: 0, v: R.L / 210, last: null}; say(pick(TX.cabin && TX.cabin.cruise) || '现在高度八百米', '绕厦门岛一圈');
+    F.phase = 'circuit'; F.circuit = {R, s: 0, v: R.L / 210, last: null}; say(pick(TX.cabin && TX.cabin.cruise) || '绕厦门岛一圈', '转头看看舷窗外的厦门');
   }
-  async function land(g) {if (!alive(g)) return; const AL = ctx.airliner;
+  async function land(g) {if (!alive(g) || ['land', 'taxi_in', 'arrived', 'off'].includes(F.phase)) return; const AL = ctx.airliner;
     F.phase = 'land'; F.circuit = null; AL.rate = 1; AL.root.visible = true;
-    say(pick(TX.cabin && TX.cabin.landing) || '飞机开始下降，请系好安全带', '23 号跑道进近');
-    await AL.play('land'); if (!alive(g)) return;
-    F.phase = 'taxi_in'; say(pick(TX.cabin && TX.cabin.landed) || '已经落地', '滑回机位'); AL.rate = 2.5;
-    await AL.play('taxi_in', {stand: F.gate.stand}); if (!alive(g)) return;
-    AL.rate = 1; F.phase = 'off'; document.body.classList.remove('xflight');
-    say('从前门下机', '顺着廊桥回到登机口');
-    await walkTo(bridgePath(F.gate).reverse(), 6); if (!alive(g)) return;
-    finish(true);
+    say('飞机开始下降，请系好安全带', '23 号跑道进近'); await AL.play('land'); if (!alive(g) || F.phase !== 'land') return;
+    F.phase = 'taxi_in'; say('已经落地，滑回机位', '停稳后才可起身'); AL.rate = 2.5;
+    await AL.play('taxi_in', {stand: F.gate.stand}); if (!alive(g) || F.phase !== 'taxi_in') return;
+    AL.rate = 1; F.phase = 'arrived'; say('飞机已停稳', '等待廊桥对接后，按 F 起身，再从前门下机', 12);
   }
-  function finish(done) {const f = F; if (!f) return; F = null;
-    ctx.onWalk = (ctx.onWalk || []).filter(h => h !== hold); removeEventListener('keydown', keyF, true); document.body.classList.remove('xflight');
-    const P = ctx.__P, gt = f.gate; if (P && gt) {P.x = gt.x; P.z = gt.z; P.y = gt.y; P.yaw = gt.yaw + PI; P.pitch = 0;}
+  function standUp() {if (!F || F.phase !== 'arrived' || !readyBridge()) return; const s = assigned(), AL = ctx.airliner, P = ctx.__P;
+    v3.set(0, AL.cabinLayout.FL, s.local.z); AL.root.localToWorld(v3); F.seated = false; F.phase = 'off'; AL.setOnboard(null); document.body.classList.remove('xflight');
+    Object.assign(P, {x: v3.x, y: v3.y, z: v3.z, yaw: AL.pos.yaw, pitch: 0, air: false, vy: 0}); say('请从前门下机', '自己沿过道、廊桥走回登机口', 12);
+  }
+  function finish(done) {const f = F; if (!f) return; F = null; ctx.airliner.setOnboard(null); ctx.airliner.setPassengerSeat(null); ctx.airliner.rate = 1;
+    ctx.onWalk = (ctx.onWalk || []).filter(h => h !== hold); document.body.classList.remove('xflight'); show();
     if (done) {S.flights++; save(); emit('flight_tour', S.flights); if (f.night) emit('flight_night', 1); say('欢迎回到厦门', `观光航班 · 第 ${S.flights} 次`);}
+    else {S.ticket = 1; S.sec = 1; save(); say('已取消登机', '登机牌保留，可回到登机口再次登机');}
   }
-  (ctx.onFrame = ctx.onFrame || []).push(dt => {
+  addEventListener('keydown', e => {if (!F) return;
+    if (e.code === 'Escape') {e.stopImmediatePropagation(); e.preventDefault(); if (F.phase === 'board') finish(false); else if (F.seated) land(F.gen); return;}
+    if (e.code === 'KeyF') {e.stopImmediatePropagation(); e.preventDefault(); if (e.repeat) return; if (F.phase === 'board') sit(); else if (F.phase === 'arrived') standUp(); return;}
+    if (F.seated && /^(Key[WASDVHGMJYCE]|Arrow.*|Space|Shift.*|Tab|Digit[1-4])$/.test(e.code)) {e.stopImmediatePropagation(); e.preventDefault();}
+  }, true);
+  function flightTick(dt) {
     dt = Math.min(dt || 0, .1);
     if (topT > 0) {topT -= dt; if (topT <= .4) top.style.opacity = '0'; if (topT <= 0) top.style.display = 'none';}
-    const wOn = !!F && !F.walk && F.view === 'win' && F.phase !== 'board' && F.phase !== 'off'; if ((win.style.display === 'block') !== wOn) win.style.display = wOn ? 'block' : 'none';
-    if (!F) return;
-    if (F.walk) {F.walk.t += dt; if (F.walk.t >= F.walk.dur) {const w = F.walk; w.t = w.dur; if (w.res) {const r = w.res; w.res = null; r();}}}
-    if (F.phase === 'takeoff' && !F.offSaid && ctx.airliner.pos.y > ctx.places.airport.runway.a.y + 8) {F.offSaid = true; say(pick(((TX.cabin && TX.cabin.takeoff) || []).filter(t => /离地/.test(t))) || '轮子离地了', '', 4);}
-    if (F.phase === 'takeoff' && !F.upSaid && ctx.airliner.pos.y > 120) {F.upSaid = true; say(pick(TX.guide && TX.guide.airport) || '我们刚从高崎机场起飞', '高崎机场');}   // 离地爬高了再说「刚起飞」
-    const C = F.circuit; if (!C || F.phase !== 'circuit') return;
-    // 沿航线飞：位置、机头、俯仰、转弯时压坡度（airliner.js 的 apply 在前面跑过，这里覆盖）
-    C.s += C.v * dt; const u = Math.min(1, C.s / C.R.L), R = ctx.airliner.root, c = C.R.curve, p = c.getPointAt(u), t = c.getTangentAt(u);
-    const yaw = Math.atan2(t.x, t.z), pitch = Math.asin(Math.max(-1, Math.min(1, t.y)));
-    let dyaw = C.last == null ? 0 : yaw - C.last; if (dyaw > PI) dyaw -= TAU; if (dyaw < -PI) dyaw += TAU; C.last = yaw; C.bank = (C.bank || 0) * .9 + Math.max(-.5, Math.min(.5, -dyaw / Math.max(dt, .001) * 2.2)) * .1;
-    R.position.copy(p); R.rotation.set(-pitch, yaw, C.bank, 'YXZ'); R.visible = true;
-    Object.assign(ctx.airliner.pos, {x: p.x, y: p.y, z: p.z, yaw, pitch});
-    for (const [k, [x, z]] of C.R.M) if (!F.seen[k] && Math.hypot(x - p.x, z - p.z) < 1400) {F.seen[k] = true; const L = (TX.guide || {})[k]; if (L) say(pick(L), {haicang_bridge: '海沧大桥', gulangyu: '鼓浪屿', twin_towers: '双子塔', yanwu_bridge: '演武大桥', huandao: '环岛路'}[k] || '', 7); break;}
-    if (u >= 1) land(F.gen);
-  });
-  // airliner.js 每帧把 root 放回它自己记的位置：绕岛那段要在它后面再覆盖一次。onFrame 顺序：airliner 先登记（workshops 加载），这里后登记，所以后跑
+    if (!F) return; const AL = ctx.airliner;
+    if (F.phase === 'board') {if (atSeat()) show(`坐到 ${F.row} 排 ${F.col} 座`, readyBridge() ? '按 F 坐下并系好安全带' : '廊桥正在对接，请稍候'); else show(`登机牌：${F.row} 排 ${F.col} 座`, '沿廊桥进客舱，在过道里找到自己的座位');}
+    if (F.phase === 'arrived') show('飞机已停稳', readyBridge() ? '按 F 起身，自行下机' : '廊桥正在对接，请保持就座');
+    if (F.phase === 'off') {const p = ctx.__P, gt = F.gate; if (Math.hypot(p.x - gt.x, p.z - gt.z) < 2.5 && Math.abs(p.y - gt.y) < 1) {finish(true); return;}}
+    const C = F.circuit;
+    if (C && F.phase === 'circuit') {
+      C.s += C.v * dt; const u = Math.min(1, C.s / C.R.L), R = AL.root, c = C.R.curve, p = c.getPointAt(u), t = c.getTangentAt(u);
+      const yaw = Math.atan2(t.x, t.z), pitch = Math.asin(Math.max(-1, Math.min(1, t.y)));
+      const dyaw = C.last == null ? 0 : delta(yaw - C.last); C.last = yaw; C.bank = (C.bank || 0) * .9 + Math.max(-.5, Math.min(.5, -dyaw / Math.max(dt, .001) * 2.2)) * .1;
+      R.position.copy(p); R.rotation.set(-pitch, yaw, C.bank, 'YXZ'); R.visible = true;
+      Object.assign(AL.pos, {x: p.x, y: p.y, z: p.z, yaw, pitch});
+      for (const [k, [x, z]] of C.R.M) if (!F.seen[k] && Math.hypot(x - p.x, z - p.z) < 1400) {F.seen[k] = true; const L = (TX.guide || {})[k]; if (L) say(pick(L), '', 7); break;}
+      if (u >= 1) land(F.gen);
+    }
+    if (F && F.seated) syncSeat();
+  }
+  (ctx.onFrame = ctx.onFrame || []).push(flightTick);
 
   // ---- 走近值机柜台 / 安检口 / 登机口按 F ----
   let near = null;
@@ -158,7 +156,7 @@ export async function makeFlight(ctx) {
       const gt = A.gates.find(g => g.bridge) || A.gates[0]; nav(gt, gt.n, '登机口按 F，顺着廊桥上飞机');
     } else if (near.k === 'gate') {
       if (!S.ticket || !S.sec) {toast(S.ticket ? '先过安检' : '先值机买票', S.ticket ? '安检口在大厅中间' : `值机柜台 · 观光航班 ¥${PRICE}`); return;}
-      board();
+      board(near.gate);
     }
   }, true);
   let look = 0;
@@ -170,10 +168,10 @@ export async function makeFlight(ctx) {
     const close = (p, r) => p && Math.hypot(P.x - p.x, P.z - p.z) < r && Math.abs(P.y - p.y) < 2;
     if ((A.checkin || []).some(p => close(p, 1.8))) {near = {k: 'checkin'}; show(S.ticket ? '登机牌已经有了' : `买观光航班机票 · ¥${PRICE}`, S.ticket ? '去安检' : '绕厦门岛飞一圈 · 06:00 – 22:00');}
     else if ((A.security || []).some(p => close(p, 2.2))) {near = {k: 'security'}; show('过安检', S.ticket ? (S.sec ? '已经过了' : '把包放上传送带') : '先去值机');}
-    else if ((A.gates || []).some(g => g.bridge && close(g, 2.2))) {near = {k: 'gate'}; show('登机 · 观光航班', S.ticket && S.sec ? '顺着廊桥上飞机' : S.ticket ? '先过安检' : '先去值机买票');}
+    else if ((A.gates || []).some(g => g.bridge && close(g, 2.2))) {near = {k: 'gate', gate: A.gates.find(g => g.bridge && close(g, 2.2))}; show('登机 · 观光航班', S.ticket && S.sec ? '顺着廊桥上飞机' : S.ticket ? '先过安检' : '先去值机买票');}
     else show();
   });
   setTimeout(() => {const A = AP(); if (!A || !ctx.spots || !A.checkin || !A.checkin.length) return; const n = '高崎机场 · 值机柜台', c = A.checkin[0];
     if (!ctx.spots.some(s => s.name === n)) ctx.spots.push({name: n, sub: '观光航班 · 值机买票、安检、登机', x: c.x, z: c.z, yaw: c.yaw});}, 5000);
-  return ctx.flight = {busy, state: () => ({ticket: S.ticket, sec: S.sec, flights: S.flights, phase: F && F.phase})};
+  return ctx.flight = {busy, state: () => ({ticket: S.ticket, sec: S.sec, flights: S.flights, phase: F && F.phase, seat: F ? {row: F.row, col: F.col} : null, seated: !!(F && F.seated)})};
 }
