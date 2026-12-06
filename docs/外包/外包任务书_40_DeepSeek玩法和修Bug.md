@@ -63,13 +63,7 @@
 - **要做**：车道线顺直；车道里不能有挡路的东西；护栏连续贴地。
 - **相关文件**：路面和道路设施在 `v2/street.js`，数据由 `tools/v2/build_world.py` 生成。
 
-### B3. 高架遗留
-
-- **问题**：
-  - 全城高架有 29 处重叠，护栏有断头。用 `tools/v2/check_viaducts.js` 能查出来。
-  - 匝道 #662747831 在 (-635.7, 638.7) 附近和演武大桥主线接口处有 1.2 米台阶，车开过去会卡住。
-- **相关文件**：`tools/v2/viaduct_design.py`、`v2/data/viaduct_design.json`。
-- **要做**：台阶修平，能顺畅开上去；重叠和护栏断头能修多少修多少。交付时附上改前、改后的检查脚本输出。
+### B3.（取消：高架由总策划另派专人统一重做，**不要碰高架**：`landmarks.js` 的高架部分、`tools/v2/viaduct_design.py`、`v2/data/viaduct_design.json`、`world.json` 的 decks）
 
 ### B4. 游泳馆位置不对
 
