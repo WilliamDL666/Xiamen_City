@@ -11,7 +11,7 @@ export function makeCruiseShip(ctx, ship) {
   const W2S = (x, z) => {const cf = Math.cos(ship.face), sf = Math.sin(ship.face), dx = x - ship.c[0], dz = z - ship.c[1]; return [dx * cf - dz * sf, -(dx * sf + dz * cf)];};
   const out = {S2W, W2S, ia: {}, ready: false};
   const pip = (p, x, y) => {let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) {const [xi, yi] = p[i], [xj, yj] = p[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;} return c;};
-  Promise.all([GL.loadAsync('../assets/bld/cruise_ship.glb?v=650'), fetch('../assets/bld/cruise_ship.json?v=650').then(r => r.json())]).then(([g, D]) => {
+  Promise.all([GL.loadAsync('../assets/bld/cruise_ship.glb?v=651'), fetch('../assets/bld/cruise_ship.json?v=651').then(r => r.json())]).then(([g, D]) => {
     const m = g.scene; m.position.set(cx, 0, cz); m.rotation.y = f; m.userData.newShip = true;
     m.traverse(o => {if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; const mt = o.material;
       if (mt.userData.lit) {mt.emissive = mt.color.clone(); mt.emissiveIntensity = 0; ctx.onTod.push(t => {mt.emissiveIntensity = 1.1 * t.night;});}   // 窗带夜里亮
