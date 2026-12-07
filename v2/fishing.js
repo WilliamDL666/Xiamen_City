@@ -1,0 +1,371 @@
+// ---------- P1 海边钓鱼（任务书 40 · P1）----------
+// 三个钓点（照厦门实景）：鹭江道轮渡码头旁护栏边、演武大桥观景平台、海上世界码头。
+// 玩法：站在钓点 3 米内按 F → 按住鼠标蓄力、松开抛竿 → 浮漂下沉时点一下钩住 → 收线张力条（按住增张力、松开减，鱼会左右窜）
+// 鱼：10 种厦门常见真实海鱼，分普通 / 少见 / 稀有；不同钓点、不同时段出的鱼不一样；偶尔钓上垃圾。
+// 钓上来：卖钱 / 放生；图鉴记「钓过几只、最大尺寸」（localStorage xm.fish）；发事件 fish_catch。
+// 表现：钓点摆一套渔具（鱼桶 + 竿架），浮漂是水面上一个小红球；界面用 DOM + Canvas 2D 覆盖层，不改 3D 场景其它东西。
+// 对外：ctx.fishing = {open(spotId), close(), spots, dex(), sellAll()}；其它系统按 ctx.fishing.busy() 判占用。
+
+export async function makeFishing(ctx) {
+  const { THREE, scene } = ctx;
+  const PI = Math.PI;
+  const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
+  const emit = (e, v) => { try { ctx.emit && ctx.emit(e, v); } catch (err) {} };
+  const clock = () => (ctx.game && ctx.game.clock ? ctx.game.clock() : 0);
+  const mday = () => ((clock() % 1440) + 1440) % 1440;
+  const walkMode = () => !ctx.getMode || ctx.getMode() === 'walk';
+  const LS = 'xm.fish', DB = (() => { try { return Object.assign({ cat: {}, money: 0 }, JSON.parse(localStorage.getItem(LS)) || {}); } catch (e) { return { cat: {}, money: 0 }; } })();
+  const save = () => { try { localStorage.setItem(LS, JSON.stringify(DB)); } catch (e) {} };
+
+  // ===== 鱼表（厦门近海 / 内湾常见，尺寸用真实体长区间，厘米）=====
+  // rar: 0 普通 / 1 少见 / 2 稀有；hp 收线难度（越大越爱窜）；spots 哪些钓点出；hours 出没时段（游戏分钟，空 = 全天）
+  const FISH = [
+    { id: 'huangqi', n: '黄鳍鲷', rar: 0, hp: 1.0, sz: [18, 38], price: 26, spots: ['lujiang', 'seaworld'], hours: [] },
+    { id: 'heidiao', n: '黑鲷', rar: 0, hp: 1.15, sz: [20, 42], price: 32, spots: ['lujiang', 'yanwu'], hours: [[300, 660], [1020, 1320]] },
+    { id: 'luyu', n: '鲈鱼', rar: 0, hp: 1.25, sz: [25, 55], price: 38, spots: ['lujiang', 'yanwu'], hours: [[300, 540], [1020, 1380]] },
+    { id: 'xiaohuangyu', n: '小黄鱼', rar: 0, hp: .85, sz: [12, 24], price: 18, spots: ['seaworld', 'lujiang'], hours: [] },
+    { id: 'majiao', n: '马鲛', rar: 1, hp: 1.5, sz: [40, 90], price: 66, spots: ['yanwu', 'seaworld'], hours: [[300, 600], [900, 1200]] },
+    { id: 'shiban', n: '石斑', rar: 1, hp: 1.7, sz: [30, 70], price: 88, spots: ['yanwu'], hours: [] },
+    { id: 'daiyu', n: '带鱼', rar: 1, hp: 1.2, sz: [50, 120], price: 45, spots: ['yanwu', 'seaworld'], hours: [[1080, 1440], [0, 300]] },
+    { id: 'huyu', n: '虎鱼', rar: 2, hp: 2.0, sz: [25, 50], price: 130, spots: ['yanwu'], hours: [[1140, 1380]] },
+    { id: 'zhendiao', n: '真鲷', rar: 2, hp: 1.9, sz: [28, 60], price: 120, spots: ['seaworld'], hours: [[300, 540]] },
+    { id: 'jingu', n: '金鼓鱼', rar: 2, hp: 1.6, sz: [16, 30], price: 96, spots: ['lujiang'], hours: [] },
+  ];
+  const TRASH = [{ n: '一只拖鞋', price: 1 }, { n: '一个塑料瓶', price: 1 }, { n: '一团海草', price: 1 }, { n: '一个旧鱼钩', price: 2 }];
+
+  // ===== 三个钓点（坐标来自游戏里的 spot / 码头数据，往海一侧偏 2.5 米）=====
+  // 坐标 2026-12-06 按总策划验收意见改：每个钓点离其他「按 F」交互点 25 米以上（原来鹭江道钓点在轮渡码头栈桥里，和「按 F 买船票」抢键）
+  const SPOTS = [
+    { id: 'lujiang', n: '鹭江道 · 轮渡码头往南海边护栏', x: -2245, z: -1638.4, dx: 0, dz: 0, yaw: -Math.PI / 2 },   // 离轮渡售票点 72 米
+    { id: 'yanwu', n: '演武大桥 · 观景平台', x: -331, z: 837, dx: 0, dz: 0, yaw: 1.29 },                        // 离演武大桥 spot 42 米
+    { id: 'seaworld', n: '海上世界 · 码头往南岸边', x: -1998, z: -5405, dx: 0, dz: 0, yaw: -Math.PI / 2 },      // 离游艇码头栈桥约 61 米
+  ];
+  for (const s of SPOTS) {
+    s.px = s.x; s.pz = s.z; s.gy = ctx.ground ? ctx.ground(s.px, s.pz) : 0;
+    // 位置固定（手写坐标已验证），朝向自动找海：16 个方向各探 20 米，取地面最低（水）的那个
+    if (ctx.ground) {
+      let by = s.yaw, bd = 1e9;
+      for (let a = 0; a < 16; a++) {
+        const yaw = a / 16 * Math.PI * 2, g = ctx.ground(s.px + Math.sin(yaw) * 20, s.pz + Math.cos(yaw) * 20);
+        if (g < bd) { bd = g; by = yaw; }
+      }
+      if (bd < -.3) s.yaw = by;
+    }
+  }
+
+  // ===== 钓点实物：鱼桶 + 竿架（简单玩具风模型，一次性摆好）=====
+  const mats = new Map();
+  const M = c => { let m = mats.get(c); if (!m) { m = new THREE.MeshStandardMaterial({ color: c, roughness: .65 }); m.userData.toy = true; mats.set(c, m); } return m; };
+  const box = (g, w, h, d, x, y, z, c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(c)); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+  const cyl = (g, r, h, x, y, z, c, seg = 10) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), M(c)); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+  for (const s of SPOTS) {
+    const g = new THREE.Group(); g.position.set(s.px, s.gy, s.pz); g.rotation.y = s.yaw;
+    cyl(g, .19, .42, 0, .21, 0, '#3f7fbf', 12);          // 蓝色鱼桶
+    cyl(g, .2, .05, 0, .43, 0, '#dfe8ef', 12);           // 桶沿
+    box(g, .04, .8, .04, .34, .4, 0, '#c9a06a');         // 竿架立柱
+    const rod = box(g, .025, 1.5, .025, .42, .95, .06, '#2f3a42'); rod.rotation.z = -.22;   // 竿
+    box(g, .18, .1, .18, -.34, .05, .1, '#8a6a45');      // 小凳
+    g.userData.noFarCull = true; scene.add(g);
+    if (ctx.spots && !ctx.spots.some(q => q.name === '钓鱼 · ' + s.n.split(' · ')[0])) ctx.spots.push({ name: '钓鱼 · ' + s.n, sub: '海边钓鱼：站到鱼桶边按 F 开钓', x: s.px, z: s.pz, yaw: s.yaw });
+  }
+
+  // ===== 浮漂：水面上的小红球（抛竿后出现）=====
+  const bobMat = new THREE.MeshStandardMaterial({ color: '#e8503a', roughness: .5 }); bobMat.userData.toy = true;
+  const bobber = new THREE.Mesh(new THREE.SphereGeometry(.3, 12, 9), bobMat); bobber.visible = false; bobber.userData.noFarCull = true; scene.add(bobber);
+
+  // ===== 鱼竿 + 鱼线（手里一根短竿，线从竿梢垂到浮漂；不是一根黑线从屏幕底下通到天上）=====
+  const rodG = new THREE.Group();
+  const rodMat = new THREE.MeshStandardMaterial({ color: '#3a2f28', roughness: .55 }); rodMat.userData.toy = true;
+  const rodBody = new THREE.Mesh(new THREE.CylinderGeometry(.018, .03, 1.7, 8), rodMat); rodBody.position.y = .85; rodG.add(rodBody);
+  const rodHandle = new THREE.Mesh(new THREE.CylinderGeometry(.032, .032, .26, 8), M('#7a5a34')); rodHandle.position.y = .1; rodG.add(rodHandle);
+  const reel = new THREE.Mesh(new THREE.CylinderGeometry(.055, .055, .05, 10), M('#c9c9c4')); reel.rotation.x = Math.PI / 2; reel.position.set(.02, .22, .03); rodG.add(reel);
+  rodG.userData.noFarCull = true; rodG.visible = false; scene.add(rodG);
+  const tipObj = new THREE.Object3D(); tipObj.position.set(0, 1.7, 0); rodG.add(tipObj);
+  const lineGeo = new THREE.BufferGeometry();
+  lineGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+  const fishLine = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: '#eae6dc', transparent: true, opacity: .9 }));
+  fishLine.visible = false; fishLine.userData.noFarCull = true; scene.add(fishLine);
+  const tmpV = new THREE.Vector3();
+
+  // ===== 界面 =====
+  const st = document.createElement('style');
+  st.textContent = `#xfsh{position:fixed;inset:0;z-index:31;pointer-events:none;font:14px "Microsoft YaHei",sans-serif;display:none}
+#xfsh .top{position:absolute;left:50%;top:76px;transform:translateX(-50%);padding:8px 20px;border-radius:16px;background:rgba(18,44,66,.86);color:#eaf6ff;font-weight:800;font-size:16px;white-space:nowrap}
+#xfsh .btm{position:absolute;left:50%;bottom:152px;transform:translateX(-50%);width:min(420px,86vw)}
+#xfsh canvas{width:100%;height:120px;display:block;border-radius:14px;background:rgba(10,36,56,.82);box-shadow:0 8px 24px rgba(0,0,0,.25)}
+#xfsh .tip{text-align:center;margin-top:6px;color:#dff0ff;font-size:13px;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+#xfsh .btnrow{text-align:center;margin-top:6px}#xfsh .btnrow button{border:0;border-radius:10px;padding:5px 14px;font:inherit;font-size:12px;font-weight:800;cursor:pointer;background:rgba(255,250,240,.92);color:#3a2a20;pointer-events:auto}
+#xfsh .rs{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:auto;width:min(340px,86vw);padding:18px 20px;border-radius:18px;background:linear-gradient(180deg,#fffdf6,#ffe9c4);color:#3a2a20;box-shadow:0 18px 50px rgba(0,0,0,.35);text-align:center;display:none}
+#xfsh .rs b{font-size:19px}#xfsh .rs .sz{color:#8a6a50;margin:6px 0 12px}
+#xfsh .rs button{border:0;border-radius:12px;padding:10px 16px;margin:0 6px;font:inherit;font-weight:800;cursor:pointer;background:#e8612d;color:#fff}
+#xfsh .rs button.g{background:#efe0c4;color:#7a5a34}
+#xfsh .dex{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:auto;width:min(520px,92vw);max-height:80vh;overflow:auto;padding:16px 18px;border-radius:18px;background:rgba(255,251,242,.98);color:#3a2a20;box-shadow:0 18px 50px rgba(0,0,0,.4);display:none}
+#xfsh .dex h3{margin:0 0 10px;font-size:18px}#xfsh .dex .it{display:flex;justify-content:space-between;padding:6px 8px;border-bottom:1px dashed rgba(120,90,60,.25);font-size:13px}
+#xfsh .dex .it.off{color:#b9aea0}#xfsh .dex .it .r{font-size:11px;padding:1px 7px;border-radius:8px;margin-left:6px}
+#xfsh .dex .it .r.r0{background:#e4f5ea;color:#2f7a55}#xfsh .dex .it .r.r1{background:#fff2d6;color:#9a6a10}#xfsh .dex .it .r.r2{background:#ffe0e8;color:#a02a4a}
+#xfsh .dex .ft{margin-top:12px;display:flex;justify-content:space-between;align-items:center;font-size:13px}`;
+  document.head.appendChild(st);
+  const ui = document.createElement('div'); ui.id = 'xfsh';
+  ui.innerHTML = `<div class="top"></div><div class="btm"><canvas></canvas><div class="tip"></div><div class="btnrow"><button class="dexbtn" type="button">📖 图鉴（V）</button></div></div>
+<div class="rs"></div><div class="dex"></div>`;
+  document.body.appendChild(ui);
+  const topEl = ui.querySelector('.top'), btm = ui.querySelector('.btm'), cv = ui.querySelector('canvas'), g2 = cv.getContext('2d');
+  const tipEl = ui.querySelector('.tip'), rsEl = ui.querySelector('.rs'), dexEl = ui.querySelector('.dex');
+  const dexBtn = ui.querySelector('.dexbtn'); if (dexBtn) dexBtn.addEventListener('click', e => {e.stopPropagation(); openDex();});
+  const setUI = on => { ui.style.display = on ? 'block' : 'none'; };
+  const tip = t => { tipEl.textContent = t || ''; };
+
+  // ===== 状态机 =====
+  // idle 待机 → charge 蓄力 → fly 抛竿飞行 → wait 等咬钩 → hook 咬钩窗口 → reel 收线 → result
+  const R = { st: 'idle', spot: null, power: 0, chargeUp: false, t: 0, biteT: 0, biteWin: 0, hooked: false,
+    dist: 0, pos: [0, 0], fish: null, tension: .5, slack: 0, hold: false, fishX: .5, fishV: 0, duration: 0, elapsed: 0, caught: null, hover: 0 };
+  let nearSpot = null;
+  const nearCheck = () => {
+    const P = ctx.__P; nearSpot = null; if (!P || !walkMode()) return;
+    for (const s of SPOTS) if (Math.hypot(P.x - s.px, P.z - s.pz) < 5.5 && Math.abs(P.y - s.gy) < 3) { nearSpot = s; break; }   // 5.5 米：传送落点会被护栏/碰撞推开一点，得留余量
+  };
+
+  // 选鱼：地点 + 时段 + 稀有度权重
+  function rollFish(spotId) {
+    const m = mday();
+    const pool = FISH.filter(f => f.spots.includes(spotId) && (!f.hours.length || f.hours.some(([a, b]) => a <= b ? (m >= a && m < b) : (m >= a || m < b))));
+    const w = pool.map(f => f.rar === 0 ? 10 : f.rar === 1 ? 4 : 1);
+    const sum = w.reduce((a, b) => a + b, 0); let r = Math.random() * sum;
+    for (let i = 0; i < pool.length; i++) { r -= w[i]; if (r <= 0) return pool[i]; }
+    return pool[pool.length - 1] || FISH[0];
+  }
+  const sizeOf = f => f && f.sz ? Math.round((f.sz[0] + Math.random() * (f.sz[1] - f.sz[0])) * 10) / 10 : 20;
+
+  // 抛竿落点（游戏世界坐标，就在钓点前方 4~14 米的海面上）
+  function castPoint() {
+    const s = R.spot, far = 8 + R.power * 12;
+    const ax = Math.sin(s.yaw), az = Math.cos(s.yaw);     // 面朝海
+    return [s.px + ax * far + (Math.random() - .5) * 2, s.pz + az * far + (Math.random() - .5) * 2];
+  }
+
+  function open(spotId) {
+    const s = SPOTS.find(q => q.id === spotId) || nearSpot; if (!s) return false;
+    if (ctx.fishing.busy()) return false;
+    R.st = 'charge'; R.spot = s; R.power = 0; R.chargeUp = false; R.t = 0; R.hooked = false; R.fish = null; R.caught = null;
+    setUI(true); btm.style.visibility = ''; rsEl.style.display = 'none'; dexEl.style.display = 'none'; tip('按住鼠标蓄力，松开抛竿 · Esc 收起');
+    if (document.pointerLockElement) document.exitPointerLock();
+    if (window.xmUI && xmUI.hold) xmUI.hold('fishing');
+    return true;
+  }
+  // 总策划 12-07：一条处理完接着钓下一竿（原来直接收起，每条都要重新按 F）
+  function again() {const s = R.spot; if (!s) return close(); R.st = 'idle'; open(s.id);}
+  function close() {
+    R.st = 'idle'; R.spot = null; R.chargeUp = false; R.hooked = false;
+    bobber.visible = false; rodG.visible = false; fishLine.visible = false; setUI(false); rsEl.style.display = 'none'; dexEl.style.display = 'none';
+    if (window.xmUI && xmUI.release) xmUI.release('fishing');
+  }
+  const busy = () => R.st !== 'idle';
+
+  // ===== 输入：鼠标按住蓄力/收线，点击钩鱼 =====
+  const onDown = e => {
+    if (!busy()) return;
+    if (rsEl.style.display !== 'none' || dexEl.style.display !== 'none') return;
+    if (e.target && e.target.closest && e.target.closest('#xfsh .rs,#xfsh .dex')) return;
+    e.preventDefault(); e.stopPropagation();
+    if (R.st === 'charge') { R.chargeUp = true; return; }
+    if (R.st === 'hook') { R.hooked = true; R.st = 'reel'; R.tension = .5; R.elapsed = 0; R.progress = 0; tip('收线：按住鼠标加张力、松开减张力，让鱼保持在中间'); return; }
+    if (R.st === 'reel') { R.hold = true; return; }
+  };
+  const onUp = e => {
+    if (!busy()) return;
+    if (R.st === 'charge' && R.chargeUp) {
+      R.chargeUp = false; R.st = 'fly'; R.t = 0;
+      const pt = castPoint(); R.pos = pt; R.dist = 8 + R.power * 12;
+      bobber.position.set(pt[0], ctx.ground ? Math.max(0.05, ctx.ground(pt[0], pt[1])) : .05, pt[1]); bobber.visible = true;
+      R.biteT = 1.6 + Math.random() * 3.4;   // 抛出去后 1.6~5 秒咬钩
+      tip('盯着浮漂……');
+      return;
+    }
+    if (R.st === 'reel') R.hold = false;
+  };
+  addEventListener('mousedown', onDown, true);
+  addEventListener('mouseup', onUp, true);
+  addEventListener('keydown', e => {
+    if (!busy()) return;
+    if (e.code === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); close(); return; }
+    if (e.code === 'KeyV') { e.stopImmediatePropagation(); e.preventDefault(); openDex(); }   // 只在钓鱼界面里能开图鉴（全局 V 已去掉，不和开船切视角抢键）
+  }, true);
+
+  // ===== F 交互（抢在其它系统前面）=====
+  (ctx.fTake = ctx.fTake || []).push(() => !!nearSpot && !busy());
+  addEventListener('keydown', e => {
+    if (e.code !== 'KeyF' || e.repeat || busy() || !nearSpot || !walkMode()) return;
+    e.stopImmediatePropagation(); e.preventDefault(); open(nearSpot.id);
+  }, true);
+
+  // ===== 每帧 =====
+  let look = 0;
+  (ctx.onFrame = ctx.onFrame || []).push(dt => {
+    dt = Math.min(.05, dt || 0);
+    if (dexEl.style.display === 'block') return;   // 图鉴打开时暂停钓鱼推进（看鱼的时候鱼不会跑）。注意：初始内联样式是空串，不能写 !== 'none' 否则每帧都 return
+    // 鱼竿：拿在手里（玩家右前方），鱼竿朝前上方；鱼线从竿梢连到浮漂
+    {const P = ctx.__P;
+      if (busy() && P) {
+        const yaw = P.yaw || 0, fx = Math.sin(yaw), fz = Math.cos(yaw), rx = -Math.cos(yaw), rz = Math.sin(yaw);   // 总策划 12-07：镜头正前方是 (sin, cos)，右手边是 (−cos, sin)；原来右手边算反，竿子跑到左后方，第一人称看不见
+        rodG.position.set(P.x + rx * .2 + fx * .6, P.y + 1.0, P.z + rz * .2 + fz * .6);
+        rodG.rotation.set(.95, yaw, -.08, 'YXZ');   // 往正前上方斜伸
+        rodG.visible = true;
+        tipObj.getWorldPosition(tmpV);
+        if (bobber.visible) {
+          lineGeo.attributes.position.setXYZ(0, tmpV.x, tmpV.y, tmpV.z);
+          lineGeo.attributes.position.setXYZ(1, bobber.position.x, bobber.position.y + .05, bobber.position.z);
+          lineGeo.attributes.position.needsUpdate = true; lineGeo.computeBoundingSphere();
+          fishLine.visible = true;
+        } else fishLine.visible = false;
+      } else {rodG.visible = false; fishLine.visible = false;}
+    }
+    look -= dt;
+    if (look <= 0) { look = .2; nearCheck(); if (!busy() && nearSpot) showPrompt(); else if (!busy()) showPrompt(''); }
+    if (!busy()) return;
+
+    // 蓄力：来回涨（0→1→0），松开时取当前值
+    if (R.st === 'charge') {
+      R.t += dt; const ph = (R.t * .9) % 2; R.power = ph < 1 ? ph : 2 - ph;
+      tip(R.chargeUp ? `蓄力 ${Math.round(R.power * 100)}% · 松开抛竿` : '按住鼠标蓄力，松开抛竿 · Esc 收起');
+    } else if (R.st === 'fly') {
+      R.t += dt; if (R.t > .45) { R.st = 'wait'; R.t = 0; }
+    } else if (R.st === 'wait') {
+      R.t += dt; bobber.position.y += Math.sin(R.t * 6) * .0012;
+      if (R.t >= R.biteT) { R.st = 'hook'; R.biteWin = .85; R.t = 0; R.fish = rollFish(R.spot.id); tip('咬钩了！快点一下鼠标！'); }   // 咬钩这一刻定鱼（原来没定，收线满了 sizeOf(null) 崩）
+    } else if (R.st === 'hook') {
+      R.t += dt; R.biteWin -= dt; bobber.position.y = Math.max(-.1, bobber.position.y - dt * .9);
+      if (R.biteWin <= 0) { R.st = 'result'; R.caught = { trash: true, n: '鱼跑了', price: 0 }; showResult(); }
+    } else if (R.st === 'reel') {
+      R.elapsed += dt;
+      // 鱼左右窜：目标位置在 0~1 之间随机游走，越稀有越猛
+      const f = R.fish || { hp: 1 };
+      R.fishV += (Math.random() - .5) * f.hp * 1.8 * dt * 10 - R.fishX * .25 * f.hp * dt;
+      R.fishV = Math.max(-1.2, Math.min(1.2, R.fishV));
+      R.fishX = Math.max(.06, Math.min(.94, R.fishX + R.fishV * dt));
+      // 张力：按住往上涨、松开往下掉；鱼在右侧时涨得快（拉扯）
+      const pull = R.hold ? 1.0 : -.7;
+      R.tension += (pull + (R.fishX - .5) * .2 * f.hp) * dt;
+      R.tension = Math.max(0, Math.min(1, R.tension));
+      // 爆线 / 松脱
+      if (R.tension >= .995) { R.st = 'result'; R.caught = { trash: true, n: '线断了，鱼跑了', price: 0 }; showResult(); }
+      else if (R.tension <= .005) { R.st = 'result'; R.caught = { trash: true, n: '线太松，鱼跑了', price: 0 }; showResult(); }
+      // 收线进度：张力在绿区（0.35~0.75）时进度涨
+      const good = R.tension > .28 && R.tension < .82;
+      R.progress = (R.progress || 0) + (good ? dt * .34 / Math.sqrt((R.fish && R.fish.hp) || 1) : -dt * .08);   // 总策划 12-07：原来 1.4 秒就收完，改成 3～4 秒（越有劲的鱼越久）
+      R.progress = Math.max(0, Math.min(1, R.progress));
+      if (R.progress >= 1) {
+        const f2 = R.fish || rollFish(R.spot.id), sz = sizeOf(f2);
+        R.st = 'result';
+        if (Math.random() < .12 && f2.rar === 0) { const tr = TRASH[Math.floor(Math.random() * TRASH.length)]; R.caught = { trash: true, n: tr.n, price: tr.price }; }
+        else R.caught = { trash: false, f: f2, n: f2.n, size: sz, price: Math.round(f2.price * (sz / f2.sz[1]) * 10) / 10 + f2.price * .2 };
+        showResult();
+      }
+    }
+    // 画界面
+    if (R.st === 'charge') drawBar(-1, R.power, '蓄力');
+    else if (R.st === 'wait') drawBar(-1, 0, '等浮漂下沉…');
+    else if (R.st === 'hook') drawBar(-1, 0, '快点击！');
+    else if (R.st === 'reel') drawBar(R.progress || 0, R.tension, '收线');
+    else drawBar(-1, 0, '');
+  });
+
+  // ===== 画底部条 =====
+  let cvW = 420, cvH = 120;
+  const fitCanvas = () => { const r = cv.getBoundingClientRect(); cvW = Math.max(220, Math.round(r.width)); cvH = 120; const dpr = Math.min(2, devicePixelRatio || 1); cv.width = cvW * dpr; cv.height = cvH * dpr; g2.setTransform(dpr, 0, 0, dpr, 0, 0); };
+  addEventListener('resize', fitCanvas); fitCanvas();
+  function drawBar(progress, tension, label) {
+    g2.clearRect(0, 0, cvW, cvH);
+    if (R.st === 'reel') {
+      // 张力条：横向 0~1，绿区 0.35~0.75
+      const bx = 26, bw = cvW - 52, by = 34, bh = 22;
+      g2.fillStyle = 'rgba(255,255,255,.14)'; g2.fillRect(bx, by, bw, bh);
+      g2.fillStyle = 'rgba(90,220,120,.45)'; g2.fillRect(bx + bw * .28, by, bw * .54, bh);
+      const tx = bx + bw * Math.max(0, Math.min(1, tension));
+      g2.fillStyle = tension > .82 ? '#ff7a4a' : tension < .28 ? '#7fa8ff' : '#5ae08a';
+      g2.fillRect(tx - 3, by - 5, 6, bh + 10);
+      g2.fillStyle = '#dff0ff'; g2.font = 'bold 13px "Microsoft YaHei",sans-serif'; g2.textAlign = 'center';
+      g2.fillText('张力', cvW / 2, by - 10);
+      // 鱼位置
+      g2.fillStyle = '#ffd36e'; g2.beginPath(); g2.arc(bx + bw * (R.fishX || .5), by + bh + 16, 7, 0, PI * 2); g2.fill();
+      g2.fillStyle = 'rgba(223,240,255,.8)'; g2.font = '12px "Microsoft YaHei",sans-serif'; g2.fillText('鱼在窜 · 跟着调张力', cvW / 2, by + bh + 40);
+      // 收线进度
+      g2.fillStyle = 'rgba(255,255,255,.12)'; g2.fillRect(bx, cvH - 16, bw, 8);
+      g2.fillStyle = '#5ae08a'; g2.fillRect(bx, cvH - 16, bw * (progress || 0), 8);
+    } else if (R.st === 'charge') {
+      const bx = 26, bw = cvW - 52, by = 44, bh = 20;
+      g2.fillStyle = 'rgba(255,255,255,.14)'; g2.fillRect(bx, by, bw, bh);
+      g2.fillStyle = '#ffd36e'; g2.fillRect(bx, by, bw * tension, bh);
+      g2.fillStyle = '#dff0ff'; g2.font = 'bold 14px "Microsoft YaHei",sans-serif'; g2.textAlign = 'center';
+      g2.fillText(`蓄力 ${Math.round(tension * 100)}%`, cvW / 2, by - 12);
+    } else {
+      g2.fillStyle = '#dff0ff'; g2.font = 'bold 15px "Microsoft YaHei",sans-serif'; g2.textAlign = 'center';
+      g2.fillText(label || '', cvW / 2, cvH / 2 + 5);
+    }
+  }
+
+  // ===== 结果 =====
+  function showResult() {
+    const c = R.caught || {};
+    bobber.visible = false;
+    if (!c.trash && c.f) {
+      const rec = DB.cat[c.f.id] || (DB.cat[c.f.id] = { n: 0, max: 0 });
+      rec.n++; rec.max = Math.max(rec.max, c.size);
+      save();
+      emit('fish_catch', { id: c.f.id, name: c.f.n, size: c.size, rar: c.f.rar, spot: R.spot && R.spot.id });
+      rsEl.innerHTML = `<b>钓到 ${c.n}！</b><div class="sz">${c.size} 厘米 · ${['普通', '少见', '稀有'][c.f.rar]} · 约值 ¥${Math.round(c.price)}</div>
+<div><button class="sell">卖钱 ¥${Math.round(c.price)}</button><button class="keep g">放生</button></div>`;
+      rsEl.querySelector('.sell').onclick = () => {
+        try { if (ctx.wallet && ctx.wallet.add) ctx.wallet.add(Math.round(c.price), `卖鱼 · ${c.n}`); else if (ctx.wallet) ctx.wallet.money += Math.round(c.price); } catch (e) {}
+        DB.money += Math.round(c.price); save();
+        toast(`卖了 ¥${Math.round(c.price)}`, c.n); again();
+      };
+      rsEl.querySelector('.keep').onclick = () => { toast('放生了', c.n + ' 游回去了'); again(); };
+    } else {
+      rsEl.innerHTML = `<b>${c.n || '什么也没钓到'}</b><div class="sz">换个时机再来试试</div><div><button class="keep">好的</button></div>`;
+      rsEl.querySelector('.keep').onclick = () => again();
+    }
+    rsEl.style.display = 'block'; tip(''); btm.style.visibility = 'hidden';   // 总策划 12-07：结果弹窗下面不再压着一块空的深色条
+  }
+
+  // ===== 图鉴 =====
+  function openDex() {
+    const rows = FISH.map(f => {
+      const rec = DB.cat[f.id];
+      const rar = ['普通', '少见', '稀有'][f.rar];
+      return `<div class="it ${rec ? '' : 'off'}"><span>${rec ? f.n : '？？？'}<span class="r r${f.rar}">${rar}</span></span>
+<span>${rec ? `钓过 ${rec.n} 只 · 最大 ${rec.max} 厘米` : '还没钓到'}</span></div>`;
+    }).join('');
+    const got = FISH.filter(f => DB.cat[f.id]).length;
+    dexEl.innerHTML = `<h3>🎣 钓鱼图鉴 ${got}/${FISH.length}</h3>${rows}
+<div class="ft"><span>卖鱼累计 ¥${Math.round(DB.money)}</span><span><button class="g" id="xdex-close" style="border:0;border-radius:10px;padding:6px 14px;font:inherit;font-weight:700;cursor:pointer;background:#efe0c4;color:#7a5a34">关闭</button></span></div>`;
+    dexEl.style.display = 'block';
+    dexEl.querySelector('#xdex-close').onclick = () => { dexEl.style.display = 'none'; };
+  }
+
+  // 提示条（复用 xprompt 风格）
+  const pr = document.createElement('div'); pr.className = 'panel xfish-prompt'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>';
+  pr.style.cssText = 'position:fixed;left:50%;bottom:290px;transform:translateX(-50%);z-index:29;display:none;padding:8px 16px;border-radius:14px;background:rgba(255,250,240,.95);font:14px "Microsoft YaHei",sans-serif;color:#3a2a20;box-shadow:0 6px 18px rgba(0,0,0,.18);align-items:center;gap:8px';
+  document.body.appendChild(pr);
+  let prK = '';
+  function showPrompt(t) {
+    const k = t || '';
+    if (k === prK) return; prK = k;
+    if (!t) { pr.style.display = 'none'; return; }
+    pr.style.display = 'flex'; pr.querySelector('span').textContent = '海边钓鱼';
+    pr.querySelector('small').textContent = t;
+  }
+  (ctx.onFrame = ctx.onFrame || []).push(() => {
+    if (busy()) { showPrompt(''); return; }
+    if (nearSpot) showPrompt(`${nearSpot.n} · 按 F 开钓`);
+    else if (R.dexHold) return;
+  });
+
+  // （全局 V 键已去掉：会和开船、游艇切视角抢键；图鉴只在钓鱼界面里按 V 或点按钮打开）
+
+  // 图鉴里也记一条图鉴入口到「收藏」类 spot 提示（不强求）
+  return ctx.fishing = {
+    open, close, busy, spots: SPOTS, dex: () => JSON.parse(JSON.stringify(DB)),
+    sellAll: () => 0,
+    list: () => FISH.map(f => ({ id: f.id, n: f.n, rar: f.rar })),
+  };
+}
