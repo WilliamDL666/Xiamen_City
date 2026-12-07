@@ -1,0 +1,19 @@
+{
+ "id": "robinson",
+ "src": "lm_robinson.glb",
+ "src_hash": "04b6b8a53448",
+ "in_cfg": true,
+ "prop": false,
+ "tris_src": 10324,
+ "tris": 10324,
+ "tris_lo": 2940,
+ "scale": 1.0,
+ "size": [
+  87.75,
+  80.2,
+  31.0
+ ],
+ "kb": 712,
+ "kb_lo": 287,
+ "time": "2026-12-08 01:01"
+}

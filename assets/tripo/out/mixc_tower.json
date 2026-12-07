@@ -1,0 +1,19 @@
+{
+ "id": "mixc_tower",
+ "src": "lm_mixc_tower.glb",
+ "src_hash": "b1e4b662ddeb",
+ "in_cfg": true,
+ "prop": false,
+ "tris_src": 6692,
+ "tris": 6692,
+ "tris_lo": 2940,
+ "scale": 1.0,
+ "size": [
+  53.0,
+  44.95,
+  100.0
+ ],
+ "kb": 468,
+ "kb_lo": 251,
+ "time": "2026-12-08 01:01"
+}

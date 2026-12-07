@@ -11,7 +11,7 @@
 //   onBizBuy(id) / onBizUpgrade(id) / onBizHire(id, k)    盘店、升下一档、雇第 k 种员工
 // 状态变了请 ctx.emit('life')，开着的页面会重画。
 // 摆放模式也能单独调：xmUI.placeMode({home, item, onPlace(spot), onCancel()}) → {close()}
-import {LIFE_ART} from './ui_art.js?v=666';
+import {LIFE_ART} from './ui_art.js?v=667';
 const xmUI = window.xmUI = window.xmUI || {};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const C = () => window.__v2 && window.__v2.ctx;
@@ -21,7 +21,7 @@ const call = (fn, ...a) => {try {return fn(...a);} catch (e) {console.error('生
 
 // ---------- 商品数据 ----------
 let DATA = null;
-fetch(new URL('./data/content/shop_items.json?v=666', import.meta.url)).then(r => r.json()).then(d => {DATA = d; rerender();}).catch(e => console.error('商品数据', e));
+fetch(new URL('./data/content/shop_items.json?v=667', import.meta.url)).then(r => r.json()).then(d => {DATA = d; rerender();}).catch(e => console.error('商品数据', e));
 const ITEMS = () => {const A = []; if (DATA) for (const k of ['online', 'furniture', 'cat', 'car', 'sea']) for (const o of DATA[k] || []) A.push(Object.assign({kind: k}, o)); return A;};
 const byId = id => ITEMS().find(o => o.id === id);
 // 页签：网购的 5 类 + 家具、猫用品、改车、海上体验

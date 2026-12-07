@@ -1,0 +1,19 @@
+{
+ "id": "jiazhou",
+ "src": "lm_jiazhou.glb",
+ "src_hash": "a2768e9025ac",
+ "in_cfg": true,
+ "prop": false,
+ "tris_src": 7152,
+ "tris": 7152,
+ "tris_lo": 2940,
+ "scale": 1.0,
+ "size": [
+  106.0,
+  47.45,
+  25.5
+ ],
+ "kb": 513,
+ "kb_lo": 287,
+ "time": "2026-12-08 01:02"
+}

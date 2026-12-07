@@ -1,0 +1,19 @@
+{
+ "id": "mixc",
+ "src": "lm_mixc.glb",
+ "src_hash": "216c42d4c560",
+ "in_cfg": true,
+ "prop": false,
+ "tris_src": 17984,
+ "tris": 17984,
+ "tris_lo": 2940,
+ "scale": 1.0,
+ "size": [
+  187.99,
+  138.07,
+  45.2
+ ],
+ "kb": 1171,
+ "kb_lo": 261,
+ "time": "2026-12-08 01:34"
+}

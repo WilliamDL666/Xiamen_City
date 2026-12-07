@@ -180,6 +180,9 @@ export const ENTRANCES = [
   {id: 'gate_fountain', name: '白鹭洲音乐喷泉 · 主入口', kind: 'gate', scene: 'spot', door: [-404.1, -3599.4], stand: [-404.1, -3599.4], yaw: -1.497, width: null,
     hint: '景点主入口（开放场所，落脚点就在这里）', basis: '开放场所，没有大门：定一个主入口落脚点（原来的传送点；没有传送点的取离景点最近的人行步道 street.json peds）', check: false},
   // ---- 导览景点大门 完 ----
+  {id: 'mixc_main', name: '厦门万象城 · 正门', kind: 'door', scene: 'mixc', door: [1550.9, -3649.2], stand: [1550.5, -3661.2], yaw: 0.033, width: 14,
+    hint: '走进一楼门厅，正对正门玻璃中庭；三层走廊、主中庭（圣诞树）、两组扶梯，Ole\' 超市、咖啡、服饰、闽南菜馆、儿童乐园、影城能走进去',
+    basis: '按 Blender 复原模型推定（mixc_in.js：外壳本地门斗中心 x=22、外墙 z=60，门洞宽 14；落脚点在雨棚外 z=72；摆法 x=1575, z=-3590, face=3.1765，在华润大厦北边那块大街区，正门朝北）', check: false},
 ];
 export const entranceById = id => ENTRANCES.find(e => e.id === id);
 export default ENTRANCES;

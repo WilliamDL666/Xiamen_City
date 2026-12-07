@@ -55,6 +55,11 @@
 "lo": true
 },
 {
+"id": "jiazhou",
+"v": "a2768e9025ac",
+"lo": true
+},
+{
 "id": "koxinga_museum",
 "v": "36b19008e1ec",
 "lo": true
@@ -70,6 +75,26 @@
 "lo": true
 },
 {
+"id": "mixc",
+"v": "216c42d4c560",
+"lo": true
+},
+{
+"id": "mixc_tower",
+"v": "b1e4b662ddeb",
+"lo": true
+},
+{
+"id": "paji",
+"v": "1f2d9f665f0b",
+"lo": true
+},
+{
+"id": "powerlong",
+"v": "cce6c6658856",
+"lo": true
+},
+{
 "id": "qunxian",
 "v": "b6beb41b1f45",
 "lo": true
@@ -77,6 +102,11 @@
 {
 "id": "riguangyan_temple",
 "v": "12dc5923095b",
+"lo": true
+},
+{
+"id": "robinson",
+"v": "04b6b8a53448",
 "lo": true
 },
 {
