@@ -90,11 +90,29 @@ export async function makeFishing(ctx) {
   // ===== 界面 =====
   const st = document.createElement('style');
   st.textContent = `#xfsh{position:fixed;inset:0;z-index:31;pointer-events:none;font:14px "Microsoft YaHei",sans-serif;display:none}
-#xfsh .top{position:absolute;left:50%;top:76px;transform:translateX(-50%);padding:8px 20px;border-radius:16px;background:rgba(18,44,66,.86);color:#eaf6ff;font-weight:800;font-size:16px;white-space:nowrap}
-#xfsh .btm{position:absolute;left:50%;bottom:152px;transform:translateX(-50%);width:min(420px,86vw)}
-#xfsh canvas{width:100%;height:120px;display:block;border-radius:14px;background:rgba(10,36,56,.82);box-shadow:0 8px 24px rgba(0,0,0,.25)}
-#xfsh .tip{text-align:center;margin-top:6px;color:#dff0ff;font-size:13px;text-shadow:0 1px 3px rgba(0,0,0,.5)}
-#xfsh .btnrow{text-align:center;margin-top:6px}#xfsh .btnrow button{border:0;border-radius:10px;padding:5px 14px;font:inherit;font-size:12px;font-weight:800;cursor:pointer;background:rgba(255,250,240,.92);color:#3a2a20;pointer-events:auto}
+#xfsh .btm{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);width:min(440px,88vw)}
+#xfsh .card{background:var(--ui-cream,#fff8ec);border:2px solid var(--ui-rim,#f3dfc2);border-radius:var(--ui-r,20px);box-shadow:var(--ui-shadow,0 4px 0 #e6c9a2,0 10px 22px rgba(0,0,0,.18));padding:12px 18px 10px;color:var(--ui-ink,#2b3242);font-family:var(--ui-font,"Microsoft YaHei",sans-serif)}
+#xfsh .hd{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+#xfsh .hd .lb{font-size:16px;font-weight:900;letter-spacing:.5px}#xfsh .hd .val{margin-left:auto;font-size:15px;font-weight:900;color:var(--ui-orange-d,#e8612d);font-variant-numeric:tabular-nums}
+#xfsh .hd button{border:0;border-radius:99px;padding:4px 12px;font:inherit;font-size:12px;font-weight:800;cursor:pointer;background:var(--ui-cream2,#fff2de);color:var(--ui-dim,#7d7466);box-shadow:inset 0 0 0 1.5px var(--ui-rim,#f3dfc2);pointer-events:auto}
+#xfsh .md{display:none}#xfsh[data-m=charge] .m-charge,#xfsh[data-m=wait] .m-wait,#xfsh[data-m=hook] .m-hook,#xfsh[data-m=reel] .m-reel{display:block}
+#xfsh .trk{position:relative;height:16px;border-radius:99px;background:var(--ui-track,#f0e2cc);box-shadow:inset 0 2px 0 rgba(120,90,50,.1);overflow:hidden}
+#xfsh .trk .fill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:99px;background:linear-gradient(90deg,var(--ui-yellow,#ffc93c),var(--ui-orange,#ff7a45));box-shadow:inset 0 3px 0 rgba(255,255,255,.35)}
+#xfsh .trk s{position:absolute;top:4px;bottom:4px;width:2px;margin-left:-1px;border-radius:1px;background:rgba(255,255,255,.75)}
+#xfsh .sc{display:flex;justify-content:space-between;margin-top:4px;font-size:11px;color:var(--ui-dim,#7d7466)}
+#xfsh .bob{position:relative;height:34px}#xfsh .bob i{position:absolute;left:50%;top:6px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:linear-gradient(#f2665a 50%,#fff 50%);box-shadow:0 0 0 2px #fff,0 2px 4px rgba(0,0,0,.2);animation:xfBob 1.4s ease-in-out infinite}
+#xfsh .bob b{position:absolute;left:50%;top:22px;width:44px;height:10px;margin-left:-22px;border-radius:50%;border:2px solid var(--ui-sky,#4fb3f2);opacity:0;animation:xfRip 1.4s ease-out infinite}
+@keyframes xfBob{50%{transform:translateY(4px)}}@keyframes xfRip{0%{transform:scale(.4);opacity:.8}100%{transform:scale(1.3);opacity:0}}
+#xfsh[data-m=hook] .card{border-color:var(--ui-orange,#ff7a45);animation:xfPulse .5s ease-in-out infinite alternate}@keyframes xfPulse{to{transform:scale(1.03)}}
+#xfsh[data-m=hook] .hd .lb{color:var(--ui-orange-d,#e8612d)}#xfsh .m-hook .fill{background:linear-gradient(90deg,var(--ui-coral,#f2665a),var(--ui-orange,#ff7a45))}
+#xfsh .ten{position:relative;height:18px;margin-top:30px}#xfsh .ten .zs{position:absolute;inset:0;border-radius:99px;overflow:hidden;display:flex;box-shadow:inset 0 2px 0 rgba(120,90,50,.1)}
+#xfsh .ten .zs i{display:block;height:100%}#xfsh .ten .lo{width:28%;background:#cfe6fb}#xfsh .ten .ok{width:54%;background:#c4efd9}#xfsh .ten .hi{width:18%;background:#ffd3c8}
+#xfsh .ten .ndl{position:absolute;top:-5px;bottom:-5px;width:8px;margin-left:-4px;border-radius:4px;background:var(--ui-mint,#21b38e);box-shadow:0 0 0 2px #fff,0 2px 5px rgba(0,0,0,.25)}
+#xfsh .ten .ndl.lo{background:var(--ui-sky,#4fb3f2)}#xfsh .ten .ndl.hi{background:var(--ui-coral,#f2665a)}
+#xfsh .ten .fish{position:absolute;top:-23px;width:28px;height:16px;margin-left:-14px;transition:transform .2s;z-index:1}#xfsh .ten .fish svg{display:block;width:28px;height:16px}
+#xfsh .zl{position:relative;height:16px;margin-top:5px;font-size:11px;color:var(--ui-dim,#7d7466)}#xfsh .zl span{position:absolute;transform:translateX(-50%)}
+#xfsh .pgw{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;font-weight:800;color:var(--ui-dim,#7d7466)}#xfsh .pgw .trk{flex:1;height:10px}#xfsh .pgw .fill{background:linear-gradient(90deg,var(--ui-mint2,#3fd0a6),var(--ui-mint,#21b38e))}
+#xfsh .tip{text-align:center;margin-top:9px;color:var(--ui-dim,#7d7466);font-size:12.5px}
 #xfsh .rs{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:auto;width:min(340px,86vw);padding:18px 20px;border-radius:18px;background:linear-gradient(180deg,#fffdf6,#ffe9c4);color:#3a2a20;box-shadow:0 18px 50px rgba(0,0,0,.35);text-align:center;display:none}
 #xfsh .rs b{font-size:19px}#xfsh .rs .sz{color:#8a6a50;margin:6px 0 12px}
 #xfsh .rs button{border:0;border-radius:12px;padding:10px 16px;margin:0 6px;font:inherit;font-weight:800;cursor:pointer;background:#e8612d;color:#fff}
@@ -106,10 +124,22 @@ export async function makeFishing(ctx) {
 #xfsh .dex .ft{margin-top:12px;display:flex;justify-content:space-between;align-items:center;font-size:13px}`;
   document.head.appendChild(st);
   const ui = document.createElement('div'); ui.id = 'xfsh';
-  ui.innerHTML = `<div class="top"></div><div class="btm"><canvas></canvas><div class="tip"></div><div class="btnrow"><button class="dexbtn" type="button">📖 图鉴（V）</button></div></div>
+  // 总策划 12-07：底部条原来是画布，界面隐藏时量到 0 宽，画布只有 220 像素被拉伸到 420，字和条都糊；改成网页元素，照游戏奶白橙色卡片
+  const FISH_SVG = '<svg viewBox="0 0 28 16"><path d="M2 8c4-6 13-7 19 0-6 7-15 6-19 0z" fill="#ffb347" stroke="#c9772a" stroke-width="1.2"/><path d="M20 8l7-5v10z" fill="#ff9a4d" stroke="#c9772a" stroke-width="1.2" stroke-linejoin="round"/><circle cx="6.5" cy="7" r="1.3" fill="#2b3242"/></svg>';
+  ui.innerHTML = `<div class="btm"><div class="card">
+<div class="hd"><span class="lb"></span><span class="val"></span><button class="dexbtn" type="button">📖 图鉴 V</button></div>
+<div class="md m-charge"><div class="trk"><i class="fill"></i><s style="left:25%"></s><s style="left:50%"></s><s style="left:75%"></s></div><div class="sc"><span>近</span><span>远</span></div></div>
+<div class="md m-wait"><div class="bob"><b></b><i></i></div></div>
+<div class="md m-hook"><div class="trk"><i class="fill"></i></div></div>
+<div class="md m-reel"><div class="ten"><div class="zs"><i class="lo"></i><i class="ok"></i><i class="hi"></i></div><em class="ndl"></em><span class="fish">${FISH_SVG}</span></div>
+<div class="zl"><span style="left:14%">太松</span><span style="left:55%">刚好 · 鱼往哪窜就跟着调</span><span style="left:91%">太紧</span></div>
+<div class="pgw"><span>收线</span><div class="trk"><i class="fill"></i></div></div></div>
+<div class="tip"></div></div></div>
 <div class="rs"></div><div class="dex"></div>`;
   document.body.appendChild(ui);
-  const topEl = ui.querySelector('.top'), btm = ui.querySelector('.btm'), cv = ui.querySelector('canvas'), g2 = cv.getContext('2d');
+  const btm = ui.querySelector('.btm'), lbEl = ui.querySelector('.hd .lb'), valEl = ui.querySelector('.hd .val');
+  const chFill = ui.querySelector('.m-charge .fill'), hkFill = ui.querySelector('.m-hook .fill'), pgFill = ui.querySelector('.pgw .fill');
+  const ndl = ui.querySelector('.ten .ndl'), fishMk = ui.querySelector('.ten .fish');
   const tipEl = ui.querySelector('.tip'), rsEl = ui.querySelector('.rs'), dexEl = ui.querySelector('.dex');
   const dexBtn = ui.querySelector('.dexbtn'); if (dexBtn) dexBtn.addEventListener('click', e => {e.stopPropagation(); openDex();});
   const setUI = on => { ui.style.display = on ? 'block' : 'none'; };
@@ -262,44 +292,22 @@ export async function makeFishing(ctx) {
       }
     }
     // 画界面
-    if (R.st === 'charge') drawBar(-1, R.power, '蓄力');
-    else if (R.st === 'wait') drawBar(-1, 0, '等浮漂下沉…');
-    else if (R.st === 'hook') drawBar(-1, 0, '快点击！');
-    else if (R.st === 'reel') drawBar(R.progress || 0, R.tension, '收线');
-    else drawBar(-1, 0, '');
+    drawBar();
   });
 
-  // ===== 画底部条 =====
-  let cvW = 420, cvH = 120;
-  const fitCanvas = () => { const r = cv.getBoundingClientRect(); cvW = Math.max(220, Math.round(r.width)); cvH = 120; const dpr = Math.min(2, devicePixelRatio || 1); cv.width = cvW * dpr; cv.height = cvH * dpr; g2.setTransform(dpr, 0, 0, dpr, 0, 0); };
-  addEventListener('resize', fitCanvas); fitCanvas();
-  function drawBar(progress, tension, label) {
-    g2.clearRect(0, 0, cvW, cvH);
-    if (R.st === 'reel') {
-      // 张力条：横向 0~1，绿区 0.35~0.75
-      const bx = 26, bw = cvW - 52, by = 34, bh = 22;
-      g2.fillStyle = 'rgba(255,255,255,.14)'; g2.fillRect(bx, by, bw, bh);
-      g2.fillStyle = 'rgba(90,220,120,.45)'; g2.fillRect(bx + bw * .28, by, bw * .54, bh);
-      const tx = bx + bw * Math.max(0, Math.min(1, tension));
-      g2.fillStyle = tension > .82 ? '#ff7a4a' : tension < .28 ? '#7fa8ff' : '#5ae08a';
-      g2.fillRect(tx - 3, by - 5, 6, bh + 10);
-      g2.fillStyle = '#dff0ff'; g2.font = 'bold 13px "Microsoft YaHei",sans-serif'; g2.textAlign = 'center';
-      g2.fillText('张力', cvW / 2, by - 10);
-      // 鱼位置
-      g2.fillStyle = '#ffd36e'; g2.beginPath(); g2.arc(bx + bw * (R.fishX || .5), by + bh + 16, 7, 0, PI * 2); g2.fill();
-      g2.fillStyle = 'rgba(223,240,255,.8)'; g2.font = '12px "Microsoft YaHei",sans-serif'; g2.fillText('鱼在窜 · 跟着调张力', cvW / 2, by + bh + 40);
-      // 收线进度
-      g2.fillStyle = 'rgba(255,255,255,.12)'; g2.fillRect(bx, cvH - 16, bw, 8);
-      g2.fillStyle = '#5ae08a'; g2.fillRect(bx, cvH - 16, bw * (progress || 0), 8);
-    } else if (R.st === 'charge') {
-      const bx = 26, bw = cvW - 52, by = 44, bh = 20;
-      g2.fillStyle = 'rgba(255,255,255,.14)'; g2.fillRect(bx, by, bw, bh);
-      g2.fillStyle = '#ffd36e'; g2.fillRect(bx, by, bw * tension, bh);
-      g2.fillStyle = '#dff0ff'; g2.font = 'bold 14px "Microsoft YaHei",sans-serif'; g2.textAlign = 'center';
-      g2.fillText(`蓄力 ${Math.round(tension * 100)}%`, cvW / 2, by - 12);
-    } else {
-      g2.fillStyle = '#dff0ff'; g2.font = 'bold 15px "Microsoft YaHei",sans-serif'; g2.textAlign = 'center';
-      g2.fillText(label || '', cvW / 2, cvH / 2 + 5);
+  // ===== 底部条（网页元素，每帧只改宽度和位置） =====
+  let lastM = '';
+  const pct = v => (Math.max(0, Math.min(1, v)) * 100).toFixed(1) + '%';
+  function drawBar() {
+    const m = R.st === 'charge' || R.st === 'wait' || R.st === 'hook' || R.st === 'reel' ? R.st : 'idle';
+    if (m !== lastM) { lastM = m; ui.dataset.m = m; lbEl.textContent = { idle: '🎣 准备抛竿', charge: '🎣 抛竿蓄力', wait: '🎣 等浮漂下沉', hook: '🐟 咬钩了！快点一下', reel: '🐟 收线' }[m]; valEl.textContent = ''; }
+    if (m === 'charge') { chFill.style.width = pct(R.power); valEl.textContent = Math.round(R.power * 100) + '%'; }
+    else if (m === 'hook') hkFill.style.width = pct((R.biteWin || 0) / .85);
+    else if (m === 'reel') {
+      const t = R.tension, p = R.progress || 0;
+      ndl.style.left = pct(t); ndl.className = 'ndl' + (t < .28 ? ' lo' : t > .82 ? ' hi' : '');
+      fishMk.style.left = pct(R.fishX || .5); fishMk.style.transform = (R.fishV || 0) > 0 ? 'scaleX(-1)' : '';
+      pgFill.style.width = pct(p); valEl.textContent = Math.round(p * 100) + '%';
     }
   }
 
