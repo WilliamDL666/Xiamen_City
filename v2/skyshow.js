@@ -18,8 +18,8 @@
 // 性能：烟花全部粒子放在一个 THREE.Points（同屏上限 6000），动画在顶点着色器里算；
 //   无人机 1000 架也是一个 THREE.Points，每帧只改 position（1000 个点）。
 // 只依赖 three（由调用方传入）和本模块旁边的 skyshow_shapes.js（无人机图案点阵）。
-import {SHAPES, sampleShape} from './skyshow_shapes.js?v=667';
-import {animalPose} from './skyshow_animals.js?v=667';
+import {SHAPES, sampleShape} from './skyshow_shapes.js?v=668';
+import {animalPose} from './skyshow_animals.js?v=668';
 
 const MAX_PARTICLES = 6000;
 const MAX_DRONES = 1600;   // 玩法设计 12-05：1000 → 1600（光点缩小以后亮度靠数量撑，「厦」这种笔画多的字也要点够）

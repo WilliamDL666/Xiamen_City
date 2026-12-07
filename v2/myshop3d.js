@@ -6,7 +6,7 @@
 //   · 营业时间门口排队的客人：人数按今天的营业额（每 ¥350 一个，最多 6 个；奶茶店用店里原有的排队点，别的店沿门口往外排）。
 // 店的位置：奶茶店、沙茶面店读 ctx.workShops.milktea / yuehua 的 door（yaw 是朝店里看的方向）；烧烤店读打工员工位（ctx.work.jobs() 的 stall）。
 // 不改原来的店铺文件，全部是另加的小物件；每 2 秒按 ctx.life.biz() 刷新一次，离得远（400 米外）不画。
-import {makeToy} from './toy.js?v=667';
+import {makeToy} from './toy.js?v=668';
 
 export function makeMyShop3D(ctx) {
   const {THREE, scene} = ctx, PI = Math.PI, TOY = makeToy(THREE);
@@ -83,6 +83,7 @@ export function makeMyShop3D(ctx) {
     // 店员：雇了几个站几个（员工位旁边错开 0.7 米，穿店里颜色的围裙）
     for (let i = 0; i < st.staff.length; i++) {const has = sp.staff[i], base = has || sp.staff[0] || p, off = has ? 0 : (i - sp.staff.length + 1) * .7;   // 员工位不够就在第一个员工位旁边一个挨一个站
       const av = TOY.chibi({shirt: COL[id][0], pants: '#2a2f3a', hair: ['#1d1a18', '#4a3428', '#2a201b'][i % 3]}); av.traverse(o => {if (o.isMesh) o.castShadow = true;});
+      av.userData.shopStaff = true; av.visible = !(id === 'milktea' && ctx.work && ctx.work.cur && ctx.work.cur() === 'milktea');
       av.position.set(base.x + side[0] * off, base.y != null ? base.y : p.y, base.z + side[1] * off); av.rotation.y = yawOut; g.add(av);}
     // 排队的客人（营业时间）
     for (let i = 0; i < st.queue; i++) {const Q = sp.queue[i], [x, y, z] = Q ? [Q.x, Q.y != null ? Q.y : p.y, Q.z] : at(1 + i * .85, st.level >= 3 ? -2.6 : .2);
@@ -104,7 +105,11 @@ export function makeMyShop3D(ctx) {
     NAME[id] = b.name || null;
     return {name: b.name || '', level: b.level || 0, staff: b.staff || [], queue: open ? Math.max(1, Math.min(6, Math.round(rev / 350))) : 0};}
   let t = 0;
-  (ctx.onFrame = ctx.onFrame || []).push(dt => {t -= dt || 0; if (t > 0) return; t = 2; const P = ctx.__P;
+  (ctx.onFrame = ctx.onFrame || []).push(dt => {
+    // 固定柜台镜头前的装饰店员让开；逐帧跟随真实上班状态，结束／提前退出后立即恢复，不等两秒重建。
+    const milk = G.milktea, working = ctx.work && ctx.work.cur && ctx.work.cur() === 'milktea';
+    if (milk) for (const av of milk.children) if (av.userData.shopStaff) av.visible = !working;
+    t -= dt || 0; if (t > 0) return; t = 2; const P = ctx.__P;
     for (const id of ['milktea', 'noodle', 'bbq']) {const st = want(id), k = st ? JSON.stringify(st) + OWNER : '';
       if (k !== KEY[id]) {KEY[id] = k; clear(id); if (st) build(id, st);}
       if (G[id] && P) {const sp = G[id].children[0]; if (sp) G[id].visible = Math.hypot(sp.position.x - P.x, sp.position.z - P.z) < 400;}}});

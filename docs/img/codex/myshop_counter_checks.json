@@ -1,0 +1,55 @@
+{
+  "checks": [
+    {
+      "name": "未上班三位店员可见",
+      "ok": true
+    },
+    {
+      "name": "存在排队客人",
+      "ok": true
+    },
+    {
+      "name": "上班首帧全部隐藏",
+      "ok": true
+    },
+    {
+      "name": "排队客人仍可见",
+      "ok": true
+    },
+    {
+      "name": "上班时员工重建仍隐藏",
+      "ok": true
+    },
+    {
+      "name": "下班首帧恢复",
+      "ok": true
+    },
+    {
+      "name": "其他岗位不隐藏奶茶店员",
+      "ok": true
+    },
+    {
+      "name": "提前退出立即恢复",
+      "ok": true
+    },
+    {
+      "name": "无员工正常运行",
+      "ok": true
+    },
+    {
+      "name": "重复进入仍隐藏",
+      "ok": true
+    },
+    {
+      "name": "真实奶茶面板正常加载",
+      "ok": true
+    }
+  ],
+  "errors": [],
+  "staff": [
+    false,
+    false,
+    false
+  ],
+  "queue": 2
+}

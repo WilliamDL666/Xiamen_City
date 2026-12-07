@@ -6,7 +6,7 @@
 //   上班 / HUD / 结算用 window.xmUI.workIn / workHud / workResult，没加载时用这里的简易兜底。
 // 员工位：地编搭好店以后 ctx.work.setStation(id, {x, z, y, yaw}) 对位置；现在是中山路骑楼廊下的占位点。
 // 事件：job_shift {id, served, stars, total}（每日委托、成就）、job_unit 岗位 id（每做一单发一次，成就「奶茶 100 杯」这种）、job_level 'id:lv'。存档 xm.jobs
-import {makeToy} from './toy.js?v=667';
+import {makeToy} from './toy.js?v=668';
 
 // 数值（每现实分钟 ¥12~14，总策划 12-03 定：和网约车相当或略高）：一班约 2.5 分钟；底薪 + 每单提成 + 小费。等级每升一级底薪和提成 +12%
 //   C 模式外包面板：底薪 ¥8（传 base 给面板）、提成 ¥3 照面板、小费按面板的减半（传 tipK: .5），面板记分牌和游戏结算对得上
@@ -51,7 +51,7 @@ export async function makeJobs(ctx) {
   //   老板 boss 是字符串「阿珍姨 · 老板娘」，这里包成 {n, k} 给 UI；台词字段：boss_in 上班、boss_out_good / boss_out_bad 下班、levelup 升级、
   //   cust_happy / cust_meh / cust_angry 客人头顶气泡、tips 上班时左上角轮播、orders_flavor 奶茶点单、table_lines 服务员记单、recipient / notes 快递、basket_call 后厨吆喝
   let TX = {};
-  fetch('./data/content/jobs.json?v=667').then(r => r.json()).then(d => {TX = d || {}; emit('work');}).catch(() => {});
+  fetch('./data/content/jobs.json?v=668').then(r => r.json()).then(d => {TX = d || {}; emit('work');}).catch(() => {});
   const raw = (id, k) => {const c = (ctx.content && ctx.content.jobs && ctx.content.jobs[id]) || TX[id]; return c ? c[k] : undefined;};
   const say = (id, k, def = '') => {const a = raw(id, k); return Array.isArray(a) ? (a.length ? a[Math.floor(Math.random() * a.length)] : def) : (a || def);};
   const txt = (j, k) => {const v = raw(j.id, k);
@@ -235,7 +235,7 @@ export async function makeJobs(ctx) {
       onEnd: r => {if (r && r.skew != null) {r.perAmt = r.skew; r.unitN = r.skew;}   // 烤串面板按串算提成，结算里写「提成 · N 串」
         try {panel && panel.close && panel.close();} catch (e) {} setTimeout(() => {try {panel && panel.close && panel.close();} catch (e) {}}, 0); finish(r || {});}};
     const [file, fn] = j.panel || [];
-    import(file + '?v=667').then(m => {if (!m[fn]) throw 0; panel = m[fn](opts);}).catch(() => {hud = placeholderPanel(j, lv, opts);});
+    import(file + '?v=668').then(m => {if (!m[fn]) throw 0; panel = m[fn](opts);}).catch(() => {hud = placeholderPanel(j, lv, opts);});
   }
   // 占位操作面板（外包面板没到之前）：屏幕下方半透明，最多挂 3 单，数字键 1~3「做好递出」（做一杯要 2 秒），等太久客人走掉
   function placeholderPanel(j, lv, o) {
@@ -266,24 +266,24 @@ export async function makeJobs(ctx) {
   const api = ctx.work = {jobs, go, cur: () => cur ? cur.j.id : null, state: () => JSON.parse(JSON.stringify(S)), JOBS, B, say, panelMode,   // say(岗位, 字段)：jobs.json 里随机一条（B 模式用）
     setStation(id, pos) {const j = byId(id); if (!j || !pos) return false; S.pos = S.pos || {}; S.pos[id] = {x: pos.x, z: pos.z, y: pos.y, yaw: pos.yaw || 0}; save(); placeMark(j); emit('work'); return true;},
     resetStation(id) {if (S.pos) delete S.pos[id]; save(); const j = byId(id); if (j) placeMark(j);}};
-  import('./chatter.js?v=667').then(m => m.makeChatter(ctx)).catch(e => console.error('路人闲聊', e));   // 玩法设计 12-04：街上路人头顶偶尔冒一句（chatter.json）
-  import('./jobs_b.js?v=667').then(m => m.makeJobsB(ctx)).catch(e => console.error('打工 B 模式', e));   // 服务员、送快递（在场景里玩）
-  import('./play.js?v=667').then(m => m.makePlay(ctx)).catch(e => console.error('去玩', e));   // 玩法设计 12-04：「去玩」清单，一键传送到能玩的点
-  import('./grocery.js?v=667').then(m => m.makeGrocery(ctx)).catch(e => console.error('八市买菜', e));   // 玩法设计 12-04：八市买菜、菜篮、新鲜度、冰箱
-  import('./wear.js?v=667').then(m => m.makeWear(ctx)).catch(e => console.error('换装', e));   // 玩法设计 12-04：帝景苑衣帽间换装、外观存档
-  import('./myshop3d.js?v=667').then(m => m.makeMyShop3D(ctx)).catch(e => console.error('我的店 3D', e));   // 玩法设计 12-06：盘下的店门口招牌、装修、店员、排队
-  import('./life.js?v=667').then(m => m.makeLife(ctx)).catch(e => console.error('网购、摆家具', e));   // 玩法设计 12-05：ctx.life（lifeui.js 的网购、家居 App）
-  import('./timectl.js?v=667').then(m => m.makeTimeCtl(ctx)).catch(e => console.error('时间调节', e));   // 玩法设计 12-06：手机「时间」：跳到某个时刻、时间流速
-  import('./showtime.js?v=667').then(m => m.makeShowTime(ctx)).catch(e => console.error('夜空表演排期', e));   // 玩法设计 12-05：烟花、无人机秀排期，昼夜跟时钟
-  import('./myboat.js?v=667').then(m => m.makeMyBoat(ctx)).catch(e => console.error('租船买船', e));   // 玩法设计 12-06：租船、买船、自己开
-  import('./seafun.js?v=667').then(m => m.makeSeaFun(ctx)).catch(e => console.error('海上体验', e));   // 玩法设计 12-05：游艇、海上摩托、帆船、夜游小艇
-  import('./fishing.js?v=667').then(m => m.makeFishing(ctx)).catch(e => console.error('海边钓鱼', e));   // 任务书 40 · P1：鹭江道轮渡码头、演武大桥观景台、海上世界码头三处钓鱼点
-  import('./pet.js?v=667').then(m => m.makePet(ctx)).catch(e => console.error('养猫', e));   // 玩法设计 12-05：鼓浪屿橘猫小橘，喂熟领养回帝景苑
-  import('./mycar.js?v=667').then(m => m.makeMyCar(ctx)).catch(e => console.error('改车', e));   // 玩法设计 12-05：网购改装件、车库里装上 / 卸下
-  import('./flight.js?v=667').then(m => m.makeFlight(ctx)).catch(e => console.error('坐飞机', e));   // 玩法设计 12-05：高崎机场观光航班
-  import('./ferris_ride.js?v=667').then(m => m.makeFerrisRide(ctx)).catch(e => console.error('坐摩天轮', e));   // 玩法设计 12-05：海上世界摩天轮买票、上舱、转一圈
-  import('./sports.js?v=667').then(m => m.makeSports(ctx)).catch(e => console.error('体育运动', e));   // 玩法设计 12-04：跑圈计时、点球大战（上弦场）
-  import('./jobs_tour.js?v=667').then(m => m.makeTour(ctx)).catch(e => console.error('打工 · 鼓浪屿导游', e));   // 第二批：鼓浪屿导游（B 模式）   // 服务员、送快递（在场景里玩）
+  import('./chatter.js?v=668').then(m => m.makeChatter(ctx)).catch(e => console.error('路人闲聊', e));   // 玩法设计 12-04：街上路人头顶偶尔冒一句（chatter.json）
+  import('./jobs_b.js?v=668').then(m => m.makeJobsB(ctx)).catch(e => console.error('打工 B 模式', e));   // 服务员、送快递（在场景里玩）
+  import('./play.js?v=668').then(m => m.makePlay(ctx)).catch(e => console.error('去玩', e));   // 玩法设计 12-04：「去玩」清单，一键传送到能玩的点
+  import('./grocery.js?v=668').then(m => m.makeGrocery(ctx)).catch(e => console.error('八市买菜', e));   // 玩法设计 12-04：八市买菜、菜篮、新鲜度、冰箱
+  import('./wear.js?v=668').then(m => m.makeWear(ctx)).catch(e => console.error('换装', e));   // 玩法设计 12-04：帝景苑衣帽间换装、外观存档
+  import('./myshop3d.js?v=668').then(m => m.makeMyShop3D(ctx)).catch(e => console.error('我的店 3D', e));   // 玩法设计 12-06：盘下的店门口招牌、装修、店员、排队
+  import('./life.js?v=668').then(m => m.makeLife(ctx)).catch(e => console.error('网购、摆家具', e));   // 玩法设计 12-05：ctx.life（lifeui.js 的网购、家居 App）
+  import('./timectl.js?v=668').then(m => m.makeTimeCtl(ctx)).catch(e => console.error('时间调节', e));   // 玩法设计 12-06：手机「时间」：跳到某个时刻、时间流速
+  import('./showtime.js?v=668').then(m => m.makeShowTime(ctx)).catch(e => console.error('夜空表演排期', e));   // 玩法设计 12-05：烟花、无人机秀排期，昼夜跟时钟
+  import('./myboat.js?v=668').then(m => m.makeMyBoat(ctx)).catch(e => console.error('租船买船', e));   // 玩法设计 12-06：租船、买船、自己开
+  import('./seafun.js?v=668').then(m => m.makeSeaFun(ctx)).catch(e => console.error('海上体验', e));   // 玩法设计 12-05：游艇、海上摩托、帆船、夜游小艇
+  import('./fishing.js?v=668').then(m => m.makeFishing(ctx)).catch(e => console.error('海边钓鱼', e));   // 任务书 40 · P1：鹭江道轮渡码头、演武大桥观景台、海上世界码头三处钓鱼点
+  import('./pet.js?v=668').then(m => m.makePet(ctx)).catch(e => console.error('养猫', e));   // 玩法设计 12-05：鼓浪屿橘猫小橘，喂熟领养回帝景苑
+  import('./mycar.js?v=668').then(m => m.makeMyCar(ctx)).catch(e => console.error('改车', e));   // 玩法设计 12-05：网购改装件、车库里装上 / 卸下
+  import('./flight.js?v=668').then(m => m.makeFlight(ctx)).catch(e => console.error('坐飞机', e));   // 玩法设计 12-05：高崎机场观光航班
+  import('./ferris_ride.js?v=668').then(m => m.makeFerrisRide(ctx)).catch(e => console.error('坐摩天轮', e));   // 玩法设计 12-05：海上世界摩天轮买票、上舱、转一圈
+  import('./sports.js?v=668').then(m => m.makeSports(ctx)).catch(e => console.error('体育运动', e));   // 玩法设计 12-04：跑圈计时、点球大战（上弦场）
+  import('./jobs_tour.js?v=668').then(m => m.makeTour(ctx)).catch(e => console.error('打工 · 鼓浪屿导游', e));   // 第二批：鼓浪屿导游（B 模式）   // 服务员、送快递（在场景里玩）
   console.log('打工：' + JOBS.map(j => txt(j, 'shop') + txt(j, 'title')).join('、'));
   emit('work');
   return api;
