@@ -7,7 +7,7 @@
 //   xmUI.workHud({job, rows:[[名, 值], …], left}) → {set({rows, left}), close()}   右侧 HUD 列顶上的小记分牌
 //   xmUI.workResult({job, base, per:{n, amt, unit}, tips, bonus, total, stars, line, lvUp:{lv, rank}, onClose})   下班结算
 // 图：横幅 assets/ui/job/job_<id>.webp，老板头像 assets/ui/npc/job_<id>.webp（tools/v2/ui_art_export.py 导出），没有就用色块占位。
-import {JOB_ART, NPC_ART} from './ui_art.js?v=664';
+import {JOB_ART, NPC_ART} from './ui_art.js?v=665';
 const xmUI = window.xmUI = window.xmUI || {};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const C = () => window.__v2 && window.__v2.ctx;
@@ -25,9 +25,12 @@ const LOOK = {
   tour: {c1: '#9fd3f5', c2: '#2f7ab8', ic: '🚩', img: 'ui/spot/bgl.jpg', how: '在三丘田码头接团，举着小旗带游客按路线走，到讲解点按 F 讲解；走太快会有人跟丢，路上游客提问按 1~3 回答，答对有小费。'},
 };
 const look = id => LOOK[id] || {c1: '#ffc27a', c2: '#e8612d', ic: '💼', how: ''};
+// 总策划 12-07：岗位小图标换成生图（外包任务书 41 第 6 节），没有对应图的用通用公文包
+const JOB_IC = {milktea: 'work_milktea', waiter: 'work_waiter', courier: 'work_courier', cook: 'work_noodle', stall: 'work_skewer', tour: 'work_guide'};
+const jic = id => `<img class="jic" src="../assets/ui/work/${JOB_IC[id] || 'work_other'}.webp" alt="">`;
 const jobOf = j => typeof j === 'string' ? (jobsAll().find(o => o.id === j) || {id: j}) : (j || {});
 function jobsAll() {const W = C() && C().work; try {return W && W.jobs ? W.jobs() || [] : [];} catch (e) {console.error('打工 jobs()', e); return [];}}
-const banner = (o, cls = '') => {const L = look(o.id); return `<div class="xwb ${cls}" style="--c1:${L.c1};--c2:${L.c2}"><span class="ph">${L.ic}</span>${L.img && !JOB_ART.has('job_' + o.id) ? `<img src="../assets/${L.img}" alt="" onerror="this.remove()">` : ''}${JOB_ART.has('job_' + o.id) ? `<img src="../assets/ui/job/job_${o.id}.webp" alt="" onerror="this.remove()">` : ''}`;};
+const banner = (o, cls = '') => {const L = look(o.id); return `<div class="xwb ${cls}" style="--c1:${L.c1};--c2:${L.c2}"><span class="ph">${jic(o.id)}</span>${L.img && !JOB_ART.has('job_' + o.id) ? `<img src="../assets/${L.img}" alt="" onerror="this.remove()">` : ''}${JOB_ART.has('job_' + o.id) ? `<img src="../assets/ui/job/job_${o.id}.webp" alt="" onerror="this.remove()">` : ''}`;};
 const bossAv = (o, cls = '') => {const L = look(o.id), k = 'job_' + o.id; return `<span class="xwav ${cls}" style="--c:${L.c2}">${NPC_ART.has(k) ? `<img src="../assets/ui/npc/${k}.webp" alt="">` : `<b>${esc(((o.boss && o.boss.n) || o.shop || '老板').slice(0, 1))}</b>`}</span>`;};
 const hoursTxt = h => h && h.length === 2 ? `${hhmm(h[0])}–${hhmm(h[1])}` : '全天';
 const payTxt = p => p ? [p.base ? `底薪 ¥${p.base}` : '', p.per ? `每${p.unit || '单'} ¥${p.per}` : '', '小费'].filter(Boolean).join(' + ') : '';
@@ -86,7 +89,7 @@ let inEl = null;
 xmUI.workIn = function ({job, line} = {}) {
   const o = jobOf(job), L = look(o.id);
   if (!inEl) {inEl = document.createElement('div'); inEl.id = 'xwin'; document.body.appendChild(inEl);}
-  const show = () => {inEl.innerHTML = `<div class="k">打卡上班</div>${bossAv(o, 'big')}<div class="tx"><small>${esc((o.boss && o.boss.n) || o.shop || '')}</small><p>${esc(line || '来啦！今天也拜托了。')}</p></div><div class="sub" style="--c:${L.c2}">${L.ic} ${esc(o.title || '')} · ${esc(o.shop || '')}</div>`; inEl.classList.add('on');};
+  const show = () => {inEl.innerHTML = `<div class="k">打卡上班</div>${bossAv(o, 'big')}<div class="tx"><small>${esc((o.boss && o.boss.n) || o.shop || '')}</small><p>${esc(line || '来啦！今天也拜托了。')}</p></div><div class="sub" style="--c:${L.c2}">${jic(o.id)} ${esc(o.title || '')} · ${esc(o.shop || '')}</div>`; inEl.classList.add('on');};
   const hide = () => inEl.classList.remove('on');
   if (xmUI.popup) xmUI.popup({el: inEl, show, hide, ms: 3200, key: 'workIn', pass: true}); else {show(); setTimeout(hide, 3200);}
 };
@@ -97,7 +100,7 @@ xmUI.workHud = function ({job, rows = [], left} = {}) {
   const o = jobOf(job), L = look(o.id);
   if (hud) hud.close();
   const el = document.createElement('div'); el.id = 'xwhud'; el.className = 'panel';
-  el.innerHTML = `<div class="hd" style="--c:${L.c2}"><span>${L.ic}</span><b>${esc(o.title || '上班中')}</b><em class="lt"></em></div><div class="rs"></div>`;
+  el.innerHTML = `<div class="hd" style="--c:${L.c2}"><span>${jic(o.id)}</span><b>${esc(o.title || '上班中')}</b><em class="lt"></em></div><div class="rs"></div>`;
   const col = document.getElementById('hudR'); if (col) col.insertBefore(el, col.firstChild); else document.body.appendChild(el);
   document.body.classList.add('xwork');
   const api = {

@@ -1138,6 +1138,7 @@ body.xphoto #hudR,body.xphoto #toast,body.xphoto .xfloat{visibility:hidden!impor
 .xwj.cur{border-color:var(--ui-mint);box-shadow:0 3px 0 var(--ui-mint-d),0 0 0 4px var(--ui-gr-bg)}
 .xwb{position:relative;height:118px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(circle at 78% 24%,rgba(255,255,255,.4) 0 16%,transparent 17%),linear-gradient(140deg,var(--c1),var(--c2))}
 .xwb.big{height:140px}.xwb .ph{font-size:46px;filter:drop-shadow(0 3px 0 rgba(0,0,0,.15))}
+.jic{display:inline-block;width:1.3em;height:1.3em;vertical-align:middle;object-fit:contain}   /* 总策划 12-07：打工岗位生图小图标，跟着所在位置的字号缩放 */
 .xwb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .xwj.shut .xwb{filter:saturate(.45) brightness(.92)}
 .xwb .tg{position:absolute;right:10px;top:9px;z-index:1;font-style:normal;font-size:11.5px;font-weight:900;padding:3px 10px;border-radius:999px;color:#fff;background:rgba(20,30,50,.5)}

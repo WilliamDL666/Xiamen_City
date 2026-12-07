@@ -34,6 +34,10 @@ export function makePlay(ctx) {
   const jobState = id => () => {const W = ctx.work, o = W && W.jobs && W.jobs().find(j => j.id === id); if (!o) return {open: false, txt: '还没开张'}; return o.open ? {open: true, txt: `营业中 · ${hm(o.hours[0])}–${hm(o.hours[1])}`} : {open: false, txt: `${hm(o.hours[0])} 开门`, wake: o.hours[0]};};
   const jobSpot = id => () => {const W = ctx.work, j = W && W.JOBS && W.JOBS.find(q => q.id === id); if (!j) return null; const s = (ctx.spots || []).find(q => q.name === j.shop + ' · ' + j.title); if (!s) return null;
     const at = (W.state().pos || {})[id] || j.st0; return {x: s.x, z: s.z, y: at && at.y != null ? at.y : undefined, yaw: s.yaw};};
+  // 总策划 12-07：去玩菜单图标换成生图（外包任务书 41 第 1 节），三个钓鱼点共用一张；没图的照旧显示表情
+  const PLAY_ART = new Set(['cruise', 'ferry', 'cable', 'cat_find', 'cat', 'sea', 'fish', 'flight', 'ferris', 'metro', 'fountain', 'obs', 'drop', 'tea', 'shuffle', 'ktv', 'bobing', 'claw', 'hoop', 'cinema', 'piano', 'run', 'hoop60', 'pk', 'swim', 'dance', 'fireworks', 'drones']);
+  const icHTML = a => {const k = /^fish_/.test(a.id) ? 'fish' : String(a.id).replace(/^show_/, ''); if (PLAY_ART.has(k)) return `<img src="../assets/ui/play/play_${k}.webp" alt="">`; const w = WORK_ART[String(a.id).replace(/^job_/, '')]; return w ? `<img src="../assets/ui/work/${w}.webp" alt="">` : a.ic;};
+  const WORK_ART = {milktea: 'work_milktea', cook: 'work_noodle', waiter: 'work_waiter', courier: 'work_courier', tour: 'work_guide', stall: 'work_skewer'};   // 打工入口用岗位图标
   const ACTS = [
     // 出游
     // 坐邮轮：站到值机柜台前、往旁边让开 1.6 米（柜台正前面排着队）
@@ -192,7 +196,7 @@ export function makePlay(ctx) {
   const st = document.createElement('style'); st.textContent = `#xplay{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:45;width:min(560px,94vw);max-height:86vh;display:none;flex-direction:column;border-radius:18px;background:rgba(255,250,240,.97);font:14px "Microsoft YaHei",sans-serif;color:#3a2a20;box-shadow:0 12px 36px rgba(0,0,0,.3);overflow:hidden}
 #xplay h3{margin:14px 16px 6px;font-size:18px}#xplay .list,.xplay-ph{overflow:auto;padding:0 12px 12px}#xplay .list{flex:1}
 .xpl-sec{margin:12px 4px 6px;font-weight:800;color:#c8553d}.xpl-it{display:flex;align-items:center;gap:10px;padding:10px 12px;margin-bottom:8px;border-radius:14px;background:#fff;box-shadow:0 2px 6px rgba(120,80,40,.08)}
-.xpl-it .ic{font-size:26px;width:34px;text-align:center}.xpl-it .tx{flex:1;min-width:0}.xpl-it b{font-size:15px}.xpl-it small{display:block;color:#8a7a6a;font-size:12px;line-height:1.5}
+.xpl-it .ic{font-size:26px;width:44px;flex:none;text-align:center}.xpl-it .ic img{display:block;width:44px;height:44px;object-fit:contain;filter:drop-shadow(0 2px 2px rgba(80,50,20,.18))}.xpl-it .tx{flex:1;min-width:0}.xpl-it b{font-size:15px}.xpl-it small{display:block;color:#8a7a6a;font-size:12px;line-height:1.5}
 .xpl-it em{font-style:normal;font-size:12px;padding:1px 8px;border-radius:9px;background:#e4f5ea;color:#2f7a55;margin-left:6px}.xpl-it em.off{background:#f6e7dc;color:#b0592e}
 .xpl-it button{border:0;border-radius:12px;padding:8px 12px;font:inherit;font-weight:700;cursor:pointer;background:#e8612d;color:#fff;white-space:nowrap}
 #xplay .ft{display:flex;justify-content:flex-end;padding:10px 12px;border-top:1px solid #eadfcc}#xplay .ft button{border:0;border-radius:12px;padding:8px 16px;font:inherit;font-weight:700;cursor:pointer;background:#f1e6d2;color:#6a4a2a}
@@ -212,7 +216,7 @@ export function makePlay(ctx) {
     if (deckOnly) return deckHTML();
     let h = onShip() ? deckHTML() : '', cat = '';
     for (const a of ACTS) {if (a.hide && a.hide()) continue; if (a.cat !== cat) {cat = a.cat; h += `<div class="xpl-sec">${cat}</div>`;}
-      const s = stateOf(a); h += `<div class="xpl-it"><span class="ic">${a.ic}</span><div class="tx"><b>${val(a.n)}</b><em class="${s.open ? '' : 'off'}">${s.txt || (s.open ? '能玩' : '')}</em><small>${val(a.d)}</small><small>📍 ${val(a.where)}</small></div><button data-play-go="${a.id}">带我去</button></div>`;}
+      const s = stateOf(a); h += `<div class="xpl-it"><span class="ic">${icHTML(a)}</span><div class="tx"><b>${val(a.n)}</b><em class="${s.open ? '' : 'off'}">${s.txt || (s.open ? '能玩' : '')}</em><small>${val(a.d)}</small><small>📍 ${val(a.where)}</small></div><button data-play-go="${a.id}">带我去</button></div>`;}
     return h;
   }
   function draw() {panel.innerHTML = `<h3>${deckOnly ? (liftOnly ? '↕️ 邮轮电梯 · 选择楼层' : '🛳️ 甲板与船内导览 · 点一项直接过去') : '🎡 去玩 · 点「带我去」直接到能玩的地方'}</h3><div class="list">${listHTML()}</div><div class="ft"><button data-play-x="1">关上（Y / Esc）</button></div>`;}

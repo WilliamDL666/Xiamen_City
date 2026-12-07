@@ -18,6 +18,9 @@ export function makeMyBoat(ctx) {
     night: {n: '夜游小艇', ic: '🚤', rent: 40, price: 9800, vmax: 12, acc: 3, turn: .6, len: 12},
     sail: {n: '帆船', ic: '⛵', rent: 30, price: 6800, vmax: 9, acc: 1.4, turn: .55, len: 6},
     jet: {n: '海上摩托', ic: '🏍️', rent: 20, price: 3600, vmax: 22, acc: 7, turn: 1.1, len: 3.2}};
+  // 总策划 12-07：船的小图标（外包任务书 41 第 5 节）；顶上速度条是纯文字，那里照旧用表情
+  const BIMG = {yacht: 'boat_yacht', night: 'boat_speed', sail: 'boat_sail', jet: 'boat_jetski'};
+  const bic = k => `<img src="../assets/ui/boat/${BIMG[k]}.webp" alt="" style="width:1.6em;height:1.6em;vertical-align:middle;object-fit:contain">`;
   const ORDER = ['yacht', 'night', 'sail', 'jet'];
   const LS = 'xm.myboat', S = (() => {try {return Object.assign({owned: {}}, JSON.parse(localStorage.getItem(LS)) || {});} catch (e) {return {owned: {}};}})();
   const save = () => {try {localStorage.setItem(LS, JSON.stringify(S));} catch (e) {}};
@@ -31,7 +34,7 @@ export function makeMyBoat(ctx) {
   let menuOn = false, sel = null;
   function draw() {
     menu.innerHTML = '<b>⚓ 租船 · 买船</b><br>' + ORDER.map((k, i) => {const b = BOATS[k], on = sel === k;
-      return `<span style="${on ? 'color:#e8612d;font-weight:700' : ''}"><kbd>${i + 1}</kbd> ${b.ic} ${b.n} · ${S.owned[k] ? '已经是你的' : `租 ¥${b.rent}/小时 · 买 ¥${b.price}`}</span>`;}).join('<br>')
+      return `<span style="${on ? 'color:#e8612d;font-weight:700' : ''}"><kbd>${i + 1}</kbd> ${bic(k)} ${b.n} · ${S.owned[k] ? '已经是你的' : `租 ¥${b.rent}/小时 · 买 ¥${b.price}`}</span>`;}).join('<br>')
       + (sel ? `<br><b>${BOATS[sel].n}：</b>${S.owned[sel] ? '<kbd>F</kbd> 开走' : `<kbd>R</kbd> 租（先付 ¥${BOATS[sel].rent}，开满一个钟头再续）　<kbd>B</kbd> 买下 ¥${BOATS[sel].price}`}` : '<br><small>数字键选船</small>')
       + '<br><small>开船：W/S 油门 · A/D 转向 · 鼠标看 · V 船里船外 · 滚轮远近 · 靠码头按 F 下船 · Esc 关</small>';}
   function open() {sel = null; draw(); menu.style.display = 'block'; menuOn = true; if (window.xmUI && xmUI.hold) xmUI.hold('boat');}
@@ -155,7 +158,7 @@ export function makeMyBoat(ctx) {
     const h0 = CM.html, c0 = CM.click;
     CM.html = id => h0(id) + (() => {const own = ORDER.filter(k => S.owned[k]);
       return `<div style="display:flex;align-items:flex-end;justify-content:space-between;margin:16px 2px 8px"><div><div class="tip">停在海上世界游艇码头</div><div style="font-size:17px;font-weight:900">⚓ 船</div></div><span class="tip">${own.length} 条</span></div>`
-        + (own.length ? `<div class="grid">${own.map(k => `<div class="cv"><div class="nm">${BOATS[k].ic} ${BOATS[k].n}</div><div class="sb">最快 ${Math.round(BOATS[k].vmax * 3.6)} km/h</div><div class="ft"><button class="b" data-cm="boatgo:${k}">去码头取船</button></div></div>`).join('')}</div>`
+        + (own.length ? `<div class="grid">${own.map(k => `<div class="cv"><div class="nm">${bic(k)} ${BOATS[k].n}</div><div class="sb">最快 ${Math.round(BOATS[k].vmax * 3.6)} km/h</div><div class="ft"><button class="b" data-cm="boatgo:${k}">去码头取船</button></div></div>`).join('')}</div>`
           : '<div class="tip">还没有船 · 海上世界游艇码头栈桥口按 F，再按 5 租船 / 买船</div>');})();
     CM.click = async (act, id) => {if (/^boatgo:/.test(act)) {const A = MA(), P = ctx.__P; if (ctx.garage) ctx.garage.toggle(false); if (A && P) {if (ctx.getMode && ctx.getMode() !== 'walk' && window.__v2) window.__v2.setMode('walk'); P.x = A.pier.x; P.z = A.pier.z; P.y = A.pier.y; P.yaw = A.pier.yaw;} return '到码头了：按 F → 5 → 选船 → F 开走';} return c0(act, id);};})();
   return ctx.myboat = {open, busy: () => !!R, state: () => ({owned: {...S.owned}, driving: R && R.kind, rent: R && R.rent}), dbg: () => R};   // dbg：测试时挪船用

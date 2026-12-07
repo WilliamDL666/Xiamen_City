@@ -78,7 +78,7 @@ export function makeResBld(ctx, {STY, ground, skip}) {
     for (const k of ['O', 'G', 'L']) out[k] = parts[k].length ? mergeGeometries(parts[k]) : null;
     return out;
   };
-  const load = n => GL.loadAsync(`../assets/bld/${n}.glb?v=664`).then(g => g.scene);
+  const load = n => GL.loadAsync(`../assets/bld/${n}.glb?v=665`).then(g => g.scene);
   (async () => {
     await Promise.all(V.map(async v => {
       const [hi, lo, lo2] = await Promise.all([load(v), load(v + '_lo'), load(v + '_lo2')]);

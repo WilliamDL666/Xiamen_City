@@ -6,10 +6,10 @@
 //   · 设置 App（ctx.phonePages.settings）：声音、无限体力、无限金钱、昼夜
 //   · 右侧追踪卡的「下一步」（xmUI.questNext）和折叠
 // 样式在 ui.css「手机」一节。
-import {NPC_ART, PHONE_ART, JOB_ART} from './ui_art.js?v=664';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
-import {workHTML, workClick, workReset} from './workui.js?v=664';   // 打工 App、上班提示、记分牌、下班结算（xmUI.workIn / workHud / workResult）
-import {sportsHTML, sportsClick, sportsReset} from './sportsui.js?v=664';
-import {LIFE_PAGES, lifeClick, lifeReset} from './lifeui.js?v=664';   // 第三期：网购、家居（摆放模式）、我的店（xmUI.placeMode），规则接 ctx.life   // 运动：计时牌、点球、投篮、节奏条、成绩弹窗（xmUI.sport*），手机「运动」App
+import {NPC_ART, PHONE_ART, JOB_ART} from './ui_art.js?v=665';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
+import {workHTML, workClick, workReset} from './workui.js?v=665';   // 打工 App、上班提示、记分牌、下班结算（xmUI.workIn / workHud / workResult）
+import {sportsHTML, sportsClick, sportsReset} from './sportsui.js?v=665';
+import {LIFE_PAGES, lifeClick, lifeReset} from './lifeui.js?v=665';   // 第三期：网购、家居（摆放模式）、我的店（xmUI.placeMode），规则接 ctx.life   // 运动：计时牌、点球、投篮、节奏条、成绩弹窗（xmUI.sport*），手机「运动」App
 const xmUI = window.xmUI = window.xmUI || {};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const IC = n => /^[a-z0-9_]+$/i.test(n) ? `<img src="../assets/ui/icons/${n}.png" alt="">` : `<span class="xp-em">${n}</span>`;   // 外包任务书 2：图标名是英文就用 png，传 emoji 就直接显示
@@ -127,9 +127,11 @@ ${o.done ? `<div class="xq-btn"><span class="xq-paid">✓ 奖励已到账 +¥${o
 }
 
 // ================= 新主屏 =================
-const APPS = [['job', 'car', '接单'], ['work', JOB_ART.has('app_job') ? 'work' : '💼', '打工'], ['sport', '🏃', '运动'], ['play', '🎡', '去玩'], ['clock', '🕐', '时间'], ['task', 'task', '任务'], ['wallet', 'wallet', '钱包'], ['map', 'map', '地图'],
+// 总策划 12-07：成就分类徽章（外包任务书 41 第 4 节），每类成就标题前一枚
+const ACHV_BADGE = {'生活': 'life', '娱乐': 'fun', '交通': 'traffic', '出游': 'trip', '逛': 'shop', '美食': 'food', '收集': 'collect', '接单': 'order'};
+const APPS = [['job', 'car', '接单'], ['work', 'app_job', '打工'], ['sport', 'app_sport', '运动'], ['play', 'app_play', '去玩'], ['clock', 'app_clock', '时间'], ['task', 'task', '任务'], ['wallet', 'wallet', '钱包'], ['map', 'map', '地图'],
   ['stamp', 'stamp', '印章'], ['food', 'food', '美食'], ['bag', 'bag', '背包'], ['garage', 'garage', '车库'],
-  ['metro', 'metro', '地铁'], ['xp:guide', 'compass', '导览'], ['homes', 'home', '房产'], ['eshop', 'app_shop', '网购'], ['decor', 'app_home', '家居'], ['biz', 'app_biz', '我的店'], ['photos', '📷', '相册'], ['achv', '🏅', '成就'], ['settings', 'gear', '设置']];   // 「说明」挪进设置页底部；「相册」是外包任务书 2 加的；「成就」是外包任务书 5 加的
+  ['metro', 'metro', '地铁'], ['xp:guide', 'compass', '导览'], ['homes', 'home', '房产'], ['eshop', 'app_shop', '网购'], ['decor', 'app_home', '家居'], ['biz', 'app_biz', '我的店'], ['photos', 'app_photos', '相册'], ['achv', 'app_achv', '成就'], ['settings', 'gear', '设置']];   // 「说明」挪进设置页底部；「相册」是外包任务书 2 加的；「成就」是外包任务书 5 加的
 function homeHTML() {
   const c = C(), m = clock(), d = Math.floor(m / 1440) + 1, A = itemsAll(), t = A && A.tracked, W = c && c.wallet, G = c && c.game;
   const tod = document.documentElement.dataset.tod || 'day', w = {day: '☀️ 晴', dusk: '🌇 傍晚', night: '🌙 夜'}[tod] || '☀️ 晴';
@@ -220,17 +222,17 @@ function photosHTML() {
 }
 
 // ================= 成就 App（外包任务书 5）：数据在 achv.js（ctx.achv），按分类分组，隐藏成就解锁前只显示「？？？」 =================
-const ACHV_CATS = ['美食', '逛', '接单', '交通', '生活', '娱乐', '收集'];   // 和 achv.js 的分类顺序一致
+const ACHV_CATS = ['美食', '逛', '接单', '交通', '出游', '生活', '娱乐', '收集'];   // 和 achv.js 的分类顺序一致
 function achvHTML() {
   const c = C(), A = c && c.achv;
   if (!A) return '<div class="card tip">成就系统还没准备好</div>';
   const L = A.list(), st = A.stats();
-  let h = `<div class="xa-hd"><span class="xa-medal">🏅</span><div class="xa-hb"><b>已解锁 ${st.done} / ${st.total}</b><small>逛吃逛吃，把厦门收进成就里</small></div><i class="xa-pct">${st.pct}<em>%</em></i></div>
+  let h = `<div class="xa-hd"><span class="xa-medal"><img src="../assets/ui/icons/app_achv.png" alt="" style="width:100%;height:100%;object-fit:contain"></span><div class="xa-hb"><b>已解锁 ${st.done} / ${st.total}</b><small>逛吃逛吃，把厦门收进成就里</small></div><i class="xa-pct">${st.pct}<em>%</em></i></div>
 <div class="xa-bar"><i style="width:${st.pct}%"></i></div>`;
   for (const cat of ACHV_CATS) {
     const arr = L.filter(a => a.cat === cat); if (!arr.length) continue;
     const dn = arr.filter(a => a.done).length;
-    h += `<div class="xa-cat"><b>${cat}</b><span>${dn} / ${arr.length}</span></div>`;
+    h += `<div class="xa-cat">${ACHV_BADGE[cat] ? `<img src="../assets/ui/achv/achv_${ACHV_BADGE[cat]}.webp" alt="" style="width:26px;height:26px;vertical-align:-7px;margin-right:6px">` : ''}<b>${cat}</b><span>${dn} / ${arr.length}</span></div>`;
     for (const a of arr) {
       const hl = a.hid && !a.done, pct = Math.round(a.c / a.goal * 100);
       h += `<div class="xa${a.done ? ' ok' : ''}${hl ? ' hid' : ''}">

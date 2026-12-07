@@ -31,7 +31,8 @@ export async function makeFishing(ctx) {
     { id: 'zhendiao', n: '真鲷', rar: 2, hp: 1.9, sz: [28, 60], price: 120, spots: ['seaworld'], hours: [[300, 540]] },
     { id: 'jingu', n: '金鼓鱼', rar: 2, hp: 1.6, sz: [16, 30], price: 96, spots: ['lujiang'], hours: [] },
   ];
-  const TRASH = [{ n: '一只拖鞋', price: 1 }, { n: '一个塑料瓶', price: 1 }, { n: '一团海草', price: 1 }, { n: '一个旧鱼钩', price: 2 }];
+  const TRASH = [{ n: '一只拖鞋', price: 1, img: 'trash_slipper' }, { n: '一个塑料瓶', price: 1, img: 'trash_bottle' }, { n: '一团海草', price: 1, img: 'trash_seaweed' }, { n: '一个旧鱼钩', price: 2, img: 'trash_hook' }];
+  const PIC = k => `../assets/ui/fish/${k}.webp`;   // 总策划 12-07：鱼和垃圾的图鉴插画（外包任务书 41 第 3 节）
 
   // ===== 三个钓点（坐标来自游戏里的 spot / 码头数据，往海一侧偏 2.5 米）=====
   // 坐标 2026-12-06 按总策划验收意见改：每个钓点离其他「按 F」交互点 25 米以上（原来鹭江道钓点在轮渡码头栈桥里，和「按 F 买船票」抢键）
@@ -118,7 +119,9 @@ export async function makeFishing(ctx) {
 #xfsh .rs button{border:0;border-radius:12px;padding:10px 16px;margin:0 6px;font:inherit;font-weight:800;cursor:pointer;background:#e8612d;color:#fff}
 #xfsh .rs button.g{background:#efe0c4;color:#7a5a34}
 #xfsh .dex{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:auto;width:min(520px,92vw);max-height:80vh;overflow:auto;padding:16px 18px;border-radius:18px;background:rgba(255,251,242,.98);color:#3a2a20;box-shadow:0 18px 50px rgba(0,0,0,.4);display:none}
-#xfsh .dex h3{margin:0 0 10px;font-size:18px}#xfsh .dex .it{display:flex;justify-content:space-between;padding:6px 8px;border-bottom:1px dashed rgba(120,90,60,.25);font-size:13px}
+#xfsh .dex h3{margin:0 0 10px;font-size:18px}#xfsh .dex .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}#xfsh .dex .it{padding:6px 8px 8px;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1.5px #f3dfc2;font-size:13px;text-align:center}
+#xfsh .dex .it img{display:block;width:100%;aspect-ratio:2/1;object-fit:contain}#xfsh .dex .it.off img{filter:brightness(0);opacity:.18}#xfsh .dex .it small{display:block;color:#8a6a50;font-size:11.5px;margin-top:2px}
+#xfsh .rs .pic{display:block;width:78%;aspect-ratio:2/1;object-fit:contain;margin:-6px auto 4px;filter:drop-shadow(0 4px 6px rgba(80,50,20,.2))}
 #xfsh .dex .it.off{color:#b9aea0}#xfsh .dex .it .r{font-size:11px;padding:1px 7px;border-radius:8px;margin-left:6px}
 #xfsh .dex .it .r.r0{background:#e4f5ea;color:#2f7a55}#xfsh .dex .it .r.r1{background:#fff2d6;color:#9a6a10}#xfsh .dex .it .r.r2{background:#ffe0e8;color:#a02a4a}
 #xfsh .dex .ft{margin-top:12px;display:flex;justify-content:space-between;align-items:center;font-size:13px}`;
@@ -286,7 +289,7 @@ export async function makeFishing(ctx) {
       if (R.progress >= 1) {
         const f2 = R.fish || rollFish(R.spot.id), sz = sizeOf(f2);
         R.st = 'result';
-        if (Math.random() < .12 && f2.rar === 0) { const tr = TRASH[Math.floor(Math.random() * TRASH.length)]; R.caught = { trash: true, n: tr.n, price: tr.price }; }
+        if (Math.random() < .12 && f2.rar === 0) { const tr = TRASH[Math.floor(Math.random() * TRASH.length)]; R.caught = { trash: true, n: tr.n, price: tr.price, img: tr.img }; }
         else R.caught = { trash: false, f: f2, n: f2.n, size: sz, price: Math.round(f2.price * (sz / f2.sz[1]) * 10) / 10 + f2.price * .2 };
         showResult();
       }
@@ -320,7 +323,7 @@ export async function makeFishing(ctx) {
       rec.n++; rec.max = Math.max(rec.max, c.size);
       save();
       emit('fish_catch', { id: c.f.id, name: c.f.n, size: c.size, rar: c.f.rar, spot: R.spot && R.spot.id });
-      rsEl.innerHTML = `<b>钓到 ${c.n}！</b><div class="sz">${c.size} 厘米 · ${['普通', '少见', '稀有'][c.f.rar]} · 约值 ¥${Math.round(c.price)}</div>
+      rsEl.innerHTML = `<img class="pic" src="${PIC('fish_' + c.f.id)}" alt=""><b>钓到 ${c.n}！</b><div class="sz">${c.size} 厘米 · ${['普通', '少见', '稀有'][c.f.rar]} · 约值 ¥${Math.round(c.price)}</div>
 <div><button class="sell">卖钱 ¥${Math.round(c.price)}</button><button class="keep g">放生</button></div>`;
       rsEl.querySelector('.sell').onclick = () => {
         try { if (ctx.wallet && ctx.wallet.add) ctx.wallet.add(Math.round(c.price), `卖鱼 · ${c.n}`); else if (ctx.wallet) ctx.wallet.money += Math.round(c.price); } catch (e) {}
@@ -329,7 +332,7 @@ export async function makeFishing(ctx) {
       };
       rsEl.querySelector('.keep').onclick = () => { toast('放生了', c.n + ' 游回去了'); again(); };
     } else {
-      rsEl.innerHTML = `<b>${c.n || '什么也没钓到'}</b><div class="sz">换个时机再来试试</div><div><button class="keep">好的</button></div>`;
+      rsEl.innerHTML = `${c.img ? `<img class="pic" src="${PIC(c.img)}" alt="">` : ''}<b>${c.n || '什么也没钓到'}</b><div class="sz">${c.img ? '钓上来一堆垃圾，顺手带走扔掉' : '换个时机再来试试'}</div><div><button class="keep">好的</button></div>`;
       rsEl.querySelector('.keep').onclick = () => again();
     }
     rsEl.style.display = 'block'; tip(''); btm.style.visibility = 'hidden';   // 总策划 12-07：结果弹窗下面不再压着一块空的深色条
@@ -340,11 +343,11 @@ export async function makeFishing(ctx) {
     const rows = FISH.map(f => {
       const rec = DB.cat[f.id];
       const rar = ['普通', '少见', '稀有'][f.rar];
-      return `<div class="it ${rec ? '' : 'off'}"><span>${rec ? f.n : '？？？'}<span class="r r${f.rar}">${rar}</span></span>
-<span>${rec ? `钓过 ${rec.n} 只 · 最大 ${rec.max} 厘米` : '还没钓到'}</span></div>`;
+      return `<div class="it ${rec ? '' : 'off'}"><img src="${PIC('fish_' + f.id)}" alt=""><div><b>${rec ? f.n : '？？？'}</b><span class="r r${f.rar}">${rar}</span></div>
+<small>${rec ? `钓过 ${rec.n} 只 · 最大 ${rec.max} 厘米` : '还没钓到'}</small></div>`;
     }).join('');
     const got = FISH.filter(f => DB.cat[f.id]).length;
-    dexEl.innerHTML = `<h3>🎣 钓鱼图鉴 ${got}/${FISH.length}</h3>${rows}
+    dexEl.innerHTML = `<h3>🎣 钓鱼图鉴 ${got}/${FISH.length}</h3><div class="grid">${rows}</div>
 <div class="ft"><span>卖鱼累计 ¥${Math.round(DB.money)}</span><span><button class="g" id="xdex-close" style="border:0;border-radius:10px;padding:6px 14px;font:inherit;font-weight:700;cursor:pointer;background:#efe0c4;color:#7a5a34">关闭</button></span></div>`;
     dexEl.style.display = 'block';
     dexEl.querySelector('#xdex-close').onclick = () => { dexEl.style.display = 'none'; };
