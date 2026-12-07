@@ -8,6 +8,6 @@ export async function loadVeh(ctx, id) {
   if (!cache[id]) cache[id] = idx().then(j => {
     const L = j.models || j.items || j; const m = Array.isArray(L) ? L.find(q => q.id === id) : null;
     return ctx.GL.loadAsync(`../assets/tripo/out/${id}.glb?v=${m ? m.v : 1}`);
-  }).then(gl => {gl.scene.traverse(o => {if (o.isMesh) {o.castShadow = true; o.receiveShadow = true; if (o.material) o.material.userData.toy = true;}}); return gl.scene;});
+  }).then(gl => {gl.scene.traverse(o => {if (o.isMesh) {o.castShadow = true; o.receiveShadow = true; if (o.material) {o.material.userData.toy = true; for (const t of [o.material.map, o.material.normalMap]) if (t) t.anisotropy = 8;}}}); return gl.scene;});
   const src = await cache[id]; return src.clone(true);
 }

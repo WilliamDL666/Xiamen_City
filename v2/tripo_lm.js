@@ -21,6 +21,7 @@ export async function makeTripoLm(ctx) {
       m.metalness = Math.min(m.metalness, .05); m.roughness = Math.max(m.roughness, .8);   // 哑光（导入脚本已经改过，这里再兜一道）
       if (!e.toyfy) m.userData.toy = true;                                                   // 照贴图原色，不套 toyfy 的提饱和
       if (e.double) m.side = THREE.DoubleSide;                                                // 12-05：人能走进去的（新邮轮航站楼，里面是 cruise.js 的候船厅）从里面也看得见墙
+      for (const t of [m.map, m.normalMap]) if (t) t.anisotropy = 8;   // 总策划 12-08：斜着看贴图不糊（three 会自动夹到显卡上限）
       if (m.map) {m.emissive = new THREE.Color('#ffffff'); m.emissiveMap = m.map; m.emissiveIntensity = 0; const k = e.glow ?? .25; ctx.onTod.push(t => {m.emissiveIntensity = k * t.night;});}   // 夜里贴图里的窗透一点光（和 xmmarks.js 的 glowNight 一样）
     }
   });
