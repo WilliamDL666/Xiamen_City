@@ -62,7 +62,7 @@ export async function makeTripoLm(ctx) {
       if (!old.length && e.inside !== 'mixc') coll(lod, bb);   // 万象城能走进去：不加包围盒碰撞，外墙由 mixc_in.js 的 blocker 挡
       hi.scene.traverse(o => {if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;});
       list.push({id: it.id, name: e.名称, lod, old});
-      if (e.inside === 'mixc') import('./mixc_in.js?v=668').then(m => {ctx.mixcIn = m.makeMixcIn(ctx, {x: e.x, z: e.z, face: e.face || 0, y: lod.position.y});}).catch(err => console.error('万象城室内', err));   // 12-08 万象城室内（中庭、扶梯、三层、能进的店）
+      if (e.inside === 'mixc') import('./mixc_in.js?v=669').then(m => {ctx.mixcIn = m.makeMixcIn(ctx, {x: e.x, z: e.z, face: e.face || 0, y: lod.position.y});}).catch(err => console.error('万象城室内', err));   // 12-08 万象城室内（中庭、扶梯、三层、能进的店）
       // inside（12-05 新邮轮航站楼）：人走进老航站楼占地（cruise.js 的候船厅）时换回老外壳（玻璃幕墙、吊顶），出来再换成 Tripo 新楼
       if (e.inside === 'cruiseTerm') {let it2 = 0, was = null; (ctx.onFrame = ctx.onFrame || []).push(dt => {it2 -= dt || 0; if (it2 > 0) return; it2 = .3; const CT = ctx.cruiseTerm, c = ctx.camera && ctx.camera.position; if (!CT || !c) return;
         const [s0, t0] = CT.toL(c.x, c.z), r = s0 > CT.s0 && s0 < CT.s1 ? CT.tR(s0) : null, inn = !!r && t0 > r[0] - 2 && t0 < r[1] + 2 && c.y < CT.g + 24;

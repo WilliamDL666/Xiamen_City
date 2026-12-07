@@ -6,10 +6,10 @@
 //   · 设置 App（ctx.phonePages.settings）：声音、无限体力、无限金钱、昼夜
 //   · 右侧追踪卡的「下一步」（xmUI.questNext）和折叠
 // 样式在 ui.css「手机」一节。
-import {NPC_ART, PHONE_ART, JOB_ART} from './ui_art.js?v=668';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
-import {workHTML, workClick, workReset} from './workui.js?v=668';   // 打工 App、上班提示、记分牌、下班结算（xmUI.workIn / workHud / workResult）
-import {sportsHTML, sportsClick, sportsReset} from './sportsui.js?v=668';
-import {LIFE_PAGES, lifeClick, lifeReset} from './lifeui.js?v=668';   // 第三期：网购、家居（摆放模式）、我的店（xmUI.placeMode），规则接 ctx.life   // 运动：计时牌、点球、投篮、节奏条、成绩弹窗（xmUI.sport*），手机「运动」App
+import {NPC_ART, PHONE_ART, JOB_ART} from './ui_art.js?v=669';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
+import {workHTML, workClick, workReset} from './workui.js?v=669';   // 打工 App、上班提示、记分牌、下班结算（xmUI.workIn / workHud / workResult）
+import {sportsHTML, sportsClick, sportsReset} from './sportsui.js?v=669';
+import {LIFE_PAGES, lifeClick, lifeReset} from './lifeui.js?v=669';   // 第三期：网购、家居（摆放模式）、我的店（xmUI.placeMode），规则接 ctx.life   // 运动：计时牌、点球、投篮、节奏条、成绩弹窗（xmUI.sport*），手机「运动」App
 const xmUI = window.xmUI = window.xmUI || {};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const IC = n => /^[a-z0-9_]+$/i.test(n) ? `<img src="../assets/ui/icons/${n}.png" alt="">` : `<span class="xp-em">${n}</span>`;   // 外包任务书 2：图标名是英文就用 png，传 emoji 就直接显示
@@ -78,7 +78,7 @@ function itemsAll() {
     (st.done ? done : side).push(o);
   });
   tl.forEach((t, i) => {
-    const at = q.placeOf ? q.placeOf(t.atn, t.door) : null;
+    const at = c.daily ? c.daily.destination(t) : q.placeOf ? q.placeOf(t.atn, t.door) : null;
     const o = {type: 'daily', key: 'daily:' + i, tab: t.done ? 'done' : 'daily', head: '每日委托', t: t.t, d: t.d || '', c: t.done ? t.n : t.c, n: t.n, r: t.r, at, dist: dist(at), done: t.done, npc: npcOf('daily', t),
       steps: stepsOf(t.k, t.atn, t.done ? t.n : t.c, t.n, t.done, dist(at) != null && dist(at) < 80)};
     (t.done ? done : daily).push(o);
@@ -104,6 +104,8 @@ function taskHTML() {
   if (!tab) tab = trk.startsWith('side') ? 'side' : trk.startsWith('daily') ? 'daily' : 'main';
   const cnt = {main: A.main.filter(o => !o.locked).length, side: A.side.length, daily: A.daily.length, done: A.done.length};
   let h = `<div class="xp-tabs">${TABS.map(([k, n]) => `<button data-xp="tab:${k}" class="${tab === k ? 'on' : ''}">${n}<i>${cnt[k]}</i></button>`).join('')}</div>`;
+  const daily = C() && C().daily;
+  if (daily) {if (tab === 'daily') return h + daily.phoneHTML(); h = daily.summaryHTML() + h;}
   if (tab === 'daily') {   // 每日委托：刷新倒计时（游戏时间；游戏里 1 分钟 = 现实 1 秒）
     const m = clock(), left = 1440 - (((m % 1440) + 1440) % 1440);
     h += `<div class="xp-cd"><span>⏱ 还有 <b>${Math.floor(left / 60)} 小时 ${Math.floor(left % 60)} 分</b>（游戏时间）刷新</span><small>约现实 ${Math.ceil(left / 60)} 分钟 · 每个游戏日 3 条</small></div>`;
@@ -302,6 +304,7 @@ function install() {
     if (k === 'tab') {tab = a; c.phoneUI.render(); ph.querySelector('.bd').scrollTop = 0;}
     else if (k === 'track') {q.setTrack(a); flash(b, '已接取 · 开始追踪'); c.phoneUI.render();}
     else if (k === 'go') {   // 前往：先切到追踪这一条，再传送到目的地大门正前方（借导览的落点规则 ctx.doorFront），收起手机
+      if (a.startsWith('daily:') && c.daily) {c.daily.go(+a.split(':')[1]); return;}
       if (!a.startsWith('main') || !q.nav) q.setTrack(a);
       const A = itemsAll(), o = A && [...A.main, ...A.side, ...A.daily].find(x => x.key === a); if (!o || !o.at) return;
       const f = c.doorFront ? c.doorFront(o.at.x, o.at.z, {R: 60}) : null;

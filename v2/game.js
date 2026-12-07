@@ -1,7 +1,8 @@
 // 游戏系统（照设计稿）：手机（接单 / 钱包 / 打卡 / 美食 / 委托 / 背包 / 地图）、钱包收支、体力、小店、景点印章、每日委托
 // 价格、奖励都是游戏内示意数值，可调
-import {nearDoorOf} from './places.js?v=668';
-import {FOOD_HD, STAMP_ART, SHOP_ART} from './ui_art.js?v=668';   // UI设计 12-03：用户生成的高清美食图、印章图（tools/v2/ui_art_export.py 导出）   // 打卡：站在景点大门口也算到了（G8）
+import {makeDaily} from './daily.js?v=669';
+import {nearDoorOf} from './places.js?v=669';
+import {FOOD_HD, STAMP_ART, SHOP_ART} from './ui_art.js?v=669';   // UI设计 12-03：用户生成的高清美食图、印章图（tools/v2/ui_art_export.py 导出）   // 打卡：站在景点大门口也算到了（G8）
 export function makeGame(ctx, api) {
   const {ground} = ctx;
   const ride = api.ride, guide = api.guide;
@@ -204,81 +205,9 @@ export function makeGame(ctx, api) {
     shopEl.querySelector('.mn').textContent = '¥ ' + money(W.money); save();
   }
 
-  // ---------------- 每日委托：每个游戏日 3 个，完成就发钱 ----------------
+  // ---------------- 每日委托：唯一规则在 daily.js，沿用任务追踪和存档 ----------------
   const ALLF = [...FOOD, ...SNACK];
-  const MALL_DOLLS = ['小白鹭', '鼓浪屿小猫', '沙茶面团子', '小海龟'].map(n => '娃娃·' + n);   // 世茂商场 4 台抓娃娃机的娃娃（mall_more.js）
-  const INDOOR = [
-    // door = 光柱指向哪个地点的大门（places.js）：商场的事去商场正门，观光厅去 A 塔 3号入口
-    {k: 'claw', r: 30, t: '在世茂商场抓到一只娃娃', atn: '世茂海峡大厦', door: '世茂商场'},
-    {k: 'blind', r: 30, t: '在世茂商场拆一个泡泡玛特盲盒', atn: '世茂海峡大厦', door: '世茂商场'},
-    {k: 'skycafe', r: 30, t: '上云上厦门观光厅喝杯咖啡', atn: '世茂海峡大厦', door: '云上厦门观光厅'},
-    {k: 'cruise', r: 40, t: '去东渡邮轮中心登一次船', atn: '东渡邮轮中心'},
-    {k: 'bobing', r: 20, t: '回帝景苑博一次饼', atn: '帝景苑'},
-    // 电竞房：四个电脑游戏任意一个过达标线（中等难度）就算；电脑游戏本身不给钱
-    {k: 'pcscore', r: 30, t: '去帝景苑电竞房，任意一个游戏打出好成绩', atn: '帝景苑', d: '达标线：环岛路狂飙 2000 米 · 鼓浪屿琴键 6000 分 · 沙茶面快送 900 分 · 白鹭飞飞 200 分'}];
-  // 商场店铺委托（S2）：每天必挂一条，从这几家里按日子轮；只认对应店里买 / 吃的 id（mall_more.js S2 那段）
-  const MALLSHOP = [
-    {k: 'm_heytea', r: 20, t: '去世茂商场 1F 喜茶喝一杯', d: '吧台点单，出杯口取茶', ev: 'eat', re: /^heytea_/},
-    {k: 'm_lawson', r: 15, t: '去世茂商场 2F 罗森买个饭团', d: '冷柜里有金枪鱼饭团 ¥8', ev: 'eat', re: /^lawson_onigiri$/},
-    {k: 'm_lwinsea', r: 30, t: '去世茂商场 2F 为系挑一件新衣服', d: '叠衣台挑，试衣间换上', ev: 'buy', re: /^为系·/},
-    {k: 'm_book', r: 20, t: '去世茂商场 1F 两两书吧买一本书', d: '收银台在门边', ev: 'buy', re: /^《/},
-    {k: 'm_popmart', r: 20, t: '去世茂商场 1F 泡泡玛特买个小海鸥周边', d: '收银台在后墙边', ev: 'buy', re: /^泡泡玛特周边·/}].map(o => Object.assign({atn: '世茂海峡大厦', door: '世茂商场'}, o));
-  const PC_GOAL = {racer: 2000, piano: 6000, rider: 900, egret: 200};   // 每个电脑游戏的达标线（实测：赛车满速 90 秒约 4000 米；琴键全打约 1.5 万分；快送一局约 1700 分；白鹭顺利飞完约 350 分）
-  function newTasks() {
-    const d = day(), rnd = (k) => {const x = Math.sin(d * 91.7 + k * 13.3) * 43758.5; return x - Math.floor(x);};
-    const free = ITEMS.filter(o => !S.stamps[o.n]), pool = [];
-    pool.push({k: 'taxi', n: 2 + Math.floor(rnd(1) * 2), r: 50, t: '开网约车载客'});
-    pool.push({k: 'food', n: 2 + Math.floor(rnd(2) * 2), r: 45, t: '骑电动车送外卖'});
-    if (free.length) {const o = free[Math.floor(rnd(3) * free.length)]; pool.push({k: 'stamp', target: o.n, n: 1, r: 60, t: '去「' + o.n + '」打卡', atn: o.n});}
-    {const f = FOOD[Math.floor(rnd(4) * FOOD.length)]; pool.push({k: 'eat', target: f.id, n: 1, r: 20, t: '尝一尝' + f.n});}
-    pool.push({k: 'cable', n: 1, r: 25, t: '坐一趟钟鼓索道'});
-    pool.push({k: 'ferry', n: 1, r: 25, t: '坐轮渡去一趟鼓浪屿'});
-    // 邮轮（玩法设计 12-03，cruise_ride.js）：坐完一整趟（环岛、夜游都算）；在船上拍照（拍照点、望远镜都算）
-    pool.push({k: 'cruise_trip', n: 1, r: 40, t: '坐一趟「鼓浪屿号」邮轮', atn: '东渡邮轮中心', d: '值机柜台买票（环岛 ¥128 / 夜游 ¥168），坐完一整趟回到东渡码头就算；船上按住 Shift 能快进'});
-    // 送手信（玩法设计 12-03，gifts.js）：按日子轮到四个熟人里的一个
-    {const NP = [['lin', '林阿姨', '轮渡码头售票口', '轮渡码头 · 林阿姨'], ['zhou', '小周', '钟鼓索道下站', '钟鼓索道 · 小周'], ['xu', '老许', '胡里山炮台门口', '胡里山炮台 · 老许'], ['qin', '阿琴', '鼓浪屿龙头路口', '龙头路 · 阿琴']], o = NP[d % 4];   // atn = gifts.js 登记的落脚点名
-      pool.push({k: 'gift', target: o[0], n: 1, r: 30, t: `带一份手信给${o[1]}`, atn: o[3], d: `${o[1]}在${o[2]}，走近按 F 送手信（馅饼、铁观音、牛轧糖、明信片……都行）`});}
-    // 打工（玩法设计 12-03，jobs.js）：按日子轮到一个开放的岗位；atn = jobs.js 登记的落脚点名（店名 · 岗位名）
-    {const JB = [['milktea', '鹭岛茶语', '奶茶店员'], ['cook', '月华沙茶面', '后厨']].concat(ctx.work && ctx.work.B && ctx.work.B.waiter ? [['waiter', '月华沙茶面', '服务员']] : []).concat(ctx.work && ctx.work.B && ctx.work.B.courier ? [['courier', '鹭岛快递驿站', '快递员']] : []).concat(ctx.work && ctx.work.B && ctx.work.B.tour ? [['tour', '三丘田码头', '鼓浪屿导游']] : []).concat([['stall', '阿海烧烤', '夜市烤串']]), o = JB[d % JB.length];
-      pool.push({k: 'job', target: o[0], n: 1, r: 30, t: `今天去${o[1]}上一个班（${o[2]}）`, atn: o[1] + ' · ' + o[2], d: '到店里的员工位（地上黄色圆牌）按 F 打卡上班，上完一个班就算'});}
-    // 运动（玩法设计 12-04，sports.js 发 sport 事件）：上弦场 400 米 2 分钟内、点球大战进 3 个
-    pool.push({k: 'run2min', n: 1, r: 30, t: '去上弦场跑一圈，2 分钟以内', atn: '厦大上弦场 · 跑道起跑线', d: '站上起跑线按 F 选 400 米；Shift 冲刺扣体力，体力 8 以下跑不动，要省着用'});
-    pool.push({k: 'hoop10', n: 1, r: 30, t: '去体育馆投进 10 个球', atn: '体育馆篮球场 · 罚球线', d: '站到罚球线按 F：60 秒里先锁角度、再按住空格蓄力，进 10 个就算'});
-    pool.push({k: 'swim50', n: 1, r: 30, t: '去体育中心游泳馆游一趟 50 米', atn: '体育中心游泳馆 · 出发台', d: '站到出发台旁按 F 选 50 米：← → 轮流按，踩在拍点上越游越快'});
-    pool.push({k: 'dance1', n: 1, r: 25, t: '晚上去体育中心广场跳一支广场舞', atn: '体育中心广场 · 广场舞', d: '19:00 – 21:00 阿姨们在跳，站到最后一排后面按 F，跟着箭头按方向键'});
-    pool.push({k: 'pk3', n: 1, r: 30, t: '在上弦场点球大战踢进 3 个', atn: '上弦场足球场 · 点球点', d: '站到点球点按 F：选格子，按住空格蓄力，在绿区松开'});
-    pool.push({k: 'cruise_photo', n: 3, r: 30, t: '在邮轮上拍 3 张照片', atn: '东渡邮轮中心', d: '船头、观景台船名牌、船尾救生圈墙、两舷望远镜，走近按 F'});
-    // 地铁 1 号线（地铁第二部分）：从 A 站坐到 B 站（至少隔一站），在 A 站上车、B 站下车就算
-    {const MS = ['镇海路', '中山公园', '将军祠', '文灶', '湖滨东路', '莲坂', '莲花路口', '吕厝'], a = Math.floor(rnd(7) * MS.length), cand = MS.map((_, i) => i).filter(i => Math.abs(i - a) >= 2), b = cand[Math.floor(rnd(8) * cand.length)];
-      pool.push({k: 'metro', target: MS[a] + '→' + MS[b], n: 1, r: 30, t: `坐地铁从${MS[a]}站到${MS[b]}站`, atn: MS[a] + '站', d: `在${MS[a]}站闸机刷码进站，到${MS[b]}站下车`});}
-    pool.push({k: 'buy', target: 'xb', n: 2, r: 30, t: '买两盒馅饼当手信'});
-    if (ctx.content && ctx.content.dailyPick) pool.push(...ctx.content.dailyPick(rnd, S.stamps));   // 外包文案：每日委托扩充
-    // 室内场景委托：只用各场景已经发出的事件。每天只放 1 条候选进池子（和打卡委托一样），大约三天抽中一次（atn = 目标地点名，任务追踪拿它找光柱位置）
-    pool.push(Object.assign({n: 1, indoor: true}, INDOOR[Math.floor(rnd(5) * INDOOR.length)]));
-    const pick = [Object.assign({c: 0, done: false, n: 1}, MALLSHOP[Math.floor(rnd(6) * MALLSHOP.length)])]; const idx = pool.map((_, i) => i).sort((a, b) => rnd(10 + a) - rnd(10 + b));
-    for (const i of idx) {if (pick.length < 3 && !pick.some(p => p.k === pool[i].k) && !(pool[i].indoor && pick.some(p => p.indoor)) && !(pool[i].door === '世茂商场' && pick.some(p => p.door === '世茂商场'))) pick.push(Object.assign({c: 0, done: false}, pool[i]));}
-    S.tasks = {d, list: pick}; save();
-  }
-  if (!S.tasks || S.tasks.d !== day()) newTasks();
-  function progress(k, target) {
-    if (!S.tasks) return;
-    for (const t of S.tasks.list) {
-      if (t.done || t.k !== k || (t.target && t.target !== target)) continue;
-      t.c++;
-      if (t.c >= t.n) {t.done = true; W.add(t.r, '委托完成 · ' + t.t); pop({ms: 2400, show: () => toast('委托完成！', t.t + ' · 奖励 ¥' + t.r)}, () => setTimeout(() => toast('委托完成！', t.t + ' · 奖励 ¥' + t.r), 1200));}
-    }
-    save(); if (phone.open) render();
-  }
-  ctx.on('taxi_done', () => progress('taxi')); ctx.on('food_done', () => progress('food')); ctx.on('stamp', n => progress('stamp', n));
-  ctx.on('eat', id => progress('eat', id)); ctx.on('cable', () => progress('cable')); ctx.on('metro', id => progress('metro', id)); ctx.on('ferry', () => progress('ferry')); ctx.on('buy', id => progress('buy', id));
-  ctx.on('buy', id => {if (MALL_DOLLS.includes(id)) progress('claw'); else if (/^盲盒·/.test(id)) progress('blind');});
-  ctx.on('eat', id => {if (id === 'hotel_coffee') progress('skycafe');});
-  for (const ev of ['eat', 'buy']) ctx.on(ev, id => {for (const m of MALLSHOP) if (m.ev === ev && m.re.test(id)) progress(m.k);});
-  ctx.on('gift', o => progress('gift', o && o.npc));
-  ctx.on('job_shift', o => progress('job', o && o.id));
-  ctx.on('sport', o => {if (!o) return; if (o.id === 'run' && o.dist === 400 && o.time <= 120) progress('run2min'); if (o.id === 'pk' && o.goals >= 3) progress('pk3'); if (o.id === 'hoop' && o.makes >= 10) progress('hoop10'); if (o.id === 'swim' && o.dist === 50) progress('swim50'); if (o.id === 'dance') progress('dance1');});
-  ctx.on('cruise', a => {if (a === 'board') progress('cruise'); else if (a === 'voyage') progress('cruise_trip'); else if (a === 'photo') progress('cruise_photo');}); ctx.on('home', id => {if (id === 'bobing') progress('bobing');});
-  ctx.on('pcscore', o => {if (o && PC_GOAL[o.id] && o.sc >= PC_GOAL[o.id]) progress('pcscore');});
+  const daily = makeDaily(ctx, {S, save, clock, ITEMS, FOOD}), newTasks = daily.refresh, progress = daily.progress;
 
   // ---------------- 统一消费 / 休息 / 睡觉：商场、酒店、豪宅、邮轮等所有场景都走这里 ----------------
   // consume({n 名称, p 价格, st 体力, kind 'food'|'bag', id, d 描述, where 记账前缀, key 限额键, daily 每天几次, cd 冷却(游戏分钟), mins 花掉的游戏分钟, cap 体力上限})
@@ -472,14 +401,15 @@ ${todo ? `<div class="card qc" data-go="task"><span class="qi">${IMG(TK_IC[todo.
   (ctx.onFrame = ctx.onFrame || []).push(dt => {
     stamina(dt); stampStep(dt); shopStep(dt);
     if (S.tasks && S.tasks.d !== day()) {newTasks(); showDay();}
+    daily.tick();
     renderT -= dt; if (phone.open && renderT < 0) {renderT = 1; render();}
   });
   ctx.phoneUI = phone;
-  import('./homes.js?v=668').then(m => m.makeHomes(ctx)).catch(e => console.error('住处', e));   // 玩法设计 12-03：住处成长线（买房、设为家、回家、在家睡觉）
-  import('./stalls.js?v=668').then(m => m.makeStalls(ctx)).catch(e => console.error('小吃摊', e));   // 玩法设计 12-03：中山路沙茶面摊（主线「吃一碗沙茶面」的交互点）
-  import('./content.js?v=668').then(m => m.makeContent(ctx)).catch(e => console.error('外包文案', e));   // 外包文案：邮轮广播、美食小故事、人物台词、每日委托
-  import('./photo.js?v=668').then(m => m.makePhoto(ctx)).catch(e => console.error('拍照', e));   // 外包任务书 2：拍照模式（K 进入、1-4 滤镜、空格拍照、存 IndexedDB；手机「相册」读它）
-  import('./achv.js?v=668').then(m => m.makeAchv(ctx)).catch(e => console.error('成就', e));   // 外包任务书 5：成就系统（手机「成就」App 看进度）
+  import('./homes.js?v=669').then(m => m.makeHomes(ctx)).catch(e => console.error('住处', e));   // 玩法设计 12-03：住处成长线（买房、设为家、回家、在家睡觉）
+  import('./stalls.js?v=669').then(m => m.makeStalls(ctx)).catch(e => console.error('小吃摊', e));   // 玩法设计 12-03：中山路沙茶面摊（主线「吃一碗沙茶面」的交互点）
+  import('./content.js?v=669').then(m => m.makeContent(ctx)).catch(e => console.error('外包文案', e));   // 外包文案：邮轮广播、美食小故事、人物台词、每日委托
+  import('./photo.js?v=669').then(m => m.makePhoto(ctx)).catch(e => console.error('拍照', e));   // 外包任务书 2：拍照模式（K 进入、1-4 滤镜、空格拍照、存 IndexedDB；手机「相册」读它）
+  import('./achv.js?v=669').then(m => m.makeAchv(ctx)).catch(e => console.error('成就', e));   // 外包任务书 5：成就系统（手机「成就」App 看进度）
   // clock()：游戏时钟（分钟，从第 1 天 0 点算，1 秒 = 1 分钟）；advance(分钟)：往前拨并存档；hhmm(分钟) → 'HH:MM'（玩法设计 12-03，邮轮开船时刻 / Shift 快进用）
   return {S, fresh, stCap, stampAt, phone, openShop, closeShop, findShop, progress, newTasks, FOOD, GIFT, SNACK, consume, rest, sleep, isNight, itemName, REST_CAP, STAND_CAP, clock, advance, hhmm, day, countItem, useItem, addItem, cakeSt};
 }

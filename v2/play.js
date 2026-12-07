@@ -183,13 +183,20 @@ export function makePlay(ctx) {
     else toast(`到了 · ${a.n}`, '按 F 开始');
   }
   function go(id, opts = {}) {
-    const a = ACTS.find(q => q.id === id); if (!a) return;
-    const b = busy(); if (b) {toast('先结束当前的事', b); return;}
+    const a = ACTS.find(q => q.id === id); if (!a) return false;
+    const b = busy(); if (b) {toast('先结束当前的事', b); return false;}
     const st = stateOf(a);
-    if (st.needHome && !opts.bought) {ask(`花 ¥6000 买下帝景苑？`, `${a.n}在帝景苑大平层里，买下就是你的家，钢琴、KTV、博饼都能玩`, [['买下帝景苑', () => {const r = ctx.homes && ctx.homes.buy('dijing'); if (r && r.ok) go(id, {bought: true}); else toast('没买成', (r && r.msg) || '钱不够');}], ['先不买', null]]); return;}
-    if (!st.open && st.wake != null && !opts.now) {ask(`${a.n} · ${st.txt}`, '现在去还没开门，要不要等一等？', [[`等到开门（快进到 ${hm(st.wake)}）`, () => {const G0 = G(); if (G0 && G0.advance) G0.advance(until(st.wake)); go(id, {now: true});}], ['先过去看看', () => go(id, {now: true})]]); return;}
-    const t = a.resolve && a.resolve(); if (!t) {toast(`${a.n}还找不到`, '那边还在搭，过一会儿再来'); return;}
-    close(); teleport(t); setTimeout(() => arrive(a), 400);
+    if (st.needHome && !opts.bought) {ask(`花 ¥6000 买下帝景苑？`, `${a.n}在帝景苑大平层里，买下就是你的家，钢琴、KTV、博饼都能玩`, [['买下帝景苑', () => {const r = ctx.homes && ctx.homes.buy('dijing'); if (r && r.ok) go(id, {bought: true}); else toast('没买成', (r && r.msg) || '钱不够');}], ['先不买', null]]); return true;}
+    if (!st.open && st.wake != null && !opts.now) {ask(`${a.n} · ${st.txt}`, '现在去还没开门，要不要等一等？', [[`等到开门（快进到 ${hm(st.wake)}）`, () => {const G0 = G(); if (G0 && G0.advance) G0.advance(until(st.wake)); go(id, {now: true});}], ['先过去看看', () => go(id, {now: true})]]); return true;}
+    const t = a.resolve && a.resolve(); if (!t) {toast(`${a.n}还找不到`, '那边还在搭，过一会儿再来'); return false;}
+    close(); teleport(t); setTimeout(() => arrive(a), 400); return true;
+  }
+
+  // 每日委托的地标／小吃摊落点：复用去玩同一套忙碌检查、起身与传送规则。
+  function goTo(t) {
+    const b = busy(); if (b) {toast('先结束当前的事', b); return false;}
+    if (!t || !Number.isFinite(t.x) || !Number.isFinite(t.z)) return false;
+    close(); teleport(t); return true;
   }
 
   // =================== 界面（简单样式，和打工 App 一个风格）===================
@@ -238,5 +245,5 @@ export function makePlay(ctx) {
   (function hookPhone(n = 0) {const ph = document.getElementById('gphone'); if (!ph) {if (n < 60) setTimeout(() => hookPhone(n + 1), 500); return;}
     ph.addEventListener('click', e => {const b = e.target.closest('[data-play-go],[data-deck-go]'); if (!b) return; e.stopPropagation(); if (ctx.phoneUI && ctx.phoneUI.open) ctx.phoneUI.toggle(false); if (b.dataset.deckGo) {ctx.cruiseRide && ctx.cruiseRide.deckGo(b.dataset.deckGo); return;} go(b.dataset.playGo);}, true);})();
 
-  return ctx.play = {open, close, go, list: () => ACTS.map(a => ({id: a.id, cat: a.cat, n: val(a.n), state: stateOf(a)}))};
+  return ctx.play = {open, close, go, goTo, resolve: id => {const a = ACTS.find(a => a.id === id), t = a && a.resolve && a.resolve(); return t ? Object.assign({n: val(a.where) || val(a.n)}, t) : null;}, list: () => ACTS.map(a => ({id: a.id, cat: a.cat, n: val(a.n), state: stateOf(a)}))};
 }

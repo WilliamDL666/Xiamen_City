@@ -1,0 +1,67 @@
+[
+  {
+    "size": {
+      "width": 360,
+      "height": 800
+    },
+    "bottom": 787.9827795028687,
+    "left": 11.986220359802246,
+    "overflow": 0,
+    "phoneVisible": "flex",
+    "right": 348.01380825042725,
+    "top": 11.953726768493652,
+    "width": 360
+  },
+  {
+    "size": {
+      "width": 390,
+      "height": 844
+    },
+    "bottom": 832,
+    "left": 19,
+    "overflow": 0,
+    "phoneVisible": "flex",
+    "right": 371,
+    "top": 12,
+    "width": 390
+  },
+  {
+    "size": {
+      "width": 844,
+      "height": 390
+    },
+    "bottom": 372,
+    "left": 204,
+    "overflow": 0,
+    "phoneVisible": "flex",
+    "right": 556,
+    "top": 14,
+    "width": 844
+  },
+  {
+    "size": {
+      "width": 960,
+      "height": 900
+    },
+    "bottom": 882,
+    "left": 320,
+    "overflow": 0,
+    "phoneVisible": "flex",
+    "right": 672,
+    "top": 158,
+    "width": 960
+  },
+  {
+    "size": {
+      "width": 1280,
+      "height": 900
+    },
+    "bottom": 882,
+    "left": 640,
+    "overflow": 0,
+    "phoneVisible": "flex",
+    "right": 992,
+    "top": 158,
+    "width": 1280
+  }
+]
