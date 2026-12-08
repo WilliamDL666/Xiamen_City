@@ -1,0 +1,41 @@
+{
+ "state": {
+  "st": "sail",
+  "tk": {
+   "r": "C",
+   "at": 930,
+   "buffet": false,
+   "drink": false
+  },
+  "route": "C",
+  "s": 12511,
+  "v": 0,
+  "si": 2,
+  "hold": 21.831099999999815,
+  "onboard": true,
+  "seat": null
+ },
+ "terminal": {
+  "pass": "金厦海域 · 今天 15:30 开船",
+  "cleared": true,
+  "sit": false,
+  "fx": false
+ },
+ "money": 842,
+ "time": 961.53,
+ "tod": "day",
+ "nightLights": 54,
+ "errors": [],
+ "log": [
+  [
+   "cruise",
+   "depart"
+  ],
+  [
+   "cruise",
+   "board"
+  ]
+ ],
+ "draws": 396,
+ "tris": 477368
+}

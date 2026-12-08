@@ -1,0 +1,41 @@
+{
+ "state": {
+  "st": "sail",
+  "tk": {
+   "r": "B",
+   "at": 1260,
+   "buffet": false,
+   "drink": false
+  },
+  "route": "B",
+  "s": 7277,
+  "v": 9,
+  "si": 2,
+  "hold": 0,
+  "onboard": true,
+  "seat": null
+ },
+ "terminal": {
+  "pass": "鹭江夜游 · 今天 21:00 开船",
+  "cleared": true,
+  "sit": false,
+  "fx": false
+ },
+ "money": 832,
+ "time": 1260,
+ "tod": "night",
+ "nightLights": 54,
+ "errors": [],
+ "log": [
+  [
+   "cruise",
+   "depart"
+  ],
+  [
+   "cruise",
+   "board"
+  ]
+ ],
+ "draws": 39,
+ "tris": 252701
+}

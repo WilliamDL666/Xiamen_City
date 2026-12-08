@@ -1,0 +1,32 @@
+{
+ "state": {
+  "st": "dock",
+  "tk": {
+   "r": "B",
+   "at": 1260,
+   "buffet": false,
+   "drink": false
+  },
+  "route": null,
+  "s": 0,
+  "v": 0,
+  "si": 0,
+  "hold": 0,
+  "onboard": false,
+  "seat": null
+ },
+ "terminal": {
+  "pass": null,
+  "cleared": false,
+  "sit": false,
+  "fx": false
+ },
+ "money": 1000,
+ "time": 540,
+ "tod": "day",
+ "nightLights": 52,
+ "errors": [],
+ "log": [],
+ "draws": 344,
+ "tris": 1172545
+}

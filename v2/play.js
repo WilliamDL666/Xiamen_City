@@ -29,8 +29,6 @@ export function makePlay(ctx) {
   const TOWER = (fk, re) => () => {const T = ctx.towerA; if (!T || !T.IA) return null; const o = T.IA.find(q => q.f && q.f.k === fk && (!re || (() => {try {return re.test(q.label()[0]);} catch (e) {return false;}})())); if (!o) return null;
     const w = T.L2W(o.x, o.z), [x, z] = Array.isArray(w) ? w : [w.x, w.z]; return {x, z, y: o.f.y, yaw: 0};};
   const SPOT = re => () => {const s = spot(re); return s ? {x: s.x, z: s.z, yaw: s.yaw || 0} : null;};
-  const CRUISE_DEPS = [600, 840, 990, 1170, 1260];
-  const cruiseNext = () => {const m = Math.floor(mday()); let best = null; for (const d of CRUISE_DEPS) {const w = ((d - m) % 1440 + 1440) % 1440; if (!best || w < best.w) best = {d, w};} return best;};
   const jobState = id => () => {const W = ctx.work, o = W && W.jobs && W.jobs().find(j => j.id === id); if (!o) return {open: false, txt: '还没开张'}; return o.open ? {open: true, txt: `营业中 · ${hm(o.hours[0])}–${hm(o.hours[1])}`} : {open: false, txt: `${hm(o.hours[0])} 开门`, wake: o.hours[0]};};
   const jobSpot = id => () => {const W = ctx.work, j = W && W.JOBS && W.JOBS.find(q => q.id === id); if (!j) return null; const s = (ctx.spots || []).find(q => q.name === j.shop + ' · ' + j.title); if (!s) return null;
     const at = (W.state().pos || {})[id] || j.st0; return {x: s.x, z: s.z, y: at && at.y != null ? at.y : undefined, yaw: s.yaw};};
@@ -41,12 +39,12 @@ export function makePlay(ctx) {
   const ACTS = [
     // 出游
     // 坐邮轮：站到值机柜台前、往旁边让开 1.6 米（柜台正前面排着队）
-    {cat: '出游', id: 'cruise', ic: '🛳️', n: '坐邮轮', d: '环鼓浪屿海上观光 ¥128 · 鹭江夜游 ¥168', where: '东渡邮轮中心 · 值机柜台', cruise: true,
+    {cat: '出游', id: 'cruise', ic: '🛳️', n: '坐邮轮', d: '环鼓浪屿 ¥128 · 鹭江夜游 ¥168 · 金厦海域 ¥158', where: '东渡邮轮中心 · 值机柜台', cruise: true,
       resolve: () => {const T = ctx.cruiseTerm; if (!T || !T.IA) return SPOT(/东渡邮轮中心/)(); const st = cruiseStep(); const lab = (o, re) => {try {return re.test(o.label()[0]);} catch (e) {return false;}};
         if (st === 2) {const b = nearestGate(); if (b) {const [x, z] = T.toW(b.s - 1.2, b.t); return {x, z, y: T.g, yaw: Math.atan2(b.x - x, b.z - z)};}}   // 已经值机、过了安检：直接到最近的登船口前
         if (st === 1) {const o = T.IA.find(q => lab(q, /安检/)); if (o) {const [x, z] = T.toW(o.s - 2, o.t), [fx, fz] = T.toW(o.s, o.t); return {x, z, y: T.g, yaw: Math.atan2(fx - x, fz - z)};}}
         const ck = T.IA.find(q => lab(q, /船票|值机/)) || T.IA[1]; const [x, z] = T.toW(ck.s + 1.6, ck.t - 2), [fx, fz] = T.toW(ck.s, ck.t); return {x, z, y: T.g, yaw: Math.atan2(fx - x, fz - z)};},
-      state: () => {const n = cruiseNext(); return n.w <= 75 ? {open: true, txt: `下一班 ${hm(n.d)} 开船 · 现在去值机`} : {open: false, txt: `下一班 ${hm(n.d)}（还有 ${Math.floor(n.w / 60)} 小时 ${n.w % 60} 分）`, wake: (n.d - 45 + 1440) % 1440};}},
+      state: () => ({open: true, txt: ctx.cruiseRide?.passText() || '全天可选班次 · 可候船或跳到开船'})},
     {cat: '出游', id: 'ferry', ic: '⛴️', n: '坐轮渡', d: '过鹭江去鼓浪屿（钢琴码头）', where: '轮渡码头', resolve: () => {const F = ctx._ferry; if (!F || !F.FST) return SPOT(/轮渡码头/)(); const [x, z] = F.FST[0].c; return {x, z, yaw: 0};}, state: () => ({open: true, txt: '05:45 首班 · 00:30 末班'})},
     {cat: '出游', id: 'cable', ic: '🚡', n: '坐索道', d: '钟鼓索道，坐缆车看海', where: '钟鼓索道下站', resolve: SPOT(/钟鼓索道/), state: () => ({open: true, txt: '随时能坐'})},
     {cat: '小游戏', id: 'cat_find', ic: '🐈', n: '找小橘', d: '鼓浪屿海天堂构门口晒太阳的橘猫 · 用猫粮喂 3 顿能领养', where: '鼓浪屿 · 海天堂构', hide: () => !!(ctx.pet && ctx.pet.adopted()),
@@ -105,6 +103,7 @@ export function makePlay(ctx) {
       if (S && Math.abs(S.v) > 1.5) return '先把车停稳';
       if (RR && (RR.st === 'trip' || (RR.st === 'pickup' && RR.boarded))) return '车上有乘客，先把人送到';}
     // 地铁上：当提前下车（票进闸时已经扣了），在 teleport 里下车（总策划 12-06）
+    if (ctx.cruiseRide?.bookingBusy()) return '先关掉邮轮选票面板（Esc）';
     if (ctx.fishing && ctx.fishing.busy()) return '正在钓鱼，先收竿（Esc）';
     if (ctx.fishCook && ctx.fishCook.busy()) return '正在做饭，先收起厨房面板（Esc）';
     if (ctx.work && ctx.work.cur && ctx.work.cur()) return '正在上班，先下班（Esc）';
@@ -235,6 +234,7 @@ export function makePlay(ctx) {
   function open(o = {}) {deckOnly = !!o.deck; liftOnly = !!o.lift; if (isOpen) {draw(); return;} isOpen = true; draw(); panel.style.display = 'flex'; if (document.pointerLockElement) document.exitPointerLock(); if (window.xmUI && xmUI.hold) xmUI.hold('play');}
   function close() {if (!isOpen) return; isOpen = false; panel.style.display = 'none'; askEl.style.display = 'none'; if (window.xmUI && xmUI.release) xmUI.release('play');}
   addEventListener('keydown', e => {
+    if (ctx.cruiseRide?.bookingBusy()) return;
     if (e.code === 'Escape' && (isOpen || askEl.style.display === 'block')) {e.stopImmediatePropagation(); e.preventDefault(); if (askEl.style.display === 'block') askEl.style.display = 'none'; else close(); return;}
     if (e.code !== 'KeyY' || e.repeat) return; const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
     e.preventDefault(); isOpen ? close() : open();}, true);

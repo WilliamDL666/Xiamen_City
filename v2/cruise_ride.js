@@ -1,7 +1,7 @@
 // ---------- 坐邮轮「鼓浪屿号」（玩法设计 2026-12-03）----------
 // 方案：docs/会话笔记/玩法设计-邮轮玩法方案.md（总策划定：票价 ¥128 / ¥168、航程约 30 分钟可 Shift 快进、沙狐球做——沙狐球外包，见外包任务书 3）
 // 船：生图建模的 cruise_ship.js（甲板能走、41 个互动点 ia_*）。这里只管玩法：
-//   · 值机柜台 = 买船票（cruise.js 调 buy）：环鼓浪屿海上观光 10:00 / 14:00 / 16:30 ¥128（含自助餐一次）；鹭江夜游 19:30 / 21:00 ¥168（再含一杯饮料）
+//   · 值机柜台自选班次（cruise.js 调 openBooking）：环鼓浪屿海上观光 10:00 / 14:00 / 16:30 ¥128（含自助餐一次）；鹭江夜游 19:30 / 21:00 ¥168（再含一杯饮料）；金厦海域 11:00 / 15:30 ¥158
 //   · 登船（cruise.js toDeck → boardPos / onBoard）：从散步甲板舷梯口上船；随时能上，等开船时按住 Shift 快进
 //   · 开船：船真的在海上开（航线照游戏里的海岸线定，检查过船身 260 × 32 米一路不碰岸），人跟着船走（每帧按船身坐标搬人）
 //   · 广播：外包写的广播稿 ctx.content.cruise（A 环岛 / B 夜游），到景点停 40 秒放一段
@@ -11,19 +11,10 @@
 // 对外：ctx.cruiseRide = {buy, ckLabel, passText, boardPos, onBoard, sailing, state, R, dbg}
 // 网址带 ?nocruiseride 关掉（cruise.js 那边判断），回到原来「值机 → 登船 → 甲板」的流程
 
-const ROUTES = {
-  A: {name: '环鼓浪屿海上观光', price: 128, deps: [600, 840, 990], drink: false,
-    // 东渡 → 掉头去海沧大桥前 → 沿西港南下 → 鼓浪屿西 → 鼓浪屿南 → 皓月园 → 鹭江 → 回东渡（世界坐标 x 东、z 南）
-    pts: [[-2090, -4987], [-2170, -4720], [-2320, -4470], [-2500, -4380], [-2650, -4620], [-2600, -5000], [-2420, -5330], [-2330, -5500], [-2250, -5640], [-2140, -5580], [-2170, -5350], [-2320, -5000], [-2380, -4500], [-2480, -3800], [-2650, -3000], [-3000, -2200], [-3700, -1600], [-3880, -900], [-3880, -400], [-3800, 300], [-3300, 600], [-2700, 600], [-2100, 500], [-1650, 220], [-1650, -250], [-1800, -650], [-2060, -1100], [-2380, -1700], [-2530, -2400], [-2520, -3300], [-2400, -4300], [-2300, -4700]],
-    // [航点序号, 广播稿 id, 望远镜看的方向点]
-    stops: [[7, 'haicang', [-2420, -5960]], [18, 'gly_west', [-2765, -178]], [21, 'shuzhuang', [-2589, 143]], [23, 'zcg', [-1835, -160]], [26, 'lujiang', [-1900, -1450]]]},
-  B: {name: '鹭江夜游', price: 168, deps: [1170, 1260], drink: true,
-    // 东渡 → 海沧大桥 → 鹭江道天际线 → 双子塔前 → 鼓浪屿南 → 绕鼓浪屿西回东渡
-    pts: [[-2090, -4987], [-2170, -4720], [-2320, -4470], [-2500, -4380], [-2650, -4620], [-2600, -5000], [-2420, -5330], [-2330, -5500], [-2250, -5640], [-2140, -5580], [-2170, -5350], [-2320, -5000], [-2380, -4500], [-2520, -3300], [-2530, -2400], [-2380, -1700], [-2060, -1100], [-1800, -650], [-1650, -250], [-1450, 250], [-1100, 650], [-1250, 950], [-1800, 850], [-2400, 700], [-3000, 650], [-3600, 450], [-3880, -200], [-3880, -900], [-3700, -1600], [-3000, -2200], [-2650, -3000], [-2480, -3800], [-2380, -4500], [-2300, -4700]],
-    stops: [[7, 'haicang', [-2420, -5960]], [15, 'skyline', [-1800, -1750]], [20, 'twin', [-580, 470]], [23, 'gly_night', [-2765, -178]]]},
-};
+import {ROUTES, prepareRoutes, posAt, hhmm, nextDeparture, validTicket, dayText} from './cruise_routes.js?v=671';
+import {makeCruiseBooking} from './cruise_booking.js?v=671';
 const VMAX = 9, ACC = .25, STOP_S = 40, FF = 6;   // 航速 9 米 / 秒，加减速 0.25 米 / 秒²，景点停 40 秒，Shift 快进 ×6
-const FALLBACK = {haicang: '海沧大桥', gly_west: '鼓浪屿西 · 日光岩', shuzhuang: '菽庄花园', zcg: '皓月园 · 郑成功像', lujiang: '鹭江', skyline: '鹭江道天际线', twin: '双子塔灯光秀', gly_night: '鼓浪屿夜景'};
+const FALLBACK = {haicang: '海沧大桥', gly_west: '鼓浪屿西 · 日光岩', shuzhuang: '菽庄花园', zcg: '皓月园 · 郑成功像', lujiang: '鹭江', skyline: '鹭江道天际线', twin: '双子塔灯光秀', gly_night: '鼓浪屿夜景', yanwu: '演武大桥 · 沙坡尾', hulishan: '胡里山近海', jinxia: '金厦方向海面'};
 
 export async function makeCruiseRide(ctx) {
   const {THREE} = ctx, PI = Math.PI;
@@ -45,17 +36,11 @@ export async function makeCruiseRide(ctx) {
   const addMin = k => {ffAcc += k; if (ffAcc < 1) return; const m = Math.floor(ffAcc); ffAcc -= m; const g = GM(); if (g && g.advance) g.advance(m); else {const r = GC(); if (r) r.min += m;}};
   // ---- 存档 ----
   const LS = 'xm.cruise', st0 = (() => {try {return JSON.parse(localStorage.getItem(LS)) || {};} catch (e) {return {};}})();
-  const R = {st: 'dock', tk: st0.tk || null, trips: st0.trips || 0, photos: st0.photos || {}, ach: st0.ach || {}, onboard: false, s: 0, v: 0, si: 0, hold: 0, route: null, seat: null, scope: null, rebookT: 0};
+  const R = {st: 'dock', tk: validTicket(st0.tk), trips: st0.trips || 0, photos: st0.photos || {}, ach: st0.ach || {}, onboard: false, s: 0, v: 0, si: 0, hold: 0, route: null, seat: null, scope: null, rebookT: 0};
   const save = () => {try {localStorage.setItem(LS, JSON.stringify({tk: R.tk, trips: R.trips, photos: R.photos, ach: R.ach}));} catch (e) {}};
 
   // ---- 航线：Catmull-Rom 平滑，按弧长取点 ----
-  for (const k in ROUTES) {const r = ROUTES[k], P = [r.pts[0], ...r.pts, r.pts[r.pts.length - 1]], S = [], segStart = [];
-    for (let i = 1; i < P.length - 2; i++) {segStart.push(S.length); const [p0, p1, p2, p3] = [P[i - 1], P[i], P[i + 1], P[i + 2]], n = Math.max(2, Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / 8));
-      for (let q = 0; q < n; q++) {const t = q / n, t2 = t * t, t3 = t2 * t; S.push([0, 1].map(j => .5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3)));}}
-    segStart.push(S.length); S.push(r.pts[r.pts.length - 1]);
-    const L = [0]; for (let i = 1; i < S.length; i++) L.push(L[i - 1] + Math.hypot(S[i][0] - S[i - 1][0], S[i][1] - S[i - 1][1]));
-    r.S = S; r.L = L; r.len = L[L.length - 1]; r.stopS = r.stops.map(([i]) => L[segStart[i]]);}
-  const posAt = (r, s) => {const L = r.L, S = r.S; s = Math.max(0, Math.min(r.len, s)); let lo = 0, hi = L.length - 1; while (hi - lo > 1) {const m = (lo + hi) >> 1; if (L[m] <= s) lo = m; else hi = m;} const t = (s - L[lo]) / ((L[hi] - L[lo]) || 1); return [S[lo][0] + (S[hi][0] - S[lo][0]) * t, S[lo][1] + (S[hi][1] - S[lo][1]) * t];};
+  prepareRoutes();
   const wrap = a => {while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a;};
   const faceAt = (r, s) => {const a = posAt(r, s - 30), b = posAt(r, s + 30), f = Math.atan2(-(b[1] - a[1]), b[0] - a[0]); const k = Math.min(1, s / 150); return HOME.f + wrap(f - HOME.f) * k;};   // 出港头 150 米从停靠朝向慢慢转到航向
 
@@ -101,18 +86,18 @@ export async function makeCruiseRide(ctx) {
   const beep = (f = 880) => {const a = ac(); if (!a) return; const o = a.createOscillator(), gn = a.createGain(); o.frequency.value = f; o.connect(gn); gn.connect(a.destination); gn.gain.setValueAtTime(.06, a.currentTime); gn.gain.exponentialRampToValueAtTime(.001, a.currentTime + .25); o.start(); o.stop(a.currentTime + .3);};
 
   // ---- 船票 ----
-  const nextDep = (t, only) => {let best = null; for (const k of only ? [only] : Object.keys(ROUTES)) for (const d of ROUTES[k].deps) {const base = t - mday(t); for (const day of [0, 1440]) {const at = base + day + d; if (at >= t - .5 && (!best || at < best.at)) best = {r: k, at};}} return best;};
+  const nextDep = nextDeparture;
   const content = k => {const c = ctx.content && ctx.content.cruise && ctx.content.cruise[k]; return c || null;};
   const spotText = (k, id) => {const c = content(k), s = c && (c.spots || []).find(o => o.id === id); return s ? [s.name, s.text] : [FALLBACK[id] || id, ''];};
-  const passText = () => R.tk ? `${ROUTES[R.tk.r].name} · ${hhmm(R.tk.at)} 开船` : '';
-  const ckLabel = () => {if (R.tk && R.tk.at > now() - 1) return ['已经有船票了', passText()]; const n = nextDep(now()), r = ROUTES[n.r]; return ['买船票', `下一班 ${hhmm(n.at)} ${r.name} ¥${r.price}`];};
-  function buy() {
-    if (R.tk && R.tk.at > now() - 1) {toast('船票已经买好了', passText() + ' · 过安检后去南头登船口'); return passText();}
-    const n = nextDep(now()), r = ROUTES[n.r];
-    if (!W() || !W().spend(r.price, `鼓浪屿号 · ${r.name} ${hhmm(n.at)}`)) {beep(220); toast('钱不够', `船票 ¥${r.price}，手里只有 ¥${W() ? W().money : 0}`); return null;}
-    R.tk = {r: n.r, at: n.at, buffet: false, drink: false}; save();
-    toast(`买好船票：${r.name}`, `${hhmm(n.at)} 开船 · ¥${r.price} · 含自助餐一次${r.drink ? '、一杯饮料' : ''} · 现在就能登船，按住 Shift 快进到开船`);
-    return passText();
+  const booking = makeCruiseBooking(ctx, {R, now, save});
+  const {buy, passText, openBooking} = booking;
+  const ckLabel = () => ['值机 · 选择邮轮航线', R.tk ? passText() : '环鼓浪屿 / 鹭江夜游 / 金厦海域 · 选班次再买票'];
+  function skipToDeparture() {
+    if (!R.tk || R.st !== 'dock' || !onShip(P_())) return false;
+    const left = Math.max(0, R.tk.at - now());
+    if (left) {const g = GM(), clock = GC(); if (g?.advance) g.advance(left); else if (clock) clock.min += left; else return false;}
+    ffAcc = 0;
+    depart(); return true;
   }
   // 登船（玩法设计 12-05，总策划转用户：「我在轮船上只能在走廊上，而且什么都玩不了」）：直接落在顶层丽都甲板泳池边，面朝泳池。
   //   顶层和散步甲板各一部电梯（ia_lift_top / ia_lift_prom），顶层电梯旁一块「甲板导览」（ia_guide），点一项传送到那个点前；下船还是散步甲板舷梯口，或者靠港时导览里直接下船
@@ -128,10 +113,11 @@ export async function makeCruiseRide(ctx) {
     ['ia_lounge_1', '🌅', '观景台', '最高一层，看鼓浪屿'], ['ia_photo_bow', '📸', '船头拍照', '散步甲板最前面'], ['ia_photo_name', '📸', '船名牌拍照', '「鼓浪屿号」大字'], ['ia_scope_l', '🔭', '望远镜', '观景台两边']];
   const LIFE = CS.interior;
   if (LIFE) DECK.unshift(['ia_lift_top', '☀️', '顶层 · 丽都泳池甲板', '泳池、躺椅、池畔酒吧与散步游客', [-20.5, -3.2]], ['ia_lobby', '🏛️', '5层 · 中庭大堂', '挑空中庭、服务前台与散步甲板出口'], ['ia_cabin', '🛏️', '7层 · 我的705海景房', '客房走廊 · 床边按F睡觉，舷窗看海'], ['ia_dining', '🍽️', '9层 · 海景自助餐厅', '在取餐台按F吃饭，船票含一次'], ['ia_theatre', '🎭', '11层 · 星海剧场', '座椅、舞台与海上之夜表演']);
-  const deckList = (lift = false) => lift && LIFE ? LIFE.floors.map(f => ({k: '_lift_' + f.k, ic: '↕️', n: f.n, d: '乘电梯前往本层'})).concat([{k: '_lift_ia_lift_prom', ic: '🚪', n: '散步甲板 · 舷梯口', d: '靠港时可以下船'}]) : DECK.map(([k, ic, n, d]) => ({k, ic, n, d})).concat(R.st === 'dock' ? [{k: '_off', ic: '🚪', n: '下船', d: '回到候船厅（靠港时才能下）'}] : []);
+  const deckList = (lift = false) => lift && LIFE ? LIFE.floors.map(f => ({k: '_lift_' + f.k, ic: '↕️', n: f.n, d: '乘电梯前往本层'})).concat([{k: '_lift_ia_lift_prom', ic: '🚪', n: '散步甲板 · 舷梯口', d: '靠港时可以下船'}]) : DECK.map(([k, ic, n, d]) => ({k, ic, n, d})).concat(R.st === 'dock' ? [...(R.tk ? [{k: '_depart', ic: '🕒', n: '跳到本班开船', d: passText()}] : []), {k: '_off', ic: '🚪', n: '下船', d: '回到候船厅（靠港时才能下）'}] : []);
   function standAt(X, Y, Z, fx, fy) {const P = P_(); if (!P) return; const [x, y, z] = locW(X, Y, Z), [tx, , tz] = locW(fx, fy, Z); P.x = x; P.z = z; P.y = y; P.yaw = Math.atan2(tx - x, tz - z); P.pitch = 0;}
   function deckGo(k) {
     if (k.startsWith('_lift_')) {liftTo(k.slice(6)); return;}
+    if (k === '_depart') {skipToDeparture(); return;}
     if (k === '_off') {if (R.st !== 'dock') {toast('船在海上', '靠港以后再下船'); return;} R.onboard = false; R.seat = null; T.offShip(); return;}
     const it = DECK.find(o => o[0] === k), a = D.ia[k]; if (!it || !a) return; if (R.seat) R.seat = null;
     const [X, Y] = it[4] || [a[0], a[1]]; standAt(X, Y, a[2], a[0], a[1]); toast(`到了 · ${it[2]}`, '按 F 开始');}
@@ -139,7 +125,8 @@ export async function makeCruiseRide(ctx) {
   function liftTo(top) {if (LIFE && typeof top === 'string' && top !== 'ia_lift_prom') {const f = LIFE.floors.find(f => f.k === top); if (!f) return; R.seat = null; endScope(); doCut('<div>电梯运行中</div><small>' + f.n + '</small>', 2.1, () => standAt(f.z > 43 ? -20.5 : -22, f.z > 43 ? -3.2 : 4.5, f.z, -10, f.z > 43 ? -3.2 : 4.5), () => toast('电梯到了 · ' + f.n, '楼梯也能逐层步行 · Y打开船上导览')); return;}
     if (top === 'ia_lift_prom') top = false; if (R.seat) R.seat = null; if (top) {standAt(-20.5, -3.2, 44.06, -13.9, -3.2); toast('电梯到了 · 顶层丽都甲板', '泳池、自助餐、沙狐球都在这层 · 旁边的「甲板导览」能直接过去');}
     else {standAt(-99.5, 12.4, 14.08, -104, 14.6); toast('电梯到了 · 散步甲板', R.st === 'dock' ? '舷梯口就在旁边，按 F 下船' : '船在海上，靠港以后舷梯口才开');}}
-  function onBoard() {R.onboard = true; R.seat = null;
+  function onBoard(skip = false) {R.onboard = true; R.seat = null;
+    if (skip && skipToDeparture()) return;
     if (!R.tk) {toast('欢迎登船！这里是顶层甲板', '今天没买船票 · 随便逛逛 · 下船：坐电梯到散步甲板，舷梯口按 F'); return;}
     const left = Math.round(R.tk.at - now());
     toast('欢迎登船！这里是顶层甲板', `泳池、自助餐、沙狐球都在这层 · ${passText()}${left > 0 ? ` · 还有 ${left} 分钟开船，按住 Shift 快进` : ''} · 电梯旁的「甲板导览」能直接过去`);}
@@ -153,7 +140,7 @@ export async function makeCruiseRide(ctx) {
   function depart() {
     const r = ROUTES[R.tk.r]; R.st = 'sail'; R.route = R.tk.r; R.s = 0; R.v = 0; R.si = 0; R.hold = 0; R.seen = {};
     // 天色跟着航次：夜游换夜晚，白天航次 16:30 那班换黄昏
-    if (ctx.setTod && ctx.getTod) {const want = R.route === 'B' ? 'night' : mday(R.tk.at) >= 960 ? 'dusk' : 'day'; if (ctx.getTod() !== want && ctx.getTod() !== 'sand') ctx.setTod(want);}
+    if (ctx.setTod && ctx.getTod) {const want = R.route === 'B' ? 'night' : mday(R.tk.at) >= 960 ? 'dusk' : 'day'; if (R.route === 'B' || (ctx.getTod() !== want && ctx.getTod() !== 'sand')) ctx.setTod(want);}
     horn(2); const c = content(R.route); say(r.name, c && c.welcome ? c.welcome : '船马上要离开东渡邮轮中心码头了，请站稳扶好。');
     ctx.emit && ctx.emit('cruise', 'depart');
   }
@@ -210,7 +197,7 @@ export async function makeCruiseRide(ctx) {
   const snap = (k, place) => {flash.style.transition = 'none'; flash.style.opacity = '.9'; requestAnimationFrame(() => {flash.style.transition = 'opacity .45s'; flash.style.opacity = '0';}); beep(1500); photoCard(place, routeLine()); gotPhoto(k);};
   // 望远镜：镜头拉近看景点（开着船时看最近的景点，停在码头看海沧大桥），8 秒或 F 结束
   const scope = k => {const w = iaW(k), cam = ctx.camera || (window.__v2 && window.__v2.camera); if (!w || !cam) return;
-    let best = null, bd = 1e9; const all = [...ROUTES.A.stops, ...ROUTES.B.stops]; for (const [, id, [tx, tz]] of all) {const d = Math.hypot(tx - w[0], tz - w[2]); if (d < bd) {bd = d; best = [id, tx, tz];}}
+    let best = null, bd = 1e9; const all = Object.values(ROUTES).flatMap(r => r.stops); for (const [, id, [tx, tz]] of all) {const d = Math.hypot(tx - w[0], tz - w[2]); if (d < bd) {bd = d; best = [id, tx, tz];}}
     const P = P_(); if (best) P.yaw = Math.atan2(best[1] - w[0], best[2] - w[2]); P.pitch = .02;
     R.scope = {k, t: 8, cam, fov0: cam.fov}; R.seat = {X: D.ia[k][0], Y: D.ia[k][1], Z: D.ia[k][2], k, kind: 'scope'};
     const nm = best ? (spotText(R.route || 'A', best[0])[0] || FALLBACK[best[0]]) : '海面'; toast('望远镜', `镜头拉近：${nm} · 鼠标转一转 · F 放下`); snap(k, nm + '（望远镜）');};
@@ -244,7 +231,7 @@ export async function makeCruiseRide(ctx) {
       act: () => {const [n, p, d] = SHOP[shopI++ % SHOP.length]; const r = use({n, p, kind: 'bag', id: n, d}); if (!r.ok) {no(r); return;} beep(1300); toast('买了' + n, `¥${p} · 放进背包（现在有 ${r.count} 件）`);}},
     {k: 'ia_shuffle', r: 2.6, label: () => ['玩沙狐球', '¥10 一局 · 和电脑比三回合'], act: () => {
       if (shuffleOpen) return;
-      import('./shuffle.js?v=670').then(m => {if (!m.openShuffle) throw 0; if (!W() || !W().spend(10, '鼓浪屿号 · 沙狐球')) {no({msg: '钱不够：一局 ¥10'}); return;}
+      import('./shuffle.js?v=671').then(m => {if (!m.openShuffle) throw 0; if (!W() || !W().spend(10, '鼓浪屿号 · 沙狐球')) {no({msg: '钱不够：一局 ¥10'}); return;}
         // 再来一局也收 ¥10，钱不够就不开新局（shuffle.js 的 onAgain 钩子）
         // C 模式（玩法设计 12-03）：站到发球线、镜头顺着球道看，面板不盖黑遮罩、球道靠右；面板关掉（离开 / Esc）就放人
         {const a = D.ia.ia_shuffle; R.seat = {X: a[0], Y: a[1], Z: a[2], k: 'ia_shuffle', kind: 'game'}; if (window.xmUI && xmUI.hold) xmUI.hold('shuffle'); if (ctx.panelMode) ctx.panelMode('shuffle', true); const w = iaW('ia_shuffle'), P = P_(); P.yaw = w[3]; P.pitch = -.25;}
@@ -273,7 +260,7 @@ export async function makeCruiseRide(ctx) {
 
   // ---- F 键、每帧 ----
   let cur = null;
-  addEventListener('keydown', e => {if (e.code !== 'KeyF' || cut || !(ctx.getMode && ctx.getMode() === 'walk')) return;
+  addEventListener('keydown', e => {if (booking.busy() || e.code !== 'KeyF' || cut || !(ctx.getMode && ctx.getMode() === 'walk')) return;
     if (R.seat) {if (R.scope) endScope(); getUp(); e.stopImmediatePropagation(); return;}
     if (cur) {cur.act(); e.stopImmediatePropagation();}}, true);
   let stepped = false;
@@ -294,7 +281,7 @@ export async function makeCruiseRide(ctx) {
     const here = onShip(P);
     if (here && (R.tk || R.st !== 'dock')) {
       let l2 = '';
-      if (R.st === 'dock') {const m = Math.ceil(R.tk.at - now()); l2 = m > 0 ? `${hhmm(R.tk.at)} 开船 · 还有 ${m} 分钟 · 按住 Shift 快进` : '马上开船';}
+      if (R.st === 'dock') {const m = Math.ceil(R.tk.at - now()); l2 = m > 0 ? `${dayText(R.tk.at, now())} ${hhmm(R.tk.at)} 开船 · 还有 ${m} 游戏分钟 · Y 导览可跳到开船 / Shift 快进` : '马上开船';}
       else if (R.st === 'sail' && R.route) {const r = ROUTES[R.route]; if (R.hold > 0) l2 = `正在 ${spotText(R.route, r.stops[R.si][1])[0]} · 停 ${Math.ceil(R.hold)} 秒`;
         else {const nx = R.si < r.stops.length ? spotText(R.route, r.stops[R.si][1])[0] : '东渡码头', d = (R.si < r.stopS.length ? r.stopS[R.si] : r.len) - R.s; l2 = `下一站：${nx} · 约 ${Math.max(1, Math.round(d / VMAX / 60))} 分钟 · ${(R.v * 1.944).toFixed(0)} 节${shift ? ' · 快进 ×6' : ''}`;}}
       else l2 = '靠港中';
@@ -302,14 +289,14 @@ export async function makeCruiseRide(ctx) {
     } else bar.style.display = 'none';
     // F 提示
     cur = null;
-    if (!P || cut || !here || !(ctx.getMode && ctx.getMode() === 'walk')) {show(); return;}
+    if (!P || cut || booking.busy() || !here || !(ctx.getMode && ctx.getMode() === 'walk')) {show(); return;}
     if (R.seat) {show(R.scope ? '放下望远镜' : '起身', ''); return;}
     const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); let bd = 1e9;
     for (const o of IA) {const w = CS.ia[o.k] || iaW(o.k); if (!w || Math.abs(w[1] - P.y) > 1.6) continue; const dx = w[0] - P.x, dz = w[2] - P.z, d = Math.hypot(dx, dz); if (d > o.r) continue; const dot = (dx * fx + dz * fz) / (d || 1); if (d > 1 && dot < .2) continue; const sc = d - dot * .6; if (sc < bd) {bd = sc; cur = o;}}
     if (cur) {const [a, b] = cur.label(); show(a, b);} else show();
   });
 
-  const api = {buy, ckLabel, passText, boardPos, onBoard, deckList, deckGo, liftTo, interact: k => {const o = IA.find(o => o.k === k); if (o) o.act();}, sailing: () => R.st !== 'dock', state: () => ({st: R.st, tk: R.tk, route: R.route, s: Math.round(R.s), v: R.v, si: R.si, hold: R.hold, onboard: R.onboard, seat: R.seat && R.seat.k}), R, ROUTES,
+  const api = {buy, openBooking, skipToDeparture, bookingBusy: booking.busy, ckLabel, passText, boardPos, onBoard, deckList, deckGo, liftTo, interact: k => {const o = IA.find(o => o.k === k); if (o) o.act();}, sailing: () => R.st !== 'dock', state: () => ({st: R.st, tk: R.tk, route: R.route, s: Math.round(R.s), v: R.v, si: R.si, hold: R.hold, onboard: R.onboard, seat: R.seat && R.seat.k}), R, ROUTES,
     dbg: {depart: () => {if (!R.tk) R.tk = {r: 'A', at: now(), buffet: false, drink: false}; depart();}, jump: s => {R.s = s; const r = ROUTES[R.route]; R.si = r.stopS.filter(x => x < s).length; const [x, z] = posAt(r, s); setPose(x, z, faceAt(r, s));}, home: () => {setPose(HOME.x, HOME.z, HOME.f); R.st = 'dock';}, iaW}};
   console.log(`坐邮轮：环鼓浪屿 ${(ROUTES.A.len / 1000).toFixed(1)} 公里、鹭江夜游 ${(ROUTES.B.len / 1000).toFixed(1)} 公里，船上互动 ${IA.length} 个`);
   return ctx.cruiseRide = api;
