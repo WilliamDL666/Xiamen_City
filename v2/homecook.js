@@ -174,7 +174,8 @@ function drawBottle(g, id, cx, by, w, h) {   // 调料瓶（原来就有插画�
 let SEQ = 0;   // 面板编号，每个面板一个独立 id / 样式
 export function openHomeCook(opts = {}) {
   const dishId = DISHES[opts.dish] ? opts.dish : 'squid';
-  const dish = DISHES[dishId], scene = !!opts.scene;
+  const baseDish = DISHES[dishId], dish = dishId === 'fish' && opts.fishName ? {...baseDish, name: '清蒸' + opts.fishName, steps: baseDish.steps.map(st => ({...st, t: st.t.replaceAll('鲳鱼', opts.fishName), name: st.name === '鲳鱼' ? opts.fishName : st.name}))} : baseDish, scene = !!opts.scene;
+  const ingName = {...ING_NAME, fish: opts.fishName || ING_NAME.fish};
   const toast = typeof opts.toast === 'function' ? opts.toast : null;
   const onEnd = typeof opts.onEnd === 'function' ? opts.onEnd : null;
   const uid = 'hc' + (++SEQ), ac = new AbortController(), signal = ac.signal;
@@ -382,8 +383,8 @@ export function openHomeCook(opts = {}) {
     if (!S.se.cnt[id]) S.se.cnt[id] = 0;
     S.se.cnt[id]++;
     const req = st.need[id] || 0;
-    if (req) note('加了 1 下' + ING_NAME[id] + '（' + S.se.cnt[id] + '/' + req + '）');
-    else { S.se.extra++; note('菜谱没让你加' + ING_NAME[id] + '，手重了', true); }
+    if (req) note('加了 1 下' + ingName[id] + '（' + S.se.cnt[id] + '/' + req + '）');
+    else { S.se.extra++; note('菜谱没让你加' + ingName[id] + '，手重了', true); }
     addFx(seasonTargetX(), seasonTargetY(), '#e8b46a', 4, 60);
   }
   function finishSeason() {
@@ -394,13 +395,13 @@ export function openHomeCook(opts = {}) {
   }
   function dropChip(p) {
     const st = S.act, d = S.drag; if (!d) return; S.drag = null;
-    if (st.k === 'wash') { if (inRect(LAY.sink, p.x, p.y, 12)) { S.w.inSink = true; S.w.prog = 0; note('按住水槽冲水，冲到「干净」就松手'); } else note('把小管拖到左边水槽里', true); return; }
+    if (st.k === 'wash') { if (inRect(LAY.sink, p.x, p.y, 12)) { S.w.inSink = true; S.w.prog = 0; note('按住水槽冲水，冲到「干净」就松手'); } else note('把' + (st.name || ingName[st.item]) + '拖到左边水槽里', true); return; }
     if (st.k === 'soak') { if (S.s.inBowl) { takeSoak(); } else if (inRect(LAY.saltbowl, p.x, p.y, 12) || inRect(LAY.sink, p.x, p.y, 12)) { S.s.inBowl = true; S.s.t = 0; note('花蛤在盐水里吐沙，等水变浑、沙吐干净'); } else note('把花蛤拖进盐水碗里', true); return; }
     if (st.k === 'order') {
       const v = vessel(); if (!inRect(v, p.x, p.y, 14)) { note('拖到' + (st.to === 'pot' ? '汤锅' : '炒锅') + '里再松手', true); return; }
       const want = st.items[S.ord.got];
-      if (d.id === want) { S.ord.got++; S.pan.items.push(d.id); addFx(p.x, p.y, '#ffd27a', 5, 80); if (S.ord.got >= st.items.length) finishStep(clamp(1 - S.ord.wrong * .34, 0, 1), S.ord.wrong ? '下锅了，顺序错了 ' + S.ord.wrong + ' 次' : '下锅顺序全对'); else note('下了' + ING_NAME[d.id] + '，接着下一样'); }
-      else { S.ord.wrong++; note('顺序不对：该先下「' + ING_NAME[want] + '」', true); }
+      if (d.id === want) { S.ord.got++; S.pan.items.push(d.id); addFx(p.x, p.y, '#ffd27a', 5, 80); if (S.ord.got >= st.items.length) finishStep(clamp(1 - S.ord.wrong * .34, 0, 1), S.ord.wrong ? '下锅了，顺序错了 ' + S.ord.wrong + ' 次' : '下锅顺序全对'); else note('下了' + ingName[d.id] + '，接着下一样'); }
+      else { S.ord.wrong++; note('顺序不对：该先下「' + ingName[want] + '」', true); }
       return;
     }
     if (st.k === 'plate') { if (inRect(serve(), p.x, p.y, 16)) { S.plateFood = true; addFx(serve().cx, serve().cy, '#ffd27a', 8, 90); finishStep(1, '装好盘了，冒热气'); } else note('拖到' + (st.to === 'bowl' ? '汤碗' : '盘子里'), true); }
@@ -676,14 +677,14 @@ export function openHomeCook(opts = {}) {
   }
   function seasonText() {
     const st = S.act, out = [];
-    for (const k in st.need) out.push(ING_NAME[k] + ' ' + (S.se.cnt[k] || 0) + '/' + st.need[k]);
+    for (const k in st.need) out.push(ingName[k] + ' ' + (S.se.cnt[k] || 0) + '/' + st.need[k]);
     return out.join(' · ');
   }
   function drawChips() {   // 砧板上的备料 + 拖拽中的食材
   const st = S.act; if (!st) return;
   if (st.k === 'wash') { if (!S.w.inSink && !S.drag) drawChip(st.item, LAY.boardChip, st.name); }
   else if (st.k === 'soak') { if (!S.s.inBowl && !S.drag) drawChip(st.item, LAY.boardChip, st.name); }
-  else if (st.k === 'order') { const rem = st.items.slice(S.ord.got), rects = chipRectsFor(rem.length); rem.forEach((id, i) => drawChip(id, rects[i], ING_NAME[id], S.drag && S.drag.i === i)); }
+  else if (st.k === 'order') { const rem = st.items.slice(S.ord.got), rects = chipRectsFor(rem.length); rem.forEach((id, i) => drawChip(id, rects[i], ingName[id], S.drag && S.drag.i === i)); }
   else if (st.k === 'chop') { const b = LAY.board; drawRaw(ctx, st.item, b.cx - b.w * .06, b.cy + b.h * .2, Math.min(b.w, b.h) * .42); txt(st.name, b.cx + b.w * .06, b.cy + b.h * .37, fs(9.5), 'rgba(90,58,29,.8)', 'center', 800); }
   if (S.drag) { if (st.k === 'plate') drawDish(ctx, dishId, S.ptr.x, S.ptr.y, Math.min(vessel().w, vessel().h) * .95); else drawRaw(ctx, S.drag.id, S.ptr.x, S.ptr.y, Math.min(LAY.board.w, LAY.board.h) * .5); }
 }
@@ -737,11 +738,11 @@ function drawChip(id, r, name, dim) {
   }
   function hintText() {
     const st = S.act; if (!st) return '';
-    const name = st.name || ING_NAME[st.item] || '';
+    const name = st.name || ingName[st.item] || '';
     if (st.k === 'wash') return S.w.inSink ? '按住水槽冲水，冲到「干净」就松手' : '把「' + name + '」拖到左边的水槽';
     if (st.k === 'soak') return S.s.inBowl ? '等花蛤吐干净沙，再把它拖出来' : '把花蛤拖进盐水碗里';
     if (st.k === 'chop') return '节奏条来回走，在绿色区间点刀  ' + S.ch.cuts + '/' + st.cuts;
-    if (st.k === 'order') return '按菜谱顺序把备料拖进' + (st.to === 'pot' ? '汤锅' : '炒锅') + '：' + st.items.slice(S.ord.got).map(i => ING_NAME[i]).join(' → ');
+    if (st.k === 'order') return '按菜谱顺序把备料拖进' + (st.to === 'pot' ? '汤锅' : '炒锅') + '：' + st.items.slice(S.ord.got).map(i => ingName[i]).join(' → ');
     if (st.k === 'heat') return '点旋钮调到「' + FIRES[st.fire] + '」，到绿色区点「关火起锅」';
     if (st.k === 'season') return '照菜谱：' + seasonText() + '，加完点「调味好了」';
     if (st.k === 'plate') return '把锅里的菜拖到' + (st.to === 'bowl' ? '汤碗' : '盘子') + '里';
@@ -796,7 +797,7 @@ function drawChip(id, r, name, dim) {
   }
   function meterText() {
     const st = S.act;
-    if (st.k === 'order') return '下锅顺序：' + st.items.map((i, k) => (k < S.ord.got ? '✓' : k === S.ord.got ? '▶' : '') + ING_NAME[i]).join(' → ');
+    if (st.k === 'order') return '下锅顺序：' + st.items.map((i, k) => (k < S.ord.got ? '✓' : k === S.ord.got ? '▶' : '') + ingName[i]).join(' → ');
     if (st.k === 'season') return '调味：' + seasonText();
     if (st.k === 'plate') return '把锅里的菜拖到' + (st.to === 'bowl' ? '汤碗' : '盘子');
     return '';
@@ -866,13 +867,15 @@ function drawChip(id, r, name, dim) {
   window.addEventListener('resize', () => { if (!closed) fit(); }, {signal});
   window.addEventListener('blur', () => { if (!closed) { S.w.hold = false; S.drag = null; } }, {signal});
   root.addEventListener('contextmenu', e => e.preventDefault(), {signal});
-  q('.again').addEventListener('click', () => { if (!closed) startDish(); }, {signal});
+  q('.again').hidden = opts.allowAgain === false; if (opts.finishText) q('.eat').textContent = opts.finishText;
+  q('.again').addEventListener('click', () => { if (!closed && opts.allowAgain !== false) startDish(); }, {signal});
   q('.eat').addEventListener('click', () => { close(); }, {signal});
   function close() {   // ---- 关闭：root、样式、监听、动画帧一次清干净 ----
     if (closed) return;
     closed = true;
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
     ac.abort();
+    call(opts.onClose);
     if (root.parentNode) root.remove();
     if (styleEl.parentNode) styleEl.remove();
     S.fx.length = 0; S.steam.length = 0; S.smoke.length = 0; S.parts.length = 0;

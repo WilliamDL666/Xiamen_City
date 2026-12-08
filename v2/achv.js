@@ -89,6 +89,12 @@ const ACHV = [
   {id: 'pc_1', cat: '娱乐', n: '电竞房初体验', d: '玩 1 局电竞小游戏', ic: '🖥️', goal: 1, r: 20, on: 'pcscore', count: 'times'},
   {id: 'pc_10', cat: '娱乐', n: '电竞房常客', d: '玩 10 局电竞小游戏', ic: '🎮', goal: 10, r: 60, on: 'pcscore', count: 'times'},
   // ---------------- 收集：照片 ----------------
+  // 钓鱼进阶：总奖励预算已满，这五项给成就称号，不额外增加经济奖励。
+  {id: 'angling_first', cat: '生活', n: '海钓第一竿', d: '钓到第一条海鱼', ic: '🎣', goal: 1, r: 0, on: 'fish_catch', count: 'times', fn: v => !!(v && v.id)},
+  {id: 'angling_5kinds', cat: '收集', n: '近海识鱼人', d: '钓到5种不同的海鱼', ic: '🐟', goal: 5, r: 0, on: 'fish_catch', count: 'unique', key: v => v && v.id},
+  {id: 'angling_rare', cat: '收集', n: '稀客上钩', d: '钓到一条稀有海鱼', ic: '✨', goal: 1, r: 0, on: 'fish_catch', count: 'times', fn: v => !!(v && v.id && v.rar === 2)},
+  {id: 'angling_big', cat: '收集', n: '大鱼来啦', d: '钓到单条超过60厘米的海鱼', ic: '📏', goal: 1, r: 0, on: 'fish_catch', count: 'times', fn: v => !!(v && v.id && v.size > 60)},
+  {id: 'angling_3spots', cat: '生活', n: '厦门海钓行家', d: '在鹭江道、演武大桥、海上世界都钓到鱼', ic: '🌊', goal: 3, r: 0, on: 'fish_catch', count: 'unique', key: v => v && ['lujiang', 'yanwu', 'seaworld'].includes(v.spot) ? v.spot : null},
   {id: 'photo_1', cat: '收集', n: '随手拍', d: '拍下第一张照片', ic: '📷', goal: 1, r: 20, on: 'photo', count: 'times'},
   {id: 'photo_20', cat: '收集', n: '百万摄影师', d: '拍 20 张照片', ic: '📸', goal: 20, r: 60, on: 'photo', count: 'times'},
   {id: 'photo_5spot', cat: '收集', n: '走拍厦门', d: '在 5 个不同地方拍照', ic: '🚶', goal: 5, r: 60, on: 'photo', count: 'unique'},
@@ -169,7 +175,7 @@ export function makeAchv(ctx) {
     let c = countOf(a);
     if (c >= a.goal) return;
     if (a.count === 'unique') {
-      const key = keyOf(a.on, v);
+      const key = a.key ? a.key(v) : keyOf(a.on, v);
       if (key == null) return;
       const arr = S.k[a.id] || (S.k[a.id] = []);
       if (arr.indexOf(key) >= 0) return;                    // 同一个参数不重复记

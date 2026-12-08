@@ -1,0 +1,70 @@
+{
+  "errors": [],
+  "money": 568,
+  "gear": {
+    "rod": 2,
+    "bait": "worm",
+    "stock": {
+      "shrimp": 5,
+      "worm": 4,
+      "lure": 0
+    }
+  },
+  "fish": {
+    "heidiao": {
+      "n": 1,
+      "max": 24.4
+    }
+  },
+  "bag": {
+    "家常菜·清蒸黑鲷": 1
+  },
+  "events": [
+    {
+      "e": "fish_catch",
+      "v": {
+        "id": "heidiao",
+        "name": "黑鲷",
+        "size": 24.4,
+        "rar": 0,
+        "spot": "lujiang"
+      }
+    },
+    {
+      "e": "home_cook",
+      "v": {
+        "dish": "fish",
+        "fish": "黑鲷",
+        "score": 89,
+        "stars": 3
+      }
+    }
+  ],
+  "achievements": [
+    {
+      "id": "angling_first",
+      "c": 1,
+      "done": true
+    },
+    {
+      "id": "angling_5kinds",
+      "c": 1,
+      "done": false
+    },
+    {
+      "id": "angling_rare",
+      "c": 0,
+      "done": false
+    },
+    {
+      "id": "angling_big",
+      "c": 0,
+      "done": false
+    },
+    {
+      "id": "angling_3spots",
+      "c": 1,
+      "done": false
+    }
+  ]
+}

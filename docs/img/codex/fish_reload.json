@@ -1,0 +1,48 @@
+{
+  "errors": [],
+  "money": 1000,
+  "gear": {
+    "rod": 2,
+    "bait": "worm",
+    "stock": {
+      "shrimp": 5,
+      "worm": 4,
+      "lure": 0
+    }
+  },
+  "fish": {
+    "heidiao": {
+      "n": 1,
+      "max": 24.4
+    }
+  },
+  "bag": {},
+  "events": [],
+  "achievements": [
+    {
+      "id": "angling_first",
+      "c": 1,
+      "done": true
+    },
+    {
+      "id": "angling_5kinds",
+      "c": 1,
+      "done": false
+    },
+    {
+      "id": "angling_rare",
+      "c": 0,
+      "done": false
+    },
+    {
+      "id": "angling_big",
+      "c": 0,
+      "done": false
+    },
+    {
+      "id": "angling_3spots",
+      "c": 1,
+      "done": false
+    }
+  ]
+}

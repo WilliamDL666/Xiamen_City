@@ -8,8 +8,8 @@
 // 平面在自己的坐标里：x 横向，z 朝海为正，y 从地板算起；整组按塔楼位置、朝海方向摆到世界里。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {buildUpper} from './penthouse_up.js?v=669';
-import {makePlayer, filmList} from './media.js?v=669';   // 影音室放片（玩法设计）
+import {buildUpper} from './penthouse_up.js?v=670';
+import {makePlayer, filmList} from './media.js?v=670';   // 影音室放片（玩法设计）
 
 export function makePenthouse(ctx, T) {
   const {THREE, scene, W, ground} = ctx;
@@ -642,7 +642,8 @@ export function makePenthouse(ctx, T) {
     box(KX - 2.5, KX - 1.9, .94, 1.3, -9.4, -8.85, M({color: '#c8ccd0', metalness: .6, roughness: .3})); box(KX - 2.45, KX - 2.05, 1.0, 1.24, -8.86, -8.84, ovenWin); box(KX - 1.98, KX - 1.93, 1.0, 1.24, -8.86, -8.83, darkM);
     box(KX + .7, KX + 1.3, .94, .97, -9.6, -9.2, woodM); box(KX + 1.32, KX + 1.42, .94, 1.2, -9.55, -9.3, darkM); for (let k = 0; k < 3; k++) box(KX + 1.34 + k * .025, KX + 1.35 + k * .025, 1.2, 1.32, -9.5, -9.45, steelM);
     cyl(KX + 2.3, -9.4, .09, .1, .94, 1.16, steelM, 14); box(KX + 2.38, KX + 2.42, 1.0, 1.12, -9.42, -9.38, darkM);}
-  MORE.push({id: 'cook', x: KX - .3, z: -7.15, r: 1.7, label: () => ['煮一碗沙茶面', '中岛的电磁炉 · 体力 +25 · 每天一碗'], act: () => eat({n: '自己煮的沙茶面', id: 'home_scm', st: 25, daily: 1, d: '在家用虾干熬的沙茶汤底，加大肠、鱿鱼、豆腐泡', dailyMsg: '今天的沙茶酱用完了，明天阿姨会再熬一锅'}, r => {puff(KX - .25, 1.3, -9.15, 5); snd2(300, 200, .6, .05, 'sawtooth'); toast('煮了一碗沙茶面', '虾干熬的沙茶汤底，加大肠、鱿鱼、豆腐泡 · 体力 +' + r.gain);})});
+  const cookNoodle = () => eat({n: '自己煮的沙茶面', id: 'home_scm', st: 25, daily: 1, d: '在家用虾干熬的沙茶汤底，加大肠、鱿鱼、豆腐泡', dailyMsg: '今天的沙茶酱用完了，明天阿姨会再熬一锅'}, r => {puff(KX - .25, 1.3, -9.15, 5); snd2(300, 200, .6, .05, 'sawtooth'); toast('煮了一碗沙茶面', '虾干熬的沙茶汤底，加大肠、鱿鱼、豆腐泡 · 体力 +' + r.gain);});
+  MORE.push({id: 'cook', x: KX - .3, z: -7.15, r: 1.7, label: () => ctx.fishCook && ctx.fishCook.stock().length ? ['厨房 · 做自己钓的鱼', '清蒸鲜鱼，或照旧煮一碗沙茶面'] : ['煮一碗沙茶面', '中岛的电磁炉 · 体力 +25 · 每天一碗'], act: () => {if (ctx.fishCook && ctx.fishCook.stock().length) ctx.fishCook.open({noodle: cookNoodle}); else cookNoodle();}});
   {const pt = (sx, sz, tx, tz) => {const [x, z] = L2W(sx, sz), [X, Z] = L2W(tx, tz); return {x, z, y: Yf, yaw: Math.atan2(X - x, Z - z)};};   // 地编 12-04：厨房点位给做饭（人站的位置 + 面朝灶台 / 冰箱）
     (ctx.homeKitchens = ctx.homeKitchens || {}).dijing = {n: '帝景苑大平层', stove: pt(KX - .3, -7.6, KX - .3, -9), fridge: pt(FRX, FRZ + 1.25, FRX, FRZ)};}
   (ctx.homeFrames = ctx.homeFrames || {}).dijing = {L2W, W2L, y: Yf, inside: (x, z) => inRR(x, z, .4) && !(x > px0 - .3 && x < px1 + .3 && z > pz0 - .3 && z < pz1 + .3), box: [-ht, ht, -hs, hs], door: [0, CZ1 + 1.3]};   // 地编 12-05：摆家具格子用（homegrid.js）；室内泳池那片（池边外扩 0.3 米）不算能摆
@@ -881,7 +882,7 @@ export function makePenthouse(ctx, T) {
       seat({kind: 'sit', x: TTX - .6, z: TTZ - .95, dy: -.6, face: [.3, 1], pitch: -.35, out: [TTX - .6, TTZ - 1.7]});
       if (window.xmUI && xmUI.hold) xmUI.hold('tea'); if (ctx.panelMode) ctx.panelMode('tea', true);   // 玩法设计：C 模式藏底栏、右侧 HUD（jobs.js）
         // UI设计 12-03：小游戏开着时弹窗排队、教学卡藏起来
-      import('./tea.js?v=669').then(m => m.openTea({scene: true, tea: '安溪铁观音', toast, onEnd: g => {
+      import('./tea.js?v=670').then(m => m.openTea({scene: true, tea: '安溪铁观音', toast, onEnd: g => {
         if (window.xmUI && xmUI.release) xmUI.release('tea'); if (ctx.panelMode) ctx.panelMode('tea', false);
         if (g.quit) {toast('这泡不泡了', `做完 ${g.steps || 0} 步 · ${g.score || 0} 分 · 不算数 · F 起身`); return;}
         const want = Math.round(6 + (g.score || 0) * .14);

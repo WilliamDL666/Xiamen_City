@@ -105,6 +105,8 @@ export function makePlay(ctx) {
       if (S && Math.abs(S.v) > 1.5) return '先把车停稳';
       if (RR && (RR.st === 'trip' || (RR.st === 'pickup' && RR.boarded))) return '车上有乘客，先把人送到';}
     // 地铁上：当提前下车（票进闸时已经扣了），在 teleport 里下车（总策划 12-06）
+    if (ctx.fishing && ctx.fishing.busy()) return '正在钓鱼，先收竿（Esc）';
+    if (ctx.fishCook && ctx.fishCook.busy()) return '正在做饭，先收起厨房面板（Esc）';
     if (ctx.work && ctx.work.cur && ctx.work.cur()) return '正在上班，先下班（Esc）';
     if (ctx.sport && ctx.sport.busy && ctx.sport.busy()) return '正在运动，先结束（Esc）';
     if (ctx.myboat && ctx.myboat.busy()) return '正在开船，靠码头按 F 下船（连按两次 Esc 叫拖船）';

@@ -1,10 +1,12 @@
+import {BAITS, RODS, makeFishGear} from './fishgear.js?v=670';
+import {makeFishCook} from './fishcook.js?v=670';
 // ---------- P1 海边钓鱼（任务书 40 · P1）----------
 // 三个钓点（照厦门实景）：鹭江道轮渡码头旁护栏边、演武大桥观景平台、海上世界码头。
 // 玩法：站在钓点 3 米内按 F → 按住鼠标蓄力、松开抛竿 → 浮漂下沉时点一下钩住 → 收线张力条（按住增张力、松开减，鱼会左右窜）
 // 鱼：10 种厦门常见真实海鱼，分普通 / 少见 / 稀有；不同钓点、不同时段出的鱼不一样；偶尔钓上垃圾。
-// 钓上来：卖钱 / 放生；图鉴记「钓过几只、最大尺寸」（localStorage xm.fish）；发事件 fish_catch。
+// 钓上来：卖钱 / 带回家做清蒸鱼 / 放生；图鉴记「钓过几只、最大尺寸」（localStorage xm.fish）；发事件 fish_catch。
 // 表现：钓点摆一套渔具（鱼桶 + 竿架），浮漂是水面上一个小红球；界面用 DOM + Canvas 2D 覆盖层，不改 3D 场景其它东西。
-// 对外：ctx.fishing = {open(spotId), close(), spots, dex(), sellAll()}；其它系统按 ctx.fishing.busy() 判占用。
+// 对外：ctx.fishing = {open(spotId), close(), spots, dex(), gear, sellAll()}；其它系统按 ctx.fishing.busy() 判占用。
 
 export async function makeFishing(ctx) {
   const { THREE, scene } = ctx;
@@ -33,6 +35,9 @@ export async function makeFishing(ctx) {
   ];
   const TRASH = [{ n: '一只拖鞋', price: 1, img: 'trash_slipper' }, { n: '一个塑料瓶', price: 1, img: 'trash_bottle' }, { n: '一团海草', price: 1, img: 'trash_seaweed' }, { n: '一个旧鱼钩', price: 2, img: 'trash_hook' }];
   const PIC = k => `../assets/ui/fish/${k}.webp`;   // 总策划 12-07：鱼和垃圾的图鉴插画（外包任务书 41 第 3 节）
+
+  const gear = makeFishGear(ctx, DB, save);
+  makeFishCook(ctx, FISH);
 
   // ===== 三个钓点（坐标来自游戏里的 spot / 码头数据，往海一侧偏 2.5 米）=====
   // 坐标 2026-12-06 按总策划验收意见改：每个钓点离其他「按 F」交互点 25 米以上（原来鹭江道钓点在轮渡码头栈桥里，和「按 F 买船票」抢键）
@@ -138,15 +143,35 @@ export async function makeFishing(ctx) {
 <div class="zl"><span style="left:14%">太松</span><span style="left:55%">刚好 · 鱼往哪窜就跟着调</span><span style="left:91%">太紧</span></div>
 <div class="pgw"><span>收线</span><div class="trk"><i class="fill"></i></div></div></div>
 <div class="tip"></div></div></div>
-<div class="rs"></div><div class="dex"></div>`;
+<div class="rs"></div><div class="dex"></div><div class="prep"></div>`;
   document.body.appendChild(ui);
   const btm = ui.querySelector('.btm'), lbEl = ui.querySelector('.hd .lb'), valEl = ui.querySelector('.hd .val');
   const chFill = ui.querySelector('.m-charge .fill'), hkFill = ui.querySelector('.m-hook .fill'), pgFill = ui.querySelector('.pgw .fill');
   const ndl = ui.querySelector('.ten .ndl'), fishMk = ui.querySelector('.ten .fish');
   const tipEl = ui.querySelector('.tip'), rsEl = ui.querySelector('.rs'), dexEl = ui.querySelector('.dex');
+  const prepEl = ui.querySelector('.prep');
   const dexBtn = ui.querySelector('.dexbtn'); if (dexBtn) dexBtn.addEventListener('click', e => {e.stopPropagation(); openDex();});
   const setUI = on => { ui.style.display = on ? 'block' : 'none'; };
   const tip = t => { tipEl.textContent = t || ''; };
+
+  function showPrep(msg = '') {
+    const state = gear.state(), next = RODS[state.rod + 1], rod = gear.rod();
+    prepEl.innerHTML = `<h3>钓点小铺 · 抛竿前准备</h3><p>${R.spot ? R.spot.n : ''} · 钱包 ¥${ctx.wallet ? Math.round(ctx.wallet.money) : 0}</p><p>首次赠送 5 份虾；鱼饵只改变偏好，地点、时段和稀有度仍然生效。</p><div class="msg" role="status">${msg}</div>
+${BAITS.map(b => `<div class="bait"><div><b>${b.n} ${gear.have(b.id) ? '×' + gear.have(b.id) : '未拥有'}</b><small>${b.hint}${b.consume ? ' · 每次抛竿用一份' : ''}</small></div><div><button data-bait="${b.id}" aria-pressed="${state.bait === b.id}" ${!gear.have(b.id) ? 'disabled' : ''}>${state.bait === b.id ? '已选' : '选择'}</button><button data-buy-bait="${b.id}" ${!b.consume && gear.have(b.id) ? 'disabled' : ''}>¥${b.price} / ${b.pack}${b.consume ? '份' : '枚'}</button></div></div>`).join('')}
+<div class="rod"><b>${rod.n} · 升级 ${state.rod}/2</b><p>刚好区间 ${Math.round(rod.lo * 100)}%–${Math.round(rod.hi * 100)}% · 收线速度 ${Math.round(rod.speed / RODS[0].speed * 100)}%</p>${next ? `<button data-rod-upgrade>升级${next.n} · ¥${next.price}</button>` : '<strong>两次升级已完成</strong>'}</div><div class="actions"><button data-fish-start ${gear.have(state.bait) ? '' : 'disabled'}>用${gear.bait().n}开始钓鱼</button><button data-fish-close>收起</button></div>`;
+    prepEl.style.display = 'block';
+  }
+  prepEl.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return; e.stopPropagation();
+    if (b.dataset.bait) {gear.select(b.dataset.bait); showPrep();}
+    else if (b.dataset.buyBait) {const r = gear.buy(b.dataset.buyBait); showPrep(r.msg);}
+    else if (b.hasAttribute('data-rod-upgrade')) {const r = gear.upgrade(); showPrep(r.msg);}
+    else if (b.hasAttribute('data-fish-start')) {if (!gear.have(gear.state().bait)) return; prepEl.style.display = 'none'; btm.style.visibility = ''; R.st = 'charge'; R.t = 0; drawBar();}
+    else if (b.hasAttribute('data-fish-close')) close();
+  });
+  const gearStyle = document.createElement('style'); gearStyle.textContent = `
+#xfsh .dex{z-index:2}#xfsh .prep{display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,94vw);max-height:90dvh;overflow:auto;pointer-events:auto;box-sizing:border-box;background:var(--ui-cream);color:var(--ui-ink);padding:18px;border:2px solid var(--ui-rim2);border-radius:20px;box-shadow:var(--ui-shadow)}#xfsh .prep h3{margin:0 0 8px;font-size:20px}#xfsh .prep p{font-size:12px;line-height:1.5;color:var(--ui-text2);margin:6px 0}#xfsh .prep .bait{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line2)}#xfsh .bait>div{min-width:0}#xfsh .bait small{display:block;font-size:12px;line-height:1.5;color:var(--ui-text2)}#xfsh .bait>div:last-child{display:flex;align-items:center;gap:6px;flex-shrink:0}#xfsh .prep button{min-height:40px;border:2px solid var(--ui-rim2);border-radius:12px;background:var(--ui-cream2);color:var(--ui-ink);font:inherit;font-size:12px;padding:6px 10px;cursor:pointer}#xfsh .prep button[aria-pressed=true]{border-color:var(--ui-mint);font-weight:900}#xfsh .prep button:disabled{opacity:.55;cursor:default}#xfsh .prep .rod{padding:12px 0}#xfsh .prep .actions{display:flex;justify-content:space-between;gap:8px}#xfsh .prep [data-fish-start]{background:var(--ui-orange);font-weight:800}#xfsh .prep .msg{color:var(--ui-orange-t);font-size:13px;min-height:18px}#xfsh .prep button:focus-visible{outline:3px solid var(--ui-sky);outline-offset:2px}#xfsh .rs button{min-height:40px;margin:4px} @media(max-width:480px){#xfsh .bait{flex-direction:column}#xfsh .btm{bottom:90px}} @media(prefers-reduced-motion:reduce){#xfsh *{animation:none!important}}`;
+  document.head.appendChild(gearStyle);
 
   // ===== 状态机 =====
   // idle 待机 → charge 蓄力 → fly 抛竿飞行 → wait 等咬钩 → hook 咬钩窗口 → reel 收线 → result
@@ -162,7 +187,7 @@ export async function makeFishing(ctx) {
   function rollFish(spotId) {
     const m = mday();
     const pool = FISH.filter(f => f.spots.includes(spotId) && (!f.hours.length || f.hours.some(([a, b]) => a <= b ? (m >= a && m < b) : (m >= a || m < b))));
-    const w = pool.map(f => f.rar === 0 ? 10 : f.rar === 1 ? 4 : 1);
+    const w = pool.map(f => gear.weight(f));
     const sum = w.reduce((a, b) => a + b, 0); let r = Math.random() * sum;
     for (let i = 0; i < pool.length; i++) { r -= w[i]; if (r <= 0) return pool[i]; }
     return pool[pool.length - 1] || FISH[0];
@@ -178,9 +203,9 @@ export async function makeFishing(ctx) {
 
   function open(spotId) {
     const s = SPOTS.find(q => q.id === spotId) || nearSpot; if (!s) return false;
-    if (ctx.fishing.busy()) return false;
-    R.st = 'charge'; R.spot = s; R.power = 0; R.chargeUp = false; R.t = 0; R.hooked = false; R.fish = null; R.caught = null;
-    setUI(true); btm.style.visibility = ''; rsEl.style.display = 'none'; dexEl.style.display = 'none'; tip('按住鼠标蓄力，松开抛竿 · Esc 收起');
+    if (ctx.fishing.busy() || (ctx.fishCook && ctx.fishCook.busy())) return false;
+    R.st = 'prep'; R.hold = false; R.spot = s; R.power = 0; R.chargeUp = false; R.t = 0; R.hooked = false; R.fish = null; R.caught = null;
+    setUI(true); btm.style.visibility = 'hidden'; showPrep(); rsEl.style.display = 'none'; dexEl.style.display = 'none'; tip('按住鼠标或空格蓄力，松开抛竿 · Esc 收起');
     if (document.pointerLockElement) document.exitPointerLock();
     if (window.xmUI && xmUI.hold) xmUI.hold('fishing');
     return true;
@@ -189,16 +214,17 @@ export async function makeFishing(ctx) {
   function again() {const s = R.spot; if (!s) return close(); R.st = 'idle'; open(s.id);}
   function close() {
     R.st = 'idle'; R.spot = null; R.chargeUp = false; R.hooked = false;
-    bobber.visible = false; rodG.visible = false; fishLine.visible = false; setUI(false); rsEl.style.display = 'none'; dexEl.style.display = 'none';
+    prepEl.style.display = 'none'; bobber.visible = false; rodG.visible = false; fishLine.visible = false; setUI(false); rsEl.style.display = 'none'; dexEl.style.display = 'none';
     if (window.xmUI && xmUI.release) xmUI.release('fishing');
   }
   const busy = () => R.st !== 'idle';
 
   // ===== 输入：鼠标按住蓄力/收线，点击钩鱼 =====
   const onDown = e => {
+    if (e.button != null && e.button !== 0) return;
     if (!busy()) return;
-    if (rsEl.style.display !== 'none' || dexEl.style.display !== 'none') return;
-    if (e.target && e.target.closest && e.target.closest('#xfsh .rs,#xfsh .dex')) return;
+    if (R.st === 'prep' || rsEl.style.display !== 'none' || dexEl.style.display !== 'none') return;
+    if (e.target && e.target.closest && e.target.closest('#xfsh button,#xfsh .prep,#xfsh .rs,#xfsh .dex')) return;
     e.preventDefault(); e.stopPropagation();
     if (R.st === 'charge') { R.chargeUp = true; return; }
     if (R.st === 'hook') { R.hooked = true; R.st = 'reel'; R.tension = .5; R.elapsed = 0; R.progress = 0; tip('收线：按住鼠标加张力、松开减张力，让鱼保持在中间'); return; }
@@ -207,7 +233,7 @@ export async function makeFishing(ctx) {
   const onUp = e => {
     if (!busy()) return;
     if (R.st === 'charge' && R.chargeUp) {
-      R.chargeUp = false; R.st = 'fly'; R.t = 0;
+      R.chargeUp = false; if (!gear.cast()) {R.st = 'prep'; btm.style.visibility = 'hidden'; showPrep('鱼饵用完了，补充后再抛竿'); return;} R.st = 'fly'; R.t = 0;
       const pt = castPoint(); R.pos = pt; R.dist = 8 + R.power * 12;
       bobber.position.set(pt[0], ctx.ground ? Math.max(0.05, ctx.ground(pt[0], pt[1])) : .05, pt[1]); bobber.visible = true;
       R.biteT = 1.6 + Math.random() * 3.4;   // 抛出去后 1.6~5 秒咬钩
@@ -221,8 +247,12 @@ export async function makeFishing(ctx) {
   addEventListener('keydown', e => {
     if (!busy()) return;
     if (e.code === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); close(); return; }
+    if (e.code === 'Space' && !e.repeat) {e.stopImmediatePropagation(); e.preventDefault(); onDown(e); return;}
     if (e.code === 'KeyV') { e.stopImmediatePropagation(); e.preventDefault(); openDex(); }   // 只在钓鱼界面里能开图鉴（全局 V 已去掉，不和开船切视角抢键）
   }, true);
+
+  addEventListener('keyup', e => {if (busy() && e.code === 'Space') {e.stopImmediatePropagation(); e.preventDefault(); onUp(e);}}, true);
+  addEventListener('blur', () => {R.hold = false; R.chargeUp = false;});
 
   // ===== F 交互（抢在其它系统前面）=====
   (ctx.fTake = ctx.fTake || []).push(() => !!nearSpot && !busy());
@@ -259,7 +289,7 @@ export async function makeFishing(ctx) {
     // 蓄力：来回涨（0→1→0），松开时取当前值
     if (R.st === 'charge') {
       R.t += dt; const ph = (R.t * .9) % 2; R.power = ph < 1 ? ph : 2 - ph;
-      tip(R.chargeUp ? `蓄力 ${Math.round(R.power * 100)}% · 松开抛竿` : '按住鼠标蓄力，松开抛竿 · Esc 收起');
+      tip(R.chargeUp ? `蓄力 ${Math.round(R.power * 100)}% · 松开抛竿` : `${gear.bait().n} · ${gear.rod().n} · 按住鼠标或空格蓄力，松开抛竿`);
     } else if (R.st === 'fly') {
       R.t += dt; if (R.t > .45) { R.st = 'wait'; R.t = 0; }
     } else if (R.st === 'wait') {
@@ -283,8 +313,8 @@ export async function makeFishing(ctx) {
       if (R.tension >= .995) { R.st = 'result'; R.caught = { trash: true, n: '线断了，鱼跑了', price: 0 }; showResult(); }
       else if (R.tension <= .005) { R.st = 'result'; R.caught = { trash: true, n: '线太松，鱼跑了', price: 0 }; showResult(); }
       // 收线进度：张力在绿区（0.35~0.75）时进度涨
-      const good = R.tension > .28 && R.tension < .82;
-      R.progress = (R.progress || 0) + (good ? dt * .34 / Math.sqrt((R.fish && R.fish.hp) || 1) : -dt * .08);   // 总策划 12-07：原来 1.4 秒就收完，改成 3～4 秒（越有劲的鱼越久）
+      const good = R.tension > gear.rod().lo && R.tension < gear.rod().hi;
+      R.progress = (R.progress || 0) + (good ? dt * gear.rod().speed / Math.sqrt((R.fish && R.fish.hp) || 1) : -dt * .08);   // 总策划 12-07：原来 1.4 秒就收完，改成 3～4 秒（越有劲的鱼越久）
       R.progress = Math.max(0, Math.min(1, R.progress));
       if (R.progress >= 1) {
         const f2 = R.fish || rollFish(R.spot.id), sz = sizeOf(f2);
@@ -308,7 +338,8 @@ export async function makeFishing(ctx) {
     else if (m === 'hook') hkFill.style.width = pct((R.biteWin || 0) / .85);
     else if (m === 'reel') {
       const t = R.tension, p = R.progress || 0;
-      ndl.style.left = pct(t); ndl.className = 'ndl' + (t < .28 ? ' lo' : t > .82 ? ' hi' : '');
+      ui.querySelector('.ten .lo').style.width = pct(gear.rod().lo); ui.querySelector('.ten .ok').style.width = pct(gear.rod().hi - gear.rod().lo); ui.querySelector('.ten .hi').style.width = pct(1 - gear.rod().hi);
+      ndl.style.left = pct(t); ndl.className = 'ndl' + (t < gear.rod().lo ? ' lo' : t > gear.rod().hi ? ' hi' : '');
       fishMk.style.left = pct(R.fishX || .5); fishMk.style.transform = (R.fishV || 0) > 0 ? 'scaleX(-1)' : '';
       pgFill.style.width = pct(p); valEl.textContent = Math.round(p * 100) + '%';
     }
@@ -324,13 +355,11 @@ export async function makeFishing(ctx) {
       save();
       emit('fish_catch', { id: c.f.id, name: c.f.n, size: c.size, rar: c.f.rar, spot: R.spot && R.spot.id });
       rsEl.innerHTML = `<img class="pic" src="${PIC('fish_' + c.f.id)}" alt=""><b>钓到 ${c.n}！</b><div class="sz">${c.size} 厘米 · ${['普通', '少见', '稀有'][c.f.rar]} · 约值 ¥${Math.round(c.price)}</div>
-<div><button class="sell">卖钱 ¥${Math.round(c.price)}</button><button class="keep g">放生</button></div>`;
-      rsEl.querySelector('.sell').onclick = () => {
-        try { if (ctx.wallet && ctx.wallet.add) ctx.wallet.add(Math.round(c.price), `卖鱼 · ${c.n}`); else if (ctx.wallet) ctx.wallet.money += Math.round(c.price); } catch (e) {}
-        DB.money += Math.round(c.price); save();
-        toast(`卖了 ¥${Math.round(c.price)}`, c.n); again();
+<div><button class="sell">卖钱 ¥${Math.round(c.price)}</button><button class="take">带走做饭</button><button class="keep g">放生</button></div>`;
+      for (const [selector, mode, title] of [['.sell', 'sell', `卖了 ¥${Math.round(c.price)}`], ['.take', 'take', '放进背包了'], ['.keep', 'release', '放生了']]) rsEl.querySelector(selector).onclick = () => {
+        if (!gear.settle(c, mode)) return;
+        toast(title, mode === 'take' ? c.n + ' · 回帝景苑厨房做清蒸鱼' : c.n); again();
       };
-      rsEl.querySelector('.keep').onclick = () => { toast('放生了', c.n + ' 游回去了'); again(); };
     } else {
       rsEl.innerHTML = `${c.img ? `<img class="pic" src="${PIC(c.img)}" alt="">` : ''}<b>${c.n || '什么也没钓到'}</b><div class="sz">${c.img ? '钓上来一堆垃圾，顺手带走扔掉' : '换个时机再来试试'}</div><div><button class="keep">好的</button></div>`;
       rsEl.querySelector('.keep').onclick = () => again();
@@ -375,7 +404,7 @@ export async function makeFishing(ctx) {
 
   // 图鉴里也记一条图鉴入口到「收藏」类 spot 提示（不强求）
   return ctx.fishing = {
-    open, close, busy, spots: SPOTS, dex: () => JSON.parse(JSON.stringify(DB)),
+    open, close, busy, gear, spots: SPOTS, dex: () => JSON.parse(JSON.stringify(DB)),
     sellAll: () => 0,
     list: () => FISH.map(f => ({ id: f.id, n: f.n, rar: f.rar })),
   };
