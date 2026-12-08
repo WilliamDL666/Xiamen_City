@@ -2,7 +2,7 @@
 // 小地图：步行/开车时车头朝上跟着转，俯瞰时上北下南，只标大地名和路名
 // 大地图：拖动平移、滚轮/双击/双指缩放；地名按缩放分级出现（区 → 街道、山、湖 → 社区、景点、学校 → 商店、餐馆、公交站），
 //         路名顺着路写；点一下弹出地点卡片，可以"去这里"；左上角能搜地名和路名
-import {ENTRANCES} from './entrances.js?v=671';
+import {ENTRANCES} from './entrances.js?v=672';
 // 入口图标（UI设计 U6）：门 = 橙色、轮渡 = 蓝色、缆车 = 青色；A 塔电梯在商场里面，并到商场正门那个图标上
 const ENT_IC = {door: ['#ff7a45', '门'], ferry: ['#2f8fe0', '船'], cable: ['#16a6a0', '缆']};
 const ENT_SHOW = ENTRANCES.filter(e => e.kind !== 'lift').map(e => {
@@ -167,6 +167,7 @@ export async function makeMinimap(ctx) {
     // 玩法设计 12-03：ctx.mapMarks = [{x, z, color, label}]（送快递的全部送货点，带编号的圆点）
     for (const mk of ctx.mapMarks || []) {const [px, py] = proj(mk.x, mk.z), r = 8 * dpr; g.beginPath(); g.arc(px, py, r, 0, 7); g.fillStyle = mk.color || '#2f6fb3'; g.fill(); g.lineWidth = 2 * dpr; g.strokeStyle = '#fff'; g.stroke();
       if (mk.label) {g.fillStyle = '#fff'; g.font = `bold ${10 * dpr}px Arial,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(mk.label, px, py + .5);}}
+    if (ctx.taskpoints && ctx.taskpoints.drawMap) ctx.taskpoints.drawMap(g, proj, dpr, Wc, Hc);   // 单机一期：任务点小图标（taskpoints.js；做完的不标）
 
     // ---- 文字：先大地名，再路名，再小地名和店；互相不压 ----
     const placed = [], boxes = [];

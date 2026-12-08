@@ -4,8 +4,8 @@
 // 用 toy.js 的 TOY.setLook 套到玩家出现的小人身上：上下车的小人（garage.js 听 'wear' 事件）、电动车骑手、摩托骑手。（拍照模式里没有玩家小人，所以不用套）
 // 衣帽间：镜头转到穿衣镜前正面看自己（摆一个和你一样的小人，镜头站在对面），屏幕左边一列分类，点一下当场换上；「运动服」「泳衣」成套也在里面。界面先用简单样式，UI设计 以后精修。
 // 对外：ctx.wear = {look(), set(patch), reset(), dress()}；变了发 ctx.emit('wear', look)。
-import {makeToy} from './toy.js?v=671';
-import {OUTFIT, HAIR_COLORS, PLAYER_DEFAULT, SETS} from './looks.js?v=671';
+import {makeToy} from './toy.js?v=672';
+import {OUTFIT, HAIR_COLORS, PLAYER_DEFAULT, SETS} from './looks.js?v=672';
 
 export function makeWear(ctx) {
   const {THREE, scene} = ctx, TOY = makeToy(THREE), PI = Math.PI;
@@ -68,6 +68,7 @@ body.xwear #toast{display:none!important}#xwear .ft .ok{background:#e8612d;color
   });
   function refresh() {draw(); if (dressing) {TOY.setLook(dressing.av, LOOK); dressing.av.traverse(o => {if (o.isMesh) o.castShadow = true;});}}
   function dress() {
+    if (ctx.openCharCreate) {ctx.openCharCreate(); return;}   // 单机一期：衣帽间改成打开捏脸换装界面（charcreate.js）；下面的老面板留着备用
     if (dressing) return;
     const PH = ctx.penthouse, P = ctx.__P; if (!PH || !PH.L2W || !P) {ctx.toast && ctx.toast('衣帽间', '要在帝景苑二楼的衣帽间换'); return;}
     const U = (PH.UP && PH.UP.U) || 0, fy = PH.Yf + U;

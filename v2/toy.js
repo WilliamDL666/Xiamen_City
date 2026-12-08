@@ -1,5 +1,6 @@
 // 玩具风（照宣传图）：圆滚滚的 Q 版小人、薄荷绿小圆车、橙色踏板车 + 黄色外卖箱。全部用圆角体块拼，哑光软塑料质感
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {makeAvatarParts} from './avatar_parts.js?v=672';   // 单机一期：玩家捏的小人（look.av）走 avatar_parts.js
 
 export function makeToy(THREE0, {lo = false} = {}) {
   // lo：街上成百辆的车用低模（圆角只切 1 段、圆柱球体面数减半），一辆从 1.2 万面降到一两千面；玩家自己的车还是高模
@@ -24,6 +25,7 @@ export function makeToy(THREE0, {lo = false} = {}) {
   //   bag        backpack 双肩包 / tote 帆布袋；bagColor
   // 部件都挂在腿、胳膊、头那几组下面：街上行人走路（着色器按组摆腿摆手）、骑车坐姿、上下车动画都会跟着动
   function chibi(o = {}) {
+    if (o.av) return makeAvatarParts(THREE0).build(o);   // 玩家捏好的小人（捏脸换装）：骑手、上下车、运动场里的你都用它
     if (o.hat === 'none' || o.glasses === 'none' || o.bag === 'none') o = {...o, hat: o.hat === 'none' ? null : o.hat, glasses: o.glasses === 'none' ? null : o.glasses, bag: o.bag === 'none' ? null : o.bag};   // 目录里的「不戴 / 不背」
     const g = new THREE.Group(), skin = M(o.skin || '#f6d2b8', {roughness: .7});
     const topC = o.topColor || o.shirt || '#4f86e0', botC = o.bottomColor || o.pants || '#3a3f47', shoeC = o.shoeColor || o.shoes || '#f4f4f2';

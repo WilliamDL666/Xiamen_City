@@ -6,10 +6,10 @@
 //   · 设置 App（ctx.phonePages.settings）：声音、无限体力、无限金钱、昼夜
 //   · 右侧追踪卡的「下一步」（xmUI.questNext）和折叠
 // 样式在 ui.css「手机」一节。
-import {NPC_ART, PHONE_ART, JOB_ART} from './ui_art.js?v=671';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
-import {workHTML, workClick, workReset} from './workui.js?v=671';   // 打工 App、上班提示、记分牌、下班结算（xmUI.workIn / workHud / workResult）
-import {sportsHTML, sportsClick, sportsReset} from './sportsui.js?v=671';
-import {LIFE_PAGES, lifeClick, lifeReset} from './lifeui.js?v=671';   // 第三期：网购、家居（摆放模式）、我的店（xmUI.placeMode），规则接 ctx.life   // 运动：计时牌、点球、投篮、节奏条、成绩弹窗（xmUI.sport*），手机「运动」App
+import {NPC_ART, PHONE_ART, JOB_ART} from './ui_art.js?v=672';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
+import {workHTML, workClick, workReset} from './workui.js?v=672';   // 打工 App、上班提示、记分牌、下班结算（xmUI.workIn / workHud / workResult）
+import {sportsHTML, sportsClick, sportsReset} from './sportsui.js?v=672';
+import {LIFE_PAGES, lifeClick, lifeReset} from './lifeui.js?v=672';   // 第三期：网购、家居（摆放模式）、我的店（xmUI.placeMode），规则接 ctx.life   // 运动：计时牌、点球、投篮、节奏条、成绩弹窗（xmUI.sport*），手机「运动」App
 const xmUI = window.xmUI = window.xmUI || {};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const IC = n => /^[a-z0-9_]+$/i.test(n) ? `<img src="../assets/ui/icons/${n}.png" alt="">` : `<span class="xp-em">${n}</span>`;   // 外包任务书 2：图标名是英文就用 png，传 emoji 就直接显示
@@ -97,13 +97,14 @@ xmUI.questNext = t => {
 
 // ================= 任务 App =================
 let tab = null, prevPg = null;
-const TABS = [['main', '主线'], ['side', '支线'], ['daily', '每日委托'], ['done', '已完成']];
+const TABS = [['main', '主线'], ['side', '支线'], ['daily', '每日委托'], ['tp', '任务点'], ['done', '已完成']];   // 任务点：单机一期 taskpoints.js
 function taskHTML() {
   const A = itemsAll(); if (!A) return '<div class="card tip">任务系统还没准备好</div>';
   const trk = A.tracked ? A.tracked.key : '';
   if (!tab) tab = trk.startsWith('side') ? 'side' : trk.startsWith('daily') ? 'daily' : 'main';
-  const cnt = {main: A.main.filter(o => !o.locked).length, side: A.side.length, daily: A.daily.length, done: A.done.length};
+  const cnt = {main: A.main.filter(o => !o.locked).length, side: A.side.length, daily: A.daily.length, done: A.done.length, tp: C() && C().taskpoints ? C().taskpoints.count() : 0};
   let h = `<div class="xp-tabs">${TABS.map(([k, n]) => `<button data-xp="tab:${k}" class="${tab === k ? 'on' : ''}">${n}<i>${cnt[k]}</i></button>`).join('')}</div>`;
+  if (tab === 'tp') return h + (C() && C().taskpoints ? C().taskpoints.phoneHTML() : '<div class="card tip">任务点还在加载</div>');   // 单机一期：任务点分类（taskpoints.js）
   const daily = C() && C().daily;
   if (daily) {if (tab === 'daily') return h + daily.phoneHTML(); h = daily.summaryHTML() + h;}
   if (tab === 'daily') {   // 每日委托：刷新倒计时（游戏时间；游戏里 1 分钟 = 现实 1 秒）
@@ -132,7 +133,7 @@ ${o.done ? `<div class="xq-btn"><span class="xq-paid">✓ 奖励已到账 +¥${o
 // 总策划 12-07：成就分类徽章（外包任务书 41 第 4 节），每类成就标题前一枚
 const ACHV_BADGE = {'生活': 'life', '娱乐': 'fun', '交通': 'traffic', '出游': 'trip', '逛': 'shop', '美食': 'food', '收集': 'collect', '接单': 'order'};
 const APPS = [['job', 'car', '接单'], ['work', 'app_job', '打工'], ['sport', 'app_sport', '运动'], ['play', 'app_play', '去玩'], ['clock', 'app_clock', '时间'], ['task', 'task', '任务'], ['wallet', 'wallet', '钱包'], ['map', 'map', '地图'],
-  ['stamp', 'stamp', '印章'], ['food', 'food', '美食'], ['bag', 'bag', '背包'], ['garage', 'garage', '车库'],
+  ['stamp', 'stamp', '印章'], ['food', 'food', '美食'], ['bag', 'bag', '背包'], ['garage', 'garage', '车库'], ['xp:avatar', '🧑', '形象'], ['xp:idcard', '证', '证件'],
   ['metro', 'metro', '地铁'], ['xp:guide', 'compass', '导览'], ['homes', 'home', '房产'], ['eshop', 'app_shop', '网购'], ['decor', 'app_home', '家居'], ['biz', 'app_biz', '我的店'], ['photos', 'app_photos', '相册'], ['achv', 'app_achv', '成就'], ['settings', 'gear', '设置']];   // 「说明」挪进设置页底部；「相册」是外包任务书 2 加的；「成就」是外包任务书 5 加的
 function homeHTML() {
   const c = C(), m = clock(), d = Math.floor(m / 1440) + 1, A = itemsAll(), t = A && A.tracked, W = c && c.wallet, G = c && c.game;
@@ -144,7 +145,7 @@ function homeHTML() {
 <div class="xp-wid"><div class="xp-clock">${hhmm(m)}</div><div class="xp-date">第 ${d} 天 · 厦门 · ${w}</div>
 <div class="xp-mini"><span>💰 ${W && W.infinite ? '∞' : '¥ ' + (W ? W.money.toLocaleString('zh-CN') : 0)}</span><span>🏷️ 印章 ${nSt} / ${nAll}</span><span>📋 委托 ${daily}</span></div></div>
 ${t ? `<button class="xp-trk${trkNpc ? ' hasav' : ''}" data-go="task">${trkNpc ? avatar(trkNpc) : ''}<span class="k">${esc(t.lb)}</span><b>${esc(t.t)}</b><small>下一步：${esc(xmUI.questNext(t) || t.d || '')}</small><i>›</i></button>` : ''}
-<div class="xp-apps">${APPS.map(([go, ic, nm]) => `<button class="xp-app" ${go.startsWith('xp:') ? `data-xp="${go.slice(3)}"` : `data-go="${go}"`}>${IC(ic)}<span>${nm}</span>${go === 'task' && daily ? `<em>${daily}</em>` : ''}</button>`).join('')}</div>
+<div class="xp-apps">${APPS.map(([go, ic, nm]) => `<button class="xp-app" ${go.startsWith('xp:') ? `data-xp="${go.slice(3)}"` : `data-go="${go}"`}>${IC(ic)}<span>${nm}</span>${go === 'task' && daily ? `<em>${daily}</em>` : ''}${go === 'xp:avatar' && c && c.avatar && c.avatar.hint() ? '<em>!</em>' : ''}</button>`).join('')}</div>
 </div>`;
 }
 
@@ -312,6 +313,8 @@ function install() {
       if (f) v.walkAt(f.x, f.z, f.yaw); else v.walkAt(o.at.x, o.at.z, 0);
       if (xmUI.tip) xmUI.tip({title: '到了附近', text: `${o.at.n || o.t} · 光柱指着的就是目标`, ms: 3500});
     }
+    else if (k === 'avatar') {c.phoneUI.toggle(false); if (c.openCharCreate) c.openCharCreate();}   // 单机一期：「形象」App → 捏脸换装界面（charcreate.js）
+    else if (k === 'idcard') {c.phoneUI.toggle(false); if (c.idcard) c.idcard.open();}   // 单机一期：「证件」App → 鹭岛居民证（idcard.js），点卡片翻面
     else if (k === 'guide') {c.phoneUI.toggle(false); const g = v.guide || c.guide; if (g && g.toggle) g.toggle(true);}
     else if (k === 'set') {
       if (a === 'snd') {const s = document.getElementById('snd'); if (s) s.click();}

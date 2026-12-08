@@ -8,9 +8,9 @@
 // 镜头取自 seat() 的座位眼睛位置，并继承机身俯仰、转弯侧倾；没有屏幕假窗框。
 // 事件：flight_tour（坐完一班）、flight_night（夜里坐完）→ achv.js。对外 ctx.flight = {busy(), state()}
 export async function makeFlight(ctx) {
-  if (/[?&]oldflight(?:&|$)/.test(location.search)) return (await import('./flight_legacy.js?v=671')).makeFlight(ctx);
+  if (/[?&]oldflight(?:&|$)/.test(location.search)) return (await import('./flight_legacy.js?v=672')).makeFlight(ctx);
   const {THREE} = ctx, PI = Math.PI, TAU = PI * 2;
-  const TX = await fetch('./data/content/shows.json?v=671').then(r => r.json()).then(j => j.flight).catch(() => null) || {};
+  const TX = await fetch('./data/content/shows.json?v=672').then(r => r.json()).then(j => j.flight).catch(() => null) || {};
   const pick = a => {a = (a || []).filter(s => !/六百八/.test(s)); return a.length ? a[Math.floor(Math.random() * a.length)] : '';};   // 外包写的「六百八」和定价对不上，不用那句
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
   const emit = (e, v) => {try {ctx.emit && ctx.emit(e, v);} catch (err) {}};
@@ -148,6 +148,7 @@ export async function makeFlight(ctx) {
       if (S.ticket) {toast('登机牌已经有了', '去安检，再到 1 号登机口'); return;}
       const W = ctx.wallet; if (!W || !W.spend(PRICE, '观光航班机票')) {toast('钱不够', `一张票 ¥${PRICE}，手里只有 ¥${W ? W.money : 0}`); return;}
       S.ticket = 1; S.sec = 0; save(); say(pick(TX.checkin) || '登机牌拿好', `观光航班 ¥${PRICE} · 下一步：安检`);
+      if (ctx.idcard) ctx.idcard.present('值机 · 高崎机场观光航班');   // 单机一期：值机出示鹭岛居民证（idcard.js）
       const sc = A.security[1] || A.security[0]; nav(sc, '安检', '过了安检去 1 号登机口');
     } else if (near.k === 'security') {
       if (!S.ticket) {toast('先值机', '值机柜台在进门那两排'); return;}
