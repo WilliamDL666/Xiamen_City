@@ -8,7 +8,8 @@
 //   扶梯湾：后面（−w）三段店面让出来，x −12～12、w −27.5～−11.4；剪刀扶梯沿 w 走：L1→L2、L3→L4 在 x −6，L2→L3 在 x 0
 //   直达电梯（v2/lift.js）：左边（−x）那段店面，两部，L1～L4 每层停
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeLifts} from './lift.js?v=675';
+import {makeLifts} from './lift.js?v=676';
+import {buildSm2More, SM2_BRIDGE} from './sm2_more.js?v=676';   // 能进的店、蓝楼影城电玩城、红楼美食街、天桥通道（12-10）
 
 const RCX = 27.9, RCZ = 11;                                   // 圆心在外壳本地坐标里的位置
 const LV = [.05, 5.25, 10.45, 15.65], TOP = 21.4, NAMES = ['L1', 'L2', 'L3', 'L4'];
@@ -19,7 +20,9 @@ const BAY = {x0: -12, x1: 12, z0: -27.5, z1: -11.4}, ENT = {x0: -4.4, x1: 4.4, z
 const E = [{xc: -6, wl: -16.5, wh: -25.5, k: 0, up: 0}, {xc: 0, wl: -25.5, wh: -16.5, k: 1, up: 0}, {xc: -6, wl: -16.5, wh: -25.5, k: 2, up: 0}];   // wl 低端、wh 高端
 for (const e of E) Object.assign(e, {x0: e.xc - 1.8, x1: e.xc + 1.8, z0: Math.min(e.wl, e.wh), z1: Math.max(e.wl, e.wh)});
 const LIFT_HALL = {x: -AP, z: 0, tx: 0, tz: 1, nx: 1, nz: 0, hw: 4.4, cars: [-2, 2]};
-const LV_SUB = ['正门 · 展车 · 周大福', '女装 · 鞋包', '童装 · 运动', '美食 · 影城连廊'];
+const LV_SUB = ['正门 · 展车 · 周大福', 'ZARA · MUJI · 天桥去一期', '万达影城 · 电玩城 · 红楼美食街', '新陶乡 · 美食'];
+// 天桥门（外壳本地坐标，给 sm_bridge_in.js 摆桥用）：圆楼本地 SM2_BRIDGE.door + 圆心偏移
+export const SM2_BRIDGE_DOOR = [SM2_BRIDGE.door[0] + RCX, SM2_BRIDGE.door[1] + RCZ, SM2_BRIDGE.deg];
 const FONT = '"Microsoft YaHei","PingFang SC","SimHei",sans-serif';
 
 export function makeSm2In(ctx, P0 = {}) {
@@ -36,7 +39,8 @@ export function makeSm2In(ctx, P0 = {}) {
   const U = SEG.map(d => [Math.cos(d * Math.PI / 180), Math.sin(d * Math.PI / 180)]);
   const in12 = (x, z, m = 0) => U.every(([a, b]) => x * a + z * b <= AP - m);
   const inR = (r, x, z, m = 0) => x >= r.x0 - m && x <= r.x1 + m && z >= r.z0 - m && z <= r.z1 + m;
-  const inShell = (x, z) => Math.hypot(x, z) < 38;
+  let more = null;
+  const inShell = (x, z) => Math.hypot(x, z) < 38 || (more && more.inArea(x, z));
   const inDH = (x, z) => inR(DH, x, z) && z < DH.z1;
   const gOut = (() => {const [a, b] = toW(0, DH.z1); return ground(a, b) - Y0;})();
   const dhY = z => z <= 42.4 ? LV[0] : lerp(LV[0], gOut + .03, (z - 42.4) / (DH.z1 - 42.4));
@@ -52,11 +56,13 @@ export function makeSm2In(ctx, P0 = {}) {
     for (let k = 0; k < 4; k++) if (walkable(k, lx, lz)) out.push(Y0 + LV[k]);
     for (const e of E) if (inE(e, lx, lz)) out.push(Y0 + rampY(e, lz));
     {const h = lift.surf(lx, lz, null); if (h !== null) out.push(Y0 + h);}
+    for (const h of more.heights(lx, lz)) out.push(Y0 + h);
     return out.length ? out : null;}
   function surface(x, z, yNow) {const s = surfaces(x, z); if (!s) return null; let b = null; for (const h of s) if (h <= yNow + .7 && (b === null || h > b)) b = h; return b;}
   function blocker(x, z, y) {const [lx, lz] = toL(x, z); if (!inShell(lx, lz)) return false; const yr = y - Y0; if (yr > TOP + 1 || yr < -2) return false;
     if (inDH(lx, lz) && yr < LV[0] + 3) return false;
     {const b = lift.block(lx, lz, yr); if (b !== null) return b;}
+    {const b = more.block(lx, lz, yr); if (b !== null) return b;}
     for (const e of E) {if (!inE(e, lx, lz) || yr < LV[e.k] - .5 || yr > LV[e.k + 1] + .5) continue; return Math.abs(rampY(e, lz) - yr) > .75;}
     const k = LV.findIndex(h => Math.abs(yr - h) < 1.6); if (k < 0) return false;
     for (const d of DEC) if (d.k === k && Math.hypot(lx - d.x, lz - d.z) < d.r) return true;
@@ -86,7 +92,7 @@ export function makeSm2In(ctx, P0 = {}) {
   const paintM = MS({vertexColors: true, roughness: .18, metalness: .55, emissive: '#2a2a2a', emissiveIntensity: .3}, 1.2);   // 展车车漆
   const stepTex = (() => {const [c, g] = cv(64, 64); g.fillStyle = '#26282b'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#383b3f'; for (let x = 2; x < 64; x += 6) g.fillRect(x, 0, 3, 64); g.fillStyle = '#e8c23a'; g.fillRect(0, 0, 64, 5); g.fillRect(0, 0, 4, 64); g.fillRect(60, 0, 4, 64); return ctex(c);})();
   const stepM = MS({map: stepTex, metalness: .6, roughness: .35});
-  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=675'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;
+  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=676'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;
   const inM = new T.MeshBasicMaterial({map: inT, color: '#f4f6f8', side: T.DoubleSide}); inM.userData.toy = true;
   const GEN = [['女装', 7], ['鞋包', 9], ['运动', 15], ['童装', 7], ['眼镜', 3], ['美妆', 13], ['数码', 12], ['奶茶', 11], ['面包', 2], ['咖啡', 6], ['火锅', 14], ['书店', 10], ['家居', 9], ['玩具', 0], ['银饰', 8], ['甜品', 1]];
   const NROW = GEN.length, RH = 128;
@@ -118,7 +124,7 @@ export function makeSm2In(ctx, P0 = {}) {
   // ---- 几何收集 ----
   const BK = new Map();
   const paint = (g, c) => {const col = new T.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) {a[i * 3] = col.r; a[i * 3 + 1] = col.g; a[i * 3 + 2] = col.b;} g.setAttribute('color', new T.BufferAttribute(a, 3)); return g;};
-  const put = (m, g) => {if (g.index) g = g.toNonIndexed(); const vc = m === vcM || m === paintM; if (vc && !g.attributes.color) paint(g, '#ffffff'); if (!vc && g.attributes.color) g.deleteAttribute('color'); if (!g.attributes.uv) g.setAttribute('uv', new T.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); (BK.get(m) || BK.set(m, []).get(m)).push(g); return g;};
+  const put = (m, g) => {if (g.index) g = g.toNonIndexed(); const vc = !!m.vertexColors; if (vc && !g.attributes.color) paint(g, '#ffffff'); if (!vc && g.attributes.color) g.deleteAttribute('color'); if (!g.attributes.uv) g.setAttribute('uv', new T.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); (BK.get(m) || BK.set(m, []).get(m)).push(g); return g;};
   const box = (m, x, yb, z, w, h, d, ry = 0, c) => {const g = new T.BoxGeometry(w, h, d).toNonIndexed(); g.translate(0, h / 2, 0); if (ry) g.rotateY(ry); g.translate(x, yb, z); if (c) paint(g, c); return put(m, g);};
   const UV1 = [[0, 0], [1, 0], [1, 1], [0, 1]];
   const quad = (m, p, uv = UV1, c) => {const pos = [], u = []; for (const i of [0, 1, 2, 0, 2, 3]) {pos.push(...p[i]); u.push(...uv[i]);} const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(u, 2)); g.computeVertexNormals(); if (c) paint(g, c); return put(m, g);};
@@ -139,6 +145,9 @@ export function makeSm2In(ctx, P0 = {}) {
 
   // ---- 直达电梯（左边那段店面）----
   lift = makeLifts(ctx, {base: BASE, toW, toL, Y0, levels: LV.map((y, k) => ({y, yc: ceilY(k), name: NAMES[k], sub: LV_SUB[k]})), halls: [LIFT_HALL], start: 0, title: 'SM新生活广场 · 直达电梯', note: 'L1 ～ L4 每层停'});
+
+  // ---- 能进的店、蓝楼、红楼、天桥通道（sm2_more.js）----
+  more = buildSm2More({T, cv, ctex, put, box, quad, cyl, ico, MS, LV, ceilY, FONT, AP, U, DEC, mats: {floorM, ceilM, whiteM, glassM, shopGlassM, steelM, frameM, vcM, coveM, inM}});
 
   // ---- 楼板、吊顶 ----
   const VC = circ(RV, 40);
@@ -169,21 +178,21 @@ export function makeSm2In(ctx, P0 = {}) {
 
   // ---- 店面：十二边形每段一间（正门那段只在楼上，扶梯湾三段、电梯那段不做）----
   const TU = .25, TV = .25, IN = .002; let gi = 0;
-  for (let k = 0; k < 4; k++) for (let j = 0; j < 12; j++) {const d = SEG[j]; if (d === 180 || d === 240 || d === 270 || d === 300 || (d === 90 && k === 0)) continue;
+  for (let k = 0; k < 4; k++) {gi = 0; for (let j = 0; j < 12; j++) {const d = SEG[j]; if (d === 180 || d === 240 || d === 270 || d === 300 || (d === 90 && k === 0) || more.skipSeg(k, d)) continue;
     const A = V12[(j + 11) % 12], B = V12[j], L = Math.hypot(B[0] - A[0], B[1] - A[1]), tx = (B[0] - A[0]) / L, tz = (B[1] - A[1]) / L, nx = -U[j][0], nz = -U[j][1];   // A→B 逆时针；n 指向圆心（走廊）
     const y0 = LV[k], y1 = ceilY(k), yg = y1 - 1.15, P = s => [A[0] + tx * s, A[1] + tz * s], off = (p, dd) => [p[0] - nx * dd, p[1] - nz * dd];
     box(whiteM, A[0] + nx * .1, y0, A[1] + nz * .1, .45, y1 - y0, .3, Math.atan2(-tz, tx));
-    const r = (gi * 7 + k * 5) % GEN.length; gi++; const cellI = GEN[r][1];
+    const fc = more.facade(k, gi++), cellI = fc.cell, ruv = more.rowUV(fc.row);
     const flip = (tx * nz - tz * nx) < 0, fa = flip ? 1 : 0, fb = flip ? 0 : 1;
-    const col = cellI % 4, rowI = Math.floor(cellI / 4), u0 = col * TU, v0 = 1 - (rowI + 1) * TV, vt = Math.min(1, (yg - y0) / 4.5) * TV, sv0 = 1 - (r + 1) / NROW, sv1 = 1 - r / NROW;
+    const col = cellI % 4, rowI = Math.floor(cellI / 4), u0 = col * TU, v0 = 1 - (rowI + 1) * TV, vt = Math.min(1, (yg - y0) / 4.5) * TV, sv0 = ruv[1], sv1 = ruv[3];
     const a = P(0), b = P(L), A1 = off(a, .45), B1 = off(b, .45), A2 = off(a, .02), B2 = off(b, .02), A3 = off(a, -.08), B3 = off(b, -.08);
     quad(inM, [[A1[0], y0, A1[1]], [B1[0], y0, B1[1]], [B1[0], yg, B1[1]], [A1[0], yg, A1[1]]], [[u0 + IN + fa * (TU - 2 * IN), v0 + IN], [u0 + IN + fb * (TU - 2 * IN), v0 + IN], [u0 + IN + fb * (TU - 2 * IN), v0 + vt - IN], [u0 + IN + fa * (TU - 2 * IN), v0 + vt - IN]]);
     quad(shopGlassM, [[A2[0], y0, A2[1]], [B2[0], y0, B2[1]], [B2[0], yg, B2[1]], [A2[0], yg, A2[1]]]);
     quad(frameM, [[A3[0], yg, A3[1]], [B3[0], yg, B3[1]], [B3[0], y1, B3[1]], [A3[0], y1, A3[1]]]);
     flatQ(floorM, Math.min(A[0], B[0], A1[0], B1[0]), Math.max(A[0], B[0], A1[0], B1[0]), Math.min(A[1], B[1], A1[1], B1[1]), Math.max(A[1], B[1], A1[1], B1[1]), y0 - .004);   // 橱窗和店内图之间那条地
     const sw = Math.min(5.4, L - 1.4), SA = off(P((L - sw) / 2), -.11), SB = off(P((L + sw) / 2), -.11);
-    quad(signM, [[SA[0], yg + .2, SA[1]], [SB[0], yg + .2, SB[1]], [SB[0], y1 - .2, SB[1]], [SA[0], y1 - .2, SA[1]]], [[fa, sv0 + .0005], [fb, sv0 + .0005], [fb, sv1 - .0005], [fa, sv1 - .0005]].map(([x, yy]) => [.2 + x * .6, yy]));
-    for (let q = 1; q < 3; q++) {const p = P(L * q / 3), c0 = [p[0] + nx * .03 - tx * .035, p[1] + nz * .03 - tz * .035], c1 = [p[0] + nx * .03 + tx * .035, p[1] + nz * .03 + tz * .035]; quad(frameM, [[c0[0], y0, c0[1]], [c1[0], y0, c1[1]], [c1[0], yg, c1[1]], [c0[0], yg, c0[1]]]);}}
+    quad(more.nameM, [[SA[0], yg + .2, SA[1]], [SB[0], yg + .2, SB[1]], [SB[0], y1 - .2, SB[1]], [SA[0], y1 - .2, SA[1]]], [[fa, sv0], [fb, sv0], [fb, sv1], [fa, sv1]].map(([x, yy]) => [.02 + x * .96, yy]));
+    for (let q = 1; q < 3; q++) {const p = P(L * q / 3), c0 = [p[0] + nx * .03 - tx * .035, p[1] + nz * .03 - tz * .035], c1 = [p[0] + nx * .03 + tx * .035, p[1] + nz * .03 + tz * .035]; quad(frameM, [[c0[0], y0, c0[1]], [c1[0], y0, c1[1]], [c1[0], yg, c1[1]], [c0[0], yg, c0[1]]]);}}}
   // 正门那段在 L1 是走道口：两边壁柱
   for (const s of [-1, 1]) box(whiteM, s * 4.4, LV[0], AP + .1, .45, ceilY(0) - LV[0], .3);
 
@@ -244,6 +253,6 @@ export function makeSm2In(ctx, P0 = {}) {
   (ctx.onFrame = ctx.onFrame || []).push(dt => {const c = ctx.camera && ctx.camera.position; if (!c) return; const near = Math.hypot(c.x - CX, c.z - CZ) < 260; if (near !== vis) {vis = near; inner.visible = near;} if (!near) return;
     anim(ctx.U && ctx.U.uTime ? ctx.U.uTime.value : performance.now() / 1000);
     if (opened < 2 && (oT -= dt || 0) <= 0) {oT = 2; if (openVest()) opened++;}});
-  console.log(`SM 二期室内：圆形中庭 4 层，约 ${Math.round((tris + lift.tris) / 1000)}k 面`);
-  return {inner, surfaces, surface, blocker, escAt, toW, toL, Y0, LV, E, WALK: [], tris: tris + lift.tris, openVest, lift};
+  console.log(`SM 二期室内：圆形中庭 4 层 + 蓝楼影城 / 电玩城 + 红楼美食街，约 ${Math.round((tris + lift.tris) / 1000)}k 面`);
+  return {inner, surfaces, surface, blocker, escAt, toW, toL, Y0, LV, E, WALK: [], tris: tris + lift.tris, openVest, lift, more};
 }
