@@ -1,6 +1,6 @@
 // 城市：按 256 米一块读数据，造地形（路面/人行道/绿地画进地块贴图）、楼（自动立面）、标线、斑马线、树、路灯
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeResBld} from './resbld.js?v=679';
+import {makeResBld} from './resbld.js?v=680';
 
 export async function makeCity(ctx) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL, TL, MAXANI} = ctx;
@@ -1066,7 +1066,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       for (const b of d.b) {
         let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
         for (const [x, z] of b.p) {x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z);}
-        const o = {p: b.p, hl: b.hl, bb: [x0, z0, x1, z1], y0: (b.g ?? 2) - 3, y1: (b.g ?? 2) + (b.h || 30)};   // 楼的碰撞只到楼顶（地编 高架返修）：高架从矮楼顶上跨过时，桥上的车、人不再撞到看不见的楼
+        const o = {src: b, p: b.p, hl: b.hl, bb: [x0, z0, x1, z1], y0: (b.g ?? 2) - 3, y1: (b.g ?? 2) + (b.h || 30)};   // 楼的碰撞只到楼顶（地编 高架返修）：高架从矮楼顶上跨过时，桥上的车、人不再撞到看不见的楼
         // 地编 2026-12-03：楼的占地被车行高架压着（OSM 的 BRT 车站、山坡上的楼，桥面从楼身穿过）：碰撞只算到桥底（桥面 − 1.6 米），桥上的车不被楼挡。?olddeckbld 看原来的
         if (ctx.deckYOver && !/olddeckbld/.test(location.search)) {let dmin = null; for (const [x, z] of [...b.p, [(x0 + x1) / 2, (z0 + z1) / 2]]) {const y = ctx.deckYOver(x, z); if (y !== null && (dmin === null || y < dmin)) dmin = y;}
           if (dmin !== null && dmin < o.y1) o.y1 = Math.max(o.y0 + .5, dmin - 1.6);}
@@ -1094,6 +1094,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   const hiddenB = b => {if (!HIDE.length) return false; if (b.__hdN === HIDE.length) return b.__hd;
     let cx = 0, cz = 0; for (const q of b.p) {cx += q[0]; cz += q[1];} cx /= b.p.length; cz /= b.p.length;
     b.__hdN = HIDE.length; b.__hd = HIDE.some(h => Math.hypot(cx - h.x, cz - h.z) < h.r); if (b.__hd) b.__rb = null; return b.__hd;};
+  ctx.cityHidden = hiddenB;   // 生图建模 12-10：被 cityHide 藏掉的楼也不算碰撞（main.js blocked / camBlocked 认 o.src），不然地标门口会被看不见的旧楼块挡住
   function hideAt(x, z, r = 8) {HIDE.push({x, z, r});
     for (const c of chunks) if (c.bld && c.d && Math.abs(c.cx - x) < W.chunk + r && Math.abs(c.cz - z) < W.chunk + r && c.d.b.some(hiddenB)) {const l = c.bldLod, m = c.mdl; c.bldLod = -1; setBld(c, l, m);}}
   function setBld(c, lod, mdl = false) {          // 0 无，1 简模，2 细模；mdl：套居民楼模型的楼不再拉体块（resbld.js 实例化画）

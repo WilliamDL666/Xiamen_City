@@ -127,6 +127,11 @@ items = []
 def put(kind_, p, r, ang=None, **kw):
     take(p, r); it = {'k': kind_, 'x': round(p[0], 2), 'z': round(p[1], 2), 'a': round(edge_ang(p) if ang is None else ang, 3)}; it.update(kw); items.append(it); return it
 L1 = lambda a, b: W(S1, a, b); L2 = lambda a, b: W(S2, *RL(a, b))
+# 两期正门前留出走道（铺装照铺，不摆东西）：一期门洞 x ±8、外壳本地 z 47 起往外 18 米；二期圆楼门厅 x ±7、圆楼本地 z 45 起往外 18 米
+for (P0, P1, w) in ((L1(0, 47), L1(0, 66), 10), (L2(0, 45), L2(0, 64), 9)):
+    n = 40
+    for k in range(n + 1):
+        q = (P0[0] + (P1[0] - P0[0]) * k / n, P0[1] + (P1[1] - P0[1]) * k / n); take(q, w)
 # 专门的东西（先摆）：立牌、旗杆、大屏、落客区、车库入口
 for nm, P0, r, kw, own in (('totem', L1(-110, 38), 2.2, {'t': 'SM城市广场', 's': 'SM CITY XIAMEN'}, 1), ('screen', L1(108, 36), 4.6, {'t': 'SM城市广场'}, 1),
                       ('dropoff', L1(-114, 10), 6.0, {}, 1), ('garage', L1(-30, -64), 6.0, {}, 1), ('garage', L2(0, -118), 6.0, {}, 2),
