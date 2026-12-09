@@ -10,7 +10,7 @@ import {makeFolk} from './toyfolk.js?v=675';
 import {airportRoads} from './airport_road.js?v=675';
 import {makeJetBridges} from './jetbridge.js?v=675';
 
-const A0 = [3000, -6950], RD = [.766, -.643];   // 原点、跑道方向（往东北）
+const A0 = [2783, -8742.4], RD = [.766, -.643];   // 原点、跑道方向（往东北）。2026-12-10 地图北扩到北纬 24.515：整个机场岛从 (3000, −6950) 挪到这里（往北 1792.4、往西 217），进岛路接 OSM 机场路 2781/2782
 
 export async function makeAirport(ctx) {
   const {THREE, scene} = ctx, PI = Math.PI, y0 = 2;
@@ -42,8 +42,8 @@ export async function makeAirport(ctx) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); g.computeVertexNormals(); if (g.attributes.normal.getY(0) < 0) {const p2 = g.attributes.position; for (let i = 0; i < p2.count; i += 3) {const t = [p2.getX(i + 1), p2.getY(i + 1), p2.getZ(i + 1)]; p2.setXYZ(i + 1, p2.getX(i + 2), p2.getY(i + 2), p2.getZ(i + 2)); p2.setXYZ(i + 2, ...t);} g.computeVertexNormals();} add(g, c);};
   const offC = (C, o) => C.map((p, i) => {const a = C[Math.max(0, i - 1)], b = C[Math.min(C.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - (b[1] - a[1]) / l * o, p[1] + (b[0] - a[0]) / l * o];});
   const dashed = (C, o, y, c, on = 3, off = 3) => {const D = offC(C, o); for (let i = 0; i + on < D.length; i += on + off) roadStrip(D.slice(i, i + on + 1), .15, y, c);};
-  // 主路断头那一段（地形网格到 z −6400 就没了）也补上路面，跟进岛路接齐
-  {const tail = [AR.L(3216, -6372), AR.L(3196.5, -6451)]; roadStrip(tail, 26, y0 + .015, '#4a4e53');}
+  // 主路断头那一段（城区路面画到块北界 z −8192 为止）也补上路面，跟进岛路接齐
+  {const tail = [AR.L(3020.5, -8150), AR.L(2986.9, -8244.6)]; roadStrip(tail, 20, y0 + .015, '#4a4e53');}
   roadStrip(AR.ACC, 15.5, y0 + .02, '#4a4e53'); for (const o of [-.18, .18]) roadStrip(offC(AR.ACC, o), .12, y0 + .03, '#f0c419'); dashed(AR.ACC, 3.5, y0 + .03, '#f4f4f0'); dashed(AR.ACC, -3.5, y0 + .03, '#f4f4f0');
   for (const o of [-7.4, 7.4]) roadStrip(offC(AR.ACC, o), .15, y0 + .03, '#f4f4f0');
   roadStrip(AR.LOOP, 8.5, y0 + .02, '#4a4e53'); dashed(AR.LOOP, 0, y0 + .03, '#f4f4f0'); for (const o of [-4, 4]) roadStrip(offC(AR.LOOP, o), .15, y0 + .03, '#f4f4f0');

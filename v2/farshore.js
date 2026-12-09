@@ -1,8 +1,8 @@
 // ---------- 地图北边界外：远处的对岸和山（地编 2026-12-05，总策划：机场三面是海，飞机爬升、进近往下看不能是白地）----------
 // 海本身是 main.js 的大海面（岸线贴图范围外已改成深海）。这里只加远处很简单的对岸剪影：
-//   · 北岸：集美—翔安方向（机场北边 4～5 公里），前面一条平平的岸、后面起伏的山；北边那座跨海桥（world.json decks[147]）的桥头落在这条岸上
+//   · 北岸：集美—翔安方向（2026-12-10 北扩后机场北边约 2.5 公里），前面一条平平的岸、后面起伏的山；北边那座跨海桥（world.json decks[147]）的桥头落在这条岸上
 //   · 西岸：海沧方向（地图西边界外 4～5 公里）
-// 顺带两处断头收尾：东北那段车行高架（decks[184] / decks[1]）在边界外停在半空 → 加桥墩、防撞墩、封路牌；跨海桥北头加桥台。
+// 顺带断头收尾：车行高架在地图北界外停在半空的端头（从 world.json decks 里找）→ 加桥墩、防撞墩、封路牌；跨海桥北头加桥台。
 // 山是一张顶点色网格（雾里慢慢淡掉），不挡人不挡车。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -34,16 +34,24 @@ export function makeFarShore(ctx) {
   // ---- 断头收尾 ----
   const box = (w, h, d, x, y, z, ry, c) => {const g = new THREE.BoxGeometry(w, h, d); g.rotateY(ry); g.translate(x, y, z); G.push(col(g, c));};
   const BLK = [];
-  // 东北车行高架两条在边界外停在半空（高 9.1 米）：端头下面加桥墩，桥面上加红白防撞墩，挡车
-  for (const [x, z, dx, dz] of [[4095.4, -6533.7, 17.9, 1.3], [4125.3, -6542.3, 22.1, 2.4]]) {const l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l, ry = Math.atan2(ux, uz);
-    box(13, 8.2, 2.4, x - ux * 1.5, 4.1, z - uz * 1.5, ry, '#b9b4a8'); box(15, 1.2, 3.2, x - ux * 1.5, 8.6, z - uz * 1.5, ry, '#a9a498');   // 桥墩 + 盖梁
-    for (let k = 0; k < 6; k++) box(2.1, 1.1, .7, x - ux * .6 + (-uz) * (-5.25 + k * 2.1), 9.65, z - uz * .6 + ux * (-5.25 + k * 2.1), ry, k % 2 ? '#ffffff' : '#d9342b');
-    box(.12, 2.2, .12, x - ux * 1.2 + (-uz) * 6.2, 10.2, z - uz * 1.2 + ux * 6.2, 0, '#5d6266');
-    BLK.push({x: x - ux * .6, z: z - uz * .6, ux, uz, w: 6.6, y0: 8});}
+  // 车行高架在地图北界外停在半空的端头（2026-12-10 北扩后从数据里找：world.json decks 里车行桥面、端头在北界以北、离地 4 米以上、没有别的桥面接着）：
+  //   端头下面加桥墩 + 盖梁，桥面上一排红白防撞墩 + 一根封路牌杆，挡车。原来写死的 decks[184] / decks[1] 两个端头，北扩后已经接上北边的高架了
+  {const D = (ctx.W && ctx.W.decks) || [], NB = ctx.W && ctx.W.bounds ? ctx.W.bounds[1] : -7961, E = [];
+    for (const d of D) E.push(d.p[0], d.p[d.p.length - 1]);
+    for (const d of D) {if (d.k !== 'car' || d.p.length < 2) continue;
+      for (const [e, f] of [[d.p[d.p.length - 1], d.p[d.p.length - 2]], [d.p[0], d.p[1]]]) {const y = e[2] || 0;
+        if (e[1] > NB || e[1] < -11000 || y < 4 || E.some(q => q !== e && Math.hypot(q[0] - e[0], q[1] - e[1]) < 3)) continue;
+        const [x, z] = e, l = Math.hypot(e[0] - f[0], e[1] - f[1]) || 1, ux = (e[0] - f[0]) / l, uz = (e[1] - f[1]) / l, ry = Math.atan2(ux, uz), w = Math.max(6, d.w || 8), nb = Math.ceil(w / 2.1), hw = nb * 2.1 / 2;
+        box(w, y - .9, 2.4, x - ux * 1.5, (y - .9) / 2, z - uz * 1.5, ry, '#b9b4a8'); box(w + 2, 1.2, 3.2, x - ux * 1.5, y - .5, z - uz * 1.5, ry, '#a9a498');   // 桥墩 + 盖梁
+        for (let k = 0; k < nb; k++) box(2.1, 1.1, .7, x - ux * .6 + (-uz) * (-hw + 1.05 + k * 2.1), y + .55, z - uz * .6 + ux * (-hw + 1.05 + k * 2.1), ry, k % 2 ? '#ffffff' : '#d9342b');
+        box(.12, 2.2, .12, x - ux * 1.2 + (-uz) * (hw + .4), y + 1.1, z - uz * 1.2 + ux * (hw + .4), 0, '#5d6266');
+        BLK.push({x: x - ux * .6, z: z - uz * .6, ux, uz, w: hw, y0: y - 1.1});}}}
   // 跨海桥北头：桥台（从岸到桥面）
   {const x = 5794.8, z = -11517.3, h = 14.55; box(16, h, 10, x, h / 2, z - 4, 0, '#b9b4a8');}
   (ctx.blockers = ctx.blockers || []).push((x, z, y) => {for (const b of BLK) {if (y < b.y0) continue; const dx = x - b.x, dz = z - b.z, a = dx * b.ux + dz * b.uz, t = dx * -b.uz + dz * b.ux; if (Math.abs(a) < .6 && Math.abs(t) < b.w) return true;} return false;});
 
+  // 城区地形块北界、机场原点（和 airport.js 的 A0 一样；2026-12-10 北扩后改）
+  const ZEDGE = -8192, AO = [2783, -8742.4];
   // ---- 护岸（12-05，总策划：城区北缘、机场岛四周那条 2 米直边）：往海里 5 米的灰色斜坡石块护岸，顶上一道矮栏，挡人挡车 ----
   const WALLS = [];   // [x0, z0, x1, z1]
   const seawall = (pts, ox, oz, gapFn) => {   // pts：沿岸折线（地面 2 米那条边），(ox, oz)：往海的方向
@@ -54,21 +62,21 @@ export function makeFarShore(ctx) {
       const l = Math.hypot(bx - ax, bz - az), ry = Math.atan2(bx - ax, bz - az), mx = (ax + bx) / 2 - ox * .3, mz = (az + bz) / 2 - oz * .3;
       box(.06, .06, l + .02, mx, 2.85, mz, ry, '#e8e6e0'); box(.1, .85, .1, ax - ox * .3, 2.42, az - oz * .3, 0, '#9a9a94');
       WALLS.push([ax - ox * .3, az - oz * .3, bx - ox * .3, bz - oz * .3]);}};
-  // 城区北缘：地形块北界 z = −6400，只在地面高过海、地形块存在的地方；机场连城里那块地（x 3100～3305）留口
-  {const CK = ctx.city && ctx.city.CK, CH = ctx.W ? ctx.W.chunk : 256, ZE = -6400; let run = [];
+  // 城区北缘：地形块北界（2026-12-10 北扩后 z = −8192，块行 −32；原来 −6400、块行 −25），只在地面高过海、地形块存在的地方；机场连城里那块地留口
+  {const CK = ctx.city && ctx.city.CK, CH = ctx.W ? ctx.W.chunk : 256, ZE = ZEDGE, ROW = Math.round(ZE / CH); let run = [];
     // 往外 5 米落在机场岛或连城里那块地上的（岛的南边在这一带直接压着城区北缘，中间没有海）不做
-    const O = [3000, -6950], rl = Math.hypot(.766, -.643), rx = .766 / rl, rz = -.643 / rl, nx = -rz, nz = rx, onAirport = (x, z) => {const dx = x - O[0], dz = z - O[1], r = dx * rx + dz * rz, n = dx * nx + dz * nz; return (r > -640 && r < 640 && n > -120 && n < 470) || (r > -260 && r < -90 && n > 460 && n < 600);};
+    const O = AO, rl = Math.hypot(.766, -.643), rx = .766 / rl, rz = -.643 / rl, nx = -rz, nz = rx, onAirport = (x, z) => {const dx = x - O[0], dz = z - O[1], r = dx * rx + dz * rz, n = dx * nx + dz * nz; return (r > -640 && r < 640 && n > -120 && n < 470) || (r > -260 && r < -90 && n > 460 && n < 600);};
     const flush = () => {if (run.length > 1) seawall(run, 0, -1, (x) => onAirport(x, ZE - 5)); run = [];};
-    for (let x = -4096; x <= 10752; x += 6) {const land = ctx.ground(x, ZE + 5) > 1 && (!CK || CK.get(Math.floor(x / CH) + ',-25')); if (land) run.push([x, ZE]); else flush();} flush();}
+    for (let x = -4096; x <= 10752; x += 6) {const land = ctx.ground(x, ZE + 5) > 1 && (!CK || CK.get(Math.floor(x / CH) + ',' + ROW)); if (land) run.push([x, ZE]); else flush();} flush();}
   // 机场岛四周 + 连城里那块地的两边（照 airport.js 的机场坐标系；地块北界以南的那段在城里，不做）
-  {const O = [3000, -6950], rl = Math.hypot(.766, -.643), rx = .766 / rl, rz = -.643 / rl, nx = -rz, nz = rx, P = (r, n) => [O[0] + rx * r + nx * n, O[1] + rz * r + nz * n];
+  {const O = AO, rl = Math.hypot(.766, -.643), rx = .766 / rl, rz = -.643 / rl, nx = -rz, nz = rx, P = (r, n) => [O[0] + rx * r + nx * n, O[1] + rz * r + nz * n];
     const line = (r0, n0, r1, n1, sr, sn, step = 4) => {const L = Math.hypot(r1 - r0, n1 - n0), k = Math.max(1, Math.round(L / step)), pts = []; for (let i = 0; i <= k; i++) pts.push(P(r0 + (r1 - r0) * i / k, n0 + (n1 - n0) * i / k));
-      const ox = rx * sr + nx * sn, oz = rz * sr + nz * sn; seawall(pts.filter(([x, z]) => z < -6402), ox, oz);};
+      const ox = rx * sr + nx * sn, oz = rz * sr + nz * sn; seawall(pts.filter(([x, z]) => z < ZEDGE - 2), ox, oz);};
     line(-640, -120, 640, -120, 0, -1); line(640, -120, 640, 470, 1, 0); line(640, 470, -90, 470, 0, 1); line(-260, 470, -640, 470, 0, 1); line(-640, 470, -640, -120, -1, 0);
     line(-90, 470, -90, 600, 1, 0); line(-260, 470, -260, 600, -1, 0);}
   const segD = (x, z, w) => {const dx = w[2] - w[0], dz = w[3] - w[1], t = Math.max(0, Math.min(1, ((x - w[0]) * dx + (z - w[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(w[0] + dx * t - x, w[1] + dz * t - z);};
   const WG = new Map(); for (const w of WALLS) {const k = Math.floor((w[0] + w[2]) / 2 / 64) + ',' + Math.floor((w[1] + w[3]) / 2 / 64); if (!WG.has(k)) WG.set(k, []); WG.get(k).push(w);}
-  ctx.blockers.push((x, z, y) => {if (y > 5 || z > -6300) return false; const i = Math.floor(x / 64), j = Math.floor(z / 64); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const w of WG.get((i + a) + ',' + (j + b)) || []) if (segD(x, z, w) < .4) return true; return false;});
+  ctx.blockers.push((x, z, y) => {if (y > 5 || z > ZEDGE + 100) return false; const i = Math.floor(x / 64), j = Math.floor(z / 64); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const w of WG.get((i + a) + ',' + (j + b)) || []) if (segD(x, z, w) < .4) return true; return false;});
 
   const m = new THREE.MeshLambertMaterial({vertexColors: true}); m.userData.noToy = true;
   const me = new THREE.Mesh(mergeGeometries(G.map(g => col(g))), m); me.name = 'farshore'; me.receiveShadow = false; me.castShadow = false; me.frustumCulled = false; scene.add(me);

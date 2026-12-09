@@ -1,0 +1,298 @@
+"""地图北扩拼接（地编 2026-12-10）：旧范围的数据原样留着、序号不动，北边新增的接上。
+
+为什么要拼：build_world.py 整个重跑以后，旧范围里绝大多数东西没变，但全城列表（高架 decks、车道 lanes、绿化带 med……）
+的顺序被北边新增的插乱了；而 deck_noise / deck_meta / med_fix / metro_pads 这些附带数据是按序号对的。另外全城路网一起合并，
+远处的树、面片的顶点顺序也会跟着变一点。所以只取新建图里北边那一截。
+
+用法：python tools/v2/north_merge.py 旧数据目录 新建图输出目录 输出目录 [ZC]
+  ZC：切线（z，默认 −6144 = 块行 −24/−25 的分界）。块：行 ≥ −24 用旧的，行 ≤ −25 用新的。
+  列表（world / street / poi 里的）：整条在切线以南（最小 z > ZC）的旧条目原样留在原序号；
+    压过切线的旧条目换成新建图里最像的那条（同样的点最多）；新建图里压过切线、没对上的接在后面；
+    新建图里整条在切线以南、旧数据里没有一模一样的，不要（那是旧条目换了顶点顺序的重复）。
+  地形网格：用新的，切线以南那部分用旧的值。map.json（小地图，只是画）用新的。
+"""
+import json, os, sys, glob, shutil
+import numpy as np
+
+OLD, NEW, OUT = sys.argv[1:4]
+ZC = float(sys.argv[4]) if len(sys.argv) > 4 else -6144.0
+CH = 256
+os.makedirs(os.path.join(OUT, 'c'), exist_ok=True)
+J = lambda p: json.load(open(p, encoding='utf-8'))
+dump = lambda o, p: json.dump(o, open(p, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+key = lambda d: json.dumps(d, sort_keys=True, ensure_ascii=False)
+
+
+def pts(o, acc=None):
+    acc = [] if acc is None else acc
+    if isinstance(o, dict):
+        for v in o.values():
+            pts(v, acc)
+    elif isinstance(o, list):
+        if len(o) >= 2 and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in o[:2]):
+            acc.append((o[0], o[1]))
+        else:
+            for v in o:
+                pts(v, acc)
+    return acc
+
+
+def minz(o):
+    p = pts(o)
+    return min(z for _, z in p) if p else 1e9
+
+
+def pset(o):
+    """点所在的 1 米格子（含周围 8 格），用来算「旧条目的点有多少落在新条目 1 米内」"""
+    g = set()
+    for x, z in pts(o):
+        i, j = int(x // 1), int(z // 1)
+        for a in (-1, 0, 1):
+            for b in (-1, 0, 1):
+                g.add((i + a, j + b))
+    return g
+
+
+def maxz(o):
+    p = pts(o)
+    return max(z for _, z in p) if p else -1e9
+
+
+def pcells(o):
+    return [(int(x // 1), int(z // 1)) for x, z in pts(o)]
+
+
+# 按序号被别的数据引用的列表（deck_noise / deck_meta 按 decks 序号，med_fix / metro_pads 按 med 序号，车道按序号建图）：序号不动
+STABLE = {'world.decks', 'street.lanes', 'street.med'}
+OLD_N = -6302.7   # 旧地图北界（world.json bounds）
+_D = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'v2', 'data')
+REFS = {'street.med': set(json.load(open(os.path.join(_D, 'med_fix.json'), encoding='utf-8')).keys()) | set(json.load(open(os.path.join(_D, 'metro_pads.json'), encoding='utf-8'))['medCut'].keys()),
+        'world.decks': set(json.load(open(os.path.join(_D, 'deck_noise.json'), encoding='utf-8')).keys())}
+
+
+LOG = []
+
+
+def merge_list(name, old, new):
+    if name not in STABLE:
+        a = [d for d in old if minz(d) > ZC]
+        b = [d for d in new if minz(d) <= ZC]
+        LOG.append(f'{name}: 切线以南旧 {len(a)} / {len(old)} + 以北新 {len(b)} / {len(new)}')
+        return a + b if name in ('world.names', 'world.coast') else clip_new(name, a + b, len(a))
+    nk = {}
+    for i, d in enumerate(new):
+        nk.setdefault(key(d), []).append(i)
+    nk0 = list(nk)
+    used = set()
+    out = list(old)
+    north_old = []
+    for i, d in enumerate(old):
+        ids = nk.get(key(d))
+        if ids:
+            used.add(ids.pop(0))
+            continue
+        if minz(d) <= ZC:
+            north_old.append(i)
+    cand = [i for i, d in enumerate(new) if i not in used and minz(d) <= ZC]
+    cs = {i: pset(new[i]) for i in cand}
+    replaced, kept, orphan = 0, 0, []
+    for i in north_old:
+        po = pcells(old[i])
+        best, bs = None, 0
+        for j in cand:
+            if j in used:
+                continue
+            s = sum(1 for c in po if c in cs[j])
+            if s > bs:
+                best, bs = j, s
+        if best is not None:
+            out[i] = new[best]
+            used.add(best)
+            replaced += 1
+        else:
+            kept += 1
+            orphan.append(i)
+    app = [new[i] for i in range(len(new)) if i not in used and minz(new[i]) <= ZC]
+    # 没对上的旧条目整条在旧地图北界以外、也没被别的数据按序号引用：新建图里已经没有它了（路改了），留着会压在新路上 → 这个序号让给一条北边新增的
+    filled = 0
+    for i in orphan:
+        if maxz(old[i]) < OLD_N and str(i) not in REFS.get(name, set()) and app:
+            out[i] = app.pop(); filled += 1
+    if filled:
+        LOG.append(f'  {name}: 旧地图北界外、新建图里没有了的 {filled} 条，序号让给北边新增的')
+    drop = sum(1 for i in range(len(new)) if i not in used and minz(new[i]) > ZC)
+    newkeys = set(nk0)
+    lost_south = sum(1 for d in old if minz(d) > ZC and key(d) not in newkeys)
+    if lost_south:
+        LOG.append(f'  {name}: 南边旧条目在新建图里变了样的 {lost_south}（照旧留着）')
+    LOG.append(f'{name}: 旧 {len(old)}（压切线换新 {replaced}，没对上留旧 {kept}）+ 北边新增 {len(app)}；丢掉南边重复 {drop}')
+    res = out + app
+    # 压切线换新的那几条也要裁（序号不动）
+    for i in range(len(old)):
+        if res[i] is not old[i]:
+            FAR[0] = minz(old[i]) < ZS
+            e = clip_item(res[i])
+            FAR[0] = False
+            if e is not None:
+                res[i] = e
+            else:
+                CLIPPED.setdefault(name, []).append(i)
+    return clip_new(name, res, len(out))
+
+
+def merge_obj(name, old, new):
+    """world.json / street.json 这种 dict：列表逐个拼，其余照新的（只记一下差别）。"""
+    out = {}
+    for k in new:
+        if k not in old:
+            out[k] = new[k]
+            LOG.append(f'{name}.{k}: 新加的键')
+        elif isinstance(old[k], list) and isinstance(new[k], list) and k not in ('bounds', 'chunks', 'origin', 'styles'):
+            out[k] = merge_list(f'{name}.{k}', old[k], new[k])
+        elif isinstance(old[k], dict) and isinstance(new[k], dict) and k not in ('grid',):
+            # 字典（spots 这类「名字 → 位置」）：旧键用旧值，新键补上
+            out[k] = dict(new[k]); out[k].update(old[k])
+            ch = [x for x in old[k] if new[k].get(x) != old[k][x]]
+            if ch or len(new[k]) != len(old[k]):
+                LOG.append(f'{name}.{k}: 字典，旧键留旧值（新建图里变了的 {len(ch)}），新增键 {len(set(new[k]) - set(old[k]))}')
+        else:
+            out[k] = new[k]
+            if old[k] != new[k] and k not in ('bounds', 'chunks', 'grid'):
+                LOG.append(f'{name}.{k}: 不是列表、照新的（有变化）')
+    for k in old:
+        if k not in new:
+            out[k] = old[k]
+            LOG.append(f'{name}.{k}: 新的里没有，留旧的')
+    return out
+
+
+# ---- 北边新增的东西：越过陆地北缘、压进机场岛的部分裁掉 ----
+# 机场岛（airport.js 机场坐标系，2026-12-10 北扩后原点 (2783, −8742.4)）：r −640…640、n −120…470，加上 n 470…600、r −260…−90 的连城颈。
+# 进岛主路（OSM 2781 往北两条、2782 往南两条）一直伸进颈里 z = ZS 为止，airport_road.js 从那儿接着画进岛路。
+ZS = -8247.0
+AO, ARD = (2783.0, -8742.4), (.766, -.643)
+_l = (ARD[0] ** 2 + ARD[1] ** 2) ** .5
+_rx, _rz = ARD[0] / _l, ARD[1] / _l
+MAIN_R = {2781, 2782}
+
+
+def _air(x, z):
+    dx, dz = x - AO[0], z - AO[1]
+    r, n = dx * _rx + dz * _rz, dx * -_rz + dz * _rx
+    return (-640 < r < 640 and -120 < n < 470) or (-260 < r < -90 and 470 <= n < 600)
+
+
+FAR = [False]   # 正在裁的是「旧数据里本来就越过北缘」的条目（比如通到北岸的跨海桥 decks[147]）：只裁压进机场岛的
+
+
+def bad(x, z, main=False):
+    return (z < ZS and not FAR[0]) or (not main and _air(x, z))
+
+
+def clip_line(d, k):
+    """折线（lanes / peds / rails / decks 的 p）：留下连着城里那头最长的一段好点；剩不到 2 个点返回 None"""
+    p = d[k]
+    main = d.get('r') in MAIN_R
+    ok = [not bad(q[0], q[1], main) for q in p]
+    if all(ok):
+        return d
+    best, cur = (0, 0), None
+    for i, o in enumerate(ok + [False]):
+        if o and cur is None:
+            cur = i
+        elif not o and cur is not None:
+            if i - cur > best[1] - best[0]:
+                best = (cur, i)
+            cur = None
+    if best[1] - best[0] < 2:
+        return None
+    e = dict(d)
+    e[k] = p[best[0]:best[1]]
+    return e
+
+
+def clip_item(d):
+    if isinstance(d, dict):
+        for k in ('p', 'o'):
+            if k in d and isinstance(d[k], list) and d[k] and isinstance(d[k][0], list):
+                if k == 'o':   # 绿化带面：有一个点越界就整块不要
+                    return None if any(bad(q[0], q[1]) for q in d[k]) else d
+                return clip_line(d, k)
+    pp = pts(d)
+    if pp and any(bad(x, z) for x, z in pp):
+        return None
+    return d
+
+
+CLIPPED = {}
+
+
+def clip_new(name, items, start):
+    """只裁 start 以后（北边新增、或者压切线换新的）"""
+    out, n0, nd = list(items[:start]), 0, 0
+    for d in items[start:]:
+        e = clip_item(d)
+        if e is None:
+            nd += 1   # start 以后都是接在后面的，删掉不影响旧序号
+            continue
+        if e is not d:
+            n0 += 1
+        out.append(e)
+    if n0 or nd:
+        LOG.append(f'  {name}: 越过北缘 / 压进机场岛的裁短 {n0}、去掉 {nd}')
+    return out
+
+
+# ---- 块 ----
+rows_old, rows_new = 0, 0
+for f in glob.glob(os.path.join(OUT, 'c', '*.json')):
+    os.remove(f)
+for f in glob.glob(os.path.join(OLD, 'c', '*.json')):
+    j = int(os.path.basename(f)[:-5].split('_')[1])
+    if j * CH >= ZC:
+        shutil.copyfile(f, os.path.join(OUT, 'c', os.path.basename(f)))
+        rows_old += 1
+for f in glob.glob(os.path.join(NEW, 'c', '*.json')):
+    j = int(os.path.basename(f)[:-5].split('_')[1])
+    if j * CH < ZC:
+        shutil.copyfile(f, os.path.join(OUT, 'c', os.path.basename(f)))
+        rows_new += 1
+LOG.append(f'块：旧 {rows_old} + 新 {rows_new}')
+
+# ---- world.json ----
+wo, wn = J(os.path.join(OLD, 'world.json')), J(os.path.join(NEW, 'world.json'))
+w = merge_obj('world', wo, wn)
+w['chunks'] = [c for c in wo['chunks'] if c[1] * CH >= ZC] + [c for c in wn['chunks'] if c[1] * CH < ZC]
+w['chunks'].sort(key=lambda c: (c[0], c[1]))
+# 地形网格：新的，切线以南用旧值
+go, gn = wo['grid'], wn['grid']
+Ho = np.fromfile(os.path.join(OLD, 'grid.bin'), dtype='<i2').reshape(go['nz'], go['nx'])
+Hn = np.fromfile(os.path.join(NEW, 'grid.bin'), dtype='<i2').reshape(gn['nz'], gn['nx'])
+assert go['x0'] == gn['x0'] and go['nx'] == gn['nx'] and go['cell'] == gn['cell']
+off = int(round((go['z0'] - gn['z0']) / gn['cell']))
+k0 = int(np.ceil((ZC - go['z0']) / go['cell']))
+d = Hn[off + k0:off + go['nz']] != Ho[k0:]
+LOG.append(f'地形网格：切线以南 {d.size} 格里新旧不同 {int(d.sum())}，用旧值')
+Hn[off + k0:off + go['nz']] = Ho[k0:]
+Hn.astype('<i2').tofile(os.path.join(OUT, 'grid.bin'))
+w['grid'] = gn
+dump(w, os.path.join(OUT, 'world.json'))
+
+# ---- street.json、poi.json ----
+dump(merge_obj('street', J(os.path.join(OLD, 'street.json')), J(os.path.join(NEW, 'street.json'))), os.path.join(OUT, 'street.json'))
+dump(merge_list('poi', J(os.path.join(OLD, 'poi.json')), J(os.path.join(NEW, 'poi.json'))), os.path.join(OUT, 'poi.json'))
+# 小地图：用新的；路线越过陆地北缘、压进机场岛的部分裁掉（建图会画出北界外几百米的路）
+mp = J(os.path.join(NEW, 'map.json'))
+roads, ncut = [], 0
+for c, p in mp['roads']:
+    e = clip_line({'p': p}, 'p')
+    if e is None:
+        ncut += 1
+        continue
+    if e['p'] is not p:
+        ncut += 1
+    roads.append([c, e['p']])
+mp['roads'] = roads
+LOG.append(f'小地图路线：裁短或去掉 {ncut}')
+dump(mp, os.path.join(OUT, 'map.json'))
+print('\n'.join(LOG))

@@ -1,6 +1,8 @@
 """1:1 厦门样板区：把 3D-GloBFP 楼（带高度）+ OSM 路/水/绿地/店 + 高程，切成 256 米一块给 v2 引擎用。
 
 用法：python tools/v2/build_world.py
+  ⚠ 2026-12-10 北扩以后不要直接重跑覆盖 v2/data：整个重跑会把全城列表（高架、车道、绿化带）的序号打乱，deck_noise / deck_meta / med_fix / metro_pads 都是按序号对的。
+    要重建就先 BW_OUT=草稿目录 跑，再用 tools/v2/north_merge.py 旧数据 草稿目录 输出目录 拼（旧范围原样、序号不动），再跑 deck_meta.py / deck_noise.py / night_outline.py。
 输入：raw/gbfp/*.shp（3D-GloBFP，CC BY 4.0）、raw/osm2/osm.json（Overpass，ODbL）、
       tools/raw/osm.json（只取海岸线）、tools/raw/dem/14_x_y.png（terrarium 高程）
 输出：v2/data/world.json（范围、地形网格、地标线）、v2/data/c/{i}_{j}.json（每块的楼、路面、人行道、标线、绿地、树、灯）、v2/data/poi.json
@@ -17,11 +19,11 @@ from shapely.affinity import rotate as srotate, translate as stranslate
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
-OUT = os.path.join(ROOT, 'v2', 'data')
+OUT = os.environ.get('BW_OUT') or os.path.join(ROOT, 'v2', 'data')   # 2026-12-10 北扩：可以用环境变量 BW_OUT 指到草稿目录
 LAT0, LON0 = 24.443, 118.090
 KX, KY = math.cos(math.radians(LAT0)) * 111320, 110574
-S, W, N, E = 24.425, 118.050, 24.500, 118.200          # 厦门岛南半边（中山路、鹭江道、厦大、鼓浪屿、筼筜湖、莲坂、曾厝垵、会展中心）
-OSMDIR = 'osm3'
+S, W, N, E = 24.425, 118.050, 24.515, 118.200          # 2026-12-10 北边界 24.500 → 24.515（SM 城市广场一带进地图）；厦门岛南半边（中山路、鹭江道、厦大、鼓浪屿、筼筜湖、莲坂、曾厝垵、会展中心）
+OSMDIR = 'osm_north'                                   # osm3 + 北扩那一条（tools/v2/osm_pbf_strip.py 从 Geofabrik 福建包裁的）
 CH = 256                                               # 一块 256 米
 
 

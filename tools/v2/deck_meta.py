@@ -2,13 +2,13 @@
 # world.json 的 decks 只有几何、宽度、layer，没有路名；这里按首尾点把每条桥面对回 raw/osm3/osm.json 的 way，
 # 记下 OSM 编号、路名、ref、等级、layer、oneway、bridge、service，以及首尾 OSM 节点（看两条桥面是不是真的接在一起）
 # 输出 v2/data/deck_meta.json：[{id, nm, ref, hw, layer, one, br, svc, n0, n1, nodes, ln（OSM lanes，没有为 0）}, ...]，和 world.json decks 一一对应
-# 用法：python tools/v2/deck_meta.py   （需要本机 raw/osm3/osm.json）
+# 用法：python tools/v2/deck_meta.py   （需要本机 raw/osm_north/osm.json：osm3 + 2026-12-10 北扩那一条，osm3 的部分原样）
 import json, math, os
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 LAT0, LON0 = 24.443, 118.090
 KX, KY = math.cos(math.radians(LAT0)) * 111320, 110574
 P = lambda lon, lat: ((lon - LON0) * KX, -(lat - LAT0) * KY)
-els = json.load(open(os.path.join(ROOT, 'raw', 'osm3', 'osm.json'), encoding='utf-8'))['elements']
+els = json.load(open(os.path.join(ROOT, 'raw', 'osm_north', 'osm.json'), encoding='utf-8'))['elements']
 W = json.load(open(os.path.join(ROOT, 'v2', 'data', 'world.json'), encoding='utf-8'))
 ways = [e for e in els if e['type'] == 'way' and 'geometry' in e and 'highway' in e.get('tags', {})]
 idx = {}
