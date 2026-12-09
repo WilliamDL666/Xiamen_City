@@ -18,6 +18,11 @@ import numpy as np
 
 OLD, NEW, OUT = sys.argv[1:4]
 ZC = float(sys.argv[4]) if len(sys.argv) > 4 else -6144.0
+# FULL=1（地编 2026-12-10 路面返修，整城按新路宽重建以后用）：全城都用新建图（块、地形、车道……），只有被别的数据按序号引用的
+#   高架（deck_noise / deck_meta）、绿化带（med_fix / metro_pads）按「最像的那条」对回旧序号；北缘护岸、机场岛的裁法照旧。OLD 用当前 v2/data
+FULL = os.environ.get('FULL') == '1'
+if FULL:
+    ZC = 1e9
 CH = 256
 os.makedirs(os.path.join(OUT, 'c'), exist_ok=True)
 J = lambda p: json.load(open(p, encoding='utf-8'))
@@ -65,7 +70,7 @@ def pcells(o):
 
 
 # 按序号被别的数据引用的列表（deck_noise / deck_meta 按 decks 序号，med_fix / metro_pads 按 med 序号，车道按序号建图）：序号不动
-STABLE = {'world.decks', 'street.lanes', 'street.med'}
+STABLE = {'world.decks', 'street.med'} if FULL else {'world.decks', 'street.lanes', 'street.med'}
 OLD_N = -6302.7   # 旧地图北界（world.json bounds）
 _D = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'v2', 'data')
 REFS = {'street.med': set(json.load(open(os.path.join(_D, 'med_fix.json'), encoding='utf-8')).keys()) | set(json.load(open(os.path.join(_D, 'metro_pads.json'), encoding='utf-8'))['medCut'].keys()),

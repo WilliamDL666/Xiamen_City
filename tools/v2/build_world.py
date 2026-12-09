@@ -670,10 +670,12 @@ def _lanesN(t, hw, one, ln=None):
     if hw not in DEFL: return 2 if not one else 1
     if hw == 'secondary' and not one and ln is not None and OLDP.contains(ln.interpolate(.5, normalized=True)): return 2
     return DEFL[hw][1 if one else 0]
+# 地编 2026-12-10 路面返修（用户拍板）：除 service（小区内部路、停车场通道、巷子）外，地面车行道至少 7 米（双车道断面）；高架匝道走高架那套断面，不在这里
+MINW = 7.0
 def _wd0(t, hw, one, ln=None):
     old = _wdOld(t, hw, one)
-    if hw not in DEFL: return old
-    return max(old, _lanesN(t, hw, one, ln) * LANEW[hw] + 1.0)
+    if hw not in DEFL: return old if hw == 'service' else max(old, MINW)
+    return max(old, _lanesN(t, hw, one, ln) * LANEW[hw] + 1.0, MINW)
 # 辅路外挪（百度街景 湖滨南路辅路：主路和辅路之间是一条 4~5 米的绿篱 + 大树带）：OSM 里辅路的中心线画得贴着主路，
 # 铺开宽度后两块路面几乎连在一起 → 和主干道平行、空当不到 4 米的那一段往外推，推到留出 4 米
 def _flat(t):
@@ -826,7 +828,7 @@ for w in ways:
             _sw = (min(SIDE[hw], 2.0) if _oldSmall(ln, hw) else SIDE[hw]) if hw in SIDE else 0
             _lim = 2 * _bclear(ln, _sw)
             if _lim < wd: _nwide[2] += 1
-            wd = max(_wo, min(wd, _lim)); _nwide[0 if wd > _wo + .05 else 1] += 1
+            wd = max(_wo, min(wd, _lim), 0 if hw == 'service' else MINW); _nwide[0 if wd > _wo + .05 else 1] += 1   # 楼距限宽也不低于 7 米
         if hw in ('residential', 'service', 'unclassified', 'living_street') and ln.intersection(ZCZV).length >= .5 * ln.length:
             foot.append(ln.buffer(2.4, cap_style=1, join_style=2)); _zczn += 1
             continue
@@ -1195,7 +1197,7 @@ def _junctions():
         rs = c['r']
         for i in rs:
             _rcut[i] += [q for _, q in c['cut']]
-    for i in _JRI:
+    for i in _JRI + [i for i, r in enumerate(roadlines) if r[2] == 'living_street']:   # 地编 12-10：生活街道也画标线了，压在别的路面上那段一样断开
         ln, wd = roadlines[i][0], roadlines[i][1]
         for kk in _JT.query(ln.buffer(wd / 2)):
             k = _JRI[kk]
@@ -1232,7 +1234,7 @@ def _mkadd(tp, g, cut):
         if isinstance(q, LineString) and q.length >= 3: marks.append((tp, q))
 _nmc = 0
 for _i, (ln, wd, hw, one, lanes, nm) in enumerate(roadlines):
-    if hw in ('service', 'living_street') or wd < 6:
+    if hw == 'service' or wd < 6:   # 地编 12-10：生活街道加宽到 7 米以后也画标线
         continue
     seg = ln.simplify(.3)
     _cut = unary_union(_rcut[_i]) if _rcut.get(_i) else None          # 地编 12-03：按上面量出来的路口范围断开（原来按相交点画圆断，同一条路断成两段的接口处也断）
@@ -1248,12 +1250,12 @@ for _i, (ln, wd, hw, one, lanes, nm) in enumerate(roadlines):
     else:
         for k in range(1, max(1, lanes)):
             marks.append(('d', seg.offset_curve(-wd / 2 + k * wd / lanes)))
-    if hw in ('trunk', 'primary', 'secondary'):
-        for sd in (-1, 1):
-            marks.append(('e', seg.offset_curve(sd * (wd / 2 - .5))))
-    elif _oldSmall(ln, hw):                                                       # 老城小马路：路缘一道禁停黄线
+    if _oldSmall(ln, hw):                                                         # 老城小马路：路缘一道禁停黄线
         for sd in (-1, 1):
             marks.append(('y', seg.offset_curve(sd * (wd / 2 - .35))))
+    else:                                                                         # 地编 12-10（用户样板）：每条车行道两侧连续白色边实线，路口处断开（原来只有快速路、主次干道有）
+        for sd in (-1, 1):
+            marks.append(('e', seg.offset_curve(sd * (wd / 2 - .5))))
     _new = marks[_m0:]; del marks[_m0:]
     _cutE = unary_union(_rcut.get(_i, []) + _rcutE[_i]) if _rcutE.get(_i) else _cut
     for tp, g in _new: _mkadd(tp, g, _cutE if tp == 'e' else _cut)
