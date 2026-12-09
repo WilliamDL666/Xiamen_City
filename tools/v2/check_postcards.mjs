@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {postcardSites,fitsPostcard,POSTCARD_REWARDS} from '../../v2/postcard_sites.js';
+const sites=postcardSites({ground:()=>2}),s=sites[0],frame={distance:200,ndc:[0,0,.95],visible:true};
+assert.equal(sites.length,20);assert.equal(new Set(sites.map(x=>x.id)).size,20);
+assert(sites.every(x=>x.name&&x.hint&&x.radius>0&&x.maxDistance>x.radius));
+assert(fitsPostcard(s,frame));
+for(const ndc of [[0,0,1.1],[0,0,-1.1],[.79,0,.5],[0,-.79,.5],[NaN,0,.5]])assert(!fitsPostcard(s,{...frame,ndc}));
+assert(!fitsPostcard(s,{...frame,visible:false}));assert(!fitsPostcard(s,{...frame,distance:s.maxDistance+1}));
+assert(!fitsPostcard(s,{...frame,distance:1}));assert(!fitsPostcard(s,{...frame,distance:NaN}));
+assert(!fitsPostcard(sites.find(x=>x.id==='airport'),frame));
+const airport=postcardSites({ground:()=>2,places:{airport:{terminal:{center:{x:100,z:200}}}}}).find(x=>x.id==='airport');assert.equal(airport.x,100);assert.equal(airport.z,200);assert(airport.available);
+assert.deepEqual(POSTCARD_REWARDS.map(r=>r.n),[5,10,20]);assert.equal(POSTCARD_REWARDS.reduce((n,r)=>n+r.money,0),800);
+console.log('明信片规则通过：20个唯一地标，视口/背面/距离/遮挡/坏数值边界，动态机场坐标和三档奖励。');

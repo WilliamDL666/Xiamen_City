@@ -4,10 +4,10 @@
 // 车库面板（garage.js，C 键）最下面一节「改装件 · 当前这台车」：四个位置各显示装着什么（卸下）、手里有哪些能装（装上；换下来的回到改装件里）。
 // 存档 xm.mycar = {parts: {id: 件数}, cars: {车型 id: {paint, wheel, sticker, spoiler}}}；换车（garage.js 发 vehicle_use）以后按存档 applyMod 一次。
 // 对外：ctx.carmodUI = {html(车型 id), click(动作, 车型 id), addPart(id, n), state()}
-import {applyMod, canMod} from './carmod.js?v=675';
+import {applyMod, canMod} from './carmod.js?v=676';
 
 export async function makeMyCar(ctx) {
-  const DATA = await fetch('./data/content/shop_items.json?v=675').then(r => r.json()).catch(() => null);
+  const DATA = await fetch('./data/content/shop_items.json?v=676').then(r => r.json()).catch(() => null);
   const ITEMS = {}; for (const o of (DATA && DATA.car) || []) ITEMS[o.id] = o;
   const SLOT = [['paint', '车漆'], ['wheel', '轮毂'], ['sticker', '车贴'], ['spoiler', '尾翼']];
   const LS = 'xm.mycar', S = (() => {try {return Object.assign({parts: {}, cars: {}}, JSON.parse(localStorage.getItem(LS)) || {});} catch (e) {return {parts: {}, cars: {}};}})();

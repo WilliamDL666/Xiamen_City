@@ -1,3 +1,4 @@
+import {makePostcards} from './postcards.js?v=676';
 // 拍照模式（外包任务书 2 · 2026-12-03；任务书 9 收尾：连弹窗一起藏、相册缩略图、G 九宫格）
 //   按 K 进/退出；1–4 切滤镜；G 九宫格；滚轮远近；空格拍照
 //   照片存 IndexedDB（库 xm_photos，最多 60 张，超了删最旧的）；手机「相册」App 读同一份库
@@ -40,7 +41,7 @@ function db() {
 function req(r) {return new Promise((res, rej) => {r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);});}
 async function dbAll() {try {const d = await db(); return await req(d.transaction(STORE, 'readonly').objectStore(STORE).getAll());} catch (e) {return [];}}
 async function dbGet(id) {try {const d = await db(); return await req(d.transaction(STORE, 'readonly').objectStore(STORE).get(id));} catch (e) {return null;}}
-async function dbPut(rec) {const d = await db(); return req(d.transaction(STORE, 'readwrite').objectStore(STORE).add(rec));}
+async function dbPut(rec) {const d = await db(); return new Promise((resolve,reject)=>{const tx=d.transaction(STORE,'readwrite');let id;const r=tx.objectStore(STORE).add(rec);r.onsuccess=()=>{id=r.result;};tx.oncomplete=()=>resolve(id);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}
 async function dbKeys() {try {const d = await db(); return await req(d.transaction(STORE, 'readonly').objectStore(STORE).getAllKeys());} catch (e) {return [];}}
 async function thAll() {try {const d = await db(); return await req(d.transaction(TSTORE, 'readonly').objectStore(TSTORE).getAll());} catch (e) {return [];}}
 async function thPut(t) {const d = await db(); return req(d.transaction(TSTORE, 'readwrite').objectStore(TSTORE).put(t));}
@@ -136,6 +137,8 @@ export function makePhoto(ctx) {
     FILTERS, MAX, db,   // 给手机相册用
   };
   ctx.photo = P;
+  const postcards = makePostcards(ctx);
+  let shooting = false;
 
   // ---------- 界面 ----------
   let frameEl = null, tipEl = null, flashEl = null, thumbEl = null, cv = null;
@@ -234,8 +237,10 @@ export function makePhoto(ctx) {
   }
 
   // ---------- 拍照 ----------
-  async function shoot() {
+  async function shoot() {if (shooting) return; shooting = true; try {await shoot0();} finally {shooting = false;}}
+  async function shoot0() {
     if (!P.on || !cv) return;
+    try {window.__v2?.draw?.();} catch (e) {console.warn('拍照重绘', e);}
     // 拍的就是画布当前画面；万一尺寸对不上先同步一下（照 __v2.snap 的做法）
     const f = FILTERS[fi];
     const sw = cv.width, sh = cv.height; if (!sw || !sh) return;
@@ -248,6 +253,7 @@ export function makePhoto(ctx) {
     let data = '';
     try {data = c.toDataURL('image/jpeg', .85);} catch (e) {return;}
     if (!data || data.length < 200) return;
+    let site = null; try {site = postcards.capture(ctx.camera || window.__v2?.camera);} catch (e) {console.warn('明信片取景暂不可用', e);}   // 和图像同一帧固定取景，存库期间转头不会改变结果。
     const tdata = thumbMake(c, w, h);   // 缩略图直接从这张画布缩，不用再解一遍 JPEG
     // 闪光 + 咔嚓
     if (flashEl) {flashEl.classList.remove('on'); void flashEl.offsetWidth; flashEl.classList.add('on');}
@@ -262,14 +268,17 @@ export function makePhoto(ctx) {
     let gameTime = '';
     try {const G = ctx.game && ctx.game.S; if (G && G.day != null) gameTime = '第 ' + (G.day + 1) + ' 天';} catch (e) {}
     const rec = {time: now, gameTime, where, filter: f.k, data};
+    const day = Math.floor((ctx.game?.clock?.() || 0) / 1440);
+    let photoId;
     try {
-      const id = await dbPut(rec);
+      const id = await dbPut(rec); photoId = id;
       if (tdata) {try {await thPut({id, data: tdata, where, time: now, filter: f.k});} catch (e) {}}   // 缩略图：网格只读它
       await dbTrim();
-    } catch (e) {console.error('照片存库', e);}
+    } catch (e) {console.error('照片存库', e); toast('照片没有保存成功', '请检查浏览器存储空间后重拍'); return;}
     // 右下角小缩略图，约 2 秒（用缩略图显示，省内存）
     if (thumbEl) {thumbEl.innerHTML = '<img src="' + (tdata || data) + '" alt="">'; thumbEl.classList.add('on'); clearTimeout(thumbEl._t); thumbEl._t = setTimeout(() => thumbEl.classList.remove('on'), 2000);}
     try {ctx.emit && ctx.emit('photo', {where, filter: f.k});} catch (e) {}
+    try {await postcards.collect(site, {...rec, id: photoId, day, thumb: tdata});} catch (e) {console.error('明信片存库', e);toast('明信片未保存', '原照片已在相册，请稍后重拍');}
   }
 
   // ---------- 键盘 / 滚轮 / 点击锁鼠标 ----------
