@@ -1,0 +1,12 @@
+{
+  "hoop": "投篮机\n能玩\n¥5 一局，一分换一张彩票\n世茂商场 2F 电玩\n最好 3 分\n玩过 1 次\n带我去",
+  "layout": {
+    "background": "rgb(255, 244, 220)",
+    "focusInMenu": true,
+    "height": 720,
+    "menuOverflow": false,
+    "phoneDisplay": "none",
+    "width": 1280
+  },
+  "codeErrors": []
+}

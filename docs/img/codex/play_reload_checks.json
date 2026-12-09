@@ -1,0 +1,23 @@
+{
+  "state": {
+    "clock": 5520.014891666669,
+    "mall": {
+      "sit": null,
+      "menu": false,
+      "game": null,
+      "film": null,
+      "tickets": 3,
+      "train": "stop",
+      "order": false
+    },
+    "history": {
+      "hoop": {
+        "count": 1,
+        "best": {}
+      }
+    },
+    "folded": "{\"出游\":true,\"小游戏\":false,\"打工\":false,\"运动\":false}"
+  },
+  "hoop": "投篮机\n能玩\n¥5 一局，一分换一张彩票\n世茂商场 2F 电玩\n最好 3 分\n玩过 1 次\n带我去",
+  "menuOverflow": false
+}

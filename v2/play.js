@@ -8,7 +8,11 @@
 //   · 时间不对（夜市烤串 17:00 才开、邮轮下一班还早）：「等到开门（时间快进）」「先过去看看」；
 //   · 开车、坐地铁、打工、正在玩别的时：先提示「先结束当前的事」。
 // 界面先用简单样式（UI设计 待命），和打工 App 一个风格。对外：ctx.play = {open(), close(), list(), go(id)}。
+// 设计依据：现有电脑版原生DOM菜单，暖色卡纸、现有图标和橙色操作钮；不改玩法、角色或声音。
+import {makePlayHistory, recommendPlay, playBestText} from './play_history.js?v=678';
 export function makePlay(ctx) {
+  const history = makePlayHistory(ctx);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const PI = Math.PI;
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
   const G = () => ctx.game, clock = () => (G() && G().clock ? G().clock() : 0), mday = () => ((clock() % 1440) + 1440) % 1440;
@@ -68,6 +72,8 @@ export function makePlay(ctx) {
       state: () => {const m = Math.floor(mday()); return m >= 540 && m < 1380 ? {open: true, txt: '营业中 · 09:00–23:00'} : {open: false, txt: '09:00 开门', wake: 540};}},
     {cat: '出游', id: 'metro', ic: '🚇', n: '坐地铁跨海', d: '地铁 1 号线，进闸下到站台等车', where: '最近的地铁站 · 站厅', resolve: () => {const P = ctx.__P, L = (ctx.metro && ctx.metro.stations) || []; let b = null, bd = 1e9; for (const t of L) {const d = P ? Math.hypot(t.x - P.x, t.z - P.z) : 0; if (d < bd) {bd = d; b = t;}} return b ? {x: b.x, z: b.z, y: b.HC, yaw: b.yaw || 0, n: b.name + '站'} : null;}, state: () => ({open: true, txt: '06:00–23:00'})},
     {cat: '出游', id: 'fountain', ic: '⛲', n: '白鹭洲音乐喷泉', d: '看满一首曲子能盖章', where: '白鹭洲公园', resolve: () => {const f = ctx.fountain; if (f && f.view) return {x: f.view[0], z: f.view[1], yaw: 0}; return SPOT(/白鹭洲/)();}, state: () => ({open: true, txt: '晚上最好看'})},
+    {cat: '出游', id: 'nightmarket', ic: '🍢', n: '逛曾厝垵夜市', d: '主巷散步，看灯串和小吃摊；烤串打工在「打工」分类', where: '曾厝垵 · 国办街主巷', resolve: () => ctx.workShops?.nightmarket ? {x: 2993.3, z: 1681.5, yaw: 0} : null,
+      state: () => ({open: open_(1020, 1350), txt: '17:00–22:30 出摊', wake: 1020})},
     {cat: '出游', id: 'obs', ic: '🏙️', n: '双子塔观光厅', d: '55F 云上厦门 · 360° 看海看城', where: '世茂海峡大厦 A 塔 55F', resolve: TOWER('obs'), state: () => ({open: true, txt: '营业中'})},
     {cat: '出游', id: 'drop', ic: '🪂', n: '高空速降', d: '从 250 米往下速降到广场（先穿安全装备）', where: 'A 塔 58F 空中步道', resolve: TOWER('sky', /安全装备|储物/), state: () => ({open: true, txt: '营业中'})},
     // 小游戏
@@ -93,7 +99,7 @@ export function makePlay(ctx) {
       state: () => {const m = Math.floor(mday()); return m >= 1140 && m < 1260 ? {open: true, txt: '阿姨们在跳 · 21:00 散场'} : {open: false, txt: '19:00 – 21:00 才有人跳', wake: 1140};}},
   ];
   const val = v => typeof v === 'function' ? v() : v;
-  const stateOf = a => {const s = a.state ? a.state() : {open: true, txt: ''}; if (a.home && !owned(a.home)) return Object.assign({}, s, {open: false, txt: '要先买下帝景苑', needHome: true}); return s;};
+  const stateOf = a => {const s = typeof a.state === 'function' ? a.state() : (a.state || {open: true, txt: ''}); if (a.home && !owned(a.home)) return Object.assign({}, s, {open: false, txt: '要先买下帝景苑', needHome: true}); return s;};
 
   // ---- 正在忙别的：先结束 ----
   function busy() {
@@ -211,6 +217,15 @@ export function makePlay(ctx) {
 #xplask{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:46;width:min(420px,90vw);padding:16px;border-radius:18px;background:#fffaf0;font:14px "Microsoft YaHei",sans-serif;color:#3a2a20;box-shadow:0 12px 36px rgba(0,0,0,.35);display:none}
 #xplask b{font-size:16px}#xplask p{color:#7a6a5a;margin:6px 0 12px}#xplask .bt{display:flex;flex-direction:column;gap:8px}#xplask button{border:0;border-radius:12px;padding:10px;font:inherit;font-weight:700;cursor:pointer;background:#e8612d;color:#fff}#xplask button.g{background:#f1e6d2;color:#6a4a2a}`;
   document.head.appendChild(st);
+  const extra = document.createElement('style'); extra.textContent = `
+#xplay .list{min-height:0}.xplay-ph{overflow:visible;padding:0}
+.xpl-it{border:1px solid var(--xpl-rim,#eadfcc);align-items:flex-start}.xpl-it .tx{overflow-wrap:anywhere}.xpl-it .tx b{display:block}.xpl-it .tx em{display:table;margin:4px 0;font-style:normal;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+.xpl-it small{color:var(--xpl-muted,#6d5b49)}.xpl-actions{display:flex;flex:none;flex-direction:column;align-items:flex-end;gap:8px}.xpl-count{font-size:11px;font-weight:700;color:var(--xpl-muted,#6d5b49);white-space:nowrap}.xpl-best{font-weight:700}
+.xpl-it button{min-height:40px;box-shadow:0 3px 0 #a54320}.xpl-it button:active{transform:translateY(3px);box-shadow:none}.xpl-it button:focus-visible,.xpl-group summary:focus-visible{outline:3px solid #2f7a55;outline-offset:3px}
+.xpl-today{margin:10px 0 16px;padding:10px;border:2px solid var(--xpl-rim,#dfbd85);border-radius:14px;background:var(--xpl-paper,#fff4dc)}.xpl-today h4{margin:0 0 4px;font-size:16px}.xpl-today>p{font-size:12px;color:var(--xpl-muted,#6d5b49);margin:0 0 8px}.xpl-today .xpl-it{padding:8px;margin-bottom:6px}.xpl-today .xpl-it:last-child{margin-bottom:0}.xpl-reason{color:#865023!important}
+.xpl-group{margin-bottom:8px}.xpl-group summary{cursor:pointer;min-height:40px;box-sizing:border-box;padding:10px 6px;font-weight:800;color:#a33e28;border-bottom:1px solid var(--xpl-rim,#eadfcc);margin-bottom:8px}.xpl-group summary small{font-size:12px;font-weight:400;margin-left:8px;color:var(--xpl-muted,#6d5b49)}
+.xplay-ph .xpl-it{gap:6px;padding:8px}.xplay-ph .xpl-it .ic,.xplay-ph .xpl-it .ic img{width:32px;height:32px}.xplay-ph .xpl-it b{font-size:13px}.xplay-ph .xpl-it button{font-size:12px;padding:8px}.xplay-ph .xpl-today{padding:8px}`;
+  document.head.appendChild(extra);
   const panel = document.createElement('div'); panel.id = 'xplay'; panel.className = 'panel'; document.body.appendChild(panel);
   const askEl = document.createElement('div'); askEl.id = 'xplask'; document.body.appendChild(askEl);
   let askActs = [];
@@ -220,13 +235,26 @@ export function makePlay(ctx) {
   const onShip = () => {const CR = ctx.cruiseRide; try {return !!(CR && CR.state && CR.state().onboard);} catch (e) {return false;}};
   function deckHTML() {const CR = ctx.cruiseRide; if (!CR || !CR.deckList) return ''; return `<div class="xpl-sec">${liftOnly ? '邮轮电梯 · 选择目的楼层' : '船上 · 甲板与船内导览'}</div>` + CR.deckList(liftOnly).map(o => `<div class="xpl-it"><span class="ic">${o.ic}</span><div class="tx"><b>${o.n}</b><small>${o.d}</small></div><button data-deck-go="${o.k}">${liftOnly ? '到这一层' : '带我去'}</button></div>`).join('');}
   let deckOnly = false, liftOnly = false;
-  function listHTML() {
-    if (deckOnly) return deckHTML();
-    let h = onShip() ? deckHTML() : '', cat = '';
-    for (const a of ACTS) {if (a.hide && a.hide()) continue; if (a.cat !== cat) {cat = a.cat; h += `<div class="xpl-sec">${cat}</div>`;}
-      const s = stateOf(a); h += `<div class="xpl-it"><span class="ic">${icHTML(a)}</span><div class="tx"><b>${val(a.n)}</b><em class="${s.open ? '' : 'off'}">${s.txt || (s.open ? '能玩' : '')}</em><small>${val(a.d)}</small><small>📍 ${val(a.where)}</small></div><button data-play-go="${a.id}">带我去</button></div>`;}
+  let folded = {};
+  try {const saved = JSON.parse(localStorage.getItem('xm.playUI') || '{}'); if (saved && typeof saved === 'object') folded = saved;} catch {}
+  function rowHTML(a, reason = '') {
+    const s = stateOf(a), record = history.get(a.id), best = playBestText(a.id, record);
+    return `<div class="xpl-it" data-play-item="${a.id}"><span class="ic">${icHTML(a)}</span><div class="tx"><b>${esc(val(a.n))}</b>${reason ? `<small class="xpl-reason">${esc(reason)}</small>` : ''}<em class="${s.open ? '' : 'off'}">${esc(s.txt || (s.open ? '能玩' : ''))}</em>${reason ? '' : `<small>${esc(val(a.d))}</small><small>${esc(val(a.where))}</small>`}${best ? `<small class="xpl-best">${esc(best)}</small>` : ''}</div><div class="xpl-actions"><span class="xpl-count">玩过 ${record.count} 次</span><button data-play-go="${a.id}" aria-label="带我去${esc(val(a.n))}">带我去</button></div></div>`;
+  }
+  function recommendations(items) {
+    const rows = items.map(a => ({...a, available: !!a.resolve?.(), state: stateOf(a)}));
+    const records = Object.fromEntries(items.map(a => [a.id, history.get(a.id)]));
+    const picks = recommendPlay(rows, records, clock());
+    return `<section class="xpl-today"><h4>今日推荐 · 第${Math.floor(clock() / 1440) + 1}天</h4><p>${mday() >= 1140 || mday() < 360 ? '夜晚：夜游、烟花和夜市' : '白天：海上和户外'} · 优先没玩过的项目</p>${picks.map(a => rowHTML(a, a.reason)).join('') || '<p>城市玩法还在准备，请稍后再打开。</p>'}</section>`;
+  }
+  function listHTML(phone = false) {
+    if (deckOnly && !phone) return deckHTML();
+    const items = ACTS.filter(a => !a.hide?.());
+    let h = recommendations(items) + (onShip() ? deckHTML() : '');
+    for (const cat of ['出游', '小游戏', '打工', '运动']) {const rows = items.filter(a => a.cat === cat); h += `<details class="xpl-group" data-play-cat="${cat}"${folded[cat] ? '' : ' open'}><summary>${cat}<small>${rows.length}项 · 展开／收起</small></summary>${rows.map(a => rowHTML(a)).join('')}</details>`;}
     return h;
   }
+  document.addEventListener('toggle', e => {const d = e.target; if (!d.matches?.('[data-play-cat]')) return; folded[d.dataset.playCat] = !d.open; try {localStorage.setItem('xm.playUI', JSON.stringify(folded));} catch {}}, true);
   function draw() {panel.innerHTML = `<h3>${deckOnly ? (liftOnly ? '↕️ 邮轮电梯 · 选择楼层' : '🛳️ 甲板与船内导览 · 点一项直接过去') : '🎡 去玩 · 点「带我去」直接到能玩的地方'}</h3><div class="list">${listHTML()}</div><div class="ft"><button data-play-x="1">关上（Y / Esc）</button></div>`;}
   panel.addEventListener('click', e => {const b = e.target.closest('[data-play-go],[data-play-x],[data-deck-go]'); if (!b) return; e.stopPropagation();
     if (b.dataset.deckGo) {close(); ctx.cruiseRide && ctx.cruiseRide.deckGo(b.dataset.deckGo);} else if (b.dataset.playGo) go(b.dataset.playGo); else close();});
@@ -235,6 +263,13 @@ export function makePlay(ctx) {
   function close() {if (!isOpen) return; isOpen = false; panel.style.display = 'none'; askEl.style.display = 'none'; if (window.xmUI && xmUI.release) xmUI.release('play');}
   addEventListener('keydown', e => {
     if (ctx.cruiseRide?.bookingBusy()) return;
+    if (e.code === 'Tab' && (isOpen || askEl.style.display === 'block')) {
+      e.stopImmediatePropagation();
+      const root = askEl.style.display === 'block' ? askEl : panel;
+      const keys = [...root.querySelectorAll('button,summary')].filter(n => n.getClientRects().length && !n.disabled), i = keys.indexOf(document.activeElement);
+      if (keys.length && (i < 0 || (e.shiftKey ? i === 0 : i === keys.length - 1))) {e.preventDefault(); keys[e.shiftKey ? keys.length - 1 : 0].focus();}
+      return;
+    }
     if (e.code === 'Escape' && (isOpen || askEl.style.display === 'block')) {e.stopImmediatePropagation(); e.preventDefault(); if (askEl.style.display === 'block') askEl.style.display = 'none'; else close(); return;}
     if (e.code !== 'KeyY' || e.repeat) return; const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
     e.preventDefault(); isOpen ? close() : open();}, true);
@@ -243,7 +278,7 @@ export function makePlay(ctx) {
     const b = document.createElement('button'); b.dataset.play = '1'; b.innerHTML = '<img src="../assets/ui/icons/star.png" alt="">去玩<kbd>Y</kbd>'; bar.after(b);
     b.addEventListener('click', e => {e.stopPropagation(); isOpen ? close() : open();});})();
   // 手机「去玩」App（主屏图标在 phone_ui.js 的 APPS 里）
-  ctx.phonePages = Object.assign(ctx.phonePages || {}, {play: {title: '去玩', html: () => `<div class="xplay-ph">${listHTML()}</div>`}});
+  ctx.phonePages = Object.assign(ctx.phonePages || {}, {play: {title: '去玩', html: () => `<div class="xplay-ph">${listHTML(true)}</div>`}});
   (function hookPhone(n = 0) {const ph = document.getElementById('gphone'); if (!ph) {if (n < 60) setTimeout(() => hookPhone(n + 1), 500); return;}
     ph.addEventListener('click', e => {const b = e.target.closest('[data-play-go],[data-deck-go]'); if (!b) return; e.stopPropagation(); if (ctx.phoneUI && ctx.phoneUI.open) ctx.phoneUI.toggle(false); if (b.dataset.deckGo) {ctx.cruiseRide && ctx.cruiseRide.deckGo(b.dataset.deckGo); return;} go(b.dataset.playGo);}, true);})();
 

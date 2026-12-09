@@ -5,8 +5,8 @@
 //   中间：旋转楼梯、电梯厅、空中酒吧
 // 坐标同 penthouse.js：x 横向，z 朝海为正；y 从一楼地板算起，二楼地板在 U0。
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makePCs} from './pcdesk.js?v=677';
-import {makePlayer, MEDIA} from './media.js?v=677';   // KTV 伴奏（玩法设计）   // 电竞房四台电脑：游戏桌面 + 四个小游戏（玩法设计）
+import {makePCs} from './pcdesk.js?v=678';
+import {makePlayer, MEDIA} from './media.js?v=678';   // KTV 伴奏（玩法设计）   // 电竞房四台电脑：游戏桌面 + 四个小游戏（玩法设计）
 
 export function buildUpper(K) {
   const {THREE, ctx, G, add, box, cyl, sph, disc, strip, shapeOf, ring, inRR, M, tex, cvs, rn, ht, hs, R, HH, CX, CZ0, CZ1, U0, UC, SX, SZ, SR0, SR1, HOLE, A0, TOT, PIE, Yf, W2L} = K;
@@ -506,7 +506,7 @@ export function buildUpper(K) {
     if (kpan) {kpan.open(); return true;}
     kpan = U.karaoke(MEDIA.songs, {
       onPlay: sg => {ktv = {real: true, song: sg}; ly.set(sg); ktvScreen(true); ktvBar(sg);
-        kp.play(sg, (it, early) => {if (early) return; const sc = 86 + Math.floor(rn() * 14); K.toast(`《${sg.title}》唱完了 · ${sc} 分`, sc > 95 ? '麦霸！' : '唱得不错'); if (kpan) kpan.ended();}); K.emit('ktv');},
+        kp.play(sg, (it, early) => {if (early) return; const sc = 86 + Math.floor(rn() * 14); ctx.emit?.('play_result', {id: 'ktv', score: sc}); K.toast(`《${sg.title}》唱完了 · ${sc} 分`, sc > 95 ? '麦霸！' : '唱得不错'); if (kpan) kpan.ended();}); K.emit('ktv');},
       onPause: () => {kp.pause(); if (kBar) kBar.setPaused(true);}, onResume: () => {kp.resume(); if (kBar) kBar.setPaused(false);},
       onStop: () => {kp.stop(true); if (ly) ly.clear(); ktv = null; if (kBar) {kBar.close(); kBar = null;}},
     });
