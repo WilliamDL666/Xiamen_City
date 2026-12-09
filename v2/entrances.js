@@ -183,6 +183,12 @@ export const ENTRANCES = [
   {id: 'mixc_main', name: '厦门万象城 · 正门', kind: 'door', scene: 'mixc', door: [1550.9, -3649.2], stand: [1550.5, -3661.2], yaw: 0.033, width: 14,
     hint: '走进一楼门厅，正对正门玻璃中庭；三层走廊、主中庭（圣诞树）、两组扶梯，Ole\' 超市、咖啡、服饰、闽南菜馆、儿童乐园、影城能走进去',
     basis: '按 Blender 复原模型推定（mixc_in.js：外壳本地门斗中心 x=22、外墙 z=60，门洞宽 14；落脚点在雨棚外 z=72；摆法 x=1575, z=-3590, face=3.1765，在华润大厦北边那块大街区，正门朝北）', check: false},
+  {id: 'sm1_main', name: 'SM城市广场（一期）· 正门', kind: 'door', scene: 'sm', door: [3174.6, -6712.3], stand: [3165.3, -6710.4], yaw: 1.768, width: 16,
+    hint: '走进蓝玻璃中庭门厅，横街接 L1 长商业街；剪刀扶梯、直达电梯，沃尔玛、SM旺街（B1）、周大福、Nike、麦当劳、H&M 能走进去；L2 天桥通二期',
+    basis: '按 Blender 复原模型推定（sm_in.js：门洞 x −8～8，门厅外口在外壳本地 z=44.5；落脚点在雨棚外 z=54，再往外就是嘉禾路人行道）；摆法 x=3218.2, z=-6721, face=-1.3736，嘉禾路东侧、正门朝西', check: false},
+  {id: 'sm2_main', name: 'SM新生活广场（二期）· 正门', kind: 'door', scene: 'sm2', door: [3094.0, -6597.6], stand: [3101.0, -6589.6], yaw: -2.421, width: 14,
+    hint: '走进金色圆楼门厅，正对 4 层通高圆形中庭（蓝色 LED 屏、展车）；扶梯、直达电梯，红楼美食街、蓝楼影城和电玩城、L4 新陶乡能走进去；L2 天桥通一期',
+    basis: '按 Blender 复原模型推定（sm2_in.js：圆楼门厅 x −7～7，外口在外壳本地 (27.9, 53.4)；落脚点在雨棚外 z=64）；摆法按 sm_bridge_in.js smLayout(一期) 算出 x=3037.78, z=-6619.26, face=0.7208，正门朝东南', check: false},
 ];
 export const entranceById = id => ENTRANCES.find(e => e.id === id);
 export default ENTRANCES;

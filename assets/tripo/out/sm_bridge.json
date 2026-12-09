@@ -1,0 +1,19 @@
+{
+ "id": "sm_bridge",
+ "src": "lm_sm_bridge.glb",
+ "src_hash": "e506b278d0f9",
+ "in_cfg": false,
+ "prop": false,
+ "tris_src": 2592,
+ "tris": 2592,
+ "tris_lo": 2592,
+ "scale": 1.0,
+ "size": [
+  90.0,
+  10.8,
+  11.0
+ ],
+ "kb": 201,
+ "kb_lo": 202,
+ "time": "2026-12-10 04:25"
+}

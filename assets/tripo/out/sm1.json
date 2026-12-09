@@ -1,0 +1,19 @@
+{
+ "id": "sm1",
+ "src": "lm_sm1.glb",
+ "src_hash": "d1459902b162",
+ "in_cfg": false,
+ "prop": false,
+ "tris_src": 13326,
+ "tris": 13326,
+ "tris_lo": 2940,
+ "scale": 1.0,
+ "size": [
+  251.7,
+  113.3,
+  34.42
+ ],
+ "kb": 885,
+ "kb_lo": 296,
+ "time": "2026-12-10 04:24"
+}

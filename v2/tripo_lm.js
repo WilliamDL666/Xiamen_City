@@ -35,6 +35,7 @@ export async function makeTripoLm(ctx) {
   };
   const STONE = new THREE.MeshStandardMaterial({color: '#a39c8f', roughness: .9}); STONE.userData.toy = true;
   let tris = 0;
+  const WALKIN = ['mixc', 'sm', 'sm2', 'smBridge'], ins = {};   // 能走进去的外壳；ins：按 inside 记下摆好的外壳（天桥要等两期都摆好）
   await Promise.all(idx.map(async it => {
     const e = cfg[it.id];
     if (it.prop || (e && e['类'] === '道具')) return;   // 12-04 道具（prop_*）：不摆固定位置，地编按需加载 assets/tripo/out/prop_*.glb
@@ -59,10 +60,14 @@ export async function makeTripoLm(ctx) {
         const bm = new THREE.Mesh(new THREE.BoxGeometry((bb.max.x - bb.min.x) * .96, hh, (bb.max.z - bb.min.z) * .96), STONE);
         bm.position.set(e.x, g0 - .6 + hh / 2 - .05, e.z); bm.rotation.y = e.face || 0; bm.castShadow = bm.receiveShadow = true; bm.userData.tripo = it.id; scene.add(bm);}}
       for (const o of old) {o.visible = false; hidden.push(o);}
-      if (!old.length && e.inside !== 'mixc') coll(lod, bb);   // 万象城能走进去：不加包围盒碰撞，外墙由 mixc_in.js 的 blocker 挡
+      if (!old.length && !WALKIN.includes(e.inside)) coll(lod, bb);   // 万象城、SM 两期和天桥能走进去：不加包围盒碰撞，外墙由各自室内模块的 blocker 挡
       hi.scene.traverse(o => {if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;});
       list.push({id: it.id, name: e.名称, lod, old});
       if (e.inside === 'mixc') import('./mixc_in.js?v=676').then(m => {ctx.mixcIn = m.makeMixcIn(ctx, {x: e.x, z: e.z, face: e.face || 0, y: lod.position.y});}).catch(err => console.error('万象城室内', err));   // 12-08 万象城室内（中庭、扶梯、三层、能进的店）
+      // 12-10 SM 城市广场：一期 sm_in.js、二期 sm2_in.js（二期店铺在 sm2_more.js，由 sm2_in 自己引用），用外壳 lod 的位置摆；门厅亮面、地形挖洞、外壳底面都在室内模块里处理
+      if (e.inside === 'sm') import('./sm_in.js?v=676').then(m => {ctx.smIn = m.makeSmIn(ctx, {x: e.x, z: e.z, face: e.face || 0, y: lod.position.y});}).catch(err => console.error('SM 一期室内', err));
+      if (e.inside === 'sm2') import('./sm2_in.js?v=676').then(m => {ctx.sm2In = m.makeSm2In(ctx, {x: e.x, z: e.z, face: e.face || 0, y: lod.position.y});}).catch(err => console.error('SM 二期室内', err));
+      if (e.inside) ins[e.inside] = {e, lod};
       // inside（12-05 新邮轮航站楼）：人走进老航站楼占地（cruise.js 的候船厅）时换回老外壳（玻璃幕墙、吊顶），出来再换成 Tripo 新楼
       if (e.inside === 'cruiseTerm') {let it2 = 0, was = null; (ctx.onFrame = ctx.onFrame || []).push(dt => {it2 -= dt || 0; if (it2 > 0) return; it2 = .3; const CT = ctx.cruiseTerm, c = ctx.camera && ctx.camera.position; if (!CT || !c) return;
         const [s0, t0] = CT.toL(c.x, c.z), r = s0 > CT.s0 && s0 < CT.s1 ? CT.tR(s0) : null, inn = !!r && t0 > r[0] - 2 && t0 < r[1] + 2 && c.y < CT.g + 24;
@@ -70,6 +75,9 @@ export async function makeTripoLm(ctx) {
       if (e.replace && !old.length) console.warn('Tripo 地标：', it.id, '附近没找到要藏的旧模型（replace 的坐标或半径不对？）');
     } catch (err) {console.error('Tripo 地标：', it.id, '加载失败', err);}
   }));
+  // 12-10 SM 天桥室内（sm_bridge_in.js）：两头门洞用 smLayout(一期摆法) 算（配置表里二期、天桥就是按它摆的），y = 两期各自的 L2 地面、天桥外壳的地面
+  if (ins.smBridge && ins.sm && ins.sm2) import('./sm_bridge_in.js?v=676').then(m => {const p1 = ins.sm.e, L = m.smLayout({x: p1.x, z: p1.z, face: p1.face || 0});
+    ctx.smBridgeIn = m.makeSmBridgeIn(ctx, {a: {x: L.a[0], z: L.a[1], y: ins.sm.lod.position.y + m.LV2}, b: {x: L.b[0], z: L.b[1], y: ins.sm2.lod.position.y + m.LV2}, yb: ins.smBridge.lod.position.y});}).catch(err => console.error('SM 天桥室内', err));
   // 旧模型可能被别的模块（远景切换、室内裁剪）重新打开，过一阵再按一次
   let T = 0; (ctx.onFrame = ctx.onFrame || []).push(dt => {T -= dt || 0; if (T > 0) return; T = 2; for (const o of hidden) if (o.visible && !o.userData.tripoShow) o.visible = false;});
   console.log(`Tripo 地标：摆了 ${list.length} 个（${list.map(o => o.name || o.id).join('、')}），藏掉旧模型 ${hidden.length} 个，高模合计 ${Math.round(tris / 1000)}k 面`);
