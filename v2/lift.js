@@ -14,10 +14,12 @@ export function makeLifts(ctx, o) {
   const root = new T.Group(); root.name = 'lifts'; root.matrixAutoUpdate = false; root.matrix.copy(o.base); root.matrixWorldNeedsUpdate = true; ctx.scene.add(root);
   const MS = (p, env = .4) => {const m = new T.MeshStandardMaterial(Object.assign({side: T.DoubleSide}, p)); m.userData.toy = true; m.envMapIntensity = env; return m;};
   const brush = (() => {const [c, g] = ctx.cv(64, 256); g.fillStyle = '#c9ced2'; g.fillRect(0, 0, 64, 256); for (let i = 0; i < 400; i++) {g.fillStyle = Math.random() < .5 ? 'rgba(255,255,255,.18)' : 'rgba(0,0,0,.06)'; g.fillRect(Math.random() * 64, 0, 1, 256);} return ctx.ctex(c);})();   // 发纹不锈钢
+  const MO = o.mats || {};   // 宿主可换材质（万象城：香槟金门、深色石材门套）：door 门扇、frame 门套、wall 电梯厅墙、car 轿厢内壁、floor 轿厢地面、rail 扶手
   const steelM = MS({map: brush, color: '#ffffff', metalness: .6, roughness: .28, emissive: '#4a4e52', emissiveIntensity: .55}, 1);
   const frameM = MS({color: '#e9ecef', metalness: .7, roughness: .2, emissive: '#55595d', emissiveIntensity: .5}, 1);
-  const wallM = o.wallM || MS({color: '#ece9e3', roughness: .35, emissive: '#a19e98', emissiveIntensity: .6});            // 电梯厅墙：浅米色石材
-  const floorM = MS({color: '#5b5f63', roughness: .3, metalness: .1, emissive: '#1c1e20', emissiveIntensity: .4});
+  const wallM = MO.wall || o.wallM || MS({color: '#ece9e3', roughness: .35, emissive: '#a19e98', emissiveIntensity: .6});            // 电梯厅墙：浅米色石材
+  const floorM0 = MS({color: '#5b5f63', roughness: .3, metalness: .1, emissive: '#1c1e20', emissiveIntensity: .4});
+  const doorM = MO.door || steelM, jambM = MO.frame || frameM, carM = MO.car || steelM, floorM = MO.floor || floorM0, railM = MO.rail || frameM;
   const lampM = MS({color: '#ffffff', emissive: '#f4f8ff', emissiveIntensity: 1.6});
   const btnM = MS({color: '#f7f3e6', emissive: '#ffe9a8', emissiveIntensity: .7, metalness: .3, roughness: .3});
   const darkM = MS({color: '#1b1d20', roughness: .4, emissive: '#000000'});
@@ -32,7 +34,7 @@ export function makeLifts(ctx, o) {
       const wq = (a, b, ya, yb) => {if (b - a < .01 || yb - ya < .01) return; const g = new T.PlaneGeometry(b - a, yb - ya); g.translate((a + b) / 2, (ya + yb) / 2, 0); g.applyMatrix4(HB); put(wallM, g);};
       for (const c of offs) {wq(a0, c - DW / 2, y0, y1); wq(c - DW / 2, c + DW / 2, y0 + DH, y1); a0 = c + DW / 2;
         const bx = (m, a, y, b, wa, hh, wb) => {const g = new T.BoxGeometry(wa, hh, wb); g.translate(a, y + hh / 2, b); g.applyMatrix4(HB); put(m, g);};
-        for (const s of [-1, 1]) bx(frameM, c + s * (DW / 2 + .05), y0, -.03, .1, DH + .1, .08); bx(frameM, c, y0 + DH, -.03, DW + .2, .1, .08);   // 门套
+        const jw = MO.frame ? .22 : .1; for (const s of [-1, 1]) bx(jambM, c + s * (DW / 2 + jw / 2), y0, -.04, jw, DH + jw, .12); bx(jambM, c, y0 + DH, -.04, DW + 2 * jw, jw, .12);   // 门套
         bx(darkM, c, y0 + DH + .2, -.02, .56, .26, .03);                                                                                      // 显示屏底座（屏幕面单独贴）
         bx(steelM, c + DW / 2 + .32, y0 + 1.0, -.02, .14, .34, .03); for (const dy of [.08, .22]) {const g = new T.CylinderGeometry(.035, .035, .02, 12); g.rotateX(Math.PI / 2); g.translate(c + DW / 2 + .32, y0 + 1.0 + dy + .02, -.04); g.applyMatrix4(HB); put(btnM, g);}}
       wq(a0, h.hw, y0, y1);}
@@ -43,17 +45,17 @@ export function makeLifts(ctx, o) {
       const [cv, g2] = ctx.cv(128, 64), tex = ctx.ctex(cv, false); C.cv = cv; C.g = g2; C.tex = tex; C.dispM = MS({map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 1.1, color: '#000000'}, 0);
       for (const L of LV) {const g = new T.PlaneGeometry(.5, .22); g.rotateY(Math.PI); g.translate(0, L.y + DH + .33, -.04); g.applyMatrix4(CM); put(C.dispM, g);}
       // 厅门：每层两扇
-      C.ld = LV.map(L => [-1, 1].map(s => {const m = new T.Mesh(new T.BoxGeometry(DW / 2 + .01, DH, .04), steelM); m.position.set(s * DW / 4, L.y + DH / 2, .06); F.add(m); return m;}));
+      C.ld = LV.map(L => [-1, 1].map(s => {const m = new T.Mesh(new T.BoxGeometry(DW / 2 + .01, DH, .04), doorM); m.position.set(s * DW / 4, L.y + DH / 2, .06); F.add(m); return m;}));
       // 轿厢
       const car = new T.Group(); F.add(car); C.car = car;
       const cb = (m, a, y, b, wa, hh, wb) => {const mm = new T.Mesh(new T.BoxGeometry(wa, hh, wb), m); mm.position.set(a, y + hh / 2, b); car.add(mm); return mm;};
-      cb(floorM, 0, -.12, B0 + D / 2, W, .12, D); cb(steelM, 0, 0, B0 + D, W, H, .04); for (const s of [-1, 1]) cb(steelM, s * W / 2, 0, B0 + D / 2, .04, H, D);
-      cb(steelM, 0, H, B0 + D / 2, W, .06, D); cb(lampM, 0, H - .02, B0 + D / 2, W - .5, .02, D - .5);
-      for (const s of [-1, 1]) cb(steelM, s * (DW / 2 + (W - DW) / 4), 0, B0 + .02, (W - DW) / 2, H, .04); cb(steelM, 0, DH, B0 + .02, DW, H - DH, .04);   // 轿厢前壁
-      cb(frameM, 0, .9, B0 + D - .06, W - .4, .05, .06);                                                                                                 // 扶手
+      cb(floorM, 0, -.12, B0 + D / 2, W, .12, D); cb(carM, 0, 0, B0 + D, W, H, .04); for (const s of [-1, 1]) cb(carM, s * W / 2, 0, B0 + D / 2, .04, H, D);
+      cb(carM, 0, H, B0 + D / 2, W, .06, D); cb(lampM, 0, H - .02, B0 + D / 2, W - .5, .02, D - .5);
+      for (const s of [-1, 1]) cb(carM, s * (DW / 2 + (W - DW) / 4), 0, B0 + .02, (W - DW) / 2, H, .04); cb(carM, 0, DH, B0 + .02, DW, H - DH, .04);   // 轿厢前壁
+      cb(railM, 0, .9, B0 + D - .06, W - .4, .05, .06);                                                                                                 // 扶手
       cb(darkM, W / 2 - .04, 1.0, B0 + .45, .02, .5, .22); for (let k = 0; k < LV.length; k++) cb(btnM, W / 2 - .06, 1.06 + k * .1, B0 + .45, .02, .06, .06);   // 楼层按钮板
       {const m = new T.Mesh(new T.PlaneGeometry(.36, .16), C.dispM); m.position.set(0, DH + .15, B0 + .05); car.add(m);}             // 门内显示屏
-      C.cd = [-1, 1].map(s => cb(steelM, s * DW / 4, 0, .1, DW / 2 + .01, DH, .03));
+      C.cd = [-1, 1].map(s => cb(doorM, s * DW / 4, 0, .1, DW / 2 + .01, DH, .03));
       hall.cars.push(C); cars.push(C);}
   }
   for (const [m, arr] of STAT) {const g = mergeGeo(T, arr); g.applyMatrix4(new T.Matrix4()); root.add(new T.Mesh(g, m));}
@@ -96,8 +98,8 @@ export function makeLifts(ctx, o) {
     for (const C of cars) {const [a, b] = local(C, lx, lz); if (Math.abs(a) < W / 2 && b > B0 - .02 && b < B0 + D && near(C.y)) return C.y;
       if (Math.abs(a) < DW / 2 && b > -.05 && b <= B0 && C.st !== 'move' && near(LV[C.cur].y)) return LV[C.cur].y;} return null;}
   function block(lx, lz, yr) {for (const C of cars) {const [a, b] = local(C, lx, lz); if (Math.abs(a) > W / 2 + .1 || b < -.02 || b > B0 + D + .1) continue;
-      if (b <= B0 + .05) {if (Math.abs(a) < DW / 2 - .18 && C.st !== 'move' && C.door > .8 && Math.abs(yr - LV[C.cur].y) < 1.2) return false; return true;}   // 门口：门开着、轿厢在这层才能过
-      if (Math.abs(yr - C.y) < 1.4 && Math.abs(a) < W / 2 - .22 && b < B0 + D - .22) return false; return true;}                                     // 轿厢里
+      if (b <= B0 + .05) {if (Math.abs(a) < DW / 2 - .03 && C.st !== 'move' && C.door > .8 && Math.abs(yr - LV[C.cur].y) < 1.2) return false; return true;}   // 门口：门开着、轿厢在这层才能过
+      if (Math.abs(yr - C.y) < 1.4 && Math.abs(a) < W / 2 - .05 && b < B0 + D - .05) return false; return true;}   // 身体半径由 main.js 在中心 ±0.28 米处各查一次，这里不再留余量                                     // 轿厢里
     return null;}
   // 楼板要给井道让出来的矩形（宿主本地，轴对齐包围）
   const holes = cars.map(C => {const e = C.M.elements, pts = [[-W / 2 - .05, B0 - .02], [W / 2 + .05, B0 - .02], [W / 2 + .05, B0 + D + .05], [-W / 2 - .05, B0 + D + .05]].map(([a, b]) => [e[12] + a * e[0] + b * e[8], e[14] + a * e[2] + b * e[10]]);
