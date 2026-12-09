@@ -93,12 +93,20 @@ export function makeLifts(ctx, o) {
     const [lx, lz] = toL(p.x, p.z), [a, b] = local(C, lx, lz), ac = Math.max(-W / 2 + .35, Math.min(W / 2 - .35, a)), bc = Math.max(B0 + .35, Math.min(B0 + D - .35, b));
     if (ac !== a || bc !== b) {const e = C.M.elements, Lx = e[12] + ac * e[0] + bc * e[8], Lz = e[14] + ac * e[2] + bc * e[10], [wx, wz] = toW(Lx, Lz); p.x = wx; p.z = wz;}}});
 
+  // 进出电梯不用对准（总策划 12-10：玩家不会对准门中线走）：门开着、人在门前 1.5 米内或轿厢里靠门那段、横向偏 0.9 米以内，
+  // 只要这一帧在走，就把他往门中线吸（每秒最多 3 米），偏 0.6 米走过来也能顺顺当当进去 / 出来
+  let lastP = null; (ctx.onWalk = ctx.onWalk || []).push((p, dt) => {const lp = lastP; lastP = {x: p.x, z: p.z}; if (!lp || Math.hypot(p.x - lp.x, p.z - lp.z) < .004) return;
+    const [lx, lz] = toL(p.x, p.z), yr = p.y - Y0;
+    for (const C of cars) {if (C.st === 'move' || C.door < .5 || Math.abs(yr - LV[C.cur].y) > 1.2) continue; const [a, b] = local(C, lx, lz);
+      if (b < -1.5 || b > B0 + .9 || Math.abs(a) > .9 || Math.abs(a) < .04) continue;
+      const na = a - Math.sign(a) * Math.min(Math.abs(a), 3 * Math.min(dt || 0, .1)), e = C.M.elements, [wx, wz] = toW(e[12] + na * e[0] + b * e[8], e[14] + na * e[2] + b * e[10]); p.x = wx; p.z = wz; lastP = {x: wx, z: wz}; break;}});
+
   // ---- 站得住的面、挡人（宿主本地坐标，y 相对 Y0）----
   function surf(lx, lz, yr = null) {const near = y => yr === null || Math.abs(yr - y) < 1.5;   // yr 不给：不管高度（宿主 surfaces 一次报所有面）
     for (const C of cars) {const [a, b] = local(C, lx, lz); if (Math.abs(a) < W / 2 && b > B0 - .02 && b < B0 + D && near(C.y)) return C.y;
       if (Math.abs(a) < DW / 2 && b > -.05 && b <= B0 && C.st !== 'move' && near(LV[C.cur].y)) return LV[C.cur].y;} return null;}
   function block(lx, lz, yr) {for (const C of cars) {const [a, b] = local(C, lx, lz); if (Math.abs(a) > W / 2 + .1 || b < -.02 || b > B0 + D + .1) continue;
-      if (b <= B0 + .05) {if (Math.abs(a) < DW / 2 - .03 && C.st !== 'move' && C.door > .8 && Math.abs(yr - LV[C.cur].y) < 1.2) return false; return true;}   // 门口：门开着、轿厢在这层才能过
+      if (b <= B0 + .05) {if (Math.abs(a) < DW / 2 + .02 && C.st !== 'move' && C.door > .8 && Math.abs(yr - LV[C.cur].y) < 1.2) return false; return true;}   // 门口：门开着、轿厢在这层才能过
       if (Math.abs(yr - C.y) < 1.4 && Math.abs(a) < W / 2 - .05 && b < B0 + D - .05) return false; return true;}   // 身体半径由 main.js 在中心 ±0.28 米处各查一次，这里不再留余量                                     // 轿厢里
     return null;}
   // 楼板要给井道让出来的矩形（宿主本地，轴对齐包围）

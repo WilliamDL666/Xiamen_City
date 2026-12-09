@@ -135,7 +135,12 @@ export function buildSm2More(H) {
 
   // ---- 一间能走进去的店：门面（玻璃 + 门洞 + 招牌）、墙、地、吊顶、店里按业态布置 ----
   // F：原点在店面中点、n 往店里；W 开间、D 进深；y0 地面、yc 吊顶
+  // 12-10 店里交互（mall_act.js）：ACTS 交互区、FXL 烤盘 / 火锅位置（全是圆楼本地坐标）
+  const ACTS = [], FXL = [], fxP = (kind, F, u, v, y) => {const [a, b] = xp(...P(F, u, v)); FXL.push({kind, x: a, z: b, y});};
+  const actXZ = (x0, x1, z0, z1, y, o) => ACTS.push(Object.assign({F: xF(XZ), u0: z0, u1: z1, v0: x0, v1: x1, y}, o));
+  const MENU_OF = {seafood: 'seafood', bbq: 'bbq', hotpot: 'hotpot', tea: 'tea', nw: 'nw'}, ICON_OF = {seafood: '🦞', bbq: '🥩', hotpot: '🍲', tea: '🥟', nw: '🍢'};
   function room(S, F, W, D, y0, yc, o = {}) {const hw = W / 2, dw = o.dw || 1.1, yg = yc - (o.hd || 1.0);
+    if (MENU_OF[S.kind]) ACTS.push({shop: {id: S.id, name: S.name, kind: S.kind}, F: xF(F), y: y0, u0: -hw, u1: hw, v0: -1.2, v1: D, act: 'menu', menu: S.id === 's2_xintaoxiang' ? 'hotpot2' : MENU_OF[S.kind], icon: ICON_OF[S.kind]});
     const pal = {seafood: ['#d8cbb3', '#f1ece2', '#e8e2d6'], bbq: ['#4b3526', '#e8d9c0', '#c9b291'], hotpot: ['#7a6a5e', '#f3e6d6', '#b5302a'], tea: ['#6a4a34', '#efe4cf', '#8a5a3a'], nw: ['#b9a385', '#f6efe2', '#c8102e']}[S.kind] || ['#bbb', '#eee', '#ddd'];
     fflat(F, vcM, -hw, hw, 0, D, y0 + .003, pal[0]);
     fquad(F, ceilM, [[-hw, yc, 0], [hw, yc, 0], [hw, yc, D], [-hw, yc, D]], [[0, 0], [W / 2.4, 0], [W / 2.4, D / 2.4], [0, D / 2.4]]);
@@ -150,13 +155,13 @@ export function buildSm2More(H) {
     const k = S.kind;
     if (k === 'bbq') {   // 宫绣：桌上嵌烤盘、头顶排烟管；后面收银台 + 菜单
       for (const u of [-hw / 2, hw / 2]) for (let v = 2.6; v < D - 2.2; v += 2.6) {table(F, u, v, y0, {w: 1.2, d: .9, c: '#2b2b2b', cc: '#8a6a48'});
-        fcyl(F, vcM, u, y0 + .775, v, .3, .3, .02, 20, '#55575a'); fcyl(F, vcM, u, y0 + .79, v, .24, .24, .015, 20, '#1a1a1a'); for (let i = -2; i <= 2; i++) fbox(F, steelM, u + i * .09, y0 + .8, v, .02, .01, .44);
+        fcyl(F, vcM, u, y0 + .775, v, .3, .3, .02, 20, '#55575a'); fcyl(F, vcM, u, y0 + .79, v, .24, .24, .015, 20, '#1a1a1a'); for (let i = -2; i <= 2; i++) fbox(F, steelM, u + i * .09, y0 + .8, v, .02, .01, .44); fxP('grill', F, u, v, y0 + .81);
         fcyl(F, steelM, u, y0 + 1.75, v, .32, .12, .22, 16); fcyl(F, steelM, u, y0 + 1.97, v, .12, .12, yc - y0 - 1.97, 12);}   // 排烟罩 + 排烟管
       fbox(F, vcM, 0, y0, D - .9, 3, 1.05, .7, '#3a2a1e'); fbox(F, vcM, 0, y0 + 1.05, D - .9, 3.1, .05, .8, '#c9a46a'); obs(F, -1.7, 1.7, D - 1.4, D, y0);
       fquad(F, glowM, [[-1.6, y0 + 1.9, D - .03], [1.6, y0 + 1.9, D - .03], [1.6, y0 + 2.7, D - .03], [-1.6, y0 + 2.7, D - .03]], undefined, '#f4d9a0');}
     else if (k === 'hotpot') {   // 火锅：桌上锅（红汤白汤）、旁边调料台、红灯笼
       for (const u of [-hw / 2 + .3, hw / 2 + .3]) for (let v = 2.4; v < D - 1.6; v += 2.5) {table(F, u, v, y0, {w: 1.3, d: .9, c: '#e9e4dc', cc: '#7a2a20'});
-        fcyl(F, steelM, u, y0 + .77, v, .3, .27, .16, 20); fcyl(F, vcM, u - .1, y0 + .93, v, .2, .2, .005, 16, '#c3301c'); fcyl(F, vcM, u + .13, y0 + .931, v, .12, .12, .005, 12, '#f2ead8');
+        fcyl(F, steelM, u, y0 + .77, v, .3, .27, .16, 20); fcyl(F, vcM, u - .1, y0 + .93, v, .2, .2, .005, 16, '#c3301c'); fcyl(F, vcM, u + .13, y0 + .931, v, .12, .12, .005, 12, '#f2ead8'); fxP('pot', F, u, v, y0 + .93);
         fico(F, vcM, u, y0 + 2.4, v, .22, '#d6281e', 1); fcyl(F, vcM, u, y0 + 2.6, v, .01, .01, yc - y0 - 2.6, 3, '#222');}
       const su = -hw + .45; fbox(F, vcM, su, y0, D / 2, .7, .9, D - 3, '#ece7df'); obs(F, -hw, su + .5, 1.5, D - 1.5, y0);   // 调料台（靠一边墙）
       for (let v = 2; v < D - 2; v += .32) fico(F, vcM, su, y0 + .95, v, .09, ['#c3301c', '#3a7d2c', '#e8c547', '#6b3b1f', '#f4f0e6'][Math.floor(rnd() * 5)], 0);
@@ -294,6 +299,15 @@ export function buildSm2More(H) {
 
   // ================= 蓝楼 L3：万达影城大堂 + 影厅 + 电玩城（老坐标，XF_BLUE 平移到真实位置；连廊从大堂北墙 x 69 进来）=================
   XF = XF_BLUE;
+  {const y = L3, wd = {id: 's2_wanda', name: '万达影城', kind: 'cinema'}, ar = {id: 's2_arcade', name: '卡通尼电玩城', kind: 'arcade'};   // 蓝楼 L3：影城、电玩城的交互区（老坐标）
+    actXZ(48.3, 51.6, -26.2, -15.8, y, {shop: wd, act: 'ticket', icon: '🎬', hintSub: '售票台'});
+    actXZ(48.3, 51.6, -35.6, -27, y, {shop: wd, act: 'menu', menu: 'popcorn', icon: '🍿', hintSub: '爆米花柜台'});
+    {const [sx, sz] = xp(76.3, -39.6), [cx, cz] = xp(90, -39.6); actXZ(83, 103.3, -55.8, -20.2, y + 3.2, {dy: 4.2, shop: wd, act: 'film', icon: '🎬', hintSub: '影厅 · 找个座位', screen: {x: sx, z: sz, y: y + 6.3, w: 23.4, h: 9.2, cam: [cx, y + 3.6, cz]}});}
+    actXZ(57, 63.2, -47.2, -43.4, y, {shop: ar, act: 'coin', menu: 'coin', icon: '🪙', hintSub: '前台'});
+    actXZ(47.5, 56.6, -44.2, -40.8, y, {shop: ar, act: 'claw', icon: '🧸', hintSub: '抓娃娃机 · 2 个币'});
+    actXZ(50.8, 59.2, -57.6, -52.4, y, {shop: ar, act: 'claw', icon: '🧸', hintSub: '抓娃娃机 · 2 个币'});
+    actXZ(47.5, 57.5, -69.2, -66.4, y, {shop: ar, act: 'racer', icon: '🏎', hintSub: '街机 · 3 个币'});
+    actXZ(62.4, 71.2, -66.2, -61.6, y, {shop: ar, act: 'racer', icon: '🏎', hintSub: '赛车机 · 3 个币'});}
   {const y = L3, ycL = y + 5.2;
     const fl = (r, m, yy, c) => quad(m, [[r.x0, yy, r.z0], [r.x1, yy, r.z0], [r.x1, yy, r.z1], [r.x0, yy, r.z1]], [[r.x0 / 3.2, r.z0 / 3.2], [r.x1 / 3.2, r.z0 / 3.2], [r.x1 / 3.2, r.z1 / 3.2], [r.x0 / 3.2, r.z1 / 3.2]], c);
     const wx = (x, z0, z1, y0, y1, m = whiteM, c) => quad(m, [[x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0]], [[z0 / 6, y0 / 6], [z1 / 6, y0 / 6], [z1 / 6, y1 / 6], [z0 / 6, y1 / 6]], c);
@@ -381,5 +395,5 @@ export function buildSm2More(H) {
   const facadeOf = (k, i) => {const pool = RING[k], [name, cell] = pool[i % pool.length]; return {row: NAMES.findIndex(n => n.name === name), cell};};
   const SKIP = [[3, 60], [2, 210], [0, 210]];
   const skipSeg = (k, d) => SKIP.some(([a, b]) => a === k && b === d);
-  return {lifts: LIFTS, bayDoor: SM2_BAYDOOR, skipSeg, facade: facadeOf, heights, block, inArea, nameM, rowUV, NR, BRIDGE: SM2_BRIDGE, zones: ZONES, obs: OBS};
+  return {acts: ACTS, fx: FXL, lifts: LIFTS, bayDoor: SM2_BAYDOOR, skipSeg, facade: facadeOf, heights, block, inArea, nameM, rowUV, NR, BRIDGE: SM2_BRIDGE, zones: ZONES, obs: OBS};
 }
