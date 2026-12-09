@@ -877,7 +877,20 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
         for (let s = 0; s < n; s++) P.push([ax + (bx - ax) * s / n, az + (bz - az) * s / n]);
       }
       P.push(pts[pts.length - 1]);
-      let acc = 0; const vo = (Math.abs(pts[0][0] * 12.9898 + pts[0][1] * 78.233) % 1);   // 每条线贴图错开一点，不至于条条一样
+      // 地编 2026-12-10 路面返修：虚线节奏在地块边界接上（原来每段从 0 起算：一条线被地块边界切成几段，每段重新起头，块边上虚线错开、冒出半截）
+      //   切点落在地块边界上的，相位 = 切点坐标 (x + z) 模 9：边界两边的两段在同一点取同一个相位，一定接得上；两头都在边界上（穿过整块）的，
+      //   虚线周期微调（sc，30 米以上的段最多差几个百分点）让两头都对上；都不在边界上的，按起点在第一段方向上的投影起算
+      let acc = 0, ph0 = 0, sc = 1;
+      if (dash) {
+        const onB = q => Math.abs(q[0] - Math.round(q[0] / CH) * CH) < .03 || Math.abs(q[1] - Math.round(q[1] / CH) * CH) < .03, fB = q => ((q[0] + q[1]) % 9 + 9) % 9;
+        let L = 0; for (let k = 0; k + 1 < pts.length; k++) L += Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]);
+        const s = pts[0], e = pts[pts.length - 1], bs = onB(s), be = onB(e);
+        if (bs && be && L > 30) {const d = ((fB(e) - fB(s)) % 9 + 9) % 9, N = Math.max(1, Math.round((L - d) / 9)); ph0 = fB(s); sc = (d + 9 * N) / L;}
+        else if (bs) ph0 = fB(s);
+        else if (be) ph0 = ((fB(e) - L) % 9 + 9) % 9;
+        else {let k = 0; while (k < pts.length - 2 && Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]) < .5) k++; const dx = pts[k + 1][0] - pts[k][0], dz = pts[k + 1][1] - pts[k][1], l = Math.hypot(dx, dz) || 1; ph0 = (((s[0] * dx + s[1] * dz) / l) % 9 + 9) % 9;}
+      }
+      const vo = (Math.abs(pts[0][0] * 12.9898 + pts[0][1] * 78.233) % 1);   // 每条线贴图错开一点，不至于条条一样
       for (let k = 0; k < P.length - 1; k++) {
         const [ax, az] = P[k], [bx, bz] = P[k + 1], L = Math.hypot(bx - ax, bz - az);
         if (L < .01) continue;
@@ -885,7 +898,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
         let s0 = 0;
         while (s0 < L) {
           let s1 = L;
-          if (dash) {const ph = (acc + s0) % 9; if (ph >= 3) {s0 += 9 - ph; continue;} s1 = Math.min(L, s0 + 3 - ph);}
+          if (dash) {const ph = (ph0 + (acc + s0) * sc) % 9; if (ph >= 3) {s0 += (9 - ph) / sc; continue;} s1 = Math.min(L, s0 + (3 - ph) / sc);}
           const x0 = ax + (bx - ax) * s0 / L, z0 = az + (bz - az) * s0 / L, x1 = ax + (bx - ax) * s1 / L, z1 = az + (bz - az) * s1 / L;
           const y0 = ground(x0, z0) + .05, y1 = ground(x1, z1) + .05;
           pos.push(x0 - nx, y0, z0 - nz, x1 + nx, y1, z1 + nz, x1 - nx, y1, z1 - nz, x0 - nx, y0, z0 - nz, x0 + nx, y0, z0 + nz, x1 + nx, y1, z1 + nz);

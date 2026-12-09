@@ -1308,11 +1308,14 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
     // 鹭江道：离路 60 米以内的那段海岸，栏杆做成白色宝瓶栏杆（简化成柱 + 扶手）
     const LJ = W.ljd.flat();
     const nearLJ = (x, z) => {let d = 1e9; for (const [a, b] of LJ) d = Math.min(d, Math.hypot(a - x, b - z)); return d < 70;};
-    const posts = [], prom = [];
+    const posts = [], prom = [], promA = [];   // promA：步道板压到车行道的那部分，改铺沥青（地编 2026-12-10 路面返修）
     // 沿岸步道板（地编 水边返修）：海堤里侧铺一条 5 米宽的石板路，高 2.02 米（地面统一 2 米，main.js 的 ground() 已把岸边陷下去的那几米抬平）；
     // 地形网格面 4 米一个顶点，挨着海堤那一窄条还可能比海面低、露出海水；这条板子盖住它，铺装边也顺着岸线走（原来是锯齿状的大块铺装一直伸到水边）
+    // 地编 2026-12-10 路面返修：步道板让路——data/prom_w.json（tools/v2/prom_width.py）记着每 4 米一小段最多铺多宽才不压车行道（海边路面上的褐色块）；
+    //   板子还是铺满 5 米（要盖住海堤边地形网格陷下去、露出海水的那一窄条），只是压到车行道的外侧那部分改用沥青，看着就是路面一直铺到海堤
+    const PW = await fetch('data/prom_w.json?v=677').then(r => r.json()).catch(() => ({}));
     const landSide = (x0, z0, x1, z1) => {const L = Math.hypot(x1 - x0, z1 - z0) || 1; return [(z1 - z0) / L, -(x1 - x0) / L];};   // W.coast 海岸线方向一致，陆地在 (dz, −dx) 那一侧（见 main.js 的水边地面修正）
-    for (const line of W.coast) {
+    for (const [li, line] of W.coast.entries()) {
       for (let k = 0; k < line.length - 1; k++) {
         const [ax, az] = line[k], [bx, bz] = line[k + 1], L = Math.hypot(bx - ax, bz - az);
         const n = Math.max(1, Math.ceil(L / 4));
@@ -1329,8 +1332,9 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
           bal.push([x0, y0 + .3, z0], [x1, y1 + .5, z1], [x0, y0 + .5, z0], [x0, y0 + .3, z0], [x1, y1 + .3, z1], [x1, y1 + .5, z1]);
           posts.push([x0, y0 + .3, z0, lj]);
           const ls = landSide(x0, z0, x1, z1);
-          if (ls && !(ctx.deckOver && ctx.deckOver((x0 + x1) / 2, (z0 + z1) / 2, 4))) {const [nx, nz] = ls, w = 5, y = Math.max(y0, y1) + .02;   // 桥面贴地（离地 < 4 米）的那段让给桥
-            prom.push([x0, y, z0], [x1, y, z1], [x1 + nx * w, y, z1 + nz * w], [x0, y, z0], [x1 + nx * w, y, z1 + nz * w], [x0 + nx * w, y, z0 + nz * w]);}
+          if (ls && !(ctx.deckOver && ctx.deckOver((x0 + x1) / 2, (z0 + z1) / 2, 4))) {const [nx, nz] = ls, w = PW[li + '_' + k + '_' + s] ?? 5, y = Math.max(y0, y1) + .02;   // 桥面贴地（离地 < 4 米）的那段让给桥
+            const quad = (arr, a, b) => arr.push([x0 + nx * a, y, z0 + nz * a], [x1 + nx * a, y, z1 + nz * a], [x1 + nx * b, y, z1 + nz * b], [x0 + nx * a, y, z0 + nz * a], [x1 + nx * b, y, z1 + nz * b], [x0 + nx * b, y, z0 + nz * b]);
+            if (w > 0) quad(prom, 0, w); if (w < 5) quad(promA, w, 5);}
         }
       }
     }
@@ -1340,6 +1344,9 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
     {const promM = new THREE.MeshStandardMaterial({map: img('granite_tile_04'), color: '#c9c3b8', roughness: .8, side: THREE.DoubleSide}); const pg = new THREE.BufferGeometry();
       pg.setAttribute('position', new THREE.Float32BufferAttribute(prom.flat(), 3)); const u = []; for (const v of prom) u.push(v[0] / 3, v[2] / 3); pg.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2));
       const nn = new Float32Array(prom.length * 3); for (let k = 1; k < nn.length; k += 3) nn[k] = 1; pg.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); const pm = new THREE.Mesh(pg, promM); pm.receiveShadow = true; scene.add(pm);}
+    if (promA.length) {const am = new THREE.MeshStandardMaterial({map: img('asphalt_02'), color: '#9a9a9a', roughness: .85, side: THREE.DoubleSide}), ag = new THREE.BufferGeometry();   // 和桥面同一套沥青
+      ag.setAttribute('position', new THREE.Float32BufferAttribute(promA.flat(), 3)); const u = []; for (const v of promA) u.push(v[0] / 6, v[2] / 6); ag.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2));
+      const nn = new Float32Array(promA.length * 3); for (let k = 1; k < nn.length; k += 3) nn[k] = 1; ag.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); const me = new THREE.Mesh(ag, am); me.receiveShadow = true; scene.add(me);}
     ctx._seawallPosts = posts;   // 检查脚本用：海堤顶（栏杆脚）的位置
     // 鹭江道海边步道：花岗岩铺地；每棵榕树一圈圆形石砌树池（实景照片）
     for (const r of W.ljprom || []) if (r.length > 3) addPlaza([r], 'foot', true);
