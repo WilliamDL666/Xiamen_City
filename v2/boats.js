@@ -3,7 +3,7 @@
 //   · 海上世界游艇码头（ctx.places.seaworld.marina）：后面几个游艇泊位停一艘游艇当风景（前面的泊位留给海上体验出发用）
 //   · 码头外海面 3 艘渔船下锚；鹭江边（邮轮夜游航线外侧）2 艘下锚；1 艘在鹭江上慢慢来回开、1 艘在码头外兜圈
 //   船都随浪轻轻上下、左右晃；吃水按船长 4%（和 seafun.js 一样）
-import {loadVeh} from './tripo_veh.js?v=672';
+import {loadVeh} from './tripo_veh.js?v=674';
 
 export async function makeBoats(ctx) {
   const {THREE, scene} = ctx;
@@ -39,6 +39,6 @@ export async function makeBoats(ctx) {
       b.g.position.y = Math.sin(t * 1.1 + b.ph) * .12; b.g.rotation.set(Math.sin(t * .8 + b.ph) * .025, b.yaw, Math.sin(t * 1.3 + b.ph * 2) * .035, 'YXZ');}
   });
   ctx.sceneryBoats = {boats, root};
-  import('./wildlife.js?v=672').then(m => m.makeWildlife(ctx)).catch(e => console.error('海上生物', e));   // 12-05：海豚、海鸥、白鹭（要用上面的风景船当落脚点）
+  import('./wildlife.js?v=674').then(m => m.makeWildlife(ctx)).catch(e => console.error('海上生物', e));   // 12-05：海豚、海鸥、白鹭（要用上面的风景船当落脚点）
   return ctx.sceneryBoats;
 }

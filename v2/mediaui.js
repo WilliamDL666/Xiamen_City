@@ -5,7 +5,7 @@
 //   xmUI.karaoke(songs, opts)             KTV 点歌台（歌单、已点队列、切歌、暂停）
 //   xmUI.lyrics(opts)                     大屏歌词滚动（画在 canvas 上，可直接当 three.js CanvasTexture）
 //   xmUI.playbar(opts)                    播放控制条（暂停 / 继续 / 音量 / 切歌 / 退出）
-import {SONG_ART} from './ui_art.js?v=672';
+import {SONG_ART} from './ui_art.js?v=674';
 const xmUI = window.xmUI = window.xmUI || {};
 const songCv = (s, c = 'cv') => SONG_ART.has(s.id) ? `<img class="${c}" src="../assets/ui/media/song_${s.id}.webp" alt="" onerror="this.remove()">` : '';   // KTV 歌曲封面
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));

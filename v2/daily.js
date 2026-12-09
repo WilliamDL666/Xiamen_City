@@ -77,8 +77,9 @@ export function makeDaily(ctx, api) {
   }
   function notify(t, bonus) {
     const title = bonus ? '今日委托全部完成！' : '今日委托完成！', text = `${t.t} · 奖励 ¥${t.r}` + (bonus ? ` · 全部完成额外 +¥${BONUS}` : '');
-    notice = text; ctx.toast && ctx.toast(title, text);
+    notice = text;
     if (ctx.quests && ctx.quests.banner) ctx.quests.banner(title, t.t, t.r + (bonus ? BONUS : 0), bonus ? '三条都完成了，明天再来逛厦门' : '奖励已到账，手机任务里能看下一条');
+    else if (ctx.toast) ctx.toast(title, text);   // 完成只出一张通知，避免大字toast叠在橙色标题上。
   }
   function progress(k, target) {
     const tasks = refresh(), paid = [];

@@ -478,9 +478,9 @@ body{font-family:var(--ui-font)}
 #gday img{width:100%;border-radius:16px}
 #gday .t{font-size:15px;font-weight:900;background:var(--ui-paper);border:2px solid var(--ui-rim);border-radius:999px;padding:6px 16px}
 #gday .t b{display:inline-block;min-width:24px;border-radius:999px;color:#fff;text-align:center;padding:0 6px}#gday .n1{background:var(--ui-sky)}#gday .n2{background:var(--ui-yellow);color:var(--ui-ink)!important}
-#qdone{background:linear-gradient(180deg,var(--ui-hi),var(--ui-cream))!important;border:3px solid var(--ui-rim);box-shadow:var(--ui-shadow),inset 0 2px 0 var(--ui-hl)!important;padding:40px 30px 18px!important;border-radius:26px!important;min-width:320px!important}
-#qdone .k{position:absolute;left:50%;top:-22px;transform:translateX(-50%);font-size:20px!important;padding:6px 26px;white-space:nowrap;letter-spacing:.08em!important}
-#qdone .t{font-size:20px!important;background:var(--ui-paper);border:2px solid var(--ui-rim);border-radius:999px;padding:6px 18px;margin-top:0!important}
+#qdone{background:linear-gradient(180deg,var(--ui-hi),var(--ui-cream))!important;border:3px solid var(--ui-rim);box-shadow:var(--ui-shadow),inset 0 2px 0 var(--ui-hl)!important;padding:22px 26px!important;border-radius:26px!important;width:min(520px,calc(100vw - 32px));min-width:0!important;max-height:70vh;overflow:auto;}
+#qdone .k{position:static;display:block;width:fit-content;max-width:100%;margin:0 auto 14px;transform:none;font-size:20px!important;line-height:1.5;padding:6px 20px;white-space:normal;overflow-wrap:anywhere;letter-spacing:.04em!important}
+#qdone .t{display:block;font-size:20px!important;line-height:1.5;overflow-wrap:anywhere;background:var(--ui-paper);border:2px solid var(--ui-rim);border-radius:16px;padding:8px 18px;margin-top:0!important}
 #qdone .r{font-size:26px!important;padding:6px 26px!important;margin-top:12px!important;background:linear-gradient(180deg,var(--ui-mint2),var(--ui-mint))!important;box-shadow:0 4px 0 var(--ui-mint-d),inset 0 2px 0 rgba(255,255,255,.35);text-shadow:0 2px 0 rgba(0,90,60,.3)}
 #qdone .x{font-weight:700}
 body:has(#gstamp[style*="opacity: 1"]) #qdone{top:58%!important}   /* 和「盖章！」同时出现时往下错开 */
@@ -586,6 +586,7 @@ body:has(#xmtut) #xtip{top:auto;bottom:190px}
 /* ---------- 弹窗排队（v=369，xmUI.popup）：一张一张出，点一下跳过；出弹窗时教学卡、小提示先让开 ---------- */
 .xskip{cursor:pointer}
 #gstamp.xskip::after,#qdone.xskip::after,#gday.xskip::after{content:'点一下跳过';position:absolute;left:50%;bottom:-24px;transform:translateX(-50%);font:800 11px/1 var(--ui-font);color:var(--ui-ink);background:color-mix(in srgb,var(--ui-paper) 88%,transparent);border-radius:999px;padding:4px 10px;white-space:nowrap;opacity:.85}
+#qdone.xskip::after{position:static;display:table;transform:none;margin:12px auto 0;}
 body.xpop #xmtut,body.xpop #xtip{opacity:0!important;pointer-events:none!important;transition:opacity .25s}
 body.xhold #xmtut,body.xhold #xtip{opacity:0!important;pointer-events:none!important;transition:opacity .25s}   /* xmUI.hold：打工 / 小游戏面板期间先藏起来 */
 
