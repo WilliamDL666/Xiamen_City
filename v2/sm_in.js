@@ -10,6 +10,7 @@
 //   剪刀扶梯三部，都在商业街靠里一侧（z −14～−10.4），往 +x 上：B1→L1 和 L2→L3 在 x 12～21，L1→L2 在 x 24～33
 // 二期圆楼 4 层通高中庭（蓝色 LED 屏、展车、周大福岛柜）这一轮没做，见 docs/会话笔记/SM建模-当前状态.md「室内」一节
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {makeLifts} from './lift.js?v=673';
 
 // 能走进去的店（店名照用户实拍整理的参考）：每家挑「同一层、离 (x, z) 最近的那段铺位」的 n 间
 export const SM_SHOPS = [
@@ -30,6 +31,9 @@ const ccZ1 = k => (k === 1 ? OZ1 : 27);
 const VZ0 = 27.5, DH = {x0: -8, x1: 8, z0: OZ1, z1: 52};                  // 外观模型的门厅 z 27.5～44.5；DH：门洞 + 门外到地面
 const SD = 12, UW = 8;                                                    // 铺位进深、开间
 const E = [{x0: 12, x1: 21, z0: -14, z1: -10.4, k: 0, up: 0}, {x0: 24, x1: 33, z0: -14, z1: -10.4, k: 1, up: 1}, {x0: 12, x1: 21, z0: -14, z1: -10.4, k: 2, up: 0}];   // up：往上那条（0 靠 z0）
+// 直达电梯（总策划 12-10）：两个电梯厅，各两部，在横街两边、正对扶梯那一侧的铺位（x −24～−16、16～24，商业街北边店面线 z −6），B1～L3 每层都停
+const LIFT_HALLS = [-20, 20].map(x => ({x, z: -6, tx: 1, tz: 0, nx: 0, nz: -1, hw: 4, cars: [-1.7, 1.7]}));
+const LV_SUB = ['沃尔玛 · SM旺街 · 地铁乌石浦站', '周大福 · Nike · 沪溪河 · 正门', '麦当劳 · H&M', '童装 · 家居 · 亲子'];
 const FONT = '"Microsoft YaHei","PingFang SC","SimHei",sans-serif';
 
 export function makeSmIn(ctx, P0 = {}) {
@@ -61,10 +65,12 @@ export function makeSmIn(ctx, P0 = {}) {
     for (let k = 0; k < 4; k++) if (corridor(k, lx, lz) && !hole(k, lx, lz)) out.push(Y0 + LV[k]);
     for (const e of E) if (inE(e, lx, lz)) out.push(Y0 + rampY(e, lx));
     for (const w of WALK) {const [u, v] = wHit(w, lx, lz); if (Math.abs(u) < w.hw && v > -.05 && v < w.D) out.push(Y0 + LV[w.k]);}
+    {const h = lift.surf(lx, lz, null); if (h !== null) out.push(Y0 + h);}   // 电梯轿厢、门口（轿厢在走：报它现在的高度）
     return out.length ? out : null;}
   function surface(x, z, yNow) {const s = surfaces(x, z); if (!s) return null; let b = null; for (const h of s) if (h <= yNow + .7 && (b === null || h > b)) b = h; return b;}
   function blocker(x, z, y) {const [lx, lz] = toL(x, z); if (!inShell(lx, lz)) return false; const yr = y - Y0; if (yr > TOP + 1 || yr < LV[0] - 2) return false;
     if (inDH(lx, lz) && yr < LV[1] + 3) return false;                                                        // 正门门洞放开
+    {const b = lift.block(lx, lz, yr); if (b !== null) return b;}                                              // 电梯：门开着才进得去，轿厢里能站
     for (const e of E) {if (!inE(e, lx, lz) || yr < LV[e.k] - .5 || yr > LV[e.k + 1] + .5) continue; return Math.abs(rampY(e, lx) - yr) > .75;}   // 在扶梯上：只认梯身高度
     const k = LV.findIndex(h => Math.abs(yr - h) < 1.6); if (k < 0) return false;
     for (const d of DEC) if (d.k === k && Math.hypot(lx - d.x, lz - d.z) < d.r) return true;
@@ -98,7 +104,7 @@ export function makeSmIn(ctx, P0 = {}) {
   const vcM = MS({vertexColors: true, roughness: .6, emissive: '#3a3a3a', emissiveIntensity: .35, side: T.DoubleSide});
   const stepTex = (() => {const [c, g] = cv(64, 64); g.fillStyle = '#26282b'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#383b3f'; for (let x = 2; x < 64; x += 6) g.fillRect(x, 0, 3, 64); g.fillStyle = '#e8c23a'; g.fillRect(0, 0, 64, 5); g.fillRect(0, 0, 4, 64); g.fillRect(60, 0, 4, 64); return ctex(c);})();
   const stepM = MS({map: stepTex, metalness: .6, roughness: .35, side: T.DoubleSide});
-  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=672'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;   // 店内图（世茂、万象城共用，4×4 格）
+  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=673'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;   // 店内图（世茂、万象城共用，4×4 格）
   const inM = new T.MeshBasicMaterial({map: inT, color: '#f4f6f8', side: T.DoubleSide});   // 双面：两排铺位的面朝向不同 inM.userData.toy = true;
   // 招牌：一行一种。一般铺位：深灰门楣 + 发光白字（只写品类）；能走进去的店：品牌色底 + 品牌字
   const GEN = [['女装', 7], ['男装', 7], ['运动鞋', 15], ['童装', 7], ['眼镜', 3], ['美妆', 13], ['手机数码', 12], ['奶茶', 11], ['面包', 2], ['咖啡', 6], ['火锅', 14], ['书店', 10], ['家居', 9], ['玩具', 0], ['银饰', 8], ['箱包', 9], ['内衣', 13], ['小吃', 1]];
@@ -150,6 +156,9 @@ export function makeSmIn(ctx, P0 = {}) {
   const cyl = (m, x, yb, z, r0, r1, h, seg, c) => {const g = new T.CylinderGeometry(r0, r1, h, seg).toNonIndexed(); g.translate(x, yb + h / 2, z); if (c) paint(g, c); return put(m, g);};
   const ico = (m, x, y, z, r, c, det = 0) => {const g = new T.IcosahedronGeometry(r, det); g.translate(x, y, z); if (c) paint(g, c); return put(m, g);};
 
+  // ---- 直达电梯（v2/lift.js）：先建，地面要给井道挖洞 ----
+  const lift = makeLifts(ctx, {base: BASE, toW, toL, Y0, levels: LV.map((y, k) => ({y, yc: ceilY(k), name: NAMES[k], sub: LV_SUB[k]})), halls: LIFT_HALLS, start: 1, title: 'SM城市广场 · 直达电梯', note: 'B1 ～ L3 每层停'});
+
   // ---- 地面、吊顶（每层：商业街 + 横街；楼上挖扶梯洞）----
   // 矩形 [x0, x1, z0, z1] 减掉扶梯洞。洞 = 扶梯整段平面（每部扶梯穿过的楼板、吊顶、假梁都挖开，用户反馈「扶梯插进地板、顶到吊顶」）
   const cutRects = (R, H) => {const out = []; for (const r of R) {const hs = H.filter(e => e.x0 < r[1] && e.x1 > r[0] && e.z0 < r[3] && e.z1 > r[2]);
@@ -157,7 +166,7 @@ export function makeSmIn(ctx, P0 = {}) {
       for (let i = 0; i < xs.length - 1; i++) {const a = xs[i], b = xs[i + 1], e = hs.find(q => q.x0 <= a + .01 && q.x1 >= b - .01); if (b - a < .001) continue; if (!e) out.push([a, b, r[2], r[3]]); else {if (e.z0 > r[2]) out.push([a, b, r[2], e.z0]); if (e.z1 < r[3]) out.push([a, b, e.z1, r[3]]);}}}
     return out;};
   const holeUp = k => E.filter(e => e.k === k), holeDn = k => E.filter(e => e.k + 1 === k);   // 第 k 层吊顶要挖的（往上去的扶梯）、第 k 层地面要挖的（从下面上来的扶梯）
-  const rectsAt = k => cutRects([[ST.x0, ST.x1, ST.z0 - 1, ST.z1 + 1], [CC.x0 - 1, CC.x1 + 1, ST.z1, ccZ1(k)]], holeDn(k));   // 每边多铺 1 米，盖住橱窗和店内图之间那 0.45 米（不然 L1 看得见下面的地形）
+  const rectsAt = k => cutRects([[ST.x0, ST.x1, ST.z0 - 1, ST.z1 + 1], [CC.x0 - 1, CC.x1 + 1, ST.z1, ccZ1(k)]], holeDn(k).concat(lift.holes));   // 每边多铺 1 米，盖住橱窗和店内图之间那 0.45 米（不然 L1 看得见下面的地形）
   for (let k = 0; k < 4; k++) {const y = LV[k], yc = ceilY(k);
     for (const [x0, x1, z0, z1] of rectsAt(k)) flatQ(floorM, x0, x1, z0, z1, y);
     box(bandM, 0, y + .004, (ST.z0 + ST.z1) / 2 + 1.8, ST.x1 - ST.x0, .002, 1.4);                                  // 商业街中线浅色砖带（让开扶梯那一侧）
@@ -184,23 +193,23 @@ export function makeSmIn(ctx, P0 = {}) {
   const units = [];
   for (let k = 0; k < 4; k++) for (const S of SEGS(k)) {const L = Math.hypot(S.b[0] - S.a[0], S.b[1] - S.a[1]), nu = Math.max(1, Math.round(L / UW)), ul = L / nu, tx = (S.b[0] - S.a[0]) / L, tz = (S.b[1] - S.a[1]) / L;
     for (let u = 0; u < nu; u++) {const s0 = u * ul, m = [S.a[0] + tx * (s0 + ul / 2), S.a[1] + tz * (s0 + ul / 2)];
-      units.push({k, y0: LV[k], y1: ceilY(k), yg: ceilY(k) - 1.15, S, u, s0, ul, tx, tz, nx: S.n[0], nz: S.n[1], m, sign: -1, cellI: 0});}}
+      units.push({k, y0: LV[k], y1: ceilY(k), yg: ceilY(k) - 1.15, S, u, s0, ul, tx, tz, nx: S.n[0], nz: S.n[1], m, sign: -1, cellI: 0, lift: LIFT_HALLS.some(h => h.nz === S.n[1] && h.nx === S.n[0] && Math.abs(h.x - m[0]) < 1 && Math.abs(h.z - m[1]) < 1)});}}
   for (const S of SM_SHOPS) {let best = null, bd = 1e9;
-    for (const q of units) {if (q.k !== S.k || q.walk) continue; const grp = [q]; let ok = true;
-      for (let i = 1; i < S.n; i++) {const q2 = units.find(o => o.S === q.S && o.k === q.k && o.u === q.u + i); if (!q2 || q2.walk) {ok = false; break;} grp.push(q2);} if (!ok) continue;
+    for (const q of units) {if (q.k !== S.k || q.walk || q.lift) continue; const grp = [q]; let ok = true;
+      for (let i = 1; i < S.n; i++) {const q2 = units.find(o => o.S === q.S && o.k === q.k && o.u === q.u + i); if (!q2 || q2.walk || q2.lift) {ok = false; break;} grp.push(q2);} if (!ok) continue;
       if (E.some(e => grp.some(o => Math.abs(o.m[0] - (e.x0 + e.x1) / 2) < 8 && o.nz > 0))) continue;   // 扶梯正对面不放能进的店（门口挤）
       const c = [q.S.a[0] + q.tx * (q.s0 + q.ul * S.n / 2), q.S.a[1] + q.tz * (q.s0 + q.ul * S.n / 2)], d = Math.hypot(c[0] - S.x, c[1] - S.z); if (d < bd) {bd = d; best = grp;}}
     if (!best) {console.warn('SM：没挑到铺位', S.id); continue;}
     const q = best[0], L = q.ul * S.n, c = [q.S.a[0] + q.tx * (q.s0 + L / 2), q.S.a[1] + q.tz * (q.s0 + L / 2)];
     const w = {id: S.id, spec: S, k: S.k, mx: c[0], mz: c[1], tx: q.tx, tz: q.tz, nx: q.nx, nz: q.nz, hw: L / 2, D: 10.4, dh: S.n >= 2 ? 3 : 1.5, y0: q.y0, y1: q.y1, yg: q.yg, blk: []};
     best.forEach((o, i) => {o.walk = w; o.walkI = i;}); WALK.push(w);}
-  let gi = 0; for (const q of units) if (!q.walk) {const r = (gi * 7 + q.k * 5 + Math.floor(gi / GEN.length)) % GEN.length; gi++; q.sign = r; q.cellI = GEN[r][1];}
+  let gi = 0; for (const q of units) if (!q.walk && !q.lift) {const r = (gi * 7 + q.k * 5 + Math.floor(gi / GEN.length)) % GEN.length; gi++; q.sign = r; q.cellI = GEN[r][1];}
   const TU = .25, TV = .25, IN = .002;
   for (const q of units) {const {S, s0, ul, nx, nz, tx, tz, y0, y1, yg} = q;
     const P = s => [S.a[0] + tx * s, S.a[1] + tz * s], off = (p, d) => [p[0] - nx * d, p[1] - nz * d];   // d > 0：往店里
     const a = P(s0), b = P(s0 + ul);
     box(whiteM, a[0] + nx * .1, y0, a[1] + nz * .1, .45, y1 - y0, .3, Math.atan2(-tz, tx));               // 壁柱
-    if (q.walk) continue;
+    if (q.walk || q.lift) continue;   // 电梯厅的墙、门由 lift.js 画
     const flip = (tx * nz - tz * nx) < 0, fa = flip ? 1 : 0, fb = flip ? 0 : 1;   // 站走廊看过去字要正（同 mixc_in.js）
     const col = q.cellI % 4, rowI = Math.floor(q.cellI / 4), u0 = col * TU, v0 = 1 - (rowI + 1) * TV, vt = Math.min(1, (yg - y0) / 4.5) * TV, sv0 = 1 - (q.sign + 1) / NROW, sv1 = 1 - q.sign / NROW;
     const A = off(a, .45), B = off(b, .45), A2 = off(a, .02), B2 = off(b, .02), A3 = off(a, -.08), B3 = off(b, -.08), A4 = off(a, -.1), B4 = off(b, -.1);
@@ -313,6 +322,8 @@ export function makeSmIn(ctx, P0 = {}) {
   for (const s of [-1, 1]) box(frameM, s * 7.6, LV[1], OZ1, .14, 3.4, .14); box(frameM, 0, LV[1] + 3.4, OZ1, 15.4, .12, .14);
 
   // ---- B1→L1 扶梯洞在地面那一层：地形会把洞盖住（城市地面就在 L1 楼板高度），照地铁出入口的办法在地形着色器里挖洞（city.js terrainHoles），落脚也不算地面（main.js groundHoles）----
+  for (const h of LIFT_HALLS) {const [hx, hz] = toW(h.x, h.z + 1.1), TH = ctx.terrainHoles; (ctx.groundHoles = ctx.groundHoles || []).push({x: hx, z: hz, c: cs, s: sn, hw: 3.85, hl: 1.15});   // 电梯井道穿过地面那层
+    if (TH && TH.n.value < TH.A.value.length) {TH.A.value[TH.n.value].set(hx, hz, sn, cs); TH.B.value[TH.n.value].set(3.85, 1.15, 0, 0); TH.n.value++;}}
   for (const e of E.filter(q => LV[q.k + 1] < 1)) {const [hx, hz] = toW((e.x0 + e.x1) / 2, (e.z0 + e.z1) / 2), hw = (e.x1 - e.x0) / 2 + .05, hl = (e.z1 - e.z0) / 2 + .05, TH = ctx.terrainHoles;
     (ctx.groundHoles = ctx.groundHoles || []).push({x: hx, z: hz, c: cs, s: sn, hw, hl});   // main.js inHole：横 = dx·c − dz·s = 本地 x，顺 = dx·s + dz·c = 本地 z
     if (TH && TH.n.value < TH.A.value.length) {TH.A.value[TH.n.value].set(hx, hz, sn, cs); TH.B.value[TH.n.value].set(hw, hl, 0, 0); TH.n.value++;}}   // 着色器：l.x = dx·cos − dz·sin（本地 x）、l.y = dx·sin + dz·cos（本地 z）
@@ -333,5 +344,5 @@ export function makeSmIn(ctx, P0 = {}) {
     anim(ctx.U && ctx.U.uTime ? ctx.U.uTime.value : performance.now() / 1000);
     if (opened < 2 && (oT -= dt || 0) <= 0) {oT = 2; if (openVest()) opened++;}});   // 外壳可能后加载：前两次找到就停
   console.log(`SM 室内：${WALK.length} 家能进的店（${WALK.map(w => w.spec.name).join('、')}），${units.length} 间铺位，约 ${Math.round(tris / 1000)}k 面`);
-  return {inner, surfaces, surface, blocker, escAt, toW, toL, Y0, LV, E, WALK, tris, openVest};
+  return {inner, surfaces, surface, blocker, escAt, toW, toL, Y0, LV, E, WALK, tris: tris + lift.tris, openVest, lift};
 }
