@@ -2,7 +2,7 @@
 // 鼓浪屿是"钢琴之岛"：黄昏的海边，四条琴键轨道，音符落到判定线时按对应方向键（← ↓ ↑ →）。
 // 曲子是五声音阶的原创旋律，按种子即时生成（不用任何现成曲目），每局约 74 秒。
 // 判定：±0.07 秒「完美」+100，±0.15 秒「不错」+60，漏掉算「失误」；连击越高加成越多（最多 ×2）。
-import {FONT, bestStore, pill, bigText, resultCard, pianoNote, rng} from './pccommon.js?v=682';
+import {FONT, bestStore, pill, bigText, resultCard, pianoNote, rng} from './pccommon.js?v=683';
 
 export function makePiano(W = 640, H = 360) {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;

@@ -8,7 +8,7 @@
 //   · 在双子塔里（康莱德精修 2026-11-30，窗户能看到外面以后）：从 200 多米高往外看，远处小到只剩几个像素的东西（街具、小房子、车……按「包围盒尺寸 / 距离」< 0.012，约 0.7°）不画，每 3 秒按位置重算
 //   · 帝景苑大平层的室内（penthouse.js，一组 400 多次绘制）只在玩家离它 250 米以内才画——别处根本看不见（包在楼里），以前在双子塔里、街上都在白画
 // 走出去自动恢复。__v2.ctx.indoor.state() 可以看现在是不是室内模式
-import {makeInteriorLight} from './interior_light.js?v=682';
+import {makeInteriorLight} from './interior_light.js?v=683';
 export function makeIndoor(ctx) {
   const {scene, renderer} = ctx;
   let on = null, hid = [], far = [], shT = 0, scanT = 0, farT = 0; const T3 = ctx.THREE, BOX = new WeakMap();
@@ -18,6 +18,7 @@ export function makeIndoor(ctx) {
     if (!P) return null;
     const ph = ctx.penthouse; if (ph) {const [cx, cz] = ph.L2W(0, 0); if (near(P.x, P.z, cx, cz, 30) && P.y > ph.Yf - 1 && P.y < ph.Yf + ph.U0 + 4.5) return 'penthouse';}
     const T = ctx.towerA; if (T) {for (const f of T.FL) {if (f.k === 'mall' || f.k === 'sky' || Math.abs(P.y - f.y) > 2.2) continue; const [lx, lz] = T.W2L(P.x, P.z); if (Math.abs(lx - f.c[0]) < 28 && Math.abs(lz - f.c[1]) < 24) return 'tower';}}
+    for (const id in ctx.homeFlats || {}) if (ctx.homeFlats[id].inside(P)) return 'home';   // 房地产一期的新房子（home_flat.js）：镜头拉近、晚上补光
     if (ctx.metro && ctx.metro.inside(P)) return 'metro';   // 地编：地铁站里（地面以下 2.5 米、站附近）——四面是墙，跟商场一样把远处整块藏掉
     const A = ctx.places?.airport; if (A && P.y >= A.terminal.center.y - 1 && P.y < A.terminal.center.y + A.terminal.box.H) {const F = A.frame, dx = P.x - F.O[0], dz = P.z - F.O[1], r = dx * F.r[0] + dz * F.r[1], n = dx * F.n[0] + dz * F.n[1], b = A.terminal.box; if (r > b.r0 + .5 && r < b.r1 - .5 && n > b.n0 + .5 && n < b.n1 - .5) return 'airport';}
     const M = ctx.MALL; if (M && M.surface) {const s = M.surface(P.x, P.z, P.y); if (s !== null && s !== undefined && Math.abs(P.y - s) < 1.5 && P.y < M.Y0 + 22) return 'mall';}

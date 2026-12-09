@@ -6,10 +6,10 @@
 //   · 设置 App（ctx.phonePages.settings）：声音、无限体力、无限金钱、昼夜
 //   · 右侧追踪卡的「下一步」（xmUI.questNext）和折叠
 // 样式在 ui.css「手机」一节。
-import {NPC_ART, PHONE_ART, JOB_ART} from './ui_art.js?v=682';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
-import {workHTML, workClick, workReset} from './workui.js?v=682';   // 打工 App、上班提示、记分牌、下班结算（xmUI.workIn / workHud / workResult）
-import {sportsHTML, sportsClick, sportsReset} from './sportsui.js?v=682';
-import {LIFE_PAGES, lifeClick, lifeReset} from './lifeui.js?v=682';   // 第三期：网购、家居（摆放模式）、我的店（xmUI.placeMode），规则接 ctx.life   // 运动：计时牌、点球、投篮、节奏条、成绩弹窗（xmUI.sport*），手机「运动」App
+import {NPC_ART, PHONE_ART, JOB_ART} from './ui_art.js?v=683';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
+import {workHTML, workClick, workReset} from './workui.js?v=683';   // 打工 App、上班提示、记分牌、下班结算（xmUI.workIn / workHud / workResult）
+import {sportsHTML, sportsClick, sportsReset} from './sportsui.js?v=683';
+import {LIFE_PAGES, lifeClick, lifeReset} from './lifeui.js?v=683';   // 第三期：网购、家居（摆放模式）、我的店（xmUI.placeMode），规则接 ctx.life   // 运动：计时牌、点球、投篮、节奏条、成绩弹窗（xmUI.sport*），手机「运动」App
 const xmUI = window.xmUI = window.xmUI || {};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const IC = n => /^[a-z0-9_]+$/i.test(n) ? `<img src="../assets/ui/icons/${n}.png" alt="">` : `<span class="xp-em">${n}</span>`;   // 外包任务书 2：图标名是英文就用 png，传 emoji 就直接显示
@@ -162,7 +162,7 @@ function settingsHTML() {
 
 // ================= 房产 App（玩法设计 homes.js 的 ctx.homes，v=553）：三档住处，参观、购买、设为家、回家；H 键打开 =================
 // 效果图：assets/ui/home/home_<id>.jpg（缺图清单第 6 类），没有图时用渐变占位
-const HOME_LOOK = {bnb: ['#f2c27a', '#d9824a', '🏮'], conrad: ['#7cc4f2', '#2f6db5', '🌊'], dijing: ['#c9a6f2', '#6a4fc8', '🏙️']};
+const HOME_LOOK = {bnb: ['#f2c27a', '#d9824a', '🏮'], conrad: ['#7cc4f2', '#2f6db5', '🌊'], dijing: ['#c9a6f2', '#6a4fc8', '🏙️'], lianban: ['#d8cdb8', '#8a7a62', '🏘️']};
 let homeMsg = null;   // {id, t, bad}：买房没成之类的提示，显示在那张卡片上
 function homesHTML() {
   const c = C(), H = c && c.homes; if (!H) return '<div class="card tip">房产系统还没准备好</div>';
@@ -175,10 +175,10 @@ function homesHTML() {
     h += `<div class="xhm${isCur ? ' cur' : own ? ' own' : ''}">
 <div class="xhm-pic" style="--c1:${c1};--c2:${c2}"><span class="ph">${ic}</span><img src="../assets/ui/home/home_${o.id}.jpg" alt="" onerror="this.remove()"><i class="tier">${'★'.repeat(o.tier)}</i>${isCur ? '<em class="tg cur">当前的家</em>' : own ? '<em class="tg own">已拥有</em>' : o.id === 'dijing' ? '<em class="tg show">样板间可参观</em>' : ''}</div>
 <div class="xhm-b"><div class="xhm-n"><b>${esc(o.n)}</b><span class="pr${own ? ' ok' : ''}">${own ? '已购' : '¥ ' + o.price.toLocaleString('zh-CN')}</span></div>
-<div class="xhm-w">📍 ${esc(o.where)}</div><p>${esc(o.desc)}</p>
+<div class="xhm-w">📍 ${esc(o.where)}</div><p>${esc(o.desc)}</p>${(() => {const pl = H.plan && H.plan(o.id); return pl ? `<div class="xhm-plan" style="margin:6px 0;border-radius:10px;overflow:hidden;background:#fbf8f1"><img src="${pl.url}" alt="户型图" style="display:block;width:100%;height:auto"><div style="font-size:11px;opacity:.75;padding:3px 8px">户型图 · ${esc(pl.real)} · ${esc(pl.area)} · ${esc(pl.sub)}</div></div>` : '';})()}
 <ul>${(o.perks || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
 ${msg ? `<div class="xhm-msg${msg.bad ? ' bad' : ''}">${esc(msg.t)}</div>` : ''}
-<div class="xhm-btn"><button class="b2" data-xp="home:visit:${o.id}">${own ? '去看看' : o.id === 'dijing' ? '参观样板间' : '去看看'}</button>${!own ? `<button class="b1${poor ? ' poor' : ''}" data-xp="home:buy:${o.id}">买下 ¥${o.price.toLocaleString('zh-CN')}</button>` : isCur ? '<button class="b1" data-xp="home:go">回家</button>' : `<button class="b1" data-xp="home:set:${o.id}">设为家</button>`}</div></div></div>`;
+<div class="xhm-btn"><button class="b2" data-xp="home:visit:${o.id}">${own ? '去看看' : o.id === 'dijing' || o.flat ? '参观样板间' : '去看看'}</button>${!own ? `<button class="b1${poor ? ' poor' : ''}" data-xp="home:buy:${o.id}">买下 ¥${o.price.toLocaleString('zh-CN')}</button>` : isCur ? '<button class="b1" data-xp="home:go">回家</button>' : `<button class="b1" data-xp="home:set:${o.id}">设为家</button>`}</div></div></div>`;
   }
   h += `<div class="card tip">买了更高一档会自动设为家，低档的留着，随时能改回去 · 在自己家的床上睡觉不收钱 · 按 H 打开这里</div>`;
   return h;

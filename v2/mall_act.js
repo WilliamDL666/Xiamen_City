@@ -9,8 +9,8 @@
 //   · 商店：服装、运动店买了当场穿上（ctx.wear.set）并进背包；周大福首饰、超市零食日用品进背包（能吃的直接走 food）
 // 宿主坐标：spots 全在宿主本地坐标（toW 换到世界），y 是本地楼面高度；F = {ox, oz, tx, tz, nx, nz}，n 朝店里，店的范围 u ∈ [u0, u1]、v ∈ [v0, v1]
 // 调试：ctx.mallAct = {list(), run(i)}（qa 用来逐家按一遍）
-import {makeRacer} from './pcgame.js?v=682';
-import {makePlayer, filmList} from './media.js?v=682';
+import {makeRacer} from './pcgame.js?v=683';
+import {makePlayer, filmList} from './media.js?v=683';
 
 const FONT = '"Microsoft YaHei","PingFang SC","SimHei",sans-serif';
 const F_ = (n, p, st, dish, id) => ({n, p, st, dish, kind: 'food', id});
@@ -41,6 +41,7 @@ const PROMPT = {menu: '点餐', shop: '逛逛', ticket: '买票', film: '坐下�
 const PLUSH = [['小熊', '#c98a5a'], ['兔兔', '#f4c6d6'], ['小恐龙', '#7cc46a'], ['海豚', '#6ab0e8'], ['小黄鸭', '#ffd84a'], ['熊猫', '#f4f4f2']];
 
 let UI = null;   // 全部商场共用一套界面（面板、提示、小游戏浮层）
+export const sharedUI = ctx => UI || (UI = makeUI(ctx));   // 房地产（home_flat.js）也用这一套面板、提示
 export function makeMallAct(ctx, o) {
   const {THREE: T} = ctx, {toW, toL, Y0} = o, spots = o.spots || [], fxs = o.fx || [];
   const P = () => ctx.__P, walkMode = () => !ctx.getMode || ctx.getMode() === 'walk';
@@ -234,7 +235,7 @@ function makeUI(ctx) {
     const s = ac.createBufferSource(); s.buffer = n; s.loop = true; const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2400; gain = ac.createGain(); gain.gain.value = 0; s.connect(hp).connect(gain).connect(ac.destination); s.start();} catch (e) {ac = null;}};
   addEventListener('keydown', initAudio, {once: true}); addEventListener('pointerdown', initAudio, {once: true});
   return {open, close, game, fxs, busy: () => !!pan || !!G,
-    prompt(id, a, b = '') {if (a) owner = id; else if (owner !== id) return; if (!a) {pr.style.display = 'none'; owner = ''; return;} pr.style.display = 'flex'; pr.querySelector('span').textContent = '按 E · ' + a; pr.querySelector('small').textContent = b;},
+    prompt(id, a, b = '') {if (a) owner = id; else if (owner !== id) return; if (!a) {pr.style.display = 'none'; owner = ''; return;} pr.style.display = 'flex'; pr.querySelector('span').textContent = /^按/.test(a) ? a : '按 E · ' + a; pr.querySelector('small').textContent = b;},
     cinema(video, title) {const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:12;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center';
       const h = document.createElement('div'); h.textContent = title; h.style.cssText = `color:#e8c46a;font:700 18px ${FONT};margin-bottom:10px`; d.appendChild(h);
       if (video) {video.style.cssText = 'width:min(96vw,160vh);height:auto;max-height:86vh;display:block;background:#000'; d.appendChild(video);} document.body.appendChild(d); return d;},
