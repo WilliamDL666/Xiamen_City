@@ -1,0 +1,107 @@
+[
+  {
+    "file": "menu_milktea.png",
+    "width": 1536,
+    "height": 1024,
+    "bytes": 2630277,
+    "sha256": "1aefb17f925ebc99c6aeb596995c821f95c3728b02bffce1271be7ee1a73b088"
+  },
+  {
+    "file": "poster_milktea_1.png",
+    "width": 1024,
+    "height": 1536,
+    "bytes": 2687832,
+    "sha256": "e63952fe4b9a1a8d4781dbb1f8597d681d786bbb33e6633c923d0aaeb5f323db"
+  },
+  {
+    "file": "poster_milktea_2.png",
+    "width": 1024,
+    "height": 1536,
+    "bytes": 2849429,
+    "sha256": "33beae6d079a41f7aeaa6ba44660a146b090b74885219e5c3608c8dd7bc5ecdf"
+  },
+  {
+    "file": "board_milktea.png",
+    "width": 1024,
+    "height": 768,
+    "bytes": 1336901,
+    "sha256": "bc21b1b6d35143c7148be0f598ef6acc080790285b69f0c2086c1d5afba2ed04"
+  },
+  {
+    "file": "wall_milktea.png",
+    "width": 1536,
+    "height": 1024,
+    "bytes": 4566552,
+    "sha256": "2541a16ff46bc25c304a9ab21b9221b742c38772922e2a362a6a88b986d957e3"
+  },
+  {
+    "file": "menu_noodle.png",
+    "width": 1536,
+    "height": 1024,
+    "bytes": 3230453,
+    "sha256": "c575042a95e408e71c05055baad72b2eba283f45892c20cb32715fdfe88526bd"
+  },
+  {
+    "file": "poster_noodle_1.png",
+    "width": 1024,
+    "height": 1536,
+    "bytes": 3113296,
+    "sha256": "2cd0b5f9126bc08e1d9293bc38ddc9a854580da61e9c4083aa4386b452053629"
+  },
+  {
+    "file": "board_noodle_tags.png",
+    "width": 1536,
+    "height": 512,
+    "bytes": 1752726,
+    "sha256": "403b8649f4cf9ca59e02163f9ba6f8a92bf282624bce086e1fa554861481e00b"
+  },
+  {
+    "file": "wall_noodle_tile.png",
+    "width": 1024,
+    "height": 1024,
+    "bytes": 1533797,
+    "sha256": "d06aca17916139b9f80408f2d6d6c2212c5fc282bb882f9de1d031fe497190c1"
+  },
+  {
+    "file": "wall_noodle_photo.png",
+    "width": 1024,
+    "height": 768,
+    "bytes": 1824402,
+    "sha256": "b8afe5d0def1c6e17c19976c1f9a37cca70ea6896dc1513e46ac4f82d8adc0fe"
+  },
+  {
+    "file": "menu_bbq.png",
+    "width": 1536,
+    "height": 1024,
+    "bytes": 3180009,
+    "sha256": "970efd48d0f4b3ed6d8cc9e08de4fce5043fa2f5fe99fa7ecf13e94595152b9d"
+  },
+  {
+    "file": "poster_bbq_1.png",
+    "width": 1024,
+    "height": 1536,
+    "bytes": 3519796,
+    "sha256": "991b4fba2d36f260efda9ff48b761afce92bd93502a0ffbb3b8f29b7b5c98bee"
+  },
+  {
+    "file": "board_bbq_light.png",
+    "width": 1536,
+    "height": 512,
+    "bytes": 1221524,
+    "sha256": "33904ec2f1402c28ec7db7b520583a17dba6d880479cabed6aa56f5503cba0fd"
+  },
+  {
+    "file": "wall_bbq_brick.png",
+    "width": 1024,
+    "height": 1024,
+    "bytes": 2557959,
+    "sha256": "bac4436079bfbf57386257fee0f868b16357fbd08b852aa4f741ddd5215673f8"
+  },
+  {
+    "file": "prop_bbq_sign.png",
+    "width": 768,
+    "height": 1024,
+    "bytes": 1740976,
+    "sha256": "fbb9922639958f168b2a2c8ea5ef6083a45e2391c40913a256ccfbcdae3e8b59"
+  }
+]

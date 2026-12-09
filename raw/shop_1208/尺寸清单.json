@@ -1,0 +1,122 @@
+[
+  {
+    "name": "menu_milktea.png",
+    "width": 1536,
+    "height": 1024,
+    "sourceWidth": 1536,
+    "sourceHeight": 1024,
+    "periodic": false
+  },
+  {
+    "name": "poster_milktea_1.png",
+    "width": 1024,
+    "height": 1536,
+    "sourceWidth": 1024,
+    "sourceHeight": 1536,
+    "periodic": false
+  },
+  {
+    "name": "poster_milktea_2.png",
+    "width": 1024,
+    "height": 1536,
+    "sourceWidth": 1024,
+    "sourceHeight": 1536,
+    "periodic": false
+  },
+  {
+    "name": "board_milktea.png",
+    "width": 1024,
+    "height": 768,
+    "sourceWidth": 1448,
+    "sourceHeight": 1086,
+    "periodic": false
+  },
+  {
+    "name": "wall_milktea.png",
+    "width": 1536,
+    "height": 1024,
+    "sourceWidth": 1536,
+    "sourceHeight": 1024,
+    "periodic": false
+  },
+  {
+    "name": "menu_noodle.png",
+    "width": 1536,
+    "height": 1024,
+    "sourceWidth": 1536,
+    "sourceHeight": 1024,
+    "periodic": false
+  },
+  {
+    "name": "poster_noodle_1.png",
+    "width": 1024,
+    "height": 1536,
+    "sourceWidth": 1024,
+    "sourceHeight": 1536,
+    "periodic": false
+  },
+  {
+    "name": "board_noodle_tags.png",
+    "width": 1536,
+    "height": 512,
+    "sourceWidth": 2172,
+    "sourceHeight": 724,
+    "periodic": false
+  },
+  {
+    "name": "wall_noodle_tile.png",
+    "width": 1024,
+    "height": 1024,
+    "sourceWidth": 1254,
+    "sourceHeight": 1254,
+    "periodic": true
+  },
+  {
+    "name": "wall_noodle_photo.png",
+    "width": 1024,
+    "height": 768,
+    "sourceWidth": 1448,
+    "sourceHeight": 1086,
+    "periodic": false
+  },
+  {
+    "name": "menu_bbq.png",
+    "width": 1536,
+    "height": 1024,
+    "sourceWidth": 1536,
+    "sourceHeight": 1024,
+    "periodic": false
+  },
+  {
+    "name": "poster_bbq_1.png",
+    "width": 1024,
+    "height": 1536,
+    "sourceWidth": 1024,
+    "sourceHeight": 1536,
+    "periodic": false
+  },
+  {
+    "name": "board_bbq_light.png",
+    "width": 1536,
+    "height": 512,
+    "sourceWidth": 2172,
+    "sourceHeight": 724,
+    "periodic": false
+  },
+  {
+    "name": "wall_bbq_brick.png",
+    "width": 1024,
+    "height": 1024,
+    "sourceWidth": 1254,
+    "sourceHeight": 1254,
+    "periodic": true
+  },
+  {
+    "name": "prop_bbq_sign.png",
+    "width": 768,
+    "height": 1024,
+    "sourceWidth": 1086,
+    "sourceHeight": 1448,
+    "periodic": false
+  }
+]
