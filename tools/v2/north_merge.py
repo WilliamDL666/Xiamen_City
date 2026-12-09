@@ -11,7 +11,9 @@
     新建图里整条在切线以南、旧数据里没有一模一样的，不要（那是旧条目换了顶点顺序的重复）。
   地形网格：用新的，切线以南那部分用旧的值。map.json（小地图，只是画）用新的。
 """
-import json, os, sys, glob, shutil
+import json, os, sys, glob, shutil, math
+from shapely.geometry import Polygon, LineString, box
+from shapely.validation import make_valid
 import numpy as np
 
 OLD, NEW, OUT = sys.argv[1:4]
@@ -166,9 +168,13 @@ def merge_obj(name, old, new):
     return out
 
 
-# ---- 北边新增的东西：越过陆地北缘、压进机场岛的部分裁掉 ----
-# 机场岛（airport.js 机场坐标系，2026-12-10 北扩后原点 (2783, −8742.4)）：r −640…640、n −120…470，加上 n 470…600、r −260…−90 的连城颈。
-# 进岛主路（OSM 2781 往北两条、2782 往南两条）一直伸进颈里 z = ZS 为止，airport_road.js 从那儿接着画进岛路。
+# ---- 北边新增的东西：越过北缘护岸、压进机场岛的部分裁掉 ----
+# 2026-12-10 北扩返修（总策划验收：北界外一大片米色空地压着机场岛）：北界外按真实情况是海。
+#   城区北缘护岸线 z = ZN（−7960，地形网格正好一排）：以北的地形压到海底，块里的路面、绿地、树、灯……都裁到 ZN 为止。
+#   机场岛（airport.js 机场坐标系，原点 (2783, −8742.4)）：r −640…640、n −120…470。
+#   连城海堤（airport_road.js 的 CAUSEWAY）：中线 (−149.3, 470) → (−272.8, 831.7)、半宽 24；进岛主路（OSM 2781 往北两条、2782 往南两条）
+#   在海堤上一直伸到 z = ZS 为止，airport_road.js 从那儿接着画进岛路。
+ZN = -7960.0
 ZS = -8247.0
 AO, ARD = (2783.0, -8742.4), (.766, -.643)
 _l = (ARD[0] ** 2 + ARD[1] ** 2) ** .5
@@ -176,17 +182,45 @@ _rx, _rz = ARD[0] / _l, ARD[1] / _l
 MAIN_R = {2781, 2782}
 
 
-def _air(x, z):
+def _rn(x, z):
     dx, dz = x - AO[0], z - AO[1]
-    r, n = dx * _rx + dz * _rz, dx * -_rz + dz * _rx
-    return (-640 < r < 640 and -120 < n < 470) or (-260 < r < -90 and 470 <= n < 600)
+    return dx * _rx + dz * _rz, dx * -_rz + dz * _rx
+
+
+def _air(x, z):
+    r, n = _rn(x, z)
+    return -640 < r < 640 and -120 < n < 470
+
+
+CW_A, CW_B, CW_HW = (-149.3, 470.0), (-272.8, 831.7), 24.0
+
+
+def _cw(x, z):
+    r, n = _rn(x, z)
+    er, en = CW_B[0] - CW_A[0], CW_B[1] - CW_A[1]
+    t = ((r - CW_A[0]) * er + (n - CW_A[1]) * en) / (er * er + en * en)
+    return -.05 < t < 1.0 and math.hypot(r - CW_A[0] - er * t, n - CW_A[1] - en * t) <= CW_HW
 
 
 FAR = [False]   # 正在裁的是「旧数据里本来就越过北缘」的条目（比如通到北岸的跨海桥 decks[147]）：只裁压进机场岛的
 
 
 def bad(x, z, main=False):
-    return (z < ZS and not FAR[0]) or (not main and _air(x, z))
+    if FAR[0]:
+        return not main and _air(x, z)
+    return z < ZS or (z < ZN and not (main and _cw(x, z))) or (not main and _air(x, z))
+
+
+def _cut(g, b, main):
+    """好点 g、坏点 b 之间二分找界上的点（各个坐标一起插值）"""
+    lo, hi = 0.0, 1.0
+    for _ in range(24):
+        m = (lo + hi) / 2
+        if bad(g[0] + (b[0] - g[0]) * m, g[1] + (b[1] - g[1]) * m, main):
+            hi = m
+        else:
+            lo = m
+    return [round(u + (v - u) * lo, 2) if isinstance(u, (int, float)) and isinstance(v, (int, float)) and not isinstance(u, bool) else u for u, v in zip(g, b)] + list(g[len(b):])
 
 
 def clip_line(d, k):
@@ -207,7 +241,12 @@ def clip_line(d, k):
     if best[1] - best[0] < 2:
         return None
     e = dict(d)
-    e[k] = p[best[0]:best[1]]
+    q = list(p[best[0]:best[1]])
+    if best[0] > 0:   # 界上补一个点，裁得齐
+        q.insert(0, _cut(p[best[0]], p[best[0] - 1], main))
+    if best[1] < len(p):
+        q.append(_cut(p[best[1] - 1], p[best[1]], main))
+    e[k] = q
     return e
 
 
@@ -252,12 +291,74 @@ for f in glob.glob(os.path.join(OLD, 'c', '*.json')):
     if j * CH >= ZC:
         shutil.copyfile(f, os.path.join(OUT, 'c', os.path.basename(f)))
         rows_old += 1
+HALF = box(-1e6, ZN, 1e6, 1e6)   # 北缘护岸线以南
+
+
+def _polys(geom):
+    gs = geom.geoms if hasattr(geom, 'geoms') else [geom]
+    for g in gs:
+        if isinstance(g, Polygon):
+            yield g
+        elif hasattr(g, 'geoms'):
+            yield from _polys(g)
+
+
+def clip_rings(R, tol, nd=2, closed=False):
+    """rings() 格式的面（[[外圈], [洞]…]）裁到 ZN 以南；整个在南边的原样不动"""
+    out, n = [], 0
+    for rg in R:
+        if min(q[1] for q in rg[0]) >= ZN:
+            out.append(rg)
+            continue
+        n += 1
+        g = Polygon(rg[0], rg[1:])
+        if not g.is_valid:
+            g = make_valid(g)
+        for h in _polys(g.intersection(HALF)):
+            if h.area <= 1:
+                continue
+            h = h.simplify(tol)
+            if h.is_empty or not isinstance(h, Polygon):
+                continue
+            c = lambda cs: [[round(x, nd) if nd else round(x), round(z, nd) if nd else round(z)] for x, z in (list(cs) if closed else list(cs)[:-1])]
+            out.append([c(h.exterior.coords)] + [c(i.coords) for i in h.interiors])
+    return out, n
+
+
+def clip_lines(Ls):
+    out = []
+    for l in Ls:
+        if min(q[1] for q in l) >= ZN:
+            out.append(l)
+            continue
+        g = LineString(l).intersection(HALF)
+        for h in (g.geoms if hasattr(g, 'geoms') else [g]):
+            if isinstance(h, LineString) and h.length > .5:
+                out.append([[round(x, 2), round(z, 2)] for x, z in h.coords])
+    return out
+
+
+nchk = 0
 for f in glob.glob(os.path.join(NEW, 'c', '*.json')):
     j = int(os.path.basename(f)[:-5].split('_')[1])
     if j * CH < ZC:
-        shutil.copyfile(f, os.path.join(OUT, 'c', os.path.basename(f)))
+        dst = os.path.join(OUT, 'c', os.path.basename(f))
+        if j * CH < ZN:   # 压着北缘护岸线的那排块：裁
+            c = J(f)
+            for k in ('t', 'l', 'z', 'fu', 'pk', 'ar'):
+                c[k] = [q for q in c.get(k, []) if q[1] >= ZN + 3]
+            c['b'] = [b for b in c.get('b', []) if min(q[1] for q in b['p']) >= ZN + 1]
+            for k in ('car', 'side', 'foot'):
+                c[k] = clip_rings(c.get(k, []), .15)[0]
+            c['water'] = [[lv, rg] for lv, R in c.get('water', []) for rg in clip_rings([R], .5)[0]]
+            c['green'] = {k: clip_rings(v, .6)[0] for k, v in c.get('green', {}).items()}
+            c['mk'] = {k: clip_lines(v) for k, v in c.get('mk', {}).items()}
+            dump(c, dst)
+            nchk += 1
+        else:
+            shutil.copyfile(f, dst)
         rows_new += 1
-LOG.append(f'块：旧 {rows_old} + 新 {rows_new}')
+LOG.append(f'块：旧 {rows_old} + 新 {rows_new}（压北缘护岸线裁了 {nchk} 块）')
 
 # ---- world.json ----
 wo, wn = J(os.path.join(OLD, 'world.json')), J(os.path.join(NEW, 'world.json'))
@@ -274,6 +375,15 @@ k0 = int(np.ceil((ZC - go['z0']) / go['cell']))
 d = Hn[off + k0:off + go['nz']] != Ho[k0:]
 LOG.append(f'地形网格：切线以南 {d.size} 格里新旧不同 {int(d.sum())}，用旧值')
 Hn[off + k0:off + go['nz']] = Ho[k0:]
+# 北缘护岸线以北压到海底：紧挨护岸那排 −12 米（插值到护岸边上就已经在水下，盖在护岸斜坡底下），再往北 −5 米（和建图的海一样）
+nsea = 0
+for jj in range(gn['nz']):
+    zr = gn['z0'] + jj * gn['cell']
+    if zr < ZN:
+        lim = -120 if zr > ZN - gn['cell'] - 1 else -50
+        nsea += int((Hn[jj] > lim).sum())
+        Hn[jj] = np.minimum(Hn[jj], lim)
+LOG.append(f'地形网格：北缘护岸线以北压到海底 {nsea} 格')
 Hn.astype('<i2').tofile(os.path.join(OUT, 'grid.bin'))
 w['grid'] = gn
 dump(w, os.path.join(OUT, 'world.json'))
@@ -283,15 +393,20 @@ dump(merge_obj('street', J(os.path.join(OLD, 'street.json')), J(os.path.join(NEW
 dump(merge_list('poi', J(os.path.join(OLD, 'poi.json')), J(os.path.join(NEW, 'poi.json'))), os.path.join(OUT, 'poi.json'))
 # 小地图：用新的；路线越过陆地北缘、压进机场岛的部分裁掉（建图会画出北界外几百米的路）
 mp = J(os.path.join(NEW, 'map.json'))
+for k in ('land', 'water', 'green'):
+    mp[k], nc = clip_rings(mp[k], 3, nd=0, closed=True)
+    LOG.append(f'小地图 {k}：裁 {nc}')
+mp['bld'] = [b for b in mp['bld'] if min(q[1] for q in b) >= ZN]
+mp['labels'] = [q for q in mp.get('labels', []) if q[1] >= ZN]
 roads, ncut = [], 0
 for c, p in mp['roads']:
-    e = clip_line({'p': p}, 'p')
+    e = clip_line({'p': p, 'r': 2781}, 'p')   # 小地图路线不分车道：海堤里那段当进岛主路留着
     if e is None:
         ncut += 1
         continue
     if e['p'] is not p:
         ncut += 1
-    roads.append([c, e['p']])
+    roads.append([c, [q[:2] for q in e['p']]])
 mp['roads'] = roads
 LOG.append(f'小地图路线：裁短或去掉 {ncut}')
 dump(mp, os.path.join(OUT, 'map.json'))

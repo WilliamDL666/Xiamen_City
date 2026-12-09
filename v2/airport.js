@@ -6,9 +6,9 @@
 // 只做场地和不动的东西：客机归生图建模（plane.glb），起降、飞行流程归玩法设计。
 // 对外：ctx.places.airport = {terminal, checkin, security, gates, stands, runway, taxi, tower, entrance, bus}
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=676';
-import {airportRoads} from './airport_road.js?v=676';
-import {makeJetBridges} from './jetbridge.js?v=676';
+import {makeFolk} from './toyfolk.js?v=677';
+import {airportRoads} from './airport_road.js?v=677';
+import {makeJetBridges} from './jetbridge.js?v=677';
 
 const A0 = [2783, -8742.4], RD = [.766, -.643];   // 原点、跑道方向（往东北）。2026-12-10 地图北扩到北纬 24.515：整个机场岛从 (3000, −6950) 挪到这里（往北 1792.4、往西 217），进岛路接 OSM 机场路 2781/2782
 
@@ -35,15 +35,28 @@ export async function makeAirport(ctx) {
   {const q = (r, n, y) => W3(r, n, y); for (const [a, b] of [[[IR[0], IN[0]], [IR[1], IN[0]]], [[IR[1], IN[0]], [IR[1], IN[1]]], [[IR[1], IN[1]], [IR[0], IN[1]]], [[IR[0], IN[1]], [IR[0], IN[0]]]]) {
     const arr = [...q(...a, y0 - .02), ...q(...b, y0 - .02), ...q(...b, -3), ...q(...a, y0 - .02), ...q(...b, -3), ...q(...a, -3)]; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); g.computeVertexNormals(); add(g, '#8c877c');}}   // 护岸
   // ---- 进岛车道、环路、停车场（车道数据 airport_road.js）----
-  const AR = ctx.airportRoad || airportRoads(), NECK = {r0: -260, r1: -90, n0: IN[1] - 2, n1: 600}, yw = (fr, fn) => Math.atan2(rx * fr + nx * fn, rz * fr + nz * fn);
-  rect(NECK.r0, NECK.r1, NECK.n0, NECK.n1, y0 - .02, '#7fa35a');                                   // 岛和主路断头之间补一块地
+  const AR = ctx.airportRoad || airportRoads(), yw = (fr, fn) => Math.atan2(rx * fr + nx * fn, rz * fr + nz * fn);
+  // 连城海堤（2026-12-10 北扩返修，替掉原来岛南边那块「颈」）：北界外是海，海堤顺着 OSM 机场路从岛南边一直接到城区北缘护岸 z −7960；两侧护岸在 farshore.js
+  const CW = AR.causeway, inCw = AR.inCauseway, ZCITY = -7958;
+  {const {b, hw} = CW, l = Math.hypot(b[0] - CW.a[0], b[1] - CW.a[1]), a = [CW.a[0] - (b[0] - CW.a[0]) / l * 12, CW.a[1] - (b[1] - CW.a[1]) / l * 12], pr = (b[1] - CW.a[1]) / l * hw, pn = -(b[0] - CW.a[0]) / l * hw;   // 起点往岛里多伸 12 米，斜着的端边整个压在岛上
+    let Q = [P(a[0] + pr, a[1] + pn), P(b[0] + pr, b[1] + pn), P(b[0] - pr, b[1] - pn), P(a[0] - pr, a[1] - pn)], R = [];   // 世界坐标四角，裁到 z ≤ ZCITY（城里那段用城区地面）
+    for (let i = 0; i < 4; i++) {const A = Q[i], B = Q[(i + 1) % 4], ia = A[1] <= ZCITY, ib = B[1] <= ZCITY; if (ia) R.push(A); if (ia !== ib) {const t = (ZCITY - A[1]) / (B[1] - A[1]); R.push([A[0] + (B[0] - A[0]) * t, ZCITY]);}}
+    const arr = []; for (let i = 1; i + 1 < R.length; i++) for (const q of [R[0], R[i], R[i + 1]]) arr.push(q[0], y0 - .02, q[1]);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); g.computeVertexNormals();
+    if (g.attributes.normal.getY(0) < 0) {const p2 = g.attributes.position; for (let i = 0; i < p2.count; i += 3) {const t = [p2.getX(i + 1), p2.getY(i + 1), p2.getZ(i + 1)]; p2.setXYZ(i + 1, p2.getX(i + 2), p2.getY(i + 2), p2.getZ(i + 2)); p2.setXYZ(i + 2, ...t);} g.computeVertexNormals();}
+    add(g, '#7fa35a');}
   const roadStrip = (C, w, y, c) => {const arr = []; for (let i = 0; i + 1 < C.length; i++) {const a = C[i], b = C[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, er = -(b[1] - a[1]) / l * w / 2, en = (b[0] - a[0]) / l * w / 2;
       const q = (r, n) => W3(r, n, y); arr.push(...q(a[0] + er, a[1] + en), ...q(b[0] + er, b[1] + en), ...q(b[0] - er, b[1] - en), ...q(a[0] + er, a[1] + en), ...q(b[0] - er, b[1] - en), ...q(a[0] - er, a[1] - en));}
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); g.computeVertexNormals(); if (g.attributes.normal.getY(0) < 0) {const p2 = g.attributes.position; for (let i = 0; i < p2.count; i += 3) {const t = [p2.getX(i + 1), p2.getY(i + 1), p2.getZ(i + 1)]; p2.setXYZ(i + 1, p2.getX(i + 2), p2.getY(i + 2), p2.getZ(i + 2)); p2.setXYZ(i + 2, ...t);} g.computeVertexNormals();} add(g, c);};
   const offC = (C, o) => C.map((p, i) => {const a = C[Math.max(0, i - 1)], b = C[Math.min(C.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - (b[1] - a[1]) / l * o, p[1] + (b[0] - a[0]) / l * o];});
   const dashed = (C, o, y, c, on = 3, off = 3) => {const D = offC(C, o); for (let i = 0; i + on < D.length; i += on + off) roadStrip(D.slice(i, i + on + 1), .15, y, c);};
-  // 主路断头那一段（城区路面画到块北界 z −8192 为止）也补上路面，跟进岛路接齐
-  {const tail = [AR.L(3020.5, -8150), AR.L(2986.9, -8244.6)]; roadStrip(tail, 20, y0 + .015, '#4a4e53');}
+  // 海堤上的主路（城区路面画到北缘护岸 z −7960 为止）：中线照 OSM 机场路四条车道的中点，24 米宽，双黄中线、白边线、车道虚线，跟进岛路接齐
+  {const tail = [[3097.4, -7960], [3081.9, -8000], [3039.0, -8100], [3020.9, -8150], [3002.7, -8200], [2986.9, -8244.6]].map(([x, z]) => AR.L(x, z));
+    roadStrip(tail, 24, y0 + .015, '#4a4e53');
+    for (const o of [-.2, .2]) roadStrip(offC(tail, o), .15, y0 + .03, '#f0c419');
+    for (const o of [-11.2, 11.2]) roadStrip(offC(tail, o), .18, y0 + .03, '#f4f4f0');
+    const T1 = [tail[0]]; for (let i = 0; i + 1 < tail.length; i++) {const [ar, an] = tail[i], [br, bn] = tail[i + 1], k = Math.max(1, Math.round(Math.hypot(br - ar, bn - an))); for (let j = 1; j <= k; j++) T1.push([ar + (br - ar) * j / k, an + (bn - an) * j / k]);}   // 1 米一个点
+    for (const o of [-6, 6]) dashed(T1, o, y0 + .03, '#f4f4f0', 4, 6);}
   roadStrip(AR.ACC, 15.5, y0 + .02, '#4a4e53'); for (const o of [-.18, .18]) roadStrip(offC(AR.ACC, o), .12, y0 + .03, '#f0c419'); dashed(AR.ACC, 3.5, y0 + .03, '#f4f4f0'); dashed(AR.ACC, -3.5, y0 + .03, '#f4f4f0');
   for (const o of [-7.4, 7.4]) roadStrip(offC(AR.ACC, o), .15, y0 + .03, '#f4f4f0');
   roadStrip(AR.LOOP, 8.5, y0 + .02, '#4a4e53'); dashed(AR.LOOP, 0, y0 + .03, '#f4f4f0'); for (const o of [-4, 4]) roadStrip(offC(AR.LOOP, o), .15, y0 + .03, '#f4f4f0');
@@ -55,8 +68,7 @@ export async function makeAirport(ctx) {
   const PK = AR.PARK; rect(PK.r0, PK.r1, PK.n0, PK.n1, y0 + .025, '#5a5e63');
   for (const [r, n] of [[-3.2, AR.curb.n0 - .6], [3.2, AR.curb.n0 - .6], [-42.3, PK.n1 + .6], [-37.7, PK.n1 + .6]]) box(r, n, .12, .12, y0, 2.5, '#9aa1a6');   // 两块新牌子的杆
   const PARKS = []; for (const [n0, n1, fn] of [[PK.n0, PK.n0 + 5, 1], [PK.n0 + 11, PK.n0 + 16, -1], [PK.n1 - 16, PK.n1 - 11, 1], [PK.n1 - 5, PK.n1, -1]]) for (let r = PK.r0 + 1; r + 2.6 <= PK.r1 - 1; r += 2.6) {rect(r, r + .12, n0, n1, y0 + .035, '#f4f4f0'); const [x, z] = P(r + 1.3, (n0 + n1) / 2); PARKS.push({x, z, y: y0, yaw: yw(0, fn)});}
-  {const prev = ctx.noTree; ctx.noTree = (x, z, sc) => {const [r, n] = L(x, z); return (r > IR[0] && r < IR[1] && n > IN[0] && n < IN[1]) || (r > NECK.r0 && r < NECK.r1 && n > NECK.n0 && n < NECK.n1 + 30) || !!(prev && prev(x, z, sc));};}
-  if (ctx.city && ctx.city.hideAt) for (let n = NECK.n0; n < NECK.n1 + 30; n += 14) for (let r = NECK.r0; r < NECK.r1; r += 14) ctx.city.hideAt(...P(r, n), 9);
+  {const prev = ctx.noTree; ctx.noTree = (x, z, sc) => {const [r, n] = L(x, z); return (r > IR[0] && r < IR[1] && n > IN[0] && n < IN[1]) || (z < ZCITY && inCw(r, n, 6)) || !!(prev && prev(x, z, sc));};}
 
   // ===== 2. 跑道 05 / 23、滑行道、联络道 =====
   const RW = {r0: -550, r1: 550, w: 45};
@@ -149,8 +161,8 @@ export async function makeAirport(ctx) {
   // ===== 7. 走、挡 =====
   const bridgeAt = (r, n) => {for (const s of SURF) {const {a, b} = s, dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz, f = ((r - a[0]) * dx + (n - a[1]) * dz) / l2; if (f < 0 || f > 1) continue;
       const px = a[0] + dx * f, pz = a[1] + dz * f; if (Math.hypot(r - px, n - pz) > 1.6) continue; return y0 + s.H0 + (s.H1 - s.H0) * f;} return null;};
-  ctx.surfaces.push((x, z) => {const [r, n] = L(x, z); if (!(r === r && n === n)) return null; if (r < IR[0] - 5 || r > IR[1] + 5 || n < IN[0] - 5 || n > IN[1] + 160) return null; const b = bridgeAt(r, n); if (b != null) return b;
-    if ((r > IR[0] && r < IR[1] && n > IN[0] && n < IN[1]) || (r > NECK.r0 && r < NECK.r1 && n >= NECK.n0 && n < NECK.n1)) return y0; return null;});
+  ctx.surfaces.push((x, z) => {const [r, n] = L(x, z); if (!(r === r && n === n)) return null; if (r < IR[0] - 5 || r > IR[1] + 5 || n < IN[0] - 5 || n > CW.b[1] + 30) return null; const b = bridgeAt(r, n); if (b != null) return b;
+    if ((r > IR[0] && r < IR[1] && n > IN[0] && n < IN[1]) || (z < ZCITY && inCw(r, n))) return y0; return null;});
   (ctx.blockers = ctx.blockers || []).push((x, z, y) => {const [r, n] = L(x, z); if (r < TB.r0 - 30 || r > TB.r1 + 200 || n < TB.n0 - 60 || n > TB.n1 + 20) return false; if (bridgeAt(r, n) != null && y > y0 + .5) return false;
     for (const b of BLK) if (y < b[4] - .7 && r > b[0] - .3 && r < b[1] + .3 && n > b[2] - .3 && n < b[3] + .3) return true; return false;});
   (ctx.freeZones = ctx.freeZones || []).push((x, z) => {const [r, n] = L(x, z); return r > TB.r0 && r < TB.r1 && n > TB.n0 && n < TB.n1;});
@@ -181,7 +193,7 @@ export async function makeAirport(ctx) {
   ctx.places = Object.assign(ctx.places || {}, {airport: out});
   try {out.jetbridges = makeJetBridges(ctx, {y0, P, L, frame: {rx, rz, nx, nz}, TB, STANDS, GATES, FUSE});} catch (e) {console.error('廊桥', e);}
   // 飞行镜头的地图边界扩到包住机场岛、引道、跑道两头和起飞爬升段（往东北爬到 450 米约 3.3 公里）
-  {const B = (ctx.camBounds || (ctx.W && ctx.W.bounds) || [-1e9, -1e9, 1e9, 1e9]).slice(), pts = [P(IR[0], IN[0]), P(IR[1], IN[0]), P(IR[0], IN[1]), P(IR[1], IN[1]), P(NECK.r0, NECK.n1), P(NECK.r1, NECK.n1), P(RW.r1 + 3400, 0), P(RW.r0 - 1500, 0)];
+  {const B = (ctx.camBounds || (ctx.W && ctx.W.bounds) || [-1e9, -1e9, 1e9, 1e9]).slice(), pts = [P(IR[0], IN[0]), P(IR[1], IN[0]), P(IR[0], IN[1]), P(IR[1], IN[1]), P(...CW.a), P(...CW.b), P(RW.r1 + 3400, 0), P(RW.r0 - 1500, 0)];
     for (const [x, z] of pts) {B[0] = Math.min(B[0], x - 200); B[1] = Math.min(B[1], z - 200); B[2] = Math.max(B[2], x + 200); B[3] = Math.max(B[3], z + 200);} ctx.camBounds = B; out.camBounds = B;}
   if (ctx.spots && !ctx.spots.some(s => s.name === '高崎机场')) ctx.spots.push({name: '高崎机场', sub: '航站楼 · 观光航班', x: out.entrance.x, z: out.entrance.z + 0, yaw: out.entrance.yaw});
   console.log(`高崎机场：跑道 ${RW.r1 - RW.r0} 米、机位 ${STANDS.length}、值机柜台 ${CHECK.length}、安检 ${SEC.length}、登机口 ${GATES.length}（廊桥 ${GATES.length}）`);

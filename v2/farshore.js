@@ -40,7 +40,7 @@ export function makeFarShore(ctx) {
     for (const d of D) E.push(d.p[0], d.p[d.p.length - 1]);
     for (const d of D) {if (d.k !== 'car' || d.p.length < 2) continue;
       for (const [e, f] of [[d.p[d.p.length - 1], d.p[d.p.length - 2]], [d.p[0], d.p[1]]]) {const y = e[2] || 0;
-        if (e[1] > NB || e[1] < -11000 || y < 4 || E.some(q => q !== e && Math.hypot(q[0] - e[0], q[1] - e[1]) < 3)) continue;
+        if (e[1] > NB + 60 || e[1] < -11000 || y < 4 || E.some(q => q !== e && Math.hypot(q[0] - e[0], q[1] - e[1]) < 3)) continue;
         const [x, z] = e, l = Math.hypot(e[0] - f[0], e[1] - f[1]) || 1, ux = (e[0] - f[0]) / l, uz = (e[1] - f[1]) / l, ry = Math.atan2(ux, uz), w = Math.max(6, d.w || 8), nb = Math.ceil(w / 2.1), hw = nb * 2.1 / 2;
         box(w, y - .9, 2.4, x - ux * 1.5, (y - .9) / 2, z - uz * 1.5, ry, '#b9b4a8'); box(w + 2, 1.2, 3.2, x - ux * 1.5, y - .5, z - uz * 1.5, ry, '#a9a498');   // 桥墩 + 盖梁
         for (let k = 0; k < nb; k++) box(2.1, 1.1, .7, x - ux * .6 + (-uz) * (-hw + 1.05 + k * 2.1), y + .55, z - uz * .6 + ux * (-hw + 1.05 + k * 2.1), ry, k % 2 ? '#ffffff' : '#d9342b');
@@ -50,8 +50,9 @@ export function makeFarShore(ctx) {
   {const x = 5794.8, z = -11517.3, h = 14.55; box(16, h, 10, x, h / 2, z - 4, 0, '#b9b4a8');}
   (ctx.blockers = ctx.blockers || []).push((x, z, y) => {for (const b of BLK) {if (y < b.y0) continue; const dx = x - b.x, dz = z - b.z, a = dx * b.ux + dz * b.uz, t = dx * -b.uz + dz * b.ux; if (Math.abs(a) < .6 && Math.abs(t) < b.w) return true;} return false;});
 
-  // 城区地形块北界、机场原点（和 airport.js 的 A0 一样；2026-12-10 北扩后改）
-  const ZEDGE = -8192, AO = [2783, -8742.4];
+  // 城区北缘护岸线、机场原点（和 airport.js 的 A0 一样）、连城海堤（和 airport_road.js 的 CAUSEWAY 一样）。2026-12-10 北扩返修：
+  //   北界外是海——north_merge.py 把 z −7960 以北的地形压到海底、地块里的路面树木裁掉，护岸就沿 z −7960 一条直线
+  const ZEDGE = -7960, AO = [2783, -8742.4], CW = {a: [-149.3, 470], b: [-272.8, 831.7], hw: 24};
   // ---- 护岸（12-05，总策划：城区北缘、机场岛四周那条 2 米直边）：往海里 5 米的灰色斜坡石块护岸，顶上一道矮栏，挡人挡车 ----
   const WALLS = [];   // [x0, z0, x1, z1]
   const seawall = (pts, ox, oz, gapFn) => {   // pts：沿岸折线（地面 2 米那条边），(ox, oz)：往海的方向
@@ -62,18 +63,21 @@ export function makeFarShore(ctx) {
       const l = Math.hypot(bx - ax, bz - az), ry = Math.atan2(bx - ax, bz - az), mx = (ax + bx) / 2 - ox * .3, mz = (az + bz) / 2 - oz * .3;
       box(.06, .06, l + .02, mx, 2.85, mz, ry, '#e8e6e0'); box(.1, .85, .1, ax - ox * .3, 2.42, az - oz * .3, 0, '#9a9a94');
       WALLS.push([ax - ox * .3, az - oz * .3, bx - ox * .3, bz - oz * .3]);}};
-  // 城区北缘：地形块北界（2026-12-10 北扩后 z = −8192，块行 −32；原来 −6400、块行 −25），只在地面高过海、地形块存在的地方；机场连城里那块地留口
-  {const CK = ctx.city && ctx.city.CK, CH = ctx.W ? ctx.W.chunk : 256, ZE = ZEDGE, ROW = Math.round(ZE / CH); let run = [];
-    // 往外 5 米落在机场岛或连城里那块地上的（岛的南边在这一带直接压着城区北缘，中间没有海）不做
-    const O = AO, rl = Math.hypot(.766, -.643), rx = .766 / rl, rz = -.643 / rl, nx = -rz, nz = rx, onAirport = (x, z) => {const dx = x - O[0], dz = z - O[1], r = dx * rx + dz * rz, n = dx * nx + dz * nz; return (r > -640 && r < 640 && n > -120 && n < 470) || (r > -260 && r < -90 && n > 460 && n < 600);};
+  // 城区北缘：z = ZEDGE（2026-12-10 北扩返修；原来是地形块北界 −6400），只在地面高过海、地形块存在的地方；连城海堤那段留口
+  {const CK = ctx.city && ctx.city.CK, CH = ctx.W ? ctx.W.chunk : 256, ZE = ZEDGE, ROW = Math.floor(ZE / CH); let run = [];
+    // 往外 5 米落在机场岛或连城海堤上的不做
+    const O = AO, rl = Math.hypot(.766, -.643), rx = .766 / rl, rz = -.643 / rl, nx = -rz, nz = rx, onAirport = (x, z) => {const dx = x - O[0], dz = z - O[1], r = dx * rx + dz * rz, n = dx * nx + dz * nz; if (r > -640 && r < 640 && n > -120 && n < 470) return true;
+      const {a, b, hw} = CW, er = b[0] - a[0], en = b[1] - a[1], t = ((r - a[0]) * er + (n - a[1]) * en) / (er * er + en * en); return t > -.05 && t < 1.05 && Math.hypot(r - a[0] - er * t, n - a[1] - en * t) < hw + 1;};
     const flush = () => {if (run.length > 1) seawall(run, 0, -1, (x) => onAirport(x, ZE - 5)); run = [];};
     for (let x = -4096; x <= 10752; x += 6) {const land = ctx.ground(x, ZE + 5) > 1 && (!CK || CK.get(Math.floor(x / CH) + ',' + ROW)); if (land) run.push([x, ZE]); else flush();} flush();}
-  // 机场岛四周 + 连城里那块地的两边（照 airport.js 的机场坐标系；地块北界以南的那段在城里，不做）
+  // 机场岛四周 + 连城海堤两边（照 airport.js 的机场坐标系；北缘护岸线以南的那段在城里，不做）
   {const O = AO, rl = Math.hypot(.766, -.643), rx = .766 / rl, rz = -.643 / rl, nx = -rz, nz = rx, P = (r, n) => [O[0] + rx * r + nx * n, O[1] + rz * r + nz * n];
     const line = (r0, n0, r1, n1, sr, sn, step = 4) => {const L = Math.hypot(r1 - r0, n1 - n0), k = Math.max(1, Math.round(L / step)), pts = []; for (let i = 0; i <= k; i++) pts.push(P(r0 + (r1 - r0) * i / k, n0 + (n1 - n0) * i / k));
       const ox = rx * sr + nx * sn, oz = rz * sr + nz * sn; seawall(pts.filter(([x, z]) => z < ZEDGE - 2), ox, oz);};
-    line(-640, -120, 640, -120, 0, -1); line(640, -120, 640, 470, 1, 0); line(640, 470, -90, 470, 0, 1); line(-260, 470, -640, 470, 0, 1); line(-640, 470, -640, -120, -1, 0);
-    line(-90, 470, -90, 600, 1, 0); line(-260, 470, -260, 600, -1, 0);}
+    line(-640, -120, 640, -120, 0, -1); line(640, -120, 640, 470, 1, 0); {const {a, b, hw} = CW, l = Math.hypot(b[0] - a[0], b[1] - a[1]), ur = (b[0] - a[0]) / l, un = (b[1] - a[1]) / l, pr = un, pn = -ur;   // (pr, pn)：海堤东侧
+      const side = k => {const r0 = a[0] + k * pr * hw, n0 = a[1] + k * pn * hw, t = (470 - n0) / un; return [r0 + ur * t, 470, b[0] + k * pr * hw, b[1] + k * pn * hw];};   // 两侧边从岛南边 n = 470 起
+      const E = side(1), Wd = side(-1); line(640, 470, E[0], 470, 0, 1); line(Wd[0], 470, -640, 470, 0, 1); line(...E, pr, pn); line(...Wd, -pr, -pn);} line(-640, 470, -640, -120, -1, 0);
+  }
   const segD = (x, z, w) => {const dx = w[2] - w[0], dz = w[3] - w[1], t = Math.max(0, Math.min(1, ((x - w[0]) * dx + (z - w[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(w[0] + dx * t - x, w[1] + dz * t - z);};
   const WG = new Map(); for (const w of WALLS) {const k = Math.floor((w[0] + w[2]) / 2 / 64) + ',' + Math.floor((w[1] + w[3]) / 2 / 64); if (!WG.has(k)) WG.set(k, []); WG.get(k).push(w);}
   ctx.blockers.push((x, z, y) => {if (y > 5 || z > ZEDGE + 100) return false; const i = Math.floor(x / 64), j = Math.floor(z / 64); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const w of WG.get((i + a) + ',' + (j + b)) || []) if (segD(x, z, w) < .4) return true; return false;});

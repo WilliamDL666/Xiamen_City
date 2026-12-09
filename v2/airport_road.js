@@ -6,6 +6,11 @@
 export const AIRPORT_FRAME = {O: [2783, -8742.4], RD: [.766, -.643]};   // 2026-12-10 地图北扩：机场岛从 (3000, −6950) 挪到这里
 // street.json：OSM 机场路往北两条车道（r 2781）的终点、往南两条车道（r 2782）的起点（北扩拼接 tools/v2/north_merge.py 在 z −8247 截断）；各自靠路中间的那条在前
 const MAIN_IN = [[2990.3, -8245.8], [2994.9, -8244.3]], MAIN_OUT = [[2982.8, -8244.9], [2979.4, -8243.3]];
+// 连城海堤（2026-12-10 北扩返修：北界外是海，岛和城区之间是一条顺着 OSM 机场路的海堤）：机场坐标里中线 a → b、半宽 hw；a 在岛南边 n = 470，b 伸进城区北界（z −7960）里 30 米
+export const CAUSEWAY = {a: [-149.3, 470], b: [-272.8, 831.7], hw: 24};
+// 点 (r, n) 在不在海堤上（pad：往外多算几米）；t 是沿中线的位置 0…1
+export function inCauseway(r, n, pad = 0) {const {a, b, hw} = CAUSEWAY, dx = b[0] - a[0], dn = b[1] - a[1], l2 = dx * dx + dn * dn, t = ((r - a[0]) * dx + (n - a[1]) * dn) / l2;
+  if (t < -.02 || t > 1) return false; const px = a[0] + dx * t, pn = a[1] + dn * t; return Math.hypot(r - px, n - pn) <= hw + pad;}
 
 export function airportRoads() {
   const {O, RD} = AIRPORT_FRAME, rl = Math.hypot(...RD), rx = RD[0] / rl, rz = RD[1] / rl, nx = -rz, nz = rx;
@@ -47,7 +52,9 @@ export function airportRoads() {
   // ---- 小地图：路（等级照 map.json：1 主干、2 次干、3 支路、4 小路）、机场岛陆地 ----
   const toW = C => C.filter((_, i) => i % 3 === 0 || i === C.length - 1).map(([a, b]) => W(a, b).map(q => Math.round(q)));
   const mapRoads = [[2, toW(ACC)], [3, toW(LOOP)], [4, toW(AISLE)]];
-  const ring = [[-640, -120], [640, -120], [640, 470], [-90, 470], [-90, 600], [-260, 600], [-260, 470], [-640, 470]].map(([a, b]) => W(a, b).map(q => Math.round(q)));
-  const mapLand = [[ring]];
-  return {frame: {O, r: [rx, rz], n: [nx, nz]}, W, L, ACC, LOOP, AISLE, PARK, J, lanes: LANES, mapRoads, mapLand, curb: {n0: 352, n1: 355.5, r0: -62, r1: 62}};
+  const ring = [[-640, -120], [640, -120], [640, 470], [-640, 470]].map(([a, b]) => W(a, b).map(q => Math.round(q)));
+  const {a: ca, b: cb, hw} = CAUSEWAY, cl = Math.hypot(cb[0] - ca[0], cb[1] - ca[1]), pr = -(cb[1] - ca[1]) / cl * hw, pn = (cb[0] - ca[0]) / cl * hw;
+  const cring = [[ca[0] + pr, ca[1] + pn - 12], [cb[0] + pr, cb[1] + pn], [cb[0] - pr, cb[1] - pn], [ca[0] - pr, ca[1] - pn - 12]].map(([a, b]) => W(a, b).map(q => Math.round(q)));
+  const mapLand = [[ring], [cring]];
+  return {frame: {O, r: [rx, rz], n: [nx, nz]}, W, L, ACC, LOOP, AISLE, PARK, J, lanes: LANES, mapRoads, mapLand, causeway: CAUSEWAY, inCauseway, curb: {n0: 352, n1: 355.5, r0: -62, r1: 62}};
 }
