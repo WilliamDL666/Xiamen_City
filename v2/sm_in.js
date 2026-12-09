@@ -151,18 +151,24 @@ export function makeSmIn(ctx, P0 = {}) {
   const ico = (m, x, y, z, r, c, det = 0) => {const g = new T.IcosahedronGeometry(r, det); g.translate(x, y, z); if (c) paint(g, c); return put(m, g);};
 
   // ---- 地面、吊顶（每层：商业街 + 横街；楼上挖扶梯洞）----
-  const rectsAt = k => {const R = [[ST.x0, ST.x1, ST.z0 - 1, ST.z1 + 1], [CC.x0 - 1, CC.x1 + 1, ST.z1, ccZ1(k)]];   // [x0, x1, z0, z1]：每边多铺 1 米，盖住橱窗和店内图之间那 0.45 米（不然 L1 看得见下面的地形）
-    const out = []; for (const r of R) {const hs = E.filter(e => e.k + 1 === k && e.x0 < r[1] && e.x1 > r[0] && e.z0 < r[3] && e.z1 > r[2]);
+  // 矩形 [x0, x1, z0, z1] 减掉扶梯洞。洞 = 扶梯整段平面（每部扶梯穿过的楼板、吊顶、假梁都挖开，用户反馈「扶梯插进地板、顶到吊顶」）
+  const cutRects = (R, H) => {const out = []; for (const r of R) {const hs = H.filter(e => e.x0 < r[1] && e.x1 > r[0] && e.z0 < r[3] && e.z1 > r[2]);
       if (!hs.length) {out.push(r); continue;} let xs = [r[0]]; for (const e of hs) xs.push(e.x0, e.x1); xs.push(r[1]); xs = xs.sort((a, b) => a - b);
-      for (let i = 0; i < xs.length - 1; i++) {const a = xs[i], b = xs[i + 1], e = hs.find(q => q.x0 <= a + .01 && q.x1 >= b - .01); if (!e) out.push([a, b, r[2], r[3]]); else {if (e.z0 > r[2]) out.push([a, b, r[2], e.z0]); if (e.z1 < r[3]) out.push([a, b, e.z1, r[3]]);}}}
+      for (let i = 0; i < xs.length - 1; i++) {const a = xs[i], b = xs[i + 1], e = hs.find(q => q.x0 <= a + .01 && q.x1 >= b - .01); if (b - a < .001) continue; if (!e) out.push([a, b, r[2], r[3]]); else {if (e.z0 > r[2]) out.push([a, b, r[2], e.z0]); if (e.z1 < r[3]) out.push([a, b, e.z1, r[3]]);}}}
     return out;};
+  const holeUp = k => E.filter(e => e.k === k), holeDn = k => E.filter(e => e.k + 1 === k);   // 第 k 层吊顶要挖的（往上去的扶梯）、第 k 层地面要挖的（从下面上来的扶梯）
+  const rectsAt = k => cutRects([[ST.x0, ST.x1, ST.z0 - 1, ST.z1 + 1], [CC.x0 - 1, CC.x1 + 1, ST.z1, ccZ1(k)]], holeDn(k));   // 每边多铺 1 米，盖住橱窗和店内图之间那 0.45 米（不然 L1 看得见下面的地形）
   for (let k = 0; k < 4; k++) {const y = LV[k], yc = ceilY(k);
     for (const [x0, x1, z0, z1] of rectsAt(k)) flatQ(floorM, x0, x1, z0, z1, y);
     box(bandM, 0, y + .004, (ST.z0 + ST.z1) / 2 + 1.8, ST.x1 - ST.x0, .002, 1.4);                                  // 商业街中线浅色砖带（让开扶梯那一侧）
     box(bandM, 0, y + .004, (ST.z1 + ccZ1(k)) / 2, 1.4, .002, ccZ1(k) - ST.z1);
-    for (const [x0, x1, z0, z1] of [[ST.x0, ST.x1, ST.z0, ST.z1], [CC.x0, CC.x1, ST.z1, Math.min(ccZ1(k), VZ0)]]) quad(ceilM, [[x0, yc, z0], [x1, yc, z0], [x1, yc, z1], [x0, yc, z1]], [[x0 / 2.4, z0 / 2.4], [x1 / 2.4, z0 / 2.4], [x1 / 2.4, z1 / 2.4], [x0 / 2.4, z1 / 2.4]]);
+    for (const [x0, x1, z0, z1] of cutRects([[ST.x0, ST.x1, ST.z0, ST.z1], [CC.x0, CC.x1, ST.z1, Math.min(ccZ1(k), VZ0)]], holeUp(k))) quad(ceilM, [[x0, yc, z0], [x1, yc, z0], [x1, yc, z1], [x0, yc, z1]], [[x0 / 2.4, z0 / 2.4], [x1 / 2.4, z0 / 2.4], [x1 / 2.4, z1 / 2.4], [x0 / 2.4, z1 / 2.4]]);
     // 下沉灯槽假梁：商业街两侧各一条，边上灯带
-    for (const z of [ST.z0 + 1.1, ST.z1 - 1.1]) {box(whiteM, 0, yc - .38, z, ST.x1 - ST.x0, .38, .9); box(coveM, 0, yc - .4, z - .47, ST.x1 - ST.x0, .03, .05); box(coveM, 0, yc - .4, z + .47, ST.x1 - ST.x0, .03, .05);}
+    for (const z of [ST.z0 + 1.1, ST.z1 - 1.1]) for (const [x0, x1] of cutRects([[ST.x0, ST.x1, z - .5, z + .5]], holeUp(k)).filter(r => r[2] < z && r[3] > z).map(r => [r[0], r[1]])) {   // 假梁在扶梯上方断开
+      const L = x1 - x0, cx = (x0 + x1) / 2; box(whiteM, cx, yc - .38, z, L, .38, .9); box(coveM, cx, yc - .4, z - .47, L, .03, .05); box(coveM, cx, yc - .4, z + .47, L, .03, .05);
+      for (const xe of [x0, x1]) if (Math.abs(xe) < ST.x1 - .1) wallX(whiteM, xe, z - .45, z + .45, yc - .38, yc);}   // 梁的断头封口
+    // 扶梯洞的井壁：上一层吊顶到这一层地面那段楼板厚度（从洞里看不到缝）
+    if (k > 0) for (const e of holeDn(k)) {const ya = ceilY(k - 1); for (const z of [e.z0, e.z1]) wallZ(whiteM, z, e.x0, e.x1, ya, y); for (const x of [e.x0, e.x1]) wallX(whiteM, x, e.z0, e.z1, ya, y);}
     // 街两头尽端墙（白）+ 出口牌
     for (const s of [-1, 1]) {wallX(whiteM, s * ST.x1, ST.z0, ST.z1, y, yc); const uv = PCELL(7), x = s * (ST.x1 - .05); quad(posterM, [[x, y + 1.2, (ST.z0 + ST.z1) / 2 - s * 1], [x, y + 1.2, (ST.z0 + ST.z1) / 2 + s * 1], [x, y + 4, (ST.z0 + ST.z1) / 2 + s * 1], [x, y + 4, (ST.z0 + ST.z1) / 2 - s * 1]], uv);}
     if (k !== 1) {wallZ(whiteM, ccZ1(k), CC.x0, CC.x1, y, yc); const uv = PCELL(8 + k); quad(posterM, [[1.2, y + .9, ccZ1(k) - .05], [-1.2, y + .9, ccZ1(k) - .05], [-1.2, y + 4.4, ccZ1(k) - .05], [1.2, y + 4.4, ccZ1(k) - .05]], uv);}
@@ -265,7 +271,7 @@ export function makeSmIn(ctx, P0 = {}) {
     const lanes = [[e.z0 + .15, e.z0 + 1.65], [e.z1 - 1.65, e.z1 - .15]];
     lanes.forEach(([a, b], li) => {const n = Math.ceil(len / .4), sx = dx / n, sy = dy / n, pos = [], uv = [];
       const qd = (p, t) => {for (const i of [0, 1, 2, 0, 2, 3]) {pos.push(...p[i]); uv.push(...t[i]);}};
-      for (let k = -1; k <= n; k++) {const yt = y0 + (k + 1) * sy, xa = e.x0 + k * sx, xb = xa + sx; qd([[xa, yt, a], [xa, yt, b], [xb, yt, b], [xb, yt, a]], UV1); qd([[xa, yt - sy, a], [xa, yt - sy, b], [xa, yt, b], [xa, yt, a]], [[0, 0], [1, 0], [1, .3], [0, .3]]);}
+      for (let k = -1; k <= n; k++) {const yt = Math.min(y1, y0 + (k + 1) * sy),   /* 最上一级压平，别冒出楼面 */ xa = e.x0 + k * sx, xb = xa + sx; qd([[xa, yt, a], [xa, yt, b], [xb, yt, b], [xb, yt, a]], UV1); qd([[xa, yt - sy, a], [xa, yt - sy, b], [xa, yt, b], [xa, yt, a]], [[0, 0], [1, 0], [1, .3], [0, .3]]);}
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); g.applyMatrix4(BASE);
       const m = new T.Mesh(g, stepM); m.frustumCulled = false; inner.add(m); ESTEPS.push({m, dir: li === e.up ? 1 : -1, sx, sy});
       for (const z of [a - .08, b + .08]) {tilt(glassM, cx, cyy + .6, z, len, .95, .03); tilt(steelM, cx, cyy + 1.1, z, len + .6, .08, .1); tilt(steelM, cx, cyy - .05, z, len, .4, .06);}   // 玻璃扶手栏板、扶手、不锈钢侧板
