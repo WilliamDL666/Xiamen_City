@@ -19,7 +19,7 @@ export const SM2_SHOPS = [
   {id: 's2_xibei', name: '西贝莜面村', en: '西北菜 · I ♥ 莜', kind: 'nw', col: ['#c8102e', '#ffffff']},
   {id: 's2_xintaoxiang', name: '新陶乡', en: '火锅', kind: 'hotpot', col: ['#7a2a14', '#ffd27a']},
   {id: 's2_wanda', name: '万达影城', en: 'WANDA CINEMAS', kind: 'cinema', col: ['#b3122e', '#ffffff']},
-  {id: 's2_arcade', name: '电玩城', en: 'GAME CENTER', kind: 'arcade', col: ['#2a1450', '#7ef9ff']},
+  {id: 's2_arcade', name: '卡通尼', en: 'GAME CENTER', kind: 'arcade', col: ['#2a1450', '#7ef9ff']},
 ];
 // 圆楼各层门面（只做门面，[店名, 店内图格子]）；红楼美食街门面
 const RING = [
@@ -296,7 +296,7 @@ export function buildSm2More(H) {
     wz(R.z0, R.x0, R.x1, y, ycR, arcM, '#3e3470'); wx(R.x0, R.z0, R.z1, y, ycR, arcM, '#3e3470'); wx(R.x1, R.z0, R.z1, y, ycR, arcM, '#3e3470');
     wz(R.z1, R.x0, 52, y, ycR, arcM, '#3e3470'); wz(R.z1, 64, R.x1, y, ycR, arcM, '#3e3470'); wz(R.z1, 52, 64, y + 3.4, ycR, arcM, '#3e3470');
     for (const x of [52, 64]) {wx(x, R.z1, Lb.z0, y, y + 3.4); }
-    {const r = NAMES.findIndex(n => n.name === '电玩城'); panel(nameM, 58, Lb.z0 + .06, 0, 1, 8, y + 3.45, y + 4.4, rowUV(r, .12, .88));}
+    {const r = NAMES.findIndex(n => n.name === '卡通尼'); panel(nameM, 58, Lb.z0 + .06, 0, 1, 8, y + 3.45, y + 4.4, rowUV(r, .12, .88));}
     const NEON = ['#ff3fb4', '#3ff6ff', '#ffe23f', '#8cff5a'];
     for (let i = 0; i < 4; i++) {box(glowM, (R.x0 + R.x1) / 2, ycR - .05, R.z0 + 2 + i * 7.3, R.x1 - R.x0 - 2, .04, .08, 0, NEON[i]); box(glowM, R.x0 + .06, y + 3, (R.z0 + R.z1) / 2, .04, .06, R.z1 - R.z0 - 1, 0, NEON[(i + 1) % 4]);}
     box(glowM, R.x1 - .06, y + 3, (R.z0 + R.z1) / 2, .04, .06, R.z1 - R.z0 - 1, 0, '#ff3fb4');

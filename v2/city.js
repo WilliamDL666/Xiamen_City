@@ -1,6 +1,6 @@
 // 城市：按 256 米一块读数据，造地形（路面/人行道/绿地画进地块贴图）、楼（自动立面）、标线、斑马线、树、路灯
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeResBld} from './resbld.js?v=678';
+import {makeResBld} from './resbld.js?v=679';
 
 export async function makeCity(ctx) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL, TL, MAXANI} = ctx;
@@ -1025,11 +1025,11 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       im1.castShadow = im2.castShadow = true; im2.receiveShadow = true; im1.userData.tree = im2.userData.tree = true;
       out.push(im1, im2);
     });
-    const LL = (d.l || []).filter(([x, z]) => !(ctx.deckOver && ctx.deckOver(x, z, 10)));   // 头顶上的桥面离地不到 10 米：路灯（9.5 米高）会从桥面里穿出来，不画
+    const LL = (d.l || []).filter(([x, z]) => !(ctx.deckOver && ctx.deckOver(x, z, 10)) && !(ctx.noProp && ctx.noProp(x, z)));   // noProp：大楼占地里（SM 等）不立路灯（生图建模 12-10）   // 头顶上的桥面离地不到 10 米：路灯（9.5 米高）会从桥面里穿出来，不画
     if (LL.length) {
       const a = new THREE.InstancedMesh(near ? lampGeo : farLampGeo, lampMat, LL.length), b = new THREE.InstancedMesh(near ? headGeo : farHeadGeo, headMat, LL.length);
       LL.forEach(([x, z, r], k) => {tmpO.position.set(x, ground(x, z), z); tmpO.rotation.set(0, r - Math.PI / 2, 0); tmpO.scale.set(1, 1, 1); tmpO.updateMatrix(); a.setMatrixAt(k, tmpO.matrix); b.setMatrixAt(k, tmpO.matrix);});
-      a.castShadow = true; out.push(a, b);
+      a.castShadow = true; a.userData.lamp = b.userData.lamp = true; out.push(a, b);
     }
     return out;
   }
@@ -1079,8 +1079,8 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
         // 垃圾桶 1.1、长椅靠背 0.95、路桩 0.95、消防栓 0.8 米（含 0.15 米路缘）
         const FH = {sign: 3.0, bin: 1.1, bench: .95, bollard: .95, hydrant: .8};
         for (const t of d.t || []) if (!(ctx.noTree && ctx.noTree(t[0], t[1], t[3] * (t[2] === 0 ? 1.1 : 1)))) ctx.addObs(t[0], t[1], (t[2] === 3 ? .28 : .34) * Math.min(1.6, t[3] || 1), 6 * (t[3] || 1));
-        for (const [x, z] of d.l || []) if (!(ctx.deckOver && ctx.deckOver(x, z))) ctx.addObs(x, z, .24, 9.5);
-        for (const f of d.fu || []) if (!(ctx.deckOver && ctx.deckOver(f[0], f[1]))) ctx.addObs(f[0], f[1], .45, FH[f[2]] ?? 1.1);
+        for (const [x, z] of d.l || []) if (!(ctx.deckOver && ctx.deckOver(x, z)) && !(ctx.noProp && ctx.noProp(x, z))) ctx.addObs(x, z, .24, 9.5);
+        for (const f of d.fu || []) if (!(ctx.deckOver && ctx.deckOver(f[0], f[1])) && !(ctx.noProp && ctx.noProp(f[0], f[1]))) ctx.addObs(f[0], f[1], .45, FH[f[2]] ?? 1.1);
       }
       c.water = buildWater(d); if (c.water) scene.add(c.water);
       inflight--;

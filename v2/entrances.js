@@ -187,7 +187,7 @@ export const ENTRANCES = [
     hint: '走进蓝玻璃中庭门厅，横街接 L1 长商业街；剪刀扶梯、直达电梯，沃尔玛、SM旺街（B1）、周大福、Nike、麦当劳、H&M 能走进去；L2 天桥通二期',
     basis: '按 Blender 复原模型推定（sm_in.js：门洞 x −8～8，门厅外口在外壳本地 z=47.5；落脚点在雨棚外 z=53，再往外就是嘉禾路人行道）；摆法 x=3227.52, z=-6701.57, face=-1.3852（12-10 按 OSM 真实轮廓重摆），嘉禾路东侧、正门朝西', check: false},
   {id: 'sm2_main', name: 'SM新生活广场（二期）· 正门', kind: 'door', scene: 'sm2', door: [3083.8, -6499.3], stand: [3085.7, -6488.9], yaw: -2.956, width: 14,
-    hint: '走进金色圆楼门厅，正对 4 层通高圆形中庭（蓝色 LED 屏、展车）；扶梯、直达电梯，红楼美食街、蓝楼影城和电玩城、L4 新陶乡能走进去；L2 天桥通一期',
+    hint: '走进金色圆楼门厅，正对 4 层通高圆形中庭（蓝色 LED 屏、展车）；扶梯、直达电梯，红楼美食街、蓝楼影城和卡通尼电玩城、L4 新陶乡能走进去；L2 天桥通一期',
     basis: '按 Blender 复原模型推定（sm2_in.js：圆楼门厅 x −7～7，外口在外壳本地 (24.5, 51.1)；落脚点在雨棚外 z=61.7）；摆法 x=3050.28, z=-6544.98, face=0.1856（12-10 按 OSM 真实轮廓重摆，见 sm_bridge_in.js SM_REAL），正门朝南', check: false},
 ];
 export const entranceById = id => ENTRANCES.find(e => e.id === id);

@@ -14,7 +14,7 @@ export const SEA_Z0 = -120, SEA_LST = 2150.3;   // 和 tools/v2/crosssea.py 输�
 export function makeSeaStage(ctx) {
   const {THREE, cv, ctex} = ctx, PI = Math.PI;
   let DATA = null, pend = null;
-  const load = () => pend || (pend = fetch('data/crosssea.json?v=678').then(r => r.json()).then(d => {DATA = d; if (Math.abs(d.LST - SEA_LST) > .5) console.warn('跨海布景：data LST', d.LST, '≠ 代码', SEA_LST); for (const f of waiters) f(); waiters.length = 0; return d;}).catch(e => console.error('跨海布景数据', e)));
+  const load = () => pend || (pend = fetch('data/crosssea.json?v=679').then(r => r.json()).then(d => {DATA = d; if (Math.abs(d.LST - SEA_LST) > .5) console.warn('跨海布景：data LST', d.LST, '≠ 代码', SEA_LST); for (const f of waiters) f(); waiters.length = 0; return d;}).catch(e => console.error('跨海布景数据', e)));
   const waiters = [];
   setTimeout(load, 25000);   // 开局 25 秒后后台取（1.4 MB），一般坐上车之前早到了
 

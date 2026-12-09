@@ -68,6 +68,14 @@ export function makeSmBridgeIn(ctx, o) {
     if (y < h - 1.5) return y > o.yb - 3 && inTower(s, t);
     const st = near(x, z); if (!st || y > h + YC) return false; return Math.abs(st[1]) > HW - .1;});
   (ctx.freeZones = ctx.freeZones || []).push((x, z, y) => {const st = near(x, z); return !!st && y > yAt(st[0]) - 1.5 && y < yAt(st[0]) + YC;});
+  // 桥身两侧玻璃：外壳里是 br_clear 材质（b_sm_bridge.py），改成真透明、偏蓝、有反光，站在桥上看得见底下嘉禾路的车（12-10 用户反馈）；外壳可能后加载，找到高、低两档就停
+  let clr = 0, cT = 0;
+  const clearGlass = () => {scene.traverse(o => {if (!o.isMesh) return; for (const m of [].concat(o.material)) if (m && /^br_clear/.test(m.name) && !m.userData.clear) {
+    m.userData.clear = true; m.transparent = true; m.opacity = .25; m.depthWrite = false; m.side = T.DoubleSide; m.map = null; m.color.set('#9cc8ea');
+    if ('roughness' in m) {m.roughness = .05; m.metalness = .3; m.envMapIntensity = 1.6;} m.needsUpdate = true; o.renderOrder = 3; clr++;}});};
+  (ctx.onFrame = ctx.onFrame || []).push(dt => {if (clr < 2 && (cT -= dt || 0) <= 0) {cT = 2; clearGlass();}});
+  // 两期周边（铺装、绿化、行道树、立牌、落客区……；占地里藏掉城市树和路灯）
+  import('./sm_site.js?v=679').then(m => m.makeSmSite(ctx)).catch(e => console.error('SM 周边', e));
   console.log(`SM 天桥里面：全长 ${L.toFixed(1)} 米，桥面 ${yd.toFixed(2)}，两头 L2 ${A.y.toFixed(2)} / ${B.y.toFixed(2)}，约 ${Math.round(tris)} 面`);
   return {inner, L, yAt, sOf, tris};
 }

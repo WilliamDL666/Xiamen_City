@@ -8,8 +8,8 @@
 //   扶梯湾：后面（−w）三段店面让出来，x −12～12、w −27.5～−11.4；剪刀扶梯沿 w 走：L1→L2、L3→L4 在 x −6，L2→L3 在 x 0
 //   直达电梯（v2/lift.js）：左边（−x）那段店面，两部，L1～L4 每层停
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeLifts} from './lift.js?v=678';
-import {buildSm2More, SM2_BRIDGE} from './sm2_more.js?v=678';   // 能进的店、蓝楼影城电玩城、红楼美食街、天桥通道（12-10）
+import {makeLifts} from './lift.js?v=679';
+import {buildSm2More, SM2_BRIDGE} from './sm2_more.js?v=679';   // 能进的店、蓝楼影城电玩城、红楼美食街、天桥通道（12-10）
 
 const RCX = 24.5, RCZ = 8.7;                                  // 12-10 第三轮重摆以后的新外壳（老的是 27.9, 11）                                   // 圆心在外壳本地坐标里的位置
 const LV = [.05, 5.25, 10.45, 15.65], TOP = 21.4, NAMES = ['L1', 'L2', 'L3', 'L4'];
@@ -20,7 +20,7 @@ const BAY = {x0: -12, x1: 12, z0: -27.5, z1: -11.4}, ENT = {x0: -4.4, x1: 4.4, z
 const E = [{xc: -6, wl: -16.5, wh: -25.5, k: 0, up: 0}, {xc: 0, wl: -25.5, wh: -16.5, k: 1, up: 0}, {xc: -6, wl: -16.5, wh: -25.5, k: 2, up: 0}];   // wl 低端、wh 高端
 for (const e of E) Object.assign(e, {x0: e.xc - 1.8, x1: e.xc + 1.8, z0: Math.min(e.wl, e.wh), z1: Math.max(e.wl, e.wh)});
 const LIFT_HALL = {x: -AP, z: 0, tx: 0, tz: 1, nx: 1, nz: 0, hw: 4.4, cars: [-2, 2]};
-const LV_SUB = ['正门 · 展车 · 周大福', 'ZARA · MUJI · 天桥去一期', '万达影城 · 电玩城 · 红楼美食街', '新陶乡 · 美食'];
+const LV_SUB = ['正门 · 展车 · 周大福', 'ZARA · MUJI · 天桥去一期', '万达影城 · 卡通尼电玩城 · 红楼美食街', '新陶乡 · 美食'];
 // 天桥门（外壳本地坐标，给 sm_bridge_in.js 摆桥用）：圆楼本地 SM2_BRIDGE.door + 圆心偏移
 export const SM2_BRIDGE_DOOR = [SM2_BRIDGE.door[0] + RCX, SM2_BRIDGE.door[1] + RCZ, SM2_BRIDGE.deg];   // [x, z, 往外方向角（度，圆楼本地）]
 const FONT = '"Microsoft YaHei","PingFang SC","SimHei",sans-serif';
@@ -92,7 +92,7 @@ export function makeSm2In(ctx, P0 = {}) {
   const paintM = MS({vertexColors: true, roughness: .18, metalness: .55, emissive: '#2a2a2a', emissiveIntensity: .3}, 1.2);   // 展车车漆
   const stepTex = (() => {const [c, g] = cv(64, 64); g.fillStyle = '#26282b'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#383b3f'; for (let x = 2; x < 64; x += 6) g.fillRect(x, 0, 3, 64); g.fillStyle = '#e8c23a'; g.fillRect(0, 0, 64, 5); g.fillRect(0, 0, 4, 64); g.fillRect(60, 0, 4, 64); return ctex(c);})();
   const stepM = MS({map: stepTex, metalness: .6, roughness: .35});
-  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=678'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;
+  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=679'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;
   const inM = new T.MeshBasicMaterial({map: inT, color: '#f4f6f8', side: T.DoubleSide}); inM.userData.toy = true;
   const GEN = [['女装', 7], ['鞋包', 9], ['运动', 15], ['童装', 7], ['眼镜', 3], ['美妆', 13], ['数码', 12], ['奶茶', 11], ['面包', 2], ['咖啡', 6], ['火锅', 14], ['书店', 10], ['家居', 9], ['玩具', 0], ['银饰', 8], ['甜品', 1]];
   const NROW = GEN.length, RH = 128;
