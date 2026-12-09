@@ -7,8 +7,8 @@
 // 奖励：个人最好（存 xm.sports）；每项第一次打破自己的纪录给 ¥20；玩完一次「神清气爽」：接下来 2 小时（游戏时间）体力上限 +10（game.js 的 fresh）。
 // 12-05 加了 60 秒投篮、游泳（体育中心游泳馆）、广场舞（体育中心广场 19–21 点），节奏条用外包 rhythm.js。
 // 事件：sport {id: 'run' | 'pk' | 'hoop' | 'swim' | 'dance', ...}（每日委托）、sport_run（跑完一次）、sport_pk5（点球 5 罚全中）、sports（成绩变了，「运动」App 刷新）。
-import {makeToy} from './toy.js?v=674';
-import {openRhythm} from './rhythm.js?v=674';
+import {makeToy} from './toy.js?v=675';
+import {openRhythm} from './rhythm.js?v=675';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 export function makeSports(ctx) {
@@ -266,7 +266,7 @@ export function makeSports(ctx) {
   // =================== 游泳、广场舞（玩法设计 12-05；节奏条是外包的 rhythm.js，台词和对手 v2/data/content/sports.json）===================
   // 两项都是第三人称：场景里摆一个你（ctx.wear 的那身；游泳换成泳衣），镜头站在它身后上方，屏幕下方是 rhythm.js 的节奏条。
   // rhythm.js：Esc 第一下是提前结束（onEnd 里 quit = true，这里马上 close、不记成绩）；正常结束也在 onEnd 里 close，然后弹 sportResult。
-  let TX = null; fetch('./data/content/sports.json?v=674').then(r => r.json()).then(j => {TX = j; emit('sports');}).catch(() => {});
+  let TX = null; fetch('./data/content/sports.json?v=675').then(r => r.json()).then(j => {TX = j; emit('sports');}).catch(() => {});
   const line = (a, b) => {const L = TX && TX[a] && TX[a][b]; return L && L.length ? L[Math.floor(Math.random() * L.length)] : '';};
   const freshL = () => {const L = TX && TX.fresh; return L && L.length ? L[Math.floor(Math.random() * L.length)] + ' · ' : '';};
   const clockM = () => {const G = ctx.game; return G && G.clock ? ((G.clock() % 1440) + 1440) % 1440 : 720;};

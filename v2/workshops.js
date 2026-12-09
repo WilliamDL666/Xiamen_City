@@ -15,24 +15,24 @@ export function makeWorkShops(ctx) {
   out.milktea = milktea(ctx, THREE, scene, ground);
   out.courier = courier(ctx, THREE, scene, ground);
   // 邮轮中心候船厅补满（cruise_hall.js，等 cruise.js 的航站楼起来）
-  import('./cruise_hall.js?v=674').then(m => m.makeCruiseHall(ctx)).catch(e => console.error('候船厅补满', e));
+  import('./cruise_hall.js?v=675').then(m => m.makeCruiseHall(ctx)).catch(e => console.error('候船厅补满', e));
   // 曾厝垵夜市（nightmarket.js，第二批打工「夜市摊主」）
-  import('./nightmarket.js?v=674').then(m => m.makeNightMarket(ctx)).catch(e => console.error('曾厝垵夜市', e));
+  import('./nightmarket.js?v=675').then(m => m.makeNightMarket(ctx)).catch(e => console.error('曾厝垵夜市', e));
   // 沙坡尾民宿小屋没有室内（homes.js：门口按 F 进屋睡觉），做饭、冰箱的点位先放在门口，virtual 表示没有实物灶台（玩法设计用门口菜单）
   {const BNB = {x: -692.7, z: 261.3, nx: -.878, nz: -.479}, x = BNB.x + BNB.nx * 1.6, z = BNB.z + BNB.nz * 1.6, p = {x, z, y: ctx.ground(x, z), yaw: Math.atan2(-BNB.nx, -BNB.nz), virtual: true};
     (ctx.homeKitchens = ctx.homeKitchens || {}).bnb = {n: '沙坡尾民宿小屋', stove: p, fridge: p, virtual: true};}
   // 八市（bashi.js，买菜：grocery.js 读 ctx.market.stalls）
-  import('./bashi.js?v=674').then(m => m.makeBashi(ctx)).catch(e => console.error('八市', e));
+  import('./bashi.js?v=675').then(m => m.makeBashi(ctx)).catch(e => console.error('八市', e));
   // 海上世界（seaworld.js，第三期：海边街区 + 摩天轮底座；点位 ctx.places.seaworld）
-  import('./seaworld.js?v=674').then(m => m.makeSeaWorld(ctx)).then(() => import('./ferris.js?v=674')).then(m => m.makeFerris(ctx)).catch(e => console.error('海上世界', e));   // 生图建模 12-05：底座摆好以后接着装摩天轮转盘 + 吊舱（ferris.js）
+  import('./seaworld.js?v=675').then(m => m.makeSeaWorld(ctx)).then(() => import('./ferris.js?v=675')).then(m => m.makeFerris(ctx)).catch(e => console.error('海上世界', e));   // 生图建模 12-05：底座摆好以后接着装摩天轮转盘 + 吊舱（ferris.js）
   // 高崎机场（airport.js，第三期：北边界外的机场岛；点位 ctx.places.airport）
-  import('./airport.js?v=674').then(m => m.makeAirport(ctx)).then(() => import('./airliner.js?v=674')).then(m => m.makeAirliner(ctx)).catch(e => console.error('高崎机场', e));   // 生图建模 12-05：场地摆好以后接着放客机（airliner.js：停机位 / 滑行 / 起降）
+  import('./airport.js?v=675').then(m => m.makeAirport(ctx)).then(() => import('./airliner.js?v=675')).then(m => m.makeAirliner(ctx)).catch(e => console.error('高崎机场', e));   // 生图建模 12-05：场地摆好以后接着放客机（airliner.js：停机位 / 滑行 / 起降）
   // 地图北边界外远处的对岸和山、两处断头收尾（farshore.js）
-  import('./farshore.js?v=674').then(m => m.makeFarShore(ctx)).catch(e => console.error('远处对岸', e));
+  import('./farshore.js?v=675').then(m => m.makeFarShore(ctx)).catch(e => console.error('远处对岸', e));
   // 夜空表演观赏点（showspots.js：海上世界看烟花、鹭江边看无人机秀；ctx.places.showSpots）
-  import('./showspots.js?v=674').then(m => m.makeShowSpots(ctx)).catch(e => console.error('观赏点', e));
+  import('./showspots.js?v=675').then(m => m.makeShowSpots(ctx)).catch(e => console.error('观赏点', e));
   // 家里摆家具的格子（homegrid.js：ctx.homeGrid[帝景苑 / 康莱德 / 民宿]）
-  import('./homegrid.js?v=674').then(m => m.makeHomeGrid(ctx)).catch(e => console.error('摆家具格子', e));
+  import('./homegrid.js?v=675').then(m => m.makeHomeGrid(ctx)).catch(e => console.error('摆家具格子', e));
   // 员工位交给打工框架（jobs.js 晚一点才起来，等它）
   (async () => {for (let n = 0; n < 240 && !(ctx.work && ctx.work.setStation); n++) await new Promise(r => setTimeout(r, 500));
     if (!ctx.work || !ctx.work.setStation) return;
