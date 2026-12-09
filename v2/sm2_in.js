@@ -8,8 +8,8 @@
 //   扶梯湾：后面（−w）三段店面让出来，x −12～12、w −27.5～−11.4；剪刀扶梯沿 w 走：L1→L2、L3→L4 在 x −6，L2→L3 在 x 0
 //   直达电梯（v2/lift.js）：左边（−x）那段店面，两部，L1～L4 每层停
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeLifts} from './lift.js?v=680';
-import {buildSm2More, SM2_BRIDGE} from './sm2_more.js?v=680';   // 能进的店、蓝楼影城电玩城、红楼美食街、天桥通道（12-10）
+import {makeLifts} from './lift.js?v=681';
+import {buildSm2More, SM2_BRIDGE} from './sm2_more.js?v=681';   // 能进的店、蓝楼影城电玩城、红楼美食街、天桥通道（12-10）
 
 const RCX = 24.5, RCZ = 8.7;                                  // 12-10 第三轮重摆以后的新外壳（老的是 27.9, 11）                                   // 圆心在外壳本地坐标里的位置
 const LV = [.05, 5.25, 10.45, 15.65], TOP = 21.4, NAMES = ['L1', 'L2', 'L3', 'L4'];
@@ -49,19 +49,19 @@ export function makeSm2In(ctx, P0 = {}) {
   const walkable = (k, x, z) => {if (holeDn(k).some(e => inE(e, x, z))) return false; const r = Math.hypot(x, z);
     if (in12(x, z) && (k === 0 || r >= RV + .35)) return true; if (k === 0 && inR(ENT, x, z)) return true; return inR(BAY, x, z) && r >= RV + .35;};
   const DEC = [];
-  let lift = null;
+  let lift = null, lifts2 = [];
 
   function surfaces(x, z) {const [lx, lz] = toL(x, z); const dh = inDH(lx, lz); if (!dh && !inShell(lx, lz)) return null;
     const out = []; if (dh) out.push(Y0 + dhY(lz));
     for (let k = 0; k < 4; k++) if (walkable(k, lx, lz)) out.push(Y0 + LV[k]);
     for (const e of E) if (inE(e, lx, lz)) out.push(Y0 + rampY(e, lz));
-    {const h = lift.surf(lx, lz, null); if (h !== null) out.push(Y0 + h);}
+    for (const L of [lift, ...lifts2]) {const h = L.surf(lx, lz, null); if (h !== null) out.push(Y0 + h);}
     for (const h of more.heights(lx, lz)) out.push(Y0 + h);
     return out.length ? out : null;}
   function surface(x, z, yNow) {const s = surfaces(x, z); if (!s) return null; let b = null; for (const h of s) if (h <= yNow + .7 && (b === null || h > b)) b = h; return b;}
   function blocker(x, z, y) {const [lx, lz] = toL(x, z); if (!inShell(lx, lz)) return false; const yr = y - Y0; if (yr > TOP + 1 || yr < -2) return false;
     if (inDH(lx, lz) && yr < LV[0] + 3) return false;
-    {const b = lift.block(lx, lz, yr); if (b !== null) return b;}
+    for (const L of [lift, ...lifts2]) {const b = L.block(lx, lz, yr); if (b !== null) return b;}
     {const b = more.block(lx, lz, yr); if (b !== null) return b;}
     for (const e of E) {if (!inE(e, lx, lz) || yr < LV[e.k] - .5 || yr > LV[e.k + 1] + .5) continue; return Math.abs(rampY(e, lz) - yr) > .75;}
     const k = LV.findIndex(h => Math.abs(yr - h) < 1.6); if (k < 0) return false;
@@ -92,7 +92,7 @@ export function makeSm2In(ctx, P0 = {}) {
   const paintM = MS({vertexColors: true, roughness: .18, metalness: .55, emissive: '#2a2a2a', emissiveIntensity: .3}, 1.2);   // 展车车漆
   const stepTex = (() => {const [c, g] = cv(64, 64); g.fillStyle = '#26282b'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#383b3f'; for (let x = 2; x < 64; x += 6) g.fillRect(x, 0, 3, 64); g.fillStyle = '#e8c23a'; g.fillRect(0, 0, 64, 5); g.fillRect(0, 0, 4, 64); g.fillRect(60, 0, 4, 64); return ctex(c);})();
   const stepM = MS({map: stepTex, metalness: .6, roughness: .35});
-  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=680'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;
+  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=681'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;
   const inM = new T.MeshBasicMaterial({map: inT, color: '#f4f6f8', side: T.DoubleSide}); inM.userData.toy = true;
   const GEN = [['女装', 7], ['鞋包', 9], ['运动', 15], ['童装', 7], ['眼镜', 3], ['美妆', 13], ['数码', 12], ['奶茶', 11], ['面包', 2], ['咖啡', 6], ['火锅', 14], ['书店', 10], ['家居', 9], ['玩具', 0], ['银饰', 8], ['甜品', 1]];
   const NROW = GEN.length, RH = 128;
@@ -148,6 +148,8 @@ export function makeSm2In(ctx, P0 = {}) {
 
   // ---- 能进的店、蓝楼、红楼、天桥通道（sm2_more.js）----
   more = buildSm2More({T, cv, ctex, put, box, quad, cyl, ico, MS, LV, ceilY, FONT, AP, U, DEC, mats: {floorM, ceilM, whiteM, glassM, shopGlassM, steelM, frameM, vcM, coveM, inM}});
+  // 12-10 蓝楼、红楼各一部 L1 ↔ L3 直达电梯（sm2_more.js 的 LIFTS）
+  lifts2 = (more.lifts || []).map(q => makeLifts(ctx, {base: BASE, toW, toL, Y0, levels: q.ks.map((k, i) => ({y: LV[k], yc: q.yc[i], name: NAMES[k], sub: q.sub[k]})), halls: [q.hall], start: 0, title: q.title, note: q.note}));
 
   // ---- 楼板、吊顶 ----
   const VC = circ(RV, 40);

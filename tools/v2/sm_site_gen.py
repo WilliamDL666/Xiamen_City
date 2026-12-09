@@ -128,7 +128,7 @@ def put(kind_, p, r, ang=None, **kw):
     take(p, r); it = {'k': kind_, 'x': round(p[0], 2), 'z': round(p[1], 2), 'a': round(edge_ang(p) if ang is None else ang, 3)}; it.update(kw); items.append(it); return it
 L1 = lambda a, b: W(S1, a, b); L2 = lambda a, b: W(S2, *RL(a, b))
 # 两期正门前留出走道（铺装照铺，不摆东西）：一期门洞 x ±8、外壳本地 z 47 起往外 18 米；二期圆楼门厅 x ±7、圆楼本地 z 45 起往外 18 米
-for (P0, P1, w) in ((L1(0, 47), L1(0, 66), 10), (L2(0, 45), L2(0, 64), 9)):
+for (P0, P1, w) in ((L1(0, 47), L1(0, 66), 10), (L2(0, 45), L2(0, 64), 9), (L2(40, -49.8), L2(54, -49.8), 7), (L2(-89, 0), L2(-103, 0), 7)):   # 12-10 加蓝楼东门、红楼西门
     n = 40
     for k in range(n + 1):
         q = (P0[0] + (P1[0] - P0[0]) * k / n, P0[1] + (P1[1] - P0[1]) * k / n); take(q, w)

@@ -41,7 +41,7 @@ const EA = [1, 0], NA = [0, -1], EN = (e, n) => [e * EA[0] + n * NA[0], e * EA[1
 const EB = 40, NDOOR = 61.89;
 const XF_BLUE = {th: 0, t: [-64, -31.8]}, XF_RED = {th: -90, t: [-50, -78]};   // 老坐标 → 圆楼本地：转 th 度再平移 t（和 b_sm2.py 的 xform 一样）
 export const SM2_BRIDGE = {k: 1, hw: 2.35, door: EN(EB, NDOOR), deg: 0};
-export const SM2_BAYDOOR = {x0: 2.6, x1: 7.4, yc: [null, 9.0, 10.45 + 3.15, null]};   // 扶梯湾后墙（z −27.5）上开的口：L2 去天桥、L3 去影城（sm2_in.js 画墙时让开）
+export const SM2_BAYDOOR = {x0: 2.6, x1: 7.4, yc: [3.6, 9.0, 10.45 + 3.15, null]};   // 12-10：L1 也开（去蓝楼一楼）   // 扶梯湾后墙（z −27.5）上开的口：L2 去天桥、L3 去影城（sm2_in.js 画墙时让开）
 const BX = 5;   // 那条通道的 x   // L2 天桥门（圆楼本地，蓝楼东墙上），往外 = EA   // L2 天桥门（圆楼本地），通道沿 30° 方向
 
 export function buildSm2More(H) {
@@ -208,6 +208,56 @@ export function buildSm2More(H) {
   const blueSign = (t1, t2, bg = '#1f5fb8') => {const [c, g] = cv(512, 128); g.fillStyle = bg; g.fillRect(0, 0, 512, 128); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `bold 44px ${FONT}`; g.fillText(t1, 256, 52); g.font = `24px ${FONT}`; g.fillText(t2, 256, 100);
     const t = ctex(c, false); return MS({map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .55});};
 
+  // ================= L1：蓝楼、红楼一楼（12-10 用户：「SM二期三个楼都要一楼可以进去的」）=================
+  // 蓝楼：东墙朝环路 / 嘉禾路开门（圆楼本地 x 40，z −49.8），门厅 x −15.6～39.8、z −72～−45.6；南墙中间接玻璃连廊回圆楼扶梯湾；西墙直达电梯上 L3 影城
+  // 红楼：西墙朝环路开门（x −89，z 0）→ 横廊 → 一楼长厅（红楼东侧 x −62～−56，正好在 L3 美食街下面）；长厅东墙接 L1 连廊回圆楼 210°；南头直达电梯上 L3 美食街
+  const LIFTS = [];
+  // 灯箱海报（竖版，渐变底 + 大字）
+  const poster = (t1, t2, c1, c2) => {const [c, g] = cv(256, 384); const gr = g.createLinearGradient(0, 0, 0, 384); gr.addColorStop(0, c1); gr.addColorStop(1, c2); g.fillStyle = gr; g.fillRect(0, 0, 256, 384);
+    g.fillStyle = 'rgba(255,255,255,.14)'; for (let i = 0; i < 6; i++) {g.beginPath(); g.arc(40 + i * 37, 120 + (i % 3) * 40, 26 + (i % 2) * 14, 0, 7); g.fill();}
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `bold 40px ${FONT}`; g.fillText(t1, 128, 290); g.font = `20px ${FONT}`; g.fillText(t2, 128, 330); g.strokeStyle = '#fff'; g.lineWidth = 6; g.strokeRect(8, 8, 240, 368);
+    const t = ctex(c, false); return MS({map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .6});};
+  {const y = LV[0], yc = 4.2, yo = y + 3.4;
+    function hall(x0, x1, z0, z1, gaps, skip = []) {zoneXZ(x0 + .3, x1 - .3, z0 + .3, z1 - .3, y);
+      quad(floorM, [[x0, y + .002, z0], [x1, y + .002, z0], [x1, y + .002, z1], [x0, y + .002, z1]], [[x0 / 3.2, z0 / 3.2], [x1 / 3.2, z0 / 3.2], [x1 / 3.2, z1 / 3.2], [x0 / 3.2, z1 / 3.2]]);
+      quad(ceilM, [[x0, yc, z0], [x1, yc, z0], [x1, yc, z1], [x0, yc, z1]], [[x0 / 2.4, z0 / 2.4], [x1 / 2.4, z0 / 2.4], [x1 / 2.4, z1 / 2.4], [x0 / 2.4, z1 / 2.4]]);
+      for (let x = x0 + 3; x < x1 - 1; x += 4) box(coveM, x, yc - .02, (z0 + z1) / 2, .14, .02, Math.max(1, z1 - z0 - 3));
+      const side = (k, A, B, wall) => {if (skip.includes(k)) return; const g = (gaps[k] || []).slice().sort((p, q) => p[0] - q[0]); let c = A;
+        for (const [a, b, top] of g) {if (a > c) wall(c, a, y, yc); wall(a, b, top ?? yo, yc); c = b;} if (c < B) wall(c, B, y, yc);};
+      side('x0', z0, z1, (a, b, y0, y1) => quad(whiteM, [[x0, y0, a], [x0, y0, b], [x0, y1, b], [x0, y1, a]], [[a / 6, y0 / 6], [b / 6, y0 / 6], [b / 6, y1 / 6], [a / 6, y1 / 6]]));
+      side('x1', z0, z1, (a, b, y0, y1) => quad(whiteM, [[x1, y0, a], [x1, y0, b], [x1, y1, b], [x1, y1, a]], [[a / 6, y0 / 6], [b / 6, y0 / 6], [b / 6, y1 / 6], [a / 6, y1 / 6]]));
+      side('z0', x0, x1, (a, b, y0, y1) => quad(whiteM, [[a, y0, z0], [b, y0, z0], [b, y1, z0], [a, y1, z0]], [[a / 6, y0 / 6], [b / 6, y0 / 6], [b / 6, y1 / 6], [a / 6, y1 / 6]]));
+      side('z1', x0, x1, (a, b, y0, y1) => quad(whiteM, [[a, y0, z1], [b, y0, z1], [b, y1, z1], [a, y1, z1]], [[a / 6, y0 / 6], [b / 6, y0 / 6], [b / 6, y1 / 6], [a / 6, y1 / 6]]));}
+    const doorFrame = (x, z, alongZ) => {for (const s of [-1, 1]) box(frameM, alongZ ? x : x + s * 2.25, y, alongZ ? z + s * 2.25 : z, .16, yo - y, .16); box(frameM, x, yo - .08, z, alongZ ? .16 : 4.66, .16, alongZ ? 4.66 : .16);};
+    // ---- 蓝楼一楼 ----
+    path([[BX, -27.5], [BX, -45.8]], 2.4, y, 3.6, {v0: -1, v1: .6});
+    hall(-15.6, 39.8, -72, -45.6, {x0: [[-71.4, -68.2, yc]], x1: [[-52, -47.6]], z1: [[BX - 2.4, BX + 2.4, 3.6]]});
+    doorFrame(39.8, -49.8, true); zoneXZ(39, 42, -51.9, -47.7, y);   // 门槛（门厅边到外墙外）
+    panel(blueSign('万达影城 · 卡通尼电玩城', '请乘电梯到 L3', '#b3122e'), -15.55, -63.5, 1, 0, 5.2, yc - 1.5, yc - .2);
+    panel(blueSign('SM新生活广场 · 蓝宝石', '影城 · 电玩 · 健身'), 39.75, -56.5, -1, 0, 5.2, yc - 1.5, yc - .2);
+    panel(blueSign('→ 圆楼 · 金宝石', '中庭 · 扶梯 · 周大福'), BX, -45.75, 0, -1, 3.6, 2.6, 3.4);
+    for (const [x, z] of [[8, -60], [22, -60], [8, -52], [22, -52]]) {cyl(vcM, x, y, z, .6, .5, .7, 12, '#f2f2f0'); ico(vcM, x, y + 1.5, z, .9, '#3f8f4a', 1); obsXZ(x - .8, x + .8, z - .8, z + .8, y);}
+    zoneXZ(-15.62, -14.8, -71.4, -68.2, y);   // 电梯门口的地面一直铺到门线
+    {const P = [['星际远航', 'IMAX 热映', '#0d1b4a', '#3a6fd8'], ['海岛夏天', '本周上映', '#0f6b6b', '#f2b84b'], ['熊猫快跑', '合家欢动画', '#1d5a2a', '#9bd16a'], ['卡通尼', '电玩 · 抓娃娃', '#6a1b7a', '#f06aa8'], ['午夜追踪', '悬疑 · 预售中', '#1a1a1a', '#b3122e']];
+      P.forEach((q, i) => {const x = -6 + i * 8.5; panel(poster(...q), x, -71.95, 0, 1, 1.6, .6, 3.0); box(frameM, x, .6, -71.9, 1.8, .06, .1);});
+      P.slice(0, 4).forEach((q, i) => {const x = -2 + i * 9; panel(poster(...P[(i + 2) % 5]), x, -45.65, 0, -1, 1.6, .6, 3.0);});
+      for (const x of [-4, 6, 16, 26]) {box(vcM, x, y, -58.8, 2.4, .45, .6, 0, '#8b5a3c'); obsXZ(x - 1.3, x + 1.3, -59.2, -58.4, y);}}   // 候场长凳
+    LIFTS.push({hall: {x: -15.6, z: -69.8, tx: 0, tz: 1, nx: 1, nz: 0, hw: 1.6, cars: [0]}, ks: [0, 2], yc: [4.2, L3 + 5.2], title: '蓝楼 · 万达影城 直达电梯', note: 'L1 一楼门厅 ↔ L3 影城', sub: ['一楼门厅 · 环路入口', '', '万达影城 · 卡通尼电玩城']});
+    // ---- 红楼一楼 ----
+    path([[AP * U[7][0], AP * U[7][1]], [41 * U[7][0], 41 * U[7][1]], [-56.2, 41 * U[7][1]]], 2.4, y, 3.6, {v1: .5});
+    mouth(7, 2.4, y, 3.6, 0, {m: blueSign('→ 红楼 · 红宝石', '美食街 · 电梯到 L3', '#b23a3c')});
+    const zr = 41 * U[7][1];
+    hall(-62, -56, -41.8, 2, {x1: [[zr - 2.4, zr + 2.4, 3.6]], x0: [[-3, 3, yc]]}, ['z0']);
+    hall(-89, -62, -3, 3, {x0: [[-2.2, 2.2]]}, ['x1']);
+    doorFrame(-89, 0, true); zoneXZ(-92, -88.5, -2.1, 2.1, y);
+    panel(blueSign('红宝石 · 美食街', '请乘电梯到 L3', '#b23a3c'), -61.95, -30, 1, 0, 4.4, yc - 1.5, yc - .2);
+    panel(blueSign('SM新生活广场 · 红宝石', '美食 · 潮流 · 亲子', '#b23a3c'), -75, -2.95, 0, 1, 5.2, yc - 1.5, yc - .2);
+    zoneXZ(-62, -56, -41.82, -41, y); zoneXZ(-63, -61, -2.7, 2.7, y);   // 电梯门口；横廊接长厅
+    {const P = [['沙茶面', '厦门老味道', '#7a2a12', '#e8a03c'], ['海蛎煎', '现煎 · 外酥里嫩', '#3a2a1a', '#d97a2a'], ['土笋冻', '闽南小吃', '#4a3a2a', '#c9b48a'], ['花生汤', '甜品 · 糖水', '#6a3a1a', '#f2d49b']];
+      P.forEach((q, i) => {const z = -34 + i * 8; panel(poster(...q), -61.95, z, 1, 0, 1.6, .6, 3.0); panel(poster(...P[(i + 1) % 4]), -56.05, z + 2, -1, 0, 1.6, .6, 3.0);});}
+    LIFTS.push({hall: {x: -59, z: -41.8, tx: 1, tz: 0, nx: 0, nz: 1, hw: 3, cars: [0]}, ks: [0, 2], yc: [4.2, YC3], title: '红楼 · 直达电梯', note: 'L1 一楼门厅 ↔ L3 美食街', sub: ['一楼门厅 · 环路入口', '', '红宝石美食街']});
+  }
+
   // ================= L4：新陶乡（60° 那段）=================
   {const j = 2, F = Fr(AP * U[j][0], AP * U[j][1], U[j][0], U[j][1]); room(SM2_SHOPS[5], F, 8.8, 11, L4, ceilY(3), {dw: 1.2});}
 
@@ -251,6 +301,8 @@ export function buildSm2More(H) {
     // 大堂
     const Lb = LOBBY; zoneXZ(Lb.x0 + .3, Lb.x1 - .3, Lb.z0 + .3, Lb.z1 - .3, y); fl(Lb, floorM, y + .002); fl(Lb, ceilM, ycL);
     wx(Lb.x0, Lb.z0, Lb.z1, y, ycL);
+    // 12-10 蓝楼直达电梯（一楼门厅 ↔ 影城大堂）：西墙前凸出一个电梯井（老坐标 x 46.2～48.4、z −39.6～−36.4），门在 x 48.4
+    wz(-39.6, Lb.x0, 48.4, y, ycL); wz(-36.4, Lb.x0, 48.4, y, ycL); obsXZ(Lb.x0, 48.4, -39.8, -39.4, y); obsXZ(Lb.x0, 48.4, -36.6, -36.2, y);
     wz(Lb.z1, Lb.x0, 66.6, y, ycL); wz(Lb.z1, 71.4, Lb.x1, y, ycL); wz(Lb.z1, 66.6, 71.4, YC3, ycL);   // 北墙：中间开口接连廊 wx(Lb.x1, Lb.z0, GATE.z0, y, ycL); wx(Lb.x1, GATE.z1, Lb.z1, y, ycL); wx(Lb.x1, GATE.z0, GATE.z1, y + 3.2, ycL);
     wz(Lb.z0, Lb.x0, 52, y, ycL); wz(Lb.z0, 64, Lb.x1, y, ycL); wz(Lb.z0, 52, 64, y + 3.4, ycL);
     for (let x = Lb.x0 + 3; x < Lb.x1; x += 4) box(coveM, x, ycL - .02, (Lb.z0 + Lb.z1) / 2, .14, .02, Lb.z1 - Lb.z0 - 3);
@@ -261,10 +313,10 @@ export function buildSm2More(H) {
     panel(boardM, Lb.x0 + .05, -21, 1, 0, 4.4, y + 1.7, y + 3.9);
     {const r = NAMES.findIndex(n => n.name === '万达影城'); panel(nameM, Lb.x0 + .06, -21, 1, 0, 8, y + 4.05, y + 5.0, rowUV(r, .1, .9));}
     // 爆米花柜台（西墙前，售票台南边）
-    box(vcM, XW, y, -32.5, .8, 1.05, 7, 0, '#2a2a2a'); box(vcM, XW, y + 1.05, -32.5, .9, .06, 7.2, 0, '#ffcf4a'); obsXZ(Lb.x0, Lb.x0 + 2.2, -36.6, -28.4, y);
-    box(glassM, XW, y + 1.11, -30.4, .6, .9, .9); for (let i = 0; i < 14; i++) ico(vcM, XW + (i % 3 - 1) * .12, y + 1.2 + Math.floor(i / 5) * .12, -30.75 + (i % 5) * .17, .07, '#ffe9a6');
-    for (let i = 0; i < 4; i++) {cyl(vcM, XW - .05, y + 1.11, -32 - i * .6, .12, .09, .3, 10, i % 2 ? '#c8102e' : '#f2f2f2'); ico(vcM, XW - .05, y + 1.43, -32 - i * .6, .1, '#ffe9a6');}
-    panel(menuM, Lb.x0 + .05, -32.5, 1, 0, 4.2, y + 2.2, y + 4.3);
+    box(vcM, XW, y, -31.3, .8, 1.05, 7, 0, '#2a2a2a'); box(vcM, XW, y + 1.05, -31.3, .9, .06, 7.2, 0, '#ffcf4a'); obsXZ(Lb.x0, Lb.x0 + 2.2, -35.4, -27.2, y);
+    box(glassM, XW, y + 1.11, -29.2, .6, .9, .9); for (let i = 0; i < 14; i++) ico(vcM, XW + (i % 3 - 1) * .12, y + 1.2 + Math.floor(i / 5) * .12, -29.55 + (i % 5) * .17, .07, '#ffe9a6');
+    for (let i = 0; i < 4; i++) {cyl(vcM, XW - .05, y + 1.11, -30.8 - i * .6, .12, .09, .3, 10, i % 2 ? '#c8102e' : '#f2f2f2'); ico(vcM, XW - .05, y + 1.43, -30.8 - i * .6, .1, '#ffe9a6');}
+    panel(menuM, Lb.x0 + .05, -31.3, 1, 0, 4.2, y + 2.2, y + 4.3);
     // 海报墙（东墙，灯箱）
     for (let i = 0; i < 4; i++) {const z = Lb.z0 + 2.8 + i * 3.1; box(frameM, Lb.x1 - .12, y + .9, z, .12, 3.6, 2.6); panel(posterM, Lb.x1 - .2, z, -1, 0, 2.3, y + 1.05, y + 4.35, [i / 4 + .003, 0, (i + 1) / 4 - .003, 1]);}
     // 检票口（去影厅）：两个立柱 + 屏 + 牌子
@@ -327,7 +379,7 @@ export function buildSm2More(H) {
 
   // 圆楼门面：k 层第 i 间（按出现顺序）
   const facadeOf = (k, i) => {const pool = RING[k], [name, cell] = pool[i % pool.length]; return {row: NAMES.findIndex(n => n.name === name), cell};};
-  const SKIP = [[3, 60], [2, 210]];
+  const SKIP = [[3, 60], [2, 210], [0, 210]];
   const skipSeg = (k, d) => SKIP.some(([a, b]) => a === k && b === d);
-  return {bayDoor: SM2_BAYDOOR, skipSeg, facade: facadeOf, heights, block, inArea, nameM, rowUV, NR, BRIDGE: SM2_BRIDGE, zones: ZONES, obs: OBS};
+  return {lifts: LIFTS, bayDoor: SM2_BAYDOOR, skipSeg, facade: facadeOf, heights, block, inArea, nameM, rowUV, NR, BRIDGE: SM2_BRIDGE, zones: ZONES, obs: OBS};
 }

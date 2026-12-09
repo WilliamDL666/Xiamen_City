@@ -189,6 +189,12 @@ export const ENTRANCES = [
   {id: 'sm2_main', name: 'SM新生活广场（二期）· 正门', kind: 'door', scene: 'sm2', door: [3083.8, -6499.3], stand: [3085.7, -6488.9], yaw: -2.956, width: 14,
     hint: '走进金色圆楼门厅，正对 4 层通高圆形中庭（蓝色 LED 屏、展车）；扶梯、直达电梯，红楼美食街、蓝楼影城和卡通尼电玩城、L4 新陶乡能走进去；L2 天桥通一期',
     basis: '按 Blender 复原模型推定（sm2_in.js：圆楼门厅 x −7～7，外口在外壳本地 (24.5, 51.1)；落脚点在雨棚外 z=61.7）；摆法 x=3050.28, z=-6544.98, face=0.1856（12-10 按 OSM 真实轮廓重摆，见 sm_bridge_in.js SM_REAL），正门朝南', check: false},
+  {id: 'sm2_blue', name: 'SM新生活广场（二期）· 蓝楼影城入口', kind: 'door', scene: 'sm2', door: [3106.1, -6597.3], stand: [3113.0, -6598.6], yaw: -1.385, width: 6,
+    hint: '蓝楼一楼门厅：坐直达电梯上 L3 万达影城、卡通尼电玩城；往里走玻璃连廊通金色圆楼',
+    basis: '12-10 用户「SM二期三个楼都要一楼可以进去的」；sm2_more.js 蓝楼一楼门厅，门在圆楼本地 (40, −49.8)，朝东'},
+  {id: 'sm2_red', name: 'SM新生活广场（二期）· 红楼美食街入口', kind: 'door', scene: 'sm2', door: [2988.5, -6524.5], stand: [2981.6, -6523.2], yaw: 1.756, width: 6,
+    hint: '红楼一楼门厅：坐直达电梯上 L3 红宝石美食街；长厅中间的玻璃连廊通金色圆楼',
+    basis: '12-10 同上；sm2_more.js 红楼一楼门厅，门在圆楼本地 (−89, 0)，朝西'}
 ];
 export const entranceById = id => ENTRANCES.find(e => e.id === id);
 export default ENTRANCES;
