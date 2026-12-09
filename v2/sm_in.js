@@ -4,13 +4,14 @@
 //   浅灰白大块抛光地砖（反光强）、走廊中线一条更浅的砖带；白色方块穿孔吸音板吊顶 + 冷白圆筒灯；走廊上方下沉的白色灯槽假梁、边上灯带；
 //   店面整面玻璃橱窗 + 深灰框 + 门楣发光字；剪刀扶梯（玻璃扶手、不锈钢侧板、黑梯级），扶梯底下斜白板印黄色像素广告「SM B1 焕新升级啦！」，扶梯顶吊横屏「L2」；
 //   蓝色扁六边形楼层牌、绿色方向牌（地铁乌石浦站 · SM旺街 · 沃尔玛 ↓）；L1 街中间木色糕点岛柜「沪溪河 桃酥」
-// 平面（本地米）：外壳 x ±125.8、z −55.8～39.2（正面），室内墙退 2.8（x ±123、z −53～36.4）；层高 5.2：B1 −4.8、L1 0.05、L2 5.25、L3 10.45（L4、L5 不做，L3 吊顶 15.1）
-//   一条长直商业街沿 x 贯穿（z −14～−6，宽 8，x −112～112）；正门进来一条宽 16 的横街（x −8～8）从门厅接到商业街；两边一间间 8 米的铺位，进深 12
+// 平面（本地米）：外壳 x ±100.8、z −55.8～39.2（正面），室内墙退 2.8（x ±98、z −53～36.4）（12-10 第三轮按 OSM 真实轮廓从 250 缩到 200 长）
+//   注意：这里的「本地」是老外壳坐标；新 sm1.glb 的原点往前挪了 3 米（包围盒变了），toW / BASE 里加 OZ 补回来；层高 5.2：B1 −4.8、L1 0.05、L2 5.25、L3 10.45（L4、L5 不做，L3 吊顶 15.1）
+//   一条长直商业街沿 x 贯穿（z −14～−6，宽 8，x −88～88）；正门进来一条宽 16 的横街（x −8～8）从门厅接到商业街；两边一间间 8 米的铺位，进深 12
 //   正门门洞 x −8～8（和外观模型的中庭门洞对齐）；外观模型里的门厅（地砖、吊顶、两侧白墙）照用，门厅后面那块白亮面和内门框（材质 sm_glow / sm_frame）这里藏掉
 //   剪刀扶梯三部，都在商业街靠里一侧（z −14～−10.4），往 +x 上：B1→L1 和 L2→L3 在 x 12～21，L1→L2 在 x 24～33
 // 二期圆楼 4 层通高中庭（蓝色 LED 屏、展车、周大福岛柜）这一轮没做，见 docs/会话笔记/SM建模-当前状态.md「室内」一节
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeLifts} from './lift.js?v=677';
+import {makeLifts} from './lift.js?v=678';
 
 // 能走进去的店（店名照用户实拍整理的参考）：每家挑「同一层、离 (x, z) 最近的那段铺位」的 n 间
 export const SM_SHOPS = [
@@ -22,18 +23,19 @@ export const SM_SHOPS = [
   {id: 'sm_hm', name: 'H&M', en: 'FASHION', k: 2, n: 2, x: 4, z: -20, kind: 'cloth', col: ['#e50010', '#ffffff']},
 ];
 
+export const SM1_OZ = 3.0;   // 新 sm1.glb 原点 = 老外壳本地 (0, −3)：外壳本地 = 老本地 + (0, 3)
 const LV = [-4.8, .05, 5.25, 10.45], TOP = 15.1, NAMES = ['B1', 'L1', 'L2', 'L3'];
 const ceilY = k => (k < 3 ? LV[k + 1] - .55 : TOP);
-const OX0 = -123, OX1 = 123, OZ0 = -53, OZ1 = 36.4;                     // 室内墙
-const ST = {x0: -112, x1: 112, z0: -14, z1: -6};                          // 商业街
+const OX0 = -98, OX1 = 98, OZ0 = -53, OZ1 = 36.4;                     // 室内墙
+const ST = {x0: -88, x1: 88, z0: -14, z1: -6};                          // 商业街
 const CC = {x0: -8, x1: 8, z0: -6};                                       // 横街（正门进来）：L1 一直通到门厅，楼上到 z 27 为止
 const ccZ1 = k => (k === 1 ? OZ1 : 27);
 const VZ0 = 27.5, DH = {x0: -8, x1: 8, z0: OZ1, z1: 52};                  // 外观模型的门厅 z 27.5～44.5；DH：门洞 + 门外到地面
 const SD = 12, UW = 8;                                                    // 铺位进深、开间
 const E = [{x0: 12, x1: 21, z0: -14, z1: -10.4, k: 0, up: 0}, {x0: 24, x1: 33, z0: -14, z1: -10.4, k: 1, up: 1}, {x0: 12, x1: 21, z0: -14, z1: -10.4, k: 2, up: 0}];   // up：往上那条（0 靠 z0）
 // 直达电梯（总策划 12-10）：两个电梯厅，各两部，在横街两边、正对扶梯那一侧的铺位（x −24～−16、16～24，商业街北边店面线 z −6），B1～L3 每层都停
-// 天桥通道（生图建模 12-10，总策划「一二期用廊桥连在一起」）：L2 北排 x 58～62 让出一间铺位，一直通到正面外墙（外观模型在这里开了门洞，b_sm1.py cut_box），接 v2/sm_bridge_in.js
-export const SM1_BRIDGE = {x0: 58, x1: 62, z0: -6, z1: 39.6, k: 2, door: [60, 39.2]};   // door：外墙门洞中心（外壳本地）
+// 天桥通道（生图建模 12-10，总策划「一二期用廊桥连在一起」）：L2 北排 x 66～70 让出一间铺位，一直通到正面外墙（外观模型在这里开了门洞，b_sm1.py cut_box），接 v2/sm_bridge_in.js
+export const SM1_BRIDGE = {x0: 66, x1: 70, z0: -6, z1: 39.6, k: 2, door: [68, 39.2]};   // door：外墙门洞中心（外壳本地）
 const BR = SM1_BRIDGE;
 const LIFT_HALLS = [-20, 20].map(x => ({x, z: -6, tx: 1, tz: 0, nx: 0, nz: -1, hw: 4, cars: [-1.7, 1.7]}));
 const LV_SUB = ['沃尔玛 · SM旺街 · 地铁乌石浦站', '周大福 · Nike · 沪溪河 · 正门', '麦当劳 · H&M · 天桥去二期', '童装 · 家居 · 亲子'];
@@ -43,13 +45,13 @@ export function makeSmIn(ctx, P0 = {}) {
   const {THREE: T, scene, ground, cv, ctex} = ctx;
   const X = P0.x ?? 0, Z = P0.z ?? 0, FA = P0.face ?? 0, cs = Math.cos(FA), sn = Math.sin(FA), Y0 = P0.y ?? ground(X, Z);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
-  const toW = (lx, lz) => [X + lx * cs + lz * sn, Z - lx * sn + lz * cs], toL = (x, z) => {const dx = x - X, dz = z - Z; return [dx * cs - dz * sn, dx * sn + dz * cs];};
-  const BASE = new T.Matrix4().compose(new T.Vector3(X, Y0, Z), new T.Quaternion().setFromEuler(new T.Euler(0, FA, 0)), new T.Vector3(1, 1, 1));
+  const OZ = SM1_OZ, toW = (lx, lz) => [X + lx * cs + (lz + OZ) * sn, Z - lx * sn + (lz + OZ) * cs], toL = (x, z) => {const dx = x - X, dz = z - Z; return [dx * cs - dz * sn, dx * sn + dz * cs - OZ];};
+  const BASE = new T.Matrix4().compose(new T.Vector3(X, Y0, Z), new T.Quaternion().setFromEuler(new T.Euler(0, FA, 0)), new T.Vector3(1, 1, 1)).multiply(new T.Matrix4().makeTranslation(0, 0, OZ));
   const inner = new T.Group(); inner.name = 'sm_in'; scene.add(inner);
   let rs = 24680; const rnd = () => (rs = (rs * 16807) % 2147483647) / 2147483647, pick = a => a[Math.floor(rnd() * a.length)];
 
   // ---- 平面判断 ----
-  const inShell = (x, z) => x > -125.8 && x < 125.8 && z > -55.8 && z < 39.2;
+  const inShell = (x, z) => x > -100.8 && x < 100.8 && z > -55.8 && z < 39.2;
   const inStreet = (x, z) => x > ST.x0 && x < ST.x1 && z > ST.z0 && z < ST.z1;
   const inCC = (k, x, z) => x > CC.x0 && x < CC.x1 && z >= CC.z0 - .01 && z < ccZ1(k);
   const inE = (e, x, z, m = 0) => x >= e.x0 - m && x <= e.x1 + m && z >= e.z0 - m && z <= e.z1 + m, rampY = (e, x) => lerp(LV[e.k], LV[e.k + 1], clamp((x - e.x0) / (e.x1 - e.x0), 0, 1));
@@ -108,7 +110,7 @@ export function makeSmIn(ctx, P0 = {}) {
   const vcM = MS({vertexColors: true, roughness: .6, emissive: '#3a3a3a', emissiveIntensity: .35, side: T.DoubleSide});
   const stepTex = (() => {const [c, g] = cv(64, 64); g.fillStyle = '#26282b'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#383b3f'; for (let x = 2; x < 64; x += 6) g.fillRect(x, 0, 3, 64); g.fillStyle = '#e8c23a'; g.fillRect(0, 0, 64, 5); g.fillRect(0, 0, 4, 64); g.fillRect(60, 0, 4, 64); return ctex(c);})();
   const stepM = MS({map: stepTex, metalness: .6, roughness: .35, side: T.DoubleSide});
-  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=677'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;   // 店内图（世茂、万象城共用，4×4 格）
+  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=678'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;   // 店内图（世茂、万象城共用，4×4 格）
   const inM = new T.MeshBasicMaterial({map: inT, color: '#f4f6f8', side: T.DoubleSide}); inM.userData.toy = true;   // 双面：两排铺位的面朝向不同
   // 招牌：一行一种。一般铺位：深灰门楣 + 发光白字（只写品类）；能走进去的店：品牌色底 + 品牌字
   const GEN = [['女装', 7], ['男装', 7], ['运动鞋', 15], ['童装', 7], ['眼镜', 3], ['美妆', 13], ['手机数码', 12], ['奶茶', 11], ['面包', 2], ['咖啡', 6], ['火锅', 14], ['书店', 10], ['家居', 9], ['玩具', 0], ['银饰', 8], ['箱包', 9], ['内衣', 13], ['小吃', 1]];
@@ -329,11 +331,11 @@ export function makeSmIn(ctx, P0 = {}) {
   const v3 = new T.Vector3(), dropFloor = o => {const g = o.geometry, pos = g.attributes.position; if (!pos || g.userData.smCut) return 0; g.userData.smCut = true; o.updateWorldMatrix(true, false);
     const idx = g.index ? g.index.array : null, nT = (idx ? idx.length : pos.count) / 3, keep = []; let cut = 0;
     for (let t = 0; t < nT; t++) {const ii = [0, 1, 2].map(j => idx ? idx[t * 3 + j] : t * 3 + j); let low = true;
-      for (const i of ii) {v3.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld); const [lx, lz] = toL(v3.x, v3.z); if (v3.y - Y0 > .3 || !(lx > -126.5 && lx < 126.5 && lz > -56.5 && lz < 40)) {low = false; break;}}
+      for (const i of ii) {v3.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld); const [lx, lz] = toL(v3.x, v3.z); if (v3.y - Y0 > .3 || !(lx > -101.5 && lx < 101.5 && lz > -56.5 && lz < 40)) {low = false; break;}}
       if (low) cut++; else keep.push(...ii);}
     if (cut) {if (!g.index) {const nI = new (pos.count > 65535 ? Uint32Array : Uint16Array)(keep); g.setIndex(new T.BufferAttribute(nI, 1));} else g.setIndex(keep);} return cut;};
   const openVest = () => {let n = 0; scene.traverse(o => {if (!o.isMesh) return; for (const m of [].concat(o.material)) {if (!m) continue; if (/^sm_(glow|frame)/.test(m.name) && m.visible) {m.visible = false; n++;}
-    if (m.name === 'sm_wall') {const c = o.getWorldPosition(v3), [lx, lz] = toL(c.x, c.z); if (Math.abs(lx) < 140 && lz > -70 && lz < 60) dropFloor(o);}}}); return n;};
+    if (m.name === 'sm_wall') {const c = o.getWorldPosition(v3), [lx, lz] = toL(c.x, c.z); if (Math.abs(lx) < 115 && lz > -70 && lz < 60) dropFloor(o);}}}); return n;};
   for (const s of [-1, 1]) box(frameM, s * 7.6, LV[1], OZ1, .14, 3.4, .14); box(frameM, 0, LV[1] + 3.4, OZ1, 15.4, .12, .14);
 
   // ---- B1→L1 扶梯洞在地面那一层：地形会把洞盖住（城市地面就在 L1 楼板高度），照地铁出入口的办法在地形着色器里挖洞（city.js terrainHoles），落脚也不算地面（main.js groundHoles）----

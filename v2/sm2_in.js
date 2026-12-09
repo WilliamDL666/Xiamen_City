@@ -1,5 +1,5 @@
 // ---------- 厦门 SM 新生活广场（二期）金色圆楼里面：4 层通高中庭（生图建模 2026-12-10，总策划）----------
-// 外壳：raw/mall_build/b_sm2.py → assets/tripo/out/sm2.glb（原点 = 包围盒底面中心，金色圆楼圆心在本地 (27.9, 11)，正门朝本地 +z）。接口和 sm_in.js 一样：makeSm2In(ctx, {x, z, face, y})
+// 外壳：raw/mall_build/b_sm2.py → assets/tripo/out/sm2.glb（原点 = 包围盒底面中心，金色圆楼圆心在本地 (24.5, 8.7)，正门朝本地 +z）。接口和 sm_in.js 一样：makeSm2In(ctx, {x, z, face, y})
 // 照 docs/会话笔记/SM室内参考.md 第 3 张照片（用户实拍）：
 //   4 层通高圆形中庭，每层楼板边是白色实墙栏板、上沿一排竖向格栅；中庭中间吊一块竖长的蓝色 LED 屏；底下停两台展示车（一黑一白）、立价格牌；旁边周大福红色方形岛柜（金字）
 //   其余照一期：浅灰白抛光砖、白色穿孔板吊顶 + 冷白筒灯、玻璃橱窗 + 深灰门楣发光字
@@ -8,10 +8,10 @@
 //   扶梯湾：后面（−w）三段店面让出来，x −12～12、w −27.5～−11.4；剪刀扶梯沿 w 走：L1→L2、L3→L4 在 x −6，L2→L3 在 x 0
 //   直达电梯（v2/lift.js）：左边（−x）那段店面，两部，L1～L4 每层停
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeLifts} from './lift.js?v=677';
-import {buildSm2More, SM2_BRIDGE} from './sm2_more.js?v=677';   // 能进的店、蓝楼影城电玩城、红楼美食街、天桥通道（12-10）
+import {makeLifts} from './lift.js?v=678';
+import {buildSm2More, SM2_BRIDGE} from './sm2_more.js?v=678';   // 能进的店、蓝楼影城电玩城、红楼美食街、天桥通道（12-10）
 
-const RCX = 27.9, RCZ = 11;                                   // 圆心在外壳本地坐标里的位置
+const RCX = 24.5, RCZ = 8.7;                                  // 12-10 第三轮重摆以后的新外壳（老的是 27.9, 11）                                   // 圆心在外壳本地坐标里的位置
 const LV = [.05, 5.25, 10.45, 15.65], TOP = 21.4, NAMES = ['L1', 'L2', 'L3', 'L4'];
 const ceilY = k => (k < 3 ? LV[k + 1] - .55 : 20.3);
 const RV = 11, RS = 17, AP = RS * Math.cos(Math.PI / 12), RW = 36.5;   // 中庭洞、店面十二边形顶点半径、边心距、外墙内侧
@@ -22,7 +22,7 @@ for (const e of E) Object.assign(e, {x0: e.xc - 1.8, x1: e.xc + 1.8, z0: Math.mi
 const LIFT_HALL = {x: -AP, z: 0, tx: 0, tz: 1, nx: 1, nz: 0, hw: 4.4, cars: [-2, 2]};
 const LV_SUB = ['正门 · 展车 · 周大福', 'ZARA · MUJI · 天桥去一期', '万达影城 · 电玩城 · 红楼美食街', '新陶乡 · 美食'];
 // 天桥门（外壳本地坐标，给 sm_bridge_in.js 摆桥用）：圆楼本地 SM2_BRIDGE.door + 圆心偏移
-export const SM2_BRIDGE_DOOR = [SM2_BRIDGE.door[0] + RCX, SM2_BRIDGE.door[1] + RCZ, SM2_BRIDGE.deg];
+export const SM2_BRIDGE_DOOR = [SM2_BRIDGE.door[0] + RCX, SM2_BRIDGE.door[1] + RCZ, SM2_BRIDGE.deg];   // [x, z, 往外方向角（度，圆楼本地）]
 const FONT = '"Microsoft YaHei","PingFang SC","SimHei",sans-serif';
 
 export function makeSm2In(ctx, P0 = {}) {
@@ -92,7 +92,7 @@ export function makeSm2In(ctx, P0 = {}) {
   const paintM = MS({vertexColors: true, roughness: .18, metalness: .55, emissive: '#2a2a2a', emissiveIntensity: .3}, 1.2);   // 展车车漆
   const stepTex = (() => {const [c, g] = cv(64, 64); g.fillStyle = '#26282b'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#383b3f'; for (let x = 2; x < 64; x += 6) g.fillRect(x, 0, 3, 64); g.fillStyle = '#e8c23a'; g.fillRect(0, 0, 64, 5); g.fillRect(0, 0, 4, 64); g.fillRect(60, 0, 4, 64); return ctex(c);})();
   const stepM = MS({map: stepTex, metalness: .6, roughness: .35});
-  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=677'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;
+  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=678'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;
   const inM = new T.MeshBasicMaterial({map: inT, color: '#f4f6f8', side: T.DoubleSide}); inM.userData.toy = true;
   const GEN = [['女装', 7], ['鞋包', 9], ['运动', 15], ['童装', 7], ['眼镜', 3], ['美妆', 13], ['数码', 12], ['奶茶', 11], ['面包', 2], ['咖啡', 6], ['火锅', 14], ['书店', 10], ['家居', 9], ['玩具', 0], ['银饰', 8], ['甜品', 1]];
   const NROW = GEN.length, RH = 128;
@@ -159,7 +159,8 @@ export function makeSm2In(ctx, P0 = {}) {
     for (const [x0, x1, z0, z1] of cutRects([[BAY.x0, BAY.x1, BAY.z0, BAY.z1]], holeUp(k))) quad(ceilM, [[x0, yc, z0], [x1, yc, z0], [x1, yc, z1], [x0, yc, z1]], [[x0 / 2.4, z0 / 2.4], [x1 / 2.4, z0 / 2.4], [x1 / 2.4, z1 / 2.4], [x0 / 2.4, z1 / 2.4]]);
     if (k === 0) quad(ceilM, [[ENT.x0, yc, AP], [ENT.x1, yc, AP], [ENT.x1, yc, ENT.z1], [ENT.x0, yc, ENT.z1]], [[0, 0], [3.7, 0], [3.7, 4], [0, 4]]);
     // 扶梯湾两侧墙、后墙；扶梯洞井壁
-    for (const s of [-1, 1]) wallX(whiteM, s * 12, BAY.z0, -12, y, yc); wallZ(whiteM, BAY.z0, BAY.x0, BAY.x1, y, yc);
+    for (const s of [-1, 1]) wallX(whiteM, s * 12, BAY.z0, -12, y, yc);
+    {const bd = more.bayDoor, yo = bd.yc[k]; if (yo) {wallZ(whiteM, BAY.z0, BAY.x0, bd.x0, y, yc); wallZ(whiteM, BAY.z0, bd.x1, BAY.x1, y, yc); wallZ(whiteM, BAY.z0, bd.x0, bd.x1, yo, yc);} else wallZ(whiteM, BAY.z0, BAY.x0, BAY.x1, y, yc);}   // L2、L3 后墙开口去蓝楼（12-10）
     if (k > 0) for (const e of holeDn(k)) {const ya = ceilY(k - 1); for (const z of [e.z0, e.z1]) wallZ(whiteM, z, e.x0, e.x1, ya, y); for (const x of [e.x0, e.x1]) wallX(whiteM, x, e.z0, e.z1, ya, y);}
     // 中庭边：白色实墙栏板（含楼板厚度那段）+ 上沿竖向格栅；L1 只有吊顶边的白带
     const N = 40; for (let j = 0; j < N; j++) {const a0 = j / N * Math.PI * 2, a1 = (j + 1) / N * Math.PI * 2, p0 = [RV * Math.cos(a0), RV * Math.sin(a0)], p1 = [RV * Math.cos(a1), RV * Math.sin(a1)];

@@ -1,23 +1,29 @@
 // ---------- SM 天桥里面：一期 L2 ↔ 二期 L2，全程室内（生图建模 2026-12-10，总策划「一二期用之前做的廊桥连在一起」）----------
-// 外壳：raw/mall_build/b_sm_bridge.py → assets/tripo/out/sm_bridge.glb（桥沿本地 x，净跨 66、宽 6、桥面高 6；两头楼梯塔 12 × 10 × 11，塔两面在桥面高度开了洞）
-// 两期外壳也在 L2 开了门洞（b_sm1.py / b_sm2.py 的 cut_box）。人从一期 L2 天桥通道 → 一期外墙门洞 → 东塔（坡道）→ 桥面 → 西塔（坡道）→ 二期外墙门洞 → 二期 L2 天桥通道
-// 摆法：smLayout(一期摆法) 算出二期、天桥的摆法（外墙之间正好 90 米 = 桥 66 + 两座塔 12）。两期正式位置等地图扩好再定，接入时用这个函数摆，桥两头自然对上。
+// 外壳：raw/mall_build/b_sm_bridge.py → assets/tripo/out/sm_bridge.glb（桥沿本地 x，净跨 72.4、宽 6、桥面高 6；两头楼梯塔 12 × 10 × 11，塔两面在桥面高度开了洞）
+// 两期外壳也在 L2 开了门洞（b_sm1.py / b_sm2.py 的 cut_box）。人从一期 L2 天桥通道 → 一期西墙门洞 → 东塔（坡道）→ 桥面 → 西塔（坡道）→ 二期蓝楼东墙门洞 → 蓝楼 L2 通道 → 圆楼 L2
+// 12-10 第三轮（总策划：按真实位置摆）：三栋都按 OSM 真实轮廓摆好了（SM_REAL，配置表就是这几个数），天桥顺着 world.json 第 407 号步道（真实 SM 天桥）跨嘉禾路；
+//   smLayout(一期, 二期) 只按两期各自的摆法算两头门洞和天桥外壳的摆法，不再写死间距和朝向。两头门洞相距 96.4 米时正好对上天桥外壳（净跨 72.4 + 两座塔 24）
 // 接口：makeSmBridgeIn(ctx, {a: {x, z, y}, b: {x, z, y}, yb}) —— a、b：两期外墙门洞中心（世界坐标，y = 那一期的 L2 地面），yb：天桥外壳的地面高度
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
-export const SM1_DOOR = [60, 39.2], SM1_DOOR_DIR = [0, 1];               // 一期外壳本地：门洞中心、往外方向（正面 +z）
-export const SM2_DOOR = [32.9 + 27.9, 19.0 + 11, Math.PI / 6];           // 二期外壳本地：门洞中心（圆楼 30° 方向外墙）、往外方向角（= sm2_in.js 的 SM2_BRIDGE_DOOR）
-export const GAP = 90, TOWER = 12, DECK = 6.0, LV2 = 5.25;
+export const SM1_DOOR = [68, 42.2];                       // 一期外壳本地（新 sm1.glb）：门洞中心（= sm_in.js 的 SM1_BRIDGE.door + (0, SM1_OZ)），正面 +z
+export const SM2_DOOR = [64.5, -53.19, 0];                 // 二期外壳本地（新 sm2.glb）：蓝楼东墙门洞中心、往外方向角（度，圆楼本地）（= sm2_in.js 的 SM2_BRIDGE_DOOR）
+export const GAP = 96.4, TOWER = 12, DECK = 6.0, LV2 = 5.25;
+export const SM_REAL = {                                   // 真实位置（OSM way 539949186 一期西墙、129111266 二期圆楼那段弧和北楼；天桥 = world.json decks 407）
+  sm1: {x: 3227.52, z: -6701.57, face: -1.3852},
+  sm2: {x: 3050.28, z: -6544.98, face: 0.1856},
+  bridge: {x: 3151.15, z: -6618.45, face: -2.956},
+};
 
 // 外壳本地 → 世界（和 sm_in / sm2_in 的 toW 一样）
 const W = (p, a, b) => [p.x + a * Math.cos(p.face) + b * Math.sin(p.face), p.z - a * Math.sin(p.face) + b * Math.cos(p.face)];
 const D = (f, a, b) => [a * Math.cos(f) + b * Math.sin(f), -a * Math.sin(f) + b * Math.cos(f)];
-// 给一期摆法 {x, z, face}，算二期、天桥外壳的摆法和两个门洞点
-export function smLayout(p1) {const A = W(p1, ...SM1_DOOR), n = D(p1.face, 0, 1), B = [A[0] + n[0] * GAP, A[1] + n[1] * GAP];
-  const f2 = p1.face + Math.PI / 2 + SM2_DOOR[2];                           // 二期门洞往外的方向 = −n
-  const o2 = D(f2, SM2_DOOR[0], SM2_DOOR[1]), p2 = {x: B[0] - o2[0], z: B[1] - o2[1], face: f2};
-  const fb = p1.face - Math.PI / 2, M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], off = D(fb, 0, -.4);   // 外壳原点在包围盒底面中心，桥中线在本地 z = −0.4
-  return {sm2: p2, bridge: {x: M[0] - off[0], z: M[1] - off[1], face: fb}, a: A, b: B, n};}
+// 按两期各自的摆法 {x, z, face} 算两头门洞（世界）和天桥外壳的摆法；不给二期就用真实位置
+export function smLayout(p1 = SM_REAL.sm1, p2 = SM_REAL.sm2) {const A = W(p1, ...SM1_DOOR), B = W(p2, SM2_DOOR[0], SM2_DOOR[1]);
+  const L = Math.hypot(B[0] - A[0], B[1] - A[1]), ux = (B[0] - A[0]) / L, uz = (B[1] - A[1]) / L, fb = Math.atan2(-uz, ux);   // 天桥外壳本地 +x 从一期指向二期
+  const M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], off = D(fb, 0, -.4);   // 外壳原点在包围盒底面中心，桥中线在本地 z = −0.4
+  if (Math.abs(L - GAP) > 1) console.warn(`SM 天桥：两头门洞相距 ${L.toFixed(1)} 米，天桥外壳是 ${GAP} 米，对不上`);
+  return {sm2: p2, bridge: {x: M[0] - off[0], z: M[1] - off[1], face: fb}, a: A, b: B, L};}
 
 export function makeSmBridgeIn(ctx, o) {
   const {THREE: T, scene, cv, ctex} = ctx;
@@ -56,7 +62,11 @@ export function makeSmBridgeIn(ctx, o) {
   // 走路：桥上 / 塔里能站的高度；两边墙挡
   const near = (x, z) => {const [s, t] = sOf(x, z); return s > -.5 && s < L + .5 && Math.abs(t) < HW + 1.2 ? [s, t] : null;};
   (ctx.surfaces = ctx.surfaces || []).push((x, z, y) => {const st = near(x, z); if (!st || Math.abs(st[1]) > HW) return null; const h = yAt(st[0]); return h <= y + .7 ? h : null;});
-  (ctx.blockers = ctx.blockers || []).push((x, z, y) => {const st = near(x, z); if (!st) return false; const h = yAt(st[0]); if (y < h - 1.5 || y > h + YC) return false; return Math.abs(st[1]) > HW - .1;});
+  // 两座塔（12 × 10，实心外壳）：桥下地面一层挡人（12-10 第三轮补）；桥上、塔里的坡道照旧只挡两边墙
+  const inTower = (s, t) => Math.abs(t) < 5.05 && ((s > -.05 && s < TOWER + .05) || (s > L - TOWER - .05 && s < L + .05));
+  (ctx.blockers = ctx.blockers || []).push((x, z, y) => {const [s, t] = sOf(x, z), h = yAt(s);
+    if (y < h - 1.5) return y > o.yb - 3 && inTower(s, t);
+    const st = near(x, z); if (!st || y > h + YC) return false; return Math.abs(st[1]) > HW - .1;});
   (ctx.freeZones = ctx.freeZones || []).push((x, z, y) => {const st = near(x, z); return !!st && y > yAt(st[0]) - 1.5 && y < yAt(st[0]) + YC;});
   console.log(`SM 天桥里面：全长 ${L.toFixed(1)} 米，桥面 ${yd.toFixed(2)}，两头 L2 ${A.y.toFixed(2)} / ${B.y.toFixed(2)}，约 ${Math.round(tris)} 面`);
   return {inner, L, yAt, sOf, tris};
