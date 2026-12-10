@@ -6,8 +6,10 @@
 // 室内是毛坯：水泥地、白腻子墙、灯泡吊在电线上；卫生间有坐便和淋浴、厨房有水泥台和水槽，主卧地上一张床垫（买下选定以后才有），能睡。
 // 进出：北面两个单元门按 F「上楼」（过场）到 3 楼楼梯间；楼梯间按 F 下楼。
 // 对外：ctx.homeJinshang = {fl, UNITS, pick(), choose(k), openPicker(), SITE, Y3, L2W, W2L}；装修（第二批起）按 UNITS[k] 的房间摆家具。
-import {makeFlat, makeWinLights, makeYardLights, FURN} from './home_flat.js?v=712';
-import {sharedUI} from './mall_act.js?v=712';
+import {makeFlat, makeWinLights, makeYardLights, FURN} from './home_flat.js?v=713';
+import {sharedUI} from './mall_act.js?v=713';
+import {SLOTS, TYPES, STYLES, STYLE_ORDER} from './decor_data.js?v=713';
+import {makeDecorKit, FURN as DFURN, accentWall, curtains, ceilingLamp} from './decor_furn.js?v=713';
 
 const C0 = {x: 5676.2, z: -5906.5}, A = -13 * Math.PI / 180;   // 楼中心、朝向（长边朝东偏南 13°）
 const L = 41.9, D = 8.4, FH = 2.9, BASE = .45, NF = 7, FLOOR = 2;   // 楼长、楼深、层高、勒脚、层数、卖的是第 3 层（下标 2）
@@ -162,26 +164,84 @@ export function makeJinshang(ctx) {
       // 阳台栏板碰撞（样子在外壳里）
       {const a = o + U.bal[0], c = o + U.bal[1]; addSolid(a, -1.32, c, -1.16, 0, 1.05); addSolid(a, -1.3, a + .14, 0, 0, 1.05); addSolid(c - .14, -1.3, c, 0, 0, 1.05);}
       // 毛坯的东西：灯泡吊在电线上、卫生间坐便 + 淋浴、厨房水泥台 + 水槽、墙上电线盒
-      for (const [u, v] of U.light) {Cy(o + u, v, .006, 2.35, FH - .02, '#1e1e1e', 4); Sp(o + u, 2.3, v, .055, f.lampM, 1.2); lightAt(o + u, v, 3.4, 2.3);}
+      const RU = UF[k] = {f, o, grp: new T.Group(), sol: [], bulbs: []}; f.g.add(RU.grp);
+      for (const [u, v] of U.light) {const w = one(new T.CylinderGeometry(.006, .006, FH - .02 - 2.35, 4), f.M('#1e1e1e'), o + u, (2.35 + FH - .02) / 2, v), bl = one(new T.SphereGeometry(.055, 12, 8), f.lampM, o + u, 2.3, v); bl.scale.y = 1.2;
+        RU.bulbs.push({u, v, m: [w, bl]}); lightAt(o + u, v, 3.4, 2.3);}   // 灯泡：装了吊灯的房间藏掉
       FURN.toilet(fr(o + U.wc[0], U.wc[1], U.wc[2]), {c: '#f2f2ee'}); FURN.shower(fr(o + U.sh[0], D - .12, 'S'), {curtain: null, w: .8, d: .8});
-      {const kc = fr(o + U.kit[0], D - .12, U.kit[1]); kc.B(-U.kit[2] / 2, U.kit[2] / 2, 0, .82, 0, .58, '#9d9a93'); kc.B(-U.kit[2] / 2 - .02, U.kit[2] / 2 + .02, .82, .86, -.02, .6, '#b4b1aa'); FURN.sink(kc, -U.kit[2] / 4, .3); kc.solid(-U.kit[2] / 2, U.kit[2] / 2, 0, .6);}
+      {const kc = fr(o + U.kit[0], D - .12, U.kit[1]); kc.solid(-U.kit[2] / 2, U.kit[2] / 2, 0, .6);}   // 水泥台（样子在 rebuild 里画，装了橱柜就换掉）
       if (U.wash) {const wc = fr(o + U.wash[0], U.wash[1], 'S'); wc.B(-.3, .3, 0, .06, 0, .5, '#9d9a93');}
       for (const [n, u0, v0, u1, v1] of U.rooms) if (n && n !== '阳台' && n !== '过道' && n !== '走廊') {b(o + u0 + .3, o + u0 + .38, .3, .38, v0 + .13, v0 + .135, '#f2f0ea');}   // 插座面板
       // 床垫（选定这一户才有）
       {const [mu, mv] = U.bed, g = new T.Group(); f.g.add(g); const m1 = one(new T.BoxGeometry(1.5, .2, 2.0), f.M('#f0ece2', {r: .95}), o + mu, .1, mv); const m2 = one(new T.BoxGeometry(1.2, .1, .4), f.M('#ffffff', {r: .95}), o + mu, .25, mv + .7);
         const m3 = one(new T.BoxGeometry(1.45, .05, 1.2), f.M('#8aa4c0', {r: .95}), o + mu, .23, mv - .35); mats[k] = [m1, m2, m3];
-        addIA({id: 'mat' + k, u: o + mu, v: mv - 1.3, r: 1.0, label: () => pick() === k ? [night() ? '在床垫上睡到天亮' : '在床垫上睡一觉', '还没装修 · 先打地铺 · 体力回满'] : ['空房', `${U.n} · ${U.area} ㎡ · 主卧`],
+        RU.matIA = addIA({id: 'mat' + k, u: o + mu, v: mv - 1.3, r: 1.0, label: () => pick() === k ? (RU.bed ? [night() ? '上床睡到天亮' : '上床睡一觉', `${STYLES[RU.bed].n}风格双人床 · 体力回满`] : [night() ? '在床垫上睡到天亮' : '在床垫上睡一觉', '还没装修 · 先打地铺 · 体力回满']) : ['空房', `${U.n} · ${U.area} ㎡ · 主卧`],
           act: () => {if (pick() === k) KIT.sleep(); else if (!owned()) toast('金尚小区 · 简装房', '先在「房产」里买下，再选这一户'); else if (!pick()) openPicker(); else toast('这户不是你家', `你选的是 ${UNITS[pick()].n}`);}});}
       addIA({id: 'sh' + k, u: o + U.sh[0], v: D - 1.25, r: .6, label: () => ['冲个热水澡', pick() === k ? '体力 +30' : '这户不是你家'], act: () => {if (pick() === k) KIT.shower([o + U.sh[0], D - .5]); else toast('这户不是你家', '买下以后选这户才能用');}});
       addIA({id: 'look' + k, u: o + (U.door.side === 'E' ? U.W - .8 : .8), v: (U.door.v[0] + U.door.v[1]) / 2, r: .7, label: () => [pick() === k ? '你家' : '看看户型', `${U.n} · ${U.area} ㎡`],
-        act: () => toast(`${U.n} · ${U.area} ㎡`, pick() === k ? '还是毛坯 · 第二批装修上线后在「网购」里选家具' : owned() && !pick() ? '还没选户型 · 床垫那里按 F 选这一户' : '金尚小区 3 楼 · 水泥地白墙，等你来装修')});
+        act: () => toast(`${U.n} · ${U.area} ㎡`, pick() === k ? decorSummary(k) : owned() && !pick() ? '还没选户型 · 床垫那里按 F 选这一户' : '金尚小区 3 楼 · 水泥地白墙，等你来装修')});
+      rebuild(k);
     }
   }
+  const UF = {};
+  const kit = makeDecorKit(ctx, {lampM: null});
+  // ======== 装修（第二批）：家具位按存档摆家具，整户一起重建 ========
+  // 存档：xm.jinshang.decor = {A: {家具位 id: 风格}}；只有选定的那一户才摆
+  const FACE = {W: [1, 0], E: [-1, 0], S: [0, 1], N: [0, -1]};   // 靠哪面墙 → 正面朝哪
+  const SOLIDT = {bed2: 1, bed1: 1, wardrobe: 1, sofa: 1, ctable: 1, tvstand: 1, dining: 1, desk: 1, shelf: 1, kitchen: 1, vanity: 1};
+  const WET = {厨房: 1, 卫生间: 1, 洗衣间: 1}, LIVING = {客餐厅: 1, 客厅: 1};
+  const roomOf = (U, u, v) => U.rooms.find(r => r[0] && r[0] !== '阳台' && u >= r[1] - 1e-6 && u <= r[3] + 1e-6 && v >= r[2] - 1e-6 && v <= r[4] + 1e-6);
+  // 一户墙上的窗和门：{line: 'u' 竖墙（u = c）/ 'v' 横墙（v = c）, c, a, b, y0, y1, full}
+  function openings(U) {const L = [];
+    for (const w of U.S) L.push({line: 'v', c: 0, a: w[0], b: w[1], y0: w[2], y1: w[3], full: w[2] < .5});
+    for (const w of U.N) L.push({line: 'v', c: D, a: w[0], b: w[1], y0: w[2], y1: w[3], full: w[2] < .5});
+    if (U.G) for (const w of U.G) U.k === 'A' ? L.push({line: 'u', c: 0, a: w[0], b: w[1], y0: w[2], y1: w[3]}) : L.push({line: 'u', c: U.W, a: D - w[1], b: D - w[0], y0: w[2], y1: w[3]});
+    L.push({line: 'u', c: U.door.side === 'E' ? U.W : 0, a: U.door.v[0], b: U.door.v[1], y0: 0, y1: 2.1, full: true});
+    for (const [u0, v0, u1, v1, ops] of U.iw) for (const [a, b] of ops || []) L.push(v0 === v1 ? {line: 'v', c: v0, a, b, y0: 0, y1: 2.1, full: true} : {line: 'u', c: u0, a, b, y0: 0, y1: 2.1, full: true});
+    return L;}
+  const half = (U, line, c) => (line === 'u' ? (c < .01 || c > U.W - .01) : (c < .01 || c > D - .01)) ? .1 : .06;   // 外墙 / 户墙厚 0.2、内墙 0.12
+  function finish(K, U, o, s, st, R) {const r = roomOf(U, s[3], s[4]); if (!r) return; const wet = !!WET[r[0]], H = 2.75;
+    const rs = [r]; if (LIVING[r[0]]) for (const q of U.rooms) if (q[0] === '过道' || q[0] === '走廊' || q[0] === '') rs.push(q);
+    for (const q of rs) K.floor(o + q[1], q[2], o + q[3], q[4], st, wet);
+    for (const b of R.bulbs) if (rs.some(q => b.u >= q[1] && b.u <= q[3] && b.v >= q[2] && b.v <= q[4])) {b.hide = true; K.at(o + b.u, b.v, [0, 1]); ceilingLamp(K, wet ? 'modern' : st, H);}
+    const ops = openings(U);
+    // 窗帘：这间房边上的窗（门不算；推拉门算落地窗帘）
+    if (!wet) for (const w of ops) {if (w.y1 === 2.1 && w.y0 === 0) continue; const onR = w.line === 'v' ? (Math.abs(w.c - r[2]) < .01 || Math.abs(w.c - r[4]) < .01) && w.a >= r[1] - .01 && w.b <= r[3] + .01 : (Math.abs(w.c - r[1]) < .01 || Math.abs(w.c - r[3]) < .01) && w.a >= r[2] - .01 && w.b <= r[4] + .01; if (!onR) continue;
+      const m = (w.a + w.b) / 2, h = half(U, w.line, w.c), F = w.line === 'v' ? (w.c < r[2] + .01 ? [0, 1] : [0, -1]) : (w.c < r[1] + .01 ? [1, 0] : [-1, 0]); K.at(o + (w.line === 'v' ? m : w.c + F[0] * h), w.line === 'v' ? w.c + F[1] * h : m, F); curtains(K, st, w.b - w.a, w.y1, w.full);}
+    // 主题墙：这间房主要家具（床 / 电视柜 / 书桌 / 浴室柜）背后那面墙，避开门窗
+    const main = SLOTS[U.k].find(q => roomOf(U, q[3], q[4]) === r && ['bed2', 'bed1', 'tvstand', 'desk', 'vanity'].includes(q[2])); if (!main) return;
+    const t = TYPES[main[2]], F = FACE[main[5]], line = F[0] ? 'u' : 'v', c = line === 'u' ? main[3] - F[0] * t.d / 2 : main[4] - F[1] * t.d / 2, wc = line === 'u' ? (F[0] > 0 ? r[1] : r[3]) : (F[1] > 0 ? r[2] : r[4]);
+    let a = line === 'u' ? r[2] : r[1], b = line === 'u' ? r[4] : r[3], top = wet ? 2.4 : 2.6; const at = line === 'u' ? main[4] : main[3];
+    for (const w of ops) {if (w.line !== line || Math.abs(w.c - wc) > .01 || w.b < a || w.a > b) continue; if (w.full || w.y0 < .5) {if (w.b <= at) a = Math.max(a, w.b + .05); else if (w.a >= at) b = Math.min(b, w.a - .05);} else top = Math.min(top, w.y0 - .05);}
+    if (b - a < .6 || top < .8) return; const h = half(U, line, wc), m = (a + b) / 2; K.at(o + (line === 'u' ? wc + F[0] * (h + .002) : m), line === 'u' ? m : wc + F[1] * (h + .002), F); accentWall(K, st, b - a - .04, top, wet);}
+  function rebuild(k) {const R = UF[k]; if (!R) return; const {f, o, grp} = R, U = UNITS[k];
+    for (const c of [...grp.children]) {grp.remove(c); c.geometry && c.geometry.dispose();}
+    for (const x of R.sol) {const i = f.solids.indexOf(x); if (i >= 0) f.solids.splice(i, 1);} R.sol = []; for (const b of R.bulbs) b.hide = false; R.bed = null;
+    const sel = pick() === k ? ((ST.decor || {})[k] || {}) : {}, K = kit.begin(); let hasKit = false;
+    for (const s of SLOTS[k]) {const st = sel[s[0]], t = TYPES[s[2]]; if (!st || !t || t.kind === 'app' || !STYLES[st]) continue;
+      if (t.kind === 'finish') {finish(K, U, o, s, st, R); continue;}
+      const w = s[6] || t.w, d = t.d, F = FACE[s[5]]; const bu = o + s[3] - F[0] * d / 2, bv = s[4] - F[1] * d / 2; K.at(bu, bv, F);
+      let opt; if (s[2] === 'kitchen') {const line = F[0] ? 'u' : 'v', wc = line === 'u' ? bu - o : bv; opt = {gaps: openings(U).filter(q => q.line === line && Math.abs(q.c - wc) < .2 && !q.full).map(q => {const a = line === 'u' ? (q.a - bv) * F[0] : -(q.a - (bu - o)) * F[1], b = line === 'u' ? (q.b - bv) * F[0] : -(q.b - (bu - o)) * F[1]; return [Math.min(a, b) - .05, Math.max(a, b) + .05, q.y0];})};}
+      DFURN[s[2]](K, st, w, d, opt);
+      if (SOLIDT[s[2]]) {const du = F[0] ? d / 2 : w / 2, dv = F[0] ? w / 2 : d / 2, x = [o + s[3] - du, s[4] - dv, o + s[3] + du, s[4] + dv, 0, s[2] === 'wardrobe' || s[2] === 'shelf' ? 2.3 : 1.0]; f.solids.push(x); R.sol.push(x);}
+      if (s[2] === 'kitchen') hasKit = true; if (s[2] === 'bed2') {R.bed = st; R.matIA.u = o + s[3] + F[0] * (d / 2 + .45); R.matIA.v = s[4] + F[1] * (d / 2 + .45);}}
+    if (!R.bed) {R.matIA.u = o + U.bed[0]; R.matIA.v = U.bed[1] - 1.3;}
+    if (!hasKit) {const kw = U.kit[2]; K.at(o + U.kit[0], D - .06, [0, -1]); K.box(-kw / 2, kw / 2, 0, .82, 0, .58, '#9d9a93'); K.box(-kw / 2 - .02, kw / 2 + .02, .82, .86, -.02, .6, '#b4b1aa'); K.box(-kw / 4 - .25, -kw / 4 + .25, .8, .861, .12, .46, '#8a9092', 'k'); K.cyl(-kw / 4, .08, .012, .86, 1.1, '#b8bec0', 'k', 8);}
+    kit.MATS.e = f.lampM; for (const m of K.flush(grp)) {[].concat(m.material).forEach(x => x && f.litPatch(x)); m.frustumCulled = false;}
+    for (const b of R.bulbs) for (const m of b.m) m.visible = !b.hide;
+    if (mats[k]) for (const m of mats[k]) m.visible = pick() === k && !R.bed;}
+  const decorSummary = k => {const sel = (ST.decor || {})[k] || {}, n = Object.keys(sel).length, all = SLOTS[k].filter(s => TYPES[s[2]].kind !== 'app').length; return n ? `已装 ${n} / ${all} 个家具位 · 在「网购」里继续装修` : '还是毛坯 · 在「网购」里选家具装修';};
+  const unitOfSlot = id => ORDER.find(k => SLOTS[k].some(s => s[0] === id));
+  // 对外：ctx.decor（第三批「网购」装修页签调这个；宠物用品以后也挂这里）
+  const decor = {SLOTS, TYPES, STYLES, STYLE_ORDER, unit: () => pick(), state: () => JSON.parse(JSON.stringify(((ST.decor || {})[pick()]) || {})),
+    set(id, st) {const k = unitOfSlot(id); if (!k || k !== pick()) return false; const D2 = ST.decor = ST.decor || {}, S2 = D2[k] = D2[k] || {}; if (st && STYLES[st]) S2[id] = st; else delete S2[id]; saveST(); rebuild(k); ctx.emit && ctx.emit('decor', {id, st}); return true;},
+    fill(st, kinds = ['furn', 'finish']) {const k = pick(); if (!k) return false; const S2 = ((ST.decor = ST.decor || {})[k] = {}); for (const s of SLOTS[k]) if (kinds.includes(TYPES[s[2]].kind)) S2[s[0]] = st; saveST(); rebuild(k); return true;},
+    clear() {const k = pick(); if (!k) return false; (ST.decor = ST.decor || {})[k] = {}; saveST(); rebuild(k); return true;}};
+  ctx.decor = Object.assign(ctx.decor || {}, decor);
   fl.J1 = makeFlat(ctx, {id: 'jinshang_1', home: 'jinshang', name: '金尚小区 · 1 单元 3 楼', O: {x: SITE.x, z: SITE.z, a: SITE.a, y: Y3}, W: JW.J1, D, H: 2.75, bb: [-.2, -1.4, JW.J1, D + .2], style: STY, build: f => buildJ(f, 'J1')});
   {const [x, z] = L2W(JOFF.J2, 0); fl.J2 = makeFlat(ctx, {id: 'jinshang_2', home: 'jinshang', name: '金尚小区 · 2 单元 3 楼', O: {x, z, a: SITE.a, y: Y3}, W: JW.J2, D, H: 2.75, bb: [0, -1.4, JW.J2 + .2, D + .2], style: STY, build: f => buildJ(f, 'J2')});}
 
   // ---- 选户型（买下以后选一户；选定前可以改，第二批装修开始后锁定）----
-  function choose(k) {if (!owned()) return false; ST.pick = k; saveST(); syncDoor(); toast(`选好了 · ${UNITS[k].n}`, `金尚小区 ${UNITS[k].J === 'J1' ? 1 : 2} 单元 3 楼 · 主卧地上有张床垫`); ctx.emit && ctx.emit('jinshang', k); return true;}
+  function choose(k) {if (!owned()) return false; ST.pick = k; saveST(); for (const q of ORDER) rebuild(q); syncDoor(); toast(`选好了 · ${UNITS[k].n}`, `金尚小区 ${UNITS[k].J === 'J1' ? 1 : 2} 单元 3 楼 · 主卧地上有张床垫`); ctx.emit && ctx.emit('jinshang', k); return true;}
   function openPicker() {const f = fl.J1; if (!owned()) {toast('金尚小区 · 简装房', '先在「房产」里买下'); return;}
     f.menu('金尚小区 · 选户型', '3 楼四户任选一户 · 户型图在「房产」里看', ORDER.map(k => ({n: `${UNITS[k].n} · ${UNITS[k].area} ㎡${ST.pick === k ? ' ✓' : ''}`, sub: {A: '客餐厅朝南带阳台 · 主卧 13.6 ㎡ · 适合一两个人', B: '30 ㎡ 大客餐厅 · 单独洗衣间', C: '主卧 + 次卧 + 书房 · 客厅东面山墙也有窗', D: '三房两厅 · 主卧 16 ㎡ · 南面三个房间'}[k], act: () => choose(k)})));}
   const syncDoor = () => {try {const h = ctx.homes && ctx.homes.byId && ctx.homes.byId('jinshang'); const k = pick(); if (h && k) {const s = stand(UNITS[k].J); h.door = {x: s.x, z: s.z, yaw: s.yaw};}} catch (e) {}};
@@ -201,10 +261,10 @@ export function makeJinshang(ctx) {
   (ctx.onFrame = ctx.onFrame || []).push(() => {
     const P = P_(); if (!P) return;
     for (const [i, j] of [[0, 'J1'], [1, 'J2']]) {const v = fl[j].built() && fl[j].g.visible; if (ph[i].visible === v) ph[i].visible = !v;}
-    const k = pick(); for (const kk of ORDER) if (mats[kk]) {const on = kk === k; if (mats[kk][0].visible !== on) for (const m of mats[kk]) m.visible = on;}
+    const k = pick(); for (const kk of ORDER) if (mats[kk]) {const on = kk === k && !(UF[kk] && UF[kk].bed); if (mats[kk][0].visible !== on) for (const m of mats[kk]) m.visible = on;}
     const [u, v] = W2L(P.x, P.z); let n = null; if (walkMode() && !UI.busy() && v > D && v < D + 3.2 && Math.abs(P.y - g0) < 2.5) {if (Math.abs(u - ENT[0]) < 1.4) n = 'J1'; else if (Math.abs(u - ENT[1]) < 1.4) n = 'J2';}
     if (n !== nearDoor) {nearDoor = n; UI.prompt('jinshang_door', n ? '按 F · 上楼' : '', n ? `金尚小区 · ${n === 'J1' ? 1 : 2} 单元 · 3 楼` : '');}
   });
   addEventListener('keydown', e => {if (e.code !== 'KeyF' || e.repeat || !nearDoor || !walkMode() || UI.busy()) return; e.stopImmediatePropagation(); e.preventDefault(); const j = nearDoor; nearDoor = null; UI.prompt('jinshang_door', ''); goUp(j);}, true);
-  return ctx.homeJinshang = {fl, UNITS, pick, choose, openPicker, SITE, Y3, g0, L2W, W2L, stand, goUp, goDown};
+  return ctx.homeJinshang = {fl, UNITS, pick, choose, openPicker, SITE, Y3, g0, L2W, W2L, stand, goUp, goDown, decor, rebuild};
 }

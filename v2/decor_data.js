@@ -8,7 +8,7 @@ export const STYLES = {
   modern: {n: '现代', mult: 1.0, sub: '白、灰、黑 · 直线条 · 细金属腿', c: {main: '#e9e9e6', dark: '#2b2d30', wood: '#8f8f8c', soft: '#9aa0a6', metal: '#1c1c1c', accent: '#d65a31'}},
   wood: {n: '原木', mult: .85, sub: '浅橡木 · 圆角 · 棉麻', c: {main: '#d8bc94', dark: '#9b7650', wood: '#c9a575', soft: '#e8dfcf', metal: '#b08860', accent: '#7c9a6a'}},
   chinese: {n: '中式', mult: 1.3, sub: '深胡桃木 · 回纹格栅 · 圈椅', c: {main: '#5a3424', dark: '#3a1f14', wood: '#6b3e26', soft: '#c8b48a', metal: '#b08a3e', accent: '#a8322a'}},
-  luxe: {n: '轻奢', mult: 1.8, sub: '大理石 · 金边 · 丝绒 · 曲线', c: {main: '#f2efea', dark: '#23262d', wood: '#3b3f48', soft: '#2f5a5a', metal: '#c9a45a', accent: '#7a2f45'}},
+  luxe: {n: '轻奢', mult: 1.8, sub: '大理石 · 金边 · 丝绒 · 曲线', c: {main: '#f2efea', dark: '#23262d', wood: '#3b3f48', soft: '#1f6a70', metal: '#c9a45a', accent: '#7a2f45'}},
 };
 export const STYLE_ORDER = ['modern', 'wood', 'chinese', 'luxe'];
 
