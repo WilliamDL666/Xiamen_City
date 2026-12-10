@@ -3,12 +3,14 @@
 // · 外观存档 xm.avatar（avatar_parts.js 的 look）；名字存 xm.profile.name；镜头存 xm.walkCam = {mode: 'third' | 'first', dist}
 // · 步行按 V 切第一 / 第三人称；第三人称镜头在身后上方约 3.5 米、平滑跟随，滚轮调远近（2～8 米），碰墙往前收（用走路同一套碰撞 ctx.blocked）
 // · 坐下、菜单、小游戏、开船、坐飞机、上下车动画这些时候自动回到第一人称（原来那套镜头照旧）；开车、骑车不受影响
+// · 2026-12-10（地编，用户在屋里嫌人大门小）：底栏「视角」按钮（同 V 键）；进室内（新房子、商场、SM、双子塔……ctx.indoor / ctx.freeZones）自动第一人称，
+//   出门恢复原来的设置；屋里手动切第三人称：镜头 1.8 米、低一点，后面被墙挡得太近就临时用第一人称，不贴后脑勺；夜里第三人称身边一盏很弱的跟随补光（3 米）
 // · 和 wear.js 同步：存好的形象会 ctx.wear.set(look)，骑手、上下车的小人、运动场的你跟着换
 // 对外 ctx.avatar = {get(), set(look), mesh, snapshot(opts), profile(), setName(n), third(), setThird(on), hint(), tris(), walkCam(P, dt)}
 //   snapshot({w = 300, h = 380, bg = '#d6ebf7', frame = 'bust', look, type}) → 正脸半身照 dataURL（身份证用；frame: 'bust' 半身 / 'face' 脸 / 'full' 全身；bg: null 透明底）
 //   ctx.openCharCreate({first}) 打开捏脸换装界面（charcreate.js）；保存后发 ctx.emit('avatar', look)，改名发 ctx.emit('profile', profile)
-import {makeToy} from './toy.js?v=691';
-import {AV_DEFAULT, normLook, makeStage, countTris} from './avatar_parts.js?v=691';
+import {makeToy} from './toy.js?v=692';
+import {AV_DEFAULT, normLook, makeStage, countTris} from './avatar_parts.js?v=692';
 
 export function makeAvatar(ctx) {
   const {THREE, scene, camera, renderer} = ctx, TOY = makeToy(THREE), PI = Math.PI;
@@ -91,7 +93,7 @@ export function makeAvatar(ctx) {
     } else {
       set(L[0], 'x', s * amp); set(L[1], 'x', -s * amp);
       set(A[0], 'x', -s * amp * .85); set(A[1], 'x', s * amp * .85);
-      for (let i = 0; i < 2; i++) set(A[i], 'z', (i ? 1 : -1) * (run ? .3 : .18));
+      for (let i = 0; i < 2; i++) set(A[i], 'z', (i ? 1 : -1) * (run ? .14 : .07));   // 2026-12-10 收窄：胳膊贴着身子（原来 .3 / .18）
       by = moving ? Math.abs(Math.sin(ph)) * (run ? .07 : .04) : Math.sin(idleT * 2.2) * .008;   // 走路一颠一颠，站着轻轻呼吸
     }
     if (P.jT > 0) by -= .08;                                      // 起跳前蹲一下
@@ -100,33 +102,60 @@ export function makeAvatar(ctx) {
     if (U.head) U.head.rotation.z = moving ? 0 : Math.sin(idleT * .9) * .04;   // 站着时头轻轻歪一歪
   }
 
+  // ---------------- 室内判断、当前视角 ----------------
+  // 室内：ctx.indoor（新房子、帝景苑、双子塔、地铁、航站楼、万象城）或任一 ctx.freeZones（SM 一二期、连廊、体育馆、车厢……城市楼块碰撞让开的室内）
+  let inside = false, inMode = null, inT = 9, tipN = rd('xm.viewTip') || 0;
+  const isInside = P => {
+    const ind = st(ctx.indoor); if (ind && ind.on) return true;
+    for (const id in ctx.homeFlats || {}) {try {if (ctx.homeFlats[id].inside(P)) return true;} catch (e) {}}
+    for (const fz of ctx.freeZones || []) {try {if (fz(P.x, P.z, P.y)) return true;} catch (e) {}}
+    return false;
+  };
+  const mode = () => inside ? (inMode || 'first') : WC.mode;
+  function checkInside(P, dt) {
+    if ((inT += dt) < .3) return; inT = 0;
+    const now = isInside(P); if (now === inside) return;
+    inside = now; inMode = null; tInit = false; fpHold = false; drawBtn();
+    if (now && WC.mode === 'third' && tipN < 3) {tipN++; wr('xm.viewTip', tipN); ctx.toast && ctx.toast('进屋了：第一人称', '按 V 或底栏「视角」可以切第三人称；出门自动换回');}
+  }
+
   // ---------------- 第三人称镜头（main.js 步行每帧最后调一次） ----------------
   const tgt = new THREE.Vector3(), f = new THREE.Vector3(), camSet = new THREE.Vector3();
-  let tInit = false, curD = WC.dist, used = false, tickN = 0, tickAt = -9;
+  let tInit = false, curD = WC.dist, used = false, tickN = 0, tickAt = -9, fpHold = false;
+  // 夜里第三人称：玩家身边一盏很弱的暖光，只照 3 米。一直挂在场景里（不用时强度 0，灯的个数不变，材质不用重编译）
+  const glow = new THREE.PointLight('#ffe6c4', 0, 3, 2); glow.castShadow = false; glow.name = 'playerGlow'; glow.userData.metroKeep = true; scene.add(glow);
+  const GLOW = 1.6;
   (ctx.onFrame = ctx.onFrame || []).push(() => {tickN++;});
-  const camBlocked = (x, z, y, P) => {
+  const camBlocked = (x, z, y, P, indoor) => {
     if (y < P.y + .25) return true;
+    if (indoor) return !!(ctx.blocked && ctx.blocked(x, z, Math.max(P.y, y - .45), true));   // 屋里按镜头自己的高度查：墙挡，床、沙发、桌子这些矮家具不挡
     const g = ctx.ground ? ctx.ground(x, z) : -1e9; if (g > .45 && y < g + .25 && g < P.y + 3) return true;   // 地形（陆地）挡着：上坡、台阶后面
     return !!(ctx.blocked && ctx.blocked(x, z, Math.max(P.y, y - 1.2), true));   // 楼、墙、室内隔断（走路同一套）；矮栏杆、路灯、树不挡镜头
   };
   function walkCam(P, dt) {
-    if (WC.mode !== 'third' || busy() || (ctx.getMode && ctx.getMode() !== 'walk')) {used = false; tInit = false; lastX = null; return;}
+    const walking = !ctx.getMode || ctx.getMode() === 'walk';
+    if (walking) checkInside(P, dt);
+    if (mode() !== 'third' || busy() || !walking) {used = false; tInit = false; lastX = null; glow.intensity = 0; return;}
     animate(P, dt);
-    const k = cur.k || 1, ty = P.y + 1.25 * k;
+    const ind = st(ctx.indoor), indoor = inside || !!(ind && ind.on);
+    const k = cur.k || 1, ty = P.y + (indoor ? 1.12 : 1.25) * k;   // 屋里镜头低一点
     if (!tInit || Math.hypot(P.x - tgt.x, P.z - tgt.z) > 6 || Math.abs(ty - tgt.y) > 3) {tgt.set(P.x, ty, P.z); tInit = true; curD = WC.dist;}
     else {const a = 1 - Math.exp(-dt * 18), b = 1 - Math.exp(-dt * 9); tgt.x += (P.x - tgt.x) * a; tgt.z += (P.z - tgt.z) * a; tgt.y += (ty - tgt.y) * b;}
-    const ind = st(ctx.indoor), indoor = !!(ind && ind.on);
-    const want = indoor ? Math.min(WC.dist, 3.2) : WC.dist;
-    const pit = Math.max(-1.1, Math.min(.85, P.pitch)) - .2;
+    const want = indoor ? 1.8 : WC.dist;
+    const pit = Math.max(-1.1, Math.min(.85, P.pitch)) - (indoor ? .1 : .2);
     f.set(Math.sin(P.yaw) * Math.cos(pit), Math.sin(pit), Math.cos(P.yaw) * Math.cos(pit));
     let hit = want;
     for (let s = .35; s <= want + .001; s += .2) {
       const x = tgt.x - f.x * s, y = tgt.y - f.y * s, z = tgt.z - f.z * s;
-      let h = camBlocked(x, z, y, P);
+      let h = camBlocked(x, z, y, P, indoor);
       if (!h && indoor) for (const sf of ctx.surfaces || []) {const fy = sf(x, z, y + .35); if (fy !== null && fy !== undefined && fy > P.y + 1.9 && fy < y + .35) {h = true; break;}}   // 室内：楼上那层地板就是天花板
       if (h) {hit = Math.max(.3, s - .3); break;}
     }
+    // 屋里身后太窄（镜头要贴到后脑勺）：这一会儿用第一人称，退开一点再回第三人称（有一段回差，不来回闪）
+    if (indoor) {if (fpHold ? hit < 1.25 : hit < .9) {fpHold = true; used = false; tInit = false; lastX = null; glow.intensity = 0; return;} fpHold = false;}
     if (hit < curD) curD = hit; else curD += (hit - curD) * (1 - Math.exp(-dt * 5));
+    {const n = ctx.U && ctx.U.uNight ? ctx.U.uNight.value : 0, a = Math.max(0, Math.min(1, (n - .45) / .4));   // 夜里跟随补光
+      glow.intensity = GLOW * a * a * (3 - 2 * a); if (glow.intensity) glow.position.set(P.x - f.x * .9, P.y + 2.1 * k, P.z - f.z * .9);}   // 身后偏镜头一侧、头顶上方：脸和背都照到，头顶不过曝
     camera.position.set(tgt.x - f.x * curD, tgt.y - f.y * curD, tgt.z - f.z * curD);
     camera.rotation.set(pit, P.yaw + PI, 0, 'YXZ');
     camSet.copy(camera.position); used = true; tickAt = tickN;
@@ -139,16 +168,37 @@ export function makeAvatar(ctx) {
   };
 
   // ---------------- 按键、滚轮 ----------------
-  function setThird(on) {WC.mode = on ? 'third' : 'first'; saveWC(); tInit = false; return on;}
+  // 室外：存档；屋里：只改这一趟（出门恢复存档里的）
+  function setThird(on) {const m = on ? 'third' : 'first'; if (inside) inMode = m; else {WC.mode = m; saveWC();} tInit = false; fpHold = false; drawBtn(); return on;}
+  function toggle() {
+    if (!ctx.getMode || ctx.getMode() !== 'walk' || busy()) {ctx.toast && ctx.toast('视角', '步行时才能切第一 / 第三人称'); return;}
+    const on = setThird(mode() !== 'third');
+    ctx.toast && ctx.toast(on ? '第三人称' : '第一人称', (on ? 'V 切回第一人称' + (inside ? '' : ' · 滚轮调远近') : 'V 切到第三人称，看得见自己') + (inside ? ' · 出门恢复原来的视角' : ''));
+  }
   addEventListener('keydown', e => {
     if (e.code !== 'KeyV' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) return;
     if (!ctx.getMode || ctx.getMode() !== 'walk' || busy()) return;
-    const on = setThird(WC.mode !== 'third');
-    ctx.toast && ctx.toast(on ? '第三人称' : '第一人称', on ? 'V 切回第一人称 · 滚轮调远近' : 'V 切到第三人称，看得见自己');
+    toggle();
   });
+  // 底栏「视角」按钮（骑车后面）：图标 + 当前是第几人称，点一下切换（同 V）
+  const ICON1 = '<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><ellipse cx="20" cy="21" rx="15" ry="9.5" fill="#fff" stroke="#3b3a4a" stroke-width="2.6"/><circle cx="20" cy="21" r="6" fill="#4f8fd8" stroke="#3b3a4a" stroke-width="2.2"/><circle cx="20" cy="21" r="2.4" fill="#3b3a4a"/><circle cx="22.5" cy="18.6" r="1.4" fill="#fff"/></svg>';
+  const ICON3 = '<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><circle cx="24" cy="13" r="6.5" fill="#ffd9b8" stroke="#3b3a4a" stroke-width="2.4"/><path d="M15.5 35c0-6.5 3.8-11 8.5-11s8.5 4.5 8.5 11z" fill="#ff8a5c" stroke="#3b3a4a" stroke-width="2.4" stroke-linejoin="round"/><path d="M4 24l7-3.5v7z" fill="#4f8fd8" stroke="#3b3a4a" stroke-width="2.2" stroke-linejoin="round"/><rect x="2.5" y="19" width="6" height="10" rx="1.6" fill="#4f8fd8" stroke="#3b3a4a" stroke-width="2.2"/></svg>';
+  let btn = null, btnM = '';
+  function drawBtn() {
+    if (!btn) return; const m = mode(); if (m === btnM) return; btnM = m;
+    btn.innerHTML = (m === 'third' ? ICON3 : ICON1) + (m === 'third' ? '第三人称' : '第一人称') + '<kbd>V</kbd>';
+    btn.title = '视角：现在是' + (m === 'third' ? '第三人称（看得见自己）' : '第一人称') + (inside ? '；在室内，出门恢复原来的视角' : '') + '。点一下或按 V 切换';
+  }
+  (function addBtn(n = 0) {
+    const after = document.querySelector('#bar .grp [data-m="bike"]'); if (!after) {if (n < 60) setTimeout(() => addBtn(n + 1), 500); return;}
+    if (document.querySelector('#bar [data-view]')) return;
+    btn = document.createElement('button'); btn.dataset.view = '1'; after.after(btn); drawBtn();
+    btn.addEventListener('click', e => {e.preventDefault(); toggle(); btn.blur();});
+  })();
+  setInterval(drawBtn, 500);
   renderer.domElement.addEventListener('wheel', e => {
-    if (WC.mode !== 'third' || !ctx.getMode || ctx.getMode() !== 'walk' || busy()) return;
+    if (mode() !== 'third' || inside || !ctx.getMode || ctx.getMode() !== 'walk' || busy()) return;
     const dy = e.deltaMode ? e.deltaY * 33 : e.deltaY; if (!dy) return;
     WC.dist = Math.max(2, Math.min(8, WC.dist * Math.pow(1.0012, dy))); saveWC(); e.preventDefault();
   }, {passive: false});
@@ -163,7 +213,7 @@ export function makeAvatar(ctx) {
   }
 
   // ---------------- 捏脸界面入口 ----------------
-  ctx.openCharCreate = (opts = {}) => import('./charcreate.js?v=691').then(m => m.openCharCreate(ctx, opts)).catch(e => console.error('捏脸界面', e));
+  ctx.openCharCreate = (opts = {}) => import('./charcreate.js?v=692').then(m => m.openCharCreate(ctx, opts)).catch(e => console.error('捏脸界面', e));
   const titleGone = () => !document.getElementById('load') && !document.getElementById('xtitle');
   {const iv = setInterval(() => {
     if (!titleGone()) return; clearInterval(iv);
@@ -173,6 +223,6 @@ export function makeAvatar(ctx) {
 
   return ctx.avatar = {
     get: () => Object.assign({}, LOOK), set, mesh: holder, snapshot, profile, setName, walkCam, busy,
-    third: () => WC.mode === 'third', setThird, hint: () => !!rd('xm.avatarHint'), tris: () => body ? countTris(body) : 0, isNew,
+    third: () => mode() === 'third', setThird, toggle, inside: () => inside, glow, hint: () => !!rd('xm.avatarHint'), tris: () => body ? countTris(body) : 0, isNew,
   };
 }

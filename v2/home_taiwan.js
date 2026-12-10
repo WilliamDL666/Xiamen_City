@@ -5,7 +5,7 @@
 // 户型：开发商户型图只有看不清的施工图扫描件，照挂牌 405 ㎡ 左右的独栋自己排（地上 3 层）：
 //   1F 客厅挑高两层（南面整面玻璃）、门厅、餐厅、厨房、后厅、客房套间、车库；2F 家庭厅（俯看客厅）、主卧套房（衣帽间、浴缸、南阳台）、两间儿童房；3F 影音室、书房、露台。
 // 楼梯：门厅北边的 U 形双跑楼梯（看得见），楼梯口按 F 上下楼（和莲坂上楼一样）。来源见 docs/会话笔记/房地产-一期方案.md「资料来源 ④」
-import {makeFlat, makeWinLights, FURN} from './home_flat.js?v=691';
+import {makeFlat, makeWinLights, FURN} from './home_flat.js?v=692';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const W = 13, D = 11, F1 = 3.5, F2 = 3.3, F3 = 3.1, PL = .45, UB = 6.8;   // 一栋 13 × 11 米；层高；室内地坪比院子高 0.45；3F 只盖东边 u 6.8～13（西边是露台）

@@ -78,6 +78,9 @@ export function randomLook(rnd = Math.random) {
 export function countTris(obj) {let n = 0; obj.traverse(m => {if (m.isMesh && m.geometry) {const g = m.geometry; n += (g.index ? g.index.count : g.attributes.position.count) / 3;}}); return Math.round(n);}
 
 // ---------------- 拼装 ----------------
+// 身材（2026-12-10 收窄）：身子横向 SX、前后 SZ、竖向 SY，头 HS，胳膊自然下垂外张 ARMZ 弧度；NECK 是身子顶（脖子）原来的高度
+//   站着：宽（含手）约 0.55 米，头宽 0.47 米，身高（到头发顶）约 1.64 米 × 身高系数 k
+export const SX = .74, SZ = .85, SY = 1.13, HS = .78, ARMZ = .07, NECK = 1.03;
 const CACHE = new WeakMap();
 export function makeAvatarParts(THREE) {
   if (CACHE.has(THREE)) return CACHE.get(THREE);
@@ -167,7 +170,7 @@ export function makeAvatarParts(THREE) {
       if (sd < 0 && accK === 'watch') {put(arm, Cy(.078, .078, .035, 10), accM, 0, -.265, 0); put(arm, Cy(.03, .03, .02, 10), white, 0, -.265, .075, PI / 2, 0, 0);}   // 手表戴左手
       if (sd < 0 && bagK === 'handbag') {put(arm, RBp(.2, .15, .08, .03), bagM, 0, -.48, .02); put(arm, To(.045, .01, 4, 10, PI), bagM, 0, -.405, .02);}          // 手提包拎在左手
       if (sd > 0 && bagK === 'bucketbag') {put(arm, Cy(.08, .065, .16, 12), bagM, 0, -.48, 0); put(arm, To(.05, .01, 4, 10, PI), bagM, 0, -.4, 0, 0, PI / 2, 0);}   // 水桶包拎在右手
-      arm.rotation.z = sd * .18;
+      arm.rotation.z = sd * ARMZ;
       arms.push(arm);
     }
 
@@ -276,10 +279,17 @@ export function makeAvatarParts(THREE) {
       else if (accK === 'headphones') {put(head, To(.335, .025, 6, 18, PI), accM, 0, .02, 0); for (const sd of [-1, 1]) put(head, Cy(.085, .085, .07, 12), accM, sd * .31, 0, 0, 0, 0, PI / 2);}
       else if (accK === 'flower') {const c = new THREE.Vector3(-.18, .2, .15); for (let k = 0; k < 5; k++) {const a = k / 5 * PI * 2; put(head, S(.04, 8, 6), accM, c.x + Math.cos(a) * .045, c.y + Math.sin(a) * .045, c.z + .01);} put(head, S(.03, 6, 4), M('#ffc93c'), c.x, c.y, c.z + .03);}
     }
+    // 收窄（地编 2026-12-10，过渡版，以后人物重做）：原来宽 0.83 米（大头 + 粗胳膊），和屋里 0.8 米的门一样宽。
+    //   头以外的部分装进 inner：横向 × SX、前后 × SZ、竖向 × SY（坐着不拉长，坐垫高度照旧）；头整体 × HS，搁在拉高后的脖子上。
+    //   胳膊、腿、包、配饰都在 inner 里一起缩，别处改胳膊的局部位置（wear.js 骑手）照样对得上
+    const sy = sit ? 1 : SY, inner = new THREE.Group(); inner.name = 'avBody';
+    for (const c of [...g.children]) if (c !== head) inner.add(c);
+    inner.scale.set(SX, sy, SZ); g.add(inner);
+    head.scale.setScalar(HS); head.position.y = NECK * sy + .29 * HS;
     // 年龄（路人那套；玩家一般用不到）
-    if (o.age === 'kid') {g.scale.setScalar(.7); head.scale.setScalar(1.12); head.position.y = 1.34;}
+    if (o.age === 'kid') {g.scale.setScalar(.7); head.scale.setScalar(HS * 1.12); head.position.y = NECK * sy + .31 * HS;}
     else if (o.age === 'elder') g.scale.setScalar(.95);
-    g.userData = {arms, legs, head, look: o, av: true};
+    g.userData = {arms, legs, head, look: o, av: true, inner};
     return g;
   }
   const api = {build, M};
@@ -312,7 +322,8 @@ export function makeStage(THREE, {w = 300, h = 380, bg = null, canvas = null, pr
   // 镜头：kind 取景（全身 / 脸 / 半身），k 身高缩放
   const tgt = new THREE.Vector3(), pos = new THREE.Vector3();
   function aim(kind = 'full', k = 1, rate = 1) {
-    const fr = kind === 'face' ? [1.34 * k, .95, .95] : kind === 'bust' ? [1.22 * k, 1.12, .95] : [.86 * k, 2.05, 1.25];   // [看哪儿, 要装下的高, 要装下的宽]
+    const hc = (NECK * SY + .29 * HS) * k;   // 头中心高
+    const fr = kind === 'face' ? [hc, .76, .76] : kind === 'bust' ? [hc - .14 * k, .98, .8] : [.86 * k, 2.05, 1.1];   // [看哪儿, 要装下的高, 要装下的宽]
     const t = Math.tan(camera.fov * Math.PI / 360), d = Math.max(fr[1] / 2 / t, fr[2] / 2 / (t * camera.aspect)) + .3;
     tgt.lerp(new THREE.Vector3(0, fr[0], 0), rate); pos.lerp(new THREE.Vector3(0, fr[0] + .08, d), rate);
     camera.position.copy(pos); camera.lookAt(tgt);
