@@ -61,12 +61,12 @@ export function clearanceCaps(THREE, volumes) {
     const R = v.rec; if (!v.noRoof || !R || R.t1 - R.t0 < .05) continue;
     const t0 = Math.max(0, R.t0), t1 = Math.min(v.len, R.t1), hw = v.hw;
     quad(P(v, t0, -hw, top(v, t0)), P(v, t0, hw, top(v, t0)), P(v, t1, hw, top(v, t1)), P(v, t1, -hw, top(v, t1)));   // 井顶
-    // 两侧立墙：每 0.5 米一段，从这段切掉的最低处（只算台阶面 1.2 米以上的，栏杆、矮装饰不算）到井顶
-    const ks = Object.keys(R.bins).map(Number).sort((a, b) => a - b);
-    for (const k of ks) {const ta = Math.max(t0, k * .5), tb = Math.min(t1, k * .5 + .5), lo = R.bins[k]; if (tb - ta < .01) continue;
-      for (const sg of [-1, 1]) {const s = sg * hw; quad(P(v, ta, s, Math.min(lo, top(v, ta))), P(v, tb, s, Math.min(lo, top(v, tb))), P(v, tb, s, top(v, tb)), P(v, ta, s, top(v, ta)));}}
-    const lo1 = R.bins[ks[ks.length - 1]];
-    if (lo1 < top(v, t1) - .02) quad(P(v, t1, hw, lo1), P(v, t1, -hw, lo1), P(v, t1, -hw, top(v, t1)), P(v, t1, hw, top(v, t1)));   // 下端端墙（只封切口那一截）
+    // 两侧立墙：底边一条水平线（各 0.5 米段切掉的最低处取上四分位 ≈ 吊顶底面；v700 按段取最低处，底边高低不齐像一排白板往外支），顶到井顶
+    const lows = Object.values(R.bins).sort((a, b) => a - b), lo = lows[Math.min(lows.length - 1, Math.floor(lows.length * .75))];
+    const tb = v.slope < 0 ? Math.max(t0, Math.min(t1, (lo - v.y0 - v.head) / v.slope)) : t1;   // 往下走井顶越来越低，低过底边以后不用补
+    if (tb - t0 > .02) for (const sg of [-1, 1]) {const s = sg * hw, a = P(v, t0, s, lo), b = P(v, tb, s, lo), c = P(v, tb, s, Math.max(lo, top(v, tb))), d = P(v, t0, s, top(v, t0));
+      if (sg < 0) quad(a, b, c, d); else quad(b, a, d, c);}
+    if (lo < top(v, t1) - .02) quad(P(v, t1, hw, lo), P(v, t1, -hw, lo), P(v, t1, -hw, top(v, t1)), P(v, t1, hw, top(v, t1)));   // 下端端墙（只封切口那一截）
   }
   if (!pos.length) return null;
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); g.computeBoundingSphere(); return g;
