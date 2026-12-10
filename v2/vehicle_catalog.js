@@ -3,7 +3,7 @@ export const MORE_CARS = [
   {id: 'wedge', n: '楔形剪刀门超跑', sub: '兰博基尼风格 · 低趴楔形车身 · 真剪刀门', color: '#edbc32', price: 6800, len: 4.5, glb: 'car_wedge', body: 'wedge', files: [], st: {MAX: 40, ACC: 13, BRK: 22, steer: 1.08}},
   {id: 'evsuv', n: '纯电城市 SUV', sub: '五座纯电SUV · 绿色牌照 · 独立电量', color: '#e3e5df', price: 3600, len: 4.65, glb: 'car_evsuv', body: 'evsuv', energy: 'electric', files: [], st: {MAX: 32, ACC: 11, BRK: 19, steer: .95}},
   {id: 'evmini', n: '纯电小方盒', sub: '双门小电车 · 绿色牌照 · 适合逛城', color: '#a5cdb9', price: 1600, len: 3.05, glb: 'car_evmini', body: 'evmini', energy: 'electric', files: [], st: {MAX: 24, ACC: 8.5, BRK: 17, steer: 1.12}},
-  {id: 'mpv', n: '七座 MPV', sub: '宽敞三排座 · 旅行与商务用车', color: '#d8d5cf', price: 2900, len: 5.1, glb: 'car_mpv', files: ['van'], st: {MAX: 28, ACC: 7.3, BRK: 16, steer: .88}},
+  {id: 'mpv', n: '七座 MPV', sub: '宽敞三排座 · 旅行与商务用车', color: '#d8d5cf', price: 2900, len: 5.1, glb: 'car_mpv', glbV: 15, files: ['van'], st: {MAX: 28, ACC: 7.3, BRK: 16, steer: .88}},
 ];
 export function energyProfile(c = {}) {
   const electric = c.energy === 'electric' || c.id === 'evsedan' || c.bike;

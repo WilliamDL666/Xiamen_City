@@ -1,9 +1,10 @@
 // 车库：车型目录（出租车、轿车、SUV、厢式货车、跑车、警车、电动车）、买车 / 选车、叫车到路边、上下车动画
 // 模型：优先用 assets/vehicles/*.glb（Kenney Car Kit，CC0）；没有就用玩具风程序模型顶上
 // 价格、性能都是游戏内示意数值
-import {makeToy} from './toy.js?v=707';
-import {MORE_CARS, energyProfile} from './vehicle_catalog.js?v=707';
-import {makeNewCar, addElectricBadge} from './vehicle_models.js?v=707';
+import {makeToy} from './toy.js?v=708';
+import {MORE_CARS, energyProfile} from './vehicle_catalog.js?v=708';
+import {makeNewCar, addElectricBadge} from './vehicle_models.js?v=708';
+import {detailVehicleDoors} from './vehicle_doors.js?v=708';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -19,18 +20,18 @@ export function makeGarage(ctx, api) {
     {id: 'taxi', n: '鹭岛出租车', sub: '网约车车费 +30%，路边招手的乘客更多', color: '#f5b02e', price: 800, len: 4.7, glb: 'car_taxi', files: ['taxi'], perk: 'taxi', st: {MAX: 27, ACC: 7.8, BRK: 16, steer: 1}},
     {id: 'sedan', n: '家用轿车', sub: '跑得快一点，坐着舒服', color: '#e2503c', price: 1200, len: 4.7, glb: 'car_sedan', files: ['sedan'], st: {MAX: 30, ACC: 8.5, BRK: 17, steer: 1}},
     {id: 'suv', n: '越野 SUV', sub: '皮实：撞车扣分减半', color: '#3f9a5a', price: 1800, len: 4.5, glb: 'car_suv', files: ['suv', 'suv-luxury'], perk: 'tough', st: {MAX: 28, ACC: 7.2, BRK: 15, steer: .9}},
-    {id: 'van', n: '厢式货车', sub: '慢，但能装：外卖单报酬 +25%', color: '#4d5fb8', price: 1500, len: 4.8, glb: 'car_van', files: ['van', 'delivery'], perk: 'cargo', st: {MAX: 22, ACC: 5.6, BRK: 13, steer: .8}},
+    {id: 'van', n: '厢式货车', sub: '慢，但能装：外卖单报酬 +25%', color: '#4d5fb8', price: 1500, len: 4.8, glb: 'car_van', glbV: 15, files: ['van', 'delivery'], perk: 'cargo', st: {MAX: 22, ACC: 5.6, BRK: 13, steer: .8}},
     {id: 'sport', n: '红色跑车', sub: '最快的车：极速 140 km/h', color: '#e8433a', price: 3000, len: 4.4, glb: 'car_sport', files: ['sedan-sports', 'race', 'hatchback-sports'], st: {MAX: 39, ACC: 12.5, BRK: 21, steer: 1.15}},
     // 玩法设计（2026-11-30）：12 款新车按价格排，定价 / 性能 / 特殊能力 fx 见《玩法设计方案》5.1 车库车型表；fx：fare 网约车车费倍数、food 外卖倍数、hail 招手人数上限、crash 撞车扣分倍数、stamp 打卡奖励倍数、sturdy 压过矮街具、breeze 海边兜风回体力
     {id: 'moto_scooter', n: '复古踏板摩托', sub: '奶油黄踏板车：外卖报酬 +15%，车身窄，车流和窄巷里好钻', color: '#efe0a8', price: 700, len: 1.7, glb: 'moto_scooter', moto: true, files: [], fx: {food: 1.15}, st: {MAX: 22, ACC: 8, BRK: 14, steer: 1.25, moto: true, lean: .045}},
     {id: 'retro', n: '复古小圆车', sub: '天蓝白顶两门小车：景点打卡奖励翻倍（¥10 → ¥20）', color: '#9fcbe6', price: 1000, len: 3.7, glb: 'car_retro', files: ['hatchback-sports'], fx: {stamp: 2}, st: {MAX: 25, ACC: 7.2, BRK: 16, steer: 1.1}},
     {id: 'mini_suv', n: '小型 SUV', sub: '樱花粉小 SUV：撞车扣分 ×0.75，新手不怕蹭', color: '#eba6b6', price: 1400, len: 4.2, glb: 'car_mini_suv', files: ['suv'], fx: {crash: .75}, st: {MAX: 27, ACC: 7.8, BRK: 16, steer: 1}},
     {id: 'wagon', n: '旅行车', sub: '长尾旅行车：网约车、外卖都 +10%', color: '#ece0c6', price: 1700, len: 4.8, glb: 'car_wagon', files: ['sedan'], fx: {fare: 1.1, food: 1.1}, st: {MAX: 30, ACC: 8.2, BRK: 16.5, steer: .95}},
-    {id: 'pickup', n: '皮卡', sub: '双排座皮卡：外卖报酬 +20%、撞车扣分 ×0.75，比货车快', color: '#e5742c', price: 1900, len: 5.3, glb: 'car_pickup', files: ['suv'], fx: {food: 1.2, crash: .75}, st: {MAX: 26, ACC: 6.8, BRK: 14.5, steer: .85}},
+    {id: 'pickup', n: '皮卡', sub: '双排座皮卡：外卖报酬 +20%、撞车扣分 ×0.75，比货车快', color: '#e5742c', price: 1900, len: 5.3, glb: 'car_pickup', glbV: 15, files: ['suv'], fx: {food: 1.2, crash: .75}, st: {MAX: 26, ACC: 6.8, BRK: 14.5, steer: .85}},
     {id: 'offroad', n: '硬派越野', sub: '方盒子越野：路边矮街具直接压过去，撞车扣分减半', color: '#c8b086', price: 2300, len: 4.7, glb: 'car_offroad', files: ['suv'], fx: {sturdy: true, crash: .5}, st: {MAX: 27, ACC: 7.4, BRK: 15, steer: .85}},
     {id: 'moto_sport', n: '街车摩托', sub: '红油箱街车：起步最猛、外卖 +10%，摔车扣分 ×1.5', color: '#d63a30', price: 2400, len: 2.1, glb: 'moto_sport', moto: true, files: [], fx: {food: 1.1, crash: 1.5}, st: {MAX: 37, ACC: 13, BRK: 19, steer: 1.2, moto: true, lean: .03}},
     {id: 'hothatch', n: '性能两厢', sub: '宽体小钢炮：全游戏操控最好', color: '#f0c21a', price: 2500, len: 4.2, glb: 'car_hothatch', files: ['hatchback-sports'], fx: {}, st: {MAX: 35, ACC: 12, BRK: 20, steer: 1.2}},
-    {id: 'convert', n: '敞篷车', sub: '两座软顶敞篷：海边兜风回体力（离海 150 米内、30 km/h 以上，回到 90）', color: '#8fd3b5', price: 2600, len: 4.0, glb: 'car_convert', files: ['sedan'], fx: {breeze: true}, st: {MAX: 32, ACC: 9.5, BRK: 18, steer: 1.05}},   // 生图建模：用户 Tripo 模型；价格性能玩法设计 2026-11-30 定
+    {id: 'convert', n: '敞篷车', sub: '两座软顶敞篷：海边兜风回体力（离海 150 米内、30 km/h 以上，回到 90）', color: '#8fd3b5', price: 2600, len: 4.0, glb: 'car_convert', glbV: 15, files: ['sedan'], fx: {breeze: true}, st: {MAX: 32, ACC: 9.5, BRK: 18, steer: 1.05}},   // 生图建模：用户 Tripo 模型；价格性能玩法设计 2026-11-30 定
     {id: 'bigsuv', n: '中大型 SUV', sub: '七座大 SUV：拼车，网约车车费 +20%、招手的人多', color: '#46494e', price: 2600, len: 5.0, glb: 'car_bigsuv', files: ['suv-luxury'], fx: {fare: 1.2, hail: 4}, st: {MAX: 29, ACC: 7.6, BRK: 15, steer: .85}},
     {id: 'evsedan', n: '新能源轿跑', sub: '溜背纯电轿跑：加速最快，辅助驾驶撞车扣分 ×0.7，网约车 +10%', color: '#9cc3da', price: 3300, len: 4.8, glb: 'car_evsedan', files: ['sedan'], fx: {fare: 1.1, crash: .7}, st: {MAX: 36, ACC: 13.5, BRK: 20, steer: 1.05}},
     {id: 'exec', n: '行政轿车', sub: '黑色行政轿车：商务单车费 ×1.5，但招手的人少', color: '#1e2124', price: 3800, len: 5.1, glb: 'car_exec', files: ['sedan'], fx: {fare: 1.5, hail: 2}, st: {MAX: 33, ACC: 9, BRK: 18, steer: .9}},
@@ -145,6 +146,7 @@ export function makeGarage(ctx, api) {
       if (sc) {const g = normalize(sc, c.len, sc.userData.flip); sc.traverse(o => {if (o.isMesh) {o.castShadow = true; o.receiveShadow = true; if (o.material) [].concat(o.material).forEach(mm => {mm.userData.toy = true;});}}); m = {group: g, wheels: glbWheels(g), src: 'kenney:' + f}; break;}
     }
     if (!m) {const t = toyModel(c); const g = new THREE.Group(); g.add(t.group); m = {group: g, wheels: t.wheels, src: 'toy'};}
+    detailVehicleDoors(THREE, m, c);
     if (energyProfile(c).type === 'electric') addElectricBadge(THREE, m.group, c.len || 1.7);
     const b = new THREE.Box3().setFromObject(m.group), sz = b.getSize(new THREE.Vector3());
     m.hl = sz.z / 2 - .1; m.hw = sz.x / 2 - .06; m.wb = sz.z * .6; m.h = sz.y;
@@ -189,8 +191,6 @@ export function makeGarage(ctx, api) {
     dress(); ctx.on && ctx.on('outfit', dress); ctx.on && ctx.on('wear', dress);}
   const puffM = new THREE.MeshStandardMaterial({color: '#e8e8e8', transparent: true, opacity: .7, roughness: 1}); puffM.userData.toy = true;
   const puffs = []; for (let k = 0; k < 6; k++) {const p = new THREE.Mesh(new THREE.IcosahedronGeometry(.22, 1), puffM.clone()); p.visible = false; scene.add(p); puffs.push(p);}
-  const door = new THREE.Group(); scene.add(door); door.visible = false;     // 驾驶座车门（程序做的一块门板，跟车身同色，开合动画用）
-  let doorMesh = null;
   const lerp = (a, b, t) => a + (b - a) * t, ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
   // 真车门（door_* 节点）：开到 66°；关门「砰」一声：低频闷响 + 一点门锁的咔哒（WebAudio 现合成，不加音频文件）
   const DOOR_OPEN = 1.15, _qd = new THREE.Quaternion(), _Yd = new THREE.Vector3(0, 1, 0);
@@ -206,13 +206,6 @@ export function makeGarage(ctx, api) {
     const lx = Math.cos(S.yaw), lz = -Math.sin(S.yaw), fx = Math.sin(S.yaw), fz = Math.cos(S.yaw);
     return {door: [S.x + lx * (hw + .05) + fx * .25, S.z + lz * (hw + .05) + fz * .25], stand: [S.x + lx * (hw + .75) + fx * .25, S.z + lz * (hw + .75) + fz * .25], seat: [S.x + lx * .35 + fx * .1, S.z + lz * .35 + fz * .1], lx, lz, fx, fz, hw};
   }
-  function makeDoor() {
-    const c = byId(G.cur); if (c.bike) return;
-    if (doorMesh) door.remove(doorMesh);
-    const m = cache[G.cur], h = Math.min(1.0, (m ? m.h : 1.5) * .45);
-    doorMesh = new THREE.Mesh(new RoundedBoxGeometry(.06, h, 1.05, 2, .03), M(c.color, {roughness: .45}));
-    doorMesh.position.set(0, 0, -.52); door.add(doorMesh);       // 铰链在门的前沿
-  }
   // camFrom：动画开始时的镜头；完成后回调 done
   function animate(kind, done) {
     const S = drive.S, c = byId(G.cur), sd = sideOf(), cam = api.camera;
@@ -223,15 +216,14 @@ export function makeGarage(ctx, api) {
     av.visible = true; av.scale.setScalar(1);
     const walkD = kind === 'in' ? Math.hypot(sd.stand[0] - st[0], sd.stand[1] - st[1]) : 0;
     const T1 = kind === 'in' ? Math.min(3.2, walkD / 3.0 + .2) : .45, T2 = .55, T3 = .7;   // 正常走路 3 米/秒   // 走过去 / 开门进出 / 关门发动
-    // 玩法设计 12-03（用户：「上车下车要打开车门……不要放一块板子就当车门打开」）：车模里有 door_fl（左前 = 驾驶座）就转这扇真车门；没有才用程序门板兜底
-    const md = cache[G.cur], realDoor = !c.bike && md && md.doors ? (md.doors.fl || null) : null;
-    if (!realDoor) makeDoor(); else {door.visible = false;}
+    // 只转模型自己的真门；摩托和电动车不生成门板，加载失败也不放假门。
+    const md = cache[G.cur], realDoor = !c.bike && !c.moto && md && md.doors ? (md.doors.fl || null) : null;
     let slammed = false;
     // 门开着的时候把内饰显示出来（不然从门洞看进去没有座椅；生图建模 12-03 提的），关上以后还原（车内视角时 drive.js 自己会打开）
     const int0 = realDoor && md.interior ? md.interior.visible : null;
     const setDoor = (op, S_) => {op = Math.max(0, Math.min(1, op));
       if (realDoor) {realDoor.quaternion.copy(realDoor.userData.q0).multiply(_qd.setFromAxisAngle(realDoor.userData.openAxis || _Yd, realDoor.userData.openSign * DOOR_OPEN * op)); if (int0 !== null) md.interior.visible = op > .01 ? true : int0;}
-      else door.rotation.y = S_.yaw - op * 1.1;};
+      };
     const closeDoor = (op, S_) => {setDoor(op, S_); if (op <= 0 && !slammed) {slammed = true; slam();}};   // 关上那一下「砰」
     let t = 0;
     const camWant = new THREE.Vector3(), look = new THREE.Vector3();
@@ -243,7 +235,6 @@ export function makeGarage(ctx, api) {
       const k = Math.min(1, t / .6); cam.position.lerpVectors(from, camWant, ease(k));
       const q = new THREE.Quaternion(); {const m4 = new THREE.Matrix4().lookAt(cam.position, look, new THREE.Vector3(0, 1, 0)); q.setFromRotationMatrix(m4);} cam.quaternion.slerpQuaternions(fromQ, q, ease(k));
       // 门：铰链放在门前沿
-      if (!c.bike && doorMesh && !realDoor) {door.visible = true; door.position.set(sd.door[0] + sd.fx * .52, S_.y + .35 + doorMesh.geometry.parameters.height / 2, sd.door[1] + sd.fz * .52); door.rotation.y = S_.yaw;}
       const legs = av.userData.legs, arms = av.userData.arms;
       if (kind === 'in') {
         if (t < T1) {         // 走到车门边
@@ -264,7 +255,7 @@ export function makeGarage(ctx, api) {
           const car = c.bike ? drive.bike : drive.car; car.position.y = S_.y - Math.sin(Math.min(1, u * 2) * Math.PI) * .09;
           puffStep(u, S_);
           if (u > .3 && u < .45) drive.flashLights && drive.flashLights(true); else drive.flashLights && drive.flashLights(false);
-        } else {cut = null; if (!c.bike) setDoor(0, S_); av.visible = false; door.visible = false; puffs.forEach(p => p.visible = false); done && done();}
+        } else {cut = null; if (!c.bike) setDoor(0, S_); av.visible = false; puffs.forEach(p => p.visible = false); done && done();}
       } else {   // 下车
         if (t < T1) {const u = t / T1; if (!c.bike) setDoor(ease(u), S_); av.visible = false;}
         else if (t < T1 + T2) {
@@ -278,7 +269,7 @@ export function makeGarage(ctx, api) {
           const sw = Math.sin(t * 11) * .5; legs[0].rotation.x = sw; legs[1].rotation.x = -sw;
           // 镜头最后几帧推到小人眼睛的位置，接上第一人称
           if (u > .55) {const w = (u - .55) / .45, eye = new THREE.Vector3(x, av.position.y + 1.62, z); cam.position.lerp(eye, ease(w)); }
-        } else {cut = null; if (!c.bike) setDoor(0, S_); av.visible = false; door.visible = false; done && done([sd.stand[0] + sd.lx * .9, sd.stand[1] + sd.lz * .9, Math.atan2(sd.lx, sd.lz)]);}
+        } else {cut = null; if (!c.bike) setDoor(0, S_); av.visible = false; done && done([sd.stand[0] + sd.lx * .9, sd.stand[1] + sd.lz * .9, Math.atan2(sd.lx, sd.lz)]);}
       }
     };
     ctx.cutscene = dt => {if (cut) cut(dt); else ctx.cutscene = null;};

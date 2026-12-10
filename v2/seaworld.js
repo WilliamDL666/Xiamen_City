@@ -4,7 +4,7 @@
 // 只做场地和不动的东西：摩天轮的转盘、吊舱归生图建模（assets/bld/ferris.glb，第 2 批）；没到之前画一圈细线占位（到了自动不画）。
 // 对外：ctx.places.seaworld = {center, entrance, ferris: {hub, axis, R, n, platform, ticket, queue, exit}, fountain, marina: {pier, berths}, shops, benches, spots}
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=707';
+import {makeFolk} from './toyfolk.js?v=708';
 
 const O = [-1990, -5240], SD = [.16, -.987];
 const FERRIS = {s: -42, t: -2, H: 45, R: 40, n: 36};
