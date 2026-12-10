@@ -10,12 +10,12 @@
 //   【12-11 地编 宠物系统】领养以后交给 pets.js：小橘变成 xm.pets 里的一只橘猫（免费），住进你的家（不止帝景苑）；家里的菜单、需要、性格都在 pets.js。
 //   这里只管鼓浪屿门口那只和领养这一步。
 // 事件：cat_adopt（领养）、cat_feed、cat_play、cat_love（亲密度变了，带数值）、cat_love100（到 100）→ achv.js。存档 xm.pet。对外 ctx.pet = {state(), home, adopted(), cat}
-import {makeCat} from './cat.js?v=718';
-import {makePets} from './pets.js?v=718';
+import {makeCat} from './cat.js?v=719';
+import {makePets} from './pets.js?v=719';
 
 export async function makePet(ctx) {
   const PETS = makePets(ctx);
-  try {(await import('./pet_shop.js?v=718')).makePetShop(ctx);} catch (e) {console.warn('宠物店', e);}
+  try {(await import('./pet_shop.js?v=719')).makePetShop(ctx);} catch (e) {console.warn('宠物店', e);}
   const PI = Math.PI;
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
   const emit = (e, v) => {try {ctx.emit && ctx.emit(e, v);} catch (err) {}};
@@ -24,8 +24,6 @@ export async function makePet(ctx) {
   const LS = 'xm.pet', S = (() => {try {return Object.assign({fed: 0, lastFeed: -1e9, adopted: false, love: 0, kib: 0, lastPlay: -1e9, lastPet: -1e9, lastDay: null, name: '小橘'}, JSON.parse(localStorage.getItem(LS)) || {});} catch (e) {return {fed: 0, lastFeed: -1e9, adopted: false, love: 0, kib: 0, lastPlay: -1e9, lastPet: -1e9, lastDay: null, name: '小橘'};}})();
   const save = () => {try {localStorage.setItem(LS, JSON.stringify(S));} catch (e) {}};
   const owns = h => {try {return ctx.homes && ctx.homes.state().owned.includes(h);} catch (e) {return false;}};
-  const love = d => {const o = S.love; S.love = Math.max(0, Math.min(100, S.love + d)); save(); if (S.love !== o) emit('cat_love', S.love); if (o < 100 && S.love >= 100) emit('cat_love100', 1);
-    for (const [k, t] of [[30, '会蹭你的腿了'], [60, '开始黏着你了'], [100, '最亲你了']]) if (o < k && S.love >= k) toast(`${S.name}${t}`, `亲密度 ${S.love}`);};
   const hm = m => `${Math.floor(m / 60)} 小时${m % 60 ? ' ' + Math.round(m % 60) + ' 分' : ''}`;
 
   // ---- 猫粮：背包里一袋 = 10 顿；先吃开着的那袋 ----

@@ -8,8 +8,8 @@
 // 平面在自己的坐标里：x 横向，z 朝海为正，y 从地板算起；整组按塔楼位置、朝海方向摆到世界里。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {buildUpper} from './penthouse_up.js?v=718';
-import {makePlayer, filmList} from './media.js?v=718';   // 影音室放片（玩法设计）
+import {buildUpper} from './penthouse_up.js?v=719';
+import {makePlayer, filmList} from './media.js?v=719';   // 影音室放片（玩法设计）
 
 export function makePenthouse(ctx, T) {
   const {THREE, scene, W, ground} = ctx;
@@ -628,7 +628,7 @@ export function makePenthouse(ctx, T) {
   const CATW = [[2.2, 15.6], [-2.5, 16], [0, 18.6], [4.4, 19.6], [-4.8, 19.2], [3.6, 8.6], [-3.6, 8.8], [6.4, 11.5]].filter(([x, z]) => inRR(x, z, 1.2));
   const catS = {x: CATW[0][0], z: CATW[0][1], tx: CATW[1][0], tz: CATW[1][1], wait: 0, pets: 0};
   const onSofa = (x, z) => {const dx = x, dz = z - LZ, r = Math.hypot(dx, dz), a = Math.atan2(dz, dx) + (Math.atan2(dz, dx) < 0 ? 2 * Math.PI : 0); return r > 3.2 && r < 4.35 && a > Math.PI + .38 && a < 2 * Math.PI - .38;};
-  const petIn = () => !!(ctx.pet && ctx.pet.home === 'dijing');   // 玩法设计 12-05：领养的小橘（pet.js）进了帝景苑，这只程序小猫就藏起来
+  const petIn = () => !!((ctx.pets && ctx.pets.at('dijing').length) || (ctx.pet && ctx.pet.home === 'dijing'));   // 地编 12-11：帝景苑住了任何一只宠物（pets.js）都藏   // 玩法设计 12-05：领养的小橘（pet.js）进了帝景苑，这只程序小猫就藏起来
   MORE.push({id: 'cat', get x() {return petIn() ? 1e6 : catS.x;}, get z() {return petIn() ? 1e6 : catS.z;}, r: 1.5, label: () => ['摸摸猫', catS.pets ? `已经摸了 ${catS.pets} 次 · 它很满意` : '家里的橘猫「沙茶」'], act: () => {catS.pets++; catS.wait = 4; snd2(700, 1050, .18, .1); setTimeout(() => snd2(1000, 600, .35, .1), 180); toast('喵～', pick(['沙茶眯着眼睛蹭你的手', '它翻过来露出肚皮', '它打了个哈欠，又趴下了', '呼噜呼噜……']));}});
   // 扫地机器人：在玄关那片地上自己转
   const vac = new THREE.Group(), vacS = {on: false, x: -2.4, z: 5.6, a: .7};
@@ -882,7 +882,7 @@ export function makePenthouse(ctx, T) {
       seat({kind: 'sit', x: TTX - .6, z: TTZ - .95, dy: -.6, face: [.3, 1], pitch: -.35, out: [TTX - .6, TTZ - 1.7]});
       if (window.xmUI && xmUI.hold) xmUI.hold('tea'); if (ctx.panelMode) ctx.panelMode('tea', true);   // 玩法设计：C 模式藏底栏、右侧 HUD（jobs.js）
         // UI设计 12-03：小游戏开着时弹窗排队、教学卡藏起来
-      import('./tea.js?v=718').then(m => m.openTea({scene: true, tea: '安溪铁观音', toast, onEnd: g => {
+      import('./tea.js?v=719').then(m => m.openTea({scene: true, tea: '安溪铁观音', toast, onEnd: g => {
         if (window.xmUI && xmUI.release) xmUI.release('tea'); if (ctx.panelMode) ctx.panelMode('tea', false);
         if (g.quit) {toast('这泡不泡了', `做完 ${g.steps || 0} 步 · ${g.score || 0} 分 · 不算数 · F 起身`); return;}
         ctx.emit?.('play_result', {id: 'tea', score: g.score});

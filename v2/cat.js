@@ -15,8 +15,9 @@ const kindOf = id => /^sofa/.test(id) ? 'sofa' : id === 'cat_tree' ? 'cat_tree' 
 export async function makeCat(ctx, opt = {}) {
   const {THREE, scene} = ctx;
   const GL = ctx.GL || new (await import('three/addons/loaders/GLTFLoader.js')).GLTFLoader();
-  const gl = await GL.loadAsync(opt.url || '../assets/bld/cat.glb?v=718');
+  const gl = await GL.loadAsync(opt.url || '../assets/bld/cat.glb?v=719');
   const root = new THREE.Group(); root.name = 'cat'; const model = gl.scene; model.scale.setScalar(opt.scale || 1); root.add(model);
+  if (opt.dress) opt.dress(model);   // 宠物品种换毛色、长相（pet_breeds.js dressCat）
   model.traverse(o => {if (o.isMesh) {o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; if (o.material) o.material.userData.toy = true;}});
   (opt.parent || scene).add(root);
   // ---- 动作：交叉淡入；jump 只放一次 ----
@@ -154,9 +155,11 @@ export async function makeCat(ctx, opt = {}) {
   function play(name, o) {if (auto) setAuto(false); return anim(name, o);}
   async function walkTo(x, z, o = {}) {if (auto) setAuto(false); else stop(); if (S.on && G) await jumpDown(tok); S.on = null; return go(x, z, !!o.run);}
   function setNight(on) {const was = S.night; S.night = !!on; if (auto && S.night && !was && Math.random() < .6) {stop(); brain(tok);}}
-  (ctx.onTod = ctx.onTod || []).push(t => setNight((t.night || 0) > .5));
-  function dispose() {stop(); auto = false; mixer.stopAllAction(); root.parent && root.parent.remove(root);}
+  const onTod = t => setNight((t.night || 0) > .5); (ctx.onTod = ctx.onTod || []).push(onTod);
+  function dispose() {stop(); auto = false; mixer.stopAllAction(); root.parent && root.parent.remove(root); const i = ctx.onTod.indexOf(onTod); if (i >= 0) ctx.onTod.splice(i, 1);
+    model.traverse(o => {if (o.isMesh) o.geometry.dispose();});}
   const state = () => ({mode: S.mode, act: curName, on: S.on ? S.on.kind : null, auto, night: S.night, x: S.x, y: S.y, z: S.z});
   update(0); if (auto) brain(tok); else anim('idle');
-  return {root, play, walkTo, update, auto: setAuto, setNight, state, pos, dispose, actions: Object.keys(ACT)};
+  const lookAt = (x, z) => {S.yaw = Math.atan2(x - S.x, z - S.z);};   // 地编 12-11：宠物吃饭、玩的时候转过去对着碗 / 猫爬架
+  return {root, play, walkTo, update, auto: setAuto, setNight, state, pos, dispose, lookAt, actions: Object.keys(ACT)};
 }
