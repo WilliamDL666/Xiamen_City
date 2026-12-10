@@ -6,8 +6,8 @@
 // 家具全用「按材质合批」的盒子、圆柱（InstancedMesh），一套房几十次绘制
 // 交互（按 F）：床睡觉、灶台做饭（煮面 / 家常菜小游戏 homecook.js）、电视（media.js）、洗澡、冰箱（grocery.js）、泡茶、洗衣机……
 //   没买的是样板间：能参观、开电视，睡觉做饭洗澡这些提示「买下后可用」
-import {sharedUI} from './mall_act.js?v=689';
-import {makePlayer, filmList} from './media.js?v=689';
+import {sharedUI} from './mall_act.js?v=690';
+import {makePlayer, filmList} from './media.js?v=690';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const FONT = '"PingFang SC","Microsoft YaHei",sans-serif';
@@ -212,7 +212,7 @@ export function makeFlat(ctx, S) {
     tv.o.visible = true; go();}
 
   // ---- 交互 ----
-  const owned = () => {try {return !ctx.homes || ctx.homes.state().owned.includes(S.id);} catch (e) {return true;}};
+  const owned = () => {try {return !ctx.homes || ctx.homes.state().owned.includes(S.home || S.id);} catch (e) {return true;}};
   const LOCK = '样板间 · 买下后可用（按 H 打开「房产」）';
   const consume = (o, ok) => {const gm = ctx.game; if (!gm || !gm.consume) return null; const r = gm.consume(Object.assign({where: S.name, key: S.name + '·' + (o.id || o.n)}, o)); if (!r.ok) {toast(r.msg); return null;} if (ok) ok(r); return r;};
   const eat = (o, ok) => consume(Object.assign({kind: 'food'}, o), ok);
@@ -240,7 +240,7 @@ export function makeFlat(ctx, S) {
   };
   let hold = null;
   async function homeCook(dish, at) {
-    try {const m = await import('./homecook.js?v=689'); const P = ctx.__P; hold = P ? {x: P.x, y: P.y, z: P.z} : null; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
+    try {const m = await import('./homecook.js?v=690'); const P = ctx.__P; hold = P ? {x: P.x, y: P.y, z: P.z} : null; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
       if (ctx.panelMode) ctx.panelMode('homecook', true); if (window.xmUI && xmUI.hold) xmUI.hold('homecook');
       const done = () => {hold = null; if (ctx.panelMode) ctx.panelMode('homecook', false); if (window.xmUI && xmUI.release) xmUI.release('homecook');};
       m.openHomeCook({dish, scene: false, allowAgain: false, toast, finishText: '吃掉', onClose: done, onEnd: r => {done(); if (!r || r.quit) return;
@@ -258,7 +258,7 @@ export function makeFlat(ctx, S) {
     const ry = y - Y; for (const r of SOLID) if (u >= r[0] && u <= r[2] && v >= r[1] && v <= r[3] && ry + 1.6 > r[4] && ry < r[5]) return true; return false;});   // SOLID 的高度是相对地板的
   (ctx.surfaces = ctx.surfaces || []).push((x, z, yNow) => {if (!built || Math.abs(yNow - Y) > 2.5) return null; const [u, v] = W2L(x, z); return walkable(u, v) ? Y : null;});
   (ctx.freeZones = ctx.freeZones || []).push((x, z, y) => {if (!built || y < Y - 1 || y > Y + H) return false; const [u, v] = W2L(x, z); return u > S.bb[0] - .5 && u < S.bb[2] + .5 && v > S.bb[1] - .5 && v < S.bb[3] + .5;});
-  (ctx.homeFlats = ctx.homeFlats || {})[S.id] = {name: S.name, inside: P => !!P && inside(P.x, P.z, P.y), L2W, W2L, Y};
+  (ctx.homeFlats = ctx.homeFlats || {})[S.id] = {home: S.home || S.id, name: S.name, inside: P => !!P && inside(P.x, P.z, P.y), L2W, W2L, Y};
   (ctx.fTake = ctx.fTake || []).push(() => !!near && walkMode());
 
   addEventListener('keydown', e => {
