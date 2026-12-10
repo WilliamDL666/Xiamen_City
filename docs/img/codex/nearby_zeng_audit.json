@@ -1,0 +1,56 @@
+{
+ "zone": "street",
+ "origin": {
+  "x": 2999.26,
+  "z": 1665.69,
+  "y": 2,
+  "yaw": -2.026,
+  "pitch": 0,
+  "vy": 0,
+  "air": false,
+  "jT": 0,
+  "land": 0
+ },
+ "rows": [
+  {
+   "id": "night:bbq",
+   "name": "阿海烧烤",
+   "ok": true,
+   "position": {
+    "x": 2999.26,
+    "z": 1665.69,
+    "y": 2,
+    "yaw": -2.023768184808177,
+    "pitch": 0,
+    "vy": 0,
+    "air": false,
+    "jT": 0,
+    "land": 0
+   },
+   "drift": 0,
+   "heightError": 0,
+   "yawError": 0,
+   "blocked": false
+  },
+  {
+   "id": "poi:肯德基:3074.5:1688.8",
+   "name": "肯德基",
+   "ok": true,
+   "position": {
+    "x": 3073.6468001921285,
+    "z": 1663.1787460954793,
+    "y": 2,
+    "yaw": 1.4257546284682687,
+    "pitch": 0,
+    "vy": 0,
+    "air": false,
+    "jT": 0,
+    "land": 0
+   },
+   "drift": 0,
+   "heightError": 0,
+   "yawError": 0,
+   "blocked": false
+  }
+ ]
+}

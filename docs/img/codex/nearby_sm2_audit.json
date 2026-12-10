@@ -1,0 +1,136 @@
+{
+ "zone": "sm2",
+ "origin": {
+  "x": 3072.643042553978,
+  "z": -6558.64141748608,
+  "y": 2.05,
+  "yaw": 0,
+  "pitch": 0,
+  "vy": 0,
+  "air": false,
+  "jT": 0,
+  "land": 0
+ },
+ "rows": [
+  {
+   "id": "sm2:s2_xintaoxiang",
+   "name": "新陶乡",
+   "ok": true,
+   "position": {
+    "x": 3085.8768354238364,
+    "z": -6529.399781009029,
+    "y": 17.65,
+    "yaw": 0.7091987755990677,
+    "pitch": 0,
+    "vy": 0,
+    "air": false,
+    "jT": 0,
+    "land": 0
+   },
+   "drift": 0,
+   "heightError": 0,
+   "yawError": 0,
+   "blocked": false
+  },
+  {
+   "id": "sm2:s2_gongxiu",
+   "name": "宫绣",
+   "ok": true,
+   "position": {
+    "x": 3013.99445721485,
+    "z": -6541.524658513685,
+    "y": 12.45,
+    "yaw": -1.3851963267950895,
+    "pitch": 0,
+    "vy": 0,
+    "air": false,
+    "jT": 0,
+    "land": 0
+   },
+   "drift": 0,
+   "heightError": 0,
+   "yawError": 0,
+   "blocked": false
+  },
+  {
+   "id": "sm2:s2_buniam",
+   "name": "不念·山海肴",
+   "ok": true,
+   "position": {
+    "x": 3009.9346594479316,
+    "z": -6563.146824041026,
+    "y": 12.45,
+    "yaw": -1.3851963267950895,
+    "pitch": 0,
+    "vy": 0,
+    "air": false,
+    "jT": 0,
+    "land": 0
+   },
+   "drift": 0,
+   "heightError": 0,
+   "yawError": 0,
+   "blocked": false
+  },
+  {
+   "id": "sm2:s2_erye",
+   "name": "二爷饕锅",
+   "ok": true,
+   "position": {
+    "x": 3018.0542549817687,
+    "z": -6519.902492986344,
+    "y": 12.45,
+    "yaw": -1.3851963267950895,
+    "pitch": 0,
+    "vy": 0,
+    "air": false,
+    "jT": 0,
+    "land": 0
+   },
+   "drift": 0,
+   "heightError": 0,
+   "yawError": 0,
+   "blocked": false
+  },
+  {
+   "id": "sm2:s2_taotaoju",
+   "name": "陶陶居",
+   "ok": true,
+   "position": {
+    "x": 3022.1140527486873,
+    "z": -6498.280327459003,
+    "y": 12.45,
+    "yaw": -1.3851963267950895,
+    "pitch": 0,
+    "vy": 0,
+    "air": false,
+    "jT": 0,
+    "land": 0
+   },
+   "drift": 0,
+   "heightError": 0,
+   "yawError": 0,
+   "blocked": false
+  },
+  {
+   "id": "sm2:s2_xibei",
+   "name": "西贝莜面村",
+   "ok": true,
+   "position": {
+    "x": 3026.173850515606,
+    "z": -6476.658161931663,
+    "y": 12.45,
+    "yaw": -1.3851963267950895,
+    "pitch": 0,
+    "vy": 0,
+    "air": false,
+    "jT": 0,
+    "land": 0
+   },
+   "drift": 0,
+   "heightError": 0,
+   "yawError": 0,
+   "blocked": false
+  }
+ ]
+}

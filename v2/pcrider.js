@@ -1,7 +1,7 @@
 // 电竞房电脑小游戏：「沙茶面快送」——俯视角骑电动车躲车（原创，玩法设计）
 // 中山路骑楼街上送外卖：← → 换车道，↑ 加速，↓ 减速；躲开出租车、私家车、BRT 公交，沿路捡起沙茶面订单。
 // 一局 90 秒，3 个餐盒（撞一次少一个，撞完提前结束）。得分 = 骑的米数 + 每碗 30 分。
-import {FONT, bestStore, pill, bigText, resultCard, blip, rng} from './pccommon.js?v=702';
+import {FONT, bestStore, pill, bigText, resultCard, blip, rng} from './pccommon.js?v=703';
 
 export function makeRider(W = 640, H = 360) {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;

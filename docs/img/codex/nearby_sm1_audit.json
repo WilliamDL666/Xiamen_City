@@ -1,0 +1,136 @@
+{
+ "zone": "sm1",
+ "origin": {
+  "x": 3234.3997846853476,
+  "z": -6702.861728564077,
+  "y": 2.05,
+  "yaw": 0,
+  "pitch": 0,
+  "vy": 0,
+  "air": false,
+  "jT": 0,
+  "land": 0
+ },
+ "rows": [
+  {
+   "id": "sm1:sm_hm",
+   "name": "H&M",
+   "ok": true,
+   "position": {
+    "x": 3237.151698559487,
+    "z": -6703.378419989707,
+    "y": 7.25,
+    "yaw": 1.7563926535902754,
+    "pitch": 0,
+    "vy": 0,
+    "air": false,
+    "jT": 0,
+    "land": 0
+   },
+   "drift": 0,
+   "heightError": 0,
+   "yawError": 0,
+   "blocked": false
+  },
+  {
+   "id": "sm1:sm_cfj",
+   "name": "周大福",
+   "ok": true,
+   "position": {
+    "x": 3226.4809565549003,
+    "z": -6729.864175879838,
+    "y": 2.05,
+    "yaw": -1.3851999999995177,
+    "pitch": 0,
+    "vy": 0,
+    "air": false,
+    "jT": 0,
+    "land": 0
+   },
+   "drift": 0,
+   "heightError": 0,
+   "yawError": 0,
+   "blocked": false
+  },
+  {
+   "id": "sm1:sm_nike",
+   "name": "Nike",
+   "ok": true,
+   "position": {
+    "x": 3246.009265856016,
+    "z": -6656.202753575893,
+    "y": 2.05,
+    "yaw": 1.7563926535902754,
+    "pitch": 0,
+    "vy": 0,
+    "air": false,
+    "jT": 0,
+    "land": 0
+   },
+   "drift": 0,
+   "heightError": 0,
+   "yawError": 0,
+   "blocked": false
+  },
+  {
+   "id": "sm1:sm_mcd",
+   "name": "麦当劳",
+   "ok": true,
+   "position": {
+    "x": 3222.7903035146796,
+    "z": -6749.52070355226,
+    "y": 7.25,
+    "yaw": -1.3851999999995177,
+    "pitch": 0,
+    "vy": 0,
+    "air": false,
+    "jT": 0,
+    "land": 0
+   },
+   "drift": 0,
+   "heightError": 0,
+   "yawError": 0,
+   "blocked": false
+  },
+  {
+   "id": "sm1:sm_walmart",
+   "name": "沃尔玛",
+   "ok": true,
+   "position": {
+    "x": 3226.0797394388264,
+    "z": -6762.348003006975,
+    "y": -2.8,
+    "yaw": 1.7563926535902754,
+    "pitch": 0,
+    "vy": 0,
+    "air": false,
+    "jT": 0,
+    "land": 0
+   },
+   "drift": 0,
+   "heightError": 0,
+   "yawError": 0,
+   "blocked": false
+  },
+  {
+   "id": "sm1:sm_wangjie",
+   "name": "SM旺街",
+   "ok": true,
+   "position": {
+    "x": 3242.7198299318693,
+    "z": -6643.375454121178,
+    "y": -2.8,
+    "yaw": -1.3851999999995177,
+    "pitch": 0,
+    "vy": 0,
+    "air": false,
+    "jT": 0,
+    "land": 0
+   },
+   "drift": 0,
+   "heightError": 0,
+   "yawError": 0,
+   "blocked": false
+  }
+ ]
+}

@@ -1,0 +1,136 @@
+{
+ "zone": "mixc",
+ "origin": {
+  "x": 1575.628204636962,
+  "z": -3572.0109655919473,
+  "y": 2.7,
+  "yaw": 0,
+  "pitch": 0,
+  "vy": 0,
+  "air": false,
+  "jT": 0,
+  "land": 0
+ },
+ "rows": [
+  {
+   "id": "mixc:mx_cloth",
+   "name": "时装",
+   "ok": true,
+   "position": {
+    "x": 1584.6879513852673,
+    "z": -3537.50613275861,
+    "y": 2.7,
+    "yaw": 0.034907346410233894,
+    "pitch": 0,
+    "vy": 0,
+    "air": false,
+    "jT": 0,
+    "land": 0
+   },
+   "drift": 0,
+   "heightError": 0,
+   "yawError": 0,
+   "blocked": false
+  },
+  {
+   "id": "mixc:mx_cinema",
+   "name": "影城",
+   "ok": true,
+   "position": {
+    "x": 1545.4618624677082,
+    "z": -3536.1362976474566,
+    "y": 14.3,
+    "yaw": 0.034907346410233894,
+    "pitch": 0,
+    "vy": 0,
+    "air": false,
+    "jT": 0,
+    "land": 0
+   },
+   "drift": 0,
+   "heightError": 0,
+   "yawError": 0,
+   "blocked": false
+  },
+  {
+   "id": "mixc:mx_kids",
+   "name": "儿童乐园",
+   "ok": true,
+   "position": {
+    "x": 1600.0036072376759,
+    "z": -3635.7004730414815,
+    "y": 14.3,
+    "yaw": -3.1066853071795753,
+    "pitch": 0,
+    "vy": 0,
+    "air": false,
+    "jT": 0,
+    "land": 0
+   },
+   "drift": 0,
+   "heightError": 0,
+   "yawError": 0,
+   "blocked": false
+  },
+  {
+   "id": "mixc:mx_cafe",
+   "name": "咖啡 · 烘焙",
+   "ok": true,
+   "position": {
+    "x": 1531.3371309902714,
+    "z": -3633.3025345082624,
+    "y": 8.5,
+    "yaw": -3.1066853071795753,
+    "pitch": 0,
+    "vy": 0,
+    "air": false,
+    "jT": 0,
+    "land": 0
+   },
+   "drift": 0,
+   "heightError": 0,
+   "yawError": 0,
+   "blocked": false
+  },
+  {
+   "id": "mixc:mx_ole",
+   "name": "Ole' 精品超市",
+   "ok": true,
+   "position": {
+    "x": 1653.509305314782,
+    "z": -3571.046630414099,
+    "y": 2.7,
+    "yaw": 1.6057036732051226,
+    "pitch": 0,
+    "vy": 0,
+    "air": false,
+    "jT": 0,
+    "land": 0
+   },
+   "drift": 0,
+   "heightError": 0,
+   "yawError": 0,
+   "blocked": false
+  },
+  {
+   "id": "mixc:mx_food",
+   "name": "闽南菜馆",
+   "ok": true,
+   "position": {
+    "x": 1497.5309603182682,
+    "z": -3579.1647097043847,
+    "y": 8.5,
+    "yaw": -1.5358889803846707,
+    "pitch": 0,
+    "vy": 0,
+    "air": false,
+    "jT": 0,
+    "land": 0
+   },
+   "drift": 0,
+   "heightError": 0,
+   "yawError": 0,
+   "blocked": false
+  }
+ ]
+}

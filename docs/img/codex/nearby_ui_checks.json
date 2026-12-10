@@ -1,0 +1,77 @@
+[
+  {
+    "check": "分页",
+    "text": "2 / 2 · 共7家"
+  },
+  {
+    "check": "Esc收起",
+    "expanded": "false"
+  },
+  {
+    "check": "N重新展开聚焦",
+    "expanded": "true",
+    "focused": "到星巴克门口"
+  },
+  {
+    "check": "离开街区",
+    "result": {
+      "P": {
+        "x": 3500,
+        "z": 1500,
+        "y": 2,
+        "yaw": 0,
+        "pitch": 0,
+        "vy": 0,
+        "air": false,
+        "jT": 0,
+        "land": 0,
+        "id": "bs_dry_1",
+        "n": "干货 1 号摊",
+        "kind": "dry",
+        "street": "开禾路"
+      },
+      "zone": "",
+      "area": "附近街区",
+      "count": 0,
+      "ready": {
+        "work": [
+          "yuehua",
+          "milktea",
+          "courier",
+          "nightmarket"
+        ],
+        "night": {
+          "hasCounter": true,
+          "hasQueue": true
+        }
+      },
+      "ms": 4.685000000149012,
+      "items": [],
+      "info": {
+        "frame": 4370,
+        "calls": 1,
+        "triangles": 2,
+        "points": 0,
+        "lines": 0
+      }
+    },
+    "visible": false
+  },
+  {
+    "check": "手机打开隐藏附近店铺",
+    "visible": false
+  },
+  {
+    "check": "960×600布局",
+    "aboveBar": true,
+    "barTop": 469,
+    "noHorizontalOverflow": true,
+    "rect": {
+      "bottom": 454.9375,
+      "right": 264,
+      "x": 16,
+      "y": 66
+    },
+    "visible": true
+  }
+]

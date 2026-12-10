@@ -1,0 +1,136 @@
+{
+ "zone": "shimao",
+ "origin": {
+  "x": -611.4228355337247,
+  "z": 504.32233047033634,
+  "y": 2.2199999999999998,
+  "yaw": 0,
+  "pitch": 0,
+  "vy": 0,
+  "air": false,
+  "jT": 0,
+  "land": 0
+ },
+ "rows": [
+  {
+   "id": "shimao:heytea",
+   "name": "喜茶",
+   "ok": true,
+   "position": {
+    "x": -591.6173133108462,
+    "z": 512.81414419423,
+    "y": 2.2199999999999998,
+    "yaw": 2.356194490192345,
+    "pitch": 0,
+    "vy": 0,
+    "air": false,
+    "jT": 0,
+    "land": 0
+   },
+   "drift": 0,
+   "heightError": 0,
+   "yawError": 0,
+   "blocked": false
+  },
+  {
+   "id": "shimao:lawson",
+   "name": "罗森",
+   "ok": true,
+   "position": {
+    "x": -580.3558636091036,
+    "z": 524.0755938959726,
+    "y": 8.3,
+    "yaw": 2.356194490192345,
+    "pitch": 0,
+    "vy": 0,
+    "air": false,
+    "jT": 0,
+    "land": 0
+   },
+   "drift": 0,
+   "heightError": 0,
+   "yawError": 0,
+   "blocked": false
+  },
+  {
+   "id": "shimao:minnan",
+   "name": "闽南小吃",
+   "ok": true,
+   "position": {
+    "x": -580.3558636091036,
+    "z": 524.0755938959726,
+    "y": 12.9,
+    "yaw": 2.356194490192345,
+    "pitch": 0,
+    "vy": 0,
+    "air": false,
+    "jT": 0,
+    "land": 0
+   },
+   "drift": 0,
+   "heightError": 0,
+   "yawError": 0,
+   "blocked": false
+  },
+  {
+   "id": "shimao:popmart",
+   "name": "泡泡玛特",
+   "ok": true,
+   "position": {
+    "x": -642.2938369686873,
+    "z": 462.13762053638885,
+    "y": 2.2199999999999998,
+    "yaw": 2.356194490192345,
+    "pitch": 0,
+    "vy": 0,
+    "air": false,
+    "jT": 0,
+    "land": 0
+   },
+   "drift": 0,
+   "heightError": 0,
+   "yawError": 0,
+   "blocked": false
+  },
+  {
+   "id": "shimao:lwinsea",
+   "name": "LWINSEA 为系",
+   "ok": true,
+   "position": {
+    "x": -684.9554084274703,
+    "z": 524.1278526932149,
+    "y": 8.3,
+    "yaw": -0.7853981633974483,
+    "pitch": 0,
+    "vy": 0,
+    "air": false,
+    "jT": 0,
+    "land": 0
+   },
+   "drift": 0,
+   "heightError": 0,
+   "yawError": 0,
+   "blocked": false
+  },
+  {
+   "id": "shimao:liangliang",
+   "name": "两两书吧",
+   "ok": true,
+   "position": {
+    "x": -690.5861332783415,
+    "z": 518.4971278423436,
+    "y": 2.2199999999999998,
+    "yaw": -0.7853981633974483,
+    "pitch": 0,
+    "vy": 0,
+    "air": false,
+    "jT": 0,
+    "land": 0
+   },
+   "drift": 0,
+   "heightError": 0,
+   "yawError": 0,
+   "blocked": false
+  }
+ ]
+}
