@@ -9,9 +9,9 @@
 // 第二批（12-11）：狗（7 个品种，dog_<品种>.glb）——狗粮、狗碗、狗窝分开；带出门：狗牵绳、猫装猫包，跟在身后 1.5～3 米，
 //   离开 25 米或卡住就瞬移到身后；开车坐副驾、骑电动车蹲踏板；一次只带一只（S.out，不存档：读档时都在家）。
 // 对外：ctx.pets = {list, at(home), add(o), canAdd(home), pickHome(), kibble(kind), eatKibble(kind), body(id), out(), HOMES, MAX}
-import {makeCat} from './cat.js?v=724';
-import {BREED, dressCat, rollTraits, traitTags, CAT_NAMES, DOG_NAMES, dogUrl} from './pet_breeds.js?v=724';
-import {SLOTS} from './decor_data.js?v=724';
+import {makeCat} from './cat.js?v=725';
+import {BREED, dressCat, rollTraits, traitTags, CAT_NAMES, DOG_NAMES, dogUrl} from './pet_breeds.js?v=725';
+import {SLOTS} from './decor_data.js?v=725';
 
 export const PET_HOMES = ['dijing', 'conrad', 'bnb', 'lianban', 'shangcheng', 'hupan', 'taiwan', 'jinshang'];
 
@@ -188,12 +188,20 @@ export function makePets(ctx) {
   async function ensureHome(h) {
     let E = H[h]; if (E && (E.loading || E.ready)) return E; E = H[h] = E || {cats: {}, inside: false};
     const g = gridOf(h); if (!g) return E; E.loading = true;
-    try {E.g = g; E.sp = spotsOf(h, g); if (!E.sp) {E.loading = false; return E;} E.props = buildProps(E.sp, kindsAt(h), gear(h)); E.ready = true;
+    try {E.g = g; E.sp = spotsOf(h, g); if (!E.sp) {E.loading = false; return E;} E.props = propsFor(E, h); E.ready = true;
       for (const p of at(h)) if (p.id !== S.out) await ensureCat(E, p);} catch (e) {console.warn('养宠物：家', h, e);}
     E.loading = false; return E;
   }
   const kindsAt = h => ({cat: at(h).some(p => !isDog(p)), dog: at(h).some(isDog)});
-  function refreshProps(h) {const E = H[h]; if (!E || !E.ready) return; if (E.props) E.props.dispose(); E.props = buildProps(E.sp, kindsAt(h), gear(h));}
+  // 夜里室内补光：新房子（home_flat.js）的地板、家具走各套自己的 litPatch；宠物、用品也接上，不然夜里比地板暗。
+  //   用品的材质是几套家共用的 MAT，接之前每套家先各复制一份（litPatch 绑的是那一套家的灯）。帝景苑走全局半球光，不用接。
+  const litOf = E => {const f = E && E.g && E.g.flat && E.g.flat.f; return f && typeof f.litPatch === 'function' ? f.litPatch : null;};
+  function litAll(E, obj) {const L = litOf(E); if (!L || !obj) return; obj.traverse(o => {if (o.isMesh) for (const m of [].concat(o.material)) if (m) try {L(m);} catch (e) {}});}
+  function propsFor(E, h) {const pr = buildProps(E.sp, kindsAt(h), gear(h)); if (litOf(E)) {const cl = new Map();
+      pr.g.traverse(o => {if (!o.isMesh) return; let m = cl.get(o.material); if (!m) {m = o.material.clone(); cl.set(o.material, m);} o.material = m;});
+      litAll(E, pr.g); const d0 = pr.dispose; pr.dispose = () => {d0(); for (const m of cl.values()) m.dispose();};}
+    return pr;}
+  function refreshProps(h) {const E = H[h]; if (!E || !E.ready) return; if (E.props) E.props.dispose(); E.props = propsFor(E, h);}
   // 模型是异步读的：读的过程中每帧还会来问「这只有身子没」，先记一个 pend，不然会重复生成一堆（第三批修）
   function ensureCat(E, p) {if (E.cats[p.id]) return Promise.resolve(E.cats[p.id]); E.pend = E.pend || {}; if (E.pend[p.id]) return E.pend[p.id];
     return (E.pend[p.id] = loadCat(E, p).finally(() => {delete E.pend[p.id];}));}
@@ -205,7 +213,7 @@ export function makePets(ctx) {
       if (gr[dog ? 'dog_bed' : 'cat_bed']) L.push({kind: 'cat_bed', x: bed.x, z: bed.z, y: E.sp.y, yaw: 0}); if (!dog && gr.cat_tree) L.push({kind: 'pet_tree', x: E.sp.play.x, z: E.sp.play.z, y: E.sp.y, yaw: E.sp.play.yaw});
       return L;}});   // 狗不上沙发、猫爬架，只认自己的窝（买了才有）
     if (H[p.home] !== E || E.cats[p.id] || p.id === S.out || p.home !== E.g.id) {c.dispose(); return E.cats[p.id] || null;}   // 读完时家已经放掉了、或者带出门了
-    c.root.name = 'pet_' + p.id; c.root.userData.noFarCull = true; c.pet = p; c.busy = 0; c.next = rnd(4, 10); E.cats[p.id] = c; return c;}
+    litAll(E, c.root); c.root.name = 'pet_' + p.id; c.root.userData.noFarCull = true; c.pet = p; c.busy = 0; c.next = rnd(4, 10); E.cats[p.id] = c; return c;}
   function dropHome(h) {const E = H[h]; if (!E) return; for (const id in E.cats) E.cats[id].dispose(); if (E.props) E.props.dispose(); delete H[h]; delete grids[h];}
   const homeCenter = h => {const g = gridOf(h); return g ? {...g.at((g.w - 1) / 2, (g.h - 1) / 2), y: g.y} : null;};
   const insideHome = (E, P) => {if (!E || !E.g || !P || Math.abs((P.y || 0) - E.g.y) > 1.6) return false; const c = E.g.cell(P.x, P.z); if (E.g.flat && E.g.flat.f.inside) return E.g.flat.f.inside(P); return c.c >= 0 && c.r >= 0 && c.c < E.g.w && c.r < E.g.h;};
