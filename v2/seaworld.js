@@ -4,7 +4,7 @@
 // 只做场地和不动的东西：摩天轮的转盘、吊舱归生图建模（assets/bld/ferris.glb，第 2 批）；没到之前画一圈细线占位（到了自动不画）。
 // 对外：ctx.places.seaworld = {center, entrance, ferris: {hub, axis, R, n, platform, ticket, queue, exit}, fountain, marina: {pier, berths}, shops, benches, spots}
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=704';
+import {makeFolk} from './toyfolk.js?v=705';
 
 const O = [-1990, -5240], SD = [.16, -.987];
 const FERRIS = {s: -42, t: -2, H: 45, R: 40, n: 36};
@@ -58,7 +58,17 @@ export async function makeSeaWorld(ctx) {
   const solid = (s0, s1, t0, t1, top) => BLK.push([Math.min(s0, s1), Math.max(s0, s1), Math.min(t0, t1), Math.max(t0, t1), top]);
 
   // ===== 1. 铺地、海边步道、栏杆、驳岸 =====
-  flat(poly, y0 + .03, '#e8dfcf');
+  // 地编 12-10：广场铺米灰色大方砖（1 米见方、带分缝、深浅错开），贴图按 (s, t) 铺，砖缝跟海岸方向走
+  let PAVE = null;
+  {const cv = document.createElement('canvas'); cv.width = cv.height = 512; const q = cv.getContext('2d'), N = 4, S = 512 / N;
+    q.fillStyle = '#b9b2a6'; q.fillRect(0, 0, 512, 512);
+    const sh = ['#e2dbcf', '#ddd5c8', '#e6dfd4', '#d8d0c2', '#e0d9cc', '#d4ccbe'];
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {q.fillStyle = sh[(i * 7 + j * 3 + i * j) % sh.length]; q.fillRect(i * S + 3, j * S + 3, S - 6, S - 6);
+      for (let k = 0; k < 60; k++) {q.fillStyle = `rgba(${k % 2 ? 255 : 120},${k % 2 ? 250 : 110},${k % 2 ? 240 : 95},.06)`; q.fillRect(i * S + 3 + ((k * 37 + i * 11) % (S - 8)), j * S + 3 + ((k * 53 + j * 17) % (S - 8)), 3, 3);}}
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 8;
+    const sh2 = new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z))), g = new THREE.ShapeGeometry(sh2); g.rotateX(-PI / 2); g.translate(0, y0 + .03, 0);
+    const pa = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < pa.count; i++) {const [ss, tt] = L(pa.getX(i), pa.getZ(i)); uv.setXY(i, ss / N, tt / N);}
+    const m = new THREE.MeshStandardMaterial({map: tex, roughness: .85}); m.userData.noToy = true; PAVE = new THREE.Mesh(g, m); PAVE.name = 'seaworld_pave'; PAVE.receiveShadow = true; scene.add(PAVE);}
   flat([...CS.map(c => P(c.s, c.tc)), ...CS.slice().reverse().map(c => P(c.s, c.tc + 9))], y0 + .045, '#b98b5e');                       // 木栈道
   for (let i = 0; i < CS.length - 1; i++) {const a = CS[i], b = CS[i + 1];
     const q = (s, t, y) => W3(s, t, y), arr = [...q(a.s, a.tc, y0), ...q(b.s, b.tc, y0), ...q(b.s, b.tc, -1.5), ...q(a.s, a.tc, y0), ...q(b.s, b.tc, -1.5), ...q(a.s, a.tc, -1.5)];
@@ -118,6 +128,13 @@ export async function makeSeaWorld(ctx) {
     for (let k = 0; k < n; k++) {const s = s0 + (k + .5) * d / n; box(s, t0 - 1.3, 2.6, d / n - 1.4, y0 + 3.8, .12, awnC[k % awnC.length]);   // 雨篷
       const nm = signs[k % signs.length], [x, z] = P(s, t0 - 2.2); SHOPS.push({n: nm, x, z, y: y0, yaw: Math.atan2(tx, tz)}); SIGNS.push({s, t: t0 - .12, y: y0 + 4.3, w: Math.min(5, d / n - 1.6), txt: nm, bg: awnC[k % awnC.length]});}
     for (let k = 0; k < Math.floor(d / 3); k++) box(s0 + 1.5 + k * 3, t0 + .4, .5, .06, y0 + H + .5, .9, '#f2f2ee');   // 屋顶平台栏杆
+    // 地编 12-10：两头山墙和背面补立面——每层一圈腰线、一排窗（夜里亮），一楼山墙中间开玻璃门 + 小雨篷
+    for (let f = 0; f <= floors; f++) box(sm, tm, t1 - t0 + .24, d + .24, y0 + f * 4.6 - (f ? .2 : 0), f ? .32 : .45, f ? '#d8d0c2' : '#bdb4a5');
+    for (let f = 0; f < floors; f++) {const wy = y0 + f * 4.6 + 1.1;
+      for (const [se, sg] of [[s0, -1], [s1, 1]]) {const nw = Math.max(2, Math.floor((t1 - t0 - 2) / 3.4));
+        for (let k = 0; k < nw; k++) {const tt = t0 + 1 + (k + .5) * (t1 - t0 - 2) / nw; if (f === 0 && Math.abs(tt - tm) < 2.6) continue; box(se + sg * .06, tt, 2.2, .1, wy, 2.2, '#9fc8dc', 'glass'); box(se + sg * .08, tt, 2.4, .06, wy - .12, .12, '#e9e4da');}
+        if (f === 0) {box(se + sg * .06, tm, 3.6, .1, y0, 3, '#8fc0d8', 'glass'); box(se + sg * 1.1, tm, 4.4, 2.2, y0 + 3.3, .12, awnC[0]); box(se + sg * .09, tm, .1, .08, y0, 3, '#6d747a');}}
+      const nb = Math.max(2, Math.floor((d - 2) / 3.6)); for (let k = 0; k < nb; k++) {const ss = s0 + 1 + (k + .5) * (d - 2) / nb; box(ss, t1 + .06, .1, 2.4, wy, 2.2, '#9fc8dc', 'glass'); box(ss, t1 + .08, .06, 2.6, wy - .12, .12, '#e9e4da');}}
     if (big) SIGNS.push({s: sm, t: t0 - .15, y: y0 + H - 2.2, w: 14, h: 2.4, txt: big, bg: '#1d5fa8', big: true});};
   const SIGNS = [];
   mall(-128, -92, 2, '#f3ece1', ['#e8733a', '#2f8fb8'], ['海鲜餐厅', '咖啡']);
@@ -182,7 +199,7 @@ export async function makeSeaWorld(ctx) {
   // ===== 5c. 文创小吃市集（地编 12-10，总策划：广场补人、小摊、遮阳伞、花坛）=====
   // 两排白帐篷摊对开（A 排 t 41 朝岸上、B 排 t 51 朝海），中间 6 米过道；南头美食区遮阳伞；靠路一排长花坛、入口两边圆花坛；过道上空灯串
   const STALL = [], AISLE = {t: 46, s0: MKT.s0 + 3, s1: MKT.s1 - 3};
-  const NM = ['文创', '手作', '馅饼', '海蛎煎', '沙茶面', '花茶', '贝壳饰品', '明信片', '烧仙草', '土笋冻', '糖画', '气球', '草帽', '拍立得', '冰粉', '鱼丸'];
+  const NM = ['文创', '奶茶', '烤串', '海蛎煎', '冰淇淋', '沙茶面', '贝壳饰品', '明信片', '手作', '烧仙草', '土笋冻', '糖画', '气球', '花茶', '冰粉', '鱼丸'];
   const VC = ['#d9534f', '#2f8fb8', '#f0b429', '#4caf6d', '#e86fa6', '#8e6cc7', '#e8733a', '#3aa6a0'];
   const GOODS = ['#f6d365', '#fda085', '#84fab0', '#8fd3f4', '#ff9a9e', '#a18cd1', '#ffffff', '#c3a37a'];
   for (let k = 0; k < 16; k++) {const row = k < 8 ? 0 : 1, s_ = -53 + (k % 8) * 6, t_ = row ? 51 : 41, fd = row ? -1 : 1, c = VC[k % 8];   // fd：摊位朝向（+t / −t）
@@ -192,7 +209,7 @@ export async function makeSeaWorld(ctx) {
     box(s_, t_ + fd * 1.05, .7, 2.6, y0, .9, '#f4efe6'); box(s_, t_ + fd * 1.05, .78, 2.7, y0 + .9, .05, c);                                       // 柜台
     for (let j = 0; j < 5; j++) box(s_ - 1 + j * .5, t_ + fd * 1.05, .34, .34, y0 + .95, .16 + (j % 3) * .07, GOODS[(j + k) % 8]);                 // 货
     box(s_, t_ - fd * 1.2, .5, 2.4, y0, 1.2, '#d6cdbd');                                                                                        // 后面货架
-    SIGNS.push({s: s_, t: t_ + fd * 1.47, y: y0 + 2.12, w: 2.6, h: .3, txt: NM[k], bg: c, face: fd > 0 ? 1 : -1});
+    box(s_, t_ + fd * 1.53, .05, 2.8, y0 + 2.36, .92, '#ffffff'); SIGNS.push({s: s_, t: t_ + fd * 1.57, y: y0 + 2.4, w: 2.66, h: .84, txt: NM[k], bg: c, face: fd > 0 ? 1 : -1, fit: true});   // 帐篷前沿竖一块大招牌，远处也看得清
     solid(s_ - 1.45, s_ + 1.45, Math.min(t_ - fd * 1.45, t_ + fd * 1.4), Math.max(t_ - fd * 1.45, t_ + fd * 1.4), y0 + 1);
     STALL.push({s: s_, t: t_, fd, n: NM[k]});}
   // 过道灯串：两排帐篷顶之间拉 8 根，夜里亮
@@ -232,12 +249,13 @@ export async function makeSeaWorld(ctx) {
       if (j < N && j % 1 === 0) {const g = new THREE.SphereGeometry(.07, 6, 4); g.translate(p[0], p[1] - .1, p[2]); add(g, ['#ffd27a', '#ff8a8a', '#8ad0ff', '#b7ff8a'][j % 4], 'lit');}}}}
   // ===== 6. 招牌（一张贴图集）=====
   {const cw = 512, ch = 96, cv = document.createElement('canvas'); cv.width = cw; cv.height = ch * SIGNS.length; const q = cv.getContext('2d');
-    SIGNS.forEach((g, i) => {q.fillStyle = g.bg; q.fillRect(0, i * ch, cw, ch); q.fillStyle = '#ffffff'; q.font = `bold ${g.big ? 70 : 54}px "Microsoft YaHei","SimHei",sans-serif`; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(g.txt, cw / 2, i * ch + ch / 2 + 3);});
+    SIGNS.forEach((g, i) => {q.fillStyle = g.bg; q.fillRect(0, i * ch, cw, ch); q.fillStyle = '#ffffff'; q.font = `bold ${g.fit ? Math.min(84, Math.floor(ch * g.w / g.h * .86 / g.txt.length)) : g.big ? 70 : 54}px "Microsoft YaHei","SimHei",sans-serif`; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(g.txt, cw / 2, i * ch + ch / 2 + 3);});
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     const pos = [], uv = []; SIGNS.forEach((g, i) => {const h = g.h || g.w * ch / cw * 1.1, fc = g.face || -1, v1 = 1 - i / SIGNS.length, v0 = v1 - 1 / SIGNS.length;
       const a = W3(g.s - g.w / 2, g.t, g.y), b = W3(g.s + g.w / 2, g.t, g.y), c = W3(g.s + g.w / 2, g.t, g.y + h), d = W3(g.s - g.w / 2, g.t, g.y + h);
       // 朝 −t（海那边）看：s 增大的方向在左手，所以 u 反过来
-      pos.push(...a, ...b, ...c, ...a, ...c, ...d); if (g.face === 1) uv.push(0, v0, 1, v0, 1, v1, 0, v0, 1, v1, 0, v1); else uv.push(1, v0, 0, v0, 0, v1, 1, v0, 0, v1, 1, v1);});   // face 1：从岸上这边看
+      pos.push(...a, ...b, ...c, ...a, ...c, ...d); const ua = g.fit ? .5 - Math.min(.5, ch * g.w / g.h / cw / 2) : 0, ub = 1 - ua;   // fit：招牌宽高比裁格子中间一段，字就大
+      if (g.face === 1) uv.push(ua, v0, ub, v0, ub, v1, ua, v0, ub, v1, ua, v1); else uv.push(ub, v0, ua, v0, ua, v1, ub, v0, ua, v1, ub, v1);});   // face 1：从岸上这边看
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
     const m = new THREE.MeshStandardMaterial({map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: .3, roughness: .6, side: THREE.DoubleSide}); m.userData.noToy = true; const me = new THREE.Mesh(g, m); me.name = 'seaworld_signs'; scene.add(me);
     (ctx.onTod = ctx.onTod || []).push(tt => {m.emissiveIntensity = .3 + .8 * (tt.night || 0);});}
