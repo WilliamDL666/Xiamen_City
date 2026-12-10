@@ -9,8 +9,8 @@
 // 对外 ctx.avatar = {get(), set(look), mesh, snapshot(opts), profile(), setName(n), third(), setThird(on), hint(), tris(), walkCam(P, dt)}
 //   snapshot({w = 300, h = 380, bg = '#d6ebf7', frame = 'bust', look, type}) → 正脸半身照 dataURL（身份证用；frame: 'bust' 半身 / 'face' 脸 / 'full' 全身；bg: null 透明底）
 //   ctx.openCharCreate({first}) 打开捏脸换装界面（charcreate.js）；保存后发 ctx.emit('avatar', look)，改名发 ctx.emit('profile', profile)
-import {makeToy} from './toy.js?v=699';
-import {AV_DEFAULT, normLook, makeStage, countTris} from './avatar_parts.js?v=699';
+import {makeToy} from './toy.js?v=700';
+import {AV_DEFAULT, normLook, makeStage, countTris} from './avatar_parts.js?v=700';
 
 export function makeAvatar(ctx) {
   const {THREE, scene, camera, renderer} = ctx, TOY = makeToy(THREE), PI = Math.PI;
@@ -139,6 +139,12 @@ export function makeAvatar(ctx) {
     const g = ctx.ground ? ctx.ground(x, z) : -1e9; if (g > .45 && y < g + .25 && g < P.y + 3) return true;   // 地形（陆地）挡着：上坡、台阶后面
     return !!(ctx.blocked && ctx.blocked(x, z, Math.max(P.y, y - 1.2), true));   // 楼、墙、室内隔断（走路同一套）；矮栏杆、路灯、树不挡镜头
   };
+  const mrc = new THREE.Raycaster(), md = new THREE.Vector3();
+  const metroGrp = P => {   // 玩家在哪座地铁站的地下部分（站中心 140 米内、站中心地面往下）：返回这站的站体组
+    const M = ctx.metro; if (!M || !M.stations) return null;
+    for (const s of M.stations) if (s.grp && P.y < s.G - .3 && Math.hypot(P.x - s.x, P.z - s.z) < 140) return s.grp;
+    return null;
+  };
   function walkCam(P, dt) {
     const walking = !ctx.getMode || ctx.getMode() === 'walk';
     if (walking) checkInside(P, dt);
@@ -158,8 +164,15 @@ export function makeAvatar(ctx) {
       if (!h && indoor) for (const sf of ctx.surfaces || []) {const fy = sf(x, z, y + .35); if (fy !== null && fy !== undefined && fy > P.y + 1.9 && fy < y + .35) {h = true; break;}}   // 室内：楼上那层地板就是天花板
       if (h) {hit = Math.max(.3, s - .3); break;}
     }
-    // 屋里身后太窄（镜头要贴到后脑勺）：这一会儿用第一人称，退开一点再回第三人称（有一段回差，不来回闪）
-    if (indoor) {if (fpHold ? hit < 1.25 : hit < .9) {fpHold = true; used = false; tInit = false; lastX = null; glow.intensity = 0; return;} fpHold = false;}
+    // 地编 12-10 地铁净空：站里、楼梯和出入口通道的顶板、楼板不在 blocked 里，下楼时身后 3.5 米的镜头会钻进站厅楼板、看到楼板里面
+    // → 在站附近、地面以下时，从头顶目标点往镜头打一条射线，碰到这站的站体（含装修、出入口）就把镜头拉到碰点前 0.45 米
+    const mg = metroGrp(P);
+    if (mg && hit > .35) {
+      mrc.set(tgt, md.copy(f).negate()); mrc.near = .2; mrc.far = hit + .45; mrc.camera = camera;
+      for (const h of mrc.intersectObject(mg, true)) {if (!h.object.visible || h.object.isSprite || h.object.isPoints || h.object.isLine) continue; hit = Math.max(.3, Math.min(hit, h.distance - .45)); break;}
+    }
+    // 屋里（或地铁里）身后太窄（镜头要贴到后脑勺）：这一会儿用第一人称，退开一点再回第三人称（有一段回差，不来回闪）
+    if (indoor || mg) {if (fpHold ? hit < 1.25 : hit < .9) {fpHold = true; used = false; tInit = false; lastX = null; glow.intensity = 0; return;} fpHold = false;}
     if (hit < curD) curD = hit; else curD += (hit - curD) * (1 - Math.exp(-dt * 5));
     {const n = ctx.U && ctx.U.uNight ? ctx.U.uNight.value : 0, a = Math.max(0, Math.min(1, (n - .45) / .4));   // 夜里跟随补光
       glow.intensity = GLOW * a * a * (3 - 2 * a); if (glow.intensity) glow.position.set(P.x - f.x * .9, P.y + 2.1 * k, P.z - f.z * .9);}   // 身后偏镜头一侧、头顶上方：脸和背都照到，头顶不过曝
@@ -220,7 +233,7 @@ export function makeAvatar(ctx) {
   }
 
   // ---------------- 捏脸界面入口 ----------------
-  ctx.openCharCreate = (opts = {}) => import('./charcreate.js?v=699').then(m => m.openCharCreate(ctx, opts)).catch(e => console.error('捏脸界面', e));
+  ctx.openCharCreate = (opts = {}) => import('./charcreate.js?v=700').then(m => m.openCharCreate(ctx, opts)).catch(e => console.error('捏脸界面', e));
   const titleGone = () => !document.getElementById('load') && !document.getElementById('xtitle');
   {const iv = setInterval(() => {
     if (!titleGone()) return; clearInterval(iv);

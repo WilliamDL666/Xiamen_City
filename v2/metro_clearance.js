@@ -10,7 +10,15 @@ export function rampVolume(a, b, y0, y1, hw) {
 }
 export function stationVolumes(RAMP, G, W2L) {
   // 总策划 12-06：只给站厅→站台的楼梯开井；地面出入口楼梯不切（切了以后顶板悬空、后墙漏空，用户「每个站都穿模挡住然后空掉」）
-  return RAMP.filter(r => !r.world).map(r => rampVolume([0, r.top], [0, r.bot], r.ya - G, r.yb - G, 2.35));
+  const out = RAMP.filter(r => !r.world).map(r => rampVolume([0, r.top], [0, r.bot], r.ya - G, r.yb - G, 2.35));
+  // 地编 12-10：出入口楼梯从车站顶板底下穿过的（将军祠 3 号口、吕厝 4A 口），头会穿过站厅吊顶和顶板 → 只开一条窄井：
+  //   宽 = 楼梯宽 − 两边各 0.15（墙、栏杆不碰），高 = 台阶面上 0.35～2.4 米（不往下切，吊顶不整列掏空），楼梯底最后 0.8 米不切（门头那面墙留着）
+  //   别的口楼梯上方本来没有车站几何，这条井切不到东西，模型不变
+  for (const r of RAMP) if (r.world) {
+    const w = r.world, a = W2L(w.ax, w.az), b = W2L(w.bx, w.bz), L = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(0, (L - .8) / L), e = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+    out.push(Object.assign(rampVolume([a[1], a[0]], [e[1], e[0]], r.ya - G, r.ya - G + (r.yb - r.ya) * k, w.w / 2 - .15), {head: 2.4, noRoof: true}));
+  }
+  return out;
 }
 
 // 三角形减去凸保护体；相交边插值所有属性，不能整面丢弃，否则长顶板会被误删。
@@ -23,7 +31,7 @@ export function cutClearance(THREE, geometry, volumes, roof = false, keepRails =
       if (ina !== inb) {const t = da / (da - db); out.push(a.map((v, k) => v + (b[k] - v) * t));} if (inb) out.push(b);} return out;};
   const planes = volumes.map(v => {const {a, tx, tz, px, pz, len, hw, slope, y0} = v, t0 = tx * a[0] + tz * a[1], s0 = px * a[0] + pz * a[1]; return [
     [tx, 0, tz, -t0], [-tx, 0, -tz, len + t0], [px, 0, pz, hw - s0], [-px, 0, -pz, hw + s0],
-    [-slope * tx, 1, -slope * tz, slope * t0 - y0 - (roof ? -100 : .35)], [slope * tx, -1, slope * tz, y0 + METRO_HEADROOM - slope * t0]];});
+    [-slope * tx, 1, -slope * tz, slope * t0 - y0 - (roof && !v.noRoof ? -100 : .35)], [slope * tx, -1, slope * tz, y0 + (v.head ?? METRO_HEADROOM) - slope * t0]];});
   let changed = false;
   for (let i = 0; i < g.attributes.position.count; i += 3) {
     let polys = [Array.from({length: 3}, (_, j) => attrs.flatMap(([, a]) => Array.from({length: a.itemSize}, (_, k) => a.array[(i + j) * a.itemSize + k])))];
@@ -31,7 +39,7 @@ export function cutClearance(THREE, geometry, volumes, roof = false, keepRails =
       for (const poly of polys) {if (planes[vi].some(n => poly.every(p => val(p, n) <= eps))) {next.push(poly); continue;}
         if (keepRails && poly.every(p => p[pi + 1] - v.y0 - v.slope * ((p[pi] - v.a[0]) * v.tx + (p[pi + 2] - v.a[1]) * v.tz) < 1.4)) {next.push(poly); continue;}
         let inside = poly; const outside = []; for (const n of planes[vi]) {if (inside.length < 3) break; const part = clip(inside, n, -1); if (part.length >= 3) outside.push(part); inside = clip(inside, n, 1);}
-        if (inside.length >= 3) {changed = true; next.push(...outside);} else next.push(poly);
+        if (inside.length >= 3) {changed = true; next.push(...outside); if (v.noRoof) {const R = v.rec || (v.rec = {t0: 1e9, t1: -1e9, bins: {}}); for (const p of inside) {const t = (p[pi] - v.a[0]) * v.tx + (p[pi + 2] - v.a[1]) * v.tz, y = p[pi + 1]; if (y < v.y0 + v.slope * t + 1.2) continue; R.t0 = Math.min(R.t0, t); R.t1 = Math.max(R.t1, t); const k = Math.floor(t / .5); R.bins[k] = Math.min(R.bins[k] ?? 1e9, y);}}} else next.push(poly);
       } polys = next;
     }
     for (const poly of polys) for (let j = 1; j < poly.length - 1; j++) {const tri = [poly[0], poly[j], poly[j + 1]], a = tri[0], b = tri[1], c = tri[2], ab = [b[pi] - a[pi], b[pi + 1] - a[pi + 1], b[pi + 2] - a[pi + 2]], ac = [c[pi] - a[pi], c[pi + 1] - a[pi + 1], c[pi + 2] - a[pi + 2]];
@@ -40,4 +48,26 @@ export function cutClearance(THREE, geometry, volumes, roof = false, keepRails =
   if (!changed) {if (g !== geometry) g.dispose(); return geometry;}
   const out = new THREE.BufferGeometry(); attrs.forEach(([name, a], i) => {const data = new Float32Array(result.length * a.itemSize); result.forEach((v, j) => {for (let k = 0; k < a.itemSize; k++) data[j * a.itemSize + k] = v[offsets[i] + k];}); out.setAttribute(name, new THREE.BufferAttribute(data, a.itemSize, a.normalized));});
   out.computeBoundingBox(); out.computeBoundingSphere(); if (g !== geometry) g.dispose(); geometry.dispose(); return out;
+}
+
+// 地编 12-10：出入口窄井切过的地方补面（不然从楼梯上能透过顶板切口看到天、看到外面的楼）：
+//   井顶一块斜板（台阶面上 head 米）、两侧各一面立墙（从切掉的最低处到井顶）、楼梯下端那头一面端墙。站内坐标（X=v、Z=u、Y 相对站中心地面），面都朝井里
+export function clearanceCaps(THREE, volumes) {
+  const pos = [];
+  const P = (v, t, s, y) => [v.a[0] + v.tx * t + v.px * s, y, v.a[1] + v.tz * t + v.pz * s];
+  const top = (v, t) => v.y0 + v.slope * t + v.head;
+  const quad = (a, b, c, d) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+  for (const v of volumes || []) {
+    const R = v.rec; if (!v.noRoof || !R || R.t1 - R.t0 < .05) continue;
+    const t0 = Math.max(0, R.t0), t1 = Math.min(v.len, R.t1), hw = v.hw;
+    quad(P(v, t0, -hw, top(v, t0)), P(v, t0, hw, top(v, t0)), P(v, t1, hw, top(v, t1)), P(v, t1, -hw, top(v, t1)));   // 井顶
+    // 两侧立墙：每 0.5 米一段，从这段切掉的最低处（只算台阶面 1.2 米以上的，栏杆、矮装饰不算）到井顶
+    const ks = Object.keys(R.bins).map(Number).sort((a, b) => a - b);
+    for (const k of ks) {const ta = Math.max(t0, k * .5), tb = Math.min(t1, k * .5 + .5), lo = R.bins[k]; if (tb - ta < .01) continue;
+      for (const sg of [-1, 1]) {const s = sg * hw; quad(P(v, ta, s, Math.min(lo, top(v, ta))), P(v, tb, s, Math.min(lo, top(v, tb))), P(v, tb, s, top(v, tb)), P(v, ta, s, top(v, ta)));}}
+    const lo1 = R.bins[ks[ks.length - 1]];
+    if (lo1 < top(v, t1) - .02) quad(P(v, t1, hw, lo1), P(v, t1, -hw, lo1), P(v, t1, -hw, top(v, t1)), P(v, t1, hw, top(v, t1)));   // 下端端墙（只封切口那一截）
+  }
+  if (!pos.length) return null;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); g.computeBoundingSphere(); return g;
 }
