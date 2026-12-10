@@ -1749,6 +1749,7 @@ def wpoly(w):
 
 
 greens, waters, trees, lamps = [], [], [], []
+OWN_POOL, own_pools = {403660154, 403660155}, []
 if not HANDBEACH.is_empty: greens.append((HANDBEACH, 'sand'))
 GT = {'park': 'park', 'garden': 'park', 'grass': 'grass', 'forest': 'wood', 'wood': 'wood', 'scrub': 'wood', 'recreation_ground': 'grass',
       'cemetery': 'grass', 'pitch': 'pitch', 'track': 'track', 'meadow': 'grass', 'golf_course': 'grass', 'beach': 'sand', 'stadium': 'grass'}
@@ -1761,6 +1762,8 @@ for w in ways:
         p = wpoly(w)
         if p is not None and p.area > 30:
             waters.append(p)
+            if w.get('id') in OWN_POOL:   # 地编 12-10：厦门市游泳馆的两块池子照样挖低（湖底 = 水位 − 1），但不出湖水面——v2/swimhall.js 自己做池子
+                own_pools.append(p)
         continue
     if not kind:
         continue
@@ -2564,7 +2567,7 @@ for i in range(I0, I1 + 1):
         d = bins.get((i, j), {})
         c = {'b': d.get('b', []), 't': d.get('t', []), 'l': d.get('l', []), 'z': d.get('z', []), 'fu': d.get('fu', []), 'pk': d.get('pk', []), 'ar': d.get('ar', []),
              'car': rings(carU.intersection(cb)), 'side': rings(sideU.intersection(cb)), 'foot': rings(footU.intersection(cb)),
-             'water': [[lv, rg] for wc, lv in WCOMP if wc.intersects(cb) for rg in rings(wc.intersection(cb), .5)],
+             'water': [[lv, rg] for wc, lv in WCOMP if wc.intersects(cb) and not any(wc.intersects(q) for q in own_pools) for rg in rings(wc.intersection(cb), .5)],
              'green': {k: rings(g.intersection(cb), .6) for k, g in greenK.items()},
              'mk': {tp: lines(g.intersection(cb)) for tp, g in markU.items()}}
         c['green'] = {k: v for k, v in c['green'].items() if v}

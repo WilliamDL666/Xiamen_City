@@ -4,14 +4,13 @@
 //   · 体育场：外圈近乎正圆（半径约 110 米，外圈是一圈米色铺地），里面 8 道红色跑道 + 天然草足球场；看台两侧宽、两头窄，
 //     西、东两侧看台上方各一片白色膜结构顶棚（锯齿状尖顶）；照明灯塔按常见做法放在四个斜角（卫星图看不清，待核实）
 //   · 东侧白色大楼（长约 180 米）当「体育馆」：南半边是比赛馆（室内木地板篮球场 + 两侧看台），北半边训练馆、中间连廊只做外壳
-//   · 东南那栋狭长的粉红屋顶楼（约 107 × 48 米）当「游泳馆」：形状正好放下 50 米池 + 跳水池（跳台 3 / 5 / 7.5 / 10 米、1 米 / 3 米跳板）
-//     ——这两栋哪个是哪个没有实景依据，资料到了如果反了就对调
+//   · 游泳馆 12-10 搬到文园路 97 号（swimhall.js，资料：厦门市游泳馆不在体育中心里）；以前当游泳馆的东南粉红屋顶长楼还给城市
 //   · 体育场南面一排室外篮球场（绿场地红边）、西面网球场（蓝色），都用铁丝网围着；西边体育场外的铺地广场当「广场舞」场地
-// 对玩法设计：ctx.sports 里登记 tracks（tyzx 跑道）、pitches（体育场足球场）、hoops（篮筐：馆内 2 个 + 室外每块 2 个）、pool（50 米池泳道）、dance（广场舞）
+// 对玩法设计：ctx.sports 里登记 tracks（tyzx 跑道）、pitches（体育场足球场）、hoops（篮筐：馆内 2 个 + 室外每块 2 个）、dance（广场舞）；pool 在 swimhall.js
 // 人：广场舞阿姨 19:00–21:00；踢毽子的早上、傍晚；体育场外圈早晚有人跑步
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=694';
-import {loadProp, placeProp} from './sportprops.js?v=694';
+import {makeFolk} from './toyfolk.js?v=695';
+import {loadProp, placeProp} from './sportprops.js?v=695';
 
 const C0 = [1380.6, -5082.7], U = [.2831, .9591];                // 体育场中心、长轴（朝南略偏东）
 const STAD = [[1275.1, -5052.9], [1270.9, -5079.1], [1273.1, -5107.5], [1283.9, -5138.0], [1311.6, -5170.4], [1339.9, -5187.5], [1371.0, -5193.8], [1394.3, -5191.1], [1414.7, -5182.9], [1449.1, -5166.4], [1470.8, -5146.5], [1484.5, -5119.7], [1484.3, -5080.9], [1476.0, -5050.4], [1458.3, -5016.7], [1439.0, -4990.9], [1415.4, -4976.0], [1391.0, -4970.9], [1366.0, -4972.3], [1337.4, -4978.3], [1309.5, -4991.4], [1290.1, -5007.3], [1279.4, -5023.9], [1275.1, -5052.9]];
@@ -44,7 +43,7 @@ export async function makeSportsCenter(ctx) {
   ctx.sports.hoops = ctx.sports.hoops || [];
 
   // 城市里原地的楼块（看台被当成两栋长楼、两座馆的体块）藏掉，场地上不长树
-  if (ctx.city && ctx.city.hideAt) {ctx.city.hideAt(C0[0], C0[1], 112); for (const [x, z] of [[1569, -5121], [1544, -5170], [1600, -5060], [1610, -4992]]) ctx.city.hideAt(x, z, 40);}
+  if (ctx.city && ctx.city.hideAt) {ctx.city.hideAt(C0[0], C0[1], 112); for (const [x, z] of [[1569, -5121], [1544, -5170], [1600, -5060]]) ctx.city.hideAt(x, z, 40);}
   const pip = (r, x, z) => {let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) {const [xi, zi] = r[i], [xj, zj] = r[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c;} return c;};
 
   // ===== 体育场看台：沿从中心出发的射线分 240 个截面；内沿 = 跑道外 2.5 米，外沿 = 椭圆（两头 103、两侧 93）=====
@@ -62,13 +61,10 @@ export async function makeSportsCenter(ctx) {
     const S = secAt(Math.atan2(b, a)); if (S.gate) return null;
     if (r < S.rin || r > S.rout) return null; const k = Math.floor((r - S.rin) / DEP); return y0 + (k < S.n ? (k + 1) * RISE : S.H);};
 
-  // ===== 体育馆、游泳馆：楼的坐标系 =====
+  // ===== 体育馆：楼的坐标系 =====
   // 体育馆：比赛馆沿长轴 a 15～105、b −222～−162（60 米宽）；训练馆 a −75～−25；中间连廊
   const AR = frame(P(60, -192), ux, uz);                                     // s 沿长轴（朝南），t = s 顺时针 90°（朝东）……下面统一用 AR.P(s, t)
   const ARL = 45, ARW = 30, ARH = 17;                                        // 半长、半宽、高
-  // 游泳馆：a 128～176、b −141～−248 → 长边沿 b（东西向）
-  const PO = frame(P(152, -194.5), vx, vz);                                  // s 沿 v（朝西），t 朝……
-  const POL = 53.5, POW = 24, POH = 12.5, DECK = 1.3, WATER = 1.0;
   const inBox = (F, hl, hw, x, z, m = 0) => {const [s, t] = F.L(x, z); return Math.abs(s) < hl + m && Math.abs(t) < hw + m;};
   // 墙：线段 + 门洞，挡人
   const WALLS = [];
@@ -78,47 +74,35 @@ export async function makeSportsCenter(ctx) {
     for (const [a, b] of cuts) {const p0 = F.P(s0 + (s1 - s0) * a / L, t0 + (t1 - t0) * a / L), p1 = F.P(s0 + (s1 - s0) * b / L, t0 + (t1 - t0) * b / L); WALLS.push({p0, p1, h});}
     return cuts;};
   const segD = (x, z, p0, p1) => {const dx = p1[0] - p0[0], dz = p1[1] - p0[1], t = Math.max(0, Math.min(1, ((x - p0[0]) * dx + (z - p0[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(p0[0] + dx * t - x, p0[1] + dz * t - z);};
-  const ARDOOR = [[ARL, 8]], PODOOR = [[2 * POL - 12, 6]];   // 门洞位置按「从墙起点量的距离」：体育馆西墙正中，游泳馆南墙东头
+  const ARDOOR = [[ARL, 8]];   // 门洞位置按「从墙起点量的距离」：体育馆西墙正中
   wallSeg(AR, -ARL, -ARW, ARL, -ARW, ARH); wallSeg(AR, -ARL, ARW, ARL, ARW, ARH, ARDOOR); wallSeg(AR, -ARL, -ARW, -ARL, ARW, ARH); wallSeg(AR, ARL, -ARW, ARL, ARW, ARH);
   const NWA = WALLS.length;
-  wallSeg(PO, -POL, -POW, POL, -POW, POH, PODOOR); wallSeg(PO, -POL, POW, POL, POW, POH); wallSeg(PO, -POL, -POW, -POL, POW, POH); wallSeg(PO, POL, -POW, POL, POW, POH);
   // 比赛馆里两侧看台：沿 s 方向的长条，t = ±(7.5 + 4) 往外 12 级
   const AST = {t0: 11.5, n: 12, dep: .85, rise: .45, s: 30};
   const arenaStand = (x, z) => {if (!inBox(AR, ARL, ARW, x, z)) return null; const [s, t] = AR.L(x, z); if (Math.abs(s) > AST.s) return null; const d = Math.abs(t) - AST.t0; if (d < 0) return null; const k = Math.floor(d / AST.dep); return y0 + Math.min(AST.n, k + 1) * AST.rise;};
-  // 游泳馆：池岸抬高 1.3 米（门口一段坡道），50 米池、跳水池里水面 1.0 米，站在池里按 0.75 米算（玩法设计接游泳）
-  const POOL = {s0: -36, s1: 14, t0: -12.5, t1: 12.5}, DIVE = {s0: 19, s1: 44, t0: -10.5, t1: 10.5}, POST = {t0: -24, t1: -15, n: 8};
-  const inR = (s, t, r) => s > r.s0 && s < r.s1 && t > r.t0 && t < r.t1;
-  const poolAt = (x, z) => {if (!inBox(PO, POL, POW, x, z)) return null; const [s, t] = PO.L(x, z);
-    if (inR(s, t, POOL) || inR(s, t, DIVE)) return y0 + .75;
-    if (t < -POW + 6 && Math.abs(s - (POL - 12)) < 3.2 && t < POST.t0 + 1) return null;   // 门口坡道另算
-    if (t > POST.t0 - .01 && t < POST.t1 && s > -36 && s < 14) {const k = Math.floor((t - POST.t0) / 1.1); return y0 + DECK + Math.min(POST.n, POST.n - k) * .4;}
-    return y0 + DECK;};
-  const rampAt = (x, z) => {const [s, t] = PO.L(x, z); if (Math.abs(s - (POL - 12)) > 3 || t < -POW - 4.5 || t > -POW + 6.5) return null; return y0 + DECK * Math.max(0, Math.min(1, (t + POW + 4.5) / 6));};
-  ctx.surfaces.push(bowlAt, arenaStand, poolAt, rampAt);
+  ctx.surfaces.push(bowlAt, arenaStand);
   (ctx.blockers = ctx.blockers || []).push((x, z, y) => {
     if (Math.abs(x - 1450) > 260 || Math.abs(z + 5080) > 220) return false;
     for (const w of WALLS) if (y < y0 + w.h - .5 && segD(x, z, w.p0, w.p1) < .45) return true;
     const h = bowlAt(x, z); if (h != null && h > y + .75) return true;
     return false;});
-  (ctx.freeZones = ctx.freeZones || []).push((x, z) => inBox(AR, ARL - .3, ARW - .3, x, z) || inBox(PO, POL - .3, POW - .3, x, z));
-  {const prev = ctx.noTree; ctx.noTree = (x, z, sc) => {const [a, b] = AB(x, z); return Math.hypot(a, b) < 116 || inBox(AR, ARL + 2, ARW + 2, x, z) || inBox(PO, POL + 2, POW + 2, x, z) || !!(prev && prev(x, z, sc));};}
+  (ctx.freeZones = ctx.freeZones || []).push((x, z) => inBox(AR, ARL - .3, ARW - .3, x, z));
+  {const prev = ctx.noTree; ctx.noTree = (x, z, sc) => {const [a, b] = AB(x, z); return Math.hypot(a, b) < 116 || inBox(AR, ARL + 2, ARW + 2, x, z) || !!(prev && prev(x, z, sc));};}
 
   // 馆内篮筐、泳道、广场舞点位
   const hoopsIn = [-1, 1].map(sg => {const rim = AR.P(sg * (14 - 1.575), 0), ft = AR.P(sg * (14 - 5.8), 0), tp = AR.P(sg * (14 - 1.575 - 6.75), 0); return {id: 'tyzx_in' + (sg > 0 ? 'S' : 'N'), n: '体育馆篮球场', x: rim[0], z: rim[1], y: y0 + 3.05, yaw: Math.atan2(-AR.sx * sg, -AR.sz * sg), ft: {x: ft[0], z: ft[1]}, tp: {x: tp[0], z: tp[1]}, indoor: true};});
   ctx.sports.hoops.push(...hoopsIn);
-  const LANES = []; for (let k = 0; k < 10; k++) {const t = POOL.t0 + 2.5 * (k + .5), a = PO.P(POOL.s0, t), b = PO.P(POOL.s1, t); LANES.push({x0: a[0], z0: a[1], x1: b[0], z1: b[1]});}
-  ctx.sports.pool = {id: 'tyzx', n: '体育中心游泳馆', y: y0 + WATER, len: 50, laneW: 2.5, lanes: LANES, deck: y0 + DECK};
   const DANCE = P(0, 128); ctx.sports.dance = {id: 'tyzx', n: '体育中心广场', x: DANCE[0], z: DANCE[1], y: y0, yaw: yawOf(-vx, -vz), hours: [1140, 1260], r: 9};
 
-  const out = {C: C0, u: U, bowl: SEC, arena: AR, pool: PO, walls: WALLS, bowlAt, arenaStand, poolAt};
+  const out = {C: C0, u: U, bowl: SEC, arena: AR, walls: WALLS, bowlAt, arenaStand};
   ctx.sportsCenter = out;
   build().catch(e => console.error('体育中心', e));
   return out;
 
   async function build() {
     // 生图建模的运动道具（球门、篮球架、分道线、出发台）：到了就用模型，没到用下面代码拼的几何体
-    const [hg, hh, hr, hb] = await Promise.all(['sport_soccer_goal', 'sport_basket_hoop', 'sport_lane_rope_25m', 'sport_start_block'].map(n => loadProp(ctx, n)));
-    const HAS = {goal: !!hg, hoop: !!hh, rope: !!hr, block: !!hb}, PROPS = {goal: [], hoop: [], rope: [], block: []};
+    const [hg, hh] = await Promise.all(['sport_soccer_goal', 'sport_basket_hoop'].map(n => loadProp(ctx, n)));
+    const HAS = {goal: !!hg, hoop: !!hh}, PROPS = {goal: [], hoop: []};
     const scene = ctx.scene, G = [], GI = [], GL = [], GN = [];   // GN：夜里才亮的（灯塔灯盘、外墙顶灯带、广场路灯头）                       // G 室外（不发光），GI 室内（带一点自发光免得黑），GL 灯
     const col = (g, c) => {g = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
       if (!g.attributes.normal) g.computeVertexNormals(); const cc = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([cc.r, cc.g, cc.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;};
@@ -273,51 +257,6 @@ export async function makeSportsCenter(ctx) {
         me.position.set(x, y0 + 13.2, z); me.rotation.y = Math.atan2(AR.tx, AR.tz); scene.add(me);}
     }
 
-    // ===================== 3. 游泳馆（东南粉红屋顶长楼）=====================
-    {for (const w of WALLS.slice(NWA)) {const L = Math.hypot(w.p1[0] - w.p0[0], w.p1[1] - w.p0[1]), ry = Math.atan2(w.p1[0] - w.p0[0], w.p1[1] - w.p0[1]), mx = (w.p0[0] + w.p1[0]) / 2, mz = (w.p0[1] + w.p1[1]) / 2;
-        box(.5, w.h, L, mx, y0 + w.h / 2, mz, ry, '#efe7dc'); box(.55, 3.2, L, mx, y0 + 7.4, mz, ry, '#8ab8cf');}
-      {const [x, z] = PO.P(POL - 12, -POW); box(.5, POH - 3.6, 6.2, x, y0 + 3.6 + (POH - 3.6) / 2, z, Math.atan2(PO.sx, PO.sz), '#efe7dc');}
-      // 粉红坡屋顶（两坡，屋脊沿长边）
-      {const e = 1, a = [-POL - e, POL + e], hR = y0 + POH + 3.5, hE = y0 + POH; const p = (s, t, y) => {const [x, z] = PO.P(s, t); return [x, y, z];};
-        quad(p(a[0], -POW - e, hE), p(a[1], -POW - e, hE), p(a[1], 0, hR), p(a[0], 0, hR), '#d98b72'); quad(p(a[0], 0, hR), p(a[1], 0, hR), p(a[1], POW + e, hE), p(a[0], POW + e, hE), '#cf7f66');
-        quad(p(a[0], 0, hR), p(a[0], POW + e, hE), p(a[0], -POW - e, hE), p(a[0], 0, hR), '#e0d6c8'); tri([...p(a[0], -POW, hE), ...p(a[0], POW, hE), ...p(a[0], 0, hR)], '#e8dfd2'); tri([...p(a[1], POW, hE), ...p(a[1], -POW, hE), ...p(a[1], 0, hR)], '#e8dfd2');}
-      // 门口坡道
-      {const p = (s, t, y) => {const [x, z] = PO.P(s, t); return [x, y, z];}, s0 = POL - 15, s1 = POL - 9; quad(p(s0, -POW - 4.5, y0 + .03), p(s1, -POW - 4.5, y0 + .03), p(s1, -POW + 1.5, y0 + DECK), p(s0, -POW + 1.5, y0 + DECK), '#cfc6b8');}
-      TGT = GI;
-      // 池岸（抬高 1.3 米的台子，挖掉两个池子）
-      {const p = (s, t) => PO.P(s, t), hole = r => [p(r.s0, r.t0), p(r.s1, r.t0), p(r.s1, r.t1), p(r.s0, r.t1)];
-        const sh = new THREE.Shape([p(-POL + .3, -POW + .3), p(POL - .3, -POW + .3), p(POL - .3, POW - .3), p(-POL + .3, POW - .3)].map(([x, z]) => new THREE.Vector2(x, -z)));
-        for (const r of [POOL, DIVE]) sh.holes.push(new THREE.Path(hole(r).map(([x, z]) => new THREE.Vector2(x, -z))));
-        const g = new THREE.ShapeGeometry(sh); g.rotateX(-PI / 2); g.translate(0, y0 + DECK, 0); push(g, '#e9e4da');
-        for (const r of [POOL, DIVE]) {const c = hole(r); for (let i = 0; i < 4; i++) {const a = c[i], b = c[(i + 1) % 4]; quad([a[0], y0 + .05, a[1]], [b[0], y0 + .05, b[1]], [b[0], y0 + DECK, b[1]], [a[0], y0 + DECK, a[1]], '#5fb7d4'); quad([a[0], y0 + DECK, a[1]], [b[0], y0 + DECK, b[1]], [b[0], y0 + .05, b[1]], [a[0], y0 + .05, a[1]], '#5fb7d4');}
-          flat(c, y0 + .06, '#4aa7c9');}}
-      // 池岸外沿：台子侧面（门口那段是坡道）
-      // 泳道线（池底深蓝线）+ 分道浮标（红白蓝相间）
-      for (let k = 0; k < 10; k++) {const t = POOL.t0 + 2.5 * (k + .5); fbox(PO, (POOL.s0 + POOL.s1) / 2, t, .25, 46, y0 + .07, .01, '#1d4f7a'); for (const s of [POOL.s0 + 2, POOL.s1 - 2]) fbox(PO, s, t, 1, .25, y0 + .07, .01, '#1d4f7a');}
-      const rRy = Math.atan2(-PO.sz, PO.sx);   // 分道线模型沿 +X
-      if (HAS.rope) for (let k = 1; k < 10; k++) {const t = POOL.t0 + 2.5 * k, [x0, z0] = PO.P(POOL.s0, t), [x1, z1] = PO.P(POOL.s1, t); PROPS.rope.push({x: x0, y: y0 + WATER, z: z0, ry: rRy}, {x: x1, y: y0 + WATER, z: z1, ry: rRy + PI});}
-      else for (let k = 1; k < 10; k++) {const t = POOL.t0 + 2.5 * k; for (let s = POOL.s0 + .3; s < POOL.s1; s += .6) {const d = Math.min(s - POOL.s0, POOL.s1 - s), c = d < 5 ? '#d63b2f' : (Math.floor(s / .6) % 2 ? '#f3f3f0' : '#2f6fb8'); const [x, z] = PO.P(s, t), g = new THREE.SphereGeometry(.1, 5, 3); g.translate(x, y0 + WATER + .02, z); push(g, c);}}
-      // 出发台（池东头 s1 那边）
-      if (HAS.block) for (let k = 0; k < 10; k++) {const [x, z] = PO.P(POOL.s1, POOL.t0 + 2.5 * (k + .5)); PROPS.block.push({x, y: y0 + DECK, z, ry: Math.atan2(-PO.sx, -PO.sz)});}
-      else for (let k = 0; k < 10; k++) {const t = POOL.t0 + 2.5 * (k + .5); fbox(PO, POOL.s1 + .4, t, .55, .7, y0 + DECK, .7, '#f4f4f2'); fbox(PO, POOL.s1 + .4, t, .58, .73, y0 + DECK + .7, .08, k % 2 ? '#2f6fb8' : '#d63b2f');}
-      // 跳台塔（跳水池东头）：3 / 5 / 7.5 / 10 米台，1 米 / 3 米跳板
-      {const sT = DIVE.s1 + 3.2; fbox(PO, sT, 0, 7, 4, y0 + DECK, 10.6, '#e8e5de');
-        for (const [h, t, len] of [[3, -2.5, 4], [5, 2.5, 5], [7.5, -1.5, 5.5], [10, 1.5, 6]]) {fbox(PO, sT - 2 - len / 2, t, 2.2, len, y0 + DECK + h - .3, .3, '#f1eee8'); fbox(PO, sT - 2 - len + .05, t, 2.2, .1, y0 + DECK + h, 1, '#cfd3d6');}
-        for (const [h, t] of [[1, -7.5], [3, 7.5]]) {fbox(PO, DIVE.s1 + 1.5, t, .6, 1.2, y0 + DECK, h, '#d8d8d4'); fbox(PO, DIVE.s1 - 1.8, t, .5, 4.8, y0 + DECK + h, .08, '#2f6fb8');}}
-      // 南侧（门那边）看台 8 级
-      for (let k = 0; k < POST.n; k++) {const t = POST.t1 - (k + .5) * 1.1, h = (k + 1) * .4; fbox(PO, -11, t, 1.11, 50, y0 + DECK, h, k % 2 ? '#2f6fb8' : '#3d82c9');}
-      fbox(PO, 0, 0, 2 * POW - .4, 2 * POL - .4, y0 + POH - .25, .2, '#e6e3dc');                     // 吊顶
-      TGT = GL; for (let i = -4; i <= 4; i++) for (const t of [-8, 8]) fbox(PO, i * 11, t, 2, 6, y0 + POH - .4, .15, '#ffffff');
-      TGT = G;
-      // 水面（半透明，单独一个网格）
-      {const m = new THREE.MeshStandardMaterial({color: '#59c3e6', transparent: true, opacity: .62, roughness: .08, metalness: .1, emissive: '#0d5f86', emissiveIntensity: .25}); m.userData.noToy = true;
-        const gs = [POOL, DIVE].map(r => {const g = new THREE.PlaneGeometry(r.s1 - r.s0, r.t1 - r.t0); g.rotateX(-PI / 2); g.rotateY(Math.atan2(PO.sx, PO.sz) - PI / 2); const [x, z] = PO.P((r.s0 + r.s1) / 2, (r.t0 + r.t1) / 2); g.translate(x, y0 + WATER, z); return g;});
-        const me = new THREE.Mesh(mergeGeometries(gs), m); me.name = 'tyzx_water'; scene.add(me);}
-      {const [c, q] = cvs(512, 96); q.fillStyle = '#0f6e8c'; q.fillRect(0, 0, 512, 96); q.fillStyle = '#ffffff'; q.font = 'bold 64px "Microsoft YaHei",sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('游泳馆', 256, 50);
-        const m = new THREE.MeshStandardMaterial({map: texOf(c), roughness: .6, emissive: '#ffffff', emissiveMap: texOf(c), emissiveIntensity: .25}); m.userData.noToy = true; const me = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.9), m); const [x, z] = PO.P(POL - 25, -POW - .3);
-        me.position.set(x, y0 + 9.3, z); me.rotation.y = Math.atan2(-PO.tx, -PO.tz); scene.add(me);}
-    }
-
     // ===================== 4. 室外篮球场（12 块）、网球场 =====================
     const [bbT, bbL, bbW] = courtTex('bb', '#3f7d58', '#f4f4ee', '#b3583f');
     const courtFrames = [];
@@ -354,7 +293,7 @@ export async function makeSportsCenter(ctx) {
         for (let i = 0; i < pos.length; i++) {let g = pos[i].index ? pos[i].toNonIndexed() : pos[i]; for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); pos[i] = g;}
         const lm = new THREE.MeshStandardMaterial({color: '#f6f3ea', emissive: '#fff4d6', emissiveIntensity: 0}); lm.userData.noToy = true; const me = mk(pos, lm, 'tyzx_lamps');
         (ctx.onTod = ctx.onTod || []).push(tt => {lm.emissiveIntensity = 1.6 * (tt.night || 0);});}
-      for (const [k, n] of [['goal', 'sport_soccer_goal'], ['hoop', 'sport_basket_hoop'], ['rope', 'sport_lane_rope_25m'], ['block', 'sport_start_block']]) placeProp(ctx, n, PROPS[k], {shadow: k !== 'rope'});
+      for (const [k, n] of [['goal', 'sport_soccer_goal'], ['hoop', 'sport_basket_hoop']]) placeProp(ctx, n, PROPS[k], {shadow: k !== 'rope'});
       {const pos = [], uv = []; for (const [p0, p1, p2, p3, uw, vh] of NETS) {const U_ = uw / .12, V_ = vh / .12; pos.push(...p0, ...p2, ...p1, ...p0, ...p3, ...p2); uv.push(0, V_, U_, 0, U_, V_, 0, V_, 0, 0, U_, 0);}
         for (const [a, b, h] of FENCE) {const L = Math.hypot(b[0] - a[0], b[1] - a[1]), p0 = [a[0], y0, a[1]], p1 = [b[0], y0, b[1]], p2 = [b[0], y0 + h, b[1]], p3 = [a[0], y0 + h, a[1]]; pos.push(...p0, ...p1, ...p2, ...p0, ...p2, ...p3); uv.push(0, 0, L / .4, 0, L / .4, h / .4, 0, 0, L / .4, h / .4, 0, h / .4);}
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
@@ -392,7 +331,7 @@ export async function makeSportsCenter(ctx) {
         r.ph += r.sp * dt; r.bob += dt * 7; const th = r.ph, ca = Math.cos(th), cb = Math.sin(th), rr = 1 / Math.sqrt((ca / (OA + 6)) ** 2 + (cb / (OB + 6)) ** 2), [x, z] = P(ca * rr, cb * rr), [x2, z2] = P(Math.cos(th + .01) * rr, Math.sin(th + .01) * rr);
         RC.set(i, x, y0 + .04 + Math.abs(Math.sin(r.bob)) * .07, z, Math.atan2(x2 - x, z2 - z)); r.shown = true;});
     });
-    ctx.spots && ctx.spots.push({name: '厦门体育中心', sub: '体育场 · 体育馆 · 游泳馆', x: P(0, 150)[0], z: P(0, 150)[1], yaw: Math.atan2(ux * 0 + vx * -1, uz * 0 + vz * -1)});
-    console.log(`体育中心：体育场看台 ${NT} 截面、膜顶棚 2 片、灯塔 4 座、体育馆、游泳馆（50 米池 10 道 + 跳水池）、室外篮球场 ${BASKET.length} 块、网球场 ${TENNIS.length} 组、篮筐 ${ctx.sports.hoops.length} 个`);
+    ctx.spots && ctx.spots.push({name: '厦门体育中心', sub: '体育场 · 体育馆 · 网球场', x: P(0, 150)[0], z: P(0, 150)[1], yaw: Math.atan2(ux * 0 + vx * -1, uz * 0 + vz * -1)});
+    console.log(`体育中心：体育场看台 ${NT} 截面、膜顶棚 2 片、灯塔 4 座、体育馆、室外篮球场 ${BASKET.length} 块、网球场 ${TENNIS.length} 组、篮筐 ${ctx.sports.hoops.length} 个`);
   }
 }

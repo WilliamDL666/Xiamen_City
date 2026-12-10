@@ -9,7 +9,7 @@
 //   · 开车、坐地铁、打工、正在玩别的时：先提示「先结束当前的事」。
 // 界面先用简单样式（UI设计 待命），和打工 App 一个风格。对外：ctx.play = {open(), close(), list(), go(id)}。
 // 设计依据：现有电脑版原生DOM菜单，暖色卡纸、现有图标和橙色操作钮；不改玩法、角色或声音。
-import {makePlayHistory, recommendPlay, playBestText} from './play_history.js?v=694';
+import {makePlayHistory, recommendPlay, playBestText} from './play_history.js?v=695';
 export function makePlay(ctx) {
   const history = makePlayHistory(ctx);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -94,7 +94,7 @@ export function makePlay(ctx) {
     {cat: '运动', id: 'hoop60', ic: '🏀', n: '60 秒投篮', d: '罚球线每球 2 分、三分线每球 3 分', where: '厦门体育中心 · 体育馆', resolve: () => {const H = (ctx.sports && ctx.sports.hoops) || [], h = H.find(q => q.indoor) || H[0]; if (!h || !h.ft) return null;
       return {x: h.ft.x, z: h.ft.z, y: h.indoor ? h.y - 3.05 : undefined, yaw: Math.atan2(h.x - h.ft.x, h.z - h.ft.z)};}},
     {cat: '运动', id: 'pk', ic: '⚽', n: '点球大战', d: '5 个点球，守门员越到后面越会猜', where: '上弦场足球场 · 点球点', resolve: SPOT(/点球点/)},
-    {cat: '运动', id: 'swim', ic: '🏊', n: '游泳', d: '50 / 100 米，← → 轮流按踩拍点', where: '厦门体育中心 · 游泳馆出发台', resolve: () => {const s = spot(/游泳馆 · 出发台/); return s ? {x: s.x, z: s.z, y: s.y, yaw: s.yaw || 0} : null;}},
+    {cat: '运动', id: 'swim', ic: '🏊', n: '游泳', d: '50 / 100 米，← → 轮流按踩拍点', where: '厦门市游泳馆（文园路）· 出发台', resolve: () => {const s = spot(/游泳馆 · 出发台/); return s ? {x: s.x, z: s.z, y: s.y, yaw: s.yaw || 0} : null;}},
     {cat: '运动', id: 'dance', ic: '💃', n: '广场舞', d: '跟阿姨们跳一支，按箭头方向键', where: '厦门体育中心广场', resolve: SPOT(/广场 · 广场舞/),
       state: () => {const m = Math.floor(mday()); return m >= 1140 && m < 1260 ? {open: true, txt: '阿姨们在跳 · 21:00 散场'} : {open: false, txt: '19:00 – 21:00 才有人跳', wake: 1140};}},
   ];
