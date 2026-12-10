@@ -1,11 +1,10 @@
-import {splitDoorTriangle, polygonTriangles, clipDoorPolygon} from './door_geometry.js?v=713';
-import {doorMesh, thickenDoor, doorFrame} from './vehicle_doors.js?v=713';
+import {splitDoorTriangle, polygonTriangles, clipDoorPolygon} from './door_geometry.js?v=714';
+import {doorMesh, thickenDoor, doorFrame} from './vehicle_doors.js?v=714';
 // 程序车模：车头+Z、底面Y=0，轮子/车门/内饰/改装材质命名与原车库一致。
 export function addElectricBadge(T, root, len, width = 1.7) {
   if (root.userData.electricBadge) return; root.userData.electricBadge = true;
-  const green = new T.MeshStandardMaterial({color: '#35b866', roughness: .65}), white = new T.MeshStandardMaterial({color: '#f5f5e9', roughness: .7}); green.name = 'c_plate_green'; white.name = 'c_ev_badge'; green.userData.toy = white.userData.toy = true;
+  const white = new T.MeshStandardMaterial({color: '#f5f5e9', roughness: .7}); white.name = 'c_ev_badge'; white.userData.toy = true;
   const box = (x, y, z, w, h, d, m) => {const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y, z); root.add(o); return o;};
-  for (const sg of [-1, 1]) box(0, .43, sg * (len / 2 + .018), .43, .14, .025, green);
   // 电动二字用细条几何画，街车合批后仍保留，不依赖文字贴图。
   const z = -len / 2 - .036, x0 = -width * .27, y0 = .73, u = .035;
   const line = (x, y, w, h) => box(x0 + x * u, y0 + y * u, z, w * u, h * u, .012, white);
@@ -16,8 +15,8 @@ export function addElectricBadge(T, root, len, width = 1.7) {
   const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;const badge=new T.Mesh(new T.PlaneGeometry(.38,.143),new T.MeshStandardMaterial({map:tex,transparent:true,alphaTest:.2,side:T.DoubleSide,roughness:.8}));badge.rotation.y=Math.PI;badge.position.set(width*.27,.79,z-.015);badge.userData.playerOnlyBadge=true;root.add(badge);
 }
 export function makeNewCar(T, c, low = false) {
-  const root=new T.Group();root.userData.carId=c.glb;const wheels=[],doors={},glass=[],wedge=c.body==='wedge',mini=c.body==='evmini',four=c.body==='evsuv';
-  const L=c.len,W=mini?1.5:wedge?1.92:1.9,H=wedge?1.12:mini?1.56:1.67,R=mini?.27:.34;
+  const root=new T.Group();root.userData.carId=c.glb;const wheels=[],doors={},glass=[],lambo=c.body==='lambo',wedge=c.body==='wedge'||lambo,mini=c.body==='evmini',four=c.body==='evsuv';
+  const L=c.len,W=mini?1.5:lambo?2.02:wedge?1.92:1.9,H=lambo?1.10:wedge?1.12:mini?1.56:1.67,R=mini?.27:.34;
   const mat=(name,color,extra={})=>{const m=new T.MeshStandardMaterial({color,roughness:.7,...extra});m.name=name;m.userData.toy=true;return m;};
   const paint=mat('c_body',c.color,{side:T.DoubleSide}),dark=mat('c_trim','#252d34'),pane=mat('c_glass','#7597a2',{transparent:!low,opacity:low?1:.48,depthWrite:low,side:T.DoubleSide}),rim=mat('c_rim','#c3c9cb',{metalness:.5,roughness:.35}),tire=mat('c_tire','#1c2326'),seat=mat('i_seat','#bda58b'),lining=mat('i_door','#4b5054');pane.userData.glass=true;glass.push(pane);
   const box=(parent,m,x,y,z,w,h,d)=>{const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;parent.add(o);return o;};
@@ -31,23 +30,29 @@ export function makeNewCar(T, c, low = false) {
     const take=t=>{let rest=[t];for(const b of panels){const next=[];for(const p of rest){const q=splitDoorTriangle(p,b);b.tri.push(...polygonTriangles(q.inside));for(const f of q.outside)next.push(...polygonTriangles(f));}rest=next;}fixed.push(...rest);};
     for(let k=1;k<zs.length;k++){const za=zs[k-1],zb=zs[k],A=at(za),B=at(zb),levels=[0,.3,.75,1],width=[.93,.99,1,.96];
       for(let j=1;j<levels.length;j++){const point=(z,p,n)=>[side*p.w*width[n],.26+(p.y-.26)*levels[n],z],a=point(za,A,j-1),b=point(zb,B,j-1),d=point(za,A,j),e=point(zb,B,j);for(const t of [[a,d,e],[a,e,b]])take(side>0?t:[...t].reverse());}}
-    const window=[[side*wm/2,belt,cf],[side*wm/2,belt,cb],[side*wm*.435,H,roofBack],[side*wm*.435,H,roofFront]];
+    let window=[[side*wm/2,belt,cf],[side*wm/2,belt,cb],[side*wm*.435,H,roofBack],[side*wm*.435,H,roofFront]];if(side<0)window=window.reverse();
     for(const b of panels){const toLocal=p=>p.map((v,i)=>v-b.door.position.getComponent(i)),lower=b.tri.map(t=>t.map(toLocal));thickenDoor(T,lower,paint,lining,b.door,side);
       let win=clipDoorPolygon(window,2,b.back,true);win=clipDoorPolygon(win,2,b.front,false);const local=win.map(toLocal);doorMesh(T,polygonTriangles(local),pane,b.door,'door_window');doorFrame(T,local.map((p,i)=>[p,local[(i+1)%local.length]]),dark,b.door,low?.014:.019);
       // 车身腰部到窗沿的折边跟门走，门洞内不留一层固定外壳。
-      const ledge=[[side*at(b.back).w*.96,belt,b.back],[side*at(b.front).w*.96,belt,b.front],[side*wm/2,belt,b.front],[side*wm/2,belt,b.back]].map(toLocal);doorMesh(T,polygonTriangles(ledge),paint,b.door,'door_shoulder');
+      const ledge=[[side*at(b.back).w*.96,belt,b.back],[side*at(b.front).w*.96,belt,b.front],[side*wm/2,belt,b.front],[side*wm/2,belt,b.back]].map(toLocal);doorMesh(T,polygonTriangles(side>0?[...ledge].reverse():ledge),paint,b.door,'door_shoulder');
     }
     if(four)box(root,dark,side*wm*.47,(belt+H)/2,cz,.045,H-belt,.035);
     for(const f of [-1,1]){const w=new T.Group();w.name='wheel-'+(f>0?'front':'back')+'-'+(side>0?'left':'right');w.position.set(side*(W/2-.045),R,f*L*.31);w.userData.front=f>0;root.add(w);wheels.push(w);const g=new T.CylinderGeometry(R,R,.2,low?8:16);g.rotateZ(Math.PI/2);w.add(new T.Mesh(g,tire));const rg=new T.CylinderGeometry(R*.65,R*.65,.214,low?6:10);rg.rotateZ(Math.PI/2);w.add(new T.Mesh(rg,rim));}
   }
   doorMesh(T,fixed,paint,root,'body_curved_sides');
-  for(let k=1;k<zs.length;k++){const za=zs[k-1],zb=zs[k];if((za+zb)/2>cb&&(za+zb)/2<cf)continue;const a=at(za),b=at(zb);doorMesh(T,polygonTriangles([[-a.w,a.y,za],[a.w,a.y,za],[b.w,b.y,zb],[-b.w,b.y,zb]]),paint,root,'body_deck');}
-  for(const p of [profile[0],profile.at(-1)])doorMesh(T,polygonTriangles([[-p[2],.26,p[0]],[p[2],.26,p[0]],[p[2],p[1],p[0]],[-p[2],p[1],p[0]]]),paint,root,'body_end');
-  for(const [z,rz]of[[cf,roofFront],[cb,roofBack]])doorMesh(T,polygonTriangles([[-wm/2,belt,z],[wm/2,belt,z],[wm*.435,H,rz],[-wm*.435,H,rz]]),pane,root,'windscreen');
+  for(let k=1;k<zs.length;k++){const za=zs[k-1],zb=zs[k];if((za+zb)/2>cb&&(za+zb)/2<cf)continue;const a=at(za),b=at(zb);doorMesh(T,polygonTriangles([[-a.w,a.y,za],[-b.w,b.y,zb],[b.w,b.y,zb],[a.w,a.y,za]]),paint,root,'body_deck');}
+  for(const p of [profile[0],profile.at(-1)]){let poly=[[-p[2],.26,p[0]],[p[2],.26,p[0]],[p[2],p[1],p[0]],[-p[2],p[1],p[0]]];if(p[0]<0)poly.reverse();doorMesh(T,polygonTriangles(poly),paint,root,'body_end');}
+  for(const [z,rz]of[[cf,roofFront],[cb,roofBack]]){let poly=[[-wm/2,belt,z],[wm/2,belt,z],[wm*.435,H,rz],[-wm*.435,H,rz]];if(z<cz)poly.reverse();doorMesh(T,polygonTriangles(poly),pane,root,'windscreen');}
   box(root,dark,0,.25,0,W*.93,.1,L*.94);box(root,paint,0,H+.015,(roofBack+roofFront)/2,wm*.89,.06,roofFront-roofBack);
   const head=mat('c_headlight','#fff0c7',{emissive:'#fff0c7',emissiveIntensity:.4}),tail=mat('c_taillight','#d62c32',{emissive:'#d62c32',emissiveIntensity:.3});head.userData.lit=tail.userData.lit=true;
-  for(const side of [-1,1]){box(root,head,side*W*.32,wedge?.43:.62,L/2+.005,W*.23,.07,.025);box(root,tail,side*W*.31,.64,-L/2-.005,W*.23,.07,.025);if(wedge){box(root,dark,side*.58,1.03,-L*.39,.07,.28,.09);box(root,dark,side*(W/2+.005),.69,-L*.24,.025,.22,.48);}}
-  if(wedge)box(root,paint,0,1.2,-L*.39,W,.075,.26);
+  for(const side of [-1,1]){box(root,head,side*W*.32,lambo?.31:wedge?.43:.62,L/2+.005,W*.23,.07,.025);box(root,tail,side*W*.31,.64,-L/2-.005,W*.23,.07,.025);if(wedge){box(root,dark,side*.58,1.03,-L*.39,.07,.28,.09);box(root,dark,side*(W/2+.005),.69,-L*.24,.025,.22,.48);}}
+  if(wedge)box(root,paint,0,lambo?1.12:1.2,-L*.39,W,.075,.26);
+  if(lambo){
+    // 六片后机盖散热格、双侧进气口与几何盾牌标；不使用官方标图。
+    for(let i=0;i<6;i++){const z=-L*.30-i*.075;box(root,dark,0,at(z).y+.015,z,W*.63,.025,.035);}
+    for(const side of [-1,1]){box(root,dark,side*.50,.33,-L/2-.025,.23,.11,.035);box(root,head,side*W*.32,.30,L/2+.022,.025,.11,.015);box(root,dark,side*(W/2+.012),.57,-L*.26,.018,.16,.38);}
+    const z=L*.35,y=at(z).y+.012,shield=[[-.055,y,z-.04],[.055,y,z-.04],[.045,y,z+.025],[0,y,z+.075],[-.045,y,z+.025]],emblem=mat('c_emblem','#20242a',{side:T.DoubleSide});doorMesh(T,polygonTriangles([...shield].reverse()),emblem,root,'geometric_shield');box(root,rim,0,y+.006,z,.012,.006,.045);
+  }
   const interior=new T.Group();interior.name='interior';root.add(interior);for(const side of [-1,1]){box(interior,seat,side*W*.23,.55,-.12,.42,.15,.48);box(interior,seat,side*W*.23,.79,-.38,.42,.48,.13);}if(four){box(interior,seat,0,.55,cb+.48,W*.77,.16,.50);box(interior,seat,0,.81,cb+.25,W*.77,.5,.13);}box(interior,dark,0,.78,.48,W*.78,.16,.24);box(interior,lining,0,H-.035,(roofBack+roofFront)/2,wm*.86,.02,roofFront-roofBack);interior.visible=false;
   const eye=new T.Object3D();eye.name='cam_driver';eye.position.set(W*.23,H-.18,.08);root.add(eye);if(c.energy==='electric')addElectricBadge(T,root,L,W);
   return {group:root,wheels,doors,glass,interior,eye,camDriver:eye,src:'cars:'+c.glb};

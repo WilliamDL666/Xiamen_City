@@ -5,12 +5,13 @@
 // 另外自己管：BRT 快速公交（只跑 data/brt.json 的 BRT 高架专用道，双向靠右）、共享单车（停在公交站旁、地铁口，镜头附近才摆）
 // 观光电瓶车只在环岛路、厦大一带的车道上出现（离开那一带就收掉）
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {MORE_CARS} from './vehicle_catalog.js?v=713';
-import {makeNewCar} from './vehicle_models.js?v=713';
+import {MORE_CARS} from './vehicle_catalog.js?v=714';
+import {makeNewCar} from './vehicle_models.js?v=714';
+import {ensureVehiclePlates} from './vehicle_plates.js?v=714';
 
 export function makeStreetCars(ctx, {ST, ground}) {
-  const {THREE, GL, scene} = ctx;
-  const VER = '?v=713';
+  const {THREE, GL, scene} = ctx;const plates=ensureVehiclePlates(ctx);
+  const VER = '?v=714';
   // 车型：w = 车道上出现的权重；len = 车长（跟车、碰撞用）；hiOnly：只有一档；hiFile：近处那档另用一个文件（出租车：第一批玩家车 1.25 万面带内饰，街上用减面的 car_taxi_st 4k / car_taxi_lo 1.5k，tools/v2/bld/cars/taxi_lo.py）
   const K = {
     car_ev_ride: {w: 20, len: 4.4}, car_hatch: {w: 13, len: 4.0}, car_mpv: {w: 8, len: 5.1}, car_taxi: {w: 12, len: 4.5, hiFile: 'car_taxi_st'},
@@ -20,7 +21,7 @@ export function makeStreetCars(ctx, {ST, ground}) {
     car_ambulance: {w: 1.2, len: 5.5, n: 8}, truck_fire: {w: .8, len: 9.0, n: 6}, truck_sanitation: {w: 1.2, len: 6.0, n: 8}, truck_sprinkler: {w: .8, len: 8.0, n: 6},
     truck_mixer: {w: 1.2, len: 9.0, n: 8}, truck_box: {w: 2.2, len: 7.0, n: 12}, bus_tour: {w: 1.5, len: 12, n: 8}, bus_school: {w: 1.0, len: 9.0, n: 6},
   };
-  for (const c of MORE_CARS.filter(c => c.body)) K[c.glb] = {w: c.id === 'wedge' ? .6 : 3, len: c.len, native: c, n: 12};
+  for (const c of MORE_CARS.filter(c => c.body)) K[c.glb] = {w: c.id === 'lambo' ? .25 : c.id === 'wedge' ? .6 : 3, len: c.len, native: c, n: 12};
   const NEAR = 60;                                   // 近处 / 远处分界（米）；生图建模 2026-11-30 降面数：90 → 60（近处那档投影，远处不投影）
   const uLit = {value: .25}, uSirR = {value: 0}, uSirB = {value: 0};
   const mat = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .55, metalness: 0}); mat.userData.noToy = true;
@@ -38,7 +39,7 @@ export function makeStreetCars(ctx, {ST, ground}) {
     sc.traverse(o => {
       if (!o.isMesh || o.userData.playerOnlyBadge) return;
       for (let p = o; p; p = p.parent) if (/^(interior|steer|eye)/.test(p.name)) return;     // 第一批的车：内饰、方向盘不要
-      const m = o.material, glass = !!m.userData.glass;
+      const m = o.material;if(/^i_/.test(m.name))return;const glass = !!m.userData.glass;
       let g = o.geometry.clone().applyMatrix4(o.matrixWorld);
       for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
       if (g.index) g = g.toNonIndexed();
@@ -58,6 +59,7 @@ export function makeStreetCars(ctx, {ST, ground}) {
     const hi = bake(k.native ? makeNewCar(THREE, k.native).group : (await GL.loadAsync(`../assets/cars/${k.hiFile || key}.glb${VER}`)).scene, k.glass);
     const lo = k.hiOnly ? hi : bake(k.native ? makeNewCar(THREE, k.native, true).group : (await GL.loadAsync(`../assets/cars/${key}_lo.glb${VER}`)).scene, false);
     T[key] = {hi: inst(hi.g, mat, n), lo: k.hiOnly ? null : inst(lo.g, mat, n), ghi: hi.glass ? inst(hi.glass, glassMat, n) : null, c: [0, 0], n, geoLo: lo.g, geoHi: hi.g};
+    if(key!=='bike_share')plates.registerType(key,hi.g,k.native||{});
     if (T[key].lo) T[key].lo.castShadow = false;                 // 性能：远处那档不投影子（90 米外看不出来，省阴影那一遍的绘制）
     if (key === 'bike_share') T[key].hi.castShadow = false;
   };
@@ -91,12 +93,12 @@ export function makeStreetCars(ctx, {ST, ground}) {
     const cam = ctx.camera.position, near = !t.lo || Math.hypot(x - cam.x, z - cam.z) < NEAR;
     const im = near ? t.hi : t.lo, k = near ? 0 : 1; if (t.c[k] >= t.n) return;
     mm.compose(pv.set(x, y, z), q4.setFromEuler(e3.set(-pitch, yaw, 0)), one);
-    im.setMatrixAt(t.c[k], mm); if (near && t.ghi) t.ghi.setMatrixAt(t.c[k], mm); t.c[k]++;
+    im.setMatrixAt(t.c[k], mm); if (near && t.ghi) t.ghi.setMatrixAt(t.c[k], mm); t.c[k]++;return true;
   }
-  api.put = (c, x, y, z) => put(c.t, x, y, z, c.yaw);
-  api.begin = () => {for (const t of Object.values(T)) t.c[0] = t.c[1] = 0;};
+  api.put = (c, x, y, z) => {if(put(c.t,x,y,z,c.yaw))plates.putNPC(c,x,y,z,c.yaw);};
+  api.begin = () => {plates.beginNPC();for (const t of Object.values(T)) t.c[0] = t.c[1] = 0;};
   api.flush = (dt, f) => {
-    brtUpdate(dt, f); bikesUpdate(f);
+    brtUpdate(dt, f); bikesUpdate(f);for(const c of ctx.traffic?.cars||[])if(!api.has(c.t))plates.putNPC(c,c.x,ground(c.x,c.z),c.z,c.yaw);plates.flushNPC();
     {const ph = Math.floor(performance.now() / 160) % 4, on = .5 + night * 3; uSirR.value = ph < 2 ? on : .08; uSirB.value = ph < 2 ? .08 : on;}   // 警灯：红蓝交替闪（夜里更亮）
     for (const t of Object.values(T)) {
       for (const [im, n] of [[t.hi, t.c[0]], [t.lo, t.c[1]], [t.ghi, t.c[0]]]) {if (!im) continue; im.count = n; im.visible = n > 0; if (n) im.instanceMatrix.needsUpdate = true;}
@@ -128,7 +130,7 @@ export function makeStreetCars(ctx, {ST, ground}) {
       const [x1, z1, y1] = at(b.r, Math.max(0, Math.min(b.r.len, b.s + b.dir * 7))), [x0, z0, y0] = at(b.r, Math.max(0, Math.min(b.r.len, b.s - b.dir * 7)));
       const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz) || 1, x = (x0 + x1) / 2 - dz / L * 1.3, z = (z0 + z1) / 2 + dx / L * 1.3;   // 靠右 1.3 米（行进方向 (dx, dz) 的右手 = (−dz, dx)，x 东 z 南）
       if (Math.abs(x - cam.x) > 800 || Math.abs(z - cam.z) > 800) continue;
-      put('bus_brt', x, (y0 + y1) / 2 + .02, z, Math.atan2(dx, dz), Math.atan2(y1 - y0, L));
+      const yaw=Math.atan2(dx,dz),y=(y0+y1)/2+.02;if(put('bus_brt',x,y,z,yaw,Math.atan2(y1-y0,L)))plates.putNPC(b,x,y,z,yaw,'bus_brt',Math.atan2(y1-y0,L));
     }
   }
   api.brtBuses = buses;

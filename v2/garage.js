@@ -1,10 +1,12 @@
 // 车库：车型目录（出租车、轿车、SUV、厢式货车、跑车、警车、电动车）、买车 / 选车、叫车到路边、上下车动画
 // 模型：优先用 assets/vehicles/*.glb（Kenney Car Kit，CC0）；没有就用玩具风程序模型顶上
 // 价格、性能都是游戏内示意数值
-import {makeToy} from './toy.js?v=713';
-import {MORE_CARS, energyProfile} from './vehicle_catalog.js?v=713';
-import {makeNewCar, addElectricBadge} from './vehicle_models.js?v=713';
-import {detailVehicleDoors} from './vehicle_doors.js?v=713';
+import {makeToy} from './toy.js?v=714';
+import {MORE_CARS, energyProfile} from './vehicle_catalog.js?v=714';
+import {makeNewCar, addElectricBadge} from './vehicle_models.js?v=714';
+import {detailVehicleDoors} from './vehicle_doors.js?v=714';
+import {ensureVehiclePlates} from './vehicle_plates.js?v=714';
+import {makeVehicleAudio} from './vehicle_audio.js?v=714';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -43,6 +45,7 @@ export function makeGarage(ctx, api) {
     {id: 'police', n: '警车', sub: '主线通关奖励，不卖', color: '#2f3138', price: -1, len: 4.7, glb: 'car_police', files: ['police'], unlock: 'main', st: {MAX: 34, ACC: 10, BRK: 19, steer: 1.05}},
     {id: 'bike', n: '外卖电动车', sub: '送外卖用，窄路也能钻', color: '#f28a2e', price: 0, bike: true, st: {}}];
   const byId = id => CAT.find(c => c.id === id);
+  const plates=ensureVehiclePlates(ctx);for(const c of CAT)plates.player(c.id);if(drive.bike)plates.bindBike(drive,byId('bike'));makeVehicleAudio(ctx,drive);
   const G = store.get('garage', {owned: ['mint', 'bike'], cur: 'mint'});
   if (!G.owned.includes('mint')) G.owned.push('mint'); if (!G.owned.includes('bike')) G.owned.push('bike');
   const save = () => store.set('garage', G);
@@ -148,6 +151,7 @@ export function makeGarage(ctx, api) {
     if (!m) {const t = toyModel(c); const g = new THREE.Group(); g.add(t.group); m = {group: g, wheels: t.wheels, src: 'toy'};}
     detailVehicleDoors(THREE, m, c);
     if (energyProfile(c).type === 'electric') addElectricBadge(THREE, m.group, c.len || 1.7);
+    plates.installPlayer(m,c);
     const b = new THREE.Box3().setFromObject(m.group), sz = b.getSize(new THREE.Vector3());
     m.hl = sz.z / 2 - .1; m.hw = sz.x / 2 - .06; m.wb = sz.z * .6; m.h = sz.y;
     m.siren = (() => {let s = null; m.group.traverse(o => {if (o.userData.siren) s = o.userData.siren;}); return s;})();
@@ -299,7 +303,7 @@ export function makeGarage(ctx, api) {
 #ggar .cv:hover{transform:translateY(-2px)}#ggar .cv.cur{border-color:var(--acc)}
 #ggar .cv img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:12px;background:linear-gradient(180deg,#cfe8ff,#eaf5ff)}
 #ggar .nm{font-size:16px;font-weight:800}#ggar .sb{font-size:12px;color:var(--cdim);min-height:32px;line-height:1.35}
-#ggar .stat{display:grid;grid-template-columns:34px 1fr;align-items:center;gap:6px;font-size:11px;color:var(--cdim)}
+#ggar .plate-label{font-size:13px;font-weight:800;letter-spacing:.08em;color:var(--cink);margin:4px 0}\n#ggar .stat{display:grid;grid-template-columns:34px 1fr;align-items:center;gap:6px;font-size:11px;color:var(--cdim)}
 #ggar .stat i{height:6px;border-radius:3px;background:var(--track);overflow:hidden;display:block}#ggar .stat i b{display:block;height:100%;background:var(--acc2);border-radius:3px}
 #ggar .ft{display:flex;align-items:center;justify-content:space-between;margin-top:2px}
 #ggar .pr{font-size:15px;font-weight:900;color:var(--acc)}
@@ -329,18 +333,19 @@ export function makeGarage(ctx, api) {
   }
   const bar = (v, mx) => `<i><b style="width:${Math.round(Math.min(1, v / mx) * 100)}%"></b></i>`;
   let gOpen = false, msg = '';
-  async function render() {
+  async function render(center = false) {
+    const previousScroll=box.querySelector('.grid')?.scrollLeft||0;
     const el = box.querySelector('.box');
     const card = c => {
       const own = G.owned.includes(c.id), cur = G.cur === c.id, st = c.st;
       const btn = cur ? `<button class="b g" disabled>使用中</button>` : own ? `<button class="b" data-use="${c.id}">选用</button>` : c.price < 0 ? `<button class="b g" disabled>${c.unlock === 'main' ? '主线解锁' : '未解锁'}</button>` : `<button class="b" data-buy="${c.id}">买下</button>`;
-      return `<div class="cv ${cur ? 'cur' : ''}" data-id="${c.id}"><img data-th="${c.id}" alt=""><div class="nm">${c.n}</div><div class="sb">${c.sub}</div><div class="sb energy-type">${energyProfile(c).type === 'electric' ? '纯电 · 充电' : '燃油 · 加油'} · ${energyProfile(c).capacity}${energyProfile(c).unit}</div>
+      return `<div class="cv ${cur ? 'cur' : ''}" data-id="${c.id}" data-plate="${plates.player(c.id)}"><img data-th="${c.id}" alt=""><div class="nm">${c.n}</div><div class="sb">${c.sub}</div><div class="sb energy-type">${energyProfile(c).type === 'electric' ? '纯电 · 充电' : '燃油 · 加油'} · ${energyProfile(c).capacity}${energyProfile(c).unit}</div><div class="plate-label">${plates.player(c.id)}</div>
 ${c.bike ? '<div class="stat"><span>速度</span>' + bar(8.6, 40) + '</div><div class="stat"><span>灵活</span>' + bar(1.4, 1.4) + '</div>' : `<div class="stat"><span>速度</span>${bar(st.MAX, 40)}</div><div class="stat"><span>加速</span>${bar(st.ACC, 13)}</div><div class="stat"><span>操控</span>${bar(st.steer, 1.2)}</div>`}
 <div class="ft"><span class="pr">${own ? '已拥有' : c.price < 0 ? '—' : '¥' + c.price}</span>${btn}</div></div>`;
     };
     el.innerHTML = `<div class="hd"><div><small>车库</small><h2>选一辆车</h2></div><span class="money">钱包 ¥${W.money}</span></div>
 <div class="gar-pages"><button class="b" data-page="-1">‹ 上一组</button><span>共 ${CAT.length} 款 · 横向选车</span><button class="b" data-page="1">下一组 ›</button></div><div class="grid">${CAT.map(card).join('')}</div>${ctx.carmodUI ? ctx.carmodUI.html(G.cur) : ''}<div class="msg">${msg}</div><div class="tip">选好以后：步行时车会停到你身边的路上，走过去按 F 上车；开车时按 F 下车。C 打开 / 关闭车库 · Esc 关闭</div>`;
-    requestAnimationFrame(() => {const list = el.querySelector('.grid'), cur = list?.querySelector('.cv.cur'); if (cur) list.scrollLeft = Math.max(0, cur.offsetLeft - list.offsetLeft - list.clientWidth / 2 + cur.clientWidth / 2);});
+    requestAnimationFrame(() => {const list = el.querySelector('.grid'), cur = list?.querySelector('.cv.cur'); if (list) list.scrollLeft = center && cur ? Math.max(0, cur.offsetLeft - list.offsetLeft - list.clientWidth / 2 + cur.clientWidth / 2) : previousScroll;});
     for (const im of el.querySelectorAll('img[data-th]')) thumb(im.dataset.th).then(u => {im.src = u;}).catch(() => {});
   }
   box.addEventListener('click', async e => {
@@ -351,7 +356,7 @@ ${c.bike ? '<div class="stat"><span>速度</span>' + bar(8.6, 40) + '</div><div 
     if (b.dataset.buy) {const r = buy(b.dataset.buy), c = byId(b.dataset.buy); msg = r === 'ok' ? `买下了 ${c.n}！点「选用」开走` : r === 'money' ? `钱不够：${c.n} 要 ¥${c.price}，钱包 ¥${W.money}。开网约车、送外卖、做任务能挣钱` : ''; render();}
     if (b.dataset.use) {await use(b.dataset.use); msg = ''; toggle(false);}
   });
-  function toggle(v) {if ((v === undefined ? !gOpen : v) && ctx.vehicleEnergy?.busy()) return; gOpen = v === undefined ? !gOpen : v; box.style.display = gOpen ? 'flex' : 'none'; if (gOpen) {try {document.exitPointerLock && document.exitPointerLock();} catch (e) {} render();}}
+  function toggle(v) {if ((v === undefined ? !gOpen : v) && ctx.vehicleEnergy?.busy()) return; gOpen = v === undefined ? !gOpen : v; box.style.display = gOpen ? 'flex' : 'none'; if (gOpen) {try {document.exitPointerLock && document.exitPointerLock();} catch (e) {} render(true);}}
 
   // 选用：开车中就原地换（冒一团烟）；步行就把车叫到身边的路上
   async function use(id) {

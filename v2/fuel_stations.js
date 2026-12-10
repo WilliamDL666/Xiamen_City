@@ -1,6 +1,6 @@
 // 站点只用既有数据找可驶入空地，不移动楼房或修改路网。红白雨棚/白绿充电柱照实景资料简化。
-import {planStation} from './vehicle_station_plan.js?v=713';
-import {STATION_SITES} from './vehicle_station_sites.js?v=713';
+import {planStation} from './vehicle_station_plan.js?v=714';
+import {STATION_SITES} from './vehicle_station_sites.js?v=714';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 export function makeFuelStations(ctx,energy){
   const T=ctx.THREE;energy.stations=STATION_SITES.map(s=>({...s,ready:false}));const groups=[];let started=false;
