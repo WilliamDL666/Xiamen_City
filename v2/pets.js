@@ -9,9 +9,9 @@
 // 第二批（12-11）：狗（7 个品种，dog_<品种>.glb）——狗粮、狗碗、狗窝分开；带出门：狗牵绳、猫装猫包，跟在身后 1.5～3 米，
 //   离开 25 米或卡住就瞬移到身后；开车坐副驾、骑电动车蹲踏板；一次只带一只（S.out，不存档：读档时都在家）。
 // 对外：ctx.pets = {list, at(home), add(o), canAdd(home), pickHome(), kibble(kind), eatKibble(kind), body(id), out(), HOMES, MAX}
-import {makeCat} from './cat.js?v=722';
-import {BREED, dressCat, rollTraits, traitTags, CAT_NAMES, DOG_NAMES, dogUrl} from './pet_breeds.js?v=722';
-import {SLOTS} from './decor_data.js?v=722';
+import {makeCat} from './cat.js?v=723';
+import {BREED, dressCat, rollTraits, traitTags, CAT_NAMES, DOG_NAMES, dogUrl} from './pet_breeds.js?v=723';
+import {SLOTS} from './decor_data.js?v=723';
 
 export const PET_HOMES = ['dijing', 'conrad', 'bnb', 'lianban', 'shangcheng', 'hupan', 'taiwan', 'jinshang'];
 
@@ -34,6 +34,10 @@ export function makePets(ctx) {
         s.kib = o.kib || 0;} catch (e) {}}
     s.bowl = s.bowl || {}; s.dkib = s.dkib || 0; s.out = null; return s;})();
   const isDog = p => p.kind === 'dog', bk = p => isDog(p) ? p.home + ':dog' : p.home;   // 狗碗另算
+  // 第三批：家里的用品（网购「宠物」纸箱拆出来）：cat_bed 猫窝、dog_bed 狗窝、cat_tree 猫爬架、litter 猫砂盆、toys 玩具篮；碗不用买
+  //   旧档（第一、二批时窝、爬架是白送的）：已经养了的家照旧有
+  if (!S.gear) {S.gear = {}; for (const p of S.pets) {const g = S.gear[p.home] = S.gear[p.home] || {}; if (isDog(p)) g.dog_bed = 1; else g.cat_bed = g.cat_tree = 1;}}
+  const gear = h => S.gear[h] || (S.gear[h] = {});
   const grow = p => !isDog(p) ? 1 : ((BREED[p.breed] || {}).sz || 1) * (p.from !== 'shop' ? 1 : .65 + .35 * Math.min(1, Math.max(0, Math.floor(clock() / 1440) - (p.born || 0)) / 10));   // 品种体型 × 店里买的幼犬十天长大
   function newPet(o, s = S) {const now = clock();
     return {id: 'p' + (++s.n || (s.n = 1)) + '_' + Math.floor(Math.random() * 1e4), kind: o.kind || 'cat', breed: o.breed, name: o.name, home: o.home, from: o.from || 'shop',
@@ -119,23 +123,28 @@ export function makePets(ctx) {
     const dbowl = near(bowl, [bowl, bed, play], .6) || bowl;
     let dbed = null; {let bv = -1e9; for (const q of free) {const p = P(q); if ([bed, play, bowl, dbowl].some(a => dist(p, a) < 1.3)) continue; const v = blockedAround(q, Math.round(.7 / cs)) - dist(p, bed) * .08; if (v > bv) {bv = v; dbed = p;}}}
     dbed = dbed || near(bed, [bed, play, bowl], 1);
+    let litter = null; {let bv = -1e9; for (const q of free) {const p = P(q); if ([bed, play, bowl, dbowl, dbed].some(a => dist(p, a) < 1.6)) continue; const v = blockedAround(q, Math.round(.6 / cs)) + Math.min(4, dist(p, bowl)) * .3; if (v > bv) {bv = v; litter = p;}}}
+    litter = litter || near(dbed, [bed, play, bowl, dbowl, dbed], 1);
+    const toys = near(play, [play, bed, bowl, dbowl, dbed, litter], 1) || play;
     const mid = g.at((g.w - 1) / 2, (g.h - 1) / 2), face = p => Math.atan2(mid.x - p.x, mid.z - p.z);
-    return {bed: {...bed, yaw: face(bed)}, bowl: {...bowl, yaw: face(bowl)}, play: {...play, yaw: face(play)}, dbowl: {...dbowl, yaw: face(dbowl)}, dbed: {...dbed, yaw: face(dbed)}, y: g.y};
+    return {bed: {...bed, yaw: face(bed)}, bowl: {...bowl, yaw: face(bowl)}, play: {...play, yaw: face(play)}, dbowl: {...dbowl, yaw: face(dbowl)}, dbed: {...dbed, yaw: face(dbed)}, litter: {...litter, yaw: face(litter)}, toys: {...toys, yaw: face(toys)}, y: g.y};
   }
   // 摆出来的样子：猫窝（软垫圈）、两个碗（粮 + 水）、猫爬架（剑麻柱 + 小平台 + 吊球）
   const M = (c, r = .85) => {const m = new T.MeshStandardMaterial({color: c, roughness: r}); m.userData.toy = true; return m;};
-  const MAT = {bed: M('#c88a5c'), cush: M('#f2e4cf'), bowl: M('#e48f9a', .5), water: M('#7fb7e0', .3), food: M('#8a5a32', .9), rope: M('#cdb48a', 1), board: M('#e9dcc6'), ball: M('#e5534b', .5), base: M('#b98c62'), dbed: M('#5b7fa8'), dcush: M('#d9cbb0'), steel: M('#c9ced3', .35), tball: M('#cde24a', .8)};
-  function buildProps(sp, kinds = {cat: true}) {
+  const MAT = {bed: M('#c88a5c'), cush: M('#f2e4cf'), bowl: M('#e48f9a', .5), water: M('#7fb7e0', .3), food: M('#8a5a32', .9), rope: M('#cdb48a', 1), board: M('#e9dcc6'), ball: M('#e5534b', .5), base: M('#b98c62'), tray: M('#7fb0c9', .6), sand: M('#e6d8b8', 1), wick: M('#c9a26b', .95), yarn: M('#e88aa8', .9), rope2: M('#5aa36a', .9), dbed: M('#8a5a44'), dcush: M('#eedfc6'), steel: M('#c9ced3', .35), tball: M('#cde24a', .8)};
+  function buildProps(sp, kinds = {cat: true}, gr = {}) {
     const g = new T.Group(); g.name = 'pet_props'; g.userData.noFarCull = true; const y = sp.y + .005;
-    const put = (o, s, dx = 0, dz = 0, dy = 0) => {const cy = Math.cos(s.yaw), sy = Math.sin(s.yaw); o.position.set(s.x + dx * cy + dz * sy, y + dy, s.z - dx * sy + dz * cy); o.castShadow = true; o.receiveShadow = true; g.add(o); return o;};
+    const put = (o, s, dx = 0, dz = 0, dy = 0) => {const cy = Math.cos(s.yaw), sy = Math.sin(s.yaw); o.position.set(s.x + dx * cy + dz * sy, y + dy, s.z - dx * sy + dz * cy); o.castShadow = true; g.add(o); return o;};   // 不接收阴影：室内地板不接，用品接了会被楼板的太阳阴影压成深色
     let food = null, dfood = null;
+    if (gr.cat_bed) {const r = put(new T.Mesh(new T.TorusGeometry(.2, .07, 10, 24), MAT.bed), sp.bed, 0, 0, .07); r.rotation.x = -Math.PI / 2; put(new T.Mesh(new T.CylinderGeometry(.2, .2, .05, 24), MAT.cush), sp.bed, 0, 0, .03);}
     if (kinds.cat) {
-      {const r = put(new T.Mesh(new T.TorusGeometry(.2, .07, 10, 24), MAT.bed), sp.bed, 0, 0, .07); r.rotation.x = -Math.PI / 2; put(new T.Mesh(new T.CylinderGeometry(.2, .2, .05, 24), MAT.cush), sp.bed, 0, 0, .03);}
       put(new T.Mesh(new T.CylinderGeometry(.085, .065, .05, 18, 1, true), MAT.bowl), sp.bowl, -.1, 0, .025).material.side = T.DoubleSide;
       put(new T.Mesh(new T.CircleGeometry(.065, 18), MAT.bowl), sp.bowl, -.1, 0, .003).rotation.x = -Math.PI / 2;
       food = put(new T.Mesh(new T.CylinderGeometry(.07, .06, .03, 14), MAT.food), sp.bowl, -.1, 0, .018);
       put(new T.Mesh(new T.CylinderGeometry(.085, .065, .05, 18, 1, true), MAT.bowl), sp.bowl, .1, 0, .025).material.side = T.DoubleSide;
       put(new T.Mesh(new T.CylinderGeometry(.075, .062, .03, 14), MAT.water), sp.bowl, .1, 0, .015);
+    }
+    if (gr.cat_tree) {
       put(new T.Mesh(new T.BoxGeometry(.5, .04, .5), MAT.base), sp.play, 0, 0, .02);
       put(new T.Mesh(new T.CylinderGeometry(.05, .05, .7, 10), MAT.rope), sp.play, -.1, -.08, .38);
       put(new T.Mesh(new T.CylinderGeometry(.045, .045, .38, 10), MAT.rope), sp.play, .14, .1, .21);
@@ -144,17 +153,32 @@ export function makePets(ctx) {
       put(new T.Mesh(new T.SphereGeometry(.035, 10, 8), MAT.ball), sp.play, .1, -.12, .55);
       put(new T.Mesh(new T.CylinderGeometry(.002, .002, .18, 4), MAT.rope), sp.play, .1, -.12, .64);
     }
-    if (kinds.dog) {   // 狗窝（长方软垫 + 一圈边）、两个大一点的不锈钢碗、地上一个网球
+    if (gr.dog_bed) {   // 狗窝（长方软垫 + 一圈边）；狗碗（不锈钢）不用买
       const w = .78, d = .58, hb = put(new T.Group(), sp.dbed); hb.rotation.y = sp.dbed.yaw;
       const pad = new T.Mesh(new T.BoxGeometry(w - .1, .06, d - .1), MAT.dcush); pad.position.y = .04; hb.add(pad);
       for (const [x, z, sx, sz] of [[0, -d / 2 + .05, w, .1], [0, d / 2 - .05, w, .1], [-w / 2 + .05, 0, .1, d - .2], [w / 2 - .05, 0, .1, d - .2]]) {const m = new T.Mesh(new T.BoxGeometry(sx, .14, sz), MAT.dbed); m.position.set(x, .07, z); m.castShadow = true; hb.add(m);}
+    }
+    if (kinds.dog) {
       put(new T.Mesh(new T.CylinderGeometry(.12, .09, .07, 20, 1, true), MAT.steel), sp.dbowl, -.14, 0, .035).material.side = T.DoubleSide;
       put(new T.Mesh(new T.CircleGeometry(.09, 18), MAT.steel), sp.dbowl, -.14, 0, .003).rotation.x = -Math.PI / 2;
       dfood = put(new T.Mesh(new T.CylinderGeometry(.105, .09, .04, 16), MAT.food), sp.dbowl, -.14, 0, .025);
       put(new T.Mesh(new T.CylinderGeometry(.12, .09, .07, 20, 1, true), MAT.steel), sp.dbowl, .14, 0, .035).material.side = T.DoubleSide;
       put(new T.Mesh(new T.CylinderGeometry(.11, .09, .045, 16), MAT.water), sp.dbowl, .14, 0, .022);
-      put(new T.Mesh(new T.SphereGeometry(.033, 12, 10), MAT.tball), sp.dbed, .5, .1, .033);
     }
+    if (gr.litter) {   // 猫砂盆：浅蓝塑料盆 + 一层砂 + 小铲子
+      const hb = put(new T.Group(), sp.litter); hb.rotation.y = sp.litter.yaw; const w = .5, d = .38;
+      for (const [x, z, sx, sz] of [[0, -d / 2, w, .02], [0, d / 2, w, .02], [-w / 2, 0, .02, d], [w / 2, 0, .02, d]]) {const m = new T.Mesh(new T.BoxGeometry(sx, .13, sz), MAT.tray); m.position.set(x, .065, z); m.castShadow = true; hb.add(m);}
+      const b0 = new T.Mesh(new T.BoxGeometry(w, .015, d), MAT.tray); b0.position.y = .008; hb.add(b0);
+      const sd = new T.Mesh(new T.BoxGeometry(w - .03, .05, d - .03), MAT.sand); sd.position.y = .04; hb.add(sd);
+      const sc = new T.Mesh(new T.BoxGeometry(.09, .012, .12), MAT.tray); sc.position.set(w / 2 + .1, .006, 0); hb.add(sc);
+      const sh = new T.Mesh(new T.BoxGeometry(.025, .012, .14), MAT.tray); sh.position.set(w / 2 + .1, .006, .12); hb.add(sh);}
+    if (gr.toys) {   // 玩具篮：藤编小筐 + 毛线球、网球、啃咬绳
+      const bs = put(new T.Mesh(new T.CylinderGeometry(.17, .14, .16, 18, 1, true), MAT.wick), sp.toys, 0, 0, .08); bs.material.side = T.DoubleSide;
+      put(new T.Mesh(new T.CircleGeometry(.14, 18), MAT.wick), sp.toys, 0, 0, .004).rotation.x = -Math.PI / 2;
+      put(new T.Mesh(new T.SphereGeometry(.06, 12, 10), MAT.yarn), sp.toys, -.04, .03, .15);
+      put(new T.Mesh(new T.SphereGeometry(.033, 12, 10), MAT.tball), sp.toys, .06, -.04, .16);
+      put(new T.Mesh(new T.SphereGeometry(.033, 12, 10), MAT.tball), sp.toys, .3, .12, .033);
+      const rp = put(new T.Mesh(new T.TorusGeometry(.07, .018, 8, 16), MAT.rope2), sp.toys, -.28, -.1, .018); rp.rotation.x = -Math.PI / 2;}
     (ctx.scene).add(g);
     return {g, food, dfood, dispose() {g.parent && g.parent.remove(g); g.traverse(o => {if (o.isMesh) o.geometry.dispose();});}};
   }
@@ -164,15 +188,23 @@ export function makePets(ctx) {
   async function ensureHome(h) {
     let E = H[h]; if (E && (E.loading || E.ready)) return E; E = H[h] = E || {cats: {}, inside: false};
     const g = gridOf(h); if (!g) return E; E.loading = true;
-    try {E.g = g; E.sp = spotsOf(h, g); if (!E.sp) {E.loading = false; return E;} E.props = buildProps(E.sp, {cat: at(h).some(p => !isDog(p)), dog: at(h).some(isDog)}); E.ready = true;
+    try {E.g = g; E.sp = spotsOf(h, g); if (!E.sp) {E.loading = false; return E;} E.props = buildProps(E.sp, kindsAt(h), gear(h)); E.ready = true;
       for (const p of at(h)) if (p.id !== S.out) await ensureCat(E, p);} catch (e) {console.warn('养宠物：家', h, e);}
     E.loading = false; return E;
   }
-  async function ensureCat(E, p) {if (E.cats[p.id]) return E.cats[p.id];
+  const kindsAt = h => ({cat: at(h).some(p => !isDog(p)), dog: at(h).some(isDog)});
+  function refreshProps(h) {const E = H[h]; if (!E || !E.ready) return; if (E.props) E.props.dispose(); E.props = buildProps(E.sp, kindsAt(h), gear(h));}
+  // 模型是异步读的：读的过程中每帧还会来问「这只有身子没」，先记一个 pend，不然会重复生成一堆（第三批修）
+  function ensureCat(E, p) {if (E.cats[p.id]) return Promise.resolve(E.cats[p.id]); E.pend = E.pend || {}; if (E.pend[p.id]) return E.pend[p.id];
+    return (E.pend[p.id] = loadCat(E, p).finally(() => {delete E.pend[p.id];}));}
+  async function loadCat(E, p) {
     const b = BREED[p.breed] || BREED.orange, dog = isDog(p), bed = dog ? E.sp.dbed : E.sp.bed;
     const F = E.g.main || [], q = F.length ? F[Math.floor(Math.random() * F.length)] : null, at0 = q ? E.g.at(q[0], q[1]) : null;
-    const c = await makeCat(ctx, {home: E.g, at: at0 ? {x: at0.x, y: E.g.y, z: at0.z, yaw: Math.random() * 6.28} : undefined, speed: dog ? 1.5 : 1, scale: grow(p), url: dog ? dogUrl(p.breed, 720) : undefined, dress: dog ? null : m => dressCat(m, b, T), getPlayer: () => ctx.__P, furniture: () => {
-      let L = []; if (!dog) try {L = ctx.life && ctx.life.state ? ctx.life.state().own.filter(u => u.placed && u.home === E.g.id) : [];} catch (e) {} return [...L, {kind: 'cat_bed', x: bed.x, z: bed.z, y: E.sp.y, yaw: 0}];}});   // 狗不上沙发、猫爬架，只认自己的窝
+    const c = await makeCat(ctx, {home: E.g, at: at0 ? {x: at0.x, y: E.g.y, z: at0.z, yaw: Math.random() * 6.28} : undefined, speed: dog ? 1.5 : 1, scale: grow(p), url: dog ? dogUrl(p.breed) : undefined, dress: dog ? null : m => dressCat(m, b, T), getPlayer: () => ctx.__P, furniture: () => {
+      let L = []; if (!dog) try {L = ctx.life && ctx.life.state ? ctx.life.state().own.filter(u => u.placed && u.home === E.g.id) : [];} catch (e) {} const gr = gear(p.home);
+      if (gr[dog ? 'dog_bed' : 'cat_bed']) L.push({kind: 'cat_bed', x: bed.x, z: bed.z, y: E.sp.y, yaw: 0}); if (!dog && gr.cat_tree) L.push({kind: 'pet_tree', x: E.sp.play.x, z: E.sp.play.z, y: E.sp.y, yaw: E.sp.play.yaw});
+      return L;}});   // 狗不上沙发、猫爬架，只认自己的窝（买了才有）
+    if (H[p.home] !== E || E.cats[p.id] || p.id === S.out || p.home !== E.g.id) {c.dispose(); return E.cats[p.id] || null;}   // 读完时家已经放掉了、或者带出门了
     c.root.name = 'pet_' + p.id; c.root.userData.noFarCull = true; c.pet = p; c.busy = 0; c.next = rnd(4, 10); E.cats[p.id] = c; return c;}
   function dropHome(h) {const E = H[h]; if (!E) return; for (const id in E.cats) E.cats[id].dispose(); if (E.props) E.props.dispose(); delete H[h]; delete grids[h];}
   const homeCenter = h => {const g = gridOf(h); return g ? {...g.at((g.w - 1) / 2, (g.h - 1) / 2), y: g.y} : null;};
@@ -183,9 +215,12 @@ export function makePets(ctx) {
     let dm = now - (p.t == null ? now : p.t); p.t = now; if (!(dm > 0)) return; dm = Math.min(dm, 1440 * 5);
     const tr = p.traits || {}, E = H[p.home], body = E && E.cats[p.id];
     p.full = clamp(p.full - dm * (100 / 1200) * (.8 + .5 * (tr.greedy || .5)));
-    p.clean = clamp(p.clean - dm * (100 / 4320));
-    const pent = isDog(p) && p.id !== S.out && now - (p.lastWalk || 0) > 1440 ? 1.6 : 1;   // 狗一天没出门遛：心情掉得快
-    p.mood = clamp(p.mood - dm * (100 / 2160) * (p.full < 20 ? 2 : 1) * pent + (E && E.inside ? dm * .04 : 0) + (p.id === S.out ? dm * .25 : 0));
+    const gr = gear(p.home), dog = isDog(p), hr = (now % 1440) / 60, night = hr >= 22 || hr < 7;
+    p.clean = clamp(p.clean - dm * (100 / 4320) * (dog ? 1 : gr.litter ? .5 : 1.4));   // 猫砂盆：猫干净得久；没有就脏得快
+    const pent = dog && p.id !== S.out && now - (p.lastWalk || 0) > 1440 ? 1.6 : 1;   // 狗一天没出门遛：心情掉得快
+    const toyK = (gr.toys ? .7 : 1) * (!dog && gr.cat_tree ? .8 : 1);   // 玩具篮、猫爬架：自己玩，心情掉得慢
+    if (night && p.id !== S.out) p.mood = clamp(p.mood + dm * (gr[dog ? 'dog_bed' : 'cat_bed'] ? .06 : .015));   // 夜里睡觉回心情：有窝回得快四倍
+    else p.mood = clamp(p.mood - dm * (100 / 2160) * (p.full < 20 ? 2 : 1) * pent * toyK + (E && E.inside ? dm * .04 : 0) + (p.id === S.out ? dm * .25 : 0));
     if (p.full < 55 && (S.bowl[bk(p)] || 0) > 0 && !body && p.id !== S.out) {S.bowl[bk(p)]--; p.full = clamp(p.full + 55);}   // 人不在：自己吃
     if (p.full <= 0) {p.starve += dm; while (p.starve >= 360) {p.starve -= 360; love(p, -3, true);}} else p.starve = 0;
   }
@@ -203,7 +238,7 @@ export function makePets(ctx) {
   function goEat(E, c, force) {return script(c, async A => {const p = c.pet, s = isDog(p) ? E.sp.dbowl : E.sp.bowl, q = nearSpot(E, s, isDog(p) ? .42 : .3);
     await A.walk(q.x, q.z, {run: (p.traits.greedy || 0) > .7}); c.lookAt(s.x, s.z); c.play('eat'); await A.wait(6);
     if ((S.bowl[bk(p)] || 0) > 0) {S.bowl[bk(p)]--; p.full = clamp(p.full + 55); p.mood = clamp(p.mood + 4); save();}}, force);}
-  function goPlay(E, c) {if (isDog(c.pet)) return zoomies(E, c);   // 狗：满屋跑一圈
+  function goPlay(E, c) {if (isDog(c.pet) || !gear(c.pet.home).cat_tree) return zoomies(E, c);   // 狗、没买猫爬架的猫：满屋跑一圈
     return script(c, async A => {const s = E.sp.play, q = nearSpot(E, s, .45);
     await A.walk(q.x, q.z, {run: Math.random() < .5}); c.lookAt(s.x, s.z); c.play('play'); await A.wait(rnd(3, 6)); c.play('jump'); await A.wait(1.2); c.pet.mood = clamp(c.pet.mood + 5); save();});}
   function toPlayer(c, run, act = 'rub', sec = 3) {return script(c, async A => {const P = ctx.__P; if (!P) return; const dx = c.pos.x - P.x, dz = c.pos.z - P.z, d = Math.hypot(dx, dz) || 1;
@@ -252,11 +287,12 @@ export function makePets(ctx) {
   const hm = m => `${Math.floor(m / 60)} 小时${m % 60 ? ' ' + Math.round(m % 60) + ' 分' : ''}`;
   const has = it => !!(G() && G().countItem && G().countItem(it) > 0);
   function openMenu(E, c) {const p = c.pet, now = clock(), w = (t, cd) => Math.max(0, cd - (now - t)), b = BREED[p.breed] || {}, tags = traitTags(p.traits || {}), dog = isDog(p), F = FOOD[p.kind] || FOOD.cat;
-    const bowl = S.bowl[bk(p)] || 0, pl = w(p.lastPlay, dog ? 60 : 120), wand = has('cat_wand'), gear = GEAR[p.kind] || GEAR.cat, outNow = p.id === S.out;
-    const k6 = outNow ? '送回家' : `带出门${S.out ? '（已经带着一只了）' : has(gear.it) ? '' : `（要${gear.n}）`}`;
+    const bowl = S.bowl[bk(p)] || 0, pl = w(p.lastPlay, dog ? 60 : 120), wand = has('cat_wand'), gk = GEAR[p.kind] || GEAR.cat, outNow = p.id === S.out;
+    const k6 = outNow ? '送回家' : `带出门${S.out ? '（已经带着一只了）' : has(gk.it) ? '' : `（要${gk.n}）`}`;
     menu.innerHTML = `<b>${dog ? '🐶' : '🐱'} ${p.name}</b> <small>${b.n || ''}${tags.length ? ' · ' + tags.join(' · ') : ''}</small><br>${bar('饱腹', p.full)}${bar('清洁', p.clean)}${bar('心情', p.mood)}<br><small>亲密度 ${Math.round(p.love)}${outNow ? ' · 正带着出门' : ` · 碗里还有 ${bowl} 顿 · ${F.n} ${kibble(p.kind)} 顿`}${dog ? ` · 上次遛 ${hm(Math.max(0, now - (p.lastWalk || 0)))}前` : ''}</small><br>` +
+      (outNow ? '' : `<small style="color:#8a6a50">家里：${(dog ? ['dog_bed', 'toys'] : ['cat_bed', 'cat_tree', 'litter', 'toys']).map(g => GEARN[g][0] + (gear(p.home)[g] ? ' ✓' : ' ✗')).join(' · ')}${(dog ? ['dog_bed'] : ['cat_bed', 'cat_tree', 'litter']).some(g => !gear(p.home)[g]) ? ' · 手机「网购」→ 宠物' : ''}</small><br>`) +
       (outNow ? `<kbd>3</kbd> 摸摸　<kbd>5</kbd> 改名　<kbd>6</kbd> ${k6}` :
-      `<kbd>1</kbd> 添${F.n}${bowl >= 3 ? '（碗满了）' : kibble(p.kind) ? '' : `（没${F.n}了）`}　<kbd>2</kbd> ${dog ? '扔球' : '逗猫'}${!dog && !wand ? '（要逗猫棒）' : pl ? `（玩累了，${hm(pl)}后）` : ''}　<kbd>3</kbd> 摸摸　<kbd>4</kbd> ${dog ? '洗澡' : '梳毛'}　<kbd>5</kbd> 改名　<kbd>6</kbd> ${k6}`) + '<br><small>Esc 走开</small>';
+      `<kbd>1</kbd> 添${F.n}${bowl >= 3 ? '（碗满了）' : kibble(p.kind) ? '' : `（没${F.n}了）`}　<kbd>2</kbd> ${dog ? '扔球' : '逗猫'}${!dog && !wand ? '（要逗猫棒）' : dog && !has('dog_ball') ? '（要网球）' : pl ? `（玩累了，${hm(pl)}后）` : ''}　<kbd>3</kbd> 摸摸　<kbd>4</kbd> 梳毛${has('pet_comb') ? '' : '（要宠物梳）'}　<kbd>5</kbd> 改名　<kbd>6</kbd> ${k6}`) + '<br><small>Esc 走开</small>';
     menu.style.display = 'block'; menuC = c; menuE = E; if (window.xmUI && xmUI.hold) xmUI.hold('pets');}
   function closeMenu() {menu.style.display = 'none'; menuC = null; if (window.xmUI && xmUI.release) xmUI.release('pets');}
   function doAct(k) {const c = menuC, E = menuE; closeMenu(); if (!c) return; const p = c.pet, now = clock(), dog = isDog(p), F = FOOD[p.kind] || FOOD.cat, outNow = p.id === S.out;
@@ -264,12 +300,12 @@ export function makePets(ctx) {
     if (k === 1) {const h = bk(p); if ((S.bowl[h] || 0) >= 3) {toast('碗满了', `够${p.name}吃三顿`); return;} let n = 0; while ((S.bowl[h] || 0) < 3 && eatKibble(p.kind)) {S.bowl[h] = (S.bowl[h] || 0) + 1; n++;}
       if (!n) {toast(`没${F.n}了`, dog ? '去东坪山路的宠物店柜台买 · 狗粮 ¥98' : '手机「网购」→ 猫用品 → 猫粮三斤装 ¥88，或者去东坪山路的宠物店'); return;} save(); emit(dog ? 'dog_feed' : 'cat_feed', 1); love(p, 2);
       toast(`碗里添了 ${n} 顿${F.n}`, `${F.n}还剩 ${kibble(p.kind)} 顿`); if (p.full < 85) goEat(E, c, true);}
-    else if (k === 2 && dog) {if (now - p.lastPlay < 60) {toast(`${p.name}趴着喘气`, '刚跑完，歇会儿再扔'); return;}
+    else if (k === 2 && dog) {if (!has('dog_ball')) {toast('要一个网球', '手机「网购」→ 宠物 → 网球 ¥25，或者东坪山路宠物店柜台'); return;} if (now - p.lastPlay < 60) {toast(`${p.name}趴着喘气`, '刚跑完，歇会儿再扔'); return;}
       p.lastPlay = now; p.mood = clamp(p.mood + 20); love(p, 5); emit('dog_play', 1); toast(`你把球扔出去，${p.name}飞奔去追`, `心情 ${Math.round(p.mood)} · 亲密度 ${Math.round(p.love)}`);
       script(c, async A => {const P = ctx.__P, a = Math.random() * 6.28, F2 = E.g.main || []; let tg = null, bd = 1e9;
         for (const q of F2) {const o = E.g.at(q[0], q[1]), dd = Math.abs(Math.hypot(o.x - P.x, o.z - P.z) - 3.5) + Math.abs(Math.atan2(o.x - P.x, o.z - P.z) - a) * .3; if (dd < bd) {bd = dd; tg = o;}}
         if (tg) {await A.walk(tg.x, tg.z, {run: true}); c.play('eat'); await A.wait(.8);} const Q = ctx.__P; await A.walk(Q.x + .5, Q.z + .5, {run: true}); c.lookAt(Q.x, Q.z); c.play('play'); await A.wait(2.5);}, true);}
-    else if (k === 2) {if (!has('cat_wand')) {toast('要一根逗猫棒', '手机「网购」→ 猫用品 → 羽毛逗猫棒 ¥32'); return;} if (now - p.lastPlay < 120) {toast(`${p.name}玩累了`, '趴着不理你'); return;}
+    else if (k === 2) {if (!has('cat_wand')) {toast('要一根逗猫棒', '手机「网购」→ 宠物 → 羽毛逗猫棒 ¥32'); return;} if (now - p.lastPlay < 120) {toast(`${p.name}玩累了`, '趴着不理你'); return;}
       p.lastPlay = now; p.mood = clamp(p.mood + 25); love(p, 6); emit('cat_play', 1); toast(`${p.name}扑着羽毛转圈`, `心情 ${Math.round(p.mood)} · 亲密度 ${Math.round(p.love)}`);
       script(c, async A => {c.play('play'); await A.wait(3.5); c.play('jump'); await A.wait(1.2);}, true);}
     else if (k === 3) {if (now - p.lastPet < 30) {toast(`${p.name}眯着眼`, '刚摸过，让它歇会儿'); return;} p.lastPet = now; p.mood = clamp(p.mood + 6); love(p, 2);
@@ -277,10 +313,11 @@ export function makePets(ctx) {
       if (dog) toast(p.name + ((tr.vocal || 0) > .6 ? '：汪呜～' : '翻过来露出肚皮'), p.love >= 60 ? '舔了舔你的手' : '尾巴摇个不停');
       else toast(p.name + ((tr.vocal || 0) > .6 ? '：喵呜～' : '：呼噜呼噜'), p.love >= 60 ? '蹭了蹭你的手' : (tr.brave || .5) < .3 ? '缩了一下，又凑过来' : '尾巴竖起来了');
       if (!outNow) script(c, async A => {c.play(dog ? 'rub' : 'sit'); await A.wait(3);}, true);}
-    else if (k === 4) {const cd = dog ? 600 : 240; if (now - p.lastBrush < cd) {toast(dog ? `${p.name}身上还香着呢` : `${p.name}的毛还顺着呢`, dog ? '洗澡别太勤，过半天再洗' : '过几个小时再梳'); return;} p.lastBrush = now; p.clean = clamp(p.clean + (dog ? 60 : 40)); p.mood = clamp(p.mood + (dog ? -2 : 4)); love(p, 2); save();
-      if (dog) toast(`给${p.name}洗了个澡`, `清洁 ${Math.round(p.clean)} · 一出来就甩了你一身水`);
+    else if (k === 4) {if (!has('pet_comb')) {toast('要一把宠物梳', '手机「网购」→ 宠物 → 宠物梳 ¥39，或者东坪山路宠物店柜台'); return;}
+      if (now - p.lastBrush < 240) {toast(`${p.name}的毛还顺着呢`, '过几个小时再梳'); return;} p.lastBrush = now; p.clean = clamp(p.clean + 40); p.mood = clamp(p.mood + 4); love(p, 2); save();
+      if (dog) toast(`给${p.name}从头梳到尾巴`, `清洁 ${Math.round(p.clean)} · 舒服得直哼哼`);
       else toast(`给${p.name}梳了梳毛`, `清洁 ${Math.round(p.clean)} · 梳下来一小团${(BREED[p.breed] || {}).n === '布偶猫' ? '（长毛猫掉得多）' : '毛'}`);
-      script(c, async A => {c.play(dog ? 'rub' : 'lie'); await A.wait(dog ? 2 : 4);}, true);}
+      script(c, async A => {c.play(dog ? 'sit' : 'lie'); await A.wait(4);}, true);}
     else if (k === 5) {const n = (prompt(`给${p.name}起个新名字`, p.name) || '').trim().slice(0, 8); if (n) {p.name = n; save(); toast(`以后就叫它「${n}」了`);}}
     else if (k === 6) {if (outNow) endOut('send'); else startOut(E, c);}
     save();
@@ -294,7 +331,7 @@ export function makePets(ctx) {
     e.stopImmediatePropagation(); e.preventDefault(); show(); openMenu(nearE, nearC);}, true);
 
   // ---- 带出门（第二批）：狗牵绳跟在身后，猫装在猫包里拎着；开车坐副驾、骑电动车蹲踏板；X 打开它的小菜单 ----
-  const GEAR = {dog: {it: 'dog_leash', n: '牵引绳', where: '东坪山路宠物店柜台有卖 · ¥45'}, cat: {it: 'cat_carrier', n: '猫包', where: '东坪山路宠物店柜台有卖 · ¥128'}};
+  const GEAR = {dog: {it: 'dog_leash', n: '牵引绳', where: '东坪山路宠物店柜台或者手机「网购」→ 宠物 · ¥45'}, cat: {it: 'cat_carrier', n: '猫包', where: '东坪山路宠物店柜台或者手机「网购」→ 宠物 · ¥128'}};
   const OUT = {p: null, c: null, leash: null, bag: null, stuck: 0, sitT: 0, last: '', inHome: 0, dist: 0, tick: 0, px: 0, pz: 0, ps: 0};
   const V3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), _a = V3(), _b = V3(), _c = V3();
   function floorY(x, z, y0) {let best = -1e9; for (const s of ctx.surfaces || []) {let h = null; try {h = s(x, z, y0);} catch (e) {} if (h != null && h <= y0 + .7 && h > best) best = h;}
@@ -313,12 +350,12 @@ export function makePets(ctx) {
     if (!OUT.leash) {OUT.leash = new T.Mesh(geo, leashMat); OUT.leash.userData.noFarCull = true; OUT.leash.frustumCulled = false; ctx.scene.add(OUT.leash);} else {OUT.leash.geometry.dispose(); OUT.leash.geometry = geo;}
     OUT.leash.visible = true;}
   async function startOut(E, c) {
-    const p = c.pet, dog = isDog(p), gear = GEAR[p.kind] || GEAR.cat, P = ctx.__P;
+    const p = c.pet, dog = isDog(p), gk = GEAR[p.kind] || GEAR.cat, P = ctx.__P;
     if (S.out) {toast('一次只能带一只出门', '先把带着的那只送回家 · X'); return;}
-    if (!has(gear.it)) {toast(`要${dog ? '一根' : '一个'}${gear.n}`, gear.where); return;}
+    if (!has(gk.it)) {toast(`要${dog ? '一根' : '一个'}${gk.n}`, gk.where); return;}
     S.out = p.id; OUT.p = p; c.tok = (c.tok || 0) + 1; c.dispose(); delete E.cats[p.id];
     const b = BREED[p.breed] || BREED.orange;
-    const body = await makeCat(ctx, {auto: false, scale: dog ? grow(p) : .7, speed: 1, url: dog ? dogUrl(p.breed, 720) : undefined, dress: dog ? null : m => dressCat(m, b, T), at: {x: P.x + .8, y: P.y, z: P.z + .8, yaw: 0}});
+    const body = await makeCat(ctx, {auto: false, scale: dog ? grow(p) : .7, speed: 1, url: dog ? dogUrl(p.breed) : undefined, dress: dog ? null : m => dressCat(m, b, T), at: {x: P.x + .8, y: P.y, z: P.z + .8, yaw: 0}});
     if (S.out !== p.id) {body.dispose(); return;}
     body.root.userData.noFarCull = true; body.root.name = 'pet_out_' + p.id; body.pet = p; OUT.c = body; OUT.left = false; OUT.inHome = 0; OUT.stuck = 0; OUT.dist = 0; OUT.tick = 0; OUT.px = P.x; OUT.pz = P.z; OUT.last = '';
     if (!dog) {OUT.bag = OUT.bag || makeBag(); OUT.bag.visible = true; body.play('lie');} else body.play('idle');
@@ -380,6 +417,25 @@ export function makePets(ctx) {
   addEventListener('keydown', e => {if (e.code !== 'KeyX' || e.repeat || menuC || !OUT.c || !(ctx.getMode && ctx.getMode() === 'walk')) return; if (window.xmUI && xmUI.held && xmUI.held()) return;
     e.stopImmediatePropagation(); e.preventDefault(); openMenu(null, OUT.c);}, true);
 
+  // ---- 第三批：宠物用品（生图建模 ctx.decor 接口：网购「宠物」页签下单 → 纸箱送到设定的家 → 按 F 拆箱调 onUnbox）----
+  // 吃的、随身用的拆开进背包；窝、爬架、猫砂盆、玩具篮摆进拆箱那套家（摆在 spotsOf 算好的位置，不在纸箱那儿）
+  const BAGN = {cat_kibble: ['猫粮三斤装', '鲜鸡肉配方 · 10 顿'], dog_food: ['狗粮五斤装', '牛肉配方 · 10 顿'], pet_comb: ['宠物梳', '梳毛用，猫狗都能梳'], dog_ball: ['网球', '扔球用'],
+    cat_wand: ['羽毛逗猫棒', '逗猫用'], dog_leash: ['牵引绳', '带狗出门要用'], cat_carrier: ['猫包', '带猫出门要用']};
+  const GEARN = {cat_bed: ['猫窝', '夜里睡觉回心情快四倍'], dog_bed: ['狗窝', '夜里睡觉回心情快四倍'], cat_tree: ['猫爬架', '猫会跳上去玩、心情掉得慢'], litter: ['猫砂盆', '猫的清洁掉得慢一半'], toys: ['玩具篮', '自己玩，心情掉得慢']};
+  const PET_ITEMS = [
+    ['pk_catfood', 'cat_kibble', 88, '🐟'], ['pk_dogfood', 'dog_food', 98, '🦴'], ['pk_catbed', 'g:cat_bed', 129, '🛏️'], ['pk_dogbed', 'g:dog_bed', 199, '🛏️'],
+    ['pk_cattree', 'g:cat_tree', 299, '🐈'], ['pk_litter', 'g:litter', 89, '🪣'], ['pk_toys', 'g:toys', 68, '🧶'], ['pk_comb', 'pet_comb', 39, '🪮'],
+    ['pk_ball', 'dog_ball', 25, '🎾'], ['pk_wand', 'cat_wand', 32, '🪶'], ['pk_leash', 'dog_leash', 45, '🦮'], ['pk_carrier', 'cat_carrier', 128, '👜']];
+  function giveBag(id, n = 1) {const [nm, d] = BAGN[id] || [id, '']; for (let i = 0; i < n; i++) {try {G().consume({id, n: nm, d, p: 0, kind: 'bag', where: '宠物用品', key: 'petbag·' + id + '·' + Math.random()});} catch (e) {G().addItem(id);}}}
+  function unboxPet(it) {const k = it.what || '';
+    if (k.startsWith('g:')) {const g = k.slice(2), h = it.home, [nm, d] = GEARN[g]; gear(h)[g] = 1; save(); refreshProps(h);
+      for (const id in (H[h] && H[h].cats) || {}) {const c = H[h].cats[id]; if (c.busy <= 0) c.auto(true);}   // 让猫重新看一眼家具（爬架、窝）
+      toast(`拆开了${nm}，摆好了`, `${homeName(h)} · ${d}${at(h).length ? '' : ' · 家里还没养宠物，先摆着'}`); emit('pet_gear', {home: h, g}); return;}
+    giveBag(k); const [nm, d] = BAGN[k] || [k, '']; toast(`拆开了${nm}，放进背包`, d);}
+  let regd = false;
+  function regItems() {const D = ctx.decor; if (regd || !D || !D.addPetItems) return; regd = true;
+    D.addPetItems(PET_ITEMS.map(([id, what, price, icon]) => {const g = what.startsWith('g:'), [n, sub] = g ? GEARN[what.slice(2)] : BAGN[what]; return {id, what, n, price, icon, sub, onUnbox: unboxPet};}));}
+
   // ---- 每帧 ----
   let look = 0, simT = 0, evAt = null;   // 随机小事：人在家里，每 5～10 游戏分钟一件
   (ctx.onFrame = ctx.onFrame || []).push(dt => {
@@ -387,9 +443,10 @@ export function makePets(ctx) {
     for (const h in H) {const E = H[h]; for (const id in E.cats) {const c = E.cats[id]; if (Math.hypot(P.x - c.pos.x, P.z - c.pos.z) < 120) c.update(dt);}}
     if (OUT.c) outUpdate(dt);
     look -= dt; if (look > 0) return; look = .25;
+    if (!regd) regItems();
     simT -= .25; if (simT <= 0) {simT = 2; const now = clock(); for (const p of S.pets) sim(p, now); save();}
     // 走近哪套有猫的家就把它读出来；走远放掉
-    const homesWith = new Set(S.pets.map(p => p.home));
+    const homesWith = new Set([...S.pets.map(p => p.home), ...Object.keys(S.gear).filter(h => Object.keys(S.gear[h]).length)]);   // 没养宠物、但拆了用品的家也摆出来
     for (const h of homesWith) {const c = H[h] && H[h].g ? H[h].g.at((H[h].g.w - 1) / 2, (H[h].g.h - 1) / 2) : homeCenter(h); if (!c) continue;
       const d = Math.hypot(P.x - c.x, P.z - c.z), dy = Math.abs(P.y - c.y);
       if (d < 70 && dy < 25) {const E = H[h]; if (!E || (!E.ready && !E.loading)) ensureHome(h); else if (E.ready) for (const p of at(h)) if (!E.cats[p.id] && p.id !== S.out) ensureCat(E, p);}
@@ -406,11 +463,12 @@ export function makePets(ctx) {
         if (inn) {const d = Math.hypot(P.x - c.pos.x, P.z - c.pos.z); if (d < nd && Math.abs(P.y - c.pos.y) < 2.5) {nd = d; nearC = c; nearE = E;}}}
       if (inn) {const now = clock(); if (evAt == null || now < evAt - 30) evAt = now + rnd(2, 5); if (now >= evAt) {evAt = now + rnd(5, 10); const cs = Object.values(E.cats).filter(c => c.busy <= 0); if (cs.length) event(E, cs[Math.floor(Math.random() * cs.length)]);}}}
     if (menuC || !(ctx.getMode && ctx.getMode() === 'walk') || !nearC) show();
-    else {const p = nearC.pet, warn = p.full < 25 ? ' · 饿了' : p.clean < 25 ? (isDog(p) ? ' · 该洗澡了' : ' · 该梳毛了') : p.mood < 25 ? ' · 不开心' : ''; show(`${p.name} · 亲密度 ${Math.round(p.love)}`, `${(BREED[p.breed] || {}).n || ''}${warn} · ${isDog(p) ? '喂食 · 扔球 · 摸摸 · 洗澡 · 遛狗' : '喂食 · 逗猫 · 摸摸 · 梳毛 · 出门'}`);}
+    else {const p = nearC.pet, warn = p.full < 25 ? ' · 饿了' : p.clean < 25 ? ' · 该梳毛了' : p.mood < 25 ? ' · 不开心' : ''; show(`${p.name} · 亲密度 ${Math.round(p.love)}`, `${(BREED[p.breed] || {}).n || ''}${warn} · ${isDog(p) ? '喂食 · 扔球 · 摸摸 · 梳毛 · 遛狗' : '喂食 · 逗猫 · 摸摸 · 梳毛 · 出门'}`);}
   });
 
   return ctx.pets = {HOMES: PET_HOMES, MAX, list: () => S.pets, at, add, canAdd, pickHome, kibble, eatKibble, save, homeName,
     body: id => {for (const h in H) if (H[h].cats[id]) return H[h].cats[id]; return null;},
     out: () => OUT.p, outBody: () => OUT.c, endOut, _OUT: OUT,
+    gear, unboxPet, PET_ITEMS,
     _H: H, _S: S, spots: h => H[h] && H[h].sp, grid: gridOf, bowl: h => S.bowl[h] || 0};
 }

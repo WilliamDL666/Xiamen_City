@@ -10,12 +10,12 @@
 //   【12-11 地编 宠物系统】领养以后交给 pets.js：小橘变成 xm.pets 里的一只橘猫（免费），住进你的家（不止帝景苑）；家里的菜单、需要、性格都在 pets.js。
 //   这里只管鼓浪屿门口那只和领养这一步。
 // 事件：cat_adopt（领养）、cat_feed、cat_play、cat_love（亲密度变了，带数值）、cat_love100（到 100）→ achv.js。存档 xm.pet。对外 ctx.pet = {state(), home, adopted(), cat}
-import {makeCat} from './cat.js?v=722';
-import {makePets} from './pets.js?v=722';
+import {makeCat} from './cat.js?v=723';
+import {makePets} from './pets.js?v=723';
 
 export async function makePet(ctx) {
   const PETS = makePets(ctx);
-  try {(await import('./pet_shop.js?v=722')).makePetShop(ctx);} catch (e) {console.warn('宠物店', e);}
+  try {(await import('./pet_shop.js?v=723')).makePetShop(ctx);} catch (e) {console.warn('宠物店', e);}
   const PI = Math.PI;
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
   const emit = (e, v) => {try {ctx.emit && ctx.emit(e, v);} catch (err) {}};

@@ -11,10 +11,10 @@
 //   3F 书房、长辈房、茶室、健身房、卫生间、西露台。
 // 楼梯：门厅北边 U 形双跑，B1 到 3F 叠在一个楼梯间里；每层 20 级（踏步 26 厘米），东跑往北上到中间平台、西跑往南折回上一层；
 //   台阶、平台都能走（ctx.surfaces 按台阶算高度），中间矮玻璃栏板 + 木扶手，靠墙一条扶手。来源见 docs/会话笔记/房地产-一期方案.md「资料来源 ④」
-import {makeFlat, makeWinLights, makeYardLights, FURN} from './home_flat.js?v=722';
-import {sharedUI} from './mall_act.js?v=722';
-import {makeRacer} from './pcgame.js?v=722';
-import {filmList} from './media.js?v=722';
+import {makeFlat, makeWinLights, makeYardLights, FURN} from './home_flat.js?v=723';
+import {sharedUI} from './mall_act.js?v=723';
+import {makeRacer} from './pcgame.js?v=723';
+import {filmList} from './media.js?v=723';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const W = 14, D = 10.5, FB = 3.6, F1 = 3.5, F2 = 3.3, F3 = 3.1, PL = .45, UB = 1.6;   // 一栋 14 × 10.5 米；层高（B1、1F、2F、3F）；室内地坪比院子高 0.45；3F 只盖 u 1.6～14（西边是露台）

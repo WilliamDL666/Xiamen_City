@@ -4,8 +4,8 @@
 // 玩法：走到笼子前按 F → 看品种、价钱、这只的性格 → 1 买下（送到你的家：pets.pickHome，一套家最多 3 只）；买走以后这格空着，第二天补货。
 //   收银台按 F：1 猫粮三斤装 ¥88（10 顿）、2 羽毛逗猫棒 ¥32（跟「网购」同一样东西，进背包）。
 // 碰撞：四面墙（门洞空着）进 ctx.blockers；地板进 ctx.surfaces。传送点 ctx.spots「猫三狗四宠物店」。
-import {makeCat} from './cat.js?v=722';
-import {CAT_BREEDS, DOG_BREEDS, BREED, dressCat, rollTraits, traitTags, dogUrl} from './pet_breeds.js?v=722';
+import {makeCat} from './cat.js?v=723';
+import {CAT_BREEDS, DOG_BREEDS, BREED, dressCat, rollTraits, traitTags, dogUrl} from './pet_breeds.js?v=723';
 
 const ROAD = [[2469, -3122], [2523, -3061], [2649, -2963], [2819, -2801]];   // 东坪山路（world.json 那条线）
 const AT = [2586, -2998];   // 店门口中点（北侧草地，离人行道 4 米多）
@@ -120,7 +120,7 @@ export function makePetShop(ctx) {
   async function ensure() {if (loading) return; loading = true; const S = stock();
     try {for (const c of cages) {if (!c.b || c.i < 0) continue; const s = S[c.i]; if (s.sold) {if (bodies[c.i]) {bodies[c.i].dispose(); delete bodies[c.i];} continue;} if (bodies[c.i]) continue;
       const [wx, wz] = L2W(c.x, c.z), b = BREED[s.breed];
-      const cat = await makeCat(ctx, {at: {x: wx, y: Y + c.y, z: wz, yaw: yaw + c.ry + (Math.random() - .5) * .8}, auto: false, scale: c.dog ? .65 * (b.sz || 1) : 1, url: c.dog ? dogUrl(b.id, 720) : undefined, dress: c.dog ? null : m => dressCat(m, b, T), getPlayer: () => ctx.__P});
+      const cat = await makeCat(ctx, {at: {x: wx, y: Y + c.y, z: wz, yaw: yaw + c.ry + (Math.random() - .5) * .8}, auto: false, scale: c.dog ? .65 * (b.sz || 1) : 1, url: c.dog ? dogUrl(b.id) : undefined, dress: c.dog ? null : m => dressCat(m, b, T), getPlayer: () => ctx.__P});
       cat.root.userData.noFarCull = true; cat.play(['sit', 'lie', 'sleep', 'idle', 'lie', 'sit', 'sleep'][c.i % 7]); bodies[c.i] = cat;}} catch (e) {console.warn('宠物店：猫', e);}
     loading = false;}
   function drop() {for (const k in bodies) {bodies[k].dispose(); delete bodies[k];}}
@@ -137,7 +137,7 @@ export function makePetShop(ctx) {
     panel.innerHTML = `<b>${list.some(c => c.dog) ? '🐶' : '🐱'} ${list.map(c => c.b ? c.b.n : '空笼').join(' · ')}</b><br>` + list.map((c, k) => row(c, k + 1)).join('<br>') + '<br>' +
       (home ? `<small>买下送到「${ctx.pets.homeName(home)}」 · Esc 不买了</small>` : '<small style="color:#c0503a">先买一套房才能养（「房产」里看），一套家最多住 3 只</small>');
     panel.style.display = 'block'; open = {k: 'cage', list, home}; if (window.xmUI && xmUI.hold) xmUI.hold('petshop');}
-  const GOODS = [['cat_kibble', 88, '猫粮三斤装', '鲜鸡肉配方 · 10 顿'], ['cat_wand', 32, '羽毛逗猫棒', '逗猫用'], ['dog_food', 98, '狗粮五斤装', '牛肉配方 · 10 顿'], ['dog_leash', 45, '牵引绳', '红色尼龙 · 带狗出门要用'], ['cat_carrier', 128, '猫包', '透气网窗 · 带猫出门要用']];
+  const GOODS = [['cat_kibble', 88, '猫粮三斤装', '鲜鸡肉配方 · 10 顿'], ['cat_wand', 32, '羽毛逗猫棒', '逗猫用'], ['dog_food', 98, '狗粮五斤装', '牛肉配方 · 10 顿'], ['dog_leash', 45, '牵引绳', '红色尼龙 · 带狗出门要用'], ['cat_carrier', 128, '猫包', '透气网窗 · 带猫出门要用'], ['pet_comb', 39, '宠物梳', '梳毛用，猫狗都能梳'], ['dog_ball', 25, '网球', '扔球用']];   // 窝、爬架、猫砂盆、玩具篮太大，网购送到家（手机「网购」→ 宠物）
   function openCounter() {const cnt = id => (G() && G().countItem ? G().countItem(id) : 0);
     panel.innerHTML = `<b>收银台 · 猫三狗四</b><br>` + GOODS.map(([id, p, n, d], k) => `<kbd>${k + 1}</kbd> ${n} ¥${p} <small>${d}${cnt(id) ? ` · 背包里有 ${cnt(id)}` : ''}</small>`).join('<br>') +
       `<br><small>手里 ¥${money()} · 猫粮 ${ctx.pets ? ctx.pets.kibble('cat') : 0} 顿 · 狗粮 ${ctx.pets ? ctx.pets.kibble('dog') : 0} 顿 · Esc 走开</small>`;
@@ -152,7 +152,7 @@ export function makePetShop(ctx) {
     if (!ctx.wallet.spend(b.price, '猫三狗四宠物店 · ' + b.n)) {toast('钱不够', `要 ¥${b.price}，手里 ¥${money()} · 去开网约车、送外卖挣点`); return;}
     const p = ctx.pets.add({breed: s.breed, traits: s.traits, home: o.home, from: 'shop'}); s.sold = true; save(); close(); ensure();
     toast(`${b.n}「${p.name}」到家了`, `住进${ctx.pets.homeName(p.home)} · 回家走近按 F ${b.kind === 'dog' ? '添狗粮、扔球、遛狗（要牵引绳）' : '添猫粮、逗猫、梳毛'}`);}
-  addEventListener('keydown', e => {if (!open) return; const m = /^(?:Digit|Numpad)([1-5])$/.exec(e.code);
+  addEventListener('keydown', e => {if (!open) return; const m = /^(?:Digit|Numpad)([1-7])$/.exec(e.code);
     if (m) {e.stopImmediatePropagation(); e.preventDefault(); act(+m[1]);} else if (e.code === 'Escape' || e.code === 'KeyF') {e.stopImmediatePropagation(); e.preventDefault(); close();}}, true);
   const pr = document.createElement('div'); pr.className = 'panel xprompt'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; pr.style.display = 'none'; document.body.appendChild(pr);
   let prK = '', near = null;

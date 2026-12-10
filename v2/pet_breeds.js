@@ -23,19 +23,20 @@ export const CAT_BREEDS = [
   {id: 'ragdoll', n: '布偶猫', d: '大个子长毛，重点色加白手套，蓝眼睛，黏人', price: 1800,
     c: {main: '#f1e8da', stripe: '#f1e8da', belly: '#fbf8f2'}, point: '#8a6c55', mitts: true, eye: '#3b6fc4', sc: [1.2, 1.16, 1.2], body: [1.16, 1.06], head: 1.08, face: .95, ear: .95, tail: 1.65, leg: 1.12, fluff: .009},
 ];
-// 狗（第二批）：sz = 体型（玩具比例，跟小人站一起不显得太小）；每个品种一个模型 assets/bld/dog_<id>.glb（tools/v2/bld/b_dog.py，骨骼、动作名字跟猫一样，另多一个 bark）
+// 狗（第二批；第三批按真实肩高）：sh = 成年肩高（米），sz = sh ÷ 模型肩高（b_dog.py 打印的 withers）；每个品种一个模型 assets/bld/dog_<id>.glb（tools/v2/bld/b_dog.py，骨骼、动作名字跟猫一样，另多一个 bark）
 export const DOG_BREEDS = [
-  {id: 'tianyuan', kind: 'dog', sz: 1.2, n: '中华田园犬', d: '本地土狗，黄毛立耳卷尾巴，聪明看家', price: 200},
-  {id: 'teddy', kind: 'dog', sz: 1.0, n: '泰迪', d: '小个子卷毛，垂耳，爱撒娇', price: 800},
-  {id: 'husky', kind: 'dog', sz: 1.35, n: '哈士奇', d: '灰白面具、蓝眼睛，精力旺盛爱拆家', price: 1200},
-  {id: 'shiba', kind: 'dog', sz: 1.2, n: '柴犬', d: '赤色短毛、白脸颊、卷尾巴，有点小脾气', price: 1500},
-  {id: 'corgi', kind: 'dog', sz: 1.15, n: '柯基', d: '小短腿、大耳朵、没尾巴，跑起来屁股一扭一扭', price: 1500},
-  {id: 'golden', kind: 'dog', sz: 1.35, n: '金毛', d: '金色长毛、垂耳，脾气最好', price: 1600},
-  {id: 'collie', kind: 'dog', sz: 1.3, n: '边牧', d: '黑白长毛、半立耳，最聪明，要多遛', price: 2000},
+  {id: 'tianyuan', kind: 'dog', sz: 1.126, sh: 0.45, n: '中华田园犬', d: '本地土狗，黑背黄脸的「四眼」铁包金，长嘴半立耳，聪明看家', price: 200},
+  {id: 'teddy', kind: 'dog', sz: 0.859, sh: 0.28, n: '泰迪', d: '小个子卷毛，垂耳，爱撒娇', price: 800},
+  {id: 'husky', kind: 'dog', sz: 1.271, sh: 0.56, n: '哈士奇', d: '灰白面具、蓝眼睛，精力旺盛爱拆家', price: 1200},
+  {id: 'shiba', kind: 'dog', sz: 1.017, sh: 0.38, n: '柴犬', d: '赤色短毛、白脸颊、卷尾巴，有点小脾气', price: 1500},
+  {id: 'corgi', kind: 'dog', sz: 0.995, sh: 0.28, n: '柯基', d: '小短腿、大耳朵、没尾巴，跑起来屁股一扭一扭', price: 1500},
+  {id: 'golden', kind: 'dog', sz: 1.201, sh: 0.58, n: '金毛', d: '金色长毛、垂耳，脾气最好', price: 1600},
+  {id: 'collie', kind: 'dog', sz: 1.235, sh: 0.52, n: '边牧', d: '黑白长毛、半立耳，最聪明，要多遛', price: 2000},
 ];
 for (const b of CAT_BREEDS) b.kind = 'cat';
 export const BREED = Object.fromEntries([...CAT_BREEDS, ...DOG_BREEDS].map(b => [b.id, b]));
-export const dogUrl = (id, v) => `../assets/bld/dog_${id}.glb?v=${v}`;
+const MODV = (() => {try {return new URL(import.meta.url).searchParams.get('v') || '0';} catch (e) {return '0';}})();   // 跟着本文件的 ?v= 走，升版本模型也刷新
+export const dogUrl = (id, v = MODV) => `../assets/bld/dog_${id}.glb?v=${v}`;
 
 // 性格：五项 0～1，领回来时定；tags 给界面显示（每项到了两头才显示）
 export const TRAITS = [

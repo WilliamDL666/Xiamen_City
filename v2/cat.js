@@ -9,13 +9,13 @@
 //   家里摆了沙发、猫爬架、猫窝、床（ctx.life 里 placed 的）会走过去跳上去趴着 / 睡觉，过一会儿跳下来；
 //   玩家在家里、离得近（6 米内）会走过去绕着脚边蹭一会儿；夜里（ctx.onTod night > 0.5）多睡，白天偶尔打个盹
 //   家具顶面高度照 life.js 的占位模型（沙发坐垫 0.52、猫爬架两层 0.65 / 1.1、猫窝 0.06、床 0.6）；Tripo 家具换上后如果高度变了改 SPOTS
-const SPOTS = {sofa: [[0, .08, .52]], cat_tree: [[-.1, .05, .65], [-.15, -.1, 1.1]], cat_bed: [[0, 0, .07]], bed: [[0, 0, .6]]};
+const SPOTS = {sofa: [[0, .08, .52]], cat_tree: [[-.1, .05, .65], [-.15, -.1, 1.1]], cat_bed: [[0, 0, .07]], bed: [[0, 0, .6]], pet_tree: [[-.04, -.02, .76], [.14, .1, .44]]};   // pet_tree：pets.js 网购来的猫爬架
 const kindOf = id => /^sofa/.test(id) ? 'sofa' : id === 'cat_tree' ? 'cat_tree' : id === 'cat_bed' ? 'cat_bed' : /^bed/.test(id) ? 'bed' : null;
 
 export async function makeCat(ctx, opt = {}) {
   const {THREE, scene} = ctx;
   const GL = ctx.GL || new (await import('three/addons/loaders/GLTFLoader.js')).GLTFLoader();
-  const gl = await GL.loadAsync(opt.url || '../assets/bld/cat.glb?v=722');
+  const gl = await GL.loadAsync(opt.url || '../assets/bld/cat.glb?v=723');
   const root = new THREE.Group(); root.name = 'cat'; const model = gl.scene; model.scale.setScalar(opt.scale || 1); root.add(model);
   if (opt.dress) opt.dress(model);   // 宠物品种换毛色、长相（pet_breeds.js dressCat）
   model.traverse(o => {if (o.isMesh) {o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; if (o.material) o.material.userData.toy = true;}});

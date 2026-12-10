@@ -16,13 +16,13 @@ FPS = 30
 sin, cos = math.sin, math.cos
 
 BREEDS = {
-    'corgi':    dict(Hl=.10, bl=.40, g=1.06, hs=1.06, ml=.85, ear='up', es=1.35, tail='stub', main='#d98a3d', belly='#fbf3e6', pat='corgi', eye='#2a1d17'),
+    'corgi':    dict(Hl=.075, bl=.50, g=1.08, hs=1.06, ml=.85, ear='up', es=1.35, tail='stub', main='#d98a3d', belly='#fbf3e6', pat='corgi', eye='#2a1d17'),
     'shiba':    dict(Hl=.19, bl=.34, g=.96, hs=1.0, ml=.82, ear='up', es=.95, tail='curl', main='#d4823e', belly='#f6ead6', pat='shiba', eye='#2a1d17'),
-    'golden':   dict(Hl=.25, bl=.42, g=1.12, hs=1.1, ml=1.1, ear='flop', es=1.1, tail='bushy', main='#e1aa5c', belly='#efcc8e', pat='plain', eye='#3a2414', fluff=1),
+    'golden':   dict(Hl=.25, bl=.44, g=1.22, hs=1.12, ml=1.1, ear='flop', es=1.1, tail='bushy', main='#e1aa5c', belly='#efcc8e', pat='plain', eye='#3a2414', fluff=1),
     'husky':    dict(Hl=.24, bl=.38, g=1.05, hs=1.05, ml=1.0, ear='up', es=1.0, tail='bushy', main='#6b7078', belly='#f4f4f2', pat='husky', eye='#5fa8e8'),
     'teddy':    dict(Hl=.15, bl=.26, g=.92, hs=.98, ml=.75, ear='flop', es=.95, tail='pom', main='#9c6238', belly='#a86c40', pat='plain', eye='#1e140e', fluff=2),
     'collie':   dict(Hl=.23, bl=.38, g=1.0, hs=1.0, ml=1.05, ear='semi', es=1.0, tail='bushy', main='#211e1e', belly='#f7f5f0', pat='collie', eye='#4a2c18', fluff=1),
-    'tianyuan': dict(Hl=.21, bl=.36, g=.96, hs=1.0, ml=.95, ear='up', es=1.0, tail='curl', main='#c9974e', belly='#efdcb5', pat='tianyuan', eye='#2a1d17'),
+    'tianyuan': dict(Hl=.22, bl=.38, g=.94, hs=.98, ml=1.25, ear='semi', es=1.0, tail='curl', main='#2b2420', belly='#c8843c', pat='blacktan', eye='#3a2414'),   # 黑黄（四眼铁包金）：脸长、半立耳
 }
 
 
@@ -65,27 +65,28 @@ def build(name, B, render):
     def body_p(c):
         under = c.z < Bz - R * .45
         chest = c.y < -h * .55 and c.z < Bz + R * .2
-        if pat in ('corgi', 'collie', 'husky', 'shiba') and (under or chest): return BE
+        if pat in ('corgi', 'collie', 'husky', 'shiba', 'blacktan') and (under or chest): return BE
         if pat in ('tianyuan', 'plain') and under: return BE
         return MA
     def neck_p(c):
         if pat == 'collie': return BE
-        if pat in ('corgi', 'husky', 'shiba', 'tianyuan') and c.y < -h * .82 - .02 and c.z < Bz + .08: return BE
+        if pat in ('corgi', 'husky', 'shiba', 'tianyuan', 'blacktan') and c.y < -h * .82 - .02 and c.z < Bz + .08: return BE
         return MA
     def head_p(c):
         d = c - Hc
         if pat == 'husky':   # 面具：脸下半、眉毛两点白，额头中间一道白
             if d.z < -.005 or (d.y < -rh * .55 and abs(d.x) < .02 and d.z < rh * .7) or (d.y < -rh * .6 and .022 < abs(d.x) < .045 and .03 < d.z < .05): return BE
+        if pat == 'blacktan' and (d.z < -.02 and d.y < -rh * .3 or (d.y < -rh * .6 and .02 < abs(d.x) < .046 and .03 < d.z < .052)): return BE   # 黄脸颊、两个黄眉点（四眼）
         if pat in ('corgi', 'collie') and d.y < -rh * .4 and abs(d.x) < .016 * hs: return BE   # 额头白条
         if pat in ('corgi', 'collie', 'shiba') and d.z < -.02 and d.y < -rh * .3: return BE    # 脸颊、下巴
         if pat == 'tianyuan' and d.z < -.035 and d.y < -rh * .4: return BE
         return MA
     def muz_p(c):
-        if pat in ('corgi', 'collie', 'husky', 'shiba'): return BE
+        if pat in ('corgi', 'collie', 'husky', 'shiba', 'blacktan'): return BE
         if pat == 'tianyuan' and c.z < Mz.z: return BE
         return MA
     def leg_p(c):
-        if pat in ('corgi', 'collie', 'husky'): return BE if c.z < Hl * .55 else MA
+        if pat in ('corgi', 'collie', 'husky', 'blacktan'): return BE if c.z < Hl * .55 else MA
         if pat in ('shiba', 'tianyuan'): return BE if c.z < Hl * .3 else MA
         return MA
     def tail_p(tip):
@@ -251,7 +252,7 @@ def build(name, B, render):
     bpy.ops.export_scene.gltf(filepath=fp, export_format='GLB', export_apply=False, export_extras=True, export_yup=True, export_texcoords=False, export_normals=True,
                               use_selection=False, export_cameras=False, export_lights=False, export_skins=True, export_animations=True,
                               export_animation_mode='NLA_TRACKS', export_force_sampling=True, export_anim_slide_to_zero=True, export_optimize_animation_size=False)
-    print('EXPORTED', name, n, fp, flush=True)
+    print('EXPORTED', name, n, fp, 'withers %.4f' % (Bz + R * .9), flush=True)
     if render:
         sc = bpy.context.scene
         try: sc.render.engine = 'BLENDER_EEVEE'

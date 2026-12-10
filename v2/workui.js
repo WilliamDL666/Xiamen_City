@@ -7,7 +7,7 @@
 //   xmUI.workHud({job, rows:[[名, 值], …], left}) → {set({rows, left}), close()}   右侧 HUD 列顶上的小记分牌
 //   xmUI.workResult({job, base, per:{n, amt, unit}, tips, bonus, total, stars, line, lvUp:{lv, rank}, onClose})   下班结算
 // 图：横幅 assets/ui/job/job_<id>.webp，老板头像 assets/ui/npc/job_<id>.webp（tools/v2/ui_art_export.py 导出），没有就用色块占位。
-import {JOB_ART, NPC_ART} from './ui_art.js?v=722';
+import {JOB_ART, NPC_ART} from './ui_art.js?v=723';
 const xmUI = window.xmUI = window.xmUI || {};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const C = () => window.__v2 && window.__v2.ctx;
