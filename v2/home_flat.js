@@ -6,8 +6,8 @@
 // 家具全用「按材质合批」的盒子、圆柱（InstancedMesh），一套房几十次绘制
 // 交互（按 F）：床睡觉、灶台做饭（煮面 / 家常菜小游戏 homecook.js）、电视（media.js）、洗澡、冰箱（grocery.js）、泡茶、洗衣机……
 //   没买的是样板间：能参观、开电视，睡觉做饭洗澡这些提示「买下后可用」
-import {sharedUI} from './mall_act.js?v=685';
-import {makePlayer, filmList} from './media.js?v=685';
+import {sharedUI} from './mall_act.js?v=686';
+import {makePlayer, filmList} from './media.js?v=686';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const FONT = '"PingFang SC","Microsoft YaHei",sans-serif';
@@ -240,7 +240,7 @@ export function makeFlat(ctx, S) {
   };
   let hold = null;
   async function homeCook(dish, at) {
-    try {const m = await import('./homecook.js?v=685'); const P = ctx.__P; hold = P ? {x: P.x, y: P.y, z: P.z} : null; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
+    try {const m = await import('./homecook.js?v=686'); const P = ctx.__P; hold = P ? {x: P.x, y: P.y, z: P.z} : null; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
       if (ctx.panelMode) ctx.panelMode('homecook', true); if (window.xmUI && xmUI.hold) xmUI.hold('homecook');
       const done = () => {hold = null; if (ctx.panelMode) ctx.panelMode('homecook', false); if (window.xmUI && xmUI.release) xmUI.release('homecook');};
       m.openHomeCook({dish, scene: false, allowAgain: false, toast, finishText: '吃掉', onClose: done, onEnd: r => {done(); if (!r || r.quit) return;
@@ -427,7 +427,8 @@ export const FURN = {
   // 落地灯：圆底座、细杆、布灯罩（天黑透暖光）
   floorLamp(f, x, z, {h = 1.55, c = '#3a3a3a'} = {}) {f.C(x, z, .16, 0, .03, c, 16); f.C(x, z, .012, .03, h - .1, c, 6); f.N(x, z, .22, h - .3, h, f.shade); f.C(x, z, .06, h - .22, h - .16, f.lit, 8); f.solid(x - .17, x + .17, z - .17, z + .17, h);},
   // 浴室柜：柜体、台面、台上盆、龙头、两格抽屉拉手
-  vanity(f, {w = .8, c = '#f2f0ea', top = '#e6e2da', y = .85} = {}) {f.B(-w / 2, w / 2, .2, y - .04, 0, .48, c); f.B(-w / 2, w / 2, y - .04, y, 0, .5, top); f.E(0, y + .06, .26, .44, .12, .34, '#fafaf8'); f.C(0, .07, .014, y, y + .26, '#c8ccce', 8); f.B(-.012, .012, y + .24, y + .26, .07, .19, '#c8ccce');
+  vanity(f, {w = .8, c = '#f2f0ea', top = '#e6e2da', y = .85, n = 1} = {}) {f.B(-w / 2, w / 2, .2, y - .04, 0, .48, c); f.B(-w / 2, w / 2, y - .04, y, 0, .5, top);   // n = 2：双台盆
+    for (const x of n > 1 ? [-w / 4, w / 4] : [0]) {f.E(x, y + .06, .26, .44, .12, .34, '#fafaf8'); f.C(x, .07, .014, y, y + .26, '#c8ccce', 8); f.B(x - .012, x + .012, y + .24, y + .26, .07, .19, '#c8ccce');}
     for (const yy of [.42, .64]) f.B(-.12, .12, yy, yy + .015, .48, .5, '#9aa0a0'); f.B(-w / 2 + .03, w / 2 - .03, y - .2, y - .19, .48, .485, '#d8d4cc'); f.C(w / 2 - .1, .1, .03, y, y + .14, '#e8d8c8', 8); f.solid(-w / 2, w / 2, 0, .5, y);},
   // 嵌入式双开门冰箱
   fridge2(f, {w = .9, h = 1.8, c = '#cfd2d2'} = {}) {f.B(-w / 2, w / 2, 0, h, 0, .66, c); f.B(-.005, .005, .02, h - .02, .66, .665, '#8a8e90'); for (const x of [-.06, .06]) f.B(x - .012, x + .012, h * .4, h * .85, .665, .7, '#a8acae'); f.B(-w / 2 + .1, -w / 2 + .3, h * .6, h * .72, .66, .662, '#2a3a4a'); f.solid(-w / 2, w / 2, 0, .66);},

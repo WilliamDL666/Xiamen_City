@@ -4,8 +4,8 @@
 // 一梯两户 + 中间核心筒（电梯厅），南面客厅接 6 米宽阳台（玻璃栏板），外墙米灰色真石漆 + 深灰铝窗框（没找到实景照片，按同年代国贸 / 中海高层的常见样子）
 // 1802 室内（home_flat.js 搭，户型 home_plans.js PLANS.shangcheng）：浅灰木地板、白墙、软包床头、布艺沙发、餐桌吊灯、封闭厨房、主卧带卫生间、公卫干湿分离
 // 进出：楼北面大堂门按 F「坐电梯」（过场）到 18 楼电梯厅；电梯口按 F 下楼
-import {makeFlat, makeWinLights, FURN} from './home_flat.js?v=685';
-import {sharedUI} from './mall_act.js?v=685';
+import {makeFlat, makeWinLights, FURN} from './home_flat.js?v=686';
+import {sharedUI} from './mall_act.js?v=686';
 
 export const SITE = {x: 6962, z: -4584, a: 0};   // 楼的西南角（阳台不算）；a = 0：南面是阳台
 const FH = 3.0, BASE = .6, NF = 30, FL = 17, UW = 11.6, CU = [11.6, 14.6], L = 26.2, D = 11.2;   // 层高、勒脚、层数、1802 在第 18 层（下标 17）、一户宽、核心筒、楼长、楼深

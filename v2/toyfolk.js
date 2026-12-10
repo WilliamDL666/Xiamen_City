@@ -2,8 +2,8 @@
 // 站着、坐着各 16 种长相（looks.js），每种烘成一个带顶点色的几何体，按种类实例化（一种一次绘制）
 // 坐姿：腿往前抬平，屁股高约 0.46 米（坐在 0.45 米高的椅子上）；都朝 +z
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=685';
-import {makeLooks} from './looks.js?v=685';
+import {makeToy} from './toy.js?v=686';
+import {makeLooks} from './looks.js?v=686';
 
 let CACHE = null;
 export function makeFolk(THREE) {
