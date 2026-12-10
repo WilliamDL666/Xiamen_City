@@ -4,8 +4,8 @@
 // 玩法：走到笼子前按 F → 看品种、价钱、这只的性格 → 1 买下（送到你的家：pets.pickHome，一套家最多 3 只）；买走以后这格空着，第二天补货。
 //   收银台按 F：1 猫粮三斤装 ¥88（10 顿）、2 羽毛逗猫棒 ¥32（跟「网购」同一样东西，进背包）。
 // 碰撞：四面墙（门洞空着）进 ctx.blockers；地板进 ctx.surfaces。传送点 ctx.spots「猫三狗四宠物店」。
-import {makeCat} from './cat.js?v=720';
-import {CAT_BREEDS, BREED, dressCat, rollTraits, traitTags} from './pet_breeds.js?v=720';
+import {makeCat} from './cat.js?v=721';
+import {CAT_BREEDS, DOG_BREEDS, BREED, dressCat, rollTraits, traitTags, dogUrl} from './pet_breeds.js?v=721';
 
 const ROAD = [[2469, -3122], [2523, -3061], [2649, -2963], [2819, -2801]];   // 东坪山路（world.json 那条线）
 const AT = [2586, -2998];   // 店门口中点（北侧草地，离人行道 4 米多）
@@ -59,21 +59,37 @@ export function makePetShop(ctx) {
   {const aw = canvasTex(256, 32, (x, w, h) => {for (let i = 0; i < 16; i++) {x.fillStyle = i % 2 ? '#fff4e6' : '#f08a3c'; x.fillRect(i * 16, 0, 16, h);}}); aw.wrapS = T.RepeatWrapping; aw.repeat.set(3, 1);
     const a = new T.Mesh(new T.PlaneGeometry(W, 1.1), new T.MeshStandardMaterial({map: aw, side: T.DoubleSide, roughness: .9})); a.position.set(0, 2.42, .45); a.rotation.x = -PI / 2 + .45; g.add(a);}
 
-  // ---- 店里：笼子（后墙两排 4 格）、货架、收银台 ----
-  const wireT = canvasTex(64, 64, (x, w, h) => {x.clearRect(0, 0, w, h); x.fillStyle = '#c9ced3'; x.fillRect(0, 0, 5, h); x.fillRect(0, 0, w, 4);});
-  wireT.wrapS = wireT.wrapT = T.RepeatWrapping; wireT.repeat.set(9, 7);
-  const wireM = new T.MeshStandardMaterial({map: wireT, alphaTest: .5, transparent: false, side: T.DoubleSide, metalness: .6, roughness: .35}); wireM.userData.toy = true;
+  // ---- 店里：笼子（后墙两排 4 格：7 只猫 + 1 只田园犬；右墙两排 3 格：6 只狗）、货架、收银台 ----
+  // 笼子栏杆：实心细杆（贴图网格远看会断成虚线闪），每面墙一个 InstancedMesh
+  // 狗在店里是幼犬（0.65 倍大），买回家以后十来天长成大狗（pets.js grow）
   const CW = .95, CH = .72, CD = .7, cages = [];
-  box(-2.1, 2.1, 0, .42, -D + .2, -D + .2 + CD + .05, '#e3c9a8'); box(-2.1, 2.1, .42 + CH, .42 + CH + .06, -D + .2, -D + .2 + CD + .05, '#e3c9a8');   // 底柜、中间隔板
-  for (let row = 0; row < 2; row++) for (let col = 0; col < 4; col++) {
-    const cx = -1.5 * CW + col * CW, y0 = row ? .42 + CH + .06 : .42, cz = -D + .2 + CD / 2;
-    const fr = new T.Mesh(new T.BoxGeometry(CW - .04, CH - .02, CD - .02), wireM); fr.position.set(cx, y0 + CH / 2, cz); g.add(fr);
-    box(cx - CW / 2 + .04, cx + CW / 2 - .04, y0, y0 + .03, cz - CD / 2 + .02, cz + CD / 2 - .02, '#fdf3e4');   // 垫子
-    box(cx + .18, cx + .34, y0 + .03, y0 + .07, cz + .05, cz + .2, '#e48f9a');   // 小碗
-    const i = row * 4 + col, b = CAT_BREEDS[i];
-    const lab = canvasTex(256, 64, (x, w, h) => {x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.strokeStyle = '#f08a3c'; x.lineWidth = 6; x.strokeRect(3, 3, w - 6, h - 6); x.fillStyle = '#4a3020'; x.font = 'bold 30px "Microsoft YaHei",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(b ? `${b.n} ¥${b.price}` : '狗狗 · 下批到店', w / 2, h / 2 + 2);});
-    const tag = new T.Mesh(new T.PlaneGeometry(.52, .13), new T.MeshBasicMaterial({map: lab})); tag.position.set(cx, y0 + (row ? CH + .12 : -.1), cz + CD / 2 + .02); g.add(tag);
-    cages.push({i, b, x: cx, y: y0 + .03, z: cz, stand: [cx, cz + CD / 2 + .75]});}
+  const SLOT = [...CAT_BREEDS.map((b, i) => ({b, si: i})), ...DOG_BREEDS.map((b, i) => ({b, si: CAT_BREEDS.length + i}))];
+  function bank(px, pz, ry, ncol, slot0) {   // 一面墙的笼子：本地 +z 是笼门那面
+    const par = new T.Group(); par.position.set(px, 0, pz); par.rotation.y = ry; g.add(par);
+    const BARS = [], bar = (x, y, z, sx, sy, sz) => BARS.push([x, y, z, sx, sy, sz]), cr = Math.cos(ry), sr = Math.sin(ry), toG = (x, z) => [px + x * cr + z * sr, pz - x * sr + z * cr];
+    const half = ncol * CW / 2 + .05;
+    box(-half, half, 0, .42, 0, CD + .05, '#e3c9a8', par); box(-half, half, .42 + CH, .42 + CH + .06, 0, CD + .05, '#e3c9a8', par);   // 底柜、中间隔板
+    for (let row = 0; row < 2; row++) for (let col = 0; col < ncol; col++) {
+      const cx = -(ncol - 1) / 2 * CW + col * CW, y0 = row ? .42 + CH + .06 : .42, cz = CD / 2;
+      {const hw = (CW - .04) / 2, hh = CH - .03, hd = (CD - .02) / 2, ym = y0 + hh / 2, t = .014;
+        for (let k = 0, n = Math.round(2 * hw / .06); k <= n; k++) bar(cx - hw + k * 2 * hw / n, ym, cz + hd, t, hh, t);   // 正面竖杆
+        for (const sx of [-1, 1]) for (let k = 0, n = Math.round(2 * hd / .08); k <= n; k++) bar(cx + sx * hw, ym, cz - hd + k * 2 * hd / n, t, hh, t);   // 两侧
+        for (let k = 0, n = Math.round(2 * hw / .08); k <= n; k++) bar(cx - hw + k * 2 * hw / n, y0 + hh, cz, t * .8, t * .8, 2 * hd);   // 顶上
+        for (const yy of [y0 + .02, y0 + hh * .55, y0 + hh]) bar(cx, yy, cz + hd, 2 * hw + t, .02, .02);   // 正面横框（中间一道是门闩）
+        for (const sx of [-1, 1]) for (const yy of [y0 + .02, y0 + hh]) bar(cx + sx * hw, yy, cz, .02, .02, 2 * hd);}
+      const k = slot0 + row * ncol + col, sl = SLOT[k], b = sl && sl.b, dog = b && b.kind === 'dog';
+      box(cx - CW / 2 + .04, cx + CW / 2 - .04, y0, y0 + .03, cz - CD / 2 + .02, cz + CD / 2 - .02, dog ? '#dfe9f2' : '#fdf3e4', par);   // 垫子
+      box(cx + .18, cx + .34, y0 + .03, y0 + .07, cz + .05, cz + .2, dog ? '#c9ced3' : '#e48f9a', par);   // 小碗
+      const lab = canvasTex(256, 64, (x, w, h) => {x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.strokeStyle = dog ? '#6aa7d8' : '#f08a3c'; x.lineWidth = 6; x.strokeRect(3, 3, w - 6, h - 6); x.fillStyle = '#4a3020'; x.font = 'bold 30px "Microsoft YaHei",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(b ? `${b.n}${dog ? '幼犬' : ''} ¥${b.price}` : '空笼', w / 2, h / 2 + 2);});
+      const tag = new T.Mesh(new T.PlaneGeometry(.52, .13), new T.MeshBasicMaterial({map: lab})); tag.position.set(cx, y0 + (row ? CH + .12 : -.1), cz + CD / 2 + .02); par.add(tag);
+      const [gx, gz] = toG(cx, cz), [sx, sz] = toG(cx, cz + CD / 2 + .75);
+      cages.push({i: sl ? sl.si : -1, b, dog, col: ry + ':' + col, x: gx, y: y0 + .03, z: gz, ry, stand: [sx, sz]});}
+    const bm = new T.MeshStandardMaterial({color: '#cfd5da', metalness: .55, roughness: .35, emissive: '#cfd5da', emissiveIntensity: .25}); bm.userData.toy = true;
+    const im = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), bm, BARS.length), mt = new T.Matrix4(), q = new T.Quaternion();
+    BARS.forEach(([x, y, z, sx, sy, sz], i) => im.setMatrixAt(i, mt.compose(new T.Vector3(x, y, z), q, new T.Vector3(sx, sy, sz)))); im.castShadow = true; par.add(im);
+  }
+  bank(0, -D + .2, 0, 4, 0);                       // 后墙：猫 7 + 田园犬
+  bank(W / 2 - .2, -4.35, -PI / 2, 3, 8);          // 右墙：笼门朝屋里（-x）
   {const pT = canvasTex(512, 160, (x, w, h) => {x.fillStyle = '#fde3c6'; x.fillRect(0, 0, w, h); for (let i = 0; i < 9; i++) paw(x, 30 + i * 58, i % 2 ? 40 : 120, 14, 'rgba(240,138,60,.35)');
       x.fillStyle = '#7a4a2a'; x.font = 'bold 56px "Microsoft YaHei",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('给它一个家', w / 2, 66); x.font = '26px "Microsoft YaHei",sans-serif'; x.fillText('健康驱虫 · 疫苗齐全 · 终身售后', w / 2, 124);});
     const p = new T.Mesh(new T.PlaneGeometry(2.6, .8), new T.MeshStandardMaterial({map: pT, emissive: '#ffffff', emissiveMap: pT, emissiveIntensity: .55})); p.position.set(0, 2.55, -D + .21); g.add(p);}
@@ -89,22 +105,22 @@ export function makePetShop(ctx) {
 
   // ---- 碰撞、地板 ----
   const WALLS = [[-W / 2, -D, W / 2, -D + .2], [-W / 2, -D, -W / 2 + .2, 0], [W / 2 - .2, -D, W / 2, 0], [-W / 2, -.2, -.8, 0], [.8, -.2, W / 2, 0],
-    [-2.1, -D, 2.1, -D + .2 + CD + .05], [-W / 2, -4.9, -W / 2 + .65, -1.0], [2.0, -2.6, 3.6, -1.8], [-3.2, -2.2, -2.4, -1.4]];
+    [-2.1, -D, 2.1, -D + .2 + CD + .05], [-W / 2, -4.9, -W / 2 + .65, -1.0], [2.0, -2.6, 3.6, -1.8], [-3.2, -2.2, -2.4, -1.4], [W / 2 - .2 - CD - .05, -5.83, W / 2, -2.87]];
   const inR = (r, u, v, pad = 0) => u > r[0] - pad && u < r[2] + pad && v > r[1] - pad && v < r[3] + pad;
   (ctx.blockers = ctx.blockers || []).push((x, z, y) => {if (Math.abs(x - X) > 12 || Math.abs(z - Z) > 12 || y < Y - 1 || y > Y + HT) return false; const [u, v] = W2L(x, z); for (const r of WALLS) if (inR(r, u, v, .12)) return true; return false;});
   (ctx.surfaces = ctx.surfaces || []).push((x, z, yNow) => {if (Math.abs(x - X) > 12 || Math.abs(z - Z) > 12 || Math.abs(yNow - Y) > 1.2) return null; const [u, v] = W2L(x, z); return u > -W / 2 - .3 && u < W / 2 + .3 && v > -D && v < 1.6 ? Y : null;});
-  if (ctx.spots && !ctx.spots.some(s => s.name === '猫三狗四宠物店')) {const [x, z] = L2W(0, 3.2); ctx.spots.push({name: '猫三狗四宠物店', sub: '东坪山路店 · 买猫、猫粮、逗猫棒', x, z, yaw: yaw + PI});}
+  if (ctx.spots && !ctx.spots.some(s => s.name === '猫三狗四宠物店')) {const [x, z] = L2W(0, 3.2); ctx.spots.push({name: '猫三狗四宠物店', sub: '东坪山路店 · 买猫买狗、猫粮狗粮、牵引绳、猫包', x, z, yaw: yaw + PI});}
 
   // ---- 笼子里的猫：每天一批（性格当天定好，买到的就是这只）；人走近才读 ----
   const LS = 'xm.petshop';
   const ST = (() => {try {return JSON.parse(localStorage.getItem(LS)) || {};} catch (e) {return {};}})();
   const save = () => {try {localStorage.setItem(LS, JSON.stringify(ST));} catch (e) {}};
-  function stock() {const day = Math.floor(clock() / 1440); if (ST.day !== day || !ST.cats) {ST.day = day; ST.cats = CAT_BREEDS.map(b => ({breed: b.id, traits: rollTraits(b.id), sold: false})); save();} return ST.cats;}
+  function stock() {const day = Math.floor(clock() / 1440); if (ST.day !== day || !ST.cats || ST.cats.length < SLOT.length) {ST.day = day; ST.cats = SLOT.map(s => ({breed: s.b.id, traits: rollTraits(s.b.id), sold: false})); save();} return ST.cats;}
   const bodies = {}; let loading = false;
   async function ensure() {if (loading) return; loading = true; const S = stock();
-    try {for (const c of cages) {if (!c.b) continue; const s = S[c.i]; if (s.sold) {if (bodies[c.i]) {bodies[c.i].dispose(); delete bodies[c.i];} continue;} if (bodies[c.i]) continue;
+    try {for (const c of cages) {if (!c.b || c.i < 0) continue; const s = S[c.i]; if (s.sold) {if (bodies[c.i]) {bodies[c.i].dispose(); delete bodies[c.i];} continue;} if (bodies[c.i]) continue;
       const [wx, wz] = L2W(c.x, c.z), b = BREED[s.breed];
-      const cat = await makeCat(ctx, {at: {x: wx, y: Y + c.y, z: wz, yaw: yaw + (Math.random() - .5) * .8}, auto: false, dress: m => dressCat(m, b, T), getPlayer: () => ctx.__P});
+      const cat = await makeCat(ctx, {at: {x: wx, y: Y + c.y, z: wz, yaw: yaw + c.ry + (Math.random() - .5) * .8}, auto: false, scale: c.dog ? .65 * (b.sz || 1) : 1, url: c.dog ? dogUrl(b.id, 720) : undefined, dress: c.dog ? null : m => dressCat(m, b, T), getPlayer: () => ctx.__P});
       cat.root.userData.noFarCull = true; cat.play(['sit', 'lie', 'sleep', 'idle', 'lie', 'sit', 'sleep'][c.i % 7]); bodies[c.i] = cat;}} catch (e) {console.warn('宠物店：猫', e);}
     loading = false;}
   function drop() {for (const k in bodies) {bodies[k].dispose(); delete bodies[k];}}
@@ -115,24 +131,28 @@ export function makePetShop(ctx) {
   document.body.appendChild(panel);
   let open = null;
   const money = () => (ctx.wallet && ctx.wallet.money) || 0;
-  function openCage(col) {const S = stock(), home = ctx.pets && ctx.pets.pickHome(), list = cages.filter(c => c.x === col.x).sort((a, b) => a.y - b.y);
-    const row = (c, k) => {if (!c.b) return `<kbd>${k}</kbd> <small>狗狗 · 下批到店</small>`; const s = S[c.i], b = BREED[s.breed], tags = traitTags(s.traits);
-      return s.sold ? `<span style="opacity:.5"><kbd>${k}</kbd> ${b.n} · 今天卖完了</span>` : `<kbd>${k}</kbd> <b>${b.n}</b> <span style="color:#d0702a;font-weight:bold">¥${b.price}</span> <small>${tags.length ? tags.join(' · ') : '性子平和'} · ${b.d}</small>`;};
-    panel.innerHTML = `<b>🐱 ${list.map(c => c.b ? c.b.n : '空笼').join(' · ')}</b><br>` + list.map((c, k) => row(c, k + 1)).join('<br>') + '<br>' +
+  function openCage(col) {const S = stock(), home = ctx.pets && ctx.pets.pickHome(), list = cages.filter(c => c.col === col.col).sort((a, b) => a.y - b.y);
+    const row = (c, k) => {if (!c.b) return `<kbd>${k}</kbd> <small>空笼</small>`; const s = S[c.i], b = BREED[s.breed], tags = traitTags(s.traits);
+      return s.sold ? `<span style="opacity:.5"><kbd>${k}</kbd> ${b.n} · 今天卖完了</span>` : `<kbd>${k}</kbd> <b>${b.n}${c.dog ? '幼犬' : ''}</b> <span style="color:#d0702a;font-weight:bold">¥${b.price}</span> <small>${tags.length ? tags.join(' · ') : '性子平和'} · ${b.d}</small>`;};
+    panel.innerHTML = `<b>${list.some(c => c.dog) ? '🐶' : '🐱'} ${list.map(c => c.b ? c.b.n : '空笼').join(' · ')}</b><br>` + list.map((c, k) => row(c, k + 1)).join('<br>') + '<br>' +
       (home ? `<small>买下送到「${ctx.pets.homeName(home)}」 · Esc 不买了</small>` : '<small style="color:#c0503a">先买一套房才能养（「房产」里看），一套家最多住 3 只</small>');
     panel.style.display = 'block'; open = {k: 'cage', list, home}; if (window.xmUI && xmUI.hold) xmUI.hold('petshop');}
-  function openCounter() {panel.innerHTML = `<b>收银台 · 猫三狗四</b><br><kbd>1</kbd> 猫粮三斤装 ¥88（10 顿）　<kbd>2</kbd> 羽毛逗猫棒 ¥32<br><small>手里 ¥${money()} · 猫粮还有 ${ctx.pets ? ctx.pets.kibble() : 0} 顿 · Esc 走开</small>`;
+  const GOODS = [['cat_kibble', 88, '猫粮三斤装', '鲜鸡肉配方 · 10 顿'], ['cat_wand', 32, '羽毛逗猫棒', '逗猫用'], ['dog_food', 98, '狗粮五斤装', '牛肉配方 · 10 顿'], ['dog_leash', 45, '牵引绳', '红色尼龙 · 带狗出门要用'], ['cat_carrier', 128, '猫包', '透气网窗 · 带猫出门要用']];
+  function openCounter() {const cnt = id => (G() && G().countItem ? G().countItem(id) : 0);
+    panel.innerHTML = `<b>收银台 · 猫三狗四</b><br>` + GOODS.map(([id, p, n, d], k) => `<kbd>${k + 1}</kbd> ${n} ¥${p} <small>${d}${cnt(id) ? ` · 背包里有 ${cnt(id)}` : ''}</small>`).join('<br>') +
+      `<br><small>手里 ¥${money()} · 猫粮 ${ctx.pets ? ctx.pets.kibble('cat') : 0} 顿 · 狗粮 ${ctx.pets ? ctx.pets.kibble('dog') : 0} 顿 · Esc 走开</small>`;
     panel.style.display = 'block'; open = {k: 'counter'}; if (window.xmUI && xmUI.hold) xmUI.hold('petshop');}
   function close() {panel.style.display = 'none'; open = null; if (window.xmUI && xmUI.release) xmUI.release('petshop');}
   function act(n) {const o = open; if (!o) return;
-    if (o.k === 'counter') {const it = n === 1 ? ['cat_kibble', 88, '猫粮三斤装'] : n === 2 ? ['cat_wand', 32, '羽毛逗猫棒'] : null; if (!it) return;
-      if (!ctx.wallet.spend(it[1], '猫三狗四宠物店 · ' + it[2])) {toast('钱不够', `要 ¥${it[1]}，手里 ¥${money()}`); return;} G().addItem(it[0]); toast(`买了${it[2]}`, '进背包了'); openCounter(); return;}
+    if (o.k === 'counter') {const it = GOODS[n - 1]; if (!it) return;
+      const r = G().consume({id: it[0], n: it[2], d: it[3], p: it[1], kind: 'bag', where: '猫三狗四宠物店', key: 'petshop·' + it[0]});
+      if (!r.ok) {toast('钱不够', `要 ¥${it[1]}，手里 ¥${money()}`); return;} toast(`买了${it[2]}`, '进背包了'); openCounter(); return;}
     const c = o.list[n - 1]; if (!c || !c.b || !o.home) return; const s = stock()[c.i], b = BREED[s.breed]; if (s.sold) return;
     if (!ctx.pets.canAdd(o.home)) {toast('家里住不下了', '一套家最多 3 只'); close(); return;}
     if (!ctx.wallet.spend(b.price, '猫三狗四宠物店 · ' + b.n)) {toast('钱不够', `要 ¥${b.price}，手里 ¥${money()} · 去开网约车、送外卖挣点`); return;}
     const p = ctx.pets.add({breed: s.breed, traits: s.traits, home: o.home, from: 'shop'}); s.sold = true; save(); close(); ensure();
-    toast(`${b.n}「${p.name}」到家了`, `住进${ctx.pets.homeName(p.home)} · 回家走近按 F 添猫粮、逗猫、梳毛`);}
-  addEventListener('keydown', e => {if (!open) return; const m = /^(?:Digit|Numpad)([12])$/.exec(e.code);
+    toast(`${b.n}「${p.name}」到家了`, `住进${ctx.pets.homeName(p.home)} · 回家走近按 F ${b.kind === 'dog' ? '添狗粮、扔球、遛狗（要牵引绳）' : '添猫粮、逗猫、梳毛'}`);}
+  addEventListener('keydown', e => {if (!open) return; const m = /^(?:Digit|Numpad)([1-5])$/.exec(e.code);
     if (m) {e.stopImmediatePropagation(); e.preventDefault(); act(+m[1]);} else if (e.code === 'Escape' || e.code === 'KeyF') {e.stopImmediatePropagation(); e.preventDefault(); close();}}, true);
   const pr = document.createElement('div'); pr.className = 'panel xprompt'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; pr.style.display = 'none'; document.body.appendChild(pr);
   let prK = '', near = null;
@@ -148,8 +168,8 @@ export function makePetShop(ctx) {
     const [u, v] = W2L(P.x, P.z); let bd = 1.0, S = stock();
     for (const c of cages) {const dd = Math.hypot(u - c.stand[0], v - c.stand[1]); if (dd < bd) {bd = dd; near = c;}}
     if (Math.hypot(u - counter.stand[0], v - counter.stand[1]) < .9) near = 'counter';
-    if (near === 'counter') show('收银台', '猫粮 ¥88 · 逗猫棒 ¥32');
-    else if (near) {const two = cages.filter(c => c.x === near.x).sort((a, b) => a.y - b.y); show(two.map(c => c.b ? `${c.b.n}${S[c.i].sold ? '（卖完）' : ' ¥' + c.b.price}` : '狗狗下批到店').join(' / '), '看看笼子里的猫');}
+    if (near === 'counter') show('收银台', '猫粮 · 狗粮 · 逗猫棒 · 牵引绳 · 猫包');
+    else if (near) {const two = cages.filter(c => c.col === near.col).sort((a, b) => a.y - b.y); show(two.map(c => c.b ? `${c.b.n}${S[c.i].sold ? '（卖完）' : ' ¥' + c.b.price}` : '空笼').join(' / '), two.some(c => c.dog) ? '看看笼子里的小狗' : '看看笼子里的猫');}
     else show();
   });
   return ctx.petShop = {X, Z, Y, yaw, L2W, W2L, cages, bodies, stock, group: g, get near() {return near;}, get open() {return open;}};

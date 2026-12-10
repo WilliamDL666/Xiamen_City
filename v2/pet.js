@@ -10,12 +10,12 @@
 //   【12-11 地编 宠物系统】领养以后交给 pets.js：小橘变成 xm.pets 里的一只橘猫（免费），住进你的家（不止帝景苑）；家里的菜单、需要、性格都在 pets.js。
 //   这里只管鼓浪屿门口那只和领养这一步。
 // 事件：cat_adopt（领养）、cat_feed、cat_play、cat_love（亲密度变了，带数值）、cat_love100（到 100）→ achv.js。存档 xm.pet。对外 ctx.pet = {state(), home, adopted(), cat}
-import {makeCat} from './cat.js?v=720';
-import {makePets} from './pets.js?v=720';
+import {makeCat} from './cat.js?v=721';
+import {makePets} from './pets.js?v=721';
 
 export async function makePet(ctx) {
   const PETS = makePets(ctx);
-  try {(await import('./pet_shop.js?v=720')).makePetShop(ctx);} catch (e) {console.warn('宠物店', e);}
+  try {(await import('./pet_shop.js?v=721')).makePetShop(ctx);} catch (e) {console.warn('宠物店', e);}
   const PI = Math.PI;
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
   const emit = (e, v) => {try {ctx.emit && ctx.emit(e, v);} catch (err) {}};
@@ -41,10 +41,16 @@ export async function makePet(ctx) {
     // 真的大门：地编入口表（ctx.doorFront 给 {e: {door: [x, z], yaw}}，yaw 是朝楼的方向）；没有就用景点落脚点往楼里 3 米
     const D = ctx.doorFront ? ctx.doorFront(s.x, s.z, {R: 60}) : null, yaw = D ? D.yaw : (s.yaw || 0), fx = Math.sin(yaw), fz = Math.cos(yaw);
     const [dx, dz] = D && D.e && D.e.door ? D.e.door : [s.x + fx * 3, s.z + fz * 3];
-    const x = dx - fx * .6 + fz * .8, z = dz - fz * .6 - fx * .8, y0 = ctx.ground(x, z);   // 门前 0.6 米、往旁边让 0.8 米，别挡门
-    return {x, z, y: floorAt(x, z, y0 + 2), yaw: yaw + PI};}   // 头朝外，晒太阳
+    // 门前 0.6 米、往旁边让开（别挡门）；12-11：海天堂构门口站着任务 NPC（阿琳写生），两边 F 会抢 → 往旁边挪到离 NPC 4.5 米外
+    let npcs = []; try {const L = ctx.taskpoints && (typeof ctx.taskpoints.list === 'function' ? ctx.taskpoints.list() : ctx.taskpoints.list) || []; npcs = L.filter(q => q && q.at && q.npc).map(q => q.at);} catch (e) {}
+    const far = (x, z) => npcs.every(([nx, nz]) => Math.hypot(nx - x, nz - z) >= 4.5);
+    const yd = floorAt(dx - fx * .6, dz - fz * .6, ctx.ground(dx, dz) + 2); let x = dx - fx * .6 + fz * .8, z = dz - fz * .6 - fx * .8;
+    found: for (const out of [.6, 1.2, 2.4]) for (const sd of [.8, -.8, 1.8, -1.8, 3, -3, 4.2, -4.2, 5.4, -5.4]) {const cx = dx - fx * out + fz * sd, cz = dz - fz * out - fx * sd;
+      const fy = floorAt(cx, cz, yd + 1); if (far(cx, cz) && fy - yd < .5 && yd - fy < 2.2 && !(ctx.blocked && ctx.blocked(cx, cz, fy + .05))) {x = cx; z = cz; break found;}}   // 台阶上或台阶下的街面都行，别跑到草坡、墙头上
+    const y0 = ctx.ground(x, z);
+    return {x, z, y: floorAt(x, z, y0 + 2), yaw: yaw + PI, np: !!ctx.taskpoints};}   // 头朝外，晒太阳
   async function ensure() {if (loading) return; const P = ctx.__P; if (!P) return;
-    if (!S.adopted) {if (!strayAt) strayAt = strayPos(); if (!strayAt) return;
+    if (!S.adopted) {if (!strayAt || (!strayAt.np && ctx.taskpoints)) {strayAt = strayPos(); if (stray && strayAt) stray.place(strayAt.x, strayAt.y, strayAt.z, strayAt.yaw);} if (!strayAt) return;   // 任务 NPC 读进来以后重算一次（要避开它）
       const d = Math.hypot(P.x - strayAt.x, P.z - strayAt.z);
       if (!stray && d < 160) {loading = true; try {stray = await makeCat(ctx, {at: {x: strayAt.x, y: strayAt.y, z: strayAt.z, yaw: strayAt.yaw}, auto: false}); stray.root.userData.noFarCull = true; stray.play('lie');} catch (e) {console.warn('养猫：猫模型', e);} loading = false;}
       return;}

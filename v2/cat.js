@@ -15,7 +15,7 @@ const kindOf = id => /^sofa/.test(id) ? 'sofa' : id === 'cat_tree' ? 'cat_tree' 
 export async function makeCat(ctx, opt = {}) {
   const {THREE, scene} = ctx;
   const GL = ctx.GL || new (await import('three/addons/loaders/GLTFLoader.js')).GLTFLoader();
-  const gl = await GL.loadAsync(opt.url || '../assets/bld/cat.glb?v=720');
+  const gl = await GL.loadAsync(opt.url || '../assets/bld/cat.glb?v=721');
   const root = new THREE.Group(); root.name = 'cat'; const model = gl.scene; model.scale.setScalar(opt.scale || 1); root.add(model);
   if (opt.dress) opt.dress(model);   // 宠物品种换毛色、长相（pet_breeds.js dressCat）
   model.traverse(o => {if (o.isMesh) {o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; if (o.material) o.material.userData.toy = true;}});
@@ -137,7 +137,7 @@ export async function makeCat(ctx, opt = {}) {
     dt = Math.min(dt || 0, .1); clk += dt; mixer.update(dt);
     for (let i = timers.length - 1; i >= 0; i--) if ((timers[i].t -= dt) <= 0) {const t = timers.splice(i, 1)[0]; t.r(true);}
     if (S.mode === 'move' && S.path) {
-      const tg = S.path[S.pi], v = S.run ? 1.7 : .55, dx = tg.x - S.x, dz = tg.z - S.z, d = Math.hypot(dx, dz);
+      const tg = S.path[S.pi], v = (S.run ? 1.7 : .55) * (opt.speed || 1), dx = tg.x - S.x, dz = tg.z - S.z, d = Math.hypot(dx, dz);
       if (d < .06) {if (++S.pi >= S.path.length) {S.mode = 'stand'; S.path = null; anim('idle', {fade: .3}); const a = S.arrive; S.arrive = null; if (a) a(true);}}
       else {turn(Math.atan2(dx, dz), dt * 7); const st = Math.min(d, v * dt); S.x += dx / d * st; S.z += dz / d * st;}
     } else if (S.mode === 'jump' && S.j) {
@@ -161,5 +161,6 @@ export async function makeCat(ctx, opt = {}) {
   const state = () => ({mode: S.mode, act: curName, on: S.on ? S.on.kind : null, auto, night: S.night, x: S.x, y: S.y, z: S.z});
   update(0); if (auto) brain(tok); else anim('idle');
   const lookAt = (x, z) => {S.yaw = Math.atan2(x - S.x, z - S.z);};   // 地编 12-11：宠物吃饭、玩的时候转过去对着碗 / 猫爬架
-  return {root, play, walkTo, update, auto: setAuto, setNight, state, pos, dispose, lookAt, actions: Object.keys(ACT)};
+  const place = (x, y, z, yaw) => {S.x = x; S.y = y; S.z = z; if (yaw != null) S.yaw = yaw; S.on = null;};   // 跟着出门：位置由 pets_out.js 每帧给
+  return {root, play, walkTo, update, auto: setAuto, setNight, state, pos, dispose, lookAt, place, actions: Object.keys(ACT)};
 }

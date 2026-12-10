@@ -18,12 +18,24 @@ export const CAT_BREEDS = [
     c: {main: '#7d8896', stripe: '#7d8896', belly: '#8e98a5'}, eye: '#c8782a', sc: [1.06, .95, 1.0], body: [1.2, 1.08], head: 1.14, face: .88, ear: .78, tail: 1.3, leg: 1.22},
   {id: 'siamese', n: '暹罗猫', d: '奶白身子、脸耳尾脚深褐，蓝眼睛，细长爱说话', price: 1000,
     c: {main: '#eadcc5', stripe: '#eadcc5', belly: '#f4ebdb'}, point: '#4a382c', pointLegs: true, eye: '#3a7ad8', sc: [.95, 1.1, 1.06], body: [.85, .92], head: .92, face: 1.2, ear: 1.38, tail: .7, leg: .8},
-  {id: 'exotic', n: '加菲猫', d: '异国短毛猫，扁脸小耳朵，圆滚滚的', price: 1200,
-    c: {main: '#e9b070', stripe: '#d58d4a', belly: '#f6e3c6'}, eye: '#b8641a', sc: [1.0, .92, .95], body: [1.22, 1.06], head: 1.16, face: .6, ear: .68, tail: 1.35, leg: 1.25},
+  {id: 'exotic', n: '加菲猫', d: '异国短毛猫，奶油色，扁脸短鼻子、大圆眼，毛蓬蓬的', price: 1200,
+    c: {main: '#f1dbb2', stripe: '#e3c08a', belly: '#fbf2e0'}, eye: '#c8781a', eyeS: 1.5, fluff: .013, sc: [1.0, .9, .92], body: [1.3, 1.1], head: 1.24, face: .42, ear: .52, tail: 1.55, leg: 1.3},
   {id: 'ragdoll', n: '布偶猫', d: '大个子长毛，重点色加白手套，蓝眼睛，黏人', price: 1800,
-    c: {main: '#f1e8da', stripe: '#f1e8da', belly: '#fbf8f2'}, point: '#8a6c55', mitts: true, eye: '#3b6fc4', sc: [1.2, 1.16, 1.2], body: [1.16, 1.06], head: 1.08, face: .95, ear: .95, tail: 1.65, leg: 1.12},
+    c: {main: '#f1e8da', stripe: '#f1e8da', belly: '#fbf8f2'}, point: '#8a6c55', mitts: true, eye: '#3b6fc4', sc: [1.2, 1.16, 1.2], body: [1.16, 1.06], head: 1.08, face: .95, ear: .95, tail: 1.65, leg: 1.12, fluff: .009},
 ];
-export const BREED = Object.fromEntries(CAT_BREEDS.map(b => [b.id, b]));
+// 狗（第二批）：sz = 体型（玩具比例，跟小人站一起不显得太小）；每个品种一个模型 assets/bld/dog_<id>.glb（tools/v2/bld/b_dog.py，骨骼、动作名字跟猫一样，另多一个 bark）
+export const DOG_BREEDS = [
+  {id: 'tianyuan', kind: 'dog', sz: 1.2, n: '中华田园犬', d: '本地土狗，黄毛立耳卷尾巴，聪明看家', price: 200},
+  {id: 'teddy', kind: 'dog', sz: 1.0, n: '泰迪', d: '小个子卷毛，垂耳，爱撒娇', price: 800},
+  {id: 'husky', kind: 'dog', sz: 1.35, n: '哈士奇', d: '灰白面具、蓝眼睛，精力旺盛爱拆家', price: 1200},
+  {id: 'shiba', kind: 'dog', sz: 1.2, n: '柴犬', d: '赤色短毛、白脸颊、卷尾巴，有点小脾气', price: 1500},
+  {id: 'corgi', kind: 'dog', sz: 1.15, n: '柯基', d: '小短腿、大耳朵、没尾巴，跑起来屁股一扭一扭', price: 1500},
+  {id: 'golden', kind: 'dog', sz: 1.35, n: '金毛', d: '金色长毛、垂耳，脾气最好', price: 1600},
+  {id: 'collie', kind: 'dog', sz: 1.3, n: '边牧', d: '黑白长毛、半立耳，最聪明，要多遛', price: 2000},
+];
+for (const b of CAT_BREEDS) b.kind = 'cat';
+export const BREED = Object.fromEntries([...CAT_BREEDS, ...DOG_BREEDS].map(b => [b.id, b]));
+export const dogUrl = (id, v) => `../assets/bld/dog_${id}.glb?v=${v}`;
 
 // 性格：五项 0～1，领回来时定；tags 给界面显示（每项到了两头才显示）
 export const TRAITS = [
@@ -31,11 +43,12 @@ export const TRAITS = [
 ];
 export function rollTraits(breed, rnd = Math.random) {
   const t = {}; for (const [k] of TRAITS) t[k] = Math.round(rnd() * 100) / 100;
-  const bias = {orange: {greedy: .25, cling: .1}, lihua: {brave: .25, naughty: .1}, siamese: {vocal: .35, cling: .15}, ragdoll: {cling: .3, naughty: -.2}, bsh: {naughty: -.2, vocal: -.2}, exotic: {naughty: -.15, greedy: .15}, black: {brave: .1}}[breed] || {};
+  const bias = {orange: {greedy: .25, cling: .1}, lihua: {brave: .25, naughty: .1}, siamese: {vocal: .35, cling: .15}, ragdoll: {cling: .3, naughty: -.2}, bsh: {naughty: -.2, vocal: -.2}, tianyuan: {brave: .2, cling: .1}, teddy: {cling: .3, vocal: .2}, husky: {naughty: .35, vocal: .3}, shiba: {cling: -.25, brave: .1}, corgi: {greedy: .25, naughty: .1}, golden: {cling: .3, brave: .2, naughty: -.1}, collie: {naughty: .2, brave: .2}, exotic: {naughty: -.15, greedy: .15}, black: {brave: .1}}[breed] || {};
   for (const k in bias) t[k] = Math.max(0, Math.min(1, t[k] + bias[k]));
   return t;
 }
 export const traitTags = t => TRAITS.map(([k, hi, lo]) => t[k] >= .66 ? hi : t[k] <= .33 ? lo : null).filter(Boolean);
+export const DOG_NAMES = ['旺财', '豆豆', '球球', '大黄', '可可', '毛毛', '阿福', '来福', '小白', '黑豆', '奥利奥', '饺子', '包子', '米饭', '栗子', '肉松', '跳跳', '闪电', '元宝', '妞妞'];
 export const CAT_NAMES = ['咪咪', '团子', '芝麻', '奶茶', '可乐', '年糕', '布丁', '豆花', '花卷', '麻薯', '馒头', '土豆', '橙子', '咖啡', '煤球', '雪球', '汤圆', '饭团', '沙茶', '花生'];
 
 // ---- 换装：model 是 cat.glb 的场景（每只猫自己读一份，几何可以直接改）----
@@ -68,6 +81,8 @@ export function dressCat(model, b, THREE) {
         colors[i * 3] = out.r; colors[i * 3 + 1] = out.g; colors[i * 3 + 2] = out.b;
       }
       // 长相
+      const o0 = v.clone();
+      if (b.eyeS && (kind === 'eye' || kind === 'white')) {const ex = v.x > 0 ? .046 : -.046; v.x = ex + (v.x - ex) * b.eyeS; v.y = .305 + (v.y - .305) * b.eyeS; v.z = .237 + (v.z - .237) * 1.1;}   // 大圆眼
       if (isHead) {
         if (v.y > .35 && Math.abs(v.x) > .03) {const e = EAR[v.x > 0 ? 0 : 1], w = sm(v.y, .352, .385); for (let k = 0; k < 3; k++) v.setComponent(k, e[k] + (v.getComponent(k) - e[k]) * (1 + (b.ear - 1) * w));}
         if (v.z > .155) v.z = .155 + (v.z - .155) * b.face;
@@ -75,6 +90,10 @@ export function dressCat(model, b, THREE) {
       } else if (isBody) {v.x *= b.body[0]; v.y = .155 + (v.y - .155) * b.body[1];}
       else if (isTail) {const cz = -.2; v.x *= b.tail; v.z = cz + (v.z - cz) * (1 + (b.tail - 1) * .35);}
       else if (isLeg) {v.x = Math.sign(v.x) * (.065 + (Math.abs(v.x) - .065) * b.leg) * Math.max(1, b.body[0] * .9);}
+      if (b.fluff && (kind === 'orange' || kind === 'stripe' || kind === 'cream') && (isHead || isBody)) {   // 长毛：往外鼓一圈，按原位置取个噪声（接缝两边一样，不裂）
+        const c0 = isHead ? [0, .29 * b.head + .29 * (1 - b.head), .155] : [0, .155, v.z], n = Math.abs(Math.sin(o0.x * 91.7 + o0.y * 57.3 + o0.z * 33.1) * 43758.5) % 1;
+        const dx = v.x - c0[0], dy = v.y - c0[1], dz = v.z - c0[2], L = Math.hypot(dx, dy, dz) || 1, f = b.fluff * (.55 + .9 * n);
+        if (!(isHead && v.z > .2)) {v.x += dx / L * f; v.y += dy / L * f; v.z += dz / L * f;}}   // 脸前面不鼓，保持扁脸
       P.setXYZ(i, v.x, v.y, v.z);
     }
     P.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere();
