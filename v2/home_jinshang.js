@@ -6,10 +6,11 @@
 // 室内是毛坯：水泥地、白腻子墙、灯泡吊在电线上；卫生间有坐便和淋浴、厨房有水泥台和水槽，主卧地上一张床垫（买下选定以后才有），能睡。
 // 进出：北面两个单元门按 F「上楼」（过场）到 3 楼楼梯间；楼梯间按 F 下楼。
 // 对外：ctx.homeJinshang = {fl, UNITS, pick(), choose(k), openPicker(), SITE, Y3, L2W, W2L}；装修（第二批起）按 UNITS[k] 的房间摆家具。
-import {makeFlat, makeWinLights, makeYardLights, FURN} from './home_flat.js?v=717';
-import {sharedUI} from './mall_act.js?v=717';
-import {SLOTS, TYPES, STYLES, STYLE_ORDER, slotPrice} from './decor_data.js?v=717';
-import {makeDecorKit, FURN as DFURN, APPL, parcel, accentWall, curtains, ceilingLamp} from './decor_furn.js?v=717';
+import {makeFlat, makeWinLights, makeYardLights, FURN} from './home_flat.js?v=718';
+import {sharedUI} from './mall_act.js?v=718';
+import {SLOTS, TYPES, STYLES, STYLE_ORDER, slotPrice} from './decor_data.js?v=718';
+import {makeAppl} from './decor_appl.js?v=718';
+import {makeDecorKit, FURN as DFURN, APPL, parcel, accentWall, curtains, ceilingLamp} from './decor_furn.js?v=718';
 
 const C0 = {x: 5676.2, z: -5906.5}, A = -13 * Math.PI / 180;   // 楼中心、朝向（长边朝东偏南 13°）
 const L = 41.9, D = 8.4, FH = 2.9, BASE = .45, NF = 7, FLOOR = 2;   // 楼长、楼深、层高、勒脚、层数、卖的是第 3 层（下标 2）
@@ -176,15 +177,22 @@ export function makeJinshang(ctx) {
         const m3 = one(new T.BoxGeometry(1.45, .05, 1.2), f.M('#8aa4c0', {r: .95}), o + mu, .23, mv - .35); mats[k] = [m1, m2, m3];
         RU.matIA = addIA({id: 'mat' + k, u: o + mu, v: mv - 1.3, r: 1.0, label: () => pick() === k ? (RU.bed ? [night() ? '上床睡到天亮' : '上床睡一觉', `${STYLES[RU.bed].n}风格双人床 · 体力回满`] : [night() ? '在床垫上睡到天亮' : '在床垫上睡一觉', '还没装修 · 先打地铺 · 体力回满']) : ['空房', `${U.n} · ${U.area} ㎡ · 主卧`],
           act: () => {if (pick() === k) KIT.sleep(); else if (!owned()) toast('金尚小区 · 简装房', '先在「房产」里买下，再选这一户'); else if (!pick()) openPicker(); else toast('这户不是你家', `你选的是 ${UNITS[pick()].n}`);}});}
-      addIA({id: 'sh' + k, u: o + U.sh[0], v: D - 1.25, r: .6, label: () => ['冲个热水澡', pick() === k ? '体力 +30' : '这户不是你家'], act: () => {if (pick() === k) KIT.shower([o + U.sh[0], D - .5]); else toast('这户不是你家', '买下以后选这户才能用');}});
+      addIA({id: 'sh' + k, u: o + U.sh[0], v: D - 1.25, r: .6, label: () => ['冲个热水澡', pick() === k ? (A.heaterOn(k) ? '热水器开着 · 体力 +45' : '体力 +30') : '这户不是你家'], act: () => {if (pick() === k) {if (A.heaterOn(k)) hotShower(f, [o + U.sh[0], D - .5]); else KIT.shower([o + U.sh[0], D - .5]);} else toast('这户不是你家', '买下以后选这户才能用');}});
       addIA({id: 'look' + k, u: o + (U.door.side === 'E' ? U.W - .8 : .8), v: (U.door.v[0] + U.door.v[1]) / 2, r: .7, label: () => [pick() === k ? '你家' : '看看户型', `${U.n} · ${U.area} ㎡`],
         act: () => toast(`${U.n} · ${U.area} ㎡`, pick() === k ? decorSummary(k) : owned() && !pick() ? '还没选户型 · 床垫那里按 F 选这一户' : '金尚小区 3 楼 · 水泥地白墙，等你来装修')});
       RU.boxIA = {}; for (const s of SLOTS[k]) {const id = s[0]; RU.boxIA[id] = addIA({id: 'box' + id, u: 0, v: 0, r: 0, label: () => {const b = boxOf(id), t = TYPES[s[2]]; return [`拆箱安装 · ${b && STYLES[b.st] ? STYLES[b.st].n : ''}${t.n}`, (((ST.decor || {})[k] || {})[id] ? '换上新的，旧的折价退一半钱' : s[1] + ' · 装好就能用')];}, act: () => install(id)});}
+      A.unit(f, k, o); RU.appIA = {}; for (const s of SLOTS[k]) if (TYPES[s[2]].kind === 'app') {const id = s[0]; RU.appIA[id] = addIA({id: 'app' + id, u: 0, v: 0, r: 0, label: () => A.label(k, id), act: () => {if (pick() === k) A.act(k, id);}});}
       rebuild(k);
     }
   }
   const UF = {};
   const kit = makeDecorKit(ctx, {lampM: null});
+  // 家电用起来（第四批）：decor_appl.js
+  const A = makeAppl(ctx, {SLOTS, TYPES, FACE: {W: [1, 0], E: [-1, 0], S: [0, 1], N: [0, -1]}, toast, hang: (k, s) => {const U = UNITS[k], F = FACE[s[5]], t = TYPES[s[2]], d = t.d || (t.on ? TYPES[t.on].d : .3), line = F[0] ? 'u' : 'v', c = line === 'u' ? s[3] - F[0] * d / 2 : s[4] - F[1] * d / 2; return half(U, line, c) + .035;}, rects: (k, s) => {const U = UNITS[k], o = UF[k].o, r = roomOf(U, s[3], s[4]); if (!r) return [];
+    const rs = [r]; if (LIVING[r[0]]) for (const q of U.rooms) if (q[0] === '过道' || q[0] === '走廊' || q[0] === '') rs.push(q); return rs.map(q => [o + q[1], q[2], o + q[3], q[4]]);}});
+  // 热水器开着：热水澡体力 +45
+  const hotShower = (f, at) => {const gm = ctx.game; if (!gm || !gm.consume) return; const r = gm.consume({n: '冲个热水澡', st: 45, mins: 15, cd: 120, cdMsg: '刚洗过，过一会儿再洗', where: '金尚小区', key: '金尚小区·热水澡'}); if (!r.ok) {toast(r.msg); return;}
+    f.puff(at[0], 1.8, at[1], 10); f.cut('哗啦啦…', '热水器的水够热 · 体力 +45', null, null, 2200);};
   // ======== 装修（第二批）：家具位按存档摆家具，整户一起重建 ========
   // 存档：xm.jinshang.decor = {A: {家具位 id: 风格}}；只有选定的那一户才摆
   const FACE = {W: [1, 0], E: [-1, 0], S: [0, 1], N: [0, -1]};   // 靠哪面墙 → 正面朝哪
@@ -220,7 +228,7 @@ export function makeJinshang(ctx) {
     const sel = pick() === k ? ((ST.decor || {})[k] || {}) : {}, K = kit.begin(); let hasKit = false;
     for (const s of SLOTS[k]) {const st = sel[s[0]], t = TYPES[s[2]]; if (!st || !t) continue;
       if (t.kind === 'app') {if (!APPL[s[2]]) continue; const on = t.on ? TYPES[t.on] : {}, w = t.w || on.w, d = t.d || on.d, F = FACE[s[5]], base = t.on ? SLOTS[k].find(q => q[2] === t.on && sel[q[0]]) : null;
-        K.at(o + s[3] - F[0] * d / 2, s[4] - F[1] * d / 2, F); APPL[s[2]](K, w, d, {base: base ? sel[base[0]] : null});
+        const G = A.geo(o, s, k), [gu, gv] = G.at(0, 0); K.at(gu, gv, F); APPL[s[2]](K, w, d, {base: base ? sel[base[0]] : null, dock: true});
         if (s[2] === 'fridge' || s[2] === 'washer') {const du = F[0] ? d / 2 : w / 2, dv = F[0] ? w / 2 : d / 2, x = [o + s[3] - du, s[4] - dv, o + s[3] + du, s[4] + dv, 0, 1.8]; f.solids.push(x); R.sol.push(x);} continue;}
       if (!STYLES[st]) continue;
       if (t.kind === 'finish') {finish(K, U, o, s, st, R); continue;}
@@ -239,6 +247,7 @@ export function makeJinshang(ctx) {
       K.at(bu, bv, F); parcel(K, bw, bh, bd); const ia = R.boxIA[b.id]; ia.u = bu; ia.v = bv; ia.r = 1.1;}
     kit.MATS.e = f.lampM; for (const m of K.flush(grp)) {[].concat(m.material).forEach(x => x && f.litPatch(x)); m.frustumCulled = false;}
     for (const b of R.bulbs) for (const m of b.m) m.visible = !b.hide;
+    A.place(k, R, sel);
     if (mats[k]) for (const m of mats[k]) m.visible = pick() === k && !R.bed;}
   const BOXSZ = {bed2: [1.0, .42, .8], bed1: [.9, .38, .7], wardrobe: [.9, .6, .5], sofa: [1.0, .55, .7], kitchen: [1.0, .5, .6], dining: [.8, .5, .6], desk: [.7, .45, .5], shelf: [.6, .45, .4],
     tvstand: [.9, .35, .45], finish: [.7, .6, .6], tv: [.9, .6, .2], fridge: [.62, 1.1, .62], washer: [.6, .7, .6], ac: [.8, .32, .35], heater: [.6, .35, .4]};
@@ -261,7 +270,7 @@ export function makeJinshang(ctx) {
   function install(id) {const b = boxOf(id), k = unitOfSlot(id), s = slotOf(id); if (!b || !s) return false; if (k !== pick()) {toast('不是这一户的', '纸箱送错门了？'); return false;}
     const t = TYPES[s[2]], old = (((ST.decor || {})[k]) || {})[id], paid = ST.paid = ST.paid || {}, back = old ? Math.round((paid[id] || 0) / 2) : 0;
     ST.box = ST.box.filter(x => x !== b); paid[id] = b.p; if (back && ctx.wallet) ctx.wallet.add(back, `装修 · 旧${t.n}折价`);
-    decor.set(id, b.st); emitL(); toast(`装好了 · ${t.kind === 'app' ? '' : STYLES[b.st].n}${t.n}`, back ? `旧的折价退回 ¥${back}` : t.kind === 'app' ? (t.sub || '') + '（用法下一批接上）' : s[1] + ' · 换风格就在「网购」→「装修」里再下单'); return true;}
+    decor.set(id, b.st); emitL(); toast(`装好了 · ${t.kind === 'app' ? '' : STYLES[b.st].n}${t.n}`, back ? `旧的折价退回 ¥${back}` : t.kind === 'app' ? (t.sub || '') + ' · 走到跟前按 F 就能用' : s[1] + ' · 换风格就在「网购」→「装修」里再下单'); return true;}
   let shipT = 0;
   (ctx.onFrame = ctx.onFrame || []).push(dt => {shipT -= dt || .016; if (shipT > 0 || !(ST.ship || []).length) return; shipT = 2; const now = clock(), due = ST.ship.filter(x => x.due <= now); if (!due.length) return;
     ST.ship = ST.ship.filter(x => x.due > now); (ST.box = ST.box || []).push(...due); saveST(); for (const q of ORDER) rebuild(q); emitL();
@@ -302,5 +311,5 @@ export function makeJinshang(ctx) {
     if (n !== nearDoor) {nearDoor = n; UI.prompt('jinshang_door', n ? '按 F · 上楼' : '', n ? `金尚小区 · ${n === 'J1' ? 1 : 2} 单元 · 3 楼` : '');}
   });
   addEventListener('keydown', e => {if (e.code !== 'KeyF' || e.repeat || !nearDoor || !walkMode() || UI.busy()) return; e.stopImmediatePropagation(); e.preventDefault(); const j = nearDoor; nearDoor = null; UI.prompt('jinshang_door', ''); goUp(j);}, true);
-  return ctx.homeJinshang = {fl, UNITS, pick, choose, openPicker, SITE, Y3, g0, L2W, W2L, stand, goUp, goDown, decor, rebuild};
+  return ctx.homeJinshang = {fl, UNITS, pick, choose, openPicker, SITE, Y3, g0, L2W, W2L, stand, goUp, goDown, decor, rebuild, appl: A};
 }

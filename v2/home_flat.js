@@ -6,8 +6,8 @@
 // 家具全用「按材质合批」的盒子、圆柱（InstancedMesh），一套房几十次绘制
 // 交互（按 F）：床睡觉、灶台做饭（煮面 / 家常菜小游戏 homecook.js）、电视（media.js）、洗澡、冰箱（grocery.js）、泡茶、洗衣机……
 //   没买的是样板间：能参观、开电视，睡觉做饭洗澡这些提示「买下后可用」
-import {sharedUI} from './mall_act.js?v=717';
-import {makePlayer, filmList} from './media.js?v=717';
+import {sharedUI} from './mall_act.js?v=718';
+import {makePlayer, filmList} from './media.js?v=718';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const FONT = '"PingFang SC","Microsoft YaHei",sans-serif';
@@ -240,8 +240,8 @@ export function makeFlat(ctx, S) {
   let tv = null;
   function addTV(u, v, y, w, h, dir) {const mp = makePlayer(T, {near: 2.5, far: 9, idleText: S.name}), m = new T.MeshBasicMaterial({color: '#ffffff', map: mp.texture}); m.userData.toy = true;
     const [fu, fv] = DIRS[dir], o = one(new T.PlaneGeometry(w, h), m, u + fu * .035, y, v + fv * .035); o.rotation.y = faceY(dir);
-    o.visible = false; tv = {mp, m, o, on: false, i: 0, u, v}; return tv;}
-  function tvToggle() {if (!tv) return; tv.on = !tv.on;
+    o.visible = false; const t = {mp, m, o, on: false, i: 0, u, v}; if (!tv) tv = t; return t;}   // 生图建模 12-11：一处可以有好几台（金尚小区每户一台），开哪台哪台就是当前这台
+  function tvToggle(t) {if (t && t !== tv) {if (tv && tv.on) {tv.on = false; tv.mp.stop(true); tv.o.visible = false;} tv = t;} if (!tv) return; tv.on = !tv.on;
     if (!tv.on) {tv.mp.stop(true); tv.o.visible = false; toast('关掉电视'); return;}
     const L = filmList(); if (!L.length) {toast('电视没信号'); tv.on = false; return;}
     const go = () => {const f = L[tv.i++ % L.length]; tv.mp.play(f, () => {if (tv.on) go();}); toast(`电视 · 《${f.title}》`, '再按 F 关掉');};
@@ -266,7 +266,7 @@ export function makeFlat(ctx, S) {
     cook: (at, dishes = ['egg', 'greens', 'soup', 'squid'], quick = {n: '煮一碗面线糊', id: 'home_mxh', st: 20, d: '自己在家煮的面线糊，加了醋肉和油条'}) => menu('厨房', '灶台 · 自己做饭', [
       {n: quick.n, sub: `体力 +${quick.st} · 每天一碗`, act: () => eat(Object.assign({daily: 1, dailyMsg: '今天的料用完了，明天再煮'}, quick), () => {puff(at[0], 1.2, at[1], 6); toast(quick.n + '煮好了', `体力 +${quick.st}`);})},
       ...dishes.map(d => ({n: '做一道 ' + ({egg: '番茄炒蛋', greens: '炒地瓜叶', soup: '紫菜蛋花汤', squid: '酱油水小管', shrimp: '白灼虾', clam: '炒花蛤', fish: '清蒸鱼', noodle: '自家沙茶面'}[d] || d), sub: '照菜谱一步步做 · 做得好体力回得多', act: () => homeCook(d, at)}))]),
-    tv: () => tvToggle(),
+    tv: t => tvToggle(t && t.mp ? t : undefined),
     shower: at => consume({n: '冲个热水澡', st: 30, mins: 15, cd: 120, cdMsg: '热水器还在烧水，过一会儿再洗'}, () => {puff(at[0], 1.8, at[1], 8); cut('哗啦啦…', '冲了个热水澡 · 体力 +30', null, null, 2200);}),
     bath: at => consume({n: '泡个热水澡', st: 40, mins: 30, cd: 180, cdMsg: '热水还没烧好，过一会儿再泡'}, () => {puff(at[0], 1.2, at[1], 8); cut('呼——', '泡了半个钟头 · 体力 +40', null, null, 2600);}),
     fridge: (drink = {n: '冰箱里的汽水', id: 'home_soda', st: 10}) => {const f = () => eat(Object.assign({daily: 3, dailyMsg: '冰箱里的喝完了，去菜市场买点'}, drink), () => toast('拿了一瓶 · ' + drink.n, `体力 +${drink.st}`));
@@ -276,7 +276,7 @@ export function makeFlat(ctx, S) {
   };
   let hold = null;
   async function homeCook(dish, at) {
-    try {const m = await import('./homecook.js?v=717'); const P = ctx.__P; hold = P ? {x: P.x, y: P.y, z: P.z} : null; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
+    try {const m = await import('./homecook.js?v=718'); const P = ctx.__P; hold = P ? {x: P.x, y: P.y, z: P.z} : null; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
       if (ctx.panelMode) ctx.panelMode('homecook', true); if (window.xmUI && xmUI.hold) xmUI.hold('homecook');
       const done = () => {hold = null; if (ctx.panelMode) ctx.panelMode('homecook', false); if (window.xmUI && xmUI.release) xmUI.release('homecook');};
       m.openHomeCook({dish, scene: false, allowAgain: false, toast, finishText: '吃掉', onClose: done, onEnd: r => {done(); if (!r || r.quit) return;
@@ -331,7 +331,7 @@ export function makeFlat(ctx, S) {
 
   function finalize() {if (wallGeos.length) {const m = new T.Mesh(mergeGeometries(wallGeos), wallM); m.receiveShadow = true; g.add(m); for (const x of wallGeos) x.dispose(); wallGeos.length = 0;}
    for (const b of BAT.values()) {const im = new T.InstancedMesh(b.geo, b.mat, b.m.length); b.m.forEach((m, i) => im.setMatrixAt(i, m)); im.instanceMatrix.needsUpdate = true; if (b.c) {const C = new T.Color(); b.c.forEach((c, i) => im.setColorAt(i, C.set(c))); im.instanceColor.needsUpdate = true;} im.receiveShadow = true; im.frustumCulled = false; g.add(im);} BAT.clear();}
-  const api = {LIT, lightAt, g, L2W, W2L, Y, H, M, TM, tex, B, Cy, Sp, E, Cn, one, fr, floor, ceiling, wall, win, curtain, glassM, tiles, picture, fan, lamp, tube, panel, pool, lampM, shadeM, nightK, puff, addTV, addWalk, addSolid, addIA, KIT, owned, cut, menu, toast, inside, walkable, ensure, built: () => built, tvOn: () => !!(tv && tv.on),
+  const api = {LIT, lightAt, g, L2W, W2L, Y, H, M, TM, tex, B, Cy, Sp, E, Cn, one, fr, floor, ceiling, wall, win, curtain, glassM, tiles, picture, fan, lamp, tube, panel, pool, lampM, shadeM, nightK, puff, addTV, addWalk, addSolid, addIA, KIT, owned, cut, menu, toast, inside, walkable, ensure, built: () => built, tvOn: t => !!(tv && tv.on && (!t || t === tv)),
     // 生图建模 12-11 装修：后加的家具（建完以后才挂上去的）也要吃室内灯、夜里变暖；家具碰撞能删
     litPatch: m => {litPatch(m); if (!m.userData.warmed) {m.userData.warmed = true; WARM.push(m); lastK = -1;}}, solids: SOLID};
   function ensure() {if (built) return; built = true; S.build(api); finalize(); lastK = -1; lightUpdate(); g.updateMatrixWorld(true);

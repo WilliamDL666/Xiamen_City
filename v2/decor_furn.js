@@ -8,7 +8,7 @@
 // 坐标：家具自己的 x 往旁边、z 从靠墙那面往外（0 = 墙）、y 往上；at(u, v, [fu, fv]) 把家具背面中点放在户型坐标 (u, v)，正面朝 (fu, fv)
 // 同一户的家具合成几张网格（按材质分：哑光、布、木纹、亮面、金属、大理石、丝绒、发光、玻璃），颜色放在顶点色里
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {STYLES} from './decor_data.js?v=717';
+import {STYLES} from './decor_data.js?v=718';
 
 export function makeDecorKit(ctx, {lampM}) {
   const T = ctx.THREE;
@@ -18,7 +18,19 @@ export function makeDecorKit(ctx, {lampM}) {
   const marbleT = tex(256, 256, (q, w, h) => {q.fillStyle = '#fff'; q.fillRect(0, 0, w, h); for (let i = 0; i < 18; i++) {q.strokeStyle = `rgba(118,120,130,${.12 + rnd() * .28})`; q.lineWidth = .6 + rnd() * 2; q.beginPath(); let x = rnd() * w, y = rnd() * h; q.moveTo(x, y); for (let k = 0; k < 9; k++) {x += (rnd() - .3) * 50; y += (rnd() - .5) * 40; q.lineTo(x, y);} q.stroke();}});
   const mk = o => {const m = new T.MeshStandardMaterial(Object.assign({vertexColors: true, roughness: .8}, o)); m.userData.toy = true; return m;};
   const glassM = new T.MeshStandardMaterial({color: '#d8eaf0', roughness: .05, metalness: .1, transparent: true, opacity: .32, depthWrite: false}); glassM.userData.toy = true; glassM.userData.homeLit = true;
-  const MATS = {m: mk({roughness: .75}), f: mk({roughness: .95}), w: mk({roughness: .55, map: grainT}), g: mk({roughness: .22}), k: mk({roughness: .3, metalness: .85}), mb: mk({roughness: .16, map: marbleT}), v: (() => {const m = mk({roughness: .95}); m.onBeforeCompile = sh => {sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor.rgb * .22;');}; m.customProgramCacheKey = () => 'velvet'; return m;})(), e: lampM, gl: glassM};   // 丝绒 v：逆光也别发黑（顶点色带一点自发光）
+  // 中式卧室墙上的字画：程序画一张水墨山水（远山淡、近山浓、留白是雾、一叶小舟、松树、题字和红印）
+  const paintT = tex(256, 220, (q, w, h) => {q.fillStyle = '#efe6d0'; q.fillRect(0, 0, w, h); let sd = 7; const R = () => (sd = (sd * 9301 + 49297) % 233280) / 233280;
+    const mtn = (base, amp, fr, ph, col) => {q.fillStyle = col; q.beginPath(); q.moveTo(0, h); for (let x = 0; x <= w; x += 3) {const y = base - amp * Math.pow(Math.abs(Math.sin(x * fr + ph)), 1.6) * (.55 + .45 * Math.sin(x * fr * .37 + ph * 3)) - R() * 2; q.lineTo(x, y);} q.lineTo(w, h); q.fill();};
+    const mist = y => {const g = q.createLinearGradient(0, y - 18, 0, y + 18); g.addColorStop(0, 'rgba(239,230,208,0)'); g.addColorStop(.5, 'rgba(239,230,208,.95)'); g.addColorStop(1, 'rgba(239,230,208,0)'); q.fillStyle = g; q.fillRect(0, y - 18, w, 36);};
+    mtn(118, 78, .021, .4, 'rgba(70,74,78,.28)'); mist(112); mtn(150, 62, .032, 1.7, 'rgba(45,48,50,.5)'); mist(146); mtn(186, 46, .045, 2.6, 'rgba(22,24,24,.82)');
+    q.fillStyle = 'rgba(239,230,208,.9)'; q.fillRect(0, 192, w, h - 192); q.strokeStyle = 'rgba(40,40,40,.35)'; q.lineWidth = 1; for (let i = 0; i < 6; i++) {const y = 198 + i * 4, x = 20 + R() * 120; q.beginPath(); q.moveTo(x, y); q.lineTo(x + 30 + R() * 50, y); q.stroke();}
+    q.fillStyle = '#2a2a2a'; q.beginPath(); q.moveTo(70, 204); q.lineTo(96, 204); q.lineTo(90, 209); q.lineTo(76, 209); q.fill(); q.fillRect(82, 196, 1.5, 8);   // 小舟
+    for (const [x, y, s] of [[34, 176, 1], [48, 172, .8]]) {q.fillStyle = '#1e1e1e'; q.fillRect(x - .8, y - 22 * s, 1.6, 22 * s); for (let i = 0; i < 4; i++) {q.beginPath(); q.ellipse(x + (i % 2 ? 5 : -5) * s, y - (8 + i * 4.5) * s, 7 * s, 2.2 * s, 0, 0, 7); q.fill();}}   // 松
+    q.strokeStyle = '#1c1c1c'; q.lineCap = 'round'; for (let c = 0; c < 2; c++) for (let i = 0; i < 6; i++) {const x = 232 - c * 14, y = 20 + i * 13, n = 3 + Math.floor(R() * 3);   // 题字：每个字几笔横、竖、撇、捺、点
+      for (let j = 0; j < n; j++) {const k = Math.floor(R() * 5), a = x - 5 + R() * 4, b = y - 5 + R() * 8; q.lineWidth = .9 + R() * .9; q.beginPath(); if (k === 0) {q.moveTo(a, b); q.lineTo(a + 5 + R() * 4, b - .5);} else if (k === 1) {q.moveTo(x - 1 + R() * 2, y - 6); q.lineTo(x - 1 + R() * 2, y + 4 + R() * 3);} else if (k === 2) {q.moveTo(a + 5, b); q.quadraticCurveTo(a + 3, b + 4, a - 1, b + 6);} else if (k === 3) {q.moveTo(a, b); q.quadraticCurveTo(a + 3, b + 4, a + 7, b + 6);} else {q.moveTo(a + 2, b); q.lineTo(a + 3, b + 1.5);} q.stroke();}}
+    q.fillStyle = '#b8322a'; q.fillRect(214, 100, 10, 10); q.fillStyle = '#efe6d0'; q.fillRect(216.5, 102.5, 2, 5); q.fillRect(220, 103, 2, 4);});
+  paintT.wrapS = paintT.wrapT = T.ClampToEdgeWrapping;
+  const MATS = {pt: mk({roughness: .9, map: paintT}), m: mk({roughness: .75}), f: mk({roughness: .95}), w: mk({roughness: .55, map: grainT}), g: mk({roughness: .22}), k: mk({roughness: .3, metalness: .85}), mb: mk({roughness: .16, map: marbleT}), v: (() => {const m = mk({roughness: .95}); m.onBeforeCompile = sh => {sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor.rgb * .22;');}; m.customProgramCacheKey = () => 'velvet'; return m;})(), e: lampM, gl: glassM};   // 丝绒 v：逆光也别发黑（顶点色带一点自发光）
 
   // 地面贴图：每种风格「房间」「厨卫」各一张，一张贴图 = size 米见方
   const tile = (base, line, n, vein) => tex(256, 256, (q, w, h) => {q.fillStyle = base; q.fillRect(0, 0, w, h); for (let i = 0; i < 300; i++) {q.fillStyle = `rgba(${rnd() < .5 ? '0,0,0' : '255,255,255'},${rnd() * .035})`; q.fillRect(rnd() * w, rnd() * h, 10, 10);}
@@ -187,7 +199,7 @@ export function accentWall(K, st, w, h, wet) {const p = P(st), hw = w / 2;
   if (st === 'modern') {K.box(-hw, hw, .02, h, 0, .012, '#c3c6c8'); K.box(-hw, hw, h - .2, h - .19, .012, .02, p.metal, 'k'); K.box(-hw, hw, .02, .1, .012, .024, p.dark, 'g');}
   else if (st === 'wood') {const n = Math.round(w / .07); for (let i = 0; i < n; i++) {const x = -hw + (i + .5) * w / n; K.box(x - .025, x + .025, .02, h, 0, .025, i % 3 ? p.wood : p.main, 'w');}}
   else if (st === 'chinese') {K.box(-hw, hw, .02, h, 0, .01, '#e9dfc8'); K.box(-hw, hw, .02, .14, .01, .025, p.wood, 'w'); for (const [x0, x1, y0, y1] of [[-hw, hw, h - .06, h], [-hw, -hw + .06, .14, h], [hw - .06, hw, .14, h]]) K.box(x0, x1, y0, y1, .01, .03, p.wood, 'w');
-    const pw = Math.min(1.0, w * .3); K.box(-pw / 2, pw / 2, 1.0, 2.0, .01, .02, '#f4efe2'); K.box(-pw / 2 + .08, pw / 2 - .08, 1.15, 1.85, .02, .022, '#5a5a58'); K.rodX(-pw / 2 - .04, pw / 2 + .04, 2.02, .025, .018, p.wood, 'w'); K.rodX(-pw / 2 - .04, pw / 2 + .04, .98, .025, .018, p.wood, 'w');
+    const pw = Math.min(1.0, w * .3); K.box(-pw / 2, pw / 2, 1.0, 2.0, .01, .02, '#f4efe2'); K.box(-pw / 2 + .06, pw / 2 - .06, 1.12, 1.88, .02, .022, '#ffffff', 'pt'); K.rodX(-pw / 2 - .04, pw / 2 + .04, 2.02, .025, .018, p.wood, 'w'); K.rodX(-pw / 2 - .04, pw / 2 + .04, .98, .025, .018, p.wood, 'w');
     if (w > 1.6) for (const s of [-1, 1]) lattice(K, s * (pw / 2 + .2) - .25, s * (pw / 2 + .2) + .25, .9, 2.1, .02, p.wood, .1, .014);}
   else {K.box(-hw, hw, .02, h, 0, .015, '#fff', 'mb'); const n = Math.max(2, Math.round(w / .9)); for (let i = 0; i <= n; i++) {const x = -hw + i * w / n; K.box(x - .006, x + .006, .02, h, .015, .022, p.metal, 'k');} K.box(-hw, hw, .02, .1, .015, .03, p.metal, 'k');}}
 // 窗帘：K at() 到窗所在墙、窗中心（朝屋里）；窗宽 w、窗顶 y1；full = 落地（推拉门）
@@ -223,10 +235,10 @@ export const APPL = {
   washer(K, w, d) {const hw = w / 2;
     K.box(-hw, hw, .02, .85, .02, d - .02, '#eeeff0', 'g'); K.box(-hw, hw, .72, .85, d - .02, d, '#e2e4e6', 'g');
     K.disc(0, .4, d + .005, .21, .02, '#9aa0a6', 'k'); K.disc(0, .4, d + .016, .16, .01, '#7aa8c8', 'gl'); K.box(hw - .16, hw - .06, .76, .8, d, d + .005, '#2b2d30', 'g'); K.cyl(-hw + .12, d, .025, .77, .79, '#9aa0a6', 'k', 10);},
-  vacuum(K, w, d) {K.cyl(0, d / 2, .17, .0, .08, '#2b2d30', 'g', 24); K.cyl(0, d / 2, .165, .08, .09, '#3a3d42', 'g', 24); K.cyl(0, d / 2 - .03, .035, .09, .11, '#c8ccd0', 'k', 12); K.box(-.02, .02, .095, .1, d / 2 + .1, d / 2 + .14, '#5ad26a', 'e');
+  vacuum(K, w, d, {dock} = {}) {if (!dock) K.cyl(0, d / 2, .17, .0, .08, '#2b2d30', 'g', 24); if (!dock) {K.cyl(0, d / 2, .165, .08, .09, '#3a3d42', 'g', 24); K.cyl(0, d / 2 - .03, .035, .09, .11, '#c8ccd0', 'k', 12); K.box(-.02, .02, .095, .1, d / 2 + .1, d / 2 + .14, '#5ad26a', 'e');}   // dock：机器人跑出去了，只画充电座
     K.box(-.25, .25, 0, .1, 0, .12, '#e8e8e6', 'g'); K.box(-.06, .06, .02, .04, .12, .124, '#3ab0ff', 'e');},   // 后面是充电座
-  heater(K, w, d) {const y = 1.75; K.rodX(-.38, .38, y, .2, .2, '#f4f4f2', 'g', 24); K.disc(-.38, y, .2, .2, .01, '#d8dadc', 'g'); K.box(-.04, .04, y - .25, y - .18, .2, .22, '#2b2d30');
-    K.box(-.05, .05, y - .24, y - .2, .21, .225, '#ff8a3d', 'e'); for (const x of [-.2, .2]) K.box(x - .015, x + .015, y - .02, y + .02, 0, .02, '#9aa0a6', 'k');
+  heater(K, w, d) {const y = 1.75; K.rodX(-.38, .38, y, .2, .2, '#f4f4f2', 'g', 24); K.disc(-.38, y, .2, .2, .01, '#d8dadc', 'g'); K.box(-.06, .06, y - .3, y - .21, .24, .3, '#2b2d30');
+    K.box(-.045, .045, y - .285, y - .225, .3, .305, '#ff8a3d', 'e');   // 温度显示：挂在罐子下面 for (const x of [-.2, .2]) K.box(x - .015, x + .015, y - .02, y + .02, 0, .02, '#9aa0a6', 'k');
     for (const x of [-.1, .1]) K.cyl(x, .2, .012, y - .7, y - .19, '#c8ccd0', 'k', 6);},
 };
 // 快递纸箱：w×h×d，中心在原点、底在 y = 0；带封箱胶带和面单
