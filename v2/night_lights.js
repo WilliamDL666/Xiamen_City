@@ -5,7 +5,7 @@
 // 颜色亮度大于 1，夜里的泛光（main.js nightFX）会把它们吹出光晕；全部合成一个网格（一次绘制），只在夜里显示
 export async function makeNightLights(ctx) {
   const {THREE, scene} = ctx;
-  const D = await fetch('data/night_outline.json?v=692').then(r => r.json()).catch(() => null);
+  const D = await fetch('data/night_outline.json?v=693').then(r => r.json()).catch(() => null);
   if (!D) return null;
   const P = [], C = [];
   const PAL = [[2.6, 1.95, .95], [2.6, 2.4, 2.0], [1.0, 2.1, 2.7]];   // 暖金、暖白、青蓝（大于 1：泛光吹得起来）
@@ -203,6 +203,6 @@ export function addZslLanterns(ctx, W, ground) {
   spots.forEach(([x, z], i) => {m4.makeTranslation(x, ground(x, z) + 5.2, z); for (const im of ims) im.setMatrixAt(i, m4);});
   for (const im of ims) {im.userData.noFarCull = true; scene.add(im);}
   (ctx.onTod = ctx.onTod || []).push(t => {const n = t.night || 0; ims[0].material.emissiveIntensity = .25 + n * 2.2; ims[1].material.emissiveIntensity = .1 + n * .6;});
-  import('./zsl_neon.js?v=692').then(m => m.makeZslNeon(ctx, W)).catch(e => console.error('中山路霓虹', e));   // 2026-12-03：骑楼霓虹灯管 + 竖灯箱（zsl_neon.js，?nozslneon 关掉）
+  import('./zsl_neon.js?v=693').then(m => m.makeZslNeon(ctx, W)).catch(e => console.error('中山路霓虹', e));   // 2026-12-03：骑楼霓虹灯管 + 竖灯箱（zsl_neon.js，?nozslneon 关掉）
   return ctx.zslLanterns = {n: spots.length};
 }

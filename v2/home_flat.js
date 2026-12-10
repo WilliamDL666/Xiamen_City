@@ -6,8 +6,8 @@
 // 家具全用「按材质合批」的盒子、圆柱（InstancedMesh），一套房几十次绘制
 // 交互（按 F）：床睡觉、灶台做饭（煮面 / 家常菜小游戏 homecook.js）、电视（media.js）、洗澡、冰箱（grocery.js）、泡茶、洗衣机……
 //   没买的是样板间：能参观、开电视，睡觉做饭洗澡这些提示「买下后可用」
-import {sharedUI} from './mall_act.js?v=692';
-import {makePlayer, filmList} from './media.js?v=692';
+import {sharedUI} from './mall_act.js?v=693';
+import {makePlayer, filmList} from './media.js?v=693';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const FONT = '"PingFang SC","Microsoft YaHei",sans-serif';
@@ -81,10 +81,30 @@ export function makeFlat(ctx, S) {
   const addM = (t, c, add = true) => {const m = new T.MeshBasicMaterial({map: t, color: c, transparent: true, opacity: 0, depthWrite: false, blending: add ? T.AdditiveBlending : T.NormalBlending, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2}); m.userData.toy = true; return m;};
   const poolM = addM(blobT, '#ffb766'), dayM = addM(softT, '#ffd890', false), shaftM = addM(softT, '#ffd48a');
   shaftM.side = T.DoubleSide;   // 白天的亮斑用普通混合（地砖本来就亮，叠加看不出来）：往暖白里拉
-  const pool = (u, v, r = 1.3) => push(unit.flat, poolM, u, .01, -v, r * 2, 1, r * 2);
+  const pool = (u, v, r = 1.3) => {push(unit.flat, poolM, u, .01, -v, r * 2, 1, r * 2); lightAt(u, v, Math.max(2.6, r * 2.2));};
   const nightK = () => {const n = ctx.U && ctx.U.uNight ? ctx.U.uNight.value : 0; return Math.min(1, Math.max(0, (n - .3) / .5));};
+  // ---- 室内灯光（v692）：只照这套房子自己的材质，不改全局环境光和曝光，所以窗外的城市、湖还是真的夜景 ----
+  // 每盏灯（吸顶灯、灯管、落地灯）在户型坐标里记一个点；着色器里按距离衰减算一圈暖光，再加一层淡的「满屋亮」，都只在房子包围盒 S.bb 里
+  const LIT = {on: true}, LP = [], NL = 24, HL = {uHL: {value: 0}, uHInv: {value: new T.Matrix4()}, uHBox: {value: new T.Vector4()}, uHY: {value: new T.Vector2(-.3, H + .3)}, uHP: {value: Array.from({length: NL}, () => new T.Vector4())}, uHN: {value: 0}};
+  const litPatch = m => {if (!m || !m.isMeshStandardMaterial || m.userData.homeLit || m.transparent || m === lampM || m === shadeM) return; m.userData.homeLit = true; const before = m.onBeforeCompile, ck = m.customProgramCacheKey.bind(m);
+    m.onBeforeCompile = (sh, r) => {if (before) before.call(m, sh, r); Object.assign(sh.uniforms, HL);
+      sh.vertexShader = 'varying vec3 vHL;\nuniform mat4 uHInv;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+        {vec4 hw = vec4(transformed, 1.);
+        #ifdef USE_INSTANCING
+        hw = instanceMatrix * hw;
+        #endif
+        vHL = (uHInv * modelMatrix * hw).xyz;}`);
+      sh.fragmentShader = `varying vec3 vHL; uniform float uHL; uniform vec4 uHBox; uniform vec2 uHY; uniform vec4 uHP[${NL}]; uniform int uHN;\n` + sh.fragmentShader.replace('#include <lights_fragment_end>', `
+        #ifdef RE_IndirectDiffuse
+        if (uHL > .001) {vec2 q = vec2(vHL.x, -vHL.z); float inB = step(uHBox.x, q.x) * step(q.x, uHBox.z) * step(uHBox.y, q.y) * step(q.y, uHBox.w) * step(uHY.x, vHL.y) * step(vHL.y, uHY.y);
+          float L = .45; for (int i = 0; i < ${NL}; i++) {if (i >= uHN) break; vec4 p = uHP[i]; float d = length(vec3(q.x - p.x, (vHL.y - p.z) * .6, q.y - p.y)); L += 1.25 * (1. - smoothstep(.3, p.w, d));}
+          irradiance += vec3(1., .87, .7) * uHL * inB * L * 2.4;}
+        #endif
+        #include <lights_fragment_end>`);};
+    m.customProgramCacheKey = () => ck() + '|homeLit'; m.needsUpdate = true;};
+  const lightAt = (u, v, r = 3.2, y = H - .1) => LP.push([u, v, y, r]);
   let lastK = -1; const warmC = new T.Color();
-  const lightUpdate = () => {const k = nightK(); if (Math.abs(k - lastK) < .01) return; lastK = k; lampM.emissiveIntensity = .2 + 1.4 * k; warmC.setRGB(1, 1 - .1 * k, 1 - .24 * k); for (const m of WARM) {if (!m.userData.base) m.userData.base = m.color.clone(); m.color.copy(m.userData.base).multiply(warmC);} shadeM.emissiveIntensity = .1 + 1.2 * k; poolM.opacity = .5 * k; dayM.opacity = .6 * (1 - k); shaftM.opacity = .3 * (1 - k);};
+  const lightUpdate = () => {const k = nightK() * (LIT.on ? 1 : 0); HL.uHL.value = k; if (Math.abs(k - lastK) < .01) return; lastK = k; lampM.emissiveIntensity = .2 + 1.4 * k; warmC.setRGB(1, 1 - .1 * k, 1 - .24 * k); for (const m of WARM) {if (!m.userData.base) m.userData.base = m.color.clone(); m.color.copy(m.userData.base).multiply(warmC);} shadeM.emissiveIntensity = .1 + 1.2 * k; poolM.opacity = .5 * k; dayM.opacity = .6 * (1 - k); shaftM.opacity = .3 * (1 - k);};
 
   // ---- 走得到的地方、碰撞块、交互点 ----
   const WALK = [], SOLID = [], IA = [];
@@ -103,7 +123,7 @@ export function makeFlat(ctx, S) {
       S: (x, y, z, r, c, sy) => {const [a, b] = p(x, z); Sp(a, y, b, r, c, sy);},
       E: (x, y, z, sx, sy, sz, c) => {const [a, b] = p(x, z); if (fu) E(a, y, b, sz, sy, sx, c); else E(a, y, b, sx, sy, sz, c);},
       N: (x, z, r, y0, y1, c) => {const [a, b] = p(x, z); Cn(a, b, r, y0, y1, c);},
-      lit: lampM, shade: shadeM,
+      lit: lampM, shade: shadeM, light: (x, z, r = 2.6, y = 1.3) => {const [a, b] = p(x, z); lightAt(a, b, r, y);},
       solid: (x0, x1, z0, z1, y1 = H) => {const [a, b, cc, d] = rect(x0, x1, z0, z1); addSolid(a, cc, b, d, 0, y1);},
       ry: Math.atan2(fu, fv)};}
 
@@ -115,6 +135,21 @@ export function makeFlat(ctx, S) {
   // ---- 墙：[u0, v0, u1, v1] 一条直线段（横的或竖的），ops = [[a, b, y0, y1, 类型, 门扇方向]]：门洞 'door'、窗 'win'、带防盗网的窗 'bar'、磨砂窗 'frost'
   //   o.out = 'S' | 'N' | 'E' | 'W'：这面墙朝外的那一侧（外墙面贴外立面材质，防盗网装在外面）；o.t 墙厚
   const wallGeos = [];
+  // ---- 玻璃推拉门（v692）：门洞做到吊顶，铝框贴着墙洞四边（和墙一样厚，不留缝）；两扇玻璃，一扇固定、一扇能推开（叠到固定那扇后面）----
+  // 按 F 开关；推开时让出一半门洞；关着挡人。默认开着
+  const SLD = [], DOORS = [];   // DOORS：所有门洞（测连通用）
+  function slideDoor(alongU, c, b0, b1, t, rev = false) {   // rev：固定扇在 b1 那头，推开后让出 b0 那半
+    const fm = M(st.slideFrame || '#3e4246', {r: .45, m: .35}), hh = H, w = b1 - b0, half = (w - .08) / 2 + .03, R = (p0, p1, y0, y1, q0, q1, col) => alongU ? B(p0, p1, y0, y1, q0, q1, col) : B(q0, q1, y0, y1, p0, p1, col);
+    R(b0, b0 + .04, 0, hh, c - t / 2, c + t / 2, fm); R(b1 - .04, b1, 0, hh, c - t / 2, c + t / 2, fm); R(b0, b1, hh - .06, hh, c - t / 2, c + t / 2, fm); R(b0, b1, 0, .012, c - t / 2, c + t / 2, fm);   // 门框 + 地轨
+    const panel = off => {const gp = new T.Group(), add = (x0, x1, y0, y1, z0, z1, mat) => {const me = new T.Mesh(new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), mat); me.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); gp.add(me);};
+      add(0, half, .03, hh - .07, -.006, .006, glassM); add(0, .045, .015, hh - .065, -.018, .018, fm); add(half - .045, half, .015, hh - .065, -.018, .018, fm); add(0, half, .015, .07, -.018, .018, fm); add(0, half, hh - .11, hh - .065, -.018, .018, fm);
+      add(half - .06, half - .045, .95, 1.15, -.03, .03, fm);   // 拉手
+      if (!alongU) gp.rotation.y = Math.PI / 2; g.add(gp); const place = x => {if (alongU) gp.position.set(x, 0, -(c + off)); else gp.position.set(c + off, 0, -x);}; return place;};
+    let x0 = b0 + .04 - .015, x1 = b1 - .04 + .015 - half; if (rev) [x0, x1] = [x1, x0]; const fixed = panel(-.025), mov = panel(.025); fixed(x0);
+    const hA = [b0, b0 + w / 2], hB = [b0 + w / 2, b1], [f0, f1] = rev ? hB : hA, [m0, m1] = rev ? hA : hB;
+    const S0 = alongU ? [f0, c - .07, f1, c + .07, 0, H] : [c - .07, f0, c + .07, f1, 0, H], S1 = alongU ? [m0, c - .07, m1, c + .07, 0, H] : [c - .07, m0, c + .07, m1, 0, H];
+    SOLID.push(S0, S1); const d = {s: 1, to: 1, set: () => {mov(x1 + (x0 - x1) * d.s); S1[5] = d.s > .6 ? -9 : H;}}; d.set(); SLD.push(d);
+    const m = (b0 + b1) / 2; addIA({id: 'slide', u: alongU ? m : c, v: alongU ? c : m, r: Math.min(1.1, w / 2 + .3), label: () => d.to ? ['关上推拉门', '玻璃推拉门'] : ['推开推拉门', '玻璃推拉门'], act: () => {d.to = d.to ? 0 : 1;}});}
   function wall(u0, v0, u1, v1, ops = [], o = {}) {
     const alongU = Math.abs(v1 - v0) < 1e-6, t = o.t ?? .1, HH = o.h ?? H, OM = o.outer || outM, a0 = alongU ? Math.min(u0, u1) : Math.min(v0, v1), a1 = alongU ? Math.max(u0, u1) : Math.max(v0, v1), c = alongU ? v0 : u0;
     const outIdx = {S: 4, N: 5, W: 1, E: 0}[o.out], outSign = o.out === 'S' || o.out === 'W' ? -1 : 1;
@@ -137,6 +172,8 @@ export function makeFlat(ctx, S) {
       if (kind === 'door' && swing) {const w = b1 - b0, hinge = swing > 0 ? b0 : b1, d = Math.sign(swing), lc = st.door || '#9a6b45', h0 = hinge + (swing > 0 ? .02 : -.06), h1 = hinge + (swing > 0 ? .06 : -.02);   // 门扇：开着贴在墙边（往户型 v / u 正向 d 开）
         R(h0, h1, c + d * .05, c + d * (w + .03), .01, y1 - .02, lc); R(h0 - .006, h1 + .006, c + d * (w * .12), c + d * (w * .88), .25, .26, '#6a4a30'); R(h0 - .006, h1 + .006, c + d * (w * .12), c + d * (w * .88), 1.6, 1.61, '#6a4a30');
         const hv = c + d * (w - .04); R(h0 - .05, h0, hv - .015 * d, hv + .015 * d, .98, 1.02, '#c8b27a'); R(h1, h1 + .05, hv - .015 * d, hv + .015 * d, .98, 1.02, '#c8b27a');}   // 门把手
+      if (kind === 'slide') slideDoor(alongU, c, b0, b1, t, swing === -1);
+      if (kind === 'door' || kind === 'slide') DOORS.push({alongU, c, b0, b1, t, kind});
       if (kind === 'win' || kind === 'bar' || kind === 'frost') win(alongU, c, b0, b1, y0, y1, kind, outSign, t, o.out ? ex : null);}
     piece(a, a1, 0, HH);
   }
@@ -148,15 +185,9 @@ export function makeFlat(ctx, S) {
     for (let i = 0; i < P.count; i++) P.setZ(i, .035 * Math.sin((P.getX(i) / pw + .5) * Math.PI * 12));
     geo.computeVertexNormals(); const am = (a0 + a1) / 2, ym = (top + bot) / 2, q = c + s * .09;
     const m = alongU ? one(geo, curtainMat(col), am, ym, q, 0) : one(geo, curtainMat(col), q, ym, am, Math.PI / 2); return m;}
-  // 夜景幕布：人在屋里、天黑了，窗外挂一张「远处楼房亮着灯」的画（只朝屋里一面；室内补光会把真的城市照得像白天）
-  const backs = [], backM = (() => {const [c, q] = ctx.cv(256, 256), gr = q.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#070b1c'); gr.addColorStop(.6, '#121a33'); gr.addColorStop(1, '#1e2238'); q.fillStyle = gr; q.fillRect(0, 0, 256, 256);
-    for (let b = 0; b < 9; b++) {const x = b * 30 - 10 + Math.random() * 10, w = 22 + Math.random() * 16, top = 40 + Math.random() * 120; q.fillStyle = `rgb(${14 + b % 3 * 4},${18 + b % 2 * 4},${30 + b % 3 * 5})`; q.fillRect(x, top, w, 256 - top);
-      for (let y = top + 5; y < 250; y += 7) for (let xx = x + 3; xx < x + w - 3; xx += 5) if (Math.random() < .35) {q.fillStyle = Math.random() < .65 ? 'rgba(255,205,130,.9)' : 'rgba(220,232,255,.85)'; q.fillRect(xx, y, 2.5, 3);}}
-    const m = new T.MeshBasicMaterial({map: ctx.ctex(c, true), toneMapped: false}); m.userData.toy = true; return m;})();
   function win(alongU, c, b0, b1, y0, y1, kind, outSign, t, ex) {
     const fc = st.frame || '#c4c9c6', w = .045, R = (p0, p1, q0, q1, cy0, cy1, col) => alongU ? B(p0, p1, cy0, cy1, q0, q1, col) : B(q0, q1, cy0, cy1, p0, p1, col);
     if (ex) {const s = -outSign, inner = c + s * t / 2, oq = c + outSign * (t / 2 + .45), bw = b1 - b0 + 1, bh = y1 - y0 + 1;
-      backs.push(alongU ? one(new T.PlaneGeometry(bw, bh), backM, (b0 + b1) / 2, (y0 + y1) / 2, oq, s > 0 ? Math.PI : 0) : one(new T.PlaneGeometry(bw, bh), backM, oq, (y0 + y1) / 2, (b0 + b1) / 2, s > 0 ? Math.PI / 2 : -Math.PI / 2));
       if (ex.cur) {const top = y1 + .22, bot = ex.long ? .03 : Math.max(.03, y0 - .15), pw = Math.max(.32, (b1 - b0) * .26);   // 帘杆 + 两片窗帘
         R(b0 - .2, b1 + .2, inner + s * .07, inner + s * .09, top + .01, top + .035, st.rod || '#8a6a4a'); for (const p of [b0 - .17, b1 + .15]) R(p, p + .02, inner, inner + s * .09, top - .01, top + .04, st.rod || '#8a6a4a');
         curtain(alongU, inner, s, b0 - .16, b0 - .16 + pw, top, bot, ex.cur); curtain(alongU, inner, s, b1 + .16 - pw, b1 + .16, top, bot, ex.cur);}
@@ -196,7 +227,7 @@ export function makeFlat(ctx, S) {
   function tube(u, v, len = 1.2, alongU = true, c = '#eeece6') {const a = len / 2, R = (p0, p1, q0, q1, y0, y1, col) => alongU ? B(u + p0, u + p1, y0, y1, v + q0, v + q1, col) : B(u + q0, u + q1, y0, y1, v + p0, v + p1, col);
     R(-a, a, -.05, .05, H - .04, H - .005, c); R(-a + .04, a - .04, -.018, .018, H - .075, H - .04, lampM); for (const p of [-a + .02, a - .04]) R(p, p + .02, -.03, .03, H - .08, H - .04, c); pool(u, v, 1.6);}
   // 墙上的开关、插座面板：dir 是面板朝的方向，(u, v) 在墙面上
-  function panel(u, v, y, dir, kind = 'sw', n = 1) {const f = fr(u, v, dir); for (let i = 0; i < n; i++) {const x = (i - (n - 1) / 2) * .088; f.B(x - .043, x + .043, y - .043, y + .043, 0, .012, '#f3f1ea');
+  function panel(u, v, y, dir, kind = 'sw', n = 1) {const f = fr(u, v, dir); if (kind === 'sw' && y > 1) addIA({id: 'sw', u, v, r: .75, label: () => LIT.on ? ['关灯', '屋里的灯 · 在屋里也可以按 E'] : ['开灯', '屋里的灯 · 在屋里也可以按 E'], act: () => {LIT.on = !LIT.on;}}); for (let i = 0; i < n; i++) {const x = (i - (n - 1) / 2) * .088; f.B(x - .043, x + .043, y - .043, y + .043, 0, .012, '#f3f1ea');
     if (kind === 'sw') f.B(x - .028, x + .028, y - .03, y + .03, .012, .018, '#e9e6de'); else {for (const dx of [-.013, .013]) f.B(x + dx - .003, x + dx + .003, y + .006, y + .02, .012, .013, '#555'); f.B(x - .003, x + .003, y - .022, y - .008, .012, .013, '#555');}}}
   const puffs = [];
   function puff(u, y, v, n = 6, c = '#ffffff') {for (let i = 0; i < n; i++) {const s = new T.Mesh(unit.sph, new T.MeshBasicMaterial({color: c, transparent: true, opacity: .45, depthWrite: false})); s.position.set(u + (Math.random() - .5) * .2, y, -v + (Math.random() - .5) * .2); s.scale.setScalar(.12); g.add(s); puffs.push({s, t: -i * .25, vy: .25 + Math.random() * .2});}}
@@ -240,7 +271,7 @@ export function makeFlat(ctx, S) {
   };
   let hold = null;
   async function homeCook(dish, at) {
-    try {const m = await import('./homecook.js?v=692'); const P = ctx.__P; hold = P ? {x: P.x, y: P.y, z: P.z} : null; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
+    try {const m = await import('./homecook.js?v=693'); const P = ctx.__P; hold = P ? {x: P.x, y: P.y, z: P.z} : null; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
       if (ctx.panelMode) ctx.panelMode('homecook', true); if (window.xmUI && xmUI.hold) xmUI.hold('homecook');
       const done = () => {hold = null; if (ctx.panelMode) ctx.panelMode('homecook', false); if (window.xmUI && xmUI.release) xmUI.release('homecook');};
       m.openHomeCook({dish, scene: false, allowAgain: false, toast, finishText: '吃掉', onClose: done, onEnd: r => {done(); if (!r || r.quit) return;
@@ -258,37 +289,48 @@ export function makeFlat(ctx, S) {
     const ry = y - Y; for (const r of SOLID) if (u >= r[0] && u <= r[2] && v >= r[1] && v <= r[3] && ry + 1.6 > r[4] && ry < r[5]) return true; return false;});   // SOLID 的高度是相对地板的
   (ctx.surfaces = ctx.surfaces || []).push((x, z, yNow) => {if (!built || Math.abs(yNow - Y) > 2.5) return null; const [u, v] = W2L(x, z); return walkable(u, v) ? Y : null;});
   (ctx.freeZones = ctx.freeZones || []).push((x, z, y) => {if (!built || y < Y - 1 || y > Y + H) return false; const [u, v] = W2L(x, z); return u > S.bb[0] - .5 && u < S.bb[2] + .5 && v > S.bb[1] - .5 && v < S.bb[3] + .5;});
-  (ctx.homeFlats = ctx.homeFlats || {})[S.id] = {home: S.home || S.id, name: S.name, inside: P => !!P && inside(P.x, P.z, P.y), L2W, W2L, Y};
+  (ctx.homeFlats = ctx.homeFlats || {})[S.id] = {home: S.home || S.id, name: S.name, doors: DOORS, solids: SOLID, walkable: (u, v) => walkable(u, v), inside: P => !!P && inside(P.x, P.z, P.y), L2W, W2L, Y};
   (ctx.fTake = ctx.fTake || []).push(() => !!near && walkMode());
 
+  addEventListener('keydown', e => {   // 在屋里按 E：开关灯
+    if (e.code !== 'KeyE' || e.repeat || !walkMode() || UI.busy() || !built || /^(INPUT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) return;
+    const P = ctx.__P; if (!P || !inside(P.x, P.z, P.y)) return; LIT.on = !LIT.on; toast(LIT.on ? '开灯' : '关灯'); e.stopImmediatePropagation(); e.preventDefault();
+  }, true);
   addEventListener('keydown', e => {
     if (e.code !== 'KeyF' || e.repeat || !near || !walkMode() || UI.busy() || /^(INPUT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) return;
     const o = near; e.stopImmediatePropagation(); e.preventDefault();
     if (o.own && !owned()) {toast(LOCK); return;} o.act();
   }, true);
 
-  let last = performance.now();
+  let last = performance.now(), wasIn = false, tipT = 0;
   (ctx.onFrame = ctx.onFrame || []).push(() => {
     const now = performance.now(), dt = Math.min(.1, (now - last) / 1000); last = now;
     const P = ctx.__P; if (!P) return; const [cx, cz] = L2W(S.W / 2, S.D / 2), d = Math.hypot(P.x - cx, P.z - cz);
     if (!built && d < 120 && S.lazy !== false) ensure();
     const v = built && d < 70 && Math.abs(P.y - Y) < 40; if (v !== vis) {vis = v; g.visible = v;}
     if (hold) Object.assign(P, hold);
+    if (built && vis) HL.uHInv.value.copy(g.matrixWorld).invert();
     let best = null;
     if (vis && walkMode() && !UI.busy() && Math.abs(P.y - Y) < 1.5) {const [u, vv] = W2L(P.x, P.z); let bd = 1e9; for (const o of IA) {const dd = Math.hypot(u - o.u, vv - o.v); if (dd < o.r && dd < bd) {bd = dd; best = o;}}}
     near = best;
-    if (best) {const [a, b] = best.label(); UI.prompt('home_' + S.id, '按 F · ' + a, best.own && !owned() ? '样板间 · 买下后可用' : b);} else UI.prompt('home_' + S.id, '');
+    if (best) {const [a, b] = best.label(); UI.prompt('home_' + S.id, '按 F · ' + a, best.own && !owned() ? '样板间 · 买下后可用' : b);} else if (tipT > 0 && wasIn && lastK > .3) UI.prompt('home_' + S.id, '按 E · 关灯', '进门自动开灯'); else UI.prompt('home_' + S.id, '');
     if (!vis) return;
-    lightUpdate(); {const bv = lastK > .5 && inside(P.x, P.z, P.y); if (backs.length && backs[0].visible !== bv) for (const o of backs) o.visible = bv;}
+    {const inNow = inside(P.x, P.z, P.y); if (inNow && !wasIn) {LIT.on = true; tipT = 6;} wasIn = inNow; if (tipT > 0) tipT -= dt;}   // 进门自动开灯
+    lightUpdate();
     for (const f of spin) f.rotation.y += dt * 5.5;
+    for (const d of SLD) if (d.s !== d.to) {d.s = d.to > d.s ? Math.min(d.to, d.s + dt * 2.2) : Math.max(d.to, d.s - dt * 2.2); d.set();}
     for (let i = puffs.length - 1; i >= 0; i--) {const p = puffs[i]; p.t += dt; if (p.t < 0) continue; p.s.position.y += p.vy * dt; p.s.scale.setScalar(.12 + p.t * .25); p.s.material.opacity = Math.max(0, .45 - p.t * .2); if (p.t > 2.2) {g.remove(p.s); p.s.material.dispose(); puffs.splice(i, 1);}}
     if (tv && tv.on) {const [x, z] = L2W(tv.u, tv.v); tv.mp.update && tv.mp.update(dt, Math.hypot(P.x - x, P.z - z), Math.abs(P.y - Y) < 3); if (tv.m.map !== tv.mp.texture) {tv.m.map = tv.mp.texture; tv.m.needsUpdate = true;}}
   });
 
   function finalize() {if (wallGeos.length) {const m = new T.Mesh(mergeGeometries(wallGeos), wallM); m.receiveShadow = true; g.add(m); for (const x of wallGeos) x.dispose(); wallGeos.length = 0;}
    for (const b of BAT.values()) {const im = new T.InstancedMesh(b.geo, b.mat, b.m.length); b.m.forEach((m, i) => im.setMatrixAt(i, m)); im.instanceMatrix.needsUpdate = true; if (b.c) {const C = new T.Color(); b.c.forEach((c, i) => im.setColorAt(i, C.set(c))); im.instanceColor.needsUpdate = true;} im.receiveShadow = true; im.frustumCulled = false; g.add(im);} BAT.clear();}
-  const api = {g, L2W, W2L, Y, H, M, TM, tex, B, Cy, Sp, E, Cn, one, fr, floor, ceiling, wall, win, curtain, glassM, tiles, picture, fan, lamp, tube, panel, pool, lampM, shadeM, nightK, puff, addTV, addWalk, addSolid, addIA, KIT, owned, cut, menu, toast, inside, walkable, ensure, built: () => built, tvOn: () => !!(tv && tv.on)};
-  function ensure() {if (built) return; built = true; S.build(api); finalize(); lastK = -1; lightUpdate(); g.updateMatrixWorld(true);}
+  const api = {LIT, lightAt, g, L2W, W2L, Y, H, M, TM, tex, B, Cy, Sp, E, Cn, one, fr, floor, ceiling, wall, win, curtain, glassM, tiles, picture, fan, lamp, tube, panel, pool, lampM, shadeM, nightK, puff, addTV, addWalk, addSolid, addIA, KIT, owned, cut, menu, toast, inside, walkable, ensure, built: () => built, tvOn: () => !!(tv && tv.on)};
+  function ensure() {if (built) return; built = true; S.build(api); finalize(); lastK = -1; lightUpdate(); g.updateMatrixWorld(true);
+    // 室内灯光：包围盒、灯位、世界 → 户型的矩阵；把屋里的不透明材质都接上（灯多于 NL 盏时留前面的）
+    HL.uHInv.value.copy(g.matrixWorld).invert(); HL.uHBox.value.set(S.bb[0], S.bb[1], S.bb[2], S.bb[3]); HL.uHN.value = Math.min(NL, LP.length);
+    LP.slice(0, NL).forEach(([u, v, y, r], i) => HL.uHP.value[i].set(u, v, y, r));
+    g.traverse(o => {if (o.isMesh) for (const m of [].concat(o.material)) litPatch(m);});}
   return api;
 }
 
@@ -425,7 +467,7 @@ export const FURN = {
     if (slippers) for (const [x, z, col] of [[-.2, d + .13, '#3a7ab8'], [.15, d + .18, '#c84a6a']]) for (const dx of [-.055, .055]) {f.B(x + dx - .045, x + dx + .045, 0, .02, z, z + .26, col); f.B(x + dx - .045, x + dx + .045, .02, .06, z + .12, z + .22, col);}
     f.solid(-w / 2, w / 2, 0, d, .9);},
   // 落地灯：圆底座、细杆、布灯罩（天黑透暖光）
-  floorLamp(f, x, z, {h = 1.55, c = '#3a3a3a'} = {}) {f.C(x, z, .16, 0, .03, c, 16); f.C(x, z, .012, .03, h - .1, c, 6); f.N(x, z, .22, h - .3, h, f.shade); f.C(x, z, .06, h - .22, h - .16, f.lit, 8); f.solid(x - .17, x + .17, z - .17, z + .17, h);},
+  floorLamp(f, x, z, {h = 1.55, c = '#3a3a3a'} = {}) {f.C(x, z, .16, 0, .03, c, 16); f.C(x, z, .012, .03, h - .1, c, 6); f.N(x, z, .22, h - .3, h, f.shade); f.C(x, z, .06, h - .22, h - .16, f.lit, 8); if (f.light) f.light(x, z, 2.6, h - .3); f.solid(x - .17, x + .17, z - .17, z + .17, h);},
   // 浴室柜：柜体、台面、台上盆、龙头、两格抽屉拉手
   vanity(f, {w = .8, c = '#f2f0ea', top = '#e6e2da', y = .85, n = 1} = {}) {f.B(-w / 2, w / 2, .2, y - .04, 0, .48, c); f.B(-w / 2, w / 2, y - .04, y, 0, .5, top);   // n = 2：双台盆
     for (const x of n > 1 ? [-w / 4, w / 4] : [0]) {f.E(x, y + .06, .26, .44, .12, .34, '#fafaf8'); f.C(x, .07, .014, y, y + .26, '#c8ccce', 8); f.B(x - .012, x + .012, y + .24, y + .26, .07, .19, '#c8ccce');}
@@ -434,3 +476,52 @@ export const FURN = {
   fridge2(f, {w = .9, h = 1.8, c = '#cfd2d2'} = {}) {f.B(-w / 2, w / 2, 0, h, 0, .66, c); f.B(-.005, .005, .02, h - .02, .66, .665, '#8a8e90'); for (const x of [-.06, .06]) f.B(x - .012, x + .012, h * .4, h * .85, .665, .7, '#a8acae'); f.B(-w / 2 + .1, -w / 2 + .3, h * .6, h * .72, .66, .662, '#2a3a4a'); f.solid(-w / 2, w / 2, 0, .66);},
   rug(f, {w = 2, d = 1.4, c = '#a8574a'} = {}) {f.B(-w / 2, w / 2, 0, .008, 0, d, c); f.B(-w / 2 + .08, w / 2 - .08, .008, .01, .08, d - .08, '#d8c8a0'); f.B(-w / 2 + .12, w / 2 - .12, .01, .012, .12, d - .12, c);},
 };
+
+// ---- 小区夜灯（v692）：路灯、单元门 / 大堂雨棚下的筒灯、门廊灯、庭院矮灯 ----
+// list 每项 {u, v, y = 0, k: 'post' | 'down' | 'wall' | 'garden', h}，坐标是 grp 自己的（u 朝东、v 朝北，组内 (u, y, −v)）
+// 做法：灯头自发光 + 光晕点 + 地上一圈暖色光斑（叠加贴花），再把 patch 里这些组的不透明材质接上「附近有灯就亮一圈」（只在这几盏灯附近，不改全局光）
+// glow：天黑后跟着发暖光的材质（大堂玻璃门之类），按 emissiveMap = map 处理
+export function makeYardLights(ctx, grp, list, {patch = [grp], glow = []} = {}) {
+  const T = ctx.THREE, NY = 48, toy = m => {m.userData.toy = true; return m;};
+  const poleM = toy(new T.MeshStandardMaterial({color: '#3b3f44', roughness: .55, metalness: .4}));
+  const headM = toy(new T.MeshStandardMaterial({color: '#fff6e2', emissive: '#ffd59a', emissiveIntensity: .1, roughness: .4}));
+  const blob = (() => {const [c, q] = ctx.cv(128, 128), gr = q.createRadialGradient(64, 64, 2, 64, 64, 63); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.35, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = gr; q.fillRect(0, 0, 128, 128); return ctx.ctex(c, false);})();
+  const poolM = toy(new T.MeshBasicMaterial({map: blob, color: '#ffbf73', transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4}));
+  const haloM = toy(new T.PointsMaterial({map: blob, color: '#ffd9a0', size: 2.2, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false}));
+  const SPEC = {post: {h: 4.2, r: 7.5, pr: 7, head: [.5, .14, .26]}, down: {h: 0, r: 3.6, pr: 3.2, head: [.22, .03, .22]}, wall: {h: 0, r: 3.2, pr: 2.8, head: [.16, .26, .1]}, garden: {h: .75, r: 0, pr: 2.0, head: [.14, .12, .14]}};
+  const poles = [], heads = [], pools = [], halo = [], LW = [], m4 = new T.Matrix4(), q0 = new T.Quaternion(), V = (x, y, z) => new T.Vector3(x, y, z);
+  for (const o of list) {const s = SPEC[o.k] || SPEC.post, h = o.h ?? s.h, y = o.y || 0, hy = o.k === 'down' || o.k === 'wall' ? y : y + h;
+    if (o.k === 'post' || o.k === 'garden') poles.push(m4.clone().compose(V(o.u, y + h / 2, -o.v), q0, V(o.k === 'post' ? .09 : .07, h, o.k === 'post' ? .09 : .07)));
+    if (o.k === 'post') heads.push(m4.clone().compose(V(o.u, hy, -o.v), q0, V(...s.head)), m4.clone().compose(V(o.u, hy - .1, -o.v), q0, V(.36, .06, .2)));
+    else heads.push(m4.clone().compose(V(o.u, hy, -o.v), q0, V(...s.head)));
+    const gy = o.gy ?? 0; pools.push(m4.clone().compose(V(o.u, gy + .04, -o.v), new T.Quaternion().setFromEuler(new T.Euler(-Math.PI / 2, 0, 0)), V(s.pr * 2, s.pr * 2, 1)));
+    halo.push(o.u, hy - .05, -o.v); if (s.r) LW.push([o.u, hy - .2, o.v, s.r]);}
+  const inst = (geo, mat, arr) => {if (!arr.length) return; const im = new T.InstancedMesh(geo, mat, arr.length); arr.forEach((m, i) => im.setMatrixAt(i, m)); im.instanceMatrix.needsUpdate = true; im.frustumCulled = false; grp.add(im); return im;};
+  inst(new T.CylinderGeometry(1, 1.3, 1, 8), poleM, poles); inst(new T.BoxGeometry(1, 1, 1), headM, heads); const pl = inst(new T.PlaneGeometry(1, 1), poolM, pools); if (pl) pl.renderOrder = 2;
+  {const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(halo, 3)); const pts = new T.Points(g, haloM); pts.frustumCulled = false; pts.renderOrder = 3; grp.add(pts);}
+  // 灯附近的楼、墙、地、树被照亮：世界坐标里的灯位
+  grp.updateMatrixWorld(true); const U = {uYL: {value: 0}, uYP: {value: Array.from({length: NY}, () => new T.Vector4())}, uYN: {value: Math.min(NY, LW.length)}};
+  LW.slice(0, NY).forEach(([u, y, v, r], i) => {const p = V(u, y, -v).applyMatrix4(grp.matrixWorld); U.uYP.value[i].set(p.x, p.y, p.z, r);});
+  const patchM = m => {if (!m || !m.isMeshStandardMaterial || m.userData.yardLit || m.transparent || m === headM || m === poleM) return; m.userData.yardLit = true; const before = m.onBeforeCompile, ck = m.customProgramCacheKey.bind(m);
+    m.onBeforeCompile = (sh, r) => {if (before) before.call(m, sh, r); Object.assign(sh.uniforms, U);
+      sh.vertexShader = 'varying vec3 vYW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+        {vec4 yw = vec4(transformed, 1.);
+        #ifdef USE_INSTANCING
+        yw = instanceMatrix * yw;
+        #endif
+        vYW = (modelMatrix * yw).xyz;}`);
+      sh.fragmentShader = `varying vec3 vYW; uniform float uYL; uniform vec4 uYP[${NY}]; uniform int uYN;\n` + sh.fragmentShader.replace('#include <lights_fragment_end>', `
+        #ifdef RE_IndirectDiffuse
+        if (uYL > .001) {float L = 0.; for (int i = 0; i < ${NY}; i++) {if (i >= uYN) break; vec4 p = uYP[i]; float d = length(vYW - p.xyz); L += 1. - smoothstep(.5, p.w, d);}
+          irradiance += vec3(1., .84, .6) * uYL * min(L, 1.6) * 2.6;}
+        #endif
+        #include <lights_fragment_end>`);};
+    m.customProgramCacheKey = () => ck() + '|yardLit'; m.needsUpdate = true;};
+  const patchAll = () => {for (const p of patch) p.traverse(o => {if (o.isMesh && !o.isInstancedMesh || o.isInstancedMesh && o.material !== poolM && o.material !== headM && o.material !== poleM) for (const m of [].concat(o.material)) patchM(m);});};
+  patchAll();
+  for (const m of glow) {if (m.map && !m.emissiveMap) m.emissiveMap = m.map; m.emissive = new T.Color('#ffdcaa'); m.emissiveIntensity = 0; m.needsUpdate = true;}
+  let last = -1, acc = 0;
+  (ctx.onFrame = ctx.onFrame || []).push(dt => {acc += dt || .016; if (acc < .25) return; acc = 0; const n = ctx.U && ctx.U.uNight ? ctx.U.uNight.value : 0, k = Math.min(1, Math.max(0, (n - .3) / .5)); if (Math.abs(k - last) < .01) return; last = k;
+    headM.emissiveIntensity = .1 + 2.4 * k; poolM.opacity = .6 * k; haloM.opacity = .85 * k; U.uYL.value = k; for (const m of glow) m.emissiveIntensity = 1.1 * k;});
+  return {patch: patchAll, U};
+}

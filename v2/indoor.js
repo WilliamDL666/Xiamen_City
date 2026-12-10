@@ -8,7 +8,7 @@
 //   · 在双子塔里（康莱德精修 2026-11-30，窗户能看到外面以后）：从 200 多米高往外看，远处小到只剩几个像素的东西（街具、小房子、车……按「包围盒尺寸 / 距离」< 0.012，约 0.7°）不画，每 3 秒按位置重算
 //   · 帝景苑大平层的室内（penthouse.js，一组 400 多次绘制）只在玩家离它 250 米以内才画——别处根本看不见（包在楼里），以前在双子塔里、街上都在白画
 // 走出去自动恢复。__v2.ctx.indoor.state() 可以看现在是不是室内模式
-import {makeInteriorLight} from './interior_light.js?v=692';
+import {makeInteriorLight} from './interior_light.js?v=693';
 export function makeIndoor(ctx) {
   const {scene, renderer} = ctx;
   let on = null, hid = [], far = [], shT = 0, scanT = 0, farT = 0; const T3 = ctx.THREE, BOX = new WeakMap();
@@ -83,7 +83,7 @@ export function makeIndoor(ctx) {
     const walk = ctx.getMode ? ctx.getMode() === 'walk' : true, k = walk ? where(ctx.__P) : null;
     if (k !== on) lighting.restore();
     if (k && !on) enter(k); else if (!k && on) leave(); else if (k && on && k !== on) {leave(); enter(k);}
-    lighting.update(on);
+    lighting.update(on === 'home' ? null : on);   // 新房子不再调全局半球光（窗外会被照成白天），屋里的灯由 home_flat.js 只照室内材质
     if (on) {shT += dt; if (shT > 1) {shT = 0; renderer.shadowMap.needsUpdate = true;}}
     if (on === 'metro') {const P = ctx.__P, st = ctx.metro.inside(P), lv = st ? st.id + (ctx.metro.enclosed(st, P) ? ':in' : ':open') : null; if (lv !== mLv) {mLv = lv; farT = 3; hideFar(P);} else if (st && lv.endsWith(':in')) seal(st);} else mLv = null;   // 地铁：站厅盒子 ↔ 通道 ↔ 站台换了地方，马上重算，不等 3 秒
     if (on === 'mall' || on === 'metro') {farT -= dt; if (farT < 0) {farT = 3; hideFar(ctx.__P);}}                     // 商场里走动，每 3 秒按新位置重算一次

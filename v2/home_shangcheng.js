@@ -5,8 +5,8 @@
 // 一梯两户 + 中间核心筒（电梯厅），入户门开在北面开放连廊上，两头南角缩进做空调位，外墙米灰色真石漆 + 深灰铝窗框（没找到实景照片，按同年代国贸 / 中海高层的常见样子）
 // 1802 室内（home_flat.js 搭，户型 home_plans.js PLANS.shangcheng）：浅灰木地板、白墙、软包床头、布艺沙发、餐桌吊灯、封闭厨房、主卧带卫生间、公卫干湿分离
 // 进出：楼北面大堂门按 F「坐电梯」（过场）到 18 楼电梯厅；电梯口按 F 下楼
-import {makeFlat, makeWinLights, FURN} from './home_flat.js?v=692';
-import {sharedUI} from './mall_act.js?v=692';
+import {makeFlat, makeWinLights, makeYardLights, FURN} from './home_flat.js?v=693';
+import {sharedUI} from './mall_act.js?v=693';
 
 export const SITE = {x: 6962, z: -4584, a: 0};   // 楼的西南角（缩进的空调位不算，北面那排房间的西南角）；a = 0：南面是客厅落地窗
 const FH = 3.0, BASE = .6, NF = 30, FL = 17, UW = 11.6, DU = 8.6, DC = 10.0, CU = [11.6, 15.6], L = 2 * UW + 4.0, NW = 1.2, NE = 10.6, NV = 6.0, WK = 7.4;
@@ -92,6 +92,8 @@ export function makeShangcheng(ctx) {
     for (const [a, b, y0, y1, k] of northU.concat(northC)) {if (k === 'door') continue; const core = k === 'stair', own = f === FL && b <= UW, v = core ? DC : DU; push((a + b) / 2, yb + (y0 + y1) / 2, -(v + (own ? .12 : .03)), Math.PI, b - a - .02, y1 - y0 - .02, core ? 'stair' : own ? 'own' : 'win');}
     for (const [a, b, y0, y1] of endWin) {const own = f === FL; push(own ? -.12 : -.03, yb + (y0 + y1) / 2, -(a + b) / 2, -Math.PI / 2, b - a - .02, y1 - y0 - .02, own ? 'own' : 'win'); push(L + .03, yb + (y0 + y1) / 2, -(a + b) / 2, Math.PI / 2, b - a - .02, y1 - y0 - .02, 'win');}}
   makeWinLights(ctx, shell, WL, {id: 'shangcheng', seed: 18, hide: () => {const P = ctx.__P; return !!(P && fl && fl.built() && fl.g.visible && Math.abs(P.y - Y18) < 2 && W2L(P.x, P.z)[0] < CU[1] + 1);}});
+  // 夜灯（v692）：大堂雨棚下两盏筒灯、玻璃门和楼牌夜里发光、门前两盏路灯 + 楼四角路灯、入口小路两盏矮灯
+  makeYardLights(ctx, shell, [{u: DU0 - .9, v: DC + 1.3, y: BASE + 2.88, k: 'down'}, {u: DU0 + .9, v: DC + 1.3, y: BASE + 2.88, k: 'down'}, {u: DU0 - 5, v: DC + 4.5, k: 'post'}, {u: DU0 + 5, v: DC + 4.5, k: 'post'}, {u: -3, v: DC + 3, k: 'post'}, {u: L + 3, v: DC + 3, k: 'post'}, {u: -3, v: -4, k: 'post'}, {u: L + 3, v: -4, k: 'post'}, {u: DU0 - 2, v: DC + 6.5, k: 'garden'}, {u: DU0 + 2, v: DC + 6.5, k: 'garden'}], {glow: [gateM, signM]});
 
   // ---- 外壳碰撞：整栋楼 + 连廊挡人（1802 室内、18 楼连廊和电梯厅那一块除外）----
   (ctx.blockers = ctx.blockers || []).push((x, z, y) => {if (y < g0 - 2 || y > g0 + TOP + 1.5) return false; const [u, v] = W2L(x, z); if (u < -.35 || u > L + .35 || v < -.15 || v > DC + .15) return false;
@@ -118,17 +120,16 @@ export function makeShangcheng(ctx) {
     wall(NW, 0, NW, NV, [], {...ext, out: 'W', outer: plainM}); wall(0, NV, NW, NV, [], {...ext, out: 'S', outer: southM}); wall(0, NV, 0, DU, [[6.4, 8.2, .6, 2.5, 'win', 0, {cur: '#e8c86a'}]], {...ext, out: 'W', outer: endM});
     wall(NE, 0, NE, NV, [], {...ext, out: 'E', outer: plainM}); wall(NE, NV, UW, NV, [], {...ext, out: 'S', outer: southM}); wall(UW, NV, UW, DU, [], ext);
     wall(0, DU, WK, DU, [[.6, 2.8, 1.0, 2.3, 'win'], [4.4, 7.0, .9, 2.4, 'win', 0, {cur: '#efece4'}]], {...ext, out: 'N', outer: northM});
-    wall(WK, DU, UW, DU, [[7.8, 8.7, 0, 2.2, 'door'], [9.6, 11.2, 1.0, 2.2, 'win']], {...ext, out: 'N', outer: northM});
+    wall(WK, DU, UW, DU, [[7.75, 8.75, 0, 2.2, 'door'], [9.6, 11.2, 1.0, 2.2, 'win']], {...ext, out: 'N', outer: northM});
     // 内墙
-    wall(1.2, 3.6, 4.0, 3.6, [[2.95, 3.8, 0, 2.1, 'door', -1]]); wall(2.8, 3.6, 2.8, NV, [[4.6, 5.4, 0, 2.1, 'door', 1]]); wall(1.2, NV, 4.0, NV, [[2.95, 3.8, 0, 2.1, 'door', 1]]);
+    wall(1.2, 3.6, 4.0, 3.6, [[2.9, 3.8, 0, 2.1, 'door', -1]]); wall(2.8, 3.6, 2.8, NV, [[4.6, 5.4, 0, 2.1, 'door', 1]]); wall(1.2, NV, 4.0, NV, [[2.9, 3.8, 0, 2.1, 'door', 1]]);
     wall(4.0, 0, 4.0, DU, [[3.8, 5.8, 0, 2.2, 'door']]); wall(7.4, 0, 7.4, 4.1);
-    wall(7.4, 4.1, NE, 4.1, [[7.55, 8.4, 0, 2.1, 'door', -1]]); wall(8.6, 4.1, 8.6, NV, [[4.4, 5.2, 0, 2.1, 'door', 1]]); wall(8.6, NV, NE, NV); wall(9.0, NV, 9.0, DU, [[6.6, 7.5, 0, 2.2, 'door']]);
+    wall(7.4, 4.1, NE, 4.1, [[7.5, 8.4, 0, 2.1, 'door', -1]]); wall(8.6, 4.1, 8.6, NV, [[4.4, 5.2, 0, 2.1, 'door', 1]]); wall(8.6, NV, NE, NV); wall(9.0, NV, 9.0, DU, [[6.5, 8.1, 0, f.H, 'slide', -1]]);
     // 电梯厅：南墙两部电梯，北墙窗，东墙（对着 1801 那边的连廊）
     wall(CU[0], NV, CU[1], NV, [], {t: .2, h: FH}); wall(CU[0], DC, CU[1], DC, [[12.4, 14.8, .9, 2.4, 'win']], {t: .2, h: FH, out: 'N', outer: northM}); wall(CU[1], NV, CU[1], DC, [], {t: .2, h: FH});
     // 连廊：栏杆挡人；头顶是上一层楼板（外壳里画了）
     addSolid(WK, DC - .12, UW, DC + .1); addSolid(WK - .1, DU, WK + .05, DC);
-    // 厨房玻璃推拉门（半开）
-    const gm = f.glassM; b(8.99, 9.01, .02, 2.18, 6.6, 7.05, gm); for (const p of [6.6, 7.0]) b(8.98, 9.02, .02, 2.18, p, p + .05, '#6a6e72'); b(8.98, 9.02, 2.13, 2.18, 6.6, 7.05, '#6a6e72');
+    const gm = f.glassM;
     // 墙砖：两个卫生间整面大砖、厨房灶台和水槽后面
     tiles(1.35, 3.65, 1.35, 5.95, 0, 2.4, 'E', 0); tiles(2.75, 3.65, 2.75, 5.95, 0, 2.4, 'W', 0); tiles(1.35, 5.95, 2.75, 5.95, 0, 2.4, 'S', 0); tiles(1.35, 3.65, 2.75, 3.65, 0, 2.4, 'N', 0);
     tiles(8.65, 4.15, 8.65, 5.95, 0, 2.4, 'E', 0); tiles(10.45, 4.15, 10.45, 5.95, 0, 2.4, 'W', 0); tiles(8.65, 5.95, 10.45, 5.95, 0, 2.4, 'S', 0); tiles(8.65, 4.15, 10.45, 4.15, 0, 2.4, 'N', 0);
@@ -186,11 +187,11 @@ export function makeShangcheng(ctx) {
     b(7.9, 8.6, 0, .01, DU + .15, DU + .65, '#6a645c'); FURN.plant(fr(11.4, DC - .15, 'S'), 0, 0, {s: .9, pot: '#8a8e90'});
 
     // 入户门（1802，北墙连廊上）：深灰色防盗门、指纹锁，合页在西边，往屋里开，按 F 开关
-    const dg = new T.Group(); dg.position.set(7.8, 0, -DU); f.g.add(dg); const dm = new T.MeshStandardMaterial({map: (() => {const [c, q] = ctx.cv(128, 280); q.fillStyle = '#5a5e62'; q.fillRect(0, 0, 128, 280); q.strokeStyle = '#3a3e42'; q.lineWidth = 3; for (const [x, y, w, h] of [[14, 16, 100, 112], [14, 146, 100, 118]]) q.strokeRect(x, y, w, h);
+    const dg = new T.Group(); dg.position.set(7.75, 0, -DU); f.g.add(dg); const dm = new T.MeshStandardMaterial({map: (() => {const [c, q] = ctx.cv(128, 280); q.fillStyle = '#5a5e62'; q.fillRect(0, 0, 128, 280); q.strokeStyle = '#3a3e42'; q.lineWidth = 3; for (const [x, y, w, h] of [[14, 16, 100, 112], [14, 146, 100, 118]]) q.strokeRect(x, y, w, h);
       q.fillStyle = '#1a1c1e'; q.fillRect(88, 126, 26, 50); q.fillStyle = '#4ab0e0'; q.fillRect(93, 136, 16, 4); q.fillStyle = '#c8ccd0'; q.fillRect(94, 150, 14, 18); return ctx.ctex(c, false);})(), roughness: .45, metalness: .3});
-    dm.userData.toy = true; const leaf = new T.Mesh(new T.BoxGeometry(.9, 2.18, .07), dm); leaf.position.set(.45, 1.09, 0); dg.add(leaf);
+    dm.userData.toy = true; const leaf = new T.Mesh(new T.BoxGeometry(1.0, 2.18, .07), dm); leaf.position.set(.5, 1.09, 0); dg.add(leaf);
     let open = false, ang = 0; const setDoor = o => {open = o; toast(o ? '开门' : '关门', '国贸上城 1802');};
-    (ctx.blockers = ctx.blockers || []).push((x, z, y) => {if (open || !f.built() || Math.abs(y - Y18) > 1.5) return false; const [u, v] = f.W2L(x, z); return u > 7.8 && u < 8.7 && v > DU - .15 && v < DU + .15;});
+    (ctx.blockers = ctx.blockers || []).push((x, z, y) => {if (open || !f.built() || Math.abs(y - Y18) > 1.5) return false; const [u, v] = f.W2L(x, z); return u > 7.75 && u < 8.75 && v > DU - .15 && v < DU + .15;});
     (ctx.onFrame = ctx.onFrame || []).push(() => {const t = open ? -Math.PI / 2 : 0; if (Math.abs(ang - t) > .001) {ang += (t - ang) * .2; dg.rotation.y = ang;}});
     addIA({id: 'door', u: 8.25, v: DU, r: 1.0, label: () => open ? ['关门', '1802 入户门'] : ['开门', '1802 · 指纹锁'], act: () => setDoor(!open)});
     addIA({id: 'down', u: 13.6, v: NV + .6, r: .7, label: () => ['坐电梯下楼', '国贸上城 3 号楼 · 1 楼大堂'], act: () => goDown()});

@@ -4,8 +4,8 @@
 // 外立面：米白马赛克砖 + 每层一道灰色腰线，窗户全装老式防盗网（外挑铁笼），阳台晾衣杆，屋顶水箱、太阳能热水器
 // 402 室内（home_flat.js 搭，户型 home_plans.js PLANS.lianban）：瓷砖地、淡绿墙裙、木家具、吊扇；楼道是水磨石地、对门贴着春联
 // 进出：北面单元门按 F「上楼」（过场），到 4 楼楼梯间；楼梯口按 F 下楼
-import {makeFlat, makeWinLights, FURN} from './home_flat.js?v=692';
-import {sharedUI} from './mall_act.js?v=692';
+import {makeFlat, makeWinLights, makeYardLights, FURN} from './home_flat.js?v=693';
+import {sharedUI} from './mall_act.js?v=693';
 
 export const SITE = {x: 2316, z: -4624, a: 0};   // 楼的西南角（阳台不算）；a = 0：楼长边朝东西，南面是阳台
 const FH = 2.9, BASE = .45, L = 18.4, D = 8, NF = 6, SU = [7.8, 10.6];   // 层高、勒脚、楼长、楼深、层数、楼梯间 u 范围
@@ -104,6 +104,8 @@ export function makeLianban(ctx) {
     const off = own || (f === 3 && stair && !south) ? .12 : .03; WL.push({x: um, y: BASE + f * FH + (y0 + y1) / 2, z: south ? off : -(D + off), ry: south ? 0 : Math.PI, w: b - a - .02, h: y1 - y0 - .02, k: stair ? 'stair' : own ? 'own' : k === 'bar' ? 'bar' : 'win'});}
   let fl = null;
   makeWinLights(ctx, shell, WL, {id: 'lianban', seed: 13, hide: () => {const P = ctx.__P; return !!(P && fl && fl.built() && Math.abs(P.y - Y4) < 2 && fl.g.visible && Math.hypot(...(([u, v]) => [u - 4, v - 4])(W2L(P.x, P.z))) < 9);}});
+  // 夜灯（v692）：单元门雨棚下筒灯、楼四角和门前的路灯、南面草地两盏矮灯；门牌夜里发光
+  makeYardLights(ctx, shell, [{u: 9.2, v: D + .6, y: BASE + 2.42, k: 'down'}, {u: 9.2, v: D + .05, y: BASE + 1.9, k: 'wall'}, {u: -3, v: D + 4, k: 'post'}, {u: L + 3, v: D + 4, k: 'post'}, {u: 9.2 + 4.5, v: D + 6.5, k: 'post'}, {u: -3, v: -4, k: 'post'}, {u: L + 3, v: -4, k: 'post'}, {u: 4.5, v: -2.6, k: 'garden'}, {u: 14, v: -2.6, k: 'garden'}], {glow: [signM]});
 
   // ---- 外壳碰撞：楼身、阳台都挡人（402 室内和楼梯间那一块除外）----
   (ctx.blockers = ctx.blockers || []).push((x, z, y) => {if (y < g0 - 2 || y > g0 + yT + 1.5) return false; const [u, v] = W2L(x, z); if (u < -.15 || u > L + .15 || v < -1.3 || v > D + .15) return false;
@@ -126,13 +128,13 @@ export function makeLianban(ctx) {
     wall(0, 0, 7.8, 0, [[.5, 2.0, .9, 2.3, 'win', 0, {cur: '#c9b48c'}], [2.3, 3.2, 0, 2.2, 'door'], [4.4, 7.0, .9, 2.3, 'bar', 0, {cur: '#9fb09a'}]], {...ext, out: 'S', outer: southM});
     wall(0, 8, 7.8, 8, [[.7, 2.2, .9, 2.3, 'bar', 0, {cur: '#b9c7d2'}], [3.4, 4.6, 1.0, 2.3, 'bar'], [5.6, 6.3, 1.5, 2.2, 'frost']], {...ext, out: 'N', outer: northM});
     wall(0, 0, 0, 8, [], {...ext, out: 'W', outer: endM});
-    wall(7.8, 0, 7.8, 8, [[3.75, 4.7, 0, 2.1, 'door']], {t: .2, h: FH});
+    wall(7.8, 0, 7.8, 8, [[3.7, 4.7, 0, 2.1, 'door']], {t: .2, h: FH});
     // 楼梯间的墙：北墙（窗）、东墙（对门 401）、南墙
     wall(SU[0], 8, SU[1], 8, [[8.6, 9.2, 1.2, 2.4, 'win'], [9.2, 9.8, 1.2, 2.4, 'win']], {...ext, out: 'N', outer: northM});
     wall(SU[1], 3.4, SU[1], 8, [], {t: .12, h: FH}); wall(SU[0], 3.4, SU[1], 3.4, [], {t: .12, h: FH});
     // 内墙
-    wall(0, 3.6, 3.6, 3.6, [[2.5, 3.35, 0, 2.05, 'door', -1]]); wall(3.6, 3.6, 7.8, 3.6, [[4.2, 7.2, 0, 2.4, 'door']]); wall(3.6, 0, 3.6, 3.6);
-    wall(0, 4.8, 2.9, 4.8, [[1.6, 2.45, 0, 2.05, 'door', 1]]); wall(2.9, 4.8, 5.1, 4.8, [[3.2, 4.0, 0, 2.05, 'door', 1]]); wall(5.1, 4.8, 6.8, 4.8, [[5.4, 6.1, 0, 2.05, 'door', -1]]); wall(6.8, 4.8, 7.8, 4.8);
+    wall(0, 3.6, 3.6, 3.6, [[2.45, 3.35, 0, 2.05, 'door', -1]]); wall(3.6, 3.6, 7.8, 3.6, [[4.2, 7.2, 0, 2.4, 'door']]); wall(3.6, 0, 3.6, 3.6);
+    wall(0, 4.8, 2.9, 4.8, [[1.55, 2.45, 0, 2.05, 'door', 1]]); wall(2.9, 4.8, 5.1, 4.8, [[3.15, 4.05, 0, 2.05, 'door', 1]]); wall(5.1, 4.8, 6.8, 4.8, [[5.35, 6.15, 0, 2.05, 'door', -1]]); wall(6.8, 4.8, 7.8, 4.8);
     wall(2.9, 4.8, 2.9, 8); wall(5.1, 4.8, 5.1, 8); wall(6.8, 4.8, 6.8, 8);
     b(7.0, 7.6, 0, 2.0, 4.73, 4.745, '#9a6b45'); b(7.48, 7.52, .95, 1.05, 4.71, 4.73, '#c8a040'); addSolid(6.85, 4.85, 7.75, 7.95);   // 储物间：关着的门
     // 墙砖：厨房、卫生间
@@ -185,11 +187,11 @@ export function makeLianban(ctx) {
     addSolid(.25, -1.3, 3.35, -1.08); addSolid(.25, -1.3, .42, 0); addSolid(3.18, -1.3, 3.35, 0);
 
     // 防盗门（402）：暗红色，贴「福」，按 F 开关
-    const dg = new T.Group(); dg.position.set(7.8 - .1, 0, -3.75); f.g.add(dg); const dm = new T.MeshStandardMaterial({map: (() => {const [c, q] = ctx.cv(128, 280); q.fillStyle = '#7a2a22'; q.fillRect(0, 0, 128, 280); q.strokeStyle = '#5a1a14'; q.lineWidth = 4; for (const [x, y, w, h] of [[12, 14, 104, 110], [12, 140, 104, 126]]) q.strokeRect(x, y, w, h);
+    const dg = new T.Group(); dg.position.set(7.8 - .1, 0, -3.7); f.g.add(dg); const dm = new T.MeshStandardMaterial({map: (() => {const [c, q] = ctx.cv(128, 280); q.fillStyle = '#7a2a22'; q.fillRect(0, 0, 128, 280); q.strokeStyle = '#5a1a14'; q.lineWidth = 4; for (const [x, y, w, h] of [[12, 14, 104, 110], [12, 140, 104, 126]]) q.strokeRect(x, y, w, h);
       q.fillStyle = '#d8b040'; q.fillRect(96, 130, 8, 26); q.fillStyle = '#d42a22'; q.save(); q.translate(64, 70); q.rotate(Math.PI / 4); q.fillRect(-26, -26, 52, 52); q.restore(); q.fillStyle = '#f0d060'; q.font = 'bold 36px "Microsoft YaHei",sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.save(); q.translate(64, 72); q.rotate(Math.PI); q.fillText('福', 0, 0); q.restore(); return ctx.ctex(c, false);})(), roughness: .5, metalness: .2});
-    dm.userData.toy = true; const leaf = new T.Mesh(new T.BoxGeometry(.06, 2.08, .95), dm); leaf.position.set(.06, 1.04, -.475); dg.add(leaf);
+    dm.userData.toy = true; const leaf = new T.Mesh(new T.BoxGeometry(.06, 2.08, 1.0), dm); leaf.position.set(.06, 1.04, -.5); dg.add(leaf);
     let open = false, ang = 0; const setDoor = o => {open = o; toast(o ? '开门' : '关门', '莲坂小区 13 号 402');};
-    (ctx.blockers = ctx.blockers || []).push((x, z, y) => {if (open || !f.built() || Math.abs(y - Y4) > 1.5) return false; const [u, v] = f.W2L(x, z); return u > 7.62 && u < 7.98 && v > 3.75 && v < 4.7;});
+    (ctx.blockers = ctx.blockers || []).push((x, z, y) => {if (open || !f.built() || Math.abs(y - Y4) > 1.5) return false; const [u, v] = f.W2L(x, z); return u > 7.62 && u < 7.98 && v > 3.7 && v < 4.7;});
     (ctx.onFrame = ctx.onFrame || []).push(() => {const t = open ? -Math.PI / 2 : 0; if (Math.abs(ang - t) > .001) {ang += (t - ang) * .2; dg.rotation.y = ang;}});
     addIA({id: 'door', u: 7.8, v: 4.2, r: 1.0, label: () => open ? ['关门', '402 防盗门'] : ['开门', '402 防盗门 · 莲坂小区 13 号'], act: () => setDoor(!open)});
     // 楼梯间：水磨石平台、往下 / 往上的梯段、扶手、对门 401（春联）、电表箱、小广告

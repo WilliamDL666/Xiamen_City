@@ -5,8 +5,8 @@
 // 游戏地图（map.json）小区名在 (7515, −5292)，湖边水库的水面在它西北 350～550 米：楼转到南立面（客厅、南阳台、次卧套房）正对湖
 // 外立面没找到实景照片：照开发商效果图的样子——浅米灰石材感外墙 + 大玻璃 + 香槟金竖线条，顶上一圈框架
 // 进出：楼北面大堂按 F「坐电梯」到 25 楼电梯厅；电梯口按 F 下楼
-import {makeFlat, makeWinLights, FURN} from './home_flat.js?v=692';
-import {sharedUI} from './mall_act.js?v=692';
+import {makeFlat, makeWinLights, makeYardLights, FURN} from './home_flat.js?v=693';
+import {sharedUI} from './mall_act.js?v=693';
 
 const FH = 3.15, BASE = .6, NF = 32, FL = 24, UW = 16, CU = [16, 20], L = 36, DU = 9.75, LB = [14, 22];
 // 层高、勒脚、层数、2501 在第 25 层（下标 24）、一户宽、核心筒、楼长、楼深（北阳台另外伸出去）、25 楼电梯厅 u 范围
@@ -95,6 +95,8 @@ export function makeHupan(ctx) {
     for (const west of [true, false]) for (const [a, b, y0, y1] of endW) {const own = f === FL && west, off = own ? .12 : .03;
       WL.push({x: west ? -off : L + off, y: BASE + f * FH + (y0 + y1) / 2, z: -(a + b) / 2, ry: west ? -Math.PI / 2 : Math.PI / 2, w: b - a - .02, h: y1 - y0 - .02, k: own ? 'own' : 'win'});}}
   makeWinLights(ctx, shell, WL, {id: 'hupan', seed: 25, hide: () => {const P = ctx.__P; return !!(P && fl && fl.built() && fl.g.visible && Math.abs(P.y - Y25) < 2 && W2L(P.x, P.z)[0] < LB[1] + 1);}});
+  // 夜灯（v692）：大堂雨棚下两盏筒灯、通高玻璃门和楼牌夜里发光、门前两盏路灯 + 楼四角路灯、入口小路两盏矮灯
+  {const du = (CU[0] + CU[1]) / 2; makeYardLights(ctx, shell, [{u: du - 1, v: DU + 1.5, y: BASE + 3.08, k: 'down'}, {u: du + 1, v: DU + 1.5, y: BASE + 3.08, k: 'down'}, {u: du - 6, v: DU + 5, k: 'post'}, {u: du + 6, v: DU + 5, k: 'post'}, {u: -3, v: DU + 4, k: 'post'}, {u: L + 3, v: DU + 4, k: 'post'}, {u: -3, v: -4, k: 'post'}, {u: L + 3, v: -4, k: 'post'}, {u: du - 2, v: DU + 6.5, k: 'garden'}, {u: du + 2, v: DU + 6.5, k: 'garden'}], {glow: [gateM, signM]});}
 
   // ---- 外壳碰撞：整栋楼 + 北阳台挡人（2501 室内和电梯厅那一块除外）----
   (ctx.blockers = ctx.blockers || []).push((x, z, y) => {if (y < g0 - 2 || y > g0 + TOP + 1.5) return false; const [u, v] = W2L(x, z); if (u < -.35 || u > L + .35 || v < -.35 || v > DU + 1.05) return false;
@@ -130,23 +132,18 @@ export function makeHupan(ctx) {
     wall(0, 0, 3.8, 0, [[.5, 3.3, .5, 2.6, 'win', 0, {cur: '#d8d0c2', long: true}]], {...ext, out: 'S', outer: southM});
     wall(6.9, 0, UW, 0, [[7.3, 12.9, .05, 2.75, 'win', 0, {cur: '#e4ddd0', long: true}], [13.7, 15.6, .5, 2.6, 'win', 0, {cur: '#c8ccd0', long: true}]], {...ext, out: 'S', outer: southM});
     wall(0, 0, 0, DU, [[.3, 1.8, .5, 2.6, 'win', 0, {cur: '#d8d0c2'}], [8.4, 9.3, 1.4, 2.2, 'frost']], {...ext, out: 'W', outer: endM});
-    wall(0, DU, 14, DU, [[2.7, 3.6, 0, 2.5, 'door'], [3.8, 5.0, .9, 2.4, 'win', 0, {cur: '#cfc6b4'}], [5.6, 6.4, 1.4, 2.2, 'frost'], [7.3, 9.5, 0, 2.6, 'door'], [10.4, 12.0, 1.0, 2.3, 'win']], {...ext, out: 'N', outer: northM});
-    wall(UW, 0, UW, 6.3, [], ext); wall(13.3, 6.3, UW, 6.3, [], ext); wall(14, 6.3, 14, DU, [[6.5, 7.4, 0, 2.2, 'door']], ext); wall(12.3, 7.6, 14, 7.6, [], ext); wall(12.3, 7.6, 12.3, DU, [], ext);
+    wall(0, DU, 14, DU, [[2.5, 4.1, 0, f.H, 'slide'], [4.25, 5.05, .9, 2.4, 'win', 0, {cur: '#cfc6b4'}], [5.6, 6.4, 1.4, 2.2, 'frost'], [7.3, 9.5, 0, f.H, 'slide'], [10.4, 12.0, 1.0, 2.3, 'win']], {...ext, out: 'N', outer: northM});
+    wall(UW, 0, UW, 6.3, [], ext); wall(13.3, 6.3, UW, 6.3, [], ext); wall(14, 6.3, 14, DU, [[6.45, 7.45, 0, 2.2, 'door']], ext); wall(12.3, 7.6, 14, 7.6, [], ext); wall(12.3, 7.6, 12.3, DU, [], ext);
     // 南阳台（凹进楼里）：两边墙、儿童房推拉门、客厅推拉门、玻璃栏板
-    wall(3.8, 0, 3.8, 2.0, [], {t: .2}); wall(6.9, 0, 6.9, 2.0, [[.5, 1.5, 0, 2.4, 'door']], {t: .2}); wall(3.8, 2.0, 6.9, 2.0, [[4.2, 5.1, 0, 2.4, 'door']], {t: .2});
+    wall(3.8, 0, 3.8, 2.0, [], {t: .2}); wall(6.9, 0, 6.9, 2.0, [[.2, 1.8, 0, f.H, 'slide']], {t: .2}); wall(3.8, 2.0, 6.9, 2.0, [[4.2, 6.0, 0, f.H, 'slide']], {t: .2});
     b(3.8, 6.9, 0, 1.1, -.03, -.01, gm); b(3.8, 6.9, 1.1, 1.15, -.06, .02, '#b9a27a'); addSolid(3.8, -.12, 6.9, .04);
-    // 推拉门：两扇玻璃，一扇叠在另一扇后面（开着一半）
-    const slide = (a0, a1, c, alongU, h = 2.4) => {const m = (a0 + a1) / 2; for (const [p0, p1, q] of [[a0, m + .05, -.03], [m - .05 + (a1 - m) * .55, a1, .03]]) {
-      const R = (x0, x1, y0, y1, w0, w1, col) => alongU ? b(x0, x1, y0, y1, c + w0, c + w1, col) : b(c + w0, c + w1, y0, y1, x0, x1, col);
-      R(p0, p1, .02, h - .02, q - .008, q + .008, gm); R(p0, p0 + .05, .02, h - .02, q - .02, q + .02, '#3e4246'); R(p1 - .05, p1, .02, h - .02, q - .02, q + .02, '#3e4246'); R(p0, p1, h - .07, h - .02, q - .02, q + .02, '#3e4246');}};
-    slide(.5, 1.5, 6.9, false); slide(4.2, 5.1, 2.0, true); slide(2.7, 3.6, DU, true, 2.5); slide(7.3, 9.5, DU, true, 2.6); slide(10.3, 11.3, 6.3, true, 2.2);
     addSolid(6.95, DU + .88, 10.45, DU + 1.0); addSolid(6.85, DU, 6.95, DU + .95); addSolid(10.45, DU, 10.55, DU + .95); addSolid(2.5, DU + .68, 4.05, DU + .8); addSolid(2.4, DU, 2.5, DU + .75); addSolid(4.05, DU, 4.15, DU + .75);
     b(7.1, 12.9, 2.8, 2.825, .16, .19, '#8a7a5a'); curtain(true, .12, 1, 7.1, 7.9, 2.8, .03, '#efece4'); curtain(true, .12, 1, 12.1, 12.9, 2.8, .03, '#efece4');
     // 内墙
-    wall(3.8, 2.0, 3.8, 6.3, [[5.35, 6.15, 0, 2.1, 'door', -1]]); wall(3.8, 5.2, 6.9, 5.2, [[5.9, 6.7, 0, 2.1, 'door', -1]]); wall(6.9, 2.0, 6.9, 5.2);
-    wall(0, 6.3, 6.9, 6.3, [[1.4, 2.2, 0, 2.1, 'door', 1], [3.9, 4.7, 0, 2.1, 'door', 1], [5.6, 6.4, 0, 2.1, 'door', 1]]); wall(2.45, 6.3, 2.45, DU); wall(5.2, 6.3, 5.2, DU); wall(6.9, 6.3, 6.9, DU);
-    wall(9.9, 6.3, 9.9, DU); wall(9.9, 6.3, 12.3, 6.3, [[10.3, 11.3, 0, 2.2, 'door']]); wall(12.3, 6.3, 12.3, 7.6);
-    wall(13.3, 0, 13.3, 6.3, [[5.3, 6.1, 0, 2.1, 'door', 1]]); wall(14.3, 4.3, 14.3, 6.3, [[4.6, 5.4, 0, 2.1, 'door', -1]]); wall(14.3, 4.3, UW, 4.3);
+    wall(3.8, 2.0, 3.8, 6.3, [[5.3, 6.2, 0, 2.1, 'door', -1]]); wall(3.8, 5.2, 6.9, 5.2, [[5.85, 6.75, 0, 2.1, 'door', -1]]); wall(6.9, 2.0, 6.9, 5.2);
+    wall(0, 6.3, 6.9, 6.3, [[1.4, 2.2, 0, 2.1, 'door', 1], [3.85, 4.75, 0, 2.1, 'door', 1], [5.6, 6.4, 0, 2.1, 'door', 1]]); wall(2.45, 6.3, 2.45, DU); wall(5.2, 6.3, 5.2, DU); wall(6.9, 6.3, 6.9, DU);
+    wall(9.9, 6.3, 9.9, DU); wall(9.9, 6.3, 12.3, 6.3, [[10.2, 12.0, 0, f.H, 'slide']]); wall(12.3, 6.3, 12.3, 7.6);
+    wall(13.3, 0, 13.3, 6.3, [[5.25, 6.15, 0, 2.1, 'door', 1]]); wall(14.3, 4.3, 14.3, 6.3, [[4.6, 5.4, 0, 2.1, 'door', -1]]); wall(14.3, 4.3, UW, 4.3);
     // 电梯厅：南墙两部电梯（核心筒），北墙窗，东墙是 2502 的入户门
     wall(UW, 6.3, LB[1], 6.3, [], {t: .2, h: FH}); wall(LB[0], DU, LB[1], DU, [[16.5, 19.5, .9, 2.4, 'win']], {t: .2, h: FH, out: 'N', outer: northM}); wall(LB[1], 6.3, LB[1], DU, [[6.5, 7.4, 0, 2.2, 'door']], {t: .2, h: FH});
     // 墙砖：三个卫生间、厨房
@@ -175,7 +172,7 @@ export function makeHupan(ctx) {
     // 沙发后面的边柜（花瓶、书、相框、香薰）
     {const cs = fr(10.98, 3.2, 'W'); FURN.counter(cs, {w: 2.0, d: .36, h: .78, body: '#8a6a4a', top: '#6a4e36'}); cs.C(-.7, .18, .07, .78, 1.12, '#e8e4dc', 12); cs.S(-.7, 1.2, .18, .09, '#c8a0a8', 1.4);
       cs.B(-.25, .05, .78, .82, .06, .3, '#3a4a5a'); cs.B(-.22, .02, .82, .85, .08, .28, '#d8c8a8'); cs.B(.25, .45, .78, 1.0, .2, .22, '#b9a27a'); cs.B(.27, .43, .8, .98, .222, .224, '#e8d8c0'); cs.C(.75, .16, .05, .78, .9, '#2a2a2a', 10); for (const x of [.7, .78]) cs.C(x, .16, .004, .9, 1.1, '#8a6a4a', 3);}
-    FURN.plant(fr(7.4, .45, 'N'), 0, 0, {s: 1.5, pot: '#d8d2c6', leaf: '#3f6f3a'}); FURN.plant(fr(13.25, 4.2, 'W'), 0, 0, {s: 1.2, pot: '#8a7a66', leaf: '#4f7a44'}); FURN.plant(fr(10.6, .45, 'N'), 0, 0, {s: .9, pot: '#e8e4dc', leaf: '#5a8a3a'});
+    FURN.plant(fr(7.45, 2.45, 'E'), 0, 0, {s: 1.5, pot: '#d8d2c6', leaf: '#3f6f3a'}); FURN.plant(fr(13.25, 4.2, 'W'), 0, 0, {s: 1.2, pot: '#8a7a66', leaf: '#4f7a44'}); FURN.plant(fr(10.6, .45, 'N'), 0, 0, {s: .9, pot: '#e8e4dc', leaf: '#5a8a3a'});
     // ===== 餐厅：六人餐桌、西墙边柜、条形吊灯；北阳台推拉门 =====
     const dt = fr(9.05, 7.9, 'W'); FURN.table(dt, {w: 1.6, d: .9, c: '#5a4434', top: '#ece8e1'}); dt.C(0, .45, .05, .76, .95, '#d8d2c6', 10); dt.S(0, 1.0, .45, .1, '#d8a0a0', 1.3);
     for (const [u, v, d] of [[7.85, 7.5, 'W'], [7.85, 8.3, 'W'], [9.35, 7.5, 'E'], [9.35, 8.3, 'E']]) FURN.chair(fr(u, v, d), 0, 0, '#c8bca8');
@@ -191,12 +188,12 @@ export function makeHupan(ctx) {
     const k2 = fr(11.3, 9.65, 'S'); FURN.counter(k2, {w: 1.5, d: .6, body: '#efece6', top: '#d4d0ca'}); FURN.sink(k2, 0, .3); FURN.bowls(k2, .5, .35); FURN.board(k2, -.5, .3); FURN.condiments(k2, .2, .45);
     FURN.fridge2(fr(9.95, 8.05, 'E'), {c: '#d8d6d0'}); b(10.0, 10.35, 1.6, 2.1, 9.2, 9.55, '#f2f2ee'); b(10.33, 10.35, 1.7, 1.75, 9.3, 9.34, '#3a8ad8');
     // ===== 玄关：鞋柜（换鞋凳）、穿衣镜、地垫；2501 门牌在电梯厅那面 =====
-    FURN.shoeRack(fr(12.9, 7.55, 'S'), {w: 1.1, c: '#e9e5dd', d: .35}); b(12.33, 12.35, .3, 1.95, 6.5, 7.2, '#d8e0e2'); b(13.1, 13.9, 0, .01, 6.6, 7.3, '#5a544c');
+    FURN.shoeRack(fr(12.75, 7.55, 'S'), {w: .8, c: '#e9e5dd', d: .35}); b(12.33, 12.35, .3, 1.95, 6.5, 7.2, '#d8e0e2'); b(13.1, 13.9, 0, .01, 6.6, 7.3, '#5a544c');
     // ===== 次卧（北面）：1.8 米软包床（床头靠东墙）、床头柜台灯、北阳台 =====
     // 衣帽间 + 浴缸双台盆主卫：从西南角主卧北墙的门进
-    FURN.bed(fr(5.15, 8.3, 'W'), {w: 1.8, l: 2.0, wood: '#d8d0c4', sheet: '#e8e2d8', turn: '#b8a890', pillow: '#f4f2ec', head: '#a89c8c', headH: 1.2, foot: false});
-    FURN.nightstand(fr(5.15, 7.15, 'W'), '#d8d0c4', {clock: false}); FURN.nightstand(fr(5.15, 9.45, 'W'), '#d8d0c4');
-    picture(5.14, 8.3, 1.9, 1.4, .5, 'W', (q, w, h) => {q.fillStyle = '#efece4'; q.fillRect(0, 0, w, h); q.strokeStyle = '#8aa4b4'; q.lineWidth = 4; for (let i = 0; i < 5; i++) {q.beginPath(); q.moveTo(0, h * (.3 + i * .12)); q.bezierCurveTo(w * .3, h * (.2 + i * .12), w * .6, h * (.45 + i * .12), w, h * (.3 + i * .12)); q.stroke();} q.strokeStyle = '#b9a27a'; q.lineWidth = 6; q.strokeRect(0, 0, w, h);});
+    FURN.bed(fr(5.15, 7.95, 'W'), {w: 1.5, l: 2.0, wood: '#d8d0c4', sheet: '#e8e2d8', turn: '#b8a890', pillow: '#f4f2ec', head: '#a89c8c', headH: 1.2, foot: false});
+    FURN.nightstand(fr(5.15, 6.78, 'W'), '#d8d0c4', {clock: false}); FURN.nightstand(fr(5.15, 9.0, 'W'), '#d8d0c4');
+    picture(5.14, 7.95, 1.9, 1.4, .5, 'W', (q, w, h) => {q.fillStyle = '#efece4'; q.fillRect(0, 0, w, h); q.strokeStyle = '#8aa4b4'; q.lineWidth = 4; for (let i = 0; i < 5; i++) {q.beginPath(); q.moveTo(0, h * (.3 + i * .12)); q.bezierCurveTo(w * .3, h * (.2 + i * .12), w * .6, h * (.45 + i * .12), w, h * (.3 + i * .12)); q.stroke();} q.strokeStyle = '#b9a27a'; q.lineWidth = 6; q.strokeRect(0, 0, w, h);});
     FURN.rug(fr(3.6, 8.3, 'E'), {w: 2.2, d: 1.0, c: '#a89c8c'}); FURN.plant(fr(2.75, DU + .45, 'E'), 0, 0, {s: .8}); FURN.floorLamp(fr(5.0, 6.45, 'N'), 0, 0, {c: '#b9a27a'});
     closet(f.fr(.15, 6.9, 'E'), {w: 1.1});
     b(.15, .9, 0, .55, 7.7, 9.45, '#f4f4f2'); b(.22, .83, .5, .552, 7.78, 9.37, '#cfe0e8'); b(.78, .86, .55, .9, 8.9, 8.96, '#c8ccce'); addSolid(.15, 7.7, .9, 9.45, 0, .55);   // 浴缸
@@ -207,11 +204,11 @@ export function makeHupan(ctx) {
     FURN.nightstand(fr(.15, 1.85, 'E'), '#d8d0c4', {clock: false}); FURN.nightstand(fr(.15, 4.15, 'E'), '#d8d0c4'); FURN.plant(fr(.45, 5.9, 'S'), 0, 0, {s: 1.0, pot: '#e8e4dc'});
     {const dk = fr(2.7, .12, 'N'); FURN.desk(dk, {w: 1.2, c: '#d8d0c4', lampC: '#2a2a2a'}); FURN.chair(fr(2.7, .85, 'N'), 0, 0, '#5a5a5a');} FURN.rug(fr(2.6, 3.0, 'E'), {w: 2.0, d: 1.0, c: '#a8b0b4'});
     // ===== 儿童房：1.2 米床、书桌、衣柜、地毯、墙上贴画；南阳台推拉门 =====
-    FURN.bed(fr(3.9, 3.6, 'E'), {w: 1.2, l: 2.0, wood: '#e8e4dc', sheet: '#8ab4d8', turn: '#f4f4ee', head: '#a8c8e0', headH: .95, foot: false});
+    FURN.bed(fr(3.9, 3.75, 'E'), {w: 1.2, l: 1.9, wood: '#e8e4dc', sheet: '#8ab4d8', turn: '#f4f4ee', head: '#a8c8e0', headH: .95, foot: false});
     {const dk = fr(6.85, 2.9, 'W'); FURN.desk(dk, {w: 1.0, c: '#e8e4dc', lampC: '#d8a040'}); FURN.chair(fr(6.1, 2.9, 'W'), 0, 0, '#d8a040');} FURN.wardrobe(fr(4.7, 5.15, 'S'), {w: 1.5, h: 2.2, d: .5, c: '#ebe7df', mirror: false});
     picture(3.85, 3.6, 1.6, .9, .6, 'E', (q, w, h) => {q.fillStyle = '#fdf6e4'; q.fillRect(0, 0, w, h); q.fillStyle = '#4a8ad8'; q.fillRect(0, h * .6, w, h * .4); q.fillStyle = '#f2f2f2'; q.beginPath(); q.moveTo(w * .3, h * .6); q.lineTo(w * .5, h * .2); q.lineTo(w * .5, h * .6); q.fill(); q.fillStyle = '#e86a4a'; q.fillRect(w * .28, h * .6, w * .3, h * .08); q.strokeStyle = '#d8a040'; q.lineWidth = 6; q.strokeRect(0, 0, w, h);});
     // ===== 南阳台：洗衣机 + 烘干机、晾衣杆、绿植、看湖小凳 =====
-    FURN.washer(fr(3.95, .55, 'E')); FURN.washer(fr(3.95, 1.25, 'E'), {c: '#d8dade'}); FURN.mopBucket(fr(6.5, 1.7, 'S'), 0, 0); FURN.plant(fr(6.5, .4, 'N'), 0, 0, {s: .9});
+    FURN.washer(fr(3.95, .55, 'E')); FURN.washer(fr(4.85, .06, 'N'), {c: '#d8dade'}); FURN.mopBucket(fr(3.95, 1.75, 'E'), 0, 0); FURN.plant(fr(5.6, .35, 'N'), 0, 0, {s: .9});
     for (const v of [.5, .9]) b(4.8, 6.6, 2.6, 2.62, v - .01, v + .01, '#c8ccce'); for (const [u, v, c] of [[5.1, .5, '#e8e4dc'], [5.7, .5, '#8a5a6a'], [6.2, .9, '#f2f2f2']]) b(u - .2, u + .2, 1.8, 2.59, v - .02, v + .02, c);
     // ===== 次卧套房（东南，正对湖）：1.5 米床、衣柜、卫生间（淋浴、坐便、台盆）=====
     FURN.bed(fr(15.95, 2.4, 'W'), {w: 1.5, l: 2.0, wood: '#d8d0c4', sheet: '#d8d0c0', turn: '#eeeae2', head: '#b8ac9c', headH: 1.05, foot: false}); FURN.nightstand(fr(15.95, 3.45, 'W'), '#d8d0c4');
@@ -231,11 +228,11 @@ export function makeHupan(ctx) {
     FURN.plant(fr(14.5, DU - .15, 'S'), 0, 0, {s: 1.2, pot: '#3a3a3a'}); b(14.2, 14.9, 0, .01, 6.55, 7.35, '#5a544c');
 
     // 入户门（2501，玄关东墙）：深色木纹防盗门、指纹锁，合页在南边，往屋里开，按 F 开关
-    const dg = new T.Group(); dg.position.set(14, 0, -6.5); f.g.add(dg); const dm = new T.MeshStandardMaterial({map: (() => {const [c, q] = ctx.cv(128, 280); q.fillStyle = '#4a3a2e'; q.fillRect(0, 0, 128, 280); q.strokeStyle = '#2e241c'; q.lineWidth = 2; for (let x = 8; x < 128; x += 10) {q.beginPath(); q.moveTo(x, 0); q.lineTo(x + 3, 280); q.stroke();}
+    const dg = new T.Group(); dg.position.set(14, 0, -6.45); f.g.add(dg); const dm = new T.MeshStandardMaterial({map: (() => {const [c, q] = ctx.cv(128, 280); q.fillStyle = '#4a3a2e'; q.fillRect(0, 0, 128, 280); q.strokeStyle = '#2e241c'; q.lineWidth = 2; for (let x = 8; x < 128; x += 10) {q.beginPath(); q.moveTo(x, 0); q.lineTo(x + 3, 280); q.stroke();}
       q.strokeStyle = '#b9a27a'; q.lineWidth = 3; q.strokeRect(12, 14, 104, 252); q.fillStyle = '#1a1c1e'; q.fillRect(88, 126, 26, 50); q.fillStyle = '#4ab0e0'; q.fillRect(93, 136, 16, 4); q.fillStyle = '#c8b890'; q.fillRect(94, 150, 14, 18); return ctx.ctex(c, false);})(), roughness: .5, metalness: .2});
-    dm.userData.toy = true; const leaf = new T.Mesh(new T.BoxGeometry(.07, 2.18, .9), dm); leaf.position.set(0, 1.09, -.45); dg.add(leaf);
+    dm.userData.toy = true; const leaf = new T.Mesh(new T.BoxGeometry(.07, 2.18, 1.0), dm); leaf.position.set(0, 1.09, -.5); dg.add(leaf);
     let open = false, ang = 0; const setDoor = o => {open = o; toast(o ? '开门' : '关门', '湖畔润璟 2501');};
-    (ctx.blockers = ctx.blockers || []).push((x, z, y) => {if (open || !f.built() || Math.abs(y - Y25) > 1.5) return false; const [u, v] = f.W2L(x, z); return u > 13.85 && u < 14.15 && v > 6.5 && v < 7.4;});
+    (ctx.blockers = ctx.blockers || []).push((x, z, y) => {if (open || !f.built() || Math.abs(y - Y25) > 1.5) return false; const [u, v] = f.W2L(x, z); return u > 13.85 && u < 14.15 && v > 6.45 && v < 7.45;});
     (ctx.onFrame = ctx.onFrame || []).push(() => {const t = open ? Math.PI / 2 : 0; if (Math.abs(ang - t) > .001) {ang += (t - ang) * .2; dg.rotation.y = ang;}});
     addIA({id: 'door', u: 14, v: 6.95, r: 1.0, label: () => open ? ['关门', '2501 入户门'] : ['开门', '2501 · 指纹锁'], act: () => setDoor(!open)});
     addIA({id: 'down', u: 18, v: 6.95, r: .7, label: () => ['坐电梯下楼', '湖畔润璟 2 号楼 · 1 楼大堂'], act: () => goDown()});

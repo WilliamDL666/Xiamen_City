@@ -5,7 +5,7 @@
 // 户型：开发商户型图只有看不清的施工图扫描件，照挂牌 405 ㎡ 左右的独栋自己排（地上 3 层）：
 //   1F 客厅挑高两层（南面整面玻璃）、门厅、餐厅、厨房、后厅、客房套间、车库；2F 家庭厅（俯看客厅）、主卧套房（衣帽间、浴缸、南阳台）、两间儿童房；3F 影音室、书房、露台。
 // 楼梯：门厅北边的 U 形双跑楼梯（看得见），楼梯口按 F 上下楼（和莲坂上楼一样）。来源见 docs/会话笔记/房地产-一期方案.md「资料来源 ④」
-import {makeFlat, makeWinLights, FURN} from './home_flat.js?v=692';
+import {makeFlat, makeWinLights, makeYardLights, FURN} from './home_flat.js?v=693';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const W = 13, D = 11, F1 = 3.5, F2 = 3.3, F3 = 3.1, PL = .45, UB = 6.8;   // 一栋 13 × 11 米；层高；室内地坪比院子高 0.45；3F 只盖东边 u 6.8～13（西边是露台）
@@ -153,6 +153,13 @@ export function makeTaiwan(ctx) {
   mkBox(est, 88.5, 93, 0, .05, -16, 75, roadM);   // 东头一条南北向的路把三条连起来（西头紧挨着真高楼，不开路）
   for (let u = -18; u < 88; u += 14) {tree(u, -17.3, .75, false, est); tree(u + 7, 18.6, .7, u % 28 === 10, est);}
   {const lawn = new T.Mesh(new T.PlaneGeometry(130, 95), lawnM); lawn.rotation.x = -Math.PI / 2; lawn.position.set(29, .015, -29); lawn.receiveShadow = true; est.add(lawn);}
+  // 北边、西边靠真高楼那一侧种一排 8～12 米的大榕树 / 樟树，把高楼底部挡一挡（总策划 v691 验收意见）
+  {const tk = MAT({color: '#5a4a3a'}), lf = [MAT({color: '#3b6532'}), MAT({color: '#466f38'}), MAT({color: '#527a3e'})];
+    const big = (u, v, i) => {const h = 8 + (i * 37 % 5), r = 2.6 + (i * 13 % 3) * .4; mkBox(est, u - .3, u + .3, 0, h * .5, v - .3, v + .3, tk);
+      for (const [dx, dy, dz, k] of [[0, .78, 0, 1], [r * .55, .62, .3, .75], [-r * .5, .66, -.4, .8], [.2, .6, r * .5, .7], [-.3, .9, -.2, .6]]) {const m = new T.Mesh(new T.SphereGeometry(r * k, 10, 8), lf[(i + Math.round(k * 10)) % 3]); m.scale.y = .8; m.position.set(u + dx, h * dy, -(v + dz)); est.add(m);}};
+    let i = 0; for (let u = -27; u <= 92; u += 5.5) big(u, 79.5 + (i % 2) * 1.2, i++);   // 北边一排
+    for (let v = -12; v <= 76; v += 5.5) big(-27.4 - (i % 2) * .8, v, i++);}   // 西边一排
+
   // 合并：同一种材质的零件并成一块（立面占位盒是多材质，留着单独画）
   {est.updateMatrixWorld(true); const inv = est.matrixWorld.clone().invert(), bk = new Map(), kill = [], keep = new Set(facades);
     est.traverse(o => {if (!o.isMesh || keep.has(o) || Array.isArray(o.material)) return; let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
@@ -169,6 +176,12 @@ export function makeTaiwan(ctx) {
   const WL = []; for (const k of [1, 2, 3]) for (const s of ['S', 'N', 'W', 'E']) addWL(WL, k, s, {1: y1, 2: y2, 3: y3}[k], true);
   makeWinLights(ctx, shell, WL, {id: 'taiwan', seed: 18, hide: () => {const P = ctx.__P; return !!(P && Object.values(fl).some(f => f && f.built() && f.inside(P.x, P.z, P.y)));}});
   {const L = []; for (const [du, dv] of NB) for (const k of [1, 2, 3]) for (const s of ['S', 'N', 'W', 'E']) addWL(L, k, s, {1: y1, 2: y2, 3: y3}[k], false, du, -dv); makeWinLights(ctx, est, L, {seed: 7});}
+  // 夜灯（v692）：每栋门廊雨棚下一盏筒灯 + 门边壁灯、院子两盏矮灯（照车道和草坪）、三条小区路北边一排路灯、东头南北路一排路灯
+  {const Y = []; const villa = (du, dv, gy) => {Y.push({u: du + 8, v: dv - 1, y: gy + y1 + 2.7, gy, k: 'down'}, {u: du + 6.45, v: dv - .06, y: gy + y1 + 2.0, gy, k: 'wall'}, {u: du + 2.5, v: dv - 3.2, y: gy, gy, k: 'garden'}, {u: du + 11.8, v: dv - 3.2, y: gy, gy, k: 'garden'});};
+    villa(0, 0, 0); for (const [du, dv] of NB) villa(du, dv, ctx.ground(...L2W(du + W / 2, dv + D / 2)) - g0);
+    for (const [, v1] of [[-16, -10], [19.5, 24.5], [48, 54]]) for (let u = -20; u <= 86; u += 17.5) Y.push({u, v: v1 + .9, k: 'post'});
+    for (let v = -6; v <= 72; v += 17) Y.push({u: 94, v, k: 'post'});
+    makeYardLights(ctx, est, Y, {patch: [est, shell]});}
 
   // ---- 外壳碰撞：楼身挡人（室内搭好以后让给室内）；围墙挡人，南面两个门敞着 ----
   (ctx.blockers = ctx.blockers || []).push((x, z, y) => {if (y < g0 - 2 || y > g0 + yr + 3) return false; const [u, v] = W2L(x, z);
