@@ -4,7 +4,7 @@
 // 只做场地和不动的东西：摩天轮的转盘、吊舱归生图建模（assets/bld/ferris.glb，第 2 批）；没到之前画一圈细线占位（到了自动不画）。
 // 对外：ctx.places.seaworld = {center, entrance, ferris: {hub, axis, R, n, platform, ticket, queue, exit}, fountain, marina: {pier, berths}, shops, benches, spots}
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=708';
+import {makeFolk} from './toyfolk.js?v=709';
 
 const O = [-1990, -5240], SD = [.16, -.987];
 const FERRIS = {s: -42, t: -2, H: 45, R: 40, n: 36};
@@ -36,7 +36,8 @@ export async function makeSeaWorld(ctx) {
   const cAt = s => CS[Math.max(0, Math.min(CS.length - 1, Math.round((s - S0) / 2)))];
   // 场地多边形：海岸 → 东边界
   const poly = [...CS.map(c => P(c.s, c.tc)), ...CS.slice().reverse().map(c => P(c.s, c.te))];
-  const inSite = (x, z) => pip(poly, x, z);
+  const PB = poly.reduce((b, [x, z]) => [Math.min(b[0], x), Math.min(b[1], z), Math.max(b[2], x), Math.max(b[3], z)], [1e9, 1e9, -1e9, -1e9]);
+  const inSite = (x, z) => x > PB[0] && x < PB[2] && z > PB[1] && z < PB[3] && pip(poly, x, z);   // 地编 12-11：先看外框（ctx.noTree 每棵树都问一遍，原来每次都跑 260 个点的多边形，传送时一次几百毫秒）
   // 场地里原有的小楼藏掉（楼的任一角落在场地里，或场地上每 6 米一个点落在楼里）
   const GRIDPTS = []; for (const c of CS) for (let t = c.tc + 2; t < c.te; t += 6) GRIDPTS.push(P(c.s, t));
   if (ctx.city && ctx.city.hideAt) for (const b of BLD) if (!b.big && (b.p.some(([x, z]) => pip(poly, x, z)) || GRIDPTS.some(([x, z]) => pip(b.p, x, z)))) {const cx = b.p.reduce((a, q) => a + q[0], 0) / b.p.length, cz = b.p.reduce((a, q) => a + q[1], 0) / b.p.length; ctx.city.hideAt(cx, cz, 3);}

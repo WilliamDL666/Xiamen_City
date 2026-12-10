@@ -5,14 +5,14 @@
 //   顶面法线一律朝上（原来按三角形算，坡上、弯上的块和平的块亮度不一样，叠着的两块深浅不一）
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {viaductCore} from './viaduct_core.js?v=708';
+import {viaductCore} from './viaduct_core.js?v=709';
 
 export async function buildViaducts(ctx, {farTiles, updaters}) {
   const {THREE, scene, W, ground, img, U} = ctx, Q = location.search;
   const G0 = (x, z) => Math.max(ground(x, z), 0);
-  const META = await fetch('data/deck_meta.json?v=708').then(r => r.json()).catch(() => []);
+  const META = await fetch('data/deck_meta.json?v=709').then(r => r.json()).catch(() => []);
   const DESIGN = /olddesign/.test(Q) ? new Map() : new Map(((await fetch('data/viaduct_design.json', {cache: 'no-cache'}).then(r => r.json()).catch(() => ({}))).roads || []).map(r => [r.id, r]));
-  const NOISE = await fetch('data/deck_noise.json?v=708').then(r => r.json()).catch(() => ({}));
+  const NOISE = await fetch('data/deck_noise.json?v=709').then(r => r.json()).catch(() => ({}));
   const t0 = performance.now();
   const R = viaductCore({W, META, DESIGN, NOISE, ground, Q});
   const {ways, segs} = R;
@@ -87,7 +87,8 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
       if (cell.g.length) {const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(cell.g, 3)); gg.computeVertexNormals(); gg.computeBoundingSphere(); const mg = new THREE.Mesh(gg, glassM); mg.renderOrder = 2; grp.add(mg);}
       grp.userData.c = g.boundingSphere.center; scene.add(grp); CL.push(grp);}
     updaters.push((dt, cam) => {if (!cam) return; const cp = cam.position; for (const g of CL) {const c = g.userData.c; g.visible = (c.x - cp.x) ** 2 + (c.z - cp.z) ** 2 < 1500 * 1500;}});
-    ctx._deckBar = {segs: BAR.length, cells: CL.length}; ctx._deckBarCL = CL; ctx._deckBAR = BAR;}
+    ctx._deckBar = {segs: BAR.length, cells: CL.length}; ctx._deckBarCL = CL; ctx._deckBAR = BAR;
+    for (const cell of cells.values()) cell.p = cell.c = cell.g = null; cells.clear(); R.BC = null;}   // 地编 12-11：建完就清——cells 跟上面每帧的 updaters 在同一个作用域里，不清会被闭包一直攥着（约 150 MB 普通数组）
   // 碰撞：护栏中线（离桥边 0.23 米）按 8 米网格分桶；只在桥面那个高度上挡
   {const BG = new Map();
     BAR.forEach((q, i) => {for (let a = Math.floor((Math.min(q[0], q[3]) - .5) / 8); a <= Math.floor((Math.max(q[0], q[3]) + .5) / 8); a++) for (let b = Math.floor((Math.min(q[1], q[4]) - .5) / 8); b <= Math.floor((Math.max(q[1], q[4]) + .5) / 8); b++) {const k = a + ',' + b; if (!BG.has(k)) BG.set(k, []); BG.get(k).push(i);}});
@@ -103,6 +104,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
     Object.defineProperty(ctx, 'railBox', {configurable: true, get: () => (cs, y, all) => (railBox0 ? railBox0(cs, y, all) : false) || barBox(cs, y), set: f => {railBox0 = f;}});
     ctx.deckBarBox = barBox;}
 
+  R.top = R.ftop = R.goreTop = R.side = R.fside = R.fpar = R.frail = R.hatch = null; R.marks.clear();   // 地编 12-11：网格建好了，原始顶点数组不再用
   // ---------- 桥墩（柱子 + 盖梁）、分流鼻防撞桶 ----------
   if (R.piers.length) {const cols = [], caps = [];
     for (const p of R.piers) {for (const o of p.cols) cols.push([p.x + p.nx * o, p.z + p.nz * o, p.y0, p.y1, p.cols.length > 1 ? .9 : 1.1]); caps.push([p.x, p.z, p.y1, Math.max(3, p.hw * 1.6), Math.atan2(p.nx, p.nz)]);}

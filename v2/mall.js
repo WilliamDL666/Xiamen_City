@@ -1,7 +1,7 @@
 // ---------- 商场里面（能走进去）：中间一个通到顶的椭圆中庭、顶上天窗；三层能走（另外两层从中庭往上看得见），四周和两座塔的核心筒外面一圈店铺门面；中庭边玻璃栏板；两部自动扶梯（1→2、2→3）----------
 // 平面全在商场自己的坐标里（和 mall.glb 一样：原点两塔中点、X 沿两塔连线），最后整体摆到世界里
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {SHOPS} from './mall_shops.js?v=708';
+import {SHOPS} from './mall_shops.js?v=709';
 export function makeMall(ctx){const {THREE,scene,W,ground,cv,ctex,img,rnd,pick}=ctx;const V3=THREE.Vector3,rnd0=ctx.rr;
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t,TWP=W.towers;
  const TH=TWP.th,cs=Math.cos(TH),sn=Math.sin(TH),g0=Math.max(ground(TWP.x,TWP.z),1),Y0=g0-.5;
@@ -112,7 +112,7 @@ export function makeMall(ctx){const {THREE,scene,W,ground,cv,ctex,img,rnd,pick}=
     NMV.forEach((t,k)=>row(k,t,k));GEN.forEach((t,k)=>row(NMV.length+k,t,k));row(NROW-1,'A 塔电梯',4,'康莱德酒店 37F · 云上厦门 55F');
     const t1=ctex(c,false),t2=ctex(e,false);t1.generateMipmaps=t2.generateMipmaps=true;return[t1,t2];})();
   const signM=new THREE.MeshStandardMaterial({map:SIGN[0],emissive:'#ffffff',emissiveMap:SIGN[1],emissiveIntensity:.6,roughness:.5});
-  const inT=new THREE.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=708');inT.colorSpace=THREE.SRGBColorSpace;inT.anisotropy=8;
+  const inT=new THREE.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=709');inT.colorSpace=THREE.SRGBColorSpace;inT.anisotropy=8;
   const inM=new THREE.MeshBasicMaterial({map:inT,color:'#f4efe6'});
   const shopGlassM=new THREE.MeshStandardMaterial({color:'#eef6f8',transparent:true,opacity:.06,roughness:.05,metalness:.1,envMapIntensity:.3,depthWrite:false});shopGlassM.userData.noToy=true;   // 生图建模 S3：橱窗玻璃去白雾（原 .14 不透明 + 反射 1.4，toyfy 还会染成天蓝），noToy 让 toyfy 别改它
   const frameM=new THREE.MeshStandardMaterial({color:'#3a3d42',metalness:.7,roughness:.35,emissive:'#15171a',emissiveIntensity:.5}),pilM=whiteM;
