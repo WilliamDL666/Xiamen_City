@@ -6,8 +6,8 @@
 // 家具全用「按材质合批」的盒子、圆柱（InstancedMesh），一套房几十次绘制
 // 交互（按 F）：床睡觉、灶台做饭（煮面 / 家常菜小游戏 homecook.js）、电视（media.js）、洗澡、冰箱（grocery.js）、泡茶、洗衣机……
 //   没买的是样板间：能参观、开电视，睡觉做饭洗澡这些提示「买下后可用」
-import {sharedUI} from './mall_act.js?v=710';
-import {makePlayer, filmList} from './media.js?v=710';
+import {sharedUI} from './mall_act.js?v=711';
+import {makePlayer, filmList} from './media.js?v=711';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const FONT = '"PingFang SC","Microsoft YaHei",sans-serif';
@@ -40,6 +40,11 @@ export function makeFlat(ctx, S) {
     stile: (c1 = '#e9ebe8', c2 = '#9da3a1', size = .3) => ({size: size * 2, draw: grid2(c1, c2, 500, '90,90,90', 4)}),
     terr: (c1 = '#cfcbc2', size = 1.2) => ({size, draw: (q, w, h) => {q.fillStyle = c1; q.fillRect(0, 0, w, h); const C = ['#8f8a80', '#f2efe8', '#6d6a64', '#b9a990', '#a7b3ad']; for (let i = 0; i < 2200; i++) {q.fillStyle = C[i % C.length]; const r = 1 + Math.random() * 3.5; q.beginPath(); q.arc(Math.random() * w, Math.random() * h, r, 0, 6.283); q.fill();}}}),
     wood: (c1 = '#b98b5e', c2 = '#8a6040', size = 1.2) => ({size, draw: (q, w, h) => {const n = 8; for (let i = 0; i < n; i++) {q.fillStyle = i % 2 ? c1 : c2; q.globalAlpha = 1; q.fillRect(0, i * h / n, w, h / n); q.globalAlpha = .18; for (let k = 0; k < 14; k++) {q.fillStyle = '#5a3a20'; q.fillRect(Math.random() * w, i * h / n + Math.random() * h / n, 40 + Math.random() * 80, 1.5);} q.globalAlpha = 1; q.fillStyle = 'rgba(40,25,10,.5)'; q.fillRect(0, i * h / n, w, 2); q.fillRect(((i * 37) % 10) / 10 * w, i * h / n, 2, h / n);}}}),
+    // 水泥找平地（毛坯房）：灰色斑驳、抹子印、零星细裂缝，没有砖缝
+    cement: (c1 = '#a8a49c', c2 = '#8e8a83', size = 2.4) => ({size, draw: (q, w, h) => {q.fillStyle = c1; q.fillRect(0, 0, w, h);
+      for (let i = 0; i < 900; i++) {q.fillStyle = `rgba(${Math.random() < .5 ? '60,58,54' : '235,232,225'},${Math.random() * .07})`; const r = 4 + Math.random() * 22; q.beginPath(); q.arc(Math.random() * w, Math.random() * h, r, 0, 7); q.fill();}
+      q.strokeStyle = 'rgba(255,255,255,.05)'; q.lineWidth = 6; for (let i = 0; i < 14; i++) {const x = Math.random() * w, y = Math.random() * h; q.beginPath(); q.arc(x, y, 30 + Math.random() * 40, Math.random() * 3, Math.random() * 3 + 1.5); q.stroke();}
+      q.strokeStyle = c2; q.lineWidth = 1; q.globalAlpha = .5; for (let i = 0; i < 3; i++) {let x = Math.random() * w, y = Math.random() * h; q.beginPath(); q.moveTo(x, y); for (let k = 0; k < 6; k++) {x += (Math.random() - .5) * 40; y += (Math.random() - .5) * 40; q.lineTo(x, y);} q.stroke();} q.globalAlpha = 1;}}),
     stone: (c1 = '#e4e0d8', c2 = '#c9c3b8', size = 1.2) => ({size, draw: (q, w, h) => {q.fillStyle = c1; q.fillRect(0, 0, w, h); q.globalAlpha = .25; for (let i = 0; i < 40; i++) {q.strokeStyle = i % 2 ? '#a8a092' : '#ffffff'; q.lineWidth = 1 + Math.random() * 2; q.beginPath(); let x = Math.random() * w, y = Math.random() * h; q.moveTo(x, y); for (let k = 0; k < 5; k++) {x += (Math.random() - .3) * 60; y += (Math.random() - .5) * 30; q.lineTo(x, y);} q.stroke();} q.globalAlpha = 1; q.strokeStyle = c2; q.lineWidth = 2; q.strokeRect(0, 0, w, h);}}),
   };
   const floorMat = new Map();
@@ -271,7 +276,7 @@ export function makeFlat(ctx, S) {
   };
   let hold = null;
   async function homeCook(dish, at) {
-    try {const m = await import('./homecook.js?v=710'); const P = ctx.__P; hold = P ? {x: P.x, y: P.y, z: P.z} : null; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
+    try {const m = await import('./homecook.js?v=711'); const P = ctx.__P; hold = P ? {x: P.x, y: P.y, z: P.z} : null; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
       if (ctx.panelMode) ctx.panelMode('homecook', true); if (window.xmUI && xmUI.hold) xmUI.hold('homecook');
       const done = () => {hold = null; if (ctx.panelMode) ctx.panelMode('homecook', false); if (window.xmUI && xmUI.release) xmUI.release('homecook');};
       m.openHomeCook({dish, scene: false, allowAgain: false, toast, finishText: '吃掉', onClose: done, onEnd: r => {done(); if (!r || r.quit) return;
