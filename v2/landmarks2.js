@@ -15,7 +15,7 @@ export async function makeLandmarks2(ctx) {
 
   // ===================== 厦大 =====================
   const xmuMats = [];
-  const load = async n => {const gl = await GL.loadAsync(`../assets/xmu/${n}.glb?v=687`); gl.scene.updateMatrixWorld(true); let g, mat; gl.scene.traverse(o => {if (o.isMesh && !g) {g = o.geometry.clone().applyMatrix4(o.matrixWorld); mat = o.material;}});
+  const load = async n => {const gl = await GL.loadAsync(`../assets/xmu/${n}.glb?v=688`); gl.scene.updateMatrixWorld(true); let g, mat; gl.scene.traverse(o => {if (o.isMesh && !g) {g = o.geometry.clone().applyMatrix4(o.matrixWorld); mat = o.material;}});
     mat.userData.toyWin = true; mat.emissiveMap = mat.map; mat.emissive = new THREE.Color('#ffd9a0'); mat.emissiveIntensity = 0; mat.roughness = .85; xmuMats.push(mat); g.computeBoundingBox(); return {g, mat};};
   ctx.onTod.push(t => xmuMats.forEach(m => m.emissiveIntensity = t.night * .35));
   const [S, Wg, J, WJ] = await Promise.all(['songen', 'wing', 'jiannan', 'wingjn'].map(load));
@@ -110,8 +110,8 @@ export async function makeLandmarks2(ctx) {
     ctx.spots.push({name: '厦门大学', sub: '上弦场 · 建南大会堂', x: cx + jx / jl * 30, z: cz + jz / jl * 30, yaw: Math.atan2(jx, jz)});
     ctx.areas = ctx.areas || []; ctx.areas.push({name: '厦门大学', x: cx, z: cz - 200, r: 600});
   }
-  if (!/oldxc/.test(location.search)) try {(await import('./xianchang.js?v=687')).makeXianchang(ctx).catch(e => console.error('上弦场', e));} catch (e) {console.error('上弦场', e);}
-  if (!/notyzx/.test(location.search)) try {(await import('./sportscenter.js?v=687')).makeSportsCenter(ctx).catch(e => console.error('体育中心', e));} catch (e) {console.error('体育中心', e);}   // 地编 12-04：厦门体育中心（体育场、体育馆、游泳馆、室外球场）
+  if (!/oldxc/.test(location.search)) try {(await import('./xianchang.js?v=688')).makeXianchang(ctx).catch(e => console.error('上弦场', e));} catch (e) {console.error('上弦场', e);}
+  if (!/notyzx/.test(location.search)) try {(await import('./sportscenter.js?v=688')).makeSportsCenter(ctx).catch(e => console.error('体育中心', e));} catch (e) {console.error('体育中心', e);}   // 地编 12-04：厦门体育中心（体育场、体育馆、游泳馆、室外球场）
 
   // ===================== 鼓浪屿 =====================
   const rock = (x, y, z, s, c) => {const g = new THREE.IcosahedronGeometry(1, 2), q = g.attributes.position; for (let v = 0; v < q.count; v++) {const a = q.getX(v), b = q.getY(v), cc = q.getZ(v), n = 1 + (hashf(a * 2 + x, b * 2, cc * 2 + z) - .5) * .35; q.setXYZ(v, a * n, b * n * .8, cc * n);}

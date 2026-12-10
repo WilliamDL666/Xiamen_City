@@ -1,11 +1,11 @@
-// ---------- 莲坂新村 13 号楼 402（生图建模 · 房地产一期 ①，2026-12-10）----------
-// 现实：莲坂新村是 1990 年代的 6 层楼梯房小区（思明 · 湖滨南路一带）。同片区挂牌「莲坂地铁口 2 房南北通透」62.81 ㎡（方案见 docs/会话笔记/房地产-一期方案.md）
+// ---------- 莲坂小区 13 号楼 402（生图建模 · 房地产一期 ①，2026-12-10）----------
+// 现实：莲坂小区是 1990 年代的 6 层楼梯房小区（思明 · 湖滨南路一带）。同片区挂牌「莲坂地铁口 2 房南北通透」62.81 ㎡（方案见 docs/会话笔记/房地产-一期方案.md）
 // 游戏地图这一片的 OSM 楼块都是后来的高层，中间有块绿地；整栋楼自己盖：长 18.4 × 深 8 米，一梯两户，6 层，南面阳台、北面单元门
 // 外立面：米白马赛克砖 + 每层一道灰色腰线，窗户全装老式防盗网（外挑铁笼），阳台晾衣杆，屋顶水箱、太阳能热水器
 // 402 室内（home_flat.js 搭，户型 home_plans.js PLANS.lianban）：瓷砖地、淡绿墙裙、木家具、吊扇；楼道是水磨石地、对门贴着春联
 // 进出：北面单元门按 F「上楼」（过场），到 4 楼楼梯间；楼梯口按 F 下楼
-import {makeFlat, makeWinLights, FURN} from './home_flat.js?v=687';
-import {sharedUI} from './mall_act.js?v=687';
+import {makeFlat, makeWinLights, FURN} from './home_flat.js?v=688';
+import {sharedUI} from './mall_act.js?v=688';
 
 export const SITE = {x: 2316, z: -4624, a: 0};   // 楼的西南角（阳台不算）；a = 0：楼长边朝东西，南面是阳台
 const FH = 2.9, BASE = .45, L = 18.4, D = 8, NF = 6, SU = [7.8, 10.6];   // 层高、勒脚、楼长、楼深、层数、楼梯间 u 范围
@@ -90,7 +90,7 @@ export function makeLianban(ctx) {
   const doorM = MAT({map: (() => {const [c, q] = ctx.cv(256, 300); q.fillStyle = '#2f5a48'; q.fillRect(0, 0, 256, 300); q.strokeStyle = '#1f3a30'; q.lineWidth = 6; q.strokeRect(6, 6, 244, 288); q.beginPath(); q.moveTo(128, 6); q.lineTo(128, 294); q.stroke();
     for (let y = 40; y < 140; y += 12) {q.beginPath(); q.moveTo(20, y); q.lineTo(236, y); q.stroke();} q.fillStyle = '#d8d0b8'; q.fillRect(150, 170, 40, 20); q.fillStyle = '#c8a040'; q.fillRect(110, 160, 8, 30); q.fillRect(138, 160, 8, 30); return ctx.ctex(c, false);})()});
   const signM = MAT({map: (() => {const [c, q] = ctx.cv(512, 160); q.fillStyle = '#1d4f8a'; q.fillRect(0, 0, 512, 160); q.strokeStyle = '#f4f4f0'; q.lineWidth = 6; q.strokeRect(8, 8, 496, 144); q.fillStyle = '#ffffff'; q.textAlign = 'center'; q.textBaseline = 'middle';
-    q.font = 'bold 60px "Microsoft YaHei","PingFang SC",sans-serif'; q.fillText('莲坂新村 13 号', 256, 62); q.font = '30px "Microsoft YaHei","PingFang SC",sans-serif'; q.fillText('1～6 层 · 101～602', 256, 122); return ctx.ctex(c, false);})()});
+    q.font = 'bold 60px "Microsoft YaHei","PingFang SC",sans-serif'; q.fillText('莲坂小区 13 号', 256, 62); q.font = '30px "Microsoft YaHei","PingFang SC",sans-serif'; q.fillText('1～6 层 · 101～602', 256, 122); return ctx.ctex(c, false);})()});
   const boxM = MAT({map: (() => {const [c, q] = ctx.cv(256, 192); q.fillStyle = '#5a8a6a'; q.fillRect(0, 0, 256, 192); q.strokeStyle = '#2f4a3a'; q.lineWidth = 3; for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {q.strokeRect(6 + i * 62, 6 + j * 62, 58, 58); q.fillStyle = '#e8e0c8'; q.fillRect(14 + i * 62, 14 + j * 62, 30, 8); q.fillStyle = '#20302a'; q.fillRect(16 + i * 62, 40 + j * 62, 40, 3);} return ctx.ctex(c, false);})()});
   {const du = 9.2; B(du - 1.0, du + 1.0, BASE, BASE + 2.35, D, D + .02, MAT({color: '#5a5650'})); const d = new T.Mesh(new T.PlaneGeometry(1.6, 2.1), doorM); d.position.set(du, BASE + 1.05, -(D + .03)); d.rotation.y = Math.PI; shell.add(d);
     B(du - 1.3, du + 1.3, BASE + 2.45, BASE + 2.58, D, D + 1.1, parM); const sg = new T.Mesh(new T.PlaneGeometry(1.3, .4), signM); sg.position.set(du, BASE + 2.85, -(D + .02)); sg.rotation.y = Math.PI; shell.add(sg);
@@ -111,7 +111,7 @@ export function makeLianban(ctx) {
     if (fl && fl.built() && fl.inside(x, z, y)) return false; return true;});
 
   // ---- 402 室内 + 4 楼楼梯间 ----
-  fl = makeFlat(ctx, {id: 'lianban', name: '莲坂新村 13 号 402', O: {x: SITE.x, z: SITE.z, a: SITE.a, y: Y4}, W: L, D, H: 2.75, bb: [-.2, -1.3, SU[1] + .1, D + .2],
+  fl = makeFlat(ctx, {id: 'lianban', name: '莲坂小区 13 号 402', O: {x: SITE.x, z: SITE.z, a: SITE.a, y: Y4}, W: L, D, H: 2.75, bb: [-.2, -1.3, SU[1] + .1, D + .2],
     style: {paint: '#f1eee6', skirt: '#b4c3ab', skirtH: 1.05, frame: '#c4c9c6', bar: '#6f7774', door: '#8a5a3a', doorFrame: '#7a4e30', sill: '#d6d0c4', wallTile: '#eef0ec', skirting: '#cdbfa6', age: .028, rod: '#8a6a4a'},
     build: f => buildFlat(f)});
   function buildFlat(f) {
@@ -188,10 +188,10 @@ export function makeLianban(ctx) {
     const dg = new T.Group(); dg.position.set(7.8 - .1, 0, -3.75); f.g.add(dg); const dm = new T.MeshStandardMaterial({map: (() => {const [c, q] = ctx.cv(128, 280); q.fillStyle = '#7a2a22'; q.fillRect(0, 0, 128, 280); q.strokeStyle = '#5a1a14'; q.lineWidth = 4; for (const [x, y, w, h] of [[12, 14, 104, 110], [12, 140, 104, 126]]) q.strokeRect(x, y, w, h);
       q.fillStyle = '#d8b040'; q.fillRect(96, 130, 8, 26); q.fillStyle = '#d42a22'; q.save(); q.translate(64, 70); q.rotate(Math.PI / 4); q.fillRect(-26, -26, 52, 52); q.restore(); q.fillStyle = '#f0d060'; q.font = 'bold 36px "Microsoft YaHei",sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.save(); q.translate(64, 72); q.rotate(Math.PI); q.fillText('福', 0, 0); q.restore(); return ctx.ctex(c, false);})(), roughness: .5, metalness: .2});
     dm.userData.toy = true; const leaf = new T.Mesh(new T.BoxGeometry(.06, 2.08, .95), dm); leaf.position.set(.06, 1.04, -.475); dg.add(leaf);
-    let open = false, ang = 0; const setDoor = o => {open = o; toast(o ? '开门' : '关门', '莲坂新村 13 号 402');};
+    let open = false, ang = 0; const setDoor = o => {open = o; toast(o ? '开门' : '关门', '莲坂小区 13 号 402');};
     (ctx.blockers = ctx.blockers || []).push((x, z, y) => {if (open || !f.built() || Math.abs(y - Y4) > 1.5) return false; const [u, v] = f.W2L(x, z); return u > 7.62 && u < 7.98 && v > 3.75 && v < 4.7;});
     (ctx.onFrame = ctx.onFrame || []).push(() => {const t = open ? -Math.PI / 2 : 0; if (Math.abs(ang - t) > .001) {ang += (t - ang) * .2; dg.rotation.y = ang;}});
-    addIA({id: 'door', u: 7.8, v: 4.2, r: 1.0, label: () => open ? ['关门', '402 防盗门'] : ['开门', '402 防盗门 · 莲坂新村 13 号'], act: () => setDoor(!open)});
+    addIA({id: 'door', u: 7.8, v: 4.2, r: 1.0, label: () => open ? ['关门', '402 防盗门'] : ['开门', '402 防盗门 · 莲坂小区 13 号'], act: () => setDoor(!open)});
     // 楼梯间：水磨石平台、往下 / 往上的梯段、扶手、对门 401（春联）、电表箱、小广告
     const sc = '#c9c4ba', st0 = .161, sd = .18;
     for (let i = 0; i < 9; i++) {b(9.25, 10.5, -1.62, -(i + 1) * st0, 5.4 + i * sd, 5.4 + (i + 1) * sd, sc); b(7.9, 9.15, (i + 1) * st0 - .32, (i + 1) * st0, 5.4 + i * sd, 5.4 + (i + 1) * sd, sc);}
@@ -206,7 +206,7 @@ export function makeLianban(ctx) {
     picture(SU[1] - .07, 4.22, 2.25, 1.15, .2, 'W', (q, w, h) => {q.fillStyle = '#d42a22'; q.fillRect(0, 0, w, h); q.fillStyle = '#f0d060'; q.font = `bold ${h * .7}px "Microsoft YaHei",sans-serif`; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('出入平安', w / 2, h / 2);});
     b(SU[1] - .2, SU[1] - .06, 1.5, 2.1, 5.0, 5.35, '#c8c4b8'); picture(SU[1] - .21, 5.17, 1.8, .3, .5, 'W', (q, w, h) => {q.fillStyle = '#c8c4b8'; q.fillRect(0, 0, w, h); q.fillStyle = '#333'; for (let i = 0; i < 4; i++) q.fillRect(w * .15, h * (.12 + i * .2), w * .7, h * .12);});
     picture(9.0, 3.47, 1.4, .5, .3, 'N', (q, w, h) => {q.fillStyle = '#ece8de'; q.fillRect(0, 0, w, h); for (const [x, y, c, t] of [[.05, .1, '#f6e04a', '开锁换锁'], [.5, .45, '#f2f2f2', '疏通管道'], [.1, .62, '#8ad0f0', '家电维修']]) {q.fillStyle = c; q.fillRect(x * w, y * h, w * .42, h * .3); q.fillStyle = '#c62a2a'; q.font = `bold ${h * .16}px sans-serif`; q.fillText(t, x * w + 6, y * h + h * .2);}});
-    addIA({id: 'down', u: 9.9, v: 5.1, r: .75, label: () => ['下楼', '莲坂新村 13 号 · 回到楼下'], act: () => goDown()});
+    addIA({id: 'down', u: 9.9, v: 5.1, r: .75, label: () => ['下楼', '莲坂小区 13 号 · 回到楼下'], act: () => goDown()});
     // 交互：床、电视、茶、冰箱、灶台、淋浴、洗衣机
     addIA({id: 'bed', u: 1.3, v: 2.0, r: 1.3, own: true, label: () => [ctx.game && ctx.game.isNight && ctx.game.isNight() ? '睡到天亮' : '睡个午觉（睡到傍晚）', '主卧 · 体力回满'], act: () => KIT.sleep()});
     addIA({id: 'bed2', u: 1.3, v: 7.2, r: 1.0, own: true, label: () => ['在次卧睡一觉', '体力回满'], act: () => KIT.sleep()});
@@ -224,15 +224,15 @@ export function makeLianban(ctx) {
   const P_ = () => ctx.__P;
   function goUp() {fl.ensure(); const P = P_(); if (!P) return; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
     fl.cut('🚶 爬楼梯…', '一楼、二楼、三楼……到 4 楼', () => {const [x, z] = L2W(9.4, 4.2), [tx, tz] = L2W(7.8, 4.2); P.x = x; P.z = z; P.y = Y4; P.vy = 0; P.yaw = Math.atan2(tx - x, tz - z); P.pitch = 0;},
-      () => toast('莲坂新村 13 号 · 4 楼', ctx.homes && ctx.homes.state().owned.includes('lianban') ? '402 是你家 · 门口按 F 开门' : '402 样板间 · 门口按 F 开门参观'), 2200);}
-  function goDown() {const P = P_(); if (!P) return; fl.cut('🚶 下楼…', '四楼、三楼、二楼……', () => {if (ctx.teleport) ctx.teleport(standG.x, standG.z); P.x = standG.x; P.z = standG.z; P.y = ctx.ground(standG.x, standG.z); P.vy = 0; P.yaw = standG.yaw + Math.PI;}, () => toast('莲坂新村 13 号', '湖滨南路 · 莲坂'), 1800);}
+      () => toast('莲坂小区 13 号 · 4 楼', ctx.homes && ctx.homes.state().owned.includes('lianban') ? '402 是你家 · 门口按 F 开门' : '402 样板间 · 门口按 F 开门参观'), 2200);}
+  function goDown() {const P = P_(); if (!P) return; fl.cut('🚶 下楼…', '四楼、三楼、二楼……', () => {if (ctx.teleport) ctx.teleport(standG.x, standG.z); P.x = standG.x; P.z = standG.z; P.y = ctx.ground(standG.x, standG.z); P.vy = 0; P.yaw = standG.yaw + Math.PI;}, () => toast('莲坂小区 13 号', '湖滨南路 · 莲坂'), 1800);}
   let nearDoor = false;
   const walkMode = () => ctx.getMode && ctx.getMode() === 'walk';
   (ctx.fTake = ctx.fTake || []).push(() => nearDoor && walkMode());
   (ctx.onFrame = ctx.onFrame || []).push(() => {
     const P = P_(); if (!P) return; const vis = fl.built() && fl.g.visible; if (ph.visible === vis) ph.visible = !vis;
     const [u, v] = W2L(P.x, P.z); const n = walkMode() && !UI.busy() && u > 7.8 && u < 10.6 && v > D && v < D + 3.2 && Math.abs(P.y - g0) < 2.5;
-    if (n !== nearDoor) {nearDoor = n; UI.prompt('lianban_door', n ? '按 F · 上楼' : '', n ? '莲坂新村 13 号 · 4 楼 402' : '');}
+    if (n !== nearDoor) {nearDoor = n; UI.prompt('lianban_door', n ? '按 F · 上楼' : '', n ? '莲坂小区 13 号 · 4 楼 402' : '');}
   });
   addEventListener('keydown', e => {if (e.code !== 'KeyF' || e.repeat || !nearDoor || !walkMode() || UI.busy()) return; e.stopImmediatePropagation(); e.preventDefault(); nearDoor = false; UI.prompt('lianban_door', ''); goUp();}, true);
   return ctx.homeLianban = {fl, SITE, Y4, g0, stand: standG, goUp, goDown, L2W, W2L};

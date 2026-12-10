@@ -5,7 +5,7 @@
 //   （fish_catch、job_shift、buy、cat_feed、sea_trip、metro、cruise、sport……只听已有事件，不改别的玩法）。
 // 做完发钱 + 居民信用分（存 xm.credit，身份证要用），发 ctx.emit('taskpoint_done', {id, credit})；进度存 xm.taskpoints；标了 repeat 的过 3 个游戏日能再接。
 // 对外：ctx.taskpoints = {list, tracked(key), drawMap(g, proj, dpr, w, h), phoneHTML(), count(), credit(), accept(id), drop(id), state()}
-import {makeToy} from './toy.js?v=687';
+import {makeToy} from './toy.js?v=688';
 
 const MAXACC = 3, SHOW = 150, AGAIN = 3;
 const TYPE_N = {deliver: '跑腿', guide: '指路', find: '找东西', photo: '拍照', play: '帮个忙'};
@@ -16,7 +16,7 @@ export async function makeTaskPoints(ctx, api = {}) {
   for (let n = 0; n < 120 && !(ctx.game && ctx.game.day && ctx.wallet && ctx.on && ctx.ground); n++) await new Promise(r => setTimeout(r, 500));
   const G = ctx.game; if (!G || !ctx.on) return null;
   let D;
-  try {D = await (await fetch('./data/content/taskpoints.json?v=687', {cache: 'no-cache'})).json();} catch (e) {console.warn('任务点数据没读到', e); return null;}
+  try {D = await (await fetch('./data/content/taskpoints.json?v=688', {cache: 'no-cache'})).json();} catch (e) {console.warn('任务点数据没读到', e); return null;}
   const LIST = (D.points || []).filter(p => p && p.id && Array.isArray(p.at) && Array.isArray(p.steps) && p.steps.length);
   const byId = id => LIST.find(p => p.id === id);
   const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
