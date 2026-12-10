@@ -1,0 +1,1341 @@
+[
+  {
+    "file": "v2/cruise.js",
+    "hits": [
+      {
+        "line": 6,
+        "text": "// 游戏玩法：进门 → 值机（拿登船牌）→ 安检 → 南头登船口按 F 上邮轮顶层甲板；甲板上能拉汽笛、躺躺椅、下船。"
+      },
+      {
+        "line": 445,
+        "text": "    () => {horn(); if (ctx.cruiseRide) ctx.cruiseRide.onBoard(skip); else toast('欢迎登船！', '顶层甲板 · 对面就是海沧大桥和鼓浪屿 · 船头有汽笛 · 船尾按 F 下船'); ctx.emit && ctx.emit('cruise', 'board');});   // 玩法设计 12-03：上船以后（开船、广播、船上玩的）交给 cruise_ri"
+      },
+      {
+        "line": 487,
+        "text": "  pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>';"
+      },
+      {
+        "line": 491,
+        "text": "  addEventListener('keydown', e => {if (ctx.cruiseRide?.bookingBusy() || e.code !== 'KeyF' || !(ctx.getMode && ctx.getMode() === 'walk') || fx) return; if (sitK) {getUp(); e.stopImmediatePropagation(); return;} if (cur) "
+      }
+    ]
+  },
+  {
+    "file": "v2/cruise_hall.js",
+    "hits": [
+      {
+        "line": 136,
+        "text": "  // 玩法设计 12-04（总策划急：用户站在「登船口」牌子下找不到能上船的口）：2 号、3 号登船口也能按 F 登船，"
+      }
+    ]
+  },
+  {
+    "file": "v2/cruise_ride.js",
+    "hits": [
+      {
+        "line": 74,
+        "text": "  const pr = el('crPrompt', 'panel xprompt'); pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; pr.style.display = 'none';"
+      },
+      {
+        "line": 115,
+        "text": "  if (LIFE) DECK.unshift(['ia_lift_top', '☀️', '顶层 · 丽都泳池甲板', '泳池、躺椅、池畔酒吧与散步游客', [-20.5, -3.2]], ['ia_lobby', '🏛️', '5层 · 中庭大堂', '挑空中庭、服务前台与散步甲板出口'], ['ia_cabin', '🛏️', '7层 · 我的705海景房', '客房走廊 · 床边按F睡觉，舷窗看海'], ['ia_dining"
+      },
+      {
+        "line": 123,
+        "text": "    const [X, Y] = it[4] || [a[0], a[1]]; standAt(X, Y, a[2], a[0], a[1]); toast(`到了 · ${it[2]}`, '按 F 开始');}"
+      },
+      {
+        "line": 127,
+        "text": "    else {standAt(-99.5, 12.4, 14.08, -104, 14.6); toast('电梯到了 · 散步甲板', R.st === 'dock' ? '舷梯口就在旁边，按 F 下船' : '船在海上，靠港以后舷梯口才开');}}"
+      },
+      {
+        "line": 130,
+        "text": "    if (!R.tk) {toast('欢迎登船！这里是顶层甲板', '今天没买船票 · 随便逛逛 · 下船：坐电梯到散步甲板，舷梯口按 F'); return;}"
+      },
+      {
+        "line": 155,
+        "text": "      toast('回到东渡码头', `${r.name}坐完了${first ? ' · 第一次坐邮轮！' : ''} · 舷梯口（散步甲板左舷）按 F 下船`);"
+      },
+      {
+        "line": 263,
+        "text": "  addEventListener('keydown', e => {if (booking.busy() || e.code !== 'KeyF' || cut || !(ctx.getMode && ctx.getMode() === 'walk')) return;"
+      }
+    ]
+  },
+  {
+    "file": "v2/daily.js",
+    "hits": [
+      {
+        "line": 32,
+        "text": "    {const fresh = FOOD.filter(f => f.id !== 'hlj' && !S.food[f.id]), f = fresh[Math.floor(rnd(4) * fresh.length)]; if (f) pool.push({k: 'eat', target: f.id, n: 1, r: 20, t: '尝一份没吃过的' + f.n, atn: '中山路沙茶面摊', d: '到中山路小吃摊按 "
+      },
+      {
+        "line": 39,
+        "text": "    pool.push({k: 'fish', target: fishSpot, n: 1, r: 30, t: `在${fishName}钓到一条鱼`, atn: fishName + '钓点', play: 'fish_' + fishSpot, d: '按 F 开钓，蓄力抛竿、等咬钩，再控制张力收线；钓上来就算'});"
+      },
+      {
+        "line": 42,
+        "text": "    pool.push({k: 'job3', n: 1, r: 45, t: '在鹭岛茶语打工拿到三星', atn: '鹭岛茶语 · 奶茶店员', play: 'job_milktea', d: '按 F 上班，照订单做奶茶；结算拿到三星，普通上下班通知不计数'});"
+      },
+      {
+        "line": 46,
+        "text": "      pool.push({k: 'gift', target: o[0], n: 1, r: 30, t: `带一份手信给${o[1]}`, atn: o[3], d: `${o[1]}在${o[2]}，走近按 F 送手信（馅饼、铁观音、牛轧糖、明信片……都行）`});}"
+      },
+      {
+        "line": 49,
+        "text": "      pool.push({k: 'job', target: o[0], n: 1, r: 30, t: `今天去${o[1]}上一个班（${o[2]}）`, atn: o[1] + ' · ' + o[2], d: '到店里的员工位（地上黄色圆牌）按 F 打卡上班，上完一个班就算'});}"
+      },
+      {
+        "line": 51,
+        "text": "    pool.push({k: 'run2min', n: 1, r: 30, t: '去上弦场跑一圈，2 分钟以内', atn: '厦大上弦场 · 跑道起跑线', d: '站上起跑线按 F 选 400 米；Shift 冲刺扣体力，体力 8 以下跑不动，要省着用'});"
+      },
+      {
+        "line": 52,
+        "text": "    pool.push({k: 'hoop10', n: 1, r: 30, t: '去体育馆投进 10 个球', atn: '体育馆篮球场 · 罚球线', d: '站到罚球线按 F：60 秒里先锁角度、再按住空格蓄力，进 10 个就算'});"
+      },
+      {
+        "line": 53,
+        "text": "    pool.push({k: 'swim50', n: 1, r: 30, t: '去体育中心游泳馆游一趟 50 米', atn: '体育中心游泳馆 · 出发台', d: '站到出发台旁按 F 选 50 米：← → 轮流按，踩在拍点上越游越快'});"
+      },
+      {
+        "line": 54,
+        "text": "    pool.push({k: 'dance1', n: 1, r: 25, t: '晚上去体育中心广场跳一支广场舞', atn: '体育中心广场 · 广场舞', d: '19:00 – 21:00 阿姨们在跳，站到最后一排后面按 F，跟着箭头按方向键'});"
+      },
+      {
+        "line": 55,
+        "text": "    pool.push({k: 'pk3', n: 1, r: 30, t: '在上弦场点球大战踢进 3 个', atn: '上弦场足球场 · 点球点', d: '站到点球点按 F：选格子，按住空格蓄力，在绿区松开'});"
+      },
+      {
+        "line": 56,
+        "text": "    pool.push({k: 'cruise_photo', n: 3, r: 30, t: '在邮轮上拍 3 张照片', atn: '东渡邮轮中心', d: '船头、观景台船名牌、船尾救生圈墙、两舷望远镜，走近按 F'});"
+      },
+      {
+        "line": 135,
+        "text": "    ctx.toast && ctx.toast('到了 · ' + (at.n || t.atn), t.k === 'taxi' ? '按 3 叫车，上车后手机「接单」里上线' : t.k === 'food' ? '按 4 骑电动车，手机「接单」里上线送外卖' : t.d || '按 F 交互，完成后奖励自动到账');"
+      }
+    ]
+  },
+  {
+    "file": "v2/entrances.js",
+    "hits": [
+      {
+        "line": 6,
+        "text": "//   kind    'door'  地面上的大门（商场、站房走进去；A 塔 3号入口、帝景苑是在门口按 F 坐电梯）"
+      },
+      {
+        "line": 7,
+        "text": "//           'lift'  按 F 坐电梯 / 选楼层（在另一个室内里面，via 指明在哪个门后面）"
+      },
+      {
+        "line": 8,
+        "text": "//           'board' 按 F 买票 / 上船上缆车（不是室内，是交通工具的上车点；r 为可按 F 的半径）"
+      },
+      {
+        "line": 16,
+        "text": "//   r       board 类：离 door 多远以内能按 F"
+      },
+      {
+        "line": 17,
+        "text": "//   hint    按 F / 走进去后会发生什么（给 UI 提示和玩法用）"
+      },
+      {
+        "line": 20,
+        "text": "// 店铺（game.js 的临街小店，按 F 进店）是按街道动态生成的，不在这张表里。"
+      },
+      {
+        "line": 26,
+        "text": "    hint: '按 F 选楼层：37F 康莱德酒店大堂 · 45F 海景套房（要房卡）· 55F 云上厦门观光厅 · 58F 户外空中步道',"
+      },
+      {
+        "line": 29,
+        "text": "    hint: 'A 塔朝海那面的地面落客入口（外环路边），门口按 F 坐 A 塔电梯：37F 康莱德空中大堂 · 55F 云上厦门 · 58F 空中步道',"
+      },
+      {
+        "line": 32,
+        "text": "    hint: '大堂门口按 F 坐电梯，上最高那栋顶层整层大平层（两层，屋里很多东西能按 F 互动）',"
+      },
+      {
+        "line": 35,
+        "text": "    hint: '走进候船厅：值机拿登船牌 → 安检 → 南头登船口按 F 上邮轮顶层甲板',"
+      },
+      {
+        "line": 47,
+        "text": "    hint: '按 F 买船票 / 上船，去鼓浪屿钢琴码头（船上按住 Shift 快进，靠岸自动下船）',"
+      },
+      {
+        "line": 50,
+        "text": "    hint: '按 F 买船票 / 上船，回厦门轮渡码头', basis: '鼓浪屿钢琴码头（xmmarks.js 轮渡 FST[1]）', check: true},"
+      },
+      {
+        "line": 52,
+        "text": "    hint: '按 F 买票坐缆车，翻过钟鼓山到南站', basis: 'OSM aerialway=station 站房 way 308159965（虎园路植物园西门，离这里 2 米）；xmmarks.js 钟鼓索道 stations[0] 就是照它建的（2026-11-30 核）', check: true},"
+      },
+      {
+        "line": 54,
+        "text": "    hint: '按 F 买票坐缆车回虎园路下站', basis: 'OSM aerialway=station 站房 way 308159966（南普陀后山上站，离这里 3 米）；xmmarks.js 钟鼓索道 stations[1] 就是照它建的（2026-11-30 核）', check: true},"
+      }
+    ]
+  },
+  {
+    "file": "v2/entrance_signs.js",
+    "hits": [
+      {
+        "line": 98,
+        "text": "  // ---- A 塔 3号入口：朝海那面一个带雨棚的玻璃门（门进去按 F 坐 A 塔电梯）----"
+      },
+      {
+        "line": 112,
+        "text": "    // 按 F：直接打开 A 塔电梯的选楼层菜单（和商场里的电梯厅同一个）"
+      }
+    ]
+  },
+  {
+    "file": "v2/ferris_ride.js",
+    "hits": [
+      {
+        "line": 5,
+        "text": "// 流程：售票窗口按 F 买票（白天 ¥60、18:00 以后 ¥80，营业 09:00–23:00）→ 地上光柱带你走排队栏杆上站台 → 站到上客口按 F 排队，等下一个转到最低点的空舱"
+      },
+      {
+        "line": 25,
+        "text": "  const pr = document.createElement('div'); pr.className = 'panel xprompt'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; pr.style.display = 'none'; document.body.appendChild(pr);"
+      },
+      {
+        "line": 67,
+        "text": "      else if (e.code === 'KeyF' || e.code === 'KeyE') {e.stopImmediatePropagation(); e.preventDefault();}};   // 舱里不触发别的互动"
+      },
+      {
+        "line": 117,
+        "text": "  // ---- 走近售票窗口 / 上客口按 F ----"
+      },
+      {
+        "line": 119,
+        "text": "  addEventListener('keydown', e => {if (e.code !== 'KeyF' || e.repeat || ride || !near || !(ctx.getMode && ctx.getMode() === 'walk')) return;"
+      },
+      {
+        "line": 124,
+        "text": "      if (S.ticket) {toast('票已经买好了', '走排队栏杆上站台，到上客口按 F'); return;}"
+      },
+      {
+        "line": 127,
+        "text": "      if (ctx.quests && ctx.quests.navTo) ctx.quests.navTo({x: F.board.x, z: F.board.z, n: '摩天轮上客口', d: '走排队栏杆上站台，站到上客口按 F', r: 1.5});"
+      },
+      {
+        "line": 136,
+        "text": "      show(S.ticket ? '摩天轮 · 票已买好' : `买摩天轮票 · ¥${price()}`, m < OPEN[0] || m >= OPEN[1] ? '09:00 – 23:00 营业' : S.ticket ? '去站台上客口按 F' : '白天 ¥60 · 18:00 以后 ¥80 · 一圈约 2 分钟');}"
+      }
+    ]
+  },
+  {
+    "file": "v2/fishcook.js",
+    "hits": [
+      {
+        "line": 40,
+        "text": "    if (!atKitchen()) {toast('回家到灶台再开工', '买下帝景苑后，在厨房电磁炉前按 F'); return false;}"
+      },
+      {
+        "line": 57,
+        "text": "  addEventListener('keydown', e => {if (!opened || active) return; if (['Escape', 'KeyF'].includes(e.code)) {e.preventDefault(); e.stopImmediatePropagation(); close();}}, true);"
+      }
+    ]
+  },
+  {
+    "file": "v2/fishing.js",
+    "hits": [
+      {
+        "line": 5,
+        "text": "// 玩法：站在钓点 3 米内按 F → 按住鼠标蓄力、松开抛竿 → 浮漂下沉时点一下钩住 → 收线张力条（按住增张力、松开减，鱼会左右窜）"
+      },
+      {
+        "line": 43,
+        "text": "  // 坐标 2026-12-06 按总策划验收意见改：每个钓点离其他「按 F」交互点 25 米以上（原来鹭江道钓点在轮渡码头栈桥里，和「按 F 买船票」抢键）"
+      },
+      {
+        "line": 75,
+        "text": "    if (ctx.spots && !ctx.spots.some(q => q.name === '钓鱼 · ' + s.n.split(' · ')[0])) ctx.spots.push({ name: '钓鱼 · ' + s.n, sub: '海边钓鱼：站到鱼桶边按 F 开钓', x: s.px, z: s.pz, yaw: s.yaw });"
+      },
+      {
+        "line": 213,
+        "text": "  // 总策划 12-07：一条处理完接着钓下一竿（原来直接收起，每条都要重新按 F）"
+      },
+      {
+        "line": 260,
+        "text": "    if (e.code !== 'KeyF' || e.repeat || busy() || !nearSpot || !walkMode()) return;"
+      },
+      {
+        "line": 386,
+        "text": "  const pr = document.createElement('div'); pr.className = 'panel xfish-prompt'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>';"
+      },
+      {
+        "line": 399,
+        "text": "    if (nearSpot) showPrompt(`${nearSpot.n} · 按 F 开钓`);"
+      }
+    ]
+  },
+  {
+    "file": "v2/flight.js",
+    "hits": [
+      {
+        "line": 5,
+        "text": "// 流程：值机、安检 → 自行沿廊桥走入客舱 → 在随机分配座位旁按 F 坐下。"
+      },
+      {
+        "line": 7,
+        "text": "// 回到机位且廊桥接好后按 F 起身，自行从前门走回登机口。"
+      },
+      {
+        "line": 24,
+        "text": "  const pr = document.createElement('div'); pr.className = 'panel xprompt xflightprompt'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; pr.style.display = 'none'; document.body.appendChild(pr);"
+      },
+      {
+        "line": 87,
+        "text": "    say(`登机牌：${row} 排 ${col} 座`, '自己沿廊桥进入客舱 · 走到座位旁按 F 坐下', 12);"
+      },
+      {
+        "line": 105,
+        "text": "    AL.rate = 1; F.phase = 'arrived'; say('飞机已停稳', '等待廊桥对接后，按 F 起身，再从前门下机', 12);"
+      },
+      {
+        "line": 118,
+        "text": "    if (e.code === 'KeyF') {e.stopImmediatePropagation(); e.preventDefault(); if (e.repeat) return; if (F.phase === 'board') sit(); else if (F.phase === 'arrived') standUp(); return;}"
+      },
+      {
+        "line": 125,
+        "text": "    if (F.phase === 'board') {if (atSeat()) show(`坐到 ${F.row} 排 ${F.col} 座`, readyBridge() ? '按 F 坐下并系好安全带' : '廊桥正在对接，请稍候'); else show(`登机牌：${F.row} 排 ${F.col} 座`, '沿廊桥进客舱，在过道里找到自己的座位');}"
+      },
+      {
+        "line": 126,
+        "text": "    if (F.phase === 'arrived') show('飞机已停稳', readyBridge() ? '按 F 起身，自行下机' : '廊桥正在对接，请保持就座');"
+      },
+      {
+        "line": 142,
+        "text": "  // ---- 走近值机柜台 / 安检口 / 登机口按 F ----"
+      },
+      {
+        "line": 144,
+        "text": "  addEventListener('keydown', e => {if (e.code !== 'KeyF' || e.repeat || F || !near || !(ctx.getMode && ctx.getMode() === 'walk')) return;"
+      },
+      {
+        "line": 157,
+        "text": "      const gt = A.gates.find(g => g.bridge) || A.gates[0]; nav(gt, gt.n, '登机口按 F，顺着廊桥上飞机');"
+      }
+    ]
+  },
+  {
+    "file": "v2/flight_legacy.js",
+    "hits": [
+      {
+        "line": 6,
+        "text": "// 流程：值机柜台按 F 买票（¥480，06:00–22:00）→ 安检口按 F 过安检 → 1 号登机口按 F 登机：顺着廊桥走到前门 → 坐到左边靠窗"
+      },
+      {
+        "line": 25,
+        "text": "  const pr = document.createElement('div'); pr.className = 'panel xprompt'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; pr.style.display = 'none'; document.body.appendChild(pr);"
+      },
+      {
+        "line": 82,
+        "text": "    else if (e.code === 'KeyF' || e.code === 'KeyE') {e.stopImmediatePropagation(); e.preventDefault();}};"
+      },
+      {
+        "line": 145,
+        "text": "  // ---- 走近值机柜台 / 安检口 / 登机口按 F ----"
+      },
+      {
+        "line": 147,
+        "text": "  addEventListener('keydown', e => {if (e.code !== 'KeyF' || e.repeat || F || !near || !(ctx.getMode && ctx.getMode() === 'walk')) return;"
+      },
+      {
+        "line": 159,
+        "text": "      const gt = A.gates.find(g => g.bridge) || A.gates[0]; nav(gt, gt.n, '登机口按 F，顺着廊桥上飞机');"
+      }
+    ]
+  },
+  {
+    "file": "v2/game.js",
+    "hits": [
+      {
+        "line": 36,
+        "text": "  const promptEl = el(`<div id=\"gprompt\" class=\"panel\"><kbd>F</kbd><div><span></span><small></small></div></div>`);"
+      },
+      {
+        "line": 123,
+        "text": "  // ---------------- 小店：走到临街店面门口按 F 进店 ----------------"
+      },
+      {
+        "line": 295,
+        "text": "    if (inCar || onBike) body += `<div class=\"card\">${sec(onBike ? 'scooter' : 'car', app, on ? '在线' : '')}<p>${on ? (onBike ? '在线中，附近店里出餐会推单，按 E 抢单。' : '在线中，附近有人叫车会推单，按 E 接单；路边招手的人停车按 F 也能接。') : (onBike ? '上线接外卖单：到店取餐，限"
+      },
+      {
+        "line": 332,
+        "text": "    : GIFT_IDS.includes(k) || cakeSt(k) ? '可以送给熟人（林阿姨、小周、老许、阿琴），按 F 送手信' : /娃娃|玩偶|盲盒|周边|证书|模型|冰箱贴|音乐盒|立牌|船长帽|《/.test(k) ? '可以摆到家里的置物架上' : '';"
+      },
+      {
+        "line": 386,
+        "text": "    W.addTicket(o.key, n); if (o.onBuy) o.onBuy(k); tkClose(); toast('出票了', (n === 2 ? '往返票 · 两程' : '单程票') + ' · ' + (o.after || '按 F 上车'));"
+      },
+      {
+        "line": 398,
+        "text": "    if (e.code === 'KeyF' && shopNear && !shopOpen && (ctx.getMode && ctx.getMode() === 'walk')) openShop();"
+      }
+    ]
+  },
+  {
+    "file": "v2/garage.js",
+    "hits": [
+      {
+        "line": 310,
+        "text": "  const vp = document.createElement('div'); vp.id = 'vprompt'; vp.innerHTML = '<kbd>F</kbd><span></span>'; document.body.appendChild(vp);"
+      },
+      {
+        "line": 338,
+        "text": "<div class=\"grid\">${CAT.map(card).join('')}</div>${ctx.carmodUI ? ctx.carmodUI.html(G.cur) : ''}<div class=\"msg\">${msg}</div><div class=\"tip\">选好以后：步行时车会停到你身边的路上，走过去按 F 上车；开车时按 F 下车。C 打开 / 关闭车库 · Esc 关闭</div>`;"
+      },
+      {
+        "line": 355,
+        "text": "    callCar(); ctx.toast && ctx.toast(byId(id).n + ' 到了', '车停在旁边的路上 · 走过去按 F 上车');"
+      },
+      {
+        "line": 402,
+        "text": "    if (e.code === 'KeyF') {"
+      }
+    ]
+  },
+  {
+    "file": "v2/gifts.js",
+    "hits": [
+      {
+        "line": 3,
+        "text": "// 走近按 F「送手信」→ 从背包里挑一样手信送出："
+      },
+      {
+        "line": 60,
+        "text": "    if (!ctx.spots.find(s => s.name === o.spot)) ctx.spots.push({name: o.spot, sub: `${o.role} · 走近按 F 送手信`, x: lx, z: lz, yaw: av.rotation.y + PI});"
+      },
+      {
+        "line": 114,
+        "text": "  const pr = document.createElement('div'); pr.className = 'panel xprompt'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; pr.style.display = 'none'; document.body.appendChild(pr);"
+      },
+      {
+        "line": 117,
+        "text": "  addEventListener('keydown', e => {if (e.code !== 'KeyF' || menuFor || !cur || !(ctx.getMode && ctx.getMode() === 'walk')) return; openMenu(cur); e.stopImmediatePropagation();}, true);"
+      }
+    ]
+  },
+  {
+    "file": "v2/grocery.js",
+    "hits": [
+      {
+        "line": 5,
+        "text": "//   走到摊前按 F 打开货单，点「买一份」扣钱进菜篮。营业：海鲜、肉 6:00–13:00，菜和干货 6:00–18:00，晚上收摊。"
+      },
+      {
+        "line": 6,
+        "text": "// 冰箱：帝景苑大平层的冰箱（penthouse.js 的 fridge）按 F → 放菜、取菜，照样能拿椰子水。另外两处住处的冰箱等地编给点位。"
+      },
+      {
+        "line": 133,
+        "text": "  // 走到摊前按 F"
+      },
+      {
+        "line": 134,
+        "text": "  const pr = document.createElement('div'); pr.className = 'panel xprompt'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; pr.style.display = 'none'; document.body.appendChild(pr);"
+      },
+      {
+        "line": 146,
+        "text": "  addEventListener('keydown', e => {if (e.code !== 'KeyF' || e.repeat || !near || view) return; e.stopImmediatePropagation(); e.preventDefault();"
+      },
+      {
+        "line": 150,
+        "text": "  setTimeout(() => {if (!ctx.spots) return; const s = stalls()[0]; if (s && !ctx.spots.some(o => o.name === '第八市场 · 买菜')) ctx.spots.push({name: '第八市场 · 买菜', sub: '八市 · 走到摊前按 F 买菜', x: s.x, z: s.z + 2.5, yaw: PI});}, 3000"
+      }
+    ]
+  },
+  {
+    "file": "v2/guide.js",
+    "hits": [
+      {
+        "line": 86,
+        "text": "      d: `厦门地铁 1 号线第 ${i + 1} 站（${st.en}），${st.ENTS.length} 个出入口（${st.ENTS.map(e => e.ref).join('、')} 号口）。顺着楼梯下到站厅，闸机前按 F 刷码进站，再下到站台等车。`}));"
+      }
+    ]
+  },
+  {
+    "file": "v2/homes.js",
+    "hits": [
+      {
+        "line": 4,
+        "text": "//   ① 沙坡尾民宿小屋 ¥600：没有室内，门口按 F 进屋睡一觉（过场），体力回满、时间快进"
+      },
+      {
+        "line": 22,
+        "text": "      perks: ['门口按 F 进屋睡觉：体力回满、时间快进到天亮 / 傍晚'],"
+      },
+      {
+        "line": 55,
+        "text": "    tp(h.door); toast('到家了 · ' + h.n, h.id === 'bnb' ? '门口按 F 进屋睡觉' : h.id === 'conrad' ? '按 F 坐电梯，到 45F 套房睡觉' : '门口按 F 坐电梯上顶层'); return true;"
+      },
+      {
+        "line": 57,
+        "text": "  function visit(id) {const h = byId(id); if (!h) return false; tp(h.door); toast(h.n, S.owned.includes(id) ? '这是你的房子' : h.id === 'dijing' ? '样板间可以随便参观 · 门口按 F 坐电梯上顶层' : `还没买 · ¥${h.price} · 按 H 买下`); return true;}"
+      },
+      {
+        "line": 76,
+        "text": "  // ---- 民宿门口：一扇木门 + 「鹭岛民宿」招牌 + 一盏红灯笼；走近按 F ----"
+      },
+      {
+        "line": 90,
+        "text": "  const pr = document.createElement('div'); pr.className = 'panel xprompt'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; document.body.appendChild(pr); let prK = '';"
+      },
+      {
+        "line": 130,
+        "text": "    if (e.code === 'KeyF' && act && !e.repeat) {const f = act; act = null; f(); stop();}"
+      }
+    ]
+  },
+  {
+    "file": "v2/idcard.js",
+    "hits": [
+      {
+        "line": 438,
+        "text": "    keys(e => {if (e.code === 'Escape' || e.code === 'Tab') {e.preventDefault(); close();} else if (e.code === 'Space' || e.code === 'KeyF') {e.preventDefault(); flip();}});"
+      }
+    ]
+  },
+  {
+    "file": "v2/jobs.js",
+    "hits": [
+      {
+        "line": 2,
+        "text": "// 框架：岗位表、营业时间、打卡上班（员工位按 F）、班次、下班结算（底薪 / 提成 / 小费 / 星级分开列）、等级 1~5（按好评升级）、体力、成就和每日委托事件。"
+      },
+      {
+        "line": 75,
+        "text": "    if (ctx.quests && ctx.quests.navTo) ctx.quests.navTo({x: at.x, z: at.z, n: txt(j, 'shop') + ' · ' + txt(j, 'title'), d: `${hm(j.hours[0])}–${hm(j.hours[1])} 营业 · 到员工位按 F 打卡上班`});"
+      },
+      {
+        "line": 80,
+        "text": "  const pr = document.createElement('div'); pr.className = 'panel xprompt'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; pr.style.display = 'none'; document.body.appendChild(pr);"
+      },
+      {
+        "line": 88,
+        "text": "    const sn = j.shop + ' · ' + j.title, sp = {name: sn, sub: `打工 · 到员工位按 F 打卡上班`, x: at.x + Math.sin(at.yaw) * 1.2, z: at.z + Math.cos(at.yaw) * 1.2, yaw: at.yaw + PI}, k = ctx.spots.findIndex(s => s.name === sn); if (k"
+      },
+      {
+        "line": 90,
+        "text": "  addEventListener('keydown', e => {if (e.code !== 'KeyF' || e.repeat || cur || !near || !(ctx.getMode && ctx.getMode() === 'walk')) return; e.stopImmediatePropagation(); e.preventDefault(); clockIn(near);}, true);"
+      }
+    ]
+  },
+  {
+    "file": "v2/jobs_b.js",
+    "hits": [
+      {
+        "line": 2,
+        "text": "// 月华沙茶面服务员：在店门口的堂食区真的走来走去（现有走路操作），按 F 做每件事："
+      },
+      {
+        "line": 3,
+        "text": "//   客人到门口（头顶「领座」）→ 走过去按 F 领到空桌 → 坐下以后冒「点单」→ 到桌边按 F 记单 → 后厨做 8~12 秒，出菜窗口（员工位）冒出一碗"
+      },
+      {
+        "line": 4,
+        "text": "//   → 到出菜窗口按 F 取菜（一次最多端 2 碗，记着是哪桌的）→ 送到对的桌按 F 上菜（送错了客人皱眉）→ 吃 15~20 秒 → 冒「买单」→ 按 F 收钱收桌。"
+      },
+      {
+        "line": 79,
+        "text": "    const pr = document.createElement('div'); pr.className = 'panel xprompt'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; pr.style.display = 'none'; document.body.appendChild(pr);"
+      },
+      {
+        "line": 82,
+        "text": "    const key = e => {if (e.code === 'KeyF' && !e.repeat && act) {e.stopImmediatePropagation(); e.preventDefault(); const f = act; act = null; f();} else if (e.code === 'Escape') {e.stopImmediatePropagation(); end(true);"
+      },
+      {
+        "line": 130,
+        "text": "  //   到楼下下车走到楼门口按 F 放进快递柜。大件（Lv2 起每趟一件）要开厢式货车或皮卡。每件 ¥3~6（按离驿站多远、几楼），全部按时送完奖金 ¥10，超时每件扣 ¥1。"
+      },
+      {
+        "line": 161,
+        "text": "    const pr = document.createElement('div'); pr.className = 'panel xprompt'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; pr.style.display = 'none'; document.body.appendChild(pr);"
+      },
+      {
+        "line": 167,
+        "text": "          if (ZN[+m[1] - 1] === d.zone) {si++; if (si >= drops.length) {phase = 'go'; panel.remove(); showDrops(); toast(`分拣完了 · ${drops.length} 件上车`, `地图上的蓝点、光柱就是送货点，路线自己排 · 橙色是大件${drops.some(x => x.big) ? '，要开厢式货车或皮卡' "
+      },
+      {
+        "line": 169,
+        "text": "      if (e.code === 'KeyF' && !e.repeat && act) {e.stopImmediatePropagation(); e.preventDefault(); const f = act; act = null; f(); return;}"
+      },
+      {
+        "line": 178,
+        "text": "      // 最近的未送件：步行到 2.2 米内按 F；开着车提示下车"
+      },
+      {
+        "line": 185,
+        "text": "      } else if (mode !== 'walk' && bd < 30) show(`${best.no} 号就在附近`, '下车走到楼门口按 F 放快递柜');"
+      }
+    ]
+  },
+  {
+    "file": "v2/jobs_tour.js",
+    "hits": [
+      {
+        "line": 3,
+        "text": "// 玩法：三丘田码头员工位按 F 接团 → 5~8 个 Q 版游客跟着你（右下角举着小旗）→ 按路线走，下一个讲解点有光柱、小地图有编号点，"
+      },
+      {
+        "line": 4,
+        "text": "//   走到点上按 F 讲解（屏幕下方出讲解词，游客围一圈听）→ 送到钢琴码头讲完结束。"
+      },
+      {
+        "line": 45,
+        "text": "    const pr = document.createElement('div'); pr.className = 'panel xprompt'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; pr.style.display = 'none'; document.body.appendChild(pr);"
+      },
+      {
+        "line": 104,
+        "text": "      if (e.code === 'KeyF' && !e.repeat) {"
+      }
+    ]
+  },
+  {
+    "file": "v2/life.js",
+    "hits": [
+      {
+        "line": 8,
+        "text": "//   改车配件 → 车库的「改装件」（mycar.js，按 C 在车库最下面装上）；海上体验 → 一张券（seafun.js，海上世界游艇码头按 F 用）。"
+      },
+      {
+        "line": 121,
+        "text": "      toast('海上体验券到手', `${o.n}${qty > 1 ? ' × ' + qty : ''} · 去海上世界游艇码头栈桥口按 F 用券`); return true;}"
+      }
+    ]
+  },
+  {
+    "file": "v2/lifeui.js",
+    "hits": [
+      {
+        "line": 51,
+        "text": "const WHERE = {online: '30～60 分钟送到家门口，按 F 拆箱', furniture: '送到家里，去「家居」摆放', cat: '30～60 分钟送到家门口', car: '送到车库，开车库换上', sea: '到海上世界码头出示订单'};"
+      }
+    ]
+  },
+  {
+    "file": "v2/lift.js",
+    "hits": [
+      {
+        "line": 138,
+        "text": "    if ((e.code !== 'KeyE' && e.code !== 'KeyF') || e.repeat) return;"
+      }
+    ]
+  },
+  {
+    "file": "v2/main.js",
+    "hits": [
+      {
+        "line": 545,
+        "text": "    const S = drive.S; drive.stop(true); P.x = S.x; P.z = S.z; P.y = S.y; P.yaw = S.yaw;     // 车停在原地，走回来按 F 还能开"
+      },
+      {
+        "line": 552,
+        "text": "    toast(veh === 'bike' ? '骑电动车' : '开车', veh === 'bike' ? 'WASD 骑 · Tab 手机接外卖单 · R 回到路上' : 'WASD / 方向键 · 路边有人招手就停车按 F · Tab 上线接网约车单 · 卡住按 R 回车道');"
+      },
+      {
+        "line": 722,
+        "text": "  toast(garage.byId(garage.G.cur).n, veh === 'bike' ? 'WASD 骑 · V 切换视角 · Tab 手机接外卖单 · 停下按 F 下车' : 'WASD 开 · 空格手刹 · V 切换视角 · Tab 上线接单 · 停稳按 F 下车 · 卡住按 R');"
+      }
+    ]
+  },
+  {
+    "file": "v2/mall_more.js",
+    "hits": [
+      {
+        "line": 697,
+        "text": "  // =================== S2 能走进去的店：店里按 F 的交互（玩法设计）==================="
+      },
+      {
+        "line": 807,
+        "text": "  pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>';"
+      },
+      {
+        "line": 813,
+        "text": "  function openMenu(title, items, extra = '') {menu = {items}; mEl.innerHTML = `<div class=\"mhd\">${title}</div>` + items.map((q2, i) => `<div class=\"mi\" data-i=\"${i}\"><b>${i + 1}</b><span>${q2.n}<small>${q2.sub || ''}</s"
+      },
+      {
+        "line": 820,
+        "text": "  function showCard(html) {cEl.innerHTML = html + '<div class=\"xft\"><kbd>F</kbd> 收起</div>'; cEl.style.display = 'block'; cardOpen = true; cardT = 0;}"
+      },
+      {
+        "line": 874,
+        "text": "    if (film) {if (e.code === 'KeyF' || e.code === 'Escape') {endFilm(true); stop();} else if (/^Digit|^Space/.test(e.code)) stop(); return;}"
+      },
+      {
+        "line": 875,
+        "text": "    if (cardOpen && (e.code === 'KeyF' || e.code === 'Escape')) {closeCard(); stop(); return;}"
+      },
+      {
+        "line": 876,
+        "text": "    if (menu) {const m = /^(?:Digit|Numpad)([1-9])$/.exec(e.code); if (m) {const it = menu.items[+m[1] - 1]; if (it) {closeMenu(); it.act();} stop(); return;} if (e.code === 'KeyF' || e.code === 'Escape') {closeMenu(); s"
+      },
+      {
+        "line": 879,
+        "text": "    if (e.code !== 'KeyF') return;"
+      }
+    ]
+  },
+  {
+    "file": "v2/metroui.js",
+    "hits": [
+      {
+        "line": 128,
+        "text": "<div class=\"ft\"><span>按里程分段计价 · 起步 4 公里 2 元 · 出站不再扣</span><span><kbd>1</kbd>–<kbd>${o.items.length}</kbd> 选站 · <kbd>F</kbd> / <kbd>Esc</kbd> 取消</span></div></div>`);"
+      },
+      {
+        "line": 198,
+        "text": "<div class=\"card tip\">进站：站厅闸机前按 F 刷码、选目的地 · 起步 4 公里 2 元${fare ? ' · ' + fare : ''} · 车里按 F 坐下，按住 Shift 快进</div>`;"
+      }
+    ]
+  },
+  {
+    "file": "v2/metro_ride.js",
+    "hits": [
+      {
+        "line": 3,
+        "text": "//   进站：站厅闸机按 F 刷码，选目的地扣钱（票价照厦门地铁里程分段计价：4 公里内 2 元，4~12 公里每 4 公里加 1 元，12~18 每 6 公里，18~28 每 10 公里……）；出站不再扣"
+      },
+      {
+        "line": 7,
+        "text": "//   上车：门开着时走进车厢就算上车；车里能走、能站、按 F 坐下；按住 Shift 快进（×6）；到站报站（下一站 / 前方到站 / 开左侧门）"
+      },
+      {
+        "line": 350,
+        "text": "  const pr = document.createElement('div'); pr.className = 'panel xprompt'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; document.body.appendChild(pr); let prK = '';"
+      },
+      {
+        "line": 358,
+        "text": "  function openMenu(title, items, ft) {menu = {items}; mEl.innerHTML = `<div class=\"mhd\">${title}</div>` + items.map((q, i) => `<div class=\"mi\" data-i=\"${i}\"><b>${i + 1}</b><span>${q.n}<small>${q.sub || ''}</small></span"
+      },
+      {
+        "line": 478,
+        "text": "    say('上车了', `1 号线 · 开往 ${to} · 车里按 F 坐下 · 按住 Shift 快进`); chime(false);}"
+      },
+      {
+        "line": 499,
+        "text": "        else if (sg.dir === 'N' && sg.st === 0) {a = '镇海路站 · 本次列车开往 吕厝 · 集美学村'; b = '车门关闭前都能上车 · 车里按 F 坐下'; key = 'org';}"
+      },
+      {
+        "line": 542,
+        "text": "    else if (Math.abs(P.y - st.HC) < 1.5) hud(`${st.name}站 · 站厅`, R.trip && R.trip.inside ? '下楼梯 / 扶梯去站台' : '刷码进站：闸机前按 F');"
+      },
+      {
+        "line": 555,
+        "text": "    openMenu(`厦门地铁 · ${st.name}站 · 刷码进站（选目的地）`, items, '票价照厦门地铁里程分段计价 · 出站不再扣 · <kbd>F</kbd> / <kbd>Esc</kbd> 取消');"
+      },
+      {
+        "line": 569,
+        "text": "    if (menu) {const m = /^(?:Digit|Numpad)([1-9])$/.exec(e.code); if (m) {const it = menu.items[+m[1] - 1]; if (it) {closeMenu(); it.act();} stop(); return;} if (e.code === 'KeyF' || e.code === 'Escape') {closeMenu(); s"
+      },
+      {
+        "line": 571,
+        "text": "    if (e.code === 'KeyF' && act && !e.repeat) {const f = act; act = null; f(); stop();}"
+      }
+    ]
+  },
+  {
+    "file": "v2/myboat.js",
+    "hits": [
+      {
+        "line": 2,
+        "text": "// 入口：海上世界游艇码头栈桥口按 F → 海上体验菜单按 5（seafun.js）→ 这里的码头小菜单："
+      },
+      {
+        "line": 8,
+        "text": "//   靠近码头（海上世界游艇码头、轮渡码头、钢琴码头 60 米内、船速慢）按 F 停靠下船：租的船结账还掉；自己的船交给海上世界码头代管，下次在那儿取。"
+      },
+      {
+        "line": 38,
+        "text": "      + (sel ? `<br><b>${BOATS[sel].n}：</b>${S.owned[sel] ? '<kbd>F</kbd> 开走' : `<kbd>R</kbd> 租（先付 ¥${BOATS[sel].rent}，开满一个钟头再续）　<kbd>B</kbd> 买下 ¥${BOATS[sel].price}`}` : '<br><small>数字键选船</small>')"
+      },
+      {
+        "line": 39,
+        "text": "      + '<br><small>开船：W/S 油门 · A/D 转向 · 鼠标看 · V 船里船外 · 滚轮远近 · 靠码头按 F 下船 · Esc 关</small>';}"
+      },
+      {
+        "line": 46,
+        "text": "    else if (sel && e.code === 'KeyB' && !S.owned[sel]) {const b = BOATS[sel]; if (!W() || !W().spend(b.price, `买船 · ${b.n}`)) toast('钱不够', `${b.n} ¥${b.price}，手里只有 ¥${W() ? W().money : 0}`); else {S.owned[sel] = true; s"
+      },
+      {
+        "line": 47,
+        "text": "    else if (sel && e.code === 'KeyF' && S.owned[sel]) {close(); drive(sel, false);}"
+      },
+      {
+        "line": 63,
+        "text": "    toast(`${BOATS[kind].n} · ${rent ? '租的' : '自己的船'}`, 'W/S 油门 · A/D 转向 · V 船里船外 · 滚轮远近 · 靠码头按 F 下船');}"
+      },
+      {
+        "line": 66,
+        "text": "    else if (e.code === 'KeyF') {dock();}"
+      },
+      {
+        "line": 67,
+        "text": "    else if (e.code === 'Escape') {if (R.escT && performance.now() - R.escT < 3000) tow(); else {R.escT = performance.now(); toast('开到码头边按 F 下船', '3 秒内再按一次 Esc：叫拖船拖回海上世界游艇码头');}}"
+      },
+      {
+        "line": 120,
+        "text": "  function dock(force) {const d = force || nearDock(); if (!d) {toast('离码头太远', '开到码头边 60 米内再按 F'); return;} if (Math.abs(R.v) > 4) {toast('先减速', '慢下来再靠岸'); return;}"
+      },
+      {
+        "line": 144,
+        "text": "    if (hit) {R.v = 0; R.hitT -= dt; if (R.hitT <= 0) {R.hitT = 3; toast(hit === 'ship' ? '前面有大船' : hit === 'edge' ? '再往外就出海了' : hit === 'dock' ? '靠上浮码头了' : '碰到岸边了', hit === 'dock' ? '按 F 停靠下船，或者倒车（S）退出来' : '倒车（S）退出来再转')"
+      },
+      {
+        "line": 153,
+        "text": "    hud.style.display = 'block'; hud.textContent = `${B.ic} ${B.n} · ${Math.round(Math.abs(R.v) * 3.6)} km/h${R.v < -.1 ? ' 倒车' : ''}${sail ? ' · 风从 ' + arrow + ' 吹来' + (Math.cos(R.yaw - R.wind) > .5 ? '（顺风）' : Math.cos("
+      },
+      {
+        "line": 162,
+        "text": "          : '<div class=\"tip\">还没有船 · 海上世界游艇码头栈桥口按 F，再按 5 租船 / 买船</div>');})();"
+      },
+      {
+        "line": 163,
+        "text": "    CM.click = async (act, id) => {if (/^boatgo:/.test(act)) {const A = MA(), P = ctx.__P; if (ctx.garage) ctx.garage.toggle(false); if (A && P) {if (ctx.getMode && ctx.getMode() !== 'walk' && window.__v2) window.__v2.se"
+      }
+    ]
+  },
+  {
+    "file": "v2/penthouse.js",
+    "hits": [
+      {
+        "line": 1,
+        "text": "// ---------- 帝景苑最高那栋：顶层整层一户的大平层（坐电梯上去，第一人称走进去，屋里很多东西能按 F 互动）----------"
+      },
+      {
+        "line": 798,
+        "text": "  ctx.spots && ctx.spots.push({name: '帝景苑', sub: `鹭江道 · 大堂门口按 F 坐电梯上 ${NF} 楼顶层大平层`, x: standPt[0], z: standPt[1], yaw: Math.atan2(door[0] - standPt[0], door[1] - standPt[1])});"
+      },
+      {
+        "line": 846,
+        "text": "  const promptEl = document.createElement('div'); promptEl.id = 'phprompt'; promptEl.className = 'panel'; promptEl.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; document.body.appendChild(promptEl);"
+      },
+      {
+        "line": 920,
+        "text": "      end: () => {if (dir > 0) toast(`帝景苑 · ${NF} 楼顶层大平层`, '整层一户 · 走到东西跟前看提示按 F · 回电梯门口按 F 下楼'); else toast('帝景苑 · 大堂', '鹭江道');}});}"
+      },
+      {
+        "line": 932,
+        "text": "      if (e.code === 'KeyF' || e.code === 'Escape') getUp(); else {UP.key(e.code, true); if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();}"
+      },
+      {
+        "line": 941,
+        "text": "    if (e.code !== 'KeyF') return;"
+      }
+    ]
+  },
+  {
+    "file": "v2/penthouse_up.js",
+    "hits": [
+      {
+        "line": 451,
+        "text": "    if (idx < 0) {q.font = '20px \"Microsoft YaHei\",sans-serif'; q.fillStyle = '#ffffff'; q.fillText(ktvMsg || '点歌台 · 坐到沙发上按 F 开唱', w / 2, 175); ktvT.needsUpdate = true; return;}"
+      },
+      {
+        "line": 599,
+        "text": "  // 楼梯口按 F：自动顺着旋转楼梯走上去 / 走下来（自己走也行）"
+      },
+      {
+        "line": 608,
+        "text": "      if (!up) K.toast('一楼', '旋转楼梯 · 楼梯口按 F 可以再上去');}});"
+      },
+      {
+        "line": 625,
+        "text": "    {id: 'bag', lv: 1, x: BAGX, z: BAGZ, r: 1.6, label: () => ['打沙袋', punches ? `已经打了 ${punches} 拳` : '按 F 出拳'], act: () => {const P = ctx.__P, [lx, lz] = W2L(P.x, P.z); let dx = BAGX - lx, dz = BAGZ - lz; const l = Math"
+      },
+      {
+        "line": 637,
+        "text": "  // =================== 再添一批家具：房间别太空，样样都能按 F 互动 ==================="
+      },
+      {
+        "line": 679,
+        "text": "  tip('hoops', HX, HZ + 3.1, 1.4, () => ['投篮', hScore ? `已经进了 ${hScore} 个` : '投篮机 · 按 F 投一个'], () => {if (hT >= 0) return; hT = 0; hDone = false; hIn = rn() < .62; K.emit('hoops');});"
+      },
+      {
+        "line": 744,
+        "text": "  tip('cue', -15.7, 9.2, 1.4, ['挑根球杆', '球杆架'], () => say('挑了根 19 盎司的球杆', '去台球桌按 F 开球'));"
+      },
+      {
+        "line": 760,
+        "text": "    if (dartN === 3) say(`三镖 ${dartSum} 分`, dartSum >= 100 ? '好手感！' : '再按 F 拔镖重来'); else say(sc ? `${sc} 分` : '脱靶了', `第 ${dartN} 镖`);});"
+      },
+      {
+        "line": 768,
+        "text": "  tip('riddle', -16.4, 15.5, 1.5, () => [ridAns ? '看谜底' : '猜灯谜', '中秋灯谜'], () => {const [q, a] = RID[ridI % RID.length]; if (!ridAns) {say('灯谜：' + q, '想一想，再按 F 看谜底'); ridAns = true;} else {say('谜底：' + a, q); ridAns = fals"
+      },
+      {
+        "line": 1001,
+        "text": "        if (ns < .02) {gb.on = false; gb.vx = gb.vz = 0; say(`差 ${Math.round(Math.hypot(gb.x - HLX, gb.z - HLZ) * 100)} 厘米`, '再按 F 从这里接着推'); break;}}}"
+      },
+      {
+        "line": 1128,
+        "text": "      if (PB.every(b => !b.on || Math.hypot(b.vx, b.vz) < .01) || poolT > 14) {poolRun = false; K.toast(poolIn > 0 ? `开球进了 ${poolIn} 个！` : '开球一个没进', (poolMsgT ? '白球也落袋了，摆回开球线 · ' : '') + '再按 F 重新摆球开一杆'); poolMsgT = 0;}}"
+      }
+    ]
+  },
+  {
+    "file": "v2/pet.js",
+    "hits": [
+      {
+        "line": 5,
+        "text": "//   ① 鼓浪屿海天堂构（红砖老房）大门台阶上趴着一只橘猫晒太阳，07:00–19:00 在（夜里不在）。走近按 F 喂它：要背包里有猫粮（一袋 10 顿），每顿隔 3 小时（游戏时间）。"
+      },
+      {
+        "line": 6,
+        "text": "//   ② 喂满 3 顿，它会跟你亲近；有家（帝景苑）时按 F「带小橘回家」→ 领养，以后在帝景苑一楼自己溜达（cat.js auto：走、坐、趴、跳上沙发 / 猫爬架 / 猫窝，夜里多睡、近了蹭脚）。"
+      },
+      {
+        "line": 7,
+        "text": "//   ③ 家里走近小橘按 F 弹一个小菜单：1 喂食（猫粮一顿，隔 4 小时）、2 逗猫（要逗猫棒，不消耗，隔 2 小时）、3 摸摸（隔 30 分钟）。"
+      },
+      {
+        "line": 50,
+        "text": "    toast(`${S.name}跟你回家了`, '在帝景苑一楼 · 走近按 F 喂食、逗猫、摸摸'); ensure();}"
+      },
+      {
+        "line": 73,
+        "text": "    if (m) {e.stopImmediatePropagation(); e.preventDefault(); doAct(+m[1]);} else if (e.code === 'Escape' || e.code === 'KeyF') {e.stopImmediatePropagation(); e.preventDefault(); closeMenu();}}, true);"
+      },
+      {
+        "line": 75,
+        "text": "  // ---- 走近按 F ----"
+      },
+      {
+        "line": 76,
+        "text": "  const pr = document.createElement('div'); pr.className = 'panel xprompt'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; pr.style.display = 'none'; document.body.appendChild(pr);"
+      },
+      {
+        "line": 79,
+        "text": "  addEventListener('keydown', e => {if (e.code !== 'KeyF' || e.repeat || menuOn || !near || !(ctx.getMode && ctx.getMode() === 'walk')) return;"
+      },
+      {
+        "line": 89,
+        "text": "    toast(S.fed >= 3 ? `${S.name}吃完蹭了蹭你` : `${S.name}小口小口吃起来`, S.fed >= 3 ? (owns('dijing') ? '再按 F 带它回帝景苑' : '买下帝景苑就能带它回家') : `喂了 ${S.fed} / 3 顿 · 隔 3 小时再来`);"
+      }
+    ]
+  },
+  {
+    "file": "v2/phone_ui.js",
+    "hits": [
+      {
+        "line": 44,
+        "text": "    case 'eat': return [...pre(go || '去小吃店', '走到店门口按 F 进店'), fin('点一份尝尝')];"
+      },
+      {
+        "line": 46,
+        "text": "    case 'taxi': return [...pre('按 3 叫车，走过去按 F 上车', '按 Tab 打开手机，在「接单」里上线'), fin('完成网约车订单')];"
+      },
+      {
+        "line": 48,
+        "text": "    case 'ferry': return [...pre(go || '去轮渡码头', '在售票窗口买票，按 F 上船'), fin('坐船到对岸')];"
+      },
+      {
+        "line": 91,
+        "text": "  if (!t) return ''; if (t.nav) return t.d || '走到大门口';   // 玩法设计 12-05：带路卡的下一步用 navTo 传的说明（「按 F 过安检」这种），和顶部提示一致"
+      }
+    ]
+  },
+  {
+    "file": "v2/photo.js",
+    "hits": [
+      {
+        "line": 20,
+        "text": "//   #gstamp 盖章弹窗、#qdone 任务完成横幅、#gday「新的一天」、#gprompt「按 F」互动提示、#qarrow 任务指路箭头、"
+      }
+    ]
+  },
+  {
+    "file": "v2/places.js",
+    "hits": [
+      {
+        "line": 8,
+        "text": "  '世茂海峡大厦': ['towerA_ground', 'mall_main'],       // 去塔楼：A 塔 3号入口（门口按 F 坐电梯）；商场正门进去也能坐电梯"
+      }
+    ]
+  },
+  {
+    "file": "v2/play.js",
+    "hits": [
+      {
+        "line": 5,
+        "text": "//   · 传送到能玩的那个点（值机柜台前、员工位黄圈前、座位 / 起点前），到了提示「按 F 开始」；"
+      },
+      {
+        "line": 65,
+        "text": "    // 任务书 40 · P1 海边钓鱼：三处钓点，站过去按 F 开钓（fishing.js）"
+      },
+      {
+        "line": 117,
+        "text": "    if (ctx.myboat && ctx.myboat.busy()) return '正在开船，靠码头按 F 下船（连按两次 Esc 叫拖船）';"
+      },
+      {
+        "line": 174,
+        "text": "    hintEl.textContent = d < 3 ? (step === 1 ? '按 F 过安检' : `按 F 登船 · ${name}`) : `下一步：${step === 1 ? '安检' : '登船口 · ' + name}（还有 ${Math.round(d)} 米）`; hintEl.style.display = 'block';"
+      },
+      {
+        "line": 175,
+        "text": "    const key = step + name; if (key !== navKey && Q && Q.navTo) {navKey = key; Q.navTo({x: tx, z: tz, n: step === 1 ? '安检' : '登船口 · ' + name, d: step === 1 ? '去安检，跟着地上的箭头走' : `去登船口 · ${name}，到了按 F 登船`, r: 3});}"
+      },
+      {
+        "line": 189,
+        "text": "    else if (a.job) toast(`到了 · ${val(a.n)}`, '站进地上的黄圈按 F 打卡上班');"
+      },
+      {
+        "line": 190,
+        "text": "    else toast(`到了 · ${a.n}`, '按 F 开始');"
+      }
+    ]
+  },
+  {
+    "file": "v2/quest.js",
+    "hits": [
+      {
+        "line": 13,
+        "text": "    {ch: '第一章 · 落脚', t: '吃一碗沙茶面', d: '中山路骑楼底下小吃店多，走到店门口按 F 进店。', g: {k: 'eat', id: 'scm'}, at: PL.zsl, r: 40},"
+      },
+      {
+        "line": 14,
+        "text": "    {ch: '第二章 · 开工', t: '接一单网约车', d: '按 3 叫车，走过去按 F 上车；Tab 拿出手机上线，有人叫车按 E 接单。', g: {k: 'taxi', n: 1}, r: 60},"
+      },
+      {
+        "line": 17,
+        "text": "    {ch: '第三章 · 上岛', t: '坐轮渡去鼓浪屿', d: '在轮渡码头买票上船（按 F），船上按住 Shift 快进。', g: {k: 'ferry', n: 1}, at: PL.ferry, r: 50},"
+      }
+    ]
+  },
+  {
+    "file": "v2/ride.js",
+    "hits": [
+      {
+        "line": 56,
+        "text": "  const prompt = el(`<div id=\"rprompt\" class=\"panel\"><kbd>F</kbd><span></span></div>`);"
+      },
+      {
+        "line": 258,
+        "text": "  // ---------------- 路边招手打车的人：开车时前后几百米路边站着 3 个，停到旁边按 F 直接接（不用上线） ----------------"
+      },
+      {
+        "line": 429,
+        "text": "      // 到点：停稳按 F"
+      },
+      {
+        "line": 466,
+        "text": "    else if (e.code === 'KeyF' && R.canF) {if (R.st === 'pickup') board(); else if (R.st === 'trip') finish();}"
+      },
+      {
+        "line": 467,
+        "text": "    else if (e.code === 'KeyF' && R.hailF && R.hailF !== 'slow') takeHail(R.hailF);"
+      }
+    ]
+  },
+  {
+    "file": "v2/seafun.js",
+    "hits": [
+      {
+        "line": 3,
+        "text": "//   · 海上世界游艇码头（ctx.places.seaworld.marina）栈桥口按 F，选 1～4 直接买；"
+      },
+      {
+        "line": 4,
+        "text": "//   · 手机「网购」→ 海上体验下单 = 买一张券（life.js onBuy → addVoucher），到码头按 F 用券，不再扣钱。"
+      },
+      {
+        "line": 30,
+        "text": "  const pr = document.createElement('div'); pr.className = 'panel xprompt'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; pr.style.display = 'none'; document.body.appendChild(pr);"
+      },
+      {
+        "line": 113,
+        "text": "    if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyF', 'KeyE', 'ShiftLeft'].includes(e.code)) {keys[e.code] = true; e.stopImmediatePropagation(); e.preventDefault();}};"
+      },
+      {
+        "line": 184,
+        "text": "    if (m) {e.stopImmediatePropagation(); e.preventDefault(); buy(+m[1] - 1);} else if (e.code === 'Escape' || e.code === 'KeyF') {e.stopImmediatePropagation(); e.preventDefault(); closeMenu();}}, true);"
+      },
+      {
+        "line": 187,
+        "text": "  addEventListener('keydown', e => {if (e.code !== 'KeyF' || e.repeat || R || menuOn || !nearPier || !(ctx.getMode && ctx.getMode() === 'walk')) return; e.stopImmediatePropagation(); e.preventDefault(); show(); openMenu("
+      }
+    ]
+  },
+  {
+    "file": "v2/shelf.js",
+    "hits": [
+      {
+        "line": 3,
+        "text": "// 走到架子前按 F：把背包里的玩偶、纪念品、证书、邮轮模型……摆上去，或者拿回背包。"
+      },
+      {
+        "line": 51,
+        "text": "    toast(moved ? '置物架搬好了' : '摆了一个置物架', '走到架子前按 F：把背包里的玩偶、纪念品摆上去 · 再按 L 换位置'); e.stopImmediatePropagation();"
+      },
+      {
+        "line": 71,
+        "text": "  const pr = document.createElement('div'); pr.className = 'panel xprompt'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; pr.style.display = 'none'; document.body.appendChild(pr);"
+      },
+      {
+        "line": 76,
+        "text": "    if (e.code === 'KeyF' && near && !e.repeat) {openMenu(); e.stopImmediatePropagation(); e.preventDefault();}"
+      },
+      {
+        "line": 84,
+        "text": "    if (near) show('置物架', `摆了 ${S.slots.filter(Boolean).length} / ${N} · 按 F 摆东西或拿回来`); else show();"
+      }
+    ]
+  },
+  {
+    "file": "v2/showtime.js",
+    "hits": [
+      {
+        "line": 10,
+        "text": "// ④ 到观赏点按 F 坐下：坐到最近的空台阶，镜头切到观赏点的 cam（鼠标可以转头），Esc 站起来。去玩里「看烟花 / 看无人机秀」直达台阶。"
+      },
+      {
+        "line": 117,
+        "text": "  addEventListener('keydown', e => {if (!watch) return; if (e.code === 'Escape' || e.code === 'KeyF') {e.stopImmediatePropagation(); e.preventDefault(); standUp();}}, true);"
+      },
+      {
+        "line": 120,
+        "text": "  const pr = document.createElement('div'); pr.className = 'panel xprompt'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; pr.style.display = 'none'; document.body.appendChild(pr);"
+      },
+      {
+        "line": 124,
+        "text": "  addEventListener('keydown', e => {if (e.code !== 'KeyF' || e.repeat || watch || !nearS || !(ctx.getMode && ctx.getMode() === 'walk')) return; e.stopImmediatePropagation(); e.preventDefault(); sitDown(nearS);}, true);"
+      },
+      {
+        "line": 154,
+        "text": "    // 观赏点附近按 F 坐下（开场前 30 分钟到散场）"
+      }
+    ]
+  },
+  {
+    "file": "v2/sports.js",
+    "hits": [
+      {
+        "line": 65,
+        "text": "  const pr = document.createElement('div'); pr.className = 'panel xprompt'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; pr.style.display = 'none'; document.body.appendChild(pr);"
+      },
+      {
+        "line": 207,
+        "text": "  // 站到罚球线（每球 2 分）或三分线顶（每球 3 分）按 F：倒数后 60 秒，先在角度表上锁出手角度，再按住空格蓄力、松开出手。"
+      },
+      {
+        "line": 278,
+        "text": "  // ---- 游泳：出发台旁按 F → 选 50 / 100 米 → 换泳衣下水，← → 交替、踩在拍点上越游越快 ----"
+      },
+      {
+        "line": 330,
+        "text": "  // ---- 广场舞：19:00–21:00 体育中心广场，站到最后一排后面按 F，跟着箭头按方向键 ----"
+      },
+      {
+        "line": 374,
+        "text": "  // ---- 走近起跑线 / 点球点按 F ----"
+      },
+      {
+        "line": 376,
+        "text": "  addEventListener('keydown', e => {if (e.code !== 'KeyF' || e.repeat || busy || !(ctx.getMode && ctx.getMode() === 'walk')) return; if (ctx.work && ctx.work.cur && ctx.work.cur()) return;"
+      },
+      {
+        "line": 405,
+        "text": "    for (const t of D.tracks || []) {const k = trackOf(t), [x, z] = k.at(0, .6), [x2, z2] = k.at(4, .6), n = t.n + ' · 跑道起跑线'; if (!ctx.spots.some(s => s.name === n)) ctx.spots.push({name: n, sub: '运动 · 站上起跑线按 F 跑圈计时', x"
+      },
+      {
+        "line": 406,
+        "text": "    for (const h of (ctx.sports && ctx.sports.hoops) || []) if (h.indoor && h.ft) {const n = h.n + ' · 罚球线'; if (!ctx.spots.some(s => s.name === n)) ctx.spots.push({name: n, sub: '运动 · 站到罚球线按 F 60 秒投篮', x: h.ft.x, z: h.f"
+      },
+      {
+        "line": 408,
+        "text": "      if (!ctx.spots.some(s => s.name === n)) ctx.spots.push({name: n, sub: '运动 · 站到出发台旁按 F 游 50 / 100 米', x: l.x1 - fx * 1, z: l.z1 - fz * 1, y: PL.deck, yaw: Math.atan2(fx, fz)});}}"
+      },
+      {
+        "line": 409,
+        "text": "    {const DA = ctx.sports && ctx.sports.dance; if (DA) {const n = DA.n + ' · 广场舞'; if (!ctx.spots.some(s => s.name === n)) ctx.spots.push({name: n, sub: '运动 · 19:00 – 21:00 站到最后一排后面按 F', x: DA.x - Math.sin(DA.yaw) * 9, "
+      },
+      {
+        "line": 410,
+        "text": "    for (const p of D.pitches || []) {const n = p.n + ' · 点球点'; if (!ctx.spots.some(s => s.name === n)) ctx.spots.push({name: n, sub: '运动 · 站到点球点按 F 点球大战', x: p.spot.x - Math.sin(p.spot.yaw) * 1.5, z: p.spot.z - Math.cos"
+      }
+    ]
+  },
+  {
+    "file": "v2/stalls.js",
+    "hits": [
+      {
+        "line": 4,
+        "text": "// 这里摆固定的小吃摊：一辆红白条纹雨篷的小推车 + 「厦门沙茶面」招牌 + 柜台上一碗沙茶面（food3d.js 的模型），走到摊前按 F 点单（菜单就是小吃店那份，沙茶面排第一）。"
+      },
+      {
+        "line": 56,
+        "text": "    // 点单的位置：摊前 1.4 米，半径 2.4 米内按 F"
+      }
+    ]
+  },
+  {
+    "file": "v2/taskpoints.js",
+    "hits": [
+      {
+        "line": 3,
+        "text": "// 走近按 F 弹对话卡（开场白 → 接受 / 下次再说）；一次最多同时接 3 个；接了借 quest.js 的追踪卡、光柱、指路箭头指过去（追踪键 tp:编号）。"
+      },
+      {
+        "line": 217,
+        "text": "  const pr = document.createElement('div'); pr.className = 'panel xprompt'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; pr.style.display = 'none'; document.body.appendChild(pr);"
+      },
+      {
+        "line": 244,
+        "text": "      if (e.code === 'Escape' || e.code === 'Digit2' || e.code === 'Numpad2' || e.code === 'KeyF') {closeCard(); e.stopImmediatePropagation(); e.preventDefault(); return;}"
+      },
+      {
+        "line": 248,
+        "text": "    if (e.code !== 'KeyF' || e.repeat || !near || mode() !== 'walk') return;"
+      },
+      {
+        "line": 359,
+        "text": "    let h = `<section class=\"xdaily xtp\" aria-label=\"任务点\"><div class=\"xd-head\"><span><b>任务点</b><small>街坊找你帮忙：走近头顶有「！」的人按 F · 最多同时接 ${MAXACC} 件</small></span><strong style=\"white-space:nowrap;flex:none\">${nDone} / ${LIST."
+      },
+      {
+        "line": 389,
+        "text": "    else if (k === 'nav' && ctx.quests && ctx.quests.navTo) {ctx.quests.navTo({x: p.hx, z: p.hz, n: p.npc.n + ' · ' + p.n, d: `走近按 F 和${p.npc.n}说话`, r: 3}); if (ctx.phoneUI) ctx.phoneUI.toggle(false); toast('开始带路 · ' + p"
+      }
+    ]
+  },
+  {
+    "file": "v2/tower.js",
+    "hits": [
+      {
+        "line": 334,
+        "text": "  // 55F 拍照框：按 F 真的拍一张（截当前画面，做成拍立得）"
+      },
+      {
+        "line": 377,
+        "text": "  // =================== 第三批：每层再塞满一些东西（都是自己建的，大多能按 F）==================="
+      },
+      {
+        "line": 490,
+        "text": "  // =================== A7 精修（生图建模）：统一玩具风 —— 墙面层次、吊顶、成组家具、灯光、摆件；只加东西不碰按 F 逻辑 ==================="
+      },
+      {
+        "line": 750,
+        "text": "  // 门里紧贴着商场 1F 的书店（商场的店铺和行走面不归这里），所以「大堂电梯厅」画在门玻璃后面一块发光景深板上：看得见、走不进去；按 F 照旧直接开 A 塔电梯菜单"
+      },
+      {
+        "line": 840,
+        "text": "  pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>';"
+      },
+      {
+        "line": 845,
+        "text": "    if (menu) {const m = /^Digit([1-9])$/.exec(e.code); if (m) {choose(+m[1] - 1); e.stopImmediatePropagation(); e.preventDefault(); return;} if (e.code === 'KeyF' || e.code === 'Escape') {menu = null; mEl.style.display "
+      },
+      {
+        "line": 846,
+        "text": "    if (e.code !== 'KeyF') return; if (sitK) {getUp(); e.stopImmediatePropagation(); return;} if (cur) {cur.act(); e.stopImmediatePropagation();}}, true);"
+      }
+    ]
+  },
+  {
+    "file": "v2/tutorial.js",
+    "hits": [
+      {
+        "line": 10,
+        "text": "  // 离候船楼中心 60 米：出了轮渡「按 F 买船票」的 45 米范围（免得和教学第 2 步「按 F 进店」混淆），又在主线第 1 步「去轮渡码头看看」的 70 米到达范围内"
+      },
+      {
+        "line": 85,
+        "text": "    indoor: {title: '进到室内了', text: '走近东西，看到「按 F」就能用；出菜单时按<b>数字键</b>选，<b>Esc</b> 关掉。要走就走回大门，或者坐电梯下楼。', keys: ['F', '1', '2', 'Esc']}};"
+      },
+      {
+        "line": 92,
+        "text": "  // 室内场景（商场、双子塔、邮轮）的「按 F」提示都是 .xprompt；它们是 position:fixed，offsetParent 永远是 null，所以用 getClientRects 判断看不看得见"
+      }
+    ]
+  },
+  {
+    "file": "v2/ui.js",
+    "hits": [
+      {
+        "line": 95,
+        "text": "const KEYCODE = {W: 'KeyW', A: 'KeyA', S: 'KeyS', D: 'KeyD', E: 'KeyE', F: 'KeyF', G: 'KeyG', J: 'KeyJ', M: 'KeyM', C: 'KeyC', Q: 'KeyQ', R: 'KeyR', T: 'KeyT', H: 'KeyH', B: 'KeyB',"
+      },
+      {
+        "line": 236,
+        "text": "    if (!best || bd < (best.kind === 'board' ? Math.min(best.r || 12, 12) : 4)) return hide();   // 到门口了，交给「按 F」提示 / 走进去"
+      }
+    ]
+  },
+  {
+    "file": "v2/wear.js",
+    "hits": [
+      {
+        "line": 2,
+        "text": "// 只在帝景苑 2F 衣帽间换（penthouse_up.js 的衣柜「dress」和穿衣镜「mirror」两处按 F 都调 ctx.wear.dress()），全部免费，不做衣铺、理发店、衣柜 App。"
+      },
+      {
+        "line": 82,
+        "text": "    const key = e => {if (e.code === 'Escape') {e.stopImmediatePropagation(); e.preventDefault(); close();} else if (e.code === 'KeyF') {e.stopImmediatePropagation(); e.preventDefault();}};   // 换装时 F 不触发帝景苑别的互动"
+      }
+    ]
+  },
+  {
+    "file": "v2/workshops.js",
+    "hits": [
+      {
+        "line": 21,
+        "text": "  // 沙坡尾民宿小屋没有室内（homes.js：门口按 F 进屋睡觉），做饭、冰箱的点位先放在门口，virtual 表示没有实物灶台（玩法设计用门口菜单）"
+      },
+      {
+        "line": 307,
+        "text": "//   楼里面不做（门是装饰，人走到门口按 F 放件）。"
+      }
+    ]
+  },
+  {
+    "file": "v2/workui.js",
+    "hits": [
+      {
+        "line": 25,
+        "text": "  tour: {c1: '#9fd3f5', c2: '#2f7ab8', ic: '🚩', img: 'ui/spot/bgl.jpg', how: '在三丘田码头接团，举着小旗带游客按路线走，到讲解点按 F 讲解；走太快会有人跟丢，路上游客提问按 1~3 回答，答对有小费。'},"
+      }
+    ]
+  },
+  {
+    "file": "v2/xmmarks.js",
+    "hits": [
+      {
+        "line": 562,
+        "text": "    // ---- 玩家坐轮渡：候船楼附近按 F 买票 / 上船；上最快能靠到这一头的那班（等船时间跳过），坐在船上过海，靠岸自动下船 ----"
+      },
+      {
+        "line": 568,
+        "text": "    addEventListener('keydown', e => {if (e.code === 'KeyF') fWantF = true; if (e.key === 'Shift') fShift = true;});"
+      },
+      {
+        "line": 595,
+        "text": "      fHint.textContent = left > 0 ? `按 F 上船（去${FST[near].to} · 手里还有 ${left} 张船票）` : `按 F 买船票（去${FST[near].to}）`; fHint.style.display = 'block';"
+      },
+      {
+        "line": 597,
+        "text": "      if (left <= 0) {ctx.ticketUI && ctx.ticketUI.open({title: '鼓浪屿轮渡', sub: near === 0 ? '轮渡码头 → 钢琴码头（过鹭江海峡）' : '钢琴码头 → 轮渡码头', one: 35, round: 70, key: 'ferry', note: '鼓浪屿上不能开车，只能走路', after: '按 F 上船'}); return;}"
+      },
+      {
+        "line": 1197,
+        "text": "    addEventListener('keydown', e => {if (e.code === 'KeyF') wantF = true; if (e.key === 'Shift') shift = true;});"
+      },
+      {
+        "line": 1203,
+        "text": "      ctx.ticketUI && ctx.ticketUI.open({title: '钟鼓索道', sub: i === 0 ? '虎园路下站 → 南站（翻过钟鼓山）' : '南站 → 虎园路下站', one: PRICE.one, round: PRICE.round, key: 'cable', note: '吊厢四人一厢 · 到站自动下车', after: '按 F 上缆车'});"
+      },
+      {
+        "line": 1228,
+        "text": "      hint.textContent = left > 0 ? `按 F 上缆车（到${near === 0 ? '南站' : '北站'} · 手里还有 ${left} 程票）` : `按 F 买票（钟鼓索道 · 到${near === 0 ? '南站' : '北站'}）`;"
+      },
+      {
+        "line": 1241,
+        "text": "    ctx.spots.push({name: '钟鼓索道', sub: '虎园路下站 · 按 F 买票坐缆车，翻过钟鼓山到南普陀后山', x: stations[0].cx - ux * 14 + nx * 2, z: stations[0].cz - uz * 14 + nz * 2, yaw: Math.atan2(ux, uz)});"
+      }
+    ]
+  }
+]

@@ -1,0 +1,32 @@
+{
+ "P": {
+  "x": -1960.2,
+  "z": -4675.7,
+  "y": 2,
+  "yaw": -1.381,
+  "pitch": 0,
+  "vy": 0,
+  "air": false,
+  "jT": 0,
+  "land": 0
+ },
+ "terminal": {
+  "pass": null,
+  "cleared": false,
+  "sit": false,
+  "fx": false
+ },
+ "ship": {
+  "st": "dock",
+  "tk": null,
+  "route": null,
+  "s": 0,
+  "v": 0,
+  "si": 0,
+  "hold": 0,
+  "onboard": false,
+  "seat": null
+ },
+ "booking": false,
+ "prompts": []
+}

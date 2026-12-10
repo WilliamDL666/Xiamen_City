@@ -1,0 +1,37 @@
+{
+ "P": {
+  "x": -2121.638441900465,
+  "z": -4890.461510884137,
+  "y": 44.06,
+  "yaw": 1.330243874189974,
+  "pitch": 0,
+  "vy": 0,
+  "air": false,
+  "jT": 0,
+  "land": 0
+ },
+ "terminal": {
+  "pass": "环鼓浪屿海上观光 · 今天 10:00 开船",
+  "cleared": true,
+  "sit": false,
+  "fx": false
+ },
+ "ship": {
+  "st": "sail",
+  "tk": {
+   "r": "A",
+   "at": 22200,
+   "buffet": false,
+   "drink": false
+  },
+  "route": "A",
+  "s": 115,
+  "v": 7.585700000002986,
+  "si": 0,
+  "hold": 0,
+  "onboard": true,
+  "seat": null
+ },
+ "booking": false,
+ "prompts": []
+}
