@@ -1,5 +1,5 @@
 // 带鱼回家：只在已买下的帝景苑灶台开工；食材预留，取消返还，成功只给一盘，不让重开面板刷菜。
-import {fishBagId, fishMealId} from './fishgear.js?v=697';
+import {fishBagId, fishMealId} from './fishgear.js?v=698';
 export function makeFishCook(ctx, fish) {
   if (ctx.fishCook) return ctx.fishCook;
   const game = () => ctx.game, toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
@@ -46,7 +46,7 @@ export function makeFishCook(ctx, fish) {
     const f = stock().find(f => f.id === id); if (!opened || !f || starting || active || !atKitchen()) return false;
     starting = true; const run = ++serial; render();
     try {
-      const m = await import('./homecook.js?v=697'); if (run !== serial) return false;
+      const m = await import('./homecook.js?v=698'); if (run !== serial) return false;
       if (!atKitchen() || !reserve(f.n)) {starting = false; render(); return false;}
       panel.style.display = 'none';
       active = m.openHomeCook({dish: 'fish', fishName: f.n, scene: false, allowAgain: false, finishText: '收起 · 菜已放进背包', toast, onEnd: finish, onClose: cleanup});

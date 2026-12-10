@@ -6,7 +6,7 @@
 //   行李拖车：1 号机位左边一圈：航站楼行李口 → 飞机后面货舱口（停 15 秒）→ 绕回来
 //   加油车：停在 1 号机位右翼根后面，车头朝机身
 // 每帧跟着 ctx.onFrame 动；离镜头 1.5 公里外不更新位置
-import {loadVeh} from './tripo_veh.js?v=697';
+import {loadVeh} from './tripo_veh.js?v=698';
 
 export async function makeApron(ctx) {
   const A = ctx.places && ctx.places.airport; if (!A || !A.frame) return null;

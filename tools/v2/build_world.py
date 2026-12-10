@@ -187,6 +187,19 @@ ways = [e for e in els if e['type'] == 'way' and 'geometry' in e]
 ROADFIX = {1459712637: 'tertiary', 911417985: 'tertiary'}
 for w in ways:
     if w['id'] in ROADFIX and 'highway' in w.get('tags', {}): w['tags'] = dict(w['tags'], highway=ROADFIX[w['id']])
+# 八市封路（地编 12-10，总策划）：八市是马路市场、不走车——营平路、古营路整条，开禾路南段（八市那段，第 7 个点 −2077.6, −1990.3 以南）改成步行街；
+#   开禾路北段（往思明西路那头）照旧是车行道。v2/bashi.js 的摊位沿这三段摆
+BASHI_PED, BASHI_SPLIT = {170666753, 170666758}, (106280928, 6)
+_ws = []
+for w in ways:
+    if w['id'] in BASHI_PED and 'highway' in w.get('tags', {}):
+        w['tags'] = dict(w['tags'], highway='pedestrian')
+    elif w['id'] == BASHI_SPLIT[0] and len(w['geometry']) > BASHI_SPLIT[1] + 1:
+        g, k = w['geometry'], BASHI_SPLIT[1]
+        nd = w.get('nodes') or []
+        _ws.append(dict(w, id=-w['id'], geometry=g[k:], nodes=nd[k:], tags=dict(w['tags'], highway='pedestrian')))
+        w['geometry'], w['nodes'] = g[:k + 1], nd[:k + 1]
+ways += _ws
 
 
 def wline(w):
@@ -1396,7 +1409,7 @@ def osm_extra():
 # 高楼实测高度（维基百科“厦门最高建筑列表”等）：GBFP 把鹭江道几栋超高层量成了几米到几十米，
 # 又被鹭江道骑楼当矮楼换掉。OSM 有楼轮廓的直接用 OSM 轮廓（压掉底下的 GBFP 碎块）；只有地块的按地块改高度。
 HFIX_OSM = {}                    # 财富中心、建设银行大厦改成单独建模（LMK['fortune'] / LMK['ccb']），这里只压掉底下的 GBFP 碎块
-HFIX_AREA = {1248805607: 95.6}   # 海滨大厦（鹭江道 52 号，24 层）；国际银行大厦单独建模 LMK['xib']   # 海滨大厦（鹭江道 52 号，24 层）
+HFIX_AREA = {1248805607: 95.6, 539711827: 16.0}   # 海滨大厦（鹭江道 52 号，24 层）；国际银行大厦单独建模 LMK['xib']；体育中心东南粉红屋顶长楼（12-10 游泳馆搬走后还给城市，生成高度 41 米太高，卫星图是低层）   # 海滨大厦（鹭江道 52 号，24 层）
 _hfo, _hfa = [], []
 for w in ways:
     if w['id'] in HFIX_OSM or w['id'] in HFIX_AREA:
