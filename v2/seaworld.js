@@ -4,7 +4,7 @@
 // 只做场地和不动的东西：摩天轮的转盘、吊舱归生图建模（assets/bld/ferris.glb，第 2 批）；没到之前画一圈细线占位（到了自动不画）。
 // 对外：ctx.places.seaworld = {center, entrance, ferris: {hub, axis, R, n, platform, ticket, queue, exit}, fountain, marina: {pier, berths}, shops, benches, spots}
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=705';
+import {makeFolk} from './toyfolk.js?v=706';
 
 const O = [-1990, -5240], SD = [.16, -.987];
 const FERRIS = {s: -42, t: -2, H: 45, R: 40, n: 36};
@@ -211,11 +211,13 @@ export async function makeSeaWorld(ctx) {
     box(s_, t_ - fd * 1.2, .5, 2.4, y0, 1.2, '#d6cdbd');                                                                                        // 后面货架
     box(s_, t_ + fd * 1.53, .05, 2.8, y0 + 2.36, .92, '#ffffff'); SIGNS.push({s: s_, t: t_ + fd * 1.57, y: y0 + 2.4, w: 2.66, h: .84, txt: NM[k], bg: c, face: fd > 0 ? 1 : -1, fit: true});   // 帐篷前沿竖一块大招牌，远处也看得清
     solid(s_ - 1.45, s_ + 1.45, Math.min(t_ - fd * 1.45, t_ + fd * 1.4), Math.max(t_ - fd * 1.45, t_ + fd * 1.4), y0 + 1);
+    cyl(s_, t_, .01, .01, y0 + 2.4, .45, '#2b2b2b'); {const g = new THREE.ConeGeometry(.28, .2, 12, 1, true); const [x, z] = P(s_, t_); g.translate(x, y0 + 2.42, z); add(g, '#3d4246');}   // 帐篷里吊一盏暖灯（地编 12-10）
+    {const g = new THREE.SphereGeometry(.15, 10, 6); const [x, z] = P(s_, t_); g.translate(x, y0 + 2.3, z); add(g, '#ffc566', 'lit');}
     STALL.push({s: s_, t: t_, fd, n: NM[k]});}
   // 过道灯串：两排帐篷顶之间拉 8 根，夜里亮
   for (let k = 0; k < 8; k++) {const s_ = -53 + k * 6, a = W3(s_, 42.4, y0 + 2.7), b = W3(s_, 49.6, y0 + 2.7), N = 10; let prev = a;
     for (let j = 1; j <= N; j++) {const u = j / N, p = [a[0] + (b[0] - a[0]) * u, a[1] - Math.sin(u * PI) * .45, a[2] + (b[2] - a[2]) * u]; beam(prev, p, .01, '#2b2b2b'); prev = p;
-      if (j < N) {const g = new THREE.SphereGeometry(.07, 6, 4); g.translate(p[0], p[1] - .08, p[2]); add(g, ['#ffd27a', '#ff8a8a', '#8ad0ff', '#b7ff8a'][(j + k) % 4], 'lit');}}}
+      if (j < N) {const g = new THREE.SphereGeometry(.14, 8, 5); g.translate(p[0], p[1] - .12, p[2]); add(g, ['#ffd27a', '#ff8a8a', '#8ad0ff', '#b7ff8a'][(j + k) % 4], 'lit');}}}
   {const s_ = MKT.s0 + 1.5, t_ = AISLE.t; for (const e of [-3.1, 3.1]) box(s_, t_ + e, .15, .15, y0, 3.3, '#b5651d'); box(s_, t_, 6.5, .2, y0 + 3.2, .5, '#b5651d');   // 市集南口门头
     SIGNS.push({s: s_ + .12, t: t_, y: y0 + 3.22, w: 5.6, h: .46, txt: '海上世界 · 文创小吃市集', bg: '#b5651d', face: -1, ss: 1});}
   // 美食区：市集北头外面 6 套遮阳伞桌椅（伞下的人跟着上面那套一起生成）
@@ -266,6 +268,9 @@ export async function makeSeaWorld(ctx) {
       water: new THREE.MeshStandardMaterial({vertexColors: true, roughness: .05, metalness: .2, transparent: true, opacity: .75}), glass: new THREE.MeshStandardMaterial({vertexColors: true, roughness: .1, metalness: .3, emissive: '#ffe7b0', emissiveIntensity: 0})};
     for (const [k, arr] of Object.entries(GR)) {if (!arr.length) continue; mats[k].userData.noToy = true; const me = new THREE.Mesh(mergeGeometries(arr), mats[k]); me.name = 'seaworld_' + k; me.castShadow = k === 'fix'; me.receiveShadow = true; scene.add(me); MESH[k] = me;}
     (ctx.onTod = ctx.onTod || []).push(tt => {mats.lit.emissiveIntensity = 1.4 * (tt.night || 0); mats.glass.emissiveIntensity = .6 * (tt.night || 0);});}
+  // 市集夜里：过道上 4 盏小范围暖色点光（白天强度 0，不增减灯的个数免得重编译）
+  {const LTS = []; for (const s_ of [-47, -35, -23, -11]) {const L = new THREE.PointLight('#ffc070', 0, 11, 1.6); L.position.set(...W3(s_, AISLE.t, y0 + 2.6)); L.castShadow = false; scene.add(L); LTS.push(L);}
+    (ctx.onTod = ctx.onTod || []).push(tt => {for (const L of LTS) L.intensity = 9 * (tt.night || 0);});}
   // 喷泉水柱（透明，上下起伏）
   const jm = new THREE.MeshStandardMaterial({color: '#cfeefc', transparent: true, opacity: .55, roughness: .1, emissive: '#7fd0ff', emissiveIntensity: .15}); jm.userData.noToy = true;
   const jets = JETS.map(([s, t]) => {const g = new THREE.CylinderGeometry(.06, .14, 1, 8); g.translate(0, .5, 0); const me = new THREE.Mesh(g, jm); const [x, z] = P(s, t); me.position.set(x, y0 + .55, z); scene.add(me); return me;});
