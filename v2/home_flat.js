@@ -6,8 +6,8 @@
 // 家具全用「按材质合批」的盒子、圆柱（InstancedMesh），一套房几十次绘制
 // 交互（按 F）：床睡觉、灶台做饭（煮面 / 家常菜小游戏 homecook.js）、电视（media.js）、洗澡、冰箱（grocery.js）、泡茶、洗衣机……
 //   没买的是样板间：能参观、开电视，睡觉做饭洗澡这些提示「买下后可用」
-import {sharedUI} from './mall_act.js?v=719';
-import {makePlayer, filmList} from './media.js?v=719';
+import {sharedUI} from './mall_act.js?v=720';
+import {makePlayer, filmList} from './media.js?v=720';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const FONT = '"PingFang SC","Microsoft YaHei",sans-serif';
@@ -276,7 +276,7 @@ export function makeFlat(ctx, S) {
   };
   let hold = null;
   async function homeCook(dish, at) {
-    try {const m = await import('./homecook.js?v=719'); const P = ctx.__P; hold = P ? {x: P.x, y: P.y, z: P.z} : null; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
+    try {const m = await import('./homecook.js?v=720'); const P = ctx.__P; hold = P ? {x: P.x, y: P.y, z: P.z} : null; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
       if (ctx.panelMode) ctx.panelMode('homecook', true); if (window.xmUI && xmUI.hold) xmUI.hold('homecook');
       const done = () => {hold = null; if (ctx.panelMode) ctx.panelMode('homecook', false); if (window.xmUI && xmUI.release) xmUI.release('homecook');};
       m.openHomeCook({dish, scene: false, allowAgain: false, toast, finishText: '吃掉', onClose: done, onEnd: r => {done(); if (!r || r.quit) return;
@@ -333,6 +333,7 @@ export function makeFlat(ctx, S) {
    for (const b of BAT.values()) {const im = new T.InstancedMesh(b.geo, b.mat, b.m.length); b.m.forEach((m, i) => im.setMatrixAt(i, m)); im.instanceMatrix.needsUpdate = true; if (b.c) {const C = new T.Color(); b.c.forEach((c, i) => im.setColorAt(i, C.set(c))); im.instanceColor.needsUpdate = true;} im.receiveShadow = true; im.frustumCulled = false; g.add(im);} BAT.clear();}
   const api = {LIT, lightAt, g, L2W, W2L, Y, H, M, TM, tex, B, Cy, Sp, E, Cn, one, fr, floor, ceiling, wall, win, curtain, glassM, tiles, picture, fan, lamp, tube, panel, pool, lampM, shadeM, nightK, puff, addTV, addWalk, addSolid, addIA, KIT, owned, cut, menu, toast, inside, walkable, ensure, built: () => built, tvOn: t => !!(tv && tv.on && (!t || t === tv)),
     // 生图建模 12-11 装修：后加的家具（建完以后才挂上去的）也要吃室内灯、夜里变暖；家具碰撞能删
+    findIA: id => IA.find(o => o.id === id), dims: () => [S.W, S.D],   // 生图建模 12-11：宠物用品纸箱找门口空地用
     litPatch: m => {litPatch(m); if (!m.userData.warmed) {m.userData.warmed = true; WARM.push(m); lastK = -1;}}, solids: SOLID};
   function ensure() {if (built) return; built = true; S.build(api); finalize(); lastK = -1; lightUpdate(); g.updateMatrixWorld(true);
     // 室内灯光：包围盒、灯位、世界 → 户型的矩阵；把屋里的不透明材质都接上（灯多于 NL 盏时留前面的）

@@ -7,9 +7,9 @@
 // 性格（pet_breeds.js TRAITS）：黏人（进门来迎、蹭得多、亲密度涨得快）、贪吃（饿得快、碗空了追着你叫）、调皮（跑酷、推东西、玩得多）、
 //   爱叫（常喵喵叫）、胆大 / 胆小（胆大叼玩具给你；胆小进门先躲窝里）。
 // 对外：ctx.pets = {list, at(home), add(o), canAdd(home), pickHome(), kibble(), eatKibble(), body(id), HOMES, MAX}
-import {makeCat} from './cat.js?v=719';
-import {BREED, dressCat, rollTraits, traitTags, CAT_NAMES} from './pet_breeds.js?v=719';
-import {SLOTS} from './decor_data.js?v=719';
+import {makeCat} from './cat.js?v=720';
+import {BREED, dressCat, rollTraits, traitTags, CAT_NAMES} from './pet_breeds.js?v=720';
+import {SLOTS} from './decor_data.js?v=720';
 
 export const PET_HOMES = ['dijing', 'conrad', 'bnb', 'lianban', 'shangcheng', 'hupan', 'taiwan', 'jinshang'];
 

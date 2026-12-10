@@ -1,8 +1,8 @@
 // 网购 App 里的「装修」「家电」两个页签（生图建模 · 2026-12-11，装修第三批）
 // 流程：选房间 → 选家具位 → 四种风格卡片 → 下单；30～60 游戏分钟后纸箱送进家里，走过去按 F 拆箱安装；换风格旧的退一半钱
 // 只管界面，规则都在 home_jinshang.js 的 ctx.decor（order / install / price …）
-import {makeDecorKit, FURN, APPL, accentWall} from './decor_furn.js?v=719';
-import {TYPES as TY} from './decor_data.js?v=719';
+import {makeDecorKit, FURN, APPL, accentWall} from './decor_furn.js?v=720';
+import {TYPES as TY} from './decor_data.js?v=720';
 const C = () => window.__v2 && window.__v2.ctx;
 // ---------- 实物缩略图：用游戏的渲染器离屏画一张（2 倍大再缩小 = 抗锯齿），按「家具类型:风格」缓存 ----------
 const TH = {}; let TK = null;
@@ -50,6 +50,7 @@ function line(d, s) {const t = d.TYPES[s[2]], q = stat(d, s[0]);
 
 export function renoHTML(tab) {const d = D(), c = C();
   if (!d) return '<div class="card tip">装修还没准备好……</div>';
+  if (tab === 'pet') return petHTML(d);
   const k = d.unit();
   if (!d.owned() || !k) return `<div class="card xl-empty"><b>${d.owned() ? '还没选户型' : '还没有能装修的房子'}</b><span>${d.owned() ? '去金尚小区 3 楼，在主卧床垫那里按 F 选一户' : '金尚小区的简装老房可以从毛坯一件件装起来：在「房产」里买下（¥1200），进屋选一户'}</span></div>`;
   const U = c.homeJinshang.UNITS[k], S = d.SLOTS[k], head = `<div class="lb xl-lb">金尚小区 · ${esc(U.n)} · ${U.area} ㎡</div>`;
@@ -82,9 +83,19 @@ ${q.cur ? '<button class="b2" disabled>已装</button>' : busy ? '<button class=
   return h.replace(head, head + `<div class="card tip">全屋已装 ${done} / ${all} 件 · 先选房间，再选家具和风格</div>`);
 }
 export function renoClick(k, a, b) {const d = D(); if (!d) return;
+  if (k === 'dkpet') {const it = (d.petItems ? d.petItems() : []).find(q => q.id === a); if (!it) return; const r = d.order({kind: 'pet', ...it}); note(r === true ? `下单成功：${it.n} · 30～60 分钟送到${d.homeName(d.petHome())}` : (r || '没买成'), r !== true); return;}
   if (k === 'dkroom') {room = a; slot = null; msg = null; render(); top(); return;}
   if (k === 'dkslot') {slot = a; msg = null; render(); top(); return;}
   if (k === 'dkback') {if (slot) slot = null; else room = null; msg = null; render(); top(); return;}
   if (k === 'dkbuy') {const r = d.order(a, b); if (r === true) {const s = d.slotOf(a), t = d.TYPES[s[2]]; note(`下单成功：${stName(d, b)}${t.n} · 30～60 分钟送到家`);} else note(r || '没买成', true);}
 }
 export function renoReset() {msg = null;}
+// 「宠物」页签：商品由地编 ctx.decor.addPetItems([...]) 注册；纸箱送到当前设定的家（哪一套都行）
+function petHTML(d) {const L = d.petItems ? d.petItems() : [];
+  if (!L.length) return '<div class="card xl-empty"><b>🐾 宠物店即将开业</b><span>猫粮、狗粮、猫砂、玩具、窝……开张以后在这里下单，纸箱送到你设定的家。</span></div>';
+  const home = d.petHome(), now = d.clock(), sh = d.petShip(), bx = d.petBoxes();
+  let h = `<div class="lb xl-lb">${home ? `送到：${esc(d.homeName(home))}` : '还没设家 · 先在「房产」里设一个家'}</div>${msgHTML()}`;
+  for (const it of L) {const w = sh.filter(x => x.id === it.id), b = bx.filter(x => x.id === it.id), soon = w.length ? Math.max(1, Math.round(Math.min(...w.map(x => x.due)) - now)) : 0;
+    const st = [b.length ? `<b style="color:#d65a31">${b.length} 箱到了 · 回家按 F 拆开</b>` : '', w.length ? `${w.length} 箱在路上 · 最快 ${soon} 分钟` : ''].filter(Boolean).join(' · ');
+    h += `<div class="xl-fu">${ic(esc(it.icon || '🐾'), '#f6e7d6')}<div class="n"><b>${esc(it.n)}</b><small>${yuan(it.price)}${it.sub ? ' · ' + esc(it.sub) : ''}</small>${st ? `<small>${st}</small>` : ''}</div><button class="b1" data-xl="dkpet:${esc(it.id)}"${home ? '' : ' disabled'}>下单</button></div>`;}
+  return h + '<div class="card tip">30～60 分钟送到家，纸箱放在进门往里一点的地上；走过去按 F 拆开。</div>';}

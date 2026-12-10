@@ -6,11 +6,12 @@
 // 室内是毛坯：水泥地、白腻子墙、灯泡吊在电线上；卫生间有坐便和淋浴、厨房有水泥台和水槽，主卧地上一张床垫（买下选定以后才有），能睡。
 // 进出：北面两个单元门按 F「上楼」（过场）到 3 楼楼梯间；楼梯间按 F 下楼。
 // 对外：ctx.homeJinshang = {fl, UNITS, pick(), choose(k), openPicker(), SITE, Y3, L2W, W2L}；装修（第二批起）按 UNITS[k] 的房间摆家具。
-import {makeFlat, makeWinLights, makeYardLights, FURN} from './home_flat.js?v=719';
-import {sharedUI} from './mall_act.js?v=719';
-import {SLOTS, TYPES, STYLES, STYLE_ORDER, slotPrice} from './decor_data.js?v=719';
-import {makeAppl} from './decor_appl.js?v=719';
-import {makeDecorKit, FURN as DFURN, APPL, parcel, accentWall, curtains, ceilingLamp} from './decor_furn.js?v=719';
+import {makeFlat, makeWinLights, makeYardLights, FURN} from './home_flat.js?v=720';
+import {sharedUI} from './mall_act.js?v=720';
+import {SLOTS, TYPES, STYLES, STYLE_ORDER, slotPrice} from './decor_data.js?v=720';
+import {makeAppl} from './decor_appl.js?v=720';
+import {makePetParcels} from './decor_pet.js?v=720';
+import {makeDecorKit, FURN as DFURN, APPL, parcel, accentWall, curtains, ceilingLamp} from './decor_furn.js?v=720';
 
 const C0 = {x: 5676.2, z: -5906.5}, A = -13 * Math.PI / 180;   // 楼中心、朝向（长边朝东偏南 13°）
 const L = 41.9, D = 8.4, FH = 2.9, BASE = .45, NF = 7, FLOOR = 2;   // 楼长、楼深、层高、勒脚、层数、卖的是第 3 层（下标 2）
@@ -282,6 +283,9 @@ export function makeJinshang(ctx) {
     fill(st, kinds = ['furn', 'finish']) {const k = pick(); if (!k) return false; const S2 = ((ST.decor = ST.decor || {})[k] = {}); for (const s of SLOTS[k]) if (kinds.includes(TYPES[s[2]].kind)) S2[s[0]] = TYPES[s[2]].kind === 'app' ? 'std' : st; saveST(); rebuild(k); return true;},
     clear() {const k = pick(); if (!k) return false; (ST.decor = ST.decor || {})[k] = {}; saveST(); rebuild(k); return true;}};
   ctx.decor = Object.assign(ctx.decor || {}, decor);
+  // 宠物用品（第②种接法，地编调）：order({kind: 'pet', …}) 送到当前设定的家；addPetItems 注册商品给网购「宠物」页签
+  {const PET = makePetParcels(ctx, {clock, toast, emitL}), order0 = decor.order;
+    Object.assign(ctx.decor, {order: (id, st) => id && typeof id === 'object' ? PET.order(id) : order0(id, st), addPetItems: PET.addPetItems, petItems: PET.items, petShip: PET.ship, petBoxes: PET.boxes, petSpot: PET.spot, petHome: PET.curHome, homeName: PET.homeName});}
   fl.J1 = makeFlat(ctx, {id: 'jinshang_1', home: 'jinshang', name: '金尚小区 · 1 单元 3 楼', O: {x: SITE.x, z: SITE.z, a: SITE.a, y: Y3}, W: JW.J1, D, H: 2.75, bb: [-.2, -1.4, JW.J1, D + .2], style: STY, build: f => buildJ(f, 'J1')});
   {const [x, z] = L2W(JOFF.J2, 0); fl.J2 = makeFlat(ctx, {id: 'jinshang_2', home: 'jinshang', name: '金尚小区 · 2 单元 3 楼', O: {x, z, a: SITE.a, y: Y3}, W: JW.J2, D, H: 2.75, bb: [0, -1.4, JW.J2 + .2, D + .2], style: STY, build: f => buildJ(f, 'J2')});}
 

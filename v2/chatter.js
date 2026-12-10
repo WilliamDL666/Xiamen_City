@@ -4,11 +4,11 @@
 // 说话的人：街上的行人 ctx.peds（street.js，只在玩家 220 米内生成）+ toyfolk.js 摆的小人（地铁站台、商场、邮轮码头……，按实例化网格的包围球先筛附近的）。
 // 开车、打工 C 模式 / 功夫茶 / 沙狐球（body.xscene）、拍照模式、弹窗暂停（xmUI.held）时不出。
 // 性能：每 0.5 秒查一次附近的人；平时每帧只更新正在说话那一个的气泡位置。
-import {makeFolk} from './toyfolk.js?v=719';
+import {makeFolk} from './toyfolk.js?v=720';
 
 export async function makeChatter(ctx) {
   const {THREE, scene} = ctx;
-  const TX = await fetch('./data/content/chatter.json?v=719').then(r => r.json()).catch(() => null);
+  const TX = await fetch('./data/content/chatter.json?v=720').then(r => r.json()).catch(() => null);
   if (!TX) return null;
   const pick = a => a && a.length ? a[Math.floor(Math.random() * a.length)] : '';
 
