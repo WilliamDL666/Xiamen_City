@@ -5,10 +5,12 @@
 // 另外自己管：BRT 快速公交（只跑 data/brt.json 的 BRT 高架专用道，双向靠右）、共享单车（停在公交站旁、地铁口，镜头附近才摆）
 // 观光电瓶车只在环岛路、厦大一带的车道上出现（离开那一带就收掉）
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {MORE_CARS} from './vehicle_catalog.js?v=707';
+import {makeNewCar} from './vehicle_models.js?v=707';
 
 export function makeStreetCars(ctx, {ST, ground}) {
   const {THREE, GL, scene} = ctx;
-  const VER = '?v=706';
+  const VER = '?v=707';
   // 车型：w = 车道上出现的权重；len = 车长（跟车、碰撞用）；hiOnly：只有一档；hiFile：近处那档另用一个文件（出租车：第一批玩家车 1.25 万面带内饰，街上用减面的 car_taxi_st 4k / car_taxi_lo 1.5k，tools/v2/bld/cars/taxi_lo.py）
   const K = {
     car_ev_ride: {w: 20, len: 4.4}, car_hatch: {w: 13, len: 4.0}, car_mpv: {w: 8, len: 5.1}, car_taxi: {w: 12, len: 4.5, hiFile: 'car_taxi_st'},
@@ -18,6 +20,7 @@ export function makeStreetCars(ctx, {ST, ground}) {
     car_ambulance: {w: 1.2, len: 5.5, n: 8}, truck_fire: {w: .8, len: 9.0, n: 6}, truck_sanitation: {w: 1.2, len: 6.0, n: 8}, truck_sprinkler: {w: .8, len: 8.0, n: 6},
     truck_mixer: {w: 1.2, len: 9.0, n: 8}, truck_box: {w: 2.2, len: 7.0, n: 12}, bus_tour: {w: 1.5, len: 12, n: 8}, bus_school: {w: 1.0, len: 9.0, n: 6},
   };
+  for (const c of MORE_CARS.filter(c => c.body)) K[c.glb] = {w: c.id === 'wedge' ? .6 : 3, len: c.len, native: c, n: 12};
   const NEAR = 60;                                   // 近处 / 远处分界（米）；生图建模 2026-11-30 降面数：90 → 60（近处那档投影，远处不投影）
   const uLit = {value: .25}, uSirR = {value: 0}, uSirB = {value: 0};
   const mat = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .55, metalness: 0}); mat.userData.noToy = true;
@@ -33,7 +36,7 @@ export function makeStreetCars(ctx, {ST, ground}) {
     sc.updateMatrixWorld(true);
     const opq = [], gls = [];
     sc.traverse(o => {
-      if (!o.isMesh) return;
+      if (!o.isMesh || o.userData.playerOnlyBadge) return;
       for (let p = o; p; p = p.parent) if (/^(interior|steer|eye)/.test(p.name)) return;     // 第一批的车：内饰、方向盘不要
       const m = o.material, glass = !!m.userData.glass;
       let g = o.geometry.clone().applyMatrix4(o.matrixWorld);
@@ -52,13 +55,13 @@ export function makeStreetCars(ctx, {ST, ground}) {
   const inst = (geo, m, n) => {const im = new THREE.InstancedMesh(geo, m, n); im.count = 0; im.visible = false; im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true; if (m === glassMat) {im.castShadow = false; im.renderOrder = 2;} scene.add(im); return im;};
   const load = async key => {
     const k = K[key], n = k.n || 40;
-    const hi = bake((await GL.loadAsync(`../assets/cars/${k.hiFile || key}.glb${VER}`)).scene, k.glass);
-    const lo = k.hiOnly ? hi : bake((await GL.loadAsync(`../assets/cars/${key}_lo.glb${VER}`)).scene, false);
+    const hi = bake(k.native ? makeNewCar(THREE, k.native).group : (await GL.loadAsync(`../assets/cars/${k.hiFile || key}.glb${VER}`)).scene, k.glass);
+    const lo = k.hiOnly ? hi : bake(k.native ? makeNewCar(THREE, k.native, true).group : (await GL.loadAsync(`../assets/cars/${key}_lo.glb${VER}`)).scene, false);
     T[key] = {hi: inst(hi.g, mat, n), lo: k.hiOnly ? null : inst(lo.g, mat, n), ghi: hi.glass ? inst(hi.glass, glassMat, n) : null, c: [0, 0], n, geoLo: lo.g, geoHi: hi.g};
     if (T[key].lo) T[key].lo.castShadow = false;                 // 性能：远处那档不投影子（90 米外看不出来，省阴影那一遍的绘制）
     if (key === 'bike_share') T[key].hi.castShadow = false;
   };
-  const api = {ok: false, K, CLEN: {}};
+  const api = ctx.streetCars = {ok: false, K, CLEN: {}};
   for (const [k, v] of Object.entries(K)) api.CLEN[k] = v.len;
   const ready = Promise.all(Object.keys(K).map(k => load(k).catch(e => console.warn('街车模型没读到', k, e)))).then(() => {api.ok = Object.keys(T).length > 0; initBikes();});
   api.ready = ready;

@@ -1,6 +1,6 @@
 // 开车：一辆车（Kenney 轿车，缩放到 4.5 米），WASD/方向键开，空格手刹，R 回到最近的路上
 // 路面高度跟着地形 + 桥面/高架（ctx.surfaces），只有真实的楼会撞；开不进海
-import {makeToy} from './toy.js?v=706';
+import {makeToy} from './toy.js?v=707';
 
 export async function makeDrive(ctx) {
   const {THREE, scene, ground} = ctx;
@@ -34,7 +34,7 @@ export async function makeDrive(ctx) {
   bike.visible = false; scene.add(bike);
   // 换成生图建模的新电动车 assets/cars/bike_delivery.glb（读不到就继续用上面的玩具车）；骑手还是原来那个戴黄头盔的小人。节点：wheel-front-left / wheel-back-left（绕本地 X 转）、steer（整个车把，绕本地 Z 转）、eye（骑手眼睛）
   let bikeSteer = null, bikeQ0 = null, bikeEye = null;
-  (async () => {try {const {GLTFLoader} = await import('three/addons/loaders/GLTFLoader.js'); const sc = (await new GLTFLoader().loadAsync('../assets/cars/bike_delivery.glb?v=706')).scene, ws = [];
+  (async () => {try {const {GLTFLoader} = await import('three/addons/loaders/GLTFLoader.js'); const sc = (await new GLTFLoader().loadAsync('../assets/cars/bike_delivery.glb?v=707')).scene, ws = [];
     sc.traverse(o => {if (/^wheel-(front|back)-(left|right)$/.test(o.name)) ws.push(o); else if (o.name === 'steer') bikeSteer = o; else if (o.name === 'eye') bikeEye = o; if (o.isMesh) {o.castShadow = true; if (o.material && o.material.userData) o.material.userData.toy = true;}});
     if (!ws.length) return; for (const ch of [...bike.children]) if (ch !== SC.rider) bike.remove(ch);
     bike.add(sc); bike.userData.wheels = ws; bikeQ0 = bikeSteer ? bikeSteer.quaternion.clone() : null; SC.rider.position.set(0, .40, -.33);   // 新车坐垫面高 0.92、中心在 z -0.32
@@ -73,11 +73,11 @@ export async function makeDrive(ctx) {
     let y = -1e9; for (const f of ctx.surfaces) {const h = f(S.x, S.z, ground(S.x, S.z) + 2); if (h !== null && h !== undefined && h > y) y = h;}
     S.y = Math.max(y, ground(S.x, S.z));
   }
-  const corners = (x, z, yaw) => {const s = Math.sin(yaw), c = Math.cos(yaw), L = V.hl, Wd = V.hw; return [[L, Wd], [L, -Wd], [-L, Wd], [-L, -Wd]].map(([f, r]) => [x + s * f + c * r, z + c * f - s * r]);};
+  const corners = (x, z, yaw, L = V.hl, Wd = V.hw) => {const s = Math.sin(yaw), c = Math.cos(yaw); return [[L, Wd], [L, -Wd], [-L, Wd], [-L, -Wd]].map(([f, r]) => [x + s * f + c * r, z + c * f - s * r]);};
   // 车身是个矩形：楼（沿车身一圈 12 个点 + 楼角插进车身）、护栏、树干 / 路灯 / 街具 / 公交站、路上的车、行人，都不许穿过去
   let lastHit = '';
-  function hit(x, z, yaw, y) {
-    const s = Math.sin(yaw), c = Math.cos(yaw), L = V.hl, Wd = V.hw;
+  function hit(x, z, yaw, y, probe = false) {
+    const s = Math.sin(yaw), c = Math.cos(yaw), L = probe.hl || V.hl, Wd = probe.hw || V.hw;
     const loc = (px, pz) => {const dx = px - x, dz = pz - z; return [dx * s + dz * c, dx * c - dz * s];};   // 世界 → 车身坐标（前、右）
     const inBox = (px, pz, m) => {const [f, r] = loc(px, pz); return Math.abs(f) < L + m && Math.abs(r) < Wd + m;};
     const P_ = []; for (const f of [-1, -.5, 0, .5, 1]) for (const r of [-1, 1]) P_.push([x + s * f * L + c * r * Wd, z + c * f * L - s * r * Wd]);
@@ -85,17 +85,17 @@ export async function makeDrive(ctx) {
     if (P_.some(([px, pz]) => ctx.blockedB ? ctx.blockedB(px, pz, y + .5) : ctx.blocked(px, pz, y + .5))) {lastHit = 'bld'; return true;}
     const R = L + 1, x0 = x - R, x1 = x + R, z0 = z - R, z1 = z + R;
     if (ctx.collIn && ctx.collIn(x0, z0, x1, z1, o => {if (o.y0 !== undefined && (y + .5 > o.y1 || y + 1.6 < o.y0)) return false; for (const [px, pz] of o.p) if (px > x0 && px < x1 && pz > z0 && pz < z1 && inBox(px, pz, 0)) return true; return false;})) {lastHit = 'bld'; return true;}
-    const cs = corners(x, z, yaw);
+    const cs = corners(x, z, yaw, L, Wd);
     if (ctx.railBox && ctx.railBox([cs[0], cs[1], cs[3], cs[2]], y + .3)) {lastHit = 'rail'; return true;}
     // 小障碍（路灯、树干、站牌……）登记时没有高度：底座按它所在位置的地面算，只有车身高度和它重叠（底座下 1.5 米 ~ 底座上 3.5 米）才算撞上，
     // 这样桥上的车不会被桥下的路灯、树卡住（桥面一般比下面的路高 4.5 米以上）；护栏走上面的 railBox，不受影响
-    const sturdy = veh === 'car' && ctx.carFx && ctx.carFx().sturdy;   // 硬派越野（玩法设计 2026-11-30）：1.2 米以下的矮街具（垃圾桶、路桩、长椅、消防栓）直接压过去
+    const sturdy = !probe && veh === 'car' && ctx.carFx && ctx.carFx().sturdy;   // 硬派越野（玩法设计 2026-11-30）：1.2 米以下的矮街具（垃圾桶、路桩、长椅、消防栓）直接压过去
     if (ctx.obsIn && ctx.obsIn(x0, z0, x1, z1, (ox, oz, r, h) => {if (sturdy && (h ?? 6) < 1.2) return false; const gb = ground(ox, oz); return y > gb - 1.5 && y < gb + 3.5 && inBox(ox, oz, r);})) {lastHit = 'obs'; return true;}
     const T = ctx.traffic;
     if (T) for (const t of T.cars) {
       if (Math.abs(t.x - x) > 9 || Math.abs(t.z - z) > 9) continue;
       const hl = ((T.CLEN && T.CLEN[t.t]) || 3.3) / 2 - .8, ts = Math.sin(t.yaw), tc = Math.cos(t.yaw);
-      for (const k of [-1, 0, 1]) if (inBox(t.x + ts * hl * k, t.z + tc * hl * k, .85)) {lastHit = 'car'; t.v = 0; return true;}
+      for (const k of [-1, 0, 1]) if (inBox(t.x + ts * hl * k, t.z + tc * hl * k, .85)) {lastHit = 'car'; if (!probe) t.v = 0; return true;}
     }
     if (ctx.peds) for (const p of ctx.peds) if (Math.abs(p.x - x) < 5 && Math.abs(p.z - z) < 5 && inBox(p.x, p.z, .3)) {lastHit = 'ped'; return true;}
     return false;
@@ -126,7 +126,8 @@ export async function makeDrive(ctx) {
   }
   function update(dt, keys) {
     const up = keys.KeyW || keys.ArrowUp, dn = keys.KeyS || keys.ArrowDown, lf = keys.KeyA || keys.ArrowLeft, rt = keys.KeyD || keys.ArrowRight, hb = keys.Space;
-    if (dt > 0 && S.on) stuckCheck(dt, up, dn);
+    const energyBlocked = ctx.vehicleEnergy && !ctx.vehicleEnergy.canDrive();
+    if (dt > 0 && S.on && !energyBlocked) stuckCheck(dt, up, dn);
     // 油门、刹车、倒车
     const MAX = V.MAX, ACC = V.ACC, BRK = V.BRK;
     if (up) S.v += (S.v < 0 ? BRK : ACC * (1 - Math.max(0, S.v) / MAX)) * dt;
@@ -134,12 +135,14 @@ export async function makeDrive(ctx) {
     else S.v -= Math.sign(S.v) * Math.min(Math.abs(S.v), 2.2 * dt);
     if (hb) S.v -= Math.sign(S.v) * Math.min(Math.abs(S.v), 14 * dt);
     S.v = Math.max(veh === 'bike' ? -2 : -7, Math.min(MAX, S.v));
+    if (energyBlocked) S.v = 0;
     // 转向：速度越快打得越小
     const tgt = (lf ? 1 : 0) - (rt ? 1 : 0), maxS = .55 * (V.steer || 1) / (1 + Math.abs(S.v) * .06);
     S.steer += (tgt * maxS - S.steer) * Math.min(1, dt * 6);
     const yawRate = S.v * Math.tan(S.steer) / V.wb * (hb ? 1.4 : 1);
     const nyaw = S.yaw + yawRate * dt;
-    const nx = S.x + Math.sin(nyaw) * S.v * dt, nz = S.z + Math.cos(nyaw) * S.v * dt;
+    const wanted = S.v * dt, travelled = Math.sign(wanted) * (ctx.vehicleEnergy ? ctx.vehicleEnergy.allowance(Math.abs(wanted)) : Math.abs(wanted));
+    const nx = S.x + Math.sin(nyaw) * travelled, nz = S.z + Math.cos(nyaw) * travelled;
     const f = floor(nx, nz, S.y);
     if (f < -1e8 || hit(nx, nz, nyaw, S.y) || f > S.y + 1.2) {   // 撞楼、撞树、撞车、开到海边：弹回来
       if (Math.abs(S.v) > 2.5 && f > -1e8) {S.hits = (S.hits || 0) + (ctx.crashMul ? ctx.crashMul() : 1); S.bump = .25;}
@@ -147,7 +150,9 @@ export async function makeDrive(ctx) {
       if (!hit(S.x, S.z, nyaw, S.y)) S.yaw = nyaw * .5 + S.yaw * .5;   // 只在原地转不会卡进去的时候才跟着转
     }
     else {
+      if (dt > 0 && S.on) ctx.vehicleEnergy?.consume(Math.abs(travelled));
       S.x = nx; S.z = nz; S.yaw = nyaw;
+      if (Math.abs(travelled) < Math.abs(wanted)) S.v = 0;
       if (f < S.y - .15) {S.vy -= 22 * dt; S.y = Math.max(f, S.y + S.vy * dt);} else {S.vy = 0; S.y += (f - S.y) * Math.min(1, dt * 14);}
     }
     // 车身前后、左右的倾斜跟着路面
@@ -209,7 +214,7 @@ export async function makeDrive(ctx) {
     cam.position.copy(camPos); cam.lookAt(look);
   }
   return {
-    S, car, bike, update, camera, zoom, cycleCam, unstick, get camMode() {return CAMS[camMode];}, placeOnRoad, setVehicle, setCarModel, flashLights, hit, get lastHit() {return lastHit;}, get vehicle() {return veh;}, get parked() {return parked;},
+    S, car, bike, update, camera, zoom, cycleCam, unstick, get carModelId() {return mdl?.vehicleId || 'mint';}, get camMode() {return CAMS[camMode];}, placeOnRoad, setVehicle, setCarModel, flashLights, hit, get lastHit() {return lastHit;}, get vehicle() {return veh;}, get parked() {return parked;},
     start(x, z) {placeOnRoad(x, z); S.on = true; parked = false; vis(); update(0, {}); },
     resume() {S.on = true; parked = false; S.v = 0; vis(); update(0, {});},             // 停在路边的车直接开走（上车动画之后）
     park(v = true) {parked = v; if (v) {S.on = false; S.v = 0;} vis(); if (v) update(0, {});},   // 车停着（人下车了 / 叫车到路边）

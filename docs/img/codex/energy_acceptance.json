@@ -1,0 +1,41 @@
+{"version": 707, "date": "2026-12-11", "logicChecks": 15, "syntaxModules": 12, "catalogCount": 26, "readyStations": 12, "staticBlockedPaths": 0, "cleanup": {"restored": true, "keys": 33}, "consoleErrorsFinal": 0,
+"models": [
+{"id": "wedge", "wheels": 4, "doors": ["fr", "fl"], "tri": 710, "modUI": true},
+{"id": "evsuv", "wheels": 4, "doors": ["fr", "fl"], "tri": 868, "modUI": true},
+{"id": "evmini", "wheels": 4, "doors": ["fr", "fl"], "tri": 868, "modUI": true},
+{"id": "mpv", "wheels": 4, "doors": [], "tri": 5982, "modUI": true},
+{"id": "evsedan", "wheels": 4, "doors": ["fl", "fr", "rl", "rr"], "tri": 20071, "modUI": true},
+{"id": "pickup", "wheels": 4, "doors": [], "tri": 17304, "modUI": true}
+],"stationPaths": [
+{"id": "osm_node_4332353319", "type": "fuel", "offset": 20, "staticClear": true},
+{"id": "osm_way_386929833", "type": "fuel", "offset": 10, "staticClear": true},
+{"id": "osm_way_398542755", "type": "fuel", "offset": 50, "staticClear": true},
+{"id": "osm_way_410030486", "type": "fuel", "offset": 30, "staticClear": true},
+{"id": "osm_way_435321040", "type": "fuel", "offset": 10, "staticClear": true},
+{"id": "osm_way_578317270", "type": "electric", "offset": 20, "staticClear": true},
+{"id": "osm_way_1058775924", "type": "fuel", "offset": 20, "staticClear": true},
+{"id": "game_charge_7", "type": "electric", "offset": 85, "staticClear": true},
+{"id": "game_charge_8", "type": "electric", "offset": 85, "staticClear": true},
+{"id": "game_charge_9", "type": "electric", "offset": 10, "staticClear": true},
+{"id": "game_charge_10", "type": "electric", "offset": 0, "staticClear": true},
+{"id": "game_charge_11", "type": "electric", "offset": 10, "staticClear": true}
+],"flow": [
+{"check": "油耗尽后踩油门4秒", "amount": 0, "moved": 0, "speed": 0},
+{"check": "补给取消不扣费", "moneyBefore": 20000, "moneyAfter": 20000, "amount": 0, "fill": false},
+{"check": "油车补满只扣一次", "moneyBefore": 20000, "moneyAfter": 19616, "amount": 48, "cost": 384},
+{"check": "满油重复E不收费", "money": 19616, "unchanged": true},
+{"check": "电耗尽后踩油门4秒", "amount": 0, "moved": 0, "speed": 0},
+{"check": "空电付费应急补给", "before": 18056, "after": 18016, "amount": 3},
+{"check": "电车补满只扣一次", "before": 18016, "after": 17978, "amount": 28, "fill": false},
+{"check": "满电重复E不扣费", "money": 17978, "unchanged": true},
+{"check": "刷新保留电车电量与里程", "amount": 28, "km": 0.03163389388347993},
+{"check": "最终驾驶回归：油车16米耗尽后再踩油门位移为零", "km": 0.016000000000000004, "amount": 0, "moved": 0},
+{"check": "最终取消补能", "money": 20000, "amount": 0, "fill": false},
+{"check": "最终补满油", "money": 19616, "amount": 48, "fill": false},
+{"check": "最终4键识别实际电动车", "actualEnergyId": "bike", "garageCur": "mint", "type": "electric"},
+{"check": "最终电车10米耗尽", "amount": 0, "km": 0.01},
+{"check": "最终应急补电扣40", "money": 17976, "amount": 3},
+{"check": "最终充满电扣38", "money": 17938, "amount": 28, "fill": false},
+{"check": "电车在油站不加油不扣款", "money": 17938, "fill": false, "type": "electric"},
+{"check": "余额不足不补给不扣款", "money": 1, "amount": 9.999645679219702, "fill": false, "d": 5.507940641152885}
+]}

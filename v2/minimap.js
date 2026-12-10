@@ -2,7 +2,7 @@
 // 小地图：步行/开车时车头朝上跟着转，俯瞰时上北下南，只标大地名和路名
 // 大地图：拖动平移、滚轮/双击/双指缩放；地名按缩放分级出现（区 → 街道、山、湖 → 社区、景点、学校 → 商店、餐馆、公交站），
 //         路名顺着路写；点一下弹出地点卡片，可以"去这里"；左上角能搜地名和路名
-import {ENTRANCES} from './entrances.js?v=706';
+import {ENTRANCES} from './entrances.js?v=707';
 // 入口图标（UI设计 U6）：门 = 橙色、轮渡 = 蓝色、缆车 = 青色；A 塔电梯在商场里面，并到商场正门那个图标上
 const ENT_IC = {door: ['#ff7a45', '门'], ferry: ['#2f8fe0', '船'], cable: ['#16a6a0', '缆']};
 const ENT_SHOW = ENTRANCES.filter(e => e.kind !== 'lift').map(e => {
@@ -90,6 +90,7 @@ export async function makeMinimap(ctx) {
     food: {c: '#d9822b', s: 11.5, ic: '餐', t: '餐饮'}, shop: {c: '#c25fa0', s: 11.5, ic: '购', t: '购物'}, hotel: {c: '#7a5fc2', s: 11.5, ic: '住', t: '酒店住宿'},
     sight: {c: '#2f8f4e', s: 11.5, ic: '景', t: '景点'}, edu: {c: '#3d7cc9', s: 11.5, ic: '学', t: '学校'}, med: {c: '#d9534f', s: 11.5, ic: '医', t: '医疗'},
     bank: {c: '#2a9d8f', s: 11.5, ic: '银', t: '银行'}, trans: {c: '#3d7cc9', s: 11, ic: '交', t: '交通'}, gov: {c: '#5b6b7b', s: 11.5, ic: '政', t: '政府机构'},
+    fuel: {c: '#bb3c32', s: 12, ic: '油', t: '加油站'}, charge: {c: '#237d59', s: 12, ic: '电', t: '充电站'},
     other: {c: '#6b6b6b', s: 11, ic: '·', t: '地点'},
   };
   // 级别 → 最大比例（米/像素）才显示：缩得越近，出来的越多
@@ -244,6 +245,14 @@ export async function makeMinimap(ctx) {
         if (q.sub) {g.font = `${fs * .88}px "PingFang SC","Microsoft YaHei",sans-serif`; g.fillStyle = q.ic[0]; halo(q.sub, ex + s + 4 * dpr, ey + fs * 1.2);}
       }
     }
+    // 插队3补能站：运行时安全车位，大小地图使用同一组位置；不写入路网。
+    for (const q of ctx.vehicleEnergy?.stations || []) {if (!q.ready) continue; const [x, y] = proj(q.x, q.z), r = (o.big ? 11 : 9) * dpr;
+      if (x < -r || y < -r || x > Wc + r || y > Hc + r) continue; const cat = q.type === 'fuel' ? 'fuel' : 'charge', S = CAT[cat];
+      g.fillStyle = S.c; g.strokeStyle = '#fff'; g.lineWidth = 2 * dpr; g.beginPath(); g.roundRect(x-r,y-r,r*2,r*2,3*dpr); g.fill(); g.stroke();
+      g.font = `bold ${r*1.35}px "Microsoft YaHei"`; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText(S.ic,x,y+.5*dpr);
+      placed.push({it:{n:q.name,cat,x:q.x,z:q.z},x0:x-r,y0:y-r,x1:x+r,y1:y+r});
+      if (o.big && mcss < 6) {g.font = `bold ${12*dpr}px "Microsoft YaHei"`;g.textAlign='left';g.strokeStyle='#fff';g.fillStyle=S.c;halo(q.name,x+r+4*dpr,y);}
+    }
     // 选中的点：红色大头针
     if (o.pin) {
       const [px, py] = proj(o.pin.x, o.pin.z), s = dpr;
@@ -377,7 +386,8 @@ export async function makeMinimap(ctx) {
   inp.addEventListener('input', () => {
     const q = inp.value.trim(); resEl.innerHTML = '';
     if (!q) {resEl.style.display = 'none'; return;}
-    const r = SEARCH.filter(o => o.n.includes(q)).sort((a, b) => (a.n.startsWith(q) ? 0 : 1) - (b.n.startsWith(q) ? 0 : 1) || a.rk - b.rk || a.n.length - b.n.length).slice(0, 8);
+    const energySearch = (ctx.vehicleEnergy?.stations || []).filter(s => s.ready).map(s => ({n:s.name,x:s.x,z:s.z,t:s.type === 'fuel' ? '加油站' : '充电站',rk:1}));
+    const r = SEARCH.concat(energySearch).filter(o => o.n.includes(q)).sort((a, b) => (a.n.startsWith(q) ? 0 : 1) - (b.n.startsWith(q) ? 0 : 1) || a.rk - b.rk || a.n.length - b.n.length).slice(0, 8);
     if (!r.length) {resEl.innerHTML = '<div><span>没有找到</span></div>'; resEl.style.display = 'block'; return;}
     for (const o of r) {
       const d = document.createElement('div'); d.innerHTML = `<span></span><i></i>`; d.querySelector('span').textContent = o.n; d.querySelector('i').textContent = o.t;

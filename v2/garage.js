@@ -1,7 +1,9 @@
 // 车库：车型目录（出租车、轿车、SUV、厢式货车、跑车、警车、电动车）、买车 / 选车、叫车到路边、上下车动画
 // 模型：优先用 assets/vehicles/*.glb（Kenney Car Kit，CC0）；没有就用玩具风程序模型顶上
 // 价格、性能都是游戏内示意数值
-import {makeToy} from './toy.js?v=706';
+import {makeToy} from './toy.js?v=707';
+import {MORE_CARS, energyProfile} from './vehicle_catalog.js?v=707';
+import {makeNewCar, addElectricBadge} from './vehicle_models.js?v=707';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -36,6 +38,7 @@ export function makeGarage(ctx, api) {
     {id: 'benz_s', n: '奔驰 S 级', sub: '曜岩黑豪华轿车：老板专车，网约车车费 ×1.6、招手的人比行政轿车多，坐得稳撞车扣分 ×0.8', color: '#141518', price: 5000, len: 5.29, glb: 'car_benz_s', glbV: 14, files: ['sedan'], fx: {fare: 1.6, hail: 3, crash: .8}, st: {MAX: 35, ACC: 10, BRK: 19, steer: .92}},
     {id: 'benz_g', n: '奔驰 G 级', sub: '石墨灰方盒子越野：路边矮街具直接压过去、撞车扣分 ×0.4，外卖 +15%，比硬派越野快', color: '#4a4d52', price: 4800, len: 4.82, glb: 'car_benz_g', glbV: 13, files: ['suv'], fx: {sturdy: true, crash: .4, food: 1.15}, st: {MAX: 31, ACC: 9, BRK: 17, steer: .88}},
     // 生图建模（汽车第三批，2026-11-30）：车库新车 11 款，模型 assets/cars/<glb>.glb（带内饰 / 方向盘 / eye）；价格、性能先照同类车占位，玩法设计再定；moto：两轮摩托（现在还按小车开，玩法设计接摩托手感）（模型）
+    ...MORE_CARS,
     {id: 'police', n: '警车', sub: '主线通关奖励，不卖', color: '#2f3138', price: -1, len: 4.7, glb: 'car_police', files: ['police'], unlock: 'main', st: {MAX: 34, ACC: 10, BRK: 19, steer: 1.05}},
     {id: 'bike', n: '外卖电动车', sub: '送外卖用，窄路也能钻', color: '#f28a2e', price: 0, bike: true, st: {}}];
   const byId = id => CAT.find(c => c.id === id);
@@ -135,21 +138,25 @@ export function makeGarage(ctx, api) {
     if (cache[id]) return cache[id];
     const c = byId(id); if (c.bike) return null;
     let m = null;
-    if (c.glb) m = await carGlb(c).catch(e => {console.warn('新车模', c.glb, e); return null;});
+    if (c.body) m = makeNewCar(THREE, c);
+    else if (c.glb) m = await carGlb(c).catch(e => {console.warn('新车模', c.glb, e); return null;});
     for (const f of (m ? [] : c.files)) {
       const sc = await tryGlb(f).catch(() => null);
       if (sc) {const g = normalize(sc, c.len, sc.userData.flip); sc.traverse(o => {if (o.isMesh) {o.castShadow = true; o.receiveShadow = true; if (o.material) [].concat(o.material).forEach(mm => {mm.userData.toy = true;});}}); m = {group: g, wheels: glbWheels(g), src: 'kenney:' + f}; break;}
     }
     if (!m) {const t = toyModel(c); const g = new THREE.Group(); g.add(t.group); m = {group: g, wheels: t.wheels, src: 'toy'};}
+    if (energyProfile(c).type === 'electric') addElectricBadge(THREE, m.group, c.len || 1.7);
     const b = new THREE.Box3().setFromObject(m.group), sz = b.getSize(new THREE.Vector3());
     m.hl = sz.z / 2 - .1; m.hw = sz.x / 2 - .06; m.wb = sz.z * .6; m.h = sz.y;
     m.siren = (() => {let s = null; m.group.traverse(o => {if (o.userData.siren) s = o.userData.siren;}); return s;})();
+    m.vehicleId = c.id;
     return (cache[id] = m);
   }
 
   // ---------------- 选车：装到 drive 上 ----------------
   async function equip(id, quiet) {
     const c = byId(id); if (!c || !G.owned.includes(id)) return false;
+    if (ctx.vehicleEnergy?.busy()) return false;
     G.cur = id; save();
     if (c.bike) {drive.setVehicle('bike');}
     else {const m = await model(id); drive.setCarModel(m, c.st); drive.setVehicle('car');}
@@ -223,7 +230,7 @@ export function makeGarage(ctx, api) {
     // 门开着的时候把内饰显示出来（不然从门洞看进去没有座椅；生图建模 12-03 提的），关上以后还原（车内视角时 drive.js 自己会打开）
     const int0 = realDoor && md.interior ? md.interior.visible : null;
     const setDoor = (op, S_) => {op = Math.max(0, Math.min(1, op));
-      if (realDoor) {realDoor.quaternion.copy(realDoor.userData.q0).multiply(_qd.setFromAxisAngle(_Yd, realDoor.userData.openSign * DOOR_OPEN * op)); if (int0 !== null) md.interior.visible = op > .01 ? true : int0;}
+      if (realDoor) {realDoor.quaternion.copy(realDoor.userData.q0).multiply(_qd.setFromAxisAngle(realDoor.userData.openAxis || _Yd, realDoor.userData.openSign * DOOR_OPEN * op)); if (int0 !== null) md.interior.visible = op > .01 ? true : int0;}
       else door.rotation.y = S_.yaw - op * 1.1;};
     const closeDoor = (op, S_) => {setDoor(op, S_); if (op <= 0 && !slammed) {slammed = true; slam();}};   // 关上那一下「砰」
     let t = 0;
@@ -289,6 +296,12 @@ export function makeGarage(ctx, api) {
 #ggar .box{width:min(980px,calc(100vw - 32px));max-height:calc(100vh - 60px);overflow:auto;background:var(--card);color:var(--cink);border-radius:26px;box-shadow:0 20px 60px rgba(30,40,70,.35);padding:22px 24px;display:flex;flex-direction:column;gap:16px}
 #ggar .hd{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
 #ggar .hd small{font-size:12px;font-weight:800;letter-spacing:.18em;color:var(--acc)}#ggar .hd h2{font-size:26px;margin-top:2px}
+/* 油电说明和改装区不能压扁车型卡片；整张车库只由box负责竖向滚动。 */
+#ggar .box{overflow-y:auto!important;overflow-x:hidden!important;margin-top:0!important;padding:20px 24px!important}
+#ggar .hd{position:relative!important;inset:auto!important;flex:none;justify-content:space-between!important;gap:12px}
+#ggar .hd .money{position:static!important;flex:none}#ggar .grid{flex:none}
+#ggar .gar-pages{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none;font-size:12px}#ggar .gar-pages button{min-width:90px}
+#ggar .energy-type{min-height:0;font-weight:700}
 #ggar .money{font-size:15px;font-weight:800;background:var(--chip);padding:8px 14px;border-radius:999px}
 #ggar .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
 #ggar .cv{background:var(--soft);border-radius:18px;padding:10px;display:flex;flex-direction:column;gap:6px;border:2px solid transparent;cursor:pointer;transition:transform .15s,border-color .15s}
@@ -330,22 +343,24 @@ export function makeGarage(ctx, api) {
     const card = c => {
       const own = G.owned.includes(c.id), cur = G.cur === c.id, st = c.st;
       const btn = cur ? `<button class="b g" disabled>使用中</button>` : own ? `<button class="b" data-use="${c.id}">选用</button>` : c.price < 0 ? `<button class="b g" disabled>${c.unlock === 'main' ? '主线解锁' : '未解锁'}</button>` : `<button class="b" data-buy="${c.id}">买下</button>`;
-      return `<div class="cv ${cur ? 'cur' : ''}" data-id="${c.id}"><img data-th="${c.id}" alt=""><div class="nm">${c.n}</div><div class="sb">${c.sub}</div>
+      return `<div class="cv ${cur ? 'cur' : ''}" data-id="${c.id}"><img data-th="${c.id}" alt=""><div class="nm">${c.n}</div><div class="sb">${c.sub}</div><div class="sb energy-type">${energyProfile(c).type === 'electric' ? '纯电 · 充电' : '燃油 · 加油'} · ${energyProfile(c).capacity}${energyProfile(c).unit}</div>
 ${c.bike ? '<div class="stat"><span>速度</span>' + bar(8.6, 40) + '</div><div class="stat"><span>灵活</span>' + bar(1.4, 1.4) + '</div>' : `<div class="stat"><span>速度</span>${bar(st.MAX, 40)}</div><div class="stat"><span>加速</span>${bar(st.ACC, 13)}</div><div class="stat"><span>操控</span>${bar(st.steer, 1.2)}</div>`}
 <div class="ft"><span class="pr">${own ? '已拥有' : c.price < 0 ? '—' : '¥' + c.price}</span>${btn}</div></div>`;
     };
     el.innerHTML = `<div class="hd"><div><small>车库</small><h2>选一辆车</h2></div><span class="money">钱包 ¥${W.money}</span></div>
-<div class="grid">${CAT.map(card).join('')}</div>${ctx.carmodUI ? ctx.carmodUI.html(G.cur) : ''}<div class="msg">${msg}</div><div class="tip">选好以后：步行时车会停到你身边的路上，走过去按 F 上车；开车时按 F 下车。C 打开 / 关闭车库 · Esc 关闭</div>`;
+<div class="gar-pages"><button class="b" data-page="-1">‹ 上一组</button><span>共 ${CAT.length} 款 · 横向选车</span><button class="b" data-page="1">下一组 ›</button></div><div class="grid">${CAT.map(card).join('')}</div>${ctx.carmodUI ? ctx.carmodUI.html(G.cur) : ''}<div class="msg">${msg}</div><div class="tip">选好以后：步行时车会停到你身边的路上，走过去按 F 上车；开车时按 F 下车。C 打开 / 关闭车库 · Esc 关闭</div>`;
+    requestAnimationFrame(() => {const list = el.querySelector('.grid'), cur = list?.querySelector('.cv.cur'); if (cur) list.scrollLeft = Math.max(0, cur.offsetLeft - list.offsetLeft - list.clientWidth / 2 + cur.clientWidth / 2);});
     for (const im of el.querySelectorAll('img[data-th]')) thumb(im.dataset.th).then(u => {im.src = u;}).catch(() => {});
   }
   box.addEventListener('click', async e => {
     if (e.target === box) {toggle(false); return;}
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.page) {const list = box.querySelector('.grid'); list.scrollBy({left: Number(b.dataset.page) * list.clientWidth * .85, behavior: 'smooth'}); return;}
     if (b.dataset.cm && ctx.carmodUI) {msg = await ctx.carmodUI.click(b.dataset.cm, G.cur) || ''; render(); return;}   // 玩法设计 12-05：改装件（mycar.js）
     if (b.dataset.buy) {const r = buy(b.dataset.buy), c = byId(b.dataset.buy); msg = r === 'ok' ? `买下了 ${c.n}！点「选用」开走` : r === 'money' ? `钱不够：${c.n} 要 ¥${c.price}，钱包 ¥${W.money}。开网约车、送外卖、做任务能挣钱` : ''; render();}
     if (b.dataset.use) {await use(b.dataset.use); msg = ''; toggle(false);}
   });
-  function toggle(v) {gOpen = v === undefined ? !gOpen : v; box.style.display = gOpen ? 'flex' : 'none'; if (gOpen) {try {document.exitPointerLock && document.exitPointerLock();} catch (e) {} render();}}
+  function toggle(v) {if ((v === undefined ? !gOpen : v) && ctx.vehicleEnergy?.busy()) return; gOpen = v === undefined ? !gOpen : v; box.style.display = gOpen ? 'flex' : 'none'; if (gOpen) {try {document.exitPointerLock && document.exitPointerLock();} catch (e) {} render();}}
 
   // 选用：开车中就原地换（冒一团烟）；步行就把车叫到身边的路上
   async function use(id) {
