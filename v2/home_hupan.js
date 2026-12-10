@@ -6,8 +6,8 @@
 // 2501 室内（home_flat.js 搭，户型 home_plans.js PLANS.hupan）：大理石客餐厅、木地板卧室，客厅西面落地窗 + 景观阳台看湖，主卧套房（衣帽间、双台盆），
 // 次卧套房，儿童房，书房兼茶室，西厨岛台 + 封闭中厨，储藏间放洗衣机烘干机
 // 进出：楼北面大堂按 F「坐电梯」到 25 楼电梯厅；电梯口按 F 下楼
-import {makeFlat, makeWinLights, FURN} from './home_flat.js?v=686';
-import {sharedUI} from './mall_act.js?v=686';
+import {makeFlat, makeWinLights, FURN} from './home_flat.js?v=687';
+import {sharedUI} from './mall_act.js?v=687';
 
 export const SITE = {x: 7486, z: -5294, a: -.44};   // 楼的西南角（西阳台不算）；a = −0.44：西山墙朝西北偏西，正对湖边水库
 const FH = 3.15, BASE = .6, NF = 32, FL = 24, UW = 16, CU = [16, 20], L = 36, D = 12.6;   // 层高、勒脚、层数、2501 在第 25 层（下标 24）、一户宽、核心筒、楼长、楼深

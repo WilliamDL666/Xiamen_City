@@ -7,44 +7,173 @@ export const PLANS = {
       ['主卧', 0, 0, 3.6, 3.6], ['客厅', 3.6, 0, 7.8, 3.6], ['过道', 0, 3.6, 7.8, 4.8],
       ['次卧', 0, 4.8, 2.9, 8], ['厨房', 2.9, 4.8, 5.1, 8], ['卫生间', 5.1, 4.8, 6.8, 8], ['储物', 6.8, 4.8, 7.8, 8],
       ['阳台', .3, -1.2, 3.3, 0]],
+    win: [[.5, 0, 2.0, 0], [4.4, 0, 7.0, 0], [.7, 8, 2.2, 8], [3.4, 8, 4.6, 8], [5.6, 8, 6.3, 8]],
+    doors: [[2.3, 0, 3.2, 0, 0, -1], [7.8, 3.75, 7.8, 4.7, 0, -1], [2.5, 3.6, 3.35, 3.6, 1, -1], [4.2, 3.6, 7.2, 3.6, 0, 0], [1.6, 4.8, 2.45, 4.8, 0, 1], [3.2, 4.8, 4.0, 4.8, 0, 1], [5.4, 4.8, 6.1, 4.8, 1, 1]],
+    furn: [['bed', 1.05, 2.0, 1.5, 2.0, 'W'], ['nightstand', .28, .95, .42, .4, 'W'], ['nightstand', .28, 3.05, .42, .4, 'W'], ['wardrobe', 3.27, 1.7, 1.6, .58, 'E'],
+      ['sofa', 4.05, 1.8, 1.8, .75, 'W'], ['table', 4.85, 1.8, .9, .5, 'W'], ['tv', 7.55, 1.8, 1.2, .42, 'E'], ['dining', 6.4, .75, .8, .8, 'S'], ['fridge', 7.45, 3.25, .6, .6, 'E'], ['plant', 3.95, 3.2, .4, .4, 'N'],
+      ['bed', 1.05, 7.3, 1.2, 2.0, 'W'], ['desk', 2.6, 5.6, 1.0, .5, 'E'], ['counter', 4.0, 7.65, 2.1, .6, 'N'], ['sink', 3.5, 7.65, .7, .6, 'N'], ['stove', 4.75, 6.4, .75, .6, 'E'],
+      ['toilet', 5.95, 7.6, .4, .65, 'N'], ['basin', 5.4, 5.6, .5, .42, 'W'], ['washer', .65, -.6, .6, .6, 'W']],
     door: [7.8, 4.2, 'E']},   // 入户门：东墙，对着楼梯间
-  shangcheng: {W: 11.6, D: 11.2, real: '中海·国贸上城 · 3 室 2 厅 2 卫', area: '建面约 110 ㎡', sub: '30 层电梯高层 · 18 楼 · 精装 · 南北通透',
+  shangcheng: {W: 11.6, D: 8.6, real: '中海·国贸上城 · 3 室 2 厅 2 卫', area: '建面约 110 ㎡', sub: '30 层电梯高层 · 18 楼 · 精装 · 五开间朝南 · 客厅落地窗',
+    ref: '吉屋网 中海国贸上城 D 户型 110㎡（东西镜像）',
+    shell: [[1.2, 0], [10.6, 0], [10.6, 6.0], [11.6, 6.0], [11.6, 8.6], [0, 8.6], [0, 6.0], [1.2, 6.0]],
     rooms: [
-      ['主卧', 0, 0, 3.8, 4.4], ['客厅', 3.8, 0, 8.6, 4.4], ['书房', 8.6, 0, 11.6, 4.4], ['主卫', 0, 4.4, 2.4, 7.4], ['餐厅', 2.4, 4.4, 8.6, 7.4], ['玄关', 8.6, 4.4, 11.6, 7.4],
-      ['儿童房', 0, 7.4, 3.4, 11.2], ['公卫', 3.4, 7.4, 5.4, 11.2], ['厨房', 5.4, 7.4, 8.6, 11.2], ['生活阳台', 8.6, 7.4, 11.6, 11.2], ['南阳台', 3.8, -1.6, 9.8, 0]],
-    door: [11.6, 5.9, 'E']},   // 入户门：东墙，对着电梯厅
+      ['主卧', 7.4, 0, 10.6, 4.1], ['客厅', 4.0, 0, 7.4, 5.6], ['次卧', 1.2, 0, 4.0, 3.6], ['公卫', 1.2, 3.6, 2.8, 6.0], ['过道', 2.8, 3.6, 4.0, 6.0, null, null, null, 1],
+      ['过道', 7.4, 4.1, 8.6, 6.0, null, null, null, 1], ['主卫', 8.6, 4.1, 10.6, 6.0], ['儿童房', 0, 6.0, 4.0, 8.6], ['餐厅', 4.0, 5.6, 7.4, 8.6], ['玄关', 7.4, 6.0, 9.0, 8.6], ['厨房', 9.0, 6.0, 11.6, 8.6]],
+    win: [[1.6, 0, 3.6, 0], [4.4, 0, 7.0, 0], [7.8, 0, 10.2, 0], [0, 6.4, 0, 8.2], [.6, 8.6, 2.8, 8.6], [4.4, 8.6, 7.0, 8.6], [9.6, 8.6, 11.2, 8.6]],
+    doors: [[7.8, 8.6, 8.7, 8.6, 0, -1], [2.95, 3.6, 3.8, 3.6, 1, -1], [2.8, 4.6, 2.8, 5.4, 0, 1], [2.95, 6.0, 3.8, 6.0, 0, 1], [4.0, 3.8, 4.0, 5.8, 0, 0],
+      [7.55, 4.1, 8.4, 4.1, 1, -1], [8.6, 4.4, 8.6, 5.2, 0, 1], [9.0, 6.6, 9.0, 7.5, 0, 's']],
+    furn: [['bed', 9.5, 1.9, 1.8, 2.0, 'E'], ['nightstand', 10.29, .75, .45, .42, 'E'], ['nightstand', 10.29, 3.05, .45, .42, 'E'], ['wardrobe', 9.45, 3.75, 2.0, .6, 'N'],
+      ['basin', 9.3, 5.7, .8, .5, 'N'], ['toilet', 10.13, 5.4, .4, .65, 'E'], ['shower', 10.03, 4.6, .9, .85, 'E'],
+      ['tv', 7.15, 2.4, 2.0, .42, 'E'], ['sofa', 4.5, 2.4, 2.4, .9, 'W'], ['table', 5.55, 2.4, 1.1, .6, 'W'], ['plant', 7.0, .45, .4, .4, 'S'],
+      ['dining', 5.7, 7.0, 1.6, .9, 'S'], ['counter', 5.7, 8.25, 1.6, .4, 'N'], ['wardrobe', 8.78, 7.95, .85, .34, 'E'],
+      ['bed', 2.3, 1.5, 1.5, 2.0, 'W'], ['nightstand', 1.51, .45, .42, .4, 'W'], ['wardrobe', 2.05, 3.28, 1.5, .55, 'N'],
+      ['bed', 1.0, 7.5, 1.5, 2.0, 'N'], ['wardrobe', 2.85, 8.22, 2.0, .55, 'N'], ['desk', 3.7, 7.4, 1.0, .5, 'E'],
+      ['basin', 1.6, 5.3, .7, .5, 'W'], ['toilet', 2.2, 5.62, .4, .65, 'N'], ['shower', 1.75, 4.1, .9, .8, 'W'],
+      ['counter', 9.97, 8.15, 1.65, .6, 'N'], ['sink', 9.97, 8.15, .7, .6, 'N'], ['counter', 11.15, 7.72, 1.45, .6, 'E'], ['stove', 11.15, 7.72, .75, .6, 'E'], ['fridge', 11.12, 6.5, .9, .66, 'E'], ['washer', 9.75, 6.35, .6, .6, 'S']],
+    open: [[4.0, 5.6, 7.4, 5.6], [7.4, 4.1, 7.4, 8.6], [7.4, 6.0, 8.6, 6.0]],
+    door: [8.25, 8.6, 'N']},   // 入户门：北墙，对着连廊
   hupan: {W: 16, D: 12.6, real: '湖畔润璟 · 4 室 2 厅 3 卫', area: '建面约 170 ㎡', sub: '32 层电梯高层 · 25 楼 · 西面湖景横厅 · 双套房',
     rooms: [
-      ['客厅', 0, 4.4, 5.4, 12.6], ['餐厅·西厨', 5.4, 4.4, 10, 12.6], ['主卧', 0, 0, 4.6, 4.4], ['衣帽间', 4.6, 2.2, 7.6, 4.4], ['主卫', 4.6, 0, 7.6, 2.2],
-      ['次卧', 7.6, 0, 10.8, 4.4], ['儿童房', 10.8, 0, 14, 4.4], ['储藏', 14, 0, 16, 4.4], ['公卫', 10, 5.8, 12.6, 8.4], ['中厨', 10, 8.4, 12.6, 12.6],
+      ['客厅', 0, 4.4, 5.4, 12.6], ['餐厅·西厨', 5.4, 4.4, 10, 12.6], ['过道', 10, 4.4, 12.6, 5.8], ['主卧', 0, 0, 4.6, 4.4], ['衣帽间', 4.6, 2.2, 7.6, 4.4], ['主卫', 4.6, 0, 7.6, 2.2],
+      ['次卧', 7.6, 0, 10.8, 4.4, 8.4, 1.6, 11.2], ['次卫', 9.2, 2.6, 10.8, 4.4], ['儿童房', 10.8, 0, 14, 4.4], ['储藏', 14, 0, 16, 4.4], ['公卫', 10, 5.8, 12.6, 8.4], ['中厨', 10, 8.4, 12.6, 12.6],
       ['前厅', 12.6, 4.4, 16, 8.4], ['书房·茶室', 12.6, 8.4, 16, 12.6], ['湖景阳台', -1.8, 5.2, 0, 11.8]],
+    win: [[.5, 0, 4.1, 0], [6.8, 0, 7.4, 0], [7.9, 0, 10.5, 0], [11.2, 0, 13.6, 0], [.3, 12.6, 5.1, 12.6], [6.0, 12.6, 9.6, 12.6], [10.4, 12.6, 12.2, 12.6], [13.0, 12.6, 15.6, 12.6], [0, .4, 0, 4.0], [0, 4.8, 0, 6.2], [0, 8.6, 0, 12.2]],
+    doors: [[0, 6.4, 0, 8.4, 0, 's'], [16, 6.0, 16, 7.0, 0, -1], [5.8, 4.4, 6.6, 4.4, 0, 0], [7.8, 4.4, 8.6, 4.4, 0, -1], [11.0, 4.4, 11.8, 4.4, 0, -1], [14.6, 4.4, 15.4, 4.4, 1, -1], [4.6, 2.6, 4.6, 3.8, 0, 0],
+      [4.8, 2.2, 5.6, 2.2, 0, -1], [9.2, 3.0, 9.2, 3.8, 0, 1], [10.4, 5.8, 11.2, 5.8, 0, 1], [12.9, 8.4, 13.7, 8.4, 0, 1], [10, 8.7, 10, 9.7, 0, 's']],
+    furn: [['tv', 2.4, 4.65, 2.6, .42, 'S'], ['sofa', 2.6, 8.88, 3.0, .95, 'N'], ['sofa', 4.53, 6.9, .95, .85, 'E'], ['table', 2.6, 7.6, 1.3, .7, 'N'], ['counter', 2.6, 9.6, 2.0, .36, 'S'], ['sofa', 1.27, 11.0, .9, .85, 'E'],
+      ['plant', .45, 12.15, .5, .5, 'N'], ['plant', 4.8, 12.15, .45, .45, 'N'], ['plant', .45, 4.85, .5, .5, 'S'], ['table', -1.2, 9.7, .56, .56, 'W'], ['sofa', -1.2, 8.7, .6, .65, 'W'], ['sofa', -1.2, 10.7, .6, .65, 'W'],
+      ['island', 7.6, 7.25, 2.4, .9, 'N'], ['dining', 7.6, 10.35, 2.0, 1.0, 'S'], ['counter', 9.72, 11.1, 2.0, .45, 'E'], ['fridge', 9.62, 7.8, .9, .66, 'E'], ['wardrobe', 9.65, 6.55, 1.4, .6, 'E'],
+      ['bed', 2.2, 3.35, 1.8, 2.0, 'N'], ['nightstand', .95, 4.13, .45, .42, 'N'], ['nightstand', 3.45, 4.13, .45, .42, 'N'], ['sofa', .95, 1.0, .8, .8, 'E'],
+      ['wardrobe', 7.28, 3.3, 2.0, .55, 'E'], ['wardrobe', 6.6, 2.53, 1.8, .55, 'S'], ['basin', 5.6, .3, 1.4, .5, 'S'], ['toilet', 7.23, .6, .4, .65, 'E'], ['shower', 7.1, 1.7, .9, .9, 'E'],
+      ['bed', 8.65, 1.3, 1.5, 2.0, 'W'], ['wardrobe', 10.45, 1.3, 2.2, .6, 'E'], ['toilet', 10.43, 3.05, .4, .65, 'E'], ['basin', 9.7, 4.12, .6, .45, 'N'], ['shower', 10.38, 4.0, .75, .75, 'E'],
+      ['bed', 12.95, 1.4, 1.2, 2.0, 'E'], ['desk', 11.13, 1.0, 1.0, .55, 'W'], ['wardrobe', 13.0, 4.08, 1.6, .55, 'N'],
+      ['washer', 15.65, .7, .6, .6, 'E'], ['washer', 15.65, 1.4, .6, .6, 'E'], ['counter', 14.25, 2.2, 1.6, .4, 'W'],
+      ['basin', 10.3, 7.0, .9, .5, 'W'], ['toilet', 12.23, 6.4, .4, .65, 'E'], ['shower', 12.1, 7.85, .9, .9, 'E'],
+      ['counter', 12.25, 10.4, 3.6, .6, 'E'], ['stove', 12.25, 11.0, .75, .6, 'E'], ['counter', 11.0, 12.25, 1.9, .6, 'N'], ['sink', 11.0, 12.25, .7, .6, 'N'],
+      ['wardrobe', 14.9, 8.15, 1.9, .4, 'N'], ['counter', 15.79, 5.1, .9, .32, 'E'], ['counter', 13.2, 4.61, 1.0, .32, 'S'],
+      ['desk', 14.3, 12.3, 1.4, .55, 'N'], ['wardrobe', 15.78, 9.8, 1.6, .34, 'E'], ['table', 13.6, 10.3, 1.2, .6, 'S']],
+    open: [[5.4, 4.4, 5.4, 12.6], [10, 4.4, 10, 5.8], [12.6, 4.4, 12.6, 5.8]],
     door: [16, 6.5, 'E']},   // 入户门：东墙，对着电梯厅
 };
 
-// 画一张简化户型图：房间块 + 名字 + 面积、北向箭头、入户门、比例尺。返回 dataURL（缓存）
+// ---------- 户型图（照贝壳 / 链家 / 安居客挂牌户型图的画法）----------
+// 白底；粗黑实心墙（外墙厚、内墙薄）；窗是墙上留空 + 细三线；门画门扇 + 开启弧线，推拉门画两条错开的细框；阳台浅蓝底 + 外沿栏杆双线；
+// 家具用简笔图标；每间写房间名 + 面积；四周标尺寸线（毫米）；右上指北针；底部写户型、建筑面积
+// 数据（PLANS[id]）：rooms 房间矩形；win 窗 [u0, v0, u1, v1]；doors [u0, v0, u1, v1, 合页端 0/1, 开向 ±1 | 0 门洞 | 's' 推拉]；furn [类型, 中心 u, v, 宽, 深, 靠哪面墙 'N'|'S'|'E'|'W']
 const CACHE = {};
+const WET = /卫|厨|洗衣|储/, BAL = /阳台/;
+function fmt(m) {return String(Math.round(m * 1000 / 10) * 10);}
 export function planURL(id, title = '') {
   if (CACHE[id]) return CACHE[id];
   const P = PLANS[id]; if (!P) return '';
-  const u0 = Math.min(0, ...P.rooms.map(r => r[1])), v0 = Math.min(0, ...P.rooms.map(r => r[2])), u1 = Math.max(P.W, ...P.rooms.map(r => r[3])), v1 = Math.max(P.D, ...P.rooms.map(r => r[4]));
-  const Wc = 520, Hc = 400, pad = 34, k = Math.min((Wc - pad * 2) / (u1 - u0), (Hc - pad * 2 - 36) / (v1 - v0));
+  const R = P.rooms, all = R.map(r => r.slice(1));
+  const u0 = Math.min(0, ...all.map(r => r[0])), v0 = Math.min(0, ...all.map(r => r[1])), u1 = Math.max(P.W, ...all.map(r => r[2])), v1 = Math.max(P.D, ...all.map(r => r[3]));
+  const Wc = 760, Hc = 700, padL = 78, padR = 82, padT = 132, padB = 122;
+  const k = Math.min((Wc - padL - padR) / (u1 - u0), (Hc - padT - padB) / (v1 - v0));
+  const ox = padL + ((Wc - padL - padR) - (u1 - u0) * k) / 2, oy = padT + ((Hc - padT - padB) - (v1 - v0) * k) / 2;
+  const X = u => ox + (u - u0) * k, Y = v => oy + (v1 - v) * k;   // 北在上
   const c = document.createElement('canvas'); c.width = Wc; c.height = Hc; const q = c.getContext('2d');
-  const X = u => pad + (u - u0) * k + ((Wc - pad * 2) - (u1 - u0) * k) / 2, Yv = v => Hc - pad - 26 - (v - v0) * k;   // 北在上
-  q.fillStyle = '#fbf8f1'; q.fillRect(0, 0, Wc, Hc);
-  const COL = {主卧: '#f3dcc4', 次卧: '#f3e6cf', 书房: '#e6e0cf', 儿童房: '#f1e3c9', 客厅: '#e9e3d3', 客餐厅: '#e9e3d3', 餐厅: '#ece2cc', 过道: '#efece4', 玄关: '#efece4', 厨房: '#dfe8e4', 西厨: '#dfe8e4', 卫生间: '#dbe6ec', 主卫: '#dbe6ec', 客卫: '#dbe6ec', 阳台: '#e4ecd9', 储物: '#e2ddd3', 衣帽间: '#eadfcd'};
-  for (const [n, a, b, cc, d] of P.rooms) {q.fillStyle = COL[n] || '#ece6da'; q.fillRect(X(a), Yv(d), (cc - a) * k, (d - b) * k);}
-  q.strokeStyle = '#4a4038'; q.lineWidth = 3; for (const [, a, b, cc, d] of P.rooms) q.strokeRect(X(a), Yv(d), (cc - a) * k, (d - b) * k);
+  const FONT = '"PingFang SC","Microsoft YaHei",sans-serif';
+  q.fillStyle = '#ffffff'; q.fillRect(0, 0, Wc, Hc);
+  // 地面：木地板（卧室、客餐厅）浅木色带板缝；厨卫浅灰带砖缝；阳台浅蓝
+  for (const [n, a, b, cc, d] of R) {const x = X(a), y = Y(d), w = (cc - a) * k, h = (d - b) * k;
+    if (BAL.test(n)) {q.fillStyle = '#e3eff6'; q.fillRect(x, y, w, h); continue;}
+    if (WET.test(n)) {q.fillStyle = '#eceeee'; q.fillRect(x, y, w, h); q.strokeStyle = 'rgba(0,0,0,.06)'; q.lineWidth = 1; const g = .6 * k; for (let t = x + g; t < x + w; t += g) {q.beginPath(); q.moveTo(t, y); q.lineTo(t, y + h); q.stroke();} for (let t = y + g; t < y + h; t += g) {q.beginPath(); q.moveTo(x, t); q.lineTo(x + w, t); q.stroke();} continue;}
+    q.fillStyle = '#f6ecdc'; q.fillRect(x, y, w, h); q.strokeStyle = 'rgba(150,110,60,.09)'; q.lineWidth = 1; const g = .18 * k; for (let t = y + g; t < y + h; t += g) {q.beginPath(); q.moveTo(x, t); q.lineTo(x + w, t); q.stroke();}}
+  // 墙：内墙（每间外框）薄，外墙（整户外轮廓）厚；阳台只画栏杆
+  const ln0 = (x0, y0, x1, y1) => {q.beginPath(); q.moveTo(x0, y0); q.lineTo(x1, y1); q.stroke();};
+  const tin = Math.max(4, .12 * k), tout = Math.max(7, .22 * k);
+  q.strokeStyle = '#1e1e1e'; q.lineWidth = tin; q.lineCap = 'square';
+  for (const [n, a, b, cc, d] of R) if (!BAL.test(n)) q.strokeRect(X(a), Y(d), (cc - a) * k, (d - b) * k);
+  const isOutF = () => (a, b, cc, d) => EDG.some(([[x0, y0], [x1, y1]]) => b === d ? y0 === y1 && y0 === b && a >= Math.min(x0, x1) - 1e-6 && cc <= Math.max(x0, x1) + 1e-6 : x0 === x1 && x0 === a && b >= Math.min(y0, y1) - 1e-6 && d <= Math.max(y0, y1) + 1e-6);
+  const SH = P.shell || [[0, 0], [P.W, 0], [P.W, P.D], [0, P.D]], EDG = SH.map((p, i) => [p, SH[(i + 1) % SH.length]]);   // 外墙轮廓（可以是带缩进的多边形）
+  q.lineWidth = tout; q.lineJoin = 'miter'; q.beginPath(); SH.forEach(([u, v], i) => i ? q.lineTo(X(u), Y(v)) : q.moveTo(X(u), Y(v))); q.closePath(); q.stroke();
+  const isOut = isOutF();
+  for (const [n, a, b, cc, d] of R) if (BAL.test(n)) {   // 栏杆：不贴着户外墙的那几条边画细双线（第二条往阳台里收 4 像素）
+    const onEnv = (p0, q0, p1, q1) => isOut(Math.min(p0, p1), Math.min(q0, q1), Math.max(p0, p1), Math.max(q0, q1));
+    const cx = X((a + cc) / 2), cy = Y((b + d) / 2); q.strokeStyle = '#1e1e1e'; q.lineWidth = 1.4;
+    for (const [p0, q0, p1, q1] of [[a, b, cc, b], [a, d, cc, d], [a, b, a, d], [cc, b, cc, d]]) {if (onEnv(p0, q0, p1, q1)) continue;
+      const xa = X(p0), ya = Y(q0), xb = X(p1), yb = Y(q1), ix = q0 === q1 ? 0 : Math.sign(cx - xa) * 4, iy = q0 === q1 ? Math.sign(cy - ya) * 4 : 0;
+      ln0(xa, ya, xb, yb); ln0(xa + ix, ya + iy, xb + ix, yb + iy);}}
+  // 敞开的分界（客餐厅、过道）：把那段内墙用地板色抹掉
+  for (const [a, b, cc, d] of P.open || []) {q.fillStyle = '#f6ecdc'; const t = tin + 2; if (b === d) q.fillRect(X(a) + tin / 2, Y(b) - t / 2, (cc - a) * k - tin, t); else q.fillRect(X(a) - t / 2, Y(d) + tin / 2, t, (d - b) * k - tin);}
+  // 开洞：先用白色把墙抹掉一段，再画窗 / 门
+  const gap = (a, b, cc, d, t) => {q.fillStyle = '#ffffff'; if (b === d) q.fillRect(X(a), Y(b) - t / 2 - 1, (cc - a) * k, t + 2); else q.fillRect(X(a) - t / 2 - 1, Y(d), t + 2, (d - b) * k);};
+  for (const [a, b, cc, d] of P.win || []) {const t = isOut(a, b, cc, d) ? tout : tin; gap(a, b, cc, d, t); q.strokeStyle = '#1e1e1e'; q.lineWidth = 1.3;
+    for (const o of [-t / 2, 0, t / 2]) {q.beginPath(); if (b === d) {q.moveTo(X(a), Y(b) + o); q.lineTo(X(cc), Y(b) + o);} else {q.moveTo(X(a) + o, Y(b)); q.lineTo(X(a) + o, Y(d));} q.stroke();}
+    q.lineWidth = 2; q.beginPath(); if (b === d) {q.moveTo(X(a), Y(b) - t / 2); q.lineTo(X(a), Y(b) + t / 2); q.moveTo(X(cc), Y(b) - t / 2); q.lineTo(X(cc), Y(b) + t / 2);} else {q.moveTo(X(a) - t / 2, Y(b)); q.lineTo(X(a) + t / 2, Y(b)); q.moveTo(X(a) - t / 2, Y(d)); q.lineTo(X(a) + t / 2, Y(d));} q.stroke();}
+  for (const [a, b, cc, d, hinge, side] of P.doors || []) {const t = isOut(a, b, cc, d) ? tout : tin; gap(a, b, cc, d, t); q.strokeStyle = '#1e1e1e';
+    const hz = b === d, len = (hz ? cc - a : d - b) * k;
+    if (side === 's') {q.lineWidth = 1.4; for (const [s0, s1, o] of [[0, .55, -t / 4], [.45, 1, t / 4]]) {q.beginPath(); if (hz) {q.rect(X(a) + len * s0, Y(b) + o - 2, len * (s1 - s0), 4);} else {q.rect(X(a) + o - 2, Y(d) + len * s0, 4, len * (s1 - s0));} q.stroke();} continue;}
+    if (!side) continue;
+    // 合页点、门扇方向（屏幕坐标里：v 往北 = y 变小）
+    const hx = hz ? X(hinge ? cc : a) : X(a), hy = hz ? Y(b) : Y(hinge ? d : b), dirx = hz ? (hinge ? -1 : 1) : 0, diry = hz ? 0 : (hinge ? 1 : -1), px = hz ? 0 : side, py = hz ? -side : 0;
+    q.lineWidth = 2; q.beginPath(); q.moveTo(hx, hy); q.lineTo(hx + px * len, hy + py * len); q.stroke();
+    const a0 = Math.atan2(diry, dirx), a1 = Math.atan2(py, px); let da = a1 - a0; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+    q.lineWidth = 1; q.setLineDash([4, 3]); q.beginPath(); q.arc(hx, hy, len, a0, a1, da < 0); q.stroke(); q.setLineDash([]);}
+  // 家具简笔图标：局部坐标里靠墙那边在上（y 从 0 到 d），再按靠哪面墙转
+  const ROT = {N: 0, E: Math.PI / 2, S: Math.PI, W: -Math.PI / 2};
+  const ln = (pts, close) => {q.beginPath(); pts.forEach(([x, y], i) => i ? q.lineTo(x, y) : q.moveTo(x, y)); if (close) q.closePath(); q.stroke();};
+  const rr = (x, y, w, h, r) => {q.beginPath(); q.roundRect ? q.roundRect(x, y, w, h, r) : q.rect(x, y, w, h); q.stroke();};
+  const ICON = {
+    bed: (w, d) => {rr(-w / 2, 0, w, d, 3); const n = w > 1.3 * k ? 2 : 1, pw = (w - 12) / n; for (let i = 0; i < n; i++) rr(-w / 2 + 6 + i * pw + 2, 6, pw - 4, d * .14, 4); ln([[-w / 2, d * .32], [w / 2, d * .32]]); ln([[-w / 2, d * .32], [w / 2 - w * .3, d * .45], [w / 2, d * .32]]);},
+    sofa: (w, d) => {rr(-w / 2, 0, w, d, 4); ln([[-w / 2 + d * .2, d * .3], [w / 2 - d * .2, d * .3]]); ln([[-w / 2 + d * .2, d * .3], [-w / 2 + d * .2, d]]); ln([[w / 2 - d * .2, d * .3], [w / 2 - d * .2, d]]); const n = Math.max(1, Math.round(w / (.7 * k))); for (let i = 1; i < n; i++) {const x = -w / 2 + d * .2 + (w - d * .4) * i / n; ln([[x, d * .3], [x, d]]);}},
+    dining: (w, d) => {rr(-w / 2, 0, w, d, 2); const cw = .42 * k, n = Math.max(1, Math.round(w / (.75 * k))); for (let i = 0; i < n; i++) {const x = -w / 2 + w * (i + .5) / n - cw / 2; rr(x, -cw * .9, cw, cw * .7, 3); rr(x, d + cw * .2, cw, cw * .7, 3);}},
+    table: (w, d) => rr(-w / 2, 0, w, d, 3),
+    tv: (w, d) => {q.fillStyle = '#1e1e1e'; q.fillRect(-w / 2, 0, w, Math.max(3, d * .25)); rr(-w / 2, 0, w, d, 1);},
+    toilet: (w, d) => {rr(-w / 2, 0, w, d * .32, 2); q.beginPath(); q.ellipse(0, d * .32 + d * .32, w * .4, d * .32, 0, 0, Math.PI * 2); q.stroke();},
+    basin: (w, d) => {rr(-w / 2, 0, w, d, 3); const n = w > .95 * k ? 2 : 1; for (let i = 0; i < n; i++) {q.beginPath(); q.ellipse(-w / 2 + w * (i + .5) / n, d * .55, Math.min(w / n * .32, d * .38), d * .3, 0, 0, Math.PI * 2); q.stroke();}},
+    shower: (w, d) => {rr(-w / 2, 0, w, d, 1); ln([[-w / 2, 0], [w / 2, d]]); ln([[w / 2, 0], [-w / 2, d]]); q.beginPath(); q.arc(0, d / 2, Math.min(w, d) * .14, 0, Math.PI * 2); q.stroke();},
+    tub: (w, d) => {rr(-w / 2, 0, w, d, 4); rr(-w / 2 + 5, 5, w - 10, d - 10, Math.min(w, d) * .3);},
+    stove: (w, d) => {rr(-w / 2, 0, w, d, 1); for (const x of [-.18 * k, .18 * k]) {q.beginPath(); q.arc(x, d * .5, Math.min(.11 * k, d * .3), 0, Math.PI * 2); q.stroke();}},
+    sink: (w, d) => {rr(-w / 2, 0, w, d, 1); rr(-.25 * k, d * .2, .5 * k, d * .6, 4);},
+    counter: (w, d) => rr(-w / 2, 0, w, d, 1),
+    wardrobe: (w, d) => {rr(-w / 2, 0, w, d, 1); ln([[-w / 2, 0], [w / 2, d]]); q.setLineDash([3, 3]); ln([[-w / 2, d / 2], [w / 2, d / 2]]); q.setLineDash([]);},
+    fridge: (w, d) => {rr(-w / 2, 0, w, d, 2); ln([[-w / 2, 0], [w / 2, d]]); ln([[w / 2, 0], [-w / 2, d]]);},
+    washer: (w, d) => {rr(-w / 2, 0, w, d, 2); q.beginPath(); q.arc(0, d * .55, Math.min(w, d) * .3, 0, Math.PI * 2); q.stroke();},
+    desk: (w, d) => {rr(-w / 2, 0, w, d, 1); rr(-.22 * k, d + .1 * k, .44 * k, .4 * k, 4);},
+    nightstand: (w, d) => {rr(-w / 2, 0, w, d, 1); q.beginPath(); q.arc(0, d / 2, Math.min(w, d) * .25, 0, Math.PI * 2); q.stroke();},
+    plant: (w, d) => {q.beginPath(); q.arc(0, d / 2, w / 2, 0, Math.PI * 2); q.stroke(); for (let i = 0; i < 6; i++) {const a = i * Math.PI / 3; ln([[0, d / 2], [Math.cos(a) * w * .45, d / 2 + Math.sin(a) * w * .45]]);}},
+    island: (w, d) => {rr(-w / 2, 0, w, d, 2); for (const x of [-w / 3, 0, w / 3]) {q.beginPath(); q.arc(x, d + .28 * k, .17 * k, 0, Math.PI * 2); q.stroke();}},
+  };
+  q.strokeStyle = '#4a4a4a'; q.lineWidth = 1.2;
+  for (const [t, u, v, w, d, back] of P.furn || []) {const f = ICON[t]; if (!f) continue; q.save(); q.translate(X(u), Y(v)); q.rotate(ROT[back || 'N']); q.translate(0, -d * k / 2); q.fillStyle = '#ffffff'; q.fillRect(-w * k / 2, 0, w * k, d * k); f(w * k, d * k); q.restore();}
+  // 房间名 + 面积
   q.textAlign = 'center'; q.textBaseline = 'middle';
-  for (const [n, a, b, cc, d] of P.rooms) {const cx = X((a + cc) / 2), cy = Yv((b + d) / 2), ar = (cc - a) * (d - b), small = (cc - a) * k < 60;
-    q.fillStyle = '#3a3028'; q.font = `700 ${small ? 12 : 15}px "PingFang SC","Microsoft YaHei",sans-serif`; q.fillText(n, cx, cy - 8);
-    q.fillStyle = '#7a6a58'; q.font = `${small ? 10 : 12}px "PingFang SC","Microsoft YaHei",sans-serif`; q.fillText(ar.toFixed(1) + '㎡', cx, cy + 10);}
-  if (P.door) {const [du, dv, side] = P.door, x = X(du), y = Yv(dv); q.fillStyle = '#d0582e'; q.beginPath();
-    if (side === 'E') {q.moveTo(x + 22, y); q.lineTo(x + 6, y - 8); q.lineTo(x + 6, y + 8);} else if (side === 'W') {q.moveTo(x - 22, y); q.lineTo(x - 6, y - 8); q.lineTo(x - 6, y + 8);}
-    else if (side === 'S') {q.moveTo(x, y + 22); q.lineTo(x - 8, y + 6); q.lineTo(x + 8, y + 6);} else {q.moveTo(x, y - 22); q.lineTo(x - 8, y - 6); q.lineTo(x + 8, y - 6);} q.fill();
-    q.font = '700 11px "PingFang SC","Microsoft YaHei",sans-serif'; q.fillText('入户', side === 'E' ? x + 26 : side === 'W' ? x - 26 : x, side === 'S' ? y + 30 : side === 'N' ? y - 30 : y - 16);}
-  // 北向箭头、比例尺、标题
-  q.fillStyle = '#4a4038'; q.beginPath(); q.moveTo(Wc - 26, 14); q.lineTo(Wc - 33, 32); q.lineTo(Wc - 19, 32); q.fill(); q.font = '700 12px sans-serif'; q.fillText('N', Wc - 26, 42);
-  q.fillRect(pad, Hc - 22, k * 2, 3); q.font = '11px "PingFang SC","Microsoft YaHei",sans-serif'; q.textAlign = 'left'; q.fillText('2 米', pad + k * 2 + 6, Hc - 21);
-  q.textAlign = 'right'; q.fillStyle = '#3a3028'; q.font = '700 13px "PingFang SC","Microsoft YaHei",sans-serif'; q.fillText(`${title || P.real} · ${P.area}`, Wc - 12, Hc - 20);
+  for (const [n, a, b, cc, d, lu, lv, ov, bare] of R) {const cx = X(lu != null ? lu : (a + cc) / 2), cy = Y(lv != null ? lv : (b + d) / 2), ar = ov || (cc - a) * (d - b), small = bare || Math.min(cc - a, d - b) * k < 78;
+    if (bare) {q.fillStyle = '#6a6a6a'; q.font = `12px ${FONT}`; q.fillText(n, cx, cy); continue;}
+    const t1 = n, t2 = ar.toFixed(1) + '㎡'; q.font = `600 ${small ? 13 : 16}px ${FONT}`; const tw = Math.max(q.measureText(t1).width, 40) + 10;
+    q.fillStyle = 'rgba(255,255,255,.78)'; q.fillRect(cx - tw / 2, cy - (small ? 17 : 20), tw, small ? 33 : 40);
+    q.fillStyle = '#1e1e1e'; q.fillText(t1, cx, cy - (small ? 7 : 8)); q.fillStyle = '#6a6a6a'; q.font = `${small ? 11 : 13}px ${FONT}`; q.fillText(t2, cx, cy + (small ? 9 : 11));}
+  // 尺寸线：上下按碰到外墙的房间分段，左右同理，最外再标总长（毫米）
+  q.strokeStyle = '#7a7a7a'; q.fillStyle = '#5a5a5a'; q.lineWidth = 1; q.font = `11px ${FONT}`;
+  const inR = R.filter(r => !BAL.test(r[0]));
+  const ovl = (p0, p1, q0, q1) => Math.min(p1, q1) - Math.max(p0, q0) > 1e-6;
+  const brk = (edge) => {const s = new Set(); for (const r of inR) {const [, a, b, cc, d] = r;
+      const hid = inR.some(o => o !== r && (edge === 'N' ? o[2] >= d - 1e-6 && ovl(a, cc, o[1], o[3]) : edge === 'S' ? o[4] <= b + 1e-6 && ovl(a, cc, o[1], o[3]) : edge === 'W' ? o[3] <= a + 1e-6 && ovl(b, d, o[2], o[4]) : o[1] >= cc - 1e-6 && ovl(b, d, o[2], o[4])));
+      if (hid) continue; if (edge === 'N' || edge === 'S') {s.add(a); s.add(cc);} else {s.add(b); s.add(d);}}
+    return [...s].sort((x, y) => x - y);};
+  const dimH = (xs, y, tick) => {for (let i = 0; i < xs.length; i++) {q.beginPath(); q.moveTo(X(xs[i]), y - tick); q.lineTo(X(xs[i]), y + tick); q.stroke();} q.beginPath(); q.moveTo(X(xs[0]), y); q.lineTo(X(xs[xs.length - 1]), y); q.stroke();
+    for (let i = 0; i + 1 < xs.length; i++) if ((xs[i + 1] - xs[i]) * k > 26) q.fillText(fmt(xs[i + 1] - xs[i]), (X(xs[i]) + X(xs[i + 1])) / 2, y - 8);};
+  const dimV = (vs, x, tick) => {for (const v of vs) {q.beginPath(); q.moveTo(x - tick, Y(v)); q.lineTo(x + tick, Y(v)); q.stroke();} q.beginPath(); q.moveTo(x, Y(vs[0])); q.lineTo(x, Y(vs[vs.length - 1])); q.stroke();
+    for (let i = 0; i + 1 < vs.length; i++) if ((vs[i + 1] - vs[i]) * k > 26) {q.save(); q.translate(x - 8, (Y(vs[i]) + Y(vs[i + 1])) / 2); q.rotate(-Math.PI / 2); q.fillText(fmt(vs[i + 1] - vs[i]), 0, 0); q.restore();}};
+  const yN = Y(v1) - 22, yS = Y(v0) + 22, xW = X(u0) - 22, xE = X(u1) + 22;
+  dimH(brk('N'), yN, 4); dimH([0, P.W], yN - 22, 4); dimH(brk('S'), yS, 4); dimH([0, P.W], yS + 22, 4);
+  dimV(brk('W'), xW, 4); dimV([0, P.D], xW - 22, 4); dimV(brk('E'), xE + 14, 4); dimV([0, P.D], xE + 36, 4);
+  // 入户：门里面画一个往里指的红箭头 + 「入户」
+  if (P.door) {const [du, dv, side] = P.door, dx = side === 'E' ? -1 : side === 'W' ? 1 : 0, dy = side === 'S' ? -1 : side === 'N' ? 1 : 0, x = X(du) + dx * 10, y = Y(dv) + dy * 10, L = 24;
+    q.fillStyle = '#c0392b'; q.strokeStyle = '#c0392b'; q.lineWidth = 3; q.beginPath(); q.moveTo(x, y); q.lineTo(x + dx * L, y + dy * L); q.stroke();
+    q.beginPath(); q.moveTo(x + dx * (L + 9), y + dy * (L + 9)); q.lineTo(x + dx * L - dy * 7, y + dy * L + dx * 7); q.lineTo(x + dx * L + dy * 7, y + dy * L - dx * 7); q.fill();
+    q.font = `600 12px ${FONT}`; q.fillText('入户', x + dx * (L + 4) + (dy ? 24 : 0), y + dy * (L + 4) + (dx ? 16 : 0));}
+  // 指北针（右上）
+  {const cx = Wc - 40, cy = 44, r = 20; q.strokeStyle = '#1e1e1e'; q.lineWidth = 1.5; q.beginPath(); q.arc(cx, cy, r, 0, Math.PI * 2); q.stroke();
+    q.fillStyle = '#1e1e1e'; q.beginPath(); q.moveTo(cx, cy - r + 3); q.lineTo(cx - 7, cy + 8); q.lineTo(cx, cy + 3); q.closePath(); q.fill(); q.fillStyle = '#ffffff'; q.beginPath(); q.moveTo(cx, cy - r + 3); q.lineTo(cx + 7, cy + 8); q.lineTo(cx, cy + 3); q.closePath(); q.fill(); q.strokeStyle = '#1e1e1e'; q.lineWidth = 1; q.stroke();
+    q.fillStyle = '#1e1e1e'; q.font = `700 13px ${FONT}`; q.fillText('N', cx, cy - r - 9);}
+  // 标题、底部信息栏
+  q.textAlign = 'left'; q.fillStyle = '#1e1e1e'; q.font = `700 20px ${FONT}`; q.fillText(title || P.real.split(' · ')[0], 22, 30); q.font = `13px ${FONT}`; q.fillStyle = '#6a6a6a'; q.fillText(P.sub, 22, 54);
+  q.fillStyle = '#f4f4f4'; q.fillRect(0, Hc - 46, Wc, 46); q.fillStyle = '#1e1e1e'; q.font = `700 16px ${FONT}`; const rt = (P.real.split(' · ')[1] || '');
+  q.fillText(rt, 22, Hc - 23); const w1 = q.measureText(rt).width; q.fillStyle = '#c0392b'; q.fillText(P.area, 22 + w1 + 20, Hc - 23);
+  q.textAlign = 'right'; q.fillStyle = '#8a8a8a'; q.font = `11px ${FONT}`; q.fillText(P.ref ? '参考：' + P.ref : '户型示意，以实际为准', Wc - 18, Hc - 23);
   return CACHE[id] = c.toDataURL('image/png');
 }

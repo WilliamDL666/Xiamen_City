@@ -7,7 +7,7 @@
 // 采样后：图案中心在原点，x 向右、y 向上，单位米；最大边尺寸 = size。
 // 本文件只给 v2/skyshow.js 用，不依赖 three。
 
-import {ANIMAL_SHAPES} from './skyshow_animals.js?v=686';
+import {ANIMAL_SHAPES} from './skyshow_animals.js?v=687';
 const WHITE = '#ffffff', GREEN = '#00ff00', BLUE = '#0000ff';
 
 function canvas2d(w, h) {
