@@ -2,7 +2,7 @@
 // 电视能看（home_flat 的 addTV，每户一台）、冰箱放菜（grocery.fridge）、空调开了有风有声、洗衣机转、
 // 游戏机接电视打游戏（pcdesk 的四个小游戏）、扫地机器人在屋里跑、热水器开着洗澡多加体力。
 // home_jinshang.js 调：A.unit(f, k, o) 建造时挂电视；A.place(k, R, sel) 每次重建后摆会动的部分；A.label / A.act 给 IA；A.heaterOn(k)
-import {makePCs} from './pcdesk.js?v=721';
+import {makePCs} from './pcdesk.js?v=722';
 
 export function makeAppl(ctx, {SLOTS, TYPES, FACE, toast, rects, hang}) {
   const T = ctx.THREE, U = {}, DIRN = {'1,0': 'E', '-1,0': 'W', '0,1': 'N', '0,-1': 'S'};

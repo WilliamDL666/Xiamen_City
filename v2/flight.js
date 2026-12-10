@@ -8,9 +8,9 @@
 // 镜头取自 seat() 的座位眼睛位置，并继承机身俯仰、转弯侧倾；没有屏幕假窗框。
 // 事件：flight_tour（坐完一班）、flight_night（夜里坐完）→ achv.js。对外 ctx.flight = {busy(), state()}
 export async function makeFlight(ctx) {
-  if (/[?&]oldflight(?:&|$)/.test(location.search)) return (await import('./flight_legacy.js?v=721')).makeFlight(ctx);
+  if (/[?&]oldflight(?:&|$)/.test(location.search)) return (await import('./flight_legacy.js?v=722')).makeFlight(ctx);
   const {THREE} = ctx, PI = Math.PI, TAU = PI * 2;
-  const TX = await fetch('./data/content/shows.json?v=721').then(r => r.json()).then(j => j.flight).catch(() => null) || {};
+  const TX = await fetch('./data/content/shows.json?v=722').then(r => r.json()).then(j => j.flight).catch(() => null) || {};
   const pick = a => {a = (a || []).filter(s => !/六百八/.test(s)); return a.length ? a[Math.floor(Math.random() * a.length)] : '';};   // 外包写的「六百八」和定价对不上，不用那句
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
   const emit = (e, v) => {try {ctx.emit && ctx.emit(e, v);} catch (err) {}};

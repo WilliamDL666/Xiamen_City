@@ -7,7 +7,7 @@
 // 拆箱：onUnbox(item)，item = {...注册时的字段, id, n, price, icon, home, at: {x, z, y}}；同时发 ctx.emit('petUnbox', item)
 //   onUnbox 不存档：刷新以后按 id 去 addPetItems 注册的商品里找；两边都找不到就先不拆，纸箱留着
 // 存档 xm.petbox = {ship: [{id, n, p, icon, home, due}], box: [{id, n, p, icon, home, t}]}
-import {sharedUI} from './mall_act.js?v=721';
+import {sharedUI} from './mall_act.js?v=722';
 
 export function makePetParcels(ctx, {clock, toast, emitL}) {
   const T = ctx.THREE, UI = sharedUI(ctx), KEY = 'xm.petbox';
@@ -31,13 +31,14 @@ export function makePetParcels(ctx, {clock, toast, emitL}) {
       return {y, door: J.L2W(u, vm), away: J.L2W(u + (e ? 1.5 : -1.5), vm), ok: (x, z) => {const [lu] = J.W2L(x, z); return lu > U.u0 + .1 && lu < U.u0 + U.W - .1 && f.inside(x, z, y + .1) && free(x, z, y);}};},
     dijing: () => frameSpot('dijing'), conrad: () => frameSpot('conrad'),
     bnb: () => {const G = ctx.homeGrid && ctx.homeGrid.bnb; if (!G) return null; const d = G.at(4, 0);
-      return {y: G.y, door: [d.x, d.z], away: null, ok: (x, z) => {const c = G.cell(x, z); return G.get(c.c, c.r) === 0;}};}};
+      const hd = ctx.homes && ctx.homes.byId('bnb').door;   // 门口 2.6 米内按 F 是「进屋睡一觉」（homes.js），纸箱放到 4 米外，人站在纸箱跟前也不会被它抢走 F
+      return {y: G.y, door: [d.x, d.z], away: null, rMax: 6.5, avoid: hd ? [hd.x, hd.z, 4] : null, ok: (x, z) => {const c = G.cell(x, z); return G.get(c.c, c.r) === 0;}};}};
   function frameSpot(id) {const F = ctx.homeFrames && ctx.homeFrames[id]; if (!F || !F.door) return null;
     return {y: F.y, door: F.L2W(F.door[0], F.door[1]), away: null, ok: (x, z) => F.inside(...F.W2L(x, z)) && free(x, z, F.y)};}
   // 门口 1～2.5 米内找一块 0.6 米见方的空地，离门 1.5 米最好；别和别的纸箱挤一起；比门口离楼道更远（在屋里那一侧）
   function findSpot(home, taken) {const S = SPOT[home] && SPOT[home](); if (!S) return null; const [dx, dz] = S.door; let best = null, bs = 1e9;
     const dA = S.away ? Math.hypot(dx - S.away[0], dz - S.away[1]) : 0;
-    for (let i = -14; i <= 14; i++) for (let j = -14; j <= 14; j++) {const x = dx + i * .25, z = dz + j * .25, r = Math.hypot(x - dx, z - dz); if (r < 1 || r > 3.5) continue;
+    const N = Math.ceil((S.rMax || 3.5) / .25); for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) {const x = dx + i * .25, z = dz + j * .25, r = Math.hypot(x - dx, z - dz); if (r < 1 || r > (S.rMax || 3.5)) continue; if (S.avoid && Math.hypot(x - S.avoid[0], z - S.avoid[1]) < S.avoid[2]) continue;
       if (S.away && Math.hypot(x - S.away[0], z - S.away[1]) < dA + .3) continue; if (taken.some(t => Math.hypot(t.x - x, t.z - z) < .75)) continue;
       const sc = Math.abs(r - 1.5); if (sc >= bs) continue;
       if (!S.ok(x, z) || !S.ok(x - .32, z - .32) || !S.ok(x + .32, z - .32) || !S.ok(x - .32, z + .32) || !S.ok(x + .32, z + .32)) continue; best = {x, z, y: S.y, yaw: Math.atan2(dx - x, dz - z)}; bs = sc;}
