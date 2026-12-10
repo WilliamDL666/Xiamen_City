@@ -144,7 +144,7 @@ export function makeHupan(ctx) {
     b(7.1, 12.9, 2.8, 2.825, .16, .19, '#8a7a5a'); curtain(true, .12, 1, 7.1, 7.9, 2.8, .03, '#efece4'); curtain(true, .12, 1, 12.1, 12.9, 2.8, .03, '#efece4');
     // 内墙
     wall(3.8, 2.0, 3.8, 6.3, [[5.35, 6.15, 0, 2.1, 'door', -1]]); wall(3.8, 5.2, 6.9, 5.2, [[5.9, 6.7, 0, 2.1, 'door', -1]]); wall(6.9, 2.0, 6.9, 5.2);
-    wall(0, 6.3, 6.9, 6.3, [[3.9, 4.7, 0, 2.1, 'door', 1], [5.6, 6.4, 0, 2.1, 'door', 1]]); wall(2.45, 6.3, 2.45, DU, [[6.95, 7.75, 0, 2.1, 'door', -1]]); wall(5.2, 6.3, 5.2, DU); wall(6.9, 6.3, 6.9, DU);
+    wall(0, 6.3, 6.9, 6.3, [[1.4, 2.2, 0, 2.1, 'door', 1], [3.9, 4.7, 0, 2.1, 'door', 1], [5.6, 6.4, 0, 2.1, 'door', 1]]); wall(2.45, 6.3, 2.45, DU); wall(5.2, 6.3, 5.2, DU); wall(6.9, 6.3, 6.9, DU);
     wall(9.9, 6.3, 9.9, DU); wall(9.9, 6.3, 12.3, 6.3, [[10.3, 11.3, 0, 2.2, 'door']]); wall(12.3, 6.3, 12.3, 7.6);
     wall(13.3, 0, 13.3, 6.3, [[5.3, 6.1, 0, 2.1, 'door', 1]]); wall(14.3, 4.3, 14.3, 6.3, [[4.6, 5.4, 0, 2.1, 'door', -1]]); wall(14.3, 4.3, UW, 4.3);
     // 电梯厅：南墙两部电梯（核心筒），北墙窗，东墙是 2502 的入户门
@@ -192,18 +192,19 @@ export function makeHupan(ctx) {
     FURN.fridge2(fr(9.95, 8.05, 'E'), {c: '#d8d6d0'}); b(10.0, 10.35, 1.6, 2.1, 9.2, 9.55, '#f2f2ee'); b(10.33, 10.35, 1.7, 1.75, 9.3, 9.34, '#3a8ad8');
     // ===== 玄关：鞋柜（换鞋凳）、穿衣镜、地垫；2501 门牌在电梯厅那面 =====
     FURN.shoeRack(fr(12.9, 7.55, 'S'), {w: 1.1, c: '#e9e5dd', d: .35}); b(12.33, 12.35, .3, 1.95, 6.5, 7.2, '#d8e0e2'); b(13.1, 13.9, 0, .01, 6.6, 7.3, '#5a544c');
-    // ===== 主卧套房：1.8 米软包床（床头靠东墙）、床头柜台灯、北阳台、衣帽间 + 浴缸双台盆主卫 =====
+    // ===== 次卧（北面）：1.8 米软包床（床头靠东墙）、床头柜台灯、北阳台 =====
+    // 衣帽间 + 浴缸双台盆主卫：从西南角主卧北墙的门进
     FURN.bed(fr(5.15, 8.3, 'W'), {w: 1.8, l: 2.0, wood: '#d8d0c4', sheet: '#e8e2d8', turn: '#b8a890', pillow: '#f4f2ec', head: '#a89c8c', headH: 1.2, foot: false});
     FURN.nightstand(fr(5.15, 7.15, 'W'), '#d8d0c4', {clock: false}); FURN.nightstand(fr(5.15, 9.45, 'W'), '#d8d0c4');
     picture(5.14, 8.3, 1.9, 1.4, .5, 'W', (q, w, h) => {q.fillStyle = '#efece4'; q.fillRect(0, 0, w, h); q.strokeStyle = '#8aa4b4'; q.lineWidth = 4; for (let i = 0; i < 5; i++) {q.beginPath(); q.moveTo(0, h * (.3 + i * .12)); q.bezierCurveTo(w * .3, h * (.2 + i * .12), w * .6, h * (.45 + i * .12), w, h * (.3 + i * .12)); q.stroke();} q.strokeStyle = '#b9a27a'; q.lineWidth = 6; q.strokeRect(0, 0, w, h);});
     FURN.rug(fr(3.6, 8.3, 'E'), {w: 2.2, d: 1.0, c: '#a89c8c'}); FURN.plant(fr(2.75, DU + .45, 'E'), 0, 0, {s: .8}); FURN.floorLamp(fr(5.0, 6.45, 'N'), 0, 0, {c: '#b9a27a'});
-    closet(f.fr(1.2, 6.35, 'N'), {w: 2.2});
+    closet(f.fr(.15, 6.9, 'E'), {w: 1.1});
     b(.15, .9, 0, .55, 7.7, 9.45, '#f4f4f2'); b(.22, .83, .5, .552, 7.78, 9.37, '#cfe0e8'); b(.78, .86, .55, .9, 8.9, 8.96, '#c8ccce'); addSolid(.15, 7.7, .9, 9.45, 0, .55);   // 浴缸
     FURN.vanity(fr(1.6, 9.6, 'S'), {w: 1.3, n: 2, c: '#3a3e42', top: '#ece8e1'}); FURN.mirrorCab(fr(1.6, 9.6, 'S'), {w: 1.2, y0: 1.15, y1: 1.95, c: '#3a3e42'}); FURN.toilet(fr(2.4, 8.2, 'W'), {c: '#f8f8f6'});
     FURN.towelRack(fr(.15, 7.6, 'E'), {w: .5, towels: ['#e8e2d8', '#b8a890']});
-    // ===== 次卧（西南角转角窗）：1.8 米床、床头柜、北墙衣柜、窗边书桌、地毯 =====
+    // ===== 主卧套房（西南角转角窗，照 E 户型最大那间）：1.8 米床、床头柜、窗边书桌、地毯，北墙门进衣帽间和主卫 =====
     FURN.bed(fr(.15, 3.0, 'E'), {w: 1.8, l: 2.0, wood: '#d8d0c4', sheet: '#c8d0d8', turn: '#eef0f2', head: '#b8b4ac', headH: 1.05, foot: false});
-    FURN.nightstand(fr(.15, 1.85, 'E'), '#d8d0c4', {clock: false}); FURN.nightstand(fr(.15, 4.15, 'E'), '#d8d0c4'); FURN.wardrobe(fr(1.6, 6.2, 'S'), {w: 2.5, h: 2.4, d: .6, c: '#ece9e3', mirror: false});
+    FURN.nightstand(fr(.15, 1.85, 'E'), '#d8d0c4', {clock: false}); FURN.nightstand(fr(.15, 4.15, 'E'), '#d8d0c4'); FURN.plant(fr(.45, 5.9, 'S'), 0, 0, {s: 1.0, pot: '#e8e4dc'});
     {const dk = fr(2.7, .12, 'N'); FURN.desk(dk, {w: 1.2, c: '#d8d0c4', lampC: '#2a2a2a'}); FURN.chair(fr(2.7, .85, 'N'), 0, 0, '#5a5a5a');} FURN.rug(fr(2.6, 3.0, 'E'), {w: 2.0, d: 1.0, c: '#a8b0b4'});
     // ===== 儿童房：1.2 米床、书桌、衣柜、地毯、墙上贴画；南阳台推拉门 =====
     FURN.bed(fr(3.9, 3.6, 'E'), {w: 1.2, l: 2.0, wood: '#e8e4dc', sheet: '#8ab4d8', turn: '#f4f4ee', head: '#a8c8e0', headH: .95, foot: false});
@@ -240,8 +241,8 @@ export function makeHupan(ctx) {
     addIA({id: 'down', u: 18, v: 6.95, r: .7, label: () => ['坐电梯下楼', '湖畔润璟 2 号楼 · 1 楼大堂'], act: () => goDown()});
     // 交互：四张床、电视、功夫茶、冰箱、做饭、浴缸、两个淋浴、洗衣机、看湖
     const night = () => ctx.game && ctx.game.isNight && ctx.game.isNight();
-    addIA({id: 'bed', u: 2.85, v: 8.3, r: .9, own: true, label: () => [night() ? '睡到天亮' : '睡个午觉（睡到傍晚）', '主卧套房 · 1.8 米大床'], act: () => KIT.sleep()});
-    addIA({id: 'bed2', u: 2.6, v: 3.0, r: .9, own: true, label: () => ['在次卧睡一觉', '体力回满'], act: () => KIT.sleep()});
+    addIA({id: 'bed', u: 2.6, v: 3.0, r: .9, own: true, label: () => [night() ? '睡到天亮' : '睡个午觉（睡到傍晚）', '主卧套房 · 转角窗大床'], act: () => KIT.sleep()});
+    addIA({id: 'bed2', u: 2.85, v: 8.3, r: .9, own: true, label: () => ['在次卧睡一觉', '北面次卧 · 体力回满'], act: () => KIT.sleep()});
     addIA({id: 'bed3', u: 5.2, v: 2.6, r: .8, own: true, label: () => ['在儿童房睡一觉', '体力回满'], act: () => KIT.sleep()});
     addIA({id: 'bed4', u: 14.9, v: 3.7, r: .8, own: true, label: () => ['在次卧套房睡一觉', '窗外就是湖 · 体力回满'], act: () => KIT.sleep()});
     addIA({id: 'tv', u: 8.3, v: 4.4, r: .8, label: () => [f.tvOn() ? '关电视' : '开电视', '75 寸挂墙电视'], act: () => KIT.tv()});
