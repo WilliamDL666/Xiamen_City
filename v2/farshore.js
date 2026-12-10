@@ -52,7 +52,7 @@ export function makeFarShore(ctx) {
 
   // 城区北缘护岸线、机场原点（和 airport.js 的 A0 一样）、连城海堤（和 airport_road.js 的 CAUSEWAY 一样）。2026-12-10 北扩返修：
   //   北界外是海——north_merge.py 把 z −7960 以北的地形压到海底、地块里的路面树木裁掉，护岸就沿 z −7960 一条直线
-  const ZEDGE = -7960, AO = [2783, -8742.4], CW = {a: [-149.3, 470], b: [-272.8, 831.7], hw: 24};
+  const ZEDGE = -7960, AO = [2755.9, -8812.4], CW = {a: [-149.3, 470], b: [-297.1, 902.7], hw: 24};   // 和 airport_road.js 同步（12-10 岛顺海堤往外挪 75 米）
   // ---- 护岸（12-05，总策划：城区北缘、机场岛四周那条 2 米直边）：往海里 5 米的灰色斜坡石块护岸，顶上一道矮栏，挡人挡车 ----
   const WALLS = [];   // [x0, z0, x1, z1]
   const seawall = (pts, ox, oz, gapFn) => {   // pts：沿岸折线（地面 2 米那条边），(ox, oz)：往海的方向

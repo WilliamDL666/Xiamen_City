@@ -9,8 +9,8 @@
 // 对外 ctx.avatar = {get(), set(look), mesh, snapshot(opts), profile(), setName(n), third(), setThird(on), hint(), tris(), walkCam(P, dt)}
 //   snapshot({w = 300, h = 380, bg = '#d6ebf7', frame = 'bust', look, type}) → 正脸半身照 dataURL（身份证用；frame: 'bust' 半身 / 'face' 脸 / 'full' 全身；bg: null 透明底）
 //   ctx.openCharCreate({first}) 打开捏脸换装界面（charcreate.js）；保存后发 ctx.emit('avatar', look)，改名发 ctx.emit('profile', profile)
-import {makeToy} from './toy.js?v=693';
-import {AV_DEFAULT, normLook, makeStage, countTris} from './avatar_parts.js?v=693';
+import {makeToy} from './toy.js?v=694';
+import {AV_DEFAULT, normLook, makeStage, countTris} from './avatar_parts.js?v=694';
 
 export function makeAvatar(ctx) {
   const {THREE, scene, camera, renderer} = ctx, TOY = makeToy(THREE), PI = Math.PI;
@@ -103,14 +103,21 @@ export function makeAvatar(ctx) {
   }
 
   // ---------------- 室内判断、当前视角 ----------------
-  // 室内：ctx.indoor（新房子、帝景苑、双子塔、地铁、航站楼、万象城）或任一 ctx.freeZones（SM 一二期、连廊、体育馆、车厢……城市楼块碰撞让开的室内）
+  // 室内：ctx.indoor（新房子、帝景苑、双子塔、地铁、航站楼、万象城）或任一 ctx.freeZones（SM 一二期、连廊、体育馆、车厢……城市楼块碰撞让开的室内）；邮轮露天甲板除外
   let inside = false, inMode = null, inT = 9, tipN = rd('xm.viewTip') || 0;
   const isInside = P => {
     const ind = st(ctx.indoor); if (ind && ind.on) return true;
     for (const id in ctx.homeFlats || {}) {try {if (ctx.homeFlats[id].inside(P)) return true;} catch (e) {}}
+    if (shipOpen(P)) return false;   // 邮轮露天甲板：整艘船都在 freeZones 里，头顶没有上一层甲板的地方不算室内
     for (const fz of ctx.freeZones || []) {try {if (fz(P.x, P.z, P.y)) return true;} catch (e) {}}
     return false;
   };
+  function shipOpen(P) {
+    const S = ctx.cruiseShip; if (!S || !S.ready || !S.heights || !S.ship || P.y < 12) return false;
+    const sh = S.ship, cf = Math.cos(sh.face), sf = Math.sin(sh.face), dx = P.x - sh.c[0], dz = P.z - sh.c[1];
+    const X = dx * cf - dz * sf, Y = -(dx * sf + dz * cf); if (X < -140 || X > 140 || Math.abs(Y) > 22) return false;
+    try {return !S.heights(X, Y).some(h => h > P.y + 1.9 && h < P.y + 12);} catch (e) {return false;}
+  }
   const mode = () => inside ? (inMode || 'first') : WC.mode;
   function checkInside(P, dt) {
     if ((inT += dt) < .3) return; inT = 0;
@@ -213,7 +220,7 @@ export function makeAvatar(ctx) {
   }
 
   // ---------------- 捏脸界面入口 ----------------
-  ctx.openCharCreate = (opts = {}) => import('./charcreate.js?v=693').then(m => m.openCharCreate(ctx, opts)).catch(e => console.error('捏脸界面', e));
+  ctx.openCharCreate = (opts = {}) => import('./charcreate.js?v=694').then(m => m.openCharCreate(ctx, opts)).catch(e => console.error('捏脸界面', e));
   const titleGone = () => !document.getElementById('load') && !document.getElementById('xtitle');
   {const iv = setInterval(() => {
     if (!titleGone()) return; clearInterval(iv);

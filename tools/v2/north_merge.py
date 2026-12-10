@@ -176,12 +176,12 @@ def merge_obj(name, old, new):
 # ---- 北边新增的东西：越过北缘护岸、压进机场岛的部分裁掉 ----
 # 2026-12-10 北扩返修（总策划验收：北界外一大片米色空地压着机场岛）：北界外按真实情况是海。
 #   城区北缘护岸线 z = ZN（−7960，地形网格正好一排）：以北的地形压到海底，块里的路面、绿地、树、灯……都裁到 ZN 为止。
-#   机场岛（airport.js 机场坐标系，原点 (2783, −8742.4)）：r −640…640、n −120…470。
-#   连城海堤（airport_road.js 的 CAUSEWAY）：中线 (−149.3, 470) → (−272.8, 831.7)、半宽 24；进岛主路（OSM 2781 往北两条、2782 往南两条）
+#   机场岛（airport.js 机场坐标系，原点 (2755.9, −8812.4)，12-10 顺海堤往外挪了 75 米）：r −640…640、n −120…470。
+#   连城海堤（airport_road.js 的 CAUSEWAY）：中线 (−149.3, 470) → (−297.1, 902.7)、半宽 24；进岛主路（OSM 2781 往北两条、2782 往南两条）
 #   在海堤上一直伸到 z = ZS 为止，airport_road.js 从那儿接着画进岛路。
 ZN = -7960.0
 ZS = -8247.0
-AO, ARD = (2783.0, -8742.4), (.766, -.643)
+AO, ARD = (2755.9, -8812.4), (.766, -.643)   # 12-10 岛顺海堤往外挪 75 米（原来 (2783, −8742.4)）
 _l = (ARD[0] ** 2 + ARD[1] ** 2) ** .5
 _rx, _rz = ARD[0] / _l, ARD[1] / _l
 MAIN_R = {2781, 2782}
@@ -197,7 +197,7 @@ def _air(x, z):
     return -640 < r < 640 and -120 < n < 470
 
 
-CW_A, CW_B, CW_HW = (-149.3, 470.0), (-272.8, 831.7), 24.0
+CW_A, CW_B, CW_HW = (-149.3, 470.0), (-297.1, 902.7), 24.0
 
 
 def _cw(x, z):
@@ -391,6 +391,14 @@ for jj in range(gn['nz']):
 LOG.append(f'地形网格：北缘护岸线以北压到海底 {nsea} 格')
 Hn.astype('<i2').tofile(os.path.join(OUT, 'grid.bin'))
 w['grid'] = gn
+# 路名折线（小地图标签、「我在哪」用）：北缘护岸外是海，伸出去的部分裁掉（12-10：嘉禾路、成功大道……的标签飘在海上、压着机场岛）
+_nm = []
+for nm, pl in w['names']:
+    for q in clip_lines([pl]) if len(pl) > 1 else ([pl] if pl and pl[0][1] >= ZN else []):
+        if len(q) >= 1:
+            _nm.append([nm, q])
+LOG.append(f"world.names：裁到北缘护岸 {len(w['names'])} → {len(_nm)} 条")
+w['names'] = _nm
 dump(w, os.path.join(OUT, 'world.json'))
 
 # ---- street.json、poi.json ----
