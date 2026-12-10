@@ -1802,6 +1802,14 @@ for e in els:
         if not wp.is_empty:
             waters.append(wp)
 waterU = unary_union(waters).buffer(0) if waters else Polygon()
+# 地编 12-10（总策划同意）：楼（3D-GloBFP）和 OSM 水面轮廓对不齐，小区水池会压进楼里，shore.json 一压地面楼角就站进水里
+# → 楼占地外扩 1.5 米从水面扣掉（tools/v2/water_dry_bld.py 对现成块做同样的事，两边常数一致）
+DRY_BLD = 1.5
+if not waterU.is_empty:
+    _wb = [p for p in (_bpoly(b) for b in buildings) if not p.is_empty and p.intersects(waterU)]
+    if _wb:
+        waterU = waterU.difference(unary_union([p.buffer(DRY_BLD) for p in _wb])).buffer(0)
+    print('水面扣掉楼脚', len(_wb), '栋')
 # 每片湖一个统一水位（岸边高程的中位数），湖底压到水位下 1 米——不再按块各算各的、也不会有地形从水里拱出来
 WCOMP = []
 for wc in (waterU.geoms if hasattr(waterU, 'geoms') else [waterU]):
