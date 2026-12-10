@@ -6,13 +6,14 @@
 // 回到 560 米内（或者直接传送进商场）就解压，每帧最多还原 6 MB（分帧，别一帧做完）；还原好之前那几块先不画。
 // 只挑「自己独占几何体、不是实例化、没有交错数组/变形动画」的网格，小于 32 KB 的不管（不值当）。
 // 这个文件只是通用工具：ctx.geoSleep 里能看每组的状态；?nosleep 时不睡（对比测试用）。
-export function makeGeoSleep(ctx, {name, group, x, z, far = 700, near = 560, minBytes = 32768, perFrame = 6e6}) {
+// 参数：group 或 get()（组是后台慢慢建的，就给 get，建好了才开始管）；x、z 不给就用组自己的世界位置（跟着会开走的船）。
+export function makeGeoSleep(ctx, {name, group, get, x, z, far = 700, near = 560, minBytes = 32768, perFrame = 6e6}) {
   const off = /[?&]nosleep\b/.test(location.search) || typeof CompressionStream === 'undefined';
   const S = {name, state: 'awake', packed: 0, rawMB: 0, gzMB: 0, lastMs: 0};
   (ctx.geoSleep = ctx.geoSleep || []).push(S);
   if (off) {S.state = 'off'; return S;}
   let items = null, farT = 0, job = 0;
-  const ready = [];   // 解压好、等着按帧还原的
+  const ready = [], WP = new ctx.THREE.Vector3();   // 解压好、等着按帧还原的
   const pick = () => {
     const use = new Map(), out = [];
     group.traverse(o => {if (o.geometry) use.set(o.geometry, (use.get(o.geometry) || 0) + 1);});
@@ -40,7 +41,7 @@ export function makeGeoSleep(ctx, {name, group, x, z, far = 700, near = 560, min
       let blob;
       try {blob = await new Response(new Blob(chunks).stream().pipeThrough(new CompressionStream('gzip'))).blob();} catch (e) {continue;}
       if (job !== my) return;   // 压的时候玩家又走近了：这块不睡
-      it.blob = blob; it.meta = meta; it.vis = it.mesh.visible; it.asleep = true;
+      it.blob = blob; it.meta = meta; it.vis = it.mesh.visible; it.asleep = true; it.bb = it.geo.boundingBox && it.geo.boundingBox.clone(); it.bs = it.geo.boundingSphere && it.geo.boundingSphere.clone();
       it.mesh.visible = false;
       for (const m of meta) {m.a.array = new m.C(0); m.a.count = 0;}
       it.geo.dispose();
@@ -60,12 +61,15 @@ export function makeGeoSleep(ctx, {name, group, x, z, far = 700, near = 560, min
   }
   function restore({it, buf}) {
     for (const m of it.meta) {m.a.array = new m.C(buf, m.off, m.n); m.a.count = m.n / m.a.itemSize; m.a.needsUpdate = true;}
+    it.geo.boundingBox = it.bb || null; it.geo.boundingSphere = it.bs || null;   // 睡着时别人算过包围盒（空数组算出来是坏的）也照原样放回
     it.mesh.visible = it.vis; it.asleep = false; it.waking = false; it.blob = null;
     S.packed--; S.rawMB -= it.bytes / 1e6;
   }
   (ctx.onFrame = ctx.onFrame || []).push(dt => {
     const P = ctx.__P, cam = ctx.camera; if (!P) return;
-    const d = Math.min(Math.hypot(P.x - x, P.z - z), cam ? Math.hypot(cam.position.x - x, cam.position.z - z) : 1e9);
+    if (!group) {group = get && get(); if (!group || !group.isObject3D) {group = null; return;}}
+    let cx = x, cz = z; if (cx == null) {group.getWorldPosition(WP); cx = WP.x; cz = WP.z;}
+    const d = Math.min(Math.hypot(P.x - cx, P.z - cz), cam ? Math.hypot(cam.position.x - cx, cam.position.z - cz) : 1e9);
     if (d < near) {
       farT = 0;
       if (S.state === 'packing' || S.state === 'asleep') wake();
