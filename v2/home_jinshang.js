@@ -6,10 +6,10 @@
 // 室内是毛坯：水泥地、白腻子墙、灯泡吊在电线上；卫生间有坐便和淋浴、厨房有水泥台和水槽，主卧地上一张床垫（买下选定以后才有），能睡。
 // 进出：北面两个单元门按 F「上楼」（过场）到 3 楼楼梯间；楼梯间按 F 下楼。
 // 对外：ctx.homeJinshang = {fl, UNITS, pick(), choose(k), openPicker(), SITE, Y3, L2W, W2L}；装修（第二批起）按 UNITS[k] 的房间摆家具。
-import {makeFlat, makeWinLights, makeYardLights, FURN} from './home_flat.js?v=714';
-import {sharedUI} from './mall_act.js?v=714';
-import {SLOTS, TYPES, STYLES, STYLE_ORDER} from './decor_data.js?v=714';
-import {makeDecorKit, FURN as DFURN, accentWall, curtains, ceilingLamp} from './decor_furn.js?v=714';
+import {makeFlat, makeWinLights, makeYardLights, FURN} from './home_flat.js?v=715';
+import {sharedUI} from './mall_act.js?v=715';
+import {SLOTS, TYPES, STYLES, STYLE_ORDER} from './decor_data.js?v=715';
+import {makeDecorKit, FURN as DFURN, accentWall, curtains, ceilingLamp} from './decor_furn.js?v=715';
 
 const C0 = {x: 5676.2, z: -5906.5}, A = -13 * Math.PI / 180;   // 楼中心、朝向（长边朝东偏南 13°）
 const L = 41.9, D = 8.4, FH = 2.9, BASE = .45, NF = 7, FLOOR = 2;   // 楼长、楼深、层高、勒脚、层数、卖的是第 3 层（下标 2）

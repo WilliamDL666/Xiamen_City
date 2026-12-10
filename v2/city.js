@@ -1,6 +1,7 @@
 // 城市：按 256 米一块读数据，造地形（路面/人行道/绿地画进地块贴图）、楼（自动立面）、标线、斑马线、树、路灯
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeResBld} from './resbld.js?v=714';
+import {makeResBld} from './resbld.js?v=715';
+import {fixBld} from './city_hfix.js?v=715';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
 
 export async function makeCity(ctx) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL, TL, MAXANI} = ctx;
@@ -1062,6 +1063,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     c.loading = (async () => {
       const d = await (await fetch(`data/c/${c.i}_${c.j}.json`, {cache: "no-cache"})).json();
       c.d = d;
+      for (const b of d.b) fixBld(b);   // 地编 12-11：楼高纠正（city_hfix.js），要在碰撞、体块之前
       // 碰撞
       for (const b of d.b) {
         let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;

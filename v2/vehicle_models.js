@@ -1,5 +1,5 @@
-import {splitDoorTriangle, polygonTriangles, clipDoorPolygon} from './door_geometry.js?v=714';
-import {doorMesh, thickenDoor, doorFrame} from './vehicle_doors.js?v=714';
+import {splitDoorTriangle, polygonTriangles, clipDoorPolygon} from './door_geometry.js?v=715';
+import {doorMesh, thickenDoor, doorFrame} from './vehicle_doors.js?v=715';
 // 程序车模：车头+Z、底面Y=0，轮子/车门/内饰/改装材质命名与原车库一致。
 export function addElectricBadge(T, root, len, width = 1.7) {
   if (root.userData.electricBadge) return; root.userData.electricBadge = true;
