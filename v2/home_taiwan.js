@@ -5,7 +5,8 @@
 // 户型：开发商户型图只有看不清的施工图扫描件，照挂牌 405 ㎡ 左右的独栋自己排（地上 3 层）：
 //   1F 客厅挑高两层（南面整面玻璃）、门厅、餐厅、厨房、后厅、客房套间、车库；2F 家庭厅（俯看客厅）、主卧套房（衣帽间、浴缸、南阳台）、两间儿童房；3F 影音室、书房、露台。
 // 楼梯：门厅北边的 U 形双跑楼梯（看得见），楼梯口按 F 上下楼（和莲坂上楼一样）。来源见 docs/会话笔记/房地产-一期方案.md「资料来源 ④」
-import {makeFlat, makeWinLights, FURN} from './home_flat.js?v=690';
+import {makeFlat, makeWinLights, FURN} from './home_flat.js?v=691';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const W = 13, D = 11, F1 = 3.5, F2 = 3.3, F3 = 3.1, PL = .45, UB = 6.8;   // 一栋 13 × 11 米；层高；室内地坪比院子高 0.45；3F 只盖东边 u 6.8～13（西边是露台）
 export const SITE = {x: 3349.5, z: -6309.5, a: 0};   // 西南角；楼心 (3356, −6315)（吉屋网坐标换算，方案文档）
@@ -29,6 +30,8 @@ export function makeTaiwan(ctx) {
   const {THREE: T, scene} = ctx, ca = Math.cos(SITE.a), sa = Math.sin(SITE.a);
   const L2W = (u, v) => [SITE.x + u * ca - v * sa, SITE.z - u * sa - v * ca], W2L = (x, z) => {const dx = x - SITE.x, dz = z - SITE.z; return [dx * ca - dz * sa, -dx * sa - dz * ca];};
   {const [hx, hz] = L2W(W / 2, D / 2); if (ctx.city && ctx.city.hideAt) ctx.city.hideAt(hx, hz, 37); else (ctx.cityHide = ctx.cityHide || []).push({x: hx, z: hz, r: 37});}
+  // 卫星图核对（Esri 影像，2026-12-10）：楼北面到仙岳路这一片是成排红瓦低层楼，城市数据里这几栋 14～54 米的板楼是按楼块面积猜的高度 → 藏掉换成别墅；西边 46～121 米、北边 98 米那几栋高层是真的，留着
+  if (ctx.city && ctx.city.hideAt) ctx.city.hideAt(3400, -6365, 70); else (ctx.cityHide = ctx.cityHide || []).push({x: 3400, z: -6365, r: 70});
   const g0 = ctx.ground(...L2W(W / 2, D / 2)), Y1 = g0 + PL, Y2 = Y1 + F1, Y3 = Y2 + F2;
   const y1 = PL, y2 = y1 + F1, y3 = y2 + F2, yr = y3 + F3;   // 外壳组里的高度（组原点在院子地面）
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
@@ -65,7 +68,7 @@ export function makeTaiwan(ctx) {
       for (let i = 0; i < P.count; i++) {const x = P.getX(i) + um, y = P.getY(i) + ym, z = -(P.getZ(i)) + vm; if (Math.abs(N.getZ(i)) > .5) U.setXY(i, x, y - yb); else if (Math.abs(N.getX(i)) > .5) U.setXY(i, z, y - yb); else U.setXY(i, x, z);}}
     const m = new T.Mesh(geo, mats); m.position.set(um, ym, -vm); m.castShadow = true; m.receiveShadow = true; grp.add(m); return m;}
   // 四坡屋顶：屋脊顺长边；每个三角面法线朝外；底下一块檐口吊顶
-  function hip(grp, u0, v0, u1, v1, yb, rh) {const along = v1 - v0 >= u1 - u0, P = [], um = (u0 + u1) / 2, vm = (v0 + v1) / 2, cy = yb + rh * .3;
+  function hip(grp, u0, v0, u1, v1, yb, rh, rm = roofM) {const along = v1 - v0 >= u1 - u0, P = [], um = (u0 + u1) / 2, vm = (v0 + v1) / 2, cy = yb + rh * .3;
     const A = [u0, yb, v0], Bc = [u1, yb, v0], C = [u1, yb, v1], Dd = [u0, yb, v1];
     const R0 = along ? [um, yb + rh, v0 + (u1 - u0) / 2] : [u0 + (v1 - v0) / 2, yb + rh, vm], R1 = along ? [um, yb + rh, v1 - (u1 - u0) / 2] : [u1 - (v1 - v0) / 2, yb + rh, vm];
     const tri = (a, b, c) => {const pa = [a[0], a[1], -a[2]], pb = [b[0], b[1], -b[2]], pc = [c[0], c[1], -c[2]];
@@ -73,16 +76,16 @@ export function makeTaiwan(ctx) {
       const cx = (pa[0] + pb[0] + pc[0]) / 3 - um, cyy = (pa[1] + pb[1] + pc[1]) / 3 - cy, cz = (pa[2] + pb[2] + pc[2]) / 3 + vm; if (n[0] * cx + n[1] * cyy + n[2] * cz < 0) P.push(...pa, ...pc, ...pb); else P.push(...pa, ...pb, ...pc);};
     if (along) {tri(A, Dd, R1); tri(A, R1, R0); tri(C, Bc, R0); tri(C, R0, R1); tri(Bc, A, R0); tri(Dd, C, R1);} else {tri(A, Bc, R1); tri(A, R1, R0); tri(C, Dd, R0); tri(C, R0, R1); tri(Dd, A, R0); tri(Bc, C, R1);}
     const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(P, 3)); const uv = []; for (let i = 0; i < P.length; i += 3) uv.push(P[i] - P[i + 2], P[i + 1] * 1.7); geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals();
-    const m = new T.Mesh(geo, roofM); m.castShadow = true; grp.add(m);
+    const m = new T.Mesh(geo, rm); m.castShadow = true; grp.add(m);
     const s = new T.Mesh(new T.PlaneGeometry(u1 - u0, v1 - v0), soffitM); s.rotation.x = Math.PI / 2; s.position.set(um, yb - .01, -vm); grp.add(s);
     for (const [a0, a1, b0, b1] of [[u0, u1, v0 - .04, v0 + .04], [u0, u1, v1 - .04, v1 + .04], [u0 - .04, u0 + .04, v0, v1], [u1 - .04, u1 + .04, v0, v1]]) mkBox(grp, a0, a1, yb - .22, yb + .02, b0, b1, fasciaM);}
   const fl = {};   // 三层室内（买下 / 参观都在这）
   // 一栋别墅的外壳：占位盒（室内没搭的时候顶上）、勒脚、屋顶、挑檐、阳台、露台栏杆、花架、百叶。main = 自己那栋
-  function villaShell(grp, main) {const FACE = k => [FM[k + 'E'], FM[k + 'W'], plainM, plainM, FM[k + 'S'], FM[k + 'N']];
+  function villaShell(grp, main, rm = roofM) {const FACE = k => [FM[k + 'E'], FM[k + 'W'], plainM, plainM, FM[k + 'S'], FM[k + 'N']];
     mkBox(grp, -.12, W + .12, -.4, y1, -.12, D + .12, stoneM);
     const ph = [mkBox(grp, 0, W, y1, y2, 0, D, FACE(1), y1), mkBox(grp, 0, W, y2, y3, 0, D, FACE(2), y2), mkBox(grp, UB, W, y3, yr, 0, D, FACE(3), y3)];
     mkBox(grp, -.35, UB, y3 - .25, y3 + .05, -.35, D + .35, slabM); mkBox(grp, UB, W + .35, y2 - .02, y2 + .18, -.25, 0, slabM);   // 2F 屋面（露台）挑出的白色檐板；2F 楼板线
-    hip(grp, UB - .9, -.9, W + .9, D + .9, yr, 2.3);
+    hip(grp, UB - .9, -.9, W + .9, D + .9, yr, 2.3, rm);
     // 露台：玻璃栏杆 + 深色扶手、深色木花架
     for (const [a0, a1, b0, b1] of [[-.3, UB, -.3, -.24], [-.3, UB, D + .24, D + .3], [-.3, -.24, -.3, D + .3]]) {mkBox(grp, a0, a1, y3 + .05, y3 + 1.1, b0, b1, railM); mkBox(grp, Math.min(a0, a1) - .02, Math.max(a0, a1) + .02, y3 + 1.1, y3 + 1.15, b0 - .02, b1 + .02, fasciaM);}
     for (const [u, v] of [[.4, 5.2], [.4, 10.4], [4.0, 5.2], [4.0, 10.4]]) mkBox(grp, u - .09, u + .09, y3 + .05, y3 + 2.7, v - .09, v + .09, woodM);
@@ -114,10 +117,11 @@ export function makeTaiwan(ctx) {
   const LOW = [[.6, 5.4, -6.6, -2.6]], hedge = (u0, u1, v0, v1, h, m = hedgeM) => {LOW.push([u0, u1, v0, v1]); return B(u0, u1, 0, h, v0, v1, m);};
   hedge(PU[0] + .3, 7.0, PV[0] + .3, PV[0] + .9, 1.1); hedge(13.2, PU[1] - .3, PV[0] + .3, PV[0] + .9, 1.1); hedge(PU[0] + .3, PU[0] + .9, PV[0] + .9, PV[1] - .3, 1.3); hedge(PU[1] - .9, PU[1] - .3, PV[0] + .9, PV[1] - .3, 1.3);
   hedge(PU[0] + .9, PU[1] - .9, PV[1] - .9, PV[1] - .3, 1.3); for (const [u, v] of [[-.6, -1.2], [6.2, -1.2], [-.6, -6], [6.2, -6.2], [13.6, -2], [13.6, -6]]) hedge(u - .45, u + .45, v - .45, v + .45, .9, hedge2M);
-  const tree = (u, v, s = 1, palm = false) => {B(u - .12 * s, u + .12 * s, 0, 2.6 * s, v - .12 * s, v + .12 * s, MAT({color: '#6a5a48'}));
-    if (palm) {for (let i = 0; i < 7; i++) {const a = i / 7 * 6.283, l = new T.Mesh(new T.BoxGeometry(2.2 * s, .06, .5 * s), MAT({color: '#4f7a3a'})); l.position.set(u + Math.cos(a) * s, 2.6 * s, -(v + Math.sin(a) * s)); l.rotation.y = -a; l.rotation.z = -.35; shell.add(l);} return;}
-    for (const [dx, dy, dz, r] of [[0, 2.9, 0, 1.2], [.7, 2.6, .3, .8], [-.6, 2.7, -.4, .85]]) {const s2 = new T.Mesh(new T.SphereGeometry(r * s, 10, 8), MAT({color: '#4a7a3c'})); s2.scale.y = .75; s2.position.set(u + dx * s, dy * s, -(v + dz * s)); s2.castShadow = true; shell.add(s2);}
-    for (let i = 0; i < 6; i++) {const f = new T.Mesh(new T.SphereGeometry(.12 * s, 6, 5), MAT({color: '#f6efe0'})); f.position.set(u + (Math.random() - .5) * 2 * s, (2.9 + Math.random() * .6) * s, -(v + (Math.random() - .5) * 2 * s)); shell.add(f);}};
+  const trunkM = MAT({color: '#6a5a48'}), palmM = MAT({color: '#4f7a3a'}), leafM = MAT({color: '#4a7a3c'}), flowerM = MAT({color: '#f6efe0'});
+  const tree = (u, v, s = 1, palm = false, grp = shell) => {mkBox(grp, u - .12 * s, u + .12 * s, 0, 2.6 * s, v - .12 * s, v + .12 * s, trunkM); const shell_ = grp;
+    if (palm) {for (let i = 0; i < 7; i++) {const a = i / 7 * 6.283, l = new T.Mesh(new T.BoxGeometry(2.2 * s, .06, .5 * s), palmM); l.position.set(u + Math.cos(a) * s, 2.6 * s, -(v + Math.sin(a) * s)); l.rotation.y = -a; l.rotation.z = -.35; shell_.add(l);} return;}
+    for (const [dx, dy, dz, r] of [[0, 2.9, 0, 1.2], [.7, 2.6, .3, .8], [-.6, 2.7, -.4, .85]]) {const s2 = new T.Mesh(new T.SphereGeometry(r * s, 10, 8), leafM); s2.scale.y = .75; s2.position.set(u + dx * s, dy * s, -(v + dz * s)); s2.castShadow = true; shell_.add(s2);}
+    for (let i = 0; i < 6; i++) {const f = new T.Mesh(new T.SphereGeometry(.12 * s, 6, 5), flowerM); f.position.set(u + (Math.random() - .5) * 2 * s, (2.9 + Math.random() * .6) * s, -(v + (Math.random() - .5) * 2 * s)); shell_.add(f);}};
   tree(-2.4, -3.5, 1.1); tree(15.4, 8.0, 1.0, true); tree(-2.4, 14.5, 1.2); tree(14.8, -6.5, .9, true); tree(15.3, 15.5, 1.0);
   B(0, 9.2, 0, y1, D, D + 3.0, deckM); B(.6, 8.6, 0, y1 * .5, D + 3.0, D + 3.4, deckM);   // 后院木平台（和室内地坪齐平）+ 一级台阶
   // 围墙：灰石矮墙 + 黑色铁栅栏；南面人行门 7.4～8.6、车道门 9.5～12.7 敞着
@@ -132,13 +136,31 @@ export function makeTaiwan(ctx) {
   B(2.2, 4.4, y1 + .72, y1 + .78, D + 1.0, D + 2.2, woodM); for (const [u, v] of [[2.3, D + 1.1], [4.3, D + 1.1], [2.3, D + 2.1], [4.3, D + 2.1]]) B(u - .04, u + .04, y1, y1 + .72, v - .04, v + .04, woodM);
   {const um = MAT({color: '#ece6da', side: T.DoubleSide}); const c = new T.Mesh(new T.ConeGeometry(1.5, .5, 8, 1, true), um); c.position.set(3.3, y1 + 2.4, -(D + 1.6)); shell.add(c); B(3.27, 3.33, y1, y1 + 2.4, D + 1.57, D + 1.63, fenceM);}
 
-  // ---- 邻居两栋（同一个户型的外壳，没有室内）----
-  const NB = [[-21, 1], [24, -1]], NBG = [];
-  for (const [du, dv] of NB) {const [nx, nz] = L2W(du, dv), ng = ctx.ground(...L2W(du + W / 2, dv + D / 2)); const grp = new T.Group(); grp.position.set(nx, ng, nz); grp.rotation.y = SITE.a; scene.add(grp); villaShell(grp, false);
+  // ---- 小区：同款 / 相近的独栋排三排（只有外壳），小区内路、草坪、绿篱、树；合并成几块网格省 draw call ----
+  const est = new T.Group(); est.position.set(SITE.x, g0, SITE.z); est.rotation.y = SITE.a; scene.add(est);
+  const roof2M = MAT({map: roofM.map, color: '#b8a898', roughness: .7}), roadM = MAT({color: '#5e6062', roughness: .9}), curbM = MAT({color: '#c9c4ba'});
+  const NB = [[-21, 1], [24, -1], [45, 0], [-21, 30], [3, 31], [26, 30], [49, 31], [72, 30], [3, 60], [26, 61], [49, 60], [72, 61]], facades = [];
+  NB.forEach(([du, dv], i) => {const ng = ctx.ground(...L2W(du + W / 2, dv + D / 2)), grp = new T.Group(); grp.position.set(du, ng - g0, -dv); est.add(grp);
+    facades.push(...villaShell(grp, false, i % 3 === 1 ? roof2M : roofM));
     const lawn = new T.Mesh(new T.PlaneGeometry(W + 6, D + 10), lawnM); lawn.rotation.x = -Math.PI / 2; lawn.position.set(W / 2, .03, -(D / 2)); grp.add(lawn);
-    for (const [a0, a1, b0, b1] of [[-3, W + 3, -5, -4.6], [-3, -2.6, -5, D + 5], [W + 2.6, W + 3, -5, D + 5], [-3, W + 3, D + 4.6, D + 5]]) mkBox(grp, a0, a1, 0, 1.2, b0, b1, hedgeM);
-    (ctx.blockers = ctx.blockers || []).push((x, z, y) => {if (y < ng - 2 || y > ng + yr + 3) return false; const dx = x - nx, dz = z - nz, u = dx * ca - dz * sa, v = -dx * sa - dz * ca; return u > -.2 && u < W + .2 && v > -.2 && v < D + .2;});
-    NBG.push(grp);}
+    for (const [a0, a1, b0, b1] of [[-3, 7.0, -5, -4.6], [13.2, W + 3, -5, -4.6], [-3, -2.6, -5, D + 5], [W + 2.6, W + 3, -5, D + 5], [-3, W + 3, D + 4.6, D + 5]]) mkBox(grp, a0, a1, 0, 1.2, b0, b1, hedgeM);
+    mkBox(grp, 9.5, 12.7, 0, .06, -5, 0, driveM); for (let v = -4.6; v < -1.8; v += .9) mkBox(grp, 7.4, 8.6, 0, .07, v, v + .65, pathM);
+    for (const [u, v] of [[-.6, -1.2], [6.2, -1.2]]) mkBox(grp, u - .45, u + .45, 0, .9, v - .45, v + .45, hedge2M);
+    tree(i % 2 ? -1.6 : W + 1.6, i % 2 ? -2.6 : D + 2.5, .9 + (i % 3) * .1, i % 4 === 2, grp);
+    (ctx.blockers = ctx.blockers || []).push((x, z, y) => {if (y < ng - 2 || y > ng + yr + 3) return false; const [u, v] = W2L(x, z); return u - du > -.2 && u - du < W + .2 && v - dv > -.2 && v - dv < D + .2;});});
+  // 小区内路：每排房子南面一条东西向的路，东头一条南北向的路连起来；路边一排小树
+  for (const [v0, v1] of [[-16, -10], [19.5, 24.5], [48, 54]]) {mkBox(est, -26, 93, 0, .05, v0, v1, roadM); for (const v of [v0 - .3, v1]) mkBox(est, -26, 93, 0, .12, v, v + .3, curbM);}
+  mkBox(est, 88.5, 93, 0, .05, -16, 75, roadM);   // 东头一条南北向的路把三条连起来（西头紧挨着真高楼，不开路）
+  for (let u = -18; u < 88; u += 14) {tree(u, -17.3, .75, false, est); tree(u + 7, 18.6, .7, u % 28 === 10, est);}
+  {const lawn = new T.Mesh(new T.PlaneGeometry(130, 95), lawnM); lawn.rotation.x = -Math.PI / 2; lawn.position.set(29, .015, -29); lawn.receiveShadow = true; est.add(lawn);}
+  // 合并：同一种材质的零件并成一块（立面占位盒是多材质，留着单独画）
+  {est.updateMatrixWorld(true); const inv = est.matrixWorld.clone().invert(), bk = new Map(), kill = [], keep = new Set(facades);
+    est.traverse(o => {if (!o.isMesh || keep.has(o) || Array.isArray(o.material)) return; let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+      if (!g.attributes.uv) g.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); if (!g.attributes.normal) g.computeVertexNormals();
+      g.applyMatrix4(new T.Matrix4().multiplyMatrices(inv, o.matrixWorld)); g.clearGroups(); if (!bk.has(o.material)) bk.set(o.material, []); bk.get(o.material).push(g); kill.push(o);});
+    for (const o of kill) o.parent.remove(o);
+    for (const [m, a] of bk) {const me = new T.Mesh(mergeGeometries(a), m); me.castShadow = m !== lawnM && m !== roadM; me.receiveShadow = true; est.add(me);}}
 
   // ---- 夜里窗户灯（自己那栋买了以后天黑必亮）----
   const addWL = (WL, k, s, yb, own, ox = 0, oz = 0) => {for (const [a, b, y0, y1_, kind] of WIN[k][s]) {if (kind === 'gdoor' || kind === 'fdoor') continue; const off = own ? .1 : .03, y = yb + (y0 + y1_) / 2, w = b - a - .04, h = y1_ - y0 - .04, kk = own ? 'own' : 'win';
@@ -146,7 +168,7 @@ export function makeTaiwan(ctx) {
     else if (s === 'W') WL.push({x: ox + (k === 3 ? UB : 0) - off, y, z: oz - (a + b) / 2, ry: -Math.PI / 2, w, h, k: kk}); else WL.push({x: ox + W + off, y, z: oz - (a + b) / 2, ry: Math.PI / 2, w, h, k: kk});}};
   const WL = []; for (const k of [1, 2, 3]) for (const s of ['S', 'N', 'W', 'E']) addWL(WL, k, s, {1: y1, 2: y2, 3: y3}[k], true);
   makeWinLights(ctx, shell, WL, {id: 'taiwan', seed: 18, hide: () => {const P = ctx.__P; return !!(P && Object.values(fl).some(f => f && f.built() && f.inside(P.x, P.z, P.y)));}});
-  NBG.forEach((grp, i) => {const L = []; for (const k of [1, 2, 3]) for (const s of ['S', 'N', 'W', 'E']) addWL(L, k, s, {1: y1, 2: y2, 3: y3}[k], false); makeWinLights(ctx, grp, L, {seed: 7 + i * 13});});
+  {const L = []; for (const [du, dv] of NB) for (const k of [1, 2, 3]) for (const s of ['S', 'N', 'W', 'E']) addWL(L, k, s, {1: y1, 2: y2, 3: y3}[k], false, du, -dv); makeWinLights(ctx, est, L, {seed: 7});}
 
   // ---- 外壳碰撞：楼身挡人（室内搭好以后让给室内）；围墙挡人，南面两个门敞着 ----
   (ctx.blockers = ctx.blockers || []).push((x, z, y) => {if (y < g0 - 2 || y > g0 + yr + 3) return false; const [u, v] = W2L(x, z);
