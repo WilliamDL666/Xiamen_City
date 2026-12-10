@@ -8,7 +8,7 @@
 // 坐标：家具自己的 x 往旁边、z 从靠墙那面往外（0 = 墙）、y 往上；at(u, v, [fu, fv]) 把家具背面中点放在户型坐标 (u, v)，正面朝 (fu, fv)
 // 同一户的家具合成几张网格（按材质分：哑光、布、木纹、亮面、金属、大理石、丝绒、发光、玻璃），颜色放在顶点色里
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {STYLES} from './decor_data.js?v=715';
+import {STYLES} from './decor_data.js?v=716';
 
 export function makeDecorKit(ctx, {lampM}) {
   const T = ctx.THREE;
@@ -18,7 +18,7 @@ export function makeDecorKit(ctx, {lampM}) {
   const marbleT = tex(256, 256, (q, w, h) => {q.fillStyle = '#fff'; q.fillRect(0, 0, w, h); for (let i = 0; i < 18; i++) {q.strokeStyle = `rgba(118,120,130,${.12 + rnd() * .28})`; q.lineWidth = .6 + rnd() * 2; q.beginPath(); let x = rnd() * w, y = rnd() * h; q.moveTo(x, y); for (let k = 0; k < 9; k++) {x += (rnd() - .3) * 50; y += (rnd() - .5) * 40; q.lineTo(x, y);} q.stroke();}});
   const mk = o => {const m = new T.MeshStandardMaterial(Object.assign({vertexColors: true, roughness: .8}, o)); m.userData.toy = true; return m;};
   const glassM = new T.MeshStandardMaterial({color: '#d8eaf0', roughness: .05, metalness: .1, transparent: true, opacity: .32, depthWrite: false}); glassM.userData.toy = true; glassM.userData.homeLit = true;
-  const MATS = {m: mk({roughness: .75}), f: mk({roughness: .95}), w: mk({roughness: .55, map: grainT}), g: mk({roughness: .22}), k: mk({roughness: .3, metalness: .85}), mb: mk({roughness: .16, map: marbleT}), v: mk({roughness: 1}), e: lampM, gl: glassM};
+  const MATS = {m: mk({roughness: .75}), f: mk({roughness: .95}), w: mk({roughness: .55, map: grainT}), g: mk({roughness: .22}), k: mk({roughness: .3, metalness: .85}), mb: mk({roughness: .16, map: marbleT}), v: (() => {const m = mk({roughness: .95}); m.onBeforeCompile = sh => {sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor.rgb * .22;');}; m.customProgramCacheKey = () => 'velvet'; return m;})(), e: lampM, gl: glassM};   // 丝绒 v：逆光也别发黑（顶点色带一点自发光）
 
   // 地面贴图：每种风格「房间」「厨卫」各一张，一张贴图 = size 米见方
   const tile = (base, line, n, vein) => tex(256, 256, (q, w, h) => {q.fillStyle = base; q.fillRect(0, 0, w, h); for (let i = 0; i < 300; i++) {q.fillStyle = `rgba(${rnd() < .5 ? '0,0,0' : '255,255,255'},${rnd() * .035})`; q.fillRect(rnd() * w, rnd() * h, 10, 10);}
@@ -197,9 +197,39 @@ export function curtains(K, st, w, y1, full) {const p = P(st), c = {modern: ['#8
     if (st === 'chinese' || st === 'luxe') K.box(x0 - .17, x0 + .17, bot + (top - bot) * .45, bot + (top - bot) * .45 + .04, .06, .14, st === 'luxe' ? p.metal : '#d8b04a', 'k');}
   if (st === 'chinese') K.box(-w / 2 - .25, w / 2 + .25, top - .25, top, .13, .15, p.accent, 'f');}
 // 吊灯：K at() 到房间中心（朝向随便）；H = 天花高度
-export function ceilingLamp(K, st, H) {const p = P(st);
-  if (st === 'modern') {K.cyl(0, 0, .32, H - .06, H - .01, '#2b2d30', 'm', 28); K.cyl(0, 0, .3, H - .065, H - .05, '#fff', 'e', 28);}
-  else if (st === 'wood') {K.cyl(0, 0, .006, H - .55, H, '#2a2a2a', 'm', 4); K.cyl(0, 0, .26, H - .78, H - .55, p.wood, 'f', 18, .08); K.ell(0, H - .66, 0, .07, .07, .07, '#fff', 'e'); for (let i = 0; i < 12; i++) {const a = i / 12 * Math.PI * 2; K.box(Math.cos(a) * .17 - .006, Math.cos(a) * .17 + .006, H - .78, H - .55, Math.sin(a) * .17 - .006, Math.sin(a) * .17 + .006, p.dark, 'w');}}
-  else if (st === 'chinese') {K.cyl(0, 0, .008, H - .45, H, p.dark, 'm', 4); K.box(-.17, .17, H - .95, H - .45, -.17, .17, '#fff', 'e'); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) K.box(a * .18 - .02, a * .18 + .02, H - 1.0, H - .42, b * .18 - .02, b * .18 + .02, p.wood, 'w');
-    for (const y of [H - .45, H - .97]) K.box(-.21, .21, y - .03, y + .03, -.21, .21, p.wood, 'w'); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {K.cyl(a * .19, b * .19, .012, H - 1.25, H - 1.0, p.accent, 'f', 6); K.ell(a * .19, H - 1.0, b * .19, .025, .025, .025, p.accent, 'f');}}
-  else {K.cyl(0, 0, .008, H - .5, H, p.metal, 'k', 4); K.arc(0, H - .55, 0, .34, .016, 0, Math.PI * 2, p.metal, 'k'); K.arc(0, H - .75, 0, .22, .012, 0, Math.PI * 2, p.metal, 'k'); for (let i = 0; i < 8; i++) {const a = i / 8 * Math.PI * 2, R = i % 2 ? .22 : .34, y = i % 2 ? H - .75 : H - .55; K.ell(Math.cos(a) * R, y + .07, Math.sin(a) * R, .035, .05, .035, '#fff', 'e'); K.cyl(Math.cos(a) * R, Math.sin(a) * R, .012, y - .18, y - .02, '#e8f4f8', 'gl', 6);}}}
+export function ceilingLamp(K, st, H) {const p = P(st);   // 灯最低处离地 ≥ 2.1 米（H = 2.75 时往下最多挂 0.65）
+  if (st === 'modern') {K.cyl(0, 0, .3, H - .06, H - .01, '#2b2d30', 'm', 28); K.cyl(0, 0, .28, H - .065, H - .05, '#fff', 'e', 28);}
+  else if (st === 'wood') {K.cyl(0, 0, .006, H - .4, H, '#2a2a2a', 'm', 4); K.cyl(0, 0, .2, H - .6, H - .4, p.wood, 'f', 18, .07); K.ell(0, H - .5, 0, .055, .055, .055, '#fff', 'e'); for (let i = 0; i < 10; i++) {const a = i / 10 * Math.PI * 2; K.box(Math.cos(a) * .13 - .005, Math.cos(a) * .13 + .005, H - .6, H - .4, Math.sin(a) * .13 - .005, Math.sin(a) * .13 + .005, p.dark, 'w');}}
+  else if (st === 'chinese') {const b = H - .58, t = H - .28; K.cyl(0, 0, .008, t, H, p.dark, 'm', 4); K.box(-.11, .11, b + .03, t - .03, -.11, .11, '#fff', 'e'); for (const [a, c] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) K.box(a * .12 - .015, a * .12 + .015, b, t, c * .12 - .015, c * .12 + .015, p.wood, 'w');
+    for (const y of [t, b]) K.box(-.14, .14, y - .02, y + .02, -.14, .14, p.wood, 'w'); for (const [a, c] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {K.cyl(a * .13, c * .13, .009, H - .64, b, p.accent, 'f', 6); K.ell(a * .13, b, c * .13, .018, .018, .018, p.accent, 'f');}}
+  else {K.cyl(0, 0, .008, H - .38, H, p.metal, 'k', 4); K.arc(0, H - .38, 0, .28, .014, 0, Math.PI * 2, p.metal, 'k'); K.arc(0, H - .5, 0, .17, .011, 0, Math.PI * 2, p.metal, 'k'); for (let i = 0; i < 8; i++) {const a = i / 8 * Math.PI * 2, R = i % 2 ? .17 : .28, y = i % 2 ? H - .5 : H - .38; K.ell(Math.cos(a) * R, y + .06, Math.sin(a) * R, .03, .045, .03, '#fff', 'e'); K.cyl(Math.cos(a) * R, Math.sin(a) * R, .01, y - .13, y - .02, '#e8f4f8', 'gl', 6);}}}
+
+// ======== 家电（第三批：只摆样子，第四批再接用法）：同一个坐标系，z = 0 是墙，正面朝 +z ========
+const STAND_TOP = {modern: .48, wood: .55, chinese: .62, luxe: .54};
+export const APPL = {
+  tv(K, w, d, {base} = {}) {const hw = .66, y0 = .86, y1 = 1.6;   // 挂墙电视，下面是电视柜
+    K.box(-hw, hw, y0, y1, .02, .06, '#141518', 'g'); K.box(-hw + .025, hw - .025, y0 + .025, y1 - .025, .06, .062, '#24282e', 'g'); K.box(-.12, .12, (y0 + y1) / 2 - .1, (y0 + y1) / 2 + .1, 0, .02, '#2a2a2a');
+    K.box(-.05, .05, y0 - .012, y0, .055, .062, '#d65a31', 'e');},
+  console(K, w, d, {base} = {}) {const y = base ? STAND_TOP[base] || .5 : 0, x = -(w || 1.7) / 2 + .3;   // 放在电视柜上，没柜子就放地上
+    K.box(x - .15, x + .15, y, y + .06, .08, .3, '#f2f2f2', 'g'); K.box(x - .15, x + .15, y + .06, y + .065, .08, .3, '#1c1c1c', 'g'); K.box(x + .1, x + .13, y + .02, y + .04, .3, .302, '#3ab0ff', 'e');
+    K.box(x + .22, x + .36, y, y + .025, .16, .25, '#2a2a2a'); K.ell(x + .24, y + .03, .2, .025, .012, .025, '#2a2a2a'); K.ell(x + .34, y + .03, .2, .025, .012, .025, '#2a2a2a');},
+  fridge(K, w, d) {const hw = w / 2, H = 1.78;
+    K.box(-hw, hw, .02, H, .02, d - .03, '#e6e8ea', 'g'); K.box(-hw + .005, hw - .005, .03, 1.08, d - .03, d - .01, '#f2f3f4', 'g'); K.box(-hw + .005, hw - .005, 1.1, H - .01, d - .03, d - .01, '#f2f3f4', 'g');
+    K.box(hw - .07, hw - .05, .7, 1.02, d - .01, d + .02, '#9aa0a6', 'k'); K.box(hw - .07, hw - .05, 1.16, 1.45, d - .01, d + .02, '#9aa0a6', 'k'); K.box(-.08, .08, 1.5, 1.58, d - .01, d - .005, '#2b2d30', 'g');
+    K.box(-hw, hw, 0, .02, .04, d - .05, '#2b2d30');},
+  ac(K, w, d) {const hw = w / 2, y0 = 2.18, y1 = 2.48;   // 挂机：贴墙上方
+    K.box(-hw, hw, y0, y1, 0, d, '#f4f4f2', 'g'); K.box(-hw + .03, hw - .03, y0 + .02, y0 + .06, d - .01, d + .005, '#cfd2d4', 'g'); K.box(-hw + .04, hw - .04, y0 + .005, y0 + .02, d * .3, d - .02, '#8a9092');
+    K.box(hw - .14, hw - .06, y1 - .08, y1 - .05, d, d + .003, '#5ad26a', 'e');},
+  washer(K, w, d) {const hw = w / 2;
+    K.box(-hw, hw, .02, .85, .02, d - .02, '#eeeff0', 'g'); K.box(-hw, hw, .72, .85, d - .02, d, '#e2e4e6', 'g');
+    K.disc(0, .4, d + .005, .21, .02, '#9aa0a6', 'k'); K.disc(0, .4, d + .016, .16, .01, '#7aa8c8', 'gl'); K.box(hw - .16, hw - .06, .76, .8, d, d + .005, '#2b2d30', 'g'); K.cyl(-hw + .12, d, .025, .77, .79, '#9aa0a6', 'k', 10);},
+  vacuum(K, w, d) {K.cyl(0, d / 2, .17, .0, .08, '#2b2d30', 'g', 24); K.cyl(0, d / 2, .165, .08, .09, '#3a3d42', 'g', 24); K.cyl(0, d / 2 - .03, .035, .09, .11, '#c8ccd0', 'k', 12); K.box(-.02, .02, .095, .1, d / 2 + .1, d / 2 + .14, '#5ad26a', 'e');
+    K.box(-.25, .25, 0, .1, 0, .12, '#e8e8e6', 'g'); K.box(-.06, .06, .02, .04, .12, .124, '#3ab0ff', 'e');},   // 后面是充电座
+  heater(K, w, d) {const y = 1.75; K.rodX(-.38, .38, y, .2, .2, '#f4f4f2', 'g', 24); K.disc(-.38, y, .2, .2, .01, '#d8dadc', 'g'); K.box(-.04, .04, y - .25, y - .18, .2, .22, '#2b2d30');
+    K.box(-.05, .05, y - .24, y - .2, .21, .225, '#ff8a3d', 'e'); for (const x of [-.2, .2]) K.box(x - .015, x + .015, y - .02, y + .02, 0, .02, '#9aa0a6', 'k');
+    for (const x of [-.1, .1]) K.cyl(x, .2, .012, y - .7, y - .19, '#c8ccd0', 'k', 6);},
+};
+// 快递纸箱：w×h×d，中心在原点、底在 y = 0；带封箱胶带和面单
+export function parcel(K, w, h, d) {const hw = w / 2, hd = d / 2;
+  K.box(-hw, hw, 0, h, -hd, hd, '#c89a62', 'f'); K.box(-.04, .04, h, h + .003, -hd - .002, hd + .002, '#d9c79a', 'g'); K.box(-.04, .04, h * .6, h + .002, hd, hd + .003, '#d9c79a', 'g');
+  K.box(hw * .1, hw * .7, h * .25, h * .5, hd, hd + .004, '#f4f2ec'); K.box(hw * .15, hw * .65, h * .42, h * .46, hd + .004, hd + .005, '#d65a31');}

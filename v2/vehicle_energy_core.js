@@ -1,5 +1,5 @@
 // 每台车的油电与里程，独立于DOM和Three.js，兼容旧存档。
-import {energyProfile} from './vehicle_catalog.js?v=715';
+import {energyProfile} from './vehicle_catalog.js?v=716';
 export function createEnergyLedger(storage) {
   const key='xm.vehicle_energy';let data;try{data=JSON.parse(storage.getItem(key))||{};}catch{data={};}if(!data||typeof data!=='object'||Array.isArray(data))data={};if(!data.cars||typeof data.cars!=='object'||Array.isArray(data.cars))data.cars={};let dirty=false;
   function get(c){const id=c.id,p=energyProfile(c);let s=data.cars[id];if(!s||typeof s!=='object'||!Number.isFinite(s.amount)){s=data.cars[id]={amount:p.capacity,km:0};dirty=true;}s.amount=Math.max(0,Math.min(p.capacity,s.amount));s.km=Number.isFinite(s.km)?Math.max(0,s.km):0;return {...p,id,amount:s.amount,km:s.km,range:s.amount/p.perKm};}

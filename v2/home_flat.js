@@ -6,8 +6,8 @@
 // 家具全用「按材质合批」的盒子、圆柱（InstancedMesh），一套房几十次绘制
 // 交互（按 F）：床睡觉、灶台做饭（煮面 / 家常菜小游戏 homecook.js）、电视（media.js）、洗澡、冰箱（grocery.js）、泡茶、洗衣机……
 //   没买的是样板间：能参观、开电视，睡觉做饭洗澡这些提示「买下后可用」
-import {sharedUI} from './mall_act.js?v=715';
-import {makePlayer, filmList} from './media.js?v=715';
+import {sharedUI} from './mall_act.js?v=716';
+import {makePlayer, filmList} from './media.js?v=716';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const FONT = '"PingFang SC","Microsoft YaHei",sans-serif';
@@ -276,7 +276,7 @@ export function makeFlat(ctx, S) {
   };
   let hold = null;
   async function homeCook(dish, at) {
-    try {const m = await import('./homecook.js?v=715'); const P = ctx.__P; hold = P ? {x: P.x, y: P.y, z: P.z} : null; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
+    try {const m = await import('./homecook.js?v=716'); const P = ctx.__P; hold = P ? {x: P.x, y: P.y, z: P.z} : null; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
       if (ctx.panelMode) ctx.panelMode('homecook', true); if (window.xmUI && xmUI.hold) xmUI.hold('homecook');
       const done = () => {hold = null; if (ctx.panelMode) ctx.panelMode('homecook', false); if (window.xmUI && xmUI.release) xmUI.release('homecook');};
       m.openHomeCook({dish, scene: false, allowAgain: false, toast, finishText: '吃掉', onClose: done, onEnd: r => {done(); if (!r || r.quit) return;
@@ -315,6 +315,7 @@ export function makeFlat(ctx, S) {
     const v = built && d < 70 && Math.abs(P.y - Y) < 40; if (v !== vis) {vis = v; g.visible = v;}
     if (hold) Object.assign(P, hold);
     if (built && vis) HL.uHInv.value.copy(g.matrixWorld).invert();
+    {const inS = built && vis && inside(P.x, P.z, P.y); if (inS) ctx.shadowIn = S.id; else if (ctx.shadowIn === S.id) ctx.shadowIn = null;}   // 告诉 main.js：人在屋里，阴影范围收小
     let best = null;
     if (vis && walkMode() && !UI.busy() && Math.abs(P.y - Y) < 1.5) {const [u, vv] = W2L(P.x, P.z); let bd = 1e9; for (const o of IA) {const dd = Math.hypot(u - o.u, vv - o.v); if (dd < o.r && dd < bd) {bd = dd; best = o;}}}
     near = best;
