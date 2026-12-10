@@ -6,8 +6,8 @@
 // 家具全用「按材质合批」的盒子、圆柱（InstancedMesh），一套房几十次绘制
 // 交互（按 F）：床睡觉、灶台做饭（煮面 / 家常菜小游戏 homecook.js）、电视（media.js）、洗澡、冰箱（grocery.js）、泡茶、洗衣机……
 //   没买的是样板间：能参观、开电视，睡觉做饭洗澡这些提示「买下后可用」
-import {sharedUI} from './mall_act.js?v=684';
-import {makePlayer, filmList} from './media.js?v=684';
+import {sharedUI} from './mall_act.js?v=685';
+import {makePlayer, filmList} from './media.js?v=685';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const FONT = '"PingFang SC","Microsoft YaHei",sans-serif';
@@ -240,7 +240,7 @@ export function makeFlat(ctx, S) {
   };
   let hold = null;
   async function homeCook(dish, at) {
-    try {const m = await import('./homecook.js?v=684'); const P = ctx.__P; hold = P ? {x: P.x, y: P.y, z: P.z} : null; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
+    try {const m = await import('./homecook.js?v=685'); const P = ctx.__P; hold = P ? {x: P.x, y: P.y, z: P.z} : null; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
       if (ctx.panelMode) ctx.panelMode('homecook', true); if (window.xmUI && xmUI.hold) xmUI.hold('homecook');
       const done = () => {hold = null; if (ctx.panelMode) ctx.panelMode('homecook', false); if (window.xmUI && xmUI.release) xmUI.release('homecook');};
       m.openHomeCook({dish, scene: false, allowAgain: false, toast, finishText: '吃掉', onClose: done, onEnd: r => {done(); if (!r || r.quit) return;
@@ -255,7 +255,7 @@ export function makeFlat(ctx, S) {
   const inside = (x, z, y) => {if (!built || y < Y - 1 || y > Y + H) return false; const [u, v] = W2L(x, z); return walkable(u, v);};
 
   (ctx.blockers = ctx.blockers || []).push((x, z, y) => {if (!built || y < Y - 1 || y > Y + H - .3) return false; const [u, v] = W2L(x, z); if (u < S.bb[0] || u > S.bb[2] || v < S.bb[1] || v > S.bb[3]) return false;
-    for (const r of SOLID) if (u >= r[0] && u <= r[2] && v >= r[1] && v <= r[3] && y + 1.6 > r[4] && y < r[5]) return true; return false;});
+    const ry = y - Y; for (const r of SOLID) if (u >= r[0] && u <= r[2] && v >= r[1] && v <= r[3] && ry + 1.6 > r[4] && ry < r[5]) return true; return false;});   // SOLID 的高度是相对地板的
   (ctx.surfaces = ctx.surfaces || []).push((x, z, yNow) => {if (!built || Math.abs(yNow - Y) > 2.5) return null; const [u, v] = W2L(x, z); return walkable(u, v) ? Y : null;});
   (ctx.freeZones = ctx.freeZones || []).push((x, z, y) => {if (!built || y < Y - 1 || y > Y + H) return false; const [u, v] = W2L(x, z); return u > S.bb[0] - .5 && u < S.bb[2] + .5 && v > S.bb[1] - .5 && v < S.bb[3] + .5;});
   (ctx.homeFlats = ctx.homeFlats || {})[S.id] = {name: S.name, inside: P => !!P && inside(P.x, P.z, P.y), L2W, W2L, Y};
@@ -287,7 +287,7 @@ export function makeFlat(ctx, S) {
 
   function finalize() {if (wallGeos.length) {const m = new T.Mesh(mergeGeometries(wallGeos), wallM); m.receiveShadow = true; g.add(m); for (const x of wallGeos) x.dispose(); wallGeos.length = 0;}
    for (const b of BAT.values()) {const im = new T.InstancedMesh(b.geo, b.mat, b.m.length); b.m.forEach((m, i) => im.setMatrixAt(i, m)); im.instanceMatrix.needsUpdate = true; if (b.c) {const C = new T.Color(); b.c.forEach((c, i) => im.setColorAt(i, C.set(c))); im.instanceColor.needsUpdate = true;} im.receiveShadow = true; im.frustumCulled = false; g.add(im);} BAT.clear();}
-  const api = {g, L2W, W2L, Y, H, M, TM, tex, B, Cy, Sp, E, Cn, one, fr, floor, ceiling, wall, win, tiles, picture, fan, lamp, tube, panel, pool, lampM, shadeM, nightK, puff, addTV, addWalk, addSolid, addIA, KIT, owned, cut, menu, toast, inside, walkable, ensure, built: () => built, tvOn: () => !!(tv && tv.on)};
+  const api = {g, L2W, W2L, Y, H, M, TM, tex, B, Cy, Sp, E, Cn, one, fr, floor, ceiling, wall, win, curtain, glassM, tiles, picture, fan, lamp, tube, panel, pool, lampM, shadeM, nightK, puff, addTV, addWalk, addSolid, addIA, KIT, owned, cut, menu, toast, inside, walkable, ensure, built: () => built, tvOn: () => !!(tv && tv.on)};
   function ensure() {if (built) return; built = true; S.build(api); finalize(); lastK = -1; lightUpdate(); g.updateMatrixWorld(true);}
   return api;
 }
@@ -323,9 +323,10 @@ export function makeWinLights(ctx, parent, list, {id = null, seed = 1, hide = nu
 // ---- 常用家具（老式 / 精装 / 豪华三种风格共用，颜色由调用方给）----
 export const FURN = {
   // 床：床架、床头板（带压顶）、床尾板、床垫；被子盖到床头 1/3，翻折一道露出被里，两边垂下来，中间鼓一点；枕头是扁椭球
-  bed(f, {w = 1.5, l = 2.0, wood = '#8a5a3a', sheet = '#c86a6a', pillow = '#f4efe6', h = .45, turn = '#f4efe6', foot = true} = {}) {
+  bed(f, {w = 1.5, l = 2.0, wood = '#8a5a3a', sheet = '#c86a6a', pillow = '#f4efe6', h = .45, turn = '#f4efe6', foot = true, head = null, headH = 1.0} = {}) {
     f.B(-w / 2 - .04, w / 2 + .04, .1, .3, 0, l, wood); for (const x of [-w / 2 - .02, w / 2 - .02]) for (const z of [.02, l - .06]) f.B(x, x + .04, 0, .1, z, z + .04, wood);
-    f.B(-w / 2 - .04, w / 2 + .04, 0, 1.0, 0, .06, wood); f.B(-w / 2 - .06, w / 2 + .06, .98, 1.04, -.01, .08, wood); f.B(-w / 2 + .08, w / 2 - .08, .55, .9, .06, .065, '#6a4028');
+    if (head) {f.B(-w / 2 - .12, w / 2 + .12, .2, headH, 0, .1, head); for (let k = 0; k < 4; k++) f.B(-w / 2 - .1 + k * (w + .2) / 4 + .005, -w / 2 - .1 + (k + 1) * (w + .2) / 4 - .005, .55, headH - .05, .1, .13, head);}   // 软包床头
+    else {f.B(-w / 2 - .04, w / 2 + .04, 0, 1.0, 0, .06, wood); f.B(-w / 2 - .06, w / 2 + .06, .98, 1.04, -.01, .08, wood); f.B(-w / 2 + .08, w / 2 - .08, .55, .9, .06, .065, '#6a4028');}
     if (foot) f.B(-w / 2 - .04, w / 2 + .04, 0, .58, l - .05, l, wood);
     f.B(-w / 2, w / 2, .3, h, .06, l - .06, '#f2eee6');
     const q0 = l * .34; f.B(-w / 2 - .02, w / 2 + .02, h, h + .06, q0, l - .07, sheet); f.E(0, h + .05, (q0 + l) / 2, w * .92, .1, (l - q0) * .9, sheet);
@@ -414,11 +415,21 @@ export const FURN = {
     if (curtain) {f.B(-w / 2, w / 2, y + .15, y + .17, d, d + .02, '#c8ccce'); f.B(-w / 2, -w / 2 + .5, .15, y + .15, d - .01, d + .01, curtain);} f.B(-w / 2, w / 2, 0, .006, 0, d, '#d8dcdc'); f.C(0, d / 2, .04, .006, .01, '#8a9092', 10);},
   mopBucket(f, x, z, {c = '#3a7ab8'} = {}) {f.N(x, z, .16, 0, .28, c); f.B(x - .002, x + .002, .28, .32, z - .15, z + .15, '#888'); f.C(x + .05, z, .015, .1, 1.3, '#c8a272', 6); f.C(x + .05, z, .07, .05, .2, '#e8e2d4', 10);},
   washer(f, {c = '#f0f0ee'} = {}) {f.B(-.3, .3, 0, .85, 0, .58, c); f.C(0, .58, .2, .3, .32, '#9ab0bc', 18); f.B(-.25, .25, .74, .8, .58, .59, '#c8ccce'); f.B(-.2, -.12, .76, .79, .59, .6, '#3a8ad8'); f.B(.15, .2, .76, .79, .59, .6, '#c23b2e'); f.solid(-.3, .3, 0, .58, .85);},
-  plant(f, x, z, {s = 1, pot = '#b86a3a', leaf = '#4a7a3a'} = {}) {f.N(x, z, .16 * s, 0, .3 * s, pot); f.C(x, z, .17 * s, .28 * s, .31 * s, pot, 12); f.S(x, .5 * s, z, .26 * s, leaf, 1.3); f.S(x + .1 * s, .7 * s, z, .16 * s, leaf); f.S(x - .08 * s, .66 * s, z + .05 * s, .14 * s, '#5a8a48');},
+  plant(f, x, z, {s = 1, pot = '#b86a3a', leaf = '#4a7a3a', y = 0} = {}) {f.N(x, z, .16 * s, y, y + .3 * s, pot); f.C(x, z, .17 * s, y + .28 * s, y + .31 * s, pot, 12); f.S(x, y + .5 * s, z, .26 * s, leaf, 1.3); f.S(x + .1 * s, y + .7 * s, z, .16 * s, leaf); f.S(x - .08 * s, y + .66 * s, z + .05 * s, .14 * s, '#5a8a48');},
+  // 木花架（两层）+ 上面一盆绿萝
+  plantStand(f, x, z, {h = .62, c = '#6a4028', s = .8, leaf = '#4a7a3a'} = {}) {f.C(x, z, .2, h - .03, h, c, 14); f.C(x, z, .17, .2, .23, c, 14); for (let k = 0; k < 4; k++) {const a = k * 1.571 + .785; f.B(x + Math.cos(a) * .14 - .015, x + Math.cos(a) * .14 + .015, 0, h - .03, z + Math.sin(a) * .14 - .015, z + Math.sin(a) * .14 + .015, c);}
+    FURN.plant(f, x, z, {s, y: h, leaf}); for (let k = 0; k < 4; k++) f.E(x + (k - 1.5) * .09, h - .05 - k % 2 * .08, z + .16, .07, .22, .05, leaf); f.solid(x - .2, x + .2, z - .2, z + .2, h + .6);},
   // 鞋柜：两层板、上面几双鞋，门口地上摆两双拖鞋
-  shoeRack(f, {w = .8, c = '#8a5a3a', slippers = true} = {}) {f.B(-w / 2, w / 2, 0, .9, 0, .32, c); for (const y of [.3, .6]) f.B(-w / 2 + .02, w / 2 - .02, y, y + .015, .3, .322, '#5a3a24'); f.B(-w / 2 - .01, w / 2 + .01, .9, .92, -.01, .33, c);
-    f.B(-w / 2 + .05, -w / 2 + .3, .92, .94, .05, .28, '#e8e0c8'); f.B(w / 2 - .25, w / 2 - .05, .92, 1.05, .08, .2, '#c8a272');
-    if (slippers) for (const [x, z, col] of [[-.2, .45, '#3a7ab8'], [.15, .5, '#c84a6a']]) for (const dx of [-.055, .055]) {f.B(x + dx - .045, x + dx + .045, 0, .02, z, z + .26, col); f.B(x + dx - .045, x + dx + .045, .02, .06, z + .12, z + .22, col);}
-    f.solid(-w / 2, w / 2, 0, .32, .9);},
+  shoeRack(f, {w = .8, c = '#8a5a3a', slippers = true, d = .32} = {}) {f.B(-w / 2, w / 2, 0, .9, 0, d, c); for (const y of [.3, .6]) f.B(-w / 2 + .02, w / 2 - .02, y, y + .015, d - .02, d + .002, '#5a3a24'); f.B(-w / 2 - .01, w / 2 + .01, .9, .92, -.01, d + .01, c);
+    f.B(-w / 2 + .05, -w / 2 + .3, .92, .94, .05, d - .04, '#e8e0c8'); f.B(w / 2 - .25, w / 2 - .05, .92, 1.05, .06, d - .1, '#c8a272');
+    if (slippers) for (const [x, z, col] of [[-.2, d + .13, '#3a7ab8'], [.15, d + .18, '#c84a6a']]) for (const dx of [-.055, .055]) {f.B(x + dx - .045, x + dx + .045, 0, .02, z, z + .26, col); f.B(x + dx - .045, x + dx + .045, .02, .06, z + .12, z + .22, col);}
+    f.solid(-w / 2, w / 2, 0, d, .9);},
+  // 落地灯：圆底座、细杆、布灯罩（天黑透暖光）
+  floorLamp(f, x, z, {h = 1.55, c = '#3a3a3a'} = {}) {f.C(x, z, .16, 0, .03, c, 16); f.C(x, z, .012, .03, h - .1, c, 6); f.N(x, z, .22, h - .3, h, f.shade); f.C(x, z, .06, h - .22, h - .16, f.lit, 8); f.solid(x - .17, x + .17, z - .17, z + .17, h);},
+  // 浴室柜：柜体、台面、台上盆、龙头、两格抽屉拉手
+  vanity(f, {w = .8, c = '#f2f0ea', top = '#e6e2da', y = .85} = {}) {f.B(-w / 2, w / 2, .2, y - .04, 0, .48, c); f.B(-w / 2, w / 2, y - .04, y, 0, .5, top); f.E(0, y + .06, .26, .44, .12, .34, '#fafaf8'); f.C(0, .07, .014, y, y + .26, '#c8ccce', 8); f.B(-.012, .012, y + .24, y + .26, .07, .19, '#c8ccce');
+    for (const yy of [.42, .64]) f.B(-.12, .12, yy, yy + .015, .48, .5, '#9aa0a0'); f.B(-w / 2 + .03, w / 2 - .03, y - .2, y - .19, .48, .485, '#d8d4cc'); f.C(w / 2 - .1, .1, .03, y, y + .14, '#e8d8c8', 8); f.solid(-w / 2, w / 2, 0, .5, y);},
+  // 嵌入式双开门冰箱
+  fridge2(f, {w = .9, h = 1.8, c = '#cfd2d2'} = {}) {f.B(-w / 2, w / 2, 0, h, 0, .66, c); f.B(-.005, .005, .02, h - .02, .66, .665, '#8a8e90'); for (const x of [-.06, .06]) f.B(x - .012, x + .012, h * .4, h * .85, .665, .7, '#a8acae'); f.B(-w / 2 + .1, -w / 2 + .3, h * .6, h * .72, .66, .662, '#2a3a4a'); f.solid(-w / 2, w / 2, 0, .66);},
   rug(f, {w = 2, d = 1.4, c = '#a8574a'} = {}) {f.B(-w / 2, w / 2, 0, .008, 0, d, c); f.B(-w / 2 + .08, w / 2 - .08, .008, .01, .08, d - .08, '#d8c8a0'); f.B(-w / 2 + .12, w / 2 - .12, .01, .012, .12, d - .12, c);},
 };

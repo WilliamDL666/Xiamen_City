@@ -6,10 +6,10 @@
 //   · 设置 App（ctx.phonePages.settings）：声音、无限体力、无限金钱、昼夜
 //   · 右侧追踪卡的「下一步」（xmUI.questNext）和折叠
 // 样式在 ui.css「手机」一节。
-import {NPC_ART, PHONE_ART, JOB_ART} from './ui_art.js?v=684';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
-import {workHTML, workClick, workReset} from './workui.js?v=684';   // 打工 App、上班提示、记分牌、下班结算（xmUI.workIn / workHud / workResult）
-import {sportsHTML, sportsClick, sportsReset} from './sportsui.js?v=684';
-import {LIFE_PAGES, lifeClick, lifeReset} from './lifeui.js?v=684';   // 第三期：网购、家居（摆放模式）、我的店（xmUI.placeMode），规则接 ctx.life   // 运动：计时牌、点球、投篮、节奏条、成绩弹窗（xmUI.sport*），手机「运动」App
+import {NPC_ART, PHONE_ART, JOB_ART} from './ui_art.js?v=685';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
+import {workHTML, workClick, workReset} from './workui.js?v=685';   // 打工 App、上班提示、记分牌、下班结算（xmUI.workIn / workHud / workResult）
+import {sportsHTML, sportsClick, sportsReset} from './sportsui.js?v=685';
+import {LIFE_PAGES, lifeClick, lifeReset} from './lifeui.js?v=685';   // 第三期：网购、家居（摆放模式）、我的店（xmUI.placeMode），规则接 ctx.life   // 运动：计时牌、点球、投篮、节奏条、成绩弹窗（xmUI.sport*），手机「运动」App
 const xmUI = window.xmUI = window.xmUI || {};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const IC = n => /^[a-z0-9_]+$/i.test(n) ? `<img src="../assets/ui/icons/${n}.png" alt="">` : `<span class="xp-em">${n}</span>`;   // 外包任务书 2：图标名是英文就用 png，传 emoji 就直接显示
@@ -162,7 +162,7 @@ function settingsHTML() {
 
 // ================= 房产 App（玩法设计 homes.js 的 ctx.homes，v=553）：三档住处，参观、购买、设为家、回家；H 键打开 =================
 // 效果图：assets/ui/home/home_<id>.jpg（缺图清单第 6 类），没有图时用渐变占位
-const HOME_LOOK = {bnb: ['#f2c27a', '#d9824a', '🏮'], conrad: ['#7cc4f2', '#2f6db5', '🌊'], dijing: ['#c9a6f2', '#6a4fc8', '🏙️'], lianban: ['#d8cdb8', '#8a7a62', '🏘️']};
+const HOME_LOOK = {bnb: ['#f2c27a', '#d9824a', '🏮'], conrad: ['#7cc4f2', '#2f6db5', '🌊'], dijing: ['#c9a6f2', '#6a4fc8', '🏙️'], lianban: ['#d8cdb8', '#8a7a62', '🏘️'], shangcheng: ['#c8d0d8', '#5a6a7a', '🏢']};
 let homeMsg = null;   // {id, t, bad}：买房没成之类的提示，显示在那张卡片上
 function homesHTML() {
   const c = C(), H = c && c.homes; if (!H) return '<div class="card tip">房产系统还没准备好</div>';

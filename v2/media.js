@@ -6,7 +6,7 @@
 // · 测试画面：内容还没下载时，用本地 canvas 生成一段带测试音的「视频」（captureStream），走的是同一套 <video> + VideoTexture 流程
 export const MEDIA_DIR = '../assets/media/';
 // 影片：{id, title, sub, file, dur 秒, author, license, url}；歌曲：{id, title, file, dur, author, license, url, lyrics: [[秒, '歌词'], ...]}
-import {FILMS, SONGS, MEDIA_CREDITS} from './mediadata.js?v=684';   // 内容表（用户 2026-11-30 同意下载）
+import {FILMS, SONGS, MEDIA_CREDITS} from './mediadata.js?v=685';   // 内容表（用户 2026-11-30 同意下载）
 export const MEDIA = {films: FILMS, songs: SONGS, credits: MEDIA_CREDITS};
 export const TEST_FILM = {id: 'test', title: '测试画面', sub: '本地生成 · 20 秒', dur: 20, test: true};
 

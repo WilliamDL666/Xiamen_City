@@ -4,8 +4,8 @@
 // 外立面：米白马赛克砖 + 每层一道灰色腰线，窗户全装老式防盗网（外挑铁笼），阳台晾衣杆，屋顶水箱、太阳能热水器
 // 402 室内（home_flat.js 搭，户型 home_plans.js PLANS.lianban）：瓷砖地、淡绿墙裙、木家具、吊扇；楼道是水磨石地、对门贴着春联
 // 进出：北面单元门按 F「上楼」（过场），到 4 楼楼梯间；楼梯口按 F 下楼
-import {makeFlat, makeWinLights, FURN} from './home_flat.js?v=684';
-import {sharedUI} from './mall_act.js?v=684';
+import {makeFlat, makeWinLights, FURN} from './home_flat.js?v=685';
+import {sharedUI} from './mall_act.js?v=685';
 
 export const SITE = {x: 2316, z: -4624, a: 0};   // 楼的西南角（阳台不算）；a = 0：楼长边朝东西，南面是阳台
 const FH = 2.9, BASE = .45, L = 18.4, D = 8, NF = 6, SU = [7.8, 10.6];   // 层高、勒脚、楼长、楼深、层数、楼梯间 u 范围
@@ -155,7 +155,7 @@ export function makeLianban(ctx) {
     FURN.sofaWood(fr(3.65, 1.8, 'E'), {w: 1.8, cush: '#a9b79a'}); FURN.teaTable(fr(4.55, 1.8, 'E'));
     const ts = fr(7.75, 1.8, 'W'); FURN.tvStand(ts, {w: 1.2, h: .5}); FURN.tvBox(ts, {w: .8, h: .48, y: .5}); f.addTV(7.75 - .17, 1.8, .805, .76, .44, 'W');
     const dt = fr(6.4, .35, 'N'); FURN.table(dt, {w: .8, d: .8, c: '#8a5a3a'}); FURN.stool(dt, -.6, .4); FURN.stool(dt, .6, .4); FURN.stool(dt, 0, 1.0, '#2f6fae');
-    FURN.fridge(fr(7.75, 3.25, 'W'), {h: 1.55, c: '#eceee8'}); FURN.plant(fr(3.95, .45, 'N'), 0, 0, {s: 1.15, pot: '#a85a32'}); b(7.0, 7.6, 0, .01, 3.85, 4.6, '#8a3a2a');
+    FURN.fridge(fr(7.75, 3.25, 'W'), {h: 1.55, c: '#eceee8'}); FURN.plantStand(fr(3.95, 3.2, 'N'), 0, 0, {s: .75});   // 沙发北头和隔墙之间的角落：花架 + 绿萝 b(7.0, 7.6, 0, .01, 3.85, 4.6, '#8a3a2a');
     // 年画「年年有余」（客厅门洞左边）、电视上方的挂钟
     picture(3.95, 3.55, 1.6, .42, .58, 'S', (q, w, h) => {q.fillStyle = '#f4ead2'; q.fillRect(0, 0, w, h); q.fillStyle = '#c62a2a'; q.fillRect(0, 0, w, 10); q.fillRect(0, h - 10, w, 10); q.fillStyle = '#f0c8a8'; q.beginPath(); q.arc(w * .5, h * .34, w * .16, 0, 6.3); q.fill(); q.fillStyle = '#d42a22'; q.fillRect(w * .3, h * .44, w * .4, h * .26);
       q.fillStyle = '#e8862e'; q.beginPath(); q.ellipse(w * .5, h * .62, w * .3, h * .1, -.3, 0, 6.3); q.fill(); q.fillStyle = '#2a2a2a'; q.fillRect(w * .44, h * .26, 5, 5); q.fillRect(w * .54, h * .26, 5, 5); q.fillStyle = '#3a8a3a'; q.beginPath(); q.ellipse(w * .2, h * .8, w * .12, h * .06, .5, 0, 6.3); q.fill();
@@ -178,7 +178,7 @@ export function makeLianban(ctx) {
     // 卫生间：坐便、洗手盆 + 镜子、电热水器、淋浴 + 浴帘
     FURN.toilet(fr(5.95, 7.95, 'S')); FURN.basin(fr(5.15, 5.6, 'E'), {mirror: false}); FURN.mirrorCab(fr(5.15, 5.6, 'E')); FURN.towelRack(fr(6.75, 7.5, 'W'), {w: .5, towels: ['#e8a0a0', '#a0c0e0']}); FURN.mopBucket(fr(5.35, 7.6, 'E'), 0, 0); FURN.heater(fr(6.75, 5.3, 'W')); FURN.shower(fr(6.75, 6.4, 'W'), {curtain: '#cfe0e8'});
     // 过道：鞋柜
-    FURN.shoeRack(fr(6.6, 4.75, 'S'));
+    FURN.shoeRack(fr(6.6, 4.78, 'S'), {d: .25});   // 浅一点：进门走 v 4.2 那条线不碰
     // 阳台：洗衣机、晾衣杆上的衣服、盆栽
     FURN.washer(fr(.35, -.6, 'E')); const pl = fr(3.0, -.25, 'S'); FURN.plant(pl, 0, 0, {s: .9}); FURN.plant(pl, .4, -.4, {s: .7, leaf: '#5a8a3a'});
     for (const v of [-.45, -.95]) b(.4, 3.2, 2.25, 2.27, v - .01, v + .01, '#c8ccce'); for (const [u, v, c] of [[1.2, -.45, '#c84a3a'], [1.7, -.45, '#f0f0f0'], [2.2, -.95, '#3f6a9a'], [1.0, -.95, '#e8d080']]) b(u - .22, u + .22, 1.6, 2.24, v - .02, v + .02, c);

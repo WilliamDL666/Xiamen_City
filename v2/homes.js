@@ -7,8 +7,8 @@
 // 买下的可以「设为家」：开局在家门口出生；按 H 打开「房产」菜单，能回家、买房、去参观；在家里的床上睡觉不收钱
 // 对外接口（给 UI设计 的「房产」App）：ctx.homes = {HOMES, state(), buy(id), setHome(id), goHome(), visit(id), sleepGate(), open(), close()}；状态变了发 ctx.emit('homes', state)
 // 存档 xm.homes = {owned: [id], cur: id | null}
-import {ENTRANCES} from './entrances.js?v=684';
-import {PLANS, planURL} from './home_plans.js?v=684';   // 生图建模 12-10 房地产一期：户型图
+import {ENTRANCES} from './entrances.js?v=685';
+import {PLANS, planURL} from './home_plans.js?v=685';   // 生图建模 12-10 房地产一期：户型图
 
 export function makeHomes(ctx) {
   const {THREE, scene} = ctx;
@@ -31,6 +31,10 @@ export function makeHomes(ctx) {
       desc: '1990 年代的老小区：瓷砖地、淡绿墙裙、木沙发和功夫茶几，阳台装着防盗网晾着衣服。南北通透，楼下就是莲坂。',
       perks: ['床上睡觉不收钱', '厨房能煮面线糊、照菜谱做家常菜', '电视、功夫茶、热水澡、洗衣机', '置物架（按 L）摆抓娃娃抓到的玩偶'],
       tip: '单元门按 F 上楼 · 4 楼 402', door: {x: 2325.2, z: -4634.2, yaw: 0}},
+    {id: 'shangcheng', tier: 2, n: '国贸上城 · 精装三房', where: '中海·国贸上城 3 号楼 1802 · 电梯 18 楼', price: 2000, flat: true,
+      desc: '洪文双十中学旁的电梯高层，精装交房：浅灰木地板、白墙，客厅连着 6 米宽的南阳台，主卧带卫生间，厨房封闭，公卫干湿分离。',
+      perks: ['三间卧室都能睡', '厨房能煮沙茶面、照菜谱做家常菜', '65 寸电视、功夫茶、两个淋浴、洗衣机', '置物架（按 L）摆抓娃娃抓到的玩偶'],
+      tip: '楼北面大堂按 F 坐电梯 · 18 楼 1802', door: {x: 6975.1, z: -4597.6, yaw: 0}},
     {id: 'dijing', tier: 3, n: '帝景苑顶层大平层', where: '鹭江道 · 帝景苑顶层', price: 6000,
       desc: '鹭江道边整层一户的海景大平层，两层，二楼是娱乐层。没买之前是售楼处的样板间，可以随便参观。',
       perks: ['床上睡觉不收钱（样板间不能过夜）', '整层两层都是你的：钢琴、KTV、电竞房、博饼……'],
@@ -148,11 +152,12 @@ export function makeHomes(ctx) {
   // 置物架（shelf.js）用：玩家现在是不是在自己买下的家里（帝景苑 / 康莱德套房按室内判断，民宿按门口 10 米）
   const inHome = () => {const w = where(); if (w && S.owned.includes(w)) return w; const P = ctx.__P, d = HOMES[0].door; if (P && S.owned.includes('bnb') && Math.hypot(P.x - d.x, P.z - d.z) < 10 && Math.abs(P.y - ctx.ground(d.x, d.z)) < 2) return 'bnb'; return null;};
   // 玩法设计 12-03：家里的置物架、送手信给熟人（《玩法设计-背包物品用途方案》）
-  import('./shelf.js?v=684').then(m => m.makeShelf(ctx)).catch(e => console.error('置物架', e));
-  import('./jobs.js?v=684').then(m => m.makeJobs(ctx)).catch(e => console.error('打工', e));   // 玩法设计 12-03：打工（摇奶茶、后厨、服务员、送快递）
-  import('./gifts.js?v=684').then(m => m.makeGifts(ctx)).catch(e => console.error('送手信', e));
+  import('./shelf.js?v=685').then(m => m.makeShelf(ctx)).catch(e => console.error('置物架', e));
+  import('./jobs.js?v=685').then(m => m.makeJobs(ctx)).catch(e => console.error('打工', e));   // 玩法设计 12-03：打工（摇奶茶、后厨、服务员、送快递）
+  import('./gifts.js?v=685').then(m => m.makeGifts(ctx)).catch(e => console.error('送手信', e));
   // 生图建模 12-10 房地产一期：各小区的楼和室内（楼的外壳开局就盖，室内走近 120 米再搭）
-  import('./home_lianban.js?v=684').then(m => m.makeLianban(ctx)).catch(e => console.error('莲坂新村', e));
+  import('./home_lianban.js?v=685').then(m => m.makeLianban(ctx)).catch(e => console.error('莲坂新村', e));
+  import('./home_shangcheng.js?v=685').then(m => m.makeShangcheng(ctx)).catch(e => console.error('国贸上城', e));
   const plan = id => PLANS[id] ? {url: planURL(id), ...PLANS[id]} : null;   // 「房产」App 的户型图
   return ctx.homes = {HOMES, state, buy, setHome, goHome, visit, sleepGate, open: homeMenu, close: closeMenu, byId, where, inHome, plan};
 }
