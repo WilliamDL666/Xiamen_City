@@ -6,9 +6,9 @@
 // 只做场地和不动的东西：客机归生图建模（plane.glb），起降、飞行流程归玩法设计。
 // 对外：ctx.places.airport = {terminal, checkin, security, gates, stands, runway, taxi, tower, entrance, bus}
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=723';
-import {airportRoads} from './airport_road.js?v=723';
-import {makeJetBridges} from './jetbridge.js?v=723';
+import {makeFolk} from './toyfolk.js?v=724';
+import {airportRoads} from './airport_road.js?v=724';
+import {makeJetBridges} from './jetbridge.js?v=724';
 
 const A0 = [2755.9, -8812.4], RD = [.766, -.643];   // 12-10 再挪：顺着海堤往外 75 米（往北 70、往西 27），西南角离城区护岸 81 米（原来 11 米）。   // 原点、跑道方向（往东北）。2026-12-10 地图北扩到北纬 24.515：整个机场岛从 (3000, −6950) 挪到这里（往北 1792.4、往西 217），进岛路接 OSM 机场路 2781/2782
 

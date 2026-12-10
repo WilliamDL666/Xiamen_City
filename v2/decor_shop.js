@@ -1,8 +1,8 @@
 // 网购 App 里的「装修」「家电」两个页签（生图建模 · 2026-12-11，装修第三批）
 // 流程：选房间 → 选家具位 → 四种风格卡片 → 下单；30～60 游戏分钟后纸箱送进家里，走过去按 F 拆箱安装；换风格旧的退一半钱
 // 只管界面，规则都在 home_jinshang.js 的 ctx.decor（order / install / price …）
-import {makeDecorKit, FURN, APPL, accentWall} from './decor_furn.js?v=723';
-import {TYPES as TY} from './decor_data.js?v=723';
+import {makeDecorKit, FURN, APPL, accentWall} from './decor_furn.js?v=724';
+import {TYPES as TY} from './decor_data.js?v=724';
 const C = () => window.__v2 && window.__v2.ctx;
 // ---------- 实物缩略图：用游戏的渲染器离屏画一张（2 倍大再缩小 = 抗锯齿），按「家具类型:风格」缓存 ----------
 const TH = {}; let TK = null;
