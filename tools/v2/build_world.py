@@ -1708,6 +1708,12 @@ for i in _ord:
     _keep.append(i)
     for cc in _cells(_bp[i]): _grid.setdefault(cc, []).append(i)
 buildings = [buildings[i] for i in sorted(_keep)]
+# 地编 12-10：3D-GloBFP 误识别的假楼（卫星图核过，那里是人行道/空地），楼心离这些点 3 米内的整栋去掉
+#   (2821.6, -4815.5)：莲花路口 1B 口门外 7×4.5 米、44 米高的一条，卫星图上是人行道和行道树
+BLD_DROP_PTS = [(2821.6, -4815.5)]
+_nd = len(buildings)
+buildings = [b for b in buildings if not any(_bpoly(b).centroid.distance(Point(*q)) < 3 for q in BLD_DROP_PTS)]
+print('卫星图核过的假楼去掉', _nd - len(buildings), '栋')
 print('楼与楼去重叠：裁掉重叠部分', _nov[0], '栋，整栋去掉', _nov[1], '栋')
 print('高架下压低的楼', ndeck[0], '去掉的楼', ndeck[1]); print('红瓦坡顶片区', nbch[0], '寺庙宫观里的楼', ntpl[0], '范围', len(_TPL))
 print('楼', len(buildings), '跳过', skipped, '被路面裁过的', nclip[0], '裁剩碎条去掉', nsliv[0], '用了 OSM 高度的', nosmh, '鼓浪屿补的 OSM 楼', nosmx[0], '鼓浪屿老城补密', len(_gfill), '高楼实测高度（压掉碎块, 改高）', nhfix)

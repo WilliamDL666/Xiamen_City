@@ -6,7 +6,7 @@
 //   · 营业时间门口排队的客人：人数按今天的营业额（每 ¥350 一个，最多 6 个；奶茶店用店里原有的排队点，别的店沿门口往外排）。
 // 店的位置：奶茶店、沙茶面店读 ctx.workShops.milktea / yuehua 的 door（yaw 是朝店里看的方向）；烧烤店读打工员工位（ctx.work.jobs() 的 stall）。
 // 不改原来的店铺文件，全部是另加的小物件；每 2 秒按 ctx.life.biz() 刷新一次，离得远（400 米外）不画。
-import {makeToy} from './toy.js?v=701';
+import {makeToy} from './toy.js?v=702';
 
 export function makeMyShop3D(ctx) {
   const {THREE, scene} = ctx, PI = Math.PI, TOY = makeToy(THREE);
