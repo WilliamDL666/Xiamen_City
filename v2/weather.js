@@ -1,0 +1,99 @@
+// ---------- 天气（地编 2026-12-11，总策划派活：排在景色第 5 项之后）----------
+// 第 ① 步：天空、云、雾、光照跟着天气变，慢慢过渡；按厦门各月气候每天排三段天气；手机设置里能手动切；?noweather 整个关掉。
+// 天气种类：sunny 晴 / cloudy 多云 / overcast 阴 / drizzle 小雨 / storm 暴雨 / seafog 海雾（只在春天早上）。台风不做。
+// 画面全部叠在 scenery.js 上（scenery.setWeather(p)）：云量、云的暗度、天和雾发灰、雾的远近、阳光和天光强弱、曝光、海面发灰。
+// 给别的模块用：ctx.weather
+//   .get() → {kind, name, icon, seg, p}      当前天气（p 是正在过渡的参数，见 KIND）
+//   .cover / .rain / .wet                     0～1，当前云量、雨量、地面湿度（过渡中的值；雨和湿地面第 ② 步用）
+//   .set(kind | 'auto')                       手动切（今天剩下的时段都用它，存档记住）；'auto' 回到自动安排
+//   .plan(day) → [早, 午, 晚]                 某天三段天气（今天含手动改过的）；.forecast() 今天、明天给手机用
+//   .on(fn)                                   天气换了回调 fn(get())
+//   夜空：天空着色器里有 uniform float uCover（= cover），night_sky.js 用它把星星、月亮、流星压暗。
+export const WX_NAMES = {sunny: '晴', cloudy: '多云', overcast: '阴', drizzle: '小雨', storm: '暴雨', seafog: '海雾'};
+export const WX_ICONS = {sunny: '☀️', cloudy: '⛅', overcast: '☁️', drizzle: '🌦️', storm: '⛈️', seafog: '🌫️'};
+// 每种天气的参数（都是相对白天 / 黄昏 / 夜里原来那套的倍数或混合量）
+//   cover 云量  dark 云变暗  grey 天和雾发灰  fn/ff 雾近 / 远 ×  fl 雾亮度 ×  sun 阳光 ×  hemi 天光 ×  exp 曝光 ×  wgrey 海面发灰  rain 雨量  wet 地面湿
+const KIND = {
+  sunny:    {cover: 0,   dark: 0,   grey: 0,   fn: 1,   ff: 1,   fl: 1,    sun: 1,   hemi: 1,    exp: 1,   wgrey: 0,   rain: 0,   wet: 0},
+  cloudy:   {cover: .45, dark: .12, grey: .1,  fn: .85, ff: .9,  fl: 1,    sun: .82, hemi: 1.02, exp: .98, wgrey: .08, rain: 0,   wet: 0},
+  overcast: {cover: .9,  dark: .45, grey: .6,  fn: .45, ff: .55, fl: .95,  sun: .22, hemi: 1.15, exp: .9,  wgrey: .72,  rain: 0,   wet: 0},
+  drizzle:  {cover: .96, dark: .6,  grey: .7,  fn: .22, ff: .35, fl: .88,  sun: .15, hemi: 1.08, exp: .84, wgrey: .8, rain: .35, wet: .65},
+  storm:    {cover: 1,   dark: .85, grey: .8,  fn: .1,  ff: .2,  fl: .7,   sun: .08, hemi: .95,  exp: .72, wgrey: .9, rain: 1,   wet: 1},
+  seafog:   {cover: .55, dark: .1,  grey: .85, fn: .03, ff: .11, fl: 1.12, sun: .5,  hemi: 1.15, exp: .97, wgrey: .55, rain: 0,   wet: .15},
+};
+const KEYS = Object.keys(KIND.sunny), ORDER = ['sunny', 'cloudy', 'overcast', 'drizzle', 'storm', 'seafog'];
+// 厦门各月天气权重 [晴, 多云, 阴, 小雨, 暴雨, 海雾]：冬季干晴，2～4 月回南天多雾多阴，5～6 月梅雨，7～9 月午后雷阵雨，10～11 月秋高气爽
+const CLIMATE = {1: [3, 3, 3, 2, 0, .5], 2: [2, 3, 3, 3, 0, 1.5], 3: [2, 3, 3, 3, .3, 2.5], 4: [2, 3, 3, 3, .8, 2.5], 5: [2, 3, 2, 4, 1.5, 1], 6: [2, 3, 2, 4, 2, 0],
+  7: [4, 3, 1, 1.5, 2.5, 0], 8: [4, 3, 1, 1.5, 3, 0], 9: [4, 3, 1, 1.5, 2, 0], 10: [6, 3, 1, .8, .2, 0], 11: [5, 3, 2, 1, 0, 0], 12: [4, 3, 3, 1.2, 0, .3]};
+const SEG_AT = [0, 660, 1020];   // 早 00:00–10:59，午 11:00–16:59，晚 17:00–23:59
+const SEG_NAME = ['早上', '下午', '晚上'];
+
+export function makeWeather(ctx, scenery) {
+  if (/[?&]noweather/.test(location.search) || !scenery || !scenery.setWeather) return null;
+  const clock = () => ctx.game && ctx.game.clock ? ctx.game.clock() : 0;
+  const dayN = () => Math.floor(clock() / 1440), mday = () => ((clock() % 1440) + 1440) % 1440;
+  const segOf = m => m >= SEG_AT[2] ? 2 : m >= SEG_AT[1] ? 1 : 0;
+  const hash = n => {n = (n ^ 61) ^ (n >>> 16); n = Math.imul(n, 9); n ^= n >>> 4; n = Math.imul(n, 0x27d4eb2d); n ^= n >>> 15; return (n >>> 0) / 4294967296;};
+  const month = d => {try {return ctx.calendar ? ctx.calendar.date(d).m : new Date(Date.UTC(2026, 11, 4) + d * 864e5).getUTCMonth() + 1;} catch (e) {return 12;}};
+  // 某天某段：按月份权重抽，和上一段有一半机会连着（天气不会一会儿一变）
+  function pick(d, s, prev) {
+    const w = CLIMATE[month(d)].slice();
+    if (s > 0) w[5] = 0;                  // 海雾只在早上
+    if (s === 1) w[4] *= 1.7; else w[4] *= .45;   // 雷阵雨多在午后
+    if (prev && (prev !== 'seafog' || s === 0) && hash(d * 7919 + s * 131 + 5) < .5) return prev;
+    let tot = 0; for (const x of w) tot += x;
+    let r = hash(d * 7919 + s * 131 + 17) * tot;
+    for (let i = 0; i < 6; i++) {r -= w[i]; if (r <= 0) return ORDER[i];}
+    return 'sunny';
+  }
+  const autoPlan = d => {const a = []; let prev = null; for (let s = 0; s < 3; s++) {prev = pick(d, s, prev); a.push(prev);} return a;};
+  // 存档：只记今天手动改过的段（其余由日期算出来，读档后同一天天气不变）
+  const SK = 'xm.weather';
+  let ov = {}; try {const o = JSON.parse(localStorage.getItem(SK) || 'null'); if (o && o.d === dayN() && o.ov) ov = o.ov;} catch (e) {}
+  let ovDay = dayN();
+  const saveOv = () => {try {localStorage.setItem(SK, JSON.stringify({d: ovDay, ov}));} catch (e) {}};
+  const plan = d => {const a = autoPlan(d); if (d === ovDay) for (const s in ov) a[s] = ov[s]; return a;};
+
+  // 当前参数：从 from 慢慢过渡到 to。正常速度下约 12 秒（≈12 游戏分钟）走完——
+  // 只按游戏时间算的话 1.5 游戏分钟 = 1.5 秒，一眨眼就变了；所以按「真实 20 秒 + 游戏 30 分钟」两头一起推，暂停时也会慢慢变完，快进时更快，跳时间（睡觉）直接到位
+  const p = {...KIND.sunny}, from = {...p};
+  let kind = null, prog = 1, lastClock = clock(), lastDay = dayN();
+  const fns = [];
+  function target() {return plan(dayN())[segOf(mday())];}
+  function go(k, instant) {
+    if (k === kind && !instant) return;
+    kind = k; Object.assign(from, p); prog = instant ? 1 : 0;
+    if (instant) Object.assign(p, KIND[k]);
+    const info = api.get(); for (const f of fns) try {f(info);} catch (e) {console.warn('weather on', e);}
+    try {ctx.emit && ctx.emit('weather', info);} catch (e) {}
+  }
+  const ease = t => t * t * (3 - 2 * t);
+  function tick(dt) {
+    const c = clock(), dm = c - lastClock; lastClock = c;
+    const d = dayN(); if (d !== lastDay) {lastDay = d; if (d !== ovDay) {ovDay = d; ov = {}; saveOv();}}
+    const want = target();
+    if (want !== kind) go(want, Math.abs(dm) > 90);   // 一下跳了一个半小时以上（睡觉、跳时间）：直接换好
+    if (prog < 1) {
+      prog = Math.min(1, prog + Math.min(dt, .25) / 20 + Math.max(dm, 0) / 30);
+      const e = ease(prog), T = KIND[kind];
+      for (const k of KEYS) p[k] = from[k] + (T[k] - from[k]) * e;
+      scenery.setWeather(p);
+    }
+  }
+  const api = {
+    get: () => ({kind, name: WX_NAMES[kind], icon: WX_ICONS[kind], seg: segOf(mday()), p: {...p}, manual: ov[segOf(mday())] != null}),
+    get cover() {return p.cover;}, get rain() {return p.rain;}, get wet() {return p.wet;},
+    set(k) {
+      const s = segOf(mday());
+      if (k === 'auto' || !KIND[k]) {ov = {};} else {for (let i = s; i < 3; i++) ov[i] = k;}
+      ovDay = dayN(); saveOv(); go(target());
+    },
+    plan, names: WX_NAMES, icons: WX_ICONS, kinds: ORDER, segName: SEG_NAME,
+    forecast() {const d = dayN(); return [d, d + 1].map((x, i) => ({label: i ? '明天' : '今天', date: ctx.calendar ? ctx.calendar.text(x) : '', segs: plan(x).map((k, s) => ({k, name: WX_NAMES[k], icon: WX_ICONS[k], seg: SEG_NAME[s]}))}));},
+    on(fn) {fns.push(fn);},
+    params: KIND,
+  };
+  go(target(), true); scenery.setWeather(p);
+  (ctx.onFrame = ctx.onFrame || []).push(tick);
+  return ctx.weather = api;
+}

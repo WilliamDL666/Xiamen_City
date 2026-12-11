@@ -4,7 +4,7 @@ uniform vec3 uMeteorHead,uMeteorTail;
 uniform float uMeteorStrength;
 float nightHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 vec3 skyNight(vec3 d,vec3 c){
- float nk=smoothstep(.55,1.,uNightK)*smoothstep(.025,.14,d.y);
+ float nk=smoothstep(.55,1.,uNightK)*smoothstep(.025,.14,d.y)*(1.-smoothstep(.4,.88,uCover));   // 地编 天气：阴天、雨天云把星星、月亮、流星盖住（uCover 在 scenery.js 天空着色器里）
  if(nk<=.001)return c;
  vec2 uv=vec2(atan(d.z,d.x)/6.2831853+.5,asin(clamp(d.y,-1.,1.))/3.1415927+.5);
  vec2 grid=vec2(310.,150.),cell=floor(uv*grid);

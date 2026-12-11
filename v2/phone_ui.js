@@ -6,10 +6,10 @@
 //   · 设置 App（ctx.phonePages.settings）：声音、无限体力、无限金钱、昼夜
 //   · 右侧追踪卡的「下一步」（xmUI.questNext）和折叠
 // 样式在 ui.css「手机」一节。
-import {NPC_ART, PHONE_ART, JOB_ART} from './ui_art.js?v=733';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
-import {workHTML, workClick, workReset} from './workui.js?v=733';   // 打工 App、上班提示、记分牌、下班结算（xmUI.workIn / workHud / workResult）
-import {sportsHTML, sportsClick, sportsReset} from './sportsui.js?v=733';
-import {LIFE_PAGES, lifeClick, lifeReset} from './lifeui.js?v=733';   // 第三期：网购、家居（摆放模式）、我的店（xmUI.placeMode），规则接 ctx.life   // 运动：计时牌、点球、投篮、节奏条、成绩弹窗（xmUI.sport*），手机「运动」App
+import {NPC_ART, PHONE_ART, JOB_ART} from './ui_art.js?v=734';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
+import {workHTML, workClick, workReset} from './workui.js?v=734';   // 打工 App、上班提示、记分牌、下班结算（xmUI.workIn / workHud / workResult）
+import {sportsHTML, sportsClick, sportsReset} from './sportsui.js?v=734';
+import {LIFE_PAGES, lifeClick, lifeReset} from './lifeui.js?v=734';   // 第三期：网购、家居（摆放模式）、我的店（xmUI.placeMode），规则接 ctx.life   // 运动：计时牌、点球、投篮、节奏条、成绩弹窗（xmUI.sport*），手机「运动」App
 const xmUI = window.xmUI = window.xmUI || {};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const IC = n => /^[a-z0-9_]+$/i.test(n) ? `<img src="../assets/ui/icons/${n}.png" alt="">` : `<span class="xp-em">${n}</span>`;   // 外包任务书 2：图标名是英文就用 png，传 emoji 就直接显示
@@ -137,7 +137,7 @@ const APPS = [['job', 'car', '接单'], ['work', 'app_job', '打工'], ['sport',
   ['metro', 'metro', '地铁'], ['xp:guide', 'compass', '导览'], ['homes', 'home', '房产'], ['eshop', 'app_shop', '网购'], ['decor', 'app_home', '家居'], ['biz', 'app_biz', '我的店'], ['photos', 'app_photos', '相册'], ['achv', 'app_achv', '成就'], ['settings', 'gear', '设置']];   // 「说明」挪进设置页底部；「相册」是外包任务书 2 加的；「成就」是外包任务书 5 加的
 function homeHTML() {
   const c = C(), m = clock(), d = Math.floor(m / 1440) + 1, A = itemsAll(), t = A && A.tracked, W = c && c.wallet, G = c && c.game;
-  const tod = document.documentElement.dataset.tod || 'day', w = {day: '☀️ 晴', dusk: '🌇 傍晚', night: '🌙 夜'}[tod] || '☀️ 晴';
+  const tod = document.documentElement.dataset.tod || 'day', w = c && c.weather ? (g => (g.kind === 'sunny' && tod === 'night' ? '🌙' : g.icon) + ' ' + g.name)(c.weather.get()) : {day: '☀️ 晴', dusk: '🌇 傍晚', night: '🌙 夜'}[tod] || '☀️ 晴';   // 地编 天气：主屏显示当前天气
   const nSt = G && G.S ? Object.keys(G.S.stamps || {}).length : 0, gd = V() && V().guide, nAll = (gd && gd.items ? gd.items.filter(o => !o.nostamp).length : 0) || 43;
   const daily = A ? A.daily.length : 0;
   const trkO = A && t ? [...A.main, ...A.side, ...A.daily].find(o => o.key === t.key) : null, trkNpc = trkO && trkO.npc;   // 主屏追踪卡的发布人头像
@@ -152,10 +152,12 @@ ${t ? `<button class="xp-trk${trkNpc ? ' hasav' : ''}" data-go="task">${trkNpc ?
 // ================= 设置 App =================
 function settingsHTML() {
   const c = C(), snd = document.getElementById('snd'), sOn = snd && snd.classList.contains('on');
+  // 地编 天气：手动切天气（测试用；「自动」回到按日期安排）
+  const wxRow = c => {const X = c && c.weather; if (!X) return ''; const g = X.get(); return `<div class="xs-tod" style="flex-wrap:wrap;margin-top:6px">${[['auto', '自动'], ...X.kinds.map(k => [k, X.icons[k] + ' ' + X.names[k]])].map(([k, n]) => `<button style="flex:1 0 22%" data-xp="wx:${k}" class="${(k === 'auto' ? !g.manual : g.manual && g.kind === k) ? 'on' : ''}">${n}</button>`).join('')}</div>`;};
   const inf = c && c.infStamina ? c.infStamina.on() : true, W = c && c.wallet, mon = W ? W.infinite : false, tod = document.documentElement.dataset.tod || 'day';
   const sw = (k, on, t, s) => `<div class="xs-row"><span><b>${t}</b><small>${s}</small></span><button class="xs-sw${on ? ' on' : ''}" data-xp="set:${k}"><i></i><em>${on ? '开' : '关'}</em></button></div>`;
   return `<div class="card">${sw('snd', sOn, '声音', '厦门站提示音、鸣笛、列车声')}${sw('inf', inf, '无限体力', '跑步、跳跃、接单都不扣体力')}${sw('money', mon, '无限金钱', '测试用：花钱不扣，挣的钱照常记')}</div>
-<div class="card"><div class="xs-h">时间和天色</div><div class="xs-tod">${[['day', '白天'], ['dusk', '黄昏'], ['night', '夜晚']].map(([k, n]) => `<button data-xp="tod:${k}" class="${tod === k ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+<div class="card"><div class="xs-h">时间和天色</div><div class="xs-tod">${[['day', '白天'], ['dusk', '黄昏'], ['night', '夜晚']].map(([k, n]) => `<button data-xp="tod:${k}" class="${tod === k ? 'on' : ''}">${n}</button>`).join('')}</div>${wxRow(c)}</div>
 <button class="xs-link" data-go="help">📖 操作说明<i>›</i></button>
 <div class="card tip">Tab 打开 / 收起手机 · Esc 关闭 · 点底部横条回主屏</div>`;
 }
@@ -324,6 +326,7 @@ function install() {
       c.phoneUI.render();
     }
     else if (k === 'tod') {v.setTod(a); c.phoneUI.render();}
+    else if (k === 'wx') {c.weather && c.weather.set(a); c.phoneUI.render();}   // 地编 天气
     else if (k === 'home') {   // 房产：home:go / home:visit:id / home:buy:id / home:set:id
       const H = c.homes; if (!H) return; const [act, id] = a.split(':'); homeMsg = null; const rc = b.getBoundingClientRect();   // 先记下按钮位置：买房会触发 'homes' 事件马上重绘，按钮就不在了
       if (act === 'go') {c.phoneUI.toggle(false); H.goHome();}
