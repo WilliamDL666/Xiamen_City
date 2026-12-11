@@ -23,6 +23,7 @@ C = dict(
     glassc='#27353d',       # 窗玻璃（深色；总策划 12-11：别用纯蓝色块）
     red='#a3332a',          # 红漆木柱、木窗（群贤楼顶层）
     void='#24211d',         # 外廊拱洞里的暗处
+    inner='#d8cdb8',        # 有进深的外廊里面那面廊墙（浅米色）
     bronze='#5d4b38',       # 铜像
     mgreen='#4a675e',       # 闽南灰绿瓦（群贤楼群，照片）
     mgreen2='#37534b',
@@ -254,9 +255,15 @@ def arcade(p0, p1, z0, fh, floors, cols, aw=2.6, ah=3.3, mw=None, keystone=True,
         zb = zf0 + .15
         for i in range(cols):
             c = a + u * ((i + .5) / cols * L) + nrm * .03; hw = aw / 2; hs = ah - hw
-            _q(mv, tuple(c - u * hw + Z(zb)), tuple(c + u * hw + Z(zb)), tuple(c + u * hw + Z(zb + hs)), tuple(c - u * hw + Z(zb + hs)))
+            mb = bm_of(m('inner')) if depth > 0 else mv          # 有进深的外廊：拱洞后面是浅色廊墙（总策划：别是纯黑的洞），中间开一扇深色门
+            _q(mb, tuple(c - u * hw + Z(zb)), tuple(c + u * hw + Z(zb)), tuple(c + u * hw + Z(zb + hs)), tuple(c - u * hw + Z(zb + hs)))
             arc = [c + u * (math.cos(math.pi * k / 6) * hw) + Z(zb + hs + math.sin(math.pi * k / 6) * hw) for k in range(7)]
-            for k in range(6): _q(mv, tuple(c + Z(zb + hs)), tuple(arc[k]), tuple(arc[k + 1]))
+            for k in range(6): _q(mb, tuple(c + Z(zb + hs)), tuple(arc[k]), tuple(arc[k + 1]))
+            if depth > 0:
+                cd = c + nrm * .02; dw = min(.55, hw * .5)
+                _q(mv, tuple(cd - u * dw + Z(zb)), tuple(cd + u * dw + Z(zb)), tuple(cd + u * dw + Z(zb + min(2.2, hs + hw * .6))), tuple(cd - u * dw + Z(zb + min(2.2, hs + hw * .6))))
+                cf = c + Z(zf0 + .02)                              # 廊子地面
+                _q(bm_of(m('granite2')), tuple(cf - u * hw), tuple(cf - u * hw + sv), tuple(cf + u * hw + sv), tuple(cf + u * hw))
             if bw is not None:
                 cs = c + sv; half = L / cols / 2
                 A = [p + sv for p in arc]

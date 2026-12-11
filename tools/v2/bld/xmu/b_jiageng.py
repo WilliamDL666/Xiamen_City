@@ -124,7 +124,7 @@ def songen(SOF):
     box(0, 0, zS - .35, 33 + 3.6, 30 + 3.6, .35, ST)
     XB, YB = 16.5 + 1.65, 15 + 1.65
     for a, b in (((-XB, -YB), (XB, -YB)), ((XB, -YB), (XB, YB)), ((XB, YB), (-XB, YB)), ((-XB, YB), (-XB, -YB))):
-        balustrade(a, b, zS, h=1.1, step=1.1)
+        balustrade(a, b, zS, h=1.1, step=1.3)
     # 顶上重檐：下层四坡瓦檐挑出 3 米，上面收进两层的顶楼（拱窗），再盖大歇山
     roof_hip(0, 0, 33, 30, ET, 5.0, TI, TI2, ov=3.0, soffit=SOF)
     E2 = ET + 3.2 + FT * 2
@@ -135,14 +135,20 @@ def songen(SOF):
         band(a, b, E2 - .5, ST, h=.5, out=.4); band(a, b, ET + 3.2, BR, h=.5, out=.3)
     roof_xieshan(0, 0, 23, 20, E2, 12.0, TI, TI2, BR, ov=2.6, lift=1.8, axis='y', soffit=SOF)
     # 东面（本地 +x，朝广场和芙蓉湖）正门：两层高的绿色大拱 + 两边白石柱
-    gx = 21.0 + DEP + .08; bg = lib.bm_of(GG)
+    # 绿色大拱门：放在外廊墙线脚前面（线脚挑出 0.15），12 段半圆，白石拱圈 + 拱心石
+    gx = 21.0 + DEP + .22; bg = lib.bm_of(GG)
     from mathutils import Vector
-    hw, zb, hs = 3.2, PL, 4.6
-    for k in range(10):
-        t0, t1 = math.pi * k / 10, math.pi * (k + 1) / 10
-        jg._q(bg, (gx + .05, -math.cos(t0) * hw, zb + hs + math.sin(t0) * hw), (gx + .05, -math.cos(t1) * hw, zb + hs + math.sin(t1) * hw), (gx + .05, 0, zb + hs))
-    jg._q(bg, (gx + .05, -hw, zb), (gx + .05, hw, zb), (gx + .05, hw, zb + hs), (gx + .05, -hw, zb + hs))
-    for y in (-4.6, 4.6): jg.column(gx + .9, y, PL, 7.6, r=.5)
+    hw, zb, hs = 3.4, PL, 3.4
+    for k in range(12):
+        t0, t1 = math.pi * k / 12, math.pi * (k + 1) / 12
+        jg._q(bg, (gx, -math.cos(t0) * hw, zb + hs + math.sin(t0) * hw), (gx, -math.cos(t1) * hw, zb + hs + math.sin(t1) * hw), (gx, 0, zb + hs))
+        r = hw + .3
+        jg._strip(ST, (gx + .03, -math.cos(t0) * r, zb + hs + math.sin(t0) * r), (gx + .03, -math.cos(t1) * r, zb + hs + math.sin(t1) * r), .5, (1, 0, 0))
+    jg._q(bg, (gx, -hw, zb), (gx, hw, zb), (gx, hw, zb + hs), (gx, -hw, zb + hs))
+    for sy in (-1, 1): jg._strip(ST, (gx + .03, sy * (hw + .3), zb), (gx + .03, sy * (hw + .3), zb + hs), .5, (1, 0, 0))
+    jg._strip(ST, (gx + .05, 0, zb + hs + hw + .05), (gx + .05, 0, zb + hs + hw + .8), .8, (1, 0, 0))
+    jg._q(lib.bm_of(m('void')), (gx + .02, -.9, zb), (gx + .02, .9, zb), (gx + .02, .9, zb + 2.8), (gx + .02, -.9, zb + 2.8))     # 门扇中间的门缝
+    for y in (-4.9, 4.9): jg.column(gx + .9, y, PL, 7.6, r=.5)
     box(gx + .5, 0, PL + 7.6, 2.0, 11.6, .6, ST)
     for i in range(3): box(gx + .8 + i * .45, 0, 0, .45, 9.0, PL * (3 - i) / 3, G2)
 

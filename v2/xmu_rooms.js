@@ -6,6 +6,7 @@
 //   地面、墙、家具碰撞走 ctx.surfaces / ctx.blockers，ctx.freeZones 让镜头自动切第一人称；房间只在人进去时才显示、点灯
 // 题库只用核实过的校史：1921 年陈嘉庚创办、校训「自强不息，止于至善」、鲁迅 1926 年来厦大任教、建南大会堂 1954 年落成（人民政协网 2014-11-13）
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {makeFolk} from './toyfolk.js?v=752';
 
 const FONT = '"PingFang SC","Microsoft YaHei",sans-serif';
 const QUIZ = [
@@ -162,6 +163,7 @@ export function makeXmuRooms(ctx, B) {
       fan.add(new T.Mesh(new T.CylinderGeometry(.1, .12, .12, 10), fm)); const rod = new T.Mesh(new T.CylinderGeometry(.02, .02, .25, 6), fm); rod.position.y = .18; fan.add(rod);
       for (let k = 0; k < 3; k++) {const bl = new T.Mesh(new T.BoxGeometry(.62, .015, .12), fm); bl.position.set(Math.cos(k * 2.094) * .38, -.02, Math.sin(k * 2.094) * .38); bl.rotation.y = -k * 2.094; fan.add(bl);}
       g.add(fan);
+      makeFolk(T).crowd(g, [{x: .82, y: 0, z: .8 + 1.15, ry: -Math.PI / 2, v: 3}, {x: .82, y: 0, z: 2.9 + 1.15, ry: -Math.PI / 2, v: 10}], 'sit');   // 两个室友坐在书桌前
       g.add(new T.AmbientLight('#fff4e2', .5)); const pl = new T.PointLight('#fff2da', 5, 0, 2); pl.position.set(1.8, 2.7, 3.5); g.add(pl);
       const pl2 = new T.PointLight('#dceeff', 3, 0, 2); pl2.position.set(1.8, 2.4, 7.8); g.add(pl2);
     },
@@ -229,6 +231,9 @@ export function makeXmuRooms(ctx, B) {
       const th = new T.Mesh(new T.SphereGeometry(.17, 12, 10), hm); th.position.set(6.6, .3 + 1.32, 1.6); g.add(th);
       for (let k = 0; k < 3; k++) K.box({k: 'llamp', m: new T.MeshStandardMaterial({color: '#ffffff', emissive: '#fff6dd', emissiveIntensity: 1.2})}, 2 + k * 5.5, 7.1, 6, 4 + k * 5.5, 7.2, 16);
       K.done(g);
+      // 来上课的同学：200 个座位坐了七十来个（Q 版小人，坐姿朝 +z，转过来面朝黑板）
+      const sits = []; SEATS.forEach((s, i) => {if ((i * 37 + 11) % 17 < 6) sits.push({x: s.u, y: s.y, z: s.v - .05, ry: Math.PI, v: i % 16});});
+      makeFolk(T).crowd(g, sits, 'sit');
       g.add(new T.AmbientLight('#fff6e8', 1.0));
       for (const [u, v] of [[4.5, 6], [13.5, 6], [4.5, 15], [13.5, 15]]) {const p = new T.PointLight('#fff4e0', 22, 0, 2); p.position.set(u, 6.6, v); g.add(p);}
     },

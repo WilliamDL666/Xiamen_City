@@ -121,17 +121,18 @@ def canteen(SOF):
     for i in range(3): box(PX, -12.9 - i * .45, 0, 12.0, .45, PL * (3 - i) / 3, G2)
     return (PX, -15.0)
 
-for key in ('fr_1', 'fr_2', 'fr_3', 'fr_4', 'ng_canteen'):
-    SOF = setup()
-    ref = (470.0, 660.0) if key == 'ng_canteen' else LAKE        # 餐厅正门朝南（北边紧挨芙蓉一）
-    c, L, D, face = frame(OSM[key], ref)
-    if key == 'ng_canteen':
-        door = canteen(SOF)
-    else:
-        sp = SPEC[key]; door = dorm(round(L - 1.0, 1), round(D - 1.5, 1), sp['nf'], sp['roof'], SOF)
-    n = jg.finish(key)
-    dw = to_world(c, face, door[0], -door[1])
-    json.dump({'c': [round(c[0], 2), round(c[1], 2)], 'face': round(face, 4), 'L': round(L, 1), 'D': round(D, 1),
-               'coll': [[[round(x, 2), round(-y, 2)] for x, y in q] for q in COLL], 'door': [round(dw[0], 2), round(dw[1], 2)]},
-              open(os.path.join(lib.OUT_GLB, key + '.json'), 'w'), indent=1)
-    print('TRIS', key, n, 'c', [round(v, 1) for v in c], 'L', round(L, 1), 'D', round(D, 1), 'face', round(face, 3), 'door', [round(v, 1) for v in dw], flush=True)
+if __name__ == '__main__':          # b_gates.py 会 import 这里的 frame()，那时不重建
+    for key in ('fr_1', 'fr_2', 'fr_3', 'fr_4', 'ng_canteen'):
+        SOF = setup()
+        ref = (470.0, 660.0) if key == 'ng_canteen' else LAKE        # 餐厅正门朝南（北边紧挨芙蓉一）
+        c, L, D, face = frame(OSM[key], ref)
+        if key == 'ng_canteen':
+            door = canteen(SOF)
+        else:
+            sp = SPEC[key]; door = dorm(round(L - 1.0, 1), round(D - 1.5, 1), sp['nf'], sp['roof'], SOF)
+        n = jg.finish(key)
+        dw = to_world(c, face, door[0], -door[1])
+        json.dump({'c': [round(c[0], 2), round(c[1], 2)], 'face': round(face, 4), 'L': round(L, 1), 'D': round(D, 1),
+                   'coll': [[[round(x, 2), round(-y, 2)] for x, y in q] for q in COLL], 'door': [round(dw[0], 2), round(dw[1], 2)]},
+                  open(os.path.join(lib.OUT_GLB, key + '.json'), 'w'), indent=1)
+        print('TRIS', key, n, 'c', [round(v, 1) for v in c], 'L', round(L, 1), 'D', round(D, 1), 'face', round(face, 3), 'door', [round(v, 1) for v in dw], flush=True)
