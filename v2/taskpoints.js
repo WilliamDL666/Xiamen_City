@@ -1,4 +1,4 @@
-import {makeTaskRewards,taskReward} from './task_rewards.js?v=743';
+import {makeTaskRewards,taskReward} from './task_rewards.js?v=744';
 // ---------- 城里的任务点（单机一期，总规划第六节；数据 data/content/taskpoints.json，第一批 60 个）----------
 // 街上站着发任务的街坊：头顶一块上下浮的「！」牌子，接了变「…」，做完牌子就没了；离玩家 150 米外不摆出来。
 // 走近按 F 弹对话卡（开场白 → 接受 / 下次再说）；一次最多同时接 3 个；接了借 quest.js 的追踪卡、光柱、指路箭头指过去（追踪键 tp:编号）。
@@ -6,7 +6,7 @@ import {makeTaskRewards,taskReward} from './task_rewards.js?v=743';
 //   （fish_catch、job_shift、buy、cat_feed、sea_trip、metro、cruise、sport……只听已有事件，不改别的玩法）。
 // 做完发钱 + 居民信用分（存 xm.credit，身份证要用），发 ctx.emit('taskpoint_done', {id, credit})；进度存 xm.taskpoints；标了 repeat 的过 3 个游戏日能再接。
 // 对外：ctx.taskpoints = {list, tracked(key), mapEntries(), go(id), phoneHTML(), count(), credit(), accept(id), drop(id), state()}
-import {makeToy} from './toy.js?v=743';
+import {makeToy} from './toy.js?v=744';
 
 const MAXACC = 3, SHOW = 150, AGAIN = 3;
 const TYPE_N = {deliver: '跑腿', guide: '指路', find: '找东西', photo: '拍照', play: '帮个忙'};
@@ -17,7 +17,7 @@ export async function makeTaskPoints(ctx, api = {}) {
   for (let n = 0; n < 120 && !(ctx.game && ctx.game.day && ctx.wallet && ctx.on && ctx.ground); n++) await new Promise(r => setTimeout(r, 500));
   const G = ctx.game; if (!G || !ctx.on) return null;
   let D;
-  try {D = await (await fetch('./data/content/taskpoints.json?v=743', {cache: 'no-cache'})).json();} catch (e) {console.warn('任务点数据没读到', e); return null;}
+  try {D = await (await fetch('./data/content/taskpoints.json?v=744', {cache: 'no-cache'})).json();} catch (e) {console.warn('任务点数据没读到', e); return null;}
   const LIST = (D.points || []).filter(p => p && p.id && Array.isArray(p.at) && Array.isArray(p.steps) && p.steps.length);
   const byId = id => LIST.find(p => p.id === id);
   const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));

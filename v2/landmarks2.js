@@ -15,11 +15,13 @@ export async function makeLandmarks2(ctx) {
 
   // ===================== 厦大 =====================
   const xmuMats = [];
-  const load = async n => {const gl = await GL.loadAsync(`../assets/xmu/${n}.glb?v=743`); gl.scene.updateMatrixWorld(true); let g, mat; gl.scene.traverse(o => {if (o.isMesh && !g) {g = o.geometry.clone().applyMatrix4(o.matrixWorld); mat = o.material;}});
+  const load = async n => {const gl = await GL.loadAsync(`../assets/xmu/${n}.glb?v=744`); gl.scene.updateMatrixWorld(true); let g, mat; gl.scene.traverse(o => {if (o.isMesh && !g) {g = o.geometry.clone().applyMatrix4(o.matrixWorld); mat = o.material;}});
     mat.userData.toyWin = true; mat.emissiveMap = mat.map; mat.emissive = new THREE.Color('#ffd9a0'); mat.emissiveIntensity = 0; mat.roughness = .85; xmuMats.push(mat); g.computeBoundingBox(); return {g, mat};};
   ctx.onTod.push(t => xmuMats.forEach(m => m.emissiveIntensity = t.night * .35));
-  const [S, Wg, J, WJ] = await Promise.all(['songen', 'wing', 'jiannan', 'wingjn'].map(load));
-  J.mat.userData.roofCol = '#2e5f4c';     // 百度地图建南大会堂相册照片：重檐屋顶是深色带绿调的琉璃瓦，墙是米黄花岗岩   // 照实景：上弦场四周是南安楼式（花岗岩 + 红砖隅石 + 双坡顶）
+  // 生图建模 12-11（厦大精修第 ① 批）：建南大会堂和四栋配楼换成 xmu.js 的 Blender 精模（照实景和卫星图），旧的两个贴图模型 ?oldxmu 才用
+  const OLDJN = /oldxmu/.test(location.search);
+  const [S, Wg, J, WJ] = await Promise.all(['songen', 'wing', OLDJN && 'jiannan', OLDJN && 'wingjn'].map(n => n ? load(n) : null));
+  if (J) J.mat.userData.roofCol = '#2e5f4c';     // 百度地图建南大会堂相册照片：重檐屋顶是深色带绿调的琉璃瓦，墙是米黄花岗岩   // 照实景：上弦场四周是南安楼式（花岗岩 + 红砖隅石 + 双坡顶）
   // 厦大一带真实车道的面（摆模型前检查，压到路就不摆）
   const carR = [];
   {const CHs = W.chunk, pts0 = [L.jiannan, L.jiageng?.c].filter(Boolean);
@@ -54,9 +56,10 @@ export async function makeLandmarks2(ctx) {
     return true;
   };
   if (L.jiannan) {
-    put(J, L.jiannan[0] + 7, L.jiannan[1] - 9, L.jiannan[2]);           // Esri 卫星图：建南大会堂比 OSM 楼心偏东 7 米、偏北 9 米
-    for (const [x, z, th] of L.wings) put(WJ, x, z, th, true);
+    if (J) put(J, L.jiannan[0] + 7, L.jiannan[1] - 9, L.jiannan[2]);           // Esri 卫星图：建南大会堂比 OSM 楼心偏东 7 米、偏北 9 米
+    if (WJ) for (const [x, z, th] of L.wings) put(WJ, x, z, th, true);
   }
+  if (!OLDJN) try {(await import('./xmu.js?v=744')).makeXmu(ctx).catch(e => console.error('厦大', e));} catch (e) {console.error('厦大', e);}
   if (L.jiageng) {
     const {c, u, face} = L.jiageng;
     put(S, c[0], c[1], face);
@@ -110,9 +113,9 @@ export async function makeLandmarks2(ctx) {
     ctx.spots.push({name: '厦门大学', sub: '上弦场 · 建南大会堂', x: cx + jx / jl * 30, z: cz + jz / jl * 30, yaw: Math.atan2(jx, jz)});
     ctx.areas = ctx.areas || []; ctx.areas.push({name: '厦门大学', x: cx, z: cz - 200, r: 600});
   }
-  if (!/oldxc/.test(location.search)) try {(await import('./xianchang.js?v=743')).makeXianchang(ctx).catch(e => console.error('上弦场', e));} catch (e) {console.error('上弦场', e);}
-  if (!/notyzx/.test(location.search)) try {(await import('./sportscenter.js?v=743')).makeSportsCenter(ctx).catch(e => console.error('体育中心', e));} catch (e) {console.error('体育中心', e);}   // 地编 12-04：厦门体育中心（体育场、体育馆、游泳馆、室外球场）
-  if (!/noswim/.test(location.search)) try {(await import('./swimhall.js?v=743')).makeSwimHall(ctx).catch(e => console.error('游泳馆', e));} catch (e) {console.error('游泳馆', e);}   // 地编 12-10：厦门市游泳馆（文园路 97 号，露天 50 米池 + 跳水池 + 训练池），从体育中心搬过来
+  if (!/oldxc/.test(location.search)) try {(await import('./xianchang.js?v=744')).makeXianchang(ctx).catch(e => console.error('上弦场', e));} catch (e) {console.error('上弦场', e);}
+  if (!/notyzx/.test(location.search)) try {(await import('./sportscenter.js?v=744')).makeSportsCenter(ctx).catch(e => console.error('体育中心', e));} catch (e) {console.error('体育中心', e);}   // 地编 12-04：厦门体育中心（体育场、体育馆、游泳馆、室外球场）
+  if (!/noswim/.test(location.search)) try {(await import('./swimhall.js?v=744')).makeSwimHall(ctx).catch(e => console.error('游泳馆', e));} catch (e) {console.error('游泳馆', e);}   // 地编 12-10：厦门市游泳馆（文园路 97 号，露天 50 米池 + 跳水池 + 训练池），从体育中心搬过来
 
   // ===================== 鼓浪屿 =====================
   const rock = (x, y, z, s, c) => {const g = new THREE.IcosahedronGeometry(1, 2), q = g.attributes.position; for (let v = 0; v < q.count; v++) {const a = q.getX(v), b = q.getY(v), cc = q.getZ(v), n = 1 + (hashf(a * 2 + x, b * 2, cc * 2 + z) - .5) * .35; q.setXYZ(v, a * n, b * n * .8, cc * n);}

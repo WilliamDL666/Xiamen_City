@@ -15,7 +15,7 @@ const hash = (x, z) => {const t = Math.sin(x * 12.9898 + z * 78.233) * 43758.545
 // 和地标表（tools/v2/landmark_heights.json，维基实测高度）算好的补丁。数据块号 → [[楼序号, 原高, 新高]]，原高对得上才改。?oldhfix 关掉对比。
 let HF = {};
 if (!/oldhfix/.test(location.search)) {
-  try {HF = (await (await fetch('data/hfix.json?v=743')).json()).c || {};} catch (e) {console.warn('hfix.json', e);}
+  try {HF = (await (await fetch('data/hfix.json?v=744')).json()).c || {};} catch (e) {console.warn('hfix.json', e);}
 }
 export function fixBld(b, ck, idx) {
   if (!b || !b.p || b.p.length < 3) return;

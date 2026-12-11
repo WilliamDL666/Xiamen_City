@@ -1,0 +1,270 @@
+# 嘉庚风格部件库（生图建模 2026-12-11，厦大精修第 ① 批起用）
+# 「穿西装戴斗笠」：花岗岩墙身（西式柱廊、拱窗、线脚）+ 闽南大屋顶（绿琉璃 / 橙红瓦歇山、燕尾脊、翘角）+ 红砖山花
+# 在 tools/v2/bld/lib.py 上面加：歇山顶、四坡顶、燕尾脊、带窗的墙面、柱廊、栏杆、台阶、荷兰式曲线山墙
+# 依据：维基共享资源实景照片（建南大会堂正面 / 侧面、南光楼、上弦场看台）、Esri 卫星图；照片只看不进仓库
+# 坐标同 lib：单位米，Z 朝上，正面朝 -Y
+import math, os, sys
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+import lib
+from lib import box, bar, cyl, mat, glass, bevel, bm_of
+from mathutils import Vector
+
+# ---------------------------------------------------------------- 颜色（照片取色，玩具风稍提亮）
+C = dict(
+    granite='#ddd1b6',      # 米黄花岗岩墙身
+    granite2='#c9bb9d',     # 深一档：勒脚、线脚阴面
+    stone='#efe9dc',        # 白石：柱子、窗套、栏杆
+    green='#2f6c50',        # 绿琉璃瓦
+    green2='#235640',       # 脊、檐口
+    tile='#c9653d',         # 橙红平瓦
+    tile2='#a9502f',
+    brick='#b5513a',        # 红砖山花
+    glassc='#56788e',       # 窗玻璃（灰蓝）
+    wood='#6a4630',         # 木门
+    gold='#c9a45a',
+)
+M = {}
+def m(k, rough=.7):
+    if k not in M:
+        if k == 'glass': M[k] = bevel(glass('jg_glass', C['glassc'], rough=.15, metal=.2), 0)
+        else: M[k] = mat('jg_' + k, C[k], rough)
+    return M[k]
+
+def _q(bm, a, b, c, d=None):
+    vs = [bm.verts.new(p) for p in ((a, b, c) if d is None else (a, b, c, d))]
+    bm.faces.new(vs)
+
+# ---------------------------------------------------------------- 屋顶
+def _lift(t, lift):        # t：0 = 角上，越往中间越小；翘角曲线
+    return lift * max(0.0, 1 - t) ** 2
+
+def roof_xieshan(cx, cy, w, d, ze, rise, mt, mr=None, mg=None, ov=1.2, lift=.9, axis='y', n=6, swallow=True, soffit=None):
+    """歇山顶：下半圈四坡（带翘角）+ 上半两坡、两头三角山花（红砖）。
+    (cx, cy) 中心；w×d 墙身外包（不含出檐）；ze 檐口高；rise 檐口到正脊的高；axis 正脊方向（'x' 或 'y'）"""
+    if axis == 'x':     # 统一按「正脊沿 Y」算，再把 x/y 对调
+        _xs(cx, cy, d, w, ze, rise, mt, mr, mg, ov, lift, n, swallow, soffit, True); return
+    _xs(cx, cy, w, d, ze, rise, mt, mr, mg, ov, lift, n, swallow, soffit, False)
+
+def _xs(cx, cy, w, d, ze, rise, mt, mr, mg, ov, lift, n, swallow, soffit, sw):
+    P = (lambda x, y, z: (cx + y, cy + x, z)) if sw else (lambda x, y, z: (cx + x, cy + y, z))
+    bm = bm_of(mt); mr = mr or mt; mg = mg or m('brick')
+    W, D = w / 2 + ov, d / 2 + ov            # 檐口外沿半宽（x）、半长（y）
+    zb = ze + rise * .42                     # 下坡顶（山花底）
+    wi, di = w / 2 * .55, d / 2 - (w / 2 * .45)   # 上坡起点：x 方向收进，y 方向收进同样的水平距离
+    zr = ze + rise
+    # 下坡四面：檐口线分段（翘角），上沿是收进的矩形
+    def eave(u, side):           # u ∈ [-1,1] 沿边；返回檐口点
+        if side in ('S', 'N'):
+            x = u * W; y = -D if side == 'S' else D; t = (1 - abs(u)) * W / 2.5
+        else:
+            y = u * D; x = -W if side == 'W' else W; t = (1 - abs(u)) * D / 2.5
+        k = 1 + .06 * _lift(t, 1)
+        return (x * k, y * k, ze + _lift(t, lift))
+    for side in 'SNWE':
+        for i in range(n):
+            u0, u1 = -1 + 2 * i / n, -1 + 2 * (i + 1) / n
+            a, b = eave(u0, side), eave(u1, side)
+            def top(u):
+                if side in ('S', 'N'): return (u * wi, (-di if side == 'S' else di), zb)
+                return ((-wi if side == 'W' else wi), u * di, zb)
+            c, e = top(u1), top(u0)
+            q = [a, b, c, e]
+            if side in ('N', 'W'): q = q[::-1]
+            if side == 'E': q = q[::-1]
+            if side == 'W': q = q[::-1]
+            vs = [bm.verts.new(P(*p)) for p in q]
+            try: bm.faces.new(vs)
+            except ValueError: pass
+            if soffit is not None:     # 檐底（从下面看得见）
+                sb = bm_of(soffit); vs2 = [sb.verts.new(P(p[0], p[1], p[2] - .25)) for p in q[::-1]]
+                try: sb.faces.new(vs2)
+                except ValueError: pass
+    # 檐口厚度（一圈封檐板）
+    for side in 'SNWE':
+        for i in range(n):
+            u0, u1 = -1 + 2 * i / n, -1 + 2 * (i + 1) / n
+            a, b = eave(u0, side), eave(u1, side)
+            q = [a, b, (b[0], b[1], b[2] - .3), (a[0], a[1], a[2] - .3)]
+            if side in ('S', 'E'): q = q[::-1]
+            vs = [bm_of(mr).verts.new(P(*p)) for p in q]
+            try: bm_of(mr).faces.new(vs)
+            except ValueError: pass
+    # 上两坡（沿 Y 长），坡顶在正脊
+    ry = di + ov * .15
+    for sgn in (-1, 1):
+        q = [(sgn * wi, -ry, zb), (sgn * wi, ry, zb), (0, ry, zr), (0, -ry, zr)]
+        if sgn < 0: q = q[::-1]
+        vs = [bm.verts.new(P(*p)) for p in q]; bm.faces.new(vs)
+    # 山花（两头三角，红砖），稍往里收
+    gb = bm_of(mg)
+    for sgn in (-1, 1):
+        y = sgn * (di - .05); q = [(-wi, y, zb), (wi, y, zb), (0, y, zr - .05)]
+        if sgn > 0: q = q[::-1]
+        vs = [gb.verts.new(P(*p)) for p in q]; gb.faces.new(vs)
+        # 山花上的白石圆窗
+        cyl(*P(0, y + sgn * .05, zb + (zr - zb) * .38), .35 * min(1.0, wi / 3), .12, m('stone'), seg=10, axis='X' if sw else 'Y')
+    # 垂脊（山花两条斜边）
+    for sgn in (-1, 1):
+        y = sgn * ry
+        for sx in (-1, 1): bar(P(sx * wi * 1.05, y, zb - .05), P(0, y, zr + .05), .28, .28, mr)
+    # 正脊 + 燕尾
+    bar(P(0, -ry - .2, zr + .15), P(0, ry + .2, zr + .15), .45, .5, mr)
+    if swallow:
+        for sgn in (-1, 1):
+            p0 = Vector(P(0, sgn * (ry + .1), zr + .15)); L = min(2.2, .9 + rise * .18)
+            prev = p0
+            for k in range(1, 5):
+                t = k / 4; q = Vector(P(0, sgn * (ry + .1 + L * t), zr + .15 + L * .9 * t * t))
+                bar(prev, q, .38 - .06 * k, .42 - .06 * k, mr); prev = q
+            for sx in (-1, 1):     # 燕尾分叉
+                bar(prev, Vector(P(sx * .35, sgn * (ry + .1 + L * 1.15), zr + .15 + L * 1.1)), .14, .18, mr)
+    # 下坡四条戗脊（角上翘起的脊）
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            a = (sx * W * 1.06, sy * D * 1.06, ze + lift); b = (sx * wi, sy * di, zb)
+            bar(P(*a), P(*b), .26, .3, mr)
+            bar(P(*a), P(sx * (W * 1.06 + .5), sy * (D * 1.06 + .5), ze + lift + .6), .18, .2, mr)
+
+def roof_hip(cx, cy, w, d, ze, rise, mt, mr=None, ov=.8, soffit=None):
+    """四坡顶（配楼的橙红瓦）：w 沿 x、d 沿 y；脊沿长边"""
+    bm = bm_of(mt); mr = mr or mt
+    W, D = w / 2 + ov, d / 2 + ov; zr = ze + rise
+    if W >= D: r0, r1 = (-(W - D), 0), ((W - D), 0)
+    else: r0, r1 = (0, -(D - W)), (0, (D - W))
+    A, B, Cc, Dd = (cx - W, cy - D, ze), (cx + W, cy - D, ze), (cx + W, cy + D, ze), (cx - W, cy + D, ze)
+    R0, R1 = (cx + r0[0], cy + r0[1], zr), (cx + r1[0], cy + r1[1], zr)
+    if W >= D:
+        faces = [(A, B, R1, R0), (Cc, Dd, R0, R1), (Dd, A, R0), (B, Cc, R1)]
+    else:
+        faces = [(B, Cc, R1, R0), (Dd, A, R0, R1), (A, B, R0), (Cc, Dd, R1)]
+    for f in faces:
+        vs = [bm.verts.new(p) for p in f]; bm.faces.new(vs)
+        if soffit is not None:
+            sb = bm_of(soffit); vs = [sb.verts.new((p[0], p[1], p[2] - .2)) for p in f[::-1]]; sb.faces.new(vs)
+    # 封檐 + 脊
+    ring_pts = [A, B, Cc, Dd]
+    for i in range(4):
+        a, b = ring_pts[i], ring_pts[(i + 1) % 4]
+        q = [a, b, (b[0], b[1], b[2] - .28), (a[0], a[1], a[2] - .28)]
+        vs = [bm_of(mr).verts.new(p) for p in q[::-1]]; bm_of(mr).faces.new(vs)
+    bar((R0[0], R0[1], zr + .08), (R1[0], R1[1], zr + .08), .32, .3, mr)
+    for p, r in ((A, R0), (Dd, R0), (B, R1), (Cc, R1)):
+        bar((p[0], p[1], p[2] + .05), (r[0], r[1], r[2] + .05), .22, .2, mr)
+
+def roof_gable(cx, cy, w, d, ze, rise, mt, mg, mr=None, ov=.8, axis='y', soffit=None):
+    """两坡顶（正脊沿 axis），两头山墙用 mg 封"""
+    bm = bm_of(mt); mr = mr or mt
+    if axis == 'y':
+        W, D = w / 2 + ov, d / 2 + ov * .5
+        P = lambda x, y, z: (cx + x, cy + y, z)
+    else:
+        W, D = d / 2 + ov, w / 2 + ov * .5
+        P = lambda x, y, z: (cx + y, cy + x, z)
+    zr = ze + rise
+    for sgn in (-1, 1):
+        q = [(sgn * W, -D, ze), (sgn * W, D, ze), (0, D, zr), (0, -D, zr)]
+        if sgn < 0: q = q[::-1]
+        vs = [bm.verts.new(P(*p)) for p in q]; bm.faces.new(vs)
+        if soffit is not None:
+            sb = bm_of(soffit); vs = [sb.verts.new(P(p[0], p[1], p[2] - .2)) for p in q[::-1]]; sb.faces.new(vs)
+    gb = bm_of(mg); wi = W - ov
+    for sgn in (-1, 1):
+        y = sgn * (D - ov * .5); q = [(-wi, y, ze), (wi, y, ze), (0, y, ze + rise * wi / W)]
+        if sgn > 0: q = q[::-1]
+        vs = [gb.verts.new(P(*p)) for p in q]; gb.faces.new(vs)
+        for sx in (-1, 1): bar(P(sx * W, sgn * D, ze), P(0, sgn * D, zr + .05), .3, .25, mr)
+    bar(P(0, -D, zr + .1), P(0, D, zr + .1), .35, .3, mr)
+
+# ---------------------------------------------------------------- 墙面 + 窗
+def wall(p0, p1, z0, z1, mw, t=.5):
+    """一段墙（2D 线段 p0→p1，外侧在行进方向的右边）"""
+    a, b = Vector((*p0, 0)), Vector((*p1, 0)); d = b - a; L = d.length; u = d / L; nrm = Vector((u.y, -u.x, 0))
+    c = (a + b) / 2 - nrm * (t / 2)
+    box(c.x, c.y, z0, L, t, z1 - z0, mw, rz=math.atan2(u.y, u.x))
+    return u, nrm
+
+def windows(p0, p1, z0, fh, floors, cols, ww=1.3, wh=2.1, arch_top=False, arch_floors=(), sill=.9, frame=True, skip=(), out=0.0):
+    """在墙 p0→p1 外面贴窗：玻璃板 + 白石窗套 + 窗台；arch_floors 里的层做半圆拱顶"""
+    a, b = Vector((*p0, 0)), Vector((*p1, 0)); d = b - a; L = d.length; u = d / L; nrm = Vector((u.y, -u.x, 0))
+    rz = math.atan2(u.y, u.x); mg, ms = m('glass'), m('stone')
+    for f in range(floors):
+        if f in skip: continue
+        zb = z0 + f * fh + sill; arch = arch_top and (f == floors - 1) or f in arch_floors
+        for i in range(cols):
+            s = (i + .5) / cols * L; c = a + u * s + nrm * (.03 + out)
+            h = wh - (ww / 2 if arch else 0)
+            box(c.x, c.y, zb, ww, .06, h, mg, rz=rz)
+            if arch:
+                cyl(c.x, c.y, zb + h, ww / 2, .06, mg, seg=8, axis='Y', rot=rz)
+            if frame:
+                cc = c + nrm * .06
+                box(cc.x, cc.y, zb - .18, ww + .5, .22, .18, ms, rz=rz)                  # 窗台
+                for sx in (-1, 1):
+                    q = cc + u * (sx * (ww / 2 + .1))
+                    box(q.x, q.y, zb, .2, .14, h, ms, rz=rz)                              # 两边窗套
+                if arch:
+                    for k in range(5):        # 拱券
+                        t0, t1 = math.pi * k / 5, math.pi * (k + 1) / 5
+                        r = ww / 2 + .1
+                        pa = cc + u * (math.cos(t0) * r) + Vector((0, 0, zb + h + math.sin(t0) * r))
+                        pb = cc + u * (math.cos(t1) * r) + Vector((0, 0, zb + h + math.sin(t1) * r))
+                        bar(pa, pb, .2, .14, ms, up=tuple(nrm))
+                else:
+                    box(cc.x, cc.y, zb + h, ww + .4, .16, .22, ms, rz=rz)               # 窗楣
+
+def band(p0, p1, z, mb, h=.3, out=.18):
+    """一道水平线脚"""
+    a, b = Vector((*p0, 0)), Vector((*p1, 0)); d = b - a; L = d.length; u = d / L; nrm = Vector((u.y, -u.x, 0))
+    c = (a + b) / 2 + nrm * (out / 2 - .02)
+    box(c.x, c.y, z, L + out * 2, out + .04, h, mb, rz=math.atan2(u.y, u.x))
+
+def pilasters(p0, p1, z0, z1, n, mp, w=.6, out=.2):
+    a, b = Vector((*p0, 0)), Vector((*p1, 0)); d = b - a; L = d.length; u = d / L; nrm = Vector((u.y, -u.x, 0))
+    for i in range(n + 1):
+        c = a + u * (L * i / n) + nrm * (out / 2)
+        box(c.x, c.y, z0, w, out + .02, z1 - z0, mp, rz=math.atan2(u.y, u.x))
+
+def column(x, y, z0, h, r=.42, mc=None, seg=12):
+    """白石圆柱：方柱础 + 柱身 + 柱头"""
+    mc = mc or m('stone')
+    box(x, y, z0, r * 2.6, r * 2.6, .35, mc)
+    cyl(x, y, z0 + .35, r * 1.02, h - .9, mc, seg=seg, r2=r * .9)
+    cyl(x, y, z0 + h - .55, r * .95, .25, mc, seg=seg, r2=r * 1.25)
+    box(x, y, z0 + h - .3, r * 2.7, r * 2.7, .3, mc)
+
+def balustrade(p0, p1, z, mb=None, h=1.0, step=.45):
+    """西式宝瓶栏杆：扶手 + 底座 + 一排小立柱"""
+    mb = mb or m('stone'); a, b = Vector((*p0, z)), Vector((*p1, z)); d = b - a; L = d.length
+    if L < .2: return
+    u = d / L; rz = math.atan2(u.y, u.x); c = (a + b) / 2
+    box(c.x, c.y, z, L, .32, .18, mb, rz=rz); box(c.x, c.y, z + h - .14, L + .1, .36, .14, mb, rz=rz)
+    n = max(1, int(L / step))
+    for i in range(n):
+        q = a + u * ((i + .5) * L / n); box(q.x, q.y, z + .18, .16, .16, h - .32, mb, rz=rz)
+
+def steps(cx, y0, w, n, rise, run, z0, ms, dirn=-1):
+    """一段直跑台阶：从 y0（顶）往 dirn 方向一级级下去"""
+    for i in range(n):
+        h = rise * (n - i); y = y0 + dirn * (i * run + run / 2)
+        box(cx, y, z0, w, run, h, ms)
+
+def dutch_gable(cx, cy, w, z0, h, mw, ms, rz=0.0, t=.5):
+    """荷兰式曲线山墙（南光楼端头那种）：竖起来的一片墙，两边 S 形曲线，顶上一个小三角压顶"""
+    bm = bm_of(mw); pts = []
+    for k in range(9):         # 右半边轮廓（从下往上）
+        tt = k / 8; x = w / 2 * (1 - .55 * tt - .12 * math.sin(tt * math.pi * 2)); pts.append((x, z0 + h * tt))
+    poly = [(-x, z) for x, z in reversed(pts)] + pts
+    poly = pts[::-1] + [(-x, z) for x, z in pts]
+    ca, sa = math.cos(rz), math.sin(rz)
+    def P(x, y, z): return (cx + x * ca - y * sa, cy + x * sa + y * ca, z)
+    f = [bm.verts.new(P(x, -t / 2, z)) for x, z in poly]; bk = [bm.verts.new(P(x, t / 2, z)) for x, z in poly]
+    bm.faces.new(f[::-1]); bm.faces.new(bk)
+    n = len(poly)
+    for i in range(n):
+        j = (i + 1) % n; bm.faces.new((f[i], f[j], bk[j], bk[i]))
+    # 压顶 + 小圆窗
+    topx = pts[-1][0]
+    bar(P(-topx - .3, -t / 2 - .1, z0 + h), P(0, -t / 2 - .1, z0 + h + .9), .3, .3, ms)
+    bar(P(topx + .3, -t / 2 - .1, z0 + h), P(0, -t / 2 - .1, z0 + h + .9), .3, .3, ms)
+    cyl(*P(0, -t / 2 - .02, z0 + h * .45), .5, .1, m('glass'), seg=10, axis='Y', rot=rz)
+    cyl(*P(0, -t / 2 - .01, z0 + h * .45), .68, .08, ms, seg=10, axis='Y', rot=rz)
