@@ -1,0 +1,139 @@
+{
+  "closed": {
+    "results": {
+      "sea": false,
+      "ferris": false,
+      "fish_lujiang": false,
+      "fish_yanwu": false,
+      "fish_seaworld": false
+    },
+    "unchanged": true,
+    "clockUnchanged": true,
+    "list": [
+      {
+        "id": "sea",
+        "cat": "出游",
+        "n": "海上体验",
+        "state": {
+          "open": false,
+          "txt": "暴雨天暂停营业，雨停了再来",
+          "weatherClosed": true
+        }
+      },
+      {
+        "id": "fish_lujiang",
+        "cat": "出游",
+        "n": "海边钓鱼 · 鹭江道",
+        "state": {
+          "open": false,
+          "txt": "暴雨天海边风浪大，雨停了再来钓",
+          "weatherClosed": true
+        }
+      },
+      {
+        "id": "fish_yanwu",
+        "cat": "出游",
+        "n": "海边钓鱼 · 演武大桥",
+        "state": {
+          "open": false,
+          "txt": "暴雨天海边风浪大，雨停了再来钓",
+          "weatherClosed": true
+        }
+      },
+      {
+        "id": "fish_seaworld",
+        "cat": "出游",
+        "n": "海边钓鱼 · 海上世界",
+        "state": {
+          "open": false,
+          "txt": "暴雨天海边风浪大，雨停了再来钓",
+          "weatherClosed": true
+        }
+      },
+      {
+        "id": "ferris",
+        "cat": "出游",
+        "n": "坐摩天轮",
+        "state": {
+          "open": false,
+          "txt": "暴雨天暂停营业，雨停了再来",
+          "weatherClosed": true
+        }
+      }
+    ],
+    "errors": []
+  },
+  "sunny": {
+    "weather": {
+      "kind": "sunny",
+      "name": "晴",
+      "icon": "☀️",
+      "seg": 1,
+      "p": {
+        "cover": 0,
+        "dark": 0,
+        "grey": 0,
+        "fn": 1,
+        "ff": 1,
+        "fl": 1,
+        "sun": 1,
+        "hemi": 1,
+        "exp": 1,
+        "wgrey": 0,
+        "rain": 0,
+        "wet": 0,
+        "wamp": 1
+      },
+      "manual": true,
+      "fire": 0
+    },
+    "list": [
+      {
+        "id": "sea",
+        "cat": "出游",
+        "n": "海上体验",
+        "state": {
+          "open": true,
+          "txt": "游艇、摩托、帆船 · 18:00 前"
+        }
+      },
+      {
+        "id": "fish_lujiang",
+        "cat": "出游",
+        "n": "海边钓鱼 · 鹭江道",
+        "state": {
+          "open": true,
+          "txt": ""
+        }
+      },
+      {
+        "id": "fish_yanwu",
+        "cat": "出游",
+        "n": "海边钓鱼 · 演武大桥",
+        "state": {
+          "open": true,
+          "txt": ""
+        }
+      },
+      {
+        "id": "fish_seaworld",
+        "cat": "出游",
+        "n": "海边钓鱼 · 海上世界",
+        "state": {
+          "open": true,
+          "txt": ""
+        }
+      },
+      {
+        "id": "ferris",
+        "cat": "出游",
+        "n": "坐摩天轮",
+        "state": {
+          "open": true,
+          "txt": "营业中 · 09:00–23:00"
+        }
+      }
+    ],
+    "errors": []
+  }
+}

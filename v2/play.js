@@ -9,8 +9,8 @@
 //   · 开车、坐地铁、打工、正在玩别的时：先提示「先结束当前的事」。
 // 界面先用简单样式（UI设计 待命），和打工 App 一个风格。对外：ctx.play = {open(), close(), list(), go(id)}。
 // 设计依据：现有电脑版原生DOM菜单，暖色卡纸、现有图标和橙色操作钮；不改玩法、角色或声音。
-import {makePlayHistory, recommendPlay, playBestText} from './play_history.js?v=764';
-import {makeHeliTour} from './heli_tour.js?v=764';
+import {makePlayHistory, recommendPlay, playBestText} from './play_history.js?v=765';
+import {makeHeliTour} from './heli_tour.js?v=765';
 export function makePlay(ctx) {
   makeHeliTour(ctx,()=>busy());
   const history = makePlayHistory(ctx);
@@ -102,11 +102,12 @@ export function makePlay(ctx) {
       state: () => {const m = Math.floor(mday()); return m >= 1140 && m < 1260 ? {open: true, txt: '阿姨们在跳 · 21:00 散场'} : {open: false, txt: '19:00 – 21:00 才有人跳', wake: 1140};}},
   ];
   const val = v => typeof v === 'function' ? v() : v;
-  const stateOf = a => {const s = typeof a.state === 'function' ? a.state() : (a.state || {open: true, txt: ''}); if (a.home && !owned(a.home)) return Object.assign({}, s, {open: false, txt: '要先买下帝景苑', needHome: true}); return s;};
+  const stateOf = a => {const s = typeof a.state === 'function' ? a.state() : (a.state || {open: true, txt: ''}), reason = ctx.weather?.closed(a.id); if (reason) {const closed = {...s, open: false, txt: reason, weatherClosed: true}; delete closed.wake; return closed;} if (a.home && !owned(a.home)) return Object.assign({}, s, {open: false, txt: '要先买下帝景苑', needHome: true}); return s;};
 
   // ---- 正在忙别的：先结束 ----
   function busy() {
     if(ctx.heliTour?.busy())return '正在直升机上，返回观光坪后再出发';
+    if(ctx.cityBus?.riding)return '正在公交车上，先按下车铃到站下车';
     const m = ctx.getMode ? ctx.getMode() : 'walk';
     if (m === 'drive' || m === 'bike') {   // 玩法设计 12-06：车停稳了直接下车传送（车停在原地，回来还能开）；开着或车上有乘客才拦
       const S = ctx.drive && ctx.drive.S, RR = window.__v2 && window.__v2.ride && window.__v2.ride.R;
@@ -198,6 +199,7 @@ export function makePlay(ctx) {
     const a = ACTS.find(q => q.id === id); if (!a) return false;
     const b = busy(); if (b) {toast('先结束当前的事', b); return false;}
     const st = stateOf(a);
+    if (st.weatherClosed) {toast(`${a.n} · 暂停营业`, st.txt); return false;}
     if (st.needHome && !opts.bought) {ask(`花 ¥6000 买下帝景苑？`, `${a.n}在帝景苑大平层里，买下就是你的家，钢琴、KTV、博饼都能玩`, [['买下帝景苑', () => {const r = ctx.homes && ctx.homes.buy('dijing'); if (r && r.ok) go(id, {bought: true}); else toast('没买成', (r && r.msg) || '钱不够');}], ['先不买', null]]); return true;}
     if (!st.open && st.wake != null && !opts.now) {ask(`${a.n} · ${st.txt}`, '现在去还没开门，要不要等一等？', [[`等到开门（快进到 ${hm(st.wake)}）`, () => {const G0 = G(); if (G0 && G0.advance) G0.advance(until(st.wake)); go(id, {now: true});}], ['先过去看看', () => go(id, {now: true})]]); return true;}
     const t = a.resolve && a.resolve(); if (!t) {toast(`${a.n}还找不到`, '那边还在搭，过一会儿再来'); return false;}
@@ -247,7 +249,7 @@ export function makePlay(ctx) {
     return `<div class="xpl-it" data-play-item="${a.id}"><span class="ic">${icHTML(a)}</span><div class="tx"><b>${esc(val(a.n))}</b>${reason ? `<small class="xpl-reason">${esc(reason)}</small>` : ''}<em class="${s.open ? '' : 'off'}">${esc(s.txt || (s.open ? '能玩' : ''))}</em>${reason ? '' : `<small>${esc(val(a.d))}</small><small>${esc(val(a.where))}</small>`}${best ? `<small class="xpl-best">${esc(best)}</small>` : ''}</div><div class="xpl-actions"><span class="xpl-count">玩过 ${record.count} 次</span><button data-play-go="${a.id}" aria-label="带我去${esc(val(a.n))}">带我去</button></div></div>`;
   }
   function recommendations(items) {
-    const rows = items.map(a => ({...a, available: !!a.resolve?.(), state: stateOf(a)}));
+    const rows = items.map(a => ({...a, available: !!a.resolve?.(), state: stateOf(a)})).filter(a => !a.state.weatherClosed);
     const records = Object.fromEntries(items.map(a => [a.id,a.id==='heli'?{count:ctx.heliTour?.state().trips||0,best:{}}:history.get(a.id)]));
     const picks = recommendPlay(rows, records, clock());
     return `<section class="xpl-today"><h4>今日推荐 · 第${Math.floor(clock() / 1440) + 1}天</h4><p>${mday() >= 1140 || mday() < 360 ? '夜晚：夜游、烟花和夜市' : '白天：海上和户外'} · 优先没玩过的项目</p>${picks.map(a => rowHTML(a, a.reason)).join('') || '<p>城市玩法还在准备，请稍后再打开。</p>'}</section>`;

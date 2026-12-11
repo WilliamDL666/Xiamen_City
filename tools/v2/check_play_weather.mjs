@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const src=await readFile(new URL('../../v2/play.js',import.meta.url),'utf8');
+const line=src.split('\n').find(l=>l.includes('const stateOf ='));
+let rain=false;const ctx={weather:{closed:id=>rain&&/^(sea|ferris|fish)/.test(id)?'暴雨暂停':null}};
+const stateOf=Function('ctx','owned',line+';return stateOf;')(ctx,()=>false);
+const base={open:false,txt:'明早开门',wake:480},a={id:'sea',state:()=>base};
+assert.deepEqual(stateOf(a),base);rain=true;
+assert.deepEqual(stateOf(a),{open:false,txt:'暴雨暂停',weatherClosed:true});assert.equal(base.wake,480);
+for(const id of ['sea','ferris','fish_lujiang','fish_yanwu','fish_seaworld'])assert(stateOf({id}).weatherClosed);
+assert.equal(stateOf({id:'metro'}).open,true);rain=false;assert.deepEqual(stateOf(a),base);
+assert.equal(stateOf({id:'tea',home:'dijing'}).needHome,true);assert.equal(stateOf({id:'fish_lujiang'}).open,true);
+console.log('天气停业：优先覆盖、删除快进入口、原状态不变、5项关闭/恢复、室内和买房规则通过');
