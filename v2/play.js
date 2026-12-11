@@ -9,8 +9,8 @@
 //   · 开车、坐地铁、打工、正在玩别的时：先提示「先结束当前的事」。
 // 界面先用简单样式（UI设计 待命），和打工 App 一个风格。对外：ctx.play = {open(), close(), list(), go(id)}。
 // 设计依据：现有电脑版原生DOM菜单，暖色卡纸、现有图标和橙色操作钮；不改玩法、角色或声音。
-import {makePlayHistory, recommendPlay, playBestText} from './play_history.js?v=765';
-import {makeHeliTour} from './heli_tour.js?v=765';
+import {makePlayHistory, recommendPlay, playBestText} from './play_history.js?v=766';
+import {makeHeliTour} from './heli_tour.js?v=766';
 export function makePlay(ctx) {
   makeHeliTour(ctx,()=>busy());
   const history = makePlayHistory(ctx);
@@ -101,6 +101,12 @@ export function makePlay(ctx) {
     {cat: '运动', id: 'dance', ic: '💃', n: '广场舞', d: '跟阿姨们跳一支，按箭头方向键', where: '厦门体育中心广场', resolve: SPOT(/广场 · 广场舞/),
       state: () => {const m = Math.floor(mday()); return m >= 1140 && m < 1260 ? {open: true, txt: '阿姨们在跳 · 21:00 散场'} : {open: false, txt: '19:00 – 21:00 才有人跳', wake: 1140};}},
   ];
+  // 厦大已建成的校园导览：沿用同一套忙碌检查与起身规则。
+  const campusPoint = id => ctx.xmuTour?.stops.find(s => s.id === id);
+  ACTS.push(
+    {cat:'出游',id:'xmu_tour',ic:'🎓',n:'厦大校园导览',d:'跟着导览卡逐站游校园，点下一站继续',where:'厦门大学 · 推荐路线',campus:'tour',resolve:()=>ctx.xmuTour?.stops[0]},
+    ...[['jiannan','建南大会堂看演出','建南大会堂'],['furong_lake','芙蓉湖喂黑天鹅','芙蓉湖'],['lecture','阶梯教室答题','阶梯教室']].map(([id,n,where])=>({cat:'小游戏',id:'xmu_'+id,ic:'🎓',n,d:'直达校园互动点，到了按 F 开始',where:'厦门大学 · '+where,campus:id,resolve:()=>campusPoint(id)}))
+  );
   const val = v => typeof v === 'function' ? v() : v;
   const stateOf = a => {const s = typeof a.state === 'function' ? a.state() : (a.state || {open: true, txt: ''}), reason = ctx.weather?.closed(a.id); if (reason) {const closed = {...s, open: false, txt: reason, weatherClosed: true}; delete closed.wake; return closed;} if (a.home && !owned(a.home)) return Object.assign({}, s, {open: false, txt: '要先买下帝景苑', needHome: true}); return s;};
 
@@ -203,7 +209,9 @@ export function makePlay(ctx) {
     if (st.needHome && !opts.bought) {ask(`花 ¥6000 买下帝景苑？`, `${a.n}在帝景苑大平层里，买下就是你的家，钢琴、KTV、博饼都能玩`, [['买下帝景苑', () => {const r = ctx.homes && ctx.homes.buy('dijing'); if (r && r.ok) go(id, {bought: true}); else toast('没买成', (r && r.msg) || '钱不够');}], ['先不买', null]]); return true;}
     if (!st.open && st.wake != null && !opts.now) {ask(`${a.n} · ${st.txt}`, '现在去还没开门，要不要等一等？', [[`等到开门（快进到 ${hm(st.wake)}）`, () => {const G0 = G(); if (G0 && G0.advance) G0.advance(until(st.wake)); go(id, {now: true});}], ['先过去看看', () => go(id, {now: true})]]); return true;}
     const t = a.resolve && a.resolve(); if (!t) {toast(`${a.n}还找不到`, '那边还在搭，过一会儿再来'); return false;}
-    close(); teleport(t); setTimeout(() => arrive(a), 400); return true;
+    close(); teleport(t);
+    if (a.campus) {const tour = ctx.xmuTour; if (a.campus === 'tour') tour.start(); else {tour.stop(); tour.go(a.campus);} return true;}
+    setTimeout(() => arrive(a), 400); return true;
   }
 
   // 每日委托的地标／小吃摊落点：复用去玩同一套忙碌检查、起身与传送规则。
