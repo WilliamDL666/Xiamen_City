@@ -7,7 +7,7 @@
 // 墙面石缝、红砖、瓦垄贴图：jg_tex.js（按材质名 jg_* 套，Blender 那边按米展开 UV）
 // 校区（OSM way 154986493）里的楼高以这里为准（地编 city_hfix 那边避开）；原来那几栋 OSM 方块楼用 city.hideAt 藏掉。
 const V = 8;                     // 改了 GLB 就加一（浏览器缓存）；2 = 加 UV、石缝砖瓦贴图（jg_tex.js）、红砖窗套腰线；3 = 玻璃和窗套改单面片、② 批；4 = 颂恩楼顶改重檐；8 = 白城校门重做成门楼、挪到进校小路尽头；7 = ④ 批校门、颂恩楼拱洞内墙和圆拱门；6 = ③ 批芙蓉宿舍、南光餐厅，颂恩楼红砖拱廊裙座；5 = 返修：深色玻璃白窗框、拱券外廊、群贤楼群高低进退和铜像、颂恩楼横带壁柱、图书馆坡顶
-import {applyJgTex} from './jg_tex.js?v=760';
+import {applyJgTex} from './jg_tex.js?v=761';
 export const XMU_BLD = {
   jn_hall:     {c: [292.11, 656.26], face: -0.192, hide: 40, walk: true},       // 建南大会堂（能走进去，碰撞在 xmu_jiannan.js）
   jn_nanan:    {c: [195.94, 669.66], face: 0.2269, hide: 30},                    // 南安楼
@@ -68,10 +68,10 @@ export async function makeXmu(ctx) {
     if (ctx.city && ctx.city.chunks) for (const c of ctx.city.chunks) if (c.treeMode && Math.abs(c.cx - 330) < 650 && Math.abs(c.cz - 480) < 480) c.treeMode = -1;}
   ctx.xmu = {bld: out};
   // 建南大会堂室内：门厅、观众厅、舞台、演出
-  try {(await import('./xmu_jiannan.js?v=760')).makeJiannanHall(ctx, out.jn_hall);} catch (e) {console.error('建南大会堂室内', e);}
-  try {(await import('./xmu_swan.js?v=760')).makeSwans(ctx);} catch (e) {console.error('芙蓉湖黑天鹅', e);}
-  try {(await import('./xmu_rooms.js?v=760')).makeXmuRooms(ctx, out);} catch (e) {console.error('宿舍、阶梯教室、餐厅', e);}
-  try {(await import('./xmu_campus.js?v=760')).makeXmuCampus(ctx, out);} catch (e) {console.error('校门、芙蓉隧道、单车、学生、导览', e);}
+  try {(await import('./xmu_jiannan.js?v=761')).makeJiannanHall(ctx, out.jn_hall);} catch (e) {console.error('建南大会堂室内', e);}
+  try {(await import('./xmu_swan.js?v=761')).makeSwans(ctx);} catch (e) {console.error('芙蓉湖黑天鹅', e);}
+  try {(await import('./xmu_rooms.js?v=761')).makeXmuRooms(ctx, out);} catch (e) {console.error('宿舍、阶梯教室、餐厅', e);}
+  try {(await import('./xmu_campus.js?v=761')).makeXmuCampus(ctx, out);} catch (e) {console.error('校门、芙蓉隧道、单车、学生、导览', e);}
   // 图书馆：南门口按 F 进去自习一小时（室内不能走，门口做成一次「自习」：时钟拨一小时、提示学到了什么）
   if (out.lib_main?.door) {
     const [dx, dz] = out.lib_main.door, TIPS = ['把《厦门大学校史》翻完了一章', '在三楼靠窗的位置看海看了一会儿', '借了一本闽南建筑的图册', '写完了一篇读书笔记', '在期刊室翻了今天的报纸'];

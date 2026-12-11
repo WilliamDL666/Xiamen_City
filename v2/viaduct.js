@@ -5,14 +5,14 @@
 //   顶面法线一律朝上（原来按三角形算，坡上、弯上的块和平的块亮度不一样，叠着的两块深浅不一）
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {viaductCore} from './viaduct_core.js?v=760';
+import {viaductCore} from './viaduct_core.js?v=761';
 
 export async function buildViaducts(ctx, {farTiles, updaters}) {
   const {THREE, scene, W, ground, img, U} = ctx, Q = location.search;
   const G0 = (x, z) => Math.max(ground(x, z), 0);
-  const META = await fetch('data/deck_meta.json?v=760').then(r => r.json()).catch(() => []);
+  const META = await fetch('data/deck_meta.json?v=761').then(r => r.json()).catch(() => []);
   const DESIGN = /olddesign/.test(Q) ? new Map() : new Map(((await fetch('data/viaduct_design.json', {cache: 'no-cache'}).then(r => r.json()).catch(() => ({}))).roads || []).map(r => [r.id, r]));
-  const NOISE = await fetch('data/deck_noise.json?v=760').then(r => r.json()).catch(() => ({}));
+  const NOISE = await fetch('data/deck_noise.json?v=761').then(r => r.json()).catch(() => ({}));
   const t0 = performance.now();
   const R = viaductCore({W, META, DESIGN, NOISE, ground, Q});
   const {ways, segs} = R;
@@ -63,7 +63,19 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
   {const PROF = [[0, -.3], [0, 1.0], [.04, 1.06], [.18, 1.06], [.22, 1.0], [.26, .32], [.46, .1], [.46, -.02]];
     const C_WALL = new THREE.Color('#acaba5'), C_TOE = new THREE.Color('#878580'), C_RAIL = new THREE.Color('#7fbbe8'), C_POST = new THREE.Color('#f3f5f6'), C_NP = new THREE.Color('#8aa0b4');
     const cells = new Map(), cellOf = (x, z) => {const k = Math.floor(x / 400) + ',' + Math.floor(z / 400); if (!cells.has(k)) cells.set(k, {p: [], c: [], g: []}); return cells.get(k);};
-    for (const c of R.BC) {const cell = cellOf((c.p0[0] + c.p1[0]) / 2, (c.p0[1] + c.p1[1]) / 2), P = cell.p, C = cell.c;
+    // 地编 12-12 空气墙返修：匝道快落地那段（桥面离地 < 1.6 米）的护栏要是横过地面车道（车道中心线离护栏线 < 0.5 米），整段不建 —— 原来护栏末端伸进路口转弯车道，车一拐就撞
+    const SD = /[?&]oldrampbar\b/.test(location.search) ? null : await (ctx.streetData || Promise.resolve(null)).catch(() => null), LG = new Map();
+    if (SD && SD.lanes) for (const l of SD.lanes) {const p = l.p; for (let k = 0; k + 1 < p.length; k++) {const key = Math.floor((p[k][0] + p[k + 1][0]) / 2 / 8) + ',' + Math.floor((p[k][1] + p[k + 1][1]) / 2 / 8); if (!LG.has(key)) LG.set(key, []); LG.get(key).push([p[k][0], p[k][1], p[k + 1][0], p[k + 1][1]]);}}
+    const segX = (a, b, c, d) => {const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return o(c, d, a) * o(c, d, b) < 0 && o(a, b, c) * o(a, b, d) < 0;};
+    const ptSeg = (p, s) => {const dx = s[2] - s[0], dz = s[3] - s[1], t = Math.max(0, Math.min(1, ((p[0] - s[0]) * dx + (p[1] - s[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(s[0] + dx * t - p[0], s[1] + dz * t - p[1]);};
+    let nRampCut = 0;
+    const rampCut = c => {if (!LG.size) return false;
+      if (c.a.y - Math.max(ground(c.p0[0], c.p0[1]), 0) > 1.6 && c.b.y - Math.max(ground(c.p1[0], c.p1[1]), 0) > 1.6) return false;
+      const a = [c.p0[0] - c.a.nx * .23, c.p0[1] - c.a.nz * .23], b = [c.p1[0] - c.b.nx * .23, c.p1[1] - c.b.nz * .23], mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const sg of LG.get((Math.floor(mx / 8) + i) + ',' + (Math.floor(mz / 8) + j)) || []) {
+        if (segX(a, b, [sg[0], sg[1]], [sg[2], sg[3]]) || ptSeg([sg[0], sg[1]], [a[0], a[1], b[0], b[1]]) < .5 || ptSeg(a, sg) < .5 || ptSeg(b, sg) < .5) return true;}
+      return false;};
+    for (const c of R.BC) {if (rampCut(c)) {nRampCut++; continue;} const cell = cellOf((c.p0[0] + c.p1[0]) / 2, (c.p0[1] + c.p1[1]) / 2), P = cell.p, C = cell.c;
       const ia = [-c.a.nx, -c.a.nz], ib = [-c.b.nx, -c.b.nz];
       let tx = c.p1[0] - c.p0[0], tz = c.p1[1] - c.p0[1]; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
       const A = (u, h, f = 0) => [c.p0[0] + ia[0] * u + tx * f, c.a.y + h, c.p0[1] + ia[1] * u + tz * f], B = (u, h) => [c.p1[0] + ib[0] * u, c.b.y + h, c.p1[1] + ib[1] * u];
@@ -87,7 +99,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
       if (cell.g.length) {const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(cell.g, 3)); gg.computeVertexNormals(); gg.computeBoundingSphere(); const mg = new THREE.Mesh(gg, glassM); mg.renderOrder = 2; grp.add(mg);}
       grp.userData.c = g.boundingSphere.center; scene.add(grp); CL.push(grp);}
     updaters.push((dt, cam) => {if (!cam) return; const cp = cam.position; for (const g of CL) {const c = g.userData.c; g.visible = (c.x - cp.x) ** 2 + (c.z - cp.z) ** 2 < 1500 * 1500;}});
-    ctx._deckBar = {segs: BAR.length, cells: CL.length}; ctx._deckBarCL = CL; ctx._deckBAR = BAR;
+    ctx._deckBar = {segs: BAR.length, cells: CL.length, rampCut: nRampCut}; ctx._deckBarCL = CL; ctx._deckBAR = BAR;
     for (const cell of cells.values()) cell.p = cell.c = cell.g = null; cells.clear(); R.BC = null;}   // 地编 12-11：建完就清——cells 跟上面每帧的 updaters 在同一个作用域里，不清会被闭包一直攥着（约 150 MB 普通数组）
   // 碰撞：护栏中线（离桥边 0.23 米）按 8 米网格分桶；只在桥面那个高度上挡
   {const BG = new Map();
