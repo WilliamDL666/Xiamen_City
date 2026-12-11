@@ -1,11 +1,12 @@
+import {makeTaskRewards,taskReward} from './task_rewards.js?v=726';
 // ---------- 城里的任务点（单机一期，总规划第六节；数据 data/content/taskpoints.json，第一批 60 个）----------
 // 街上站着发任务的街坊：头顶一块上下浮的「！」牌子，接了变「…」，做完牌子就没了；离玩家 150 米外不摆出来。
 // 走近按 F 弹对话卡（开场白 → 接受 / 下次再说）；一次最多同时接 3 个；接了借 quest.js 的追踪卡、光柱、指路箭头指过去（追踪键 tp:编号）。
 // 步骤：go 走到某处（可交东西、拿东西、带人跟着走）、back 回发任务的人那儿、find 一片区域里找三样东西、photo 到某处拍照（photo 事件）、ev 等现有玩法事件
 //   （fish_catch、job_shift、buy、cat_feed、sea_trip、metro、cruise、sport……只听已有事件，不改别的玩法）。
 // 做完发钱 + 居民信用分（存 xm.credit，身份证要用），发 ctx.emit('taskpoint_done', {id, credit})；进度存 xm.taskpoints；标了 repeat 的过 3 个游戏日能再接。
-// 对外：ctx.taskpoints = {list, tracked(key), drawMap(g, proj, dpr, w, h), phoneHTML(), count(), credit(), accept(id), drop(id), state()}
-import {makeToy} from './toy.js?v=725';
+// 对外：ctx.taskpoints = {list, tracked(key), mapEntries(), go(id), phoneHTML(), count(), credit(), accept(id), drop(id), state()}
+import {makeToy} from './toy.js?v=726';
 
 const MAXACC = 3, SHOW = 150, AGAIN = 3;
 const TYPE_N = {deliver: '跑腿', guide: '指路', find: '找东西', photo: '拍照', play: '帮个忙'};
@@ -16,7 +17,7 @@ export async function makeTaskPoints(ctx, api = {}) {
   for (let n = 0; n < 120 && !(ctx.game && ctx.game.day && ctx.wallet && ctx.on && ctx.ground); n++) await new Promise(r => setTimeout(r, 500));
   const G = ctx.game; if (!G || !ctx.on) return null;
   let D;
-  try {D = await (await fetch('./data/content/taskpoints.json?v=725', {cache: 'no-cache'})).json();} catch (e) {console.warn('任务点数据没读到', e); return null;}
+  try {D = await (await fetch('./data/content/taskpoints.json?v=726', {cache: 'no-cache'})).json();} catch (e) {console.warn('任务点数据没读到', e); return null;}
   const LIST = (D.points || []).filter(p => p && p.id && Array.isArray(p.at) && Array.isArray(p.steps) && p.steps.length);
   const byId = id => LIST.find(p => p.id === id);
   const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -27,6 +28,8 @@ export async function makeTaskPoints(ctx, api = {}) {
   S.acc = S.acc || {}; S.done = S.done || {}; S.bag = S.bag || {};
   for (const id of Object.keys(S.acc)) if (!byId(id)) delete S.acc[id];
   const save = () => store.set('taskpoints', S);
+  const rewards=makeTaskRewards(ctx,S.done);
+  const rewardText=p=>{const r=p.reward||{},extra=taskReward(p);return `¥${+r.money||0} · 信用 +${+r.credit||0}`+(extra.kind==='money'?'':' · '+extra.text);};
   const credit = () => +store.get('credit', 0) || 0;
   const day = () => G.day();
   const mode = () => (api.getMode ? api.getMode() : ctx.getMode ? ctx.getMode() : 'walk');
@@ -124,7 +127,7 @@ export async function makeTaskPoints(ctx, api = {}) {
   function accept(id) {
     const p = byId(id); if (!p || S.acc[id]) return false;
     if (accN() >= MAXACC) {toast('手上的事太多了', `一次最多接 ${MAXACC} 件，先做完一件再来`); return false;}
-    if (cooling(p) !== 0) return false;
+    if (!offered(p)) return false;
     S.acc[id] = {s: 0, c: 0, f: [], t: day()};
     if (p.give) S.bag[p.give] = id;
     if (ctx.quests && ctx.quests.setTrack) ctx.quests.setTrack('tp:' + id);
@@ -161,8 +164,9 @@ export async function makeTaskPoints(ctx, api = {}) {
     const d = S.done[p.id] || {n: 0}; d.n++; d.d = day(); S.done[p.id] = d;
     save(); store.set('credit', credit() + c);   // 先记完成再发钱：钱包记账会刷新手机，不能重入后重复发
     if (m && ctx.wallet) ctx.wallet.add(m, '任务点 · ' + p.n);
+    const extraReward=rewards.finish(p);
     release(p);
-    const line = `居民信用分 +${c}` + (p.npc.done ? ` · ${p.npc.n}：「${p.npc.done}」` : '');
+    const line = `居民信用分 +${c}` + (extraReward ? ' · '+extraReward : '') + (p.npc.done ? ` · ${p.npc.n}：「${p.npc.done}」` : '');
     if (ctx.quests && ctx.quests.banner) ctx.quests.banner('任务点完成', p.n, m, line); else toast('任务点完成 · ' + p.n, line);
     try {ctx.emit && ctx.emit('taskpoint_done', {id: p.id, credit: c});} catch (e) {console.error(e);}
     retrack(p.id); refresh();
@@ -211,7 +215,7 @@ export async function makeTaskPoints(ctx, api = {}) {
 #tpCard .ok{border:0;color:#fff;background:linear-gradient(180deg,var(--ui-orange2,#ff9a4d),var(--ui-orange,#ff7a45));box-shadow:0 3px 0 var(--ui-orange-d,#e8612d)}
 #tpCard .no{border:2px solid var(--ui-rim2,#f0d6b8);background:var(--ui-hi,#fff3ea);color:var(--ui-ink,#3a3f4b)}
 #tpCard button:active{transform:translateY(2px);box-shadow:none}#tpCard .ft{margin-top:8px;font-size:11px;color:var(--ui-dim,#7d7466);text-align:center}
-.xtp .xq-s li i{flex:none}.xtp h4{margin:14px 2px 6px;font-size:13px;color:var(--ui-dim,#7d7466)}.xtp .xq-npc{font-size:12px;color:var(--ui-text2,#7d7466);margin:2px 0 4px}`;
+.xtp [data-hidden-go]{width:100%;min-height:40px;border:2px solid var(--ui-orange-d,#c9714c);border-radius:12px;background:var(--ui-orange,#ff7a45);color:#fff;font:900 14px var(--ui-font,"Microsoft YaHei",sans-serif);box-shadow:0 3px 0 var(--ui-orange-d,#c9714c);cursor:pointer}.xtp [data-hidden-go]:active{transform:translateY(3px);box-shadow:none}.xtp [data-hidden-go]:focus-visible{outline:3px solid var(--ui-sky,#70b4d4);outline-offset:3px}.xtp .xq-top{display:block}.xtp .xq-top .xq-r{display:block;white-space:normal;overflow-wrap:anywhere;margin-top:6px}.xtp .xq-s li i{flex:none}.xtp h4{margin:14px 2px 6px;font-size:13px;color:var(--ui-dim,#7d7466)}.xtp .xq-npc{font-size:12px;color:var(--ui-text2,#7d7466);margin:2px 0 4px}`;
   document.head.appendChild(css);
   const card = document.createElement('div'); card.id = 'tpCard'; document.body.appendChild(card);
   const pr = document.createElement('div'); pr.className = 'panel xprompt'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; pr.style.display = 'none'; document.body.appendChild(pr);
@@ -228,7 +232,7 @@ export async function makeTaskPoints(ctx, api = {}) {
     else if (accN() >= MAXACC) {body = `<div class="tt">${esc(p.n)}</div><div class="st">你手上已经有 ${MAXACC} 件事了，先做完一件再来找${esc(p.npc.n)}。</div>`; btn = `<button class="no" data-tpc="close">好，等下再来</button>`;}
     else {
       body = `<div class="tt">${esc(p.n)}</div><div class="st">第一步：${esc(p.steps[0].t || '')}${p.give ? ` · 会拿到「${esc(p.give)}」` : ''}</div>
-<div class="rw"><span>💰 ¥${+r.money || 0}</span><span>🪪 居民信用分 +${+r.credit || 0}</span>${p.repeat ? '<span>做完过 3 天能再接</span>' : ''}</div>`;
+<div class="rw"><span>💰 ¥${+r.money || 0}</span><span>🪪 居民信用分 +${+r.credit || 0}</span>${taskReward(p).kind!=='money'?`<span>${esc(taskReward(p).text)}</span>`:''}${p.repeat ? '<span>做完过 3 天能再接</span>' : ''}</div>`;
       btn = `<button class="ok" data-tpc="ok">接受（1）</button><button class="no" data-tpc="close">下次再说（2）</button>`; okFn = () => {closeCard(); accept(p.id);};
     }
     card.innerHTML = `<div class="hd"><b>${esc(p.npc.n)}</b><small>${esc(p.npc.role || '')}</small><span class="tg">${esc(tagOf(p))}</span></div><div class="say">「${esc(say)}」</div>${body}<div class="bt">${btn}</div><div class="ft">按 1 / Enter 接受 · 2 / Esc 关掉 · 走开自动收起</div>`;
@@ -339,16 +343,26 @@ export async function makeTaskPoints(ctx, api = {}) {
     return {lb: '任务点 · ' + p.area, t: p.n, d: stepText(p), c, n, at, r: (p.reward || {}).money || 0, key: 'tp:' + id, tp: p};
   }
 
-  // ---------- 小地图（minimap.js 调）：没接的橙色「！」，接了的蓝色「…」；做完的不标 ----------
-  function drawMap(g, proj, dpr, Wc, Hc) {
-    const r = 6.5 * dpr;
-    for (const p of LIST) {
-      const acc = !!S.acc[p.id]; if (!acc && !p.av0) continue;
-      const [x, y] = proj(p.hx, p.hz); if (x < -r || y < -r || x > Wc + r || y > Hc + r) continue;
-      g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = acc ? '#5b7fb0' : '#ff7a45'; g.fill(); g.lineWidth = 1.8 * dpr; g.strokeStyle = '#fff'; g.stroke();
-      g.fillStyle = '#fff'; g.font = `900 ${9 * dpr}px Arial,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(acc ? '…' : '!', x, y + (acc ? -1.5 * dpr : .5));
-    }
+  // ---------- 任务地图：按实时状态提供标记，传送统一走去玩 ----------
+  function meetingPoint(p){
+    for(let i=0;i<12;i++){const angle=i*Math.PI/6,x=p.hx+Math.cos(angle)*1.8,z=p.hz+Math.sin(angle)*1.8,y=standY(x,z);if(Math.abs(y-standY(p.hx,p.hz))<1.5&&!ctx.blocked?.(x,z,y)&&!ctx.blocked?.(x,z,ctx.ground(x,z)))return {x,z,y,n:p.npc.n,yaw:Math.atan2(p.hx-x,p.hz-z)};}
+    return {x:p.hx+1.8,z:p.hz,n:p.npc.n,yaw:-Math.PI/2};
   }
+  function go(id) {
+    const p=byId(id);if(!p)return false;
+    const a=S.acc[id];if(!a&&!offered(p)){toast('这件事现在不能接','时间、冷却或完成状态已经改变');return false;}
+    const step=a&&stepOf(p),at=a?stepAt(p,step):meetingPoint(p);
+    const ok=step?.play?ctx.play?.go(step.play):at&&ctx.play?.goTo(at);
+    if(ok){if(a)ctx.quests?.setTrack('tp:'+id);ctx.phoneUI?.toggle(false);toast('到了 · '+p.n,a?stepText(p):'走近按 F 和'+p.npc.n+'说话');}return !!ok;
+  }
+  function mapEntries(){
+    const out=[];
+    for(const p of LIST){const a=S.acc[p.id];if(!a&&(!offered(p)||accN()>=MAXACC))continue;
+      const at=a?stepAt(p,stepOf(p)):{x:p.hx,z:p.hz};if(!at)continue;
+      out.push({id:'tp:'+p.id,x:at.x,z:at.z,n:(a?'进行中 · ':'')+p.n,d:a?stepText(p):p.npc.n+'：'+p.npc.say,reward:rewardText(p),kind:taskReward(p).kind,go:()=>go(p.id)});
+    }return out.concat(rewards.hidden());
+  }
+  function cluesHTML(){return '<h4>线索手账 · 每条链集齐三条</h4>'+rewards.chains().map(c=>`<article class="xq"><h3 class="xq-t">${esc(c.n)} · ${c.clues.length} / 3</h3>${c.sources.map((id,i)=>`<p class="xq-d">${c.clues.includes(id)?'✓ '+esc(c.texts[i]):'待寻找：'+esc(byId(id)?.n||id)}</p>`).join('')}<p class="xq-d">${c.done?'✓ 隐藏任务已完成，纪念品已进背包':c.unlocked?esc(c.d):'集齐后解锁隐藏拍照任务'}</p>${c.unlocked&&!c.done?`<button class="b1" data-hidden-go="${c.id}">带我去隐藏任务 ›</button>`:''}</article>`).join('');}
 
   // ---------- 手机任务页「任务点」分类（phone_ui.js 调）----------
   const fmtD = d => d == null ? '' : d > 1000 ? (d / 1000).toFixed(1) + ' 公里' : Math.round(d) + ' 米';
@@ -358,12 +372,13 @@ export async function makeTaskPoints(ctx, api = {}) {
     const nDone = LIST.filter(p => S.done[p.id]).length;
     let h = `<section class="xdaily xtp" aria-label="任务点"><div class="xd-head"><span><b>任务点</b><small>街坊找你帮忙：走近头顶有「！」的人按 F · 最多同时接 ${MAXACC} 件</small></span><strong style="white-space:nowrap;flex:none">${nDone} / ${LIST.length}</strong></div>
 <div class="xd-bonus"><b>🪪 居民信用分（身份证上会显示）</b><strong>${credit()}</strong></div>`;
+    h+=cluesHTML();
     const acc = Object.keys(S.acc).map(byId).filter(Boolean);
     h += `<h4>已接的 · ${acc.length} / ${MAXACC}</h4>`;
-    if (!acc.length) h += `<div class="card tip">还没接任务点。下面是离你最近的几位街坊，点「带我去」跟着光柱走过去。</div>`;
+    if (!acc.length) h += `<div class="card tip">还没接任务点。下面是离你最近的几位街坊，点「带我去」到街坊身边，再按 F 接任务。</div>`;
     for (const p of acc) {
       const a = S.acc[p.id], at = stepAt(p, stepOf(p)), on = trk === 'tp:' + p.id, r = p.reward || {};
-      h += `<article class="xq${on ? ' on' : ''}"><div class="xq-top"><span class="xq-tag${on ? '' : ' k'}">${on ? '追踪中' : esc(p.area)}</span><span class="xq-r">¥${+r.money || 0} · 信用 +${+r.credit || 0}</span></div>
+      h += `<article class="xq${on ? ' on' : ''}"><div class="xq-top"><span class="xq-tag${on ? '' : ' k'}">${on ? '追踪中' : esc(p.area)}</span><span class="xq-r">${esc(rewardText(p))}</span></div>
 <h3 class="xq-t">${esc(p.n)}</h3><div class="xq-npc">${esc(p.npc.n)} · ${esc(p.npc.role || '')}</div>
 <ul class="xq-s">${p.steps.map((s, i) => `<li class="${i < a.s ? 'ok' : ''}"><i></i>${esc(i === a.s ? stepText(p) : s.t || (s.k === 'back' ? '回去找' + p.npc.n : ''))}</li>`).join('')}</ul>
 <div class="xq-f">${at ? `<span class="xq-at">📍 ${esc(at.n || '')}${dist(at.x, at.z) != null ? ' · ' + fmtD(dist(at.x, at.z)) : ''}</span>` : ''}${Object.keys(S.bag).filter(k => S.bag[k] === p.id).map(k => `<span class="xq-at">🎒 ${esc(k)}</span>`).join('')}</div>
@@ -374,7 +389,7 @@ export async function makeTaskPoints(ctx, api = {}) {
     if (!open.length) h += `<div class="card tip">附近暂时没有人找你帮忙，换个时间（白天 / 晚上）再看看。</div>`;
     for (const {p, d} of open) {
       const r = p.reward || {};
-      h += `<article class="xq"><div class="xq-top"><span class="xq-tag k">${esc(tagOf(p))}</span><span class="xq-r">¥${+r.money || 0} · 信用 +${+r.credit || 0}</span></div>
+      h += `<article class="xq"><div class="xq-top"><span class="xq-tag k">${esc(tagOf(p))}</span><span class="xq-r">${esc(rewardText(p))}</span></div>
 <h3 class="xq-t">${esc(p.n)}</h3><p class="xq-d">${esc(p.npc.n)}：「${esc(p.npc.say)}」</p>
 <div class="xq-f"><span class="xq-at">📍 ${esc(p.npc.n)} · ${fmtD(d)}</span></div><div class="xq-btn"><button class="b1" data-tp="nav:${p.id}">带我去 ›</button></div></article>`;
     }
@@ -383,13 +398,14 @@ export async function makeTaskPoints(ctx, api = {}) {
     return h;
   }
   document.addEventListener('click', e => {
+    const hidden=e.target.closest?.('[data-hidden-go]');if(hidden){const task=rewards.hidden().find(t=>t.id==='hidden:'+hidden.dataset.hiddenGo);if(task?.go())ctx.phoneUI?.toggle(false);return;}
     const b = e.target.closest && e.target.closest('[data-tp]'); if (!b) return; e.stopPropagation();
     const [k, id] = b.dataset.tp.split(':'), p = byId(id); if (!p) return;
     if (k === 'drop') drop(id);
-    else if (k === 'nav' && ctx.quests && ctx.quests.navTo) {ctx.quests.navTo({x: p.hx, z: p.hz, n: p.npc.n + ' · ' + p.n, d: `走近按 F 和${p.npc.n}说话`, r: 3}); if (ctx.phoneUI) ctx.phoneUI.toggle(false); toast('开始带路 · ' + p.npc.n, '跟着顶部箭头和光柱走');}
+    else if (k === 'nav') go(id);
   }, true);
 
   console.log(`任务点：${LIST.length} 个，已接 ${accN()}，做完 ${Object.keys(S.done).length}，居民信用分 ${credit()}`);
   if (ctx.quests && ctx.quests.renderTrack) ctx.quests.renderTrack();
-  return ctx.taskpoints = {list: LIST, tracked, drawMap, phoneHTML, count: accN, credit, accept, drop, state: () => JSON.parse(JSON.stringify(S))};
+  return ctx.taskpoints = {list: LIST, tracked, mapEntries, go, rewards, phoneHTML, count: accN, credit, accept, drop, state: () => JSON.parse(JSON.stringify(S))};
 }

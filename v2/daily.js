@@ -135,6 +135,7 @@ export function makeDaily(ctx, api) {
     ctx.toast && ctx.toast('到了 · ' + (at.n || t.atn), t.k === 'taxi' ? '按 3 叫车，上车后手机「接单」里上线' : t.k === 'food' ? '按 4 骑电动车，手机「接单」里上线送外卖' : t.d || '按 F 交互，完成后奖励自动到账');
     return true;
   }
+  function mapEntries(){const s=refresh();return s.list.flatMap((t,i)=>{const at=!t.done&&destination(t);return at?[{id:'daily:'+s.d+':'+i,x:at.x,z:at.z,n:'每日委托 · '+t.t,d:t.d||'按提示完成委托，奖励自动到账',reward:`金钱 · ¥${t.r}（${Math.min(t.c||0,t.n)} / ${t.n}）`,kind:'money',go:()=>{const now=refresh();return now.d===s.d&&!now.list[i]?.done&&go(i);}}]:[];});}
   function summaryHTML() {
     const s = refresh(), n = s.list.filter(t => t.done).length;
     return `<button class="xd-summary" data-xp="tab:daily"><span><b>今日委托</b><small>每日三件小事，逛逛厦门</small></span><strong>${n} / 3<small>全部完成额外 ¥${BONUS}</small></strong></button>`;
@@ -158,5 +159,5 @@ ${s.list.map((t, i) => `<article class="xq${t.done ? ' fin' : ''}"><div class="x
   // 手机重画时用委托序号（当天列表不重排）；所有传送都走去玩模块的忙碌检查和落点规则。
   const phone = document.getElementById('gphone');
   if (phone) phone.addEventListener('click', e => {const b = e.target.closest('[data-daily-go]'); if (!b) return; e.stopPropagation(); go(+b.dataset.dailyGo);}, true);
-  return ctx.daily = {refresh, tick, progress, go, destination, phoneHTML, summaryHTML, state: () => JSON.parse(JSON.stringify(refresh()))};
+  return ctx.daily = {refresh, tick, progress, go, destination, mapEntries, phoneHTML, summaryHTML, state: () => JSON.parse(JSON.stringify(refresh()))};
 }
