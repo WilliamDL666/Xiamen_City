@@ -20,7 +20,7 @@
 //     直接写进 three.js 的色调映射片段，不加后处理通道、不多一张渲染目标，零额外开销；夜里泛光那条路（OutputPass）用的是同一个函数。
 //   · 去掉画布 CSS 滤镜（原来 saturate 1.3 + contrast：颜色发荧光、塑料感，还把截图、拍照一起染色）。
 //   · 天空不走色调映射：天空着色器里自己补一点饱和度，免得去掉 CSS 后天发灰。草地颜色往自然的黄绿拉一点（city.js，?oldlook 不变）。
-export const XM_SAT = 1.25, XM_CON = .25;
+export const XM_SAT = 1.38, XM_CON = .36;   // 第 4 项一起微调：v730 偏灰偏暗 → 饱和、对比各加一点（白天曝光另 ×1.1）
 export function lookChunks(THREE, renderer) {
   if (/[?&]oldlook/.test(location.search)) return;
   {const C = THREE.ShaderChunk, a = 'vec3 AgXToneMapping( vec3 color ) {';
@@ -42,6 +42,7 @@ export function makeScenery(ctx) {
   if (/[?&]oldlook/.test(location.search)) return null;
   const {THREE, U, onTod} = ctx, L = ctx.look;
   if (!L || !L.toySky) return null;
+  const SG = {uSunD: {value: L.sunDir}, uGlint: {value: 0}, uGlintC: {value: new THREE.Color('#ffb27a')}, uWSat: {value: 1}};   // 海面夕阳反光带的参数（第 4 项）
 
   // ---- 云贴图：可平铺的值噪声分形。R = 成团的云，G = 横向拉长的卷云，B = 另一份团云（做细节和明暗）----
   function cloudTex(N = 256) {
@@ -101,7 +102,7 @@ void main(){
   bc+=uSunC*pow(sd,4.)*.25*up;
   c=mix(c,bc,body*.96);}
  c=mix(c,uFogC,(1.-smoothstep(-.03,.09,h))*uHaze);                                          /* 地平线一圈雾色，接远处的雾 */
- c=max(mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.12),0.)*uSkyK;                                /* 天空不走色调映射：补一点饱和度（原来靠画布 CSS 滤镜） */
+ c=max(mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.2),0.)*uSkyK;                                /* 天空不走色调映射：补一点饱和度（原来靠画布 CSS 滤镜） */
  gl_FragColor=vec4(c,1.);
 #include <colorspace_fragment>
 }`;
@@ -113,15 +114,17 @@ void main(){
 
   // 每段天色：光晕、云的多少跟着走（天空三色、云色 main.js 的 setTod 已经设好）
   const LOOK = {
-    day: {halo: 1, cloud: 1, cirrus: 1, nk: 0, band: 1, bandK: 1, expK: 1, skyK: 1, fog: '#b7cde0', fogN: 1500, fogF: 14000},
-    dusk: {halo: 1.35, cloud: .9, cirrus: 1.1, nk: .45, band: 1, bandK: .9, expK: 1, skyK: 1, fog: '#e9b7a3', fogN: 1400, fogF: 13000},
-    night: {halo: 0, cloud: .55, cirrus: .5, nk: 1, band: .7, bandK: .55, expK: 1.18, skyK: 1.05, fog: '#1d2955', fogN: 1200, fogF: 12000},
+    day: {halo: 1, cloud: 1, cirrus: 1, nk: 0, band: 1, bandK: 1, expK: 1.1, skyK: 1, glint: 0, wsat: 1, fog: '#b7cde0', fogN: 1500, fogF: 14000},
+    dawn: {halo: 1.3, cloud: .85, cirrus: 1, nk: .3, band: 1, bandK: .95, expK: 1.08, skyK: 1, glint: 1, wsat: .45, sunK: 1.2, glintC: '#ffc9a0', fog: '#efc6b8', fogN: 1400, fogF: 13500},
+    dusk: {halo: 1.35, cloud: .9, cirrus: 1.1, nk: .45, band: 1, bandK: .9, expK: 1.05, skyK: 1, glint: 1.2, wsat: .25, sunK: 1.2, glintC: '#ffb27a', fog: '#e9b7a3', fogN: 1400, fogF: 13000},
+    night: {halo: 0, cloud: .55, cirrus: .5, nk: 1, band: .7, bandK: .55, expK: 1.18, skyK: 1.05, glint: 0, wsat: .6, fog: '#1d2955', fogN: 1200, fogF: 12000},
   };
   function apply(t) {
-    const k = t.night >= 1 ? 'night' : t.night > 0 ? 'dusk' : 'day', o = LOOK[k];
+    const tk = ctx.getTod && ctx.getTod(), k = LOOK[tk] ? tk : t.night >= 1 ? 'night' : t.night > 0 ? 'dusk' : 'day', o = LOOK[k];
     uni.uHalo.value = o.halo; uni.uCloud.value = o.cloud; uni.uCirrus.value = o.cirrus; uni.uNightK.value = o.nk;
     uni.uSunC.value.set(t.sunC || '#ffe8c8'); uni.uCloudC.value.set(t.cloud || '#ffffff');
     uni.uBand.value = o.band; uni.uBandK.value = o.bandK;
+    SG.uGlint.value = o.glint || 0; SG.uWSat.value = o.wsat ?? 1; if (L.sun && !t.sand && t.night < 1) L.sun.intensity = t.sun * (o.sunK || 1); SG.uGlintC.value.set(o.glintC || '#ffffff');
     // 第 2 项 远处雾气：雾更近、更偏蓝灰（曲线在 lookChunks 里换成指数，近处几乎不糊、远处慢慢吃掉）；沙盘不动
     const F = ctx.scene.fog;
     if (!t.sand && F) {F.color.set(o.fog); F.near = o.fogN; F.far = o.fogF;}
@@ -133,19 +136,24 @@ void main(){
   {const k = ctx.getTod && ctx.getTod(); if (k && L.TOD && L.TOD[k]) apply(L.TOD[k]);}
 
   // ---- 第 2 项：远处没加载地形的地方，大海面原来按「陆地 = 岸边」画成一片白浪 → 画成灰绿的陆地（远处被雾吃掉），不再像一块白地 ----
+  // 第 4 项：黄昏 / 日出海面上一条夕阳反光带（反射方向对着太阳 → 加亮，被波纹拉成竖条）；海水颜色饱和一点、偏清透的蓝绿（v730 偏灰）
   if (L.seaMat) {
     const ob = L.seaMat.onBeforeCompile;
-    L.seaMat.onBeforeCompile = (s, r) => {ob(s, r);
+    L.seaMat.onBeforeCompile = (s, r) => {ob(s, r); Object.assign(s.uniforms, SG);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSunD,uGlintC;uniform float uGlint,uWSat;');
       const R = (a, b) => {if (s.fragmentShader.includes(a)) s.fragmentShader = s.fragmentShader.replace(a, b); else console.warn('scenery: sea patch miss', a.slice(0, 40));};
       R('float wFoam,wFd;', 'float wFoam,wFd,wLand;');
       R('diffuseColor.rgb=mix(c,vec3(.85,.9,.92),wFoam);}', `diffuseColor.rgb=mix(c,vec3(.85,.9,.92),wFoam);}
 {vec2 u2=(vW.xz-uGB.xy)/uGB.zw;float gh=(uLake>.5||u2.x<0.||u2.x>1.||u2.y<0.||u2.y>1.)?-5.:texture2D(tSh,u2).r;wLand=smoothstep(-1.2,.4,gh);
  vec3 lc=mix(vec3(.15,.19,.12),vec3(.1,.15,.09),smoothstep(10.,90.,gh));lc=mix(lc,vec3(.2,.2,.19),.3);
- diffuseColor.rgb=mix(diffuseColor.rgb,lc,wLand);wFoam*=1.-wLand;}`);
+ vec3 wc=diffuseColor.rgb;wc=max(mix(vec3(dot(wc,vec3(.2126,.7152,.0722))),wc,mix(1.,1.3,uWSat))*mix(vec3(1.),vec3(.9,1.04,1.03),uWSat),0.);   /* 海水：更饱和、往清透蓝绿偏 */
+ diffuseColor.rgb=mix(mix(diffuseColor.rgb,wc,(1.-wFoam)*(1.-uLake)),lc,wLand);wFoam*=1.-wLand;}`);
       R('roughnessFactor=mix(roughnessFactor,.75,wFoam);', 'roughnessFactor=mix(roughnessFactor,.75,wFoam);roughnessFactor=mix(roughnessFactor,1.,wLand);');
       R('vec3 wn=normalize(vec3(-g.x,1.,-g.y));', 'g*=1.-wLand;vec3 wn=normalize(vec3(-g.x,1.,-g.y));');
-      R('reflectedLight.indirectSpecular*=mix(1.,uGraze,smoothstep(.3,.95,gz));', 'reflectedLight.indirectSpecular*=mix(1.,uGraze,smoothstep(.3,.95,gz))*(1.-wLand);reflectedLight.directSpecular*=1.-wLand;');
-      R('*1.5*(1.-wFoam);}', '*1.5*(1.-wFoam)*(1.-wLand);}');
+      R('reflectedLight.indirectSpecular*=mix(1.,uGraze,smoothstep(.3,.95,gz));', 'reflectedLight.indirectSpecular*=mix(1.,uGraze,smoothstep(.3,.95,gz))*(1.-wLand)*mix(vec3(1.),vec3(.88,1.04,1.06),1.-uLake);reflectedLight.directSpecular*=1.-wLand;');
+      R('*1.5*(1.-wFoam);}', `*1.5*(1.-wFoam)*(1.-wLand);}
+if(uGlint>.01){vec3 rv=reflect(-normalize(vViewPosition),normalize(normal)),sv=normalize((viewMatrix*vec4(uSunD,0.)).xyz);float gd=max(dot(rv,sv),0.);
+ totalEmissiveRadiance+=uGlintC*(pow(gd,90.)*5.+pow(gd,14.)*.45)*uGlint*(1.-wLand)*(1.-wFoam);}`);
     };
     L.seaMat.needsUpdate = true;
   }

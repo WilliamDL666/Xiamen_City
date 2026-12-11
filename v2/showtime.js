@@ -9,12 +9,12 @@
 // ③ 到点就放：在哪都会放（远处也看得到）；开场前 60 分钟（游戏时间，真 1 分钟）手机提醒一次。观赏点开场前 60 分钟到散场后 20 分钟有一群路人坐台阶、站岸边，头顶偶尔冒一句 crowd 里的话。
 // ④ 到观赏点按 F 坐下：坐到最近的空台阶，镜头切到观赏点的 cam（鼠标可以转头），Esc 站起来。去玩里「看烟花 / 看无人机秀」直达台阶。
 // 事件：show_watch {kind: 'fireworks' | 'drones', id}（在现场看完一场）→ achv.js。对外 ctx.showtime = {next(kind), calendar, playing(), sky}
-import {makeSkyShow} from './skyshow.js?v=730';
-import {makeFolk} from './toyfolk.js?v=730';
+import {makeSkyShow} from './skyshow.js?v=731';
+import {makeFolk} from './toyfolk.js?v=731';
 
 export async function makeShowTime(ctx) {
   const {THREE, scene} = ctx, PI = Math.PI;
-  const DATA = await fetch('./data/content/shows.json?v=730').then(r => r.json()).catch(() => null) || {};
+  const DATA = await fetch('./data/content/shows.json?v=731').then(r => r.json()).catch(() => null) || {};
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
   const emit = (e, v) => {try {ctx.emit && ctx.emit(e, v);} catch (err) {}};
   const clock = () => ctx.game && ctx.game.clock ? ctx.game.clock() : 0, mday = () => ((clock() % 1440) + 1440) % 1440, dayN = () => Math.floor(clock() / 1440);
@@ -22,7 +22,7 @@ export async function makeShowTime(ctx) {
   const hm = m => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(Math.round(m) % 60).padStart(2, '0')}`;
 
   // =================== ① 昼夜跟着时钟 ===================
-  const phase = m => m >= 330 && m < 1020 ? 'day' : m >= 1020 && m < 1140 ? 'dusk' : 'night';
+  const phase = m => m >= 330 && m < 420 && !/[?&]oldlook/.test(location.search) ? 'dawn' : m >= 330 && m < 1020 ? 'day' : m >= 1020 && m < 1140 ? 'dusk' : 'night';   // 地编 景色第 4 项：05:30–07:00 日出
   let lastPh = null;
   // 时钟坏了（NaN）不动天色；只在跨过分界那一刻换一次，中间手动换的不去改
   function syncTod(force) {if (!isFinite(clock())) return; const ph = phase(mday()); if (ph === lastPh && !force) return; lastPh = ph;

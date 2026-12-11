@@ -8,9 +8,9 @@
 // 坐标：商场本地 (lx, lz)（原点两塔中点、x 沿两塔连线），y 是相对商场地坪 Y0 的高度；整体挂在 MALL.inner 下面、跟着商场一起显示/隐藏
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeFolk} from './toyfolk.js?v=730';
-import {buildShops} from './mall_shops.js?v=730';
-import {makePlayer, filmList} from './media.js?v=730';   // 影城放真片（玩法设计）
+import {makeFolk} from './toyfolk.js?v=731';
+import {buildShops} from './mall_shops.js?v=731';
+import {makePlayer, filmList} from './media.js?v=731';   // 影城放真片（玩法设计）
 
 export function makeMallMore(ctx, MALL) {
   const {THREE} = ctx, PI = Math.PI, DS = THREE.DoubleSide, V3 = THREE.Vector3;
