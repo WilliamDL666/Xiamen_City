@@ -193,6 +193,32 @@ function lettuceLeaf(T, cvs) {
   return {g, m};
 }
 
+// ---------- 教程（总策划 12-12：所有打工、做饭游戏都要有教程，一步步教到会为止）----------
+// 步骤 = {t 标题, x 说明, k [按键], ok() 做到了没有}；进店（或坐下）才出现，做到一步自动进下一步，做完记 xm.tut.food.<id>，以后不再弹
+// Codex 的通用工具 ctx.tutorial.run(id, steps) 写好后自动交给它（同样的步骤数组）；没有就用这里的小卡片
+function foodTutorial(ctx, id, title, steps, active) {
+  const KEY = 'xm.tut.food.' + id; let done = false; try {done = !!JSON.parse(localStorage.getItem(KEY) || 'false');} catch (e) {}
+  if (/[?&]tutfood\b/.test(location.search)) done = false;   // 测试用：?tutfood 重新教一遍
+  let i = 0, el = null, handed = false, flash = 0;
+  const finish = () => {done = true; try {localStorage.setItem(KEY, 'true');} catch (e) {} if (el) el.style.display = 'none';};
+  const card = () => {if (el) return el; el = document.createElement('div'); el.className = 'xfoodtut';
+    el.style.cssText = 'position:fixed;left:24px;bottom:120px;z-index:8;width:330px;padding:14px 16px 12px;border-radius:18px;background:#fffdf8;color:#2b2a33;box-shadow:0 14px 40px rgba(30,40,60,.22);font:14px/1.5 system-ui,"PingFang SC","Microsoft YaHei";display:none;transition:transform .2s';
+    el.addEventListener('click', e => {if (e.target.dataset.skip) finish();}); document.body.appendChild(el); return el;};
+  const draw = () => {const s = steps[i], c = card();
+    c.innerHTML = `<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;letter-spacing:.12em;color:#ff7a45"><span>${title} · 教程</span><span>${i + 1} / ${steps.length}</span></div>
+      <div style="font-size:18px;font-weight:900;margin:4px 0 2px">${s.t}</div><div style="color:#6b6a75">${s.x}</div>
+      ${s.k && s.k.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${s.k.map(k => `<kbd style="min-width:28px;height:28px;padding:0 8px;border-radius:8px;background:#f1ece2;border-bottom:3px solid #d9d2c4;font-weight:800;font:800 13px inherit;display:inline-flex;align-items:center;justify-content:center">${k}</kbd>`).join('')}</div>` : ''}
+      <div style="display:flex;justify-content:space-between;margin-top:8px;font-size:12px;color:#8a8794"><span>${s.opt ? '这一步可以跳过' : '做到了会自动进下一步'}</span><button data-skip="1" style="border:0;background:none;color:#8a8794;font:inherit;font-size:12px;cursor:pointer;text-decoration:underline">我会了，跳过教程</button></div>`;};
+  return {
+    steps, get done() {return done;}, get step() {return i;}, reset() {done = false; i = 0; handed = false; try {localStorage.removeItem(KEY);} catch (e) {}},
+    tick(dt) {if (done) return;
+      if (ctx.tutorial && typeof ctx.tutorial.run === 'function') {if (!handed && active()) {handed = true; if (el) el.style.display = 'none'; try {const r = ctx.tutorial.run('food_' + id, steps); if (r && r.then) r.then(finish);} catch (e) {handed = false;}} return;}
+      const on = active(); if (!on) {if (el) el.style.display = 'none'; return;}
+      while (i < steps.length && steps[i].ok()) {i++; flash = .25; if (i >= steps.length) {finish(); ctx.toast && ctx.toast(title + ' · 教程完成', '以后进店不再提示'); return;}}
+      const c = card(); if (c.style.display !== 'block' || c.dataset.i !== String(i)) {draw(); c.dataset.i = String(i); c.style.display = 'block';}
+      if (flash > 0) {flash -= dt; c.style.transform = flash > 0 ? 'scale(1.04)' : '';}}};
+}
+
 // ---------- 世茂 3F 入口：mall_more.js 调这个，按 SHOPF 里有的店分别开 ----------
 export function makeMallFood(ctx, H) {
   const out = {}, sf = H.SHOPF, base = id => Object.assign({where: '世茂商场 3F', floorY: H.Y0 + H.LV[sf[id].w.k]}, sf[id].w);
@@ -293,7 +319,7 @@ export function makeYakiniku(ctx, H, F, w) {
   const SMK = puffs(T, cvs, G, 44, '#ece8e0', .07);
   const flare = new T.Mesh(new T.PlaneGeometry(.12, .12).rotateX(-PI / 2), KT.glow('#ffb04a', 0)); flare.position.y = .7; G.add(flare);   // 肥油滴下去，炭火呼地一亮
   const sizzle = noiseLoop(ctx, 'sizzle');
-  const S = {tray: [], grill: Array(6).fill(null), sel: 0, tsel: 0, seated: false, tab: [], ate: 0, burnt: 0, wasted: 0, wraps: 0, wrap: false, leaves: 6, anim: null, kick: 0, fl: 0};
+  const S = {tray: [], grill: Array(6).fill(null), sel: 0, tsel: 0, seated: false, tab: [], ate: 0, burnt: 0, wasted: 0, wraps: 0, wrap: false, leaves: 6, anim: null, kick: 0, fl: 0, took: 0, put: 0, flips: 0, ateAll: 0, wrapsAll: 0, paid: 0};
   const mkPiece = o => {const m = cookMat(T, o, o.pat, KT.env), me = new T.Mesh(o.g, m); return {o, m: me, U: m.userData.U, a: 0, b: 0};};   // a = 贴网那面，b = 朝上那面
   const paint = pc => {pc.U.uA.value = pc.a; pc.U.uB.value = pc.b; const s = 1 - .1 * Math.min(1, Math.max(pc.a, pc.b)); pc.m.scale.set(s, 1 + (1 - s), s);};   // 熟了略缩、略厚
   const trayDraw = () => {while (tray.children.length > 1) tray.remove(tray.children[1]);
@@ -305,17 +331,17 @@ export function makeYakiniku(ctx, H, F, w) {
     H.hud(`${SHOP} · 第 ${S.sel + 1} 格：${st}${S.wrap ? ' · 【生菜包着吃】' : ''}`, `托盘：${tk.length ? tk.map((t, i) => (i === S.tsel ? '【' : '') + byId[t.id].n + '×' + t.n + (i === S.tsel ? '】' : '')).join(' ') : '空（去冷柜取）'}　·　←→↑↓/1~6 选格　Q/E 换食材　空格 上网/翻面　R 吃　T 生菜包肉　F 起身`);};
   const tongTo = (s, cb) => {const [dx, dz] = SLOTS[s]; S.anim = {t: 0, from: TONG0.clone(), to: new T.Vector3(dx + .02, GY + .06, dz - .12), cb};};
   const put = () => {const s = S.sel, pc = S.grill[s];
-    if (pc) {tongTo(s, () => {[pc.a, pc.b] = [pc.b, pc.a]; paint(pc); pc.flip = .3; S.kick = .5; say(`翻面：${pc.o.n}`, `朝上那面${lvl(pc.b)}${pc.b > .6 ? '，烤网印出来了' : ''}`);}); return;}
+    if (pc) {tongTo(s, () => {[pc.a, pc.b] = [pc.b, pc.a]; paint(pc); pc.flip = .3; S.flips++; S.kick = .5; say(`翻面：${pc.o.n}`, `朝上那面${lvl(pc.b)}${pc.b > .6 ? '，烤网印出来了' : ''}`);}); return;}
     const tk = trayKinds(); if (!tk.length) {say('托盘是空的', '去右边冷柜取肉和菜（按 F）'); return;}
     if (S.tsel >= tk.length) S.tsel = 0; const id = tk[S.tsel].id; S.tray.splice(S.tray.indexOf(id), 1); trayDraw();
-    tongTo(s, () => {const p = mkPiece(byId[id]); paint(p); const [dx, dz] = SLOTS[s]; p.m.position.set(dx, GY + p.o.y0, dz); p.m.rotation.y = (Math.random() - .5) * .3; G.add(p.m); S.grill[s] = p; S.kick = 1; blip(ctx, 180, .03, .15, 'triangle');});};
+    tongTo(s, () => {const p = mkPiece(byId[id]); paint(p); const [dx, dz] = SLOTS[s]; p.m.position.set(dx, GY + p.o.y0, dz); p.m.rotation.y = (Math.random() - .5) * .3; G.add(p.m); S.grill[s] = p; S.kick = 1; S.put++; blip(ctx, 180, .03, .15, 'triangle');});};
   const eat = () => {const s = S.sel, pc = S.grill[s]; if (!pc) {say('这格是空的', '选一格有肉的再按 R'); return;}
     const lo = Math.min(pc.a, pc.b), hi = Math.max(pc.a, pc.b);
     if (lo < .85) {say(`${pc.o.n}还没熟`, lo === pc.a ? '贴网那面还要烤一会儿' : '朝上那面还是生的，翻个面（空格）'); return;}
     const wrap = S.wrap && S.leaves > 0;
     tongTo(s, () => {G.remove(pc.m); S.grill[s] = null; let k2 = 1, m;
       if (hi > 1.9) {k2 = .3; m = ['烤焦了，有点苦', '下次早点翻面']; S.burnt++;} else if (lo >= 1 && hi <= 1.5) {k2 = 1.2; m = ['外焦里嫩，刚刚好', '蘸一口酱，香'];} else m = ['熟了，挺香', '再嫩一点更好'];
-      if (wrap) {S.leaves--; leaves[S.leaves].visible = false; S.wraps++; k2 += .25; m[1] = '生菜包着，抹点包饭酱，解腻'; wrapLeaf.visible = true; wrapLeaf.position.set(.1, .9, -.3); wrapLeaf.userData.t = .6;
+      S.ateAll++; if (wrap) {S.wrapsAll++; S.leaves--; leaves[S.leaves].visible = false; S.wraps++; k2 += .25; m[1] = '生菜包着，抹点包饭酱，解腻'; wrapLeaf.visible = true; wrapLeaf.position.set(.1, .9, -.3); wrapLeaf.userData.t = .6;
         if (!S.leaves) setTimeout(() => {S.leaves = 6; leaves.forEach(l => l.visible = true); say('服务员：生菜给您添上了', '生菜、蘸料免费续');}, 2500);}
       const r = buy({n: '烤肉·' + pc.o.n, p: 0, st: Math.round(pc.o.st * k2), kind: 'food', id: 'yk_' + pc.o.id, d: (w.where || '') + ' ' + SHOP + '，自己烤的'}); S.ate++;
       say(`${wrap ? '生菜包' : '吃了一块'}${pc.o.n}`, m.join(' · ') + (r && r.gain ? ` · 体力 +${r.gain}` : '')); blip(ctx, 880);});};
@@ -334,7 +360,7 @@ export function makeYakiniku(ctx, H, F, w) {
     if (!S.tray.length && !S.grill.some(Boolean)) say('先去冷柜取肉', '右边那排亮灯的冷柜，按 F');};
   const take = o => {if (S.tray.length >= 16) {say('托盘放不下了', '先烤一些吃掉'); return;}
     const r = buy({n: SHOP + '·' + o.n, p: o.p, where: w.where}); if (!r.ok) return;
-    S.tray.push(o.id, o.id); S.tab.push({n: o.n, p: o.p}); trayDraw(); say(`取了一份${o.n}`, `¥${o.p} · 托盘里 ${S.tray.length} 块 · 回桌子按 F 坐下烤`); blip(ctx, 740);};
+    S.tray.push(o.id, o.id); S.tab.push({n: o.n, p: o.p}); S.took++; trayDraw(); say(`取了一份${o.n}`, `¥${o.p} · 托盘里 ${S.tray.length} 块 · 回桌子按 F 坐下烤`); blip(ctx, 740);};
   ia(k, F, CU - .9, (CV0 + CV1) / 2, 2.2, () => ['取肉和菜', '自助冷柜 · 一份两块 · 按份计价'],
     () => H.openMenu('自助冷柜 · 选一份（两块）', ITEMS.map(o => ({n: o.n, sub: `¥${o.p} / 份`, act: () => take(o)})), `托盘里 ${S.tray.length} 块 · 钱当场付，走时出小票`));
   ia(k, F, P0.u + .4, P0.v - 1.0, 1.6, () => ['坐下烤肉', S.tray.length ? `托盘里 ${S.tray.length} 块` : '先去冷柜取肉'], sitDown);
@@ -343,14 +369,23 @@ export function makeYakiniku(ctx, H, F, w) {
     const left = S.grill.filter(Boolean).length; S.wasted += left; S.grill.forEach((pc, i) => {if (pc) {G.remove(pc.m); S.grill[i] = null;}});
     if (!S.tab.length) return;
     receipt(ctx, H, w, SHOP, S.tab, `吃了 ${S.ate} 块${S.wraps ? `（生菜包了 ${S.wraps} 块）` : ''}${S.burnt ? ` · 烤焦 ${S.burnt} 块` : ''}${S.wasted ? ` · 网上剩 ${S.wasted} 块没吃` : ''}${S.tray.length ? ` · 托盘里还有 ${S.tray.length} 块（已付，下次来接着烤）` : ''}`);
-    S.tab = []; S.ate = 0; S.burnt = 0; S.wasted = 0; S.wraps = 0;
+    S.tab = []; S.ate = 0; S.burnt = 0; S.wasted = 0; S.wraps = 0; S.paid++;
   }
   const door = doorWatch(ctx, F, w, toL, checkout);
+  const TUT = foodTutorial(ctx, 'yakiniku', SHOP, [
+    {t: '去冷柜取肉', x: '右边亮灯的冷柜，走过去按 F，选一份（两块）。按份当场付钱。', k: ['F', '1～8'], ok: () => S.took > 0},
+    {t: '回桌边坐下', x: '走到前面那张炭炉桌旁，按 F 坐下，镜头会对着烤网。', k: ['F'], ok: () => S.seated || S.put > 0},
+    {t: '把肉夹上烤网', x: '←→↑↓ 或 1～6 选一个格子（黄圈），Q / E 换托盘里的食材，按空格夹上去。', k: ['←→↑↓', 'Q', 'E', '空格'], ok: () => S.put > 0},
+    {t: '等贴网那面熟了再翻面', x: '贴着网的那面先熟：变金黄、出烤网印。看顶上的提示「贴网那面熟了」，选中它按空格翻面。别等太久，会焦。', k: ['空格'], ok: () => S.flips > 0},
+    {t: '两面都熟了就吃', x: '两面都熟（提示都是「熟了」），按 R 夹到碗里吃。生的不让吃，焦的苦、回体力少。', k: ['R'], ok: () => S.ateAll > 0},
+    {t: '生菜包肉（可选）', x: '按 T 打开「生菜包着吃」，再按 R：用生菜包着吃，回的体力更多。', k: ['T', 'R'], ok: () => S.wrapsAll > 0, opt: true},
+    {t: '吃完走出店门', x: '起身（F）走出店门，会自动结账，弹出小票。', k: ['F'], ok: () => S.paid > 0}],
+    () => door.inside || S.seated);
   // ---------- 每帧：烤、滋滋声、油烟、炭火、夹子 ----------
   const hood = new T.Vector3(0, 0, 0);
   (ctx.onFrame = ctx.onFrame || []).push(dt => {
     dt = Math.min(dt, .1);
-    const inside = door.tick(S.seated);
+    const inside = door.tick(S.seated); TUT.tick(dt);
     const n = S.grill.filter(Boolean).length;
     sizzle.set(inside && n ? Math.min(.09, .025 + n * .01 + S.kick * .06) : 0);
     if (!n && !S.anim && !S.seated && !SMK.any()) return;
@@ -372,7 +407,7 @@ export function makeYakiniku(ctx, H, F, w) {
     if (S.seated) {const [x, z] = SLOTS[S.sel]; cur.position.set(x, GY + .055, z); cur.material.opacity = .65 + Math.sin(performance.now() / 160) * .25; hudDraw();}
   });
   hood.set(0, 1.6, 0);
-  return {S, ITEMS, take, sitDown, stand, put, eat, checkout, F, TB, SLOTS, G};
+  return {S, ITEMS, take, sitDown, stand, put, eat, checkout, F, TB, SLOTS, G, TUT};
 }
 
 // ======================= 火锅店 =======================
@@ -440,15 +475,20 @@ export function makeHotpot(ctx, H, F, w) {
   for (let i = 0; i < 3; i++) {F.c(-(hw - .5), 1.8 + i * 2, .16, .16, 2.1, 2.45, M('#d22a1a', {emissive: '#ff5030', emissiveIntensity: .6}), 14); F.c(-(hw - .5), 1.8 + i * 2, .1, .1, 2.45, 2.5, M('#e8b040'), 10);}
   // ---------- 桌子：大理石方桌，中间嵌锅（玩家桌不锈钢鸳鸯锅，后桌铜锅），上面吊灯 ----------
   const potM = (c, r) => KT.tag(new T.MeshStandardMaterial({color: c, metalness: .65, roughness: r, envMap: KT.env, envMapIntensity: 1.5, side: T.DoubleSide})), potS = potM('#eceef0', .2), potC = potM('#dc8a52', .24);
-  const TB = [{u: -1.4, v: 2.6, m: potS}, {u: -1.4, v: 5.4, m: potC}], PR = .17, SY = .79, UT = {value: 0};
-  const lathe = new T.LatheGeometry([[0, 0], [PR - .01, 0], [PR, .01], [PR + .005, .1], [PR + .03, .1], [PR + .03, .108], [PR - .004, .108]].reverse().map(([x, y]) => new T.Vector2(x, y)), 48);
+  const TB = [{u: -1.4, v: 2.6, m: potS}, {u: -1.4, v: 5.4, m: potC}], PR = .17, SY = .84, PY = .772, UT = {value: 0};
+  const lathe = new T.LatheGeometry([[PR + .004, .1], [PR + .001, .05], [PR - .002, .012], [PR - .016, 0], [0, 0]].map(([x, y]) => new T.Vector2(x, y)), 48);   // 锅壁 10 厘米高
   const pots = [];
   for (const t of TB) {
     F.b(t.u, t.v, 1.1, .05, 1.0, .72, marble); F.b(t.u, t.v, .9, .72, .8, 0, blackT);
     for (const sv of [-1, 1]) {F.b(t.u, t.v + sv * .72, 1.0, .44, .36, 0, woodT); F.b(t.u, t.v + sv * .9, 1.0, .5, .06, .44, woodT);}
     blk(k, ...F.p(t.u, t.v), 1.2, 2.2, F.r);
-    const LG = F.grp(t.u, t.v, 0, 0), pot = new T.Mesh(lathe, t.m); pot.position.y = .69; LG.add(pot);
-    {const dv = new T.Mesh(new T.BoxGeometry(.006, .09, PR * 2 - .01), t.m); dv.position.y = .74; LG.add(dv);}   // 鸳鸯锅中间的隔板
+    const LG = F.grp(t.u, t.v, 0, 0), pot = new T.Mesh(lathe, t.m); pot.position.y = PY; LG.add(pot);
+    {const rim = new T.Mesh(new T.TorusGeometry(PR + .006, .007, 8, 56).rotateX(PI / 2), t.m); rim.position.y = PY + .1; LG.add(rim);   // 锅沿一圈加厚
+      for (const sd of [-1, 1]) {const ear = new T.Mesh(new T.TorusGeometry(.022, .005, 6, 12, PI).rotateX(PI / 2), t.m); ear.position.set(0, PY + .085, sd * (PR + .025)); ear.rotation.y = sd > 0 ? 0 : PI; LG.add(ear);}   // 两边锅耳
+      const ind = new T.Mesh(new T.CylinderGeometry(.27, .27, .006, 48), KT.tag(new T.MeshPhysicalMaterial({color: '#0c0c0e', roughness: .08, clearcoat: 1, clearcoatRoughness: .05, envMap: KT.env, envMapIntensity: 1.2}))); ind.position.y = .771; LG.add(ind);   // 桌面嵌的电磁炉（黑玻璃面板）
+      const glowR = new T.Mesh(new T.RingGeometry(.2, .214, 48).rotateX(-PI / 2), KT.glow('#ff4a1a', .8)); glowR.position.y = .7745; LG.add(glowR);
+      const knob = new T.Mesh(new T.CylinderGeometry(.018, .018, .012, 16), KT.metal('#c8ccd0', .2)); knob.position.set(0, .78, -.24); LG.add(knob);}
+    {const dv = new T.Mesh(new T.BoxGeometry(.006, .095, PR * 2 + .004), t.m); dv.position.y = PY + .0505; LG.add(dv);}   // 鸳鸯隔板立起来，顶到锅沿   // 鸳鸯锅中间的隔板
     const sides = t === TB[0] ? [1, 0] : [1, 1], soups = [];
     for (let s = 0; s < 2; s++) {const g = new T.RingGeometry(.001, PR - .002, 40, 10, s ? PI / 2 : -PI / 2, PI).rotateX(-PI / 2); const sm = soupMat(T, KT.env, !!sides[s], UT); const me = new T.Mesh(g, sm); me.position.y = SY; LG.add(me); soups.push(me);}
     F.c(t.u, t.v, .02, .02, 1.75, 3.2, M('#222'), 6); F.c(t.u, t.v, .22, .05, 1.55, 1.75, M('#2a1a12', {roughness: .4}), 20);   // 吊灯
@@ -464,7 +504,7 @@ export function makeHotpot(ctx, H, F, w) {
   F.c(P0.u - .32, P0.v - .3, .06, .045, .77, .82, cream, 16); F.c(P0.u - .14, P0.v - .32, .045, .035, .77, .79, cream, 16); F.c(P0.u - .14, P0.v - .32, .038, .038, .79, .792, M('#8a5a2a', {roughness: .2}), 16);
   const plates = new T.Group(); plates.position.set(.36, .775, 0); G.add(plates);                       // 菜盘（左手边），点了什么就摆什么
   const ladle = new T.Group(); {const b = new T.Mesh(new T.SphereGeometry(.035, 16, 8, 0, PI * 2, PI / 2, PI / 2), steel); b.material.side = T.DoubleSide; const h = new T.Mesh(new T.CylinderGeometry(.005, .005, .3, 6).rotateX(PI / 2).translate(0, .02, -.17), steel); ladle.add(b, h);}
-  ladle.position.set(-.3, .79, -.25); G.add(ladle); const LAD0 = ladle.position.clone();
+  ladle.position.set(-.34, .8, -.26); G.add(ladle); const LAD0 = ladle.position.clone();
   // ---------- 菜品柜、蘸料台、收银台、人 ----------
   const CU = hw - .5, CV0 = 2.9, CV1 = 6.9;
   cabinet(H, KT, F, k, CU, CV0, CV1, ITEMS, '菜 品 柜 · 一份三块');
@@ -483,7 +523,7 @@ export function makeHotpot(ctx, H, F, w) {
   for (let i = 0; i < 40; i++) BUB.push({t: Math.random(), x: 0, z: 0, s: 1}); G.add(bub);
   const ring = new T.Mesh(new T.RingGeometry(PR - .012, PR - .002, 32, 1, -PI / 2, PI).rotateX(-PI / 2), new T.MeshBasicMaterial({color: '#ffd84a', transparent: true, opacity: .8, depthTest: false}));
   ring.renderOrder = 5; ring.visible = false; ring.position.y = SY + .01; G.add(ring);
-  const S = {base: null, side: 0, plate: [], psel: 0, pot: [], seated: false, tab: [], ate: 0, old: 0, sauce: false, anim: null};
+  const S = {base: null, side: 0, plate: [], psel: 0, pot: [], seated: false, tab: [], ate: 0, old: 0, sauce: false, anim: null, took: 0, drops: 0, ateAll: 0, paid: 0};
   const sideX = s => s === 0 ? 1 : -1;   // 0 = 玩家左手边（组内 +x），1 = 右手边
   const mkPiece = o => {const m = cookMat(T, o, o.pat, KT.env), me = new T.Mesh(o.g, m); return {o, m: me, U: m.userData.U, d: 0};};
   const plateDraw = () => {while (plates.children.length) plates.remove(plates.children[0]);
@@ -507,13 +547,13 @@ export function makeHotpot(ctx, H, F, w) {
     if (S.psel >= pk.length) S.psel = 0; const id = pk[S.psel].id, n = Math.min(3, pk[S.psel].n); for (let i = 0; i < n; i++) S.plate.splice(S.plate.indexOf(id), 1); plateDraw();
     const sx = sideX(S.side); ladTo(sx * .08, 0, () => {for (let i = 0; i < n; i++) {const pc = mkPiece(byId[id]); pc.side = S.side; pc.r = .04 + Math.random() * .09; pc.th = (Math.random() - .5) * 2.4; pc.ph = Math.random() * 6; pc.y = SY + .08 + i * .02; pc.vy = 0;
       pc.U.uTk.value = BASES.find(b => b.id === S.base).sides[S.side] ? .3 : 0; G.add(pc.m); S.pot.push(pc);}
-      blip(ctx, 140, .05, .3, 'triangle'); say(`${byId[id].n}下锅（${sideName(S.side)}）`, byId[id].id === 'maodu' ? '毛肚讲究七上八下，十几秒就能捞' : '先沉下去，熟了会漂起来、变颜色');});};
+      S.drops++; blip(ctx, 140, .05, .3, 'triangle'); say(`${byId[id].n}下锅（${sideName(S.side)}）`, byId[id].id === 'maodu' ? '毛肚讲究七上八下，十几秒就能捞' : '先沉下去，熟了会漂起来、变颜色');});};
   const eat = () => {const b = pickBest(S.side);
     if (!b) {const any = S.pot.find(p => p.side === S.side); say(any ? `${any.o.n}还没熟` : '这边锅里没东西', any ? '再等等，熟了会漂起来' : '换到另一边（←→）或者下点菜'); return;}
     ladTo(b.m.position.x, b.m.position.z, () => {G.remove(b.m); S.pot.splice(S.pot.indexOf(b), 1); let k2 = 1, m;
       if (b.d > 2.6) {k2 = .5; m = ['煮老了，嚼不动', '下次早点捞']; S.old++;} else if (b.d <= 1.8) {k2 = 1.2; m = ['刚刚好', sideName(b.side) === '红油' ? '又麻又辣，过瘾' : '清汤鲜甜']; } else m = ['熟透了', '再早一点更嫩'];
       if (S.sauce) {k2 += .15; m[1] += ' · 蘸了麻酱';}
-      const r = buy({n: '火锅·' + b.o.n, p: 0, st: Math.round(b.o.st * k2), kind: 'food', id: 'hp_' + b.o.id, d: (w.where || '') + ' ' + SHOP + '，自己涮的'}); S.ate++;
+      const r = buy({n: '火锅·' + b.o.n, p: 0, st: Math.round(b.o.st * k2), kind: 'food', id: 'hp_' + b.o.id, d: (w.where || '') + ' ' + SHOP + '，自己涮的'}); S.ate++; S.ateAll++;
       say(`捞了一块${b.o.n}`, m.join(' · ') + (r && r.gain ? ` · 体力 +${r.gain}` : '')); blip(ctx, 880);});};
   const keyFn = e => {const c = e.code;
     if (c === 'KeyF' || c === 'Escape') {stand(); return true;}
@@ -528,7 +568,7 @@ export function makeHotpot(ctx, H, F, w) {
     if (!S.base) chooseBase();};
   const take = o => {if (S.plate.length >= 18) {say('菜盘放不下了', '先下锅吃一些'); return;}
     const r = buy({n: SHOP + '·' + o.n, p: o.p, where: w.where}); if (!r.ok) return;
-    S.plate.push(o.id, o.id, o.id); S.tab.push({n: o.n, p: o.p}); plateDraw(); say(`取了一份${o.n}`, `¥${o.p} · 回桌子按 F 坐下涮`); blip(ctx, 740);};
+    S.plate.push(o.id, o.id, o.id); S.tab.push({n: o.n, p: o.p}); S.took++; plateDraw(); say(`取了一份${o.n}`, `¥${o.p} · 回桌子按 F 坐下涮`); blip(ctx, 740);};
   ia(k, F, CU - .9, (CV0 + CV1) / 2, 2.2, () => ['取菜', '菜品柜 · 一份三块 · 按份计价'],
     () => H.openMenu('菜品柜 · 选一份（三块）', ITEMS.map(o => ({n: o.n, sub: `¥${o.p} / 份`, act: () => take(o)})), `菜盘里 ${S.plate.length} 块 · 钱当场付，走时出小票`));
   ia(k, F, P0.u + .35, P0.v - .95, 1.5, () => ['坐下涮火锅', S.base ? `${BASES.find(b => b.id === S.base).n} · 菜盘 ${S.plate.length} 块` : '先点锅底'], sitDown);
@@ -538,12 +578,21 @@ export function makeHotpot(ctx, H, F, w) {
     const left = S.pot.length; S.pot.forEach(p => G.remove(p.m)); S.pot = [];
     if (!S.tab.length) return;
     receipt(ctx, H, w, SHOP, S.tab, `捞了 ${S.ate} 块${S.old ? ` · 煮老 ${S.old} 块` : ''}${left ? ` · 锅里剩 ${left} 块` : ''}${S.plate.length ? ` · 菜盘还有 ${S.plate.length} 块（已付，下次接着涮）` : ''}`);
-    S.tab = []; S.ate = 0; S.old = 0; S.base = null;
+    S.tab = []; S.ate = 0; S.old = 0; S.base = null; S.paid++;
   }
   const door = doorWatch(ctx, F, w, toL, checkout);
+  const TUT = foodTutorial(ctx, 'hotpot', SHOP, [
+    {t: '去菜品柜取菜', x: '右边亮灯的菜品柜，走过去按 F，选一份（三块）。按份当场付钱。', k: ['F', '1～9'], ok: () => S.took > 0},
+    {t: '坐下点锅底', x: '走到前面那张嵌着锅的桌子按 F 坐下，选锅底：鸳鸯（一半红油一半清汤）、红油或清汤。', k: ['F', '1～3'], ok: () => !!S.base || S.drops > 0},
+    {t: '选一边锅，下菜', x: '← → 选左边或右边的锅（黄色半圈），Q / E 换菜盘里的菜，按空格下锅。', k: ['←', '→', 'Q', 'E', '空格'], ok: () => S.drops > 0},
+    {t: '等菜浮起来', x: '菜先沉下去，熟了会漂起来、变颜色。顶上提示「能吃：××」就是熟了。毛肚、肥牛几秒就熟，豆腐、土豆要久一点。', k: [], ok: () => S.pot.some(p => p.d >= 1) || S.ateAll > 0},
+    {t: '捞起来吃', x: '按 R，用漏勺捞这边锅里最合适的一块吃。煮太久会老。', k: ['R'], ok: () => S.ateAll > 0},
+    {t: '调一碗蘸料（可选）', x: '起身去后面的蘸料台按 F，免费调一碗，之后吃起来更香、回体力更多。', k: ['F'], ok: () => S.sauce, opt: true},
+    {t: '吃完走出店门', x: '起身（F）走出店门，会自动结账，弹出小票。', k: ['F'], ok: () => S.paid > 0}],
+    () => door.inside || S.seated);
   (ctx.onFrame = ctx.onFrame || []).push(dt => {
     dt = Math.min(dt, .1);
-    const inside = door.tick(S.seated);
+    const inside = door.tick(S.seated); TUT.tick(dt);
     boil.set(inside ? (S.seated ? .07 : .03) : 0);
     if (!inside && !S.seated) return;
     UT.value += dt;
@@ -566,5 +615,5 @@ export function makeHotpot(ctx, H, F, w) {
       if (a.t >= .5 && a.cb) {const cb = a.cb; a.cb = null; cb(); hudDraw();} if (a.t >= 1) {S.anim = null; ladle.position.copy(LAD0);}}
     if (S.seated) {ring.rotation.y = S.side ? PI : 0; ring.material.opacity = .55 + Math.sin(performance.now() / 160) * .25; hudDraw();}
   });
-  return {S, ITEMS, BASES, take, sitDown, stand, drop, eat, checkout, chooseBase, F, G, pots};
+  return {S, ITEMS, BASES, take, sitDown, stand, drop, eat, checkout, chooseBase, F, G, pots, TUT};
 }
