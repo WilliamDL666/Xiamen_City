@@ -36,6 +36,8 @@ def coupe2(cowl, x1, zk, zbelt, zrail, a_top, x1_top=None, front_off=.06):
 SPEC = {
     'car_exec': dict(doors=sedan4(1.85, 3.05, 3.13, 3.88, .42, 1.0, 1.42, 2.55), roof=(2.6, 3.95, 1.42, .7)),
     'car_lambo': dict(doors=coupe2(1.46, 2.93, .27, .69, 1.085, 2.32, x1_top=2.93), roof=(2.32, 3.15, 1.12, .55)),   # 生图建模 12-11：剪刀门（游戏里绕横轴往上翻）
+    'car_evsuv': dict(doors=sedan4(1.5, 2.74, 2.82, 3.6, .43, 1.08, 1.6, 2.2), roof=(2.2, 4.38, 1.63, .72)),   # 生图建模 12-11：宋 PLUS EV 这一级
+    'car_evmini': dict(doors=coupe2(.64, 1.76, .33, .98, 1.55, 1.08), roof=(1.08, 2.96, 1.58, .62)),            # 生图建模 12-11：宏光 MINIEV 这一级，两门
 }
 
 

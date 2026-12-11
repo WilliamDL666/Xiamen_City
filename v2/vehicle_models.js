@@ -1,23 +1,24 @@
-import {splitDoorTriangle, polygonTriangles, clipDoorPolygon} from './door_geometry.js?v=737';
-import {doorMesh, thickenDoor, doorFrame} from './vehicle_doors.js?v=737';
+import {splitDoorTriangle, polygonTriangles, clipDoorPolygon} from './door_geometry.js?v=738';
+import {doorMesh, thickenDoor, doorFrame} from './vehicle_doors.js?v=738';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 // 生图建模 12-11：照真车重做的 Blender 车模（tools/v2/bld/cars/c2_<车>.py + doors.py 拆门）。有 GLB 就用它，没有（或网址带 ?oldmodels）退回下面的程序车
 // 节点：body、wheel-front-left 等四个轮子（原点 = 轮心）、door_fl / door_fr（原点 = 铰链）、interior、steer、eye / cam_driver
 // 剪刀门（lambo / wedge）：门绕本地 X 轴往上翻（garage.js 用 openAxis、openSign 开门）；普通门照 garage.js 的算法算往哪边甩
 const NATIVE = {}, NATIVE_V = 1;
-if (!/[?&]oldmodels/.test(location.search)) {const GL = new GLTFLoader(); await Promise.all(['car_lambo'].map(k => GL.loadAsync(`../assets/cars/${k}.glb?v=${NATIVE_V}`).then(g => {NATIVE[k] = g.scene;}).catch(e => console.warn('车模没加载上，用程序车', k, e))));}
+if (!/[?&]oldmodels/.test(location.search)) {const GL = new GLTFLoader(); await Promise.all(['car_lambo', 'car_evsuv', 'car_evmini'].map(k => GL.loadAsync(`../assets/cars/${k}.glb?v=${NATIVE_V}`).then(g => {NATIVE[k] = g.scene;}).catch(e => console.warn('车模没加载上，用程序车', k, e))));}
 const SCISSOR = {lambo: 1, wedge: 1};
-function prepNative(T, sc) {const paint = new Map();
+const PAINT = {car_lambo: .55, car_evsuv: .35, car_evmini: .06};   // 车漆金属感：超跑金属漆、SUV 珠光白、小方盒马卡龙素色漆
+function prepNative(T, sc, metal = .55) {const paint = new Map();
   sc.traverse(o => {if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; const m = o.material; if (!m || m.userData._prep) return;
     if (m.name === 'c_body' || m.name === 'c_roof') {   // 金属漆：金属感 + 清漆层
-      let p = paint.get(m.name); if (!p) {p = new T.MeshPhysicalMaterial({color: m.color, metalness: .55, roughness: .3, clearcoat: 1, clearcoatRoughness: .06, envMapIntensity: 1.1}); p.name = m.name; p.userData = {...m.userData, toy: true, _prep: true}; paint.set(m.name, p);} o.material = p; return;}
+      let p = paint.get(m.name); if (!p) {p = new T.MeshPhysicalMaterial({color: m.color, metalness: metal, roughness: metal > .3 ? .3 : .42, clearcoat: 1, clearcoatRoughness: .06, envMapIntensity: 1.1}); p.name = m.name; p.userData = {...m.userData, toy: true, _prep: true}; paint.set(m.name, p);} o.material = p; return;}
     m.userData._prep = true; m.userData.toy = true;
     if (m.userData.glass) {o.renderOrder = 2; m.transparent = true; m.opacity = .42; m.depthWrite = false; m.side = T.DoubleSide; m.roughness = .06; m.metalness = .2;}
     else if (m.userData.lit) {m.emissive = m.color.clone(); m.emissiveIntensity = /taillight/.test(m.name) ? .35 : .5;}
     else if (/c_rim|c_trim/.test(m.name)) {m.metalness = Math.max(m.metalness, .6); m.roughness = Math.min(m.roughness, .35);}});
   sc.userData.prepped = true;}
 function fromNative(T, c, src, low) {
-  if (!src.userData.prepped) prepNative(T, src);
+  if (!src.userData.prepped) prepNative(T, src, PAINT[c.glb] ?? .55);
   const sc = src.clone(true), root = new T.Group(); root.add(sc); root.userData.carId = c.glb;
   const doors = {}, glass = [], wheels = []; let interior = null, steer = null, eye = null, cam = null;
   sc.traverse(o => {if (o.name === 'interior') interior = o; else if (o.name === 'steer') steer = o; else if (o.name === 'eye') eye = o; else if (o.name === 'cam_driver') cam = o;

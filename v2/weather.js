@@ -12,7 +12,7 @@
 //   .setFire(true | false | null)             测试用：今天这段强制有 / 没有火烧云，null 回到自动
 //   火烧云：晴、多云的日出（05:30–07:00）和黄昏（17:00–19:00）约 25% 的日子有；满天云烧成橙红、海面映红，开始时手机弹一句「今天有火烧云」
 //   夜空：天空着色器里有 uniform float uCover（= cover），night_sky.js 用它把星星、月亮、流星压暗。
-import {makeWeatherFX} from './weather_fx.js?v=737';
+import {makeWeatherFX} from './weather_fx.js?v=738';
 export const WX_NAMES = {sunny: '晴', cloudy: '多云', overcast: '阴', drizzle: '小雨', storm: '暴雨', seafog: '海雾'};
 export const WX_ICONS = {sunny: '☀️', cloudy: '⛅', overcast: '☁️', drizzle: '🌦️', storm: '⛈️', seafog: '🌫️'};
 // 每种天气的参数（都是相对白天 / 黄昏 / 夜里原来那套的倍数或混合量）
