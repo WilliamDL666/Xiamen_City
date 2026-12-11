@@ -84,11 +84,11 @@ def main():
     ISLp = shapely.prepared.prep(ISL) if ISL is not None else None
     print('楼', len(B), '路面块', len(ROAD), '水面块', len(WATER))
     camp = polys(W.get('campus', []))
-    # 厦大校区（生图建模精修，校内楼高以它为准）：OSM way 154986493「厦门大学」整块跳过
+    # 厦大校区（生图建模精修，校内楼高以它为准）：OSM way 154986493「厦门大学」外扩 8 米整块跳过（和生图建模的精修范围一致）
     LAT0, LON0 = 24.443, 118.090; KX, KY = math.cos(math.radians(LAT0)) * 111320, 110574
     for e in json.load(open(os.path.join(ROOT, 'raw', 'osm2', 'osm.json'), encoding='utf-8'))['elements']:
         if e.get('type') == 'way' and e['id'] == 154986493 and 'geometry' in e:
-            camp.append(Polygon([((g['lon'] - LON0) * KX, -(g['lat'] - LAT0) * KY) for g in e['geometry']]).buffer(5)); break
+            camp.append(Polygon([((g['lon'] - LON0) * KX, -(g['lat'] - LAT0) * KY) for g in e['geometry']]).buffer(8)); break
     else: raise SystemExit('找不到厦大边界 way 154986493')
     campT = STRtree(camp) if camp else None
     pgs = [x['pg'] for x in B]
