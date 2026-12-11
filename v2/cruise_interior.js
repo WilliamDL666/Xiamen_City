@@ -1,8 +1,8 @@
 // 鼓浪屿号可游览船内：沿用现有 Oriana 级船体与玩具风，内部是游戏适配布局，不冒充原船平面图。
 // 参考：Michael Byard 的 Oriana 实拍（Tiffany Court、中庭、餐厅、Theatre Royal），出处见本次验收文档。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=775';
-import {makeCruiseDecor} from './cruise_decor.js?v=775';
+import {makeFolk} from './toyfolk.js?v=776';
+import {makeCruiseDecor} from './cruise_decor.js?v=776';
 
 // 从旧的实心楼块中切出房间、楼梯井、门窗；保留各属性，加载时一次处理。
 function cutBoxes(T, geo, boxes) {
@@ -167,7 +167,7 @@ export function makeCruiseInterior(ctx, CS, model, D) {
   const blocked = (X, Y, z) => obstacles.some(a => z < a.z1 - .15 && z + 1.65 > a.z0 + .1 && X > a.x0 - .22 && X < a.x1 + .22 && Y > a.y0 - .22 && Y < a.y1 + .22);
   // Blender MCP 精修模型与各区域同层显隐，继续跟随原船变换；保留原有互动及通道。
   const decor = makeCruiseDecor(ctx, groups, obstacles);
-  const detailReady = Promise.all([ctx.GL.loadAsync('../assets/bld/cruise_interior_detail.glb?v=775'), fetch('../assets/bld/cruise_interior_detail.json?v=775').then(r => {if (!r.ok) throw Error('邮轮精修碰撞数据加载失败'); return r.json();}), decor.ready]).then(([gl, data]) => {
+  const detailReady = Promise.all([ctx.GL.loadAsync('../assets/bld/cruise_interior_detail.glb?v=776'), fetch('../assets/bld/cruise_interior_detail.json?v=776').then(r => {if (!r.ok) throw Error('邮轮精修碰撞数据加载失败'); return r.json();}), decor.ready]).then(([gl, data]) => {
     const links = {'cruise_lobby_detail': '中庭大堂', 'cruise_cabin_detail': '客房走廊与705海景房', 'cruise_dining_detail': '海景自助餐厅', 'cruise_theatre_detail': '星海剧场'};
     for (const [key, name] of Object.entries(links)) {const g = gl.scene.getObjectByName(key); if (!g) throw Error('邮轮精修缺少区域：' + key); g.traverse(o => {if (!o.isMesh) return; o.castShadow = !o.material.userData.lit; o.receiveShadow = true; o.material.envMapIntensity = .22; o.material.userData.toy = true;
         const kind = /walnut/.test(o.material.name) ? 'wood' : /linen/.test(o.material.name) ? 'linen' : /fabric|velvet/.test(o.material.name) ? 'fabric' : null;

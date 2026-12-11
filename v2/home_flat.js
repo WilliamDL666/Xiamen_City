@@ -6,9 +6,9 @@
 // 家具全用「按材质合批」的盒子、圆柱（InstancedMesh），一套房几十次绘制
 // 交互（按 F）：床睡觉、灶台做饭（煮面 / 家常菜小游戏 homecook.js）、电视（media.js）、洗澡、冰箱（grocery.js）、泡茶、洗衣机……
 //   没买的是样板间：能参观、开电视，睡觉做饭洗澡这些提示「买下后可用」
-import {sharedUI} from './mall_act.js?v=775';
-import {makeWarp, OLDHOME} from './home_plans.js?v=775';
-import {makePlayer, filmList} from './media.js?v=775';
+import {sharedUI} from './mall_act.js?v=776';
+import {makeWarp, OLDHOME} from './home_plans.js?v=776';
+import {makePlayer, filmList} from './media.js?v=776';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 // 生图建模 12-12 室内质感（总策划：放大和质感一起做）：木地板换成错缝长条板（每块深浅不一、有木纹和板缝），
@@ -167,12 +167,14 @@ export function makeFlat(ctx, S) {
         #ifdef RE_IndirectDiffuse
         if (uMood.x > .5) {vec2 q = vec2(vHL.x, -vHL.z); float inB = step(uHBox.x, q.x) * step(q.x, uHBox.z) * step(uHBox.y, q.y) * step(q.y, uHBox.w) * step(uHY.x, vHL.y) * step(vHL.y, uHY.y);
           if (inB > .5) {float dw = 99.; for (int i = 0; i < 16; i++) {if (i >= uWN) break; vec4 s = uWin[i]; vec2 ab = s.zw - s.xy; float t = clamp(dot(q - s.xy, ab) / max(dot(ab, ab), 1e-4), 0., 1.); dw = min(dw, length(q - s.xy - ab * t));}
-            float fd = uWN > 0 ? mix(1.0, .2, smoothstep(.3, 5.0, dw)) : .6;
+            float fd = uWN > 0 ? mix(1.0, .6, smoothstep(.3, 5.0, dw)) : .8;   // v775：衰减减半（总策划：白天别发暗）
             vec3 nl = normalize(cross(dFdx(vHL), dFdy(vHL))); float vert = 1. - step(.5, abs(nl.y));
             float ao = 1. - vert * (.3 * (1. - smoothstep(0., .6, vHL.y)) + .16 * smoothstep(uMood.y - .45, uMood.y, vHL.y));
-            float kk = mix(1., fd * .9, uMood.z) * ao; irradiance *= kk; iblIrradiance *= kk;
+            float kk = mix(1., fd, uMood.z); if (nl.y < -.5) kk = mix(1., kk, .25);   // 天花保持接近白
+            float alb = dot(material.diffuseColor, vec3(.3, .59, .11)); kk *= 1. + .45 * uMood.z * (1. - smoothstep(.04, .28, alb));   // 深色大面（岩板、深木）补一点光
+            kk *= ao; irradiance *= kk; iblIrradiance *= kk;
             #ifdef RE_IndirectSpecular
-            radiance *= kk;
+            radiance *= mix(1., kk, .4);
             #endif
             
             if (uMood.w > .001) {float Lg = 0.; for (int i = 0; i < ${NL}; i++) {if (i >= uHN) break; vec4 p = uHP[i]; float d = length(vec3(q.x - p.x, (vHL.y - p.z) * .7, q.y - p.y)); Lg += 1. - smoothstep(.15, p.w * .75, d);} irradiance += vec3(1., .74, .48) * uMood.w * Lg;}}}
@@ -365,7 +367,7 @@ export function makeFlat(ctx, S) {
   };
   let hold = null;
   async function homeCook(dish, at) {
-    try {const m = await import('./homecook.js?v=775'); const P = ctx.__P; hold = P ? {x: P.x, y: P.y, z: P.z} : null; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
+    try {const m = await import('./homecook.js?v=776'); const P = ctx.__P; hold = P ? {x: P.x, y: P.y, z: P.z} : null; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
       if (ctx.panelMode) ctx.panelMode('homecook', true); if (window.xmUI && xmUI.hold) xmUI.hold('homecook');
       const done = () => {hold = null; if (ctx.panelMode) ctx.panelMode('homecook', false); if (window.xmUI && xmUI.release) xmUI.release('homecook');};
       m.openHomeCook({dish, scene: false, allowAgain: false, toast, finishText: '吃掉', onClose: done, onEnd: r => {done(); if (!r || r.quit) return;
