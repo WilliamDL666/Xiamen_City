@@ -5,8 +5,8 @@
 // 游戏地图（map.json）小区名在 (7515, −5292)，湖边水库的水面在它西北 350～550 米：楼转到南立面（客厅、南阳台、次卧套房）正对湖
 // 外立面没找到实景照片：照开发商效果图的样子——浅米灰石材感外墙 + 大玻璃 + 香槟金竖线条，顶上一圈框架
 // 进出：楼北面大堂按 F「坐电梯」到 25 楼电梯厅；电梯口按 F 下楼
-import {makeFlat, makeWinLights, makeYardLights, FURN, makeWarp, OLDHOME} from './home_flat.js?v=768';
-import {sharedUI} from './mall_act.js?v=768';
+import {makeFlat, makeWinLights, makeYardLights, FURN, makeWarp, OLDHOME, OLDLOOK} from './home_flat.js?v=769';
+import {sharedUI} from './mall_act.js?v=769';
 
 const FH = 3.15, BASE = .6, NF = 32, FL = 24, UW = 16, CU = [16, 20], L = 36, DU = 9.75, LB = [14, 22];
 // 层高、勒脚、层数、2501 在第 25 层（下标 24）、一户宽、核心筒、楼长、楼深（北阳台另外伸出去）、25 楼电梯厅 u 范围
@@ -109,7 +109,7 @@ export function makeHupan(ctx) {
 
   // ---- 2501 室内 + 25 楼电梯厅 ----
   fl = makeFlat(ctx, {id: 'hupan', name: '湖畔润璟 2501', O: {x: SITE.x, z: SITE.z, a: SITE.a, y: Y25}, W: LB[1], D: DU + 1, H: OLDHOME ? 2.9 : 2.95, warp: W, probe: [10.1, 3.1], bb: [-.2, -.2, LB[1] + .1, DU + 1.05],
-    style: {paint: '#f2f0ea', frame: '#3e4246', door: '#b89c7c', doorFrame: '#a88c6c', sill: '#e2ddd3', wallTile: '#e9e6e0', skirting: '#d8d2c6', age: .01, rod: '#8a7a5a'},
+    style: {paint: '#f2f0ea', frame: '#3e4246', door: '#b89c7c', doorFrame: '#a88c6c', sill: '#e2ddd3', wallTile: '#e9e6e0', skirting: OLDLOOK ? '#d8d2c6' : '#a88c6c', age: .01, rod: '#8a7a5a'},
     build: f => buildFlat(f)});
   function rugTex(f, u, v, w, d, rot, draw) {const t = f.tex(256, Math.round(256 * d / w), draw); t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.repeat.set(1, 1);
     const o = f.one(new T.PlaneGeometry(w, d), f.TM(t, {r: .95}), u, .012, v); o.rotation.x = -Math.PI / 2; o.rotation.z = rot; o.receiveShadow = true; return o;}
@@ -165,13 +165,30 @@ export function makeHupan(ctx) {
 
     // ===== 客厅（南面横厅，6 米落地窗正对湖）=====
     // 电视墙（西墙）：整面浅色岩板 + 悬空电视柜（杂物）+ 挂墙电视
-    b(6.95, 6.98, 0, 2.86, 1.8, 4.6, '#ddd7cc'); for (const v of [1.8, 4.57]) b(6.95, 7.01, 0, 2.86, v, v + .03, '#b9a27a');
+    if (OLDLOOK) {b(6.95, 6.98, 0, 2.86, 1.8, 4.6, '#ddd7cc'); for (const v of [1.8, 4.57]) b(6.95, 7.01, 0, 2.86, v, v + .03, '#b9a27a');}
+    else {   // 质感（总策划 12-12）：整面岩板电视墙，从南阳台门边一直铺到北头（v 2.0–6.3），1.2 米一块大板、浅灰细纹；两头各一条木饰面竖条收口
+      const u = f.W.u(6.96), v0 = f.W.v(2.06), v1 = f.W.v(6.24), L = v1 - v0, Hh = H - .02;
+      const st = f.tex(1024, 512, (q, w, h) => {q.fillStyle = '#e9e6e0'; q.fillRect(0, 0, w, h);
+        for (let i = 0; i < 26; i++) {q.strokeStyle = `rgba(${Math.random() < .7 ? '120,112,104' : '200,190,176'},${.08 + Math.random() * .16})`; q.lineWidth = .6 + Math.random() * 2.2; q.beginPath(); let x = Math.random() * w, y = Math.random() * h; q.moveTo(x, y);
+          for (let k = 0; k < 5; k++) {const x2 = x + (Math.random() - .3) * 260, y2 = y + (Math.random() - .5) * 140; q.quadraticCurveTo((x + x2) / 2 + (Math.random() - .5) * 80, (y + y2) / 2 + (Math.random() - .5) * 60, x2, y2); x = x2; y = y2;} q.stroke();}
+        for (let i = 0; i < 500; i++) {q.fillStyle = `rgba(90,84,76,${Math.random() * .08})`; q.fillRect(Math.random() * w, Math.random() * h, 2, 2);}
+        q.fillStyle = 'rgba(80,74,66,.35)'; for (const x of [0, w / 2]) q.fillRect(x, 0, 2, h); q.fillRect(0, h - 2, w, 2);});   // 一张图 = 2.4 × 1.2 米（两块竖板的一半高），板缝
+      st.wrapS = st.wrapT = T.RepeatWrapping; st.repeat.set(L / 2.4, Hh / 1.2); const sm = f.TM(st, {r: .22}); sm.userData.refl = 1.3;
+      const slab = new T.Mesh(new T.PlaneGeometry(L, Hh), sm); slab.rotation.y = Math.PI / 2; slab.position.set(u + .018, Hh / 2, -(v0 + v1) / 2); f.g.add(slab);
+      for (const v of [v0, v1 - .14]) {const w0 = new T.Mesh(new T.BoxGeometry(.03, Hh, .14), f.M('#a07e5a', {r: .5})); w0.position.set(u + .02, Hh / 2, -(v + .07)); f.g.add(w0);}}
     const ts = fr(6.98, 3.2, 'E'); FURN.tvStand(ts, {w: 2.6, c: '#efece6', h: .42, clutter: true}); b(7.0, 7.05, .98, 1.92, 2.4, 4.0, '#141416'); f.addTV(7.06, 3.2, 1.45, 1.52, .86, 'E');
     ts.C(.95, .22, .05, .42, .72, '#3a5a4a', 10); ts.S(.95, .78, .22, .07, '#4f7a44', 1.6); ts.B(.4, .62, .42, .47, .08, .3, '#c8a272'); ts.B(.42, .6, .47, .5, .1, .28, '#3a3e48');
     // 沙发：三人位布艺（背靠边柜，朝电视）、单人看湖椅，大理石茶几，几何花纹地毯
-    FURN.sofa(fr(10.6, 3.2, 'W'), {w: 3.0, c: '#cdc4b4', leg: '#2a2a2a', d: .95, pil: ['#9aa8a0', '#d8a878']}); FURN.teaTable(fr(9.3, 3.2, 'W'), {w: 1.3, d: .7, c: '#e8e4dc'});
+    if (OLDLOOK) {FURN.sofa(fr(10.6, 3.2, 'W'), {w: 3.0, c: '#cdc4b4', leg: '#2a2a2a', d: .95, pil: ['#9aa8a0', '#d8a878']}); FURN.teaTable(fr(9.3, 3.2, 'W'), {w: 1.3, d: .7, c: '#e8e4dc'});}
+    else {   // 总策划 12-12：放大以后客厅空，换 L 形沙发（三人位 3.2 米 + 南头一节 1.3 米贵妃位），茶几挪北一点让开贵妃位
+      const sf = fr(10.6, 3.35, 'W'), SC = '#cdc4b4'; FURN.sofa(sf, {w: 3.2, c: SC, leg: '#2a2a2a', d: .95, pil: ['#9aa8a0', '#d8a878']});
+      sf.B(-1.6, -.62, .1, .42, .95, 2.25, SC); sf.B(-1.58, -.64, .42, .52, .95, 2.23, SC); sf.B(-1.6, -1.44, .1, .6, .95, 2.25, SC); sf.B(-1.55, -.67, 0, .1, 2.12, 2.18, '#2a2a2a'); sf.E(-1.1, .6, 1.9, .42, .3, .14, '#e8dcc4'); sf.solid(-1.6, -.62, .95, 2.25, .6);
+      FURN.teaTable(fr(9.3, 3.6, 'W'), {w: 1.3, d: .7, c: '#e8e4dc'});
+      FURN.floorLamp(fr(10.85, 1.45, 'W'), 0, 0, {c: '#b9a27a', h: 1.7});
+      f.rigid(12.45, 3.3, () => {const tb = fr(12.45, 2.9, 'N'); FURN.table(tb, {w: .8, d: .8, c: '#efece6', top: '#e4ddd2'}); FURN.chair(tb, 0, 1.12, '#b89c7c'); FURN.chair(fr(12.45, 3.7, 'S'), 0, 1.12, '#b89c7c'); tb.C(0, .4, .05, .75, .9, '#d8e4e8', 10); tb.S(0, .95, .4, .07, '#c86a6a', 1.3);});   // 窗边看湖小圆桌、两把椅子
+      FURN.plant(fr(13.0, .55, 'W'), 0, 0, {s: 1.6, pot: '#3a3a3a', leaf: '#3f6f3a'}); FURN.plant(fr(7.5, 5.8, 'E'), 0, 0, {s: 1.3, pot: '#d8d2c6', leaf: '#4f7a44'});}
     FURN.sofa(fr(12.3, 1.95, 'S'), {w: .9, c: '#7a6a5a', leg: '#2a2a2a', d: .85, pil: ['#e8dcc4', '#e8dcc4']}); FURN.floorLamp(fr(13.0, 2.3, 'S'), 0, 0, {c: '#b9a27a'});
-    rugTex(f, 8.9, 3.2, 2.6, 3.4, 0, (q, w, h) => {q.fillStyle = '#d8cfc0'; q.fillRect(0, 0, w, h); q.strokeStyle = '#8a7a66'; q.lineWidth = 6; q.strokeRect(10, 10, w - 20, h - 20); q.lineWidth = 2; q.strokeRect(20, 20, w - 40, h - 40);
+    rugTex(f, OLDLOOK ? 8.9 : 9.15, OLDLOOK ? 3.2 : 3.35, OLDLOOK ? 2.6 : 3.8, OLDLOOK ? 3.4 : 4.6, 0, (q, w, h) => {q.fillStyle = '#d8cfc0'; q.fillRect(0, 0, w, h); q.strokeStyle = '#8a7a66'; q.lineWidth = 6; q.strokeRect(10, 10, w - 20, h - 20); q.lineWidth = 2; q.strokeRect(20, 20, w - 40, h - 40);
       q.strokeStyle = 'rgba(110,96,80,.55)'; q.lineWidth = 3; for (let i = -6; i < 12; i++) {q.beginPath(); q.moveTo(i * 30, 24); q.lineTo(i * 30 + (h - 48), h - 24); q.stroke(); q.beginPath(); q.moveTo(i * 30 + (h - 48), 24); q.lineTo(i * 30, h - 24); q.stroke();}
       q.fillStyle = '#b07a52'; for (const [x, y] of [[.5, .25], [.5, .5], [.5, .75]]) {q.beginPath(); q.moveTo(w * x, h * y - 16); q.lineTo(w * x + 16, h * y); q.lineTo(w * x, h * y + 16); q.lineTo(w * x - 16, h * y); q.fill();}});
     // 沙发后面的边柜（花瓶、书、相框、香薰）

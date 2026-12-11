@@ -6,9 +6,9 @@
 // 家具全用「按材质合批」的盒子、圆柱（InstancedMesh），一套房几十次绘制
 // 交互（按 F）：床睡觉、灶台做饭（煮面 / 家常菜小游戏 homecook.js）、电视（media.js）、洗澡、冰箱（grocery.js）、泡茶、洗衣机……
 //   没买的是样板间：能参观、开电视，睡觉做饭洗澡这些提示「买下后可用」
-import {sharedUI} from './mall_act.js?v=768';
-import {makeWarp, OLDHOME} from './home_plans.js?v=768';
-import {makePlayer, filmList} from './media.js?v=768';
+import {sharedUI} from './mall_act.js?v=769';
+import {makeWarp, OLDHOME} from './home_plans.js?v=769';
+import {makePlayer, filmList} from './media.js?v=769';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 // 生图建模 12-12 室内质感（总策划：放大和质感一起做）：木地板换成错缝长条板（每块深浅不一、有木纹和板缝），
@@ -21,6 +21,17 @@ function flatEnv(T, renderer) {if (FLAT_ENV.has(renderer)) return FLAT_ENV.get(r
     const pm = new T.PMREMGenerator(renderer); env = pm.fromScene(room, .04).texture; pm.dispose(); room.traverse(o => {if (o.isMesh) {o.geometry.dispose(); o.material.dispose();}});} catch (e) {}
   FLAT_ENV.set(renderer, env); return env;}
 const hex3 = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+let LATEX = null;
+function latexNormal(T, ctx) {if (LATEX) return LATEX; const N = 256, hgt = new Float32Array(N * N);
+  for (let i = 0; i < 2600; i++) {const cx = Math.random() * N, cy = Math.random() * N, r = 2 + Math.random() * 5, a = (Math.random() - .3) * .8;
+    for (let y = Math.floor(cy - r * 2); y <= cy + r * 2; y++) for (let x = Math.floor(cx - r * 2); x <= cx + r * 2; x++) {const d2 = ((x - cx) ** 2 + (y - cy) ** 2) / (r * r); if (d2 > 4) continue; hgt[((y + N) % N) * N + (x + N) % N] += a * Math.exp(-d2);}}
+  const [c, q] = ctx.cv(N, N), im = q.createImageData(N, N), H = (x, y) => hgt[((y + N) % N) * N + (x + N) % N];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {let nx = (H(x - 1, y) - H(x + 1, y)) * .9, ny = (H(x, y + 1) - H(x, y - 1)) * .9; const l = Math.hypot(nx, ny, 1), k = (y * N + x) * 4;
+    im.data[k] = (nx / l * .5 + .5) * 255; im.data[k + 1] = (ny / l * .5 + .5) * 255; im.data[k + 2] = (1 / l * .5 + .5) * 255; im.data[k + 3] = 255;}
+  q.putImageData(im, 0, 0); const n = new T.CanvasTexture(c); n.wrapS = n.wrapT = T.RepeatWrapping; n.colorSpace = T.NoColorSpace;
+  // 屋里主要靠环境光，法线图在环境光下几乎看不出来：同一张起伏再做一张环境遮蔽（凹处暗一点），环境光下也显纹路
+  const [c2, q2] = ctx.cv(N, N), im2 = q2.createImageData(N, N); for (let i = 0; i < N * N; i++) {const v = Math.max(.62, Math.min(1, .9 + hgt[i] * .35)) * 255; im2.data[i * 4] = im2.data[i * 4 + 1] = im2.data[i * 4 + 2] = v; im2.data[i * 4 + 3] = 255;}
+  q2.putImageData(im2, 0, 0); const ao = new T.CanvasTexture(c2); ao.wrapS = ao.wrapT = T.RepeatWrapping; ao.colorSpace = T.NoColorSpace; LATEX = {n, ao}; return LATEX;}
 // 长条木地板：一张图 = size×size 米，12 排板（每排宽 size/12），每排两块错缝；每块颜色在 c1、c2 之间随机，带细木纹、偶尔一个疤，板缝深色
 function woodPlanks(c1, c2) {const A = hex3(c1), B = hex3(c2); return (q, w, h) => {const rows = 12, rh = h / rows;
   for (let r = 0; r < rows; r++) {const off = Math.random() * w, y = r * rh;
@@ -108,6 +119,8 @@ export function makeFlat(ctx, S) {
     const gr = q.createLinearGradient(0, h * .7, 0, h); gr.addColorStop(0, 'rgba(60,50,40,0)'); gr.addColorStop(1, `rgba(60,50,40,${st.age ? st.age * 1.5 : .05})`); q.fillStyle = gr; q.fillRect(0, h * .7, w, h * .3);
     if (st.base) {q.fillStyle = st.base; q.fillRect(0, h - h * .1 / H, w, h);}}, [1, 1 / H]);
   wallT.wrapS = T.RepeatWrapping; const wallM = TM(wallT, {r: .85});
+  // 乳胶漆的细微起伏（滚筒留下的橘皮纹）：一张 1 米见方的法线图，几千个模糊的小鼓包求梯度；全城公寓共用一张
+  if (!OLDLOOK) {const lt = latexNormal(T, ctx); wallM.normalMap = lt.n; wallM.normalScale.set(.8, .8); wallM.aoMap = lt.ao; wallM.aoMapIntensity = .28; wallM.roughness = .9;}
   const outM = st.outer ? TM(st.outer(), {r: .8}) : wallM;
 
   // ---- 合批：盒子、圆柱、球 ----
@@ -218,7 +231,7 @@ export function makeFlat(ctx, S) {
     const R = (p0, p1, q0, q1, cy0, cy1, col) => alongU ? B(p0, p1, cy0, cy1, q0, q1, col) : B(q0, q1, cy0, cy1, p0, p1, col);
     const sides = o.out ? [-outSign] : [-1, 1], skC = st.skirting || '#c9bfae', fmC = st.doorFrame || st.door || '#9a6b45';
     const piece = (p0, p1, y0, y1) => {if (p1 - p0 < .005 || y1 - y0 < .005) return; const len = p1 - p0, h = y1 - y0, pm = (p0 + p1) / 2, ym = (y0 + y1) / 2;
-      if (y0 === 0 && !o.noSkirt) for (const s of sides) R(p0, p1, c + s * t / 2, c + s * (t / 2 + .012), 0, .09, skC);   // 踢脚线
+      if (y0 === 0 && !o.noSkirt) for (const s of sides) R(p0, p1, c + s * t / 2, c + s * (t / 2 + (OLDLOOK ? .012 : .016)), 0, OLDLOOK ? .09 : .1, skC);   // 踢脚线
       const geo = alongU ? new T.BoxGeometry(len, h, t) : new T.BoxGeometry(t, h, len);
       const P = geo.attributes.position, N = geo.attributes.normal, U = geo.attributes.uv;
       for (let i = 0; i < P.count; i++) {if (Math.abs(N.getY(i)) > .5) continue; const along = alongU ? P.getX(i) + pm : -(P.getZ(i)) + pm; U.setXY(i, along, P.getY(i) + ym);}
@@ -334,7 +347,7 @@ export function makeFlat(ctx, S) {
   };
   let hold = null;
   async function homeCook(dish, at) {
-    try {const m = await import('./homecook.js?v=768'); const P = ctx.__P; hold = P ? {x: P.x, y: P.y, z: P.z} : null; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
+    try {const m = await import('./homecook.js?v=769'); const P = ctx.__P; hold = P ? {x: P.x, y: P.y, z: P.z} : null; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
       if (ctx.panelMode) ctx.panelMode('homecook', true); if (window.xmUI && xmUI.hold) xmUI.hold('homecook');
       const done = () => {hold = null; if (ctx.panelMode) ctx.panelMode('homecook', false); if (window.xmUI && xmUI.release) xmUI.release('homecook');};
       m.openHomeCook({dish, scene: false, allowAgain: false, toast, finishText: '吃掉', onClose: done, onEnd: r => {done(); if (!r || r.quit) return;

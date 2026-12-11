@@ -3,8 +3,8 @@
 // 店壳（地面、墙、吊顶、灯带、门、招牌）、能走、按 E 交互都还是 sm_in.js / mall_act.js 那一套；这里只摆店里的东西 + 店员。
 // 坐标：u 沿店面（−hw～hw），v 往店里（0 = 店面，D ≈ 10.4），y 从这层地面往上；门洞在 u = 0 附近（v < 1.2 别摆东西）
 // 小工具（sm_in.js 传进来）：b 盒子、q 四边形、cy 圆柱、ic 小球（都可带顶点色）、blk 挡人范围；M.vcM 顶点色材质（一次绘制）
-import {MENUS} from './mall_act.js?v=768';
-import {makeFolk} from './toyfolk.js?v=768';
+import {MENUS} from './mall_act.js?v=769';
+import {makeFolk} from './toyfolk.js?v=769';
 
 const goods = (n, p, d, id) => ({n, p, kind: 'bag', id: 'sm_' + id, d});
 Object.assign(MENUS, {
