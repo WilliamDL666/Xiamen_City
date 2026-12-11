@@ -396,9 +396,9 @@ export function makeTaiwan(ctx) {
       {const bb = RF(U1 + 2.32, BV, 'E'); bb.B(-.75, .75, .3, .38, 0, .42, '#3a2e24'); bb.B(-.73, .73, .38, .48, .01, .41, '#b8a890'); for (const [x, z] of [[-.7, .04], [.7, .04], [-.7, .38], [.7, .38]]) bb.B(x - .025, x + .025, 0, .3, z - .025, z + .025, '#2a2a2a'); bb.solid(-.75, .75, 0, .42, .48);}   // 床尾凳
       for (const u of [U1 + .82, U1 + 2.3]) FURN.wardrobe(RF(u, WP.v(5.2) - .07, 'S'), {w: 1.46, h: 2.45, d: .6, c: '#e6e1d8', mirror: false});   // 北墙整面衣柜（两组 2.9 米）
       Rw.B(U1 + .07, U1 + 3.05, 2.45, 2.52, WP.v(5.2) - .7, WP.v(5.2) - .06, '#d8d2c6');
-      {const dt = RF(W_ - .82, WP.v(5.2) - .07, 'S'); FURN.desk(dt, {w: 1.0, d: .45, c: '#e8e2d8', lampC: '#c8b27a'}); dt.B(-.36, .36, 1.0, 1.82, .0, .03, '#8a7a66'); dt.B(-.33, .33, 1.03, 1.79, .03, .035, Rw.glassM || '#cfd8dc'); FURN.stool(dt, 0, .78, '#e8dcc4');}   // 梳妆台 + 镜子 + 凳
-      FURN.counter(RF(Wd, WP.v(5.2) - 1.75, 'W'), {w: 1.4, d: .45, h: .55, body: '#4a3a2c', top: '#3a2e24'}); Rw.B(W_ - .17, W_ - .135, 1.05, 1.81, WP.v(5.2) - 2.37, WP.v(5.2) - 1.13, '#141416'); Rw.addTV(W_ - .14, WP.v(5.2) - 1.75, 1.43, 1.14, .66, 'W');   // 电视柜 + 挂墙电视（对着床）
-      Rw.addIA({id: 'tv2', u: W_ - 1.4, v: WP.v(5.2) - 1.75, r: .7, label: () => [f.tvOn() ? '关电视' : '开电视', '主卧 55 寸电视'], act: () => KIT.tv()});
+      {const dt = RF(W_ - 1.05, WP.v(5.2) - .07, 'S'); FURN.desk(dt, {w: .85, d: .45, c: '#e8e2d8', lampC: '#c8b27a'}); dt.B(-.32, .32, 1.0, 1.82, .0, .03, '#8a7a66'); dt.B(-.29, .29, 1.03, 1.79, .03, .035, Rw.glassM || '#cfd8dc'); FURN.stool(dt, 0, .78, '#e8dcc4');}   // 梳妆台 + 镜子 + 凳
+      const TVV = WP.v(5.2) - .82; FURN.counter(RF(Wd, TVV, 'W'), {w: 1.2, d: .45, h: .55, body: '#4a3a2c', top: '#3a2e24'}); Rw.B(W_ - .17, W_ - .135, 1.08, 1.7, TVV - .53, TVV + .53, '#141416'); Rw.addTV(W_ - .14, TVV, 1.39, 1.0, .58, 'W');   // 电视柜 + 挂墙电视：挂在百叶窗北边那段实墙上（v779 挡在窗前，总策划要挪）
+      Rw.addIA({id: 'tv2', u: W_ - 1.4, v: TVV - .4, r: .7, label: () => [f.tvOn() ? '关电视' : '开电视', '主卧 55 寸电视'], act: () => KIT.tv()});
       {const st = RF(Wd, .45, 'W'); st.C(.0, .25, .22, .52, .55, '#e8e4dc', 16); st.C(0, .25, .025, 0, .52, '#3a3a3a', 6); st.solid(-.22, .22, .03, .47, .55);}   // 单椅边上的小圆几
       rug(Rw, U1 + 1.9, BV, 2.8, 3.2, '#b8ac98', '#5a4432');
       Rw.picture(U1 + .07, BV, 1.95, 1.4, .55, 'E', (q, w, h) => {q.fillStyle = '#efece4'; q.fillRect(0, 0, w, h); q.fillStyle = '#5a7a5a'; q.beginPath(); q.moveTo(0, h * .8); q.quadraticCurveTo(w * .4, h * .2, w, h * .7); q.lineTo(w, h); q.lineTo(0, h); q.fill();});

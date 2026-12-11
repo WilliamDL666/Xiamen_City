@@ -6,15 +6,17 @@
 // 室内是毛坯：水泥地、白腻子墙、灯泡吊在电线上；卫生间有坐便和淋浴、厨房有水泥台和水槽，主卧地上一张床垫（买下选定以后才有），能睡。
 // 进出：北面两个单元门按 F「上楼」（过场）到 3 楼楼梯间；楼梯间按 F 下楼。
 // 对外：ctx.homeJinshang = {fl, UNITS, pick(), choose(k), openPicker(), SITE, Y3, L2W, W2L}；装修（第二批起）按 UNITS[k] 的房间摆家具。
-import {makeFlat, makeWinLights, makeYardLights, FURN} from './home_flat.js?v=780';
-import {sharedUI} from './mall_act.js?v=780';
-import {SLOTS, TYPES, STYLES, STYLE_ORDER, slotPrice} from './decor_data.js?v=780';
-import {makeAppl} from './decor_appl.js?v=780';
-import {makePetParcels} from './decor_pet.js?v=780';
-import {makeDecorKit, FURN as DFURN, APPL, parcel, accentWall, curtains, ceilingLamp} from './decor_furn.js?v=780';
+import {makeFlat, makeWinLights, makeYardLights, FURN} from './home_flat.js?v=781';
+import {JS_K, jsWarp, jsFurn} from './home_plans.js?v=781';
+import {sharedUI} from './mall_act.js?v=781';
+import {SLOTS, TYPES, STYLES, STYLE_ORDER, slotPrice} from './decor_data.js?v=781';
+import {makeAppl} from './decor_appl.js?v=781';
+import {makePetParcels} from './decor_pet.js?v=781';
+import {makeDecorKit, FURN as DFURN, APPL, parcel, accentWall, curtains, ceilingLamp} from './decor_furn.js?v=781';
 
 const C0 = {x: 5676.2, z: -5906.5}, A = -13 * Math.PI / 180;   // 楼中心、朝向（长边朝东偏南 13°）
-const L = 41.9, D = 8.4, FH = 2.9, BASE = .45, NF = 7, FLOOR = 2;   // 楼长、楼深、层高、勒脚、层数、卖的是第 3 层（下标 2）
+const K = JS_K;   // 生图建模 v781：×1.25（总策划 12-12；?oldhome 看放大前）；楼中心不动，往四面长
+const L = 41.9 * K, D = 8.4 * K, FH = K > 1 ? 3.15 : 2.9, HI = K > 1 ? 2.95 : 2.75, BASE = .45, NF = 7, FLOOR = 2;   // 楼长、楼深、层高、室内净高、勒脚、层数、卖的是第 3 层（下标 2）
 const ca = Math.cos(A), sa = Math.sin(A);
 export const SITE = {x: C0.x - (L / 2 * ca - D / 2 * sa), z: C0.z - (-L / 2 * sa - D / 2 * ca), a: A};   // 楼的西南角（阳台不算）
 
@@ -42,8 +44,18 @@ export const UNITS = {
     S: [[.8, 3.0, .9, 2.3, 'win'], [4.4, 8.8, 0, 2.3, 'slide']], N: [[.6, 2.0, .9, 2.3, 'bar'], [3.2, 3.8, 1.5, 2.2, 'frost'], [5.0, 6.1, 1.0, 2.3, 'bar'], [7.2, 8.8, .9, 2.3, 'bar']], G: [[1.2, 3.4, .9, 2.3, 'win'], [6.6, 7.8, .9, 2.3, 'bar']],
     bal: [3.8, 9.4], bed: [1.9, 1.9], wc: [4.28, 7.5, 'W'], sh: [3.05, 0], kit: [5.5, 'S', 2.0], light: [[1.9, 2.0], [1.9, 4.9], [1.3, 7.1], [3.5, 7.1], [5.5, 7.1], [8.0, 7.1], [6.6, 2.9]]},
 };
-const CORE = {J1: 7.8, J2: 8.9};   // 楼梯间在各自室内里的 u 起点（宽 2.6）
-const JOFF = {J1: 0, J2: 21.0}, JW = {J1: 21.0, J2: 20.9};
+const CORE = {J1: 7.8 * K, J2: 8.9 * K}, CW = 2.6 * K;   // 楼梯间在各自室内里的 u 起点、宽
+const JOFF = {J1: 0, J2: 21.0 * K}, JW = {J1: 21.0 * K, J2: 20.9 * K};
+// 放大：UNITS 和装修家具位（decor_data.js 的 SLOTS，宠物、家电也读它）原地换成放大后的坐标；home_plans.js 的户型图同一套 jsWarp / jsFurn
+for (const k in UNITS) {const U = UNITS[k]; U.D = D; if (K === 1) continue; const Wp = jsWarp(U.rooms, U.W, 8.4), R0 = U.rooms, pu = x => Wp.u(x), pv = x => Wp.v(x);
+  U.rooms = R0.map(([n, a, b, c, d]) => {const [A, C] = Wp.eu(a, c), [B2, D2] = Wp.ev(b, d); return [n, A, B2, C, D2];});
+  U.iw = U.iw.map(([a, b, c, d, ops]) => [pu(a), pv(b), pu(c), pv(d), ops && ops.map(([x, y, sd]) => [...Wp.door(x, y, b === d ? 'u' : 'v'), sd])]);
+  U.S = U.S.map(w => Wp.op(w, 'u')); U.N = U.N.map(w => Wp.op(w, 'u')); if (U.G) U.G = U.G.map(w => Wp.op(w, 'v'));
+  U.door = {side: U.door.side, v: Wp.door(U.door.v[0], U.door.v[1], 'v')}; U.bal = Wp.eu(U.bal[0], U.bal[1]);
+  U.bed = [pu(U.bed[0]), pv(U.bed[1])]; U.wc = [pu(U.wc[0]), pv(U.wc[1]), U.wc[2]]; U.sh = [pu(U.sh[0]), U.sh[1]]; U.kit = [pu(U.kit[0]), U.kit[1], U.kit[2]];
+  if (U.wash) U.wash = [pu(U.wash[0]), pv(U.wash[1])]; U.light = U.light.map(([a, b]) => [pu(a), pv(b)]);
+  U.area = Math.round(U.area * K * K); U.u0 = +(U.u0 * K).toFixed(3); U.W = +(U.W * K).toFixed(3);
+  const SL = SLOTS[k] || [], fo = jsFurn(Wp, R0, SL.map(q => ({t: q[2], u: q[3], v: q[4], f: q[5]}))); SL.forEach((q, i) => {q[3] = +fo[i][0].toFixed(3); q[4] = +fo[i][1].toFixed(3);});}
 const ORDER = ['A', 'B', 'C', 'D'];
 
 export function makeJinshang(ctx) {
@@ -62,7 +74,7 @@ export function makeJinshang(ctx) {
   // ---- 窗户（整栋楼每层一样）：楼的 u 坐标 ----
   const southW = [], northW = [];
   for (const k of ORDER) {const U = UNITS[k]; for (const w of U.S) southW.push([U.u0 + w[0], U.u0 + w[1], w[2], w[3], w[4]]); for (const w of U.N) northW.push([U.u0 + w[0], U.u0 + w[1], w[2], w[3], w[4]]);}
-  for (const c of [7.8, 29.9]) {northW.push([c + .7, c + 1.9, 1.3, 2.4, 'win']); southW.push([c + 1.0, c + 1.6, 1.4, 2.0, 'win']);}   // 楼梯间：北面大窗、南面小窗
+  for (const c of [CORE.J1, JOFF.J2 + CORE.J2]) {northW.push([c + .7 * K, c + 1.9 * K, 1.3, 2.4, 'win']); southW.push([c + 1.0 * K, c + 1.6 * K, 1.4, 2.0, 'win']);}   // 楼梯间：北面大窗、南面小窗
   const PX = 64;
   const strip = (wins, len) => {const c = document.createElement('canvas'); c.width = Math.round(len * PX); c.height = FH * PX; const q = c.getContext('2d');
     q.fillStyle = '#ddd6c8'; q.fillRect(0, 0, c.width, c.height); q.strokeStyle = 'rgba(150,140,125,.2)'; q.lineWidth = 1;
@@ -93,12 +105,12 @@ export function makeJinshang(ctx) {
   const y2 = BASE + FLOOR * FH, y3 = y2 + FH;
   sbox(-.12, L + .12, 0, BASE, -.12, D + .12, Array(6).fill(baseM));                 // 勒脚
   sbox(0, L, BASE, y2, 0, D);                                                       // 1～2 层
-  const ph = [sbox(0, 21.0, y2, y3, 0, D), sbox(21.0, L, y2, y3, 0, D)];            // 3 层占位：室内搭好、看得见的时候藏掉
+  const ph = [sbox(0, JOFF.J2, y2, y3, 0, D), sbox(JOFF.J2, L, y2, y3, 0, D)];            // 3 层占位：室内搭好、看得见的时候藏掉
   sbox(0, L, y3, yT, 0, D);                                                         // 4～7 层
   B(0, L, yT, yT + .9, 0, .15, parM); B(0, L, yT, yT + .9, D - .15, D, parM); B(0, .15, yT, yT + .9, 0, D, parM); B(L - .15, L, yT, yT + .9, 0, D, parM);   // 女儿墙
   {const tankM = MAT({color: '#eeeeea'}), panelM = MAT({color: '#2a3a5a', roughness: .3, metalness: .4});
-    for (const u of [9.1, 31.2]) {const t = new T.Mesh(new T.CylinderGeometry(.75, .75, 1.6, 16), tankM); t.position.set(u, yT + 1.4, -6); shell.add(t); B(u - .8, u + .8, yT, yT + .6, 5.2, 6.8, parM);}
-    for (const u of [3, 15, 25, 38]) {const p = new T.Mesh(new T.BoxGeometry(2, .05, 1.2), panelM); p.position.set(u, yT + 1.0, -3.5); p.rotation.x = -.5; shell.add(p);}}
+    for (const u of [9.1 * K, 31.2 * K]) {const t = new T.Mesh(new T.CylinderGeometry(.75, .75, 1.6, 16), tankM); t.position.set(u, yT + 1.4, -6 * K); shell.add(t); B(u - .8, u + .8, yT, yT + .6, 6 * K - .8, 6 * K + .8, parM);}
+    for (const u of [3, 15, 25, 38]) {const p = new T.Mesh(new T.BoxGeometry(2, .05, 1.2), panelM); p.position.set(u * K, yT + 1.0, -3.5 * K); p.rotation.x = -.5; shell.add(p);}}
   // 南阳台：每层四户各一个（水泥栏板 + 晾衣杆 + 衣服）；3 层自己那几户的地面、栏杆碰撞在室内里
   const clothC = ['#c8574a', '#3f6a9a', '#e8e2d4', '#d8b04a', '#6a8a5a', '#f0f0f0', '#8a5a8a'], rodM = MAT({color: '#8a8a86', metalness: .4, roughness: .5});
   for (let f = 0; f < NF; f++) for (const k of ORDER) {const U = UNITS[k], a = U.u0 + U.bal[0] + .1, b = U.u0 + U.bal[1] - .1, yb = BASE + f * FH;
@@ -114,17 +126,17 @@ export function makeJinshang(ctx) {
     for (let y = 40; y < 140; y += 12) {q.beginPath(); q.moveTo(20, y); q.lineTo(236, y); q.stroke();} q.fillStyle = '#c8a040'; q.fillRect(110, 160, 8, 30); q.fillRect(138, 160, 8, 30); return ctx.ctex(c, false);})()});
   const sign = n => MAT({map: (() => {const [c, q] = ctx.cv(512, 160); q.fillStyle = '#1d4f8a'; q.fillRect(0, 0, 512, 160); q.strokeStyle = '#f4f4f0'; q.lineWidth = 6; q.strokeRect(8, 8, 496, 144); q.fillStyle = '#fff'; q.textAlign = 'center'; q.textBaseline = 'middle';
     q.font = 'bold 56px "Microsoft YaHei","PingFang SC",sans-serif'; q.fillText(`金尚小区 · ${n} 单元`, 256, 62); q.font = '30px "Microsoft YaHei","PingFang SC",sans-serif'; q.fillText('1～7 层 · 101～702', 256, 122); return ctx.ctex(c, false);})()});
-  const ENT = [9.1, 31.2];
+  const ENT = [9.1 * K, 31.2 * K];
   ENT.forEach((du, i) => {B(du - 1.0, du + 1.0, BASE, BASE + 2.35, D, D + .02, MAT({color: '#5a5650'})); const d = new T.Mesh(new T.PlaneGeometry(1.6, 2.1), doorM); d.position.set(du, BASE + 1.05, -(D + .03)); d.rotation.y = Math.PI; shell.add(d);
     B(du - 1.3, du + 1.3, BASE + 2.45, BASE + 2.58, D, D + 1.1, parM); const sg = new T.Mesh(new T.PlaneGeometry(1.3, .4), sign(i + 1)); sg.position.set(du, BASE + 2.85, -(D + .02)); sg.rotation.y = Math.PI; shell.add(sg);
     B(du - 1.4, du + 1.4, 0, BASE, D, D + 1.4, baseM); B(du - 2.5, du + 2.5, 0, .04, D, D + 4, MAT({color: '#b8b2a6', roughness: .95}));});
 
   // ---- 夜里窗户亮灯（3 层自己那几户在室内时不画）----
   const fl = {};
-  {const WL = []; for (let f = 0; f < NF; f++) for (const [list, south] of [[southW, true], [northW, false]]) for (const [a, b, y0, y1, k] of list) {const um = (a + b) / 2, stair = (um > 7.8 && um < 10.4) || (um > 29.9 && um < 32.5);
+  {const WL = []; for (let f = 0; f < NF; f++) for (const [list, south] of [[southW, true], [northW, false]]) for (const [a, b, y0, y1, k] of list) {const um = (a + b) / 2, stair = (um > CORE.J1 && um < CORE.J1 + CW) || (um > JOFF.J2 + CORE.J2 && um < JOFF.J2 + CORE.J2 + CW);
     const off = f === FLOOR ? .12 : .03; WL.push({x: um, y: BASE + f * FH + (y0 + y1) / 2, z: south ? off : -(D + off), ry: south ? 0 : Math.PI, w: b - a - .02, h: y1 - y0 - .02, k: stair ? 'stair' : k === 'bar' ? 'bar' : 'win'});}
     makeWinLights(ctx, shell, WL, {id: 'jinshang', seed: 21, hide: () => {const P = ctx.__P; return !!(P && Math.abs(P.y - Y3) < 2 && ((fl.J1 && fl.J1.built() && fl.J1.inside(P.x, P.z, P.y)) || (fl.J2 && fl.J2.built() && fl.J2.inside(P.x, P.z, P.y))));}});}
-  makeYardLights(ctx, shell, [{u: 9.1, v: D + .6, y: BASE + 2.42, k: 'down'}, {u: 31.2, v: D + .6, y: BASE + 2.42, k: 'down'}, {u: -3, v: D + 4, k: 'post'}, {u: L + 3, v: D + 4, k: 'post'}, {u: 20, v: D + 6, k: 'post'}, {u: -3, v: -4, k: 'post'}, {u: L + 3, v: -4, k: 'post'}, {u: 12, v: -3, k: 'garden'}, {u: 30, v: -3, k: 'garden'}]);
+  makeYardLights(ctx, shell, [{u: 9.1, v: D + .6, y: BASE + 2.42, k: 'down'}, {u: 31.2, v: D + .6, y: BASE + 2.42, k: 'down'}, {u: -3, v: D + 4, k: 'post'}, {u: L + 3, v: D + 4, k: 'post'}, {u: 20 * K, v: D + 6, k: 'post'}, {u: -3, v: -4, k: 'post'}, {u: L + 3, v: -4, k: 'post'}, {u: 12 * K, v: -3, k: 'garden'}, {u: 30 * K, v: -3, k: 'garden'}]);
 
   // ---- 外壳碰撞（3 层室内、单元门前台阶除外）----
   (ctx.blockers = ctx.blockers || []).push((x, z, y) => {if (y < g0 - 2 || y > g0 + yT + 1.5) return false; const [u, v] = W2L(x, z); if (u < -.15 || u > L + .15 || v < -1.35 || v > D + .15) return false;
@@ -139,17 +151,17 @@ export function makeJinshang(ctx) {
   const mats = {};   // 床垫：一户一个，选定这户才显示
   const night = () => ctx.game && ctx.game.isNight && ctx.game.isNight();
   function buildJ(f, j) {
-    const {B: b, Cy, Sp, floor, ceiling, wall, lightAt, addWalk, addSolid, addIA, KIT, fr, one} = f, W = JW[j], c0 = CORE[j], c1 = c0 + 2.6;
+    const {B: b, Cy, Sp, floor, ceiling, wall, lightAt, addWalk, addSolid, addIA, KIT, fr, one} = f, W = JW[j], c0 = CORE[j], c1 = c0 + CW;
     const ks = ORDER.filter(k => UNITS[k].J === j);
     const ext = {t: .2, h: FH};
     // 楼梯间：北半是平台（能走），南半是上下两跑楼梯（看得见、不能走）
-    floor(c0, 3.6, c1, D, 'terr', ['#bdb6a8']); ceiling(c0, 0, c1, D, '#efe6d6', FH - .02); addWalk(c0, 3.6, c1, D);
-    wall(c0, D, c1, D, [[c0 + .7, c0 + 1.9, 1.3, 2.4, 'win']], {...ext, out: 'N', outer: OUT.N}); wall(c0, 0, c1, 0, [[c0 + 1.0, c0 + 1.6, 1.4, 2.0, 'win']], {...ext, out: 'S', outer: OUT.S});
-    floor(c0, 0, c1, 3.6, 'terr', ['#b4ad9f']);
-    {const m = c0 + 1.3; for (let i = 0; i < 9; i++) {const v = 3.6 - (i + 1) * .32; b(m + .04, c1 - .08, 0, (i + 1) * .16, v, v + .32, i % 2 ? '#c4bdae' : '#bcb5a6');}   // 往 4 楼的那一跑（东半）
-      b(m - .04, m + .04, 0, 1.0, .7, 3.6, '#d8d2c6'); b(m - .05, m + .05, 1.0, 1.05, .7, 3.6, '#6a6e6c'); b(c0 + .1, m - .04, 0, .95, 3.55, 3.6, '#6a6e6c'); addSolid(c0, 0, c1, 3.62, 0, 1.6);}   // 往下那跑在栏杆后面
-    lightAt(c0 + 1.3, 6.0, 3.0, 2.6); Cy(c0 + 1.3, 6.0, .005, 2.45, FH - .02, '#2a2a2a', 4); Sp(c0 + 1.3, 2.4, 6.0, .06, f.lampM, 1);
-    addIA({id: 'down', u: c0 + 1.3, v: 7.6, r: .75, label: () => ['下楼', '金尚小区 · 回到楼下'], act: () => goDown(j)});
+    floor(c0, 3.6 * K, c1, D, 'terr', ['#bdb6a8']); ceiling(c0, 0, c1, D, '#efe6d6', FH - .02); addWalk(c0, 3.6 * K, c1, D);
+    wall(c0, D, c1, D, [[c0 + .7 * K, c0 + 1.9 * K, 1.3, 2.4, 'win']], {...ext, out: 'N', outer: OUT.N}); wall(c0, 0, c1, 0, [[c0 + 1.0 * K, c0 + 1.6 * K, 1.4, 2.0, 'win']], {...ext, out: 'S', outer: OUT.S});
+    floor(c0, 0, c1, 3.6 * K, 'terr', ['#b4ad9f']);
+    {const m = c0 + CW / 2; for (let i = 0; i < 9; i++) {const v = 3.6 * K - (i + 1) * .32 * K; b(m + .04, c1 - .08, 0, (i + 1) * FH / 18, v, v + .32 * K, i % 2 ? '#c4bdae' : '#bcb5a6');}   // 往 4 楼的那一跑（东半）
+      b(m - .04, m + .04, 0, 1.0, .7 * K, 3.6 * K, '#d8d2c6'); b(m - .05, m + .05, 1.0, 1.05, .7 * K, 3.6 * K, '#6a6e6c'); b(c0 + .1, m - .04, 0, .95, 3.6 * K - .05, 3.6 * K, '#6a6e6c'); addSolid(c0, 0, c1, 3.6 * K + .02, 0, 1.6);}   // 往下那跑在栏杆后面
+    lightAt(c0 + CW / 2, 6.0 * K, 3.0, 2.6); Cy(c0 + CW / 2, 6.0 * K, .005, 2.45, FH - .02, '#2a2a2a', 4); Sp(c0 + CW / 2, 2.4, 6.0 * K, .06, f.lampM, 1);
+    addIA({id: 'down', u: c0 + CW / 2, v: 7.6 * K, r: .75, label: () => ['下楼', '金尚小区 · 回到楼下'], act: () => goDown(j)});
     // 两户
     for (const k of ks) {const U = UNITS[k], o = U.u0 - JOFF[j], R = (u0, v0, u1, v1) => [o + u0, v0, o + u1, v1];
       for (const [n, u0, v0, u1, v1] of U.rooms) {const r = R(u0, v0, u1, v1); floor(...r, n === '阳台' ? 'terr' : 'cement', n === '阳台' ? ['#b8b2a6'] : CONC); if (n !== '阳台') ceiling(...r, '#f2e8d8'); addWalk(...r);}
@@ -209,7 +221,7 @@ export function makeJinshang(ctx) {
     for (const [u0, v0, u1, v1, ops] of U.iw) for (const [a, b] of ops || []) L.push(v0 === v1 ? {line: 'v', c: v0, a, b, y0: 0, y1: 2.1, full: true} : {line: 'u', c: u0, a, b, y0: 0, y1: 2.1, full: true});
     return L;}
   const half = (U, line, c) => (line === 'u' ? (c < .01 || c > U.W - .01) : (c < .01 || c > D - .01)) ? .1 : .06;   // 外墙 / 户墙厚 0.2、内墙 0.12
-  function finish(K, U, o, s, st, R) {const r = roomOf(U, s[3], s[4]); if (!r) return; const wet = !!WET[r[0]], H = 2.75;
+  function finish(K, U, o, s, st, R) {const r = roomOf(U, s[3], s[4]); if (!r) return; const wet = !!WET[r[0]], H = HI;
     const rs = [r]; if (LIVING[r[0]]) for (const q of U.rooms) if (q[0] === '过道' || q[0] === '走廊' || q[0] === '') rs.push(q);
     for (const q of rs) K.floor(o + q[1], q[2], o + q[3], q[4], st, wet);
     for (const b of R.bulbs) if (rs.some(q => b.u >= q[1] && b.u <= q[3] && b.v >= q[2] && b.v <= q[4])) {b.hide = true; K.at(o + b.u, b.v, [0, 1]); ceilingLamp(K, wet ? 'modern' : st, H);}
@@ -286,13 +298,13 @@ export function makeJinshang(ctx) {
   // 宠物用品（第②种接法，地编调）：order({kind: 'pet', …}) 送到当前设定的家；addPetItems 注册商品给网购「宠物」页签
   {const PET = makePetParcels(ctx, {clock, toast, emitL}), order0 = decor.order;
     Object.assign(ctx.decor, {order: (id, st) => id && typeof id === 'object' ? PET.order(id) : order0(id, st), addPetItems: PET.addPetItems, petItems: PET.items, petShip: PET.ship, petBoxes: PET.boxes, petSpot: PET.spot, petHome: PET.curHome, homeName: PET.homeName});}
-  fl.J1 = makeFlat(ctx, {id: 'jinshang_1', home: 'jinshang', name: '金尚小区 · 1 单元 3 楼', O: {x: SITE.x, z: SITE.z, a: SITE.a, y: Y3}, W: JW.J1, D, H: 2.75, bb: [-.2, -1.4, JW.J1, D + .2], style: STY, build: f => buildJ(f, 'J1')});
-  {const [x, z] = L2W(JOFF.J2, 0); fl.J2 = makeFlat(ctx, {id: 'jinshang_2', home: 'jinshang', name: '金尚小区 · 2 单元 3 楼', O: {x, z, a: SITE.a, y: Y3}, W: JW.J2, D, H: 2.75, bb: [0, -1.4, JW.J2 + .2, D + .2], style: STY, build: f => buildJ(f, 'J2')});}
+  fl.J1 = makeFlat(ctx, {id: 'jinshang_1', home: 'jinshang', name: '金尚小区 · 1 单元 3 楼', O: {x: SITE.x, z: SITE.z, a: SITE.a, y: Y3}, W: JW.J1, D, H: HI, bb: [-.2, -1.4, JW.J1, D + .2], style: STY, build: f => buildJ(f, 'J1')});
+  {const [x, z] = L2W(JOFF.J2, 0); fl.J2 = makeFlat(ctx, {id: 'jinshang_2', home: 'jinshang', name: '金尚小区 · 2 单元 3 楼', O: {x, z, a: SITE.a, y: Y3}, W: JW.J2, D, H: HI, bb: [0, -1.4, JW.J2 + .2, D + .2], style: STY, build: f => buildJ(f, 'J2')});}
 
   // ---- 选户型（买下以后选一户；选定前可以改，第二批装修开始后锁定）----
   function choose(k) {if (!owned()) return false; ST.pick = k; saveST(); for (const q of ORDER) rebuild(q); syncDoor(); toast(`选好了 · ${UNITS[k].n}`, `金尚小区 ${UNITS[k].J === 'J1' ? 1 : 2} 单元 3 楼 · 主卧地上有张床垫`); ctx.emit && ctx.emit('jinshang', k); return true;}
   function openPicker() {const f = fl.J1; if (!owned()) {toast('金尚小区 · 简装房', '先在「房产」里买下'); return;}
-    f.menu('金尚小区 · 选户型', '3 楼四户任选一户 · 户型图在「房产」里看', ORDER.map(k => ({n: `${UNITS[k].n} · ${UNITS[k].area} ㎡${ST.pick === k ? ' ✓' : ''}`, sub: {A: '客餐厅朝南带阳台 · 主卧 13.6 ㎡ · 适合一两个人', B: '30 ㎡ 大客餐厅 · 单独洗衣间', C: '主卧 + 次卧 + 书房 · 客厅东面山墙也有窗', D: '三房两厅 · 主卧 16 ㎡ · 南面三个房间'}[k], act: () => choose(k)})));}
+    f.menu('金尚小区 · 选户型', '3 楼四户任选一户 · 户型图在「房产」里看', ORDER.map(k => ({n: `${UNITS[k].n} · ${UNITS[k].area} ㎡${ST.pick === k ? ' ✓' : ''}`, sub: {A: `客餐厅朝南带阳台 · 主卧 ${Math.round(13.6 * K * K)} ㎡ · 适合一两个人`, B: `${Math.round(30 * K * K)} ㎡ 大客餐厅 · 单独洗衣间`, C: '主卧 + 次卧 + 书房 · 客厅东面山墙也有窗', D: `三房两厅 · 主卧 ${Math.round(16 * K * K)} ㎡ · 南面三个房间`}[k], act: () => choose(k)})));}
   const syncDoor = () => {try {const h = ctx.homes && ctx.homes.byId && ctx.homes.byId('jinshang'); const k = pick(); if (h && k) {const s = stand(UNITS[k].J); h.door = {x: s.x, z: s.z, yaw: s.yaw};}} catch (e) {}};
   if (ctx.on) ctx.on('home_buy', id => {if (id === 'jinshang') setTimeout(() => {syncDoor(); if (!pick()) openPicker();}, 600);});
   setTimeout(syncDoor, 3000);
@@ -301,7 +313,7 @@ export function makeJinshang(ctx) {
   const stand = j => {const du = j === 'J1' ? ENT[0] : ENT[1], [x, z] = L2W(du, D + 2.2), [tx, tz] = L2W(du, D); return {x, z, yaw: Math.atan2(tx - x, tz - z)};};
   const P_ = () => ctx.__P;
   function goUp(j) {const f = fl[j]; f.ensure(); const P = P_(); if (!P) return; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
-    const cu = JOFF[j] + CORE[j] + 1.3; f.cut('🚶 爬楼梯…', '一楼、二楼……到 3 楼', () => {const [x, z] = L2W(cu, 6.6), [tx, tz] = L2W(cu, 3.6); P.x = x; P.z = z; P.y = Y3; P.vy = 0; P.yaw = Math.atan2(tx - x, tz - z); P.pitch = 0;},
+    const cu = JOFF[j] + CORE[j] + CW / 2; f.cut('🚶 爬楼梯…', '一楼、二楼……到 3 楼', () => {const [x, z] = L2W(cu, 6.6 * K), [tx, tz] = L2W(cu, 3.6 * K); P.x = x; P.z = z; P.y = Y3; P.vy = 0; P.yaw = Math.atan2(tx - x, tz - z); P.pitch = 0;},
       () => {const k = pick(); toast(`金尚小区 · ${j === 'J1' ? 1 : 2} 单元 3 楼`, k ? (UNITS[k].J === j ? `${UNITS[k].n} 是你家` : '你家在另一个单元') : owned() ? '还没选户型 · 进屋在主卧床垫那里按 F 选' : '四户都空着 · 随便进去看');}, 2000);}
   function goDown(j) {const P = P_(); if (!P) return; const s = stand(j); fl[j].cut('🚶 下楼…', '三楼、二楼……', () => {if (ctx.teleport) ctx.teleport(s.x, s.z); P.x = s.x; P.z = s.z; P.y = ctx.ground(s.x, s.z); P.vy = 0; P.yaw = s.yaw + Math.PI;}, () => toast('金尚小区', '金尚路 · 楼下就是小区花园'), 1600);}
   let nearDoor = null;
@@ -315,5 +327,5 @@ export function makeJinshang(ctx) {
     if (n !== nearDoor) {nearDoor = n; UI.prompt('jinshang_door', n ? '按 F · 上楼' : '', n ? `金尚小区 · ${n === 'J1' ? 1 : 2} 单元 · 3 楼` : '');}
   });
   addEventListener('keydown', e => {if (e.code !== 'KeyF' || e.repeat || !nearDoor || !walkMode() || UI.busy()) return; e.stopImmediatePropagation(); e.preventDefault(); const j = nearDoor; nearDoor = null; UI.prompt('jinshang_door', ''); goUp(j);}, true);
-  return ctx.homeJinshang = {fl, UNITS, pick, choose, openPicker, SITE, Y3, g0, L2W, W2L, stand, goUp, goDown, decor, rebuild, appl: A};
+  return ctx.homeJinshang = {fl, UNITS, JOFF, D, pick, choose, openPicker, SITE, Y3, g0, L2W, W2L, stand, goUp, goDown, decor, rebuild, appl: A};
 }

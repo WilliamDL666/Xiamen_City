@@ -9,9 +9,9 @@
 // 第二批（12-11）：狗（7 个品种，dog_<品种>.glb）——狗粮、狗碗、狗窝分开；带出门：狗牵绳、猫装猫包，跟在身后 1.5～3 米，
 //   离开 25 米或卡住就瞬移到身后；开车坐副驾、骑电动车蹲踏板；一次只带一只（S.out，不存档：读档时都在家）。
 // 对外：ctx.pets = {list, at(home), add(o), canAdd(home), pickHome(), kibble(kind), eatKibble(kind), body(id), out(), HOMES, MAX}
-import {makeCat} from './cat.js?v=780';
-import {BREED, dressCat, rollTraits, traitTags, CAT_NAMES, DOG_NAMES, dogUrl} from './pet_breeds.js?v=780';
-import {SLOTS} from './decor_data.js?v=780';
+import {makeCat} from './cat.js?v=781';
+import {BREED, dressCat, rollTraits, traitTags, CAT_NAMES, DOG_NAMES, dogUrl} from './pet_breeds.js?v=781';
+import {SLOTS} from './decor_data.js?v=781';
 
 export const PET_HOMES = ['dijing', 'conrad', 'bnb', 'lianban', 'shangcheng', 'hupan', 'taiwan', 'jinshang'];
 
@@ -63,13 +63,13 @@ export function makePets(ctx) {
 
   // ---- 每套家的格子：有 homeGrid 用它；套房（homeFlats）自己划 0.5 米格 ----
   const flatOf = h => {const F = ctx.homeFlats || {};
-    if (h === 'jinshang') {const J = ctx.homeJinshang, k = J && J.pick && J.pick(); if (!k) return null; const U = J.UNITS[k]; return {f: F[U.J === 'J1' ? 'jinshang_1' : 'jinshang_2'], U, o: U.u0 - (U.J === 'J1' ? 0 : 21.0)};}
+    if (h === 'jinshang') {const J = ctx.homeJinshang, k = J && J.pick && J.pick(); if (!k) return null; const U = J.UNITS[k]; return {f: F[U.J === 'J1' ? 'jinshang_1' : 'jinshang_2'], U, o: U.u0 - (U.J === 'J1' ? 0 : J.JOFF ? J.JOFF.J2 : 21.0)};}
     return F[h] ? {f: F[h]} : null;};
   const grids = {};
   function flatGrid(h) {
     const fo = flatOf(h); if (!fo || !fo.f) return null; const {f, U, o} = fo, s = .5;
     let u0 = 1e9, v0 = 1e9, u1 = -1e9, v1 = -1e9;
-    const lim = U ? [o, -.05, o + U.W, 9.5] : [-45, -45, 45, 45];   // 金尚只划选定那一户（不要阳台：v < 0）
+    const lim = U ? [o, -.05, o + U.W, (U.D || 8.4) + 1.1] : [-45, -45, 45, 45];   // 金尚只划选定那一户（不要阳台：v < 0）
     for (let u = lim[0]; u <= lim[2]; u += .25) for (let v = lim[1]; v <= lim[3]; v += .25) if (f.walkable(u, v)) {u0 = Math.min(u0, u); v0 = Math.min(v0, v); u1 = Math.max(u1, u); v1 = Math.max(v1, v);}
     if (u0 > u1) return null;   // 还没盖（套房走近才盖）
     const w = Math.ceil((u1 - u0) / s), hh = Math.ceil((v1 - v0) / s), cells = new Uint8Array(w * hh).fill(1), Y = f.Y;

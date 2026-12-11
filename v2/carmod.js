@@ -19,7 +19,7 @@ import * as THREE from 'three';
 export const PAINT = {paint_pearl: '#e9e6df', paint_ocean: '#1f6fb2', paint_black: '#1b1c1e', paint_champagne: '#b9a37c'};
 const FILE = {wheel_silver: 'carmod_wheel_silver', wheel_bronze: 'carmod_wheel_bronze', sticker_egret: 'carmod_sticker_egret', spoiler_carbon: 'carmod_spoiler_carbon'};
 const GL = new GLTFLoader(), cache = {};
-const load = id => cache[id] || (cache[id] = GL.loadAsync(`../assets/bld/${FILE[id]}.glb?v=780`).then(g => {g.scene.traverse(o => {if (o.isMesh) {o.castShadow = true; o.material.userData.toy = true; if (/mod_(silver|bronze|nut)/.test(o.material.name)) {o.material.metalness = .45; o.material.roughness = .3;} if (/sticker/.test(o.material.name)) {o.material.side = THREE.DoubleSide; o.material.polygonOffset = true; o.material.polygonOffsetFactor = -2; o.castShadow = false;}}}); return g.scene;}));
+const load = id => cache[id] || (cache[id] = GL.loadAsync(`../assets/bld/${FILE[id]}.glb?v=781`).then(g => {g.scene.traverse(o => {if (o.isMesh) {o.castShadow = true; o.material.userData.toy = true; if (/mod_(silver|bronze|nut)/.test(o.material.name)) {o.material.metalness = .45; o.material.roughness = .3;} if (/sticker/.test(o.material.name)) {o.material.side = THREE.DoubleSide; o.material.polygonOffset = true; o.material.polygonOffsetFactor = -2; o.castShadow = false;}}}); return g.scene;}));
 
 const rootOf = car => car && (car.group || car);
 // 哪台车：车库 model(id) 的 src 是 'cars:car_xxx'；直接给 Object3D 时看 userData.carId（没有就不按车型限制）

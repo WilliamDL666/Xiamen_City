@@ -192,6 +192,30 @@ for (const id in SCALE) {const P = PLANS[id], C = SCALE[id]; if (!P || OLDHOME) 
     const [a, b] = wide ? [v0 * C.k, v1 * C.k] : Wp.door(v0, v1, 'v'); return [Wp.u(u0), a, Wp.u(u1), b, ...r];});
   P.furn = (P.furn || []).map(([t, u, v, ...r]) => [t, Wp.u(u), Wp.v(v), ...r]);}
 
+// 金尚 ×1.25（总策划 12-12）：一户一户按自己的墙线放大（阳台进深 1.3 不变）；home_jinshang.js 的 UNITS、decor_data.js 的 SLOTS、这里的户型图同一套换算
+export const JS_K = OLDHOME ? 1 : 1.25;
+export function jsWarp(rooms, W, D) {const U = new Set([0, W]), V = new Set([-1.3, 0, D]); for (const r of rooms) {U.add(r[1]); U.add(r[3]); V.add(r[2]); V.add(r[4]);}
+  return makeWarp(JS_K, [...U].sort((a, b) => a - b), [...V].sort((a, b) => a - b));}
+// 家具位 [{t, u, v, f}] → [[u, v]]：背后那面墙 1.3 米以内的贴着墙走（离墙距离不变），床头柜跟着最近的床走，其余照常放大
+const JFC = {W: [1, 0], E: [-1, 0], S: [0, 1], N: [0, -1]};
+export function jsFurn(Wp, rooms, items) {
+  const inR = (r, u, v) => u >= r[1] - 1e-6 && u <= r[3] + 1e-6 && v >= r[2] - 1e-6 && v <= r[4] + 1e-6;
+  const out = items.map(({u, v, f}) => {const F = JFC[f], r = F && rooms.find(q => q[0] !== '阳台' && inR(q, u, v)); let nu = Wp.u(u), nv = Wp.v(v);
+    if (r) {if (F[0]) {const e = F[0] > 0 ? r[1] : r[3]; if (Math.abs(u - e) <= 1.3) nu = Wp.u(e) + u - e;} else {const e = F[1] > 0 ? r[2] : r[4]; if (Math.abs(v - e) <= 1.3) nv = Wp.v(e) + v - e;}}
+    return [nu, nv];});
+  items.forEach((x, i) => {if (x.t !== 'nightstand') return; let b = -1, bd = 9; items.forEach((y, j) => {if (/bed/.test(y.t)) {const d = Math.hypot(y.u - x.u, y.v - x.v); if (d < bd) {bd = d; b = j;}}});
+    if (b >= 0) out[i] = [out[b][0] + x.u - items[b].u, out[b][1] + x.v - items[b].v];});
+  return out;}
+if (JS_K !== 1) for (const id of ['jinshang', 'jinshang_b', 'jinshang_c', 'jinshang_d']) {const P = PLANS[id]; if (!P) continue; const k = JS_K, R0 = P.rooms, Wp = jsWarp(R0, P.W, P.D);
+  P.W = +(P.W * k).toFixed(3); P.D = +(P.D * k).toFixed(3); P.area = P.area.replace(/(\d+)\s*㎡/, (m, a) => `${Math.round(a * k * k)} ㎡（放大后）`);
+  P.rooms = R0.map(([n, u0, v0, u1, v1, ...r]) => {const [a, b] = Wp.eu(u0, u1), [c, d] = Wp.ev(v0, v1); return [n, a, c, b, d, ...r];});
+  P.win = (P.win || []).map(([u0, v0, u1, v1]) => v0 === v1 ? [u0 * k, Wp.v(v0), u1 * k, Wp.v(v1)] : [Wp.u(u0), v0 * k, Wp.u(u1), v1 * k]);
+  P.doors = (P.doors || []).map(([u0, v0, u1, v1, ...r]) => {const wide = r[1] === 0 || r[1] === 's';
+    if (v0 === v1) {const [a, b] = wide ? [u0 * k, u1 * k] : Wp.door(u0, u1, 'u'); return [a, Wp.v(v0), b, Wp.v(v1), ...r];}
+    const [a, b] = wide ? [v0 * k, v1 * k] : Wp.door(v0, v1, 'v'); return [Wp.u(u0), a, Wp.u(u1), b, ...r];});
+  const fo = jsFurn(Wp, R0, (P.furn || []).map(x => ({t: x[0], u: x[1], v: x[2], f: x[5]}))); P.furn = (P.furn || []).map((x, i) => [x[0], fo[i][0], fo[i][1], ...x.slice(3)]);
+  if (P.door) P.door = [Wp.u(P.door[0]), Wp.door(P.door[1], P.door[1] + .9, 'v')[0], ...P.door.slice(2)];}
+
 // ---------- 户型图（照贝壳 / 链家 / 安居客挂牌户型图的画法）----------
 // 白底；粗黑实心墙（外墙厚、内墙薄）；窗是墙上留空 + 细三线；门画门扇 + 开启弧线，推拉门画两条错开的细框；阳台浅蓝底 + 外沿栏杆双线；
 // 家具用简笔图标；每间写房间名 + 面积；四周标尺寸线（毫米）；右上指北针；底部写户型、建筑面积
