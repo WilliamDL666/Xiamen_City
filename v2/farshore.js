@@ -6,7 +6,7 @@
 // 山是一张顶点色网格（雾里慢慢淡掉），不挡人不挡车。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
-export function makeFarShore(ctx) {
+export async function makeFarShore(ctx) {
   const {THREE, scene} = ctx, PI = Math.PI;
   const G = [], col = (g, c) => {g = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'color') g.deleteAttribute(k); if (!g.attributes.normal) g.computeVertexNormals();
     if (!g.attributes.color) {const cc = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([cc.r, cc.g, cc.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3));} return g;};
@@ -68,7 +68,22 @@ export function makeFarShore(ctx) {
     // 往外 5 米落在机场岛或连城海堤上的不做
     const O = AO, rl = Math.hypot(.766, -.643), rx = .766 / rl, rz = -.643 / rl, nx = -rz, nz = rx, onAirport = (x, z) => {const dx = x - O[0], dz = z - O[1], r = dx * rx + dz * rz, n = dx * nx + dz * nz; if (r > -640 && r < 640 && n > -120 && n < 470) return true;
       const {a, b, hw} = CW, er = b[0] - a[0], en = b[1] - a[1], t = ((r - a[0]) * er + (n - a[1]) * en) / (er * er + en * en); return t > -.05 && t < 1.05 && Math.hypot(r - a[0] - er * t, n - a[1] - en * t) < hw + 1;};
-    const flush = () => {if (run.length > 1) seawall(run, 0, -1, (x) => onAirport(x, ZE - 5)); run = [];};
+    // 地编 12-12 空气墙返修：护岸线正好压在沿海路上的那几段（附近 5 米内有东西走向的车道）不建 —— 原来栏杆和碰撞都压在路面上，
+    //   沿海路开车走路被一道看不见的墙挡住（路面上栏杆被树挡着看不清）。往北穿过护岸线的路照旧挡（再往北游戏里是海），那里栏杆横在路上看得见
+    const SD = await (ctx.streetData || Promise.resolve(null)).catch(() => null), ALONG = new Map();
+    if (SD && SD.lanes && !/[?&]oldseawall\b/.test(location.search)) for (const l of SD.lanes) {const p = l.p;
+      for (let k = 0; k < p.length; k++) {if (Math.abs(p[k][1] - ZE) > 6) continue; const a = p[Math.max(0, k - 1)], b = p[Math.min(p.length - 1, k + 1)], dx = b[0] - a[0], dz = b[1] - a[1], d = Math.hypot(dx, dz) || 1;
+        if (Math.abs(dz) / d < .6) {const key = Math.floor(p[k][0] / 8); ALONG.set(key, (ALONG.get(key) || []).concat([p[k]]));}}}
+    const along = (x, z) => {for (let a = -1; a <= 1; a++) for (const q of ALONG.get(Math.floor(x / 8) + a) || []) if (Math.hypot(q[0] - x, q[1] - z) < 5) return true; return false;};
+    let nAlong = 0;
+    // 往北穿过护岸线、到地图边界断头的路：照旧挡，路口加一排红白水马，看得出路到头了（不是空气墙）
+    if (SD && SD.lanes && !/[?&]oldseawall\b/.test(location.search)) {const ends = [];
+      for (const l of SD.lanes) {const p = l.p; for (const k of [0, p.length - 1]) {const q = p[k], r = p[k === 0 ? Math.min(1, p.length - 1) : Math.max(0, p.length - 2)];
+        if (Math.abs(q[1] - ZE) > 3) continue; const dx = q[0] - r[0], dz = q[1] - r[1], d = Math.hypot(dx, dz) || 1; if (Math.abs(dz) / d < .6) continue;
+        if (ctx.ground(q[0], ZE + 3) <= 1 || ends.some(e => Math.abs(e - q[0]) < 7)) continue; ends.push(q[0]);}}
+      for (const x0 of ends) for (let i = -2; i <= 2; i++) {const x = x0 + i * 1.25, y = ctx.ground(x, ZE + 2.2); box(1.15, .8, .5, x, y + .4, ZE + 2.2, 0, i % 2 ? '#f2f2ee' : '#d8352a');}
+      ctx._seawallEnds = ends.length;}
+    const flush = () => {if (run.length > 1) seawall(run, 0, -1, (x, z) => onAirport(x, ZE - 5) || (along(x, z) && ++nAlong)); run = [];};
     for (let x = -4096; x <= 10752; x += 6) {const land = ctx.ground(x, ZE + 5) > 1 && (!CK || CK.get(Math.floor(x / CH) + ',' + ROW)); if (land) run.push([x, ZE]); else flush();} flush();}
   // 机场岛四周 + 连城海堤两边（照 airport.js 的机场坐标系；北缘护岸线以南的那段在城里，不做）
   {const O = AO, rl = Math.hypot(.766, -.643), rx = .766 / rl, rz = -.643 / rl, nx = -rz, nz = rx, P = (r, n) => [O[0] + rx * r + nx * n, O[1] + rz * r + nz * n];
@@ -84,6 +99,6 @@ export function makeFarShore(ctx) {
 
   const m = new THREE.MeshLambertMaterial({vertexColors: true}); m.userData.noToy = true;
   const me = new THREE.Mesh(mergeGeometries(G.map(g => col(g))), m); me.name = 'farshore'; me.receiveShadow = false; me.castShadow = false; me.frustumCulled = false; scene.add(me);
-  console.log(`远处对岸：北岸、西岸、断头收尾 2 处、护岸 ${WALLS.length} 段`);
+  console.log(`远处对岸：北岸、西岸、断头收尾 2 处、护岸 ${WALLS.length} 段（压在沿海路上让开 ${typeof nAlong === 'number' ? nAlong : 0} 处）`);
   return me;
 }

@@ -28,6 +28,16 @@ def main(src):
     manual = [it for it in A['items'] if not it.get('auto')]
     MP = [Polygon(it['p']).buffer(0) for it in manual]
     roads = {}
+    # 全城车道中心线（street.json lanes）：楼轮廓里落进车道点（2 米一探）就不补 —— 只查本块路面多边形会漏掉跨块的路（v746 原石滩酒店压在路上成了空气墙）
+    import shapely, numpy as np
+    from shapely.strtree import STRtree
+    LP = []
+    for l in json.load(open(os.path.join(ROOT, 'v2', 'data', 'street.json'), encoding='utf-8'))['lanes']:
+        p = l['p']
+        for k in range(len(p)):
+            LP.append(p[k])
+            if k + 1 < len(p): LP.append(((p[k][0] + p[k + 1][0]) / 2, (p[k][1] + p[k + 1][1]) / 2))
+    LP = np.array(LP); LT = STRtree(shapely.points(LP[:, 0], LP[:, 1]))
     out, sk = [], {'模型/手工': 0, '压路': 0}
     for o in O:
         i, j = map(int, o['ck'].split('_'))
@@ -45,6 +55,7 @@ def main(src):
                     except Exception: pass
             roads[o['ck']] = rr
         if sum(pg.intersection(r).area for r in roads[o['ck']]) > .2 * pg.area: sk['压路'] += 1; continue
+        if len(LT.query(pg.buffer(1.5), predicate='contains')): sk['压车道'] = sk.get('压车道', 0) + 1; continue
         t = o['t']; b = t['building']; a = pg.area; n = t.get('name', ''); hh = hsh(o['id'])
         if '禅院' in n or '寺' in n: h, s = 11, 'temple'
         elif b == 'hospital': h, s = 24, 'mid'

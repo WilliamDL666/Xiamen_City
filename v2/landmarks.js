@@ -1,8 +1,8 @@
 // 手工地标，按真实坐标摆：双子塔 + 世茂商场、演武大桥、中山路骑楼、海堤和鹭江道步道
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeMall} from './mall.js?v=757';
-import {makeLedShow} from './ledshow.js?v=757';
+import {makeMall} from './mall.js?v=758';
+import {makeLedShow} from './ledshow.js?v=758';
 
 export async function makeLandmarks(ctx, onp) {
   // 地编 降绘制（2026-11-30）：全城一张的大网格被 perf.js splitBig 切成 900 米一块，镜头前每块都算一次绘制（远到看不见的细东西也画）。
@@ -84,7 +84,7 @@ vec3 ledSample(vec3 P,out float um){
     // 生图建模：Blender 重建的双子塔 + 商场 + 帆形副楼（assets/bld/towers.glb，tools/v2/bld/b_towers.py），坐标系和旧 towers.glb / mall.glb 一样，一个文件替代两个。
     // 材质自带 userData.toy；两座塔的玻璃（tw_a_glass / tw_b_glass）换成带夜间灯光秀的版本；lit（商场里的暖光面）夜里亮
     const ledOf = m0 => {const m = m0.clone(); m.userData.toy = true; m.envMapIntensity = 1.1; m.onBeforeCompile = twLed.onBeforeCompile; m.customProgramCacheKey = () => 'twled-bld'; return m;};
-    const gl = await GL.loadAsync('../assets/bld/towers.glb?v=757');
+    const gl = await GL.loadAsync('../assets/bld/towers.glb?v=758');
     gl.scene.position.set(TW.x, g0 - .5, TW.z); gl.scene.rotation.y = TH; gl.scene.updateMatrixWorld(true);
     const ledM = new Map(), litMs = new Set(), TWPLAIN = [];
     gl.scene.traverse(o => {
@@ -127,7 +127,8 @@ vec3 ledSample(vec3 P,out float um){
     onp(.2);
     onp(.35);
     // 东南角的椭圆穹顶裙房：新模型里有了，这里只留碰撞
-    {const r = []; for (let k = 0; k < 24; k++) {const a = k / 24 * Math.PI * 2, q = L2W(122 + Math.cos(a) * 28.5, -10 + Math.sin(a) * 21.5); r.push([q.x, q.z]);} addColl(r);}
+    // 地编 12-12 空气墙返修：生图建模 Blender 重建的 towers.glb 里东南角已经没有这个穹顶了（实地是一片路面、树），这圈碰撞成了马路上看不见的墙（车道从中间穿过）→ 不再加；?olddome 恢复
+    if (/[?&]olddome\b/.test(location.search)) {const r = []; for (let k = 0; k < 24; k++) {const a = k / 24 * Math.PI * 2, q = L2W(122 + Math.cos(a) * 28.5, -10 + Math.sin(a) * 21.5); r.push([q.x, q.z]);} addColl(r);}
     // 正门玻璃门厅 + 门头字
     const ENTM = new THREE.MeshStandardMaterial({emissive: '#ffffff', emissiveIntensity: .2, roughness: .1, metalness: .3}), ENTSIGN = [];
     {const fr = new THREE.MeshStandardMaterial({color: '#f4f3ef', roughness: .35, metalness: .1}), put = (g, m, lx, y, lz, ry = 0) => {const p = L2W(lx, lz), o = new THREE.Mesh(g, m); o.position.set(p.x, g0 - .5 + y, p.z); o.rotation.y = TH + ry; o.castShadow = true; scene.add(o); return o;};
@@ -170,13 +171,13 @@ vec3 ledSample(vec3 P,out float um){
     // A 塔（300 米那栋）里面：电梯上 37F 康莱德空中大堂、45F 海景套房、55F 云上厦门观光厅、58F 户外空中步道（tower.js）
     // 加载提速（生图建模）：A 塔室内（tower.js）+ 大门招牌挪到开场后的后台任务（ctx.deferBuild）；玩家开局就在塔边（读档在里面）时 main.js 会在开场前先建好
     (ctx.deferBuild = ctx.deferBuild || []).push({name: '双子塔室内', x: TW.x, z: TW.z, r: 320, run: async () => {
-    try {const tall = twMeshes.reduce((a, m) => {m.geometry.computeBoundingBox(); return !a || m.geometry.boundingBox.max.y > a.geometry.boundingBox.max.y ? m : a;}, null); const {makeTowerInterior} = await import('./tower.js?v=757'); ctx.towerA = await makeTowerInterior(ctx, {TW, MALL, mesh: tall});} catch (e) {console.error('双子塔室内', e);}
-    try {const {makeEntranceSigns} = await import('./entrance_signs.js?v=757'); ctx.entranceSigns = makeEntranceSigns(ctx);} catch (e) {console.error('大门招牌', e);}
+    try {const tall = twMeshes.reduce((a, m) => {m.geometry.computeBoundingBox(); return !a || m.geometry.boundingBox.max.y > a.geometry.boundingBox.max.y ? m : a;}, null); const {makeTowerInterior} = await import('./tower.js?v=758'); ctx.towerA = await makeTowerInterior(ctx, {TW, MALL, mesh: tall});} catch (e) {console.error('双子塔室内', e);}
+    try {const {makeEntranceSigns} = await import('./entrance_signs.js?v=758'); ctx.entranceSigns = makeEntranceSigns(ctx);} catch (e) {console.error('大门招牌', e);}
     }});
     // 商场走廊里能玩的东西：小火车、抓娃娃、打地鼠、投篮、美食广场、影城……（mall_more.js）
-    try {const {makeMallMore} = await import('./mall_more.js?v=757'); ctx.mallMore = makeMallMore(ctx, MALL);} catch (e) {console.error('商场里的玩意', e);}
+    try {const {makeMallMore} = await import('./mall_more.js?v=758'); ctx.mallMore = makeMallMore(ctx, MALL);} catch (e) {console.error('商场里的玩意', e);}
     // 地编 12-11：商场室内（约 53 MB）离开 700 米、看不见时压缩释放，走近 560 米内分帧还原（geo_sleep.js）
-    try {const {makeGeoSleep} = await import('./geo_sleep.js?v=757'); makeGeoSleep(ctx, {name: '商场室内', group: MALL.inner, x: TW.x, z: TW.z});} catch (e) {console.error('商场室内睡眠', e);}
+    try {const {makeGeoSleep} = await import('./geo_sleep.js?v=758'); makeGeoSleep(ctx, {name: '商场室内', group: MALL.inner, x: TW.x, z: TW.z});} catch (e) {console.error('商场室内睡眠', e);}
     // 大门看得见（地编 D7）：门头招牌、地面发光引导、商场里去 A 塔电梯的指路、A 塔 3号入口（entrance_signs.js，位置取自 entrances.js）
     // 大门招牌（entrance_signs.js）要用到 ctx.towerA，跟 A 塔室内一起放进上面那个后台任务里建
     // 新引擎曝光和环境光不一样：室内自发光压一压
@@ -196,7 +197,7 @@ vec3 ledSample(vec3 P,out float um){
   // ===================== 演武大桥 + 两头的匝道高架 =====================
   // 地编 Claude 2026-12-06 高架统一重做（任务书 docs/会话笔记/高架统一重做_任务书.md）：全城车行高架改由 viaduct.js / viaduct_core.js 一条流程生成；
   //   下面这一大段原样留着对比：网址带 ?olddeck 看 v=654 的样子，?olddeck=539 / ?olddeck=537 看更早的
-  if (!/[?&]olddeck/.test(location.search)) {const {buildViaducts} = await import('./viaduct.js?v=757'); await buildViaducts(ctx, {farTiles, updaters});}
+  if (!/[?&]olddeck/.test(location.search)) {const {buildViaducts} = await import('./viaduct.js?v=758'); await buildViaducts(ctx, {farTiles, updaters});}
   else {
     // 高度在数据管线里按 OSM 节点连接算好了（落地点、跨不跨路、匝道顺坡爬到主线）
     // 地编（2026-12-02，用户反馈「路上会有这样的东西挡住」，思明南路口那截一人高的灰墙 + 三角梅）：OSM 的人行桥里有一批桥面只比地面高 0~4 米、底下是陆地的
@@ -206,7 +207,7 @@ vec3 ledSample(vec3 P,out float um){
     const DC = W.decks.map(clr), ends = d => [d.p[0], d.p[d.p.length - 1]];
     const lowFoot = W.decks.map((d, i) => d.k === 'foot' && DC[i].mx < 4.5 && DC[i].land > .5 && !W.decks.some((e, j) => j !== i && DC[j].mx >= 4.5 && ends(d).some(a => e.p.some(b => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1.5))));
     // 每条桥面对回 OSM 的路名、ref、等级、单行（tools/v2/deck_meta.py 从 raw/osm3/osm.json 生成，和 world.json decks 一一对应）
-    const META = await fetch('data/deck_meta.json?v=757').then(r => r.json()).catch(() => []);
+    const META = await fetch('data/deck_meta.json?v=758').then(r => r.json()).catch(() => []);
     // 地编 2026-12-03 高架按走廊手工设计（用户：「按照真实地图，真实高架情况」）：data/viaduct_design.json（tools/v2/viaduct_design.py 生成）里有的桥面，
     //   中线用设计好的线代替（双幅主线拉开留中央隔离带、匝道从外侧按渐变段分出去），车道数照设计；高度、护栏、分流鼻、桥墩、碰撞照下面的标准流程。?olddesign 看原来的 OSM 线
     const DESIGN = /olddesign|[?&]olddeck=5|[?&]oldstd(&|$)/.test(location.search) ? new Map() : new Map(((await fetch('data/viaduct_design.json', {cache: 'no-cache'}).then(r => r.json()).catch(() => ({}))).roads || []).map(r => [r.id, r]));
@@ -274,7 +275,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
     const HCPIER = !/oldhaicang/.test(location.search);
     const segs = [], BC = [];
     // 哪些桥面、哪一侧、哪一段挨着住宅楼要装声屏障：tools/v2/deck_noise.py 算好的 {桥面编号: [[起点弧长, 终点弧长, 侧], ...]}
-    const NOISE = await fetch('data/deck_noise.json?v=757').then(r => r.json()).catch(() => ({}));
+    const NOISE = await fetch('data/deck_noise.json?v=758').then(r => r.json()).catch(() => ({}));
     ways.forEach((w, i) => {w.i = i; w.noise = NOISE[i];});
     const P3 = (a, b, c) => [a, b, c];
     for (const w of ways) {
@@ -998,12 +999,12 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
 
   // ===================== 中山路骑楼 =====================
   {
-    const QK = await (await fetch('../assets/qilou/kit.json?v=757')).json();
+    const QK = await (await fetch('../assets/qilou/kit.json?v=758')).json();
     const qShop = new THREE.MeshStandardMaterial({color: '#e8e2d6', emissive: '#ffe2b8', emissiveIntensity: .3, roughness: .4});
     const qGlow = new THREE.MeshStandardMaterial({color: '#9fd0f2', emissive: '#ffc46b', emissiveIntensity: 0, roughness: .25});   // 玩具风：骑楼窗户是浅天蓝玻璃（夜里照旧亮暖黄灯）
     const bodyMats = [];
     const QV = await Promise.all(Object.entries(QK).map(async ([name, info]) => {
-      const gl = await GL.loadAsync(`../assets/qilou/${name}.glb?v=757`); gl.scene.updateMatrixWorld(true); const parts = {};
+      const gl = await GL.loadAsync(`../assets/qilou/${name}.glb?v=758`); gl.scene.updateMatrixWorld(true); const parts = {};
       gl.scene.traverse(o => {if (!o.isMesh) return; const g = o.geometry.clone().applyMatrix4(o.matrixWorld); const k = /glow/.test(o.name) ? 'glow' : /shop/.test(o.name) ? 'shop' : 'body';
         if (k === 'body') {const m = o.material; m.userData.toyWin = true; m.userData.desat = .65; m.color.set(['#f6efe2', '#f1e8d6', '#f8f3ea', '#efe5d0', '#f4ecdc'][Object.keys(QK).indexOf(name) % 5]).multiplyScalar(1.12); m.emissiveMap = m.map;   /* 百度街景 2020 中山路：骑楼是米白、象牙白的石材立面，按型号只差一点点冷暖 */ m.emissive = new THREE.Color('#ffcf8a'); m.emissiveIntensity = 0; m.roughness = .85; bodyMats.push(m); parts.body = {g, m};} else parts[k] = {g};});
       return {name, ...info, parts, inst: []};
@@ -1315,7 +1316,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
     // 地形网格面 4 米一个顶点，挨着海堤那一窄条还可能比海面低、露出海水；这条板子盖住它，铺装边也顺着岸线走（原来是锯齿状的大块铺装一直伸到水边）
     // 地编 2026-12-10 路面返修：步道板让路——data/prom_w.json（tools/v2/prom_width.py）记着每 4 米一小段最多铺多宽才不压车行道（海边路面上的褐色块）；
     //   板子还是铺满 5 米（要盖住海堤边地形网格陷下去、露出海水的那一窄条），只是压到车行道的外侧那部分改用沥青，看着就是路面一直铺到海堤
-    const PW = await fetch('data/prom_w.json?v=757').then(r => r.json()).catch(() => ({}));
+    const PW = await fetch('data/prom_w.json?v=758').then(r => r.json()).catch(() => ({}));
     const landSide = (x0, z0, x1, z1) => {const L = Math.hypot(x1 - x0, z1 - z0) || 1; return [(z1 - z0) / L, -(x1 - x0) / L];};   // W.coast 海岸线方向一致，陆地在 (dz, −dx) 那一侧（见 main.js 的水边地面修正）
     for (const [li, line] of W.coast.entries()) {
       for (let k = 0; k < line.length - 1; k++) {
@@ -1516,6 +1517,6 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
     ctx._lmFarBoxes = pairs.length;}
 
   // 地编 12-03：打工用的店（月华沙茶面店，镇邦路 78 号；以后奶茶店、快递驿站也放这）
-  import('./workshops.js?v=757').then(m => m.makeWorkShops(ctx)).catch(e => console.error('打工店面', e));
+  import('./workshops.js?v=758').then(m => m.makeWorkShops(ctx)).catch(e => console.error('打工店面', e));
   return {update(dt, camera) {for (const f of updaters) f(dt, camera);}};
 }
