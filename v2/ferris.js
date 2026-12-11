@@ -8,7 +8,7 @@
 export async function makeFerris(ctx) {
   const F = ctx.places && ctx.places.seaworld && ctx.places.seaworld.ferris; if (!F) return null;
   const {THREE, scene} = ctx, GL = ctx.GL;
-  const gl = await GL.loadAsync('../assets/bld/ferris.glb?v=756');
+  const gl = await GL.loadAsync('../assets/bld/ferris.glb?v=757');
   const R = F.R || 40, N = F.n || 36, HW = 3.5, HUB = 3.0, DROP = 3.1;   // DROP：挂点到舱底
   const root = new THREE.Group(); root.name = 'ferris'; root.userData.noFarCull = true; root.userData.noNightOutline = true;   // 夜景楼顶灯带（night_lights.js）别把它当楼框一圈
   root.position.set(F.hub.x, F.hub.y, F.hub.z); root.rotation.y = Math.atan2(-F.plane[1], F.plane[0]);   // 本地 X → 轮子平面方向、本地 Z → 轴

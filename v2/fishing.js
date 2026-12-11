@@ -1,5 +1,5 @@
-import {BAITS, RODS, makeFishGear} from './fishgear.js?v=756';
-import {makeFishCook} from './fishcook.js?v=756';
+import {BAITS, RODS, makeFishGear} from './fishgear.js?v=757';
+import {makeFishCook} from './fishcook.js?v=757';
 // ---------- P1 海边钓鱼（任务书 40 · P1）----------
 // 三个钓点（照厦门实景）：鹭江道轮渡码头旁护栏边、演武大桥观景平台、海上世界码头。
 // 玩法：站在钓点 3 米内按 F → 按住鼠标蓄力、松开抛竿 → 浮漂下沉时点一下钩住 → 收线张力条（按住增张力、松开减，鱼会左右窜）
