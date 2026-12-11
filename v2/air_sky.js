@@ -1,5 +1,5 @@
-import {makeAviationModels} from './aviation_models.js?v=763';
-import {NIGHT_GLSL} from './night_sky.js?v=763';
+import {makeAviationModels} from './aviation_models.js?v=764';
+import {NIGHT_GLSL} from './night_sky.js?v=764';
 export function makeRotorSound(ctx,source){
   let ac=null,gain,osc,pulse,pulseGain,filter;const enabled=()=>document.getElementById('snd')?.classList.contains('on');
   function ensure(){if(ac?.state==='closed')ac=null;if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)();gain=ac.createGain();gain.gain.value=0;filter=ac.createBiquadFilter();filter.type='lowpass';filter.frequency.value=230;osc=ac.createOscillator();osc.type='sawtooth';osc.frequency.value=86;pulse=ac.createOscillator();pulse.type='sine';pulse.frequency.value=23;pulseGain=ac.createGain();pulseGain.gain.value=0;pulse.connect(pulseGain);pulseGain.connect(gain.gain);osc.connect(filter);filter.connect(gain);gain.connect(ac.destination);osc.start();pulse.start();}catch(e){return;}}if(ac.state==='suspended')ac.resume().catch(()=>{});}

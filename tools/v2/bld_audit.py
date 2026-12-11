@@ -203,6 +203,9 @@ def main():
     for ck, i, h0 in RV['water_del'] + RV['overlap_del']:
         k = key.get((ck, i))
         if k is not None and abs(H[k] - h0) < .06: newH[k] = -1; typ[k] = 'D'; nd['水上/重叠删'] += 1
+    for ck, i, h0, why in RV.get('manual_del', []):
+        k = key.get((ck, i))
+        if k is not None and abs(H[k] - h0) < .06: newH[k] = -1; typ[k] = 'D'; nd['人工删'] += 1
     for ck, i, h0, h1, why in RV.get('manual_h', []):
         k = key.get((ck, i))
         if k is not None and abs(H[k] - h0) < .06: newH[k] = h1; typ[k] = 'M'; nd['人工核高'] += 1
