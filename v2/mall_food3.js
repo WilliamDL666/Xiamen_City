@@ -1,8 +1,8 @@
-// 生图建模 v782：世茂 3F 餐饮第 ③ 批——「鹭江烤串」「海风茶铺」（奶茶 DIY）「八市沙茶面」（自己烫面）
+// 生图建模 v782：世茂 3F 餐饮第 ③ 批——「老街烤串」「椰风茶铺」（奶茶 DIY）「八市沙茶面」（自己烫面）
 // 店名避开 Codex 中山路打工店「鹭岛茶语」「月华沙茶面」和夜市「阿海烧烤」。质感、玩法、教程跟 mall_food.js 的烤肉、火锅同一套：
 // 柜台 + 设备 + 菜单墙 + 店员 + 坐着的客人；「自己做」第一次进店默认出教程小卡片（foodTutorial，Codex 的 ctx.tutorial 好了自动切过去）
 // 接口同 makeYakiniku(ctx, H, F, w)：F 店框（原点门面中点、+v 往店里），w = {k, hw, D, name, where, floorY}
-import {foodKit, cookMat, patTex, puffs, noiseLoop, blip, doorWatch, receipt, cabinet, menuWall, foodTutorial, soupMat} from './mall_food.js?v=785';
+import {foodKit, cookMat, patTex, puffs, noiseLoop, blip, doorWatch, receipt, cabinet, menuWall, foodTutorial, soupMat} from './mall_food.js?v=786';
 
 const PI = Math.PI;
 const rep = (m, x, y) => {const t = m.map; if (t) {t.wrapS = t.wrapT = 1000; t.repeat.set(x, y); t.needsUpdate = true;} return m;};   // 1000 = RepeatWrapping
@@ -30,16 +30,16 @@ function skewer(T, KT, o, mat) {
 // ---------- 世茂 3F 入口（mall_food.js 的 makeMallFood 调这个）----------
 export function makeMallFood3(ctx, H, out, base) {
   const sf = H.SHOPF;
-  try {if (sf.chuanr) out.chuanr = makeChuanr(ctx, H, sf.chuanr.F, Object.assign(base('chuanr'), {name: '鹭江烤串'}));} catch (e) {console.error('鹭江烤串', e);}
-  try {if (sf.teadiy) out.teadiy = makeTeaDIY(ctx, H, sf.teadiy.F, Object.assign(base('teadiy'), {name: '海风茶铺'}));} catch (e) {console.error('海风茶铺', e);}
+  try {if (sf.chuanr) out.chuanr = makeChuanr(ctx, H, sf.chuanr.F, Object.assign(base('chuanr'), {name: '老街烤串'}));} catch (e) {console.error('老街烤串', e);}
+  try {if (sf.teadiy) out.teadiy = makeTeaDIY(ctx, H, sf.teadiy.F, Object.assign(base('teadiy'), {name: '椰风茶铺'}));} catch (e) {console.error('椰风茶铺', e);}
   try {if (sf.shacha) out.shacha = makeShacha(ctx, H, sf.shacha.F, Object.assign(base('shacha'), {name: '八市沙茶面'}));} catch (e) {console.error('八市沙茶面', e);}
 }
 
-// ======================= 鹭江烤串：冷柜取串，坐下在炭槽上自己烤、翻、撒孜然辣椒 =======================
+// ======================= 老街烤串：冷柜取串，坐下在炭槽上自己烤、翻、撒孜然辣椒 =======================
 export function makeChuanr(ctx, H, F, w) {
   const {THREE: T, cvs, blk, ia, standP, sitP, say, buy, at, toL} = H;
   const KT = foodKit(T, ctx.renderer, cvs), {M} = KT;
-  const k = w.k, hw = w.hw, D = w.D || 7.6, SHOP = w.name || '鹭江烤串';
+  const k = w.k, hw = w.hw, D = w.D || 7.6, SHOP = w.name || '老街烤串';
   // 一份两串；t：朝炭那面烤熟要几秒；r0/r1 生（瘦、肥），c0/c1 熟
   const ITEMS = [
     {id: 'yang', pat: 'yangrou', n: '羊肉串', p: 12, t: 12, st: 5, r0: '#b8343c', r1: '#f4e2d8', c0: '#7a3a1c', c1: '#d89a52', g: new T.BoxGeometry(.026, .022, .026), n0: 5, gap: .034, fat: 1},
@@ -203,11 +203,11 @@ export function makeChuanr(ctx, H, F, w) {
   return {S, ITEMS, take, sitDown, stand, put, eat, spice, checkout, F, TB, G, TUT};
 }
 
-// ======================= 海风茶铺：前台拿杯，DIY 吧台自己做——小料、冰、茶、奶、糖浆，封口摇匀 =======================
+// ======================= 椰风茶铺：前台拿杯，DIY 吧台自己做——小料、冰、茶、奶、糖浆，封口摇匀 =======================
 export function makeTeaDIY(ctx, H, F, w) {
   const {THREE: T, cvs, blk, ia, standP, sitP, say, buy, at, toL} = H;
   const KT = foodKit(T, ctx.renderer, cvs), {M, texM} = KT;
-  const k = w.k, hw = w.hw, D = w.D || 7.6, SHOP = w.name || '海风茶铺';
+  const k = w.k, hw = w.hw, D = w.D || 7.6, SHOP = w.name || '椰风茶铺';
   const TEAL = '#2f8f8a', TEAL2 = '#bfe6e0';
   const TOPS = [{id: 'pearl', n: '珍珠', c: '#3a2216', sh: 's'}, {id: 'coco', n: '椰果', c: '#f4f2e4', sh: 'b', a: .75}, {id: 'taro', n: '芋圆', c: '#9a7ab8', sh: 's', c2: '#e8a84a'}, {id: 'pud', n: '布丁', c: '#f2c84a', sh: 'b'}];
   const TEAS = [{id: 'black', n: '红茶', c: '#8a3a12'}, {id: 'green', n: '茉莉绿茶', c: '#c8b84a'}, {id: 'oolong', n: '乌龙', c: '#b0661e'}];
@@ -221,7 +221,7 @@ export function makeTeaDIY(ctx, H, F, w) {
   const quartz = KT.stone('#f2efe8'), steel = KT.metal('#d4d7da', .22), white = M('#fbfaf7', {roughness: .35}), teal = M(TEAL, {roughness: .5, emissiveIntensity: .15}), glass = M('#e8f4f6', {transparent: true, opacity: .28, roughness: .05, depthWrite: false});
   // 菜单灯箱（后墙）
   {const c = cvs(1600, 448, (q, W, Hh) => {q.fillStyle = TEAL; q.fillRect(0, 0, W, Hh); q.fillStyle = '#f7f5f0'; q.fillRect(14, 14, W - 28, Hh - 28); q.fillStyle = TEAL; q.textAlign = 'center'; H.fit(q, SHOP + ' · 自己摇一杯', W * .8, 62, W / 2, 90);
-      const L = [['海风奶茶', 12], ['乌龙鲜奶', 14], ['茉莉绿茶', 10], ['红茶拿铁', 14], ['珍珠 / 椰果', 2], ['芋圆 / 布丁', 2]];
+      const L = [['椰风奶茶', 12], ['乌龙鲜奶', 14], ['茉莉绿茶', 10], ['红茶拿铁', 14], ['珍珠 / 椰果', 2], ['芋圆 / 布丁', 2]];
       q.textAlign = 'left'; L.forEach(([n, p], i) => {const x = 90 + (i % 3) * 490, y = 210 + Math.floor(i / 3) * 120; q.fillStyle = '#2b2a33'; H.fit(q, n, 330, 46, x, y); q.fillStyle = TEAL; H.fit(q, (i > 3 ? '+¥' : '¥') + p, 140, 40, x + 340, y, '');});
       q.fillStyle = 'rgba(43,42,51,.6)'; q.textAlign = 'center'; H.fit(q, '前台拿杯 · 左边 DIY 吧台自己加料 · 两勺小料以内免费', W * .8, 30, W / 2, Hh - 30, '');});
     F.pl(0, D - .07, Math.min(6.2, 2 * hw - 1.2), 1.74, 2.2, texM(c, .85), PI); F.b(0, D - .03, Math.min(6.4, 2 * hw - 1.0), 1.9, .04, 1.25, teal);}
@@ -245,7 +245,7 @@ export function makeTeaDIY(ctx, H, F, w) {
   for (const [u, v] of [[1.0, 4.75], [2.7, 6.9], [-1.7, 5.85]]) {F.c(u, v, .004, .004, 2.05, 2.6, M('#222'), 4); F.s(u, 1.95, v, .14, M('#fff4dc', {emissiveIntensity: 1.1, roughness: .2}));}
   const plantM = M('#3f8a4a', {roughness: .7}), potM = KT.glaze('#e8e2d6');
   for (const [u, v] of [[hw - .45, 6.95], [-hw + .45, 6.95], [hw - .45, .55]]) {F.c(u, v, .16, .12, 0, .38, potM, 16); for (let i = 0; i < 7; i++) F.s(u + Math.cos(i * 2.4) * .1, .55 + (i % 3) * .14, v + Math.sin(i * 2.4) * .1, .13, plantM, 1, 1.25, .8);}
-  F.pl(hw - .19, 5.2, 1.6, .5, 1.9, texM(cvs(512, 160, (q, W, Hh) => {q.fillStyle = '#123a38'; q.fillRect(0, 0, W, Hh); q.shadowColor = '#7ff6ea'; q.shadowBlur = 18; q.fillStyle = '#d8fffa'; q.textAlign = 'center'; q.font = `bold 84px ${H.FONT}`; q.fillText('摇一杯海风', W / 2, 112);}), .9), -PI / 2);
+  F.pl(hw - .19, 5.2, 1.6, .5, 1.9, texM(cvs(512, 160, (q, W, Hh) => {q.fillStyle = '#123a38'; q.fillRect(0, 0, W, Hh); q.shadowColor = '#7ff6ea'; q.shadowBlur = 18; q.fillStyle = '#d8fffa'; q.textAlign = 'center'; q.font = `bold 84px ${H.FONT}`; q.fillText('摇一杯椰风', W / 2, 112);}), .9), -PI / 2);
   sitP(k, at(...F.p(1.0, 4.75), F.r, F.y), 0, 0); sitP(k, at(...F.p(2.7, 6.9), F.r + PI, F.y), 0, 0); sitP(k, at(...F.p(-1.7, 5.85), F.r, F.y), 0, 0);
   // ---------- DIY 吧台（左墙）：组内 x 沿吧台（屏幕左 = +x）、+z 朝墙；玩家站在 -z 那边 ----------
   const BU = -hw + .5, BV = 3.6, Gd = F.grp(BU, BV, 0, -PI / 2), BY = .95;
@@ -282,7 +282,7 @@ export function makeTeaDIY(ctx, H, F, w) {
   const milkM = M(MILK, {roughness: .3}), milkL = new T.Mesh(liq.geometry, milkM); milkL.renderOrder = 3; cupG.add(milkL);
   const topS = new T.InstancedMesh(sphG, M('#ffffff', {roughness: .2}), 60), topB = new T.InstancedMesh(boxG, M('#ffffff', {transparent: true, opacity: .85, roughness: .3}), 40);
   const iceI = new T.InstancedMesh(new T.BoxGeometry(.016, .016, .016), iceM, 15); for (const m of [topS, topB, iceI]) {m.count = 0; m.frustumCulled = false; cupG.add(m);}
-  const film = new T.Mesh(new T.CircleGeometry(R1 - .001, 28).rotateX(-PI / 2), texM(cvs(128, 128, (q, W) => {q.fillStyle = '#f7f5f0'; q.fillRect(0, 0, W, W); q.strokeStyle = TEAL; q.lineWidth = 6; q.beginPath(); for (let x = 0; x <= W; x += 6) q.lineTo(x, W / 2 + Math.sin(x / W * PI * 4) * 12); q.stroke(); q.fillStyle = TEAL; q.font = `bold 22px ${H.FONT}`; q.textAlign = 'center'; q.fillText('海风', W / 2, W * .82);}), .6));
+  const film = new T.Mesh(new T.CircleGeometry(R1 - .001, 28).rotateX(-PI / 2), texM(cvs(128, 128, (q, W) => {q.fillStyle = '#f7f5f0'; q.fillRect(0, 0, W, W); q.strokeStyle = TEAL; q.lineWidth = 6; q.beginPath(); for (let x = 0; x <= W; x += 6) q.lineTo(x, W / 2 + Math.sin(x / W * PI * 4) * 12); q.stroke(); q.fillStyle = TEAL; q.font = `bold 22px ${H.FONT}`; q.textAlign = 'center'; q.fillText('椰风', W / 2, W * .82);}), .6));
   film.position.y = CH; film.visible = false; cupG.add(film);
   const straw = new T.Mesh(new T.CylinderGeometry(.0055, .0055, .22, 10).translate(0, .11, 0), M('#f08aa8')); straw.position.set(.012, CH - .08, 0); straw.rotation.z = -.15; straw.visible = false; cupG.add(straw);
   const stream = new T.Mesh(new T.CylinderGeometry(.0035, .0035, 1, 6).translate(0, -.5, 0), M('#ffffff', {transparent: true, opacity: .9})); stream.visible = false; Gd.add(stream);
@@ -346,7 +346,7 @@ export function makeTeaDIY(ctx, H, F, w) {
     if (!S.cup) newCup(); hudDraw(); if (!S.cup) say('还没有杯子', '先去前台拿杯');};
   const takeCup = z => {if (S.cups.length + (S.cup ? 1 : 0) >= 2) {say('手上已经有两个杯子了', '先做完再拿'); return;}
     const r = buy({n: SHOP + '·' + z.n, p: z.p, where: w.where}); if (!r.ok) return; S.cups.push(z); S.tab.push({n: 'DIY ' + z.n, p: z.p}); S.bought++; say(`拿了一个${z.n}`, `¥${z.p} · 去左边 DIY 吧台按 F`); blip(ctx, 740);};
-  ia(k, F, fu, 1.15, 1.5, () => ['点单拿杯', 'DIY 自己摇 · 中杯 ¥12 / 大杯 ¥15'], () => H.openMenu('海风茶铺 · 拿一个杯子', CUPS.map(z => ({n: z.n, sub: `¥${z.p} · 两勺小料以内免费`, act: () => takeCup(z)})), '拿了杯子去左边 DIY 吧台自己做'));
+  ia(k, F, fu, 1.15, 1.5, () => ['点单拿杯', 'DIY 自己摇 · 中杯 ¥12 / 大杯 ¥15'], () => H.openMenu('椰风茶铺 · 拿一个杯子', CUPS.map(z => ({n: z.n, sub: `¥${z.p} · 两勺小料以内免费`, act: () => takeCup(z)})), '拿了杯子去左边 DIY 吧台自己做'));
   ia(k, F, BU + 1.0, BV, 1.3, () => ['站到 DIY 吧台', S.cup || S.cups.length ? '小料 → 冰 → 茶 → 奶 → 糖 → 封口' : '先去前台拿杯'], sitDown);
   ia(k, F, fu - .6, 1.15, 1.0, () => ['问问店员', '前台'], () => say('店员：你好呀', '在前台拿杯子，去左边吧台自己加料；茶和奶按住空格倒，别倒太满哦'));
   function checkout() {if (S.cup && !S.cup.drink) {S.cup = null; cupG.visible = false;} S.cups = [];

@@ -6,16 +6,19 @@
 // 室内是毛坯：水泥地、白腻子墙、灯泡吊在电线上；卫生间有坐便和淋浴、厨房有水泥台和水槽，主卧地上一张床垫（买下选定以后才有），能睡。
 // 进出：北面两个单元门按 F「上楼」（过场）到 3 楼楼梯间；楼梯间按 F 下楼。
 // 对外：ctx.homeJinshang = {fl, UNITS, pick(), choose(k), openPicker(), SITE, Y3, L2W, W2L}；装修（第二批起）按 UNITS[k] 的房间摆家具。
-import {makeFlat, makeWinLights, makeYardLights, FURN} from './home_flat.js?v=785';
-import {JS_K, jsWarp, jsFurn} from './home_plans.js?v=785';
-import {sharedUI} from './mall_act.js?v=785';
-import {SLOTS, TYPES, STYLES, STYLE_ORDER, slotPrice} from './decor_data.js?v=785';
-import {makeAppl} from './decor_appl.js?v=785';
-import {makePetParcels} from './decor_pet.js?v=785';
-import {makeDecorKit, FURN as DFURN, APPL, parcel, accentWall, curtains, ceilingLamp} from './decor_furn.js?v=785';
+import {makeFlat, makeWinLights, makeYardLights, FURN} from './home_flat.js?v=786';
+import {JS_K, jsWarp, jsFurn} from './home_plans.js?v=786';
+import {sharedUI} from './mall_act.js?v=786';
+import {SLOTS, TYPES, STYLES, STYLE_ORDER, slotPrice} from './decor_data.js?v=786';
+import {makeAppl} from './decor_appl.js?v=786';
+import {makePetParcels} from './decor_pet.js?v=786';
+import {makeDecorKit, FURN as DFURN, APPL, parcel, accentWall, curtains, ceilingLamp} from './decor_furn.js?v=786';
 
-const C0 = {x: 5676.2, z: -5906.5}, A = -13 * Math.PI / 180;   // 楼中心、朝向（长边朝东偏南 13°）
-const K = JS_K;   // 生图建模 v781：×1.25（总策划 12-12；?oldhome 看放大前）；楼中心不动，往四面长
+const A = -13 * Math.PI / 180;   // 朝向（长边朝东偏南 13°）
+const K = JS_K;   // 生图建模 v781：×1.25（总策划 12-12；?oldhome 看放大前）
+// v786：放大后南侧两头压进弯路、东头整段压着一条路（地编核对：3 条车道穿楼）。楼心顺楼的朝向往北挪 7 米、往西挪 5 米：
+// 离车行道 0.8 米，人行道只擦到 1.9 ㎡，占地里没有树、灯、停车位（data/c/22_-24 算过）；?oldhome 还在原位
+const NS = K > 1 ? 7 : 0, EW = K > 1 ? -5 : 0, C0 = {x: 5676.2 - NS * Math.sin(A) + EW * Math.cos(A), z: -5906.5 - NS * Math.cos(A) - EW * Math.sin(A)};   // 楼中心
 const L = 41.9 * K, D = 8.4 * K, FH = K > 1 ? 3.15 : 2.9, HI = K > 1 ? 2.95 : 2.75, BASE = .45, NF = 7, FLOOR = 2;   // 楼长、楼深、层高、室内净高、勒脚、层数、卖的是第 3 层（下标 2）
 const ca = Math.cos(A), sa = Math.sin(A);
 export const SITE = {x: C0.x - (L / 2 * ca - D / 2 * sa), z: C0.z - (-L / 2 * sa - D / 2 * ca), a: A};   // 楼的西南角（阳台不算）
@@ -69,7 +72,7 @@ export function makeJinshang(ctx) {
   const pick = () => owned() && UNITS[ST.pick] ? ST.pick : null;
 
   // 换掉城市里原来那栋楼块
-  {const [x, z] = L2W(L / 2, D / 2); if (ctx.city && ctx.city.hideAt) ctx.city.hideAt(x, z, 8); else (ctx.cityHide = ctx.cityHide || []).push({x, z, r: 8});}
+  {const [x, z] = L2W(L / 2, D / 2); const r = K > 1 ? 12 : 8; if (ctx.city && ctx.city.hideAt) ctx.city.hideAt(x, z, r); else (ctx.cityHide = ctx.cityHide || []).push({x, z, r});}   // 挪过以后原来那栋 55.7 米的楼心离这里 7.9 米，放到 12 米（14 米内没有别的楼）
 
   // ---- 窗户（整栋楼每层一样）：楼的 u 坐标 ----
   const southW = [], northW = [];
