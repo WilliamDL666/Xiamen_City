@@ -51,6 +51,6 @@ export async function makeXmu(ctx) {
     if (ctx.city && ctx.city.chunks) for (const c of ctx.city.chunks) if (c.treeMode && Math.abs(c.cx - 290) < 450 && Math.abs(c.cz - 680) < 300) c.treeMode = -1;}
   ctx.xmu = {bld: out};
   // 建南大会堂室内：门厅、观众厅、舞台、演出
-  try {(await import('./xmu_jiannan.js?v=745')).makeJiannanHall(ctx, out.jn_hall);} catch (e) {console.error('建南大会堂室内', e);}
+  try {(await import('./xmu_jiannan.js?v=746')).makeJiannanHall(ctx, out.jn_hall);} catch (e) {console.error('建南大会堂室内', e);}
   return ctx.xmu;
 }

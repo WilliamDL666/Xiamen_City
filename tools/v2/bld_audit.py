@@ -218,6 +218,11 @@ def main():
         c = pg.centroid
         A[f"{math.floor(c.x / W['chunk'])}_{math.floor(c.y / W['chunk'])}"].append({'p': [[round(x, 1), round(z, 1)] for x, z in ext], 'h': it['h'], 's': STY.index(it['s']),
             'g': round(min(gnd(x, z) for x, z in ext), 2), 'k': .5, 'n': it['name'], 'f': []})
+        if it['s'] == 'villa':                          # 坡屋顶（同 build_world.py：轮廓接近矩形才盖）
+            mr = pg.minimum_rotated_rectangle
+            if pg.area / max(mr.area, 1) > .78:
+                rc = list(mr.exterior.coords); e1, e2 = (rc[1][0] - rc[0][0], rc[1][1] - rc[0][1]), (rc[2][0] - rc[1][0], rc[2][1] - rc[1][1])
+                A[f"{math.floor(c.x / W['chunk'])}_{math.floor(c.y / W['chunk'])}"][-1]['r'] = [round(mr.centroid.x, 2), round(mr.centroid.y, 2), round(math.hypot(*e1), 2), round(math.hypot(*e2), 2), round(math.atan2(e1[1], e1[0]), 4)]
     print('补楼', {k: len(v) for k, v in A.items()})
     json.dump({'note': '楼高校核补丁（tools/v2/bld_audit.py 生成，地编 12-11）', 'c': P, 'add': A}, open(os.path.join(DATA, 'hfix.json'), 'w', encoding='utf-8'), separators=(',', ':'))
     print('写出 v2/data/hfix.json', len(P), '块')
