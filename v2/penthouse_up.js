@@ -5,8 +5,8 @@
 //   中间：旋转楼梯、电梯厅、空中酒吧
 // 坐标同 penthouse.js：x 横向，z 朝海为正；y 从一楼地板算起，二楼地板在 U0。
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makePCs} from './pcdesk.js?v=747';
-import {makePlayer, MEDIA} from './media.js?v=747';   // KTV 伴奏（玩法设计）   // 电竞房四台电脑：游戏桌面 + 四个小游戏（玩法设计）
+import {makePCs} from './pcdesk.js?v=748';
+import {makePlayer, MEDIA} from './media.js?v=748';   // KTV 伴奏（玩法设计）   // 电竞房四台电脑：游戏桌面 + 四个小游戏（玩法设计）
 
 export function buildUpper(K) {
   const {THREE, ctx, G, add, box, cyl, sph, disc, strip, shapeOf, ring, inRR, M, tex, cvs, rn, ht, hs, R, HH, CX, CZ0, CZ1, U0, UC, SX, SZ, SR0, SR1, HOLE, A0, TOT, PIE, Yf, W2L} = K;

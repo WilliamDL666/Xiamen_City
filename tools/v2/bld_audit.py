@@ -148,6 +148,22 @@ def main():
             newH[k] = max(lo, h)                     # 不封顶：真有 40 层以上的；GBFP 本身封在 128 米
         else:
             newH[k] = min(hi, max(lo, H[k]))
+    # CNBH-10m（Zenodo 10.5281/zenodo.7923866，CC BY 4.0，2020 年）：楼轮廓内的中位高度，tools/v2/cnbh_bld.py 算好放 raw/cnbh/bld_cnbh.json。
+    # CNBH 对高楼封顶在 35～40 米、整体往中间挤，不能直接当楼高；只用两条：
+    #   ① GBFP ≥ 45 米但 CNBH ≤ 15 米（≥ 4 个格子）：抽 20 栋对卫星图全是矮楼（4 栋已拆）→ 按 CNBH×1.3 估，夹在 3～7 层
+    #   ② 同组塔楼规则要往上拉的，CNBH < 20 米就不拉（莲花那栋 47→89 退回）
+    CN = {}
+    cp = os.path.join(ROOT, 'raw', 'cnbh', 'bld_cnbh.json')
+    if os.path.exists(cp):
+        for ck, i, h0, med, p90, n in json.load(open(cp)): CN[(ck, i)] = (h0, med, n)
+    ncn = collections.Counter()
+    for k in range(len(B)):
+        r = CN.get((B[k]['ck'], B[k]['i']))
+        if not r or abs(r[0] - H[k]) > .06 or r[1] <= 0 or skip[k] and typ[k] != '': continue
+        if skip[k]: continue
+        if typ[k] == 'T' and newH[k] > H[k] and r[1] < 20: newH[k] = H[k]; typ[k] = ''; ncn['塔楼不拉'] += 1
+        elif H[k] >= 45 and r[1] <= 15 and r[2] >= 4: newH[k] = min(lv2h(7), max(lv2h(3), r[1] * 1.3)); typ[k] = 'C'; ncn['猜高压回'] += 1
+    print('CNBH', dict(ncn), '（没有 raw/cnbh/bld_cnbh.json 就跳过）' if not CN else '')
     # 地标：维基百科「厦门摩天大楼列表」「List of tallest buildings in Xiamen」的实测高度，按名字对上数据里的楼
     LM = json.load(open(os.path.join(os.path.dirname(__file__), 'landmark_heights.json'), encoding='utf-8'))['items']
     for it in LM:
@@ -192,7 +208,7 @@ def main():
     ct = collections.Counter(typ)
     print('类型', {k or '不动': v for k, v in ct.items()})
     ch = np.abs(newH - H) > .5
-    print('改高度', int(ch.sum()), '栋；', {t: int(((np.array(typ) == t) & ch).sum()) for t in ('V', 'Vo', 'O', 'T', 'L', 'S', 'D')})
+    print('改高度', int(ch.sum()), '栋；', {t: int(((np.array(typ) == t) & ch).sum()) for t in ('V', 'Vo', 'O', 'T', 'L', 'S', 'D', 'C')})
     for t in ('V', 'Vo', 'O', 'T'):
         m = np.array(typ) == t
         if m.any(): print(t, '改前高度 分位 10/50/90', np.percentile(H[m], [10, 50, 90]).round(1).tolist(), '改后', np.percentile(newH[m], [10, 50, 90]).round(1).tolist())
@@ -216,6 +232,7 @@ def main():
         pg = Polygon(it['p']); ext = [list(q) for q in pg.exterior.coords][:-1]
         if not pg.exterior.is_ccw: ext = ext[::-1]
         c = pg.centroid
+        if it.get('auto') and gnd(c.x, c.y) < .5: nsea = locals().get('nsea', 0) + 1; continue   # 自动补的楼落在游戏的海里（北边界外地形网格没有陆地）不要
         A[f"{math.floor(c.x / W['chunk'])}_{math.floor(c.y / W['chunk'])}"].append({'p': [[round(x, 1), round(z, 1)] for x, z in ext], 'h': it['h'], 's': STY.index(it['s']),
             'g': round(min(gnd(x, z) for x, z in ext), 2), 'k': .5, 'n': it['name'], 'f': []})
         if it['s'] == 'villa':                          # 坡屋顶（同 build_world.py：轮廓接近矩形才盖）
@@ -223,7 +240,7 @@ def main():
             if pg.area / max(mr.area, 1) > .78:
                 rc = list(mr.exterior.coords); e1, e2 = (rc[1][0] - rc[0][0], rc[1][1] - rc[0][1]), (rc[2][0] - rc[1][0], rc[2][1] - rc[1][1])
                 A[f"{math.floor(c.x / W['chunk'])}_{math.floor(c.y / W['chunk'])}"][-1]['r'] = [round(mr.centroid.x, 2), round(mr.centroid.y, 2), round(math.hypot(*e1), 2), round(math.hypot(*e2), 2), round(math.atan2(e1[1], e1[0]), 4)]
-    print('补楼', {k: len(v) for k, v in A.items()})
+    print('补楼', sum(len(v) for v in A.values()), '栋', {k: len(v) for k, v in A.items()})
     json.dump({'note': '楼高校核补丁（tools/v2/bld_audit.py 生成，地编 12-11）', 'c': P, 'add': A}, open(os.path.join(DATA, 'hfix.json'), 'w', encoding='utf-8'), separators=(',', ':'))
     print('写出 v2/data/hfix.json', len(P), '块')
 

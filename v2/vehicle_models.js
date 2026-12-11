@@ -1,5 +1,5 @@
-import {splitDoorTriangle, polygonTriangles, clipDoorPolygon} from './door_geometry.js?v=747';
-import {doorMesh, thickenDoor, doorFrame} from './vehicle_doors.js?v=747';
+import {splitDoorTriangle, polygonTriangles, clipDoorPolygon} from './door_geometry.js?v=748';
+import {doorMesh, thickenDoor, doorFrame} from './vehicle_doors.js?v=748';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 // 生图建模 12-11：照真车重做的 Blender 车模（tools/v2/bld/cars/c2_<车>.py + doors.py 拆门）。有 GLB 就用它，没有（或网址带 ?oldmodels）退回下面的程序车
 // 节点：body、wheel-front-left 等四个轮子（原点 = 轮心）、door_fl / door_fr（原点 = 铰链）、interior、steer、eye / cam_driver
