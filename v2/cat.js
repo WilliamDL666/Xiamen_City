@@ -15,7 +15,7 @@ const kindOf = id => /^sofa/.test(id) ? 'sofa' : id === 'cat_tree' ? 'cat_tree' 
 export async function makeCat(ctx, opt = {}) {
   const {THREE, scene} = ctx;
   const GL = ctx.GL || new (await import('three/addons/loaders/GLTFLoader.js')).GLTFLoader();
-  const gl = await GL.loadAsync(opt.url || '../assets/bld/cat.glb?v=739');
+  const gl = await GL.loadAsync(opt.url || '../assets/bld/cat.glb?v=740');
   const root = new THREE.Group(); root.name = 'cat'; const model = gl.scene; model.scale.setScalar(opt.scale || 1); root.add(model);
   if (opt.dress) opt.dress(model);   // 宠物品种换毛色、长相（pet_breeds.js dressCat）
   model.traverse(o => {if (o.isMesh) {o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; if (o.material) o.material.userData.toy = true;}});

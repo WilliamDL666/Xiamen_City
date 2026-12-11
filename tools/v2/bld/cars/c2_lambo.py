@@ -109,5 +109,6 @@ def det(S_, q, M, sign=False, police=False):
 
 
 if __name__ == '__main__':
-    io = dict(seat_x=2.74, hip=.34, floor=.18, rear=False, lat=.4, dash_x=1.98, steer_r=.17, steer_tilt=70, rear_end=3.2, doors=[(1.68, 3.0)])
+    io = dict(seat_x=2.62, hip=.26, floor=.14, rear=False, lat=.38,   # 12-11 修：原来头枕顶出车顶，座椅放低、往前、往里
+               dash_x=1.98, steer_r=.17, steer_tilt=70, rear_end=3.2, doors=[(1.68, 3.0)])
     P.build(KEY, S, COL, spokes=10, style='multi', rim=.8, inner=io, det=det, tail_outline=False)
