@@ -8,7 +8,7 @@
 //   · 在双子塔里（康莱德精修 2026-11-30，窗户能看到外面以后）：从 200 多米高往外看，远处小到只剩几个像素的东西（街具、小房子、车……按「包围盒尺寸 / 距离」< 0.012，约 0.7°）不画，每 3 秒按位置重算
 //   · 帝景苑大平层的室内（penthouse.js，一组 400 多次绘制）只在玩家离它 250 米以内才画——别处根本看不见（包在楼里），以前在双子塔里、街上都在白画
 // 走出去自动恢复。__v2.ctx.indoor.state() 可以看现在是不是室内模式
-import {makeInteriorLight} from './interior_light.js?v=787';
+import {makeInteriorLight} from './interior_light.js?v=788';
 export function makeIndoor(ctx) {
   const {scene, renderer} = ctx;
   let on = null, hid = [], far = [], shT = 0, scanT = 0, farT = 0; const T3 = ctx.THREE, BOX = new WeakMap();
@@ -22,6 +22,7 @@ export function makeIndoor(ctx) {
     if (ctx.metro && ctx.metro.inside(P)) return 'metro';   // 地编：地铁站里（地面以下 2.5 米、站附近）——四面是墙，跟商场一样把远处整块藏掉
     const A = ctx.places?.airport; if (A && P.y >= A.terminal.center.y - 1 && P.y < A.terminal.center.y + A.terminal.box.H) {const F = A.frame, dx = P.x - F.O[0], dz = P.z - F.O[1], r = dx * F.r[0] + dz * F.r[1], n = dx * F.n[0] + dz * F.n[1], b = A.terminal.box; if (r > b.r0 + .5 && r < b.r1 - .5 && n > b.n0 + .5 && n < b.n1 - .5) return 'airport';}
     const M = ctx.MALL; if (M && M.surface) {const s = M.surface(P.x, P.z, P.y); if (s !== null && s !== undefined && Math.abs(P.y - s) < 1.5 && P.y < M.Y0 + 22) return 'mall';}
+    for (const I of [ctx.mixcIn, ctx.smIn, ctx.sm2In, ctx.smBridgeIn]) if (I && I.surface) {const s = I.surface(P.x, P.z, P.y); if (s !== null && s !== undefined && Math.abs(P.y - s) < 1.5 && P.y < I.Y0 + 32) return 'mall';}   // 地编 12-12：万象城、SM 一期、二期也开室内模式（阴影 1 秒一刷、远处不画；生图建模同意）
     return null;
   };
   const pick = () => {const L = []; scene.traverse(o => {if (!o.isInstancedMesh || !o.visible || !o.geometry || !o.geometry.attributes.position) return; const g = o.geometry;
