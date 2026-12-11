@@ -1,7 +1,7 @@
 // 城市：按 256 米一块读数据，造地形（路面/人行道/绿地画进地块贴图）、楼（自动立面）、标线、斑马线、树、路灯
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeResBld} from './resbld.js?v=741';
-import {fixBld} from './city_hfix.js?v=741';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
+import {makeResBld} from './resbld.js?v=742';
+import {fixBld} from './city_hfix.js?v=742';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
 
 export async function makeCity(ctx) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL, TL, MAXANI} = ctx;
@@ -1056,7 +1056,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   // ================= 分块管理：按距离流式读数据，近处细楼、远处简模，太远就卸掉 =================
   const chunks = W.chunks.map(([i, j, n]) => ({i, j, n, d: null, cx: i * CH + CH / 2, cz: j * CH + CH / 2, lod: -1, bldLod: 0, terrain: null, near: null, trees: null, treeMode: 0, loading: false}));
   const CK = new Map(chunks.map(c => [c.i + ',' + c.j, c]));
-  const QS = new URLSearchParams(location.search), LOADR = 5200, NEARB = +QS.get('nearb') || 800, UNLOADR = 6500, MDLR = 520;   // MDLR：这个圈里的块套居民楼模型（resbld.js）
+  const QS = new URLSearchParams(location.search), LOADR = 5200, NEARB = +QS.get('nearb') || 800, UNLOADR = 6500, MDLR = 520, XMAX = +QS.get('xmax') || 200, OLDLOAD = QS.has('oldload');   // XMAX：高空远圈里最多加载几块（地编 12-11，每块远景约 0.6～0.8 MB 几何体）   // MDLR：这个圈里的块套居民楼模型（resbld.js）
   let inflight = 0;
   async function fetchChunk(c) {
     if (c.d) return c.d;
@@ -1150,7 +1150,13 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     busyT -= dt;
     if (busyT > 0 && !force) return;
     busyT = .25;
-    const h = Math.max(0, camPos.y - focus.y);
+    // 地编 12-11 高空远加载：高度改用「镜头离脚下地面多高」（坐直升机、飞机时焦点跟着人在天上，原来高度差≈0，一点不多加载）；室内不算
+    let gA = 0; if (!OLDLOAD) try {const I = ctx.indoor && ctx.indoor.state && ctx.indoor.state(); if (!(I && I.on)) gA = camPos.y - Math.max(0, ground(camPos.x, camPos.z));} catch (e) {}
+    const h = Math.max(0, camPos.y - focus.y, Math.min(gA, 4000));
+    // 加载圈：基础圈 LOADR + 高度（高度最多算 400 米，不封顶的部分交给下面的远圈）；远圈越高越大（最多再远 6 公里），远圈里最多 XMAX 块（卡内存）
+    let R0 = LOADR + Math.min(h, 400), R1 = LOADR + h + Math.min(6000, Math.max(0, h - 100) * 9), U0 = UNLOADR + Math.min(h, 400), U1 = UNLOADR + h + Math.min(6000, Math.max(0, h - 100) * 9);
+    if (OLDLOAD) {R0 = R1 = LOADR + h; U0 = U1 = UNLOADR + h;}   // ?oldload：老算法，对比用
+    let nX = 0;
     // 每次最多升级几块，免得卡一下
     let budget = force ? 999 : 3;
     const sorted = chunks.map(c => ({c, d: Math.hypot(c.cx - focus.x, c.cz - focus.z)})).sort((a, b) => a.d - b.d);
@@ -1158,11 +1164,12 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     for (const {c, d} of sorted) {
       const dc = Math.hypot(c.cx - camPos.x, c.cz - camPos.z, camPos.y - focus.y);   // 真 3D 距离：镜头在高空时脚下的块也算远
       const dd = Math.min(d, dc);
-      if (!c.d) {if (dd < LOADR + h && inflight < 6 && !c.loading) fetchChunk(c); continue;}
-      if (dd > UNLOADR + h) {          // 卸掉
+      if (!c.d) {if ((dd < R0 || (dd < R1 && nX < XMAX)) && inflight < 6 && !c.loading) {if (dd >= R0) nX++; fetchChunk(c);} continue;}
+      if (dd > U1 || (dd > U0 && nX >= XMAX)) {          // 卸掉（远圈满了的、超出远圈的）
         if (c.terrain) {scene.remove(c.terrain); c.terrain.geometry.dispose(); c.terrain.material.dispose(); c.tex?.forEach(t => t.dispose()); c.terrain = null; c.lod = -1;}
         c.farB = false; c.ftree = false; setBld(c, 0); setDetail(c, false); setTrees(c, 0); continue;
       }
+      if (dd >= R0) nX++;
       const hc = Math.min(h, 900);
       c.farB = dd > FARB + hc * .3;
       if (!c.farB) {

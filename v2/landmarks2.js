@@ -15,7 +15,7 @@ export async function makeLandmarks2(ctx) {
 
   // ===================== 厦大 =====================
   const xmuMats = [];
-  const load = async n => {const gl = await GL.loadAsync(`../assets/xmu/${n}.glb?v=741`); gl.scene.updateMatrixWorld(true); let g, mat; gl.scene.traverse(o => {if (o.isMesh && !g) {g = o.geometry.clone().applyMatrix4(o.matrixWorld); mat = o.material;}});
+  const load = async n => {const gl = await GL.loadAsync(`../assets/xmu/${n}.glb?v=742`); gl.scene.updateMatrixWorld(true); let g, mat; gl.scene.traverse(o => {if (o.isMesh && !g) {g = o.geometry.clone().applyMatrix4(o.matrixWorld); mat = o.material;}});
     mat.userData.toyWin = true; mat.emissiveMap = mat.map; mat.emissive = new THREE.Color('#ffd9a0'); mat.emissiveIntensity = 0; mat.roughness = .85; xmuMats.push(mat); g.computeBoundingBox(); return {g, mat};};
   ctx.onTod.push(t => xmuMats.forEach(m => m.emissiveIntensity = t.night * .35));
   const [S, Wg, J, WJ] = await Promise.all(['songen', 'wing', 'jiannan', 'wingjn'].map(load));
@@ -110,9 +110,9 @@ export async function makeLandmarks2(ctx) {
     ctx.spots.push({name: '厦门大学', sub: '上弦场 · 建南大会堂', x: cx + jx / jl * 30, z: cz + jz / jl * 30, yaw: Math.atan2(jx, jz)});
     ctx.areas = ctx.areas || []; ctx.areas.push({name: '厦门大学', x: cx, z: cz - 200, r: 600});
   }
-  if (!/oldxc/.test(location.search)) try {(await import('./xianchang.js?v=741')).makeXianchang(ctx).catch(e => console.error('上弦场', e));} catch (e) {console.error('上弦场', e);}
-  if (!/notyzx/.test(location.search)) try {(await import('./sportscenter.js?v=741')).makeSportsCenter(ctx).catch(e => console.error('体育中心', e));} catch (e) {console.error('体育中心', e);}   // 地编 12-04：厦门体育中心（体育场、体育馆、游泳馆、室外球场）
-  if (!/noswim/.test(location.search)) try {(await import('./swimhall.js?v=741')).makeSwimHall(ctx).catch(e => console.error('游泳馆', e));} catch (e) {console.error('游泳馆', e);}   // 地编 12-10：厦门市游泳馆（文园路 97 号，露天 50 米池 + 跳水池 + 训练池），从体育中心搬过来
+  if (!/oldxc/.test(location.search)) try {(await import('./xianchang.js?v=742')).makeXianchang(ctx).catch(e => console.error('上弦场', e));} catch (e) {console.error('上弦场', e);}
+  if (!/notyzx/.test(location.search)) try {(await import('./sportscenter.js?v=742')).makeSportsCenter(ctx).catch(e => console.error('体育中心', e));} catch (e) {console.error('体育中心', e);}   // 地编 12-04：厦门体育中心（体育场、体育馆、游泳馆、室外球场）
+  if (!/noswim/.test(location.search)) try {(await import('./swimhall.js?v=742')).makeSwimHall(ctx).catch(e => console.error('游泳馆', e));} catch (e) {console.error('游泳馆', e);}   // 地编 12-10：厦门市游泳馆（文园路 97 号，露天 50 米池 + 跳水池 + 训练池），从体育中心搬过来
 
   // ===================== 鼓浪屿 =====================
   const rock = (x, y, z, s, c) => {const g = new THREE.IcosahedronGeometry(1, 2), q = g.attributes.position; for (let v = 0; v < q.count; v++) {const a = q.getX(v), b = q.getY(v), cc = q.getZ(v), n = 1 + (hashf(a * 2 + x, b * 2, cc * 2 + z) - .5) * .35; q.setXYZ(v, a * n, b * n * .8, cc * n);}
@@ -206,7 +206,7 @@ export async function makeLandmarks2(ctx) {
       add(new THREE.BoxGeometry(w + 4.4, 2.6, 1.6), 0, 7.2, 0); add(new THREE.BoxGeometry(w + 5.4, .5, 2), 0, 8.7, 0, '#b7b2a8');
       for (const s of [-1, 1]) {const wg = new THREE.BoxGeometry(.8, 5, 9); wg.rotateY(s * .45); add(wg, s * (hw + 4.5), 2.5, -3.6);}
       const dg = new THREE.PlaneGeometry(w, 5.9); dg.rotateY(Math.PI); dg.applyMatrix4(t.clone().multiply(M(0, 2.95, .9))); darkG.push(dg);
-      const dg2 = new THREE.BoxGeometry(w, 5.9, 12); dg2.applyMatrix4(t.clone().multiply(M(0, 2.95, 7))); darkG.push(dg2.toNonIndexed());
+      add(new THREE.BoxGeometry(w + .6, 6.2, 12), 0, 3.1, 7.2);   // 地编 12-11：洞口后面原来是 12 米纯黑盒子，平地上的下穿通道（会展中心前）整个露在地面上，高处看是黑方块 → 改成混凝土外壳（埋在山里的看不到），洞口正面的黑面照旧
       for (let k = -2; k <= 2; k++) {const lg = new THREE.BoxGeometry(.5, .12, .3); lg.applyMatrix4(t.clone().multiply(M(k * w / 5, 5.6, .7))); lampG.push(lg);}
     }
     const strip = a => a.map(g => {g = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(g.attributes)) if (!['position', 'normal'].includes(k)) g.deleteAttribute(k); return g;});
