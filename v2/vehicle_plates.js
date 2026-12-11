@@ -1,6 +1,6 @@
 // 前后车牌：玩家按车型固定存档；街车128个可复用图集格，全部共用一个纹理和InstancedMesh。
-import {createPlateRegistry} from './plate_registry.js?v=769';
-import {energyProfile} from './vehicle_catalog.js?v=769';
+import {createPlateRegistry} from './plate_registry.js?v=770';
+import {energyProfile} from './vehicle_catalog.js?v=770';
 export function ensureVehiclePlates(ctx) {
   if(ctx.vehiclePlates)return ctx.vehiclePlates;const T=ctx.THREE,registry=createPlateRegistry(localStorage),types=new Map(),objects=new WeakMap(),playerTextures=new Map();
   const COLS=8,ROWS=32,SLOTS=128,W=128,H=32,cv=document.createElement('canvas');cv.width=COLS*W;cv.height=ROWS*H;const q=cv.getContext('2d'),tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;
