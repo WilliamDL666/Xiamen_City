@@ -14,7 +14,7 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 
 // 每个商场：组名 → 色调、吊顶离地高度 H（米）、筒灯间距 P、相位 O（吊顶贴图 uv = 本地坐标 / P，灯在每格中间就是 .5）、灯半径 R、取本地坐标的 ctx 键
 const CFG = {
-  mixc_in: {tone: 'warm', H: 5.1, P: 2.0, O: .5, R: .2, key: 'mixcIn'},           // 万象城：画面上量的筒灯约 2 米一盏
+  mixc_in: {tone: 'warm', H: 5.1, P: 2.0, O: .5, R: .14, K: .45, key: 'mixcIn'},   // 12-12：地面压暗以后倒影太实像波点 → 淡一些           // 万象城：画面上量的筒灯约 2 米一盏
   sm_in: {tone: 'cool', H: 4.65, P: 2.4, O: .5, R: .17, key: 'smIn'},             // SM 一期：2.4 米一张、中间一盏；吊顶 = 上一层 − 0.55
   sm2_in: {tone: 'cool', H: 4.65, P: 2.4, O: .5, R: .17, key: 'sm2In'},
   sm_bridge_in: {tone: 'cool', H: 3.2, P: 2.4, O: .5, R: .15, key: 'smBridgeIn'},
@@ -40,7 +40,7 @@ export function makeMallFinish(ctx) {
   // 吊顶筒灯倒影（只加在朝上的地面上）
   const floorPatch = (m, c, frame) => {
     const U = {uMfH: {value: c.H}, uMfP: {value: c.P}, uMfO: {value: c.O}, uMfR: {value: c.R}, uMfA: {value: new T.Vector4(...frame)},
-      uMfC: {value: new T.Color(c.tone === 'warm' ? '#fff0d6' : '#eef5ff')}, uMfK: {value: 1}};
+      uMfC: {value: new T.Color(c.tone === 'warm' ? '#fff0d6' : '#eef5ff')}, uMfK: {value: c.K ?? 1}};
     m.userData.mfU = U;
     m.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, U);
@@ -102,8 +102,9 @@ float mfSpot(vec2 w, float blur) {            // 商场本地坐标 → 筒灯�
       }
     });
     stat.malls.push(name);
-    if (name === 'sm2_in') import('./mall_dress_glass.js?v=777').then(md => {const r = md.dressByGlass(ctx, ctx.sm2In, {name: 'sm2', pillar: 'stone', trim: 'steel', env: E, grayFloor: .62}); stat.sm2Dress = r;}).catch(e => console.warn('SM 二期店面装饰', e));   // 第 ③ 批：二期店面（浅色石材柱）
-    if (name === 'sm_in') import('./mall_dress_sm.js?v=777').then(md => {stat.smDress = md.dressSm(ctx, {...ctx.smIn, env: E}); if (stat.smDress) stat.smDress = {units: stat.smDress.units, tris: stat.smDress.tris, signs: stat.smDress.signs};}).catch(e => console.warn('SM 店面装饰', e));   // 第 ② 批
+    if (name === 'mixc_in') import('./mall_dress_glass.js?v=778').then(md => {const r = md.dressByGlass(ctx, ctx.mixcIn, {name: 'mixc', pillar: 'marble', trim: 'gold', env: E, grayFloor: .62, reflK: 1.3}); stat.mixcDress = r;}).catch(e => console.warn('万象城店面装饰', e));   // 第 ④ 批：万象城（米白大理石柱 + 香槟金）
+    if (name === 'sm2_in') import('./mall_dress_glass.js?v=778').then(md => {const r = md.dressByGlass(ctx, ctx.sm2In, {name: 'sm2', pillar: 'stone', trim: 'steel', env: E, grayFloor: .62}); stat.sm2Dress = r;}).catch(e => console.warn('SM 二期店面装饰', e));   // 第 ③ 批：二期店面（浅色石材柱）
+    if (name === 'sm_in') import('./mall_dress_sm.js?v=778').then(md => {stat.smDress = md.dressSm(ctx, {...ctx.smIn, env: E}); if (stat.smDress) stat.smDress = {units: stat.smDress.units, tris: stat.smDress.tris, signs: stat.smDress.signs};}).catch(e => console.warn('SM 店面装饰', e));   // 第 ② 批
   };
 
   let t = 0;

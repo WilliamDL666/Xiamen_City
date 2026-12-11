@@ -27,8 +27,8 @@ export function dressByGlass(ctx, I, opt = {}) {
   // ---- 贴图、材质 ----
   const cvs = (w, h, f) => {const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;};
   let rs = 1777; const rnd = () => (rs = (rs * 16807) % 2147483647) / 2147483647;
-  const reflT = cvs(64, 256, (g, w, h) => {for (let y = 0; y < h; y++) {const vv = y / h, fade = Math.pow(1 - vv, 1.0); let col = '255,222,176', a = .55;
-      if (vv >= .5 && vv < .63) {col = '40,44,52'; a = .38;} else if (vv >= .63 && vv < .7) {col = '255,255,255'; a = .75;} else if (vv >= .7) a = 0;
+  const RK = opt.reflK ?? 1, reflT = cvs(64, 256, (g, w, h) => {for (let y = 0; y < h; y++) {const vv = y / h, fade = Math.pow(1 - vv, 1.0); let col = '255,222,176', a = Math.min(.9, .55 * RK);
+      if (vv >= .5 && vv < .63) {col = '40,44,52'; a = Math.min(.9, .38 * RK);} else if (vv >= .63 && vv < .7) {col = '255,255,255'; a = Math.min(.95, .75 * RK);} else if (vv >= .7) a = 0;
       g.fillStyle = `rgba(${col},${a * fade})`; g.fillRect(0, y, w, 1);}
     for (let k = 0; k < 16; k++) {g.fillStyle = `rgba(${rnd() < .5 ? '255,255,255' : '120,90,60'},${.08 + rnd() * .12})`; g.fillRect(rnd() * w, 0, 1 + rnd() * 3, h * .48);}});
   reflT.colorSpace = T.NoColorSpace; reflT.flipY = false;
@@ -83,8 +83,9 @@ export function dressByGlass(ctx, I, opt = {}) {
     // 门楣描边（玻璃顶、吊顶下）
     {const a1 = A(.1, .14), b1 = A(p.L - .1, .14); for (const [ya, yb] of [[yg - .02, yg + .05], [yc - .09, yc - .02]]) quad('trim', [[a1[0], ya, a1[1]], [b1[0], ya, b1[1]], [b1[0], yb, b1[1]], [a1[0], yb, a1[1]]]);}
     // 两头壁柱饰面
-    for (const s of [0, p.L]) {const c = A(s, .1), hw = .27, hd = .18, px = -tz, pz = tx, C = (su, sv) => [c[0] + tx * hw * su + px * hd * sv, c[1] + tz * hw * su + pz * hd * sv], cs4 = [C(-1, -1), C(1, -1), C(1, 1), C(-1, 1)], vr = (yc - y0) / 3.2;
-      for (let i = 0; i < 4; i++) {const a = cs4[i], b = cs4[(i + 1) % 4]; quad('pill', [[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], yc, b[1]], [a[0], yc, a[1]]], [[0, 0], [.35, 0], [.35, vr], [0, vr]]);}}
+    for (const s of [0, p.L]) {const c = A(s, .1), hw = marble ? .36 : .27, hd = marble ? .22 : .18, px = -tz, pz = tx, C = (su, sv) => [c[0] + tx * hw * su + px * hd * sv, c[1] + tz * hw * su + pz * hd * sv], cs4 = [C(-1, -1), C(1, -1), C(1, 1), C(-1, 1)], vr = (yc - y0) / 3.2;
+      for (let i = 0; i < 4; i++) {const a = cs4[i], b = cs4[(i + 1) % 4]; quad('pill', [[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], yc, b[1]], [a[0], yc, a[1]]], [[0, 0], [.35, 0], [.35, vr], [0, vr]]);
+        if (marble) {const e = .035, ex = (b[0] - a[0]), ez = (b[1] - a[1]), el = Math.hypot(ex, ez) || 1, q0 = a, q1 = [a[0] + ex / el * e, a[1] + ez / el * e]; quad('trim', [[q0[0], y0, q0[1]], [q1[0], y0, q1[1]], [q1[0], yc, q1[1]], [q0[0], yc, q0[1]]]);}}}   // 香槟金收边
     // 吊顶灯槽
     {const a1 = A(.4, .75), b1 = A(p.L - .4, .75), w = .16, yy = yc - .03; quad('cove', [[a1[0] - nx * w, yy, a1[1] - nz * w], [b1[0] - nx * w, yy, b1[1] - nz * w], [b1[0] + nx * w, yy, b1[1] + nz * w], [a1[0] + nx * w, yy, a1[1] + nz * w]]);
       const W2 = 1.0; quad('halo', [[a1[0] - nx * W2, yy + .02, a1[1] - nz * W2], [b1[0] - nx * W2, yy + .02, b1[1] - nz * W2], [b1[0] + nx * W2, yy + .02, b1[1] + nz * W2], [a1[0] + nx * W2, yy + .02, a1[1] + nz * W2]], [[.5, 0], [.5, 0], [.5, 1], [.5, 1]]);}
