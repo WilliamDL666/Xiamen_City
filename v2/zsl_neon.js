@@ -10,7 +10,7 @@
 export async function makeZslNeon(ctx, W) {
   const {THREE, scene} = ctx, V3 = THREE.Vector3;
   if (/nozslneon/.test(location.search) || !W || !W.zsl || W.zsl.length < 2) return null;
-  const KIT = await fetch('../assets/qilou/kit.json?v=778').then(r => r.json()).catch(() => null); if (!KIT) return null;
+  const KIT = await fetch('../assets/qilou/kit.json?v=779').then(r => r.json()).catch(() => null); if (!KIT) return null;
   const kits = Object.values(KIT);
   // 中山路街线附近（< 30 米）：鹭江道那条骑楼不挂
   const Z = W.zsl, nearZ = (x, z) => {for (let i = 0; i < Z.length - 1; i++) {const [ax, az] = Z[i], [bx, bz] = Z[i + 1], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(ax + dx * t - x, az + dz * t - z) < 30) return true;} return false;};

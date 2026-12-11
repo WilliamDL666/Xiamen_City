@@ -308,7 +308,17 @@ export function makeTaiwan(ctx) {
     FURN.sofa(fr(3.4, 1.0, 'N'), {w: .9, c: '#6a5a4a', leg: '#2a2a2a', d: .85, pil: ['#e8dcc4', '#e8dcc4']});
     rug(f, 3.1, 3.6, NEW ? 4.4 : 3.4, NEW ? 4.2 : 3.4, '#cfc6b4', '#6a5a4a'); if (NEW) FURN.sofa(fr(3.4, 6.2, 'S'), {w: .9, c: '#6a5a4a', leg: '#2a2a2a', d: .85, pil: ['#e8dcc4', '#e8dcc4']}); FURN.floorLamp(fr(.5, 5.6, 'E'), 0, 0, {c: '#5b4a38'});
     for (const [u, v, s] of [[.5, .5, 1.6], [5.5, .5, 1.4], [.5, 6.0, 1.1]]) FURN.plant(fr(u, v, 'N'), 0, 0, {s, pot: '#3a3836', leaf: '#3f6f3a'});
-    Cy(3.0, 2.2, .01, 4.6, F1 + F2 - .05, '#2a2a2a', 4); Cy(3.0, 2.2, .7, 4.3, 4.6, '#e8dcc4', 24); Cy(3.0, 2.2, .66, 4.28, 4.3, f.lampM, 24); pool(3.0, 2.6, 3.0); lamp(3.0, 5.3, .3);
+    if (NEW) {   // 生图建模 v778：挑空大吊灯（三层灯环 + 灯球，4.3～5.9 米）、窗边一对单椅 + 边几、大绿植；坐标是放大后的
+      const Rw = f.raw, cu = 3.9, cv = 2.55, top = F1 + F2 - .05;
+      Rw.Cy(cu, cv, .012, 5.95, top, '#2a2a2a', 4); Rw.Cy(cu, cv, .09, 5.9, 5.96, '#b9a27a', 16);
+      for (const [r, y, n] of [[1.25, 4.55, 14], [.85, 5.05, 10], [.45, 5.5, 6]]) {const ring = Rw.one(new T.TorusGeometry(r, .04, 8, 64), Rw.M('#8a6a3a', {r: .3, m: .7}), cu, y, cv); ring.rotation.x = Math.PI / 2;
+        for (let i = 0; i < n; i++) {const a = i / n * 6.283; Rw.Sp(cu + Math.cos(a) * r, y - .13, cv + Math.sin(a) * r, .1, f.lampM); Rw.Cy(cu + Math.cos(a) * r, cv + Math.sin(a) * r, .006, y - .1, y, '#b9a27a', 4);}
+        for (let i = 0; i < 4; i++) {const a = i / 4 * 6.283 + .4; Rw.Cy(cu + Math.cos(a) * r * .5, cv + Math.sin(a) * r * .5, .006, y, 5.92, '#b9a27a', 4);}}
+      Rw.lightAt(cu, cv, 3.6, 4.6); Rw.lightAt(cu, cv, 3.2, 3.0); Rw.pool(cu, cv + .3, 3.6);
+      for (const [u, d] of [[5.4, 'E'], [7.5, 'W']]) FURN.sofa(Rw.fr(u, 1.35, d), {w: .78, c: '#8a7a66', leg: '#2a2a2a', d: .78, pil: ['#e8dcc4', '#e8dcc4']});
+      {const st = Rw.fr(6.45, 1.35, 'N'); st.C(0, 0, .26, .55, .58, '#3a2e24', 16); st.C(0, 0, .03, 0, .55, '#2a2a2a', 6); st.C(0, 0, .18, 0, .03, '#2a2a2a', 12); st.C(.08, .05, .05, .58, .72, '#d8d2c6', 10); st.solid(-.26, .26, -.26, .26, .58);}
+      FURN.plant(Rw.fr(2.3, .62, 'N'), 0, 0, {s: 2.4, pot: '#3a3836', leaf: '#3f6f3a'}); Rw.addSolid(2.0, .32, 2.6, .92, 0, 2.2);
+    } else {Cy(3.0, 2.2, .01, 4.6, F1 + F2 - .05, '#2a2a2a', 4); Cy(3.0, 2.2, .7, 4.3, 4.6, '#e8dcc4', 24); Cy(3.0, 2.2, .66, 4.28, 4.3, f.lampM, 24); pool(3.0, 2.6, 3.0); lamp(3.0, 5.3, .3);}
     addIA({id: 'tv', u: 4.8, v: 2.4, r: .8, label: () => [f.tvOn() ? '关电视' : '开电视', '客厅 75 寸电视'], act: () => KIT.tv()});
     addIA({id: 'tea', u: 3.6, v: 4.7, r: .6, own: true, label: () => ['泡一壶功夫茶', '客厅茶台 · 铁观音 · 体力 +8'], act: () => KIT.tea([3.0, 3.6])});
     // 门厅：鞋柜、画、地垫、绿植
@@ -379,6 +389,22 @@ export function makeTaiwan(ctx) {
     addIA({id: 'shower2', u: 8.5, v: 9.6, r: .6, own: true, label: () => ['冲个热水澡', '儿童卫 · 体力 +30'], act: () => KIT.shower([9.2, 9.9])});
     // 主卧：1.8 米床（床头靠西墙）、床头柜、看景单椅、斗柜、地毯；南阳台推拉门
     f.trough(CU1, 0, W, 5.2, {w: .4});
+    if (NEW) {   // 生图建模 v778（总策划）：37 ㎡ 主卧补齐——床往南挪 1 米让出北墙整面衣柜，东北角梳妆台，床尾凳，东墙电视柜 + 挂墙电视，单椅边上小圆几；坐标是放大后的
+      const Rw = f.raw, RF = Rw.fr, U1 = nCU1, BV = 4.0, Wd = W_ - .12;
+      FURN.bed(RF(U1 + .06, BV, 'E'), {w: 1.8, l: 2.0, wood: '#4a3a2c', sheet: '#e8e2d8', turn: '#8a7a66', pillow: '#f4f2ec', head: '#5a4432', headH: 1.25, foot: false});
+      FURN.nightstand(RF(U1 + .06, BV - 1.18, 'E'), '#4a3a2c'); FURN.nightstand(RF(U1 + .06, BV + 1.18, 'E'), '#4a3a2c');
+      {const bb = RF(U1 + 2.32, BV, 'E'); bb.B(-.75, .75, .3, .38, 0, .42, '#3a2e24'); bb.B(-.73, .73, .38, .48, .01, .41, '#b8a890'); for (const [x, z] of [[-.7, .04], [.7, .04], [-.7, .38], [.7, .38]]) bb.B(x - .025, x + .025, 0, .3, z - .025, z + .025, '#2a2a2a'); bb.solid(-.75, .75, 0, .42, .48);}   // 床尾凳
+      for (const u of [U1 + .82, U1 + 2.3]) FURN.wardrobe(RF(u, WP.v(5.2) - .07, 'S'), {w: 1.46, h: 2.45, d: .6, c: '#e6e1d8', mirror: false});   // 北墙整面衣柜（两组 2.9 米）
+      Rw.B(U1 + .07, U1 + 3.05, 2.45, 2.52, WP.v(5.2) - .7, WP.v(5.2) - .06, '#d8d2c6');
+      {const dt = RF(W_ - .82, WP.v(5.2) - .07, 'S'); FURN.desk(dt, {w: 1.0, d: .45, c: '#e8e2d8', lampC: '#c8b27a'}); dt.B(-.36, .36, 1.0, 1.82, .0, .03, '#8a7a66'); dt.B(-.33, .33, 1.03, 1.79, .03, .035, Rw.glassM || '#cfd8dc'); FURN.stool(dt, 0, .78, '#e8dcc4');}   // 梳妆台 + 镜子 + 凳
+      FURN.counter(RF(Wd, WP.v(5.2) - 1.75, 'W'), {w: 1.4, d: .45, h: .55, body: '#4a3a2c', top: '#3a2e24'}); Rw.B(W_ - .17, W_ - .135, 1.05, 1.81, WP.v(5.2) - 2.37, WP.v(5.2) - 1.13, '#141416'); Rw.addTV(W_ - .14, WP.v(5.2) - 1.75, 1.43, 1.14, .66, 'W');   // 电视柜 + 挂墙电视（对着床）
+      Rw.addIA({id: 'tv2', u: W_ - 1.4, v: WP.v(5.2) - 1.75, r: .7, label: () => [f.tvOn() ? '关电视' : '开电视', '主卧 55 寸电视'], act: () => KIT.tv()});
+      {const st = RF(Wd, .45, 'W'); st.C(.0, .25, .22, .52, .55, '#e8e4dc', 16); st.C(0, .25, .025, 0, .52, '#3a3a3a', 6); st.solid(-.22, .22, .03, .47, .55);}   // 单椅边上的小圆几
+      rug(Rw, U1 + 1.9, BV, 2.8, 3.2, '#b8ac98', '#5a4432');
+      Rw.picture(U1 + .07, BV, 1.95, 1.4, .55, 'E', (q, w, h) => {q.fillStyle = '#efece4'; q.fillRect(0, 0, w, h); q.fillStyle = '#5a7a5a'; q.beginPath(); q.moveTo(0, h * .8); q.quadraticCurveTo(w * .4, h * .2, w, h * .7); q.lineTo(w, h); q.lineTo(0, h); q.fill();});
+      Rw.addIA({id: 'bed', u: U1 + 1.4, v: BV, r: .9, own: true, label: () => [night() ? '睡到天亮' : '睡个午觉（睡到傍晚）', '主卧 · 1.8 米大床'], act: () => KIT.sleep()});
+      FURN.sofa(fr(W - .12, 1.0, 'W'), {w: .85, c: '#a89880', leg: '#2a2a2a', d: .8, pil: ['#e8dcc4', '#e8dcc4']}); FURN.floorLamp(fr(W - .3, 1.9, 'W'), 0, 0, {c: '#5b4a38'}); lamp(11.6, 2.8, .3);
+    } else {
     f.rigid(CU1 + .06, 3.6, () => {FURN.bed(fr(CU1 + .06, 3.9, 'E'), {w: 1.8, l: 2.0, wood: '#4a3a2c', sheet: '#e8e2d8', turn: '#8a7a66', pillow: '#f4f2ec', head: '#5a4432', headH: 1.25, foot: false});
     FURN.nightstand(fr(CU1 + .06, 2.65, 'E'), '#4a3a2c'); FURN.nightstand(fr(CU1 + .06, 4.98, 'E'), '#4a3a2c');}, 'v');   // 床和两个床头柜整组挪（不拉开）
     FURN.sofa(fr(W - .12, 1.0, 'W'), {w: .85, c: '#a89880', leg: '#2a2a2a', d: .8, pil: ['#e8dcc4', '#e8dcc4']}); FURN.floorLamp(fr(W - .3, 1.9, 'W'), 0, 0, {c: '#5b4a38'});
@@ -386,6 +412,7 @@ export function makeTaiwan(ctx) {
     rug(f, 12.0, 3.9, 1.6, 2.4, '#b8ac98', '#5a4432'); lamp(11.6, 2.8, .3);
     picture(CU1 + .07, 3.9, 1.95, 1.4, .55, 'E', (q, w, h) => {q.fillStyle = '#efece4'; q.fillRect(0, 0, w, h); q.fillStyle = '#5a7a5a'; q.beginPath(); q.moveTo(0, h * .8); q.quadraticCurveTo(w * .4, h * .2, w, h * .7); q.lineTo(w, h); q.lineTo(0, h); q.fill(); q.strokeStyle = '#5a4432'; q.lineWidth = 6; q.strokeRect(0, 0, w, h);});
     addIA({id: 'bed', u: 12.3, v: 3.9, r: .9, own: true, label: () => [night() ? '睡到天亮' : '睡个午觉（睡到傍晚）', '主卧 · 1.8 米大床'], act: () => KIT.sleep()});
+    }
     // 阳台：小圆桌、两把椅子、绿植
     {const bt = fr(11.9, -.8, 'S'); bt.C(0, 0, .25, .55, .58, '#e8e4dc', 16); bt.C(0, 0, .03, 0, .55, '#3a3a3a', 6);} FURN.chair(fr(11.1, -.8, 'S'), 0, 0, '#5a4432'); FURN.chair(fr(12.7, -.8, 'S'), 0, 0, '#5a4432'); FURN.plant(fr(13.5, -1.0, 'S'), 0, 0, {s: .9});
     addIA({id: 'view', u: 11.9, v: -.3, r: .7, label: () => ['看看外面', '主卧阳台'], act: () => toast('巴厘香墅', night() ? '仙岳路的车灯一串一串，SM 那边的灯牌亮着' : '前院绿篱修得方方正正，南边就是仙岳路')});

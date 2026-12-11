@@ -11,12 +11,12 @@
 //   pos 每帧更新：{x, y, z, yaw, pitch, v（米/秒）, seg}；rate 是播放倍速（默认 1，真实速度，滑出约 1.5 分钟）
 //   play 不接前一段也行：takeoff 不在跑道头就先放到跑道头，taxi_out 不在机位就先放到机位，taxi_in 不在跑道上就先放到脱离点
 //   坐飞机的玩法（玩法设计）：镜头挂 root 下（例：root.add(cam)，舷窗位置约 (±1.8, 3.6, 0~14)）
-import {makeFolk} from './toyfolk.js?v=778';
-import {makeCabinFX} from './airliner_cabinfx.js?v=778';
+import {makeFolk} from './toyfolk.js?v=779';
+import {makeCabinFX} from './airliner_cabinfx.js?v=779';
 export async function makeAirliner(ctx) {
   const A = ctx.places && ctx.places.airport; if (!A || !A.frame) return null;
   const {THREE, scene} = ctx, D2R = Math.PI / 180, DOOR = 16.5;
-  const gl = await ctx.GL.loadAsync('../assets/bld/airliner.glb?v=778');
+  const gl = await ctx.GL.loadAsync('../assets/bld/airliner.glb?v=779');
   const body = gl.scene; body.traverse(o => {if (o.isMesh) {o.castShadow = !/light/.test(o.material.name); o.material.userData.toy = true;}});
   const gear = body.getObjectByName('gear');
   const root = new THREE.Group(); root.name = 'airliner'; root.userData.noFarCull = true; root.userData.noNightOutline = true; root.add(body); scene.add(root);
@@ -140,8 +140,8 @@ export async function makeAirliner(ctx) {
   const hullMats = []; body.traverse(o => {if (!o.isMesh) return; const m = o.material; if (/air_(white|stripe)/.test(m.name) && !hullMats.includes(m)) hullMats.push(m);});
   function loadCabin() {
     cabinLoading = true;
-    ctx.GL.loadAsync('../assets/bld/airliner_cabin.glb?v=778').then(gl => {cabin = gl.scene; cabin.traverse(o => {if (o.isMesh) {o.material.userData.toy = true; o.castShadow = false; o.receiveShadow = true;}}); cabin.visible = onboard; root.add(cabin); populatePassengers(); cabinFX = makeCabinFX(THREE, cabin, CAB);
-      import('./toy.js?v=778').then(({makeToy}) => {const TOY = makeToy(THREE);   // 两个乘务员：一个在前门厨房、一个在过道中间，都面朝客舱
+    ctx.GL.loadAsync('../assets/bld/airliner_cabin.glb?v=779').then(gl => {cabin = gl.scene; cabin.traverse(o => {if (o.isMesh) {o.material.userData.toy = true; o.castShadow = false; o.receiveShadow = true;}}); cabin.visible = onboard; root.add(cabin); populatePassengers(); cabinFX = makeCabinFX(THREE, cabin, CAB);
+      import('./toy.js?v=779').then(({makeToy}) => {const TOY = makeToy(THREE);   // 两个乘务员：一个在前门厨房、一个在过道中间，都面朝客舱
         for (const [lk, z] of [[{top: 'shirt', topColor: '#2b3a55', bottom: 'skirt', bottomColor: '#2b3a55', shoeColor: '#2b2d31', hairStyle: 'bun', hairColor: '#1d1a18'}, 16.6], [{top: 'shirt', topColor: '#2b3a55', bottom: 'pants', bottomColor: '#2b3a55', shoeColor: '#2b2d31', hairStyle: 'short', hairColor: '#2a201b'}, -(CAB.ROW1 + 23.5 * CAB.PITCH)]]) {
           const fa = TOY.chibi(lk); fa.scale.setScalar(1.1); const atDoor = z > 16; fa.position.set(atDoor ? -.95 : -.6, CAB.FL, z); if (atDoor) fa.rotation.y = Math.PI / 2 + .3;   // 前面那个站在门对面迎客（不挡门），过道那个朝客舱
             // 空乘约 1.8 米，和头顶屏幕留开距离，避免旧比例的头部穿过屏幕。
@@ -188,6 +188,6 @@ export async function makeAirliner(ctx) {
   const api = ctx.airliner = {play, update, pos, root, seg: () => seg, rate: 1, stands: STANDS.length, _end: 'park', seat, onboard: () => onboard, cabinMedia: () => cabinFX && cabinFX.info(), setPassengerSeat: (row, col) => {passengerSeat = row == null ? null : {row, col: typeof col === 'number' ? col : 'ABCDEF'.indexOf(col)}; populatePassengers();}, setOnboard: v => {forceOn = v; cabT = 0;}, cabinLayout: CAB};
   parkAt(0); apply();
   (ctx.onFrame = ctx.onFrame || []).push(update);
-  import('./apron.js?v=778').then(m => m.makeApron(ctx)).catch(e => console.error('停机坪车', e));   // 生图建模 12-05：推飞机拖车、摆渡车、行李拖车、加油车（用户 Tripo 模型）
+  import('./apron.js?v=779').then(m => m.makeApron(ctx)).catch(e => console.error('停机坪车', e));   // 生图建模 12-05：推飞机拖车、摆渡车、行李拖车、加油车（用户 Tripo 模型）
   return api;
 }
