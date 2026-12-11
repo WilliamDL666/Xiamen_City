@@ -8,9 +8,9 @@
 //   扶梯湾：后面（−w）三段店面让出来，x −12～12、w −27.5～−11.4；剪刀扶梯沿 w 走：L1→L2、L3→L4 在 x −6，L2→L3 在 x 0
 //   直达电梯（v2/lift.js）：左边（−x）那段店面，两部，L1～L4 每层停
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeLifts} from './lift.js?v=776';
-import {makeMallAct} from './mall_act.js?v=776';   // 12-10 店里能交互
-import {buildSm2More, SM2_BRIDGE} from './sm2_more.js?v=776';   // 能进的店、蓝楼影城电玩城、红楼美食街、天桥通道（12-10）
+import {makeLifts} from './lift.js?v=777';
+import {makeMallAct} from './mall_act.js?v=777';   // 12-10 店里能交互
+import {buildSm2More, SM2_BRIDGE} from './sm2_more.js?v=777';   // 能进的店、蓝楼影城电玩城、红楼美食街、天桥通道（12-10）
 
 const RCX = 24.5, RCZ = 8.7;                                  // 12-10 第三轮重摆以后的新外壳（老的是 27.9, 11）                                   // 圆心在外壳本地坐标里的位置
 const LV = [.05, 5.25, 10.45, 15.65], TOP = 21.4, NAMES = ['L1', 'L2', 'L3', 'L4'];
@@ -93,7 +93,7 @@ export function makeSm2In(ctx, P0 = {}) {
   const paintM = MS({vertexColors: true, roughness: .18, metalness: .55, emissive: '#2a2a2a', emissiveIntensity: .3}, 1.2);   // 展车车漆
   const stepTex = (() => {const [c, g] = cv(64, 64); g.fillStyle = '#26282b'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#383b3f'; for (let x = 2; x < 64; x += 6) g.fillRect(x, 0, 3, 64); g.fillStyle = '#e8c23a'; g.fillRect(0, 0, 64, 5); g.fillRect(0, 0, 4, 64); g.fillRect(60, 0, 4, 64); return ctex(c);})();
   const stepM = MS({map: stepTex, metalness: .6, roughness: .35});
-  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=776'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;
+  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=777'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;
   const inM = new T.MeshBasicMaterial({map: inT, color: '#f4f6f8', side: T.DoubleSide}); inM.userData.toy = true;
   const GEN = [['女装', 7], ['鞋包', 9], ['运动', 15], ['童装', 7], ['眼镜', 3], ['美妆', 13], ['数码', 12], ['奶茶', 11], ['面包', 2], ['咖啡', 6], ['火锅', 14], ['书店', 10], ['家居', 9], ['玩具', 0], ['银饰', 8], ['甜品', 1]];
   const NROW = GEN.length, RH = 128;
@@ -148,7 +148,7 @@ export function makeSm2In(ctx, P0 = {}) {
   lift = makeLifts(ctx, {base: BASE, toW, toL, Y0, levels: LV.map((y, k) => ({y, yc: ceilY(k), name: NAMES[k], sub: LV_SUB[k]})), halls: [LIFT_HALL], start: 0, title: 'SM新生活广场 · 直达电梯', note: 'L1 ～ L4 每层停'});
 
   // ---- 能进的店、蓝楼、红楼、天桥通道（sm2_more.js）----
-  more = buildSm2More({T, cv, ctex, put, box, quad, cyl, ico, MS, LV, ceilY, FONT, AP, U, DEC, mats: {floorM, ceilM, whiteM, glassM, shopGlassM, steelM, frameM, vcM, coveM, inM}});
+  more = buildSm2More({T, cv, ctex, put, box, quad, cyl, ico, MS, LV, ceilY, FONT, AP, U, DEC, BASE, ctx, mats: {floorM, ceilM, whiteM, glassM, shopGlassM, steelM, frameM, vcM, coveM, inM}});
   // 12-10 蓝楼、红楼各一部 L1 ↔ L3 直达电梯（sm2_more.js 的 LIFTS）
   lifts2 = (more.lifts || []).map(q => makeLifts(ctx, {base: BASE, toW, toL, Y0, levels: q.ks.map((k, i) => ({y: LV[k], yc: q.yc[i], name: NAMES[k], sub: q.sub[k]})), halls: [q.hall], start: 0, title: q.title, note: q.note}));
 
@@ -169,8 +169,14 @@ export function makeSm2In(ctx, P0 = {}) {
     const N = 40; for (let j = 0; j < N; j++) {const a0 = j / N * Math.PI * 2, a1 = (j + 1) / N * Math.PI * 2, p0 = [RV * Math.cos(a0), RV * Math.sin(a0)], p1 = [RV * Math.cos(a1), RV * Math.sin(a1)];
       const q = (m, ya, yb, r = RV, uvx = 1) => {const A = [r / RV * p0[0], r / RV * p0[1]], B = [r / RV * p1[0], r / RV * p1[1]]; quad(m, [[A[0], ya, A[1]], [B[0], ya, B[1]], [B[0], yb, B[1]], [A[0], yb, A[1]]], [[0, 0], [uvx, 0], [uvx, 1], [0, 1]]);};
       q(whiteM, yc - .1, k < 3 ? LV[k + 1] : TOP - 1.1);                                                   // 吊顶边的白色带（到上一层楼面）
-      if (k > 0) {q(whiteM, y, y + .95); q(whiteM, y, y + .95, RV + .2); quad(whiteM, [[p0[0], y + .95, p0[1]], [p1[0], y + .95, p1[1]], [p1[0] * (RV + .2) / RV, y + .95, p1[1] * (RV + .2) / RV], [p0[0] * (RV + .2) / RV, y + .95, p0[1] * (RV + .2) / RV]]);
-        q(grilleM, y + .95, y + 1.3, RV + .1, 2 * Math.PI * RV / N / 1.0);}}
+      if (k > 0 && /[?&]oldrail\b/.test(location.search)) {q(whiteM, y, y + .95); q(whiteM, y, y + .95, RV + .2); quad(whiteM, [[p0[0], y + .95, p0[1]], [p1[0], y + .95, p1[1]], [p1[0] * (RV + .2) / RV, y + .95, p1[1] * (RV + .2) / RV], [p0[0] * (RV + .2) / RV, y + .95, p0[1] * (RV + .2) / RV]]);
+        q(grilleM, y + .95, y + 1.3, RV + .1, 2 * Math.PI * RV / N / 1.0);}
+      else if (k > 0) {   // 地编 12-12（总策划：质感，生图建模同意）：白色实墙栏板 → 玻璃栏板 + 不锈钢扶手；底下一道白踢脚，吊顶边那条白带（楼板厚度）照旧；?oldrail 看原来的
+        q(whiteM, y, y + .08); q(glassM, y + .08, y + 1.03, RV + .06);
+        const R0 = RV + .01, R1 = RV + .11, P_ = (p, r) => [p[0] * r / RV, p[1] * r / RV];
+        for (const r of [R0, R1]) q(steelM, y + 1.03, y + 1.09, r);   // 扶手两个立面
+        {const a0 = P_(p0, R0), b0 = P_(p1, R0), a1 = P_(p0, R1), b1 = P_(p1, R1); quad(steelM, [[a0[0], y + 1.09, a0[1]], [b0[0], y + 1.09, b0[1]], [b1[0], y + 1.09, b1[1]], [a1[0], y + 1.09, a1[1]]]);}   // 扶手顶面
+        if (j % 4 === 0) {const pc = P_(p0, RV + .06); box(steelM, pc[0], y + .08, pc[1], .05, .95, .05);}}}   // 立柱
   }
   // 中庭顶：圆形采光顶（放射梁）+ 一圈白鼓壁
   {const g = shapeQ(skyM, circ(RV + .6, 40), [], TOP, 1), uv = g.attributes.uv, pos = g.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / (2 * RV + 1.2) + .5, pos.getZ(i) / (2 * RV + 1.2) + .5);}

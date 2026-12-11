@@ -11,7 +11,7 @@
 // 性能：水柱一个 InstancedMesh（参数放一张 128×3 的浮点贴图，着色器里弯成抛物线）、水珠一个 Points、落点水花一个 InstancedMesh、池水一个、静态件按材质合并；
 //   相机 900 米外整组不画、不更新（只看钟点）
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {SONGS} from './mediadata.js?v=776';
+import {SONGS} from './mediadata.js?v=777';
 
 export function makeFountain(ctx) {
   const {THREE, scene, camera, ground} = ctx;

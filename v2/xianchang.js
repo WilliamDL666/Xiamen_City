@@ -10,8 +10,8 @@
 // 对玩法设计：ctx.sports.tracks / pitches 照 sports.js 的格式登记（加载时就登记，sports.js 读到的就是这里的跑道和球门）。
 // 人：看台上零星坐着学生（白天多、半夜没人）；跑道上跑步的人早 6–8 点、晚 18–21 点多，白天少，半夜一两个。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=776';
-import {loadProp, placeProp} from './sportprops.js?v=776';
+import {makeFolk} from './toyfolk.js?v=777';
+import {loadProp, placeProp} from './sportprops.js?v=777';
 
 const C0 = [276.4, 756.7], ANG = 5 * Math.PI / 180, LS = 84.39, RIN = 36.5, LW = 1.22, NL = 6, ROUT = RIN + NL * LW;
 // 看台顶边（挨着北边的路）、底边（挨着跑道 / 小球场 / 沙地），从西头到东南头

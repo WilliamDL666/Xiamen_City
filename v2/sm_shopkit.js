@@ -7,9 +7,9 @@
 //   · 地面：书店、家居、童装木地板，数码浅灰石材；背景墙发光店名；吊顶射灯光锥 + 货架上的光斑（和店面装饰同一套叠加材质）
 //   · 细节：价签、海报、绿植、收银台上的 POS 机和购物袋；家居店直接用装修系统 decor_furn.js 的沙发、床、柜子、灯（一组一组样板间）
 // 挡人：sm_in.js 的 blk(u, v, 宽, 深)
-import {MENUS} from './mall_act.js?v=776';
-import {makeFolk} from './toyfolk.js?v=776';
-import {makeDecorKit, FURN} from './decor_furn.js?v=776';
+import {MENUS} from './mall_act.js?v=777';
+import {makeFolk} from './toyfolk.js?v=777';
+import {makeDecorKit, FURN} from './decor_furn.js?v=777';
 
 const goods = (n, p, d, id) => ({n, p, kind: 'bag', id: 'sm_' + id, d});
 Object.assign(MENUS, {
@@ -160,7 +160,7 @@ export const SHOPKIT = {
       F.spot(uc, vc, Hc - .05, .8, .9); F.box(M.vc, uc, .78, vc - .48, .3, .2, .02, '#ffffff');}   // 推荐卡
     F.box(M.walnut, 0, 0, D - 1.2, 3.0, 1.05, .7); F.box(M.vc, 0, 1.05, D - 1.2, 3.1, .04, .74, '#e8e2d8');   // 咖啡吧台
     F.cyl(M.vcGloss, -.9, 1.09, D - 1.2, .12, .12, .34, 10, '#2a2a2a'); F.cyl(M.vc, .3, 1.09, D - 1.2, .05, .05, .1, 8, '#f4f1ea'); F.cyl(M.vc, .55, 1.09, D - 1.2, .05, .05, .1, 8, '#f4f1ea'); o.blk(0, D - 1.2, 3.0, .8);
-    F.neon('鹭岛书房', 0, Math.min(3.1, Hc - .7), D - .1, 2.8, '#ffd27a');
+    F.neon(o.S.name, 0, Math.min(3.1, Hc - .7), D - .1, 2.8, '#ffd27a');
     F.poster((g, w, h) => {g.fillStyle = '#2f4a3a'; g.fillRect(0, 0, w, h); g.fillStyle = '#f2e6c8'; g.font = 'bold 34px sans-serif'; g.textAlign = 'center'; g.fillText('新书上架', w / 2, 60); g.font = '20px sans-serif'; g.fillText('闽南文化 · 城市漫步', w / 2, 100); g.fillStyle = '#d9b26a'; g.fillRect(40, 130, w - 80, h - 170);}, -hw + 1.7, 1.7, .3, .8, 1.1);
     F.plant(-hw + 1.3, 1.3); F.plant(hw - 1.3, D - 1.3, .9);
     F.counter(hw - 2.1, 1.9, 1.5, '#5a3b24');
@@ -182,7 +182,7 @@ export const SHOPKIT = {
         if (k === 0) {F.box(M.vc, pu, .92, vc, .34, .015, .24, '#c8ccd2'); F.box(M.vc, pu, .92, vc + .12, .34, .23, .015, '#1a1d22'); F.box(M.screen, pu, .94, vc + .11, .3, .19, .006);}   // 笔记本（屏亮）
         else {F.box(M.vc, pu, .91, vc, k === 1 ? .1 : .2, .012, k === 1 ? .19 : .26, '#1a1d22'); F.box(M.screen, pu, .925, vc, k === 1 ? .085 : .18, .004, k === 1 ? .17 : .24);}}   // 手机 / 平板（屏亮）
       F.spot(uc, vc, Hc - .05, .9, .85); F.box(M.vc, uc + wd / 2 - .2, .9, vc - .45, .14, .1, .02, '#ffffff');}   // 价签
-    F.neon('海峡数码', 0, Math.min(3.35, Hc - .55), D - .16, 2.8, '#7fd3ff');
+    F.neon(o.S.name, 0, Math.min(3.35, Hc - .55), D - .16, 2.8, '#7fd3ff');
     F.poster((g, w, h) => {const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#18263a'); gr.addColorStop(1, '#2b6cff'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = 'bold 32px sans-serif'; g.textAlign = 'center'; g.fillText('以旧换新', w / 2, 70); g.font = '20px sans-serif'; g.fillText('手机 · 电脑 · 家电', w / 2, 110); g.fillStyle = '#7fd3ff'; g.fillRect(60, 150, w - 120, 6);}, hw - 1.7, 1.7, .3, .8, 1.1);
     F.plant(hw - 1.3, 1.3, .9);
     F.counter(-hw + 2.1, 1.9, 1.5, '#e9ecf0');
@@ -208,7 +208,7 @@ export const SHOPKIT = {
     for (const du of [-.38, .38]) {F.cyl(M.vc, du, .35, 4.6, .03, .03, .55, 6, '#cccccc'); L[du < 0 ? 't' : 'd'].push({u: du, y: 1.1, v: 4.6, c: pickR(r, CC), ry: Math.PI / 2}); F.ball(M.vc, du, 1.42, 4.6, .11, '#f2d0b0');}
     const n = Math.max(3, Math.floor((2 * hw - 1.4) / .8)); for (let rI = 0; rI < 4; rI++) for (let i = 0; i < n; i++) {const u = -(n - 1) * .4 + i * .8; F.box(M.vc, u, .45 + rI * .55, D - .3, .74, .02, .32, '#ffffff'); F.ball(M.vc, u, .45 + rI * .55 + .17, D - .3, .15, pickR(r, CC));}
     F.box(M.vc, 0, 0, D - .14, 2 * hw - .4, 2.7, .06, '#ffe0a8'); o.blk(0, D - .3, 2 * hw - .6, .45);
-    F.neon('童趣衣橱', 0, Math.min(3.2, Hc - .6), D - .2, Math.min(2.8, 2 * hw - .8), '#ff9f43');
+    F.neon(o.S.name, 0, Math.min(3.2, Hc - .6), D - .2, Math.min(2.8, 2 * hw - .8), '#ff9f43');
     F.poster((g, w, h) => {g.fillStyle = '#5ec4ff'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = 'bold 34px sans-serif'; g.textAlign = 'center'; g.fillText('夏日新款', w / 2, 70); for (let i = 0; i < 5; i++) {g.fillStyle = CC[i]; g.beginPath(); g.arc(40 + i * 44, 150, 16, 0, 7); g.fill();}}, -hw + 1.1, 1.6, .3, .7, 1.0);
     F.counter(hw - 1.3, 1.9, 1.1, '#ffd23f');
     for (const [k, g] of [['t', TEE], ['p', PANT], ['d', DRESS]]) F.inst(g, M.cloth, L[k]);
@@ -236,7 +236,7 @@ export const SHOPKIT = {
       if (r() < .25) F.ball(M.vc, hw - .3, y + .2, vv, .1, '#4f8a4a'); else F.cyl(M.vc, hw - .3, y + .05, vv, .06, .08, .16 + r() * .12, 8, pickR(r, ['#f2ece2', '#c9b48c', '#6b8aa8', '#c97b5a', '#2a2a2a']));}
       F.spot(hw - 1.2, vc, Hc - .05, .05, .55); F.poolX(hw - .46, vc, 1.4, 1.2); o.blk(hw - .25, vc, .5, 1.7);}
     for (const [u, v] of [[0, D - 2.4], [hw - 3.9, D - 1.6], [-hw + 3.9, D - 2.4], [-hw + .8, 4.4]]) F.spot(u, v, Hc - .05, .05, 1.0);
-    F.neon('屿居家居', 0, Math.min(3.25, Hc - .6), D - .08, 2.8, '#ffe2b0');
+    F.neon(o.S.name, 0, Math.min(3.25, Hc - .6), D - .08, 2.8, '#ffe2b0');
     F.poster((g, w, h) => {g.fillStyle = '#efe8dd'; g.fillRect(0, 0, w, h); g.fillStyle = '#6b5a48'; g.font = 'bold 30px serif'; g.textAlign = 'center'; g.fillText('住进海风里', w / 2, 70); g.fillStyle = '#c9b48c'; g.fillRect(50, 110, w - 100, h - 160);}, -hw + 1.7, 1.7, .3, .8, 1.1);
     F.plant(-hw + 1.2, 1.3); F.plant(hw - 1.2, 1.0, .9);
     F.counter(hw - 2.6, 1.6, 1.5, '#6b5a48');

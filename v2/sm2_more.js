@@ -10,6 +10,8 @@
 // 12-10 第三轮：按 OSM 真实轮廓重摆——圆楼本地 +x = 东轴（顺嘉禾路）、−w = 北轴，正门朝南；蓝楼在北边（L2 天桥从蓝楼东墙进来，穿蓝楼 L2、玻璃连廊走进圆楼扶梯湾），
 //   L3 从扶梯湾后墙走连廊进影城大堂；红楼在西边（L3 从圆楼 210° 出去拐向西，进红楼美食街）
 
+import {SHOPKIT} from './sm_shopkit.js?v=777';   // 地编 12-12 第 ③ 批：二期主力店的店内摆法（书店 / 数码 / 童装，和一期同一套）
+
 // 能走进去的店
 export const SM2_SHOPS = [
   {id: 's2_buniam', name: '不念·山海肴', en: '闽菜 · 海鲜', kind: 'seafood', col: ['#14485f', '#f3e3b5']},
@@ -20,6 +22,10 @@ export const SM2_SHOPS = [
   {id: 's2_xintaoxiang', name: '新陶乡', en: '火锅', kind: 'hotpot', col: ['#7a2a14', '#ffd27a']},
   {id: 's2_wanda', name: '万达影城', en: 'WANDA CINEMAS', kind: 'cinema', col: ['#b3122e', '#ffffff']},
   {id: 's2_arcade', name: '卡通尼', en: 'GAME CENTER', kind: 'arcade', col: ['#2a1450', '#7ef9ff']},
+  // 地编 12-12 第 ③ 批（生图建模同意）：圆楼 L2 150°、L3 120°、L4 150° 各让一段做主力店，自拟店名
+  {id: 's2_kidswear', name: '海豚童装', en: 'KIDS WEAR', kind: 'kidswear', col: ['#2ec4b6', '#ffffff'], seg: [1, 150]},
+  {id: 's2_book', name: '潮汐书房', en: 'BOOKS · CAFE', kind: 'book', col: ['#1f3d5a', '#f2e6c8'], seg: [2, 120]},
+  {id: 's2_digital', name: '蓝湾数码', en: 'DIGITAL · 手机 电脑', kind: 'digital', col: ['#0f2a4a', '#7fd3ff'], seg: [3, 150]},
 ];
 // 圆楼各层门面（只做门面，[店名, 店内图格子]）；红楼美食街门面
 const RING = [
@@ -266,6 +272,13 @@ export function buildSm2More(H) {
   // ================= L4：新陶乡（60° 那段）=================
   {const j = 2, F = Fr(AP * U[j][0], AP * U[j][1], U[j][0], U[j][1]); room(SM2_SHOPS[5], F, 8.8, 11, L4, ceilY(3), {dw: 1.2});}
 
+  // ================= 地编 12-12 第 ③ 批：三家主力店（店壳照 room()，店内摆法用 sm_shopkit.js，按 E 买东西）=================
+  for (const S of SM2_SHOPS.filter(s => s.seg && SHOPKIT[s.kind])) {const [k, deg] = S.seg, j = deg / 30, F = Fr(AP * U[j][0], AP * U[j][1], U[j][0], U[j][1]), y0 = LV[k], yc = ceilY(k), W = 8.8, D = 11;
+    room(S, F, W, D, y0, yc, {dw: 1.2});
+    ACTS.push({shop: {id: S.id, name: S.name, kind: S.kind}, F: xF(F), y: y0, u0: -W / 2, u1: W / 2, v0: -1.2, v1: D, act: 'shop', menu: S.kind, icon: {book: '📚', digital: '📱', kidswear: '🧸', home: '🛋'}[S.kind]});
+    if (H.BASE && H.ctx) try {SHOPKIT[S.kind]({T, S, ctx: H.ctx, BASE: H.BASE, y0, hw: W / 2, D, Hc: yc - y0, w: {mx: F.ox, mz: F.oz, tx: F.tx, tz: F.tz, nx: -F.nx, nz: -F.nz},
+      P: (u, v) => P(F, u, v), blk: (u, v, wu, dv) => obs(F, u - wu / 2, u + wu / 2, v - dv / 2, v + dv / 2, y0)});} catch (e) {console.warn('SM 二期主力店', S.id, e);}}
+
   // ================= L2：天桥通道（扶梯湾后墙 → 玻璃连廊 → 蓝楼 L2 往北 → 拐向东 → 蓝楼东墙天桥门）=================
   {path([EN(BX, 27.5), EN(BX, NDOOR), EN(EB, NDOOR)], SM2_BRIDGE.hw, L2, 9.0, {v0: -1, v1: .8});
     panel(blueSign('天桥 → SM城市广场', '一期 · 沃尔玛 · 地铁乌石浦站'), BX, -27.4, 0, 1, 3.6, 9.0 - .78, 9.0 - .08);}
@@ -393,7 +406,7 @@ export function buildSm2More(H) {
 
   // 圆楼门面：k 层第 i 间（按出现顺序）
   const facadeOf = (k, i) => {const pool = RING[k], [name, cell] = pool[i % pool.length]; return {row: NAMES.findIndex(n => n.name === name), cell};};
-  const SKIP = [[3, 60], [2, 210], [0, 210]];
+  const SKIP = [[3, 60], [2, 210], [0, 210], ...SM2_SHOPS.filter(s => s.seg).map(s => s.seg)];   // 地编 12-12：加上三家主力店让出的段
   const skipSeg = (k, d) => SKIP.some(([a, b]) => a === k && b === d);
   return {acts: ACTS, fx: FXL, lifts: LIFTS, bayDoor: SM2_BAYDOOR, skipSeg, facade: facadeOf, heights, block, inArea, nameM, rowUV, NR, BRIDGE: SM2_BRIDGE, zones: ZONES, obs: OBS};
 }
