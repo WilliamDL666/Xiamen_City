@@ -12,7 +12,7 @@
 //   .next() / .stop()      下一站 / 结束导览
 //   .active                正在导览的那一站的下标（没在导览是 -1）
 //   ctx.emit('xmuTour', {i, id}) 每到一站发一次（ctx.emit 存在时）
-import {makeFolk} from './toyfolk.js?v=752';
+import {makeFolk} from './toyfolk.js?v=753';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const FONT = '"PingFang SC","Microsoft YaHei",sans-serif';
@@ -206,7 +206,7 @@ export function makeXmuCampus(ctx, B) {
 
   // ================= 校园导览 =================
   const S = [];
-  const stop = (id, name, at, d, how) => {if (!at) return; S.push({id, name, x: at[0], z: at[1], yaw: at[2] ?? 0, d, how});};
+  const stop = (id, name, at, d, how, pitch) => {if (!at) return; const o = {id, name, x: at[0], z: at[1], yaw: at[2] ?? 0, d, how}; if (pitch !== undefined) o.pitch = pitch; S.push(o);};
   const fromB = (k, lx, lz, back = 1) => {const b = B[k]; if (!b) return null; const [x, z] = toW(b, lx, lz); return [x, z, b.face + (back ? Math.PI : 0)];};
   const doorOf = (k, out = 3) => {const b = B[k]; if (!b?.door) return null; const [dx, dz] = b.door; return [dx + Math.sin(b.face) * out, dz + Math.cos(b.face) * out, b.face + Math.PI];};
   const lakeView = () => {const SW = ctx.xmuSwans; if (!SW?.lake) return null; const [cx, cz] = SW.center;      // 东岸（宿舍那边）离岸 6 米，面朝湖心
@@ -222,7 +222,7 @@ export function makeXmuCampus(ctx, B) {
   stop('canteen', '南光餐厅', doorOf('ng_canteen', 6), '学生食堂', '门口按 F 打饭：沙茶面、海蛎煎……');
   stop('jiannan', '建南大会堂', B.jn_hall ? (() => {const b = B.jn_hall, [x, z] = toW(b, 0, 60); return [x, z, b.face + Math.PI];})() : null, '1954 年落成，陈嘉庚先生主持兴建，国内高校里座位最多的大礼堂之一', '走进去，在走道上按 F 入座看演出');
   {const [x, z] = [TP[0] - TD[0] * 24, TP[1] - TD[1] * 24]; stop('tunnel', '芙蓉隧道', [x, z, Math.atan2(TD[0], TD[1])], '穿山的人行隧道，两壁画满了一届届学生的涂鸦', '走进去按 F 看涂鸦');}
-  stop('gate_baicheng', '白城校门', fromB('gate_baicheng', 0, 14), '校区东南角的校门，出门过马路就是白城沙滩', '门口广场有共享单车');
+  stop('gate_baicheng', '白城校门', fromB('gate_baicheng', 0, -24, 0), '校区南边的门楼，正面朝演武路高架和白城沙滩，前后都挂「厦门大学」门额；从高架上开车经过正好平视门额', '门里这片广场有共享单车', .14);
   const card = document.createElement('div');
   card.style.cssText = `position:fixed;right:16px;top:42%;z-index:55;width:250px;background:rgba(24,28,34,.9);color:#f4efe4;border-radius:12px;padding:12px 14px;font:14px ${FONT};display:none;cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.35)`;
   document.body.appendChild(card);
@@ -230,7 +230,7 @@ export function makeXmuCampus(ctx, B) {
   const findI = id => typeof id === 'number' ? id : S.findIndex(s => s.id === id);
   tour.go = (id) => {const i = findI(id), s = S[i]; if (!s) return null;
     if (!walkMode()) {dispatchEvent(new KeyboardEvent('keydown', {code: 'Digit2', key: '2'})); setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', {code: 'Digit2', key: '2'})), 50);}
-    const P = ctx.__P; P.x = s.x; P.z = s.z; P.y = ctx.ground(s.x, s.z) + .1; P.vy = 0; P.air = false; P.yaw = s.yaw; P.pitch = -.05;
+    const P = ctx.__P; P.x = s.x; P.z = s.z; P.y = ctx.ground(s.x, s.z) + .1; P.vy = 0; P.air = false; P.yaw = s.yaw; P.pitch = s.pitch ?? -.05;
     toast(s.name, s.d + (s.how ? ' · ' + s.how : '')); ctx.emit && ctx.emit('xmuTour', {i, id: s.id}); return s;};
   const renderCard = () => {const i = tour.active, s = S[i]; if (!s) {card.style.display = 'none'; return;}
     const nx = S[i + 1]; card.style.display = 'block';

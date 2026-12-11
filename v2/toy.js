@@ -1,6 +1,6 @@
 // 玩具风（照宣传图）：圆滚滚的 Q 版小人、薄荷绿小圆车、橙色踏板车 + 黄色外卖箱。全部用圆角体块拼，哑光软塑料质感
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeAvatarParts} from './avatar_parts.js?v=752';   // 单机一期：玩家捏的小人（look.av）走 avatar_parts.js
+import {makeAvatarParts} from './avatar_parts.js?v=753';   // 单机一期：玩家捏的小人（look.av）走 avatar_parts.js
 
 export function makeToy(THREE0, {lo = false} = {}) {
   // lo：街上成百辆的车用低模（圆角只切 1 段、圆柱球体面数减半），一辆从 1.2 万面降到一两千面；玩家自己的车还是高模
