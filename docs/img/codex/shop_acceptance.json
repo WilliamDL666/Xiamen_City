@@ -1,0 +1,52 @@
+{
+  "details": [
+    {
+      "name": "shop_detail_noodle",
+      "triangles": 5440,
+      "addedTriangles": 7168,
+      "draws": 18
+    },
+    {
+      "name": "shop_detail_milktea",
+      "triangles": 7524,
+      "addedTriangles": 8580,
+      "draws": 19
+    },
+    {
+      "name": "shop_detail_bbq",
+      "triangles": 14230,
+      "addedTriangles": 16342,
+      "draws": 20
+    }
+  ],
+  "textures": [
+    "http://qa1.localhost:8765/assets/shops/wall_noodle_tile.jpg",
+    "http://qa1.localhost:8765/assets/shops/menu_noodle.jpg",
+    "http://qa1.localhost:8765/assets/shops/poster_noodle_1.jpg",
+    "http://qa1.localhost:8765/assets/shops/wall_noodle_photo.jpg",
+    "http://qa1.localhost:8765/assets/shops/board_noodle_tags.jpg",
+    "http://qa1.localhost:8765/assets/shops/menu_milktea.jpg",
+    "http://qa1.localhost:8765/assets/shops/poster_milktea_1.jpg",
+    "http://qa1.localhost:8765/assets/shops/poster_milktea_2.jpg",
+    "http://qa1.localhost:8765/assets/shops/wall_milktea.jpg",
+    "http://qa1.localhost:8765/assets/shops/board_milktea.jpg",
+    "http://qa1.localhost:8765/assets/shops/wall_bbq_brick.jpg",
+    "http://qa1.localhost:8765/assets/shops/menu_bbq.jpg",
+    "http://qa1.localhost:8765/assets/shops/board_bbq_light.jpg",
+    "http://qa1.localhost:8765/assets/shops/poster_bbq_1.jpg",
+    "http://qa1.localhost:8765/assets/shops/prop_bbq_sign.jpg"
+  ],
+  "errors": [
+    "Uncaught TypeError: Cannot read properties of undefined (reading 'shopDetails')"
+  ],
+  "errors_note": "本轮加载未完成时提前点击QA检查按钮，夹具出现一次shopDetails未就绪错误；城市就绪后继续完成三店检查，没有观察到新的运行错误。",
+  "verification": {
+    "images": 15,
+    "largestBytes": 480177,
+    "collisionAndStations": "unchanged",
+    "milktea": "真实出杯1杯，提成3元",
+    "cook": "完整150秒班次0碗，底薪8元；复测客人视线清楚",
+    "bbq": "真实出餐1单2串，提成2元；一面未熟，满意度失败如实保留",
+    "qaSaveRestored": 40
+  }
+}

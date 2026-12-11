@@ -3,11 +3,11 @@
 // · 坐下：先进桌面，方向键 / 数字键选游戏，回车开始；游戏里按退格回桌面（F / Esc 离开电脑由 penthouse.js 处理）
 // · 四个游戏的实例四台电脑共用（同一时间只有一个人在玩）；某个游戏正被人玩时，别的电脑只显示画面、不重复推进
 // 选游戏桌面、结算卡是玩具风（UI设计 v=362），画法小件在 pccommon.js（toyCard / toyPill / keycap / keyRow）
-import {makeRacer} from './pcgame.js?v=755';
-import {makePiano} from './pcpiano.js?v=755';
-import {makeRider} from './pcrider.js?v=755';
-import {makeEgret} from './pcegret.js?v=755';
-import {FONT, bigText, blip, UIC, rrect, toyCard, toyPill, keycap, keyRow} from './pccommon.js?v=755';
+import {makeRacer} from './pcgame.js?v=756';
+import {makePiano} from './pcpiano.js?v=756';
+import {makeRider} from './pcrider.js?v=756';
+import {makeEgret} from './pcegret.js?v=756';
+import {FONT, bigText, blip, UIC, rrect, toyCard, toyPill, keycap, keyRow} from './pccommon.js?v=756';
 
 export function makePCs(n = 4, W = 640, H = 360) {
   const games = [makeRacer(W, H), makePiano(W, H), makeRider(W, H), makeEgret(W, H)];

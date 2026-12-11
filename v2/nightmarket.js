@@ -7,8 +7,9 @@
 //   · 烤串摊：炭火，沙茶里脊肉串刷沙茶酱，烤生蚝铺蒜蓉小米辣
 // 主巷：OSM way 1445419469（村子中间往南直通环岛南路，约 250 米）。摊位沿巷子两侧每 4.5 米试一个位置，压到楼（读地块数据的楼轮廓）就跳过，巷子中间 4.8 米留着走人。
 // 接口：ctx.workShops.nightmarket = {stations: {bbq}, cam, queue, counter, hours: [1020, 1320], open()}；ctx.work 在了就 setStation('stall', …)
+import {makeShopDetails,shopBoxGeometry} from './shop_details.js?v=756';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=755';
+import {makeFolk} from './toyfolk.js?v=756';
 
 const LANE = [[3041.0, 1433.9], [3036.3, 1446.0], [3021.9, 1545.6], [3027.1, 1563.2], [3012.0, 1643.3], [2993.3, 1681.5]];
 const FOODS = ['沙茶面', '海蛎煎', '土笋冻', '烧仙草', '五香卷', '烤生蚝', '姜母鸭', '满煎糕', '四果汤', '花生汤', '手撕鸡', '铁板鱿鱼', '手工冰淇淋', '鱼丸汤', '芋包'];
@@ -17,6 +18,7 @@ const OPEN = 17 * 60, CLOSE = 22 * 60 + 30;
 export async function makeNightMarket(ctx) {
   for (let n = 0; n < 240 && !(ctx.city && ctx.city.CK && ctx.city.fetchChunk); n++) await new Promise(r => setTimeout(r, 500));
   const {THREE, scene, ground} = ctx, PI = Math.PI;
+  let detailShopS=null;
   // 地块里的楼（摊位不能压楼）
   const B = [];
   {const xs = LANE.map(p => p[0]), zs = LANE.map(p => p[1]), CH = ctx.W ? ctx.W.chunk : 256;
@@ -34,7 +36,7 @@ export async function makeNightMarket(ctx) {
   const col = c => new THREE.Color(c), parts = [], lit = [], signs = [];
   const paint = (gm, c) => {const k = col(c), n = gm.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) {a[i * 3] = k.r; a[i * 3 + 1] = k.g; a[i * 3 + 2] = k.b;} if (gm.attributes.uv) gm.deleteAttribute('uv'); gm.setAttribute('color', new THREE.BufferAttribute(a, 3)); return gm;};
   // 局部盒子：以巷子 s 处为基准，a 顺巷子、v 横向，转到世界
-  const box = (s, a0, a1, v0, v1, y0, y1, c, arr = parts) => {const p = at(s), nx = -p.tz, nz = p.tx, gm = new THREE.BoxGeometry(a1 - a0, y1 - y0, v1 - v0).toNonIndexed();
+  const box = (s, a0, a1, v0, v1, y0, y1, c, arr = parts) => {const p = at(s), nx = -p.tz, nz = p.tx, rawG = (s===detailShopS ? shopBoxGeometry(THREE,a1-a0,y1-y0,v1-v0,'bbq') : new THREE.BoxGeometry(a1-a0,y1-y0,v1-v0)), gm=rawG.index?rawG.toNonIndexed():rawG;
     const m4 = new THREE.Matrix4().makeBasis(new THREE.Vector3(p.tx, 0, p.tz), new THREE.Vector3(0, 1, 0), new THREE.Vector3(nx, 0, nz)); const cx = p.x + p.tx * (a0 + a1) / 2 + nx * (v0 + v1) / 2, cz = p.z + p.tz * (a0 + a1) / 2 + nz * (v0 + v1) / 2;
     m4.setPosition(cx, ground(cx, cz) + (y0 + y1) / 2, cz); gm.applyMatrix4(m4); arr.push(paint(gm, c));};
   const HEI = '"Microsoft YaHei","PingFang SC","SimHei",sans-serif', KAI = '"KaiTi","STKaiti","SimHei",serif';
@@ -68,7 +70,7 @@ export async function makeNightMarket(ctx) {
   for (let s = LEN - 14; s > 12 && !bbq; s -= 1) for (const sg of [1, -1]) {if (bbq) break; const v0 = sg * 2.5, v1 = sg * 10.2; if (!clear(s, -3.4, 3.4, Math.min(v0, v1), Math.max(v0, v1))) continue; bbq = {s, sg};}
   const OPENG = new THREE.Group(); OPENG.name = 'bbq_open';   // 开张才有的：炭火、烟、坐着的客人、灯泡亮
   let shutter = null, smoke = [];
-  if (bbq) {const {s, sg} = bbq, V = v => sg * v, A0 = -3.2, A1 = 3.2, F = 2.5, BK = 10, H = 3.6, WALL = '#ece6da';
+  if (bbq) {const {s, sg} = bbq, V = v => sg * v, A0 = -3.2, A1 = 3.2, F = 2.5, BK = 10, H = 3.6, WALL = '#ece6da'; detailShopS=s;
     // 墙、顶、地
     box(s, A0, A0 + .2, V(F), V(BK), 0, H, WALL, fixParts); box(s, A1 - .2, A1, V(F), V(BK), 0, H, WALL, fixParts);
     box(s, A0, A1, Math.min(V(BK - .2), V(BK)), Math.max(V(BK - .2), V(BK)), 0, H, WALL, fixParts);
@@ -79,7 +81,7 @@ export async function makeNightMarket(ctx) {
     {const c = document.createElement('canvas'); c.width = 1024; c.height = 192; const q = c.getContext('2d'); q.fillStyle = '#c8261f'; q.fillRect(0, 0, 1024, 192); q.fillStyle = '#ffffff'; q.font = `bold 120px ${HEI}`; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('阿海烧烤', 430, 96);
       q.fillStyle = '#ffd86a'; q.font = `bold 40px ${HEI}`; q.fillText('沙茶烤肉 · 烤生蚝', 850, 66); q.fillText('宵夜 · 啤酒', 850, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
       const m = new THREE.MeshStandardMaterial({map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .7, roughness: .5, side: THREE.DoubleSide}); m.userData.noToy = true; signs.push(m);
-      const me = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 1.0), m); const [x, z] = W(s, V(F - .12)); me.position.set(x, ground(x, z) + 3.15, z); me.rotation.y = yawAt(s, 0, -sg); FIX.add(me);
+      const me = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 1.0), m); const [x, z] = W(s, V(F - .12)); me.position.set(x, ground(x, z) + 3.15, z); me.rotation.y = yawAt(s, 0, -sg); me.name='bbq_sign_legacy'; FIX.add(me);
       box(s, A0, A1, Math.min(V(F - .1), V(F)), Math.max(V(F - .1), V(F)), 2.62, 3.68, '#3a3a3a', fixParts);}
     // 明档：长条炭烤炉（a -2.9 ~ 0.3）+ 玻璃生串冷柜（a 0.6 ~ 2.2）；2.2 ~ 3.0 留进店的口子
     const G0 = -2.9, G1 = .3, GV0 = F + .2, GV1 = F + .85;
@@ -97,7 +99,7 @@ export async function makeNightMarket(ctx) {
       const M_ = [['沙茶里脊串', '6 元'], ['羊肉串', '5 元'], ['鸡翅', '8 元'], ['烤生蚝', '8 元 / 只'], ['烤鱿鱼', '15 元'], ['烤韭菜', '3 元'], ['烤馒头片', '3 元'], ['啤酒', '8 元']];
       q.font = `bold 40px ${HEI}`; M_.forEach(([n, p_], i) => {const x = 40 + (i % 2) * 500, y = 140 + Math.floor(i / 2) * 62; q.fillStyle = '#ffffff'; q.fillText(n, x, y); q.fillStyle = '#ff7a4a'; q.fillText(p_, x + 300, y);});
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.MeshStandardMaterial({map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .6, roughness: .5}); m.userData.noToy = true; signs.push(m);
-      const me = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.2), m); const [x, z] = W(s, V(BK - .23)); me.position.set(x, ground(x, z) + 2.1, z); me.rotation.y = yawAt(s, 0, -sg); FIX.add(me);}
+      const me = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.2), m); const [x, z] = W(s, V(BK - .23)); me.position.set(x, ground(x, z) + 2.1, z); me.rotation.y = yawAt(s, 0, -sg); me.name='bbq_menu_legacy'; FIX.add(me);}
     // 卷帘门：白天拉下一半（门洞上半截），开张时收起
     {const gm = new THREE.BoxGeometry(6.0, 1.5, .06).toNonIndexed(); const m = new THREE.MeshStandardMaterial({color: '#a9aeb2', roughness: .5, metalness: .3}); m.userData.noToy = true;
       shutter = new THREE.Mesh(gm, m); const [x, z] = W(s, V(F + .05)); shutter.position.set(x, ground(x, z) + 2.1, z); shutter.rotation.y = yawAt(s, 1, 0) - PI / 2; FIX.add(shutter);
@@ -191,6 +193,7 @@ export async function makeNightMarket(ctx) {
     out = Object.assign(out, {stations: {bbq: st}, cam: {pos: {x: +cpx.toFixed(2), y: +(ground(cpx, cpz) + 1.75).toFixed(2), z: +cpz.toFixed(2)}, look: {x: +clx.toFixed(2), y: +(ground(clx, clz) + 1.15).toFixed(2), z: +clz.toFixed(2)}},
       counter: pt(-1.3, sg * 2.85, 0, sg), queue: [pt(-1.3, sg * 1.6, 0, sg), ...[1, 2, 3, 4].map(k => pt(-1.3 - 1.2 * k, sg * .6, 1, 0))], shop: '阿海烧烤'});   // 第一个站炉前，后面顺着巷子排
     (async () => {for (let n = 0; n < 240 && !(ctx.work && ctx.work.setStation); n++) await new Promise(r => setTimeout(r, 500)); try {ctx.work && ctx.work.setStation && ctx.work.setStation('stall', out.stations.bbq);} catch (e) {}})();}
+  if(bbq){const p=at(bbq.s),[x,z]=W(bbq.s,0);makeShopDetails(ctx,'bbq',FIX,{position:[x,ground(x,z),z],yaw:Math.atan2(-p.tz,p.tx),sg:bbq.sg});}
   ctx.workShops = ctx.workShops || {}; ctx.workShops.nightmarket = out;
   console.log('曾厝垵夜市', {stalls: stalls.length, bulbs: BULB.length, bbq: !!bbq, crowd: crowd.length});
   return out;

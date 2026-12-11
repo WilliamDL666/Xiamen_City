@@ -6,6 +6,7 @@
 //   游戏里：店址在镇邦路西侧（升平路口往南约 40 米，游戏里那块正好是空地），店门口那块空地铺水泥摆 6 张折叠桌（服务员玩法的堂食区）。
 // 接口：ctx.workShops.yuehua = {stations: {cook, waiter}, tables: [{id, x, z, y, yaw, inside, seats: [{x, z, y, yaw}]}], pass（出菜口台面）, cashier（收银）, counter（配料柜前客人点单处）, door（进门点）, cookCam: {pos, look}}
 //   ctx.work 在了就 setStation('cook' | 'waiter', {x, z, y, yaw})。坐标都是世界坐标，yaw = atan2(朝向 x, 朝向 z)
+import {makeShopDetails,shopBoxGeometry,oldShops} from './shop_details.js?v=756';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 export function makeWorkShops(ctx) {
@@ -15,24 +16,24 @@ export function makeWorkShops(ctx) {
   out.milktea = milktea(ctx, THREE, scene, ground);
   out.courier = courier(ctx, THREE, scene, ground);
   // 邮轮中心候船厅补满（cruise_hall.js，等 cruise.js 的航站楼起来）
-  import('./cruise_hall.js?v=755').then(m => m.makeCruiseHall(ctx)).catch(e => console.error('候船厅补满', e));
+  import('./cruise_hall.js?v=756').then(m => m.makeCruiseHall(ctx)).catch(e => console.error('候船厅补满', e));
   // 曾厝垵夜市（nightmarket.js，第二批打工「夜市摊主」）
-  import('./nightmarket.js?v=755').then(m => m.makeNightMarket(ctx)).catch(e => console.error('曾厝垵夜市', e));
+  import('./nightmarket.js?v=756').then(m => m.makeNightMarket(ctx)).catch(e => console.error('曾厝垵夜市', e));
   // 沙坡尾民宿小屋没有室内（homes.js：门口按 F 进屋睡觉），做饭、冰箱的点位先放在门口，virtual 表示没有实物灶台（玩法设计用门口菜单）
   {const BNB = {x: -692.7, z: 261.3, nx: -.878, nz: -.479}, x = BNB.x + BNB.nx * 1.6, z = BNB.z + BNB.nz * 1.6, p = {x, z, y: ctx.ground(x, z), yaw: Math.atan2(-BNB.nx, -BNB.nz), virtual: true};
     (ctx.homeKitchens = ctx.homeKitchens || {}).bnb = {n: '沙坡尾民宿小屋', stove: p, fridge: p, virtual: true};}
   // 八市（bashi.js，买菜：grocery.js 读 ctx.market.stalls）
-  import('./bashi.js?v=755').then(m => m.makeBashi(ctx)).catch(e => console.error('八市', e));
+  import('./bashi.js?v=756').then(m => m.makeBashi(ctx)).catch(e => console.error('八市', e));
   // 海上世界（seaworld.js，第三期：海边街区 + 摩天轮底座；点位 ctx.places.seaworld）
-  import('./seaworld.js?v=755').then(m => m.makeSeaWorld(ctx)).then(() => import('./ferris.js?v=755')).then(m => m.makeFerris(ctx)).catch(e => console.error('海上世界', e));   // 生图建模 12-05：底座摆好以后接着装摩天轮转盘 + 吊舱（ferris.js）
+  import('./seaworld.js?v=756').then(m => m.makeSeaWorld(ctx)).then(() => import('./ferris.js?v=756')).then(m => m.makeFerris(ctx)).catch(e => console.error('海上世界', e));   // 生图建模 12-05：底座摆好以后接着装摩天轮转盘 + 吊舱（ferris.js）
   // 高崎机场（airport.js，第三期：北边界外的机场岛；点位 ctx.places.airport）
-  import('./airport.js?v=755').then(m => m.makeAirport(ctx)).then(() => import('./airliner.js?v=755')).then(m => m.makeAirliner(ctx)).catch(e => console.error('高崎机场', e));   // 生图建模 12-05：场地摆好以后接着放客机（airliner.js：停机位 / 滑行 / 起降）
+  import('./airport.js?v=756').then(m => m.makeAirport(ctx)).then(() => import('./airliner.js?v=756')).then(m => m.makeAirliner(ctx)).catch(e => console.error('高崎机场', e));   // 生图建模 12-05：场地摆好以后接着放客机（airliner.js：停机位 / 滑行 / 起降）
   // 地图北边界外远处的对岸和山、两处断头收尾（farshore.js）
-  import('./farshore.js?v=755').then(m => m.makeFarShore(ctx)).catch(e => console.error('远处对岸', e));
+  import('./farshore.js?v=756').then(m => m.makeFarShore(ctx)).catch(e => console.error('远处对岸', e));
   // 夜空表演观赏点（showspots.js：海上世界看烟花、鹭江边看无人机秀；ctx.places.showSpots）
-  import('./showspots.js?v=755').then(m => m.makeShowSpots(ctx)).catch(e => console.error('观赏点', e));
+  import('./showspots.js?v=756').then(m => m.makeShowSpots(ctx)).catch(e => console.error('观赏点', e));
   // 家里摆家具的格子（homegrid.js：ctx.homeGrid[帝景苑 / 康莱德 / 民宿]）
-  import('./homegrid.js?v=755').then(m => m.makeHomeGrid(ctx)).catch(e => console.error('摆家具格子', e));
+  import('./homegrid.js?v=756').then(m => m.makeHomeGrid(ctx)).catch(e => console.error('摆家具格子', e));
   // 员工位交给打工框架（jobs.js 晚一点才起来，等它）
   (async () => {for (let n = 0; n < 240 && !(ctx.work && ctx.work.setStation); n++) await new Promise(r => setTimeout(r, 500));
     if (!ctx.work || !ctx.work.setStation) return;
@@ -55,7 +56,7 @@ function yuehua(ctx, THREE, scene, ground) {
   const parts = [], col = c => new THREE.Color(c);
   const paint = (g, c) => {const k = col(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) {a[i * 3] = k.r; a[i * 3 + 1] = k.g; a[i * 3 + 2] = k.b;} if (g.attributes.uv) g.deleteAttribute('uv'); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;};
   // box：u0~u1、y0~y1、v0~v1（局部）
-  const box = (u0, u1, a0, a1, v0, v1, c, arr = parts) => {const g = new THREE.BoxGeometry(u1 - u0, a1 - a0, v1 - v0).toNonIndexed(); g.translate((u0 + u1) / 2, (a0 + a1) / 2, (v0 + v1) / 2); arr.push(paint(g, c)); return g;};
+  const box = (u0, u1, a0, a1, v0, v1, c, arr = parts) => {const g = shopBoxGeometry(THREE,u1 - u0,a1 - a0,v1 - v0,'noodle'); g.translate((u0 + u1) / 2, (a0 + a1) / 2, (v0 + v1) / 2); arr.push(paint(g, c)); return g;};
   const cyl = (r0, r1, h, c, u, a, v, seg = 16, arr = parts) => {const g = new THREE.CylinderGeometry(r0, r1, h, seg).toNonIndexed(); g.translate(u, a + h / 2, v); arr.push(paint(g, c)); return g;};
   const cv = (w, h) => {const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')];};
   const tex = (c, rep) => {const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;};
@@ -156,7 +157,8 @@ function yuehua(ctx, THREE, scene, ground) {
   box(3.78, 4.12, SH + .3, SH + .33, 9.56, 9.6, '#8f6a42');                                                              // 汤勺柄（架在锅沿上）
   cyl(.13, .11, .08, '#c8ccd0', 2.98, SH + .03, 9.85, 12); cyl(.11, .09, .06, '#c8ccd0', 2.98, SH + .11, 9.85, 12);            // 漏勺（叠着）
   // 后面墙上：调料架、一台挂墙电风扇（照片 04）、一台红色排气扇
-  box(U0 + .4, U1 - .4, 1.5, 1.53, V1 - .55, V1 - .27, '#c4c9cd'); for (let i = 0; i < 9; i++) cyl(.05, .05, .16, ['#c8261f', '#3a6a2a', '#e8c040', '#8a5a2a'][i % 4], U0 + .6 + i * .33, 1.53, V1 - .42, 8);
+  const shelfH=oldShops?1.5:1.3;
+  box(U0 + .4, U1 - .4, shelfH, shelfH+.03, V1 - .55, V1 - .27, '#c4c9cd'); for (let i = 0; i < 9; i++) cyl(.05, .05, .16, ['#c8261f', '#3a6a2a', '#e8c040', '#8a5a2a'][i % 4], U0 + .6 + i * .33, shelfH+.03, V1 - .42, 8);
   cyl(.2, .2, .06, '#2a2d31', U1 - .5, 2.6, V0 + 2.5, 18); box(U1 - .3, U1 - .27, 2.4, 2.8, V0 + 2.45, V0 + 2.55, '#2a2d31');
   // ===== 店里两张小桌（靠北墙，木纹桌面 + 矮凳）、一台冰柜 =====
   const tables = [];
@@ -190,6 +192,7 @@ function yuehua(ctx, THREE, scene, ground) {
   G.traverse(o => {if (o.isMesh && o.castShadow === false) o.receiveShadow = true;});
   // 店里一盏日光灯的光（暖白，8 米内），镜头 60 米外关掉
   const LT = new THREE.PointLight('#fff4e0', 6, 9, 1.6); LT.position.set((U0 + U1) / 2, 3.1, V0 + 2.5); G.add(LT);
+  makeShopDetails(ctx,'noodle',G);
   scene.add(G);
   // 远了不画（800 米外）
   {const [cx, cz] = W(0, 12), C = new THREE.Vector3(cx, y0, cz); let t = 0; (ctx.onFrame = ctx.onFrame || []).push(dt => {t -= dt || 0; if (t > 0) return; t = .5; const P = ctx.camera && ctx.camera.position; if (P) {const d = P.distanceTo(C); G.visible = d < 800; LT.visible = d < 60;}});}
@@ -233,7 +236,7 @@ function milktea(ctx, THREE, scene, ground) {
   const G = new THREE.Group(); G.position.set(O[0], y0, O[1]); G.rotation.y = Math.atan2(-D[1], D[0]); G.name = 'milktea';
   const parts = [], col = c => new THREE.Color(c);
   const paint = (g, c) => {const k = col(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) {a[i * 3] = k.r; a[i * 3 + 1] = k.g; a[i * 3 + 2] = k.b;} if (g.attributes.uv) g.deleteAttribute('uv'); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;};
-  const box = (u0, u1, a0, a1, v0, v1, c) => {const g = new THREE.BoxGeometry(u1 - u0, a1 - a0, v1 - v0).toNonIndexed(); g.translate((u0 + u1) / 2, (a0 + a1) / 2, (v0 + v1) / 2); parts.push(paint(g, c));};
+  const box = (u0, u1, a0, a1, v0, v1, c) => {const g = shopBoxGeometry(THREE,u1 - u0,a1 - a0,v1 - v0,'milktea'); g.translate((u0 + u1) / 2, (a0 + a1) / 2, (v0 + v1) / 2); parts.push(paint(g, c));};
   const cyl = (r0, r1, h, c, u, a, v, seg = 16) => {const g = new THREE.CylinderGeometry(r0, r1, h, seg).toNonIndexed(); g.translate(u, a + h / 2, v); parts.push(paint(g, c));};
   const cv = (w, h) => {const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')];};
   const tex = c => {const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;};
@@ -256,7 +259,7 @@ function milktea(ctx, THREE, scene, ground) {
   box(CG + .05, U1, CH - .02, CH + .03, CV0, CV1, '#b98a58');                                                    // 活动门上翻板
   {const [c, g] = cv(512, 192); g.fillStyle = '#fbfaf6'; g.fillRect(0, 0, 512, 192); g.fillStyle = GREEN; g.font = `bold 34px ${HEI}`; g.fillText('点单', 24, 48);
     g.fillStyle = '#555'; g.font = `24px ${HEI}`; ['珍珠奶茶  ¥12', '四季春轻乳茶  ¥14', '满杯百香果  ¥13', '杨枝甘露  ¥16'].forEach((t, i) => g.fillText(t, 24 + (i % 2) * 250, 104 + Math.floor(i / 2) * 44));
-    const m = new THREE.MeshStandardMaterial({map: tex(c), roughness: .6}); m.userData.noToy = true; quad(m, 1.5, .56, (U0 + CG) / 2, .45, CV0 - .012, FRONT);}
+    const m = new THREE.MeshStandardMaterial({map: tex(c), roughness: .6}); m.userData.noToy = true; quad(m, 1.5, .56, (U0 + CG) / 2, .45, CV0 - .012, FRONT).name='milk_front_menu_legacy';}
   // 台面上：收银机、一排展示杯（三种颜色的饮品）、取餐提示牌
   box(U0 + .15, U0 + .55, CH + .05, CH + .1, CV0 + .1, CV0 + .4, '#2c2f33'); box(U0 + .2, U0 + .5, CH + .1, CH + .32, CV0 + .3, CV0 + .34, '#1d2024');
   [['#e8dcc6', '#3b2a22'], ['#f0c44a', '#f8f2e0'], ['#f29a6a', '#fff2e4']].forEach(([a, b], i) => {const u = U0 + .9 + i * .28; cyl(.045, .04, .16, a, u, CH + .05, CV0 + .2, 12); cyl(.046, .046, .015, b, u, CH + .21, CV0 + .2, 12); box(u - .004, u + .004, CH + .21, CH + .33, CV0 + .2, CV0 + .208, '#e65a4a');});
@@ -270,19 +273,21 @@ function milktea(ctx, THREE, scene, ground) {
   box(U0 + 2.1, U0 + 2.6, BH + .04, BH + .42, BV0 + .1, BV0 + .5, '#dfe3e6'); cyl(.06, .06, .14, '#f4f4f0', U0 + 2.35, BH + .42, BV0 + .3, 12);              // 摇杯机 + 雪克杯
   box(U0 + .1, U0 + 1.4, BH - .02, BH + .04, BV0 - .55, BV0 - .02, '#c3c9ce'); box(U0 + .15, U0 + 1.35, BH + .02, BH + .03, BV0 - .5, BV0 - .07, '#eaf6fb');   // 冰槽（后柜前沿）
   for (let i = 0; i < 6; i++) cyl(.04, .04, .24, ['#7a3a1a', '#e8c24a', '#f08aa0', '#9ad04a', '#f4f0e8', '#c86a2a'][i], U0 + .25 + i * .2, BH + .04, BV0 - .3, 10);          // 糖浆 / 果酱瓶
-  box(U0 + .1, U1 - .1, 1.55, 1.58, B - .28, B - .02, '#d0d4d7'); for (let i = 0; i < 9; i++) cyl(.05, .04, .14 + (i % 3) * .04, '#f4f6f6', U0 + .25 + i * .3, 1.58, B - .15, 10);  // 杯架
+  if(oldShops){box(U0 + .1, U1 - .1, 1.55, 1.58, B - .28, B - .02, '#d0d4d7'); for (let i = 0; i < 9; i++) cyl(.05, .04, .14 + (i % 3) * .04, '#f4f6f6', U0 + .25 + i * .3, 1.58, B - .15, 10);  // 杯架
+  }
   box(U1 - .7, U1 - .05, 0, 1.9, F + 1.1, F + 1.75, '#e7ebee'); box(U1 - .66, U1 - .09, .2, 1.8, F + 1.08, F + 1.1, '#cfe6ee');                              // 立式冷柜（侧墙边）
   // 后墙菜单灯箱：三块，饮品色块 + 名字 + 价格
   {const [c, g] = cv(1024, 320); g.fillStyle = '#fbf8f1'; g.fillRect(0, 0, 1024, 320); const M = [['招牌鲜奶茶', '#3b2a22'], ['珍珠奶茶', '#5a3a28'], ['四季春轻乳', '#e8dcc6'], ['满杯百香果', '#f0c44a'], ['杨枝甘露', '#f29a6a'], ['柠檬绿茶', '#b9d86a'], ['芋泥波波', '#b9a2d8'], ['海盐芝士', '#f4efe0']];
     M.forEach(([n, cc], i) => {const x = 20 + (i % 4) * 252, y = i < 4 ? 20 : 170; g.fillStyle = cc; g.beginPath(); g.moveTo(x + 30, y + 10); g.lineTo(x + 80, y + 10); g.lineTo(x + 72, y + 120); g.lineTo(x + 38, y + 120); g.fill(); g.fillStyle = GREEN; g.fillRect(x + 28, y + 2, 54, 10);
       g.fillStyle = '#333'; g.font = `bold 28px ${HEI}`; g.fillText(n, x + 96, y + 56); g.fillStyle = '#d0493a'; g.font = `bold 26px ${HEI}`; g.fillText('¥' + (11 + (i * 3) % 7), x + 96, y + 100);});
-    const m = new THREE.MeshStandardMaterial({map: tex(c), emissive: '#ffffff', emissiveMap: tex(c), emissiveIntensity: .3, roughness: .5}); m.userData.noToy = true; quad(m, 2.7, .84, (U0 + U1) / 2, 2.35, B - .02, FRONT);}
+    const m = new THREE.MeshStandardMaterial({map: tex(c), emissive: '#ffffff', emissiveMap: tex(c), emissiveIntensity: .3, roughness: .5}); m.userData.noToy = true; quad(m, 2.7, .84, (U0 + U1) / 2, 2.35, B - .02, FRONT).name='milk_menu_legacy';}
   // 门脸两侧竖条菜单灯箱（贴在柱子内侧的墙面上）
   for (const [u, t] of [[U0 - .05, '今日推荐'], [U1 + .05, '第二杯半价']]) {const [c, g] = cv(96, 384); g.fillStyle = GREEN; g.fillRect(0, 0, 96, 384); g.fillStyle = '#fff'; g.font = `bold 40px ${HEI}`; g.textAlign = 'center'; [...t].forEach((ch, i) => g.fillText(ch, 48, 60 + i * 64));
     const m = new THREE.MeshStandardMaterial({map: tex(c), emissive: '#ffffff', emissiveMap: tex(c), emissiveIntensity: .25}); m.userData.noToy = true; quad(m, .3, 1.2, u, 1.7, F - .31, FRONT);}
   // 合并
   {const g = mergeGeometries(parts); g.computeVertexNormals(); const m = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .55}); m.userData.noToy = true; const me = new THREE.Mesh(g, m); me.castShadow = true; me.receiveShadow = true; G.add(me);}
   const LT = new THREE.PointLight('#fff6e8', 5, 7, 1.6); LT.position.set((U0 + U1) / 2, 3.1, (F + B) / 2); G.add(LT);
+  makeShopDetails(ctx,'milktea',G);
   scene.add(G);
   {const [cx, cz] = W(-1.25, 13), C = new THREE.Vector3(cx, y0, cz); let t = 0; (ctx.onFrame = ctx.onFrame || []).push(dt => {t -= dt || 0; if (t > 0) return; t = .5; const P = ctx.camera && ctx.camera.position; if (P) {const d = P.distanceTo(C); G.visible = d < 600; LT.visible = d < 50;}});}
   // ===== 走动：小间里放行（盖过骑楼楼块的碰撞），墙、柜台、后柜、冷柜挡人 =====
