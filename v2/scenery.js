@@ -21,7 +21,7 @@
 //   · 去掉画布 CSS 滤镜（原来 saturate 1.3 + contrast：颜色发荧光、塑料感，还把截图、拍照一起染色）。
 //   · 天空不走色调映射：天空着色器里自己补一点饱和度，免得去掉 CSS 后天发灰。草地颜色往自然的黄绿拉一点（city.js，?oldlook 不变）。
 export const XM_SAT = 1.38, XM_CON = .36;   // 第 4 项一起微调：v730 偏灰偏暗 → 饱和、对比各加一点（白天曝光另 ×1.1）
-import {makeWeather} from './weather.js?v=734';
+import {makeWeather} from './weather.js?v=735';
 export function lookChunks(THREE, renderer) {
   if (/[?&]oldlook/.test(location.search)) return;
   {const C = THREE.ShaderChunk, a = 'vec3 AgXToneMapping( vec3 color ) {';
@@ -43,7 +43,7 @@ export function makeScenery(ctx) {
   if (/[?&]oldlook/.test(location.search)) return null;
   const {THREE, U, onTod} = ctx, L = ctx.look;
   if (!L || !L.toySky) return null;
-  const SG = {uSunD: {value: L.sunDir}, uGlint: {value: 0}, uGlintC: {value: new THREE.Color('#ffb27a')}, uWSat: {value: 1}, uSRef: {value: 1}, uWGrey: {value: 0}};   // 海面夕阳反光带的参数（第 4 项）
+  const SG = {uSunD: {value: L.sunDir}, uGlint: {value: 0}, uGlintC: {value: new THREE.Color('#ffb27a')}, uWSat: {value: 1}, uSRef: {value: 1}, uWGrey: {value: 0}, uWAmp: {value: 1}};   // 海面夕阳反光带的参数（第 4 项）
 
   // ---- 云贴图：可平铺的值噪声分形。R = 成团的云，G = 横向拉长的卷云，B = 另一份团云（做细节和明暗）----
   function cloudTex(N = 256) {
@@ -71,10 +71,10 @@ export function makeScenery(ctx) {
     uCloudC: {value: new THREE.Color('#ffffff')}, uCloud: {value: 1}, uCirrus: {value: 1},
     uFogC: {value: new THREE.Color('#cfe4f4')}, uHaze: {value: 1}, uBand: {value: 1}, uBandK: {value: 1}, uSkyK: {value: 1},
     uT: U.uTime, uNightK: {value: 0}, tCl: {value: cloudTex()},
-    uCover: {value: 0}, uCDark: {value: 0}, uGrey: {value: 0},   // 天气：云量、云变暗、天发灰（weather.js 经 setWeather 设）
+    uCover: {value: 0}, uCDark: {value: 0}, uGrey: {value: 0}, uFlash: {value: 0},   // 天气：云量、云变暗、天发灰（weather.js 经 setWeather 设）
   };
   let nightGLSL = 'vec3 skyNight(vec3 d,vec3 c){return c;}';
-  const frag = () => `uniform vec3 top,mid,hor,uSun,uSunC,uCloudC,uFogC;uniform vec4 uGr;uniform float uCover,uCDark,uGrey,uT,uHalo,uCloud,uCirrus,uHaze,uNightK,uBand,uBandK,uSkyK;uniform sampler2D tCl;varying vec3 vP;
+  const frag = () => `uniform vec3 top,mid,hor,uSun,uSunC,uCloudC,uFogC;uniform vec4 uGr;uniform float uCover,uCDark,uGrey,uFlash,uT,uHalo,uCloud,uCirrus,uHaze,uNightK,uBand,uBandK,uSkyK;uniform sampler2D tCl;varying vec3 vP;
 ${nightGLSL}
 void main(){
  vec3 d=normalize(vP);float h=d.y,hp=max(h,0.);
@@ -108,7 +108,8 @@ void main(){
   bc+=uSunC*pow(sd,4.)*.25*up;
   c=mix(c,bc,body*.96);}
  c=mix(c,vec3(dot(c,vec3(.2126,.7152,.0722)))*vec3(.95,.99,1.05),uGrey);                         /* 天气：整片天发灰 */
- c=mix(c,uFogC,(1.-smoothstep(-.03,.09,h))*uHaze);                                          /* 地平线一圈雾色，接远处的雾 */
+ c=mix(c,uFogC,(1.-smoothstep(-.03,.09,h))*uHaze);
+ c=c*(1.+uFlash*2.2)+vec3(.55,.6,.75)*uFlash*.25;                                              /* 闪电：整片天亮一下 */                                          /* 地平线一圈雾色，接远处的雾 */
  c=max(mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.2),0.)*uSkyK;                                /* 天空不走色调映射：补一点饱和度（原来靠画布 CSS 滤镜） */
  gl_FragColor=vec4(c,1.);
 #include <colorspace_fragment>
@@ -140,8 +141,9 @@ void main(){
     if (ctx.renderer && ctx.renderer.toneMapping === THREE.AgXToneMapping && !t.sand) {ctx.renderer.domElement.style.filter = ''; ctx.renderer.toneMappingExposure = t.exp * o.expK; uni.uSkyK.value = o.skyK;}   // 夜里原来靠 CSS brightness 提亮：改成曝光   // 第 3 项：调色全在色调映射里，不用 CSS 滤镜
     // 天气：记下这段天色的基准值，再把天气叠上去（weather.js 过渡时只调 setWeather，不碰天色本身）
     B.sand = !!t.sand; B.night = t.night || 0; if (F) {B.fogC.copy(F.color); B.fogN = F.near; B.fogF = F.far;}
-    B.sun = L.sun ? L.sun.intensity : 1; B.hemi = L.hemi ? L.hemi.intensity : 1; B.exp = ctx.renderer ? ctx.renderer.toneMappingExposure : 1;
-    B.halo = uni.uHalo.value; B.glint = SG.uGlint.value; B.ok = true;
+    B.sun = L.sun ? L.sun.intensity : 1; B.hemi = L.hemi ? L.hemi.intensity : 1;
+    if (L.sun) B.sunC = L.sun.color.clone(); if (L.hemi) {B.hemiC = L.hemi.color.clone(); B.hemiG = L.hemi.groundColor.clone();} B.exp = ctx.renderer ? ctx.renderer.toneMappingExposure : 1;
+    B.halo = uni.uHalo.value; B.glint = SG.uGlint.value; B.ok = true; B.envTop = t.envTop; B.envBot = t.envBot; B.env0 = ctx.scene.environment; envQ = -1; if (envRT) {envRT.dispose(); envRT = null;}   // main.js 刚换了自己的环境图；我烘的那张释放掉，按新天色重烘
     if (W) setWeather(W);
   }
   // ---- 天气叠加（weather.js）：云量、云暗、天和雾发灰、雾远近、阳光 / 天光 / 曝光、海面发灰 ----
@@ -152,15 +154,66 @@ void main(){
     const sand = B.sand, k = sand ? 0 : 1;
     uni.uCover.value = p.cover * k; uni.uCDark.value = p.dark * k; uni.uGrey.value = p.grey * k * (1 - .5 * Math.min(B.night, 1));
     uni.uHalo.value = B.halo * (1 - k * Math.min(1, Math.max(0, (p.cover - .35) / .5)));
-    SG.uGlint.value = B.glint * (1 - k * Math.min(1, Math.max(0, (p.cover - .3) / .55))); SG.uWGrey.value = p.wgrey * k;
+    SG.uGlint.value = B.glint * (1 - k * Math.min(1, Math.max(0, (p.cover - .3) / .55))); SG.uWGrey.value = p.wgrey * k; SG.uWAmp.value = 1 + ((p.wamp ?? 1) - 1) * k;
+    WU.value = (p.wet || 0) * k; envFor(p);
     if (sand) return;
     const F = ctx.scene.fog;
     if (F) {const g = B.fogC.r * .2126 + B.fogC.g * .7152 + B.fogC.b * .0722; tmpC.setRGB(g * .95, g * .99, g * 1.04);
       F.color.copy(B.fogC).lerp(tmpC, p.grey).multiplyScalar(p.fl); F.near = B.fogN * p.fn; F.far = B.fogF * p.ff; uni.uFogC.value.copy(F.color);}
     if (L.sun) L.sun.intensity = B.sun * p.sun;
     if (L.hemi) L.hemi.intensity = B.hemi * p.hemi;
-    if (ctx.renderer) ctx.renderer.toneMappingExposure = B.exp * (p.exp + (1 - p.exp) * .6 * Math.min(B.night, 1));   // 夜里曝光少压一点：城市灯光别跟着暗
+    const gk = p.grey * .85, toGrey = (o, b) => {if (!o || !b) return; const g = b.r * .2126 + b.g * .7152 + b.b * .0722; o.copy(b).lerp(tmpC.setRGB(g, g, g * 1.03), gk);};   // 阴雨天天光、阳光的颜色也发灰（原来偏蓝的天光把蓝玻璃照得更蓝）
+    if (L.sun) toGrey(L.sun.color, B.sunC); if (L.hemi) {toGrey(L.hemi.color, B.hemiC); toGrey(L.hemi.groundColor, B.hemiG);}
+    if (ctx.renderer) ctx.renderer.toneMappingExposure = B.exp * (p.exp + (1 - p.exp) * .6 * Math.min(B.night, 1)) * (1 + 1.4 * flash);   // 夜里曝光少压一点：城市灯光别跟着暗
+    B.wexp = ctx.renderer ? ctx.renderer.toneMappingExposure / (1 + 1.4 * flash) : 1;
   }
+  let flash = 0;
+  function setFlash(v) {   // 闪电（weather_fx.js 每帧调）：曝光、天空一起亮
+    if (v === flash || B.sand || !B.ok) return; flash = v; uni.uFlash.value = v;
+    if (ctx.renderer && B.wexp) ctx.renderer.toneMappingExposure = B.wexp * (1 + 1.4 * v);
+  }
+  // 环境图跟着天气变灰变暗（玻璃幕墙、金属反射的就是它；原来一直是晴天渐变，双子塔阴雨天还亮蓝像自己发光）
+  // 用一个小渐变球烘一张 PMREM，只在灰度跨过 0.2 一档时重烘（一次切换最多四五次，每次几毫秒）；夜里、沙盘不动 main.js 的
+  const pmrem = new THREE.PMREMGenerator(ctx.renderer);
+  const gScene = new THREE.Scene(), gGeo = new THREE.SphereGeometry(10, 16, 8);
+  gGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(gGeo.attributes.position.count * 3), 3));
+  gScene.add(new THREE.Mesh(gGeo, new THREE.MeshBasicMaterial({vertexColors: true, side: THREE.BackSide})));
+  let envRT = null, envQ = -1;
+  let glassQ = -1;
+  function envFor(p) {
+    {const g = B.sand ? 0 : Math.round(p.grey * 5) / 5; if (g !== glassQ) {glassQ = g; glassFix(g);}}   // 玻璃跟天气走（夜里也要）
+    if (!B.envTop || B.sand || B.night >= 1) {if (envRT) {envRT.dispose(); envRT = null;} envQ = -1; return;}
+    const q = Math.round(p.grey * 5) / 5; if (q === envQ) return; envQ = q;
+    if (envRT) {envRT.dispose(); envRT = null;}
+    if (q <= 0) {if (B.env0) ctx.scene.environment = B.env0; return;}
+    const a = new THREE.Color(B.envTop), b = new THREE.Color(B.envBot), dk = 1 - .55 * q * (p.dark ?? 0) - .2 * q;
+    for (const c of [a, b]) {const g = c.r * .2126 + c.g * .7152 + c.b * .0722; c.lerp(new THREE.Color(g, g * 1.02, g * 1.06), q).multiplyScalar(dk);}
+    const P = gGeo.attributes.position, C = gGeo.attributes.color, c = new THREE.Color();
+    for (let i = 0; i < P.count; i++) {c.copy(b).lerp(a, Math.max(0, P.getY(i) / 10)); C.setXYZ(i, c.r, c.g, c.b);} C.needsUpdate = true;
+    envRT = pmrem.fromScene(gScene); ctx.scene.environment = envRT.texture;
+  }
+  // 玻璃幕墙（材质名带 glass 的、双子塔合并块 towers_plain）：阴雨天颜色往灰、往暗拉，不再亮蓝像自己发光；晴天还原
+  function glassFix(q) {
+    ctx.scene.traverse(o => {
+      if (!o.isMesh || !o.material) return; const ms = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of ms) {if (!m.color || !(/glass/i.test(m.name || '') || o.name === 'towers_plain' || /tw_[ab]_glass/.test(o.name || ''))) continue;
+        if (!m.userData.wxC) m.userData.wxC = m.color.clone(); const c0 = m.userData.wxC, g = c0.r * .2126 + c0.g * .7152 + c0.b * .0722;
+        m.color.copy(c0).lerp(tmpC.setRGB(g, g, g * 1.03), .65 * q).multiplyScalar(1 - .4 * q);}
+    });
+  }
+  // 湿地面：city.js 的地形材质（含马路、人行道铺装）创建时调 ctx.wetMat(m)；已经建好的在这里补一遍
+  const WU = {value: 0};
+  ctx.wetMat = m => {
+    if (!m || m.userData.wet) return; m.userData.wet = true; const ob = m.onBeforeCompile;
+    m.onBeforeCompile = (s, r) => {ob && ob(s, r); s.uniforms.uWet = WU;
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uWet;')
+        .replace('roughnessFactor=gRough;', `roughnessFactor=gRough;
+if(uWet>.001){float wk=uWet*(1.-uSand),pd=smoothstep(.5,.66,n2(vW.xz/6.))*smoothstep(.45,1.,uWet)*(1.-uSand);   /* 天气：雨天地面压暗、变滑反光，低洼处一摊摊积水 */
+ diffuseColor.rgb*=mix(1.,.55,wk)*mix(1.,.6,pd);roughnessFactor=mix(roughnessFactor,.28,wk*.85);roughnessFactor=mix(roughnessFactor,.04,pd);}`);};
+    m.customProgramCacheKey = () => 'terrain_wet';   // 换缓存键：不然 three.js 按老键「terrain」复用没打补丁的程序
+    m.needsUpdate = true;
+  };
+  ctx.scene.traverse(o => {const m = o.material; if (m && !Array.isArray(m) && m.customProgramCacheKey && m.customProgramCacheKey() === 'terrain') ctx.wetMat(m);});
   onTod.push(apply);
   {const k = ctx.getTod && ctx.getTod(); if (k && L.TOD && L.TOD[k]) apply(L.TOD[k]);}
 
@@ -170,7 +223,7 @@ void main(){
     const ob = L.seaMat.onBeforeCompile;
     Object.assign(SG, {uSkyH: uni.hor, uSkyM: uni.mid});
     L.seaMat.onBeforeCompile = (s, r) => {ob(s, r); Object.assign(s.uniforms, SG);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSunD,uGlintC,uSkyH,uSkyM;uniform float uGlint,uWSat,uSRef,uWGrey;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSunD,uGlintC,uSkyH,uSkyM;uniform float uGlint,uWSat,uSRef,uWGrey,uWAmp;');
       const R = (a, b) => {if (s.fragmentShader.includes(a)) s.fragmentShader = s.fragmentShader.replace(a, b); else console.warn('scenery: sea patch miss', a.slice(0, 40));};
       R('float wFoam,wFd;', 'float wFoam,wFd,wLand;');
       R('diffuseColor.rgb=mix(c,vec3(.85,.9,.92),wFoam);}', `diffuseColor.rgb=mix(c,vec3(.85,.9,.92),wFoam);}
@@ -184,7 +237,7 @@ void main(){
  diffuseColor.rgb=mix(mix(diffuseColor.rgb,wc,(1.-uLake)),vec3(.95,.97,.98),wFoam*(1.-uLake));
  diffuseColor.rgb=mix(diffuseColor.rgb,lc,wLand);wFoam*=1.-wLand;}`);
       R('roughnessFactor=mix(roughnessFactor,.75,wFoam);', 'roughnessFactor=mix(roughnessFactor,.75,wFoam);roughnessFactor=mix(roughnessFactor,1.,wLand);');
-      R('vec3 wn=normalize(vec3(-g.x,1.,-g.y));', 'g+=wSmp(p,1.7,vec2(.08,-.06),.9).xy*.32*uAmp*(1.-smoothstep(15.,110.,length(vW-cameraPosition)))*(1.-wFoam);g*=1.-wLand;vec3 wn=normalize(vec3(-g.x,1.,-g.y));');   // 第 5 项：贴近海面时多一层细碎小浪（只动法线，不动顶点：船和码头不会像浮在浪上）
+      R('vec3 wn=normalize(vec3(-g.x,1.,-g.y));', 'g*=uWAmp;g+=wSmp(p,1.7,vec2(.08,-.06),.9).xy*.32*uAmp*(1.-smoothstep(15.,110.,length(vW-cameraPosition)))*(1.-wFoam);g*=1.-wLand;vec3 wn=normalize(vec3(-g.x,1.,-g.y));');   // 第 5 项：贴近海面时多一层细碎小浪（只动法线，不动顶点：船和码头不会像浮在浪上）
       R('reflectedLight.indirectSpecular*=mix(1.,uGraze,smoothstep(.3,.95,gz));', 'reflectedLight.indirectSpecular*=mix(1.,uGraze,smoothstep(.3,.95,gz))*(1.-wLand)*mix(vec3(1.),vec3(.88,1.04,1.06),1.-uLake);reflectedLight.directSpecular*=1.-wLand;');
       R('*1.5*(1.-wFoam);}', `*1.5*(1.-wFoam)*(1.-wLand);}
 if(uGlint>.01){vec3 rv=reflect(-normalize(vViewPosition),normalize(normal)),sv=normalize((viewMatrix*vec4(uSunD,0.)).xyz);float gd=max(dot(rv,sv),0.);
@@ -200,7 +253,7 @@ if(uLake<.5){vec3 vv=normalize(vViewPosition),nn=normalize(normal);float fr=pow(
     mat, uniforms: uni,
     setNight({uniforms = {}, glsl} = {}) {Object.assign(uni, uniforms); if (glsl) nightGLSL = glsl; mat.fragmentShader = frag(); mat.needsUpdate = true;},
   };
-  ctx.scenery = {uni, apply, LOOK, setWeather};
+  ctx.scenery = {uni, apply, LOOK, setWeather, setFlash, isSand: () => !!B.sand};
   try {makeWeather(ctx, ctx.scenery);} catch (e) {console.warn('weather', e);}
   return ctx.scenery;
 }

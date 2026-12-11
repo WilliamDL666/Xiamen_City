@@ -1,0 +1,128 @@
+// ---------- 天气效果（地编 2026-12-11，天气系统第 ② 步）：雨丝、雨声 / 风声 / 雷声、闪电 ----------
+// 由 weather.js 调起，?noweather 时不加载。
+// 雨丝：一组实例（6000 条细线），只在镜头周围 16 米的一个方盒里画；落下、循环、被风吹斜、朝向镜头全在顶点着色器里算，CPU 每帧只更新几个参数。
+//   雨量小时只画前面一部分实例（按每条的随机号筛），不新建、不删。
+//   屋顶遮雨：下雨时从镜头头顶往下拍一张 64×64 米、64×64 的「最高面高度图」（只画高度、不更新阴影和矩阵、不画全城铺开的实例网格（树、路灯、路桩），2～4 毫秒；只在镜头走出 12 米时重拍，站着不动不拍），
+//   雨丝落到屋顶 / 骑楼 / 桥 / 室内天花板以下就不画 → 屋里不下雨、窗外照样看得到雨，没有一刀切的断面；在地下（地铁站）整个不画。
+//   高度图拍不了的时候退回：进屋（avatar 判断的室内、室内模式）时镜头 6 米内不画、6～10 米慢慢淡出。
+// 声音：网页音频现场合成（一段 2 秒白噪声循环 → 滤波），不下载素材；跟手机「声音」开关走；进屋雨声变闷变小。
+//   雨声 = 高通 + 低通的噪声（暴雨更亮更响）；风声 = 带通噪声、频率和音量慢慢起伏（暴雨才明显）；雷声 = 低通噪声包络，闪电后 0.8～3 秒到。
+// 闪电：暴雨时 6～16 秒一次，曝光和天空连闪两下（scenery.setFlash）。
+export function makeWeatherFX(ctx, W, scenery) {
+  const {THREE} = ctx;
+  // ---------------- 雨丝 ----------------
+  const N = 6000, R = 16, H = 22;
+  const base = new THREE.PlaneGeometry(1, 1).translate(0, .5, 0);
+  const geo = new THREE.InstancedBufferGeometry(); geo.index = base.index; geo.setAttribute('position', base.attributes.position); geo.setAttribute('uv', base.attributes.uv);
+  const off = new Float32Array(N * 4); for (let i = 0; i < N; i++) {off[i * 4] = Math.random(); off[i * 4 + 1] = Math.random(); off[i * 4 + 2] = Math.random(); off[i * 4 + 3] = Math.random();}
+  geo.setAttribute('aOff', new THREE.InstancedBufferAttribute(off, 4)); geo.instanceCount = N;
+  const RU = {uCam: {value: new THREE.Vector3()}, uT: {value: 0}, uR: {value: R}, uH: {value: H}, uSpd: {value: 12}, uLen: {value: .8}, uRain: {value: 0}, uIn: {value: 0},
+    uWind: {value: new THREE.Vector2(1.2, .5)}, uRoof: {value: null}, uRoofC: {value: new THREE.Vector2()}, uRoofS: {value: 64}, uRoofOn: {value: 0}, uCol: {value: new THREE.Color('#c8d2dc')}, uA: {value: .35}};
+  const mat = new THREE.ShaderMaterial({uniforms: RU, transparent: true, depthWrite: false, fog: false,
+    vertexShader: `uniform vec3 uCam;uniform float uT,uR,uH,uSpd,uLen,uRain,uIn,uRoofS,uRoofOn;uniform vec2 uWind,uRoofC;uniform sampler2D uRoof;attribute vec4 aOff;varying float vA;varying float vX;
+void main(){
+ if(aOff.w>uRain){gl_Position=vec4(2.,2.,2.,1.);vA=0.;vX=0.;return;}
+ vec2 w=uCam.xz+mod(aOff.xy*2.*uR-uCam.xz,2.*uR)-uR;                 // 跟着镜头的方盒，滚动循环
+ float fall=mod(aOff.z*uH+uT*uSpd*(.85+.3*aOff.w),uH);
+ vec3 d=normalize(vec3(uWind.x,-uSpd,uWind.y));
+ vec3 p0=vec3(w.x,uCam.y+uH*.45-fall,w.y)+vec3(uWind.x,0.,uWind.y)*(fall/uSpd);
+ if(uRoofOn>.5){vec2 ru=vec2((p0.x-uRoofC.x)/uRoofS+.5,(uRoofC.y-p0.z)/uRoofS+.5);
+  if(ru.x>0.&&ru.x<1.&&ru.y>0.&&ru.y<1.&&p0.y<texture2D(uRoof,ru).r+.15){gl_Position=vec4(2.,2.,2.,1.);vA=0.;vX=0.;return;}}   // 头顶有遮挡：不下
+ vec3 vd=normalize(p0-cameraPosition),sd=normalize(cross(d,vd));
+ vec3 p=p0+sd*position.x*.035-d*position.y*uLen;
+ float r=length(p0.xz-uCam.xz);
+ vA=(1.-smoothstep(.65*uR,uR,r))*smoothstep(.6,1.6,length(p0-cameraPosition))*mix(1.,smoothstep(6.,10.,r),uIn);   // 远处、贴脸淡出；屋里 6～10 米淡出
+ vX=position.x*2.;
+ gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+    fragmentShader: `uniform vec3 uCol;uniform float uA;varying float vA;varying float vX;void main(){float a=vA*uA*(1.-vX*vX);if(a<.004)discard;gl_FragColor=vec4(uCol,a);}`});
+  const rain = new THREE.Mesh(geo, mat); rain.frustumCulled = false; rain.renderOrder = 10; rain.visible = false; rain.name = '雨丝';
+  rain.userData.noFarCull = true; ctx.scene.add(rain);   // 远处剔除（perf.js）按物体位置算：雨丝放在原点会被当成远处物体藏掉
+
+  // ---------------- 屋顶高度图 ----------------
+  const roofRT = new THREE.WebGLRenderTarget(64, 64, {type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true});
+  const roofMat = new THREE.ShaderMaterial({side: THREE.DoubleSide,
+    vertexShader: 'varying float vY;void main(){\n#include <begin_vertex>\nvec4 wp=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nwp=instanceMatrix*wp;\n#endif\nwp=modelMatrix*wp;vY=wp.y;gl_Position=projectionMatrix*viewMatrix*wp;}',
+    fragmentShader: 'varying float vY;void main(){gl_FragColor=vec4(vY,0.,0.,1.);}'});
+  const roofCam = new THREE.OrthographicCamera(-32, 32, 32, -32, 0, 64); roofCam.up.set(0, 0, -1);
+  const roofC = new THREE.Vector2(1e9, 1e9), clr = new THREE.Color(-1000, 0, 0), keepC = new THREE.Color();
+  let roofY = 0, instT = 1e9, inst = [];
+  function captureRoof(pos) {
+    const r = ctx.renderer, S = ctx.scene, L = ctx.look || {};
+    if (instT > 20) {instT = 0; inst = []; S.traverse(o => {if (o.isInstancedMesh) inst.push(o);});}   // 实例网格名单 20 秒刷新一次
+    const hide = [L.toySky, L.nightSky, L.clouds, L.sea, rain, ...inst].filter(o => o && o.visible), vis = hide.map(o => o.visible);
+    roofCam.position.set(pos.x, pos.y + 61, pos.z); roofCam.lookAt(pos.x, pos.y, pos.z); roofCam.updateMatrixWorld();
+    const au = S.matrixWorldAutoUpdate, sm = r.shadowMap.autoUpdate, ov = S.overrideMaterial, fog = S.fog, rtPrev = r.getRenderTarget(), ca = r.getClearAlpha(); r.getClearColor(keepC);
+    try {
+      hide.forEach(o => o.visible = false); S.matrixWorldAutoUpdate = false; r.shadowMap.autoUpdate = false; S.overrideMaterial = roofMat; S.fog = null;
+      r.setRenderTarget(roofRT); r.setClearColor(clr, 1); r.clear(); r.render(S, roofCam);
+      roofC.set(pos.x, pos.z); RU.uRoofC.value.copy(roofC); RU.uRoof.value = roofRT.texture; RU.uRoofOn.value = 1;
+    } catch (e) {RU.uRoofOn.value = 0; console.warn('rain roof', e);}
+    finally {r.setRenderTarget(rtPrev); r.setClearColor(keepC, ca); S.overrideMaterial = ov; S.fog = fog; r.shadowMap.autoUpdate = sm; S.matrixWorldAutoUpdate = au; hide.forEach((o, i) => o.visible = vis[i]);}
+  }
+
+  // ---------------- 声音 ----------------
+  let AC = null, nodes = null;
+  const sndOn = () => {const s = document.getElementById('snd'); return !!(s && s.classList.contains('on'));};
+  function initAudio() {
+    if (AC) return; try {AC = new (window.AudioContext || window.webkitAudioContext)();} catch (e) {return;}
+    const buf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = (rate = 1) => {const s = AC.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = rate; s.start(); return s;};
+    const master = AC.createGain(); master.gain.value = 0; const muff = AC.createBiquadFilter(); muff.type = 'lowpass'; muff.frequency.value = 18000; muff.connect(master); master.connect(AC.destination);
+    const rHP = AC.createBiquadFilter(); rHP.type = 'highpass'; rHP.frequency.value = 450; const rLP = AC.createBiquadFilter(); rLP.type = 'lowpass'; rLP.frequency.value = 3500;
+    const rG = AC.createGain(); rG.gain.value = 0; src(1).connect(rHP); rHP.connect(rLP); rLP.connect(rG); rG.connect(muff);
+    const wBP = AC.createBiquadFilter(); wBP.type = 'bandpass'; wBP.frequency.value = 320; wBP.Q.value = .8; const wG = AC.createGain(); wG.gain.value = 0;
+    src(.5).connect(wBP); wBP.connect(wG); wG.connect(muff);
+    nodes = {master, muff, rLP, rG, wBP, wG, buf};
+  }
+  addEventListener('pointerdown', initAudio, {once: true}); addEventListener('keydown', initAudio, {once: true});
+  function thunder(k) {
+    if (!AC || !nodes || !sndOn()) return;
+    const t = AC.currentTime, s = AC.createBufferSource(); s.buffer = nodes.buf; s.playbackRate.value = .35 + Math.random() * .2;
+    const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 160 + 260 * k; const g = AC.createGain();
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.9 * k, t + .06); g.gain.setTargetAtTime(.5 * k, t + .1, .3); g.gain.setTargetAtTime(0, t + .6 + Math.random() * .8, .9);
+    s.connect(lp); lp.connect(g); g.connect(nodes.muff); s.start(t); s.stop(t + 6);
+  }
+
+  // ---------------- 闪电 ----------------
+  let flashT = -1, nextBolt = 8, boom = -1, boomK = 0, aT = 0, inK = 0;
+  function flashV(t) {   // 连闪两下
+    if (t < 0) return 0;
+    const a = Math.exp(-t * 18) * (t < .02 ? t / .02 : 1), b = t > .16 ? Math.exp(-(t - .16) * 9) * .8 : 0;
+    return Math.max(a, b);
+  }
+  const under = () => {const cam = ctx.camera; try {return ctx.ground ? cam.position.y < ctx.ground(cam.position.x, cam.position.z) - 2.5 : false;} catch (e) {return false;}};
+  const indoorNow = () => {try {const A = ctx.avatar, I = ctx.indoor && ctx.indoor.state && ctx.indoor.state(); return !!((A && A.inside && A.inside()) || (I && I.on));} catch (e) {return false;}};
+
+  function tick(dt) {
+    dt = Math.min(dt, .25);
+    const p = W.rawParams(), rn = p.rain, cam = ctx.camera, ug = under(), ind = indoorNow();
+    inK += ((ind ? 1 : 0) - inK) * Math.min(1, dt * 3);
+    // 雨丝
+    rain.visible = rn > .01 && !ug && !W.sand();
+    if (rain.visible) {
+      RU.uCam.value.copy(cam.position); RU.uT.value += dt; RU.uRain.value = Math.min(1, rn * 1.05);
+      instT += dt; if (Math.hypot(cam.position.x - roofC.x, cam.position.z - roofC.y) > 12 || Math.abs(cam.position.y - roofY) > 20) {roofY = cam.position.y; captureRoof(cam.position);}
+      RU.uIn.value = RU.uRoofOn.value > .5 ? 0 : inK;
+      RU.uSpd.value = 9 + 6 * rn; RU.uLen.value = .55 + .6 * rn; RU.uWind.value.set(.6 + 2.6 * rn * rn, .3 + 1.2 * rn * rn);
+      const F = ctx.scene.fog; if (F) RU.uCol.value.copy(F.color).multiplyScalar(1.15).addScalar(.06 + .5 * flashV(flashT));
+      RU.uA.value = .3 + .3 * rn;
+    }
+    // 闪电（暴雨，雨量大于 0.75）
+    if (flashT >= 0) {flashT += dt; if (flashT > 1.2) flashT = -1;}
+    if (rn > .75 && !W.sand()) {nextBolt -= dt; if (nextBolt <= 0) {nextBolt = 6 + Math.random() * 10; flashT = 0; boom = .8 + Math.random() * 2.2; boomK = .6 + Math.random() * .4;}}
+    if (boom >= 0) {boom -= dt; if (boom < 0) thunder(boomK * (ind ? .6 : 1));}
+    scenery.setFlash(flashV(flashT) * (ind ? .45 : 1) * (ug ? 0 : 1));
+    // 声音（每 0.2 秒对一次目标音量）
+    if (AC && nodes && (aT += dt) > .2) {
+      aT = 0; const t = AC.currentTime, on = sndOn() && !ug, k = on ? 1 : 0;
+      if (on && AC.state === 'suspended') AC.resume().catch(() => {});
+      nodes.master.gain.setTargetAtTime(k * .55, t, .4);
+      nodes.rG.gain.setTargetAtTime(rn * rn * .9 + rn * .25, t, .6); nodes.rLP.frequency.setTargetAtTime(2400 + 4500 * rn, t, .6);
+      const wind = Math.max(0, rn - .5) * 2, wob = .6 + .4 * Math.sin(RU.uT.value * .37) * Math.sin(RU.uT.value * .13 + 1);
+      nodes.wG.gain.setTargetAtTime(wind * .7 * wob, t, .8); nodes.wBP.frequency.setTargetAtTime(220 + 260 * wob, t, .8);
+      nodes.muff.frequency.setTargetAtTime(ind ? 900 : 18000, t, .3);
+    }
+  }
+  (ctx.onFrame = ctx.onFrame || []).push(tick);
+  return {rain, captureRoof, state: () => ({roof: RU.uRoofOn.value, rain: rain.visible, indoor: inK, under: under(), audio: !!AC, flash: flashT})};
+}

@@ -9,17 +9,18 @@
 //   .plan(day) → [早, 午, 晚]                 某天三段天气（今天含手动改过的）；.forecast() 今天、明天给手机用
 //   .on(fn)                                   天气换了回调 fn(get())
 //   夜空：天空着色器里有 uniform float uCover（= cover），night_sky.js 用它把星星、月亮、流星压暗。
+import {makeWeatherFX} from './weather_fx.js?v=735';
 export const WX_NAMES = {sunny: '晴', cloudy: '多云', overcast: '阴', drizzle: '小雨', storm: '暴雨', seafog: '海雾'};
 export const WX_ICONS = {sunny: '☀️', cloudy: '⛅', overcast: '☁️', drizzle: '🌦️', storm: '⛈️', seafog: '🌫️'};
 // 每种天气的参数（都是相对白天 / 黄昏 / 夜里原来那套的倍数或混合量）
 //   cover 云量  dark 云变暗  grey 天和雾发灰  fn/ff 雾近 / 远 ×  fl 雾亮度 ×  sun 阳光 ×  hemi 天光 ×  exp 曝光 ×  wgrey 海面发灰  rain 雨量  wet 地面湿
 const KIND = {
-  sunny:    {cover: 0,   dark: 0,   grey: 0,   fn: 1,   ff: 1,   fl: 1,    sun: 1,   hemi: 1,    exp: 1,   wgrey: 0,   rain: 0,   wet: 0},
-  cloudy:   {cover: .45, dark: .12, grey: .1,  fn: .85, ff: .9,  fl: 1,    sun: .82, hemi: 1.02, exp: .98, wgrey: .08, rain: 0,   wet: 0},
-  overcast: {cover: .9,  dark: .45, grey: .6,  fn: .45, ff: .55, fl: .95,  sun: .22, hemi: 1.15, exp: .9,  wgrey: .72,  rain: 0,   wet: 0},
-  drizzle:  {cover: .96, dark: .6,  grey: .7,  fn: .22, ff: .35, fl: .88,  sun: .15, hemi: 1.08, exp: .84, wgrey: .8, rain: .35, wet: .65},
-  storm:    {cover: 1,   dark: .85, grey: .8,  fn: .1,  ff: .2,  fl: .7,   sun: .08, hemi: .95,  exp: .72, wgrey: .9, rain: 1,   wet: 1},
-  seafog:   {cover: .55, dark: .1,  grey: .85, fn: .03, ff: .11, fl: 1.12, sun: .5,  hemi: 1.15, exp: .97, wgrey: .55, rain: 0,   wet: .15},
+  sunny:    {cover: 0,   dark: 0,   grey: 0,   fn: 1,   ff: 1,   fl: 1,    sun: 1,   hemi: 1,    exp: 1,   wgrey: 0,   rain: 0,   wet: 0,   wamp: 1},
+  cloudy:   {cover: .45, dark: .12, grey: .1,  fn: .85, ff: .9,  fl: 1,    sun: .82, hemi: 1.02, exp: .98, wgrey: .08, rain: 0,   wet: 0,   wamp: 1.05},
+  overcast: {cover: .9,  dark: .45, grey: .6,  fn: .45, ff: .55, fl: .95,  sun: .22, hemi: 1.15, exp: .9,  wgrey: .72, rain: 0,   wet: 0,   wamp: 1.15},
+  drizzle:  {cover: .96, dark: .6,  grey: .7,  fn: .22, ff: .35, fl: .88,  sun: .15, hemi: 1.08, exp: .84, wgrey: .8,  rain: .35, wet: .65, wamp: 1.3},
+  storm:    {cover: 1,   dark: .97, grey: .85, fn: .1,  ff: .2,  fl: .48,  sun: .06, hemi: .82,  exp: .58, wgrey: .92, rain: 1,   wet: 1,   wamp: 1.9},   // 第 ② 步：暴雨再暗一档，乌云压城
+  seafog:   {cover: .55, dark: .1,  grey: .85, fn: .03, ff: .11, fl: 1.12, sun: .5,  hemi: 1.15, exp: .97, wgrey: .55, rain: 0,   wet: .15, wamp: .9},
 };
 const KEYS = Object.keys(KIND.sunny), ORDER = ['sunny', 'cloudy', 'overcast', 'drizzle', 'storm', 'seafog'];
 // 厦门各月天气权重 [晴, 多云, 阴, 小雨, 暴雨, 海雾]：冬季干晴，2～4 月回南天多雾多阴，5～6 月梅雨，7～9 月午后雷阵雨，10～11 月秋高气爽
@@ -91,9 +92,10 @@ export function makeWeather(ctx, scenery) {
     plan, names: WX_NAMES, icons: WX_ICONS, kinds: ORDER, segName: SEG_NAME,
     forecast() {const d = dayN(); return [d, d + 1].map((x, i) => ({label: i ? '明天' : '今天', date: ctx.calendar ? ctx.calendar.text(x) : '', segs: plan(x).map((k, s) => ({k, name: WX_NAMES[k], icon: WX_ICONS[k], seg: SEG_NAME[s]}))}));},
     on(fn) {fns.push(fn);},
-    params: KIND,
+    params: KIND, rawParams: () => p, sand: () => !!(scenery.isSand && scenery.isSand()),
   };
   go(target(), true); scenery.setWeather(p);
   (ctx.onFrame = ctx.onFrame || []).push(tick);
+  try {api.fx = makeWeatherFX(ctx, api, scenery);} catch (e) {console.warn('weather fx', e);}
   return ctx.weather = api;
 }
