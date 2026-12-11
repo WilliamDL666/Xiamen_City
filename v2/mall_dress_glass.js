@@ -24,6 +24,19 @@ export function dressByGlass(ctx, I, opt = {}) {
   const uniq = []; for (const p of panels) if (!uniq.some(u => Math.hypot((u.a[0] + u.b[0]) / 2 - (p.a[0] + p.b[0]) / 2, (u.a[1] + u.b[1]) / 2 - (p.a[1] + p.b[1]) / 2) < .5 && Math.abs(u.y0 - p.y0) < .5)) uniq.push(p);
   // 地面：原来接近纯白，倒影看不出 → 调成浅灰、自发光减半（只动 mall_finish 认出来的抛光地面材质）
   if (opt.grayFloor) {const seen = new Set(); I.inner.traverse(o => {if (!o.isMesh) return; for (const m of [].concat(o.material)) {if (!m || seen.has(m) || !m.userData.mfU) continue; seen.add(m); m.color.multiplyScalar(opt.grayFloor === true ? .86 : opt.grayFloor); m.emissiveIntensity *= opt.grayFloor === true ? .5 : .35;}});}
+  // 地面换大理石大板（万象城，总策划 12-12）：1.2 米见方、暖灰米色、明显石纹；贴图一张 = 3 × 3 块 = 3.6 米（商场地面 uv 是 4 米一张 → repeat 4 / 3.6）
+  if (opt.marbleFloor) {const c = document.createElement('canvas'); c.width = c.height = 1024; const g2 = c.getContext('2d'); let s2 = 4242; const R = () => (s2 = (s2 * 16807) % 2147483647) / 2147483647;
+    const S = 1024 / 3; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {const x0 = i * S, y0 = j * S, base = ['#d9cdb8', '#d2c5ae', '#ddd2bf', '#cfc2aa'][(i + 2 * j) % 4];
+      g2.fillStyle = base; g2.fillRect(x0, y0, S, S); g2.save(); g2.beginPath(); g2.rect(x0, y0, S, S); g2.clip();
+      for (let k = 0; k < 900; k++) {g2.fillStyle = `rgba(${R() < .5 ? '255,250,240' : '150,135,115'},${R() * .12})`; g2.fillRect(x0 + R() * S, y0 + R() * S, 2 + R() * 3, 2 + R() * 3);}
+      const ang = R() * Math.PI; for (let k = 0; k < 7; k++) {g2.strokeStyle = `rgba(${R() < .6 ? '120,108,96' : '175,160,140'},${.25 + R() * .4})`; g2.lineWidth = .8 + R() * 2.6; g2.beginPath();   // 石纹：同一块里大致同向的几道弯纹
+        let x = x0 + R() * S, y = y0 + R() * S; g2.moveTo(x, y); for (let t = 0; t < 9; t++) {x += Math.cos(ang) * 45 + (R() - .5) * 30; y += Math.sin(ang) * 45 + (R() - .5) * 30; g2.lineTo(x, y);} g2.stroke();}
+      g2.restore(); g2.fillStyle = 'rgba(90,80,68,.55)'; g2.fillRect(x0, y0, S, 2); g2.fillRect(x0, y0, 2, S);}   // 板缝
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(4 / 3.6, 4 / 3.6); t.anisotropy = 8;
+    // 只认真正的大片地面：抛光地面材质里，网格水平跨度 > 40 米、本身很扁的那种（颜色按线性值判断浅色，> 0.25）
+    const big = new Set(), bb = new T.Box3(); I.inner.traverse(o => {if (!o.isMesh || Array.isArray(o.material)) return; const m = o.material; if (!m || !m.userData.mfU || m.map) return;
+      bb.setFromObject(o); if (bb.max.x - bb.min.x > 40 && bb.max.z - bb.min.z > 40 && .3 * m.color.r + .59 * m.color.g + .11 * m.color.b > .25) big.add(m);});
+    for (const m of big) {m.map = t; m.color.set('#f2ece2'); if (m.normalScale) m.normalScale.set(.05, .05); m.emissiveIntensity *= .8; m.needsUpdate = true;}}
   // ---- 贴图、材质 ----
   const cvs = (w, h, f) => {const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;};
   let rs = 1777; const rnd = () => (rs = (rs * 16807) % 2147483647) / 2147483647;
@@ -42,6 +55,9 @@ export function dressByGlass(ctx, I, opt = {}) {
     else for (let k = 0; k < 2200; k++) {g.fillStyle = `rgba(${rnd() < .5 ? '170,160,145' : '250,248,242'},${rnd() * .35})`; g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2, 1 + rnd() * 2);}
     g.fillStyle = 'rgba(120,112,100,.45)'; g.fillRect(0, h - 3, w, 3);});
   pillT.wrapS = pillT.wrapT = T.RepeatWrapping;
+  const bandT = cvs(64, 256, (g, w, h) => {g.fillStyle = '#3b3631'; g.fillRect(0, 0, w, h); for (let k = 0; k < 10; k++) {g.strokeStyle = `rgba(200,190,175,${.15 + rnd() * .25})`; g.lineWidth = .6 + rnd(); g.beginPath(); let x = rnd() * w, y = 0; g.moveTo(x, y); while (y < h) {x += (rnd() - .5) * 18; y += 12 + rnd() * 20; g.lineTo(x, y);} g.stroke();}
+    g.fillStyle = '#c9a55e'; g.fillRect(0, 0, 3, h); g.fillRect(w - 3, 0, 3, h); g.fillStyle = 'rgba(201,165,94,.8)'; for (let y = 0; y < h; y += 64) {g.beginPath(); g.moveTo(w / 2, y + 8); g.lineTo(w / 2 + 14, y + 32); g.lineTo(w / 2, y + 56); g.lineTo(w / 2 - 14, y + 32); g.closePath(); g.fill();}});   // 中间一串金色菱形
+  bandT.wrapS = bandT.wrapT = T.RepeatWrapping;
   const add = {blending: T.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, side: T.DoubleSide};
   const gold = opt.trim === 'gold';
   const M = {
@@ -51,12 +67,14 @@ export function dressByGlass(ctx, I, opt = {}) {
     cone: new T.MeshBasicMaterial({map: coneT, color: '#463822', ...add}),
     hi: new T.MeshBasicMaterial({map: hiT, color: '#8a949a', ...add}),
     cove: new T.MeshBasicMaterial({color: gold ? '#fff2d8' : '#f6faff', toneMapped: false, side: T.DoubleSide}),
-    trim: new T.MeshStandardMaterial({color: gold ? '#d8b46a' : '#d9dde1', metalness: .92, roughness: gold ? .3 : .32, side: T.DoubleSide}),
+    trim: new T.MeshStandardMaterial({color: gold ? '#e8c77e' : '#d9dde1', metalness: gold ? .55 : .92, roughness: gold ? .28 : .32, side: T.DoubleSide, emissive: gold ? '#b08838' : '#000000', emissiveIntensity: gold ? 1.0 : 0}),   // 金色带一点自发光，远景看得见
+    band: new T.MeshStandardMaterial({color: '#ffffff', roughness: .12, metalness: .05, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1}),
     pill: new T.MeshStandardMaterial({map: pillT, color: '#ffffff', roughness: marble ? .18 : .35, side: T.DoubleSide}),
     halo: new T.MeshBasicMaterial({map: radT, color: gold ? '#6a5a40' : '#56606a', ...add}),
   };
   for (const m of Object.values(M)) m.userData.noFinish = true;
-  if (opt.env) {M.trim.envMap = opt.env; M.trim.envMapIntensity = 1.4; M.pill.envMap = opt.env; M.pill.envMapIntensity = marble ? 1.1 : .8;}
+  M.band.map = bandT;
+  if (opt.env) {M.band.envMap = opt.env; M.band.envMapIntensity = 1.2; M.trim.envMap = opt.env; M.trim.envMapIntensity = 1.4; M.pill.envMap = opt.env; M.pill.envMapIntensity = marble ? 1.1 : .8;}
   const BUF = {}; for (const k in M) BUF[k] = {p: [], u: []};
   const quad = (k, Q, U = [[0, 0], [1, 0], [1, 1], [0, 1]]) => {const b = BUF[k]; for (const i of [0, 1, 2, 0, 2, 3]) {b.p.push(...Q[i]); b.u.push(...U[i]);}};
   const cone = (x, z, yT, yB, r0, r1) => {for (let i = 0; i < 10; i++) {const a0 = i / 10 * Math.PI * 2, a1 = (i + 1) / 10 * Math.PI * 2, p = (a, r, y) => [x + Math.cos(a) * r, y, z + Math.sin(a) * r];
@@ -81,11 +99,16 @@ export function dressByGlass(ctx, I, opt = {}) {
     for (const [f, wd] of [[.18, .32], [.62, .18]]) {const s = p.L * f, q0 = A(s, .012), q1 = A(s + 1.3, .012), q2 = A(s + 1.3 + wd, .012), q3 = A(s + wd, .012);
       quad('hi', [[q0[0], y0 + .3, q0[1]], [q3[0], y0 + .3, q3[1]], [q2[0], yg - .3, q2[1]], [q1[0], yg - .3, q1[1]]]);}
     // 门楣描边（玻璃顶、吊顶下）
-    {const a1 = A(.1, .14), b1 = A(p.L - .1, .14); for (const [ya, yb] of gold ? [[yg - .02, yg + .2], [yc - .2, yc - .02]] : [[yg - .02, yg + .05], [yc - .09, yc - .02]]) quad('trim', [[a1[0], ya, a1[1]], [b1[0], ya, b1[1]], [b1[0], yb, b1[1]], [a1[0], yb, a1[1]]]);}
+    {const a1 = A(.1, .14), b1 = A(p.L - .1, .14); for (const [ya, yb] of gold ? [[yg - .02, yg + .33], [yc - .33, yc - .02]] : [[yg - .02, yg + .05], [yc - .09, yc - .02]]) quad('trim', [[a1[0], ya, a1[1]], [b1[0], ya, b1[1]], [b1[0], yb, b1[1]], [a1[0], yb, a1[1]]]);}
     // 两头壁柱饰面
     for (const s of [0, p.L]) {const c = A(s, .1), hw = marble ? .36 : .27, hd = marble ? .22 : .18, px = -tz, pz = tx, C = (su, sv) => [c[0] + tx * hw * su + px * hd * sv, c[1] + tz * hw * su + pz * hd * sv], cs4 = [C(-1, -1), C(1, -1), C(1, 1), C(-1, 1)], vr = (yc - y0) / 3.2;
       for (let i = 0; i < 4; i++) {const a = cs4[i], b = cs4[(i + 1) % 4]; quad('pill', [[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], yc, b[1]], [a[0], yc, a[1]]], [[0, 0], [.35, 0], [.35, vr], [0, vr]]);
         if (marble) {const e = .035, ex = (b[0] - a[0]), ez = (b[1] - a[1]), el = Math.hypot(ex, ez) || 1, q0 = a, q1 = [a[0] + ex / el * e, a[1] + ez / el * e]; quad('trim', [[q0[0], y0, q0[1]], [q1[0], y0, q1[1]], [q1[0], yc, q1[1]], [q0[0], yc, q0[1]]]);}}}   // 香槟金收边
+    // 走廊拼花带：店面往走廊 3.0～3.6 米，逐段检查脚下是走廊（不挡人、离地面高度对）才铺
+    if (opt.band) for (let s = 0; s < p.L - .01; s += 1) {const s1 = Math.min(p.L, s + 1), sm = (s + s1) / 2;   // 量走廊宽：从店面往外每 0.5 米探一次，碰到挡人（对面店铺 / 岛）为止，最多 12 米；带子铺在正中
+      let W = 0; for (let d = .5; d <= 12; d += .5) {const q = A(sm, d); if (blocked(q[0], q[1], y0)) break; W = d;} if (W < 2.5) continue;
+      const dc = Math.min(W / 2, 6), a1 = A(s, dc - .3), b1 = A(s1, dc - .3), a2 = A(s, dc + .3), b2 = A(s1, dc + .3), yy = y0 + .014;
+      quad('band', [[a1[0], yy, a1[1]], [b1[0], yy, b1[1]], [b2[0], yy, b2[1]], [a2[0], yy, a2[1]]], [[0, s / 4], [0, s1 / 4], [1, s1 / 4], [1, s / 4]]);}
     // 吊顶灯槽
     {const a1 = A(.4, .75), b1 = A(p.L - .4, .75), w = .16, yy = yc - .03; quad('cove', [[a1[0] - nx * w, yy, a1[1] - nz * w], [b1[0] - nx * w, yy, b1[1] - nz * w], [b1[0] + nx * w, yy, b1[1] + nz * w], [a1[0] + nx * w, yy, a1[1] + nz * w]]);
       const W2 = 1.0; quad('halo', [[a1[0] - nx * W2, yy + .02, a1[1] - nz * W2], [b1[0] - nx * W2, yy + .02, b1[1] - nz * W2], [b1[0] + nx * W2, yy + .02, b1[1] + nz * W2], [a1[0] + nx * W2, yy + .02, a1[1] + nz * W2]], [[.5, 0], [.5, 0], [.5, 1], [.5, 1]]);}
