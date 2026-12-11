@@ -18,6 +18,7 @@ export function makeWeatherFX(ctx, W, scenery) {
   geo.setAttribute('aOff', new THREE.InstancedBufferAttribute(off, 4)); geo.instanceCount = N;
   const RU = {uCam: {value: new THREE.Vector3()}, uT: {value: 0}, uR: {value: R}, uH: {value: H}, uSpd: {value: 12}, uLen: {value: .8}, uRain: {value: 0}, uIn: {value: 0},
     uWind: {value: new THREE.Vector2(1.2, .5)}, uRoof: {value: null}, uRoofC: {value: new THREE.Vector2()}, uRoofS: {value: 64}, uRoofOn: {value: 0}, uCol: {value: new THREE.Color('#c8d2dc')}, uA: {value: .35}};
+  if (scenery && scenery.roofU) Object.assign(RU, scenery.roofU);   // 屋顶高度图的 uniform 跟 scenery 地面共用（地面头顶有遮挡的不起涟漪）
   const mat = new THREE.ShaderMaterial({uniforms: RU, transparent: true, depthWrite: false, fog: false,
     vertexShader: `uniform vec3 uCam;uniform float uT,uR,uH,uSpd,uLen,uRain,uIn,uRoofS,uRoofOn;uniform vec2 uWind,uRoofC;uniform sampler2D uRoof;attribute vec4 aOff;varying float vA;varying float vX;
 void main(){

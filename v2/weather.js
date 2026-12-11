@@ -8,8 +8,11 @@
 //   .set(kind | 'auto')                       手动切（今天剩下的时段都用它，存档记住）；'auto' 回到自动安排
 //   .plan(day) → [早, 午, 晚]                 某天三段天气（今天含手动改过的）；.forecast() 今天、明天给手机用
 //   .on(fn)                                   天气换了回调 fn(get())
+//   .fire / .fireDay(day, 'dawn'|'dusk')     第 ③ 步 火烧云：当前强度 0～1；某天日出、黄昏有没有火烧云
+//   .setFire(true | false | null)             测试用：今天这段强制有 / 没有火烧云，null 回到自动
+//   火烧云：晴、多云的日出（05:30–07:00）和黄昏（17:00–19:00）约 25% 的日子有；满天云烧成橙红、海面映红，开始时手机弹一句「今天有火烧云」
 //   夜空：天空着色器里有 uniform float uCover（= cover），night_sky.js 用它把星星、月亮、流星压暗。
-import {makeWeatherFX} from './weather_fx.js?v=736';
+import {makeWeatherFX} from './weather_fx.js?v=737';
 export const WX_NAMES = {sunny: '晴', cloudy: '多云', overcast: '阴', drizzle: '小雨', storm: '暴雨', seafog: '海雾'};
 export const WX_ICONS = {sunny: '☀️', cloudy: '⛅', overcast: '☁️', drizzle: '🌦️', storm: '⛈️', seafog: '🌫️'};
 // 每种天气的参数（都是相对白天 / 黄昏 / 夜里原来那套的倍数或混合量）
@@ -69,8 +72,30 @@ export function makeWeather(ctx, scenery) {
     try {ctx.emit && ctx.emit('weather', info);} catch (e) {}
   }
   const ease = t => t * t * (3 - 2 * t);
+  // ---- 第 ③ 步 火烧云 ----
+  const FIRE_WIN = {dawn: [330, 420], dusk: [1020, 1140]};
+  const fireDay = (d, w) => hash(d * 3571 + (w === 'dusk' ? 7 : 3)) < .25;
+  let fire = 0, fireForce = null, fireTold = '';
+  function fireTarget() {
+    const w = ctx.getTod && ctx.getTod(); if (w !== 'dawn' && w !== 'dusk') return [0, w];
+    const d = dayN(), on = fireForce && fireForce.d === d && fireForce.w === w ? fireForce.on : fireDay(d, w);
+    if (!on || (kind !== 'sunny' && kind !== 'cloudy')) return [0, w];
+    const [a, b] = FIRE_WIN[w], m = mday(), x = m >= a && m < b ? (m - a) / (b - a) : .5;   // 时段里先慢慢烧起来，快结束时退掉（手动切天色时按正中算）
+    return [Math.min(1, x / .25) * (1 - Math.max(0, (x - .72) / .28)) * (kind === 'cloudy' ? 1 : .9), w];
+  }
+  function fireTick(dt, dm) {
+    const [t, w] = fireTarget(), jump = Math.abs(dm) > 90;
+    const r = Math.min(dt, .25) / 8 + Math.max(dm, 0) / 15;
+    const f = jump ? t : fire + Math.max(-r, Math.min(r, t - fire));
+    if (f !== fire) {fire = f; scenery.setFire && scenery.setFire(f);}
+    const key = dayN() + w;
+    if (t > .05 && fireTold !== key) {fireTold = key;
+      try {ctx.toast && ctx.toast('🌅 今天有火烧云', w === 'dusk' ? '傍晚的云和海都烧红了，快去海边看' : '日出时满天红霞，快去海边看');} catch (e) {}
+      try {ctx.emit && ctx.emit('firecloud', {w});} catch (e) {}}
+  }
   function tick(dt) {
     const c = clock(), dm = c - lastClock; lastClock = c;
+    fireTick(dt, dm);
     const d = dayN(); if (d !== lastDay) {lastDay = d; if (d !== ovDay) {ovDay = d; ov = {}; saveOv();}}
     const want = target();
     if (want !== kind) go(want, Math.abs(dm) > 90);   // 一下跳了一个半小时以上（睡觉、跳时间）：直接换好
@@ -82,7 +107,9 @@ export function makeWeather(ctx, scenery) {
     }
   }
   const api = {
-    get: () => ({kind, name: WX_NAMES[kind], icon: WX_ICONS[kind], seg: segOf(mday()), p: {...p}, manual: ov[segOf(mday())] != null}),
+    get: () => ({kind, name: WX_NAMES[kind], icon: WX_ICONS[kind], seg: segOf(mday()), p: {...p}, manual: ov[segOf(mday())] != null, fire}),
+    get fire() {return fire;}, fireDay,
+    setFire(on) {const w = ctx.getTod && ctx.getTod(); fireForce = on == null ? null : {d: dayN(), w, on: !!on};},
     get cover() {return p.cover;}, get rain() {return p.rain;}, get wet() {return p.wet;},
     set(k) {
       const s = segOf(mday());
