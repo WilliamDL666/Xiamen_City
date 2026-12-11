@@ -1,5 +1,5 @@
-import {BAITS, RODS, makeFishGear} from './fishgear.js?v=738';
-import {makeFishCook} from './fishcook.js?v=738';
+import {BAITS, RODS, makeFishGear} from './fishgear.js?v=739';
+import {makeFishCook} from './fishcook.js?v=739';
 // ---------- P1 海边钓鱼（任务书 40 · P1）----------
 // 三个钓点（照厦门实景）：鹭江道轮渡码头旁护栏边、演武大桥观景平台、海上世界码头。
 // 玩法：站在钓点 3 米内按 F → 按住鼠标蓄力、松开抛竿 → 浮漂下沉时点一下钩住 → 收线张力条（按住增张力、松开减，鱼会左右窜）
@@ -204,6 +204,7 @@ ${BAITS.map(b => `<div class="bait"><div><b>${b.n} ${gear.have(b.id) ? '×' + ge
   function open(spotId) {
     const s = SPOTS.find(q => q.id === spotId) || nearSpot; if (!s) return false;
     if (ctx.fishing.busy() || (ctx.fishCook && ctx.fishCook.busy())) return false;
+    {const w = ctx.weather && ctx.weather.closed && ctx.weather.closed('fish'); if (w) {toast('先别钓了', w); return false;}}   // 地编 天气：暴雨海边危险
     R.st = 'prep'; R.hold = false; R.spot = s; R.power = 0; R.chargeUp = false; R.t = 0; R.hooked = false; R.fish = null; R.caught = null;
     setUI(true); btm.style.visibility = 'hidden'; showPrep(); rsEl.style.display = 'none'; dexEl.style.display = 'none'; tip('按住鼠标或空格蓄力，松开抛竿 · Esc 收起');
     if (document.pointerLockElement) document.exitPointerLock();

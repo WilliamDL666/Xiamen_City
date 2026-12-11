@@ -1,7 +1,7 @@
 // 街景：人行道抬高 + 路缘石、树池、街具、红绿灯、公交站（真实站名）、路边停车、车流、行人
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=738';
-import {makeLooks} from './looks.js?v=738';
+import {makeToy} from './toy.js?v=739';
+import {makeLooks} from './looks.js?v=739';
 
 export async function makeStreet(ctx, onp) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL} = ctx;
@@ -175,7 +175,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   const CARG = {};
   for (const n of new Set(CARN)) {const [k, col] = CDEF[n]; const g = mergeGeometries(TOYS.bake(TOYS.vehicle(k, col))); CARG[n] = {g, mat: carMat};}
   // 生图建模（汽车第二批）：街上车流换成 assets/cars 的街车模型（street_cars.js：每款近 / 远两档实例化、BRT 高架、观光车、共享单车）；模型读好之前先用上面的玩具车
-  const SCAR = (await import('./street_cars.js?v=738')).makeStreetCars(ctx, {ST, ground});
+  const SCAR = (await import('./street_cars.js?v=739')).makeStreetCars(ctx, {ST, ground});
   Object.assign(CLEN, SCAR.CLEN);
   onp?.(.3);
   // 路边停车（每块近景）
@@ -357,8 +357,9 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   }
   function pedsUpdate(dt, f) {
     const R = 220;
-    for (let i = peds.length - 1; i >= 0; i--) if (Math.hypot(peds[i].x - f.x, peds[i].z - f.z) > R + 40) peds.splice(i, 1);
-    let n = 0; while (peds.length < NPED && n++ < 20) pedSpawn(f.x, f.z, R);
+    const NT = Math.round(NPED * Math.max(.2, Math.min(1, ctx.pedK ?? 1)));   // 地编 天气：下雨路人少（weather.js 设 ctx.pedK），先去掉离镜头 80 米外的
+    for (let i = peds.length - 1; i >= 0; i--) {const d = Math.hypot(peds[i].x - f.x, peds[i].z - f.z); if (d > R + 40 || (peds.length > NT && d > 80)) peds.splice(i, 1);}
+    let n = 0; while (peds.length < NT && n++ < 20) pedSpawn(f.x, f.z, R);
     const cnt = [0, 0, 0, 0, 0, 0], cam = ctx.camera ? ctx.camera.position : f; let nM = 0, nF = 0;
     for (const p of peds) {
       p.s += p.v * p.dir * dt;

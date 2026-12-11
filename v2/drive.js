@@ -1,6 +1,6 @@
 // 开车：一辆车（Kenney 轿车，缩放到 4.5 米），WASD/方向键开，空格手刹，R 回到最近的路上
 // 路面高度跟着地形 + 桥面/高架（ctx.surfaces），只有真实的楼会撞；开不进海
-import {makeToy} from './toy.js?v=738';
+import {makeToy} from './toy.js?v=739';
 
 export async function makeDrive(ctx) {
   const {THREE, scene, ground} = ctx;
@@ -10,7 +10,8 @@ export async function makeDrive(ctx) {
   const car = new THREE.Group(); let body = CC.group; car.add(body);
   let wheels = CC.wheels, siren = null;
   // 新车模（生图建模 汽车第一批，garage.js 读进来）：interior 内饰组、steer 方向盘、eye 驾驶员眼睛、glass 车窗材质。驾驶座视角时打开内饰、车窗调得更透，方向盘跟着打方向转
-  let mdl = null, steerQ0 = null, inOn = false; const _eye = new THREE.Vector3(), _qz = new THREE.Quaternion(), _Z = new THREE.Vector3(0, 0, 1), STEER_K = 3;   // 方向盘转角 = 前轮转角 × 3（往左打 = 从驾驶座看逆时针；方向盘本地 Z 朝驾驶员，所以取负）（前轮最多约 0.55 弧度 → 方向盘约 95°）
+  let mdl = null, steerQ0 = null, inOn = false; ctx.inCabin = () => inOn;   // 地编 天气：车内驾驶座视角时雨刷才出来（weather_fx.js）
+  const _eye = new THREE.Vector3(), _qz = new THREE.Quaternion(), _Z = new THREE.Vector3(0, 0, 1), STEER_K = 3;   // 方向盘转角 = 前轮转角 × 3（往左打 = 从驾驶座看逆时针；方向盘本地 Z 朝驾驶员，所以取负）（前轮最多约 0.55 弧度 → 方向盘约 95°）
   function inside(on) {if (on === inOn) return; inOn = on; if (!mdl) return; if (mdl.interior) mdl.interior.visible = on; for (const g of mdl.glass || []) g.opacity = on ? .25 : .5; cabinLight(on);}
   // 车内补光（玩法设计 12-03，总策划：车顶挡了天光，S 级米色座椅、木纹门板在车内视角里全是黑的）：
   //   只给内饰材质（生图建模约定 i_ 开头，加车顶内衬 c_liner；车灯 / 仪表 / 氛围灯这些 lit 的不动）一点「自发光 = 自己的颜色」，
@@ -34,7 +35,7 @@ export async function makeDrive(ctx) {
   bike.visible = false; scene.add(bike);
   // 换成生图建模的新电动车 assets/cars/bike_delivery.glb（读不到就继续用上面的玩具车）；骑手还是原来那个戴黄头盔的小人。节点：wheel-front-left / wheel-back-left（绕本地 X 转）、steer（整个车把，绕本地 Z 转）、eye（骑手眼睛）
   let bikeSteer = null, bikeQ0 = null, bikeEye = null;
-  (async () => {try {const {GLTFLoader} = await import('three/addons/loaders/GLTFLoader.js'); const sc = (await new GLTFLoader().loadAsync('../assets/cars/bike_delivery.glb?v=738')).scene, ws = [];
+  (async () => {try {const {GLTFLoader} = await import('three/addons/loaders/GLTFLoader.js'); const sc = (await new GLTFLoader().loadAsync('../assets/cars/bike_delivery.glb?v=739')).scene, ws = [];
     sc.traverse(o => {if (/^wheel-(front|back)-(left|right)$/.test(o.name)) ws.push(o); else if (o.name === 'steer') bikeSteer = o; else if (o.name === 'eye') bikeEye = o; if (o.isMesh) {o.castShadow = true; if (o.material && o.material.userData) o.material.userData.toy = true;}});
     if (!ws.length) return; for (const ch of [...bike.children]) if (ch !== SC.rider) bike.remove(ch);
     bike.add(sc); bike.userData.wheels = ws; bikeQ0 = bikeSteer ? bikeSteer.quaternion.clone() : null; SC.rider.position.set(0, .40, -.33);   // 新车坐垫面高 0.92、中心在 z -0.32

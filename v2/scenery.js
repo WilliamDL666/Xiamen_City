@@ -21,7 +21,7 @@
 //   · 去掉画布 CSS 滤镜（原来 saturate 1.3 + contrast：颜色发荧光、塑料感，还把截图、拍照一起染色）。
 //   · 天空不走色调映射：天空着色器里自己补一点饱和度，免得去掉 CSS 后天发灰。草地颜色往自然的黄绿拉一点（city.js，?oldlook 不变）。
 export const XM_SAT = 1.38, XM_CON = .36;   // 第 4 项一起微调：v730 偏灰偏暗 → 饱和、对比各加一点（白天曝光另 ×1.1）
-import {makeWeather} from './weather.js?v=738';
+import {makeWeather} from './weather.js?v=739';
 export function lookChunks(THREE, renderer) {
   if (/[?&]oldlook/.test(location.search)) return;
   {const C = THREE.ShaderChunk, a = 'vec3 AgXToneMapping( vec3 color ) {';
@@ -220,7 +220,7 @@ void main(){
   const wetRough = (P, N2, SAND, UP) => `
 if(uWet>.001){float cov=0.;if(uRoofOn>.5){vec2 ru=vec2((${P}.x-uRoofC.x)/uRoofS+.5,(uRoofC.y-${P}.z)/uRoofS+.5);if(ru.x>0.&&ru.x<1.&&ru.y>0.&&ru.y<1.&&texture2D(uRoof,ru).r>${P}.y+1.)cov=1.;}   /* 头顶有遮挡：少湿、不积水 */
  float wup=${UP},wk=uWet*(1.-${SAND})*(1.-.6*cov)*wup,pd=smoothstep(.5,.66,${N2}(${P}.xz/6.))*smoothstep(.45,1.,uWet)*(1.-${SAND})*(1.-cov)*wup;   /* 天气：雨天地面压暗、变滑反光，低洼处一摊摊积水 */
- diffuseColor.rgb*=mix(1.,.7,wk)*mix(1.,.5,pd);roughnessFactor=mix(roughnessFactor,.32,wk*.85);roughnessFactor=mix(roughnessFactor,.02,pd);   /* 积水更黑更亮：倒影更明显 */
+ diffuseColor.rgb*=mix(1.,.8,wk)*mix(1.,.55,pd);roughnessFactor=mix(roughnessFactor,.32,wk*.85);roughnessFactor=mix(roughnessFactor,.02,pd);   /* 积水更黑更亮：倒影更明显 */
  wRip=smoothstep(.5,1.,uWet)*(1.-${SAND})*(1.-cov)*(.3+.7*pd)*wup;}`;
   const wetNormal = P => `
 if(wRip>.001){float rf=wRip*(1.-smoothstep(10.,32.,length(${P}-cameraPosition)));   /* 暴雨：地上一圈圈雨点涟漪（只在镜头 32 米内） */
@@ -273,12 +273,15 @@ if(wRip>.001){float rf=wRip*(1.-smoothstep(10.,32.,length(${P}-cameraPosition)))
     const ob = L.seaMat.onBeforeCompile;
     Object.assign(SG, {uSkyH: uni.hor, uSkyM: uni.mid});
     L.seaMat.onBeforeCompile = (s, r) => {ob(s, r); Object.assign(s.uniforms, SG);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSunD,uGlintC,uSkyH,uSkyM;uniform float uGlint,uWSat,uSRef,uWGrey,uWAmp,uWFire;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSunD,uGlintC,uSkyH,uSkyM;uniform float uGlint,uWSat,uSRef,uWGrey,uWAmp,uWFire;\nfloat wHs(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5);}float wVN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(wHs(i),wHs(i+vec2(1,0)),f.x),mix(wHs(i+vec2(0,1)),wHs(i+vec2(1,1)),f.x),f.y);}');
       const R = (a, b) => {if (s.fragmentShader.includes(a)) s.fragmentShader = s.fragmentShader.replace(a, b); else console.warn('scenery: sea patch miss', a.slice(0, 40));};
       R('float wFoam,wFd;', 'float wFoam,wFd,wLand;');
       R('diffuseColor.rgb=mix(c,vec3(.85,.9,.92),wFoam);}', `diffuseColor.rgb=mix(c,vec3(.85,.9,.92),wFoam);}
 {vec2 u2=(vW.xz-uGB.xy)/uGB.zw;float gh=(uLake>.5||u2.x<0.||u2.x>1.||u2.y<0.||u2.y>1.)?-5.:texture2D(tSh,u2).r;wLand=smoothstep(-1.2,.4,gh);
- vec3 lc=mix(vec3(.15,.19,.12),vec3(.1,.15,.09),smoothstep(10.,90.,gh));lc=mix(lc,vec3(.2,.2,.19),.3);
+ vec3 lc;{vec2 cq=vW.xz/150.,ci=floor(cq),cf=fract(cq);float hb=wHs(ci),rd=max(1.-smoothstep(.03,.065,cf.x),1.-smoothstep(.03,.065,cf.y));   /* 没加载的远处陆地（直升机高空看得到）：画成航拍城市——150 米一个街区、街道，街区里 22 米一栋楼深浅不一，少量红屋顶，公园街区和山头是绿的 */
+  float h2=wHs(floor(vW.xz/22.)+ci*7.),bv=.15+.07*h2;vec3 rf=vec3(bv*1.02,bv,bv*.94);rf=mix(rf,vec3(.22,.13,.1),step(.93,h2));vec3 ct=mix(rf,vec3(.1,.1,.105),rd*.8);
+  float pk=step(.86,hb)+smoothstep(.66,.8,wVN(vW.xz/520.))+smoothstep(12.,45.,gh);ct=mix(ct,mix(vec3(.07,.12,.05),vec3(.05,.09,.04),h2),clamp(pk,0.,1.)*(1.-rd*.6));
+  float fd=smoothstep(1500.,4500.,length(vW-cameraPosition));lc=mix(ct,vec3(.15,.15,.14)*mix(1.,.6,smoothstep(12.,45.,gh)),fd);}   /* 远了糊成平均色，免得格子闪 */
  vec3 wc=diffuseColor.rgb;wc=max(mix(vec3(dot(wc,vec3(.2126,.7152,.0722))),wc,mix(1.,1.3,uWSat))*mix(vec3(1.),vec3(.9,1.04,1.03),uWSat),0.);   /* 海水：更饱和、往清透蓝绿偏 */
  {float dp=(uLake>.5||u2.x<0.||u2.x>1.||u2.y<0.||u2.y>1.)?600.:max(texture2D(tSh,u2).g,0.),n=wSmp(vW.xz,23.,vec2(.02,.013),.6).z,sb=exp(-dp/16.)*(1.-uLake),cs=wSmp(vW.xz,4.3,vec2(.03,.02),2.2).z;      /* 第 5 项：浅滩透出沙底（贴岸 30 米内偏沙绿，带一点水下光斑）；远海更深一档 */
   wc=mix(wc,vec3(.30,.34,.22)*(.85+.4*cs),sb*.42);wc*=mix(1.,.82,smoothstep(160.,700.,dp)*(1.-uLake));

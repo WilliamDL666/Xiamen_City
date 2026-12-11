@@ -8,6 +8,8 @@
 // 声音：网页音频现场合成（一段 2 秒白噪声循环 → 滤波），不下载素材；跟手机「声音」开关走；进屋雨声变闷变小。
 //   雨声 = 高通 + 低通的噪声（暴雨更亮更响）；风声 = 带通噪声、频率和音量慢慢起伏（暴雨才明显）；雷声 = 低通噪声包络，闪电后 0.8～3 秒到。
 // 闪电：暴雨时 6～16 秒一次，曝光和天空连闪两下（scenery.setFlash）。
+// 第 ④ 步：路人打伞（一组实例的伞面 + 一组伞柄，跟着 ctx.peds 走，只给镜头 90 米内的人打，最多 160 把）；
+//   车内驾驶座视角（drive.js 的 ctx.inCabin）下雨时挡风玻璃下沿两根雨刷来回刮（小雨慢、带停顿，暴雨快）。
 export function makeWeatherFX(ctx, W, scenery) {
   const {THREE} = ctx;
   // ---------------- 雨丝 ----------------
@@ -30,14 +32,59 @@ void main(){
  if(uRoofOn>.5){vec2 ru=vec2((p0.x-uRoofC.x)/uRoofS+.5,(uRoofC.y-p0.z)/uRoofS+.5);
   if(ru.x>0.&&ru.x<1.&&ru.y>0.&&ru.y<1.&&p0.y<texture2D(uRoof,ru).r+.15){gl_Position=vec4(2.,2.,2.,1.);vA=0.;vX=0.;return;}}   // 头顶有遮挡：不下
  vec3 vd=normalize(p0-cameraPosition),sd=normalize(cross(d,vd));
- vec3 p=p0+sd*position.x*.035-d*position.y*uLen;
+ float cd=length(p0-d*uLen*.5-cameraPosition);                       // 雨丝中点离镜头多远
+ vec3 p=p0+sd*position.x*.035*mix(.35,1.,smoothstep(1.,4.,cd))-d*position.y*uLen;   // 贴着镜头的变细
  float r=length(p0.xz-uCam.xz);
- vA=(1.-smoothstep(.65*uR,uR,r))*smoothstep(.6,1.6,length(p0-cameraPosition))*mix(1.,smoothstep(6.,10.,r),uIn);   // 远处、贴脸淡出；屋里 6～10 米淡出
+ vA=(1.-smoothstep(.65*uR,uR,r))*smoothstep(1.2,3.2,cd)*mix(1.,smoothstep(6.,10.,r),uIn);   // 远处淡出；离镜头 3.2 米内淡出、1.2 米内不画（总策划：贴脸的几根像灰色粗棍子）；屋里 6～10 米淡出
  vX=position.x*2.;
  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
     fragmentShader: `uniform vec3 uCol;uniform float uA;varying float vA;varying float vX;void main(){float a=vA*uA*(1.-vX*vX);if(a<.004)discard;gl_FragColor=vec4(uCol,a);}`});
   const rain = new THREE.Mesh(geo, mat); rain.frustumCulled = false; rain.renderOrder = 10; rain.visible = false; rain.name = '雨丝';
   rain.userData.noFarCull = true; ctx.scene.add(rain);   // 远处剔除（perf.js）按物体位置算：雨丝放在原点会被当成远处物体藏掉
+
+  // ---------------- 路人打伞 ----------------
+  const NU = 160, canG = new THREE.ConeGeometry(.6, .24, 10, 1, true).translate(0, .12, 0), stickG = new THREE.CylinderGeometry(.016, .016, .95, 5).translate(0, -.47, 0);
+  const umbMat = new THREE.MeshStandardMaterial({roughness: .55, side: THREE.DoubleSide}), stickMat = new THREE.MeshStandardMaterial({color: '#2a2a2a', roughness: .6});
+  const umb = new THREE.InstancedMesh(canG, umbMat, NU), stick = new THREE.InstancedMesh(stickG, stickMat, NU);
+  const UCOL = ['#d8342c', '#1f3f8a', '#f2c230', '#2a8a5a', '#333a44', '#e07ab0', '#f0f0f0', '#7a4bc4'].map(c => new THREE.Color(c));
+  for (const m of [umb, stick]) {m.count = 0; m.frustumCulled = false; m.userData.noFarCull = true; m.name = m === umb ? '路人雨伞' : '雨伞柄'; ctx.scene.add(m);}
+  umb.setColorAt(0, UCOL[0]);
+  let pedH = 0, pedRef = null;
+  const um = new THREE.Matrix4(), uq = new THREE.Quaternion(), ue = new THREE.Euler(), uv = new THREE.Vector3(), us = new THREE.Vector3(1, 1, 1);
+  function pedY(p) {
+    const P = p.p; if (P.ys) {const L = P.L; let k = 1; while (k < L.length - 1 && L[k] < p.s) k++; const t = Math.max(0, Math.min(1, (p.s - L[k - 1]) / ((L[k] - L[k - 1]) || 1))); return P.ys[k - 1] + (P.ys[k] - P.ys[k - 1]) * t;}
+    if (P.y !== undefined) return P.y;
+    let g = 0; try {g = ctx.ground ? ctx.ground(p.x, p.z) : 0;} catch (e) {} return Math.max(g, .5) + .15;
+  }
+  function umbrellas(rn, t) {
+    const P = ctx.peds, k = .75 * Math.min(1, Math.max(0, (rn - .12) / .35));
+    if (!pedRef) ctx.scene.traverse(o => {if (!pedRef && o.isInstancedMesh && o.material && o.material.customProgramCacheKey && /^ped/.test(String(o.material.customProgramCacheKey()))) pedRef = o;});
+    if (pedRef && !pedH) {pedRef.geometry.computeBoundingBox(); pedH = pedRef.geometry.boundingBox.max.y || 1.7;}
+    if (!P || !P.length || k <= 0 || !pedH || (pedRef && !pedRef.visible)) {umb.count = stick.count = 0; return;}
+    const cam = ctx.camera.position; let n = 0;
+    for (const p of P) {
+      if (n >= NU) break; const dx = p.x - cam.x, dz = p.z - cam.z; if (dx * dx + dz * dz > 8100) continue;
+      if (p.__u === undefined) p.__u = Math.random(); if (p.__u > k) continue;
+      const y = pedY(p) + pedH * (p.sc || 1) + .1 + .03 * Math.sin(t * 5 + p.__u * 40);
+      uq.setFromEuler(ue.set(.08 * Math.sin(t * 2.3 + p.__u * 17), p.__u * 6.3, .08 * Math.cos(t * 1.9 + p.__u * 23)));
+      um.compose(uv.set(p.x, y, p.z), uq, us); umb.setMatrixAt(n, um); stick.setMatrixAt(n, um); umb.setColorAt(n, UCOL[Math.floor(p.__u * 977) % UCOL.length]); n++;
+    }
+    umb.count = stick.count = n; umb.instanceMatrix.needsUpdate = stick.instanceMatrix.needsUpdate = true; if (umb.instanceColor) umb.instanceColor.needsUpdate = true;
+  }
+
+  // ---------------- 雨刷（车内驾驶座视角）----------------
+  const wiper = new THREE.Group(); wiper.name = '雨刷'; wiper.visible = false; wiper.userData.noFarCull = true; ctx.scene.add(wiper);
+  const wMat = new THREE.MeshBasicMaterial({color: '#141414'}), WARM = [];
+  for (const sx of [-.3, .22]) {const piv = new THREE.Group(); piv.position.set(sx, -.4, -.95); const b = new THREE.Mesh(new THREE.BoxGeometry(.024, .6, .008).translate(0, .3, 0), wMat); b.renderOrder = 11; piv.add(b); wiper.add(piv); WARM.push(piv);}
+  let wPh = 0;
+  function wipers(rn, dt) {
+    const on = rn > .08 && ctx.inCabin && ctx.inCabin() && ctx.getMode && ctx.getMode() === 'drive';
+    wiper.visible = !!on; if (!on) {wPh = 0; return;}
+    const cam = ctx.camera; wiper.position.copy(cam.position); wiper.quaternion.copy(cam.quaternion);
+    const per = rn > .6 ? 1 : 1.7, pause = rn > .6 ? 0 : .9;   // 一个来回几秒；小雨刮完停一下
+    wPh = (wPh + dt) % (per + pause); const x = Math.min(1, wPh / per), s = Math.sin(Math.PI * x);
+    for (const piv of WARM) piv.rotation.z = 1.42 * (1 - s);   // 1.42 = 平躺在挡风玻璃下沿，0 = 竖起来
+  }
 
   // ---------------- 屋顶高度图 ----------------
   const roofRT = new THREE.WebGLRenderTarget(64, 64, {type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true});
@@ -108,6 +155,7 @@ void main(){
       const F = ctx.scene.fog; if (F) RU.uCol.value.copy(F.color).multiplyScalar(1.15).addScalar(.06 + .5 * flashV(flashT));
       RU.uA.value = .3 + .3 * rn;
     }
+    umbrellas(ug || W.sand() ? 0 : rn, RU.uT.value || 0); wipers(ug ? 0 : rn, dt);
     // 闪电（暴雨，雨量大于 0.75）
     if (flashT >= 0) {flashT += dt; if (flashT > 1.2) flashT = -1;}
     if (rn > .75 && !W.sand()) {nextBolt -= dt; if (nextBolt <= 0) {nextBolt = 6 + Math.random() * 10; flashT = 0; boom = .8 + Math.random() * 2.2; boomK = .6 + Math.random() * .4;}}

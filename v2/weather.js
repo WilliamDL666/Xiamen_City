@@ -11,8 +11,10 @@
 //   .fire / .fireDay(day, 'dawn'|'dusk')     第 ③ 步 火烧云：当前强度 0～1；某天日出、黄昏有没有火烧云
 //   .setFire(true | false | null)             测试用：今天这段强制有 / 没有火烧云，null 回到自动
 //   火烧云：晴、多云的日出（05:30–07:00）和黄昏（17:00–19:00）约 25% 的日子有；满天云烧成橙红、海面映红，开始时手机弹一句「今天有火烧云」
+//   .closed(id) → 原因 | null               第 ④ 步：暴雨时海上体验（'sea'）、摩天轮（'ferris'）、钓鱼（'fish…'）暂停；各模块开始前问一句
+//   ctx.pedK                                  0.45～1：下雨路人少（street.js 读）
 //   夜空：天空着色器里有 uniform float uCover（= cover），night_sky.js 用它把星星、月亮、流星压暗。
-import {makeWeatherFX} from './weather_fx.js?v=738';
+import {makeWeatherFX} from './weather_fx.js?v=739';
 export const WX_NAMES = {sunny: '晴', cloudy: '多云', overcast: '阴', drizzle: '小雨', storm: '暴雨', seafog: '海雾'};
 export const WX_ICONS = {sunny: '☀️', cloudy: '⛅', overcast: '☁️', drizzle: '🌦️', storm: '⛈️', seafog: '🌫️'};
 // 每种天气的参数（都是相对白天 / 黄昏 / 夜里原来那套的倍数或混合量）
@@ -96,6 +98,7 @@ export function makeWeather(ctx, scenery) {
   function tick(dt) {
     const c = clock(), dm = c - lastClock; lastClock = c;
     fireTick(dt, dm);
+    ctx.pedK = 1 - .55 * Math.min(1, p.rain);   // 第 ④ 步：小雨少两成路人，暴雨剩一半不到
     const d = dayN(); if (d !== lastDay) {lastDay = d; if (d !== ovDay) {ovDay = d; ov = {}; saveOv();}}
     const want = target();
     if (want !== kind) go(want, Math.abs(dm) > 90);   // 一下跳了一个半小时以上（睡觉、跳时间）：直接换好
@@ -117,7 +120,12 @@ export function makeWeather(ctx, scenery) {
       ovDay = dayN(); saveOv(); go(target());
     },
     plan, names: WX_NAMES, icons: WX_ICONS, kinds: ORDER, segName: SEG_NAME,
-    forecast() {const d = dayN(); return [d, d + 1].map((x, i) => ({label: i ? '明天' : '今天', date: ctx.calendar ? ctx.calendar.text(x) : '', segs: plan(x).map((k, s) => ({k, name: WX_NAMES[k], icon: WX_ICONS[k], seg: SEG_NAME[s]}))}));},
+    forecast() {const d = dayN(); return [d, d + 1].map((x, i) => {const pl = plan(x), ok = k => k === 'sunny' || k === 'cloudy';
+      return {label: i ? '明天' : '今天', date: ctx.calendar ? ctx.calendar.text(x) : '', segs: pl.map((k, s) => ({k, name: WX_NAMES[k], icon: WX_ICONS[k], seg: SEG_NAME[s]})),
+        fire: {dawn: fireDay(x, 'dawn') && ok(pl[0]), dusk: fireDay(x, 'dusk') && ok(pl[2])}};});},
+    closed(id) {   // 第 ④ 步：暴雨（雨量过了七成）时户外水上项目暂停
+      if (p.rain < .7 || !/^(sea|ferris|fish)/.test(id || '')) return null;
+      return /^fish/.test(id) ? '暴雨天海边风浪大，雨停了再来钓' : '暴雨天暂停营业，雨停了再来';},
     on(fn) {fns.push(fn);},
     params: KIND, rawParams: () => p, sand: () => !!(scenery.isSand && scenery.isSand()),
   };

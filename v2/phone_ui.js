@@ -6,10 +6,10 @@
 //   · 设置 App（ctx.phonePages.settings）：声音、无限体力、无限金钱、昼夜
 //   · 右侧追踪卡的「下一步」（xmUI.questNext）和折叠
 // 样式在 ui.css「手机」一节。
-import {NPC_ART, PHONE_ART, JOB_ART} from './ui_art.js?v=738';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
-import {workHTML, workClick, workReset} from './workui.js?v=738';   // 打工 App、上班提示、记分牌、下班结算（xmUI.workIn / workHud / workResult）
-import {sportsHTML, sportsClick, sportsReset} from './sportsui.js?v=738';
-import {LIFE_PAGES, lifeClick, lifeReset} from './lifeui.js?v=738';   // 第三期：网购、家居（摆放模式）、我的店（xmUI.placeMode），规则接 ctx.life   // 运动：计时牌、点球、投篮、节奏条、成绩弹窗（xmUI.sport*），手机「运动」App
+import {NPC_ART, PHONE_ART, JOB_ART} from './ui_art.js?v=739';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
+import {workHTML, workClick, workReset} from './workui.js?v=739';   // 打工 App、上班提示、记分牌、下班结算（xmUI.workIn / workHud / workResult）
+import {sportsHTML, sportsClick, sportsReset} from './sportsui.js?v=739';
+import {LIFE_PAGES, lifeClick, lifeReset} from './lifeui.js?v=739';   // 第三期：网购、家居（摆放模式）、我的店（xmUI.placeMode），规则接 ctx.life   // 运动：计时牌、点球、投篮、节奏条、成绩弹窗（xmUI.sport*），手机「运动」App
 const xmUI = window.xmUI = window.xmUI || {};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const IC = n => /^[a-z0-9_]+$/i.test(n) ? `<img src="../assets/ui/icons/${n}.png" alt="">` : `<span class="xp-em">${n}</span>`;   // 外包任务书 2：图标名是英文就用 png，传 emoji 就直接显示
@@ -135,6 +135,9 @@ const ACHV_BADGE = {'生活': 'life', '娱乐': 'fun', '交通': 'traffic', '出
 const APPS = [['job', 'car', '接单'], ['work', 'app_job', '打工'], ['sport', 'app_sport', '运动'], ['play', 'app_play', '去玩'], ['clock', 'app_clock', '时间'], ['task', 'task', '任务'], ['wallet', 'wallet', '钱包'], ['map', 'map', '地图'],
   ['stamp', 'stamp', '印章'], ['food', 'food', '美食'], ['bag', 'bag', '背包'], ['garage', 'garage', '车库'], ['xp:avatar', '🧑', '形象'], ['xp:idcard', '证', '证件'],
   ['metro', 'metro', '地铁'], ['xp:guide', 'compass', '导览'], ['homes', 'home', '房产'], ['eshop', 'app_shop', '网购'], ['decor', 'app_home', '家居'], ['biz', 'app_biz', '我的店'], ['photos', 'app_photos', '相册'], ['achv', 'app_achv', '成就'], ['settings', 'gear', '设置']];   // 「说明」挪进设置页底部；「相册」是外包任务书 2 加的；「成就」是外包任务书 5 加的
+// 地编 天气第 ④ 步：主屏天气预报卡（今天、明天，早 / 午 / 晚三段，火烧云也报）
+const wxCard = c => {const X = c && c.weather; if (!X || !X.forecast) return ''; let F; try {F = X.forecast();} catch (e) {return '';}
+  return `<div class="xp-wx" style="margin:8px 0 2px;padding:8px 12px;border-radius:14px;background:rgba(255,255,255,.62);font-size:12.5px;line-height:1.75"><b style="font-size:13px">天气预报</b>${F.map(f => `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span style="min-width:2.6em;font-weight:600">${f.label}</span>${f.segs.map((g, i) => `<span title="${g.seg} ${g.name}">${'早午晚'[i]} ${g.icon}</span>`).join('')}${f.fire.dawn ? '<span style="color:#d0552a">🌅 日出火烧云</span>' : ''}${f.fire.dusk ? '<span style="color:#d0552a">🌇 傍晚火烧云</span>' : ''}</div>`).join('')}</div>`;};
 function homeHTML() {
   const c = C(), m = clock(), d = Math.floor(m / 1440) + 1, A = itemsAll(), t = A && A.tracked, W = c && c.wallet, G = c && c.game;
   const tod = document.documentElement.dataset.tod || 'day', w = c && c.weather ? (g => (g.kind === 'sunny' && tod === 'night' ? '🌙' : g.icon) + ' ' + g.name)(c.weather.get()) : {day: '☀️ 晴', dusk: '🌇 傍晚', night: '🌙 夜'}[tod] || '☀️ 晴';   // 地编 天气：主屏显示当前天气
@@ -144,6 +147,7 @@ function homeHTML() {
   return `<div class="xp-home">
 <div class="xp-wid"><div class="xp-clock">${hhmm(m)}</div><div class="xp-date">第 ${d} 天 · 厦门 · ${w}</div>
 <div class="xp-mini"><span>💰 ${W && W.infinite ? '∞' : '¥ ' + (W ? W.money.toLocaleString('zh-CN') : 0)}</span><span>🏷️ 印章 ${nSt} / ${nAll}</span><span>📋 委托 ${daily}</span></div></div>
+${wxCard(c)}
 ${t ? `<button class="xp-trk${trkNpc ? ' hasav' : ''}" data-go="task">${trkNpc ? avatar(trkNpc) : ''}<span class="k">${esc(t.lb)}</span><b>${esc(t.t)}</b><small>下一步：${esc(xmUI.questNext(t) || t.d || '')}</small><i>›</i></button>` : ''}
 <div class="xp-apps">${APPS.map(([go, ic, nm]) => `<button class="xp-app" ${go.startsWith('xp:') ? `data-xp="${go.slice(3)}"` : `data-go="${go}"`}>${IC(ic)}<span>${nm}</span>${go === 'task' && daily ? `<em>${daily}</em>` : ''}${go === 'xp:avatar' && c && c.avatar && c.avatar.hint() ? '<em>!</em>' : ''}</button>`).join('')}</div>
 </div>`;
