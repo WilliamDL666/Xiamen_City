@@ -7,7 +7,7 @@
 // 拆箱：onUnbox(item)，item = {...注册时的字段, id, n, price, icon, home, at: {x, z, y}}；同时发 ctx.emit('petUnbox', item)
 //   onUnbox 不存档：刷新以后按 id 去 addPetItems 注册的商品里找；两边都找不到就先不拆，纸箱留着
 // 存档 xm.petbox = {ship: [{id, n, p, icon, home, due}], box: [{id, n, p, icon, home, t}]}
-import {sharedUI} from './mall_act.js?v=742';
+import {sharedUI} from './mall_act.js?v=743';
 
 export function makePetParcels(ctx, {clock, toast, emitL}) {
   const T = ctx.THREE, UI = sharedUI(ctx), KEY = 'xm.petbox';

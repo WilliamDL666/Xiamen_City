@@ -11,8 +11,16 @@ const ZONES = [
 ];
 const Z = ZONES.map(o => ({...o, c: Math.cos(o.ang * Math.PI / 180), s: Math.sin(o.ang * Math.PI / 180)}));
 const hash = (x, z) => {const t = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return t - Math.floor(t);};
-export function fixBld(b) {
+// 地编 12-11 楼高校核（总策划：楼高按真实比例）：tools/v2/bld_audit.py 按规则（城中村 4～7 层、老小区板楼 6～7 层、同组塔楼取中位数）
+// 和地标表（tools/v2/landmark_heights.json，维基实测高度）算好的补丁。数据块号 → [[楼序号, 原高, 新高]]，原高对得上才改。?oldhfix 关掉对比。
+let HF = {};
+if (!/oldhfix/.test(location.search)) {
+  try {HF = (await (await fetch('data/hfix.json?v=743')).json()).c || {};} catch (e) {console.warn('hfix.json', e);}
+}
+export function fixBld(b, ck, idx) {
   if (!b || !b.p || b.p.length < 3) return;
+  const L = ck && HF[ck];
+  if (L) for (const e of L) if (e[0] === idx && Math.abs((b.h || 0) - e[1]) < .06) {b.h = e[2]; break;}
   let cx = 0, cz = 0; for (const q of b.p) {cx += q[0]; cz += q[1];} cx /= b.p.length; cz /= b.p.length;
   for (const o of Z) {
     const dx = cx - o.x, dz = cz - o.z, u = dx * o.c + dz * o.s, v = -dx * o.s + dz * o.c;
