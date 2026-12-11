@@ -1,4 +1,5 @@
 // ---------- 建南大会堂室内（生图建模 2026-12-11，厦大精修第 ① 批）：门厅 → 观众厅（约 1500 座 + 楼座）→ 舞台，能坐下看演出 ----------
+// 介绍文字依据：人民政协网 2014-11-13 报道（「落成 60 周年」→ 1954 年落成；「全国高等院校中座位最多的大礼堂」），具体座位数没查到，不写
 // 外壳是 assets/xmu/jn_hall.glb（tools/v2/bld/xmu/b_jiannan.py），这里的尺寸和它一一对应（模型本地坐标：x 横向，y 向上，z 朝前 = 朝上弦场）：
 //   柱廊 z 30.4～33.8，门前六级台阶到 z 36.8；门厅地坪 1.5，x ±20.1、z 16.8～29.9，前墙三樘门（x 0 宽 3.2、x ±6 宽 2.2）
 //   观众厅 x ±20.6（墙内皮）、z −17.5～16.3：后排横走道 z 14～16.3 高 1.5，往前一路缓坡到 z −11 高 0.3（老礼堂那种缓坡地面），前面一块平地
@@ -7,7 +8,7 @@
 // 演出：08:00～22:00 开放，四个节目轮着演（合唱、民族舞、南音、管弦乐），每个约 100 秒：开幕 → 演出 → 落幕 → 幕间
 // 玩法：在纵走道上按 F 坐到这一排最好的空位（中间那块挑最靠中间的），坐着回体力、屏幕上方显示正在演的节目；再按 F 起身回走道
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=744';
+import {makeFolk} from './toyfolk.js?v=745';
 
 export function makeJiannanHall(ctx, H) {
   if (!H) return;
@@ -169,7 +170,7 @@ export function makeJiannanHall(ctx, H) {
     BAL.forEach(([x, y, z], i) => {if (((Math.sin(i * 7.31) * 9137.7) % 1 + 1) % 1 < .18) aud.push({x, y, z, ry: Math.PI, v: i + 3});});
     AUD = folk.crowd(inner, aud, 'sit');
     PERF = folk.crowd(inner, Array.from({length: 26}, (_, i) => ({x: 0, y: -50, z: -21, ry: 0, v: i * 5 + 1})), 'stand');
-    import('./geo_sleep.js?v=744').then(g => g.makeGeoSleep(ctx, {name: '建南大会堂室内', group: inner, x: cx, z: cz, far: 250, near: 150})).catch(() => {});
+    import('./geo_sleep.js?v=745').then(g => g.makeGeoSleep(ctx, {name: '建南大会堂室内', group: inner, x: cx, z: cz, far: 250, near: 150})).catch(() => {});
   }
 
   // ---------------- 演出时间表
@@ -236,7 +237,7 @@ export function makeJiannanHall(ctx, H) {
     if (seated) {const sv = SEATS[seated.i], [wx, wz] = toW(sv.x, sv.z); P.x = wx; P.z = wz; P.y = Y0 + sv.y; P.vy = 0; if (ctx.game && ctx.game.rest) ctx.game.rest(dt, 1.5);}
     uiT -= dt; if (uiT > 0) return; uiT = .15;
     const [lx, lz] = toL(P.x, P.z), here = insideL(lx, lz) && P.y < Y0 + 15, hall = here && lz < 16.3;
-    if (here && !welcomed) {welcomed = true; ctx.toast && ctx.toast('建南大会堂', '1954 年建成，陈嘉庚先生主持兴建 · 观众厅约四千座 · 在走道上按 F 入座看演出');}
+    if (here && !welcomed) {welcomed = true; ctx.toast && ctx.toast('建南大会堂', '1954 年落成，陈嘉庚先生主持兴建 · 国内高校里座位最多的大礼堂之一 · 在走道上按 F 入座看演出');}
     if (hall !== inHall) {inHall = hall; top.style.display = hall ? 'block' : 'none';}
     if (hall) {const p = PROG[st.p ?? 0];
       top.textContent = !st.open ? '今天的演出已经结束 · 开放时间 08:00～22:00' : st.cur === 'break' ? `幕间休息 · 下一个：${PROG[(st.p + 1) % PROG.length].n}` : `正在演出：${p.n} · ${p.who}`;}

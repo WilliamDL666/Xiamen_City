@@ -4,7 +4,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 // 生图建模 12-11：直升机换成 Blender 精修模型 assets/bld/heli.glb（tools/v2/bld/b_heli.py，AS350 这一级的比例），天上的民航机换成 assets/bld/airliner.glb；
 // 没加载上（或网址带 ?oldmodels，拍改前对比用）就退回下面的程序模型。接口不变：helicopter() → {root, rotor, tailRotor, seat}，plane() → root（机头 +Z）
 const GLB = {};
-if (!/[?&]oldmodels/.test(location.search)) {const GL = new GLTFLoader(); await Promise.all([['heli', 'heli.glb?v=1'], ['air', 'airliner.glb?v=744']].map(([k, f]) => GL.loadAsync('../assets/bld/' + f).then(g => {GLB[k] = g.scene;}).catch(e => console.warn('飞机模型没加载上', f, e))));}
+if (!/[?&]oldmodels/.test(location.search)) {const GL = new GLTFLoader(); await Promise.all([['heli', 'heli.glb?v=1'], ['air', 'airliner.glb?v=745']].map(([k, f]) => GL.loadAsync('../assets/bld/' + f).then(g => {GLB[k] = g.scene;}).catch(e => console.warn('飞机模型没加载上', f, e))));}
 function prepGlb(T, sc) {if (sc.userData.prepped) return; sc.userData.prepped = true;
   sc.traverse(o => {if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true; const m = o.material; if (!m || m.userData._prep) return; m.userData._prep = true; m.userData.toy = true;
     if (m.userData.glass) {o.renderOrder = 2; o.castShadow = false; m.transparent = true; m.opacity = .3; m.depthWrite = false; m.side = T.DoubleSide; m.roughness = .05; m.metalness = .15;}

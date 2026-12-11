@@ -75,7 +75,7 @@ export function makeSmBridgeIn(ctx, o) {
     if ('roughness' in m) {m.roughness = .05; m.metalness = .3; m.envMapIntensity = 1.6;} m.needsUpdate = true; o.renderOrder = 3; clr++;}});};
   (ctx.onFrame = ctx.onFrame || []).push(dt => {if (clr < 2 && (cT -= dt || 0) <= 0) {cT = 2; clearGlass();}});
   // 两期周边（铺装、绿化、行道树、立牌、落客区……；占地里藏掉城市树和路灯）
-  import('./sm_site.js?v=744').then(m => m.makeSmSite(ctx)).catch(e => console.error('SM 周边', e));
+  import('./sm_site.js?v=745').then(m => m.makeSmSite(ctx)).catch(e => console.error('SM 周边', e));
   console.log(`SM 天桥里面：全长 ${L.toFixed(1)} 米，桥面 ${yd.toFixed(2)}，两头 L2 ${A.y.toFixed(2)} / ${B.y.toFixed(2)}，约 ${Math.round(tris)} 面`);
   return {inner, L, yAt, sOf, tris};
 }

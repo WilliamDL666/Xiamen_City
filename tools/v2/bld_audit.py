@@ -175,11 +175,24 @@ def main():
             q = pgs[j]
             ia = p.intersection(q).area
             if ia > .3 * min(a, area[j]): sus['overlap'].append((k, int(j)))
+    # 乱建处理（总策划批过，见 tools/v2/bld_review.json）：-1 = 删
+    RV = json.load(open(os.path.join(os.path.dirname(__file__), 'bld_review.json'), encoding='utf-8'))
+    key = {(x['ck'], x['i']): k for k, x in enumerate(B)}
+    incamp = lambda k: campT is not None and any(camp[j].contains(Point(*cen[k])) for j in campT.query(Point(*cen[k])))
+    nd = collections.Counter()
+    for k in sus['tiny']:
+        if not incamp(k) and newH[k] > 4: newH[k] = 4.0; typ[k] = typ[k] or 'S'; nd['tiny压4米'] += 1
+    for k in sus['thin']:
+        if not incamp(k) and not (B[k]['b'].get('n') or ''): newH[k] = -1; typ[k] = 'D'; nd['thin删'] += 1
+    for ck, i, h0 in RV['water_del'] + RV['overlap_del']:
+        k = key.get((ck, i))
+        if k is not None and abs(H[k] - h0) < .06: newH[k] = -1; typ[k] = 'D'; nd['水上/重叠删'] += 1
+    print('乱建处理', dict(nd))
     # 统计
     ct = collections.Counter(typ)
     print('类型', {k or '不动': v for k, v in ct.items()})
     ch = np.abs(newH - H) > .5
-    print('改高度', int(ch.sum()), '栋；', {t: int(((np.array(typ) == t) & ch).sum()) for t in ('V', 'Vo', 'O', 'T', 'L')})
+    print('改高度', int(ch.sum()), '栋；', {t: int(((np.array(typ) == t) & ch).sum()) for t in ('V', 'Vo', 'O', 'T', 'L', 'S', 'D')})
     for t in ('V', 'Vo', 'O', 'T'):
         m = np.array(typ) == t
         if m.any(): print(t, '改前高度 分位 10/50/90', np.percentile(H[m], [10, 50, 90]).round(1).tolist(), '改后', np.percentile(newH[m], [10, 50, 90]).round(1).tolist())
@@ -193,7 +206,20 @@ def main():
     # 给游戏用的补丁：数据块 → [[楼序号, 原高, 新高]]；city_hfix.js 读进来，原高对得上才改（数据重建过就不乱改）
     P = collections.defaultdict(list)
     for k in np.nonzero(ch)[0]: P[B[k]['ck']].append([B[k]['i'], round(float(H[k]), 1), round(float(newH[k]), 1)])
-    json.dump({'note': '楼高校核补丁（tools/v2/bld_audit.py 生成，地编 12-11）', 'c': P}, open(os.path.join(DATA, 'hfix.json'), 'w', encoding='utf-8'), separators=(',', ':'))
+    # 补楼（tools/v2/bld_add.json）：数据块 → 楼对象，city.js 读块时接在后面
+    G = W['grid']; GI = np.fromfile(os.path.join(DATA, G['bin']), dtype='<i2').reshape(G['nz'], G['nx']) / 10
+    def gnd(x, z):
+        i = min(G['nx'] - 1, max(0, round((x - G['x0']) / G['cell']))); j = min(G['nz'] - 1, max(0, round((z - G['z0']) / G['cell'])))
+        return float(GI[j, i])
+    A = collections.defaultdict(list)
+    for it in json.load(open(os.path.join(os.path.dirname(__file__), 'bld_add.json'), encoding='utf-8'))['items']:
+        pg = Polygon(it['p']); ext = [list(q) for q in pg.exterior.coords][:-1]
+        if not pg.exterior.is_ccw: ext = ext[::-1]
+        c = pg.centroid
+        A[f"{math.floor(c.x / W['chunk'])}_{math.floor(c.y / W['chunk'])}"].append({'p': [[round(x, 1), round(z, 1)] for x, z in ext], 'h': it['h'], 's': STY.index(it['s']),
+            'g': round(min(gnd(x, z) for x, z in ext), 2), 'k': .5, 'n': it['name'], 'f': []})
+    print('补楼', {k: len(v) for k, v in A.items()})
+    json.dump({'note': '楼高校核补丁（tools/v2/bld_audit.py 生成，地编 12-11）', 'c': P, 'add': A}, open(os.path.join(DATA, 'hfix.json'), 'w', encoding='utf-8'), separators=(',', ':'))
     print('写出 v2/data/hfix.json', len(P), '块')
 
 
