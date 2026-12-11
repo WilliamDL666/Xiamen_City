@@ -203,12 +203,15 @@ def main():
     for ck, i, h0 in RV['water_del'] + RV['overlap_del']:
         k = key.get((ck, i))
         if k is not None and abs(H[k] - h0) < .06: newH[k] = -1; typ[k] = 'D'; nd['水上/重叠删'] += 1
+    for ck, i, h0, h1, why in RV.get('manual_h', []):
+        k = key.get((ck, i))
+        if k is not None and abs(H[k] - h0) < .06: newH[k] = h1; typ[k] = 'M'; nd['人工核高'] += 1
     print('乱建处理', dict(nd))
     # 统计
     ct = collections.Counter(typ)
     print('类型', {k or '不动': v for k, v in ct.items()})
     ch = np.abs(newH - H) > .5
-    print('改高度', int(ch.sum()), '栋；', {t: int(((np.array(typ) == t) & ch).sum()) for t in ('V', 'Vo', 'O', 'T', 'L', 'S', 'D', 'C')})
+    print('改高度', int(ch.sum()), '栋；', {t: int(((np.array(typ) == t) & ch).sum()) for t in ('V', 'Vo', 'O', 'T', 'L', 'S', 'D', 'C', 'M')})
     for t in ('V', 'Vo', 'O', 'T'):
         m = np.array(typ) == t
         if m.any(): print(t, '改前高度 分位 10/50/90', np.percentile(H[m], [10, 50, 90]).round(1).tolist(), '改后', np.percentile(newH[m], [10, 50, 90]).round(1).tolist())

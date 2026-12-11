@@ -7,7 +7,7 @@
 // 墙面石缝、红砖、瓦垄贴图：jg_tex.js（按材质名 jg_* 套，Blender 那边按米展开 UV）
 // 校区（OSM way 154986493）里的楼高以这里为准（地编 city_hfix 那边避开）；原来那几栋 OSM 方块楼用 city.hideAt 藏掉。
 const V = 4;                     // 改了 GLB 就加一（浏览器缓存）；2 = 加 UV、石缝砖瓦贴图（jg_tex.js）、红砖窗套腰线；3 = 玻璃和窗套改单面片、② 批；4 = 颂恩楼顶改重檐
-import {applyJgTex} from './jg_tex.js?v=748';
+import {applyJgTex} from './jg_tex.js?v=749';
 export const XMU_BLD = {
   jn_hall:     {c: [292.11, 656.26], face: -0.192, hide: 40, walk: true},       // 建南大会堂（能走进去，碰撞在 xmu_jiannan.js）
   jn_nanan:    {c: [195.94, 669.66], face: 0.2269, hide: 30},                    // 南安楼
@@ -64,8 +64,8 @@ export async function makeXmu(ctx) {
     if (ctx.city && ctx.city.chunks) for (const c of ctx.city.chunks) if (c.treeMode && Math.abs(c.cx - 330) < 650 && Math.abs(c.cz - 480) < 480) c.treeMode = -1;}
   ctx.xmu = {bld: out};
   // 建南大会堂室内：门厅、观众厅、舞台、演出
-  try {(await import('./xmu_jiannan.js?v=748')).makeJiannanHall(ctx, out.jn_hall);} catch (e) {console.error('建南大会堂室内', e);}
-  try {(await import('./xmu_swan.js?v=748')).makeSwans(ctx);} catch (e) {console.error('芙蓉湖黑天鹅', e);}
+  try {(await import('./xmu_jiannan.js?v=749')).makeJiannanHall(ctx, out.jn_hall);} catch (e) {console.error('建南大会堂室内', e);}
+  try {(await import('./xmu_swan.js?v=749')).makeSwans(ctx);} catch (e) {console.error('芙蓉湖黑天鹅', e);}
   // 图书馆：南门口按 F 进去自习一小时（室内不能走，门口做成一次「自习」：时钟拨一小时、提示学到了什么）
   if (out.lib_main?.door) {
     const [dx, dz] = out.lib_main.door, TIPS = ['把《厦门大学校史》翻完了一章', '在三楼靠窗的位置看海看了一会儿', '借了一本闽南建筑的图册', '写完了一篇读书笔记', '在期刊室翻了今天的报纸'];
