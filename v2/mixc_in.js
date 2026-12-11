@@ -9,8 +9,9 @@
 // 平面（本地米）：外壳裙楼 x -93~93、z -68~60，屋顶 34；室内墙退 2 米（x ±91、z -66~58），左前角圆弧（圆心 -67, 34）；正门门洞 x 15~29（门斗中心 x 22）
 // 性能：几何按材质合并（二十来次绘制），离商场 300 米外整组不画
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeMallAct, walkSpots} from './mall_act.js?v=781';   // 12-10 店里能交互（点餐、买票、逛店）
-import {makeLifts} from './lift.js?v=781';   // 直达电梯（生图建模 12-10，用户「万象城也加上直达电梯」）
+import {makeMallAct, walkSpots} from './mall_act.js?v=782';   // 12-10 店里能交互（点餐、买票、逛店）
+import {SHOPKIT} from './sm_shopkit.js?v=782';   // 地编 12-12 万象城第 ②③ 批（生图建模同意）：新三家的店内摆法 + 原 6 家补满
+import {makeLifts} from './lift.js?v=782';   // 直达电梯（生图建模 12-10，用户「万象城也加上直达电梯」）
 
 // 能走进去的店：每家挑「同一层、外圈直的那段、离 (x, z) 最近」的 n 间铺位（8 米一间）；品类按厦门万象城常见业态，店名不用真品牌（Ole' 是华润万象城自带的超市）
 export const MIXC_SHOPS = [
@@ -20,6 +21,10 @@ export const MIXC_SHOPS = [
   {id: 'mx_food', name: '闽南菜馆', en: '沙茶面 · 海蛎煎', k: 1, n: 1, x: 79, z: -8, kind: 'food', col: ['#7e1d17', '#f6dc8f']},
   {id: 'mx_kids', name: '儿童乐园', en: 'KIDS PARK', k: 2, n: 2, x: -30, z: 46, kind: 'kids', col: ['#ff8a3d', '#ffffff']},
   {id: 'mx_cinema', name: '影城', en: 'CINEMA · IMAX', k: 2, n: 2, x: 30, z: -54, kind: 'cinema', col: ['#151020', '#e8c46a']},
+  // 地编 12-12 万象城第 ③ 批（总策划：按高端定位，不重复 SM 的童装 / 书店 / 数码）：自拟店名，店内摆法在 sm_shopkit.js
+  {id: 'mx_jewel', name: '鹭江珠宝', en: 'JEWELLERY · WATCHES', k: 0, n: 2, x: 58, z: 46, kind: 'jewelry', col: ['#1a1a1f', '#e8c97a']},
+  {id: 'mx_beauty', name: '海风美妆', en: 'BEAUTY · FRAGRANCE', k: 1, n: 2, x: -40, z: -54, kind: 'beauty', col: ['#f6e1e6', '#b0456a']},
+  {id: 'mx_sport', name: '浪潮运动', en: 'SPORT · STREET', k: 2, n: 2, x: -79, z: 0, kind: 'sport2', col: ['#101418', '#ff5a1f']},
 ];
 
 const LV = [.7, 6.5, 12.3], DECO = [18.1, 23.9], TOP = 29.6, SH = 12;        // 能走的三层、只看得见的两层、吊顶（相对地面）；SH：店面线离外墙
@@ -108,7 +113,7 @@ export function makeMixcIn(ctx, P0 = {}) {
   const stepM = MS({map: stepTex, metalness: .6, roughness: .35, side: T.DoubleSide});
   const skyM = (() => {const [c, g] = cv(64, 256), gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#f2f8ff'); gr.addColorStop(1, '#d4e8f7'); g.fillStyle = gr; g.fillRect(0, 0, 64, 256);
     const t = ctex(c); return MS({map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 1.25, side: T.DoubleSide});})();   // 天窗玻璃（结构交给放射梁）
-  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=781'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;   // 店内图（和世茂共用，4×4 格，16 种店）
+  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=782'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;   // 店内图（和世茂共用，4×4 格，16 种店）
   const inM = new T.MeshBasicMaterial({map: inT, color: '#fff0da'}); inM.userData.toy = true;   // 店里暖光
   // 招牌：一行一种。一楼奢侈品街（深色石材门头 + 金字，只写品类）；二三楼（米白石材 + 彩色灯箱）；能走进去的店另起一行
   const LUX = [['腕表', 8], ['珠宝', 8], ['皮具', 9], ['香水', 13], ['时装', 7], ['眼镜', 3], ['美妆', 13], ['鞋履', 15]];
@@ -292,7 +297,7 @@ export function makeMixcIn(ctx, P0 = {}) {
     const cy = (m, u, v, r0, r1, h, yb, seg, c) => {const [x, z] = P(u, v); cyl(m, x, y0 + yb, z, r0, r1, h, seg, c);};
     const ic = (m, u, v, r, y, c, det = 0) => {const [x, z] = P(u, v); ico(m, x, y0 + y, z, r, c, det);};
     const blk = (u, v, wu, dv) => w.blk.push([u - wu / 2 - .25, u + wu / 2 + .25, v - dv / 2 - .25, v + dv / 2 + .25]);
-    const fr = w.k === 0 ? goldM : frameM, pal = {market: ['#e8e4dc', '#f6f4ee', '#1d5c3a'], cafe: ['#a87a50', '#efe4d4', '#3e2f25'], cinema: ['#3a2a4a', '#2a2238', '#151020'], kids: ['#9fd6ef', '#fff3dc', '#ffb347'], cloth: ['#e6dccb', '#f7f1e6', '#2f2a27'], food: ['#c9a27a', '#f4e9d8', '#7e1d17']}[S.kind];
+    const fr = w.k === 0 ? goldM : frameM, pal = {market: ['#e8e4dc', '#f6f4ee', '#1d5c3a'], cafe: ['#a87a50', '#efe4d4', '#3e2f25'], cinema: ['#3a2a4a', '#2a2238', '#151020'], kids: ['#9fd6ef', '#fff3dc', '#ffb347'], cloth: ['#e6dccb', '#f7f1e6', '#2f2a27'], food: ['#c9a27a', '#f4e9d8', '#7e1d17']}[S.kind] || (SHOPKIT.pal && SHOPKIT.pal[S.kind]) || ['#efe8dc', '#f8f4ec', S.col[0]];
     // 门面：招牌、门洞两边橱窗玻璃、门框、灯带
     const row = WROW + MIXC_SHOPS.indexOf(S), sv0 = 1 - (row + 1) / NROW, sv1 = 1 - row / NROW, fl = (w.tx * w.nz - w.tz * w.nx) < 0;   // 站走廊看过去招牌字要正
     q(signM, [[-hw, -.08, Hg], [hw, -.08, Hg], [hw, -.08, Hc], [-hw, -.08, Hc]], fl ? [[1, sv0], [0, sv0], [0, sv1], [1, sv1]] : [[0, sv0], [1, sv0], [1, sv1], [0, sv1]]);
@@ -343,7 +348,8 @@ export function makeMixcIn(ctx, P0 = {}) {
       for (const [u, v] of [[-1.8, 2.6], [1.8, 2.6], [-1.8, 5.6], [1.8, 5.6]]) {b(vcM, u, v, .9, .75, .9, 0, '#6b4a32'); b(vcM, u, v, .95, .04, .95, .75, '#8b5a3a'); for (const [du, dv] of [[-.7, 0], [.7, 0], [0, -.7], [0, .7]]) cy(vcM, u + du, v + dv, .18, .18, .45, 0, 8, '#7e1d17'); blk(u, v, 1.6, 1.6);}
       b(vcM, 0, D - 1.6, 6.4, 1.05, .7, 0, '#7e1d17'); b(steelM, 0, D - 1.6, 6.5, .05, .8, 1.05); blk(0, D - 1.6, 6.4, .7); poster(4, 0, D - .04, 2.2, 2.1, 2.8);
       for (const u of [-2.5, 0, 2.5]) for (const v of [2.6, 5.6]) ic(lampM, u, v, .28, Hc - 1.1, null, 1);
-    }
+    } else if (SHOPKIT[S.kind]) SHOPKIT[S.kind]({T, S, ctx, BASE, y0, hw, D, Hc, w, P, blk, host: inner});   // 地编 12-12：新三家
+    if (SHOPKIT['mx_' + S.kind]) try {SHOPKIT['mx_' + S.kind]({T, S, ctx, BASE, y0, hw, D, Hc, w, P, blk, host: inner});} catch (e) {console.warn('万象城补满', S.id, e);}   // 原 6 家：原摆法之后补满（不删原来的）
   }
 
 
