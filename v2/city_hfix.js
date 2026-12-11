@@ -15,7 +15,7 @@ const hash = (x, z) => {const t = Math.sin(x * 12.9898 + z * 78.233) * 43758.545
 // 和地标表（tools/v2/landmark_heights.json，维基实测高度）算好的补丁。数据块号 → [[楼序号, 原高, 新高]]，原高对得上才改。?oldhfix 关掉对比。
 let HF = {}, ADD = {};
 if (!/oldhfix/.test(location.search)) {
-  try {const j = await (await fetch('data/hfix.json?v=786')).json(); HF = j.c || {}; ADD = j.add || {};} catch (e) {console.warn('hfix.json', e);}
+  try {const j = await (await fetch('data/hfix.json?v=787')).json(); HF = j.c || {}; ADD = j.add || {};} catch (e) {console.warn('hfix.json', e);}
 }
 // 数据里缺的楼（GBFP 会展北一片是空的）：建发国际大厦、中航紫金广场，按 OSM 轮廓 + 卫星图补（tools/v2/bld_add.json）
 export const extraBld = ck => (ADD[ck] || []).map(b => ({...b, p: b.p.map(q => q.slice())}));

@@ -14,7 +14,7 @@
 //   .closed(id) → 原因 | null               第 ④ 步：暴雨时海上体验（'sea'）、摩天轮（'ferris'）、钓鱼（'fish…'）暂停；各模块开始前问一句
 //   ctx.pedK                                  0.45～1：下雨路人少（street.js 读）
 //   夜空：天空着色器里有 uniform float uCover（= cover），night_sky.js 用它把星星、月亮、流星压暗。
-import {makeWeatherFX} from './weather_fx.js?v=786';
+import {makeWeatherFX} from './weather_fx.js?v=787';
 export const WX_NAMES = {sunny: '晴', cloudy: '多云', overcast: '阴', drizzle: '小雨', storm: '暴雨', seafog: '海雾'};
 export const WX_ICONS = {sunny: '☀️', cloudy: '⛅', overcast: '☁️', drizzle: '🌦️', storm: '⛈️', seafog: '🌫️'};
 // 每种天气的参数（都是相对白天 / 黄昏 / 夜里原来那套的倍数或混合量）

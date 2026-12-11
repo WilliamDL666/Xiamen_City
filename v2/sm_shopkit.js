@@ -7,9 +7,9 @@
 //   · 地面：书店、家居、童装木地板，数码浅灰石材；背景墙发光店名；吊顶射灯光锥 + 货架上的光斑（和店面装饰同一套叠加材质）
 //   · 细节：价签、海报、绿植、收银台上的 POS 机和购物袋；家居店直接用装修系统 decor_furn.js 的沙发、床、柜子、灯（一组一组样板间）
 // 挡人：sm_in.js 的 blk(u, v, 宽, 深)
-import {MENUS} from './mall_act.js?v=786';
-import {makeFolk} from './toyfolk.js?v=786';
-import {makeDecorKit, FURN} from './decor_furn.js?v=786';
+import {MENUS} from './mall_act.js?v=787';
+import {makeFolk} from './toyfolk.js?v=787';
+import {makeDecorKit, FURN} from './decor_furn.js?v=787';
 
 const goods = (n, p, d, id) => ({n, p, kind: 'bag', id: 'sm_' + id, d});
 Object.assign(MENUS, {
@@ -401,8 +401,8 @@ const FILL = {
       if (rI === 1) {F.cyl(M.vc, u, y, D - .3, .05, .07, .22, 10, '#141418'); F.ball(M.vc, u, y + .26, D - .3, .06, '#141418'); for (let k = -3; k <= 3; k++) pend.push({u: u + k * .03, y: y + .2 - (9 - k * k) * .006, v: D - .4, c: '#e2bf72'});}
       else for (let k = -2; k <= 2; k++) wat.push({u: u + k * .24, y: y + .05, v: D - .32, c: (k + rI) % 2 ? '#e2bf72' : '#e8ecf0'});
       sp.push({u, y: y + .1, v: D - .45, sx: .24, sy: .24, sz: .24});}
-    F.inst(new T.TorusGeometry(.055, .015, 6, 16), M.gold, rings); F.inst(new T.CylinderGeometry(.03, .03, .01, 10).rotateX(Math.PI / 2), M.gold, pend);
-    F.inst(new T.CylinderGeometry(.06, .06, .02, 16).rotateX(Math.PI / 2), M.silver, wat); F.inst(new T.IcosahedronGeometry(.035, 0), M.gem, gem); F.inst(new T.PlaneGeometry(1, 1), M.spark, sp);
+    F.inst(new T.TorusGeometry(.083, .022, 6, 16), M.gold, rings); F.inst(new T.CylinderGeometry(.045, .045, .015, 10).rotateX(Math.PI / 2), M.gold, pend);
+    F.inst(new T.CylinderGeometry(.09, .09, .03, 16).rotateX(Math.PI / 2), M.silver, wat); F.inst(new T.IcosahedronGeometry(.052, 0), M.gem, gem); F.inst(new T.PlaneGeometry(1, 1), M.spark, sp);
     F.flush(); staffAt(o, hw - 1.9, 3.4, true);},
   beauty(o) {const F = shopFrame(o), {M} = F.sh, r = F.sh.rnd, hw = o.hw, D = o.D, Hc = o.Hc, T = o.T, bot = [], box = [], BC = ['#f2c6d2', '#ffffff', '#e8b4a0', '#c8102e', '#f0e0c8', '#b0456a', '#d8d0f0', '#ffd8a8', '#2a2a2a', '#c9a35a'];
     // 两面墙到顶：上半截再加一组高柜（原来的到 2.3 米），9 层摆满；后墙两侧也加货柜
@@ -445,6 +445,10 @@ const FILL = {
     for (const y of [1.33, 2.03]) for (let u = -hw + .6; u < hw - .6; u += .32) jars.push({u, y: y + .1, v: D - .5, sx: .1, sy: .2, sz: .1, c: pickR(r, ['#6b4a2a', '#3a2418', '#8a6a3a', '#5a3a1a'])});   // 墙上豆子罐
     for (const [u, v] of [[-2.2, 5.6], [0, 4.0], [2.0, 7.0]]) {if (Math.abs(u) > hw - .9) continue; F.cyl(M.vc, u, 0, v, .05, .05, .72, 6, '#2a2b2f'); F.cyl(M.vc, u, .72, v, .42, .42, .04, 16, '#f4efe6'); F.cyl(M.vc, u + .08, .76, v, .05, .04, .09, 8, '#ffffff');
       for (const s of [-1, 1]) {F.box(M.vc, u + s * .72, 0, v, .4, .45, .4, '#b07a4a'); F.box(M.vc, u + s * .9, .45, v, .05, .45, .4, '#b07a4a');} o.blk(u, v, 1.8, .9); F.spot(u, v, Hc - .05, .78, .5);}   // 加 3 张桌（共 6 张）
+    {const u0 = -hw + .6, u1 = hw - .6, cups = [], syr = [];   // 吧台后墙：杯架（两层挂杯）+ 一排糖浆瓶（总策划 12-12）
+      for (const y of [2.55, 2.85]) {F.box(M.walnut, 0, y - .03, D - .14, u1 - u0, .03, .18); for (let u = u0 + .15; u < u1 - .1; u += .22) cups.push({u, y: y + .06, v: D - .16, sx: .07, sy: .09, sz: .07, c: (Math.round(u * 5) % 3) ? '#f4efe6' : '#3a2a20'});}
+      for (let u = -2.9; u < 1.9; u += .16) syr.push({u, y: 1.17, v: bv + .25, sx: .045, sy: .26, sz: .045, c: pickR(r, ['#c8642c', '#8a2a2a', '#e8c070', '#5a3a1a', '#f2e0c0', '#7a9a4a'])});
+      F.inst(new T.CylinderGeometry(1, .85, 1, 10), M.inst, cups); F.inst(new T.CylinderGeometry(.5, .5, 1, 8), M.instGloss, syr);}
     F.inst(new T.CylinderGeometry(.5, .5, 1, 10), M.inst, jars);
     F.flush(); staffAt(o, -1.6, D - 1.4);},
   mx_food(o) {const F = shopFrame(o), {M} = F.sh, r = F.sh.rnd, hw = o.hw, D = o.D, Hc = o.Hc, T = o.T, plates = [], bowls = [];
