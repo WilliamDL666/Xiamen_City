@@ -131,8 +131,14 @@ def main():
  if not src.exists():raise SystemExit('缺少线路源文件：'+str(src)+'；需要先确认下载OSM公交关系，未生成虚构线路。')
  bounds=json.loads((ROOT/'v2/data/world.json').read_text(encoding='utf8'))['bounds'];routes,rejected=convert(load_source(src),bounds)
  report=ROOT/'raw/bus_1212/import_report.json';report.parent.mkdir(parents=True,exist_ok=True);report.write_text(json.dumps({'valid':len(routes),'rejected':rejected},ensure_ascii=False,indent=2),encoding='utf8')
+ # 〇点九半：855仅两站，资料不全前暂停。29增加同一收录路段的反向游戏班次。
+ routes=[r for r in routes if r['ref']!='855']
+ for r in list(routes):
+  r['section']=r['from']+' → '+r['to']+'（OSM当前地图内收录段）'
+  if r['ref']=='29':
+   length=sum(distance(a,b) for a,b in zip(r['points'],r['points'][1:]));rev={**r,'id':r['id']+'-reverse','points':r['points'][::-1],'stops':[{**s,'s':round(length-s['s'],2)} for s in r['stops'][::-1]],'from':r['to'],'to':r['from'],'reverseOf':r['id'],'section':r['to']+' → '+r['from']+'（同一收录路段反向游戏班次，非独立OSM反向关系）'};routes.append(rev)
  refs=list(dict.fromkeys(r['ref'] for r in routes))
- if len(refs)<8:raise SystemExit(f'仅{len(refs)}条可校验的真实线路，不足8条；报告已写raw，未覆盖游戏数据。')
+ if len(refs)<7:raise SystemExit(f'仅{len(refs)}条可校验线路，不足本次返修保留的7条；未覆盖游戏数据。')
  chosen=refs[:12];routes=[r for r in routes if r['ref'] in chosen][:40]
  out={'license':'© OpenStreetMap contributors · ODbL 1.0','source':args.source,'note':'OSM关系记录的地图内连续收录段；不代表现实全程或实时运营，班次与票价为游戏模拟','routes':routes}
  (ROOT/args.output).write_text(json.dumps(out,ensure_ascii=False,separators=(',',':')),encoding='utf8');print('有效线路',len(chosen),'运行方向',len(routes))

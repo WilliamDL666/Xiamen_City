@@ -11,6 +11,9 @@ const slow=makeBusState(route);advanceBus(slow,60);assert(slow.s<=200);assert(Nu
 console.log('公交规则：路径采样、站点投影、15秒停靠、不越站、终点不可上车、折返循环、40辆上限和坏dt通过');
 
 const {readFile}=await import('node:fs/promises');const data=JSON.parse(await readFile(new URL('../../v2/data/bus_routes.json',import.meta.url),'utf8'));
-const refs=new Set(data.routes.map(r=>r.ref));assert(refs.size>=8&&refs.size<=12);assert(data.routes.length<=40);
+const refs=new Set(data.routes.map(r=>r.ref));assert(refs.size>=7&&refs.size<=12);assert(data.routes.length<=40);
 for(const r of data.routes){assert(r.stops.length>=2);assert(r.points.length>1);assert(r.source.startsWith('https://www.openstreetmap.org/relation/'));assert(r.points.every(p=>p.every(Number.isFinite)));const shape=routeShape(r.points);assert(r.stops.every((s,i)=>Number.isFinite(s.s)&&s.s>=0&&s.s<=shape.length+.1&&(!i||s.s>r.stops[i-1].s)));const b=makeBusState(r),seen=[];for(let i=0;i<12000&&seen.length<r.stops.length-1;i++)advanceBus(b,1,s=>seen.push(s.id));assert.equal(seen.length,r.stops.length-1,r.ref+'全程到站');assert.equal(b.next,r.stops.length-1);assert.equal(b.v,0);assert.equal(b.phase,'dwell');}
 console.log(`实际数据：${refs.size}条线路、${data.routes.length}个运行方向、所有站点单调与全程逐站停车通过`);
+
+assert(!data.routes.some(r=>r.ref==='855'));assert.equal(data.routes.filter(r=>r.ref==='29').length,2);const fleet=selectFleet(data.routes);assert.equal(fleet.length,33);assert.equal(new Set(fleet.map(b=>b.id)).size,33);for(const r of data.routes)assert.equal(fleet.filter(b=>b.route.id===r.id).length,3);
+console.log('返修：855停用、29双方向、每方向3辆共33辆、车辆标识唯一通过');

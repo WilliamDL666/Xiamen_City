@@ -7,9 +7,9 @@
 //   · 烤串摊：炭火，沙茶里脊肉串刷沙茶酱，烤生蚝铺蒜蓉小米辣
 // 主巷：OSM way 1445419469（村子中间往南直通环岛南路，约 250 米）。摊位沿巷子两侧每 4.5 米试一个位置，压到楼（读地块数据的楼轮廓）就跳过，巷子中间 4.8 米留着走人。
 // 接口：ctx.workShops.nightmarket = {stations: {bbq}, cam, queue, counter, hours: [1020, 1320], open()}；ctx.work 在了就 setStation('stall', …)
-import {makeShopDetails,shopBoxGeometry} from './shop_details.js?v=762';
+import {makeShopDetails,shopBoxGeometry} from './shop_details.js?v=763';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=762';
+import {makeFolk} from './toyfolk.js?v=763';
 
 const LANE = [[3041.0, 1433.9], [3036.3, 1446.0], [3021.9, 1545.6], [3027.1, 1563.2], [3012.0, 1643.3], [2993.3, 1681.5]];
 const FOODS = ['沙茶面', '海蛎煎', '土笋冻', '烧仙草', '五香卷', '烤生蚝', '姜母鸭', '满煎糕', '四果汤', '花生汤', '手撕鸡', '铁板鱿鱼', '手工冰淇淋', '鱼丸汤', '芋包'];
@@ -105,7 +105,7 @@ export async function makeNightMarket(ctx) {
       shutter = new THREE.Mesh(gm, m); const [x, z] = W(s, V(F + .05)); shutter.position.set(x, ground(x, z) + 2.1, z); shutter.rotation.y = yawAt(s, 1, 0) - PI / 2; FIX.add(shutter);
       for (let k = 0; k < 8; k++) {const ln = new THREE.Mesh(new THREE.BoxGeometry(6.0, .02, .08), new THREE.MeshStandardMaterial({color: '#8a8f94'})); ln.position.set(0, -.7 + k * .2, 0); shutter.add(ln);}}
     // 炉上的烟：几团半透明灰白，慢慢往上飘（开张才有）
-    {const sm = new THREE.MeshStandardMaterial({color: '#e8e6e2', transparent: true, opacity: .28, depthWrite: false, roughness: 1}); sm.userData.noToy = true;
+    {const sm = new THREE.MeshStandardMaterial({color: '#e8e6e2', transparent: true, opacity: .10, depthWrite: false, roughness: 1}); sm.userData.noToy = true;
       for (let i = 0; i < 6; i++) {const me = new THREE.Mesh(new THREE.SphereGeometry(.35 + (i % 3) * .12, 8, 6), sm); const [x, z] = W(s + G0 + .5 + (i % 3) * 1.1, V((GV0 + GV1) / 2)); me.userData.base = [x, ground(x, z) + 1.4, z, i * 1.7]; me.position.set(...me.userData.base.slice(0, 3)); OPENG.add(me); smoke.push(me);}}
     // 店里、炉前两盏暖光（开张才亮）：日光灯管 + 炭火照亮门口排队的人
     {const [x1, z1] = W(s, V(6.5)), [x2, z2] = W(s - 1.2, V(1.0)); const L1 = new THREE.PointLight('#ffe2b0', 16, 13, 1.4), L2 = new THREE.PointLight('#ffb468', 12, 11, 1.5); L1.position.set(x1, ground(x1, z1) + 3.2, z1); L2.position.set(x2, ground(x2, z2) + 2.6, z2); OPENG.add(L1, L2);
@@ -185,7 +185,7 @@ export async function makeNightMarket(ctx) {
     for (const L of LTS) L.intensity = open && d < 120 ? 8 * Math.max(.3, night) : 0;
     for (const m of signs) m.emissiveIntensity = .35 + .9 * night; bulbM.emissiveIntensity = open ? .2 + .55 * night : 0;});   // 暖黄小亮点：只比泛光门槛高一点
 
-  {let tt = 0; (ctx.onFrame = ctx.onFrame || []).push(dt => {if (!OPENG.visible || !smoke.length) return; tt += dt || 0; for (const me of smoke) {const [x, y, z, ph] = me.userData.base, k = ((tt * .35 + ph) % 2.4) / 2.4; me.position.set(x + Math.sin(tt + ph) * .15, y + k * 2.2, z); me.scale.setScalar(.7 + k * 1.2); me.material.opacity = .3 * (1 - k);}});}
+  {let tt = 0; (ctx.onFrame = ctx.onFrame || []).push(dt => {if (!OPENG.visible || !smoke.length) return; tt += dt || 0; for (const me of smoke) {const [x, y, z, ph] = me.userData.base, k = ((tt * .35 + ph) % 2.4) / 2.4; me.position.set(x + Math.sin(tt + ph) * .055, y + k * .7, z); me.scale.setScalar(.45 + k * .35); me.material.opacity = .10 * (1 - k);}});}
   // ===== 9. 给打工框架的点位（阿海烧烤）=====
   let out = {name: '曾厝垵夜市', hours: [OPEN, CLOSE], stalls: stalls.length, bulbs: BULB.length, open: isOpen, group: G};
   if (bbq) {const {s, sg} = bbq, pt = (a, v, fu, fv) => {const [x, z] = W(s + a, v); return {x: +x.toFixed(2), z: +z.toFixed(2), y: +ground(x, z).toFixed(2), yaw: +yawAt(s, fu, fv).toFixed(3)};};

@@ -25,4 +25,6 @@ export function advanceBus(b,dt,onStop=()=>{}){
 }
 export function busETA(b,index){if(!Number.isInteger(index)||index<0||index>=b.route.stops.length)return Infinity;if(b.phase==='dwell'&&index===b.next)return 0;if(index<b.next||b.phase==='terminal')return Infinity;return Math.ceil((b.route.stops[index].s-b.s)/(b.route.speed||9)+Math.max(0,index-b.next)*BUS_DWELL+(b.phase==='dwell'?b.hold:0));}
 export function canBoardBus(b,stopId){return b.phase==='dwell'&&b.hold>1&&b.route.stops[b.next].id===stopId&&b.next<b.route.stops.length-1;}
-export function selectFleet(routes){return routes.slice(0,BUS_LIMIT).map(r=>makeBusState(r));}
+export function busCycleSeconds(route){const b=makeBusState(route);let seconds=0;while(!b.trips&&seconds<18000){advanceBus(b,1);seconds++;}return seconds;}
+export function selectFleet(routes){const perDirection=routes.length*3<=BUS_LIMIT?3:2,chosen=routes.slice(0,Math.floor(BUS_LIMIT/perDirection)),fleet=[];for(const route of chosen){const cycle=busCycleSeconds(route);for(let i=0;i<perDirection;i++){const b=makeBusState(route);b.id=route.id+':'+i;for(let t=0;t<Math.floor(cycle*i/perDirection);t++)advanceBus(b,1);fleet.push(b);}}return fleet;}
+export function nextBus(fleet,routeId,index,estimate=busETA){return fleet.filter(b=>b.route.id===routeId).reduce((best,b)=>!best||estimate(b,index)<estimate(best,index)?b:best,null);}
