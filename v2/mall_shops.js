@@ -19,7 +19,12 @@ export const SHOPS = [
     basis: '百度地图：罗森便利店(世茂双子塔店)，演武西路 180-188 号世茂Emall（地图上没写几楼，放 2F 南侧）', check: false},
   {id: 'minnan', name: '闽南小吃', en: '沙茶面 · 海蛎煎 · 土笋冻', k: 2, x: 45, z: -41.2, kind: 'food', biz: '闽南小吃', col: ['#7e1d17', '#f6dc8f'],
     basis: '实景核不到具体哪家，用业态名（百度地图上 3F 有南浦拌饭等餐饮）；原来 3F 走廊的闽南小吃档口搬进店里，美食广场桌椅留在店门口走廊', check: false},
+  // 生图建模 12-12（总策划派活：商场餐饮店精修）：3F 北侧新开的店，店里的东西在 mall_food.js；店名照品类起，不用真实商标
+  {id: 'yakiniku', name: '炭火烤肉', en: '自助取肉 · 按份计价', k: 2, x: -30, z: 35.2, kind: 'yakiniku', biz: '烤肉', col: ['#2b1a14', '#f4c66a'],
+    basis: '业态店：百度地图上世茂 3F 是餐饮楼层；店里自助冷柜取肉、桌上炭炉自己烤（mall_food.js）', check: false},
 ];
+// ?oldfood：3F 餐饮新店不开（对比测试用，铺位回到原来的普通店面）
+if (typeof location !== 'undefined' && /[?&]oldfood\b/.test(location.search)) for (let i = SHOPS.length - 1; i >= 0; i--) if (['yakiniku', 'hotpot', 'chuanr'].includes(SHOPS[i].kind)) SHOPS.splice(i, 1);
 export const shopById = id => SHOPS.find(s => s.id === id);
 
 export function buildShops(H, SHOPF) {
@@ -38,8 +43,8 @@ export function buildShops(H, SHOPF) {
     const {F, w} = SHOPF[id], S = w.spec, k = w.k, hw = w.hw, D = w.D, Hc = w.y1 - w.y0, Hg = w.yg - w.y0, dh = w.dh;
     const P = (u, v, w_, h, d, y0, m, ry) => F.b(u, v, w_, h, d, y0, m, ry);
     const blkL = (u, v, wu, dv) => blk(k, ...F.p(u, v), wu, dv, F.r);     // 店里的家具挡人（u 宽、v 深）
-    const pal = {toy: ['#f7f4ef', '#fdfbf8'], tea: ['#c9c6bf', '#e3e0d9'], book: ['#b98a5e', '#f3ead8'], cloth: ['#c9ad85', '#efe4d4'], cvs: ['#e6e8ea', '#f7f8f9'], food: ['#c98d5e', '#f4e9d8']}[S.kind];
-    const feat = {toy: '#f9dbe6', tea: '#4a4a4c', book: '#6b4a32', cloth: '#d9c4a8', cvs: '#2a6fbf', food: '#b8332a'}[S.kind];   // 后墙主题色
+    const pal = {toy: ['#f7f4ef', '#fdfbf8'], tea: ['#c9c6bf', '#e3e0d9'], book: ['#b98a5e', '#f3ead8'], cloth: ['#c9ad85', '#efe4d4'], cvs: ['#e6e8ea', '#f7f8f9'], food: ['#c98d5e', '#f4e9d8'], yakiniku: ['#4a3022', '#e9dcc6']}[S.kind];
+    const feat = {toy: '#f9dbe6', tea: '#4a4a4c', book: '#6b4a32', cloth: '#d9c4a8', cvs: '#2a6fbf', food: '#b8332a', yakiniku: '#3a2418'}[S.kind];   // 后墙主题色
     const floorM = M(pal[0], {roughness: .5, emissiveIntensity: .1}), wallM = M(pal[1], {roughness: .7, emissiveIntensity: .12}), featM = M(feat, {roughness: .7, emissiveIntensity: .12});
     // ---- 壳子：地面、两侧墙、后墙、吊顶 + 三条灯带 ----
     P(0, D / 2 + .1, 2 * hw - .2, .02, D - .1, .003, floorM);

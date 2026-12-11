@@ -8,9 +8,10 @@
 // 坐标：商场本地 (lx, lz)（原点两塔中点、x 沿两塔连线），y 是相对商场地坪 Y0 的高度；整体挂在 MALL.inner 下面、跟着商场一起显示/隐藏
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeFolk} from './toyfolk.js?v=753';
-import {buildShops} from './mall_shops.js?v=753';
-import {makePlayer, filmList} from './media.js?v=753';   // 影城放真片（玩法设计）
+import {makeFolk} from './toyfolk.js?v=754';
+import {buildShops} from './mall_shops.js?v=754';
+import {makeMallFood} from './mall_food.js?v=754';
+import {makePlayer, filmList} from './media.js?v=754';   // 影城放真片（玩法设计）
 
 export function makeMallMore(ctx, MALL) {
   const {THREE} = ctx, PI = Math.PI, DS = THREE.DoubleSide, V3 = THREE.Vector3;
@@ -778,6 +779,11 @@ export function makeMallMore(ctx, MALL) {
   }}
 
   (ctx.onFrame = ctx.onFrame || []).push(dt => {heyteaTick(dt);});
+  // 3F 餐饮店（生图建模 12-12，mall_food.js）：烤肉……店里的摆设、交互、结账；用这里的坐标、合并、挡人、交互、坐下、菜单、计分条、小票卡
+  //   seat / getUp / openMenu / hud / showCard 是下面的函数声明（提升），game 变量在下面声明，只在玩家交互时才读写，不在搭建时碰
+  const FOODS = makeMallFood(ctx, {THREE, SHOPF, LV, Y0, M, texM, cvs, fit, FONT, blk, ia, standP, sitP, say, buy, at, root, toL, toW,
+    seat: (...a) => seat(...a), getUp: () => getUp(), openMenu: (...a) => openMenu(...a), hud: (...a) => hud(...a), showCard: h => showCard(h),
+    setGame: g => {game = g; if (!g) hud();}});
   // 六家店都有正式交互了：mall_shops.js 门口那个「逛逛××」占位（店门口 v=1.3）去掉，免得离门口近的叠衣台、高桌被它抢走 F
   for (let i = IA.length - 1; i >= 0; i--) {const l = IA[i].label(); if (/^逛逛/.test(l[0])) IA.splice(i, 1);}
 
