@@ -36,9 +36,9 @@ export function dressByGlass(ctx, I, opt = {}) {
   const coneT = cvs(8, 64, (g, w, h) => {const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.25, 'rgba(255,255,255,.12)'); gr.addColorStop(1, 'rgba(255,255,255,1)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);});
   const hiT = cvs(32, 8, (g, w, h) => {const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.5, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);});
   const marble = opt.pillar === 'marble';
-  const pillT = cvs(256, 512, (g, w, h) => {g.fillStyle = marble ? '#f1ece2' : '#cbb898'; g.fillRect(0, 0, w, h);   // 暖灰米黄石纹（竖向纹理 + 颗粒）/ 米白大理石（灰色细纹）
+  const pillT = cvs(256, 512, (g, w, h) => {g.fillStyle = marble ? '#e2d2b2' : '#cbb898'; g.fillRect(0, 0, w, h);   // 12-12 总策划：万象城大理石用米黄配灰纹，和白墙拉开   // 暖灰米黄石纹（竖向纹理 + 颗粒）/ 米白大理石（灰色细纹）
     if (!marble) for (let k = 0; k < 60; k++) {const x = rnd() * w, wd = 2 + rnd() * 9; g.fillStyle = `rgba(${rnd() < .55 ? '150,132,104' : '232,222,200'},${.25 + rnd() * .35})`; g.fillRect(x, 0, wd, h);}
-    if (marble) for (let k = 0; k < 14; k++) {g.strokeStyle = `rgba(150,140,125,${.15 + rnd() * .3})`; g.lineWidth = .6 + rnd() * 1.6; g.beginPath(); let x = rnd() * w, y = 0; g.moveTo(x, y); while (y < h) {x += (rnd() - .5) * 40; y += 20 + rnd() * 40; g.lineTo(x, y);} g.stroke();}
+    if (marble) for (let k = 0; k < 22; k++) {g.strokeStyle = `rgba(${rnd() < .6 ? '105,104,108' : '150,140,125'},${.3 + rnd() * .4})`; g.lineWidth = .8 + rnd() * 2.2; g.beginPath(); let x = rnd() * w, y = 0; g.moveTo(x, y); while (y < h) {x += (rnd() - .5) * 40; y += 20 + rnd() * 40; g.lineTo(x, y);} g.stroke();}
     else for (let k = 0; k < 2200; k++) {g.fillStyle = `rgba(${rnd() < .5 ? '170,160,145' : '250,248,242'},${rnd() * .35})`; g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2, 1 + rnd() * 2);}
     g.fillStyle = 'rgba(120,112,100,.45)'; g.fillRect(0, h - 3, w, 3);});
   pillT.wrapS = pillT.wrapT = T.RepeatWrapping;
@@ -81,7 +81,7 @@ export function dressByGlass(ctx, I, opt = {}) {
     for (const [f, wd] of [[.18, .32], [.62, .18]]) {const s = p.L * f, q0 = A(s, .012), q1 = A(s + 1.3, .012), q2 = A(s + 1.3 + wd, .012), q3 = A(s + wd, .012);
       quad('hi', [[q0[0], y0 + .3, q0[1]], [q3[0], y0 + .3, q3[1]], [q2[0], yg - .3, q2[1]], [q1[0], yg - .3, q1[1]]]);}
     // 门楣描边（玻璃顶、吊顶下）
-    {const a1 = A(.1, .14), b1 = A(p.L - .1, .14); for (const [ya, yb] of [[yg - .02, yg + .05], [yc - .09, yc - .02]]) quad('trim', [[a1[0], ya, a1[1]], [b1[0], ya, b1[1]], [b1[0], yb, b1[1]], [a1[0], yb, a1[1]]]);}
+    {const a1 = A(.1, .14), b1 = A(p.L - .1, .14); for (const [ya, yb] of gold ? [[yg - .02, yg + .2], [yc - .2, yc - .02]] : [[yg - .02, yg + .05], [yc - .09, yc - .02]]) quad('trim', [[a1[0], ya, a1[1]], [b1[0], ya, b1[1]], [b1[0], yb, b1[1]], [a1[0], yb, a1[1]]]);}
     // 两头壁柱饰面
     for (const s of [0, p.L]) {const c = A(s, .1), hw = marble ? .36 : .27, hd = marble ? .22 : .18, px = -tz, pz = tx, C = (su, sv) => [c[0] + tx * hw * su + px * hd * sv, c[1] + tz * hw * su + pz * hd * sv], cs4 = [C(-1, -1), C(1, -1), C(1, 1), C(-1, 1)], vr = (yc - y0) / 3.2;
       for (let i = 0; i < 4; i++) {const a = cs4[i], b = cs4[(i + 1) % 4]; quad('pill', [[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], yc, b[1]], [a[0], yc, a[1]]], [[0, 0], [.35, 0], [.35, vr], [0, vr]]);

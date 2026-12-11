@@ -1,6 +1,6 @@
 // 真车门共用细节：基于原曲面与玻璃边界，内把手/扶手/储物袋/喇叭/锁扣都跟门移动。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {surfaceBoundary, polygonTriangles} from './door_geometry.js?v=779';
+import {surfaceBoundary, polygonTriangles} from './door_geometry.js?v=780';
 export function doorMesh(T,triangles,mat,parent,name='door_surface') {
   if(!triangles.length)return null;const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(triangles.flat(2),3));g.computeVertexNormals();const o=new T.Mesh(g,mat);o.name=name;o.castShadow=o.receiveShadow=true;parent.add(o);return o;
 }
