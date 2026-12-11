@@ -21,7 +21,7 @@
 //   · 去掉画布 CSS 滤镜（原来 saturate 1.3 + contrast：颜色发荧光、塑料感，还把截图、拍照一起染色）。
 //   · 天空不走色调映射：天空着色器里自己补一点饱和度，免得去掉 CSS 后天发灰。草地颜色往自然的黄绿拉一点（city.js，?oldlook 不变）。
 export const XM_SAT = 1.38, XM_CON = .36;   // 第 4 项一起微调：v730 偏灰偏暗 → 饱和、对比各加一点（白天曝光另 ×1.1）
-import {makeWeather} from './weather.js?v=740';
+import {makeWeather} from './weather.js?v=741';
 export function lookChunks(THREE, renderer) {
   if (/[?&]oldlook/.test(location.search)) return;
   {const C = THREE.ShaderChunk, a = 'vec3 AgXToneMapping( vec3 color ) {';
@@ -207,7 +207,8 @@ void main(){
     ctx.scene.traverse(o => {
       if (!o.isMesh || !o.material) return; const ms = Array.isArray(o.material) ? o.material : [o.material];
       for (const m of ms) {if (!m.color || !(/glass/i.test(m.name || '') || o.name === 'towers_plain' || /tw_[ab]_glass/.test(o.name || ''))) continue;
-        if (!m.userData.wxC) m.userData.wxC = m.color.clone(); const c0 = m.userData.wxC, g = c0.r * .2126 + c0.g * .7152 + c0.b * .0722;
+        const w0 = m.userData.wxC; if (!(w0 && w0.isColor)) m.userData.wxC = typeof w0 === 'number' ? tmpC.clone().setHex(w0) : m.color.clone();   // 远景代理（perf.js toJSON 复制）把 Color 存成了数字 → 读 .r 是 NaN、玻璃纯黑
+        const c0 = m.userData.wxC, g = c0.r * .2126 + c0.g * .7152 + c0.b * .0722;
         m.color.copy(c0).lerp(tmpC.setRGB(g, g, g * 1.03), .65 * q).multiplyScalar(1 - .4 * q);}
     });
   }
@@ -283,11 +284,13 @@ if(wRip>.001){float rf=wRip*(1.-smoothstep(10.,32.,length(${P}-cameraPosition)))
   float pk=step(.86,hb)+smoothstep(.66,.8,wVN(vW.xz/520.))+smoothstep(12.,45.,gh);ct=mix(ct,mix(vec3(.07,.12,.05),vec3(.05,.09,.04),h2),clamp(pk,0.,1.)*(1.-rd*.6));
   float fd=smoothstep(1500.,4500.,length(vW-cameraPosition));lc=mix(ct,vec3(.15,.15,.14)*mix(1.,.6,smoothstep(12.,45.,gh)),fd);}   /* 远了糊成平均色，免得格子闪 */
  vec3 wc=diffuseColor.rgb;wc=max(mix(vec3(dot(wc,vec3(.2126,.7152,.0722))),wc,mix(1.,1.3,uWSat))*mix(vec3(1.),vec3(.9,1.04,1.03),uWSat),0.);   /* 海水：更饱和、往清透蓝绿偏 */
+ wc=mix(wc,mix(uShal,vec3(.2,.2,.14),.18),smoothstep(-1.3,-1.,gh)*(1.-wLand)*(1.-uLake));   /* main.js 的底色已经混了白浪；岸线图当陆地的浅水（会展中心旁浅湖）换回浅海色 */
  {float dp=(uLake>.5||u2.x<0.||u2.x>1.||u2.y<0.||u2.y>1.)?600.:max(texture2D(tSh,u2).g,0.),n=wSmp(vW.xz,23.,vec2(.02,.013),.6).z,sb=exp(-dp/16.)*(1.-uLake),cs=wSmp(vW.xz,4.3,vec2(.03,.02),2.2).z;      /* 第 5 项：浅滩透出沙底（贴岸 30 米内偏沙绿，带一点水下光斑）；远海更深一档 */
   wc=mix(wc,vec3(.30,.34,.22)*(.85+.4*cs),sb*.42);wc*=mix(1.,.82,smoothstep(160.,700.,dp)*(1.-uLake));
   wc=mix(wc,vec3(dot(wc,vec3(.2126,.7152,.0722)))*vec3(.9,1.,1.04)*.95,uWGrey);   /* 天气：阴天、雨天海面发灰 */
   wc=mix(wc,wc*vec3(1.2,.55,.45)+vec3(.12,.03,0.),uWFire*.75);   /* 火烧云：海水映红 */
   float fl=smoothstep(10.,2.5,dp)*(.7+.3*smoothstep(.35,.6,n))*(1.-uLake)*uFoam;wFoam=max(wFoam,fl);}   /* 沙滩边一圈连续的白浪线 */
+ wFoam*=1.-smoothstep(-1.3,-1.,gh)*(1.-uLake);   /* 岸线图把高于 -1 米的都算陆地（离岸 0 米 → 满浪花）：会展中心旁 -0.8 米的浅湖原来整片画成白浪；这些地方不起浪 */
  diffuseColor.rgb=mix(mix(diffuseColor.rgb,wc,(1.-uLake)),vec3(.95,.97,.98),wFoam*(1.-uLake));
  diffuseColor.rgb=mix(diffuseColor.rgb,lc,wLand);wFoam*=1.-wLand;}`);
       R('roughnessFactor=mix(roughnessFactor,.75,wFoam);', 'roughnessFactor=mix(roughnessFactor,.75,wFoam);roughnessFactor=mix(roughnessFactor,1.,wLand);');
@@ -310,5 +313,6 @@ if(uLake<.5){vec3 vv=normalize(vViewPosition),nn=normalize(normal);float fr=pow(
   };
   ctx.scenery = {uni, apply, LOOK, setWeather, setFlash, setFire, roofU: RF, fire: () => FIRE, isSand: () => !!B.sand};
   try {makeWeather(ctx, ctx.scenery);} catch (e) {console.warn('weather', e);}
+  setTimeout(() => import('./scenery_life.js?v=741').then(m => m.makeSceneryLife(ctx)).catch(e => console.warn('景色第 6 项', e)), 8000);   // 帆船、渔船补点、筼筜湖白鹭、树随风摇
   return ctx.scenery;
 }
