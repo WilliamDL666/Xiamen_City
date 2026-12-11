@@ -35,6 +35,7 @@ def coupe2(cowl, x1, zk, zbelt, zrail, a_top, x1_top=None, front_off=.06):
 # 每台车：doors（侧视轮廓，x 从车头量、z 离地）、roof（车顶内衬：x0, x1, 顶高, 半宽）、inner（门内饰色）
 SPEC = {
     'car_exec': dict(doors=sedan4(1.85, 3.05, 3.13, 3.88, .42, 1.0, 1.42, 2.55), roof=(2.6, 3.95, 1.42, .7)),
+    'car_lambo': dict(doors=coupe2(1.46, 2.93, .27, .69, 1.085, 2.32, x1_top=2.93), roof=(2.32, 3.15, 1.12, .55)),   # 生图建模 12-11：剪刀门（游戏里绕横轴往上翻）
 }
 
 

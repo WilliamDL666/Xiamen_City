@@ -1,5 +1,38 @@
-import {splitDoorTriangle, polygonTriangles, clipDoorPolygon} from './door_geometry.js?v=735';
-import {doorMesh, thickenDoor, doorFrame} from './vehicle_doors.js?v=735';
+import {splitDoorTriangle, polygonTriangles, clipDoorPolygon} from './door_geometry.js?v=736';
+import {doorMesh, thickenDoor, doorFrame} from './vehicle_doors.js?v=736';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+// 生图建模 12-11：照真车重做的 Blender 车模（tools/v2/bld/cars/c2_<车>.py + doors.py 拆门）。有 GLB 就用它，没有（或网址带 ?oldmodels）退回下面的程序车
+// 节点：body、wheel-front-left 等四个轮子（原点 = 轮心）、door_fl / door_fr（原点 = 铰链）、interior、steer、eye / cam_driver
+// 剪刀门（lambo / wedge）：门绕本地 X 轴往上翻（garage.js 用 openAxis、openSign 开门）；普通门照 garage.js 的算法算往哪边甩
+const NATIVE = {}, NATIVE_V = 1;
+if (!/[?&]oldmodels/.test(location.search)) {const GL = new GLTFLoader(); await Promise.all(['car_lambo'].map(k => GL.loadAsync(`../assets/cars/${k}.glb?v=${NATIVE_V}`).then(g => {NATIVE[k] = g.scene;}).catch(e => console.warn('车模没加载上，用程序车', k, e))));}
+const SCISSOR = {lambo: 1, wedge: 1};
+function prepNative(T, sc) {const paint = new Map();
+  sc.traverse(o => {if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; const m = o.material; if (!m || m.userData._prep) return;
+    if (m.name === 'c_body' || m.name === 'c_roof') {   // 金属漆：金属感 + 清漆层
+      let p = paint.get(m.name); if (!p) {p = new T.MeshPhysicalMaterial({color: m.color, metalness: .55, roughness: .3, clearcoat: 1, clearcoatRoughness: .06, envMapIntensity: 1.1}); p.name = m.name; p.userData = {...m.userData, toy: true, _prep: true}; paint.set(m.name, p);} o.material = p; return;}
+    m.userData._prep = true; m.userData.toy = true;
+    if (m.userData.glass) {o.renderOrder = 2; m.transparent = true; m.opacity = .42; m.depthWrite = false; m.side = T.DoubleSide; m.roughness = .06; m.metalness = .2;}
+    else if (m.userData.lit) {m.emissive = m.color.clone(); m.emissiveIntensity = /taillight/.test(m.name) ? .35 : .5;}
+    else if (/c_rim|c_trim/.test(m.name)) {m.metalness = Math.max(m.metalness, .6); m.roughness = Math.min(m.roughness, .35);}});
+  sc.userData.prepped = true;}
+function fromNative(T, c, src, low) {
+  if (!src.userData.prepped) prepNative(T, src);
+  const sc = src.clone(true), root = new T.Group(); root.add(sc); root.userData.carId = c.glb;
+  const doors = {}, glass = [], wheels = []; let interior = null, steer = null, eye = null, cam = null;
+  sc.traverse(o => {if (o.name === 'interior') interior = o; else if (o.name === 'steer') steer = o; else if (o.name === 'eye') eye = o; else if (o.name === 'cam_driver') cam = o;
+    else if (/^door_(fl|fr|rl|rr)$/.test(o.name)) doors[o.name.slice(5)] = o;
+    else if (/^wheel-(front|back)/.test(o.name) && !wheels.some(w => w === o.parent)) wheels.push(o);
+    if (o.isMesh && o.material && o.material.userData.glass && !glass.includes(o.material)) glass.push(o.material);});
+  root.updateMatrixWorld(true); const v = new T.Vector3();
+  for (const w of wheels) {w.getWorldPosition(v); w.userData.front = v.z > 0;}
+  for (const k in doors) {const d = doors[k]; d.userData.q0 = d.quaternion.clone();
+    if (SCISSOR[c.body]) {d.userData.openAxis = new T.Vector3(1, 0, 0); d.userData.openSign = 1;}   // 门尾在铰链后面（-Z），绕 +X 转正角就往上翻
+    else {const bb = new T.Box3().setFromObject(d), cen = bb.getCenter(new T.Vector3()), hinge = d.getWorldPosition(new T.Vector3()); d.userData.openSign = (Math.sign(hinge.x) || (k[1] === 'l' ? 1 : -1)) * Math.sign((cen.z - hinge.z) || -1);}}
+  if (low && interior) interior.parent.remove(interior);
+  if (c.energy === 'electric') addElectricBadge(T, root, c.len, 1.9);
+  return {group: root, wheels, doors, glass, interior: low ? null : interior, steer: low ? null : steer, eye: cam || eye, camDriver: cam || eye, src: 'cars:' + c.glb};
+}
 // 程序车模：车头+Z、底面Y=0，轮子/车门/内饰/改装材质命名与原车库一致。
 export function addElectricBadge(T, root, len, width = 1.7) {
   if (root.userData.electricBadge) return; root.userData.electricBadge = true;
@@ -15,6 +48,7 @@ export function addElectricBadge(T, root, len, width = 1.7) {
   const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;const badge=new T.Mesh(new T.PlaneGeometry(.38,.143),new T.MeshStandardMaterial({map:tex,transparent:true,alphaTest:.2,side:T.DoubleSide,roughness:.8}));badge.rotation.y=Math.PI;badge.position.set(width*.27,.79,z-.015);badge.userData.playerOnlyBadge=true;root.add(badge);
 }
 export function makeNewCar(T, c, low = false) {
+  if (NATIVE[c.glb]) return fromNative(T, c, NATIVE[c.glb], low);
   const root=new T.Group();root.userData.carId=c.glb;const wheels=[],doors={},glass=[],lambo=c.body==='lambo',wedge=c.body==='wedge'||lambo,mini=c.body==='evmini',four=c.body==='evsuv';
   const L=c.len,W=mini?1.5:lambo?2.02:wedge?1.92:1.9,H=lambo?1.10:wedge?1.12:mini?1.56:1.67,R=mini?.27:.34;
   const mat=(name,color,extra={})=>{const m=new T.MeshStandardMaterial({color,roughness:.7,...extra});m.name=name;m.userData.toy=true;return m;};

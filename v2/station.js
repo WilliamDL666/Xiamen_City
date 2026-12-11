@@ -17,7 +17,7 @@ export async function makeStation(ctx) {
   root.updateMatrixWorld(true);
 
   // ---- 站房模型 ----
-  const gl = await GL.loadAsync('../assets/xmmarks/station.glb?v=735');
+  const gl = await GL.loadAsync('../assets/xmmarks/station.glb?v=736');
   const glMats = [];
   gl.scene.traverse(o => {if (o.isMesh) {o.castShadow = o.receiveShadow = true; o.material.roughness = .55; o.material.emissive = new THREE.Color('#ffffff'); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = 0; glMats.push(o.material);}});
   root.add(gl.scene);
