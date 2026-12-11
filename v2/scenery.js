@@ -42,7 +42,7 @@ export function makeScenery(ctx) {
   if (/[?&]oldlook/.test(location.search)) return null;
   const {THREE, U, onTod} = ctx, L = ctx.look;
   if (!L || !L.toySky) return null;
-  const SG = {uSunD: {value: L.sunDir}, uGlint: {value: 0}, uGlintC: {value: new THREE.Color('#ffb27a')}, uWSat: {value: 1}};   // 海面夕阳反光带的参数（第 4 项）
+  const SG = {uSunD: {value: L.sunDir}, uGlint: {value: 0}, uGlintC: {value: new THREE.Color('#ffb27a')}, uWSat: {value: 1}, uSRef: {value: 1}};   // 海面夕阳反光带的参数（第 4 项）
 
   // ---- 云贴图：可平铺的值噪声分形。R = 成团的云，G = 横向拉长的卷云，B = 另一份团云（做细节和明暗）----
   function cloudTex(N = 256) {
@@ -66,17 +66,17 @@ export function makeScenery(ctx) {
   const old = L.toySky.material.uniforms;
   const uni = {
     top: {value: old.top.value.clone()}, mid: {value: old.mid.value.clone()}, hor: {value: old.hor.value.clone()},
-    uSun: {value: L.sunDir}, uSunC: {value: new THREE.Color('#ffe8c8')}, uHalo: {value: 1},
+    uGr: {value: new THREE.Vector4(0, .2, .08, .8)}, uSun: {value: L.sunDir}, uSunC: {value: new THREE.Color('#ffe8c8')}, uHalo: {value: 1},
     uCloudC: {value: new THREE.Color('#ffffff')}, uCloud: {value: 1}, uCirrus: {value: 1},
     uFogC: {value: new THREE.Color('#cfe4f4')}, uHaze: {value: 1}, uBand: {value: 1}, uBandK: {value: 1}, uSkyK: {value: 1},
     uT: U.uTime, uNightK: {value: 0}, tCl: {value: cloudTex()},
   };
   let nightGLSL = 'vec3 skyNight(vec3 d,vec3 c){return c;}';
-  const frag = () => `uniform vec3 top,mid,hor,uSun,uSunC,uCloudC,uFogC;uniform float uT,uHalo,uCloud,uCirrus,uHaze,uNightK,uBand,uBandK,uSkyK;uniform sampler2D tCl;varying vec3 vP;
+  const frag = () => `uniform vec3 top,mid,hor,uSun,uSunC,uCloudC,uFogC;uniform vec4 uGr;uniform float uT,uHalo,uCloud,uCirrus,uHaze,uNightK,uBand,uBandK,uSkyK;uniform sampler2D tCl;varying vec3 vP;
 ${nightGLSL}
 void main(){
  vec3 d=normalize(vP);float h=d.y,hp=max(h,0.);
- vec3 c=mix(hor,mid,smoothstep(0.,.2,hp));c=mix(c,top,smoothstep(.08,.8,hp));            /* 地平线浅 → 头顶深，平滑过渡 */
+ vec3 c=mix(hor,mid,smoothstep(uGr.x,uGr.y,hp));c=mix(c,top,smoothstep(uGr.z,uGr.w,hp));            /* 地平线浅 → 头顶深，平滑过渡；过渡位置每段天色不同（第 5 项：黄昏金橙带拉宽、头顶蓝紫占得多） */
  float sd=max(dot(d,uSun),0.);
  c+=uSunC*(pow(sd,6.)*.14+pow(sd,48.)*.28+pow(sd,600.)*.55)*uHalo;                          /* 太阳光晕：大圈淡、小圈亮 */
  c=mix(c,uSunC*1.6+.35,smoothstep(.99965,.99985,sd)*uHalo);                                 /* 日盘 */
@@ -114,17 +114,17 @@ void main(){
 
   // 每段天色：光晕、云的多少跟着走（天空三色、云色 main.js 的 setTod 已经设好）
   const LOOK = {
-    day: {halo: 1, cloud: 1, cirrus: 1, nk: 0, band: 1, bandK: 1, expK: 1.1, skyK: 1, glint: 0, wsat: 1, fog: '#b7cde0', fogN: 1500, fogF: 14000},
+    day: {sref: .35, halo: 1, cloud: 1, cirrus: 1, nk: 0, band: 1, bandK: 1, expK: 1.1, skyK: 1, glint: 0, wsat: 1, fog: '#b7cde0', fogN: 1500, fogF: 14000},
     dawn: {halo: 1.3, cloud: .85, cirrus: 1, nk: .3, band: 1, bandK: .95, expK: 1.08, skyK: 1, glint: 1, wsat: .45, sunK: 1.2, glintC: '#ffc9a0', fog: '#efc6b8', fogN: 1400, fogF: 13500},
-    dusk: {halo: 1.35, cloud: .9, cirrus: 1.1, nk: .45, band: 1, bandK: .9, expK: 1.05, skyK: 1, glint: 1.2, wsat: .25, sunK: 1.2, glintC: '#ffb27a', fog: '#e9b7a3', fogN: 1400, fogF: 13000},
-    night: {halo: 0, cloud: .55, cirrus: .5, nk: 1, band: .7, bandK: .55, expK: 1.18, skyK: 1.05, glint: 0, wsat: .6, fog: '#1d2955', fogN: 1200, fogF: 12000},
+    dusk: {halo: 1.35, cloud: .9, cirrus: 1.1, nk: .45, band: 1, bandK: .9, expK: 1.05, skyK: 1, glint: 1.2, wsat: .25, sunK: 1.2, gr: [0, .2, .1, .42], glintC: '#ffb27a', fog: '#e9b7a3', fogN: 1400, fogF: 13000},
+    night: {sref: .5, halo: 0, cloud: .55, cirrus: .5, nk: 1, band: .7, bandK: .55, expK: 1.18, skyK: 1.05, glint: 0, wsat: .6, fog: '#1d2955', fogN: 1200, fogF: 12000},
   };
   function apply(t) {
     const tk = ctx.getTod && ctx.getTod(), k = LOOK[tk] ? tk : t.night >= 1 ? 'night' : t.night > 0 ? 'dusk' : 'day', o = LOOK[k];
     uni.uHalo.value = o.halo; uni.uCloud.value = o.cloud; uni.uCirrus.value = o.cirrus; uni.uNightK.value = o.nk;
     uni.uSunC.value.set(t.sunC || '#ffe8c8'); uni.uCloudC.value.set(t.cloud || '#ffffff');
-    uni.uBand.value = o.band; uni.uBandK.value = o.bandK;
-    SG.uGlint.value = o.glint || 0; SG.uWSat.value = o.wsat ?? 1; if (L.sun && !t.sand && t.night < 1) L.sun.intensity = t.sun * (o.sunK || 1); SG.uGlintC.value.set(o.glintC || '#ffffff');
+    uni.uBand.value = o.band; uni.uBandK.value = o.bandK; uni.uGr.value.fromArray(o.gr || [0, .2, .08, .8]);
+    SG.uGlint.value = o.glint || 0; SG.uSRef.value = o.sref ?? 1; SG.uWSat.value = o.wsat ?? 1; if (L.sun && !t.sand && t.night < 1) L.sun.intensity = t.sun * (o.sunK || 1); SG.uGlintC.value.set(o.glintC || '#ffffff');
     // 第 2 项 远处雾气：雾更近、更偏蓝灰（曲线在 lookChunks 里换成指数，近处几乎不糊、远处慢慢吃掉）；沙盘不动
     const F = ctx.scene.fog;
     if (!t.sand && F) {F.color.set(o.fog); F.near = o.fogN; F.far = o.fogF;}
@@ -139,21 +139,29 @@ void main(){
   // 第 4 项：黄昏 / 日出海面上一条夕阳反光带（反射方向对着太阳 → 加亮，被波纹拉成竖条）；海水颜色饱和一点、偏清透的蓝绿（v730 偏灰）
   if (L.seaMat) {
     const ob = L.seaMat.onBeforeCompile;
+    Object.assign(SG, {uSkyH: uni.hor, uSkyM: uni.mid});
     L.seaMat.onBeforeCompile = (s, r) => {ob(s, r); Object.assign(s.uniforms, SG);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSunD,uGlintC;uniform float uGlint,uWSat;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSunD,uGlintC,uSkyH,uSkyM;uniform float uGlint,uWSat,uSRef;');
       const R = (a, b) => {if (s.fragmentShader.includes(a)) s.fragmentShader = s.fragmentShader.replace(a, b); else console.warn('scenery: sea patch miss', a.slice(0, 40));};
       R('float wFoam,wFd;', 'float wFoam,wFd,wLand;');
       R('diffuseColor.rgb=mix(c,vec3(.85,.9,.92),wFoam);}', `diffuseColor.rgb=mix(c,vec3(.85,.9,.92),wFoam);}
 {vec2 u2=(vW.xz-uGB.xy)/uGB.zw;float gh=(uLake>.5||u2.x<0.||u2.x>1.||u2.y<0.||u2.y>1.)?-5.:texture2D(tSh,u2).r;wLand=smoothstep(-1.2,.4,gh);
  vec3 lc=mix(vec3(.15,.19,.12),vec3(.1,.15,.09),smoothstep(10.,90.,gh));lc=mix(lc,vec3(.2,.2,.19),.3);
  vec3 wc=diffuseColor.rgb;wc=max(mix(vec3(dot(wc,vec3(.2126,.7152,.0722))),wc,mix(1.,1.3,uWSat))*mix(vec3(1.),vec3(.9,1.04,1.03),uWSat),0.);   /* 海水：更饱和、往清透蓝绿偏 */
- diffuseColor.rgb=mix(mix(diffuseColor.rgb,wc,(1.-wFoam)*(1.-uLake)),lc,wLand);wFoam*=1.-wLand;}`);
+ {float dp=(uLake>.5||u2.x<0.||u2.x>1.||u2.y<0.||u2.y>1.)?600.:max(texture2D(tSh,u2).g,0.),n=wSmp(vW.xz,23.,vec2(.02,.013),.6).z,sb=exp(-dp/16.)*(1.-uLake),cs=wSmp(vW.xz,4.3,vec2(.03,.02),2.2).z;      /* 第 5 项：浅滩透出沙底（贴岸 30 米内偏沙绿，带一点水下光斑）；远海更深一档 */
+  wc=mix(wc,vec3(.30,.34,.22)*(.85+.4*cs),sb*.42);wc*=mix(1.,.82,smoothstep(160.,700.,dp)*(1.-uLake));
+  float fl=smoothstep(10.,2.5,dp)*(.7+.3*smoothstep(.35,.6,n))*(1.-uLake)*uFoam;wFoam=max(wFoam,fl);}   /* 沙滩边一圈连续的白浪线 */
+ diffuseColor.rgb=mix(mix(diffuseColor.rgb,wc,(1.-uLake)),vec3(.95,.97,.98),wFoam*(1.-uLake));
+ diffuseColor.rgb=mix(diffuseColor.rgb,lc,wLand);wFoam*=1.-wLand;}`);
       R('roughnessFactor=mix(roughnessFactor,.75,wFoam);', 'roughnessFactor=mix(roughnessFactor,.75,wFoam);roughnessFactor=mix(roughnessFactor,1.,wLand);');
-      R('vec3 wn=normalize(vec3(-g.x,1.,-g.y));', 'g*=1.-wLand;vec3 wn=normalize(vec3(-g.x,1.,-g.y));');
+      R('vec3 wn=normalize(vec3(-g.x,1.,-g.y));', 'g+=wSmp(p,1.7,vec2(.08,-.06),.9).xy*.32*uAmp*(1.-smoothstep(15.,110.,length(vW-cameraPosition)))*(1.-wFoam);g*=1.-wLand;vec3 wn=normalize(vec3(-g.x,1.,-g.y));');   // 第 5 项：贴近海面时多一层细碎小浪（只动法线，不动顶点：船和码头不会像浮在浪上）
       R('reflectedLight.indirectSpecular*=mix(1.,uGraze,smoothstep(.3,.95,gz));', 'reflectedLight.indirectSpecular*=mix(1.,uGraze,smoothstep(.3,.95,gz))*(1.-wLand)*mix(vec3(1.),vec3(.88,1.04,1.06),1.-uLake);reflectedLight.directSpecular*=1.-wLand;');
       R('*1.5*(1.-wFoam);}', `*1.5*(1.-wFoam)*(1.-wLand);}
 if(uGlint>.01){vec3 rv=reflect(-normalize(vViewPosition),normalize(normal)),sv=normalize((viewMatrix*vec4(uSunD,0.)).xyz);float gd=max(dot(rv,sv),0.);
- totalEmissiveRadiance+=uGlintC*(pow(gd,90.)*5.+pow(gd,14.)*.45)*uGlint*(1.-wLand)*(1.-wFoam);}`);
+ totalEmissiveRadiance+=uGlintC*(pow(gd,90.)*5.+pow(gd,14.)*.45)*uGlint*(1.-wLand)*(1.-wFoam);}
+if(uLake<.5){vec3 vv=normalize(vViewPosition),nn=normalize(normal);float fr=pow(1.-clamp(dot(nn,vv),0.,1.),5.);   /* 第 5 项：海面映天色——越平视越多（菲涅尔），被波纹打碎 */
+ vec3 rw=(vec4(reflect(-vv,nn),0.)*viewMatrix).xyz;vec3 sk=mix(uSkyH,uSkyM,smoothstep(0.,.35,rw.y));
+ totalEmissiveRadiance+=sk*fr*.55*uSRef*(1.-wLand)*(1.-wFoam);}`);
     };
     L.seaMat.needsUpdate = true;
   }

@@ -96,7 +96,7 @@ xmUI.charge = function ({label = '力度', speed = .9, sweet = [.6, .85], onRele
 };
 
 // ================= 角度：摆针来回摆，按一下锁定 =================
-xmUI.angle = function ({label = '角度', min = 35, max = 70, sweet = [50, 58], speed = 1.1, onLock, hint = '摆到绿区按空格锁定'} = {}) {
+xmUI.angle = function ({label = '角度', min = 35, max = 70, sweet = [50, 58], speed = .8, onLock, hint = '摆到绿区按空格锁定'} = {}) {
   const span = max - min, a0 = (sweet[0] - min) / span, a1 = (sweet[1] - min) / span;
   const el = mk('xsp-ang', `<div class="lb">${esc(label)}</div><div class="dial"><svg viewBox="0 0 200 110"><path class="arc" d="M10 100 A90 90 0 0 1 190 100"/><path class="sw" d=""/></svg><i class="needle"></i><b class="deg"></b></div><p>${esc(hint)}</p>`);
   const pt = f => {const a = Math.PI * (1 - f); return [100 + Math.cos(a) * 90, 100 - Math.sin(a) * 90];};   // f 0~1 对应左到右
@@ -126,7 +126,7 @@ xmUI.sportResult = function (r = {}) {
 ${r.record ? '<div class="seal">新纪录</div>' : ''}
 <div class="main">${esc(r.main || '')}</div>${r.sub ? `<div class="sub">${esc(r.sub)}</div>` : ''}
 ${r.rows && r.rows.length ? `<div class="bill">${r.rows.map(([k, v]) => `<div class="r"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` : ''}
-${r.prize ? `<div class="prize">破纪录奖金 <b>¥${esc(r.prize)}</b></div>` : ''}
+<div class="prize">本局获得 <b>¥${esc(r.prize || 0)}</b></div><p class="line">各项目首次建立纪录后，首次破纪录仅奖一次¥20；之后不重复发钱。</p>
 ${r.line ? `<p class="line">${esc(r.line)}</p>` : ''}
 <button class="ok">好的</button></div>`;
   resEl.querySelector('.ok').addEventListener('click', close);

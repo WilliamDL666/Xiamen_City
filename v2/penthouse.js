@@ -8,8 +8,8 @@
 // 平面在自己的坐标里：x 横向，z 朝海为正，y 从地板算起；整组按塔楼位置、朝海方向摆到世界里。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {buildUpper} from './penthouse_up.js?v=732';
-import {makePlayer, filmList} from './media.js?v=732';   // 影音室放片（玩法设计）
+import {buildUpper} from './penthouse_up.js?v=733';
+import {makePlayer, filmList} from './media.js?v=733';   // 影音室放片（玩法设计）
 
 export function makePenthouse(ctx, T) {
   const {THREE, scene, W, ground} = ctx;
@@ -872,7 +872,7 @@ export function makePenthouse(ctx, T) {
     {id: 'lights', x: -2.35, z: CZ1, r: 1.3, label: () => [`灯光场景：${SCN[scn].n} → ${SCN[(scn + 1) % SCN.length].n}`, '智能面板 · 全屋灯光'], act: () => {scn = (scn + 1) % SCN.length; applyScene(); toast('灯光场景 · ' + SCN[scn].n, SCN[scn].d); emit('lights');}},
     {id: 'curtain', x: 2.35, z: CZ1, r: 1.3, label: () => [curGoal ? '打开窗帘' : '关上窗帘', '智能面板 · 电动纱帘'], act: () => {curGoal = curGoal ? 0 : 1; toast(curGoal ? '纱帘慢慢合上' : '纱帘拉开，海景回来了'); emit('curtain');}},
     {id: 'piano', x: PNX, z: PNZ - .8, r: 1.3, label: () => ['坐下弹钢琴', '数字键 1-8 弹 do re mi · P 自动弹《茉莉花》'], act: () => seat({kind: 'piano', x: PNX, z: PNZ - .78, dy: -.5, face: [0, 1], pitch: -.35, out: [PNX - 1.3, PNZ - 1.2],
-      on: () => {keysEl.style.display = 'flex'; toast('三角钢琴', '鼓浪屿是钢琴之岛 · 数字键 1-8 弹音阶 · P 自动弹《茉莉花》 · F 起身'); emit('piano');}, off: () => {keysEl.style.display = 'none';}})},
+      on: () => {keysEl.style.display = 'flex'; toast('三角钢琴', '鼓浪屿是钢琴之岛 · 数字键 1-8 弹音阶 · P 自动弹《茉莉花》 · F 起身'); emit('piano');}, off: () => {keysEl.style.display = 'none'; ctx.miniGames?.pianoEnd();}})},
     {id: 'sofa', x: 0, z: LZ - 3.6, r: 1.7, label: () => ['坐沙发上看海', '体力慢慢恢复'], act: () => {const P = P_(), [lx, lz] = W2L(P.x, P.z); let a = Math.atan2(lz - LZ, lx); if (a < 0) a += 2 * Math.PI; a = Math.max(Math.PI + .5, Math.min(2 * Math.PI - .5, a));
       seat({kind: 'sit', x: Math.cos(a) * 3.65, z: LZ + Math.sin(a) * 3.65, dy: -.5, face: [-Math.cos(a), -Math.sin(a)], pitch: -.05, out: [Math.cos(a) * 2.6, LZ + Math.sin(a) * 2.6], on: () => toast('坐下来看海', '对面就是鼓浪屿 · F 起身')});}},
     {id: 'scope', x: TSX, z: TSZ, r: 1.3, label: () => ['用望远镜看海', '鼠标转方向'], act: () => seat({kind: 'scope', x: TSX, z: TSZ - .7, face: [0, 1], pitch: .02, out: [TSX, TSZ - 1.3], on: () => {cam.fov = 12; cam.updateProjectionMatrix(); toast('望远镜', '鼠标转方向找鼓浪屿、轮渡 · F 放下'); emit('scope');}, off: () => {cam.fov = 70; cam.updateProjectionMatrix();}})},
@@ -882,7 +882,7 @@ export function makePenthouse(ctx, T) {
       seat({kind: 'sit', x: TTX - .6, z: TTZ - .95, dy: -.6, face: [.3, 1], pitch: -.35, out: [TTX - .6, TTZ - 1.7]});
       if (window.xmUI && xmUI.hold) xmUI.hold('tea'); if (ctx.panelMode) ctx.panelMode('tea', true);   // 玩法设计：C 模式藏底栏、右侧 HUD（jobs.js）
         // UI设计 12-03：小游戏开着时弹窗排队、教学卡藏起来
-      import('./tea.js?v=732').then(m => m.openTea({scene: true, tea: '安溪铁观音', toast, onEnd: g => {
+      import('./tea.js?v=733').then(m => m.openTea({scene: true, tea: '安溪铁观音', toast, onEnd: g => {
         if (window.xmUI && xmUI.release) xmUI.release('tea'); if (ctx.panelMode) ctx.panelMode('tea', false);
         if (g.quit) {toast('这泡不泡了', `做完 ${g.steps || 0} 步 · ${g.score || 0} 分 · 不算数 · F 起身`); return;}
         ctx.emit?.('play_result', {id: 'tea', score: g.score});
@@ -933,8 +933,8 @@ export function makePenthouse(ctx, T) {
       e.stopImmediatePropagation(); return;
     }
     if (st && st.kind === 'piano') {
-      const m = /^Digit([1-8])$/.exec(e.code); if (m) {playKey(+m[1] - 1); e.stopImmediatePropagation(); return;}
-      if (e.code === 'KeyP') {autoPlay(); toast('《茉莉花》', '江南民歌 · 琴键会跟着亮'); e.stopImmediatePropagation(); return;}
+      const m = /^Digit([1-8])$/.exec(e.code); if (m) {playKey(+m[1] - 1); ctx.miniGames?.pianoNote(+m[1]); e.stopImmediatePropagation(); return;}
+      if (e.code === 'KeyP') {ctx.miniGames?.pianoEnd(); autoPlay(); toast('《茉莉花》', '江南民歌 · 琴键会跟着亮'); e.stopImmediatePropagation(); return;}
     }
     if (e.code === 'KeyE' && st && st.kind === 'movie') {movPick(); e.stopImmediatePropagation(); return;}          // 影音室：E 选片
     if (e.code === 'KeyE' && st && st.kind === 'ktv' && UP && UP.ktvOpen) {UP.ktvOpen(); e.stopImmediatePropagation(); return;}   // KTV：E 点歌
