@@ -11,8 +11,9 @@
 //   剪刀扶梯三部，都在商业街靠里一侧（z −14～−10.4），往 +x 上：B1→L1 和 L2→L3 在 x 12～21，L1→L2 在 x 24～33
 // 二期圆楼 4 层通高中庭（蓝色 LED 屏、展车、周大福岛柜）这一轮没做，见 docs/会话笔记/SM建模-当前状态.md「室内」一节
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeMallAct, walkSpots} from './mall_act.js?v=767';   // 12-10 店里能交互（点餐、买票、逛店）
-import {makeLifts} from './lift.js?v=767';
+import {makeMallAct, walkSpots} from './mall_act.js?v=768';   // 12-10 店里能交互（点餐、买票、逛店）
+import {makeLifts} from './lift.js?v=768';
+import {SHOPKIT} from './sm_shopkit.js?v=768';   // 地编 12-12 第 ③ 批：书店、数码、童装、家居的店内摆法（生图建模同意）
 
 // 能走进去的店（店名照用户实拍整理的参考）：每家挑「同一层、离 (x, z) 最近的那段铺位」的 n 间
 export const SM_SHOPS = [
@@ -22,6 +23,11 @@ export const SM_SHOPS = [
   {id: 'sm_nike', name: 'Nike', en: 'JUST DO IT', k: 1, n: 2, x: 44, z: -20, kind: 'sport', col: ['#111111', '#ffffff']},
   {id: 'sm_mcd', name: '麦当劳', en: "McDonald's", k: 2, n: 2, x: -44, z: 0, kind: 'burger', col: ['#d52b1e', '#ffc72c']},
   {id: 'sm_hm', name: 'H&M', en: 'FASHION', k: 2, n: 2, x: 4, z: -20, kind: 'cloth', col: ['#e50010', '#ffffff']},
+  // 地编 12-12 第 ③ 批（总策划：每层 2～3 家主力店，先补 L3；新店用自拟名）：店内摆法在 sm_shopkit.js
+  {id: 'sm_book', name: '鹭岛书房', en: 'BOOKS · CAFE', k: 3, n: 2, x: -36, z: 0, kind: 'book', col: ['#2f4a3a', '#f2e6c8']},
+  {id: 'sm_digital', name: '海峡数码', en: 'DIGITAL · 手机 电脑 家电', k: 3, n: 2, x: 36, z: -20, kind: 'digital', col: ['#18263a', '#7fd3ff']},
+  {id: 'sm_kidswear', name: '童趣衣橱', en: 'KIDS WEAR', k: 3, n: 1, x: -52, z: -20, kind: 'kidswear', col: ['#f6a623', '#ffffff']},
+  {id: 'sm_home', name: '屿居家居', en: 'HOME · LIVING', k: 2, n: 2, x: 52, z: 0, kind: 'home', col: ['#6b5a48', '#f4ecdf']},
 ];
 
 export const SM1_OZ = 3.0;   // 新 sm1.glb 原点 = 老外壳本地 (0, −3)：外壳本地 = 老本地 + (0, 3)
@@ -111,7 +117,7 @@ export function makeSmIn(ctx, P0 = {}) {
   const vcM = MS({vertexColors: true, roughness: .6, emissive: '#3a3a3a', emissiveIntensity: .35, side: T.DoubleSide});
   const stepTex = (() => {const [c, g] = cv(64, 64); g.fillStyle = '#26282b'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#383b3f'; for (let x = 2; x < 64; x += 6) g.fillRect(x, 0, 3, 64); g.fillStyle = '#e8c23a'; g.fillRect(0, 0, 64, 5); g.fillRect(0, 0, 4, 64); g.fillRect(60, 0, 4, 64); return ctex(c);})();
   const stepM = MS({map: stepTex, metalness: .6, roughness: .35, side: T.DoubleSide});
-  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=767'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;   // 店内图（世茂、万象城共用，4×4 格）
+  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=768'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;   // 店内图（世茂、万象城共用，4×4 格）
   const inM = new T.MeshBasicMaterial({map: inT, color: '#f4f6f8', side: T.DoubleSide}); inM.userData.toy = true;   // 双面：两排铺位的面朝向不同
   // 招牌：一行一种。一般铺位：深灰门楣 + 发光白字（只写品类）；能走进去的店：品牌色底 + 品牌字
   const GEN = [['女装', 7], ['男装', 7], ['运动鞋', 15], ['童装', 7], ['眼镜', 3], ['美妆', 13], ['手机数码', 12], ['奶茶', 11], ['面包', 2], ['咖啡', 6], ['火锅', 14], ['书店', 10], ['家居', 9], ['玩具', 0], ['银饰', 8], ['箱包', 9], ['内衣', 13], ['小吃', 1]];
@@ -248,7 +254,7 @@ export function makeSmIn(ctx, P0 = {}) {
     const cy = (m, u, v, r0, r1, h, yb, seg, c) => {const [x, z] = P(u, v); cyl(m, x, y0 + yb, z, r0, r1, h, seg, c);};
     const ic = (m, u, v, r, y, c, det = 0) => {const [x, z] = P(u, v); ico(m, x, y0 + y, z, r, c, det);};
     const blk = (u, v, wu, dv) => w.blk.push([u - wu / 2 - .25, u + wu / 2 + .25, v - dv / 2 - .25, v + dv / 2 + .25]);
-    const pal = {market: ['#eef2f6', '#f8f9fa', '#0071ce'], food: ['#f3e6d2', '#fbf4ea', '#d9482b'], jewel: ['#f6f1ea', '#fbf8f3', '#b01e2a'], sport: ['#e9eaec', '#f6f6f6', '#1d1d1f'], burger: ['#f6efe2', '#fff8ec', '#d52b1e'], cloth: ['#f3f1ee', '#fbfaf8', '#e50010']}[S.kind];
+    const pal = {market: ['#eef2f6', '#f8f9fa', '#0071ce'], food: ['#f3e6d2', '#fbf4ea', '#d9482b'], jewel: ['#f6f1ea', '#fbf8f3', '#b01e2a'], sport: ['#e9eaec', '#f6f6f6', '#1d1d1f'], burger: ['#f6efe2', '#fff8ec', '#d52b1e'], cloth: ['#f3f1ee', '#fbfaf8', '#e50010']}[S.kind] || (SHOPKIT.pal && SHOPKIT.pal[S.kind]) || ['#f2efe8', '#faf8f4', S.col[0]];
     const row = GEN.length + SM_SHOPS.indexOf(S), sv0 = 1 - (row + 1) / NROW, sv1 = 1 - row / NROW, fl = (w.tx * w.nz - w.tz * w.nx) < 0;
     q(signM, [[-hw + .3, -.09, Hg + .1], [hw - .3, -.09, Hg + .1], [hw - .3, -.09, Hc - .1], [-hw + .3, -.09, Hc - .1]], fl ? [[1, sv0], [0, sv0], [0, sv1], [1, sv1]] : [[0, sv0], [1, sv0], [1, sv1], [0, sv1]]);
     q(frameM, [[-hw, -.06, Hg], [hw, -.06, Hg], [hw, -.06, Hc], [-hw, -.06, Hc]]);
@@ -286,7 +292,7 @@ export function makeSmIn(ctx, P0 = {}) {
       for (const s of [-1, 1]) {const u = s * (hw - .7); b(steelM, u, 5.2, .05, .05, 7.2, 1.55); for (let i = 0; i < 16; i++) b(vcM, u, 1.9 + i * .43, .5, .95 - rnd() * .2, .06, .6, pick(['#e8e2d6', '#3d4a5a', '#a35a4a', '#d9c4a8', '#2a2b2f', '#7a8b6a', '#e50010'])); blk(u, 5.2, .8, 7.4);}
       for (const u of [-2.2, 2.2]) {b(vcM, u, 4.6, 1.6, .85, 1, 0, '#f4f1ea'); for (let i = 0; i < 4; i++) b(vcM, u - .55 + i * .37, 4.6, .3, .12 + rnd() * .1, .5, .85, pick(['#f4efe6', '#3d4a5a', '#c98d5e', '#e50010'])); blk(u, 4.6, 1.6, 1);}
       q(steelM, [[-1.5, D - .05, .15], [1.5, D - .05, .15], [1.5, D - .05, 2.6], [-1.5, D - .05, 2.6]]);
-    }
+    } else if (SHOPKIT[S.kind]) SHOPKIT[S.kind]({T, b, q, cy, ic, blk, P, w, hw, D, Hc, Hg, y0, ry, rnd, pick, pal, M: {vcM, steelM, glassM, frameM, whiteM, coveM, shopGlassM}, host: inner, S, BASE, ctx});   // 地编 12-12 第 ③ 批
   }
 
   // ---- 剪刀扶梯：玻璃扶手栏板 + 不锈钢侧板、黑梯级（会走）；底下斜白板（L1→L2 那部印黄色像素广告）；楼上扶梯洞玻璃栏杆 ----

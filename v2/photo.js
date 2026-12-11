@@ -1,4 +1,4 @@
-import {makePostcards} from './postcards.js?v=767';
+import {makePostcards} from './postcards.js?v=768';
 // 拍照模式（外包任务书 2 · 2026-12-03；任务书 9 收尾：连弹窗一起藏、相册缩略图、G 九宫格）
 //   按 K 进/退出；1–4 切滤镜；G 九宫格；滚轮远近；空格拍照
 //   照片存 IndexedDB（库 xm_photos，最多 60 张，超了删最旧的）；手机「相册」App 读同一份库

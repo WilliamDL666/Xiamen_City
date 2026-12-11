@@ -9,8 +9,8 @@
 //   · 商店：服装、运动店买了当场穿上（ctx.wear.set）并进背包；周大福首饰、超市零食日用品进背包（能吃的直接走 food）
 // 宿主坐标：spots 全在宿主本地坐标（toW 换到世界），y 是本地楼面高度；F = {ox, oz, tx, tz, nx, nz}，n 朝店里，店的范围 u ∈ [u0, u1]、v ∈ [v0, v1]
 // 调试：ctx.mallAct = {list(), run(i)}（qa 用来逐家按一遍）
-import {makeRacer} from './pcgame.js?v=767';
-import {makePlayer, filmList} from './media.js?v=767';
+import {makeRacer} from './pcgame.js?v=768';
+import {makePlayer, filmList} from './media.js?v=768';
 
 const FONT = '"Microsoft YaHei","PingFang SC","SimHei",sans-serif';
 const F_ = (n, p, st, dish, id) => ({n, p, st, dish, kind: 'food', id});
@@ -244,7 +244,8 @@ function makeUI(ctx) {
 }
 
 // ---------- 万象城、SM 一期：能进的店（WALK：门口中点 mx, mz、沿店面 t、朝外 n、半宽 hw、进深 D、楼层 k）→ spots ----------
-const KIND = {market: ['shop', 'market', '🛒'], food: ['menu', 'food', '🍜'], cafe: ['menu', 'cafe', '☕'], burger: ['menu', 'burger', '🍔'], jewel: ['shop', 'jewel', '💍'], sport: ['shop', 'sport', '👟'], cloth: ['shop', 'cloth', '👕'], kids: ['kids', 'kids', '🎠']};
+const KIND = {market: ['shop', 'market', '🛒'], food: ['menu', 'food', '🍜'], cafe: ['menu', 'cafe', '☕'], burger: ['menu', 'burger', '🍔'], jewel: ['shop', 'jewel', '💍'], sport: ['shop', 'sport', '👟'], cloth: ['shop', 'cloth', '👕'], kids: ['kids', 'kids', '🎠'],
+  book: ['shop', 'book', '📚'], digital: ['shop', 'digital', '📱'], home: ['shop', 'home', '🛋'], kidswear: ['shop', 'kidswear', '🧸']};   // 地编 12-12 第 ③ 批（菜单在 sm_shopkit.js 往 MENUS 里填）
 export function walkSpots(WALK, LV, o = {}) {
   const out = [];
   for (const w of WALK) {const S = w.spec, F = {ox: w.mx, oz: w.mz, tx: w.tx, tz: w.tz, nx: -w.nx, nz: -w.nz}, y = LV[w.k], shop = {id: S.id, name: S.name, kind: S.kind};

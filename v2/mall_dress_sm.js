@@ -97,13 +97,15 @@ export function dressSm(ctx, I) {
         const br = k === 2 && nz === -1 && Math.abs(m[0] - 68) < 1;
         if (lift || br) continue;
         nUnits++;
+        // 能走进去的店（sm_in.js 的 WALK，第 ③ 批又加了 4 家）：橱窗光锥、店内陈列光斑、玻璃高光不加（会飘在店里），倒影、柱子、灯槽照加
+        const walk = (I.WALK || []).some(wk => wk.k === k && wk.nx === nx && wk.nz === nz && Math.abs((m[0] - wk.mx) * wk.tx + (m[1] - wk.mz) * wk.tz) < wk.hw && Math.abs((m[0] - wk.mx) * nx + (m[1] - wk.mz) * nz) < 1);
         const a = P(s0 + .35), b = P(s0 + ul - .35);
         // 1 地面倒影
         const escHere = nz === 1 && E.some(e => (e.k === k || e.k + 1 === k) && s0 + S.a[0] < e.x1 + 1 && s0 + ul + S.a[0] > e.x0 - 1);
         if (!escHere) {const A = off(a, -.06), B = off(b, -.06), A2 = off(a, -4.2), B2 = off(b, -4.2), yy = y0 + .012;
           quad('refl', [[A[0], yy, A[1]], [B[0], yy, B[1]], [B2[0], yy, B2[1]], [A2[0], yy, A2[1]]], [[0, 0], [1, 0], [1, 1], [0, 1]]);}
         // 2 射灯（两束）
-        for (const f of [.3, .7]) {const s = s0 + ul * f, c = off(P(s), .26), w = off(P(s), .43);
+        if (!walk) for (const f of [.3, .7]) {const s = s0 + ul * f, c = off(P(s), .26), w = off(P(s), .43);
           cone('cone', c[0], c[1], yg - .05, y0 + .02, .05, .62);
           const h = .8; quad('pool', [[c[0] - h, y0 + .015, c[1] - h], [c[0] + h, y0 + .015, c[1] - h], [c[0] + h, y0 + .015, c[1] + h], [c[0] - h, y0 + .015, c[1] + h]]);
           const L0 = [w[0] - tx * .9, w[1] - tz * .9], L1 = [w[0] + tx * .9, w[1] + tz * .9], yb = y0 + .15, yt = y0 + 2.5;
@@ -111,7 +113,7 @@ export function dressSm(ctx, I) {
         // 3 门头描边 + 玻璃高光
         const A3 = off(P(s0 + .25), -.13), B3 = off(P(s0 + ul - .25), -.13);
         for (const [ya, yb] of [[yg - .02, yg + .05], [y1 - .09, y1 - .02]]) quad('trim', [[A3[0], ya, A3[1]], [B3[0], ya, B3[1]], [B3[0], yb, B3[1]], [A3[0], yb, A3[1]]], [[0, 0], [ul, 0], [ul, .2], [0, .2]]);
-        for (const [f, wd] of [[.18, .32], [.62, .18]]) {const s = s0 + ul * f, p0 = off(P(s), .01), p1 = off(P(s + 1.3), .01), p2 = off(P(s + 1.3 + wd), .01), p3 = off(P(s + wd), .01);
+        if (!walk) for (const [f, wd] of [[.18, .32], [.62, .18]]) {const s = s0 + ul * f, p0 = off(P(s), .01), p1 = off(P(s + 1.3), .01), p2 = off(P(s + 1.3 + wd), .01), p3 = off(P(s + wd), .01);
           quad('hi', [[p0[0], y0 + .3, p0[1]], [p3[0], y0 + .3, p3[1]], [p2[0], yg - .3, p2[1]], [p1[0], yg - .3, p1[1]]]);}
       }
     }
