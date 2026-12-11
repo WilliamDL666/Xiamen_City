@@ -6,16 +6,38 @@
 // 家具全用「按材质合批」的盒子、圆柱（InstancedMesh），一套房几十次绘制
 // 交互（按 F）：床睡觉、灶台做饭（煮面 / 家常菜小游戏 homecook.js）、电视（media.js）、洗澡、冰箱（grocery.js）、泡茶、洗衣机……
 //   没买的是样板间：能参观、开电视，睡觉做饭洗澡这些提示「买下后可用」
-import {sharedUI} from './mall_act.js?v=761';
-import {makePlayer, filmList} from './media.js?v=761';
+import {sharedUI} from './mall_act.js?v=762';
+import {makeWarp, OLDHOME} from './home_plans.js?v=762';
+import {makePlayer, filmList} from './media.js?v=762';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const FONT = '"PingFang SC","Microsoft YaHei",sans-serif';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const DIRS = {N: [0, 1], S: [0, -1], E: [1, 0], W: [-1, 0]};
 
+// ---------- 房子放大（生图建模 12-12，总策划「我的房产还是很小，看起来很狭窄」）----------
+// 户型坐标照旧写（老尺寸），makeWarp 把它换成放大后的坐标：墙线 × k；离墙线 R 米以内的东西「贴着那面墙」（和墙的距离不变），
+// 别的按比例往外挪、大小不变（家具不放大，屋子中间空出来）。一段东西两头都贴墙（地板、天花、墙、墙砖）就跟着拉长。
+// 门：宽至少 0.9、高 2.1，不拉长；窗、宽于 1.4 米的门洞按比例放大。rigid(u, v, fn)：一组家具（床 + 床头柜、L 形橱柜）整组平移。
+// k = 1 时什么都不变。楼外壳（各 home_*.js）用同一个 W，外立面窗户和室内对得上。
+export {makeWarp, OLDHOME};
+// 进了房子：近裁剪面 0.1（main.js 每帧按走路设 0.3；这里在真正画之前再改一次，出门就不管了）
+let nearHooked = false;
+function hookNear(ctx) {if (nearHooked || !ctx.scene) return; nearHooked = true; const sc = ctx.scene, prev = sc.onBeforeRender;
+  sc.onBeforeRender = function (r, s, cam, ...a) {if (prev) prev.call(this, r, s, cam, ...a);
+    const P = ctx.__P, fl = ctx.homeFlats; if (!P || !fl || !cam || cam !== ctx.camera || !(ctx.getMode && ctx.getMode() === 'walk')) return;
+    let inn = false; for (const id in fl) if (fl[id].warped && fl[id].inside(P)) {inn = true; break;}
+    if (inn && cam.near !== .1) {cam.near = .1; cam.updateProjectionMatrix();}};}
+// 第一次用放大后的房子：先把和家有关的存档备份一份到 xm.homes.bak（总策划 12-12：湖畔是现在住的家，换算之前先备份）
+function backupHomes() {try {if (localStorage.getItem('xm.homes.bak')) return; const o = {t: Date.now(), v: 759};
+  for (let i = 0; i < localStorage.length; i++) {const key = localStorage.key(i); if (/^xm\.(homes?|life|pets?|petbox|jinshang)/.test(key)) o[key] = localStorage.getItem(key);}
+  localStorage.setItem('xm.homes.bak', JSON.stringify(o));} catch (e) {}}
+
 export function makeFlat(ctx, S) {
   const {THREE: T, scene} = ctx;
+  const WP = S.warp || makeWarp(1); if (WP.k !== 1) {backupHomes(); hookNear(ctx);}
+  if (S.bb && WP.k !== 1) {const [a, c] = WP.eu(S.bb[0], S.bb[2]), [b, d] = WP.ev(S.bb[1], S.bb[3]); S.bb = [a, b, c, d];}
+  if (WP.k !== 1) {S.W = WP.u(S.W); S.D = WP.v(S.D);}
   const O = S.O, ca = Math.cos(O.a), sa = Math.sin(O.a), Y = O.y, H = S.H || 2.8;
   const L2W = (u, v) => [O.x + u * ca - v * sa, O.z - u * sa - v * ca];
   const W2L = (x, z) => {const dx = x - O.x, dz = z - O.z; return [dx * ca - dz * sa, -dx * sa - dz * ca];};
@@ -276,7 +298,7 @@ export function makeFlat(ctx, S) {
   };
   let hold = null;
   async function homeCook(dish, at) {
-    try {const m = await import('./homecook.js?v=761'); const P = ctx.__P; hold = P ? {x: P.x, y: P.y, z: P.z} : null; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
+    try {const m = await import('./homecook.js?v=762'); const P = ctx.__P; hold = P ? {x: P.x, y: P.y, z: P.z} : null; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
       if (ctx.panelMode) ctx.panelMode('homecook', true); if (window.xmUI && xmUI.hold) xmUI.hold('homecook');
       const done = () => {hold = null; if (ctx.panelMode) ctx.panelMode('homecook', false); if (window.xmUI && xmUI.release) xmUI.release('homecook');};
       m.openHomeCook({dish, scene: false, allowAgain: false, toast, finishText: '吃掉', onClose: done, onEnd: r => {done(); if (!r || r.quit) return;
@@ -294,7 +316,7 @@ export function makeFlat(ctx, S) {
     const ry = y - Y; for (const r of SOLID) if (u >= r[0] && u <= r[2] && v >= r[1] && v <= r[3] && ry + 1.6 > r[4] && ry < r[5]) return true; return false;});   // SOLID 的高度是相对地板的
   (ctx.surfaces = ctx.surfaces || []).push((x, z, yNow) => {if (!built || Math.abs(yNow - Y) > 2.5) return null; const [u, v] = W2L(x, z); return walkable(u, v) ? Y : null;});
   (ctx.freeZones = ctx.freeZones || []).push((x, z, y) => {if (!built || y < Y - 1 || y > Y + H) return false; const [u, v] = W2L(x, z); return u > S.bb[0] - .5 && u < S.bb[2] + .5 && v > S.bb[1] - .5 && v < S.bb[3] + .5;});
-  (ctx.homeFlats = ctx.homeFlats || {})[S.id] = {home: S.home || S.id, name: S.name, doors: DOORS, solids: SOLID, walkable: (u, v) => walkable(u, v), inside: P => !!P && inside(P.x, P.z, P.y), L2W, W2L, Y, litPatch: m => api.litPatch(m)};   // litPatch：地编 12-11 要给宠物和用品材质接室内补光（api 在下面定义，调用时已经有了）
+  (ctx.homeFlats = ctx.homeFlats || {})[S.id] = {home: S.home || S.id, name: S.name, doors: DOORS, solids: SOLID, walkable: (u, v) => walkable(u, v), inside: P => !!P && inside(P.x, P.z, P.y), L2W, W2L, Y, warped: WP.k !== 1, litPatch: m => api.litPatch(m)};   // litPatch：地编 12-11 要给宠物和用品材质接室内补光（api 在下面定义，调用时已经有了）
   (ctx.fTake = ctx.fTake || []).push(() => !!near && walkMode());
 
   addEventListener('keydown', e => {   // 在屋里按 E：开关灯
@@ -335,7 +357,30 @@ export function makeFlat(ctx, S) {
     // 生图建模 12-11 装修：后加的家具（建完以后才挂上去的）也要吃室内灯、夜里变暖；家具碰撞能删
     findIA: id => IA.find(o => o.id === id), dims: () => [S.W, S.D],   // 生图建模 12-11：宠物用品纸箱找门口空地用
     litPatch: m => {litPatch(m); if (!m.userData.warmed) {m.userData.warmed = true; WARM.push(m); lastK = -1;}}, solids: SOLID};
-  function ensure() {if (built) return; built = true; S.build(api); finalize(); lastK = -1; lightUpdate(); g.updateMatrixWorld(true);
+  // 给各 home_*.js 的 build 用的那份：坐标照老户型写，这里换成放大后的（内部函数之间互相调用不再换）
+  const U_ = WP.u, V_ = WP.v, EU = WP.eu, EV = WP.ev;
+  const wapi = WP.k === 1 ? Object.assign(api, {W: WP, rigid: WP.rigid}) : Object.assign({}, api, {W: WP, rigid: WP.rigid,
+    L2W: (u, v) => L2W(U_(u), V_(v)),
+    B: (u0, u1, y0, y1, v0, v1, c) => {const [a, b] = EU(u0, u1), [cc, d] = EV(v0, v1); return B(a, b, y0, y1, cc, d, c);},
+    Cy: (u, v, ...a) => Cy(U_(u), V_(v), ...a), Cn: (u, v, ...a) => Cn(U_(u), V_(v), ...a),
+    Sp: (u, y, v, ...a) => Sp(U_(u), y, V_(v), ...a), E: (u, y, v, ...a) => E(U_(u), y, V_(v), ...a),
+    one: (geo, m, u, y, v, ry) => one(geo, m, U_(u), y, V_(v), ry),
+    fr: (u, v, dir) => fr(U_(u), V_(v), dir),
+    floor: (u0, v0, u1, v1, ...a) => {const [a0, a1] = EU(u0, u1), [b0, b1] = EV(v0, v1); return floor(a0, b0, a1, b1, ...a);},
+    ceiling: (u0, v0, u1, v1, ...a) => {const [a0, a1] = EU(u0, u1), [b0, b1] = EV(v0, v1); return ceiling(a0, b0, a1, b1, ...a);},
+    wall: (u0, v0, u1, v1, ops = [], o = {}) => {const alongU = Math.abs(v1 - v0) < 1e-6;
+      if (alongU) {const [a, b] = EU(u0, u1), c = V_(v0); return wall(a, c, b, c, ops.map(x => WP.op(x, 'u')), o);}
+      const [a, b] = EV(v0, v1), c = U_(u0); return wall(c, a, c, b, ops.map(x => WP.op(x, 'v')), o);},
+    tiles: (u0, v0, u1, v1, ...a) => {const [a0, a1] = EU(u0, u1), [b0, b1] = EV(v0, v1); return tiles(a0, b0, a1, b1, ...a);},
+    picture: (u, v, ...a) => picture(U_(u), V_(v), ...a), fan: (u, v, ...a) => fan(U_(u), V_(v), ...a), lamp: (u, v, ...a) => lamp(U_(u), V_(v), ...a),
+    tube: (u, v, ...a) => tube(U_(u), V_(v), ...a), panel: (u, v, ...a) => panel(U_(u), V_(v), ...a), pool: (u, v, ...a) => pool(U_(u), V_(v), ...a),
+    lightAt: (u, v, ...a) => lightAt(U_(u), V_(v), ...a), puff: (u, y, v, ...a) => puff(U_(u), y, V_(v), ...a),
+    addTV: (u, v, ...a) => addTV(U_(u), V_(v), ...a),
+    addWalk: (u0, v0, u1, v1) => {const [a0, a1] = EU(u0, u1), [b0, b1] = EV(v0, v1); return addWalk(a0, b0, a1, b1);},
+    addSolid: (u0, v0, u1, v1, ...a) => {const [a0, a1] = EU(u0, u1), [b0, b1] = EV(v0, v1); return addSolid(a0, b0, a1, b1, ...a);},
+    addIA: o => addIA(Object.assign(o, {u: U_(o.u), v: V_(o.v)})),
+    KIT: Object.assign({}, KIT, Object.fromEntries(['cook', 'shower', 'bath', 'tea'].map(n => [n, (at, ...a) => KIT[n](at ? [U_(at[0]), V_(at[1])] : at, ...a)])))});
+  function ensure() {if (built) return; built = true; S.build(wapi); finalize(); lastK = -1; lightUpdate(); g.updateMatrixWorld(true);
     // 室内灯光：包围盒、灯位、世界 → 户型的矩阵；把屋里的不透明材质都接上（灯多于 NL 盏时留前面的）
     HL.uHInv.value.copy(g.matrixWorld).invert(); HL.uHBox.value.set(S.bb[0], S.bb[1], S.bb[2], S.bb[3]); HL.uHN.value = Math.min(NL, LP.length);
     LP.slice(0, NL).forEach(([u, v, y, r], i) => HL.uHP.value[i].set(u, v, y, r));

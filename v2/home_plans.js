@@ -142,6 +142,56 @@ export const PLANS = {
     door: [0, 4.5, 'W']},
 };
 
+// ---------- 房子放大（生图建模 12-12）：makeWarp 见下面；户型图跟建模用同一套墙线换算 ----------
+// ?oldhome：看放大前的样子（对比图用）
+export const OLDHOME = typeof location !== 'undefined' && /[?&]oldhome\b/.test(location.search);
+export function makeWarp(k = 1, LU = [], LV = [], R = .5) {
+  if (OLDHOME) k = 1;
+  let RIG = null;
+  const near = (x, L) => {let best = null, bd = R; for (const w of L) {const d = Math.abs(x - w); if (d < bd) {bd = d; best = w;}} return best;};
+  const pt = (x, L, i) => {if (RIG && RIG[i] !== null) return x + RIG[i]; const w = near(x, L); return w === null ? x * k : x + w * (k - 1);};
+  const ext = (a, b, L, i) => {const lo = Math.min(a, b), hi = Math.max(a, b); let A, B;
+    if (RIG && RIG[i] !== null) {A = lo + RIG[i]; B = hi + RIG[i];}
+    else {const wa = near(lo, L), wb = near(hi, L);
+      if (wa !== null && wb !== null) {A = lo + wa * (k - 1); B = hi + wb * (k - 1);}
+      else if (wa !== null) {A = lo + wa * (k - 1); B = A + hi - lo;}
+      else if (wb !== null) {B = hi + wb * (k - 1); A = B - (hi - lo);}
+      else {const c = (lo + hi) / 2 * k; A = c - (hi - lo) / 2; B = c + (hi - lo) / 2;}}
+    return a <= b ? [A, B] : [B, A];};
+  const W = {k, LU, LV, u: x => pt(x, LU, 0), v: x => pt(x, LV, 1), eu: (a, b) => ext(a, b, LU, 0), ev: (a, b) => ext(a, b, LV, 1),
+    // 门洞：不拉长，至少 0.9 宽，加宽时往离墙远的那边加
+    door: (a, b, axis) => {if (k === 1 && !RIG) return [a, b]; const L = axis === 'u' ? LU : LV, i = axis === 'u' ? 0 : 1, w = b - a, nw = Math.max(w, .9);
+      if (RIG && RIG[i] !== null) return [a + RIG[i], a + RIG[i] + nw];
+      const wa = near(a, L), wb = near(b, L), [A, B] = ext(a, b, L, i);
+      if (wa !== null && (wb === null || Math.abs(a - wa) <= Math.abs(b - wb))) {const a2 = a + wa * (k - 1); return [a2, a2 + nw];}
+      if (wb !== null) {const b2 = b + wb * (k - 1); return [b2 - nw, b2];}
+      const c = (A + B) / 2; return [c - nw / 2, c + nw / 2];},
+    // 墙上的洞 [a, b, y0, y1, 类型, ...]：门（带门扇或窄于 1.4）→ door；窗、宽门洞 → 按比例
+    op: (o, axis) => {const [a, b, y0, y1, kind] = o, r = o.slice(); if (k === 1 && !RIG) return r;
+      if ((kind === 'door' && (o[5] || b - a < 1.4))) {[r[0], r[1]] = W.door(a, b, axis); if (y1 >= 1.9 && y1 < 2.1) r[3] = 2.1;}
+      else if (RIG && RIG[axis === 'u' ? 0 : 1] !== null) {const d = RIG[axis === 'u' ? 0 : 1]; r[0] = a + d; r[1] = b + d;}
+      else {r[0] = a * k; r[1] = b * k;}
+      return r;},
+    // ax：'uv' 两个方向都整组平移；'u' / 'v' 只锁这个方向（另一个方向照常放大，比如楼梯：宽度跟着放大，踏步方向不拉开）
+    rigid: (u, v, fn, ax = 'uv') => {if (RIG) return fn(); RIG = [ax.includes('u') ? pt(u, LU, 0) - u : null, ax.includes('v') ? pt(v, LV, 1) - v : null]; try {return fn();} finally {RIG = null;}}};
+  return W;
+}
+
+// 莲坂 ×1.3、上城 ×1.3、湖畔 ×1.12（总策划 12-12）；墙线和 home_<id>.js 里的一样（室内那部分）。门宽至少 0.9
+export const SCALE = {
+  lianban: {k: 1.3, u: [0, 2.9, 3.6, 5.1, 6.8, 7.8, 10.6], v: [-1.2, 0, 3.4, 3.6, 4.8, 5.4, 8], area: '建面约 105 ㎡（放大后）'},
+  shangcheng: {k: 1.3, u: [0, 1.2, 2.8, 4.0, 7.4, 8.6, 9.0, 10.6, 11.6, 15.6], v: [0, 3.6, 4.1, 6.0, 8.6, 10.0], area: '建面约 185 ㎡（放大后）'},
+  hupan: {k: 1.12, u: [0, 2.45, 3.8, 5.2, 6.9, 9.9, 12.3, 13.3, 14, 14.3, 16, 20, 22], v: [0, 2.0, 4.3, 5.2, 6.3, 7.6, 9.75, 10.5, 10.7], area: '建面约 213 ㎡（放大后）'},
+};
+for (const id in SCALE) {const P = PLANS[id], C = SCALE[id]; if (!P || OLDHOME) continue; const Wp = makeWarp(C.k, C.u, C.v);
+  P.W = Wp.u(P.W); P.D = Wp.v(P.D); P.area = C.area;
+  P.rooms = P.rooms.map(([n, u0, v0, u1, v1, ...r]) => {const [a, b] = Wp.eu(u0, u1), [c, d] = Wp.ev(v0, v1); return [n, a, c, b, d, ...r];});
+  P.win = (P.win || []).map(([u0, v0, u1, v1]) => v0 === v1 ? [u0 * C.k, Wp.v(v0), u1 * C.k, Wp.v(v1)] : [Wp.u(u0), v0 * C.k, Wp.u(u1), v1 * C.k]);
+  P.doors = (P.doors || []).map(([u0, v0, u1, v1, ...r]) => {const wide = r[1] === 0 || r[1] === 's';
+    if (v0 === v1) {const [a, b] = wide ? [u0 * C.k, u1 * C.k] : Wp.door(u0, u1, 'u'); return [a, Wp.v(v0), b, Wp.v(v1), ...r];}
+    const [a, b] = wide ? [v0 * C.k, v1 * C.k] : Wp.door(v0, v1, 'v'); return [Wp.u(u0), a, Wp.u(u1), b, ...r];});
+  P.furn = (P.furn || []).map(([t, u, v, ...r]) => [t, Wp.u(u), Wp.v(v), ...r]);}
+
 // ---------- 户型图（照贝壳 / 链家 / 安居客挂牌户型图的画法）----------
 // 白底；粗黑实心墙（外墙厚、内墙薄）；窗是墙上留空 + 细三线；门画门扇 + 开启弧线，推拉门画两条错开的细框；阳台浅蓝底 + 外沿栏杆双线；
 // 家具用简笔图标；每间写房间名 + 面积；四周标尺寸线（毫米）；右上指北针；底部写户型、建筑面积
