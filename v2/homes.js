@@ -7,8 +7,8 @@
 // 买下的可以「设为家」：开局在家门口出生；按 H 打开「房产」菜单，能回家、买房、去参观；在家里的床上睡觉不收钱
 // 对外接口（给 UI设计 的「房产」App）：ctx.homes = {HOMES, state(), buy(id), setHome(id), goHome(), visit(id), sleepGate(), open(), close()}；状态变了发 ctx.emit('homes', state)
 // 存档 xm.homes = {owned: [id], cur: id | null}
-import {ENTRANCES} from './entrances.js?v=729';
-import {PLANS, planURL} from './home_plans.js?v=729';   // 生图建模 12-10 房地产一期：户型图
+import {ENTRANCES} from './entrances.js?v=730';
+import {PLANS, planURL} from './home_plans.js?v=730';   // 生图建模 12-10 房地产一期：户型图
 
 export function makeHomes(ctx) {
   const {THREE, scene} = ctx;
@@ -165,15 +165,15 @@ export function makeHomes(ctx) {
   // 置物架（shelf.js）用：玩家现在是不是在自己买下的家里（帝景苑 / 康莱德套房按室内判断，民宿按门口 10 米）
   const inHome = () => {const w = where(); if (w && S.owned.includes(w)) return w; const P = ctx.__P, d = HOMES[0].door; if (P && S.owned.includes('bnb') && Math.hypot(P.x - d.x, P.z - d.z) < 10 && Math.abs(P.y - ctx.ground(d.x, d.z)) < 2) return 'bnb'; return null;};
   // 玩法设计 12-03：家里的置物架、送手信给熟人（《玩法设计-背包物品用途方案》）
-  import('./shelf.js?v=729').then(m => m.makeShelf(ctx)).catch(e => console.error('置物架', e));
-  import('./jobs.js?v=729').then(m => m.makeJobs(ctx)).catch(e => console.error('打工', e));   // 玩法设计 12-03：打工（摇奶茶、后厨、服务员、送快递）
-  import('./gifts.js?v=729').then(m => m.makeGifts(ctx)).catch(e => console.error('送手信', e));
+  import('./shelf.js?v=730').then(m => m.makeShelf(ctx)).catch(e => console.error('置物架', e));
+  import('./jobs.js?v=730').then(m => m.makeJobs(ctx)).catch(e => console.error('打工', e));   // 玩法设计 12-03：打工（摇奶茶、后厨、服务员、送快递）
+  import('./gifts.js?v=730').then(m => m.makeGifts(ctx)).catch(e => console.error('送手信', e));
   // 生图建模 12-10 房地产一期：各小区的楼和室内（楼的外壳开局就盖，室内走近 120 米再搭）
-  import('./home_lianban.js?v=729').then(m => m.makeLianban(ctx)).catch(e => console.error('莲坂小区', e));
-  import('./home_shangcheng.js?v=729').then(m => m.makeShangcheng(ctx)).catch(e => console.error('国贸上城', e));
-  import('./home_hupan.js?v=729').then(m => m.makeHupan(ctx)).catch(e => console.error('湖畔润璟', e));
-  import('./home_taiwan.js?v=729').then(m => m.makeTaiwan(ctx)).catch(e => console.error('台湾山庄', e));
-  import('./home_jinshang.js?v=729').then(m => m.makeJinshang(ctx)).catch(e => console.error('金尚小区', e));
+  import('./home_lianban.js?v=730').then(m => m.makeLianban(ctx)).catch(e => console.error('莲坂小区', e));
+  import('./home_shangcheng.js?v=730').then(m => m.makeShangcheng(ctx)).catch(e => console.error('国贸上城', e));
+  import('./home_hupan.js?v=730').then(m => m.makeHupan(ctx)).catch(e => console.error('湖畔润璟', e));
+  import('./home_taiwan.js?v=730').then(m => m.makeTaiwan(ctx)).catch(e => console.error('台湾山庄', e));
+  import('./home_jinshang.js?v=730').then(m => m.makeJinshang(ctx)).catch(e => console.error('金尚小区', e));
   const plan = id => PLANS[id] ? {url: planURL(id), ...PLANS[id], more: (PLANS[id].more || []).map(k => planURL(k))} : null;   // more：别墅这种几层的，二楼三楼的户型图   // 「房产」App 的户型图
   return ctx.homes = {HOMES, state, buy, setHome, goHome, visit, sleepGate, open: homeMenu, close: closeMenu, byId, where, inHome, plan};
 }

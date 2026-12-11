@@ -15,8 +15,25 @@
 //   · 天空地平线一圈混成雾色（uHaze），远山、远楼退进雾里和天接上，没有一道硬边。
 //   · 低空积云带：天空着色器里贴着地平线一圈厚云，顶上亮、底部偏灰，方位上有高有低有断开。卡通公告板云去掉，画风统一。
 //   · 远处白地：城市地形只加载 5～6.5 公里内的块，再远露出底下的大海面；海面着色器原来把「陆地」格子当成岸边、画成白浪 → 改成灰绿陆地色，再被雾盖住。
-export function lookChunks(THREE) {
+// 第 3 项 调色：
+//   · 色调映射 ACES → AgX（亮处柔和、高光不炸、颜色不跑偏），在 AgX 函数里接着做一点饱和度（1.25）和 S 曲线对比（0.25）——
+//     直接写进 three.js 的色调映射片段，不加后处理通道、不多一张渲染目标，零额外开销；夜里泛光那条路（OutputPass）用的是同一个函数。
+//   · 去掉画布 CSS 滤镜（原来 saturate 1.3 + contrast：颜色发荧光、塑料感，还把截图、拍照一起染色）。
+//   · 天空不走色调映射：天空着色器里自己补一点饱和度，免得去掉 CSS 后天发灰。草地颜色往自然的黄绿拉一点（city.js，?oldlook 不变）。
+export const XM_SAT = 1.25, XM_CON = .25;
+export function lookChunks(THREE, renderer) {
   if (/[?&]oldlook/.test(location.search)) return;
+  {const C = THREE.ShaderChunk, a = 'vec3 AgXToneMapping( vec3 color ) {';
+    if (C.tonemapping_pars_fragment.includes(a)) {
+      C.tonemapping_pars_fragment = C.tonemapping_pars_fragment.replace(a, 'vec3 AgXToneMapping0( vec3 color ) {') + `
+vec3 AgXToneMapping( vec3 color ) {   // 地编 景色第 3 项：AgX 之后在显示空间做饱和度和 S 曲线
+	vec3 g = pow( max( AgXToneMapping0( color ), 0.0 ), vec3( 1.0 / 2.2 ) );
+	g = clamp( mix( vec3( dot( g, vec3( 0.2126, 0.7152, 0.0722 ) ) ), g, ${XM_SAT.toFixed(3)} ), 0.0, 1.0 );
+	g = mix( g, g * g * ( 3.0 - 2.0 * g ), ${XM_CON.toFixed(3)} );
+	return pow( g, vec3( 2.2 ) );
+}`;
+      if (renderer) renderer.toneMapping = THREE.AgXToneMapping;
+    } else console.warn('scenery: AgX 片段没找到，色调映射不改');}
   const a = 'float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );';
   if (THREE.ShaderChunk.fog_fragment.includes(a)) THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace(a, 'float fogFactor = 1.0 - exp( -1.7 * max( vFogDepth - fogNear, 0.0 ) / ( fogFar - fogNear ) );');
   else console.warn('scenery: fog chunk 没找到');
@@ -50,11 +67,11 @@ export function makeScenery(ctx) {
     top: {value: old.top.value.clone()}, mid: {value: old.mid.value.clone()}, hor: {value: old.hor.value.clone()},
     uSun: {value: L.sunDir}, uSunC: {value: new THREE.Color('#ffe8c8')}, uHalo: {value: 1},
     uCloudC: {value: new THREE.Color('#ffffff')}, uCloud: {value: 1}, uCirrus: {value: 1},
-    uFogC: {value: new THREE.Color('#cfe4f4')}, uHaze: {value: 1}, uBand: {value: 1}, uBandK: {value: 1},
+    uFogC: {value: new THREE.Color('#cfe4f4')}, uHaze: {value: 1}, uBand: {value: 1}, uBandK: {value: 1}, uSkyK: {value: 1},
     uT: U.uTime, uNightK: {value: 0}, tCl: {value: cloudTex()},
   };
   let nightGLSL = 'vec3 skyNight(vec3 d,vec3 c){return c;}';
-  const frag = () => `uniform vec3 top,mid,hor,uSun,uSunC,uCloudC,uFogC;uniform float uT,uHalo,uCloud,uCirrus,uHaze,uNightK,uBand,uBandK;uniform sampler2D tCl;varying vec3 vP;
+  const frag = () => `uniform vec3 top,mid,hor,uSun,uSunC,uCloudC,uFogC;uniform float uT,uHalo,uCloud,uCirrus,uHaze,uNightK,uBand,uBandK,uSkyK;uniform sampler2D tCl;varying vec3 vP;
 ${nightGLSL}
 void main(){
  vec3 d=normalize(vP);float h=d.y,hp=max(h,0.);
@@ -84,6 +101,7 @@ void main(){
   bc+=uSunC*pow(sd,4.)*.25*up;
   c=mix(c,bc,body*.96);}
  c=mix(c,uFogC,(1.-smoothstep(-.03,.09,h))*uHaze);                                          /* 地平线一圈雾色，接远处的雾 */
+ c=max(mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.12),0.)*uSkyK;                                /* 天空不走色调映射：补一点饱和度（原来靠画布 CSS 滤镜） */
  gl_FragColor=vec4(c,1.);
 #include <colorspace_fragment>
 }`;
@@ -95,9 +113,9 @@ void main(){
 
   // 每段天色：光晕、云的多少跟着走（天空三色、云色 main.js 的 setTod 已经设好）
   const LOOK = {
-    day: {halo: 1, cloud: 1, cirrus: 1, nk: 0, band: 1, bandK: 1, fog: '#b7cde0', fogN: 1500, fogF: 14000},
-    dusk: {halo: 1.35, cloud: .9, cirrus: 1.1, nk: .45, band: 1, bandK: .9, fog: '#e9b7a3', fogN: 1400, fogF: 13000},
-    night: {halo: 0, cloud: .55, cirrus: .5, nk: 1, band: .7, bandK: .55, fog: '#1d2955', fogN: 1200, fogF: 12000},
+    day: {halo: 1, cloud: 1, cirrus: 1, nk: 0, band: 1, bandK: 1, expK: 1, skyK: 1, fog: '#b7cde0', fogN: 1500, fogF: 14000},
+    dusk: {halo: 1.35, cloud: .9, cirrus: 1.1, nk: .45, band: 1, bandK: .9, expK: 1, skyK: 1, fog: '#e9b7a3', fogN: 1400, fogF: 13000},
+    night: {halo: 0, cloud: .55, cirrus: .5, nk: 1, band: .7, bandK: .55, expK: 1.18, skyK: 1.05, fog: '#1d2955', fogN: 1200, fogF: 12000},
   };
   function apply(t) {
     const k = t.night >= 1 ? 'night' : t.night > 0 ? 'dusk' : 'day', o = LOOK[k];
@@ -109,6 +127,7 @@ void main(){
     if (!t.sand && F) {F.color.set(o.fog); F.near = o.fogN; F.far = o.fogF;}
     uni.uFogC.value.copy(F && !t.sand ? F.color : new THREE.Color(t.fog || '#cfe4f4'));
     if (L.clouds) L.clouds.visible = false;   // 卡通公告板云去掉（总策划：画风统一成着色器云）
+    if (ctx.renderer && ctx.renderer.toneMapping === THREE.AgXToneMapping && !t.sand) {ctx.renderer.domElement.style.filter = ''; ctx.renderer.toneMappingExposure = t.exp * o.expK; uni.uSkyK.value = o.skyK;}   // 夜里原来靠 CSS brightness 提亮：改成曝光   // 第 3 项：调色全在色调映射里，不用 CSS 滤镜
   }
   onTod.push(apply);
   {const k = ctx.getTod && ctx.getTod(); if (k && L.TOD && L.TOD[k]) apply(L.TOD[k]);}

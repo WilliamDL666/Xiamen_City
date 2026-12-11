@@ -1,7 +1,7 @@
 // 城市：按 256 米一块读数据，造地形（路面/人行道/绿地画进地块贴图）、楼（自动立面）、标线、斑马线、树、路灯
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeResBld} from './resbld.js?v=729';
-import {fixBld} from './city_hfix.js?v=729';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
+import {makeResBld} from './resbld.js?v=730';
+import {fixBld} from './city_hfix.js?v=730';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
 
 export async function makeCity(ctx) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL, TL, MAXANI} = ctx;
@@ -398,6 +398,7 @@ float SD=floor(vTint.a*997.+.5);
     asph: img('asphalt_02'), pave: img('concrete_pavement'), grass: img('aerial_grass_rock'), gran: img('granite_tile_04'),
     sand: img('coast_sand_01'), base: img('herringbone_pavement'), rock: img('aerial_grass_rock'), wall: img('concrete_wall_008'),
   };
+  const OLDLOOK = /[?&]oldlook/.test(location.search);   // 地编 景色第 3 项：草色往自然的黄绿拉（原来偏蓝绿、发荧光）；?oldlook 用老颜色
   function terrainMat(s1, s2, i, j, size = CH) {
     const m = new THREE.MeshStandardMaterial({roughness: .92, metalness: 0});
     m.onBeforeCompile = s => {
@@ -413,7 +414,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
  vec2 p=vW.xz;float big=n2(p*.013)*.6+n2(p*.05)*.4;
  float a=s1.r,sw=s1.g*(1.-a),gr=s1.b*(1.-a)*(1.-sw),fo=s2.r*(1.-a)*(1.-sw),sa=s2.g*(1.-a),sp=s2.b*(1.-a);
  vec3 base=mix(mix(T(t_pave,p/3.)*.88,T(t_wall,p/5.)*.92,.35+.3*n2(p*.03)),vec3(.55,.53,.5),.22);   /* 玩具风：楼间空地浅暖灰 */
- float hill=smoothstep(28.,45.,vW.y);vec3 green=mix(T(t_grass,p/9.)*vec3(.5,1.,1.45),vec3(.075,.24,.04),.35)*mix(1.,.82,hill);   /* 玩具风：草地往饱满的亮绿靠，纹理只留一点 */   /* 贴图本身偏枯黄：拉成卫星图上厦门绿地的颜色（草坪偏亮绿，山上林下更暗） */
+ float hill=smoothstep(28.,45.,vW.y);vec3 green=${OLDLOOK ? 'mix(T(t_grass,p/9.)*vec3(.5,1.,1.45),vec3(.075,.24,.04),.35)' : 'mix(T(t_grass,p/9.)*vec3(.62,1.,1.05),vec3(.085,.215,.045),.35)'}*mix(1.,.82,hill);   /* 玩具风：草地往饱满的亮绿靠，纹理只留一点 */   /* 贴图本身偏枯黄：拉成卫星图上厦门绿地的颜色（草坪偏亮绿，山上林下更暗） */
  vec3 c=mix(base,green,max(hill,0.));
  c=mix(c,T(t_sand,p/5.),sa);
  c=mix(c,green*mix(.85,1.1,big),gr);
