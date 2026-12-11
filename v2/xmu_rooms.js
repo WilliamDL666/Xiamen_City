@@ -6,7 +6,7 @@
 //   地面、墙、家具碰撞走 ctx.surfaces / ctx.blockers，ctx.freeZones 让镜头自动切第一人称；房间只在人进去时才显示、点灯
 // 题库只用核实过的校史：1921 年陈嘉庚创办、校训「自强不息，止于至善」、鲁迅 1926 年来厦大任教、建南大会堂 1954 年落成（人民政协网 2014-11-13）
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=783';
+import {makeFolk} from './toyfolk.js?v=784';
 
 const FONT = '"PingFang SC","Microsoft YaHei",sans-serif';
 const QUIZ = [

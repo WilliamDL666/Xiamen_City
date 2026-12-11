@@ -24,9 +24,16 @@ export const SHOPS = [
     basis: '业态店：百度地图上世茂 3F 是餐饮楼层；店里自助冷柜取肉、桌上炭炉自己烤（mall_food.js）', check: false},
   {id: 'hotpot', name: '川味火锅', en: '鸳鸯锅底 · 自选菜品', k: 2, x: -10, z: 35.2, kind: 'hotpot', biz: '火锅', col: ['#7a1410', '#ffd27a'],
     basis: '业态店：世茂 3F 餐饮楼层；坐下点锅底、菜品柜自取、汤面翻滚下菜（mall_food.js）', check: false},
+  // 生图建模 v784 餐饮第 ③ 批（mall_food3.js）：名字避开 Codex 中山路的「鹭岛茶语」「月华沙茶面」
+  {id: 'chuanr', name: '鹭江烤串', en: '炭槽自烤 · 孜然辣椒', k: 2, x: 10, z: 35.2, kind: 'chuanr', biz: '烤串', col: ['#3a1a10', '#ffcf70'],
+    basis: '业态店：世茂 3F 餐饮楼层；冷柜取串、炭槽桌上自己烤、撒孜然（mall_food3.js）', check: false},
+  {id: 'teadiy', name: '海风茶铺', en: 'DIY · 自己摇一杯', k: 2, x: 30, z: 35.2, kind: 'teadiy', biz: '茶饮', col: ['#2f8f8a', '#ffffff'],
+    basis: '业态店：世茂 3F；前台拿杯、DIY 吧台自己加小料冰茶奶糖、封口摇匀（mall_food3.js）', check: false},
+  {id: 'shacha', name: '八市沙茶面', en: '老汤现烫 · 自己烫', k: 2, x: -50, z: 35.2, kind: 'shacha', biz: '闽南小吃', col: ['#8a1c14', '#f2c46a'],
+    basis: '业态店：世茂 3F；玻璃柜选面和料、自助烫面台竹篓烫、浇沙茶汤（mall_food3.js）', check: false},
 ];
 // ?oldfood：3F 餐饮新店不开（对比测试用，铺位回到原来的普通店面）
-if (typeof location !== 'undefined' && /[?&]oldfood\b/.test(location.search)) for (let i = SHOPS.length - 1; i >= 0; i--) if (['yakiniku', 'hotpot', 'chuanr'].includes(SHOPS[i].kind)) SHOPS.splice(i, 1);
+if (typeof location !== 'undefined' && /[?&]oldfood\b/.test(location.search)) for (let i = SHOPS.length - 1; i >= 0; i--) if (['yakiniku', 'hotpot', 'chuanr', 'teadiy', 'shacha'].includes(SHOPS[i].kind)) SHOPS.splice(i, 1);
 export const shopById = id => SHOPS.find(s => s.id === id);
 
 export function buildShops(H, SHOPF) {
@@ -45,8 +52,8 @@ export function buildShops(H, SHOPF) {
     const {F, w} = SHOPF[id], S = w.spec, k = w.k, hw = w.hw, D = w.D, Hc = w.y1 - w.y0, Hg = w.yg - w.y0, dh = w.dh;
     const P = (u, v, w_, h, d, y0, m, ry) => F.b(u, v, w_, h, d, y0, m, ry);
     const blkL = (u, v, wu, dv) => blk(k, ...F.p(u, v), wu, dv, F.r);     // 店里的家具挡人（u 宽、v 深）
-    const pal = {toy: ['#f7f4ef', '#fdfbf8'], tea: ['#c9c6bf', '#e3e0d9'], book: ['#b98a5e', '#f3ead8'], cloth: ['#c9ad85', '#efe4d4'], cvs: ['#e6e8ea', '#f7f8f9'], food: ['#c98d5e', '#f4e9d8'], yakiniku: ['#4a3022', '#e9dcc6'], hotpot: ['#5a1a14', '#efe2cc']}[S.kind];
-    const feat = {toy: '#f9dbe6', tea: '#4a4a4c', book: '#6b4a32', cloth: '#d9c4a8', cvs: '#2a6fbf', food: '#b8332a', yakiniku: '#3a2418', hotpot: '#7a1410'}[S.kind];   // 后墙主题色
+    const pal = {toy: ['#f7f4ef', '#fdfbf8'], tea: ['#c9c6bf', '#e3e0d9'], book: ['#b98a5e', '#f3ead8'], cloth: ['#c9ad85', '#efe4d4'], cvs: ['#e6e8ea', '#f7f8f9'], food: ['#c98d5e', '#f4e9d8'], yakiniku: ['#4a3022', '#e9dcc6'], hotpot: ['#5a1a14', '#efe2cc'], chuanr: ['#2e2a28', '#3a2620'], teadiy: ['#d8c4a0', '#f7f5f0'], shacha: ['#9a4a34', '#f4f1ea']}[S.kind];
+    const feat = {toy: '#f9dbe6', tea: '#4a4a4c', book: '#6b4a32', cloth: '#d9c4a8', cvs: '#2a6fbf', food: '#b8332a', yakiniku: '#3a2418', hotpot: '#7a1410', chuanr: '#3a2620', teadiy: '#2f8f8a', shacha: '#8a1c14'}[S.kind];   // 后墙主题色
     const floorM = M(pal[0], {roughness: .5, emissiveIntensity: .1}), wallM = M(pal[1], {roughness: .7, emissiveIntensity: .12}), featM = M(feat, {roughness: .7, emissiveIntensity: .12});
     // ---- 壳子：地面、两侧墙、后墙、吊顶 + 三条灯带 ----
     P(0, D / 2 + .1, 2 * hw - .2, .02, D - .1, .003, floorM);

@@ -7,7 +7,7 @@
 //   北头做「通关区」（中国海关门架 → 黄色隔离带排队 → 一排边检查验台 + 快捷通道闸机），南头做「候船登船区」（成排深色连排椅 → 黄色隔离带 → 2 号 / 3 号登船口 + LED 检票屏），
 //   整个吊顶加黑色线性灯带网格；坐着、排队的 Q 版旅客。只往 cruise.js 的 BLc 里加挡人的盒子，不改 cruise.js。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=783';
+import {makeFolk} from './toyfolk.js?v=784';
 
 export async function makeCruiseHall(ctx) {
   for (let n = 0; n < 240 && !ctx.cruiseTerm; n++) await new Promise(r => setTimeout(r, 500));

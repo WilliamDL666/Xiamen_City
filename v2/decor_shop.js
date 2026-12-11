@@ -1,8 +1,8 @@
 // 网购 App 里的「装修」「家电」两个页签（生图建模 · 2026-12-11，装修第三批）
 // 流程：选房间 → 选家具位 → 四种风格卡片 → 下单；30～60 游戏分钟后纸箱送进家里，走过去按 F 拆箱安装；换风格旧的退一半钱
 // 只管界面，规则都在 home_jinshang.js 的 ctx.decor（order / install / price …）
-import {makeDecorKit, FURN, APPL, accentWall} from './decor_furn.js?v=783';
-import {TYPES as TY} from './decor_data.js?v=783';
+import {makeDecorKit, FURN, APPL, accentWall} from './decor_furn.js?v=784';
+import {TYPES as TY} from './decor_data.js?v=784';
 const C = () => window.__v2 && window.__v2.ctx;
 // ---------- 实物缩略图：用游戏的渲染器离屏画一张（2 倍大再缩小 = 抗锯齿），按「家具类型:风格」缓存 ----------
 const TH = {}; let TK = null;
@@ -57,16 +57,16 @@ export function renoHTML(tab) {const d = D(), c = C();
   if (tab === 'appl') {   // 家电：一张清单，不分风格
     let h = head + msgHTML();
     for (const s of S.filter(s => d.TYPES[s[2]].kind === 'app')) {const t = d.TYPES[s[2]], q = stat(d, s[0]), busy = q.sh || q.bx;
-      h += `<div class="xl-fu${q.cur ? ' on' : ''}">${pic(s[2], 'std', '#eef3f7', 'xl-ic s') || ic(ICON[s[2]] || '📦', '#dfe9f2')}<div class="n"><b>${esc(t.n)} · ${esc(s[1])}</b><small>${yuan(d.price(s[0], 'std'))} · ${esc(t.sub || '')}</small><small>${line(d, s)}</small></div>
+      h += `<div class="xl-fu${q.cur ? ' on' : ''}">${pic(s[2], 'std', '#eef3f7', 'xl-ic s') || ic(ICON[s[2]] || '📦', '#dfe9f2')}<div class="n"><b>${esc(t.n)} · ${esc(s[1])}</b><small>${yuan(d.price(s[0], 'std'))}${t.kind === 'finish' ? '<i style="font-style:normal;opacity:.7"> 按面积计价</i>' : ''} · ${esc(t.sub || '')}</small><small>${line(d, s)}</small></div>
 ${q.cur ? '<button class="b2" disabled>已装</button>' : busy ? '<button class="b2" disabled>等送货</button>' : `<button class="b1" data-xl="dkbuy:${s[0]}:std">下单</button>`}</div>`;}
     return h + '<div class="card tip">家电 30～60 分钟送到家，纸箱放在要装的位置；走过去按 F 拆箱就装好。装好以后走到跟前按 F 就能用：看电视、打游戏、开冰箱、开空调、洗衣服、让机器人扫地、开热水器。</div>';
   }
   if (slot) {   // 第三层：四种风格
     const s = S.find(q => q[0] === slot); if (!s) {slot = null; return renoHTML(tab);}
     const t = d.TYPES[s[2]], q = stat(d, s[0]), paid = (q.cur && d.paid) ? d.paid(s[0]) : 0;
-    let h = `<button class="xs-link" data-xl="dkback"><span>‹ ${esc(s[1])}</span><i></i></button>${head}<div class="card tip"><b>${esc(t.n)}</b>${t.sub ? ' · ' + esc(t.sub) : ''}${t.kind === 'finish' ? ` · ${d.area(s[0])} ㎡` : ''}${q.cur ? ` · 现在是${esc(stName(d, q.cur))}${paid ? `，换掉退 ${yuan(Math.round(paid / 2))}` : ''}` : ''}</div>${msgHTML()}<div class="xl-grid">`;
+    let h = `<button class="xs-link" data-xl="dkback"><span>‹ ${esc(s[1])}</span><i></i></button>${head}<div class="card tip"><b>${esc(t.n)}</b>${t.sub ? ' · ' + esc(t.sub) : ''}${t.kind === 'finish' ? ` · ${d.area(s[0])} ㎡ · 按面积计价` : ''}${q.cur ? ` · 现在是${esc(stName(d, q.cur))}${paid ? `，换掉退 ${yuan(Math.round(paid / 2))}` : ''}` : ''}</div>${msgHTML()}<div class="xl-grid">`;
     for (const st of d.STYLE_ORDER) {const S2 = d.STYLES[st], on = q.cur === st, way = (q.sh && q.sh.st === st) || (q.bx && q.bx.st === st);
-      h += `<div class="xl-it">${pic(s[2], st) || swatch(S2.c)}<b>${esc(S2.n)} <i style="display:inline-flex;gap:2px;vertical-align:middle">${[S2.c.main, S2.c.dark, S2.c.wood, S2.c.accent].map(x => `<i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${x};box-shadow:0 0 0 1px rgba(0,0,0,.15)"></i>`).join('')}</i></b><small>${esc(STYLE_SUB[st] || '')}</small><div class="pf"><span class="pr">${yuan(d.price(s[0], st))}</span>${on ? '<span class="mt">已装</span>' : ''}</div>
+      h += `<div class="xl-it">${pic(s[2], st) || swatch(S2.c)}<b>${esc(S2.n)} <i style="display:inline-flex;gap:2px;vertical-align:middle">${[S2.c.main, S2.c.dark, S2.c.wood, S2.c.accent].map(x => `<i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${x};box-shadow:0 0 0 1px rgba(0,0,0,.15)"></i>`).join('')}</i></b><small>${esc(STYLE_SUB[st] || '')}</small><div class="pf"><span class="pr">${yuan(d.price(s[0], st))}${t.kind === 'finish' ? '<i style="font-style:normal;font-size:.8em;opacity:.7"> 按面积计价</i>' : ''}</span>${on ? '<span class="mt">已装</span>' : ''}</div>
 <button class="add${on || way ? ' in' : ''}" ${on || q.sh || q.bx ? 'disabled' : ''} data-xl="dkbuy:${s[0]}:${st}">${on ? '现在用的' : way ? (q.bx ? '纸箱到了' : '在路上') : q.sh || q.bx ? '等上一单' : '下单'}</button></div>`;}
     return h + '</div>';
   }

@@ -7,6 +7,7 @@
 // 用 mall_more.js 递过来的小工具（坐标、合并、挡人、交互点、坐下、菜单、计分条、小票卡）；静态零件走 mall_more 的合并，交给 geo_sleep；
 //   别的商场复用：makeYakiniku / makeHotpot(ctx, H, F, w)，接口见 docs/会话笔记/房地产-进度.md
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {makeMallFood3} from './mall_food3.js?v=784';
 
 // ---------- 质感工具（总策划 12-12：「我希望质感好一点」）：暖光环境图 + 木纹、石材、金属、炭火 ----------
 //   · 环境图：three 自带 RoomEnvironment，灯箱调成暖白，PMREM 做一次全局缓存；金属、清漆木面、石面挂上它才有反光
@@ -85,7 +86,7 @@ uniform float uA, uB, uMk, uCh, uP, uTk; uniform vec3 uR0, uR1, uC0, uC1, uTint;
 }
 
 // 图案：128×128，R 通道 = 遮罩，G 通道 = 杂斑
-function patTex(T, cvs, kind) {
+export function patTex(T, cvs, kind) {
   let s = 11; for (const ch of kind) s = s * 31 + ch.charCodeAt(0); s = s % 2147483647 || 7;
   const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const c = cvs(128, 128, (q, W) => {
@@ -109,7 +110,7 @@ function patTex(T, cvs, kind) {
 }
 
 // ---------- 小工具：烟 / 蒸汽、循环噪声音、进出店门、小票 ----------
-function puffs(T, cvs, G, n, color, size) {
+export function puffs(T, cvs, G, n, color, size) {
   const tex = new T.CanvasTexture(cvs(64, 64, (q, W) => {const g = q.createRadialGradient(W / 2, W / 2, 0, W / 2, W / 2, W / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.5, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = g; q.fillRect(0, 0, W, W);}));
   const L = Array.from({length: n}, () => {const m = new T.Mesh(new T.PlaneGeometry(size, size), new T.MeshBasicMaterial({color, map: tex, transparent: true, opacity: 0, depthWrite: false})); m.visible = false; m.renderOrder = 4; G.add(m); return {m, t: 9, life: 1.6};});
   const tmp = new T.Vector3();
@@ -123,7 +124,7 @@ function puffs(T, cvs, G, n, color, size) {
 }
 function audioCtx(ctx) {try {return ctx.__ac || (ctx.__ac = new (window.AudioContext || window.webkitAudioContext)());} catch (e) {return null;}}
 // 滋滋声（带稀疏爆点的带通噪声）/ 咕嘟声（低通布朗噪声），循环播放，只调音量
-function noiseLoop(ctx, kind) {
+export function noiseLoop(ctx, kind) {
   let g = null, A = null;
   const start = () => {if (g) return; A = audioCtx(ctx); if (!A) return;
     try {const n = A.sampleRate * 2, b = A.createBuffer(1, n, A.sampleRate), d = b.getChannelData(0); let last = 0;
@@ -132,9 +133,9 @@ function noiseLoop(ctx, kind) {
       g = A.createGain(); g.gain.value = 0; s.connect(f); f.connect(g); g.connect(A.destination); s.start();} catch (e) {g = null;}};
   return {set(v) {if (v > 0) start(); if (g) g.gain.setTargetAtTime(v, A.currentTime, .1);}};
 }
-function blip(ctx, f = 660, v = .04, dur = .25, type = 'sine') {const A = audioCtx(ctx); if (!A) return; try {const o = A.createOscillator(), g = A.createGain(); o.type = type; o.frequency.value = f; g.gain.value = v; o.connect(g); g.connect(A.destination); o.start(); g.gain.exponentialRampToValueAtTime(.0001, A.currentTime + dur); o.stop(A.currentTime + dur + .02);} catch (e) {}}
+export function blip(ctx, f = 660, v = .04, dur = .25, type = 'sine') {const A = audioCtx(ctx); if (!A) return; try {const o = A.createOscillator(), g = A.createGain(); o.type = type; o.frequency.value = f; g.gain.value = v; o.connect(g); g.connect(A.destination); o.start(); g.gain.exponentialRampToValueAtTime(.0001, A.currentTime + dur); o.stop(A.currentTime + dur + .02);} catch (e) {}}
 // 玩家在不在这家店里（店框里 |u|<hw、0<v<D、同一层）；出门那一下回调
-function doorWatch(ctx, F, w, toL, onExit) {
+export function doorWatch(ctx, F, w, toL, onExit) {
   const st = {inside: false, u: 0, v: 0};
   st.tick = (seated) => {const P = ctx.__P; if (!P) return false;
     const [lx, lz] = toL(P.x, P.z), [ax, az] = F.p(0, 0), dx = lx - ax, dz = lz - az, u = dx * Math.cos(F.r) - dz * Math.sin(F.r), v = dx * Math.sin(F.r) + dz * Math.cos(F.r);
@@ -143,7 +144,7 @@ function doorWatch(ctx, F, w, toL, onExit) {
     st.inside = inside; st.u = u; st.v = v; return inside;};
   return st;
 }
-function receipt(ctx, H, w, shop, tab, foot) {
+export function receipt(ctx, H, w, shop, tab, foot) {
   const agg = {}; for (const t of tab) {const a = agg[t.n] || (agg[t.n] = {n: t.n, p: t.p, c: 0}); a.c++;}
   const rows = Object.values(agg), sum = rows.reduce((s, r) => s + r.p * r.c, 0), F0 = H.FONT;
   const row = r => `<div style="display:flex;justify-content:space-between;gap:24px"><span>${r.n} × ${r.c}</span><span>¥${r.p * r.c}</span></div>`;
@@ -154,7 +155,7 @@ function receipt(ctx, H, w, shop, tab, foot) {
     <div style="margin-top:8px;opacity:.8;font-size:13px">${foot} · 已付款，谢谢光临</div>`);
 }
 // 自助冷柜（右墙，亮灯玻璃门，层板上一盘盘食材）
-function cabinet(H, KT, F, k, CU, CV0, CV1, items, label) {
+export function cabinet(H, KT, F, k, CU, CV0, CV1, items, label) {
   const {M, texM} = KT, VM = (CV0 + CV1) / 2, L = CV1 - CV0, body = M('#e9ecee', {roughness: .3, emissiveIntensity: .15}), inner = M('#f4fbff', {emissive: '#eaf6ff', emissiveIntensity: .55});
   F.b(CU + .3, VM, .12, 1.9, L, 0, inner); F.b(CU, VM, .75, .3, L, 0, body); F.b(CU, VM, .75, .12, L, 1.78, body);
   for (const e of [CV0, CV1]) F.b(CU, e, .75, 1.9, .06, 0, body);
@@ -170,7 +171,7 @@ function cabinet(H, KT, F, k, CU, CV0, CV1, items, label) {
   H.blk(k, ...F.p(CU, VM), .9, L + .1, F.r);
 }
 // 菜单墙
-function menuWall(H, KT, F, hw, D, title, items, foot) {
+export function menuWall(H, KT, F, hw, D, title, items, foot) {
   const {M, texM} = KT, n = items.length, cols = Math.ceil(n / 2);
   const c = H.cvs(1600, 448, (q, W, Hh) => {q.fillStyle = '#231510'; q.fillRect(0, 0, W, Hh); q.strokeStyle = '#d9a441'; q.lineWidth = 8; q.strokeRect(14, 14, W - 28, Hh - 28);
     q.fillStyle = '#f4c66a'; q.textAlign = 'center'; H.fit(q, title, W * .8, 64, W / 2, 92); q.textAlign = 'left'; const cw = (W - 100) / cols;
@@ -181,7 +182,7 @@ function menuWall(H, KT, F, hw, D, title, items, foot) {
   F.b(0, D - .03, Math.min(6.6, 2 * hw - 1.0), 2.0, .04, 1.25, M('#3a2418', {emissiveIntensity: .1}));
 }
 // 生菜叶：弯曲的平面 + 皱边叶形贴图（透明裁边）
-function lettuceLeaf(T, cvs) {
+export function lettuceLeaf(T, cvs) {
   const c = cvs(128, 160, (q, W, Hh) => {q.fillStyle = '#7fc04a'; q.beginPath(); for (let i = 0; i <= 40; i++) {const a = i / 40 * Math.PI * 2, r = (.42 + Math.sin(a * 9) * .04 + Math.sin(a * 23) * .02); q.lineTo(W / 2 + Math.cos(a) * W * r, Hh * .52 + Math.sin(a) * Hh * r * 1.05);} q.fill();
     const g = q.createLinearGradient(0, Hh, 0, 0); g.addColorStop(0, 'rgba(240,250,210,.9)'); g.addColorStop(.6, 'rgba(160,210,90,.2)'); g.addColorStop(1, 'rgba(60,140,40,.5)'); q.globalCompositeOperation = 'source-atop'; q.fillStyle = g; q.fillRect(0, 0, W, Hh);
     q.strokeStyle = 'rgba(235,250,200,.8)'; q.lineWidth = 4; q.beginPath(); q.moveTo(W / 2, Hh); q.lineTo(W / 2, Hh * .15); q.stroke(); q.lineWidth = 1.5;
@@ -196,7 +197,7 @@ function lettuceLeaf(T, cvs) {
 // ---------- 教程（总策划 12-12：所有打工、做饭游戏都要有教程，一步步教到会为止）----------
 // 步骤 = {t 标题, x 说明, k [按键], ok() 做到了没有}；进店（或坐下）才出现，做到一步自动进下一步，做完记 xm.tut.food.<id>，以后不再弹
 // Codex 的通用工具 ctx.tutorial.run(id, steps) 写好后自动交给它（同样的步骤数组）；没有就用这里的小卡片
-function foodTutorial(ctx, id, title, steps, active) {
+export function foodTutorial(ctx, id, title, steps, active) {
   const KEY = 'xm.tut.food.' + id; let done = false; try {done = !!JSON.parse(localStorage.getItem(KEY) || 'false');} catch (e) {}
   if (/[?&]tutfood\b/.test(location.search)) done = false;   // 测试用：?tutfood 重新教一遍
   let i = 0, el = null, handed = false, flash = 0;
@@ -224,6 +225,7 @@ export function makeMallFood(ctx, H) {
   const out = {}, sf = H.SHOPF, base = id => Object.assign({where: '世茂商场 3F', floorY: H.Y0 + H.LV[sf[id].w.k]}, sf[id].w);
   if (sf.yakiniku) out.yakiniku = makeYakiniku(ctx, H, sf.yakiniku.F, Object.assign(base('yakiniku'), {name: '炭火烤肉'}));
   if (sf.hotpot) out.hotpot = makeHotpot(ctx, H, sf.hotpot.F, Object.assign(base('hotpot'), {name: '川味火锅'}));
+  makeMallFood3(ctx, H, out, base);   // 第 ③ 批：鹭江烤串、海风茶铺、八市沙茶面（mall_food3.js）
   ctx.mallFood = out;
   return out;
 }
@@ -412,7 +414,7 @@ export function makeYakiniku(ctx, H, F, w) {
 
 // ======================= 火锅店 =======================
 // 汤面：顶点按时间起伏（翻滚），片元里画漂着的油花、辣椒碎（红油）或葱花枸杞（清汤）、翻滚处的白沫；粗糙度低、挂环境图，有油亮的反光
-function soupMat(T, env, red, UT) {
+export function soupMat(T, env, red, UT) {
   const U = {uT: UT, uRed: {value: red ? 1 : 0}, uBoil: {value: 1}, uSoup: {value: new T.Color(red ? '#a8200f' : '#e9dcb0')}, uOil: {value: new T.Color(red ? '#f0641a' : '#f6e6a8')}};
   const m = new T.MeshStandardMaterial({color: '#ffffff', roughness: .12, metalness: 0, envMap: env, envMapIntensity: 1.1});
   m.userData.toy = true; m.userData.noFinish = true; m.userData.U = U;
