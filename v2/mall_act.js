@@ -9,8 +9,8 @@
 //   · 商店：服装、运动店买了当场穿上（ctx.wear.set）并进背包；周大福首饰、超市零食日用品进背包（能吃的直接走 food）
 // 宿主坐标：spots 全在宿主本地坐标（toW 换到世界），y 是本地楼面高度；F = {ox, oz, tx, tz, nx, nz}，n 朝店里，店的范围 u ∈ [u0, u1]、v ∈ [v0, v1]
 // 调试：ctx.mallAct = {list(), run(i)}（qa 用来逐家按一遍）
-import {makeRacer} from './pcgame.js?v=771';
-import {makePlayer, filmList} from './media.js?v=771';
+import {makeRacer} from './pcgame.js?v=772';
+import {makePlayer, filmList} from './media.js?v=772';
 
 const FONT = '"Microsoft YaHei","PingFang SC","SimHei",sans-serif';
 const F_ = (n, p, st, dish, id) => ({n, p, st, dish, kind: 'food', id});

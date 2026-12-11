@@ -102,7 +102,7 @@ float mfSpot(vec2 w, float blur) {            // 商场本地坐标 → 筒灯�
       }
     });
     stat.malls.push(name);
-    if (name === 'sm_in') import('./mall_dress_sm.js?v=771').then(md => {stat.smDress = md.dressSm(ctx, {...ctx.smIn, env: E}); if (stat.smDress) stat.smDress = {units: stat.smDress.units, tris: stat.smDress.tris, signs: stat.smDress.signs};}).catch(e => console.warn('SM 店面装饰', e));   // 第 ② 批
+    if (name === 'sm_in') import('./mall_dress_sm.js?v=772').then(md => {stat.smDress = md.dressSm(ctx, {...ctx.smIn, env: E}); if (stat.smDress) stat.smDress = {units: stat.smDress.units, tris: stat.smDress.tris, signs: stat.smDress.signs};}).catch(e => console.warn('SM 店面装饰', e));   // 第 ② 批
   };
 
   let t = 0;

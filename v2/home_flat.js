@@ -6,9 +6,9 @@
 // 家具全用「按材质合批」的盒子、圆柱（InstancedMesh），一套房几十次绘制
 // 交互（按 F）：床睡觉、灶台做饭（煮面 / 家常菜小游戏 homecook.js）、电视（media.js）、洗澡、冰箱（grocery.js）、泡茶、洗衣机……
 //   没买的是样板间：能参观、开电视，睡觉做饭洗澡这些提示「买下后可用」
-import {sharedUI} from './mall_act.js?v=771';
-import {makeWarp, OLDHOME} from './home_plans.js?v=771';
-import {makePlayer, filmList} from './media.js?v=771';
+import {sharedUI} from './mall_act.js?v=772';
+import {makeWarp, OLDHOME} from './home_plans.js?v=772';
+import {makePlayer, filmList} from './media.js?v=772';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 // 生图建模 12-12 室内质感（总策划：放大和质感一起做）：木地板换成错缝长条板（每块深浅不一、有木纹和板缝），
@@ -71,6 +71,8 @@ function backupHomes() {try {if (localStorage.getItem('xm.homes.bak')) return; c
 export function makeFlat(ctx, S) {
   const {THREE: T, scene} = ctx;
   const WP = S.warp || makeWarp(1); if (WP.k !== 1) {backupHomes(); hookNear(ctx);}
+  // 生图建模 12-12 室内光（S.mood，先在别墅试；?oldmood 看原来）：墙角 / 家具底下烘一张接触阴影贴图；白天离窗越远越暗；灯槽、落地灯边上一圈暖光
+  const MOOD = !OLDLOOK && !!S.mood && !/[?&]oldmood\b/.test(location.search), AOW = [], FLR = [], WINS = [];
   if (S.bb && WP.k !== 1) {const [a, c] = WP.eu(S.bb[0], S.bb[2]), [b, d] = WP.ev(S.bb[1], S.bb[3]); S.bb = [a, b, c, d];}
   const PROBE = S.probe ? [WP.u(S.probe[0]), WP.v(S.probe[1])] : null;   // 反光探头位置（户型坐标，放大前），默认房子中间
   if (WP.k !== 1) {S.W = WP.u(S.W); S.D = WP.v(S.D);}
@@ -128,7 +130,8 @@ export function makeFlat(ctx, S) {
   const m4 = new T.Matrix4(), q4 = new T.Quaternion(), v3 = new T.Vector3(), s3 = new T.Vector3();
   // 纯色材质（M 出来的、不透明不发光）按「几何体 + 粗糙度」合成一批，颜色放进每个实例（instanceColor），一套房十来批
   const BASE = new Map(), baseOf = (r, mt) => {const k = r + '|' + mt; let m = BASE.get(k); if (!m) {m = new T.MeshStandardMaterial({color: '#ffffff', roughness: r, metalness: mt}); m.userData.toy = true; WARM.push(m); BASE.set(k, m);} return m;};
-  const push = (geo, mat, x, y, z, sx, sy, sz, ry = 0) => {const pl = mat.userData.plain, bm = pl ? baseOf(pl[1], pl[2]) : mat, k = geo.uuid + bm.uuid; let b = BAT.get(k); if (!b) BAT.set(k, b = {geo, mat: bm, m: [], c: pl ? [] : null});
+  const AOB = [];   // 接触阴影用：贴地 / 离地不高的零件（户型坐标 u0, u1, y0, y1, v0, v1）
+  const push = (geo, mat, x, y, z, sx, sy, sz, ry = 0) => {if (MOOD && !mat.transparent && y - sy / 2 < .9 && sy > .03 && sy < 2.7) {const hu = Math.abs(Math.cos(ry)) * sx / 2 + Math.abs(Math.sin(ry)) * sz / 2, hv = Math.abs(Math.sin(ry)) * sx / 2 + Math.abs(Math.cos(ry)) * sz / 2; AOB.push([x - hu, x + hu, y - sy / 2, y + sy / 2, -z - hv, -z + hv]);}const pl = mat.userData.plain, bm = pl ? baseOf(pl[1], pl[2]) : mat, k = geo.uuid + bm.uuid; let b = BAT.get(k); if (!b) BAT.set(k, b = {geo, mat: bm, m: [], c: pl ? [] : null});
     q4.setFromAxisAngle(v3.set(0, 1, 0), ry); m4.compose(v3.set(x, y, z), q4, s3.set(sx, sy, sz)); b.m.push(m4.clone()); if (b.c) b.c.push(pl[0]);};
   const mat = c => typeof c === 'string' ? M(c) : c;
   const B = (u0, u1, y0, y1, v0, v1, c) => push(unit.box, mat(c), (u0 + u1) / 2, (y0 + y1) / 2, -(v0 + v1) / 2, Math.abs(u1 - u0), Math.abs(y1 - y0), Math.abs(v1 - v0));
@@ -150,7 +153,8 @@ export function makeFlat(ctx, S) {
   const nightK = () => {const n = ctx.U && ctx.U.uNight ? ctx.U.uNight.value : 0; return Math.min(1, Math.max(0, (n - .3) / .5));};
   // ---- 室内灯光（v692）：只照这套房子自己的材质，不改全局环境光和曝光，所以窗外的城市、湖还是真的夜景 ----
   // 每盏灯（吸顶灯、灯管、落地灯）在户型坐标里记一个点；着色器里按距离衰减算一圈暖光，再加一层淡的「满屋亮」，都只在房子包围盒 S.bb 里
-  const LIT = {on: true}, LP = [], NL = 24, HL = {uHL: {value: 0}, uHInv: {value: new T.Matrix4()}, uHBox: {value: new T.Vector4()}, uHY: {value: new T.Vector2(-.3, H + .3)}, uHP: {value: Array.from({length: NL}, () => new T.Vector4())}, uHN: {value: 0}};
+  const LIT = {on: true}, LP = [], NL = 32, HL = {uHL: {value: 0}, uHInv: {value: new T.Matrix4()}, uHBox: {value: new T.Vector4()}, uHY: {value: new T.Vector2(-.3, H + .3)}, uHP: {value: Array.from({length: NL}, () => new T.Vector4())}, uHN: {value: 0}};
+  Object.assign(HL, {uMood: {value: new T.Vector4(MOOD ? 1 : 0, H, 0, 0)}, uWin: {value: Array.from({length: 16}, () => new T.Vector4())}, uWN: {value: 0}});
   const litPatch = m => {if (!m || !m.isMeshStandardMaterial || m.userData.homeLit || m.transparent || m === lampM || m === shadeM) return; m.userData.homeLit = true; const before = m.onBeforeCompile, ck = m.customProgramCacheKey.bind(m);
     m.onBeforeCompile = (sh, r) => {if (before) before.call(m, sh, r); Object.assign(sh.uniforms, HL);
       sh.vertexShader = 'varying vec3 vHL;\nuniform mat4 uHInv;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
@@ -159,17 +163,28 @@ export function makeFlat(ctx, S) {
         hw = instanceMatrix * hw;
         #endif
         vHL = (uHInv * modelMatrix * hw).xyz;}`);
-      sh.fragmentShader = `varying vec3 vHL; uniform float uHL; uniform vec4 uHBox; uniform vec2 uHY; uniform vec4 uHP[${NL}]; uniform int uHN;\n` + sh.fragmentShader.replace('#include <lights_fragment_end>', `
+      sh.fragmentShader = `varying vec3 vHL; uniform float uHL; uniform vec4 uHBox; uniform vec2 uHY; uniform vec4 uHP[${NL}]; uniform int uHN; uniform vec4 uMood; uniform vec4 uWin[16]; uniform int uWN;\n` + sh.fragmentShader.replace('#include <lights_fragment_end>', `
         #ifdef RE_IndirectDiffuse
+        if (uMood.x > .5) {vec2 q = vec2(vHL.x, -vHL.z); float inB = step(uHBox.x, q.x) * step(q.x, uHBox.z) * step(uHBox.y, q.y) * step(q.y, uHBox.w) * step(uHY.x, vHL.y) * step(vHL.y, uHY.y);
+          if (inB > .5) {float dw = 99.; for (int i = 0; i < 16; i++) {if (i >= uWN) break; vec4 s = uWin[i]; vec2 ab = s.zw - s.xy; float t = clamp(dot(q - s.xy, ab) / max(dot(ab, ab), 1e-4), 0., 1.); dw = min(dw, length(q - s.xy - ab * t));}
+            float fd = uWN > 0 ? mix(1.0, .2, smoothstep(.3, 5.0, dw)) : .6;
+            vec3 nl = normalize(cross(dFdx(vHL), dFdy(vHL))); float vert = 1. - step(.5, abs(nl.y));
+            float ao = 1. - vert * (.3 * (1. - smoothstep(0., .6, vHL.y)) + .16 * smoothstep(uMood.y - .45, uMood.y, vHL.y));
+            float kk = mix(1., fd * .9, uMood.z) * ao; irradiance *= kk; iblIrradiance *= kk;
+            #ifdef RE_IndirectSpecular
+            radiance *= kk;
+            #endif
+            
+            if (uMood.w > .001) {float Lg = 0.; for (int i = 0; i < ${NL}; i++) {if (i >= uHN) break; vec4 p = uHP[i]; float d = length(vec3(q.x - p.x, (vHL.y - p.z) * .7, q.y - p.y)); Lg += 1. - smoothstep(.15, p.w * .75, d);} irradiance += vec3(1., .74, .48) * uMood.w * Lg;}}}
         if (uHL > .001) {vec2 q = vec2(vHL.x, -vHL.z); float inB = step(uHBox.x, q.x) * step(q.x, uHBox.z) * step(uHBox.y, q.y) * step(q.y, uHBox.w) * step(uHY.x, vHL.y) * step(vHL.y, uHY.y);
-          float L = .45; for (int i = 0; i < ${NL}; i++) {if (i >= uHN) break; vec4 p = uHP[i]; float d = length(vec3(q.x - p.x, (vHL.y - p.z) * .6, q.y - p.y)); L += 1.25 * (1. - smoothstep(.3, p.w, d));}
+          float L = uMood.x > .5 ? .26 : .45; for (int i = 0; i < ${NL}; i++) {if (i >= uHN) break; vec4 p = uHP[i]; float d = length(vec3(q.x - p.x, (vHL.y - p.z) * .6, q.y - p.y)); L += (uMood.x > .5 ? 1.6 : 1.25) * (1. - smoothstep(.3, p.w, d));}
           irradiance += vec3(1., .87, .7) * uHL * inB * L * 2.4;}
         #endif
         #include <lights_fragment_end>`);};
     m.customProgramCacheKey = () => ck() + '|homeLit'; m.needsUpdate = true;};
   const lightAt = (u, v, r = 3.2, y = H - .1) => LP.push([u, v, y, r]);
   let lastK = -1; const warmC = new T.Color();
-  const lightUpdate = () => {const k = nightK() * (LIT.on ? 1 : 0); HL.uHL.value = k; if (Math.abs(k - lastK) < .01) return; lastK = k; lampM.emissiveIntensity = .2 + 1.4 * k; warmC.setRGB(1, 1 - .1 * k, 1 - .24 * k); for (const m of WARM) {if (!m.userData.base) m.userData.base = m.color.clone(); m.color.copy(m.userData.base).multiply(warmC);} shadeM.emissiveIntensity = .1 + 1.2 * k; poolM.opacity = .5 * k; dayM.opacity = .6 * (1 - k); shaftM.opacity = .3 * (1 - k);};
+  const lightUpdate = () => {if (MOOD) {const dk = 1 - nightK(); HL.uMood.value.z = dk; HL.uMood.value.w = LIT.on ? .3 * dk : 0;} const k = nightK() * (LIT.on ? 1 : 0); HL.uHL.value = k; if (Math.abs(k - lastK) < .01) return; lastK = k; lampM.emissiveIntensity = .2 + 1.4 * k; warmC.setRGB(1, 1 - .1 * k, 1 - .24 * k); for (const m of WARM) {if (!m.userData.base) m.userData.base = m.color.clone(); m.color.copy(m.userData.base).multiply(warmC);} shadeM.emissiveIntensity = .1 + 1.2 * k; poolM.opacity = .5 * k; dayM.opacity = .6 * (1 - k); shaftM.opacity = .3 * (1 - k);};
 
   // ---- 走得到的地方、碰撞块、交互点 ----
   const WALK = [], SOLID = [], IA = [];
@@ -195,12 +210,13 @@ export function makeFlat(ctx, S) {
   // ---- 地板、天花 ----
   function floor(u0, v0, u1, v1, kind, args = [], y = 0) {const F = floorOf(kind, args), w = Math.abs(u1 - u0), d = Math.abs(v1 - v0), t = F.t.clone(); t.needsUpdate = true; t.repeat.set(w / F.size, d / F.size);
     const FM = TM(t, {r: OLDLOOK ? (kind === 'wood' ? .55 : kind === 'stone' ? .3 : .5) : (kind === 'wood' ? .42 : kind === 'stone' ? .16 : kind === 'cement' || kind === 'terr' ? .8 : .32)}); if (!OLDLOOK) FM.userData.refl = 0;   // 地面不挂环境图（白地面映白墙反而发灰），靠低粗糙度接太阳高光 + 窗前倒影 sheen
-    const o = one(new T.PlaneGeometry(w, d), FM, (u0 + u1) / 2, y + .002, (v0 + v1) / 2); o.rotation.x = -Math.PI / 2; o.receiveShadow = true;}
+    const o = one(new T.PlaneGeometry(w, d), FM, (u0 + u1) / 2, y + .002, (v0 + v1) / 2); o.rotation.x = -Math.PI / 2; o.receiveShadow = true; if (!y) FLR.push([Math.min(u0, u1), Math.min(v0, v1), Math.max(u0, u1), Math.max(v0, v1)]);}
   // 吊顶灯槽：沿房间四周一圈下吊 drop、宽 w 的石膏板，里口一条暖光灯带（lampM，夜里跟着亮），灯带上方天花一道淡淡的光晕
   let washM = null; const WASH = [];
   function trough(u0, v0, u1, v1, o = {}) {if (OLDLOOK) return; const w = o.w ?? .45, dr = o.drop ?? .14, c = o.c || '#f6f4ef', y0 = H - dr; [u0, u1] = [Math.min(u0, u1), Math.max(u0, u1)]; [v0, v1] = [Math.min(v0, v1), Math.max(v0, v1)];
     B(u0, u1, y0, H - .002, v0, v0 + w, c); B(u0, u1, y0, H - .002, v1 - w, v1, c); B(u0, u0 + w, y0, H - .002, v0 + w, v1 - w, c); B(u1 - w, u1, y0, H - .002, v0 + w, v1 - w, c);
     const lip = (a0, a1, b0, b1) => {const m = one(new T.BoxGeometry(Math.max(.02, a1 - a0), .025, Math.max(.02, b1 - b0)), lampM, (a0 + a1) / 2, y0 + .03, (b0 + b1) / 2);};
+    if (MOOD) for (const [a0, a1, b, alongU] of [[u0 + w, u1 - w, v0 + w + .25, 1], [u0 + w, u1 - w, v1 - w - .25, 1], [v0 + w, v1 - w, u0 + w + .25, 0], [v0 + w, v1 - w, u1 - w - .25, 0]]) {const n = Math.max(1, Math.round((a1 - a0) / 2.6)); for (let i = 0; i < n; i++) {const a = a0 + (i + .5) * (a1 - a0) / n; alongU ? lightAt(a, b, 1.9, H - .25) : lightAt(b, a, 1.9, H - .25);}}
     lip(u0 + w, u1 - w, v0 + w, v0 + w + .02); lip(u0 + w, u1 - w, v1 - w - .02, v1 - w); lip(u0 + w, u0 + w + .02, v0 + w, v1 - w); lip(u1 - w - .02, u1 - w, v0 + w, v1 - w);
     if (!washM) {const wt = tex(8, 64, (q, W, Hh) => {const gr = q.createLinearGradient(0, 0, 0, Hh); gr.addColorStop(0, 'rgba(255,214,160,1)'); gr.addColorStop(1, 'rgba(255,214,160,0)'); q.fillStyle = gr; q.fillRect(0, 0, W, Hh);}); washM = new T.MeshBasicMaterial({map: wt, transparent: true, opacity: .2, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide}); washM.userData.toy = true;}
     const wash = (cx, cz, len, rot) => {const m = new T.Mesh(new T.PlaneGeometry(len, .55), washM); m.rotation.set(Math.PI / 2, 0, rot); m.position.set(cx, H - .004, cz); g.add(m); WASH.push(m);};
@@ -231,6 +247,7 @@ export function makeFlat(ctx, S) {
     const R = (p0, p1, q0, q1, cy0, cy1, col) => alongU ? B(p0, p1, cy0, cy1, q0, q1, col) : B(q0, q1, cy0, cy1, p0, p1, col);
     const sides = o.out ? [-outSign] : [-1, 1], skC = st.skirting || '#c9bfae', fmC = st.doorFrame || st.door || '#9a6b45';
     const piece = (p0, p1, y0, y1) => {if (p1 - p0 < .005 || y1 - y0 < .005) return; const len = p1 - p0, h = y1 - y0, pm = (p0 + p1) / 2, ym = (y0 + y1) / 2;
+      if (y0 === 0) AOW.push([alongU, c, p0, p1, t]);
       if (y0 === 0 && !o.noSkirt) for (const s of sides) R(p0, p1, c + s * t / 2, c + s * (t / 2 + (OLDLOOK ? .012 : .016)), 0, OLDLOOK ? .09 : .1, skC);   // 踢脚线
       const geo = alongU ? new T.BoxGeometry(len, h, t) : new T.BoxGeometry(t, h, len);
       const P = geo.attributes.position, N = geo.attributes.normal, U = geo.attributes.uv;
@@ -250,6 +267,7 @@ export function makeFlat(ctx, S) {
       if (kind === 'slide') slideDoor(alongU, c, b0, b1, t, swing === -1);
       if (kind === 'door' || kind === 'slide') DOORS.push({alongU, c, b0, b1, t, kind});
       if (kind === 'win' || kind === 'bar' || kind === 'frost') win(alongU, c, b0, b1, y0, y1, kind, outSign, t, o.out ? ex : null);
+      if (o.out && (kind === 'win' || kind === 'bar' || kind === 'slide')) WINS.push(alongU ? [b0, c, b1, c] : [c, b0, c, b1]);
       if (o.out && !OLDLOOK && (kind === 'win' || kind === 'bar' || kind === 'slide') && y0 < 1.2) SHEEN.push({alongU, c, b0, b1, y0, s: -outSign, t});}
     piece(a, a1, 0, HH);
   }
@@ -347,7 +365,7 @@ export function makeFlat(ctx, S) {
   };
   let hold = null;
   async function homeCook(dish, at) {
-    try {const m = await import('./homecook.js?v=771'); const P = ctx.__P; hold = P ? {x: P.x, y: P.y, z: P.z} : null; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
+    try {const m = await import('./homecook.js?v=772'); const P = ctx.__P; hold = P ? {x: P.x, y: P.y, z: P.z} : null; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
       if (ctx.panelMode) ctx.panelMode('homecook', true); if (window.xmUI && xmUI.hold) xmUI.hold('homecook');
       const done = () => {hold = null; if (ctx.panelMode) ctx.panelMode('homecook', false); if (window.xmUI && xmUI.release) xmUI.release('homecook');};
       m.openHomeCook({dish, scene: false, allowAgain: false, toast, finishText: '吃掉', onClose: done, onEnd: r => {done(); if (!r || r.quit) return;
@@ -423,6 +441,23 @@ export function makeFlat(ctx, S) {
       if (w.alongU) {m.position.set(am, .006, -q0); if (w.s > 0) m.rotation.z = Math.PI;} else {m.rotation.z = w.s > 0 ? Math.PI / 2 : -Math.PI / 2; m.position.set(q0, .006, -am);}
       g.add(m);}}
   function reflUpdate() {const k = 1 - (probeEnv ? 0 : .8) * nightK(); if (Math.abs(k - reflK) < .02) return; reflK = k; for (const [m, b] of REFL) m.envMapIntensity = b * k; if (washM) washM.opacity = .12 + .5 * nightK() * (LIT.on ? 1 : 0); if (sheenM) sheenM.opacity = .16 * (1 - nightK());}
+  // 接触阴影：墙根、家具脚下画进一张俯视贴图（白 = 暗），模糊以后只留有地板的地方，铺一层半透明深色在地上（地毯上面）
+  function addAO() {const [bu0, bv0, bu1, bv1] = S.bb, PX = 32, cw = Math.ceil((bu1 - bu0) * PX), chh = Math.ceil((bv1 - bv0) * PX); if (!FLR.length || cw * chh > 6e6) return;
+    const mk = () => {const c = document.createElement('canvas'); c.width = cw; c.height = chh; return [c, c.getContext('2d')];}, X = u => (u - bu0) * PX, Yv = v => (v - bv0) * PX;
+    const [ca, qa] = mk(); qa.fillStyle = '#000'; qa.fillRect(0, 0, cw, chh); qa.globalCompositeOperation = 'lighten';
+    const rect = (u0, v0, u1, v1, a) => {const k = Math.round(Math.min(1, a) * 255); qa.fillStyle = `rgb(${k},${k},${k})`; qa.fillRect(X(u0), Yv(v0), (u1 - u0) * PX, (v1 - v0) * PX);};
+    for (const [alongU, c, p0, p1, t] of AOW) {const h = t / 2 + .1; if (alongU) rect(p0, c - h, p1, c + h, 1); else rect(c - h, p0, c + h, p1, 1);}
+    for (const [u0, u1, y0, , v0, v1] of AOB) if ((u1 - u0) * (v1 - v0) < 9 && y0 > -.05) rect(u0 - .1, v0 - .1, u1 + .1, v1 + .1, (1 - y0 / .9) ** 1.5);
+    g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert(), bx = new T.Box3(), mt = new T.Matrix4();
+    g.traverse(o => {if (!o.isMesh || o.isInstancedMesh) return; const m = [].concat(o.material)[0]; if (!m || m.transparent || !m.isMeshStandardMaterial) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      bx.copy(o.geometry.boundingBox).applyMatrix4(mt.multiplyMatrices(inv, o.matrixWorld)); const y0 = bx.min.y, y1 = bx.max.y, du = bx.max.x - bx.min.x, dv = bx.max.z - bx.min.z;
+      if (y0 > .9 || y0 < -.05 || y1 - y0 < .03 || y1 < .05 || du * dv > 9 || y1 - y0 > 2.7) return;
+      rect(bx.min.x - .1, -bx.max.z - .1, bx.max.x + .1, -bx.min.z + .1, (1 - y0 / .9) ** 1.5);});
+    const [cb, qb] = mk(); qb.filter = `blur(${Math.round(.22 * PX)}px)`; qb.drawImage(ca, 0, 0); qb.filter = 'none';
+    const [cm, qm] = mk(); qm.fillStyle = '#000'; qm.fillRect(0, 0, cw, chh); qm.fillStyle = '#fff'; for (const [u0, v0, u1, v1] of FLR) qm.fillRect(X(u0), Yv(v0), (u1 - u0) * PX, (v1 - v0) * PX);
+    qb.globalCompositeOperation = 'multiply'; qb.drawImage(cm, 0, 0);
+    const tx = new T.CanvasTexture(cb); tx.flipY = false; const am = new T.MeshBasicMaterial({color: '#140e0a', alphaMap: tx, transparent: true, opacity: .72, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2}); am.userData.toy = true;
+    const pl = new T.Mesh(new T.PlaneGeometry(bu1 - bu0, bv1 - bv0), am); pl.rotation.x = -Math.PI / 2; pl.position.set((bu0 + bu1) / 2, .016, -(bv0 + bv1) / 2); pl.renderOrder = 1; g.add(pl);}
   function finalize() {if (wallGeos.length) {const m = new T.Mesh(mergeGeometries(wallGeos), wallM); m.receiveShadow = true; g.add(m); for (const x of wallGeos) x.dispose(); wallGeos.length = 0;}
    for (const b of BAT.values()) {const im = new T.InstancedMesh(b.geo, b.mat, b.m.length); b.m.forEach((m, i) => im.setMatrixAt(i, m)); im.instanceMatrix.needsUpdate = true; if (b.c) {const C = new T.Color(); b.c.forEach((c, i) => im.setColorAt(i, C.set(c))); im.instanceColor.needsUpdate = true;} im.receiveShadow = true; im.frustumCulled = false; g.add(im);} BAT.clear();}
   const api = {LIT, lightAt, g, L2W, W2L, Y, H, M, TM, tex, B, Cy, Sp, E, Cn, one, fr, floor, ceiling, trough, wall, win, curtain, glassM, tiles, picture, fan, lamp, tube, panel, pool, lampM, shadeM, nightK, puff, addTV, addWalk, addSolid, addIA, KIT, owned, cut, menu, toast, inside, walkable, ensure, built: () => built, tvOn: t => !!(tv && tv.on && (!t || t === tv)),
@@ -431,7 +466,7 @@ export function makeFlat(ctx, S) {
     litPatch: m => {litPatch(m); if (!m.userData.warmed) {m.userData.warmed = true; WARM.push(m); lastK = -1;}}, solids: SOLID};
   // 给各 home_*.js 的 build 用的那份：坐标照老户型写，这里换成放大后的（内部函数之间互相调用不再换）
   const U_ = WP.u, V_ = WP.v, EU = WP.eu, EV = WP.ev;
-  const wapi = WP.k === 1 ? Object.assign(api, {W: WP, rigid: WP.rigid}) : Object.assign({}, api, {W: WP, rigid: WP.rigid,
+  const wapi = WP.k === 1 ? Object.assign(api, {W: WP, rigid: WP.rigid, raw: api}) : Object.assign({}, api, {W: WP, rigid: WP.rigid, raw: api,   // raw：不换算的原版（坐标已经是放大后的，比如别墅楼梯）
     L2W: (u, v) => L2W(U_(u), V_(v)),
     B: (u0, u1, y0, y1, v0, v1, c) => {const [a, b] = EU(u0, u1), [cc, d] = EV(v0, v1); return B(a, b, y0, y1, cc, d, c);},
     Cy: (u, v, ...a) => Cy(U_(u), V_(v), ...a), Cn: (u, v, ...a) => Cn(U_(u), V_(v), ...a),
@@ -453,7 +488,7 @@ export function makeFlat(ctx, S) {
     addSolid: (u0, v0, u1, v1, ...a) => {const [a0, a1] = EU(u0, u1), [b0, b1] = EV(v0, v1); return addSolid(a0, b0, a1, b1, ...a);},
     addIA: o => addIA(Object.assign(o, {u: U_(o.u), v: V_(o.v)})),
     KIT: Object.assign({}, KIT, Object.fromEntries(['cook', 'shower', 'bath', 'tea'].map(n => [n, (at, ...a) => KIT[n](at ? [U_(at[0]), V_(at[1])] : at, ...a)])))});
-  function ensure() {if (built) return; built = true; S.build(wapi); finalize(); addSheen(); addRefl(); reflK = -1; reflUpdate(); lastK = -1; lightUpdate(); g.updateMatrixWorld(true);
+  function ensure() {if (built) return; built = true; S.build(wapi); finalize(); if (MOOD) {try {addAO();} catch (e) {console.warn('addAO', e);} WINS.sort((a, b) => Math.hypot(b[2] - b[0], b[3] - b[1]) - Math.hypot(a[2] - a[0], a[3] - a[1])).slice(0, 16).forEach((w, i) => HL.uWin.value[i].set(...w)); HL.uWN.value = Math.min(16, WINS.length);} addSheen(); addRefl(); reflK = -1; reflUpdate(); lastK = -1; lightUpdate(); g.updateMatrixWorld(true);
     // 室内灯光：包围盒、灯位、世界 → 户型的矩阵；把屋里的不透明材质都接上（灯多于 NL 盏时留前面的）
     HL.uHInv.value.copy(g.matrixWorld).invert(); HL.uHBox.value.set(S.bb[0], S.bb[1], S.bb[2], S.bb[3]); HL.uHN.value = Math.min(NL, LP.length);
     LP.slice(0, NL).forEach(([u, v, y, r], i) => HL.uHP.value[i].set(u, v, y, r));

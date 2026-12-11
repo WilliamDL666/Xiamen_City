@@ -11,10 +11,10 @@
 //   3F 书房、长辈房、茶室、健身房、卫生间、西露台。
 // 楼梯：门厅北边 U 形双跑，B1 到 3F 叠在一个楼梯间里；每层 20 级（踏步 26 厘米），东跑往北上到中间平台、西跑往南折回上一层；
 //   台阶、平台都能走（ctx.surfaces 按台阶算高度），中间矮玻璃栏板 + 木扶手，靠墙一条扶手。来源见 docs/会话笔记/房地产-一期方案.md「资料来源 ④」
-import {makeFlat, makeWinLights, makeYardLights, FURN} from './home_flat.js?v=771';
-import {sharedUI} from './mall_act.js?v=771';
-import {makeRacer} from './pcgame.js?v=771';
-import {filmList} from './media.js?v=771';
+import {makeFlat, makeWinLights, makeYardLights, FURN, makeWarp, OLDHOME} from './home_flat.js?v=769';
+import {sharedUI} from './mall_act.js?v=769';
+import {makeRacer} from './pcgame.js?v=769';
+import {filmList} from './media.js?v=769';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const W = 14, D = 10.5, FB = 3.6, F1 = 3.5, F2 = 3.3, F3 = 3.1, PL = .45, UB = 1.6;   // 一栋 14 × 10.5 米；层高（B1、1F、2F、3F）；室内地坪比院子高 0.45；3F 只盖 u 1.6～14（西边是露台）
@@ -36,6 +36,21 @@ const WIN = {
       W: [[1.0, 3.0, 0, 2.4, 'door'], [6.8, 9.2, .9, 2.4, 'win']],
       E: [[1.6, 3.6, .9, 2.4, 'win'], [6.6, 8.6, .9, 2.4, 'win']]}};
 const FHs = {1: F1, 2: F2, 3: F3};
+// 生图建模 12-12 别墅放大 ×1.3（总策划）：14 × 10.5 → 18.2 × 13.65 米，西南角（SITE）不动、往东北长；层高不变；家具不放大。
+//   平面墙线 ×1.3（墙线 0.5 米内的东西跟墙走，见 home_plans.js makeWarp）；四层室内照旧用放大前的户型坐标写，makeFlat 换算。
+//   楼梯间 9.62～12.74 × 3.38～8.32：两跑各宽 1.56 米，踏步 0.30 米（原来 0.26），北头平台 1.94 米；楼梯、楼梯间墙用放大后的坐标直接画（f.raw）。
+//   门厅改挑高：2F 门厅上方南边 1 米（放大后 1.3 米）的楼板拿掉，南立面门两边加落地玻璃、2F 那段换成通高玻璃；2F 走廊还剩 2.08 米。
+//   家庭厅：挑空南沿从 v 4.2 挪到 3.9（放大后 25.4 ㎡）。外壳、院子、窗灯、碰撞都用放大后的坐标；小区里别的独栋不放大。?oldhome 看原来的样子
+const NEW = !OLDHOME;
+if (NEW) {WIN[1].S.splice(1, 0, [6.3, 7.0, 0, F1, 'win']); WIN[1].S.splice(3, 0, [8.4, 9.5, 0, F1, 'win']); WIN[2].S[1] = [6.3, 9.5, 0, F2, 'win'];}
+const VO = NEW ? 3.9 : 4.2, FO = NEW ? 1.0 : 0;   // 客厅挑空北沿；门厅挑空北沿（0 = 不挑空）
+const KV = NEW ? 1.3 : 1, WP = makeWarp(KV, [0, UB, 3, 3.6, 6, CU0, CM, CU1, 11.6, 12, W], [0, 1.0, CV0, 3.9, 5, 5.2, CV1, 7.6, 8.3, D]);
+const WS = makeWarp(KV, [0, UB, CU1, W], [0, D], 1.5);   // 外壳零件（挑檐、阳台、百叶）：外墙线 1.5 米内跟墙走
+const W_ = WP.u(W), D_ = WP.v(D), UB_ = WP.u(UB), nCU0 = WP.u(CU0), nCU1 = WP.u(CU1), nCM = WP.u(CM), nCV0 = WP.v(CV0), nCV1 = WP.v(CV1), nRUN = NEW ? .3 : RUN, nLF = nRUN * NST;
+const mapOp = (o, ax) => {const r = WP.op([o[0], o[1], o[2], o[3], o[4] === 'fdoor' || o[4] === 'gdoor' ? 'door' : o[4]], ax); r[4] = o[4]; return r;};
+const WINn = {}; for (const k of [1, 2, 3]) {WINn[k] = {}; for (const s of ['S', 'N', 'W', 'E']) WINn[k][s] = WIN[k][s].map(o => mapOp(o, s === 'S' || s === 'N' ? 'u' : 'v'));}
+const YU = u => u <= 0 ? u : u >= W ? u + W_ - W : u * KV, YV = v => v <= 0 ? v : v >= D ? D_ + (v - D) * (NEW ? .71 : 1) : v * KV;   // 院子：楼东边的东西跟着楼往外挪；后院压浅一点（北边围墙 v 19，不压小区路 19.5）
+const [PD0, PD1] = WP.door(7.2, 8.2, 'u');   // 正门（放大后）
 
 export function makeTaiwan(ctx) {
   const {THREE: T, scene} = ctx, ca = Math.cos(SITE.a), sa = Math.sin(SITE.a);
@@ -48,7 +63,7 @@ export function makeTaiwan(ctx) {
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b), UI = sharedUI(ctx);
   // 地形：整栋楼底下挖掉（地下室、楼梯间里不露出地面）；楼梯间这块不算能站的地（顺着楼梯往下走）
   {const [fx, fz] = L2W(W / 2, D / 2), TH = ctx.terrainHoles; if (TH && TH.n.value < TH.A.value.length) {TH.A.value[TH.n.value].set(fx, fz, sa, ca); TH.B.value[TH.n.value].set(W / 2 + .1, D / 2 + .1, 0, 0); TH.n.value++;}
-    const [hx, hz] = L2W((CU0 + CU1) / 2, (CV0 + CV1) / 2); (ctx.groundHoles = ctx.groundHoles || []).push({x: hx, z: hz, c: ca, s: sa, hw: (CU1 - CU0) / 2 + .05, hl: (CV1 - CV0) / 2 + .05});}
+    const [hx, hz] = L2W((nCU0 + nCU1) / 2, (nCV0 + nCV1) / 2); (ctx.groundHoles = ctx.groundHoles || []).push({x: hx, z: hz, c: ca, s: sa, hw: (nCU1 - nCU0) / 2 + .05, hl: (nCV1 - nCV0) / 2 + .05});}
 
   // ---- 立面贴图：白色涂料（大块分缝）、古铜色窗框、深色玻璃；1F 下面一圈灰石勒脚 ----
   const PX = 64;
@@ -68,7 +83,10 @@ export function makeTaiwan(ctx) {
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / len, 1 / h); t.anisotropy = 4; return t;};
   const MAT = o => {const m = new T.MeshStandardMaterial(Object.assign({roughness: .85}, o)); m.userData.toy = true; return m;};
   const FM = {};
-  for (const k of [1, 2, 3]) for (const s of ['S', 'N', 'W', 'E']) FM[k + s] = MAT({map: facade(s === 'S' || s === 'N' ? W : D, FHs[k], WIN[k][s], k === 1)});
+  const WIN0 = {1: {}, 2: {}, 3: {}}; for (const k of [1, 2, 3]) for (const s of ['S', 'N', 'W', 'E']) WIN0[k][s] = WIN[k][s].filter(o => !(NEW && k === 1 && s === 'S' && (o[0] === 6.3 || o[0] === 8.4)));   // 小区别的独栋：原来的窗
+  const WIN0b = {...WIN0, 2: {...WIN0[2], S: WIN0[2].S.map((o, i) => NEW && i === 1 ? [6.6, 9.2, .9, 2.6, 'lou'] : o)}};
+  for (const k of [1, 2, 3]) for (const s of ['S', 'N', 'W', 'E']) FM[k + s] = MAT({map: facade(s === 'S' || s === 'N' ? W : D, FHs[k], WIN0b[k][s], k === 1)});
+  const FMn = {}; for (const k of [1, 2, 3]) for (const s of ['S', 'N', 'W', 'E']) FMn[k + s] = KV === 1 ? FM[k + s] : MAT({map: facade(s === 'S' || s === 'N' ? W_ : D_, FHs[k], WINn[k][s], k === 1)});   // 自己那栋（放大后）
   const plainM = MAT({color: '#efede7'}), roofM = MAT({map: (() => {const [c, q] = ctx.cv(128, 128); q.fillStyle = '#4c4e50'; q.fillRect(0, 0, 128, 128); for (let y = 0; y < 128; y += 16) {q.fillStyle = 'rgba(0,0,0,.35)'; q.fillRect(0, y, 128, 3); q.fillStyle = 'rgba(255,255,255,.06)'; q.fillRect(0, y + 3, 128, 2);}
     for (let i = 0; i < 300; i++) {q.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,255,255'},${Math.random() * .08})`; q.fillRect(Math.random() * 128, Math.random() * 128, 4, 3);} const t = ctx.ctex(c, true); t.repeat.set(1 / 1.2, 1 / 1.2); return t;})(), roughness: .7});
   const soffitM = MAT({color: '#d8d0c2'}), fasciaM = MAT({color: '#3a3836', roughness: .6}), stoneM = MAT({color: '#8a867e', roughness: .9}), slabM = MAT({color: '#e6e3dc'});
@@ -95,46 +113,47 @@ export function makeTaiwan(ctx) {
     for (const [a0, a1, b0, b1] of [[u0, u1, v0 - .04, v0 + .04], [u0, u1, v1 - .04, v1 + .04], [u0 - .04, u0 + .04, v0, v1], [u1 - .04, u1 + .04, v0, v1]]) mkBox(grp, a0, a1, yb - .22, yb + .02, b0, b1, fasciaM);}
   const fl = {};   // 四层室内：0 = B1，1～3 = 地上（买下 / 参观都在这）
   // 一栋别墅的外壳：占位盒（室内没搭的时候顶上）、勒脚、屋顶、挑檐、阳台、露台栏杆、百叶。main = 自己那栋
-  function villaShell(grp, main, rm = roofM) {const FACE = k => [FM[k + 'E'], FM[k + 'W'], plainM, plainM, FM[k + 'S'], FM[k + 'N']];
-    for (const [a0, a1, b0, b1] of [[-.12, W + .12, -.12, .12], [-.12, W + .12, D - .12, D + .12], [-.12, .12, .12, D - .12], [W - .12, W + .12, .12, D - .12]]) mkBox(grp, a0, a1, -.4, y1, b0, b1, stoneM);   // 勒脚只做一圈（中间空着，楼梯从这里下地下室）
-    const ph = [mkBox(grp, 0, W, y1, y2, 0, D, FACE(1), y1), mkBox(grp, 0, W, y2, y3, 0, D, FACE(2), y2), mkBox(grp, UB, W, y3, yr, 0, D, FACE(3), y3)];
-    mkBox(grp, -.35, UB, y3 - .25, y3 + .05, -.35, D + .35, slabM); mkBox(grp, 6.0, W + .35, y2 - .02, y2 + .18, -.25, 0, slabM);   // 3F 露台挑出的白色檐板；2F 楼板线（挑空玻璃那段不压）
-    hip(grp, UB - .9, -.9, W + .9, D + .9, yr, 2.3, rm);
+  function villaShell(grp, main, rm = roofM) {const Wv = main ? W_ : W, Dv = main ? D_ : D, UBv = main ? UB_ : UB, C1 = main ? nCU1 : CU1, F = main ? FMn : FM, L = x => main ? x * KV : x, dc = main ? (PD0 + PD1) / 2 - 7.7 : 0;
+    const FACE = k => [F[k + 'E'], F[k + 'W'], plainM, plainM, F[k + 'S'], F[k + 'N']];
+    for (const [a0, a1, b0, b1] of [[-.12, Wv + .12, -.12, .12], [-.12, Wv + .12, Dv - .12, Dv + .12], [-.12, .12, .12, Dv - .12], [Wv - .12, Wv + .12, .12, Dv - .12]]) mkBox(grp, a0, a1, -.4, y1, b0, b1, stoneM);   // 勒脚只做一圈（中间空着，楼梯从这里下地下室）
+    const ph = [mkBox(grp, 0, Wv, y1, y2, 0, Dv, FACE(1), y1), mkBox(grp, 0, Wv, y2, y3, 0, Dv, FACE(2), y2), mkBox(grp, UBv, Wv, y3, yr, 0, Dv, FACE(3), y3)];
+    mkBox(grp, -.35, UBv, y3 - .25, y3 + .05, -.35, Dv + .35, slabM); mkBox(grp, main && NEW ? C1 : L(6.0), Wv + .35, y2 - .02, y2 + .18, -.25, 0, slabM);   // 3F 露台挑出的白色檐板；2F 楼板线（挑空玻璃那段不压；放大后门厅也挑空，从楼梯间东边起）
+    hip(grp, UBv - .9, -.9, Wv + .9, Dv + .9, yr, main ? 2.3 * KV : 2.3, rm);
     // 露台：玻璃栏杆 + 深色扶手
-    for (const [a0, a1, b0, b1] of [[-.3, UB, -.3, -.24], [-.3, UB, D + .24, D + .3], [-.3, -.24, -.3, D + .3]]) {mkBox(grp, a0, a1, y3 + .05, y3 + 1.1, b0, b1, railM); mkBox(grp, Math.min(a0, a1) - .02, Math.max(a0, a1) + .02, y3 + 1.1, y3 + 1.15, b0 - .02, b1 + .02, fasciaM);}
+    for (const [a0, a1, b0, b1] of [[-.3, UBv, -.3, -.24], [-.3, UBv, Dv + .24, Dv + .3], [-.3, -.24, -.3, Dv + .3]]) {mkBox(grp, a0, a1, y3 + .05, y3 + 1.1, b0, b1, railM); mkBox(grp, Math.min(a0, a1) - .02, Math.max(a0, a1) + .02, y3 + 1.1, y3 + 1.15, b0 - .02, b1 + .02, fasciaM);}
     // 2F 主卧南阳台：楼板、玻璃栏板、深色扶手
-    mkBox(grp, CU1, W, y2 - .2, y2 + .02, -1.4, 0, slabM); mkBox(grp, CU1, W, y2 + .02, y2 + 1.05, -1.42, -1.38, railM); mkBox(grp, CU1 - .02, W + .02, y2 + 1.05, y2 + 1.1, -1.44, -1.36, fasciaM);
-    for (const u of [CU1, W]) mkBox(grp, u - .02, u + .02, y2 + .02, y2 + 1.05, -1.4, 0, railM);
+    mkBox(grp, C1, Wv, y2 - .2, y2 + .02, -1.4, 0, slabM); mkBox(grp, C1, Wv, y2 + .02, y2 + 1.05, -1.42, -1.38, railM); mkBox(grp, C1 - .02, Wv + .02, y2 + 1.05, y2 + 1.1, -1.44, -1.36, fasciaM);
+    for (const u of [C1, Wv]) mkBox(grp, u - .02, u + .02, y2 + .02, y2 + 1.05, -1.4, 0, railM);
     // 正门雨棚（深色悬挑板）、门廊石台阶
-    mkBox(grp, 6.5, 8.9, y1 + 2.75, y1 + 2.9, -1.9, 0, fasciaM); mkBox(grp, 6.4, 9.0, -.2, y1, -1.6, 0, stoneM); mkBox(grp, 6.7, 8.7, -.2, y1 * .5, -2.0, -1.6, stoneM);
+    mkBox(grp, 6.5 + dc, 8.9 + dc, y1 + 2.75, y1 + 2.9, -1.9, 0, fasciaM); mkBox(grp, 6.4 + dc, 9.0 + dc, -.2, y1, -1.6, 0, stoneM); mkBox(grp, 6.7 + dc, 8.7 + dc, -.2, y1 * .5, -2.0, -1.6, stoneM);
     // 百叶格栅（2F 走廊南窗、3F 茶室南窗、2F 主卧东窗）：窗外面一层深色竖向格栅
     const louver = (u0, u1, yb, yt, v, alongU) => {for (let k = 0; ; k++) {const p = u0 + .06 + k * .14; if (p > u1 - .03) break; if (alongU) mkBox(grp, p - .025, p + .025, yb, yt, v - .2, v - .06, louM); else mkBox(grp, v + .06, v + .2, yb, yt, p - .025, p + .025, louM);}
       if (alongU) {mkBox(grp, u0, u1, yt, yt + .06, v - .24, v - .02, louM); mkBox(grp, u0, u1, yb - .06, yb, v - .24, v - .02, louM);} else {mkBox(grp, v + .02, v + .24, yt, yt + .06, u0, u1, louM); mkBox(grp, v + .02, v + .24, yb - .06, yb, u0, u1, louM);}};
-    louver(6.6, 9.2, y2 + .9, y2 + 2.6, 0, true); louver(10.4, 13.2, y3 + .9, y3 + 2.4, 0, true); louver(1.6, 3.8, y2 + .9, y2 + 2.6, W, false);
-    // 古铜色竖向装饰线条（南立面两层玻璃两边）
-    for (const u of [.25, 5.75]) mkBox(grp, u - .06, u + .06, y1, y3 - .25, -.08, 0, bronzeM);
+    if (!(main && NEW)) louver(6.6, 9.2, y2 + .9, y2 + 2.6, 0, true); louver(L(10.4), L(13.2), y3 + .9, y3 + 2.4, 0, true); louver(L(1.6), L(3.8), y2 + .9, y2 + 2.6, Wv, false);
+    // 古铜色竖向装饰线条（南立面两层玻璃两边；放大后门厅的通高玻璃两边也加）
+    for (const u of main && NEW ? [L(.25), L(5.75), L(6.2), L(9.6)] : [.25, 5.75]) mkBox(grp, u - .06, u + .06, y1, y3 - .25, -.08, 0, bronzeM);
     return ph;}
   // 草坪：一块大矩形，中间挖掉自己那栋的楼底（不然在楼梯间里能看见草坪）
   const lawnRect = (grp, u0, u1, v0, v1, y, m, hole) => {const R = hole ? [[u0, u1, v0, hole[2]], [u0, u1, hole[3], v1], [u0, hole[0], hole[2], hole[3]], [hole[1], u1, hole[2], hole[3]]] : [[u0, u1, v0, v1]];
     for (const [a0, a1, b0, b1] of R) {if (a1 - a0 < .01 || b1 - b0 < .01) continue; const p = new T.Mesh(new T.PlaneGeometry(a1 - a0, b1 - b0), m); p.rotation.x = -Math.PI / 2; p.position.set((a0 + a1) / 2, y, -(b0 + b1) / 2); p.receiveShadow = true; grp.add(p);}};
-  const HOLE = [-.15, W + .15, -.15, D + .15];
+  const HOLE = [-.15, W_ + .15, -.15, D_ + .15];
 
   // ---- 自己那栋 ----
   const shell = new T.Group(); shell.position.set(SITE.x, g0, SITE.z); shell.rotation.y = SITE.a; scene.add(shell);
   const ph = villaShell(shell, true);
-  const B = (u0, u1, y0, y1_, v0, v1, m) => mkBox(shell, u0, u1, y0, y1_, v0, v1, m);
+  const B = (u0, u1, y0, y1_, v0, v1, m) => mkBox(shell, YU(u0), YU(u1), y0, y1_, YV(v0), YV(v1), m);   // 院子：户型坐标（放大前）→ 放大后（YU / YV）
   // 院子：草坪、石板路、车道、锦鲤池、方块绿篱、鸡蛋花树和棕榈、后院木平台、烧烤台；围墙 + 黑色铁栅栏，南面留人行门和车道门
   const PU = [-4, 18], PV = [-9, 18];
-  lawnRect(shell, PU[0], PU[1], PV[0], PV[1], .03, lawnM, HOLE);
+  lawnRect(shell, YU(PU[0]), YU(PU[1]), YV(PV[0]), YV(PV[1]), .03, lawnM, HOLE);
   B(10.4, 13.4, 0, .06, PV[0], 0, driveM);
   for (let v = PV[0] + .4; v < -2.0; v += .9) B(7.2, 8.2, 0, .07, v, v + .65, pathM);
-  B(.6, 5.4, 0, .25, -6.6, -2.6, stoneM); {const w = new T.Mesh(new T.PlaneGeometry(4.4, 3.6), waterM); w.rotation.x = -Math.PI / 2; w.position.set(3.0, .2, 4.6); shell.add(w);}
-  for (const [u, v, c] of [[2.0, -4.2, '#e8742e'], [3.6, -5.0, '#f2f0ea'], [4.2, -3.6, '#e8742e']]) {const k = new T.Mesh(new T.SphereGeometry(.12, 8, 6), MAT({color: c})); k.scale.set(1.6, .4, .7); k.position.set(u, .17, -v); shell.add(k);}
+  B(.6, 5.4, 0, .25, -6.6, -2.6, stoneM); {const w = new T.Mesh(new T.PlaneGeometry(4.4, 3.6), waterM); w.rotation.x = -Math.PI / 2; w.scale.set(KV, KV, 1); w.position.set(YU(3.0), .2, -YV(-4.6)); shell.add(w);}
+  for (const [u, v, c] of [[2.0, -4.2, '#e8742e'], [3.6, -5.0, '#f2f0ea'], [4.2, -3.6, '#e8742e']]) {const k = new T.Mesh(new T.SphereGeometry(.12, 8, 6), MAT({color: c})); k.scale.set(1.6, .4, .7); k.position.set(YU(u), .17, -YV(v)); shell.add(k);}
   const LOW = [[.6, 5.4, -6.6, -2.6]], hedge = (u0, u1, v0, v1, h, m = hedgeM) => {LOW.push([u0, u1, v0, v1]); return B(u0, u1, 0, h, v0, v1, m);};
   hedge(PU[0] + .3, 5.6, PV[0] + .3, PV[0] + .9, 1.1); hedge(14.0, PU[1] - .3, PV[0] + .3, PV[0] + .9, 1.1); hedge(PU[0] + .3, PU[0] + .9, PV[0] + .9, PV[1] - .3, 1.3); hedge(PU[1] - .9, PU[1] - .3, PV[0] + .9, PV[1] - .3, 1.3);
   hedge(PU[0] + .9, PU[1] - .9, PV[1] - .9, PV[1] - .3, 1.3); for (const [u, v] of [[-.6, -1.2], [6.0, -1.2], [-.6, -6], [6.0, -6.2], [14.8, -2], [14.8, -6]]) hedge(u - .45, u + .45, v - .45, v + .45, .9, hedge2M);
   const trunkM = MAT({color: '#6a5a48'}), palmM = MAT({color: '#4f7a3a'}), leafM = MAT({color: '#4a7a3c'}), flowerM = MAT({color: '#f6efe0'});
-  const tree = (u, v, s = 1, palm = false, grp = shell) => {mkBox(grp, u - .12 * s, u + .12 * s, 0, 2.6 * s, v - .12 * s, v + .12 * s, trunkM); const shell_ = grp;
+  const tree = (u, v, s = 1, palm = false, grp = shell) => {if (grp === shell) {u = YU(u); v = YV(v);}mkBox(grp, u - .12 * s, u + .12 * s, 0, 2.6 * s, v - .12 * s, v + .12 * s, trunkM); const shell_ = grp;
     if (palm) {for (let i = 0; i < 7; i++) {const a = i / 7 * 6.283, l = new T.Mesh(new T.BoxGeometry(2.2 * s, .06, .5 * s), palmM); l.position.set(u + Math.cos(a) * s, 2.6 * s, -(v + Math.sin(a) * s)); l.rotation.y = -a; l.rotation.z = -.35; shell_.add(l);} return;}
     for (const [dx, dy, dz, r] of [[0, 2.9, 0, 1.2], [.7, 2.6, .3, .8], [-.6, 2.7, -.4, .85]]) {const s2 = new T.Mesh(new T.SphereGeometry(r * s, 10, 8), leafM); s2.scale.y = .75; s2.position.set(u + dx * s, dy * s, -(v + dz * s)); s2.castShadow = true; shell_.add(s2);}
     for (let i = 0; i < 6; i++) {const f = new T.Mesh(new T.SphereGeometry(.12 * s, 6, 5), flowerM); f.position.set(u + (Math.random() - .5) * 2 * s, (2.9 + Math.random() * .6) * s, -(v + (Math.random() - .5) * 2 * s)); shell_.add(f);}};
@@ -146,17 +165,18 @@ export function makeTaiwan(ctx) {
     else {B(a0 - .15, a0 + .15, 0, .5, b0, b1, stoneM); B(a0 - .04, a0 + .04, 1.55, 1.62, b0, b1, fenceM); for (let p = b0 + .1; p < b1; p += .16) B(a0 - .015, a0 + .015, .5, 1.6, p - .015, p + .015, fenceM);}}
   for (const u of [7.1, 8.3, 10.2, 13.6]) B(u - .2, u + .2, 0, 1.9, PV[0] - .2, PV[0] + .2, stoneM);
   {const sg = new T.Mesh(new T.PlaneGeometry(1.0, .3), MAT({map: (() => {const [c, q] = ctx.cv(256, 80); q.fillStyle = '#2e2c2a'; q.fillRect(0, 0, 256, 80); q.fillStyle = '#d8c08a'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.font = 'bold 34px "Microsoft YaHei",sans-serif'; q.fillText('巴厘香墅 · 18', 128, 42); return ctx.ctex(c, true);})()}));
-    B(5.7, 7.1, 0, 1.9, PV[0] - .22, PV[0] + .22, stoneM); sg.position.set(6.4, 1.35, -(PV[0] - .23)); shell.add(sg);}
+    B(5.7, 7.1, 0, 1.9, PV[0] - .22, PV[0] + .22, stoneM); sg.position.set(YU(6.4), 1.35, -(YV(PV[0]) - .23)); shell.add(sg);}
+  const fenceN = fenceSegs.map(([a0, a1, b0, b1]) => [YU(a0), YU(a1), YV(b0), YV(b1)]), LOWn = () => LOW.map(([a0, a1, b0, b1]) => [YU(a0), YU(a1), YV(b0), YV(b1)]);
   // 烧烤台、户外餐桌（后院）
   B(7.4, 8.8, y1, y1 + .9, D + 2.2, D + 2.8, MAT({color: '#6a6660'})); B(7.5, 8.7, y1 + .9, y1 + .95, D + 2.25, D + 2.75, MAT({color: '#2a2a2a'})); B(8.0, 8.6, y1 + .95, y1 + 1.15, D + 2.3, D + 2.7, MAT({color: '#3a3a3a'}));
   B(2.2, 4.4, y1 + .72, y1 + .78, D + 1.0, D + 2.2, woodM); for (const [u, v] of [[2.3, D + 1.1], [4.3, D + 1.1], [2.3, D + 2.1], [4.3, D + 2.1]]) B(u - .04, u + .04, y1, y1 + .72, v - .04, v + .04, woodM);
-  {const um = MAT({color: '#ece6da', side: T.DoubleSide}); const c = new T.Mesh(new T.ConeGeometry(1.5, .5, 8, 1, true), um); c.position.set(3.3, y1 + 2.4, -(D + 1.6)); shell.add(c); B(3.27, 3.33, y1, y1 + 2.4, D + 1.57, D + 1.63, fenceM);}
+  {const um = MAT({color: '#ece6da', side: T.DoubleSide}); const c = new T.Mesh(new T.ConeGeometry(1.5, .5, 8, 1, true), um); c.position.set(YU(3.3), y1 + 2.4, -YV(D + 1.6)); shell.add(c); B(3.27, 3.33, y1, y1 + 2.4, D + 1.57, D + 1.63, fenceM);}
 
   // ---- 小区：同款 / 相近的独栋排三排（只有外壳），小区内路、草坪、绿篱、树；合并成几块网格省 draw call ----
   // 卫星图核对：南边那条东西向的小区路在 v −13～−9，北边第三排房子南面也有一条（v 50～57）
   const est = new T.Group(); est.position.set(SITE.x, g0, SITE.z); est.rotation.y = SITE.a; scene.add(est);
   const roof2M = MAT({map: roofM.map, color: '#b8a898', roughness: .7}), roadM = MAT({color: '#5e6062', roughness: .9}), curbM = MAT({color: '#c9c4ba'});
-  const NB = [[-21, 1], [24, -1], [45, 0], [-21, 30], [3, 31], [26, 30], [49, 31], [72, 30], [3, 60], [26, 61], [49, 60], [72, 61]], facades = [];
+  const NB = [[-21, 1], [NEW ? 27 : 24, -1], [NEW ? 48 : 45, 0], [-21, 30], [3, 31], [26, 30], [49, 31], [72, 30], [3, 60], [26, 61], [49, 60], [72, 61]], facades = [];
   NB.forEach(([du, dv], i) => {const ng = ctx.ground(...L2W(du + W / 2, dv + D / 2)), grp = new T.Group(); grp.position.set(du, ng - g0, -dv); est.add(grp);
     facades.push(...villaShell(grp, false, i % 3 === 1 ? roof2M : roofM));
     lawnRect(grp, -3, W + 3, -5, D + 5, .03, lawnM);
@@ -187,58 +207,60 @@ export function makeTaiwan(ctx) {
     for (const [m, a] of bk) {const me = new T.Mesh(mergeGeometries(a), m); me.castShadow = m !== lawnM && m !== roadM; me.receiveShadow = true; est.add(me);}}
 
   // ---- 夜里窗户灯（自己那栋买了以后天黑必亮）----
-  const inCore = (u, v) => u > CU0 && u < CU1 && v > CV0 && v < CV1;
+  const inCore = (u, v) => u > nCU0 && u < nCU1 && v > nCV0 && v < nCV1;   // 放大后的坐标（W2L 出来的）
+  const Wo = W, Do = D, UBo = UB;
   const inHouse = P => !!(P && (Object.values(fl).some(f => f && f.built() && f.inside(P.x, P.z, P.y)) || (P.y > Y0 - .5 && P.y < Y3 + 1 && inCore(...W2L(P.x, P.z)))));
-  const addWL = (WL, k, s, yb, own, ox = 0, oz = 0) => {for (const [a, b, y0, y1_, kind] of WIN[k][s]) {if (kind === 'gdoor' || kind === 'fdoor') continue; const off = own ? .1 : .03, y = yb + (y0 + y1_) / 2, w = b - a - .04, h = y1_ - y0 - .04, kk = own ? 'own' : 'win';
+  const addWL = (WL, k, s, yb, own, ox = 0, oz = 0) => {const WI = own ? WINn : WIN0b, W = own ? W_ : Wo, D = own ? D_ : Do, UB = own ? UB_ : UBo; for (const [a, b, y0, y1_, kind] of WI[k][s]) {if (kind === 'gdoor' || kind === 'fdoor') continue; const off = own ? .1 : .03, y = yb + (y0 + y1_) / 2, w = b - a - .04, h = y1_ - y0 - .04, kk = own ? 'own' : 'win';
     if (s === 'S') WL.push({x: ox + (a + b) / 2, y, z: oz + off, ry: 0, w, h, k: kk}); else if (s === 'N') WL.push({x: ox + (a + b) / 2, y, z: oz - (D + off), ry: Math.PI, w, h, k: kk});
     else if (s === 'W') WL.push({x: ox + (k === 3 ? UB : 0) - off, y, z: oz - (a + b) / 2, ry: -Math.PI / 2, w, h, k: kk}); else WL.push({x: ox + W + off, y, z: oz - (a + b) / 2, ry: Math.PI / 2, w, h, k: kk});}};
   const WL = []; for (const k of [1, 2, 3]) for (const s of ['S', 'N', 'W', 'E']) addWL(WL, k, s, {1: y1, 2: y2, 3: y3}[k], true);
   makeWinLights(ctx, shell, WL, {id: 'taiwan', seed: 18, hide: () => inHouse(ctx.__P)});
   {const L = []; for (const [du, dv] of NB) for (const k of [1, 2, 3]) for (const s of ['S', 'N', 'W', 'E']) addWL(L, k, s, {1: y1, 2: y2, 3: y3}[k], false, du, -dv); makeWinLights(ctx, est, L, {seed: 7});}
   // 夜灯：每栋门廊雨棚下一盏筒灯 + 门边壁灯、院子两盏矮灯（照草坪和车道边）、三条小区路北边一排路灯、东头南北路一排路灯
-  {const Y = []; const villa = (du, dv, gy) => {Y.push({u: du + 7.7, v: dv - 1, y: gy + y1 + 2.7, gy, k: 'down'}, {u: du + 6.85, v: dv - .06, y: gy + y1 + 2.0, gy, k: 'wall'}, {u: du + 2.5, v: dv - 3.2, y: gy, gy, k: 'garden'}, {u: du + 9.3, v: dv - 3.2, y: gy, gy, k: 'garden'});};
-    villa(0, 0, 0); for (const [du, dv] of NB) villa(du, dv, ctx.ground(...L2W(du + W / 2, dv + D / 2)) - g0);
+  {const Y = []; const villa = (du, dv, gy, m = 0) => {const c = m ? (PD0 + PD1) / 2 - 7.7 : 0, s = m ? KV : 1; Y.push({u: du + 7.7 + c, v: dv - 1, y: gy + y1 + 2.7, gy, k: 'down'}, {u: du + 6.85 + c, v: dv - .06, y: gy + y1 + 2.0, gy, k: 'wall'}, {u: du + 2.5 * s, v: dv - 3.2 * s, y: gy, gy, k: 'garden'}, {u: du + 9.3 * s, v: dv - 3.2 * s, y: gy, gy, k: 'garden'});};
+    villa(0, 0, 0, 1); for (const [du, dv] of NB) villa(du, dv, ctx.ground(...L2W(du + W / 2, dv + D / 2)) - g0);
     for (const [, v1] of [[-16, -10], [19.5, 24.5], [48, 54]]) for (let u = -20; u <= 86; u += 17.5) Y.push({u, v: v1 + .9, k: 'post'});
     for (let v = -6; v <= 72; v += 17) Y.push({u: 94, v, k: 'post'});
     makeYardLights(ctx, est, Y, {patch: [est, shell]});}
 
+  const LOWN = LOWn();
   // ---- 外壳碰撞：楼身挡人（室内搭好以后让给室内；楼梯间让给楼梯）；围墙挡人，南面两个门敞着 ----
   (ctx.blockers = ctx.blockers || []).push((x, z, y) => {if (y < g0 - 2 || y > g0 + yr + 3) return false; const [u, v] = W2L(x, z);
-    if (u > -.15 && u < W + .15 && v > -.15 && v < D + .15) {if (y > g0 + y3 - .5 && u < UB) return false; if (inCore(u, v)) return false; for (const k in fl) if (fl[k] && fl[k].built() && fl[k].inside(x, z, y)) return false; return true;}
-    if (y > g0 + 2.2) return false; for (const [a0, a1, b0, b1] of LOW) if (u > a0 - .1 && u < a1 + .1 && v > b0 - .1 && v < b1 + .1) return true;
-    for (const [a0, a1, b0, b1] of fenceSegs) {if (b0 === b1) {if (Math.abs(v - b0) < .25 && u > a0 - .2 && u < a1 + .2) return true;} else if (Math.abs(u - a0) < .25 && v > b0 - .2 && v < b1 + .2) return true;}
+    if (u > -.15 && u < W_ + .15 && v > -.15 && v < D_ + .15) {if (y > g0 + y3 - .5 && u < UB_) return false; if (inCore(u, v)) return false; for (const k in fl) if (fl[k] && fl[k].built() && fl[k].inside(x, z, y)) return false; return true;}
+    if (y > g0 + 2.2) return false; for (const [a0, a1, b0, b1] of LOWN) if (u > a0 - .1 && u < a1 + .1 && v > b0 - .1 && v < b1 + .1) return true;
+    for (const [a0, a1, b0, b1] of fenceN) {if (b0 === b1) {if (Math.abs(v - b0) < .25 && u > a0 - .2 && u < a1 + .2) return true;} else if (Math.abs(u - a0) < .25 && v > b0 - .2 && v < b1 + .2) return true;}
     return false;});
 
   // ---- 楼梯：B1→1F、1F→2F、2F→3F 三段叠在楼梯间里；东半边（u > 8.6）往北上，北头平台，西半边往南上到上一层 ----
   // 高度：东跑第 i 级 (i+1)·h/20，平台 h/2，西跑第 j 级 h/2 + (j+1)·h/20，最后一级和上一层地面齐平
-  const stairH = (u, v, h) => {if (!inCore(u, v)) return null; if (v >= CV0 + LF) return h / 2;
-    if (u >= CM) return (Math.min(NST - 1, Math.floor((v - CV0) / RUN)) + 1) * h / 20;
-    return h / 2 + (Math.min(NST - 1, Math.floor((CV0 + LF - v) / RUN)) + 1) * h / 20;};
+  const stairH = (u, v, h) => {if (!inCore(u, v)) return null; if (v >= nCV0 + nLF) return h / 2;
+    if (u >= nCM) return (Math.min(NST - 1, Math.floor((v - nCV0) / nRUN)) + 1) * h / 20;
+    return h / 2 + (Math.min(NST - 1, Math.floor((nCV0 + nLF - v) / nRUN)) + 1) * h / 20;};
   for (const [yb, h] of [[Y0, FB], [Y1, F1], [Y2, F2]]) (ctx.surfaces = ctx.surfaces || []).push((x, z, yNow) => {if (yNow < yb - 1.5 || yNow > yb + h + 1.5 || !fl[1] || !fl[1].built()) return null; const [u, v] = W2L(x, z), r = stairH(u, v, h); return r === null ? null : yb + r;});
   // 中间栏板挡人（每层都挡）；3F 楼梯口东半边（下面是 2F 上来的那跑）加一道栏杆
   (ctx.blockers = ctx.blockers || []).push((x, z, y) => {if (y < Y0 - 1 || y > Y3 + 3 || !fl[1] || !fl[1].built()) return false; const [u, v] = W2L(x, z);
-    if (v > CV0 - .02 && v < CV0 + LF && Math.abs(u - CM) < .07) return true;
-    return y > Y3 - .4 && u > CM - .07 && u < CU1 && Math.abs(v - CV0) < .07;});
+    if (v > nCV0 - .02 && v < nCV0 + nLF && Math.abs(u - nCM) < .07) return true;
+    return y > Y3 - .4 && u > nCM - .07 && u < nCU1 && Math.abs(v - nCV0) < .07;});
   // 站在楼梯上也算在屋里（室内镜头、补光、房产 App 认得出是哪套）
   (ctx.homeFlats = ctx.homeFlats || {}).taiwan_st = {home: 'taiwan', name: '台湾山庄 · 巴厘香墅 楼梯', doors: [], solids: [], walkable: inCore, L2W, W2L, Y: Y1,
     inside: P => !!P && !!fl[1] && fl[1].built() && P.y > Y0 - .5 && P.y < Y3 + 1 && inCore(...W2L(P.x, P.z))};
-  const RIS = '#ece8e0', TRD = '#5a4432', E0 = CM + .05, E1 = CU1 - .06, W0 = CU0 + .06, W1 = CM - .05;
-  function stairs(f, h, base = false) {const {B: b} = f, r = h / 20, half = h / 2, gm = f.glassM, rm = f.M('#2e2c2a', {r: .4, m: .3});
-    for (let i = 0; i < NST; i++) {const va = CV0 + i * RUN, t = (i + 1) * r; b(E0, E1, 0, t - .03, va, va + RUN, RIS); b(E0, E1, t - .03, t, va - .015, va + RUN, TRD); b(CM - .02, CM + .02, t, t + .85, va, va + RUN, gm);}
-    if (base) {b(W0, E1, 0, half - .03, CV0 + LF, CV1 - .06, RIS); b(W0, W1, 0, half - .2, CV0, CV0 + LF, '#d8d2c6');}   // B1：平台底下、西跑底下做实（储物间）
-    else b(W0, E1, half - .22, half - .03, CV0 + LF, CV1 - .06, RIS);
-    b(W0, E1, half - .03, half, CV0 + LF - .015, CV1 - .06, TRD);
-    for (let j = 0; j < NST; j++) {const vb = CV0 + LF - j * RUN, t = half + (j + 1) * r; b(W0, W1, t - .2, t - .03, vb - RUN, vb, RIS); b(W0, W1, t - .03, t, vb - RUN, vb + .015, TRD); b(CM - .02, CM + .02, t, t + .85, vb - RUN, vb, gm);}
+  const RIS = '#ece8e0', TRD = '#5a4432', E0 = nCM + .05, E1 = nCU1 - .06, W0 = nCU0 + .06, W1 = nCM - .05;
+  function stairs(f0, h, base = false) {const f = f0.raw || f0, {B: b} = f, r = h / 20, half = h / 2, gm = f.glassM, rm = f.M('#2e2c2a', {r: .4, m: .3});
+    for (let i = 0; i < NST; i++) {const va = nCV0 + i * nRUN, t = (i + 1) * r; b(E0, E1, 0, t - .03, va, va + nRUN, RIS); b(E0, E1, t - .03, t, va - .015, va + nRUN, TRD); b(nCM - .02, nCM + .02, t, t + .85, va, va + nRUN, gm);}
+    if (base) {b(W0, E1, 0, half - .03, nCV0 + nLF, nCV1 - .06, RIS); b(W0, W1, 0, half - .2, nCV0, nCV0 + nLF, '#d8d2c6');}   // B1：平台底下、西跑底下做实（储物间）
+    else b(W0, E1, half - .22, half - .03, nCV0 + nLF, nCV1 - .06, RIS);
+    b(W0, E1, half - .03, half, nCV0 + nLF - .015, nCV1 - .06, TRD);
+    for (let j = 0; j < NST; j++) {const vb = nCV0 + nLF - j * nRUN, t = half + (j + 1) * r; b(W0, W1, t - .2, t - .03, vb - nRUN, vb, RIS); b(W0, W1, t - .03, t, vb - nRUN, vb + .015, TRD); b(nCM - .02, nCM + .02, t, t + .85, vb - nRUN, vb, gm);}
     // 斜扶手：栏板顶上两条（东跑、西跑），两边墙上各一条
     const rail = (u, v0, ya, v1, yb) => {const o = f.one(new T.BoxGeometry(.05, .05, Math.hypot(v1 - v0, yb - ya)), rm, u, (ya + yb) / 2, (v0 + v1) / 2); o.rotation.x = Math.atan2(yb - ya, v1 - v0);};
-    rail(CM, CV0, r + .87, CV0 + LF, half + .87); rail(CM, CV0 + LF, half + r + .87, CV0, h + .87); rail(E1 - .03, CV0, r + .9, CV0 + LF, half + .9); rail(W0 + .03, CV0 + LF, half + r + .9, CV0, h + .9);
-    f.lightAt(CM, CV0 + 1.6, 2.6, half + 1.4);}
+    rail(nCM, nCV0, r + .87, nCV0 + nLF, half + .87); rail(nCM, nCV0 + nLF, half + r + .87, nCV0, h + .87); rail(E1 - .03, nCV0, r + .9, nCV0 + nLF, half + .9); rail(W0 + .03, nCV0 + nLF, half + r + .9, nCV0, h + .9);
+    f.lightAt(nCM, nCV0 + 1.6, 2.6, half + 1.4);}
   // 楼梯间三面墙（每层都砌到上一层楼板）；不是顶层的话，南沿补一条楼板边（从楼梯往南看）
-  const core = (f, h, top = false) => {for (const [a, b_, c, d] of [[CU0, CV0, CU0, CV1], [CU1, CV0, CU1, CV1], [CU0, CV1, CU1, CV1]]) f.wall(a, b_, c, d, [], {t: .12, h}); if (!top) f.B(CU0, CU1, f.H, h, CV0 - .12, CV0, '#ece9e2');};
+  const core = (f0, h, top = false) => {const f = f0.raw || f0;for (const [a, b_, c, d] of [[nCU0, nCV0, nCU0, nCV1], [nCU1, nCV0, nCU1, nCV1], [nCU0, nCV1, nCU1, nCV1]]) f.wall(a, b_, c, d, [], {t: .12, h}); if (!top) f.B(nCU0, nCU1, f.H, h, nCV0 - .12, nCV0, '#ece9e2');};
 
   // ---- 四层室内 ----
   const STY = {paint: '#f2f0ea', frame: '#5b4a38', door: '#5a4432', doorFrame: '#4a382a', sill: '#e2ddd3', wallTile: '#e6e2da', skirting: '#5a4432', age: .01, rod: '#3a3836'};
-  const mk = (k, Y, H, bb, build) => fl[k] = makeFlat(ctx, {id: ['taiwan_b1', 'taiwan', 'taiwan_2f', 'taiwan_3f'][k], home: 'taiwan', name: '台湾山庄 · 巴厘香墅' + ['（地下室）', '', ' 2 楼', ' 3 楼'][k], O: {x: SITE.x, z: SITE.z, a: SITE.a, y: Y}, W, D, H, bb, style: STY, build});
+  const mk = (k, Y, H, bb, build) => fl[k] = makeFlat(ctx, {id: ['taiwan_b1', 'taiwan', 'taiwan_2f', 'taiwan_3f'][k], home: 'taiwan', name: '台湾山庄 · 巴厘香墅' + ['（地下室）', '', ' 2 楼', ' 3 楼'][k], O: {x: SITE.x, z: SITE.z, a: SITE.a, y: Y}, W, D, H, bb, warp: WP, probe: [[3.0, 5.0], [3.0, 3.0], [3.2, 5.4], [4.0, 3.0]][k], mood: true, style: STY, build});
   const extW = (f, k, h) => {const ops = s => WIN[k][s].map(([a, b, y0, y1_, kind]) => [a, b, y0, y1_, kind === 'lou' ? 'win' : kind === 'fdoor' || kind === 'gdoor' ? 'door' : kind === 'door' ? 'slide' : kind]), o = (s, extra = {}) => Object.assign({t: .24, h, out: s, outer: FM[k + s]}, extra);
     return {S: (u0, u1) => f.wall(u0, 0, u1, 0, ops('S').filter(x => x[0] >= u0 && x[1] <= u1), o('S')), N: (u0, u1) => f.wall(u0, D, u1, D, ops('N').filter(x => x[0] >= u0 && x[1] <= u1), o('N')),
       W: (u, v0, v1) => f.wall(u, v0, u, v1, ops('W').filter(x => x[0] >= v0 && x[1] <= v1), o('W')), E: (v0, v1) => f.wall(W, v0, W, v1, ops('E').filter(x => x[0] >= v0 && x[1] <= v1), o('E'))};};
@@ -254,12 +276,12 @@ export function makeTaiwan(ctx) {
     const {B: b, Cy, floor, ceiling, wall, tiles, picture, lamp, panel, pool, addWalk, addSolid, addIA, KIT, fr} = f, X = extW(f, 1, F1);
     floor(0, 0, 6, 6.4, 'stone', STONE); floor(6, 0, CU1, CV0, 'stone', STONE); floor(6, CV0, CU0, D, 'stone', STONE); floor(CU0, CV1, CU1, 7.6, 'stone', STONE); floor(0, 6.4, 3.6, D, 'stone', STONE);
     floor(3.6, 6.4, 6, D, 'tile', KT); floor(CU0, 7.6, CU1, D, 'tile', KT); floor(CU1, 0, W, 6.4, 'tile', GAR); floor(CU1, 6.4, W, 8.3, 'wood', WOOD); floor(CU1, 8.3, 12, D, 'wood', WOOD); floor(12, 8.3, W, D, 'tile', BATH);
-    floor(6.4, -1.6, 9.0, 0, 'stone', ['#cfc8ba', '#a8a092']);
-    ceiling(0, 0, 6, 4.2, '#f2f0ea', F1 + F2 - .05); ceiling(0, 4.2, 6, D); ceiling(6, 0, CU1, CV0); ceiling(6, CV0, CU0, D); ceiling(CU0, CV1, CU1, D); ceiling(CU1, 0, W, D);
-    for (const r of [[0, 0, 6, 6.4], [0, 6.4, 3.6, D], [3.6, 6.4, 6, D], [6, 0, CU1, CV0], [6, CV0, CU0, D], [CU0, CV1, CU1, 7.6], [CU0, 7.6, CU1, D], [CU1, 0, W, 6.4], [CU1, 6.4, W, D], [6.4, -1.6, 9.0, 0], [0, D, 9.0, D + 3.0]]) addWalk(...r);
+    f.raw.floor(PD0 - .8, -1.6, PD1 + .8, 0, 'stone', ['#cfc8ba', '#a8a092']);   // 门廊（放大后跟着门走，不拉深）
+    ceiling(0, 0, 6, VO, '#f2f0ea', F1 + F2 - .05); ceiling(0, VO, 6, D); if (FO) {ceiling(6, 0, CU1, FO, '#f2f0ea', F1 + F2 - .05); ceiling(6, FO, CU1, CV0);} else ceiling(6, 0, CU1, CV0); ceiling(6, CV0, CU0, D); ceiling(CU0, CV1, CU1, D); ceiling(CU1, 0, W, D);
+    for (const r of [[0, 0, 6, 6.4], [0, 6.4, 3.6, D], [3.6, 6.4, 6, D], [6, 0, CU1, CV0], [6, CV0, CU0, D], [CU0, CV1, CU1, 7.6], [CU0, 7.6, CU1, D], [CU1, 0, W, 6.4], [CU1, 6.4, W, D]]) addWalk(...r); f.raw.addWalk(PD0 - .8, -1.6, PD1 + .8, 0); f.raw.addWalk(0, D_, YU(9.0), D_ + 3.0);
     X.S(0, 6); X.S(6, CU1); X.S(CU1, W); X.N(0, W); X.W(0, 0, D); X.E(0, D);
     // 内墙：客厅东墙（电视墙）、厨房、楼梯间、洗衣房、车库、客房、客卫
-    wall(6, CV0, 6, 6.4); b(5.94, 6.06, 3.2, F1, 0, 4.2, '#f2f0ea'); b(0, 6, 3.2, F1, 4.14, 4.26, '#f2f0ea');   // 挑空边上的梁（从客厅往上看）
+    wall(6, CV0, 6, 6.4); b(5.94, 6.06, 3.2, F1, FO, VO, '#f2f0ea'); b(0, 6, 3.2, F1, VO - .06, VO + .06, '#f2f0ea'); if (FO) b(6, CU1, 3.2, F1, FO - .06, FO + .06, '#f2f0ea');   // 挑空边上的梁（从客厅往上看）
     wall(3.6, 6.4, 6, 6.4); wall(3.6, 6.4, 3.6, D, [[8.0, 9.8, 0, 2.4, 'slide', 1]]); wall(6, 6.4, 6, D, [[6.5, 7.4, 0, 2.1, 'door', -1]]);
     core(f, F1); stairs(f, F1);
     wall(CU0, 7.6, CU1, 7.6); wall(CU0, 7.6, CU0, D, [[8.4, 9.2, 0, 2.1, 'door', 1]]);
@@ -267,10 +289,10 @@ export function makeTaiwan(ctx) {
     wall(12, 8.3, W, 8.3, [[12.3, 13.1, 0, 2.1, 'door', 1]]); wall(12, 8.3, 12, D);
     tiles(12.05, 8.35, 12.05, D - .13, 0, 2.4, 'E', 0); tiles(W - .13, 8.35, W - .13, D - .13, 0, 2.4, 'W', 0); tiles(12.05, D - .13, W - .13, D - .13, 0, 2.4, 'S', 0); tiles(3.7, D - .13, 5.9, D - .13, .85, 1.5, 'S', 0); tiles(5.95, 7.6, 5.95, 10.2, .85, 1.5, 'W', 0);
     // 正门：深色木门（指纹锁），1 米宽，合页在西边，往屋里开
-    const dg = new T.Group(); dg.position.set(7.2, 0, 0); f.g.add(dg); const dm = new T.MeshStandardMaterial({map: (() => {const [c, q] = ctx.cv(128, 256); q.fillStyle = '#4a3624'; q.fillRect(0, 0, 128, 256); q.strokeStyle = '#2e2218'; q.lineWidth = 2; for (let x = 6; x < 128; x += 9) {q.beginPath(); q.moveTo(x, 0); q.lineTo(x, 256); q.stroke();}
+    const dg = new T.Group(); dg.position.set(PD0, 0, 0); f.g.add(dg); const dm = new T.MeshStandardMaterial({map: (() => {const [c, q] = ctx.cv(128, 256); q.fillStyle = '#4a3624'; q.fillRect(0, 0, 128, 256); q.strokeStyle = '#2e2218'; q.lineWidth = 2; for (let x = 6; x < 128; x += 9) {q.beginPath(); q.moveTo(x, 0); q.lineTo(x, 256); q.stroke();}
       q.fillStyle = '#b9a27a'; q.fillRect(104, 100, 8, 56); q.fillStyle = '#1a1c1e'; q.fillRect(98, 160, 20, 34); q.fillStyle = '#4ab0e0'; q.fillRect(102, 168, 12, 3); return ctx.ctex(c, false);})(), roughness: .55}); dm.userData.toy = true;
     const leaf = new T.Mesh(new T.BoxGeometry(1.0, 2.38, .07), dm); leaf.position.set(.5, 1.19, 0); dg.add(leaf);
-    let open = false, ang = 0; (ctx.blockers = ctx.blockers || []).push((x, z, y) => {if (open || !f.built() || Math.abs(y - Y1) > 1.5) return false; const [u, v] = f.W2L(x, z); return u > 7.2 && u < 8.2 && v > -.15 && v < .15;});
+    let open = false, ang = 0; (ctx.blockers = ctx.blockers || []).push((x, z, y) => {if (open || !f.built() || Math.abs(y - Y1) > 1.5) return false; const [u, v] = f.W2L(x, z); return u > PD0 && u < PD1 && v > -.15 && v < .15;});
     (ctx.onFrame = ctx.onFrame || []).push(() => {const t = open ? Math.PI / 2 : 0; if (Math.abs(ang - t) > .001) {ang += (t - ang) * .2; dg.rotation.y = ang;}});
     addIA({id: 'door', u: 7.7, v: -.6, r: 1.0, label: () => open ? ['关门', '巴厘香墅 18 号'] : ['开门', '巴厘香墅 18 号 · 指纹锁'], act: () => {open = !open; toast(open ? '开门' : '关门', '台湾山庄 · 巴厘香墅');}});
     // 车库门（关着）+ 一辆深色轿车 + 杂物架
@@ -284,17 +306,19 @@ export function makeTaiwan(ctx) {
     b(5.925, 5.95, 0, 3.0, 2.7, 4.5, '#cdc5b6'); b(5.92, 5.95, 0, 3.0, 2.65, 2.7, '#5a4432'); b(5.92, 5.95, 0, 3.0, 4.5, 4.55, '#5a4432');   // 电视背景墙：米色石材 + 两条深色木收边
     FURN.sofa(fr(1.2, 3.6, 'E'), {w: 3.0, c: '#d8d2c6', leg: '#2a2a2a', d: .95, pil: ['#7a6a5a', '#b9a27a']}); FURN.teaTable(fr(2.65, 3.6, 'E'), {w: 1.3, d: .7, c: '#4a3a2c'});
     FURN.sofa(fr(3.4, 1.0, 'N'), {w: .9, c: '#6a5a4a', leg: '#2a2a2a', d: .85, pil: ['#e8dcc4', '#e8dcc4']});
-    rug(f, 3.1, 3.6, 3.4, 3.4, '#cfc6b4', '#6a5a4a'); FURN.floorLamp(fr(.5, 5.6, 'E'), 0, 0, {c: '#5b4a38'});
+    rug(f, 3.1, 3.6, NEW ? 4.4 : 3.4, NEW ? 4.2 : 3.4, '#cfc6b4', '#6a5a4a'); if (NEW) FURN.sofa(fr(3.4, 6.2, 'S'), {w: .9, c: '#6a5a4a', leg: '#2a2a2a', d: .85, pil: ['#e8dcc4', '#e8dcc4']}); FURN.floorLamp(fr(.5, 5.6, 'E'), 0, 0, {c: '#5b4a38'});
     for (const [u, v, s] of [[.5, .5, 1.6], [5.5, .5, 1.4], [.5, 6.0, 1.1]]) FURN.plant(fr(u, v, 'N'), 0, 0, {s, pot: '#3a3836', leaf: '#3f6f3a'});
     Cy(3.0, 2.2, .01, 4.6, F1 + F2 - .05, '#2a2a2a', 4); Cy(3.0, 2.2, .7, 4.3, 4.6, '#e8dcc4', 24); Cy(3.0, 2.2, .66, 4.28, 4.3, f.lampM, 24); pool(3.0, 2.6, 3.0); lamp(3.0, 5.3, .3);
     addIA({id: 'tv', u: 4.8, v: 2.4, r: .8, label: () => [f.tvOn() ? '关电视' : '开电视', '客厅 75 寸电视'], act: () => KIT.tv()});
     addIA({id: 'tea', u: 3.6, v: 4.7, r: .6, own: true, label: () => ['泡一壶功夫茶', '客厅茶台 · 铁观音 · 体力 +8'], act: () => KIT.tea([3.0, 3.6])});
     // 门厅：鞋柜、画、地垫、绿植
     {const sc = fr(CU1 - .05, .55, 'W'); FURN.counter(sc, {w: .8, d: .38, h: 1.0, body: '#5a4432', top: '#3a2e24'}); sc.C(.2, .2, .08, 1.0, 1.3, '#e8e4dc', 12); sc.S(.2, 1.38, .2, .1, '#e8c0a0', 1.3);}
-    FURN.plant(fr(6.4, .45, 'N'), 0, 0, {s: 1.3, pot: '#3a3836'}); lamp(7.9, 1.3, .22); b(7.2, 8.2, 0, .01, .3, 1.0, '#4a4440');
+    FURN.plant(fr(6.4, .45, 'N'), 0, 0, {s: 1.3, pot: '#3a3836'}); lamp(7.9, 1.3, .22);
+    if (FO) {Cy(8.6, .55, .01, 4.4, F1 + F2 - .05, '#2a2a2a', 4); for (const [du, y] of [[-.25, 4.4], [0, 4.05], [.25, 4.25]]) {f.raw.Sp(WP.u(8.6) + du, y, WP.v(.55), .16, f.lampM);} pool(8.6, .8, 1.8);}   // 门厅挑空：三颗球形吊灯 b(7.2, 8.2, 0, .01, .3, 1.0, '#4a4440');
     // 餐厅：六人长桌、两盏吊灯、酒柜；北面玻璃推拉门出后院
     {const dt = fr(2.28, 8.4, 'W'); FURN.table(dt, {w: 1.9, d: .95, c: '#4a3a2c', top: '#3a2e24'}); dt.C(0, .45, .05, .76, 1.0, '#e8e4dc', 10); dt.S(0, 1.05, .45, .1, '#e8a0a0', 1.3);}
     for (const [u, v, d] of [[1.02, 7.85, 'W'], [1.02, 8.95, 'W'], [2.57, 7.85, 'E'], [2.57, 8.95, 'E']]) FURN.chair(fr(u, v, d), 0, 0, '#d8d0c2');
+    f.trough(0, 6.4, 3.6, D, {w: .4});
     for (const v of [7.9, 8.9]) {Cy(1.8, v, .005, 1.95, 3.2, '#2a2a2a', 4); Cy(1.8, v, .2, 1.75, 1.95, '#2a2a2a', 16); Cy(1.8, v, .18, 1.74, 1.75, f.lampM, 16);} pool(1.8, 8.4, 2.0);
     FURN.wardrobe(fr(3.55, 7.0, 'W'), {w: 1.0, h: 2.0, d: .45, c: '#4a3a2c', mirror: false});
     // 厨房：东墙燃气灶 + 油烟机、北窗下水槽、双开门冰箱、吊柜
@@ -307,28 +331,28 @@ export function makeTaiwan(ctx) {
     FURN.washer(fr(8.0, D - .12, 'S')); FURN.washer(fr(8.7, D - .12, 'S'), {c: '#d8dade'}); {const sk = fr(CU1 - .05, 8.6, 'W'); FURN.counter(sk, {w: .9, d: .55, body: '#e8e6e0', top: '#cfcbc2'}); FURN.sink(sk, 0, .28);} lamp(8.6, 9.0, .18);
     addIA({id: 'washer', u: 8.4, v: 9.4, r: .6, own: true, label: () => ['洗一桶衣服', '洗衣房 · 洗完直接烘干'], act: () => KIT.washer()});
     // 客房套间：1.5 米床、床头柜、衣柜；客卫（淋浴、坐便、台盆）
-    FURN.bed(fr(11.1, 6.46, 'N'), {w: 1.5, l: 2.0, wood: '#4a3a2c', sheet: '#e8e2d8', turn: '#8a7a66', head: '#5a4432', headH: 1.05, foot: false}); FURN.nightstand(fr(10.05, 6.46, 'N'), '#4a3a2c'); FURN.nightstand(fr(12.15, 6.46, 'N'), '#4a3a2c');
+    f.rigid(11.1, 6.46, () => {FURN.bed(fr(11.1, 6.46, 'N'), {w: 1.5, l: 2.0, wood: '#4a3a2c', sheet: '#e8e2d8', turn: '#8a7a66', head: '#5a4432', headH: 1.05, foot: false}); FURN.nightstand(fr(10.05, 6.46, 'N'), '#4a3a2c'); FURN.nightstand(fr(12.15, 6.46, 'N'), '#4a3a2c');}, 'u');
     FURN.wardrobe(fr(11.95, 9.4, 'W'), {w: 1.6, h: 2.3, d: .55, c: '#ece9e3', mirror: false}); lamp(11.1, 7.6, .24); lamp(13.0, 9.4, .14);
     FURN.toilet(fr(W - .12, 8.9, 'W'), {c: '#f8f8f6'}); FURN.vanity(fr(12.6, D - .12, 'S'), {w: .7}); FURN.mirrorCab(fr(12.6, D - .12, 'S'), {w: .6}); FURN.shower(fr(W - .12, 9.95, 'W'), {curtain: null, w: .85, d: .85});
     addIA({id: 'bed3', u: 10.6, v: 8.8, r: .8, own: true, label: () => ['在客房睡一觉', '体力回满'], act: () => KIT.sleep()});
     addIA({id: 'shower3', u: 12.9, v: 9.7, r: .6, own: true, label: () => ['冲个热水澡', '客卫 · 体力 +30'], act: () => KIT.shower([13.45, 9.95])});
     panel(6.05, 3.0, 1.35, 'E', 'sw', 3); panel(CU1 - .05, 2.25, 1.35, 'W', 'sw'); panel(.15, 6.0, .35, 'E', 'so'); panel(5.95, 7.55, 1.35, 'W', 'sw'); panel(CU1 + .05, 7.8, 1.35, 'E', 'sw');
     // 院子里的交互：锦鲤池、后院烧烤
-    addIA({id: 'pond', u: 3.0, v: -2.2, r: 1.2, label: () => ['看锦鲤', '前院锦鲤池'], act: () => toast('前院锦鲤池', night() ? '池子里的灯亮着，锦鲤慢慢游' : '三条锦鲤围过来讨吃的')});
-    addIA({id: 'bbq', u: 8.1, v: D + 1.7, r: .9, own: true, label: () => ['烧烤', '后院木平台 · 沙茶烤肉串'], act: () => KIT.cook([8.1, D + 2.5], [], {n: '烤一盘沙茶肉串', id: 'home_bbq', st: 25, d: '刷上沙茶酱的猪肉串、鱿鱼，烟往仙岳山那边飘'})});
+    f.raw.addIA({id: 'pond', u: YU(3.0), v: YV(-2.2), r: 1.2, label: () => ['看锦鲤', '前院锦鲤池'], act: () => toast('前院锦鲤池', night() ? '池子里的灯亮着，锦鲤慢慢游' : '三条锦鲤围过来讨吃的')});
+    f.raw.addIA({id: 'bbq', u: YU(8.1), v: YV(D + 1.7), r: .9, own: true, label: () => ['烧烤', '后院木平台 · 沙茶烤肉串'], act: () => f.raw.KIT.cook([YU(8.1), YV(D + 2.5)], [], {n: '烤一盘沙茶肉串', id: 'home_bbq', st: 25, d: '刷上沙茶酱的猪肉串、鱿鱼，烟往仙岳山那边飘'})});
   });
 
   // ===== 2F：家庭厅（俯看客厅）、主卧套房（衣帽间、主卫浴缸、南阳台）、两间儿童房、儿童卫 =====
   mk(2, Y2, 3.0, [-.3, -1.6, W + .3, D + .3], f => {
     const {B: b, floor, ceiling, wall, tiles, picture, lamp, panel, addWalk, addSolid, addIA, KIT, fr} = f, X = extW(f, 2, F2), gm = f.glassM;
-    floor(6, 0, CU1, CV0, 'wood', WOOD); floor(6, CV0, CU0, D, 'wood', WOOD); floor(0, 4.2, 6, 6.4, 'wood', WOOD); floor(0, 6.4, 3, D, 'wood', WOOD); floor(3, 6.4, 6, D, 'wood', WOOD);
+    floor(6, FO, CU1, CV0, 'wood', WOOD); floor(6, CV0, CU0, D, 'wood', WOOD); floor(0, VO, 6, 6.4, 'wood', WOOD); floor(0, 6.4, 3, D, 'wood', WOOD); floor(3, 6.4, 6, D, 'wood', WOOD);
     floor(CU0, CV1, CU1, D, 'tile', BATH); floor(CU1, 0, W, 5.2, 'wood', WOOD); floor(CU1, 5.2, 11.6, D, 'tile', BATH); floor(11.6, 5.2, W, D, 'wood', WOOD); floor(CU1, -1.4, W, 0, 'tile', ['#cfc8bc', '#a49c8e', .6]);
-    ceiling(6, 0, CU1, CV0); ceiling(6, CV0, CU0, D); ceiling(0, 4.2, 6, D); ceiling(CU0, CV1, CU1, D); ceiling(CU1, 0, W, D);
-    for (const r of [[6, 0, CU1, CV0], [6, CV0, CU0, D], [0, 4.2, 6, 6.4], [0, 6.4, 3, D], [3, 6.4, 6, D], [CU0, CV1, CU1, D], [CU1, 0, W, 5.2], [CU1, 5.2, 11.6, D], [11.6, 5.2, W, D], [CU1, -1.4, W, 0]]) addWalk(...r);
+    ceiling(6, FO, CU1, CV0); ceiling(6, CV0, CU0, D); ceiling(0, VO, 6, D); ceiling(CU0, CV1, CU1, D); ceiling(CU1, 0, W, D);
+    for (const r of [[6, FO, CU1, CV0], [6, CV0, CU0, D], [0, VO, 6, 6.4], [0, 6.4, 3, D], [3, 6.4, 6, D], [CU0, CV1, CU1, D], [CU1, 0, W, 5.2], [CU1, 5.2, 11.6, D], [11.6, 5.2, W, D], [CU1, -1.4, W, 0]]) addWalk(...r);
     X.S(0, 6); X.S(6, CU1); X.S(CU1, W); X.N(0, W); X.W(0, 0, D); X.E(0, D);
     // 挑空栏杆（玻璃 + 深色扶手）：家庭厅南沿、走廊西沿；挑空顶比这层吊顶高，边上一道梁
-    for (const [u0, u1, v0, v1] of [[0, 6, 4.17, 4.23], [5.97, 6.03, 0, 4.2]]) {b(u0, u1, 0, 1.05, v0, v1, gm); b(u0 - .01, u1 + .01, 1.05, 1.1, v0 - .02, v1 + .02, '#3a3836'); addSolid(u0 - .05, v0 - .05, u1 + .05, v1 + .05, 0, 1.1);}
-    b(0, 6, 3.0, F2, 4.14, 4.26, '#f2f0ea'); b(5.94, 6.06, 3.0, F2, 0, 4.2, '#f2f0ea');
+    for (const [u0, u1, v0, v1] of [[0, 6, VO - .03, VO + .03], [5.97, 6.03, FO, VO], ...(FO ? [[6, CU1, FO - .03, FO + .03]] : [])]) {b(u0, u1, 0, 1.05, v0, v1, gm); b(u0 - .01, u1 + .01, 1.05, 1.1, v0 - .02, v1 + .02, '#3a3836'); addSolid(u0 - .05, v0 - .05, u1 + .05, v1 + .05, 0, 1.1);}
+    b(0, 6, 3.0, F2, VO - .06, VO + .06, '#f2f0ea'); b(5.94, 6.06, 3.0, F2, FO, VO, '#f2f0ea'); if (FO) b(6, CU1, 3.0, F2, FO - .06, FO + .06, '#f2f0ea');
     core(f, F2); stairs(f, F2);
     // 内墙
     wall(0, 6.4, 3, 6.4, [[1.0, 1.9, 0, 2.1, 'door', 1]]); wall(3, 6.4, 6, 6.4, [[4.8, 5.7, 0, 2.1, 'door', 1]]); wall(3, 6.4, 3, D); wall(6, 6.4, 6, D);
@@ -337,8 +361,9 @@ export function makeTaiwan(ctx) {
     addSolid(CU1, -1.45, W, -1.35, 0, 1.1); addSolid(CU1 - .05, -1.4, CU1 + .05, 0, 0, 1.1); addSolid(W - .05, -1.4, W + .05, 0, 0, 1.1);
     tiles(CU0 + .06, D - .13, CU1 - .05, D - .13, 0, 2.4, 'S', 0); tiles(CU1 - .05, CV1 + .06, CU1 - .05, D - .13, 0, 2.4, 'W', 0); tiles(CU1 + .05, D - .13, 11.55, D - .13, 0, 2.4, 'S', 0); tiles(CU1 + .05, 5.25, CU1 + .05, D - .13, 0, 2.4, 'E', 0);
     // 走廊（门厅上方）：绿植、吸顶灯
-    FURN.plant(fr(9.4, .4, 'N'), 0, 0, {s: 1.1, pot: '#3a3836'}); lamp(7.9, 1.3, .2); lamp(6.7, 8.4, .16);
+    FURN.plant(fr(FO ? 6.4 : 9.4, FO ? 2.2 : .4, 'N'), 0, 0, {s: 1.1, pot: '#3a3836'}); lamp(7.9, 1.3, .2); lamp(6.7, 8.4, .16);
     // 家庭厅：沙发朝南看挑空的客厅、小桌和积木
+    f.trough(0, VO, 6, 6.4, {w: .35});
     FURN.sofa(fr(3.2, 6.34, 'S'), {w: 2.4, c: '#b8ac98', leg: '#2a2a2a', d: .9, pil: ['#7a8a96', '#e8dcc4']});
     {const t = fr(3.2, 4.75, 'N'); FURN.table(t, {w: 1.0, d: .55, h: .45, c: '#4a3a2c'}); for (const [x, z, c] of [[-.3, .2, '#e8742e'], [0, .3, '#3a8ad8'], [.25, .15, '#e8c84a']]) t.B(x - .05, x + .05, .45, .55, z - .05, z + .05, c);} lamp(3.2, 5.3, .26);
     // 儿童房 1（西）：1.2 米床（床头靠西墙）、书桌、衣柜
@@ -353,8 +378,9 @@ export function makeTaiwan(ctx) {
     FURN.vanity(fr(8.7, CV1 + .06, 'N'), {w: .8}); FURN.mirrorCab(fr(8.7, CV1 + .06, 'N'), {w: .7}); FURN.toilet(fr(CU1 - .05, 7.7, 'W'), {c: '#f8f8f6'}); FURN.shower(fr(CU1 - .05, 9.9, 'W'), {curtain: null, w: .9, d: .9}); lamp(8.4, 8.6, .14);
     addIA({id: 'shower2', u: 8.5, v: 9.6, r: .6, own: true, label: () => ['冲个热水澡', '儿童卫 · 体力 +30'], act: () => KIT.shower([9.2, 9.9])});
     // 主卧：1.8 米床（床头靠西墙）、床头柜、看景单椅、斗柜、地毯；南阳台推拉门
-    FURN.bed(fr(CU1 + .06, 3.9, 'E'), {w: 1.8, l: 2.0, wood: '#4a3a2c', sheet: '#e8e2d8', turn: '#8a7a66', pillow: '#f4f2ec', head: '#5a4432', headH: 1.25, foot: false});
-    FURN.nightstand(fr(CU1 + .06, 2.65, 'E'), '#4a3a2c'); FURN.nightstand(fr(CU1 + .06, 4.98, 'E'), '#4a3a2c');
+    f.trough(CU1, 0, W, 5.2, {w: .4});
+    f.rigid(CU1 + .06, 3.6, () => {FURN.bed(fr(CU1 + .06, 3.9, 'E'), {w: 1.8, l: 2.0, wood: '#4a3a2c', sheet: '#e8e2d8', turn: '#8a7a66', pillow: '#f4f2ec', head: '#5a4432', headH: 1.25, foot: false});
+    FURN.nightstand(fr(CU1 + .06, 2.65, 'E'), '#4a3a2c'); FURN.nightstand(fr(CU1 + .06, 4.98, 'E'), '#4a3a2c');}, 'v');   // 床和两个床头柜整组挪（不拉开）
     FURN.sofa(fr(W - .12, 1.0, 'W'), {w: .85, c: '#a89880', leg: '#2a2a2a', d: .8, pil: ['#e8dcc4', '#e8dcc4']}); FURN.floorLamp(fr(W - .3, 1.9, 'W'), 0, 0, {c: '#5b4a38'});
     FURN.counter(fr(W - .12, 4.5, 'W'), {w: 1.0, d: .45, h: .8, body: '#4a3a2c', top: '#3a2e24'});
     rug(f, 12.0, 3.9, 1.6, 2.4, '#b8ac98', '#5a4432'); lamp(11.6, 2.8, .3);
@@ -379,8 +405,8 @@ export function makeTaiwan(ctx) {
     const {B: b, floor, ceiling, wall, picture, lamp, panel, addWalk, addSolid, addIA, KIT, fr} = f, X = extW(f, 3, F3), gm = f.glassM;
     floor(6, 0, CU1, CV0, 'wood', WOOD); floor(6, CV0, CU0, D, 'wood', WOOD); floor(UB, 0, 6, 5, 'wood', WOOD); floor(UB, 5, 6, D, 'wood', WOOD); floor(CU0, CV1, CU1, D, 'tile', BATH);
     floor(CU1, 0, W, 5.2, 'wood', ['#3a2e24', '#2e241c', 1.2]); floor(CU1, 5.2, W, D, 'tile', ['#3a3c40', '#2a2c30', .6]);
-    {const t = f.tex(128, 128, (q, w, h) => {q.fillStyle = '#8a6646'; q.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 16) {q.fillStyle = 'rgba(0,0,0,.3)'; q.fillRect(x, 0, 2, h); q.fillStyle = `rgba(255,220,180,${Math.random() * .12})`; q.fillRect(x + 2, 0, 14, h);}}); t.repeat.set((UB + .35) / 1.0, (D + .7) / 1.0);
-      const o = f.one(new T.PlaneGeometry(UB + .35, D + .7), f.TM(t, {r: .9}), (UB - .35) / 2, .015, D / 2); o.rotation.x = -Math.PI / 2; o.receiveShadow = true;}
+    {const t = f.tex(128, 128, (q, w, h) => {q.fillStyle = '#8a6646'; q.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 16) {q.fillStyle = 'rgba(0,0,0,.3)'; q.fillRect(x, 0, 2, h); q.fillStyle = `rgba(255,220,180,${Math.random() * .12})`; q.fillRect(x + 2, 0, 14, h);}}); t.repeat.set((UB_ + .35) / 1.0, (D + .7) / 1.0);
+      const o = f.raw.one(new T.PlaneGeometry(UB_ + .35, D_ + .7), f.TM(t, {r: .9}), (UB_ - .35) / 2, .015, D_ / 2); o.rotation.x = -Math.PI / 2; o.receiveShadow = true;}
     ceiling(6, 0, CU1, CV0); ceiling(6, CV0, CU0, D); ceiling(UB, 0, 6, D); ceiling(CU0, CV0, CU1, D); ceiling(CU1, 0, W, D);
     for (const r of [[6, 0, CU1, CV0], [6, CV0, CU0, D], [UB, 0, 6, 5], [UB, 5, 6, D], [CU0, CV1, CU1, D], [CU1, 0, W, 5.2], [CU1, 5.2, W, D], [-.3, -.3, UB, D + .3]]) addWalk(...r);
     X.S(UB, 6); X.S(6, CU1); X.S(CU1, W); X.N(UB, W); X.W(UB, 0, D); X.E(0, D);
@@ -423,7 +449,7 @@ export function makeTaiwan(ctx) {
   mk(0, Y0, 3.4, [-.3, -.3, W + .3, D + .3], f => {
     const {B: b, Cy, Sp, floor, ceiling, wall, picture, lamp, pool, lightAt, addWalk, addSolid, addIA, KIT, fr, one, tex, glassM, menu} = f;
     const glow = (c, o = {}) => {const m = new T.MeshBasicMaterial(Object.assign({color: c, toneMapped: false}, o)); m.userData.toy = true; return m;};
-    const gbox = (u0, u1, y0, y1_, v0, v1, m) => one(new T.BoxGeometry(u1 - u0, y1_ - y0, v1 - v0), m, (u0 + u1) / 2, (y0 + y1_) / 2, (v0 + v1) / 2);
+    const gbox = (a0, a1, y0, y1_, b0, b1, m) => {const [u0, u1] = f.W.eu(a0, a1), [v0, v1] = f.W.ev(b0, b1); return f.raw.one(new T.BoxGeometry(u1 - u0, y1_ - y0, v1 - v0), m, (u0 + u1) / 2, (y0 + y1_) / 2, (v0 + v1) / 2);};
     const cvT = (w, h, draw) => {const [c, q] = ctx.cv(w, h); draw(q, w, h); const t = ctx.ctex(c, false); t.colorSpace = T.SRGBColorSpace; return t;};
     // 抬高的家具框架（影院阶梯上的沙发）：fr 的所有零件整体往上挪 y
     const frY = (u, v, dir, y) => {const q = fr(u, v, dir); return Object.assign({}, q, {B: (x0, x1, y0, y1_, z0, z1, c) => q.B(x0, x1, y0 + y, y1_ + y, z0, z1, c), C: (x, z, r, y0, y1_, c, n) => q.C(x, z, r, y0 + y, y1_ + y, c, n),
@@ -432,8 +458,8 @@ export function makeTaiwan(ctx) {
     const DARK = ['#3a3633', '#2e2a28', .8];
     floor(6, 0, CU1, CV0, 'stone', DARK); floor(6, CV0, CU0, CV1, 'stone', DARK); floor(CU0, CV0, CU1, CV1, 'stone', DARK); floor(6, CV1, CU1, D, 'wood', ['#3a2a20', '#2e221a', 1.2]); floor(CU1, 0, W, D, 'tile', ['#1e1f25', '#2c2e36', .6]);
     {const t = tex(256, 256, (q, w, h) => {q.fillStyle = '#3a1e26'; q.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) {q.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,200,200'},${Math.random() * .06})`; q.fillRect(Math.random() * w, Math.random() * h, 2, 2);}
-      q.fillStyle = 'rgba(200,160,90,.25)'; for (let y = 32; y < h; y += 64) for (let x = 32; x < w; x += 64) {q.beginPath(); q.arc(x + (y % 128 ? 32 : 0), y, 4, 0, 6.3); q.fill();}}); t.repeat.set(6 / 1.6, D / 1.6);
-      const o = one(new T.PlaneGeometry(6, D), f.TM(t, {r: 1}), 3, .004, D / 2); o.rotation.x = -Math.PI / 2; o.receiveShadow = true;}   // 影院地毯
+      q.fillStyle = 'rgba(200,160,90,.25)'; for (let y = 32; y < h; y += 64) for (let x = 32; x < w; x += 64) {q.beginPath(); q.arc(x + (y % 128 ? 32 : 0), y, 4, 0, 6.3); q.fill();}}); const U6 = WP.u(6); t.repeat.set(U6 / 1.6, D_ / 1.6);
+      const o = f.raw.one(new T.PlaneGeometry(U6, D_), f.TM(t, {r: 1}), U6 / 2, .004, D_ / 2); o.rotation.x = -Math.PI / 2; o.receiveShadow = true;}   // 影院地毯
     ceiling(6, 0, CU1, CV0, '#2a2624'); ceiling(6, CV0, CU0, CV1, '#2a2624'); ceiling(6, CV1, CU1, D, '#2a2624'); ceiling(0, 0, 6, D, '#0a0e22'); ceiling(CU1, 0, W, D, '#121318');
     for (const r of [[0, 0, 6, D], [6, 0, CU1, CV0], [6, CV0, CU0, CV1], [CU0, CV0, CU1, CV1], [6, CV1, CU1, D], [CU1, 0, W, D]]) addWalk(...r);
     for (const [a, b_, c, d] of [[0, 0, W, 0], [0, D, W, D], [0, 0, 0, D], [W, 0, W, D]]) wall(a, b_, c, d, [], {t: .24});
@@ -462,19 +488,19 @@ export function makeTaiwan(ctx) {
     for (const u of [.55, 5.1]) {b(u, u + .35, 0, 1.3, D - 1.0, D - .62, '#18181a'); for (const y of [.35, .9]) Cy(u + .175, D - 1.0, .11, y - .11, y + .11, '#2e2e30', 12);} addSolid(.55, D - 1.0, .9, D - .62, 0, 1.3); addSolid(5.1, D - 1.0, 5.45, D - .62, 0, 1.3);
     // 投影机（吊在后排上方）+ 放映时的光束
     b(2.75, 3.25, 3.12, 3.28, .9, 1.4, '#e8e8e8'); Cy(3.0, 1.4, .05, 3.15, 3.25, '#1a1a1a', 12); b(2.98, 3.02, 3.28, 3.4, 1.1, 1.2, '#3a3a3a');
-    const beam = (() => {const A = [3.0, 3.2, 1.42], C = [[.55, .58], [5.45, .58], [5.45, 3.02], [.55, 3.02]].map(([u, y]) => [u, y, D - .25]), P = [];
+    const beam = (() => {const A = [WP.u(3.0), 3.2, WP.v(1.42)], C = [[.55, .58], [5.45, .58], [5.45, 3.02], [.55, 3.02]].map(([u, y]) => [WP.u(u), y, WP.v(D - .25)]), P = [];
       for (let i = 0; i < 4; i++) {const p = C[i], q = C[(i + 1) % 4]; P.push(A[0], A[1], -A[2], p[0], p[1], -p[2], q[0], q[1], -q[2]);}
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); const m = new T.Mesh(g, glow('#cfe0ff', {transparent: true, opacity: .05, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending})); m.visible = false; f.g.add(m); return m;})();
     // 星空顶：几百颗小星星 + 一层会闪的亮星
     const dotT = cvT(32, 32, (q, w) => {const gr = q.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.35, 'rgba(255,255,255,.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = gr; q.fillRect(0, 0, w, w);});
-    const stars = (n, size) => {const P = new Float32Array(n * 3), C = new Float32Array(n * 3); for (let i = 0; i < n; i++) {P.set([.25 + Math.random() * 5.5, 3.385, -(.25 + Math.random() * (D - .5))], i * 3); const w = Math.random(); C.set([1, .85 + w * .15, .75 + (1 - w) * .25], i * 3);}
+    const stars = (n, size) => {const P = new Float32Array(n * 3), C = new Float32Array(n * 3); for (let i = 0; i < n; i++) {P.set([.25 + Math.random() * (WP.u(6) - .5), 3.385, -(.25 + Math.random() * (D_ - .5))], i * 3); const w = Math.random(); C.set([1, .85 + w * .15, .75 + (1 - w) * .25], i * 3);}
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('color', new T.BufferAttribute(C, 3)); const m = new T.PointsMaterial({size, map: dotT, vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, blending: T.AdditiveBlending}); const p = new T.Points(g, m); f.g.add(p); return m;};
     const st1 = stars(480, .03), st2 = stars(60, .065);
     // 选片、坐下看
     const pick = () => {const L = filmList(); if (!L.length) {toast('片库是空的'); return;}
       menu('家庭影院 · 选片', '120 寸幕布 · 星空顶', [...L.map((m, i) => ({n: `《${m.title}》`, sub: m.sub || m.en || '', act: () => {if (tvO.on) KIT.tv(); tvO.i = i; KIT.tv();}})), ...(tvO.on ? [{n: '停止放映', sub: '关掉投影机', act: () => KIT.tv()}] : [])]);};
     let seat = false; const sit = () => {const cam = ctx.camera; if (!cam) return; if (!tvO.on) {const L = filmList(); if (L.length) {tvO.i = 0; KIT.tv();}}
-      const [cx, cz] = L2W(2.5, 3.0), [sx, sz] = L2W(3.0, D - .3), at = new T.Vector3(sx, Y0 + 1.8, sz); seat = true; ctx.cutscene = () => {cam.position.set(cx, Y0 + .35 + 1.12, cz); cam.lookAt(at);};
+      const [cx, cz] = L2W(WP.u(2.5), WP.v(3.0)), [sx, sz] = L2W(WP.u(3.0), WP.v(D - .3)), at = new T.Vector3(sx, Y0 + 1.8, sz); seat = true; ctx.cutscene = () => {cam.position.set(cx, Y0 + .35 + 1.12, cz); cam.lookAt(at);};
       toast('坐在中排看电影', '按 空格 或 Esc 起身');};
     addEventListener('keydown', e => {if (!seat || (e.code !== 'Escape' && e.code !== 'Space') || document.querySelector('.xmgate')) return; seat = false; ctx.cutscene = null; e.stopImmediatePropagation(); e.preventDefault(); toast('起身了');}, true);
     addIA({id: 'film', u: 5.6, v: 3.2, r: .9, own: true, label: () => [tvO.on ? '换片 / 停止' : '选片放映', '家庭影院 · 投影 + 7.1 声道'], act: pick});
@@ -528,7 +554,7 @@ export function makeTaiwan(ctx) {
     [[2.4, '#e8323c'], [5.0, '#28d7f0'], [7.6, '#a24dff']].forEach(([v, ac], i) => {
       b(W - .92, W - .14, .72, .76, v - .8, v + .8, deskM); for (const dv of [-.74, .74]) b(W - .9, W - .16, 0, .72, v + dv - .03, v + dv + .03, '#2a2a30'); gbox(W - .935, W - .92, .7, .725, v - .8, v + .8, rgb[i]); addSolid(W - .92, v - .8, W - .14, v + .8, 0, .9);
       const sm = glow('#ffffff', {map: gameT(i), side: T.DoubleSide}); sm.map.wrapS = T.RepeatWrapping; sm.map.repeat.x = -1; sm.map.offset.x = 1;   // 曲面屏从里面看是镜像的，贴图翻过来
-      one(new T.CylinderGeometry(1, 1, .42, 24, 1, true, Math.PI / 2 - .46, .92), sm, W - .38 - 1, 1.12, v); one(new T.CylinderGeometry(1.025, 1.025, .46, 24, 1, true, Math.PI / 2 - .48, .96), f.M('#1a1a1e', {r: .5}), W - .38 - 1, 1.12, v).material.side = T.DoubleSide;
+      f.raw.one(new T.CylinderGeometry(1, 1, .42, 24, 1, true, Math.PI / 2 - .46, .92), sm, WP.u(W - .38) - 1, 1.12, WP.v(v)); f.raw.one(new T.CylinderGeometry(1.025, 1.025, .46, 24, 1, true, Math.PI / 2 - .48, .96), f.M('#1a1a1e', {r: .5}), WP.u(W - .38) - 1, 1.12, WP.v(v)).material.side = T.DoubleSide;
       b(W - .3, W - .24, .76, 1.0, v - .03, v + .03, '#222226'); b(W - .4, W - .18, .76, .78, v - .14, v + .14, '#222226');
       b(W - .82, W - .48, .76, .765, v - .5, v + .6, '#0c0c10'); gbox(W - .825, W - .475, .755, .762, v - .505, v + .605, rgb[(i + 1) % 3]);
       gbox(W - .74, W - .58, .765, .785, v - .32, v + .2, kbM); b(W - .7, W - .6, .765, .79, v + .34, v + .42, '#1a1a1e'); gbox(W - .705, W - .595, .77, .775, v + .335, v + .425, rgb[i]);
@@ -589,6 +615,6 @@ export function makeTaiwan(ctx) {
   // ---- 外壳占位：室内搭好、看得见的时候藏起来 ----
   (ctx.onFrame = ctx.onFrame || []).push(() => {const v = fl[1].built() && fl[1].g.visible; if (ph[0].visible === v) for (const o of ph) o.visible = !v;});
 
-  const [gx, gz] = L2W(7.7, PV[0] - 1.5);
+  const [gx, gz] = L2W(YU(7.7), YV(PV[0]) - 1.5);
   return ctx.homeTaiwan = {fl, SITE, Y0, Y1, Y2, Y3, g0, gate: {x: gx, z: gz}, L2W, W2L};
 }
