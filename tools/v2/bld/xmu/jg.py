@@ -4,6 +4,7 @@
 # 依据：维基共享资源实景照片（建南大会堂正面 / 侧面、南光楼、上弦场看台）、Esri 卫星图；照片只看不进仓库
 # 坐标同 lib：单位米，Z 朝上，正面朝 -Y
 import math, os, sys
+import bpy
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 import lib
 from lib import box, bar, cyl, mat, glass, bevel, bm_of
@@ -183,7 +184,7 @@ def wall(p0, p1, z0, z1, mw, t=.5):
     box(c.x, c.y, z0, L, t, z1 - z0, mw, rz=math.atan2(u.y, u.x))
     return u, nrm
 
-def windows(p0, p1, z0, fh, floors, cols, ww=1.3, wh=2.1, arch_top=False, arch_floors=(), sill=.9, frame=True, skip=(), out=0.0):
+def windows(p0, p1, z0, fh, floors, cols, ww=1.3, wh=2.1, arch_top=False, arch_floors=(), sill=.9, frame=True, skip=(), out=0.0, surround=True):
     """在墙 p0→p1 外面贴窗：玻璃板 + 白石窗套 + 窗台；arch_floors 里的层做半圆拱顶"""
     a, b = Vector((*p0, 0)), Vector((*p1, 0)); d = b - a; L = d.length; u = d / L; nrm = Vector((u.y, -u.x, 0))
     rz = math.atan2(u.y, u.x); mg, ms = m('glass'), m('stone')
@@ -193,15 +194,21 @@ def windows(p0, p1, z0, fh, floors, cols, ww=1.3, wh=2.1, arch_top=False, arch_f
         for i in range(cols):
             s = (i + .5) / cols * L; c = a + u * s + nrm * (.03 + out)
             h = wh - (ww / 2 if arch else 0)
-            box(c.x, c.y, zb, ww, .06, h, mg, rz=rz)
+            hw = ww / 2; bg = bm_of(mg)                      # 玻璃只要朝外一片（2 个三角形，原来是 12 个的薄盒子）
+            _q(bg, tuple(c - u * hw + Vector((0, 0, zb))), tuple(c + u * hw + Vector((0, 0, zb))), tuple(c + u * hw + Vector((0, 0, zb + h))), tuple(c - u * hw + Vector((0, 0, zb + h))))
             if arch:
                 cyl(c.x, c.y, zb + h, ww / 2, .06, mg, seg=8, axis='Y', rot=rz)
+            if surround:     # 红砖窗套（嘉庚风格：花岗岩墙上窗洞四周一圈红砖），比窗大一圈，贴在墙和玻璃之间
+                cb = a + u * s + nrm * (.015 + out)
+                sw, z0s, z1s = ww / 2 + .35, zb - .3, zb + h + .3 + (ww / 2 if arch else 0); bb = bm_of(m('brick'))   # 也只要朝外一片
+                _q(bb, tuple(cb - u * sw + Vector((0, 0, z0s))), tuple(cb + u * sw + Vector((0, 0, z0s))), tuple(cb + u * sw + Vector((0, 0, z1s))), tuple(cb - u * sw + Vector((0, 0, z1s))))
             if frame:
                 cc = c + nrm * .06
                 box(cc.x, cc.y, zb - .18, ww + .5, .22, .18, ms, rz=rz)                  # 窗台
-                for sx in (-1, 1):
-                    q = cc + u * (sx * (ww / 2 + .1))
-                    box(q.x, q.y, zb, .2, .14, h, ms, rz=rz)                              # 两边窗套
+                if not surround:
+                    for sx in (-1, 1):
+                        q = cc + u * (sx * (ww / 2 + .1))
+                        box(q.x, q.y, zb, .2, .14, h, ms, rz=rz)                          # 两边窗套
                 if arch:
                     for k in range(5):        # 拱券
                         t0, t1 = math.pi * k / 5, math.pi * (k + 1) / 5
@@ -268,3 +275,27 @@ def dutch_gable(cx, cy, w, z0, h, mw, ms, rz=0.0, t=.5):
     bar(P(topx + .3, -t / 2 - .1, z0 + h), P(0, -t / 2 - .1, z0 + h + .9), .3, .3, ms)
     cyl(*P(0, -t / 2 - .02, z0 + h * .45), .5, .1, m('glass'), seg=10, axis='Y', rot=rz)
     cyl(*P(0, -t / 2 - .01, z0 + h * .45), .68, .08, ms, seg=10, axis='Y', rot=rz)
+
+
+# ---------------------------------------------------------------- 收尾：建物体 + 按米展开 UV（游戏里贴石缝、砖、瓦垄贴图用）+ 导出
+def add_uv(objs):
+    """每个面按自己的朝向投影：u 沿水平方向（墙面沿墙、屋面沿檐口），v 沿面往上（墙面就是高度、屋面沿坡）；单位米"""
+    for ob in objs:
+        me = ob.data; uvl = me.uv_layers.new(name='UVMap')
+        for poly in me.polygons:
+            n = poly.normal
+            u = Vector((1, 0, 0)) if abs(n.z) > .95 else Vector((0, 0, 1)).cross(n).normalized()
+            v = n.cross(u)
+            for li in poly.loop_indices:
+                p = me.vertices[me.loops[li].vertex_index].co
+                uvl.data[li].uv = (p.dot(u), p.dot(v))
+
+def finish(key, elev=24):
+    objs = lib.build(0); add_uv(objs); n = lib.tri_count()
+    os.makedirs(lib.OUT_GLB, exist_ok=True); fp = os.path.join(lib.OUT_GLB, key + '.glb')
+    bpy.ops.export_scene.gltf(filepath=fp, export_format='GLB', export_apply=True, export_extras=True, export_yup=True,
+                              export_texcoords=True, export_normals=True, use_selection=False, export_cameras=False, export_lights=False)
+    print(f'EXPORTED {key} tris={n} -> {fp}', flush=True)
+    if 'norender' not in lib.ARGS:
+        for o in lib.render(key, elev=elev): print('RENDERED', o, flush=True)
+    return n

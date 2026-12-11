@@ -63,6 +63,7 @@ W((AX, Y1), (-AX, Y1), z1=15.5, gaps=[(AX - 13, 2.4, 3.0), (AX + 13, 2.4, 3.0)])
 for i in range(8): column(-10.5 + 3 * i, Y0 + .5, PZ, Z1 - PZ, r=.45)
 box(0, Y0 + .5, Z1 - .1, PX * 2 + 1.2, 1.3, 1.0, ST)
 band((-MX, Y0), (MX, Y0), Z1 + .9, ST, h=.35, out=.3)
+band((-MX, Y0), (MX, Y0), Z1 + .9 + 2.9 - .05, BR, h=.3, out=.14)                 # 楼上两层之间的红砖腰线
 
 # ---------------- 楼上（实心体块）
 UP = 15.0                    # 翼楼檐口
@@ -123,6 +124,7 @@ for sx in (-1, 1):
     windows(a, b, PZ + 6.2, 1, 1, 8, ww=1.8, wh=4.6, arch_top=True, sill=.4)     # 上排高拱窗
     pilasters(a, b, PZ, AZ - .4, 8, G2, w=.8, out=.3)
     band(a, b, PZ, G2, h=.4, out=.3); band(a, b, AZ - .5, ST, h=.5, out=.35)
+    band(a, b, PZ + 5.75, BR, h=.4, out=.14)                                    # 红砖腰线（上下两排窗中间）
     box(sx * AX, Y1 + 4.2 * 4, 0, .8, 2.6, PZ, G2)       # 侧门台阶（安全出口）
 roof_gable(0, (Y1 + AY1) / 2, AX * 2, AY1 - Y1, AZ, 6.5, TI, G, TI2, ov=.9, axis='y', soffit=SOF)
 
@@ -143,6 +145,6 @@ box(0, (SY1 + 33.8) / 2, 0, 13.0, 33.8 - SY1, 9.0, G)
 windows((6.5, 33.8), (-6.5, 33.8), PZ, 3.5, 2, 4, ww=1.2, wh=2.0, sill=.8)
 balustrade((-6.3, 33.5), (6.3, 33.5), 9.0)
 
-n = lib.finish('jn_hall', bevel=0, elev=22)
+n = jg.finish('jn_hall', elev=22)
 json.dump({'c': [292.11, 656.26], 'face': -0.192, 'pz': PZ, '备注': 'OSM 560033573 外框中心；正面朝上弦场'},
           open(os.path.join(lib.OUT_GLB, 'jn_hall.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)

@@ -29,6 +29,7 @@ def setup():
 def side_windows(a, b, cols, arch=True, frame=True):
     windows(a, b, PL, FH, NF, cols, ww=1.25, wh=2.0, arch_top=arch, sill=.9, frame=frame)
     band(a, b, PL, m('granite2'), h=.35, out=.22); band(a, b, EV - .4, m('stone'), h=.4, out=.3)
+    for k in range(1, NF): band(a, b, PL + FH * k - .05, m('brick'), h=.32, out=.12)      # 每层一道红砖腰线
 
 def block(x0, x1, y0, y1, z1, front=True, back=True, left=True, right=True, colw=3.3):
     """一个体块：四面墙 + 窗（哪面露在外面才贴窗）"""
@@ -64,7 +65,7 @@ def three_wing(key):
     box(cx, cf - .9, PL + 4.2, 5.6, 1.9, .4, ST)
     balustrade((cx - 2.8, cf - 1.75), (cx + 2.8, cf - 1.75), PL + 4.6, h=.9)
     for i in range(3): box(cx, cf - 2.0 - i * .45, 0, 5.0, .45, PL * (3 - i) / 3, m('granite2'))
-    n = lib.finish('jn_' + key, bevel=0, elev=24)
+    n = jg.finish('jn_' + key)
     json.dump({'c': FP[key]['c'], 'face': FP[key]['face']}, open(os.path.join(lib.OUT_GLB, 'jn_' + key + '.json'), 'w'), indent=1)
     return n
 
@@ -83,7 +84,7 @@ def chengyi():
         if a[1] < -1 and b[1] < -1: balustrade(tuple(a), tuple(b), EV, h=.9)
     cyl(19.6, -13.2, EV, 6.3, .5, ST, seg=16)
     cyl(19.6, -13.2, EV + .5, 6.6, 4.8, TI, seg=16, r2=.3)
-    nn = lib.finish('jn_chengyi', bevel=0, elev=24)
+    nn = jg.finish('jn_chengyi')
     json.dump({'c': FP['chengyi']['c'], 'face': FP['chengyi']['face']}, open(os.path.join(lib.OUT_GLB, 'jn_chengyi.json'), 'w'), indent=1)
     return nn
 

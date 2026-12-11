@@ -8,7 +8,8 @@
 // 演出：08:00～22:00 开放，四个节目轮着演（合唱、民族舞、南音、管弦乐），每个约 100 秒：开幕 → 演出 → 落幕 → 幕间
 // 玩法：在纵走道上按 F 坐到这一排最好的空位（中间那块挑最靠中间的），坐着回体力、屏幕上方显示正在演的节目；再按 F 起身回走道
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=746';
+import {makeFolk} from './toyfolk.js?v=747';
+import {makeShowMusic} from './xmu_music.js?v=747';
 
 export function makeJiannanHall(ctx, H) {
   if (!H) return;
@@ -170,7 +171,7 @@ export function makeJiannanHall(ctx, H) {
     BAL.forEach(([x, y, z], i) => {if (((Math.sin(i * 7.31) * 9137.7) % 1 + 1) % 1 < .18) aud.push({x, y, z, ry: Math.PI, v: i + 3});});
     AUD = folk.crowd(inner, aud, 'sit');
     PERF = folk.crowd(inner, Array.from({length: 26}, (_, i) => ({x: 0, y: -50, z: -21, ry: 0, v: i * 5 + 1})), 'stand');
-    import('./geo_sleep.js?v=746').then(g => g.makeGeoSleep(ctx, {name: '建南大会堂室内', group: inner, x: cx, z: cz, far: 250, near: 150})).catch(() => {});
+    import('./geo_sleep.js?v=747').then(g => g.makeGeoSleep(ctx, {name: '建南大会堂室内', group: inner, x: cx, z: cz, far: 250, near: 150})).catch(() => {});
   }
 
   // ---------------- 演出时间表
@@ -198,6 +199,7 @@ export function makeJiannanHall(ctx, H) {
   top.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);padding:7px 18px;border-radius:18px;background:rgba(40,14,14,.72);color:#f6e2b0;font:15px "Microsoft YaHei",sans-serif;z-index:30;pointer-events:none;display:none;letter-spacing:1px';
   document.body.appendChild(top);
   let near = null, uiT = 0, inHall = false, welcomed = false, curP = -1;
+  const MUS = makeShowMusic();
   const walkMode = () => ctx.getMode && ctx.getMode() === 'walk';
   function bestSeat(lx, lz) {
     const ax = Math.abs(lx), side = ax > 17 ? Math.sign(lx) : 0;
@@ -222,6 +224,9 @@ export function makeJiannanHall(ctx, H) {
     const cam = ctx.camera && ctx.camera.position, P = ctx.__P; if (!cam) return;
     const dc = Math.hypot(cam.x - cx, cam.z - cz);
     if (!inner) {if (dc < 150) build(); else return;}
+    {let mv = 0, muf = false;                      // 演出的声音：观众厅里全音量，门厅隔墙闷一点，出了礼堂就停
+      if (P && dc < 90) {const [lx, lz] = toL(P.x, P.z); if (insideL(lx, lz) && P.y < Y0 + 15) {mv = lz < 16.3 ? 1 : .45; muf = lz >= 16.3;}}
+      const s0 = showState(); MUS.update(dt || 0, {p: s0.p, playing: s0.open && (s0.cur === 'show' || s0.cur === 'opening'), closing: s0.open && s0.cur === 'closing', vol: mv, muffle: muf});}
     inner.visible = dc < 260; if (dc > 90) {if (inHall) {inHall = false; top.style.display = 'none'; show('');} return;}
     const st = showState();
     // 节目、大幕、追光、演员
