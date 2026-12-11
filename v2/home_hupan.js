@@ -5,14 +5,14 @@
 // 游戏地图（map.json）小区名在 (7515, −5292)，湖边水库的水面在它西北 350～550 米：楼转到南立面（客厅、南阳台、次卧套房）正对湖
 // 外立面没找到实景照片：照开发商效果图的样子——浅米灰石材感外墙 + 大玻璃 + 香槟金竖线条，顶上一圈框架
 // 进出：楼北面大堂按 F「坐电梯」到 25 楼电梯厅；电梯口按 F 下楼
-import {makeFlat, makeWinLights, makeYardLights, FURN, makeWarp, OLDHOME} from './home_flat.js?v=766';
-import {sharedUI} from './mall_act.js?v=766';
+import {makeFlat, makeWinLights, makeYardLights, FURN, makeWarp, OLDHOME} from './home_flat.js?v=767';
+import {sharedUI} from './mall_act.js?v=767';
 
 const FH = 3.15, BASE = .6, NF = 32, FL = 24, UW = 16, CU = [16, 20], L = 36, DU = 9.75, LB = [14, 22];
 // 层高、勒脚、层数、2501 在第 25 层（下标 24）、一户宽、核心筒、楼长、楼深（北阳台另外伸出去）、25 楼电梯厅 u 范围
 const CENTER = {x: 7504.97, z: -5292.03}, A = -.44 - Math.PI / 2;
-// 生图建模 12-12 房子放大 ×1.12（总策划）：净高 2.9 → 2.95，平面墙线 × 1.12，家具不放大；楼中心不动（SITE 按放大后的楼长、楼深算）
-const KX = 1.12, LUI = [0, 2.45, 3.8, 5.2, 6.9, 9.9, 12.3, 13.3, 14, 14.3, 16, 20, 22];
+// 生图建模 12-12 房子放大 ×1.25（总策划：v762 的 ×1.12 看不出差别，返工）：净高 2.9 → 2.95，平面墙线 × 1.12，家具不放大；楼中心不动（SITE 按放大后的楼长、楼深算）
+const KX = 1.25, LUI = [0, 2.45, 3.8, 5.2, 6.9, 9.9, 12.3, 13.3, 14, 14.3, 16, 20, 22];
 const W = makeWarp(KX, [...new Set([...LUI, ...LUI.map(x => +(L - x).toFixed(2))])], [0, 2.0, 4.3, 5.2, 6.3, 7.6, 9.75, 10.5, 10.7]);
 const L1 = W.u(L), DU1 = W.v(DU), CU1 = CU.map(W.u), LB1 = LB.map(W.u), UW1 = W.u(UW);   // 楼中心（v686 定的位置不动）；转角：南立面朝西北偏西，正对湖边水库
 export const SITE = (() => {const ca = Math.cos(A), sa = Math.sin(A), u = L1 / 2, v = DU1 / 2; return {x: CENTER.x - (u * ca - v * sa), z: CENTER.z - (-u * sa - v * ca), a: A};})();   // 楼的西南角
@@ -20,7 +20,7 @@ export const SITE = (() => {const ca = Math.cos(A), sa = Math.sin(A), u = L1 / 2
 export function makeHupan(ctx) {
   const {THREE: T, scene} = ctx, ca = Math.cos(SITE.a), sa = Math.sin(SITE.a);
   const L2W = (u, v) => [SITE.x + u * ca - v * sa, SITE.z - u * sa - v * ca], W2L = (x, z) => {const dx = x - SITE.x, dz = z - SITE.z; return [dx * ca - dz * sa, -dx * sa - dz * ca];};
-  {const [hx, hz] = L2W(L1 / 2, DU1 / 2); if (ctx.city && ctx.city.hideAt) ctx.city.hideAt(hx, hz, 26); else (ctx.cityHide = ctx.cityHide || []).push({x: hx, z: hz, r: 26});}
+  {const [hx, hz] = L2W(L1 / 2, DU1 / 2); if (ctx.city && ctx.city.hideAt) ctx.city.hideAt(hx, hz, Math.max(26, L1 / 2 + 6)); else (ctx.cityHide = ctx.cityHide || []).push({x: hx, z: hz, r: Math.max(26, L1 / 2 + 6)});}
   const g0 = ctx.ground(...L2W(L1 / 2, DU1 / 2)), Y25 = g0 + BASE + FL * FH, TOP = BASE + NF * FH;
   const UI = sharedUI(ctx), toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
 
@@ -108,7 +108,7 @@ export function makeHupan(ctx) {
     if (v > DU1 + .1 && !NBall.some(([a0, b0, d]) => {const [a, b] = W.eu(a0, b0); return u > a - .1 && u < b + .1 && v < DU1 + d + .1;})) return false; if (fl && fl.built() && fl.inside(x, z, y)) return false; return true;});
 
   // ---- 2501 室内 + 25 楼电梯厅 ----
-  fl = makeFlat(ctx, {id: 'hupan', name: '湖畔润璟 2501', O: {x: SITE.x, z: SITE.z, a: SITE.a, y: Y25}, W: LB[1], D: DU + 1, H: OLDHOME ? 2.9 : 2.95, warp: W, bb: [-.2, -.2, LB[1] + .1, DU + 1.05],
+  fl = makeFlat(ctx, {id: 'hupan', name: '湖畔润璟 2501', O: {x: SITE.x, z: SITE.z, a: SITE.a, y: Y25}, W: LB[1], D: DU + 1, H: OLDHOME ? 2.9 : 2.95, warp: W, probe: [10.1, 3.1], bb: [-.2, -.2, LB[1] + .1, DU + 1.05],
     style: {paint: '#f2f0ea', frame: '#3e4246', door: '#b89c7c', doorFrame: '#a88c6c', sill: '#e2ddd3', wallTile: '#e9e6e0', skirting: '#d8d2c6', age: .01, rod: '#8a7a5a'},
     build: f => buildFlat(f)});
   function rugTex(f, u, v, w, d, rot, draw) {const t = f.tex(256, Math.round(256 * d / w), draw); t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.repeat.set(1, 1);
@@ -129,7 +129,7 @@ export function makeHupan(ctx) {
     floor(0, 0, 3.8, 6.3, 'wood', OAK); floor(3.8, 2.0, 6.9, 5.2, 'wood', OAK); floor(2.45, 6.3, 5.2, DU, 'wood', OAK); floor(13.3, 0, 16, 4.3, 'wood', OAK); floor(13.3, 4.3, 14.3, 6.3, 'wood', OAK); floor(0, 6.3, 2.45, 7.5, 'wood', OAK);
     floor(0, 7.5, 2.45, DU, 'tile', BATH); floor(5.2, 6.3, 6.9, DU, 'tile', BATH); floor(14.3, 4.3, 16, 6.3, 'tile', BATH); floor(9.9, 6.3, 12.3, DU, 'tile', KTILE);
     floor(3.8, 0, 6.9, 2.0, 'tile', BAL); floor(6.9, DU, 10.5, DU + .95, 'tile', BAL, .022); floor(2.45, DU, 4.1, DU + .75, 'tile', BAL, .022); floor(LB[0], 6.3, LB[1], DU, 'stone', ['#e8e2d6', '#c9c1b2']);
-    ceiling(0, 0, UW, 6.3); ceiling(0, 6.3, 12.3, DU); ceiling(12.3, 6.3, 14, 7.6); ceiling(LB[0], 6.3, LB[1], DU, '#f2f0ea', FH - .1);
+    ceiling(0, 0, UW, 6.3); ceiling(0, 6.3, 12.3, DU); f.trough(6.9, .35, 13.3, 6.3); f.trough(.1, .35, 3.8, 6.3, {w: .4});   // 客厅、次卧灯槽（质感） ceiling(12.3, 6.3, 14, 7.6); ceiling(LB[0], 6.3, LB[1], DU, '#f2f0ea', FH - .1);
     for (const r of [[6.9, 0, 13.3, 6.3], [6.9, 6.3, 9.9, DU], [3.8, 5.2, 6.9, 6.3], [12.3, 6.3, 14, 7.6], [0, 0, 3.8, 6.3], [3.8, 2.0, 6.9, 5.2], [2.45, 6.3, 5.2, DU], [13.3, 0, 16, 4.3], [13.3, 4.3, 14.3, 6.3], [0, 6.3, 2.45, DU],
       [5.2, 6.3, 6.9, DU], [14.3, 4.3, 16, 6.3], [9.9, 6.3, 12.3, DU], [3.8, 0, 6.9, 2.0], [6.95, DU, 10.45, DU + .88], [2.5, DU, 4.05, DU + .68], [LB[0], 6.3, LB[1], DU]]) addWalk(...r);
     // 外墙（厚 0.2，高一层）

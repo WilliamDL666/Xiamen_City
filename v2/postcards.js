@@ -1,5 +1,5 @@
 // 设计依据：现有电脑浏览器/原生DOM、奶油色相册；玩家实拍照片配邮票和日期，不新增角色或玩法等级。
-import {postcardSites,fitsPostcard,POSTCARD_REWARDS} from './postcard_sites.js?v=766';
+import {postcardSites,fitsPostcard,POSTCARD_REWARDS} from './postcard_sites.js?v=767';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function openPostcardDB(name='xm_postcards') {
   return new Promise((resolve,reject)=>{const r=indexedDB.open(name,1);r.onupgradeneeded=()=>{r.result.createObjectStore('cards',{keyPath:'id'});r.result.createObjectStore('meta',{keyPath:'key'});};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
