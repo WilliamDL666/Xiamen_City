@@ -33,10 +33,12 @@ def block(X0, X1, Z0, Z1, nf, roof, SOF, LAWN, colw=3.4, hide=()):
     for k, (a, b) in sides.items():
         if k in hide: continue
         Ls = math.dist(a, b)
-        windows(a, b, PL, FH, nf, max(1, round(Ls / (4.2 if roof == 'hip' else 7.0))), ww=1.6 if roof == 'hip' else 4.6, wh=2.4, arch_top=roof == 'hip', sill=.7, frame=k == 's' and roof == 'hip', surround=roof == 'hip')   # 平顶楼是后来的现代楼：宽窗、不带红砖窗套
+        windows(a, b, PL, FH, nf, max(1, round(Ls / (5.6 if nf < 5 else 4.2))), ww=1.6 if roof == 'hip' else 4.6, wh=2.4, arch_top=roof == 'hip', sill=.7, frame=k == 's' and roof == 'hip', surround=roof == 'hip')   # 平顶楼是后来的现代楼：宽窗、不带红砖窗套
         if roof == 'hip':
             for f in range(1, nf): band(a, b, PL + FH * f - .05, BR, h=.3, out=.1)
         band(a, b, EV - .4, ST, h=.45, out=.3)
+        pilasters(a, b, PL, EV - .45, max(1, round(Ls / 8.5)), BR, w=.7, out=.15)     # 红砖壁柱（照片：米黄墙、红砖线条）
+        band(a, b, PL, BR, h=.5, out=.15)
     if roof == 'lawn':
         box(cx, cy, EV, w - 1.2, d - 1.2, .15, LAWN)
         for k, (a, b) in sides.items(): band(a, b, EV, ST, h=1.0, out=.0)        # 女儿墙
@@ -45,15 +47,15 @@ def block(X0, X1, Z0, Z1, nf, roof, SOF, LAWN, colw=3.4, hide=()):
     return EV
 
 SOF, LAWN = setup()
-block(112, 140, 135, 235, 4, 'lawn', SOF, LAWN, hide='e')                 # 西楼（长条）
+block(112, 140, 135, 235, 4, 'hip', SOF, LAWN, hide='e')                 # 西楼（长条）
 block(116, 137, 168, 200, 6, 'hip', SOF, LAWN)                            # 西边塔楼
-block(115, 160, 130, 157, 3, 'lawn', SOF, LAWN, hide='s')                 # 西北附楼
+block(115, 160, 130, 157, 3, 'hip', SOF, LAWN, hide='s')                 # 西北附楼
 for X, Z in ((126, 141), (148, 141)): block(X - 6, X + 6, Z - 6, Z + 6, 4, 'hip', SOF, LAWN)   # 西北两个小瓦顶
-block(140, 236, 157, 180, 4, 'lawn', SOF, LAWN)                           # 北楼
-block(175, 206, 180, 230, 4, 'lawn', SOF, LAWN, hide='n')                 # 中楼
+block(140, 236, 157, 180, 4, 'hip', SOF, LAWN)                           # 北楼
+block(175, 206, 180, 230, 4, 'hip', SOF, LAWN, hide='n')                 # 中楼
 block(178, 202, 184, 203, 5, 'hip', SOF, LAWN)                            # 中楼的瓦顶阅览大厅
-block(206, 231, 180, 214, 3, 'lawn', SOF, LAWN, hide='nw')                # 东楼
-block(140, 175, 205, 230, 3, 'lawn', SOF, LAWN, hide='e')                 # 南楼（西半）
+block(206, 231, 180, 214, 3, 'hip', SOF, LAWN, hide='nw')                # 东楼
+block(140, 175, 205, 230, 3, 'hip', SOF, LAWN, hide='e')                 # 南楼（西半）
 block(179, 201, 206, 224, 4, 'hip', SOF, LAWN, hide='n')                  # 南楼正中瓦顶（主入口）
 # 东边斜翼楼 + 两头的瓦顶亭子
 ST, G2 = m('stone'), m('granite2')
@@ -73,8 +75,14 @@ for s in (-1, 1):
     px, py = mx + ex * s * .92, my + ey * s * .92
     box(px, py, 0, 14, 14, PL + FH * 4, m('granite'), rz=rz)
     roof_xieshan(px, py, 14, 14, PL + FH * 4, 5.0, m('tile'), m('tile2'), m('brick'), ov=1.0, lift=.8, axis='y', soffit=SOF)
-box(mx, my, PL + FH * 3, Lw, 11, .4, ST, rz=rz)
-box(mx, my, PL + FH * 3 + .4, Lw - 2, 9.8, .15, LAWN, rz=rz)
+# 斜翼楼的四坡瓦顶：先在原点沿 x 轴做，再把新加的顶点转到翼楼的位置和角度
+from mathutils import Matrix as _Mx
+_mats = (m('tile'), m('tile2'), SOF); _n0 = [len(lib.bm_of(_mm).verts) for _mm in _mats]
+roof_hip(0, 0, Lw, 11, PL + FH * 3, 3.2, m('tile'), m('tile2'), ov=.9, soffit=SOF)
+_T = _Mx.Translation((mx, my, 0)) @ _Mx.Rotation(rz, 4, 'Z')
+for _mm, _k in zip(_mats, _n0):
+    _b = lib.bm_of(_mm); _b.verts.ensure_lookup_table()
+    for _v in _b.verts[_k:]: _v.co = _T @ _v.co
 # 主入口（南楼正中，朝南）：雨篷 + 四柱 + 台阶 + 玻璃门
 ex0, ey0 = L(190, 224)
 for dx in (-4.5, -1.5, 1.5, 4.5): jg.column(ex0 + dx, ey0 - 3.2, PL, 5.0, r=.3, seg=8)

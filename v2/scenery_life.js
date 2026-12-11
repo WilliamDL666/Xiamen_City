@@ -8,7 +8,7 @@
 //   · 树随风摇：城市里的树冠（city.js 的 leafMat / farLeafMat / palmLeaf，按颜色认）在顶点着色器里按高度摆动，越高摆得越多；
 //     风力跟天气走：晴 0.35、多云 0.5、阴 0.65、小雨 0.9、暴雨 2.2。只动树冠顶点（影子不跟着摇，看不出来）。
 // 对外：ctx.sceneryLife = {sails, fishers, egrets, wind()}
-import {loadVeh} from './tripo_veh.js?v=749';
+import {loadVeh} from './tripo_veh.js?v=750';
 
 export async function makeSceneryLife(ctx) {
   const {THREE, scene} = ctx;
@@ -60,7 +60,7 @@ ip=instanceMatrix[3].xyz;
   // ---------------- 筼筜湖白鹭 ----------------
   const egrets = [];
   try {
-    const gl = await ctx.GL.loadAsync('../assets/bld/wildlife.glb?v=749'), src = gl.scene.getObjectByName('egret');
+    const gl = await ctx.GL.loadAsync('../assets/bld/wildlife.glb?v=750'), src = gl.scene.getObjectByName('egret');
     if (src) for (const [cx, cz, n] of [[906, -4620, 7], [266, -3977, 5]]) {
       const grp = new THREE.Group(); root.add(grp); const birds = [];
       let gy = 0; try {gy = Math.max(ctx.ground(cx, cz), 0);} catch (e) {}

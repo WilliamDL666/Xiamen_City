@@ -20,7 +20,12 @@ C = dict(
     tile='#c9653d',         # 橙红平瓦
     tile2='#a9502f',
     brick='#b5513a',        # 红砖山花
-    glassc='#56788e',       # 窗玻璃（灰蓝）
+    glassc='#27353d',       # 窗玻璃（深色；总策划 12-11：别用纯蓝色块）
+    red='#a3332a',          # 红漆木柱、木窗（群贤楼顶层）
+    void='#24211d',         # 外廊拱洞里的暗处
+    bronze='#5d4b38',       # 铜像
+    mgreen='#4a675e',       # 闽南灰绿瓦（群贤楼群，照片）
+    mgreen2='#37534b',
     wood='#6a4630',         # 木门
     gold='#c9a45a',
 )
@@ -36,6 +41,13 @@ def _q(bm, a, b, c, d=None):
     bm.faces.new(vs)
 
 # ---------------------------------------------------------------- 屋顶
+def _strip(mt, p0, p1, w, nrm):
+    """贴墙的一条（单面片，朝 nrm）：p0→p1 中线，宽 w；拱圈、窗框这种只从正面看的线条用它，比方条省 10 个三角形"""
+    p0, p1, nrm = Vector(p0), Vector(p1), Vector(nrm); d = p1 - p0
+    if d.length < 1e-6: return
+    pp = nrm.cross(d).normalized() * (w / 2)
+    _q(bm_of(mt), tuple(p0 - pp), tuple(p1 - pp), tuple(p1 + pp), tuple(p0 + pp))
+
 def _lift(t, lift):        # t：0 = 角上，越往中间越小；翘角曲线
     return lift * max(0.0, 1 - t) ** 2
 
@@ -77,7 +89,10 @@ def _xs(cx, cy, w, d, ze, rise, mt, mr, mg, ov, lift, n, swallow, soffit, sw):
             try: bm.faces.new(vs)
             except ValueError: pass
             if soffit is not None:     # 檐底（从下面看得见）
-                sb = bm_of(soffit); vs2 = [sb.verts.new(P(p[0], p[1], p[2] - .25)) for p in q[::-1]]
+                # 只铺檐口往里三成那一圈：整片铺到上沿的话，翘角处坡面不平，檐底会从瓦面上透出来（返修时看到的灰斑）
+                lp = lambda p0, p1, t: tuple(p0[j] + (p1[j] - p0[j]) * t for j in range(3))
+                q2 = [q[0], q[1], lp(q[1], q[2], .3), lp(q[0], q[3], .3)]
+                sb = bm_of(soffit); vs2 = [sb.verts.new(P(p[0], p[1], p[2] - .3)) for p in q2[::-1]]
                 try: sb.faces.new(vs2)
                 except ValueError: pass
     # 檐口厚度（一圈封檐板）
@@ -197,10 +212,17 @@ def windows(p0, p1, z0, fh, floors, cols, ww=1.3, wh=2.1, arch_top=False, arch_f
             hw = ww / 2; bg = bm_of(mg)                      # 玻璃只要朝外一片（2 个三角形，原来是 12 个的薄盒子）
             _q(bg, tuple(c - u * hw + Vector((0, 0, zb))), tuple(c + u * hw + Vector((0, 0, zb))), tuple(c + u * hw + Vector((0, 0, zb + h))), tuple(c - u * hw + Vector((0, 0, zb + h))))
             if arch:
-                cyl(c.x, c.y, zb + h, ww / 2, .06, mg, seg=8, axis='Y', rot=rz)
-            if surround:     # 红砖窗套（嘉庚风格：花岗岩墙上窗洞四周一圈红砖），比窗大一圈，贴在墙和玻璃之间
+                cz0 = c + Vector((0, 0, zb + h))                 # 半圆拱玻璃：6 个三角形的扇面（原来是 8 段圆柱，32 个三角形）
+                for k in range(6):
+                    t0, t1 = math.pi * k / 6, math.pi * (k + 1) / 6
+                    _q(bg, tuple(cz0), tuple(cz0 + u * (math.cos(t0) * hw) + Vector((0, 0, math.sin(t0) * hw))), tuple(cz0 + u * (math.cos(t1) * hw) + Vector((0, 0, math.sin(t1) * hw))))
+            mw = bm_of(ms); cm = c + nrm * .02           # 白色窗框：一竖一横两根窗棂（各一片）
+            _q(mw, tuple(cm - u * .05 + Vector((0, 0, zb))), tuple(cm + u * .05 + Vector((0, 0, zb))), tuple(cm + u * .05 + Vector((0, 0, zb + h + (ww / 2 if arch else 0)))), tuple(cm - u * .05 + Vector((0, 0, zb + h + (ww / 2 if arch else 0)))))
+            zt = zb + h * .68
+            _q(mw, tuple(cm - u * hw + Vector((0, 0, zt))), tuple(cm + u * hw + Vector((0, 0, zt))), tuple(cm + u * hw + Vector((0, 0, zt + .1))), tuple(cm - u * hw + Vector((0, 0, zt + .1))))
+            if surround:     # 白石窗套（总策划 12-11 第二轮：白色窗框和窗套），比窗大一圈，贴在墙和玻璃之间；surround='brick' 时用红砖
                 cb = a + u * s + nrm * (.015 + out)
-                sw, z0s, z1s = ww / 2 + .35, zb - .3, zb + h + .3 + (ww / 2 if arch else 0); bb = bm_of(m('brick'))   # 也只要朝外一片
+                sw, z0s, z1s = ww / 2 + .22, zb - .22, zb + h + .22 + (ww / 2 if arch else 0); bb = bm_of(m('brick' if surround == 'brick' else 'stone'))   # 也只要朝外一片
                 _q(bb, tuple(cb - u * sw + Vector((0, 0, z0s))), tuple(cb + u * sw + Vector((0, 0, z0s))), tuple(cb + u * sw + Vector((0, 0, z1s))), tuple(cb - u * sw + Vector((0, 0, z1s))))
             if frame:
                 cc = c + nrm * .06
@@ -215,9 +237,29 @@ def windows(p0, p1, z0, fh, floors, cols, ww=1.3, wh=2.1, arch_top=False, arch_f
                         r = ww / 2 + .1
                         pa = cc + u * (math.cos(t0) * r) + Vector((0, 0, zb + h + math.sin(t0) * r))
                         pb = cc + u * (math.cos(t1) * r) + Vector((0, 0, zb + h + math.sin(t1) * r))
-                        bar(pa, pb, .2, .14, ms, up=tuple(nrm))
+                        _strip(ms, pa, pb, .2, nrm)
                 else:
                     box(cc.x, cc.y, zb + h, ww + .4, .16, .22, ms, rz=rz)               # 窗楣
+
+def arcade(p0, p1, z0, fh, floors, cols, aw=2.6, ah=3.3, mw=None, keystone=True):
+    """拱券外廊的立面（嘉庚风格外廊）：沿墙一排半圆拱洞（里面暗色当成廊子深处）+ 白石拱圈 + 拱心石；墙身另外自己砌
+    p0→p1 外侧在右边；每层 cols 个拱"""
+    a, b = Vector((*p0, 0)), Vector((*p1, 0)); d = b - a; L = d.length; u = d / L; nrm = Vector((u.y, -u.x, 0))
+    mv, ms = bm_of(m('void')), m('stone')
+    for f in range(floors):
+        zb = z0 + f * fh + .15
+        for i in range(cols):
+            c = a + u * ((i + .5) / cols * L) + nrm * .03; hw = aw / 2; hs = ah - hw
+            _q(mv, tuple(c - u * hw + Vector((0, 0, zb))), tuple(c + u * hw + Vector((0, 0, zb))), tuple(c + u * hw + Vector((0, 0, zb + hs))), tuple(c - u * hw + Vector((0, 0, zb + hs))))
+            for k in range(6):            # 拱顶半圆（扇形片）+ 白石拱圈
+                t0, t1 = math.pi * k / 6, math.pi * (k + 1) / 6
+                pa = c + u * (math.cos(t0) * hw) + Vector((0, 0, zb + hs + math.sin(t0) * hw)); pb = c + u * (math.cos(t1) * hw) + Vector((0, 0, zb + hs + math.sin(t1) * hw))
+                _q(mv, tuple(c + Vector((0, 0, zb + hs))), tuple(pa), tuple(pb))
+                r = hw + .14; qa = c + nrm * .02 + u * (math.cos(t0) * r) + Vector((0, 0, zb + hs + math.sin(t0) * r)); qb = c + nrm * .02 + u * (math.cos(t1) * r) + Vector((0, 0, zb + hs + math.sin(t1) * r))
+                _strip(ms, qa, qb, .28, nrm)
+            if keystone: cc = c + nrm * .03; _strip(ms, cc + Vector((0, 0, zb + ah - .25)), cc + Vector((0, 0, zb + ah + .3)), .45, nrm)
+            for sx in (-1, 1):                # 拱脚两边的白石壁柱
+                q = c + nrm * .02 + u * (sx * (hw + .2)); _strip(ms, q + Vector((0, 0, zb - .15)), q + Vector((0, 0, zb + hs)), .32, nrm)
 
 def band(p0, p1, z, mb, h=.3, out=.18):
     """一道水平线脚"""

@@ -7,8 +7,9 @@
 import os, sys, json, math
 sys.path.insert(0, os.path.dirname(__file__))
 import jg
-from jg import m, windows, band, pilasters, balustrade, roof_xieshan, roof_hip, lib
+from jg import m, windows, arcade, band, pilasters, balustrade, roof_xieshan, roof_hip, lib
 from lib import box, mat
+import lib as _lib
 
 F = -0.4014                       # 长轴方向（卫星图量：从 +x 往 +z 转 23°）
 B = {                             # 世界坐标中心（卫星图量）
@@ -29,18 +30,24 @@ def local(key, X, Z):
     cx, cz = B[key]; dx, dz = X - cx, Z - cz; c, s = math.cos(F), math.sin(F)
     return dx * c - dz * s, -(dx * s + dz * c)
 
-def walls(x0, x1, y0, y1, z0, nf, colw=3.3, front=True, back=True, ends=True, surround=True):
-    BR, ST = m('brick'), m('stone')
+def walls(x0, x1, y0, y1, z0, nf, colw=3.3, front=True, back=True, ends=True, loggia=True):
+    """一圈墙面。长边（front/back）照实景：底层拱券外廊、顶层拱券敞廊、中间各层拱窗，红砖腰线；两头只开拱窗"""
+    BR, ST, G2 = m('brick'), m('stone'), m('granite2')
     sides = []
     if front: sides.append(((x0, y0), (x1, y0), True))
-    if back: sides.append(((x1, y1), (x0, y1), False))
+    if back: sides.append(((x1, y1), (x0, y1), True))
     if ends: sides += [((x0, y1), (x0, y0), False), ((x1, y0), (x1, y1), False)]
-    for a, b, fr in sides:
-        L = math.dist(a, b)
-        windows(a, b, z0, FH, nf, max(1, round(L / colw)), ww=1.3, wh=2.0, arch_top=True, sill=.8, frame=fr, surround=surround)
-        for k in range(1, nf): band(a, b, z0 + FH * k - .05, BR, h=.3, out=.1)
-        band(a, b, z0 + FH * nf - .4, ST, h=.45, out=.3)
-        band(a, b, z0, m('granite2'), h=.35, out=.2)
+    for a, b, lg in sides:
+        L = math.dist(a, b); n = max(1, round(L / colw))
+        if lg and loggia and nf >= 3:
+            arcade(a, b, z0, FH, 1, n, aw=2.2, ah=3.0)
+            windows(a, b, z0 + FH, FH, nf - 2, n, ww=1.3, wh=2.0, arch_floors=tuple(range(nf - 2)), sill=.8, frame=True)
+            arcade(a, b, z0 + FH * (nf - 1), FH, 1, n, aw=2.2, ah=3.0)
+        else:
+            windows(a, b, z0, FH, nf, n, ww=1.3, wh=2.0, arch_floors=tuple(range(nf)), sill=.8, frame=lg)
+        for k in range(1, nf): band(a, b, z0 + FH * k - .05, BR, h=.35, out=.12)
+        band(a, b, z0 + FH * nf - .4, ST, h=.5, out=.32)
+        band(a, b, z0, G2, h=.35, out=.2)
 
 def corridor(key, nxt, SOF):
     """到下一栋的连廊：两层高的空廊（白石柱 + 平顶 + 瓦檐）"""
@@ -80,39 +87,52 @@ def wing(key, SOF):
         for sy in (-1, 1): jg.column(sx * (W + 2.3), sy * 2.2, PL, 3.6, r=.22, seg=8)
 
 def songen(SOF):
-    G, G2, ST, TI, TI2, BR = m('granite'), m('granite2'), m('stone'), m('tile'), m('tile2'), m('brick')
-    # 裙楼两层（42×36），塔楼 20 层（33×30），顶上大歇山；中间每五层一道挑檐
+    """颂恩楼（照实景照片：白色塔楼、竖向白壁柱、深色玻璃；底下两层红砖裙楼，东面绿色大拱门；
+    顶上几层收进、拱形窗，盖橙红瓦重檐。总策划要求加红砖和白石横带、竖向壁柱、顶上重檐更醒目）"""
+    G2, ST, TI, TI2, BR = m('granite2'), m('stone'), m('tile'), m('tile2'), m('brick')
+    WH = mat('jg_white', '#ece8df', .6)          # 塔楼白墙（照片里比花岗岩白）
+    GG = mat('jg_ggreen', '#3f7a64', .4)         # 大门的绿色拱
+    # 裙楼两层（42×36），红砖墙 + 白石横带
     box(0, 0, 0, 44, 38, PL, G2)
     COLL.append([[-21, -18], [21, -18], [21, 18], [-21, 18]])
     ZP = PL + FH * 2
-    box(0, 0, PL, 42, 36, ZP - PL, G)
-    walls(-21, 21, -18, 18, PL, 2, colw=3.5)
-    roof_hip(0, 0, 42, 36, ZP, 1.6, TI, TI2, ov=1.0, soffit=SOF)
+    box(0, 0, PL, 42, 36, ZP - PL, BR)
+    walls(-21, 21, -18, 18, PL, 2, colw=3.5, loggia=False)
+    for a, b in (((-21, -18), (21, -18)), ((21, 18), (-21, 18)), ((-21, 18), (-21, -18)), ((21, -18), (21, 18))):
+        pilasters(a, b, PL, ZP - .5, max(2, round(math.dist(a, b) / 7)), ST, w=.6, out=.2)
+    roof_hip(0, 0, 42, 36, ZP, 2.2, TI, TI2, ov=1.2, soffit=SOF)
+    # 塔楼 20 层，白墙；每五层一道红砖 + 白石横带；竖向白壁柱（角上加宽）
     NT = 20; FT = 3.9; ET = ZP + FT * NT
-    box(0, 0, ZP, 33, 30, ET - ZP, G)
-    for a, b in (((-16.5, -15), (16.5, -15)), ((16.5, 15), (-16.5, 15)), ((-16.5, 15), (-16.5, -15)), ((16.5, -15), (16.5, 15))):
+    box(0, 0, ZP, 33, 30, ET - ZP, WH)
+    SIDES = (((-16.5, -15), (16.5, -15)), ((16.5, 15), (-16.5, 15)), ((-16.5, 15), (-16.5, -15)), ((16.5, -15), (16.5, 15)))
+    for a, b in SIDES:
         L = math.dist(a, b)
-        windows(a, b, ZP, FT, NT, round(L / 3.4), ww=1.4, wh=2.3, frame=False, surround=False, arch_floors=(NT - 1,))
-        pilasters(a, b, ZP, ET - .5, round(L / 6.8), ST, w=.7, out=.3)
-        for k in range(5, NT, 5): band(a, b, ZP + FT * k - .1, BR, h=.5, out=.35)
-        band(a, b, ET - .5, ST, h=.5, out=.4)
-    for k in (5, 10, 15):            # 挑檐（小四坡瓦檐一圈）
-        z = ZP + FT * k
-        for a, b in (((-16.5, -15), (16.5, -15)), ((16.5, 15), (-16.5, 15)), ((-16.5, 15), (-16.5, -15)), ((16.5, -15), (16.5, 15))):
-            band(a, b, z + .4, TI, h=.25, out=.9)
-    # 顶上重檐：下层一圈四坡瓦檐，上面收进一层的顶楼（两层高），再盖大歇山——从地上看得出屋顶
-    roof_hip(0, 0, 33, 30, ET, 4.0, TI, TI2, ov=2.0, soffit=SOF)
-    E2 = ET + 2.6 + FT * 2
-    box(0, 0, ET, 22, 19, E2 - ET, G)
-    for a, b in (((-11, -9.5), (11, -9.5)), ((11, 9.5), (-11, 9.5)), ((-11, 9.5), (-11, -9.5)), ((11, -9.5), (11, 9.5))):
-        windows(a, b, ET + 2.6, FT, 2, round(math.dist(a, b) / 3.2), ww=1.4, wh=2.4, arch_top=True, frame=False)
-        band(a, b, E2 - .4, ST, h=.45, out=.3)
-    roof_xieshan(0, 0, 22, 19, E2, 9.0, TI, TI2, BR, ov=1.8, lift=1.3, axis='y', soffit=SOF)
-    # 东面（朝广场、芙蓉湖 = 本地 +x？）正门：门廊四柱
-    for y in (-4.4, -1.5, 1.5, 4.4): jg.column(22.5, y, PL, 7.0, r=.4)
-    box(22.5, 0, PL + 7.0, 4.0, 11.0, .5, ST)
-    box(21.05, 0, PL, .12, 3.6, 3.8, m('wood'))
-    for i in range(3): box(23.5 + i * .45, 0, 0, .45, 9.0, PL * (3 - i) / 3, G2)
+        windows(a, b, ZP, FT, NT, round(L / 3.4), ww=1.5, wh=2.5, frame=False, surround=True, arch_floors=(NT - 2, NT - 1))
+        pilasters(a, b, ZP, ET - .5, round(L / 6.8), ST, w=.9, out=.45)
+        pilasters(a, b, ZP, ET - .5, 1, G2, w=1.8, out=.6)                     # 角上宽壁柱
+        for k in range(5, NT, 5):
+            band(a, b, ZP + FT * k - .55, BR, h=.9, out=.5); band(a, b, ZP + FT * k + .35, ST, h=.35, out=.65)
+        band(a, b, ZP, ST, h=.6, out=.5); band(a, b, ET - .7, ST, h=.7, out=.7)
+    # 顶上重檐：下层四坡瓦檐挑出 3 米，上面收进两层的顶楼（拱窗），再盖大歇山
+    roof_hip(0, 0, 33, 30, ET, 5.0, TI, TI2, ov=3.0, soffit=SOF)
+    E2 = ET + 3.2 + FT * 2
+    box(0, 0, ET, 23, 20, E2 - ET, WH)
+    for a, b in (((-11.5, -10), (11.5, -10)), ((11.5, 10), (-11.5, 10)), ((-11.5, 10), (-11.5, -10)), ((11.5, -10), (11.5, 10))):
+        windows(a, b, ET + 3.2, FT, 2, round(math.dist(a, b) / 3.2), ww=1.5, wh=2.5, arch_top=True, frame=True)
+        pilasters(a, b, ET + 3.2, E2 - .4, 1, BR, w=1.2, out=.3)
+        band(a, b, E2 - .5, ST, h=.5, out=.4); band(a, b, ET + 3.2, BR, h=.5, out=.3)
+    roof_xieshan(0, 0, 23, 20, E2, 12.0, TI, TI2, BR, ov=2.6, lift=1.8, axis='y', soffit=SOF)
+    # 东面（本地 +x，朝广场和芙蓉湖）正门：两层高的绿色大拱 + 两边白石柱
+    gx = 21.05; bg = lib.bm_of(GG)
+    from mathutils import Vector
+    hw, zb, hs = 3.2, PL, 4.6
+    for k in range(10):
+        t0, t1 = math.pi * k / 10, math.pi * (k + 1) / 10
+        jg._q(bg, (gx + .05, -math.cos(t0) * hw, zb + hs + math.sin(t0) * hw), (gx + .05, -math.cos(t1) * hw, zb + hs + math.sin(t1) * hw), (gx + .05, 0, zb + hs))
+    jg._q(bg, (gx + .05, -hw, zb), (gx + .05, hw, zb), (gx + .05, hw, zb + hs), (gx + .05, -hw, zb + hs))
+    for y in (-4.6, 4.6): jg.column(gx + .9, y, PL, 7.6, r=.5)
+    box(gx + .5, 0, PL + 7.6, 2.0, 11.6, .6, ST)
+    for i in range(3): box(gx + 1.6 + i * .45, 0, 0, .45, 9.0, PL * (3 - i) / 3, G2)
 
 for i, key in enumerate(ORDER):
     SOF = setup()
