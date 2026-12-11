@@ -7,9 +7,9 @@
 //   · 地面：书店、家居、童装木地板，数码浅灰石材；背景墙发光店名；吊顶射灯光锥 + 货架上的光斑（和店面装饰同一套叠加材质）
 //   · 细节：价签、海报、绿植、收银台上的 POS 机和购物袋；家居店直接用装修系统 decor_furn.js 的沙发、床、柜子、灯（一组一组样板间）
 // 挡人：sm_in.js 的 blk(u, v, 宽, 深)
-import {MENUS} from './mall_act.js?v=788';
-import {makeFolk} from './toyfolk.js?v=788';
-import {makeDecorKit, FURN} from './decor_furn.js?v=788';
+import {MENUS} from './mall_act.js?v=789';
+import {makeFolk} from './toyfolk.js?v=789';
+import {makeDecorKit, FURN} from './decor_furn.js?v=789';
 
 const goods = (n, p, d, id) => ({n, p, kind: 'bag', id: 'sm_' + id, d});
 Object.assign(MENUS, {
@@ -39,6 +39,12 @@ const staffAt = (o, u, v, faceIn = false) => {
     try {makeFolk(list[0].T).crowd(list[0].host, list.map((s, i) => ({x: s.x, y: s.y, z: s.z, ry: s.ry, s: 1, v: (i * 5 + 3) % 8})), 'stand');} catch (e) {console.warn('SM 店员', e);}});}
 };
 
+// ---------- 店内按距离不画（地编 12-12 性能：离镜头 45 米外的店里整组藏掉，隔着走廊本来就看不清）----------
+const CULL = []; let cullOn = false;
+const cullAdd = (ctx, G, T) => {const c = new T.Vector3(0, 1.5, 5).applyMatrix4(G.matrix); CULL.push([G, c]); G.userData.cullC = c;
+  if (cullOn || /[?&]nocull\b/.test(location.search)) return; cullOn = true; let t = 0;
+  (ctx.onFrame = ctx.onFrame || []).push(dt => {t -= dt || .016; if (t > 0) return; t = .25; const cam = ctx.camera && ctx.camera.position; if (!cam) return;
+    for (const [g, c] of CULL) g.visible = cam.distanceToSquared(c) < 45 * 45;});};
 // ---------- 共用贴图 / 材质（第一次用时建，四家店共用）----------
 let SH = null;
 const shared = (T) => {
@@ -139,7 +145,7 @@ function shopFrame(o) {
       for (let i = 0; i < 3; i++) F.box(sh.M.vc, u + wu / 2 - .3 - i * .22, 1.04, v + .05, .18, .28, .09, i === 1 ? '#f4efe6' : o.S.col[0]);   // 购物袋（店的颜色）
       o.blk(u, v, wu, .62);},
     flush: () => {for (const [m, arr] of BK) {const g = arr.length > 1 ? mergeAll(T, arr) : arr[0]; if (!g.attributes.normal) g.computeVertexNormals(); const me = new T.Mesh(g, m); me.frustumCulled = false; if (m.blending === T.AdditiveBlending) me.renderOrder = 2; G.add(me);}
-      (o.host || o.ctx.scene).add(G); G.updateMatrixWorld(true);},   // 商场组没有变换（单位矩阵），挂上去坐标不变
+      (o.host || o.ctx.scene).add(G); G.updateMatrixWorld(true); cullAdd(o.ctx, G, o.T);},   // 商场组没有变换（单位矩阵），挂上去坐标不变
   };
   return F;
 }
