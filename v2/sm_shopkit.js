@@ -7,9 +7,9 @@
 //   · 地面：书店、家居、童装木地板，数码浅灰石材；背景墙发光店名；吊顶射灯光锥 + 货架上的光斑（和店面装饰同一套叠加材质）
 //   · 细节：价签、海报、绿植、收银台上的 POS 机和购物袋；家居店直接用装修系统 decor_furn.js 的沙发、床、柜子、灯（一组一组样板间）
 // 挡人：sm_in.js 的 blk(u, v, 宽, 深)
-import {MENUS} from './mall_act.js?v=784';
-import {makeFolk} from './toyfolk.js?v=784';
-import {makeDecorKit, FURN} from './decor_furn.js?v=784';
+import {MENUS} from './mall_act.js?v=785';
+import {makeFolk} from './toyfolk.js?v=785';
+import {makeDecorKit, FURN} from './decor_furn.js?v=785';
 
 const goods = (n, p, d, id) => ({n, p, kind: 'bag', id: 'sm_' + id, d});
 Object.assign(MENUS, {
@@ -377,6 +377,103 @@ export const SHOPKIT = {
     F.neon(o.S.name, 0, Math.min(3.25, Hc - .5), D - .2, 2.4, '#ffd27a'); F.plant(-hw + .7, 1.2, .9); F.plant(hw - .7, 1.2, .9);
     F.flush();},
 };
+
+// =================== 万象城九家店返修（总策划 12-12：「从门口看进去是满的」）：每家在原摆法之后再叠一组（不改上面的函数）===================
+const TEE_G = T => {const sh = new T.Shape(), P_ = [[-.12, -.22], [.12, -.22], [.12, .06], [.2, .02], [.25, .1], [.13, .2], [.05, .2], [0, .17], [-.05, .2], [-.13, .2], [-.25, .1], [-.2, .02], [-.12, .06]]; sh.moveTo(...P_[0]); for (const p of P_.slice(1)) sh.lineTo(...p); const g = new T.ExtrudeGeometry(sh, {depth: .02, bevelEnabled: false}); g.translate(0, 0, -.01); g.rotateY(Math.PI / 2); return g;};
+const CLOTH_C = ['#e8e2d6', '#3d4a5a', '#a35a4a', '#d9c4a8', '#2a2b2f', '#7a8b6a', '#c9a35a', '#f4efe6', '#8a3a4a', '#5a6a8a'];
+const FILL = {
+  jewelry(o) {const F = shopFrame(o), {M} = F.sh, r = F.sh.rnd, hw = o.hw, D = o.D, Hc = o.Hc, T = o.T, rings = [], pend = [], wat = [], gem = [], sp = [];
+    // 柜台面上：丝绒托盘 + 戒指托（一排排小黑块上立戒指）、项链架（T 形架挂吊坠）、手表枕（横放小圆柱套表）、台面小圆镜
+    const tray = (uc, vc, lu, lv) => {for (let i = 0; i < 3; i++) {const f = (i + .5) / 3 - .5, u = uc + (lu > lv ? f * (lu - .5) : 0), v = vc + (lu > lv ? 0 : f * (lv - .5)); F.box(M.vc, u, .955, v, lu > lv ? .6 : .5, .03, lu > lv ? .5 : .6, ['#3a1420', '#14203a', '#1a1a1f'][i]);
+        if (i === 0) for (let a = 0; a < 3; a++) for (let b = 0; b < 4; b++) {const du = (b - 1.5) * .11, dv = (a - 1) * .12; F.box(M.vc, u + du, .985, v + dv, .07, .05, .05, '#101014'); rings.push({u: u + du, y: 1.05, v: v + dv, c: (a + b) % 2 ? '#e2bf72' : '#e8ecf0'}); if ((a + b) % 3 === 0) gem.push({u: u + du, y: 1.09, v: v + dv, c: pickR(r, ['#ffffff', '#c8102e', '#1e6fd9'])});}
+        else if (i === 1) for (let b = 0; b < 3; b++) {const du = (b - 1) * .16; F.cyl(M.gold, u + du, .985, v, .006, .006, .22, 6); F.box(M.gold, u + du, 1.2, v, .14, .008, .008); for (let k = -1; k <= 1; k++) {pend.push({u: u + du + k * .045, y: 1.12, v, c: '#e2bf72'}); gem.push({u: u + du + k * .045, y: 1.1, v, c: pickR(r, ['#c8102e', '#ffffff', '#2fa36b'])});}}
+        else for (let b = 0; b < 5; b++) {const du = (b - 2) * .1; const g = new T.CylinderGeometry(.03, .03, .09, 10); g.rotateZ(Math.PI / 2); g.rotateY(F.sgn > 0 ? 0 : 0); F.inst(g, M.inst, [{u: u + du, y: 1.0, v, c: '#f2ece2'}]); wat.push({u: u + du, y: 1.035, v, c: b % 2 ? '#e2bf72' : '#e8ecf0'});}
+        sp.push({u, y: 1.12, v, sx: .2, sy: .2, sz: .2});}};
+    for (const s of [-1, 1]) F.box(M.glow, s * (hw - 1.0) - s * .36, .25, 4.8, .01, .5, 4.9, '#fff0cc');   // 柜台正面一条暖光
+    for (const [uc, vc] of [[-2.8, 6.0], [2.8, 6.0]]) {for (let st = 0; st < 3; st++) F.box(M.vc, uc, st * .3, vc - .2 + st * .2, 1.2 - st * .25, .3, .8 - st * .2, '#2a1420');   // 中岛：三级丝绒台阶，摆满
+      for (let st = 0; st < 3; st++) for (let k = 0; k < 4 - st; k++) {const u = uc - .45 + st * .12 + k * .3, v = vc - .45 + st * .2, y = .3 + st * .3; if (k % 2) {F.cyl(M.vc, u, y, v, .05, .07, .2, 10, '#141418'); F.ball(M.vc, u, y + .24, v, .06, '#141418'); pend.push({u, y: y + .14, v: v - .07, c: '#e2bf72'}); gem.push({u, y: y + .12, v: v - .08, c: '#c8102e'});} else {rings.push({u, y: y + .06, v, c: '#e2bf72'}); wat.push({u: u + .1, y: y + .04, v, c: '#e8ecf0'});} sp.push({u, y: y + .15, v: v - .1, sx: .22, sy: .22, sz: .22});}
+      F.spot(uc, vc, Hc - .05, .9, .8); o.blk(uc, vc, 1.3, 1.0);}
+    tray(-hw + 1.0, 4.8, .7, 5.0); tray(hw - 1.0, 4.8, .7, 5.0); tray(0, D - 1.9, 4.0, .7);
+    for (const [u, v] of [[-hw + 1.0, 2.0], [hw - 1.0, 2.0], [-2.2, D - 1.9]]) {F.cyl(M.gold, u, 1.215, v, .06, .08, .02, 12); F.cyl(M.gold, u, 1.235, v, .008, .008, .12, 6); const g = new T.CylinderGeometry(.11, .11, .012, 20); g.rotateX(Math.PI / 2); g.translate(F.sgn * u, 1.45, v); F.inst(g, M.silver, [{u: 0, y: 0, v: 0}]);}   // 台面镜
+    // 后墙：整面发光展柜（4 列 × 3 层灯格，每格一件）
+    for (let cI = 0; cI < 4; cI++) for (let rI = 0; rI < 3; rI++) {const u = -2.7 + cI * 1.8, y = 1.35 + rI * .55; if (Math.abs(u) > hw - 1.6) continue;
+      F.box(M.walnut, u, y - .05, D - .3, 1.5, .5, .3); F.box(M.glow, u, y, D - .16, 1.36, .38, .02, '#fff2d6'); F.box(M.glass, u, y - .03, D - .44, 1.44, .46, .02);
+      if (rI === 1) {F.cyl(M.vc, u, y, D - .3, .05, .07, .22, 10, '#141418'); F.ball(M.vc, u, y + .26, D - .3, .06, '#141418'); for (let k = -3; k <= 3; k++) pend.push({u: u + k * .03, y: y + .2 - (9 - k * k) * .006, v: D - .4, c: '#e2bf72'});}
+      else for (let k = -2; k <= 2; k++) wat.push({u: u + k * .24, y: y + .05, v: D - .32, c: (k + rI) % 2 ? '#e2bf72' : '#e8ecf0'});
+      sp.push({u, y: y + .1, v: D - .45, sx: .24, sy: .24, sz: .24});}
+    F.inst(new T.TorusGeometry(.055, .015, 6, 16), M.gold, rings); F.inst(new T.CylinderGeometry(.03, .03, .01, 10).rotateX(Math.PI / 2), M.gold, pend);
+    F.inst(new T.CylinderGeometry(.06, .06, .02, 16).rotateX(Math.PI / 2), M.silver, wat); F.inst(new T.IcosahedronGeometry(.035, 0), M.gem, gem); F.inst(new T.PlaneGeometry(1, 1), M.spark, sp);
+    F.flush(); staffAt(o, hw - 1.9, 3.4, true);},
+  beauty(o) {const F = shopFrame(o), {M} = F.sh, r = F.sh.rnd, hw = o.hw, D = o.D, Hc = o.Hc, T = o.T, bot = [], box = [], BC = ['#f2c6d2', '#ffffff', '#e8b4a0', '#c8102e', '#f0e0c8', '#b0456a', '#d8d0f0', '#ffd8a8', '#2a2a2a', '#c9a35a'];
+    // 两面墙到顶：上半截再加一组高柜（原来的到 2.3 米），9 层摆满；后墙两侧也加货柜
+    const H = Hc - .25;
+    for (const s of [-1, 1]) {const uF = s * (hw - .3); F.box(M.vc, uF, 2.3, (1.2 + D - .5) / 2, .5, H - 2.3, D - 1.7, '#ffffff');
+      for (let rI = 0; rI < 4; rI++) {const y = 2.45 + rI * (H - 2.6) / 4; F.box(M.vc, uF - s * .2, y - .01, (1.2 + D - .5) / 2, .12, .02, D - 1.8, '#f2ece8');
+        for (let k = 0; k < 30; k++) {const v = 1.45 + k * (D - 2.2) / 30, hh = .09 + r() * .1; (k % 3 ? bot : box).push({u: uF - s * .2, y: y + hh / 2, v, sx: 1, sy: hh / .1, sz: 1, c: pickR(r, BC)});}}
+      for (let rI = 0; rI < 5; rI++) for (let k = 0; k < 30; k++) {const v = 1.45 + k * (D - 2.2) / 30, y = .37 + rI * .34; if (k % 2) bot.push({u: uF - s * .2, y: y + .06, v: v + .03, sx: .8, sy: .9, sz: .8, c: pickR(r, BC)});}   // 原来 5 层再塞密一倍
+      const uc = s * (hw * .5 + 1.2), wd = hw - 4.6; if (wd > .8) {F.box(M.vc, uc, 0, D - .3, wd, H, .4, '#ffffff'); F.box(M.glow, uc, H - .35, D - .52, wd - .1, .25, .02, '#ffe8f0');
+        for (let rI = 0; rI < 8; rI++) {const y = .35 + rI * (H - .8) / 8; F.box(M.vc, uc, y - .01, D - .45, wd - .05, .02, .3, '#f2ece8'); for (let u = uc - wd / 2 + .08; u < uc + wd / 2 - .05; u += .11) bot.push({u, y: y + .06, v: D - .48, sx: .9, sy: .8 + r() * .8, sz: .9, c: pickR(r, BC)});}
+        o.blk(uc, D - .3, wd, .45);}}
+    for (const vc of [3.6, 6.4]) {for (const du of [-1.1, -.4, .4, 1.1]) {F.box(M.vc, du, .92, vc + .05, .5, .12, .4, '#f6eef0'); for (let k = 0; k < 6; k++) bot.push({u: du - .2 + (k % 3) * .2, y: 1.1, v: vc - .07 + Math.floor(k / 3) * .22, sx: .9, sy: .9 + r() * .6, sz: .9, c: pickR(r, BC)});}   // 岛台：一个个试用装台阶
+      F.box(M.glow, 0, .92, vc - .5, 2.6, .12, .02, '#ffd6e4');}
+    F.inst(new T.CylinderGeometry(.035, .04, .1, 10), M.instGloss, bot); F.inst(new T.BoxGeometry(.06, .1, .05), M.instGloss, box);
+    F.flush();},
+  sport2(o) {const F = shopFrame(o), {M} = F.sh, r = F.sh.rnd, hw = o.hw, D = o.D, Hc = o.Hc, T = o.T, sole = [], upper = [], tee = [], SC = ['#ff5a1f', '#1a1d22', '#ffffff', '#1e6fd9', '#2fa36b', '#ffd23f', '#c8102e', '#8a8f96', '#7a3cff', '#13c2ff'];
+    // 运动木地板 + 白线（半个篮球场的线）
+    const ln = (u0, v0, u1, v1) => {const L = Math.hypot(u1 - u0, v1 - v0), a = Math.atan2(u1 - u0, v1 - v0); F.box(M.vc, (u0 + u1) / 2, .026, (v0 + v1) / 2, .06, .004, L, '#ffffff', a);};
+    ln(-hw + .8, 1.2, hw - .8, 1.2); ln(-hw + .8, D - .8, hw - .8, D - .8); ln(-hw + .8, 1.2, -hw + .8, D - .8); ln(hw - .8, 1.2, hw - .8, D - .8);
+    for (let k = 0; k < 24; k++) {const a0 = Math.PI * k / 24, a1 = Math.PI * (k + 1) / 24, R = 2.6; ln(Math.cos(a0) * R, D - .8 - Math.sin(a0) * R, Math.cos(a1) * R, D - .8 - Math.sin(a1) * R);}
+    // 后墙左半：再一面鞋墙；右墙：两排球衣挂满
+    {const u0 = -hw + .8, u1 = -.6; F.box(M.vc, (u0 + u1) / 2, .2, D - .16, u1 - u0, 2.8, .08, '#2a2d31');
+      for (let rI = 0; rI < 7; rI++) for (let u = u0 + .2; u < u1 - .15; u += .36) {const y = .4 + rI * .36; F.box(M.vc, u, y, D - .34, .3, .015, .26, '#f2f2f0'); sole.push({u, y: y + .03, v: D - .34, sx: .1, sy: .03, sz: .26, c: '#f4f4f2'}); upper.push({u, y: y + .075, v: D - .35, sx: .09, sy: .07, sz: .2, c: pickR(r, SC)});}
+      F.spot((u0 + u1) / 2, D - 1.1, Hc - .05, .05, .7);}
+    {const uF = hw - .45; F.box(M.silver, uF, 2.45, (1.3 + D - .5) / 2, .03, .03, D - 1.8); for (let k = 0; k < 16; k++) {tee.push({u: uF, y: 2.13, v: 1.5 + k * (D - 2.2) / 16, sx: 1.5, sy: 1.5, sz: 1.5, c: pickR(r, SC)}); tee.push({u: uF, y: 1.43, v: 1.5 + (k + .5) * (D - 2.2) / 16, sx: 1.5, sy: 1.5, sz: 1.5, c: pickR(r, SC)});}}
+    for (const [uc, vc] of [[2.6, 3.4], [2.6, 5.6]]) {F.box(M.vc, uc, 0, vc, 1.4, .75, .7, '#1a1d22'); o.blk(uc, vc, 1.4, .7); for (let i = 0; i < 4; i++) {const u = uc - .5 + i * .33; sole.push({u, y: .78, v: vc, sx: .1, sy: .03, sz: .26, c: '#ffffff'}); upper.push({u, y: .83, v: vc, sx: .09, sy: .07, sz: .2, c: pickR(r, SC)});} F.spot(uc, vc, Hc - .05, .8, .6);}
+    F.inst(new T.BoxGeometry(1, 1, 1), M.inst, sole); F.inst(new T.BoxGeometry(1, 1, 1), M.inst, upper); F.inst(TEE_G(T), M.cloth, tee);
+    F.flush();},
+  mx_cloth(o) {const F = shopFrame(o), {M} = F.sh, r = F.sh.rnd, hw = o.hw, D = o.D, Hc = o.Hc, T = o.T, tee = [], fold = [];
+    for (const s of [-1, 1]) {const u = s * (hw - .7); for (let k = 0; k < 30; k++) tee.push({u: u + (r() - .5) * .04, y: 1.3, v: 1.95 + k * 6.9 / 30, sx: 1.25, sy: 1.25, sz: 1.25, c: pickR(r, CLOTH_C), ry: (r() - .5) * .2});}   // 原衣架挂满
+    for (const u of [-2.2, 2.2]) for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) {const n = 4 + Math.floor(r() * 4); for (let k = 0; k < n; k++) fold.push({u: u - .6 + i * .4, y: .87 + k * .05, v: 4.55 + j * .5, sx: .3, sy: .045, sz: .24, c: pickR(r, CLOTH_C)});}   // 叠衣台堆满
+    for (const [u, v] of [[-1.2, 7.4], [0, 7.6], [1.2, 7.4]]) {F.cyl(M.vc, u, 0, v, .3, .32, .12, 16, '#e8e2d6'); F.cyl(M.vc, u, .12, v, .02, .02, .7, 6, '#2a2b2f'); F.cyl(M.vc, u, .82, v, .15, .22, .62, 12, pickR(r, CLOTH_C)); F.cyl(M.vc, u, 1.44, v, .05, .05, .1, 8, '#f1ece4'); F.ball(M.vc, u, 1.62, v, .11, '#f1ece4'); F.spot(u, v, Hc - .05, .13, .4); o.blk(u, v, .7, .7);}   // 三个模特
+    {const u0 = 1.9, u1 = 3.1, v0 = D - 1.3; F.box(M.vc, (u0 + u1) / 2, 0, v0, u1 - u0, 2.3, .05, '#d8cbb4'); F.box(M.walnut, (u0 + u1) / 2, 2.3, v0, u1 - u0 + .1, .08, 1.3); F.box(M.cloth, (u0 + u1) / 2 - .1, .15, v0 - .03, u1 - u0 - .3, 2.1, .02, '#8a3a4a'); o.blk((u0 + u1) / 2, v0 + .6, u1 - u0, 1.3);}   // 试衣间门帘
+    F.inst(TEE_G(T), M.cloth, tee); F.inst(new T.BoxGeometry(1, 1, 1), M.inst, fold);
+    F.flush(); staffAt(o, 3.6, 2.4);},
+  mx_cafe(o) {const F = shopFrame(o), {M} = F.sh, r = F.sh.rnd, hw = o.hw, D = o.D, Hc = o.Hc, T = o.T, jars = [];
+    const bv = D - 2.2; F.box(M.silver, -2.6, 1.05, bv, .7, .45, .5); F.box(M.vc, -2.6, 1.15, bv - .26, .5, .2, .02, '#1a1a1a'); F.cyl(M.silver, -2.8, 1.25, bv - .3, .03, .03, .1, 6); F.cyl(M.silver, -2.4, 1.25, bv - .3, .03, .03, .1, 6);   // 意式咖啡机
+    F.cyl(M.vc, -1.0, 1.05, bv, .1, .12, .3, 10, '#2a2a2a'); F.cyl(M.glass, -1.0, 1.35, bv, .06, .12, .2, 10);   // 磨豆机
+    {const u = Math.min(3.0, hw - .9); F.box(M.vc, u, 0, bv, 1.2, .95, .7, '#6b4a32'); F.box(M.glass, u, .95, bv, 1.16, .5, .66); for (let i = 0; i < 6; i++) F.cyl(M.vc, u - .4 + (i % 3) * .4, .97 + Math.floor(i / 3) * .25, bv, .1, .1, .08, 12, pickR(r, ['#f4e0c0', '#8a4a2a', '#f2c6d2', '#ffffff'])); F.box(M.glow, u, 1.43, bv, 1.1, .01, .6, '#fff2d6'); o.blk(u, bv, 1.2, .7);}   // 蛋糕柜
+    for (const y of [1.33, 2.03]) for (let u = -hw + .6; u < hw - .6; u += .32) jars.push({u, y: y + .1, v: D - .5, sx: .1, sy: .2, sz: .1, c: pickR(r, ['#6b4a2a', '#3a2418', '#8a6a3a', '#5a3a1a'])});   // 墙上豆子罐
+    for (const [u, v] of [[-2.2, 5.6], [0, 4.0], [2.0, 7.0]]) {if (Math.abs(u) > hw - .9) continue; F.cyl(M.vc, u, 0, v, .05, .05, .72, 6, '#2a2b2f'); F.cyl(M.vc, u, .72, v, .42, .42, .04, 16, '#f4efe6'); F.cyl(M.vc, u + .08, .76, v, .05, .04, .09, 8, '#ffffff');
+      for (const s of [-1, 1]) {F.box(M.vc, u + s * .72, 0, v, .4, .45, .4, '#b07a4a'); F.box(M.vc, u + s * .9, .45, v, .05, .45, .4, '#b07a4a');} o.blk(u, v, 1.8, .9); F.spot(u, v, Hc - .05, .78, .5);}   // 加 3 张桌（共 6 张）
+    F.inst(new T.CylinderGeometry(.5, .5, 1, 10), M.inst, jars);
+    F.flush(); staffAt(o, -1.6, D - 1.4);},
+  mx_food(o) {const F = shopFrame(o), {M} = F.sh, r = F.sh.rnd, hw = o.hw, D = o.D, Hc = o.Hc, T = o.T, plates = [], bowls = [];
+    const dishes = (u, v, y, R) => {for (let k = 0; k < 4; k++) {const a = k * Math.PI / 2 + .4; plates.push({u: u + Math.cos(a) * R, y, v: v + Math.sin(a) * R, c: '#f6f2ea'}); bowls.push({u: u + Math.cos(a) * R * .55, y: y + .02, v: v + Math.sin(a) * R * .55, c: pickR(r, ['#c8642c', '#e8c070', '#7a9a4a', '#a83a2a', '#f2e0c0'])});}};
+    for (const [u, v] of [[-1.8, 2.6], [1.8, 2.6], [-1.8, 5.6], [1.8, 5.6]]) dishes(u, v, .8, .3);
+    for (const u of [-1.8, 1.8]) {const v = Math.min(7.4, D - 2.9); F.cyl(M.vc, u, 0, v, .08, .1, .74, 8, '#5a3424'); F.cyl(M.vc, u, .74, v, .6, .6, .04, 20, '#8b5a3a'); F.cyl(M.glass, u, .78, v, .32, .32, .02, 20);   // 两张圆桌 + 转盘（共 6 张）
+      for (let k = 0; k < 6; k++) {const a = k * Math.PI / 3; F.cyl(M.vc, u + Math.cos(a) * .85, 0, v + Math.sin(a) * .85, .17, .17, .45, 8, '#7e1d17');} dishes(u, v, .8, .45); o.blk(u, v, 2, 2); F.spot(u, v, Hc - .05, .8, .7);}
+    for (const s of [-1, 1]) for (const v of [2.8, 5.8]) {const u = s * (hw - .08); F.box(M.vc, u, 1.2, v, .02, 1.4, .6, '#f2e6c8'); F.box(M.vc, u, 2.6, v, .04, .04, .7, '#5a2a1a'); F.box(M.vc, u, 1.17, v, .04, .04, .7, '#5a2a1a');   // 字画
+      for (let k = 0; k < 4; k++) F.box(M.vc, u - s * .012, 2.3 - k * .28, v + (k % 2 ? .1 : -.08), .005, .14, .06, '#1a1a1a');}
+    for (const [u, v] of [[-2.6, 4.1], [0, 4.1], [2.6, 4.1], [0, 7.0]]) {if (Math.abs(u) > hw - .5) continue; F.ball(M.glow, u, Hc - 1.0, v, .22, '#ff4a3a'); F.cyl(M.gold, u, Hc - .8, v, .09, .09, .06, 8);}   // 红灯笼
+    F.inst(new T.CylinderGeometry(.1, .08, .02, 14), M.inst, plates); F.inst(new T.SphereGeometry(.06, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M.inst, bowls);
+    F.flush(); staffAt(o, 1.6, D - 1.0);},
+  mx_cinema(o) {const F = shopFrame(o), {M} = F.sh, hw = o.hw, D = o.D, Hc = o.Hc, T = o.T;
+    const PC = [['#1a2a4a', '#ffd27a', '星际 · 远航'], ['#3a1020', '#ffffff', '鼓浪屿之夜'], ['#0f3a2a', '#e8f8a0', '熊猫 · 回家'], ['#2a1a3a', '#ff8fb6', '海上的钢琴']];
+    for (let i = 0; i < 4; i++) {const u = -hw + 1.0 + i * 1.25; if (u > -1.2) break; F.box(M.glow, u, 1.2, D - .12, 1.05, 1.6, .02, '#fff4e0');   // 后墙一排海报灯箱（售票台后）
+      F.poster((g, w, h) => {const [bg, fg, t] = PC[i]; g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = fg; g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.fillText(t, w / 2, h - 40); g.beginPath(); g.arc(w / 2, h * .38, w * .26, 0, 7); g.fill();}, u, 2.0, D - .15, .95, 1.5);}
+    F.box(M.vc, -3.8, 1.1, D - 3, 1.2, .35, .05, '#101014'); F.box(M.glow, -3.8, 1.13, D - 3.03, 1.1, .29, .01, '#7fd3ff');   // 售票台上的屏
+    {const u = 5.0, v = 2.6; F.box(M.vc, u, 1.1, v, .6, .1, .5, '#c8102e'); F.box(M.glass, u, 1.2, v, .56, .55, .46); for (let i = 0; i < 40; i++) F.ball(M.vc, u + (F.sh.rnd() - .5) * .45, 1.25 + F.sh.rnd() * .25, v + (F.sh.rnd() - .5) * .35, .035, '#fff1b0'); F.box(M.vc, u, 1.75, v, .62, .12, .52, '#c8102e');}   // 爆米花机
+    for (let i = 0; i < 4; i++) {const v = D - 4.1 - i * .8; for (const s of [-1, 1]) F.cyl(M.silver, -3.8 + s * .6, 0, v, .03, .03, .95, 6);}   // 排队栏杆
+    F.flush(); for (let i = 0; i < 4; i++) staffAt(o, -3.8, D - 4.1 - i * .8, true); staffAt(o, -3.8, D - 2.3);},
+  mx_market(o) {const F = shopFrame(o), {M} = F.sh, r = F.sh.rnd, hw = o.hw, D = o.D, Hc = o.Hc, T = o.T, goods = [], fruit = [];
+    for (const v of [5.0, 7.0]) {const u = Math.min(5.6, hw - 1.4); F.box(M.vc, u, 0, v, 1.8, .8, .9, '#e8eef2'); F.box(M.glow, u, .8, v, 1.7, .02, .8, '#dff6ff'); F.box(M.glass, u, .82, v, 1.76, .15, .86);   // 冷柜（卧式）
+      for (let i = 0; i < 20; i++) goods.push({u: u - .75 + (i % 10) * .165, y: .86, v: v - .2 + Math.floor(i / 10) * .4, sx: .14, sy: .1, sz: .3, c: pickR(r, ['#ffffff', '#e94b3c', '#3d7cc9', '#f2b134', '#7cc242'])}); o.blk(u, v, 1.8, .9); F.spot(u, v, Hc - .05, .9, .7);}
+    {const u = Math.min(3.4, hw - 3), v = 2.3; for (let tier = 0; tier < 4; tier++) {const R = .55 - tier * .13, n = Math.max(1, Math.round(R * 22)); for (let k = 0; k < n; k++) {const a = k / n * Math.PI * 2; fruit.push({u: u + Math.cos(a) * R, y: .12 + tier * .13, v: v + Math.sin(a) * R * .8, c: pickR(r, ['#e94b3c', '#f2b134', '#7cc242', '#ff8a3d', '#ffe14d'])});}}
+      F.cyl(M.vc, u, 0, v, .7, .75, .08, 16, '#8b5a2b'); o.blk(u, v, 1.5, 1.3); F.spot(u, v, Hc - .05, .3, .8);}   // 水果堆头
+    F.inst(new T.BoxGeometry(1, 1, 1), M.inst, goods); F.inst(new T.IcosahedronGeometry(.07, 1), M.instGloss, fruit);
+    F.flush();},
+};
+for (const k of Object.keys(FILL)) {const base = SHOPKIT[k]; if (base) SHOPKIT[k] = o => {base(o); if (!/[?&]v782shop\b/.test(location.search)) try {FILL[k](o);} catch (e) {console.warn('万象城返修', k, e);}};}
 
 // ?oldmxshop：万象城原 6 家不补满（看改前）
 if (typeof location !== "undefined" && /[?&]oldmxshop\b/.test(location.search)) for (const k of Object.keys(SHOPKIT)) if (k.startsWith("mx_")) delete SHOPKIT[k];
