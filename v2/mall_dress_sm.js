@@ -49,7 +49,7 @@ export function dressSm(ctx, I) {
     refl: new T.MeshBasicMaterial({map: reflT, color: '#ffffff', side: T.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2}),
     pool: new T.MeshBasicMaterial({map: radT, color: '#ffe0b0', side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, ...add}),
     wall: new T.MeshBasicMaterial({map: radT, color: '#c09058', side: T.DoubleSide, ...add}),
-    cone: new T.MeshBasicMaterial({map: coneT, color: '#d0a868', side: T.DoubleSide, ...add}),
+    cone: new T.MeshBasicMaterial({map: coneT, color: '#463822', side: T.DoubleSide, ...add}),
     hi: new T.MeshBasicMaterial({map: hiT, color: '#8a949a', side: T.DoubleSide, ...add}),
     halo: new T.MeshBasicMaterial({map: radT, color: '#56606a', side: T.DoubleSide, ...add}),
     cove: new T.MeshBasicMaterial({color: '#f6faff', toneMapped: false, side: T.DoubleSide}),
@@ -106,7 +106,7 @@ export function dressSm(ctx, I) {
           quad('refl', [[A[0], yy, A[1]], [B[0], yy, B[1]], [B2[0], yy, B2[1]], [A2[0], yy, A2[1]]], [[0, 0], [1, 0], [1, 1], [0, 1]]);}
         // 2 射灯（两束）
         if (!walk) for (const f of [.3, .7]) {const s = s0 + ul * f, c = off(P(s), .26), w = off(P(s), .43);
-          cone('cone', c[0], c[1], yg - .05, y0 + .02, .05, .62);
+          cone('cone', c[0], c[1], yg - .05, y0 + .02, .04, .38);   // 12-12 总策划：光锥变淡变窄，靠光斑显灯
           const h = .8; quad('pool', [[c[0] - h, y0 + .015, c[1] - h], [c[0] + h, y0 + .015, c[1] - h], [c[0] + h, y0 + .015, c[1] + h], [c[0] - h, y0 + .015, c[1] + h]]);
           const L0 = [w[0] - tx * .9, w[1] - tz * .9], L1 = [w[0] + tx * .9, w[1] + tz * .9], yb = y0 + .15, yt = y0 + 2.5;
           quad('wall', [[L0[0], yb, L0[1]], [L1[0], yb, L1[1]], [L1[0], yt, L1[1]], [L0[0], yt, L0[1]]]);}

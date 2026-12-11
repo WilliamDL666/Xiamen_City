@@ -7,9 +7,9 @@
 //   · 地面：书店、家居、童装木地板，数码浅灰石材；背景墙发光店名；吊顶射灯光锥 + 货架上的光斑（和店面装饰同一套叠加材质）
 //   · 细节：价签、海报、绿植、收银台上的 POS 机和购物袋；家居店直接用装修系统 decor_furn.js 的沙发、床、柜子、灯（一组一组样板间）
 // 挡人：sm_in.js 的 blk(u, v, 宽, 深)
-import {MENUS} from './mall_act.js?v=770';
-import {makeFolk} from './toyfolk.js?v=770';
-import {makeDecorKit, FURN} from './decor_furn.js?v=770';
+import {MENUS} from './mall_act.js?v=771';
+import {makeFolk} from './toyfolk.js?v=771';
+import {makeDecorKit, FURN} from './decor_furn.js?v=771';
 
 const goods = (n, p, d, id) => ({n, p, kind: 'bag', id: 'sm_' + id, d});
 Object.assign(MENUS, {
@@ -45,7 +45,7 @@ const shared = (T) => {
       g.fillStyle = 'rgba(40,25,15,.35)'; g.fillRect(i * pw, y0, pw, 1.5);}
     for (let i = 1; i < 4; i++) {g.fillStyle = 'rgba(40,25,15,.4)'; g.fillRect(i * pw - 1, 0, 1.5, h);}});
   const T_ = {
-    oak: wood('#c79a68', '110,70,35'), walnut: wood('#8a5f3c', '60,35,18'),
+    oak: wood('#c79a68', '110,70,35'), oakLight: wood('#e2cba6', '150,110,70'), walnut: wood('#8a5f3c', '60,35,18'),
     stone: cvs(256, 256, (g, w, h) => {g.fillStyle = '#d9dcdf'; g.fillRect(0, 0, w, h); for (let k = 0; k < 1500; k++) {g.fillStyle = `rgba(${rnd() < .5 ? '255,255,255' : '120,125,130'},${rnd() * .12})`; g.fillRect(rnd() * w, rnd() * h, 2, 2);}
       g.fillStyle = 'rgba(140,145,150,.5)'; g.fillRect(0, 0, w, 1.5); g.fillRect(0, 0, 1.5, h);}),
     spine: cvs(16, 64, (g, w, h) => {g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(0, 6, w, 3); g.fillRect(0, h - 10, w, 3);   // 书脊：上下两道深色压纹 + 中间一条浅色书名块
@@ -59,15 +59,15 @@ const shared = (T) => {
   const M = {
     vc: new T.MeshStandardMaterial({vertexColors: true, roughness: .62, metalness: .05}),
     vcGloss: new T.MeshStandardMaterial({vertexColors: true, roughness: .25, metalness: .15}),
-    oak: new T.MeshStandardMaterial({map: T_.oak, roughness: .4, side: T.DoubleSide}), walnut: new T.MeshStandardMaterial({map: T_.walnut, roughness: .45}),
+    oak: new T.MeshStandardMaterial({map: T_.oak, roughness: .4, side: T.DoubleSide}), oakLight: new T.MeshStandardMaterial({map: T_.oakLight, roughness: .35, side: T.DoubleSide}), walnut: new T.MeshStandardMaterial({map: T_.walnut, roughness: .45}),
     stone: new T.MeshStandardMaterial({map: T_.stone, roughness: .18, metalness: .05, side: T.DoubleSide}),
     book: new T.MeshStandardMaterial({map: T_.spine, roughness: .7}),
     inst: new T.MeshStandardMaterial({roughness: .55, metalness: .05}),
     cloth: new T.MeshStandardMaterial({roughness: .9, side: T.DoubleSide}),
     glow: new T.MeshBasicMaterial({vertexColors: true, toneMapped: false}),
     screen: new T.MeshBasicMaterial({map: T_.screen, toneMapped: false}),
-    cone: new T.MeshBasicMaterial({map: T_.cone, color: '#d6ad6c', ...add}),
-    pool: new T.MeshBasicMaterial({map: T_.rad, color: '#a8804c', ...add}),
+    cone: new T.MeshBasicMaterial({map: T_.cone, color: '#4a3c26', ...add}),   // 12-12 总策划：光锥太实像柱子 → 亮度约三分之一，主要靠光斑显灯
+    pool: new T.MeshBasicMaterial({map: T_.rad, color: '#c09058', ...add}),
   };
   for (const m of Object.values(M)) m.userData.noFinish = true;
   SH = {T_, M, cvs, rnd};
@@ -104,7 +104,7 @@ function shopFrame(o) {
     ball: (m, u, y, v, r, c) => {const g = new T.IcosahedronGeometry(r, 1); g.translate(U(u), y, v); push(m, g, c);},
     floor: (m, u0, u1, v0, v1, y, rep = 1) => {const g = new T.PlaneGeometry(Math.abs(u1 - u0), v1 - v0); g.rotateX(-Math.PI / 2); g.translate(U((u0 + u1) / 2), y, (v0 + v1) / 2); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * Math.abs(u1 - u0) / rep, uv.getY(i) * (v1 - v0) / rep); push(m, g);},
     // 射灯：吊顶往下一束光锥
-    spot: (u, v, yTop, yBot, r1) => {const seg = 10, g = new T.BufferGeometry(), pos = [], uv = [];
+    spot: (u, v, yTop, yBot, r1) => {r1 *= .6; const seg = 10, g = new T.BufferGeometry(), pos = [], uv = [];
       for (let i = 0; i < seg; i++) {const a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2, P = (a, r, y) => [U(u) + Math.cos(a) * r, y, v + Math.sin(a) * r];
         for (const [p, t] of [[P(a0, r1, yBot), [0, 1]], [P(a1, r1, yBot), [1, 1]], [P(a1, .05, yTop), [1, 0]], [P(a0, r1, yBot), [0, 1]], [P(a1, .05, yTop), [1, 0]], [P(a0, .05, yTop), [0, 0]]]) {pos.push(...p); uv.push(...t);}}
       g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); push(sh.M.cone, g);},
@@ -216,26 +216,26 @@ export const SHOPKIT = {
 
   // ---- 屿居家居：木地板，四组样板间（客厅、卧室、餐厅、书房）全用装修系统 decor_furn.js 的家具，靠墙置物架摆满杂货，门口收银台 ----
   home(o) {const F = shopFrame(o), {M} = F.sh, r = F.sh.rnd, hw = o.hw, D = o.D, Hc = o.Hc, T = o.T;
-    F.floor(M.oak, -hw + .06, hw - .06, .06, D - .06, .012, 1.6);
+    F.floor(M.oakLight, -hw + .06, hw - .06, .06, D - .06, .012, 1.6);
     // decor_furn：家具坐标 x = u'、z = −v'；包一层转 180° 的组 → 放到店内 (u, v) 用 at(−u·sgn, v)，朝向 (du, dv) 用 [−du·sgn, dv]
     let kit = null; try {kit = makeDecorKit(o.ctx, {lampM: new T.MeshBasicMaterial({vertexColors: true, toneMapped: false})});} catch (e) {console.warn('家居店：装修家具没起来', e);}
     const sub = new T.Group(); sub.rotation.y = Math.PI; F.G.add(sub);
     const put = (type, st, u, v, du, dv, w, d) => {if (!kit || !FURN[type]) return; try {const K = kit.begin(); K.at(-u * F.sgn, v, [-du * F.sgn, dv]); FURN[type](K, st, w, d); K.flush(sub);} catch (e) {console.warn('家居店', type, e);}};
-    // 左后：客厅（沙发靠后墙朝门口、茶几在前、侧墙一组置物架）
-    put('sofa', 'wood', -hw + 3.2, D - .25, 0, -1, 2.6, .95); put('ctable', 'wood', -hw + 3.2, D - 2.4, 0, -1, 1.1, .6); put('shelf', 'wood', -hw + .1, D - 2.2, 1, 0, 1.6, .38);
-    F.box(M.vc, -hw + 3.2, .014, D - 2.0, 3.0, .006, 2.2, '#d8cbb4'); o.blk(-hw + 3.2, D - 1.4, 3.2, 2.8); o.blk(-hw + .4, D - 2.2, .6, 1.8);
-    // 右后：卧室（床头靠后墙）、衣柜靠右墙
-    put('bed2', 'modern', hw - 3.0, D - .2, 0, -1, 1.8, 2.1); put('nightstand', 'modern', hw - 4.4, D - .2, 0, -1, .5, .42); put('nightstand', 'modern', hw - 1.6, D - .2, 0, -1, .5, .42);
-    put('wardrobe', 'modern', hw - .1, D - 3.6, -1, 0, 1.6, .6); o.blk(hw - 3.0, D - 1.3, 3.4, 2.4); o.blk(hw - .4, D - 3.6, .7, 1.7);
-    // 中前：餐厅一组（轻奢）
-    put('dining', 'luxe', 0, 4.0, 0, -1, 1.6, .9); o.blk(0, 4.4, 2.2, 1.8);
-    // 左前：中式书房角
-    put('desk', 'chinese', -hw + .1, 3.4, 1, 0, 1.4, .6); put('console', 'chinese', -hw + .1, 5.4, 1, 0, 1.2, .38); o.blk(-hw + .5, 4.4, 1, 3);
+    // 12-12 总策划返修：正中一整组客厅样板间正对门口（沙发靠后墙、茶几、地毯、落地灯），卧室、餐厅往中间收，地板换浅色
+    put('sofa', 'wood', 0, D - .3, 0, -1, 2.8, .95); put('ctable', 'wood', 0, D - 2.5, 0, -1, 1.2, .6); put('tvstand', 'wood', 0, D - 4.6, 0, 1, 1.8, .45);
+    F.box(M.vc, 0, .014, D - 2.2, 3.4, .006, 2.6, '#cdbfa8'); o.blk(0, D - 1.6, 3.2, 2.9); o.blk(0, D - 4.6, 2, .6);
+    F.cyl(M.vc, 1.9, 0, D - .6, .16, .2, .04, 12, '#2a2a2a'); F.cyl(M.vc, 1.9, .04, D - .6, .015, .015, 1.5, 6, '#2a2a2a'); F.cyl(M.glow, 1.9, 1.5, D - .6, .2, .26, .3, 12, '#fff0d0'); o.blk(1.9, D - .6, .5, .5);   // 落地灯
+    // 右：卧室（床头靠后墙，往中间收）、衣柜靠右墙
+    put('bed2', 'modern', hw - 3.9, D - .2, 0, -1, 1.8, 2.1); put('nightstand', 'modern', hw - 5.2, D - .2, 0, -1, .5, .42); put('nightstand', 'modern', hw - 2.6, D - .2, 0, -1, .5, .42);
+    put('wardrobe', 'modern', hw - .1, D - 3.6, -1, 0, 1.6, .6); o.blk(hw - 3.9, D - 1.3, 3.4, 2.4); o.blk(hw - .4, D - 3.6, .7, 1.7);
+    // 左：餐厅一组（轻奢），往中间收；左墙中式书桌 + 玄关柜 + 一组置物架
+    put('dining', 'luxe', -hw + 3.9, D - 2.4, 0, -1, 1.6, .9); o.blk(-hw + 3.9, D - 2.0, 2.2, 1.8);
+    put('desk', 'chinese', -hw + .1, 3.4, 1, 0, 1.4, .6); put('console', 'chinese', -hw + .1, 5.4, 1, 0, 1.2, .38); put('shelf', 'wood', -hw + .1, D - 1.4, 1, 0, 1.4, .38); o.blk(-hw + .5, 4.4, 1, 3); o.blk(-hw + .4, D - 1.4, .6, 1.6);
     // 右侧墙前段：两排置物架摆满杂货（瓶罐、香薰、绿植）
     for (let k = 0; k < 2; k++) {const vc = 2.2 + k * 1.8; F.box(M.walnut, hw - .25, 0, vc, .4, 2.0, 1.6); for (let rI = 0; rI < 4; rI++) for (let i = 0; i < 6; i++) {const y = .1 + rI * .5, vv = vc - .65 + i * .26;
       if (r() < .25) F.ball(M.vc, hw - .3, y + .2, vv, .1, '#4f8a4a'); else F.cyl(M.vc, hw - .3, y + .05, vv, .06, .08, .16 + r() * .12, 8, pickR(r, ['#f2ece2', '#c9b48c', '#6b8aa8', '#c97b5a', '#2a2a2a']));}
       F.spot(hw - 1.2, vc, Hc - .05, .05, .55); F.poolX(hw - .46, vc, 1.4, 1.2); o.blk(hw - .25, vc, .5, 1.7);}
-    for (const [u, v] of [[-hw + 3.2, D - 2.4], [hw - 3.0, D - 1.6], [0, 4.0], [-hw + .8, 4.4]]) F.spot(u, v, Hc - .05, .05, 1.0);
+    for (const [u, v] of [[0, D - 2.4], [hw - 3.9, D - 1.6], [-hw + 3.9, D - 2.4], [-hw + .8, 4.4]]) F.spot(u, v, Hc - .05, .05, 1.0);
     F.neon('屿居家居', 0, Math.min(3.25, Hc - .6), D - .08, 2.8, '#ffe2b0');
     F.poster((g, w, h) => {g.fillStyle = '#efe8dd'; g.fillRect(0, 0, w, h); g.fillStyle = '#6b5a48'; g.font = 'bold 30px serif'; g.textAlign = 'center'; g.fillText('住进海风里', w / 2, 70); g.fillStyle = '#c9b48c'; g.fillRect(50, 110, w - 100, h - 160);}, -hw + 1.7, 1.7, .3, .8, 1.1);
     F.plant(-hw + 1.2, 1.3); F.plant(hw - 1.2, 1.0, .9);
