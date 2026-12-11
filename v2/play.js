@@ -9,8 +9,10 @@
 //   · 开车、坐地铁、打工、正在玩别的时：先提示「先结束当前的事」。
 // 界面先用简单样式（UI设计 待命），和打工 App 一个风格。对外：ctx.play = {open(), close(), list(), go(id)}。
 // 设计依据：现有电脑版原生DOM菜单，暖色卡纸、现有图标和橙色操作钮；不改玩法、角色或声音。
-import {makePlayHistory, recommendPlay, playBestText} from './play_history.js?v=731';
+import {makePlayHistory, recommendPlay, playBestText} from './play_history.js?v=732';
+import {makeHeliTour} from './heli_tour.js?v=732';
 export function makePlay(ctx) {
+  makeHeliTour(ctx,()=>busy());
   const history = makePlayHistory(ctx);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const PI = Math.PI;
@@ -38,10 +40,11 @@ export function makePlay(ctx) {
     const at = (W.state().pos || {})[id] || j.st0; return {x: s.x, z: s.z, y: at && at.y != null ? at.y : undefined, yaw: s.yaw};};
   // 总策划 12-07：去玩菜单图标换成生图（外包任务书 41 第 1 节），三个钓鱼点共用一张；没图的照旧显示表情
   const PLAY_ART = new Set(['cruise', 'ferry', 'cable', 'cat_find', 'cat', 'sea', 'fish', 'flight', 'ferris', 'metro', 'fountain', 'obs', 'drop', 'tea', 'shuffle', 'ktv', 'bobing', 'claw', 'hoop', 'cinema', 'piano', 'run', 'hoop60', 'pk', 'swim', 'dance', 'fireworks', 'drones']);
-  const icHTML = a => {const k = /^fish_/.test(a.id) ? 'fish' : String(a.id).replace(/^show_/, ''); if (PLAY_ART.has(k)) return `<img src="../assets/ui/play/play_${k}.webp" alt="">`; const w = WORK_ART[String(a.id).replace(/^job_/, '')]; return w ? `<img src="../assets/ui/work/${w}.webp" alt="">` : a.ic;};
+  const icHTML = a => {if(a.id==='heli')return '<svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><g stroke="#354853" stroke-width="2.4" stroke-linejoin="round"><path d="M5 10h34M23 10v7M9 35h29M15 31v4M31 31v4" fill="none"/><path d="M12 18h16c9 0 13 7 9 12H16l-4-8H4v-7h5z" fill="#ee914d"/><path d="M25 19v10h11c3-5-3-10-11-10z" fill="#a6d2dc"/></g></svg>';const k = /^fish_/.test(a.id) ? 'fish' : String(a.id).replace(/^show_/, ''); if (PLAY_ART.has(k)) return `<img src="../assets/ui/play/play_${k}.webp" alt="">`; const w = WORK_ART[String(a.id).replace(/^job_/, '')]; return w ? `<img src="../assets/ui/work/${w}.webp" alt="">` : a.ic;};
   const WORK_ART = {milktea: 'work_milktea', cook: 'work_noodle', waiter: 'work_waiter', courier: 'work_courier', tour: 'work_guide', stall: 'work_skewer'};   // 打工入口用岗位图标
   const ACTS = [
     // 出游
+    {cat:'出游',id:'heli',ic:'直升机',n:'直升机环岛游',d:'¥680 · 约2分半 · 鼓浪屿、双子塔、演武大桥、环岛路',where:'会展海岸 · 游戏观光停机坪',resolve:()=>ctx.heliTour?.entry(),state:()=>{const h=ctx.heliTour,m=mday();return {open:!!h?.ready()&&m>=480&&m<1200,txt:h?.ready()?'08:00–20:00 · 到票牌前按 F':'停机坪准备中',wake:480};}},
     // 坐邮轮：站到值机柜台前、往旁边让开 1.6 米（柜台正前面排着队）
     {cat: '出游', id: 'cruise', ic: '🛳️', n: '坐邮轮', d: '环鼓浪屿 ¥128 · 鹭江夜游 ¥168 · 金厦海域 ¥158', where: '东渡邮轮中心 · 值机柜台', cruise: true,
       resolve: () => {const T = ctx.cruiseTerm; if (!T || !T.IA) return SPOT(/东渡邮轮中心/)(); const st = cruiseStep(); const lab = (o, re) => {try {return re.test(o.label()[0]);} catch (e) {return false;}};
@@ -103,6 +106,7 @@ export function makePlay(ctx) {
 
   // ---- 正在忙别的：先结束 ----
   function busy() {
+    if(ctx.heliTour?.busy())return '正在直升机上，返回观光坪后再出发';
     const m = ctx.getMode ? ctx.getMode() : 'walk';
     if (m === 'drive' || m === 'bike') {   // 玩法设计 12-06：车停稳了直接下车传送（车停在原地，回来还能开）；开着或车上有乘客才拦
       const S = ctx.drive && ctx.drive.S, RR = window.__v2 && window.__v2.ride && window.__v2.ride.R;
@@ -185,6 +189,7 @@ export function makePlay(ctx) {
   });
   function guideCruise() {at0 = 0; hallIn = false;}   // 「去玩」传送过来：下一帧重新判断，进厅提示再弹一次
   function arrive(a) {
+    if(a.id==='heli'){toast('会展海岸 · 直升机观光坪','走近票牌按 F 买票，¥680 · 约2分半');return;}
     if (a.cruise) {guideCruise(); if (a.id === 'shuffle') toast('沙狐球在邮轮甲板上', '先在值机柜台买船票，上船后去甲板');}   // 坐邮轮：进候船厅的提示和顶部「下一步」会接着说
     else if (a.job) toast(`到了 · ${val(a.n)}`, '站进地上的黄圈按 F 打卡上班');
     else toast(`到了 · ${a.n}`, '按 F 开始');
@@ -238,12 +243,12 @@ export function makePlay(ctx) {
   let folded = {};
   try {const saved = JSON.parse(localStorage.getItem('xm.playUI') || '{}'); if (saved && typeof saved === 'object') folded = saved;} catch {}
   function rowHTML(a, reason = '') {
-    const s = stateOf(a), record = history.get(a.id), best = playBestText(a.id, record);
+    const s = stateOf(a), record = a.id==='heli'?{count:ctx.heliTour?.state().trips||0,best:{}}:history.get(a.id), best = playBestText(a.id, record);
     return `<div class="xpl-it" data-play-item="${a.id}"><span class="ic">${icHTML(a)}</span><div class="tx"><b>${esc(val(a.n))}</b>${reason ? `<small class="xpl-reason">${esc(reason)}</small>` : ''}<em class="${s.open ? '' : 'off'}">${esc(s.txt || (s.open ? '能玩' : ''))}</em>${reason ? '' : `<small>${esc(val(a.d))}</small><small>${esc(val(a.where))}</small>`}${best ? `<small class="xpl-best">${esc(best)}</small>` : ''}</div><div class="xpl-actions"><span class="xpl-count">玩过 ${record.count} 次</span><button data-play-go="${a.id}" aria-label="带我去${esc(val(a.n))}">带我去</button></div></div>`;
   }
   function recommendations(items) {
     const rows = items.map(a => ({...a, available: !!a.resolve?.(), state: stateOf(a)}));
-    const records = Object.fromEntries(items.map(a => [a.id, history.get(a.id)]));
+    const records = Object.fromEntries(items.map(a => [a.id,a.id==='heli'?{count:ctx.heliTour?.state().trips||0,best:{}}:history.get(a.id)]));
     const picks = recommendPlay(rows, records, clock());
     return `<section class="xpl-today"><h4>今日推荐 · 第${Math.floor(clock() / 1440) + 1}天</h4><p>${mday() >= 1140 || mday() < 360 ? '夜晚：夜游、烟花和夜市' : '白天：海上和户外'} · 优先没玩过的项目</p>${picks.map(a => rowHTML(a, a.reason)).join('') || '<p>城市玩法还在准备，请稍后再打开。</p>'}</section>`;
   }
