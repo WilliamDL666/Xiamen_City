@@ -1,0 +1,21 @@
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {clipDoorPolygon,polygonTriangles} from './door_geometry.js?v=760';
+// 复用已有公交车GLB，按门洞裁切右前车门；几何/材质跨车辆共享。
+export async function loadBusModels(T){
+ const loader=new GLTFLoader(),sources=await Promise.all(['bus_city','bus_city_lo','bus_brt','bus_brt_lo'].map(k=>loader.loadAsync('../assets/cars/'+k+'.glb').then(g=>g.scene)));
+ const templates=sources.map((source,index)=>{source.updateMatrixWorld(true);const off=index>=2?3:0,root=new T.Group(),doors=[];
+  for(const z of [5.9+off,4.75+off]){const d=new T.Group();d.position.set(-1.24,0,z);root.add(d);doors.push(d);}
+  source.traverse(o=>{if(!o.isMesh)return;let g=o.geometry.clone().applyMatrix4(o.matrixWorld);if(g.index)g=g.toNonIndexed();const p=g.attributes.position,parts=[[],[],[]],material=o.material.clone();material.userData.noToy=true;if(material.userData.glass||/glass/.test(material.name)){material.transparent=true;material.opacity=.34;material.depthWrite=false;material.side=T.DoubleSide;}material.roughness=Math.max(.14,material.roughness||.4);
+   const holes=[[[0,1.1,true],[2,-5.6-off,true],[2,5.6+off,false],[1,1.28,true],[1,2.68,false]],[[0,-1.1,false],[2,-5.6-off,true],[2,5.6+off,false],[1,1.28,true],[1,2.68,false]],[[2,5.8+off,true],[0,-1.08,true],[0,1.08,false],[1,1.04,true],[1,2.70,false]],[[2,-5.8-off,false],[0,-1.08,true],[0,1.08,false],[1,1.94,true],[1,2.70,false]]];
+   const isGlass=!!o.material.userData.glass||/glass/.test(o.material.name);
+   const subtract=(poly,edges)=>{let inside=poly;const outside=[];for(const[a,e,gt]of edges){if(!inside.length)break;const cut=clipDoorPolygon(inside,a,e,!gt);if(cut.length>=3)outside.push(cut);inside=clipDoorPolygon(inside,a,e,gt);}return outside;};
+   const edges=[[0,-1.10,false],[2,4.75+off,true],[2,5.9+off,false],[1,.42,true],[1,2.74,false]];
+   for(let i=0;i<p.count;i+=3){let triangles=[[0,1,2].map(k=>[p.getX(i+k),p.getY(i+k),p.getZ(i+k)])];if(index%2){parts[0].push(...triangles.flat(2));continue;}
+    if(!isGlass)for(const hole of holes)triangles=triangles.flatMap(poly=>subtract(poly,hole)).flatMap(polygonTriangles);
+    for(let inside of triangles){for(const[a,e,gt]of edges){if(!inside.length)break;const outside=clipDoorPolygon(inside,a,e,!gt);parts[0].push(...polygonTriangles(outside).flat(2));inside=clipDoorPolygon(inside,a,e,gt);}
+    if(inside.length){parts[1].push(...polygonTriangles(clipDoorPolygon(inside,2,5.325+off,true)).flat(2));parts[2].push(...polygonTriangles(clipDoorPolygon(inside,2,5.325+off,false)).flat(2));}}}
+   parts.forEach((array,i)=>{if(!array.length)return;const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(array,3));if(i)geometry.translate(1.24,0,i===1?-5.9-off:-4.75-off);geometry.computeVertexNormals();const mesh=new T.Mesh(geometry,material);mesh.castShadow=index%2===0;mesh.receiveShadow=true;(i?doors[i-1]:root).add(mesh);});g.dispose();
+  });if(index%2===0){const frameMat=new T.MeshStandardMaterial({color:'#26373b',roughness:.65});const coords=[],box=(x,y,z,w,h,d)=>{const g=new T.BoxGeometry(w,h,d).toNonIndexed();g.translate(x,y,z);coords.push(...g.attributes.position.array);g.dispose();};for(const side of [-1,1]){for(let z=-5.6-off;z<=5.6+off;z+=1.22)box(side*1.26,1.98,z,.035,1.45,.055);for(const y of [1.29,2.68])box(side*1.26,y,0,.035,.055,11.2+off*2);}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(coords,3));g.computeVertexNormals();root.add(new T.Mesh(g,frameMat));}root.userData.doorIndexes=doors.map(d=>root.children.indexOf(d));return root;});
+ return {make(brt){const hi=templates[brt?2:0].clone(true),lo=templates[brt?3:1].clone(true);const doors=hi.userData.doorIndexes.map(i=>hi.children[i]);return {hi,lo,doors};}};
+}
+export function busLED(T,text){const c=document.createElement('canvas');c.width=1024;c.height=128;const g=c.getContext('2d');g.fillStyle='#171b18';g.fillRect(0,0,c.width,c.height);g.fillStyle='#ffcb60';g.font='bold 66px Microsoft YaHei';g.textAlign='center';g.fillText(text,512,88,980);const tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;tx.anisotropy=8;const m=new T.MeshBasicMaterial({map:tx,toneMapped:false});m.userData.noToy=true;return m;}

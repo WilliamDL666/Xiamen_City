@@ -5,17 +5,17 @@
 // 另外自己管：BRT 快速公交（只跑 data/brt.json 的 BRT 高架专用道，双向靠右）、共享单车（停在公交站旁、地铁口，镜头附近才摆）
 // 观光电瓶车只在环岛路、厦大一带的车道上出现（离开那一带就收掉）
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {MORE_CARS} from './vehicle_catalog.js?v=759';
-import {makeNewCar} from './vehicle_models.js?v=759';
-import {ensureVehiclePlates} from './vehicle_plates.js?v=759';
+import {MORE_CARS} from './vehicle_catalog.js?v=760';
+import {makeNewCar} from './vehicle_models.js?v=760';
+import {ensureVehiclePlates} from './vehicle_plates.js?v=760';
 
 export function makeStreetCars(ctx, {ST, ground}) {
   const {THREE, GL, scene} = ctx;const plates=ensureVehiclePlates(ctx);
-  const VER = '?v=759';
+  const VER = '?v=760';
   // 车型：w = 车道上出现的权重；len = 车长（跟车、碰撞用）；hiOnly：只有一档；hiFile：近处那档另用一个文件（出租车：第一批玩家车 1.25 万面带内饰，街上用减面的 car_taxi_st 4k / car_taxi_lo 1.5k，tools/v2/bld/cars/taxi_lo.py）
   const K = {
     car_ev_ride: {w: 20, len: 4.4}, car_hatch: {w: 13, len: 4.0}, car_mpv: {w: 8, len: 5.1}, car_taxi: {w: 12, len: 4.5, hiFile: 'car_taxi_st'},
-    truck_light: {w: 6, len: 5.0}, bus_city: {w: 5, len: 12, glass: true}, ebike_city: {w: 12, len: 1.65}, trike_express: {w: 5, len: 3.1},
+    truck_light: {w: 6, len: 5.0}, bus_city: {w: new URLSearchParams(location.search).has('oldbus')?5:0, len: 12, glass: true}, ebike_city: {w: 12, len: 1.65}, trike_express: {w: 5, len: 3.1},
     cart_sightseeing: {w: 0, len: 5.0}, bus_brt: {w: 0, len: 18, glass: true, n: 14}, bike_share: {w: 0, len: 1.72, n: 260},
     // 汽车第三批（二）特种车：数量少一点；救护车、消防车警灯红蓝交替闪（材质 c_siren_r / c_siren_b → aLit 2 / 3）
     car_ambulance: {w: 1.2, len: 5.5, n: 8}, truck_fire: {w: .8, len: 9.0, n: 6}, truck_sanitation: {w: 1.2, len: 6.0, n: 8}, truck_sprinkler: {w: .8, len: 8.0, n: 6},
@@ -120,7 +120,7 @@ export function makeStreetCars(ctx, {ST, ground}) {
   function at(r, s) {let lo = 0, hi = r.L.length - 1; while (lo < hi) {const m = (lo + hi + 1) >> 1; if (r.L[m] <= s) lo = m; else hi = m - 1;} const k = Math.min(lo, r.p.length - 2), a = r.p[k], b = r.p[k + 1], t = (s - r.L[k]) / ((r.L[k + 1] - r.L[k]) || 1);
     return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, b[0] - a[0], b[1] - a[1], b[2] - a[2]];}
   function brtUpdate(dt, f) {
-    if (!BR || !T.bus_brt) return;
+    if (!BR || !T.bus_brt || ctx.cityBus?.active) return;
     if (!BR.fixY && ctx.deckYAt) {BR.fixY = true; for (const r of BR) for (const q of r.p) q[2] = ctx.deckYAt(q[0], q[1], q[2]);}   // 地编 v=540：BRT 高架高度在 landmarks.js 里重新求过（顺地形、过路拱起），线路高度按它对回来
     const cam = ctx.camera.position;
     for (const b of buses) {

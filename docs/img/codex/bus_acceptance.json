@@ -1,0 +1,30 @@
+{
+  "date": "2026-12-12",
+  "routes": 8,
+  "directions": 11,
+  "stationGroups": 91,
+  "vehicles": 11,
+  "dwellSeconds": 15,
+  "sourceScope": "OSM关系中当前地图内的连续收录段，非现实全程或实时运营",
+  "actualRide": {
+    "route": "快3",
+    "alight": "文灶",
+    "beforeMoney": 24130,
+    "afterMoney": 24128,
+    "ridingAfter": null,
+    "result": "真实刷卡、正常行驶、预约到站自动下车；逐帧推进未直接写车辆位置或完成状态"
+  },
+  "phoneAndMap": "手机公交App、地图公交入口与路线展示通过",
+  "runtimeErrors": [],
+  "qaSaveRestored": 40,
+  "checks": [
+    "调度纯规则通过",
+    "8条线路/11方向全程逐站停车通过",
+    "JS语法通过"
+  ],
+  "limits": [
+    "OSM缺失线路未编造；1/2/22路和机场全程未收录",
+    "当前地图边界以外不运行",
+    "未测量整城GPU帧耗时"
+  ]
+}

@@ -1,9 +1,10 @@
-import {mapTasks,drawTaskMarks} from './task_map.js?v=759';
+import {drawBusMap} from './bus_map.js?v=760';
+import {mapTasks,drawTaskMarks} from './task_map.js?v=760';
 // 地图：右上角小地图 + 按 M（或点小地图）打开的大地图，样子照着高德的二维地图
 // 小地图：步行/开车时车头朝上跟着转，俯瞰时上北下南，只标大地名和路名
 // 大地图：拖动平移、滚轮/双击/双指缩放；地名按缩放分级出现（区 → 街道、山、湖 → 社区、景点、学校 → 商店、餐馆、公交站），
 //         路名顺着路写；点一下弹出地点卡片，可以"去这里"；左上角能搜地名和路名
-import {ENTRANCES} from './entrances.js?v=759';
+import {ENTRANCES} from './entrances.js?v=760';
 // 入口图标（UI设计 U6）：门 = 橙色、轮渡 = 蓝色、缆车 = 青色；A 塔电梯在商场里面，并到商场正门那个图标上
 const ENT_IC = {door: ['#ff7a45', '门'], ferry: ['#2f8fe0', '船'], cable: ['#16a6a0', '缆']};
 const ENT_SHOW = ENTRANCES.filter(e => e.kind !== 'lift').map(e => {
@@ -254,7 +255,7 @@ export async function makeMinimap(ctx) {
       placed.push({it:{n:q.name,cat,x:q.x,z:q.z},x0:x-r,y0:y-r,x1:x+r,y1:y+r});
       if (o.big && mcss < 6) {g.font = `bold ${12*dpr}px "Microsoft YaHei"`;g.textAlign='left';g.strokeStyle='#fff';g.fillStyle=S.c;halo(q.name,x+r+4*dpr,y);}
     }
-    const taskHits=drawTaskMarks(g,{proj,dpr,w:Wc,h:Hc,me:o.me?proj(o.me.x,o.me.z):null},mapTasks(ctx));placed.push(...taskHits);if(!o.big)miniTasks=taskHits;
+    const taskHits=drawTaskMarks(g,{proj,dpr,w:Wc,h:Hc,me:o.me?proj(o.me.x,o.me.z):null},mapTasks(ctx));const busHits=drawBusMap(ctx,g,{proj,dpr,w:Wc,h:Hc,big:o.big});placed.push(...busHits,...taskHits);if(!o.big)miniTasks=[...taskHits,...busHits];
     // 选中的点：红色大头针
     if (o.pin) {
       const [px, py] = proj(o.pin.x, o.pin.z), s = dpr;
@@ -279,7 +280,7 @@ export async function makeMinimap(ctx) {
   // ---------------- 小地图 ----------------
   let miniTasks=[];
   let dpr = 1, t = 0, me = {x: 0, z: 0, h: 0}, lastMode = 'fly';
-  wrap.addEventListener('click', e => {const rect=cvs.getBoundingClientRect(),x=(e.clientX-rect.left)*cvs.width/rect.width,y=(e.clientY-rect.top)*cvs.height/rect.height;const hit=miniTasks.find(q=>x>=q.x0&&x<=q.x1&&y>=q.y0&&y<=q.y1);openBig();if(hit)showTask(hit.it);});
+  wrap.addEventListener('click', e => {const rect=cvs.getBoundingClientRect(),x=(e.clientX-rect.left)*cvs.width/rect.width,y=(e.clientY-rect.top)*cvs.height/rect.height;const hit=miniTasks.find(q=>x>=q.x0&&x<=q.x1&&y>=q.y0&&y<=q.y1);openBig();if(hit){if(hit.it.cat==='bus')ctx.cityBus?.open(hit.it.id);else showTask(hit.it);}});
   function drawSmall(x, z, heading, mode, speed = 0, height = 0) {
     dpr = Math.min(2, devicePixelRatio || 1);
     const Wc = Math.round(wrap.clientWidth * dpr), Hc = Math.round(wrap.clientHeight * dpr);
@@ -365,7 +366,7 @@ export async function makeMinimap(ctx) {
     if (hit) {
       const S = hit.cat === 'road' ? {t: '道路'} : (CAT[hit.cat] || CAT.other);
       const x = hit.cat === 'road' ? wx : hit.x, z = hit.cat === 'road' ? wz : hit.z;
-      if(hit.cat==='task'){showTask(hit);return;}
+      if(hit.cat==='bus'){ctx.cityBus?.open(hit.id);return;}if(hit.cat==='task'){showTask(hit);return;}
       showCard(x, z, hit.n, `${S.t} · ${dist(x, z)}`); if (hit.cat !== 'road') B.pin.door = true;   // 地编：点中的是地名（店、景点、地铁站），传送落在它的大门前
     } else {
       // 没点中：报附近最近的地名
