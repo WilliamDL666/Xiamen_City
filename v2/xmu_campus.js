@@ -12,7 +12,7 @@
 //   .next() / .stop()      下一站 / 结束导览
 //   .active                正在导览的那一站的下标（没在导览是 -1）
 //   ctx.emit('xmuTour', {i, id}) 每到一站发一次（ctx.emit 存在时）
-import {makeFolk} from './toyfolk.js?v=754';
+import {makeFolk} from './toyfolk.js?v=755';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const FONT = '"PingFang SC","Microsoft YaHei",sans-serif';
