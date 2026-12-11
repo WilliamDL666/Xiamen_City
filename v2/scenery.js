@@ -10,6 +10,17 @@
 //       画的顺序：渐变 → 太阳光晕 → skyNight → 云（云会挡住星星和月亮）→ 地平线雾。
 //       着色器里现成能用的：uniform float uT（秒，一直在走）、uNightK（白天 0、黄昏 0.45、夜里 1）。
 //       uniforms 是 three.js 的 {名字: {value}}，会合进天空材质；调用以后着色器重新编译一次。
+// 第 2 项 远处雾气：
+//   · 雾的曲线从直线换成指数（lookChunks，main.js 一开头、材质编译之前调用）：近处一两百米几乎不糊，越远越淡、越偏雾色；雾色换成蓝灰，近一些（白天 1500～14000 米）。
+//   · 天空地平线一圈混成雾色（uHaze），远山、远楼退进雾里和天接上，没有一道硬边。
+//   · 低空积云带：天空着色器里贴着地平线一圈厚云，顶上亮、底部偏灰，方位上有高有低有断开。卡通公告板云去掉，画风统一。
+//   · 远处白地：城市地形只加载 5～6.5 公里内的块，再远露出底下的大海面；海面着色器原来把「陆地」格子当成岸边、画成白浪 → 改成灰绿陆地色，再被雾盖住。
+export function lookChunks(THREE) {
+  if (/[?&]oldlook/.test(location.search)) return;
+  const a = 'float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );';
+  if (THREE.ShaderChunk.fog_fragment.includes(a)) THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace(a, 'float fogFactor = 1.0 - exp( -1.7 * max( vFogDepth - fogNear, 0.0 ) / ( fogFar - fogNear ) );');
+  else console.warn('scenery: fog chunk 没找到');
+}
 export function makeScenery(ctx) {
   if (/[?&]oldlook/.test(location.search)) return null;
   const {THREE, U, onTod} = ctx, L = ctx.look;
@@ -39,11 +50,11 @@ export function makeScenery(ctx) {
     top: {value: old.top.value.clone()}, mid: {value: old.mid.value.clone()}, hor: {value: old.hor.value.clone()},
     uSun: {value: L.sunDir}, uSunC: {value: new THREE.Color('#ffe8c8')}, uHalo: {value: 1},
     uCloudC: {value: new THREE.Color('#ffffff')}, uCloud: {value: 1}, uCirrus: {value: 1},
-    uFogC: {value: new THREE.Color('#cfe4f4')}, uHaze: {value: 0},
+    uFogC: {value: new THREE.Color('#cfe4f4')}, uHaze: {value: 1}, uBand: {value: 1}, uBandK: {value: 1},
     uT: U.uTime, uNightK: {value: 0}, tCl: {value: cloudTex()},
   };
   let nightGLSL = 'vec3 skyNight(vec3 d,vec3 c){return c;}';
-  const frag = () => `uniform vec3 top,mid,hor,uSun,uSunC,uCloudC,uFogC;uniform float uT,uHalo,uCloud,uCirrus,uHaze,uNightK;uniform sampler2D tCl;varying vec3 vP;
+  const frag = () => `uniform vec3 top,mid,hor,uSun,uSunC,uCloudC,uFogC;uniform float uT,uHalo,uCloud,uCirrus,uHaze,uNightK,uBand,uBandK;uniform sampler2D tCl;varying vec3 vP;
 ${nightGLSL}
 void main(){
  vec3 d=normalize(vP);float h=d.y,hp=max(h,0.);
@@ -62,6 +73,16 @@ void main(){
   float b=texture2D(tCl,q+uT*vec2(-.00035,.00055)).g;                                       /* 高层卷云：拉丝、更慢、方向不同 */
   c=mix(c,uCloudC,smoothstep(.6,.92,b)*f*uCirrus*.38);
  }
+ {float az=atan(d.z,d.x)/6.2832;                                                            /* 低空积云带：贴着地平线一圈厚云，顶上鼓包亮、底部偏灰 */
+  float s1=texture2D(tCl,vec2(az*4.+uT*.00012,.37)).r,s2=texture2D(tCl,vec2(az*15.+uT*.0002,.71)).b;
+  float s3=texture2D(tCl,vec2(az*52.+uT*.0003,.15)).r;
+  float tp=.012+.075*smoothstep(.42,.85,s1)+.022*s2+.02*s3*s3;                                /* 这一方位云顶多高：大起伏 + 中、小鼓包（顶是圆的，不尖） */
+  float dt=texture2D(tCl,vec2(az*34.+uT*.0003,h*14.)).b;
+  float body=(1.-smoothstep(tp-.018,tp,h+(dt-.5)*.024))*smoothstep(.3,.5,s1)*uBand;
+  float up=clamp(h/max(tp,.001),0.,1.);
+  vec3 bc=mix(mix(uFogC,vec3(.5,.55,.62),.45)*uBandK,uCloudC,smoothstep(.15,.95,up)*(.75+.35*dt));
+  bc+=uSunC*pow(sd,4.)*.25*up;
+  c=mix(c,bc,body*.96);}
  c=mix(c,uFogC,(1.-smoothstep(-.03,.09,h))*uHaze);                                          /* 地平线一圈雾色，接远处的雾 */
  gl_FragColor=vec4(c,1.);
 #include <colorspace_fragment>
@@ -69,24 +90,46 @@ void main(){
   const mat = new THREE.ShaderMaterial({side: THREE.BackSide, depthWrite: false, fog: false, uniforms: uni,
     vertexShader: 'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: frag()});
   const oldMat = L.toySky.material; L.toySky.material = mat; oldMat.dispose();
+  // 省：天空球放大到 15000 米（相机远平面 16000），在不透明物体里最后画、开深度测试 → 楼、地、海挡住的像素不再算天空着色器（原来先画整屏）
+  L.toySky.geometry.dispose(); L.toySky.geometry = new THREE.SphereGeometry(15000, 32, 16); L.toySky.renderOrder = 1e6;
 
   // 每段天色：光晕、云的多少跟着走（天空三色、云色 main.js 的 setTod 已经设好）
   const LOOK = {
-    day: {halo: 1, cloud: 1, cirrus: 1, nk: 0},
-    dusk: {halo: 1.35, cloud: .9, cirrus: 1.1, nk: .45},
-    night: {halo: 0, cloud: .55, cirrus: .5, nk: 1},
+    day: {halo: 1, cloud: 1, cirrus: 1, nk: 0, band: 1, bandK: 1, fog: '#b7cde0', fogN: 1500, fogF: 14000},
+    dusk: {halo: 1.35, cloud: .9, cirrus: 1.1, nk: .45, band: 1, bandK: .9, fog: '#e9b7a3', fogN: 1400, fogF: 13000},
+    night: {halo: 0, cloud: .55, cirrus: .5, nk: 1, band: .7, bandK: .55, fog: '#1d2955', fogN: 1200, fogF: 12000},
   };
   function apply(t) {
     const k = t.night >= 1 ? 'night' : t.night > 0 ? 'dusk' : 'day', o = LOOK[k];
     uni.uHalo.value = o.halo; uni.uCloud.value = o.cloud; uni.uCirrus.value = o.cirrus; uni.uNightK.value = o.nk;
     uni.uSunC.value.set(t.sunC || '#ffe8c8'); uni.uCloudC.value.set(t.cloud || '#ffffff');
-    if (t.fog) uni.uFogC.value.set(t.fog);
+    uni.uBand.value = o.band; uni.uBandK.value = o.bandK;
+    // 第 2 项 远处雾气：雾更近、更偏蓝灰（曲线在 lookChunks 里换成指数，近处几乎不糊、远处慢慢吃掉）；沙盘不动
+    const F = ctx.scene.fog;
+    if (!t.sand && F) {F.color.set(o.fog); F.near = o.fogN; F.far = o.fogF;}
+    uni.uFogC.value.copy(F && !t.sand ? F.color : new THREE.Color(t.fog || '#cfe4f4'));
+    if (L.clouds) L.clouds.visible = false;   // 卡通公告板云去掉（总策划：画风统一成着色器云）
   }
   onTod.push(apply);
   {const k = ctx.getTod && ctx.getTod(); if (k && L.TOD && L.TOD[k]) apply(L.TOD[k]);}
 
-  // 第三层：原来那圈卡通公告板云，整圈慢慢转（约 25 分钟一圈），看着在飘
-  (ctx.onFrame = ctx.onFrame || []).push(dt => {if (L.clouds) L.clouds.rotation.y += (dt || 0) * .0042;});
+  // ---- 第 2 项：远处没加载地形的地方，大海面原来按「陆地 = 岸边」画成一片白浪 → 画成灰绿的陆地（远处被雾吃掉），不再像一块白地 ----
+  if (L.seaMat) {
+    const ob = L.seaMat.onBeforeCompile;
+    L.seaMat.onBeforeCompile = (s, r) => {ob(s, r);
+      const R = (a, b) => {if (s.fragmentShader.includes(a)) s.fragmentShader = s.fragmentShader.replace(a, b); else console.warn('scenery: sea patch miss', a.slice(0, 40));};
+      R('float wFoam,wFd;', 'float wFoam,wFd,wLand;');
+      R('diffuseColor.rgb=mix(c,vec3(.85,.9,.92),wFoam);}', `diffuseColor.rgb=mix(c,vec3(.85,.9,.92),wFoam);}
+{vec2 u2=(vW.xz-uGB.xy)/uGB.zw;float gh=(uLake>.5||u2.x<0.||u2.x>1.||u2.y<0.||u2.y>1.)?-5.:texture2D(tSh,u2).r;wLand=smoothstep(-1.2,.4,gh);
+ vec3 lc=mix(vec3(.15,.19,.12),vec3(.1,.15,.09),smoothstep(10.,90.,gh));lc=mix(lc,vec3(.2,.2,.19),.3);
+ diffuseColor.rgb=mix(diffuseColor.rgb,lc,wLand);wFoam*=1.-wLand;}`);
+      R('roughnessFactor=mix(roughnessFactor,.75,wFoam);', 'roughnessFactor=mix(roughnessFactor,.75,wFoam);roughnessFactor=mix(roughnessFactor,1.,wLand);');
+      R('vec3 wn=normalize(vec3(-g.x,1.,-g.y));', 'g*=1.-wLand;vec3 wn=normalize(vec3(-g.x,1.,-g.y));');
+      R('reflectedLight.indirectSpecular*=mix(1.,uGraze,smoothstep(.3,.95,gz));', 'reflectedLight.indirectSpecular*=mix(1.,uGraze,smoothstep(.3,.95,gz))*(1.-wLand);reflectedLight.directSpecular*=1.-wLand;');
+      R('*1.5*(1.-wFoam);}', '*1.5*(1.-wFoam)*(1.-wLand);}');
+    };
+    L.seaMat.needsUpdate = true;
+  }
 
   ctx.skyDome = {
     mat, uniforms: uni,

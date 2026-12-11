@@ -5,13 +5,13 @@
 // 另外自己管：BRT 快速公交（只跑 data/brt.json 的 BRT 高架专用道，双向靠右）、共享单车（停在公交站旁、地铁口，镜头附近才摆）
 // 观光电瓶车只在环岛路、厦大一带的车道上出现（离开那一带就收掉）
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {MORE_CARS} from './vehicle_catalog.js?v=727';
-import {makeNewCar} from './vehicle_models.js?v=727';
-import {ensureVehiclePlates} from './vehicle_plates.js?v=727';
+import {MORE_CARS} from './vehicle_catalog.js?v=729';
+import {makeNewCar} from './vehicle_models.js?v=729';
+import {ensureVehiclePlates} from './vehicle_plates.js?v=729';
 
 export function makeStreetCars(ctx, {ST, ground}) {
   const {THREE, GL, scene} = ctx;const plates=ensureVehiclePlates(ctx);
-  const VER = '?v=727';
+  const VER = '?v=729';
   // 车型：w = 车道上出现的权重；len = 车长（跟车、碰撞用）；hiOnly：只有一档；hiFile：近处那档另用一个文件（出租车：第一批玩家车 1.25 万面带内饰，街上用减面的 car_taxi_st 4k / car_taxi_lo 1.5k，tools/v2/bld/cars/taxi_lo.py）
   const K = {
     car_ev_ride: {w: 20, len: 4.4}, car_hatch: {w: 13, len: 4.0}, car_mpv: {w: 8, len: 5.1}, car_taxi: {w: 12, len: 4.5, hiFile: 'car_taxi_st'},
