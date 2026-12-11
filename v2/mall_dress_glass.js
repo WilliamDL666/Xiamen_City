@@ -23,7 +23,7 @@ export function dressByGlass(ctx, I, opt = {}) {
   // 去重（双面 / 重复的板）
   const uniq = []; for (const p of panels) if (!uniq.some(u => Math.hypot((u.a[0] + u.b[0]) / 2 - (p.a[0] + p.b[0]) / 2, (u.a[1] + u.b[1]) / 2 - (p.a[1] + p.b[1]) / 2) < .5 && Math.abs(u.y0 - p.y0) < .5)) uniq.push(p);
   // 地面：原来接近纯白，倒影看不出 → 调成浅灰、自发光减半（只动 mall_finish 认出来的抛光地面材质）
-  if (opt.grayFloor) {const seen = new Set(); I.inner.traverse(o => {if (!o.isMesh) return; for (const m of [].concat(o.material)) {if (!m || seen.has(m) || !m.userData.mfU) continue; seen.add(m); m.color.multiplyScalar(.86); m.emissiveIntensity *= .5;}});}
+  if (opt.grayFloor) {const seen = new Set(); I.inner.traverse(o => {if (!o.isMesh) return; for (const m of [].concat(o.material)) {if (!m || seen.has(m) || !m.userData.mfU) continue; seen.add(m); m.color.multiplyScalar(opt.grayFloor === true ? .86 : opt.grayFloor); m.emissiveIntensity *= opt.grayFloor === true ? .5 : .35;}});}
   // ---- 贴图、材质 ----
   const cvs = (w, h, f) => {const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;};
   let rs = 1777; const rnd = () => (rs = (rs * 16807) % 2147483647) / 2147483647;
@@ -36,7 +36,8 @@ export function dressByGlass(ctx, I, opt = {}) {
   const coneT = cvs(8, 64, (g, w, h) => {const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.25, 'rgba(255,255,255,.12)'); gr.addColorStop(1, 'rgba(255,255,255,1)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);});
   const hiT = cvs(32, 8, (g, w, h) => {const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.5, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);});
   const marble = opt.pillar === 'marble';
-  const pillT = cvs(256, 512, (g, w, h) => {g.fillStyle = marble ? '#f1ece2' : '#e3ddd1'; g.fillRect(0, 0, w, h);   // 浅色石材（细颗粒）/ 米白大理石（灰色细纹）
+  const pillT = cvs(256, 512, (g, w, h) => {g.fillStyle = marble ? '#f1ece2' : '#cbb898'; g.fillRect(0, 0, w, h);   // 暖灰米黄石纹（竖向纹理 + 颗粒）/ 米白大理石（灰色细纹）
+    if (!marble) for (let k = 0; k < 60; k++) {const x = rnd() * w, wd = 2 + rnd() * 9; g.fillStyle = `rgba(${rnd() < .55 ? '150,132,104' : '232,222,200'},${.25 + rnd() * .35})`; g.fillRect(x, 0, wd, h);}
     if (marble) for (let k = 0; k < 14; k++) {g.strokeStyle = `rgba(150,140,125,${.15 + rnd() * .3})`; g.lineWidth = .6 + rnd() * 1.6; g.beginPath(); let x = rnd() * w, y = 0; g.moveTo(x, y); while (y < h) {x += (rnd() - .5) * 40; y += 20 + rnd() * 40; g.lineTo(x, y);} g.stroke();}
     else for (let k = 0; k < 2200; k++) {g.fillStyle = `rgba(${rnd() < .5 ? '170,160,145' : '250,248,242'},${rnd() * .35})`; g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2, 1 + rnd() * 2);}
     g.fillStyle = 'rgba(120,112,100,.45)'; g.fillRect(0, h - 3, w, 3);});
@@ -51,7 +52,8 @@ export function dressByGlass(ctx, I, opt = {}) {
     hi: new T.MeshBasicMaterial({map: hiT, color: '#8a949a', ...add}),
     cove: new T.MeshBasicMaterial({color: gold ? '#fff2d8' : '#f6faff', toneMapped: false, side: T.DoubleSide}),
     trim: new T.MeshStandardMaterial({color: gold ? '#d8b46a' : '#d9dde1', metalness: .92, roughness: gold ? .3 : .32, side: T.DoubleSide}),
-    pill: new T.MeshStandardMaterial({map: pillT, color: '#ffffff', roughness: marble ? .18 : .4, side: T.DoubleSide}),
+    pill: new T.MeshStandardMaterial({map: pillT, color: '#ffffff', roughness: marble ? .18 : .35, side: T.DoubleSide}),
+    halo: new T.MeshBasicMaterial({map: radT, color: gold ? '#6a5a40' : '#56606a', ...add}),
   };
   for (const m of Object.values(M)) m.userData.noFinish = true;
   if (opt.env) {M.trim.envMap = opt.env; M.trim.envMapIntensity = 1.4; M.pill.envMap = opt.env; M.pill.envMapIntensity = marble ? 1.1 : .8;}
@@ -84,7 +86,8 @@ export function dressByGlass(ctx, I, opt = {}) {
     for (const s of [0, p.L]) {const c = A(s, .1), hw = .27, hd = .18, px = -tz, pz = tx, C = (su, sv) => [c[0] + tx * hw * su + px * hd * sv, c[1] + tz * hw * su + pz * hd * sv], cs4 = [C(-1, -1), C(1, -1), C(1, 1), C(-1, 1)], vr = (yc - y0) / 3.2;
       for (let i = 0; i < 4; i++) {const a = cs4[i], b = cs4[(i + 1) % 4]; quad('pill', [[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], yc, b[1]], [a[0], yc, a[1]]], [[0, 0], [.35, 0], [.35, vr], [0, vr]]);}}
     // 吊顶灯槽
-    {const a1 = A(.4, .75), b1 = A(p.L - .4, .75), w = .09, yy = yc - .03; quad('cove', [[a1[0] - nx * w, yy, a1[1] - nz * w], [b1[0] - nx * w, yy, b1[1] - nz * w], [b1[0] + nx * w, yy, b1[1] + nz * w], [a1[0] + nx * w, yy, a1[1] + nz * w]]);}
+    {const a1 = A(.4, .75), b1 = A(p.L - .4, .75), w = .16, yy = yc - .03; quad('cove', [[a1[0] - nx * w, yy, a1[1] - nz * w], [b1[0] - nx * w, yy, b1[1] - nz * w], [b1[0] + nx * w, yy, b1[1] + nz * w], [a1[0] + nx * w, yy, a1[1] + nz * w]]);
+      const W2 = 1.0; quad('halo', [[a1[0] - nx * W2, yy + .02, a1[1] - nz * W2], [b1[0] - nx * W2, yy + .02, b1[1] - nz * W2], [b1[0] + nx * W2, yy + .02, b1[1] + nz * W2], [a1[0] + nx * W2, yy + .02, a1[1] + nz * W2]], [[.5, 0], [.5, 0], [.5, 1], [.5, 1]]);}
   }
   const grp = new T.Group(); grp.name = (opt.name || 'mall') + '_dress';
   let tris = 0;
