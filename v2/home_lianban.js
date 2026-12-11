@@ -4,8 +4,8 @@
 // 外立面：米白马赛克砖 + 每层一道灰色腰线，窗户全装老式防盗网（外挑铁笼），阳台晾衣杆，屋顶水箱、太阳能热水器
 // 402 室内（home_flat.js 搭，户型 home_plans.js PLANS.lianban）：瓷砖地、淡绿墙裙、木家具、吊扇；楼道是水磨石地、对门贴着春联
 // 进出：北面单元门按 F「上楼」（过场），到 4 楼楼梯间；楼梯口按 F 下楼
-import {makeFlat, makeWinLights, makeYardLights, FURN, makeWarp, OLDHOME} from './home_flat.js?v=773';
-import {sharedUI} from './mall_act.js?v=773';
+import {makeFlat, makeWinLights, makeYardLights, FURN, makeWarp, OLDHOME} from './home_flat.js?v=774';
+import {sharedUI} from './mall_act.js?v=774';
 
 export const SITE = {x: 2316, z: -4624, a: 0};   // 楼的西南角（阳台不算）；a = 0：楼长边朝东西，南面是阳台
 const FH = OLDHOME ? 2.9 : 3.15, BASE = .45, L = 18.4, D = 8, NF = 6, SU = [7.8, 10.6];   // 层高、勒脚、楼长、楼深、层数、楼梯间 u 范围（L、D、SU 是老户型尺寸，下面的 W 换成放大后的）
@@ -119,7 +119,7 @@ export function makeLianban(ctx) {
     if (fl && fl.built() && fl.inside(x, z, y)) return false; return true;});
 
   // ---- 402 室内 + 4 楼楼梯间 ----
-  fl = makeFlat(ctx, {id: 'lianban', name: '莲坂小区 13 号 402', O: {x: SITE.x, z: SITE.z, a: SITE.a, y: Y4}, W: L, D, H: OLDHOME ? 2.75 : 2.95, warp: W, probe: [5.5, 2.0], bb: [-.2, -1.3, SU[1] + .1, D + .2],
+  fl = makeFlat(ctx, {id: 'lianban', name: '莲坂小区 13 号 402', O: {x: SITE.x, z: SITE.z, a: SITE.a, y: Y4}, W: L, D, H: OLDHOME ? 2.75 : 2.95, warp: W, probe: [5.5, 2.0], mood: true, bb: [-.2, -1.3, SU[1] + .1, D + .2],
     style: {paint: '#f1eee6', skirt: '#b4c3ab', skirtH: 1.05, frame: '#c4c9c6', bar: '#6f7774', door: '#8a5a3a', doorFrame: '#7a4e30', sill: '#d6d0c4', wallTile: '#eef0ec', skirting: '#cdbfa6', age: .028, rod: '#8a6a4a'},
     build: f => buildFlat(f)});
   function buildFlat(f) {

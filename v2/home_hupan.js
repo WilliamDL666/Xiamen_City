@@ -5,8 +5,8 @@
 // 游戏地图（map.json）小区名在 (7515, −5292)，湖边水库的水面在它西北 350～550 米：楼转到南立面（客厅、南阳台、次卧套房）正对湖
 // 外立面没找到实景照片：照开发商效果图的样子——浅米灰石材感外墙 + 大玻璃 + 香槟金竖线条，顶上一圈框架
 // 进出：楼北面大堂按 F「坐电梯」到 25 楼电梯厅；电梯口按 F 下楼
-import {makeFlat, makeWinLights, makeYardLights, FURN, makeWarp, OLDHOME, OLDLOOK} from './home_flat.js?v=773';
-import {sharedUI} from './mall_act.js?v=773';
+import {makeFlat, makeWinLights, makeYardLights, FURN, makeWarp, OLDHOME, OLDLOOK} from './home_flat.js?v=774';
+import {sharedUI} from './mall_act.js?v=774';
 
 const FH = 3.15, BASE = .6, NF = 32, FL = 24, UW = 16, CU = [16, 20], L = 36, DU = 9.75, LB = [14, 22];
 // 层高、勒脚、层数、2501 在第 25 层（下标 24）、一户宽、核心筒、楼长、楼深（北阳台另外伸出去）、25 楼电梯厅 u 范围
@@ -108,7 +108,7 @@ export function makeHupan(ctx) {
     if (v > DU1 + .1 && !NBall.some(([a0, b0, d]) => {const [a, b] = W.eu(a0, b0); return u > a - .1 && u < b + .1 && v < DU1 + d + .1;})) return false; if (fl && fl.built() && fl.inside(x, z, y)) return false; return true;});
 
   // ---- 2501 室内 + 25 楼电梯厅 ----
-  fl = makeFlat(ctx, {id: 'hupan', name: '湖畔润璟 2501', O: {x: SITE.x, z: SITE.z, a: SITE.a, y: Y25}, W: LB[1], D: DU + 1, H: OLDHOME ? 2.9 : 2.95, warp: W, probe: [10.1, 3.1], bb: [-.2, -.2, LB[1] + .1, DU + 1.05],
+  fl = makeFlat(ctx, {id: 'hupan', name: '湖畔润璟 2501', O: {x: SITE.x, z: SITE.z, a: SITE.a, y: Y25}, W: LB[1], D: DU + 1, H: OLDHOME ? 2.9 : 2.95, warp: W, probe: [10.1, 3.1], mood: true, bb: [-.2, -.2, LB[1] + .1, DU + 1.05],
     style: {paint: '#f2f0ea', frame: '#3e4246', door: '#b89c7c', doorFrame: '#a88c6c', sill: '#e2ddd3', wallTile: '#e9e6e0', skirting: OLDLOOK ? '#d8d2c6' : '#a88c6c', age: .01, rod: '#8a7a5a'},
     build: f => buildFlat(f)});
   function rugTex(f, u, v, w, d, rot, draw) {const t = f.tex(256, Math.round(256 * d / w), draw); t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.repeat.set(1, 1);
