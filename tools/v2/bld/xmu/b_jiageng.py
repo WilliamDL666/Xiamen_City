@@ -30,7 +30,7 @@ def local(key, X, Z):
     cx, cz = B[key]; dx, dz = X - cx, Z - cz; c, s = math.cos(F), math.sin(F)
     return dx * c - dz * s, -(dx * s + dz * c)
 
-def walls(x0, x1, y0, y1, z0, nf, colw=3.3, front=True, back=True, ends=True, loggia=True):
+def walls(x0, x1, y0, y1, z0, nf, colw=3.3, front=True, back=True, ends=True, loggia=True, mw=None):
     """一圈墙面。长边（front/back）照实景：底层拱券外廊、顶层拱券敞廊、中间各层拱窗，红砖腰线；两头只开拱窗"""
     BR, ST, G2 = m('brick'), m('stone'), m('granite2')
     sides = []
@@ -40,9 +40,9 @@ def walls(x0, x1, y0, y1, z0, nf, colw=3.3, front=True, back=True, ends=True, lo
     for a, b, lg in sides:
         L = math.dist(a, b); n = max(1, round(L / colw))
         if lg and loggia and nf >= 3:
-            arcade(a, b, z0, FH, 1, n, aw=2.2, ah=3.0)
+            arcade(a, b, z0, FH, 1, n, aw=2.2, ah=3.0, mw=mw, depth=1.5)
             windows(a, b, z0 + FH, FH, nf - 2, n, ww=1.3, wh=2.0, arch_floors=tuple(range(nf - 2)), sill=.8, frame=True)
-            arcade(a, b, z0 + FH * (nf - 1), FH, 1, n, aw=2.2, ah=3.0)
+            arcade(a, b, z0 + FH * (nf - 1), FH, 1, n, aw=2.2, ah=3.0, mw=mw, depth=1.5)
         else:
             windows(a, b, z0, FH, nf, n, ww=1.3, wh=2.0, arch_floors=tuple(range(nf)), sill=.8, frame=lg)
         for k in range(1, nf): band(a, b, z0 + FH * k - .05, BR, h=.35, out=.12)
@@ -71,13 +71,13 @@ def wing(key, SOF):
     box(0, 0, 0, W * 2 + 1, D * 2 + 1, PL, m('granite2'))
     COLL.extend([[[-W, -D], [W, -D], [W, D], [-W, D]], [[-CW, -CD], [CW, -CD], [CW, CD], [-CW, CD]]])
     box(0, 0, PL, W * 2, D * 2, EV - PL, G)
-    walls(-W, -CW, -D, D, PL, NF); walls(CW, W, -D, D, PL, NF)
+    walls(-W, -CW, -D, D, PL, NF, mw=G); walls(CW, W, -D, D, PL, NF, mw=G)
     roof_hip(-(W + CW) / 2, 0, W - CW + 1.2, D * 2, EV, 4.6, TI, TI2, ov=.9, soffit=SOF)
     roof_hip((W + CW) / 2, 0, W - CW + 1.2, D * 2, EV, 4.6, TI, TI2, ov=.9, soffit=SOF)
     # 正中凸起：高一层，前后凸出，歇山顶山花朝两边长面
     EC = EV + FH
     box(0, 0, PL, CW * 2, CD * 2, EC - PL, G)
-    walls(-CW, CW, -CD, CD, PL, NF + 1, colw=3.0, ends=False)
+    walls(-CW, CW, -CD, CD, PL, NF + 1, colw=3.0, ends=False, mw=G)
     pilasters((-CW, -CD), (CW, -CD), PL, EC - .4, 6, ST, w=.5, out=.25)
     roof_xieshan(0, 0, CW * 2, CD * 2, EC, 7.0, TI, TI2, BR, ov=1.2, lift=.9, axis='y', soffit=SOF)
     # 两头入口：雨篷 + 门
@@ -93,26 +93,38 @@ def songen(SOF):
     WH = mat('jg_white', '#ece8df', .6)          # 塔楼白墙（照片里比花岗岩白）
     GG = mat('jg_ggreen', '#3f7a64', .4)         # 大门的绿色拱
     # 裙楼两层（42×36），红砖墙 + 白石横带
-    box(0, 0, 0, 44, 38, PL, G2)
-    COLL.append([[-21, -18], [21, -18], [21, 18], [-21, 18]])
-    ZP = PL + FH * 2
+    # 总策划第 ③ 批要求：底下三层做成红砖拱廊裙座（外廊墙挑出 1.4 米，拱洞有进深）
+    DEP = 1.4; XS, YS = 21 + DEP, 18 + DEP
+    box(0, 0, 0, XS * 2 + 1.6, YS * 2 + 1.6, PL, G2)
+    COLL.append([[-XS, -YS], [XS, -YS], [XS, YS], [-XS, YS]])
+    ZP = PL + FH * 3
     box(0, 0, PL, 42, 36, ZP - PL, BR)
-    walls(-21, 21, -18, 18, PL, 2, colw=3.5, loggia=False)
     for a, b in (((-21, -18), (21, -18)), ((21, 18), (-21, 18)), ((-21, 18), (-21, -18)), ((21, -18), (21, 18))):
-        pilasters(a, b, PL, ZP - .5, max(2, round(math.dist(a, b) / 7)), ST, w=.6, out=.2)
-    roof_hip(0, 0, 42, 36, ZP, 2.2, TI, TI2, ov=1.2, soffit=SOF)
+        arcade(a, b, PL, FH, 3, max(2, round(math.dist(a, b) / 3.6)), aw=2.3, ah=2.9, mw=BR, depth=DEP)
+    band((-XS, -YS), (XS, -YS), PL, G2, h=.4, out=.2); band((XS, YS), (-XS, YS), PL, G2, h=.4, out=.2)
+    band((-XS, YS), (-XS, -YS), PL, G2, h=.4, out=.2); band((XS, -YS), (XS, YS), PL, G2, h=.4, out=.2)
+    roof_hip(0, 0, XS * 2, YS * 2, ZP, 2.4, TI, TI2, ov=1.0, soffit=SOF)
     # 塔楼 20 层，白墙；每五层一道红砖 + 白石横带；竖向白壁柱（角上加宽）
     NT = 20; FT = 3.9; ET = ZP + FT * NT
     box(0, 0, ZP, 33, 30, ET - ZP, WH)
     SIDES = (((-16.5, -15), (16.5, -15)), ((16.5, 15), (-16.5, 15)), ((-16.5, 15), (-16.5, -15)), ((16.5, -15), (16.5, 15)))
     for a, b in SIDES:
         L = math.dist(a, b)
-        windows(a, b, ZP, FT, NT, round(L / 3.4), ww=1.5, wh=2.5, frame=False, surround=True, arch_floors=(NT - 2, NT - 1))
+        windows(a, b, ZP, FT, NT, round(L / 3.4), ww=1.5, wh=2.5, frame=False, surround=False, transom=False, arch_floors=(NT - 2, NT - 1))   # 白墙上白窗套看不出来，省面数
         pilasters(a, b, ZP, ET - .5, round(L / 6.8), ST, w=.9, out=.45)
         pilasters(a, b, ZP, ET - .5, 1, G2, w=1.8, out=.6)                     # 角上宽壁柱
         for k in range(5, NT, 5):
             band(a, b, ZP + FT * k - .55, BR, h=.9, out=.5); band(a, b, ZP + FT * k + .35, ST, h=.35, out=.65)
         band(a, b, ZP, ST, h=.6, out=.5); band(a, b, ET - .7, ST, h=.7, out=.7)
+    # 正面（东，+x）中轴一条突出的竖向窗带：白石框，每层一整片宽玻璃
+    box(17.35, 0, ZP, 1.7, 8.8, ET - ZP + .6, ST)
+    windows((18.2, -4.4), (18.2, 4.4), ZP, FT, NT, 2, ww=3.0, wh=2.9, sill=.5, frame=False, surround=False, arch_floors=(NT - 1,))
+    # 重檐下面一圈白石栏杆（挑出 1.8 米的观景廊）
+    zS = ET - FT
+    box(0, 0, zS - .35, 33 + 3.6, 30 + 3.6, .35, ST)
+    XB, YB = 16.5 + 1.65, 15 + 1.65
+    for a, b in (((-XB, -YB), (XB, -YB)), ((XB, -YB), (XB, YB)), ((XB, YB), (-XB, YB)), ((-XB, YB), (-XB, -YB))):
+        balustrade(a, b, zS, h=1.1, step=1.1)
     # 顶上重檐：下层四坡瓦檐挑出 3 米，上面收进两层的顶楼（拱窗），再盖大歇山
     roof_hip(0, 0, 33, 30, ET, 5.0, TI, TI2, ov=3.0, soffit=SOF)
     E2 = ET + 3.2 + FT * 2
@@ -123,7 +135,7 @@ def songen(SOF):
         band(a, b, E2 - .5, ST, h=.5, out=.4); band(a, b, ET + 3.2, BR, h=.5, out=.3)
     roof_xieshan(0, 0, 23, 20, E2, 12.0, TI, TI2, BR, ov=2.6, lift=1.8, axis='y', soffit=SOF)
     # 东面（本地 +x，朝广场和芙蓉湖）正门：两层高的绿色大拱 + 两边白石柱
-    gx = 21.05; bg = lib.bm_of(GG)
+    gx = 21.0 + DEP + .08; bg = lib.bm_of(GG)
     from mathutils import Vector
     hw, zb, hs = 3.2, PL, 4.6
     for k in range(10):
@@ -132,7 +144,7 @@ def songen(SOF):
     jg._q(bg, (gx + .05, -hw, zb), (gx + .05, hw, zb), (gx + .05, hw, zb + hs), (gx + .05, -hw, zb + hs))
     for y in (-4.6, 4.6): jg.column(gx + .9, y, PL, 7.6, r=.5)
     box(gx + .5, 0, PL + 7.6, 2.0, 11.6, .6, ST)
-    for i in range(3): box(gx + 1.6 + i * .45, 0, 0, .45, 9.0, PL * (3 - i) / 3, G2)
+    for i in range(3): box(gx + .8 + i * .45, 0, 0, .45, 9.0, PL * (3 - i) / 3, G2)
 
 for i, key in enumerate(ORDER):
     SOF = setup()

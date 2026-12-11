@@ -199,7 +199,7 @@ def wall(p0, p1, z0, z1, mw, t=.5):
     box(c.x, c.y, z0, L, t, z1 - z0, mw, rz=math.atan2(u.y, u.x))
     return u, nrm
 
-def windows(p0, p1, z0, fh, floors, cols, ww=1.3, wh=2.1, arch_top=False, arch_floors=(), sill=.9, frame=True, skip=(), out=0.0, surround=True):
+def windows(p0, p1, z0, fh, floors, cols, ww=1.3, wh=2.1, arch_top=False, arch_floors=(), sill=.9, frame=True, skip=(), out=0.0, surround=True, transom=True):
     """在墙 p0→p1 外面贴窗：玻璃板 + 白石窗套 + 窗台；arch_floors 里的层做半圆拱顶"""
     a, b = Vector((*p0, 0)), Vector((*p1, 0)); d = b - a; L = d.length; u = d / L; nrm = Vector((u.y, -u.x, 0))
     rz = math.atan2(u.y, u.x); mg, ms = m('glass'), m('stone')
@@ -219,7 +219,7 @@ def windows(p0, p1, z0, fh, floors, cols, ww=1.3, wh=2.1, arch_top=False, arch_f
             mw = bm_of(ms); cm = c + nrm * .02           # 白色窗框：一竖一横两根窗棂（各一片）
             _q(mw, tuple(cm - u * .05 + Vector((0, 0, zb))), tuple(cm + u * .05 + Vector((0, 0, zb))), tuple(cm + u * .05 + Vector((0, 0, zb + h + (ww / 2 if arch else 0)))), tuple(cm - u * .05 + Vector((0, 0, zb + h + (ww / 2 if arch else 0)))))
             zt = zb + h * .68
-            _q(mw, tuple(cm - u * hw + Vector((0, 0, zt))), tuple(cm + u * hw + Vector((0, 0, zt))), tuple(cm + u * hw + Vector((0, 0, zt + .1))), tuple(cm - u * hw + Vector((0, 0, zt + .1))))
+            if transom: _q(mw, tuple(cm - u * hw + Vector((0, 0, zt))), tuple(cm + u * hw + Vector((0, 0, zt))), tuple(cm + u * hw + Vector((0, 0, zt + .1))), tuple(cm - u * hw + Vector((0, 0, zt + .1))))
             if surround:     # 白石窗套（总策划 12-11 第二轮：白色窗框和窗套），比窗大一圈，贴在墙和玻璃之间；surround='brick' 时用红砖
                 cb = a + u * s + nrm * (.015 + out)
                 sw, z0s, z1s = ww / 2 + .22, zb - .22, zb + h + .22 + (ww / 2 if arch else 0); bb = bm_of(m('brick' if surround == 'brick' else 'stone'))   # 也只要朝外一片
@@ -241,25 +241,53 @@ def windows(p0, p1, z0, fh, floors, cols, ww=1.3, wh=2.1, arch_top=False, arch_f
                 else:
                     box(cc.x, cc.y, zb + h, ww + .4, .16, .22, ms, rz=rz)               # 窗楣
 
-def arcade(p0, p1, z0, fh, floors, cols, aw=2.6, ah=3.3, mw=None, keystone=True):
+def arcade(p0, p1, z0, fh, floors, cols, aw=2.6, ah=3.3, mw=None, keystone=True, depth=0.0):
     """拱券外廊的立面（嘉庚风格外廊）：沿墙一排半圆拱洞（里面暗色当成廊子深处）+ 白石拱圈 + 拱心石；墙身另外自己砌
-    p0→p1 外侧在右边；每层 cols 个拱"""
+    p0→p1 外侧在右边；每层 cols 个拱。
+    depth > 0：在墙外 depth 米处立一道带拱洞的外廊墙（mw 材质），拱洞有侧壁和拱腹，近看有进深；暗色只铺在原来的墙面上"""
     a, b = Vector((*p0, 0)), Vector((*p1, 0)); d = b - a; L = d.length; u = d / L; nrm = Vector((u.y, -u.x, 0))
-    mv, ms = bm_of(m('void')), m('stone')
+    mv, ms = bm_of(m('void')), m('stone'); sv = nrm * depth
+    bw = bm_of(mw or m('granite')) if depth > 0 else None
+    Z = lambda z: Vector((0, 0, z))
     for f in range(floors):
-        zb = z0 + f * fh + .15
+        zf0, zf1 = z0 + f * fh, z0 + (f + 1) * fh
+        zb = zf0 + .15
         for i in range(cols):
             c = a + u * ((i + .5) / cols * L) + nrm * .03; hw = aw / 2; hs = ah - hw
-            _q(mv, tuple(c - u * hw + Vector((0, 0, zb))), tuple(c + u * hw + Vector((0, 0, zb))), tuple(c + u * hw + Vector((0, 0, zb + hs))), tuple(c - u * hw + Vector((0, 0, zb + hs))))
-            for k in range(6):            # 拱顶半圆（扇形片）+ 白石拱圈
+            _q(mv, tuple(c - u * hw + Z(zb)), tuple(c + u * hw + Z(zb)), tuple(c + u * hw + Z(zb + hs)), tuple(c - u * hw + Z(zb + hs)))
+            arc = [c + u * (math.cos(math.pi * k / 6) * hw) + Z(zb + hs + math.sin(math.pi * k / 6) * hw) for k in range(7)]
+            for k in range(6): _q(mv, tuple(c + Z(zb + hs)), tuple(arc[k]), tuple(arc[k + 1]))
+            if bw is not None:
+                cs = c + sv; half = L / cols / 2
+                A = [p + sv for p in arc]
+                for k in range(6):                      # 拱上的三角墙（拱券到上沿）+ 拱腹
+                    _q(bw, tuple(A[k + 1]), tuple(A[k]), tuple(Vector((A[k].x, A[k].y, zf1))), tuple(Vector((A[k + 1].x, A[k + 1].y, zf1))))
+                    _q(bw, tuple(arc[k]), tuple(arc[k + 1]), tuple(A[k + 1]), tuple(A[k]))
+                for sx in (-1, 1):                      # 拱间墩子正面 + 拱洞侧壁
+                    e0, e1 = cs + u * (sx * hw), cs + u * (sx * half)
+                    q = [e0 + Z(zf0), e1 + Z(zf0), e1 + Z(zb + hs), e0 + Z(zb + hs)]
+                    if sx < 0: q = q[::-1]
+                    _q(bw, *map(tuple, q))
+                    j0, j1 = c + u * (sx * hw), cs + u * (sx * hw)
+                    q = [j0 + Z(zf0), j1 + Z(zf0), j1 + Z(zb + hs), j0 + Z(zb + hs)]
+                    if sx > 0: q = q[::-1]
+                    _q(bw, *map(tuple, q))
+                c = cs                                  # 拱圈、拱心石、壁柱都贴在外廊墙面上
+            for k in range(6):            # 白石拱圈
                 t0, t1 = math.pi * k / 6, math.pi * (k + 1) / 6
-                pa = c + u * (math.cos(t0) * hw) + Vector((0, 0, zb + hs + math.sin(t0) * hw)); pb = c + u * (math.cos(t1) * hw) + Vector((0, 0, zb + hs + math.sin(t1) * hw))
-                _q(mv, tuple(c + Vector((0, 0, zb + hs))), tuple(pa), tuple(pb))
-                r = hw + .14; qa = c + nrm * .02 + u * (math.cos(t0) * r) + Vector((0, 0, zb + hs + math.sin(t0) * r)); qb = c + nrm * .02 + u * (math.cos(t1) * r) + Vector((0, 0, zb + hs + math.sin(t1) * r))
+                r = hw + .14; qa = c + nrm * .02 + u * (math.cos(t0) * r) + Z(zb + hs + math.sin(t0) * r); qb = c + nrm * .02 + u * (math.cos(t1) * r) + Z(zb + hs + math.sin(t1) * r)
                 _strip(ms, qa, qb, .28, nrm)
-            if keystone: cc = c + nrm * .03; _strip(ms, cc + Vector((0, 0, zb + ah - .25)), cc + Vector((0, 0, zb + ah + .3)), .45, nrm)
+            if keystone: cc = c + nrm * .03; _strip(ms, cc + Z(zb + ah - .25), cc + Z(zb + ah + .3), .45, nrm)
             for sx in (-1, 1):                # 拱脚两边的白石壁柱
-                q = c + nrm * .02 + u * (sx * (hw + .2)); _strip(ms, q + Vector((0, 0, zb - .15)), q + Vector((0, 0, zb + hs)), .32, nrm)
+                q = c + nrm * .02 + u * (sx * (hw + .2)); _strip(ms, q + Z(zb - .15), q + Z(zb + hs), .32, nrm)
+    if bw is not None:                        # 两头封边 + 每层外廊墙顶上的白石线脚
+        zt = z0 + floors * fh
+        for e, sg in ((a, -1), (b, 1)):
+            q = [e + Z(z0), e + sv + Z(z0), e + sv + Z(zt), e + Z(zt)]
+            if sg > 0: q = q[::-1]
+            _q(bw, *map(tuple, q))
+        for f in range(1, floors + 1):
+            band(tuple(a + sv)[:2], tuple(b + sv)[:2], z0 + f * fh - .3, ms, h=.3, out=.15)
 
 def band(p0, p1, z, mb, h=.3, out=.18):
     """一道水平线脚"""
