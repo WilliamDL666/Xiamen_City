@@ -1,4 +1,4 @@
-import { match } from './football_rules.js?v=827';
+import { match } from './football_rules.js?v=828';
 // 城市里的比赛只在开赛时建模，退出时销毁整组资源。
 function teamView(ctx, t, m) {
   const T = ctx.THREE,
@@ -86,16 +86,18 @@ function teamView(ctx, t, m) {
       for (let sign of [-1, 1]) {
         const a = sign * stride + (sign > 0 ? Math.sin(p.strike * 9.8) * 1.14 : 0);
         add(shirt, sign * 0.337, 1.205, 0, 0.115, 0.194, 0.14, stride * sign);
-        add(
-          skin,
-          sign * (0.39 + dip * 0.59),
-          0.993 + dip * 0.71,
-          -stride * sign * 0.23,
-          0.092,
-          0.223,
-          0.102,
-          stride * sign,
-        );
+        if (p.spread > 0) add(skin, sign * 0.521, 1.22, 0, 0.238, 0.095, 0.088);
+        else
+          add(
+            skin,
+            sign * (0.39 + dip * 0.59),
+            0.993 + dip * 0.71,
+            -stride * sign * 0.23,
+            0.092,
+            0.223,
+            0.102,
+            stride * sign,
+          );
         add(skin, sign * 0.165, 0.525, 0.14 * Math.sin(a), 0.125, 0.207, 0.124, -a);
         add(shirt, sign * 0.165, 0.68 - 0.402 * Math.cos(a), 0.404 * Math.sin(a), 0.113, 0.21, 0.106, -a);
         add(dark, sign * 0.165, 0.68 - 0.584 * Math.cos(a), 0.584 * Math.sin(a) + 0.066, 0.122, 0.102, 0.199, -a);
@@ -180,9 +182,9 @@ canvas{bottom:4%;right:3%;background:#183834ba}.result{top:36%;min-width:245px;l
 </style><div class="bar"><b class="home">鹭岛</b><strong></strong><b class="away">海风</b><span></span></div>
 <button class="exit btn">退出</button>
 <div class="call"></div><div class="stat"><span></span><i></i></div>
-<div class="help">WASD 移动　Shift 冲刺　J 传球 / 抢断　K 蓄力射门<br>L 直塞　Q 切人　防守时按住 K 逼抢</div>
+<div class="help">WASD 移动　Shift 冲刺　J 传球 / 抢断　K 蓄力射门<br>I 直塞　Q 切人　K 逼抢　Z 换人</div>
 <canvas width="154" height="100"></canvas><div class="pad"><div></div></div>
-<div class="actions"><button class="btn" data-k="KeyQ">切人</button><button class="btn" data-k="ShiftLeft">冲刺</button><button class="btn" data-k="KeyJ">传球</button><button class="btn" data-k="KeyK">射门</button><button class="btn" data-k="KeyL">直塞</button></div><div hidden class="result"></div>`;
+<div class="actions"><button class="btn" data-k="KeyQ">切人</button><button class="btn" data-k="ShiftLeft">冲刺</button><button class="btn" data-k="KeyJ">传球</button><button class="btn" data-k="KeyK">射门</button><button class="btn" data-k="KeyI">直塞</button><button class="btn" data-k="KeyZ">换人</button></div><div hidden class="result"></div>`;
 export function football(ctx, pitch, done) {
   const m = match(),
     view = teamView(ctx, pitch, m),
@@ -222,6 +224,7 @@ export function football(ctx, pitch, done) {
     if (on) keys.add(k);
     else keys.delete(k);
     read();
+    if (k === 'KeyZ' && on) m.requestSub();
     if (k === 'KeyQ' && on) m.switchPlayer();
     if (k === 'KeyK') {
       if (on && m.owner?.team === 0) charge = m.time;
@@ -230,7 +233,7 @@ export function football(ctx, pitch, done) {
         charge = null;
       }
     }
-    if (on && (k === 'KeyJ' || k === 'KeyL')) {
+    if (on && (k === 'KeyJ' || k === 'KeyI')) {
       if (m.owner?.team === 0) m.kick(k === 'KeyJ' ? 'pass' : 'through', input.x, input.z);
       else m.tackle(m.selected);
     }
@@ -314,7 +317,10 @@ export function football(ctx, pitch, done) {
         ':' +
         String(secs % 60).padStart(2, '0'),
     );
-    label('.stat span', player.no + ' 号 · ' + (charge != null ? '蓄力' : attack ? '进攻' : '防守'));
+    label(
+      '.stat span',
+      player.no + (player.yellow ? ' 号 🟨 · ' : ' 号 · ') + (charge != null ? '蓄力' : attack ? '进攻' : '防守'),
+    );
     find('i').style.width =
       100 * (charge != null ? Math.min(1, 0.2 + (m.time - charge) * 1.3) : player.energy) + '%';
     label('.call', m.until > m.time ? m.notice : '');
@@ -361,6 +367,8 @@ export function football(ctx, pitch, done) {
         m.shots.join(' / ') +
         '　　黄牌　' +
         m.cards.join(' / ') +
+        '　红牌　' +
+        m.reds.join(' / ') +
         '<br><button class="btn">返回球场</button>';
       find('.result button').onclick = exit;
     }

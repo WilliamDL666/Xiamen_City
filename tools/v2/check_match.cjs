@@ -96,6 +96,8 @@ fs.writeFileSync('raw/qa1212/match.html', html);
       });
     console.log(await state());
     assert.equal((await state())[0], 22);
+    await p.keyboard.press('z');
+    assert.equal(await p.evaluate(() => __v2.ctx.sports.match.subCount), 1);
     await p.keyboard.down('d');
     await p.keyboard.press('j');
     await p.waitForTimeout(1300);

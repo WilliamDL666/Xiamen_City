@@ -25,6 +25,7 @@ export function match() {
     goals: [0, 0],
     shots: [0, 0],
     cards: [0, 0],
+    reds: [0, 0],
     owner: null,
     selected: null,
     restart: null,
@@ -36,6 +37,10 @@ export function match() {
     place,
     tackle,
     switchPlayer,
+    subCount: 0,
+    subWindows: 0,
+    pending: [],
+    requestSub,
   };
   for (let team = 0; team < 2; team++)
     formation.forEach(([a, b], i) =>
@@ -51,6 +56,7 @@ export function match() {
         run: 0,
         strike: 0,
         dive: 0,
+        spread: 0,
         vx: 0,
         vz: 0,
         wait: 0,
@@ -80,12 +86,51 @@ export function match() {
     origin = null;
     if (!p.team) m.selected = p;
   }
+  // 控球中申请，下一次死球统一执行。中场换人不占用三次换人机会。
+  function requestSub(p = m.selected) {
+    if (m.end || p.red || p.team || !players.includes(p)) return;
+    const index = m.pending.indexOf(p);
+    if (index !== -1) {
+      m.pending.splice(index, 1);
+      say('取消换人');
+      return;
+    }
+    if (m.subCount + m.pending.length >= 5) {
+      say('已用完五个换人名额');
+      return;
+    }
+    if (m.subWindows >= 3 && m.half === 2 && !m.restart?.subWindow) {
+      say('已用完换人机会');
+      return;
+    }
+    m.pending.push(p);
+    if (m.restart) applySubs();
+    else say(p.no + ' 号申请换人 · 下次死球执行');
+  }
+  function applySubs() {
+    if (!m.pending.length) return;
+    const pause = m.restart;
+    if (!pause.interval && !pause.subWindow && m.subWindows >= 3) return;
+    const eligible = m.pending.splice(0).filter((p) => !p.red);
+    if (!eligible.length) return;
+    if (!pause.interval && !pause.subWindow) {
+      m.subWindows++;
+      pause.subWindow = true;
+    }
+    let text = '';
+    for (const p of eligible) {
+      const fresh = 12 + m.subCount++;
+      text += p.no + ' ↓ ' + fresh + ' ↑  ';
+      Object.assign(p, { no: fresh, yellow: 0, energy: 1, wait: 0, dive: 0, strike: 0 });
+    }
+    say('主队换人 · ' + text);
+  }
   function reset() {
     for (let p of players) {
       p.x = p.a * side(p.team);
       p.z = p.b * side(p.team);
       p.yaw = (side(p.team) * Math.PI) / 2;
-      p.vx = p.vz = 0;
+      p.vx = p.vz = p.spread = 0;
     }
   }
   function place(kind, team, x, z, msg = '') {
@@ -128,14 +173,33 @@ export function match() {
         }
       }
     }
+    if (kind === '任意球' || kind === '间接任意球') {
+      const gx = 52.5 * d - x,
+        gz = -z,
+        gap = Math.hypot(gx, gz);
+      if (gap > 10.5 && gap < 32) {
+        const wall = active(1 - team)
+          .filter((p) => !p.keeper)
+          .sort((a, b) => dist(a, spot) - dist(b, spot))
+          .slice(0, 4);
+        wall.forEach((p, i) => {
+          const along = 9.23 / gap,
+            across = ((i - 1.5) * 0.86) / gap;
+          p.x = x + along * gx - across * gz;
+          p.z = z + along * gz + across * gx;
+          p.yaw = Math.atan2(-gx, -gz);
+        });
+      }
+    }
     Object.assign(ball, { x, z, h: 0, vx: 0, vz: 0, vy: 0 });
     taker.x = x - d * 0.48;
     taker.z = z;
     taker.yaw = (d * Math.PI) / 2;
     possess(taker);
     if (team) switchPlayer();
-    m.restart = { kind, team, at: m.time };
+    m.restart = { kind, team, at: m.time, interval: msg.includes('中场') };
     say(msg + kind + ' · ' + (team ? '客队' : '主队'), 2);
+    applySubs();
   }
   function switchPlayer() {
     const options = active(0).filter((p) => !p.keeper && p !== m.selected);
@@ -217,25 +281,40 @@ export function match() {
     p.wait = 0.8;
     const behind = (p.x - q.x) * Math.sin(q.yaw) + (p.z - q.z) * Math.cos(q.yaw) < -0.55;
     if (behind && dist(p, ball) > 1.35) {
-      p.yellow++;
-      m.cards[p.team]++;
-      p.red = p.yellow >= 2;
+      const d = side(q.team),
+        pen = q.x * d >= 36 && Math.abs(q.z) <= 20.16;
+      // 禁区外背后放倒已经单刀的持球人，检查方向及还有没有补防队员。
+      const denial =
+        !pen &&
+        q.x * d > 24 &&
+        Math.abs(q.z) < 10 &&
+        q.vx * d > 2 &&
+        !active(p.team).some((a) => !a.keeper && a !== p && (a.x - q.x) * d > 0 && Math.abs(a.z - q.z) < 11);
+      if (!denial) {
+        p.yellow++;
+        m.cards[p.team]++;
+      }
+      p.red = denial || p.yellow >= 2;
       if (p.red) {
+        m.reds[p.team]++;
         if (active(p.team).length < 7) {
           m.end = true;
           say('场上人数不足', 10);
           return;
         }
+        if (p.keeper) {
+          const backup = active(p.team)[0];
+          Object.assign(backup, { keeper: true, a: -50, b: 0, x: -side(p.team) * 50, z: 0 });
+        }
         if (!p.team) switchPlayer();
       }
-      const d = side(q.team),
-        pen = q.x * d >= 36 && Math.abs(q.z) <= 20.16;
+
       place(
         pen ? '点球' : '任意球',
         q.team,
         pen ? d * 41.5 : q.x,
         pen ? 0 : q.z,
-        p.red ? '两黄变红 · ' : '黄牌 · ',
+        denial ? '破坏明显进球机会 · 红牌 · ' : p.red ? '两黄变红 · ' : '黄牌 · ',
       );
       return;
     }
@@ -305,6 +384,8 @@ export function match() {
       p.strike = Math.max(0, p.strike - dt);
       p.dive = Math.max(0, p.dive - dt);
       p.wait -= dt;
+      p.spread = Math.max(0, p.spread - dt);
+      if (!p.keeper && p === m.selected && input.sprint && input.press && own?.team === 1) p.spread = 0.38;
       if (p === m.selected && !(p === passTo && !input.x && !input.z)) {
         let dx = input.x || 0,
           dz = input.z || 0;
@@ -349,7 +430,7 @@ export function match() {
       p.vz = dz * scale;
       p.x = limit(p.x + p.vx * dt, 52.4);
       p.z = limit(p.z + p.vz * dt, 33.9);
-      if (p.strike <= 0 && n > 0.13) p.yaw = Math.atan2(dx, dz);
+      if (p.strike <= 0 && n > 0.13 && !(p.spread > 0 && !own && r < 1.8)) p.yaw = Math.atan2(dx, dz);
       p.run += Math.hypot(p.vx, p.vz) * dt * 2.6;
       if (near && own && !att && r < 1.4 && nextChallenge <= 0 && immune <= 0) {
         tackle(p);
@@ -386,10 +467,28 @@ export function match() {
       boundary();
     } else {
       flight += dt;
+      const oldX = ball.x,
+        oldZ = ball.z,
+        oldH = ball.h;
       ball.x += ball.vx * dt;
       ball.z += ball.vz * dt;
       ball.h += ball.vy * dt;
       ball.vy -= 9.81 * dt;
+      // 在球穿过球门线的子帧求交点，避免蓄满力后跨过细门柱。
+      if (Math.abs(oldX) < 52.5 && Math.abs(ball.x) >= 52.5) {
+        const sign = Math.sign(ball.x),
+          alpha = (sign * 52.5 - oldX) / (ball.x - oldX);
+        const zHit = Math.abs(oldZ + (ball.z - oldZ) * alpha),
+          hHit = 0.11 + oldH + (ball.h - oldH) * alpha;
+        const bar = Math.abs(hHit - 2.44) <= 0.166 && zHit < 3.79;
+        if (bar || (Math.abs(zHit - 3.66) <= 0.166 && hHit < 2.6)) {
+          ball.x = 52.29 * sign;
+          ball.vx *= -0.56;
+          if (bar) ball.vy = -Math.abs(ball.vy) - 1;
+          else ball.vz += Math.sign(ball.z) * (zHit < 3.66 ? -3 : 3);
+          say(bar ? '击中横梁' : '击中门柱');
+        }
+      }
       if (ball.h < 0) {
         ball.h = 0;
         ball.vy = Math.abs(ball.vy) * 0.32;
@@ -403,12 +502,32 @@ export function match() {
           (p) =>
             !p.red &&
             !(p === last && flight < 0.32) &&
-            dist(p, ball) < (p.keeper && p.x * side(p.team) < -36 ? 1.67 : 1.02) &&
-            ball.h < (p.keeper ? 2.03 : 1.33),
+            dist(p, ball) <
+              (p.keeper && p.x * side(p.team) < -36 && Math.abs(p.z) < 20.16 && p.team !== last.team
+                ? 1.67
+                : 1.02) &&
+            ball.h <
+              (p.keeper && p.x * side(p.team) < -36 && Math.abs(p.z) < 20.16 && p.team !== last.team
+                ? 2.03
+                : 1.33),
         ),
         ball,
       );
       if (receiver) {
+        // 冲刺逼抢时张开的上臂才扩大防守范围；贴身手臂不判罚。
+        if (receiver.spread > 0 && last.team !== receiver.team && !receiver.keeper) {
+          const dx = ball.x - receiver.x,
+            dz = ball.z - receiver.z;
+          const lateral = Math.abs(dx * Math.cos(receiver.yaw) - dz * Math.sin(receiver.yaw));
+          const forward = Math.abs(dx * Math.sin(receiver.yaw) + dz * Math.cos(receiver.yaw));
+          const d = side(last.team);
+          if (lateral > 0.4 && lateral < 0.83 && forward < 0.36 && Math.abs(ball.h + 0.11 - 1.22) < 0.206) {
+            const pen = ball.x * d >= 36 && Math.abs(ball.z) <= 20.16;
+            place(pen ? '点球' : '任意球', last.team, pen ? 41.5 * d : ball.x, pen ? 0 : ball.z, '手球 · ');
+            return;
+          }
+        }
+        if (receiver.spread > 0 && ball.h > 0.82 && dist(receiver, ball) > 0.405) return;
         if (offside.includes(receiver)) {
           place('间接任意球', 1 - receiver.team, receiver.x, receiver.z, '越位 · ');
           return;
@@ -417,7 +536,12 @@ export function match() {
           place('间接任意球', 1 - receiver.team, receiver.x, receiver.z, '二次触球 · ');
           return;
         }
-        if (receiver.keeper && last.team !== receiver.team) {
+        if (
+          receiver.keeper &&
+          last.team !== receiver.team &&
+          receiver.x * side(receiver.team) < -36 &&
+          Math.abs(receiver.z) < 20.16
+        ) {
           receiver.dive = 0.5;
           say('门将扑救');
         }
