@@ -11,8 +11,8 @@
 // 对外：ctx.cruiseRide = {buy, ckLabel, passText, boardPos, onBoard, sailing, state, R, dbg}
 // 网址带 ?nocruiseride 关掉（cruise.js 那边判断），回到原来「值机 → 登船 → 甲板」的流程
 
-import {ROUTES, prepareRoutes, posAt, hhmm, nextDeparture, validTicket, dayText} from './cruise_routes.js?v=816';
-import {makeCruiseBooking} from './cruise_booking.js?v=816';
+import {ROUTES, prepareRoutes, posAt, hhmm, nextDeparture, validTicket, dayText} from './cruise_routes.js?v=817';
+import {makeCruiseBooking} from './cruise_booking.js?v=817';
 const VMAX = 9, ACC = .25, STOP_S = 40, FF = 6;   // 航速 9 米 / 秒，加减速 0.25 米 / 秒²，景点停 40 秒，Shift 快进 ×6
 const FALLBACK = {haicang: '海沧大桥', gly_west: '鼓浪屿西 · 日光岩', shuzhuang: '菽庄花园', zcg: '皓月园 · 郑成功像', lujiang: '鹭江', skyline: '鹭江道天际线', twin: '双子塔灯光秀', gly_night: '鼓浪屿夜景', yanwu: '演武大桥 · 沙坡尾', hulishan: '胡里山近海', jinxia: '金厦方向海面'};
 
@@ -105,8 +105,9 @@ export async function makeCruiseRide(ctx) {
   D.ia.ia_guide = D.ia.ia_guide || [-22, 3.2, 44.06, 0];
   D.ia.ia_lift_prom = D.ia.ia_lift_prom || [-98, 12.4, 14.08, 0];
   const locW = (X, Y, Z) => {const [x, z] = CS.S2W(X, Y); return [x, Z, z];};
-  const LAND = [-13.9, -6.2, 44.06];   // 泳池南边、躺椅那排里侧
-  const boardPos = () => {const [x, y, z] = locW(...LAND), [px, , pz] = locW(-13.9, 0, 44.06); return [x, y, z, Math.atan2(px - x, pz - z)];};
+  const newEntry = CS.interior && !new URLSearchParams(location.search).has('oldharbour');
+  const LAND = newEntry ? [-5, 0, 14.08] : [-13.9, -6.2, 44.06];
+  const boardPos = () => {const [x, y, z] = locW(...LAND), [px, , pz] = locW(...(newEntry ? [10,0,14.08] : [-13.9,0,44.06])); return [x, y, z, Math.atan2(px - x, pz - z)];};
   // 甲板导览：船上能玩的点（局部坐标的站位；不写就站在互动点上）
   const DECK = [['ia_buffet', '🍲', '自助餐', '丽都甲板船头那边', [41.6, 0]], ['ia_bar', '🍹', '吧台', '泳池旁的圆吧台', [32.5, 0]], ['ia_pool', '🏊', '泳池', '07:00–19:00 开放', [-13.9, -6.2]],
     ['ia_hottub_1', '♨️', '按摩池', '泡一泡回体力', [14, -5.2]], ['ia_shuffle', '🥌', '沙狐球', '¥10 一局，和电脑比三回合'], ['ia_shop', '🛍️', '纪念品亭', '船长帽、明信片', [-65.5, 4.6]],
@@ -114,22 +115,35 @@ export async function makeCruiseRide(ctx) {
   const LIFE = CS.interior;
   if (LIFE) DECK.unshift(['ia_lift_top', '☀️', '顶层 · 丽都泳池甲板', '泳池、躺椅、池畔酒吧与散步游客', [-20.5, -3.2]], ['ia_lobby', '🏛️', '5层 · 中庭大堂', '挑空中庭、服务前台与散步甲板出口'], ['ia_cabin', '🛏️', '7层 · 我的705海景房', '客房走廊 · 床边按F睡觉，舷窗看海'], ['ia_dining', '🍽️', '9层 · 海景自助餐厅', '在取餐台按F吃饭，船票含一次'], ['ia_theatre', '🎭', '11层 · 星海剧场', '座椅、舞台与海上之夜表演']);
   const deckList = (lift = false) => lift && LIFE ? LIFE.floors.map(f => ({k: '_lift_' + f.k, ic: '↕️', n: f.n, d: '乘电梯前往本层'})).concat([{k: '_lift_ia_lift_prom', ic: '🚪', n: '散步甲板 · 舷梯口', d: '靠港时可以下船'}]) : DECK.map(([k, ic, n, d]) => ({k, ic, n, d})).concat(R.st === 'dock' ? [...(R.tk ? [{k: '_depart', ic: '🕒', n: '跳到本班开船', d: passText()}] : []), {k: '_off', ic: '🚪', n: '下船', d: '回到候船厅（靠港时才能下）'}] : []);
-  function standAt(X, Y, Z, fx, fy) {const P = P_(); if (!P) return; const [x, y, z] = locW(X, Y, Z), [tx, , tz] = locW(fx, fy, Z); P.x = x; P.z = z; P.y = y; P.yaw = Math.atan2(tx - x, tz - z); P.pitch = 0;}
+  function standAt(X, Y, Z, fx, fy) {const P = P_(); if (!P) return; const [x, y, z] = locW(X, Y, Z), [tx, , tz] = locW(fx, fy, Z); Object.assign(P,{air:false,vy:0,jT:0,land:0}); P.x = x; P.z = z; P.y = y; P.yaw = Math.atan2(tx - x, tz - z); P.pitch = 0;}
   function deckGo(k) {
     if (k.startsWith('_lift_')) {liftTo(k.slice(6)); return;}
     if (k === '_depart') {skipToDeparture(); return;}
     if (k === '_off') {if (R.st !== 'dock') {toast('船在海上', '靠港以后再下船'); return;} R.onboard = false; R.seat = null; T.offShip(); return;}
     const it = DECK.find(o => o[0] === k), a = D.ia[k]; if (!it || !a) return; if (R.seat) R.seat = null;
-    const [X, Y] = it[4] || [a[0], a[1]]; standAt(X, Y, a[2], a[0], a[1]); toast(`到了 · ${it[2]}`, '按 F 开始');}
+    const [X, Y] = it[4] || [a[0], a[1]]; endScope();
+    if (newEntry && k === 'ia_lift_top') standAt(-18,-4,44.06,-7,0);
+    else if (newEntry && k === 'ia_dining') standAt(15,0,26.08,25,6);
+    else if (newEntry && !it[4]) standAt(X,Y,a[2],X+Math.cos(a[3]||0),Y+Math.sin(a[3]||0));
+    else standAt(X, Y, a[2], a[0], a[1]);
+    toast(`到了 · ${it[2]}`, '按 F 开始');}
   const openLift = () => {if (LIFE && ctx.play) ctx.play.open({deck: true, lift: true}); else liftTo(!onShip(P_()) || P_().y < 40);};
   function liftTo(top) {if (LIFE && typeof top === 'string' && top !== 'ia_lift_prom') {const f = LIFE.floors.find(f => f.k === top); if (!f) return; R.seat = null; endScope(); doCut('<div>电梯运行中</div><small>' + f.n + '</small>', 2.1, () => standAt(f.z > 43 ? -20.5 : -22, f.z > 43 ? -3.2 : 4.5, f.z, -10, f.z > 43 ? -3.2 : 4.5), () => toast('电梯到了 · ' + f.n, '楼梯也能逐层步行 · Y打开船上导览')); return;}
     if (top === 'ia_lift_prom') top = false; if (R.seat) R.seat = null; if (top) {standAt(-20.5, -3.2, 44.06, -13.9, -3.2); toast('电梯到了 · 顶层丽都甲板', '泳池、自助餐、沙狐球都在这层 · 旁边的「甲板导览」能直接过去');}
     else {standAt(-99.5, 12.4, 14.08, -104, 14.6); toast('电梯到了 · 散步甲板', R.st === 'dock' ? '舷梯口就在旁边，按 F 下船' : '船在海上，靠港以后舷梯口才开');}}
   function onBoard(skip = false) {R.onboard = true; R.seat = null;
     if (skip && skipToDeparture()) return;
+    if (newEntry) {toast('欢迎登船 · 5 层中庭', '点「船内楼层」前往客房、餐厅、剧场或泳池甲板' + (R.tk ? ' · '+passText() : '')); return;}
     if (!R.tk) {toast('欢迎登船！这里是顶层甲板', '今天没买船票 · 随便逛逛 · 下船：坐电梯到散步甲板，舷梯口按 F'); return;}
     const left = Math.round(R.tk.at - now());
     toast('欢迎登船！这里是顶层甲板', `泳池、自助餐、沙狐球都在这层 · ${passText()}${left > 0 ? ` · 还有 ${left} 分钟开船，按住 Shift 快进` : ''} · 电梯旁的「甲板导览」能直接过去`);}
+
+  const floorsBtn = document.createElement('button');
+  floorsBtn.id='shipFloors'; floorsBtn.hidden=true;
+  floorsBtn.style.cssText='position:fixed;z-index:34;left:14px;bottom:clamp(108px,19vh,180px);padding:11px 17px;border:2px solid #f2b578;background:#fff8e9;color:#733c21;font:bold 15px system-ui;border-radius:21px;cursor:pointer;box-shadow:0 3px 12px #35241135';
+  floorsBtn.textContent='船内楼层  ↑↓';
+  floorsBtn.onclick=()=>{if(!floorsBtn.hidden) ctx.play?.open({deck:true});};
+  document.body.appendChild(floorsBtn);
 
   // ---- 开船、航行、靠港 ----
   const P_ = () => ctx.__P;
@@ -231,7 +245,7 @@ export async function makeCruiseRide(ctx) {
       act: () => {const [n, p, d] = SHOP[shopI++ % SHOP.length]; const r = use({n, p, kind: 'bag', id: n, d}); if (!r.ok) {no(r); return;} beep(1300); toast('买了' + n, `¥${p} · 放进背包（现在有 ${r.count} 件）`);}},
     {k: 'ia_shuffle', r: 2.6, label: () => ['玩沙狐球', '¥10 一局 · 和电脑比三回合'], act: () => {
       if (shuffleOpen) return;
-      import('./shuffle.js?v=816').then(m => {if (!m.openShuffle) throw 0; if (!W() || !W().spend(10, '鼓浪屿号 · 沙狐球')) {no({msg: '钱不够：一局 ¥10'}); return;}
+      import('./shuffle.js?v=817').then(m => {if (!m.openShuffle) throw 0; if (!W() || !W().spend(10, '鼓浪屿号 · 沙狐球')) {no({msg: '钱不够：一局 ¥10'}); return;}
         // 再来一局也收 ¥10，钱不够就不开新局（shuffle.js 的 onAgain 钩子）
         // C 模式（玩法设计 12-03）：站到发球线、镜头顺着球道看，面板不盖黑遮罩、球道靠右；面板关掉（离开 / Esc）就放人
         {const a = D.ia.ia_shuffle; R.seat = {X: a[0], Y: a[1], Z: a[2], k: 'ia_shuffle', kind: 'game'}; if (window.xmUI && xmUI.hold) xmUI.hold('shuffle'); if (ctx.panelMode) ctx.panelMode('shuffle', true); const w = iaW('ia_shuffle'), P = P_(); P.yaw = w[3]; P.pitch = -.25;}
@@ -277,8 +291,10 @@ export async function makeCruiseRide(ctx) {
     if (R.scope) {R.scope.t -= dt; R.scope.cam.fov = 14; R.scope.cam.updateProjectionMatrix(); if (R.scope.t <= 0) {endScope(); getUp();}}
     if (R.seat && R.seat.kind === 'game' && !document.querySelector('[id^="shfl"]')) {R.seat = null; shuffleOpen = null; if (window.xmUI && xmUI.release) xmUI.release('shuffle'); if (ctx.panelMode) ctx.panelMode('shuffle', false);}   // 沙狐球面板关了：放人
     if (R.seat && R.seat.kind !== 'scope' && R.seat.kind !== 'game' && ctx.game && ctx.game.rest) ctx.game.rest(dt, 1.5);
-    // 顶部航次条
     const here = onShip(P);
+    const hideFloors = !newEntry || !ctx.play || !here || ctx.getMode?.() !== 'walk' || !!cut || booking.busy() || !!R.scope || R.seat?.kind==='game';
+    if (floorsBtn.hidden !== hideFloors) floorsBtn.hidden = hideFloors;
+    // 顶部航次条
     if (here && (R.tk || R.st !== 'dock')) {
       let l2 = '';
       if (R.st === 'dock') {const m = Math.ceil(R.tk.at - now()); l2 = m > 0 ? `${dayText(R.tk.at, now())} ${hhmm(R.tk.at)} 开船 · 还有 ${m} 游戏分钟 · Y 导览可跳到开船 / Shift 快进` : '马上开船';}

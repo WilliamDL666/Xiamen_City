@@ -8,7 +8,7 @@
 export async function makeLakeEdge(ctx, lakeMat) {
   if (/[?&]oldlake\b/.test(location.search)) return null;
   const {THREE: T, ground, img, scene, U} = ctx;
-  const D = await fetch('data/lake_edge.json?v=816').then(r => r.json()).catch(() => null);
+  const D = await fetch('data/lake_edge.json?v=817').then(r => r.json()).catch(() => null);
   if (!D) return null;
   const WMAP = {4: 3, 3: 2, 2: 1.2, 1: .6, 0: 0};
   const CELL = 512, cells = new Map();

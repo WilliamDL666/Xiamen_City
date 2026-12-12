@@ -7,9 +7,9 @@
 // 坐标：x 东、z 南；航站楼自己的坐标 s 沿长边（朝南为正）、t 横向（朝海为正）。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeFolk} from './toyfolk.js?v=816';
-import {CRUISE_ART} from './ui_art.js?v=816';
-import {ROUTES as LOCAL_ROUTES, hhmm} from './cruise_routes.js?v=816';
+import {makeFolk} from './toyfolk.js?v=817';
+import {CRUISE_ART} from './ui_art.js?v=817';
+import {ROUTES as LOCAL_ROUTES, hhmm} from './cruise_routes.js?v=817';
 
 export function makeCruiseTerminal(ctx, S, ship) {
   const {THREE, scene} = ctx;
@@ -70,7 +70,7 @@ export function makeCruiseTerminal(ctx, S, ship) {
   // 这几段照旧跑（挡人用的 blk()、屋面高度这些还要），只是 shell = true 时几何不再加进场景；室内照旧
   let shell = false;
   const acc = new Map(), add = (geo, m) => {if (shell) return geo; let a = acc.get(m); if (!a) acc.set(m, a = []); a.push(geo.index ? geo.toNonIndexed() : geo); return geo;};
-  ctx.GL && ctx.GL.loadAsync('../assets/bld/cterm.glb?v=816').then(gl => fetch('../assets/bld/cterm.json?v=816').then(r => r.json()).then(j => {
+  ctx.GL && ctx.GL.loadAsync('../assets/bld/cterm.glb?v=817').then(gl => fetch('../assets/bld/cterm.json?v=817').then(r => r.json()).then(j => {
     const done = new Set();
     gl.scene.traverse(o => {if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; const m = o.material; if (done.has(m)) return; done.add(m); m.userData.toy = true;
       if (m.userData.glass) {m.envMapIntensity = .9; m.emissive = new THREE.Color('#ffd59a'); m.emissiveIntensity = 0; ctx.onTod && ctx.onTod.push(t => {m.emissiveIntensity = .3 * t.night;});}
@@ -389,8 +389,8 @@ export function makeCruiseTerminal(ctx, S, ship) {
   // 生图建模 12-03：换成 Blender 建的「鼓浪屿号」（cruise_ship.js：船身、10 层上层建筑、丽都甲板 44 米和这里 DECK 同高、能走的甲板和楼梯）；
   //   下面这层旧的程序甲板（玻璃栏杆、躺椅、泳池、汽笛台）只在网址带 ?oldship 时才建；登船 toDeck、下船、汽笛、泳池、躺椅这些交互（DIA）照旧
   const OLDSHIP = /oldship/.test(location.search);
-  if (ship && !OLDSHIP) import('./cruise_ship.js?v=816').then(m => {ctx.cruiseShip = m.makeCruiseShip(ctx, ship);}).catch(e => console.error('邮轮（新）', e));
-  if (ship && !OLDSHIP && !/nocruiseride/.test(location.search)) import('./cruise_ride.js?v=816').then(m => m.makeCruiseRide(ctx)).catch(e => console.error('坐邮轮', e));   // 玩法设计 12-03：买票、开船环鼓浪屿 / 鹭江夜游、广播、船上玩的（cruise_ride.js）
+  if (ship && !OLDSHIP) import('./cruise_ship.js?v=817').then(m => {ctx.cruiseShip = m.makeCruiseShip(ctx, ship);}).catch(e => console.error('邮轮（新）', e));
+  if (ship && !OLDSHIP && !/nocruiseride/.test(location.search)) import('./cruise_ride.js?v=817').then(m => m.makeCruiseRide(ctx)).catch(e => console.error('坐邮轮', e));   // 玩法设计 12-03：买票、开船环鼓浪屿 / 鹭江夜游、广播、船上玩的（cruise_ride.js）
   if (ship && OLDSHIP) {
     ctx.surfaces.push((x, z, yNow) => {if (yNow < DECK - 6) return null; const [a, b] = toShip(x, z); return a > dA0 && a < dA1 && Math.abs(b) < dB ? DECK : null;});
     (ctx.freeZones = ctx.freeZones || []).push((x, z, y) => {if (y < DECK - 6) return false; const [a, b] = toShip(x, z); return a > dA0 - 2 && a < dA1 + 2 && Math.abs(b) < dB + 2;});
@@ -441,7 +441,7 @@ export function makeCruiseTerminal(ctx, S, ship) {
   const ov = document.createElement('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;flex-direction:column;background:radial-gradient(#173a5a,#04101c);color:#f3e6c8;font:600 30px "Microsoft YaHei",sans-serif;letter-spacing:6px;pointer-events:none;opacity:0';
   document.body.appendChild(ov); let fx = null;
   const cut = (html, dur, mid, end) => {fx = {t: 0, dur, mid, end, done: false}; ov.innerHTML = html; ov.style.display = 'flex';};
-  const toDeck = (skip = false) => cut('<div>登船</div><div style="font:15px Microsoft YaHei;margin-top:16px;letter-spacing:2px;opacity:.8">走过登船廊道和廊桥 · 上到顶层甲板</div>', 3.2, () => {const P = P_(), bp = ctx.cruiseRide && ctx.cruiseRide.boardPos(); if (bp) {P.x = bp[0]; P.y = bp[1]; P.z = bp[2]; P.yaw = bp[3]; P.pitch = 0; return;} const [x, z] = SPw(-20, 0); P.x = x; P.z = z; P.y = DECK; P.yaw = yawW(Math.cos(ship.face), -Math.sin(ship.face)); P.pitch = 0;},
+  const toDeck = (skip = false) => cut('<div>登船</div><div style="font:15px Microsoft YaHei;margin-top:16px;letter-spacing:2px;opacity:.8">走过登船廊桥 · 进入鼓浪屿号</div>', 3.2, () => {const P = P_(), bp = ctx.cruiseRide && ctx.cruiseRide.boardPos(); if (bp) {P.x = bp[0]; P.y = bp[1]; P.z = bp[2]; P.yaw = bp[3]; P.pitch = 0; return;} const [x, z] = SPw(-20, 0); P.x = x; P.z = z; P.y = DECK; P.yaw = yawW(Math.cos(ship.face), -Math.sin(ship.face)); P.pitch = 0;},
     () => {horn(); if (ctx.cruiseRide) ctx.cruiseRide.onBoard(skip); else toast('欢迎登船！', '顶层甲板 · 对面就是海沧大桥和鼓浪屿 · 船头有汽笛 · 船尾按 F 下船'); ctx.emit && ctx.emit('cruise', 'board');});   // 玩法设计 12-03：上船以后（开船、广播、船上玩的）交给 cruise_ride.js
   const offShip = () => cut('<div>下船</div>', 2.4, () => {const P = P_(), [x, z] = toW(GS - 4, GT); P.x = x; P.z = z; P.y = g; P.yaw = yawL(-1, 0); P.pitch = 0; pass = null; cleared = false;}, () => toast('回到候船厅', '欢迎再来 · 再上船要重新值机、过安检'));
   const openCheckin = () => {

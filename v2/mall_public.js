@@ -1,4 +1,4 @@
-import {mallDetail, evergreen, parcel, leaves} from './mall_refine.js?v=816';
+import {mallDetail, evergreen, parcel, leaves} from './mall_refine.js?v=817';
 // ---------- 商场公共区（地编 2026-12-12，总策划：商场第 ④ 批，万象城 / SM 一期 / SM 二期一起做）----------
 // 由 mall_finish.js 在找到商场后调一次：makeMallPublic(ctx, I, cfg)。不改各商场自己的文件。
 // 先在每层按 2 米网格探出「能站、不挡人、四周空」的走廊点（商场自己的 surface / blocker），能进去的店里（WALK）不算；然后：
@@ -7,7 +7,7 @@ import {mallDetail, evergreen, parcel, leaves} from './mall_refine.js?v=816';
 //   · 中庭：悬挂装置（几十颗暖光球挂在细线上，螺旋排开）；没有中庭的 SM 一期在横街放一组节日堆头（礼盒 + 小树）
 //   · 逛街的人：toyfolk 实例化，每层 20～40 人，提着购物袋在走廊点之间慢慢走（只在商场离镜头近时才动）
 // ?oldpublic 关
-import {makeFolk} from './toyfolk.js?v=816';
+import {makeFolk} from './toyfolk.js?v=817';
 
 export function makeMallPublic(ctx, I, cfg) {
   const T = ctx.THREE;
