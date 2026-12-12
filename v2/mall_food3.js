@@ -2,8 +2,8 @@
 // 店名避开 Codex 中山路打工店「鹭岛茶语」「月华沙茶面」和夜市「阿海烧烤」。质感、玩法、教程跟 mall_food.js 的烤肉、火锅同一套：
 // 柜台 + 设备 + 菜单墙 + 店员 + 坐着的客人；「自己做」第一次进店默认出教程小卡片（foodTutorial，Codex 的 ctx.tutorial 好了自动切过去）
 // 接口同 makeYakiniku(ctx, H, F, w)：F 店框（原点门面中点、+v 往店里），w = {k, hw, D, name, where, floorY}
-import {foodKit, cookMat, patTex, puffs, noiseLoop, blip, doorWatch, receipt, cabinet, menuWall, foodTutorial, soupMat} from './mall_food.js?v=797';
-import {fridge, tableSet, photoMenu, thumbsOf, dishOf, bake} from './food_props.js?v=797';
+import {foodKit, cookMat, patTex, puffs, noiseLoop, blip, doorWatch, receipt, cabinet, menuWall, foodTutorial, soupMat} from './mall_food.js?v=795';
+import {fridge, tableSet, photoMenu, thumbsOf, dishOf, bake} from './food_props.js?v=795';
 
 const PI = Math.PI;
 const rep = (m, x, y) => {const t = m.map; if (t) {t.wrapS = t.wrapT = 1000; t.repeat.set(x, y); t.needsUpdate = true;} return m;};   // 1000 = RepeatWrapping
@@ -65,7 +65,8 @@ export function makeChuanr(ctx, H, F, w) {
   // 天花一串串暖光灯泡 + 红灯笼
   const bulbM = M('#ffe2a0', {emissive: '#ffcf70', emissiveIntensity: 1.6});
   for (const v of [1.6, 3.4, 5.2]) {F.b(0, v, 2 * hw - .6, .006, .006, 2.62, M('#222')); for (let i = 0; i < 9; i++) {const u = -hw + .5 + i * (2 * hw - 1) / 8; F.s(u, 2.56 - Math.sin(i / 8 * PI) * .08, v, .028, bulbM);}}
-  for (const [u, v] of [[-2.6, 1.2], [-.4, 1.2], [-2.6, 4.0], [-.4, 4.0], [1.6, 6.6]]) lantern(F, KT, u, v, 2.25, 1);
+  // v798：后半间的灯笼原来挂在店中间，正好挡在菜单墙前面——挪到砖墙那侧挂一排（从门口看在菜单右边）
+  for (const [u, v] of [[-2.6, 1.2], [-.4, 1.2], [-(hw - .4), 3.2], [-(hw - .4), 4.9], [-(hw - .4), 6.6]]) lantern(F, KT, u, v, 2.25, 1);
   // ---------- 桌子：长条木桌，中间嵌一条炭槽（不锈钢槽壁 + 通红炭块 + 两根架签子的铁条）----------
   const TB = [{u: -1.55, v: 2.55}, {u: -1.55, v: 5.45}], GW = .64, GD = .2, GY = .8, heats = [];
   const lump = new T.IcosahedronGeometry(.018, 0);
@@ -258,10 +259,31 @@ export function makeTeaDIY(ctx, H, F, w) {
   F.pl(BU + .02, BV, 1.3, .36, 1.75, boardTex(H, KT, 512, 144, TEAL, '#ffffff', 'DIY · 自己摇一杯', '小料 → 冰 → 茶 → 奶 → 糖 → 封口'), PI / 2);
   blk(k, ...F.p(BU, BV), .7, 1.85, F.r);
   const XS = [.62, .37, .12, -.13, -.38, -.62], NAMES = ['小料', '冰', '茶', '鲜奶', '糖浆', '封口摇匀'];
-  // 0 小料：四个不锈钢料盒
-  const binX = i => .74 - i * .085, sphG = new T.SphereGeometry(.0065, 8, 6), boxG = new T.BoxGeometry(.011, .011, .011);
-  TOPS.forEach((t, i) => {gb(binX(i), BY + .045, .1, .08, .05, .12, steel); const m = M(t.c, {roughness: t.id === 'pearl' ? .15 : .4, transparent: !!t.a, opacity: t.a || 1});
-    for (let j = 0; j < 14; j++) {const o = new T.Mesh(t.sh === 's' ? sphG : boxG, j % 2 && t.c2 ? M(t.c2) : m); o.position.set(binX(i) + (Math.random() - .5) * .06, BY + .07, .1 + (Math.random() - .5) * .09); Gd.add(o);}});
+  // 0 小料：v798 一个不锈钢分格料盘（四格：珍珠、椰果、芋圆、布丁），每格堆成小山 + 一把小勺 + 前沿标签；整盘按材质合并
+  const binX = i => .74 - i * .085, sphG = new T.SphereGeometry(.0065, 8, 6), boxG = new T.BoxGeometry(.011, .011, .011), pudG = new T.BoxGeometry(.016, .013, .016);
+  {const tg = new T.Group(); Gd.add(tg); const cx = (binX(0) + binX(3)) / 2, TW = .35, TZ = .1, TD = .135, y0 = BY + .04, rimH = .05;
+    gb(cx, y0 + .004, TZ, TW, .008, TD, steel, tg);   // 盘底
+    for (const sz of [-1, 1]) gb(cx, y0 + rimH / 2, TZ + sz * (TD / 2 - .003), TW, rimH, .006, steel, tg);   // 前后沿
+    for (const sx of [-1, 1]) gb(cx + sx * (TW / 2 - .003), y0 + rimH / 2, TZ, .006, rimH, TD, steel, tg);   // 左右沿
+    for (let i = 0; i < 3; i++) gb(binX(i) - .0425, y0 + rimH / 2 - .004, TZ, .004, rimH - .008, TD - .01, steel, tg);   // 隔板
+    gb(cx, y0 + rimH + .002, TZ - TD / 2 + .003, TW + .004, .004, .012, steel, tg);   // 前沿卷边
+    const BED = {pearl: '#24140c', coco: '#ece4c4', taro: '#7a5f96', pud: '#d9a62e'}, scoop = KT.metal('#c9cdd1', .18);
+    TOPS.forEach((t, i) => {const x0 = binX(i), hx = .036, hz = TD / 2 - .012;
+      gb(x0, y0 + .022, TZ, hx * 2 + .004, .028, hz * 2 + .006, M(BED[t.id], {roughness: t.id === 'pearl' ? .2 : .5}), tg);   // 底下垫满，看着是满满一格
+      const m = M(t.c, {roughness: t.id === 'pearl' ? .12 : t.id === 'coco' ? .15 : .4, transparent: !!t.a, opacity: t.a || 1}), m2 = t.c2 ? M(t.c2, {roughness: .4}) : m;
+      const n = t.id === 'pud' ? 34 : 70, G = t.id === 'pud' ? pudG : t.sh === 's' ? sphG : boxG;
+      for (let j = 0; j < n; j++) {const u = (Math.random() * 2 - 1), w = (Math.random() * 2 - 1), dome = (1 - u * u * .7) * (1 - w * w * .6);
+        const o = new T.Mesh(G, j % 2 && t.c2 ? m2 : m); o.position.set(x0 + u * hx, y0 + .036 + dome * .022 + Math.random() * .004, TZ + w * hz);
+        if (t.sh !== 's') o.rotation.set(Math.random() * .6, Math.random() * PI, Math.random() * .6); else if (t.id === 'taro') o.scale.set(1.15, .8, 1.15);
+        tg.add(o);}
+      const sp = new T.Group(); sp.position.set(x0 + .016, y0 + .062, TZ + .012); sp.rotation.set(-.95, .25, 0); tg.add(sp);   // 小勺：勺头埋在料里，柄斜靠后沿
+      const bowl = new T.Mesh(new T.SphereGeometry(.011, 10, 6, 0, PI * 2, PI / 2, PI / 2), scoop); bowl.scale.set(1, .55, 1.25); sp.add(bowl);
+      const hd = new T.Mesh(new T.CylinderGeometry(.0028, .0028, .1, 6), scoop); hd.position.set(0, .05, .006); sp.add(hd);
+      const cv = document.createElement('canvas'); cv.width = 160; cv.height = 56; const g = cv.getContext('2d');
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, 160, 56); g.fillStyle = t.c2 || t.c; g.fillRect(0, 0, 14, 56); g.fillStyle = TEAL; g.font = 'bold 34px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t.n, 86, 30);
+      const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; const lb = new T.Mesh(new T.PlaneGeometry(.07, .0245), new T.MeshBasicMaterial({map: tx}));
+      lb.position.set(x0, y0 + rimH * .55, TZ - TD / 2 - .0005); lb.rotation.y = PI; Gd.add(lb);});   // 标签朝客人（-z）
+    const out = bake(T, tg); Gd.remove(tg); Gd.add(out);}
   const binSel = new T.Mesh(new T.RingGeometry(.05, .056, 4, 1).rotateX(-PI / 2).rotateY(PI / 4), new T.MeshBasicMaterial({color: '#ffd84a', depthTest: false, transparent: true})); binSel.renderOrder = 5; Gd.add(binSel);
   // 1 冰：冰桶
   gc(XS[1], BY + .02, .1, .07, .065, .1, steel, 18, Gd, true); const iceM = M('#eef8fb', {transparent: true, opacity: .55, roughness: .05}), iceG = new T.BoxGeometry(.014, .014, .014);
@@ -381,7 +403,7 @@ export function makeTeaDIY(ctx, H, F, w) {
     if (S.shakeT > 0) {S.shakeT -= dt; cupG.position.y = BY + .05 + Math.abs(Math.sin(S.shakeT * 30)) * .05; cupG.rotation.z = Math.sin(S.shakeT * 40) * .3;} else {cupG.position.y = BY + .05; cupG.rotation.z = 0;}
     if (c && c.drink) {cupG.position.y += .0; }
     if (S.seated) {cur.position.set(XS[S.st], BY + .051, -.12); cur.material.opacity = .65 + Math.sin(performance.now() / 160) * .25;
-      binSel.visible = S.st === 0; binSel.position.set(binX(S.tsel), BY + .075, .1); teaSel.visible = S.st === 2; teaSel.position.set(urns[S.tea], BY + .23, .12);} else {binSel.visible = teaSel.visible = false;}
+      binSel.visible = S.st === 0; binSel.position.set(binX(S.tsel), BY + .105, .1); teaSel.visible = S.st === 2; teaSel.position.set(urns[S.tea], BY + .23, .12);} else {binSel.visible = teaSel.visible = false;}
   });
   return {S, TOPS, TEAS, CUPS, takeCup, sitDown, stand, act, drink, move, keyFn, checkout, F, Gd, TUT};
 }
@@ -433,7 +455,8 @@ export function makeShacha(ctx, H, F, w) {
   standP(k, F, fu + .55, 2.45, PI, 1, '#f4f1ea');
   ['沙茶面', '大肠', '鱿鱼', '猪肝'].forEach((t, i) => plaque(fu - 1.0 + i * .45, 3.32, t));
   F.b(fu + .05, 3.4, 2.7, 2.35, .08, 0, woodT); F.b(fu + .05, 3.35, 2.7, .1, .04, 2.25, M(RED)); blk(k, ...F.p(fu + .05, 3.4), 2.7, .12, F.r);   // 明档后墙（木隔断），木牌挂在上面
-  for (const [u, v] of [[-1.0, 1.0], [1.9, 5.0], [-.6, 5.6]]) lantern(F, KT, u, v, 2.3, 1.1);
+  // v798：中后部两盏原来挡住菜单墙，挪到右墙（木隔断、红布幡那侧）两盏，从门口看在菜单左边
+  for (const [u, v] of [[-1.0, 1.0], [hw - .35, 4.3], [hw - .35, 6.4]]) lantern(F, KT, u, v, 2.3, 1.1);
   // 座位：三张方木桌 + 长凳，桌上有吃剩的面
   for (const [u, v] of [[1.4, 5.2], [2.9, 6.5], [-1.0, 6.5]]) {F.b(u, v, .8, .04, .8, .72, woodT); for (const e of [-1, 1]) for (const f of [-1, 1]) F.b(u + e * .34, v + f * .34, .05, .72, .05, 0, woodT);
     for (const e of [-1, 1]) F.b(u, v + e * .6, .8, .42, .24, 0, woodT); blk(k, ...F.p(u, v), .9, 1.4, F.r);

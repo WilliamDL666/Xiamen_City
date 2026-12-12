@@ -1,7 +1,7 @@
 // 设计依据：电脑版原生DOM、现有奶油橙界面；游戏会展海岸观光坪，不宣称是真实运营点。
-import {makeAviationModels} from './aviation_models.js?v=797';
-import {makeAirSky} from './air_sky.js?v=797';
-import {HELI_PRICE,HELI_SECONDS,heliOpen,makeHeliRoute,tourSample} from './air_routes.js?v=797';
+import {makeAviationModels} from './aviation_models.js?v=798';
+import {makeAirSky} from './air_sky.js?v=798';
+import {HELI_PRICE,HELI_SECONDS,heliOpen,makeHeliRoute,tourSample} from './air_routes.js?v=798';
 export function makeHeliTour(ctx,canStart){
   if(ctx.heliTour)return ctx.heliTour;const T=ctx.THREE,sky=makeAirSky(ctx),models=ctx.aviationModels||(ctx.aviationModels=makeAviationModels(T)),heli=models.helicopter(),pad={x:9220,z:-2520,y:ctx.ground(9220,-2520)};
   const root=new T.Group();root.name='会展海岸观光停机坪';root.userData.noFarCull=true;root.userData.metroKeep=true;root.position.set(pad.x,pad.y,pad.z);ctx.scene.add(root,heli.root);
