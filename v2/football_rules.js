@@ -1,0 +1,432 @@
+// 105 × 68 米。x 沿球场长轴，z 朝近侧边线。比赛时钟和渲染帧率分离。
+const limit = (x, r) => Math.max(-r, Math.min(r, x)),
+  dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const formation = [
+  [-50, 0],
+  [-32, -24],
+  [-36, -8],
+  [-36, 8],
+  [-32, 24],
+  [-13, -19],
+  [-17, 0],
+  [-13, 19],
+  [-5, -24],
+  [-0.6, 0],
+  [-5, 24],
+];
+export function match() {
+  const players = [],
+    ball = { x: 0, z: 0, h: 0, vx: 0, vz: 0, vy: 0 };
+  const m = {
+    players,
+    ball,
+    time: 0,
+    half: 1,
+    goals: [0, 0],
+    shots: [0, 0],
+    cards: [0, 0],
+    owner: null,
+    selected: null,
+    restart: null,
+    notice: '',
+    until: 0,
+    end: false,
+    step,
+    kick,
+    place,
+    tackle,
+    switchPlayer,
+  };
+  for (let team = 0; team < 2; team++)
+    formation.forEach(([a, b], i) =>
+      players.push({
+        team,
+        a,
+        b,
+        no: i + 1,
+        keeper: i === 0,
+        red: false,
+        yellow: 0,
+        energy: 1,
+        run: 0,
+        strike: 0,
+        dive: 0,
+        vx: 0,
+        vz: 0,
+        wait: 0,
+      }),
+    );
+  const side = (t) => (t ? -1 : 1) * (m.half === 1 ? 1 : -1),
+    active = (t) => players.filter((p) => !p.red && p.team === t);
+  const nearest = (list, target) =>
+    list.reduce((best, p) => (!best || dist(p, target) < dist(best, target) ? p : best), null);
+  let last = null,
+    offside = [],
+    origin = null,
+    passTo = null,
+    flight = 0,
+    immune = 0,
+    nextChallenge = 0;
+  const say = (text, s = 1.8) => {
+    m.notice = text;
+    m.until = m.time + s;
+  };
+  function possess(p) {
+    m.owner = last = p;
+    immune = 0.45;
+    flight = 0;
+    passTo = null;
+    offside = [];
+    origin = null;
+    if (!p.team) m.selected = p;
+  }
+  function reset() {
+    for (let p of players) {
+      p.x = p.a * side(p.team);
+      p.z = p.b * side(p.team);
+      p.yaw = (side(p.team) * Math.PI) / 2;
+      p.vx = p.vz = 0;
+    }
+  }
+  function place(kind, team, x, z, msg = '') {
+    if (kind === '开球') reset();
+    const own = active(team),
+      d = side(team),
+      spot = { x, z },
+      goalie = own.find((p) => p.keeper);
+    const taker =
+      kind === '球门球'
+        ? goalie
+        : nearest(
+            own.filter((p) => !p.keeper),
+            spot,
+          );
+    if (kind === '点球') {
+      let n = 0;
+      for (const p of players)
+        if (p !== taker && !p.red) {
+          if (p.keeper && p.team !== team) {
+            p.x = d * 52.45;
+            p.z = 0;
+          } else if (!p.keeper) {
+            p.x = d * (29 - 2 * (n % 2));
+            p.z = -24 + n++ * 2.8;
+          }
+        }
+    }
+    for (const p of active(1 - team)) {
+      const r = kind === '界外球' ? 2 : 9.15,
+        ds = dist(p, spot);
+      if (kind === '球门球' && p.x * d < -35 && Math.abs(p.z) < 21) p.x = -34 * d;
+      else if (ds < r && kind !== '点球') {
+        const a = ds ? Math.atan2(p.z - z, p.x - x) : 0;
+        p.x = limit(x + Math.cos(a) * (r + 0.2), 52);
+        p.z = limit(z + Math.sin(a) * (r + 0.2), 33);
+        if (dist(p, spot) < r) {
+          p.x = x - Math.sign(x || -d) * r;
+          p.z = z;
+        }
+      }
+    }
+    Object.assign(ball, { x, z, h: 0, vx: 0, vz: 0, vy: 0 });
+    taker.x = x - d * 0.48;
+    taker.z = z;
+    taker.yaw = (d * Math.PI) / 2;
+    possess(taker);
+    if (team) switchPlayer();
+    m.restart = { kind, team, at: m.time };
+    say(msg + kind + ' · ' + (team ? '客队' : '主队'), 2);
+  }
+  function switchPlayer() {
+    const options = active(0).filter((p) => !p.keeper && p !== m.selected);
+    if (m.owner?.team === 0) return;
+    m.selected = nearest(options, ball);
+  }
+  function kick(type, dx = 0, dz = 0, power = 0.55) {
+    const p = m.owner;
+    if (!p || m.end) return;
+    const t = p.team,
+      d = side(t),
+      kind = m.restart?.kind;
+    if (kind === '界外球' || kind === '间接任意球') type = 'pass';
+    if (kind === '点球') type = 'shot';
+    const moving = Math.hypot(dx, dz) > 0.1,
+      shoot = type === 'shot',
+      through = type === 'through';
+    let ax, az, speed;
+    if (shoot) {
+      m.shots[t]++;
+      ax = d * 52.7 - ball.x;
+      az = (dz ? Math.sign(dz) * 2.92 : Math.sin(m.time * 4) * 2.55) - ball.z;
+      speed = 19 + power * 15;
+    } else {
+      let best = -Infinity;
+      for (const q of active(t)) {
+        if (q === p) continue;
+        const l = dist(q, p),
+          vx = q.x - p.x,
+          vz = q.z - p.z;
+        const safety = Math.min(7, dist(q, nearest(active(1 - t), q)));
+        const score =
+          (moving ? ((vx * dx + vz * dz) / l) * 34 : ((d * vx) / l) * 9) +
+          safety * 1.3 -
+          Math.abs(l - (through ? 24 : 13)) * 0.57 -
+          (q.keeper ? 15 : 0);
+        if (score > best) {
+          passTo = q;
+          best = score;
+        }
+      }
+      const lead = through ? 7 : 0;
+      ax = limit(passTo.x + lead * d + passTo.vx * 0.28, 51) - ball.x;
+      az = limit(passTo.z + passTo.vz * 0.28, 33) - ball.z;
+      speed = Math.min(32, 14 + Math.hypot(ax, az) * 0.32);
+      if (!t) m.selected = passTo;
+    }
+    // 越位以出球一刻倒数第二名对手和球的位置为准，接球才吹哨。
+    const line = Math.max(
+      0,
+      ball.x * d,
+      active(1 - t)
+        .map((q) => q.x * d)
+        .sort((a, b) => b - a)[1],
+    );
+    offside = ['界外球', '角球', '球门球'].includes(kind)
+      ? []
+      : active(t).filter((q) => q !== p && q.x * d > line + 0.03);
+    const l = Math.hypot(ax, az) || 1;
+    Object.assign(ball, {
+      vx: (speed * ax) / l,
+      vz: (speed * az) / l,
+      vy: shoot ? 1.3 + power * 5.4 : through ? 4 : kind === '界外球' ? 2 : 0,
+      h: kind === '界外球' ? 1.8 : 0,
+    });
+    p.strike = 0.32;
+    p.yaw = Math.atan2(ax, az);
+    p.wait = 0.28;
+    origin = kind;
+    last = p;
+    m.owner = null;
+    m.restart = null;
+    flight = 0;
+  }
+  function tackle(p) {
+    const q = m.owner;
+    if (!q || q.team === p.team || m.restart || p.wait > 0 || immune > 0 || dist(p, q) > 2.15) return;
+    p.strike = 0.33;
+    p.wait = 0.8;
+    const behind = (p.x - q.x) * Math.sin(q.yaw) + (p.z - q.z) * Math.cos(q.yaw) < -0.55;
+    if (behind && dist(p, ball) > 1.35) {
+      p.yellow++;
+      m.cards[p.team]++;
+      p.red = p.yellow >= 2;
+      if (p.red) {
+        if (active(p.team).length < 7) {
+          m.end = true;
+          say('场上人数不足', 10);
+          return;
+        }
+        if (!p.team) switchPlayer();
+      }
+      const d = side(q.team),
+        pen = q.x * d >= 36 && Math.abs(q.z) <= 20.16;
+      place(
+        pen ? '点球' : '任意球',
+        q.team,
+        pen ? d * 41.5 : q.x,
+        pen ? 0 : q.z,
+        p.red ? '两黄变红 · ' : '黄牌 · ',
+      );
+      return;
+    }
+    if (dist(p, ball) < 1.65) {
+      possess(p);
+      say('抢断', 0.68);
+    }
+  }
+  function boundary() {
+    if (Math.abs(ball.x) > 52.61) {
+      const d = Math.sign(ball.x),
+        attack = side(0) === d ? 0 : 1;
+      if (
+        Math.abs(ball.z) < 3.55 &&
+        ball.h < 2.22 &&
+        origin !== '界外球' &&
+        origin !== '间接任意球' &&
+        (!origin || last.team === attack)
+      ) {
+        m.goals[attack]++;
+        place('开球', 1 - attack, 0, 0, (attack ? '客队' : '主队') + '进球！ ');
+        return true;
+      }
+      if (last.team === attack) place('球门球', 1 - attack, d * 47, Math.sign(ball.z) * 6);
+      else place('角球', attack, d * 52.3, Math.sign(ball.z || 1) * 33.8);
+      return true;
+    }
+    if (Math.abs(ball.z) > 34.11) {
+      place('界外球', 1 - last.team, limit(ball.x, 52), 34 * Math.sign(ball.z));
+      return true;
+    }
+  }
+  function step(dt, input = {}) {
+    if (m.end) return;
+    m.time = Math.min(300, m.time + dt);
+    if (m.time >= 300) {
+      m.end = true;
+      return;
+    }
+    if (m.time >= 150 && m.half === 1) {
+      m.half = 2;
+      place('开球', 1, 0, 0, '中场换边 · ');
+    }
+    if (m.restart) {
+      const age = m.time - m.restart.at;
+      if (age > (m.restart.team ? 1.12 : 4)) kick(m.restart.kind === '点球' ? 'shot' : 'pass');
+      return;
+    }
+    immune -= dt;
+    nextChallenge -= dt;
+    const own = m.owner,
+      close = [0, 1].map((t) =>
+        nearest(
+          active(t).filter((p) => !p.keeper && p !== m.selected && p !== own),
+          ball,
+        ),
+      );
+    for (const p of players) {
+      if (p.red) continue;
+      const d = side(p.team),
+        att = own?.team === p.team,
+        r = dist(p, ball),
+        near = close[p.team] === p;
+      let x = limit(p.a * d + ball.x * 0.67 + (att ? 9 : -4) * d, 48),
+        z = limit(p.b * 0.88 + ball.z * 0.35, 31),
+        speed = 5.9;
+      p.strike = Math.max(0, p.strike - dt);
+      p.dive = Math.max(0, p.dive - dt);
+      p.wait -= dt;
+      if (p === m.selected && !(p === passTo && !input.x && !input.z)) {
+        let dx = input.x || 0,
+          dz = input.z || 0;
+        if (input.press && !att) {
+          dx = ball.x - p.x;
+          dz = ball.z - p.z;
+        }
+        const n = Math.hypot(dx, dz) || 1;
+        x = p.x + (dx / n) * 3;
+        z = p.z + (dz / n) * 3;
+        const sprint = input.sprint && p.energy > 0;
+        speed = sprint ? 9.9 : 7.15;
+        p.energy = Math.max(0, Math.min(1, p.energy + dt * (sprint ? -0.12 : 0.068)));
+      } else if (p === own) {
+        const gap = 52.5 - d * p.x,
+          obstacle = nearest(active(0), p);
+        x = p.x + 5 * d;
+        z = p.z * 0.78 + Math.sin(m.time * 2) * 1.85;
+        speed = 6.6;
+        if (immune <= 0) {
+          if (gap < 18 && Math.abs(p.z) < 16) kick('shot', 0, Math.sin(m.time), 0.66);
+          else if (p.keeper || dist(p, obstacle) < 2.7 || Math.abs(p.z) > 24 || gap < 5)
+            kick('pass', d, -p.z * 0.06);
+        }
+      } else if (p.keeper) {
+        x = -d * (51.5 - Math.max(0, 16 - (52.5 + ball.x * d)) * 0.34);
+        z = limit(ball.z * 0.47, 3);
+        if (!own && r < 6) {
+          z = ball.z;
+          speed = 6.8;
+        }
+      } else if (p === passTo || (!att && near && (!passTo || passTo.team !== p.team))) {
+        x = ball.x + ball.vx * 0.2;
+        z = ball.z + ball.vz * 0.2;
+        speed = 7.8;
+      }
+      const dx = x - p.x,
+        dz = z - p.z,
+        n = Math.hypot(dx, dz),
+        scale = Math.min(speed / Math.max(n, 0.01), 5);
+      p.vx = dx * scale;
+      p.vz = dz * scale;
+      p.x = limit(p.x + p.vx * dt, 52.4);
+      p.z = limit(p.z + p.vz * dt, 33.9);
+      if (p.strike <= 0 && n > 0.13) p.yaw = Math.atan2(dx, dz);
+      p.run += Math.hypot(p.vx, p.vz) * dt * 2.6;
+      if (near && own && !att && r < 1.4 && nextChallenge <= 0 && immune <= 0) {
+        tackle(p);
+        nextChallenge = 0.95;
+        if (m.restart) return;
+      }
+    }
+    for (let i = 0; i < players.length; i++)
+      for (let j = 0; j < i; j++) {
+        const a = players[i],
+          b = players[j];
+        if (a.red || b.red || Math.abs(a.x - b.x) > 1) continue;
+        const r = dist(a, b);
+        if (r >= 0.93 || !r) continue;
+        const s = ((0.93 - r) / r) * 0.5,
+          dx = (a.x - b.x) * s,
+          dz = (a.z - b.z) * s;
+        a.x += dx;
+        b.x -= dx;
+        a.z += dz;
+        b.z -= dz;
+      }
+    const q = m.owner;
+    if (q) {
+      const lead = 0.66 + Math.sin(q.run) * 0.12;
+      Object.assign(ball, {
+        x: q.x + Math.sin(q.yaw) * lead,
+        z: q.z + Math.cos(q.yaw) * lead,
+        vx: 0,
+        vz: 0,
+        vy: 0,
+        h: 0,
+      });
+      boundary();
+    } else {
+      flight += dt;
+      ball.x += ball.vx * dt;
+      ball.z += ball.vz * dt;
+      ball.h += ball.vy * dt;
+      ball.vy -= 9.81 * dt;
+      if (ball.h < 0) {
+        ball.h = 0;
+        ball.vy = Math.abs(ball.vy) * 0.32;
+      }
+      const drag = Math.exp(-dt * (ball.h > 0.04 ? 0.13 : 0.61));
+      ball.vx *= drag;
+      ball.vz *= drag;
+      if (boundary()) return;
+      const receiver = nearest(
+        players.filter(
+          (p) =>
+            !p.red &&
+            !(p === last && flight < 0.32) &&
+            dist(p, ball) < (p.keeper && p.x * side(p.team) < -36 ? 1.67 : 1.02) &&
+            ball.h < (p.keeper ? 2.03 : 1.33),
+        ),
+        ball,
+      );
+      if (receiver) {
+        if (offside.includes(receiver)) {
+          place('间接任意球', 1 - receiver.team, receiver.x, receiver.z, '越位 · ');
+          return;
+        }
+        if (receiver === last && origin) {
+          place('间接任意球', 1 - receiver.team, receiver.x, receiver.z, '二次触球 · ');
+          return;
+        }
+        if (receiver.keeper && last.team !== receiver.team) {
+          receiver.dive = 0.5;
+          say('门将扑救');
+        }
+        const lost = !last.team && receiver.team;
+        possess(receiver);
+        if (lost) switchPlayer();
+      }
+    }
+  }
+  place('开球', 0, 0, 0);
+  return m;
+}

@@ -7,8 +7,8 @@
 // 奖励：个人最好（存 xm.sports）；每项第一次打破自己的纪录给 ¥20；玩完一次「神清气爽」：接下来 2 小时（游戏时间）体力上限 +10（game.js 的 fresh）。
 // 12-05 加了 60 秒投篮、游泳（体育中心游泳馆）、广场舞（体育中心广场 19–21 点），节奏条用外包 rhythm.js。
 // 事件：sport {id: 'run' | 'pk' | 'hoop' | 'swim' | 'dance', ...}（每日委托）、sport_run（跑完一次）、sport_pk5（点球 5 罚全中）、sports（成绩变了，「运动」App 刷新）。
-import {makeToy} from './toy.js?v=824';
-import {openRhythm} from './rhythm.js?v=824';
+import {makeToy} from './toy.js?v=825';
+import {openRhythm} from './rhythm.js?v=825';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 export function makeSports(ctx) {
@@ -268,7 +268,7 @@ export function makeSports(ctx) {
   // =================== 游泳、广场舞（玩法设计 12-05；节奏条是外包的 rhythm.js，台词和对手 v2/data/content/sports.json）===================
   // 两项都是第三人称：场景里摆一个你（ctx.wear 的那身；游泳换成泳衣），镜头站在它身后上方，屏幕下方是 rhythm.js 的节奏条。
   // rhythm.js：Esc 第一下是提前结束（onEnd 里 quit = true，这里马上 close、不记成绩）；正常结束也在 onEnd 里 close，然后弹 sportResult。
-  let TX = null; fetch('./data/content/sports.json?v=824').then(r => r.json()).then(j => {TX = j; emit('sports');}).catch(() => {});
+  let TX = null; fetch('./data/content/sports.json?v=825').then(r => r.json()).then(j => {TX = j; emit('sports');}).catch(() => {});
   const line = (a, b) => {const L = TX && TX[a] && TX[a][b]; return L && L.length ? L[Math.floor(Math.random() * L.length)] : '';};
   const freshL = () => {const L = TX && TX.fresh; return L && L.length ? L[Math.floor(Math.random() * L.length)] + ' · ' : '';};
   const clockM = () => {const G = ctx.game; return G && G.clock ? ((G.clock() % 1440) + 1440) % 1440 : 720;};
@@ -374,9 +374,20 @@ export function makeSports(ctx) {
   }
 
   // ---- 走近起跑线 / 点球点按 F ----
+  let fixture=null;
+  const pitchCenter=()=>ctx.sports?.tracks?.find(t=>t.id==='tyzx');
+  async function startFixture(t){
+    if(busy||ctx.cutscene)return;
+    busy='football';show();UI().sportMode?.(true);
+    const finish=m=>{busy=null;UI().sportMode?.(false);if(m?.end)emit('sport',{id:'football',where:t.id,score:m.goals});};
+    try{const {football}=await import('./football.js?v=825');football(ctx,t,finish);}
+    catch(e){finish();toast('球场加载失败');console.error(e);}
+  }
+  pr.addEventListener('click',()=>{if(fixture)startFixture(fixture);});
   let nearT = null, nearP = null, nearH = null, nearS = null, nearD = false;
   addEventListener('keydown', e => {if (e.code !== 'KeyF' || e.repeat || busy || !(ctx.getMode && ctx.getMode() === 'walk')) return; if (ctx.work && ctx.work.cur && ctx.work.cur()) return;
-    if (nearT) {e.stopImmediatePropagation(); e.preventDefault(); show(); startRun(nearT.t, nearT.k);}
+    if(fixture){e.stopImmediatePropagation();e.preventDefault();startFixture(fixture);}
+    else if (nearT) {e.stopImmediatePropagation(); e.preventDefault(); show(); startRun(nearT.t, nearT.k);}
     else if (nearP) {e.stopImmediatePropagation(); e.preventDefault(); show(); startPK(nearP);}
     else if (nearH) {e.stopImmediatePropagation(); e.preventDefault(); show(); startHoop(nearH.h, nearH.k);}
     else if (nearS != null) {e.stopImmediatePropagation(); e.preventDefault(); show(); startSwim(nearS);}
@@ -385,7 +396,7 @@ export function makeSports(ctx) {
   (ctx.onFrame = ctx.onFrame || []).push(dt => {
     look -= dt || 0; if (look > 0) return; look = .2;
     if (!ctx.sports || !ctx.sports.stats) attach();   // 地编要是后来整个换掉 ctx.sports，把 stats 挂回去
-    const P = ctx.__P; nearT = nearP = nearH = null; nearS = null; nearD = false;
+    const P = ctx.__P; fixture = nearT = nearP = nearH = null; nearS = null; nearD = false;
     if (busy || !P || !(ctx.getMode && ctx.getMode() === 'walk') || (ctx.work && ctx.work.cur && ctx.work.cur())) {if (!busy) show(); return;}
     const D = SP(); if (!D) {show(); return;}
     for (const t of D.tracks || []) {const k = trackOf(t), [sx, sz] = k.at(0, .6); if (Math.abs(sx - P.x) > 250 || Math.abs(sz - P.z) > 250) continue;
@@ -395,7 +406,11 @@ export function makeSports(ctx) {
     const PL = ctx.sports && ctx.sports.pool, DA = ctx.sports && ctx.sports.dance;
     if (!nearT && !nearP && !nearH && PL && PL.lanes && Math.abs(P.y - PL.deck) < 1.2) PL.lanes.some((l, i) => {if (Math.hypot(P.x - l.x1, P.z - l.z1) < 1.6) {nearS = i; return true;} return false;});
     if (!nearT && !nearP && !nearH && nearS == null && DA && Math.hypot(P.x - DA.x, P.z - DA.z) < (DA.r || 9) + 4 && Math.abs(P.y - DA.y) < 2) {const m = clockM(); nearD = m >= DA.hours[0] && m < DA.hours[1];}
-    if (nearT?.t.id==='tyzx_outer') show('体育中心外环 · 跑圈计时', '南门起跑 · 一圈约 '+Math.round(nearT.k.P)+' 米');
+    const field=pitchCenter();
+    if(field&&Math.hypot(P.x-field.cx,P.z-field.cz)<9.2&&Math.abs(P.y-field.y)<3&&!ctx.cutscene)fixture=field;
+    pr.style.pointerEvents=fixture?'auto':'';
+    if(fixture)show('体育中心 · 11 对 11','中圈开赛 · 上下半场各 150 秒');
+    else if (nearT?.t.id==='tyzx_outer') show('体育中心外环 · 跑圈计时', '南门起跑 · 一圈约 '+Math.round(nearT.k.P)+' 米');
     else if (nearT) show(`跑圈计时 · ${nearT.t.n}`, `站在起跑线上 · 400 米 / 800 米${S.best.run400 ? ' · 最好 ' + fmt(S.best.run400) : ''}`);
     else if (nearP) show(`点球大战 · ${nearP.n}`, `5 个点球${S.best.pk != null ? ' · 最好进 ' + S.best.pk + ' 个' : ''}`);
     else if (nearH) show(`60 秒投篮 · ${SHOT[nearH.k].n}`, `每个进球 ${SHOT[nearH.k].pts} 分${S.best.hoop60 != null ? ' · 最好 ' + S.best.hoop60 + ' 分' : ''}`);
@@ -405,6 +420,8 @@ export function makeSports(ctx) {
   });
   // 起跑线、点球点进落脚点（导览、每日委托的光柱按名字找）
   setTimeout(() => {const D = SP(); if (!D || !ctx.spots) return;
+    const field=pitchCenter();
+    if(field&&!ctx.spots.some(s=>s.name==='体育中心足球赛'))ctx.spots.push({name:'体育中心足球赛',sub:'中圈按 F · 11 对 11',x:field.cx,z:field.cz,y:field.y,yaw:Math.atan2(field.ax,field.az)});
     for (const t of D.tracks || []) {const k = trackOf(t), [x, z] = k.at(0, .6), [x2, z2] = k.at(4, .6), n = t.n + ' · 跑道起跑线'; if (!ctx.spots.some(s => s.name === n)) ctx.spots.push({name: n, sub: '运动 · 站上起跑线按 F 跑圈计时', x: x - (x2 - x) * .5, z: z - (z2 - z) * .5, yaw: Math.atan2(x2 - x, z2 - z)});}
     for (const h of (ctx.sports && ctx.sports.hoops) || []) if (h.indoor && h.ft) {const n = h.n + ' · 罚球线'; if (!ctx.spots.some(s => s.name === n)) ctx.spots.push({name: n, sub: '运动 · 站到罚球线按 F 60 秒投篮', x: h.ft.x, z: h.ft.z, yaw: Math.atan2(h.x - h.ft.x, h.z - h.ft.z)});}
     {const PL = ctx.sports && ctx.sports.pool, l = PL && PL.lanes && PL.lanes[4]; if (l) {const L = Math.hypot(l.x0 - l.x1, l.z0 - l.z1), fx = (l.x0 - l.x1) / L, fz = (l.z0 - l.z1) / L, n = PL.n + ' · 出发台';
