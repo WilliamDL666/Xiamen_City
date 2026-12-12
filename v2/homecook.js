@@ -1,11 +1,12 @@
-import {freshKitchen} from './kitchen_fresh.js?v=803';
+import {handWork, withActions, prepared} from './kitchen_steps.js?v=804';
+import {freshKitchen} from './kitchen_fresh.js?v=804';
 // v2/homecook.js
 // 回家做饭 C 模式操作面板（外包任务书 24）：Canvas 2D，镜头跟随备菜、下锅和装盘。
 // 用法：const g = openHomeCook({dish, scene, toast, onEnd, debug}); g.close() 静默关闭，不回调。
 // scene:true → 画布全屏透明，只在屏幕下方约 45% 画家里的厨房台面，其余留给 3D 的家；
-// scene:false → 先画一张厨房底图（墙砖、吊柜、暖光），单独测试用。
+// scene:false → 先画一张厨房底图（墙砖、吊柜、暖光），家常菜和做鱼使用。
 // 没有客人、没有倒计时：照菜谱一步一步做（洗 / 吐沙 / 切 / 下锅 / 火候 / 调味 / 装盘），做完给分。
-// 每道菜 6～7 步，每步有权重，加起来 100 分；80 分以上 3 星、60～79 两星、60 以下一星。
+// 每道菜 6～8 步，每步有权重，加起来 100 分；80 分以上 3 星、60～79 两星、60 以下一星。
 // 插画（外包任务书 25，assets/ui/minigame/home/）：先探 webp 再探 png；还没到就用代码画的替代形状，照样能玩。
 // 清理：root、<style>、监听、动画帧在 close() 里一次清干净，不用定时器。
 const TAU = Math.PI * 2;
@@ -46,7 +47,7 @@ const DISHES = {
     {k: 'order', w: 16, t: '热锅下油，蒜姜爆香，下花蛤', short: '按顺序下锅', to: 'wok', items: ['oil', 'aromatics', 'clam']},
     {k: 'heat', w: 30, t: '盖盖闷 3 分钟，壳一开就起锅', short: '看火候', to: 'wok', fire: 1, secs: 3.4},
     {k: 'season', w: 14, t: '加酱油 1 下、糖少许', short: '调味', need: {soy: 1, sugar: 1}},
-    {k: 'plate', w: 10, t: '最后放九层塔，快速翻两下装盘', short: '装盘', to: 'plate'}]},
+    {k: 'plate', w: 10, t: '连花蛤和九层塔一起装盘', short: '装盘', to: 'plate'}]},
   egg: {name: '番茄炒蛋', sub: '新手第一道', vessel: 'wok', serve: 'plate', steps: [
     {k: 'wash', w: 8, t: '番茄洗净', short: '洗番茄', item: 'tomato', name: '番茄'},
     {k: 'chop', w: 14, t: '番茄切块，鸡蛋打散', short: '切番茄打蛋', item: 'tomato', name: '番茄蛋液', cuts: 5},
@@ -173,7 +174,7 @@ function drawDish(g, id, cx, cy, s) {   // 成品：优先成品插画；没有�
   drawFood(g, id, cx, cy + (bowl ? 2 : 0) * u, (bowl ? 76 : 74) * u, 1); g.restore();
 }
 function drawBottle(g, id, cx, by, w, h) {   // 调料瓶（原来就有插画，没有就用代码画）
-  if (hasArt(id)) { artFitG(g, id, cx, by - h / 2, w * .9, h); return; }
+  if (hasArt(id)) { const height=Math.min(h,w*.9*ART[id].height/ART[id].width); artFitG(g, id, cx, by - height / 2, w * .9, height); return; }
   const u = w / 40;
   const body = id === 'soy' ? '#4a2a12' : id === 'oil' ? '#e8e2c8' : id === 'salt' ? '#f4f1e8' : id === 'sugar' ? '#eef1ea' : '#8a3a1c';
   g.save(); g.fillStyle = body; g.strokeStyle = 'rgba(90,70,50,.45)'; g.lineWidth = 1.2 * u;
@@ -184,21 +185,21 @@ function drawBottle(g, id, cx, by, w, h) {   // 调料瓶（原来就有插画�
   g.restore();
 }
 let SEQ = 0;   // 面板编号，每个面板一个独立 id / 样式
-import {offerPractice, canvasBox} from './tutorial_lessons.js?v=803';
+import {offerPractice, canvasBox} from './tutorial_lessons.js?v=804';
 export function openHomeCook(opts = {}) {
   const lesson = opts.lesson;
   if (!('_native' in opts) && !/[?&]oldlesson\b/.test(location.search)) {
     const fish = !!opts.fishName;
-    return offerPractice(fish ? 'fishcook' : 'homecook', fish ? '清蒸鲜鱼' : '家常菜', practice =>
+    return offerPractice(fish ? 'fishcook' : 'homecook.' + (opts.dish || 'squid'), fish ? '清蒸鲜鱼' : (DISHES[opts.dish]?.name || '家常菜'), practice =>
       openHomeCook({...opts, _native:true, lesson:practice, ...(practice && {onClose:null, onEnd:null, toast:null})}),
       () => opts.onClose?.());
   }
   if (!lesson && opts.beforeStart && !opts.beforeStart()) {opts.onClose?.(); return;}
-  const dishId = DISHES[opts.dish] ? opts.dish : 'squid'; loadPan(dishId);
-  const baseDish = DISHES[dishId], dish = dishId === 'fish' && opts.fishName ? {...baseDish, name: '清蒸' + opts.fishName, steps: baseDish.steps.map(st => ({...st, t: st.t.replaceAll('鲳鱼', opts.fishName), name: st.name === '鲳鱼' ? opts.fishName : st.name}))} : baseDish, scene = !!opts.scene;
-  const fresh = freshKitchen(opts.fishId || (opts.fishName === '鲈鱼' ? 'luyu' : null));
+  const dishId = DISHES[opts.dish] ? opts.dish : 'squid';
+  const baseDish = withActions(dishId,DISHES[dishId]), dish = dishId === 'fish' && opts.fishName ? {...baseDish, name: '清蒸' + opts.fishName, steps: baseDish.steps.map(st => ({...st, t: st.t.replaceAll('鲳鱼', opts.fishName), name: st.name === '鲳鱼' ? opts.fishName : st.name}))} : baseDish, scene = !!opts.scene;
+  const fresh = freshKitchen(dishId==='fish' ? opts.fishId || (opts.fishName === '鲈鱼' ? 'luyu' : 'pomfret') : null,dishId,()=>loadPan(dishId));
   const isBass = opts.fishName === '鲈鱼';
-  const ingName = {...ING_NAME, fish: opts.fishName || ING_NAME.fish};
+  const ingName = {...ING_NAME, egg:'蛋液', aromatics:({greens:'蒜末',shrimp:'姜片',fish:'葱姜'})[dishId] || '葱姜蒜', fish: opts.fishName || ING_NAME.fish};
   const toast = typeof opts.toast === 'function' ? opts.toast : null;
   const onEnd = typeof opts.onEnd === 'function' ? opts.onEnd : null;
   const uid = 'hc' + (++SEQ), ac = new AbortController(), signal = ac.signal;
@@ -254,12 +255,14 @@ export function openHomeCook(opts = {}) {
   function lay() {
     const W = L.w, H = L.h, mx = Math.max(10, W * .012), mh = Math.max(6, H * .012);
     // 按本步需要操作的物件取景。绘制、高亮、指针命中共用同一组屏幕坐标。
-    const step = S.act?.k, prep = ['wash','soak','chop'].includes(step);
+    const step = S.act?.k, prep = ['wash','soak','chop','mix'].includes(step);
     const focus = !scene && W >= 760 && H >= 490;
-    const zoom = !focus ? 1 : prep ? 2.02 : step === 'order' ? 1.5 : dish.vessel === 'pot' ? 1.63 : 1.44;
+    const dip = focus && dishId==='shrimp' && (step==='season'||step==='fold');
+    const closePan=step==='heat'||(step==='fold'&&dishId!=='shrimp');
+    const zoom = !focus ? 1 : dip ? 1.8 : prep ? 2.02 : step === 'order' ? 1.5 : closePan ? 1.83 : dish.vessel === 'pot' ? 1.63 : 1.44;
     const ph = H * .45 * zoom, pw = (W - mx * 2)*zoom;
-    const left = !focus ? mx : prep ? -pw*.006 : step === 'order' ? W*.5-pw*.445 : W+mx-pw;
-    const p = {x:left, y:H-ph-mh, w:pw, h:ph};
+    const left = !focus ? mx : dip ? W*.335-pw*.607 : prep ? -pw*.006 : step === 'order' ? W*.5-pw*.445 : closePan ? W*.5-pw*(dish.vessel==='pot'?.607:.48) : W+mx-pw;
+    const p = {x:left, y:H-ph-mh, w:pw, h:ph+(focus?mh:0)};
     LAY.p = p; LAY.u = clamp(Math.min(W / 1250, H / 800), .8, 2.1);
     const fx = f => p.x + pw * f, fy = f => p.y + ph * f;
     // UI设计 12-04 重排（总策划：用户说「位置都没有放对」）：东西都摆在台面上（台面在面板高度约 27%~88%，下面是抽屉）。
@@ -291,12 +294,24 @@ export function openHomeCook(opts = {}) {
       LAY.tip = rect(Math.max(left, cx - tw / 2), Math.max(LAY.card.y, top - 14 * LAY.u - 30), Math.min(tw, W - mx - left), 30);}
     const hw = clamp(W * .215, 246, 330);
     LAY.hud = rect(W - hw - mx, mh, hw, Math.max(56, ph * .16));
+    if (dip) {
+      const size=Math.min(W*.205,H*.362);
+      LAY.bowl=rect(W*.599-size/2,H*.674-size/2,size,size);
+      LAY.shelf=rect(W*.70,H*.294,W*.285,H*.262);
+    }
     LAY.bottles = BOTTLES.map((b, i) => ({id: b.id, name: b.name, box: rect(LAY.shelf.x + LAY.shelf.w * i / 5, LAY.shelf.y, LAY.shelf.w / 5, LAY.shelf.h)}));   // 调料瓶一字排开立在台面后排
     const b = LAY.board;
-    if (isBass) {
+    const cookware = (burn,size) => rect(burn.x-size*.5,burn.y-size*.635,size,size*.94);
+    LAY.wok=cookware(LAY.burnL,stW*.438);
+    LAY.pot=cookware(LAY.burnR,stW*.427);
+    if (dishId==='fish') {
       const w = stW*.48;
       LAY.pot = rect(LAY.burnR.x-w*.5,LAY.burnR.y-w*.74,w,w);
       LAY.plate = rect(fx(.77),fy(.57),pw*.205,ph*.235);
+    }
+    if (!isBass && dishId!=='shrimp') {
+      const w=Math.min(pw*.17,ph*.373);
+      LAY[dish.serve]=rect(fx(.882)-w/2,fy(.705)-w/2,w,w);
     }
     if (focus) {
       LAY.card = rect(mx,14,LAY.cardW,ch);
@@ -319,21 +334,23 @@ export function openHomeCook(opts = {}) {
   const knob = () => ((S.act && S.act.k === 'heat' ? S.act.to : dish.vessel) === 'pot' ? LAY.knobR : LAY.knobL);   // 正在烧哪个锅就拧哪边的旋钮
   const vessel = () => LAY[dish.vessel], serve = () => LAY[dish.serve], vesselArt = () => dish.vessel === 'pot' ? (dishId === 'fish' ? 'steamer' : 'pot') : 'wok';
   // ---- 步骤状态机 ----
+  const hands=handWork(dishId,S,LAY,fresh,finishStep,note);
   function startDish() {
     S.t = 0; S.step = 0; S.parts = []; S.score = 0; S.ended = false; S.stepStarted = false;
     S.drag = null; S.note = ''; S.noteT = 0; S.pan = {items: [], cook: 0, burnt: false};
-    S.plateFood = false; S.smoke = []; S.steam = []; S.fx = []; S.tutOn = lesson ? lesson.guide : !tutSeen();
+    S.dip={}; S.plateFood = false; S.smoke = []; S.steam = []; S.fx = []; S.tutOn = lesson ? lesson.guide : !tutSeen();
     q('.end').hidden = true; last = performance.now() / 1000;
     beginStep();
   }
   function beginStep() {
     const st = dish.steps[S.step]; S.act = st; S.stepStarted = true;
-    lay(); S.steam.length = 0; S.fx.length = 0;
+    S.pour=null; hands.start(); lay(); S.steam.length = 0; S.fx.length = 0;
     S.drag = null; S.w = {inSink: false, prog: 0, hold: false}; S.s = {inBowl: false, t: 0};
     S.ch = {cuts: 0, q: [], marker: 0, ph: rnd(0, 2), zone: .25 + Math.random() * .5, half: .13, hitT: 0};
     S.ord = {got: 0, wrong: 0}; S.h = {fire: -1, cook: 0, stopped: false}; S.se = {cnt: {}, extra: 0};
     S.plateFood = false;
-    if (st.k === 'wash') note('把「' + st.name + '」拖到左边的水槽，然后按住冲水');
+    if (hands.active()) note(hands.hint());
+    else if (st.k === 'wash') note('把「' + st.name + '」拖到左边的水槽，然后按住冲水');
     else if (st.k === 'soak') note('把花蛤拖进盐水碗，等它吐干净沙再拖出来');
     else if (st.k === 'chop') note('节奏条来回走，在绿色区间点刀，切得越准越匀');
     else if (st.k === 'order' && isBass) note(hintText());
@@ -353,7 +370,7 @@ export function openHomeCook(opts = {}) {
     S.score += Math.round(st.w * quality);
     S.step++; S.drag = null; S.w.hold = false;
     if (S.step >= dish.steps.length) { finishDish(); return; }
-    beginStep(); if (msg) note(msg, false);
+    beginStep(); if (msg && !hands.active()) note(msg, false);
   }
   function finishDish() {
     if (S.ended) return;
@@ -391,6 +408,9 @@ export function openHomeCook(opts = {}) {
     if (fresh.plated) {
       pc.width = 720; pc.height = 270; pc.style.cssText = 'width:100%;height:auto;max-width:340px';
       fresh.draw(g,'fish',360,135,700,3);
+    } else if(fresh.ready){
+      pc.width=460;pc.height=460;pc.style.cssText='width:min(205px,27vh);height:auto';
+      fresh.plate(g,230,230,443);
     } else drawDish(g, dishId, 52, 52, 96);
     q('.end').hidden = false;
   }
@@ -439,6 +459,8 @@ export function openHomeCook(opts = {}) {
     if (lesson && (S.se.cnt[id] || 0) >= (st.need[id] || 0)) return lesson.retry('不需要再加' + ingName[id]);
     if (!S.se.cnt[id]) S.se.cnt[id] = 0;
     S.se.cnt[id]++;
+    if(dishId==='shrimp') S.dip={...S.se.cnt};
+    S.pour={id,start:S.t};
     const req = st.need[id] || 0;
     if (req) note('加了 1 下' + ingName[id] + '（' + S.se.cnt[id] + '/' + req + '）');
     else { S.se.extra++; note('菜谱没让你加' + ingName[id] + '，手重了', true); }
@@ -475,9 +497,10 @@ export function openHomeCook(opts = {}) {
   const panTop = () => vessel().y + vessel().h * .18;
   const panS = () => Math.min(vessel().w, vessel().h) * .9;
   const seasonTargetX = () => S.act.to === 'bowl' ? LAY.bowl.cx : panCx();
-  const seasonTargetY = () => S.act.to === 'bowl' ? LAY.bowl.cy : vessel().y + vessel().h * .42;
+  const seasonTargetY = () => S.act.to === 'bowl' ? LAY.bowl.y+LAY.bowl.h*.437 : vessel().y + vessel().h * .42;
   // ---- 更新 ----
   function update(dt) {
+    if(!S.ended) hands.tick(dt);
     S.t += dt; S.dt = dt; S.noteT = Math.max(0, S.noteT - dt);
     if (!S.ended) {
       const st = S.act;
@@ -493,7 +516,7 @@ export function openHomeCook(opts = {}) {
       // 锅上冒热气 / 焦了冒黑烟；装好盘也冒热气
       if (st && st.k === 'heat' && S.h.fire >= 0 && S.h.cook > st.secs * .25 && Math.random() < dt * (S.h.cook > st.secs * 1.5 ? 24 : 8)) addSteam(panCx(), panTop(), Math.min(vessel().w, vessel().h) * .16, S.h.cook > st.secs * 1.5);
     }
-    if (fresh.plated && !S.plateFood && ['season','plate'].includes(S.act?.k) && Math.random()<dt*6)
+    if (!S.plateFood && ['season','fold','plate'].includes(S.act?.k) && (dishId!=='noodle'||S.act.k!=='season') && Math.random()<dt*6)
       addSteam(vessel().cx,vessel().cy,vessel().w*.21,false);
     if (S.plateFood && Math.random() < dt * 4) addSteam(serve().cx, serve().y + serve().h * .2, serve().w * .22, false);
     for (let i = S.fx.length - 1; i >= 0; i--) { const f = S.fx[i]; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 160 * dt; f.life -= dt; if (f.life <= 0) S.fx.splice(i, 1); }
@@ -524,7 +547,7 @@ export function openHomeCook(opts = {}) {
   // ---- 画：台面 ----
   function drawPanel() {
     const p = LAY.p, rad = Math.min(p.h * .09, 30);
-    ctx.save(); ctx.shadowColor = 'rgba(16,7,2,.42)'; ctx.shadowBlur = 28; ctx.shadowOffsetY = 10;
+    ctx.save(); ctx.shadowColor = scene?'rgba(16,7,2,.42)':'transparent'; ctx.shadowBlur = 28; ctx.shadowOffsetY = 10;
     if (hasArt('bg_kitchen')) { ctx.save(); rr(p.x, p.y, p.w, p.h, rad); ctx.clip(); const im = ART.bg_kitchen, k = Math.max(p.w / im.width, p.h / im.height); ctx.drawImage(im, p.x + p.w / 2 - im.width * k / 2, p.y + p.h / 2 - im.height * k / 2, im.width * k, im.height * k); ctx.restore(); }
     else {
       const g = ctx.createLinearGradient(0, p.y, 0, p.y + p.h);
@@ -538,6 +561,7 @@ export function openHomeCook(opts = {}) {
       ctx.restore();
     }
     ctx.restore();
+    if (!scene) return;
     ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 2; rr(p.x + 1, p.y + 1, p.w - 2, p.h - 2, rad); ctx.stroke(); ctx.restore();
   }
   // ---- 画：水槽、砧板、刀、盐水碗 ----
@@ -581,12 +605,12 @@ export function openHomeCook(opts = {}) {
       ctx.restore();
     }
     if (S.act && !S.ended && S.act.k === 'chop') pulseRect(r, 'rgba(255,190,70,.85)');
-    if (S.act?.k !== 'chop') drawKnife();
+    if (!['chop','mix'].includes(S.act?.k)) drawKnife();
   }
   function drawKnife() {   // 菜刀：切的时候会抬起落下
     const r = LAY.board, u = LAY.u, ch = S.act && S.act.k === 'chop';
     const lift = ch && S.ch.hitT > 0 ? Math.sin((1 - S.ch.hitT / .18) * Math.PI) * 10 * u : 0;
-    const cutting = ch && isBass && S.ch.cuts >= 2;
+    const cutting = ch && dishId==='fish' && S.ch.cuts >= 2;
     const x = r.x + r.w * (cutting ? .475 + (S.ch.cuts-2)*.122 : ch ? .30 : .66);
     const y = r.y + r.h * (ch ? (cutting ? .44 : .29) : .19) - lift*3;   // 刀平放在砧板右上角（切的时候抬起落下）
     if (hasArt('knife')) { ctx.save(); ctx.translate(x, y); ctx.rotate((cutting ? -.95 : -.12) + (ch ? Math.sin(S.t * 3) * .04 : 0) - (lift ? .15 : 0)); artFitG(ctx, 'knife', 0, 0, r.w * .58, r.h * .32); ctx.restore(); return; }
@@ -610,7 +634,7 @@ export function openHomeCook(opts = {}) {
   // ---- 画：燃气灶、锅、火、锅里的东西 ----
   function drawStove() {
     const r = LAY.stove, u = LAY.u;
-    if (hasArt('stove')) { ctx.save(); ctx.globalAlpha = .22; el(ctx, r.cx, r.y + r.h * .97, r.w * .5, r.h * .06, 0, '#2a1a0c'); ctx.restore(); artFitG(ctx, 'stove', r.cx, r.cy, r.w, r.h); }   // 灶台图正好铺满 LAY.stove（锅、旋钮都按它算）
+    if (hasArt('stove')) { ctx.save(); ctx.globalAlpha = .32; ctx.filter='blur('+r.h*.032+'px)'; el(ctx, r.cx, r.y + r.h * .938, r.w * .462, r.h * .054, 0, '#2a1a0c'); ctx.restore(); artFitG(ctx, 'stove', r.cx, r.cy, r.w, r.h); }   // 灶台图正好铺满 LAY.stove（锅、旋钮都按它算）
     else {
       ctx.save(); const g = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
       g.addColorStop(0, '#e7e9e8'); g.addColorStop(.6, '#cfd3d2'); g.addColorStop(1, '#aeb4b3');
@@ -620,7 +644,10 @@ export function openHomeCook(opts = {}) {
       ctx.restore();
     }
     drawFlames(false);   // 火圈后半圈的火苗先画（被锅挡住大半），锅画完再画前半圈：火从锅底四周露出来
-    {const pc = panCr(), pv = vessel();   // 锅里有菜、熟度图到了：画锅内图代替空锅
+    if(fresh.hasPans){
+      fresh.pot(ctx,LAY.wok,false);
+      if(!fresh.steam(ctx,LAY.pot,S))fresh.pot(ctx,LAY.pot,true);
+    } else {const pc = panCr(), pv = vessel();   // 锅里有菜、熟度图到了：画锅内图代替空锅
       if (pc != null && pv === LAY.wok) drawPan(ctx, dishId, LAY.wok, pc); else drawVessel(LAY.wok, 'wok');
       if (!fresh.steam(ctx,LAY.pot,S)) {if (pc != null && pv === LAY.pot) drawPan(ctx, dishId, LAY.pot, pc); else drawVessel(LAY.pot, dishId === 'fish' ? 'steamer' : 'pot');}}
     drawFlames(true);
@@ -681,7 +708,7 @@ export function openHomeCook(opts = {}) {
   function drawPanFood() {
     const st = S.act; if (!st) return;
     const r = vessel(), u = LAY.u;
-    if (S.plateFood || fresh.plated) return;
+    if (S.plateFood || fresh.plated || (dishId==='fish' && fresh.hasPans) || fresh.cook(ctx,r,S,dish.vessel==='pot')) return;
     if (st.k === 'order') {   // 已经下锅的备料
       const n = S.pan.items.length;
       for (let i = 0; i < n; i++) drawRaw(ctx, S.pan.items[i], r.cx + (i - (n - 1) / 2) * r.w * .16, r.y + r.h * .34, Math.min(r.w, r.h) * .22);
@@ -712,18 +739,39 @@ export function openHomeCook(opts = {}) {
     lab(name, k.x + k.r * 1.35, k.y, fs(11), on ? '#ffcf7a' : 'rgba(255,240,214,.95)', 'left');   // 档位字写在旋钮右边（下面挨着火候条）
   }
   // ---- 画：调料架、盘子、碗、操作按钮、备料 ----
+  function drawPour(){
+    if (!S.pour || S.act.k!=='season')return;
+    const {id,start}=S.pour,t=(S.t-start)/.56;
+    if (t>=1)return;
+    const x=seasonTargetX(),y=seasonTargetY(),h=Math.min(vessel().h*.54,115),u=Math.sin(t*Math.PI);
+    ctx.save();
+    ctx.globalAlpha=Math.min(1,u*4);
+    const dry=id==='sugar'||id==='salt';
+    if(!dry){
+      ctx.strokeStyle=({oil:'#e9ad32bc',soy:'#61290af0',shacha:'#bc5017'})[id];
+      ctx.lineWidth=id==='shacha'?8:4;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(x+10,y-h);ctx.quadraticCurveTo(x-1,y-h*.72,x,y);ctx.stroke();
+    }else{
+      ctx.fillStyle='#fffce8';
+      for(let i=0;i<26;i++)ctx.fillRect(x+Math.sin(i*4.31)*10,y-h*((t*2+i*.37)%1),2,3);
+    }
+    ctx.translate(x+12,y-h);ctx.rotate(-2.28);artFitG(ctx,id,0,h*.42,h*.57,h*.97);ctx.restore();
+  }
   function drawShelf() {
     const r = LAY.shelf, u = LAY.u;
     // 调料瓶直接立在台面上（每个瓶子底下一小块影子）
     const need = S.act && S.act.k === 'season' ? S.act.need : null;
     LAY.bottles.forEach(b => {
       const box = b.box, bw = box.w * .92, bh = box.h * .86;
-      ctx.save(); ctx.globalAlpha = .2; el(ctx, box.cx, box.y + box.h * .86, bw * .36, box.h * .035, 0, '#2a1a0c'); ctx.restore();
+      ctx.save();
+      if(S.pour?.id===b.id) ctx.globalAlpha=1-Math.min(1,4*Math.sin(Math.PI*Math.min(1,(S.t-S.pour.start)/.56)));
+      ctx.save(); ctx.globalAlpha *= .2; el(ctx, box.cx, box.y + box.h * .86, bw * .36, box.h * .035, 0, '#2a1a0c'); ctx.restore();
       drawBottle(ctx, b.id, box.cx, box.y + box.h * .88, bw, bh);
+      ctx.restore();
       if (need && need[b.id]) {
         ctx.save(); ctx.strokeStyle = 'rgba(255,180,70,' + (.45 + .4 * Math.sin(S.t * 5)) + ')'; ctx.lineWidth = 2; rr(box.x + 2, box.y + box.h * .08, box.w - 4, box.h * .84, 8 * u); ctx.stroke(); ctx.restore();
         const got = (S.se.cnt[b.id] || 0);
-        lab(got + '/' + need[b.id], box.cx, box.y + box.h * .1, fs(10), got > need[b.id] ? '#d4543a' : '#7a4a1e');
+        lab(b.name+' '+got + '/' + need[b.id], box.cx, box.y + box.h * .97, fs(10), got > need[b.id] ? '#d4543a' : '#7a4a1e');
       } else txt(b.name, box.cx, box.y + box.h * .97, fs(10), 'rgba(90,58,29,.8)', 'center', 800);
     });
   }
@@ -734,6 +782,23 @@ export function openHomeCook(opts = {}) {
     if (fresh.plated) {
       if (S.plateFood) fresh.draw(ctx,'fish',r.cx,r.cy,r.w,3);
       else {ctx.save();ctx.translate(r.cx,r.cy);ctx.scale(2.05,1);artFitG(ctx,'plate',0,0,r.w/2.05,r.h);ctx.restore(); if (S.act?.k === 'plate') pulseRect(r,'rgba(255,190,70,.85)');}
+      return;
+    }
+    if (fresh.ready) {
+      if(S.plateFood)fresh.plate(ctx,r.cx,r.cy,r.w);
+      else {
+        if(dishId==='shrimp' && ['season','fold','plate'].includes(S.act.k)){
+          if(S.act.k==='plate') fresh.plate(ctx,r.cx,r.cy,r.w,true);
+          ctx.save();
+          const baseY=rb.cy+Math.min(rb.h,rb.w*.95)*.49;
+          ctx.filter='blur('+Math.max(2,rb.w*.023)+'px)';
+          el(ctx,rb.cx+rb.w*.035,baseY,rb.w*.30,rb.w*.05,0,'rgba(68,32,11,.32)');
+          ctx.filter='none';ctx.shadowColor='rgba(70,35,11,.25)';ctx.shadowBlur=rb.w*.054;ctx.shadowOffsetY=rb.h*.026;
+          bowl();ctx.restore();
+          hands.sauce(ctx);
+        }else if(dish.serve==='bowl')bowl();else fresh.plate(ctx,r.cx,r.cy,r.w,true);
+        if(S.act.k==='plate')pulseRect(r,'rgba(255,190,70,.85)');
+      }
       return;
     }
     if (!dishArt) { if (dish.serve === 'bowl') { plate(); bowl(); } else { bowl(); plate(); } }
@@ -765,24 +830,23 @@ export function openHomeCook(opts = {}) {
   else if (st.k === 'order') { const rem = st.items.slice(S.ord.got), rects = chipRectsFor(rem.length); rem.forEach((id, i) => drawChip(id, rects[i], ingName[id], S.drag && S.drag.i === i)); }
   else if (st.k === 'chop') {
     const b=LAY.board;
-    if (!fresh.board(ctx,b,S.ch.cuts-2)) {
-      const w = Math.min(b.w*.6,b.h*.72);
-      if (!fresh.draw(ctx,st.item,b.cx,b.cy+b.h*.09,w)) drawRaw(ctx,st.item,b.cx,b.cy+b.h*.09,w);
-    }
+    if (!fresh.board(ctx,b,S.ch.cuts-2)) hands.cut(ctx);
     drawKnife();
   }
+  if(hands.active())hands.paint(ctx,ART.spatula);
   if (S.drag) {
     const {id,plate}=S.drag, {x,y}=S.ptr;
     const size = id==='fish' ? LAY.board.w*.75 : Math.min(LAY.board.w,LAY.board.h)*.57;
-    if (plate && !fresh.plated) drawDish(ctx,dishId,x,y,Math.min(vessel().w,vessel().h)*.95);
-    else if (!fresh.draw(ctx,id,x,y,size,plate?2:st.k==='order'?1:0,true,-.10)) drawRaw(ctx,id,x,y,size);
+    if(plate && fresh.ready && !fresh.plated)fresh.plate(ctx,x,y,size*1.28);
+    else if (plate && !fresh.plated) drawDish(ctx,dishId,x,y,Math.min(vessel().w,vessel().h)*.95);
+    else if (!fresh.draw(ctx,st.k==='order'?prepared(dishId,id):id,x,y,size,plate?2:st.k==='order'?1:0,true,-.10)) drawRaw(ctx,id,x,y,size);
   }
 }
 function drawChip(id, r, name, dim) {
     if (!r || dim) return;
     const fish = id === 'fish' && fresh.plated;
     const size = fish ? r.w : Math.min(r.w,r.h)*.85;
-    if (!fresh.draw(ctx,id,r.cx,r.cy,size,S.act.k==='order'?1:0,false,fish?-.075:0)) {
+    if (!fresh.draw(ctx,S.act.k==='order'?prepared(dishId,id):id,r.cx,r.cy,size,S.act.k==='order'?1:0,false,fish?-.075:0)) {
       ctx.save(); ctx.shadowColor='#48240d70';ctx.shadowBlur=5;ctx.shadowOffsetY=3;
       drawRaw(ctx,id,r.cx,r.cy,size);ctx.restore();
     }
@@ -827,10 +891,11 @@ function drawChip(id, r, name, dim) {
   }
   function hintText() {
     const st = S.act; if (!st) return '';
+    if(hands.active())return hands.hint();
     const name = st.name || ingName[st.item] || '';
     if (st.k === 'wash') return S.w.inSink ? '按住水槽冲水，冲到「干净」就松手' : '把「' + name + '」拖到左边的水槽';
     if (st.k === 'soak') return S.s.inBowl ? '等花蛤吐干净沙，再把它拖出来' : '把花蛤拖进盐水碗里';
-    if (st.k === 'chop' && isBass) return (S.ch.cuts<2?'切姜葱':'在鱼身上划三刀')+' · 绿区按刀 '+S.ch.cuts+'/'+st.cuts;
+    if (st.k === 'chop' && dishId==='fish') return (S.ch.cuts<2?'切姜葱':'在鱼身上划三刀')+' · 绿区按刀 '+S.ch.cuts+'/'+st.cuts;
     if (st.k === 'chop') return '节奏条来回走，在绿色区间点刀  ' + S.ch.cuts + '/' + st.cuts;
     if (isBass && st.k === 'order') return S.ord.got ? '把改好刀的鲈鱼拖进蒸笼' : '先把葱姜拖到蒸笼里的白盘上';
     if (st.k === 'order') return '按菜谱顺序把备料拖进' + (st.to === 'pot' ? '汤锅' : '炒锅') + '：' + st.items.slice(S.ord.got).map(i => ingName[i]).join(' → ');
@@ -855,6 +920,11 @@ function drawChip(id, r, name, dim) {
   function drawMeter() {   // 台面上方的进度条：切菜节奏 / 冲水 / 吐沙 / 火候
     const st = S.act; if (!st) return;
     const r = LAY.meter, u = LAY.u;
+    if(hands.active()){
+      ctx.save();ctx.fillStyle='#38200fdc';rr(r.x,r.y,r.w,r.h,12);ctx.fill();
+      ctx.fillStyle='#7ab95b';rr(r.x+6,r.y+r.h*.75,Math.max(1,(r.w-12)*S.motion.progress),r.h*.12,2);ctx.fill();
+      txt(S.act.short+' · '+Math.round(S.motion.progress*100)+'%',r.cx,r.y+r.h*.36,fs(13),'#fff');ctx.restore();return;
+    }
     let mode = null;
     if (st.k === 'chop') mode = 'chop'; else if (st.k === 'wash') mode = 'wash'; else if (st.k === 'soak') mode = 'soak'; else if (st.k === 'heat') mode = 'heat';
     if (!mode) { ctx.save(); ctx.fillStyle = 'rgba(28,16,6,.42)'; rr(r.x, r.y + r.h * .12, r.w, r.h * .8, r.h * .4); ctx.fill(); ctx.restore(); txt(meterText(), r.cx, r.y + r.h * .53, fs(10.5), 'rgba(255,233,194,.9)', 'center', 800); return; }
@@ -868,10 +938,10 @@ function drawChip(id, r, name, dim) {
       ctx.fillStyle = '#f0a52a'; ctx.fillRect(mx - 1.5, by - 4 * u, 3, bh + 8 * u);
       txt('切 ' + S.ch.cuts + '/' + st.cuts, r.x + r.w * .05, r.y + r.h * .28, fs(9.5), 'rgba(255,233,194,.85)', 'left');
     } else if (mode === 'wash') {
-      const p = clamp(S.w.prog, 0, 168) / 168, gw = bx + bw * .76;
-      ctx.fillStyle = 'rgba(110,200,100,.4)'; ctx.fillRect(gw, by, bw - (gw - bx), bh);
+      const p = clamp(S.w.prog, 0, 168) / 168, gw = bx + bw * 100 / 168;
+      ctx.fillStyle = 'rgba(110,200,100,.4)'; ctx.fillRect(gw, by, bw * 28 / 168, bh);
       ctx.fillStyle = '#7cc4e8'; ctx.fillRect(bx, by, bw * p, bh);
-      txt(S.w.inSink ? '冲水 ' + Math.min(100, Math.round(S.w.prog / 100 * 100)) + '%' : '先把食材拖进水槽', r.x + r.w * .05, r.y + r.h * .28, fs(9.5), 'rgba(255,233,194,.85)', 'left');
+      txt(S.w.inSink ? S.w.prog >= 100 ? '洗干净了，松手' : '冲水 ' + Math.floor(S.w.prog) + '%' : '先把食材拖进水槽', r.x + r.w * .05, r.y + r.h * .28, fs(9.5), 'rgba(255,233,194,.85)', 'left');
     } else if (mode === 'soak') {
       const need = st.secs || 7, p = clamp(S.s.t / (need * 1.8), 0, 1);
       ctx.fillStyle = 'rgba(110,200,100,.4)'; ctx.fillRect(bx + bw * .5, by, bw * .5, bh);
@@ -905,7 +975,7 @@ function drawChip(id, r, name, dim) {
     ctx.setTransform(L.dpr, 0, 0, L.dpr, 0, 0);
     ctx.clearRect(0, 0, L.w, L.h);
     if (!scene) drawBackdrop();
-    drawPanel(); drawSink(); drawBoard(); drawSaltBowl(); drawStove(); drawShelf(); drawServe(); drawActionBtn(); drawChips();
+    drawPanel(); drawSink(); drawBoard(); drawSaltBowl(); drawStove(); drawShelf(); drawServe(); drawActionBtn(); drawChips(); drawPour();
     drawCard(); if (!lesson) drawHud(); if (!S.ended) {drawMeter(); drawTip();} drawFx();
   }
   // ---- 输入 ----
@@ -922,6 +992,7 @@ function drawChip(id, r, name, dim) {
     e.preventDefault();
     const p = ptr(e); S.ptr = p;
     const st = S.act; if (!st) return;
+    if(hands.active()) return hands.down(p);
     if ((st.k === 'heat' || st.k === 'season') && inRect(LAY.action, p.x, p.y, 4)) {
       if (st.k === 'heat') { if (!S.h.stopped) { if (S.h.fire < 0) note('先点旋钮开火', true); else finishHeat(false); } } else finishSeason();
       return;
@@ -943,20 +1014,21 @@ function drawChip(id, r, name, dim) {
   }
   function onUp() {
     if (closed) return;
+    hands.up();
     const p = S.ptr, st = S.act;
     if (S.w.hold) { S.w.hold = false; if (S.w.prog >= 100) return finishWash(); return; }
     if (S.drag) dropChip(p);
   }
   cv.addEventListener('pointerdown', onDown, {signal});
-  window.addEventListener('pointermove', e => { if (closed) return; S.ptr = ptr(e); }, {signal});
+  window.addEventListener('pointermove', e => { if (closed) return; S.ptr = ptr(e); hands.move(S.ptr); }, {signal});
   window.addEventListener('pointerup', onUp, {signal});
-  window.addEventListener('pointercancel', () => { if (!closed) { S.w.hold = false; S.drag = null; } }, {signal});
+  window.addEventListener('pointercancel', () => { if (!closed) { hands.up(); S.w.hold = false; S.drag = null; } }, {signal});
   window.addEventListener('keydown', e => {
     if (closed) return;
     if (e.key === 'Escape' || e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); quitGame(); }
   }, {capture: true, signal});
   window.addEventListener('resize', () => { if (!closed) fit(); }, {signal});
-  window.addEventListener('blur', () => { if (!closed) { S.w.hold = false; S.drag = null; } }, {signal});
+  window.addEventListener('blur', () => { if (!closed) { hands.up(); S.w.hold = false; S.drag = null; } }, {signal});
   root.addEventListener('contextmenu', e => e.preventDefault(), {signal});
   q('.again').hidden = opts.allowAgain === false; if (opts.finishText) q('.eat').textContent = opts.finishText;
   q('.again').addEventListener('click', () => { if (!closed && opts.allowAgain !== false) startDish(); }, {signal});
@@ -973,7 +1045,7 @@ function drawChip(id, r, name, dim) {
     if (opts.debug) { try { if (window.__homeCookDbg && window.__homeCookDbg.S === S) delete window.__homeCookDbg; } catch (e) { /* 忽略 */ } }
   }
   fit(); startDish();   // ---- 开跑 ----
-  if (opts.debug) window.__homeCookDbg = {S: S, LAY: LAY, L: L, dish: dishId, DISHES: DISHES, getStep: () => S.act, px: (x, y) => Array.from(ctx.getImageData(Math.round(x * L.dpr), Math.round(y * L.dpr), 1, 1).data)};
+  if (opts.debug) window.__homeCookDbg = {S: S, LAY: LAY, L: L, dish: dishId, DISHES: DISHES,handArea:hands.area,chipRects:chipRectsFor,recipe:dish, getStep: () => S.act, px: (x, y) => Array.from(ctx.getImageData(Math.round(x * L.dpr), Math.round(y * L.dpr), 1, 1).data)};
   call(toast, dish.name, '回家做饭：照菜谱一步一步来，认真做能拿三星');
   const tick = now => {
     if (closed) return;
@@ -981,7 +1053,7 @@ function drawChip(id, r, name, dim) {
     update(dt); draw();
     if (lesson?.guide && !S.ended) {
       const st = S.act, l = LAY;
-      let r = l.boardChip;
+      let r = hands.active()?hands.area():l.boardChip;
       if (st.k === 'wash' && (S.drag || S.w.inSink)) r = l.sink;
       if (st.k === 'soak' && (S.drag || S.s.inBowl)) r = l.saltbowl;
       if (st.k === 'order') r = S.drag ? vessel() : chipRectsFor(st.items.length - S.ord.got)[0];

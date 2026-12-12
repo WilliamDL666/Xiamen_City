@@ -6,7 +6,7 @@ export function makeCruiseDecor(ctx, groups, obstacles) {
   const T = ctx.THREE, buckets = new Map(), pictures = [], textures = {}, loader = new T.TextureLoader();
   const material = (color, glow = 0) => {const m = new T.MeshStandardMaterial({color, roughness: .7, envMapIntensity: .15, emissive: color, emissiveIntensity: glow}); m.userData.toy = true; return m;};
   const brass = material('#b8995d', .1), walnut = material('#654632', .08), ivory = material('#e6dcc6', .12), navy = material('#233f50', .1), leaf = material('#426c53', .1), terracotta = material('#ae7557', .1), lamp = material('#ffe4b0', .85);
-  const ready = Promise.all(['gulangyu_coast', 'seaside_botanical'].map(async key => {const texture = await loader.loadAsync('../assets/textures/cruise/' + key + '.jpg?v=803'); texture.colorSpace = T.SRGBColorSpace; texture.anisotropy = Math.min(4, ctx.renderer?.capabilities.getMaxAnisotropy() || 1); textures[key] = texture;}));
+  const ready = Promise.all(['gulangyu_coast', 'seaside_botanical'].map(async key => {const texture = await loader.loadAsync('../assets/textures/cruise/' + key + '.jpg?v=804'); texture.colorSpace = T.SRGBColorSpace; texture.anisotropy = Math.min(4, ctx.renderer?.capabilities.getMaxAnisotropy() || 1); textures[key] = texture;}));
   const arts = Object.fromEntries(['gulangyu_coast', 'seaside_botanical'].map(key => [key, material('#ffffff', .3)]));
   ready.then(() => {for (const [key, m] of Object.entries(arts)) {m.map = m.emissiveMap = textures[key]; m.needsUpdate = true;}});
   let parent, matrix = new T.Matrix4();

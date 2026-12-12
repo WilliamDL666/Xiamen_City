@@ -6,7 +6,7 @@
 //   · 中庭：悬挂装置（几十颗暖光球挂在细线上，螺旋排开）；没有中庭的 SM 一期在横街放一组节日堆头（礼盒 + 小树）
 //   · 逛街的人：toyfolk 实例化，每层 20～40 人，提着购物袋在走廊点之间慢慢走（只在商场离镜头近时才动）
 // ?oldpublic 关
-import {makeFolk} from './toyfolk.js?v=803';
+import {makeFolk} from './toyfolk.js?v=804';
 
 export function makeMallPublic(ctx, I, cfg) {
   const T = ctx.THREE;

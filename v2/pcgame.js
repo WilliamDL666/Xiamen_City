@@ -3,7 +3,7 @@
 // ← → / A D 转向，↑ / W 油门，↓ / S 刹车，空格 氮气（3 罐）。没人玩的时候自己开（屏保画面）。
 // 修过的老 bug（玩法设计）：① 距离按表盘车速算（满速 160 km/h ≈ 44 米/秒，原来按「每段 5 米」算成了约 300 米/秒）；② 中途离开电脑也记成绩
 // 最高分改存 xm.pc.racer.best（旧的 xm_racer_best 是按错误距离算的，大了约 7 倍，不再沿用）
-import {bestStore, resultCard} from './pccommon.js?v=803';
+import {bestStore, resultCard} from './pccommon.js?v=804';
 export function makeRacer(W = 640, H = 360) {
   const store = bestStore('racer');
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
