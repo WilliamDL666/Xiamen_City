@@ -1,4 +1,5 @@
-import {renewed,cinema,salonWall} from './room_studio.js?v=832';
+import {fitted, fit, seal} from './interior_fit.js?v=833';
+import {renewed,cinema,salonWall} from './room_studio.js?v=833';
 // ---------- 台湾山庄 · 巴厘香墅独栋（生图建模 · 房地产一期 ④；整改第二批重做，2026-12-10）----------
 // 现实：台湾山庄二期「巴厘香墅」在仙岳路北边、SM 城市广场西边，2006 年交房，容积率 0.6；新加坡巴马丹拿做的「新亚洲」风格建筑 + 巴厘岛风情园林。
 //   190 户：独栋 26 户（620～715 ㎡）、双拼 78 户、联排 34 户、叠加 52 户（焦点网）；挂牌独栋有 405、446、598 ㎡ 几种。
@@ -12,10 +13,10 @@ import {renewed,cinema,salonWall} from './room_studio.js?v=832';
 //   3F 书房、长辈房、茶室、健身房、卫生间、西露台。
 // 楼梯：门厅北边 U 形双跑，B1 到 3F 叠在一个楼梯间里；每层 20 级（踏步 26 厘米），东跑往北上到中间平台、西跑往南折回上一层；
 //   台阶、平台都能走（ctx.surfaces 按台阶算高度），中间矮玻璃栏板 + 木扶手，靠墙一条扶手。来源见 docs/会话笔记/房地产-一期方案.md「资料来源 ④」
-import {makeFlat, makeWinLights, makeYardLights, FURN, makeWarp, OLDHOME} from './home_flat.js?v=832';
-import {sharedUI} from './mall_act.js?v=832';
-import {makeRacer} from './pcgame.js?v=832';
-import {filmList} from './media.js?v=832';
+import {makeFlat, makeWinLights, makeYardLights, FURN, makeWarp, OLDHOME} from './home_flat.js?v=833';
+import {sharedUI} from './mall_act.js?v=833';
+import {makeRacer} from './pcgame.js?v=833';
+import {filmList} from './media.js?v=833';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const W = 14, D = 10.5, FB = 3.6, F1 = 3.5, F2 = 3.3, F3 = 3.1, PL = .45, UB = 1.6;   // 一栋 14 × 10.5 米；层高（B1、1F、2F、3F）；室内地坪比院子高 0.45；3F 只盖 u 1.6～14（西边是露台）
@@ -308,7 +309,8 @@ export function makeTaiwan(ctx) {
       f.raw.addSolid(cx-1.45,z-.53,cx+1.45,z,0,.94);
     }
     // ===== 客厅：挑高两层，南面整面玻璃对着前院；东墙电视，布艺沙发 + 单椅、茶台、地毯、大吊灯 =====
-    FURN.tvStand(fr(5.95, 3.6, 'W'), {w: 1.6, c: '#4a3a2c', h: .42, clutter: true}); b(5.9, 5.945, 1.01, 1.89, 2.83, 4.37, '#141416'); f.addTV(5.89, 3.6, 1.45, 1.52, .86, 'W');
+    if(fitted)fr(5.95,3.6,'W').furnishing(fit,'tv');
+      FURN.tvStand(fr(5.95, 3.6, 'W'), {w: 1.6, c: '#4a3a2c', h: .42, clutter: true}); b(5.9, 5.945, 1.01, 1.89, 2.83, 4.37, '#141416'); f.addTV(5.89, 3.6, 1.45, 1.52, .86, 'W');
     b(5.925, 5.95, 0, 3.0, 2.7, 4.5, '#cdc5b6'); b(5.92, 5.95, 0, 3.0, 2.65, 2.7, '#5a4432'); b(5.92, 5.95, 0, 3.0, 4.5, 4.55, '#5a4432');   // 电视背景墙：米色石材 + 两条深色木收边
     FURN.sofa(fr(1.2, 3.6, 'E'), {w: 3.0, c: '#d8d2c6', leg: '#2a2a2a', d: .95, pil: ['#7a6a5a', '#b9a27a']}); FURN.teaTable(fr(2.65, 3.6, 'E'), {w: 1.3, d: .7, c: '#4a3a2c'});
     FURN.sofa(fr(3.4, 1.0, 'N'), {w: .9, c: '#6a5a4a', leg: '#2a2a2a', d: .85, pil: ['#e8dcc4', '#e8dcc4']});
@@ -332,19 +334,26 @@ export function makeTaiwan(ctx) {
     FURN.plant(fr(6.4, .45, 'N'), 0, 0, {s: 1.3, pot: '#3a3836'}); lamp(7.9, 1.3, .22);
     if (FO) {Cy(8.6, .55, .01, 4.4, F1 + F2 - .05, '#2a2a2a', 4); for (const [du, y] of [[-.25, 4.4], [0, 4.05], [.25, 4.25]]) {f.raw.Sp(WP.u(8.6) + du, y, WP.v(.55), .16, f.lampM);} pool(8.6, .8, 1.8);}   // 门厅挑空：三颗球形吊灯 b(7.2, 8.2, 0, .01, .3, 1.0, '#4a4440');
     // 餐厅：六人长桌、两盏吊灯、酒柜；北面玻璃推拉门出后院
-    {const dt = fr(2.28, 8.4, 'W'); FURN.table(dt, {w: 1.9, d: .95, c: '#4a3a2c', top: '#3a2e24'}); dt.C(0, .45, .05, .76, 1.0, '#e8e4dc', 10); dt.S(0, 1.05, .45, .1, '#e8a0a0', 1.3);}
-    for (const [u, v, d] of [[1.02, 7.85, 'W'], [1.02, 8.95, 'W'], [2.57, 7.85, 'E'], [2.57, 8.95, 'E']]) FURN.chair(fr(u, v, d), 0, 0, '#d8d0c2');
+    {const dt = fr(2.28, 8.4, 'W'); FURN.table(dt, {w: 1.9, d: .95, c: '#4a3a2c', top: '#3a2e24'}); if (!fitted) {dt.C(0, .45, .05, .76, 1.0, '#e8e4dc', 10); dt.S(0, 1.05, .45, .1, '#e8a0a0', 1.3);}}
+    for (const [u, v, d] of fitted ? [[1.37,8.02,'W'],[1.37,8.78,'W'],[2.47,8.02,'E'],[2.47,8.78,'E']] : [[1.02, 7.85, 'W'], [1.02, 8.95, 'W'], [2.57, 7.85, 'E'], [2.57, 8.95, 'E']]) FURN.chair(fr(u, v, d), 0, 0, '#d8d0c2');
     f.trough(0, 6.4, 3.6, D, {w: .4});
     for (const v of [7.9, 8.9]) {Cy(1.8, v, .005, 1.95, 3.2, '#2a2a2a', 4); Cy(1.8, v, .2, 1.75, 1.95, '#2a2a2a', 16); Cy(1.8, v, .18, 1.74, 1.75, f.lampM, 16);} pool(1.8, 8.4, 2.0);
     FURN.wardrobe(fr(3.55, 7.0, 'W'), {w: 1.0, h: 2.0, d: .45, c: '#4a3a2c', mirror: false});
     // 厨房：东墙燃气灶 + 油烟机、北窗下水槽、双开门冰箱、吊柜
     const k1 = fr(5.95, 8.9, 'W'); FURN.counter(k1, {w: 2.6, d: .6, body: '#f2f0ea', top: '#3a3a3a'}); FURN.stove(k1, .2, .3, {c: '#1e1e20'}); FURN.hood(k1, .2, {y: 1.55, w: .8, c: '#c8ccce'}); FURN.kettle(k1, .9, .3); FURN.condiments(k1, -.8, .45);
     const k2 = fr(4.4, D - .12, 'S'); FURN.counter(k2, {w: 1.4, d: .6, body: '#f2f0ea', top: '#3a3a3a'}); FURN.sink(k2, 0, .3); FURN.bowls(k2, .5, .35); FURN.riceCooker(k2, -.5, .3);
-    FURN.wallCab(fr(5.95, 8.9, 'W'), {w: 1.2, y0: 1.5, y1: 2.3, c: '#f2f0ea'}); FURN.fridge2(fr(4.2, 6.45, 'N'), {c: '#d8d6d0'}); lamp(4.8, 8.6, .22);
+    if(fitted){
+        const v=WP.v(8.9),u=WP.u(5.95);
+        FURN.wallCab(f.raw.fr(u,v-.79,'W'),{w:.93,y0:1.49,y1:2.38});
+        FURN.wallCab(f.raw.fr(u,v+1.0,'W'),{w:.56,y0:1.49,y1:2.38});
+        const end=WP.u(4.4)+.7, gap=u-end-.024;
+        if(gap>.2)FURN.counter(f.raw.fr(end+.5*gap,WP.v(D-.12),'S'),{w:gap,d:.55,top:'#3a3a3a'});
+      }else FURN.wallCab(fr(5.95, 8.9, 'W'), {w: 1.2, y0: 1.5, y1: 2.3, c: '#f2f0ea'}); FURN.fridge2(fr(4.2, 6.45, 'N'), {c: '#d8d6d0'}); lamp(4.8, 8.6, .22);
     addIA({id: 'fridge', u: 4.2, v: 7.7, r: .7, own: true, label: () => ['开冰箱', ctx.grocery ? '放菜、取菜 · 拿瓶杨桃汁' : '拿瓶杨桃汁 · 体力 +10'], act: () => KIT.fridge({n: '冰箱里的冰镇杨桃汁', id: 'home_ytz', st: 12})});
     addIA({id: 'cook', u: 4.9, v: 8.9, r: .8, own: true, label: () => ['做饭', '燃气灶 · 炖姜母鸭或照菜谱做家常菜'], act: () => KIT.cook([5.65, 8.7], ['egg', 'greens', 'shrimp', 'clam', 'fish', 'noodle'], {n: '炖一锅姜母鸭', id: 'home_jmy', st: 30, d: '老姜、麻油炖的番鸭，满屋子香'})});
     // 洗衣房：两台洗衣机、洗衣池
-    FURN.washer(fr(8.0, D - .12, 'S')); FURN.washer(fr(8.7, D - .12, 'S'), {c: '#d8dade'}); {const sk = fr(CU1 - .05, 8.6, 'W'); FURN.counter(sk, {w: .9, d: .55, body: '#e8e6e0', top: '#cfcbc2'}); FURN.sink(sk, 0, .28);} lamp(8.6, 9.0, .18);
+    if(fitted)fr(8.35,D-.12,'S').furnishing(fit,'laundry');
+      FURN.washer(fr(8.0, D - .12, 'S')); FURN.washer(fr(8.7, D - .12, 'S'), {c: '#d8dade'}); {const sk = fr(CU1 - .05, 8.6, 'W'); FURN.counter(sk, {w: .9, d: .55, body: '#e8e6e0', top: '#cfcbc2'}); FURN.sink(sk, 0, .28);} lamp(8.6, 9.0, .18);
     addIA({id: 'washer', u: 8.4, v: 9.4, r: .6, own: true, label: () => ['洗一桶衣服', '洗衣房 · 洗完直接烘干'], act: () => KIT.washer()});
     // 客房套间：1.5 米床、床头柜、衣柜；客卫（淋浴、坐便、台盆）
     f.rigid(11.1, 6.46, () => {FURN.bed(fr(11.1, 6.46, 'N'), {w: 1.5, l: 2.0, wood: '#4a3a2c', sheet: '#e8e2d8', turn: '#8a7a66', head: '#5a4432', headH: 1.05, foot: false}); FURN.nightstand(fr(10.05, 6.46, 'N'), '#4a3a2c'); FURN.nightstand(fr(12.15, 6.46, 'N'), '#4a3a2c');}, 'u');
@@ -383,7 +392,8 @@ export function makeTaiwan(ctx) {
     FURN.sofa(fr(3.2, 6.34, 'S'), {w: 2.4, c: '#b8ac98', leg: '#2a2a2a', d: .9, pil: ['#7a8a96', '#e8dcc4']});
     {const t = fr(3.2, 4.75, 'N'); FURN.table(t, {w: 1.0, d: .55, h: .45, c: '#4a3a2c'}); for (const [x, z, c] of [[-.3, .2, '#e8742e'], [0, .3, '#3a8ad8'], [.25, .15, '#e8c84a']]) t.B(x - .05, x + .05, .45, .55, z - .05, z + .05, c);} lamp(3.2, 5.3, .26);
     // 儿童房 1（西）：1.2 米床（床头靠西墙）、书桌、衣柜
-    FURN.bed(fr(.12, 9.8, 'E'), {w: 1.2, l: 2.0, wood: '#e8e4dc', sheet: '#8ab4d8', turn: '#f4f4ee', head: '#a8c8e0', headH: .95, foot: false});
+    if(fitted){fr(1.22,8.22,'N').furnishing(fit,'child');fr(4.81,8.22,'N').furnishing(fit,'child',{pink:true});}
+      FURN.bed(fr(.12, 9.8, 'E'), {w: 1.2, l: 2.0, wood: '#e8e4dc', sheet: '#8ab4d8', turn: '#f4f4ee', head: '#a8c8e0', headH: .95, foot: false});
     FURN.desk(fr(2.95, 8.0, 'W'), {w: 1.0, c: '#e8e4dc', lampC: '#d8a040'}); FURN.chair(fr(2.2, 8.0, 'W'), 0, 0, '#d8a040'); FURN.wardrobe(fr(2.4, 6.45, 'N'), {w: 1.0, h: 2.2, d: .55, c: '#ebe7df', mirror: false}); lamp(1.5, 8.4, .24);
     addIA({id: 'bed2', u: 1.2, v: 8.5, r: .8, own: true, label: () => ['在儿童房睡一觉', '体力回满'], act: () => KIT.sleep()});
     // 儿童房 2（东）
@@ -420,14 +430,15 @@ export function makeTaiwan(ctx) {
     addIA({id: 'bed', u: 12.3, v: 3.9, r: .9, own: true, label: () => [night() ? '睡到天亮' : '睡个午觉（睡到傍晚）', '主卧 · 1.8 米大床'], act: () => KIT.sleep()});
     }
     // 阳台：小圆桌、两把椅子、绿植
-    {const bt = fr(11.9, -.8, 'S'); bt.C(0, 0, .25, .55, .58, '#e8e4dc', 16); bt.C(0, 0, .03, 0, .55, '#3a3a3a', 6);} FURN.chair(fr(11.1, -.8, 'S'), 0, 0, '#5a4432'); FURN.chair(fr(12.7, -.8, 'S'), 0, 0, '#5a4432'); FURN.plant(fr(13.5, -1.0, 'S'), 0, 0, {s: .9});
+    if(fitted)fr(11.9,-.8,'S').furnishing(fit,'balcony');
+      {const bt = fr(11.9, -.8, 'S'); bt.C(0, 0, .25, .55, .58, '#e8e4dc', 16); bt.C(0, 0, .03, 0, .55, '#3a3a3a', 6);} FURN.chair(fr(11.1, -.8, 'S'), 0, 0, '#5a4432'); FURN.chair(fr(12.7, -.8, 'S'), 0, 0, '#5a4432'); FURN.plant(fr(13.5, -1.0, 'S'), 0, 0, {s: .9});
     addIA({id: 'view', u: 11.9, v: -.3, r: .7, label: () => ['看看外面', '主卧阳台'], act: () => toast('巴厘香墅', night() ? '仙岳路的车灯一串一串，SM 那边的灯牌亮着' : '前院绿篱修得方方正正，南边就是仙岳路')});
     // 衣帽间：东墙一整排开放衣柜、北墙一段、软凳
     {const cl = (fx, w) => {for (const x of [-w / 2, w / 2 - .03]) fx.B(x, x + .03, 0, 2.4, 0, .55, '#d9cfc0'); fx.B(-w / 2, w / 2, 2.37, 2.4, 0, .55, '#d9cfc0'); fx.B(-w / 2, w / 2, 1.7, 1.73, 0, .55, '#d9cfc0');
       const C = ['#3a3e48', '#e8e4dc', '#8a6a5a', '#c8b8a0', '#5a6a7a', '#f2f2ee', '#9a3a3a']; const n = Math.floor(w / .07); for (let i = 0; i < n; i++) {const x = -w / 2 + .04 + i * (w - .08) / n; fx.B(x - .012, x + .012, .7, 1.62, .08, .47, C[i % C.length]);} fx.solid(-w / 2, w / 2, 0, .55);};
       cl(fr(W - .12, 8.0, 'W'), 4.4); cl(fr(12.3, D - .12, 'S'), 1.2); f.Cy(12.2, 7.9, .3, 0, .45, '#b8ac98', 16); addSolid(11.9, 7.6, 12.5, 8.2, 0, .45);} lamp(12.6, 7.9, .18);
     // 主卫（从衣帽间进）：浴缸、双台盆、坐便
-    b(CU1 + .06, 10.61, 0, .55, 8.4, D - .13, '#f4f4f2'); b(CU1 + .12, 10.55, .5, .552, 8.46, D - .19, '#cfe0e8'); b(CU1 + .3, CU1 + .36, .55, .9, 9.35, 9.41, '#c8ccce'); addSolid(CU1, 8.4, 10.61, D, 0, .55);
+    if(fitted)fr((CU1+.06+10.61)*.5,(8.4+D-.13)*.5,'S').furnishing(fit,'bath');else {b(CU1 + .06, 10.61, 0, .55, 8.4, D - .13, '#f4f4f2'); b(CU1 + .12, 10.55, .5, .552, 8.46, D - .19, '#cfe0e8'); b(CU1 + .3, CU1 + .36, .55, .9, 9.35, 9.41, '#c8ccce'); } addSolid(CU1, 8.4, 10.61, D, 0, .55);
     FURN.vanity(fr(CU1 + .06, 6.3, 'E'), {w: 1.2, n: 2, c: '#3a3e42', top: '#ece8e1'}); FURN.mirrorCab(fr(CU1 + .06, 6.3, 'E'), {w: 1.1, y0: 1.15, y1: 1.95, c: '#3a3e42'}); FURN.toilet(fr(CU1 + .06, 7.65, 'E'), {c: '#f8f8f6'}); lamp(10.7, 7.8, .16);
     addIA({id: 'bath', u: 11.0, v: 9.3, r: .6, own: true, label: () => ['泡个热水澡', '主卫浴缸 · 体力 +40'], act: () => KIT.bath([10.2, 9.4])});
     panel(CU1 + .05, 2.2, 1.35, 'E', 'sw', 2); panel(CU0 - .07, 3.2, 1.35, 'W', 'sw'); panel(1.5, 6.35, 1.35, 'S'); panel(4.5, 6.35, 1.35, 'S'); panel(13.6, 5.15, .35, 'S', 'so');
@@ -452,7 +463,8 @@ export function makeTaiwan(ctx) {
     wall(CU0, CV1, CU0, D, [[8.4, 9.2, 0, 2.1, 'door', 1]]); wall(CU1, 0, CU1, CV0, [[1.0, 1.9, 0, 2.1, 'door', 1]]); wall(CU1, CV1, CU1, D); wall(CU1, 5.2, W, 5.2, [[10.4, 11.3, 0, 2.1, 'door', 1]]);
     lamp(7.9, 1.3, .2); lamp(6.7, 8.4, .14);
     // 书房：南窗下大书桌、整面书柜、单人沙发；西墙推拉门出露台
-    FURN.desk(fr(3.8, .12, 'N'), {w: 1.6, c: '#4a3a2c', lampC: '#2a2a2a'}); FURN.chair(fr(3.8, .9, 'N'), 0, 0, '#2a2a2a'); FURN.bookshelf(fr(3.8, 4.95, 'S'), {w: 3.0, h: 2.4, d: .34, c: '#4a3a2c'});
+    if(fitted)fr(3.8,.12,'N').furnishing(fit,'office');
+      FURN.desk(fr(3.8, .12, 'N'), {w: 1.6, c: '#4a3a2c', lampC: '#2a2a2a'}); FURN.chair(fr(3.8, .9, 'N'), 0, 0, '#2a2a2a'); FURN.bookshelf(fr(3.8, 4.95, 'S'), {w: 3.0, h: 2.4, d: .34, c: '#4a3a2c'});
     FURN.sofa(fr(5.94, 3.4, 'W'), {w: .85, c: '#6a5a4a', leg: '#2a2a2a', d: .8, pil: ['#e8dcc4', '#e8dcc4']}); FURN.plant(fr(UB + .4, 4.5, 'E'), 0, 0, {s: 1.0}); lamp(3.8, 2.4, .26);
     addIA({id: 'read', u: 3.8, v: 2.6, r: .8, label: () => ['看会儿书', '书房 · 整面书柜'], act: () => toast('书房', night() ? '台灯下翻了几页《厦门老街》' : '南窗的光正好，翻了几页《鼓浪屿往事》')});
     // 长辈房：1.5 米床（床头靠南墙）、床头柜、衣柜、北窗下小茶桌
@@ -460,7 +472,8 @@ export function makeTaiwan(ctx) {
     FURN.wardrobe(fr(5.94, 8.8, 'W'), {w: 1.6, h: 2.2, d: .55, c: '#ebe7df', mirror: false}); FURN.table(fr(3.0, D - .12, 'S'), {w: .9, d: .6, c: '#5a3a24'}); FURN.chair(fr(2.5, 9.5, 'W'), 0, 0, '#5a3a24'); FURN.chair(fr(3.5, 9.5, 'E'), 0, 0, '#5a3a24'); lamp(3.8, 7.8, .24);
     addIA({id: 'bed5', u: 3.8, v: 7.6, r: .8, own: true, label: () => ['在长辈房睡一觉', '体力回满'], act: () => KIT.sleep()});
     // 茶室：茶台 + 茶凳、书柜（北墙）、画
-    {const tt = fr(11.9, 2.3, 'N'); FURN.table(tt, {w: 1.2, d: .6, h: .6, c: '#5a3a24', top: '#6a4a30'}); tt.B(-.35, .15, .6, .64, .1, .45, '#3a2a1c'); for (const [x, z] of [[-.25, .2], [-.12, .3], [0, .2]]) tt.C(x, z, .03, .64, .68, '#f2ece0', 8); tt.C(-.12, .28, .05, .64, .74, '#7a3a2a', 10);
+    if(fitted)fr(11.9,2.3,'N').furnishing(fit,'tea');
+      {const tt = fr(11.9, 2.3, 'N'); FURN.table(tt, {w: 1.2, d: .6, h: .6, c: '#5a3a24', top: '#6a4a30'}); tt.B(-.35, .15, .6, .64, .1, .45, '#3a2a1c'); for (const [x, z] of [[-.25, .2], [-.12, .3], [0, .2]]) tt.C(x, z, .03, .64, .68, '#f2ece0', 8); tt.C(-.12, .28, .05, .64, .74, '#7a3a2a', 10);
       FURN.stool(fr(11.9, 1.9, 'N'), 0, 0, '#5a3a24'); FURN.stool(fr(11.9, 3.25, 'N'), 0, 0, '#5a3a24');} FURN.bookshelf(fr(12.0, 5.14, 'S'), {w: 3.0, h: 2.4, d: .34, c: '#4a3a2c'}); FURN.plant(fr(W - .4, .5, 'W'), 0, 0, {s: 1.0}); lamp(11.9, 2.6, .26);
     picture(CU1 + .07, 3.9, 1.6, 1.4, .7, 'E', (q, w, h) => {q.fillStyle = '#ece6da'; q.fillRect(0, 0, w, h); q.fillStyle = '#3a5a3a'; for (let i = 0; i < 9; i++) {q.beginPath(); q.ellipse(w * (.2 + i * .08), h * (.4 + (i % 3) * .12), w * .06, h * .2, .6, 0, 6.3); q.fill();} q.strokeStyle = '#5a4432'; q.lineWidth = 8; q.strokeRect(0, 0, w, h);});
     addIA({id: 'tea', u: 11.0, v: 2.6, r: .6, own: true, label: () => ['泡一壶功夫茶', '茶室 · 大红袍 · 体力 +8'], act: () => KIT.tea([11.78, 2.58])});
@@ -633,6 +646,7 @@ export function makeTaiwan(ctx) {
     const kbT = cvT(256, 72, (q, w, h) => {q.fillStyle = '#0c0c10'; q.fillRect(0, 0, w, h); for (let r = 0; r < 5; r++) for (let c = 0; c < 16; c++) {q.fillStyle = `hsl(${c * 22 + r * 8},100%,${55 + r * 3}%)`; q.fillRect(6 + c * 15.4, 5 + r * 13, 12, 10);}});
     const kbM = glow('#d4d4d4', {map: kbT}), deskM = '#76503a';
     [[2.4, '#e8323c'], [5.0, '#28d7f0'], [7.6, '#a24dff']].forEach(([v, ac], i) => f.rigid(W,v,()=>{
+      if(fitted)fr(W-.17,v,'W').furnishing(fit,'audio',{tone:ac});
       b(W - .92, W - .2, .72, .76, v - .8, v + .8, deskM);
       b(W-.921,W-.919,.724,.735,v-.8,v+.8,brass);
       // 显示器后的织物吸音板、洗墙灯、桌面监听音箱和带护圈的单元。
