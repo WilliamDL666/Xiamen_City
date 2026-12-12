@@ -1,3 +1,4 @@
+import {stationLabel} from './metro_network.js?v=843';
 // ---------- 地铁 1 号线地面出入口（生图建模 2026-11-30）----------
 // 模型：assets/bld/metro_ent.glb（tools/v2/bld/metro/b_metro_ent.py），照 Wikimedia Commons 实拍：镇海路站 2 号口、文灶站 4 号口、莲坂站 2 号口
 //   （橙红色大雨棚往前伸、底面红格栅嵌长条灯；深灰门框 + 门头灯箱；两侧玻璃墙深灰竖框；角上立柱圆灯箱）；底座「出砖入石」接站内「闽南筑韵」主题
@@ -8,11 +9,11 @@
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 
-import {embellishEntrance} from './metro_finish.js?v=842';
+import {embellishEntrance} from './metro_finish.js?v=843';
 export async function makeMetroEnts(ctx, ST) {
   const {THREE, scene, GL} = ctx;
   const LINE = '#ff7300', FONT = '"Microsoft YaHei","PingFang SC","SimHei",sans-serif';
-  const gl = await GL.loadAsync('../assets/bld/metro_ent.glb?v=842');
+  const gl = await GL.loadAsync('../assets/bld/metro_ent.glb?v=843');
   gl.scene.updateMatrixWorld(true);
   let night = 0; const uLit = {value: .3};
   // ---- 材质：顶点色 + aLit（灯条、灯箱夜里亮）----
@@ -70,7 +71,7 @@ export async function makeMetroEnts(ctx, ST) {
       qx.fillStyle='#fff'; qx.textAlign='center';qx.textBaseline='middle';fit(String(n),68,52);qx.fillText(String(n),dx,y0+80);
     });
     logo(x0 + 236, y0 + 78, 40);                                                                                        // M 标
-    qx.textAlign = 'left'; fit(a.st.name + '站', 420, 62); qx.fillText(a.st.name + '站', x0 + 296, y0 + 64);
+    qx.textAlign = 'left'; fit(stationLabel(a.st.name), 420, 62); qx.fillText(stationLabel(a.st.name), x0 + 296, y0 + 64);
     qx.globalAlpha = .85; fit((a.st.en || '') + ' Station', 420, 24, ''); qx.fillText((a.st.en || '') + ' Station', x0 + 298, y0 + 114); qx.globalAlpha = 1;
     qx.fillStyle = 'rgba(255,255,255,.25)'; qx.fillRect(x0 + 742, y0 + 34, 3, 88);                                   // 分隔线
     qx.fillStyle = '#fff'; qx.textAlign = 'right'; fit(a.E.ref, 150, 92); qx.fillText(a.E.ref, x0 + 880, y0 + 80);    // 「N 入口 Entrance」

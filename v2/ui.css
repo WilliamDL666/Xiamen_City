@@ -704,7 +704,7 @@ body.xhold #xmtut,body.xhold #xtip{opacity:0!important;pointer-events:none!impor
 /* ---------- 地铁界面（v=437，metroui.js）：闸机选站面板、顶部报站条、跨海横幅、手机「地铁」App。线路色 #FF7300 ---------- */
 #xmann .ln,#xmsea .ln,.xmgate .hd h2 i,.xmmetro .ln{flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#ff7300;color:#fff;font:900 16px/1 var(--ui-font);font-style:normal;box-shadow:0 2px 0 #c45800}
 /* 闸机选站 */
-.xmgate{position:fixed;left:50%;top:calc(50vh - 46px);transform:translate(-50%,-50%);z-index:12;width:min(820px,calc(100vw - 40px));max-height:calc(100vh - 170px);padding:48px 20px 14px!important;display:flex;flex-direction:column;gap:10px;border-radius:30px!important;border-width:3px;color:var(--ui-ink)}
+.xmgate{box-sizing:border-box;position:fixed;left:50%;top:calc(50vh - 46px);transform:translate(-50%,-50%);z-index:12;width:min(820px,calc(100vw - 40px));max-height:calc(100vh - 170px);padding:48px 20px 14px!important;display:flex;flex-direction:column;gap:10px;border-radius:30px!important;border-width:3px;color:var(--ui-ink)}
 .xmgate .hd{position:absolute;left:0;right:0;top:-24px;display:flex;justify-content:center;pointer-events:none}
 .xmgate .hd h2{margin:0;display:inline-flex;align-items:center;gap:10px;padding:8px 30px 8px 10px;border-radius:999px;font-size:22px;font-weight:900;letter-spacing:.04em;color:#fff;background:linear-gradient(180deg,#ff9440,#ff7300);box-shadow:0 4px 0 #c45800,0 8px 16px color-mix(in srgb,var(--ui-shc) 22%,transparent),inset 0 2px 0 rgba(255,255,255,.35);text-shadow:0 2px 0 rgba(160,60,0,.35);white-space:nowrap}
 .xmgate .hd h2 i{width:32px;height:32px;background:#fff;color:#ff7300;box-shadow:none;font-size:18px}
@@ -1358,3 +1358,47 @@ body.xplace #gphone,body.xplace #xphbg{display:none!important}
 .xl-place.shake{animation:xlShake .32s}@keyframes xlShake{20%,60%{transform:translateX(calc(-50% - 7px))}40%,80%{transform:translateX(calc(-50% + 7px))}}
 @media (max-width:900px){.xl-place{flex-wrap:wrap;justify-content:center;gap:8px}.xl-place .ks{display:none}}
 .xl-place{white-space:nowrap}.xl-place .st{min-width:230px;white-space:normal;line-height:1.35}.xl-place .it .xl-ic.s{width:44px;height:44px}.xl-place .bt button{flex:none}
+
+/* 地铁窄屏：跨海和站台报站给右侧小地图留位置。竖屏把小地图移到报站下方。 */
+@media (max-width:1020px) {
+  body.xmann #where{visibility:hidden}
+  #xmann,#xmsea{box-sizing:border-box;left:12px;min-width:0;max-width:calc(100vw - 292px);gap:8px;transform:translateY(-8px)}
+  #xmann.on,#xmsea.on{transform:none}
+  #xmann .ln,#xmsea .ln{width:34px;height:34px;font-size:16px}
+  #xmann b,#xmann.info b,#xmsea b{font-size:15px}
+  #xmann .door,#xmann .xfer,#xmann .ff{font-size:11px;padding:4px 6px}
+  #xmsea{padding:8px 12px}
+  #xmsea .tx{min-width:0}
+}
+@media (max-width:700px) {
+  #xmann,#xmsea{left:8px;top:8px;width:calc(100vw - 16px);max-width:none;gap:6px;padding:7px 10px!important}
+  #xmann .k{font-size:10px}
+  #xmann b,#xmann.info b,#xmsea b{font-size:14px;white-space:normal}
+  #xmann small,#xmsea .tx span{font-size:11px}
+  #xmann .side{display:none}
+  #xmann .tx b{max-height:2.4em}
+  body.xmann #hudR{top:94px}
+  body.xmann #qarrow{top:94px!important;left:25%}
+}
+@media (max-width:770px), (max-height:515px) {
+  .xmgate{gap:6px;width:calc(100vw - 16px);padding:44px 8px 8px!important;border-radius:20px!important}
+  .xmgate .hd{justify-content:flex-start;left:10px}
+  .xmgate .hd h2{gap:6px;letter-spacing:0}
+  .xmgate .hd h2 i{width:25px;height:25px;font-size:14px}
+  .xmgate>.x{right:7px;top:3px}
+  .xmgate .sub{padding:0 6px;font-size:13px}
+  .xmgate .sub .mn{font-size:12px;padding:3px 8px}
+  .xmgate .grid{gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .xmgate .st{gap:5px;min-height:46px;padding:6px 8px;border-radius:12px}
+  .xmgate .st .tx b,.xmgate .st .fare{font-size:14px}
+  .xmgate .st .fare{padding:4px 6px;min-width:0}
+  .xmgate .st .tag{padding:3px 5px}
+  .xmgate .ft span+span,.xmgate .st kbd{display:none}
+  .xmgate .ft{padding:4px 0 0;justify-content:center;font-size:11px}
+}
+@media (max-width:620px) {
+  .xmgate .grid{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-height:515px) {
+  .xmgate .mp{display:none}
+}

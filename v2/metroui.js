@@ -1,7 +1,7 @@
 // 地铁界面（UI设计 · v=437）：1 号线线路图画法、门上 LED 到站屏、闸机选站面板、顶部报站条、跨海横幅、手机「地铁」App
 // 只管画面；坐车逻辑、时刻表、票价都在 metro_ride.js（玩法设计），站点数据在 metro.js（地编）。
 // metro.js / metro_ride.js 直接 import 画图函数（不依赖加载顺序），其余挂在 window.xmUI.metro 上。
-import {routeStrip} from './metro_network.js?v=842';
+import {routeStrip, stationLabel} from './metro_network.js?v=843';
 export const LINE = '#FF7300';
 const LINE0 = LINE;
 const FONT = '"PingFang SC","Microsoft YaHei","HarmonyOS Sans SC",sans-serif';
@@ -126,7 +126,7 @@ const mk = h => {const d = document.createElement('div'); d.innerHTML = h.trim()
 // opts：{station 本站名, here 本站下标, items: [{name, en, km, fare, dir 'N'/'S', sea}], money, onPick(k), onClose}
 // 键盘（数字键、F / Esc）由 metro_ride.js 自己处理；这里只负责点击和画面。返回 {el, close()}
 function gate(o) {
-  const el = mk(`<div class="xmgate panel"><div class="hd"><h2><i style="background:${o.line.color}">${o.line.no}</i>厦门地铁 · ${esc(o.station)}站</h2></div><button class="x" title="取消（F / Esc）">✕</button>
+  const el = mk(`<div class="xmgate panel"><div class="hd"><h2><i style="background:${o.line.color}">${o.line.no}</i>厦门地铁 · ${esc(stationLabel(o.station))}</h2></div><button class="x" title="取消（F / Esc）">✕</button>
 <div class="sub"><b>刷码进站 · 选目的地</b><span class="mn">余额 ¥ ${esc(o.money)}</span></div><div style="display:flex;gap:8px;padding:5px 12px 10px">${o.lines.map(l=>`<button data-route="${l.no}" style="background:${l===o.line?l.color:'#fffaf0'};color:${l===o.line?'white':'#283849'};border:2px solid ${l.color};border-radius:10px;flex:1;padding:7px 2px;font-weight:800;cursor:pointer">${l.no} 号线</button>`).join('')}</div><canvas class="mp" width="1600" height="220"></canvas><div class="grid"></div>
 <div class="ft"><span>按里程分段计价 · 起步 4 公里 2 元 · 出站不再扣</span><span><kbd>1</kbd>–<kbd>${Math.min(o.items.length,9)}</kbd> 或点选 · <kbd>F</kbd> / <kbd>Esc</kbd> 取消</span></div></div>`);
   el.querySelector('.grid').innerHTML = o.items.map((it, k) => `<button class="st${it.sea ? ' sea' : ''}${o.money != null && it.fare > o.money ? ' poor' : ''}" data-k="${k}"><kbd>${k<9?k + 1:'·'}</kbd><span class="tx"><b>${esc(it.name)}</b><small>${esc(it.en)} · ${it.km.toFixed(1)} 公里</small></span>${it.sea ? '<span class="tag sea">跨海观光</span>' : `<span class="tag">${esc(it.tag)}</span>`}<span class="fare">¥${it.fare}</span></button>`).join('');
@@ -137,8 +137,7 @@ function gate(o) {
   el.querySelector('.hd h2').style.cssText='font-size:clamp(13px,2.7vw,18px);padding:5px 14px';
   el.querySelector('.hd i').style.color='#fff';
   el.querySelector('.grid').style.minHeight='94px';
-  if(innerWidth<580)el.querySelector('.grid').style.gridTemplateColumns='1fr';
-  el.addEventListener('click', e => {const tab=e.target.closest('[data-route]'); if(tab){o.select(+tab.dataset.route);return}const b = e.target.closest('[data-k]'); if (b) {o.onPick && o.onPick(+b.dataset.k); return;} if (e.target.closest('.x')) o.onClose && o.onClose();});
+    el.addEventListener('click', e => {const tab=e.target.closest('[data-route]'); if(tab){o.select(+tab.dataset.route);return}const b = e.target.closest('[data-k]'); if (b) {o.onPick && o.onPick(+b.dataset.k); return;} if (e.target.closest('.x')) o.onClose && o.onClose();});
   try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
   return {el, close() {el.remove();}};
 }
@@ -147,12 +146,13 @@ function gate(o) {
 // ann(a, b, key)：a 主句、b 副句；key 是 metro_ride.js 的报站键（next3 / near3 / arr3 / close3 / term / org / lc / jm / stage* / outN / st）
 // 空字符串 a = 收起。跨海段（stage* / outN）改出大横幅。站名自动配英文。
 let annEl = null, seaEl = null, annK = '';
-function ann(a, b = '', key = '') {
+function ann(a, b = '', key = '', line) {
+  const no = line?.no || 1;
   if (!annEl) {
     annEl = mk(`<div id="xmann" class="panel"><i class="ln">1</i><div class="tx"><span class="k"></span><b></b><small></small></div><span class="side"></span><span class="ff">▶▶ 快进 ×6</span></div>`);
     seaEl = mk(`<div id="xmsea"><div class="wv"></div><i class="ln">1</i><div class="tx"><small></small><b></b><span></span></div></div>`);
   }
-  const k2 = a + '|' + b + '|' + key; if (k2 === annK) return; annK = k2;
+  const k2 = no + '|' + a + '|' + b + '|' + key; if (k2 === annK) return; annK = k2;
   const ff = /▶▶\s*快进/.test(a); a = a.replace(/\s*▶▶\s*快进\s*×\d+/, ''); b = b.replace(/\s*·\s*按住 Shift 快进/, '');
   const sea = /^(stage|outN)/.test(key);
   annEl.classList.toggle('ffon', ff); seaEl.classList.toggle('ffon', ff);
@@ -169,10 +169,18 @@ function ann(a, b = '', key = '') {
   seaEl.classList.remove('on'); annEl.classList.add('on');
   const kind = /^near/.test(key) ? 'hot' : /^arr|^lc|^jm|^org/.test(key) ? 'arr' : /^close/.test(key) ? 'warn' : /^term/.test(key) ? 'end' : key === 'st' || !key ? 'info' : 'next';
   annEl.className = 'panel on ' + kind + (ff ? ' ffon' : '');
-  const lab = {hot: '前方到站', arr: '到站', warn: '注意', end: '终点站', info: '地铁 1 号线', next: '下一站'}[kind];
-  annEl.querySelector('.k').textContent = lab;
+  const lab = {hot: '前方到站', arr: '到站', warn: '注意', end: '终点站', info: `地铁 ${no} 号线`, next: '下一站'}[kind];
+  const badge = annEl.querySelector('.ln'), label = annEl.querySelector('.k');
+  badge.textContent = no;
+  const color = kind === 'warn' ? '' : line?.color || LINE;
+  badge.style.background = color;
+  badge.style.boxShadow = color ? '0 2px 0 color-mix(in srgb, ' + color + ' 75%, black)' : '';
+  label.style.color = color;
+  label.textContent = lab;
   // 站名配英文：主句里出现站名就在副句前面加「Next: Wenzao」之类
-  const nm = (stationsOf().concat([JM])).find(s => a.includes(s.name)), en = nm && kind !== 'info' ? nm.en : '';
+  const names = stationsOf(line?.stations);
+  if (no === 1) names.push(JM);
+  const nm = names.find(s => a.includes(s.name)), en = nm && kind !== 'info' ? nm.en : '';
   annEl.querySelector('b').textContent = a;
   annEl.querySelector('small').innerHTML = (en ? `<em>${esc(en)}</em>` : '') + esc(b);
   const side = /左侧开门|开左侧门/.test(a + b) ? '<span class="door l">◀ 左侧开门</span>' : /右侧开门|开右侧门/.test(a + b) ? '<span class="door r">右侧开门 ▶</span>' : '';
@@ -192,8 +200,8 @@ function phoneHTML() {
     status = st.seg.k === 'dwell' ? `在车上 · 停在 ${here === 'jm' ? '集美学村' : running[here] ? running[here].name : ''}` : `在车上 · 下一站 ${to === 'jm' ? '集美学村' : running[to] ? running[to].name : ''}`;}
   else if (c && c.metro && P) {
     const ins = c.metro.inside && c.metro.inside(P); const all = c.metro.publicStations || [];
-    if (ins) {here = all.indexOf(ins); status = `你在 ${ins.name}站 · 地下`;}
-    else {let bd = 1e9, bi = -1; all.forEach((s2, i) => {const d = Math.hypot(s2.x - P.x, s2.z - P.z); if (d < bd) {bd = d; bi = i;}}); if (bi >= 0) {near = bi; status = `离你最近：${all[bi].name}站 · 约 ${bd < 1000 ? Math.round(bd / 10) * 10 + ' 米' : (bd / 1000).toFixed(1) + ' 公里'}`;}}
+    if (ins) {here = all.indexOf(ins); status = `你在 ${stationLabel(ins.name)} · 地下`;}
+    else {let bd = 1e9, bi = -1; all.forEach((s2, i) => {const d = Math.hypot(s2.x - P.x, s2.z - P.z); if (d < bd) {bd = d; bi = i;}}); if (bi >= 0) {near = bi; status = `离你最近：${stationLabel(all[bi].name)} · 约 ${bd < 1000 ? Math.round(bd / 10) * 10 + ' 米' : (bd / 1000).toFixed(1) + ' 公里'}`;}}
   }
   const networkHere=st?.aboard ? running[here] : c?.metro?.inside?.(P);
   here=networkHere?.no===1?networkHere.idx:null;
@@ -207,7 +215,8 @@ function phoneHTML() {
   if (td && td.target) {const [a, b] = td.target.split('→'); from = S.findIndex(s => s.name === a); to = S.findIndex(s => s.name === b); if (from < 0) from = null; if (to < 0) to = null;}
   const tod = document.documentElement.dataset.tod || 'day', key = [here, hereText, from, to, tod, S.length].join('|');
   if (key !== mapCache.k) {const cv = document.createElement('canvas'); cv.width = 560; cv.height = 1080; drawMetroMapV(cv.getContext('2d'), cv.width, cv.height, {here, hereText, from, to}); mapCache = {k: key, url: cv.toDataURL()};}
-  const fare = MR && MR.fare ? (() => {try {return `镇海路 → 吕厝 ¥${MR.fare(0, S.length - 1)} · 到集美学村 ¥${MR.fare(0, 'jm')}`;} catch (e) {return '';}})() : '';
+  const baseFare = MR?.tables?.[0]?.fare;
+  const fare = baseFare && S.length ? `镇海路 → 吕厝 ¥${baseFare(0, S.length - 1)} · 到集美学村 ¥${baseFare(0, 'jm')}` : '';
   return `<div class="card xmmetro"><div class="mh"><i class="ln">1</i><div><b>厦门地铁 1 号线</b><small>镇海路 ⇄ 吕厝 · 跨海段到集美学村</small></div></div>
 <div class="ms"><span class="dot"></span><span>${esc(status || '地铁 1 号线 · 岛内 8 站')}</span>${near != null ? `<button data-xmnav="${near}">带我去</button>` : ''}</div></div>
 <div class="card xmmap"><img src="${mapCache.url}" alt="1 号线线路图"></div>
@@ -218,12 +227,12 @@ ${extras}<div class="card tip">点站名可导航到最近站口。换乘站刷�
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-xmnav]'); if (!b) return;
   const c = ctxOf(), st = c && c.metro && c.metro.publicStations[+b.dataset.xmnav], P = c && c.__P; if (!st || !P) return;
-  import('./entrances.js?v=842').then(({ENTRANCES}) => {
+  import('./entrances.js?v=843').then(({ENTRANCES}) => {
     const pos = x => x.stand || x.door || [x.x, x.z];
-    const es = (ENTRANCES || []).filter(x => x.scene === 'metro' && x.name && x.name.includes(st.name + '站'));
+    const es = (ENTRANCES || []).filter(x => x.scene === 'metro' && x.id?.startsWith('metro_' + st.id + '_'));
     let best = null, bd = 1e9; for (const x of es) {const [ex, ez] = pos(x), d = Math.hypot(ex - P.x, ez - P.z); if (d < bd) {bd = d; best = x;}}
     const [tx, tz] = best ? pos(best) : [st.x, st.z];
-    if (c.quests && c.quests.navTo) c.quests.navTo({x: tx, z: tz, n: best ? best.name.replace(/^地铁 \d 号线 · /, '') : st.name + '站', r: 8});
+    if (c.quests && c.quests.navTo) c.quests.navTo({x: tx, z: tz, n: best ? best.name.replace(/^地铁 \d 号线 · /, '') : stationLabel(st.name), r: 8});
     try {c.phoneUI && c.phoneUI.toggle(false);} catch (er) {}
   });
 });

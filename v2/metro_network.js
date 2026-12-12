@@ -1,3 +1,5 @@
+export const stationLabel = name => name.endsWith('站') ? name : name + '站';
+
 // 保留一号线原有站序及任务下标。换乘边连接同名的两座实体站厅。
 export function itineraries(mt, tables, start) {
   const costs = new Map([[start, { km: 0, changes: [], score: 0 }]]),

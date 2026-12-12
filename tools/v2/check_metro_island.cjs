@@ -206,6 +206,8 @@ fs.writeFileSync('raw/qa1212/metro_island.html', html);
       await scene(11, 'mSport', 'out');
       await scene(11, 'mTicket', 'hall');
       await scene(25, 'mRail', 'plat');
+      await p.waitForTimeout(450);
+      await p.screenshot({ path: 'raw/qa1212/reno_mSign1.jpg', quality: 91 });
       const results = await p.evaluate(() => {
         const v = __v2,
           c = v.ctx,
@@ -233,9 +235,17 @@ fs.writeFileSync('raw/qa1212/metro_island.html', html);
           v.step(0.01, 2);
           stand(st, u, -m.TRACK_V, st.HP);
           let board = r.state().aboard;
+          const badge = document.querySelector('#xmann.on .ln');
+          const color = document.createElement('i').style;
+          color.backgroundColor = line.color;
+          if (badge?.textContent !== String(line.no) || badge.style.backgroundColor !== color.backgroundColor) {
+            throw Error('上车线路号或线路色不正确 ' + line.no);
+          }
           r.arriveIn(1, 'N', -6);
           v.step(0.01, 2);
           const dest = line.stations[1];
+          const en = document.querySelector('#xmann.on small em')?.textContent;
+          if (!en || en !== dest.en) throw Error('到站英文有误 ' + en + ' / ' + dest.en);
           stand(dest, u, -4.7, dest.HP);
           log.push([board, r.state().aboard, dest.name]);
           if (r.state().aboard) r.leave();
@@ -249,6 +259,8 @@ fs.writeFileSync('raw/qa1212/metro_island.html', html);
           const a = r.press();
           v.step(0.02, 2);
           const into = m.inside(x)?.id;
+          const label = document.querySelector('#xmann.on .k')?.textContent;
+          if (label !== '地铁 ' + s.change.no + ' 号线') throw Error('换乘线路有误 ' + label);
           const b = r.press();
           v.step(0.02, 2);
           log.push([s.name, a, into, b, m.inside(x)?.id]);
@@ -263,6 +275,54 @@ fs.writeFileSync('raw/qa1212/metro_island.html', html);
         assert.deepEqual(results[2 * i + 1].slice(0, 2), [true, false]);
         assert.ok(results[6 + i][1] && results[6 + i][3]);
       }
+      // 站名与入口用稳定 ID 关联，不依赖中文后缀。用真实车站和闸机验证手机横竖屏。
+      const gates = await p.evaluate(async () => {
+        const { ENTRANCES } = await import('/v2/entrances.js');
+        const stations = __v2.ctx.metro.publicStations;
+        const count = stations.map(
+          (s) => ENTRANCES.filter((e) => e.id?.startsWith('metro_' + s.id + '_')).length,
+        );
+        return [
+          count.reduce((a, b) => a + b, 0),
+          count.every(Boolean),
+          ENTRANCES.some((e) => e.name?.includes('站站')),
+        ];
+      });
+      assert.deepEqual(gates, [64, true, false]);
+      await p.evaluate(() => {
+        const v = __v2,
+          s = v.ctx.metro.lines[2].stations[0];
+        const [x, z] = s.L2W(25, 0);
+        v.walk(x, z);
+        v.P.y = s.HC;
+        v.step(0.02, 3);
+        v.ctx.metroRide.press();
+      });
+      await p.locator('.xmgate [data-route="2"]').click();
+      const gate = p.locator('.xmgate');
+      assert.equal(await gate.locator('[data-k]').count(), 17);
+      for (const [width, height] of [
+        [390, 844],
+        [844, 390],
+      ]) {
+        await p.setViewportSize({ width, height });
+        await p.waitForTimeout(350);
+        const res = await gate.evaluate((el) => {
+          const g = el.querySelector('.grid'),
+            box = el.getBoundingClientRect();
+          return [
+            g.scrollWidth <= g.clientWidth + 1,
+            box.left >= 0 && box.right <= innerWidth,
+            box.top >= 0 && box.bottom <= innerHeight,
+            !el.querySelector('h2').textContent.includes('站站'),
+          ];
+        });
+        console.log('gate', width, res);
+        assert.ok(res.every(Boolean));
+        await p.screenshot({ path: 'raw/qa1212/reno_mPhone' + width + '1.jpg', quality: 91 });
+      }
+      await gate.locator('[data-k]').last().click();
+      assert.equal(await p.evaluate(() => __v2.ctx.metroRide.R.trip?.target), '五通');
     }
     assert.deepEqual(errors, []);
   } finally {

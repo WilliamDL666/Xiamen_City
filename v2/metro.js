@@ -1,3 +1,4 @@
+import {stationLabel} from './metro_network.js?v=843';
 // ---------- 厦门地铁 1 号线 · 岛内段（地编 地铁第一部分，2026-11-30）----------
 // 站点数据：data/metro.json（tools/v2/metro.py 从 OSM 抽：镇海路—中山公园—将军祠—文灶—湖滨东路—莲坂—莲花路口—吕厝 8 站，线路色 #FF7300，6 节编组 118.7 米）
 // 每站套同一个地下车站模板（标准两层岛式站，照厦门地铁 1 号线实景的布局）：
@@ -8,12 +9,12 @@
 //   L2W(u, v) → 世界 (x, z)：x = sx + u·sin a + v·cos a，z = sz + u·cos a − v·sin a（a = 线路走向 yaw）
 // 给别的会话用：ctx.metro = {stations, line, train, L2W, W2L, inside(P), doorsOf(st, side)}（见 地编-地铁交接.md）
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {METRO_CLEARANCE, METRO_HEADROOM, stationVolumes, cutClearance} from './metro_clearance.js?v=842';
-import {drawMetroMap} from './metroui.js?v=842';   // UI设计：站厅线路图墙和手机地铁 App 同一套画法
+import {METRO_CLEARANCE, METRO_HEADROOM, stationVolumes, cutClearance} from './metro_clearance.js?v=843';
+import {drawMetroMap} from './metroui.js?v=843';   // UI设计：站厅线路图墙和手机地铁 App 同一套画法
 
 export async function makeMetro(ctx) {
   const {THREE, scene, ground, cv, ctex} = ctx;
-  const D = await (await fetch('data/metro.json?v=842', {cache: 'no-cache'})).json();
+  const D = await (await fetch('data/metro.json?v=843', {cache: 'no-cache'})).json();
   // 地编（2026-12-01）：出入口周边地面——口前铺装小广场、接到最近人行道的步道（tools/v2/metro_pads.py → data/metro_pads.json）
   //   画进地块贴图当人行道铺装（clear：先把草地、空地清掉）；street.js 读 ctx.metroPads 把压着的中央绿化带挖开、穿过的护栏拿掉
   const PADS = ctx.metroPads = await fetch('data/metro_pads.json', {cache: 'no-cache'}).then(r => r.json()).catch(() => null);
@@ -25,7 +26,7 @@ export async function makeMetro(ctx) {
   const LINE = D.line.color, TR = D.train;
   const routes = [{no:1, color:LINE, p:D.line.p, stations:D.stations}];
   if (!new URLSearchParams(location.search).has('oldmetro')) {
-    const island = await fetch('data/metro_island.json?v=842').then(r=>r.json()).catch(()=>[]);
+    const island = await fetch('data/metro_island.json?v=843').then(r=>r.json()).catch(()=>[]);
     for (const line of island) {
       line.p = line.stations.map(s=>[s.x,s.z]);
       routes.push(line);
@@ -119,7 +120,7 @@ export async function makeMetro(ctx) {
       {v: sg * (HALL_W - .03), y: y0 + 3.98, u, w: 6, h: 1.5, ry: sg > 0 ? -Math.PI / 2 : Math.PI / 2});   // 抬到屏蔽门门楣（2.75 米）以上，从站台上隔着屏蔽门看得见
     // 站台中间吊的方向牌（两面）：往哪个方向、下一站
     for (const u of [-24, 24]) {B(M.steel, -.03, .03, y1 - .9, y1, u - .02, u + .02); sign(768, 160, q => {q.fillStyle = '#1d2a3a'; q.fillRect(0, 0, 768, 160); q.textAlign = 'center'; q.textBaseline = 'middle'; logo(q, 70, 80, 46);
-      txt(q, (prev?'◂ 往'+prev.name:'始发站'), 246, 60, 38, '#ffffff', 'bold', 260); txt(q, (next||no===1?'往'+(next?.name||endName)+' ▸':'终点站'), 565, 60, 38, '#ffd29a', 'bold', 303); txt(q, S.name + '站 · '+no+' 号线', 450, 125, 28, '#9fd0ff', '', 600);},
+      txt(q, (prev?'◂ 往'+prev.name:'始发站'), 246, 60, 38, '#ffffff', 'bold', 260); txt(q, (next||no===1?'往'+(next?.name||endName)+' ▸':'终点站'), 565, 60, 38, '#ffd29a', 'bold', 303); txt(q, stationLabel(S.name) + ' · '+no+' 号线', 450, 125, 28, '#9fd0ff', '', 600);},
       {v: 0, y: y1 - 1.25, u, w: 4.8, h: 1, ry: 0, both: true});}   /* 正对站台两头（沿站台看过去看得到字） */
     // =================== 站厅层（地下一层） ===================
     const c0 = HC, c1 = HC + (METRO_CLEARANCE ? 5.2 : 4), passageH = 3.2;
@@ -264,17 +265,17 @@ export async function makeMetro(ctx) {
             SEG(M.steel, [su0 + du * (t - 1.3) + nu * sg * (W / 2 - .06), sv0 + dv * (t - 1.3) + nv * sg * (W / 2 - .06)], [su0 + du * (t + 1.3) + nu * sg * (W / 2 - .06), sv0 + dv * (t + 1.3) + nv * sg * (W / 2 - .06)], .1, HC + .98, HC + .98, HC + 2.32, HC + 2.32);}   // 灯箱边框
           const ref2 = E.ref;
           for (let t = 18; t < L1 - 4; t += 30) sign(768, 128, q => {q.fillStyle = '#1d2a3a'; q.fillRect(0, 0, 768, 128); q.textAlign = 'center'; q.textBaseline = 'middle'; logo(q, 64, 64, 42);
-              txt(q, '↑ 进站 · 站厅', 420, 50, 48, '#ffffff', 'bold', 620); txt(q, S.name+'站 · '+S.connections.join(' / ')+' 号线', 420, 102, 24, '#9fd0ff', '', 640);},
+              txt(q, '↑ 进站 · 站厅', 420, 50, 48, '#ffffff', 'bold', 620); txt(q, stationLabel(S.name) + ' · '+S.connections.join(' / ')+' 号线', 420, 102, 24, '#9fd0ff', '', 640);},
             {u: su0 + du * t, v: sv0 + dv * t, y: HC + 2.72, w: 3.2, h: .53, ry: Math.atan2(dv, du) + Math.PI});   // 朝出口那边（从出口往站厅走的人看得到）
           for (let t = 18; t < L1 - 4; t += 30) sign(768, 128, q => {q.fillStyle = '#1d2a3a'; q.fillRect(0, 0, 768, 128); q.textAlign = 'center'; q.textBaseline = 'middle'; logo(q, 64, 64, 42);
-              txt(q, '↑ ' + ref2 + ' 号口 · 出站', 420, 50, 48, '#ffd29a', 'bold', 620); txt(q, '去地面 · ' + S.name + '站', 420, 102, 24, '#9fd0ff', '', 640);},
+              txt(q, '↑ ' + ref2 + ' 号口 · 出站', 420, 50, 48, '#ffd29a', 'bold', 620); txt(q, '去地面 · ' + stationLabel(S.name), 420, 102, 24, '#9fd0ff', '', 640);},
             {u: su0 + du * (t + .03), v: sv0 + dv * (t + .03), y: HC + 2.72, w: 3.2, h: .53, ry: Math.atan2(dv, du)});}
       }
       // 地面上的门头牌（雨棚前沿、两面）+ 立在门口的地铁标识柱
       const ref = E.ref;
       if (!NEWENT) {
       sign(768, 192, q => {q.fillStyle = '#ffffff'; q.fillRect(0, 0, 768, 192); q.fillStyle = LINE; q.fillRect(0, 0, 192, 192); logo(q, 96, 96, 70);
-        q.textAlign = 'left'; q.textBaseline = 'middle'; txt(q, S.name + '站', 220, 70, 64, '#1d1d1f', 'bold', 520); txt(q, '厦门地铁 '+no+' 号线 · ' + ref + ' 号口', 220, 142, 32, '#4a4f55', '', 530);},
+        q.textAlign = 'left'; q.textBaseline = 'middle'; txt(q, stationLabel(S.name), 220, 70, 64, '#1d1d1f', 'bold', 520); txt(q, '厦门地铁 '+no+' 号线 · ' + ref + ' 号口', 220, 142, 32, '#4a4f55', '', 530);},
         {wu: eu - du * .63, wv: ev - dv * .63, y: 2.25, w: W + .4, h: (W + .4) / 4, ry: Math.atan2(-dv, -du), upper: true});
       const pu = eu - du * 1.4 + nu * (W / 2 + .9), pv = ev - dv * 1.4 + nv * (W / 2 + .9);
       CY(M.steel, pv, pu, 0, 3.6, .08, true); CY(M.line, pv, pu, 3.6, 4.5, .45, true);
@@ -395,7 +396,7 @@ export async function makeMetro(ctx) {
         const [x, z] = st.L2W(w.a[0] + tu * t2 - tv * n, w.a[1] + tv * t2 + tu * n); P.x = x; P.z = z; break;}}});
   // 门：屏蔽门中心（世界坐标）；side = 1 / −1（v 正 / 负那侧的轨道）
   const doorsOf = (st, side) => st.DOORS[side].map(u => {const [x, z] = st.L2W(u, side * PW); return {u, x, z, y: st.HP};});
-  if (NEWENT) import('./metro_ent.js?v=842').then(m => m.makeMetroEnts(ctx, ST)).catch(e => console.warn('地铁出入口新模型', e));   // 生图建模
+  if (NEWENT) import('./metro_ent.js?v=843').then(m => m.makeMetroEnts(ctx, ST)).catch(e => console.warn('地铁出入口新模型', e));   // 生图建模
   // 地编 2026-12-02（用户截图：镇海路出入口楼梯往下看「下面一片透蓝」）：整张海面是 y = 0 的一大块平面，楼梯井从地面（约 2 米）往下穿过它，
   //   地形在楼梯口挖了洞，海面没挖——在楼梯上往下看，楼梯 4 米以下被海面盖住，一片蓝。给海面套上同一组洞（city.js 地形用的 terrainHoles）
   if (TH && !/oldseahole/.test(location.search)) {const sea = scene.children.find(o => o.isMesh && o.geometry && o.geometry.parameters && o.geometry.parameters.width >= 30000 && o.material && o.material.userData && 'dbg' in o.material.userData);

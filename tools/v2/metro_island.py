@@ -93,7 +93,7 @@ for line in data:
    x,z=e["x"],e["z"];dx,dz=x-st["x"],z-st["z"]
    u=dx*math.sin(a)+dz*math.cos(a);v=dx*math.cos(a)-dz*math.sin(a)
    yaw=a+math.atan2(math.copysign(7,v)-v,math.copysign(31.8,u)-u)
-   records.append(dict(id='metro_'+st['id']+'_'+e['ref'],name=f"地铁 {line['no']} 号线 · {st['name']}站 {e['ref']} 号口",kind='door',scene='metro',door=[x,z],stand=[round(x-math.sin(yaw)*2.5,2),round(z-math.cos(yaw)*2.5,2)],yaw=round(yaw,5),width=4.4))
+   records.append(dict(id='metro_'+st['id']+'_'+e['ref'],name=f"地铁 {line['no']} 号线 · {st['name'].removesuffix('站')}站 {e['ref']} 号口",kind='door',scene='metro',door=[x,z],stand=[round(x-math.sin(yaw)*2.5,2),round(z-math.cos(yaw)*2.5,2)],yaw=round(yaw,5),width=4.4))
 start=src.index("if (!new URLSearchParams(location.search).has('oldmetro')) ENTRANCES.push(")
 end=src.index('export const entranceById',start)
 eFile.write_bytes((src[:start]+"if (!new URLSearchParams(location.search).has('oldmetro')) ENTRANCES.push(\n  "+",\n  ".join(json.dumps(r,ensure_ascii=False) for r in records)+"\n);\n"+src[end:]).encode())

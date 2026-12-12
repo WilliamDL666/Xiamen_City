@@ -1,4 +1,4 @@
-import {mini} from './scene_icons.js?v=842';
+import {mini} from './scene_icons.js?v=843';
 // 生活类手机 App（UI设计 · 2026-12-05，总策划第三期第 2 批）：「网购」「家居」（含摆放模式）「我的店」。
 // 只做界面：买东西、摆家具、盘店升级都只调回调，钱和规则由玩法设计接（ctx.life）。商品数据读 data/content/shop_items.json。
 // 样式在 ui.css「生活 App」一节；用法见「UI设计-组件用法.md」第 11 节。
@@ -12,8 +12,8 @@ import {mini} from './scene_icons.js?v=842';
 //   onBizBuy(id) / onBizUpgrade(id) / onBizHire(id, k)    盘店、升下一档、雇第 k 种员工
 // 状态变了请 ctx.emit('life')，开着的页面会重画。
 // 摆放模式也能单独调：xmUI.placeMode({home, item, onPlace(spot), onCancel()}) → {close()}
-import {LIFE_ART} from './ui_art.js?v=842';
-import {renoHTML, renoClick, renoReset} from './decor_shop.js?v=842';   // 生图建模 12-11：「装修」「家电」页签（金尚小区）
+import {LIFE_ART} from './ui_art.js?v=843';
+import {renoHTML, renoClick, renoReset} from './decor_shop.js?v=843';   // 生图建模 12-11：「装修」「家电」页签（金尚小区）
 const xmUI = window.xmUI = window.xmUI || {};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const C = () => window.__v2 && window.__v2.ctx;
@@ -23,7 +23,7 @@ const call = (fn, ...a) => {try {return fn(...a);} catch (e) {console.error('生
 
 // ---------- 商品数据 ----------
 let DATA = null;
-fetch(new URL('./data/content/shop_items.json?v=842', import.meta.url)).then(r => r.json()).then(d => {DATA = d; rerender();}).catch(e => console.error('商品数据', e));
+fetch(new URL('./data/content/shop_items.json?v=843', import.meta.url)).then(r => r.json()).then(d => {DATA = d; rerender();}).catch(e => console.error('商品数据', e));
 const ITEMS = () => {const A = []; if (DATA) for (const k of ['online', 'furniture', 'cat', 'car', 'sea']) for (const o of DATA[k] || []) A.push(Object.assign({kind: k}, o)); return A;};
 const byId = id => ITEMS().find(o => o.id === id);
 // 页签：网购的 5 类 + 家具、猫用品、改车、海上体验
