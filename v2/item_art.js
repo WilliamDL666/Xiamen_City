@@ -1,4 +1,5 @@
-import { FOOD_HD } from './ui_art.js?v=836';
+import {marketArt} from './market_art.js?v=837';
+import { FOOD_HD } from './ui_art.js?v=837';
 // 只使用磁盘上确有对应文件的 ID。未知旧存档条目保留背包图标。
 const life = new Set([
   'mall_toothbrush',
@@ -127,7 +128,7 @@ const raw = {
 };
 const base = '../assets/ui/';
 const foodNames = {
-  铁观音: 'tea2',
+  铁观音: 'tea',
   花生汤: 'hst',
   沙茶面: 'scm',
   四果汤: 'sgt',
@@ -212,6 +213,8 @@ const plush = [
 ];
 const aliases = { sm_j_pearl: 'cft_pearl', sm_mug: 'cup_porcelain', mall_umbrella: 'umbrella_fold' };
 export function itemArt(id, name) {
+  const extra = marketArt(id);
+  if (extra) return base + extra;
   if (Object.hasOwn(dishes, name)) return base + 'menu/' + dishes[name];
   if (Object.hasOwn(cakeNames, id)) return base + cakeNames[id];
   if (Object.hasOwn(aliases, id)) id = aliases[id];

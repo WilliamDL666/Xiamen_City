@@ -48,7 +48,15 @@ export function mini(src, w = 28) {
         'px;max-width:100%;object-fit:contain;flex:none">'
     : '';
 }
-export function finds(p, found = []) {
+// 进行到归还步骤时，任务引擎已清空本步计数，但交还前仍携带这些物品。
+function collected(p, progress) {
+  const index = p?.steps.findIndex((s) => s.k === 'find') ?? -1;
+  if (index < 0 || !progress) return [];
+  if (progress.s > index) return p.steps[index].items.map((_, i) => i);
+  return progress.s === index ? progress.f || [] : [];
+}
+export function finds(p, progress) {
+  const found = collected(p, progress);
   const objects = p?.steps.find((s) => s.k === 'find')?.items;
   return !objects
     ? ''
@@ -71,8 +79,9 @@ export function taskBag(ctx) {
   const { acc } = t.state();
   const rows = [];
   for (const [id, a] of Object.entries(acc)) {
-    const step = t.list.find((p) => p.id === id)?.steps.find((s) => s.k === 'find');
-    for (const i of a.f || []) {
+    const point = t.list.find((p) => p.id === id);
+    const step = point?.steps.find((s) => s.k === 'find');
+    for (const i of collected(point, a)) {
       const it = step?.items[i];
       if (it)
         rows.push(

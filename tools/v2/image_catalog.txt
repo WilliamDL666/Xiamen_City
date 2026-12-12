@@ -131,3 +131,14 @@ ui/stamp/*.png ldmt ljbg ljd ltl metro_jm nptsi rblsg rgy smhx spw
 ui/stamp/*.png srl sxc szhy tzt wxc xhlbt xmz xxm ydh ydsy
 ui/stamp/*.png ylzwy ylzx ywdq zcy zhc zsgy zsl zzw
 ui/work/*.webp work_courier work_guide work_milktea work_noodle work_other work_skewer work_waiter
+ui/wear/*.webp acc_bowtie acc_flower acc_tie bag_bucketbag bag_crossbody bag_drawstring bag_handbag bag_messenger bag_waist bottom_longskirt
+ui/wear/*.webp bottom_pants bottom_pleated bottom_shorts bottom_skirt bottom_sportshorts bottom_wide glasses_aviator glasses_frame glasses_goggles glasses_gold
+ui/wear/*.webp glasses_half glasses_sun glasses_tint hat_beanie hat_beret hat_bow hat_bucket hat_headband hat_visor shoe_boots
+ui/wear/*.webp shoe_canvas shoe_flipflop shoe_loafer shoe_sandal top_coat top_jacket top_polo top_stripe top_sweater top_tank
+ui/life/items/*.webp book_arcade book_boat book_food captain certificate chime egret egret_magnet gull hoodie
+ui/life/items/*.webp ice_ticket isle_cat keychain linen magnet musicbox noodle_toy paper_bird paper_cut parking
+ui/life/items/*.webp post_island post_tower scarf sea_tee seagull_bag ship_model skiff suncoat tea_ticket turtle
+ui/food_hd/*.webp heytea_berry heytea_boba heytea_grape heytea_tea home_bbq home_edrink home_fruit home_mojito home_soda home_tart
+ui/food_hd/*.webp home_tea home_wine home_ytz hotel_bar hotel_minibar hotel_roomsvc hotel_suite_meal lawson_bento lawson_oden lawson_onigiri
+ui/food_hd/*.webp mall_icecream_coco mall_icecream_mango mall_icecream_matcha mall_icecream_peanut
+ui/stamp/*.png twin_37 twin_45 twin_55 twin_58

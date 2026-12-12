@@ -84,7 +84,7 @@ const objectValues = (n, re) => Array.from(block(n, re).matchAll(/:\s*['"]([^'"]
 series('menu/*', objectValues('item_art', /const dishes\s*=\s*\{([\s\S]*?)\};/), 'item_art.dishes');
 series('fish/fish_*.webp', objectValues('item_art', /const fish\s*=\s*\{([\s\S]*?)\};/), 'item_art.fish');
 series('food_hd/*.webp', objectValues('item_art', /const foodNames\s*=\s*\{([\s\S]*?)\};/), 'item_art.foodNames');
-for (const file of ['item_art', 'market_art']) {
+for (const file of ['item_art', 'market_art', 'wardrobe_art']) {
   if (!fs.existsSync(path.join(here, file + '.js'))) continue;
   for (const [, img] of js(file).matchAll(/['"]((?:\w+\/)+[\w-]+\.(?:png|jpg|webp))['"]/g)) ui(img, file);
 }
@@ -132,6 +132,31 @@ series(
   Array.from(js('homes').matchAll(/\bid:\s*['"](\w+)['"],\s*tier:/g), (m) => m[1]),
   'homes',
 );
+// 校对目录键，避免“文件在磁盘，但新增选项没登记”的情况。
+const wearIds = new Set(
+  Array.from(block('wardrobe_art', /const WEAR_ART\s*=\s*\{([^}]+)\}/).matchAll(/(\w+):\s*'/g), (m) => m[1]),
+);
+let category;
+for (const line of block('avatar_parts', /const WEAR\s*=\s*\{([\s\S]*?)\};/).split(/\r?\n/)) {
+  const next = line.match(/^\s{2}(\w+): \{/);
+  if (next) category = next[1];
+  for (const [, name] of line.matchAll(/(\w+): \{n: '/g)) {
+    if (name !== 'none' && !wearIds.has(category + '_' + name))
+      issues.push('服装未配图 ' + category + '_' + name);
+  }
+}
+const finds = block('scene_icons', /const findArt\s*=\s*\{([^}]+)\}/);
+const tasks = JSON.parse(read(path.join(here, 'data/content/taskpoints.json')));
+for (const p of tasks.points)
+  for (const s of p.steps)
+    if (s.k === 'find')
+      for (const it of s.items) {
+        if (!finds.includes(it.n + ':') && !finds.includes("'" + it.n + "':")) issues.push('找物未配图 ' + it.n);
+      }
+const badges = block('achv', /const BADGES\s*=\s*\{([^}]+)\}/);
+for (const [, id, ic] of js('achv').matchAll(/\{id:\s*'(\w+)'[^\n]+?\bic:\s*'([^']+)'/g)) {
+  if (!badges.includes("'" + ic + "':")) issues.push('成就未配图 ' + id);
+}
 const live = paths.size;
 // 其余由场景、动画帧和游戏状态决定的路径，与独立保留的文件名表比对。
 // 不从现有文件反推是否缺失，删除一张动态贴图仍应在离线验收里报错。
@@ -165,8 +190,8 @@ for (const [key, why] of paths) {
   )
     issues.push(key);
 }
-if (issues.length) console.error('格式或文件头有误', issues);
-console.log('源码引用去重', live, '连同动态清单', paths.size, '缺失', bad.size, '格式异常', issues.length);
+if (issues.length) console.error('图片或映射异常', issues);
+console.log('源码引用去重', live, '连同动态清单', paths.size, '缺失', bad.size, '其他异常', issues.length);
 if (bad.size || issues.length) process.exitCode = 1;
 else if (pending.size && process.argv.includes('--update')) {
   const grouped = new Map();

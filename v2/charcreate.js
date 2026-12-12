@@ -1,8 +1,9 @@
+import {wearIcon} from './wardrobe_art.js?v=837';
 // ---------- 捏脸换装界面（单机一期）：全屏，左边转圈的小人实时预览，右边分类选项 ----------
 // openCharCreate(ctx, {first}) —— first: true 是新玩家开局流程：捏脸换装 → 起名字（2～8 个字）→ 保存
 // 入口：新玩家开局自动弹（avatar.js）、帝景苑衣帽间（wear.js 的 dress()）、手机「形象」App（phone_ui.js）
 // 预览单独开一个小画布（avatar_parts.js 的 makeStage），关掉界面就释放；保存走 ctx.avatar.set(look) / ctx.avatar.setName(name)
-import {FACE, HAIR_COLORS10, SKINS6, WEAR, SLOT_COLOR, AV_DEFAULT, normLook, randomLook, makeStage} from './avatar_parts.js?v=836';
+import {FACE, HAIR_COLORS10, SKINS6, WEAR, SLOT_COLOR, AV_DEFAULT, normLook, randomLook, makeStage} from './avatar_parts.js?v=837';
 
 const CATS = {
   face: [['face', '脸型', '🙂'], ['eyes', '眼睛', '👀'], ['brows', '眉毛', '〰️'], ['mouth', '嘴巴', '👄'], ['hairStyle', '发型', '💇'], ['hairColor', '发色', '🎨'], ['skin', '肤色', '✋'], ['body', '身材', '📏']],
@@ -47,7 +48,7 @@ const CSS = `
 #xcc .cc-it>i{font-style:normal;font-size:24px;line-height:1}
 #xcc .cc-it b{font-size:14px;font-weight:800}
 #xcc .cc-choice{display:flex;align-items:center;flex-direction:column;width:100%;color:inherit;gap:5px;padding:2px 0;background:none;border:0;cursor:pointer}
-#xcc .cc-choice i{height:36px;font-size:26px;font-style:normal}
+#xcc .cc-choice i{height:56px;font-size:26px;font-style:normal}
 #xcc .cc-dots{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin-top:auto;padding:3px 0}
 #xcc .cc-dot{width:20px;height:20px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 2px #e6d6bc;padding:0}
 #xcc .cc-dot.on{box-shadow:0 0 0 3px #ff7a45}
@@ -79,7 +80,37 @@ const CSS = `
 #xcc .cc-ft .go{flex:1;background:#ff7a45;border-color:#e8612d;color:#fff;box-shadow:0 4px 0 #c94f22}
 #xcc .cc-ft .go:disabled{opacity:.5;cursor:default}
 #xcc .cc-ft .rd{background:#ffc93c;border-color:#e8b020;color:#5a3a10;box-shadow:0 4px 0 #c99410}
-@media (max-width:820px){#xcc{flex-direction:column;padding:10px;gap:10px}#xcc .cc-l{flex:0 0 40%}}`;
+#xcc .cc-main{display:flex;flex:1 1 auto;flex-direction:column;min-height:0;overflow:hidden}
+#xcc .cc-body{min-height:0}
+#xcc .cc-ft{flex:none}
+#xcc .cc-x + .cc-main .cc-grp{padding-right:62px}
+@media (max-width:820px) and (orientation:portrait){
+ #xcc{flex-direction:column;padding:8px;gap:8px}
+ #xcc .cc-l{flex:0 0 35%}
+ #xcc .cc-cats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media (max-width:820px),(max-height:540px){
+ #xcc .cc-hd{padding:9px 12px 0}#xcc .cc-hd h2{font-size:18px}
+ #xcc .cc-hd small,#xcc .cc-steps{display:none}
+ #xcc .cc-nm{left:auto;right:10px;top:-25px;transform:none;border-width:2px;font-size:12px;padding:3px 7px;max-width:58%;overflow:hidden;text-overflow:ellipsis}
+ #xcc .cc-tip{bottom:5px;right:10px;left:auto;font-size:10px}
+ #xcc .cc-grp{padding:7px 8px 1px;gap:5px}
+ #xcc .cc-grp button{padding:6px 2px;font-size:14px}
+ #xcc .cc-x{top:7px;right:8px;width:34px;height:34px}
+ #xcc .cc-x + .cc-main .cc-grp{padding-right:50px}
+ #xcc .cc-cats{padding:9px 7px 6px;gap:5px}
+ #xcc .cc-cats button{white-space:nowrap;font-size:12px;padding:4px 1px}
+ #xcc .cc-grid{grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:7px}
+ #xcc .cc-body{padding:9px 8px 14px}
+ #xcc .cc-ft{padding:8px 9px 10px;gap:6px}
+ #xcc .cc-ft button{font-size:14px;padding:8px}
+}
+@media (orientation:landscape) and (max-height:540px){
+ #xcc{gap:8px;padding:7px}
+ #xcc .cc-l{flex-basis:35%}
+ #xcc .cc-cats{flex-wrap:nowrap;overflow-x:auto;flex:none}
+ #xcc .cc-cats button{flex:none;padding:3px 7px}
+}`;
 
 export function openCharCreate(ctx, {first = false, onDone = null} = {}) {
   if (document.getElementById('xcc')) return;
@@ -124,7 +155,7 @@ ${first ? '<span class="cc-steps"><i class="s1 on">① 捏脸换装</i><i class=
     if (CATS.wear.some(x => x[0] === cat)) {
       const items = Object.entries(WEAR[cat]);
       return `<div class="cc-grid">${items.map(([k, o]) => {const on = (look[cat] || 'none') === k;
-        return `<div class="cc-it${on ? ' on' : ''}"><button class="cc-choice" data-cc="val" data-k="${k}" aria-pressed="${on}"><i>${k === 'none' ? '—' : icon}</i><b>${esc(o.n)}</b></button>${o.c ? dots(cat, k, o.c) : ''}</div>`;}).join('')}</div>`;
+        return `<div class="cc-it${on ? ' on' : ''}"><button class="cc-choice" data-cc="val" data-k="${k}" aria-pressed="${on}"><i>${k === 'none' ? '—' : wearIcon(cat, k, icon)}</i><b>${esc(o.n)}</b></button>${o.c ? dots(cat, k, o.c) : ''}</div>`;}).join('')}</div>`;
     }
     const items = Object.entries(FACE[cat] || {});
     let h = `<div class="cc-grid">${items.map(([k, n]) => `<button class="cc-it${look[cat] === k ? ' on' : ''}" data-cc="val" data-k="${k}"><i>${icon}</i><b>${esc(n)}</b></button>`).join('')}</div>`;

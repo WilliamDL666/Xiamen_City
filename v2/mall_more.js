@@ -1,3 +1,4 @@
+import {itemPic} from './item_art.js?v=837';
 // ---------- 世茂商场里面：走廊里加的能玩的东西（全部自己建模） ----------
 // 1F：服务台、幸运大转盘、新车静态展（能坐进去）、欢乐小火车（能坐一圈）、抓娃娃机、泡泡玛特机器人商店（盲盒）、许愿池、共享按摩椅、饮料机
 // 2F：打地鼠、投篮机、奖品兑换柜、儿童海洋球池 + 滑梯、城市书摊、冰淇淋车、文创市集
@@ -8,10 +9,10 @@
 // 坐标：商场本地 (lx, lz)（原点两塔中点、x 沿两塔连线），y 是相对商场地坪 Y0 的高度；整体挂在 MALL.inner 下面、跟着商场一起显示/隐藏
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeFolk} from './toyfolk.js?v=836';
-import {buildShops} from './mall_shops.js?v=836';
-import {makeMallFood} from './mall_food.js?v=836';
-import {makePlayer, filmList} from './media.js?v=836';   // 影城放真片（玩法设计）
+import {makeFolk} from './toyfolk.js?v=837';
+import {buildShops} from './mall_shops.js?v=837';
+import {makeMallFood} from './mall_food.js?v=837';
+import {makePlayer, filmList} from './media.js?v=837';   // 影城放真片（玩法设计）
 
 export function makeMallMore(ctx, MALL) {
   const {THREE} = ctx, PI = Math.PI, DS = THREE.DoubleSide, V3 = THREE.Vector3;
@@ -506,7 +507,7 @@ export function makeMallMore(ctx, MALL) {
     const FL = [['芒果', 10, 'mango'], ['抹茶', 10, 'matcha'], ['海盐椰子', 10, 'coco'], ['花生（厦门风味）', 12, 'peanut']];
     // 玩法设计 12-03：背包里有「冰淇淋券」就免费换一个（每次用一张）
     const ICN = '冰淇淋券', icN = () => ctx.game && ctx.game.countItem ? ctx.game.countItem(ICN) : 0;
-    ia(1, F, 0, 1.1, 1.8, () => ['买个冰淇淋', icN() ? `有 ${icN()} 张冰淇淋券 · 免费换一个` : '¥15 · 体力 +10'], () => {const nc = icN(); openMenu(nc ? `冰淇淋车 · 用券免费（还有 ${nc} 张）` : '冰淇淋车 · ¥15 一个', FL.map(([n, st, id]) => ({n, sub: (nc ? '用券免费 · ' : '') + '体力 +' + st, act: () => {
+    ia(1, F, 0, 1.1, 1.8, () => ['买个冰淇淋', icN() ? `有 ${icN()} 张冰淇淋券 · 免费换一个` : '¥15 · 体力 +10'], () => {const nc = icN(); openMenu(nc ? `冰淇淋车 · 用券免费（还有 ${nc} 张）` : '冰淇淋车 · ¥15 一个', FL.map(([n, st, id]) => ({n, id:'mall_icecream_'+id, sub: (nc ? '用券免费 · ' : '') + '体力 +' + st, act: () => {
       const free = icN() > 0, r = buy({n: n + '冰淇淋', p: free ? 0 : 15, st, kind: 'food', id: 'mall_icecream_' + id, d: '世茂商场 2F 冰淇淋车 · ' + n + '口味', where: '世茂商场 · 冰淇淋车'}); if (!r.ok) return; if (free) ctx.game.useItem(ICN); say(n + '冰淇淋，好凉！', (free ? '用了一张冰淇淋券 · ' : '') + '体力 +' + r.gain);}})));});
   }
 
@@ -816,7 +817,7 @@ export function makeMallMore(ctx, MALL) {
   const mEl = document.createElement('div'); mEl.className = 'panel xmenu';                      // 样式在 ui.css
   mEl.addEventListener('click', e => {const r = e.target.closest('[data-i]'); if (!r || !menu) return; const it = menu.items[+r.dataset.i]; if (it) {closeMenu(); it.act();}});
   document.body.appendChild(mEl);
-  function openMenu(title, items, extra = '') {menu = {items}; mEl.innerHTML = `<div class="mhd">${title}</div>` + items.map((q2, i) => `<div class="mi" data-i="${i}"><b>${i + 1}</b><span>${q2.n}<small>${q2.sub || ''}</small></span><i>›</i></div>`).join('') + (extra ? `<div class="mft">${extra}</div>` : `<div class="mft">按数字键或点击选择 · <kbd>F</kbd> / <kbd>Esc</kbd> 取消</div>`); mEl.style.display = 'block';}
+  function openMenu(title, items, extra = '') {menu = {items}; mEl.innerHTML = `<div class="mhd">${title}</div>` + items.map((q2, i) => `<div class="mi" data-i="${i}"><b>${i + 1}</b>${itemPic(q2.id || q2.n,42,q2.n)}<span>${q2.n}<small>${q2.sub || ''}</small></span><i>›</i></div>`).join('') + (extra ? `<div class="mft">${extra}</div>` : `<div class="mft">按数字键或点击选择 · <kbd>F</kbd> / <kbd>Esc</kbd> 取消</div>`); mEl.style.display = 'block';}
   const closeMenu = () => {menu = null; mEl.style.display = 'none';};
   const hEl = document.createElement('div'); hEl.className = 'panel xhud';                       // 小游戏顶部计分条，样式在 ui.css
   document.body.appendChild(hEl); let hK = '';

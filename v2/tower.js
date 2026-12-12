@@ -1,17 +1,18 @@
-import {fitted, fit, seal} from './interior_fit.js?v=836';
-import {renewed,bedroom} from './room_studio.js?v=836';
-import {finish} from './home_craft.js?v=836';
-import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=836';
+import {itemPic} from './item_art.js?v=837';
+import {fitted, fit, seal} from './interior_fit.js?v=837';
+import {renewed,bedroom} from './room_studio.js?v=837';
+import {finish} from './home_craft.js?v=837';
+import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=837';
 // ---------- 世茂海峡大厦 A 塔（300 米那栋）里面：从商场坐电梯上楼 ----------
 // 楼层按公开资料：康莱德酒店 37~54 层（37F 空中大堂、往上是客房），55 层「云上厦门」观光厅（360° 看海，有咖啡座、纪念品），58 层户外体验（高空项目）。
 // 室内是按「豪华酒店 / 观光厅」的常见样子做的，不是照着照片一比一；楼板轮廓直接取塔楼模型在那个高度的截面。
 // A7 精修依据（生图建模 2026-11-30）：康莱德厦门官网和酒店设计报道——37~54 层，落地窗、浅色木饰面、柔和米色调、偏禅意；
 //   云上厦门 55F——360° 观景、咖啡和文创店、室内拍照点、多媒体互动。没找到大堂实拍细节的地方按同类空中大堂常见做法补。
 // 坐标：塔楼本地 (lx, lz) 和 landmarks.js / mall.js 一样（原点两塔中点、x 沿两塔连线）；y 是世界高度。
-import {homeMirror} from './home_mirror.js?v=836';
+import {homeMirror} from './home_mirror.js?v=837';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeToy} from './toy.js?v=836';
+import {makeToy} from './toy.js?v=837';
 
 export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分段建（开场后在后台跑，每段之间让出主线程给画面，不再一口气卡一秒）
   const {THREE, scene} = ctx, {TW, MALL, mesh} = o;
@@ -98,7 +99,7 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
   const NOP = [], nop = (fl, x0, x1, z0, z1) => NOP.push([fl, Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1)]);
   // Blender 大件套件 assets/bld/conrad_kit.glb（tools/v2/bld/b_conrad_kit.py）：每件一个空物体，子网格按材质分；按名字取件、按材质并进下面的合并批次（一种材质一次绘制）
   const KP = {}, KM = new Map(), KB = {};
-  try {const g = await ctx.GL.loadAsync('../assets/bld/conrad_kit.glb?v=836'); g.scene.updateMatrixWorld(true); g.scene.traverse(o => {if (o.isMesh && o.parent) (KP[o.parent.name] = KP[o.parent.name] || []).push(o);});} catch (e) {console.warn('conrad_kit', e);}
+  try {const g = await ctx.GL.loadAsync('../assets/bld/conrad_kit.glb?v=837'); g.scene.updateMatrixWorld(true); g.scene.traverse(o => {if (o.isMesh && o.parent) (KP[o.parent.name] = KP[o.parent.name] || []).push(o);});} catch (e) {console.warn('conrad_kit', e);}
   const kmat = m0 => {let m = KM.get(m0.name); if (m) return m; const u = m0.userData || {};
     m = m0.name === 'k_mirror' ? M({color: '#d3e2e8', roughness: .08, metalness: .15, emissive: '#7f97a3', emissiveIntensity: .45}, false) : u.glass ? M({color: '#cfe6f0', transparent: true, opacity: .2, roughness: .05, metalness: .3, depthWrite: false}, false)
       : M({color: m0.color.clone(), roughness: m0.roughness, metalness: m0.metalness, emissive: u.lit ? m0.emissive.clone() : m0.color.clone(), emissiveIntensity: u.lit ? 1.25 : .07}, !u.lit);
@@ -338,7 +339,22 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
   let key = typeof TS.key === 'string' ? TS.key : null, harness = false, hold = null, sitK = null, drop = null, menu = null, fx = null;
   const P_ = () => ctx.__P;
   const saveT = () => {try {localStorage.setItem('xm.tower', JSON.stringify({stamps: [...stamps], cert: certGot, key}));} catch (e) {}};
-  const stamp = (k) => {if (stamps.has(k)) {say('这一层的章已经盖过了', `已集 ${stamps.size}/4 枚`); return;} stamps.add(k); saveT(); blip(520); setTimeout(() => blip(390), 120);
+  // 复访同一盖章台也可以预览，集齐后四枚章按楼层印在证书上。
+  const strip = document.createElement('div');
+  strip.id = 'tower-stamps';
+  strip.style.cssText = 'display:none;position:fixed;left:50%;bottom:23%;transform:translateX(-50%);max-width:94vw;z-index:31;pointer-events:none;border-radius:18px;padding:9px;background:#fff7e8ed;box-shadow:0 5px 18px #2c1b1136';
+  document.body.appendChild(strip);
+  let stampT = 0;
+  const stampsHTML = () => STAMPN.map((name,i) => `<span style="display:inline-grid;justify-items:center;gap:3px;font:bold 12px sans-serif;color:#67401e;width:min(18vw,70px)">
+    ${stamps.has(name) ? itemPic(name,52) : '<span style="width:46px;height:46px;border:2px dashed #ccb997;border-radius:50%"></span>'}
+    ${name.split(' ')[0]}</span>`).join('');
+  const stamp = (k) => {
+    const repeat = stamps.has(k);
+    if (!repeat) stamps.add(k);
+    strip.innerHTML = stampsHTML();
+    strip.style.display = 'flex';
+    stampT = 3.5;
+    if (repeat) {say('这一层的章已经盖过了', `已集 ${stamps.size}/4 枚`); return;} saveT(); blip(520); setTimeout(() => blip(390), 120);
     if (stamps.size === 4) say('四枚纪念章集齐了！', '去 55F 云上邮局领一张「双子塔登顶证书」'); else say(`盖了一个「${k}」纪念章`, `已集 ${stamps.size}/4 枚 · 每层都有一个盖章台`);};
   // 每层电梯口旁边一个盖章台
   for (const f of FL) {if (f.k === 'mall') continue; const lx = f.c[0] + 4.6, lz = f.core[3] + 2.2; cy(lx, lz, .35, .4, f.y, f.y + .95, woodM, 16); cy(lx, lz, .38, .38, f.y + .95, f.y + 1.0, brassM, 16); cy(lx - .1, lz, .06, .07, f.y + 1.0, f.y + 1.12, redM, 12); bx(lx + .02, lx + .26, f.y + 1.0, f.y + 1.01, lz - .12, lz + .12, whiteM);
@@ -350,9 +366,14 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
     cy(lx + 3, lz - .2, .3, .3, f.y, f.y + 1.1, M({color: '#1f7a3a', roughness: .4}), 18); sp(lx + 3, f.y + 1.1, lz - .2, .3, M({color: '#1f7a3a', roughness: .4}), 1, .6, 1); bx(lx + 2.85, lx + 3.15, f.y + .85, f.y + .88, lz - .52, lz - .48, blackM);
     blk(f, lx - 2.1, lx + 3.4, lz - .5, lz + .2);
     IA.push({f, x: lx, z: lz - 1.4, r: 1.8, label: () => [stamps.size === 4 ? (certGot ? '再看看登顶证书' : '领登顶证书') : '寄一张明信片', stamps.size === 4 ? (certGot ? '证书已经领过了' : '四枚纪念章集齐了') : '云上邮局 · 盖「云上厦门」邮戳'], act: () => {if (stamps.size === 4) {cert(); return;} blip(700); say('明信片寄出去了', '盖着「云上厦门 · 238 米」邮戳，过几天到家');}});}
-  const certEl = document.createElement('div'); certEl.style.cssText = 'position:fixed;left:50%;top:46%;transform:translate(-50%,-50%) rotate(-2deg);z-index:31;display:none;width:420px;padding:26px 30px;border-radius:6px;background:#fbf4e2;box-shadow:0 0 0 8px #c9a35a,0 30px 80px rgba(0,0,0,.5);font:16px "KaiTi","STKaiti",serif;color:#5a3a1a;text-align:center;pointer-events:none';
-  certEl.innerHTML = '<div style="font-size:30px;letter-spacing:8px;color:#b3261e">登 顶 证 书</div><div style="margin:16px 0;line-height:1.9">兹证明您已登上<br><b>世茂海峡大厦</b><br>集齐 37F · 45F · 55F · 58F 四枚纪念章</div><div style="font-size:13px;opacity:.7">云上厦门 · 海拔 238 米</div>'; document.body.appendChild(certEl);
-  let certT = 0; const cert = () => {certEl.style.display = 'block'; certT = 4.5; blip(784); setTimeout(() => blip(1046), 150); if (certGot) {say('登顶证书', '已经领过了，在背包里'); return;} certGot = true; saveT(); use({n: '登顶证书', kind: 'bag', id: '登顶证书', d: '集齐世茂海峡大厦 A 塔 37F · 45F · 55F · 58F 四枚纪念章', where: '云上厦门'}); say('领到了「登顶证书」', '恭喜！放进背包了');};
+  const certEl = document.createElement('div'); certEl.style.cssText = 'position:fixed;left:50%;top:46%;transform:translate(-50%,-50%) rotate(-2deg);z-index:31;display:none;box-sizing:border-box;width:min(420px,90vw);padding:22px 16px;border-radius:6px;background:#fbf4e2;box-shadow:0 0 0 8px #c9a35a,0 30px 80px rgba(0,0,0,.5);font:16px "KaiTi","STKaiti",serif;color:#5a3a1a;text-align:center;pointer-events:none';
+  certEl.id = 'tower-certificate';
+  certEl.innerHTML = itemPic('登顶证书',63) + '<div style="font-size:30px;letter-spacing:8px;color:#b3261e">登 顶 证 书</div><div style="margin:16px 0;line-height:1.9">兹证明您已登上<br><b>世茂海峡大厦</b><br>集齐 37F · 45F · 55F · 58F 四枚纪念章</div><div class="tower-print" style="margin:12px auto"></div><div style="font-size:13px;opacity:.7">云上厦门 · 海拔 238 米</div>'; document.body.appendChild(certEl);
+  let certT = 0; const cert = () => {
+    stampT = 0;
+    strip.style.display = 'none';
+    certEl.querySelector('.tower-print').innerHTML = stampsHTML();
+    certEl.style.display = 'block'; certT = 4.5; blip(784); setTimeout(() => blip(1046), 150); if (certGot) {say('登顶证书', '已经领过了，在背包里'); return;} certGot = true; saveT(); use({n: '登顶证书', kind: 'bag', id: '登顶证书', d: '集齐世茂海峡大厦 A 塔 37F · 45F · 55F · 58F 四枚纪念章', where: '云上厦门'}); say('领到了「登顶证书」', '恭喜！放进背包了');};
   // 55F 玻璃地板：踩上去屏幕会「裂」一下
   const GF = (() => {const f = F('obs'), [cx] = f.c, z0 = f.bx[2] + 3.2; return {x0: cx - 2.5, x1: cx + 2.5, z0, z1: z0 + 3.6};})();
   {const f = F('obs'), t = ctexC(cvs(256, 192, (q, w, h) => {q.fillStyle = '#0d1a26'; q.fillRect(0, 0, w, h); for (let k = 0; k < 40; k++) {q.fillStyle = `rgba(${150 + rn() * 80},${150 + rn() * 80},${150 + rn() * 80},.5)`; q.fillRect(rn() * w, rn() * h, 6 + rn() * 26, 6 + rn() * 26);} q.strokeStyle = 'rgba(255,220,150,.7)'; q.lineWidth = 3; for (let k = 0; k < 4; k++) {q.beginPath(); q.moveTo(0, rn() * h); q.lineTo(w, rn() * h); q.stroke();} q.fillStyle = 'rgba(160,210,240,.25)'; q.fillRect(0, 0, w, h);}));
@@ -400,6 +421,7 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
     const [lx, lz] = W2L(P.x, P.z), inG = Math.abs(P.y - f.y) < 1 && lx > GF.x0 && lx < GF.x1 && lz > GF.z0 && lz < GF.z1;
     if (inG && !onGlass) {crackT = 1.6; crack.style.display = 'block'; tone(3200, 0, .12, .15); tone(2400, .05, .2, .12); say('咔嚓——！', '别怕，是特效 · 脚下就是 238 米高空');} onGlass = inG;
     if (crackT > 0) {crackT -= dt; crack.style.opacity = Math.min(1, crackT); if (crackT <= 0) crack.style.display = 'none';}
+    if (stampT > 0 && (stampT -= dt) <= 0) strip.style.display = 'none';
     if (certT > 0) {certT -= dt; if (certT <= 0) certEl.style.display = 'none';}
     if (flashT > 0) {flashT -= dt; flash.style.opacity = Math.max(0, flashT * 2);} if (phT > 0) {phT -= dt; if (phT <= 0) ph.style.display = 'none';}
     if (rsT >= 0) {rsT -= dt; if (rsT < 0) {rsReady = true; trolley.visible = true; blip(880); setTimeout(() => blip(880), 200); const fr = F('room'); if (Math.abs(P.y - fr.y) < 3) say('叮咚——客房送餐到了', rsDish + ' · 餐车在门口');}}});
