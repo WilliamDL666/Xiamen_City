@@ -1,7 +1,7 @@
 // 地铁界面（UI设计 · v=437）：1 号线线路图画法、门上 LED 到站屏、闸机选站面板、顶部报站条、跨海横幅、手机「地铁」App
 // 只管画面；坐车逻辑、时刻表、票价都在 metro_ride.js（玩法设计），站点数据在 metro.js（地编）。
 // metro.js / metro_ride.js 直接 import 画图函数（不依赖加载顺序），其余挂在 window.xmUI.metro 上。
-import {routeStrip, stationLabel} from './metro_network.js?v=844';
+import {routeStrip, stationLabel} from './metro_network.js?v=845';
 export const LINE = '#FF7300';
 const LINE0 = LINE;
 const FONT = '"PingFang SC","Microsoft YaHei","HarmonyOS Sans SC",sans-serif';
@@ -23,7 +23,7 @@ function waves(g, x0, x1, y, amp, col, lw = 3) {g.strokeStyle = col; g.lineWidth
 // ================= 1 号线线路图（横版：站厅墙、闸机面板）=================
 // o：{stations, here 你在这里（下标；'jm' = 集美学村）, from / to 委托的上车、下车站（下标）, title, themed 跟昼夜主题, wall 站厅墙版式}
 export function drawMetroMap(g, W, H, o = {}) {
-  if (o.no>1) return routeStrip(g,W,H,o);
+  if (o.no>1 || o.stations?.length>8) return routeStrip(g,W,H,o);
   const S = stationsOf(o.stations), n = S.length, P = PAL(o.themed), s = H / 256;
   // 站厅墙上的版本会被场景灯光和调色提亮：底色、橙线都压深一点，看上去才是 #FF7300 和奶油白
   const LINE = o.themed ? LINE0 : '#e25500'; if (!o.themed) {P.bg = '#efe2cc'; P.rim = '#e0c49c'; P.dim = '#6a6152';}
@@ -64,6 +64,20 @@ export function drawMetroMap(g, W, H, o = {}) {
 export function drawMetroMapV(g, W, H, o = {}) {
   const S = stationsOf(o.stations), n = S.length, P = PAL(o.themed !== false), s = W / 560;
   g.clearRect(0, 0, W, H);
+  if (n>8) {
+    const step=(H-120*s)/n;
+    g.textBaseline='middle';g.textAlign='left';
+    for(let i=0;i<n;i++){
+      let y=52*s+step*i,x=54*s,here=o.here===i,stop=S[i];
+      if(i){g.strokeStyle=i===13?'#188ec4':LINE; g.lineWidth=11*s;g.beginPath();g.moveTo(x,y-step+9*s);g.lineTo(x,y-8*s);g.stroke();}
+      badge(g,x,y,here?25*s:21*s,i+1,here?'#0a8c72':LINE);
+      g.textAlign='left';g.fillStyle=here?'#0a8c72':P.ink;g.font='bold '+28*s+'px '+FONT;
+      g.fillText(stop.name,x+42*s,y-10*s);g.fillStyle=P.dim;g.font=17*s+'px '+FONT;g.fillText(stop.en,x+43*s,y+18*s);
+      const mark=here?o.hereText||'本站':i===o.from?'上车':i===o.to?'下车':i===13?'跨海':i===22?'高铁':i>10?'仅站内':i===8?'SM':'';
+      if(mark)pill(g,mark,465*s,y,18*s,here?'#0a8c72':i===13?'#188ec4':P.dim,'white');
+    }
+    return;
+  }
   const x = 96 * s, y0 = 50 * s, yL = H - 250 * s, yJ = H - 60 * s, dy = n > 1 ? (yL - y0) / (n - 1) : 0, Y = i => i === 'jm' ? yJ : y0 + i * dy;
   g.lineCap = 'round';
   g.strokeStyle = LINE; g.lineWidth = 18 * s; g.beginPath(); g.moveTo(x, y0); g.lineTo(x, yL); g.stroke();
@@ -94,7 +108,7 @@ export function drawMetroMapV(g, W, H, o = {}) {
 // ================= 门上 LED 到站屏（车厢里，1024×192）=================
 // o：{l1 主行（下一站 / 前方到站 / 到了）, l2 副行（英文 + 开门侧）, hi 高亮站（下标，'jm' 或 n = 集美学村）, stations}
 export function drawMetroLed(g, W, H, o = {}) {
-  if (o.no>1) return routeStrip(g,W,H,o);
+  if (o.no>1 || o.stations?.length>8) return routeStrip(g,W,H,o);
   const S = stationsOf(o.stations), n = S.length, s = H / 192, hi = o.hi === 'jm' ? n : o.hi;
   const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#16213a'); bg.addColorStop(1, '#0b1222'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
   g.fillStyle = 'rgba(255,255,255,.04)'; for (let yy = 0; yy < H; yy += 4 * s) g.fillRect(0, yy, W, 1.5 * s);   // LED 扫描线质感
@@ -214,12 +228,12 @@ function phoneHTML() {
   const td = mt.find(t => !t.done) || mt[0]; let from = null, to = null;
   if (td && td.target) {const [a, b] = td.target.split('→'); from = S.findIndex(s => s.name === a); to = S.findIndex(s => s.name === b); if (from < 0) from = null; if (to < 0) to = null;}
   const tod = document.documentElement.dataset.tod || 'day', key = [here, hereText, from, to, tod, S.length].join('|');
-  if (key !== mapCache.k) {const cv = document.createElement('canvas'); cv.width = 560; cv.height = 1080; drawMetroMapV(cv.getContext('2d'), cv.width, cv.height, {here, hereText, from, to}); mapCache = {k: key, url: cv.toDataURL()};}
+  if (key !== mapCache.k) {const cv = document.createElement('canvas'); cv.width = 560; cv.height = S.length>8?2048:1080; drawMetroMapV(cv.getContext('2d'), cv.width, cv.height, {here, hereText, from, to}); mapCache = {k: key, url: cv.toDataURL()};}
   const baseFare = MR?.tables?.[0]?.fare;
-  const fare = baseFare && S.length ? `镇海路 → 吕厝 ¥${baseFare(0, S.length - 1)} · 到集美学村 ¥${baseFare(0, 'jm')}` : '';
-  return `<div class="card xmmetro"><div class="mh"><i class="ln">1</i><div><b>厦门地铁 1 号线</b><small>镇海路 ⇄ 吕厝 · 跨海段到集美学村</small></div></div>
-<div class="ms"><span class="dot"></span><span>${esc(status || '地铁 1 号线 · 岛内 8 站')}</span>${near != null ? `<button data-xmnav="${near}">带我去</button>` : ''}</div></div>
-<div class="card xmmap"><img src="${mapCache.url}" alt="1 号线线路图"></div>
+  const fare = baseFare && S.length ? `镇海路 → ${S.at(-1).name} ¥${baseFare(0, S.length - 1)} · 到集美学村 ¥${baseFare(0, 'jm')}` : '';
+  return `<div class="card xmmetro"><div class="mh"><i class="ln">1</i><div><b>厦门地铁 1 号线</b><small>镇海路 ⇄ ${esc(S.at(-1)?.name||'吕厝')} · 经集美学村</small></div></div>
+<div class="ms"><span class="dot"></span><span>${esc(status || `地铁 1 号线 · 全线 ${S.length} 站`)}</span>${near != null ? `<button data-xmnav="${near}">带我去</button>` : ''}</div></div>
+<div class="card xmmap">${S.length>8?'<div style="padding:10px">乌石浦 2 号口往 SM 方向。殿前至岩内开放站内乘降，可往镇海路方向回城。</div>':''}<img src="${mapCache.url}" alt="1 号线线路图"></div>
 ${td ? `<div class="card qc"><span class="qi"><img src="../assets/ui/icons/metro.png" alt=""></span><div class="qb"><span class="tag">${td.done ? '今天的地铁委托 · 已完成' : '今天的地铁委托 · 奖励 ¥' + td.r}</span><b>${esc(td.t)}</b><span class="lb">${esc(td.d || '')}</span></div></div>` : ''}
 ${extras}<div class="card tip">点站名可导航到最近站口。换乘站刷码后在站厅付费区按 F 即可换线。进站：站厅闸机前按 F 刷码、选目的地 · 起步 4 公里 2 元${fare ? ' · ' + fare : ''} · 车里按 F 坐下，按住 Shift 快进</div>`;
 }
@@ -227,7 +241,7 @@ ${extras}<div class="card tip">点站名可导航到最近站口。换乘站刷�
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-xmnav]'); if (!b) return;
   const c = ctxOf(), st = c && c.metro && c.metro.publicStations[+b.dataset.xmnav], P = c && c.__P; if (!st || !P) return;
-  import('./entrances.js?v=844').then(({ENTRANCES}) => {
+  import('./entrances.js?v=845').then(({ENTRANCES}) => {
     const pos = x => x.stand || x.door || [x.x, x.z];
     const es = (ENTRANCES || []).filter(x => x.scene === 'metro' && x.id?.startsWith('metro_' + st.id + '_'));
     let best = null, bd = 1e9; for (const x of es) {const [ex, ez] = pos(x), d = Math.hypot(ex - P.x, ez - P.z); if (d < bd) {bd = d; best = x;}}

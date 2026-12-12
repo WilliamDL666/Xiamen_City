@@ -196,6 +196,13 @@ export const ENTRANCES = [
     hint: '红楼一楼门厅：坐直达电梯上 L3 红宝石美食街；长厅中间的玻璃连廊通金色圆楼',
     basis: '12-10 同上；sm2_more.js 红楼一楼门厅，门在圆楼本地 (−89, 0)，朝西'}
 ];
+if(!/shortmetro|oldmetro/.test(location.search)) ENTRANCES.push(
+{"id": "metro_m1_9_1", "name": "地铁 1 号线 · 乌石浦站 1 号口", "kind": "door", "scene": "metro", "door": [3188.8, -6352.6], "stand": [3188.77, -6350.1], "yaw": -3.15543, "width": 4.4},
+{"id": "metro_m1_9_2", "name": "地铁 1 号线 · 乌石浦站 2 号口", "kind": "door", "scene": "metro", "door": [3197, -6580], "stand": [3197.16, -6582.49], "yaw": -0.06515, "width": 4.4},
+{"id": "metro_m1_10_1", "name": "地铁 1 号线 · 塘边站 1 号口", "kind": "door", "scene": "metro", "door": [2910.3, -7226.5], "stand": [2912.74, -7225.96], "yaw": -1.78861, "width": 4.4},
+{"id": "metro_m1_10_2", "name": "地铁 1 号线 · 塘边站 2 号口", "kind": "door", "scene": "metro", "door": [2808.5, -7340.8], "stand": [2807.61, -7343.13], "yaw": 0.36572, "width": 4.4},
+{"id": "metro_m1_11_1", "name": "地铁 1 号线 · 火炬园站 1 号口", "kind": "door", "scene": "metro", "door": [2457.9, -7846.6], "stand": [2457.67, -7844.11], "yaw": -3.23567, "width": 4.4}
+);
 if (!new URLSearchParams(location.search).has('oldmetro')) ENTRANCES.push(
   {"id": "metro_m2_1_1", "name": "地铁 2 号线 · 邮轮中心站 1 号口", "kind": "door", "scene": "metro", "door": [-1820.5, -5005.0], "stand": [-1821.0, -5007.45], "yaw": 0.20074, "width": 4.4},
   {"id": "metro_m2_1_2", "name": "地铁 2 号线 · 邮轮中心站 2 号口", "kind": "door", "scene": "metro", "door": [-1763.7, -4877.1], "stand": [-1762.26, -4875.06], "yaw": -2.52777, "width": 4.4},

@@ -1,4 +1,4 @@
-import {stationLabel} from './metro_network.js?v=844';
+import {stationLabel} from './metro_network.js?v=845';
 // ---------- 厦门地铁 1 号线 · 岛内段（地编 地铁第一部分，2026-11-30）----------
 // 站点数据：data/metro.json（tools/v2/metro.py 从 OSM 抽：镇海路—中山公园—将军祠—文灶—湖滨东路—莲坂—莲花路口—吕厝 8 站，线路色 #FF7300，6 节编组 118.7 米）
 // 每站套同一个地下车站模板（标准两层岛式站，照厦门地铁 1 号线实景的布局）：
@@ -9,12 +9,12 @@ import {stationLabel} from './metro_network.js?v=844';
 //   L2W(u, v) → 世界 (x, z)：x = sx + u·sin a + v·cos a，z = sz + u·cos a − v·sin a（a = 线路走向 yaw）
 // 给别的会话用：ctx.metro = {stations, line, train, L2W, W2L, inside(P), doorsOf(st, side)}（见 地编-地铁交接.md）
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {METRO_CLEARANCE, METRO_HEADROOM, stationVolumes, cutClearance} from './metro_clearance.js?v=844';
-import {drawMetroMap} from './metroui.js?v=844';   // UI设计：站厅线路图墙和手机地铁 App 同一套画法
+import {METRO_CLEARANCE, METRO_HEADROOM, stationVolumes, cutClearance} from './metro_clearance.js?v=845';
+import {drawMetroMap} from './metroui.js?v=845';   // UI设计：站厅线路图墙和手机地铁 App 同一套画法
 
 export async function makeMetro(ctx) {
   const {THREE, scene, ground, cv, ctex} = ctx;
-  const D = await (await fetch('data/metro.json?v=844', {cache: 'no-cache'})).json();
+  const D = await (await fetch('data/metro.json?v=845', {cache: 'no-cache'})).json();
   // 地编（2026-12-01）：出入口周边地面——口前铺装小广场、接到最近人行道的步道（tools/v2/metro_pads.py → data/metro_pads.json）
   //   画进地块贴图当人行道铺装（clear：先把草地、空地清掉）；street.js 读 ctx.metroPads 把压着的中央绿化带挖开、穿过的护栏拿掉
   const PADS = ctx.metroPads = await fetch('data/metro_pads.json', {cache: 'no-cache'}).then(r => r.json()).catch(() => null);
@@ -24,9 +24,14 @@ export async function makeMetro(ctx) {
   const inPad = (x, z) => PADR.some(({o, bb}) => {if (x < bb[0] || x > bb[2] || z < bb[1] || z > bb[3]) return false; let c = false; for (let i = 0, j = o.length - 1; i < o.length; j = i++) {const [xi, zi] = o[i], [xj, zj] = o[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c;} return c;});
   ctx.metroPadAt = inPad;
   const LINE = D.line.color, TR = D.train;
+  if (!/shortmetro|oldmetro/.test(location.search)) {
+    const north=await fetch('data/metro_north.json?v=845').then(r=>r.json());
+    D.stations.push(...north);
+    D.line.p.push(...north.map(s=>[s.x,s.z]));
+  }
   const routes = [{no:1, color:LINE, p:D.line.p, stations:D.stations}];
   if (!new URLSearchParams(location.search).has('oldmetro')) {
-    const island = await fetch('data/metro_island.json?v=844').then(r=>r.json()).catch(()=>[]);
+    const island = await fetch('data/metro_island.json?v=845').then(r=>r.json()).catch(()=>[]);
     for (const line of island) {
       line.p = line.stations.map(s=>[s.x,s.z]);
       routes.push(line);
@@ -57,12 +62,12 @@ export async function makeMetro(ctx) {
   const GH = ctx.groundHoles = ctx.groundHoles || [];                          // main.js floorAt：落在洞里不算地面（出入口楼梯口）
   const TH = ctx.terrainHoles;                                                  // city.js 地形着色器：在这些旋转矩形里挖掉地面
   for (const route of routes) {
-    const D = route, LINE = D.color, no = D.no, endName = no===1?'乌石浦':D.stations.at(-1).name;
+    const D = route, LINE = D.color, no = D.no, endName = no===1&&D.stations.length===8?'乌石浦':D.stations.at(-1).name;
     const M = {...baseMaterials, line:mat('band'+no,LINE,{emissiveIntensity:.4})};
     const line = {no, color:LINE, p:D.p, stations:[]};
     lines.push(line);
     for (const S of D.stations) {
-    const a = S.yaw, sa = Math.sin(a), ca = Math.cos(a), sx = S.x, sz = S.z, G = S.deep ? -17 : no===1 ? ground(sx, sz) : 2;
+    const a = S.yaw, sa = Math.sin(a), ca = Math.cos(a), sx = S.x, sz = S.z, G = S.deep ? -17 : no===1&&!S.remote ? ground(sx, sz) : 2;
     const L2W = (u, v) => [sx + u * sa + v * ca, sz + u * ca - v * sa], W2L = (x, z) => {const dx = x - sx, dz = z - sz; return [dx * sa + dz * ca, dx * ca - dz * sa];};
     const grp = new THREE.Group(); grp.position.set(sx, G, sz); grp.rotation.y = a; scene.add(grp);        // 地下部分（站厅、站台、通道、楼梯）
     const top = new THREE.Group(); top.position.copy(grp.position); top.rotation.y = a; scene.add(top);    // 地面上的出入口雨棚
@@ -116,11 +121,11 @@ export async function makeMetro(ctx) {
     const idx = D.stations.indexOf(S), prev = D.stations[idx - 1], next = D.stations[idx + 1];
     for (const sg of [-1, 1]) for (const u of [-36, -12, 12, 36]) sign(1024, 256, q => {q.fillStyle = '#ffffff'; q.fillRect(0, 0, 1024, 256); q.fillStyle = LINE; q.fillRect(0, 0, 1024, 18); q.fillRect(0, 238, 1024, 18);
       q.textAlign = 'center'; q.textBaseline = 'middle'; txt(q, S.name, 512, 108, 110, '#1d1d1f'); txt(q, S.en, 512, 190, 44, '#4a4f55', ''); logo(q, 70, 128, 44);
-      txt(q, (sg < 0 ? (next ? '下一站 ' + next.name : no===1?'往乌石浦方向':'终点站') : (prev ? '下一站 ' + prev.name : '终点站')), 900, 128, 30, '#4a4f55', '', 200);},   /* 玩法设计：靠右行驶，v− 轨道是北行（往吕厝），v+ 是南行 */
+      txt(q, (sg < 0 ? (next ? '下一站 ' + next.name : no===1&&D.stations.length===8?'往乌石浦方向':'终点站') : (prev ? '下一站 ' + prev.name : '终点站')), 900, 128, 30, '#4a4f55', '', 200);},   /* 玩法设计：靠右行驶，v− 轨道是北行（往吕厝），v+ 是南行 */
       {v: sg * (HALL_W - .03), y: y0 + 3.98, u, w: 6, h: 1.5, ry: sg > 0 ? -Math.PI / 2 : Math.PI / 2});   // 抬到屏蔽门门楣（2.75 米）以上，从站台上隔着屏蔽门看得见
     // 站台中间吊的方向牌（两面）：往哪个方向、下一站
     for (const u of [-24, 24]) {B(M.steel, -.03, .03, y1 - .9, y1, u - .02, u + .02); sign(768, 160, q => {q.fillStyle = '#1d2a3a'; q.fillRect(0, 0, 768, 160); q.textAlign = 'center'; q.textBaseline = 'middle'; logo(q, 70, 80, 46);
-      txt(q, (prev?'◂ 往'+prev.name:'始发站'), 246, 60, 38, '#ffffff', 'bold', 260); txt(q, (next||no===1?'往'+(next?.name||endName)+' ▸':'终点站'), 565, 60, 38, '#ffd29a', 'bold', 303); txt(q, stationLabel(S.name) + ' · '+no+' 号线', 450, 125, 28, '#9fd0ff', '', 600);},
+      txt(q, (prev?'◂ 往'+prev.name:'始发站'), 246, 60, 38, '#ffffff', 'bold', 260); txt(q, (next||(no===1&&D.stations.length===8)?'往'+(next?.name||endName)+' ▸':'终点站'), 565, 60, 38, '#ffd29a', 'bold', 303); txt(q, stationLabel(S.name) + ' · '+no+' 号线', 450, 125, 28, '#9fd0ff', '', 600);},
       {v: 0, y: y1 - 1.25, u, w: 4.8, h: 1, ry: 0, both: true});}   /* 正对站台两头（沿站台看过去看得到字） */
     // =================== 站厅层（地下一层） ===================
     const c0 = HC, c1 = HC + (METRO_CLEARANCE ? 5.2 : 4), passageH = 3.2;
@@ -321,8 +326,8 @@ export async function makeMetro(ctx) {
       if (lo.length) grp.add(new THREE.Mesh(cutClearance(THREE, mergeGeometries(lo), clearanceVolumes), sm)); if (hi.length) top.add(new THREE.Mesh(cutClearance(THREE, mergeGeometries(hi), clearanceVolumes), sm));
     }
     for (const [T, parent] of [[GEO, grp], [GEO2, top]]) for (const [m, arr] of T) {const me = new THREE.Mesh(mergeGeometries(arr.map(q => {for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k); return q;})), m); me.geometry = cutClearance(THREE, me.geometry, clearanceVolumes, m === M.ceil || m === M.light, [M.steel, M.dark, M.glass, M.stepS].includes(m)); me.name = "metroBase:" + S.name; me.receiveShadow = true; me.castShadow = m !== M.glass && m !== M.light;   /* 地下的顶板、墙也投影子：挡住太阳，不然地下被太阳照得发白 */ if (m.transparent) me.renderOrder = 2; parent.add(me);}
-    const st = {no, deep:S.deep, connections:S.connections, finishSigns, id: S.id, name: S.name, en: S.en, x: sx, z: sz, yaw: a, G, HC: G + HC, HP: G + HP, L2W, W2L, grp, top, WALK, BLK, RAMP, ENTS, DOORS, HALLS, WALKWAYS, clearanceVolumes, idx, basis: S.basis,
-      platform: {u0: -PL, u1: PL, halfW: PW, y: G + HP}, tracks: [{side: -1, v: -TRACK_V, toward: next ? next.name : no===1?'乌石浦（图外）':'终点站'}, {side: 1, v: TRACK_V, toward: prev ? prev.name : '终点站'}], stopU: 0, railY: G + RAIL};
+    const st = {no, remote:!!S.remote, deep:S.deep, connections:S.connections, finishSigns, id: S.id, name: S.name, en: S.en, x: sx, z: sz, yaw: a, G, HC: G + HC, HP: G + HP, L2W, W2L, grp, top, WALK, BLK, RAMP, ENTS, DOORS, HALLS, WALKWAYS, clearanceVolumes, idx, basis: S.basis,
+      platform: {u0: -PL, u1: PL, halfW: PW, y: G + HP}, tracks: [{side: -1, v: -TRACK_V, toward: next ? next.name : no===1&&D.stations.length===8?'乌石浦（图外）':'终点站'}, {side: 1, v: TRACK_V, toward: prev ? prev.name : '终点站'}], stopU: 0, railY: G + RAIL};
     // ---- 屏蔽门门扇（玩法设计 坐地铁）：每侧 24 樘 × 2 扇，玻璃 + 门扇内缘一根不锈钢竖框；st.setDoors(side, f) f = 0 关 ~ 1 全开（每扇往外滑 0.96 米）----
     {const n = LEAF.length * 2, lg = new THREE.BoxGeometry(.05, 2.2, .96), fg = new THREE.BoxGeometry(.08, 2.2, .06);
       const LM = new THREE.InstancedMesh(lg, M.glass, n), FM = new THREE.InstancedMesh(fg, M.steel, n); LM.renderOrder = 2; LM.frustumCulled = FM.frustumCulled = false; grp.add(LM, FM);
@@ -335,10 +340,10 @@ export async function makeMetro(ctx) {
     ST.push(st); line.stations.push(st);
     }
   }
-  const publicStations = ST.filter(s=>!s.deep);
+  const publicStations = ST.filter(s=>!s.deep&&s.ENTS.length);
   for (const st of ST) {
     st.change = ST.find(s=>s!==st && s.name===st.name);
-    if (st.no===1) continue;
+    if (st.no===1 && st.idx<8) continue;
     for (const e of st.ENTS) {
       const a=Math.sin(e.yaw),b=Math.cos(e.yaw);
       const ring=[[-7,-4],[9,-4],[9,4],[-7,4]].map(([u,v])=>[e.x+a*u+b*v,e.z+b*u-a*v]);
@@ -396,7 +401,7 @@ export async function makeMetro(ctx) {
         const [x, z] = st.L2W(w.a[0] + tu * t2 - tv * n, w.a[1] + tv * t2 + tu * n); P.x = x; P.z = z; break;}}});
   // 门：屏蔽门中心（世界坐标）；side = 1 / −1（v 正 / 负那侧的轨道）
   const doorsOf = (st, side) => st.DOORS[side].map(u => {const [x, z] = st.L2W(u, side * PW); return {u, x, z, y: st.HP};});
-  if (NEWENT) import('./metro_ent.js?v=844').then(m => m.makeMetroEnts(ctx, ST)).catch(e => console.warn('地铁出入口新模型', e));   // 生图建模
+  if (NEWENT) import('./metro_ent.js?v=845').then(m => m.makeMetroEnts(ctx, ST)).catch(e => console.warn('地铁出入口新模型', e));   // 生图建模
   // 地编 2026-12-02（用户截图：镇海路出入口楼梯往下看「下面一片透蓝」）：整张海面是 y = 0 的一大块平面，楼梯井从地面（约 2 米）往下穿过它，
   //   地形在楼梯口挖了洞，海面没挖——在楼梯上往下看，楼梯 4 米以下被海面盖住，一片蓝。给海面套上同一组洞（city.js 地形用的 terrainHoles）
   if (TH && !/oldseahole/.test(location.search)) {const sea = scene.children.find(o => o.isMesh && o.geometry && o.geometry.parameters && o.geometry.parameters.width >= 30000 && o.material && o.material.userData && 'dbg' in o.material.userData);

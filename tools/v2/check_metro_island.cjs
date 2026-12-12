@@ -203,9 +203,13 @@ fs.writeFileSync('raw/qa1212/metro_island.html', html);
         ];
       });
       console.log('station tests', JSON.stringify(summary).slice(0, 2150));
-      await scene(11, 'mSport', 'out');
-      await scene(11, 'mTicket', 'hall');
-      await scene(25, 'mRail', 'plat');
+      await scene(8, 'nWushi', 'out');
+      await scene(9, 'nTang', 'plat');
+      await scene(10, 'nTorch', 'hall');
+      await scene(22, 'nNorth', 'plat');
+      await scene(27, 'mSport', 'out');
+      await scene(27, 'mTicket', 'hall');
+      await scene(41, 'mRail', 'plat');
       await p.waitForTimeout(450);
       await p.screenshot({ path: 'raw/qa1212/reno_mSign1.jpg', quality: 91 });
       const results = await p.evaluate(() => {
@@ -269,13 +273,66 @@ fs.writeFileSync('raw/qa1212/metro_island.html', html);
         return log;
       });
       console.log('journeys', JSON.stringify(results));
-      assert.deepEqual(summary.slice(0, 2), [[8, 17, 6], 64]);
+      assert.deepEqual(summary.slice(0, 2), [[24, 17, 6], 69]);
       assert.deepEqual(summary.slice(4), [[], []]);
       for (let i = 0; i < 3; i++) {
         assert.deepEqual(results[2 * i + 1].slice(0, 2), [true, false]);
         assert.ok(results[6 + i][1] && results[6 + i][3]);
       }
       // 站名与入口用稳定 ID 关联，不依赖中文后缀。用真实车站和闸机验证手机横竖屏。
+      const north = await p.evaluate(() => {
+        const v = __v2,
+          c = v.ctx,
+          r = c.metroRide,
+          m = c.metro,
+          x = v.P,
+          S = m.stations;
+        function stand(s, u, z, y) {
+          const [a, b] = s.L2W(u, z);
+          Object.assign(x, { x: a, z: b, y, air: false, vy: 0 });
+          v.step(0.02, 3);
+        }
+        let seen = [];
+        for (const [i, j, dir] of [
+          [7, 8, 'N'],
+          [8, 9, 'N'],
+          [10, 11, 'N'],
+          [12, 13, 'N'],
+          [13, 12, 'S'],
+          [21, 22, 'N'],
+          [23, 22, 'S'],
+        ]) {
+          const st = S[i],
+            d = S[j],
+            side = dir === 'N' ? -1 : 1,
+            u = st.DOORS[side][12];
+          stand(st, 25, 0, st.HC);
+          r.press();
+          r.menuPick(j > i ? j - 1 : j);
+          stand(st, 20, 4, st.HC);
+          stand(st, u, side * 4, st.HP);
+          r.arriveIn(i, dir, -7);
+          v.step(0.02, 2);
+          stand(st, u, side * m.TRACK_V, st.HP);
+          const board = r.state().aboard;
+          if (Math.min(i, j) === 12) {
+            let seg = r.SEG.find((o) => o.stage && o.dir === dir);
+            r.T = seg.t0 + 15;
+            v.step(0.02, 2);
+            if (!r.state().seg?.stage) throw Error('未进入跨海段 ' + dir);
+          }
+          r.arriveIn(j, dir, -6);
+          v.step(0.01, 3);
+          const inTrain = r.state().aboard;
+          stand(d, u, side * 4.7, d.HP);
+          seen.push([st.name, d.name, board, inTrain, r.state().aboard]);
+          if (r.state().aboard) r.leave();
+          stand(d, 26, 0, d.HC);
+        }
+        return seen;
+      });
+      console.log('north', JSON.stringify(north));
+      for (const row of north) assert.deepEqual(row.slice(2), [true, true, false]);
       const gates = await p.evaluate(async () => {
         const { ENTRANCES } = await import('/v2/entrances.js');
         const stations = __v2.ctx.metro.publicStations;
@@ -288,7 +345,7 @@ fs.writeFileSync('raw/qa1212/metro_island.html', html);
           ENTRANCES.some((e) => e.name?.includes('站站')),
         ];
       });
-      assert.deepEqual(gates, [64, true, false]);
+      assert.deepEqual(gates, [69, true, false]);
       await p.evaluate(() => {
         const v = __v2,
           s = v.ctx.metro.lines[2].stations[0];

@@ -48,6 +48,10 @@ export function routeStrip(g, w, h, { no, color, stations, here, hi, l1, l2 }) {
   label(l2 || stations[0].name + '  ⇄  ' + stations.at(-1).name, 1560, 42, 32, ink, 650, 'right');
   g.fillStyle = color;
   g.fillRect(62, 115, 1476, 15);
+  if (stations.length > 18) {
+    g.fillStyle='#28a3ce';
+    g.fillRect(62 + 1476 * 12 / (stations.length - 1), 115, 1476 / (stations.length - 1), 15);
+  }
   stations.forEach((s, i) => {
     const x = 62 + (1476 * i) / (stations.length - 1),
       active = i === (here ?? hi),
@@ -60,6 +64,11 @@ export function routeStrip(g, w, h, { no, color, stations, here, hi, l1, l2 }) {
     g.beginPath();
     g.arc(x, 122, 11, 0, 7);
     g.fill();
+    if (stations.length>18) {
+      const sign = s.name + (other ? ' ⇄' : '');
+      label(sign,x,i%2?213:168,24,active?'#e44916':ink,116);
+      return;
+    }
     const tw = Math.min(220, 1476 / (stations.length - 1) - 5);
     label(s.name, x, 170, Math.min(32, Math.max(21, tw / s.name.length)), active ? '#ed5e28' : ink, tw);
     if (active || other)

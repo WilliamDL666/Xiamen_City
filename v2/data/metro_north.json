@@ -1,0 +1,190 @@
+[
+  {
+    "id": "m1_9",
+    "name": "乌石浦",
+    "en": "Wushipu",
+    "x": 3191,
+    "z": -6471,
+    "yaw": -2.956,
+    "ents": [
+      {
+        "ref": "1",
+        "x": 3188.8,
+        "z": -6352.6
+      },
+      {
+        "ref": "2",
+        "x": 3197,
+        "z": -6580
+      }
+    ],
+    "remote": false
+  },
+  {
+    "id": "m1_10",
+    "name": "塘边",
+    "en": "Tangbian",
+    "x": 2834,
+    "z": -7264,
+    "yaw": -2.67159,
+    "ents": [
+      {
+        "ref": "1",
+        "x": 2910.3,
+        "z": -7226.5
+      },
+      {
+        "ref": "2",
+        "x": 2808.5,
+        "z": -7340.8
+      }
+    ],
+    "remote": false
+  },
+  {
+    "id": "m1_11",
+    "name": "火炬园",
+    "en": "Torch Hi-tech Park",
+    "x": 2458,
+    "z": -7914,
+    "yaw": -2.82642,
+    "ents": [
+      {
+        "ref": "1",
+        "x": 2457.9,
+        "z": -7846.6
+      }
+    ],
+    "remote": false
+  },
+  {
+    "id": "m1_12",
+    "name": "殿前",
+    "en": "Dianqian",
+    "x": 2149,
+    "z": -9365,
+    "yaw": -3.05156,
+    "ents": [],
+    "remote": true
+  },
+  {
+    "id": "m1_13",
+    "name": "高崎",
+    "en": "Gaoqi",
+    "x": 2198,
+    "z": -10794,
+    "yaw": -2.63444,
+    "ents": [],
+    "remote": true
+  },
+  {
+    "id": "m1_14",
+    "name": "集美学村",
+    "en": "Jimei School Village",
+    "x": -263,
+    "z": -13706,
+    "yaw": -2.1929,
+    "ents": [],
+    "remote": true
+  },
+  {
+    "id": "m1_15",
+    "name": "园博苑",
+    "en": "Garden Expo Park",
+    "x": -2807,
+    "z": -14383,
+    "yaw": -2.00886,
+    "ents": [],
+    "remote": true
+  },
+  {
+    "id": "m1_16",
+    "name": "杏林村",
+    "en": "Xinglin Village",
+    "x": -3382,
+    "z": -15167,
+    "yaw": -2.46577,
+    "ents": [],
+    "remote": true
+  },
+  {
+    "id": "m1_17",
+    "name": "杏锦路",
+    "en": "Xingjin Rd",
+    "x": -3802,
+    "z": -15624,
+    "yaw": -2.9813,
+    "ents": [],
+    "remote": true
+  },
+  {
+    "id": "m1_18",
+    "name": "官任",
+    "en": "Guanren",
+    "x": -3679,
+    "z": -17004,
+    "yaw": -3.00739,
+    "ents": [],
+    "remote": true
+  },
+  {
+    "id": "m1_19",
+    "name": "诚毅广场",
+    "en": "Chengyi Plaza",
+    "x": -4139,
+    "z": -18120,
+    "yaw": -2.6818,
+    "ents": [],
+    "remote": true
+  },
+  {
+    "id": "m1_20",
+    "name": "集美软件园",
+    "en": "Jimei Software Park",
+    "x": -4760,
+    "z": -19187,
+    "yaw": 3.06017,
+    "ents": [],
+    "remote": true
+  },
+  {
+    "id": "m1_21",
+    "name": "集美大道",
+    "en": "Jimei Blvd",
+    "x": -3990,
+    "z": -19946,
+    "yaw": 2.21723,
+    "ents": [],
+    "remote": true
+  },
+  {
+    "id": "m1_22",
+    "name": "天水路",
+    "en": "Tianshui Rd",
+    "x": -2910,
+    "z": -20583,
+    "yaw": 2.33266,
+    "ents": [],
+    "remote": true
+  },
+  {
+    "id": "m1_23",
+    "name": "厦门北站",
+    "en": "Xiamen North Railway Station",
+    "x": -2120,
+    "z": -21730,
+    "yaw": 2.92734,
+    "ents": [],
+    "remote": true
+  },
+  {
+    "id": "m1_24",
+    "name": "岩内",
+    "en": "Yannei",
+    "x": -2497,
+    "z": -22481,
+    "yaw": -2.67635,
+    "ents": [],
+    "remote": true
+  }
+]
