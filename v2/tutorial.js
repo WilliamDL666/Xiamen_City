@@ -1,4 +1,5 @@
-import {runTutorial} from './tutorial_native.js?v=819';
+import {compact} from './travel_hud.js?v=820';
+import {runTutorial} from './tutorial_native.js?v=820';
 // 新手教学 + 开局（G6，玩法设计）
 // · 清档开局（没有存档）：步行模式，站在鹭江道轮渡码头前，面朝中山路；不弹景点列表
 // · 开始界面收起后三步教学：走路 → 进店买东西 → 打开手机看任务；做完接上主线第 2 步「吃一碗沙茶面」
@@ -120,7 +121,7 @@ export function makeTutorial(ctx, api) {
     // 小提示卡
     const m = mainStep(), veh = ctx.drive && ctx.drive.vehicle;
     if (mode === 'walk' && m && m.g.k === 'taxi') tip('call');
-    if (mode === 'drive' && veh === 'car') tip('job');
+    if (mode === 'drive' && veh === 'car' && (!compact || api.ride?.G.online || api.ride?.R.st==='trip')) tip('job');
     if (mode === 'drive' && veh === 'bike') tip('bike');
     if ((m && m.g.k === 'vehicle_buy') || (ctx.wallet && ctx.wallet.money >= cheapest())) tip('garage');
     if (mode === 'walk' && xpromptShown()) tip('indoor');

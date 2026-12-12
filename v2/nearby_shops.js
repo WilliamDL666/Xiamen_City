@@ -1,3 +1,4 @@
+import {compact} from './travel_hud.js?v=820';
 // 设计依据：厦门玩具城市现有电脑端米白/墨线界面；原生JS、DOM浮层，不增加音效或新玩法。
 // 店名和门位只读现有数据；本模块只负责附近列表与落脚，不触发购买、营业或游戏完成。
 const RADIUS = 180, DENSE = 3, PAGE = 5, INTERVAL = .5;
@@ -100,19 +101,25 @@ export function makeNearbyShops(ctx) {
   `; document.head.appendChild(style);
   const el = document.createElement('aside'); el.id = 'nearbyShops'; el.className = 'panel'; el.hidden = true; el.setAttribute('aria-label', '附近店铺');
   el.innerHTML = '<header><h2>附近店铺</h2><button class="ns-toggle" aria-expanded="true" aria-label="收起附近店铺">−</button></header><div class="ns-body"><small class="ns-area"></small><ul class="ns-list"></ul><footer><button class="ns-prev" aria-label="上一页店铺">‹</button><span class="ns-page"></span><button class="ns-next" aria-label="下一页店铺">›</button></footer></div>'; document.body.appendChild(el);
-  let page = 0, zone = '', collapsed = false, signature = '', timer = 0, snapshot = {items: []};
+  if(compact){
+    el.querySelector('.ns-toggle').setAttribute('aria-expanded','false');
+    el.querySelector('.ns-toggle').setAttribute('aria-label','展开附近店铺');
+    el.querySelector('.ns-toggle').textContent='+';
+  }
+  let page = 0, zone = '', collapsed = compact, signature = '', timer = 0, snapshot = {items: []};
   const list = el.querySelector('.ns-list'), toggle = el.querySelector('.ns-toggle');
   function render() {
     const pages = Math.max(1, Math.ceil(snapshot.items.length / PAGE)); page = Math.min(page, pages - 1);
     el.querySelector('.ns-area').textContent = snapshot.area + ' · 距离从近到远 · N 选择店铺';
     el.querySelector('.ns-page').textContent = (page + 1) + ' / ' + pages + ' · 共' + snapshot.items.length + '家';
     el.querySelector('.ns-prev').disabled = page === 0; el.querySelector('.ns-next').disabled = page === pages - 1;
-    const rows = snapshot.items.slice(page * PAGE, (page + 1) * PAGE), key = rows.map(s => s.id).join('|');
+    el.querySelector('footer').style.display=compact && collapsed?'none':'';
+    const rows = compact && collapsed ? snapshot.items.slice(0,2) : snapshot.items.slice(page * PAGE, (page + 1) * PAGE), key = rows.map(s => s.id).join('|');
     if (key !== signature) {signature = key; list.replaceChildren(...rows.map(s => {const li = document.createElement('li'), b = document.createElement('button'); b.className = 'ns-go'; b.dataset.shop = s.id;
       b.innerHTML = '<span class="ns-type"></span><span class="ns-name"><span></span><em></em></span><span class="ns-distance"></span>'; b.querySelector('.ns-type').textContent = s.type; b.querySelector('.ns-name>span').textContent = s.name; b.querySelector('em').textContent = s.floorName; b.setAttribute('aria-label', '到' + s.name + '门口'); li.appendChild(b); return li;}));}
     rows.forEach((s, i) => {list.children[i].querySelector('.ns-distance').textContent = Math.round(s.distance) + '米';});
   }
-  toggle.addEventListener('click', () => {collapsed = !collapsed; el.querySelector('.ns-body').hidden = collapsed; toggle.textContent = collapsed ? '+' : '−'; toggle.setAttribute('aria-expanded', String(!collapsed)); toggle.setAttribute('aria-label', (collapsed ? '展开' : '收起') + '附近店铺');});
+  toggle.addEventListener('click', () => {collapsed = !collapsed; if(compact){page=0;render();}else el.querySelector('.ns-body').hidden = collapsed; toggle.textContent = collapsed ? '+' : '−'; toggle.setAttribute('aria-expanded', String(!collapsed)); toggle.setAttribute('aria-label', (collapsed ? '展开' : '收起') + '附近店铺');});
   el.querySelector('.ns-prev').addEventListener('click', () => {page = Math.max(0, page - 1); render();}); el.querySelector('.ns-next').addEventListener('click', () => {page++; render();});
   list.addEventListener('click', e => {const b = e.target.closest('button[data-shop]'); if (!b) return; if (arriveNearbyShop(ctx, b.dataset.shop)) {snapshot = nearbyShopList(ctx); render();}});
   el.addEventListener('keydown', e => {if (e.code === 'Escape') {if (!collapsed) toggle.click(); e.preventDefault(); e.stopImmediatePropagation();}

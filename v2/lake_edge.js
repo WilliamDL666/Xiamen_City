@@ -28,7 +28,7 @@ export async function makeLakeEdge(ctx, lakeMat) {
     }
   }
   const spwNear = (x, z) => spwPosts.some(([x0, z0, x1, z1]) => {const dx = x1 - x0, dz = z1 - z0, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / L2)); return Math.hypot(x - x0 - dx * t, z - z0 - dz * t) < 10;});
-  const D = await fetch('data/lake_edge.json?v=819').then(r => r.json()).catch(() => null);
+  const D = await fetch('data/lake_edge.json?v=820').then(r => r.json()).catch(() => null);
   if (!D) return null;
   // 沙坡尾路灯、系船柱的位置由 lake_edge.py 算好（楼压着驳岸的地方不放）：[边号, 沿边距离]
   if (SPW && D.spw) {
