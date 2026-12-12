@@ -7,8 +7,8 @@
 // 用 mall_more.js 递过来的小工具（坐标、合并、挡人、交互点、坐下、菜单、计分条、小票卡）；静态零件走 mall_more 的合并，交给 geo_sleep；
 //   别的商场复用：makeYakiniku / makeHotpot(ctx, H, F, w)，接口见 docs/会话笔记/房地产-进度.md
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {makeMallFood3} from './mall_food3.js?v=790';
-import {fridge, sauceBar, tableSet, photoMenu, thumbsOf} from './food_props.js?v=790';   // v790 精度返修：立体菜品冷柜、调料台、桌面、带图位的菜单
+import {makeMallFood3} from './mall_food3.js?v=791';
+import {fridge, sauceBar, tableSet, photoMenu, thumbsOf, posterSlots} from './food_props.js?v=791';   // v790 精度返修：立体菜品冷柜、调料台、桌面、带图位的菜单
 
 // ---------- 质感工具（总策划 12-12：「我希望质感好一点」）：暖光环境图 + 木纹、石材、金属、炭火 ----------
 //   · 环境图：three 自带 RoomEnvironment，灯箱调成暖白，PMREM 做一次全局缓存；金属、清漆木面、石面挂上它才有反光
@@ -262,7 +262,8 @@ export function makeYakiniku(ctx, H, F, w) {
   const picC = o => cvs(256, 256, (q, W) => {q.fillStyle = '#1e140f'; q.fillRect(0, 0, W, W); q.fillStyle = '#3a2a20'; q.beginPath(); q.ellipse(128, 140, 100, 70, 0, 0, 7); q.fill();
     for (let i = 0; i < 5; i++) {q.save(); q.translate(80 + i * 24, 130 + (i % 2) * 18); q.rotate(-.3 + i * .15); q.fillStyle = o.c0; q.fillRect(-26, -10, 52, 20); q.fillStyle = o.c1; q.fillRect(-26, -2, 52, 5); q.restore();}
     q.fillStyle = '#f4c66a'; q.font = `bold 34px ${H.FONT}`; q.textAlign = 'center'; q.fillText(o.n, 128, 236);});
-  [ITEMS[0], ITEMS[1], ITEMS[3]].forEach((o, i) => F.pl(-(hw - .25), 1.8 + i * 2.0, 1.0, 1.0, 2.0, texM(picC(o), .7), PI / 2));
+  // 左墙三张竖版海报：正式图 ui/menu/yaki_poster_1..3.webp 到了自动换，没到先挂现画的
+  posterSlots(H, KT, F, [ITEMS[0], ITEMS[1], ITEMS[3]].map((o, i) => ({u: -(hw - .25), v: 1.8 + i * 2.0, y: 2.0, ry: PI / 2, fb: picC(o)})), [1, 2, 3].map(i => `../assets/ui/menu/yaki_poster_${i}.webp`));
   // ---------- 桌子：长条桌中间嵌炭炉（四面炉壁、里面一层通红的炭块）+ 金属烤网，上面铜排烟罩 ----------
   const TB = [{u: -1.55, v: 2.55}, {u: -1.55, v: 5.45}], heats = [], GW = .5, GD = .3, GY = .8;
   const lump = new T.IcosahedronGeometry(.02, 0);
@@ -474,7 +475,7 @@ export function makeHotpot(ctx, H, F, w) {
   const floorS = KT.stone('#3a3634', {rx: 4, ry: 4}), marble = KT.stone('#d8d2c8');
   const steel = KT.metal('#dfe2e5', .14, 1.2), copper = KT.metal('#d0844e', .2, 1.2), blackT = M('#1d1d20', {roughness: .5, emissiveIntensity: .05}), redM = M('#9c1c14', {emissiveIntensity: .2}), cream = KT.glaze('#f3ece0');
   const KIND = {feiniu: 'roll', yangrou: 'roll', maodu: 'tripe', xiahua: 'paste', yaxue: 'cube', doufu: 'cube', tudou: 'slice', wawacai: 'cabbage', jinzhen: 'enoki', yuwan: 'ball'}, KD = o => KIND[o.id] || 'meat';
-  photoMenu(H, KT, F, hw, D, SHOP + ' · 锅底 + 自选菜品', ITEMS, '锅底 ¥30～48 · 菜品柜自取 · 一份三块 · 蘸料台免费 · 走时自动结账', 'hotpot', thumbsOf(T, KT, cvs, ITEMS, KD), {bg: '#2a0e0a', board: '#5a1a14'});
+  photoMenu(H, KT, F, hw, D, SHOP + ' · 锅底 + 自选菜品', [...BASES, ...ITEMS], '锅底 ¥30～48 · 菜品柜自取 · 一份三块 · 蘸料台免费 · 走时自动结账', 'hotpot', thumbsOf(T, KT, cvs, [...BASES, ...ITEMS], o => o.sides ? 'pot' : KD(o)), {bg: '#2a0e0a', board: '#5a1a14'});
   F.b(0, D / 2 + .1, 2 * hw - .3, .03, D - .2, 0, floorS);
   for (const sg of [-1, 1]) F.b(sg * (hw - .2), D / 2 + .1, .04, 1.1, D - .3, 0, woodL);
   // 侧墙红灯笼

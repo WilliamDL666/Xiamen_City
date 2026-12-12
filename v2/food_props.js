@@ -5,7 +5,7 @@
 //   tableSet    桌面：碗碟筷子、纸巾盒、扫码点菜牌、饮料瓶
 //   photoMenu   带菜品图位的菜单墙；图在 ../assets/food/<店>/<菜>.jpg，清单在 ../assets/food/manifest.json；没图先用菜品模型现拍的小图
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {cookMat, puffs} from './mall_food.js?v=790';
+import {cookMat, puffs} from './mall_food.js?v=791';
 const PI = Math.PI;
 const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 
@@ -71,6 +71,12 @@ export function dishOf(T, KT, cvs, o, kind) {
     add(new T.CylinderGeometry(.031, .025, .09, 20).translate(0, .046, 0), L.col(o.c, .3), 0, 0, 0);
     if (o.top) for (let i = 0; i < 14; i++) add(new T.SphereGeometry(.006, 8, 6), L.col(o.top, .2), (rnd() - .5) * .036, .008 + rnd() * .006, (rnd() - .5) * .036);
     add(new T.CircleGeometry(.034, 24).rotateX(-PI / 2), L.col('#f4f1ea', .5), 0, .111, 0); add(new T.CylinderGeometry(.004, .004, .08, 8), L.col('#f08aa8', .4), .01, .14, 0, 0, 0, -.15);
+    return G;}
+  if (kind === 'pot') {   // 火锅锅底菜单小图：不锈钢锅，按 sides 一半红油一半清汤
+    add(new T.LatheGeometry([[.1, 0], [.11, .002], [.115, .06], [.122, .064]].map(([x, y]) => new T.Vector2(x, y)), 32), L.steel, 0, 0, 0);
+    const sd = o.sides || [1, 1]; for (let k = 0; k < 2; k++) add(new T.CircleGeometry(.112, 32, k * PI, PI).rotateX(-PI / 2), sd[k] ? L.col('#c8281a', .12) : L.col('#f2e8d4', .15), 0, .05, 0);
+    if (sd[0] !== sd[1]) add(new T.BoxGeometry(.23, .055, .004), L.steel, 0, .03, 0);   // 隔板（两半以 z = 0 分开）
+    for (let i = 0; i < 22; i++) {const a = rnd() * 6.28, r = rnd() * .1, red = Math.sin(a) < 0 ? sd[0] : sd[1]; add(new T.BoxGeometry(.012, .003, .005), L.col(red ? '#7a1008' : '#d8a040', .5), Math.cos(a) * r, .052, Math.sin(a) * r, 0, rnd() * 3, 0);}
     return G;}
   if (kind === 'noodle') {   // 沙茶面菜单小图：一碗面
     const pts = []; for (let i = 0; i <= 10; i++) {const t = i / 10; pts.push(new T.Vector2(.04 + Math.sin(t * PI / 2) * .065, t * .075));} add(new T.LatheGeometry(pts, 28), L.porcelain, 0, 0, 0);
@@ -251,27 +257,53 @@ export function tableSet(H, KT, F, u, v, y, o = {}) {
 }
 
 // ---------- 带图位的菜单墙（替换 menuWall：同位置同大小） ----------
-//   items：{id, n, p, r0/c1 或 r}；thumbs：id → 现画小图（canvas）；shop：贴图子目录
-let MANI = null;
-const manifest = () => MANI || (MANI = fetch('../assets/food/manifest.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : {}).catch(() => ({})));
+//   正式菜品图（总策划 12-12 定）：assets/ui/menu/<店前缀>_<菜>.png，透明底 256；清单见 docs/给GPT_一周任务_1208-1214.md 第 A 批第 1 条
+//   代码里的菜 id 和图名不一样，按下面对照；没列的菜一直用现拍的模型小图
+export const MENU_IMG = {
+  yakiniku: ['yaki', {pork: 'pork_belly', beef: 'short_rib', tongue: 'tongue', wing: 'wing', shrimp: 'prawn', mush: 'shiitake', corn: 'corn', cake: 'ricecake'}],
+  hotpot: ['hotpot', {yy: 'yuanyang', red: 'hongyou', clear: 'qingtang', feiniu: 'feiniu', yangrou: 'yangrou', maodu: 'maodu', xiahua: 'xiahua', yaxue: 'yaxue', doufu: 'doufu', tudou: 'tudou', wawacai: 'wawacai', jinzhen: 'jinzhengu', yuwan: 'yuwan'}],
+  chuanr: ['kebab', {yang: 'yangrou', niu: 'niurou', man: 'mantou', chang: 'kaochang', zhen: 'jinzhengu'}],
+  teadiy: ['tea', {hongcha: 'hongcha', moli: 'molv'}],
+  shacha: ['shacha', {haili: 'haili'}]};
+export const menuUrl = (shop, id) => {const e = MENU_IMG[shop]; return e && e[1][id] ? `../assets/ui/menu/${e[0]}_${e[1][id]}.png` : null;};
+const loadImg = url => new Promise(ok => {const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = url;});
+// 先探几张，有了再取其余的：图到了不用改代码自动换
+export function probeLoad(urls, onEach) {const L = urls.filter(Boolean); if (!L.length) return;
+  const P = [...new Set([0, L.length >> 1, L.length - 1])].map(i => L[i]), got = new Set();   // 头、中、尾探三张：没图时每家最多 3 个 404；少交一两张也不耽误别的
+  (async () => {let hit = false; for (const u of P) {const im = await loadImg(u); if (im) {hit = true; got.add(u); onEach(u, im);}}
+    if (hit) for (const u of L) if (!P.includes(u)) loadImg(u).then(m => m && onEach(u, m));})();}
 export function photoMenu(H, KT, F, hw, D, title, items, foot, shop, thumbs = {}, look = {}) {
-  const T = H.THREE, {M} = KT, n = items.length, cols = Math.ceil(n / 2), W = 2048, Hh = 576, bg = look.bg || '#231510', gold = look.gold || '#f4c66a', ink = look.ink || '#fff3dc';
-  const cv = H.cvs(W, Hh, () => {}), q = cv.getContext('2d'), cw = (W - 80) / cols, PH = 176, slots = [];
+  const T = H.THREE, {M} = KT, n = items.length, rows = n > 10 ? 3 : 2, cols = Math.ceil(n / rows), W = 2048, Hh = 576, bg = look.bg || '#231510', gold = look.gold || '#f4c66a', ink = look.ink || '#fff3dc';
+  const cv = H.cvs(W, Hh, () => {}), q = cv.getContext('2d'), cw = (W - 80) / cols, RH = (Hh - 150) / rows, PH = RH - 30, slots = [], fs = rows > 2 ? .8 : 1;
   q.fillStyle = bg; q.fillRect(0, 0, W, Hh); q.strokeStyle = look.line || '#d9a441'; q.lineWidth = 8; q.strokeRect(12, 12, W - 24, Hh - 24);
-  q.fillStyle = gold; q.textAlign = 'center'; H.fit(q, title, W * .8, 60, W / 2, 80);
-  items.forEach((o, i) => {const x = 40 + (i % cols) * cw, y = 112 + Math.floor(i / cols) * 212; slots.push({o, x: x + 8, y: y + 8});
+  q.fillStyle = gold; q.textAlign = 'center'; H.fit(q, title, W * .8, 60 * fs, W / 2, 80 - (rows > 2 ? 8 : 0));
+  items.forEach((o, i) => {const x = 40 + (i % cols) * cw, y = 112 - (rows > 2 ? 14 : 0) + Math.floor(i / cols) * RH; slots.push({o, x: x + 8, y: y + 8});
     q.fillStyle = 'rgba(255,255,255,.08)'; q.fillRect(x, y, cw - 16, PH + 16);
-    q.textAlign = 'left'; q.fillStyle = ink; H.fit(q, o.n, cw - PH - 44, 42, x + PH + 26, y + 70); q.fillStyle = gold; H.fit(q, '¥' + o.p + (o.unit || ''), cw - PH - 44, 50, x + PH + 26, y + 136, '');});
+    q.textAlign = 'left'; q.fillStyle = ink; H.fit(q, o.n, cw - PH - 44, 42 * fs, x + PH + 26, y + PH * .4); q.fillStyle = gold; H.fit(q, '¥' + o.p + (o.unit || ''), cw - PH - 44, 50 * fs, x + PH + 26, y + PH * .78, '');});
   q.fillStyle = 'rgba(255,240,210,.6)'; q.textAlign = 'center'; H.fit(q, foot, W * .7, 28, W / 2, Hh - 22, '');
-  const draw = (s, img) => {const {x, y} = s, iw = img.width, ih = img.height, k = Math.max(PH / iw, PH / ih), sw = PH / k, sh = PH / k;
-    q.save(); q.beginPath(); q.rect(x, y, PH, PH); q.clip(); q.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x, y, PH, PH); q.restore(); q.strokeStyle = gold; q.lineWidth = 3; q.strokeRect(x, y, PH, PH);};
-  for (const s of slots) {const t = thumbs[s.o.id]; if (t) draw(s, t); else {q.fillStyle = s.o.r0 || s.o.r || '#888'; q.fillRect(s.x, s.y, PH, PH);}}
+  const frame = s => {q.strokeStyle = gold; q.lineWidth = 3; q.strokeRect(s.x, s.y, PH, PH);};
+  const cover = (s, img) => {const {x, y} = s, iw = img.width, ih = img.height, k = Math.max(PH / iw, PH / ih), sw = PH / k, sh = PH / k;
+    q.save(); q.beginPath(); q.rect(x, y, PH, PH); q.clip(); q.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x, y, PH, PH); q.restore(); frame(s);};
+  const contain = (s, img) => {const k = Math.min(PH / img.width, PH / img.height), w = img.width * k, h = img.height * k;   // 透明底正式图：浅底上整张放下
+    q.fillStyle = look.photoBg || '#f6eedd'; q.fillRect(s.x, s.y, PH, PH); q.drawImage(img, s.x + (PH - w) / 2, s.y + (PH - h) / 2, w, h); frame(s);};
+  for (const s of slots) {const t = thumbs[s.o.id]; if (t) cover(s, t); else {q.fillStyle = s.o.r0 || s.o.r || '#888'; q.fillRect(s.x, s.y, PH, PH); frame(s);}}
   const mat = KT.texM(cv, .85), tex = mat.map;
   F.pl(0, D - .07, Math.min(6.4, 2 * hw - 1.2), 1.8, 2.25, mat, PI);
   F.b(0, D - .03, Math.min(6.6, 2 * hw - 1.0), 2.0, .04, 1.25, M(look.board || '#3a2418', {emissiveIntensity: .1}));
-  // 有正式菜品图就换上（清单里有的才去取，省得满屏 404）
-  manifest().then(mf => {const have = new Set((mf && mf[shop]) || []); for (const s of slots) {if (!have.has(s.o.id + '.jpg')) continue; const im = new Image(); im.onload = () => {draw(s, im); tex.needsUpdate = true;}; im.src = `../assets/food/${shop}/${s.o.id}.jpg`;}});
-  return {slots, names: items.map(o => `${shop}/${o.id}.jpg`)};
+  const byUrl = new Map(slots.map(s => [menuUrl(shop, s.o.id), s]));
+  probeLoad([...byUrl.keys()], (u, im) => {contain(byUrl.get(u), im); tex.needsUpdate = true;});
+  return {slots, urls: [...byUrl.keys()].filter(Boolean)};
+}
+
+// 墙上竖版海报位：先画 fallback（canvas），正式图（如 ui/menu/yaki_poster_1.webp）到了就换；urls 按顺序对应 slots
+export function posterSlots(H, KT, F, slots, urls) {
+  const mats = slots.map(({u, v, y, w = .78, h = 1.04, ry, fb, cap}) => {const cv = H.cvs(384, 512, () => {}), q = cv.getContext('2d');
+    q.fillStyle = '#1c120c'; q.fillRect(0, 0, 384, 512); if (fb) {const k = Math.max(384 / fb.width, 440 / fb.height); q.drawImage(fb, (384 - fb.width * k) / 2, 0, fb.width * k, fb.height * k);}
+    if (cap) {q.fillStyle = 'rgba(0,0,0,.55)'; q.fillRect(0, 440, 384, 72); q.fillStyle = '#f4c66a'; q.textAlign = 'center'; H.fit(q, cap, 340, 40, 192, 490);}
+    const m = KT.texM(cv, .7), nx = Math.sin(ry), nz = Math.cos(ry), side = Math.abs(nx) > .5; F.pl(u, v, w, h, y, m, ry);
+    F.b(u - nx * .02, v - nz * .02, side ? .03 : w + .06, h + .06, side ? w + .06 : .03, y - h / 2 - .03, KT.M('#2b1a10'));   // 画 + 后面一圈木框
+    return {q, m};});
+  probeLoad(urls, (url, im) => {const t = mats[urls.indexOf(url)]; if (!t) return; const k = Math.max(384 / im.width, 512 / im.height); t.q.drawImage(im, (384 - im.width * k) / 2, (512 - im.height * k) / 2, im.width * k, im.height * k); t.m.map.needsUpdate = true;});
 }
 
 // 一组菜的现画小图（菜单墙用）

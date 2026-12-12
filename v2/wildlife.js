@@ -8,7 +8,7 @@
 // 对外：ctx.wildlife = {root, pods（当前海豚群）, birds, spawnPod(x, z)（调试：在这儿放一群海豚）}
 export async function makeWildlife(ctx) {
   const {THREE, scene} = ctx;
-  const gl = await ctx.GL.loadAsync('../assets/bld/wildlife.glb?v=790');
+  const gl = await ctx.GL.loadAsync('../assets/bld/wildlife.glb?v=791');
   gl.scene.traverse(o => {if (o.isMesh) {o.castShadow = true; o.material.userData.toy = true;}});
   const SRC = {dolphin: gl.scene.getObjectByName('dolphin'), gull: gl.scene.getObjectByName('gull'), egret: gl.scene.getObjectByName('egret')};
   const root = new THREE.Group(); root.name = 'wildlife'; root.userData.noFarCull = true; scene.add(root);   // 远近自己管（每一群 1.5 公里外整组藏）；不交给 perf.js 的远景裁剪（整个 root 的包围盒横跨几公里，会被一起藏掉）

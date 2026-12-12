@@ -6,7 +6,7 @@
 // 坐标：塔楼本地 (lx, lz) 和 landmarks.js / mall.js 一样（原点两塔中点、x 沿两塔连线）；y 是世界高度。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeToy} from './toy.js?v=790';
+import {makeToy} from './toy.js?v=791';
 
 export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分段建（开场后在后台跑，每段之间让出主线程给画面，不再一口气卡一秒）
   const {THREE, scene} = ctx, {TW, MALL, mesh} = o;
@@ -86,7 +86,7 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
   const NOP = [], nop = (fl, x0, x1, z0, z1) => NOP.push([fl, Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1)]);
   // Blender 大件套件 assets/bld/conrad_kit.glb（tools/v2/bld/b_conrad_kit.py）：每件一个空物体，子网格按材质分；按名字取件、按材质并进下面的合并批次（一种材质一次绘制）
   const KP = {}, KM = new Map(), KB = {};
-  try {const g = await ctx.GL.loadAsync('../assets/bld/conrad_kit.glb?v=790'); g.scene.updateMatrixWorld(true); g.scene.traverse(o => {if (o.isMesh && o.parent) (KP[o.parent.name] = KP[o.parent.name] || []).push(o);});} catch (e) {console.warn('conrad_kit', e);}
+  try {const g = await ctx.GL.loadAsync('../assets/bld/conrad_kit.glb?v=791'); g.scene.updateMatrixWorld(true); g.scene.traverse(o => {if (o.isMesh && o.parent) (KP[o.parent.name] = KP[o.parent.name] || []).push(o);});} catch (e) {console.warn('conrad_kit', e);}
   const kmat = m0 => {let m = KM.get(m0.name); if (m) return m; const u = m0.userData || {};
     m = m0.name === 'k_mirror' ? M({color: '#d3e2e8', roughness: .08, metalness: .15, emissive: '#7f97a3', emissiveIntensity: .45}, false) : u.glass ? M({color: '#cfe6f0', transparent: true, opacity: .2, roughness: .05, metalness: .3, depthWrite: false}, false)
       : M({color: m0.color.clone(), roughness: m0.roughness, metalness: m0.metalness, emissive: u.lit ? m0.emissive.clone() : m0.color.clone(), emissiveIntensity: u.lit ? 1.25 : .07}, !u.lit);
@@ -292,7 +292,8 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
     const rc = new THREE.Raycaster(), seen = new Set(), meshes = []; rc.camera = ctx.camera; scene.traverse(q => {if (q.isMesh && !q.isInstancedMesh && q.geometry && q.material && !Array.isArray(q.material) && q.material.userData.cast === undefined) meshes.push(q);});
     for (const dxl of [-4, -2, 0, 2, 4]) for (const dyl of [.5, 2, 3.5]) {const [ox, oz] = L2W(f.c[0] + dxl, f.c[1]), [tx, tz] = L2W(f.c[0] + dxl, SKY.z1 + 2); rc.set(new THREE.Vector3(ox, f.y + dyl, oz), new THREE.Vector3(tx - ox, 0, tz - oz).normalize()); rc.far = 60;
       for (const h of rc.intersectObjects(meshes, false)) {const m = h.object.material; if (Array.isArray(m) || seen.has(m) || acc.has(m)) continue; const [hl, hz] = W2L(h.point.x, h.point.z); if (hz < SKY.zm - .5 || hz > SKY.skin + 2) continue; seen.add(m);}}
-    for (const m of seen) {const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : () => '';
+    for (const m of seen) {if (m.userData.skydoor) continue; m.userData.skydoor = 1;   // v791：同一材质被两座楼各打一次会重复注入 vDoorW，着色器编译失败
+      const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : () => '';
       m.onBeforeCompile = (sh, r) => {if (prev) prev(sh, r); sh.uniforms.uDC = {value: C}; sh.uniforms.uDX = {value: AX}; sh.uniforms.uDZ = {value: AZ}; sh.uniforms.uDH = {value: HS};
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDoorW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDoorW=(modelMatrix*vec4(transformed,1.)).xyz;');
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDoorW;uniform vec3 uDC,uDX,uDZ,uDH;').replace('void main() {', 'void main() {\n vec3 dq=vDoorW-uDC; if(abs(dot(dq,uDX))<uDH.x&&abs(dq.y)<uDH.y&&abs(dot(dq,uDZ))<uDH.z) discard;');};
