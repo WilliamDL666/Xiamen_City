@@ -2,8 +2,8 @@
 // 店名避开 Codex 中山路打工店「鹭岛茶语」「月华沙茶面」和夜市「阿海烧烤」。质感、玩法、教程跟 mall_food.js 的烤肉、火锅同一套：
 // 柜台 + 设备 + 菜单墙 + 店员 + 坐着的客人；「自己做」第一次进店默认出教程小卡片（foodTutorial，Codex 的 ctx.tutorial 好了自动切过去）
 // 接口同 makeYakiniku(ctx, H, F, w)：F 店框（原点门面中点、+v 往店里），w = {k, hw, D, name, where, floorY}
-import {foodKit, cookMat, patTex, puffs, noiseLoop, blip, doorWatch, receipt, cabinet, menuWall, foodTutorial, soupMat} from './mall_food.js?v=814';
-import {fridge, tableSet, photoMenu, thumbsOf, dishOf, bake} from './food_props.js?v=814';
+import {foodKit, cookMat, patTex, puffs, noiseLoop, blip, doorWatch, receipt, cabinet, menuWall, foodTutorial, soupMat} from './mall_food.js?v=815';
+import {fridge, tableSet, photoMenu, thumbsOf, dishOf, bake} from './food_props.js?v=815';
 
 const PI = Math.PI;
 const rep = (m, x, y) => {const t = m.map; if (t) {t.wrapS = t.wrapT = 1000; t.repeat.set(x, y); t.needsUpdate = true;} return m;};   // 1000 = RepeatWrapping

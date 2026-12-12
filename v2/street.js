@@ -1,8 +1,8 @@
 // 街景：人行道抬高 + 路缘石、树池、街具、红绿灯、公交站（真实站名）、路边停车、车流、行人
-import {refinedStreet,graniteCurb} from './street_finish.js?v=814';
+import {refinedStreet,graniteCurb} from './street_finish.js?v=815';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=814';
-import {makeLooks} from './looks.js?v=814';
+import {makeToy} from './toy.js?v=815';
+import {makeLooks} from './looks.js?v=815';
 
 export async function makeStreet(ctx, onp) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL} = ctx;
@@ -140,7 +140,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
     const padAt = (x, z) => !!(ctx.metroPadAt && ctx.metroPadAt(x, z)) || !!(ctx.noProp && ctx.noProp(x, z)) || (ctx.groundHoles || []).some(h => {const dx = x - h.x, dz = z - h.z; return Math.abs(dx * h.s + dz * h.c) < h.hl + 1.2 && Math.abs(dx * h.c - dz * h.s) < h.hw + 1.2;});   // 地台被车道切掉的地方：楼梯口挖洞范围外扩 1.2 米也算   // 生图建模 2026-12-01：地铁口铺装地台里不摆街具、树池（口挪到人行道上以后，树池压在楼梯口上，从雨棚下往下看像一块斜插的板；树本来就被 metro.js 的 noTree 跳过了）
     for (const [tp, arr] of Object.entries(by)) for (const [x, z, , a] of arr) if (!padAt(x, z)) BK.push([FURN[tp], mat4(x, ground(x, z) + .15, z, a + (tp === 'bench' ? Math.PI : 0))]);
     // 树池：行道树脚下
-    for (const [x, z, ty] of c.d.t || []) if ((ty === 1 || ty === 3) && !padAt(x, z)) BK.push([FURN.grate, mat4(x, ground(x, z), z, 0)]);
+    for (const [x, z, ty] of c.d.t || []) if ((ty === 1 || ty === 3) && !padAt(x, z)) {const gs = [ground(x, z), ground(x - .75, z - .75), ground(x + .75, z - .75), ground(x - .75, z + .75), ground(x + .75, z + .75)], lo = Math.min(...gs), hi = Math.max(...gs); BK.push([FURN.grate, mat4(x, lo, z, 0, 1, (hi - lo + .17) / .17, 1)]);}   // 地编 12-13：坡上的树池按最低角落地、石框往上砌到最高角（原来按中心放，一边悬空一边埋进地里）
     // 红绿灯：每道斑马线一根，立在来车方向的右手边，横臂伸到路上
     const zs = c.d.z || [];
     if (zs.length) {
@@ -186,7 +186,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   const CARG = {};
   for (const n of new Set(CARN)) {const [k, col] = CDEF[n]; const g = mergeGeometries(TOYS.bake(TOYS.vehicle(k, col))); CARG[n] = {g, mat: carMat};}
   // 生图建模（汽车第二批）：街上车流换成 assets/cars 的街车模型（street_cars.js：每款近 / 远两档实例化、BRT 高架、观光车、共享单车）；模型读好之前先用上面的玩具车
-  const SCAR = (await import('./street_cars.js?v=814')).makeStreetCars(ctx, {ST, ground});
+  const SCAR = (await import('./street_cars.js?v=815')).makeStreetCars(ctx, {ST, ground});
   Object.assign(CLEN, SCAR.CLEN);
   onp?.(.3);
   // 路边停车（每块近景）

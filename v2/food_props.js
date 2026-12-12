@@ -5,7 +5,7 @@
 //   tableSet    桌面：碗碟筷子、纸巾盒、扫码点菜牌、饮料瓶
 //   photoMenu   带菜品图位的菜单墙；图在 ../assets/food/<店>/<菜>.jpg，清单在 ../assets/food/manifest.json；没图先用菜品模型现拍的小图
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {cookMat, puffs} from './mall_food.js?v=814';
+import {cookMat, puffs} from './mall_food.js?v=815';
 const PI = Math.PI;
 const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 
