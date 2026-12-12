@@ -95,6 +95,23 @@ fs.writeFileSync('raw/qa1212/rooms.html', html);
         v.draw();
       };
     });
+    if (!process.argv[4] || process.argv[4].includes('lobby')) {
+      const checks = await p.evaluate(async () => {
+        const ship = __v2.ctx.cruiseShip,
+          i = ship.interior;
+        await i.detailReady;
+        return [
+          [-6, 0, 14.08],
+          [15, -4, 20.08],
+          [18, -5.2, 20.08],
+          [24, 0, 26.08],
+          [27, -1.3, 32.08],
+          [-18, -4, 44.06],
+        ].map((v) => i.blocked(...v));
+      });
+      console.log('船内通道', checks);
+      assert.ok(checks.every((v) => !v));
+    }
     const views = {
       tw: [0, 5.9, 2.12, 3.9, 12.8, -0.08],
       chairs: [0, 6.8, 7.2, 3.15, 2.8, -0.18],

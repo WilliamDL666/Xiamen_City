@@ -1,18 +1,28 @@
+import {retrofit,windows,fitLiner} from './liner_studio.js?v=827';
 // 鼓浪屿号可游览船内：沿用现有 Oriana 级船体与玩具风，内部是游戏适配布局，不冒充原船平面图。
 // 参考：Michael Byard 的 Oriana 实拍（Tiffany Court、中庭、餐厅、Theatre Royal），出处见本次验收文档。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=826';
-import {makeCruiseDecor} from './cruise_decor.js?v=826';
+import {makeFolk} from './toyfolk.js?v=827';
+import {makeCruiseDecor} from './cruise_decor.js?v=827';
 
 // 从旧的实心楼块中切出房间、楼梯井、门窗；保留各属性，加载时一次处理。
 function cutBoxes(T, geo, boxes) {
+  if(!geo.boundingBox)geo.computeBoundingBox();
+  const {min,max}=geo.boundingBox;
+  boxes=boxes.filter(([a,b,c,d,e,f])=>min.x<d&&max.x>a&&min.y<e&&max.y>b&&min.z<f&&max.z>c);
+  if(!boxes.length)return geo;
   const g = geo.index ? geo.toNonIndexed() : geo, attrs = Object.entries(g.attributes), offsets = []; let size = 0;
   for (const [, a] of attrs) {offsets.push(size); size += a.itemSize;} const out = [], eps = 1e-5;
   const clip = (p, axis, bound, sign) => {const q = []; for (let i = 0, j = p.length - 1; i < p.length; j = i++) {const a = p[j], b = p[i], da = (a[axis] - bound) * sign, db = (b[axis] - bound) * sign, ina = da >= -eps, inb = db >= -eps;
       if (ina !== inb) {const t = da / (da - db); q.push(a.map((v, k) => v + (b[k] - v) * t));} if (inb) q.push(b);} return q;};
   const pi = offsets[attrs.findIndex(([k]) => k === 'position')]; let changed = false;
   for (let i = 0; i < g.attributes.position.count; i += 3) {let polys = [Array.from({length: 3}, (_, j) => attrs.flatMap(([, a]) => Array.from({length: a.itemSize}, (_, k) => a.array[(i + j) * a.itemSize + k])))];
-    for (const box of boxes) {const planes = [[pi, box[0], 1], [pi, box[3], -1], [pi + 1, box[1], 1], [pi + 1, box[4], -1], [pi + 2, box[2], 1], [pi + 2, box[5], -1]], next = [];
+    const tri=polys[0];
+    const lo=[0,1,2].map(k=>Math.min(tri[0][pi+k],tri[1][pi+k],tri[2][pi+k]));
+    const hi=[0,1,2].map(k=>Math.max(tri[0][pi+k],tri[1][pi+k],tri[2][pi+k]));
+    for (const box of boxes) {
+      if(lo[0]>=box[3]||hi[0]<=box[0]||lo[1]>=box[4]||hi[1]<=box[1]||lo[2]>=box[5]||hi[2]<=box[2])continue;
+      const planes = [[pi, box[0], 1], [pi, box[3], -1], [pi + 1, box[1], 1], [pi + 1, box[4], -1], [pi + 2, box[2], 1], [pi + 2, box[5], -1]], next = [];
       for (const p of polys) {if (planes.some(([a, b, s]) => p.every(v => (v[a] - b) * s <= eps))) {next.push(p); continue;}
         let inside = p; const outside = []; for (const [a, b, s] of planes) {if (inside.length < 3) break; const q = clip(inside, a, b, -s); if (q.length >= 3) outside.push(q); inside = clip(inside, a, b, s);}
         if (inside.length >= 3) {changed = true; next.push(...outside);} else next.push(p);} polys = next;
@@ -29,8 +39,11 @@ export function makeCruiseInterior(ctx, CS, model, D) {
   const {THREE: T} = ctx, root = new T.Group(); root.name = '鼓浪屿号船内与游客'; root.userData.noFarCull = true;
   // THREE 局部坐标为 (船长X,高度Z,-船宽Y)，窗口真实开孔，舷窗外就是城市和海。
   const cuts = [[-43, 14.015, -13.1, 57, 37.9, 13.1], [-42.4, 14.015, -5.8, -24.7, 44.4, 5.8], [-11, 14.02, -16, -7, 16.95, -12.5], [17.8, 20.82, 12.4, 21.2, 22.38, 16]];
-  const diningWindows = []; for (const x of [0, 12, 44]) for (const s of [-1, 1]) diningWindows.push([x - 1.6, 27.08, s > 0 ? -16 : 12.4, x + 1.6, 28.78, s > 0 ? -12.4 : 16]); cuts.push(...diningWindows);
-  model.traverse(o => {if (o.isMesh) o.geometry = cutBoxes(T, o.geometry, cuts);}); model.add(root);
+  const lobbyWindows=retrofit?windows('lobby',14.08):[];cuts.push(...lobbyWindows);
+  const diningWindows = retrofit?windows('dining',26.08):[]; if(!retrofit)for (const x of [0, 12, 44]) for (const s of [-1, 1]) diningWindows.push([x - 1.6, 27.08, s > 0 ? -16 : 12.4, x + 1.6, 28.78, s > 0 ? -12.4 : 16]); cuts.push(...diningWindows);
+  model.traverse(o => {if(!o.isMesh)return;
+    const trim=retrofit&&o.material.name.includes('ship_cushion');
+    o.geometry=cutBoxes(T,o.geometry,trim?[...cuts,[-13,46.9,-9,9,47.6,9]]:cuts);}); model.add(root);
   const mats = {}, mat = (name, color, glow = .25) => mats[name] || (mats[name] = Object.assign(new T.MeshStandardMaterial({color, roughness: .7, envMapIntensity: .22, emissive: color, emissiveIntensity: glow * .35}), {name: 'cruise_' + name, userData: {toy: true}}));
   const M = {wall: mat('wall', '#e9e1d3'), white: mat('white', '#f5f1e8'), wood: mat('wood', '#906546'), gold: mat('gold', '#c4a56b'), navy: mat('navy', '#24485b'), carpet: mat('carpet', '#416879'), red: mat('red', '#8d3542'), black: mat('black', '#282e34'), metal: mat('metal', '#b9c3c8'), leaf: mat('leaf', '#458359'), light: mat('light', '#ffe4b0', 1.3), water: mat('water', '#49afcb', .45), green: mat('foodgreen', '#78a85c'), orange: mat('foodorange', '#dca657')};
   // 木地板用本地绘制的小贴图表现板缝；家具继续使用素色，避免通篇一块平色。
@@ -74,6 +87,10 @@ export function makeCruiseInterior(ctx, CS, model, D) {
   // 舷门穿过原船侧壁；门楣以下不留隐形挡墙。
   obstacles.pop(); GEO.get(current).get(M.wall).pop(); wall(-24.7, -11, 12.7, 12.9, lz, lz + 5.65); wall(-7, 56, 12.7, 12.9, lz, lz + 5.65); B(M.wall, -11, -7, 12.7, 12.9, lz + 2.9, lz + 5.65);
   area(-11, -7, 12.65, 15.25, lz); B(M.wood, -11, -7, 12.7, 15.25, lz - .15, lz); sign('散步甲板 / 舷梯下船 →', -9, 12.5, lz + 2.5, 3.8, .55, -Math.PI / 2);
+  if(retrofit){
+    const walls=GEO.get(current).get(M.wall);
+    for(let i=0;i<walls.length;i++)walls[i]=cutBoxes(T,walls[i],lobbyWindows);
+  }
   C(M.gold, 10, 0, lz + .01, 5.6, .025, 32); C(M.white, 10, 0, lz + .04, 5.1, .02, 32); C(M.navy, 10, 0, lz + .065, 2.8, .02, 32);
   // 中庭上层回廊与栏杆，地面仍可从下方看清挑空。
   for (const y of [-9, 9]) {B(M.wood, -4, 28, y - 1.6, y + 1.6, lz + 3, lz + 3.15); B(M.gold, -4, 28, y > 0 ? 7.3 : -7.45, y > 0 ? 7.45 : -7.3, lz + 3.15, lz + 4.1);}
@@ -101,17 +118,17 @@ export function makeCruiseInterior(ctx, CS, model, D) {
   // 半透明舷窗只是一层，真正的船外海景由世界场景提供。
   const glass = new T.MeshStandardMaterial({color: '#c4e4eb', transparent: true, opacity: .10, roughness: .15, depthWrite: false, side: T.DoubleSide}); glass.userData.toy = true; B(glass, 17.9, 21.1, -12.82, -12.80, cz + .84, cz + 2.29);
   for (const x of [17.3, 21.4]) B(M.navy, x, x + .4, -12.5, -12.1, cz + .6, cz + 2.8);
-  B(M.wood, 17, 19.3, -9.7, -7.2, cz, cz + .42); B(M.white, 16.95, 19.35, -9.75, -7.15, cz + .42, cz + .72); B(M.navy, 17, 19.3, -8.2, -7.15, cz + .73, cz + .79); B(M.wood, 16.9, 19.4, -9.9, -9.7, cz, cz + 1.25); for (const x of [17.55, 18.75]) B(M.white, x - .45, x + .45, -9.5, -8.9, cz + .73, cz + .96); block(16.9, 19.4, -9.9, -7.1, cz, cz + 1.2);
-  for (const x of [15.8, 20.5]) {B(M.wood, x - .5, x + .5, -9.6, -8.8, cz, cz + .65); C(M.light, x, -9.2, cz + .65, .22, .5);} B(M.wood, 25.4, 27.4, -10.6, -6, cz, cz + .8); block(25.4, 27.4, -10.6, -6, cz, cz + .8); chair(24.7, -7.5, cz, Math.PI / 2); sign('705 · 我的海景房', 11, -2.15, cz + 2.6, 3, .4, Math.PI / 2); sign('海上好眠', 8.15, -8, cz + 1.9, 3, .6, 0);
+  if(!retrofit){B(M.wood, 17, 19.3, -9.7, -7.2, cz, cz + .42); B(M.white, 16.95, 19.35, -9.75, -7.15, cz + .42, cz + .72); B(M.navy, 17, 19.3, -8.2, -7.15, cz + .73, cz + .79); B(M.wood, 16.9, 19.4, -9.9, -9.7, cz, cz + 1.25); for (const x of [17.55, 18.75]) B(M.white, x - .45, x + .45, -9.5, -8.9, cz + .73, cz + .96); }block(16.9, 19.4, -9.9, -7.1, cz, cz + 1.2);
+  if(!retrofit)for (const x of [15.8, 20.5]) {B(M.wood, x - .5, x + .5, -9.6, -8.8, cz, cz + .65); C(M.light, x, -9.2, cz + .65, .22, .5);} B(M.wood, 25.4, 27.4, -10.6, -6, cz, cz + .8); block(25.4, 27.4, -10.6, -6, cz, cz + .8); chair(24.7, -7.5, cz, Math.PI / 2); sign('705 · 我的海景房', 11, -2.15, cz + 2.6, 3, .4, Math.PI / 2); sign('海上好眠', 8.15, -8, cz + 1.9, 3, .6, 0);
   D.ia.ia_cabin = [11, -4.5, cz, -Math.PI / 2]; D.ia.ia_cabin_bed = [18, -5.2, cz, -Math.PI / 2];
 
   // 9层：可取餐的自助台、托盘、不同菜色、餐桌与就餐旅客。
   room('海景自助餐厅', 26.08); const dz = 26.08;
   const dw = GEO.get(current).get(M.wall); for (let i = 0; i < dw.length; i++) dw[i] = cutBoxes(T, dw[i], diningWindows);
-  for (const x of [0, 12, 44]) for (const s of [-1, 1]) {const y = s * 12.78; for (const xx of [x - 1.6, x + 1.6]) B(M.gold, xx - .07, xx + .07, y - .1, y + .1, dz + .95, dz + 2.8); for (const zz of [dz + .98, dz + 2.72]) B(M.gold, x - 1.6, x + 1.6, y - .1, y + .1, zz, zz + .08); B(glass, x - 1.5, x + 1.5, y - .015, y + .015, dz + 1.08, dz + 2.7);}
+  if(!retrofit)for (const x of [0, 12, 44]) for (const s of [-1, 1]) {const y = s * 12.78; for (const xx of [x - 1.6, x + 1.6]) B(M.gold, xx - .07, xx + .07, y - .1, y + .1, dz + .95, dz + 2.8); for (const zz of [dz + .98, dz + 2.72]) B(M.gold, x - 1.6, x + 1.6, y - .1, y + .1, zz, zz + .08); B(glass, x - 1.5, x + 1.5, y - .015, y + .015, dz + 1.08, dz + 2.7);}
   B(M.wood, 28, 32, -9.7, 9.7, dz, dz + .95); B(M.metal, 27.8, 32.2, -10, 10, dz + .95, dz + 1.04); block(27.8, 32.2, -10, 10, dz, dz + 1.1);
   for (let i = 0; i < 8; i++) {const y = -8.6 + i * 2.45; B(M.metal, 28.2, 31.6, y - .85, y + .85, dz + 1.05, dz + 1.12); B(i % 2 ? M.orange : M.green, 28.4, 31.4, y - .7, y + .7, dz + 1.13, dz + 1.23); C(M.metal, 30, y, dz + 1.3, .2, .1);}
-  B(M.white, 24.5, 27, -11.6, -10.1, dz, dz + .9); for (let i = 0; i < 6; i++) C(M.white, 25.8, -10.8, dz + .92 + i * .035, .32, .025); sign('海景自助餐 · F 取餐', 33, 0, dz + 2.8, 8, .9, Math.PI);
+  B(M.white, 24.5, 27, -11.6, -10.1, dz, dz + .9); for (let i = 0; i < 6; i++) C(M.white, 25.8, -10.8, dz + .92 + i * .035, .32, .025); sign('海景自助餐 · F 取餐', retrofit?26.95:33, 0, dz + (retrofit?3.58:2.8), retrofit?5.1:8, retrofit?.49:.9, Math.PI);
   const diners = []; for (const x of [-7, 5, 17, 43]) for (const y of [-7.5, 7.5]) {C(M.gold, x, y, dz, .22, .75); C(M.white, x, y, dz + .75, 1.55, .08, 20); block(x - 1.3, x + 1.3, y - 1.3, y + 1.3, dz, dz + .9);
     C(M.metal, x, y, dz + 3.5, .035, 2); const shade = new T.ConeGeometry(.85, .38, 12, 1, true); shade.translate(x, dz + 3.4, -y); put(M.gold, shade); C(M.light, x, y, dz + 3.18, .45, .08);
     for (const s of [-1, 1]) {chair(x, y + s * 2.1, dz, s > 0 ? 0 : Math.PI); C(M.white, x + .4, y, dz + .84, .3, .025); if (x !== 17) diners.push({x, y: dz, z: -(y + s * 2.1), ry: s > 0 ? 0 : Math.PI, v: diners.length % 8});}}
@@ -161,18 +178,28 @@ export function makeCruiseInterior(ctx, CS, model, D) {
   let time = 0; ctx.onFrame.push(dt => {time += dt; const P = ctx.__P, loc = P && CS.W2S(P.x, P.z), cam = ctx.camera.position, cl = CS.W2S(cam.x, cam.z), near = Math.hypot(cl[0], cl[1]) < 340, aboard = loc && Math.abs(loc[0]) < 140 && Math.abs(loc[1]) < 20 && P.y > 11; root.visible = !!near;
     if (!near) return; for (const [name, g] of groups) g.visible = !aboard || name === '贯通楼梯' || (name === '甲板伞具与游客' ? P.y > 41 : Math.abs(P.y - g.userData.deckHeight) < 5.8);
     for (const w of walkers) {const phase = (time * .055 + w.i * .23) % 2, t = phase < 1 ? phase : 2 - phase, x = w.a[0] + (w.b[0] - w.a[0]) * t, y = w.a[1] + (w.b[1] - w.a[1]) * t, phi = Math.atan2(-(w.b[1] - w.a[1]), w.b[0] - w.a[0]) + (phase > 1 ? Math.PI : 0); walkersCrowd.set(w.i, x, uz, -y, Math.PI / 2 - phi);}
+    if(retrofit&&P?.y>41&&groups.get('甲板伞具与游客').visible)poolSurface.material.uniforms.clock.value=time;
     for (let i = 0; i < 3; i++) performers.set(i, 47.5 + Math.sin(time * .8 + i) * .45, tz + .75 + Math.abs(Math.sin(time * 1.6 + i)) * .08, -(i - 1) * 5, -Math.PI / 2 + Math.sin(time) * .2);
   });
   const heights = (X, Y) => {const hs = nav.filter(a => X >= a.x0 && X <= a.x1 && Y >= a.y0 && Y <= a.y1).map(a => a.z); for (const s of ramps) {const t = (X - s.a[0]) / (s.b[0] - s.a[0]); if (t >= 0 && t <= 1 && Math.abs(Y - s.a[1]) < s.w / 2) hs.push(s.a[2] + (s.b[2] - s.a[2]) * t);} return hs;};
   const blocked = (X, Y, z) => obstacles.some(a => z < a.z1 - .15 && z + 1.65 > a.z0 + .1 && X > a.x0 - .22 && X < a.x1 + .22 && Y > a.y0 - .22 && Y < a.y1 + .22);
   // Blender MCP 精修模型与各区域同层显隐，继续跟随原船变换；保留原有互动及通道。
+  if(retrofit)fitLiner(groups,block);
+  const poolSurface=retrofit&&groups.get('甲板伞具与游客').getObjectByName('池面');
   const decor = makeCruiseDecor(ctx, groups, obstacles);
-  const detailReady = Promise.all([ctx.GL.loadAsync('../assets/bld/cruise_interior_detail.glb?v=826'), fetch('../assets/bld/cruise_interior_detail.json?v=826').then(r => {if (!r.ok) throw Error('邮轮精修碰撞数据加载失败'); return r.json();}), decor.ready]).then(([gl, data]) => {
+  const detailReady = Promise.all([ctx.GL.loadAsync('../assets/bld/cruise_interior_detail.glb?v=827'), fetch('../assets/bld/cruise_interior_detail.json?v=827').then(r => {if (!r.ok) throw Error('邮轮精修碰撞数据加载失败'); return r.json();}), decor.ready]).then(([gl, data]) => {
     const links = {'cruise_lobby_detail': '中庭大堂', 'cruise_cabin_detail': '客房走廊与705海景房', 'cruise_dining_detail': '海景自助餐厅', 'cruise_theatre_detail': '星海剧场'};
-    for (const [key, name] of Object.entries(links)) {const g = gl.scene.getObjectByName(key); if (!g) throw Error('邮轮精修缺少区域：' + key); g.traverse(o => {if (!o.isMesh) return; o.castShadow = !o.material.userData.lit; o.receiveShadow = true; o.material.envMapIntensity = .22; o.material.userData.toy = true;
+    for (const [key, name] of Object.entries(links)) {const g = gl.scene.getObjectByName(key); if (!g) throw Error('邮轮精修缺少区域：' + key); g.traverse(o => {if (!o.isMesh) return; if(retrofit&&key==='cruise_cabin_detail'){
+          o.geometry=cutBoxes(T,o.geometry,[[16.72,20.17,6.91,19.55,21.62,10.15],[15.18,20.18,8.56,16.42,22.23,9.72],[19.84,20.18,8.56,21.16,22.23,9.72]]);
+        }
+        o.castShadow = !o.material.userData.lit; o.receiveShadow = true; o.material.envMapIntensity = .22; o.material.userData.toy = true;
         const kind = /walnut/.test(o.material.name) ? 'wood' : /linen/.test(o.material.name) ? 'linen' : /fabric|velvet/.test(o.material.name) ? 'fabric' : null;
         if (kind) {const p = o.geometry.attributes.position, n = o.geometry.attributes.normal, uv = new Float32Array(p.count * 2), scale = kind === 'wood' ? .5 : 4; for (let i = 0; i < p.count; i++) {const nx = Math.abs(n.getX(i)), ny = Math.abs(n.getY(i)), nz = Math.abs(n.getZ(i)); uv[i * 2] = (nx > ny && nx > nz ? p.getZ(i) : p.getX(i)) * scale; uv[i * 2 + 1] = (ny > nx && ny > nz ? p.getZ(i) : p.getY(i)) * scale;} o.geometry.setAttribute('uv', new T.BufferAttribute(uv, 2)); o.material.map = finishTexture(kind);}
-        if (o.material.userData.lit) {o.material.emissive.copy(o.material.color); o.material.emissiveIntensity = .8;} else {o.material.emissive.set('#30261a'); o.material.emissiveIntensity = .12;}}); groups.get(name).add(g);}
+        if (o.material.userData.lit) {o.material.emissive.copy(o.material.color); o.material.emissiveIntensity = .8;} else {if(retrofit&&kind){
+          o.material.color.set(kind==='wood'?'#fcddc6':kind==='linen'?'#fffaf4':'#82a6be');
+          o.material.emissive.copy(o.material.color);o.material.emissiveIntensity=.51;o.material.emissiveMap=o.material.map;
+        }else{o.material.emissive.set('#30261a'); o.material.emissiveIntensity = .12;}}}); groups.get(name).add(g);}
+    if(retrofit)for(const x of [15.8,20.5])block(x-.55,x+.55,-9.7,-8.64,cz,cz+.8);
     obstacles.push(...data.obstacles); return {groups: Object.keys(links), obstacles: data.obstacles.length};
   });
   return {root, floors, nav, ramps, obstacles, heights, blocked, groups, detailReady, decor, walkers: walkersCrowd, window: {X: 20, Y: -12.8, z: cz + 1.6}};
