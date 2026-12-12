@@ -1,19 +1,20 @@
-import {itemPic} from './item_art.js?v=841';
-import {fitted, fit, seal} from './interior_fit.js?v=841';
-import {presidential} from './conrad_suite.js?v=841';
-import {renewed,bedroom} from './room_studio.js?v=841';
-import {finish} from './home_craft.js?v=841';
-import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=841';
+import {itemPic} from './item_art.js?v=842';
+import {fitted, fit, seal} from './interior_fit.js?v=842';
+import {skyDepth,overDeck,makeSkywalk} from './skywalk.js?v=842';
+import {presidential} from './conrad_suite.js?v=842';
+import {renewed,bedroom} from './room_studio.js?v=842';
+import {finish} from './home_craft.js?v=842';
+import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=842';
 // ---------- 世茂海峡大厦 A 塔（300 米那栋）里面：从商场坐电梯上楼 ----------
 // 楼层按公开资料：康莱德酒店 37~54 层（37F 空中大堂、往上是客房），55 层「云上厦门」观光厅（360° 看海，有咖啡座、纪念品），58 层户外体验（高空项目）。
 // 室内是按「豪华酒店 / 观光厅」的常见样子做的，不是照着照片一比一；楼板轮廓直接取塔楼模型在那个高度的截面。
 // A7 精修依据（生图建模 2026-11-30）：康莱德厦门官网和酒店设计报道——37~54 层，落地窗、浅色木饰面、柔和米色调、偏禅意；
 //   云上厦门 55F——360° 观景、咖啡和文创店、室内拍照点、多媒体互动。没找到大堂实拍细节的地方按同类空中大堂常见做法补。
 // 坐标：塔楼本地 (lx, lz) 和 landmarks.js / mall.js 一样（原点两塔中点、x 沿两塔连线）；y 是世界高度。
-import {homeMirror} from './home_mirror.js?v=841';
+import {homeMirror} from './home_mirror.js?v=842';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeToy} from './toy.js?v=841';
+import {makeToy} from './toy.js?v=842';
 
 export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分段建（开场后在后台跑，每段之间让出主线程给画面，不再一口气卡一秒）
   const {THREE, scene} = ctx, {TW, MALL, mesh} = o;
@@ -94,6 +95,7 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
     for (let i = 0; i < n; i++) {if (skip && skip(poly[i], poly[(i + 1) % poly.length])) continue; const [a, b] = L2W(...poly[i]), [c, e] = L2W(...poly[(i + 1) % poly.length]), l = Math.hypot(c - a, e - b); for (const [x, y, z, u] of [[a, y0, b, d], [c, y0, e, d + l], [c, y1, e, d + l], [a, y0, b, d], [c, y1, e, d + l], [a, y1, b, d]]) {pos_.push(x, y, z); uv.push(u / 4, (y - y0) / 4);} d += l;}
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos_, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals(); return add(geo, m);};
   const IA = [], BL = [];
+  const promenade=!new URLSearchParams(location.search).has('oldskywalk');
   const signature=!new URLSearchParams(location.search).has('oldsuite');
   const suiteTitle=signature?'海景总统套房':'海景套房';
   const blk = (fl, x0, x1, z0, z1) => BL.push([fl, Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1)]);
@@ -102,7 +104,7 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
   const NOP = [], nop = (fl, x0, x1, z0, z1) => NOP.push([fl, Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1)]);
   // Blender 大件套件 assets/bld/conrad_kit.glb（tools/v2/bld/b_conrad_kit.py）：每件一个空物体，子网格按材质分；按名字取件、按材质并进下面的合并批次（一种材质一次绘制）
   const KP = {}, KM = new Map(), KB = {};
-  try {const g = await ctx.GL.loadAsync('../assets/bld/conrad_kit.glb?v=841'); g.scene.updateMatrixWorld(true); g.scene.traverse(o => {if (o.isMesh && o.parent) (KP[o.parent.name] = KP[o.parent.name] || []).push(o);});} catch (e) {console.warn('conrad_kit', e);}
+  try {const g = await ctx.GL.loadAsync('../assets/bld/conrad_kit.glb?v=842'); g.scene.updateMatrixWorld(true); g.scene.traverse(o => {if (o.isMesh && o.parent) (KP[o.parent.name] = KP[o.parent.name] || []).push(o);});} catch (e) {console.warn('conrad_kit', e);}
   const kmat = m0 => {let m = KM.get(m0.name); if (m) return m; const u = m0.userData || {};
     m = m0.name === 'k_mirror' ? M({color: '#d3e2e8', roughness: .08, metalness: .15, emissive: '#7f97a3', emissiveIntensity: .45}, false) : u.glass ? M({color: '#cfe6f0', transparent: true, opacity: .2, roughness: .05, metalness: .3, depthWrite: false}, false)
       : M({color: m0.color.clone(), roughness: m0.roughness, metalness: m0.metalness, emissive: u.lit ? m0.emissive.clone() : m0.color.clone(), emissiveIntensity: u.lit ? 1.25 : .07}, !u.lit);
@@ -126,14 +128,14 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
     {k: 'lobby', n: '37F 康莱德酒店', sub: '空中大堂 · 前台、大堂吧', y: Y0 + 158, H: 6},
     {k: 'room', n: '45F 康莱德 · '+suiteTitle, sub: '需要房卡（37F 前台办入住）', y: Y0 + 192, H: 4},
     {k: 'obs', n: '55F 云上厦门', sub: '360° 观光厅 · 咖啡座、纪念品', y: Y0 + 232, H: 7},
-    {k: 'sky', n: '58F 户外空中步道', sub: '玻璃步道 · 高空速降', y: Y0 + 246, H: 4.5},
+    {k: 'sky', n: '58F 户外空中步道', sub: '海天漫步 · 天台合影 · 高空速降', y: Y0 + 246, H: 4.5},
   ];
   for (const f of FL) if (f.k !== 'mall') {f.raw = outlineAt(f.y + 1.5); f.poly = inset(f.raw, .55); f.walk = inset(f.raw, 1.0); f.c = cen(f.poly);
     const xs = f.poly.map(p => p[0]), zs = f.poly.map(p => p[1]); f.bx = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
     f.core = [f.c[0] - 6, f.c[0] + 6, f.c[1] - 4, f.c[1] + 4]; f.lift = [f.c[0], f.c[1] + 5.6];}
   const F = k => FL.find(f => f.k === k);
   const SKY = (() => {const f = F('sky'), [cx] = f.c, zm = f.bx[3], ly = [...LY].reverse().find(v => v <= f.y - 1) ?? LY[0], big = Math.max(...hull(levels.get(ly)).map(q => q[1]));
-    return {x0: cx - 6, x1: cx + 6, z0: zm - 1.8, z1: Math.max(zm, big) + 4.8, zm, skin: Math.max(zm, big)};})();
+    return {x0: cx - 6, x1: cx + 6, z0: zm - 1.8, z1: Math.max(zm, big) + (promenade?skyDepth:4.8), zm, skin: Math.max(zm, big)};})();
   const skyGap = (a, b) => a[1] > SKY.zm - 2.5 && b[1] > SKY.zm - 2.5 && Math.max(a[0], b[0]) > SKY.x0 - .5 && Math.min(a[0], b[0]) < SKY.x1 + .5;
   // 每层：地面、天花、一圈内层玻璃 + 竖梃、核心筒（两部电梯）、天花灯带
   for (const f of FL) {if (f.k === 'mall') continue; const y = f.y, H = f.H, [c0, c1, c2, c3] = f.core;
@@ -283,9 +285,11 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
   await yieldT();
   // ---- 58F 户外空中步道：从 +z 那面伸出去一条玻璃底步道，护栏、安全绳桩；能高空速降 ----
   {const f = F('sky'), y = f.y, {x0, x1, z0, z1} = SKY;
+    if(!promenade){
     bx(x0, x1, y - .3, y - .02, z0, z1, M({color: '#bfe6f5', transparent: true, opacity: .35, roughness: .05, metalness: .2, depthWrite: false}, false)); for (let lx = x0; lx <= x1; lx += 1.5) bx(lx - .04, lx + .04, y - .35, y - .02, z0, z1, aluM);
     for (const [a, b, c, d] of [[x0, x0 + .05, z0, z1], [x1 - .05, x1, z0, z1], [x0, x1, z1 - .05, z1]]) {bx(a, b, y, y + 1.2, c, d, glassM); bx(a - .03, b + .03, y + 1.18, y + 1.25, c - .03, d + .03, steelM);}
     for (let k = 0; k < 5; k++) {const lx = x0 + 1 + k * (x1 - x0 - 2) / 4; cy(lx, z1 - .4, .06, .06, y, y + 1.4, M({color: '#e8a33d', roughness: .5}), 8);}
+    }
     pl(2.6, .65, f.c[0] + 4.85, y + 3.5, f.core[3] + .13, 0, 1, signM('空中步道', '58F', '#c0392b', '#ffffff', 256, 64));   // 康莱德精修查招牌：原来正挂在电梯楼层牌前面、下沿还被门套压着，挪到右边墙面
     for (let k = 0; k < 6; k++) bx(f.c[0] - 5 + k * 1.1, f.c[0] - 4.2 + k * 1.1, y, y + 1.9, f.core[2] - .6, f.core[2], M({color: '#e8a33d', roughness: .5})); blk(f, f.c[0] - 5.2, f.c[0] + 1.6, f.core[2] - .7, f.core[2]);
     IA.push({f, x: f.c[0] - 2, z: f.core[2] - 1.5, r: 2, label: () => [harness ? '已经系好安全绳' : '穿安全装备', '储物柜 · 安全绳、头盔'], act: () => {harness = true; say('装备穿好了', '安全绳扣好 · 去外面的玻璃步道');}});
@@ -545,8 +549,10 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
     {const [lx, lz] = place(f, f.core[0] - 2.5, cz + 2, .8); if (lx !== null) {obox(lx, lz, 0, .8, 1.0, 1.8, y, whiteM); obox(lx, lz, 0, .3, .3, .02, y + 1.0, M({color: '#0b2a4a', emissive: '#5fb0ff', emissiveIntensity: .6}, false), 0, -.5);
       IA.push({f, x: lx - 1.3, z: lz, r: 1.4, label: () => ['问工作人员', '安全须知'], act: () => say('工作人员：', '「速降全程有两根安全绳，放松，看前面的海就好」')}); blk(f, lx - .5, lx + .5, lz - 1, lz + 1);}}
     const warnT = ctexC(cvs(256, 128, q => {q.fillStyle = '#f2c218'; q.fillRect(0, 0, 256, 128); q.fillStyle = '#111'; for (let k = -2; k < 12; k++) {q.beginPath(); q.moveTo(k * 28, 0); q.lineTo(k * 28 + 14, 0); q.lineTo(k * 28 - 14, 18); q.lineTo(k * 28 - 28, 18); q.fill();} q.font = 'bold 34px "Microsoft YaHei",sans-serif'; q.textAlign = 'center'; q.fillText('请系好安全绳', 128, 86);}));
-    pl(1.2, .6, SKY.x0 + .1, y + 1.7, SKY.zm + .5, 1, 0, M({map: warnT, emissive: '#ffffff', emissiveMap: warnT, emissiveIntensity: .3, side: DS}, false));
-    {const [x, z] = L2W(SKY.x1 - .3, SKY.z1 - .3); add(new THREE.CylinderGeometry(.03, .03, 2.6, 6).translate(x, y + 1.3, z), steelM); add(new THREE.ConeGeometry(.22, 1.1, 10, 1, true).rotateZ(PI / 2 - .2).translate(x + .5, y + 2.4, z), M({color: '#ff6a2a', side: DS}));}}
+    if(!promenade)pl(1.2, .6, SKY.x0 + .1, y + 1.7, SKY.zm + .5, 1, 0, M({map: warnT, emissive: '#ffffff', emissiveMap: warnT, emissiveIntensity: .3, side: DS}, false));
+    if(!promenade){const [x, z] = L2W(SKY.x1 - .3, SKY.z1 - .3); add(new THREE.CylinderGeometry(.03, .03, 2.6, 6).translate(x, y + 1.3, z), steelM); add(new THREE.ConeGeometry(.22, 1.1, 10, 1, true).rotateZ(PI / 2 - .2).translate(x + .5, y + 2.4, z), M({color: '#ff6a2a', side: DS}));}
+    else makeSkywalk(ctx,f,SKY,L2W,TH,IA,(...args)=>say(...args));
+  }
   // 喷泉水珠、VR 画面
   (ctx.onFrame = ctx.onFrame || []).push(dt => {
     for (const J of jets) {const P = P_(); if (!P || Math.abs(P.y - J.f.y) > 20) continue; const m4 = new THREE.Matrix4(); J.P.forEach((p, i) => {p.t += dt * .7; if (p.t > 1) {p.t = 0; p.a = rn() * PI * 2;} const r = .2 + p.t * 1.1, yy = J.f.y + 1.3 + Math.sin(p.t * PI) * .9 - p.t * .5, [x, z] = L2W(J.x + Math.cos(p.a) * r, J.z + Math.sin(p.a) * r); m4.makeTranslation(x, yy, z); J.jm.setMatrixAt(i, m4);}); J.jm.instanceMatrix.needsUpdate = true;}
@@ -874,12 +880,20 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
     pl(4.24, 2.66, lx0, gy + 1.3, lz0 + .17, 0, 1, M({map: lbT, roughness: .9, emissive: '#ffffff', emissiveMap: lbT, emissiveIntensity: .5}, false));}
 
   // =================== 能站的面、挡人 ===================
-  const onSky = (lx, lz) => lx > SKY.x0 + .3 && lx < SKY.x1 - .3 && lz > SKY.z0 && lz < SKY.z1 - .3;
+  const onSky = (lx, lz) => promenade?overDeck(SKY,lx,lz):lx > SKY.x0 + .3 && lx < SKY.x1 - .3 && lz > SKY.z0 && lz < SKY.z1 - .3;
   const floorAt = y => FL.find(f => f.k !== 'mall' && y > f.y - 1.5 && y < f.y + 3.5);
   ctx.surfaces.push((x, z, yNow) => {const f = floorAt(yNow); if (!f) return null; const [lx, lz] = W2L(x, z); if (inPoly(f.raw, lx, lz) || (f.k === 'sky' && onSky(lx, lz))) return f.y; return null;});
   (ctx.freeZones = ctx.freeZones || []).push((x, z, y) => {const f = floorAt(y); if (!f) return false; const [lx, lz] = W2L(x, z); return inPoly(f.raw, lx, lz) || (f.k === 'sky' && onSky(lx, lz));});
   (ctx.blockers = ctx.blockers || []).push((x, z, y) => {const f = floorAt(y); if (!f) return false; const [lx, lz] = W2L(x, z);
-    if (f.k === 'sky' && onSky(lx, lz)) return false;
+    if (f.k === 'sky') {
+      if (promenade) {
+        if(Math.abs(lx-f.c[0])<1.56&&Math.abs(lz-SKY.frame.z)<.42)return true;
+        if(lz>=SKY.skin-.17&&lz<SKY.skin+.06&&Math.abs(lx-f.c[0])<2.47)return true;
+        if(lz>SKY.skin-.28&&Math.abs(lx-f.c[0])<22&&lz<SKY.z1+3)return !onSky(lx,lz);
+        if(Math.abs(Math.abs(lx-f.c[0])-5.17)<.23&&Math.abs(lz-SKY.zm+2.42)<.29)return true;
+      }
+      if(onSky(lx,lz))return false;
+    }
     if (!inPoly(f.walk, lx, lz)) return inPoly(f.raw, lx, lz) || Math.hypot(lx - f.c[0], lz - f.c[1]) < 80;
     for (const b of BL) if (b[0] === f && lx > b[1] && lx < b[2] && lz > b[3] && lz < b[4]) return true; return false;});
 
