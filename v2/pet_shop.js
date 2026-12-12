@@ -4,8 +4,8 @@
 // 玩法：走到笼子前按 F → 看品种、价钱、这只的性格 → 1 买下（送到你的家：pets.pickHome，一套家最多 3 只）；买走以后这格空着，第二天补货。
 //   收银台按 F：1 猫粮三斤装 ¥88（10 顿）、2 羽毛逗猫棒 ¥32（跟「网购」同一样东西，进背包）。
 // 碰撞：四面墙（门洞空着）进 ctx.blockers；地板进 ctx.surfaces。传送点 ctx.spots「猫三狗四宠物店」。
-import {makeCat} from './cat.js?v=823';
-import {CAT_BREEDS, DOG_BREEDS, BREED, dressCat, rollTraits, traitTags, dogUrl, breedImg, itemImg} from './pet_breeds.js?v=823';
+import {makeCat} from './cat.js?v=824';
+import {CAT_BREEDS, DOG_BREEDS, BREED, dressCat, rollTraits, traitTags, dogUrl, breedImg, itemImg} from './pet_breeds.js?v=824';
 
 const ROAD = [[2469, -3122], [2523, -3061], [2649, -2963], [2819, -2801]];   // 东坪山路（world.json 那条线）
 const AT = [2586, -2998];   // 店门口中点（北侧草地，离人行道 4 米多）

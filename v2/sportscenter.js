@@ -1,4 +1,4 @@
-import {stadiumDetail} from './stadium_detail.js?v=823';
+import {stadiumDetail} from './stadium_detail.js?v=824';
 // ---------- 厦门体育中心（思明区体育路，地编 2026-12-04，总策划：体育运动「新建厦门体育中心」）----------
 // 依据：ESRI 卫星图（z17 / z18）+ OSM（体育场 way 165644302、场内足球场 160424907、室外篮球场 12 块、网球场 160425282 / 160425283、网球馆 404672658、
 //   东侧白色大楼 1347536889、东南粉红屋顶长楼 539711827）。外包任务书 27 的实景资料还没到，下面几条是按卫星图判读的，到了再核对：
@@ -10,8 +10,8 @@ import {stadiumDetail} from './stadium_detail.js?v=823';
 // 对玩法设计：ctx.sports 里登记 tracks（tyzx 跑道）、pitches（体育场足球场）、hoops（篮筐：馆内 2 个 + 室外每块 2 个）、dance（广场舞）；pool 在 swimhall.js
 // 人：广场舞阿姨 19:00–21:00；踢毽子的早上、傍晚；体育场外圈早晚有人跑步
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=823';
-import {loadProp, placeProp} from './sportprops.js?v=823';
+import {makeFolk} from './toyfolk.js?v=824';
+import {loadProp, placeProp} from './sportprops.js?v=824';
 
 const C0 = [1380.6, -5082.7], U = [.2831, .9591];                // 体育场中心、长轴（朝南略偏东）
 const STAD = [[1275.1, -5052.9], [1270.9, -5079.1], [1273.1, -5107.5], [1283.9, -5138.0], [1311.6, -5170.4], [1339.9, -5187.5], [1371.0, -5193.8], [1394.3, -5191.1], [1414.7, -5182.9], [1449.1, -5166.4], [1470.8, -5146.5], [1484.5, -5119.7], [1484.3, -5080.9], [1476.0, -5050.4], [1458.3, -5016.7], [1439.0, -4990.9], [1415.4, -4976.0], [1391.0, -4970.9], [1366.0, -4972.3], [1337.4, -4978.3], [1309.5, -4991.4], [1290.1, -5007.3], [1279.4, -5023.9], [1275.1, -5052.9]];
@@ -57,6 +57,10 @@ export async function makeSportsCenter(ctx) {
     const gate = Math.abs(Math.sin(th)) < .055;                                // 两头（长轴上）各一个马拉松门，宽约 10 米
     SEC.push({th, ca, cb, rin, rout, n, H: n * RISE, gate});
   }
+  // 外场三道独立计时，与内场八道共存。沿看台外缘偏移，起点对南门。
+  const ring = offset => SEC.map(s => P(s.ca*(s.rout+offset),s.cb*(s.rout+offset)));
+  const outside = {id:'tyzx_outer', n:'体育中心外环', line:ring(3.3), y:y0, lanes:3, laneW:1.2};
+  ctx.sports.tracks.push(outside);
   const secAt = th => {const u = ((th / (PI * 2)) % 1 + 1) % 1 * NT; return SEC[Math.floor(u) % NT];};
   const bowlAt = (x, z) => {const [a, b] = AB(x, z), r = Math.hypot(a, b); if (!(r >= RS - 1 && r <= 106)) return null;   // NaN（没给坐标）也返回 null
     const S = secAt(Math.atan2(b, a)); if (S.gate) return null;
@@ -177,6 +181,14 @@ export async function makeSportsCenter(ctx) {
       const g = new THREE.BoxGeometry(.05, .05, L); g.rotateY(Math.atan2(b[0] - a[0], b[1] - a[1])); g.translate((a[0] + b[0]) / 2, y0 + h, (a[1] + b[1]) / 2); push(g, '#6f7a72');}};
 
     // ===================== 1. 体育场 =====================
+    strip(ring(5.1), 5.1, y0+.039, '#e7d7bb');
+    strip(ring(5.1), 3.7, y0+.06, '#bc503e');
+    for(let i=0;i<=3;i++) strip(ring(3.3+1.2*i),i===0||i===3?.12:.065,y0+.074,'#fff5df');
+    for(let i=0;i<NT;i+=10) {
+      const s=SEC[i], pt=(d,t)=>P(s.ca*(s.rout+d)-s.cb*t,s.cb*(s.rout+d)+s.ca*t);
+      if(!i)strip([pt(3.3,0),pt(6.9,0)],.19,y0+.08,'#fff7df',false);
+      for(const d of [3.9,5.1,6.3])strip([pt(d-.28,1),pt(d,1.48),pt(d+.28,1)],.11,y0+.081,'#ffecbb',false);
+    }
     flat(STAD, y0 + .03, '#d8c9b0');                                         // 外圈米色铺地
     flat(stad(ROUT + .5), y0 + .05, '#a2443a');                              // 跑道一整块红（两头半圆也是红）
     for (let k = 0; k <= NL; k++) strip(stad(RIN + k * LW, 72), k === 0 ? .2 : .07, y0 + .062, k === 0 ? '#eeeae0' : '#f4f1ea');

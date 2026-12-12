@@ -1,6 +1,6 @@
 // 厦门文化艺术中心。以馆区十字轴线交点为原点，u 向东偏北，v 向南偏东。
 // 据 Esri 影像定位，四馆为外壳，中央通廊和东西广场开放。参考来源见 docs/会话笔记/文体中心实景.md。
-import { civicMesh } from './civic_mesh.js?v=823';
+import { civicMesh } from './civic_mesh.js?v=824';
 
 export function makeCivicCenter(ctx) {
   const x = 1422,

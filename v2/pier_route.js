@@ -1,4 +1,4 @@
-import { entranceById } from './entrances.js?v=823';
+import { entranceById } from './entrances.js?v=824';
 
 // 只推荐有车、同方向且确实经过码头的班次。避免用直线最近的反方向站台。
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -173,7 +173,7 @@ export function makePierRoute(ctx, api, refresh) {
           : '步行 · 鹭江道 → 候船楼';
     const day = api.game.S.stamps[goal.n] || api.game.day() + 1;
     // 相册模块也可能在加载中。印章由 game.js 的既有事件发放，不再奖励。
-    import('./photo.js?v=823')
+    import('./photo.js?v=824')
       .then((m) => m.savePierCard(title, day))
       .then((ok) => {
         if (!ok) ctx.toast?.('相册已满', '路线卡未保存，已保留原有照片');

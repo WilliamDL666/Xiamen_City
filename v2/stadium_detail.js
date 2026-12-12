@@ -1,4 +1,4 @@
-import { civicMesh } from './civic_mesh.js?v=823';
+import { civicMesh } from './civic_mesh.js?v=824';
 
 // 看台、马拉松门和膜棚共用原碰撞面的极坐标截面。球场和跑道的位置不变。
 export function stadiumDetail(ctx, out, base, depth, rise) {
