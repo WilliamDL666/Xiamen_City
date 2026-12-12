@@ -24,6 +24,13 @@ export function makeGrocery(ctx) {
     ['jiangyou', '酱油', 'dry', '瓶', 12, null, null, '酱油水的「酱油」'], ['youcong', '油葱酥', 'dry', '罐', 8, null, null, '拌面、炒青菜撒一点'],
   ].map(([k, n, kind, unit, price, life, fl, d]) => ({k, n, kind, unit, price, life, fl, d}));
   const byK = k => GOODS.find(g => g.k === k), bagId = g => '菜·' + g.n;
+  // v793 货单、冰箱每样东西前面放图（生图建模）：GPT A 批新到 5 张（上海青、葱、姜、蒜、油葱酥），其余用做菜小游戏现成的 home/raw_*、cook 插画
+  const IMG_BASE = new URL('../assets/ui/minigame/', import.meta.url).href;
+  const IMG = {xiaoguan: 'home/raw_squid.webp', changyu: 'home/raw_fish.webp', xia: 'home/raw_shrimp.webp', huage: 'home/raw_clam.webp', yuwan: 'cook/ing_fishball.webp',
+    wuhua: 'home/raw_pork.webp', jidan: 'home/raw_egg.webp', fanqie: 'home/raw_tomato.webp', diguaye: 'home/raw_greens.webp', qingcai: 'home/raw_qingcai.png',
+    doufu: 'cook/ing_tofu.webp', cong: 'home/raw_cong.png', jiang: 'home/raw_jiang.png', suan: 'home/raw_suan.png', jiucengta: 'home/basil.webp',
+    zicai: 'home/raw_seaweed.webp', youmian: 'home/raw_noodle.webp', shacha: 'home/shacha.webp', jiangyou: 'home/soy.webp', youcong: 'home/youcong.png'};
+  const pic = k => IMG[k] ? `<img class="gi" src="${IMG_BASE + IMG[k]}" alt="" onerror="this.style.visibility='hidden'">` : '<span class="gi"></span>';
   const KIND = {sea: '海鲜', meat: '肉蛋', veg: '蔬菜', dry: '干货调料'};
   const HOURS = {sea: [360, 780], meat: [360, 780], veg: [360, 1080], dry: [360, 1080]};
   const isOpen = kinds => kinds.some(k => {const [a, b] = HOURS[k], m = mday(); return m >= a && m < b;});
@@ -66,7 +73,7 @@ export function makeGrocery(ctx) {
   panel.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;width:min(520px,94vw);max-height:84vh;display:none;flex-direction:column;border-radius:18px;background:rgba(255,250,240,.97);font:14px "Microsoft YaHei",sans-serif;color:#3a2a20;box-shadow:0 12px 36px rgba(0,0,0,.3);overflow:hidden';
   document.body.appendChild(panel);
   const st = document.createElement('style'); st.textContent = `#xgroc h3{margin:14px 16px 2px;font-size:17px}#xgroc .sub{margin:0 16px 8px;color:#8a7a6a;font-size:12px}#xgroc .list{overflow:auto;padding:4px 12px 10px;flex:1}
-#xgroc .row{display:flex;align-items:center;gap:8px;padding:8px 10px;margin-bottom:6px;border-radius:12px;background:#fff}#xgroc .row b{min-width:64px}#xgroc .row small{flex:1;color:#8a7a6a}
+#xgroc .row{display:flex;align-items:center;gap:8px;padding:8px 10px;margin-bottom:6px;border-radius:12px;background:#fff}#xgroc .row b{min-width:64px}#xgroc .row .gi{width:46px;height:46px;flex:none;object-fit:contain;display:inline-block;filter:drop-shadow(0 2px 2px rgba(80,50,20,.18))}#xgroc .row small{flex:1;color:#8a7a6a}
 #xgroc .row button,#xgroc .ft button{border:0;border-radius:10px;padding:6px 12px;font:inherit;font-weight:700;cursor:pointer;background:#e8612d;color:#fff}#xgroc .row button.g{background:#f1e6d2;color:#6a4a2a}
 #xgroc .sec{margin:8px 4px 4px;font-weight:700;color:#7a5a3a}#xgroc .ft{display:flex;gap:8px;padding:10px 12px;border-top:1px solid #eadfcc;align-items:center}#xgroc .ft span{flex:1;color:#8a7a6a;font-size:12px}#xgroc .msg{margin:0 16px 6px;min-height:18px;color:#2f7a55}`;
   document.head.appendChild(st);
@@ -76,12 +83,12 @@ export function makeGrocery(ctx) {
     if (!view) return;
     if (view.type === 'stall') {const s = view.stall, goods = GOODS.filter(g => s.kinds.includes(g.kind)), b = basket();
       panel.innerHTML = `<h3>🧺 ${s.n}</h3><div class="sub">${s.line || '新鲜的，看看要什么'} · 背包里有 ${b.length} 份菜</div><div class="msg">${msg}</div>
-<div class="list">${s.kinds.map(kd => `<div class="sec">${KIND[kd]}</div>` + goods.filter(g => g.kind === kd).map(g => `<div class="row"><b>${g.n}</b><small>¥${g.price} / ${g.unit}${g.life ? ` · 放 ${g.life} 小时${g.fl ? `（冰箱 ${g.fl / 24 >= 1 ? Math.round(g.fl / 24) + ' 天' : g.fl + ' 小时'}）` : ''}` : ' · 不会坏'}${g.d ? ' · ' + g.d : ''}</small><button data-gbuy="${g.k}">买一份</button></div>`).join('')).join('')}</div>
+<div class="list">${s.kinds.map(kd => `<div class="sec">${KIND[kd]}</div>` + goods.filter(g => g.kind === kd).map(g => `<div class="row">${pic(g.k)}<b>${g.n}</b><small>¥${g.price} / ${g.unit}${g.life ? ` · 放 ${g.life} 小时${g.fl ? `（冰箱 ${g.fl / 24 >= 1 ? Math.round(g.fl / 24) + ' 天' : g.fl + ' 小时'}）` : ''}` : ' · 不会坏'}${g.d ? ' · ' + g.d : ''}</small><button data-gbuy="${g.k}">买一份</button></div>`).join('')).join('')}</div>
 <div class="ft"><span>海鲜、肉买回来 6 小时内要做，或者回家放冰箱</span><button data-gdo="close">走了（Esc）</button></div>`;}
     else {const f = fridgeItems(view.home), b = basket().filter(i => byK(i.k).life != null);
       panel.innerHTML = `<h3>🧊 冰箱</h3><div class="sub">海鲜、肉在冰箱里能放 2 天，蔬菜 5 天</div><div class="msg">${msg}</div><div class="list">
-<div class="sec">冰箱里（${f.length} 份）</div>${f.length ? f.map((i, n) => `<div class="row"><b>${byK(i.k).n}</b><small>${freshTxt(i)}</small><button class="g" data-gout="${S.items.indexOf(i)}">拿出来</button></div>`).join('') : '<div class="row"><small>空的</small></div>'}
-<div class="sec">菜篮里会坏的（${b.length} 份）</div>${b.length ? b.map(i => `<div class="row"><b>${byK(i.k).n}</b><small>${freshTxt(i)}</small><button data-gin="${S.items.indexOf(i)}">放进去</button></div>`).join('') : '<div class="row"><small>没有要冰的</small></div>'}
+<div class="sec">冰箱里（${f.length} 份）</div>${f.length ? f.map((i, n) => `<div class="row">${pic(i.k)}<b>${byK(i.k).n}</b><small>${freshTxt(i)}</small><button class="g" data-gout="${S.items.indexOf(i)}">拿出来</button></div>`).join('') : '<div class="row"><small>空的</small></div>'}
+<div class="sec">菜篮里会坏的（${b.length} 份）</div>${b.length ? b.map(i => `<div class="row">${pic(i.k)}<b>${byK(i.k).n}</b><small>${freshTxt(i)}</small><button data-gin="${S.items.indexOf(i)}">放进去</button></div>`).join('') : '<div class="row"><small>没有要冰的</small></div>'}
 </div><div class="ft">${view.extra ? `<button data-gdo="drink">${view.extra.label}</button>` : ''}${b.length ? '<button data-gdo="all">全部放进去</button>' : ''}<span></span><button data-gdo="close">关上（Esc）</button></div>`;}
   }
   panel.addEventListener('click', e => {const t = e.target.closest('[data-gbuy],[data-gin],[data-gout],[data-gdo]'); if (!t || !view) return; e.stopPropagation();

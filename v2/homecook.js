@@ -93,6 +93,17 @@ function loadArt(ext) { for (const n of ART_NAMES) { if (ART[n]) continue; const
 })();
 const hasArt = n => artState === 1 && !!(ART[n] && ART[n].complete && ART[n].naturalWidth);
 const RAW_ART = {squid: 'raw_squid', fish: 'raw_fish', shrimp: 'raw_shrimp', clam: 'raw_clam', egg: 'raw_egg', tomato: 'raw_tomato', greens: 'raw_greens', seaweed: 'raw_seaweed', noodle: 'raw_noodle', pork: 'raw_pork', aromatics: 'aromatics', basil: 'basil', oil: 'oil', soy: 'soy', salt: 'salt', sugar: 'sugar', shacha: 'shacha'};
+// v793 锅内三档熟度图（GPT A 批，生图建模）：assets/ui/minigame/home/pan_<图名>_raw|ok|burnt.png，图里连锅一起画（炒菜带柄锅、汤类双耳汤锅）
+//   熟度 0→1 生到刚好、1→1.6 刚好到焦，相邻两张交叉淡入；图没到就照旧用 drawFood 画的色块
+const PAN_ID = {squid: 'xiaoguan', fish: 'fish', shrimp: 'shrimp', clam: 'clam', egg: 'tomato_egg', greens: 'diguaye', soup: 'seaweed_soup', noodle: 'shacha'};
+const PAN = {};
+function loadPan(id) { const p = PAN_ID[id]; if (!p) return; for (const k of ['raw', 'ok', 'burnt']) { const n = p + '_' + k; if (PAN[n]) continue; const im = new Image(); PAN[n] = im; im.src = ART_DIR + 'pan_' + n + '.png'; } }
+const panReady = id => { const p = PAN_ID[id]; return !!p && ['raw', 'ok', 'burnt'].every(k => { const im = PAN[p + '_' + k]; return im && im.complete && im.naturalWidth; }); };
+function drawPan(g, id, r, cr) {   // 盖在锅的位置上（锅那张插画这一帧不画）
+  const p = PAN_ID[id], w = r.w * (id === 'fish' ? 1.28 : 1.02), h = w * .84, x = r.cx - w / 2, y = r.cy - h * .52;
+  const [a, b, t] = cr <= 1 ? ['raw', 'ok', clamp(cr, 0, 1)] : ['ok', 'burnt', clamp((cr - 1) / .6, 0, 1)];
+  g.save(); g.drawImage(PAN[p + '_' + a], x, y, w, h); if (t > 0) { g.globalAlpha = t; g.drawImage(PAN[p + '_' + b], x, y, w, h); } g.restore();
+}
 const HEX = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 const MC = {}, mix = (a, b, t) => { t = clamp(t, 0, 1); const k = a + b + Math.round(t * 30); if (MC[k]) return MC[k]; const A = HEX(a), B = HEX(b); return (MC[k] = 'rgb(' + A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',') + ')'); };
 const FOOD_C = {squid: ['#f2ede3', '#cf9058'], fish: ['#e6e3da', '#cfb48c'], shrimp: ['#a7b7be', '#ee6a3c'], clam: ['#c9b596', '#d9c49e'], egg: ['#f2d34e', '#f0bb3f'], greens: ['#6aa94e', '#3f7d33'], soup: ['#eef4ee', '#f4e8c8'], noodle: ['#e8c14e', '#c45129']};
@@ -173,7 +184,7 @@ function drawBottle(g, id, cx, by, w, h) {   // 调料瓶（原来就有插画�
 }
 let SEQ = 0;   // 面板编号，每个面板一个独立 id / 样式
 export function openHomeCook(opts = {}) {
-  const dishId = DISHES[opts.dish] ? opts.dish : 'squid';
+  const dishId = DISHES[opts.dish] ? opts.dish : 'squid'; loadPan(dishId);
   const baseDish = DISHES[dishId], dish = dishId === 'fish' && opts.fishName ? {...baseDish, name: '清蒸' + opts.fishName, steps: baseDish.steps.map(st => ({...st, t: st.t.replaceAll('鲳鱼', opts.fishName), name: st.name === '鲳鱼' ? opts.fishName : st.name}))} : baseDish, scene = !!opts.scene;
   const ingName = {...ING_NAME, fish: opts.fishName || ING_NAME.fish};
   const toast = typeof opts.toast === 'function' ? opts.toast : null;
@@ -555,8 +566,9 @@ export function openHomeCook(opts = {}) {
       ctx.restore();
     }
     drawFlames(false);   // 火圈后半圈的火苗先画（被锅挡住大半），锅画完再画前半圈：火从锅底四周露出来
-    drawVessel(LAY.wok, 'wok');
-    drawVessel(LAY.pot, dishId === 'fish' ? 'steamer' : 'pot');
+    {const pc = panCr(), pv = vessel();   // 锅里有菜、熟度图到了：画锅内图代替空锅
+      if (pc != null && pv === LAY.wok) drawPan(ctx, dishId, LAY.wok, pc); else drawVessel(LAY.wok, 'wok');
+      if (pc != null && pv === LAY.pot) drawPan(ctx, dishId, LAY.pot, pc); else drawVessel(LAY.pot, dishId === 'fish' ? 'steamer' : 'pot');}
     drawFlames(true);
     drawPanFood();
     drawKnob();
@@ -606,6 +618,12 @@ export function openHomeCook(opts = {}) {
     }
     ctx.restore();
   }
+  function panCr() {   // 这一帧锅里该显示的熟度；null = 不画锅内图
+    const st = S.act; if (!st || S.plateFood || !panReady(dishId)) return null;
+    if (st.k === 'heat') return st.liquid ? null : S.h.cook / st.secs;
+    if (st.k === 'season' || st.k === 'plate') return S.pan.cook || 1;
+    return null;
+  }
   function drawPanFood() {
     const st = S.act; if (!st) return;
     const r = vessel(), u = LAY.u;
@@ -615,6 +633,7 @@ export function openHomeCook(opts = {}) {
       for (let i = 0; i < n; i++) drawRaw(ctx, S.pan.items[i], r.cx + (i - (n - 1) / 2) * r.w * .16, r.y + r.h * .34, Math.min(r.w, r.h) * .22);
       return;
     }
+    if (panCr() != null) return;   // 已经画成锅内图了
     const fy = r.y + r.h * (dish.vessel === 'wok' ? .53 : .42), fsz = Math.min(r.w, r.h) * (dish.vessel === 'wok' ? .92 : .78);
     if (st.k === 'heat') {
       if (st.liquid) {   // 烧水 / 煮汤底
