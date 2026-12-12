@@ -1,12 +1,12 @@
 // 车库：车型目录（出租车、轿车、SUV、厢式货车、跑车、警车、电动车）、买车 / 选车、叫车到路边、上下车动画
 // 模型：优先用 assets/vehicles/*.glb（Kenney Car Kit，CC0）；没有就用玩具风程序模型顶上
 // 价格、性能都是游戏内示意数值
-import {makeToy} from './toy.js?v=808';
-import {MORE_CARS, energyProfile} from './vehicle_catalog.js?v=808';
-import {makeNewCar, addElectricBadge} from './vehicle_models.js?v=808';
-import {detailVehicleDoors} from './vehicle_doors.js?v=808';
-import {ensureVehiclePlates} from './vehicle_plates.js?v=808';
-import {makeVehicleAudio} from './vehicle_audio.js?v=808';
+import {makeToy} from './toy.js?v=809';
+import {MORE_CARS, energyProfile} from './vehicle_catalog.js?v=809';
+import {makeNewCar, addElectricBadge} from './vehicle_models.js?v=809';
+import {detailVehicleDoors} from './vehicle_doors.js?v=809';
+import {ensureVehiclePlates} from './vehicle_plates.js?v=809';
+import {makeVehicleAudio} from './vehicle_audio.js?v=809';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -18,28 +18,28 @@ export function makeGarage(ctx, api) {
   // ---------------- 车型目录 ----------------
   // st：MAX 最高速 m/s、ACC 加速、BRK 刹车、steer 转向灵敏；len 车长（模型缩放到这个长度；生图建模 2026-11-30 改成真实车长）；glb：assets/cars/ 里的 Blender 新车模（有就优先用）
   const CAT = [
-    {id: 'mint', n: '薄荷小圆车', sub: '新手车，圆滚滚好开', color: '#5fd3c8', price: 0, len: 3.6, glb: 'car_mint', glbV: 20, files: [], st: {MAX: 25, ACC: 7.5, BRK: 16, steer: 1}},
+    {id: 'mint', n: '薄荷小圆车', sub: '新手车，圆滚滚好开', color: '#5fd3c8', price: 0, len: 3.6, glb: 'car_mint', glbV: 21, files: [], st: {MAX: 25, ACC: 7.5, BRK: 16, steer: 1}},
     {id: 'taxi', n: '鹭岛出租车', sub: '网约车车费 +30%，路边招手的乘客更多', color: '#f5b02e', price: 800, len: 4.7, glb: 'car_taxi', files: ['taxi'], perk: 'taxi', st: {MAX: 27, ACC: 7.8, BRK: 16, steer: 1}},
-    {id: 'sedan', n: '家用轿车', sub: '跑得快一点，坐着舒服', color: '#e2503c', price: 1200, len: 4.7, glb: 'car_sedan', glbV: 20, files: ['sedan'], st: {MAX: 30, ACC: 8.5, BRK: 17, steer: 1}},
-    {id: 'suv', n: '越野 SUV', sub: '皮实：撞车扣分减半', color: '#3f9a5a', price: 1800, len: 4.5, glb: 'car_suv', glbV: 20, files: ['suv', 'suv-luxury'], perk: 'tough', st: {MAX: 28, ACC: 7.2, BRK: 15, steer: .9}},
+    {id: 'sedan', n: '家用轿车', sub: '跑得快一点，坐着舒服', color: '#e2503c', price: 1200, len: 4.7, glb: 'car_sedan', glbV: 21, files: ['sedan'], st: {MAX: 30, ACC: 8.5, BRK: 17, steer: 1}},
+    {id: 'suv', n: '越野 SUV', sub: '皮实：撞车扣分减半', color: '#3f9a5a', price: 1800, len: 4.5, glb: 'car_suv', glbV: 21, files: ['suv', 'suv-luxury'], perk: 'tough', st: {MAX: 28, ACC: 7.2, BRK: 15, steer: .9}},
     {id: 'van', n: '厢式货车', sub: '慢，但能装：外卖单报酬 +25%', color: '#4d5fb8', price: 1500, len: 4.8, glb: 'car_van', glbV: 15, files: ['van', 'delivery'], perk: 'cargo', st: {MAX: 22, ACC: 5.6, BRK: 13, steer: .8}},
-    {id: 'sport', n: '红色跑车', sub: '最快的车：极速 140 km/h', color: '#e8433a', price: 3000, len: 4.4, glb: 'car_sport', glbV: 20, files: ['sedan-sports', 'race', 'hatchback-sports'], st: {MAX: 39, ACC: 12.5, BRK: 21, steer: 1.15}},
+    {id: 'sport', n: '红色跑车', sub: '最快的车：极速 140 km/h', color: '#e8433a', price: 3000, len: 4.4, glb: 'car_sport', glbV: 21, files: ['sedan-sports', 'race', 'hatchback-sports'], st: {MAX: 39, ACC: 12.5, BRK: 21, steer: 1.15}},
     // 玩法设计（2026-11-30）：12 款新车按价格排，定价 / 性能 / 特殊能力 fx 见《玩法设计方案》5.1 车库车型表；fx：fare 网约车车费倍数、food 外卖倍数、hail 招手人数上限、crash 撞车扣分倍数、stamp 打卡奖励倍数、sturdy 压过矮街具、breeze 海边兜风回体力
     {id: 'moto_scooter', n: '复古踏板摩托', sub: '奶油黄踏板车：外卖报酬 +15%，车身窄，车流和窄巷里好钻', color: '#efe0a8', price: 700, len: 1.7, glb: 'moto_scooter', moto: true, files: [], fx: {food: 1.15}, st: {MAX: 22, ACC: 8, BRK: 14, steer: 1.25, moto: true, lean: .045}},
-    {id: 'retro', n: '复古小圆车', sub: '天蓝白顶两门小车：景点打卡奖励翻倍（¥10 → ¥20）', color: '#9fcbe6', price: 1000, len: 3.7, glb: 'car_retro', glbV: 20, files: ['hatchback-sports'], fx: {stamp: 2}, st: {MAX: 25, ACC: 7.2, BRK: 16, steer: 1.1}},
-    {id: 'mini_suv', n: '小型 SUV', sub: '樱花粉小 SUV：撞车扣分 ×0.75，新手不怕蹭', color: '#eba6b6', price: 1400, len: 4.2, glb: 'car_mini_suv', glbV: 20, files: ['suv'], fx: {crash: .75}, st: {MAX: 27, ACC: 7.8, BRK: 16, steer: 1}},
-    {id: 'wagon', n: '旅行车', sub: '长尾旅行车：网约车、外卖都 +10%', color: '#ece0c6', price: 1700, len: 4.8, glb: 'car_wagon', glbV: 20, files: ['sedan'], fx: {fare: 1.1, food: 1.1}, st: {MAX: 30, ACC: 8.2, BRK: 16.5, steer: .95}},
-    {id: 'pickup', n: '皮卡', sub: '双排座皮卡：外卖报酬 +20%、撞车扣分 ×0.75，比货车快', color: '#e5742c', price: 1900, len: 5.3, glb: 'car_pickup', glbV: 20, files: ['suv'], fx: {food: 1.2, crash: .75}, st: {MAX: 26, ACC: 6.8, BRK: 14.5, steer: .85}},
-    {id: 'offroad', n: '硬派越野', sub: '方盒子越野：路边矮街具直接压过去，撞车扣分减半', color: '#c8b086', price: 2300, len: 4.7, glb: 'car_offroad', glbV: 20, files: ['suv'], fx: {sturdy: true, crash: .5}, st: {MAX: 27, ACC: 7.4, BRK: 15, steer: .85}},
+    {id: 'retro', n: '复古小圆车', sub: '天蓝白顶两门小车：景点打卡奖励翻倍（¥10 → ¥20）', color: '#9fcbe6', price: 1000, len: 3.7, glb: 'car_retro', glbV: 21, files: ['hatchback-sports'], fx: {stamp: 2}, st: {MAX: 25, ACC: 7.2, BRK: 16, steer: 1.1}},
+    {id: 'mini_suv', n: '小型 SUV', sub: '樱花粉小 SUV：撞车扣分 ×0.75，新手不怕蹭', color: '#eba6b6', price: 1400, len: 4.2, glb: 'car_mini_suv', glbV: 21, files: ['suv'], fx: {crash: .75}, st: {MAX: 27, ACC: 7.8, BRK: 16, steer: 1}},
+    {id: 'wagon', n: '旅行车', sub: '长尾旅行车：网约车、外卖都 +10%', color: '#ece0c6', price: 1700, len: 4.8, glb: 'car_wagon', glbV: 21, files: ['sedan'], fx: {fare: 1.1, food: 1.1}, st: {MAX: 30, ACC: 8.2, BRK: 16.5, steer: .95}},
+    {id: 'pickup', n: '皮卡', sub: '双排座皮卡：外卖报酬 +20%、撞车扣分 ×0.75，比货车快', color: '#e5742c', price: 1900, len: 5.3, glb: 'car_pickup', glbV: 21, files: ['suv'], fx: {food: 1.2, crash: .75}, st: {MAX: 26, ACC: 6.8, BRK: 14.5, steer: .85}},
+    {id: 'offroad', n: '硬派越野', sub: '方盒子越野：路边矮街具直接压过去，撞车扣分减半', color: '#c8b086', price: 2300, len: 4.7, glb: 'car_offroad', glbV: 21, files: ['suv'], fx: {sturdy: true, crash: .5}, st: {MAX: 27, ACC: 7.4, BRK: 15, steer: .85}},
     {id: 'moto_sport', n: '街车摩托', sub: '红油箱街车：起步最猛、外卖 +10%，摔车扣分 ×1.5', color: '#d63a30', price: 2400, len: 2.1, glb: 'moto_sport', moto: true, files: [], fx: {food: 1.1, crash: 1.5}, st: {MAX: 37, ACC: 13, BRK: 19, steer: 1.2, moto: true, lean: .03}},
-    {id: 'hothatch', n: '性能两厢', sub: '宽体小钢炮：全游戏操控最好', color: '#f0c21a', price: 2500, len: 4.2, glb: 'car_hothatch', glbV: 20, files: ['hatchback-sports'], fx: {}, st: {MAX: 35, ACC: 12, BRK: 20, steer: 1.2}},
-    {id: 'convert', n: '敞篷车', sub: '两座软顶敞篷：海边兜风回体力（离海 150 米内、30 km/h 以上，回到 90）', color: '#8fd3b5', price: 2600, len: 4.0, glb: 'car_convert', glbV: 20, files: ['sedan'], fx: {breeze: true}, st: {MAX: 32, ACC: 9.5, BRK: 18, steer: 1.05}},   // 生图建模：用户 Tripo 模型；价格性能玩法设计 2026-11-30 定
-    {id: 'bigsuv', n: '中大型 SUV', sub: '七座大 SUV：拼车，网约车车费 +20%、招手的人多', color: '#46494e', price: 2600, len: 5.0, glb: 'car_bigsuv', glbV: 20, files: ['suv-luxury'], fx: {fare: 1.2, hail: 4}, st: {MAX: 29, ACC: 7.6, BRK: 15, steer: .85}},
-    {id: 'evsedan', n: '新能源轿跑', sub: '溜背纯电轿跑：加速最快，辅助驾驶撞车扣分 ×0.7，网约车 +10%', color: '#9cc3da', price: 3300, len: 4.8, glb: 'car_evsedan', glbV: 20, files: ['sedan'], fx: {fare: 1.1, crash: .7}, st: {MAX: 36, ACC: 13.5, BRK: 20, steer: 1.05}},
-    {id: 'exec', n: '行政轿车', sub: '黑色行政轿车：商务单车费 ×1.5，但招手的人少', color: '#1e2124', price: 3800, len: 5.1, glb: 'car_exec', glbV: 20, files: ['sedan'], fx: {fare: 1.5, hail: 2}, st: {MAX: 33, ACC: 9, BRK: 18, steer: .9}},
+    {id: 'hothatch', n: '性能两厢', sub: '宽体小钢炮：全游戏操控最好', color: '#f0c21a', price: 2500, len: 4.2, glb: 'car_hothatch', glbV: 21, files: ['hatchback-sports'], fx: {}, st: {MAX: 35, ACC: 12, BRK: 20, steer: 1.2}},
+    {id: 'convert', n: '敞篷车', sub: '两座软顶敞篷：海边兜风回体力（离海 150 米内、30 km/h 以上，回到 90）', color: '#8fd3b5', price: 2600, len: 4.0, glb: 'car_convert', glbV: 21, files: ['sedan'], fx: {breeze: true}, st: {MAX: 32, ACC: 9.5, BRK: 18, steer: 1.05}},   // 生图建模：用户 Tripo 模型；价格性能玩法设计 2026-11-30 定
+    {id: 'bigsuv', n: '中大型 SUV', sub: '七座大 SUV：拼车，网约车车费 +20%、招手的人多', color: '#46494e', price: 2600, len: 5.0, glb: 'car_bigsuv', glbV: 21, files: ['suv-luxury'], fx: {fare: 1.2, hail: 4}, st: {MAX: 29, ACC: 7.6, BRK: 15, steer: .85}},
+    {id: 'evsedan', n: '新能源轿跑', sub: '溜背纯电轿跑：加速最快，辅助驾驶撞车扣分 ×0.7，网约车 +10%', color: '#9cc3da', price: 3300, len: 4.8, glb: 'car_evsedan', glbV: 21, files: ['sedan'], fx: {fare: 1.1, crash: .7}, st: {MAX: 36, ACC: 13.5, BRK: 20, steer: 1.05}},
+    {id: 'exec', n: '行政轿车', sub: '黑色行政轿车：商务单车费 ×1.5，但招手的人少', color: '#1e2124', price: 3800, len: 5.1, glb: 'car_exec', glbV: 21, files: ['sedan'], fx: {fare: 1.5, hail: 2}, st: {MAX: 33, ACC: 9, BRK: 18, steer: .9}},
     // 玩法设计 12-03（总策划：S 级行政车定位、比行政轿车稍强；G 级硬派越野、比硬派越野再强一点）：生图建模的真车模，四扇门都能开、有 cam_driver
-    {id: 'benz_s', n: '奔驰 S 级', sub: '曜岩黑豪华轿车：老板专车，网约车车费 ×1.6、招手的人比行政轿车多，坐得稳撞车扣分 ×0.8', color: '#141518', price: 5000, len: 5.29, glb: 'car_benz_s', glbV: 20, files: ['sedan'], fx: {fare: 1.6, hail: 3, crash: .8}, st: {MAX: 35, ACC: 10, BRK: 19, steer: .92}},
-    {id: 'benz_g', n: '奔驰 G 级', sub: '石墨灰方盒子越野：路边矮街具直接压过去、撞车扣分 ×0.4，外卖 +15%，比硬派越野快', color: '#4a4d52', price: 4800, len: 4.82, glb: 'car_benz_g', glbV: 20, files: ['suv'], fx: {sturdy: true, crash: .4, food: 1.15}, st: {MAX: 31, ACC: 9, BRK: 17, steer: .88}},
+    {id: 'benz_s', n: '奔驰 S 级', sub: '曜岩黑豪华轿车：老板专车，网约车车费 ×1.6、招手的人比行政轿车多，坐得稳撞车扣分 ×0.8', color: '#141518', price: 5000, len: 5.29, glb: 'car_benz_s', glbV: 21, files: ['sedan'], fx: {fare: 1.6, hail: 3, crash: .8}, st: {MAX: 35, ACC: 10, BRK: 19, steer: .92}},
+    {id: 'benz_g', n: '奔驰 G 级', sub: '石墨灰方盒子越野：路边矮街具直接压过去、撞车扣分 ×0.4，外卖 +15%，比硬派越野快', color: '#4a4d52', price: 4800, len: 4.82, glb: 'car_benz_g', glbV: 21, files: ['suv'], fx: {sturdy: true, crash: .4, food: 1.15}, st: {MAX: 31, ACC: 9, BRK: 17, steer: .88}},
     // 生图建模（汽车第三批，2026-11-30）：车库新车 11 款，模型 assets/cars/<glb>.glb（带内饰 / 方向盘 / eye）；价格、性能先照同类车占位，玩法设计再定；moto：两轮摩托（现在还按小车开，玩法设计接摩托手感）（模型）
     ...MORE_CARS,
     {id: 'police', n: '警车', sub: '主线通关奖励，不卖', color: '#2f3138', price: -1, len: 4.7, glb: 'car_police', files: ['police'], unlock: 'main', st: {MAX: 34, ACC: 10, BRK: 19, steer: 1.05}},
@@ -114,10 +114,12 @@ export function makeGarage(ctx, api) {
   // 材质：glass=1 车窗（半透明、双面），lit=1 车灯 / 仪表（夜里亮），c_siren_r / c_siren_b 警灯（交给 drive.js 闪）
   const litFns = []; let night = 0;
   (ctx.onTod = ctx.onTod || []).push(t => {night = Math.min(1, t.night || 0); for (const f of litFns) f();});
+  const OLDCARS = /[?&]oldcars\b/.test(location.search);
   async function carGlb(c) {
     // v=12：生图建模 12-03 把老车拆出真车门（door_*）、加 cam_driver
     // glbV：单独改过某一台车模时只升这一台（奔驰 S 级 12-03 抬高 cam_driver → 13，车内比例改小 → 14；G 级车内比例 → 13）。注意：这一行后面的 let 声明不能被注释吞掉
-    const gl = await GL.loadAsync(`../assets/cars/${c.glb}.glb?v=${c.glbV || 12}`), sc = gl.scene; let red = null, blue = null, interior = null, steer = null, eye = null, camDriver = null; const glass = [], doors = {};
+    const old = OLDCARS && (c.glbV || 0) >= 20;                     // ?oldcars：精修过的车换回精修前的旧模型（assets/cars/old/）
+    const gl = await GL.loadAsync(old ? `../assets/cars/old/${c.glb}.glb?v=old` : `../assets/cars/${c.glb}.glb?v=${c.glbV || 12}`), sc = gl.scene; let red = null, blue = null, interior = null, steer = null, eye = null, camDriver = null; const glass = [], doors = {};
     sc.traverse(o => {
       if (o.name === 'interior') interior = o; else if (o.name === 'steer') steer = o; else if (o.name === 'eye') eye = o;
       else if (o.name === 'cam_driver') camDriver = o;                                  // 玩法设计 12-03：车内视角的机位（新车有；老车退回 eye）
@@ -125,7 +127,7 @@ export function makeGarage(ctx, api) {
       if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true;
       const mm = o.material; if (!mm) return; if (mm.userData.glass) o.renderOrder = 2; if (mm.userData._prep) return; mm.userData._prep = true; mm.userData.toy = true;
       if (mm.userData.glass) {mm.transparent = true; mm.opacity = .5; mm.depthWrite = false; mm.side = THREE.DoubleSide; mm.roughness = .08; mm.metalness = .15; mm.envMapIntensity = .8; glass.push(mm);}
-      else if ((c.glbV || 0) >= 20 && /^c_(body|roof)$/.test(mm.name)) {mm.metalness = .3; mm.roughness = .34;}   // 生图建模 12-13：第①批精修车金属漆
+      else if (!old && (c.glbV || 0) >= 20 && /^c_(body|roof)$/.test(mm.name)) {mm.metalness = .3; mm.roughness = .34;}   // 生图建模 12-13：第①批精修车金属漆
       else if (mm.userData.lit) {mm.emissive = mm.color.clone();
         if (mm.name === 'c_siren_r') {red = mm; mm.emissiveIntensity = 0;} else if (mm.name === 'c_siren_b') {blue = mm; mm.emissiveIntensity = 0;}
         else {const base = /taillight/.test(mm.name) ? .35 : /gauge|screen/.test(mm.name) ? .9 : /sign/.test(mm.name) ? .3 : .25, f = () => {mm.emissiveIntensity = base + night * 1.2;}; litFns.push(f); f();}}

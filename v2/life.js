@@ -13,7 +13,7 @@
 // 对外：ctx.life = {owned, onBuy, onPlace, onStow, biz, onBizBuy, onBizUpgrade, onBizHire, state, items}；变了发 ctx.emit('life')。
 export async function makeLife(ctx) {
   const {THREE, scene} = ctx, PI = Math.PI;
-  const DATA = await fetch('./data/content/shop_items.json?v=808').then(r => r.json()).catch(() => null);
+  const DATA = await fetch('./data/content/shop_items.json?v=809').then(r => r.json()).catch(() => null);
   if (!DATA) return null;
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
   const emit = () => {try {ctx.emit && ctx.emit('life');} catch (e) {}};

@@ -5,13 +5,13 @@
 // 另外自己管：BRT 快速公交（只跑 data/brt.json 的 BRT 高架专用道，双向靠右）、共享单车（停在公交站旁、地铁口，镜头附近才摆）
 // 观光电瓶车只在环岛路、厦大一带的车道上出现（离开那一带就收掉）
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {MORE_CARS} from './vehicle_catalog.js?v=808';
-import {makeNewCar} from './vehicle_models.js?v=808';
-import {ensureVehiclePlates} from './vehicle_plates.js?v=808';
+import {MORE_CARS} from './vehicle_catalog.js?v=809';
+import {makeNewCar} from './vehicle_models.js?v=809';
+import {ensureVehiclePlates} from './vehicle_plates.js?v=809';
 
 export function makeStreetCars(ctx, {ST, ground}) {
   const {THREE, GL, scene} = ctx;const plates=ensureVehiclePlates(ctx);
-  const VER = '?v=808';
+  const VER = '?v=809';
   // 车型：w = 车道上出现的权重；len = 车长（跟车、碰撞用）；hiOnly：只有一档；hiFile：近处那档另用一个文件（出租车：第一批玩家车 1.25 万面带内饰，街上用减面的 car_taxi_st 4k / car_taxi_lo 1.5k，tools/v2/bld/cars/taxi_lo.py）
   const K = {
     car_ev_ride: {w: 20, len: 4.4, hiFile: 'car_ev_ride_st'}, car_hatch: {w: 13, len: 4.0, hiFile: 'car_hatch_st'}, car_mpv: {w: 8, len: 5.1, hiFile: 'car_mpv_st'},   // 生图建模 12-13：精修车街上用减面的 _st（近）/ _lo（远）
@@ -55,10 +55,12 @@ export function makeStreetCars(ctx, {ST, ground}) {
   }
   const T = {};                                     // key → {hi, lo, ghi, glo（InstancedMesh）, c: 本帧计数}
   const inst = (geo, m, n) => {const im = new THREE.InstancedMesh(geo, m, n); im.count = 0; im.visible = false; im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true; if (m === glassMat) {im.castShadow = false; im.renderOrder = 2;} scene.add(im); return im;};
+  const OLDCARS = /[?&]oldcars\b/.test(location.search);
   const load = async key => {
     const k = K[key], n = k.n || 40;
-    const hi = bake(k.native ? makeNewCar(THREE, k.native).group : (await GL.loadAsync(`../assets/cars/${k.hiFile || key}.glb${VER}`)).scene, k.glass);
-    const lo = k.hiOnly ? hi : bake(k.native ? makeNewCar(THREE, k.native, true).group : (await GL.loadAsync(`../assets/cars/${key}_lo.glb${VER}`)).scene, false);
+    const old = OLDCARS && k.hiFile && k.hiFile.endsWith('_st'), dir = old ? 'old/' : '';   // ?oldcars：精修街车换回旧模型
+    const hi = bake(k.native ? makeNewCar(THREE, k.native).group : (await GL.loadAsync(`../assets/cars/${dir}${old ? key : k.hiFile || key}.glb${VER}`)).scene, k.glass);
+    const lo = k.hiOnly ? hi : bake(k.native ? makeNewCar(THREE, k.native, true).group : (await GL.loadAsync(`../assets/cars/${dir}${key}_lo.glb${VER}`)).scene, false);
     T[key] = {hi: inst(hi.g, mat, n), lo: k.hiOnly ? null : inst(lo.g, mat, n), ghi: hi.glass ? inst(hi.glass, glassMat, n) : null, c: [0, 0], n, geoLo: lo.g, geoHi: hi.g};
     if(key!=='bike_share')plates.registerType(key,hi.g,k.native||{});
     if (T[key].lo) T[key].lo.castShadow = false;                 // 性能：远处那档不投影子（90 米外看不出来，省阴影那一遍的绘制）

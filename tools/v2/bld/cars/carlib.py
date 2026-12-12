@@ -387,7 +387,14 @@ def interior(car, M, opt):
         bm_ = lib.bm_of(m); back_h = .62
         box(x, s.Y(y + .27), z - .02, w, .12, back_h, m)           # 靠背（这里竖着放，再整体后仰一点不做了：玩具风）
         if head: box(x, s.Y(y + .29), z + back_h + .02, w * .55, .1, .18, M.get('head', m))
-    for sd in (1, -1): seat(sd * lat, sx, hip, .48, M['seat'])
+    def bucket(x, y, z, w, m):                                       # 包裹式跑车座椅（生图建模 12-13，opt bucket=True）：圆润坐垫、高靠背连头枕、两侧护翼
+        import parts2 as P2_
+        P2_.superellipsoid((x, s.Y(y), z - .08), (w * .46, .24, .07), .35, m, 14, 6)
+        P2_.superellipsoid((x, s.Y(y + .27), z + .34), (w * .44, .07, .44), .35, m, 14, 8)
+        for sd2 in (1, -1):
+            P2_.superellipsoid((x + sd2 * w * .46, s.Y(y + .22), z + .2), (.06, .1, .3), .4, m, 10, 6)
+            P2_.superellipsoid((x + sd2 * w * .44, s.Y(y), z - .02), (.06, .22, .055), .4, m, 10, 6)
+    for sd in (1, -1): (bucket if opt.get('bucket') else seat)(sd * lat, sx, hip, .48, M['seat'])
     if opt.get('rear', True):
         rx = opt.get('rear_x', sx + .82); seat(0, rx, hip + .02, inw * 2 - .08, M['seat2'], head=False)
         for sd in (1, -1): box(sd * lat, s.Y(rx + .3), hip + .62, .26, .1, .16, M.get('head', M['seat2']))
@@ -403,7 +410,7 @@ def interior(car, M, opt):
             box(sd * w, s.Y(xm), fl + .05, .04, xb - xa - .04, ztop - fl - .05, M['trim'])
             box(sd * (w - .04), s.Y((xa + xb) / 2), hip + .25, .06, (xb - xa) * .6, .05, M['dash'])     # 扶手
     # 车内后视镜 + 遮阳板
-    rz = s.roof_z(cz['rf'] + .1) - .05
+    rz = min(s.roof_z(cz['rf'] + .1) - .05, opt.get('visor_z', 9))      # visor_z：精修车给定遮阳板高度，别穿出车顶
     box(0, s.Y(cz['rf'] + .02), rz - .1, .24, .03, .07, M['dash']); bar((0, s.Y(cz['rf'] + .02), rz - .05), (0, s.Y(cz['rf'] + .02), rz), .015, .015, M['dash'])
     for sd in (1, -1): box(sd * lat, s.Y(cz['rf'] + .09), rz - .02, .38, .16, .015, M['trim'])
     # 方向盘（单独成物体，见 steer_geo）

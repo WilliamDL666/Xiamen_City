@@ -7,8 +7,8 @@
 // 用 mall_more.js 递过来的小工具（坐标、合并、挡人、交互点、坐下、菜单、计分条、小票卡）；静态零件走 mall_more 的合并，交给 geo_sleep；
 //   别的商场复用：makeYakiniku / makeHotpot(ctx, H, F, w)，接口见 docs/会话笔记/房地产-进度.md
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {makeMallFood3} from './mall_food3.js?v=808';
-import {fridge, sauceBar, tableSet, photoMenu, thumbsOf, posterSlots} from './food_props.js?v=808';   // v790 精度返修：立体菜品冷柜、调料台、桌面、带图位的菜单
+import {makeMallFood3} from './mall_food3.js?v=809';
+import {fridge, sauceBar, tableSet, photoMenu, thumbsOf, posterSlots} from './food_props.js?v=809';   // v790 精度返修：立体菜品冷柜、调料台、桌面、带图位的菜单
 
 // ---------- 质感工具（总策划 12-12：「我希望质感好一点」）：暖光环境图 + 木纹、石材、金属、炭火 ----------
 //   · 环境图：three 自带 RoomEnvironment，灯箱调成暖白，PMREM 做一次全局缓存；金属、清漆木面、石面挂上它才有反光

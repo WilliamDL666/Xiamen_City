@@ -39,13 +39,14 @@ def mk(kind, L, W, H, AXF, WB, WR, zhf, zbelt, cowl, rake, doors=4, TRACK=None, 
     elif kind == 'fast': P.update(c_glass=AXF + WB + .12, roof_end=AXF + WB - .45, deck=L - .3)
     elif kind == 'open': P.update(c_glass=P['b0'] + .3, roof_end=P['a_top'] + .25, deck=P['b0'] + .7)
     elif kind == 'pickup': P.update(c_glass=xr + .45, roof_end=xr + .45, deck=xr + .55)
+    if kind in ('suv', 'hatch'): P.update(pillar_mat='roof', apillar_mat='roof')      # 后柱用车身 / 车顶色：从后窗看进去别是一块黑三角
     P.update(over)
     zr, X = P['zrail'], P
     d = ('4', cowl, X['b0'], X['b1'], X.get('c0', X['c_glass'] if kind != 'sedan' else X['c_glass']), X['zk'], X['zbelt'], zr, X['a_top']) if doors == 4 else \
         ('2', cowl, X['b0'], X['zk'], X['zbelt'], zr, X['a_top'])
     door_end = X.get('c0', X['c_glass']) if doors == 4 else X['b0']
     inner = dict(seat_x=X['b0'] - (.3 if doors == 4 else .42), hip=X['zs'] + .25, floor=X['zs'] + .05, rear_x=door_end - .38, lat=round(W * .21, 3),
-                 dash_x=cowl + .2, steer_r=.18, rear_end=door_end + .1, doors=[(cowl + .06, X['b0'] + .04)] + ([(X['b0'] + .04, door_end + .04)] if doors == 4 else []))
+                 dash_x=cowl + .2, steer_r=.18, visor_z=zr - .03, rear_end=door_end + .1, doors=[(cowl + .06, X['b0'] + .04)] + ([(X['b0'] + .04, door_end + .04)] if doors == 4 else []))
     if doors == 2: inner.update(rear=kind not in ('open',), rear_x=X['b0'] + .25, rear_end=X['b0'] + .6)
     return dict(P=P, doors=d, roof=(X['a_top'], X['roof_end'], zr + .05, round(W / 2 - .25, 3)), inner=inner)
 
@@ -67,12 +68,12 @@ LIGHT_IN = dict(seat='#d9cfbf', seat2='#efe7da', dash='#3d4146', itrim='#cfc6b8'
 
 CARS.update({
     # 奔驰 G 级：照 W463A（4.82 × 1.93 × 1.97，轴距 2.89）；方盒子、竖直挡风、圆灯带日行灯圈、三道横格栅、外挂备胎、侧踏板、宽轮眉；石墨灰，不画星标
-    'car_benz_g': car(mk('suv', 4.82, 1.93, 1.97, .86, 2.89, .4, 1.12, 1.28, 1.58, .34, shoulder=.03, tumble=.07, rf=.14, rb=.1, p=4.0, ends=.06, ends_r=.04,
-                         roof_crown=.01, hood_ridge=.004, zbelt_r=1.3, c_glass=4.2, roof_end=4.74, deck=4.78),
+    'car_benz_g': car(mk('suv', 4.82, 1.93, 1.97, .86, 2.89, .4, 1.12, 1.28, 1.58, .3, shoulder=.02, tumble=.03, rf=.06, rb=.06, p=6.0, ends=.03, ends_r=.02,
+                         roof_crown=.004, hood_ridge=.002, zbelt_r=1.3, c_glass=4.4, roof_end=4.76, deck=4.79),
         col=dict(body='#4a4d52', rim='#2b2d30', hub='#9aa0a6', trim='#c9ced2', grille_bar='#2a2d31', caliper='#3a3d41', glass='#3f5059', **LUX_IN),
-        det=dict(lamp='round', lamp_lat=(.62, .78), lamp_z=1.0, lamp_r=.085, lamp_drl=True, grille='bars', grille_lat=.42, grille_z=(.74, 1.06), bars=3, bar_w=.02,
-                 lower_z=(.56, .12), lower_lat=.7, fog=(.74, .58), tail='vert', tail_z=.86, tail_v=.22, spare=1.0, spare_cover='body', step=True, arch=.1,
-                 mirror='body', handle='chrome', exhaust=(.7,)),
+        det=dict(lamp='round', lamp_lat=(.66, .82), lamp_z=1.0, lamp_r=.09, lamp_pod=.09, grille='bars', grille_lat=.44, grille_z=(.78, 1.08), bars=3, bar_w=.03,
+                 bar_chrome=False, lower=False, bumper='black', fog=(.76, .58), tail='vert', tail_z=.9, tail_v=.22, spare=1.05, spare_cover='body', step=True,
+                 arch=.1, arch_sq=True, fender_ledge=True, mirror='black', handle='chrome', handle_box=True, rear_black=False, exhaust=(.7,)),
         wheel=dict(spokes=5, style='y', rim=.7), budget=7500, planar=4.0),
     # 奔驰 S 级：照 W223（5.29 × 1.92 × 1.5，轴距 3.21）；长车身、竖条镀铬大格栅、细长大灯、窗沿镀铬、隐藏门把；曜岩黑
     'car_benz_s': car(mk('sedan', 5.29, 1.92, 1.5, .98, 3.21, .36, .84, 1.0, 1.86, .74, rf=.55, rb=.42, ends=.3, ends_r=.16, tumble=.17, deck=4.56),
@@ -84,8 +85,8 @@ CARS.update({
     # 中大型 SUV：照丰田兰德酷路泽 LC300（4.985 × 1.98 × 1.92，轴距 2.85）；大镀铬横格栅、方灯、镀铬行李架、侧踏板；深灰
     'car_bigsuv': car(mk('suv', 5.0, 1.98, 1.9, .95, 2.85, .4, 1.06, 1.22, 1.72, .56, shoulder=.05, tumble=.1, rf=.3, rb=.2, p=3.0, ends=.12),
         col=dict(body='#3c3f44', rim='#9aa0a6', hub='#c3c8cc', trim='#d0d4d8', grille_bar='#2a2d31', caliper='#3a3d41', glass='#3f5059', **GRAY_IN),
-        det=dict(lamp='rect', lamp_lat=(.6, .9), lamp_z=.94, lamp_h=.07, grille='bars', grille_lat=.56, grille_z=(.66, .98), bars=4, bar_w=.022,
-                 lower_z=(.54, .1), lower_lat=.6, fog=(.8, .56), tail='vert', tail_z=1.06, tail_v=.26, rails='chrome', step=True, arch=.08, sill='black',
+        det=dict(lamp='slim', lamp_lat=(.64, .94), lamp_z=.99, lamp_h=.055, lamp_rise=.02, grille='bars', grille_lat=.62, grille_z=(.58, 1.02), bars=6, bar_w=.034,
+                 lower_z=(.5, .08), lower_lat=.7, fog=(.82, .54), tail='vert', tail_z=1.06, tail_v=.26, rails='chrome', step=True, arch=.08, sill='black',
                  mirror='body', lip='chrome'),
         wheel=dict(spokes=6, style='y', rim=.72), budget=7500, planar=3.5),
     # 敞篷车：照马自达 MX-5（3.915 × 1.735 × 1.235，轴距 2.31）；敞开不带顶、两座、椭圆下格栅、细长大灯；薄荷绿、棕色座椅
@@ -121,12 +122,12 @@ CARS.update({
                  lower_z=(.44, .12), lower_lat=.44, fog=(.62, .44), tail='vert', tail_z=.98, tail_v=.2, fin=True, mirror='body', handle='body'),
         wheel=dict(spokes=5, style='y', rim=.68), budget=6000),
     # 性能两厢：照丰田 GR Yaris（3.995 × 1.805 × 1.455，轴距 2.56）；黑车顶、大尾翼、蜂窝大格栅、红卡钳、黑轮毂；亮黄
-    'car_hothatch': car(mk('hatch', 4.2, 1.8, 1.46, .84, 2.56, .34, .76, .94, 1.44, .66, rf=.5, rb=.3, ends=.24, tumble=.17, c_glass=3.66, roof_end=3.62, deck=4.0),
-        col=dict(body='#f4c51a', roof='#1c1d20', rim='#25272a', hub='#3a3d41', trim='#c4c9cd', grille_bar='#2a2d31', caliper='#d8302a', glass='#3c4a52', **GRAY_IN),
-        det=dict(lamp='slim', lamp_lat=(.48, .82), lamp_z=.7, lamp_h=.06, lamp_rise=.05, grille='mesh', grille_lat=.5, grille_z=(.4, .66), surround=False, cell=.045,
-                 lower=False, lip='black', fog=(.76, .44), tail='bar', tail_lat=(.38, .86), tail_z=.96, tail_h=.05, wing=True, arch=.06, mirror='black',
-                 exhaust=(.3, .42)),
-        wheel=dict(spokes=10, style='multi', rim=.74), budget=6500),
+    'car_hothatch': car(mk('hatch', 4.1, 1.86, 1.44, .82, 2.56, .35, .74, .94, 1.42, .66, doors=2, TRACK=1.62, rf=.5, rb=.3, ends=.24, tumble=.17, c_glass=3.5, roof_end=3.36, deck=3.92),
+        col=dict(body='#f4c51a', roof='#1c1d20', rim='#4a3d2e', hub='#2a2622', trim='#c4c9cd', grille_bar='#2a2d31', caliper='#d8302a', glass='#3c4a52', **GRAY_IN),
+        det=dict(lamp='slim', lamp_lat=(.5, .84), lamp_z=.7, lamp_h=.05, lamp_rise=.06, grille='mesh', grille_lat=.6, grille_z=(.3, .64), surround=False, cell=.05,
+                 lower=False, lip='black', side_intake=True, tail='bar', tail_lat=(.38, .86), tail_z=.96, tail_h=.05, wing='big', flare=.11, mirror='black',
+                 door2_x=2.36, exhaust=(.3, .42)),
+        wheel=dict(spokes=6, style='spoke', rim=.78), budget=6500),
     # 小型 SUV：照铃木 Ignis 这一级小跨界（L 4.2 × 1.76 × 1.62）；粉色车身、白车顶和白行李架、黑轮眉、银色下护板
     'car_mini_suv': car(mk('suv', 4.2, 1.76, 1.62, .82, 2.6, .35, .9, 1.04, 1.42, .6, rf=.4, rb=.25, ends=.18, tumble=.12),
         col=dict(body='#f0a8c0', roof='#f4f1ea', rim='#3a3e43', hub='#c3c8cc', trim='#d0d4d8', grille_bar='#2a2d31', caliper='#3a3d41', glass='#3f5059', **LIGHT_IN),
@@ -140,24 +141,24 @@ CARS.update({
                  bar_chrome=False, lower=False, tail='round', tail_rounds=(.62,), tail_r=.06, tail_z=.92, mirror='roof', handle='body', fog=(.66, .44)),
         wheel=dict(spokes=4, style='steel', rim=.66), budget=6000),
     # 七座 MPV：照别克 GL8 这一级（5.1 × 1.9 × 1.8，轴距 3.07）；大镀铬横格栅、斜飞大灯、窗沿镀铬、长车顶；香槟金
-    'car_mpv': car(mk('suv', 5.1, 1.9, 1.78, .92, 3.06, .35, .96, 1.02, 1.3, .92, rf=.5, rb=.25, ends=.26, ends_r=.06, tumble=.12),
+    'car_mpv': car(mk('suv', 5.1, 1.9, 1.78, .92, 3.06, .35, .96, 1.02, 1.3, .92, pillar_mat='body', rf=.5, rb=.25, ends=.26, ends_r=.06, tumble=.12),
         col=dict(body='#d8c3a0', rim='#b9bec3', hub='#d4d8db', trim='#d4d8dc', grille_bar='#2a2d31', caliper='#3a3d41', glass='#3c4a52', **LIGHT_IN),
-        det=dict(lamp='swept', lamp_lat=(.5, .86), lamp_z=.82, lamp_h=.08, lamp_rise=.03, grille='bars', grille_lat=.48, grille_z=(.5, .86), bars=5, bar_w=.016,
-                 lower_z=(.44, .07), lower_lat=.6, tail='vert', tail_z=1.04, tail_v=.3, chrome_win=True, rear_chrome=1.0, fin=True),
+        det=dict(lamp='swept', lamp_lat=(.5, .86), lamp_z=.86, lamp_h=.07, lamp_rise=.05, grille='trap', grille_lat=(.34, .6), grille_z=(.46, .82), bars=5, bar_w=.02,
+                 lower=False, tail='vert', tail_z=1.04, tail_v=.3, chrome_win=True, rear_chrome=1.0, fin=True, slide_rail=True),
         wheel=dict(spokes=5, style='y', rim=.7), budget=7500),
     # 硬派越野：照坦克 300（4.76 × 1.93 × 1.9，轴距 2.75）；方正车身、大圆灯、黑色竖条大格栅、前护杠、外挂备胎、粗轮眉；沙漠黄
     'car_offroad': car(mk('suv', 4.7, 1.93, 1.9, .88, 2.75, .42, 1.08, 1.22, 1.62, .42, shoulder=.04, tumble=.08, rf=.16, rb=.12, p=3.8, ends=.06, ends_r=.04,
                           roof_crown=.012, c_glass=4.12, roof_end=4.62, deck=4.66),
         col=dict(body='#c8ad7f', rim='#2b2d30', hub='#5a5e63', trim='#a9aeb3', grille_bar='#2a2d31', caliper='#3a3d41', glass='#3f5059', **GRAY_IN),
-        det=dict(lamp='round', lamp_lat=(.6, .8), lamp_z=.96, lamp_r=.09, lamp_drl=True, grille='box', grille_lat=.5, grille_z=(.76, 1.04), slats=7, surround=False,
-                 lower_z=(.6, .12), lower_lat=.7, bullbar=True, fog=(.72, .6), tail='vert', tail_z=.95, tail_v=.22, spare=1.0, spare_cover='black', step=True,
-                 arch=.11, sill='black', mirror='black', rails='black'),
+        det=dict(lamp='rect', lamp_lat=(.62, .86), lamp_z=.96, lamp_h=.1, grille='box', grille_lat=.54, grille_z=(.72, 1.06), slats=8, surround=True, slat_black=False,
+                 lower_z=(.6, .12), lower_lat=.7, bullbar=True, fog=(.72, .6), tail='vert', tail_z=.95, tail_v=.22, spare=1.02, spare_cover='black', step=True,
+                 arch=.12, arch_sq=True, sill='black', rear_black=False, mirror='black', rails='black'),
         wheel=dict(spokes=6, style='y', rim=.64), budget=7500, planar=4.0),
     # 皮卡：照长城炮这一级双排座皮卡（5.36 × 1.88 × 1.88，轴距 3.23）；黑色蜂窝格栅、方灯、敞开货斗 + 防滚架、黑轮眉、侧踏板；橙色
     'car_pickup': car(mk('pickup', 5.3, 1.88, 1.86, .9, 3.2, .4, 1.06, 1.2, 1.66, .56, shoulder=.05, tumble=.1, rf=.3, rb=.12, p=3.2, ends=.12, ends_r=.03,
                          zbelt_r=1.2, c_glass=3.42, roof_end=3.4, deck=3.48, FACE=2),
         col=dict(body='#e8762c', rim='#2b2d30', hub='#7a7e83', trim='#c4c9cd', grille_bar='#2a2d31', caliper='#3a3d41', glass='#3f5059', **GRAY_IN),
-        det=dict(lamp='rect', lamp_lat=(.58, .86), lamp_z=.94, lamp_h=.07, grille='mesh', grille_lat=.54, grille_z=(.66, .98), cell=.06, surround=True,
+        det=dict(lamp='rect', lamp_lat=(.7, .9), lamp_z=1.02, lamp_h=.05, grille='vert', grille_lat=.68, grille_z=(.56, 1.08), slats=15, slat_w=.034, surround=True,
                  lower_z=(.54, .1), lower_lat=.66, fog=(.78, .56), tail='vert', tail_z=1.0, tail_v=.3, arch=.09, step=True, mirror='black',
                  bed=(3.52, 5.2), bed_depth=.44, rollbar=True),
         wheel=dict(spokes=6, style='y', rim=.68), budget=7500, planar=3.5),
@@ -179,8 +180,8 @@ CARS.update({
     # 越野 SUV：照丰田 RAV4 荣放 Adventure（4.6 × 1.86 × 1.69，轴距 2.69）；黑蜂窝格栅、方灯、粗黑轮眉、银行李架、银下护板；墨绿
     'car_suv': car(mk('suv', 4.5, 1.86, 1.7, .9, 2.68, .37, .98, 1.1, 1.56, .6, shoulder=.05, tumble=.11, rf=.36, rb=.22, p=2.8, ends=.16),
         col=dict(body='#3f6b3c', rim='#3a3e43', hub='#9aa0a6', trim='#c4c9cd', grille_bar='#2a2d31', caliper='#3a3d41', glass='#3f5059', **GRAY_IN),
-        det=dict(lamp='rect', lamp_lat=(.56, .84), lamp_z=.88, lamp_h=.06, grille='mesh', grille_lat=.48, grille_z=(.64, .9), cell=.055, surround=False,
-                 lower_z=(.5, .12), lower_lat=.56, lip='chrome', fog=(.76, .52), tail='vert', tail_z=1.04, tail_v=.24, rails='chrome', arch=.1, sill='black',
+        det=dict(lamp='slim', lamp_lat=(.5, .9), lamp_z=.92, lamp_h=.045, lamp_rise=.07, grille='octa', grille_lat=.56, grille_z=(.5, .84), cell=.05, slot_lat=.5,
+                 lower=False, lip='chrome', fog=(.76, .52), tail='vert', tail_z=1.04, tail_v=.24, rails='chrome', arch=.1, sill='black',
                  mirror='black'),
         wheel=dict(spokes=5, style='y', rim=.7), budget=7000),
     # 旅行车：照九十年代丰田佳美旅行版这一级（4.8 × 1.76 × 1.48）；镀铬横格栅、方灯、木纹腰带、镀铬行李架；奶油白
@@ -191,7 +192,8 @@ CARS.update({
         wheel=dict(spokes=5, style='spoke', rim=.68), budget=6500),
 })
 
-for _k, _v in (('car_sport', dict(hip=.36, floor=.2, rear=False)), ('car_convert', dict(hip=.3, floor=.16))): CARS[_k]['inner'].update(_v)
+_h = CARS['car_hothatch']; _h['roof'] = (_h['roof'][0] + .1, _h['roof'][1] - .3, _h['roof'][2] - .08, _h['roof'][3] - .12)      # 车顶后段往下收，顶棚短一点别穿出来
+for _k, _v in (('car_sport', dict(hip=.36, floor=.2, rear=False)), ('car_convert', dict(hip=.3, floor=.16, bucket=True)), ('car_sport', dict(bucket=True))): CARS[_k]['inner'].update(_v)
 
 
 def params(key):

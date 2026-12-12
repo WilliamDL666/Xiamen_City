@@ -42,6 +42,26 @@ def round_lamp(q, lat, z, r, M, front=True, ring=True):
     cyl(lat, yv + s * .028, z, r * .55, .01, M['lens'] if front else M['tail'], 16, axis='Y')
 
 
+def plate(q, z0, z1, wfn, m, out=.008, rows=8, n=13):
+    """车头一块异形板（八边形 / 梯形格栅）：一行一行横带叠起来，wfn(t) = 第 t（0 底 → 1 顶）行的半宽"""
+    h = (z1 - z0) / rows
+    for k in range(rows):
+        t = (k + .5) / rows; w = wfn(t); SL.front_band(q, (-w, w), z0 + h * (k + .5), h * 1.04, m, out=out, n=n)
+
+
+def edge(q, a, b, w, m, out=.02, n=6, front=True):
+    """车头表面一条斜线：a、b = (lat, z)"""
+    P_, N_ = [], []
+    for k in range(n):
+        t = k / (n - 1); lat = a[0] + (b[0] - a[0]) * t; z = a[1] + (b[1] - a[1]) * t
+        P_.append(Vector((lat, q.end_y(z, front, lat) + (-.004 if front else .004), z))); N_.append(Vector((0, -1 if front else 1, 0)))
+    K.ribbon(P_, N_, w, m, out=out)
+
+
+def octa(t):   # 八边形：底窄、中间最宽、顶略窄
+    return .72 + .28 * t / .3 if t < .3 else (1.0 if t < .7 else 1.0 - .2 * (t - .7) / .3)
+
+
 def details(S, q, M, P, D):
     X = S.X; Y = q.Y; L = P['L']; W2 = P['W'] / 2
     M['chrome'] = mat('c_chrome', D.get('chrome', '#d9dde0'), .2)
@@ -64,6 +84,10 @@ def details(S, q, M, P, D):
         hz = D.get('handle_z', None)
         for x in ((X['b0'] - .3, rear_seam - .3) if four else (D.get('door2_x', X['b0']) - .3,)):
             z = hz if hz else zbelt(x) - .1
+            if D.get('handle_box'):        # 外露拉手（G 级）
+                p, n = q.on_surface(x, z, sd, 0)
+                if p is not None: box(sd * (abs(p.x) + .02), p.y, z, .04, .17, .035, Mh); box(sd * (abs(p.x) + .01), p.y + .05, z - .035, .03, .03, .025, M['black'])
+                continue
             P_, N_ = SP.surf_pts(q, [(x - .07, z), (x + .07, z)], sd)
             if len(P_) > 1: K.ribbon(P_, N_, .024, Mh, out=.006)
         x = X['sail'] - .08; p, n = q.on_surface(x, zbelt(x) + .01, sd, 0)
@@ -73,11 +97,27 @@ def details(S, q, M, P, D):
             xs = [X['sail'] + .04 + k * (X['c_glass'] - X['sail'] - .08) / 10 for k in range(11)]
             P_, N_ = SP.surf_pts(q, [(x, zbelt(x) + .006) for x in xs], sd)
             if len(P_) > 1: K.ribbon(P_, N_, .016, M['chrome'], out=.004)
-        if D.get('arch'):          # 黑色轮眉
+        if D.get('arch'):          # 黑色轮眉（arch_sq = 方正轮拱，硬派越野）
             for ax in (S.AXF, S.AXF + S.WB):
-                r = S.WR + .08; pts = [(ax - math.cos(math.pi * k / 12) * r, S.WR + math.sin(math.pi * k / 12) * r) for k in range(13)]
+                r = S.WR + .08
+                if D.get('arch_sq'): pts = [(ax - r * 1.02, P['zs'] + .02), (ax - r * .98, S.WR + r * .55), (ax - r * .7, S.WR + r * .92), (ax, S.WR + r * .96), (ax + r * .7, S.WR + r * .92), (ax + r * .98, S.WR + r * .55), (ax + r * 1.02, P['zs'] + .02)]
+                else: pts = [(ax - math.cos(math.pi * k / 12) * r, S.WR + math.sin(math.pi * k / 12) * r) for k in range(13)]
                 P_, N_ = SP.surf_pts(q, pts, sd)
                 if len(P_) > 1: K.ribbon(P_, N_, D['arch'], M['black'], out=.012)
+        if D.get('flare'):         # 车身色宽轮包（性能车）
+            for ax in (S.AXF, S.AXF + S.WB):
+                r = S.WR + .1; pts = [(ax - math.cos(math.pi * k / 12) * r, S.WR + math.sin(math.pi * k / 12) * r) for k in range(13)]
+                P_, N_ = SP.surf_pts(q, pts, sd)
+                if len(P_) > 1: K.ribbon(P_, N_, D['flare'], M['body'], out=.04)
+        if D.get('slide_rail'):    # 滑门导轨（MPV）：后窗下沿一道黑槽
+            x0 = X.get('c0', X['c_glass'] - .6) + .06; xs = [x0 + k * (L - .5 - x0) / 6 for k in range(7)]
+            P_, N_ = SP.surf_pts(q, [(x, zbelt(x) - .05) for x in xs], sd)
+            if len(P_) > 1: K.ribbon(P_, N_, .028, M['black'], out=.008)
+        if D.get('fender_ledge'):  # G 级：翼子板平直外凸 + 顶上转向灯
+            x0, x1 = .1, X['cowl'] - .04; z = P['zhf'] + .015
+            box(sd * (W2 - .07), Y((x0 + x1) / 2), z, .15, x1 - x0, .05, M['body'])
+            box(sd * (W2 - .07), Y(x0 + .1), z + .04, .08, .1, .035, mat('c_turn', '#f2a33a', .2))
+            box(sd * (W2 - .02), Y((x0 + x1) / 2), z - .03, .03, x1 - x0, .04, M['black'])
         if D.get('sill'):          # 门槛饰条
             P_, N_ = SP.surf_pts(q, [(x, P['zs'] + .07) for x in (S.AXF + S.WR + .15, S.AXF + S.WB / 2, S.AXF + S.WB - S.WR - .15)], sd)
             if len(P_) > 1: K.ribbon(P_, N_, .03, M['chrome'] if D['sill'] == 'chrome' else M['black'], out=.01)
@@ -104,7 +144,12 @@ def details(S, q, M, P, D):
                 lat = sd * (l0 + (l1 - l0) * t); z = lz + rise * t * t + h * .05; yv = q.end_y(z, True, lat)
                 cyl(lat, yv - .01, z, h * .3, .012, M['chrome'], 14, axis='Y'); cyl(lat, yv - .016, z, h * .22, .01, M['head'], 14, axis='Y')
         elif ls == 'round':
-            r = D.get('lamp_r', .075); lat = sd * (l0 + l1) / 2; round_lamp(q, lat, lz, r, M)
+            r = D.get('lamp_r', .075); lat = sd * (l0 + l1) / 2
+            if D.get('lamp_pod'):      # 圆灯往外凸（G 级）：车身色灯筒
+                pd = D['lamp_pod']; yv = q.end_y(lz, True, lat); f = yv - pd + .01       # cyl 横放时从给的点往车头方向（-Y）长
+                cyl(lat, yv + .01, lz, r + .03, pd, M['body'], 22, axis='Y'); cyl(lat, f, lz, r + .016, .02, M['chrome'], 22, axis='Y')
+                cyl(lat, f - .01, lz, r, .016, M['head'], 22, axis='Y'); cyl(lat, f - .02, lz, r * .55, .012, M['lens'], 16, axis='Y')
+            else: round_lamp(q, lat, lz, r, M)
             if D.get('lamp_drl'):  # 圆灯外一圈日行灯
                 yv = q.end_y(lz, True, lat); cyl(lat, yv - .008, lz, r + .03, .01, M['head'], 22, axis='Y')
         elif ls == 'rect':
@@ -146,12 +191,28 @@ def details(S, q, M, P, D):
             n = D.get('bars', 4); P2.bars_on_front(q, (-gl + .02, gl - .02), [gz0 + hh * (k + 1) / (n + 1) for k in range(n)], D.get('bar_w', .014), M['chrome'] if D.get('bar_chrome', True) else M['trim2'], out=.022)
         elif g == 'vert':
             n = D.get('slats', 13)
-            for k in range(n): vslat(q, -gl + .03 + (2 * gl - .06) * k / (n - 1), gz0 + .01, gz1 - .01, .012, M['chrome'], out=.022, n=4)
+            for k in range(n): vslat(q, -gl + .03 + (2 * gl - .06) * k / (n - 1), gz0 + .01, gz1 - .01, D.get('slat_w', .012), M['chrome'] if D.get('slat_chrome', True) else M['black'], out=.022, n=4)
         elif g == 'box':
             n = D.get('slats', 7)
             for k in range(n): vslat(q, -gl + .04 + (2 * gl - .08) * k / (n - 1), gz0 + .02, gz1 - .02, .03, M['black'] if D.get('slat_black', True) else M['body'], out=.024, n=4)
         elif g in ('hex', 'mesh'):
             P2.hex_grille(q, -gl + .02, gl - .02, gz0 + .01, gz1 - .01, D.get('cell', .05), M['black'], out=.018)
+    elif g == 'trap':        # 上窄下宽镀铬格栅（GL8）：grille_lat = (顶半宽, 底半宽)
+        gt, gb = gl; wf = lambda t: gb + (gt - gb) * t
+        plate(q, gz0, gz1, wf, M['grille'])
+        n = D.get('bars', 5)
+        for k in range(n):
+            t = (k + 1) / (n + 1); w = wf(t) - .03; P2.bars_on_front(q, (-w, w), (gz0 + (gz1 - gz0) * t,), D.get('bar_w', .02), M['chrome'], out=.024)
+        for sd in (1, -1): edge(q, (sd * gb, gz0), (sd * gt, gz1), .03, M['chrome'], out=.026)
+        SL.front_band(q, (-gt, gt), gz1, .03, M['chrome'], out=.026, n=13); SL.front_band(q, (-gb, gb), gz0, .03, M['chrome'], out=.026, n=13)
+    elif g == 'octa':        # 上面一道细格栅 + 下面八边形大格栅（RAV4）
+        lz_ = D.get('lamp_z', (P['zlb'] + P['zhf']) / 2)
+        SL.front_band(q, (-D.get('slot_lat', W2 * .5), D.get('slot_lat', W2 * .5)), lz_ - .02, .05, M['black'], out=.01, n=17)
+        plate(q, gz0, gz1, lambda t: gl * octa(t), M['black'], out=.009, rows=10)
+        P2.hex_grille(q, -gl * .7, gl * .7, gz0 + .03, gz1 - .03, D.get('cell', .05), M['grille'], out=.016)
+        for t0, t1 in ((0, .3), (.3, .7), (.7, 1)):
+            for sd in (1, -1): edge(q, (sd * gl * octa(t0 + .001), gz0 + (gz1 - gz0) * t0), (sd * gl * octa(t1 - .001), gz0 + (gz1 - gz0) * t1), .022, M['trim2'], out=.02, n=3)
+        SL.front_band(q, (-gl * .72, gl * .72), gz0, .022, M['trim2'], out=.02, n=11); SL.front_band(q, (-gl * .8, gl * .8), gz1, .022, M['trim2'], out=.02, n=11)
     # 下进气口
     if D.get('lower', True):
         lw = D.get('lower_lat', W2 * .5); lz, lh = D.get('lower_z', (P['zk'] + .08, .1))
@@ -162,6 +223,10 @@ def details(S, q, M, P, D):
     if D.get('bumper') == 'chrome':      # 复古镀铬保险杠
         SL.front_band(q, (-W2 * .9, W2 * .9), P['zk'] + .1, .06, M['chrome'], out=.045, n=21)
         SL.front_band(q, (-W2 * .9, W2 * .9), P['zk'] + .1, .06, M['chrome'], front=False, out=.045, n=21)
+    if D.get('bumper') == 'black':       # 黑色整根保险杠（G 级）
+        for fr in (True, False): SL.front_band(q, (-W2 * .94, W2 * .94), P['zk'] + .1, .16, M['black'], front=fr, out=.03, n=21)
+    if D.get('side_intake'):             # 前保险杠两角竖进气口（GR Yaris）
+        for sd in (1, -1): vslat(q, sd * W2 * .76, P['zk'] - .02, P['zk'] + .24, .1, M['black'], out=.012, n=5)
     if D.get('bullbar'):                 # 前护杠（越野）
         SL.front_band(q, (-W2 * .7, W2 * .7), P['zk'] + .04, .07, M['black'], out=.05, n=15)
     # 车尾
@@ -171,8 +236,11 @@ def details(S, q, M, P, D):
     if D.get('rear_chrome'): SL.front_band(q, (-W2 * .5, W2 * .5), D['rear_chrome'], .02, M['chrome'], front=False, out=.014, n=13)
     # 尾翼 / 鸭尾
     if D.get('wing'):        # 大尾翼：车顶后端两根立柱 + 翼板
-        x = X['roof_end'] - .06; z = q.top_z(x); box(0, Y(x + .12), z + .035, W2 * 1.2, .2, .025, M['black'])
-        for sd in (1, -1): box(sd * W2 * .55, Y(x + .06), z + .01, .03, .1, .05, M['black']); box(sd * W2 * .6, Y(x + .12), z + .02, .015, .22, .07, M['black'])
+        big = D['wing'] == 'big'; x = X['roof_end'] - (.3 if big else .12); z = min(q.top_z(x), P['zrail'] + .1); zw = z + (.07 if big else .035); span = W2 * (1.7 if big else 1.2); ch = .3 if big else .2
+        box(0, Y(x + ch / 2), zw, span, ch, .03, M['black'])
+        for sd in (1, -1):
+            box(sd * W2 * .45, Y(x + .1), (z + zw) / 2 - .02, .05, .14, zw - z + .06, M['black'])
+            box(sd * span / 2, Y(x + ch / 2), zw + .01, .015, ch + .04, .1 if big else .07, M['black'])
     if D.get('spoiler'):     # 顶扰流
         x = X['roof_end'] - .05; z = q.top_z(x); box(0, Y(x + .03), z - .02, W2 * 1.3, .16, .03, M[D['spoiler']])
     if D.get('ducktail'):    # 尾箱鸭尾
@@ -197,11 +265,18 @@ def details(S, q, M, P, D):
     # 雨刮
     zc = zbelt(X['cowl']) + .02
     for lat in (-.05, W2 * .58): bar((lat, Y(X['cowl'] + .05), zc), (lat - W2 * .62, Y(X['cowl'] + .1), zc + .06), .024, .012, M['black'])
+    I = D.get('_inner')
+    if I and X['c_glass'] - I['rear_end'] > .3 and not D.get('bed'):     # 后备厢衬板：后窗看进去别是一片黑壳
+        c = D['_col']; Mc = mat('i_cargo', c.get('headliner', '#cfc9bf'), .85); Mf = mat('i_cargo_floor', c.get('itrim', '#4a423b'), .9)
+        x0, x1 = I['rear_end'] - .02, X['deck'] - .16; zf = I['floor'] + .2; w = W2 - .16
+        box(0, Y((x0 + x1) / 2), zf, w * 2, x1 - x0, .03, Mf)
+        for sd in (1, -1): box(sd * w, Y((x0 + x1) / 2), (zf + zbelt(x1) - .06) / 2, .03, x1 - x0, zbelt(x1) - .06 - zf, Mc)
+        box(0, Y(x1), (zf + zbelt(x1) - .06) / 2, w * 2, .03, zbelt(x1) - .06 - zf, Mc)
     if D.get('extra'): D['extra'](S, q, M, P, D)
 
 
 def run(key):
-    sp = CS.CARS[key]; P = CS.params(key); D = sp.get('det', {})
+    sp = CS.CARS[key]; P = CS.params(key); D = sp.get('det', {}); D['_inner'] = sp['inner']; D['_col'] = sp['col']
     S = B.make(P)
     slim.PLANAR, slim.MIN_R = sp.get('planar', 3.0), .4
     slim.install(C, sp.get('budget', 7000), inter=sp.get('inter', 1000), wheel_seg=12)
