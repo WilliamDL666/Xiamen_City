@@ -6,10 +6,10 @@
 //   · 设置 App（ctx.phonePages.settings）：声音、无限体力、无限金钱、昼夜
 //   · 右侧追踪卡的「下一步」（xmUI.questNext）和折叠
 // 样式在 ui.css「手机」一节。
-import {NPC_ART, PHONE_ART, JOB_ART} from './ui_art.js?v=835';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
-import {workHTML, workClick, workReset} from './workui.js?v=835';   // 打工 App、上班提示、记分牌、下班结算（xmUI.workIn / workHud / workResult）
-import {sportsHTML, sportsClick, sportsReset} from './sportsui.js?v=835';
-import {LIFE_PAGES, lifeClick, lifeReset} from './lifeui.js?v=835';   // 第三期：网购、家居（摆放模式）、我的店（xmUI.placeMode），规则接 ctx.life   // 运动：计时牌、点球、投篮、节奏条、成绩弹窗（xmUI.sport*），手机「运动」App
+import {NPC_ART, PHONE_ART, JOB_ART} from './ui_art.js?v=836';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
+import {workHTML, workClick, workReset} from './workui.js?v=836';   // 打工 App、上班提示、记分牌、下班结算（xmUI.workIn / workHud / workResult）
+import {sportsHTML, sportsClick, sportsReset} from './sportsui.js?v=836';
+import {LIFE_PAGES, lifeClick, lifeReset} from './lifeui.js?v=836';   // 第三期：网购、家居（摆放模式）、我的店（xmUI.placeMode），规则接 ctx.life   // 运动：计时牌、点球、投篮、节奏条、成绩弹窗（xmUI.sport*），手机「运动」App
 const xmUI = window.xmUI = window.xmUI || {};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const IC = n => /^[a-z0-9_]+$/i.test(n) ? `<img src="../assets/ui/icons/${n}.png" alt="">` : `<span class="xp-em">${n}</span>`;   // 外包任务书 2：图标名是英文就用 png，传 emoji 就直接显示
@@ -246,7 +246,7 @@ function achvHTML() {
     for (const a of arr) {
       const hl = a.hid && !a.done, pct = Math.round(a.c / a.goal * 100);
       h += `<div class="xa${a.done ? ' ok' : ''}${hl ? ' hid' : ''}">
-<span class="xa-ic">${hl ? '❓' : a.ic}</span>
+<span class="xa-ic">${hl ? '❓' : a.art ? `<img src="${a.art}" alt="" style="width:100%;height:100%;object-fit:contain">` : a.ic}</span>
 <div class="xa-bd"><div class="xa-t"><b>${hl ? '？？？' : esc(a.n)}</b>${a.done ? '<i class="xa-ck">✓</i>' : `<span class="xa-rw">💰 ${hl ? '？' : a.r}</span>`}</div>
 <small>${hl ? '隐藏成就 · 解锁后揭晓' : esc(a.d)}</small>
 <div class="xa-pg"><i><b style="width:${hl ? 0 : pct}%"></b></i><span>${hl ? '秘密' : Math.min(a.c, a.goal) + ' / ' + a.goal}</span></div></div></div>`;

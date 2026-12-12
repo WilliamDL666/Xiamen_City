@@ -5,6 +5,83 @@
 //   count：'times' 按次数数；'unique' 按不同参数去重
 //     （eat / buy / stamp 用 id 或名字，photo 用拍照地点，metro_ride 用线路，pcscore 用游戏 id）
 //   可选字段：arg（只认这个参数）、fn（额外判断，比如鼓浪屿的章、夜里拍照）、hid（隐藏成就，解锁前只显示「？？？」）
+// 同一个表情的成就共用徽章。新增成就暂未配图时仍可显示原有图标。
+const BADGES = {
+  '🍜': 'eat_first',
+  '🥢': 'eat_10kind',
+  '🍲': 'eat_20kind',
+  '🦪': 'eat_hlj8',
+  '🥡': 'eat_30',
+  '📍': 'st_first',
+  '📮': 'st_5',
+  '🧭': 'st_10',
+  '🗺️': 'st_20',
+  '⛴️': 'st_gly5',
+  '🎹': 'st_gly_all',
+  '🚕': 'taxi_1',
+  '🏅': 'taxi_30',
+  '🚖': 'taxi_100',
+  '🛵': 'food_1',
+  '🍱': 'food_30',
+  '🌊': 'ferry_10',
+  '🚡': 'cable_1',
+  '🚇': 'metro_3',
+  '🌉': 'metro_sea3',
+  '🛳️': 'cruise_1',
+  '🌃': 'cruise_night',
+  '💣': 'favor_xu',
+  '💼': 'job_first',
+  '🧋': 'job_milktea100',
+  '🍽️': 'job_waiter5',
+  '🚩': 'job_tour',
+  '🍢': 'job_stall50',
+  '🏃': 'sport_run10',
+  '🏀': 'sport_three',
+  '🏊': 'sport_swim100',
+  '💃': 'sport_dance90',
+  '🎡': 'ferris_ride',
+  '✈️': 'flight_tour',
+  '🌙': 'flight_night',
+  '🔧': 'carmod_first',
+  '🏎️': 'carmod_full',
+  '🐱': 'cat_adopt',
+  '🪶': 'cat_play10',
+  '💛': 'cat_love100',
+  '🛥️': 'sea_first',
+  '⛵': 'sea_all',
+  '🎆': 'show_fireworks',
+  '✨': 'show_drones',
+  '⚓': 'boat_buy',
+  '⚽': 'sport_pk5',
+  '📦': 'job_courier100',
+  '🧸': 'shelf_6',
+  '🤝': 'favor_all',
+  '🛍️': 'buy_1',
+  '🎁': 'buy_10',
+  '🚗': 'car_1',
+  '🏠': 'home_1',
+  '😴': 'sleep_1',
+  '🎤': 'ktv_1',
+  '🎶': 'ktv_10',
+  '🎲': 'bobing_1',
+  '🏆': 'bobing_10',
+  '🐠': 'fish_1',
+  '🎬': 'movie_1',
+  '🍿': 'movie_3',
+  '🖥️': 'pc_1',
+  '🎮': 'pc_10',
+  '🎣': 'angling_first',
+  '🐟': 'angling_5kinds',
+  '📏': 'angling_big',
+  '📷': 'photo_1',
+  '📸': 'photo_20',
+  '🚶': 'photo_5spot',
+  '🌆': 'photo_12spot',
+  '🌟': 'photo_100',
+  '🌅': 'hid_ferry',
+};
+const badge = a => BADGES[a.ic] ? '../assets/ui/achv/a_' + BADGES[a.ic] + '.webp' : '';
+
 const ACHV = [
   // ---------------- 美食 ----------------
   {id: 'eat_first', cat: '美食', n: '开饭啦', d: '吃下第一样厦门小吃', ic: '🍜', goal: 1, r: 20, on: 'eat', count: 'unique'},
@@ -165,7 +242,19 @@ export function makeAchv(ctx) {
     if (S.u[a.id]) return;
     S.u[a.id] = 1;
     saveState(S);
-    try {ctx.toast && ctx.toast('🏅 成就解锁：' + a.n, a.d);} catch (e) {}
+    try {
+      const art = badge(a);
+      ctx.toast?.((art ? '' : '🏅 ') + '成就解锁：' + a.n, a.d);
+      // toast 每次用 textContent 写入新消息，所以下一条普通提示会自动移除徽章。
+      const title = ctx.toast && art && typeof document !== 'undefined' && document.querySelector('#toast .a');
+      if (title) {
+        const icon = new Image(40, 40);
+        icon.alt = '';
+        icon.src = art;
+        icon.style.cssText = 'vertical-align:middle;margin-right:8px;object-fit:contain';
+        title.prepend(icon);
+      }
+    } catch (e) { console.warn("成就提示显示失败", e); }
     try {if (a.r > 0 && ctx.wallet && ctx.wallet.add) ctx.wallet.add(a.r);} catch (e) {}
     try {ctx.emit && ctx.emit('achv', a.id);} catch (e) {}
   }
@@ -210,7 +299,7 @@ export function makeAchv(ctx) {
 
   // 给手机「成就」App 用：每个成就的当前进度和是否解锁
   function list() {
-    return ACHV.map(a => ({id: a.id, cat: a.cat, n: a.n, d: a.d, ic: a.ic, goal: a.goal, r: a.r, on: a.on, count: a.count,
+    return ACHV.map(a => ({id: a.id, art: badge(a), cat: a.cat, n: a.n, d: a.d, ic: a.ic, goal: a.goal, r: a.r, on: a.on, count: a.count,
       hid: !!a.hid, c: Math.min(countOf(a), a.goal), done: !!S.u[a.id]}));
   }
   // 汇总：总数、已解锁、总进度、已发出的奖励

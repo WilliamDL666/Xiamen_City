@@ -1,0 +1,133 @@
+# 动态图片清单。左侧 * 用本行的每个文件名依次替换。与实时读取的注册表交叉检查。
+shops/*.jpg board_bbq_light board_milktea board_noodle_tags menu_bbq menu_milktea menu_noodle poster_bbq_1 poster_milktea_1 poster_milktea_2 poster_noodle_1
+shops/*.jpg prop_bbq_sign wall_bbq_brick wall_milktea wall_noodle_photo wall_noodle_tile
+tex/*.jpg aerial_grass_rock_diff aerial_grass_rock_nor aerial_grass_rock_rough asphalt_02_diff asphalt_02_nor asphalt_02_rough clay_roof_tiles_02_diff clay_roof_tiles_02_nor clay_roof_tiles_02_rough coast_sand_01_diff
+tex/*.jpg coast_sand_01_nor coast_sand_01_rough concrete_pavement_diff concrete_pavement_nor concrete_pavement_rough concrete_wall_008_diff concrete_wall_008_nor concrete_wall_008_rough granite_tile_04_diff granite_tile_04_nor
+tex/*.jpg granite_tile_04_rough granite_tile_diff granite_tile_nor granite_tile_rough herringbone_pavement_diff herringbone_pavement_nor herringbone_pavement_rough seaworn_stone_tiles_diff seaworn_stone_tiles_nor seaworn_stone_tiles_rough
+tex/*.jpg white_plaster_rough_02_diff white_plaster_rough_02_nor white_plaster_rough_02_rough
+textures/cruise/*.jpg gulangyu_coast seaside_botanical
+ui/achv/*.webp a_angling_5kinds a_angling_big a_angling_first a_boat_buy a_bobing_1 a_bobing_10 a_buy_1 a_buy_10 a_cable_1 a_car_1
+ui/achv/*.webp a_carmod_first a_carmod_full a_cat_adopt a_cat_love100 a_cat_play10 a_cruise_1 a_cruise_night a_eat_10kind a_eat_20kind a_eat_30
+ui/achv/*.webp a_eat_first a_eat_hlj8 a_favor_all a_favor_xu a_ferris_ride a_ferry_10 a_fish_1 a_flight_night a_flight_tour a_food_1
+ui/achv/*.webp a_food_30 a_hid_ferry a_home_1 a_job_courier100 a_job_first a_job_milktea100 a_job_stall50 a_job_tour a_job_waiter5 a_ktv_1
+ui/achv/*.webp a_ktv_10 a_metro_3 a_metro_sea3 a_movie_1 a_movie_3 a_pc_1 a_pc_10 a_photo_1 a_photo_100 a_photo_12spot
+ui/achv/*.webp a_photo_20 a_photo_5spot a_sea_all a_sea_first a_shelf_6 a_show_drones a_show_fireworks a_sleep_1 a_sport_dance90 a_sport_pk5
+ui/achv/*.webp a_sport_run10 a_sport_swim100 a_sport_three a_st_10 a_st_20 a_st_5 a_st_first a_st_gly5 a_st_gly_all a_taxi_1
+ui/achv/*.webp a_taxi_100 a_taxi_30 achv_collect achv_food achv_fun achv_life achv_order achv_shop achv_traffic achv_trip
+ui/boat/*.webp boat_jetski boat_sail boat_speed boat_yacht
+ui/cc/*.png acc bag body bottom brows eyes face glasses hairColor hairStyle
+ui/cc/*.png hat mouth shoe skin top
+ui/cruise/*.jpg cruise_hk cruise_jeju cruise_manila cruise_okinawa
+ui/cruise/*.png deck_exit deck_ia_bar deck_ia_buffet deck_ia_cabin deck_ia_dining deck_ia_lift_top deck_ia_lobby deck_ia_photo_bow deck_ia_photo_name deck_ia_pool
+ui/cruise/*.png deck_ia_scope_l deck_ia_shop deck_ia_shuffle deck_ia_theatre deck_lift
+ui/decor/*.png room_bath room_dining room_hard room_kitchen room_laundry room_living room_living_dining room_master room_second room_study
+ui/decor/*.webp style_chinese style_luxury style_modern style_wood
+ui/find/*.png bear cat conch dino earphones flashlight glasses keys letter mealcard
+ui/find/*.png passport pigeon postcard starfish studentcard sunhat tag tentpeg thermos toycar
+ui/fish/*.webp fish_daiyu fish_heidiao fish_huangqi fish_huyu fish_jingu fish_luyu fish_majiao fish_shiban fish_xiaohuangyu fish_zhendiao
+ui/fish/*.webp trash_bottle trash_hook trash_seaweed trash_slipper
+ui/food/*.png bb bun fls hlj hst hxz ice jch jmy mc
+ui/food/*.png mjg mxh nzt rz scm sgt tea tea2 tsd water
+ui/food/*.png xb yb yp yrz ywt zwx
+ui/food_hd/*.webp bb bun cake_duitang cake_erju cake_sanhong cake_sijin cake_yixiu cake_zhuangyuan card fls
+ui/food_hd/*.webp hlj hst hxz ice jch jmy mc mjg mxh nzt
+ui/food_hd/*.webp rz scm sgt tea tea2 tsd water xb yb yp
+ui/food_hd/*.webp yrz ywt zwx
+ui/home/*.jpg home_bnb home_conrad home_dijing home_hupan home_jinshang home_lianban home_shangcheng home_taiwan
+ui/icons/*.png app_achv app_avatar app_biz app_cat app_clock app_home app_idcard app_job app_photos app_play
+ui/icons/*.png app_shop app_sport bag cable car compass day dusk ferry fly
+ui/icons/*.png food garage gear help home lift lock map metro night
+ui/icons/*.png phone sandbox scooter sound stamp star task walk wallet work
+ui/icons/*.png wx_cloudy wx_drizzle wx_overcast wx_seafog wx_storm wx_sunny
+ui/img/*.jpg bg_load bg_load_2 bg_load_3 bg_load_4 bg_title bg_title_clean bg_title_night
+ui/img/*.png banner cat_gly cat_lc cat_xd f_hlj f_hst f_rz f_scm f_tsd f_ywt
+ui/img/*.png logo newday purse rider spot_rgy stamp
+ui/job/*.webp job_cook job_courier job_milktea job_stall job_tour job_waiter
+ui/life/*.png tab_appl tab_car tab_cat tab_collect tab_daily tab_furniture tab_music tab_pet tab_plant tab_reno
+ui/life/*.png tab_sea tab_snack
+ui/life/banner/*.webp ferris_night fireworks flight seaworld
+ui/life/cat/*.webp cat_eat cat_happy cat_sit cat_sleep
+ui/life/items/*.webp aquarium badge_set bed_double cat_bed cat_kibble cat_tree cat_wand catbag cft_bangle cft_bead
+ui/life/items/*.webp cft_pearl cft_pig cup_porcelain deco_gramophone deco_shell_mirror dogbed dogfood figure_egret hat_straw jet_ski
+ui/life/items/*.webp lamp_floor lamp_lantern leash litterbox mall_tissue mall_toothbrush night_boat paint_black paint_champagne paint_ocean
+ui/life/items/*.webp paint_pearl petcomb plant_bougainvillea plant_succulent postcard_set rug_round sailing_lesson sm_b_cream sm_b_eyeshadow sm_b_handcream
+ui/life/items/*.webp sm_b_lipstick sm_b_perfume sm_basket sm_book_cat sm_book_coffee sm_book_map sm_book_minnan sm_bookmark sm_candle sm_cushion
+ui/life/items/*.webp sm_earbuds sm_j_bracelet sm_j_pendant sm_j_rings sm_j_watch sm_keyboard sm_kid_boots sm_kid_hat sm_kid_overall sm_kid_plush
+ui/life/items/*.webp sm_kid_tee sm_lamp sm_notebook sm_phonecase sm_plant sm_powerbank sm_s_bag sm_s_ball sm_s_hoops sm_s_jersey
+ui/life/items/*.webp sm_s_runner sm_s_socks sm_tablet sm_watch snack_beef snack_peanut snack_pie sofa_modern sofa_rattan spoiler_carbon
+ui/life/items/*.webp stamp_album sticker_egret table_tea tennisball toybasket umbrella_fold vinyl_night vinyl_summer wheel_bronze wheel_silver
+ui/life/items/*.webp yacht_tour
+ui/map/*.png ent_boat ent_cable ent_door poi_bank poi_charge poi_food poi_fuel poi_gov poi_hospital poi_hotel
+ui/map/*.png poi_scenic poi_school poi_shop poi_transit
+ui/media/*.webp film_alpaca2 film_alpaca3 film_fly film_puppy song_gulangyu song_huandao song_lujiang song_nanputuo song_rider song_shacha
+ui/menu/*.png bbq_bibimbap bbq_dajiang bbq_lengmian bbq_xuehua burger_chicken burger_cola burger_flurry burger_fries burger_nuggets burger_set
+ui/menu/*.png cafe_americano cafe_cheesecake cafe_croissant cafe_latte cafe_xiaobei dimsum_changfen dimsum_chashao dimsum_fengzhua dimsum_jupu dimsum_liusha
+ui/menu/*.png dimsum_xiajiao hotpot_donggua hotpot_doufu hotpot_feiniu hotpot_fuzhu hotpot_hongyou hotpot_jinzhengu hotpot_maodu hotpot_nenniu hotpot_qingtang
+ui/menu/*.png hotpot_shougan hotpot_suanmei hotpot_tudou hotpot_wawacai hotpot_xiahua hotpot_yangrou hotpot_yaxue hotpot_yuanyang hotpot_yuwan kebab_jinzhengu
+ui/menu/*.png kebab_kaochang kebab_mantou kebab_niurou kebab_yangrou market_chips market_milk market_noodle nw_lianggao nw_niudagu nw_suannai
+ui/menu/*.png nw_wowo popcorn_big popcorn_combo popcorn_hotdog seafood_shiban shacha_haili tea_hongcha tea_molv yaki_corn yaki_pork_belly
+ui/menu/*.png yaki_prawn yaki_ricecake yaki_shiitake yaki_short_rib yaki_tongue yaki_wing
+ui/menu/*.webp yaki_poster_1 yaki_poster_2 yaki_poster_3
+ui/metro/*.jpg ad_delivery ad_ferry ad_sea ad_tower
+ui/minigame/bbq/*.webp bag bg_stall chili chive chive_done corn corn_burnt corn_done eggplant eggplant_done
+ui/minigame/bbq/*.webp grill jiucai_burnt oyster oyster_burnt oyster_done qiezi_burnt sauce sk_pork sk_pork_burnt sk_pork_done
+ui/minigame/bbq/*.webp sk_shrimp sk_shrimp_burnt sk_shrimp_done sk_squid sk_squid_burnt sk_squid_done sk_tentacle sk_tentacle_done sk_wing sk_wing_burnt
+ui/minigame/bbq/*.webp sk_wing_done squidleg_burnt trash tray
+ui/minigame/boss/*.webp boss_fen_bad boss_fen_good boss_fen_ok boss_hai_bad boss_hai_good boss_hai_ok boss_zhen_bad boss_zhen_good boss_zhen_ok
+ui/minigame/claw/*.webp plush_bear plush_bunny plush_dino plush_dolphin plush_duck plush_panda
+ui/minigame/cook/*.webp basket bell bg_kitchen bg_tiles bowl_big bowl_dry bowl_empty bowl_full bowl_rice bowl_thin
+ui/minigame/cook/*.webp ing_blood ing_blood_ok ing_blood_over ing_fishball ing_fishball_ok ing_fishball_over ing_intestine ing_intestine_ok ing_intestine_over ing_liver
+ui/minigame/cook/*.webp ing_liver_ok ing_liver_over ing_pork ing_pork_ok ing_pork_over ing_shrimp ing_shrimp_ok ing_shrimp_over ing_squid ing_squid_ok
+ui/minigame/cook/*.webp ing_squid_over ing_tofu ing_tofu_ok ing_tofu_over ladle noodle_oil noodle_oil_ok noodle_rice noodle_rice_ok noodle_thin
+ui/minigame/cook/*.webp noodle_thin_ok pot scallion stove strainer
+ui/minigame/customers/*.webp cus_artist_angry cus_artist_calm cus_artist_happy cus_auntie_angry cus_auntie_calm cus_auntie_happy cus_couple_f_angry cus_couple_f_calm cus_couple_f_happy cus_courier_angry
+ui/minigame/customers/*.webp cus_courier_calm cus_courier_happy cus_fisher_angry cus_fisher_calm cus_fisher_happy cus_foreigner_angry cus_foreigner_calm cus_foreigner_happy cus_girl_angry cus_girl_calm
+ui/minigame/customers/*.webp cus_girl_happy cus_grandma_angry cus_grandma_calm cus_grandma_happy cus_kid_angry cus_kid_calm cus_kid_happy cus_mom_angry cus_mom_calm cus_mom_happy
+ui/minigame/customers/*.webp cus_office_angry cus_office_calm cus_office_happy cus_police_angry cus_police_calm cus_police_happy cus_runner_angry cus_runner_calm cus_runner_happy cus_student_angry
+ui/minigame/customers/*.webp cus_student_calm cus_student_happy cus_tourist_angry cus_tourist_calm cus_tourist_happy cus_uncle_angry cus_uncle_calm cus_uncle_happy
+ui/minigame/deco/*.webp deco_midautumn deco_rain deco_spring deco_summer shop_star_bg upgrade_shop_bg
+ui/minigame/fx/*.webp fx_coconut fx_drop_milk fx_drop_soup fx_drop_tea fx_ice fx_lemon fx_oil fx_pearl fx_pudding fx_scallion
+ui/minigame/fx/*.webp fx_smoke_black fx_splash fx_steam_1 fx_steam_2 fx_steam_3 fx_taro
+ui/minigame/home/*.png pan_clam_burnt pan_clam_ok pan_clam_raw pan_diguaye_burnt pan_diguaye_ok pan_diguaye_raw pan_fish_burnt pan_fish_ok pan_fish_raw pan_seaweed_soup_burnt
+ui/minigame/home/*.png pan_seaweed_soup_ok pan_seaweed_soup_raw pan_shacha_burnt pan_shacha_ok pan_shacha_raw pan_shrimp_burnt pan_shrimp_ok pan_shrimp_raw pan_tomato_egg_burnt pan_tomato_egg_ok
+ui/minigame/home/*.png pan_tomato_egg_raw pan_xiaoguan_burnt pan_xiaoguan_ok pan_xiaoguan_raw raw_cong raw_jiang raw_qingcai raw_suan youcong
+ui/minigame/home/*.webp aromatics basil bass_stages bg_kitchen bg_wall board bowl dish_clam dish_egg dish_fish
+ui/minigame/home/*.webp dish_greens dish_noodle dish_shrimp dish_soup dish_squid fresh_ingredients home_dishes home_pots home_prep knife
+ui/minigame/home/*.webp oil plate pomfret_stages pot raw_clam raw_egg raw_fish raw_greens raw_noodle raw_pork
+ui/minigame/home/*.webp raw_seaweed raw_shrimp raw_squid raw_tomato salt saltbowl shacha sink soy spatula
+ui/minigame/home/*.webp steamer steamer_open stove sugar wok
+ui/minigame/milktea/*.png jar_brownsugar jar_taro redbean watermelon
+ui/minigame/milktea/*.webp bg_counter cup_l cup_m done_fruit done_mango done_milk done_oolong ice new_brownsugar new_redbean
+ui/minigame/milktea/*.webp new_taro new_watermelon pickup sealer shaker syrup tea_fruit tea_mango tea_milk tea_oolong
+ui/minigame/milktea/*.webp top_coconut top_pearl top_pudding top_taro trash
+ui/minigame/shuffle/*.webp bg_deck bg_lane flag puck_blue puck_yellow
+ui/minigame/tea/*.webp bg_tray caddy clip cup_dhp cup_empty cup_full cup_white kettle leaves leaves_dhp
+ui/minigame/tea/*.webp leaves_white pet_1 pet_2 pet_3 teapot teapot_lid teapot_open towel
+ui/minigame/ui/*.webp coin combo_flame heart icon_bigorder icon_delivery icon_regular icon_timer rush_bg sparkle star_off
+ui/minigame/ui/*.webp star_on ticket
+ui/minigame/upgrade/*.webp up_grill up_sealer2 up_shaker up_strainer
+ui/npc/*.webp cable car chen city ferry food fort gift guide job_cook
+ui/npc/*.webp job_courier job_milktea job_stall job_tour job_waiter metro pc qiang qin shop
+ui/npc/*.webp staff_1 staff_2 staff_3 stamp
+ui/pet/*.webp breed_black breed_bsh breed_collie breed_corgi breed_exotic breed_golden breed_husky breed_lihua breed_orange breed_ragdoll
+ui/pet/*.webp breed_shiba breed_siamese breed_teddy breed_tianyuan
+ui/phone/*.webp hd_home hd_job hd_metro hd_stamp hd_task wall_day wall_night
+ui/play/*.webp play_bobing play_cable play_cat play_cat_find play_cinema play_claw play_cruise play_dance play_drones play_drop
+ui/play/*.webp play_ferris play_ferry play_fireworks play_fish play_flight play_fountain play_heli play_hoop play_hoop60 play_ktv
+ui/play/*.webp play_metro play_nightmarket play_obs play_piano play_pk play_run play_sea play_shuffle play_swim play_tea
+ui/play/*.webp play_xmu_furong play_xmu_jiannan play_xmu_lecture play_xmu_tour
+ui/postcards/*.png frame
+ui/shop/*.png k_bbq k_burger k_cafe k_cloth k_coin k_food k_hotpot k_jewel k_kids k_market
+ui/shop/*.png k_nw k_popcorn k_seafood k_sport k_tea
+ui/shop/*.webp shop_conv shop_gift shop_snack
+ui/spot/*.jpg bcst bgl blzgy blzpq bxly cruise_gly dgx frh gqmt hgdl
+ui/spot/*.jpg hlspt hqbwy hryt htgg hxdjy hyy hzzx kbsj ldmt ljbg
+ui/spot/*.jpg ljd ltl metro_jm nptsi rblsg smhx spw srl sxc szhy
+ui/spot/*.jpg tzt xhlbt xmz xxm ydh ydsy ylzwy ylzx ywdq zcy
+ui/spot/*.jpg zhc zsgy zsl zzw
+ui/stamp/*.png bcst bgl blzgy blzpq bxly cruise_gly dgx frh gqjc gqmt
+ui/stamp/*.png hgdl hlspt hqbwy hryt htgg hwgy hxdjy hyy hzzx kbsj
+ui/stamp/*.png ldmt ljbg ljd ltl metro_jm nptsi rblsg rgy smhx spw
+ui/stamp/*.png srl sxc szhy tzt wxc xhlbt xmz xxm ydh ydsy
+ui/stamp/*.png ylzwy ylzx ywdq zcy zhc zsgy zsl zzw
+ui/work/*.webp work_courier work_guide work_milktea work_noodle work_other work_skewer work_waiter
