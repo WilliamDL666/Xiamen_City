@@ -8,8 +8,8 @@
 // 演出：08:00～22:00 开放，四个节目轮着演（合唱、民族舞、南音、管弦乐），每个约 100 秒：开幕 → 演出 → 落幕 → 幕间
 // 玩法：在纵走道上按 F 坐到这一排最好的空位（中间那块挑最靠中间的），坐着回体力、屏幕上方显示正在演的节目；再按 F 起身回走道
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=791';
-import {makeShowMusic} from './xmu_music.js?v=791';
+import {makeFolk} from './toyfolk.js?v=792';
+import {makeShowMusic} from './xmu_music.js?v=792';
 
 export function makeJiannanHall(ctx, H) {
   if (!H) return;
@@ -171,7 +171,7 @@ export function makeJiannanHall(ctx, H) {
     BAL.forEach(([x, y, z], i) => {if (((Math.sin(i * 7.31) * 9137.7) % 1 + 1) % 1 < .18) aud.push({x, y, z, ry: Math.PI, v: i + 3});});
     AUD = folk.crowd(inner, aud, 'sit');
     PERF = folk.crowd(inner, Array.from({length: 26}, (_, i) => ({x: 0, y: -50, z: -21, ry: 0, v: i * 5 + 1})), 'stand');
-    import('./geo_sleep.js?v=791').then(g => g.makeGeoSleep(ctx, {name: '建南大会堂室内', group: inner, x: cx, z: cz, far: 250, near: 150})).catch(() => {});
+    import('./geo_sleep.js?v=792').then(g => g.makeGeoSleep(ctx, {name: '建南大会堂室内', group: inner, x: cx, z: cz, far: 250, near: 150})).catch(() => {});
   }
 
   // ---------------- 演出时间表

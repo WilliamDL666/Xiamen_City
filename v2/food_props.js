@@ -5,7 +5,7 @@
 //   tableSet    桌面：碗碟筷子、纸巾盒、扫码点菜牌、饮料瓶
 //   photoMenu   带菜品图位的菜单墙；图在 ../assets/food/<店>/<菜>.jpg，清单在 ../assets/food/manifest.json；没图先用菜品模型现拍的小图
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {cookMat, puffs} from './mall_food.js?v=791';
+import {cookMat, puffs} from './mall_food.js?v=792';
 const PI = Math.PI;
 const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 
@@ -262,10 +262,12 @@ export function tableSet(H, KT, F, u, v, y, o = {}) {
 export const MENU_IMG = {
   yakiniku: ['yaki', {pork: 'pork_belly', beef: 'short_rib', tongue: 'tongue', wing: 'wing', shrimp: 'prawn', mush: 'shiitake', corn: 'corn', cake: 'ricecake'}],
   hotpot: ['hotpot', {yy: 'yuanyang', red: 'hongyou', clear: 'qingtang', feiniu: 'feiniu', yangrou: 'yangrou', maodu: 'maodu', xiahua: 'xiahua', yaxue: 'yaxue', doufu: 'doufu', tudou: 'tudou', wawacai: 'wawacai', jinzhen: 'jinzhengu', yuwan: 'yuwan'}],
-  chuanr: ['kebab', {yang: 'yangrou', niu: 'niurou', man: 'mantou', chang: 'kaochang', zhen: 'jinzhengu'}],
-  teadiy: ['tea', {hongcha: 'hongcha', moli: 'molv'}],
-  shacha: ['shacha', {haili: 'haili'}]};
-export const menuUrl = (shop, id) => {const e = MENU_IMG[shop]; return e && e[1][id] ? `../assets/ui/menu/${e[0]}_${e[1][id]}.png` : null;};
+  // 带 / 的是仓库里现成的小游戏插画（v792 总策划：不用等 GPT），直接取
+  chuanr: ['kebab', {yang: 'yangrou', niu: 'niurou', man: 'mantou', chang: 'kaochang', zhen: 'jinzhengu', chi: 'ui/minigame/bbq/sk_wing.webp', you: 'ui/minigame/bbq/sk_squid.webp', jiu: 'ui/minigame/bbq/chive.webp'}],
+  teadiy: ['tea', {hongcha: 'hongcha', moli: 'molv', yefeng: 'ui/minigame/milktea/done_milk.webp', wulong: 'ui/minigame/milktea/done_oolong.webp', zhenzhu: 'ui/minigame/milktea/top_pearl.webp', yuyuan: 'ui/minigame/milktea/top_taro.webp'}],
+  shacha: ['shacha', {haili: 'haili', mian: 'ui/minigame/cook/bowl_full.webp', dachang: 'ui/minigame/cook/ing_intestine.webp', youyu: 'ui/minigame/cook/ing_squid.webp', zhugan: 'ui/minigame/cook/ing_liver.webp',
+    yaxue: 'ui/minigame/cook/ing_blood.webp', dougan: 'ui/minigame/cook/ing_tofu.webp', xiaren: 'ui/minigame/cook/ing_shrimp.webp', shourou: 'ui/minigame/cook/ing_pork.webp', yuwan: 'ui/minigame/cook/ing_fishball.webp'}]};
+export const menuUrl = (shop, id) => {const e = MENU_IMG[shop], f = e && e[1][id]; return !f ? null : f.includes('/') ? `../assets/${f}` : `../assets/ui/menu/${e[0]}_${f}.png`;};
 const loadImg = url => new Promise(ok => {const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = url;});
 // 先探几张，有了再取其余的：图到了不用改代码自动换
 export function probeLoad(urls, onEach) {const L = urls.filter(Boolean); if (!L.length) return;
@@ -291,7 +293,9 @@ export function photoMenu(H, KT, F, hw, D, title, items, foot, shop, thumbs = {}
   F.pl(0, D - .07, Math.min(6.4, 2 * hw - 1.2), 1.8, 2.25, mat, PI);
   F.b(0, D - .03, Math.min(6.6, 2 * hw - 1.0), 2.0, .04, 1.25, M(look.board || '#3a2418', {emissiveIntensity: .1}));
   const byUrl = new Map(slots.map(s => [menuUrl(shop, s.o.id), s]));
-  probeLoad([...byUrl.keys()], (u, im) => {contain(byUrl.get(u), im); tex.needsUpdate = true;});
+  const put = (u, im) => {contain(byUrl.get(u), im); tex.needsUpdate = true;}, urls = [...byUrl.keys()].filter(Boolean);
+  for (const u of urls.filter(u => u.includes('/minigame/'))) loadImg(u).then(im => im && put(u, im));   // 现成插画：直接取
+  probeLoad(urls.filter(u => !u.includes('/minigame/')), put);                                             // GPT 的图：探到了才取
   return {slots, urls: [...byUrl.keys()].filter(Boolean)};
 }
 
