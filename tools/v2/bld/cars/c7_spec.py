@@ -190,6 +190,20 @@ CARS.update({
         det=dict(lamp='rect', lamp_lat=(.5, .82), lamp_z=.76, lamp_h=.06, grille='bars', grille_lat=.38, grille_z=(.62, .8), bars=4, bar_w=.012,
                  lower_z=(.46, .07), lower_lat=.6, bumper='chrome', tail='vert', tail_z=.94, tail_v=.22, rails='chrome', chrome_win=True, mirror='black', rear_black=False, stripe=(.76, .045, '#b5763a')),
         wheel=dict(spokes=5, style='spoke', rim=.68), budget=6500),
+    # 警车：照大众帕萨特 B8（4.948 × 1.836 × 1.469，轴距 2.871），按车库 4.8 米；白车身、深蓝 + 浅蓝腰带、车顶红蓝警灯排、镀铬横格栅；不画警徽和字
+    'car_police': car(mk('sedan', 4.8, 1.84, 1.47, .94, 2.8, .34, .82, .98, 1.68, .72, rf=.5, rb=.38, ends=.26, ends_r=.14, tumble=.16, deck=4.12),
+        col=dict(body='#f4f5f3', rim='#c0c5ca', hub='#d6dade', trim='#c9ced2', grille_bar='#2a2d31', caliper='#3a3d41', glass='#3c4a52', **GRAY_IN),
+        det=dict(lamp='slim', lamp_lat=(.46, .84), lamp_z=.74, lamp_h=.06, lamp_rise=.03, grille='bars', grille_lat=.36, grille_z=(.5, .74), bars=4,
+                 lower_z=(.42, .1), lower_lat=.6, fog=(.74, .44), tail='split', tail_lat=(.4, .88), tail_z=.88, tail_h=.07, lightbar=True,
+                 stripes=[(.6, .16, '#1f4fa8'), (.72, .035, '#5fa8e8')], mirror='body', handle='body', fin=True),
+        wheel=dict(spokes=5, style='y', rim=.7), budget=6500),
+    # 鹭岛出租车：照丰田卡罗拉（4.635 × 1.78 × 1.455，轴距 2.7）；白车身、绿色下腰、车顶灯、镀铬横格栅（沿用原来厦门出租车的白绿配色）
+    'car_taxi': car(mk('sedan', 4.64, 1.78, 1.46, .9, 2.7, .33, .8, .97, 1.62, .7, rf=.5, rb=.38, ends=.28, ends_r=.14, tumble=.16, deck=4.0),
+        col=dict(body='#f4f5f3', rim='#b9bec3', hub='#d4d8db', trim='#c4c9cd', grille_bar='#2a2d31', caliper='#3a3d41', glass='#3c4a52', sign='#fff2c8', **GRAY_IN),
+        det=dict(lamp='swept', lamp_lat=(.44, .82), lamp_z=.72, lamp_h=.08, lamp_rise=.04, grille='bars', grille_lat=.34, grille_z=(.5, .7), bars=3,
+                 lower_z=(.42, .1), lower_lat=.58, tail='split', tail_lat=(.42, .86), tail_z=.88, tail_h=.07, roofsign=True,
+                 stripes=[(.5, .22, '#3aa66a'), (.64, .03, '#2a7a4c')], mirror='body', handle='chrome'),
+        wheel=dict(spokes=5, style='y', rim=.68), budget=6500),
 })
 
 _h = CARS['car_hothatch']; _h['roof'] = (_h['roof'][0] + .1, _h['roof'][1] - .3, _h['roof'][2] - .08, _h['roof'][3] - .12)      # 车顶后段往下收，顶棚短一点别穿出来
@@ -209,4 +223,6 @@ def door_specs(sedan4, coupe2):
     for k, v in CARS.items():
         d = v['doors']
         out[k] = dict(doors=sedan4(*d[1:]) if d[0] == '4' else coupe2(*d[1:]), roof=v['roof'], headliner=v['col'].get('headliner', '#cfc9bf'), no_liner=v.get('no_liner', False))
+    for k in ('truck_light', 'car_van'):     # 第②批小货车：平头单排驾驶室（c3_truck_light 的笼子），两扇门
+        out[k] = dict(doors=coupe2(.1, 1.36, .68, 1.28, 1.93, .52), roof=(.56, 1.6, 1.88, .62), headliner='#cfd2d4')
     return out

@@ -16,7 +16,7 @@ def under(o, names):
     return False
 
 
-for key in [a for a in lib.ARGS if a.startswith('car_')]:
+for key in [a for a in lib.ARGS if a.startswith(('car_', 'truck_'))]:
     src = os.path.join(ROOT, 'assets', 'cars', key + '.glb')
     for suf, target in (('_st', 4500), ('_lo', 1500)):
         bpy.ops.wm.read_factory_settings(use_empty=True)

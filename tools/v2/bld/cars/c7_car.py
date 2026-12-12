@@ -121,10 +121,10 @@ def details(S, q, M, P, D):
         if D.get('sill'):          # 门槛饰条
             P_, N_ = SP.surf_pts(q, [(x, P['zs'] + .07) for x in (S.AXF + S.WR + .15, S.AXF + S.WB / 2, S.AXF + S.WB - S.WR - .15)], sd)
             if len(P_) > 1: K.ribbon(P_, N_, .03, M['chrome'] if D['sill'] == 'chrome' else M['black'], out=.01)
-        if D.get('stripe'):        # 侧面腰带（旅行车木纹）
-            z, w, c = D['stripe']; Ms = mat('c_stripe', c, .6)
-            P_, N_ = SP.surf_pts(q, [(x, z) for x in [.35 + k * (L - .7) / 16 for k in range(17)]], sd)
-            if len(P_) > 1: K.ribbon(P_, N_, w, Ms, out=.006)
+        for si, st in enumerate(D.get('stripes', [D['stripe']] if D.get('stripe') else [])):   # 侧面腰带（旅行车木纹、警车蓝带、出租车绿下腰）
+            z, w, c = st; Ms = mat('c_stripe%d' % si if si else 'c_stripe', c, .6)
+            P_, N_ = SP.surf_pts(q, [(x, z) for x in [.3 + k * (L - .6) / 20 for k in range(21)]], sd)
+            if len(P_) > 1: K.ribbon(P_, N_, w, Ms, out=.006 + si * .002)
         if D.get('step'):          # 侧踏板
             x0, x1 = S.AXF + S.WR + .12, S.AXF + S.WB - S.WR - .12; p, n = q.on_surface((x0 + x1) / 2, P['zs'] + .02, sd, 0)
             if p is not None: box(sd * (abs(p.x) + .05), Y((x0 + x1) / 2), P['zs'] - .02, .14, x1 - x0, .035, M['black'])
@@ -235,12 +235,17 @@ def details(S, q, M, P, D):
     if D.get('rear_black', True): SL.front_band(q, (-W2 * .75, W2 * .75), P['zk'] + .06, .12, M['black'], front=False, out=.006)
     if D.get('rear_chrome'): SL.front_band(q, (-W2 * .5, W2 * .5), D['rear_chrome'], .02, M['chrome'], front=False, out=.014, n=13)
     # 尾翼 / 鸭尾
-    if D.get('wing'):        # 大尾翼：车顶后端两根立柱 + 翼板
-        big = D['wing'] == 'big'; x = X['roof_end'] - (.3 if big else .12); z = min(q.top_z(x), P['zrail'] + .1); zw = z + (.07 if big else .035); span = W2 * (1.7 if big else 1.2); ch = .3 if big else .2
+    if D.get('wing') == 'big':   # 大尾翼（GR Yaris）：翼板压在车顶后缘、往后伸出，两根短支柱立在车顶上，侧面看不悬空
+        xb = X['roof_end'] - .22; z = min(q.top_z(xb + .1, W2 * .42), q.top_z(xb + .1)); zw = z + .045
+        box(0, Y(xb + .16), zw, W2 * 1.62, .3, .03, M['black'])
+        for sd in (1, -1):
+            box(sd * W2 * .42, Y(xb + .12), z - .02, .06, .2, .095, M['black'])          # 支柱：下半截插进车顶，上端顶住翼板
+            box(sd * W2 * .81, Y(xb + .16), zw + .015, .014, .3, .055, M['black'])
+    elif D.get('wing'):          # 小尾翼：车顶后端两根立柱 + 翼板
+        x = X['roof_end'] - .12; z = min(q.top_z(x), P['zrail'] + .1); zw = z + .035; span = W2 * 1.2; ch = .2
         box(0, Y(x + ch / 2), zw, span, ch, .03, M['black'])
         for sd in (1, -1):
-            box(sd * W2 * .45, Y(x + .1), (z + zw) / 2 - .02, .05, .14, zw - z + .06, M['black'])
-            box(sd * span / 2, Y(x + ch / 2), zw + .01, .015, ch + .04, .1 if big else .07, M['black'])
+            box(sd * W2 * .45, Y(x + .08), (z + zw) / 2 - .02, .03, .1, zw - z + .06, M['black'])
     if D.get('spoiler'):     # 顶扰流
         x = X['roof_end'] - .05; z = q.top_z(x); box(0, Y(x + .03), z - .02, W2 * 1.3, .16, .03, M[D['spoiler']])
     if D.get('ducktail'):    # 尾箱鸭尾
@@ -248,14 +253,22 @@ def details(S, q, M, P, D):
     if D.get('spare'):       # 尾门备胎
         z = D['spare']; yv = q.end_y(z, False, 0); r = S.WR * .92
         cyl(0, yv + .1, z, r, .2, mat('c_tire', '#26282b', .9), 22, axis='Y'); cyl(0, yv + .205, z, r * .62, .02, M[D.get('spare_cover', 'body')], 20, axis='Y')
+    if D.get('lightbar'):    # 警灯排（c_siren_r / c_siren_b：街上红蓝交替闪）
+        x = (X['b0'] + X['b1']) / 2 - .1; z = q.top_z(x)
+        box(0, Y(x), z - .005, W2 * 1.3, .3, .06, M['black'])          # box 的 z 是底面
+        for k, l0 in enumerate((-.42, -.14, .14, .42)): box(l0 * W2 / .9, Y(x), z + .05, .24 * W2 / .9, .24, .09, M['siren_r'] if k in (0, 2) else M['siren_b'])
+    if D.get('roofsign'):    # 出租车顶灯
+        x = (X['b0'] + X['b1']) / 2 - .15; z = q.top_z(x)
+        for sd in (1, -1): box(sd * .2, Y(x), z - .01, .05, .16, .06, M['black'])
+        P2.superellipsoid((0, Y(x), z + .14), (.32, .1, .1), .35, M['sign'], 14, 6)
     if D.get('fin'):         # 鲨鱼鳍天线
-        x = X['roof_end'] - .3; box(0, Y(x), q.top_z(x) + .02, .05, .16, .05, M['frame'])
+        x = X['roof_end'] - .3; box(0, Y(x), q.top_z(x) - .01, .05, .16, .06, M['frame'])
     if D.get('bed'):         # 皮卡货斗：斗底、内壁、防滚架、尾门缝
         x0, x1 = D['bed']; zf = P['zbelt_r'] - D.get('bed_depth', .45); w = W2 * .86
         Mbed = mat('c_bedliner', '#2b2d30', .9)
         box(0, Y((x0 + x1) / 2), zf, w * 2, x1 - x0, .03, Mbed)
-        for sd in (1, -1): box(sd * w, Y((x0 + x1) / 2), (zf + P['zbelt_r']) / 2, .03, x1 - x0, P['zbelt_r'] - zf, Mbed)
-        box(0, Y(x0 + .015), (zf + P['zbelt_r']) / 2, w * 2, .03, P['zbelt_r'] - zf, Mbed); box(0, Y(x1 - .03), (zf + P['zbelt_r']) / 2, w * 2, .03, P['zbelt_r'] - zf, Mbed)
+        for sd in (1, -1): box(sd * w, Y((x0 + x1) / 2), zf, .03, x1 - x0, P['zbelt_r'] - zf, Mbed)          # box 的 z 是底面
+        box(0, Y(x0 + .015), zf, w * 2, .03, P['zbelt_r'] - zf, Mbed); box(0, Y(x1 - .03), zf, w * 2, .03, P['zbelt_r'] - zf, Mbed)
         if D.get('rollbar'):
             xb = x0 + .2; zt = P['zbelt_r'] + .32
             for sd in (1, -1):
@@ -270,8 +283,8 @@ def details(S, q, M, P, D):
         c = D['_col']; Mc = mat('i_cargo', c.get('headliner', '#cfc9bf'), .85); Mf = mat('i_cargo_floor', c.get('itrim', '#4a423b'), .9)
         x0, x1 = I['rear_end'] - .02, X['deck'] - .16; zf = I['floor'] + .2; w = W2 - .16
         box(0, Y((x0 + x1) / 2), zf, w * 2, x1 - x0, .03, Mf)
-        for sd in (1, -1): box(sd * w, Y((x0 + x1) / 2), (zf + zbelt(x1) - .06) / 2, .03, x1 - x0, zbelt(x1) - .06 - zf, Mc)
-        box(0, Y(x1), (zf + zbelt(x1) - .06) / 2, w * 2, .03, zbelt(x1) - .06 - zf, Mc)
+        for sd in (1, -1): box(sd * w, Y((x0 + x1) / 2), zf, .03, x1 - x0, zbelt(x1) - .06 - zf, Mc)       # box 的 z 是底面
+        box(0, Y(x1), zf, w * 2, .03, zbelt(x1) - .06 - zf, Mc)
     if D.get('extra'): D['extra'](S, q, M, P, D)
 
 

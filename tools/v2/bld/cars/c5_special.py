@@ -191,7 +191,7 @@ def mixer(lo):
     p0, p1 = V((0, yc + .35, 2.0)), V((0, y1 - 1.1, 2.75)); ax = (p1 - p0); Lx = ax.length; ax.normalize()
     up = V((0, -ax.z, ax.y)); rings = []; seg = 12 if lo else 20
     prof = [(0, .55), (.12, 1.0), (.45, 1.25), (.75, 1.05), (1.0, .55)]
-    bm = lib.bm_of(Md); R_ = []
+    Mdr = M('c_drum', '#e9e6df', .5); bm = lib.bm_of(Mdr); R_ = []        # c_drum*：街车着色器绕罐轴转（street_cars.js）
     for t, r in prof:
         c = p0 + ax * Lx * t; ring = []
         for k in range(seg):
@@ -201,7 +201,7 @@ def mixer(lo):
         for k in range(seg): bm.faces.new((A[k], A[(k + 1) % seg], B[(k + 1) % seg], B[k]))
     for ring in (R_[0], R_[-1]): bm.faces.new(ring)
     if not lo:                                                                                               # 螺旋纹（灰条）
-        Mh = M('c_helix', '#bdb9b0', .5)
+        Mh = M('c_drum_helix', '#8f8a80', .5)
         for s in range(2):
             pts = []
             for k in range(41):
