@@ -1,3 +1,4 @@
+import {homeMirror} from './home_mirror.js?v=805';
 // ---------- 帝景苑最高那栋：顶层整层一户的大平层（坐电梯上去，第一人称走进去，屋里很多东西能按 F 互动）----------
 // 参照（必应图片里的帝景苑室内照片）：
 //   · CCD「福建豪宅 厦门帝景苑 713㎡ 大平层」：暖米色石材、客厅大圆形吊顶 + 环形吊灯、弧形灰沙发、圆茶几圆地毯、落地玻璃看海
@@ -8,8 +9,8 @@
 // 平面在自己的坐标里：x 横向，z 朝海为正，y 从地板算起；整组按塔楼位置、朝海方向摆到世界里。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {buildUpper} from './penthouse_up.js?v=804';
-import {makePlayer, filmList} from './media.js?v=804';   // 影音室放片（玩法设计）
+import {buildUpper} from './penthouse_up.js?v=805';
+import {makePlayer, filmList} from './media.js?v=805';   // 影音室放片（玩法设计）
 
 export function makePenthouse(ctx, T) {
   const {THREE, scene, W, ground} = ctx;
@@ -550,7 +551,7 @@ export function makePenthouse(ctx, T) {
     for (let k = 0; k < 14; k++) {const a = k / 14 * 6.283; sph(TBX + Math.cos(a) * .4, HH - 1.4 - (k % 2) * .12, TBZ + Math.sin(a) * .4, .04, crystM, 1, 1.6, 1, 0);} cyl(TBX, TBZ, .006, .006, HH - 1.3, HH, steelM, 3); add(new THREE.TorusGeometry(.4, .02, 6, 30).rotateX(Math.PI / 2).translate(TBX, HH - 1.3, TBZ), brassM);
     const vz = BZ2 - .1; box(9.2, 13.2, 0, .85, vz - .6, vz, walnutM); box(9.15, 13.25, .85, .9, vz - .62, vz, marbleM);
     for (const x of [10.2, 12.2]) {cyl(x, vz - .32, .22, .16, .9, 1.04, whiteM, 24); box(x - .02, x + .02, .9, 1.2, vz - .06, vz - .02, brassM);
-      box(x - .55, x + .55, 1.25, 2.45, vz - .03, vz, brassM); box(x - .5, x + .5, 1.3, 2.4, vz - .04, vz - .03, mirrorM);}
+      box(x - .55, x + .55, 1.25, 2.45, vz - .03, vz, brassM); homeMirror(ctx,G,x,1.85,vz-.04,Math.PI,1,1.1);}
     blk(9.1, 13.3, vz - .7, vz);
     const s0 = -hs + .4, sx0 = CX + .2, sx1 = CX + 2.4, sz1 = s0 + 2.0; box(sx0, sx1, 0, .06, s0, sz1, darkStoneM);
     add(new THREE.PlaneGeometry(sx1 - sx0, 2.2).translate((sx0 + sx1) / 2, 1.1, sz1), clearM); add(new THREE.PlaneGeometry(1.2, 2.2).rotateY(Math.PI / 2).translate(sx1, 1.1, s0 + .6), clearM);
@@ -661,7 +662,7 @@ export function makePenthouse(ctx, T) {
     add(new THREE.PlaneGeometry(.6, .6).rotateX(-Math.PI / 2).translate(0, .425, -10.5), M({map: cb, roughness: .8}, false));
     MORE.push({id: 'xq', x: 0, z: -9.4, r: 1.5, label: () => ['下一盘象棋', '影音室茶几'], act: () => {snd2(1800, 1800, .05, .08, 'square'); toast(pick(['马后炮，将军！', '红方弃车保帅', '和棋', '你赢了一盘']), '茶几上的残局');}});}
   // 卧室：梳妆台（带灯泡镜）、床头闹钟、床边拖鞋
-  {const vx = 10.9, vz = BZ2 + .45; box(vx - .8, vx + .8, 0, .76, vz - .3, vz + .3, whiteM); box(vx - .82, vx + .82, .76, .79, vz - .32, vz + .32, marbleM); box(vx - .55, vx + .55, .9, 1.9, vz - .32, vz - .3, mirrorM); for (let k = 0; k < 8; k++) {const t = k / 7; sph(vx - .6 + t * 1.2 * (k < 4 ? 0 : 1) + (k < 4 ? 0 : 0), 1, vz - .31, .03, globeM);}
+  {const vx = 10.9, vz = BZ2 + .45; box(vx - .8, vx + .8, 0, .76, vz - .3, vz + .3, whiteM); box(vx - .82, vx + .82, .76, .79, vz - .32, vz + .32, marbleM); homeMirror(ctx,G,vx,1.4,vz-.322,Math.PI,1.1,1); for (let k = 0; k < 8; k++) {const t = k / 7; sph(vx - .6 + t * 1.2 * (k < 4 ? 0 : 1) + (k < 4 ? 0 : 0), 1, vz - .31, .03, globeM);}
     for (let k = 0; k < 5; k++) sph(vx - .62, 1.0 + k * .2, vz - .29, .028, globeM); for (let k = 0; k < 5; k++) sph(vx + .62, 1.0 + k * .2, vz - .29, .028, globeM);
     for (let k = 0; k < 4; k++) cyl(vx - .4 + k * .2, vz, .025, .02, .79, .88 + (k % 2) * .06, [pinkM, whiteM, brassM, juiceM][k], 8); cyl(vx, vz + .65, .2, .2, .42, .46, velvetM, 16); cyl(vx, vz + .65, .04, .05, 0, .42, brassM, 8); blk(vx - .9, vx + .9, vz - .4, vz + .9);
     MORE.push({id: 'vanity1', x: vx, z: vz + 1.4, r: 1.6, label: () => ['坐梳妆台前', '带灯泡的化妆镜'], act: () => toast('照照镜子', pick(['今天气色不错', '换了个发型', '喷了点香水']))});
@@ -882,7 +883,7 @@ export function makePenthouse(ctx, T) {
       seat({kind: 'sit', x: TTX - .6, z: TTZ - .95, dy: -.6, face: [.3, 1], pitch: -.35, out: [TTX - .6, TTZ - 1.7]});
       if (window.xmUI && xmUI.hold) xmUI.hold('tea'); if (ctx.panelMode) ctx.panelMode('tea', true);   // 玩法设计：C 模式藏底栏、右侧 HUD（jobs.js）
         // UI设计 12-03：小游戏开着时弹窗排队、教学卡藏起来
-      import('./tea.js?v=804').then(m => m.openTea({scene: true, tea: '安溪铁观音', toast, onEnd: g => {
+      import('./tea.js?v=805').then(m => m.openTea({scene: true, tea: '安溪铁观音', toast, onEnd: g => {
         if (window.xmUI && xmUI.release) xmUI.release('tea'); if (ctx.panelMode) ctx.panelMode('tea', false);
         if (g.quit) {toast('这泡不泡了', `做完 ${g.steps || 0} 步 · ${g.score || 0} 分 · 不算数 · F 起身`); return;}
         ctx.emit?.('play_result', {id: 'tea', score: g.score});

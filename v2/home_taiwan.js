@@ -11,10 +11,10 @@
 //   3F 书房、长辈房、茶室、健身房、卫生间、西露台。
 // 楼梯：门厅北边 U 形双跑，B1 到 3F 叠在一个楼梯间里；每层 20 级（踏步 26 厘米），东跑往北上到中间平台、西跑往南折回上一层；
 //   台阶、平台都能走（ctx.surfaces 按台阶算高度），中间矮玻璃栏板 + 木扶手，靠墙一条扶手。来源见 docs/会话笔记/房地产-一期方案.md「资料来源 ④」
-import {makeFlat, makeWinLights, makeYardLights, FURN, makeWarp, OLDHOME} from './home_flat.js?v=804';
-import {sharedUI} from './mall_act.js?v=804';
-import {makeRacer} from './pcgame.js?v=804';
-import {filmList} from './media.js?v=804';
+import {makeFlat, makeWinLights, makeYardLights, FURN, makeWarp, OLDHOME} from './home_flat.js?v=805';
+import {sharedUI} from './mall_act.js?v=805';
+import {makeRacer} from './pcgame.js?v=805';
+import {filmList} from './media.js?v=805';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const W = 14, D = 10.5, FB = 3.6, F1 = 3.5, F2 = 3.3, F3 = 3.1, PL = .45, UB = 1.6;   // 一栋 14 × 10.5 米；层高（B1、1F、2F、3F）；室内地坪比院子高 0.45；3F 只盖 u 1.6～14（西边是露台）
@@ -62,7 +62,7 @@ export function makeTaiwan(ctx) {
   const y1 = PL, y2 = y1 + F1, y3 = y2 + F2, yr = y3 + F3;   // 外壳组里的高度（组原点在院子地面）
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b), UI = sharedUI(ctx);
   // 地形：整栋楼底下挖掉（地下室、楼梯间里不露出地面）；楼梯间这块不算能站的地（顺着楼梯往下走）
-  {const [fx, fz] = L2W(W / 2, D / 2), TH = ctx.terrainHoles; if (TH && TH.n.value < TH.A.value.length) {TH.A.value[TH.n.value].set(fx, fz, sa, ca); TH.B.value[TH.n.value].set(W / 2 + .1, D / 2 + .1, 0, 0); TH.n.value++;}
+  {const [fx, fz] = L2W(W_ / 2, D_ / 2), TH = ctx.terrainHoles; if (TH && TH.n.value < TH.A.value.length) {TH.A.value[TH.n.value].set(fx, fz, sa, ca); TH.B.value[TH.n.value].set(W_ / 2 + .06, D_ / 2 + .06, 0, 0); TH.n.value++;}
     const [hx, hz] = L2W((nCU0 + nCU1) / 2, (nCV0 + nCV1) / 2); (ctx.groundHoles = ctx.groundHoles || []).push({x: hx, z: hz, c: ca, s: sa, hw: (nCU1 - nCU0) / 2 + .05, hl: (nCV1 - nCV0) / 2 + .05});}
 
   // ---- 立面贴图：白色涂料（大块分缝）、古铜色窗框、深色玻璃；1F 下面一圈灰石勒脚 ----
@@ -369,7 +369,7 @@ export function makeTaiwan(ctx) {
     wall(CU0, CV1, CU0, D, [[8.4, 9.2, 0, 2.1, 'door', 1]]); wall(CU1, 0, CU1, CV0, [[1.0, 1.9, 0, 2.1, 'door', 1]]); wall(CU1, CV1, CU1, D);
     wall(CU1, 5.2, W, 5.2, [[12.2, 13.1, 0, 2.1, 'door', 1]]); wall(11.6, 5.2, 11.6, D, [[6.0, 6.8, 0, 2.1, 'door', -1]]);
     addSolid(CU1, -1.45, W, -1.35, 0, 1.1); addSolid(CU1 - .05, -1.4, CU1 + .05, 0, 0, 1.1); addSolid(W - .05, -1.4, W + .05, 0, 0, 1.1);
-    tiles(CU0 + .06, D - .13, CU1 - .05, D - .13, 0, 2.4, 'S', 0); tiles(CU1 - .05, CV1 + .06, CU1 - .05, D - .13, 0, 2.4, 'W', 0); tiles(CU1 + .05, D - .13, 11.55, D - .13, 0, 2.4, 'S', 0); tiles(CU1 + .05, 5.25, CU1 + .05, D - .13, 0, 2.4, 'E', 0);
+    tiles(CU0 + .06, D - .13, CU1 - .05, D - .13, 0, 2.4, 'S', 0); tiles(CU1 - .05, CV1 + .06, CU1 - .05, D - .13, 0, 2.4, 'W', 0); tiles(CU1 + .05, D - .13, 11.55, D - .13, 0, 2.4, 'S', 0); tiles(CU1 + .064, 5.25, CU1 + .064, D - .13, 0, 2.4, 'E', 0);
     // 走廊（门厅上方）：绿植、吸顶灯
     FURN.plant(fr(FO ? 6.4 : 9.4, FO ? 2.2 : .4, 'N'), 0, 0, {s: 1.1, pot: '#3a3836'}); lamp(7.9, 1.3, .2); lamp(6.7, 8.4, .16);
     // 家庭厅：沙发朝南看挑空的客厅、小桌和积木
@@ -479,11 +479,11 @@ export function makeTaiwan(ctx) {
     const gbox = (a0, a1, y0, y1_, b0, b1, m) => {const [u0, u1] = f.W.eu(a0, a1), [v0, v1] = f.W.ev(b0, b1); return f.raw.one(new T.BoxGeometry(u1 - u0, y1_ - y0, v1 - v0), m, (u0 + u1) / 2, (y0 + y1_) / 2, (v0 + v1) / 2);};
     const cvT = (w, h, draw) => {const [c, q] = ctx.cv(w, h); draw(q, w, h); const t = ctx.ctex(c, false); t.colorSpace = T.SRGBColorSpace; return t;};
     // 抬高的家具框架（影院阶梯上的沙发）：fr 的所有零件整体往上挪 y
-    const frY = (u, v, dir, y) => {const q = fr(u, v, dir); return Object.assign({}, q, {B: (x0, x1, y0, y1_, z0, z1, c) => q.B(x0, x1, y0 + y, y1_ + y, z0, z1, c), C: (x, z, r, y0, y1_, c, n) => q.C(x, z, r, y0 + y, y1_ + y, c, n),
+    const frY = (u, v, dir, y) => {const q = fr(u, v, dir); return Object.assign({}, q, {pad: (x0,x1,y0,y1_,z0,z1,c)=>q.pad(x0,x1,y0+y,y1_+y,z0,z1,c),B: (x0, x1, y0, y1_, z0, z1, c) => q.B(x0, x1, y0 + y, y1_ + y, z0, z1, c), C: (x, z, r, y0, y1_, c, n) => q.C(x, z, r, y0 + y, y1_ + y, c, n),
       S: (x, yy, z, r, c, sy) => q.S(x, yy + y, z, r, c, sy), E: (x, yy, z, sx, sy, sz, c) => q.E(x, yy + y, z, sx, sy, sz, c), N: (x, z, r, y0, y1_, c) => q.N(x, z, r, y0 + y, y1_ + y, c), light: (x, z, r, yy = 1.3) => q.light(x, z, r, yy + y),
       solid: (x0, x1, z0, z1, y1_ = 3.4) => {const [a, c0] = q.p(x0, z0), [c1, d] = q.p(x1, z1); addSolid(Math.min(a, c1), Math.min(c0, d), Math.max(a, c1), Math.max(c0, d), y, y + y1_);}});};
     const DARK = ['#3a3633', '#2e2a28', .8];
-    floor(6, 0, CU1, CV0, 'stone', DARK); floor(6, CV0, CU0, CV1, 'stone', DARK); floor(CU0, CV0, CU1, CV1, 'stone', DARK); floor(6, CV1, CU1, D, 'wood', ['#3a2a20', '#2e221a', 1.2]); floor(CU1, 0, W, D, 'tile', ['#1e1f25', '#2c2e36', .6]);
+    floor(6, 0, CU1, CV0, 'stone', DARK); floor(6, CV0, CU0, CV1, 'stone', DARK); floor(CU0, CV0, CU1, CV1, 'stone', DARK); floor(6, CV1, CU1, D, 'wood', ['#3a2a20', '#2e221a', 1.2]); floor(CU1, 0, W, D, 'wood', ['#765642', '#48382f', 1.45]);
     {const t = tex(256, 256, (q, w, h) => {q.fillStyle = '#3a1e26'; q.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) {q.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,200,200'},${Math.random() * .06})`; q.fillRect(Math.random() * w, Math.random() * h, 2, 2);}
       q.fillStyle = 'rgba(200,160,90,.25)'; for (let y = 32; y < h; y += 64) for (let x = 32; x < w; x += 64) {q.beginPath(); q.arc(x + (y % 128 ? 32 : 0), y, 4, 0, 6.3); q.fill();}}); const U6 = WP.u(6); t.repeat.set(U6 / 1.6, D_ / 1.6);
       const o = f.raw.one(new T.PlaneGeometry(U6, D_), f.TM(t, {r: 1}), U6 / 2, .004, D_ / 2); o.rotation.x = -Math.PI / 2; o.receiveShadow = true;}   // 影院地毯
@@ -492,8 +492,9 @@ export function makeTaiwan(ctx) {
     for (const [a, b_, c, d] of [[0, 0, W, 0], [0, D, W, D], [0, 0, 0, D], [W, 0, W, D]]) wall(a, b_, c, d, [], {t: .24});
     wall(6, 0, 6, D, [[.8, 1.8, 0, 2.2, 'door', 1]]); wall(CU1, 0, CU1, CV0, [[.9, 1.8, 0, 2.1, 'door', -1]]); wall(CU1, CV1, CU1, D, [[6.5, 8.1, 0, 2.4, 'slide', 1]]);
     core(f, FB); stairs(f, FB, true);
-    addSolid(CU0, CV0, CM + .05, CV1, 0, 1.6); addSolid(CU0, CV0 + LF, CU1, CV1, 0, 1.6);   // 西跑底下、平台底下是储物间（实心）
-    b(W0, W1, 0, 1.9, CV0 - .005, CV0 + .01, '#cfc6b4'); b(W1 - .3, W1 - .26, .95, 1.05, CV0 - .03, CV0 - .005, '#c8b27a');   // 储物间门
+    f.raw.addSolid(nCU0, nCV0, nCM + .05, nCV1, 0, 1.6); f.raw.addSolid(nCU0, nCV0 + nLF, nCU1, nCV1, 0, 1.6);   // 西跑底下、平台底下是储物间（实心）
+    // W0、W1 是楼梯间的实际坐标，不能再换算一次，否则门板会横穿电竞房。
+    f.raw.B(W0, W1, 0, 1.9, nCV0 - .005, nCV0 + .01, '#856147'); f.raw.B(W1 - .3, W1 - .26, .95, 1.05, nCV0 - .03, nCV0 - .005, '#c8b27a');   // 储物间门
 
     // ---------- 家庭影院：三排阶梯沙发（后排高 0.7、中排 0.35）、120 寸幕布、星空顶、侧墙吸音板 ----------
     b(.12, .16, 0, 3.4, .12, D - .12, '#2a1c22'); b(.12, 5.95, 0, 3.4, .12, .16, '#2a1c22'); b(.12, 5.95, 0, 3.4, D - .16, D - .12, '#141014');
@@ -551,20 +552,42 @@ export function makeTaiwan(ctx) {
     addIA({id: 'bar', u: 8.6, v: 7.2, r: .8, own: true, label: () => ['调一杯无酒精莫吉托', '吧台 · 体力 +10'], act: () => consume({kind: 'food', n: '吧台调的无酒精莫吉托', id: 'home_mojito', st: 10, daily: 3, d: '青柠、薄荷、苏打水', dailyMsg: '薄荷叶用完了，明天再调'}, ['调了一杯无酒精莫吉托', '青柠薄荷 · 体力 +10'])});
 
     // ---------- 电竞房：暗色墙板、RGB 灯带、霓虹墙、三套电竞桌椅 + 曲面屏、展示柜、街机、看比赛的沙发 ----------
-    const EP = '#16171d';
-    b(W - .16, W - .12, 0, 3.4, .12, D - .12, EP); b(CU1 + .06, W - .12, 0, 3.4, D - .16, D - .12, '#101116'); b(CU1 + .06, W - .12, 0, 3.4, .12, .16, EP);
-    b(CU1 + .07, CU1 + .1, 0, 3.4, .12, .82, EP); b(CU1 + .07, CU1 + .1, 0, 3.4, 1.88, 6.42, EP); b(CU1 + .07, CU1 + .1, 2.18, 3.4, .82, 1.88, EP); b(CU1 + .07, CU1 + .1, 0, 3.4, 8.18, D - .12, EP); b(CU1 + .07, CU1 + .1, 2.46, 3.4, 6.42, 8.18, EP);
-    const rgb = [glow('#ff2a6a'), glow('#28d7f0'), glow('#a24dff')];
-    // 吊顶一圈、东墙腰线、地脚线：RGB 灯带（颜色一直在转）
-    gbox(CU1 + .12, W - .18, 3.34, 3.37, .18, .2, rgb[0]); gbox(CU1 + .12, W - .18, 3.34, 3.37, D - .2, D - .18, rgb[0]); gbox(CU1 + .12, CU1 + .14, 3.34, 3.37, .2, D - .2, rgb[0]); gbox(W - .2, W - .18, 3.34, 3.37, .2, D - .2, rgb[0]);
-    gbox(W - .18, W - .16, 2.38, 2.42, .3, D - .3, rgb[1]); gbox(W - .18, W - .16, .04, .07, .3, D - .3, rgb[2]); gbox(CU1 + .12, CU1 + .14, .04, .07, 1.9, 6.4, rgb[2]);
+    // 实际墙线和两个门洞统一取自 WP，饰面留出门套，灯带不跨门。
+    const ep = f.raw.B, left = nCU1 + .102, right = W_ - .16, end = D_ - .16;
+    const [da,db] = WP.door(.9,1.8,'v'), [sa0,sa1] = WP.op([6.5,8.1,0,2.4,'slide'],'v');
+    const brass = f.M('#c89c67',{r:.32,m:.48}), walnut = '#624638', felt = '#414551';
+    ep(right,W_-.12,0,3.4,.12,D_-.12,felt);
+    for(const v of [.14,D_-.14]) ep(left-.04,right,0,3.4,v-.02,v+.02,'#343743');
+    for(const [a,z,h] of [[.12,da-.055,0],[db+.055,sa0-.05,0],[sa1+.05,end,0],[da-.055,db+.055,2.17],[sa0-.05,sa1+.05,2.48]])
+      ep(left-.04,left,h,3.4,a,z,felt);
+    // 胡桃木吸音格栅，机位之间以拉丝铜线分隔。浅槽灯照亮顶棚和过道。
+    const rgb = [glow('#fa9982'),glow('#68d4ed'),glow('#b89afa')];
+    for(let v=.25;v<end-.06;v+=.082)ep(right-.028,right,.1,3.18,v,v+.048,walnut);
+    for(let u=left+.05;u<right-.04;u+=.082)if(Math.abs(u-WP.u(11.9))>1.89)ep(u,u+.048,0,3.22,end-.032,end,walnut);
+    for(const v of [.23,WP.v(3.7),WP.v(6.3),WP.v(8.95),end-.09])ep(right-.04,right-.027,.1,3.19,v,v+.024,brass);
+    for(const x of [left+.04,right-.29]){
+      ep(x,x+.25,3.21,3.39,.17,end,'#393339');
+      ep(x+.09,x+.15,3.193,3.212,.22,end-.04,f.lampM);
+    }
+    for(let v=.55;v<end;v+=1.12)ep(left+.29,right-.29,3.36,3.38,v,v+.026,'#66636c');
+    for(let v=1.22;v<end;v+=2.64){
+      for(const x of [left+.92,right-.99]){
+        f.raw.Cy(x,v,.106,3.35,3.4,brass,20); f.raw.Cy(x,v,.08,3.342,3.35,f.lampM,20);
+      }
+      f.raw.lightAt((left+right)/2,v,3.82,2.72);
+    }
+    ep(right-.055,right,.01,.095,.19,end,'#302720');
+    ep(right-.057,right-.054,.09,.105,.19,end,f.lampM);
     // 霓虹墙（北墙）
     {const t = cvT(1024, 430, (q, w, h) => {q.clearRect(0, 0, w, h); const neon = (c, blur, fn) => {q.save(); q.shadowColor = c; q.shadowBlur = blur; q.strokeStyle = c; q.fillStyle = c; fn(); q.restore();};
       neon('#ff3aa8', 30, () => {q.lineWidth = 9; q.beginPath(); q.moveTo(60, 380); q.lineTo(200, 60); q.lineTo(340, 380); q.closePath(); q.stroke(); q.beginPath(); q.moveTo(70, 395); q.lineTo(954, 395); q.stroke();});
       neon('#28e6ff', 34, () => {q.font = 'bold 124px "Arial Black",Arial,sans-serif'; q.textAlign = 'left'; q.lineWidth = 7; q.strokeText('GAME ON', 330, 210);});
       neon('#ffe14a', 24, () => {q.lineWidth = 8; q.beginPath(); q.moveTo(205, 120); q.lineTo(165, 245); q.lineTo(215, 245); q.lineTo(180, 350); q.stroke();});
       neon('#c86bff', 24, () => {q.font = 'bold 64px "Microsoft YaHei",sans-serif'; q.textAlign = 'left'; q.fillText('鹭岛电竞 · 18 号战队', 360, 320);});});
-      const m = glow('#ffffff', {map: t, transparent: true, depthWrite: false}); one(new T.PlaneGeometry(3.6, 1.51), m, 11.9, 2.05, D - .17); b(10.0, 13.8, 1.2, 2.9, D - .17, D - .165, '#0a0a10');}
+      const m = glow('#ffffff', {map: t, transparent: true, depthWrite: false}); one(new T.PlaneGeometry(3.6, 1.51), m, 11.9, 2.05, D - .207);
+      const u=WP.u(11.9);
+      ep(u-1.89,u+1.89,1.21,2.89,end-.032,end-.002,brass);
+      ep(u-1.875,u+1.875,1.225,2.875,end-.042,end-.032,'#171a29');}
     // 三套电竞桌：桌面、桌下 RGB、曲面屏（屏幕画面各不一样）、RGB 键盘、鼠标、主机；电竞椅
     const gameT = i => cvT(512, 232, (q, w, h) => {
       if (i === 0) {const g = q.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#f2a05a'); g.addColorStop(.55, '#5a3a5a'); g.addColorStop(.56, '#3a3030'); g.addColorStop(1, '#1a1414'); q.fillStyle = g; q.fillRect(0, 0, w, h);
@@ -577,25 +600,54 @@ export function makeTaiwan(ctx) {
         q.strokeStyle = '#28e6ff'; q.lineWidth = 2; for (let k = -8; k <= 8; k++) {q.beginPath(); q.moveTo(w / 2 + k * 8, h * .46); q.lineTo(w / 2 + k * 90, h); q.stroke();} for (let y = h * .5; y < h; y += (y - h * .44) * .35) {q.beginPath(); q.moveTo(0, y); q.lineTo(w, y); q.stroke();}
         q.fillStyle = '#fff'; q.font = 'bold 26px Arial'; q.fillText('218 km/h', w - 150, h - 16);}});
     const kbT = cvT(256, 72, (q, w, h) => {q.fillStyle = '#0c0c10'; q.fillRect(0, 0, w, h); for (let r = 0; r < 5; r++) for (let c = 0; c < 16; c++) {q.fillStyle = `hsl(${c * 22 + r * 8},100%,${55 + r * 3}%)`; q.fillRect(6 + c * 15.4, 5 + r * 13, 12, 10);}});
-    const kbM = glow('#ffffff', {map: kbT}), deskM = '#121216';
-    [[2.4, '#e8323c'], [5.0, '#28d7f0'], [7.6, '#a24dff']].forEach(([v, ac], i) => {
-      b(W - .92, W - .14, .72, .76, v - .8, v + .8, deskM); for (const dv of [-.74, .74]) b(W - .9, W - .16, 0, .72, v + dv - .03, v + dv + .03, '#2a2a30'); gbox(W - .935, W - .92, .7, .725, v - .8, v + .8, rgb[i]); addSolid(W - .92, v - .8, W - .14, v + .8, 0, .9);
+    const kbM = glow('#d4d4d4', {map: kbT}), deskM = '#76503a';
+    [[2.4, '#e8323c'], [5.0, '#28d7f0'], [7.6, '#a24dff']].forEach(([v, ac], i) => f.rigid(W,v,()=>{
+      b(W - .92, W - .2, .72, .76, v - .8, v + .8, deskM);
+      b(W-.921,W-.919,.724,.735,v-.8,v+.8,brass);
+      // 显示器后的织物吸音板、洗墙灯、桌面监听音箱和带护圈的单元。
+      b(W-.226,W-.19,.82,2.28,v-.89,v+.89,'#333743');
+      gbox(W-.232,W-.225,2.24,2.258,v-.88,v+.88,rgb[i]);
+      for(const side of [-1,1]){
+        const z=v+side*.67;
+        b(W-.52,W-.32,.76,1.025,z-.078,z+.078,'#22232b');
+        for(const [y,r] of [[.85,.053],[.965,.023]]){
+          f.E(W-.52,y,z,.014,r*2,r*2,brass);f.E(W-.528,y,z,.018,r*1.74,r*1.74,'#13161c');
+        }
+        b(W-1.44,W-1.407,.43,.705,v+side*.29-.021,v+side*.29+.021,'#26262d');
+      } for (const dv of [-.74, .74]) b(W - .9, W - .16, 0, .72, v + dv - .03, v + dv + .03, '#2a2a30'); gbox(W - .935, W - .92, .7, .725, v - .8, v + .8, rgb[i]); addSolid(W - .92, v - .8, W - .14, v + .8, 0, .9);
       const sm = glow('#ffffff', {map: gameT(i), side: T.DoubleSide}); sm.map.wrapS = T.RepeatWrapping; sm.map.repeat.x = -1; sm.map.offset.x = 1;   // 曲面屏从里面看是镜像的，贴图翻过来
       f.raw.one(new T.CylinderGeometry(1, 1, .42, 24, 1, true, Math.PI / 2 - .46, .92), sm, WP.u(W - .38) - 1, 1.12, WP.v(v)); f.raw.one(new T.CylinderGeometry(1.025, 1.025, .46, 24, 1, true, Math.PI / 2 - .48, .96), f.M('#1a1a1e', {r: .5}), WP.u(W - .38) - 1, 1.12, WP.v(v)).material.side = T.DoubleSide;
       b(W - .3, W - .24, .76, 1.0, v - .03, v + .03, '#222226'); b(W - .4, W - .18, .76, .78, v - .14, v + .14, '#222226');
       b(W - .82, W - .48, .76, .765, v - .5, v + .6, '#0c0c10'); gbox(W - .825, W - .475, .755, .762, v - .505, v + .605, rgb[(i + 1) % 3]);
       gbox(W - .74, W - .58, .765, .785, v - .32, v + .2, kbM); b(W - .7, W - .6, .765, .79, v + .34, v + .42, '#1a1a1e'); gbox(W - .705, W - .595, .77, .775, v + .335, v + .425, rgb[i]);
       b(W - .62, W - .16, 0, .5, v + .86, v + 1.1, '#0e0e12'); gbox(W - .625, W - .6, .08, .45, v + .88, v + 1.08, rgb[(i + 2) % 3]); addSolid(W - .62, v + .86, W - .16, v + 1.1, 0, .5);   // 主机（侧面玻璃透出风扇灯）
-      Cy(W - .45, v - .62, .035, .76, .92, '#d8e0e8', 10);   // 一罐饮料
+      Cy(W - .69, v - .62, .035, .76, .92, '#d8e0e8', 10);   // 一罐饮料
       // 电竞椅（朝东对着屏幕）：五星脚、座垫两边护翼、高靠背 + 色条 + 头枕、扶手
-      const u = W - 1.45; Cy(u, v, .3, 0, .05, '#1a1a1e', 5); Cy(u, v, .035, .05, .42, '#2a2a2e', 8);
-      b(u - .27, u + .27, .42, .54, v - .27, v + .27, '#1c1c22'); b(u - .27, u + .27, .44, .58, v - .29, v - .23, ac); b(u - .27, u + .27, .44, .58, v + .23, v + .29, ac);
-      b(u - .34, u - .24, .54, 1.38, v - .26, v + .26, '#1c1c22'); b(u - .345, u - .235, .6, 1.3, v - .28, v - .2, ac); b(u - .345, u - .235, .6, 1.3, v + .2, v + .28, ac); b(u - .23, u - .2, 1.15, 1.3, v - .14, v + .14, '#2a2a30');
+      const u = W - 1.45, chair=fr(u,v,'E');
+      for(let n=0;n<5;n++){
+        const angle=n*2*Math.PI/5;
+        const dx=Math.cos(angle),dz=Math.sin(angle);
+        f.raw.rotBox(WP.u(u+.151*dx),.081,WP.v(v+.151*dz),.324,.033,.047,angle,f.M("#50505a",{r:.36,m:.36}));
+        Cy(u+.285*dx,v+.285*dz,.033,.025,.075,'#404048',10);
+        Sp(u+.285*dx,.031,v+.285*dz,.032,'#24242a');
+      } Cy(u, v, .035, .05, .42, '#2a2a2e', 8);
+      chair.pad(-.274,.274,.427,.534,-.26,.27,'#32333a');
+      chair.pad(-.264,.264,.415,.435,-.26,.266,ac);
+      chair.pad(-.245,.245,.53,1.31,-.34,-.218,'#272832');
+      chair.pad(-.17,.17,1.18,1.39,-.30,-.17,'#383945');
+      chair.pad(-.19,.19,.59,.748,-.24,-.135,'#45444c');
+      for(const side of [-1,1]){
+        const edge=.234*side;
+        chair.pad(edge-.048,edge+.048,.565,1.19,-.317,-.152,'#373842');
+        chair.pad(edge-.012,edge+.012,.61,1.147,-.324,-.31,ac);
+        chair.pad(edge-.044,edge+.044,.46,.564,-.16,.21,'#39393f');
+      }
+      chair.pad(-.16,.16,1.165,1.18,-.347,-.337,ac);
       for (const s of [-1, 1]) b(u - .1, u + .22, .68, .72, v + s * .29 - .03, v + s * .29 + .03, '#2a2a2e'); addSolid(u - .36, v - .32, u + .3, v + .32, 0, 1.4);
       lightAt(W - 1.2, v, 2.0, 2.2);
-      addIA({id: 'pc' + i, u: W - 2.0, v, r: .9, own: true, label: () => ['坐下打一局', `电竞房 · ${['红', '蓝', '紫'][i]}色机位 · 瞄准训练`], act: aimGame});});
+      addIA({id: 'pc' + i, u: W - 2.0, v, r: .9, own: true, label: () => ['坐下打一局', `电竞房 · ${['红', '蓝', '紫'][i]}色机位 · 瞄准训练`], act: aimGame});}));
     // 展示柜（西墙）：玻璃柜、三层灯条、奖杯、手办、签名键盘；上面挂一件战队队服
-    {const u0 = CU1 + .1, u1 = CU1 + .55, v0 = 2.85, v1 = 4.85; b(u0, u1, 0, .1, v0, v1, '#111'); b(u0, u1, 1.95, 2.0, v0, v1, '#111'); b(u1 - .02, u1, .1, 1.95, v0, v1, glassM); for (const v of [v0, v1 - .02]) b(u0, u1, .1, 1.95, v, v + .02, glassM);
+    f.rigid(CU1,3.85,()=>{const u0 = CU1 + .11, u1 = CU1 + .55, v0 = 2.85, v1 = 4.85; b(u0, u1, 0, .1, v0, v1, '#111'); b(u0, u1, 1.95, 2.0, v0, v1, '#111'); b(u1 - .02, u1, .1, 1.95, v0, v1, glassM); for (const v of [v0, v1 - .02]) b(u0, u1, .1, 1.95, v, v + .02, glassM);
       const wm = glow('#f4f8ff'); for (const y of [.6, 1.05, 1.5]) {b(u0, u1 - .02, y, y + .015, v0 + .02, v1 - .02, glassM); gbox(u0 + .02, u0 + .04, y - .02, y, v0 + .05, v1 - .05, wm);} gbox(u0 + .02, u0 + .04, 1.92, 1.94, v0 + .05, v1 - .05, wm);
       for (let k = 0; k < 4; k++) {const v = v0 + .35 + k * .45; Cy(u0 + .22, v, .06, 1.515, 1.58, '#c8a040', 12); Cy(u0 + .22, v, .025, 1.58, 1.72, '#e8c050', 8); Sp(u0 + .22, 1.78, v, .07, '#e8c050', 1);}
       for (let k = 0; k < 5; k++) {const v = v0 + .25 + k * .37, c = ['#e8323c', '#28d7f0', '#ffe14a', '#a24dff', '#7cff6a'][k]; Cy(u0 + .22, v, .05, 1.065, 1.2, c, 10); Sp(u0 + .22, 1.25, v, .055, '#f2d8c0', 1);}
@@ -603,20 +655,26 @@ export function makeTaiwan(ctx) {
       addSolid(CU1, v0, u1 + .02, v1, 0, 2.0);
       picture(CU1 + .1, 3.85, 2.55, 1.1, .7, 'E', (q, w, h) => {q.fillStyle = '#0a0a10'; q.fillRect(0, 0, w, h); q.fillStyle = '#e8323c'; q.beginPath(); q.moveTo(w * .3, h * .15); q.lineTo(w * .7, h * .15); q.lineTo(w * .85, h * .35); q.lineTo(w * .74, h * .45); q.lineTo(w * .74, h * .9); q.lineTo(w * .26, h * .9); q.lineTo(w * .26, h * .45); q.lineTo(w * .15, h * .35); q.closePath(); q.fill();
         q.fillStyle = '#fff'; q.textAlign = 'center'; q.font = `bold ${h * .32}px Arial`; q.fillText('18', w / 2, h * .72); q.font = `${h * .09}px "Microsoft YaHei"`; q.fillText('鹭岛电竞', w / 2, h * .38);});
-      addIA({id: 'cabinet', u: CU1 + 1.1, v: 3.85, r: .7, label: () => ['看看展示柜', '奖杯、手办、签名键盘'], act: () => toast('展示柜', '鹭岛杯冠军奖杯、五个限量手办、一把签了名的机械键盘')});}
+      addIA({id: 'cabinet', u: CU1 + 1.1, v: 3.85, r: .7, label: () => ['看看展示柜', '奖杯、手办、签名键盘'], act: () => toast('展示柜', '鹭岛杯冠军奖杯、五个限量手办、一把签了名的机械键盘')});});
     // 街机（南墙）：机身、侧板 RGB、跑马灯牌、屏幕、摇杆和按钮
-    {const u = 11.6, cab = '#1a1030'; b(u - .36, u + .36, 0, 1.0, .14, .78, cab); b(u - .36, u + .36, .95, 1.06, .14, .98, cab); b(u - .36, u + .36, 1.06, 1.78, .14, .46, cab); b(u - .36, u + .36, 1.78, 2.0, .14, .6, cab);
+    f.rigid(11.6,0,()=>{const u = 11.6, cab = '#1a1030'; b(u - .36, u + .36, 0, 1.0, .14, .78, cab); b(u - .36, u + .36, .95, 1.06, .14, .98, cab); b(u - .36, u + .36, 1.06, 1.78, .14, .46, cab); b(u - .36, u + .36, 1.78, 2.0, .14, .6, cab);
       for (const s of [-1, 1]) gbox(u + s * .365 - .006, u + s * .365 + .006, .1, 1.95, .2, .74, rgb[2]);
       const mq = cvT(256, 72, (q, w, h) => {const g = q.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#ff3aa8'); g.addColorStop(1, '#ffb43a'); q.fillStyle = g; q.fillRect(0, 0, w, h); q.fillStyle = '#fff'; q.textAlign = 'center'; q.font = 'bold 38px "Microsoft YaHei",sans-serif'; q.fillText('环岛路狂飙', w / 2, 50);});
-      one(new T.PlaneGeometry(.7, .2), glow('#ffffff', {map: mq}), u, 1.89, .605); const scr = one(new T.PlaneGeometry(.6, .46), glow('#ffffff', {map: gameT(2)}), u, 1.42, .465);
+      one(new T.PlaneGeometry(.7, .2), glow('#ffffff', {map: mq}), u, 1.89, .605,Math.PI); const scr = one(new T.PlaneGeometry(.6, .46), glow('#ffffff', {map: gameT(2)}), u, 1.42, .465, Math.PI);
       Cy(u - .15, .98, .015, 1.06, 1.16, '#222', 8); Sp(u - .15, 1.18, .98, .035, '#e8323c', 1); for (const [du, c] of [[.05, '#ffe14a'], [.14, '#28d7f0'], [.23, '#7cff6a']]) Cy(u + du, .9, .025, 1.06, 1.08, c, 10);
       addSolid(u - .4, .1, u + .4, 1.05, 0, 2.0);
-      addIA({id: 'arcade', u, v: 1.5, r: .8, own: true, label: () => ['玩街机', '「环岛路狂飙」· 家里的免费玩'], act: race});}
+      addIA({id: 'arcade', u, v: 1.5, r: .8, own: true, label: () => ['玩街机', '「环岛路狂飙」· 家里的免费玩'], act: race});});
     // 看比赛的沙发（霓虹墙下）
-    FURN.sofa(fr(11.9, D - .17, 'S'), {w: 2.2, c: '#2a2a3a', leg: '#111', d: .85, pil: ['#28d7f0', '#e8323c']}); lightAt(11.9, 9.0, 2.2, 2.3);
-    // 灯带变色、星星闪、投影光束
+    FURN.sofa(fr(11.9, D - .22, 'S'), {w: 2.65, c: '#806052', leg: '#272631', d: .94, pil: ['#326879', '#c4a376']});
+    for(const dx of [-1.67,1.67]){
+      const x=WP.u(11.9)+dx, z=end-.56;
+      f.raw.Cy(x,z,.192,0,.04,brass,24); f.raw.Cy(x,z,.029,.04,.59,brass,12);
+      f.raw.Cy(x,z,.23,.59,.62,walnut,24); f.raw.Cy(x,z,.037,.62,.87,brass,16);
+      f.raw.Cy(x,z,.143,.83,1.01,f.shadeM,24); f.raw.lightAt(x,z,1.85,.96);
+    } lightAt(11.9, 9.0, 2.2, 2.3);
+    // 机位灯色固定，星星闪、投影光束
     (ctx.onFrame = ctx.onFrame || []).push(() => {if (!f.built() || !f.g.visible) return; const t = performance.now() / 1000;
-      rgb.forEach((m, k) => m.color.setHSL((t * .09 + k / 3) % 1, 1, .55)); st2.opacity = .55 + .45 * Math.sin(t * 1.9); st1.opacity = .8 + .2 * Math.sin(t * .7 + 1); beam.visible = !!tvO.on;});
+      st2.opacity = .55 + .45 * Math.sin(t * 1.9); st1.opacity = .8 + .2 * Math.sin(t * .7 + 1); beam.visible = !!tvO.on;});
   });
 
   // ---- 电竞房小游戏：瞄准训练（30 秒，点掉尽量多的靶子）；街机：pcgame.js 的「环岛路狂飙」----

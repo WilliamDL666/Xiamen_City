@@ -73,7 +73,7 @@ const SCORE = {
 };
 // ===================== 界面 =====================
 let SEQ = 0;                                                    // 每次打开用独立 id / 样式名，多实例互不干扰
-import {offerPractice, canvasBox} from './tutorial_lessons.js?v=804';
+import {offerPractice, canvasBox} from './tutorial_lessons.js?v=805';
 export function openTea(opts = {}) {
   const lesson = opts.lesson;
   if (!('_native' in opts) && !/[?&]oldlesson\b/.test(location.search))

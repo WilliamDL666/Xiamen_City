@@ -21,7 +21,7 @@ const THEMES = {
   swim: {bar: 'rgba(6,24,34,.62)', edge: 'rgba(110,214,255,.36)', main: '#6ed6ff', hot: '#dcf6ff', deep: '#2597c8', text: '#e2f7ff', sub: 'rgba(226,247,255,.60)', ink: '#06303f', glow: '110,214,255'},
 };
 let SEQ = 0;
-import {offerPractice} from './tutorial_lessons.js?v=804';
+import {offerPractice} from './tutorial_lessons.js?v=805';
 export function openRhythm(opts = {}) {
   const lesson = opts.lesson, swim = opts.mode === 'swim';
   if (!('_native' in opts) && !/[?&]oldlesson\b/.test(location.search))

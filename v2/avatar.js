@@ -9,8 +9,8 @@
 // 对外 ctx.avatar = {get(), set(look), mesh, snapshot(opts), profile(), setName(n), third(), setThird(on), hint(), tris(), walkCam(P, dt)}
 //   snapshot({w = 300, h = 380, bg = '#d6ebf7', frame = 'bust', look, type}) → 正脸半身照 dataURL（身份证用；frame: 'bust' 半身 / 'face' 脸 / 'full' 全身；bg: null 透明底）
 //   ctx.openCharCreate({first}) 打开捏脸换装界面（charcreate.js）；保存后发 ctx.emit('avatar', look)，改名发 ctx.emit('profile', profile)
-import {makeToy} from './toy.js?v=804';
-import {AV_DEFAULT, normLook, makeStage, countTris} from './avatar_parts.js?v=804';
+import {makeToy} from './toy.js?v=805';
+import {AV_DEFAULT, normLook, makeStage, countTris} from './avatar_parts.js?v=805';
 
 export function makeAvatar(ctx) {
   const {THREE, scene, camera, renderer} = ctx, TOY = makeToy(THREE), PI = Math.PI;
@@ -159,6 +159,14 @@ export function makeAvatar(ctx) {
     for (const s of M.stations) if (s.grp && P.y < s.G - .3 && Math.hypot(P.x - s.x, P.z - s.z) < 140) return s.grp;
     return null;
   };
+  let lastMirror=0;
+  function poseForMirror(P,now) {
+    if (!P || mode()==='third' || now===lastMirror) return;
+    const dt=Math.min(.08,(now-lastMirror)/1000);
+    lastMirror=now;
+    animate(P,dt);
+    holder.rotation.y=P.yaw;
+  }
   function walkCam(P, dt) {
     const walking = !ctx.getMode || ctx.getMode() === 'walk';
     if (walking) checkInside(P, dt);
@@ -247,7 +255,7 @@ export function makeAvatar(ctx) {
   }
 
   // ---------------- 捏脸界面入口 ----------------
-  ctx.openCharCreate = (opts = {}) => import('./charcreate.js?v=804').then(m => m.openCharCreate(ctx, opts)).catch(e => console.error('捏脸界面', e));
+  ctx.openCharCreate = (opts = {}) => import('./charcreate.js?v=805').then(m => m.openCharCreate(ctx, opts)).catch(e => console.error('捏脸界面', e));
   const titleGone = () => !document.getElementById('load') && !document.getElementById('xtitle');
   {const iv = setInterval(() => {
     if (!titleGone()) return; clearInterval(iv);
@@ -256,7 +264,7 @@ export function makeAvatar(ctx) {
   }, 400);}
 
   return ctx.avatar = {
-    wave, get: () => Object.assign({}, LOOK), set, mesh: holder, snapshot, profile, setName, walkCam, busy,
+    poseForMirror, wave, get: () => Object.assign({}, LOOK), set, mesh: holder, snapshot, profile, setName, walkCam, busy,
     third: () => mode() === 'third', setThird, toggle, inside: () => inside, glow, hint: () => !!rd('xm.avatarHint'), tris: () => body ? countTris(body) : 0, isNew,
   };
 }

@@ -1,3 +1,4 @@
+import {homeMirror} from './home_mirror.js?v=805';
 // ---------- 金尚小区 · 简装老房（生图建模 · 装修玩法第一批，2026-12-11）----------
 // 现实：金尚小区在湖里金尚路，1998 年左右建成，74 栋 1～7 层楼梯房，一梯两户、南北通透，66～96 ㎡ 的两房和小三房（安居客、房天下挂牌）。
 // 位置：卫星图核对过，游戏里这片是一排排板楼；换掉小区标签南边那栋（原来错猜成 55.7 米高的楼块）。
@@ -6,13 +7,13 @@
 // 室内是毛坯：水泥地、白腻子墙、灯泡吊在电线上；卫生间有坐便和淋浴、厨房有水泥台和水槽，主卧地上一张床垫（买下选定以后才有），能睡。
 // 进出：北面两个单元门按 F「上楼」（过场）到 3 楼楼梯间；楼梯间按 F 下楼。
 // 对外：ctx.homeJinshang = {fl, UNITS, pick(), choose(k), openPicker(), SITE, Y3, L2W, W2L}；装修（第二批起）按 UNITS[k] 的房间摆家具。
-import {makeFlat, makeWinLights, makeYardLights, FURN} from './home_flat.js?v=804';
-import {JS_K, jsWarp, jsFurn} from './home_plans.js?v=804';
-import {sharedUI} from './mall_act.js?v=804';
-import {SLOTS, TYPES, STYLES, STYLE_ORDER, slotPrice} from './decor_data.js?v=804';
-import {makeAppl} from './decor_appl.js?v=804';
-import {makePetParcels} from './decor_pet.js?v=804';
-import {makeDecorKit, FURN as DFURN, APPL, parcel, accentWall, curtains, ceilingLamp} from './decor_furn.js?v=804';
+import {makeFlat, makeWinLights, makeYardLights, FURN} from './home_flat.js?v=805';
+import {JS_K, jsWarp, jsFurn} from './home_plans.js?v=805';
+import {sharedUI} from './mall_act.js?v=805';
+import {SLOTS, TYPES, STYLES, STYLE_ORDER, slotPrice} from './decor_data.js?v=805';
+import {makeAppl} from './decor_appl.js?v=805';
+import {makePetParcels} from './decor_pet.js?v=805';
+import {makeDecorKit, FURN as DFURN, APPL, parcel, accentWall, curtains, ceilingLamp} from './decor_furn.js?v=805';
 
 const A = -13 * Math.PI / 180;   // 朝向（长边朝东偏南 13°）
 const K = JS_K;   // 生图建模 v781：×1.25（总策划 12-12；?oldhome 看放大前）
@@ -251,6 +252,12 @@ export function makeJinshang(ctx) {
       const w = s[6] || t.w, d = t.d, F = FACE[s[5]]; const bu = o + s[3] - F[0] * d / 2, bv = s[4] - F[1] * d / 2; K.at(bu, bv, F);
       let opt; if (s[2] === 'kitchen') {const line = F[0] ? 'u' : 'v', wc = line === 'u' ? bu - o : bv; opt = {gaps: openings(U).filter(q => q.line === line && Math.abs(q.c - wc) < .2 && !q.full).map(q => {const a = line === 'u' ? (q.a - bv) * F[0] : -(q.a - (bu - o)) * F[1], b = line === 'u' ? (q.b - bv) * F[0] : -(q.b - (bu - o)) * F[1]; return [Math.min(a, b) - .05, Math.max(a, b) + .05, q.y0];})};}
       DFURN[s[2]](K, st, w, d, opt);
+      if(s[2]==='vanity'){
+        const [depth,y,mw,mh] = st==='modern'?[.024,1.475,w,.75]:st==='wood'?[.035,1.5,.54,.54]:
+          st==='chinese'?[.039,1.45,w-.14,.7]:[.024,1.375+(w-.1)/4,w-.1,.55+(w-.1)/2];
+        homeMirror(ctx,grp,bu+F[0]*depth,y,-bv-F[1]*depth,Math.atan2(F[0],-F[1]),mw,mh,
+          {root:f.g,circle:st==='wood',arch:!['modern','wood','chinese'].includes(st)});
+      }
       if (SOLIDT[s[2]]) {const du = F[0] ? d / 2 : w / 2, dv = F[0] ? w / 2 : d / 2, x = [o + s[3] - du, s[4] - dv, o + s[3] + du, s[4] + dv, 0, s[2] === 'wardrobe' || s[2] === 'shelf' ? 2.3 : 1.0]; f.solids.push(x); R.sol.push(x);}
       if (s[2] === 'kitchen') hasKit = true; if (s[2] === 'bed2') {R.bed = st; R.matIA.u = o + s[3] + F[0] * (d / 2 + .45); R.matIA.v = s[4] + F[1] * (d / 2 + .45);}}
     if (!R.bed) {R.matIA.u = o + U.bed[0]; R.matIA.v = U.bed[1] - 1.3;}

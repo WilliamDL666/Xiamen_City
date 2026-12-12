@@ -4,9 +4,10 @@
 // A7 精修依据（生图建模 2026-11-30）：康莱德厦门官网和酒店设计报道——37~54 层，落地窗、浅色木饰面、柔和米色调、偏禅意；
 //   云上厦门 55F——360° 观景、咖啡和文创店、室内拍照点、多媒体互动。没找到大堂实拍细节的地方按同类空中大堂常见做法补。
 // 坐标：塔楼本地 (lx, lz) 和 landmarks.js / mall.js 一样（原点两塔中点、x 沿两塔连线）；y 是世界高度。
+import {homeMirror} from './home_mirror.js?v=805';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeToy} from './toy.js?v=804';
+import {makeToy} from './toy.js?v=805';
 
 export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分段建（开场后在后台跑，每段之间让出主线程给画面，不再一口气卡一秒）
   const {THREE, scene} = ctx, {TW, MALL, mesh} = o;
@@ -58,6 +59,11 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
   const signM = (txt, sub, bg = '#2b2a28', fg = '#e3c27a', w = 512, h = 128) => {const t = ctexC(cvs(w, h, q => {q.fillStyle = bg; q.fillRect(0, 0, w, h); q.fillStyle = fg; q.textAlign = 'center'; q.textBaseline = 'middle'; q.font = `bold ${sub ? 50 : 60}px "Microsoft YaHei",serif`; q.fillText(txt, w / 2, sub ? h * .4 : h / 2); if (sub) {q.font = `${Math.round(h * .18)}px Arial,sans-serif`; q.fillText(sub, w / 2, h * .8);}})); return M({map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .5}, false);};
 
   // =================== 几何攒起来合并 ===================
+  const suiteMeshes=[];
+  const suiteMirror=(lx,y,lz,ry,w,h,circle=false)=>{
+    const [x,z]=L2W(lx,lz);
+    homeMirror(ctx,scene,x,y,z,TH+ry,w,h,{circle,sources:suiteMeshes});
+  };
   const acc = new Map(), add = (geo, m) => {let a = acc.get(m); if (!a) acc.set(m, a = []); a.push(geo.index ? geo.toNonIndexed() : geo); return geo;};
   // 精修 A7：木、石、白漆这些硬材质的小家具也倒 1 段小圆角（≤3 厘米，最长边 3.2 米以内）；软包照旧 2 段
   const RND = new Set([woodM, marbleM, whiteM, darkM, blackM, coreM]);
@@ -86,7 +92,7 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
   const NOP = [], nop = (fl, x0, x1, z0, z1) => NOP.push([fl, Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1)]);
   // Blender 大件套件 assets/bld/conrad_kit.glb（tools/v2/bld/b_conrad_kit.py）：每件一个空物体，子网格按材质分；按名字取件、按材质并进下面的合并批次（一种材质一次绘制）
   const KP = {}, KM = new Map(), KB = {};
-  try {const g = await ctx.GL.loadAsync('../assets/bld/conrad_kit.glb?v=804'); g.scene.updateMatrixWorld(true); g.scene.traverse(o => {if (o.isMesh && o.parent) (KP[o.parent.name] = KP[o.parent.name] || []).push(o);});} catch (e) {console.warn('conrad_kit', e);}
+  try {const g = await ctx.GL.loadAsync('../assets/bld/conrad_kit.glb?v=805'); g.scene.updateMatrixWorld(true); g.scene.traverse(o => {if (o.isMesh && o.parent) (KP[o.parent.name] = KP[o.parent.name] || []).push(o);});} catch (e) {console.warn('conrad_kit', e);}
   const kmat = m0 => {let m = KM.get(m0.name); if (m) return m; const u = m0.userData || {};
     m = m0.name === 'k_mirror' ? M({color: '#d3e2e8', roughness: .08, metalness: .15, emissive: '#7f97a3', emissiveIntensity: .45}, false) : u.glass ? M({color: '#cfe6f0', transparent: true, opacity: .2, roughness: .05, metalness: .3, depthWrite: false}, false)
       : M({color: m0.color.clone(), roughness: m0.roughness, metalness: m0.metalness, emissive: u.lit ? m0.emissive.clone() : m0.color.clone(), emissiveIntensity: u.lit ? 1.25 : .07}, !u.lit);
@@ -190,7 +196,10 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
           add(new THREE.BoxGeometry(L, .12, .04).rotateY(Math.atan2(-(z1_ - z0_), x1_ - x0_)).translate((x0_ + x1_) / 2, y + .06, (z0_ + z1_) / 2), marbleM); add(new THREE.BoxGeometry(L, .015, .05).rotateY(Math.atan2(-(z1_ - z0_), x1_ - x0_)).translate((x0_ + x1_) / 2, y + .12, (z0_ + z1_) / 2), brassM);}}
       kit({y: y + .12}, 'tub', tbx, tbz, ta + PI / 2); blk(f, tbx - .75, tbx + .75, tbz - .75, tbz + .75);
       IA.push({f, x: tbx - Math.sin(ta) * 1.5, z: tbz - Math.cos(ta) * 1.5, r: 1.8, label: () => ['泡个澡', '窗边浴缸 · 看着海'], act: () => {const r = use({n: '泡澡', st: 40, mins: 30, cd: 180}); if (!r.ok) return; cutMid('<div style="font:600 34px Microsoft YaHei">♨</div><div style="margin-top:14px;font:15px Microsoft YaHei">45 层泡澡，窗外整片海</div>', 3, null, () => say('泡完澡', r.gain ? `泡了半个小时 · 体力 +${r.gain}` : '泡了半个小时 · 体力本来就是满的'));}});
-      const vz = WZ + 4.6; kit(f, 'vanity', WX - .42, vz, -PI / 2); blk(f, WX - .75, WX, vz - 1.3, vz + 1.3);
+      const vz = WZ + 4.6; if(kit(f, 'vanity', WX - .42, vz, -PI / 2)){
+        // conrad_kit 中双圆镜的中心间距 1.2 米，镜片朝客房西侧。
+        for(const dz of [-.6,.6])suiteMirror(WX-.161,y+1.6,vz+dz,-PI/2,.754,.754,true);
+      } blk(f, WX - .75, WX, vz - 1.3, vz + 1.3);
       // 东南角玻璃淋浴间：大理石地台、两面玻璃（留门）、顶喷 + 墙上龙头；东墙北头一架铜毛巾架
       {const a = WX - 2.1, b = WZ + 1.9; bx(a, WX - .08, y, y + .06, WZ + .08, b, marbleM); bx(a - .02, a + .02, y + .06, y + 2.1, WZ + .08, b, glassM); bx(a, WX - 1.0, y + .06, y + 2.1, b - .02, b + .02, glassM);
         for (const [x0_, x1_, z0_, z1_] of [[a - .03, a + .03, WZ + .08, b + .03], [a - .03, WX - 1.0, b - .03, b + .03]]) bx(x0_, x1_, y + 2.1, y + 2.13, z0_, z1_, brassM);
@@ -202,6 +211,7 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
       // 南墙里侧一条胡桃木矮柜（大理石台面、叠好的毛巾、藤编收纳篮、香薰），柜子上方一面长镜
       {const a = Math.max(xl + .7, cx - 23.5), b = D0 - .35, wal_ = M({color: '#7a5236', roughness: .5, emissive: '#26160a', emissiveIntensity: .2}); bx(a, b, y + .1, y + .8, WZ + .1, WZ + .58, wal_); bx(a - .03, b + .03, y + .8, y + .85, WZ + .08, WZ + .62, marbleM); bx(a, b, y, y + .1, WZ + .14, WZ + .54, darkStone);
         for (let k = 0; k < 3; k++) {const x = a + .5 + k * .32; for (let j = 0; j < 3; j++) bx(x - .13, x + .13, y + .85 + j * .07, y + .91 + j * .07, WZ + .2, WZ + .48, linenM);} cy(b - .45, WZ + .34, .16, .14, y + .85, y + 1.1, camelM, 14); cy(b - .9, WZ + .34, .05, .05, y + .85, y + 1.0, whiteM, 12);
+        suiteMirror((a+b)/2,y+1.8,WZ+.105,0,b-a-.4,1);
         bx(a + .2, b - .2, y + 1.3, y + 2.3, WZ + .08, WZ + .1, M({color: '#c9d6dc', metalness: .6, roughness: .08, emissive: '#3a4a55', emissiveIntensity: .25}, false)); bx(a + .16, b - .16, y + 2.3, y + 2.34, WZ + .08, WZ + .12, brassM); blk(f, a - .1, b + .1, WZ, WZ + .7);}}
     // ===== 康莱德精修：卧室隔墙东边一间步入式衣帽间 —— 隔墙上两组开放衣柜、北边新砌一道墙再一组、中间首饰中岛 =====
     {const PX = cx - 8.8, CZ1 = cz - 7.45;
@@ -797,7 +807,7 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
     for (const b of BL) if (b[0] === f && lx > b[1] && lx < b[2] && lz > b[3] && lz < b[4]) return true; return false;});
 
   // =================== 合并 ===================
-  let mi_ = 0; for (const [m, arr] of acc) {if (++mi_ % 6 === 0) await yieldT(); const me = new THREE.Mesh(mergeGeometries(arr), m); me.castShadow = !!m.userData.cast; me.receiveShadow = true; if (m.transparent) me.renderOrder = 2; scene.add(me);}
+  let mi_ = 0; for (const [m, arr] of acc) {if (++mi_ % 6 === 0) await yieldT(); const me = new THREE.Mesh(mergeGeometries(arr), m); me.castShadow = !!m.userData.cast; me.receiveShadow = true; if (m.transparent) me.renderOrder = 2; scene.add(me);suiteMeshes.push(me);}
 
   // 康莱德精修：夜里室内暖光 —— 不加真灯（性能预算：室内不用实时光），把地面、墙、天花、木饰面、布艺的自发光换成暖色、调亮一档；灯具材质再亮三成
   {const warm = new THREE.Color('#ffdcb8'), list = []; for (const m of acc.keys()) {if (m === blobM || m.transparent || !m.emissive) continue; list.push([m, m.emissive.clone(), m.emissiveIntensity, !!(m.userData.lit || m.emissiveIntensity >= 1), !!m.vertexColors]);}

@@ -4,9 +4,10 @@
 //   南侧（朝海）：台球 + 中秋博饼（厦门的博饼规则）、客房、健身房（跑步机、沙袋）
 //   中间：旋转楼梯、电梯厅、空中酒吧
 // 坐标同 penthouse.js：x 横向，z 朝海为正；y 从一楼地板算起，二楼地板在 U0。
+import {homeMirror} from './home_mirror.js?v=805';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makePCs} from './pcdesk.js?v=804';
-import {makePlayer, MEDIA} from './media.js?v=804';   // KTV 伴奏（玩法设计）   // 电竞房四台电脑：游戏桌面 + 四个小游戏（玩法设计）
+import {makePCs} from './pcdesk.js?v=805';
+import {makePlayer, MEDIA} from './media.js?v=805';   // KTV 伴奏（玩法设计）   // 电竞房四台电脑：游戏桌面 + 四个小游戏（玩法设计）
 
 export function buildUpper(K) {
   const {THREE, ctx, G, add, box, cyl, sph, disc, strip, shapeOf, ring, inRR, M, tex, cvs, rn, ht, hs, R, HH, CX, CZ0, CZ1, U0, UC, SX, SZ, SR0, SR1, HOLE, A0, TOT, PIE, Yf, W2L} = K;
@@ -64,9 +65,7 @@ export function buildUpper(K) {
   const blueM = M({color: '#2a5fb0', roughness: .3, emissive: '#0a1a3a', emissiveIntensity: .3});
   const bandM = M({color: '#3a3632', roughness: .45, side: DS}, false);
   const tmScrM = M({color: '#05121a', emissive: '#3fd0ff', emissiveIntensity: 1}, false);
-  const mirT = tex(cvs(128, 256, (q, w, h) => {const gr = q.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#d9dee2'); gr.addColorStop(.5, '#aab3ba'); gr.addColorStop(1, '#c9cfd4'); q.fillStyle = gr; q.fillRect(0, 0, w, h);
-    q.globalAlpha = .35; q.fillStyle = '#ffffff'; for (const [x, wd] of [[18, 22], [52, 8], [86, 30]]) {q.beginPath(); q.moveTo(x, 0); q.lineTo(x + wd, 0); q.lineTo(x + wd - 60, h); q.lineTo(x - 60, h); q.fill();} q.globalAlpha = 1;}));
-  const mir2M = M({map: mirT, metalness: .6, roughness: .08, envMapIntensity: .6, emissive: '#ffffff', emissiveMap: mirT, emissiveIntensity: .18}, false);   // 镜子：银灰渐变 + 几道斜光，别像窗户
+  const mirror = (w,h,ry,x,y,z) => homeMirror(ctx,G,x,U+y,z,ry,w,h);
   const blindM = M({map: tex(cvs(64, 64, (q, w, h) => {q.fillStyle = '#2a2830'; q.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 4) {q.fillStyle = `rgba(255,255,255,${.02 + rn() * .04})`; q.fillRect(x, 0, 2, h);}}), [3, 1]), roughness: 1, side: DS, emissive: '#0c0b10', emissiveIntensity: .3});
   const clothC = ['#ece6da', '#2b3a55', '#b9a27e', '#6f7f6a', '#d9d4cc', '#8a2f2f', '#1d1d20', '#c7b9a6', '#5d6f8a'].map(c => M({color: c, roughness: .95}));
   const matC = ['#6fb7a8', '#e08a6a', '#8a7fd0'].map(c => M({color: c, roughness: .9}, false));
@@ -229,7 +228,7 @@ export function buildUpper(K) {
     for (let k = 0; k < 10; k++) {const x = -10 + (k % 2) * .5 + .05, z = -16.1 + Math.floor(k / 2) * .6; add(new THREE.TorusGeometry(.04, .008, 4, 14).rotateX(PI / 2).translate(x, U + .81, z), k % 3 ? brassM : steelM); sp(x, .81, z, .03, k % 3 ? brassM : steelM, 1, .25, 1, 0);}
     for (const [a, b] of [[-10.3, -16.4], [-8.9, -16.4], [-10.3, -13.6], [-8.9, -13.6]]) bx(a - .02, a + .02, .86, .9, b - .02, b + .02, brassM);
     blk(-10.45, -8.75, -16.55, -13.45);
-    bx(-12.4, -12.385, .15, 2.55, -12.2, -10.8, brassM); pl(1.3, 2.3, PI / 2, -12.38, 1.35, -11.5, mir2M);
+    bx(-12.4, -12.385, .15, 2.55, -12.2, -10.8, brassM); mirror(1.3, 2.3, PI / 2, -12.38, 1.35, -11.5);
     bx(-12.4, -11.95, 0, .08, -21, -14, walnutM); bx(-12.42, -12.38, 0, 2.5, -21, -14, coveM);
     for (const y of [.5, 1.0, 1.5, 2.0]) {bx(-12.4, -11.95, y, y + .03, -21, -14, walnutM); for (let z = -20.7; z < -14.2; z += .7) {const c = clothC[(ci++) % clothC.length]; if (y < .9) bx(-12.3, -12.02, y + .03, y + .13, z - .14, z + .14, c); else bx(-12.32, -12.04, y + .03, y + .25 + rn() * .1, z - .16, z + .16, c);}}
     blk(-12.45, -11.85, -21.1, -13.9);
@@ -250,7 +249,7 @@ export function buildUpper(K) {
   // =================== 健身房（东南，朝海）===================
   const TMX = [10, 12.8], TMZ = 18.05;
   const belts = [];
-  {linX(DV, SZW, hs - .3, 1, M({color: '#dcdad5', roughness: .7}), .3); pl(7, 2.4, PI / 2, DV + .12, 1.45, 12.6, mir2M);
+  {linX(DV, SZW, hs - .3, 1, M({color: '#dcdad5', roughness: .7}), .3); mirror(7, 2.4, PI / 2, DV + .12, 1.45, 12.6);
     for (const x of TMX) {bx(x - .45, x + .45, 0, .16, TMZ - 1.05, TMZ + 1.05, darkM); const b = new THREE.Mesh(new THREE.PlaneGeometry(.7, 1.9).rotateX(-PI / 2).translate(x, U + .165, TMZ), beltM); G.add(b); belts.push(b);
       for (const s of [-1, 1]) {cy(x + s * .42, TMZ + .95, .03, .03, .16, 1.25, steelM, 8); bx(x + s * .42 - .025, x + s * .42 + .025, .98, 1.03, TMZ + .1, TMZ + .95, darkM);}
       bx(x - .42, x + .42, 1.12, 1.42, TMZ + .9, TMZ + 1.08, blackM); pl(.5, .18, PI, x, 1.3, TMZ + .89, tmScrM);
@@ -965,7 +964,7 @@ export function buildUpper(K) {
     for (const z of [14.3, 15.0, 15.7]) bx(sx - .2, sx - .06, .45, .8, z - .3, z + .3, z === 15 ? camelM : velvetM); blk(sx - .55, sx + .55, 13.5, 16.5);
     bx(2.6, 3.6, .36, .4, 14.4, 15.6, marbleM); for (const [a, b] of [[2.65, 14.45], [3.55, 14.45], [2.65, 15.55], [3.55, 15.55]]) bx(a - .02, a + .02, 0, .36, b - .02, b + .02, brassM); blk(2.5, 3.7, 14.3, 15.7);
     K.books(3.1, U + .4, 15.2, 2); sp(2.9, .46, 14.75, .07, orangeM, 1, 1, 1, 0); add(new THREE.PlaneGeometry(4.2, 3.4).rotateX(-PI / 2).translate(2.6, U + .02, 15), rugBedM);
-    bx(-5.85, -4.45, 0, .76, SZW + .12, SZW + .58, whiteM); bx(-5.88, -4.42, .76, .79, SZW + .1, SZW + .6, marbleM); bx(-5.75, -4.55, .9, 1.85, SZW + .1, SZW + .12, brassM); pl(1.1, .85, 0, -5.15, 1.375, SZW + .125, mir2M);
+    bx(-5.85, -4.45, 0, .76, SZW + .12, SZW + .58, whiteM); bx(-5.88, -4.42, .76, .79, SZW + .1, SZW + .6, marbleM); bx(-5.75, -4.55, .9, 1.85, SZW + .1, SZW + .12, brassM); mirror(1.1, .85, 0, -5.15, 1.375, SZW + .125);
     for (let k = 0; k < 4; k++) cy(-5.6 + k * .12, SZW + .4, .025, .02, .79, .88 + (k % 2) * .05, [whiteM, juiceM, brassM, M({color: '#d86f97'})][k], 8);
     cy(-5.15, SZW + 1.05, .2, .2, .42, .46, velvetM, 16); cy(-5.15, SZW + 1.05, .04, .06, 0, .42, brassM, 8); blk(-6.0, -4.3, SZW + .05, SZW + .7);
     cy(1.4, 21.7, .16, .16, 0, .03, brassM, 14); cy(1.4, 21.7, .015, .015, .03, 1.55, brassM, 6); cy(1.4, 21.7, .2, .26, 1.5, 1.8, linenM, 18); disc(1.4, 21.7, .19, U + 1.51, flM, 16); blk(1.2, 1.6, 21.5, 21.9);
