@@ -1,4 +1,5 @@
-﻿// v2/bbq.js
+import {offerKitchenLesson,kitchenAdapter} from './tutorial_native.js?v=796';
+// v2/bbq.js
 // 打工「夜市烤串」C 模式操作面板（外包任务书 21）：独立 Canvas 2D，不 import 项目里任何文件。
 // 用法：const g = openBBQ({level, scene, toast, onCustomer, onEnd, base, tipK}); g.close() 静默关闭，不回调。
 // scene:true → 画布全屏透明，只在屏幕下方约 44% 画摊位台面，左上角订单条、右上角记分牌，中间留给 3D 夜市；scene:false 画深色夜景底。
@@ -57,6 +58,7 @@ function loadArt(ext) { for (const n of ART_NAMES) { if (ART[n]) continue; const
 })();
 const hasArt = n => artState === 1 && !!(ART[n] && ART[n].complete && ART[n].naturalWidth); let SEQ = 0;
 export function openBBQ(opts = {}) {
+  if (!opts._lesson && !new URLSearchParams(location.search).has('oldlesson')) return offerKitchenLesson('bbq',opts,inner=>openBBQ(inner));
   const level = clamp(Math.round(Number(opts.level) || 1), 1, 5), cfg = LEVELS[level - 1];
   const kinds = SKEWERS.slice(0, clamp(cfg.kinds, 1, SKEWERS.length)), scene = !!opts.scene;
   const toast = typeof opts.toast === 'function' ? opts.toast : null;
@@ -159,7 +161,7 @@ export function openBBQ(opts = {}) {
     S.drag = null; S.tool = null; S.oid = 0; S.nextAt = .8; S.served = 0; S.satisfied = 0; S.skew = 0;
     S.tips = 0; S.tipR = 0; S.note = ''; S.noteT = 0; S.fx = []; S.smoke = []; S.nextFlare = rnd(8, 13);
     S.flare = null; S.spawnSmoke = 0; S.bagPulse = 0; S.tutOn = !tutSeen();
-    S.favorite = fx.regular();
+    S.favorite = (opts.training ? 'student' : fx.regular());
     fx.reset(); fx.sfx('sizzle', 0); fx.planSpecials();          // 高峰期 / 特殊订单按这一班重新排
     q('.end').hidden = true; last = performance.now() / 1000;
     call(toast, '上班打卡', '一个班 ' + SHIFT + ' 秒：两面都烤到金黄，照订单刷酱撒辣，凑齐一单出餐');
@@ -241,7 +243,7 @@ export function openBBQ(opts = {}) {
     addFx(LAY.bag.cx, LAY.bag.y + LAY.bag.h * .5, 'spark', 6);
     fx.sfx('seal', .7);
     if (spotOn) fx.perfect(sx, sy - 10 * LAY.u, '火候刚好！');
-    if (S.tutOn) { S.tutOn = false; try { localStorage.setItem('xm.job.bbq.tut', '1'); } catch (e) { /* 存不了就下次再教 */ } }
+    if (!opts.training && S.tutOn) { S.tutOn = false; try { localStorage.setItem('xm.job.bbq.tut', '1'); } catch (e) { /* 存不了就下次再教 */ } }
     if (tg.o.items.every(it => it.got)) completeOrder(tg.o);
     else note('装进袋子了：第 ' + tg.o.id + ' 单还差 ' + tg.o.items.filter(it => !it.got).length + ' 串');
   }
@@ -261,8 +263,10 @@ export function openBBQ(opts = {}) {
     if (o.special === 'big') { mul *= 1.5; specNote = '（大单 ×1.5）'; }
     if (o.special === 'delivery') { if (wait <= 45) { bonus = 5; specNote = '（外卖准时 +¥5）'; } else { mul *= .5; specNote = '（外卖超时，小费减半）'; } }
     const tipRaw = ok ? 2 + (wait <= 30 ? 1 : 0) + (lo >= .85 && hi <= 1.2 ? 1 : 0) : 0;
+    if (opts.training) {S.served++; if (ok) S.satisfied++; return;}
     const t0 = S.tips; S.tipR += ok ? fx.tip(tipRaw * mul) + bonus : 0; S.tips = Math.round(S.tipR * TIPK); const add = S.tips - t0;
-    S.served++; if (ok) S.satisfied++; S.skew += o.items.length;
+    S.served++; if (ok) S.satisfied++;
+    S.skew += o.items.length;
     S.orders = S.orders.filter(x => x !== o); S.bag = S.bag.filter(b => b.oid !== o.id);
     addFx(LAY.bag.cx, LAY.bag.y + LAY.bag.h * .4, ok ? 'spark' : 'puff', ok ? 16 : 8);
     fx.combo.hit(ok);
@@ -330,19 +334,19 @@ export function openBBQ(opts = {}) {
   function update(dt) {  // ---- 更新 ----
     S.dt = dt;
     fx.update(dt);
-    if (!S.ended) { fx.countdown(SHIFT - S.t); fx.clock(S.t); }    // 高峰期（第 60~90 秒）：横幅、节拍、小费翻倍
+    if (!S.ended) { fx.countdown(SHIFT - S.t); if(!opts.training) fx.clock(S.t); }    // 高峰期（第 60~90 秒）：横幅、节拍、小费翻倍
     {                                                     // 炉上还有串就一直「滋——」，串越多越响，窜火时更旺
       const nOn = S.slots.reduce((a, sk) => a + (sk ? 1 : 0), 0);
       fx.sfx('sizzle', !S.ended && nOn ? Math.min(.58, .16 + nOn * .055 + (S.flare ? .12 : 0)) : 0);
     }
-    if (!S.ended) { S.t += dt; if (S.t >= SHIFT) { S.t = SHIFT; finishShift(false); } }
+    if (!S.ended) { if(!opts.training)S.t += dt; if (S.t >= SHIFT) { S.t = SHIFT; finishShift(false); } }
     if (!S.ended) {
       if (S.orders.length < cfg.max && S.t >= S.nextAt) spawnOrder();
       for (let i = S.orders.length - 1; i >= 0; i--) if (S.t - S.orders[i].born >= (S.orders[i].limit || PATIENCE)) loseOrder(S.orders[i]);
       for (let i = 0; i < SLOT_N; i++) {
         const sk = S.slots[i]; if (!sk) continue;
         const boost = S.flare && Math.abs(i - S.flare.slot) <= 1 ? 2 : 1;
-        sk.p[sk.side] = Math.min(SKEWERS[sk.kind].t * (SHOW + .5), sk.p[sk.side] + dt * boost);
+        if (!opts.training || ratio(sk,sk.side)<1) sk.p[sk.side] = Math.min(SKEWERS[sk.kind].t * (SHOW + .5), sk.p[sk.side] + dt * boost);
         if (isBurnt(sk) && !sk.warned) { sk.warned = true; note('有串烤焦了！只能拖到垃圾桶', true); fx.sfx('meh', .7); }
       }
       for (let i = 0; i < SLOT_N; i++) {   // 烤炉上每串：滋滋冒烟、迸油星；焦了冒黑烟
@@ -769,7 +773,7 @@ export function openBBQ(opts = {}) {
     ctx.save(); ctx.fillStyle = bg; rr(x, y, w, h, h / 2); ctx.fill(); ctx.restore();
     txt(text, x + w / 2, y + h / 2, size, fg, 'center', 800);
   }
-  function drawHud() {  // ---- 画：右上角记分牌 ----
+  function drawHud() { if(opts.training)return;  // ---- 画：右上角记分牌 ----
     const r = LAY.hud, u = LAY.u;
     fx.setHud(r);
     ctx.save(); ctx.shadowColor = 'rgba(30,14,4,.35)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
@@ -922,7 +926,8 @@ export function openBBQ(opts = {}) {
     S.orders.length = 0; S.fx.length = 0; S.smoke.length = 0; S.slots = [];
     if (opts.debug) { try { if (window.__bbqDbg && window.__bbqDbg.S === S) delete window.__bbqDbg; } catch (e) {} }
   }
-  fit(); startShift();  // ---- 开跑 ----
+  fit(); startShift();if(opts.training){S.tutOn=false;S.orders=[{id:1,items:[{k:0,sauce:true,chili:true,got:null}],born:0,appear:1,limit:1e9,cid:'student'}];S.oid=1;S.nextAt=1e9;S.nextFlare=1e9;}
+  // ---- 开跑 ----
   if (opts.debug) window.__bbqDbg = {S: S, LAY: LAY, L: L, kinds: kinds, SKEWERS: SKEWERS};
   const tick = now => {
     if (closed) return;
@@ -931,7 +936,7 @@ export function openBBQ(opts = {}) {
     raf = requestAnimationFrame(tick);
   };
   raf = requestAnimationFrame(tick);
-  return {close() { close(); }};
+  return {close,lesson:opts.training?kitchenAdapter('bbq',S,key=>({tray:LAY.trayItems[0],slot:LAY.slots[S.slots.findIndex(Boolean)]||LAY.slots[0],sauce:LAY.sauce,chili:LAY.chili,serve:LAY.bag})[key],sk=>sideGood(ratio(sk,0))):null};
 }
 
 

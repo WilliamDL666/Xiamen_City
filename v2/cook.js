@@ -1,3 +1,4 @@
+import {offerKitchenLesson,kitchenAdapter} from './tutorial_native.js?v=796';
 // v2/cook.js
 // 打工「沙茶面后厨」C 模式操作面板（外包任务书 14）：独立 Canvas 2D，不 import 项目里任何文件。
 // 用法：const g = openCook({level, scene, toast, onCustomer, onEnd}); g.close() 静默关闭，不回调。
@@ -46,6 +47,7 @@ const bowlName = o => (o.dry ? '干拌 ' : o.family ? '全家福 ' : o.big2 ? '�
 let SEQ = 0;
 // ===================== 界面 =====================
 export function openCook(opts = {}) {
+  if (!opts._lesson && !new URLSearchParams(location.search).has('oldlesson')) return offerKitchenLesson('cook',opts,inner=>openCook(inner));
   const level = clamp(Math.round(Number(opts.level) || 1), 1, 5), cfg = LEVELS[level - 1];
   const scene = !!opts.scene;
   const toast = typeof opts.toast === 'function' ? opts.toast : null;
@@ -241,7 +243,7 @@ export function openCook(opts = {}) {
     S.fx.push({kind: 'lift', t: 0, x: s.x, y: s.y, items: s.items.slice()});
     if (allGood) fx.perfect(s.x, s.y - 8 * (LAY.u || 1), '刚好！'); else fx.sfx('meh', .8);
     if (allGood) note('全部刚好！', false); else note(allOld ? '烫老了' : allRaw ? '还没熟' : '有生有老', true);
-    if (S.tutOn) { S.tutOn = false; tutSeen(); }   // 第一次捞完就算学会，引导收起来
+    if (!opts.training && S.tutOn) { S.tutOn = false; tutSeen(); }   // 第一次捞完就算学会，引导收起来
     // 漏勺用完丢弃
     S.slots = S.slots.filter(x => x !== s);
   }
@@ -266,6 +268,7 @@ export function openCook(opts = {}) {
     const lastServe = !o || !o.big || (o.bigLeft || 1) <= 1;
     if (o) { if (o.big) o.bigLeft = Math.max(0, (o.bigLeft || 1) - 1); if (lastServe) { o.served = true; o.servedAt = S.t; } }
     S.served++; if (ok) S.satisfied++;
+    if (opts.training) return;
     const tipRaw = ok ? (wait <= 20 ? 3 : wait <= 32 ? 2 : 1) : 0, tipK0 = ok ? fx.tip(tipRaw * mul) + bonus : 0, tips0 = S.tips; S.tipR = (S.tipR || 0) + tipK0; S.tips = Math.round(S.tipR * TIPK); const tip = S.tips - tips0;
     call(onCustomer, {type: ok ? 'ok' : 'bad', order: o ? bowlName(o) : '出餐', tip, wait: +wait.toFixed(1)});
     note(ok ? '客人满意！' + (tip ? ' 小费 ¥' + tip : '') + specNote : '客人不太满意', !ok);
@@ -303,10 +306,10 @@ export function openCook(opts = {}) {
   function scallion() { if (!S.bowl || !S.bowl.items.length) { note('先捞面进碗', true); return; } S.bowl.scallion = true; S.scT = .6; fx.sfx('chop', .45); }
   // ===================== 主循环 =====================
   function tick(dt) {
-    S.t += dt; S.potT += dt;
-    fx.update(dt); fx.countdown(SHIFT - S.t);
+    if(!opts.training || S.slots.some(s=>s.cooking && slotBest(s)<1)) S.t += dt; S.potT += dt;
+    fx.update(dt); if(!opts.training) fx.countdown(SHIFT - S.t);
     fx.sfx('sizzle', S.slots.some(s => s.cooking) ? .38 : 0);   // 锅里一直咕嘟：有漏勺在锅里就「滋——」
-    fx.clock(S.t);                                               // 高峰期（第 60~90 秒）：横幅、节拍、小费翻倍
+    if(!opts.training) fx.clock(S.t);                                               // 高峰期（第 60~90 秒）：横幅、节拍、小费翻倍
     if (!S.accidentDone && S.t >= S.accidentAt) {                // 小意外：汤快干了
       S.accidentDone = true; S.soupLow = true; fx.sfx('meh', .8);
       note('汤快干了！点一下汤勺加一勺高汤', true); call(toast, '小意外', '锅里的汤快干了，点汤勺加高汤');
@@ -334,7 +337,7 @@ export function openCook(opts = {}) {
     S.bellT = Math.max(0, S.bellT - dt);
     if (S.noteT > 0) S.noteT -= dt;
     // 倒计时
-    if (!S.ended && S.t >= SHIFT) finish(false);
+    if (!opts.training && !S.ended && S.t >= SHIFT) finish(false);
   }
   // ===================== 结算 =====================
   function stars() {
@@ -523,7 +526,7 @@ export function openCook(opts = {}) {
     }
     ctx.restore();
   }
-  function drawHud(ctx) {
+  function drawHud(ctx) { if(opts.training)return;
     // 右上：已出 / 收入 / 剩余
     const x = W - 214, y = 16, w = 198, h = 74;
     LAY.hud = {x: x, y: y, w: w, h: h}; fx.setHud(LAY.hud);
@@ -746,7 +749,7 @@ export function openCook(opts = {}) {
         let s = S.slots.find(fresh); if (!s) s = slotNew(); if (!s) { note('漏勺用完了', true); return; }
         if (putItem(s, 'top', k)) {
           // 引导：第一碗看完就记住
-          if (!tutDone) { S.tutOn = true; }
+          if (!opts.training && !tutDone) { S.tutOn = true; }
         }
         return;
       }
@@ -793,8 +796,9 @@ export function openCook(opts = {}) {
   }
   // 开场：给第一个订单 + 引导
   S.nextAt = .8;
-  if (!tutDone) S.tutOn = true;
-  S.favorite = fx.regular(); S.accidentAt = rnd(52, 90); fx.planSpecials();   // 老顾客 / 小意外 / 特殊订单
+  if(opts.training){S.orders=[{id:1,top:[2],nd:0,t0:0,limit:1e9,cid:'student',need:2}];S.oid=1;S.nextAt=1e9;}
+  if (!opts.training && !tutDone) S.tutOn = true;
+  S.favorite = (opts.training ? 'student' : fx.regular()); S.accidentAt = opts.training?1e9:rnd(52, 90); fx.planSpecials();   // 老顾客 / 小意外 / 特殊订单
   raf = requestAnimationFrame(loop);
   // ===================== 关闭 =====================
   function close() {
@@ -808,5 +812,5 @@ export function openCook(opts = {}) {
   }
   window.xmCook = window.xmCook || {};
   window.xmCook[uid] = {close, S};
-  return {close};
+  return {close,lesson:opts.training?kitchenAdapter('cook',S,key=>({ticket:L.baskets[0],noodle:L.nood[0],top:L.tops[2],slot:S.slots[0]?{x:S.slots[0].x-30,y:S.slots[0].y-30,w:60,h:60}:null,soup:{x:L.spoon.x-20,y:L.spoon.y-20,w:40,h:40},scallion:{x:L.scallion.x-20,y:L.scallion.y-20,w:40,h:40},serve:{x:L.bell.x-20,y:L.bell.y-20,w:40,h:40}})[key]):null};
 }

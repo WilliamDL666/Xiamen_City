@@ -14,11 +14,11 @@
 //   .closed(id) → 原因 | null               第 ④ 步：暴雨时海上体验（'sea'）、摩天轮（'ferris'）、钓鱼（'fish…'）暂停；各模块开始前问一句
 //   ctx.pedK                                  0.45～1：下雨路人少（street.js 读）
 //   夜空：天空着色器里有 uniform float uCover（= cover），night_sky.js 用它把星星、月亮、流星压暗。
-import {makeWeatherFX} from './weather_fx.js?v=795';
+import {makeWeatherFX} from './weather_fx.js?v=796';
 export const WX_NAMES = {sunny: '晴', cloudy: '多云', overcast: '阴', drizzle: '小雨', storm: '暴雨', seafog: '海雾'};
 export const WX_ICONS = {sunny: '☀️', cloudy: '⛅', overcast: '☁️', drizzle: '🌦️', storm: '⛈️', seafog: '🌫️'};
 // 地编 12-13：GPT A 批天气图标（assets/ui/icons/wx_<kind>.png）；界面里用 wxImg(kind) 出 <img>，纯文字场合（提示条）照旧用 WX_ICONS 的 emoji
-export const WX_IMG = Object.fromEntries(Object.keys(WX_ICONS).map(k => [k, `../assets/ui/icons/wx_${k}.png?v=795`]));
+export const WX_IMG = Object.fromEntries(Object.keys(WX_ICONS).map(k => [k, `../assets/ui/icons/wx_${k}.png?v=796`]));
 export const wxImg = (k, px = 18) => WX_IMG[k] ? `<img src="${WX_IMG[k]}" alt="${WX_ICONS[k] || ''}" style="width:${px}px;height:${px}px;vertical-align:-4px;object-fit:contain">` : (WX_ICONS[k] || '');
 // 每种天气的参数（都是相对白天 / 黄昏 / 夜里原来那套的倍数或混合量）
 //   cover 云量  dark 云变暗  grey 天和雾发灰  fn/ff 雾近 / 远 ×  fl 雾亮度 ×  sun 阳光 ×  hemi 天光 ×  exp 曝光 ×  wgrey 海面发灰  rain 雨量  wet 地面湿

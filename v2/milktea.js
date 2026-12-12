@@ -1,3 +1,4 @@
+import {offerKitchenLesson,kitchenAdapter} from './tutorial_native.js?v=796';
 // v2/milktea.js
 // 打工「摇奶茶」C 模式操作面板（外包任务书 13）：独立 Canvas 2D，不 import 项目里任何文件。
 // 用法：const g = openMilkTea({level, scene, toast, onCustomer, onEnd}); g.close() 静默关闭，不回调。
@@ -47,6 +48,7 @@ const teaFull = o => TEA[o.tea].name + ' · ' + CUPS[o.cup].name + ' · ' + SUGA
 let SEQ = 0;
 // ===================== 界面 =====================
 export function openMilkTea(opts = {}) {
+  if (!opts._lesson && !new URLSearchParams(location.search).has('oldlesson')) return offerKitchenLesson('milktea',opts,inner=>openMilkTea(inner));
   const level = clamp(Math.round(Number(opts.level) || 1), 1, 5), cfg = LEVELS[level - 1];
   const scene = !!opts.scene;
   const toast = typeof opts.toast === 'function' ? opts.toast : null, onCustomer = typeof opts.onCustomer === 'function' ? opts.onCustomer : null, onEnd = typeof opts.onEnd === 'function' ? opts.onEnd : null;
@@ -140,7 +142,7 @@ export function openMilkTea(opts = {}) {
     S.sh = {pos: 0, vel: 0, good: 0, target: 0}; S.tutOn = !tutSeen();
     S.iceOut = false; S.iceRestock = 0; S.accidentAt = rnd(42, 78); S.accidentDone = false;   // 每班最多一次小意外
     S.autoShake = false; S.smearAng = null; S.sealDur = .5;
-    S.favorite = fx.regular();                                     // 老顾客：每班都可能来的同一位
+    S.favorite = (opts.training ? 'student' : fx.regular());                                     // 老顾客：每班都可能来的同一位
     fx.reset(); fx.planSpecials();                                 // 高峰期 / 特殊订单按这一班重新排
     q('.end').hidden = true; last = performance.now() / 1000;
     call(toast, '上班打卡', '一个班 ' + SHIFT + ' 秒，做好一杯拖到「出杯口」');
@@ -273,7 +275,9 @@ export function openMilkTea(opts = {}) {
     if (o.special === 'big') { mul *= 1.5; specNote = '（大单 ×1.5）'; }
     if (o.special === 'delivery') { if (waited <= 45) { bonus = 5; specNote = '（外卖准时 +¥5）'; } else { mul *= .5; specNote = '（外卖超时，小费减半）'; } }
     const tipRaw = ok ? 1 + (c.shake >= .92 ? 1 : 0) + (waited <= 14 ? 1 : 0) : 0, tip = ok ? fx.tip(tipRaw * mul) + bonus : 0;
-    S.served++; if (ok) S.satisfied++; const tips0 = S.tips; S.tipR = (S.tipR || 0) + tip; S.tips = Math.round(S.tipR * TIPK); const tipShown = S.tips - tips0;
+    S.served++; if (ok) S.satisfied++;
+    if (opts.training) return;
+    const tips0 = S.tips; S.tipR = (S.tipR || 0) + tip; S.tips = Math.round(S.tipR * TIPK); const tipShown = S.tips - tips0;
     o.happyT = .6;                                               // 客人换成笑脸、蹦一下再飘走
     const bigLast = !o.big || (o.bigLeft || 1) <= 1;
     if (o.big) o.bigLeft = Math.max(0, (o.bigLeft || 1) - 1);
@@ -297,7 +301,7 @@ export function openMilkTea(opts = {}) {
     if (!bigLast) note('大单还差 ' + o.bigLeft + ' 杯，接着做');
     call(onCustomer, {type: 'served', id: o.id, happy: ok});
     call(toast, ok ? '客人满意' : '客人不满意', '第 ' + o.id + ' 位：' + (ok ? (tipShown ? '小费 +¥' + tipShown + specNote : '谢谢') : errs[0]));
-    if (S.tutOn) { S.tutOn = false; try { localStorage.setItem('xm.job.milktea.tut', '1'); } catch (e) { /* 存不了就下次再教 */ } }
+    if (!opts.training && S.tutOn) { S.tutOn = false; try { localStorage.setItem('xm.job.milktea.tut', '1'); } catch (e) { /* 存不了就下次再教 */ } }
   }
   // ---- 结算 ----
   function finishShift(quit) {
@@ -351,10 +355,10 @@ export function openMilkTea(opts = {}) {
     fx.update(dt);
     if (!S.ended) fx.countdown(SHIFT - S.t);
     if (!S.ended) {
-      S.t += dt; S.spillCD = Math.max(0, S.spillCD - dt);
+      if(!opts.training) S.t += dt; S.spillCD = Math.max(0, S.spillCD - dt);
       if (S.t >= SHIFT) { S.t = SHIFT; finishShift(false); }
       if (!S.ended) {
-        fx.clock(S.t);                                               // 高峰期（第 60~90 秒）：横幅、节拍、小费翻倍
+        if(!opts.training) fx.clock(S.t);                                               // 高峰期（第 60~90 秒）：横幅、节拍、小费翻倍
         if (!S.accidentDone && S.t >= S.accidentAt) {                // 小意外：冰块用完了
           S.accidentDone = true; S.iceOut = true; fx.sfx('meh', .8);
           note('冰块用完了！点一下冰桶补货，等 3 秒', true); call(toast, '小意外', '冰块用完了，点冰桶补货');
@@ -793,7 +797,7 @@ export function openMilkTea(opts = {}) {
     });
   }
   // ---- 画：右上角记分牌 ----
-  function drawHud() {
+  function drawHud() { if(opts.training)return;
     const u = LAY.u, w = clamp(L.w * .235, 252, 360), h = 64 * u, x = L.w - w - Math.max(10, L.w * .012), y = L.h * .018;
     LAY.hud = {x: x, y: y, w: w, h: h}; fx.setHud(LAY.hud);
     ctx.save(); ctx.shadowColor = 'rgba(40,20,4,.26)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
@@ -1029,7 +1033,8 @@ export function openMilkTea(opts = {}) {
     S.orders.length = 0; S.fx.length = 0; S.cup = null; S.tr = [];
   }
   // ---- 开跑 ----
-  fit(); startShift();
+  fit(); startShift();if(opts.training){S.tutOn=false;S.orders=[{id:1,tea:0,jar:0,cup:0,sugar:1,ice:1,top:[0],born:0,appear:1,limit:1e9,cid:'student',line:.7}];S.oid=1;S.nextAt=1e9;S.accidentAt=1e9;}
+
   const tick = now => {
     if (closed) return;
     const dt = Math.min(.05, Math.max(0, now / 1000 - last)); last = now / 1000;
@@ -1038,5 +1043,5 @@ export function openMilkTea(opts = {}) {
   };
   raf = requestAnimationFrame(tick);
   if (opts.debug) window.__mtDbg = {S: S, LAY: LAY, L: L, TEA: TEA};   // 验收用：只有测试页传 debug 才会挂出来，关闭时删掉
-  return {close() { close(); }};
+  return {close,lesson:opts.training?kitchenAdapter('milktea',S,key=>({held:cupHit(),ticket:S.tr[0],cup:LAY.cupSlots[0],tea:LAY.jars[0],sugar:LAY.syrup,ice:LAY.ice,top:LAY.toppings[0],shake:LAY.shaker,seal:LAY.sealer,serve:LAY.serve})[key]):null};
 }
