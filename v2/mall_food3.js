@@ -2,7 +2,8 @@
 // 店名避开 Codex 中山路打工店「鹭岛茶语」「月华沙茶面」和夜市「阿海烧烤」。质感、玩法、教程跟 mall_food.js 的烤肉、火锅同一套：
 // 柜台 + 设备 + 菜单墙 + 店员 + 坐着的客人；「自己做」第一次进店默认出教程小卡片（foodTutorial，Codex 的 ctx.tutorial 好了自动切过去）
 // 接口同 makeYakiniku(ctx, H, F, w)：F 店框（原点门面中点、+v 往店里），w = {k, hw, D, name, where, floorY}
-import {foodKit, cookMat, patTex, puffs, noiseLoop, blip, doorWatch, receipt, cabinet, menuWall, foodTutorial, soupMat} from './mall_food.js?v=789';
+import {foodKit, cookMat, patTex, puffs, noiseLoop, blip, doorWatch, receipt, cabinet, menuWall, foodTutorial, soupMat} from './mall_food.js?v=790';
+import {fridge, tableSet, photoMenu, thumbsOf, dishOf, bake} from './food_props.js?v=790';
 
 const PI = Math.PI;
 const rep = (m, x, y) => {const t = m.map; if (t) {t.wrapS = t.wrapT = 1000; t.repeat.set(x, y); t.needsUpdate = true;} return m;};   // 1000 = RepeatWrapping
@@ -59,7 +60,8 @@ export function makeChuanr(ctx, H, F, w) {
   const coalM = KT.coal(), soot = M('#0c0a09', {roughness: .9, emissiveIntensity: 0}), blackT = M('#1d1d20', {roughness: .5, emissiveIntensity: .05});
   F.b(0, D / 2 + .1, 2 * hw - .3, .03, D - .2, 0, floorM);
   for (const sg of [-1, 1]) F.pl(sg * (hw - .17), D / 2 + .3, D - .7, 2.3, 1.25, brick, -sg * PI / 2);
-  menuWall(H, KT, F, hw, D, SHOP + ' · 自己烤 · 一份两串', ITEMS, '冷柜自取 · 孜然辣椒面免费 · 走时自动结账');
+  const KD = () => 'skewer';
+  photoMenu(H, KT, F, hw, D, SHOP + ' · 自己烤 · 一份两串', ITEMS, '冷柜自取 · 孜然辣椒面免费 · 走时自动结账', 'chuanr', thumbsOf(T, KT, cvs, ITEMS, KD));
   // 天花一串串暖光灯泡 + 红灯笼
   const bulbM = M('#ffe2a0', {emissive: '#ffcf70', emissiveIntensity: 1.6});
   for (const v of [1.6, 3.4, 5.2]) {F.b(0, v, 2 * hw - .6, .006, .006, 2.62, M('#222')); for (let i = 0; i < 9; i++) {const u = -hw + .5 + i * (2 * hw - 1) / 8; F.s(u, 2.56 - Math.sin(i / 8 * PI) * .08, v, .028, bulbM);}}
@@ -81,6 +83,7 @@ export function makeChuanr(ctx, H, F, w) {
     LG.add(coals);
     const heat = new T.Mesh(new T.PlaneGeometry(GW, GD).rotateX(-PI / 2), KT.glow('#ff5a10', .9)); heat.position.y = .735; heat.renderOrder = 3; LG.add(heat); heats.push(heat);
   }
+  TB.forEach((t, i) => tableSet(H, KT, F, t.u, t.v, .75, {seats: i ? [-1, 1] : [1], dv: .33, du: [-.25, .25], end: -1, half: .8, drinks: ['beer', 'beer']}));   // v790 桌面
   // 玩家桌：不锈钢托盘（生串）、两罐调料（孜然、辣椒面）、签筒、啤酒杯
   const P0 = TB[0], G = F.grp(P0.u, P0.v, 0, 0);
   const tray = new T.Group(); tray.position.set(.66, .752, .02); G.add(tray); tray.add(new T.Mesh(new T.BoxGeometry(.3, .012, .34), KT.metal('#c4c8cc', .25)));
@@ -97,7 +100,7 @@ export function makeChuanr(ctx, H, F, w) {
     const s = skewer(T, KT, {g: o.g, n: o.n0, gap: o.gap}, m); s.position.set(-.24 + j * .12, GY + o.y0, 0); G2.add(s);});}
   // ---------- 冷柜、收银台、烤串师傅、客人 ----------
   const CU = hw - .5, CV0 = 2.9, CV1 = 6.9;
-  cabinet(H, KT, F, k, CU, CV0, CV1, ITEMS, '冷 柜 自 取 · 一份两串');
+  fridge(ctx, H, KT, F, k, CU, CV0, CV1, ITEMS, '冷 柜 自 取 · 一份两串', KD);
   F.b(hw - 1.3, 1.25, 1.4, 1.0, .6, 0, M('#3a2418')); F.b(hw - 1.3, 1.25, 1.5, .05, .7, 1.0, KT.stone('#2e2e30')); F.b(hw - 1.6, 1.2, .3, .22, .25, 1.05, blackT);
   F.pl(hw - 1.3, .93, 1.3, .32, .55, boardTex(H, KT, 512, 128, '#7a1410', '#ffd27a', '扫码 · 走时结账'), 0); blk(k, ...F.p(hw - 1.3, 1.25), 1.6, .9, F.r);
   standP(k, F, hw - 1.3, 1.85, PI, 1, '#7a1410');
@@ -219,15 +222,13 @@ export function makeTeaDIY(ctx, H, F, w) {
     q.strokeStyle = TEAL; q.lineWidth = 6; for (let r = 0; r < 3; r++) {q.beginPath(); for (let x = 0; x <= W; x += 8) q.lineTo(x, Hh * (.6 + r * .1) + Math.sin(x / W * PI * 6 + r) * 8); q.stroke();}}), .4);
   for (const sg of [-1, 1]) F.pl(sg * (hw - .17), D / 2 + .3, D - .7, 1.2, .62, wave, -sg * PI / 2);
   const quartz = KT.stone('#f2efe8'), steel = KT.metal('#d4d7da', .22), white = M('#fbfaf7', {roughness: .35}), teal = M(TEAL, {roughness: .5, emissiveIntensity: .15}), glass = M('#e8f4f6', {transparent: true, opacity: .28, roughness: .05, depthWrite: false});
-  // 菜单灯箱（后墙）
-  {const c = cvs(1600, 448, (q, W, Hh) => {q.fillStyle = TEAL; q.fillRect(0, 0, W, Hh); q.fillStyle = '#f7f5f0'; q.fillRect(14, 14, W - 28, Hh - 28); q.fillStyle = TEAL; q.textAlign = 'center'; H.fit(q, SHOP + ' · 自己摇一杯', W * .8, 62, W / 2, 90);
-      const L = [['椰风奶茶', 12], ['乌龙鲜奶', 14], ['茉莉绿茶', 10], ['红茶拿铁', 14], ['珍珠 / 椰果', 2], ['芋圆 / 布丁', 2]];
-      q.textAlign = 'left'; L.forEach(([n, p], i) => {const x = 90 + (i % 3) * 490, y = 210 + Math.floor(i / 3) * 120; q.fillStyle = '#2b2a33'; H.fit(q, n, 330, 46, x, y); q.fillStyle = TEAL; H.fit(q, (i > 3 ? '+¥' : '¥') + p, 140, 40, x + 340, y, '');});
-      q.fillStyle = 'rgba(43,42,51,.6)'; q.textAlign = 'center'; H.fit(q, '前台拿杯 · 左边 DIY 吧台自己加料 · 两勺小料以内免费', W * .8, 30, W / 2, Hh - 30, '');});
-    F.pl(0, D - .07, Math.min(6.2, 2 * hw - 1.2), 1.74, 2.2, texM(c, .85), PI); F.b(0, D - .03, Math.min(6.4, 2 * hw - 1.0), 1.9, .04, 1.25, teal);}
+  // 菜单灯箱（后墙）：v790 换成带图位的（没图时用杯子模型现拍的小图）
+  {const MI = [{id: 'yefeng', n: '椰风奶茶', p: 12, c: '#d9b48c', top: '#3a2216'}, {id: 'wulong', n: '乌龙鲜奶', p: 14, c: '#c89a6a'}, {id: 'moli', n: '茉莉绿茶', p: 10, c: '#d8cc6a'},
+      {id: 'hongcha', n: '红茶拿铁', p: 14, c: '#b07a52', top: '#f4f2e4'}, {id: 'zhenzhu', n: '加 珍珠 / 椰果', p: 2, c: '#e2c8a0', top: '#3a2216'}, {id: 'yuyuan', n: '加 芋圆 / 布丁', p: 2, c: '#e8d8bc', top: '#9a7aa8'}];
+    photoMenu(H, KT, F, hw, D, SHOP + ' · 自己摇一杯', MI, '前台拿杯 · 左边 DIY 吧台自己加料 · 两勺小料以内免费', 'teadiy', thumbsOf(T, KT, cvs, MI, () => 'cup'), {bg: '#f7f5f0', gold: TEAL, ink: '#2b2a33', line: TEAL, board: TEAL});}
   // 前台（右半边，挨着门口）：石英台面、海浪色前脸、收银机、杯塔；后场一排设备
   const fu = hw - 1.6;
-  F.b(fu, 1.7, 2.6, 1.02, .6, 0, teal); F.b(fu, 1.7, 2.7, .05, .7, 1.02, quartz); F.pl(fu, 1.39, 1.6, .4, .6, boardTex(H, KT, 512, 128, TEAL, '#ffffff', SHOP, 'HAIFENG TEA'), 0);
+  F.b(fu, 1.7, 2.6, 1.02, .6, 0, teal); F.b(fu, 1.7, 2.7, .05, .7, 1.02, quartz); F.pl(fu, 1.39, 1.6, .4, .6, boardTex(H, KT, 512, 128, TEAL, '#ffffff', SHOP, 'YEFENG TEA'), 0);
   F.b(fu + .8, 1.75, .32, .25, .26, 1.07, M('#2b2b30')); F.pl(fu + .8, 1.61, .26, .15, 1.22, M('#9ad8f0', {emissive: '#9ad8f0', emissiveIntensity: .8}), PI);
   for (let i = 0; i < 6; i++) F.c(fu - .7, 1.75, .045, .038, 1.07 + i * .025, 1.22 + i * .025, glass, 14);
   blk(k, ...F.p(fu, 1.7), 2.8, .8, F.r);
@@ -239,7 +240,8 @@ export function makeTeaDIY(ctx, H, F, w) {
   standP(k, F, fu + .2, 2.35, PI, 1, TEAL); standP(k, F, fu - .8, 2.55, 0, 1, '#f4f1ea');
   // 座位：三张小圆桌 + 客人
   for (const [u, v] of [[1.0, 5.3], [2.7, 6.3], [-1.7, 6.4]]) {F.c(u, v, .3, .3, .72, .75, white, 20); F.c(u, v, .03, .03, 0, .72, steel, 8); F.c(u, v, .18, .18, 0, .02, steel, 14); blk(k, ...F.p(u, v), .7, .7, F.r);
-    F.c(u + .1, v - .05, .04, .034, .75, .88, glass, 12); F.c(u + .1, v - .05, .036, .031, .75, .85, M('#c8945a'), 12);}
+    F.c(u + .1, v - .05, .04, .034, .75, .88, glass, 12); F.c(u + .1, v - .05, .036, .031, .75, .85, M('#c8945a'), 12);
+    tableSet(H, KT, F, u, v, .75, {seats: [], end: -1, half: .13, tc: TEAL});}
   for (const [u, v] of [[1.0, 4.75], [2.7, 6.9], [-1.7, 5.85]]) {F.c(u, v, .19, .19, .42, .47, KT.wood('#d8c4a0', '#a88a60', {r: .5}), 18); F.c(u, v, .025, .025, 0, .42, steel, 8); F.c(u, v, .15, .15, 0, .015, steel, 14);}
   // 吊灯（奶白玻璃球）、绿植、侧墙霓虹字
   for (const [u, v] of [[1.0, 4.75], [2.7, 6.9], [-1.7, 5.85]]) {F.c(u, v, .004, .004, 2.05, 2.6, M('#222'), 4); F.s(u, 1.95, v, .14, M('#fff4dc', {emissiveIntensity: 1.1, roughness: .2}));}
@@ -409,7 +411,8 @@ export function makeShacha(ctx, H, F, w) {
   const wallT = rep(KT.texM(cvs(512, 512, (q, W) => {q.fillStyle = "#9a3a2a"; q.fillRect(0, 0, W, W); for (let r = 0; r < 16; r++) for (let i = -1; i < 9; i++) {const l = Math.random() * 30; q.fillStyle = `rgb(${160 + l},${68 + l * .4},${48 + l * .2})`; q.fillRect(i * 64 + (r % 2) * 32 + 2, r * 32 + 2, 60, 28);}
     q.fillStyle = '#f4f1ea'; q.fillRect(0, W * .62, W, W * .38); q.strokeStyle = '#d8d2c4'; q.lineWidth = 2; for (let y = W * .62; y < W; y += 24) {q.beginPath(); q.moveTo(0, y); q.lineTo(W, y); q.stroke();} for (let x = 0; x < W; x += 24) {q.beginPath(); q.moveTo(x, W * .62); q.lineTo(x, W); q.stroke();}}), .35), 3, 1);
   for (const sg of [-1, 1]) F.pl(sg * (hw - .17), D / 2 + .3, D - .7, 2.5, 1.25, wallT, -sg * PI / 2);
-  menuWall(H, KT, F, hw, D, SHOP + ' · 自己烫 · 按料计价', [...NOOD.slice(0, 1), ...TOPS.slice(0, 7)].map(o => Object.assign({}, o, {n: o.nd ? '面 / 米粉 / 面线（含汤）' : o.n})), '玻璃柜选料 · 左边自助烫面台 · 葱花醋免费 · 走时结账');
+  {const MI = [...NOOD.slice(0, 1), ...TOPS.slice(0, 9)].map(o => Object.assign({}, o, {id: o.nd ? 'mian' : o.id, n: o.nd ? '沙茶面（含汤）' : o.n}));
+    photoMenu(H, KT, F, hw, D, SHOP + ' · 自己烫 · 按料计价', MI, '玻璃柜选料 · 左边自助烫面台 · 面线米粉同价 · 葱花醋免费 · 走时结账', 'shacha', thumbsOf(T, KT, cvs, MI, o => o.nd ? 'noodle' : 'pan'), {bg: '#3a0e08', board: '#5a1a10'});}
   const woodT = KT.wood('#7a4a2a', '#3a1e0e', {r: .5, coat: .5}), steel = KT.metal('#d4d7da', .22), quartz = KT.stone('#e8e4dc'), cream = KT.glaze('#f4efe4'), glass = M('#e8f4f6', {transparent: true, opacity: .25, roughness: .05, depthWrite: false});
   const plaque = (u, v, t) => F.pl(u, v, .22, .7, 2.05, texM(cvs(96, 320, (q, W, Hh) => {q.fillStyle = '#5a2a14'; q.fillRect(0, 0, W, Hh); q.fillStyle = RED; q.fillRect(6, 6, W - 12, Hh - 12); q.fillStyle = GOLD; q.textAlign = 'center'; q.font = `bold 42px ${H.FONT}`; [...t].forEach((ch, i) => q.fillText(ch, W / 2, 60 + i * 52));}), .7), PI);
   // 前台明档（右半边）：玻璃料柜 + 大汤锅（沙茶汤）+ 煮面锅，老板娘站后面
@@ -417,7 +420,12 @@ export function makeShacha(ctx, H, F, w) {
   F.b(fu, 1.7, 2.6, .95, .6, 0, M(RED, {roughness: .6, emissiveIntensity: .15})); F.b(fu, 1.7, 2.7, .05, .7, .95, quartz);
   F.pl(fu, 1.39, 1.8, .36, .55, boardTex(H, KT, 640, 128, RED, GOLD, SHOP, '老 汤 · 现 烫'), 0);
   {const cu = fu - .45, cv = 1.7; F.b(cu, cv, 1.4, .3, .5, 1.0, glass); F.b(cu, cv, 1.42, .015, .52, 1.3, steel);
-    TOPS.forEach((o, i) => {const u = cu - .6 + (i % 5) * .3, v = cv - .1 + Math.floor(i / 5) * .22; F.b(u, v, .24, .03, .18, 1.0, steel); for (let j = 0; j < 6; j++) {const m = new T.Mesh(o.geo, M(o.r, {roughness: .35})); const g = F.grp(u + (j % 3 - 1) * .06, v + (Math.floor(j / 3) - .5) * .06, 1.04, j); g.add(m);}});}
+    // v790：一格一种料，不锈钢方盒装满，玻璃前沿贴价签；柜里一条灯带
+    const tmp = new T.Group(); TOPS.forEach((o, i) => {const row = i < 5 ? 1 : 0, col = row ? i : i - 5, u = cu - .56 + col * .28, v = cv - .11 + row * .2;
+      const d = dishOf(T, KT, cvs, o, 'pan'); d.scale.set(1.55, 1.1, 1.35); d.position.set(u, 1.0, v); tmp.add(d);
+      F.pl(u, cv - .253, .12, .05, row ? 1.255 : 1.04, KT.texM(cvs(192, 80, (q, W, Hh) => {q.fillStyle = '#fbfaf6'; q.fillRect(0, 0, W, Hh); q.fillStyle = '#c8281c'; q.fillRect(0, 0, W, 12); q.fillStyle = '#222'; q.textAlign = 'center'; H.fit(q, o.n + ' ¥' + o.p, W * .92, 40, W / 2, 58);}), .3), PI);});
+    const gB = F.grp(0, 0, 0, 0); for (const me of [...bake(T, tmp).children]) gB.add(me);
+    F.b(cu, cv + .2, 1.36, .01, .01, 1.28, M('#ffffff', {emissive: '#ffffff', emissiveIntensity: 1.5}));}
   const soupR = soupMat(T, KT.env, true, UT), soupW = soupMat(T, KT.env, false, UT);
   {const u = fu + .55, v = 2.95; F.c(u, v, .26, .24, .95, 1.3, steel, 24); const s = F.c(u, v, .24, .24, 1.25, 1.252, soupR, 28); F.c(u, v, .26, .26, 1.3, 1.31, KT.metal('#9aa0a6', .3), 24);
     F.c(fu + 1.15, 2.95, .22, .2, .95, 1.25, steel, 22); F.c(fu + 1.15, 2.95, .2, .2, 1.2, 1.202, soupW, 24);}
@@ -429,7 +437,8 @@ export function makeShacha(ctx, H, F, w) {
   // 座位：三张方木桌 + 长凳，桌上有吃剩的面
   for (const [u, v] of [[1.4, 5.2], [2.9, 6.5], [-1.0, 6.5]]) {F.b(u, v, .8, .04, .8, .72, woodT); for (const e of [-1, 1]) for (const f of [-1, 1]) F.b(u + e * .34, v + f * .34, .05, .72, .05, 0, woodT);
     for (const e of [-1, 1]) F.b(u, v + e * .6, .8, .42, .24, 0, woodT); blk(k, ...F.p(u, v), .9, 1.4, F.r);
-    F.c(u + .1, v, .09, .05, .76, .83, cream, 18); F.c(u + .1, v, .08, .08, .81, .812, soupR, 18);}
+    F.c(u + .1, v, .09, .05, .76, .83, cream, 18); F.c(u + .1, v, .08, .08, .81, .812, soupR, 18);
+    tableSet(H, KT, F, u, v, .76, {seats: [-1, 1], dv: .25, du: [-.15], end: 1, half: .28});}
   sitP(k, at(...F.p(1.4, 4.6), F.r, F.y), 0, 0); sitP(k, at(...F.p(2.9, 7.1), F.r + PI, F.y), .2, 0); sitP(k, at(...F.p(-1.0, 5.9), F.r, F.y), 0, 0);
   // ---------- 自助烫面台（左墙）：左边一锅开水 + 竹篓，中间碗，右边沙茶汤锅；组内 x 屏幕左 = +x，+z 朝墙 ----------
   const BU = -hw + .5, BV = 3.4, Gd = F.grp(BU, BV, 0, -PI / 2), BY = .9;

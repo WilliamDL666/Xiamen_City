@@ -1,0 +1,4 @@
+{
+  "_说明": "有正式菜品图就把文件名加进对应店的数组，菜单墙会自动换上；图放 assets/food/<店>/<菜>.jpg",
+  "yakiniku": [], "hotpot": [], "chuanr": [], "teadiy": [], "shacha": []
+}
