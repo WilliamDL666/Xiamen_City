@@ -7,9 +7,10 @@
 //   · 地面：书店、家居、童装木地板，数码浅灰石材；背景墙发光店名；吊顶射灯光锥 + 货架上的光斑（和店面装饰同一套叠加材质）
 //   · 细节：价签、海报、绿植、收银台上的 POS 机和购物袋；家居店直接用装修系统 decor_furn.js 的沙发、床、柜子、灯（一组一组样板间）
 // 挡人：sm_in.js 的 blk(u, v, 宽, 深)
-import {MENUS} from './mall_act.js?v=798';
-import {makeFolk} from './toyfolk.js?v=798';
-import {makeDecorKit, FURN} from './decor_furn.js?v=798';
+import {makeProps, fineProps} from './props.js?v=799';
+import {MENUS} from './mall_act.js?v=799';
+import {makeFolk} from './toyfolk.js?v=799';
+import {makeDecorKit, FURN} from './decor_furn.js?v=799';
 
 const goods = (n, p, d, id) => ({n, p, kind: 'bag', id: 'sm_' + id, d});
 Object.assign(MENUS, {
@@ -104,7 +105,7 @@ function mergeAll(T, arr) {
 
 // ---------- 一家店的「店内坐标系」：x = u（必要时翻成 −u 免得镜像），y 向上，z = v ----------
 function shopFrame(o) {
-  const T = o.T, w = o.w;
+  const T = o.T, w = o.w, props = makeProps(o.ctx);
   let ax = [w.tx, w.tz]; const az = [-w.nx, -w.nz];
   const sgn = (-ax[1] * az[0] + ax[0] * az[1]) >= 0 ? 1 : -1;   // (ax × up)·az = (−ax.z, ax.x)·az 要为正，不然镜像（字会反）：反了就把 x 轴翻过来、u 取负
   if (sgn < 0) ax = [-ax[0], -ax[1]];
@@ -128,9 +129,10 @@ function shopFrame(o) {
     poolY: (u, v, y, s) => {const g = new T.PlaneGeometry(s, s); g.rotateX(-Math.PI / 2); g.translate(U(u), y, v); push(sh.M.pool, g);},
     poolX: (u, v, y, s) => {const g = new T.PlaneGeometry(s, s * 1.3); g.rotateY(sideRot(u)); g.translate(U(u), y, v); push(sh.M.pool, g);},   // 侧面货架上的光斑
     // 实例化：geo 单位尺寸，list = [{u, y, v, sx, sy, sz, ry, c}]
-    inst: (geo, mat, list) => {if (!list.length) return; const im = new T.InstancedMesh(geo, mat, list.length), q = new T.Quaternion(), e = new T.Euler(), m4 = new T.Matrix4();
+    inst: (geo, mat, list, type, anchors = list) => {if (!list.length) return; const im = new T.InstancedMesh(geo, mat, list.length), q = new T.Quaternion(), e = new T.Euler(), m4 = new T.Matrix4();
       list.forEach((it, i) => {e.set(0, (it.ry || 0) * sgn, 0); q.setFromEuler(e); m4.compose(new T.Vector3(U(it.u), it.y, it.v), q, new T.Vector3(it.sx || 1, it.sy || 1, it.sz || 1)); im.setMatrixAt(i, m4); im.setColorAt(i, col.set(it.c || '#ffffff'));});
-      im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.frustumCulled = false; G.add(im);},
+      im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.frustumCulled = !legacy; if (!legacy) im.computeBoundingSphere(); G.add(im);
+      if (type) props.register(G, sgn, im, anchors, type);},
     // 背景墙发光店名（透明底、发光字 + 一圈柔光），面朝门口（−v）
     neon: (text, u, y, v, wd, colr) => {const c = document.createElement('canvas'); c.width = 1024; c.height = 192; const g = c.getContext('2d'); g.font = 'bold 170px "Microsoft YaHei","PingFang SC",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.shadowColor = colr; g.shadowBlur = 36; g.fillStyle = colr; for (let k = 0; k < 2; k++) g.fillText(text, 512, 100); g.shadowBlur = 0; g.fillStyle = '#ffffff'; g.globalAlpha = .8; g.fillText(text, 512, 100);
@@ -144,7 +146,7 @@ function shopFrame(o) {
       F.box(sh.M.vc, u - wu / 2 + .3, 1.04, v, .26, .18, .2, '#202326'); F.box(sh.M.glow, u - wu / 2 + .3, 1.15, v - .06, .2, .1, .01, '#7fd3ff');   // POS 机 + 亮屏
       for (let i = 0; i < 3; i++) F.box(sh.M.vc, u + wu / 2 - .3 - i * .22, 1.04, v + .05, .18, .28, .09, i === 1 ? '#f4efe6' : o.S.col[0]);   // 购物袋（店的颜色）
       o.blk(u, v, wu, .62);},
-    flush: () => {for (const [m, arr] of BK) {const g = arr.length > 1 ? mergeAll(T, arr) : arr[0]; if (!g.attributes.normal) g.computeVertexNormals(); const me = new T.Mesh(g, m); me.frustumCulled = false; if (m.blending === T.AdditiveBlending) me.renderOrder = 2; G.add(me);}
+    flush: () => {for (const [m, arr] of BK) {const g = arr.length > 1 ? mergeAll(T, arr) : arr[0]; if (!g.attributes.normal) g.computeVertexNormals(); const me = new T.Mesh(g, m); me.frustumCulled = !legacy; if (m.blending === T.AdditiveBlending) me.renderOrder = 2; G.add(me);}
       (o.host || o.ctx.scene).add(G); G.updateMatrixWorld(true); cullAdd(o.ctx, G, o.T);},   // 商场组没有变换（单位矩阵），挂上去坐标不变
   };
   return F;
@@ -185,7 +187,7 @@ export const SHOPKIT = {
     F.poster((g, w, h) => {g.fillStyle = '#2f4a3a'; g.fillRect(0, 0, w, h); g.fillStyle = '#f2e6c8'; g.font = 'bold 34px sans-serif'; g.textAlign = 'center'; g.fillText('新书上架', w / 2, 60); g.font = '20px sans-serif'; g.fillText('闽南文化 · 城市漫步', w / 2, 100); g.fillStyle = '#d9b26a'; g.fillRect(40, 130, w - 80, h - 170);}, -hw + 1.7, 1.7, .3, .8, 1.1);
     F.plant(-hw + 1.3, 1.3); F.plant(hw - 1.3, D - 1.3, .9);
     F.counter(hw - 2.1, 1.9, 1.5, '#5a3b24');
-    F.inst(new o.T.BoxGeometry(1, 1, 1), M.book, books);
+    F.inst(new o.T.BoxGeometry(1, 1, 1), M.book, books, 'book/spine1,spine2,spine3,spine4,spine5');
     F.flush(); staffAt(o, hw - 2.1, 2.5); staffAt(o, 0, D - 1.8);},
 
   // ---- 海峡数码：浅灰石材地面，两侧配件墙挂满（实例化），后墙一排亮屏，三张体验台上的设备都亮屏，门口收银台 ----
@@ -198,9 +200,15 @@ export const SHOPKIT = {
       o.blk(uF, (1.2 + D - .4) / 2, .5, D - 1.6);}
     F.box(M.vc, 0, .2, D - .18, 2 * hw - 1.6, 2.9, .1, '#0f141c');   // 后墙黑色背板 + 四块亮屏
     for (let i = 0; i < 4; i++) {const uc = -hw + 1.4 + (i + .5) * (2 * hw - 2.8) / 4; F.box(M.screen, uc, 1.0, D - .24, (2 * hw - 2.8) / 4 - .2, 1.6, .02);}
+    const devices = [], frames = [], displays = [], bases = [];
     for (const [uc, vc, wd] of [[-2.4, 3.6, 3.0], [2.4, 3.6, 3.0], [0, 6.4, 4.4]]) {F.box(M.vc, uc, 0, vc, wd, .9, 1.0, '#f7f8fa'); F.box(M.vc, uc, .9, vc, wd, .02, 1.0, '#e6e9ee'); o.blk(uc, vc, wd, 1.0);
       const n = Math.floor(wd / .5); for (let i = 0; i < n; i++) {const pu = uc - wd / 2 + .25 + i * (wd - .5) / (n - 1), k = i % 3;
-        if (k === 0) {F.box(M.vc, pu, .92, vc, .34, .015, .24, '#c8ccd2'); F.box(M.vc, pu, .92, vc + .12, .34, .23, .015, '#1a1d22'); F.box(M.screen, pu, .94, vc + .11, .3, .19, .006);}   // 笔记本（屏亮）
+        if (!legacy) {
+          devices.push({u:pu, y:.92, v:vc, prop:k===0?'laptop':k===2?'tablet':'phone'+(1+Math.floor(i/3)%3)});
+          frames.push({u:pu,y:k===0?1.035:.916,v:k===0?vc+.12:vc,sx:[.34,.1,.2][k],sy:k===0?.23:.012,sz:[.015,.19,.26][k],c:'#1a1d22'});
+          displays.push({u:pu,y:k===0?1.035:.927,v:k===0?vc+.11:vc,sx:[.3,.085,.18][k],sy:k===0?.19:.004,sz:[.006,.17,.24][k]});
+          bases.push({u:pu,y:.9275,v:vc,sx:k===0?.34:.001,sy:.015,sz:k===0?.24:.001,c:'#c8ccd2'});
+        } else if (k === 0) {F.box(M.vc, pu, .92, vc, .34, .015, .24, '#c8ccd2'); F.box(M.vc, pu, .92, vc + .12, .34, .23, .015, '#1a1d22'); F.box(M.screen, pu, .94, vc + .11, .3, .19, .006);}   // 笔记本（屏亮）
         else {F.box(M.vc, pu, .91, vc, k === 1 ? .1 : .2, .012, k === 1 ? .19 : .26, '#1a1d22'); F.box(M.screen, pu, .925, vc, k === 1 ? .085 : .18, .004, k === 1 ? .17 : .24);}}   // 手机 / 平板（屏亮）
       F.spot(uc, vc, Hc - .05, .9, .85); F.box(M.vc, uc + wd / 2 - .2, .9, vc - .45, .14, .1, .02, '#ffffff');}   // 价签
     F.neon(o.S.name, 0, Math.min(3.35, Hc - .55), D - .16, 2.8, '#7fd3ff');
@@ -208,6 +216,9 @@ export const SHOPKIT = {
     F.plant(hw - 1.3, 1.3, .9);
     F.counter(-hw + 2.1, 1.9, 1.5, '#e9ecf0');
     F.inst(new o.T.BoxGeometry(1, 1, 1), M.inst, packs);
+    F.inst(new o.T.BoxGeometry(), M.inst, frames, 'digital/phone1', devices);
+    F.inst(new o.T.BoxGeometry(), M.screen, displays, 'digital/hide', devices);
+    F.inst(new o.T.BoxGeometry(), M.inst, bases, 'digital/hide', devices);
     F.flush(); staffAt(o, -hw + 2.1, 2.5); staffAt(o, 1.4, 5.0);},
 
   // ---- 童趣衣橱：木地板 + 彩色地毯，两侧双层挂衣杆挂满（T 恤、裤子、裙子三种形状实例化），中间圆形展台 + 小模特，后墙玩偶格子，门口收银台 ----
@@ -240,6 +251,7 @@ export const SHOPKIT = {
     F.floor(M.oakLight, -hw + .06, hw - .06, .06, D - .06, .012, 1.6);
     // decor_furn：家具坐标 x = u'、z = −v'；包一层转 180° 的组 → 放到店内 (u, v) 用 at(−u·sgn, v)，朝向 (du, dv) 用 [−du·sgn, dv]
     let kit = null; try {kit = makeDecorKit(o.ctx, {lampM: new T.MeshBasicMaterial({vertexColors: true, toneMapped: false})});} catch (e) {console.warn('家居店：装修家具没起来', e);}
+    o.ctx.props.register(F.G,F.sgn,null,[{u:hw-2.78,y:1.04,v:1.52}], 'home/plant');
     const sub = new T.Group(); sub.rotation.y = Math.PI; F.G.add(sub);
     const put = (type, st, u, v, du, dv, w, d) => {if (!kit || !FURN[type]) return; try {const K = kit.begin(); K.at(-u * F.sgn, v, [-du * F.sgn, dv]); FURN[type](K, st, w, d); K.flush(sub);} catch (e) {console.warn('家居店', type, e);}};
     // 12-12 总策划返修：正中一整组客厅样板间正对门口（沙发靠后墙、茶几、地毯、落地灯），卧室、餐厅往中间收，地板换浅色
@@ -290,10 +302,10 @@ export const SHOPKIT = {
     F.neon(o.S.name, 0, Math.min(3.1, Hc - .6), D - .2, 2.6, '#f2cf7a');
     F.poster((g, w, h) => {g.fillStyle = '#1a1a1f'; g.fillRect(0, 0, w, h); g.strokeStyle = '#e2bf72'; g.lineWidth = 4; g.strokeRect(14, 14, w - 28, h - 28); g.fillStyle = '#e2bf72'; g.font = 'bold 30px serif'; g.textAlign = 'center'; g.fillText('海誓 · 对戒', w / 2, h / 2 - 10); g.font = '18px serif'; g.fillText('DIAMOND RINGS', w / 2, h / 2 + 24);}, -hw + 1.8, 1.8, .3, .8, 1.1);
     F.plant(-hw + .7, 1.2, .9); F.counter(hw - 2.4, 1.5, 1.2, '#1a1a1f');
-    F.inst(new T.TorusGeometry(.04, .011, 6, 16).rotateX(Math.PI / 2), M.gold, rings);
+    F.inst(new T.TorusGeometry(.04, .011, 6, 16).rotateX(Math.PI / 2), M.gold, rings, 'jewel/ring1,ring2,ring3,ring4');
     F.inst(new T.IcosahedronGeometry(.026, 0), M.gem, gems);
     F.inst(new T.CylinderGeometry(.02, .02, .006, 10), M.gold, pend);
-    F.inst(new T.CylinderGeometry(.045, .045, .014, 16), M.silver, watch);
+    F.inst(new T.CylinderGeometry(.045, .045, .014, 16), M.silver, watch, 'jewel/watch1,watch2,watch3,watch4');
     F.inst(new T.PlaneGeometry(1, 1), M.spark, sp1); F.inst(new T.PlaneGeometry(1, 1), M.spark2, sp2);
     twinkle(o.ctx, F.sh);
     F.flush(); staffAt(o, 0, D - 1.1); staffAt(o, -hw + 1.9, 4.8, true);},
@@ -315,8 +327,8 @@ export const SHOPKIT = {
     F.box(M.glow, 0, .9, D - .16, 4.0, 2.0, .02, '#ffd6e4'); F.poster((g, w, h) => {const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#f6c6d6'); gr.addColorStop(1, '#f9e6d8'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = '#b0456a'; g.font = 'bold 30px serif'; g.textAlign = 'center'; g.fillText('海盐 · 鼠尾草', w / 2, h / 2 - 6); g.font = '16px serif'; g.fillText('新香上市', w / 2, h / 2 + 24); g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(w / 2 - 14, h / 2 + 40, 28, 50);}, 0, 1.9, D - .19, 3.6, 1.8);
     F.neon(o.S.name, 0, Math.min(3.25, Hc - .5), D - .2, 2.6, '#ff8fb6');
     F.plant(hw - 1.2, 1.2, .8); F.counter(-hw + 1.9, 1.6, 1.3, '#f0c6d2');
-    F.inst(new T.CylinderGeometry(.035, .04, .1, 10), M.instGloss, bot);
-    F.inst(new T.BoxGeometry(.05, .1, .05), M.instGloss, lip);
+    F.inst(new T.CylinderGeometry(.035, .04, .1, 10), M.instGloss, bot, 'beauty/perfume1,perfume2,serum,perfume3,cream,perfume4');
+    F.inst(new T.BoxGeometry(.05, .1, .05), M.instGloss, lip, 'beauty/lipstick');
     F.flush(); staffAt(o, -hw + 1.9, 2.2); staffAt(o, 1.6, 5.0);},
 
   // ---- 浪潮运动：木地板，左墙鞋墙（一格一只鞋，鞋底 + 鞋面实例化），右墙挂球衣（球衣形状实例化），中间长凳 + 展台（篮球、足球），后墙海报 + 橙色发光店名 ----
@@ -338,18 +350,18 @@ export const SHOPKIT = {
     F.neon(o.S.name, -1.6, Math.min(3.2, Hc - .55), D - .2, 2.4, '#ff7a3d');
     F.counter(hw - 2.6, 1.6, 1.3, '#15181c');
     const TEE = (() => {const sh = new T.Shape(), P_ = [[-.12, -.2], [.12, -.2], [.12, .06], [.2, .02], [.24, .1], [.13, .2], [.05, .2], [0, .17], [-.05, .2], [-.13, .2], [-.24, .1], [-.2, .02], [-.12, .06]]; sh.moveTo(...P_[0]); for (const p of P_.slice(1)) sh.lineTo(...p); const g = new T.ExtrudeGeometry(sh, {depth: .02, bevelEnabled: false}); g.translate(0, 0, -.01); g.rotateY(Math.PI / 2); return g;})();
-    F.inst(new T.BoxGeometry(1, 1, 1), M.inst, sole); F.inst(new T.BoxGeometry(1, 1, 1), M.inst, upper); F.inst(TEE, M.cloth, tee); F.inst(new T.IcosahedronGeometry(1, 2), M.inst, balls);
+    F.inst(new T.BoxGeometry(1, 1, 1), M.inst, sole, 'sport/runner1,runner2,runner3,court4,court5,court6,skate7,skate8'); F.inst(new T.BoxGeometry(1, 1, 1), M.inst, upper, 'sport/hide', sole); F.inst(TEE, M.cloth, tee); F.inst(new T.IcosahedronGeometry(1, 2), M.inst, balls);
     F.flush(); staffAt(o, hw - 2.6, 2.2); staffAt(o, -1.2, 5.4);},
 
   // =================== 万象城原有 6 家：原摆法之后补满（木地板 / 石材、射灯、发光店名、补货、绿植；不挡店门和交互点）===================
   mx_market(o) {const F = shopFrame(o), {M} = F.sh, r = F.sh.rnd, hw = o.hw, D = o.D, Hc = o.Hc, T = o.T, goodsL = [];
     F.floor(M.stone, -hw + .06, hw - .06, .06, D - .06, .02, 1.0);
-    for (const u of [-5, -1.5, 2]) {if (Math.abs(u) > hw - 1) continue; for (let l = 0; l < 4; l++) for (const s of [-1, 1]) {let v = 6.4 - 2.45; while (v < 6.4 + 2.45) {const wd = .07 + r() * .08, hh = .13 + r() * .1; goodsL.push({u: u + s * .52, y: .2 + l * .4 + hh / 2, v: v + wd / 2, sx: .1, sy: hh, sz: wd, c: pickR(r, ['#e94b3c', '#f2b134', '#4caf50', '#3d7cc9', '#f4f1ea', '#8e5cc4', '#ff8a3d', '#2f8f83', '#d94f87', '#f7d046'])}); v += wd + .01;}}
+    for (const u of [-5, -1.5, 2]) {if (Math.abs(u) > hw - 1) continue; for (let l = 0; l < 4; l++) for (const s of [-1, 1]) {let v = 6.4 - 2.45; while (v < 6.4 + 2.45) {const wd = .07 + r() * .08, hh = .13 + r() * .1; goodsL.push({face:s*Math.PI/2, u: u + s * .52, y: .2 + l * .4 + hh / 2, v: v + wd / 2, sx: .1, sy: hh, sz: wd, c: pickR(r, ['#e94b3c', '#f2b134', '#4caf50', '#3d7cc9', '#f4f1ea', '#8e5cc4', '#ff8a3d', '#2f8f83', '#d94f87', '#f7d046'])}); v += wd + .01;}}
       F.spot(u, 4.6, Hc - .05, 1.8, .6); F.spot(u, 8.2, Hc - .05, 1.8, .6);}
     for (const du of [0, .7]) {const u = -3.6 + du, v = 2.9; F.box(M.silver, u, .25, v, .45, .4, .7); F.box(M.silver, u, .62, v - .35, .45, .3, .02); for (const [a, b] of [[-.18, -.3], [.18, -.3], [-.18, .3], [.18, .3]]) F.cyl(M.vc, u + a, 0, v + b, .04, .04, .06, 8, '#222');}   // 购物车
     o.blk(-3.25, 2.9, 1.2, .8);
     F.neon(o.S.name, 0, Math.min(3.3, Hc - .5), D - .2, 3.0, '#eaffef');
-    F.inst(new T.BoxGeometry(1, 1, 1), M.inst, goodsL);
+    F.inst(new T.BoxGeometry(1, 1, 1), M.inst, goodsL, 'market/can,milk,snacks,bottle,noodles');
     F.flush();},
   mx_cafe(o) {const F = shopFrame(o), {M} = F.sh, hw = o.hw, D = o.D, Hc = o.Hc;
     F.floor(M.oak, -hw + .06, hw - .06, .06, D - .06, .02, 1.6);
@@ -375,7 +387,7 @@ export const SHOPKIT = {
       for (let u = u0 + .25; u < u1 - .2; u += .38) {let y = .32 + rI * .45; for (let k = 0; k < 3; k++) {fold.push({u, y: y + .025, v: D - .32, sx: .32, sy: .05, sz: .26, c: pickR(r, ['#e8e2d6', '#3d4a5a', '#a35a4a', '#d9c4a8', '#2a2b2f', '#c9a35a'])}); y += .055;}}}
       o.blk((u0 + u1) / 2, D - .25, u1 - u0, .45); F.spot((u0 + u1) / 2, D - 1.2, Hc - .05, .05, .7);}}
     F.neon(o.S.name, 2.0, Math.min(3.25, Hc - .5), D - .2, 1.6, '#f2dca0'); F.plant(hw - .7, 1.2, .9);
-    F.inst(new T.BoxGeometry(1, 1, 1), M.inst, fold);
+    F.inst(new T.BoxGeometry(1, 1, 1), M.inst, fold, 'cloth/tee1,sweater1,jeans1,tee2,sweater2,jeans2,tee3,sweater3,jeans3');
     F.flush();},
   mx_food(o) {const F = shopFrame(o), {M} = F.sh, hw = o.hw, D = o.D, Hc = o.Hc;
     F.floor(M.walnut, -hw + .06, hw - .06, .06, D - .06, .02, 1.6);
@@ -387,11 +399,12 @@ export const SHOPKIT = {
 // =================== 万象城九家店返修（总策划 12-12：「从门口看进去是满的」）：每家在原摆法之后再叠一组（不改上面的函数）===================
 const TEE_G = T => {const sh = new T.Shape(), P_ = [[-.12, -.22], [.12, -.22], [.12, .06], [.2, .02], [.25, .1], [.13, .2], [.05, .2], [0, .17], [-.05, .2], [-.13, .2], [-.25, .1], [-.2, .02], [-.12, .06]]; sh.moveTo(...P_[0]); for (const p of P_.slice(1)) sh.lineTo(...p); const g = new T.ExtrudeGeometry(sh, {depth: .02, bevelEnabled: false}); g.translate(0, 0, -.01); g.rotateY(Math.PI / 2); return g;};
 const CLOTH_C = ['#e8e2d6', '#3d4a5a', '#a35a4a', '#d9c4a8', '#2a2b2f', '#7a8b6a', '#c9a35a', '#f4efe6', '#8a3a4a', '#5a6a8a'];
+const legacy = !fineProps;
 const FILL = {
   jewelry(o) {const F = shopFrame(o), {M} = F.sh, r = F.sh.rnd, hw = o.hw, D = o.D, Hc = o.Hc, T = o.T, rings = [], pend = [], wat = [], gem = [], sp = [];
     // 柜台面上：丝绒托盘 + 戒指托（一排排小黑块上立戒指）、项链架（T 形架挂吊坠）、手表枕（横放小圆柱套表）、台面小圆镜
     const tray = (uc, vc, lu, lv) => {for (let i = 0; i < 3; i++) {const f = (i + .5) / 3 - .5, u = uc + (lu > lv ? f * (lu - .5) : 0), v = vc + (lu > lv ? 0 : f * (lv - .5)); F.box(M.vc, u, .955, v, lu > lv ? .6 : .5, .03, lu > lv ? .5 : .6, ['#3a1420', '#14203a', '#1a1a1f'][i]);
-        if (i === 0) for (let a = 0; a < 3; a++) for (let b = 0; b < 4; b++) {const du = (b - 1.5) * .11, dv = (a - 1) * .12; F.box(M.vc, u + du, .985, v + dv, .07, .05, .05, '#101014'); rings.push({u: u + du, y: 1.05, v: v + dv, c: (a + b) % 2 ? '#e2bf72' : '#e8ecf0'}); if ((a + b) % 3 === 0) gem.push({u: u + du, y: 1.09, v: v + dv, c: pickR(r, ['#ffffff', '#c8102e', '#1e6fd9'])});}
+        if (i === 0) for (let a = 0; a < 3; a++) for (let b = 0; b < 4; b++) {const du = (b - 1.5) * .11, dv = (a - 1) * .12; F.box(M.vc, u + du, .985, v + dv, .07, .05, .05, '#101014'); rings.push({u: u + du, y: 1.05, v: v + dv, c: (a + b) % 2 ? '#e2bf72' : '#e8ecf0'}); if ((a + b) % 3 === 0) {const c=pickR(r, ['#ffffff', '#c8102e', '#1e6fd9']); if (legacy) gem.push({u:u+du, y:1.09, v:v+dv, c});}}
         else if (i === 1) for (let b = 0; b < 3; b++) {const du = (b - 1) * .16; F.cyl(M.gold, u + du, .985, v, .006, .006, .22, 6); F.box(M.gold, u + du, 1.2, v, .14, .008, .008); for (let k = -1; k <= 1; k++) {pend.push({u: u + du + k * .045, y: 1.12, v, c: '#e2bf72'}); gem.push({u: u + du + k * .045, y: 1.1, v, c: pickR(r, ['#c8102e', '#ffffff', '#2fa36b'])});}}
         else for (let b = 0; b < 5; b++) {const du = (b - 2) * .1; const g = new T.CylinderGeometry(.03, .03, .09, 10); g.rotateZ(Math.PI / 2); g.rotateY(F.sgn > 0 ? 0 : 0); F.inst(g, M.inst, [{u: u + du, y: 1.0, v, c: '#f2ece2'}]); wat.push({u: u + du, y: 1.035, v, c: b % 2 ? '#e2bf72' : '#e8ecf0'});}
         sp.push({u, y: 1.12, v, sx: .2, sy: .2, sz: .2});}};
@@ -407,8 +420,8 @@ const FILL = {
       if (rI === 1) {F.cyl(M.vc, u, y, D - .3, .05, .07, .22, 10, '#141418'); F.ball(M.vc, u, y + .26, D - .3, .06, '#141418'); for (let k = -3; k <= 3; k++) pend.push({u: u + k * .03, y: y + .2 - (9 - k * k) * .006, v: D - .4, c: '#e2bf72'});}
       else for (let k = -2; k <= 2; k++) wat.push({u: u + k * .24, y: y + .05, v: D - .32, c: (k + rI) % 2 ? '#e2bf72' : '#e8ecf0'});
       sp.push({u, y: y + .1, v: D - .45, sx: .24, sy: .24, sz: .24});}
-    F.inst(new T.TorusGeometry(.083, .022, 6, 16), M.gold, rings); F.inst(new T.CylinderGeometry(.045, .045, .015, 10).rotateX(Math.PI / 2), M.gold, pend);
-    F.inst(new T.CylinderGeometry(.09, .09, .03, 16).rotateX(Math.PI / 2), M.silver, wat); F.inst(new T.IcosahedronGeometry(.052, 0), M.gem, gem); F.inst(new T.PlaneGeometry(1, 1), M.spark, sp);
+    F.inst(new T.TorusGeometry(.083, .022, 6, 16), M.gold, rings, 'jewel/ring1,ring2,ring3,ring4'); F.inst(new T.CylinderGeometry(.045, .045, .015, 10).rotateX(Math.PI / 2), M.gold, pend);
+    F.inst(new T.CylinderGeometry(.09, .09, .03, 16).rotateX(Math.PI / 2), M.silver, wat, 'jewel/watch1,watch2,watch3,watch4'); F.inst(new T.IcosahedronGeometry(.052, 0), M.gem, gem); F.inst(new T.PlaneGeometry(1, 1), M.spark, sp);
     F.flush(); staffAt(o, hw - 1.9, 3.4, true);},
   beauty(o) {const F = shopFrame(o), {M} = F.sh, r = F.sh.rnd, hw = o.hw, D = o.D, Hc = o.Hc, T = o.T, bot = [], box = [], BC = ['#f2c6d2', '#ffffff', '#e8b4a0', '#c8102e', '#f0e0c8', '#b0456a', '#d8d0f0', '#ffd8a8', '#2a2a2a', '#c9a35a'];
     // 两面墙到顶：上半截再加一组高柜（原来的到 2.3 米），9 层摆满；后墙两侧也加货柜
@@ -422,7 +435,7 @@ const FILL = {
         o.blk(uc, D - .3, wd, .45);}}
     for (const vc of [3.6, 6.4]) {for (const du of [-1.1, -.4, .4, 1.1]) {F.box(M.vc, du, .92, vc + .05, .5, .12, .4, '#f6eef0'); for (let k = 0; k < 6; k++) bot.push({u: du - .2 + (k % 3) * .2, y: 1.1, v: vc - .07 + Math.floor(k / 3) * .22, sx: .9, sy: .9 + r() * .6, sz: .9, c: pickR(r, BC)});}   // 岛台：一个个试用装台阶
       F.box(M.glow, 0, .92, vc - .5, 2.6, .12, .02, '#ffd6e4');}
-    F.inst(new T.CylinderGeometry(.035, .04, .1, 10), M.instGloss, bot); F.inst(new T.BoxGeometry(.06, .1, .05), M.instGloss, box);
+    F.inst(new T.CylinderGeometry(.035, .04, .1, 10), M.instGloss, bot, 'beauty/perfume1,perfume2,serum,perfume3,cream,perfume4'); F.inst(new T.BoxGeometry(.06, .1, .05), M.instGloss, box);
     F.flush();},
   sport2(o) {const F = shopFrame(o), {M} = F.sh, r = F.sh.rnd, hw = o.hw, D = o.D, Hc = o.Hc, T = o.T, sole = [], upper = [], tee = [], SC = ['#ff5a1f', '#1a1d22', '#ffffff', '#1e6fd9', '#2fa36b', '#ffd23f', '#c8102e', '#8a8f96', '#7a3cff', '#13c2ff'];
     // 运动木地板 + 白线（半个篮球场的线）
@@ -435,14 +448,14 @@ const FILL = {
       F.spot((u0 + u1) / 2, D - 1.1, Hc - .05, .05, .7);}
     {const uF = hw - .45; F.box(M.silver, uF, 2.45, (1.3 + D - .5) / 2, .03, .03, D - 1.8); for (let k = 0; k < 16; k++) {tee.push({u: uF, y: 2.13, v: 1.5 + k * (D - 2.2) / 16, sx: 1.5, sy: 1.5, sz: 1.5, c: pickR(r, SC)}); tee.push({u: uF, y: 1.43, v: 1.5 + (k + .5) * (D - 2.2) / 16, sx: 1.5, sy: 1.5, sz: 1.5, c: pickR(r, SC)});}}
     for (const [uc, vc] of [[2.6, 3.4], [2.6, 5.6]]) {F.box(M.vc, uc, 0, vc, 1.4, .75, .7, '#1a1d22'); o.blk(uc, vc, 1.4, .7); for (let i = 0; i < 4; i++) {const u = uc - .5 + i * .33; sole.push({u, y: .78, v: vc, sx: .1, sy: .03, sz: .26, c: '#ffffff'}); upper.push({u, y: .83, v: vc, sx: .09, sy: .07, sz: .2, c: pickR(r, SC)});} F.spot(uc, vc, Hc - .05, .8, .6);}
-    F.inst(new T.BoxGeometry(1, 1, 1), M.inst, sole); F.inst(new T.BoxGeometry(1, 1, 1), M.inst, upper); F.inst(TEE_G(T), M.cloth, tee);
+    F.inst(new T.BoxGeometry(1, 1, 1), M.inst, sole, 'sport/runner1,runner2,runner3,court4,court5,court6,skate7,skate8'); F.inst(new T.BoxGeometry(1, 1, 1), M.inst, upper, 'sport/hide', sole); F.inst(TEE_G(T), M.cloth, tee);
     F.flush();},
   mx_cloth(o) {const F = shopFrame(o), {M} = F.sh, r = F.sh.rnd, hw = o.hw, D = o.D, Hc = o.Hc, T = o.T, tee = [], fold = [];
     for (const s of [-1, 1]) {const u = s * (hw - .7); for (let k = 0; k < 30; k++) tee.push({u: u + (r() - .5) * .04, y: 1.3, v: 1.95 + k * 6.9 / 30, sx: 1.25, sy: 1.25, sz: 1.25, c: pickR(r, CLOTH_C), ry: (r() - .5) * .2});}   // 原衣架挂满
     for (const u of [-2.2, 2.2]) for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) {const n = 4 + Math.floor(r() * 4); for (let k = 0; k < n; k++) fold.push({u: u - .6 + i * .4, y: .87 + k * .05, v: 4.55 + j * .5, sx: .3, sy: .045, sz: .24, c: pickR(r, CLOTH_C)});}   // 叠衣台堆满
     for (const [u, v] of [[-1.2, 7.4], [0, 7.6], [1.2, 7.4]]) {F.cyl(M.vc, u, 0, v, .3, .32, .12, 16, '#e8e2d6'); F.cyl(M.vc, u, .12, v, .02, .02, .7, 6, '#2a2b2f'); F.cyl(M.vc, u, .82, v, .15, .22, .62, 12, pickR(r, CLOTH_C)); F.cyl(M.vc, u, 1.44, v, .05, .05, .1, 8, '#f1ece4'); F.ball(M.vc, u, 1.62, v, .11, '#f1ece4'); F.spot(u, v, Hc - .05, .13, .4); o.blk(u, v, .7, .7);}   // 三个模特
     {const u0 = 1.9, u1 = 3.1, v0 = D - 1.3; F.box(M.vc, (u0 + u1) / 2, 0, v0, u1 - u0, 2.3, .05, '#d8cbb4'); F.box(M.walnut, (u0 + u1) / 2, 2.3, v0, u1 - u0 + .1, .08, 1.3); F.box(M.cloth, (u0 + u1) / 2 - .1, .15, v0 - .03, u1 - u0 - .3, 2.1, .02, '#8a3a4a'); o.blk((u0 + u1) / 2, v0 + .6, u1 - u0, 1.3);}   // 试衣间门帘
-    F.inst(TEE_G(T), M.cloth, tee); F.inst(new T.BoxGeometry(1, 1, 1), M.inst, fold);
+    F.inst(TEE_G(T), M.cloth, tee); F.inst(new T.BoxGeometry(1, 1, 1), M.inst, fold, 'cloth/tee1,sweater1,jeans1,tee2,sweater2,jeans2,tee3,sweater3,jeans3');
     F.flush(); staffAt(o, 3.6, 2.4);},
   mx_cafe(o) {const F = shopFrame(o), {M} = F.sh, r = F.sh.rnd, hw = o.hw, D = o.D, Hc = o.Hc, T = o.T, jars = [];
     const bv = D - 2.2; F.box(M.silver, -2.6, 1.05, bv, .7, .45, .5); F.box(M.vc, -2.6, 1.15, bv - .26, .5, .2, .02, '#1a1a1a'); F.cyl(M.silver, -2.8, 1.25, bv - .3, .03, .03, .1, 6); F.cyl(M.silver, -2.4, 1.25, bv - .3, .03, .03, .1, 6);   // 意式咖啡机
@@ -465,7 +478,7 @@ const FILL = {
     for (const s of [-1, 1]) for (const v of [2.8, 5.8]) {const u = s * (hw - .08); F.box(M.vc, u, 1.2, v, .02, 1.4, .6, '#f2e6c8'); F.box(M.vc, u, 2.6, v, .04, .04, .7, '#5a2a1a'); F.box(M.vc, u, 1.17, v, .04, .04, .7, '#5a2a1a');   // 字画
       for (let k = 0; k < 4; k++) F.box(M.vc, u - s * .012, 2.3 - k * .28, v + (k % 2 ? .1 : -.08), .005, .14, .06, '#1a1a1a');}
     for (const [u, v] of [[-2.6, 4.1], [0, 4.1], [2.6, 4.1], [0, 7.0]]) {if (Math.abs(u) > hw - .5) continue; F.ball(M.glow, u, Hc - 1.0, v, .22, '#ff4a3a'); F.cyl(M.gold, u, Hc - .8, v, .09, .09, .06, 8);}   // 红灯笼
-    F.inst(new T.CylinderGeometry(.1, .08, .02, 14), M.inst, plates); F.inst(new T.SphereGeometry(.06, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M.inst, bowls);
+    F.inst(new T.CylinderGeometry(.1, .08, .02, 14), M.inst, plates, 'tableware/plate'); F.inst(new T.SphereGeometry(.06, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M.inst, bowls, 'tableware/bowl');
     F.flush(); staffAt(o, 1.6, D - 1.0);},
   mx_cinema(o) {const F = shopFrame(o), {M} = F.sh, hw = o.hw, D = o.D, Hc = o.Hc, T = o.T;
     const PC = [['#1a2a4a', '#ffd27a', '星际 · 远航'], ['#3a1020', '#ffffff', '鼓浪屿之夜'], ['#0f3a2a', '#e8f8a0', '熊猫 · 回家'], ['#2a1a3a', '#ff8fb6', '海上的钢琴']];
@@ -478,9 +491,10 @@ const FILL = {
   mx_market(o) {const F = shopFrame(o), {M} = F.sh, r = F.sh.rnd, hw = o.hw, D = o.D, Hc = o.Hc, T = o.T, goods = [], fruit = [];
     for (const v of [5.0, 7.0]) {const u = Math.min(5.6, hw - 1.4); F.box(M.vc, u, 0, v, 1.8, .8, .9, '#e8eef2'); F.box(M.glow, u, .8, v, 1.7, .02, .8, '#dff6ff'); F.box(M.glass, u, .82, v, 1.76, .15, .86);   // 冷柜（卧式）
       for (let i = 0; i < 20; i++) goods.push({u: u - .75 + (i % 10) * .165, y: .86, v: v - .2 + Math.floor(i / 10) * .4, sx: .14, sy: .1, sz: .3, c: pickR(r, ['#ffffff', '#e94b3c', '#3d7cc9', '#f2b134', '#7cc242'])}); o.blk(u, v, 1.8, .9); F.spot(u, v, Hc - .05, .9, .7);}
-    {const u = Math.min(3.4, hw - 3), v = 2.3; for (let tier = 0; tier < 4; tier++) {const R = .55 - tier * .13, n = Math.max(1, Math.round(R * 22)); for (let k = 0; k < n; k++) {const a = k / n * Math.PI * 2; fruit.push({u: u + Math.cos(a) * R, y: .12 + tier * .13, v: v + Math.sin(a) * R * .8, c: pickR(r, ['#e94b3c', '#f2b134', '#7cc242', '#ff8a3d', '#ffe14d'])});}}
+    {const u = Math.min(3.4, hw - 3), v = 2.3; for (let tier = 0; tier < 4; tier++) {const R = .55 - tier * .13, n = Math.max(1, Math.round(R * 22)); for (let k = 0; k < n; k++) {const a = k / n * Math.PI * 2; fruit.push({u: u + Math.cos(a) * R, y: (legacy ? .12 : .15) + tier * .13, v: v + Math.sin(a) * R * (legacy ? .8 : 1), c: pickR(r, ['#e94b3c', '#f2b134', '#7cc242', '#ff8a3d', '#ffe14d'])});}}
+      if (!legacy) for(let tier=1;tier<4;tier++) F.cyl(M.vc,u,.08+(tier-1)*.13,v,.63-tier*.13,.63-tier*.13,.13,24,'#ae7748');
       F.cyl(M.vc, u, 0, v, .7, .75, .08, 16, '#8b5a2b'); o.blk(u, v, 1.5, 1.3); F.spot(u, v, Hc - .05, .3, .8);}   // 水果堆头
-    F.inst(new T.BoxGeometry(1, 1, 1), M.inst, goods); F.inst(new T.IcosahedronGeometry(.07, 1), M.instGloss, fruit);
+    F.inst(new T.BoxGeometry(1, 1, 1), M.inst, goods, 'market/milk,noodles,can,snacks'); F.inst(new T.IcosahedronGeometry(.07, 1), M.instGloss, fruit, 'market/orange,apple,grapes,watermelon,apple');
     F.flush();},
 };
 for (const k of Object.keys(FILL)) {const base = SHOPKIT[k]; if (base) SHOPKIT[k] = o => {base(o); if (!/[?&]v782shop\b/.test(location.search)) try {FILL[k](o);} catch (e) {console.warn('万象城返修', k, e);}};}

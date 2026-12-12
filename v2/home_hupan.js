@@ -5,8 +5,8 @@
 // 游戏地图（map.json）小区名在 (7515, −5292)，湖边水库的水面在它西北 350～550 米：楼转到南立面（客厅、南阳台、次卧套房）正对湖
 // 外立面没找到实景照片：照开发商效果图的样子——浅米灰石材感外墙 + 大玻璃 + 香槟金竖线条，顶上一圈框架
 // 进出：楼北面大堂按 F「坐电梯」到 25 楼电梯厅；电梯口按 F 下楼
-import {makeFlat, makeWinLights, makeYardLights, FURN, makeWarp, OLDHOME, OLDLOOK} from './home_flat.js?v=798';
-import {sharedUI} from './mall_act.js?v=798';
+import {makeFlat, makeWinLights, makeYardLights, FURN, makeWarp, OLDHOME, OLDLOOK} from './home_flat.js?v=799';
+import {sharedUI} from './mall_act.js?v=799';
 
 const FH = 3.15, BASE = .6, NF = 32, FL = 24, UW = 16, CU = [16, 20], L = 36, DU = 9.75, LB = [14, 22];
 // 层高、勒脚、层数、2501 在第 25 层（下标 24）、一户宽、核心筒、楼长、楼深（北阳台另外伸出去）、25 楼电梯厅 u 范围

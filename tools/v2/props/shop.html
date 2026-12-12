@@ -1,0 +1,178 @@
+<!doctype html><meta charset="utf-8" /><link rel="icon" href="data:," /><base href="/v2/" /><style>
+  body {
+    margin: 0;
+  }
+</style>
+<script type="importmap">
+  {
+    "imports": {
+      "three": "/raw/qa1212/node_modules/three/build/three.module.js",
+      "three/addons/": "/raw/qa1212/node_modules/three/examples/jsm/"
+    }
+  }
+</script>
+<body>
+  <script type="module">
+    import * as T from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { SHOPKIT } from './sm_shopkit.js';
+    import { makeProps } from './props.js';
+    const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.setSize(1200, 750);
+    document.body.appendChild(renderer.domElement);
+    let scene = new T.Scene(),
+      camera = new T.PerspectiveCamera(42, 1.6, 0.015, 65),
+      ctx = {
+        cv(w, h) {
+          const c = document.createElement('canvas');
+          c.width = w;
+          c.height = h;
+          return [c, c.getContext('2d')];
+        },
+        ctex: (c) => new T.CanvasTexture(c),
+        scene,
+        camera,
+        THREE: T,
+        GL: new GLTFLoader(),
+        onFrame: [],
+      };
+    const props = makeProps(ctx),
+      old = location.search.includes('oldprops');
+    const cases = {
+      jewelry: [
+        [-1.08, 1.155, 7.94],
+        [-1.15, 1.033, 8.46],
+      ],
+      beauty: [
+        [-0.28, 1.177, 2.86],
+        [-0.24, 0.988, 3.45],
+      ],
+      sport2: [
+        [1.72, 1.14, 2.76],
+        [2.53, 0.83, 3.42],
+      ],
+      mx_cloth: [
+        [2.66, 1.62, 3.21],
+        [2.19, 0.96, 4.56],
+      ],
+      digital: [
+        [-3.03, 1.37, 2.94],
+        [-3.21, 0.98, 3.65],
+      ],
+      book: [
+        [4.65, 1.6, 3.64],
+        [5.53, 1.58, 4.2],
+      ],
+      mx_market: [
+        [3.74, 1.15, 0.87],
+        [3, 0.31, 2.29],
+      ],
+      mx_food: [
+        [2, 1.46, 1.92],
+        [1.8, 0.8, 2.6],
+      ],
+      home: [
+        [3.12, 1.52, 0.52],
+        [3.4, 1.17, 1.6],
+      ],
+    };
+    const lights = () => {
+      scene.background = new T.Color(0xede3d7);
+      scene.add(new T.HemisphereLight(0xfffafa, 0xefdacb, 1.76));
+      let key = new T.DirectionalLight(0xfff1dc, 2.08);
+      key.position.set(-3, 7, -4);
+      scene.add(key);
+      let fill = new T.DirectionalLight(0xd4e6ff, 1.15);
+      fill.position.set(5, 4, 4);
+      scene.add(fill);
+    };
+    const tick = () => {
+      for (let f of ctx.onFrame) f(0.3);
+      renderer.render(scene, camera);
+    };
+    window.check = async () => {
+      let sizes = {};
+      for (let k of ['jewel', 'cloth', 'book', 'sport', 'digital', 'market', 'beauty', 'tableware', 'home']) {
+        await props.load(k);
+        let count = 0;
+        for (let id of props.list(k)) {
+          let hi = props.get(k, id),
+            lo = props.get(k, id, { lo: true });
+          if (
+            !hi ||
+            !lo ||
+            lo.geometry.index.count >= hi.geometry.index.count ||
+            !Number.isFinite(hi.geometry.boundingBox.max.x) ||
+            Math.abs(hi.geometry.boundingBox.min.y) > 1e-5 ||
+            hi.geometry !== props.get(k, id).geometry
+          )
+            throw Error(k + '/' + id);
+          count++;
+        }
+        sizes[k] = count;
+      }
+      return sizes;
+    };
+    window.show = async (k) => {
+      scene.clear();
+      lights();
+      let [eye, aim] = cases[k];
+      camera.position.fromArray(eye);
+      camera.lookAt(...aim);
+      const host = new T.Group();
+      scene.add(host);
+      let o = {
+        T,
+        ctx,
+        host,
+        P: (u, v) => [u, v],
+        S: { id: k, name: '鹭岛', col: ['#345553', '#eeccaa'] },
+        w: { tx: 1, tz: 0, nx: 0, nz: -1, mx: 0, mz: 0 },
+        D: 10.4,
+        hw: 6,
+        Hc: 4.5,
+        Hg: 4,
+        y0: 0,
+        blk() {},
+        BASE: new T.Matrix4(),
+      };
+      SHOPKIT[k](o);
+      await Promise.resolve();
+      scene.updateMatrixWorld(true);
+      tick();
+      tick();
+      let changes = 0;
+      const count = () => {
+        let n = 0;
+        host.traverseVisible((m) => {
+          if (m.name.startsWith('prop_')) n += m.count;
+        });
+        return n;
+      };
+      changes = count();
+      const info = () => ({ ...renderer.info.render });
+      const near = info();
+      camera.position.set(0, 3, -12);
+      tick();
+      let far = count();
+      camera.position.fromArray(eye);
+      tick();
+      tick();
+      return { changes, far, near, restored: count(), eye, aim };
+    };
+    window.bench = async () => {
+      let a = [],
+        last;
+      for (let i = 0; i < 151; i++) {
+        const t = await new Promise(requestAnimationFrame);
+        if (i > 25) a.push(t - last);
+        last = t;
+        for (const f of ctx.onFrame) f(0.0167);
+        renderer.render(scene, camera);
+      }
+      a.sort((a, b) => a - b);
+      return { median: +a[62].toFixed(2), p90: +a[112].toFixed(2) };
+    };
+    window.ready = true;
+  </script>
+</body>

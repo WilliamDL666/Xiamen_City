@@ -1,0 +1,485 @@
+{
+  "library": {
+    "jewel": 16,
+    "cloth": 15,
+    "book": 8,
+    "sport": 12,
+    "digital": 9,
+    "market": 13,
+    "beauty": 10,
+    "tableware": 8,
+    "home": 7
+  },
+  "after": {
+    "jewelry": {
+      "changes": 19,
+      "far": 0,
+      "near": {
+        "frame": 2,
+        "calls": 36,
+        "triangles": 64555,
+        "points": 0,
+        "lines": 0
+      },
+      "restored": 19,
+      "eye": [
+        -1.08,
+        1.155,
+        7.94
+      ],
+      "aim": [
+        -1.15,
+        1.033,
+        8.46
+      ],
+      "ms": {
+        "median": 6.1,
+        "p90": 18.3
+      }
+    },
+    "beauty": {
+      "changes": 26,
+      "far": 0,
+      "near": {
+        "frame": 158,
+        "calls": 30,
+        "triangles": 46219,
+        "points": 0,
+        "lines": 0
+      },
+      "restored": 26,
+      "eye": [
+        -0.28,
+        1.177,
+        2.86
+      ],
+      "aim": [
+        -0.24,
+        0.988,
+        3.45
+      ],
+      "ms": {
+        "median": 6.1,
+        "p90": 18.1
+      }
+    },
+    "sport2": {
+      "changes": 4,
+      "far": 0,
+      "near": {
+        "frame": 314,
+        "calls": 20,
+        "triangles": 19201,
+        "points": 0,
+        "lines": 0
+      },
+      "restored": 4,
+      "eye": [
+        1.72,
+        1.14,
+        2.76
+      ],
+      "aim": [
+        2.53,
+        0.83,
+        3.42
+      ],
+      "ms": {
+        "median": 6.1,
+        "p90": 18.2
+      }
+    },
+    "mx_cloth": {
+      "changes": 24,
+      "far": 0,
+      "near": {
+        "frame": 470,
+        "calls": 24,
+        "triangles": 24285,
+        "points": 0,
+        "lines": 0
+      },
+      "restored": 24,
+      "eye": [
+        2.66,
+        1.62,
+        3.21
+      ],
+      "aim": [
+        2.19,
+        0.96,
+        4.56
+      ],
+      "ms": {
+        "median": 6.1,
+        "p90": 18.2
+      }
+    },
+    "digital": {
+      "changes": 12,
+      "far": 0,
+      "near": {
+        "frame": 626,
+        "calls": 18,
+        "triangles": 12677,
+        "points": 0,
+        "lines": 0
+      },
+      "restored": 12,
+      "eye": [
+        -3.03,
+        1.37,
+        2.94
+      ],
+      "aim": [
+        -3.21,
+        0.98,
+        3.65
+      ],
+      "ms": {
+        "median": 6.1,
+        "p90": 12.1
+      }
+    },
+    "book": {
+      "changes": 92,
+      "far": 0,
+      "near": {
+        "frame": 782,
+        "calls": 15,
+        "triangles": 68825,
+        "points": 0,
+        "lines": 0
+      },
+      "restored": 92,
+      "eye": [
+        4.65,
+        1.6,
+        3.64
+      ],
+      "aim": [
+        5.53,
+        1.58,
+        4.2
+      ],
+      "ms": {
+        "median": 6.1,
+        "p90": 24.3
+      }
+    },
+    "mx_market": {
+      "changes": 21,
+      "far": 0,
+      "near": {
+        "frame": 938,
+        "calls": 15,
+        "triangles": 38070,
+        "points": 0,
+        "lines": 0
+      },
+      "restored": 21,
+      "eye": [
+        3.74,
+        1.15,
+        0.87
+      ],
+      "aim": [
+        3,
+        0.31,
+        2.29
+      ],
+      "ms": {
+        "median": 6.1,
+        "p90": 18.2
+      }
+    },
+    "mx_food": {
+      "changes": 8,
+      "far": 0,
+      "near": {
+        "frame": 1094,
+        "calls": 13,
+        "triangles": 13305,
+        "points": 0,
+        "lines": 0
+      },
+      "restored": 8,
+      "eye": [
+        2,
+        1.46,
+        1.92
+      ],
+      "aim": [
+        1.8,
+        0.8,
+        2.6
+      ],
+      "ms": {
+        "median": 6.1,
+        "p90": 18.2
+      }
+    },
+    "home": {
+      "changes": 1,
+      "far": 0,
+      "near": {
+        "frame": 1250,
+        "calls": 29,
+        "triangles": 9267,
+        "points": 0,
+        "lines": 0
+      },
+      "restored": 1,
+      "eye": [
+        3.12,
+        1.52,
+        0.52
+      ],
+      "aim": [
+        3.4,
+        1.17,
+        1.6
+      ],
+      "ms": {
+        "median": 6.1,
+        "p90": 18.3
+      }
+    }
+  },
+  "before": {
+    "jewelry": {
+      "changes": 0,
+      "far": 0,
+      "near": {
+        "frame": 2,
+        "calls": 48,
+        "triangles": 41987,
+        "points": 0,
+        "lines": 0
+      },
+      "restored": 0,
+      "eye": [
+        -1.08,
+        1.155,
+        7.94
+      ],
+      "aim": [
+        -1.15,
+        1.033,
+        8.46
+      ],
+      "ms": {
+        "median": 6.1,
+        "p90": 24.3
+      }
+    },
+    "beauty": {
+      "changes": 0,
+      "far": 0,
+      "near": {
+        "frame": 158,
+        "calls": 22,
+        "triangles": 34787,
+        "points": 0,
+        "lines": 0
+      },
+      "restored": 0,
+      "eye": [
+        -0.28,
+        1.177,
+        2.86
+      ],
+      "aim": [
+        -0.24,
+        0.988,
+        3.45
+      ],
+      "ms": {
+        "median": 6.1,
+        "p90": 18.2
+      }
+    },
+    "sport2": {
+      "changes": 0,
+      "far": 0,
+      "near": {
+        "frame": 314,
+        "calls": 22,
+        "triangles": 12353,
+        "points": 0,
+        "lines": 0
+      },
+      "restored": 0,
+      "eye": [
+        1.72,
+        1.14,
+        2.76
+      ],
+      "aim": [
+        2.53,
+        0.83,
+        3.42
+      ],
+      "ms": {
+        "median": 6.1,
+        "p90": 12.1
+      }
+    },
+    "mx_cloth": {
+      "changes": 0,
+      "far": 0,
+      "near": {
+        "frame": 470,
+        "calls": 16,
+        "triangles": 9101,
+        "points": 0,
+        "lines": 0
+      },
+      "restored": 0,
+      "eye": [
+        2.66,
+        1.62,
+        3.21
+      ],
+      "aim": [
+        2.19,
+        0.96,
+        4.56
+      ],
+      "ms": {
+        "median": 6.1,
+        "p90": 6.3
+      }
+    },
+    "digital": {
+      "changes": 0,
+      "far": 0,
+      "near": {
+        "frame": 626,
+        "calls": 11,
+        "triangles": 7001,
+        "points": 0,
+        "lines": 0
+      },
+      "restored": 0,
+      "eye": [
+        -3.03,
+        1.37,
+        2.94
+      ],
+      "aim": [
+        -3.21,
+        0.98,
+        3.65
+      ],
+      "ms": {
+        "median": 6.1,
+        "p90": 18.2
+      }
+    },
+    "book": {
+      "changes": 0,
+      "far": 0,
+      "near": {
+        "frame": 782,
+        "calls": 11,
+        "triangles": 47861,
+        "points": 0,
+        "lines": 0
+      },
+      "restored": 0,
+      "eye": [
+        4.65,
+        1.6,
+        3.64
+      ],
+      "aim": [
+        5.53,
+        1.58,
+        4.2
+      ],
+      "ms": {
+        "median": 6.1,
+        "p90": 24.2
+      }
+    },
+    "mx_market": {
+      "changes": 0,
+      "far": 0,
+      "near": {
+        "frame": 938,
+        "calls": 13,
+        "triangles": 15606,
+        "points": 0,
+        "lines": 0
+      },
+      "restored": 0,
+      "eye": [
+        3.74,
+        1.15,
+        0.87
+      ],
+      "aim": [
+        3,
+        0.31,
+        2.29
+      ],
+      "ms": {
+        "median": 6.1,
+        "p90": 12.2
+      }
+    },
+    "mx_food": {
+      "changes": 0,
+      "far": 0,
+      "near": {
+        "frame": 1094,
+        "calls": 15,
+        "triangles": 8873,
+        "points": 0,
+        "lines": 0
+      },
+      "restored": 0,
+      "eye": [
+        2,
+        1.46,
+        1.92
+      ],
+      "aim": [
+        1.8,
+        0.8,
+        2.6
+      ],
+      "ms": {
+        "median": 6.1,
+        "p90": 18.2
+      }
+    },
+    "home": {
+      "changes": 0,
+      "far": 0,
+      "near": {
+        "frame": 1250,
+        "calls": 28,
+        "triangles": 7539,
+        "points": 0,
+        "lines": 0
+      },
+      "restored": 0,
+      "eye": [
+        3.12,
+        1.52,
+        0.52
+      ],
+      "aim": [
+        3.4,
+        1.17,
+        1.6
+      ],
+      "ms": {
+        "median": 6.1,
+        "p90": 12.1
+      }
+    }
+  }
+}
