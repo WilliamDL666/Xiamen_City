@@ -1,4 +1,5 @@
-import {makePostcards} from './postcards.js?v=828';
+import {makeDrone} from './drone.js?v=829';
+import {makePostcards} from './postcards.js?v=829';
 // 拍照模式（外包任务书 2 · 2026-12-03；任务书 9 收尾：连弹窗一起藏、相册缩略图、G 九宫格）
 //   按 K 进/退出；1–4 切滤镜；G 九宫格；滚轮远近；空格拍照
 //   照片存 IndexedDB（库 xm_photos，最多 60 张，超了删最旧的）；手机「相册」App 读同一份库
@@ -150,8 +151,9 @@ export function makePhoto(ctx) {
     frameEl = document.createElement('div'); frameEl.id = 'xph'; frameEl.style.display = 'none';
     frameEl.innerHTML = '<i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>'
       + '<div class="gx"><i></i><i></i><i></i><i></i></div>'   // 九宫格：两横两竖，纯 DOM 覆盖层，拍不到照片里
-      + '<div class="ft"><span class="k">空格</span> 拍照 · <span class="k">1–4</span> 滤镜 · <span class="k">G</span> 九宫格 · <span class="k">滚轮</span> 远近 · <span class="k">K / Esc</span> 退出</div>'
+      + '<div class="ft"><span class="k">空格</span> 拍照 · <span class="k">1–4</span> 滤镜 · <span class="k">G</span> 九宫格 · <span class="k">滚轮</span> 远近 · <button type="button" style="pointer-events:auto;color:#ffc483;border:none;background:none;font:inherit;cursor:pointer">O 无人机</button> · <span class="k">K / Esc</span> 退出</div>'
       + '<div class="fl"><b></b><span></span></div>';
+    frameEl.querySelector('.ft button').onclick = toggleDrone;
     document.body.appendChild(frameEl);
     flashEl = document.createElement('div'); flashEl.id = 'xphflash'; document.body.appendChild(flashEl);
     thumbEl = document.createElement('div'); thumbEl.id = 'xphthumb'; document.body.appendChild(thumbEl);
@@ -217,6 +219,7 @@ export function makePhoto(ctx) {
   }
   function close() {
     if (!P.on) return;
+    P.drone?.stop();
     P.on = false;
     document.body.classList.remove('xphoto');
     for (const [el, v, d] of hudSaved) {el.style.visibility = v; el.style.display = d;}
@@ -281,15 +284,34 @@ export function makePhoto(ctx) {
     try {await postcards.collect(site, {...rec, id: photoId, day, thumb: tdata});} catch (e) {console.error('明信片存库', e);toast('明信片未保存', '原照片已在相册，请稍后重拍');}
   }
 
+  function toggleDrone() {
+    if (P.drone?.active) {close(); return;}
+    if (!P.on && busy()) return;
+    const V = window.__v2;
+    if (!V || ctx.indoor?.state?.().on || ctx._cable?.ride || ctx.heliTour?.busy?.()) {
+      toast('无人机需要在室外起飞'); return;
+    }
+    if (!P.on) open();
+    if (!P.on || !camBack) return;
+    const walk = camBack.mode === 'walk', point = walk ? V.P : camBack.tgt;
+    const heading = walk ? Math.PI - V.P.yaw : Math.atan2(point.x - camBack.pos.x,camBack.pos.z - point.z);
+    P.drone ??= makeDrone(ctx,frameEl,close,shoot);
+    P.drone.start(walk ? point : {x:point.x,z:point.z,y:ctx.ground(point.x,point.z)},heading);
+  }
   // ---------- 键盘 / 滚轮 / 点击锁鼠标 ----------
   addEventListener('keydown', e => {
+    if (P.drone?.input(e)) return;
+    if (e.code === 'KeyO' && !(e.ctrlKey || e.altKey || e.metaKey || e.target?.isContentEditable || /^(INPUT|TEXTAREA)$/.test(e.target?.tagName))) {
+      if (P.on || !busy()) {e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) toggleDrone();}
+      return;
+    }
     if (e.code === 'KeyK' && !e.repeat && !/^(INPUT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) {
       if (!P.on) {if (!busy()) {e.preventDefault(); e.stopImmediatePropagation(); open();}}
       else {e.preventDefault(); e.stopImmediatePropagation(); close();}
       return;
     }
     if (!P.on) return;
-    if (e.code === 'Escape' || e.code === 'KeyK') {e.preventDefault(); e.stopImmediatePropagation(); close();}
+    if (e.code === 'Escape' || (e.code === 'KeyK' && !e.repeat)) {e.preventDefault(); e.stopImmediatePropagation(); close();}
     else if (e.code === 'Space') {e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) shoot();}
     else if (e.code === 'KeyG') {e.preventDefault(); e.stopImmediatePropagation(); gridOn = !gridOn; setGrid();}   // 拍照模式里 G 只管九宫格（平时 G 是导览，退出后照旧）
     else if (/^Digit[1-4]$/.test(e.code)) {e.preventDefault(); e.stopImmediatePropagation(); fi = +e.code.slice(5) - 1; setFl(); applyFilter();}
@@ -297,7 +319,7 @@ export function makePhoto(ctx) {
   // 滚轮：fly 模式下 main.js 自己的 wheel 会处理远近；这里只在非 fly 兜底（拍照期间相机在 fly，一般用不到）
   addEventListener('wheel', e => {if (P.on && window.__v2 && !(window.__v2.controls && window.__v2.controls.enabled)) e.preventDefault();}, {passive: false});
   // 点画面锁鼠标：和步行一样，能锁就锁，锁不上按住拖动转头（OrbitControls 自己也有）
-  addEventListener('click', e => {if (!P.on) return; const V = window.__v2; if (V && V.camera && e.target === cv) {try {const p = cv.requestPointerLock && cv.requestPointerLock(); if (p && p.catch) p.catch(() => {});} catch (er) {}}});
+  addEventListener('click', e => {if (!P.on) return; const V = window.__v2; if (!P.drone?.active && V && V.camera && e.target === cv) {try {const p = cv.requestPointerLock && cv.requestPointerLock(); if (p && p.catch) p.catch(() => {});} catch (er) {}}});
 
   // 库就绪标记
   db().then(() => {P.ready = true;}).catch(() => {});
