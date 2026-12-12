@@ -9,8 +9,8 @@
 // 对外 ctx.avatar = {get(), set(look), mesh, snapshot(opts), profile(), setName(n), third(), setThird(on), hint(), tris(), walkCam(P, dt)}
 //   snapshot({w = 300, h = 380, bg = '#d6ebf7', frame = 'bust', look, type}) → 正脸半身照 dataURL（身份证用；frame: 'bust' 半身 / 'face' 脸 / 'full' 全身；bg: null 透明底）
 //   ctx.openCharCreate({first}) 打开捏脸换装界面（charcreate.js）；保存后发 ctx.emit('avatar', look)，改名发 ctx.emit('profile', profile)
-import {makeToy} from './toy.js?v=811';
-import {AV_DEFAULT, normLook, makeStage, countTris} from './avatar_parts.js?v=811';
+import {makeToy} from './toy.js?v=812';
+import {AV_DEFAULT, normLook, makeStage, countTris} from './avatar_parts.js?v=812';
 
 export function makeAvatar(ctx) {
   const {THREE, scene, camera, renderer} = ctx, TOY = makeToy(THREE), PI = Math.PI;
@@ -45,7 +45,12 @@ export function makeAvatar(ctx) {
   let wearSynced = false;
   const syncWear = () => {if (!ctx.wear || !ctx.wear.set) return false; wearSynced = true; try {ctx.wear.set(Object.assign({}, LOOK));} catch (e) {console.error('形象同步', e);} return true;};
   {let n = 0; const iv = setInterval(() => {if (syncWear() || ++n > 120) clearInterval(iv);}, 300);}
-  if (ctx.on) ctx.on('wear', lk => {if (!wearSynced || !lk) return; cur = normLook(Object.assign({}, LOOK, lk)); rebuild();});
+  if (ctx.on) ctx.on('wear', lk => {
+    if (!wearSynced || !lk) return;
+    cur = normLook(Object.assign({}, LOOK, lk));
+    rebuild();
+    ctx.drive?.dressDriver?.(cur);
+  });
 
   function set(look, {silent = false} = {}) {
     LOOK = normLook(look); cur = LOOK; wr('xm.avatar', LOOK); wr('xm.avatarHint', false);
@@ -255,7 +260,7 @@ export function makeAvatar(ctx) {
   }
 
   // ---------------- 捏脸界面入口 ----------------
-  ctx.openCharCreate = (opts = {}) => import('./charcreate.js?v=811').then(m => m.openCharCreate(ctx, opts)).catch(e => console.error('捏脸界面', e));
+  ctx.openCharCreate = (opts = {}) => import('./charcreate.js?v=812').then(m => m.openCharCreate(ctx, opts)).catch(e => console.error('捏脸界面', e));
   const titleGone = () => !document.getElementById('load') && !document.getElementById('xtitle');
   {const iv = setInterval(() => {
     if (!titleGone()) return; clearInterval(iv);

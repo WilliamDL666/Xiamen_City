@@ -1,7 +1,7 @@
 // 开车：一辆车（Kenney 轿车，缩放到 4.5 米），WASD/方向键开，空格手刹，R 回到最近的路上
 // 路面高度跟着地形 + 桥面/高架（ctx.surfaces），只有真实的楼会撞；开不进海
-import {oldAvatar} from './avatar_rig.js?v=811';
-import {makeToy} from './toy.js?v=811';
+import {oldAvatar} from './avatar_rig.js?v=812';
+import {makeToy} from './toy.js?v=812';
 
 export async function makeDrive(ctx) {
   const {THREE, scene, ground} = ctx;
@@ -36,7 +36,7 @@ export async function makeDrive(ctx) {
   bike.visible = false; scene.add(bike);
   // 换成生图建模的新电动车 assets/cars/bike_delivery.glb（读不到就继续用上面的玩具车）；骑手还是原来那个戴黄头盔的小人。节点：wheel-front-left / wheel-back-left（绕本地 X 转）、steer（整个车把，绕本地 Z 转）、eye（骑手眼睛）
   let bikeSteer = null, bikeQ0 = null, bikeEye = null;
-  (async () => {try {const {GLTFLoader} = await import('three/addons/loaders/GLTFLoader.js'); const sc = (await new GLTFLoader().loadAsync('../assets/cars/bike_delivery.glb?v=811')).scene, ws = [];
+  (async () => {try {const {GLTFLoader} = await import('three/addons/loaders/GLTFLoader.js'); const sc = (await new GLTFLoader().loadAsync('../assets/cars/bike_delivery.glb?v=812')).scene, ws = [];
     sc.traverse(o => {if (/^wheel-(front|back)-(left|right)$/.test(o.name)) ws.push(o); else if (o.name === 'steer') bikeSteer = o; else if (o.name === 'eye') bikeEye = o; if (o.isMesh) {o.castShadow = true; if (o.material && o.material.userData) o.material.userData.toy = true;}});
     if (!ws.length) return; for (const ch of [...bike.children]) if (ch !== SC.rider) bike.remove(ch);
     bike.add(sc); bike.userData.wheels = ws; bikeQ0 = bikeSteer ? bikeSteer.quaternion.clone() : null; SC.rider.position.set(0, .40, -.33);   // 新车坐垫面高 0.92、中心在 z -0.32
@@ -61,7 +61,7 @@ export async function makeDrive(ctx) {
     driver.position.copy(seat);driver.position.y-=1.26*scale;driver.position.z-=.105;
     driver.visible=S.on&&!inOn;
   }
-  ctx.on?.('wear',dressDriver);
+  // makeGame 在 makeDrive 之后才建立事件系统。由 avatar.js 收到换装事件时同步驾驶员。
   function setCarModel(m, st) {
     if(driver){car.remove(driver);driver.userData.disposeRig?.();driver=null;}
     car.remove(body); body = m.group; car.add(body); wheels = m.wheels || []; siren = m.siren || null; if (mdl && mdl !== m) inside(false); mdl = m; steerQ0 = m.steer ? m.steer.quaternion.clone() : null; inOn = false; if (m.interior) m.interior.visible = false;
@@ -244,7 +244,7 @@ export async function makeDrive(ctx) {
     cam.position.copy(camPos); cam.lookAt(look);
   }
   return {
-    S, car, bike, update, camera, zoom, cycleCam, unstick, get carModelId() {return mdl?.vehicleId || 'mint';}, get camMode() {return CAMS[camMode];}, placeOnRoad, setVehicle, setCarModel, flashLights, hit, get lastHit() {return lastHit;}, get vehicle() {return veh;}, get parked() {return parked;},
+    S, car, bike, dressDriver, update, camera, zoom, cycleCam, unstick, get carModelId() {return mdl?.vehicleId || 'mint';}, get camMode() {return CAMS[camMode];}, placeOnRoad, setVehicle, setCarModel, flashLights, hit, get lastHit() {return lastHit;}, get vehicle() {return veh;}, get parked() {return parked;},
     start(x, z) {placeOnRoad(x, z); S.on = true; parked = false; vis(); update(0, {}); },
     resume() {S.on = true; parked = false; S.v = 0; vis(); update(0, {});},             // 停在路边的车直接开走（上车动画之后）
     park(v = true) {parked = v; if (v) {S.on = false; S.v = 0;} vis(); if (v) update(0, {});},   // 车停着（人下车了 / 叫车到路边）

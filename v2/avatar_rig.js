@@ -1,3 +1,4 @@
+import { softFigure, bodyHeight, stretch, shoulder, locks, mitten } from './figure_finish.js?v=812';
 // 玩家手办，单位米，朝 +Z。服饰仍从捏脸目录取款式和颜色，不更改存档格式。
 const materials = new WeakMap();
 const PI = Math.PI,
@@ -6,7 +7,8 @@ const PI = Math.PI,
 export const oldAvatar = new URLSearchParams(globalThis.location?.search).has('oldavatar');
 
 export function bindFigure(T, source, parts, look) {
-  const { skin, hairColor: hair, topColor: shirt, bottomColor: pants } = look;
+  const skin = softFigure ? new T.Color(look.skin).lerp(new T.Color('#ff9b88'), 0.076) : look.skin;
+  const { hairColor: hair, topColor: shirt, bottomColor: pants } = look;
   const { head: oldHead, inner, arms: oldArms, legs: oldLegs } = source.userData;
   const g = new T.Group(),
     bones = [],
@@ -19,19 +21,19 @@ export function bindFigure(T, source, parts, look) {
   function joint(parent, name, x, y, z = 0) {
     const b = new T.Bone();
     b.name = name;
-    b.position.set(x, y, z);
+    b.position.set(x, parent ? y * stretch : y, z);
     bones.push(b);
     parent?.add(b);
     return b;
   }
-  const hips = joint(null, 'hips', 0, 0.665),
+  const hips = joint(null, 'hips', 0, bodyHeight(0.665)),
     spine = joint(hips, 'spine', 0, 0.112),
     head = joint(spine, 'head', 0, 0.413);
   const side = [-1, 1];
   for (const s of side) {
     const tag = s < 0 ? 'L' : 'R',
-      a = joint(spine, 'arm.' + tag, s * 0.196, 0.319),
-      l = joint(hips, 'thigh.' + tag, s * 0.084, 0);
+      a = joint(spine, 'arm.' + tag, s * shoulder, 0.319),
+      l = joint(hips, 'thigh.' + tag, s * (softFigure ? 0.091 : 0.084), 0);
     arms.push(a);
     legs.push(l);
     const e = joint(a, 'elbow.' + tag, 0, -0.214),
@@ -65,7 +67,16 @@ export function bindFigure(T, source, parts, look) {
     for (let i = 0; i < a.position.count; i++) {
       v.fromBufferAttribute(a.position, i).applyMatrix4(mat);
       n.fromBufferAttribute(a.normal, i).applyMatrix3(nm).normalize();
-      pos.push(v.x, v.y, v.z);
+      if (softFigure && b === head) {
+        pos.push(v.x * 0.794, bodyHeight(1.19) + (v.y - 1.19) * 0.766, v.z * 0.792);
+        n.set(n.x / 0.794, n.y / 0.766, n.z / 0.792).normalize();
+      } else if (softFigure) {
+        const limb = arms.includes(b) || elbows.includes(b) || hands.includes(b);
+        const off = limb ? Math.sign(x) * 0.196 : 0;
+        const width = limb ? 0.9 : 1;
+        pos.push((off * shoulder) / 0.196 + (v.x - off) * width, bodyHeight(v.y), v.z * width);
+        n.set(n.x / width, n.y / (v.y > 0.106 ? stretch : 1), n.z / width).normalize();
+      } else pos.push(v.x, v.y, v.z);
       normal.push(n.x, n.y, n.z);
       color.push(rgb.r, rgb.g, rgb.b);
       let second = bi,
@@ -82,21 +93,50 @@ export function bindFigure(T, source, parts, look) {
     geo.dispose();
   }
   const oval = (b, c, x, y, z, w, h, d, roll = 0, yaw = 0, pitch = 0) =>
-    add(new T.SphereGeometry(1, 16, 12), c, b, x, y, z, w, h, d, pitch, yaw, roll);
+    add(
+      new T.SphereGeometry(1, softFigure ? 12 : 16, softFigure ? 9 : 12),
+      c,
+      b,
+      x,
+      y,
+      z,
+      w,
+      h,
+      d,
+      pitch,
+      yaw,
+      roll,
+    );
   function tube(b, c, pts, r) {
     const path = new T.CatmullRomCurve3(pts.map((p) => new T.Vector3(...p)));
-    add(new T.TubeGeometry(path, 10, r, 7, false), c, b);
+    add(new T.TubeGeometry(path, softFigure ? 8 : 10, r, softFigure ? 6 : 7, false), c, b);
   }
   // 椭圆截面的连续曲面，衣摆、袖口和膝部保留独立环线。
   function form(b, c, x, z, profile, blend = null) {
     const geo = new T.LatheGeometry(
       profile.map(([y, r]) => new T.Vector2(r, y)),
-      24,
+      softFigure ? (b === head ? 32 : b === spine || b === hips ? 20 : 16) : 24,
     );
     const p = geo.attributes.position;
     for (let i = 0; i < p.count; i++) {
       const [, r, d = r, q = 0] = profile[i % profile.length];
       p.setZ(i, (p.getZ(i) * d) / (r || 1) + q);
+      if (softFigure && legs.includes(b) && c === pants && r > 0.05) {
+        const y = p.getY(i),
+          u = p.getX(i) / r,
+          w = T.MathUtils.smoothstep(y, 0.49, 0.64);
+        const inner = Math.max(0, -u * Math.sign(x));
+        p.setX(i, p.getX(i) - Math.sign(x) * w * inner * 0.019);
+        p.setZ(i, p.getZ(i) * (1 + 0.23 * w + 0.65 * inner ** 3 * w));
+      }
+      if (softFigure && c !== skin && b !== head && r > 0.045) {
+        const y = p.getY(i),
+          a = Math.atan2(p.getX(i), p.getZ(i));
+        const fold =
+          (b === spine ? 0.0028 : 0.0017) * Math.sin(3 * a + 9 * y) * Math.sin(37 * y + Math.sin(a) * 1.2);
+        p.setX(i, p.getX(i) + Math.sin(a) * fold);
+        p.setZ(i, p.getZ(i) + Math.cos(a) * fold);
+      }
     }
     geo.computeVertexNormals();
     add(geo, c, b, x, 0, z, 1, 1, 1, 0, 0, 0, blend);
@@ -109,11 +149,22 @@ export function bindFigure(T, source, parts, look) {
     wide = look.bottom === 'wide';
   const sleeveless = bare || ['tank', 'jersey', 'swim'].includes(look.top),
     tee = ['tee', 'polo'].includes(look.top);
-  const hem = tint(base, 0.81);
-  oval(hips, pants, 0, 0.681, 0, 0.158, 0.084, 0.088);
+  const hem = tint(base, softFigure ? 0.74 : 0.81);
+  if (softFigure && pant) {
+    oval(hips, pants, 0, 0.665, 0, 0.137, 0.036, 0.054);
+  } else if (softFigure && (trunk || shorts)) {
+    form(hips, pants, 0, 0, [
+      [0.599, 0],
+      [0.606, 0.108, 0.063],
+      [0.63, 0.157, 0.085],
+      [0.666, 0.171, 0.09],
+      [0.693, 0.163, 0.085],
+      [0.704, 0],
+    ]);
+  } else oval(hips, pants, 0, 0.681, 0, 0.158, 0.084, 0.088);
   form(spine, skin, 0, 0, [
     [1.1, 0.064],
-    [1.16, 0.06],
+    [1.16, softFigure ? 0.065 : 0.06],
     [1.232, 0.065],
     [1.24, 0],
   ]);
@@ -127,23 +178,29 @@ export function bindFigure(T, source, parts, look) {
       [0.667, 0.157, 0.109],
       [0.679, 0.175, 0.125],
       [0.709, 0.177, 0.125],
+      ...(softFigure
+        ? [
+            [0.727, 0.173, 0.122],
+            [0.744, 0.174, 0.121],
+          ]
+        : []),
       [0.76, 0.166, 0.119],
       [0.84, 0.159, 0.119],
       [0.98, 0.168, 0.126],
-      [1.06, 0.176, 0.116],
-      [1.106, 0.165, 0.098],
-      [1.132, 0.13, 0.086],
-      [1.15, 0.074, 0.069],
-      [1.15, 0],
+      [1.06, softFigure ? 0.191 : 0.176, 0.116],
+      [1.106, softFigure ? 0.171 : 0.165, 0.098],
+      [1.132, softFigure ? 0.14 : 0.13, 0.086],
+      [1.15, softFigure ? 0.079 : 0.074, 0.069],
+      [softFigure ? 1.138 : 1.15, 0],
     ],
     [hips, 0.754, 0.091],
   );
   if (!bare) {
     form(spine, hem, 0, 0, [
-      [1.133, 0.099, 0.083],
-      [1.144, 0.091, 0.081],
-      [1.152, 0.078, 0.073],
-      [1.154, 0.061, 0.061],
+      [1.133, softFigure ? 0.108 : 0.099, softFigure ? 0.09 : 0.083],
+      [1.144, softFigure ? 0.099 : 0.091, softFigure ? 0.089 : 0.081],
+      [1.152, softFigure ? 0.086 : 0.078, softFigure ? 0.08 : 0.073],
+      [softFigure ? 1.16 : 1.154, 0.061, 0.061],
     ]);
     form(hips, hem, 0, 0, [
       [0.674, 0.172, 0.123],
@@ -152,7 +209,7 @@ export function bindFigure(T, source, parts, look) {
     ]);
   }
   for (const [i, s] of side.entries()) {
-    const x = s * 0.084,
+    const x = s * (softFigure ? 0.091 : 0.084),
       a = s * 0.196,
       l = legs[i],
       k = knees[i],
@@ -170,15 +227,21 @@ export function bindFigure(T, source, parts, look) {
         [0.099, 0],
         [0.114, cuff],
         [0.162, cuff],
+        ...(softFigure && pant
+          ? [
+              [0.18, cuff + 0.002],
+              [0.201, cuff],
+            ]
+          : []),
         [0.244, wide ? 0.09 : 0.072],
-        [0.315, 0.071],
-        [0.35, 0.071],
-        [0.384, 0.073],
+        [0.315, softFigure && pant ? cuff : 0.071],
+        [0.35, softFigure && pant ? cuff : 0.071],
+        [0.384, softFigure && pant ? cuff + 0.001 : 0.073],
         [0.42, 0.076],
         [0.49, 0.08],
-        [0.59, 0.084],
-        [0.661, 0.084],
-        [0.7, 0.073],
+        [0.59, softFigure && !pant ? 0.07 : 0.084],
+        [0.661, softFigure && !pant ? 0.069 : 0.084],
+        [0.7, softFigure && !pant ? 0.06 : 0.073],
         [0.712, 0],
       ],
       [k, 0.38, 0.066],
@@ -195,6 +258,7 @@ export function bindFigure(T, source, parts, look) {
         [trunk ? 0.572 : 0.446, 0.068],
         [trunk ? 0.575 : 0.45, 0.087],
         [0.61, 0.087],
+        ...(softFigure ? [[0.66, 0.084]] : []),
         [0.695, 0.077],
       ]);
     if (look.bottom === 'sportshorts')
@@ -208,7 +272,8 @@ export function bindFigure(T, source, parts, look) {
         ],
         0.006,
       );
-    oval(arm, base, a * 0.91, 1.077, 0, 0.075, 0.057, 0.068);
+    if (softFigure) oval(spine, base, s * 0.137, 1.075, 0, 0.072, 0.056, 0.068, -s * 0.4);
+    else oval(arm, base, a * 0.91, 1.077, 0, 0.075, 0.057, 0.068);
     const armColor = sleeveless || tee ? skin : base;
     form(
       arm,
@@ -224,10 +289,14 @@ export function bindFigure(T, source, parts, look) {
         [0.868, 0.052],
         [0.895, 0.051],
         [0.93, 0.054],
-        [1.022, 0.059],
-        [1.101, 0.059],
-        [1.135, 0.04],
-        [1.148, 0],
+        ...(softFigure && tee
+          ? [[1.018, 0]]
+          : [
+              [1.022, 0.059],
+              [1.101, 0.059],
+              [softFigure ? 1.126 : 1.135, 0.04],
+              [softFigure ? 1.132 : 1.148, 0],
+            ]),
       ],
       [el, 0.882, 0.054],
     );
@@ -239,9 +308,9 @@ export function bindFigure(T, source, parts, look) {
         [1.008, 0.072],
         [1.086, 0.071],
         [1.114, 0.064],
-        [1.136, 0.046],
-        [1.149, 0.018],
-        [1.15, 0],
+        [softFigure ? 1.126 : 1.136, 0.046],
+        [softFigure ? 1.135 : 1.149, 0.018],
+        [softFigure ? 1.138 : 1.15, 0],
       ]);
       form(arm, hem, a, 0, [
         [low, 0.072],
@@ -259,8 +328,11 @@ export function bindFigure(T, source, parts, look) {
             [y + 0.029, 0.059],
           ]);
     }
-    oval(hand, skin, a, 0.653, 0.006, 0.052, 0.079, 0.057);
-    oval(hand, skin, a - s * 0.029, 0.671, 0.05, 0.027, 0.042, 0.025, -s * 0.32);
+    if (softFigure) mitten(hand, a, s, skin, form, oval, tint);
+    else {
+      oval(hand, skin, a, 0.653, 0.006, 0.052, 0.079, 0.057);
+      oval(hand, skin, a - s * 0.029, 0.671, 0.05, 0.027, 0.042, 0.025, -s * 0.32);
+    }
     // 旧鞋款、手表、手提包在新的踝关节和腕关节上随动。
     const copy = (m, b, x, y, z, sx, sy, sz) =>
       add(
@@ -277,10 +349,30 @@ export function bindFigure(T, source, parts, look) {
         m.rotation.y,
         m.rotation.z,
       );
-    for (const m of oldLegs[i].children.slice(parts.shoes[i])) {
-      const p = m.position;
-      copy(m, f, x + p.x * 0.91, (p.y + 0.53) * 1.02, p.z * 0.93, 0.91, 1.02, 0.93);
-    }
+    if (softFigure && look.shoe === 'sneaker') {
+      form(f, '#efece7', x, 0.035, [
+        [0.002, 0],
+        [0.004, 0.068, 0.131],
+        [0.012, 0.078, 0.143],
+        [0.036, 0.079, 0.144],
+        [0.044, 0.077, 0.143],
+        [0.045, 0.069, 0.133],
+      ]);
+      form(f, look.shoeColor || '#fff', x, 0.034, [
+        [0.039, 0.076, 0.141],
+        [0.062, 0.076, 0.139],
+        [0.086, 0.073, 0.134],
+        [0.105, 0.07, 0.115, -0.013],
+        [0.128, 0.069, 0.094, -0.031],
+        [0.15, 0.064, 0.076, -0.037],
+        [0.154, 0.053, 0.062, -0.037],
+        [0.15, 0],
+      ]);
+    } else
+      for (const m of oldLegs[i].children.slice(parts.shoes[i])) {
+        const p = m.position;
+        copy(m, f, x + p.x * 0.91, (p.y + 0.53) * 1.02, p.z * 0.93, 0.91, 1.02, 0.93);
+      }
     if (['sneaker', 'hightop', 'canvas'].includes(look.shoe)) {
       for (let j = 0; j < 3; j++)
         tube(
@@ -306,6 +398,13 @@ export function bindFigure(T, source, parts, look) {
       (look.top === 'tee' && m.geometry.type === 'TorusGeometry' && m.position.z === 0.1)
     )
       continue;
+    if (
+      softFigure &&
+      ['shorts', 'sportshorts', 'trunks'].includes(look.bottom) &&
+      m.position.y === 0.55 &&
+      m.position.z === 0
+    )
+      continue;
     const p = m.position,
       b = p.y < 0.61 ? hips : spine;
     add(
@@ -327,27 +426,68 @@ export function bindFigure(T, source, parts, look) {
     face = look.face,
     fw = face === 'oval' ? 0.92 : face === 'heart' ? 0.96 : face === 'square' ? 1.03 : 1;
   const chin = face === 'heart' ? 0.068 : face === 'square' ? 0.121 : 0.092;
-  form(head, skin, 0, 0, [
-    [1.196, 0],
-    [1.203, chin * 0.57, 0.067, 0.016],
-    [1.22, chin, 0.112, 0.018],
-    [1.25, fw * 0.15, 0.145, 0.014],
-    [1.282, fw * 0.177, 0.168, 0.008],
-    [1.33, fw * 0.192, 0.184],
-    [1.398, fw * 0.199, 0.19],
-    [1.47, fw * 0.19, 0.18],
-    [1.535, 0.152, 0.147],
-    [1.582, 0.092, 0.096],
-    [1.604, 0],
-  ]);
+  form(
+    head,
+    skin,
+    0,
+    0,
+    softFigure
+      ? [
+          [1.196, 0],
+          [1.201, chin * 0.42, 0.056, 0.013],
+          [1.216, chin * 0.84, 0.097, 0.017],
+          [1.239, fw * 0.126, 0.132, 0.018],
+          [1.267, fw * 0.159, 0.154, 0.013],
+          [1.304, fw * 0.181, 0.174, 0.006],
+          [1.349, fw * 0.194, 0.186],
+          [1.397, fw * 0.197, 0.19],
+          [1.445, fw * 0.194, 0.187],
+          [1.495, fw * 0.177, 0.172],
+          [1.541, fw * 0.144, 0.143],
+          [1.578, fw * 0.099, 0.098],
+          [1.599, fw * 0.049, 0.055],
+          [1.605, 0],
+        ]
+      : [
+          [1.196, 0],
+          [1.203, chin * 0.57, 0.067, 0.016],
+          [1.22, chin, 0.112, 0.018],
+          [1.25, fw * 0.15, 0.145, 0.014],
+          [1.282, fw * 0.177, 0.168, 0.008],
+          [1.33, fw * 0.192, 0.184],
+          [1.398, fw * 0.199, 0.19],
+          [1.47, fw * 0.19, 0.18],
+          [1.535, 0.152, 0.147],
+          [1.582, 0.092, 0.096],
+          [1.604, 0],
+        ],
+  );
   const front = (x, y) => 0.19 * Math.sqrt(Math.max(0.05, 1 - (x / (0.2 * fw)) ** 2 - ((y - cy) / 0.224) ** 2));
   const ink = '#291f20',
     lip = '#773d35',
     eye = look.eyes,
     br = look.brows;
   for (const s of side) {
-    oval(head, skin, s * 0.192 * fw, cy - 0.032, -0.004, 0.036, 0.052, 0.036);
-    oval(head, tint(skin, 0.78), s * 0.204 * fw, cy - 0.034, 0.023, 0.015, 0.025, 0.009);
+    oval(
+      head,
+      skin,
+      s * (softFigure ? 0.201 : 0.192) * fw,
+      cy - 0.032,
+      softFigure ? 0.077 : -0.004,
+      0.036,
+      0.052,
+      0.036,
+    );
+    oval(
+      head,
+      tint(skin, softFigure ? 0.88 : 0.78),
+      s * (softFigure ? 0.214 : 0.204) * fw,
+      cy - 0.034,
+      softFigure ? 0.107 : 0.023,
+      0.015,
+      0.025,
+      0.009,
+    );
     const x = s * 0.072 * fw,
       y = cy - 0.021,
       z = front(x, y) + 0.004;
@@ -390,10 +530,22 @@ export function bindFigure(T, source, parts, look) {
         br === 'short' ? 0.022 : 0.03,
         br === 'arch' ? 0.013 : 0.005,
         br === 'sharp' ? 0.012 : br === 'worried' ? -0.012 : -0.002,
-        br === 'thick' ? 0.009 : 0.005,
+        br === 'thick' ? 0.009 : softFigure ? 0.0075 : 0.005,
       );
     if (look.blush)
-      oval(head, '#f3aa94', s * 0.111 * fw, cy - 0.065, 0.146, 0.029, 0.012, 0.005, 0, s * 0.65, 0.27);
+      oval(
+        head,
+        '#f3aa94',
+        s * 0.111 * fw,
+        cy - 0.065,
+        softFigure ? 0.145 : 0.146,
+        0.029,
+        0.012,
+        0.005,
+        0,
+        s * 0.65,
+        0.27,
+      );
     if (look.freckles)
       for (const [u, h] of [
         [0.105, 0.052],
@@ -426,12 +578,23 @@ export function bindFigure(T, source, parts, look) {
     bob = ['long', 'bob'].includes(hs),
     buzz = ['buzz', 'elder'].includes(hs);
   const cap = parts.covered,
-    dome = new T.SphereGeometry(1, 40, 18),
+    dome = new T.SphereGeometry(
+      1,
+      softFigure ? 32 : 40,
+      softFigure ? 14 : 18,
+      0,
+      2 * PI,
+      0,
+      softFigure ? PI * 0.999 : PI,
+    ),
     p = dome.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const a = Math.atan2(p.getX(i), p.getZ(i)),
-      t = Math.acos(Math.min(1, p.getY(i))) / PI;
-    const angle = t * ((cap ? 1.29 : 1.03) + 1.31 * (1 - T.MathUtils.smoothstep(cos(a), -0.62, 0.83)));
+      t = Math.acos(Math.min(1, p.getY(i))) / (softFigure ? PI * 0.999 : PI);
+    const angle =
+      t *
+      ((cap ? 1.29 : softFigure && bob ? 0.895 : 1.03) +
+        1.31 * (1 - T.MathUtils.smoothstep(cos(a), -0.62, 0.83)));
     const w = cap || buzz ? 0.205 : 0.218;
     const radius = w * (1 - 0.28 * T.MathUtils.smoothstep(angle, 1.87, 2.39));
     p.setXYZ(
@@ -443,39 +606,67 @@ export function bindFigure(T, source, parts, look) {
   }
   dome.computeVertexNormals();
   add(dome, hair, head, 0, cy, 0);
-  for (const s of side) {
-    if (bob) {
-      const h = hs === 'long' ? 0.22 : 0.151;
-      oval(head, hair, s * 0.166, cy - 0.068, -0.066, 0.059, h, 0.131, -s * 0.09);
-      oval(head, tint(hair, 1.09), s * 0.176, cy - 0.049, 0.058, 0.036, h * 0.9, 0.062, s * 0.1);
-    } else if (!buzz) oval(head, hair, s * 0.18, cy + 0.046, 0.044, 0.029, 0.069, 0.06, -s * 0.17);
-  }
-  if (bob)
-    oval(
-      head,
-      hair,
-      0,
-      cy - (hs === 'long' ? 0.131 : 0.051),
-      -0.139,
-      0.196,
-      hs === 'long' ? 0.248 : 0.171,
-      0.096,
-    );
-  if (!cap && !buzz) {
-    if (hs === 'twinbun')
-      for (const s of side) oval(head, hair, s * 0.164, cy + 0.183, -0.044, 0.08, 0.083, 0.08);
-    if (hs === 'mid' || bob) {
-      for (const s of side)
-        oval(head, tint(hair, 1.06), s * 0.093, cy + 0.143, 0.106, 0.127, 0.062, 0.088, -s * 0.62);
-    } else if (!['curly', 'spiky', 'twinbun', 'bun', 'pony', 'twin', 'braid'].includes(hs)) {
-      const slope = hs === 'side' ? 0.59 : 0.29;
-      oval(head, hair, 0.034, cy + 0.164, 0.105, 0.17, 0.069, 0.09, slope);
-      oval(head, tint(hair, 1.1), -0.048, cy + 0.159, 0.129, 0.126, 0.052, 0.066, slope + 0.16);
-      oval(head, hair, -0.128, cy + 0.115, 0.085, 0.067, 0.077, 0.066, -0.42);
-      if (hs === 'short') oval(head, tint(hair, 1.07), 0.051, cy + 0.211, 0.036, 0.104, 0.04, 0.066, 0.33);
+  if (softFigure) locks(T, head, hs, hair, cy, cap, add, oval, tint);
+  else {
+    for (const s of side) {
+      if (bob) {
+        const h = hs === 'long' ? 0.22 : 0.151;
+        oval(head, hair, s * 0.166, cy - 0.068, -0.066, 0.059, h, 0.131, -s * 0.09);
+        oval(head, tint(hair, 1.09), s * 0.176, cy - 0.049, 0.058, 0.036, h * 0.9, 0.062, s * 0.1);
+      } else if (!buzz) oval(head, hair, s * 0.18, cy + 0.046, 0.044, 0.029, 0.069, 0.06, -s * 0.17);
+    }
+    if (bob)
+      oval(
+        head,
+        hair,
+        0,
+        cy - (hs === 'long' ? 0.131 : 0.051),
+        -0.139,
+        0.196,
+        hs === 'long' ? 0.248 : 0.171,
+        0.096,
+      );
+    if (!cap && !buzz) {
+      if (hs === 'twinbun')
+        for (const s of side) oval(head, hair, s * 0.164, cy + 0.183, -0.044, 0.08, 0.083, 0.08);
+      if (hs === 'mid' || bob) {
+        for (const s of side)
+          oval(head, tint(hair, 1.06), s * 0.093, cy + 0.143, 0.106, 0.127, 0.062, 0.088, -s * 0.62);
+      } else if (!['curly', 'spiky', 'twinbun', 'bun', 'pony', 'twin', 'braid'].includes(hs)) {
+        const slope = hs === 'side' ? 0.59 : 0.29;
+        oval(head, hair, 0.034, cy + 0.164, 0.105, 0.17, 0.069, 0.09, slope);
+        oval(head, tint(hair, 1.1), -0.048, cy + 0.159, 0.129, 0.126, 0.052, 0.066, slope + 0.16);
+        oval(head, hair, -0.128, cy + 0.115, 0.085, 0.067, 0.077, 0.066, -0.42);
+        if (hs === 'short') oval(head, tint(hair, 1.07), 0.051, cy + 0.211, 0.036, 0.104, 0.04, 0.066, 0.33);
+      }
     }
   }
+  if (softFigure && look.hat === 'cap' && !look.helmet) {
+    const color = look.hatColor || '#2b3a55';
+    form(head, color, 0, -0.008, [
+      [cy + 0.044, 0.206, 0.205],
+      [cy + 0.05, 0.223, 0.223],
+      [cy + 0.104, 0.218, 0.221],
+      [cy + 0.14, 0.195, 0.198],
+      [cy + 0.176, 0.15, 0.156],
+      [cy + 0.208, 0.094, 0.098],
+      [cy + 0.22, 0],
+    ]);
+    oval(head, color, 0, cy + 0.057, 0.202, 0.184, 0.017, 0.111, 0, 0, 0.14);
+    oval(head, color, 0, cy + 0.216, 0, 0.019, 0.013, 0.019);
+    tube(
+      head,
+      tint(color, 1.34),
+      [
+        [-0.076, cy + 0.09, 0.195],
+        [0, cy + 0.102, 0.211],
+        [0.076, cy + 0.09, 0.195],
+      ],
+      0.004,
+    );
+  }
   for (const m of parts.headwear) {
+    if (softFigure && look.hat === 'cap' && !look.helmet && parts.capPieces?.includes(m)) continue;
     const p = m.position,
       isGlasses = parts.glasses.includes(m),
       sc = isGlasses ? 0.71 : cap ? 0.72 : 0.68;
@@ -505,7 +696,7 @@ export function bindFigure(T, source, parts, look) {
   geo.setAttribute('skinIndex', new T.Uint16BufferAttribute(joints, 4));
   geo.setIndex(index);
   if (!materials.has(T)) {
-    const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.66 });
+    const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: softFigure ? 0.85 : 0.66 });
     m.userData.toy = true;
     materials.set(T, m);
   }
@@ -557,7 +748,7 @@ function pose(r, name, t = 0, s = 0) {
     phone = name === 'phone',
     jump = name === 'jump';
   r.phone.visible = phone;
-  r.hips.position.y = sit ? 0.55 : 0.665 + (moving ? Math.abs(sin(t)) * (run ? 0.044 : 0.022) : 0);
+  r.hips.position.y = sit ? 0.55 : bodyHeight(0.665) + (moving ? Math.abs(sin(t)) * (run ? 0.044 : 0.022) : 0);
   r.spine.rotation.set(
     bike ? 0.26 : car ? -0.07 : phone ? 0.08 : run ? 0.18 : moving ? 0.05 : 0,
     moving ? 0.09 * sin(t) : sit ? s * 0.16 : 0,
@@ -603,7 +794,7 @@ function pose(r, name, t = 0, s = 0) {
     r.feet[i].rotation.x = sit ? -(hip + knee) * 0.65 : moving ? -stride * 0.24 : 0;
     let a = moving ? -stride * (run ? 0.83 : 0.49) + (run ? 0.56 : 0.14) : jump ? -0.35 : sit ? -0.27 : 0.05;
     let e = moving ? (run ? -1.23 : -0.32) : jump ? -0.36 : sit ? -0.95 : -0.14;
-    let z = side * (jump ? 1.05 : 0.091),
+    let z = side * (jump ? 1.05 : softFigure && !sit ? (moving ? 0.19 : 0.37) : 0.091),
       y = 0,
       w = 0;
     if (bike || car) {
@@ -655,14 +846,14 @@ function gripControls(T, rig, mesh) {
       arm.parent.worldToLocal(target);
       target.sub(arm.position);
       const len = target.length(),
-        d = T.MathUtils.clamp(len, 0.09, 0.441);
+        d = T.MathUtils.clamp(len, 0.09, 0.441 * stretch);
       axis.copy(target).normalize();
       bend.copy(down).addScaledVector(axis, -down.dot(axis)).normalize();
-      const a = (0.214 ** 2 - 0.23 ** 2 + d * d) / (2 * d);
+      const a = ((0.214 * stretch) ** 2 - (0.23 * stretch) ** 2 + d * d) / (2 * d);
       elbow
         .copy(axis)
         .multiplyScalar(a)
-        .addScaledVector(bend, Math.sqrt(Math.max(0, 0.214 ** 2 - a * a)));
+        .addScaledVector(bend, Math.sqrt(Math.max(0, (0.214 * stretch) ** 2 - a * a)));
       arm.quaternion.setFromUnitVectors(down, elbow.clone().normalize());
       forearm.quaternion.setFromUnitVectors(
         down,

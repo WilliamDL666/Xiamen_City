@@ -1,4 +1,4 @@
-import {refinedHome, accent} from './residence_finish.js?v=811';
+import {refinedHome, accent} from './residence_finish.js?v=812';
 // ---------- 中海·国贸上城 3 号楼 1802（生图建模 · 房地产一期 ②，2026-12-10）----------
 // 现实：中海·国贸上城在思明区洪文、双十中学枋湖校区旁，地铁 2 号线沿线，精装三房 110 ㎡ 左右挂 485～556 万（方案见 docs/会话笔记/房地产-一期方案.md）
 // 游戏地图（map.json）的小区名在 (6974, −4582)，这里原来只有几块 8～16 米的粗楼块：用 city.hideAt 藏掉，自己盖一栋 30 层板式高层
@@ -6,8 +6,8 @@ import {refinedHome, accent} from './residence_finish.js?v=811';
 // 一梯两户 + 中间核心筒（电梯厅），入户门开在北面开放连廊上，两头南角缩进做空调位，外墙米灰色真石漆 + 深灰铝窗框（没找到实景照片，按同年代国贸 / 中海高层的常见样子）
 // 1802 室内（home_flat.js 搭，户型 home_plans.js PLANS.shangcheng）：浅灰木地板、白墙、软包床头、布艺沙发、餐桌吊灯、封闭厨房、主卧带卫生间、公卫干湿分离
 // 进出：楼北面大堂门按 F「坐电梯」（过场）到 18 楼电梯厅；电梯口按 F 下楼
-import {makeFlat, makeWinLights, makeYardLights, FURN, makeWarp, OLDHOME, OLDLOOK} from './home_flat.js?v=811';
-import {sharedUI} from './mall_act.js?v=811';
+import {makeFlat, makeWinLights, makeYardLights, FURN, makeWarp, OLDHOME, OLDLOOK} from './home_flat.js?v=812';
+import {sharedUI} from './mall_act.js?v=812';
 
 export const SITE = {x: 6962, z: -4584, a: 0};   // 楼的西南角（缩进的空调位不算，北面那排房间的西南角）；a = 0：南面是客厅落地窗
 const FH = OLDHOME ? 3.0 : 3.15, BASE = .6, NF = 30, FL = 17, UW = 11.6, DU = 8.6, DC = 10.0, CU = [11.6, 15.6], L = 2 * UW + 4.0, NW = 1.2, NE = 10.6, NV = 6.0, WK = 7.4;

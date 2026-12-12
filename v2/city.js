@@ -1,8 +1,8 @@
 // 城市：按 256 米一块读数据，造地形（路面/人行道/绿地画进地块贴图）、楼（自动立面）、标线、斑马线、树、路灯
-import {refinedStreet, archFrond, palmTexture, leafShade, chunkHoleCount, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=811';
+import {refinedStreet, archFrond, palmTexture, leafShade, chunkHoleCount, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=812';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeResBld} from './resbld.js?v=811';
-import {fixBld, extraBld} from './city_hfix.js?v=811';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
+import {makeResBld} from './resbld.js?v=812';
+import {fixBld, extraBld} from './city_hfix.js?v=812';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
 
 export async function makeCity(ctx) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL, TL, MAXANI} = ctx;

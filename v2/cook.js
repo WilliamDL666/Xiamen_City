@@ -1,4 +1,4 @@
-import {offerKitchenLesson,kitchenAdapter} from './tutorial_native.js?v=811';
+import {offerKitchenLesson,kitchenAdapter} from './tutorial_native.js?v=812';
 // v2/cook.js
 // 打工「沙茶面后厨」C 模式操作面板（外包任务书 14）：独立 Canvas 2D，不 import 项目里任何文件。
 // 用法：const g = openCook({level, scene, toast, onCustomer, onEnd}); g.close() 静默关闭，不回调。

@@ -6,7 +6,7 @@
 //   捏脸  face 脸型 / eyes 眼睛 / brows 眉毛 / mouth 嘴 / blush 腮红 / freckles 雀斑 / hairStyle 发型 / hairColor 发色 / skin 肤色 / k 身高 / w 胖瘦
 //   换装  top / bottom / shoe / hat / glasses / bag / acc 七个部位，各自配 xxxColor
 // 对外：FACE、HAIR_COLORS10、SKINS6、WEAR、AV_DEFAULT、normLook(look)、randomLook()、makeAvatarParts(THREE).build(look)、makeStage(THREE, opts)、countTris(obj)
-import {bindFigure, oldAvatar} from './avatar_rig.js?v=811';
+import {bindFigure, oldAvatar} from './avatar_rig.js?v=812';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 // ---------------- 目录 ----------------
@@ -227,6 +227,7 @@ export function makeAvatarParts(THREE) {
         for (const [x, y, z, r] of P) put(head, S(r, 8, 6), hair, x, y, z); put(head, S(.035, 6, 4), M(o.band || '#e8616a'), .26, -.55, 0);}
     }
     // 帽子
+    const hatStart=head.children.length;
     if (hatK) {
       const hm = M(hatC, {roughness: hatK === 'straw' ? .9 : .7});
       if (hatK === 'cap') {put(head, S(.33, 20, 10, 0, PI * 2, 0, PI * .42), hm, 0, .03, -.01).rotation.x = -.18; put(head, RBp(.34, .035, .2, .015), hm, 0, .13, .27).rotation.x = .12;}
@@ -239,6 +240,7 @@ export function makeAvatarParts(THREE) {
       else if (hatK === 'bow') {for (const sd of [-1, 1]) put(head, RBp(.1, .085, .04, .03), hm, .15 + sd * .055, .25, .1, 0, 0, sd * .35); put(head, S(.025, 6, 4), hm, .15, .25, .12);}   // 蝴蝶结发夹
       else if (hatK === 'headband') put(head, To(.322, .022, 5, 20, PI), hm, 0, .03, .03, -.35, 0, 0);   // 发箍：从左耳上到右耳上
     }
+    if(hatK==='cap')parts.capPieces=head.children.slice(hatStart);
     parts.headwear.push(...head.children);
     if (oldAvatar) {
     // 五官：眼睛

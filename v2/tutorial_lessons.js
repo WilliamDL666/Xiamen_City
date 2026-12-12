@@ -1,4 +1,4 @@
-import {surface} from './tutorial_native.js?v=811';
+import {surface} from './tutorial_native.js?v=812';
 
 // 练习与小测各运行一个原生实例。只有正式实例能接触结算回调。
 export function offerPractice(id, title, launch, leave) {
