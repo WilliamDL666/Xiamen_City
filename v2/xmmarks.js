@@ -1,12 +1,13 @@
-import {makeBaskets,stationDetail,support,towers,hillside} from './zhonggu_detail.js?v=838';
-import {makePassenger} from './ferry_walk.js?v=838';
+import {stop as buildCableStop} from './zhonggu_stop.js?v=839';
+import {makeBaskets,stationDetail,support,towers,hillside} from './zhonggu_detail.js?v=839';
+import {makePassenger} from './ferry_walk.js?v=839';
 // 照实景复刻的几处地标（Blender 模型在 assets/xmmarks/）：南普陀寺、胡里山炮台、华侨博物院、厦门轮渡码头。
 // 摆放数据（中心、朝向）由数据管线按 OSM 算好放在 W.lmk 里；原来这些位置上的数据楼块已经去掉。
 // 模型的正面朝自己的 +Z；放到世界里 rotation.y = 朝向角（正面朝 (sin, cos)）。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=838';
-import {makePenthouse} from './penthouse.js?v=838';
-import {addWarmWindows} from './interior_light.js?v=838';
+import {makeToy} from './toy.js?v=839';
+import {makePenthouse} from './penthouse.js?v=839';
+import {addWarmWindows} from './interior_light.js?v=839';
 
 export async function makeXmMarks(ctx) {
   const {THREE, scene, W, ground, GL} = ctx;
@@ -50,15 +51,15 @@ export async function makeXmMarks(ctx) {
     for (const o of FARL) {if (!o.parent) continue; const far = o.position.distanceTo(P) > FAR_D; if (o.userData.__far === far) continue;
       if (far && !o.userData.__farG) {if (built++ >= 2) continue; for (const c of o.children) {c.userData.__det = true; c.userData.__vis0 = c.visible;} const g = farOf(o); o.add(g); o.userData.__farG = g;}   // 一次最多现做两栋；__vis0 记下原来藏没藏（生图建模 12-03：帝景苑最高那栋的 dj_ph_* 是故意藏掉的，回到近处不能再打开，不然大平层窗外被模型玻璃挡住）
       o.userData.__far = far; for (const c of o.children) {if (c === o.userData.__farG) c.visible = far; else if (c.userData.__det) c.visible = !far && c.userData.__vis0 !== false;}}});
-  const loadBld = n => cache['bld:' + n] || (cache['bld:' + n] = GL.loadAsync(`../assets/bld/${n}.glb?v=838`).then(g => {prepBld(g.scene); return g.scene;}));
-  const bldJson = n => fetch(`../assets/bld/${n}.json?v=838`).then(r => r.json());
+  const loadBld = n => cache['bld:' + n] || (cache['bld:' + n] = GL.loadAsync(`../assets/bld/${n}.glb?v=839`).then(g => {prepBld(g.scene); return g.scene;}));
+  const bldJson = n => fetch(`../assets/bld/${n}.json?v=839`).then(r => r.json());
   // 按 assets/bld/<n>.json 的 c / face 摆，y 给定（缺省用 json 的 g）；返回 {m, y, P}，P(lx, lz) = 模型局部 → 世界 xz
   const bldPlace = async (n, y) => {
     const j = await bldJson(n), m = (await loadBld(n)).clone(), yy = y ?? j.g, c = Math.cos(j.face), s = Math.sin(j.face);
     m.position.set(j.c[0], yy, j.c[1]); m.rotation.y = j.face; scene.add(m); farReg(m);
     return {m, y: yy, j, P: (lx, lz) => [j.c[0] + lx * c + lz * s, j.c[1] - lx * s + lz * c]};
   };
-  const load = n => n.startsWith('bld:') ? loadBld(n.slice(4)) : cache[n] || (cache[n] = GL.loadAsync(`../assets/xmmarks/${n}.glb?v=838`).then(g => {g.scene.traverse(o => {if (o.isMesh) {o.castShadow = o.receiveShadow = true; o.material.roughness = .7; if (!TEMPLE.has(n)) o.material.userData.toyWin = true;}}); return g.scene;}));
+  const load = n => n.startsWith('bld:') ? loadBld(n.slice(4)) : cache[n] || (cache[n] = GL.loadAsync(`../assets/xmmarks/${n}.glb?v=839`).then(g => {g.scene.traverse(o => {if (o.isMesh) {o.castShadow = o.receiveShadow = true; o.material.roughness = .7; if (!TEMPLE.has(n)) o.material.userData.toyWin = true;}}); return g.scene;}));
   // 加载提速（生图建模）：下面是一个个 await 往下摆的，40 个模型排队读要 6 秒左右；这里先把要用的一起发出去（load 按名字缓存，后面原样取用，结果不变）
   for (const n of ['tianwang', 'zhonglou', 'daxiong', 'dabei', 'cangjing', 'hulishan', 'qiaobo', 'lundu', 'bld:huizhan', 'bld:gangqin', 'pavilion', 'zsgate', 'zcagate', 'xmgate', 'zwgate', 'goddess', 'bagua', 'xiehe', 'huangry', 'haitian', 'catholic', 'jpcons',
     'kempinski', 'westin', 'zhonghua', 'cruise', 'ferry', 'bld:lujiang', 'customs', 'bld:fortune', 'bld:ccb', 'bld:dijing', 'bld:coast', 'bld:laiya', 'bld:dyterm', 'bld:lvfa', 'theatre', 'shuyuan', 'riguang', 'koxinga']) load(n).catch(() => {});
@@ -143,7 +144,7 @@ export async function makeXmMarks(ctx) {
 
   // ---------------- 厦门轮渡码头：岸边候船楼 + 有盖栈桥 + 两座趸船（位置全按 OSM，外观按卫星图和百度街景）----------------
   if (L.lundu) {
-    const fp = await fetch('../assets/xmmarks/lundu_fp.json?v=838').then(r => r.json()), g = L.lundu;
+    const fp = await fetch('../assets/xmmarks/lundu_fp.json?v=839').then(r => r.json()), g = L.lundu;
     const m = (await load('lundu')).clone(); m.position.set(g.c[0], 0, g.c[1]); m.rotation.y = g.face; scene.add(m); farReg(m);
     const c = Math.cos(g.face), s = Math.sin(g.face), W = ([bx, by]) => [g.c[0] + bx * c - by * s, g.c[1] - bx * s - by * c];
     const [dx, dz] = W(fp.dock); ctx._lunduPt = [dx, dz, g.face];                                    // 轮渡靠在「环鼓轮渡」趸船外侧
@@ -503,7 +504,7 @@ export async function makeXmMarks(ctx) {
   }
   // 中华城：OSM 占地 + 卫星图（GCJ 偏移改正后）的屋顶 + 百度街景的立面；碰撞按骑楼廊后面的店面线，廊下能走
   if (L.zhonghua) {
-    const g = L.zhonghua, fp = await fetch('../assets/xmmarks/zhonghua_fp.json?v=838').then(r => r.json());
+    const g = L.zhonghua, fp = await fetch('../assets/xmmarks/zhonghua_fp.json?v=839').then(r => r.json());
     const r = await put('zhonghua', g.c[0], g.c[1], g.face, 1, 1, 0, false);           // 地面已按占地压平，取中心高度
     const W = ([bx, by]) => r.P(bx, -by);                                  // Blender 局部（x，y）→ 世界
     const p = fp.inner.map(W);
@@ -536,7 +537,7 @@ export async function makeXmMarks(ctx) {
     const [sx, sz] = P(0, -70);
     spotSet('东渡邮轮中心', '靠港的大邮轮', sx, sz, L.cruise.c[0], L.cruise.c[1]);
   }
-  if (L.cterm) {try {const {makeCruiseTerminal} = await import('./cruise.js?v=838'); ctx.cruiseTerm = makeCruiseTerminal(ctx, L.cterm, L.cruise);} catch (e) {console.error('邮轮中心', e);}}
+  if (L.cterm) {try {const {makeCruiseTerminal} = await import('./cruise.js?v=839'); ctx.cruiseTerm = makeCruiseTerminal(ctx, L.cterm, L.cruise);} catch (e) {console.error('邮轮中心', e);}}
   ctx.onFrame = ctx.onFrame || [];
   // 鹭江轮渡：厦门轮渡码头 ⇄ 钢琴码头，两条船对开；靠港 40 秒，海上 5 米/秒，航线微微弯
   if (ctx._lunduPt && ctx._gqPt) {
@@ -546,7 +547,7 @@ export async function makeXmMarks(ctx) {
     const DOCK = 40, RUN = D * 1.05 / 5, CY = 2 * (DOCK + RUN), boats = [];
     const classic = new URLSearchParams(location.search).has('oldharbour');
     const hull = await load('ferry');
-    const cabin = classic ? null : await GL.loadAsync('../assets/bld/harbour_ferry.glb?v=838').then(g => g.scene).catch(e => {console.warn('轮渡沿用原船', e); return null;});
+    const cabin = classic ? null : await GL.loadAsync('../assets/bld/harbour_ferry.glb?v=839').then(g => g.scene).catch(e => {console.warn('轮渡沿用原船', e); return null;});
     for (const ph of [0, CY / 2]) {
       const m = new THREE.Group(), far = hull.clone(), close = cabin?.clone();
       m.add(far); glowNight(far, .25); if (close) m.add(close);
@@ -650,7 +651,7 @@ export async function makeXmMarks(ctx) {
   // ======== 第六批：鹭江道的鹭江宾馆、海关大楼（照维基共享资源实景照片）========
   // 鹭江宾馆：OSM 的 C 形占地（临海直墙 + 大圆弧）+ 百度街景的立面（红砖、白栏杆阳台、琉璃瓦檐、石柱瓦顶门廊）
   if (L.lujiang) {
-    const g = L.lujiang, fp = await fetch('../assets/xmmarks/lujiang_fp.json?v=838').then(r => r.json());
+    const g = L.lujiang, fp = await fetch('../assets/xmmarks/lujiang_fp.json?v=839').then(r => r.json());
     const r = await put('bld:lujiang', g.c[0], g.c[1], g.face, 44, 26, 0, false, true);   // 新模型（tools/v2/bld/b_lujiang.py），坐标同旧 lujiang.glb
     const W = ([bx, by]) => r.P(bx, -by), p = fp.outer.map(W);
     ctx.colliders.push({p, bb: [Math.min(...p.map(q => q[0])), Math.min(...p.map(q => q[1])), Math.max(...p.map(q => q[0])), Math.max(...p.map(q => q[1]))]});
@@ -811,7 +812,7 @@ export async function makeXmMarks(ctx) {
       }
       {const t = tallest, [px, pz] = t.F.P(t.um, t.wm);   // 加载提速（生图建模）：大平层挪到开场后的后台任务；玩家开局就在楼边时 main.js 会先建好
         (ctx.deferBuild = ctx.deferBuild || []).push({name: '帝景苑大平层', x: px, z: pz, r: 260, run: () => {try {ctx.penthouse = makePenthouse(ctx, {F: t.F, um: t.um, wm: t.wm, hu: t.hu, hw: t.hw, R: Math.min(t.hu, t.hw) * .42, g: t.g, Yf: t.Yf, Yc: t.Yc, Yt: t.Yt});} catch (e) {console.error('大平层', e);}}});
-        import('./geo_sleep.js?v=838').then(m => m.makeGeoSleep(ctx, {name: '帝景苑大平层', get: () => ctx.penthouse && ctx.scene.children.find(o => o.isGroup && o.position.y === ctx.penthouse.Yf), x: px, z: pz})).catch(e => console.error('大平层睡眠', e));   // 地编 12-11：离开 700 米、看不见时压缩释放，走近分帧还原
+        import('./geo_sleep.js?v=839').then(m => m.makeGeoSleep(ctx, {name: '帝景苑大平层', get: () => ctx.penthouse && ctx.scene.children.find(o => o.isGroup && o.position.y === ctx.penthouse.Yf), x: px, z: pz})).catch(e => console.error('大平层睡眠', e));   // 地编 12-11：离开 700 米、看不见时压缩释放，走近分帧还原
       }
     }
     // ---- 海岸国际酒店（鹭江道 96 号钻石海岸，现外滩美居酒店；百度街景 鹭江道开元路口）----
@@ -1121,10 +1122,10 @@ export async function makeXmMarks(ctx) {
   // 全长约 1000 米，82 个半开放双人吊厢（携程 / 去哪儿介绍）；站房是白色钢架屋顶（卫星图）；中间的支架按地形自动立
   {
     const fresh = !new URLSearchParams(location.search).has('oldrope');
-    const A = [-88.5, -1363.8], B = [9.0, -414.0];
+    const A = [-50, -1307], B = [9.0, -414.0];
     const L = Math.hypot(B[0] - A[0], B[1] - A[1]), ux = (B[0] - A[0]) / L, uz = (B[1] - A[1]) / L, nx = -uz, nz = ux;
     const RO = 2.4, HANG = 3.4;                                        // 上下行两根索各离中线 2.4 米；吊厢地板在索下 3.4 米
-    const fpMax = (cx, cz) => {let m = -1e9; for (let a = -10; a <= 10; a += 2.5) for (let b = -5; b <= 5; b += 2.5) m = Math.max(m, ground(cx + ux * a + nx * b, cz + uz * a + nz * b)); return m;};
+    const fpMax = (cx, cz) => {let m = -1e9; for (let a = -11; a <= 11; a += 1) for (let b = -5.5; b <= 5.5; b += 1) m = Math.max(m, ground(cx + ux * a + nx * b, cz + uz * a + nz * b)); return m;};
     const floorA = fpMax(...A) + .4, floorB = fpMax(...B) + .4;        // 站台面
     const stepUp = fresh ? .16 : .8, ropeA = floorA + stepUp + HANG, ropeB = floorB + stepUp + HANG;      // 进站时吊厢地板和站台齐平
     // 支架：索离地不到 12 米就在最低处加一座支架（索高 = 地面 + 17 米），直到全线都够
@@ -1188,8 +1189,8 @@ export async function makeXmMarks(ctx) {
         ctx.colliders.push({p,bb:[Math.min(...p.map(a=>a[0])),Math.min(...p.map(a=>a[1])),Math.max(...p.map(a=>a[0])),Math.max(...p.map(a=>a[1]))],y0:fl-1,y1:fl+3.2});
       } else {const [hx, , hz] = P(out * 8, 0, 0); sp.push(new THREE.BoxGeometry(6, 3.2, 5).rotateY(yawL).translate(hx, fl + 1.6, hz));}
       merge(sp, conc); merge(wp, white);
-      ctx.surfaces.push((x, z) => {const dx = x - cx, dz = z - cz, a = dx * ux + dz * uz, b = dx * nx + dz * nz; return Math.abs(a) < 11 && Math.abs(b) < 5.5 ? fl : null;});
-      stations.push({cx, cz, fl, ry, out, exit: P(-out * 4, 4.2, fl)});
+      const st = {cx,cz,fl,ry,out};buildCableStop(ctx,st,yawL);
+      stations.push(st);
     }
     // 站牌「钟鼓索道」（北站朝虎园路那面）
     if (!fresh) {const c = document.createElement('canvas'); c.width = 512; c.height = 128; const q = c.getContext('2d'); q.fillStyle = '#1f5e8c'; q.fillRect(0, 0, 512, 128); q.fillStyle = '#fff'; q.font = 'bold 82px "Microsoft YaHei","SimHei",sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('钟鼓索道', 256, 68);
@@ -1239,7 +1240,7 @@ export async function makeXmMarks(ctx) {
     const PRICE = {one: 40, round: 80};
     const tk = {get open() {return !!(ctx.ticketUI && ctx.ticketUI.isOpen && ctx.ticketUI.key === 'cable');}};
     function openTk(i) {
-      ctx.ticketUI && ctx.ticketUI.open({title: '钟鼓索道', sub: i === 0 ? '虎园路下站 → 南站（翻过钟鼓山）' : '南站 → 虎园路下站', one: PRICE.one, round: PRICE.round, key: 'cable', note: '半开放双人吊厢 · 到站自动下车', after: '按 F 上缆车'});
+      ctx.ticketUI && ctx.ticketUI.open({title: '钟鼓索道', sub: i === 0 ? '虎园路下站 → 南站（翻过钟鼓山）' : '南站 → 虎园路下站', one: PRICE.one, round: PRICE.round, key: 'cable', note: '游戏内单程和往返票 · 到站自动下车', after: '沿金色扶手上站台，在黄框按 F 检票'});
     }
     function closeTk() {ctx.ticketUI && ctx.ticketUI.close();}
     addEventListener('blur',()=>{shift=false;wantF=false;});
@@ -1266,19 +1267,28 @@ export async function makeXmMarks(ctx) {
         const c = cabinAt(ride.k);
         P.x = c.x; P.z = c.z; P.y = c.y - .45; if (fresh) {P.air=false; P.vy=0; P.land=0;}                                                        // 坐着：眼睛离地板 1.2 米
         // 到对面站的迂回轮就下车
-        if (c.seg === ride.endSeg) {const S = stations[ride.to], nm = ride.to === 0 ? '钟鼓索道 · 北站' : '钟鼓索道 · 南站'; P.x = S.exit[0]; P.z = S.exit[2]; P.y = S.fl; ride = null; hint.style.display = 'none'; wantF = false; ctx.emit && ctx.emit('cable');   // 到站才算坐完一趟（和轮渡一致）
+        if (c.seg === ride.endSeg) {const S = stations[ride.to], nm = ride.to === 0 ? '钟鼓索道 · 北站' : '钟鼓索道 · 南站'; P.x = S.exit[0]; P.z = S.exit[2]; P.y = S.fl; P.yaw = yawL + (ride.to ? Math.PI : 0) + Math.PI / 2;ride = null; hint.style.display = 'none'; wantF = false; ctx.emit && ctx.emit('cable');   // 到站才算坐完一趟（和轮渡一致）
           const t = document.querySelector('#toast'); if (t) {t.querySelector('.a').textContent = nm; t.querySelector('.b').textContent = '到站下车'; t.style.opacity = 1; setTimeout(() => t.style.opacity = 0, 2500);}}
         else {hint.textContent = '坐缆车中 · 按住 Shift 快进 · 到站自动下车'; hint.style.display = 'block';}
         wantF = false; return;
       }
       let near = -1;
-      stations.forEach((S, i) => {const dx = P.x - S.cx, dz = P.y - S.fl; if (Math.hypot(P.x - S.cx, P.z - S.cz) < 16 && Math.abs(dz) < 6) near = i;});
+      stations.forEach((S,i)=>{if(Math.hypot(P.x-S.cx,P.z-S.cz)<29)near=i;});
       if (near < 0) {hint.style.display = 'none'; wantF = false; if (tk.open) closeTk(); return;}
       const W_ = ctx.wallet, left = W_ ? (W_.tickets.cable || 0) : 1;
       if (tk.open) {hint.style.display = 'none'; wantF = false; return;}
-      hint.textContent = left > 0 ? `按 F 上缆车（到${near === 0 ? '南站' : '北站'} · 手里还有 ${left} 程票）` : `按 F 买票（钟鼓索道 · 到${near === 0 ? '南站' : '北站'}）`;
+      const st=stations[near], [x,z]=st.local(P.x,P.z);
+      const windowHere=Math.abs(x+10.5)<1.88 && z>-20.4 && z< -17.64 && Math.abs(P.y-st.booth[1])<.6;
+      const gate=Math.abs(x+4.26)<.87&&Math.abs(z)<1.38&&Math.abs(P.y-st.fl)<.52;
+      if (!windowHere&&!gate) {
+        wantF=false;
+        if (x< -16.55||x> -3.4||z< -23||z>3.2||Math.abs(x+12.96)<1.7&&z> -17.6) {hint.style.display='none';return;}
+        hint.style.display='block';hint.textContent= left>0?'沿金色扶手到乘车处，在黄框内按 F 检票':'到入口内侧的售票窗口，按 F 买票';return;
+      }
+      hint.textContent = windowHere ? (left>0?'已有 '+left+' 程票 · 沿金色扶手前往乘车处':'按 F 购票 · 钟鼓索道售票窗口') :
+        left>0?'按 F 检票上车 · 往'+(near===0?'南站':'虎园路站')+' · 剩 '+left+' 程':'未购票 · 请到入口售票窗口';
       hint.style.display = 'block';
-      if (wantF && left <= 0) {wantF = false; openTk(near); return;}
+      if(windowHere||!left){if(wantF&&windowHere&&!left)openTk(near);wantF=false;return;}
       if (wantF) {
         wantF = false;
         if (W_ && !W_.useTicket('cable')) return;
@@ -1290,7 +1300,7 @@ export async function makeXmMarks(ctx) {
         ride = {k: best, to: 1 - near, endSeg: near === 0 ? 1 : 2};
       }
     });
-    ctx.spots.push({name: '钟鼓索道', sub: '虎园路下站 · 按 F 买票坐缆车，翻过钟鼓山到南普陀后山', x: stations[0].cx - ux * 14 + nx * 2, z: stations[0].cz - uz * 14 + nz * 2, yaw: Math.atan2(ux, uz)});
+    ctx.spots.push({name:'钟鼓索道',sub:'虎园路站 · 进门到窗口购票，沿金色扶手前往乘车处',x:stations[0].entry[0],z:stations[0].entry[2],yaw:yawL+Math.PI/2});
     ctx._cable = {sup, L, stations, cabinAt, get ride() {return ride;}, openTk, closeTk, tk, PRICE};
   }
 

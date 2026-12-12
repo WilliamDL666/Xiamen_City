@@ -1,4 +1,4 @@
-import {itemPic} from './item_art.js?v=838';
+import {itemPic} from './item_art.js?v=839';
 // ---------- 送手信给熟人（玩法设计 2026-12-03，《玩法设计-背包物品用途方案》第二节，总策划拍板）----------
 // 城里四个有固定地点的熟人：林阿姨（轮渡码头售票口）、小周（钟鼓索道下站）、老许（胡里山炮台门口）、阿琴（鼓浪屿龙头路口）。
 // 走近按 F「送手信」→ 从背包里挑一样手信送出：
@@ -8,7 +8,7 @@ import {itemPic} from './item_art.js?v=838';
 // 能送的：街边手信六样（馅饼、鱼皮花生、铁观音、明信片、牛轧糖、凤梨酥）、博饼博到的饼。
 // 事件：gift {npc, id}（每日委托「带一份手信给某人」）、favor_max 人物 id（成就）。存档 xm.favor。
 // 对外：ctx.gifts = {NPC, favor(id), ticketDeal(o), state(), give(npc, itemId)}；game.js 的售票窗口调 ticketDeal
-import {makeToy} from './toy.js?v=838';
+import {makeToy} from './toy.js?v=839';
 
 const NPC = [
   {id: 'lin', n: '林阿姨', role: '轮渡售票员', key: 'ferry', spot: '轮渡码头 · 林阿姨', fav: 'xb', favN: '馅饼', shirt: '#3f7faf', pants: '#2b3a55', hair: '#2a2220',
@@ -46,7 +46,8 @@ export async function makeGifts(ctx) {
   for (const o of NPC) {
     const b = base[o.id]; if (!b) continue;
     const fy = b.yaw || 0, fx = Math.sin(fy), fz = Math.cos(fy), sx = Math.cos(fy), sz = -Math.sin(fy);
-    const [x, z] = o.id === 'lin' ? free(b.x, b.z) : free(b.x + fx * 3 + sx * 1.6, b.z + fz * 3 + sz * 1.6), y = ctx.ground(x, z);
+    const host=o.id==='zhou'&&ctx._cable?.stations[0]?.host;
+    const [x,z]=host?[host[0],host[2]]:o.id==='lin'?free(b.x,b.z):free(b.x+fx*3+sx*1.6,b.z+fz*3+sz*1.6),y=host?host[1]:ctx.ground(x,z);
     const av = TOY.chibi({shirt: o.shirt, pants: o.pants, hair: o.hair}); av.position.set(x, y, z); av.rotation.y = o.id === 'lin' ? fy : Math.atan2(b.x - x, b.z - z);   // 林阿姨站在售票口外面朝马路；其他人朝着落脚点 av.traverse(m => {if (m.isMesh) m.castShadow = true;}); scene.add(av);
     // 头顶名牌：名字 + 好感心
     const [cv, q] = ctx.cv(384, 112), tex = ctx.ctex(cv, false), sm = new THREE.SpriteMaterial({map: tex, depthTest: true, transparent: true}); sm.userData.toy = true;

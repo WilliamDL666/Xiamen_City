@@ -129,7 +129,7 @@ fs.writeFileSync('raw/qa1212/cable.html', html);
         const v = __v2,
           c = v.ctx._cable,
           S = c.stations[i],
-          a = S.exit;
+          a = S.board || S.exit;
         v.setMode('walk');
         v.ctx.avatar.setThird(false);
         v.walk(a[0], a[2], i ? 180 : 0, 0);
