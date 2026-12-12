@@ -1,11 +1,12 @@
-import {makePassenger} from './ferry_walk.js?v=829';
+import {makeBaskets,stationDetail,support,towers,hillside} from './zhonggu_detail.js?v=830';
+import {makePassenger} from './ferry_walk.js?v=830';
 // 照实景复刻的几处地标（Blender 模型在 assets/xmmarks/）：南普陀寺、胡里山炮台、华侨博物院、厦门轮渡码头。
 // 摆放数据（中心、朝向）由数据管线按 OSM 算好放在 W.lmk 里；原来这些位置上的数据楼块已经去掉。
 // 模型的正面朝自己的 +Z；放到世界里 rotation.y = 朝向角（正面朝 (sin, cos)）。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=829';
-import {makePenthouse} from './penthouse.js?v=829';
-import {addWarmWindows} from './interior_light.js?v=829';
+import {makeToy} from './toy.js?v=830';
+import {makePenthouse} from './penthouse.js?v=830';
+import {addWarmWindows} from './interior_light.js?v=830';
 
 export async function makeXmMarks(ctx) {
   const {THREE, scene, W, ground, GL} = ctx;
@@ -49,15 +50,15 @@ export async function makeXmMarks(ctx) {
     for (const o of FARL) {if (!o.parent) continue; const far = o.position.distanceTo(P) > FAR_D; if (o.userData.__far === far) continue;
       if (far && !o.userData.__farG) {if (built++ >= 2) continue; for (const c of o.children) {c.userData.__det = true; c.userData.__vis0 = c.visible;} const g = farOf(o); o.add(g); o.userData.__farG = g;}   // 一次最多现做两栋；__vis0 记下原来藏没藏（生图建模 12-03：帝景苑最高那栋的 dj_ph_* 是故意藏掉的，回到近处不能再打开，不然大平层窗外被模型玻璃挡住）
       o.userData.__far = far; for (const c of o.children) {if (c === o.userData.__farG) c.visible = far; else if (c.userData.__det) c.visible = !far && c.userData.__vis0 !== false;}}});
-  const loadBld = n => cache['bld:' + n] || (cache['bld:' + n] = GL.loadAsync(`../assets/bld/${n}.glb?v=829`).then(g => {prepBld(g.scene); return g.scene;}));
-  const bldJson = n => fetch(`../assets/bld/${n}.json?v=829`).then(r => r.json());
+  const loadBld = n => cache['bld:' + n] || (cache['bld:' + n] = GL.loadAsync(`../assets/bld/${n}.glb?v=830`).then(g => {prepBld(g.scene); return g.scene;}));
+  const bldJson = n => fetch(`../assets/bld/${n}.json?v=830`).then(r => r.json());
   // 按 assets/bld/<n>.json 的 c / face 摆，y 给定（缺省用 json 的 g）；返回 {m, y, P}，P(lx, lz) = 模型局部 → 世界 xz
   const bldPlace = async (n, y) => {
     const j = await bldJson(n), m = (await loadBld(n)).clone(), yy = y ?? j.g, c = Math.cos(j.face), s = Math.sin(j.face);
     m.position.set(j.c[0], yy, j.c[1]); m.rotation.y = j.face; scene.add(m); farReg(m);
     return {m, y: yy, j, P: (lx, lz) => [j.c[0] + lx * c + lz * s, j.c[1] - lx * s + lz * c]};
   };
-  const load = n => n.startsWith('bld:') ? loadBld(n.slice(4)) : cache[n] || (cache[n] = GL.loadAsync(`../assets/xmmarks/${n}.glb?v=829`).then(g => {g.scene.traverse(o => {if (o.isMesh) {o.castShadow = o.receiveShadow = true; o.material.roughness = .7; if (!TEMPLE.has(n)) o.material.userData.toyWin = true;}}); return g.scene;}));
+  const load = n => n.startsWith('bld:') ? loadBld(n.slice(4)) : cache[n] || (cache[n] = GL.loadAsync(`../assets/xmmarks/${n}.glb?v=830`).then(g => {g.scene.traverse(o => {if (o.isMesh) {o.castShadow = o.receiveShadow = true; o.material.roughness = .7; if (!TEMPLE.has(n)) o.material.userData.toyWin = true;}}); return g.scene;}));
   // 加载提速（生图建模）：下面是一个个 await 往下摆的，40 个模型排队读要 6 秒左右；这里先把要用的一起发出去（load 按名字缓存，后面原样取用，结果不变）
   for (const n of ['tianwang', 'zhonglou', 'daxiong', 'dabei', 'cangjing', 'hulishan', 'qiaobo', 'lundu', 'bld:huizhan', 'bld:gangqin', 'pavilion', 'zsgate', 'zcagate', 'xmgate', 'zwgate', 'goddess', 'bagua', 'xiehe', 'huangry', 'haitian', 'catholic', 'jpcons',
     'kempinski', 'westin', 'zhonghua', 'cruise', 'ferry', 'bld:lujiang', 'customs', 'bld:fortune', 'bld:ccb', 'bld:dijing', 'bld:coast', 'bld:laiya', 'bld:dyterm', 'bld:lvfa', 'theatre', 'shuyuan', 'riguang', 'koxinga']) load(n).catch(() => {});
@@ -142,7 +143,7 @@ export async function makeXmMarks(ctx) {
 
   // ---------------- 厦门轮渡码头：岸边候船楼 + 有盖栈桥 + 两座趸船（位置全按 OSM，外观按卫星图和百度街景）----------------
   if (L.lundu) {
-    const fp = await fetch('../assets/xmmarks/lundu_fp.json?v=829').then(r => r.json()), g = L.lundu;
+    const fp = await fetch('../assets/xmmarks/lundu_fp.json?v=830').then(r => r.json()), g = L.lundu;
     const m = (await load('lundu')).clone(); m.position.set(g.c[0], 0, g.c[1]); m.rotation.y = g.face; scene.add(m); farReg(m);
     const c = Math.cos(g.face), s = Math.sin(g.face), W = ([bx, by]) => [g.c[0] + bx * c - by * s, g.c[1] - bx * s - by * c];
     const [dx, dz] = W(fp.dock); ctx._lunduPt = [dx, dz, g.face];                                    // 轮渡靠在「环鼓轮渡」趸船外侧
@@ -502,7 +503,7 @@ export async function makeXmMarks(ctx) {
   }
   // 中华城：OSM 占地 + 卫星图（GCJ 偏移改正后）的屋顶 + 百度街景的立面；碰撞按骑楼廊后面的店面线，廊下能走
   if (L.zhonghua) {
-    const g = L.zhonghua, fp = await fetch('../assets/xmmarks/zhonghua_fp.json?v=829').then(r => r.json());
+    const g = L.zhonghua, fp = await fetch('../assets/xmmarks/zhonghua_fp.json?v=830').then(r => r.json());
     const r = await put('zhonghua', g.c[0], g.c[1], g.face, 1, 1, 0, false);           // 地面已按占地压平，取中心高度
     const W = ([bx, by]) => r.P(bx, -by);                                  // Blender 局部（x，y）→ 世界
     const p = fp.inner.map(W);
@@ -535,7 +536,7 @@ export async function makeXmMarks(ctx) {
     const [sx, sz] = P(0, -70);
     spotSet('东渡邮轮中心', '靠港的大邮轮', sx, sz, L.cruise.c[0], L.cruise.c[1]);
   }
-  if (L.cterm) {try {const {makeCruiseTerminal} = await import('./cruise.js?v=829'); ctx.cruiseTerm = makeCruiseTerminal(ctx, L.cterm, L.cruise);} catch (e) {console.error('邮轮中心', e);}}
+  if (L.cterm) {try {const {makeCruiseTerminal} = await import('./cruise.js?v=830'); ctx.cruiseTerm = makeCruiseTerminal(ctx, L.cterm, L.cruise);} catch (e) {console.error('邮轮中心', e);}}
   ctx.onFrame = ctx.onFrame || [];
   // 鹭江轮渡：厦门轮渡码头 ⇄ 钢琴码头，两条船对开；靠港 40 秒，海上 5 米/秒，航线微微弯
   if (ctx._lunduPt && ctx._gqPt) {
@@ -545,7 +546,7 @@ export async function makeXmMarks(ctx) {
     const DOCK = 40, RUN = D * 1.05 / 5, CY = 2 * (DOCK + RUN), boats = [];
     const classic = new URLSearchParams(location.search).has('oldharbour');
     const hull = await load('ferry');
-    const cabin = classic ? null : await GL.loadAsync('../assets/bld/harbour_ferry.glb?v=829').then(g => g.scene).catch(e => {console.warn('轮渡沿用原船', e); return null;});
+    const cabin = classic ? null : await GL.loadAsync('../assets/bld/harbour_ferry.glb?v=830').then(g => g.scene).catch(e => {console.warn('轮渡沿用原船', e); return null;});
     for (const ph of [0, CY / 2]) {
       const m = new THREE.Group(), far = hull.clone(), close = cabin?.clone();
       m.add(far); glowNight(far, .25); if (close) m.add(close);
@@ -649,7 +650,7 @@ export async function makeXmMarks(ctx) {
   // ======== 第六批：鹭江道的鹭江宾馆、海关大楼（照维基共享资源实景照片）========
   // 鹭江宾馆：OSM 的 C 形占地（临海直墙 + 大圆弧）+ 百度街景的立面（红砖、白栏杆阳台、琉璃瓦檐、石柱瓦顶门廊）
   if (L.lujiang) {
-    const g = L.lujiang, fp = await fetch('../assets/xmmarks/lujiang_fp.json?v=829').then(r => r.json());
+    const g = L.lujiang, fp = await fetch('../assets/xmmarks/lujiang_fp.json?v=830').then(r => r.json());
     const r = await put('bld:lujiang', g.c[0], g.c[1], g.face, 44, 26, 0, false, true);   // 新模型（tools/v2/bld/b_lujiang.py），坐标同旧 lujiang.glb
     const W = ([bx, by]) => r.P(bx, -by), p = fp.outer.map(W);
     ctx.colliders.push({p, bb: [Math.min(...p.map(q => q[0])), Math.min(...p.map(q => q[1])), Math.max(...p.map(q => q[0])), Math.max(...p.map(q => q[1]))]});
@@ -810,7 +811,7 @@ export async function makeXmMarks(ctx) {
       }
       {const t = tallest, [px, pz] = t.F.P(t.um, t.wm);   // 加载提速（生图建模）：大平层挪到开场后的后台任务；玩家开局就在楼边时 main.js 会先建好
         (ctx.deferBuild = ctx.deferBuild || []).push({name: '帝景苑大平层', x: px, z: pz, r: 260, run: () => {try {ctx.penthouse = makePenthouse(ctx, {F: t.F, um: t.um, wm: t.wm, hu: t.hu, hw: t.hw, R: Math.min(t.hu, t.hw) * .42, g: t.g, Yf: t.Yf, Yc: t.Yc, Yt: t.Yt});} catch (e) {console.error('大平层', e);}}});
-        import('./geo_sleep.js?v=829').then(m => m.makeGeoSleep(ctx, {name: '帝景苑大平层', get: () => ctx.penthouse && ctx.scene.children.find(o => o.isGroup && o.position.y === ctx.penthouse.Yf), x: px, z: pz})).catch(e => console.error('大平层睡眠', e));   // 地编 12-11：离开 700 米、看不见时压缩释放，走近分帧还原
+        import('./geo_sleep.js?v=830').then(m => m.makeGeoSleep(ctx, {name: '帝景苑大平层', get: () => ctx.penthouse && ctx.scene.children.find(o => o.isGroup && o.position.y === ctx.penthouse.Yf), x: px, z: pz})).catch(e => console.error('大平层睡眠', e));   // 地编 12-11：离开 700 米、看不见时压缩释放，走近分帧还原
       }
     }
     // ---- 海岸国际酒店（鹭江道 96 号钻石海岸，现外滩美居酒店；百度街景 鹭江道开元路口）----
@@ -1119,21 +1120,31 @@ export async function makeXmMarks(ctx) {
   // ======== 钟鼓索道（虎园路植物园西门下站 → 越过钟鼓山 → 南普陀后山上站；OSM 两头站房 + 卫星图）：能坐 ========
   // 全长约 1000 米，82 个半开放双人吊厢（携程 / 去哪儿介绍）；站房是白色钢架屋顶（卫星图）；中间的支架按地形自动立
   {
+    const fresh = !new URLSearchParams(location.search).has('oldrope');
     const A = [-88.5, -1363.8], B = [9.0, -414.0];
     const L = Math.hypot(B[0] - A[0], B[1] - A[1]), ux = (B[0] - A[0]) / L, uz = (B[1] - A[1]) / L, nx = -uz, nz = ux;
     const RO = 2.4, HANG = 3.4;                                        // 上下行两根索各离中线 2.4 米；吊厢地板在索下 3.4 米
     const fpMax = (cx, cz) => {let m = -1e9; for (let a = -10; a <= 10; a += 2.5) for (let b = -5; b <= 5; b += 2.5) m = Math.max(m, ground(cx + ux * a + nx * b, cz + uz * a + nz * b)); return m;};
     const floorA = fpMax(...A) + .4, floorB = fpMax(...B) + .4;        // 站台面
-    const ropeA = floorA + .8 + HANG, ropeB = floorB + .8 + HANG;      // 进站时吊厢地板和站台齐平
+    const stepUp = fresh ? .16 : .8, ropeA = floorA + stepUp + HANG, ropeB = floorB + stepUp + HANG;      // 进站时吊厢地板和站台齐平
     // 支架：索离地不到 12 米就在最低处加一座支架（索高 = 地面 + 17 米），直到全线都够
     const sup = [[0, ropeA], [1, ropeB]], sag = (span, s) => span * .012 * 4 * s * (1 - s);
-    const ropeY = t => {for (let i = 0; i + 1 < sup.length; i++) {const [t0, y0] = sup[i], [t1, y1] = sup[i + 1]; if (t >= t0 && t <= t1) {const s = (t - t0) / (t1 - t0); return y0 + (y1 - y0) * s - sag((t1 - t0) * L, s);}} return ropeA;};
+    const ropeY = t => {
+      if (fresh) {
+        if (t <= sup[0][0]) return ropeA;
+        if (t >= sup.at(-1)[0]) return ropeB;
+      }
+      for (let i = 0; i + 1 < sup.length; i++) {const [t0, y0] = sup[i], [t1, y1] = sup[i + 1]; if (t >= t0 && t <= t1) {const s = (t - t0) / (t1 - t0); return y0 + (y1 - y0) * s - sag((t1 - t0) * L, s);}} return ropeA;};
     const gAt = t => Math.max(ground(A[0] + ux * t * L + nx * RO, A[1] + uz * t * L + nz * RO), ground(A[0] + ux * t * L - nx * RO, A[1] + uz * t * L - nz * RO));
     for (let it = 0; it < 14; it++) {
       let worst = null;
       for (let t = .02; t < .98; t += .004) {const need = Math.min(10, Math.min(t, 1 - t) * L * .12 - 1), c = ropeY(t) - HANG - 1.6 - gAt(t) - need; if (c < 0 && (!worst || c < worst[1])) worst = [t, c];}   // 离站越近要求的净空越小（出站时索慢慢抬起来）
       if (!worst) break;
       sup.push([worst[0], gAt(worst[0]) + Math.min(17, 4 + Math.min(worst[0], 1 - worst[0]) * L * .15) + HANG]); sup.sort((a, b) => a[0] - b[0]);
+    }
+    if (fresh) {
+      towers(sup,ropeY,L);
+      sup[0][0]=10.95/L; sup[sup.length-1][0]=1-10.95/L; // 站顶内两段走平，吊杆从站牌下方经过
     }
     const P3 = (t, side) => [A[0] + ux * t * L + nx * RO * side, ropeY(t), A[1] + uz * t * L + nz * RO * side];
     const M_ = (c, o = {}) => new THREE.MeshStandardMaterial({color: c, roughness: .7, ...o});
@@ -1145,16 +1156,17 @@ export async function makeXmMarks(ctx) {
     const tw = [], cc = [];
     for (const [t, y] of sup.slice(1, -1)) {
       const x = A[0] + ux * t * L, z = A[1] + uz * t * L, g0 = Math.min(ground(x, z), gAt(t)) - .5;
+      if (fresh) support(scene,x,z,y,g0,yawL);
       tw.push(new THREE.CylinderGeometry(.36, .5, y + .6 - g0, 10).translate(x, (y + .6 + g0) / 2, z));
       bars(tw, [x - nx * (RO + .8), y + .9, z - nz * (RO + .8)], [x + nx * (RO + .8), y + .9, z + nz * (RO + .8)], .55, .6);
-      for (const sd of [-1, 1]) bars(tw, [x + nx * RO * sd - ux * 1.6, y + .25, z + nz * RO * sd - uz * 1.6], [x + nx * RO * sd + ux * 1.6, y + .25, z + nz * RO * sd + uz * 1.6], .3, .45);
-      for (let k = 0; k < Math.floor((y - g0) / 3); k++) bars(tw, [x + ux * .5, g0 + k * 3, z + uz * .5], [x + ux * .5, g0 + k * 3 + .05, z + uz * .5 + .001], .6, .06);   // 爬梯横档
+      if (!fresh) for (const sd of [-1, 1]) bars(tw, [x + nx * RO * sd - ux * 1.6, y + .25, z + nz * RO * sd - uz * 1.6], [x + nx * RO * sd + ux * 1.6, y + .25, z + nz * RO * sd + uz * 1.6], .3, .45);
+      if (!fresh) for (let k = 0; k < Math.floor((y - g0) / 3); k++) bars(tw, [x + ux * .5, g0 + k * 3, z + uz * .5], [x + ux * .5, g0 + k * 3 + .05, z + uz * .5 + .001], .6, .06);   // 爬梯横档
       cc.push(new THREE.BoxGeometry(2.2, 1.2, 2.2).translate(x, g0 + .6, z));
       ctx.colliders.push({p: [[x - 1.1, z - 1.1], [x + 1.1, z - 1.1], [x + 1.1, z + 1.1], [x - 1.1, z + 1.1]], bb: [x - 1.1, z - 1.1, x + 1.1, z + 1.1]});
     }
     merge(tw, steel); merge(cc, conc);
     // ---- 两根钢索（细长箱子串起来）----
-    {const rp = []; for (const sd of [-1, 1]) {let prev = P3(0, sd); for (let k = 1; k <= 240; k++) {const q = P3(k / 240, sd); bars(rp, prev, q, .07, .07); prev = q;}} merge(rp, M_('#3b3e41', {metalness: .6, roughness: .4}), false);}
+    {const rp = []; for (const sd of [-1, 1]) {let prev = P3(fresh ? -8.5/L : 0, sd); for (let k = 1; k <= 240; k++) {const q = P3(fresh ? ((L+17)*k/240-8.5)/L : k / 240, sd); bars(rp, prev, q, .07, .07); prev = q;}} merge(rp, M_('#3b3e41', {metalness: .6, roughness: .4}), false);}
     // ---- 站房：混凝土站台 + 白色钢架屋顶（卫星图：三道白色门式架）+ 尽头的迂回轮 ----
     const stations = [];
     for (const [C, fl, ry, out] of [[A, floorA, ropeA, -1], [B, floorB, ropeB, 1]]) {
@@ -1164,36 +1176,43 @@ export async function makeXmMarks(ctx) {
         ctx.colliders.push({p: [[x - .3, z - .3], [x + .3, z - .3], [x + .3, z + .3], [x - .3, z + .3]], bb: [x - .3, z - .3, x + .3, z + .3], y0: fl - 1, y1: ry + 3});}
       for (const a of [-9, -3, 3, 9]) {bars(wp, P(a, -5.6, ry + 2.2), P(a, 0, ry + 3.6), .4, .5); bars(wp, P(a, 5.6, ry + 2.2), P(a, 0, ry + 3.6), .4, .5);}   // 门式架
       bars(wp, P(-10, 0, ry + 3.6), P(10, 0, ry + 3.6), .4, .4);
-      {const rf = []; for (const sd of [-1, 1]) {const a = P(-10.5, 0, ry + 3.75), b = P(10.5, 0, ry + 3.75), c = P(10.5, 6 * sd, ry + 2.35), d = P(-10.5, 6 * sd, ry + 2.35); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...d], 3)); g.computeVertexNormals(); rf.push(g);}
+      if (!fresh) {const rf = []; for (const sd of [-1, 1]) {const a = P(-10.5, 0, ry + 3.75), b = P(10.5, 0, ry + 3.75), c = P(10.5, 6 * sd, ry + 2.35), d = P(-10.5, 6 * sd, ry + 2.35); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...d], 3)); g.computeVertexNormals(); rf.push(g);}
         const me = new THREE.Mesh(mergeGeometries(rf), M_('#e8ebec', {side: THREE.DoubleSide, roughness: .5, transparent: true, opacity: .92})); me.castShadow = true; scene.add(me);}
       // 迂回轮（站房外头那端，水平大轮）+ 机房小屋
       const [wx, , wz] = P(out * 8.5, 0, 0);
       wp.push(new THREE.CylinderGeometry(RO + .2, RO + .2, .35, 28, 1, true).translate(wx, ry + .1, wz), new THREE.CylinderGeometry(.5, .5, 1.2, 10).translate(wx, ry + .6, wz));
       for (let k = 0; k < 6; k++) {const a = k / 6 * Math.PI; bars(wp, [wx + Math.cos(a) * RO, ry + .1, wz + Math.sin(a) * RO], [wx - Math.cos(a) * RO, ry + .1, wz - Math.sin(a) * RO], .12, .12);}
-      {const [hx, , hz] = P(out * 8, 0, 0); sp.push(new THREE.BoxGeometry(6, 3.2, 5).rotateY(yawL).translate(hx, fl + 1.6, hz));}
+      if (fresh) {
+        stationDetail(scene,cx,cz,fl,ry,yawL,out);
+        const p = [[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>{const [x,,z]=P(out*7.51+a*1.71,b*1.1,fl);return [x,z];});
+        ctx.colliders.push({p,bb:[Math.min(...p.map(a=>a[0])),Math.min(...p.map(a=>a[1])),Math.max(...p.map(a=>a[0])),Math.max(...p.map(a=>a[1]))],y0:fl-1,y1:fl+3.2});
+      } else {const [hx, , hz] = P(out * 8, 0, 0); sp.push(new THREE.BoxGeometry(6, 3.2, 5).rotateY(yawL).translate(hx, fl + 1.6, hz));}
       merge(sp, conc); merge(wp, white);
       ctx.surfaces.push((x, z) => {const dx = x - cx, dz = z - cz, a = dx * ux + dz * uz, b = dx * nx + dz * nz; return Math.abs(a) < 11 && Math.abs(b) < 5.5 ? fl : null;});
       stations.push({cx, cz, fl, ry, out, exit: P(-out * 4, 4.2, fl)});
     }
     // 站牌「钟鼓索道」（北站朝虎园路那面）
-    {const c = document.createElement('canvas'); c.width = 512; c.height = 128; const q = c.getContext('2d'); q.fillStyle = '#1f5e8c'; q.fillRect(0, 0, 512, 128); q.fillStyle = '#fff'; q.font = 'bold 82px "Microsoft YaHei","SimHei",sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('钟鼓索道', 256, 68);
+    if (!fresh) {const c = document.createElement('canvas'); c.width = 512; c.height = 128; const q = c.getContext('2d'); q.fillStyle = '#1f5e8c'; q.fillRect(0, 0, 512, 128); q.fillStyle = '#fff'; q.font = 'bold 82px "Microsoft YaHei","SimHei",sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('钟鼓索道', 256, 68);
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const S0 = stations[0];
       for (const k of [0, 1]) {const m = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.75), new THREE.MeshStandardMaterial({map: t, roughness: .5}));   // 正反两面各一块，从哪边看都不反字
         m.position.set(S0.cx - ux * (11.2 + k * .05), S0.ry + 1.6, S0.cz - uz * (11.2 + k * .05)); m.rotation.y = Math.atan2(-ux, -uz) + k * Math.PI; scene.add(m);}}
     // ---- 吊厢：82 个，绕一整圈（上行索 → 南站迂回轮 → 下行索 → 北站迂回轮）----
-    const LR = L - 17, Lc = Math.PI * RO, LOOP = 2 * LR + 2 * Lc, NC = 82;
-    const tA = 8.5 / L, tB = 1 - 8.5 / L;                               // 两头迂回轮在线路上的位置
+    const LR = L + (fresh ? 17 : -17), Lc = Math.PI * RO, LOOP = 2 * LR + 2 * Lc, NC = 82;
+    const tA = (fresh ? -8.5 : 8.5) / L, tB = 1 - tA;                               // 两头迂回轮在线路上的位置
     const pose = s => {                                                // 一圈上的位置 → [x, y, z, 朝向]
       s = ((s % LOOP) + LOOP) % LOOP;
       if (s < LR) {const t = tA + (tB - tA) * s / LR; const [x, y, z] = P3(t, 1); return [x, y, z, yawL, 0];}
       s -= LR;
-      if (s < Lc) {const a = s / RO, [cx, cy, cz] = P3(tB, 0); return [cx + (nx * Math.cos(a) + ux * Math.sin(a)) * RO, cy, cz + (nz * Math.cos(a) + uz * Math.sin(a)) * RO, yawL + a + Math.PI / 2, 1];}
+      if (s < Lc) {const a = s / RO, [cx, cy, cz] = P3(tB, 0); return [cx + (nx * Math.cos(a) + ux * Math.sin(a)) * RO, cy, cz + (nz * Math.cos(a) + uz * Math.sin(a)) * RO, yawL + a + (fresh ? 0 : Math.PI / 2), 1];}
       s -= Lc;
       if (s < LR) {const t = tB - (tB - tA) * s / LR; const [x, y, z] = P3(t, -1); return [x, y, z, yawL + Math.PI, 0];}
       s -= LR;
-      {const a = s / RO, [cx, cy, cz] = P3(tA, 0); return [cx + (-nx * Math.cos(a) - ux * Math.sin(a)) * RO, cy, cz + (-nz * Math.cos(a) - uz * Math.sin(a)) * RO, yawL + Math.PI + a + Math.PI / 2, 2];}
+      {const a = s / RO, [cx, cy, cz] = P3(tA, 0); return [cx + (-nx * Math.cos(a) - ux * Math.sin(a)) * RO, cy, cz + (-nz * Math.cos(a) - uz * Math.sin(a)) * RO, yawL + Math.PI + a + (fresh ? 0 : Math.PI / 2), 2];}
     };
     // 吊厢模型（局部：地板在 y=0，吊杆往上 HANG 米接到索上；朝 +z 走）
+    let iBody, iRoof, iHang;
+    const baskets = fresh ? makeBaskets(scene,NC,HANG) : null;
+    if (!fresh) {
     const body = [], roof = [], hang = [];
     body.push(new THREE.BoxGeometry(1.5, .12, 1.25).translate(0, .06, 0));                           // 地板
     body.push(new THREE.BoxGeometry(1.5, .75, .08).translate(0, .45, -.6), new THREE.BoxGeometry(1.5, .75, .08).translate(0, .45, .6));   // 前后半截挡板
@@ -1203,9 +1222,10 @@ export async function makeXmMarks(ctx) {
     roof.push(new THREE.BoxGeometry(1.7, .14, 1.45).translate(0, 2.15, 0));
     hang.push(new THREE.CylinderGeometry(.06, .06, HANG - 2.2, 6).translate(0, 2.2 + (HANG - 2.2) / 2, 0), new THREE.BoxGeometry(.25, .3, .6).translate(0, HANG + .1, 0));
     const mk = (arr, m) => {const g = mergeGeometries(arr.map(g => {g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); return g;})); const im = new THREE.InstancedMesh(g, m, NC); im.castShadow = true; im.frustumCulled = false; scene.add(im); return im;};
-    const iBody = mk(body, M_('#ffffff', {roughness: .55})), iRoof = mk(roof, M_('#f4f2ea', {roughness: .5})), iHang = mk(hang, steel);
+    iBody = mk(body, M_('#ffffff', {roughness: .55})), iRoof = mk(roof, M_('#f4f2ea', {roughness: .5})), iHang = mk(hang, steel);
     const cols = ['#d8432e', '#f0b323', '#2f7fc1', '#3e9a4d'];                                         // 颜色没找到实拍，先用四色轮换
     for (let k = 0; k < NC; k++) iBody.setColorAt(k, new THREE.Color(cols[k % 4]));
+    }
     const o = new THREE.Object3D(), spacing = LOOP / NC;
     let clockS = 0, ride = null, wantF = false;
     const cabinAt = k => {const p = pose(clockS + k * spacing); return {x: p[0], y: p[1] - HANG, z: p[2], yaw: p[3], seg: p[4], s: ((clockS + k * spacing) % LOOP + LOOP) % LOOP};};
@@ -1219,20 +1239,32 @@ export async function makeXmMarks(ctx) {
     const PRICE = {one: 40, round: 80};
     const tk = {get open() {return !!(ctx.ticketUI && ctx.ticketUI.isOpen && ctx.ticketUI.key === 'cable');}};
     function openTk(i) {
-      ctx.ticketUI && ctx.ticketUI.open({title: '钟鼓索道', sub: i === 0 ? '虎园路下站 → 南站（翻过钟鼓山）' : '南站 → 虎园路下站', one: PRICE.one, round: PRICE.round, key: 'cable', note: '吊厢四人一厢 · 到站自动下车', after: '按 F 上缆车'});
+      ctx.ticketUI && ctx.ticketUI.open({title: '钟鼓索道', sub: i === 0 ? '虎园路下站 → 南站（翻过钟鼓山）' : '南站 → 虎园路下站', one: PRICE.one, round: PRICE.round, key: 'cable', note: '半开放双人吊厢 · 到站自动下车', after: '按 F 上缆车'});
     }
     function closeTk() {ctx.ticketUI && ctx.ticketUI.close();}
-    let speedK = 1;
+    addEventListener('blur',()=>{shift=false;wantF=false;});
+    let speedK = 1, planted = false;
     (ctx.onFrame = ctx.onFrame || []).push(dt => {
       speedK = ride && shift ? 8 : 1;
-      clockS += dt * 2.2 * speedK;                                                                    // 2.2 米/秒
+      clockS += dt * 2.2 * speedK;
+      if (fresh && ride && ctx.getMode() !== 'walk' && !ctx.photo?.on) {ride = null; hint.style.display = 'none'; shift = false;}
+      if (baskets) {
+        if (!planted && ctx.camBlocked) {planted=true;hillside(ctx,A,ux,uz,L,ropeY);}
+        for (let k=0;k<NC;k++) {
+          const c=cabinAt(k);
+          o.position.set(c.x,c.y,c.z);o.rotation.set(0,c.yaw,0);o.updateMatrix();
+          baskets.set(k,o,ctx.camera);
+          if (ride?.k===k && ctx.getMode()==='walk') ctx.camera.position.set(c.x-.16*Math.sin(c.yaw),c.y+1.282,c.z-.16*Math.cos(c.yaw));
+        }
+        baskets.flush();return;
+      }                                                                    // 2.2 米/秒
       for (let k = 0; k < NC; k++) {const c = cabinAt(k); o.position.set(c.x, c.y, c.z); o.rotation.set(0, c.yaw, 0); o.updateMatrix(); iBody.setMatrixAt(k, o.matrix); iRoof.setMatrixAt(k, o.matrix); iHang.setMatrixAt(k, o.matrix);}
       iBody.instanceMatrix.needsUpdate = iRoof.instanceMatrix.needsUpdate = iHang.instanceMatrix.needsUpdate = true;
     });
     (ctx.onWalk = ctx.onWalk || []).push((P, dt) => {
       if (ride) {
         const c = cabinAt(ride.k);
-        P.x = c.x; P.z = c.z; P.y = c.y - .45;                                                        // 坐着：眼睛离地板 1.2 米
+        P.x = c.x; P.z = c.z; P.y = c.y - .45; if (fresh) {P.air=false; P.vy=0; P.land=0;}                                                        // 坐着：眼睛离地板 1.2 米
         // 到对面站的迂回轮就下车
         if (c.seg === ride.endSeg) {const S = stations[ride.to], nm = ride.to === 0 ? '钟鼓索道 · 北站' : '钟鼓索道 · 南站'; P.x = S.exit[0]; P.z = S.exit[2]; P.y = S.fl; ride = null; hint.style.display = 'none'; wantF = false; ctx.emit && ctx.emit('cable');   // 到站才算坐完一趟（和轮渡一致）
           const t = document.querySelector('#toast'); if (t) {t.querySelector('.a').textContent = nm; t.querySelector('.b').textContent = '到站下车'; t.style.opacity = 1; setTimeout(() => t.style.opacity = 0, 2500);}}
@@ -1251,9 +1283,10 @@ export async function makeXmMarks(ctx) {
         wantF = false;
         if (W_ && !W_.useTicket('cable')) return;
         // 上离这一站出发口最近、正要出发的那个吊厢（北站上上行索，南站上下行索）
-        const s0 = near === 0 ? 0 : LR + Lc; let best = 0, bd = 1e9;
+        const s0 = (near === 0 ? 0 : LR + Lc) + (fresh ? 7.5 : 0); let best = 0, bd = 1e9;
         for (let k = 0; k < NC; k++) {const s = cabinAt(k).s, d = ((s0 - s) % LOOP + LOOP) % LOOP; if (d < bd) {bd = d; best = k;}}
         clockS += bd;                                                                                 // 等车的时间直接跳过：车刚好到站台
+        if (fresh) {P.yaw = yawL + (near ? Math.PI : 0); P.pitch = -.105;}
         ride = {k: best, to: 1 - near, endSeg: near === 0 ? 1 : 2};
       }
     });
