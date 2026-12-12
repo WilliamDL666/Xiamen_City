@@ -1,5 +1,6 @@
-import { collectible, portrait } from './figure_portrait.js?v=839';
-import { softFigure, bodyHeight, stretch, shoulder, locks, mitten } from './figure_finish.js?v=839';
+import {faceProfile} from './figure_profiles.js?v=840';
+import { collectible, portrait } from './figure_portrait.js?v=840';
+import { softFigure, bodyHeight, stretch, shoulder, locks, mitten } from './figure_finish.js?v=840';
 // 玩家手办，单位米，朝 +Z。服饰仍从捏脸目录取款式和颜色，不更改存档格式。
 const materials = new WeakMap();
 const PI = Math.PI,
@@ -493,7 +494,7 @@ export function bindFigure(T, source, parts, look) {
   }
   const cy = 1.397,
     face = look.face,
-    fw = face === 'oval' ? 0.92 : face === 'heart' ? 0.96 : face === 'square' ? 1.03 : 1;
+    fw = faceProfile(face).width;
   if (collectible) portrait(T, head, look, skin, hair, cy, fw, add, oval, tube, tint);
   else {
     const chin = face === 'heart' ? 0.068 : face === 'square' ? 0.121 : 0.092;
@@ -671,7 +672,7 @@ export function bindFigure(T, source, parts, look) {
     const radius = w * (1 - 0.28 * T.MathUtils.smoothstep(angle, 1.87, 2.39));
     p.setXYZ(
       i,
-      sin(angle) * sin(a) * radius,
+      sin(angle) * sin(a) * radius * (1 + (Math.min(1,fw)-1)*T.MathUtils.smoothstep(angle, .75, 1.7)),
       cos(angle) * (cap || buzz ? 0.209 : 0.233),
       sin(angle) * cos(a) * radius - 0.012,
     );

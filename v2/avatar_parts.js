@@ -6,12 +6,13 @@
 //   捏脸  face 脸型 / eyes 眼睛 / brows 眉毛 / mouth 嘴 / blush 腮红 / freckles 雀斑 / hairStyle 发型 / hairColor 发色 / skin 肤色 / k 身高 / w 胖瘦
 //   换装  top / bottom / shoe / hat / glasses / bag / acc 七个部位，各自配 xxxColor
 // 对外：FACE、HAIR_COLORS10、SKINS6、WEAR、AV_DEFAULT、normLook(look)、randomLook()、makeAvatarParts(THREE).build(look)、makeStage(THREE, opts)、countTris(obj)
-import {bindFigure, oldAvatar} from './avatar_rig.js?v=839';
+import {bindFigure, oldAvatar} from './avatar_rig.js?v=840';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 // ---------------- 目录 ----------------
+import {faceNames} from './figure_profiles.js?v=840';
 export const FACE = {
-  face: {round: '圆脸', oval: '鹅蛋脸', square: '方脸', heart: '瓜子脸'},
+  face: faceNames,
   eyes: {dot: '豆豆眼', big: '大眼睛', round: '圆眼睛', smile: '笑眼', sleepy: '眯眯眼', lash: '睫毛眼', cat: '上挑眼', droop: '下垂眼'},
   brows: {short: '短眉', thick: '粗眉', arch: '弯眉', sharp: '剑眉', worried: '八字眉', none: '淡眉'},
   mouth: {smile: '微笑', grin: '大笑', o: '嘟嘴', flat: '抿嘴', cat: '猫咪嘴', tongue: '吐舌头'},
@@ -52,6 +53,7 @@ const KEYS = Object.keys(AV_DEFAULT);
 // 补齐字段、认老存档（xm.look 的 hairStyle: 'cap'、'none'、hair / shirt 这些老名字）
 export function normLook(o) {
   o = Object.assign({}, AV_DEFAULT, o || {});
+  if (!Object.hasOwn(faceNames,o.face)) o.face='round';
   if (o.hairStyle === 'cap') {o.hairStyle = 'short'; if (!o.hat) o.hat = 'cap';}
   if (!FACE.hairStyle[o.hairStyle] && o.hairStyle !== 'elder') o.hairStyle = 'short';
   for (const s of ['hat', 'glasses', 'bag', 'acc']) if (o[s] === 'none' || o[s] === false) o[s] = null;

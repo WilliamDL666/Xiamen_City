@@ -1,9 +1,10 @@
-import {wearIcon} from './wardrobe_art.js?v=839';
+import {wearIcon} from './wardrobe_art.js?v=840';
 // ---------- 捏脸换装界面（单机一期）：全屏，左边转圈的小人实时预览，右边分类选项 ----------
 // openCharCreate(ctx, {first}) —— first: true 是新玩家开局流程：捏脸换装 → 起名字（2～8 个字）→ 保存
 // 入口：新玩家开局自动弹（avatar.js）、帝景苑衣帽间（wear.js 的 dress()）、手机「形象」App（phone_ui.js）
 // 预览单独开一个小画布（avatar_parts.js 的 makeStage），关掉界面就释放；保存走 ctx.avatar.set(look) / ctx.avatar.setName(name)
-import {FACE, HAIR_COLORS10, SKINS6, WEAR, SLOT_COLOR, AV_DEFAULT, normLook, randomLook, makeStage} from './avatar_parts.js?v=839';
+import {faceStamp} from './figure_profiles.js?v=840';
+import {FACE, HAIR_COLORS10, SKINS6, WEAR, SLOT_COLOR, AV_DEFAULT, normLook, randomLook, makeStage} from './avatar_parts.js?v=840';
 
 const CATS = {
   face: [['face', '脸型', '🙂'], ['eyes', '眼睛', '👀'], ['brows', '眉毛', '〰️'], ['mouth', '嘴巴', '👄'], ['hairStyle', '发型', '💇'], ['hairColor', '发色', '🎨'], ['skin', '肤色', '✋'], ['body', '身材', '📏']],
@@ -158,7 +159,7 @@ ${first ? '<span class="cc-steps"><i class="s1 on">① 捏脸换装</i><i class=
         return `<div class="cc-it${on ? ' on' : ''}"><button class="cc-choice" data-cc="val" data-k="${k}" aria-pressed="${on}"><i>${k === 'none' ? '—' : wearIcon(cat, k, icon)}</i><b>${esc(o.n)}</b></button>${o.c ? dots(cat, k, o.c) : ''}</div>`;}).join('')}</div>`;
     }
     const items = Object.entries(FACE[cat] || {});
-    let h = `<div class="cc-grid">${items.map(([k, n]) => `<button class="cc-it${look[cat] === k ? ' on' : ''}" data-cc="val" data-k="${k}"><i>${icon}</i><b>${esc(n)}</b></button>`).join('')}</div>`;
+    let h = `<div class="cc-grid">${items.map(([k, n]) => `<button class="cc-it${look[cat] === k ? ' on' : ''}" data-cc="val" data-k="${k}"><i>${cat==='face'?faceStamp(k):icon}</i><b>${esc(n)}</b></button>`).join('')}</div>`;
     if (cat === 'face') h += `<div class="cc-sub">小细节</div><div class="cc-tg">${[['blush', '腮红'], ['freckles', '雀斑']].map(([k, n]) => `<button class="${look[k] ? 'on' : ''}" data-cc="tog" data-k="${k}">${n}<em>${look[k] ? '开' : '关'}</em></button>`).join('')}</div>`;
     return h;
   }

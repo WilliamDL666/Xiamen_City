@@ -1,4 +1,5 @@
 // 搪胶头像。把肤色渐变、眼睛反光和发束的颜色烘入顶点，无独立透明贴片。
+import {faceProfile} from './figure_profiles.js?v=840';
 export const collectible = !/[?&](figure803|figure812)\b/.test(globalThis.location?.search || '');
 const { sin, cos, PI, exp, sqrt, abs } = Math;
 export function portrait(T, head, L, skin, hair, cy, fw, add, oval, tube, tint) {
@@ -6,25 +7,11 @@ export function portrait(T, head, L, skin, hair, cy, fw, add, oval, tube, tint) 
     lip = '#963c36',
     black = '#231821',
     blush = new T.Color('#ff7d75');
-  const round = L.face === 'round',
-    heart = L.face === 'heart',
-    square = L.face === 'square';
-  const lobes = (x, y) => exp(-((abs(x) - 0.111) ** 2 / 0.00123 + (y + 0.069) ** 2 / 0.00046));
-  function radii(v) {
-    const t = sin(v),
-      w = cos(v);
-    const cheek = exp(-(((t + 0.36) / 0.31) ** 2));
-    return [
-      0.198 *
-        fw *
-        w *
-        (1 + (round ? 0.061 : 0.047) * cheek - (heart ? 0.15 : square ? -0.11 : 0.032) * Math.max(0, -t)),
-      0.189 * w * (1 + 0.029 * cheek),
-      0.013 * Math.max(0, -t),
-    ];
-  }
+  const {radii,height,spacing,width}=faceProfile(L.face);
+  fw=width;
+  const lobes = (x, y) => exp(-((abs(x) - .111*width) ** 2 / 0.00123 + (y + 0.069) ** 2 / 0.00046));
   function front(x, y) {
-    const [rx, rz, offset] = radii(Math.asin(T.MathUtils.clamp(y / 0.197, -1, 1)));
+    const [rx, rz, offset] = radii(Math.asin(T.MathUtils.clamp(y / (y<0?height:.197), -1, 1)));
     return offset + rz * sqrt(Math.max(0.01, 1 - (x / rx) ** 2));
   }
   // 纬线在脸颊加密，鼻尖和眉弓保留柔和过渡。
@@ -38,7 +25,7 @@ export function portrait(T, head, L, skin, hair, cy, fw, add, oval, tube, tint) 
   for (let i = 0; i <= rows; i++) {
     const r = i / rows - 0.5,
       v = PI * (0.68 * r + 1.28 * r * r * r),
-      y = 0.197 * sin(v),
+      y = (v<0?height:.197) * sin(v),
       [rx, rz, off] = radii(v);
     for (let j = 0; j < N; j++) {
       const u = (j / N) * PI * 2,
@@ -81,11 +68,11 @@ export function portrait(T, head, L, skin, hair, cy, fw, add, oval, tube, tint) 
   const eye = L.eyes,
     br = L.brows;
   for (const s of [-1, 1]) {
-    const x = s * 0.075 * fw,
+    const x = s * 0.075 * spacing,
       y = -0.023,
       z = front(x, y),
       yaw = s * 0.375;
-    const ear = s * 0.2 * fw;
+    const ear = s * radii(Math.asin(-.043/height))[0] * .985;
     oval(head, skin, ear, cy - 0.043, 0.056, 0.035, 0.047, 0.036, -s * 0.12);
     oval(
       head,
