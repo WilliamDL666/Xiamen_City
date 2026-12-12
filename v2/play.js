@@ -9,8 +9,8 @@
 //   · 开车、坐地铁、打工、正在玩别的时：先提示「先结束当前的事」。
 // 界面先用简单样式（UI设计 待命），和打工 App 一个风格。对外：ctx.play = {open(), close(), list(), go(id)}。
 // 设计依据：现有电脑版原生DOM菜单，暖色卡纸、现有图标和橙色操作钮；不改玩法、角色或声音。
-import {makePlayHistory, recommendPlay, playBestText} from './play_history.js?v=831';
-import {makeHeliTour} from './heli_tour.js?v=831';
+import {makePlayHistory, recommendPlay, playBestText} from './play_history.js?v=832';
+import {makeHeliTour} from './heli_tour.js?v=832';
 export function makePlay(ctx) {
   makeHeliTour(ctx,()=>busy());
   const history = makePlayHistory(ctx);
@@ -39,8 +39,8 @@ export function makePlay(ctx) {
   const jobSpot = id => () => {const W = ctx.work, j = W && W.JOBS && W.JOBS.find(q => q.id === id); if (!j) return null; const s = (ctx.spots || []).find(q => q.name === j.shop + ' · ' + j.title); if (!s) return null;
     const at = (W.state().pos || {})[id] || j.st0; return {x: s.x, z: s.z, y: at && at.y != null ? at.y : undefined, yaw: s.yaw};};
   // 总策划 12-07：去玩菜单图标换成生图（外包任务书 41 第 1 节），三个钓鱼点共用一张；没图的照旧显示表情
-  const PLAY_ART = new Set(['cruise', 'ferry', 'cable', 'cat_find', 'cat', 'sea', 'fish', 'flight', 'ferris', 'metro', 'fountain', 'obs', 'drop', 'tea', 'shuffle', 'ktv', 'bobing', 'claw', 'hoop', 'cinema', 'piano', 'run', 'hoop60', 'pk', 'swim', 'dance', 'fireworks', 'drones']);
-  const icHTML = a => {if(a.id==='heli')return '<svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><g stroke="#354853" stroke-width="2.4" stroke-linejoin="round"><path d="M5 10h34M23 10v7M9 35h29M15 31v4M31 31v4" fill="none"/><path d="M12 18h16c9 0 13 7 9 12H16l-4-8H4v-7h5z" fill="#ee914d"/><path d="M25 19v10h11c3-5-3-10-11-10z" fill="#a6d2dc"/></g></svg>';const k = /^fish_/.test(a.id) ? 'fish' : String(a.id).replace(/^show_/, ''); if (PLAY_ART.has(k)) return `<img src="../assets/ui/play/play_${k}.webp" alt="">`; const w = WORK_ART[String(a.id).replace(/^job_/, '')]; return w ? `<img src="../assets/ui/work/${w}.webp" alt="">` : a.ic;};
+  const PLAY_ART = new Set(['heli','nightmarket','xmu_tour','xmu_jiannan','xmu_lecture','xmu_furong','cruise', 'ferry', 'cable', 'cat_find', 'cat', 'sea', 'fish', 'flight', 'ferris', 'metro', 'fountain', 'obs', 'drop', 'tea', 'shuffle', 'ktv', 'bobing', 'claw', 'hoop', 'cinema', 'piano', 'run', 'hoop60', 'pk', 'swim', 'dance', 'fireworks', 'drones']);
+  const icHTML = a => {const k = a.id === 'xmu_furong_lake' ? 'xmu_furong' : /^fish_/.test(a.id) ? 'fish' : String(a.id).replace(/^show_/, ''); if (PLAY_ART.has(k)) return `<img src="../assets/ui/play/play_${k}.webp" alt="">`; const w = WORK_ART[String(a.id).replace(/^job_/, '')]; return w ? `<img src="../assets/ui/work/${w}.webp" alt="">` : a.ic;};
   const WORK_ART = {milktea: 'work_milktea', cook: 'work_noodle', waiter: 'work_waiter', courier: 'work_courier', tour: 'work_guide', stall: 'work_skewer'};   // 打工入口用岗位图标
   const ACTS = [
     // 出游

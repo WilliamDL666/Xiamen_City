@@ -138,18 +138,23 @@ ${r.line ? `<p class="line">${esc(r.line)}</p>` : ''}
 
 // ================= 手机「运动」App =================
 let sel = null;
+function sportIcon(o) {
+  const k = o.id.replace(/^(run|swim)\d+$/, '$1');
+  if (!['run','pk','hoop60','swim','dance'].includes(k)) return esc(o.icon);
+  return '<img src="../assets/ui/play/play_'+k+'.webp" width="42" height="42" style="object-fit:contain;max-width:100%;max-height:100%" alt="">';
+}
 export function sportsHTML() {
   const c = window.__v2 && window.__v2.ctx, S = c && c.sports && c.sports.stats; if (!S) return '<div class="card tip">运动记录还没准备好</div>';
   let L = []; try {L = c.sports.stats() || [];} catch (e) {console.error('运动 stats()', e);}
   if (sel && !L.some(o => o.id === sel)) sel = null;
   if (sel) {const o = L.find(x => x.id === sel);
     return `<button class="xs-link xw-back" data-xsp="back"><span>‹ 全部项目</span><i></i></button>
-<div class="xsp-top"><span class="ic">${esc(o.icon)}</span><div><small>${esc(o.place || '')}</small><b>${esc(o.n)}</b><span>最好 ${esc(o.best || '还没成绩')} · 玩过 ${o.times || 0} 次</span></div></div>
+<div class="xsp-top"><span class="ic">${sportIcon(o)}</span><div><small>${esc(o.place || '')}</small><b>${esc(o.n)}</b><span>最好 ${esc(o.best || '还没成绩')} · 玩过 ${o.times || 0} 次</span></div></div>
 <div class="card"><div class="lb">排行榜 · 厦大同学</div><ol class="xsp-board">${(o.board || []).map((b, i) => `<li class="${b.me ? 'me' : ''}"><i>${i + 1}</i><span>${esc(b.n)}</span><b>${esc(b.v)}</b></li>`).join('')}</ol></div>
 ${o.tip ? `<div class="card tip">${esc(o.tip)}</div>` : ''}`;}
   const tot = L.reduce((s, o) => s + (o.times || 0), 0);
   return `<div class="xsp-top"><span class="ic">🏟️</span><div><small>上弦场 · 厦门体育中心</small><b>${tot ? `一共运动了 ${tot} 次` : '去运动一下吧'}</b><span>破纪录有奖金 · 运动完神清气爽，体力上限 +10</span></div></div>
-${L.map(o => `<button class="xsp-it" data-xsp="open:${esc(o.id)}"><span class="ic">${esc(o.icon)}</span><div><b>${esc(o.n)}</b><small>${esc(o.place || '')}</small></div><div class="bs"><b>${esc(o.best || '—')}</b><small>${o.times ? `${o.times} 次` : '还没玩过'}${o.rank ? ` · 第 ${o.rank} 名` : ''}</small></div><i>›</i></button>`).join('')}`;
+${L.map(o => `<button class="xsp-it" data-xsp="open:${esc(o.id)}"><span class="ic">${sportIcon(o)}</span><div><b>${esc(o.n)}</b><small>${esc(o.place || '')}</small></div><div class="bs"><b>${esc(o.best || '—')}</b><small>${o.times ? `${o.times} 次` : '还没玩过'}${o.rank ? ` · 第 ${o.rank} 名` : ''}</small></div><i>›</i></button>`).join('')}`;
 }
 export function sportsClick(a) {
   const c = window.__v2 && window.__v2.ctx; if (!c) return; const [k, id] = a.split(':');

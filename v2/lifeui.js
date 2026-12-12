@@ -11,8 +11,8 @@
 //   onBizBuy(id) / onBizUpgrade(id) / onBizHire(id, k)    盘店、升下一档、雇第 k 种员工
 // 状态变了请 ctx.emit('life')，开着的页面会重画。
 // 摆放模式也能单独调：xmUI.placeMode({home, item, onPlace(spot), onCancel()}) → {close()}
-import {LIFE_ART} from './ui_art.js?v=831';
-import {renoHTML, renoClick, renoReset} from './decor_shop.js?v=831';   // 生图建模 12-11：「装修」「家电」页签（金尚小区）
+import {LIFE_ART} from './ui_art.js?v=832';
+import {renoHTML, renoClick, renoReset} from './decor_shop.js?v=832';   // 生图建模 12-11：「装修」「家电」页签（金尚小区）
 const xmUI = window.xmUI = window.xmUI || {};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const C = () => window.__v2 && window.__v2.ctx;
@@ -22,7 +22,7 @@ const call = (fn, ...a) => {try {return fn(...a);} catch (e) {console.error('生
 
 // ---------- 商品数据 ----------
 let DATA = null;
-fetch(new URL('./data/content/shop_items.json?v=831', import.meta.url)).then(r => r.json()).then(d => {DATA = d; rerender();}).catch(e => console.error('商品数据', e));
+fetch(new URL('./data/content/shop_items.json?v=832', import.meta.url)).then(r => r.json()).then(d => {DATA = d; rerender();}).catch(e => console.error('商品数据', e));
 const ITEMS = () => {const A = []; if (DATA) for (const k of ['online', 'furniture', 'cat', 'car', 'sea']) for (const o of DATA[k] || []) A.push(Object.assign({kind: k}, o)); return A;};
 const byId = id => ITEMS().find(o => o.id === id);
 // 页签：网购的 5 类 + 家具、猫用品、改车、海上体验
@@ -203,6 +203,10 @@ xmUI.placeMode = function ({home, item, onPlace, onCancel}) {
 
 // ================= 我的店 =================
 const BIZ = {milktea: {n: '奶茶店', e: '🧋', c1: '#ffd6a8', c2: '#f08a4b', job: '奶茶店打工'}, bbq: {n: '烤串摊', e: '🍢', c1: '#ffcf9e', c2: '#d9542c', job: '烤串摊打工'}, noodle: {n: '沙茶面店', e: '🍜', c1: '#ffe0a0', c2: '#c97a1c', job: '沙茶面后厨打工'}};
+function businessIcon(id,m) {
+  const k = {milktea:'milktea',bbq:'skewer',noodle:'noodle'}[id];
+  return k ? '<img src="../assets/ui/work/work_'+k+'.webp" width="46" height="46" style="object-fit:contain;max-width:100%;max-height:100%" alt="">' : m.e;
+}
 let bizSel = null;
 function bizSt(id) {const l = L(); const s = l && l.biz ? call(l.biz, id) : null; return s || {owned: false, demo: true, level: 0, staff: []};}
 export function bizHTML() {
@@ -212,7 +216,7 @@ export function bizHTML() {
   let tot = 0, nOwn = 0; for (const id in B) {const s = bizSt(id); if (s.owned) {nOwn++; tot += s.today && s.today.income != null ? s.today.income : s.income || 0;}}
   let h = `<div class="xl-top biz"><div><small>我的店 · 当老板</small><b>${nOwn ? `今天营业额 ${yuan(tot)}` : '还没有自己的店'}</b><span>${nOwn ? `${nOwn} 家店在营业 · 每天早上到账` : '打工到 Lv5，就能把那家店盘下来'}</span></div><span class="xl-em">🏪</span></div>${msgHTML()}`;
   for (const id in B) {const b = B[id], s = bizSt(id), m = BIZ[id] || {n: id, e: '🏪', c1: '#eee', c2: '#999'};
-    h += `<button class="xl-shop${s.owned ? ' own' : ''}" data-xl="bsel:${id}" style="--c1:${m.c1};--c2:${m.c2}"><span class="pic">${m.e}</span><div class="n"><b>${m.n}</b>
+    h += `<button class="xl-shop${s.owned ? ' own' : ''}" data-xl="bsel:${id}" style="--c1:${m.c1};--c2:${m.c2}"><span class="pic">${businessIcon(id,m)}</span><div class="n"><b>${m.n}</b>
 <small>${s.owned ? `第 ${s.level || 0} / ${b.levels.length} 档装修 · 员工 ${(s.staff || []).length} 人` : `盘店 ${yuan(b.buy)}${s.need ? ' · ' + esc(s.need) : s.canBuy === false ? '' : ''}`}</small></div>
 ${s.owned ? `<span class="inc">${s.today && s.today.income != null ? '+' + yuan(s.today.income) : '营业中'}<i>今天</i></span>` : `<span class="xtag${s.canBuy ? ' ok' : ''}">${s.canBuy ? '可以盘下' : '未解锁'}</span>`}<i class="go">›</i></button>`;}
   return h + `<div class="card tip">盘下后每天早上收到营业额；升级装修、雇员工都能让生意更好。</div>`;
@@ -220,7 +224,7 @@ ${s.owned ? `<span class="inc">${s.today && s.today.income != null ? '+' + yuan(
 function bizDetail(id, b, s) {
   const m = BIZ[id] || {n: id, e: '🏪', c1: '#eee', c2: '#999'}, lv = s.level || 0, staff = s.staff || [];
   let h = `<button class="xs-link" data-xl="bsel:"><span>‹ 全部店铺</span><i></i></button>
-<div class="xl-bhd" style="--c1:${m.c1};--c2:${m.c2}"><span class="pic">${m.e}</span><div><small>${s.owned ? '我的店' : '可以盘下的店'}</small><b>${s.owned && s.name ? esc(s.name) : m.n}</b><span>${s.owned ? `开张第 ${s.days || 1} 天 · 第 ${lv} 档装修` : `盘店价 ${yuan(b.buy)}`}</span></div></div>${msgHTML()}`;
+<div class="xl-bhd" style="--c1:${m.c1};--c2:${m.c2}"><span class="pic">${businessIcon(id,m)}</span><div><small>${s.owned ? '我的店' : '可以盘下的店'}</small><b>${s.owned && s.name ? esc(s.name) : m.n}</b><span>${s.owned ? `开张第 ${s.days || 1} 天 · 第 ${lv} 档装修` : `盘店价 ${yuan(b.buy)}`}</span></div></div>${msgHTML()}`;
   // 玩法设计 12-06：改店名（招牌跟着变，最多 8 个字）
   if (s.owned) h += `<div class="card" style="padding:8px 10px"><div style="display:flex;gap:6px;align-items:center;text-align:left"><span style="font-size:12px;opacity:.7;white-space:nowrap">店名</span><input id="xl-bname-${id}" maxlength="8" value="${esc(s.name || '')}" spellcheck="false" style="flex:1;min-width:0;border:1px solid rgba(0,0,0,.15);border-radius:8px;padding:6px 8px;font:inherit"><button class="b1" data-xl="bname:${id}" style="white-space:nowrap">改店名</button></div></div>`;
   if (!s.owned) {

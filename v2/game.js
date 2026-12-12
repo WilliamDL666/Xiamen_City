@@ -1,8 +1,9 @@
 // 游戏系统（照设计稿）：手机（接单 / 钱包 / 打卡 / 美食 / 委托 / 背包 / 地图）、钱包收支、体力、小店、景点印章、每日委托
 // 价格、奖励都是游戏内示意数值，可调
-import {makeDaily} from './daily.js?v=831';
-import {nearDoorOf} from './places.js?v=831';
-import {FOOD_HD, STAMP_ART, SHOP_ART} from './ui_art.js?v=831';   // UI设计 12-03：用户生成的高清美食图、印章图（tools/v2/ui_art_export.py 导出）   // 打卡：站在景点大门口也算到了（G8）
+import {itemPic} from './item_art.js?v=832';
+import {makeDaily} from './daily.js?v=832';
+import {nearDoorOf} from './places.js?v=832';
+import {FOOD_HD, STAMP_ART, SHOP_ART} from './ui_art.js?v=832';   // UI设计 12-03：用户生成的高清美食图、印章图（tools/v2/ui_art_export.py 导出）   // 打卡：站在景点大门口也算到了（G8）
 export function makeGame(ctx, api) {
   const {ground} = ctx;
   const ride = api.ride, guide = api.guide;
@@ -315,7 +316,7 @@ ${todo ? `<div class="card qc" data-go="task"><span class="qi">${IMG(TK_IC[todo.
     const more = Object.keys(S.food).filter(k => S.food[k] > 0 && !ALLF.some(f => f.id === k) && ITEMX[k]);
     const pic = f => FOODPIC.test(f.id) ? `<img class="pic" src="${FOODART(f.id)}" alt="">` : `<span class="ic" style="background:${f.c}">${f.m}</span>`;
     return `<div class="card tip">在小吃店、便利店、商场、酒店里吃到的东西都记在这里</div><div class="fgrid">` + ALLF.map(f => `<div class="card fd ${S.food[f.id] ? '' : 'lock'}">${pic(f)}<b>${S.food[f.id] ? f.n : '？？？'}</b>${S.food[f.id] && ctx.content && ctx.content.foodStory(f.id) ? `<small class="fstory">${ctx.content.foodStory(f.id).story.replace(/[<>&]/g, '')}</small>` : ''}<span class="chip ${S.food[f.id] ? 'gr' : ''}">${S.food[f.id] ? '吃过 ' + S.food[f.id] + ' 次' : '还没吃过'}</span></div>`).join('') + '</div>'
-      + (more.length ? `<div class="card">${sec('food', '别处吃到的')}${more.map(k => `<div class="row"><span>${ITEMX[k].n}</span><span class="chip gr">吃过 ${S.food[k]} 次</span></div>`).join('')}</div>` : '');
+      + (more.length ? `<div class="card">${sec('food', '别处吃到的')}${more.map(k => `<div class="row"><span>${itemPic(k,44,ITEMX[k].n)}${ITEMX[k].n}</span><span class="chip gr">吃过 ${S.food[k]} 次</span></div>`).join('')}</div>` : '');
   }
   function taskPg() {
     if (ctx.quests) return ctx.quests.phoneHTML();
@@ -334,7 +335,7 @@ ${todo ? `<div class="card qc" data-go="task"><span class="qi">${IMG(TK_IC[todo.
   function bagPg() {
     const ks = Object.keys(S.bag).filter(k => S.bag[k] > 0);
     return ks.length ? `<div class="fgrid">` + ks.map(k => {const g = ITEM[k] || ITEMX[k] || {n: k, d: ''}, h = useHint(k), st = cakeSt(k);
-      return `<div class="card fd"><span class="qi">${FOOD_HD.has(k) ? `<img src="${FOODART(k)}" alt="">` : IMG('bag')}</span><b>${g.n}</b><span class="chip">× ${S.bag[k]}</span><small>${g.d}</small>${h ? `<small style="color:#2f7a55">${h}</small>` : ''}${st ? `<button class="act" data-do="eat" data-id="${k}" style="margin-top:4px;padding:4px 10px">吃掉 · 体力 +${st}</button>` : ''}</div>`;}).join('') + '</div>' : `<div class="card tip">背包是空的。手信店里能买馅饼、鱼皮花生、铁观音、明信片。</div>`;
+      return `<div class="card fd"><span class="qi">${itemPic(k) || IMG('bag')}</span><b>${g.n}</b><span class="chip">× ${S.bag[k]}</span><small>${g.d}</small>${h ? `<small style="color:#2f7a55">${h}</small>` : ''}${st ? `<button class="act" data-do="eat" data-id="${k}" style="margin-top:4px;padding:4px 10px">吃掉 · 体力 +${st}</button>` : ''}</div>`;}).join('') + '</div>' : `<div class="card tip">背包是空的。手信店里能买馅饼、鱼皮花生、铁观音、明信片。</div>`;
   }
   function render() {
     if (!phone.open) return;
@@ -406,12 +407,12 @@ ${todo ? `<div class="card qc" data-go="task"><span class="qi">${IMG(TK_IC[todo.
     renderT -= dt; if (phone.open && renderT < 0) {renderT = 1; render();}
   });
   ctx.phoneUI = phone;
-  import('./teleport_fix.js?v=831').then(m => m.makeTeleportFix(ctx)).catch(e => console.error('传送修补', e));   // 地编 12-11：页面重开（崩了、刷新）后回到刚才的位置，不再被开局回家拉回家
-  import('./homes.js?v=831').then(m => m.makeHomes(ctx)).catch(e => console.error('住处', e));   // 玩法设计 12-03：住处成长线（买房、设为家、回家、在家睡觉）
-  import('./stalls.js?v=831').then(m => m.makeStalls(ctx)).catch(e => console.error('小吃摊', e));   // 玩法设计 12-03：中山路沙茶面摊（主线「吃一碗沙茶面」的交互点）
-  import('./content.js?v=831').then(m => m.makeContent(ctx)).catch(e => console.error('外包文案', e));   // 外包文案：邮轮广播、美食小故事、人物台词、每日委托
-  import('./photo.js?v=831').then(m => m.makePhoto(ctx)).catch(e => console.error('拍照', e));   // 外包任务书 2：拍照模式（K 进入、1-4 滤镜、空格拍照、存 IndexedDB；手机「相册」读它）
-  import('./achv.js?v=831').then(m => m.makeAchv(ctx)).catch(e => console.error('成就', e));   // 外包任务书 5：成就系统（手机「成就」App 看进度）
+  import('./teleport_fix.js?v=832').then(m => m.makeTeleportFix(ctx)).catch(e => console.error('传送修补', e));   // 地编 12-11：页面重开（崩了、刷新）后回到刚才的位置，不再被开局回家拉回家
+  import('./homes.js?v=832').then(m => m.makeHomes(ctx)).catch(e => console.error('住处', e));   // 玩法设计 12-03：住处成长线（买房、设为家、回家、在家睡觉）
+  import('./stalls.js?v=832').then(m => m.makeStalls(ctx)).catch(e => console.error('小吃摊', e));   // 玩法设计 12-03：中山路沙茶面摊（主线「吃一碗沙茶面」的交互点）
+  import('./content.js?v=832').then(m => m.makeContent(ctx)).catch(e => console.error('外包文案', e));   // 外包文案：邮轮广播、美食小故事、人物台词、每日委托
+  import('./photo.js?v=832').then(m => m.makePhoto(ctx)).catch(e => console.error('拍照', e));   // 外包任务书 2：拍照模式（K 进入、1-4 滤镜、空格拍照、存 IndexedDB；手机「相册」读它）
+  import('./achv.js?v=832').then(m => m.makeAchv(ctx)).catch(e => console.error('成就', e));   // 外包任务书 5：成就系统（手机「成就」App 看进度）
   // clock()：游戏时钟（分钟，从第 1 天 0 点算，1 秒 = 1 分钟）；advance(分钟)：往前拨并存档；hhmm(分钟) → 'HH:MM'（玩法设计 12-03，邮轮开船时刻 / Shift 快进用）
   return {S, fresh, stCap, stampAt, phone, openShop, closeShop, findShop, progress, newTasks, FOOD, GIFT, SNACK, consume, rest, sleep, isNight, itemName, REST_CAP, STAND_CAP, clock, advance, hhmm, day, countItem, useItem, addItem, cakeSt};
 }
