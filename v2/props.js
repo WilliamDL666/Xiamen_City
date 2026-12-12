@@ -12,8 +12,8 @@ const ids = {
   home: 'plant vase lamp cushion frame diffuser storage',
 };
 const flags = new URLSearchParams(globalThis.location?.search);
-// 默认沿用地编原陈列。精细陈列在同机位慢帧复核通过后由地编开启。
-export const fineProps = flags.has('fineprops') && !flags.has('oldprops');
+// 地编 12-13 整城复核通过（同机位开关对比：绘制次数、帧时无差别），精细陈列默认开启；?oldprops 回旧版。
+export const fineProps = !flags.has('oldprops');
 export function makeProps(ctx) {
   if (ctx.props) return ctx.props;
   const displayMaterials = new WeakMap(),

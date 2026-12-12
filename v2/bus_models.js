@@ -1,7 +1,7 @@
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {clipDoorPolygon,polygonTriangles} from './door_geometry.js?v=801';
+import {clipDoorPolygon,polygonTriangles} from './door_geometry.js?v=802';
 // 复用已有公交车GLB，按门洞裁切右前车门；几何/材质跨车辆共享。
 export async function loadBusModels(T){
  const loader=new GLTFLoader(),sources=await Promise.all(['bus_city','bus_city_lo','bus_brt','bus_brt_lo'].map(k=>loader.loadAsync('../assets/cars/'+k+'.glb').then(g=>g.scene)));

@@ -1,4 +1,4 @@
-import {freshKitchen} from './kitchen_fresh.js?v=801';
+import {freshKitchen} from './kitchen_fresh.js?v=802';
 // v2/homecook.js
 // 回家做饭 C 模式操作面板（外包任务书 24）：Canvas 2D，镜头跟随备菜、下锅和装盘。
 // 用法：const g = openHomeCook({dish, scene, toast, onEnd, debug}); g.close() 静默关闭，不回调。
@@ -184,7 +184,7 @@ function drawBottle(g, id, cx, by, w, h) {   // 调料瓶（原来就有插画�
   g.restore();
 }
 let SEQ = 0;   // 面板编号，每个面板一个独立 id / 样式
-import {offerPractice, canvasBox} from './tutorial_lessons.js?v=801';
+import {offerPractice, canvasBox} from './tutorial_lessons.js?v=802';
 export function openHomeCook(opts = {}) {
   const lesson = opts.lesson;
   if (!('_native' in opts) && !/[?&]oldlesson\b/.test(location.search)) {

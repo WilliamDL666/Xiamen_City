@@ -38,9 +38,9 @@ export const BREED = Object.fromEntries([...CAT_BREEDS, ...DOG_BREEDS].map(b => 
 const MODV = (() => {try {return new URL(import.meta.url).searchParams.get('v') || '0';} catch (e) {return '0';}})();   // 跟着本文件的 ?v= 走，升版本模型也刷新
 export const dogUrl = (id, v = MODV) => `../assets/bld/dog_${id}.glb?v=${v}`;
 // 地编 12-13：GPT A 批图——品种头像 assets/ui/pet/breed_<id>.webp（14 张）、宠物用品 assets/ui/life/items/<名>.webp（8 张）
-export const breedImg = (id, px = 40, r = 10) => `<img src="../assets/ui/pet/breed_${id}.webp?v=801" alt="" style="width:${px}px;height:${px}px;border-radius:${r}px;object-fit:cover;vertical-align:middle;background:#f6efe6" onerror="this.remove()">`;
+export const breedImg = (id, px = 40, r = 10) => `<img src="../assets/ui/pet/breed_${id}.webp?v=802" alt="" style="width:${px}px;height:${px}px;border-radius:${r}px;object-fit:cover;vertical-align:middle;background:#f6efe6" onerror="this.remove()">`;
 export const ITEM_IMG = {cat_kibble: 'cat_kibble', 'g:cat_bed': 'cat_bed', 'g:cat_tree': 'cat_tree', cat_wand: 'cat_wand', dog_food: 'dogfood', 'g:dog_bed': 'dogbed', 'g:litter': 'litterbox', 'g:toys': 'toybasket', pet_comb: 'petcomb', dog_ball: 'tennisball', dog_leash: 'leash', cat_carrier: 'catbag'};   // 商品 id（PET_ITEMS 的 what / 宠物店 GOODS 的 id）→ 图名
-export const itemImgUrl = id => ITEM_IMG[id] ? `../assets/ui/life/items/${ITEM_IMG[id]}.webp?v=801` : null;
+export const itemImgUrl = id => ITEM_IMG[id] ? `../assets/ui/life/items/${ITEM_IMG[id]}.webp?v=802` : null;
 export const itemImg = (id, px = 28) => {const u = itemImgUrl(id); return u ? `<img src="${u}" alt="" style="width:${px}px;height:${px}px;object-fit:contain;vertical-align:middle" onerror="this.remove()">` : '';};
 
 // 性格：五项 0～1，领回来时定；tags 给界面显示（每项到了两头才显示）
