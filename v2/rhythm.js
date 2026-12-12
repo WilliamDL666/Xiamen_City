@@ -21,7 +21,13 @@ const THEMES = {
   swim: {bar: 'rgba(6,24,34,.62)', edge: 'rgba(110,214,255,.36)', main: '#6ed6ff', hot: '#dcf6ff', deep: '#2597c8', text: '#e2f7ff', sub: 'rgba(226,247,255,.60)', ink: '#06303f', glow: '110,214,255'},
 };
 let SEQ = 0;
+import {offerPractice} from './tutorial_lessons.js?v=800';
 export function openRhythm(opts = {}) {
+  const lesson = opts.lesson, swim = opts.mode === 'swim';
+  if (!('_native' in opts) && !/[?&]oldlesson\b/.test(location.search))
+    return offerPractice(swim ? 'swim' : 'dance',swim ? '游泳' : '广场舞', practice =>
+      openRhythm({...opts, _native:true, lesson:practice, ...(practice && {onBeat:null,onEnd:practice.quit,toast:null})}),
+      () => opts.onEnd?.({training:true,quit:true}));
   // ---- 参数 ----
   const mode = opts.mode === 'swim' ? 'swim' : 'dance';
   const DEF = mode === 'swim' ? {bpm: 90, length: 40} : {bpm: 112, length: 90};
@@ -178,7 +184,23 @@ export function openRhythm(opts = {}) {
   function hitLane(dir, kind) {
     S.flash[dir] = {kind: kind, life: .32, max: .32};
   }
+  // 一轮四拍，错过的拍子延后重来，正式谱面、成绩与游泳距离保持独立。
+  const pattern = swim ? [2,3,2,3] : [0,1,2,3];
+  let cursor = 0, due = firstBeat;
+  function trainBeat(dir, kind) {
+    if (lesson.done) return;
+    if (kind === 'miss' || dir !== pattern[cursor]) {
+      lesson.retry(dir !== pattern[cursor] ? '方向不对' : '没赶上节拍');
+      due = (Math.floor(S.t / beat) + 2) * beat;
+    } else {
+      addFx(kind,swim ? 0 : dir);
+      if (++cursor === pattern.length) {lesson.pass(); return;}
+      due += beat;
+    }
+    if (!swim) S.notes = [note(due,pattern[cursor])];
+  }
   function judge(kind, dir, noteObj, text) {
+    if (lesson) return trainBeat(dir,kind);
     if (kind === 'perfect') { S.perfect++; S.combo++; S.score += 1000; }
     else if (kind === 'good') { S.good++; S.combo++; S.score += 600; }
     else { S.miss++; S.combo = 0; }
@@ -213,6 +235,7 @@ export function openRhythm(opts = {}) {
       const err = Math.abs(t - Math.round(t / beat) * beat);
       kind = err <= win.perfect ? 'perfect' : err <= win.good ? 'good' : 'miss';
     }
+    if (lesson) return trainBeat(side+2,Math.abs(t-due) <= win.good ? kind : 'miss');
     S.last = side;
     if (kind === 'perfect') { S.perfect++; S.combo++; S.speed = clamp(S.speed + .16, .7, 2.4); }
     else if (kind === 'good') { S.good++; S.combo++; S.speed = clamp(S.speed + .05, .7, 2.4); }
@@ -243,6 +266,7 @@ export function openRhythm(opts = {}) {
   function update(dt) {
     S.dt = dt;
     if (S.ended) return;
+    if (lesson?.done) return;
     S.t += dt;
     while (S.t >= S.nextTick) { tickSound(); S.nextTick += beat; }   // 很轻的「嗒」节拍声
     for (let i = 0; i < 4; i++) { const f = S.flash[i]; if (f && f.life > 0) f.life = Math.max(0, f.life - dt); }
@@ -250,6 +274,15 @@ export function openRhythm(opts = {}) {
     for (let i = 0; i < 2; i++) if (S.pressT[i] > 0) S.pressT[i] = Math.max(0, S.pressT[i] - dt);
     for (const f of S.fx) f.life -= dt;
     while (S.fx.length && S.fx[0].life <= 0) S.fx.shift();
+    if (lesson) {
+      if (lesson.done) return;
+      const dir = pattern[cursor];
+      if (S.t > due + win.good) {trainBeat(dir,'miss'); return;}
+      const p = swim ? LAY.btns[dir-2] : LAY.lanes[dir], r = swim ? LAY.btnR : LAY.laneH/2;
+      lesson.hint((cursor+1) + '/4 · ' + (swim ? '跟着节拍左右交替，按 ' : '箭头进圈时按 ') + DIRS[dir].glyph,
+        {x:(p.cx ?? p.ringX)-r, y:p.cy-r, w:r*2, h:r*2},cursor);
+      return;
+    }
     if (mode === 'dance') updateDance(); else updateSwim(dt);
   }
   function updateDance() {
@@ -538,7 +571,7 @@ export function openRhythm(opts = {}) {
   }
   // ---- 开跑 ----
   fit();
-  if (mode === 'dance') buildChart();
+  if (mode === 'dance') {if (lesson) S.notes = [note(due,pattern[0])]; else buildChart();}
   if (opts.debug) window.__rhythmDbg = {S: S, LAY: LAY, L: L, mode: mode, beat: beat, countIn: countIn, notes: S.notes, pressDance: pressDance, pressSwim: pressSwim, finish: finish};
   call(toast, mode === 'dance' ? '广场舞开始' : '游泳开始', mode === 'dance' ? ('曲目《' + song + '》· ' + bpm + ' 拍 · 跟着箭头按方向键') : ('左右键交替按，跟着拍点游 ' + S.target + ' 米'));
   const tick = now => {

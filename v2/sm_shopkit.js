@@ -7,10 +7,10 @@
 //   · 地面：书店、家居、童装木地板，数码浅灰石材；背景墙发光店名；吊顶射灯光锥 + 货架上的光斑（和店面装饰同一套叠加材质）
 //   · 细节：价签、海报、绿植、收银台上的 POS 机和购物袋；家居店直接用装修系统 decor_furn.js 的沙发、床、柜子、灯（一组一组样板间）
 // 挡人：sm_in.js 的 blk(u, v, 宽, 深)
-import {makeProps, fineProps} from './props.js?v=799';
-import {MENUS} from './mall_act.js?v=799';
-import {makeFolk} from './toyfolk.js?v=799';
-import {makeDecorKit, FURN} from './decor_furn.js?v=799';
+import {makeProps, fineProps} from './props.js?v=800';
+import {MENUS} from './mall_act.js?v=800';
+import {makeFolk} from './toyfolk.js?v=800';
+import {makeDecorKit, FURN} from './decor_furn.js?v=800';
 
 const goods = (n, p, d, id) => ({n, p, kind: 'bag', id: 'sm_' + id, d});
 Object.assign(MENUS, {

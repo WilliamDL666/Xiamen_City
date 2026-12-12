@@ -183,7 +183,16 @@ function drawBottle(g, id, cx, by, w, h) {   // 调料瓶（原来就有插画�
   g.restore();
 }
 let SEQ = 0;   // 面板编号，每个面板一个独立 id / 样式
+import {offerPractice, canvasBox} from './tutorial_lessons.js?v=800';
 export function openHomeCook(opts = {}) {
+  const lesson = opts.lesson;
+  if (!('_native' in opts) && !/[?&]oldlesson\b/.test(location.search)) {
+    const fish = !!opts.fishName;
+    return offerPractice(fish ? 'fishcook' : 'homecook', fish ? '清蒸鲜鱼' : '家常菜', practice =>
+      openHomeCook({...opts, _native:true, lesson:practice, ...(practice && {onClose:null, onEnd:null, toast:null})}),
+      () => opts.onClose?.());
+  }
+  if (!lesson && opts.beforeStart && !opts.beforeStart()) {opts.onClose?.(); return;}
   const dishId = DISHES[opts.dish] ? opts.dish : 'squid'; loadPan(dishId);
   const baseDish = DISHES[dishId], dish = dishId === 'fish' && opts.fishName ? {...baseDish, name: '清蒸' + opts.fishName, steps: baseDish.steps.map(st => ({...st, t: st.t.replaceAll('鲳鱼', opts.fishName), name: st.name === '鲳鱼' ? opts.fishName : st.name}))} : baseDish, scene = !!opts.scene;
   const ingName = {...ING_NAME, fish: opts.fishName || ING_NAME.fish};
@@ -288,7 +297,7 @@ export function openHomeCook(opts = {}) {
   function startDish() {
     S.t = 0; S.step = 0; S.parts = []; S.score = 0; S.ended = false; S.stepStarted = false;
     S.drag = null; S.note = ''; S.noteT = 0; S.pan = {items: [], cook: 0, burnt: false};
-    S.plateFood = false; S.smoke = []; S.steam = []; S.fx = []; S.tutOn = !tutSeen();
+    S.plateFood = false; S.smoke = []; S.steam = []; S.fx = []; S.tutOn = lesson ? lesson.guide : !tutSeen();
     q('.end').hidden = true; last = performance.now() / 1000;
     beginStep();
   }
@@ -308,6 +317,11 @@ export function openHomeCook(opts = {}) {
   }
   function finishStep(quality, msg) {
     const st = S.act; quality = clamp(quality, 0, 1);
+    if (lesson) {
+      if (quality < .7) {beginStep(); lesson.retry(msg); return;}
+      if (S.step === dish.steps.length - 1) {S.ended = true; lesson.pass(); return;}
+      S.step++; beginStep(); return;
+    }
     S.parts.push({k: st.k, name: st.short, w: st.w, q: quality, pts: Math.round(st.w * quality)});
     S.score += Math.round(st.w * quality);
     S.step++; S.drag = null; S.w.hold = false;
@@ -323,6 +337,7 @@ export function openHomeCook(opts = {}) {
     call(onEnd, {dish: dishId, score: score, stars: stars, quit: false});
   }
   function quitGame() {
+    if (lesson) return lesson.quit();
     if (S.ended) { close(); return; }
     S.ended = true;
     const score = clamp(Math.round(S.score), 0, 100), stars = score >= 80 ? 3 : score >= 60 ? 2 : 1;
@@ -384,13 +399,14 @@ export function openHomeCook(opts = {}) {
     else if (cr < .92) q = clamp(.25 + .75 * (cr / .92), 0, .94);
     else if (cr <= 1.9) q = 1 - .6 * ((cr - 1.14) / .76);
     else q = .1;
-    if (usedFire !== st.fire) q *= .82;
+    if (usedFire !== st.fire) q *= lesson ? 0 : .82;
     S.pan.cook = cr; S.pan.burnt = auto || cr > 1.9;
     addFx(panCx(), panTop(), auto ? '#5a4a3a' : '#ffcf6a', auto ? 8 : 5, 90);
     finishStep(q, auto ? '烧焦了，黑烟都起来了' : q > .9 ? '火候正好，起锅' : '火候差了点');
   }
   function startSeason(id) {
     const st = S.act;
+    if (lesson && (S.se.cnt[id] || 0) >= (st.need[id] || 0)) return lesson.retry('不需要再加' + ingName[id]);
     if (!S.se.cnt[id]) S.se.cnt[id] = 0;
     S.se.cnt[id]++;
     const req = st.need[id] || 0;
@@ -412,7 +428,7 @@ export function openHomeCook(opts = {}) {
       const v = vessel(); if (!inRect(v, p.x, p.y, 14)) { note('拖到' + (st.to === 'pot' ? '汤锅' : '炒锅') + '里再松手', true); return; }
       const want = st.items[S.ord.got];
       if (d.id === want) { S.ord.got++; S.pan.items.push(d.id); addFx(p.x, p.y, '#ffd27a', 5, 80); if (S.ord.got >= st.items.length) finishStep(clamp(1 - S.ord.wrong * .34, 0, 1), S.ord.wrong ? '下锅了，顺序错了 ' + S.ord.wrong + ' 次' : '下锅顺序全对'); else note('下了' + ingName[d.id] + '，接着下一样'); }
-      else { S.ord.wrong++; note('顺序不对：该先下「' + ingName[want] + '」', true); }
+      else { if (lesson) return lesson.retry('先下' + ingName[want]); S.ord.wrong++; note('顺序不对：该先下「' + ingName[want] + '」', true); }
       return;
     }
     if (st.k === 'plate') { if (inRect(serve(), p.x, p.y, 16)) { S.plateFood = true; addFx(serve().cx, serve().cy, '#ffd27a', 8, 90); finishStep(1, '装好盘了，冒热气'); } else note('拖到' + (st.to === 'bowl' ? '汤碗' : '盘子里'), true); }
@@ -436,12 +452,12 @@ export function openHomeCook(opts = {}) {
     if (!S.ended) {
       const st = S.act;
       if (st) {
-        if (st.k === 'wash') { if (S.w.inSink && S.w.hold) { S.w.prog += dt * 44; if (S.w.prog >= 168) finishWash(); } }
+        if (st.k === 'wash') { if (S.w.inSink && S.w.hold) { S.w.prog += dt * 44; if (lesson) S.w.prog = Math.min(110, S.w.prog); if (S.w.prog >= 168) finishWash(); } }
         else if (st.k === 'soak') { if (S.s.inBowl) S.s.t += dt; }
         else if (st.k === 'chop') { S.ch.ph = (S.ch.ph + dt * .82) % 2; S.ch.marker = S.ch.ph < 1 ? S.ch.ph : 2 - S.ch.ph; S.ch.hitT = Math.max(0, S.ch.hitT - dt); }
         else if (st.k === 'heat' && S.h.fire >= 0 && !S.h.stopped) {
           S.h.cook += dt * FRATE[S.h.fire];
-          if (S.h.cook > st.secs * 2.05) finishHeat(true);
+          if (lesson) S.h.cook = Math.min(S.h.cook, st.secs); if (S.h.cook > st.secs * 2.05) finishHeat(true);
         }
       }
       // 锅上冒热气 / 焦了冒黑烟；装好盘也冒热气
@@ -907,6 +923,21 @@ function drawChip(id, r, name, dim) {
     if (closed) return;
     const dt = Math.min(.05, Math.max(0, now / 1000 - last)); last = now / 1000;
     update(dt); draw();
+    if (lesson?.guide && !S.ended) {
+      const st = S.act, l = LAY;
+      let r = l.boardChip;
+      if (st.k === 'wash' && (S.drag || S.w.inSink)) r = l.sink;
+      if (st.k === 'soak' && (S.drag || S.s.inBowl)) r = l.saltbowl;
+      if (st.k === 'order') r = S.drag ? vessel() : chipRectsFor(st.items.length - S.ord.got)[0];
+      if (st.k === 'chop') r = l.meter;
+      if (st.k === 'heat') {
+        const k = knob();
+        r = S.h.fire === st.fire ? l.action : {x:k.x-k.r,y:k.y-k.r,w:k.r*2,h:k.r*2};
+      }
+      if (st.k === 'season') r = l.bottles.find(b => (S.se.cnt[b.id] || 0) < st.need[b.id])?.box || l.action;
+      if (st.k === 'plate') r = S.drag ? serve() : vessel();
+      lesson.hint(hintText(), canvasBox(cv,r), S.step);
+    }
     raf = requestAnimationFrame(tick);
   };
   raf = requestAnimationFrame(tick);

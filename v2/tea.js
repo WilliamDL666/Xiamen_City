@@ -73,7 +73,12 @@ const SCORE = {
 };
 // ===================== 界面 =====================
 let SEQ = 0;                                                    // 每次打开用独立 id / 样式名，多实例互不干扰
+import {offerPractice, canvasBox} from './tutorial_lessons.js?v=800';
 export function openTea(opts = {}) {
+  const lesson = opts.lesson;
+  if (!('_native' in opts) && !/[?&]oldlesson\b/.test(location.search))
+    return offerPractice('tea','功夫茶', practice => openTea({...opts, _native:true, lesson:practice,
+      ...(practice && {onEnd:practice.quit, toast:null})}), () => opts.onEnd?.({training:true,quit:true,score:0}));
   const onEnd = typeof opts.onEnd === 'function' ? opts.onEnd : null;
   const toast = typeof opts.toast === 'function' ? opts.toast : null;
   // 第三阶段：opts.tea 可以是 'tgy' / 'dhp' / 'white'（也可以是老的显示名，照旧显示）
@@ -208,6 +213,10 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
   }
   function startRound() { fx.length = 0; S = fresh(); resultSent = false; u.end.hidden = true; syncMsg(); kfx.reset(); enterStep(0); }
   function endStep(score, title, sub, bad) {
+    if (lesson) {
+      if (bad || score < 12) {enterStep(S.step); lesson.retry(title + '，' + sub); return;}
+      S.phase = 'pause'; S.pauseT = .55; S.hold = false; return;
+    }
     S.scores[S.step] = clamp(Math.round(score), 0, 20); S.phase = 'pause'; S.pauseT = 1.25; S.hold = false;
     const sc = S.scores[S.step], p = potPos();                 // 每一步的手感反馈：高分「完美」+ 飞金币，失手「沉一下」
     if (sc >= 17) kfx.perfect(p.x, p.y - 14, '这一步漂亮！');
@@ -223,6 +232,7 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
     showMsg(title, sub, bad, 1.25); syncHud(); setCursor();
   }
   function finishBrew() {
+    if (lesson) {S.phase = 'over'; syncHint(); lesson.pass(); return;}
     const total = S.scores.reduce((a, b) => a + b, 0);
     S.phase = 'over'; S.msg = null; syncMsg();
     u.grade.textContent = gradeOf(total); u.scoreBig.textContent = total;
@@ -782,6 +792,11 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
     if (closed) return;
     const dt = Math.min(.05, Math.max(0, (now - last) / 1000));
     last = now; update(dt); draw();
+    if (lesson?.guide && S.phase === 'play') {
+      const r = S.step === 1 ? {x:122,y:326,w:108,h:106} : S.step >= 3 ? {x:404,y:326,w:330,h:92}
+        : S.step === 2 ? {x:406,y:56,w:142,h:114} : {x:220,y:204,w:158,h:144};
+      lesson.hint(u.hintText.textContent, canvasBox(cv,r,L.sc),S.step);
+    }
     raf = requestAnimationFrame(tick);
   };
   raf = requestAnimationFrame(tick);

@@ -8,7 +8,7 @@
 // 路线：老街建筑线 9 个点 · 约 1.4 公里（Lv1 起）；全岛经典线 12 个点 · 约 3.5 公里（Lv3 起，接团时按 1 / 2 选）。
 // 钱：底薪（jobs.js）+ 每个讲解点 ¥(2 + 这一段直线距离 / 18) + 答对一题 ¥3 + 全程没人跟丢 ¥10（全岛线 ¥15）。
 //   估算：实际走的路约是直线的 1.3 倍，平均每秒 3.5 米（走跑结合、等人），每个点讲 7.5 秒。老街线约 10 分钟、约 ¥124（每分钟约 ¥12）；全岛线约 24 分钟、约 ¥260（每分钟约 ¥11）。
-import {makeToy} from './toy.js?v=799';
+import {makeToy} from './toy.js?v=800';
 
 export function makeTour(ctx) {
   const W = ctx.work; if (!W || !W.B) return null;
@@ -17,8 +17,8 @@ export function makeTour(ctx) {
   const Y = (x, z) => ctx.ground(x, z);
   const SHIRTS = ['#e0463c', '#3f7faf', '#f2c14e', '#5fbf7f', '#c86fb0', '#ef8c3a', '#6b6bd6', '#2fa39a'];
   let DATA = null, CH = null;
-  fetch('./data/tour.json?v=799').then(r => r.json()).then(d => {DATA = d;}).catch(e => console.warn('导游路线', e));
-  fetch('./data/content/chatter.json?v=799').then(r => r.json()).then(d => {CH = d;}).catch(() => {});
+  fetch('./data/tour.json?v=800').then(r => r.json()).then(d => {DATA = d;}).catch(e => console.warn('导游路线', e));
+  fetch('./data/content/chatter.json?v=800').then(r => r.json()).then(d => {CH = d;}).catch(() => {});
 
   // 头顶气泡（打工客人 / 路人闲聊同一套样式）
   function bubble() {const W_ = 384, H_ = 96, [cv, q] = ctx.cv(W_, H_), tex = ctx.ctex(cv, false), m = new THREE.SpriteMaterial({map: tex, transparent: true, depthTest: false}); m.userData.toy = true;
@@ -39,6 +39,7 @@ export function makeTour(ctx) {
   const panelCss = 'position:fixed;left:50%;bottom:104px;transform:translateX(-50%);z-index:30;width:min(600px,94vw);padding:14px 18px;border-radius:18px;background:rgba(255,250,240,.94);font:14px "Microsoft YaHei",sans-serif;color:#3a2a20;box-shadow:0 10px 30px rgba(0,0,0,.25);line-height:1.6';
 
   W.B.tour = (j, lv, done) => {
+    const lesson = j.lesson;
     if (!DATA) {toast('导游服务站还没开门', '路线资料还没加载好，过一会儿再来'); done({served: 0, stars: 1, quit: true}); return;}
     const root = new THREE.Group(); root.name = 'tour'; scene.add(root);
     const panel = document.createElement('div'); panel.className = 'panel'; panel.style.cssText = panelCss; panel.style.display = 'none'; document.body.appendChild(panel);
@@ -64,7 +65,7 @@ export function makeTour(ctx) {
         const a = PI * (.3 + 1.4 * i / Math.max(1, n - 1)) + P.yaw, x = P.x + Math.sin(a) * 2.6, z = P.z + Math.cos(a) * 2.6; av.position.set(x, Y(x, z), z); root.add(av);
         const b = bubble(); av.add(b); ppl.push({av, b, bT: 0, lagT: 0, farT: 0, lag: false, gone: false});}
       phase = 'walk'; si = 0; legBest = 1e9; panel.style.display = 'none';
-      hud = window.xmUI && xmUI.workHud ? xmUI.workHud({job: W.jobs().find(o => o.id === 'tour'), rows: rows()}) : null;
+      hud = !lesson && window.xmUI && xmUI.workHud ? xmUI.workHud({job: W.jobs().find(o => o.id === 'tour'), rows: rows()}) : null;
       toast(`接到团了 · ${R.n}`, `${n} 位游客跟着你的小旗 · 先在码头给大家讲两句（F）· 走太快会有人跟丢 · Esc 提前收团`);
       mark();
     }
@@ -79,7 +80,9 @@ export function makeTour(ctx) {
     // ---- 讲解 ----
     function talk() {const s = stops[si]; phase = 'talk'; talkT = 7.5; show(); ppl.forEach(p => {p.ring = null;});
       panel.style.display = 'block'; panel.innerHTML = `<b>🚩 ${s.n}</b>${s.talk.map(x => `<div style="margin-top:6px">${x}</div>`).join('')}<small style="color:#8a7a6a">游客围过来听着呢 · 讲完自动继续（F 跳过）</small>`;}
-    function talkDone() {const s = stops[si]; served++; earned += s.pay; ctx.emit && ctx.emit('job_unit_live', 'tour');
+    function talkDone() {
+      if (lesson) {phase = 'walk'; ask(); return;}
+      const s = stops[si]; served++; earned += s.pay; ctx.emit && ctx.emit('job_unit_live', 'tour');
       const k = ppl.filter(p => !p.gone); if (k.length) {const p = k[Math.floor(Math.random() * k.length)]; say(p, ['讲得真好！', '原来是这样', '长知识了', '拍张照先'][Math.floor(Math.random() * 4)], 2.5);}
       panel.style.display = 'none'; si++; legBest = 1e9; phase = 'walk';
       if (si >= stops.length) {end(false); return;}
@@ -88,15 +91,19 @@ export function makeTour(ctx) {
     // ---- 提问 ----
     function ask() {const k = ppl.filter(p => !p.gone); if (!k.length) return; const p = k[Math.floor(Math.random() * k.length)], qa = DATA.qa[Math.floor(Math.random() * DATA.qa.length)];
       const ord = [0, 1, 2].sort(() => Math.random() - .5); q = {p, qa, ord, t: 15}; asked++; say(p, '导游，' + qa.q, 15); drawQ();}
-    function drawQ() {panel.style.display = 'block'; panel.innerHTML = `<b>游客提问：</b>${q.qa.q}${q.ord.map((o, i) => `<div style="margin-top:6px"><kbd>${i + 1}</kbd> ${q.qa.opts[o]}</div>`).join('')}<small style="color:#8a7a6a">按 1~3 回答 · 还剩 ${Math.ceil(q.t)} 秒</small>`;}
+    function drawQ() {panel.style.display = 'block'; panel.innerHTML = `<b>游客提问：</b>${q.qa.q}${q.ord.map((o, i) => `<div style="margin-top:6px"><kbd>${i + 1}</kbd> ${q.qa.opts[o]}</div>`).join('')}<small style="color:#8a7a6a">按 1~3 回答 · ${lesson ? '不限时' : '还剩 ' + Math.ceil(q.t) + ' 秒'}</small>`;}
     function answer(i) {const ok = i >= 0 && q.ord[i] === q.qa.a, p = q.p;
+      if (lesson) {
+        if (!ok) {lesson.retry('答案不对'); return;}
+        say(p, '谢谢导游！', 3); panel.style.display = 'none'; lesson.pass(); return;
+      }
       if (ok) {right++; tips += 3; say(p, ['对对对！谢谢导游', '学到了！', '导游真厉害'][Math.floor(Math.random() * 3)], 3); toast('答对了 · 小费 +¥3', q.qa.opts[q.qa.a]);}
       else {say(p, '啊？好像不是这样吧', 3); toast(i < 0 ? '没来得及回答' : '答得不太对', '正确答案：' + q.qa.opts[q.qa.a]);}
       q = null; panel.style.display = 'none'; qT = 45 + Math.random() * 35;}
 
     const say = (p, txt, sec) => {p.b.userData.draw(txt); p.bT = sec;};
     const key = e => {
-      if (ended) return;
+      if (ended || lesson?.done) return;
       if (e.code === 'Escape') {e.stopImmediatePropagation(); e.preventDefault(); end(true); return;}
       const m = /^(?:Digit|Numpad)([1-3])$/.exec(e.code);
       if (m && phase === 'pick') {e.stopImmediatePropagation(); e.preventDefault(); if (+m[1] <= 2) pickRoute(+m[1] === 1 ? 'short' : 'full'); return;}
@@ -116,7 +123,7 @@ export function makeTour(ctx) {
       return [px, pz];}
     const cam = new THREE.Vector3(), fw = new THREE.Vector3(), rt = new THREE.Vector3(), up = new THREE.Vector3();
     function frame(dt) {
-      if (ended) return; dt = Math.min(dt || 0, .1); t += dt;
+      if (ended || lesson?.done) return; dt = Math.min(dt || 0, .1); t += dt;
       if (root.parent !== scene) scene.add(root);
       // 小旗：镜头偏右下，躲开右边那列 HUD
       const C = ctx.camera; if (C && ctx.getMode && ctx.getMode() === 'walk') {if (flag.parent !== scene) scene.add(flag); C.getWorldPosition(cam); C.getWorldDirection(fw); rt.crossVectors(fw, C.up).normalize(); up.crossVectors(rt, fw).normalize();
@@ -138,24 +145,32 @@ export function makeTour(ctx) {
         // 掉队、跟丢
         const lag = d > 10; if (lag && !p.lag) say(p, '等等我！', 2.5); p.lag = lag;
         const far = Math.hypot(P.x - a.x, P.z - a.z) > 45; p.farT = far ? p.farT + dt : 0;
-        if (p.farT > 10) {p.gone = true; root.remove(p.av); lost++; toast('有位游客跟丢了', '走慢一点，回头看看小旗后面的人');}
+        if (!lesson && p.farT > 10) {p.gone = true; root.remove(p.av); lost++; toast('有位游客跟丢了', '走慢一点，回头看看小旗后面的人');}
         if (p.bT > 0 && (p.bT -= dt) <= 0) p.b.userData.draw('');});
       // 走错路
       if (phase === 'walk' && stops[si]) {const d = Math.hypot(P.x - stops[si].x, P.z - stops[si].z); legBest = Math.min(legBest, d); if (d > legBest + 60) {wrong++; legBest = d; toast('好像走错路了', `往光柱那边走 · 下一站：${stops[si].n}`); const k = live[0]; if (k) say(k, '导游，是这边吗？', 3);}}
       // 讲解
       if (phase === 'talk') {talkT -= dt; if (talkT <= 0) talkDone(); show();}
-      else if (q) {q.t -= dt; if (q.t <= 0) answer(-1); else drawQ(); show();}
+      else if (q) {if (!lesson) q.t -= dt; if (q.t <= 0) answer(-1); else drawQ(); show();}
       else if (near()) {const s = stops[si]; show(`讲解 · ${s.n}`, `${si + 1} / ${stops.length} · +¥${s.pay}${live.some(p => p.lag) ? ' · 还有人没跟上' : ''}`);}
       else show();
       // 路上提问、闲聊
       if (phase === 'walk' && !q && si > 0) {qT -= dt; if (qT <= 0 && asked < (route === DATA.routes.full ? 5 : 3)) ask();}
       if (phase === 'walk' && CH && (chatT -= dt) <= 0) {chatT = 14 + Math.random() * 10; const k = live.filter(p => p.bT <= 0); if (k.length) say(k[Math.floor(Math.random() * k.length)], (Math.random() < .7 ? CH.gulangyu : CH.any)[Math.floor(Math.random() * (Math.random() < .7 ? CH.gulangyu : CH.any).length)] || '', 3);}
+      if (lesson) {
+        const n = q && q.ord.indexOf(q.qa.a);
+        if (q) lesson.hint('按 ' + (n+1) + ' 回答游客：' + q.qa.opts[q.qa.a],panel.querySelectorAll('kbd')[n],'ask');
+        else if (phase === 'talk') lesson.hint('读完讲解，稍等游客提问',panel);
+        else lesson.hint('在码头按 F 开始讲解',pr);
+      }
       if (hud) hud.set({rows: rows()});
       if (!live.length) {toast('团都走散了', '一个游客都没跟上，今天先收团吧'); end(true);}
     }
     (ctx.onFrame = ctx.onFrame || []).push(frame);
+    if (lesson) lesson.stop = () => end(true);
     function end(quit) {if (ended) return; ended = true;
       ctx.onFrame = (ctx.onFrame || []).filter(f => f !== frame); removeEventListener('keydown', key, true); panel.remove(); pr.remove(); if (hud) hud.close(); scene.remove(root); scene.remove(flag); ctx.mapMarks = [];
+      if (lesson) return;
       const full = route === DATA.routes.full, all = !!route && served >= stops.length, bonus = all && !lost ? (full ? 15 : 10) : 0;
       const stars = !route ? 1 : all && !lost && wrong === 0 && right >= asked - 1 ? 3 : all && lost <= 1 && wrong <= 2 ? 2 : 1;
       if (all) ctx.emit && ctx.emit('job_tour_done', full ? 'full' : 'short');

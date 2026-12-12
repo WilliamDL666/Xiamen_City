@@ -9,7 +9,7 @@ const learned = (id) => {
   }
 };
 
-function surface() {
+export function surface() {
   const el = document.createElement('section');
   el.className = 'skillLesson';
   el.style.cssText =
@@ -165,6 +165,7 @@ export function offerKitchenLesson(id, opts, launch) {
     'pointerdown',
     (e) => {
       if (!native || ui.el.contains(e.target) || e.target.tagName !== 'CANVAS') return;
+      if (mode === 'done') return e.stopImmediatePropagation();
       const step = native.lesson.steps[index],
         r = step?.start?.() || step?.target?.();
       if (
@@ -211,7 +212,7 @@ export function offerKitchenLesson(id, opts, launch) {
         try {
           localStorage.setItem(key, '1');
         } catch {}
-        stopNative();
+        // 保留最后一帧，直到退出、重练或正式开始。
         mode = 'done';
         ui.text('学会了', '完整一单小测通过。点开始正式上班，也可随时重看教程。');
         ui.ring.style.display = 'none';

@@ -7,8 +7,8 @@
 // 用 mall_more.js 递过来的小工具（坐标、合并、挡人、交互点、坐下、菜单、计分条、小票卡）；静态零件走 mall_more 的合并，交给 geo_sleep；
 //   别的商场复用：makeYakiniku / makeHotpot(ctx, H, F, w)，接口见 docs/会话笔记/房地产-进度.md
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {makeMallFood3} from './mall_food3.js?v=799';
-import {fridge, sauceBar, tableSet, photoMenu, thumbsOf, posterSlots} from './food_props.js?v=799';   // v790 精度返修：立体菜品冷柜、调料台、桌面、带图位的菜单
+import {makeMallFood3} from './mall_food3.js?v=800';
+import {fridge, sauceBar, tableSet, photoMenu, thumbsOf, posterSlots} from './food_props.js?v=800';   // v790 精度返修：立体菜品冷柜、调料台、桌面、带图位的菜单
 
 // ---------- 质感工具（总策划 12-12：「我希望质感好一点」）：暖光环境图 + 木纹、石材、金属、炭火 ----------
 //   · 环境图：three 自带 RoomEnvironment，灯箱调成暖白，PMREM 做一次全局缓存；金属、清漆木面、石面挂上它才有反光
@@ -201,7 +201,8 @@ export function lettuceLeaf(T, cvs) {
 export function foodTutorial(ctx, id, title, steps, active) {
   const KEY = 'xm.tut.food.' + id; let done = false; try {done = !!JSON.parse(localStorage.getItem(KEY) || 'false');} catch (e) {}
   if (/[?&]tutfood\b/.test(location.search)) done = false;   // 测试用：?tutfood 重新教一遍
-  let i = 0, el = null, handed = false, flash = 0;
+  let i = 0, el = null, handed = null, flash = 0;
+  const detach = () => {handed?.close(); handed = null;};
   const finish = () => {done = true; try {localStorage.setItem(KEY, 'true');} catch (e) {} if (el) el.style.display = 'none';};
   const card = () => {if (el) return el; el = document.createElement('div'); el.className = 'xfoodtut';
     el.style.cssText = 'position:fixed;left:24px;bottom:120px;z-index:8;width:330px;padding:14px 16px 12px;border-radius:18px;background:#fffdf8;color:#2b2a33;box-shadow:0 14px 40px rgba(30,40,60,.22);font:14px/1.5 system-ui,"PingFang SC","Microsoft YaHei";display:none;transition:transform .2s';
@@ -212,9 +213,25 @@ export function foodTutorial(ctx, id, title, steps, active) {
       ${s.k && s.k.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${s.k.map(k => `<kbd style="min-width:28px;height:28px;padding:0 8px;border-radius:8px;background:#f1ece2;border-bottom:3px solid #d9d2c4;font-weight:800;font:800 13px inherit;display:inline-flex;align-items:center;justify-content:center">${k}</kbd>`).join('')}</div>` : ''}
       <div style="display:flex;justify-content:space-between;margin-top:8px;font-size:12px;color:#8a8794"><span>${s.opt ? '这一步可以跳过' : '做到了会自动进下一步'}</span><button data-skip="1" style="border:0;background:none;color:#8a8794;font:inherit;font-size:12px;cursor:pointer;text-decoration:underline">我会了，跳过教程</button></div>`;};
   return {
-    steps, get done() {return done;}, get step() {return i;}, reset() {done = false; i = 0; handed = false; try {localStorage.removeItem(KEY);} catch (e) {}},
+    steps, get done() {return done;}, get step() {return i;}, reset() {done = false; i = 0; detach(); try {localStorage.removeItem(KEY);} catch (e) {}},
     tick(dt) {if (done) return;
-      if (ctx.tutorial && typeof ctx.tutorial.run === 'function') {if (!handed && active()) {handed = true; if (el) el.style.display = 'none'; try {const r = ctx.tutorial.run('food_' + id, steps); if (r && r.then) r.then(finish);} catch (e) {handed = false;}} return;}
+      if (typeof ctx.tutorial?.run === 'function') {
+        if (handed) {
+          i = handed.step;
+          if (!active()) {
+            while (i < steps.length && steps[i].ok()) i++;
+            if (i >= steps.length) finish();
+            detach(); i = 0;
+          }
+        } else if (active()) {
+          if (el) el.style.display = 'none';
+          const handle = handed = ctx.tutorial.run('food_' + id, steps.map(s => ({
+            text: [title, s.t, s.x, ...(s.k || [])].join(' · '), check: () => !!s.ok()
+          })));
+          handle.promise.then(() => {if (handed === handle) {i = handle.step; handed = null; finish();}});
+        }
+        return;
+      }
       const on = active(); if (!on) {if (el) el.style.display = 'none'; return;}
       while (i < steps.length && steps[i].ok()) {i++; flash = .25; if (i >= steps.length) {finish(); ctx.toast && ctx.toast(title + ' · 教程完成', '以后进店不再提示'); return;}}
       const c = card(); if (c.style.display !== 'block' || c.dataset.i !== String(i)) {draw(); c.dataset.i = String(i); c.style.display = 'block';}
