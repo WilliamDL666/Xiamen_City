@@ -1,14 +1,9 @@
-import {dayLife,addWake} from './sky_life.js?v=845';
-import {makeAviationModels} from './aviation_models.js?v=845';
-import {NIGHT_GLSL} from './night_sky.js?v=845';
+import {dayLife,addWake} from './sky_life.js?v=846';
+import {makeAviationModels} from './aviation_models.js?v=846';
+import {NIGHT_GLSL} from './night_sky.js?v=846';
 export function makeRotorSound(ctx,source){
-  let ac=null,gain,osc,pulse,pulseGain,filter;const enabled=()=>document.getElementById('snd')?.classList.contains('on');
-  function ensure(){if(ac?.state==='closed')ac=null;if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)();gain=ac.createGain();gain.gain.value=0;filter=ac.createBiquadFilter();filter.type='lowpass';filter.frequency.value=230;osc=ac.createOscillator();osc.type='sawtooth';osc.frequency.value=86;pulse=ac.createOscillator();pulse.type='sine';pulse.frequency.value=23;pulseGain=ac.createGain();pulseGain.gain.value=0;pulse.connect(pulseGain);pulseGain.connect(gain.gain);osc.connect(filter);filter.connect(gain);gain.connect(ac.destination);osc.start();pulse.start();}catch(e){return;}}if(ac.state==='suspended')ac.resume().catch(()=>{});}
-  const warm=()=>{if(enabled()&&source())ensure();};addEventListener('keydown',warm);addEventListener('pointerdown',e=>{if(e.target.closest?.('#snd'))ensure();else warm();});
-  addEventListener('visibilitychange',()=>{if(!ac||ac.state==='closed')return;if(document.hidden){gain.gain.setValueAtTime(0,ac.currentTime);pulseGain.gain.setValueAtTime(0,ac.currentTime);ac.suspend().catch(()=>{});}else if(enabled()&&source())ensure();});
-  let silent=0;
-  const tick=dt=>{if(!ac||ac.state==='closed')return;const p=source(),d=p?ctx.camera.position.distanceTo(p):Infinity,level=enabled()&&!document.hidden&&d<850?.036/(1+(d/150)**2):0;if(level>0&&ac.state==='suspended')ac.resume().catch(()=>{});gain.gain.setTargetAtTime(level,ac.currentTime,.12);pulseGain.gain.setTargetAtTime(level*.5,ac.currentTime,.12);silent=level?0:silent+dt;if(silent>4&&ac.state==='running')ac.suspend().catch(()=>{});};
-  addEventListener('pagehide',()=>{if(ac&&ac.state!=='closed')ac.close();});return {tick,warm,state:()=>({context:ac?.state||'none',enabled:!!enabled()})};
+  return {tick(){const p=source();if(p){const d=ctx.camera.position.distanceTo(p);if(d<800)ctx.fieldAudio?.rotor(.33/(1+(d/120)**2))}},
+    warm(){},state:()=>ctx.fieldAudio?.state()||{}};
 }
 export function makeAirSky(ctx){
   if(ctx.skyTraffic)return ctx.skyTraffic;const T=ctx.THREE,models=ctx.aviationModels||(ctx.aviationModels=makeAviationModels(T)),root=new T.Group();root.name='空中交通与流星';root.userData.noFarCull=true;root.userData.metroKeep=true;ctx.scene.add(root);

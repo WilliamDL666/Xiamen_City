@@ -1,21 +1,276 @@
-// V12四冲程按每转6次点火合成声浪；无录音文件，遵守原「声音」开关。
-export function v12Tone(speed,throttle) {
-  const kmh=Math.abs(Number(speed)||0)*3.6,limits=[0,35,70,110,160,220,300];let gear=0;while(gear<limits.length-2&&kmh>=limits[gear+1])gear++;
-  const rpm=kmh<1&&!throttle?850:Math.min(8100,2200+Math.min(1,(kmh-limits[gear])/(limits[gear+1]-limits[gear]))*4200+(throttle?1500:0));return {rpm,gear:gear+1,hz:rpm/60*6};
+// 城市声场。单个音频上下文，各场景按需加载实录。来源见 assets/media/field/来源.md。
+export function makeVehicleAudio(ctx, drive) {
+  return (ctx.vehicleAudio ||= {
+    state: () => ({ ...ctx.fieldAudio?.state(), type: 'recording', speed: drive.S.v }),
+  });
 }
-export function makeVehicleAudio(ctx,drive) {
-  if(ctx.vehicleAudio)return ctx.vehicleAudio;let ac=null,master=null,filter=null,voices=[],throttle=false,rpm=850,quiet=0;
-  const on=()=>!!document.getElementById('snd')?.classList.contains('on'),selected=()=>drive.carModelId||ctx.garage?.G.cur;
-  const selectedCar=()=>drive.vehicle==='car'&&selected()==='lambo',driving=()=>selectedCar()&&ctx.getMode?.()==='drive'&&drive.S.on&&(ctx.vehicleEnergy?.state().amount??1)>0&&!ctx.vehicleEnergy?.busy(),audible=()=>driving()&&on()&&!document.hidden;
-  function ensure(){if(!selectedCar()||!on()||document.hidden)return;try{if(ac?.state==='closed'){ac=null;voices=[];}if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=0;filter=ac.createBiquadFilter();filter.type='lowpass';filter.Q.value=.6;filter.connect(master);master.connect(ac.destination);
-      const real=new Float32Array(25),imag=new Float32Array(25);for(let i=1;i<25;i++)imag[i]=(i%3===0?.32:1)/i;const wave=ac.createPeriodicWave(real,imag);
-      for(const[mult,gain]of[[1,.55],[1.006,.25],[.5,.20]]){const o=ac.createOscillator(),g=ac.createGain();o.setPeriodicWave(wave);g.gain.value=gain;o.connect(g);g.connect(filter);o.start();voices.push({o,mult});}}
-      if(ac.state==='suspended')ac.resume();}catch(e){console.warn('V12声音',e);}}
-  const key=e=>{if(e.type==='keyup'&&['KeyW','ArrowUp'].includes(e.code))throttle=false;if(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName||''))return;if(['KeyW','ArrowUp'].includes(e.code))throttle=e.type==='keydown';if(e.type==='keydown')ensure();};
-  addEventListener('keydown',key);addEventListener('keyup',key);addEventListener('pointerdown',ensure);addEventListener('blur',()=>{throttle=false;});document.getElementById('snd')?.addEventListener('click',ensure);
-  (ctx.onFrame=ctx.onFrame||[]).push(dt=>{const target=v12Tone(drive.S.v,throttle),active=audible();rpm+=(target.rpm-rpm)*(1-Math.exp(-Math.max(0,dt||0)*6));if(!ac||ac.state!=='running')return;const t=ac.currentTime;
-    master.gain.setTargetAtTime(active?.035:0,t,.08);filter.frequency.setTargetAtTime(Math.min(4800,700+rpm*.48),t,.08);for(const{o,mult}of voices)o.frequency.setTargetAtTime(rpm/60*6*mult,t,.06);
-    quiet=active?0:quiet+(dt||0);if(quiet>4&&ac.state==='running')ac.suspend();});
-  addEventListener('pagehide',()=>{for(const{o}of voices)try{o.stop();}catch(e){}if(ac&&ac.state!=='closed')ac.close();voices=[];});
-  return ctx.vehicleAudio={state:()=>({type:'synth-v12',enabled:on(),active:audible()&&ac?.state==='running',rpm,hz:rpm/60*6,context:ac?.state||'未创建',throttle})};
+export function installFieldAudio(ctx) {
+  const button = document.getElementById('snd'),
+    clips = new Map(),
+    loops = new Map(),
+    last = new Map();
+  let ac,
+    master,
+    analyser,
+    on = true,
+    age = 1,
+    request = 0,
+    pace = 0,
+    x,
+    z,
+    rotor = 0,
+    step = 0,
+    scene = 'street';
+  const KEY = 'xm.citySound';
+  try {
+    on = localStorage.getItem(KEY) !== '0';
+  } catch {}
+  const live = () => on && !document.hidden;
+  function display() {
+    button.classList.toggle('on', on);
+    button.setAttribute('aria-pressed', String(on));
+    button.title = on ? '城市实录已开启 · 点击静音' : '点击开启街道、脚步和交通实录';
+    document.documentElement.dataset.citySound = on ? 'on' : 'off';
+  }
+  display();
+  function buffer(name) {
+    if (!clips.has(name))
+      clips.set(
+        name,
+        fetch('../assets/media/field/' + name + '.ogg')
+          .then((r) => {
+            if (!r.ok) throw Error(name);
+            return r.arrayBuffer();
+          })
+          .then((b) => ac.decodeAudioData(b))
+          .catch((e) => {
+            console.warn('实录未加载', name, e);
+            clips.delete(name);
+            return null;
+          }),
+      );
+    return clips.get(name);
+  }
+  function unlock() {
+    if (!live()) return;
+    if (!ac) {
+      if (!(window.AudioContext || window.webkitAudioContext)) return;
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      master = ac.createGain();
+      analyser = ac.createAnalyser();
+      analyser.fftSize = 256;
+      master.connect(analyser).connect(ac.destination);
+      for (const name of ['click', 'step1', 'step2']) buffer(name);
+    }
+    if (ac.state === 'suspended' || ac.state === 'interrupted') ac.resume().catch(() => {});
+    if (master.gain.value === 0) master.gain.value = 0.84;
+    if (!loops.size) mix();
+  }
+  const hush = () => {
+    if (!ac) return;
+    master.gain.value = 0;
+    ac.suspend().catch(() => {});
+  };
+  function sync() {
+    display();
+    if (live()) unlock();
+    else hush();
+    window.dispatchEvent(new Event('xm-audiochange'));
+  }
+  function shot(name, level = 0.5, rate = 1) {
+    if (!ac || !live() || level <= 0.001) return;
+    const now = performance.now();
+    if (now - (last.get(name) ?? -Infinity) < (name === 'bell' ? 1400 : 65)) return;
+    last.set(name, now);
+    buffer(name).then((b) => {
+      if (!b || !live() || performance.now() - now > 550) return;
+      const src = ac.createBufferSource(),
+        gain = ac.createGain();
+      src.buffer = b;
+      src.playbackRate.value = rate;
+      gain.gain.value = level;
+      src.connect(gain).connect(master);
+      src.start();
+    });
+  }
+  function room(name, level, rate = 1) {
+    if (level < 0.003) return;
+    let l = loops.get(name);
+    if (!l) {
+      l = {};
+      loops.set(name, l);
+      buffer(name).then((b) => {
+        if (loops.get(name) !== l) return;
+        if (!b) {
+          loops.delete(name);
+          return;
+        }
+        l.src = ac.createBufferSource();
+        l.g = ac.createGain();
+        l.src.buffer = b;
+        l.src.loop = true;
+        l.src.playbackRate.value = l.rate;
+        l.g.gain.value = 0;
+        l.g.gain.setTargetAtTime(l.level, ac.currentTime, 0.22);
+        l.src.connect(l.g).connect(master);
+        l.src.start(0, Math.random() * b.duration * 0.25);
+      });
+    }
+    l.request = request;
+    l.rate = rate;
+    l.level = level;
+    if (l.src) {
+      l.g.gain.setTargetAtTime(level, ac.currentTime, 0.19);
+      l.src.playbackRate.setTargetAtTime(rate, ac.currentTime, 0.16);
+    }
+  }
+  function mix() {
+    if (!live() || !ac) return;
+    request++;
+    const mode = ctx.getMode?.(),
+      P = mode === 'drive' ? ctx.drive?.S : mode === 'walk' ? ctx.__P : ctx.camera.position,
+      ride = ctx.metroRide,
+      area = ctx.indoor?.state()?.on,
+      st = ctx.railStation,
+      express = ctx.express?.state?.(),
+      bus = ctx.cityBus?.riding,
+      local = P && st ? st.W2L(P.x, P.z) : [Infinity, Infinity],
+      inStation = Math.abs(local[0]) < 62 && Math.abs(local[1]) < 96;
+    if (express?.active) {
+      scene = express.moving ? 'express' : 'market';
+      room('market', express.moving ? 0.055 : 0.26);
+      room('express', express.moving ? 0.55 : 0.045);
+    } else if (ride?.R.aboard) {
+      scene = 'rail';
+      const speed = Math.min(1, Math.abs(ride.ride.v || 0) / 15);
+      room('rail', 0.1 + 0.42 * speed, 0.86 + 0.15 * speed);
+      room('market', 0.1 - speed * 0.07);
+    } else if (bus) {
+      scene = 'bus';
+      room('bus', 0.46);
+      room('street', 0.11);
+    } else if (mode === 'drive') {
+      scene = 'motor';
+      const speed = Math.min(1, Math.abs(P.v || 0) / 29);
+      if (ctx.drive.vehicle === 'car' && ctx.drive.S.on) room('motor', 0.23 + 0.26 * speed, 0.9 + 0.43 * speed);
+      room('street', 0.14 + 0.14 * speed);
+    } else if (inStation || area === 'mall' || area === 'metro') {
+      scene = 'market';
+      room('market', area === 'mall' ? 0.31 : 0.23);
+      if (inStation) room('express', st.SND.rumble * 0.52);
+      if (area === 'metro' && ride?.state().drawn) room('rail', 0.135);
+    } else if (area) {
+      scene = 'indoor';
+      room('street', 0.038);
+    } else {
+      const u = P?.x || 0,
+        v = P?.z || 0,
+        edge = ctx.ground;
+      const sea =
+        !!edge &&
+        [
+          [-36, 0],
+          [36, 0],
+          [0, 36],
+          [0, -36],
+          [0, 0],
+        ].some(([a, b]) => edge(u + a, v + b) < 0.35);
+      const plaza = Math.abs(v + 1470 + 0.15 * (u + 1750)) < 42 && u < -970 && u > -2010;
+      const nearPark = Math.hypot(u - 1422, v + 5496) < 165 || Math.hypot(u + 982, v + 1983) < 270;
+      scene = plaza ? 'market' : sea ? 'surf' : nearPark ? 'park' : 'street';
+      room('street', sea || plaza || nearPark ? 0.1 : mode === 'walk' ? 0.31 : 0.14);
+      if (sea) room('surf', 0.32);
+      if (plaza) room('market', 0.33);
+      if (document.documentElement.dataset.tod !== 'night' && !(ctx.fieldRain > 0.4))
+        room('park', nearPark ? 0.31 : 0.065);
+    }
+    room('rotor', rotor);
+    rotor = 0;
+    if (!express?.active && area !== 'metro' && !ride?.R.aboard)
+      room('rain', (ctx.fieldRain || 0) * (area || inStation ? 0.08 : 0.31));
+    for (const [k, l] of loops)
+      if (l.request !== request) {
+        loops.delete(k);
+        if (l.src) {
+          l.g.gain.setTargetAtTime(0, ac.currentTime, 0.125);
+          l.src.stop(ac.currentTime + 0.72);
+        }
+      }
+  }
+  function tick(dt) {
+    if (!live() || !ac || ac.state !== 'running') return;
+    const p = ctx.__P;
+    if ((age += dt) > 0.16) {
+      age = 0;
+      mix();
+    }
+    if (!p) return;
+    const d = Math.hypot(p.x - x, p.z - z);
+    x = p.x;
+    z = p.z;
+    if (
+      ctx.getMode?.() !== 'walk' ||
+      p.air ||
+      ctx.cityBus?.riding ||
+      ctx.metroRide?.R.aboard ||
+      ctx.express?.state?.().moving ||
+      d > 2.4 ||
+      !Number.isFinite(d)
+    ) {
+      pace = 0;
+      return;
+    }
+    if (d > 0.004 && (pace += d) > 0.82) {
+      pace %= 0.82;
+      step++;
+      const hard = scene === 'market' || scene === 'indoor';
+      shot(hard ? 'tile' : step % 2 ? 'step1' : 'step2', hard ? 0.39 : 0.45, 0.96 + Math.random() * 0.09);
+    }
+  }
+  button.addEventListener('click', () => {
+    on = !on;
+    try {
+      localStorage.setItem(KEY, on ? '1' : '0');
+    } catch {}
+    sync();
+    if (on) shot('click', 0.47);
+  });
+  addEventListener('keydown', unlock, true);
+  addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.target.closest?.('#snd')) return;
+      unlock();
+      if (e.target.closest?.('button')) shot('click', 0.26);
+    },
+    true,
+  );
+  document.addEventListener('visibilitychange', () => {
+    if (!live()) hush();
+    else if (ac) unlock();
+  });
+  addEventListener('pagehide', hush);
+  addEventListener('pageshow', () => {
+    if (ac) unlock();
+  });
+  (ctx.onFrame ||= []).push(tick);
+  ctx.fieldAudio = {
+    shot,
+    rotor: (n) => (rotor = Math.max(n, rotor)),
+    state: () => {
+      const a = new Float32Array(256);
+      analyser?.getFloatTimeDomainData(a);
+      return {
+        enabled: on,
+        context: ac?.state,
+        scene,
+        loops: [...loops.keys()],
+        peak: Math.max(...a.map(Math.abs)),
+        gain: master?.gain.value,
+        clips: clips.size,
+      };
+    },
+  };
+  if (navigator.userActivation?.hasBeenActive) unlock();
+  return ctx.fieldAudio;
 }

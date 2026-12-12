@@ -1,8 +1,8 @@
-import './bus_system.js?v=845';   // 线路公交：站台、乘车和查询
-import {ENTRANCES} from './entrances.js?v=845';
-import './mediaui.js?v=845';   // 影城选片 / KTV 点歌 / 歌词 / 播放控制条（xmUI.mediaPicker、karaoke、lyrics、playbar）
-import './metroui.js?v=845';   // 地铁界面（线路图、到站屏、闸机选站、报站条、跨海横幅、手机地铁 App：xmUI.metro）
-import './phone_ui.js?v=845';   // 手机界面（机身外壳、新主屏、任务 App、设置、追踪卡下一步 / 折叠）
+import './bus_system.js?v=846';   // 线路公交：站台、乘车和查询
+import {ENTRANCES} from './entrances.js?v=846';
+import './mediaui.js?v=846';   // 影城选片 / KTV 点歌 / 歌词 / 播放控制条（xmUI.mediaPicker、karaoke、lyrics、playbar）
+import './metroui.js?v=846';   // 地铁界面（线路图、到站屏、闸机选站、报站条、跨海横幅、手机地铁 App：xmUI.metro）
+import './phone_ui.js?v=846';   // 手机界面（机身外壳、新主屏、任务 App、设置、追踪卡下一步 / 折叠）
 // 界面公共层（UI设计会话）：样式在 ui.css。
 // 1) 右侧一列 HUD（小地图、钱包时间、体力、任务卡、接单卡）放进 #hudR，自动往下排，窗口矮了也不叠。
 // 2) 各模块的 <style> 是运行时才插进 <head> 的，会排在 ui.css 后面把它盖掉，所以模块加载完后把 ui.css 挪到最后。
@@ -70,7 +70,7 @@ setInterval(() => {
     // 无限体力（玩法设计 2026-11-30，用户要求）：默认开，存 xm.infStamina；game.js 听 xm-infstamina 事件
     const infOn = () => {try {return localStorage.getItem('xm.infStamina') !== 'false';} catch (e) {return true;}};
     const swH = v => `<i></i><em>${v ? '开' : '关'}</em>`, swSet = (b, v) => {b.classList.toggle('on', !!v); b.innerHTML = swH(v);};
-    show(`<h3>设置</h3><div class="row"><span><b>声音</b><small>厦门站提示音、鸣笛、列车声</small></span><button class="sw sw-snd"></button></div><div class="row"><span><b>无限体力</b><small>跑步、跳跃、接单都不扣体力；体力条旁的 ∞ 也能切换</small></span><button class="sw sw-inf"></button></div><div class="row"><span><b>无限金钱</b><small>买东西、买车、坐车都不扣钱（测试用）</small></span><button class="sw sw-money"></button></div>`);
+    show(`<h3>设置</h3><div class="row"><span><b>声音</b><small>街道、脚步、车厢、海浪与雨声</small></span><button class="sw sw-snd"></button></div><div class="row"><span><b>无限体力</b><small>跑步、跳跃、接单都不扣体力；体力条旁的 ∞ 也能切换</small></span><button class="sw sw-inf"></button></div><div class="row"><span><b>无限金钱</b><small>买东西、买车、坐车都不扣钱（测试用）</small></span><button class="sw sw-money"></button></div>`);
     const bs = pop.querySelector('.sw-snd'), bi = pop.querySelector('.sw-inf'); swSet(bs, on()); swSet(bi, infOn());
     bs.onclick = () => {if (sb) sb.click(); swSet(bs, on());};
     const moneyOn = () => {try {return localStorage.getItem('xm.infMoney') !== 'false';} catch (e) {return true;}}, bm = pop.querySelector('.sw-money'); swSet(bm, moneyOn());

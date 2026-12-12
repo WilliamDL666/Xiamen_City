@@ -1,4 +1,4 @@
-import {travelHud,compact} from './travel_hud.js?v=845';
+import {travelHud,compact} from './travel_hud.js?v=846';
 // 厦门 1:1 样板区 —— 引擎主体：渲染、天空和时间、地形和海、分块管理、俯瞰/步行
 import * as THREE from 'three';
 import {MapControls} from 'three/addons/controls/MapControls.js';
@@ -11,28 +11,29 @@ import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {HorizontalTiltShiftShader} from 'three/addons/shaders/HorizontalTiltShiftShader.js';
 import {VerticalTiltShiftShader} from 'three/addons/shaders/VerticalTiltShiftShader.js';
-import {makeCity} from './city.js?v=845';
-import {makeStyle} from './style.js?v=845';
-import {makeLandmarks} from './landmarks.js?v=845';
-import {makeStreet} from './street.js?v=845';
-import {makeMinimap} from './minimap.js?v=845';
-import {makeDrive} from './drive.js?v=845';
-import {makeVehicleEnergy} from './vehicle_energy.js?v=845';
-import {makeRide} from './ride.js?v=845';
-import {airportRoads} from './airport_road.js?v=845';   // 地编 12-05：机场岛进岛车道（纯数据）
-import {makeGame} from './game.js?v=845';
-import {makeDockEntry} from './dock_entry.js?v=845';
-import {makeGarage} from './garage.js?v=845';
-import {makeQuests} from './quest.js?v=845';
-import {makeTutorial} from './tutorial.js?v=845';
-import {makeToyfy} from './toyfy.js?v=845';
-import {makeLandmarks2} from './landmarks2.js?v=845';
-import {makeGuide} from './guide.js?v=845';
-import {makeStation} from './station.js?v=845';
-import {splitBig, makeAutoRes, makeFarCull} from './perf.js?v=845';
-import {makeXmMarks} from './xmmarks.js?v=845';
-import {makeIndoor} from './indoor.js?v=845';
-import {makeScenery, lookChunks} from './scenery.js?v=845';   // 地编 景色七项（?oldlook 不生效 = 老画面）   // 室内模式：进帝景苑 / 双子塔 / 商场后少画看不清的户外小件、阴影降频（生图建模）
+import {makeCity} from './city.js?v=846';
+import {makeStyle} from './style.js?v=846';
+import {makeLandmarks} from './landmarks.js?v=846';
+import {makeStreet} from './street.js?v=846';
+import {makeMinimap} from './minimap.js?v=846';
+import {makeDrive} from './drive.js?v=846';
+import {makeVehicleEnergy} from './vehicle_energy.js?v=846';
+import {makeRide} from './ride.js?v=846';
+import {airportRoads} from './airport_road.js?v=846';   // 地编 12-05：机场岛进岛车道（纯数据）
+import {makeGame} from './game.js?v=846';
+import {makeDockEntry} from './dock_entry.js?v=846';
+import {makeGarage} from './garage.js?v=846';
+import {makeQuests} from './quest.js?v=846';
+import {makeTutorial} from './tutorial.js?v=846';
+import {makeToyfy} from './toyfy.js?v=846';
+import {makeLandmarks2} from './landmarks2.js?v=846';
+import {makeGuide} from './guide.js?v=846';
+import {installFieldAudio} from './vehicle_audio.js?v=846';
+import {makeStation} from './station.js?v=846';
+import {splitBig, makeAutoRes, makeFarCull} from './perf.js?v=846';
+import {makeXmMarks} from './xmmarks.js?v=846';
+import {makeIndoor} from './indoor.js?v=846';
+import {makeScenery, lookChunks} from './scenery.js?v=846';   // 地编 景色七项（?oldlook 不生效 = 老画面）   // 室内模式：进帝景苑 / 双子塔 / 商场后少画看不清的户外小件、阴影降频（生图建模）
 
 const $ = s => document.querySelector(s);
 const prog = (f, t) => {$('#load .p i').style.width = (f * 100).toFixed(1) + '%'; if (t) $('#load .t').textContent = t;};
@@ -363,6 +364,7 @@ scene.add(sea);
 for (const o of [sky, toySky, nightSky, clouds]) o.userData.metroKeep = true;   // 地编：天空、星空、云不让地铁站 / 室内模式藏起来（站厅里隔着出口看得到天，不再是黑的）
 const ctx = {THREE, scene, renderer, camera, W, POI, ground, cv, ctex, img, rnd, rr, pick, U, GL, TL, onTod, MAXANI, waterMat,
   colliders: [], surfaces: [], plazas: [], labels: [], spots: [], prog};
+installFieldAudio(ctx);
 makeDockEntry(ctx);   // 东渡门外F选船，优先于门口人物任务；不改其它模块的接线。
 ctx.shore = SHORE;   // 城区湖轮廓（data/shore.json）：city.js 画岸边铺装用
 
@@ -378,17 +380,17 @@ const marks = await makeLandmarks(ctx, f => prog(.72 + f * .25));
 prog(.88, '厦大、鼓浪屿');
 await makeLandmarks2(ctx);
 prog(.89, '厦门站');
-const station = await makeStation(ctx);
+const station = ctx.railStation = await makeStation(ctx);
 prog(.892, '地铁 1 号线');
-try {const {makeMetro} = await import('./metro.js?v=845'); await makeMetro(ctx);} catch (e) {console.error('地铁', e);}   // 地编：1 号线岛内段 8 个地下站（metro.js、data/metro.json）
-try {const {makeSeaStage} = await import('./crosssea.js?v=845'); ctx.seaStage = makeSeaStage(ctx);} catch (e) {console.error('跨海布景', e);}   // 地编：地铁跨海段正式布景（照 OSM + 3D-GloBFP 1:1），crosssea.js
-try {const {makeMetroRide} = await import('./metro_ride.js?v=845'); makeMetroRide(ctx);} catch (e) {console.error('坐地铁', e);}   // 玩法设计：坐地铁（闸机刷码、列车时刻、上下车、报站、跨海过场），metro_ride.js
-try {const {makeMetroDeco} = await import('./metro_deco.js?v=845'); makeMetroDeco(ctx);} catch (e) {console.error('地铁站内精修', e);}   // 生图建模：站内精修（闽南筑韵：人字梁吊顶、工字砖墙、五行山墙站名墙、闸机 / 售票机 / 屏蔽门门头屏、广告灯箱、盲道），metro_deco.js
+try {const {makeMetro} = await import('./metro.js?v=846'); await makeMetro(ctx);} catch (e) {console.error('地铁', e);}   // 地编：1 号线岛内段 8 个地下站（metro.js、data/metro.json）
+try {const {makeSeaStage} = await import('./crosssea.js?v=846'); ctx.seaStage = makeSeaStage(ctx);} catch (e) {console.error('跨海布景', e);}   // 地编：地铁跨海段正式布景（照 OSM + 3D-GloBFP 1:1），crosssea.js
+try {const {makeMetroRide} = await import('./metro_ride.js?v=846'); makeMetroRide(ctx);} catch (e) {console.error('坐地铁', e);}   // 玩法设计：坐地铁（闸机刷码、列车时刻、上下车、报站、跨海过场），metro_ride.js
+try {const {makeMetroDeco} = await import('./metro_deco.js?v=846'); makeMetroDeco(ctx);} catch (e) {console.error('地铁站内精修', e);}   // 生图建模：站内精修（闽南筑韵：人字梁吊顶、工字砖墙、五行山墙站名墙、闸机 / 售票机 / 屏蔽门门头屏、广告灯箱、盲道），metro_deco.js
 prog(.895, '南普陀、胡里山、华侨博物院……');
 await makeXmMarks(ctx);
-try {const {makeTripoLm} = await import('./tripo_lm.js?v=845'); makeTripoLm(ctx).catch(e => console.error('Tripo 地标', e));} catch (e) {console.error('Tripo 地标', e);}   // 生图建模：用户用 Tripo 做的地标（assets/tripo/out/，tools/v2/tripo_import.py 整理），有就替换同位置的旧简化模型，没有就什么都不做；?notripo 关掉
-try {const {makeHaicangBridge} = await import('./haicang_bridge.js?v=845'); makeHaicangBridge(ctx);} catch (e) {console.error('海沧大桥', e);}   // 生图建模：海沧大桥悬索部分（门式桥塔、主缆、吊索、锚碇、夜里灯带），只读地编的桥面、不动它；?nohaicang 关掉
-try {const {makeFountain} = await import('./fountain.js?v=845'); makeFountain(ctx);} catch (e) {console.error('音乐喷泉', e);}   // 地编：白鹭洲公园音乐喷泉（照卫星图钥匙孔水池、110 个喷头、每晚 20:00 开演、跟着音乐节拍跳），fountain.js
+try {const {makeTripoLm} = await import('./tripo_lm.js?v=846'); makeTripoLm(ctx).catch(e => console.error('Tripo 地标', e));} catch (e) {console.error('Tripo 地标', e);}   // 生图建模：用户用 Tripo 做的地标（assets/tripo/out/，tools/v2/tripo_import.py 整理），有就替换同位置的旧简化模型，没有就什么都不做；?notripo 关掉
+try {const {makeHaicangBridge} = await import('./haicang_bridge.js?v=846'); makeHaicangBridge(ctx);} catch (e) {console.error('海沧大桥', e);}   // 生图建模：海沧大桥悬索部分（门式桥塔、主缆、吊索、锚碇、夜里灯带），只读地编的桥面、不动它；?nohaicang 关掉
+try {const {makeFountain} = await import('./fountain.js?v=846'); makeFountain(ctx);} catch (e) {console.error('音乐喷泉', e);}   // 地编：白鹭洲公园音乐喷泉（照卫星图钥匙孔水池、110 个喷头、每晚 20:00 开演、跟着音乐节拍跳），fountain.js
 prog(.9, '街道：车流、行人、街具');
 const street = await makeStreet(ctx);
 ctx.street = street;
@@ -627,8 +629,7 @@ function jumpBusy() {
   const sh = document.getElementById('gshop'); if (sh && sh.style.display && sh.style.display !== 'none') return true;
   return false;
 }
-let jAC = null;
-function thump(v = .05) {try {jAC = jAC || new (window.AudioContext || window.webkitAudioContext)(); const a = jAC, t = a.currentTime, o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(60, t + .12); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + .14); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + .16);} catch (e) {}}
+function thump(){ctx.fieldAudio?.shot('step2',.48,.9)}
 function tryJump() {
   if (P.air || P.jT > 0 || jumpBusy()) return false;
   const gS = ctx.game && ctx.game.S; if (gS && gS.st < 8) {toast('太累了，跳不动', '吃点东西或歇一会儿'); return false;}
@@ -718,12 +719,12 @@ const ride = makeRide(ctx);
 const guide = makeGuide(ctx, {flyTo, setMode: m => setMode(m), walkAt: (x, z, yaw) => {setMode('walk'); walkAt(x, z, yaw);}, drive: (x, z) => {setMode('drive'); drive.start(x, z); drive.camera(camera, 0, true);}, camera});
 // ---------- 游戏系统：手机、钱包收支、体力、小店、景点印章、每日委托 ----------
 ctx.__P = P;
-import('./nearby_shops.js?v=845').then(m => m.makeNearbyShops(ctx)).catch(e => console.error('附近店铺', e));   // 插队2：只读现有店铺与门位，步行到商圈才显示
+import('./nearby_shops.js?v=846').then(m => m.makeNearbyShops(ctx)).catch(e => console.error('附近店铺', e));   // 插队2：只读现有店铺与门位，步行到商圈才显示
 const game = makeGame(ctx, {ride, guide, setMode: m => setMode(m), openMap: () => mini.open()});
-import('./food3d.js?v=845').then(m => m.makeFood3D(ctx)).catch(e => console.error('美食 3D', e));   // 生图建模：厦门美食 3D（吃的时候摆在手边/桌上、商场美食广场桌上、中山路小吃桌），food3d.js；?nofood3d 关掉
-import('./zsl_refine.js?v=845').then(m => m.makeZslRefine(ctx, ctx.W)).catch(e => console.error('中山路精修', e));   // 玩法设计 12-03：中山路—中华城片区照实景精修（zsl_refine.js），?nozslrefine 看改前
-import('./avatar.js?v=845').then(m => m.makeAvatar(ctx)).catch(e => console.error('玩家小人', e));   // 单机一期：玩家自己的小人、第三人称（V）、捏脸换装（avatar.js、charcreate.js）
-import('./idcard.js?v=845').then(m => m.makeIdCard(ctx)).catch(e => console.error('鹭岛居民证', e));   // 单机一期：鹭岛居民证（发证、手机「证件」App、ctx.idcard.present 出示证件）
+import('./food3d.js?v=846').then(m => m.makeFood3D(ctx)).catch(e => console.error('美食 3D', e));   // 生图建模：厦门美食 3D（吃的时候摆在手边/桌上、商场美食广场桌上、中山路小吃桌），food3d.js；?nofood3d 关掉
+import('./zsl_refine.js?v=846').then(m => m.makeZslRefine(ctx, ctx.W)).catch(e => console.error('中山路精修', e));   // 玩法设计 12-03：中山路—中华城片区照实景精修（zsl_refine.js），?nozslrefine 看改前
+import('./avatar.js?v=846').then(m => m.makeAvatar(ctx)).catch(e => console.error('玩家小人', e));   // 单机一期：玩家自己的小人、第三人称（V）、捏脸换装（avatar.js、charcreate.js）
+import('./idcard.js?v=846').then(m => m.makeIdCard(ctx)).catch(e => console.error('鹭岛居民证', e));   // 单机一期：鹭岛居民证（发证、手机「证件」App、ctx.idcard.present 出示证件）
 ctx.game = game; ctx.setTod = k => setTod(k); ctx.getTod = () => tod;   // 大平层里睡一觉换白天黑夜、喝东西回体力
 // ---------- 车库（选车、买车、上下车动画）、任务（主线 / 支线 / 每日） ----------
 let locked = false;
@@ -750,7 +751,7 @@ const tutorial = makeTutorial(ctx, {city, ride, setMode: m => setMode(m), walkAt
 setTod('day');
 ctx.look = {toySky, clouds, nightSky, sunDir, TOD, sun, hemi, sea, seaMat};   // 地编 景色七项：交给 scenery.js；?oldlook 不加载 = 老画面
 try {makeScenery(ctx);} catch (e) {console.warn('scenery', e);}
-import('./night_lights.js?v=845').then(m => {m.addLampHalos(ctx, street.ST, ground); m.addZslLanterns(ctx, W, ground); return m.makeNightLights(ctx);}).then(() => {const T = W.towers; if (T) {(ctx.lights = ctx.lights || []).push([T.x, T.z, 150, '150,110,255', .55], [T.x, T.z, 90, '90,190,255', .45]); city.buildLightmap(street.ST);}})   /* 双子塔灯光秀（紫、蓝）登记进灯光图，水面映得出来 */.catch(e => console.warn('夜景轮廓灯带', e));   // 生图建模 夜景第二轮：高楼、高架桥轮廓灯带（夜里才显示）
+import('./night_lights.js?v=846').then(m => {m.addLampHalos(ctx, street.ST, ground); m.addZslLanterns(ctx, W, ground); return m.makeNightLights(ctx);}).then(() => {const T = W.towers; if (T) {(ctx.lights = ctx.lights || []).push([T.x, T.z, 150, '150,110,255', .55], [T.x, T.z, 90, '90,190,255', .45]); city.buildLightmap(street.ST);}})   /* 双子塔灯光秀（紫、蓝）登记进灯光图，水面映得出来 */.catch(e => console.warn('夜景轮廓灯带', e));   // 生图建模 夜景第二轮：高楼、高架桥轮廓灯带（夜里才显示）
 const clock = new THREE.Clock();
 let whereT = 0, frames = 0, fpsT = 0, fps = 0;
 const autoRes = makeAutoRes(renderer, pr => {composer.setPixelRatio(pr); nightFX.setPixelRatio(pr);});

@@ -1,12 +1,12 @@
 // 车库：车型目录（出租车、轿车、SUV、厢式货车、跑车、警车、电动车）、买车 / 选车、叫车到路边、上下车动画
 // 模型：优先用 assets/vehicles/*.glb（Kenney Car Kit，CC0）；没有就用玩具风程序模型顶上
 // 价格、性能都是游戏内示意数值
-import {makeToy} from './toy.js?v=845';
-import {MORE_CARS, energyProfile} from './vehicle_catalog.js?v=845';
-import {makeNewCar, addElectricBadge} from './vehicle_models.js?v=845';
-import {detailVehicleDoors} from './vehicle_doors.js?v=845';
-import {ensureVehiclePlates} from './vehicle_plates.js?v=845';
-import {makeVehicleAudio} from './vehicle_audio.js?v=845';
+import {makeToy} from './toy.js?v=846';
+import {MORE_CARS, energyProfile} from './vehicle_catalog.js?v=846';
+import {makeNewCar, addElectricBadge} from './vehicle_models.js?v=846';
+import {detailVehicleDoors} from './vehicle_doors.js?v=846';
+import {ensureVehiclePlates} from './vehicle_plates.js?v=846';
+import {makeVehicleAudio} from './vehicle_audio.js?v=846';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -201,12 +201,7 @@ export function makeGarage(ctx, api) {
   const lerp = (a, b, t) => a + (b - a) * t, ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
   // 真车门（door_* 节点）：开到 66°；关门「砰」一声：低频闷响 + 一点门锁的咔哒（WebAudio 现合成，不加音频文件）
   const DOOR_OPEN = 1.15, _qd = new THREE.Quaternion(), _Yd = new THREE.Vector3(0, 1, 0);
-  let doorAC = null;
-  function slam() {try {doorAC = doorAC || new (window.AudioContext || window.webkitAudioContext)(); const a = doorAC; if (a.state === 'suspended') a.resume(); const t0 = a.currentTime;
-    const n = Math.floor(a.sampleRate * .18), buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
-    const src = a.createBufferSource(), lp = a.createBiquadFilter(), g = a.createGain(); src.buffer = buf; lp.type = 'lowpass'; lp.frequency.value = 260; g.gain.value = .55; src.connect(lp); lp.connect(g); g.connect(a.destination); src.start(t0);
-    const o = a.createOscillator(), og = a.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(95, t0); o.frequency.exponentialRampToValueAtTime(48, t0 + .16); og.gain.setValueAtTime(.35, t0); og.gain.exponentialRampToValueAtTime(.001, t0 + .2); o.connect(og); og.connect(a.destination); o.start(t0); o.stop(t0 + .22);
-    const k = a.createOscillator(), kg = a.createGain(); k.type = 'square'; k.frequency.value = 1800; kg.gain.setValueAtTime(.025, t0 + .02); kg.gain.exponentialRampToValueAtTime(.0005, t0 + .06); k.connect(kg); kg.connect(a.destination); k.start(t0 + .02); k.stop(t0 + .07);} catch (e) {}}
+  function slam(){ctx.fieldAudio?.shot('door',.52)}
   let cut = null;
   function sideOf() {   // 驾驶座在左（中国左舵车）：车头朝 (sin yaw, cos yaw)，左手边是 (cos yaw, -sin yaw)
     const S = drive.S, c = byId(G.cur), m = cache[G.cur], hw = c.bike ? .5 : (m ? m.hw : .85);

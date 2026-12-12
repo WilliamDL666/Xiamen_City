@@ -109,30 +109,9 @@ void main(){
   }
 
   // ---------------- 声音 ----------------
-  let AC = null, nodes = null;
-  const sndOn = () => {const s = document.getElementById('snd'); return !!(s && s.classList.contains('on'));};
-  function initAudio() {
-    if (AC) return; try {AC = new (window.AudioContext || window.webkitAudioContext)();} catch (e) {return;}
-    const buf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    const src = (rate = 1) => {const s = AC.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = rate; s.start(); return s;};
-    const master = AC.createGain(); master.gain.value = 0; const muff = AC.createBiquadFilter(); muff.type = 'lowpass'; muff.frequency.value = 18000; muff.connect(master); master.connect(AC.destination);
-    const rHP = AC.createBiquadFilter(); rHP.type = 'highpass'; rHP.frequency.value = 450; const rLP = AC.createBiquadFilter(); rLP.type = 'lowpass'; rLP.frequency.value = 3500;
-    const rG = AC.createGain(); rG.gain.value = 0; src(1).connect(rHP); rHP.connect(rLP); rLP.connect(rG); rG.connect(muff);
-    const wBP = AC.createBiquadFilter(); wBP.type = 'bandpass'; wBP.frequency.value = 320; wBP.Q.value = .8; const wG = AC.createGain(); wG.gain.value = 0;
-    src(.5).connect(wBP); wBP.connect(wG); wG.connect(muff);
-    nodes = {master, muff, rLP, rG, wBP, wG, buf};
-  }
-  addEventListener('pointerdown', initAudio, {once: true}); addEventListener('keydown', initAudio, {once: true});
-  function thunder(k) {
-    if (!AC || !nodes || !sndOn()) return;
-    const t = AC.currentTime, s = AC.createBufferSource(); s.buffer = nodes.buf; s.playbackRate.value = .35 + Math.random() * .2;
-    const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 160 + 260 * k; const g = AC.createGain();
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.9 * k, t + .06); g.gain.setTargetAtTime(.5 * k, t + .1, .3); g.gain.setTargetAtTime(0, t + .6 + Math.random() * .8, .9);
-    s.connect(lp); lp.connect(g); g.connect(nodes.muff); s.start(t); s.stop(t + 6);
-  }
-
+  const thunder=k=>ctx.fieldAudio?.shot('thunder',k*.36);
   // ---------------- 闪电 ----------------
-  let flashT = -1, nextBolt = 8, boom = -1, boomK = 0, aT = 0, inK = 0;
+  let flashT = -1, nextBolt = 8, boom = -1, boomK = 0, inK = 0;
   function flashV(t) {   // 连闪两下
     if (t < 0) return 0;
     const a = Math.exp(-t * 18) * (t < .02 ? t / .02 : 1), b = t > .16 ? Math.exp(-(t - .16) * 9) * .8 : 0;
@@ -161,17 +140,8 @@ void main(){
     if (rn > .75 && !W.sand()) {nextBolt -= dt; if (nextBolt <= 0) {nextBolt = 6 + Math.random() * 10; flashT = 0; boom = .8 + Math.random() * 2.2; boomK = .6 + Math.random() * .4;}}
     if (boom >= 0) {boom -= dt; if (boom < 0) thunder(boomK * (ind ? .6 : 1));}
     scenery.setFlash(flashV(flashT) * (ind ? .45 : 1) * (ug ? 0 : 1));
-    // 声音（每 0.2 秒对一次目标音量）
-    if (AC && nodes && (aT += dt) > .2) {
-      aT = 0; const t = AC.currentTime, on = sndOn() && !ug, k = on ? 1 : 0;
-      if (on && AC.state === 'suspended') AC.resume().catch(() => {});
-      nodes.master.gain.setTargetAtTime(k * .55, t, .4);
-      nodes.rG.gain.setTargetAtTime(rn * rn * .9 + rn * .25, t, .6); nodes.rLP.frequency.setTargetAtTime(2400 + 4500 * rn, t, .6);
-      const wind = Math.max(0, rn - .5) * 2, wob = .6 + .4 * Math.sin(RU.uT.value * .37) * Math.sin(RU.uT.value * .13 + 1);
-      nodes.wG.gain.setTargetAtTime(wind * .7 * wob, t, .8); nodes.wBP.frequency.setTargetAtTime(220 + 260 * wob, t, .8);
-      nodes.muff.frequency.setTargetAtTime(ind ? 900 : 18000, t, .3);
-    }
+    ctx.fieldRain=ug ? 0 : rn;
   }
   (ctx.onFrame = ctx.onFrame || []).push(tick);
-  return {rain, captureRoof, state: () => ({roof: RU.uRoofOn.value, rain: rain.visible, indoor: inK, under: under(), audio: !!AC, flash: flashT})};
+  return {rain, captureRoof, state: () => ({roof: RU.uRoofOn.value, rain: rain.visible, indoor: inK, under: under(), audio: ctx.fieldAudio?.state()?.context==='running', flash: flashT})};
 }

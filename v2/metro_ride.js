@@ -11,11 +11,11 @@
 //   性能：列车只在玩家所在车站附近、或者玩家在车上时才画（最多 3 列，每列 8 次绘制调用）；车上时接 indoor.js 的 metro 模式（四面封死，城市全藏）
 // 对外：ctx.metroRide = {state(), eta(st), fare(a, b), R, dbg}
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {drawMetroLed} from './metroui.js?v=845';
-import {METRO_AD} from './ui_art.js?v=845';   // UI设计：车厢广告生图（有 4 张就换成横幅广告）
-import {makeFolk} from './toyfolk.js?v=845';   // 站台候车的 Q 版小人   // UI设计：门上到站屏画法
+import {drawMetroLed} from './metroui.js?v=846';
+import {METRO_AD} from './ui_art.js?v=846';   // UI设计：车厢广告生图（有 4 张就换成横幅广告）
+import {makeFolk} from './toyfolk.js?v=846';   // 站台候车的 Q 版小人   // UI设计：门上到站屏画法
 
-import {itineraries, stationLabel} from './metro_network.js?v=845';
+import {itineraries, stationLabel} from './metro_network.js?v=846';
 export function makeMetroRide(ctx) {
   const MT = ctx.metro; if (!MT) return null;
   const {THREE, scene, cv, ctex} = ctx;
@@ -241,7 +241,7 @@ export function makeMetroRide(ctx) {
   // 降绘制（玩法设计 2026-11-30）：车模 54 个部件都是纯色材质，按「部件类 × 材质大类（实色 / 发光 / 玻璃）」合并成一个几何、颜色烘进顶点色：一列车 54 → 10 次绘制
   const MERGED = {O: litV({side: THREE.DoubleSide, roughness: .5}), G: null};
   MERGED.L = toy(new THREE.MeshStandardMaterial({vertexColors: true, roughness: .3, side: THREE.DoubleSide})); MERGED.L.onBeforeCompile = sh => {sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * 1.1;');};
-  ctx.GL && ctx.GL.loadAsync('../assets/bld/metro_car.glb?v=845').then(gl => {
+  ctx.GL && ctx.GL.loadAsync('../assets/bld/metro_car.glb?v=846').then(gl => {
     const bins = new Map(); gl.scene.updateMatrixWorld(true);
     gl.scene.traverse(o => {if (!o.isMesh) return; let p = o; while (p && !GLB_KIND[p.name]) p = p.parent; if (!p) return;
       const mt = glbPrep(o.material), cls = mt.userData.glass ? 'G' : mt.userData.lit ? 'L' : 'O', key = GLB_KIND[p.name] + '|' + cls;
@@ -383,8 +383,7 @@ export function makeMetroRide(ctx) {
   const flash = document.createElement('div'); flash.style.cssText = 'position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:20;transition:opacity .9s ease-out'; document.body.appendChild(flash);
   const doFlash = () => {flash.style.transition = 'none'; flash.style.opacity = 1; void flash.offsetWidth; flash.style.transition = 'opacity .9s ease-out'; flash.style.opacity = 0;};
   const say = (a, b = '') => ctx.toast && ctx.toast(a, b);
-  let AC = null; const chime = (two = true) => {try {AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); const t = AC.currentTime;
-    for (const [f, dt] of two ? [[880, 0], [660, .32]] : [[740, 0]]) {const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(AC.destination); g.gain.setValueAtTime(.0001, t + dt); g.gain.exponentialRampToValueAtTime(.07, t + dt + .03); g.gain.exponentialRampToValueAtTime(.0001, t + dt + .9); o.start(t + dt); o.stop(t + dt + 1);}} catch (e) {}};
+  const chime=(two=true)=>ctx.fieldAudio?.shot(two?'bell':'click',two?.17:.24);
   // 门上报站屏（所有车厢共用一张画布，文字变了才重画）
   let ledK = '';
   function drawLed(line1, line2, hi) {const k = line1 + '|' + line2 + '|' + hi; if (k === ledK) return; ledK = k; const g = ledG;

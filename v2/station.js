@@ -17,7 +17,7 @@ export async function makeStation(ctx) {
   root.updateMatrixWorld(true);
 
   // ---- 站房模型 ----
-  const gl = await GL.loadAsync('../assets/xmmarks/station.glb?v=845');
+  const gl = await GL.loadAsync('../assets/xmmarks/station.glb?v=846');
   const glMats = [];
   gl.scene.traverse(o => {if (o.isMesh) {o.castShadow = o.receiveShadow = true; o.material.roughness = .55; o.material.emissive = new THREE.Color('#ffffff'); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = 0; glMats.push(o.material);}});
   root.add(gl.scene);
@@ -541,45 +541,9 @@ export async function makeStation(ctx) {
     paxB.instanceMatrix.needsUpdate = paxR.instanceMatrix.needsUpdate = true;
   }
 
-  // ---- 声音（WebAudio 现场合成，不用音频文件）：进站提示音、开车鸣笛、列车隆隆声、厅里的人声底噪、扶梯嗡嗡声；点「声音」才开 ----
-  const SND = {ac: null, on: false};
-  function sndInit() {
-    const ac = new (window.AudioContext || window.webkitAudioContext)(); SND.ac = ac;
-    const mg = ac.createGain(); mg.gain.value = .8; mg.connect(ac.destination); SND.mg = mg;
-    const N = ac.sampleRate * 3, brown = ac.createBuffer(1, N, ac.sampleRate), white = ac.createBuffer(1, N, ac.sampleRate);
-    {const a = brown.getChannelData(0), b = white.getChannelData(0); let l = 0; for (let i = 0; i < N; i++) {const w = Math.random() * 2 - 1; l = (l + .02 * w) / 1.02; a[i] = l * 3.5; b[i] = w;}}
-    const bq = (type, f, Q = .7) => {const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = Q; return b;};
-    const loop = (buf, fs) => {const src = ac.createBufferSource(); src.buffer = buf; src.loop = true; let n = src; for (const f of fs) {n.connect(f); n = f;} const g = ac.createGain(); g.gain.value = 0; n.connect(g); g.connect(mg); src.start(); return g;};
-    SND.rumble = loop(brown, [bq('lowpass', 160)]);
-    SND.hall = loop(white, [bq('bandpass', 420, .5), bq('lowpass', 1400)]);
-    const o = ac.createOscillator(); o.type = 'triangle'; o.frequency.value = 100; const lf = bq('lowpass', 300), hg = ac.createGain(); hg.gain.value = 0; o.connect(lf); lf.connect(hg); hg.connect(mg); o.start(); SND.hum = hg;
-  }
-  function chime(vol) {                                           // 「叮—咚—叮—咚」四声提示音
-    if (!SND.on || vol < .01) return; const ac = SND.ac, t = ac.currentTime + .05;
-    [659.3, 523.3, 587.3, 392.0].forEach((f, i) => {
-      for (const [m, a] of [[1, 1], [2.01, .25], [3, .08]]) {
-        const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f * m; const t0 = t + i * .55;
-        g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(vol * a * .35, t0 + .015); g.gain.exponentialRampToValueAtTime(.0001, t0 + 1.8);
-        o.connect(g); g.connect(SND.mg); o.start(t0); o.stop(t0 + 1.9);
-      }
-    });
-  }
-  function horn(vol) {                                            // 动车开车前一声长鸣笛
-    if (!SND.on || vol < .01) return; const ac = SND.ac, t = ac.currentTime + .05;
-    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1600; const g = ac.createGain(); lp.connect(g); g.connect(SND.mg);
-    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol * .22, t + .08); g.gain.setValueAtTime(vol * .22, t + 1.3); g.gain.exponentialRampToValueAtTime(.0001, t + 1.75);
-    for (const f of [349.2, 440]) {const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(lp); o.start(t); o.stop(t + 1.8);}
-  }
-  const setG = (g, v) => g && g.gain.setTargetAtTime(v, SND.ac.currentTime, .25);
-  {
-    const sb = document.getElementById('snd');
-    if (sb) sb.addEventListener('click', () => {
-      if (!SND.ac) sndInit();
-      SND.on = !SND.on; sb.classList.toggle('on', SND.on);
-      if (SND.on) SND.ac.resume(); else SND.ac.suspend();
-    });
-  }
-
+  // 由全局实录声场负责播放，站台只提供位置和接近程度。
+  const SND = {rumble:0, get on(){return document.getElementById('snd')?.classList.contains('on')}};
+  const chime=v=>ctx.fieldAudio?.shot('bell',v*.22);
   // ---- 立面上的红字站名「厦门站」（南、北两面；夜里亮）----
   {
     const [c, g] = cv(2048, 560);
@@ -727,23 +691,14 @@ export async function makeStation(ctx) {
         L.st = st; L.draw(['欢迎乘车 · 注意安全', '列车进站 请站在安全线以内', '列车停稳 请先下后上', '列车即将开车 请勿上下车', '列车出站 请远离站台边缘'][st]);
         if (SND.on && p) {
           if (st === 1 || st === 3) chime(inSt ? 1 : cl(1 - (pd - 140) / 250));
-          if (st === 4) horn(cl(1 - dTrain / 400));
+
         }
       }
       if (ph === 1 && (T.lastPh ?? 0) !== 1) paxSetup(IN);
       T.lastPh = ph;
       if (p && pd < 260) paxUpdate(T.t);
       // 列车隆隆声：车速越快越响，离得越近越响；停站时留一点空调、电机声
-      if (SND.on) setG(SND.rumble, vis && p ? (.08 + Math.min(1, vx / 25) * .9) * cl(1 - dTrain / 260) ** 2 * .8 : 0);
-    }
-    if (SND.on) {
-      let hall = 0, hum = 0;
-      if (p) {
-        const [lx, lz] = W2L(p.x, p.z);
-        if (Math.abs(lx) < WD / 2 && Math.abs(lz) < D / 2) hall = p.y - gy > DECK - 1 ? .09 : .06;
-        for (const e of ESC) {const mx = (e.P[1][0] + e.P[2][0]) / 2, mz = (e.P[1][1] + e.P[2][1]) / 2, dd = Math.hypot(lx - mx, lz - mz); if (dd < 16) hum = Math.max(hum, (1 - dd / 16) * .05);}
-      }
-      setG(SND.hall, hall); setG(SND.hum, hum);
+      SND.rumble=vis&&p ? (.08+Math.min(1,vx/25)*.9)*cl(1-dTrain/260)**2*.8 : 0;
     }
     if (!p || Math.hypot(p.x - cx, p.z - cz) > 160) return;
     const [lx, lz] = W2L(p.x, p.z);
