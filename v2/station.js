@@ -1,3 +1,4 @@
+import {railDetail} from './rail_detail.js?v=850';
 // 厦门站：照实景复刻的站房（Blender 模型 assets/xmmarks/station.glb）+ 能走进去的内部：
 //   南、北立面正中是大门 → 进站楼门厅 → 两侧坡道上到二层高架候车厅（座椅、立柱、检票口牌子）
 //   → 候车厅里每个站台正上方开一个楼梯口，走楼梯下到站台 → 站台上白色弧形长雨棚，股道上停着动车。
@@ -17,7 +18,7 @@ export async function makeStation(ctx) {
   root.updateMatrixWorld(true);
 
   // ---- 站房模型 ----
-  const gl = await GL.loadAsync('../assets/xmmarks/station.glb?v=849');
+  const gl = await GL.loadAsync('../assets/xmmarks/station.glb?v=850');
   const glMats = [];
   gl.scene.traverse(o => {if (o.isMesh) {o.castShadow = o.receiveShadow = true; o.material.roughness = .55; o.material.emissive = new THREE.Color('#ffffff'); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = 0; glMats.push(o.material);}});
   root.add(gl.scene);
@@ -361,7 +362,7 @@ export async function makeStation(ctx) {
         cyl(M.white, x, p.zc, p.top, yt, .3);
         box(M.white, x - .25, x + .25, yt - .5, yt - .1, p.zc - w * .42, p.zc + w * .42);   // 横梁
         const [wx, wz] = L2W(x, p.zc); (ctx.lights = ctx.lights || []).push([wx, wz, 9, '255,244,224', .45]);
-        rect(x - .35, x + .35, p.zc - .35, p.zc + .35);
+        rect(x - .35, x + .35, p.zc - .35, p.zc + .35, p.top - .5, yt);
         if (Math.round((x - xa) / 18) % 3 === 1) {                     // 站台座椅
           box(M.seat, x + 2, x + 6, p.top + .42, p.top + .48, p.zc - .25, p.zc + .25); box(M.seat, x + 2, x + 6, p.top + .48, p.top + 1.0, p.zc + .22, p.zc + .28);
           box(M.grey, x + 2.2, x + 5.8, p.top, p.top + .42, p.zc - .05, p.zc + .05);
@@ -621,7 +622,7 @@ export async function makeStation(ctx) {
     for (const x of [-10, 10]) path([[x, za + 3, DECK], [x, zb - 3, DECK]], 1.2, 3);
     for (const x of [-(XI - 1.5), XI - 1.5]) path([[x, za + 3, DECK], [x, zb - 3, DECK]], 1.0, 2);
     for (const h of holes) {const zc = (h.z0 + h.zm) / 2; path([[-16, zc, DECK], [-SX, zc, DECK], [SX, zc, h.p.top], [SX + 25, zc, h.p.top]], .6, 1);}
-    for (const p of PL) path([[p.x0 + 6, p.zc, p.top], [p.x1 - 6, p.zc, p.top]], Math.max(.4, p.hw - 1.4), 2);
+    for (const p of PL) path([[p.x0 + 6, p.zc, p.top], [p.x1 - 6, p.zc, p.top]], Math.max(.4, Math.min(1.4,p.hw - 2.1)), 2);
     // 坐着、站着排队的人：方块小人（和街上行人一个风格），顶点色合并成一个网格
     const pos = [], col = [], C3 = new THREE.Color();
     const SHIRT = ['#c0392b', '#2e86c1', '#f4f6f6', '#27ae60', '#f1c40f', '#8e44ad', '#34495e', '#e67e22', '#d5d8dc', '#1abc9c'], PANT = ['#1b2631', '#2c3e50', '#566573', '#7d6608', '#17202a'], SKIN = ['#e0b896', '#d1a17a', '#c68e64'];
@@ -666,7 +667,30 @@ export async function makeStation(ctx) {
   if (k >= 0) ctx.spots[k] = spot; else ctx.spots.push(spot);
   console.log('厦门站：站台', PL.length, '楼梯口', holes.length);
   // 自动门：人（或镜头焦点）走到门前 6 米内，门扇往两边滑开
+  // 路网里有两条无楼层高度的横穿人行线。仅剪去站内段，保留广场两头。
+  // 站内客流由上方带每站高度的 pedPaths 接管，避免旅客从站台底下冒出来。
+  if (ctx.streetData && !new URLSearchParams(location.search).has('oldconcourse')) {
+    const roads = await ctx.streetData;
+    const trimmed = [];
+    for (const path of roads.peds) {
+      const first = path.p[0];
+      if (path.y != null || path.ys || Math.hypot(first[0]-cx, first[1]-cz)>250) {trimmed.push(path);continue;}
+      const inside = ([x,z]) => {const [u,v]=W2L(x,z);return Math.abs(u)<59 && Math.abs(v)<95;};
+      if (!path.p.some(inside)) {trimmed.push(path);continue;}
+      let pts=[];
+      const flush=()=>{if(pts.length>1)trimmed.push({...path,p:pts});pts=[];};
+      for(const pt of path.p) {if(inside(pt))flush();else pts.push(pt);}
+      flush();
+    }
+    roads.peds=trimmed;
+  }
+  const details = railDetail(ctx,root,holes,bands,roofBot,rect,TRAIN);
   function update(dt, p) {
+    if (details) {
+      const eye=ctx.camera.position;
+      details.group.visible=Math.hypot(eye.x-cx,eye.z-cz,eye.y-gy)<365;
+      if(details.train)details.train.group.visible=details.group.visible;
+    }
     if (p && Math.hypot(p.x - cx, p.z - cz) < 260) escUpdate(dt);
     if (TRAIN.g) {
       const T = TRAIN, IN = 24, DW = 35, OUT = 24, GAP = 30, CY = IN + DW + OUT + GAP, FAR = 330;
@@ -746,5 +770,5 @@ export async function makeStation(ctx) {
   const syncInst = () => {for (const {im, list, mfn} of INST) {list.forEach((o, i) => im.setMatrixAt(i, mfn(o, i))); im.instanceMatrix.needsUpdate = true;}};
   syncInst();
   const update0 = update;
-  return {L2W, W2L, root, PL, holes, update: (...a) => {update0(...a); syncInst();}, TRAIN, ESC, LANES, SND};
+  return {L2W, W2L, root, PL, holes, details, update: (...a) => {update0(...a); syncInst();}, TRAIN, ESC, LANES, SND};
 }
