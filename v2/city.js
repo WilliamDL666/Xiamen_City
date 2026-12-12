@@ -1,8 +1,9 @@
 // 城市：按 256 米一块读数据，造地形（路面/人行道/绿地画进地块贴图）、楼（自动立面）、标线、斑马线、树、路灯
-import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=843';
+import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=844';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeResBld} from './resbld.js?v=843';
-import {fixBld, extraBld} from './city_hfix.js?v=843';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
+import {makeResBld} from './resbld.js?v=844';
+import {roadPaint} from './road_paint.js?v=844';
+import {fixBld, extraBld} from './city_hfix.js?v=844';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
 
 export async function makeCity(ctx) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL, TL, MAXANI} = ctx;
@@ -935,7 +936,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     };
     lineMat.customProgramCacheKey=()=>'roadPaintNight';
   }
-  function buildMarks(d) {
+  function buildMarks(d, key) {
     const pos = [], col = [], uv = [];
     const strip = (pts, w, dash, c) => {
       // 每 3 米取一个点，贴着地形
@@ -978,9 +979,17 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       }
     };
     const WH = [.95, .95, .92];   // 漆白：略带暖灰，不是纯白
-    for (const l of d.mk.y || []) strip(l, .15, false, [.95, .74, .22]);
-    for (const l of d.mk.d || []) strip(l, .15, true, WH);
-    for (const l of d.mk.e || []) strip(l, .15, false, WH);
+    const fix = /oldpaint/.test(location.search) ? null : roadPaint[key];
+    for (const type of ['y','d','e']) {
+      const lines=d.mk[type]||[], color=type==='y'?[.95,.74,.22]:WH;
+      for (let i=0;i<lines.length;i++) {
+        const l=lines[i], r=fix?.[type]?.[i];
+        const eq=(a,b)=>a[0]===b[0]&&a[1]===b[1];
+        if (r&&eq(l[0],r[0])&&eq(l.at(-1),r[1])) {
+          for(const p of r[2])strip(p,.15,type==='d',color);
+        } else strip(l,.15,type==='d',color);
+      }
+    }
     for (const l of d.mk.s || []) strip(l, .4, false, WH);   // 地编 12-03：停止线（0.4 米白实线，只画进口那半幅）
     // 斑马线：横穿马路一道道白条。地编 12-03 地面道路标准化：条宽 0.45 米、缝 0.6 米，条长 = 斑马线长（d.z 第 5 项，主干道 5 米、次干道 4 米、小路 3 米），
     //   整组在车行道宽度里居中；四个角各自贴地（原来只按条中心取一个高度，路面有横坡时半截沉到路面下，看着发灰）
@@ -1138,7 +1147,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   // ================= 水面（湖、池塘） =================
   // 湖：比海暗一点、偏绿，浪小，岸边按水深变浅
   const lakeMat = ctx.waterMat ? ctx.waterMat({lake: true, deep: [.02, .075, .085], shallow: [.07, .16, .13], amp: .12, foam: 0, graze: .5})   /* 生图建模 风景第 3 步：湖水从发暗的灰绿调成亮一些的蓝绿，平视倒影 0.28 → 0.5 */ : new THREE.MeshStandardMaterial({color: '#2c4f52', roughness: .05});
-  import('./lake_edge.js?v=843').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
+  import('./lake_edge.js?v=844').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
   function buildWater(d) {
     const geos = [];
     for (const [lvl, r] of d.water || []) {
@@ -1234,7 +1243,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     if (!!c.near === on) return;
     if (on) {
       c.near = [];
-      const mk = buildMarks(c.d); if (mk) c.near.push(mk);
+      const mk = buildMarks(c.d, c.i + '_' + c.j); if (mk) c.near.push(mk);
       for (const f of ctx.detailHooks || []) c.near.push(...f(c));
       for (const m of c.near) scene.add(m);
     } else {for (const m of c.near) {scene.remove(m); if (m.isInstancedMesh) m.dispose(); else m.geometry.dispose();} c.near = null;}

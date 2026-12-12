@@ -371,6 +371,56 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = ''}) {
       hatch.push(a[0] - ox, a[1] + .04, a[2] - oz, b[0] + ox, b[1] + .04, b[2] + oz, b[0] - ox, b[1] + .04, b[2] - oz, a[0] - ox, a[1] + .04, a[2] - oz, a[0] + ox, a[1] + .04, a[2] + oz, b[0] + ox, b[1] + .04, b[2] + oz);}
     for (let q = 0; q + 1 < pa.length; q++) segs.push({ax: (pa[q][0] + pb[q][0]) / 2, az: (pa[q][2] + pb[q][2]) / 2, bx: (pa[q + 1][0] + pb[q + 1][0]) / 2, bz: (pa[q + 1][2] + pb[q + 1][2]) / 2, ay: (pa[q][1] + pb[q][1]) / 2, by: (pa[q + 1][1] + pb[q + 1][1]) / 2, hw: Math.hypot(pa[q + 1][0] - pb[q + 1][0], pa[q + 1][2] - pb[q + 1][2]) / 2 + .3, wi: g.A.i, gore: true});}
   segs.push(...AUX);
+  // 有些桥边原先只注册了 AUX 碰撞条。按外法线寻找同标高、平行的另一幅，
+  // 让两条边之间有可见板面。保留真正的河道、上下匝道和跨层空间。
+  if (!/oldpaint/.test(Q)) {
+    const addPanel=(a,b,ua,ub,va,vb)=>{
+      const point=(p,u)=>[p.x+p.ox*u,p.y-.018,p.z+p.oz*u];
+      const A=point(a,ua),B=point(b,ub),C=point(b,vb),D=point(a,va);
+      top.push(...A,...B,...C,...A,...C,...D);
+    };
+    let joined=0;
+    for (const {w,L} of SMP) {
+      const named=w.m.nm==='演武大桥';
+      function extension(q){
+        if(q.ins||q.up<.12)return 0;
+        const parallel=it=>it.w&&it.w.m.nm===w.m.nm&&
+          Math.abs((it.bx-it.ax)*q.ox+(it.bz-it.az)*q.oz)<.26*Math.hypot(it.bx-it.ax,it.bz-it.az);
+        const reach=named?6:1.55;
+        const it=surfAt(q.x+q.ox*reach,q.z+q.oz*reach,q.y,named?10:.54,w,0,parallel);
+        if(!it)return q.att?1.06:0;
+        const r=onIt(it,q.x+q.ox*reach,q.z+q.oz*reach);
+        // 演武双幅会逐渐分层，落差大的地方只从低侧接到挡墙底部，不让高侧伸出悬空路面。
+        if(q.y-r.y>.5)return 0;
+        return Math.max(q.att?1.06:0,Math.min(reach+.18,reach-r.hw+r.d+.23));
+      }
+      let last=0;
+      for (let i=0;i<L.length;i++) {
+        const a=L[i-1], b=L[i], wide=extension(b);
+        if(i && (wide>0||last>0)) {
+          const u=last||wide, v=wide||last;
+          addPanel(a,b,-.12,-.12,u,v);
+          if(!named && !a.att&&!b.att && Math.max(u,v)<1.65)segs.push({ax:a.x+.5*u*a.ox,az:a.z+.5*u*a.oz,bx:b.x+.5*v*b.ox,bz:b.z+.5*v*b.oz,ay:a.y,by:b.y,hw:.55+Math.max(u,v)*.5,wi:w.i,aux:true,gore:true});
+          joined++;
+        }
+        last=wide;
+      }
+    }
+    // 相邻折线在同一桥头各用自己的法线，宽度相同时仍会留下三角缺口。
+    const ends = new Map();
+    for (const w of car) for (const p of [w.pts[0],w.pts.at(-1)]) {
+      const peers=ends.get(p.n)||[];
+      for(const b of peers){
+        if(Math.abs(p.y-b.y)>.18||Math.hypot(p.x-b.x,p.z-b.z)>.1)continue;
+        const dir=p.nx*b.nx+p.nz*b.nz>=0?1:-1;
+        for(const sign of [-1,1])
+          top.push(p.x,p.y-.012,p.z,p.x+p.nx*p.hw*sign,p.y-.012,p.z+p.nz*p.hw*sign,b.x+b.nx*b.hw*sign*dir,b.y-.012,b.z+b.nz*b.hw*sign*dir);
+      }
+      peers.push(p);ends.set(p.n,peers);
+    }
+    ST.seams=joined;
+  }
+
   // 分流鼻前的防撞桶
   const barrels = []; for (const N of NOSE) {if (!N.done) continue; const ex = N.a[0] - N.b[0], ez = N.a[2] - N.b[2], el = Math.hypot(ex, ez) || 1, gx = N.g[0] - N.c[0], gz = N.g[1] - N.c[2], gl = Math.hypot(gx, gz) || 1;
     for (const [u, v] of [[.9, 0], [2.1, -.5], [2.1, .5]]) barrels.push([N.c[0] + gx / gl * u + ex / el * v, N.c[1], N.c[2] + gz / gl * u + ez / el * v]);}
@@ -396,12 +446,19 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = ''}) {
     else for (let k = 1; k < lanes; k++) LN.push([-wd / 2 + k * wd / lanes, 1, WH]);
     if (w.stdLanes) for (const sd of [-1, 1]) LN.push([sd * wd / 2, 0, WH, sd]); else if (/^(trunk|primary|secondary)$/.test(m.hw || '') || w.main) for (const sd of [-1, 1]) LN.push([sd * (wd / 2 - .5), 0, WH, sd]);
     const P = w.pts;
+    const tidy=!/oldpaint/.test(Q), ramp=tidy && (isLink(w)||!m.nm);
     for (const [off, dash0, c, edge] of LN) for (let k = 0; k + 1 < P.length; k++) {const a = P[k], b = P[k + 1], len = b.s - a.s; if (len < .01) continue;
       // 边线：外面接着别的同高桥面（匝道并进来那截）画成虚线
       const dash = dash0 || (edge && !!surfAt((a.x + b.x) / 2 + (a.nx + b.nx) / 2 * edge * ((a.hw + b.hw) / 2 + .6), (a.z + b.z) / 2 + (a.nz + b.nz) / 2 * edge * ((a.hw + b.hw) / 2 + .6), (a.y + b.y) / 2, .5, w));
       const pcs = []; if (!dash) pcs.push([a.s, b.s]); else {let s0 = a.s; while (s0 < b.s - .01) {const ph = ((s0 % 9) + 9) % 9; if (ph < 3) {const s1 = Math.min(b.s, s0 + 3 - ph); pcs.push([s0, s1]); s0 = s1 + .001;} else s0 += 9 - ph;}}
       for (const [s0, s1] of pcs) {const f0 = (s0 - a.s) / len, f1 = (s1 - a.s) / len, at = f => {const nx = a.nx + (b.nx - a.nx) * f, nz = a.nz + (b.nz - a.nz) * f, l = Math.hypot(nx, nz) || 1, sc = (a.hw + (b.hw - a.hw) * f) / (w.w / 2), o = off * sc; return [a.x + (b.x - a.x) * f + nx / l * o, a.y + (b.y - a.y) * f + .04, a.z + (b.z - a.z) * f + nz / l * o];};
         const A = at(f0), B = at(f1), fm = at((f0 + f1) / 2); if (hidden(fm[0], fm[2], fm[1] - .04, w)) continue;
+        if (ramp && fm[1] - G0(fm[0],fm[2]) < .96) continue;
+        // 演武路下桥处，三股匝道汇成两车道；汇合范围内只在外沿留边线。
+        if (ramp && Math.hypot(fm[0]+404,fm[2]-739)<26) {
+          if(!edge || surfAt(fm[0],fm[2],fm[1],2.5,w,-1.5))continue;
+        }
+        if (tidy && edge && surfAt(fm[0],fm[2],fm[1],.48,w,.16)) continue;
         const dx = B[0] - A[0], dz = B[2] - A[2], l = Math.hypot(dx, dz) || 1, ox = -dz / l * .075, oz = dx / l * .075, ck = Math.floor(A[0] / 300) + ',' + Math.floor(A[2] / 300);
         if (!MK.has(ck)) MK.set(ck, {pos: [], col: []}); const {pos, col} = MK.get(ck);
         pos.push(A[0] - ox, A[1], A[2] - oz, B[0] + ox, B[1], B[2] + oz, B[0] - ox, B[1], B[2] - oz, A[0] - ox, A[1], A[2] - oz, A[0] + ox, A[1], A[2] + oz, B[0] + ox, B[1], B[2] + oz);
