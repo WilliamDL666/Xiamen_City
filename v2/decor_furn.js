@@ -1,6 +1,7 @@
-import {crafted,finish} from './home_craft.js?v=825';
+import {renewed,bedroom} from './room_studio.js?v=826';
+import {crafted,finish} from './home_craft.js?v=826';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {refinedHome, stone, oak, coast, linen} from './residence_finish.js?v=825';
+import {refinedHome, stone, oak, coast, linen} from './residence_finish.js?v=826';
 // ---------- 装修家具造型（生图建模 · 装修玩法第二批，2026-12-11）----------
 // 四种风格不是换颜色，是四套造型：
 //   现代：白灰黑、直线、细黑金属腿、悬空柜、平板吸顶灯
@@ -11,7 +12,7 @@ import {refinedHome, stone, oak, coast, linen} from './residence_finish.js?v=825
 // 坐标：家具自己的 x 往旁边、z 从靠墙那面往外（0 = 墙）、y 往上；at(u, v, [fu, fv]) 把家具背面中点放在户型坐标 (u, v)，正面朝 (fu, fv)
 // 同一户的家具合成几张网格（按材质分：哑光、布、木纹、亮面、金属、大理石、丝绒、发光、玻璃），颜色放在顶点色里
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {STYLES} from './decor_data.js?v=825';
+import {STYLES} from './decor_data.js?v=826';
 
 export function makeDecorKit(ctx, {lampM}) {
   const T = ctx.THREE;
@@ -71,6 +72,7 @@ export function makeDecorKit(ctx, {lampM}) {
     const put = (geo, c, m) => {geo.applyMatrix4(L); geo.applyMatrix4(F); if (geo.index) geo = geo.toNonIndexed(); const n = geo.attributes.position.count, a = new Float32Array(n * 3); C.set(c); for (let i = 0; i < n; i++) {a[i * 3] = C.r; a[i * 3 + 1] = C.g; a[i * 3 + 2] = C.b;} geo.setAttribute('color', new T.BufferAttribute(a, 3)); (BK[m] = BK[m] || []).push(geo);};
     const loc = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => L.compose(pv.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), sv.set(sx, sy, sz));
     const K = {
+      bedding:(options)=>{const o=bedroom(new T.Group(),0,0,0,0,options);o.applyMatrix4(F);extra.push(...o.children.slice().map(m=>{m.applyMatrix4(o.matrix);return m;}));},
       at(u, v, [fu, fv], y = 0) {F.makeBasis(sv.set(-fv, 0, -fu), new T.Vector3(0, 1, 0), new T.Vector3(fu, 0, -fv)); F.setPosition(u, y, -v); return K;},
       box(x0, x1, y0, y1, z0, z1, c, m = 'm') {loc((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); const w=Math.abs(x1-x0),h=Math.abs(y1-y0),d=Math.abs(z1-z0),r=Math.min(w,h,d);
         const soft=refinedHome && (m==='v'||m==='f') && r>.055 && h<1.1;
@@ -234,6 +236,7 @@ export const FURN = {
       K.box(-hw + .05, hw - .05, 1.1, 1.65, 0, .02, '#cfe0e6', 'g'); K.disc(0, 1.65, .012, hw - .05, .016, '#cfe0e6', 'g'); for (const s of [-1, 1]) K.box(s * (hw - .05) - .012, s * (hw - .05) + .012, 1.1, 1.65, 0, .03, p.metal, 'k'); K.box(-hw + .05, hw - .05, 1.088, 1.1, 0, .03, p.metal, 'k');}},
 };
 function bed(K, st, w, d) {const p = P(st), hw = w / 2, pil = w > 1.3 ? [-w / 4, w / 4] : [0], pr = w > 1.3 ? w / 4 - .06 : .4;
+  if(renewed&&K.bedding)return K.bedding({w,l:d,h:.51,head:p.wood||p.dark,turn:p.accent||p.metal,sheet:p.soft||'#f6ede1'});
   if(crafted){
     const y={modern:.585,wood:.62,luxe:.655,chinese:.65}[st];
     if(y) for(const dz of [.345,.399]) K.box(-hw+.04,hw-.04,y,y+.005,d-dz,d-dz+.012,p.metal,'k');

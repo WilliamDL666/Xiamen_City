@@ -1,15 +1,16 @@
-import {finish} from './home_craft.js?v=825';
-import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=825';
+import {renewed,bedroom} from './room_studio.js?v=826';
+import {finish} from './home_craft.js?v=826';
+import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=826';
 // ---------- 世茂海峡大厦 A 塔（300 米那栋）里面：从商场坐电梯上楼 ----------
 // 楼层按公开资料：康莱德酒店 37~54 层（37F 空中大堂、往上是客房），55 层「云上厦门」观光厅（360° 看海，有咖啡座、纪念品），58 层户外体验（高空项目）。
 // 室内是按「豪华酒店 / 观光厅」的常见样子做的，不是照着照片一比一；楼板轮廓直接取塔楼模型在那个高度的截面。
 // A7 精修依据（生图建模 2026-11-30）：康莱德厦门官网和酒店设计报道——37~54 层，落地窗、浅色木饰面、柔和米色调、偏禅意；
 //   云上厦门 55F——360° 观景、咖啡和文创店、室内拍照点、多媒体互动。没找到大堂实拍细节的地方按同类空中大堂常见做法补。
 // 坐标：塔楼本地 (lx, lz) 和 landmarks.js / mall.js 一样（原点两塔中点、x 沿两塔连线）；y 是世界高度。
-import {homeMirror} from './home_mirror.js?v=825';
+import {homeMirror} from './home_mirror.js?v=826';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeToy} from './toy.js?v=825';
+import {makeToy} from './toy.js?v=826';
 
 export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分段建（开场后在后台跑，每段之间让出主线程给画面，不再一口气卡一秒）
   const {THREE, scene} = ctx, {TW, MALL, mesh} = o;
@@ -96,7 +97,7 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
   const NOP = [], nop = (fl, x0, x1, z0, z1) => NOP.push([fl, Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1)]);
   // Blender 大件套件 assets/bld/conrad_kit.glb（tools/v2/bld/b_conrad_kit.py）：每件一个空物体，子网格按材质分；按名字取件、按材质并进下面的合并批次（一种材质一次绘制）
   const KP = {}, KM = new Map(), KB = {};
-  try {const g = await ctx.GL.loadAsync('../assets/bld/conrad_kit.glb?v=825'); g.scene.updateMatrixWorld(true); g.scene.traverse(o => {if (o.isMesh && o.parent) (KP[o.parent.name] = KP[o.parent.name] || []).push(o);});} catch (e) {console.warn('conrad_kit', e);}
+  try {const g = await ctx.GL.loadAsync('../assets/bld/conrad_kit.glb?v=826'); g.scene.updateMatrixWorld(true); g.scene.traverse(o => {if (o.isMesh && o.parent) (KP[o.parent.name] = KP[o.parent.name] || []).push(o);});} catch (e) {console.warn('conrad_kit', e);}
   const kmat = m0 => {let m = KM.get(m0.name); if (m) return m; const u = m0.userData || {};
     m = m0.name === 'k_mirror' ? M({color: '#d3e2e8', roughness: .08, metalness: .15, emissive: '#7f97a3', emissiveIntensity: .45}, false) : u.glass ? M({color: '#cfe6f0', transparent: true, opacity: .2, roughness: .05, metalness: .3, depthWrite: false}, false)
       : M({color: m0.color.clone(), roughness: m0.roughness, metalness: m0.metalness, emissive: u.lit ? m0.emissive.clone() : m0.color.clone(), emissiveIntensity: u.lit ? 1.25 : .07}, !u.lit);
@@ -183,7 +184,11 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
     // 隔墙：卧室区（-x 半边）和客厅区（+x 半边）之间一道半高木墙，中间留口
     bx(cx - 9, cx - 8.8, y, y + 2.6, z0 + 2, cz - 4.5, woodM); blk(f, cx - 9.1, cx - 8.7, z0 + 1, cz - 4.5);
     const bdx = x0 + 6.5, bdz = cz - 8;                                                    // 大床：床头靠核心筒方向，人躺着看海（-x 方向是窗）
-    kit(f, 'bed', bdx + .02, bdz, -PI / 2); for (const s of [-1, 1]) kit(f, 'nstand', bdx + .82, bdz + s * 1.68, -PI / 2);   // 康莱德精修：Blender 特大床（竖格软包床头）+ 两个床头柜
+    if(renewed){
+      const [wx,wz]=L2W(bdx+1.28,bdz);
+      const bed=bedroom(scene,wx,f.y,wz,TH-PI/2,{w:2.1,l:2.52,h:.61,head:'#62372a',turn:'#24496a'});
+      suiteMeshes.push(...bed.children);
+    }else kit(f, 'bed', bdx + .02, bdz, -PI / 2); for (const s of [-1, 1]) kit(f, 'nstand', bdx + .82, bdz + s * 1.68, -PI / 2);   // 康莱德精修：Blender 特大床（竖格软包床头）+ 两个床头柜
     blk(f, bdx - 1.3, bdx + 1.5, bdz - 1.9, bdz + 1.9);
     IA.push({f, x: bdx - 2, z: bdz, r: 2.6, label: () => [ctx.game && ctx.game.isNight && !ctx.game.isNight() ? '在套房睡个午觉' : '在套房睡到天亮', '45 层 · 枕着海浪声'], act: () => {const g = ctx.game; if (!g || !g.sleep) return; const s = g.sleep({lateTod: true}); if (!s.ok) {say('睡不着', s.msg); return;} cutMid('<div style="font:600 34px Microsoft YaHei;letter-spacing:6px">Zzz…</div>', 3.2, s.applyTod, () => say('睡醒了', `体力回满 · 睡了 ${s.hours} 个小时 · ${s.morning ? '窗外天亮了' : '一觉睡到傍晚，窗外的厦门快亮灯了'}`));}});
     // ===== 康莱德精修：西北角一间大理石主卫（套间里的） —— 两道大理石隔墙（南墙留门洞通卧室）、独立浴缸贴窗（躺进去侧头就是海）、双台盆 + 圆镜、地面换大理石 =====

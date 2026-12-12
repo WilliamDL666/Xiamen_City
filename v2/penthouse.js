@@ -1,6 +1,7 @@
-import {crafted,finish} from './home_craft.js?v=825';
-import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=825';
-import {homeMirror} from './home_mirror.js?v=825';
+import {renewed,bedroom,cinema} from './room_studio.js?v=826';
+import {crafted,finish} from './home_craft.js?v=826';
+import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=826';
+import {homeMirror} from './home_mirror.js?v=826';
 // ---------- 帝景苑最高那栋：顶层整层一户的大平层（坐电梯上去，第一人称走进去，屋里很多东西能按 F 互动）----------
 // 参照（必应图片里的帝景苑室内照片）：
 //   · CCD「福建豪宅 厦门帝景苑 713㎡ 大平层」：暖米色石材、客厅大圆形吊顶 + 环形吊灯、弧形灰沙发、圆茶几圆地毯、落地玻璃看海
@@ -11,8 +12,8 @@ import {homeMirror} from './home_mirror.js?v=825';
 // 平面在自己的坐标里：x 横向，z 朝海为正，y 从地板算起；整组按塔楼位置、朝海方向摆到世界里。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {buildUpper} from './penthouse_up.js?v=825';
-import {makePlayer, filmList} from './media.js?v=825';   // 影音室放片（玩法设计）
+import {buildUpper} from './penthouse_up.js?v=826';
+import {makePlayer, filmList} from './media.js?v=826';   // 影音室放片（玩法设计）
 
 export function makePenthouse(ctx, T) {
   const {THREE, scene, W, ground} = ctx;
@@ -494,7 +495,8 @@ export function makePenthouse(ctx, T) {
   const flakes = new THREE.InstancedMesh(new THREE.BoxGeometry(.015, .004, .015), M({color: '#c96f2a'}, false), 40); flakes.frustumCulled = false; flakes.visible = false; G.add(flakes);
   // ---------------- 核心筒背面：胡桃木影音墙 + 大屏 + 电视柜 ----------------
   {box(-CX + .2, CX - .2, 0, HH, CZ0 - .12, CZ0, veneerM); box(-3.05, 3.05, .75, 4.15, CZ0 - .16, CZ0 - .12, darkM); box(-2.95, 2.95, .2, .55, CZ0 - .6, CZ0 - .12, walnutM); blk(-3.1, 3.1, CZ0 - .7, CZ0);
-    for (const sd of [-1, 1]) box(sd * 3.6 - .2, sd * 3.6 + .2, 0, 1.25, CZ0 - .45, CZ0 - .12, darkM);}
+    if(!renewed)    for (const sd of [-1, 1]) box(sd * 3.6 - .2, sd * 3.6 + .2, 0, 1.25, CZ0 - .45, CZ0 - .12, darkM);}
+  const standby=renewed?cinema(G,0,CZ0-.179,Math.PI,11.56,HH-.035,8.55,[[0,0,6.63,5,1.06]],2.45,5.8,3.26,true):null;
   G.add(new THREE.Mesh(new THREE.PlaneGeometry(5.8, 3.26).rotateY(Math.PI).translate(0, 2.45, CZ0 - .165), screenM));
 
   // ---------------- 厨房：中岛（三盏铜边玻璃球吊灯）、吧凳、后面一排高柜、双开门冰箱（能开）、咖啡机 ----------------
@@ -531,8 +533,9 @@ export function makePenthouse(ctx, T) {
     box(-.32, .32, .78, 1.0, dz + .2, dz + .23, darkM); box(-.3, .3, .8, .98, dz + .195, dz + .2, panelM); books(.8, .78, dz, 4); lamp(-1.0, .78, dz + .1);
     cyl(-4.3, -hs + 4.2, .04, .2, 0, .8, walnutM, 10); sph(-4.3, 1.08, -hs + 4.2, .26, M({color: '#3f7fb0', roughness: .5, emissive: '#10283a', emissiveIntensity: .3}, false)); add(new THREE.TorusGeometry(.3, .012, 6, 30).rotateY(.4).translate(-4.3, 1.08, -hs + 4.2), brassM); blk(-4.6, -4, -hs + 3.9, -hs + 4.5);
     {const x = 4.3, z = -hs + 4.2; box(x - .45, x + .45, .1, .45, z - .4, z + .4, camelM); box(x - .45, x + .45, .45, 1.05, z - .46, z - .32, camelM); blk(x - .55, x + .55, z - .5, z + .5); lamp(x + .75, 0, z - .3);}
-    const sz = -13.1; box(-2.6, 2.6, .12, .46, sz, sz + .95, velvetM); box(-2.6, 2.6, .46, .95, sz - .15, sz + .02, velvetM); box(-2.75, -2.6, .12, .7, sz - .15, sz + .95, velvetM); box(2.6, 2.75, .12, .7, sz - .15, sz + .95, velvetM); box(-2.7, 2.7, 0, .12, sz - .1, sz + .9, darkM);
+    const sz = -13.1; if(!renewed){ box(-2.6, 2.6, .12, .46, sz, sz + .95, velvetM); box(-2.6, 2.6, .46, .95, sz - .15, sz + .02, velvetM); box(-2.75, -2.6, .12, .7, sz - .15, sz + .95, velvetM); box(2.6, 2.75, .12, .7, sz - .15, sz + .95, velvetM); box(-2.7, 2.7, 0, .12, sz - .1, sz + .9, darkM);
     for (const x of [-1.6, 0, 1.6]) box(x - .3, x + .3, .46, .82, sz + .03, sz + .16, linenM);
+    }
     blk(-2.85, 2.85, sz - .25, sz + 1.0);
     box(-.8, .8, .38, .42, -10.9, -10.1, walnutM); for (const [a, b] of [[-.75, -10.85], [.75, -10.85], [-.75, -10.15], [.75, -10.15]]) cyl(a, b, .02, .02, 0, .38, brassM, 6); blk(-.9, .9, -11, -10);
     add(new THREE.PlaneGeometry(6.2, 4.2).rotateX(-Math.PI / 2).translate(0, .03, -11.2), rugBedM);
@@ -557,6 +560,8 @@ export function makePenthouse(ctx, T) {
   wall(CX - .1, CX + .1, -hs + .2, BZ); wall(CX, 7, BZ - .1, BZ + .1); wall(8.8, ht - .3, BZ - .1, BZ + .1);
   wall(CX, 7, BZ2 - .1, BZ2 + .1); wall(8.6, edgeX(BZ2) - .1, BZ2 - .1, BZ2 + .1);
   const BDZ = (BZ + BZ2) / 2, BDX = CX + .15;
+  if(renewed)bedroom(G,BDX,0,BDZ,Math.PI/2,{w:2.09,l:2.47,h:.6,head:'#8a654e',turn:'#365166',wall:Math.min(HH-.15,3.86)});
+  else{
   if(crafted){
     for(const x of [1.945,1.969,2.238,2.261])box(BDX+x,BDX+x+.009,.69,.694,BDZ-1.02,BDZ+1.02,camelM);
     for(let k=-5;k<=5;k++)box(BDX+.22,BDX+.231,.66,1.775,BDZ+k*.285-.005,BDZ+k*.285+.005,brassM);
@@ -566,6 +571,8 @@ export function makePenthouse(ctx, T) {
     box(BDX + .22, BDX + 2.5, 0, .32, BDZ - 1.05, BDZ + 1.05, walnutM); box(BDX + .25, BDX + 2.45, .32, .6, BDZ - 1, BDZ + 1, linenM);
     box(BDX + 1.1, BDX + 2.52, .6, .66, BDZ - 1.06, BDZ + 1.06, duvetM); box(BDX + 1.9, BDX + 2.3, .66, .69, BDZ - 1.07, BDZ + 1.07, velvetM);
     for (const s of [-.5, .5]) {box(BDX + .3, BDX + .78, .6, .82, BDZ + s - .4, BDZ + s + .4, whiteM); box(BDX + .7, BDX + .85, .6, .76, BDZ + s - .3, BDZ + s + .3, camelM);}
+  }}
+  {
     for (const s of [-1, 1]) {const z = BDZ + s * 1.65; box(BDX + .25, BDX + .75, 0, .55, z - .28, z + .28, walnutM); box(BDX + .25, BDX + .75, .55, .58, z - .28, z + .28, marbleM);
       cyl(BDX + .5, z, .006, .006, 1.7, HH, steelM, 3); sph(BDX + .5, 1.6, z, .15, globeM); add(new THREE.TorusGeometry(.15, .012, 6, 20).rotateX(Math.PI / 2).translate(BDX + .5, 1.6, z), brassM);
       if (s > 0) books(BDX + .5, .58, z, 2); else orchid(BDX + .5, .58, z, .7);}
@@ -916,7 +923,7 @@ export function makePenthouse(ctx, T) {
       seat({kind: 'sit', x: TTX - .6, z: TTZ - .95, dy: -.6, face: [.3, 1], pitch: -.35, out: [TTX - .6, TTZ - 1.7]});
       if (window.xmUI && xmUI.hold) xmUI.hold('tea'); if (ctx.panelMode) ctx.panelMode('tea', true);   // 玩法设计：C 模式藏底栏、右侧 HUD（jobs.js）
         // UI设计 12-03：小游戏开着时弹窗排队、教学卡藏起来
-      import('./tea.js?v=825').then(m => m.openTea({scene: true, tea: '安溪铁观音', toast, onEnd: g => {
+      import('./tea.js?v=826').then(m => m.openTea({scene: true, tea: '安溪铁观音', toast, onEnd: g => {
         if (window.xmUI && xmUI.release) xmUI.release('tea'); if (ctx.panelMode) ctx.panelMode('tea', false);
         if (g.quit) {toast('这泡不泡了', `做完 ${g.steps || 0} 步 · ${g.score || 0} 分 · 不算数 · F 起身`); return;}
         ctx.emit?.('play_result', {id: 'tea', score: g.score});
@@ -926,10 +933,10 @@ export function makePenthouse(ctx, T) {
     {id: 'wine', x: WX0, z: -1, r: 1.7, label: () => ['从酒柜里开瓶红酒', '体力 +5'], act: () => eat({n: '酒柜里的红酒', id: 'home_wine', st: 5, daily: 2, d: '醒好的红酒，倒一杯', dailyMsg: '今天已经喝了两杯，酒柜先锁上，明天再开'}, r => {toast('开了一瓶红酒', '醒酒、倒一杯 · 体力 +' + r.gain + ' · 喝了酒就别开车了'); emit('wine');})},
     {id: 'fish', x: AQ.x1, z: -1, r: 1.7, label: () => ['喂鱼', '嵌墙海水鱼缸'], act: () => {feedT = 7; flakes.visible = true; for (let i = 0; i < 40; i++) FL[i] = {x: AQ.x0 + .15 + rn() * .5, y: AQ.y1 - .05, z: -2.2 + rn() * 2.4, v: .05 + rn() * .08}; toast('撒了一点鱼食', '小丑鱼、蓝吊都游上来抢了'); emit('fish');}},
     {id: 'movie', x: 0, z: -12.6, r: 1.8, label: () => ['坐下看电影', '影音室 · 自动关窗帘、调暗灯光'], act: () => seat({kind: 'movie', x: 0, z: -12.75, dy: -.5, face: [0, 1], pitch: .05, out: [0, -11.6],
-      on: () => {movieOn = true; movieT = 0; scnPrev = scn; scn = 2; applyScene(); curGoal = 1; screenM.emissiveIntensity = 1;
+      on: () => {movieOn = true; if(standby)standby.visible=false; movieT = 0; scnPrev = scn; scn = 2; applyScene(); curGoal = 1; screenM.emissiveIntensity = 1;
         if (!movPick()) {toast('影音室', '《鹭岛风光》 · F 关掉起身'); }
         emit('movie');},
-      off: () => {movieOn = false; const U = window.xmUI; if (U && U._picker) U._picker.close(true); if (movBar) {movBar.close(); movBar = null;} movP.stop(true); screenM.emissiveMap = movT; screenM.emissiveIntensity = 0; scn = scnPrev; applyScene(); curGoal = 0;}})},
+      off: () => {movieOn = false; if(standby)standby.visible=true; const U = window.xmUI; if (U && U._picker) U._picker.close(true); if (movBar) {movBar.close(); movBar = null;} movP.stop(true); screenM.emissiveMap = movT; screenM.emissiveIntensity = 0; scn = scnPrev; applyScene(); curGoal = 0;}})},
     {id: 'fridge', x: FRX, z: FRZ + .7, r: 1.4, label: () => ctx.grocery ? ['开冰箱', '放菜、取菜 · 拿瓶椰子水'] : ['开冰箱拿瓶饮料', '体力 +15'], act: () => {   // 玩法设计 12-04：买菜放冰箱（grocery.js）
       const drink = () => eat({n: '冰箱里的椰子水', id: 'home_fridge', st: 15, daily: 3, d: '双开门冰箱里冰着的椰子水', dailyMsg: '冰箱空了，明天阿姨会来补货'}, r => {fridgeT = 2.6; toast('冰箱里拿了瓶椰子水', '体力 +' + r.gain); emit('fridge');});
       if (ctx.grocery) ctx.grocery.fridge('dijing', {label: '拿瓶椰子水（体力 +15）', act: drink}); else drink();}},

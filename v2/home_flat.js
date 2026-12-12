@@ -1,6 +1,7 @@
-import {crafted,finish,partKind,chairTrim,drawers,teaTrim,salon} from './home_craft.js?v=825';
-import {refinedHome, leafBlade, coast, rugPattern, stone} from './residence_finish.js?v=825';
-import {homeMirror} from './home_mirror.js?v=825';
+import {renewed,bedroom,lounge} from './room_studio.js?v=826';
+import {crafted,finish,partKind,chairTrim,drawers,teaTrim,salon} from './home_craft.js?v=826';
+import {refinedHome, leafBlade, coast, rugPattern, stone} from './residence_finish.js?v=826';
+import {homeMirror} from './home_mirror.js?v=826';
 // ---------- 通用公寓室内（生图建模 · 房地产一期，2026-12-10）----------
 // 一套房 = 一份数据：房间矩形、墙（带门洞、窗洞）、家具、交互点。莲坂两房、上城三房、湖畔四房都用它。
 // 户型坐标 (u, v)：u 往右、v 往里（米），地板 y = 0。世界坐标：x = O.x + u·cos a − v·sin a，z = O.z − u·sin a − v·cos a
@@ -9,9 +10,9 @@ import {homeMirror} from './home_mirror.js?v=825';
 // 家具全用「按材质合批」的盒子、圆柱（InstancedMesh），一套房几十次绘制
 // 交互（按 F）：床睡觉、灶台做饭（煮面 / 家常菜小游戏 homecook.js）、电视（media.js）、洗澡、冰箱（grocery.js）、泡茶、洗衣机……
 //   没买的是样板间：能参观、开电视，睡觉做饭洗澡这些提示「买下后可用」
-import {sharedUI} from './mall_act.js?v=825';
-import {makeWarp, OLDHOME} from './home_plans.js?v=825';
-import {makePlayer, filmList} from './media.js?v=825';
+import {sharedUI} from './mall_act.js?v=826';
+import {makeWarp, OLDHOME} from './home_plans.js?v=826';
+import {makePlayer, filmList} from './media.js?v=826';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
@@ -239,7 +240,8 @@ export function makeFlat(ctx, S) {
   function fr(u, v, dir = 'N') {const [fu, fv] = DIRS[dir], ru = fv, rv = -fu;
     const p = (x, z) => [u + x * ru + z * fu, v + x * rv + z * fv];
     const rect = (x0, x1, z0, z1) => {const [a, b] = p(x0, z0), [c, d] = p(x1, z1); return [Math.min(a, c), Math.max(a, c), Math.min(b, d), Math.max(b, d)];};
-    return {p, dir, luxe, trim, H, single: S.id==='shangcheng'||S.id==='hupan',
+    return {p, dir, luxe, trim, H,
+      furnishing:(make,...args)=>make(g,u,0,-v,faceY(dir),...args), single: S.id==='shangcheng'||S.id==='hupan',
       foliage: (x,z,y,s,leaf) => {
         const [a,b]=p(x,z);
         unit.blade ||= leafBlade(T);
@@ -443,7 +445,7 @@ export function makeFlat(ctx, S) {
   };
   let hold = null;
   async function homeCook(dish, at) {
-    try {const m = await import('./homecook.js?v=825'); const P = ctx.__P; hold = P ? {x: P.x, y: P.y, z: P.z} : null; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
+    try {const m = await import('./homecook.js?v=826'); const P = ctx.__P; hold = P ? {x: P.x, y: P.y, z: P.z} : null; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
       if (ctx.panelMode) ctx.panelMode('homecook', true); if (window.xmUI && xmUI.hold) xmUI.hold('homecook');
       const done = () => {hold = null; if (ctx.panelMode) ctx.panelMode('homecook', false); if (window.xmUI && xmUI.release) xmUI.release('homecook');};
       m.openHomeCook({dish, scene: false, allowAgain: false, toast, finishText: '吃掉', onClose: done, onEnd: r => {done(); if (!r || r.quit) return;
@@ -606,6 +608,10 @@ export function makeWinLights(ctx, parent, list, {id = null, seed = 1, hide = nu
 export const FURN = {
   // 床：床架、床头板（带压顶）、床尾板、床垫；被子盖到床头 1/3，翻折一道露出被里，两边垂下来，中间鼓一点；枕头是扁椭球
   bed(f, {w = 1.5, l = 2.0, wood = '#8a5a3a', sheet = '#c86a6a', pillow = '#f4efe6', h = .45, turn = '#f4efe6', foot = true, head = null, headH = 1.0} = {}) {
+    if(renewed && f.furnishing){
+      f.furnishing(bedroom,{w,l,h:h+.065,head:head||wood,sheet,turn,wall:headH>=1.24?Math.min(f.H-.08,3.1):0});
+      return f.solid(-w/2-.04,w/2+.04,0,l,.6);
+    }
     f.B(-w / 2 - .04, w / 2 + .04, .1, .3, 0, l, wood); for (const x of [-w / 2 - .02, w / 2 - .02]) for (const z of [.02, l - .06]) f.B(x, x + .04, 0, .1, z, z + .04, wood);
     if (head) {f.B(-w / 2 - .12, w / 2 + .12, .2, headH, 0, .1, head); for (let k = 0; k < 4; k++) f.pad(-w / 2 - .1 + k * (w + .2) / 4 + .005, -w / 2 - .1 + (k + 1) * (w + .2) / 4 - .005, .55, headH - .05, .1, .13, head);}   // 软包床头
     else {f.B(-w / 2 - .04, w / 2 + .04, 0, 1.0, 0, .06, wood); f.B(-w / 2 - .06, w / 2 + .06, .98, 1.04, -.01, .08, wood); f.B(-w / 2 + .08, w / 2 - .08, .55, .9, .06, .065, '#6a4028');}
@@ -666,7 +672,9 @@ export const FURN = {
     const n = w > 1.4 ? 3 : 2, cw = (w - .14) / n; for (let k = 0; k < n; k++) {const x0 = -w / 2 + .07 + k * cw; f.B(x0 + .01, x0 + cw - .01, .44, .52, .09, .6, cush); f.E(x0 + cw / 2, .66, .14, cw - .04, .3, .1, cush);}
     f.E(-w / 2 + .26, .6, .2, .34, .3, .12, pil); f.E(w / 2 - .26, .6, .2, .34, .3, .12, pil); f.solid(-w / 2, w / 2, 0, .62, .9);},
   // 布艺沙发（精装房）：底座、靠背、三块坐垫、扶手、抱枕
-  sofa(f, {w = 2.2, c = '#b9b3a6', leg = '#3a3330', d = .9, pil = ['#d9c9a8', '#7a8a9a']} = {}) {f.B(-w/2+.04,w/2-.04,.09,.15,.035,d-.035,leg);
+  sofa(f, {w = 2.2, c = '#b9b3a6', leg = '#3a3330', d = .9, pil = ['#d9c9a8', '#7a8a9a']} = {}) {
+    if(renewed&&f.furnishing){f.furnishing(lounge,w,d,c,pil);return f.solid(-w/2,w/2,0,d,.85);}
+    f.B(-w/2+.04,w/2-.04,.09,.15,.035,d-.035,leg);
     f.pad(-w/2+.02,w/2-.02,.15,.355,.025,d-.026,c);
     f.pad(-w/2,w/2,.18,.84,0,.183,c);
     for(const x of [-w/2,w/2-.16])f.pad(x,x+.16,.15,.645,.02,d,c);

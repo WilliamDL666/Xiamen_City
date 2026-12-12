@@ -1,3 +1,4 @@
+import {renewed,cinema,salonWall} from './room_studio.js?v=826';
 // ---------- 台湾山庄 · 巴厘香墅独栋（生图建模 · 房地产一期 ④；整改第二批重做，2026-12-10）----------
 // 现实：台湾山庄二期「巴厘香墅」在仙岳路北边、SM 城市广场西边，2006 年交房，容积率 0.6；新加坡巴马丹拿做的「新亚洲」风格建筑 + 巴厘岛风情园林。
 //   190 户：独栋 26 户（620～715 ㎡）、双拼 78 户、联排 34 户、叠加 52 户（焦点网）；挂牌独栋有 405、446、598 ㎡ 几种。
@@ -11,10 +12,10 @@
 //   3F 书房、长辈房、茶室、健身房、卫生间、西露台。
 // 楼梯：门厅北边 U 形双跑，B1 到 3F 叠在一个楼梯间里；每层 20 级（踏步 26 厘米），东跑往北上到中间平台、西跑往南折回上一层；
 //   台阶、平台都能走（ctx.surfaces 按台阶算高度），中间矮玻璃栏板 + 木扶手，靠墙一条扶手。来源见 docs/会话笔记/房地产-一期方案.md「资料来源 ④」
-import {makeFlat, makeWinLights, makeYardLights, FURN, makeWarp, OLDHOME} from './home_flat.js?v=825';
-import {sharedUI} from './mall_act.js?v=825';
-import {makeRacer} from './pcgame.js?v=825';
-import {filmList} from './media.js?v=825';
+import {makeFlat, makeWinLights, makeYardLights, FURN, makeWarp, OLDHOME} from './home_flat.js?v=826';
+import {sharedUI} from './mall_act.js?v=826';
+import {makeRacer} from './pcgame.js?v=826';
+import {filmList} from './media.js?v=826';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const W = 14, D = 10.5, FB = 3.6, F1 = 3.5, F2 = 3.3, F3 = 3.1, PL = .45, UB = 1.6;   // 一栋 14 × 10.5 米；层高（B1、1F、2F、3F）；室内地坪比院子高 0.45；3F 只盖 u 1.6～14（西边是露台）
@@ -301,6 +302,11 @@ export function makeTaiwan(ctx) {
     for (const [u, v] of [[10.9, 1.6], [12.9, 1.6], [10.9, 4.5], [12.9, 4.5]]) b(u - .12, u + .12, 0, .62, v - .32, v + .32, '#1a1a1a'); for (const u of [11.15, 12.65]) b(u - .2, u + .2, .55, .7, .86, .9, '#f2f0d8'); addSolid(10.8, .9, 13.0, 5.3, 0, 1.3);
     FURN.bookshelf(fr(W - .12, 5.7, 'W'), {w: 1.2, h: 2.0, d: .4, c: '#8a8780'}); FURN.mopBucket(fr(10.2, 6.0, 'S'), 0, 0);
     addIA({id: 'car', u: 10.3, v: 3.0, r: .8, label: () => ['看看车', '车库 · 你的车停这儿'], act: () => toast('车库', '车停好了 · 出门按 3 叫车、4 骑电动车')});
+    if(renewed&&NEW){
+      const cx=(WP.u(3.6)+WP.u(6))/2, z=WP.v(6.4)-.07;
+      salonWall(f.g,cx,-z);
+      f.raw.addSolid(cx-1.45,z-.53,cx+1.45,z,0,.94);
+    }
     // ===== 客厅：挑高两层，南面整面玻璃对着前院；东墙电视，布艺沙发 + 单椅、茶台、地毯、大吊灯 =====
     FURN.tvStand(fr(5.95, 3.6, 'W'), {w: 1.6, c: '#4a3a2c', h: .42, clutter: true}); b(5.9, 5.945, 1.01, 1.89, 2.83, 4.37, '#141416'); f.addTV(5.89, 3.6, 1.45, 1.52, .86, 'W');
     b(5.925, 5.95, 0, 3.0, 2.7, 4.5, '#cdc5b6'); b(5.92, 5.95, 0, 3.0, 2.65, 2.7, '#5a4432'); b(5.92, 5.95, 0, 3.0, 4.5, 4.55, '#5a4432');   // 电视背景墙：米色石材 + 两条深色木收边
@@ -401,7 +407,7 @@ export function makeTaiwan(ctx) {
       Rw.addIA({id: 'tv2', u: W_ - 1.4, v: TVV - .4, r: .7, label: () => [f.tvOn() ? '关电视' : '开电视', '主卧 55 寸电视'], act: () => KIT.tv()});
       {const st = RF(Wd, .45, 'W'); st.C(.0, .25, .22, .52, .55, '#e8e4dc', 16); st.C(0, .25, .025, 0, .52, '#3a3a3a', 6); st.solid(-.22, .22, .03, .47, .55);}   // 单椅边上的小圆几
       rug(Rw, U1 + 1.9, BV, 2.8, 3.2, '#b8ac98', '#5a4432');
-      Rw.picture(U1 + .07, BV, 1.95, 1.4, .55, 'E', (q, w, h) => {q.fillStyle = '#efece4'; q.fillRect(0, 0, w, h); q.fillStyle = '#5a7a5a'; q.beginPath(); q.moveTo(0, h * .8); q.quadraticCurveTo(w * .4, h * .2, w, h * .7); q.lineTo(w, h); q.lineTo(0, h); q.fill();});
+      if(!renewed)Rw.picture(U1 + .07, BV, 1.95, 1.4, .55, 'E', (q, w, h) => {q.fillStyle = '#efece4'; q.fillRect(0, 0, w, h); q.fillStyle = '#5a7a5a'; q.beginPath(); q.moveTo(0, h * .8); q.quadraticCurveTo(w * .4, h * .2, w, h * .7); q.lineTo(w, h); q.lineTo(0, h); q.fill();});
       Rw.addIA({id: 'bed', u: U1 + 1.4, v: BV, r: .9, own: true, label: () => [night() ? '睡到天亮' : '睡个午觉（睡到傍晚）', '主卧 · 1.8 米大床'], act: () => KIT.sleep()});
       FURN.sofa(fr(W - .12, 1.0, 'W'), {w: .85, c: '#a89880', leg: '#2a2a2a', d: .8, pil: ['#e8dcc4', '#e8dcc4']}); FURN.floorLamp(fr(W - .3, 1.9, 'W'), 0, 0, {c: '#5b4a38'}); lamp(11.6, 2.8, .3);
     } else {
@@ -499,9 +505,25 @@ export function makeTaiwan(ctx) {
     // ---------- 家庭影院：三排阶梯沙发（后排高 0.7、中排 0.35）、120 寸幕布、星空顶、侧墙吸音板 ----------
     b(.12, .16, 0, 3.4, .12, D - .12, '#2a1c22'); b(.12, 5.95, 0, 3.4, .12, .16, '#2a1c22'); b(.12, 5.95, 0, 3.4, D - .16, D - .12, '#141014');
     b(5.91, 5.95, 0, 3.4, .12, .73, '#2a1c22'); b(5.91, 5.95, 0, 3.4, 1.87, D - .12, '#2a1c22'); b(5.91, 5.95, 2.29, 3.4, .73, 1.87, '#2a1c22');
-    for (let v = 1.4; v < 9.6; v += 1.3) {b(.16, .22, .6, 2.6, v - .5, v + .5, '#4a2a30'); b(5.85, 5.91, .6, 2.6, v - .5, v + .5, v < 2.2 ? '#2a1c22' : '#4a2a30');}
+    if(!renewed)    for (let v = 1.4; v < 9.6; v += 1.3) {b(.16, .22, .6, 2.6, v - .5, v + .5, '#4a2a30'); b(5.85, 5.91, .6, 2.6, v - .5, v + .5, v < 2.2 ? '#2a1c22' : '#4a2a30');}
     const warm = glow('#ffcf8a'); for (const [u, v] of [[.24, 3.3], [.24, 6.9], [5.83, 3.3], [5.83, 6.9]]) {gbox(u - .03, u + .03, 2.05, 2.25, v - .08, v + .08, warm); lightAt(u < 3 ? .6 : 5.4, v, 2.6, 2.1);}
     for (const v of [1.2, 3.3, 5.6]) lightAt(2.5, v, 3.0, 2.9);   // 座位区几盏暗光，看得清沙发
+    const rebuild=renewed&&NEW;
+    if(rebuild){
+      const raw=f.raw,led=glow('#ffbf76');
+      for(const [left,right,from,to,y] of [[.16,6.25,.16,3.12,.7],[.16,6.25,3.12,5.46,.35],[6.25,6.92,.16,3.12,.35]]){
+        raw.B(left,right,0,y,from,to,'#442b34');
+        raw.one(new T.BoxGeometry(right-left,.024,.017),led,(left+right)/2,y-.033,to+.005);
+        raw.one(new T.BoxGeometry(.017,.024,to-from),led,right+.005,y-.033,(from+to)/2);
+      }
+      ctx.surfaces.push((x,z,y)=>{
+        if(!f.built()||Math.abs(y-Y0)>2)return null;
+        const [u,v]=W2L(x,z);
+        if(v<.16||v>5.46||u<.16||u>6.92)return null;
+        if(u>6.25)return v<3.12?Y0+.35:null;
+        return Y0+(v<3.12?.7:.35);
+      });
+    }else{
     // 阶梯（地毯面）+ 台阶前沿蓝色灯带
     const ledM = glow('#3a8cff'), stepM = '#3a2328';
     b(.16, 4.9, 0, .35, 2.4, 4.2, stepM); b(.16, 4.9, 0, .7, .16, 2.4, stepM); b(4.9, 5.4, 0, .35, .16, 2.4, stepM);
@@ -509,14 +531,23 @@ export function makeTaiwan(ctx) {
     (ctx.surfaces = ctx.surfaces || []).push((x, z, yNow) => {if (!f.built() || Math.abs(yNow - Y0) > 2) return null; const [u, v] = W2L(x, z); if (v < .14 || v > 4.2 || u < .14 || u > 5.4) return null; if (u > 4.9) return v < 2.4 ? Y0 + .35 : null; return Y0 + (v < 2.4 ? .7 : .35);});
     // 沙发：深红皮的影院沙发，每排 4.2 米
     for (const [v, y] of [[.2, .7], [2.5, .35], [4.35, 0]]) FURN.sofa(frY(2.5, v, 'N', y), {w: 4.2, c: '#5a1e24', leg: '#1a1a1a', d: 1.0, pil: ['#2a1a1c', '#b9a27a']});
+    }
     // 幕布：黑框 + 白幕（放映时投影盖在上面）、两边红丝绒帘、音箱
-    b(.4, 5.6, .45, 3.15, D - .2, D - .16, '#0c0c0c'); b(.5, 5.5, .55, 3.05, D - .22, D - .2, '#e6e6e6');
+    if(!rebuild){    b(.4, 5.6, .45, 3.15, D - .2, D - .16, '#0c0c0c'); b(.5, 5.5, .55, 3.05, D - .22, D - .2, '#e6e6e6');
+    }
     const tvO = f.addTV(3.0, D - .23, 1.8, 4.9, 2.45, 'S');
+    if(rebuild){
+      const center=WP.u(3),front=WP.v(D-.23)-.035,seats=[[1.22,.7],[3.91,.35],[6.36,0]];
+      cinema(f.g,center,-front,0,2*center-.37,3.38,front-.16,seats.map(([v,y])=>[3.37-center,y,front-v,5,1.045]),1.8,4.9,2.45);
+      for(const [v,y] of seats)f.raw.addSolid(.66,v-.51,6.09,v+.53,y,y+1.35);
+      for(const s of [-1,1])f.raw.addSolid(center+s*2.89-.23,front-.68,center+s*2.89+.23,front-.2,0,1.75);
+    }else{
     for (const [u0, u1] of [[.16, .5], [5.5, 5.9]]) b(u0, u1, .1, 3.3, D - .45, D - .18, '#6a1420'); b(.16, 5.9, 3.1, 3.38, D - .45, D - .18, '#6a1420');
     for (const u of [.55, 5.1]) {b(u, u + .35, 0, 1.3, D - 1.0, D - .62, '#18181a'); for (const y of [.35, .9]) Cy(u + .175, D - 1.0, .11, y - .11, y + .11, '#2e2e30', 12);} addSolid(.55, D - 1.0, .9, D - .62, 0, 1.3); addSolid(5.1, D - 1.0, 5.45, D - .62, 0, 1.3);
+    }
     // 投影机（吊在后排上方）+ 放映时的光束
     b(2.75, 3.25, 3.12, 3.28, .9, 1.4, '#e8e8e8'); Cy(3.0, 1.4, .05, 3.15, 3.25, '#1a1a1a', 12); b(2.98, 3.02, 3.28, 3.4, 1.1, 1.2, '#3a3a3a');
-    const beam = (() => {const A = [WP.u(3.0), 3.2, WP.v(1.42)], C = [[.55, .58], [5.45, .58], [5.45, 3.02], [.55, 3.02]].map(([u, y]) => [WP.u(u), y, WP.v(D - .25)]), P = [];
+    const beam = (() => {const A = [WP.u(3.0), 3.2, WP.v(1.42)], C = [[.55, .58], [5.45, .58], [5.45, 3.02], [.55, 3.02]].map(([u, y]) => [rebuild?WP.u(3)+u-3:WP.u(u), y, WP.v(D - .25)]), P = [];
       for (let i = 0; i < 4; i++) {const p = C[i], q = C[(i + 1) % 4]; P.push(A[0], A[1], -A[2], p[0], p[1], -p[2], q[0], q[1], -q[2]);}
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); const m = new T.Mesh(g, glow('#cfe0ff', {transparent: true, opacity: .05, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending})); m.visible = false; f.g.add(m); return m;})();
     // 星空顶：几百颗小星星 + 一层会闪的亮星
@@ -528,7 +559,7 @@ export function makeTaiwan(ctx) {
     const pick = () => {const L = filmList(); if (!L.length) {toast('片库是空的'); return;}
       menu('家庭影院 · 选片', '120 寸幕布 · 星空顶', [...L.map((m, i) => ({n: `《${m.title}》`, sub: m.sub || m.en || '', act: () => {if (tvO.on) KIT.tv(); tvO.i = i; KIT.tv();}})), ...(tvO.on ? [{n: '停止放映', sub: '关掉投影机', act: () => KIT.tv()}] : [])]);};
     let seat = false; const sit = () => {const cam = ctx.camera; if (!cam) return; if (!tvO.on) {const L = filmList(); if (L.length) {tvO.i = 0; KIT.tv();}}
-      const [cx, cz] = L2W(WP.u(2.5), WP.v(3.0)), [sx, sz] = L2W(WP.u(3.0), WP.v(D - .3)), at = new T.Vector3(sx, Y0 + 1.8, sz); seat = true; ctx.cutscene = () => {cam.position.set(cx, Y0 + .35 + 1.12, cz); cam.lookAt(at);};
+      const [cx, cz] = L2W(rebuild?3.37:WP.u(2.5), rebuild?4.03:WP.v(3.0)), [sx, sz] = L2W(WP.u(3.0), WP.v(D - .3)), at = new T.Vector3(sx, Y0 + 1.8, sz); seat = true; ctx.cutscene = () => {cam.position.set(cx, Y0 + .35 + 1.12, cz); cam.lookAt(at);};
       toast('坐在中排看电影', '按 空格 或 Esc 起身');};
     addEventListener('keydown', e => {if (!seat || (e.code !== 'Escape' && e.code !== 'Space') || document.querySelector('.xmgate')) return; seat = false; ctx.cutscene = null; e.stopImmediatePropagation(); e.preventDefault(); toast('起身了');}, true);
     addIA({id: 'film', u: 5.6, v: 3.2, r: .9, own: true, label: () => [tvO.on ? '换片 / 停止' : '选片放映', '家庭影院 · 投影 + 7.1 声道'], act: pick});
