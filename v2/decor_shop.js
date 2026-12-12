@@ -1,8 +1,8 @@
 // 网购 App 里的「装修」「家电」两个页签（生图建模 · 2026-12-11，装修第三批）
 // 流程：选房间 → 选家具位 → 四种风格卡片 → 下单；30～60 游戏分钟后纸箱送进家里，走过去按 F 拆箱安装；换风格旧的退一半钱
 // 只管界面，规则都在 home_jinshang.js 的 ctx.decor（order / install / price …）
-import {makeDecorKit, FURN, APPL, accentWall} from './decor_furn.js?v=794';
-import {TYPES as TY} from './decor_data.js?v=794';
+import {makeDecorKit, FURN, APPL, accentWall} from './decor_furn.js?v=795';
+import {TYPES as TY} from './decor_data.js?v=795';
 const C = () => window.__v2 && window.__v2.ctx;
 // ---------- 实物缩略图：用游戏的渲染器离屏画一张（2 倍大再缩小 = 抗锯齿），按「家具类型:风格」缓存 ----------
 const TH = {}; let TK = null;
@@ -97,5 +97,5 @@ function petHTML(d) {const L = d.petItems ? d.petItems() : [];
   let h = `<div class="lb xl-lb">${home ? `送到：${esc(d.homeName(home))}` : '还没设家 · 先在「房产」里设一个家'}</div>${msgHTML()}`;
   for (const it of L) {const w = sh.filter(x => x.id === it.id), b = bx.filter(x => x.id === it.id), soon = w.length ? Math.max(1, Math.round(Math.min(...w.map(x => x.due)) - now)) : 0;
     const st = [b.length ? `<b style="color:#d65a31">${b.length} 箱到了 · 回家按 F 拆开</b>` : '', w.length ? `${w.length} 箱在路上 · 最快 ${soon} 分钟` : ''].filter(Boolean).join(' · ');
-    h += `<div class="xl-fu">${ic(esc(it.icon || '🐾'), '#f6e7d6')}<div class="n"><b>${esc(it.n)}</b><small>${yuan(it.price)}${it.sub ? ' · ' + esc(it.sub) : ''}</small>${st ? `<small>${st}</small>` : ''}</div><button class="b1" data-xl="dkpet:${esc(it.id)}"${home ? '' : ' disabled'}>下单</button></div>`;}
+    h += `<div class="xl-fu">${it.img ? `<span class="xl-ic s" style="--bg:#f6e7d6"><img src="${esc(it.img)}" alt="" style="object-fit:contain"></span>` : ic(esc(it.icon || '🐾'), '#f6e7d6')}<div class="n"><b>${esc(it.n)}</b><small>${yuan(it.price)}${it.sub ? ' · ' + esc(it.sub) : ''}</small>${st ? `<small>${st}</small>` : ''}</div><button class="b1" data-xl="dkpet:${esc(it.id)}"${home ? '' : ' disabled'}>下单</button></div>`;}
   return h + '<div class="card tip">30～60 分钟送到家，纸箱放在进门往里一点的地上；走过去按 F 拆开。</div>';}
