@@ -11,11 +11,11 @@
 //   性能：列车只在玩家所在车站附近、或者玩家在车上时才画（最多 3 列，每列 8 次绘制调用）；车上时接 indoor.js 的 metro 模式（四面封死，城市全藏）
 // 对外：ctx.metroRide = {state(), eta(st), fare(a, b), R, dbg}
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {drawMetroLed} from './metroui.js?v=850';
-import {METRO_AD} from './ui_art.js?v=850';   // UI设计：车厢广告生图（有 4 张就换成横幅广告）
-import {makeFolk} from './toyfolk.js?v=850';   // 站台候车的 Q 版小人   // UI设计：门上到站屏画法
+import {drawMetroLed} from './metroui.js?v=851';
+import {METRO_AD} from './ui_art.js?v=851';   // UI设计：车厢广告生图（有 4 张就换成横幅广告）
+import {makeFolk} from './toyfolk.js?v=851';   // 站台候车的 Q 版小人   // UI设计：门上到站屏画法
 
-import {itineraries, stationLabel} from './metro_network.js?v=850';
+import {itineraries, stationLabel} from './metro_network.js?v=851';
 export function makeMetroRide(ctx) {
   const MT = ctx.metro; if (!MT) return null;
   const {THREE, scene, cv, ctex} = ctx;
@@ -241,7 +241,7 @@ export function makeMetroRide(ctx) {
   // 降绘制（玩法设计 2026-11-30）：车模 54 个部件都是纯色材质，按「部件类 × 材质大类（实色 / 发光 / 玻璃）」合并成一个几何、颜色烘进顶点色：一列车 54 → 10 次绘制
   const MERGED = {O: litV({side: THREE.DoubleSide, roughness: .5}), G: null};
   MERGED.L = toy(new THREE.MeshStandardMaterial({vertexColors: true, roughness: .3, side: THREE.DoubleSide})); MERGED.L.onBeforeCompile = sh => {sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * 1.1;');};
-  ctx.GL && ctx.GL.loadAsync('../assets/bld/metro_car.glb?v=850').then(gl => {
+  ctx.GL && ctx.GL.loadAsync('../assets/bld/metro_car.glb?v=851').then(gl => {
     const bins = new Map(); gl.scene.updateMatrixWorld(true);
     gl.scene.traverse(o => {if (!o.isMesh) return; let p = o; while (p && !GLB_KIND[p.name]) p = p.parent; if (!p) return;
       const mt = glbPrep(o.material), cls = mt.userData.glass ? 'G' : mt.userData.lit ? 'L' : 'O', key = GLB_KIND[p.name] + '|' + cls;
@@ -371,7 +371,9 @@ export function makeMetroRide(ctx) {
 
   // =================== 界面：F 提示、顶部报站条、目的地菜单、白色闪屏 ===================
   const pr = document.createElement('div'); pr.className = 'panel xprompt'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; document.body.appendChild(pr); let prK = '';
-  const prompt = (a, b = '') => {const k = a ? a + b : ''; if (k === prK) return; prK = k; if (!a) {pr.style.display = 'none'; return;} pr.style.display = 'flex'; pr.querySelector('span').textContent = a; pr.querySelector('small').textContent = b;};
+  pr.addEventListener('click',()=>{if(pr.dataset.rail==='1' && !ctx.express?.modal())ctx.express?.fromMetro();});
+  const prompt = (a, b = '') => {const link = a==='前往高铁候车厅';pr.dataset.rail=link?'1':'0';pr.style.pointerEvents=link?'auto':'';pr.style.cursor=link?'pointer':'';
+    const k = a ? a + b : ''; if (k === prK) return; prK = k; if (!a) {pr.style.display = 'none'; return;} pr.style.display = 'flex'; pr.querySelector('span').textContent = a; pr.querySelector('small').textContent = b;};
   const hEl = document.createElement('div'); hEl.className = 'panel xhud'; hEl.style.cssText = 'min-width:420px;top:auto;bottom:182px'; document.body.appendChild(hEl); let hK = '';   /* 放在 F 提示上面（顶上是提示条 toast 的位置） */
   // UI设计 v=437：有 xmUI.metro 就用玩具风顶部报站条 / 跨海横幅（key 是当前报站键），没有就用原来的 xhud
   const hud = (a, b = '') => {const M = window.xmUI && window.xmUI.metro; if (M) {hEl.style.display = 'none'; M.ann(a || '', b, R.aboard ? R.annK : (a ? 'st' : ''), MT.lines[active - 1]); return;}
@@ -635,7 +637,7 @@ export function makeMetroRide(ctx) {
   (ctx.onWalk = ctx.onWalk || []).push((P, dt) => {safe(dt); stepped = true; holdSeat(P);});
   (ctx.onFrame = ctx.onFrame || []).push(dt => {if (!stepped) safe(dt); stepped = false;});
   addEventListener('keydown', e => {
-    if (!(ctx.getMode && ctx.getMode() === 'walk')) return; const stop = () => {e.stopImmediatePropagation(); e.preventDefault();};
+    if (ctx.express?.modal() || !(ctx.getMode && ctx.getMode() === 'walk')) return; const stop = () => {e.stopImmediatePropagation(); e.preventDefault();};
     if (menu) {const m = /^(?:Digit|Numpad)([1-9])$/.exec(e.code); if (m) {const it = menu.items[+m[1] - 1]; if (it) {closeMenu(); it.act();} stop(); return;} if (e.code === 'KeyF' || e.code === 'Escape') {closeMenu(); stop(); return;} return;}
     if (R.seat && (e.code === 'Space' || /^Key[WASD]$|^Arrow/.test(e.code))) {standUp(); if (e.code === 'Space') stop(); return;}
     if (e.code === 'KeyF' && act && !e.repeat) {const f = act; act = null; f(); stop();}

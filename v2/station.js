@@ -1,4 +1,5 @@
-import {railDetail} from './rail_detail.js?v=850';
+import {traveler} from './train_guest.js?v=851';
+import {railDetail} from './rail_detail.js?v=851';
 // 厦门站：照实景复刻的站房（Blender 模型 assets/xmmarks/station.glb）+ 能走进去的内部：
 //   南、北立面正中是大门 → 进站楼门厅 → 两侧坡道上到二层高架候车厅（座椅、立柱、检票口牌子）
 //   → 候车厅里每个站台正上方开一个楼梯口，走楼梯下到站台 → 站台上白色弧形长雨棚，股道上停着动车。
@@ -18,7 +19,7 @@ export async function makeStation(ctx) {
   root.updateMatrixWorld(true);
 
   // ---- 站房模型 ----
-  const gl = await GL.loadAsync('../assets/xmmarks/station.glb?v=850');
+  const gl = await GL.loadAsync('../assets/xmmarks/station.glb?v=851');
   const glMats = [];
   gl.scene.traverse(o => {if (o.isMesh) {o.castShadow = o.receiveShadow = true; o.material.roughness = .55; o.material.emissive = new THREE.Color('#ffffff'); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = 0; glMats.push(o.material);}});
   root.add(gl.scene);
@@ -498,13 +499,9 @@ export async function makeStation(ctx) {
   const PAX = [], NP = 48;
   let paxB = null, paxR = null;
   {
-    const body = new THREE.BoxGeometry(.42, .6, .26).translate(0, 1.12, 0);
-    const parts = [[.36, .82, .22, .41, '#2b2f38'], [.2, .24, .2, 1.56, '#d8b39a'], [.22, .09, .22, 1.69, '#1c1c1c']].map(([a, b, c_, y, col]) => {
-      const gg = new THREE.BoxGeometry(a, b, c_).translate(0, y, 0).toNonIndexed(), cc = new THREE.Color(col), n = gg.attributes.position.count, arr = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) cc.toArray(arr, i * 3);
-      gg.setAttribute('color', new THREE.BufferAttribute(arr, 3)); gg.deleteAttribute('uv'); return gg;});
+    const {body,rest} = traveler(THREE,mergeGeometries);
     paxB = new THREE.InstancedMesh(body, new THREE.MeshStandardMaterial({roughness: .8}), NP);
-    paxR = new THREE.InstancedMesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({vertexColors: true, roughness: .8}), NP);
+    paxR = new THREE.InstancedMesh(rest, new THREE.MeshStandardMaterial({vertexColors: true, roughness: .8}), NP);
     const SH = ['#f2f2f2', '#2f5fa8', '#c23b3b', '#3a3a3a', '#e3c35a', '#5c8f5a', '#8a6fb5', '#e08a3c'];
     for (let i = 0; i < NP; i++) paxB.setColorAt(i, new THREE.Color(SH[i % SH.length]));
     paxB.castShadow = paxR.castShadow = true; paxB.frustumCulled = paxR.frustumCulled = false;
@@ -636,17 +633,23 @@ export async function makeStation(ctx) {
       bxc(x - .1, x + .1, y + .68, y + .92, zs - .1, zs + .1, sk);             // 头
       bxc(x - .11, x + .11, y + .86, y + .95, zs - .11, zs + .11, '#1c1c1c');  // 头发
     };
-    const standing = (x, z) => {
-      const sh = pk(SHIRT), pa = pk(PANT), sk = pk(SKIN);
-      bxc(x - .18, x + .18, DECK, DECK + .82, z - .1, z + .1, pa); bxc(x - .21, x + .21, DECK + .82, DECK + 1.42, z - .12, z + .12, sh);
-      bxc(x - .1, x + .1, DECK + 1.44, DECK + 1.68, z - .1, z + .1, sk); bxc(x - .11, x + .11, DECK + 1.62, DECK + 1.71, z - .11, z + .11, '#1c1c1c');
+    // 检票队沿闸机两侧排开，中间给玩家留出通道。
+    const qb = new THREE.InstancedMesh(paxB.geometry,paxB.material,holes.length*14);
+    const qr = new THREE.InstancedMesh(paxR.geometry,paxR.material,holes.length*14);
+    let waiting=0;
+    const standing=(x,z)=>{
+      const m=new THREE.Matrix4().makeRotationY(Math.PI*.5+.16*(R()-.5));
+      const s=.9+.13*R();m.scale(new THREE.Vector3(s,s,s));m.setPosition(x,DECK,z);
+      qb.setMatrixAt(waiting,m);qr.setMatrixAt(waiting,m);
+      qb.setColorAt(waiting++,new THREE.Color(pk(SHIRT)));
     };
     for (const [z0, z1] of bands) for (let z = z0 + 1.2; z < z1 - 1.4; z += 3.6)
       for (const [xa, xb] of [[-XI + 3, -12], [12, XI - 3]]) for (let x = xa; x < xb - 2; x += 8.4) {
         const xe = Math.min(x + 7.6, xb);
         for (const [zs, dir] of [[z, -1], [z + .9, 1]]) for (let q = x + .35; q < xe - .3; q += .62) if (R() < .16) seated(q, zs, -dir);
       }
-    for (const h of holes) for (let k = 0; k < 7; k++) for (const dz of [-.6, .6]) if (R() < .8) standing(-SX - 4.6 - k * .75, (h.z0 + h.z1) / 2 + dz);   // 检票口前排队
+    for (const h of holes) for (let k = 0; k < 7; k++) for (const dz of [-.42, .82]) if (R() < .8) standing(-SX - 4.6 - k * .75, (h.z0 + h.z1) / 2 + dz);   // 检票口前排队
+    qb.count=qr.count=waiting;root.add(qb,qr);
     if (pos.length) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
       const pm = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .8});
@@ -662,7 +665,7 @@ export async function makeStation(ctx) {
   }
   // 落脚点：南广场大门外，面朝站房
   const [sx, sz] = L2W(0, D / 2 + 30);
-  const spot = {name: '厦门站', sub: '走进站房 · 上二楼候车厅 · 楼梯下站台', x: sx, z: sz, yaw: Math.atan2(cx - sx, cz - sz)};
+  const spot = {name: '厦门站', sub: '步行按 F 买高铁票 · 上二楼检票 · 楼梯下站台', x: sx, z: sz, yaw: Math.atan2(cx - sx, cz - sz)};
   const k = ctx.spots.findIndex(s => s.name === '厦门站');
   if (k >= 0) ctx.spots[k] = spot; else ctx.spots.push(spot);
   console.log('厦门站：站台', PL.length, '楼梯口', holes.length);
@@ -694,7 +697,9 @@ export async function makeStation(ctx) {
     if (p && Math.hypot(p.x - cx, p.z - cz) < 260) escUpdate(dt);
     if (TRAIN.g) {
       const T = TRAIN, IN = 24, DW = 35, OUT = 24, GAP = 30, CY = IN + DW + OUT + GAP, FAR = 330;
-      T.t = (T.t + dt) % CY;
+      // 检票后加快接车，旅客到门口前保留停车窗口。离站、退票和登车时即释放。
+      if (T.expressHold && T.t >= 29 && T.t <= 49) T.t = Math.min(T.t + dt, 49);
+      else T.t = (T.t + dt * (T.expressHold ? 6 : 1)) % CY;
       let x, vis = true;
       if (T.t < IN) {const u = T.t / IN; x = FAR * (1 - u) * (1 - u);}            // 减速进站
       else if (T.t < IN + DW) x = 0;                                              // 停站

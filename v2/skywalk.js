@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { studio } from './room_studio.js?v=850';
+import { studio } from './room_studio.js?v=851';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const pi = Math.PI,
