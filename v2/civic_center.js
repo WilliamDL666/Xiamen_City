@@ -1,6 +1,7 @@
+import {plaza} from './civic_plaza.js?v=849';
 // 厦门文化艺术中心。以馆区十字轴线交点为原点，u 向东偏北，v 向南偏东。
 // 据 Esri 影像定位，四馆为外壳，中央通廊和东西广场开放。参考来源见 docs/会话笔记/文体中心实景.md。
-import { civicMesh } from './civic_mesh.js?v=848';
+import { civicMesh } from './civic_mesh.js?v=849';
 
 export function makeCivicCenter(ctx) {
   const x = 1422,
@@ -16,6 +17,7 @@ export function makeCivicCenter(ctx) {
     glass = '#326176',
     blue = '#133a51';
   const half = Math.PI / 2;
+  const restore = !new URLSearchParams(location.search).has('oldplaza');
   const solids = [];
   const solid = (u, v, w, d) => solids.push([u - w / 2, v - d / 2, u + w / 2, v + d / 2]);
   const panels = [
@@ -254,6 +256,11 @@ export function makeCivicCenter(ctx) {
     [1512, -5492],
   ])
     ctx.city.hideAt(cx, cz, 2);
+  if (restore) {
+    // 原图块 5_-22 的无名楼恰好横在西广场，按楼块中心处理，不波及相邻街道。
+    ctx.city.hideAt(1309.52, -5459.9, 1);
+    ctx.plazaDetail = plaza(ctx, root, solid, pos, panels);
+  }
   const prev = ctx.noTree;
   ctx.noTree = (a, b, r) => {
     if (Math.abs(a - x) < 200 && Math.abs(b - z) < 210) {
