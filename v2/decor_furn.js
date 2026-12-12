@@ -1,3 +1,5 @@
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {refinedHome, stone, oak, coast, linen} from './residence_finish.js?v=808';
 // ---------- 装修家具造型（生图建模 · 装修玩法第二批，2026-12-11）----------
 // 四种风格不是换颜色，是四套造型：
 //   现代：白灰黑、直线、细黑金属腿、悬空柜、平板吸顶灯
@@ -8,7 +10,7 @@
 // 坐标：家具自己的 x 往旁边、z 从靠墙那面往外（0 = 墙）、y 往上；at(u, v, [fu, fv]) 把家具背面中点放在户型坐标 (u, v)，正面朝 (fu, fv)
 // 同一户的家具合成几张网格（按材质分：哑光、布、木纹、亮面、金属、大理石、丝绒、发光、玻璃），颜色放在顶点色里
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {STYLES} from './decor_data.js?v=807';
+import {STYLES} from './decor_data.js?v=808';
 
 export function makeDecorKit(ctx, {lampM}) {
   const T = ctx.THREE;
@@ -44,6 +46,20 @@ export function makeDecorKit(ctx, {lampM}) {
     chinese: {room: [plank('#6e4a32', '#644229', 4), 1.4], wet: [tile('#5f605c', '#4a4b48', 1), .6]},
     luxe: {room: [tile('#f1efea', '#d8d4cc', 1, true), .8], wet: [tile('#ece9e3', '#cfcac0', 1, true), .6]},
   };
+  if(refinedHome){
+    MATS.f.map=tex(128,128,linen);
+    stone(marbleT.image.getContext('2d'),256,256);
+    coast(paintT.image.getContext('2d'),256,220,2);
+    oak(grainT.image.getContext('2d'),256,256,'#fff8ef',3);
+    for(const [sty,base] of [['wood','#cfab82'],['chinese','#75513c']]){
+      const canvas=FLOORS[sty].room[0].image,q=canvas.getContext('2d');
+      q.save();q.translate(0,256);q.rotate(-Math.PI/2);oak(q,256,256,base,sty==='wood'?7:5);q.restore();
+    }
+    for(const sty of ['luxe','modern']){
+      const floor=FLOORS[sty].room;
+      stone(floor[0].image.getContext('2d'),256,256,sty==='luxe');floor[1]=sty==='luxe'?1.25:.9;
+    }
+  }
   const floorM = {}; const floorMat = (st, wet) => {const k = st + wet; if (!floorM[k]) {const m = new T.MeshStandardMaterial({map: FLOORS[st][wet ? 'wet' : 'room'][0], roughness: st === 'luxe' ? .2 : st === 'modern' ? .35 : .55}); m.userData.toy = true; floorM[k] = m;} return floorM[k];};
 
   function begin() {
@@ -52,7 +68,9 @@ export function makeDecorKit(ctx, {lampM}) {
     const loc = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => L.compose(pv.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), sv.set(sx, sy, sz));
     const K = {
       at(u, v, [fu, fv], y = 0) {F.makeBasis(sv.set(-fv, 0, -fu), new T.Vector3(0, 1, 0), new T.Vector3(fu, 0, -fv)); F.setPosition(u, y, -v); return K;},
-      box(x0, x1, y0, y1, z0, z1, c, m = 'm') {loc((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); put(new T.BoxGeometry(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0)), c, m);},
+      box(x0, x1, y0, y1, z0, z1, c, m = 'm') {loc((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); const w=Math.abs(x1-x0),h=Math.abs(y1-y0),d=Math.abs(z1-z0),r=Math.min(w,h,d);
+        const soft=refinedHome && (m==='v'||m==='f') && r>.055 && h<1.1;
+        put(soft ? new RoundedBoxGeometry(w,h,d,1,Math.min(.064,.32*r)) : new T.BoxGeometry(w,h,d),c,m);},
       cyl(x, z, r, y0, y1, c, m = 'm', n = 14, rt = r) {loc(x, (y0 + y1) / 2, z); put(new T.CylinderGeometry(rt, r, y1 - y0, n), c, m);},
       rodX(x0, x1, y, z, r, c, m = 'm', n = 10) {loc((x0 + x1) / 2, y, z, 0, 0, Math.PI / 2); put(new T.CylinderGeometry(r, r, Math.abs(x1 - x0), n), c, m);},
       rodZ(x, y, z0, z1, r, c, m = 'm', n = 10) {loc(x, y, (z0 + z1) / 2, Math.PI / 2); put(new T.CylinderGeometry(r, r, Math.abs(z1 - z0), n), c, m);},
@@ -112,6 +130,24 @@ export const FURN = {
     else {K.box(-hw, hw, 0, .06, .03, d - .03, p.metal, 'k'); K.box(-hw, hw, .06, H, 0, d, p.wood, 'g'); for (let i = 0; i < n; i++) {const a = -hw + i * w / n + .04, b = -hw + (i + 1) * w / n - .04; for (const [x0, x1, y0, y1] of [[a, b, .16, .175], [a, b, H - .12, H - .105], [a, a + .015, .16, H - .105], [b - .015, b, .16, H - .105]]) K.box(x0, x1, y0, y1, d, d + .006, p.metal, 'k');
         const x = i % 2 ? a + .06 : b - .06; K.box(x - .01, x + .01, .8, 1.6, d + .006, d + .03, p.metal, 'k');}}},
   sofa(K, st, w, d) {const p = P(st), hw = w / 2;
+    if(refinedHome && st==='luxe'){
+      K.box(-hw+.04,hw-.04,.025,.106,.034,d-.05,p.metal,'k');
+      K.box(-hw,hw,.104,.34,0,d,'#285358','f');
+      const bw=(w-.38)/3;
+      for(let i=0;i<3;i++){
+        const a=-hw+.19+i*bw;
+        K.box(a+.005,a+bw-.005,.34,.5,.196,d,'#397175','f');
+        K.box(a+.005,a+bw-.005,.48,.9,0,.26,'#306267','f');
+        K.rodX(a+.017,a+bw-.017,.398,d-.002,.006,'#ccb98b','f',6);
+      }
+      for(const sign of [-1,1]){
+        const x=sign*(hw-.09),u=sign*(hw-.41);
+        K.box(x-.09,x+.09,.31,.665,0,d,'#285358','f');
+        K.box(u-.19,u+.19,.505,.88,.255,.41,sign>0?'#d9c8b3':'#af744b','f');
+        for(let i=0;i<3;i++)K.box(u-.15,u+.15,.57+i*.024,.578+i*.024,.407,.413,'#f3dfb7','f');
+      }
+      return;
+    }
     if (st === 'modern') {legs(K, st, corners(-hw + .05, hw - .05, .05, d - .05), .12); K.box(-hw, hw, .12, .4, 0, d, p.soft, 'f'); K.box(-hw, hw, .4, .82, 0, .22, p.soft, 'f'); for (const s of [-1, 1]) K.box(s > 0 ? hw - .14 : -hw, s > 0 ? hw : -hw + .14, .4, .62, 0, d, p.soft, 'f');
       const n = 3, cw = (w - .3) / n; for (let i = 0; i < n; i++) {const a = -hw + .15 + i * cw; K.box(a + .01, a + cw - .01, .4, .5, .22, d - .02, '#a8aeb4', 'f');} K.box(-hw + .2, -hw + .62, .5, .9, .22, .34, p.accent, 'f'); K.box(hw - .55, hw - .18, .5, .86, .22, .32, '#e9e9e6', 'f');}
     else if (st === 'wood') {legs(K, st, corners(-hw + .04, hw - .04, .04, d - .04), .18); K.box(-hw + .05, hw - .05, .18, .26, .02, d - .02, p.wood, 'w'); for (const s of [-1, 1]) {const x = s * (hw - .03); K.box(x - .03, x + .03, .18, .62, 0, d, p.wood, 'w');}
@@ -123,6 +159,20 @@ export const FURN = {
       for (const s of [-1, 1]) {const x = s * (hw - .12); K.box(x - .12, x + .12, .4, .56, .1, d, p.soft, 'v'); K.rodZ(x, .56, .1, d, .12, p.soft, 'v', 16);} K.box(-hw + .24, hw - .24, .4, .5, .24, d - .02, '#2a7c82', 'v');
       K.ell(-hw + .45, .66, .34, .2, .17, .07, p.accent, 'v'); K.ell(hw - .45, .66, .34, .2, .17, .07, '#d8c6a4', 'v');}},
   ctable(K, st, w, d) {const p = P(st), hw = w / 2;
+    if(refinedHome){
+      K.box(-w*.82,w*.82,.011,.016,-d*.74,d*1.74,'#aaa092','f');
+      for(let i=0;i<2;i++){
+        const f=.11+i*.025;
+
+        K.box(-w*.82+f,w*.82-f,.016+i*.002,.018+i*.002,-d*.74+f,d*1.74-f,i?'#bdb3a2':p.metal,'f');
+      }
+      K.cyl(.12,d*.5,.11,.401,.417,p.metal,'k',16);
+      K.cyl(.12,d*.5,.05,.417,.532,'#e9e2d5','g',12,.036);
+      for(let i=0;i<4;i++){
+        const a=i*1.571;
+        K.ell(.12+Math.cos(a)*.041,.55+.015*i,d*.5+Math.sin(a)*.041,.043,.033,.04,i%2?'#f3e5c5':'#bd8465','f');
+      }
+    }
     if (st === 'modern') {legs(K, st, corners(-hw, hw, 0, d, .03), .36); K.box(-hw, hw, .36, .4, 0, d, p.main, 'g'); K.box(-hw + .03, hw - .03, .1, .115, .03, d - .03, p.dark);}
     else if (st === 'wood') {legs(K, st, corners(-hw + .1, hw - .1, .06, d - .06, 0), .34); K.box(-hw + d / 2, hw - d / 2, .34, .4, 0, d, p.wood, 'w'); for (const s of [-1, 1]) K.cyl(s * (hw - d / 2), d / 2, d / 2, .34, .4, p.wood, 'w', 20); K.box(-.15, .15, .4, .42, d / 2 - .1, d / 2 + .1, p.accent, 'f');}
     else if (st === 'chinese') {legs(K, st, corners(-hw, hw, 0, d), .32); K.box(-hw - .02, hw + .02, .32, .38, -.02, d + .02, p.wood, 'w'); K.box(-hw + .03, hw - .03, .27, .32, .01, d - .01, p.dark, 'w'); K.box(-.22, .22, .38, .4, d / 2 - .14, d / 2 + .14, p.dark, 'w');
@@ -195,6 +245,14 @@ function bed(K, st, w, d) {const p = P(st), hw = w / 2, pil = w > 1.3 ? [-w / 4,
 // ---------- 硬装：主题墙、窗帘、吊灯 ----------
 // 主题墙：K 已经 at() 到那面墙的中点（朝屋里）；宽 w、高 h；wet = 厨卫（铺砖）
 export function accentWall(K, st, w, h, wet) {const p = P(st), hw = w / 2;
+  if(refinedHome && !wet && w>1.35){
+    for(const sign of [-1,1]){
+      const x=sign*(hw-.125);
+      K.box(x-.065,x+.065,.1,h-.09,.034,.052,p.dark,'w');
+      K.box(x-.014,x+.014,.15,h-.14,.052,.057,p.metal,'k');
+    }
+    K.box(-hw,hw,h-.084,h-.055,.035,.062,p.metal,'k');
+  }
   if (wet) {const c = {modern: ['#b9bdc0', 'g'], wood: ['#e4d6bc', 'g'], chinese: ['#6c6d68', 'm'], luxe: ['#fff', 'mb']}[st]; K.box(-hw, hw, .02, h, 0, .012, c[0], c[1]); if (st !== 'luxe') for (let y = .32; y < h; y += .3) K.box(-hw, hw, y - .003, y + .003, .012, .014, '#8f8f8a'); return;}
   if (st === 'modern') {K.box(-hw, hw, .02, h, 0, .012, '#c3c6c8'); K.box(-hw, hw, h - .2, h - .19, .012, .02, p.metal, 'k'); K.box(-hw, hw, .02, .1, .012, .024, p.dark, 'g');}
   else if (st === 'wood') {const n = Math.round(w / .07); for (let i = 0; i < n; i++) {const x = -hw + (i + .5) * w / n; K.box(x - .025, x + .025, .02, h, 0, .025, i % 3 ? p.wood : p.main, 'w');}}

@@ -1,3 +1,4 @@
+import {refinedHome, accent} from './residence_finish.js?v=808';
 // ---------- 中海·国贸上城 3 号楼 1802（生图建模 · 房地产一期 ②，2026-12-10）----------
 // 现实：中海·国贸上城在思明区洪文、双十中学枋湖校区旁，地铁 2 号线沿线，精装三房 110 ㎡ 左右挂 485～556 万（方案见 docs/会话笔记/房地产-一期方案.md）
 // 游戏地图（map.json）的小区名在 (6974, −4582)，这里原来只有几块 8～16 米的粗楼块：用 city.hideAt 藏掉，自己盖一栋 30 层板式高层
@@ -5,8 +6,8 @@
 // 一梯两户 + 中间核心筒（电梯厅），入户门开在北面开放连廊上，两头南角缩进做空调位，外墙米灰色真石漆 + 深灰铝窗框（没找到实景照片，按同年代国贸 / 中海高层的常见样子）
 // 1802 室内（home_flat.js 搭，户型 home_plans.js PLANS.shangcheng）：浅灰木地板、白墙、软包床头、布艺沙发、餐桌吊灯、封闭厨房、主卧带卫生间、公卫干湿分离
 // 进出：楼北面大堂门按 F「坐电梯」（过场）到 18 楼电梯厅；电梯口按 F 下楼
-import {makeFlat, makeWinLights, makeYardLights, FURN, makeWarp, OLDHOME, OLDLOOK} from './home_flat.js?v=807';
-import {sharedUI} from './mall_act.js?v=807';
+import {makeFlat, makeWinLights, makeYardLights, FURN, makeWarp, OLDHOME, OLDLOOK} from './home_flat.js?v=808';
+import {sharedUI} from './mall_act.js?v=808';
 
 export const SITE = {x: 6962, z: -4584, a: 0};   // 楼的西南角（缩进的空调位不算，北面那排房间的西南角）；a = 0：南面是客厅落地窗
 const FH = OLDHOME ? 3.0 : 3.15, BASE = .6, NF = 30, FL = 17, UW = 11.6, DU = 8.6, DC = 10.0, CU = [11.6, 15.6], L = 2 * UW + 4.0, NW = 1.2, NE = 10.6, NV = 6.0, WK = 7.4;
@@ -162,6 +163,7 @@ export function makeShangcheng(ctx) {
     }); FURN.towelRack(fr(8.65, 5.6, 'E'), {w: .45, towels: ['#d8d4cc', '#9ab0c0']});
     // 客厅：东墙电视墙（白色矮柜 + 挂墙电视）、西墙布艺沙发、茶几（功夫茶具）、地毯、落地灯、绿植、挂画；南面落地窗
     const ts = fr(7.35, 2.4, 'W'); FURN.tvStand(ts, {w: 2.0, c: '#ece9e3', h: .42, clutter: true}); b(7.29, 7.35, .95, 1.75, 1.7, 3.1, '#1a1a1c'); f.addTV(7.28, 2.4, 1.35, 1.32, .74, 'W');
+    if(refinedHome) accent(fr(4.055,2.4,'E'),3.41,2.73,'#6e5140','#bcb6a9');
     FURN.sofa(fr(4.05, 2.4, 'E'), {w: 2.4, c: '#9e9a94', leg: '#2a2a2a', pil: ['#d8cbb2', '#6a7f8f']}); FURN.teaTable(fr(5.25, 2.4, 'E'), {w: 1.1, d: .6, c: '#8a6a4a', tray: true, remote: true, fruit: true});
     FURN.rug(fr(5.0, 2.4, 'E'), {w: 2.6, d: 2.0, c: '#b4aa9a'}); FURN.floorLamp(fr(4.3, .55, 'E'), 0, 0); FURN.plant(fr(7.0, .45, 'N'), 0, 0, {s: 1.25, pot: '#e8e4dc', leaf: '#3f6f3a'});
     picture(4.06, 2.4, 1.75, 1.6, .6, 'E', (q, w, h) => {q.fillStyle = '#f2efe8'; q.fillRect(0, 0, w, h); for (const [x, c] of [[.12, '#c9a87a'], [.42, '#8a9aa6'], [.7, '#d8c8b0']]) {q.fillStyle = c; q.fillRect(w * x, h * .18, w * .22, h * .64);} q.strokeStyle = '#2a2a2a'; q.lineWidth = 5; q.strokeRect(0, 0, w, h);});

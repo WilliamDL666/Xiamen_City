@@ -1,13 +1,14 @@
+import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=808';
 // ---------- 世茂海峡大厦 A 塔（300 米那栋）里面：从商场坐电梯上楼 ----------
 // 楼层按公开资料：康莱德酒店 37~54 层（37F 空中大堂、往上是客房），55 层「云上厦门」观光厅（360° 看海，有咖啡座、纪念品），58 层户外体验（高空项目）。
 // 室内是按「豪华酒店 / 观光厅」的常见样子做的，不是照着照片一比一；楼板轮廓直接取塔楼模型在那个高度的截面。
 // A7 精修依据（生图建模 2026-11-30）：康莱德厦门官网和酒店设计报道——37~54 层，落地窗、浅色木饰面、柔和米色调、偏禅意；
 //   云上厦门 55F——360° 观景、咖啡和文创店、室内拍照点、多媒体互动。没找到大堂实拍细节的地方按同类空中大堂常见做法补。
 // 坐标：塔楼本地 (lx, lz) 和 landmarks.js / mall.js 一样（原点两塔中点、x 沿两塔连线）；y 是世界高度。
-import {homeMirror} from './home_mirror.js?v=807';
+import {homeMirror} from './home_mirror.js?v=808';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeToy} from './toy.js?v=807';
+import {makeToy} from './toy.js?v=808';
 
 export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分段建（开场后在后台跑，每段之间让出主线程给画面，不再一口气卡一秒）
   const {THREE, scene} = ctx, {TW, MALL, mesh} = o;
@@ -34,19 +35,21 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
   // =================== 材质 ===================
   // 精修 A7：玩具风——米色大板砖（不画石纹，只留浅缝和一点高光）、柔和地毯、浅橡木窄条地板；单独一个随机数，不打乱后面的摆件
   let s2_ = 11; const rn2 = () => (s2_ = (s2_ * 16807) % 2147483647) / 2147483647;
-  const marbleT = tex(cvs(256, 256, (q, w, h) => {for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {q.fillStyle = `hsl(${36 + rn2() * 4},${30 + rn2() * 6}%,${89 + rn2() * 3}%)`; q.fillRect(i * 128, j * 128, 128, 128);
+  const marbleT = tex(cvs(256, 256, (q, w, h) => {if(refinedHome)return stone(q,w,h);for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {q.fillStyle = `hsl(${36 + rn2() * 4},${30 + rn2() * 6}%,${89 + rn2() * 3}%)`; q.fillRect(i * 128, j * 128, 128, 128);
     const g = q.createRadialGradient(i * 128 + 40, j * 128 + 40, 4, i * 128 + 64, j * 128 + 64, 110); g.addColorStop(0, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = g; q.fillRect(i * 128, j * 128, 128, 128);}
     q.fillStyle = 'rgba(150,128,100,.32)'; q.fillRect(0, 0, w, 2); q.fillRect(0, 128, w, 2); q.fillRect(0, 0, 2, h); q.fillRect(128, 0, 2, h);}), [1 / 1.6, 1 / 1.6]);
   const carpetT = tex(cvs(128, 128, (q, w, h) => {q.fillStyle = '#8a6a54'; q.fillRect(0, 0, w, h); q.strokeStyle = 'rgba(240,214,160,.45)'; q.lineWidth = 3; for (let k = 0; k < 4; k++) {q.beginPath(); q.arc(64, 64, 14 + k * 14, 0, 7); q.stroke();}
     q.fillStyle = 'rgba(240,214,160,.35)'; for (const [a, b] of [[0, 0], [128, 0], [0, 128], [128, 128]]) {q.beginPath(); q.arc(a, b, 8, 0, 7); q.fill();}}), [1 / 2.4, 1 / 2.4]);
-  const woodT = tex(cvs(128, 128, (q, w, h) => {for (let y = 0; y < h; y += 16) {q.fillStyle = `hsl(${30 + rn2() * 5},${36 + rn2() * 6}%,${66 + rn2() * 6}%)`; q.fillRect(0, y, w, 16); q.fillStyle = 'rgba(110,72,40,.28)'; q.fillRect(0, y + 15, w, 1); q.fillRect((y * 41) % w, y, 1, 15);}}), [1 / 1.8, 1 / 1.8]);
+  const woodT = tex(cvs(256, 256, (q, w, h) => {if(refinedHome){q.translate(0,h);q.rotate(-Math.PI/2);return oak(q,w,h,'#b48661',9);}for (let y = 0; y < h; y += 16) {q.fillStyle = `hsl(${30 + rn2() * 5},${36 + rn2() * 6}%,${66 + rn2() * 6}%)`; q.fillRect(0, y, w, 16); q.fillStyle = 'rgba(110,72,40,.28)'; q.fillRect(0, y + 15, w, 1); q.fillRect((y * 41) % w, y, 1, 15);}}), [1 / 1.8, 1 / 1.8]);
+  if(refinedHome)weave(carpetT.image.getContext('2d'),128,128);
   const marbleM = M({map: marbleT, roughness: .35, emissive: '#4a4438', emissiveIntensity: .18}, false), carpetM = M({map: carpetT, roughness: 1, emissive: '#1a120e', emissiveIntensity: .2}, false), woodM = M({map: woodT, roughness: .6, emissive: '#3a2814', emissiveIntensity: .18}, false);
   const ceilM = M({color: '#efece6', roughness: .9, side: DS, emissive: '#5a5650', emissiveIntensity: .3}, false), coreM = M({color: '#c9a37c', roughness: .6, emissive: '#3a2a1a', emissiveIntensity: .2});   // 精修：核心筒换浅木饰面（康莱德浅色木墙）
   const brassM = M({color: '#c9a35a', metalness: .85, roughness: .3, emissive: '#3a2c12', emissiveIntensity: .4}), steelM = M({color: '#c6cace', metalness: .8, roughness: .25, emissive: '#2c2e30', emissiveIntensity: .3});
   const glassM = M({color: '#cfe6f0', transparent: true, opacity: .14, roughness: .05, metalness: .3, side: DS, depthWrite: false}, false), aluM = M({color: '#b9c0c6', metalness: .7, roughness: .3});
   const whiteM = M({color: '#f2efe8', roughness: .5, emissive: '#4a4842', emissiveIntensity: .15}), darkM = M({color: '#2a2b2e', roughness: .4}), blackM = M({color: '#141416', roughness: .15, metalness: .2});
   const velvetM = M({color: '#2f4a5e', roughness: .9, emissive: '#0d1820', emissiveIntensity: .2}), camelM = M({color: '#b88f5f', roughness: .9, emissive: '#30261a', emissiveIntensity: .15}), linenM = M({color: '#e8e0d2', roughness: .95, emissive: '#4a463e', emissiveIntensity: .15}), creamM = M({color: '#d9cfc0', roughness: .95, emissive: '#3a342a', emissiveIntensity: .15});
-  for (const m of [velvetM, camelM, linenM, creamM]) m.userData.soft = true;
+  const upholstery=refinedHome?tex(cvs(256,256,linen)):null;
+  for (const m of [velvetM, camelM, linenM, creamM]) {m.userData.soft = true;if(upholstery)m.map=upholstery;}
   const lightM = M({color: '#fff6e2', emissive: '#ffe2b0', emissiveIntensity: 1.3}, false), coveM = M({color: '#fff1d0', emissive: '#ffcf7a', emissiveIntensity: 1.2}, false);
   const greenM = M({color: '#4f8f45', roughness: .9, flatShading: true, emissive: '#16300f', emissiveIntensity: .3}), pinkM = M({color: '#e07aa0', roughness: .6, emissive: '#3a1020', emissiveIntensity: .3}), redM = M({color: '#c0392b', roughness: .5});
   const darkStone = M({color: '#3a3330', roughness: .3});
@@ -54,7 +57,7 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
     if (i === 1) {const gr = q.createLinearGradient(0, 0, 0, 160); gr.addColorStop(0, bg); gr.addColorStop(.55, a); gr.addColorStop(1, b); q.fillStyle = gr; q.fillRect(0, 0, 256, 160); q.fillStyle = '#f2d39a'; q.beginPath(); q.arc(190, 52, 14, 0, 7); q.fill();}
     else if (i === 2) {for (let k = 0; k < 4; k++) {q.fillStyle = `rgba(40,40,40,${.18 + k * .16})`; q.beginPath(); q.moveTo(0, 160); let x = 0; q.lineTo(0, 70 + k * 22); while (x < 256) {x += 24 + rn() * 30; q.lineTo(x, 60 + k * 22 + (rn() - .5) * 40);} q.lineTo(256, 160); q.fill();} q.fillStyle = b; q.fillRect(220, 14, 14, 14);}
     else for (let k = 0; k < 5; k++) {q.globalAlpha = .85; q.fillStyle = [a, b][k % 2]; q.beginPath(); q.arc(40 + rn() * 180, 30 + rn() * 100, 14 + rn() * 34, 0, 7); q.fill(); q.globalAlpha = 1;}
-    q.strokeStyle = '#a8864a'; q.lineWidth = 8; q.strokeRect(0, 0, 256, 160);})); return M({map: t, roughness: .8, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .12}, false);});
+    q.strokeStyle = '#a8864a'; q.lineWidth = 8; q.strokeRect(0, 0, 256, 160);if(refinedHome)coast(q,256,160,i);})); return M({map: t, roughness: .8, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .12}, false);});
   const waterM = M({color: '#bfeaf2', emissive: '#4fb6d0', emissiveIntensity: .35, roughness: .05}, false);
   const signM = (txt, sub, bg = '#2b2a28', fg = '#e3c27a', w = 512, h = 128) => {const t = ctexC(cvs(w, h, q => {q.fillStyle = bg; q.fillRect(0, 0, w, h); q.fillStyle = fg; q.textAlign = 'center'; q.textBaseline = 'middle'; q.font = `bold ${sub ? 50 : 60}px "Microsoft YaHei",serif`; q.fillText(txt, w / 2, sub ? h * .4 : h / 2); if (sub) {q.font = `${Math.round(h * .18)}px Arial,sans-serif`; q.fillText(sub, w / 2, h * .8);}})); return M({map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .5}, false);};
 
@@ -92,7 +95,7 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
   const NOP = [], nop = (fl, x0, x1, z0, z1) => NOP.push([fl, Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1)]);
   // Blender 大件套件 assets/bld/conrad_kit.glb（tools/v2/bld/b_conrad_kit.py）：每件一个空物体，子网格按材质分；按名字取件、按材质并进下面的合并批次（一种材质一次绘制）
   const KP = {}, KM = new Map(), KB = {};
-  try {const g = await ctx.GL.loadAsync('../assets/bld/conrad_kit.glb?v=807'); g.scene.updateMatrixWorld(true); g.scene.traverse(o => {if (o.isMesh && o.parent) (KP[o.parent.name] = KP[o.parent.name] || []).push(o);});} catch (e) {console.warn('conrad_kit', e);}
+  try {const g = await ctx.GL.loadAsync('../assets/bld/conrad_kit.glb?v=808'); g.scene.updateMatrixWorld(true); g.scene.traverse(o => {if (o.isMesh && o.parent) (KP[o.parent.name] = KP[o.parent.name] || []).push(o);});} catch (e) {console.warn('conrad_kit', e);}
   const kmat = m0 => {let m = KM.get(m0.name); if (m) return m; const u = m0.userData || {};
     m = m0.name === 'k_mirror' ? M({color: '#d3e2e8', roughness: .08, metalness: .15, emissive: '#7f97a3', emissiveIntensity: .45}, false) : u.glass ? M({color: '#cfe6f0', transparent: true, opacity: .2, roughness: .05, metalness: .3, depthWrite: false}, false)
       : M({color: m0.color.clone(), roughness: m0.roughness, metalness: m0.metalness, emissive: u.lit ? m0.emissive.clone() : m0.color.clone(), emissiveIntensity: u.lit ? 1.25 : .07}, !u.lit);
@@ -271,7 +274,8 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
   const obox = (lx, lz, ang, w, h, d, y0, m, ox = 0, oz = 0) => {const c = Math.cos(ang), s = Math.sin(ang), px = lx + ox * c + oz * s, pz = lz - ox * s + oz * c, [x, z] = L2W(px, pz);
     blob(px, pz, w, d, ang, y0, h, m); return add(boxGeo(w, h, d, m).rotateY(TH + ang).translate(x, y0 + h / 2, z), m);};
   const armchair = (f, lx, lz, ang, m) => {const y = f.y; obox(lx, lz, ang, .8, .36, .75, y + .1, m); obox(lx, lz, ang, .8, .55, .16, y + .46, m, 0, -.33); for (const s_ of [-1, 1]) obox(lx, lz, ang, .14, .3, .75, y + .3, m, s_ * .37, 0); obox(lx, lz, ang, .7, .1, .65, y, darkM);};
-  const plant = (f, lx, lz) => {const y = f.y; cy(lx, lz, .38, .3, y, y + .7, whiteM, 16); sp(lx, y + 1.35, lz, .6, greenM, 1, 1.35, 1); sp(lx + .25, y + 1.9, lz - .15, .38, greenM);};
+  const plant = (f, lx, lz) => {const y = f.y; cy(lx, lz, .38, .3, y, y + .7, whiteM, 16); if(refinedHome){const [x,z]=L2W(lx,lz);add(crown(THREE,x,y+.7,z,.94),greenM);}
+    else {sp(lx, y + 1.35, lz, .6, greenM, 1, 1.35, 1); sp(lx + .25, y + 1.9, lz - .15, .38, greenM);}};
   const floorLamp = (f, lx, lz) => {const y = f.y; cy(lx, lz, .16, .16, y, y + .03, brassM, 12); cy(lx, lz, .015, .015, y, y + 1.55, brassM, 6); cy(lx, lz, .2, .26, y + 1.5, y + 1.8, linenM, 16); const [x, z] = L2W(lx, lz); add(new THREE.CircleGeometry(.19, 14).rotateX(PI / 2).translate(x, y + 1.51, z), lightM);};
   const near = (f, lx, lz, d) => BL.some(b => b[0] === f && lx > b[1] - d && lx < b[2] + d && lz > b[3] - d && lz < b[4] + d) || NOP.some(b => b[0] === f && lx > b[1] - d && lx < b[2] + d && lz > b[3] - d && lz < b[4] + d);
   for (const f of FL) {if (f.k === 'mall' || f.k === 'sky') continue; const r = inset(f.raw, 3.0), [cx, cz] = f.c; let acc_ = 0, n = 0; const step = f.k === 'obs' ? 7 : 8.5;
@@ -505,7 +509,7 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
   {const oakM = M({color: '#d8b48a', roughness: .6, emissive: '#3a2a18', emissiveIntensity: .18}), walnutM = M({color: '#7a5236', roughness: .5, emissive: '#26160a', emissiveIntensity: .2});
     const stoneM = M({color: '#e3d6c2', roughness: .4, emissive: '#4a4236', emissiveIntensity: .16});
     const curtM = M({color: '#eee3d1', roughness: .95, emissive: '#4c463a', emissiveIntensity: .24}, false); curtM.userData.noBlob = true;
-    const tuftM = M({color: '#e7dccb', roughness: .95, emissive: '#433c32', emissiveIntensity: .2}); tuftM.userData.soft = true;
+    const tuftM = M({color: '#e7dccb', roughness: .95, emissive: '#433c32', emissiveIntensity: .2}); tuftM.userData.soft = true;if(upholstery)tuftM.map=upholstery;
     const globeM = M({color: '#fff4de', emissive: '#ffd89a', emissiveIntensity: 1.15, roughness: .2}, false), cloudM = M({color: '#ffffff', emissive: '#e8f2ff', emissiveIntensity: .85, roughness: .7}, false);
     const indM = M({color: '#2a1a08', emissive: '#ffb347', emissiveIntensity: .9}, false);
     for (const m of [oakM, walnutM, stoneM]) RND.add(m);
@@ -599,6 +603,19 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
       rug(f, bdx - .4, bdz, 4.6, 4.0, rugB);
       for (let k = 0; k < 6; k++) {const z = bdz - 2.65 + k * .9; bx(bdx + 1.5, bdx + 1.6, y + .1, y + 2.8, z, z + .86, tuftM);}
       bx(bdx + 1.48, bdx + 1.64, y + 2.8, y + 2.86, bdz - 2.72, bdz + 2.72, brassM); for (const z of [bdz - 2.72, bdz + 2.66]) bx(bdx + 1.48, bdx + 1.64, y, y + 2.8, z, z + .06, brassM);
+      if(refinedHome){
+        for(let i=1;i<6;i++){
+          const z=bdz-2.67+i*.9;
+          bx(bdx+1.491,bdx+1.511,y+.15,y+2.77,z-.008,z+.008,brassM);
+        }
+        bx(bdx+1.433,bdx+1.476,y+2.754,y+2.784,bdz-2.65,bdz+2.65,coveM);
+        for(const off of [-2.38,2.38]){
+          for(let i=0;i<8;i++){
+            const z=bdz+off+(i-3.5)*.06;
+            bx(bdx+1.443,bdx+1.493,y+.13,y+2.75,z-.018,z+.018,woodM);
+          }
+        }
+      }
       framesX(bdx + 1.6, 1, bdz - 2.65, bdz + 2.65, y + .15, y + 2.75, 3); blk(f, bdx + 1.4, bdx + 1.7, bdz - 2.75, bdz + 2.75);
       for (const s_ of [-1, 1]) pend(f, bdx + .95, bdz + s_ * 1.6, y + 1.45, .12);
       kit(f, 'bench', bdx - 1.62, bdz, -PI / 2); blk(f, bdx - 1.9, bdx - 1.37, bdz - 1, bdz + 1);
@@ -617,7 +634,13 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
       {const p_ = spot(f, bdx + 5, bdz - 3, 1.7); if (p_) cluster(f, p_[0], p_[1], camelM, rugC);}
       // 卧室窗边：贵妃椅 + 圆地毯 + 小边几 + 落地灯（朝窗）
       {const p_ = spot(f, x0 + 3.4, bdz + 2.5, 1.1); if (p_) {const [lx, lz] = p_; disc(f, lx, lz, 1.5, rugRM); kit(f, 'chaise', lx, lz, -PI / 2);   // 康莱德精修：Blender 贵妃椅
-        cy(lx, lz + 1.15, .22, .22, y + .5, y + .53, marbleM, 16); cy(lx, lz + 1.15, .03, .04, y, y + .5, brassM, 8); vase(lx, lz + 1.15, y + .53, .5); if (ok(f, lx + .5, lz - 1.3, .3)) floorLamp(f, lx + .5, lz - 1.3); blk(f, lx - .95, lx + .95, lz - .42, lz + .42);}}
+        cy(lx, lz + 1.15, .22, .22, y + .5, y + .53, marbleM, 16); cy(lx, lz + 1.15, .03, .04, y, y + .5, brassM, 8); vase(lx, lz + 1.15, y + .53, .5); if(refinedHome){
+          // 靠窗侧摆灯，留出床尾走道和看海的视线。
+          for(const [a,b] of [[lx-1.22,lz-.68],[lx-1.1,lz+.84],[lx-.64,lz+1.25]]) {
+            if(!ok(f,a,b,.42)) continue;
+            floorLamp(f,a,b);blk(f,a-.24,a+.24,b-.24,b+.24);break;
+          }
+        } else if (ok(f, lx + .5, lz - 1.3, .3)) floorLamp(f, lx + .5, lz - 1.3); blk(f, lx - .95, lx + .95, lz - .42, lz + .42);}}
       // 康莱德精修：衣帽间地毯、中岛上方吊灯、皮坐墩；主卫浴缸前地垫、浴缸上方吊灯、门边绿植；客厅窗边一台三角钢琴
       {const PX = cx - 8.8; rug(f, PX + 2.4, cz - 11.3, 4.0, 5.6, rugC); pend(f, PX + 3.6, cz - 11.4, y + 2.55, .22); cy(PX + 2.0, cz - 11.4, .28, .3, y, y + .42, velvetM, 20); blk(f, PX + 1.7, PX + 2.3, cz - 11.7, cz - 11.1);}
       {const ta = Math.atan2(-17.5, 9.2), tr = rayEnd(inset(f.raw, 1.3), cx, cz, Math.sin(ta), Math.cos(ta)), tbx = cx + Math.sin(ta) * tr, tbz = cz + Math.cos(ta) * tr;

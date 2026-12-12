@@ -1,3 +1,4 @@
+import {refinedHome, rugPattern} from './residence_finish.js?v=808';
 // ---------- 湖畔润璟 2 号楼 2501（生图建模 · 房地产一期 ③，2026-12-10；v688 照开发商 E 户型重排）----------
 // 现实：湖畔润璟在湖里区湖边水库片区（金盛路与金湫路交叉口西北），五栋纯板式高层、2 梯 2 户（网易房产介绍）；
 // 户型照吉屋网「华润建发湖畔润璟 E 户型 170 ㎡」开发商户型图（东西镜像，入户门对着电梯厅）：南面 6 米多宽横厅落地窗、南北双阳台、双套房（主卧套房带浴缸 + 次卧套房），
@@ -5,8 +6,8 @@
 // 游戏地图（map.json）小区名在 (7515, −5292)，湖边水库的水面在它西北 350～550 米：楼转到南立面（客厅、南阳台、次卧套房）正对湖
 // 外立面没找到实景照片：照开发商效果图的样子——浅米灰石材感外墙 + 大玻璃 + 香槟金竖线条，顶上一圈框架
 // 进出：楼北面大堂按 F「坐电梯」到 25 楼电梯厅；电梯口按 F 下楼
-import {makeFlat, makeWinLights, makeYardLights, FURN, makeWarp, OLDHOME, OLDLOOK} from './home_flat.js?v=807';
-import {sharedUI} from './mall_act.js?v=807';
+import {makeFlat, makeWinLights, makeYardLights, FURN, makeWarp, OLDHOME, OLDLOOK} from './home_flat.js?v=808';
+import {sharedUI} from './mall_act.js?v=808';
 
 const FH = 3.15, BASE = .6, NF = 32, FL = 24, UW = 16, CU = [16, 20], L = 36, DU = 9.75, LB = [14, 22];
 // 层高、勒脚、层数、2501 在第 25 层（下标 24）、一户宽、核心筒、楼长、楼深（北阳台另外伸出去）、25 楼电梯厅 u 范围
@@ -188,9 +189,14 @@ export function makeHupan(ctx) {
       f.rigid(12.45, 3.3, () => {const tb = fr(12.45, 2.9, 'N'); FURN.table(tb, {w: .8, d: .8, c: '#efece6', top: '#e4ddd2'}); FURN.chair(tb, 0, 1.12, '#b89c7c'); FURN.chair(fr(12.45, 3.7, 'S'), 0, 1.12, '#b89c7c'); tb.C(0, .4, .05, .75, .9, '#d8e4e8', 10); tb.S(0, .95, .4, .07, '#c86a6a', 1.3);});   // 窗边看湖小圆桌、两把椅子
       FURN.plant(fr(13.0, .55, 'W'), 0, 0, {s: 1.6, pot: '#3a3a3a', leaf: '#3f6f3a'}); FURN.plant(fr(7.5, 5.8, 'E'), 0, 0, {s: 1.3, pot: '#d8d2c6', leaf: '#4f7a44'});}
     FURN.sofa(fr(12.3, 1.95, 'S'), {w: .9, c: '#7a6a5a', leg: '#2a2a2a', d: .85, pil: ['#e8dcc4', '#e8dcc4']}); FURN.floorLamp(fr(13.0, 2.3, 'S'), 0, 0, {c: '#b9a27a'});
-    rugTex(f, OLDLOOK ? 8.9 : 9.15, OLDLOOK ? 3.2 : 3.35, OLDLOOK ? 2.6 : 3.8, OLDLOOK ? 3.4 : 4.6, 0, (q, w, h) => {q.fillStyle = '#d8cfc0'; q.fillRect(0, 0, w, h); q.strokeStyle = '#8a7a66'; q.lineWidth = 6; q.strokeRect(10, 10, w - 20, h - 20); q.lineWidth = 2; q.strokeRect(20, 20, w - 40, h - 40);
+    rugTex(f, OLDLOOK ? 8.9 : 9.15, OLDLOOK ? 3.2 : 3.35, OLDLOOK ? 2.6 : 3.8, OLDLOOK ? 3.4 : 4.6, 0, (q, w, h) => {if(refinedHome)return rugPattern(q,w,h,'#b9b5a6','#f1dfbb');q.fillStyle = '#d8cfc0'; q.fillRect(0, 0, w, h); q.strokeStyle = '#8a7a66'; q.lineWidth = 6; q.strokeRect(10, 10, w - 20, h - 20); q.lineWidth = 2; q.strokeRect(20, 20, w - 40, h - 40);
       q.strokeStyle = 'rgba(110,96,80,.55)'; q.lineWidth = 3; for (let i = -6; i < 12; i++) {q.beginPath(); q.moveTo(i * 30, 24); q.lineTo(i * 30 + (h - 48), h - 24); q.stroke(); q.beginPath(); q.moveTo(i * 30 + (h - 48), 24); q.lineTo(i * 30, h - 24); q.stroke();}
       q.fillStyle = '#b07a52'; for (const [x, y] of [[.5, .25], [.5, .5], [.5, .75]]) {q.beginPath(); q.moveTo(w * x, h * y - 16); q.lineTo(w * x + 16, h * y); q.lineTo(w * x, h * y + 16); q.lineTo(w * x - 16, h * y); q.fill();}});
+    if(refinedHome){
+      const a=fr(10.6,3.35,'W');
+      a.pad(-1.54,-.66,.52,.554,1.72,2.12,'#456669');
+      for(const t of [1.77,2.04])a.B(-1.5,-.7,.554,.557,t,t+.012,'#e3d1a4');
+    }
     // 沙发后面的边柜（花瓶、书、相框、香薰）
     {const cs = fr(10.98, 3.2, 'W'); FURN.counter(cs, {w: 2.0, d: .36, h: .78, body: '#8a6a4a', top: '#6a4e36'}); cs.C(-.7, .18, .07, .78, 1.12, '#e8e4dc', 12); cs.S(-.7, 1.2, .18, .09, '#c8a0a8', 1.4);
       cs.B(-.25, .05, .78, .82, .06, .3, '#3a4a5a'); cs.B(-.22, .02, .82, .85, .08, .28, '#d8c8a8'); cs.B(.25, .45, .78, 1.0, .2, .22, '#b9a27a'); cs.B(.27, .43, .8, .98, .222, .224, '#e8d8c0'); cs.C(.75, .16, .05, .78, .9, '#2a2a2a', 10); for (const x of [.7, .78]) cs.C(x, .16, .004, .9, 1.1, '#8a6a4a', 3);}

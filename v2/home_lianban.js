@@ -1,11 +1,12 @@
+import {refinedHome, accent} from './residence_finish.js?v=808';
 // ---------- 莲坂小区 13 号楼 402（生图建模 · 房地产一期 ①，2026-12-10）----------
 // 现实：莲坂小区是 1990 年代的 6 层楼梯房小区（思明 · 湖滨南路一带）。同片区挂牌「莲坂地铁口 2 房南北通透」62.81 ㎡（方案见 docs/会话笔记/房地产-一期方案.md）
 // 游戏地图这一片的 OSM 楼块都是后来的高层，中间有块绿地；整栋楼自己盖：长 18.4 × 深 8 米，一梯两户，6 层，南面阳台、北面单元门
 // 外立面：米白马赛克砖 + 每层一道灰色腰线，窗户全装老式防盗网（外挑铁笼），阳台晾衣杆，屋顶水箱、太阳能热水器
 // 402 室内（home_flat.js 搭，户型 home_plans.js PLANS.lianban）：瓷砖地、淡绿墙裙、木家具、吊扇；楼道是水磨石地、对门贴着春联
 // 进出：北面单元门按 F「上楼」（过场），到 4 楼楼梯间；楼梯口按 F 下楼
-import {makeFlat, makeWinLights, makeYardLights, FURN, makeWarp, OLDHOME} from './home_flat.js?v=807';
-import {sharedUI} from './mall_act.js?v=807';
+import {makeFlat, makeWinLights, makeYardLights, FURN, makeWarp, OLDHOME} from './home_flat.js?v=808';
+import {sharedUI} from './mall_act.js?v=808';
 
 export const SITE = {x: 2316, z: -4624, a: 0};   // 楼的西南角（阳台不算）；a = 0：楼长边朝东西，南面是阳台
 const FH = OLDHOME ? 2.9 : 3.15, BASE = .45, L = 18.4, D = 8, NF = 6, SU = [7.8, 10.6];   // 层高、勒脚、楼长、楼深、层数、楼梯间 u 范围（L、D、SU 是老户型尺寸，下面的 W 换成放大后的）
@@ -160,6 +161,10 @@ export function makeLianban(ctx) {
     FURN.wardrobe(fr(3.55, 1.7, 'W'), {w: 1.6, c: '#9a6b45'});
     picture(.1, 2.0, 1.6, .9, .6, 'E', (q, w, h) => {q.fillStyle = '#8a5a3a'; q.fillRect(0, 0, w, h); q.fillStyle = '#e8dcc8'; q.fillRect(12, 12, w - 24, h - 24); q.fillStyle = '#c84a4a'; q.fillRect(w * .3, h * .3, w * .16, h * .5); q.fillStyle = '#2a2a2a'; q.fillRect(w * .52, h * .28, w * .16, h * .52); q.fillStyle = '#f0d8c0'; q.beginPath(); q.arc(w * .38, h * .26, 12, 0, 6.3); q.arc(w * .6, h * .24, 12, 0, 6.3); q.fill();});
     // 客厅：木沙发 + 功夫茶几、电视柜 + 电视、方桌红塑料凳、冰箱、挂历、山水画
+    if(refinedHome){
+      accent(fr(3.655,1.8,'E'),2.48,2.52,'#744933','#d3c6ae');
+      FURN.rug(fr(4.08,1.8,'E'),{w:2.21,d:1.93,c:'#795447'});
+    }
     FURN.sofaWood(fr(3.65, 1.8, 'E'), {w: 1.8, cush: '#a9b79a'}); FURN.teaTable(fr(4.55, 1.8, 'E'));
     const ts = fr(7.75, 1.8, 'W'); FURN.tvStand(ts, {w: 1.2, h: .5}); FURN.tvBox(ts, {w: .8, h: .48, y: .5}); f.addTV(7.75 - .17, 1.8, .805, .76, .44, 'W');
     const dt = fr(6.4, .35, 'N'); FURN.table(dt, {w: .8, d: .8, c: '#8a5a3a'}); FURN.stool(dt, -.6, .4); FURN.stool(dt, .6, .4); FURN.stool(dt, 0, 1.0, '#2f6fae');

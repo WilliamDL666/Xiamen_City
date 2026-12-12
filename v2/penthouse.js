@@ -1,4 +1,5 @@
-import {homeMirror} from './home_mirror.js?v=807';
+import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=808';
+import {homeMirror} from './home_mirror.js?v=808';
 // ---------- 帝景苑最高那栋：顶层整层一户的大平层（坐电梯上去，第一人称走进去，屋里很多东西能按 F 互动）----------
 // 参照（必应图片里的帝景苑室内照片）：
 //   · CCD「福建豪宅 厦门帝景苑 713㎡ 大平层」：暖米色石材、客厅大圆形吊顶 + 环形吊灯、弧形灰沙发、圆茶几圆地毯、落地玻璃看海
@@ -9,8 +10,8 @@ import {homeMirror} from './home_mirror.js?v=807';
 // 平面在自己的坐标里：x 横向，z 朝海为正，y 从地板算起；整组按塔楼位置、朝海方向摆到世界里。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {buildUpper} from './penthouse_up.js?v=807';
-import {makePlayer, filmList} from './media.js?v=807';   // 影音室放片（玩法设计）
+import {buildUpper} from './penthouse_up.js?v=808';
+import {makePlayer, filmList} from './media.js?v=808';   // 影音室放片（玩法设计）
 
 export function makePenthouse(ctx, T) {
   const {THREE, scene, W, ground} = ctx;
@@ -43,7 +44,7 @@ export function makePenthouse(ctx, T) {
   // （原来画石纹的 veins 不用了：玩具风不要照片质感）
   const veins = (q, x0, y0, w, h, n, col, lw) => {q.strokeStyle = col; for (let k = 0; k < n; k++) {q.lineWidth = lw * (.4 + rn()); q.beginPath(); let x = x0 + rn() * w, y = y0; q.moveTo(x, y); while (y < y0 + h) {const nx = x + (rn() - .5) * w * .35, ny = y + h * (.12 + rn() * .1); q.quadraticCurveTo(x + (rn() - .5) * w * .3, (y + ny) / 2, nx, ny); x = nx; y = ny;} q.stroke();}};
   // 客厅餐厅：1.2 米见方的暖白大理石板，灰金色纹理对纹拼（四块镜像），细缝
-  const marbleFloorT = tex(cvs(512, 512, (q, w, h) => {      // 玩具风：浅暖色大方砖（1.2 米），四块深浅交错，每块中间一圈柔光，砖缝暖灰（不画石纹）
+  const marbleFloorT = tex(cvs(512, 512, (q, w, h) => {if(refinedHome)return stone(q,w,h);      // 玩具风：浅暖色大方砖（1.2 米），四块深浅交错，每块中间一圈柔光，砖缝暖灰（不画石纹）
     for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) {const x = a * 256, y = b * 256; q.fillStyle = (a + b) % 2 ? 'hsl(36,32%,86%)' : 'hsl(38,30%,89%)'; q.fillRect(x, y, 256, 256);
       const gr = q.createRadialGradient(x + 128, y + 128, 30, x + 128, y + 128, 190); gr.addColorStop(0, 'rgba(255,252,244,.55)'); gr.addColorStop(1, 'rgba(255,252,244,0)'); q.fillStyle = gr; q.fillRect(x, y, 256, 256);
       q.fillStyle = 'rgba(255,255,255,.5)'; q.fillRect(x + 6, y + 6, 244, 3); q.fillStyle = 'rgba(150,130,105,.18)'; q.fillRect(x + 6, y + 247, 244, 3);}
@@ -52,7 +53,7 @@ export function makePenthouse(ctx, T) {
   const herringT = tex(cvs(256, 256, (q, w, h) => {q.fillStyle = '#7a5434'; q.fillRect(0, 0, w, h); const L = 64, Wd = 16, PAL = ['#c08a58', '#b07a4a', '#cc9866', '#a87146'];   // 玩具风人字拼：三四种木色的板条 + 深色缝，不画木纹噪点
     let n = 0; for (let y = -L; y < h + L; y += Wd) for (let x = -L; x < w + L; x += L) for (const s of [0, 1]) {q.save(); q.translate(x + s * Wd, y + s * Wd); q.rotate(s ? -Math.PI / 4 : Math.PI / 4); q.fillStyle = PAL[(n++ * 7) % 4]; q.fillRect(1, 1, L - 2, Wd - 2); q.fillStyle = 'rgba(255,240,215,.25)'; q.fillRect(1, 1, L - 2, 2); q.restore();}}), [1 / 1.6, 1 / 1.6]);
   // 胡桃木饰面：竖向木纹，凹槽，嵌一条细铜线
-  const veneerT = tex(cvs(256, 256, (q, w, h) => {q.fillStyle = '#7d5638'; q.fillRect(0, 0, w, h);   // 玩具风胡桃木饰面：纯色大板 + 竖向凹槽（深缝 + 亮边），正中一条细铜线
+  const veneerT = tex(cvs(256, 256, (q, w, h) => {if(refinedHome)return oak(q,w,h,'#74503c');q.fillStyle = '#7d5638'; q.fillRect(0, 0, w, h);   // 玩具风胡桃木饰面：纯色大板 + 竖向凹槽（深缝 + 亮边），正中一条细铜线
     for (let x = 0; x < w; x += 64) {q.fillStyle = '#5a3a24'; q.fillRect(x, 0, 4, h); q.fillStyle = 'rgba(255,225,190,.22)'; q.fillRect(x + 4, 0, 2, h);}
     q.fillStyle = 'rgba(255,220,180,.08)'; q.fillRect(0, 0, w, h * .45); q.fillStyle = '#d4ad62'; q.fillRect(126, 0, 3, h);}));
   // 琥珀玉石（背光）：一圈圈流纹
@@ -76,9 +77,9 @@ export function makePenthouse(ctx, T) {
   }));
   const rugBedT = tex(cvs(256, 256, (q, w, h) => {q.fillStyle = '#9fa6ad'; q.fillRect(0, 0, w, h); q.strokeStyle = 'rgba(230,225,215,.5)'; q.lineWidth = 3; for (let k = 0; k < 7; k++) {q.beginPath(); q.moveTo(0, 30 + k * 34 + rn() * 10); q.bezierCurveTo(80, rn() * 256, 170, rn() * 256, 256, 30 + k * 34); q.stroke();} q.strokeStyle = '#e6dfd2'; q.lineWidth = 10; q.strokeRect(5, 5, 246, 246);}));
   // 三幅画：金箔圆、深蓝海、水墨山（鹭岛）
-  const artGold = tex(cvs(256, 192, (q, w, h) => {q.fillStyle = '#ede3d1'; q.fillRect(0, 0, w, h); for (const [c, x, y, r] of [['#c9a35a', 95, 92, 60], ['#2c4466', 168, 108, 46], ['#e0c27a', 196, 54, 24], ['#8aa29a', 62, 140, 28]]) {q.globalAlpha = .85; q.fillStyle = c; q.beginPath(); q.arc(x, y, r, 0, 7); q.fill();} q.globalAlpha = 1; q.strokeStyle = '#a8864a'; q.lineWidth = 10; q.strokeRect(0, 0, w, h);}));
-  const artSea = tex(cvs(256, 192, (q, w, h) => {const gr = q.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#dfe7ea'); gr.addColorStop(.5, '#7fa3b6'); gr.addColorStop(1, '#1f3d5c'); q.fillStyle = gr; q.fillRect(0, 0, w, h); for (let k = 0; k < 30; k++) {q.strokeStyle = `rgba(255,255,255,${.1 + rn() * .3})`; q.lineWidth = 1 + rn() * 3; q.beginPath(); const y = 90 + rn() * 100; q.moveTo(0, y); q.bezierCurveTo(80, y - 10, 170, y + 10, 256, y); q.stroke();} q.fillStyle = '#f2d39a'; q.beginPath(); q.arc(190, 70, 16, 0, 7); q.fill(); q.strokeStyle = '#2b2b2b'; q.lineWidth = 10; q.strokeRect(0, 0, w, h);}));
-  const artInk = tex(cvs(256, 192, (q, w, h) => {q.fillStyle = '#f1ebdd'; q.fillRect(0, 0, w, h); for (let k = 0; k < 4; k++) {const y0 = 70 + k * 28, a = .18 + k * .16; q.fillStyle = `rgba(40,40,40,${a})`; q.beginPath(); q.moveTo(0, h); let x = 0; q.lineTo(0, y0 + 30); while (x < w) {x += 20 + rn() * 30; q.lineTo(x, y0 + (rn() - .5) * 60);} q.lineTo(w, h); q.fill();}
+  const artGold = tex(cvs(refinedHome?512:256, refinedHome?384:192, (q, w, h) => {if(refinedHome)return coast(q,w,h,0);q.fillStyle = '#ede3d1'; q.fillRect(0, 0, w, h); for (const [c, x, y, r] of [['#c9a35a', 95, 92, 60], ['#2c4466', 168, 108, 46], ['#e0c27a', 196, 54, 24], ['#8aa29a', 62, 140, 28]]) {q.globalAlpha = .85; q.fillStyle = c; q.beginPath(); q.arc(x, y, r, 0, 7); q.fill();} q.globalAlpha = 1; q.strokeStyle = '#a8864a'; q.lineWidth = 10; q.strokeRect(0, 0, w, h);}));
+  const artSea = tex(cvs(refinedHome?512:256, refinedHome?384:192, (q, w, h) => {if(refinedHome)return coast(q,w,h,1);const gr = q.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#dfe7ea'); gr.addColorStop(.5, '#7fa3b6'); gr.addColorStop(1, '#1f3d5c'); q.fillStyle = gr; q.fillRect(0, 0, w, h); for (let k = 0; k < 30; k++) {q.strokeStyle = `rgba(255,255,255,${.1 + rn() * .3})`; q.lineWidth = 1 + rn() * 3; q.beginPath(); const y = 90 + rn() * 100; q.moveTo(0, y); q.bezierCurveTo(80, y - 10, 170, y + 10, 256, y); q.stroke();} q.fillStyle = '#f2d39a'; q.beginPath(); q.arc(190, 70, 16, 0, 7); q.fill(); q.strokeStyle = '#2b2b2b'; q.lineWidth = 10; q.strokeRect(0, 0, w, h);}));
+  const artInk = tex(cvs(refinedHome?512:256, refinedHome?384:192, (q, w, h) => {if(refinedHome)return coast(q,w,h,2);q.fillStyle = '#f1ebdd'; q.fillRect(0, 0, w, h); for (let k = 0; k < 4; k++) {const y0 = 70 + k * 28, a = .18 + k * .16; q.fillStyle = `rgba(40,40,40,${a})`; q.beginPath(); q.moveTo(0, h); let x = 0; q.lineTo(0, y0 + 30); while (x < w) {x += 20 + rn() * 30; q.lineTo(x, y0 + (rn() - .5) * 60);} q.lineTo(w, h); q.fill();}
     q.fillStyle = '#b3261e'; q.fillRect(214, 20, 14, 14); q.fillStyle = '#333'; q.font = '20px KaiTi,serif'; q.fillText('鹭', 216, 60); q.fillText('岛', 216, 82); q.strokeStyle = '#6b4a31'; q.lineWidth = 10; q.strokeRect(0, 0, w, h);}));
   // 影音墙上的「电影」：几段厦门风光动画（鹭江夜色、鼓浪屿日落、环岛路、白鹭）
   const movC = document.createElement('canvas'); movC.width = 512; movC.height = 272; const mq = movC.getContext('2d');
@@ -144,6 +145,12 @@ export function makePenthouse(ctx, T) {
   const darkM = M({color: '#2b2d31', roughness: .4});
   const linenM = M({color: '#e8e0d2', roughness: .95, emissive: '#4a463e', emissiveIntensity: .12});
   const duvetM = M({color: '#d9cfc0', roughness: .95, emissive: '#3a342a', emissiveIntensity: .12});
+  if(refinedHome){
+    for(const t of [rugLivT,rugBedT]) weave(t.image.getContext('2d'),t.image.width,t.image.height);
+    const fabric=tex(cvs(256,256,linen));
+    for(const m of [sofaM,camelM,velvetM]) m.map=fabric;
+    floorM.roughness=.29;
+  }
   const rugLivM = M({map: rugLivT, roughness: 1, emissive: '#3c372e', emissiveIntensity: .08}, false);
   const rugBedM = M({map: rugBedT, roughness: 1, emissive: '#2c2f33', emissiveIntensity: .08}, false);
   const greenM = M({color: '#4f8f45', roughness: .9, flatShading: true, emissive: '#16300f', emissiveIntensity: .3});
@@ -234,7 +241,9 @@ export function makePenthouse(ctx, T) {
       add(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(x, y + .2 * s, z), new THREE.Vector3(x, y + .7 * s, z), new THREE.Vector3(ex, y + .62 * s, ez)), 6, .008, 4), greenM);
       for (let f = 0; f < 5; f++) sph(x + (ex - x) * (.4 + f * .15), y + (.66 - f * .03) * s, z + (ez - z) * (.4 + f * .15), .045 * s, k ? petalM : pinkM, 1, .5, 1, 0);}
     sph(x, y + .24 * s, z, .1 * s, greenM, 1.4, .3, 1.4, 0);};
-  const plant = (x, z, s = 1) => {cyl(x, z, .42 * s, .32 * s, 0, .8 * s, whiteM, 18); sph(x, 1.5 * s, z, .8 * s, greenM, 1, 1.3, 1); sph(x + .3 * s, 2.1 * s, z - .2 * s, .5 * s, greenM); blk(x - .5 * s, x + .5 * s, z - .5 * s, z + .5 * s);};
+  const plant = (x, z, s = 1) => {cyl(x, z, .42 * s, .32 * s, 0, .8 * s, whiteM, 18); if(refinedHome){
+    cyl(x,z,.39*s,.39*s,.795*s,.815*s,walnutM,18);add(crown(THREE,x,.81*s,z,s),greenM);
+  }else{ sph(x, 1.5 * s, z, .8 * s, greenM, 1, 1.3, 1); sph(x + .3 * s, 2.1 * s, z - .2 * s, .5 * s, greenM);} blk(x - .5 * s, x + .5 * s, z - .5 * s, z + .5 * s);};
   const books = (x, y, z, n, rot = 0) => {for (let k = 0; k < n; k++) add(new THREE.BoxGeometry(.32 - k * .03, .04, .24 - k * .02).rotateY(rot + k * .2).translate(x, y + .02 + k * .042, z), [camelM, navyM, whiteM, darkM][k % 4]);};
   const lamp = (x, y, z) => {cyl(x, z, .1, .14, y, y + .4, brassM, 14); cyl(x, z, .2, .26, y + .4, y + .7, linenM, 20); disc(x, z, .19, y + .41, globeM, 16);};
 
@@ -281,6 +290,19 @@ export function makePenthouse(ctx, T) {
   {add(new THREE.RingGeometry(6.1, 6.45, 96).rotateX(Math.PI / 2).translate(0, HH - .04, LZ), coveM);
     add(new THREE.CircleGeometry(6.1, 96).rotateX(Math.PI / 2).translate(0, HH - .03, LZ), whiteM);
     add(new THREE.CylinderGeometry(6.45, 6.45, .3, 96, 1, true).translate(0, HH - .2, LZ), veneerM);
+    if(refinedHome){
+      // 三层灯环的拉索、切面吊坠和半透感珠头，按铜件和原灯带材质合批。
+      for(const [r,drop,n] of [[1.9,1.6,48],[1.3,1.85,32],[.75,2.05,24]]){
+        for(let i=0;i<n;i++){
+          const a=i*Math.PI*2/n,x=r*Math.cos(a),z=LZ+r*Math.sin(a),y=HH-drop;
+          const len=.085+.115*(.5+.5*Math.cos(a*6));
+          if(i%(n/4)===0)cyl(x,z,.009,.009,y,HH-.04,brassM,5);
+          cyl(x,z,.018,.022,y-.09-len,y-.06,brassM,5);
+          const bead=new THREE.OctahedronGeometry(.038);
+          add(bead.scale(1,1.9,1).translate(x,y-len-.12,z),i%3?coveM:brassM);
+        }
+      }
+    }
     for (const [rr, y] of [[1.9, HH - 1.6], [1.3, HH - 1.85], [.75, HH - 2.05]]) {add(new THREE.TorusGeometry(rr, .06, 8, 80).rotateX(Math.PI / 2).translate(0, y, LZ), brassM); add(new THREE.TorusGeometry(rr, .035, 8, 80).rotateX(Math.PI / 2).translate(0, y - .07, LZ), coveM);}
     for (let k = 0; k < 6; k++) {const a = k / 6 * 6.283, r = k % 2 ? 1.3 : 1.9; cyl(Math.cos(a) * r, LZ + Math.sin(a) * r, .006, .006, HH - (k % 2 ? 1.85 : 1.6), HH, steelM, 4);}
     disc(0, LZ, 4.7, .025, rugLivM, 72);
@@ -883,7 +905,7 @@ export function makePenthouse(ctx, T) {
       seat({kind: 'sit', x: TTX - .6, z: TTZ - .95, dy: -.6, face: [.3, 1], pitch: -.35, out: [TTX - .6, TTZ - 1.7]});
       if (window.xmUI && xmUI.hold) xmUI.hold('tea'); if (ctx.panelMode) ctx.panelMode('tea', true);   // 玩法设计：C 模式藏底栏、右侧 HUD（jobs.js）
         // UI设计 12-03：小游戏开着时弹窗排队、教学卡藏起来
-      import('./tea.js?v=807').then(m => m.openTea({scene: true, tea: '安溪铁观音', toast, onEnd: g => {
+      import('./tea.js?v=808').then(m => m.openTea({scene: true, tea: '安溪铁观音', toast, onEnd: g => {
         if (window.xmUI && xmUI.release) xmUI.release('tea'); if (ctx.panelMode) ctx.panelMode('tea', false);
         if (g.quit) {toast('这泡不泡了', `做完 ${g.steps || 0} 步 · ${g.score || 0} 分 · 不算数 · F 起身`); return;}
         ctx.emit?.('play_result', {id: 'tea', score: g.score});
