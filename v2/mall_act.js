@@ -1,3 +1,4 @@
+import {itemArt,itemPic} from './item_art.js?v=834';
 // ---------- 商场店里能交互（生图建模 2026-12-10，总策划转用户：「商场里的影城，电玩城，餐厅什么的都需要可以交互的」）----------
 // 范围：万象城、SM 一期、SM 二期所有能走进去的店。宿主（mixc_in.js / sm_in.js / sm2_in.js）把店的位置交过来，这里统一做：
 //   · 门口和店里的提示「按 E · 点餐 / 买票 / 买币 / 抓娃娃 / 逛逛」，按 E 弹出这家店的面板（和电梯楼层面板同一套 .xmgate 样式，数字键或点按钮）
@@ -9,8 +10,8 @@
 //   · 商店：服装、运动店买了当场穿上（ctx.wear.set）并进背包；周大福首饰、超市零食日用品进背包（能吃的直接走 food）
 // 宿主坐标：spots 全在宿主本地坐标（toW 换到世界），y 是本地楼面高度；F = {ox, oz, tx, tz, nx, nz}，n 朝店里，店的范围 u ∈ [u0, u1]、v ∈ [v0, v1]
 // 调试：ctx.mallAct = {list(), run(i)}（qa 用来逐家按一遍）
-import {makeRacer} from './pcgame.js?v=833';
-import {makePlayer, filmList} from './media.js?v=833';
+import {makeRacer} from './pcgame.js?v=834';
+import {makePlayer, filmList} from './media.js?v=834';
 
 const FONT = '"Microsoft YaHei","PingFang SC","SimHei",sans-serif';
 const F_ = (n, p, st, dish, id) => ({n, p, st, dish, kind: 'food', id});
@@ -58,7 +59,7 @@ export function makeMallAct(ctx, o) {
   // ================= 面板 =================
   function menu(s, title, items, sub = '') {
     UI.open(`<div class="hd"><h2><i>${esc(s.icon || '🍽')}</i>${esc(title)}</h2></div><button class="x" title="关闭（Esc）">✕</button><div class="sub"><b>${esc(sub || s.shop.name)}</b><span class="mn">手里 ¥${ctx.wallet ? ctx.wallet.money : '—'}</span></div>
-<div class="grid">${items.map((it, k) => `<button class="st" data-k="${k}"><kbd>${k + 1}</kbd><span class="tx"><b>${esc(it.n)}</b><small>${esc(it.sub || (it.p ? '¥' + it.p : '免费') + (it.st > 0 ? ' · 体力 +' + it.st : ''))}</small></span></button>`).join('')}</div>
+<div class="grid">${items.map((it, k) => `<button class="st" data-k="${k}"><kbd>${k + 1}</kbd>${it.art ? `<img src="${it.art}" alt="" style="width:clamp(34px,5vw,56px);aspect-ratio:1;object-fit:contain;flex:none">` : itemPic(it.id||"",51,it.n)}<span class="tx"><b>${esc(it.n)}</b><small>${esc(it.sub || (it.p ? '¥' + it.p : '免费') + (it.st > 0 ? ' · 体力 +' + it.st : ''))}</small></span></button>`).join('')}</div>
 <div class="ft" style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;opacity:.75"><span>点一下或按数字键</span><span><kbd>Esc</kbd> 关闭</span></div>`, k => {const it = items[k]; if (it) (it.act || (() => order(s, it)))();});
   }
   function order(s, it) {
@@ -142,7 +143,11 @@ export function makeMallAct(ctx, o) {
       g.beginPath(); g.moveTo(C.x - 10, C.y + 4); g.lineTo(C.x - a, C.y + 26); g.moveTo(C.x + 10, C.y + 4); g.lineTo(C.x + a, C.y + 26); g.lineWidth = 4; g.stroke();
       if (C.grab) {C.grab.x = C.x; C.grab.y = C.y + 30; drawToy(C.grab);}
       g.fillStyle = '#7ef9ff'; g.font = `bold 18px ${FONT}`; g.fillText(C.st === 'move' ? `← → 移动爪子 · 空格下爪 · ${Math.ceil(C.t)} 秒` : C.st === 'win' ? '抓到啦！' : C.st === 'lose' ? '差一点…… 没抓住' : '……', 30, H - 4);};
-    const drawToy = t => {g.fillStyle = PLUSH[t.k][1]; g.beginPath(); g.arc(t.x, t.y, t.r, 0, 7); g.fill(); g.beginPath(); g.arc(t.x - t.r * .6, t.y - t.r * .8, t.r * .35, 0, 7); g.arc(t.x + t.r * .6, t.y - t.r * .8, t.r * .35, 0, 7); g.fill();
+    const sprites=PLUSH.map((_,i)=>{const img=new Image();img.src=itemArt('plush_'+i);return img;});
+    const drawToy = t => {
+      const img=sprites[t.k];
+      if(img.naturalWidth){const r=t.r*1.296;g.drawImage(img,t.x-r,t.y-r,2*r,2*r);return;}
+      g.fillStyle = PLUSH[t.k][1]; g.beginPath(); g.arc(t.x, t.y, t.r, 0, 7); g.fill(); g.beginPath(); g.arc(t.x - t.r * .6, t.y - t.r * .8, t.r * .35, 0, 7); g.arc(t.x + t.r * .6, t.y - t.r * .8, t.r * .35, 0, 7); g.fill();
       g.fillStyle = '#222'; g.beginPath(); g.arc(t.x - 7, t.y - 3, 2.5, 0, 7); g.arc(t.x + 7, t.y - 3, 2.5, 0, 7); g.fill();};
     const step = dt => {
       if (C.st === 'move') {C.t -= dt; const v = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0); C.x = Math.max(50, Math.min(W - 60, C.x + v * 160 * dt)); if (C.t <= 0) C.st = 'down';}

@@ -4,11 +4,21 @@
 //   南侧（朝海）：台球 + 中秋博饼（厦门的博饼规则）、客房、健身房（跑步机、沙袋）
 //   中间：旋转楼梯、电梯厅、空中酒吧
 // 坐标同 penthouse.js：x 横向，z 朝海为正；y 从一楼地板算起，二楼地板在 U0。
-import {homeMirror} from './home_mirror.js?v=833';
+import {homeMirror} from './home_mirror.js?v=834';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makePCs} from './pcdesk.js?v=833';
-import {makePlayer, MEDIA} from './media.js?v=833';   // KTV 伴奏（玩法设计）   // 电竞房四台电脑：游戏桌面 + 四个小游戏（玩法设计）
+import {makePCs} from './pcdesk.js?v=834';
+import {makePlayer, MEDIA} from './media.js?v=834';   // KTV 伴奏（玩法设计）   // 电竞房四台电脑：游戏桌面 + 四个小游戏（玩法设计）
 
+import {itemArt} from './item_art.js?v=834';
+function showMooncake(name) {
+  const src=itemArt(name);
+  if(!src)return;
+  document.getElementById('xmMooncake')?.remove();
+  const icon=new Image();icon.id='xmMooncake';icon.src=src;icon.alt=name;
+  icon.style.cssText='position:fixed;left:50%;top:20%;width:min(16vw,109px);z-index:98;pointer-events:none;transform:translate(-50%,-50%);filter:drop-shadow(0 6px 9px #773a2055)';
+  document.body.append(icon);
+  setTimeout(()=>icon.remove(),2450);
+}
 export function buildUpper(K) {
   const {THREE, ctx, G, add, box, cyl, sph, disc, strip, shapeOf, ring, inRR, M, tex, cvs, rn, ht, hs, R, HH, CX, CZ0, CZ1, U0, UC, SX, SZ, SR0, SR1, HOLE, A0, TOT, PIE, Yf, W2L} = K;
   const {floorM, woodFloorM, wallM, veneerM, ceilM, walnutM, camelM, velvetM, whiteM, marbleM, darkStoneM, brassM, steelM, blackM, darkM, linenM, duvetM, tuftM, rugBedM, greenM, redM, orangeM, bottleM, bottleGM, mirrorM, downM, coveM, globeM, glassM, clearM, juiceM} = K.mats;
@@ -584,6 +594,7 @@ export function buildUpper(K) {
     if (!bobBest || r[1] > bobBest[1]) bobBest = r;
     // 奖的饼真的进背包：每种饼每天领一块，领过了照常判名次
     const gm = ctx.game, got = gm && gm.consume ? gm.consume({n: r[2], kind: 'bag', id: r[2], daily: 1, where: '帝景苑', key: '帝景苑·博饼·' + r[2], d: '中秋博饼博到「' + r[0] + '」奖的饼'}) : {ok: false, why: 'none'};
+    showMooncake(r[2]);
     const cakeTxt = got.ok ? `奖一块${r[2]}（放进背包了）` : got.why === 'daily' ? `今天的${r[2]}已经领过了` : `奖一块${r[2]}`;
     K.toast(`博到「${r[0]}」！`, `骰子：${face} · ${cakeTxt}${r[1] >= 8 ? ' · 中状元了！' : ''}`); if (r[1] >= 8) {const a = AC(); if (a) for (let k = 0; k < 6; k++) snd([523, 659, 784, 1046, 784, 1046][k], a.currentTime + k * .12, .3, .15, 'triangle');}
     K.emit('bobing');}

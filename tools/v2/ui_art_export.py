@@ -24,7 +24,7 @@ SPOT_NAMES = {
     'sxc': '厦门大学 · 上弦场', 'xxm': '厦门大学 · 西校门', 'srl': '嘉庚楼群 · 颂恩楼', 'frh': '芙蓉湖', 'nptsi': '南普陀寺', 'ywdq': '演武大桥', 'hqbwy': '华侨博物院',
     'smhx': '世茂海峡大厦', 'dgx': '双子塔灯光秀观景点', 'bcst': '白城沙滩', 'hlspt': '胡里山炮台', 'zzw': '珍珠湾', 'zcy': '曾厝垵', 'hzzx': '会展中心', 'hxdjy': '海峡大剧院',
     'ydh': '筼筜湖', 'blzgy': '白鹭洲公园', 'ydsy': '筼筜书院', 'xmz': '厦门站', 'kbsj': '凯宾斯基大酒店', 'bxly': '佰翔澜悦酒店', 'ylzx': '东渡邮轮中心',
-    'metro_jm': '地铁跨海 · 集美学村', 'ylzwy': '园林植物园', 'blzps': '白鹭洲音乐喷泉'}   # 后两个：缺图清单第 12 节补的
+    'metro_jm': '地铁跨海 · 集美学村', 'ylzwy': '园林植物园', 'blzpq': '白鹭洲音乐喷泉', 'cruise_gly':'邮轮 · 环鼓浪屿'}   # 后两个：缺图清单第 12 节补的
 # 一张图给好几个景点共用：地铁 1 号线 8 个站共用 spot_metro.png（缺图清单第 12 节）
 SHARED = {'metro': ['镇海路站', '中山公园站', '将军祠站', '文灶站', '湖滨东路站', '莲坂站', '莲花路口站', '吕厝站']}
 
@@ -42,6 +42,29 @@ def files(sub, prefix):
     d = os.path.join(SRC, sub)
     if not os.path.isdir(d): return []
     return sorted((f[len(prefix):-4], os.path.join(d, f)) for f in os.listdir(d) if f.startswith(prefix) and f.lower().endswith('.png'))
+
+def extra_sites(spot, stamp):
+    for key,name in SPOT_NAMES.items():
+        if os.path.isfile(os.path.join(OUT,'spot',key+'.jpg')):
+            spot[name]=key
+        if os.path.isfile(os.path.join(OUT,'stamp',key+'.png')):
+            stamp[name]=key
+
+def index_sites():
+    # 只导出景点映射，保留本地没有原始图稿的其他资产。
+    from pathlib import Path
+    module=Path(ROOT,'v2','ui_art.js')
+    lines=module.read_text(encoding='utf8').splitlines(keepends=True)
+    tables={}
+    for i,line in enumerate(lines):
+        for key in ('SPOT_ART','STAMP_ART'):
+            prefix='export const '+key+' = '
+            if line.startswith(prefix):
+                tables[key]=(i,json.loads(line[len(prefix):].split(';',1)[0]),prefix)
+    extra_sites(tables['SPOT_ART'][1],tables['STAMP_ART'][1])
+    for i,table,prefix in tables.values():
+        lines[i]=prefix+json.dumps(table,ensure_ascii=False)+';'+lines[i].split(';',1)[1]
+    module.write_bytes(''.join(lines).encode('utf8'))
 
 def main():
     total, rows, warn = 0, [], []
@@ -189,6 +212,7 @@ def main():
         if f.endswith('.webp') and f[:-5] not in npc: npc.append(f[:-5])
     for f in sorted(os.listdir(os.path.join(OUT, 'job'))):
         if f.endswith('.webp') and f[:-5] not in extra['job']: extra['job'].append(f[:-5])
+    extra_sites(spot, stamp)
     js = ('// 自动生成，别手改：python tools/v2/ui_art_export.py（UI设计）。游戏据此知道哪些插画已经有了，没有的照旧用占位\n'
           f'export const FOOD_HD = new Set({json.dumps(food)});   // assets/ui/food_hd/<id>.webp\n'
           f'export const NPC_ART = new Set({json.dumps(npc)});   // assets/ui/npc/<key>.webp\n'
@@ -213,4 +237,4 @@ def main():
     for w in warn: print('注意：', w)
 
 if __name__ == '__main__':
-    main()
+    index_sites() if '--sites-only' in sys.argv else main()
