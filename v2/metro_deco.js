@@ -7,8 +7,9 @@
 // 绘制：每站约 14 次（按材质合并 + 一张文字/广告图集）；贴图（地砖、工字砖、吊顶板、盲道）8 站共用
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
-import {METRO_CLEARANCE, cutClearance, clearanceCaps} from './metro_clearance.js?v=837';
+import {METRO_CLEARANCE, cutClearance, clearanceCaps} from './metro_clearance.js?v=838';
 
+import {embellishStation} from './metro_finish.js?v=838';
 export function makeMetroDeco(ctx) {
   const {THREE, cv, ctex} = ctx, MT = ctx.metro; if (!MT) return;
   const HC = -7, HP = -14, PW = 6, PL = 60, HALL_W = 11, CU = 32, CW = 11, LINE = MT.line.color;
@@ -43,7 +44,7 @@ export function makeMetroDeco(ctx) {
   const tactC = (() => {const [c, g] = cv(128, 128); g.fillStyle = '#e8b81a'; g.fillRect(0, 0, 128, 128); for (const x of [12, 44, 76, 108]) {g.fillStyle = '#c99b0e'; g.fillRect(x - 2, 0, 14, 128); g.fillStyle = '#f7d65a'; g.fillRect(x, 0, 6, 128);} return c;})();
   const mk = (c, o = {}) => Object.assign(new THREE.MeshStandardMaterial(Object.assign({color: c, roughness: .6, emissive: c, emissiveIntensity: .16, envMapIntensity: .15}, o)), {userData: {toy: true}});
   const mkT = (cnv, o = {}) => {const t = ctex(cnv, true); return Object.assign(new THREE.MeshStandardMaterial(Object.assign({color: '#ffffff', map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .16, roughness: .5, envMapIntensity: .15, side: THREE.DoubleSide}, o)), {userData: {toy: true}});};
-  const M = {
+  const base = {
     floor: mkT(floorC, {roughness: .22}), brick: mkT(brickC, {roughness: .8}), ceil: mkT(ceilC, {roughness: .5}), panel: mkT(panelC), tact: mkT(tactC, {roughness: .7}),
     white: mk('#f1efea'), rib: mk('#d3cdc1'), cream: mk('#e6dfd1'), dark: mk('#26292c', {emissiveIntensity: .08}), granite: mk('#5f5b56', {roughness: .3}), red: mk('#a3412f'),
     steel: mk('#c4c9cd', {metalness: .55, roughness: .3, emissiveIntensity: .22}), line: mk(LINE, {emissiveIntensity: .45}), lineLit: mk(LINE, {emissiveIntensity: 1.1}),
@@ -71,9 +72,13 @@ export function makeMetroDeco(ctx) {
     q.fillStyle = 'rgba(0,0,0,.25)'; q.fillRect(W - 92, H - 40, 80, 28); q.fillStyle = '#fff'; q.font = `20px ${FONT}`; q.textAlign = 'center'; q.fillText('广告', W - 52, H - 25);};
 
   let calls = 0;
-  for (const st of MT.stations) {
-    const T = THEME[st.name] || {el: '金', c: '#a3412f', sub: ''}, ACC = accent(T.c);
-    const idx = st.idx, ALL = MT.stations, prev = ALL[idx - 1], next = ALL[idx + 1];
+  for (const st of MT.all) st.finishDeco = () => {
+    const line = MT.lines[st.no-1], LINE = line.color;
+    const M={...base,line:mk(LINE,{emissiveIntensity:.35})};
+    const badge=String(st.no), transfer=st.change;
+    const link=transfer ? '换乘 '+transfer.no+' 号线' : '进站乘车';
+    const T = THEME[st.name] || {el: '金', c: LINE, sub: st.no===2?'鹭岛海韵':'鹭翔花城'}, ACC = accent(T.c);
+    const idx = st.idx, ALL = line.stations, prev = ALL[idx - 1], next = ALL[idx + 1];
     const grp = new THREE.Group(); grp.name = 'metroDeco'; st.grp.add(grp);
     // 屏蔽门玻璃（固定面板和门扇共用 metro.js 的 M.glass）调清：原来 #cfe6ee、不透明度 0.32，三层叠起来发白；改成更淡更透，看得见后面的车窗和车身
     for (const o of st.grp.children) if (o.isInstancedMesh && o.geometry.parameters && o.geometry.parameters.depth === .96 && o.material.transparent && !o.material.userData.psdClear) {
@@ -120,7 +125,7 @@ export function makeMetroDeco(ctx) {
       B(M.white, f - .015, f + .015, y0 + 2.3, y0 + 2.8, -PL, PL); B(M.line, f - sg * .02 - .006, f - sg * .02 + .006, y0 + 2.3, y0 + 2.35, -PL, PL); B(M.dark, v - sg * .05, v + sg * .16, y0 + 2.8, y0 + 2.86, -PL, PL);
       const side = st.tracks.find(t => t.side === sg), toward = side ? side.toward.replace(/（.*）/, '') : '';
       const R = reg(512, 128, q => {q.fillStyle = '#f6f4ef'; q.fillRect(0, 0, 512, 128); logo(q, 46, 64, 30); q.fillStyle = '#16181a'; q.fillRect(96, 22, 320, 84);
-        q.textAlign = 'center'; q.textBaseline = 'middle'; txt(q, '往 ' + toward, 256, 52, 34, '#ff8a2a', 'bold', 300); txt(q, st.name + ' · 屏蔽门', 256, 88, 20, '#ffcf9a', '', 300); txt(q, '1', 466, 64, 40, LINE);});
+        q.textAlign = 'center'; q.textBaseline = 'middle'; txt(q, '往 ' + toward, 256, 52, 34, '#ff8a2a', 'bold', 300); txt(q, st.name + ' · 屏蔽门', 256, 88, 20, '#ffcf9a', '', 300); txt(q, badge, 466, 64, 40, LINE);});
       for (let c = 0; c < TR.cars; c++) {const cu0 = -TR.len / 2 + CARL * (c + .5); for (const du of DOOR_U) {const cu = cu0 + du, d0 = cu - 1, d1 = cu + 1;
         SQ(R, {v: f - sg * .02, y: y0 + 2.57, u: cu, w: 1.5, h: .375, ry: sg > 0 ? -Math.PI / 2 : Math.PI / 2});
         B(M.dark, v - .07, v + .07, y0, y0 + 2.3, d0 - .1, d0 + .01); B(M.dark, v - .07, v + .07, y0, y0 + 2.3, d1 - .01, d1 + .1); B(M.dark, v - .07, v + .07, y0 + 2.2, y0 + 2.3, d0 - .1, d1 + .1);
@@ -144,7 +149,7 @@ export function makeMetroDeco(ctx) {
         q.fillStyle = '#f3e9d6'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.font = `bold 34px ${KAI}`; q.fillText(T.el, 512, 66);
         q.fillStyle = T.c; q.fillRect(0, 80, 1024, 240); q.fillStyle = '#f7f3ea'; q.fillRect(10, 90, 1004, 220); q.fillStyle = '#a3412f'; q.fillRect(10, 290, 1004, 20);
         logo(q, 92, 190, 54); q.textAlign = 'center'; q.textBaseline = 'middle'; txt(q, st.name, 500, 172, 136, '#1b1b1d', 'bold', 600, KAI); txt(q, st.en, 500, 266, 34, '#4a4f55', '', 600);
-        q.textAlign = 'right'; txt(q, nx ? '下一站' : (sg < 0 ? '往乌石浦' : '终点站'), 990, 160, 28, '#6a6f75', '', 200); if (nx) txt(q, nx.name + ' ▸', 990, 210, 40, T.c, 'bold', 210);});
+        q.textAlign = 'right'; txt(q, nx ? '下一站' : (sg < 0 && st.no===1 ? '往乌石浦' : '终点站'), 990, 160, 28, '#6a6f75', '', 200); if (nx) txt(q, nx.name + ' ▸', 990, 210, 40, T.c, 'bold', 210);});
       for (const u of [-36, -12, 12, 36]) {SQ(R, {v: sg * (HALL_W - .09), y: y0 + 4.4, u, w: 5.12, h: 1.6, ry: sg > 0 ? -Math.PI / 2 : Math.PI / 2}); B(M.dark, sg * (HALL_W - .08), sg * (HALL_W - .06), y0 + 3.57, y0 + 4.83, u - 2.6, u + 2.6);}}
     // 广告灯箱：站名墙之间（黑框 + 发光画面）
     {let k = idx; for (const sg of [-1, 1]) for (const u of [-48, -24, 0, 24, 48]) {const A = ADS[k++ % ADS.length], R = reg(512, 288, drawAd(A, 512, 288));
@@ -155,8 +160,8 @@ export function makeMetroDeco(ctx) {
       B(ACC, -.03, .03, y0 + .52, y0 + .9, u - 1.36, u + 1.36); for (const e of [-1, 1]) B(M.dark, -.05, .05, y0, y0 + .95, u + e * 1.38 - .04, u + e * 1.38 + .04); B(M.red, -.05, .05, y0 + .9, y0 + .95, u - 1.42, u + 1.42);}
     // 乘客信息屏（吊挂，两面）：往哪、下一班几分钟
     for (const sg of [-1, 1]) {const tk = st.tracks.find(t => t.side === sg), to = tk ? tk.toward.replace(/（.*）/, '') : '';
-      const R = reg(512, 256, q => {q.fillStyle = '#0d1a2e'; q.fillRect(0, 0, 512, 256); q.fillStyle = LINE; q.fillRect(0, 0, 512, 44); q.textAlign = 'left'; q.textBaseline = 'middle'; txt(q, '1 号线 · 往 ' + to, 18, 23, 26, '#ffffff', 'bold', 470);
-        txt(q, '下一班', 24, 100, 34, '#9fd0ff', ''); q.textAlign = 'right'; txt(q, '2 分钟', 488, 100, 54, '#ffd23a'); q.textAlign = 'left'; txt(q, '第二班', 24, 170, 30, '#9fd0ff', ''); q.textAlign = 'right'; txt(q, '8 分钟', 488, 170, 40, '#ffffff');
+      const R = reg(512, 256, q => {q.fillStyle = '#0d1a2e'; q.fillRect(0, 0, 512, 256); q.fillStyle = LINE; q.fillRect(0, 0, 512, 44); q.textAlign = 'left'; q.textBaseline = 'middle'; txt(q, badge+' 号线 · 往 ' + to, 18, 23, 26, '#ffffff', 'bold', 470);
+        txt(q, '站台', 24, 100, 34, '#9fd0ff', ''); q.textAlign = 'right'; txt(q, (sg<0?'1':'2')+' 站台', 488, 100, 54, '#ffd23a'); q.textAlign = 'left'; txt(q, '换乘', 24, 170, 30, '#9fd0ff', ''); q.textAlign = 'right'; txt(q, (transfer?transfer.no+' 号线':'—'), 488, 170, 40, '#ffffff');
         q.textAlign = 'center'; txt(q, '列车进站时请勿越过黄色安全线', 256, 228, 20, '#7f93ad', '');});
       for (const u of [-44, 0, 44]) {const v = sg * 4.6, yc = y1 - 1.35; B(M.steel, v - .02, v + .02, yc + .33, ySl(v), u - .3, u - .26); B(M.steel, v - .02, v + .02, yc + .33, ySl(v), u + .26, u + .3);
         B(M.dark, v - .62, v + .62, yc - .34, yc + .34, u - .06, u + .06); SQ2(R, {v, y: yc, u, w: 1.12, h: .56, ry: 0}, .065);}}
@@ -200,7 +205,7 @@ export function makeMetroDeco(ctx) {
     // 出口 / 进站吊牌（站厅两头，两面：朝站厅中间写出口、朝端墙写进站）
     for (const su of [-1, 1]) {const refs = st.ENTS.filter(e => Math.sign(e.tu) === su).map(e => e.ref).join(' · ') || '—';
       const R = reg(768, 160, q => {q.fillStyle = '#17191b'; q.fillRect(0, 0, 768, 160); q.textAlign = 'center'; q.textBaseline = 'middle'; txt(q, '出口 Exit', 250, 80, 62, '#f2c21b'); q.fillStyle = '#f2c21b'; q.fillRect(470, 30, 270, 100); txt(q, refs, 605, 82, 54, '#17191b', 'bold', 250);});
-      const R2 = reg(768, 160, q => {q.fillStyle = '#17191b'; q.fillRect(0, 0, 768, 160); q.textAlign = 'center'; q.textBaseline = 'middle'; logo(q, 80, 80, 48); txt(q, '进站乘车', 380, 62, 56, '#ffffff'); txt(q, 'To Trains · 1 号线', 380, 122, 28, '#9fd0ff', ''); txt(q, '▸', 690, 80, 70, LINE);});
+      const R2 = reg(768, 160, q => {q.fillStyle = '#17191b'; q.fillRect(0, 0, 768, 160); q.textAlign = 'center'; q.textBaseline = 'middle'; logo(q, 80, 80, 48); txt(q, (st.deep?'出站 / '+link:transfer?'进站 · '+link:link), 380, 62, 56, '#ffffff'); txt(q, 'To Trains · '+st.connections.join(' / ')+' 号线', 380, 122, 28, '#9fd0ff', ''); txt(q, '▸', 690, 80, 70, LINE);});
       const u = su * 27, yc = c0 + 2.95; B(M.steel, -.02, .02, yc + .33, cr - .26, u - .02, u + .02);
       SQ(R, {v: 0, y: yc, u: u - su * .03, w: 3.2, h: .667, ry: su > 0 ? Math.PI : 0}); SQ(R2, {v: 0, y: yc, u: u + su * .03, w: 3.2, h: .667, ry: su > 0 ? 0 : Math.PI});}
     // 行进盲道：两头入口 → 闸机中间通道 → 绕过楼梯口栏杆 → 楼梯顶
@@ -223,6 +228,7 @@ export function makeMetroDeco(ctx) {
       const me = new THREE.Mesh(cutClearance(THREE, mergeGeometries(arr), st.clearanceVolumes), sm); grp.add(me); calls++;
     }
     {const cg = clearanceCaps(THREE, st.clearanceVolumes); if (cg) {const cm = new THREE.MeshStandardMaterial({color: '#e9e7e2', roughness: .6, side: THREE.DoubleSide}); const me = new THREE.Mesh(cg, cm); me.name = 'entCap'; grp.add(me); calls++;}}   // 地编 12-10：出入口窄井补面
-  }
-  ctx.metroDeco = {calls, perStation: calls / MT.stations.length};
+    embellishStation(ctx, st, LINE);
+  };
+  ctx.metroDeco = {get calls(){return calls;}};
 }

@@ -8,10 +8,11 @@
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 
+import {embellishEntrance} from './metro_finish.js?v=838';
 export async function makeMetroEnts(ctx, ST) {
   const {THREE, scene, GL} = ctx;
   const LINE = '#ff7300', FONT = '"Microsoft YaHei","PingFang SC","SimHei",sans-serif';
-  const gl = await GL.loadAsync('../assets/bld/metro_ent.glb?v=837');
+  const gl = await GL.loadAsync('../assets/bld/metro_ent.glb?v=838');
   gl.scene.updateMatrixWorld(true);
   let night = 0; const uLit = {value: .3};
   // ---- 材质：顶点色 + aLit（灯条、灯箱夜里亮）----
@@ -57,16 +58,24 @@ export async function makeMetroEnts(ctx, ST) {
   const SW = 1024, SH = 156, cv = document.createElement('canvas'); cv.width = cv.height = 2048; const qx = cv.getContext('2d');
   const fit = (t, maxW, size, wt = 'bold') => {qx.font = `${wt} ${size}px ${FONT}`; const w = qx.measureText(t).width; if (w > maxW) qx.font = `${wt} ${Math.floor(size * maxW / w)}px ${FONT}`;};
   const logo = (x, y, r) => {qx.fillStyle = LINE; qx.beginPath(); qx.arc(x, y, r, 0, 7); qx.fill(); qx.fillStyle = '#fff'; qx.textAlign = 'center'; qx.textBaseline = 'middle'; qx.font = `bold ${Math.round(r * 1.2)}px Arial`; qx.fillText('M', x, y + r * .06);};
-  all.forEach((a, i) => {const x0 = (i % 2) * SW, y0 = Math.floor(i / 2) * SH; a.slot = [x0, y0];
+  // 4 × 16 个站口，预留底部圆灯箱。
+  qx.save(); qx.scale(.5,.5);
+  all.forEach((a, i) => {const x0 = (i % 4) * SW, y0 = Math.floor(i / 4) * SH; a.slot = [x0/2, y0/2];
     qx.fillStyle = '#2f3338'; qx.fillRect(x0, y0, SW, SH); qx.fillStyle = '#4a4f56'; qx.fillRect(x0, y0 + SH - 6, SW, 6);
-    qx.fillStyle = LINE; qx.beginPath(); qx.roundRect(x0 + 26, y0 + 40, 150, 76, 10); qx.fill();                       // 线路色块「1号线 Line 1」
-    qx.fillStyle = '#fff'; qx.textAlign = 'center'; qx.textBaseline = 'middle'; fit('1号线', 130, 38); qx.fillText('1号线', x0 + 101, y0 + 66); fit('Line 1', 130, 20, ''); qx.fillText('Line 1', x0 + 101, y0 + 99);
+    qx.fillStyle = '#1e2732'; qx.beginPath(); qx.roundRect(x0 + 26, y0 + 40, 150, 76, 10); qx.fill();                       // 线路色块「1号线 Line 1」
+    const nums=a.st.connections;
+    nums.forEach((n,k)=>{
+      const dx=x0+(nums.length===1?101:62+k*80);
+      qx.fillStyle=ctx.metro.lines[n-1].color; qx.beginPath();qx.roundRect(dx-35,y0+43,70,70,10);qx.fill();
+      qx.fillStyle='#fff'; qx.textAlign='center';qx.textBaseline='middle';fit(String(n),68,52);qx.fillText(String(n),dx,y0+80);
+    });
     logo(x0 + 236, y0 + 78, 40);                                                                                        // M 标
     qx.textAlign = 'left'; fit(a.st.name + '站', 420, 62); qx.fillText(a.st.name + '站', x0 + 296, y0 + 64);
     qx.globalAlpha = .85; fit((a.st.en || '') + ' Station', 420, 24, ''); qx.fillText((a.st.en || '') + ' Station', x0 + 298, y0 + 114); qx.globalAlpha = 1;
     qx.fillStyle = 'rgba(255,255,255,.25)'; qx.fillRect(x0 + 742, y0 + 34, 3, 88);                                   // 分隔线
     qx.fillStyle = '#fff'; qx.textAlign = 'right'; fit(a.E.ref, 150, 92); qx.fillText(a.E.ref, x0 + 880, y0 + 80);    // 「N 入口 Entrance」
     qx.textAlign = 'left'; fit('入口', 120, 40); qx.fillText('入口', x0 + 892, y0 + 62); fit('Entrance', 120, 22, ''); qx.fillText('Entrance', x0 + 894, y0 + 104);});
+  qx.restore();
   const DX = 0, DY = 1880, DR = 84;   // 圆灯箱（所有口共用一个）：白底、橙圈、M 标、「地铁」
   {const cx = DX + DR, cy = DY + DR; qx.fillStyle = '#ffffff'; qx.beginPath(); qx.arc(cx, cy, DR, 0, 7); qx.fill(); qx.strokeStyle = LINE; qx.lineWidth = 9; qx.beginPath(); qx.arc(cx, cy, DR - 6, 0, 7); qx.stroke();
     logo(cx, cy - 12, 44); qx.fillStyle = '#2f3338'; qx.textAlign = 'center'; qx.textBaseline = 'middle'; qx.font = `bold 26px ${FONT}`; qx.fillText('地铁', cx, cy + 52);}
@@ -75,7 +84,7 @@ export async function makeMetroEnts(ctx, ST) {
   const uvRect = (g, u0, v0, u1, v1) => {const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (u0 + (u1 - u0) * uv.getX(i)) / 2048, (v0 + (v1 - v0) * (1 - uv.getY(i))) / 2048);};
   const sg = [];
   for (const a of all) {const P = VAR[a.v];
-    const g = new THREE.PlaneGeometry(4.96, .72); uvRect(g, a.slot[0], a.slot[1], a.slot[0] + SW, a.slot[1] + SH);    // 门头：门框前面那面（局部 z = −0.06），朝外（−Z）
+    const g = new THREE.PlaneGeometry(4.96, .72); uvRect(g, a.slot[0], a.slot[1], a.slot[0] + SW/2, a.slot[1] + SH/2);    // 门头：门框前面那面（局部 z = −0.06），朝外（−Z）
     g.rotateY(Math.PI).translate(0, 2.935, -.068).applyMatrix4(a.m); sg.push(g);
     if (P.pillar) for (const side of [-1, 1]) {const c = new THREE.CircleGeometry(.47, 28); uvRect(c, DX, DY, DX + 2 * DR, DY + 2 * DR);   // 圆灯箱两面
       if (side < 0) c.rotateY(Math.PI); c.translate(P.HW + .55, 4.45, -P.cant + .5 + side * .116).applyMatrix4(a.m); sg.push(c);}}
@@ -85,6 +94,7 @@ export async function makeMetroEnts(ctx, ST) {
   (ctx.blockers = ctx.blockers || []).push((x, z, y) => {
     for (let i = 0; i < N; i++) {const a = all[i]; if (Math.abs(x - a.E.x) > 12 || Math.abs(z - a.E.z) > 14) continue; const gy = a.E.gy ?? a.st.G; if (y > gy + 3 || y < gy - 1) continue;
       pv.set(x, gy, z).applyMatrix4(inv[i]); const P = VAR[a.v];
+      if (a.occupied?.(x,gy,z))return true;
       if (P.pillar && Math.abs(pv.x - (P.HW + .55)) < .45 && Math.abs(pv.z - (-P.cant + .5)) < .45) return true;
       if (P.planter && pv.x > -P.HW + .1 && pv.x < -2.6 && pv.z > 1.1 && pv.z < 6.9) return true;}
     return false;});
@@ -94,7 +104,9 @@ export async function makeMetroEnts(ctx, ST) {
   const NEAR = 260, FAR = 1500, STAIR = 150; let tAcc = 0;
   const place = () => {const c = ctx.camera && ctx.camera.position; if (!c) return; const cnt = {};
     for (const k of Object.keys(IM)) cnt[k] = {hi: 0, lo: 0}; let ns = 0;
-    for (const a of all) {const d = Math.hypot(a.E.x - c.x, a.E.z - c.z); if (d > FAR) continue; const P = IM[a.v];
+    for (const a of all) {const d = Math.hypot(a.E.x - c.x, a.E.z - c.z); if (d > FAR) {if(a.trim)a.trim.visible=false;continue;} const P = IM[a.v];
+      if (d < 145 && !a.trim) a.trim=embellishEntrance(ctx,a,VAR[a.v]);
+      if(a.trim)a.trim.visible=d<160;
       if (d < NEAR) {P.hi.setMatrixAt(cnt[a.v].hi, a.m); if (P.glass) P.glass.setMatrixAt(cnt[a.v].hi, a.m); cnt[a.v].hi++;} else if (P.lo) P.lo.setMatrixAt(cnt[a.v].lo++, a.m);
       if (d < STAIR && stairIM) stairIM.setMatrixAt(ns++, a.ms);}
     const fin = (im, n) => {if (!im) return; im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true; if (n) im.computeBoundingSphere();};

@@ -11,14 +11,15 @@
 //   性能：列车只在玩家所在车站附近、或者玩家在车上时才画（最多 3 列，每列 8 次绘制调用）；车上时接 indoor.js 的 metro 模式（四面封死，城市全藏）
 // 对外：ctx.metroRide = {state(), eta(st), fare(a, b), R, dbg}
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {drawMetroLed} from './metroui.js?v=837';
-import {METRO_AD} from './ui_art.js?v=837';   // UI设计：车厢广告生图（有 4 张就换成横幅广告）
-import {makeFolk} from './toyfolk.js?v=837';   // 站台候车的 Q 版小人   // UI设计：门上到站屏画法
+import {drawMetroLed} from './metroui.js?v=838';
+import {METRO_AD} from './ui_art.js?v=838';   // UI设计：车厢广告生图（有 4 张就换成横幅广告）
+import {makeFolk} from './toyfolk.js?v=838';   // 站台候车的 Q 版小人   // UI设计：门上到站屏画法
 
+import {itineraries} from './metro_network.js?v=838';
 export function makeMetroRide(ctx) {
   const MT = ctx.metro; if (!MT) return null;
   const {THREE, scene, cv, ctex} = ctx;
-  const ST = MT.stations, NS = ST.length, TR = MT.train, CL = TR.carLen, NC = TR.cars, PW = MT.PW, TV = MT.TRACK_V;
+  const TR = MT.train, CL = TR.carLen, NC = TR.cars, PW = MT.PW, TV = MT.TRACK_V;
   const DOOR_Z = [-6.9, -2.3, 2.3, 6.9], DH = .65, HB = 9.75, HW = 1.4;   // 车门中心（相对车厢中心）、门半宽、车体半长、车体半宽
   const VMAX = 22, ACC = 1, DWELL = 25, RAILH = 1.08, LINE = '#FF7300', FF = 6, H_TARGET = 55;   // 最高 80 km/h、加减速 1 m/s²、停站 25 秒、轨面到地板 1.08 米、快进 6 倍、发车间隔不超过 55 秒
   const PI = Math.PI, wrapA = a => {while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a;};
@@ -28,7 +29,10 @@ export function makeMetroRide(ctx) {
 
   // =================== 票价（厦门地铁里程分段计价）===================
   // 站间里程：沿 OSM 的 1 号线中心线量；吕厝 → 集美学村在图外，按 10.5 公里估（乌石浦、塘边、火炬园、殿前、高崎 5 站 + 高集跨海段约 2.8 公里）
-  const LP = MT.line.p, LS = [0]; for (let i = 1; i < LP.length; i++) LS.push(LS[i - 1] + Math.hypot(LP[i][0] - LP[i - 1][0], LP[i][1] - LP[i - 1][1]));
+  let T=0,active=1;
+  function timetable(line) {
+  const sea=line.no===1,ST=line.stations,NS=ST.length;
+  const LP = line.p, LS = [0]; for (let i = 1; i < LP.length; i++) LS.push(LS[i - 1] + Math.hypot(LP[i][0] - LP[i - 1][0], LP[i][1] - LP[i - 1][1]));
   const proj = (x, z) => {let bd = 1e18, bs = 0; for (let i = 0; i < LP.length - 1; i++) {const ax = LP[i][0], az = LP[i][1], dx = LP[i + 1][0] - ax, dz = LP[i + 1][1] - az, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)), d = (ax + dx * t - x) ** 2 + (az + dz * t - z) ** 2; if (d < bd) {bd = d; bs = LS[i] + Math.sqrt(L2) * t;}} return bs;};
   const KM = ST.map(s => proj(s.x, s.z) / 1000), KM_JM = KM[NS - 1] + 10.5;
   const kmOf = i => i === 'jm' ? KM_JM : KM[i];
@@ -79,11 +83,13 @@ export function makeMetroRide(ctx) {
   const run = (path, s0, s1, v0, v1, o) => {const pr = prof(s1 - s0, v0, v1); SEG.push(Object.assign({k: 'run', path, s0, s1, pr, t0: TT, dur: pr.T}, o)); TT += pr.T;};
   const dwell = (path, s, dur, o) => {SEG.push(Object.assign({k: 'dwell', path, s0: s, s1: s, dur, t0: TT}, o)); TT += dur;};
   run(NB.p, 0, NB.stop[0], VMAX, 0, {dir: 'N', to: 0});
-  for (let i = 0; i < NS; i++) {dwell(NB.p, NB.stop[i], i === 0 ? 30 : DWELL, {dir: 'N', st: i}); if (i < NS - 1) run(NB.p, NB.stop[i], NB.stop[i + 1], 0, 0, {dir: 'N', from: i, to: i + 1});}
-  run(NB.p, NB.stop[NS - 1], end(NB.p), 0, VMAX, {dir: 'N', from: NS - 1, out: true});
+  for (let i = 0; i < NS; i++) {dwell(NB.p, NB.stop[i], i === 0 ? 30 : DWELL, {dir: 'N', st: i, term:!sea && i===NS-1}); if (i < NS - 1) run(NB.p, NB.stop[i], NB.stop[i + 1], 0, 0, {dir: 'N', from: i, to: i + 1});}
+  run(NB.p, NB.stop[NS - 1], end(NB.p), 0, VMAX, {dir: 'N', from: NS - 1, out: true, hideAfter:!sea});
+  if (sea) {
   run(SGN, 0, LST + 300, VMAX, 0, {dir: 'N', stage: true, to: 'jm'});
   dwell(SGN, LST + 300, 30, {dir: 'N', stage: true, jm: true});
   run(SGS, 200, end(SGS), 0, VMAX, {dir: 'S', stage: true, from: 'jm', to: NS - 1});
+  } else {SEG.push({k:'hide',dur:30,t0:TT}); TT+=30;}
   run(SB.p, 0, SB.stop[NS - 1], VMAX, 0, {dir: 'S', to: NS - 1});
   for (let i = NS - 1; i >= 0; i--) {dwell(SB.p, SB.stop[i], i === 0 ? 40 : DWELL, {dir: 'S', st: i, term: i === 0}); if (i > 0) run(SB.p, SB.stop[i], SB.stop[i - 1], 0, 0, {dir: 'S', from: i, to: i - 1});}
   run(SB.p, SB.stop[0], end(SB.p), 0, VMAX, {dir: 'S', from: 0, out: true, hideAfter: true});
@@ -91,7 +97,7 @@ export function makeMetroRide(ctx) {
   const KT = Math.ceil(TT / H_TARGET), HD = TT / KT;                                         // 列车数、发车间隔
   const segAt = ph => {let lo = 0, hi = SEG.length - 1; while (lo < hi) {const m = (lo + hi + 1) >> 1; if (SEG[m].t0 <= ph) lo = m; else hi = m - 1;} return SEG[lo];};
   const doorF = (sg, tau) => {if (sg.k !== 'dwell' || sg.jm) return 0; const d = sg.dur; return tau < 1.5 ? 0 : tau < 3.5 ? (tau - 1.5) / 2 : tau < d - 6 ? 1 : tau < d - 3.5 ? 1 - (tau - d + 6) / 2.5 : 0;};
-  let T = 0;
+
   // 第 id 列车现在的状态
   const _a = {}, _b = {}, _c = {};
   const segPos = (sg, ph) => {let s = sg.s0; if (sg.k === 'run') s = sg.s0 + profS(sg.pr, ph - sg.t0)[0]; const o = at(sg.path, s, _c); return [o.x, o.z];};
@@ -111,6 +117,11 @@ export function makeMetroRide(ctx) {
   const ARR = {N: {}, S: {}}; for (const sg of SEG) if (sg.k === 'dwell' && sg.st !== undefined) ARR[sg.dir][sg.st] = sg.t0;
   const eta = (i, dir) => {const t0 = ARR[dir][i]; if (t0 === undefined) return null; return ((t0 - T) % HD + HD) % HD;};
 
+  return {ST,NS,KM,KM_JM,fare,fareKm,SEG,TT,KT,HD,segAt,trainAt,segPos,ARR,eta,LC,SW,YS,LST,RAIL_S,toL,toW};
+  }
+  const tables=MT.lines.map(timetable);
+  const {fareKm,SW,YS,LST,RAIL_S,toL,toW}=tables[0];
+  let {ST,NS,KM,KM_JM,fare,SEG,TT,KT,HD,segAt,trainAt,segPos,ARR,eta,LC}=tables[0];
   // =================== 占位列车模型（车厢局部坐标：X 横向（+X 是车头朝前时的左手边）、Y 从车厢地板往上、Z 沿车长，车头朝 +Z）===================
   const GB = () => {const arr = []; return {arr,
     put(g, col) {g = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
@@ -218,7 +229,7 @@ export function makeMetroRide(ctx) {
   // 降绘制（玩法设计 2026-11-30）：车模 54 个部件都是纯色材质，按「部件类 × 材质大类（实色 / 发光 / 玻璃）」合并成一个几何、颜色烘进顶点色：一列车 54 → 10 次绘制
   const MERGED = {O: litV({side: THREE.DoubleSide, roughness: .5}), G: null};
   MERGED.L = toy(new THREE.MeshStandardMaterial({vertexColors: true, roughness: .3, side: THREE.DoubleSide})); MERGED.L.onBeforeCompile = sh => {sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * 1.1;');};
-  ctx.GL && ctx.GL.loadAsync('../assets/bld/metro_car.glb?v=837').then(gl => {
+  ctx.GL && ctx.GL.loadAsync('../assets/bld/metro_car.glb?v=838').then(gl => {
     const bins = new Map(); gl.scene.updateMatrixWorld(true);
     gl.scene.traverse(o => {if (!o.isMesh) return; let p = o; while (p && !GLB_KIND[p.name]) p = p.parent; if (!p) return;
       const mt = glbPrep(o.material), cls = mt.userData.glass ? 'G' : mt.userData.lit ? 'L' : 'O', key = GLB_KIND[p.name] + '|' + cls;
@@ -365,7 +376,7 @@ export function makeMetroRide(ctx) {
   // 门上报站屏（所有车厢共用一张画布，文字变了才重画）
   let ledK = '';
   function drawLed(line1, line2, hi) {const k = line1 + '|' + line2 + '|' + hi; if (k === ledK) return; ledK = k; const g = ledG;
-    if (drawMetroLed) {drawMetroLed(g, 1024, 192, {l1: line1, l2: line2, hi, stations: ST}); ledT.needsUpdate = true; return;}   // UI设计：玩具风到站屏
+    if (drawMetroLed) {drawMetroLed(g, 1024, 192, {l1: line1, l2: line2, hi, stations: ST,no:active,color:MT.lines[active-1].color}); ledT.needsUpdate = true; return;}   // UI设计：玩具风到站屏
     g.fillStyle = '#0c0f14'; g.fillRect(0, 0, 1024, 192); g.fillStyle = '#ff8a2a'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = `bold 52px ${FONT}`; g.fillText(line1, 26, 50, 970);
     g.fillStyle = '#ffd7a8'; g.font = `30px ${FONT}`; g.fillText(line2, 26, 104, 970);
     g.strokeStyle = LINE; g.lineWidth = 6; g.beginPath(); g.moveTo(40, 158); g.lineTo(984, 158); g.stroke();
@@ -375,7 +386,7 @@ export function makeMetroRide(ctx) {
 
   // =================== 乘车状态 ===================
   const R = {carry: [0, 0], aboard: null, trip: null, seat: null, nearSt: null, prevCars: null, annK: '', sea: false};
-  const trains = [...Array(KT)].map(() => ({})), ride = {};
+  const trains = [...Array(Math.max(...tables.map(t=>t.KT)))].map(() => ({})), ride = {};
   const curStOf = P => {const st = MT.inside0(P); return st;};
   const inside0 = MT.inside, encl0 = MT.enclosed; MT.inside0 = inside0;
   MT.inside = P => inside0(P) || (R.aboard ? R.nearSt : null);             // 在车上（隧道里、跨海桥上）也算在地铁里：室内模式继续把城市整块藏掉
@@ -424,6 +435,8 @@ export function makeMetroRide(ctx) {
     ffOn = !!(R.aboard && (keyDown.ShiftLeft || keyDown.ShiftRight));
     T += dt * (ffOn ? FF : 1);
     const st0 = P && walk ? inside0(P) : null;
+    if (!R.aboard && st0 && st0.no!==active) {closeMenu();R.trip=null;useLine(st0.no);}
+    if (!R.aboard && !st0 && active!==1) {closeMenu();R.trip=null;useLine(1);}
     drawn = [];
     // ---- 坐着的这列车：先算新位置，再把人按车厢局部坐标搬过去 ----
     if (R.aboard) {
@@ -462,6 +475,7 @@ export function makeMetroRide(ctx) {
     gateSt = st0 && P && Math.abs(P.y - st0.HC) < 1.5 ? st0 : null;
     if (gateSt) {const [pu, pv] = gateSt.W2L(P.x, P.z), outSide = Math.abs(pu) > 23.3, nearG = Math.abs(Math.abs(pu) - 23) < 2.2 && Math.abs(pv) < 5.8;
       if (R.trip && R.trip.st === gateSt.id && !R.trip.inside && Math.abs(pu) < 22.2) R.trip.inside = true;
+      if (gateSt.deep && Math.abs(pu)>24.4 && !R.aboard) {transfer(gateSt,true,Math.sign(pu));return;}
       if (R.trip && R.trip.inside && outSide && Math.abs(pu) > 24.4) {if (R.trip.rode || R.trip.st !== gateSt.id) say('出站', '欢迎再次乘坐厦门地铁 · ' + gateSt.name + '站'); R.trip = null;}
       const open = (R.trip && R.trip.st === gateSt.id && !R.trip.inside && outSide) || (!outSide && nearG);
       const F = flapsOf(gateSt); setFlaps(gateSt, Math.max(0, Math.min(1, F.f + (open ? 1 : -1) * dt * 4)));}
@@ -469,12 +483,14 @@ export function makeMetroRide(ctx) {
     if (P && walk && !R.aboard && st0 && Math.abs(P.y - st0.HP) < 1.2) for (const t of drawn) {if (dwellSt(t) !== st0 || t.door < .3) continue; let hit = false; for (const o of t.cars) {const L = inCar(o, P.x, P.z, P.y); if (L && Math.abs(L[0]) < HW - .02) hit = true;} if (hit) {board(t, st0); break;}}
     if (R.aboard) {const t = ride, ds = dwellSt(t); let inAny = false; for (const o of t.cars) {const L = inCar(o, P.x, P.z, P.y); if (L && Math.abs(L[0]) < HW + .02) inAny = true;}
       if (!inAny && ds && t.door > .3) alight(ds);
-      else if (ds && t.seg.term && t.tau > t.seg.dur - 7.5) {const sd = 1, du = ST[0].DOORS[sd][Math.floor(ST[0].DOORS[sd].length / 2)], [x, z] = ST[0].L2W(du, sd * (PW - 1.5)); P.x = x; P.z = z; P.y = ST[0].HP; R.seat = null; alight(ST[0]); say('终点站 镇海路', '列车终到，请全体乘客下车（已经帮你下车了）');}}
+      else if (ds && t.seg.term && t.tau > t.seg.dur - 7.5) {
+        const sd=t.seg.dir==='N'?-1:1,du=ds.DOORS[sd][12],[x,z]=ds.L2W(du,sd*(PW-1.5));
+        P.x=x;P.z=z;P.y=ds.HP;R.seat=null;alight(ds);say('终点站 '+ds.name,'本次列车终到，请换乘或出站');}}
     announce(P);
     prompts(P);
   }
   function board(t, st) {R.aboard = {id: t.id, board: ST.indexOf(st), car: 2, stage: false}; R.prevCars = t.cars.map(o => Object.assign({}, o)); R.sea = false; Object.assign(ride, t); ride.cars = t.cars.map(o => Object.assign({}, o));
-    if (R.trip) R.trip.rode = true; const to = t.seg.dir === 'N' ? (st === LC ? '集美学村（跨海段）' : '吕厝 · 集美学村') : '镇海路';
+    if (R.trip) R.trip.rode = true; const to = t.seg.dir === 'N' ? (active!==1?LC.name:st === LC ? '集美学村（跨海段）' : '吕厝 · 集美学村') : ST[0].name;
     say('上车了', `1 号线 · 开往 ${to} · 车里按 F 坐下 · 按住 Shift 快进`); chime(false);}
   function alight(st, quiet) {const a = R.aboard; R.aboard = null; R.prevCars = null; R.seat = null; R.nearSt = null; stageOn(false); if (a && a.stage) doFlash();
     if (!st || quiet) return; const from = ST[a.board]; say('下车 · ' + st.name + '站', st === from ? '原站下车' : `从 ${from.name} 坐到 ${st.name}${R.sea ? '（还去集美学村看了海）' : ''}`);
@@ -482,7 +498,7 @@ export function makeMetroRide(ctx) {
   // ---- 报站 ----
   function announce(P) {
     if (!R.aboard) {R.annK = ''; return;}
-    const t = ride, sg = t.seg, dirTo = sg.dir === 'N' ? '吕厝 · 集美学村' : '镇海路', dest = R.trip && R.trip.dest !== undefined ? R.trip.dest : null;
+    const t = ride, sg = t.seg, dirTo = sg.dir === 'N' ? active===1?'吕厝 · 集美学村':LC.name : ST[0].name, dest = R.trip && R.trip.dest !== undefined ? R.trip.dest : null;
     let a = '', b = '', key = '', hi = -1, l1 = '', l2 = '';
     const nm = i => i === 'jm' ? '集美学村' : ST[i].name;
     if (sg.k === 'run' && sg.to !== undefined) {const left = sg.pr.d - (t.s - sg.s0), toN = nm(sg.to); hi = sg.to === 'jm' ? NS : sg.to;
@@ -495,8 +511,8 @@ export function makeMetroRide(ctx) {
         if (!R.sea) {R.sea = true; seaDone();}}
       else {const s = ST[sg.st]; hi = sg.st; l1 = `${s.name}  到了`; l2 = `${s.en} · 左侧开门`;
         if (t.tau > sg.dur - 6.5) {a = '车门即将关闭'; b = '请勿上下车 · 注意安全'; key = 'close' + sg.st;}
-        else if (sg.term) {a = '终点站 镇海路 到了'; b = '请全体乘客下车 · 谢谢乘坐厦门地铁'; key = 'term';}
-        else if (sg.dir === 'N' && sg.st === 0) {a = '镇海路站 · 本次列车开往 吕厝 · 集美学村'; b = '车门关闭前都能上车 · 车里按 F 坐下'; key = 'org';}
+        else if (sg.term) {a = '终点站 '+s.name+' 到了'; b = '请全体乘客下车 · 谢谢乘坐厦门地铁'; key = 'term';}
+        else if (sg.dir === 'N' && sg.st === 0) {a = s.name+'站 · 本次列车开往 '+dirTo; b = '车门关闭前都能上车 · 车里按 F 坐下'; key = 'org';}
         else if (sg.dir === 'N' && sg.st === NS - 1) {a = '吕厝 到了 · 左侧开门'; b = '本次列车继续开往集美学村（跨海段）· 想看海就别下车'; key = 'lc';}
         else {a = `${s.name} 到了 · 左侧开门`; b = dest === sg.st ? '到你要去的站了 · 走出车门就算下车' : '下车请走出车门 · 车门开着时也能上车'; key = 'arr' + sg.st;}}}
     if (key && key !== R.annK) {R.annK = key; chime(!key.startsWith('close'));}
@@ -529,34 +545,70 @@ export function makeMetroRide(ctx) {
     const st = inside0(P);
     if (!st) {prompt(''); hud(''); return;}
     if (gateSt === st) {const [pu, pv] = st.W2L(P.x, P.z);
+      if(st.change && Math.abs(pu)<22 && (R.trip?.inside||st.deep)) {
+        prompt('换乘 '+st.change.no+' 号线',st.deep?'返回上层站厅 · 出口':'站内换乘 · 无需再付费');
+        act=()=>transfer(st);hud(st.name+'站 · '+active+' 号线',st.deep?'直行过闸出站，或按 F 换乘':'下楼乘车，或按 F 换乘');return;
+      }
       if (Math.abs(pu) > 23.3 && Math.abs(Math.abs(pu) - 23) < 3 && Math.abs(pv) < 6) {
-        if (R.trip && R.trip.st === st.id && !R.trip.inside) {prompt('闸机已开', `请进站 · 去 ${R.trip.dest === 'jm' ? '集美学村（跨海观光）' : ST[R.trip.dest].name}`);}
+        if (R.trip && R.trip.st === st.id && !R.trip.inside) {prompt('闸机已开', `请进站 · 去 ${R.trip.target}`);}
         else {prompt('刷码进站', '选目的地 · 按里程计价 2 元起'); act = () => gateMenu(st);}
         hud(''); return;}}
     prompt('');
     const i = ST.indexOf(st);
     if (Math.abs(P.y - st.HP) < 1.5) {   // 站台上：两个方向的下一班
       const inSt = dir => {for (const t of drawn) if (dwellSt(t) === st && t.seg.dir === dir) return t.door > .05 ? '列车在站 · 车门开着' : t.tau < 3 ? '列车到站' : '列车即将出站'; return null;};
-      const n = inSt('N') || fmt(eta(i, 'N')), s = i === 0 ? '终到不载客' : inSt('S') || fmt(eta(i, 'S'));
-      hud(`${st.name}站 · 站台`, `往 吕厝${i === NS - 1 ? ' · 集美学村（跨海）' : ''} 方向 ${n}　｜　往 镇海路 方向 ${s}`);}
+      const n = active!==1&&st===LC?'终到不载客':inSt('N') || fmt(eta(i, 'N')), s = i === 0 ? '终到不载客' : inSt('S') || fmt(eta(i, 'S'));
+      hud(active+' 号线 · '+st.name+'站'+(st.change?'  ↑ 换乘 '+st.change.no+' 号线':''),'往 '+(active===1&&st===LC?'集美学村':LC.name)+' '+n+'　｜　往 '+ST[0].name+' '+s);}
     else if (Math.abs(P.y - st.HC) < 1.5) hud(`${st.name}站 · 站厅`, R.trip && R.trip.inside ? '下楼梯 / 扶梯去站台' : '刷码进站：闸机前按 F');
     else hud('');
   }
-  function gateMenu(st) {
-    const i = ST.indexOf(st), items = [];
-    for (let j = 0; j < NS; j++) if (j !== i) items.push({n: ST[j].name + '站', sub: `${Math.abs(KM[j] - KM[i]).toFixed(1)} 公里 · ¥${fare(i, j)}${j > i ? ' · 往吕厝方向' : ' · 往镇海路方向'}`, act: () => pay(st, j)});
-    items.push({n: '跨海观光 · 集美学村', sub: `坐到集美学村原车折返（不下车）· ${(KM_JM - KM[i]).toFixed(1)} 公里 · ¥${fare(i, 'jm')}`, act: () => pay(st, 'jm')});
-    const M = window.xmUI && window.xmUI.metro;   // UI设计 v=437：玩具风选站面板（数字键、F / Esc 仍由下面的 keydown 处理）
-    if (M) {closeMenu(); menu = {items}; const js = [...ST.keys()].filter(j => j !== i);
-      menuUI = M.gate({station: st.name, here: i, money: ctx.wallet ? ctx.wallet.money : null,
-        items: [...js.map(j => ({name: ST[j].name, en: ST[j].en, km: Math.abs(KM[j] - KM[i]), fare: fare(i, j), dir: j > i ? 'N' : 'S'})), {name: '跨海观光 · 集美学村', en: 'Jimei Xuecun · 原车折返', km: KM_JM - KM[i], fare: fare(i, 'jm'), sea: true}],
-        onPick: k => {const it = menu && menu.items[k]; closeMenu(); if (it) it.act();}, onClose: closeMenu});
-      return;}
-    openMenu(`厦门地铁 · ${st.name}站 · 刷码进站（选目的地）`, items, '票价照厦门地铁里程分段计价 · 出站不再扣 · <kbd>F</kbd> / <kbd>Esc</kbd> 取消');
+  // 三条线共用车模与客流池，只有所在站的列车参与渲染及碰撞。
+  function useLine(no) {
+    if (no === active) return;
+    for(const st of ST) {st.setDoors(-1,0);st.setDoors(1,0);setFlaps(st,0);}
+    active=no;
+    ({ST,NS,KM,KM_JM,fare,SEG,TT,KT,HD,segAt,trainAt,segPos,ARR,eta,LC}=tables[active-1]);
+    drawn=[];gateSt=null;act=null;R.annK='';ledK='';
+    drawLed('厦门地铁 '+no+' 号线',ST[0].name+' ⇄ '+ST[NS-1].name,-1);
   }
-  function pay(st, j) {const i = ST.indexOf(st), p = fare(i, j), W = ctx.wallet, nm = j === 'jm' ? '集美学村（跨海观光）' : ST[j].name;
-    if (W && !W.spend(p, `厦门地铁 · ${st.name} → ${nm}`)) {say('钱不够', `要 ¥${p}，手里只有 ¥${W.money}`); return;}
-    R.trip = {st: st.id, from: i, dest: j, fare: p, inside: false, rode: false}; chime(false); say('刷码成功 · 闸机已开', `${st.name} → ${nm} · ¥${p}`);}
+  function transfer(st,exit=false,side=1){
+    const P=ctx.__P,d=st.change;
+    if(!d||!P||R.aboard)return;
+    useLine(d.no);
+    const [x,z]=d.L2W(exit?side*26:0,exit?0:4);
+    Object.assign(P,{x,z,y:d.HC,yaw:d.yaw+(exit&&side<0?Math.PI:0),pitch:0,air:false,vy:0});
+    doFlash();chime(false);
+    if(exit){R.trip=null;say(d.name+'站 · 出站','沿黄色出口标识前往地面');return;}
+    if(R.trip){
+      const tr=R.trip;
+      if(tr.changes?.[0]?.at===d.name&&tr.changes[0].to===d.no) tr.changes.shift();
+      tr.dest=tr.changes?.[0]?.index??ST.findIndex(s=>s.name===tr.target);
+      tr.st=d.id;tr.inside=true;
+    }
+    say(d.name+'站 · 换乘 '+active+' 号线',ST[0].name+' ⇄ '+ST[NS-1].name+' · 由扶梯前往站台');
+  }
+  function gateMenu(st,no=st.no) {
+    const plan=itineraries(MT,tables,st),line=MT.lines[no-1],items=[];
+    for(const d of line.stations) {
+      if(d.name===st.name)continue;
+      const path=plan.get(d);if(!path)continue;
+      const changes=path.changes.slice();
+      if(changes.at(-1)?.at===d.name)changes.pop();
+      const via=changes[0],target=via?.index??ST.findIndex(s=>s.name===d.name);
+      items.push({name:d.name,en:d.en,km:path.km,fare:fareKm(path.km),tag:via?via.at+'换'+via.to+'号线':'往'+(target>st.idx?ST[NS-1].name:ST[0].name),target,changes})
+    }
+    if(st.no===1&&no===1) items.push({name:'跨海观光 · 集美学村',en:'Jimei Xuecun · 原车折返',sea:true,km:KM_JM-KM[st.idx],fare:fare(st.idx,'jm'),target:'jm',changes:[]});
+    for(const item of items)item.act=()=>pay(st,item);
+    closeMenu();menu={items};
+    menuUI=window.xmUI.metro.gate({station:st.name, here:line.stations.findIndex(s=>s.name===st.name), lines:MT.lines,line, money:ctx.wallet?.money,items,
+      select:n=>gateMenu(st,n),onPick:k=>{const item=menu?.items[k];closeMenu();item?.act()},onClose:closeMenu});
+  }
+  function pay(st,item){
+    const {fare:p,name:nm,target:dest,changes}=item,W=ctx.wallet;
+    if(W&&!W.spend(p,'厦门地铁 · '+st.name+' → '+nm)){say('钱不够','票价 ¥'+p+' · 余额 ¥'+W.money);return}
+    R.trip={st:st.id,from:st.idx,dest,target:nm,changes,fare:p,inside:false,rode:false};chime(false);
+    say('刷码成功 · 闸机已开',st.name+' → '+nm+' · ¥'+p+' · '+(item.tag||'跨海观光'))
+  }
   function sit(sp) {const o = ride.cars[R.aboard.car]; R.seat = {c: R.aboard.car, lx: sp[0] * 1.02, lz: sp[1], sx: sp[0]}; const P = ctx.__P; P.yaw = o.h + (sp[0] > 0 ? -PI / 2 : PI / 2); P.pitch = -.05;}
   function standUp() {if (!R.seat || !R.aboard) {R.seat = null; return;} const o = ride.cars[R.seat.c], P = ctx.__P, [x, z] = toW(o, R.seat.sx * .45, R.seat.lz); P.x = x; P.z = z; P.y = o.y; R.seat = null;}
   // 坐着：人钉在座位上（车厢局部坐标），眼睛低一点
@@ -572,9 +624,9 @@ export function makeMetroRide(ctx) {
   }, true);
 
   // =================== 调试 / 测试 ===================
-  const api = {POOL, R, KT, HD, TT, SEG, KM, KM_JM, fare, eta, leave: () => {if (R.aboard) alight(null, true);},   // 玩法设计 12-06：去玩传送时当提前下车（票进闸时已经扣了）
+  const api = {POOL,R,tables,get line(){return active},get KT(){return KT},get HD(){return HD},get TT(){return TT},get SEG(){return SEG},get KM(){return KM},get KM_JM(){return KM_JM},fare:(a,b)=>fare(a,b),eta:(i,d)=>eta(i,d), leave: () => {if (R.aboard) alight(null, true);},   // 玩法设计 12-06：去玩传送时当提前下车（票进闸时已经扣了）
     get T() {return T;}, set T(v) {T = v;}, trainAt: id => trainAt(id, {}), ride,
-    state: () => ({aboard: !!R.aboard, train: R.aboard && R.aboard.id, seg: R.aboard ? {k: ride.seg.k, dir: ride.seg.dir, st: ride.seg.st, to: ride.seg.to, stage: !!ride.seg.stage} : null, seat: !!R.seat, trip: R.trip, menu: !!menu, ff: ffOn, drawn: drawn.length, sea: ls('metroSea', 0)}),
+    state: () => ({line:active,aboard: !!R.aboard, train: R.aboard && R.aboard.id, seg: R.aboard ? {k: ride.seg.k, dir: ride.seg.dir, st: ride.seg.st, to: ride.seg.to, stage: !!ride.seg.stage} : null, seat: !!R.seat, trip: R.trip, menu: !!menu, ff: ffOn, drawn: drawn.length, sea: ls('metroSea', 0)}),
     // 测试：让第 id 列车在 sec 秒后到 i 站（dir 'N' / 'S'）
     arriveIn(i, dir, sec = 5) {const t0 = ARR[dir][i]; T = ((t0 - sec) % TT + TT) % TT;},
     menuPick(k) {if (!menu) return false; const it = menu.items[k]; closeMenu(); if (it) it.act(); return true;}, press() {if (act) {const f = act; act = null; f(); return true;} return false;}, openGate: gateMenu};

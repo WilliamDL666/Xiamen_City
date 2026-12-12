@@ -1,6 +1,7 @@
 // 地铁界面（UI设计 · v=437）：1 号线线路图画法、门上 LED 到站屏、闸机选站面板、顶部报站条、跨海横幅、手机「地铁」App
 // 只管画面；坐车逻辑、时刻表、票价都在 metro_ride.js（玩法设计），站点数据在 metro.js（地编）。
 // metro.js / metro_ride.js 直接 import 画图函数（不依赖加载顺序），其余挂在 window.xmUI.metro 上。
+import {routeStrip} from './metro_network.js?v=838';
 export const LINE = '#FF7300';
 const LINE0 = LINE;
 const FONT = '"PingFang SC","Microsoft YaHei","HarmonyOS Sans SC",sans-serif';
@@ -22,6 +23,7 @@ function waves(g, x0, x1, y, amp, col, lw = 3) {g.strokeStyle = col; g.lineWidth
 // ================= 1 号线线路图（横版：站厅墙、闸机面板）=================
 // o：{stations, here 你在这里（下标；'jm' = 集美学村）, from / to 委托的上车、下车站（下标）, title, themed 跟昼夜主题, wall 站厅墙版式}
 export function drawMetroMap(g, W, H, o = {}) {
+  if (o.no>1) return routeStrip(g,W,H,o);
   const S = stationsOf(o.stations), n = S.length, P = PAL(o.themed), s = H / 256;
   // 站厅墙上的版本会被场景灯光和调色提亮：底色、橙线都压深一点，看上去才是 #FF7300 和奶油白
   const LINE = o.themed ? LINE0 : '#e25500'; if (!o.themed) {P.bg = '#efe2cc'; P.rim = '#e0c49c'; P.dim = '#6a6152';}
@@ -92,6 +94,7 @@ export function drawMetroMapV(g, W, H, o = {}) {
 // ================= 门上 LED 到站屏（车厢里，1024×192）=================
 // o：{l1 主行（下一站 / 前方到站 / 到了）, l2 副行（英文 + 开门侧）, hi 高亮站（下标，'jm' 或 n = 集美学村）, stations}
 export function drawMetroLed(g, W, H, o = {}) {
+  if (o.no>1) return routeStrip(g,W,H,o);
   const S = stationsOf(o.stations), n = S.length, s = H / 192, hi = o.hi === 'jm' ? n : o.hi;
   const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#16213a'); bg.addColorStop(1, '#0b1222'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
   g.fillStyle = 'rgba(255,255,255,.04)'; for (let yy = 0; yy < H; yy += 4 * s) g.fillRect(0, yy, W, 1.5 * s);   // LED 扫描线质感
@@ -123,12 +126,19 @@ const mk = h => {const d = document.createElement('div'); d.innerHTML = h.trim()
 // opts：{station 本站名, here 本站下标, items: [{name, en, km, fare, dir 'N'/'S', sea}], money, onPick(k), onClose}
 // 键盘（数字键、F / Esc）由 metro_ride.js 自己处理；这里只负责点击和画面。返回 {el, close()}
 function gate(o) {
-  const el = mk(`<div class="xmgate panel"><div class="hd"><h2><i>1</i>厦门地铁 · ${esc(o.station)}站</h2></div><button class="x" title="取消（F / Esc）">✕</button>
-<div class="sub"><b>刷码进站 · 选目的地</b><span class="mn">余额 ¥ ${esc(o.money)}</span></div><canvas class="mp" width="1600" height="220"></canvas><div class="grid"></div>
-<div class="ft"><span>按里程分段计价 · 起步 4 公里 2 元 · 出站不再扣</span><span><kbd>1</kbd>–<kbd>${o.items.length}</kbd> 选站 · <kbd>F</kbd> / <kbd>Esc</kbd> 取消</span></div></div>`);
-  el.querySelector('.grid').innerHTML = o.items.map((it, k) => `<button class="st${it.sea ? ' sea' : ''}${o.money != null && it.fare > o.money ? ' poor' : ''}" data-k="${k}"><kbd>${k + 1}</kbd><span class="tx"><b>${esc(it.name)}</b><small>${esc(it.en)} · ${it.km.toFixed(1)} 公里</small></span>${it.sea ? '<span class="tag sea">跨海观光</span>' : `<span class="tag">${it.dir === 'N' ? '往吕厝 ▲' : '往镇海路 ▼'}</span>`}<span class="fare">¥${it.fare}</span></button>`).join('');
-  const cv = el.querySelector('.mp'); drawMetroMap(cv.getContext('2d'), cv.width, cv.height, {here: o.here, themed: true, wall: false, compact: true});
-  el.addEventListener('click', e => {const b = e.target.closest('[data-k]'); if (b) {o.onPick && o.onPick(+b.dataset.k); return;} if (e.target.closest('.x')) o.onClose && o.onClose();});
+  const el = mk(`<div class="xmgate panel"><div class="hd"><h2><i style="background:${o.line.color}">${o.line.no}</i>厦门地铁 · ${esc(o.station)}站</h2></div><button class="x" title="取消（F / Esc）">✕</button>
+<div class="sub"><b>刷码进站 · 选目的地</b><span class="mn">余额 ¥ ${esc(o.money)}</span></div><div style="display:flex;gap:8px;padding:5px 12px 10px">${o.lines.map(l=>`<button data-route="${l.no}" style="background:${l===o.line?l.color:'#fffaf0'};color:${l===o.line?'white':'#283849'};border:2px solid ${l.color};border-radius:10px;flex:1;padding:7px 2px;font-weight:800;cursor:pointer">${l.no} 号线</button>`).join('')}</div><canvas class="mp" width="1600" height="220"></canvas><div class="grid"></div>
+<div class="ft"><span>按里程分段计价 · 起步 4 公里 2 元 · 出站不再扣</span><span><kbd>1</kbd>–<kbd>${Math.min(o.items.length,9)}</kbd> 或点选 · <kbd>F</kbd> / <kbd>Esc</kbd> 取消</span></div></div>`);
+  el.querySelector('.grid').innerHTML = o.items.map((it, k) => `<button class="st${it.sea ? ' sea' : ''}${o.money != null && it.fare > o.money ? ' poor' : ''}" data-k="${k}"><kbd>${k<9?k + 1:'·'}</kbd><span class="tx"><b>${esc(it.name)}</b><small>${esc(it.en)} · ${it.km.toFixed(1)} 公里</small></span>${it.sea ? '<span class="tag sea">跨海观光</span>' : `<span class="tag">${esc(it.tag)}</span>`}<span class="fare">¥${it.fare}</span></button>`).join('');
+  const cv = el.querySelector('.mp'); drawMetroMap(cv.getContext('2d'), cv.width, cv.height, {stations:o.line.stations,no:o.line.no,color:o.line.color,here: o.here, themed: true, wall: false, compact: true});
+  el.querySelector('.grid').style.overflowY='auto';
+  el.style.maxHeight='88dvh'; el.style.overflowY='auto'; el.style.top='48dvh';
+  el.querySelector('.hd').style.top='0px';
+  el.querySelector('.hd h2').style.cssText='font-size:clamp(13px,2.7vw,18px);padding:5px 14px';
+  el.querySelector('.hd i').style.color='#fff';
+  el.querySelector('.grid').style.minHeight='94px';
+  if(innerWidth<580)el.querySelector('.grid').style.gridTemplateColumns='1fr';
+  el.addEventListener('click', e => {const tab=e.target.closest('[data-route]'); if(tab){o.select(+tab.dataset.route);return}const b = e.target.closest('[data-k]'); if (b) {o.onPick && o.onPick(+b.dataset.k); return;} if (e.target.closest('.x')) o.onClose && o.onClose();});
   try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
   return {el, close() {el.remove();}};
 }
@@ -177,13 +187,20 @@ function phoneHTML() {
   const c = ctxOf(), S = stationsOf(), MR = c && c.metroRide, P = c && c.__P;
   let here = null, hereText = '你在这里', status = '', near = null;
   const st = MR && MR.state ? MR.state() : null;
+  const network=c?.metro?.lines||[], running=network[(st?.line||1)-1]?.stations||S;
   if (st && st.aboard && st.seg) {const to = st.seg.to; here = st.seg.k === 'dwell' ? (st.seg.st != null ? st.seg.st : 'jm') : to; hereText = st.seg.k === 'dwell' ? '列车在站' : '下一站';
-    status = st.seg.k === 'dwell' ? `在车上 · 停在 ${here === 'jm' ? '集美学村' : S[here] ? S[here].name : ''}` : `在车上 · 下一站 ${to === 'jm' ? '集美学村' : S[to] ? S[to].name : ''}`;}
+    status = st.seg.k === 'dwell' ? `在车上 · 停在 ${here === 'jm' ? '集美学村' : running[here] ? running[here].name : ''}` : `在车上 · 下一站 ${to === 'jm' ? '集美学村' : running[to] ? running[to].name : ''}`;}
   else if (c && c.metro && P) {
-    const ins = c.metro.inside && c.metro.inside(P); const all = c.metro.stations || [];
+    const ins = c.metro.inside && c.metro.inside(P); const all = c.metro.publicStations || [];
     if (ins) {here = all.indexOf(ins); status = `你在 ${ins.name}站 · 地下`;}
     else {let bd = 1e9, bi = -1; all.forEach((s2, i) => {const d = Math.hypot(s2.x - P.x, s2.z - P.z); if (d < bd) {bd = d; bi = i;}}); if (bi >= 0) {near = bi; status = `离你最近：${all[bi].name}站 · 约 ${bd < 1000 ? Math.round(bd / 10) * 10 + ' 米' : (bd / 1000).toFixed(1) + ' 公里'}`;}}
   }
+  const networkHere=st?.aboard ? running[here] : c?.metro?.inside?.(P);
+  here=networkHere?.no===1?networkHere.idx:null;
+  const extras=network.slice(1).map(line=>`<div class="card xmmetro"><div class="mh"><i class="ln" style="background:${line.color}">${line.no}</i><div><b>厦门地铁 ${line.no} 号线</b><small>${line.stations[0].name} ⇄ ${line.stations.at(-1).name}</small></div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px">${line.stations.map(s=>{
+    const id=c.metro.publicStations.indexOf(s.deep?s.change:s);
+    return `<button data-xmnav="${id}" style="cursor:pointer;padding:9px 4px;text-align:left;background:${s===networkHere?'#ffda99':'#fff7e6'};border:0;border-radius:6px;border-left:4px solid ${line.color};font-weight:bold;color:#273345">${esc(s.name)}${s.change?' ⇄ '+s.change.no:''}</button>`
+  }).join('')}</div></div>`).join('');
   // 今天的地铁委托
   const G = c && c.game, tl = G && G.S && G.S.tasks ? G.S.tasks.list : [], mt = tl.filter(t => t.k === 'metro');
   const td = mt.find(t => !t.done) || mt[0]; let from = null, to = null;
@@ -195,18 +212,18 @@ function phoneHTML() {
 <div class="ms"><span class="dot"></span><span>${esc(status || '地铁 1 号线 · 岛内 8 站')}</span>${near != null ? `<button data-xmnav="${near}">带我去</button>` : ''}</div></div>
 <div class="card xmmap"><img src="${mapCache.url}" alt="1 号线线路图"></div>
 ${td ? `<div class="card qc"><span class="qi"><img src="../assets/ui/icons/metro.png" alt=""></span><div class="qb"><span class="tag">${td.done ? '今天的地铁委托 · 已完成' : '今天的地铁委托 · 奖励 ¥' + td.r}</span><b>${esc(td.t)}</b><span class="lb">${esc(td.d || '')}</span></div></div>` : ''}
-<div class="card tip">进站：站厅闸机前按 F 刷码、选目的地 · 起步 4 公里 2 元${fare ? ' · ' + fare : ''} · 车里按 F 坐下，按住 Shift 快进</div>`;
+${extras}<div class="card tip">点站名可导航到最近站口。换乘站刷码后在站厅付费区按 F 即可换线。进站：站厅闸机前按 F 刷码、选目的地 · 起步 4 公里 2 元${fare ? ' · ' + fare : ''} · 车里按 F 坐下，按住 Shift 快进</div>`;
 }
 // 「带我去」：导航到这一站离你最近的地铁口
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-xmnav]'); if (!b) return;
-  const c = ctxOf(), st = c && c.metro && c.metro.stations[+b.dataset.xmnav], P = c && c.__P; if (!st || !P) return;
-  import('./entrances.js?v=837').then(({ENTRANCES}) => {
+  const c = ctxOf(), st = c && c.metro && c.metro.publicStations[+b.dataset.xmnav], P = c && c.__P; if (!st || !P) return;
+  import('./entrances.js?v=838').then(({ENTRANCES}) => {
     const pos = x => x.stand || x.door || [x.x, x.z];
     const es = (ENTRANCES || []).filter(x => x.scene === 'metro' && x.name && x.name.includes(st.name + '站'));
     let best = null, bd = 1e9; for (const x of es) {const [ex, ez] = pos(x), d = Math.hypot(ex - P.x, ez - P.z); if (d < bd) {bd = d; best = x;}}
     const [tx, tz] = best ? pos(best) : [st.x, st.z];
-    if (c.quests && c.quests.navTo) c.quests.navTo({x: tx, z: tz, n: best ? best.name.replace('地铁 1 号线 · ', '') : st.name + '站', r: 8});
+    if (c.quests && c.quests.navTo) c.quests.navTo({x: tx, z: tz, n: best ? best.name.replace(/^地铁 \d 号线 · /, '') : st.name + '站', r: 8});
     try {c.phoneUI && c.phoneUI.toggle(false);} catch (er) {}
   });
 });

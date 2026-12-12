@@ -1,13 +1,31 @@
 // 城市：按 256 米一块读数据，造地形（路面/人行道/绿地画进地块贴图）、楼（自动立面）、标线、斑马线、树、路灯
-import {refinedStreet, archFrond, palmTexture, leafShade, chunkHoleCount, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=837';
+import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=838';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeResBld} from './resbld.js?v=837';
-import {fixBld, extraBld} from './city_hfix.js?v=837';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
+import {makeResBld} from './resbld.js?v=838';
+import {fixBld, extraBld} from './city_hfix.js?v=838';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
 
 export async function makeCity(ctx) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL, TL, MAXANI} = ctx;
   // 地形挖洞（地编 地铁）：地铁出入口楼梯口这些旋转矩形里，地形片元直接丢掉，露出下面的楼梯；metro.js 往里填（中心 x,z + 朝向 sin,cos；半宽、半长）
-  const TH = ctx.terrainHoles = {A: {value: Array.from({length: 32}, () => new THREE.Vector4())}, B: {value: Array.from({length: 32}, () => new THREE.Vector4())}, n: {value: 0}};
+  // 全城登记所有洞口。每个地块仅传入相交的洞，整片海面及站前广场只检查相机附近。
+  const TH = ctx.terrainHoles = {A: {value: Array.from({length: 128}, () => new THREE.Vector4())}, B: {value: Array.from({length: 128}, () => new THREE.Vector4())}, n: {value: 0}};
+  TH.window = (x, z, span) => {
+    let count = -1, n = 0, cx = NaN, cz = NaN;
+    const A = Array.from({length: 32}, () => new THREE.Vector4()), B = A.map(a => a.clone());
+    function refresh() {
+      const u = span ? x : Math.round((ctx.camera?.position.x || 0) / 80) * 80 - 480;
+      const v = span ? z : Math.round((ctx.camera?.position.z || 0) / 80) * 80 - 480;
+      if (count === TH.n.value && u === cx && v === cz) return;
+      cx = u; cz = v; count = TH.n.value; n = 0;
+      for (let k = 0; k < count; k++) {
+        const a = TH.A.value[k], b = TH.B.value[k], r = Math.hypot(b.x, b.y) + .25;
+        if (a.x < u-r || a.y < v-r || a.x > u+(span||960)+r || a.y > v+(span||960)+r) continue;
+        if (n >= A.length) break;
+        A[n].copy(a); B[n++].copy(b);
+      }
+    }
+    return {uHoleA: {get value(){refresh();return A;}}, uHoleB: {get value(){refresh();return B;}}, uHoleN: {get value(){refresh();return n;}}};
+  };
   const CH = W.chunk;
   const V3 = THREE.Vector3;
 
@@ -413,7 +431,7 @@ float SD=floor(vTint.a*997.+.5);
   function terrainMat(s1, s2, i, j, size = CH) {
     const m = new THREE.MeshStandardMaterial({roughness: .92, metalness: 0});
     m.onBeforeCompile = s => {
-      Object.assign(s.uniforms, {tLight: U.tLight, uLB: U.uLB, tS1: {value: s1}, tS2: {value: s2}, uChunk: {value: new THREE.Vector3(i * CH, j * CH, size)}, uNight: U.uNight, uSand: U.uSand, uHoleA: TH.A, uHoleB: TH.B, uHoleN: refinedStreet ? chunkHoleCount(TH, i * CH, j * CH, size) : TH.n});
+      Object.assign(s.uniforms, {tLight: U.tLight, uLB: U.uLB, tS1: {value: s1}, tS2: {value: s2}, uChunk: {value: new THREE.Vector3(i * CH, j * CH, size)}, uNight: U.uNight, uSand: U.uSand, ...TH.window(i * CH, j * CH, size)});
       for (const k in TX) s.uniforms['t_' + k] = {value: TX[k]};
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
@@ -1120,7 +1138,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   // ================= 水面（湖、池塘） =================
   // 湖：比海暗一点、偏绿，浪小，岸边按水深变浅
   const lakeMat = ctx.waterMat ? ctx.waterMat({lake: true, deep: [.02, .075, .085], shallow: [.07, .16, .13], amp: .12, foam: 0, graze: .5})   /* 生图建模 风景第 3 步：湖水从发暗的灰绿调成亮一些的蓝绿，平视倒影 0.28 → 0.5 */ : new THREE.MeshStandardMaterial({color: '#2c4f52', roughness: .05});
-  import('./lake_edge.js?v=837').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
+  import('./lake_edge.js?v=838').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
   function buildWater(d) {
     const geos = [];
     for (const [lvl, r] of d.water || []) {

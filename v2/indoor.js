@@ -8,7 +8,7 @@
 //   · 在双子塔里（康莱德精修 2026-11-30，窗户能看到外面以后）：从 200 多米高往外看，远处小到只剩几个像素的东西（街具、小房子、车……按「包围盒尺寸 / 距离」< 0.012，约 0.7°）不画，每 3 秒按位置重算
 //   · 帝景苑大平层的室内（penthouse.js，一组 400 多次绘制）只在玩家离它 250 米以内才画——别处根本看不见（包在楼里），以前在双子塔里、街上都在白画
 // 走出去自动恢复。__v2.ctx.indoor.state() 可以看现在是不是室内模式
-import {makeInteriorLight} from './interior_light.js?v=837';
+import {makeInteriorLight} from './interior_light.js?v=838';
 export function makeIndoor(ctx) {
   const {scene, renderer} = ctx;
   let on = null, hid = [], far = [], shT = 0, scanT = 0, farT = 0; const T3 = ctx.THREE, BOX = new WeakMap();
@@ -73,7 +73,7 @@ export function makeIndoor(ctx) {
   const metroUnlight = () => {if (!litOn) return; litOn = false; if (ctx.setTod && ctx.getTod) ctx.setTod(ctx.getTod());};
   // 夜里人还在站外（比如站在出入口往楼梯里看）：车站自己的材质（楼梯、墙、顶）自发光加强一点，看着像有自己的灯，不被月光染成蓝紫；进站后固定灯光接管，就不加
   let stMats = null, night = 0;
-  const stGlow = () => {if (!stMats) {if (!ctx.metro || !ctx.metro.stations) return; stMats = new Map(); for (const st of ctx.metro.stations) st.grp.traverse(o => {if (!o.isMesh) return; for (const m of [].concat(o.material)) if (m && m.isMeshStandardMaterial && !m.transparent && !stMats.has(m)) stMats.set(m, m.emissiveIntensity);});}
+  const stGlow = () => {if (!stMats) {if (!ctx.metro || !ctx.metro.stations) return; stMats = new Map(); for (const st of ctx.metro.all) st.grp.traverse(o => {if (!o.isMesh) return; for (const m of [].concat(o.material)) if (m && m.isMeshStandardMaterial && !m.transparent && !stMats.has(m)) stMats.set(m, m.emissiveIntensity);});}
     const b = !litOn && night >= 1 ? .45 : 0; for (const [m, e0] of stMats) m.emissiveIntensity = e0 + b;};
   (ctx.onTod = ctx.onTod || []).push(t => {night = t.night || 0; if (litOn) metroLight(); stGlow();});
   const enter = k => {if (k === 'metro' && !/oldmetrolight/.test(location.search)) metroLight(); /* ?oldmetrolight 看原来跟着昼夜变的样子 */ on = k; hid = pick(); for (const o of hid) o.visible = false; if (k === 'tower') {seeOut(true); tiny(ctx.__P); farT = 3;} renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; shT = 0; if (k === 'mall' || k === 'metro') {hideFar(ctx.__P); farT = 3;}};

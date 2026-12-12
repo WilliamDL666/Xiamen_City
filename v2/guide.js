@@ -1,8 +1,8 @@
 // 景点导览（参考「城市沙盘」那种做法）：左边分片区的景点列表 + 搜索，点一个镜头飞过去，右边出景点卡片；
 // 俯瞰时地标上方浮着带编号的白色标签，点标签也能打开卡片。
 // 坐标都来自 OSM（地图数据里的地名点）或游戏里已有的落脚点；简介只写公开的常识性事实，不放照片。
-import {ENTRANCES} from './entrances.js?v=837';
-import {SPOT_ART} from './ui_art.js?v=837';   // UI设计 12-03：用户生成的景点卡图（assets/ui/spot/<缩写>.jpg）
+import {ENTRANCES} from './entrances.js?v=838';
+import {SPOT_ART} from './ui_art.js?v=838';   // UI设计 12-03：用户生成的景点卡图（assets/ui/spot/<缩写>.jpg）
 export function makeGuide(ctx, api) {
   const {THREE, W, ground} = ctx;
   const spot = n => (ctx.spots || []).find(s => s.name === n);
@@ -83,10 +83,10 @@ export function makeGuide(ctx, api) {
   const IT = RAW.map(([n, cat, x, z, d, sp, dist], k) => ({k, no: String(k + 1).padStart(2, '0'), n, cat, x, z, d, sp, dist}));
   // 地铁 1 号线（玩法设计 · 地铁第二部分）：8 个站做导航目的地（不算印章 nostamp，「带我去大门」只找这一站的出入口）；跨海段到集美学村是一个要坐车才盖的印章（manual）
   if (ctx.metro) {const MS = ctx.metro.stations, add = o => IT.push(Object.assign({k: IT.length, no: String(IT.length + 1).padStart(2, '0'), cat: '地铁 1 号线', sp: null, dist: 320}, o));
-    MS.forEach((st, i) => add({n: st.name + '站', x: st.x, z: st.z, nostamp: true, doorPre: 'metro_' + st.id + '_',
-      d: `厦门地铁 1 号线第 ${i + 1} 站（${st.en}），${st.ENTS.length} 个出入口（${st.ENTS.map(e => e.ref).join('、')} 号口）。顺着楼梯下到站厅，闸机前按 F 刷码进站，再下到站台等车。`}));
+    ctx.metro.publicStations.forEach(st => add({cat:'地铁 '+st.no+' 号线',n: st.name + '站', x: st.x, z: st.z, nostamp: true, doorPre: 'metro_' + st.id + '_',
+      d: `厦门地铁 ${st.connections.join(" / ")} 号线（${st.en}），${st.ENTS.length} 个出入口（${st.ENTS.map(e => e.ref).join('、')} 号口）。顺着楼梯下到站厅，闸机前按 F 刷码进站，再下到站台等车。`}));
     const L = MS[MS.length - 1]; add({n: '地铁跨海 · 集美学村', x: L.x, z: L.z, manual: true, doorPre: 'metro_' + L.id + '_', d: '1 号线北行坐到吕厝不下车，列车出隧道上跨海桥，过高集海峡到集美学村，窗外是海和集美的嘉庚建筑；到站原车折返。坐一趟就盖章。'});
-    CATS.push('地铁 1 号线'); CC['地铁 1 号线'] = '#FF7300';}
+    for(const l of ctx.metro.lines){const name='地铁 '+l.no+' 号线'; CATS.push(name); CC[name]=l.color;}}
   // 地编：白鹭洲音乐喷泉（fountain.js）——看满一首曲子才盖章（manual，fountain.js 调 game.stampAt）
   if (ctx.fountain) {const [x, z] = ctx.fountain.view; IT.push({k: IT.length, no: String(IT.length + 1).padStart(2, '0'), n: '白鹭洲音乐喷泉', cat: '城区', x, z, sp: '白鹭洲音乐喷泉', dist: 420, manual: true,
     d: '白鹭洲西园的钥匙孔形水池，110 个喷头、池底彩色水下灯，中心水柱最高 40 米。每晚（游戏时间）20:00 开演，一场三首曲子约 9 分钟：直线排浪、扇形、旋转、水拱、欢乐花篮、高喷，跟着音乐节拍跳；画面切到「夜晚」时走到跟前也会开演。在池边看满一首曲子盖章。'});}
