@@ -213,6 +213,8 @@ def details(S, q, M, P, D):
         for t0, t1 in ((0, .3), (.3, .7), (.7, 1)):
             for sd in (1, -1): edge(q, (sd * gl * octa(t0 + .001), gz0 + (gz1 - gz0) * t0), (sd * gl * octa(t1 - .001), gz0 + (gz1 - gz0) * t1), .022, M['trim2'], out=.02, n=3)
         SL.front_band(q, (-gl * .72, gl * .72), gz0, .022, M['trim2'], out=.02, n=11); SL.front_band(q, (-gl * .8, gl * .8), gz1, .022, M['trim2'], out=.02, n=11)
+    if D.get('slot'):                    # 大灯之间一道细黑槽 + 银线（卡罗拉：上格栅很窄，大格栅在下面）
+        sl, sz = D['slot']; SL.front_band(q, (-sl, sl), sz, .045, M['black'], out=.012, n=17); SL.front_band(q, (-sl, sl), sz + .03, .01, M['chrome'], out=.018, n=17)
     # 下进气口
     if D.get('lower', True):
         lw = D.get('lower_lat', W2 * .5); lz, lh = D.get('lower_z', (P['zk'] + .08, .1))

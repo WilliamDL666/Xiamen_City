@@ -1,4 +1,4 @@
-import { softFigure, bodyHeight, stretch, shoulder, locks, mitten } from './figure_finish.js?v=812';
+import { softFigure, bodyHeight, stretch, shoulder, locks, mitten } from './figure_finish.js?v=813';
 // 玩家手办，单位米，朝 +Z。服饰仍从捏脸目录取款式和颜色，不更改存档格式。
 const materials = new WeakMap();
 const PI = Math.PI,

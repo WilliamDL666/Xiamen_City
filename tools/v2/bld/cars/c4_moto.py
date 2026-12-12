@@ -12,7 +12,7 @@ from mathutils import Vector
 import parts2 as P2
 
 V = Vector; PI = math.pi
-SUB = {'c_body': 2, 'i_seat': 2, 'c_side': 1, 'c_body2': 1, 'c_muffler': 1, 'c_head': 1}   # 这些材质的网格整体细分（都是放样出来的笼子）：大曲面 2 级，简单的 1 级（面数控制在 1.5 万以内）
+SUB = {'c_body': 1, 'i_seat': 1, 'c_side': 1, 'c_body2': 1, 'c_muffler': 1, 'c_head': 1}   # 第③批：两轮车 8000 面以内（坐垫降到 1 级）   # 这些材质的网格整体细分（都是放样出来的笼子）：大曲面 2 级，简单的 1 级（面数控制在 1.5 万以内）
 
 
 def _se(c, s, e):   # 超椭圆坐标
@@ -91,7 +91,7 @@ def subdivide_named(prefix):
 def finish(key, YF, YR, R, W, rim_col, spokes, style, steer_loc, steer_tilt, eye, steer_build, rimr=.62):
     body, bo = C.group('body', bevel=0); subdivide_named('body__')
     for nm, y in (('wheel-front-left', YF), ('wheel-back-left', YR)):
-        lib.BMS.clear(); P2.wheel2(R, W, mat('c_tire', '#26282b', .9), mat('c_rim', rim_col, .4, .3), mat('c_wheelin', '#1c1e21', .7), spokes, style, rimr, side=1, seg=20, dish=.02)
+        lib.BMS.clear(); P2.wheel2(R, W, mat('c_tire', '#26282b', .9), mat('c_rim', rim_col, .4, .3), mat('c_wheelin', '#1c1e21', .7), spokes, style, rimr, side=1, seg=16, dish=.02)
         C.group(nm, loc=(0, y, R), bevel=0)
     lib.BMS.clear(); steer_build()
     st, so = C.group('steer', loc=steer_loc, rot=(math.radians(-steer_tilt), 0, 0), bevel=0); subdivide_named('steer__')
@@ -114,9 +114,10 @@ def scooter():
     fender((YF, R), R, .11, .03, cr, 15, 160, 6)
     # 前叉（单侧摇臂式）+ 鼓刹盖
     pipe([(.07, YF, R), (.07, YF + .05, R + .2), (.05, -.5, .8)], .028, dark)
-    cyl(.07, YF, R, .07, .03, chrome, 16, axis='X')
+    cyl(.07, YF, R, .05, .03, chrome, 14, axis='X')
+    cyl(-.07, YF, R, .12, .006, chrome, 20, axis='X'); box(-.075, YF + .07, R + .05, .03, .06, .08, mat('c_caliper', '#8a8f94', .4, .4))   # 照维斯帕 Primavera：前碟刹 + 卡钳
     # 弧形前挡板（前面鼓、背面平，下宽中鼓上收、往后倾），整块细分曲面；中间一道镀铬饰条
-    loft_z([(.24, -.45, .26, .1, .035), (.42, -.49, .3, .13, .04), (.64, -.52, .29, .13, .04), (.86, -.52, .23, .11, .035), (1.0, -.5, .14, .08, .03), (1.07, -.48, .08, .045, .02)], cr)   # 比车座宽、包住车头（返修加宽 25%）
+    loft_z([(.24, -.45, .26, .1, .035), (.42, -.49, .3, .13, .04), (.64, -.52, .29, .13, .04), (.86, -.52, .23, .11, .035), (1.0, -.5, .14, .08, .03), (1.07, -.48, .08, .045, .02)], cr, 16)   # 比车座宽、包住车头（返修加宽 25%）
     pipe([(0, -.632, .32), (0, -.648, .6), (0, -.632, .88)], .012, chrome)
     for sd in (1, -1): P2.superellipsoid((sd * .2, -.58, .86), (.035, .03, .025), .6, amber, 10, 6)
     # 宽脚踏板（略圆的板，细分）+ 防滑胶条
@@ -133,6 +134,8 @@ def scooter():
     for sd in (1, -1): pipe([(sd * .14, .55, .8), (sd * .14, .78, .82), (sd * .12, .86, .8)], .013, chrome)
     for k in range(4): pipe([(-.14, .6 + k * .07, .82), (.14, .6 + k * .07, .82)], .01, chrome, 6)
     box(0, .91, .63, .15, .04, .08, tail)
+    pipe([(0, .88, .58), (0, .96, .5)], .012, dark, 6); box(0, .97, .4, .18, .015, .1, dark)                                   # 牌照架（车牌由 vehicle_plates 贴）
+    box(0, .975, .36, .06, .012, .02, tail)
     for sd in (1, -1): P2.superellipsoid((sd * .17, .88, .62), (.03, .02, .02), .6, amber, 8, 5)
     # 发动机 / 无级变速罩（左侧、圆润）+ 排气管（圆管 + 圆润消声器）
     P2.superellipsoid((.13, .38, .26), (.07, .22, .1), .7, cr2, 14, 8)
@@ -202,6 +205,11 @@ def sport():
         pipe([(x, -.2, .62), (x, -.3, .52), (x * .7, -.34, .34), (x * .45, -.24, .2), (x * .2 + .06, -.02, .16), (.1, .18, .2)], .02, exh, 8)
     pipe([(.1, .18, .2), (.14, .34, .27)], .03, exh)
     loft_y([(.32, .27, .05, .05, 1, .15), (.4, .3, .075, .075, 1, .15), (.68, .38, .07, .07, 1, .15), (.74, .4, .04, .04, 1, .15)], mat('c_muffler', '#c8c3ba', .25, .7), 12)
+    # 照本田 CB650R：后碟刹 + 卡钳、链条（大小链轮 + 上下两道链）、后轮小挡泥
+    cyl(-.1, YR, R, .11, .006, alu, 20, axis='X'); box(-.11, YR - .06, R + .06, .03, .06, .08, black)
+    cyl(.12, YR, R, .12, .008, black, 18, axis='X'); cyl(.12, .06, .26, .045, .02, black, 12, axis='X')
+    for z0, z1 in ((.26 + .045, R + .12), (.26 - .045, R - .12)): bar((.13, .06, z0), (.13, YR, z1), .012, .016, mat('c_chain', '#55595e', .5, .5))
+    fender((YR, R), R, .06, .018, black, 70, 140, 4)
     # 后单减震（黑杆 + 红弹簧圈）
     pipe([(0, .3, .7), (0, .42, .42)], .022, black)
     for k in range(7):

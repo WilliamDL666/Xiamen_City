@@ -5,13 +5,13 @@
 // 另外自己管：BRT 快速公交（只跑 data/brt.json 的 BRT 高架专用道，双向靠右）、共享单车（停在公交站旁、地铁口，镜头附近才摆）
 // 观光电瓶车只在环岛路、厦大一带的车道上出现（离开那一带就收掉）
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {MORE_CARS} from './vehicle_catalog.js?v=812';
-import {makeNewCar} from './vehicle_models.js?v=812';
-import {ensureVehiclePlates} from './vehicle_plates.js?v=812';
+import {MORE_CARS} from './vehicle_catalog.js?v=813';
+import {makeNewCar} from './vehicle_models.js?v=813';
+import {ensureVehiclePlates} from './vehicle_plates.js?v=813';
 
 export function makeStreetCars(ctx, {ST, ground}) {
   const {THREE, GL, scene} = ctx;const plates=ensureVehiclePlates(ctx);
-  const VER = '?v=812';
+  const VER = '?v=813';
   // 车型：w = 车道上出现的权重；len = 车长（跟车、碰撞用）；hiOnly：只有一档；hiFile：近处那档另用一个文件（出租车：第一批玩家车 1.25 万面带内饰，街上用减面的 car_taxi_st 4k / car_taxi_lo 1.5k，tools/v2/bld/cars/taxi_lo.py）
   const K = {
     car_ev_ride: {w: 20, len: 4.4, hiFile: 'car_ev_ride_st'}, car_hatch: {w: 13, len: 4.0, hiFile: 'car_hatch_st'}, car_mpv: {w: 8, len: 5.1, hiFile: 'car_mpv_st'},   // 生图建模 12-13：精修车街上用减面的 _st（近）/ _lo（远）
@@ -59,7 +59,8 @@ export function makeStreetCars(ctx, {ST, ground}) {
   const inst = (geo, m, n) => {const im = new THREE.InstancedMesh(geo, m, n); im.count = 0; im.visible = false; im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true; if (m === glassMat) {im.castShadow = false; im.renderOrder = 2;} scene.add(im); return im;};
   const OLDCARS = /[?&]oldcars\b/.test(location.search);
   const OLD_HI = {car_ev_ride: 'car_ev_ride', car_hatch: 'car_hatch', car_mpv: 'car_mpv', car_taxi: 'car_taxi_st', truck_light: 'truck_light', car_ambulance: 'car_ambulance', truck_box: 'truck_box',
-    truck_fire: 'truck_fire', truck_mixer: 'truck_mixer', truck_sanitation: 'truck_sanitation', truck_sprinkler: 'truck_sprinkler', bus_tour: 'bus_tour', bus_school: 'bus_school', bus_city: 'bus_city', bus_brt: 'bus_brt'};
+    truck_fire: 'truck_fire', truck_mixer: 'truck_mixer', truck_sanitation: 'truck_sanitation', truck_sprinkler: 'truck_sprinkler', bus_tour: 'bus_tour', bus_school: 'bus_school', bus_city: 'bus_city', bus_brt: 'bus_brt',
+    ebike_city: 'ebike_city', trike_express: 'trike_express', cart_sightseeing: 'cart_sightseeing', bike_share: 'bike_share'};
   const load = async key => {
     const k = K[key], n = k.n || 40;
     const old = OLDCARS && key in OLD_HI, dir = old ? 'old/' : '';   // ?oldcars：精修过的街车换回精修前的旧模型（assets/cars/old/，近处那档用当时的文件名）
