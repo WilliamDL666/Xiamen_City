@@ -1,4 +1,4 @@
-import { collectible } from './figure_portrait.js?v=817';
+import { collectible } from './figure_portrait.js?v=818';
 // 绑定时统一变换身体、衣物和骨骼。脚踝以下保留原鞋底，头部以颈骨为支点。
 export const softFigure = !new URLSearchParams(globalThis.location?.search).has('figure803');
 export const stretch = softFigure ? 1.128 : 1;

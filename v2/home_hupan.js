@@ -1,4 +1,4 @@
-import {refinedHome, rugPattern} from './residence_finish.js?v=817';
+import {refinedHome, rugPattern} from './residence_finish.js?v=818';
 // ---------- 湖畔润璟 2 号楼 2501（生图建模 · 房地产一期 ③，2026-12-10；v688 照开发商 E 户型重排）----------
 // 现实：湖畔润璟在湖里区湖边水库片区（金盛路与金湫路交叉口西北），五栋纯板式高层、2 梯 2 户（网易房产介绍）；
 // 户型照吉屋网「华润建发湖畔润璟 E 户型 170 ㎡」开发商户型图（东西镜像，入户门对着电梯厅）：南面 6 米多宽横厅落地窗、南北双阳台、双套房（主卧套房带浴缸 + 次卧套房），
@@ -6,8 +6,8 @@ import {refinedHome, rugPattern} from './residence_finish.js?v=817';
 // 游戏地图（map.json）小区名在 (7515, −5292)，湖边水库的水面在它西北 350～550 米：楼转到南立面（客厅、南阳台、次卧套房）正对湖
 // 外立面没找到实景照片：照开发商效果图的样子——浅米灰石材感外墙 + 大玻璃 + 香槟金竖线条，顶上一圈框架
 // 进出：楼北面大堂按 F「坐电梯」到 25 楼电梯厅；电梯口按 F 下楼
-import {makeFlat, makeWinLights, makeYardLights, FURN, makeWarp, OLDHOME, OLDLOOK} from './home_flat.js?v=817';
-import {sharedUI} from './mall_act.js?v=817';
+import {makeFlat, makeWinLights, makeYardLights, FURN, makeWarp, OLDHOME, OLDLOOK} from './home_flat.js?v=818';
+import {sharedUI} from './mall_act.js?v=818';
 
 const FH = 3.15, BASE = .6, NF = 32, FL = 24, UW = 16, CU = [16, 20], L = 36, DU = 9.75, LB = [14, 22];
 // 层高、勒脚、层数、2501 在第 25 层（下标 24）、一户宽、核心筒、楼长、楼深（北阳台另外伸出去）、25 楼电梯厅 u 范围

@@ -1,5 +1,6 @@
-import {refinedHome, leafBlade, coast, rugPattern, stone} from './residence_finish.js?v=817';
-import {homeMirror} from './home_mirror.js?v=817';
+import {crafted,finish,partKind,chairTrim,drawers,teaTrim,salon} from './home_craft.js?v=818';
+import {refinedHome, leafBlade, coast, rugPattern, stone} from './residence_finish.js?v=818';
+import {homeMirror} from './home_mirror.js?v=818';
 // ---------- 通用公寓室内（生图建模 · 房地产一期，2026-12-10）----------
 // 一套房 = 一份数据：房间矩形、墙（带门洞、窗洞）、家具、交互点。莲坂两房、上城三房、湖畔四房都用它。
 // 户型坐标 (u, v)：u 往右、v 往里（米），地板 y = 0。世界坐标：x = O.x + u·cos a − v·sin a，z = O.z − u·sin a − v·cos a
@@ -8,9 +9,9 @@ import {homeMirror} from './home_mirror.js?v=817';
 // 家具全用「按材质合批」的盒子、圆柱（InstancedMesh），一套房几十次绘制
 // 交互（按 F）：床睡觉、灶台做饭（煮面 / 家常菜小游戏 homecook.js）、电视（media.js）、洗澡、冰箱（grocery.js）、泡茶、洗衣机……
 //   没买的是样板间：能参观、开电视，睡觉做饭洗澡这些提示「买下后可用」
-import {sharedUI} from './mall_act.js?v=817';
-import {makeWarp, OLDHOME} from './home_plans.js?v=817';
-import {makePlayer, filmList} from './media.js?v=817';
+import {sharedUI} from './mall_act.js?v=818';
+import {makeWarp, OLDHOME} from './home_plans.js?v=818';
+import {makePlayer, filmList} from './media.js?v=818';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
@@ -163,9 +164,9 @@ export function makeFlat(ctx, S) {
   const BAT = new Map(), unit = {box: new T.BoxGeometry(1, 1, 1), sph: new T.SphereGeometry(.5, 12, 8), cone: new T.CylinderGeometry(.3, .5, 1, 14), flat: new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)}, cylG = n => unit['c' + n] || (unit['c' + n] = new T.CylinderGeometry(.5, .5, 1, n));
   const m4 = new T.Matrix4(), q4 = new T.Quaternion(), v3 = new T.Vector3(), s3 = new T.Vector3();
   // 纯色材质（M 出来的、不透明不发光）按「几何体 + 粗糙度」合成一批，颜色放进每个实例（instanceColor），一套房十来批
-  const BASE = new Map(), baseOf = (r, mt) => {const k = r + '|' + mt; let m = BASE.get(k); if (!m) {m = new T.MeshStandardMaterial({color: '#ffffff', roughness: r, metalness: mt}); m.userData.toy = true; WARM.push(m); BASE.set(k, m);} return m;};
+  const BASE = new Map(), baseOf = (r, mt, kind) => {const k = r + '|' + mt + '|' + kind; let m = BASE.get(k); if (!m) {m = new T.MeshStandardMaterial({color: '#ffffff', roughness: r, metalness: mt}); m.userData.toy = true; if(kind) finish(T,kind,m); WARM.push(m); BASE.set(k, m);} return m;};
   const AOB = [];   // 接触阴影用：贴地 / 离地不高的零件（户型坐标 u0, u1, y0, y1, v0, v1）
-  const push = (geo, mat, x, y, z, sx, sy, sz, ry = 0) => {if (MOOD && !mat.transparent && y - sy / 2 < .9 && sy > .03 && sy < 2.7) {const hu = Math.abs(Math.cos(ry)) * sx / 2 + Math.abs(Math.sin(ry)) * sz / 2, hv = Math.abs(Math.sin(ry)) * sx / 2 + Math.abs(Math.cos(ry)) * sz / 2; AOB.push([x - hu, x + hu, y - sy / 2, y + sy / 2, -z - hv, -z + hv]);}const pl = mat.userData.plain, bm = pl ? baseOf(pl[1], pl[2]) : mat, k = geo.uuid + bm.uuid; let b = BAT.get(k); if (!b) BAT.set(k, b = {geo, mat: bm, m: [], c: pl ? [] : null});
+  const push = (geo, mat, x, y, z, sx, sy, sz, ry = 0) => {if (MOOD && !mat.transparent && y - sy / 2 < .9 && sy > .03 && sy < 2.7) {const hu = Math.abs(Math.cos(ry)) * sx / 2 + Math.abs(Math.sin(ry)) * sz / 2, hv = Math.abs(Math.sin(ry)) * sx / 2 + Math.abs(Math.cos(ry)) * sz / 2; AOB.push([x - hu, x + hu, y - sy / 2, y + sy / 2, -z - hv, -z + hv]);}const pl = mat.userData.plain, bm = pl ? baseOf(pl[1], pl[2], crafted && partKind(unit,geo,mat,sx,sy,sz)) : mat, k = geo.uuid + bm.uuid; let b = BAT.get(k); if (!b) BAT.set(k, b = {geo, mat: bm, m: [], c: pl ? [] : null});
     q4.setFromAxisAngle(v3.set(0, 1, 0), ry); m4.compose(v3.set(x, y, z), q4, s3.set(sx, sy, sz)); b.m.push(m4.clone()); if (b.c) b.c.push(pl[0]);};
   const mat = c => typeof c === 'string' ? M(c) : c;
   const B = (u0, u1, y0, y1, v0, v1, c) => push(unit.box, mat(c), (u0 + u1) / 2, (y0 + y1) / 2, -(v0 + v1) / 2, Math.abs(u1 - u0), Math.abs(y1 - y0), Math.abs(v1 - v0));
@@ -233,10 +234,12 @@ export function makeFlat(ctx, S) {
   const walkable = (u, v) => WALK.some(r => inR(r, u, v));
 
   // 家具局部坐标：x 往右、z 往前（家具正面朝的方向），原点 = 靠墙那条边的中点
+  const luxe = /^(taiwan|hupan|shangcheng)/.test(S.id);
+  const trim = M(luxe?'#d6ad70':'#ab8860',{r:.32,m:.52});
   function fr(u, v, dir = 'N') {const [fu, fv] = DIRS[dir], ru = fv, rv = -fu;
     const p = (x, z) => [u + x * ru + z * fu, v + x * rv + z * fv];
     const rect = (x0, x1, z0, z1) => {const [a, b] = p(x0, z0), [c, d] = p(x1, z1); return [Math.min(a, c), Math.max(a, c), Math.min(b, d), Math.max(b, d)];};
-    return {p, dir,
+    return {p, dir, luxe, trim, H, single: S.id==='shangcheng'||S.id==='hupan',
       foliage: (x,z,y,s,leaf) => {
         const [a,b]=p(x,z);
         unit.blade ||= leafBlade(T);
@@ -440,7 +443,7 @@ export function makeFlat(ctx, S) {
   };
   let hold = null;
   async function homeCook(dish, at) {
-    try {const m = await import('./homecook.js?v=817'); const P = ctx.__P; hold = P ? {x: P.x, y: P.y, z: P.z} : null; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
+    try {const m = await import('./homecook.js?v=818'); const P = ctx.__P; hold = P ? {x: P.x, y: P.y, z: P.z} : null; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
       if (ctx.panelMode) ctx.panelMode('homecook', true); if (window.xmUI && xmUI.hold) xmUI.hold('homecook');
       const done = () => {hold = null; if (ctx.panelMode) ctx.panelMode('homecook', false); if (window.xmUI && xmUI.release) xmUI.release('homecook');};
       m.openHomeCook({dish, scene: false, allowAgain: false, toast, finishText: '吃掉', onClose: done, onEnd: r => {done(); if (!r || r.quit) return;
@@ -606,6 +609,14 @@ export const FURN = {
     f.B(-w / 2 - .04, w / 2 + .04, .1, .3, 0, l, wood); for (const x of [-w / 2 - .02, w / 2 - .02]) for (const z of [.02, l - .06]) f.B(x, x + .04, 0, .1, z, z + .04, wood);
     if (head) {f.B(-w / 2 - .12, w / 2 + .12, .2, headH, 0, .1, head); for (let k = 0; k < 4; k++) f.pad(-w / 2 - .1 + k * (w + .2) / 4 + .005, -w / 2 - .1 + (k + 1) * (w + .2) / 4 - .005, .55, headH - .05, .1, .13, head);}   // 软包床头
     else {f.B(-w / 2 - .04, w / 2 + .04, 0, 1.0, 0, .06, wood); f.B(-w / 2 - .06, w / 2 + .06, .98, 1.04, -.01, .08, wood); f.B(-w / 2 + .08, w / 2 - .08, .55, .9, .06, .065, '#6a4028');}
+    if(crafted && head){
+      for(let k=1;k<4;k++){
+        const x=(k/4-.5)*(w+.2);
+        f.B(x-.004,x+.004,.56,headH-.052,.11,.124,f.trim);
+      }
+      f.B(-w/2-.12,w/2+.12,headH-.037,headH-.02,.1,.112,f.trim);
+      for(const sign of [-1,1])f.B(sign*(w/2+.04)-.005,sign*(w/2+.04)+.005,.12,.148,.035,l-.064,f.trim);
+    }
     if (foot) f.B(-w / 2 - .04, w / 2 + .04, 0, .58, l - .05, l, wood);
     f.pad(-w / 2, w / 2, .3, h, .06, l - .06, '#f2eee6');
     const q0 = l * .34; f.pad(-w / 2 - .02, w / 2 + .02, h, h + .06, q0, l - .07, sheet); f.E(0, h + .05, (q0 + l) / 2, w * .92, .1, (l - q0) * .9, sheet);
@@ -668,17 +679,20 @@ export const FURN = {
         for(let k=0;k<10;k++)f.B(x+.08,x+.102,.254,.31,.31+k*(d-.36)/10,.321+k*(d-.36)/10,'#c9b594');
       }
     }
-    const seats=w<1.12?1:w<1.95?2:3;for(let k=0;k<seats;k++){const x0=-w/2+.18+k*(w-.36)/seats+.007,x1=-w/2+.18+(k+1)*(w-.36)/seats-.007; f.pad(x0,x1,.355,.503,.197,d,c); f.pad(x0,x1,.51,.873,.185,.327,c);}
+    const seats=w<1.12?1:w<1.95?2:3;for(let k=0;k<seats;k++){const x0=-w/2+.18+k*(w-.36)/seats+.007,x1=-w/2+.18+(k+1)*(w-.36)/seats-.007; f.pad(x0,x1,.355,.503,.197,d,c); f.pad(x0,x1,.51,.873,.185,.327,c);
+      if(crafted){f.B(x0+.035,x1-.035,.472,.479,d,d+.003,f.luxe?'#b79267':'#e2d7bd');
+        for(const x of [x0+.28*(x1-x0),x0+.72*(x1-x0)])f.S(x,.697,.327,.014,leg,.87);}}
     for (const x of [-w / 2 + .06, w / 2 - .06]) for(const z of [.085,d-.085])f.C(x,z,.021,0,.10,'#b28e59',10); if(seats===1)f.pad(-.18,.18,.51,.82,.33,.46,pil[0]);else{f.pad(-w/2+.18,-w/2+.56,.51,.88,.33,.47,pil[0]); f.pad(w/2-.56,w/2-.18,.51,.88,.33,.47,pil[1]);} f.solid(-w / 2, w / 2, 0, d, .85);},
   // 茶几：茶盘（紫砂壶、小茶杯）、烧水壶、遥控器、果盘
   teaTable(f, {w = .9, d = .55, c = '#6a3f26', tray = true, remote = true, fruit = true} = {}) {
+    if(crafted && f.luxe)salon(f,w,d);
     if(refinedHome) {
       f.B(-w/2+.008,w/2-.008,.348,.36,.01,d-.01,'#ba9761');
       f.B(-w/2+.06,w/2-.12,.12,.149,.11,d-.06,'#344e5e');
       f.B(-w/2+.06,w/2-.12,.149,.175,.11,d-.06,'#eee1cd');
     }
     f.B(-w / 2, w / 2, .36, .42, 0, d, c); f.B(-w / 2 + .03, w / 2 - .03, .1, .12, .03, d - .03, c); for (const [x, z] of [[-w / 2 + .05, .05], [w / 2 - .05, .05], [-w / 2 + .05, d - .05], [w / 2 - .05, d - .05]]) f.B(x - .03, x + .03, 0, .36, z - .03, z + .03, c);
-    if (tray) {f.B(-.25, .2, .42, .46, d / 2 - .15, d / 2 + .15, '#3a2a1e'); f.C(-.12, d / 2, .05, .46, .52, '#7a3e26', 12); f.S(-.12, .53, d / 2, .035, '#7a3e26', .6); f.B(-.07, -.03, .49, .5, d / 2 - .005, d / 2 + .005, '#7a3e26');
+    if (tray) {if(crafted)teaTrim(f,d); f.B(-.25, .2, .42, .46, d / 2 - .15, d / 2 + .15, '#3a2a1e'); f.C(-.12, d / 2, .05, .46, .52, '#7a3e26', 12); f.S(-.12, .53, d / 2, .035, '#7a3e26', .6); f.B(-.07, -.03, .49, .5, d / 2 - .005, d / 2 + .005, '#7a3e26');
       for (const [x, z] of [[.02, d / 2 + .07], [.09, d / 2 + .07], [.02, d / 2 - .06], [.09, d / 2 - .06]]) f.C(x, z, .022, .46, .49, '#f2ead8', 8); f.C(.3, d / 2 - .1, .07, .42, .58, '#c0c4c4', 12); f.B(.36, .38, .5, .56, d / 2 - .12, d / 2 - .08, '#2a2a2a');}
     if (remote) {f.B(-.38, -.33, .42, .44, .06, .24, '#26282a'); f.B(-.37, -.34, .44, .442, .08, .12, '#c23b2e');}
     if (fruit) {f.C(.3, d - .14, .1, .42, .44, '#e8e2d4', 14); for (const [x, z, col] of [[.27, d - .16, '#e8892e'], [.33, d - .12, '#e8892e'], [.3, d - .18, '#d8c040']]) f.S(x, .48, z, .04, col);}
@@ -701,9 +715,14 @@ export const FURN = {
     if (cloth) {f.B(-w / 2 - .02, w / 2 + .02, h, h + .004, -.02, d + .02, cloth); for (const [a, b, z0, z1] of [[-w / 2 - .02, w / 2 + .02, -.022, -.02], [-w / 2 - .02, w / 2 + .02, d + .02, d + .022]]) f.B(a, b, h - .12, h + .004, z0, z1, cloth);}
     f.solid(-w / 2, w / 2, 0, d, h);},
   stool(f, x, z, c = '#c23b2e') {f.C(x, z, .16, .42, .45, c, 14); f.N(x, z, .14, 0, .42, c);},
-  chair(f, x, z, c = '#8a5a3a') {f.B(x - .2, x + .2, .44, .48, z - .2, z + .2, c); f.B(x - .2, x + .2, .48, .9, z + .16, z + .2, c); for (const [a, b] of [[-.17, -.17], [.17, -.17], [-.17, .17], [.17, .17]]) f.B(x + a - .02, x + a + .02, 0, .44, z + b - .02, z + b + .02, c);},
+  chair(f, x, z, c = '#8a5a3a') {if(crafted) chairTrim(f,x,z); f.B(x - .2, x + .2, .44, .48, z - .2, z + .2, c); f.B(x - .2, x + .2, .48, .9, z + .16, z + .2, c); for (const [a, b] of [[-.17, -.17], [.17, -.17], [-.17, .17], [.17, .17]]) f.B(x + a - .02, x + a + .02, 0, .44, z + b - .02, z + b + .02, c);},
   // 书桌：台灯（灯罩天黑发光）、摊开的作业本、笔筒、几本书
   desk(f, {w = 1.1, d = .55, c = '#8a5a3a', lampC = '#2f6b4f'} = {}) {f.B(-w / 2, w / 2, .72, .76, 0, d, c); f.B(-w / 2, -w / 2 + .4, 0, .72, 0, d, c); f.B(w / 2 - .04, w / 2, 0, .72, 0, d, c); for (const y of [.25, .48]) f.B(-w / 2 + .05, -w / 2 + .35, y, y + .015, d, d + .01, '#5a3a24');
+    if(crafted){
+      for(const y of [.15,.36,.59]) f.B(-w/2+.116,-w/2+.284,y,y+.014,d,d+.026,f.trim);
+      for(let j=0;j<6;j++)f.B(.075,.17,.7802,.781,.19+j*.03,.192+j*.03,'#888c8c');
+      f.C(w/2-.18,.25,.081,1.085,1.098,f.trim,10);
+    }
     f.C(w / 2 - .18, .14, .07, .76, .78, lampC, 10); f.B(w / 2 - .19, w / 2 - .17, .78, 1.12, .13, .15, lampC); f.C(w / 2 - .18, .25, .08, 1.08, 1.16, lampC, 10); f.C(w / 2 - .18, .25, .06, 1.06, 1.08, f.lit, 10);
     f.B(-.1, .2, .76, .78, .15, .38, '#f4f1e8'); f.B(.04, .05, .78, .785, .2, .32, '#3a5a9a'); f.C(-w / 2 + .12, .12, .04, .76, .88, '#3a7a9a', 10); for (const [x, col] of [[-.02, '#3a7ab8'], [.0, '#c23b2e'], [.02, '#2a2a2a']]) f.B(-w / 2 + .11 + x, -w / 2 + .12 + x, .88, .95, .11, .12, col);
     for (let k = 0; k < 4; k++) f.B(-w / 2 + .3 + k * .045, -w / 2 + .34 + k * .045, .76, .96 - (k % 2) * .04, .03, .2, ['#b94a3a', '#d8b46a', '#3e6a8a', '#5a7a4a'][k]); f.solid(-w / 2, w / 2, 0, d, .76);},
@@ -711,11 +730,23 @@ export const FURN = {
     for (let k = 0; k <= 4; k++) {const y = k * (h - .02) / 4; f.B(-w / 2, w / 2, y, y + .02, 0, d, c); if (k < 4) {let x = -w / 2 + .04; while (x < w / 2 - .1) {const bw = .03 + ((x * 97 + k * 13) % 1 + 1) % 1 * .04, bh = .18 + ((x * 31 + k) % 1 + 1) % 1 * .12; f.B(x, x + bw, y + .02, y + .02 + bh, .03, d - .04, BC[Math.floor((x + 9) * 37 + k) % BC.length]); x += bw + .006;}}} f.solid(-w / 2, w / 2, 0, d);},
   // 灶台柜：柜门缝、拉手、台面前沿
   counter(f, {w = 2, d = .6, h = .85, body = '#e8e4da', top = '#d8d2c6'} = {}) {f.B(-w / 2, w / 2, .08, h - .04, 0, d - .02, body); f.B(-w / 2 + .02, w / 2 - .02, 0, .08, 0, d - .07, '#6a6a66'); f.B(-w / 2, w / 2, h - .04, h, 0, d, top); f.B(-w / 2, w / 2, h - .06, h - .04, d - .02, d, top);
-    for (let x = -w / 2 + .3; x < w / 2; x += .6) {f.B(x - .1, x + .1, h - .16, h - .14, d - .02, d, '#9aa0a0'); f.B(x + .29, x + .31, .1, h - .07, d - .02, d - .015, '#a8a49a');} f.solid(-w / 2, w / 2, 0, d, h);},
+    if(crafted) drawers(f,w,d,h);
+    else for (let x = -w / 2 + .3; x < w / 2; x += .6) {f.B(x - .1, x + .1, h - .16, h - .14, d - .02, d, '#9aa0a0'); f.B(x + .29, x + .31, .1, h - .07, d - .02, d - .015, '#a8a49a');} f.solid(-w / 2, w / 2, 0, d, h);},
   // 双眼灶 + 一口铁锅、一个汤锅
   stove(f, x, z, {h = .85, c = '#2a2a2c', pots = true} = {}) {f.B(x - .36, x + .36, h, h + .03, z - .22, z + .22, c); for (const dx of [-.18, .18]) {f.C(x + dx, z, .1, h + .03, h + .05, '#4a4a4c', 14); f.C(x + dx, z, .05, h + .05, h + .06, '#7a3a1e', 10);} for (const dx of [-.12, .12]) f.C(x + dx, z + .2, .02, h - .02, h + .02, '#c8ccce', 8);
+    if(crafted){
+      for(const dx of [-.12,.12]){f.C(x+dx,z+.186,.024,h+.03,h+.05,f.trim,8);f.B(x+dx-.002,x+dx+.002,h+.05,h+.052,z+.168,z+.184,c);}
+      if(pots)for(const s of [-1,1])f.B(x+.18+s*.13-.03,x+.18+s*.13+.03,h+.159,h+.178,z-.019,z+.019,c);
+    }
     if (pots) {f.N(x - .18, z, .17, h + .05, h + .12, '#2a2a2a'); f.B(x - .4, x - .33, h + .1, h + .115, z - .01, z + .01, '#3a2a1a'); f.C(x + .18, z, .11, h + .06, h + .2, '#b8bcbe', 14); f.C(x + .18, z, .115, h + .2, h + .215, '#a8acae', 14); f.S(x + .18, h + .225, z, .015, '#2a2a2a');}},
-  sink(f, x, z, {h = .85} = {}) {f.B(x - .3, x + .3, h, h + .005, z - .2, z + .2, '#b8bec0'); f.B(x - .25, x + .25, h - .14, h + .004, z - .16, z + .16, '#8a9092'); f.C(x, z - .17, .015, h, h + .3, '#c8ccce', 8); f.B(x - .015, x + .015, h + .28, h + .3, z - .17, z - .02, '#c8ccce'); f.B(x + .06, x + .12, h + .005, h + .03, z - .19, z - .15, '#e8d84a');},
+  sink(f, x, z, {h = .85} = {}) {
+    if(crafted){
+      f.B(x-.245,x+.245,h+.0052,h+.006,z-.154,z+.154,'#6f787b');
+      f.C(x,z,.039,h+.006,h+.009,'#bfc5c4',12);
+      f.C(x,z,.023,h+.009,h+.01,'#3b4646',12);
+      f.C(x,z-.02,.015,h+.248,h+.292,'#b9bdbc',8);
+    }
+    f.B(x - .3, x + .3, h, h + .005, z - .2, z + .2, '#b8bec0'); f.B(x - .25, x + .25, h - .14, h + .004, z - .16, z + .16, '#8a9092'); f.C(x, z - .17, .015, h, h + .3, '#c8ccce', 8); f.B(x - .015, x + .015, h + .28, h + .3, z - .17, z - .02, '#c8ccce'); f.B(x + .06, x + .12, h + .005, h + .03, z - .19, z - .15, '#e8d84a');},
   hood(f, x, {y = 1.6, w = .8, c = '#c8ccce'} = {}) {f.B(x - w / 2, x + w / 2, y, y + .25, 0, .5, c); f.B(x - .12, x + .12, y + .25, y + .9, 0, .26, c); f.B(x - w / 2 + .05, x + w / 2 - .05, y - .005, y, .05, .45, '#8a8e90'); for (const dx of [-.06, 0, .06]) f.B(x + dx - .015, x + dx + .015, y + .1, y + .14, .5, .505, '#3a3a3a');},
   wallCab(f, {w = 1.6, y0 = 1.5, y1 = 2.2, c = '#e8e4da'} = {}) {f.B(-w / 2, w / 2, y0, y1, 0, .34, c); for (let x = -w / 2 + .4; x < w / 2 - .1; x += .4) {f.B(x - .005, x + .005, y0 + .02, y1 - .02, .34, .345, '#a8a49a'); f.B(x - .06, x - .04, y0 + .04, y0 + .14, .34, .36, '#9aa0a0');}},
   // 厨房小东西：电饭煲、砧板菜刀、调料瓶（酱油、醋、花生油、盐罐）、一摞碗、筷子筒、电热水壶

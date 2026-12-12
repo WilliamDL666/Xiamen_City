@@ -1,14 +1,15 @@
-import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=817';
+import {finish} from './home_craft.js?v=818';
+import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=818';
 // ---------- 世茂海峡大厦 A 塔（300 米那栋）里面：从商场坐电梯上楼 ----------
 // 楼层按公开资料：康莱德酒店 37~54 层（37F 空中大堂、往上是客房），55 层「云上厦门」观光厅（360° 看海，有咖啡座、纪念品），58 层户外体验（高空项目）。
 // 室内是按「豪华酒店 / 观光厅」的常见样子做的，不是照着照片一比一；楼板轮廓直接取塔楼模型在那个高度的截面。
 // A7 精修依据（生图建模 2026-11-30）：康莱德厦门官网和酒店设计报道——37~54 层，落地窗、浅色木饰面、柔和米色调、偏禅意；
 //   云上厦门 55F——360° 观景、咖啡和文创店、室内拍照点、多媒体互动。没找到大堂实拍细节的地方按同类空中大堂常见做法补。
 // 坐标：塔楼本地 (lx, lz) 和 landmarks.js / mall.js 一样（原点两塔中点、x 沿两塔连线）；y 是世界高度。
-import {homeMirror} from './home_mirror.js?v=817';
+import {homeMirror} from './home_mirror.js?v=818';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeToy} from './toy.js?v=817';
+import {makeToy} from './toy.js?v=818';
 
 export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分段建（开场后在后台跑，每段之间让出主线程给画面，不再一口气卡一秒）
   const {THREE, scene} = ctx, {TW, MALL, mesh} = o;
@@ -95,7 +96,7 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
   const NOP = [], nop = (fl, x0, x1, z0, z1) => NOP.push([fl, Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1)]);
   // Blender 大件套件 assets/bld/conrad_kit.glb（tools/v2/bld/b_conrad_kit.py）：每件一个空物体，子网格按材质分；按名字取件、按材质并进下面的合并批次（一种材质一次绘制）
   const KP = {}, KM = new Map(), KB = {};
-  try {const g = await ctx.GL.loadAsync('../assets/bld/conrad_kit.glb?v=817'); g.scene.updateMatrixWorld(true); g.scene.traverse(o => {if (o.isMesh && o.parent) (KP[o.parent.name] = KP[o.parent.name] || []).push(o);});} catch (e) {console.warn('conrad_kit', e);}
+  try {const g = await ctx.GL.loadAsync('../assets/bld/conrad_kit.glb?v=818'); g.scene.updateMatrixWorld(true); g.scene.traverse(o => {if (o.isMesh && o.parent) (KP[o.parent.name] = KP[o.parent.name] || []).push(o);});} catch (e) {console.warn('conrad_kit', e);}
   const kmat = m0 => {let m = KM.get(m0.name); if (m) return m; const u = m0.userData || {};
     m = m0.name === 'k_mirror' ? M({color: '#d3e2e8', roughness: .08, metalness: .15, emissive: '#7f97a3', emissiveIntensity: .45}, false) : u.glass ? M({color: '#cfe6f0', transparent: true, opacity: .2, roughness: .05, metalness: .3, depthWrite: false}, false)
       : M({color: m0.color.clone(), roughness: m0.roughness, metalness: m0.metalness, emissive: u.lit ? m0.emissive.clone() : m0.color.clone(), emissiveIntensity: u.lit ? 1.25 : .07}, !u.lit);
@@ -513,6 +514,11 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
     const globeM = M({color: '#fff4de', emissive: '#ffd89a', emissiveIntensity: 1.15, roughness: .2}, false), cloudM = M({color: '#ffffff', emissive: '#e8f2ff', emissiveIntensity: .85, roughness: .7}, false);
     const indM = M({color: '#2a1a08', emissive: '#ffb347', emissiveIntensity: .9}, false);
     for (const m of [oakM, walnutM, stoneM]) RND.add(m);
+    finish(THREE,'wood',walnutM,oakM,coreM);
+    finish(THREE,'fabric',tuftM,curtM,velvetM,camelM,linenM,creamM);
+    finish(THREE,'stone',stoneM,marbleM);
+    finish(THREE,'metal',steelM,brassM,aluM);
+    finish(THREE,'lacquer',whiteM,darkM);
     walnutM.userData.toy = true;   // 康莱德精修：胡桃木不让 toyfy 提饱和（不然电视背景墙、边柜都成了橘红色）
     const onyxT = tex(cvs(256, 128, (q, w, h) => {const g = q.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#f6dcb0'); g.addColorStop(.5, '#fbe9c8'); g.addColorStop(1, '#f2cf98'); q.fillStyle = g; q.fillRect(0, 0, w, h);
       q.strokeStyle = 'rgba(214,160,90,.35)'; q.lineWidth = 6; for (let k = 0; k < 5; k++) {q.beginPath(); q.moveTo(0, 20 + k * 24); q.bezierCurveTo(w * .3, k * 24, w * .6, 40 + k * 24, w, 16 + k * 24); q.stroke();}}));

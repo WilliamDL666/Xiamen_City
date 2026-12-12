@@ -1,6 +1,6 @@
 // 客舱不再叠加玻璃面；每隔四排安装一组小电视，前后组播放不同动画。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makePlayer, MEDIA} from './media.js?v=817';
+import {makePlayer, MEDIA} from './media.js?v=818';
 
 export function makeCabinFX(THREE, cabin, layout) {
   const frames = [], groups = [], channels = ['caminandes2', 'wingit'].map(id => ({film: MEDIA.films.find(f => f.id === id), player: makePlayer(THREE, {volume: 0, idleText: '机上短片 · 正在加载'}), geos: [], rows: [], started: false}));
