@@ -7,9 +7,9 @@
 //   · 烤串摊：炭火，沙茶里脊肉串刷沙茶酱，烤生蚝铺蒜蓉小米辣
 // 主巷：OSM way 1445419469（村子中间往南直通环岛南路，约 250 米）。摊位沿巷子两侧每 4.5 米试一个位置，压到楼（读地块数据的楼轮廓）就跳过，巷子中间 4.8 米留着走人。
 // 接口：ctx.workShops.nightmarket = {stations: {bbq}, cam, queue, counter, hours: [1020, 1320], open()}；ctx.work 在了就 setStation('stall', …)
-import {makeShopDetails,shopBoxGeometry} from './shop_details.js?v=820';
+import {makeShopDetails,shopBoxGeometry} from './shop_details.js?v=821';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=820';
+import {makeFolk} from './toyfolk.js?v=821';
 
 const LANE = [[3041.0, 1433.9], [3036.3, 1446.0], [3021.9, 1545.6], [3027.1, 1563.2], [3012.0, 1643.3], [2993.3, 1681.5]];
 const FOODS = ['沙茶面', '海蛎煎', '土笋冻', '烧仙草', '五香卷', '烤生蚝', '姜母鸭', '满煎糕', '四果汤', '花生汤', '手撕鸡', '铁板鱿鱼', '手工冰淇淋', '鱼丸汤', '芋包'];

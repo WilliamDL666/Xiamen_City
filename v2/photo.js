@@ -1,4 +1,4 @@
-import {makePostcards} from './postcards.js?v=820';
+import {makePostcards} from './postcards.js?v=821';
 // 拍照模式（外包任务书 2 · 2026-12-03；任务书 9 收尾：连弹窗一起藏、相册缩略图、G 九宫格）
 //   按 K 进/退出；1–4 切滤镜；G 九宫格；滚轮远近；空格拍照
 //   照片存 IndexedDB（库 xm_photos，最多 60 张，超了删最旧的）；手机「相册」App 读同一份库
@@ -302,4 +302,53 @@ export function makePhoto(ctx) {
   // 库就绪标记
   db().then(() => {P.ready = true;}).catch(() => {});
   return P;
+}
+
+// 自动存入相册的纪念卡不挤掉已有照片。原图和缩略图同一个事务写入。
+export async function savePierCard(title, day){
+ const canvas=document.createElement('canvas');canvas.width=1200;canvas.height=760;
+ const q=canvas.getContext('2d');
+ const rect=(x,y,w,h,c)=>{q.fillStyle=c;q.fillRect(x,y,w,h)};
+ const label=(s,x,y,size,c)=>{q.fillStyle=c;q.font='700 '+size+'px system-ui';q.fillText(s,x,y,1050)};
+ rect(0,0,1200,760,'#fff6e4');
+ const sky=q.createLinearGradient(0,38,0,460);sky.addColorStop(0,'#82c6d4');sky.addColorStop(1,'#ffe6bb');
+ rect(38,38,1124,422,sky);
+ q.fillStyle='#ffdb8a';q.beginPath();q.arc(953,201,91,0,Math.PI*2);q.fill();
+ for(let i=0;i<35;i++){
+   const x=38+i*32,h=64+Math.sin(i*.6)*24+Math.cos(i*1.7)*20;
+   rect(x,363-h,32,h,'#76999a');rect(x+2,363-h,19,3,'#edc294');
+ }
+ rect(38,362,1124,98,'#267c8b');
+ for(let k=0;k<18;k++)rect(73+(k*177)%988,374+k%5*16,27+k%6*11,3,'#85c0be');
+ // 鹭江上的白色双层轮渡
+ rect(330,270,468,70,'#fff5d9');rect(547,224,193,47,'#fff5d9');
+ rect(532,218,223,8,'#143c51');rect(315,266,498,9,'#143c51');
+ rect(594,167,5,51,'#143c51');rect(599,169,48,24,'#e06f3c');
+ for(let j=0;j<10;j++)rect(347+45*j,286,34,34,'#245365');
+ for(let j=0;j<4;j++)rect(558+44*j,232,35,25,'#245365');
+ q.beginPath();q.moveTo(277,337);q.lineTo(895,337);q.lineTo(830,390);q.lineTo(315,390);q.fillStyle='#193e51';q.fill();
+ rect(317,349,516,7,'#f4a261');
+ label('厦门  /  鹭江道',84,116,33,'#163c4a');
+ label('轮渡码头',78,590,84,'#143949');label(title,82,676,36,'#36636b');
+ q.save();q.translate(1012,589);q.rotate(-.2);
+ for(const r of [91,102]){q.beginPath();q.arc(0,0,r,0,Math.PI*2);q.strokeStyle='#c45132';q.lineWidth=5;q.stroke()}
+ q.textAlign='center';label('初  访',0,-5,38,'#c45132');label('第 '+day+' 天',0,39,24,'#c45132');q.restore();
+ const where='厦门轮渡码头 · 初访路线',time=Date.now(), filter='none';
+ const rec={time,where,filter,gameTime:'第 '+day+' 天',data:canvas.toDataURL('image/jpeg',.91)};
+ const thumb=thumbMake(canvas,1200,760),d=await db();
+ return new Promise((resolve,reject)=>{
+  const tx=d.transaction([STORE,TSTORE],'readwrite'),photos=tx.objectStore(STORE),thumbs=tx.objectStore(TSTORE);
+  let ok=false;
+  const count=photos.count();
+  count.onsuccess=()=>{
+   if(count.result>=MAX)return;
+   const check=thumbs.getAll();
+   check.onsuccess=()=>{
+    if(check.result.some(t=>t.where===where)){ok=true;return}
+    const r=photos.add(rec);
+    r.onsuccess=()=>{thumbs.put({id:r.result,where,time,filter,data:thumb});ok=true};
+   }
+  };
+  tx.oncomplete=()=>resolve(ok);tx.onabort=()=>reject(tx.error);
+ });
 }
