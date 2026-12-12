@@ -1,4 +1,5 @@
-import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal, evergreen, parcel, leaves} from './mall_refine.js?v=846';
+import {mallSpace, renew} from './mall_space.js?v=847';
+import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal, evergreen, parcel, leaves} from './mall_refine.js?v=847';
 // ---------- 厦门万象城（mixc）里面：能走进去逛（2026-12-08；同日按「照实景、要豪华」返修）----------
 // 外壳是 Tripo 地标 GLB（tripo_lm.js 按 data/tripo_landmarks.json 的 items.mixc 摆；inside:'mixc' 时不加包围盒碰撞，摆好后调这里）
 // 做法照 mall.js（世茂）：商场本地坐标 toW / toL（和外壳模型同一套：原点底面中心、正面朝本地 +z）；LV 三层能走，上面两层只从中庭看得见，TOP 吊顶；
@@ -10,9 +11,9 @@ import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal, ev
 // 平面（本地米）：外壳裙楼 x -93~93、z -68~60，屋顶 34；室内墙退 2 米（x ±91、z -66~58），左前角圆弧（圆心 -67, 34）；正门门洞 x 15~29（门斗中心 x 22）
 // 性能：几何按材质合并（二十来次绘制），离商场 300 米外整组不画
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeMallAct, walkSpots} from './mall_act.js?v=846';   // 12-10 店里能交互（点餐、买票、逛店）
-import {SHOPKIT} from './sm_shopkit.js?v=846';   // 地编 12-12 万象城第 ②③ 批（生图建模同意）：新三家的店内摆法 + 原 6 家补满
-import {makeLifts} from './lift.js?v=846';   // 直达电梯（生图建模 12-10，用户「万象城也加上直达电梯」）
+import {makeMallAct, walkSpots} from './mall_act.js?v=847';   // 12-10 店里能交互（点餐、买票、逛店）
+import {SHOPKIT} from './sm_shopkit.js?v=847';   // 地编 12-12 万象城第 ②③ 批（生图建模同意）：新三家的店内摆法 + 原 6 家补满
+import {makeLifts} from './lift.js?v=847';   // 直达电梯（生图建模 12-10，用户「万象城也加上直达电梯」）
 
 // 能走进去的店：每家挑「同一层、外圈直的那段、离 (x, z) 最近」的 n 间铺位（8 米一间）；品类按厦门万象城常见业态，店名不用真品牌（Ole' 是华润万象城自带的超市）
 export const MIXC_SHOPS = [
@@ -114,7 +115,7 @@ export function makeMixcIn(ctx, P0 = {}) {
   const stepM = MS({map: stepTex, metalness: .6, roughness: .35, side: T.DoubleSide});
   const skyM = (() => {const [c, g] = cv(64, 256), gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#f2f8ff'); gr.addColorStop(1, '#d4e8f7'); g.fillStyle = gr; g.fillRect(0, 0, 64, 256);
     const t = ctex(c); return MS({map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 1.25, side: T.DoubleSide});})();   // 天窗玻璃（结构交给放射梁）
-  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=846'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;   // 店内图（和世茂共用，4×4 格，16 种店）
+  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=847'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;   // 店内图（和世茂共用，4×4 格，16 种店）
   const inM = new T.MeshBasicMaterial({map: inT, color: '#fff0da'}); inM.userData.toy = true;   // 店里暖光
   // 招牌：一行一种。一楼奢侈品街（深色石材门头 + 金字，只写品类）；二三楼（米白石材 + 彩色灯箱）；能走进去的店另起一行
   const LUX = [['腕表', 8], ['珠宝', 8], ['皮具', 9], ['香水', 13], ['时装', 7], ['眼镜', 3], ['美妆', 13], ['鞋履', 15]];
@@ -403,7 +404,7 @@ export function makeMixcIn(ctx, P0 = {}) {
   // 地面圆形拼花
   medal(AT[0].cx, AT[0].cz, LV[0], 10); medal(AT[1].cx, AT[1].cz, LV[0], 6.3);
   // 主中庭：大圣诞树（12 月）——白石台座 + 金边 + 四层树冠 + 彩球 + 顶上金星 + 礼物盒
-  {const a = AT[0], y0 = LV[0]; cyl(whiteM, a.cx, y0, a.cz, 5.1, 5.3, .55, 48); cyl(goldM, a.cx, y0 + .55, a.cz, 5.12, 5.12, .05, 48); cyl(ledM, a.cx, y0 + .02, a.cz, 5.35, 5.35, .06, 48);
+  if(!renew){const a = AT[0], y0 = LV[0]; cyl(whiteM, a.cx, y0, a.cz, 5.1, 5.3, .55, 48); cyl(goldM, a.cx, y0 + .55, a.cz, 5.12, 5.12, .05, 48); cyl(ledM, a.cx, y0 + .02, a.cz, 5.35, 5.35, .06, 48);
     cyl(vcM, a.cx, y0 + .55, a.cz, .5, .6, 1.6, 10, '#5a3b26');
     const tiers = [[4.6, 6, 1.6], [3.7, 5, 5.2], [2.7, 4.4, 8.4], [1.6, 3.6, 11.2]];
     if(mallDetail){
@@ -458,7 +459,9 @@ export function makeMixcIn(ctx, P0 = {}) {
     refineSurfaces(ctx,'mixc',floorM,ceilM,frameM,glassM,shopGlassM,steelM);
     refineEntry('mixc',box,vcM,goldM,coveM);
   }
-  for (const [m, arr] of BK) {const g = mergeGeometries(arr); if (!g) {console.warn('万象城：合并失败', m); continue;} g.applyMatrix4(BASE); g.computeBoundingSphere(); const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = false; if (m.transparent) o.renderOrder = 2; inner.add(o); tris += g.attributes.position.count / 3;}
+  const space = mallSpace(T, inner, BASE, 'mixc', LV, DEC);
+tris += space?.tris || 0;
+for (const [m, arr] of BK) {const g = mergeGeometries(arr); if (!g) {console.warn('万象城：合并失败', m); continue;} g.applyMatrix4(BASE); g.computeBoundingSphere(); const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = false; if (m.transparent) o.renderOrder = 2; inner.add(o); tris += g.attributes.position.count / 3;}
   inner.traverse(o => {const n = o.geometry ? (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 : 0; if (o.isInstancedMesh) tris += o.count * n; else if (o.isMesh && !BK.has(o.material)) tris += n;});
 
   // ---- 接进玩家移动 ----
@@ -480,5 +483,5 @@ export function makeMixcIn(ctx, P0 = {}) {
     else if (isIn) {isIn = false; for (const o of hidI) o.visible = true; hidI.clear();}});
   console.log(`万象城室内：${WALK.length} 家能进的店（${WALK.map(w => w.spec.name).join('、')}），${units.length} 间铺位，约 ${Math.round(tris / 1000)}k 面`);
   const act = makeMallAct(ctx, {id: 'mixc', name: '万象城', toW, toL, Y0, spots: walkSpots(WALK, LV), host: inner});
-  return {act, inner, surfaces, surface, blocker, escAt, toW, toL, Y0, LV, E, WALK, tris: tris + lift.tris, lift};
+  return {act, inner, space, surfaces, surface, blocker, escAt, toW, toL, Y0, LV, E, WALK, tris: tris + lift.tris, lift};
 }

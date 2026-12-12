@@ -1,4 +1,5 @@
-import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal} from './mall_refine.js?v=846';
+import {mallSpace, renew, court} from './mall_space.js?v=847';
+import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal} from './mall_refine.js?v=847';
 // ---------- 厦门 SM 城市广场（一期）里面：能走进去逛（生图建模 2026-12-10，总策划）----------
 // 外壳：生图建模的 SM 一期外观（raw/mall_build/b_sm1.py → assets/tripo/out/sm1.glb，原点底面中心、正面朝本地 +z）。接入照 mixc_in.js：tripo_lm.js 摆好外壳后调 makeSmIn(ctx, {x, z, face, y})
 // 风格照 docs/会话笔记/SM室内参考.md（用户实拍）：明亮、白、实用的家庭商场，不做豪华风——
@@ -12,9 +13,9 @@ import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal} fr
 //   剪刀扶梯三部，都在商业街靠里一侧（z −14～−10.4），往 +x 上：B1→L1 和 L2→L3 在 x 12～21，L1→L2 在 x 24～33
 // 二期圆楼 4 层通高中庭（蓝色 LED 屏、展车、周大福岛柜）这一轮没做，见 docs/会话笔记/SM建模-当前状态.md「室内」一节
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeMallAct, walkSpots} from './mall_act.js?v=846';   // 12-10 店里能交互（点餐、买票、逛店）
-import {makeLifts} from './lift.js?v=846';
-import {SHOPKIT} from './sm_shopkit.js?v=846';   // 地编 12-12 第 ③ 批：书店、数码、童装、家居的店内摆法（生图建模同意）
+import {makeMallAct, walkSpots} from './mall_act.js?v=847';   // 12-10 店里能交互（点餐、买票、逛店）
+import {makeLifts} from './lift.js?v=847';
+import {SHOPKIT} from './sm_shopkit.js?v=847';   // 地编 12-12 第 ③ 批：书店、数码、童装、家居的店内摆法（生图建模同意）
 
 // 能走进去的店（店名照用户实拍整理的参考）：每家挑「同一层、离 (x, z) 最近的那段铺位」的 n 间
 export const SM_SHOPS = [
@@ -63,7 +64,7 @@ export function makeSmIn(ctx, P0 = {}) {
   const inStreet = (x, z) => x > ST.x0 && x < ST.x1 && z > ST.z0 && z < ST.z1;
   const inCC = (k, x, z) => x > CC.x0 && x < CC.x1 && z >= CC.z0 - .01 && z < ccZ1(k);
   const inE = (e, x, z, m = 0) => x >= e.x0 - m && x <= e.x1 + m && z >= e.z0 - m && z <= e.z1 + m, rampY = (e, x) => lerp(LV[e.k], LV[e.k + 1], clamp((x - e.x0) / (e.x1 - e.x0), 0, 1));
-  const hole = (k, x, z) => E.some(e => e.k + 1 === k && inE(e, x, z));
+  const hole = (k, x, z) => (renew && k > 1 && x > court.x0-.19 && x < court.x1+.19 && z > court.z0-.19 && z < court.z1+.19) || E.some(e => e.k + 1 === k && inE(e, x, z));
   const inDH = (x, z) => x > DH.x0 && x < DH.x1 && z >= DH.z0 && z < DH.z1;
   const gOut = (() => {const [a, b] = toW(0, DH.z1); return ground(a, b) - Y0;})();
   const dhY = z => z <= 44.5 ? LV[1] : lerp(LV[1], gOut + .03, (z - 44.5) / (DH.z1 - 44.5));   // 门厅（外观模型里）走到头再接门外地面
@@ -118,7 +119,7 @@ export function makeSmIn(ctx, P0 = {}) {
   const vcM = MS({vertexColors: true, roughness: .6, emissive: '#3a3a3a', emissiveIntensity: .35, side: T.DoubleSide});
   const stepTex = (() => {const [c, g] = cv(64, 64); g.fillStyle = '#26282b'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#383b3f'; for (let x = 2; x < 64; x += 6) g.fillRect(x, 0, 3, 64); g.fillStyle = '#e8c23a'; g.fillRect(0, 0, 64, 5); g.fillRect(0, 0, 4, 64); g.fillRect(60, 0, 4, 64); return ctex(c);})();
   const stepM = MS({map: stepTex, metalness: .6, roughness: .35, side: T.DoubleSide});
-  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=846'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;   // 店内图（世茂、万象城共用，4×4 格）
+  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=847'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;   // 店内图（世茂、万象城共用，4×4 格）
   const inM = new T.MeshBasicMaterial({map: inT, color: '#f4f6f8', side: T.DoubleSide}); inM.userData.toy = true;   // 双面：两排铺位的面朝向不同
   // 招牌：一行一种。一般铺位：深灰门楣 + 发光白字（只写品类）；能走进去的店：品牌色底 + 品牌字
   const GEN = [['女装', 7], ['男装', 7], ['运动鞋', 15], ['童装', 7], ['眼镜', 3], ['美妆', 13], ['手机数码', 12], ['奶茶', 11], ['面包', 2], ['咖啡', 6], ['火锅', 14], ['书店', 10], ['家居', 9], ['玩具', 0], ['银饰', 8], ['箱包', 9], ['内衣', 13], ['小吃', 1]];
@@ -179,19 +180,19 @@ export function makeSmIn(ctx, P0 = {}) {
       if (!hs.length) {out.push(r); continue;} let xs = [r[0]]; for (const e of hs) xs.push(e.x0, e.x1); xs.push(r[1]); xs = xs.sort((a, b) => a - b);
       for (let i = 0; i < xs.length - 1; i++) {const a = xs[i], b = xs[i + 1], e = hs.find(q => q.x0 <= a + .01 && q.x1 >= b - .01); if (b - a < .001) continue; if (!e) out.push([a, b, r[2], r[3]]); else {if (e.z0 > r[2]) out.push([a, b, r[2], e.z0]); if (e.z1 < r[3]) out.push([a, b, e.z1, r[3]]);}}}
     return out;};
-  const holeUp = k => E.filter(e => e.k === k), holeDn = k => E.filter(e => e.k + 1 === k);   // 第 k 层吊顶要挖的（往上去的扶梯）、第 k 层地面要挖的（从下面上来的扶梯）
+  const holeUp = k => E.filter(e => e.k === k).concat(renew && (k===1 || k===2) ? [court] : []), holeDn = k => holeUp(k-1);   // 第 k 层吊顶要挖的（往上去的扶梯）、第 k 层地面要挖的（从下面上来的扶梯）
   const rectsAt = k => cutRects([[ST.x0, ST.x1, ST.z0 - 1, ST.z1 + 1], [CC.x0 - 1, CC.x1 + 1, ST.z1, ccZ1(k)], ...(k === BR.k ? [[BR.x0, BR.x1, ST.z1, BR.z1]] : [])], holeDn(k).concat(lift.holes));   // 每边多铺 1 米，盖住橱窗和店内图之间那 0.45 米（不然 L1 看得见下面的地形）
   for (let k = 0; k < 4; k++) {const y = LV[k], yc = ceilY(k);
     for (const [x0, x1, z0, z1] of rectsAt(k)) flatQ(floorM, x0, x1, z0, z1, y);
     box(bandM, 0, y + .004, (ST.z0 + ST.z1) / 2 + 1.8, ST.x1 - ST.x0, .002, 1.4);                                  // 商业街中线浅色砖带（让开扶梯那一侧）
-    box(bandM, 0, y + .004, (ST.z1 + ccZ1(k)) / 2, 1.4, .002, ccZ1(k) - ST.z1);
+    if (!renew || k < 2) box(bandM, 0, y + .004, (ST.z1 + ccZ1(k)) / 2, 1.4, .002, ccZ1(k) - ST.z1);
     for (const [x0, x1, z0, z1] of cutRects([[ST.x0, ST.x1, ST.z0, ST.z1], [CC.x0, CC.x1, ST.z1, Math.min(ccZ1(k), VZ0)]], holeUp(k))) quad(ceilM, [[x0, yc, z0], [x1, yc, z0], [x1, yc, z1], [x0, yc, z1]], [[x0 / 2.4, z0 / 2.4], [x1 / 2.4, z0 / 2.4], [x1 / 2.4, z1 / 2.4], [x0 / 2.4, z1 / 2.4]]);
     if(mallDetail){
       // 深灰石材分隔线紧邻原中线，两端在扶梯和门厅之前收口。
       for(const sign of [-1,1]){
         box(vcM,0,y+.008,-8.2+sign*.765,175,.004,.075,0,'#536573');
         const end=Math.min(ccZ1(k),VZ0);
-        box(vcM,sign*.769,y+.009,(end-6)/2,.083,.004,end+6,0,'#536573');
+        if (!renew || k < 2) box(vcM,sign*.769,y+.009,(end-6)/2,.083,.004,end+6,0,'#536573');
         box(steelM,sign*6.14,yc-.16,(end-6)/2,.38,.16,end+6);
         box(coveM,sign*6.14,yc-.175,(end-6)/2,.095,.02,end+6);
         for(let j=-5;j<end-1;j+=4){
@@ -374,7 +375,9 @@ export function makeSmIn(ctx, P0 = {}) {
     refineSurfaces(ctx,'sm1',floorM,ceilM,frameM,glassM,shopGlassM,steelM,bandM);
     refineEntry('sm1',box,vcM,steelM,coveM);
   }
-  for (const [m, arr] of BK) {const g = mergeGeometries(arr); if (!g) {console.warn('SM：合并失败', m); continue;} g.applyMatrix4(BASE); g.computeBoundingSphere(); const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = false; if (m.transparent) o.renderOrder = 2; inner.add(o); tris += g.attributes.position.count / 3;}
+  const space = mallSpace(T, inner, BASE, 'sm1', LV, DEC);
+tris += space?.tris || 0;
+for (const [m, arr] of BK) {const g = mergeGeometries(arr); if (!g) {console.warn('SM：合并失败', m); continue;} g.applyMatrix4(BASE); g.computeBoundingSphere(); const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = false; if (m.transparent) o.renderOrder = 2; inner.add(o); tris += g.attributes.position.count / 3;}
   for (const s of ESTEPS) tris += s.m.geometry.attributes.position.count / 3;
 
   // ---- 接进玩家移动 ----
@@ -389,5 +392,5 @@ export function makeSmIn(ctx, P0 = {}) {
     if (opened < 2 && (oT -= dt || 0) <= 0) {oT = 2; if (openVest()) opened++;}});   // 外壳可能后加载：前两次找到就停
   console.log(`SM 室内：${WALK.length} 家能进的店（${WALK.map(w => w.spec.name).join('、')}），${units.length} 间铺位，约 ${Math.round(tris / 1000)}k 面`);
   const act = makeMallAct(ctx, {id: 'sm1', name: 'SM新生活广场（一期）', toW, toL, Y0, spots: walkSpots(WALK, LV), host: inner});
-  return {act, inner, surfaces, surface, blocker, escAt, toW, toL, Y0, LV, E, WALK, tris: tris + lift.tris, openVest, lift};
+  return {act, inner, space, surfaces, surface, blocker, escAt, toW, toL, Y0, LV, E, WALK, tris: tris + lift.tris, openVest, lift};
 }

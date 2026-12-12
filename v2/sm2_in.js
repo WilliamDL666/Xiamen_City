@@ -1,4 +1,5 @@
-import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal, leaves, exhibit} from './mall_refine.js?v=846';
+import {mallSpace, renew} from './mall_space.js?v=847';
+import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal, leaves, exhibit} from './mall_refine.js?v=847';
 // ---------- 厦门 SM 新生活广场（二期）金色圆楼里面：4 层通高中庭（生图建模 2026-12-10，总策划）----------
 // 外壳：raw/mall_build/b_sm2.py → assets/tripo/out/sm2.glb（原点 = 包围盒底面中心，金色圆楼圆心在本地 (24.5, 8.7)，正门朝本地 +z）。接口和 sm_in.js 一样：makeSm2In(ctx, {x, z, face, y})
 // 照 docs/会话笔记/SM室内参考.md 第 3 张照片（用户实拍）：
@@ -9,9 +10,9 @@ import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal, le
 //   扶梯湾：后面（−w）三段店面让出来，x −12～12、w −27.5～−11.4；剪刀扶梯沿 w 走：L1→L2、L3→L4 在 x −6，L2→L3 在 x 0
 //   直达电梯（v2/lift.js）：左边（−x）那段店面，两部，L1～L4 每层停
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeLifts} from './lift.js?v=846';
-import {makeMallAct} from './mall_act.js?v=846';   // 12-10 店里能交互
-import {buildSm2More, SM2_BRIDGE} from './sm2_more.js?v=846';   // 能进的店、蓝楼影城电玩城、红楼美食街、天桥通道（12-10）
+import {makeLifts} from './lift.js?v=847';
+import {makeMallAct} from './mall_act.js?v=847';   // 12-10 店里能交互
+import {buildSm2More, SM2_BRIDGE} from './sm2_more.js?v=847';   // 能进的店、蓝楼影城电玩城、红楼美食街、天桥通道（12-10）
 
 const RCX = 24.5, RCZ = 8.7;                                  // 12-10 第三轮重摆以后的新外壳（老的是 27.9, 11）                                   // 圆心在外壳本地坐标里的位置
 const LV = [.05, 5.25, 10.45, 15.65], TOP = 21.4, NAMES = ['L1', 'L2', 'L3', 'L4'];
@@ -94,7 +95,7 @@ export function makeSm2In(ctx, P0 = {}) {
   const paintM = MS({vertexColors: true, roughness: .18, metalness: .55, emissive: '#2a2a2a', emissiveIntensity: .3}, 1.2);   // 展车车漆
   const stepTex = (() => {const [c, g] = cv(64, 64); g.fillStyle = '#26282b'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#383b3f'; for (let x = 2; x < 64; x += 6) g.fillRect(x, 0, 3, 64); g.fillStyle = '#e8c23a'; g.fillRect(0, 0, 64, 5); g.fillRect(0, 0, 4, 64); g.fillRect(60, 0, 4, 64); return ctex(c);})();
   const stepM = MS({map: stepTex, metalness: .6, roughness: .35});
-  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=846'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;
+  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=847'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;
   const inM = new T.MeshBasicMaterial({map: inT, color: '#f4f6f8', side: T.DoubleSide}); inM.userData.toy = true;
   const GEN = [['女装', 7], ['鞋包', 9], ['运动', 15], ['童装', 7], ['眼镜', 3], ['美妆', 13], ['数码', 12], ['奶茶', 11], ['面包', 2], ['咖啡', 6], ['火锅', 14], ['书店', 10], ['家居', 9], ['玩具', 0], ['银饰', 8], ['甜品', 1]];
   const NROW = GEN.length, RH = 128;
@@ -260,7 +261,7 @@ export function makeSm2In(ctx, P0 = {}) {
     for (const [a, b] of [[0, -.61], [.61, 0], [0, .61], [-.61, 0]]) {const ry = Math.atan2(a, b); const c = Math.cos(ry), s = Math.sin(ry); const cx = x + a * 1.02, cz = z + b * 1.02, p = (u) => [cx + u * c, cz - u * s];
       quad(cfkM, [[p(-.6)[0], LV[0] + 2.05, p(-.6)[1]], [p(.6)[0], LV[0] + 2.05, p(.6)[1]], [p(.6)[0], LV[0] + 2.55, p(.6)[1]], [p(-.6)[0], LV[0] + 2.55, p(-.6)[1]]]);}   // 立柱四面金字招牌
     DEC.push({x, z, r: 2.2, k: 0});}
-  {const w = 3.2, y0 = 6.8, y1 = 17.8; for (const s of [1, -1]) quad(ledM, [[-w / 2 * s, y0, .08 * s], [w / 2 * s, y0, .08 * s], [w / 2 * s, y1, .08 * s], [-w / 2 * s, y1, .08 * s]]);   // 正反两面都是屏
+  if(!renew){const w = 3.2, y0 = 6.8, y1 = 17.8; for (const s of [1, -1]) quad(ledM, [[-w / 2 * s, y0, .08 * s], [w / 2 * s, y0, .08 * s], [w / 2 * s, y1, .08 * s], [-w / 2 * s, y1, .08 * s]]);   // 正反两面都是屏
     box(frameM, 0, y0 - .12, 0, w + .24, y1 - y0 + .24, .14); for (const dx of [-1.2, 1.2]) box(steelM, dx, y1 + .12, 0, .04, TOP - y1 - .12, .04);}
   // 几棵大盆栽（中庭边）
   for (const [x, z] of [[-8.6, -3], [8.8, 2.5], [-2.5, -8.4]]) {cyl(vcM, x, LV[0], z, .55, .45, .7, 12, '#f2f2f0'); if(mallDetail)put(vcM,paint(leaves(T,x,LV[0]+.69,z,1.12,26),'#3c6347'));
@@ -277,7 +278,9 @@ export function makeSm2In(ctx, P0 = {}) {
     refineSurfaces(ctx,'sm2',floorM,ceilM,frameM,glassM,shopGlassM,steelM);
     refineEntry('sm2',box,vcM,steelM,coveM);
   }
-  for (const [m, arr] of BK) {const g = mergeGeometries(arr); if (!g) {console.warn('SM2：合并失败', m); continue;} g.applyMatrix4(BASE); g.computeBoundingSphere(); const o = new T.Mesh(g, m); if (m.transparent) o.renderOrder = 2; inner.add(o); tris += g.attributes.position.count / 3;}
+  const space = mallSpace(T, inner, BASE, 'sm2', LV, DEC);
+tris += space?.tris || 0;
+for (const [m, arr] of BK) {const g = mergeGeometries(arr); if (!g) {console.warn('SM2：合并失败', m); continue;} g.applyMatrix4(BASE); g.computeBoundingSphere(); const o = new T.Mesh(g, m); if (m.transparent) o.renderOrder = 2; inner.add(o); tris += g.attributes.position.count / 3;}
   for (const s of ESTEPS) tris += s.m.geometry.attributes.position.count / 3;
   (ctx.surfaces = ctx.surfaces || []).push((x, z, y) => surface(x, z, y));
   (ctx.blockers = ctx.blockers || []).push(blocker);
@@ -291,5 +294,5 @@ export function makeSm2In(ctx, P0 = {}) {
     if (opened < 2 && (oT -= dt || 0) <= 0) {oT = 2; if (openVest()) opened++;}});
   console.log(`SM 二期室内：圆形中庭 4 层 + 蓝楼影城 / 电玩城 + 红楼美食街，约 ${Math.round((tris + lift.tris) / 1000)}k 面`);
   const act = makeMallAct(ctx, {id: 'sm2', name: 'SM新生活广场（二期）', toW, toL, Y0, spots: more.acts, fx: more.fx, host: inner});
-  return {act, inner, surfaces, surface, blocker, escAt, toW, toL, Y0, LV, E, WALK: [], tris: tris + lift.tris, openVest, lift, more};
+  return {act, inner, space, surfaces, surface, blocker, escAt, toW, toL, Y0, LV, E, WALK: [], tris: tris + lift.tris, openVest, lift, more};
 }
