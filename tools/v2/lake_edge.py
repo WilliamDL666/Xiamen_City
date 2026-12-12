@@ -78,6 +78,31 @@ for li, (wl, rings) in enumerate(S['lakes']):
                 ws.append(c)
         lk['r'].append({'p': [[round(x, 1), round(z, 1)] for x, z in ring], 's': side, 'w': ''.join(ws)})
     out['lakes'].append(lk)
+# 沙坡尾避风坞（W.lmk.shapowei，驳岸由 xmmarks.js 砌）：路灯、系船柱放在哪——驳岸算法照 xmmarks.js，楼压在驳岸上的地方不放
+# spw.l：[边号, 沿边距离] 路灯（离边 1.3 米，16 米一盏）；spw.b：系船柱（离边 0.12 米，8.8 米一根，在栏杆柱之间）
+SPW = (W.get('lmk') or {}).get('shapowei')
+if SPW:
+    ring = SPW['ring']; n = len(ring); area = sum(ring[i][0] * ring[(i + 1) % n][1] - ring[(i + 1) % n][0] * ring[i][1] for i in range(n)); sg = 1 if area >= 0 else -1
+    bl = [g for g in blk]  # 楼 + 车行道（已外扩 0.3 米）
+    def clear(x, z, r):
+        pt = Point(x, z).buffer(r)
+        return free(pt)
+    sl, sb, acc = [], [], 0.0
+    for i in range(n):
+        (x0, z0), (x1, z1) = ring[i], ring[(i + 1) % n]; L = math.hypot(x1 - x0, z1 - z0)
+        if L < .5: continue
+        ux, uz = (x1 - x0) / L, (z1 - z0) / L; ox, oz = uz * sg, -ux * sg
+        d = (16 - acc % 16) % 16
+        while d < L:
+            if clear(x0 + ux * d + ox * 1.3, z0 + uz * d + oz * 1.3, .6): sl.append([i, round(d, 2)])
+            d += 16
+        d = 1.1
+        while d < L - .5:
+            if clear(x0 + ux * d + ox * .12, z0 + uz * d + oz * .12, .3): sb.append([i, round(d, 2)])
+            d += 8.8
+        acc += L
+    out['spw'] = {'l': sl, 'b': sb}
+    print('沙坡尾 路灯', len(sl), '系船柱', len(sb))
 json.dump(out, open(os.path.join(D, 'lake_edge.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 print('湖', len(out['lakes']), '小段', stat['seg'], '两边是水不砌', stat['skip'], '马路过湖不砌', stat['road'], '马路楼紧贴不铺步道', stat['w0'])
 print('文件', os.path.getsize(os.path.join(D, 'lake_edge.json')) // 1024, 'KB')

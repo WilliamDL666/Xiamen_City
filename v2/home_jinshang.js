@@ -1,4 +1,4 @@
-import {homeMirror} from './home_mirror.js?v=818';
+import {homeMirror} from './home_mirror.js?v=819';
 // ---------- 金尚小区 · 简装老房（生图建模 · 装修玩法第一批，2026-12-11）----------
 // 现实：金尚小区在湖里金尚路，1998 年左右建成，74 栋 1～7 层楼梯房，一梯两户、南北通透，66～96 ㎡ 的两房和小三房（安居客、房天下挂牌）。
 // 位置：卫星图核对过，游戏里这片是一排排板楼；换掉小区标签南边那栋（原来错猜成 55.7 米高的楼块）。
@@ -7,13 +7,13 @@ import {homeMirror} from './home_mirror.js?v=818';
 // 室内是毛坯：水泥地、白腻子墙、灯泡吊在电线上；卫生间有坐便和淋浴、厨房有水泥台和水槽，主卧地上一张床垫（买下选定以后才有），能睡。
 // 进出：北面两个单元门按 F「上楼」（过场）到 3 楼楼梯间；楼梯间按 F 下楼。
 // 对外：ctx.homeJinshang = {fl, UNITS, pick(), choose(k), openPicker(), SITE, Y3, L2W, W2L}；装修（第二批起）按 UNITS[k] 的房间摆家具。
-import {makeFlat, makeWinLights, makeYardLights, FURN} from './home_flat.js?v=818';
-import {JS_K, jsWarp, jsFurn} from './home_plans.js?v=818';
-import {sharedUI} from './mall_act.js?v=818';
-import {SLOTS, TYPES, STYLES, STYLE_ORDER, slotPrice} from './decor_data.js?v=818';
-import {makeAppl} from './decor_appl.js?v=818';
-import {makePetParcels} from './decor_pet.js?v=818';
-import {makeDecorKit, FURN as DFURN, APPL, parcel, accentWall, curtains, ceilingLamp} from './decor_furn.js?v=818';
+import {makeFlat, makeWinLights, makeYardLights, FURN} from './home_flat.js?v=819';
+import {JS_K, jsWarp, jsFurn} from './home_plans.js?v=819';
+import {sharedUI} from './mall_act.js?v=819';
+import {SLOTS, TYPES, STYLES, STYLE_ORDER, slotPrice} from './decor_data.js?v=819';
+import {makeAppl} from './decor_appl.js?v=819';
+import {makePetParcels} from './decor_pet.js?v=819';
+import {makeDecorKit, FURN as DFURN, APPL, parcel, accentWall, curtains, ceilingLamp} from './decor_furn.js?v=819';
 
 const A = -13 * Math.PI / 180;   // 朝向（长边朝东偏南 13°）
 const K = JS_K;   // 生图建模 v781：×1.25（总策划 12-12；?oldhome 看放大前）

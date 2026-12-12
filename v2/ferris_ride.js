@@ -7,11 +7,11 @@
 //   → 看向鼓浪屿、双子塔、邮轮中心、海沧大桥（傍晚是落日、夜里是灯海）那一边时，屏幕上方出一句看点；到最高点一句；转回最低点下舱、走到出口，再一句。
 // 中途 Esc：工作人员让舱停一下、提前下来（不退票）。舱里收起底部工具栏、任务卡（body.xferris）；排队栏杆里白天多、夜里少站几个路人。
 // 事件：ferris_ride（坐完一圈）、ferris_night（夜里坐完一圈）→ achv.js。对外 ctx.ferrisRide = {busy(), state()}
-import {makeFolk} from './toyfolk.js?v=818';
+import {makeFolk} from './toyfolk.js?v=819';
 
 export async function makeFerrisRide(ctx) {
   const PI = Math.PI, TAU = PI * 2;
-  const TX = await fetch('./data/content/shows.json?v=818').then(r => r.json()).then(j => j.ferris).catch(() => null) || {};
+  const TX = await fetch('./data/content/shows.json?v=819').then(r => r.json()).then(j => j.ferris).catch(() => null) || {};
   const pick = a => a && a.length ? a[Math.floor(Math.random() * a.length)] : '';
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
   const emit = (e, v) => {try {ctx.emit && ctx.emit(e, v);} catch (err) {}};
