@@ -78,7 +78,7 @@ const views = [
         '</script><body></body>',
     );
     for (const old of [true, false]) {
-      await p.goto(root + dir + 'studio13.html?' + (old ? 'figure803' : 'refined'));
+      await p.goto(root + dir + 'studio13.html?' + (old ? 'figure812' : 'refined'));
       const stats = await p.evaluate(
         async ({ views, old }) => {
           const T = await import('three'),
@@ -110,12 +110,27 @@ const views = [
             st.holder.rotation.y = 0;
             snapshot('front' + i);
             if (i < 2) {
+              st.camera.position.set(0, 1.51 * v.k || 1.51, 2.25);
+              st.camera.lookAt(0, 1.46 * (v.k || 1), 0);
+              st.camera.fov = 24;
+              st.camera.updateProjectionMatrix();
+              snapshot('portrait' + i);
+              st.camera.position.set(0, 0.865, 6);
+              st.camera.lookAt(0, 0.85, 0);
+              st.camera.fov = 17.8;
+              st.camera.updateProjectionMatrix();
+            }
+            if (i < 2) {
               for (const [j, mode] of poses.entries()) {
                 body.userData.pose(mode, 1.15, 0.13);
                 st.holder.rotation.y = mode === 'drive' ? 1.12 : mode === 'walk' ? -0.76 : -0.56;
                 st.render();
                 if (!mesh.skeleton.boneMatrices.every(Number.isFinite)) throw Error(mode);
-                if (!old) snapshot(mode + i);
+                if (!old) {
+                  if (mode === 'jump') st.camera.position.z = 7.75;
+                  snapshot(mode + i);
+                  st.camera.position.z = 6;
+                }
               }
               body.userData.pose('idle', 0, 0);
               st.holder.rotation.y = -Math.PI / 2;
@@ -156,9 +171,10 @@ const views = [
     }
     const img = (key, title) => '<div><b>' + title + '</b><img src="/' + dir + key + '.jpg"></div>';
     const sheet = async (name, content, w = 400, n = 3) => {
-      await p.setViewportSize({ width: w * n, height: Math.round(w * 1.7) + 54 });
+      const rows = Math.ceil(content.split('<div>').slice(1).length / n);
+      await p.setViewportSize({ width: w * n, height: rows * (Math.round(w * 1.7) + 54) });
       await p.setContent(
-        '<meta charset="utf-8"><style>body{display:grid;grid-template-columns:repeat(' +
+        '<!doctype html><meta charset="utf-8"><style>body{display:grid;grid-auto-rows:max-content;grid-template-columns:repeat(' +
           n +
           ',1fr);margin:0;background:#faf9f7;font:18px Microsoft YaHei;color:#314456}b{display:block;background:#22353e;color:white;line-height:54px;text-align:center}img{display:block;width:100%;height:' +
           Math.round(w * 1.7) +
@@ -166,6 +182,14 @@ const views = [
           content,
       );
       await p.evaluate(() => Promise.all(Array.from(document.images, (i) => i.decode())));
+      assert.ok(
+        await p.evaluate(() =>
+          Array.from(document.images).every(
+            (i) => i.getBoundingClientRect().bottom <= i.parentElement.getBoundingClientRect().bottom + 1,
+          ),
+        ),
+        name,
+      );
       await p.screenshot({ path: dir + name + '.jpg', quality: 94, fullPage: true });
     };
     for (const i of [0, 1]) {
@@ -177,8 +201,8 @@ const views = [
           ' · C 方案参考</b><img style="object-position:' +
           (i ? 84 : 14) +
           '% center" src="/raw/avatar_1212/C_toy.png"></div>' +
-          img('before_front' + i, '游戏实机 · 返修前') +
-          img('after_front' + i, '游戏实机 · 返修后'),
+          img('before_front' + i, 'v812 · 初版') +
+          img('after_front' + i, '游戏实机 · 卡通精修'),
       );
     }
     await sheet(
@@ -216,6 +240,15 @@ const views = [
         .join(''),
       276,
       3,
+    );
+    await sheet(
+      'toy_details',
+      img('before_portrait0', '男款 · 调整前') +
+        img('after_portrait0', '男款 · 调整后') +
+        img('before_portrait1', '女款 · 调整前') +
+        img('after_portrait1', '女款 · 调整后'),
+      354,
+      4,
     );
     assert.deepEqual(errs, []);
   } finally {

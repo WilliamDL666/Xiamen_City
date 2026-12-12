@@ -1,4 +1,5 @@
-import { softFigure, bodyHeight, stretch, shoulder, locks, mitten } from './figure_finish.js?v=813';
+import { collectible, portrait } from './figure_portrait.js?v=814';
+import { softFigure, bodyHeight, stretch, shoulder, locks, mitten } from './figure_finish.js?v=814';
 // 玩家手办，单位米，朝 +Z。服饰仍从捏脸目录取款式和颜色，不更改存档格式。
 const materials = new WeakMap();
 const PI = Math.PI,
@@ -64,21 +65,25 @@ export function bindFigure(T, source, parts, look) {
       new T.Vector3(sx, sy, sz),
     );
     const nm = new T.Matrix3().getNormalMatrix(mat);
+    const hx = collectible ? 0.895 : 0.794,
+      hy = collectible ? 0.862 : 0.766,
+      hz = collectible ? 0.865 : 0.792;
     for (let i = 0; i < a.position.count; i++) {
       v.fromBufferAttribute(a.position, i).applyMatrix4(mat);
       n.fromBufferAttribute(a.normal, i).applyMatrix3(nm).normalize();
       if (softFigure && b === head) {
-        pos.push(v.x * 0.794, bodyHeight(1.19) + (v.y - 1.19) * 0.766, v.z * 0.792);
-        n.set(n.x / 0.794, n.y / 0.766, n.z / 0.792).normalize();
+        pos.push(v.x * hx, bodyHeight(1.19) + (v.y - 1.19) * hy - (collectible ? 0.018 : 0), v.z * hz);
+        n.set(n.x / hx, n.y / hy, n.z / hz).normalize();
       } else if (softFigure) {
         const limb = arms.includes(b) || elbows.includes(b) || hands.includes(b);
         const off = limb ? Math.sign(x) * 0.196 : 0;
-        const width = limb ? 0.9 : 1;
+        const width = limb ? (collectible ? 0.956 : 0.9) : 1;
         pos.push((off * shoulder) / 0.196 + (v.x - off) * width, bodyHeight(v.y), v.z * width);
         n.set(n.x / width, n.y / (v.y > 0.106 ? stretch : 1), n.z / width).normalize();
       } else pos.push(v.x, v.y, v.z);
       normal.push(n.x, n.y, n.z);
-      color.push(rgb.r, rgb.g, rgb.b);
+      if (collectible && a.color) color.push(a.color.getX(i), a.color.getY(i), a.color.getZ(i));
+      else color.push(rgb.r, rgb.g, rgb.b);
       let second = bi,
         t = 0;
       if (blend) {
@@ -94,7 +99,11 @@ export function bindFigure(T, source, parts, look) {
   }
   const oval = (b, c, x, y, z, w, h, d, roll = 0, yaw = 0, pitch = 0) =>
     add(
-      new T.SphereGeometry(1, softFigure ? 12 : 16, softFigure ? 9 : 12),
+      new T.SphereGeometry(
+        1,
+        collectible && w <= 0.018 ? 8 : softFigure ? 12 : 16,
+        collectible && w <= 0.018 ? 6 : softFigure ? 9 : 12,
+      ),
       c,
       b,
       x,
@@ -121,6 +130,11 @@ export function bindFigure(T, source, parts, look) {
     for (let i = 0; i < p.count; i++) {
       const [, r, d = r, q = 0] = profile[i % profile.length];
       p.setZ(i, (p.getZ(i) * d) / (r || 1) + q);
+      if (collectible && arms.includes(b) && p.getY(i) > 1.04) {
+        const t = T.MathUtils.smoothstep(p.getY(i), 1.04, 1.14);
+        p.setX(i, p.getX(i) - Math.sign(x) * 0.04 * t);
+        p.setY(i, p.getY(i) - 0.005 * t);
+      }
       if (softFigure && legs.includes(b) && c === pants && r > 0.05) {
         const y = p.getY(i),
           u = p.getX(i) / r,
@@ -139,6 +153,19 @@ export function bindFigure(T, source, parts, look) {
       }
     }
     geo.computeVertexNormals();
+    if (collectible) {
+      // 车缝线在正面，首尾两列同位置的法线也必须连续。
+      const n = geo.attributes.normal,
+        end = n.count - profile.length;
+      for (let j = 0; j < profile.length; j++) {
+        const a = new T.Vector3()
+          .fromBufferAttribute(n, j)
+          .add(new T.Vector3().fromBufferAttribute(n, end + j))
+          .normalize();
+        n.setXYZ(j, a.x, a.y, a.z);
+        n.setXYZ(end + j, a.x, a.y, a.z);
+      }
+    }
     add(geo, c, b, x, 0, z, 1, 1, 1, 0, 0, 0, blend);
   }
   const bare = look.top === 'bare',
@@ -149,7 +176,7 @@ export function bindFigure(T, source, parts, look) {
     wide = look.bottom === 'wide';
   const sleeveless = bare || ['tank', 'jersey', 'swim'].includes(look.top),
     tee = ['tee', 'polo'].includes(look.top);
-  const hem = tint(base, softFigure ? 0.74 : 0.81);
+  const hem = tint(base, collectible ? 0.82 : softFigure ? 0.74 : 0.81);
   if (softFigure && pant) {
     oval(hips, pants, 0, 0.665, 0, 0.137, 0.036, 0.054);
   } else if (softFigure && (trunk || shorts)) {
@@ -176,7 +203,7 @@ export function bindFigure(T, source, parts, look) {
     [
       [0.665, 0],
       [0.667, 0.157, 0.109],
-      [0.679, 0.175, 0.125],
+      [0.679, collectible ? 0.18 : 0.175, 0.125],
       [0.709, 0.177, 0.125],
       ...(softFigure
         ? [
@@ -185,11 +212,11 @@ export function bindFigure(T, source, parts, look) {
           ]
         : []),
       [0.76, 0.166, 0.119],
-      [0.84, 0.159, 0.119],
+      [0.84, collectible ? 0.164 : 0.159, 0.119],
       [0.98, 0.168, 0.126],
       [1.06, softFigure ? 0.191 : 0.176, 0.116],
-      [1.106, softFigure ? 0.171 : 0.165, 0.098],
-      [1.132, softFigure ? 0.14 : 0.13, 0.086],
+      [1.106, collectible ? 0.177 : softFigure ? 0.171 : 0.165, 0.098],
+      [1.132, collectible ? 0.147 : softFigure ? 0.14 : 0.13, 0.086],
       [1.15, softFigure ? 0.079 : 0.074, 0.069],
       [softFigure ? 1.138 : 1.15, 0],
     ],
@@ -203,10 +230,27 @@ export function bindFigure(T, source, parts, look) {
       [softFigure ? 1.16 : 1.154, 0.061, 0.061],
     ]);
     form(hips, hem, 0, 0, [
-      [0.674, 0.172, 0.123],
-      [0.681, 0.177, 0.127],
-      [0.689, 0.178, 0.127],
+      [0.674, collectible ? 0.178 : 0.172, 0.123],
+      [0.681, collectible ? 0.181 : 0.177, 0.127],
+      [0.689, collectible ? 0.181 : 0.178, 0.127],
     ]);
+  }
+  if (collectible && look.top === 'tee') {
+    // 小幅海上日出刺绣。与上衣共用骨骼和材质。
+    const cream = '#fff3d8';
+    oval(spine, '#ffb651', 0.073, 1.015, 0.113, 0.012, 0.012, 0.003, 0, 0.29);
+    for (let row = 0; row < 2; row++) {
+      const path = [];
+      for (let j = 0; j <= 6; j++) {
+        const x = 0.046 + 0.009 * j;
+        path.push([
+          x,
+          1.002 - 0.009 * row + 0.003 * Math.sin(j * 1.73),
+          0.125 * Math.sqrt(1 - (x / 0.18) ** 2) + 0.004,
+        ]);
+      }
+      tube(spine, cream, path, 0.0024);
+    }
   }
   for (const [i, s] of side.entries()) {
     const x = s * (softFigure ? 0.091 : 0.084),
@@ -217,7 +261,7 @@ export function bindFigure(T, source, parts, look) {
       arm = arms[i],
       el = elbows[i],
       hand = hands[i];
-    const cuff = wide ? 0.091 : pant ? 0.072 : 0.054;
+    const cuff = wide ? 0.091 : pant ? (collectible ? 0.076 : 0.072) : 0.054;
     form(
       l,
       pant ? pants : skin,
@@ -272,7 +316,8 @@ export function bindFigure(T, source, parts, look) {
         ],
         0.006,
       );
-    if (softFigure) oval(spine, base, s * 0.137, 1.075, 0, 0.072, 0.056, 0.068, -s * 0.4);
+    if (collectible) oval(spine, base, s * 0.127, 1.07, 0, 0.072, 0.059, 0.067, -s * 0.29);
+    else if (softFigure) oval(spine, base, s * 0.137, 1.075, 0, 0.072, 0.056, 0.068, -s * 0.4);
     else oval(arm, base, a * 0.91, 1.077, 0, 0.075, 0.057, 0.068);
     const armColor = sleeveless || tee ? skin : base;
     form(
@@ -290,7 +335,13 @@ export function bindFigure(T, source, parts, look) {
         [0.895, 0.051],
         [0.93, 0.054],
         ...(softFigure && tee
-          ? [[1.018, 0]]
+          ? collectible
+            ? [
+                [0.986, 0.057],
+                [1.032, 0.047],
+                [1.045, 0],
+              ]
+            : [[1.018, 0]]
           : [
               [1.022, 0.059],
               [1.101, 0.059],
@@ -301,20 +352,20 @@ export function bindFigure(T, source, parts, look) {
       [el, 0.882, 0.054],
     );
     if (!sleeveless && tee) {
-      const low = tee ? 0.955 : 0.945;
+      const low = collectible ? 0.967 : tee ? 0.955 : 0.945;
       form(arm, base, a, 0, [
         [low, 0.057],
-        [low + 0.002, 0.071],
-        [1.008, 0.072],
-        [1.086, 0.071],
+        [low + 0.002, collectible ? 0.076 : 0.071],
+        [1.008, collectible ? 0.078 : 0.072],
+        [1.086, collectible ? 0.077 : 0.071],
         [1.114, 0.064],
         [softFigure ? 1.126 : 1.136, 0.046],
         [softFigure ? 1.135 : 1.149, 0.018],
         [softFigure ? 1.138 : 1.15, 0],
       ]);
       form(arm, hem, a, 0, [
-        [low, 0.072],
-        [low + 0.013, 0.072],
+        [low, collectible ? 0.077 : 0.072],
+        [low + 0.013, collectible ? 0.077 : 0.072],
       ]);
     } else if (!sleeveless) {
       form(el, hem, a, 0, [
@@ -358,6 +409,24 @@ export function bindFigure(T, source, parts, look) {
         [0.044, 0.077, 0.143],
         [0.045, 0.069, 0.133],
       ]);
+      if (collectible) {
+        form(f, '#d7cdbd', x, 0.035, [
+          [0.017, 0.0795, 0.1445],
+          [0.022, 0.0795, 0.1445],
+        ]);
+        oval(f, tint(look.shoeColor || '#fff', 0.83), x, 0.111, 0.092, 0.055, 0.018, 0.062, 0, 0, 0.44);
+        for (const sign of [-1, 1])
+          tube(
+            f,
+            tint(look.shoeColor || '#fff', 0.73),
+            [
+              [x + 0.063 * sign, 0.078, 0.092],
+              [x + 0.075 * sign, 0.064, 0.026],
+              [x + 0.058 * sign, 0.104, -0.05],
+            ],
+            0.0035,
+          );
+      }
       form(f, look.shoeColor || '#fff', x, 0.034, [
         [0.039, 0.076, 0.141],
         [0.062, 0.076, 0.139],
@@ -383,7 +452,7 @@ export function bindFigure(T, source, parts, look) {
             [x, 0.139 - j * 0.007, 0.075 + j * 0.02],
             [x + 0.046, 0.126 - j * 0.007, 0.075 + j * 0.02],
           ],
-          0.005,
+          collectible ? 0.006 : 0.005,
         );
     }
     for (const m of oldArms[i].children.slice(parts.wrist[i])) {
@@ -425,153 +494,156 @@ export function bindFigure(T, source, parts, look) {
   const cy = 1.397,
     face = look.face,
     fw = face === 'oval' ? 0.92 : face === 'heart' ? 0.96 : face === 'square' ? 1.03 : 1;
-  const chin = face === 'heart' ? 0.068 : face === 'square' ? 0.121 : 0.092;
-  form(
-    head,
-    skin,
-    0,
-    0,
-    softFigure
-      ? [
-          [1.196, 0],
-          [1.201, chin * 0.42, 0.056, 0.013],
-          [1.216, chin * 0.84, 0.097, 0.017],
-          [1.239, fw * 0.126, 0.132, 0.018],
-          [1.267, fw * 0.159, 0.154, 0.013],
-          [1.304, fw * 0.181, 0.174, 0.006],
-          [1.349, fw * 0.194, 0.186],
-          [1.397, fw * 0.197, 0.19],
-          [1.445, fw * 0.194, 0.187],
-          [1.495, fw * 0.177, 0.172],
-          [1.541, fw * 0.144, 0.143],
-          [1.578, fw * 0.099, 0.098],
-          [1.599, fw * 0.049, 0.055],
-          [1.605, 0],
-        ]
-      : [
-          [1.196, 0],
-          [1.203, chin * 0.57, 0.067, 0.016],
-          [1.22, chin, 0.112, 0.018],
-          [1.25, fw * 0.15, 0.145, 0.014],
-          [1.282, fw * 0.177, 0.168, 0.008],
-          [1.33, fw * 0.192, 0.184],
-          [1.398, fw * 0.199, 0.19],
-          [1.47, fw * 0.19, 0.18],
-          [1.535, 0.152, 0.147],
-          [1.582, 0.092, 0.096],
-          [1.604, 0],
-        ],
-  );
-  const front = (x, y) => 0.19 * Math.sqrt(Math.max(0.05, 1 - (x / (0.2 * fw)) ** 2 - ((y - cy) / 0.224) ** 2));
-  const ink = '#291f20',
-    lip = '#773d35',
-    eye = look.eyes,
-    br = look.brows;
-  for (const s of side) {
-    oval(
+  if (collectible) portrait(T, head, look, skin, hair, cy, fw, add, oval, tube, tint);
+  else {
+    const chin = face === 'heart' ? 0.068 : face === 'square' ? 0.121 : 0.092;
+    form(
       head,
       skin,
-      s * (softFigure ? 0.201 : 0.192) * fw,
-      cy - 0.032,
-      softFigure ? 0.077 : -0.004,
-      0.036,
-      0.052,
-      0.036,
+      0,
+      0,
+      softFigure
+        ? [
+            [1.196, 0],
+            [1.201, chin * 0.42, 0.056, 0.013],
+            [1.216, chin * 0.84, 0.097, 0.017],
+            [1.239, fw * 0.126, 0.132, 0.018],
+            [1.267, fw * 0.159, 0.154, 0.013],
+            [1.304, fw * 0.181, 0.174, 0.006],
+            [1.349, fw * 0.194, 0.186],
+            [1.397, fw * 0.197, 0.19],
+            [1.445, fw * 0.194, 0.187],
+            [1.495, fw * 0.177, 0.172],
+            [1.541, fw * 0.144, 0.143],
+            [1.578, fw * 0.099, 0.098],
+            [1.599, fw * 0.049, 0.055],
+            [1.605, 0],
+          ]
+        : [
+            [1.196, 0],
+            [1.203, chin * 0.57, 0.067, 0.016],
+            [1.22, chin, 0.112, 0.018],
+            [1.25, fw * 0.15, 0.145, 0.014],
+            [1.282, fw * 0.177, 0.168, 0.008],
+            [1.33, fw * 0.192, 0.184],
+            [1.398, fw * 0.199, 0.19],
+            [1.47, fw * 0.19, 0.18],
+            [1.535, 0.152, 0.147],
+            [1.582, 0.092, 0.096],
+            [1.604, 0],
+          ],
     );
-    oval(
-      head,
-      tint(skin, softFigure ? 0.88 : 0.78),
-      s * (softFigure ? 0.214 : 0.204) * fw,
-      cy - 0.034,
-      softFigure ? 0.107 : 0.023,
-      0.015,
-      0.025,
-      0.009,
-    );
-    const x = s * 0.072 * fw,
-      y = cy - 0.021,
-      z = front(x, y) + 0.004;
-    const stroke = (c, y, w, h, tilt, r) =>
+    const front = (x, y) => 0.19 * Math.sqrt(Math.max(0.05, 1 - (x / (0.2 * fw)) ** 2 - ((y - cy) / 0.224) ** 2));
+    const ink = '#291f20',
+      lip = '#773d35',
+      eye = look.eyes,
+      br = look.brows;
+    for (const s of side) {
+      oval(
+        head,
+        skin,
+        s * (softFigure ? 0.201 : 0.192) * fw,
+        cy - 0.032,
+        softFigure ? 0.077 : -0.004,
+        0.036,
+        0.052,
+        0.036,
+      );
+      oval(
+        head,
+        tint(skin, softFigure ? 0.88 : 0.78),
+        s * (softFigure ? 0.214 : 0.204) * fw,
+        cy - 0.034,
+        softFigure ? 0.107 : 0.023,
+        0.015,
+        0.025,
+        0.009,
+      );
+      const x = s * 0.072 * fw,
+        y = cy - 0.021,
+        z = front(x, y) + 0.004;
+      const stroke = (c, y, w, h, tilt, r) =>
+        tube(
+          head,
+          c,
+          [-1, -0.5, 0, 0.5, 1].map((t) => {
+            const u = x + s * t * w,
+              v = y + h * (1 - t * t) + tilt * t;
+            return [u, v, front(u, v) + 0.004];
+          }),
+          r,
+        );
+      if (eye === 'sleepy' || eye === 'smile')
+        stroke(ink, y - 0.006, 0.024, eye === 'smile' ? 0.014 : 0, -0.002, 0.005);
+      else {
+        const big = eye === 'big' || eye === 'round',
+          h = big ? 0.033 : 0.023;
+        if (eye === 'round') oval(head, '#fff9ec', x, y, z, 0.035, 0.036, 0.013, 0, s * 0.35);
+        oval(
+          head,
+          ink,
+          x,
+          y,
+          z + 0.006,
+          big ? 0.024 : 0.017,
+          h,
+          0.011,
+          eye === 'cat' ? s * 0.48 : eye === 'droop' ? -s * 0.45 : 0,
+          s * 0.34,
+        );
+        oval(head, '#fff', x - 0.004, y + h * 0.38, z + 0.017, 0.0055, 0.0055, 0.004);
+        if (eye === 'lash') stroke(ink, y + 0.016, 0.023, 0.005, 0.006, 0.0038);
+      }
+      if (br !== 'none')
+        stroke(
+          hair,
+          cy + 0.034,
+          br === 'short' ? 0.022 : 0.03,
+          br === 'arch' ? 0.013 : 0.005,
+          br === 'sharp' ? 0.012 : br === 'worried' ? -0.012 : -0.002,
+          br === 'thick' ? 0.009 : softFigure ? 0.0075 : 0.005,
+        );
+      if (look.blush)
+        oval(
+          head,
+          '#f3aa94',
+          s * 0.111 * fw,
+          cy - 0.065,
+          softFigure ? 0.145 : 0.146,
+          0.029,
+          0.012,
+          0.005,
+          0,
+          s * 0.65,
+          0.27,
+        );
+      if (look.freckles)
+        for (const [u, h] of [
+          [0.105, 0.052],
+          [0.125, 0.05],
+          [0.118, 0.064],
+        ])
+          oval(head, '#ad674a', s * u * fw, cy - h, front(u * fw, cy - h) + 0.003, 0.0038, 0.0038, 0.004);
+    }
+    oval(head, skin, 0, cy - 0.057, 0.183, 0.014, 0.012, 0.014);
+    const mouth = look.mouth,
+      my = cy - 0.098;
+    if (['grin', 'o', 'tongue'].includes(mouth)) {
+      oval(head, lip, 0, my, 0.174, mouth === 'o' ? 0.014 : 0.032, 0.019, 0.008, 0, 0, 0.4);
+      if (mouth === 'grin') oval(head, '#fffefa', 0, my + 0.008, 0.182, 0.026, 0.008, 0.004);
+      if (mouth === 'tongue') oval(head, '#f98081', 0, my - 0.013, 0.18, 0.018, 0.012, 0.005);
+    } else {
       tube(
         head,
-        c,
-        [-1, -0.5, 0, 0.5, 1].map((t) => {
-          const u = x + s * t * w,
-            v = y + h * (1 - t * t) + tilt * t;
-          return [u, v, front(u, v) + 0.004];
-        }),
-        r,
+        lip,
+        [-1, -0.5, 0, 0.5, 1].map((t) => [
+          t * 0.035,
+          my + (mouth === 'flat' ? 0 : mouth === 'cat' ? Math.abs((2 * t) % 2) * -0.009 : t * t * 0.012),
+          0.177,
+        ]),
+        0.004,
       );
-    if (eye === 'sleepy' || eye === 'smile')
-      stroke(ink, y - 0.006, 0.024, eye === 'smile' ? 0.014 : 0, -0.002, 0.005);
-    else {
-      const big = eye === 'big' || eye === 'round',
-        h = big ? 0.033 : 0.023;
-      if (eye === 'round') oval(head, '#fff9ec', x, y, z, 0.035, 0.036, 0.013, 0, s * 0.35);
-      oval(
-        head,
-        ink,
-        x,
-        y,
-        z + 0.006,
-        big ? 0.024 : 0.017,
-        h,
-        0.011,
-        eye === 'cat' ? s * 0.48 : eye === 'droop' ? -s * 0.45 : 0,
-        s * 0.34,
-      );
-      oval(head, '#fff', x - 0.004, y + h * 0.38, z + 0.017, 0.0055, 0.0055, 0.004);
-      if (eye === 'lash') stroke(ink, y + 0.016, 0.023, 0.005, 0.006, 0.0038);
     }
-    if (br !== 'none')
-      stroke(
-        hair,
-        cy + 0.034,
-        br === 'short' ? 0.022 : 0.03,
-        br === 'arch' ? 0.013 : 0.005,
-        br === 'sharp' ? 0.012 : br === 'worried' ? -0.012 : -0.002,
-        br === 'thick' ? 0.009 : softFigure ? 0.0075 : 0.005,
-      );
-    if (look.blush)
-      oval(
-        head,
-        '#f3aa94',
-        s * 0.111 * fw,
-        cy - 0.065,
-        softFigure ? 0.145 : 0.146,
-        0.029,
-        0.012,
-        0.005,
-        0,
-        s * 0.65,
-        0.27,
-      );
-    if (look.freckles)
-      for (const [u, h] of [
-        [0.105, 0.052],
-        [0.125, 0.05],
-        [0.118, 0.064],
-      ])
-        oval(head, '#ad674a', s * u * fw, cy - h, front(u * fw, cy - h) + 0.003, 0.0038, 0.0038, 0.004);
-  }
-  oval(head, skin, 0, cy - 0.057, 0.183, 0.014, 0.012, 0.014);
-  const mouth = look.mouth,
-    my = cy - 0.098;
-  if (['grin', 'o', 'tongue'].includes(mouth)) {
-    oval(head, lip, 0, my, 0.174, mouth === 'o' ? 0.014 : 0.032, 0.019, 0.008, 0, 0, 0.4);
-    if (mouth === 'grin') oval(head, '#fffefa', 0, my + 0.008, 0.182, 0.026, 0.008, 0.004);
-    if (mouth === 'tongue') oval(head, '#f98081', 0, my - 0.013, 0.18, 0.018, 0.012, 0.005);
-  } else {
-    tube(
-      head,
-      lip,
-      [-1, -0.5, 0, 0.5, 1].map((t) => [
-        t * 0.035,
-        my + (mouth === 'flat' ? 0 : mouth === 'cat' ? Math.abs((2 * t) % 2) * -0.009 : t * t * 0.012),
-        0.177,
-      ]),
-      0.004,
-    );
   }
   // 发际线随方位向耳后下落，后脑的体积和刘海独立，帽子压低头顶的发束。
   const hs = look.hairStyle,
@@ -794,7 +866,7 @@ function pose(r, name, t = 0, s = 0) {
     r.feet[i].rotation.x = sit ? -(hip + knee) * 0.65 : moving ? -stride * 0.24 : 0;
     let a = moving ? -stride * (run ? 0.83 : 0.49) + (run ? 0.56 : 0.14) : jump ? -0.35 : sit ? -0.27 : 0.05;
     let e = moving ? (run ? -1.23 : -0.32) : jump ? -0.36 : sit ? -0.95 : -0.14;
-    let z = side * (jump ? 1.05 : softFigure && !sit ? (moving ? 0.19 : 0.37) : 0.091),
+    let z = side * (jump ? 1.05 : softFigure && !sit ? (moving ? 0.19 : collectible ? 0.487 : 0.37) : 0.091),
       y = 0,
       w = 0;
     if (bike || car) {

@@ -137,6 +137,7 @@ fs.writeFileSync('raw/qa1212/city.html', html);
     assert.equal(seated.shirt, old.topColor);
     assert.equal(seated.hair, old.hairStyle);
     assert.equal(seated.bones, 15);
+    assert.ok(seated.speed > 0);
     assert.ok(seated.visible);
     console.log(
       await p.evaluate(() => {

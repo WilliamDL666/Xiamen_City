@@ -1,3 +1,4 @@
+import { collectible } from './figure_portrait.js?v=814';
 // 绑定时统一变换身体、衣物和骨骼。脚踝以下保留原鞋底，头部以颈骨为支点。
 export const softFigure = !new URLSearchParams(globalThis.location?.search).has('figure803');
 export const stretch = softFigure ? 1.128 : 1;
@@ -9,6 +10,8 @@ export function locks(T, head, style, hair, cy, cap, add, oval, tint) {
   const bob = style === 'bob' || style === 'long',
     long = style === 'long';
   const curl = (pts, r, depth, tone = 1) => {
+    const colors = [],
+      shade = tint(hair, tone);
     const path = new T.CatmullRomCurve3(pts.map(([x, y, z]) => new T.Vector3(x, y + cy, z)));
     const geo = new T.TubeGeometry(path, 9, 1, 8, false),
       p = geo.attributes.position;
@@ -18,6 +21,14 @@ export function locks(T, head, style, hair, cy, cap, add, oval, tint) {
       const f = Math.pow(Math.max(0, Math.sin(Math.PI * t)), 0.51) * (1.13 - 0.25 * t);
       for (let k = 0; k <= 8; k++) {
         const i = j * 9 + k;
+        if (collectible) {
+          const light =
+            0.8 +
+            0.35 * Math.sin(t * Math.PI) +
+            0.24 * Math.cos((k * Math.PI) / 2 + t) +
+            0.32 * Math.exp(-(((t - 0.43) / 0.125) ** 2));
+          colors.push(shade.r * light + 0.008, shade.g * light + 0.006, shade.b * light + 0.005);
+        }
         p.setXYZ(
           i,
           c.x + (p.getX(i) - c.x) * r * f,
@@ -26,7 +37,20 @@ export function locks(T, head, style, hair, cy, cap, add, oval, tint) {
         );
       }
     }
+    if (collectible) geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
     geo.computeVertexNormals();
+    if (collectible) {
+      const n = geo.attributes.normal;
+      for (let j = 0; j <= 9; j++) {
+        const k = j * 9;
+        const a = new T.Vector3()
+          .fromBufferAttribute(n, k)
+          .add(new T.Vector3().fromBufferAttribute(n, k + 8))
+          .normalize();
+        n.setXYZ(k, a.x, a.y, a.z);
+        n.setXYZ(k + 8, a.x, a.y, a.z);
+      }
+    }
     add(geo, tint(hair, tone), head);
   };
   if (!cap && style === 'twinbun') {
@@ -79,7 +103,67 @@ export function locks(T, head, style, hair, cy, cap, add, oval, tint) {
   }
   if (cap || ['buzz', 'elder', 'spiky'].includes(style)) return;
   if (bob || style === 'mid') {
-    const part = bob ? 0.052 : 0;
+    const part = bob ? (collectible ? 0.078 : 0.052) : 0;
+    if (collectible && bob) {
+      oval(head, tint(hair, 1.2), -0.028, cy + 0.157, -0.004, 0.163, 0.087, 0.148, 0.11);
+      curl(
+        [
+          [0.061, 0.204, 0.015],
+          [-0.063, 0.176, 0.141],
+          [-0.136, 0.085, 0.142],
+          [-0.201, 0.03, 0.082],
+        ],
+        0.047,
+        0.042,
+        1.26,
+      );
+      for (const s of [-1, 1]) {
+        oval(
+          head,
+          tint(hair, 0.97),
+          s * 0.188,
+          cy - (long ? 0.161 : 0.157),
+          -0.076,
+          0.077,
+          long ? 0.199 : 0.11,
+          0.106,
+          s * 0.08,
+        );
+        curl(
+          [
+            [s * 0.14, 0.136, 0.06],
+            [s * 0.202, 0.043, 0.022],
+            [s * 0.257, -0.144, 0.003],
+            [s * 0.174, long ? -0.35 : -0.25, -0.017],
+          ],
+          0.032,
+          0.051,
+          1.19,
+        );
+      }
+      curl(
+        [
+          [0.075, 0.173, 0.1],
+          [0.013, 0.191, 0.142],
+          [-0.09, 0.126, 0.165],
+          [-0.194, 0.05, 0.084],
+        ],
+        0.051,
+        0.047,
+        1.12,
+      );
+      curl(
+        [
+          [0.07, 0.167, 0.105],
+          [0.106, 0.161, 0.149],
+          [0.161, 0.079, 0.132],
+          [0.21, -0.05, 0.021],
+        ],
+        0.048,
+        0.051,
+        1.09,
+      );
+    }
     for (const s of [-1, 1]) {
       const end = bob ? -0.085 : -0.01;
       curl(
@@ -107,14 +191,87 @@ export function locks(T, head, style, hair, cy, cap, add, oval, tint) {
     }
   } else if (style !== 'curly') {
     const side = style === 'side';
-    for (let i = 0; i < 4; i++) {
+    if (collectible) {
+      oval(head, tint(hair, 1.15), -0.012, cy + 0.159, -0.005, 0.172, 0.096, 0.158, 0.085);
+      curl(
+        [
+          [0.13, 0.198, 0.044],
+          [0.065, 0.19, 0.135],
+          [-0.009, 0.143, 0.184],
+          [-0.078, 0.078, 0.167],
+        ],
+        0.047,
+        0.044,
+        1.19,
+      );
+      curl(
+        [
+          [0.07, 0.21, 0.06],
+          [-0.025, 0.197, 0.132],
+          [-0.082, 0.158, 0.164],
+          [-0.143, 0.075, 0.125],
+        ],
+        0.037,
+        0.042,
+        1.48,
+      );
+      curl(
+        [
+          [0.125, 0.158, 0.012],
+          [0.079, 0.188, 0.133],
+          [0.034, 0.145, 0.187],
+          [-0.006, 0.08, 0.17],
+        ],
+        0.04,
+        0.038,
+        1.34,
+      );
+      curl(
+        [
+          [-0.08, 0.16, 0.07],
+          [-0.015, 0.207, 0.078],
+          [0.063, 0.209, 0.081],
+          [0.13, 0.139, 0.042],
+        ],
+        0.046,
+        0.043,
+        1.22,
+      );
+      curl(
+        [
+          [0.055, 0.208, 0.067],
+          [-0.043, 0.184, 0.126],
+          [-0.12, 0.135, 0.163],
+          [-0.175, 0.036, 0.113],
+        ],
+        0.051,
+        0.044,
+        1.08,
+      );
+      curl(
+        [
+          [0.023, 0.199, 0.09],
+          [0.091, 0.164, 0.139],
+          [0.14, 0.122, 0.143],
+          [0.173, 0.058, 0.105],
+        ],
+        0.047,
+        0.052,
+        1.25,
+      );
+    }
+    for (let i = 0; i < (collectible && !side ? 2 : 4); i++) {
       const x = 0.159 - i * 0.067;
       curl(
         [
           [x * 0.57, 0.181, -0.109],
-          [x * 0.68, 0.217 - i * 0.002, 0.027],
+          [x * 0.68, (collectible ? 0.192 : 0.217) - i * 0.002, 0.027],
           [x - 0.039, 0.17, 0.123],
-          [x - (side ? 0.149 : 0.094), 0.095 + 0.025 * Math.sin(i * 4), 0.168 - 0.029 * Math.abs(i - 1)],
+          [
+            x - (side ? 0.149 : 0.094),
+            (collectible ? 0.115 : 0.095) + 0.025 * Math.sin(i * 4),
+            0.168 - 0.029 * Math.abs(i - 1),
+          ],
         ],
         0.058,
         0.06,
