@@ -1,4 +1,4 @@
-import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal} from './mall_refine.js?v=822';
+import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal} from './mall_refine.js?v=823';
 // ---------- 厦门 SM 城市广场（一期）里面：能走进去逛（生图建模 2026-12-10，总策划）----------
 // 外壳：生图建模的 SM 一期外观（raw/mall_build/b_sm1.py → assets/tripo/out/sm1.glb，原点底面中心、正面朝本地 +z）。接入照 mixc_in.js：tripo_lm.js 摆好外壳后调 makeSmIn(ctx, {x, z, face, y})
 // 风格照 docs/会话笔记/SM室内参考.md（用户实拍）：明亮、白、实用的家庭商场，不做豪华风——
@@ -12,9 +12,9 @@ import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal} fr
 //   剪刀扶梯三部，都在商业街靠里一侧（z −14～−10.4），往 +x 上：B1→L1 和 L2→L3 在 x 12～21，L1→L2 在 x 24～33
 // 二期圆楼 4 层通高中庭（蓝色 LED 屏、展车、周大福岛柜）这一轮没做，见 docs/会话笔记/SM建模-当前状态.md「室内」一节
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeMallAct, walkSpots} from './mall_act.js?v=822';   // 12-10 店里能交互（点餐、买票、逛店）
-import {makeLifts} from './lift.js?v=822';
-import {SHOPKIT} from './sm_shopkit.js?v=822';   // 地编 12-12 第 ③ 批：书店、数码、童装、家居的店内摆法（生图建模同意）
+import {makeMallAct, walkSpots} from './mall_act.js?v=823';   // 12-10 店里能交互（点餐、买票、逛店）
+import {makeLifts} from './lift.js?v=823';
+import {SHOPKIT} from './sm_shopkit.js?v=823';   // 地编 12-12 第 ③ 批：书店、数码、童装、家居的店内摆法（生图建模同意）
 
 // 能走进去的店（店名照用户实拍整理的参考）：每家挑「同一层、离 (x, z) 最近的那段铺位」的 n 间
 export const SM_SHOPS = [
@@ -118,7 +118,7 @@ export function makeSmIn(ctx, P0 = {}) {
   const vcM = MS({vertexColors: true, roughness: .6, emissive: '#3a3a3a', emissiveIntensity: .35, side: T.DoubleSide});
   const stepTex = (() => {const [c, g] = cv(64, 64); g.fillStyle = '#26282b'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#383b3f'; for (let x = 2; x < 64; x += 6) g.fillRect(x, 0, 3, 64); g.fillStyle = '#e8c23a'; g.fillRect(0, 0, 64, 5); g.fillRect(0, 0, 4, 64); g.fillRect(60, 0, 4, 64); return ctex(c);})();
   const stepM = MS({map: stepTex, metalness: .6, roughness: .35, side: T.DoubleSide});
-  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=822'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;   // 店内图（世茂、万象城共用，4×4 格）
+  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=823'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;   // 店内图（世茂、万象城共用，4×4 格）
   const inM = new T.MeshBasicMaterial({map: inT, color: '#f4f6f8', side: T.DoubleSide}); inM.userData.toy = true;   // 双面：两排铺位的面朝向不同
   // 招牌：一行一种。一般铺位：深灰门楣 + 发光白字（只写品类）；能走进去的店：品牌色底 + 品牌字
   const GEN = [['女装', 7], ['男装', 7], ['运动鞋', 15], ['童装', 7], ['眼镜', 3], ['美妆', 13], ['手机数码', 12], ['奶茶', 11], ['面包', 2], ['咖啡', 6], ['火锅', 14], ['书店', 10], ['家居', 9], ['玩具', 0], ['银饰', 8], ['箱包', 9], ['内衣', 13], ['小吃', 1]];

@@ -1,4 +1,4 @@
-import {offerKitchenLesson,kitchenAdapter} from './tutorial_native.js?v=822';
+import {offerKitchenLesson,kitchenAdapter} from './tutorial_native.js?v=823';
 // v2/bbq.js
 // 打工「夜市烤串」C 模式操作面板（外包任务书 21）：独立 Canvas 2D，不 import 项目里任何文件。
 // 用法：const g = openBBQ({level, scene, toast, onCustomer, onEnd, base, tipK}); g.close() 静默关闭，不回调。

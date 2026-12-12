@@ -1,5 +1,5 @@
 // 设计依据：既有电脑浏览器版、原生JS/DOM、奶油色卡片与深蓝航海色；沿用项目按键和声音，不新增角色。
-import {ROUTES, sailings, hhmm, dayText, duration} from './cruise_routes.js?v=822';
+import {ROUTES, sailings, hhmm, dayText, duration} from './cruise_routes.js?v=823';
 
 export function makeCruiseBooking(ctx, {R, now, save}) {
   const passText = () => R.tk ? `${ROUTES[R.tk.r].name} · ${dayText(R.tk.at, now())} ${hhmm(R.tk.at)} 开船` : '';

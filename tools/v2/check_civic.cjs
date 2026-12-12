@@ -92,6 +92,36 @@ fs.writeFileSync('raw/qa1212/civic.html', html);
     });
     console.log(state);
     if (!prior) {
+      assert.equal(state[3], '厦门文化艺术中心');
+      const inside = await p.evaluate(() => {
+        const v = __v2,
+          { blocked, world } = v.ctx.civic.userData.civicPlan;
+        const check = (u, b) => blocked(...world(u, b), 2);
+        const halls = [
+          [-52, -90],
+          [52, -90],
+          [52, 90],
+          [-52, 90],
+        ];
+        return [
+          halls.every((t) => check(...t)),
+          Array.from({ length: 331 }, (_, i) => i - 165).every((u) => !check(u, 0)),
+          !blocked(1552, -5533, 2),
+          v.ctx.civic.children.length,
+        ];
+      });
+      console.log('四馆墙体、中央通道、导览落点、批次', inside);
+      assert.deepEqual(inside.slice(0, 3), [true, true, true]);
+    }
+    if (!prior) {
+      const halls = await p.evaluate(() => {
+        const v = __v2,
+          c = v.ctx;
+        const guides = v.guide.items.filter((i) => ['厦门文化艺术中心', '厦门市体育中心'].includes(i.n));
+        return guides.map((g) => [g.n, c.guideLand(g)?.x]);
+      });
+      console.log('导览', halls);
+      assert.equal(halls.length, 2);
       const extra = await p.evaluate(() => {
         const c = __v2.ctx;
         return [
@@ -150,6 +180,28 @@ fs.writeFileSync('raw/qa1212/civic.html', html);
     await shot('main', 1598, 11, -5547, 1480, 10, -5512);
     await shot('walk', 1544, 3.62, -5531, 1460, 9, -5507, false, true);
     await shot('night', 1609, 28, -5532, 1480, 10, -5512, true);
+    if (!prior) {
+      await shot('inside', 1489, 3.62, -5515, 1465, 7, -5497, false, true);
+      await shot('roof', 1442, 316, -5160, 1422, 10, -5496);
+    }
+    if (!prior) {
+      const walk = await p.evaluate(() => {
+        const v = __v2,
+          c = v.ctx,
+          plan = c.civic.userData.civicPlan;
+        const [x, z] = plan.world(110, 0);
+        v.setMode('walk');
+        v.walk(x, z, -74.13, 0);
+        v.P.yaw = 0.277 - Math.PI / 2;
+        const start = [v.P.x, v.P.z];
+        dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', key: 'w' }));
+        v.step(0.05, 164);
+        dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW', key: 'w' }));
+        return [Math.hypot(v.P.x - start[0], v.P.z - start[1]), v.P.y];
+      });
+      console.log('东广场穿过横梁', walk);
+      assert.ok(walk[0] > 16);
+    }
     await shot('field', 1548, 229, -4844, 1381, 3, -5083);
     await shot('pitch', 1380.6, 3.62, -5082.7, 1289, 17, -5054, false, true);
     await shot('gate', 1420, 5, -4946, 1407, 9, -4991);

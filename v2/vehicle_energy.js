@@ -1,7 +1,7 @@
 // 油电记账与驾驶HUD；公里是实际驾驶位移，叫车/传送/复位不耗能也不补满。
-import {energyProfile, drivenEnergyCar} from './vehicle_catalog.js?v=822';
-import {createEnergyLedger} from './vehicle_energy_core.js?v=822';
-import {makeFuelStations} from './fuel_stations.js?v=822';
+import {energyProfile, drivenEnergyCar} from './vehicle_catalog.js?v=823';
+import {createEnergyLedger} from './vehicle_energy_core.js?v=823';
+import {makeFuelStations} from './fuel_stations.js?v=823';
 export function makeVehicleEnergy(ctx,drive) {
   const ledger=createEnergyLedger(localStorage),current=()=>drivenEnergyCar(ctx.garage,drive);
   let session=null,near=null,timer=0,saveT=0,ownsHold=false;
