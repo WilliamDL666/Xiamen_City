@@ -1,3 +1,4 @@
+import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal, evergreen, parcel, leaves} from './mall_refine.js?v=810';
 // ---------- 厦门万象城（mixc）里面：能走进去逛（2026-12-08；同日按「照实景、要豪华」返修）----------
 // 外壳是 Tripo 地标 GLB（tripo_lm.js 按 data/tripo_landmarks.json 的 items.mixc 摆；inside:'mixc' 时不加包围盒碰撞，摆好后调这里）
 // 做法照 mall.js（世茂）：商场本地坐标 toW / toL（和外壳模型同一套：原点底面中心、正面朝本地 +z）；LV 三层能走，上面两层只从中庭看得见，TOP 吊顶；
@@ -9,9 +10,9 @@
 // 平面（本地米）：外壳裙楼 x -93~93、z -68~60，屋顶 34；室内墙退 2 米（x ±91、z -66~58），左前角圆弧（圆心 -67, 34）；正门门洞 x 15~29（门斗中心 x 22）
 // 性能：几何按材质合并（二十来次绘制），离商场 300 米外整组不画
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeMallAct, walkSpots} from './mall_act.js?v=809';   // 12-10 店里能交互（点餐、买票、逛店）
-import {SHOPKIT} from './sm_shopkit.js?v=809';   // 地编 12-12 万象城第 ②③ 批（生图建模同意）：新三家的店内摆法 + 原 6 家补满
-import {makeLifts} from './lift.js?v=809';   // 直达电梯（生图建模 12-10，用户「万象城也加上直达电梯」）
+import {makeMallAct, walkSpots} from './mall_act.js?v=810';   // 12-10 店里能交互（点餐、买票、逛店）
+import {SHOPKIT} from './sm_shopkit.js?v=810';   // 地编 12-12 万象城第 ②③ 批（生图建模同意）：新三家的店内摆法 + 原 6 家补满
+import {makeLifts} from './lift.js?v=810';   // 直达电梯（生图建模 12-10，用户「万象城也加上直达电梯」）
 
 // 能走进去的店：每家挑「同一层、外圈直的那段、离 (x, z) 最近」的 n 间铺位（8 米一间）；品类按厦门万象城常见业态，店名不用真品牌（Ole' 是华润万象城自带的超市）
 export const MIXC_SHOPS = [
@@ -113,7 +114,7 @@ export function makeMixcIn(ctx, P0 = {}) {
   const stepM = MS({map: stepTex, metalness: .6, roughness: .35, side: T.DoubleSide});
   const skyM = (() => {const [c, g] = cv(64, 256), gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#f2f8ff'); gr.addColorStop(1, '#d4e8f7'); g.fillStyle = gr; g.fillRect(0, 0, 64, 256);
     const t = ctex(c); return MS({map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 1.25, side: T.DoubleSide});})();   // 天窗玻璃（结构交给放射梁）
-  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=809'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;   // 店内图（和世茂共用，4×4 格，16 种店）
+  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=810'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;   // 店内图（和世茂共用，4×4 格，16 种店）
   const inM = new T.MeshBasicMaterial({map: inT, color: '#fff0da'}); inM.userData.toy = true;   // 店里暖光
   // 招牌：一行一种。一楼奢侈品街（深色石材门头 + 金字，只写品类）；二三楼（米白石材 + 彩色灯箱）；能走进去的店另起一行
   const LUX = [['腕表', 8], ['珠宝', 8], ['皮具', 9], ['香水', 13], ['时装', 7], ['眼镜', 3], ['美妆', 13], ['鞋履', 15]];
@@ -178,7 +179,10 @@ export function makeMixcIn(ctx, P0 = {}) {
     const c = new T.CircleGeometry(R * .3, 48); c.rotateX(-Math.PI / 2); c.translate(x, y + .009, z); put(vcM, paint(c.toNonIndexed(), '#e9dcc3'));};
   // 大型绿植盆栽（白色圆盆 + 金色盆口 + 几团叶子）、长椅、金色导视牌；都登记挡人
   const plant = (x, z, k, s = 1) => {const y = LV[k]; cyl(whiteM, x, y, z, .62 * s, .48 * s, .95 * s, 14); cyl(goldM, x, y + .95 * s, z, .64 * s, .64 * s, .07 * s, 14); cyl(vcM, x, y + .4 * s, z, .07 * s, .09 * s, 1.4 * s, 5, '#5a3b26');
-    for (let i = 0; i < 3; i++) {const a = i * 2.1 + rnd(), r = i ? .45 * s : 0; ico(vcM, x + Math.cos(a) * r, y + (1.7 + (i ? rnd() * .9 : 1.1)) * s, z + Math.sin(a) * r, (i ? .55 + rnd() * .2 : .75) * s, pick(['#3f7a3a', '#4f8a42', '#356b33', '#5a9a4a']), 1);}
+    if(mallDetail)put(vcM,paint(leaves(T,x,y+1.01*s,z,s,22),'#386245'));
+    for (let i = 0; i < 3; i++) {const a = i * 2.1 + rnd(), r = i ? .45 * s : 0;
+      if(mallDetail){if(i){rnd();rnd();} rnd();continue;}
+      ico(vcM, x + Math.cos(a) * r, y + (1.7 + (i ? rnd() * .9 : 1.1)) * s, z + Math.sin(a) * r, (i ? .55 + rnd() * .2 : .75) * s, pick(['#3f7a3a', '#4f8a42', '#356b33', '#5a9a4a']), 1);}
     DEC.push({x, z, r: .8 * s, k});};
   const bench = (x, z, k, ry) => {const y = LV[k]; box(whiteM, x, y, z, 1.9, .38, .45, ry); box(vcM, x, y + .38, z, 2.2, .08, .6, ry, '#b07a4a'); DEC.push({x, z, r: 1.2, k});};
   const totem = (x, z, k) => {const y = LV[k]; box(goldM, x, y, z, 1.05, 2.5, .22); const uv = PCELL(8); for (const s of [1, -1]) quad(posterM, [[x - .45 * s, y + .3, z + .115 * s], [x + .45 * s, y + .3, z + .115 * s], [x + .45 * s, y + 2.4, z + .115 * s], [x - .45 * s, y + 2.4, z + .115 * s]], uv); DEC.push({x, z, r: .8, k});};
@@ -232,6 +236,18 @@ export function makeMixcIn(ctx, P0 = {}) {
     for (const r of [3.2, 2]) {const tg = new T.TorusGeometry(r, .07, 6, 64); tg.rotateX(Math.PI / 2); tg.translate(cx, LV[1] + (r > 3 ? 2.6 : 2.1), 52); put(goldM, tg);}
     for (let i = 0; i < 16; i++) {const a = i / 16 * Math.PI * 2; ico(coveM, cx + Math.cos(a) * 3.2, LV[1] + 2.3, 52 + Math.sin(a) * 3.2, .13, null, 1); cyl(goldM, cx + Math.cos(a) * 3.2, LV[1] + 2.4, 52 + Math.sin(a) * 3.2, .01, .01, yT - LV[1] - 2.4, 3);}
     const uv = PCELL(9); quad(posterM, [[cx + 1.6, LV[1] + 1, OZ1 - .06], [cx - 1.6, LV[1] + 1, OZ1 - .06], [cx - 1.6, LV[1] + 5.2, OZ1 - .06], [cx + 1.6, LV[1] + 5.2, OZ1 - .06]], uv);
+    if(mallDetail){
+      // 外门上方原有的二层封板。利用原店招图集和同一批金属材质。
+      const y=LV[1]-.45, z=OZ1+.18;
+      box(vcM,cx,y,z,13,4.85,.17,0,'#3c342f');
+      for(const side of [-1,1]){
+        for(let i=0;i<18;i++)box(goldM,cx+side*(1.9+.26*i),y+.12,z+.145,.049,4.6,.14);
+        box(vcM,cx+side*6.86,.21,61.3,.14,10.52,6.3,0,'#655040');
+        for(let j=0;j<6;j++)box(coveM,cx+side*6.775,.24,58.75+j,.048,10.25,.065);
+      }
+      for(const h of [0,4.74])box(goldM,cx,y+h,z+.13,13,.11,.18);
+      quad(posterM,[[cx-1.63,y+.19,z+.13],[cx+1.63,y+.19,z+.13],[cx+1.63,y+4.64,z+.13],[cx-1.63,y+4.64,z+.13]],uv);
+    }
     totem(cx - 5, 47.6, 0);}
 
   // ---- 店面：外圈 + 岛式店铺块 + 上面两层中庭四周一圈（只看得见）----
@@ -280,6 +296,7 @@ export function makeMixcIn(ctx, P0 = {}) {
       if (q.walk || q.lift) continue;   // 电梯厅的墙和门由 lift.js 画
       const fa = flip ? 1 - f0 : f0, fb = flip ? 1 - f1 : f1, A = off(a, .45), B = off(b, .45), A2 = off(a, .02), B2 = off(b, .02), A3 = off(a, -.08), B3 = off(b, -.08), A4 = off(a, -.1), B4 = off(b, -.1);
       quad(inM, [[A[0], y0, A[1]], [B[0], y0, B[1]], [B[0], yg, B[1]], [A[0], yg, A[1]]], [[u0 + IN + fa * (TU - 2 * IN), v0 + IN], [u0 + IN + fb * (TU - 2 * IN), v0 + IN], [u0 + IN + fb * (TU - 2 * IN), v0 + vt - IN], [u0 + IN + fa * (TU - 2 * IN), v0 + vt - IN]]);
+      if(mallDetail)reveal(quad,A3,B3,y0,yg,goldM,coveM);
       quad(shopGlassM, [[A2[0], y0, A2[1]], [B2[0], y0, B2[1]], [B2[0], yg, B2[1]], [A2[0], yg, A2[1]]]);
       quad(signM, [[A3[0], yg, A3[1]], [B3[0], yg, B3[1]], [B3[0], y1, B3[1]], [A3[0], y1, A3[1]]], [[fa, sv0 + .0005], [fb, sv0 + .0005], [fb, sv1 - .0005], [fa, sv1 - .0005]]);
       if (lux) quad(goldM, [[A4[0], yg - .14, A4[1]], [B4[0], yg - .14, B4[1]], [B4[0], yg, B4[1]], [A4[0], yg, A4[1]]]); else quad(ledM, [[A4[0], yg - .07, A4[1]], [B4[0], yg - .07, B4[1]], [B4[0], yg - .02, B4[1]], [A4[0], yg - .02, A4[1]]]);
@@ -356,6 +373,14 @@ export function makeMixcIn(ctx, P0 = {}) {
   // ---- 中庭边：每层楼板边一圈白色流线弧形挡板（圆角、约 1 米厚）+ 底下灯槽 + 玻璃栏杆 + 金色扶手；楼下天花两圈暗藏灯槽 ----
   const FASCIA = [[0, 0], [-.2, -.1], [-.3, -.36], [-.3, -.66], [-.2, -.92], [0, -1.02], [.5, -1.02]];
   for (const y of [LV[1], LV[2], DECO[0], DECO[1]]) for (const a of AT) {ringSweep(a, y, FASCIA, whiteM, 60); ringSweep(a, y - 1.03, [[.05, 0], [.3, 0]], coveM);
+    if(mallDetail){
+      ringSweep(a,y,[[-.318,-.38],[-.318,-.47]],goldM,60);
+      ringSweep(a,y,[[-.317,-.56],[-.317,-.59]],coveM,60);
+      for(let i=0;i<40;i++){
+        const t=i*Math.PI/20;
+        box(goldM,a.cx+(a.rx+.05)*Math.cos(t),y,a.cz+(a.rz+.05)*Math.sin(t),.036,1.05,.036,-t);
+      }
+    }
     ringSweep(a, y, [[.05, 0], [.05, 1.05]], glassM); ringSweep(a, y + 1.05, [[0, 0], [0, .07], [.14, .07], [.14, 0]], goldM, 64);
     for (const m of [1.3, 2.4]) ringSweep(a, y - .46, [[m, 0], [m + .22, 0]], coveM);}
   // ---- 扶梯：玻璃侧板 + 银色扶手、底下白色包板、梯身台阶会走；扶梯洞玻璃栏杆 + 金色扶手 ----
@@ -381,12 +406,28 @@ export function makeMixcIn(ctx, P0 = {}) {
   {const a = AT[0], y0 = LV[0]; cyl(whiteM, a.cx, y0, a.cz, 5.1, 5.3, .55, 48); cyl(goldM, a.cx, y0 + .55, a.cz, 5.12, 5.12, .05, 48); cyl(ledM, a.cx, y0 + .02, a.cz, 5.35, 5.35, .06, 48);
     cyl(vcM, a.cx, y0 + .55, a.cz, .5, .6, 1.6, 10, '#5a3b26');
     const tiers = [[4.6, 6, 1.6], [3.7, 5, 5.2], [2.7, 4.4, 8.4], [1.6, 3.6, 11.2]];
-    for (const [r, h, yb] of tiers) {const g = new T.ConeGeometry(r, h, 20, 1, true).toNonIndexed(); g.translate(a.cx, y0 + yb + h / 2, a.cz); paint(g, '#1f6b3a'); put(vcM, g);}
+    if(mallDetail){
+      evergreen(T,a.cx,y0+1.32,a.cz,4.64,13.47,(g,c)=>put(vcM,paint(g,c)));
+      for(let k=0;k<198;k++){
+        const v=k/198,ang=v*Math.PI*17,r=4.65*(1-v*.94);
+        ico(k%5?ledM:goldM,a.cx+Math.sin(ang)*r,y0+1.48+v*12.75,a.cz+Math.cos(ang)*r,k%5?.074:.165,null,0);
+      }
+    }else for (const [r, h, yb] of tiers) {const g = new T.ConeGeometry(r, h, 20, 1, true).toNonIndexed(); g.translate(a.cx, y0 + yb + h / 2, a.cz); paint(g, '#1f6b3a'); put(vcM, g);}
     for (let i = 0; i < 70; i++) {const t = rnd(), tr = tiers[Math.floor(t * 4)], f = rnd(), r = tr[0] * (1 - f) + .1, ang = rnd() * Math.PI * 2; ico(i % 3 ? vcM : ledM, a.cx + Math.cos(ang) * r, y0 + tr[2] + f * tr[1] * .95, a.cz + Math.sin(ang) * r, .2, i % 3 ? pick(['#d8262f', '#e8c46a', '#f4f4f4', '#c9a865']) : null);}
     {const g = new T.OctahedronGeometry(1); g.scale(1, 1.2, .35); g.translate(a.cx, y0 + 15.6, a.cz); put(ledM, g);}
-    for (let i = 0; i < 10; i++) {const ang = i / 10 * Math.PI * 2 + .3, r = 3.9 + rnd() * .6, s = .45 + rnd() * .45; box(vcM, a.cx + Math.cos(ang) * r, y0 + .55, a.cz + Math.sin(ang) * r, s, s, s, ang, pick(['#d8262f', '#e8c46a', '#f4f4f4', '#2f8f83', '#c9a865']));}}
+    for (let i = 0; i < 10; i++) {const ang = i / 10 * Math.PI * 2 + .3, r = 3.9 + rnd() * .6, s = .45 + rnd() * .45;
+      const x=a.cx+Math.cos(ang)*r,z=a.cz+Math.sin(ang)*r,color=pick(['#d8262f','#e8c46a','#f4f4f4','#2f8f83','#c9a865']);
+      if(mallDetail)parcel(box,vcM,x,y0+.6,z,s,ang,color);
+      else box(vcM,x,y0+.55,z,s,s,s,ang,color);
+    }}
   // 正门中庭：圆形花池（白石 + 金边）+ 一棵造型树
-  {const a = AT[1], y0 = LV[0]; cyl(whiteM, a.cx, y0, a.cz, 3, 3.1, .5, 32); cyl(goldM, a.cx, y0 + .5, a.cz, 3.02, 3.02, .05, 32); cyl(vcM, a.cx, y0 + .5, a.cz, 2.8, 2.8, .1, 32, '#4a7a3a'); for (let i = 0; i < 7; i++) {const ang = i / 7 * Math.PI * 2; ico(vcM, a.cx + Math.cos(ang) * 1.6, y0 + 1.3, a.cz + Math.sin(ang) * 1.6, .8, '#3f7a3a', 1);} cyl(vcM, a.cx, y0 + .5, a.cz, .15, .2, 3, 6, '#6b4a32'); ico(vcM, a.cx, y0 + 4, a.cz, 1.6, '#4f8a42', 1);}
+  {const a = AT[1], y0 = LV[0]; cyl(whiteM, a.cx, y0, a.cz, 3, 3.1, .5, 32); cyl(goldM, a.cx, y0 + .5, a.cz, 3.02, 3.02, .05, 32); cyl(vcM, a.cx, y0 + .5, a.cz, 2.8, 2.8, .1, 32, '#4a7a3a'); for (let i = 0; i < 7; i++) {const ang = i / 7 * Math.PI * 2; if(mallDetail){
+    const x=a.cx+Math.cos(ang)*1.73,z=a.cz+Math.sin(ang)*1.73;
+    put(vcM,paint(leaves(T,x,y0+.6,z,.8,18),i%2?'#336246':'#577a44'));
+    for(let k=0;k<6;k++)ico(vcM,x+.43*Math.sin(k*1.047),y0+1.12+.15*(k%3),z+.43*Math.cos(k*1.047),.105,k%2?'#e7d6b3':'#b66466');
+  }else ico(vcM, a.cx + Math.cos(ang) * 1.6, y0 + 1.3, a.cz + Math.sin(ang) * 1.6, .8, '#3f7a3a', 1);} cyl(vcM, a.cx, y0 + .5, a.cz, .15, .2, 3, 6, '#6b4a32'); if(mallDetail){
+      for(let j=0;j<4;j++)put(vcM,paint(leaves(T,a.cx,y0+2.12+j*.38,a.cz,1.8-.17*j,30),['#3c6042','#496f48','#5a8045','#66874f'][j]));
+    }else ico(vcM, a.cx, y0 + 4, a.cz, 1.6, '#4f8a42', 1);}
   // 中庭中央吊的艺术装置：一串上大下小的金色、白色圆环（倒锥形）+ 环下挂水滴吊饰，每个中庭一组，慢慢转
   const MOBS = [];
   {const outer = new T.Group(); outer.matrixAutoUpdate = false; outer.matrix.copy(BASE); inner.add(outer);
@@ -413,6 +454,10 @@ export function makeMixcIn(ctx, P0 = {}) {
 
   // ---- 合并、摆进世界 ----
   let tris = 0;
+  if(mallDetail){
+    refineSurfaces(ctx,'mixc',floorM,ceilM,frameM,glassM,shopGlassM,steelM);
+    refineEntry('mixc',box,vcM,goldM,coveM);
+  }
   for (const [m, arr] of BK) {const g = mergeGeometries(arr); if (!g) {console.warn('万象城：合并失败', m); continue;} g.applyMatrix4(BASE); g.computeBoundingSphere(); const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = false; if (m.transparent) o.renderOrder = 2; inner.add(o); tris += g.attributes.position.count / 3;}
   inner.traverse(o => {const n = o.geometry ? (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 : 0; if (o.isInstancedMesh) tris += o.count * n; else if (o.isMesh && !BK.has(o.material)) tris += n;});
 

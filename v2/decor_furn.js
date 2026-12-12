@@ -1,5 +1,5 @@
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {refinedHome, stone, oak, coast, linen} from './residence_finish.js?v=809';
+import {refinedHome, stone, oak, coast, linen} from './residence_finish.js?v=810';
 // ---------- 装修家具造型（生图建模 · 装修玩法第二批，2026-12-11）----------
 // 四种风格不是换颜色，是四套造型：
 //   现代：白灰黑、直线、细黑金属腿、悬空柜、平板吸顶灯
@@ -10,7 +10,7 @@ import {refinedHome, stone, oak, coast, linen} from './residence_finish.js?v=809
 // 坐标：家具自己的 x 往旁边、z 从靠墙那面往外（0 = 墙）、y 往上；at(u, v, [fu, fv]) 把家具背面中点放在户型坐标 (u, v)，正面朝 (fu, fv)
 // 同一户的家具合成几张网格（按材质分：哑光、布、木纹、亮面、金属、大理石、丝绒、发光、玻璃），颜色放在顶点色里
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {STYLES} from './decor_data.js?v=809';
+import {STYLES} from './decor_data.js?v=810';
 
 export function makeDecorKit(ctx, {lampM}) {
   const T = ctx.THREE;

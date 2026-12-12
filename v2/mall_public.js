@@ -1,3 +1,4 @@
+import {mallDetail, evergreen, parcel, leaves} from './mall_refine.js?v=810';
 // ---------- 商场公共区（地编 2026-12-12，总策划：商场第 ④ 批，万象城 / SM 一期 / SM 二期一起做）----------
 // 由 mall_finish.js 在找到商场后调一次：makeMallPublic(ctx, I, cfg)。不改各商场自己的文件。
 // 先在每层按 2 米网格探出「能站、不挡人、四周空」的走廊点（商场自己的 surface / blocker），能进去的店里（WALK）不算；然后：
@@ -6,7 +7,7 @@
 //   · 中庭：悬挂装置（几十颗暖光球挂在细线上，螺旋排开）；没有中庭的 SM 一期在横街放一组节日堆头（礼盒 + 小树）
 //   · 逛街的人：toyfolk 实例化，每层 20～40 人，提着购物袋在走廊点之间慢慢走（只在商场离镜头近时才动）
 // ?oldpublic 关
-import {makeFolk} from './toyfolk.js?v=809';
+import {makeFolk} from './toyfolk.js?v=810';
 
 export function makeMallPublic(ctx, I, cfg) {
   const T = ctx.THREE;
@@ -33,7 +34,7 @@ export function makeMallPublic(ctx, I, cfg) {
   const push = (m, g, c) => {g = g.index ? g.toNonIndexed() : g; if (m.vertexColors) {col.set(c || '#ffffff'); const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([col.r, col.g, col.b], i * 3); g.setAttribute('color', new T.BufferAttribute(a, 3));} else if (g.attributes.color) g.deleteAttribute('color'); if (g.attributes.uv && m.vertexColors) {} (BK.get(m) || BK.set(m, []).get(m)).push(g);};
   const box = (m, x, y, z, w, h, d, ry, c) => {const g = new T.BoxGeometry(w, h, d); g.translate(0, h / 2, 0); g.rotateY(ry || 0); g.translate(x, y, z); push(m, g, c);};
   const cyl = (m, x, y, z, r0, r1, h, seg, c) => {const g = new T.CylinderGeometry(r0, r1, h, seg); g.translate(x, y + h / 2, z); push(m, g, c);};
-  const ball = (m, x, y, z, r, c) => {const g = new T.IcosahedronGeometry(r, 1); g.translate(x, y, z); push(m, g, c);};
+  const ball = (m, x, y, z, r, c) => {const g = new T.IcosahedronGeometry(r, mallDetail && r < .07 ? 0 : 1); g.translate(x, y, z); push(m, g, c);};
   const BLK = [];   // 挡人：[x, z, 半径, 底, 顶]
   const yaw = I.toW(1, 0), yo = I.toW(0, 0), AX = Math.atan2(-(yaw[1] - yo[1]), yaw[0] - yo[0]);   // 商场本地 x 轴在世界里的朝向（绕 y）
   const placed = [];
@@ -46,6 +47,17 @@ export function makeMallPublic(ctx, I, cfg) {
       for (const s of [-1, 1]) {const [bx, bz] = at(s * 1.25, 0); box(M.vc, bx, y, bz, 1.6, .06, .5, ry, '#8a6446'); box(M.vc, bx, y + .42, bz, 1.6, .06, .5, ry, '#8a6446');   // 两张长椅夹一个绿植池
         for (const t of [-.65, .65]) {const [lx, lz] = at(s * 1.25 + t, 0); box(M.steel, lx, y, lz, .05, .42, .44, ry);} const [kx, kz] = at(s * 1.25, s * .22); box(M.vc, kx, y + .48, kz, 1.6, .38, .05, ry, '#8a6446');}
       box(M.vc, p.x, y, p.z, .8, .5, .8, ry, '#d8d0c2'); box(M.steel, p.x, y + .5, p.z, .84, .03, .84, ry);
+      if(mallDetail){
+        for(let i=-1;i<=1;i++){
+          const [x,z]=at(i*.215,0);
+          push(M.vc,leaves(T,x,y+.53,z,i?.397:.515,13),i?'#517544':'#365743');
+        }
+        for(const s of [-1,1])for(let j=-2;j<=2;j++){
+          const [x,z]=at(s*1.25,j*.095);
+          box(M.vc,x,y+.482,z,1.59,.014,.085,ry,j%2?'#966c4b':'#b58960');
+        }
+        for(let i=0;i<7*5;i++)rnd();  // 保留原七个绿球消耗的随机序列，不挪动行人和其他摆设。
+      }else
       for (let i = 0; i < 7; i++) ball(M.vc, p.x + (rnd() - .5) * .5, y + .7 + rnd() * .5, p.z + (rnd() - .5) * .5, .18 + rnd() * .1, rnd() < .5 ? '#3f7a3a' : '#5a9a48');
       cyl(M.vc, p.x, y + .5, p.z, .03, .04, .6, 5, '#5a4030');
       BLK.push([p.x, p.z, 2.1, y - .5, y + 1.5]);}}
@@ -68,9 +80,17 @@ export function makeMallPublic(ctx, I, cfg) {
       const lx = A.x + Math.cos(a) * A.rx * rr * .75, lz = A.z + Math.sin(a) * A.rz * rr * .75, [x, z] = I.toW(lx, lz), yy = yLo + (yTop - yLo) * (.15 + .7 * ((i * 53) % n) / n);
       ball(M.glow, x, yy, z, A.r || .32, pick(cfg.ballC || ['#fff2d6', '#ffe0a8', '#fff8ec', '#ffd27a'])); cyl(M.wire, x, yy, z, .006, .006, yTop - yy, 3);}}
   for (const S of cfg.stands || []) {const [x, z] = I.toW(S.x, S.z), y = Y0 + LV[S.k];
-    for (let t = 0; t < 4; t++) cyl(M.vc, x, y + .3 + t * .65, z, 1.3 - t * .3, 1.6 - t * .3, .75, 14, '#2f6b3a'); cyl(M.vc, x, y, z, .25, .25, .3, 8, '#6b4a32'); ball(M.glow, x, y + 3.1, z, .22, '#ffd27a');
+    if(mallDetail){
+      evergreen(T,x,y+.3,z,1.57,2.75,(g,c)=>push(M.vc,g,c));
+      cyl(M.steel,x,y,z,2.61,2.65,.047,40);
+      for(let i=0;i<97;i++){
+        const t=i/97,a=t*Math.PI*12,r=1.53*(1-t*.9);
+        ball(M.glow,x+Math.cos(a)*r,y+.35+t*2.58,z+Math.sin(a)*r,.037,'#ffd687');
+      }
+    }else for (let t = 0; t < 4; t++) cyl(M.vc, x, y + .3 + t * .65, z, 1.3 - t * .3, 1.6 - t * .3, .75, 14, '#2f6b3a'); cyl(M.vc, x, y, z, .25, .25, .3, 8, '#6b4a32'); ball(M.glow, x, y + 3.1, z, .22, '#ffd27a');
     for (let i = 0; i < 30; i++) {const a = rnd() * 6.28, h = rnd() * 2.4, R = 1.5 - h * .45; ball(M.glow, x + Math.cos(a) * R, y + .5 + h, z + Math.sin(a) * R, .06, pick(['#ff4a3a', '#ffd27a', '#7fd3ff']));}
-    for (let i = 0; i < 8; i++) {const a = i / 8 * 6.28, d = 2.1 + rnd() * .4, sz = .35 + rnd() * .3; box(M.vc, x + Math.cos(a) * d, y, z + Math.sin(a) * d, sz, sz, sz, a, pick(['#c8102e', '#2f7fd1', '#e8c46a', '#ffffff', '#2fa36b']));}
+    for (let i = 0; i < 8; i++) {const a = i / 8 * 6.28, d = 2.1 + rnd() * .4, sz = .35 + rnd() * .3; const tone=pick(mallDetail?['#923842','#284562','#cfad65','#f4e8ce','#246456']:['#c8102e','#2f7fd1','#e8c46a','#ffffff','#2fa36b']);
+      if(mallDetail)parcel(box,M.vc,x+Math.cos(a)*d,y+.048,z+Math.sin(a)*d,sz,a,tone);else box(M.vc,x+Math.cos(a)*d,y,z+Math.sin(a)*d,sz,sz,sz,a,tone);}
     BLK.push([x, z, 2.7, y - .5, y + 3.5]);}
   // ---- 合并、挂上 ----
   const grp = new T.Group(); grp.name = (cfg.name || 'mall') + '_public';

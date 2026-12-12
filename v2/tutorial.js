@@ -1,4 +1,4 @@
-import {runTutorial} from './tutorial_native.js?v=809';
+import {runTutorial} from './tutorial_native.js?v=810';
 // 新手教学 + 开局（G6，玩法设计）
 // · 清档开局（没有存档）：步行模式，站在鹭江道轮渡码头前，面朝中山路；不弹景点列表
 // · 开始界面收起后三步教学：走路 → 进店买东西 → 打开手机看任务；做完接上主线第 2 步「吃一碗沙茶面」

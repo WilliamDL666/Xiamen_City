@@ -1,3 +1,4 @@
+import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal, leaves, exhibit} from './mall_refine.js?v=810';
 // ---------- 厦门 SM 新生活广场（二期）金色圆楼里面：4 层通高中庭（生图建模 2026-12-10，总策划）----------
 // 外壳：raw/mall_build/b_sm2.py → assets/tripo/out/sm2.glb（原点 = 包围盒底面中心，金色圆楼圆心在本地 (24.5, 8.7)，正门朝本地 +z）。接口和 sm_in.js 一样：makeSm2In(ctx, {x, z, face, y})
 // 照 docs/会话笔记/SM室内参考.md 第 3 张照片（用户实拍）：
@@ -8,9 +9,9 @@
 //   扶梯湾：后面（−w）三段店面让出来，x −12～12、w −27.5～−11.4；剪刀扶梯沿 w 走：L1→L2、L3→L4 在 x −6，L2→L3 在 x 0
 //   直达电梯（v2/lift.js）：左边（−x）那段店面，两部，L1～L4 每层停
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeLifts} from './lift.js?v=809';
-import {makeMallAct} from './mall_act.js?v=809';   // 12-10 店里能交互
-import {buildSm2More, SM2_BRIDGE} from './sm2_more.js?v=809';   // 能进的店、蓝楼影城电玩城、红楼美食街、天桥通道（12-10）
+import {makeLifts} from './lift.js?v=810';
+import {makeMallAct} from './mall_act.js?v=810';   // 12-10 店里能交互
+import {buildSm2More, SM2_BRIDGE} from './sm2_more.js?v=810';   // 能进的店、蓝楼影城电玩城、红楼美食街、天桥通道（12-10）
 
 const RCX = 24.5, RCZ = 8.7;                                  // 12-10 第三轮重摆以后的新外壳（老的是 27.9, 11）                                   // 圆心在外壳本地坐标里的位置
 const LV = [.05, 5.25, 10.45, 15.65], TOP = 21.4, NAMES = ['L1', 'L2', 'L3', 'L4'];
@@ -93,7 +94,7 @@ export function makeSm2In(ctx, P0 = {}) {
   const paintM = MS({vertexColors: true, roughness: .18, metalness: .55, emissive: '#2a2a2a', emissiveIntensity: .3}, 1.2);   // 展车车漆
   const stepTex = (() => {const [c, g] = cv(64, 64); g.fillStyle = '#26282b'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#383b3f'; for (let x = 2; x < 64; x += 6) g.fillRect(x, 0, 3, 64); g.fillStyle = '#e8c23a'; g.fillRect(0, 0, 64, 5); g.fillRect(0, 0, 4, 64); g.fillRect(60, 0, 4, 64); return ctex(c);})();
   const stepM = MS({map: stepTex, metalness: .6, roughness: .35});
-  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=809'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;
+  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=810'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;
   const inM = new T.MeshBasicMaterial({map: inT, color: '#f4f6f8', side: T.DoubleSide}); inM.userData.toy = true;
   const GEN = [['女装', 7], ['鞋包', 9], ['运动', 15], ['童装', 7], ['眼镜', 3], ['美妆', 13], ['数码', 12], ['奶茶', 11], ['面包', 2], ['咖啡', 6], ['火锅', 14], ['书店', 10], ['家居', 9], ['玩具', 0], ['银饰', 8], ['甜品', 1]];
   const NROW = GEN.length, RH = 128;
@@ -168,6 +169,14 @@ export function makeSm2In(ctx, P0 = {}) {
     // 中庭边：白色实墙栏板（含楼板厚度那段）+ 上沿竖向格栅；L1 只有吊顶边的白带
     const N = 40; for (let j = 0; j < N; j++) {const a0 = j / N * Math.PI * 2, a1 = (j + 1) / N * Math.PI * 2, p0 = [RV * Math.cos(a0), RV * Math.sin(a0)], p1 = [RV * Math.cos(a1), RV * Math.sin(a1)];
       const q = (m, ya, yb, r = RV, uvx = 1) => {const A = [r / RV * p0[0], r / RV * p0[1]], B = [r / RV * p1[0], r / RV * p1[1]]; quad(m, [[A[0], ya, A[1]], [B[0], ya, B[1]], [B[0], yb, B[1]], [A[0], yb, A[1]]], [[0, 0], [uvx, 0], [uvx, 1], [0, 1]]);};
+      if(mallDetail){
+        // 环廊按红、黄、蓝三座馆分色，拼缝、灯线嵌入旧栏板的高度范围内。
+        const col=['#ae8253','#843d38','#375777'][Math.floor((j+3)%N*3/N)];
+        const a=(a0+a1)/2,r=RV-.053;
+        box(paintM,r*Math.cos(a),yc+.025,r*Math.sin(a),2*r*Math.tan(Math.PI/N)-.025,.205,.058,-a-Math.PI/2,col);
+        q(coveM,yc-.062,yc-.028,RV-.055);
+        if(k>0)box(steelM,RV*Math.cos(a0),y+.06,RV*Math.sin(a0),.034,1.005,.046,-a0);
+      }
       q(whiteM, yc - .1, k < 3 ? LV[k + 1] : TOP - 1.1);                                                   // 吊顶边的白色带（到上一层楼面）
       if (k > 0 && /[?&]oldrail\b/.test(location.search)) {q(whiteM, y, y + .95); q(whiteM, y, y + .95, RV + .2); quad(whiteM, [[p0[0], y + .95, p0[1]], [p1[0], y + .95, p1[1]], [p1[0] * (RV + .2) / RV, y + .95, p1[1] * (RV + .2) / RV], [p0[0] * (RV + .2) / RV, y + .95, p0[1] * (RV + .2) / RV]]);
         q(grilleM, y + .95, y + 1.3, RV + .1, 2 * Math.PI * RV / N / 1.0);}
@@ -177,6 +186,11 @@ export function makeSm2In(ctx, P0 = {}) {
         for (const r of [R0, R1]) q(steelM, y + 1.03, y + 1.09, r);   // 扶手两个立面
         {const a0 = P_(p0, R0), b0 = P_(p1, R0), a1 = P_(p0, R1), b1 = P_(p1, R1); quad(steelM, [[a0[0], y + 1.09, a0[1]], [b0[0], y + 1.09, b0[1]], [b1[0], y + 1.09, b1[1]], [a1[0], y + 1.09, a1[1]]]);}   // 扶手顶面
         if (j % 4 === 0) {const pc = P_(p0, RV + .06); box(steelM, pc[0], y + .08, pc[1], .05, .95, .05);}}}   // 立柱
+  }
+  if(mallDetail){
+    for(const [r,d,m] of [[3.18,.15,steelM],[4.1,.075,frameM],[8.91,.21,frameM],[9.22,.045,steelM],[10.3,.08,steelM]]){
+      put(m,new T.RingGeometry(r,r+d,80).rotateX(-Math.PI/2).translate(0,LV[0]+.009,0));
+    }
   }
   // 中庭顶：圆形采光顶（放射梁）+ 一圈白鼓壁
   {const g = shapeQ(skyM, circ(RV + .6, 40), [], TOP, 1), uv = g.attributes.uv, pos = g.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / (2 * RV + 1.2) + .5, pos.getZ(i) / (2 * RV + 1.2) + .5);}
@@ -197,6 +211,7 @@ export function makeSm2In(ctx, P0 = {}) {
     const col = cellI % 4, rowI = Math.floor(cellI / 4), u0 = col * TU, v0 = 1 - (rowI + 1) * TV, vt = Math.min(1, (yg - y0) / 4.5) * TV, sv0 = ruv[1], sv1 = ruv[3];
     const a = P(0), b = P(L), A1 = off(a, .45), B1 = off(b, .45), A2 = off(a, .02), B2 = off(b, .02), A3 = off(a, -.08), B3 = off(b, -.08);
     quad(inM, [[A1[0], y0, A1[1]], [B1[0], y0, B1[1]], [B1[0], yg, B1[1]], [A1[0], yg, A1[1]]], [[u0 + IN + fa * (TU - 2 * IN), v0 + IN], [u0 + IN + fb * (TU - 2 * IN), v0 + IN], [u0 + IN + fb * (TU - 2 * IN), v0 + vt - IN], [u0 + IN + fa * (TU - 2 * IN), v0 + vt - IN]]);
+      if(mallDetail)reveal(quad,A3,B3,y0,yg,frameM,coveM);
     quad(shopGlassM, [[A2[0], y0, A2[1]], [B2[0], y0, B2[1]], [B2[0], yg, B2[1]], [A2[0], yg, A2[1]]]);
     quad(frameM, [[A3[0], yg, A3[1]], [B3[0], yg, B3[1]], [B3[0], y1, B3[1]], [A3[0], y1, A3[1]]]);
     flatQ(floorM, Math.min(A[0], B[0], A1[0], B1[0]), Math.max(A[0], B[0], A1[0], B1[0]), Math.min(A[1], B[1], A1[1], B1[1]), Math.max(A[1], B[1], A1[1], B1[1]), y0 - .004);   // 橱窗和店内图之间那条地
@@ -230,9 +245,13 @@ export function makeSm2In(ctx, P0 = {}) {
   const showCar = (x, z, ry, col, tagU) => {const c = Math.cos(ry), s = Math.sin(ry), P = (u, v) => [x + u * c + v * s, z - u * s + v * c];
     cyl(vcM, x, LV[0], z, 3, 3, .12, 28, '#e9e9e7'); DEC.push({x, z, r: 3.2, k: 0});
     const bx = (u, y, v, w, h, d, cc, m = paintM) => {const [px, pz] = P(u, v); box(m, px, LV[0] + y, pz, w, h, d, ry, cc);};
+    if(mallDetail){
+      exhibit(T, P, LV[0], ry, col, bx, paint, put, paintM, vcM);
+    }else{
     bx(0, .42, 0, 4.7, .62, 1.92, col); bx(-.25, 1.04, 0, 2.5, .5, 1.72, col); bx(-.25, 1.06, 0, 2.3, .44, 1.76, '#1b2129', vcM); bx(.95, 1.0, 0, .4, .46, 1.7, '#1b2129', vcM);   // 车身、车顶、车窗
     bx(2.36, .55, 0, .04, .22, 1.5, '#e8eef4', vcM); bx(-2.36, .62, 0, .04, .16, 1.6, '#c8102e', vcM);                                                                         // 前灯、尾灯
     for (const [u, v] of [[1.5, .9], [1.5, -.9], [-1.45, .9], [-1.45, -.9]]) {const [px, pz] = P(u, v), g = new T.CylinderGeometry(.37, .37, .26, 14).toNonIndexed(); g.rotateX(Math.PI / 2); g.rotateY(ry); g.translate(px, LV[0] + .49, pz); paint(g, '#202224'); put(vcM, g);}
+    }
     const [tx2, tz2] = P(0, 2.4); box(steelM, tx2, LV[0], tz2, .05, 1.1, .05); const tc = Math.cos(ry), ts = Math.sin(ry);
     quad(tagM, [[tx2 - .45 * tc, LV[0] + 1.1, tz2 + .45 * ts], [tx2 + .45 * tc, LV[0] + 1.1, tz2 - .45 * ts], [tx2 + .45 * tc, LV[0] + 2.0, tz2 - .45 * ts], [tx2 - .45 * tc, LV[0] + 2.0, tz2 + .45 * ts]], [[tagU, 0], [tagU + .5, 0], [tagU + .5, 1], [tagU, 1]]);};
   showCar(-4.2, 2.2, .5, '#f4f4f2', 0); showCar(4.0, -2.6, -2.4, '#16181b', .5);
@@ -244,7 +263,8 @@ export function makeSm2In(ctx, P0 = {}) {
   {const w = 3.2, y0 = 6.8, y1 = 17.8; for (const s of [1, -1]) quad(ledM, [[-w / 2 * s, y0, .08 * s], [w / 2 * s, y0, .08 * s], [w / 2 * s, y1, .08 * s], [-w / 2 * s, y1, .08 * s]]);   // 正反两面都是屏
     box(frameM, 0, y0 - .12, 0, w + .24, y1 - y0 + .24, .14); for (const dx of [-1.2, 1.2]) box(steelM, dx, y1 + .12, 0, .04, TOP - y1 - .12, .04);}
   // 几棵大盆栽（中庭边）
-  for (const [x, z] of [[-8.6, -3], [8.8, 2.5], [-2.5, -8.4]]) {cyl(vcM, x, LV[0], z, .55, .45, .7, 12, '#f2f2f0'); ico(vcM, x, LV[0] + 1.6, z, .95, '#3f8f4a', 1); DEC.push({x, z, r: .9, k: 0});}
+  for (const [x, z] of [[-8.6, -3], [8.8, 2.5], [-2.5, -8.4]]) {cyl(vcM, x, LV[0], z, .55, .45, .7, 12, '#f2f2f0'); if(mallDetail)put(vcM,paint(leaves(T,x,LV[0]+.69,z,1.12,26),'#3c6347'));
+    else ico(vcM, x, LV[0] + 1.6, z, .95, '#3f8f4a', 1); DEC.push({x, z, r: .9, k: 0});}
 
   // ---- 门厅：藏掉外观模型门厅后面的白亮面和内门框（sm_glow / sm_frame），和一期同一个办法 ----
   // 连廊、门厅的玻璃（外壳 sm2_clear）改真透明，从连廊里看得见外面的路（12-10 用户：「连着的廊桥都需要可以连通，玻璃是透明的」）
@@ -253,6 +273,10 @@ export function makeSm2In(ctx, P0 = {}) {
 
   // ---- 合并、摆进世界 ----
   let tris = 0;
+  if(mallDetail){
+    refineSurfaces(ctx,'sm2',floorM,ceilM,frameM,glassM,shopGlassM,steelM);
+    refineEntry('sm2',box,vcM,steelM,coveM);
+  }
   for (const [m, arr] of BK) {const g = mergeGeometries(arr); if (!g) {console.warn('SM2：合并失败', m); continue;} g.applyMatrix4(BASE); g.computeBoundingSphere(); const o = new T.Mesh(g, m); if (m.transparent) o.renderOrder = 2; inner.add(o); tris += g.attributes.position.count / 3;}
   for (const s of ESTEPS) tris += s.m.geometry.attributes.position.count / 3;
   (ctx.surfaces = ctx.surfaces || []).push((x, z, y) => surface(x, z, y));
