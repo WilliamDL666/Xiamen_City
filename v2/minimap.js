@@ -1,10 +1,10 @@
-import {drawBusMap} from './bus_map.js?v=800';
-import {mapTasks,drawTaskMarks} from './task_map.js?v=800';
+import {drawBusMap} from './bus_map.js?v=801';
+import {mapTasks,drawTaskMarks} from './task_map.js?v=801';
 // 地图：右上角小地图 + 按 M（或点小地图）打开的大地图，样子照着高德的二维地图
 // 小地图：步行/开车时车头朝上跟着转，俯瞰时上北下南，只标大地名和路名
 // 大地图：拖动平移、滚轮/双击/双指缩放；地名按缩放分级出现（区 → 街道、山、湖 → 社区、景点、学校 → 商店、餐馆、公交站），
 //         路名顺着路写；点一下弹出地点卡片，可以"去这里"；左上角能搜地名和路名
-import {ENTRANCES} from './entrances.js?v=800';
+import {ENTRANCES} from './entrances.js?v=801';
 // 入口图标（UI设计 U6）：门 = 橙色、轮渡 = 蓝色、缆车 = 青色；A 塔电梯在商场里面，并到商场正门那个图标上
 const ENT_IC = {door: ['#ff7a45', '门'], ferry: ['#2f8fe0', '船'], cable: ['#16a6a0', '缆']};
 const ENT_SHOW = ENTRANCES.filter(e => e.kind !== 'lift').map(e => {
