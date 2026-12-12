@@ -1,3 +1,4 @@
+import {stadiumDetail} from './stadium_detail.js?v=822';
 // ---------- 厦门体育中心（思明区体育路，地编 2026-12-04，总策划：体育运动「新建厦门体育中心」）----------
 // 依据：ESRI 卫星图（z17 / z18）+ OSM（体育场 way 165644302、场内足球场 160424907、室外篮球场 12 块、网球场 160425282 / 160425283、网球馆 404672658、
 //   东侧白色大楼 1347536889、东南粉红屋顶长楼 539711827）。外包任务书 27 的实景资料还没到，下面几条是按卫星图判读的，到了再核对：
@@ -9,8 +10,8 @@
 // 对玩法设计：ctx.sports 里登记 tracks（tyzx 跑道）、pitches（体育场足球场）、hoops（篮筐：馆内 2 个 + 室外每块 2 个）、dance（广场舞）；pool 在 swimhall.js
 // 人：广场舞阿姨 19:00–21:00；踢毽子的早上、傍晚；体育场外圈早晚有人跑步
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=821';
-import {loadProp, placeProp} from './sportprops.js?v=821';
+import {makeFolk} from './toyfolk.js?v=822';
+import {loadProp, placeProp} from './sportprops.js?v=822';
 
 const C0 = [1380.6, -5082.7], U = [.2831, .9591];                // 体育场中心、长轴（朝南略偏东）
 const STAD = [[1275.1, -5052.9], [1270.9, -5079.1], [1273.1, -5107.5], [1283.9, -5138.0], [1311.6, -5170.4], [1339.9, -5187.5], [1371.0, -5193.8], [1394.3, -5191.1], [1414.7, -5182.9], [1449.1, -5166.4], [1470.8, -5146.5], [1484.5, -5119.7], [1484.3, -5080.9], [1476.0, -5050.4], [1458.3, -5016.7], [1439.0, -4990.9], [1415.4, -4976.0], [1391.0, -4970.9], [1366.0, -4972.3], [1337.4, -4978.3], [1309.5, -4991.4], [1290.1, -5007.3], [1279.4, -5023.9], [1275.1, -5052.9]];
@@ -182,6 +183,7 @@ export async function makeSportsCenter(ctx) {
     {const a0 = P(-LS / 2, -RIN), a1 = P(-LS / 2, -ROUT); strip([a0, a1], .12, y0 + .064, '#ffffff', false); const b0 = P(LS / 2, RIN), b1 = P(LS / 2, ROUT); strip([b0, b1], .08, y0 + .064, '#f4f1ea', false);}
     plane(FS, 0, 0, 106, 69, y0 + .07, grassTex(106, 69, [FL, FW]));
     goal(...P(-FL / 2, 0), ux, uz, 7.32, 2.44, 2.2); goal(...P(FL / 2, 0), -ux, -uz, 7.32, 2.44, 2.2);
+    const refined = !new URLSearchParams(location.search).has('oldcivic');
     // 看台
     const SEAT = ['#3f7f8c', '#478a97'], AISLE = '#a9adaa', RISERC = '#8e979b';
     const PT = (S, r, y) => {const [x, z] = P(S.ca * r, S.cb * r); return [x, y0 + y, z];};
@@ -193,7 +195,7 @@ export async function makeSportsCenter(ctx) {
         const ra0 = A.rin + r * DEP, ra1 = Math.min(A.rout, A.rin + (r + 1) * DEP), rb0 = B.rin + r * DEP, rb1 = Math.min(B.rout, B.rin + (r + 1) * DEP), h = (r + 1) * RISE, h0 = r * RISE;
         if (r >= A.n || r >= B.n) continue;
         quad(PT(A, ra0, h), PT(A, ra1, h), PT(B, rb1, h), PT(B, rb0, h), ais ? AISLE : SEAT[r % 2]);
-        quad(PT(A, ra0, h0), PT(A, ra0, h), PT(B, rb0, h), PT(B, rb0, h0), RISERC);
+        quad(PT(A, ra0, h0), PT(A, ra0, h), PT(B, rb0, h), PT(B, rb0, h0), refined && !ais ? SEAT[r%2] : RISERC);
       }
       // 顶上一圈平台 + 外墙 + 女儿墙
       const ha = A.H, hb = B.H, ra = A.rin + A.n * DEP, rb = B.rin + B.n * DEP;
@@ -211,13 +213,14 @@ export async function makeSportsCenter(ctx) {
     {const MEM = [], memP = (S, r, h) => {const [x, z] = P(S.ca * r, S.cb * r); return [x, y0 + h, z];};
       for (let k = 0; k < NT; k++) {const A = SEC[k], B = SEC[(k + 1) % NT], sb = Math.abs(A.cb); if (sb < .72 || A.gate) continue;
         const pk = i => Math.abs(Math.cos(PI * (i % 4) / 4)), Hn = Math.max(A.H, B.H);
-        for (let f = 0; f < 4; f++) {const f0 = f / 4, f1 = (f + 1) / 4, hA = q => Hn + 3 + 9 * pk(k) * (1 - q) ** 2 + 2.5 * q, hB = q => Hn + 3 + 9 * pk(k + 1) * (1 - q) ** 2 + 2.5 * q;
+        for (let f = 0; f < 4; f++) {const f0 = f / 4, f1 = (f + 1) / 4, hA = q => (refined ? A.H : Hn) + 3 + 9 * pk(k) * (1 - q) ** 2 + 2.5 * q, hB = q => (refined ? B.H : Hn) + 3 + 9 * pk(k + 1) * (1 - q) ** 2 + 2.5 * q;
           const p0 = memP(A, A.rout - 22 * f0, hA(f0)), p1 = memP(A, A.rout - 22 * f1, hA(f1)), p2 = memP(B, B.rout - 22 * f1, hB(f1)), p3 = memP(B, B.rout - 22 * f0, hB(f0)); MEM.push(p0, p1, p2, p3);}
         if (k % 4 === 0) {const [x, z] = P(A.ca * (A.rout + .2), A.cb * (A.rout + .2)); box(.45, Hn + 13, .45, x, y0 + (Hn + 13) / 2, z, 0, '#f4f4f0');}}
       const arr = []; for (let i = 0; i < MEM.length; i += 4) {const [p0, p1, p2, p3] = MEM.slice(i, i + 4); arr.push(...p0, ...p1, ...p2, ...p0, ...p2, ...p3);}
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); g.computeVertexNormals();
       const m = new THREE.MeshStandardMaterial({color: '#f7f5ef', roughness: .6, side: THREE.DoubleSide}); m.userData.noToy = true; const me = new THREE.Mesh(g, m); me.castShadow = true; me.receiveShadow = true; me.name = 'tyzx_membrane'; scene.add(me);}
     // 四座照明灯塔（斜角，塔高 48 米，灯盘朝场内）
+    if (refined) out.detail=stadiumDetail(ctx,out,y0,DEP,RISE);
     const LAMPS = [];
     for (const th of [PI / 4, 3 * PI / 4, 5 * PI / 4, 7 * PI / 4]) {const S = secAt(th), r = S.rout + 7, [x, z] = P(S.ca * r, S.cb * r), fx = C0[0] - x, fz = C0[1] - z, ry = Math.atan2(fx, fz);
       for (let i = 0; i < 6; i++) {const h0 = i * 7.5, w = 2.2 - i * .22; box(w, 7.6, w, x, y0 + h0 + 3.8, z, ry, i % 2 ? '#c9ccce' : '#d5d8da');}

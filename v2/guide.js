@@ -1,8 +1,8 @@
 // 景点导览（参考「城市沙盘」那种做法）：左边分片区的景点列表 + 搜索，点一个镜头飞过去，右边出景点卡片；
 // 俯瞰时地标上方浮着带编号的白色标签，点标签也能打开卡片。
 // 坐标都来自 OSM（地图数据里的地名点）或游戏里已有的落脚点；简介只写公开的常识性事实，不放照片。
-import {ENTRANCES} from './entrances.js?v=821';
-import {SPOT_ART} from './ui_art.js?v=821';   // UI设计 12-03：用户生成的景点卡图（assets/ui/spot/<缩写>.jpg）
+import {ENTRANCES} from './entrances.js?v=822';
+import {SPOT_ART} from './ui_art.js?v=822';   // UI设计 12-03：用户生成的景点卡图（assets/ui/spot/<缩写>.jpg）
 export function makeGuide(ctx, api) {
   const {THREE, W, ground} = ctx;
   const spot = n => (ctx.spots || []).find(s => s.name === n);
@@ -66,6 +66,7 @@ export function makeGuide(ctx, api) {
   // 导览景点的落点：这个景点自己的门（地铁站只找本站的口 doorPre；其它找离景点中心或传送点 250 米内最近的门），没有门的照旧落在传送点
   //   不是地铁站的：门要在 40 米内，或者门名里有景点名的前两个字（世茂、厦门站、钢琴码头…）——不然会把「前日本领事馆」落到 200 米外的钢琴码头
   const landOf = o => {const s = o.sp ? spot(o.sp) : null, x = s ? s.x : o.x, z = s ? s.z : o.z;
+    if (o.landing) return o.landing;
     if (o.doorPre) return ctx.doorFront(x, z, {R: 600, pre: o.doorPre});
     {const own = ENTRANCES.find(e => e.kind === 'gate' && e.name.startsWith(o.n + ' · ')); if (own) return doorFront(own);}   // 地编 2026-12-03：entrances.js 里登记了这个景点自己的大门 / 主入口（kind: gate）
     const f = ctx.doorFront(x, z, {R: 250, noMetro: true}); if (!f) return null;   // 景点不落到地铁口（中山公园原来会落到中山公园站 3A 号口）
@@ -94,6 +95,8 @@ export function makeGuide(ctx, api) {
     d: '东渡邮轮中心值机柜台买船票（环鼓浪屿海上观光 ¥128：10:00 / 14:00 / 16:30；鹭江夜游 ¥168：19:30 / 21:00），过安检从登船口上「鼓浪屿号」。船绕鼓浪屿开一圈，经过海沧大桥、日光岩、菽庄花园、皓月园、鹭江，每到一处停下来广播讲解。坐完一整趟、回到东渡码头盖章。'});
     CATS.push('海上'); CC['海上'] = '#1f6fb2';}
 
+  // 定位点只用于导览，不改变已有城区集章总数。
+  if(!/[?&](oldcivic|notyzx)\b/.test(location.search)) IT.push({k:IT.length,no:'体',n:'厦门市体育中心',cat:'城区',x:1380.6,z:-5082.7,dist:366,nostamp:true,landing:{x:1414,z:-4969,yaw:-2.854},d:'从南侧马拉松门进入田径场，穿过跑道到足球场。东边是综合健身馆，西侧广场晚上可以跳舞。'});
   // ---------------- 样式 ----------------
   const st = document.createElement('style');
   st.textContent = `
