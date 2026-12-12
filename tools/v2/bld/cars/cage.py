@@ -102,6 +102,7 @@ class Body:
                 lat = sum(s.P[jj][ii][1] for jj in (j, j + 1) for ii in (i, i + 1)) / 4
                 z = sum(s.P[jj][ii][2] for jj in (j, j + 1) for ii in (i, i + 1)) / 4
                 mn = face_mat(i, j, x, lat, z)
+                if mn == 'hole': continue          # 生图建模 12-13：开口（敞篷车顶、皮卡货斗）
                 for sd in (1, -1):
                     q = [vert(j, i, sd), vert(j + 1, i, sd), vert(j + 1, i + 1, sd), vert(j, i + 1, sd)]
                     uq = []

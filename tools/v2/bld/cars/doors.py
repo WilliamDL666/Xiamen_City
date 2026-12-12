@@ -41,6 +41,10 @@ SPEC = {
     'car_wedge': dict(doors=coupe2(1.392, 2.79, .27, .693, 1.06, 2.212, x1_top=2.79), roof=(2.212, 3.0, 1.135, .52)),   # 生图建模 12-11：Huracán 这一级，剪刀门
 }
 
+try:                                   # 生图建模 12-13：车库其余车型精修第①批，门轮廓写在 c7_spec.py
+    import c7_spec
+    SPEC.update(c7_spec.door_specs(sedan4, coupe2))
+except ImportError: pass
 
 def auto_spec(shell, ymin, W2):
     """老车：从车模本身认门。门缝 = 车身侧面竖着的黑色细条（各车脚本 common_details / det 画的门缝线），
@@ -206,7 +210,7 @@ def fix_only(key):
     fp = os.path.join(OUT, key + '.glb'); import_glb(fp)
     body = bpy.data.objects['body']; inter = bpy.data.objects.get('interior'); cd = bpy.data.objects.get('cam_driver'); eye = bpy.data.objects.get('eye')
     shell = [o for o in body.children if o.type == 'MESH' and 'jamb' not in o.name]
-    if inter: roof_liner(shell, inter, (SPEC.get(key) or {}).get('headliner', '#d9d6cf'))
+    if inter and not (SPEC.get(key) or {}).get('no_liner'): roof_liner(shell, inter, (SPEC.get(key) or {}).get('headliner', '#d9d6cf'))   # 敞篷车没有顶
     if cd is None and eye: cd = bpy.data.objects.new('cam_driver', None); bpy.context.scene.collection.objects.link(cd); cd.location = eye.matrix_world.translation.copy()
     if cd: cd.location = eye.matrix_world.translation.copy() if eye else cd.location; fix_cam(cd)
     dst = fp if TEST is None else os.path.join(TEST, key + '.glb')
