@@ -6,13 +6,13 @@
 // 室内是毛坯：水泥地、白腻子墙、灯泡吊在电线上；卫生间有坐便和淋浴、厨房有水泥台和水槽，主卧地上一张床垫（买下选定以后才有），能睡。
 // 进出：北面两个单元门按 F「上楼」（过场）到 3 楼楼梯间；楼梯间按 F 下楼。
 // 对外：ctx.homeJinshang = {fl, UNITS, pick(), choose(k), openPicker(), SITE, Y3, L2W, W2L}；装修（第二批起）按 UNITS[k] 的房间摆家具。
-import {makeFlat, makeWinLights, makeYardLights, FURN} from './home_flat.js?v=793';
-import {JS_K, jsWarp, jsFurn} from './home_plans.js?v=793';
-import {sharedUI} from './mall_act.js?v=793';
-import {SLOTS, TYPES, STYLES, STYLE_ORDER, slotPrice} from './decor_data.js?v=793';
-import {makeAppl} from './decor_appl.js?v=793';
-import {makePetParcels} from './decor_pet.js?v=793';
-import {makeDecorKit, FURN as DFURN, APPL, parcel, accentWall, curtains, ceilingLamp} from './decor_furn.js?v=793';
+import {makeFlat, makeWinLights, makeYardLights, FURN} from './home_flat.js?v=794';
+import {JS_K, jsWarp, jsFurn} from './home_plans.js?v=794';
+import {sharedUI} from './mall_act.js?v=794';
+import {SLOTS, TYPES, STYLES, STYLE_ORDER, slotPrice} from './decor_data.js?v=794';
+import {makeAppl} from './decor_appl.js?v=794';
+import {makePetParcels} from './decor_pet.js?v=794';
+import {makeDecorKit, FURN as DFURN, APPL, parcel, accentWall, curtains, ceilingLamp} from './decor_furn.js?v=794';
 
 const A = -13 * Math.PI / 180;   // 朝向（长边朝东偏南 13°）
 const K = JS_K;   // 生图建模 v781：×1.25（总策划 12-12；?oldhome 看放大前）

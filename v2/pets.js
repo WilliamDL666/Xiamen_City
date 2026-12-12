@@ -9,9 +9,9 @@
 // 第二批（12-11）：狗（7 个品种，dog_<品种>.glb）——狗粮、狗碗、狗窝分开；带出门：狗牵绳、猫装猫包，跟在身后 1.5～3 米，
 //   离开 25 米或卡住就瞬移到身后；开车坐副驾、骑电动车蹲踏板；一次只带一只（S.out，不存档：读档时都在家）。
 // 对外：ctx.pets = {list, at(home), add(o), canAdd(home), pickHome(), kibble(kind), eatKibble(kind), body(id), out(), HOMES, MAX}
-import {makeCat} from './cat.js?v=793';
-import {BREED, dressCat, rollTraits, traitTags, CAT_NAMES, DOG_NAMES, dogUrl} from './pet_breeds.js?v=793';
-import {SLOTS} from './decor_data.js?v=793';
+import {makeCat} from './cat.js?v=794';
+import {BREED, dressCat, rollTraits, traitTags, CAT_NAMES, DOG_NAMES, dogUrl, breedImg, itemImgUrl} from './pet_breeds.js?v=794';
+import {SLOTS} from './decor_data.js?v=794';
 
 export const PET_HOMES = ['dijing', 'conrad', 'bnb', 'lianban', 'shangcheng', 'hupan', 'taiwan', 'jinshang'];
 
@@ -297,7 +297,7 @@ export function makePets(ctx) {
   function openMenu(E, c) {const p = c.pet, now = clock(), w = (t, cd) => Math.max(0, cd - (now - t)), b = BREED[p.breed] || {}, tags = traitTags(p.traits || {}), dog = isDog(p), F = FOOD[p.kind] || FOOD.cat;
     const bowl = S.bowl[bk(p)] || 0, pl = w(p.lastPlay, dog ? 60 : 120), wand = has('cat_wand'), gk = GEAR[p.kind] || GEAR.cat, outNow = p.id === S.out;
     const k6 = outNow ? '送回家' : `带出门${S.out ? '（已经带着一只了）' : has(gk.it) ? '' : `（要${gk.n}）`}`;
-    menu.innerHTML = `<b>${dog ? '🐶' : '🐱'} ${p.name}</b> <small>${b.n || ''}${tags.length ? ' · ' + tags.join(' · ') : ''}</small><br>${bar('饱腹', p.full)}${bar('清洁', p.clean)}${bar('心情', p.mood)}<br><small>亲密度 ${Math.round(p.love)}${outNow ? ' · 正带着出门' : ` · 碗里还有 ${bowl} 顿 · ${F.n} ${kibble(p.kind)} 顿`}${dog ? ` · 上次遛 ${hm(Math.max(0, now - (p.lastWalk || 0)))}前` : ''}</small><br>` +
+    menu.innerHTML = `${breedImg(p.breed, 44)} <b>${dog ? '🐶' : '🐱'} ${p.name}</b> <small>${b.n || ''}${tags.length ? ' · ' + tags.join(' · ') : ''}</small><br>${bar('饱腹', p.full)}${bar('清洁', p.clean)}${bar('心情', p.mood)}<br><small>亲密度 ${Math.round(p.love)}${outNow ? ' · 正带着出门' : ` · 碗里还有 ${bowl} 顿 · ${F.n} ${kibble(p.kind)} 顿`}${dog ? ` · 上次遛 ${hm(Math.max(0, now - (p.lastWalk || 0)))}前` : ''}</small><br>` +
       (outNow ? '' : `<small style="color:#8a6a50">家里：${(dog ? ['dog_bed', 'toys'] : ['cat_bed', 'cat_tree', 'litter', 'toys']).map(g => GEARN[g][0] + (gear(p.home)[g] ? ' ✓' : ' ✗')).join(' · ')}${(dog ? ['dog_bed'] : ['cat_bed', 'cat_tree', 'litter']).some(g => !gear(p.home)[g]) ? ' · 手机「网购」→ 宠物' : ''}</small><br>`) +
       (outNow ? `<kbd>3</kbd> 摸摸　<kbd>5</kbd> 改名　<kbd>6</kbd> ${k6}` :
       `<kbd>1</kbd> 添${F.n}${bowl >= 3 ? '（碗满了）' : kibble(p.kind) ? '' : `（没${F.n}了）`}　<kbd>2</kbd> ${dog ? '扔球' : '逗猫'}${!dog && !wand ? '（要逗猫棒）' : dog && !has('dog_ball') ? '（要网球）' : pl ? `（玩累了，${hm(pl)}后）` : ''}　<kbd>3</kbd> 摸摸　<kbd>4</kbd> 梳毛${has('pet_comb') ? '' : '（要宠物梳）'}　<kbd>5</kbd> 改名　<kbd>6</kbd> ${k6}`) + '<br><small>Esc 走开</small>';
@@ -442,7 +442,7 @@ export function makePets(ctx) {
     giveBag(k); const [nm, d] = BAGN[k] || [k, '']; toast(`拆开了${nm}，放进背包`, d);}
   let regd = false;
   function regItems() {const D = ctx.decor; if (regd || !D || !D.addPetItems) return; regd = true;
-    D.addPetItems(PET_ITEMS.map(([id, what, price, icon]) => {const g = what.startsWith('g:'), [n, sub] = g ? GEARN[what.slice(2)] : BAGN[what]; return {id, what, n, price, icon, sub, onUnbox: unboxPet};}));}
+    D.addPetItems(PET_ITEMS.map(([id, what, price, icon]) => {const g = what.startsWith('g:'), [n, sub] = g ? GEARN[what.slice(2)] : BAGN[what]; return {id, what, n, price, icon, img: itemImgUrl(what), sub, onUnbox: unboxPet};}));}   // img：网购页签有图就用图（地编 12-13）
 
   // ---- 每帧 ----
   let look = 0, simT = 0, evAt = null;   // 随机小事：人在家里，每 5～10 游戏分钟一件

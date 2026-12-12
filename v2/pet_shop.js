@@ -4,8 +4,8 @@
 // 玩法：走到笼子前按 F → 看品种、价钱、这只的性格 → 1 买下（送到你的家：pets.pickHome，一套家最多 3 只）；买走以后这格空着，第二天补货。
 //   收银台按 F：1 猫粮三斤装 ¥88（10 顿）、2 羽毛逗猫棒 ¥32（跟「网购」同一样东西，进背包）。
 // 碰撞：四面墙（门洞空着）进 ctx.blockers；地板进 ctx.surfaces。传送点 ctx.spots「猫三狗四宠物店」。
-import {makeCat} from './cat.js?v=793';
-import {CAT_BREEDS, DOG_BREEDS, BREED, dressCat, rollTraits, traitTags, dogUrl} from './pet_breeds.js?v=793';
+import {makeCat} from './cat.js?v=794';
+import {CAT_BREEDS, DOG_BREEDS, BREED, dressCat, rollTraits, traitTags, dogUrl, breedImg, itemImg} from './pet_breeds.js?v=794';
 
 const ROAD = [[2469, -3122], [2523, -3061], [2649, -2963], [2819, -2801]];   // 东坪山路（world.json 那条线）
 const AT = [2586, -2998];   // 店门口中点（北侧草地，离人行道 4 米多）
@@ -133,13 +133,13 @@ export function makePetShop(ctx) {
   const money = () => (ctx.wallet && ctx.wallet.money) || 0;
   function openCage(col) {const S = stock(), home = ctx.pets && ctx.pets.pickHome(), list = cages.filter(c => c.col === col.col).sort((a, b) => a.y - b.y);
     const row = (c, k) => {if (!c.b) return `<kbd>${k}</kbd> <small>空笼</small>`; const s = S[c.i], b = BREED[s.breed], tags = traitTags(s.traits);
-      return s.sold ? `<span style="opacity:.5"><kbd>${k}</kbd> ${b.n} · 今天卖完了</span>` : `<kbd>${k}</kbd> <b>${b.n}${c.dog ? '幼犬' : ''}</b> <span style="color:#d0702a;font-weight:bold">¥${b.price}</span> <small>${tags.length ? tags.join(' · ') : '性子平和'} · ${b.d}</small>`;};
+      return s.sold ? `<span style="opacity:.5"><kbd>${k}</kbd> ${breedImg(s.breed, 30, 8)} ${b.n} · 今天卖完了</span>` : `<kbd>${k}</kbd> ${breedImg(s.breed, 40)} <b>${b.n}${c.dog ? '幼犬' : ''}</b> <span style="color:#d0702a;font-weight:bold">¥${b.price}</span> <small>${tags.length ? tags.join(' · ') : '性子平和'} · ${b.d}</small>`;};
     panel.innerHTML = `<b>${list.some(c => c.dog) ? '🐶' : '🐱'} ${list.map(c => c.b ? c.b.n : '空笼').join(' · ')}</b><br>` + list.map((c, k) => row(c, k + 1)).join('<br>') + '<br>' +
       (home ? `<small>买下送到「${ctx.pets.homeName(home)}」 · Esc 不买了</small>` : '<small style="color:#c0503a">先买一套房才能养（「房产」里看），一套家最多住 3 只</small>');
     panel.style.display = 'block'; open = {k: 'cage', list, home}; if (window.xmUI && xmUI.hold) xmUI.hold('petshop');}
   const GOODS = [['cat_kibble', 88, '猫粮三斤装', '鲜鸡肉配方 · 10 顿'], ['cat_wand', 32, '羽毛逗猫棒', '逗猫用'], ['dog_food', 98, '狗粮五斤装', '牛肉配方 · 10 顿'], ['dog_leash', 45, '牵引绳', '红色尼龙 · 带狗出门要用'], ['cat_carrier', 128, '猫包', '透气网窗 · 带猫出门要用'], ['pet_comb', 39, '宠物梳', '梳毛用，猫狗都能梳'], ['dog_ball', 25, '网球', '扔球用']];   // 窝、爬架、猫砂盆、玩具篮太大，网购送到家（手机「网购」→ 宠物）
   function openCounter() {const cnt = id => (G() && G().countItem ? G().countItem(id) : 0);
-    panel.innerHTML = `<b>收银台 · 猫三狗四</b><br>` + GOODS.map(([id, p, n, d], k) => `<kbd>${k + 1}</kbd> ${n} ¥${p} <small>${d}${cnt(id) ? ` · 背包里有 ${cnt(id)}` : ''}</small>`).join('<br>') +
+    panel.innerHTML = `<b>收银台 · 猫三狗四</b><br>` + GOODS.map(([id, p, n, d], k) => `<kbd>${k + 1}</kbd> ${itemImg(id)} ${n} ¥${p} <small>${d}${cnt(id) ? ` · 背包里有 ${cnt(id)}` : ''}</small>`).join('<br>') +
       `<br><small>手里 ¥${money()} · 猫粮 ${ctx.pets ? ctx.pets.kibble('cat') : 0} 顿 · 狗粮 ${ctx.pets ? ctx.pets.kibble('dog') : 0} 顿 · Esc 走开</small>`;
     panel.style.display = 'block'; open = {k: 'counter'}; if (window.xmUI && xmUI.hold) xmUI.hold('petshop');}
   function close() {panel.style.display = 'none'; open = null; if (window.xmUI && xmUI.release) xmUI.release('petshop');}
@@ -151,6 +151,8 @@ export function makePetShop(ctx) {
     if (!ctx.pets.canAdd(o.home)) {toast('家里住不下了', '一套家最多 3 只'); close(); return;}
     if (!ctx.wallet.spend(b.price, '猫三狗四宠物店 · ' + b.n)) {toast('钱不够', `要 ¥${b.price}，手里 ¥${money()} · 去开网约车、送外卖挣点`); return;}
     const p = ctx.pets.add({breed: s.breed, traits: s.traits, home: o.home, from: 'shop'}); s.sold = true; save(); close(); ensure();
+    panel.innerHTML = `<div style="display:flex;gap:12px;align-items:center">${breedImg(s.breed, 72, 14)}<div><b>领养成功 · ${b.n}「${p.name}」</b><br><small>${traitTags(s.traits).join(' · ')}</small><br><small>住进${ctx.pets.homeName(p.home)}</small></div></div>`;   // 领养卡（地编 12-13）
+    panel.style.display = 'block'; clearTimeout(panel._t); panel._t = setTimeout(() => {if (!open) panel.style.display = 'none';}, 4000);
     toast(`${b.n}「${p.name}」到家了`, `住进${ctx.pets.homeName(p.home)} · 回家走近按 F ${b.kind === 'dog' ? '添狗粮、扔球、遛狗（要牵引绳）' : '添猫粮、逗猫、梳毛'}`);}
   addEventListener('keydown', e => {if (!open) return; const m = /^(?:Digit|Numpad)([1-7])$/.exec(e.code);
     if (m) {e.stopImmediatePropagation(); e.preventDefault(); act(+m[1]);} else if (e.code === 'Escape' || e.code === 'KeyF') {e.stopImmediatePropagation(); e.preventDefault(); close();}}, true);

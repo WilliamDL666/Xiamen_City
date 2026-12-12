@@ -184,6 +184,11 @@ def main():
         save(Image.open(p).convert('RGB').resize((960, 360), Image.LANCZOS), os.path.join(OUT, 'life', 'banner', k + '.webp'), quality=80, method=4); extra['life']['banner'].append(k)
     for k, p in lfiles('cat'):
         save(fit_square(Image.open(p).convert('RGBA'), 256), os.path.join(OUT, 'life', 'cat', k + '.webp'), quality=85, method=4); extra['life']['cat'].append(k)
+    # 地编 12-13（总策划派活：GPT A 批图直接入库，raw 里没有原图）：assets 里已经有、但这次没从 raw 导出的头像和打工横幅也算进清单，免得重跑时丢掉
+    for f in sorted(os.listdir(os.path.join(OUT, 'npc'))):
+        if f.endswith('.webp') and f[:-5] not in npc: npc.append(f[:-5])
+    for f in sorted(os.listdir(os.path.join(OUT, 'job'))):
+        if f.endswith('.webp') and f[:-5] not in extra['job']: extra['job'].append(f[:-5])
     js = ('// 自动生成，别手改：python tools/v2/ui_art_export.py（UI设计）。游戏据此知道哪些插画已经有了，没有的照旧用占位\n'
           f'export const FOOD_HD = new Set({json.dumps(food)});   // assets/ui/food_hd/<id>.webp\n'
           f'export const NPC_ART = new Set({json.dumps(npc)});   // assets/ui/npc/<key>.webp\n'

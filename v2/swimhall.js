@@ -7,8 +7,8 @@
 //   城市块里那两片湖水面已经去掉（data/c/-1_-7、0_-7），这里自己做池岸台子、池壁、池底、水面
 // 局部坐标：frame(o, s 方向)，t = s 顺时针 90°（同 sportscenter.js）
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {loadProp, placeProp} from './sportprops.js?v=793';
-import {makeFolk} from './toyfolk.js?v=793';
+import {loadProp, placeProp} from './sportprops.js?v=794';
+import {makeFolk} from './toyfolk.js?v=794';
 
 // 大池：s 沿长边（朝南偏东），t 朝西偏南
 const OA = [-99.19, -1680.0], UA = [.3094, .9510];

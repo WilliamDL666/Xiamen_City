@@ -14,9 +14,12 @@
 //   .closed(id) → 原因 | null               第 ④ 步：暴雨时海上体验（'sea'）、摩天轮（'ferris'）、钓鱼（'fish…'）暂停；各模块开始前问一句
 //   ctx.pedK                                  0.45～1：下雨路人少（street.js 读）
 //   夜空：天空着色器里有 uniform float uCover（= cover），night_sky.js 用它把星星、月亮、流星压暗。
-import {makeWeatherFX} from './weather_fx.js?v=793';
+import {makeWeatherFX} from './weather_fx.js?v=794';
 export const WX_NAMES = {sunny: '晴', cloudy: '多云', overcast: '阴', drizzle: '小雨', storm: '暴雨', seafog: '海雾'};
 export const WX_ICONS = {sunny: '☀️', cloudy: '⛅', overcast: '☁️', drizzle: '🌦️', storm: '⛈️', seafog: '🌫️'};
+// 地编 12-13：GPT A 批天气图标（assets/ui/icons/wx_<kind>.png）；界面里用 wxImg(kind) 出 <img>，纯文字场合（提示条）照旧用 WX_ICONS 的 emoji
+export const WX_IMG = Object.fromEntries(Object.keys(WX_ICONS).map(k => [k, `../assets/ui/icons/wx_${k}.png?v=794`]));
+export const wxImg = (k, px = 18) => WX_IMG[k] ? `<img src="${WX_IMG[k]}" alt="${WX_ICONS[k] || ''}" style="width:${px}px;height:${px}px;vertical-align:-4px;object-fit:contain">` : (WX_ICONS[k] || '');
 // 每种天气的参数（都是相对白天 / 黄昏 / 夜里原来那套的倍数或混合量）
 //   cover 云量  dark 云变暗  grey 天和雾发灰  fn/ff 雾近 / 远 ×  fl 雾亮度 ×  sun 阳光 ×  hemi 天光 ×  exp 曝光 ×  wgrey 海面发灰  rain 雨量  wet 地面湿
 const KIND = {
@@ -110,7 +113,7 @@ export function makeWeather(ctx, scenery) {
     }
   }
   const api = {
-    get: () => ({kind, name: WX_NAMES[kind], icon: WX_ICONS[kind], seg: segOf(mday()), p: {...p}, manual: ov[segOf(mday())] != null, fire}),
+    get: () => ({kind, name: WX_NAMES[kind], icon: WX_ICONS[kind], img: wxImg(kind), seg: segOf(mday()), p: {...p}, manual: ov[segOf(mday())] != null, fire}),
     get fire() {return fire;}, fireDay,
     setFire(on) {const w = ctx.getTod && ctx.getTod(); fireForce = on == null ? null : {d: dayN(), w, on: !!on};},
     get cover() {return p.cover;}, get rain() {return p.rain;}, get wet() {return p.wet;},
@@ -119,9 +122,9 @@ export function makeWeather(ctx, scenery) {
       if (k === 'auto' || !KIND[k]) {ov = {};} else {for (let i = s; i < 3; i++) ov[i] = k;}
       ovDay = dayN(); saveOv(); go(target());
     },
-    plan, names: WX_NAMES, icons: WX_ICONS, kinds: ORDER, segName: SEG_NAME,
+    plan, names: WX_NAMES, icons: WX_ICONS, img: wxImg, kinds: ORDER, segName: SEG_NAME,
     forecast() {const d = dayN(); return [d, d + 1].map((x, i) => {const pl = plan(x), ok = k => k === 'sunny' || k === 'cloudy';
-      return {label: i ? '明天' : '今天', date: ctx.calendar ? ctx.calendar.text(x) : '', segs: pl.map((k, s) => ({k, name: WX_NAMES[k], icon: WX_ICONS[k], seg: SEG_NAME[s]})),
+      return {label: i ? '明天' : '今天', date: ctx.calendar ? ctx.calendar.text(x) : '', segs: pl.map((k, s) => ({k, name: WX_NAMES[k], icon: WX_ICONS[k], img: wxImg(k, 16), seg: SEG_NAME[s]})),
         fire: {dawn: fireDay(x, 'dawn') && ok(pl[0]), dusk: fireDay(x, 'dusk') && ok(pl[2])}};});},
     closed(id) {   // 第 ④ 步：暴雨（雨量过了七成）时户外水上项目暂停
       if (p.rain < .7 || !/^(sea|ferris|fish)/.test(id || '')) return null;
