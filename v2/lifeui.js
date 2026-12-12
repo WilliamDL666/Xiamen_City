@@ -1,3 +1,4 @@
+import {mini} from './scene_icons.js?v=835';
 // 生活类手机 App（UI设计 · 2026-12-05，总策划第三期第 2 批）：「网购」「家居」（含摆放模式）「我的店」。
 // 只做界面：买东西、摆家具、盘店升级都只调回调，钱和规则由玩法设计接（ctx.life）。商品数据读 data/content/shop_items.json。
 // 样式在 ui.css「生活 App」一节；用法见「UI设计-组件用法.md」第 11 节。
@@ -11,8 +12,8 @@
 //   onBizBuy(id) / onBizUpgrade(id) / onBizHire(id, k)    盘店、升下一档、雇第 k 种员工
 // 状态变了请 ctx.emit('life')，开着的页面会重画。
 // 摆放模式也能单独调：xmUI.placeMode({home, item, onPlace(spot), onCancel()}) → {close()}
-import {LIFE_ART} from './ui_art.js?v=834';
-import {renoHTML, renoClick, renoReset} from './decor_shop.js?v=834';   // 生图建模 12-11：「装修」「家电」页签（金尚小区）
+import {LIFE_ART} from './ui_art.js?v=835';
+import {renoHTML, renoClick, renoReset} from './decor_shop.js?v=835';   // 生图建模 12-11：「装修」「家电」页签（金尚小区）
 const xmUI = window.xmUI = window.xmUI || {};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const C = () => window.__v2 && window.__v2.ctx;
@@ -22,7 +23,7 @@ const call = (fn, ...a) => {try {return fn(...a);} catch (e) {console.error('生
 
 // ---------- 商品数据 ----------
 let DATA = null;
-fetch(new URL('./data/content/shop_items.json?v=834', import.meta.url)).then(r => r.json()).then(d => {DATA = d; rerender();}).catch(e => console.error('商品数据', e));
+fetch(new URL('./data/content/shop_items.json?v=835', import.meta.url)).then(r => r.json()).then(d => {DATA = d; rerender();}).catch(e => console.error('商品数据', e));
 const ITEMS = () => {const A = []; if (DATA) for (const k of ['online', 'furniture', 'cat', 'car', 'sea']) for (const o of DATA[k] || []) A.push(Object.assign({kind: k}, o)); return A;};
 const byId = id => ITEMS().find(o => o.id === id);
 // 页签：网购的 5 类 + 家具、猫用品、改车、海上体验
@@ -61,9 +62,9 @@ export function shopHTML() {
 <div class="xl-sum"><span>共 ${cartN()} 件</span><b>${yuan(cartSum())}</b></div>${msgHTML()}
 <button class="xl-buy" data-xl="order">下单</button><div class="card tip">零食、收藏、猫用品过 30～60 分钟由快递小哥送到家门口；家具送进家里，改车配件送到车库。</div>`;
   }
-  if (tab === 'reno' || tab === 'appl' || tab === 'pet') return top + `<div class="xl-tabs">${TABS.map(([k, n, e]) => `<button data-xl="tab:${k}" class="${tab === k ? 'on' : ''}"><i>${e}</i>${n}</button>`).join('')}</div>${msgHTML()}` + renoHTML(tab);
+  if (tab === 'reno' || tab === 'appl' || tab === 'pet') return top + `<div class="xl-tabs">${TABS.map(([k, n, e]) => `<button data-xl="tab:${k}" class="${tab === k ? 'on' : ''}"><i>${mini('../assets/ui/life/tab_'+k+'.png',23)}</i>${n}</button>`).join('')}</div>${msgHTML()}` + renoHTML(tab);
   const list = ITEMS().filter(o => tabOf(o) === tab);
-  return top + `<div class="xl-tabs">${TABS.map(([k, n, e]) => `<button data-xl="tab:${k}" class="${tab === k ? 'on' : ''}"><i>${e}</i>${n}</button>`).join('')}</div>${msgHTML()}
+  return top + `<div class="xl-tabs">${TABS.map(([k, n, e]) => `<button data-xl="tab:${k}" class="${tab === k ? 'on' : ''}"><i>${mini('../assets/ui/life/tab_'+k+'.png',23)}</i>${n}</button>`).join('')}</div>${msgHTML()}
 <div class="xl-grid">${list.map(o => {const inC = cart.find(x => x.id === o.id);
     const meta = o.size ? `${o.size[0]}×${o.size[1]} 格` : o.mins ? `${o.mins} 分钟` : o.kind === 'car' ? {paint: '车漆', wheel: '轮毂', sticker: '贴纸', spoiler: '尾翼', roof: '行李架'}[o.slot] || '' : '';
     return `<div class="xl-it">${icon(o)}<b>${esc(o.n)}</b><small>${esc(o.d)}</small><div class="pf"><span class="pr">${yuan(o.p)}</span>${meta ? `<span class="mt">${esc(meta)}</span>` : ''}</div>
@@ -238,7 +239,7 @@ function bizDetail(id, b, s) {
     return `<div class="xl-up${done ? ' done' : next ? ' next' : ''}"><i class="no">${done ? '✓' : i + 1}</i><div class="n"><b>${esc(u.n)}</b><small>${esc(u.d)} · 每天 +${u.income}%</small></div>
 ${done ? '<span class="ok">已装好</span>' : next ? `<button class="b1" data-xl="bup:${id}">升级 ${yuan(u.p)}</button>` : `<span class="pr">${yuan(u.p)}</span>`}</div>`;}).join('')}</div>`;
   h += `<div class="lb xl-lb">员工 · ${staff.length} / ${b.staff.length}</div><div class="xl-staff">${b.staff.map((p, k) => {const on = staff.includes(k);
-    return `<div class="xl-st${on ? ' on' : ''}"><span class="av">${['🧑‍🎓', '🧑‍🍳', '🧑‍💼'][k] || '🙂'}</span><div class="n"><b>${esc(p.n)}</b><small>${esc(p.d)}</small><em>${esc(p.effect)} · 日薪 ${yuan(p.wage)}</em></div>
+    return `<div class="xl-st${on ? ' on' : ''}"><span class="av">${mini('../assets/ui/npc/staff_'+(k%3+1)+'.webp',43)}</span><div class="n"><b>${esc(p.n)}</b><small>${esc(p.d)}</small><em>${esc(p.effect)} · 日薪 ${yuan(p.wage)}</em></div>
 ${on ? '<span class="ok">在岗</span>' : s.owned ? `<button class="b1" data-xl="bhire:${id}:${k}">雇用 ${yuan(p.p)}</button>` : `<span class="pr">${yuan(p.p)}</span>`}</div>`;}).join('')}</div>`;
   const rv = s.owned ? (s.reviews || []) : (b.reviews || []).slice(0, 3);
   if (rv.length) h += `<div class="lb xl-lb">${s.owned ? '顾客评价' : '这家店的口碑'}</div><div class="card xl-rv">${rv.slice(0, 6).map(r => `<div class="${r.good === false ? 'bad' : ''}"><i>${r.good === false ? '👎' : '👍'}</i><span>${esc(r.t)}</span></div>`).join('')}</div>`;

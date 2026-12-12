@@ -9,8 +9,8 @@
 //   · 开车、坐地铁、打工、正在玩别的时：先提示「先结束当前的事」。
 // 界面先用简单样式（UI设计 待命），和打工 App 一个风格。对外：ctx.play = {open(), close(), list(), go(id)}。
 // 设计依据：现有电脑版原生DOM菜单，暖色卡纸、现有图标和橙色操作钮；不改玩法、角色或声音。
-import {makePlayHistory, recommendPlay, playBestText} from './play_history.js?v=834';
-import {makeHeliTour} from './heli_tour.js?v=834';
+import {makePlayHistory, recommendPlay, playBestText} from './play_history.js?v=835';
+import {makeHeliTour} from './heli_tour.js?v=835';
 export function makePlay(ctx) {
   makeHeliTour(ctx,()=>busy());
   const history = makePlayHistory(ctx);
@@ -248,7 +248,7 @@ export function makePlay(ctx) {
   askEl.addEventListener('click', e => {const b = e.target.closest('[data-ask]'); if (!b) return; e.stopPropagation(); askEl.style.display = 'none'; const f = askActs[+b.dataset.ask] && askActs[+b.dataset.ask][1]; if (f) f();});
   // 船上那一组（cruise_ride.js 的甲板导览）：在船上时「去玩」最上面显示；甲板导览指示牌只显示这一组
   const onShip = () => {const CR = ctx.cruiseRide; try {return !!(CR && CR.state && CR.state().onboard);} catch (e) {return false;}};
-  function deckHTML() {const CR = ctx.cruiseRide; if (!CR || !CR.deckList) return ''; return `<div class="xpl-sec">${liftOnly ? '邮轮电梯 · 选择目的楼层' : '船上 · 甲板与船内导览'}</div>` + CR.deckList(liftOnly).map(o => `<div class="xpl-it"><span class="ic">${o.ic}</span><div class="tx"><b>${o.n}</b><small>${o.d}</small></div><button data-deck-go="${o.k}">${liftOnly ? '到这一层' : '带我去'}</button></div>`).join('');}
+  function deckHTML() {const CR = ctx.cruiseRide; if (!CR || !CR.deckList) return ''; return `<div class="xpl-sec">${liftOnly ? '邮轮电梯 · 选择目的楼层' : '船上 · 甲板与船内导览'}</div>` + CR.deckList(liftOnly).map(o => `<div class="xpl-it"><span class="ic">${o.art?`<img src="${o.art}" alt="">`:o.ic}</span><div class="tx"><b>${o.n}</b><small>${o.d}</small></div><button data-deck-go="${o.k}">${liftOnly ? '到这一层' : '带我去'}</button></div>`).join('');}
   let deckOnly = false, liftOnly = false;
   let folded = {};
   try {const saved = JSON.parse(localStorage.getItem('xm.playUI') || '{}'); if (saved && typeof saved === 'object') folded = saved;} catch {}

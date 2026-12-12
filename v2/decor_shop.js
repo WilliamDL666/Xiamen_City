@@ -1,8 +1,9 @@
+import {roomArt} from './scene_icons.js?v=835';
 // 网购 App 里的「装修」「家电」两个页签（生图建模 · 2026-12-11，装修第三批）
 // 流程：选房间 → 选家具位 → 四种风格卡片 → 下单；30～60 游戏分钟后纸箱送进家里，走过去按 F 拆箱安装；换风格旧的退一半钱
 // 只管界面，规则都在 home_jinshang.js 的 ctx.decor（order / install / price …）
-import {makeDecorKit, FURN, APPL, accentWall} from './decor_furn.js?v=834';
-import {TYPES as TY} from './decor_data.js?v=834';
+import {makeDecorKit, FURN, APPL, accentWall} from './decor_furn.js?v=835';
+import {TYPES as TY} from './decor_data.js?v=835';
 const C = () => window.__v2 && window.__v2.ctx;
 // ---------- 实物缩略图：用游戏的渲染器离屏画一张（2 倍大再缩小 = 抗锯齿），按「家具类型:风格」缓存 ----------
 const TH = {}; let TK = null;
@@ -66,20 +67,20 @@ ${q.cur ? '<button class="b2" disabled>已装</button>' : busy ? '<button class=
     const t = d.TYPES[s[2]], q = stat(d, s[0]), paid = (q.cur && d.paid) ? d.paid(s[0]) : 0;
     let h = `<button class="xs-link" data-xl="dkback"><span>‹ ${esc(s[1])}</span><i></i></button>${head}<div class="card tip"><b>${esc(t.n)}</b>${t.sub ? ' · ' + esc(t.sub) : ''}${t.kind === 'finish' ? ` · ${d.area(s[0])} ㎡ · 按面积计价` : ''}${q.cur ? ` · 现在是${esc(stName(d, q.cur))}${paid ? `，换掉退 ${yuan(Math.round(paid / 2))}` : ''}` : ''}</div>${msgHTML()}<div class="xl-grid">`;
     for (const st of d.STYLE_ORDER) {const S2 = d.STYLES[st], on = q.cur === st, way = (q.sh && q.sh.st === st) || (q.bx && q.bx.st === st);
-      h += `<div class="xl-it">${pic(s[2], st) || swatch(S2.c)}<b>${esc(S2.n)} <i style="display:inline-flex;gap:2px;vertical-align:middle">${[S2.c.main, S2.c.dark, S2.c.wood, S2.c.accent].map(x => `<i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${x};box-shadow:0 0 0 1px rgba(0,0,0,.15)"></i>`).join('')}</i></b><small>${esc(STYLE_SUB[st] || '')}</small><div class="pf"><span class="pr">${yuan(d.price(s[0], st))}${t.kind === 'finish' ? '<i style="font-style:normal;font-size:.8em;opacity:.7"> 按面积计价</i>' : ''}</span>${on ? '<span class="mt">已装</span>' : ''}</div>
+      h += `<div class="xl-it"><img src="../assets/ui/decor/style_${st==='luxe'?'luxury':st}.webp" style="width:100%;aspect-ratio:1.6;object-fit:cover;border-radius:10px" alt="">${pic(s[2], st) || swatch(S2.c)}<b>${esc(S2.n)} <i style="display:inline-flex;gap:2px;vertical-align:middle">${[S2.c.main, S2.c.dark, S2.c.wood, S2.c.accent].map(x => `<i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${x};box-shadow:0 0 0 1px rgba(0,0,0,.15)"></i>`).join('')}</i></b><small>${esc(STYLE_SUB[st] || '')}</small><div class="pf"><span class="pr">${yuan(d.price(s[0], st))}${t.kind === 'finish' ? '<i style="font-style:normal;font-size:.8em;opacity:.7"> 按面积计价</i>' : ''}</span>${on ? '<span class="mt">已装</span>' : ''}</div>
 <button class="add${on || way ? ' in' : ''}" ${on || q.sh || q.bx ? 'disabled' : ''} data-xl="dkbuy:${s[0]}:${st}">${on ? '现在用的' : way ? (q.bx ? '纸箱到了' : '在路上') : q.sh || q.bx ? '等上一单' : '下单'}</button></div>`;}
     return h + '</div>';
   }
   if (room) {   // 第二层：这间房的家具位
     let h = `<button class="xs-link" data-xl="dkback"><span>‹ 全部房间</span><i></i></button>${head}${msgHTML()}`;
     for (const s of S.filter(s => s[1] === room && d.TYPES[s[2]].kind !== 'app')) {const t = d.TYPES[s[2]], q = stat(d, s[0]);
-      h += `<div class="xl-fu${q.cur ? ' on' : ''}">${(q.cur && pic(s[2], q.cur, '#f6f1e8', 'xl-ic s')) || ic(ICON[s[2]] || '📦')}<div class="n"><b>${esc(t.n)}</b><small>${line(d, s)}</small></div><button class="${q.cur ? 'b2' : 'b1'}" data-xl="dkslot:${s[0]}">${q.cur ? '换风格' : '选风格'}</button></div>`;}
+      h += `<div class="xl-fu${q.cur ? ' on' : ''}">${(t.kind==='finish' && roomArt('硬装')) || (q.cur && pic(s[2], q.cur, '#f6f1e8', 'xl-ic s')) || ic(ICON[s[2]] || '📦')}<div class="n"><b>${esc(t.n)}</b><small>${line(d, s)}</small></div><button class="${q.cur ? 'b2' : 'b1'}" data-xl="dkslot:${s[0]}">${q.cur ? '换风格' : '选风格'}</button></div>`;}
     return h + '<div class="card tip">每件都能单独选风格：现代、原木、中式、轻奢。换风格时旧的折价退一半钱。</div>';
   }
   // 第一层：房间
   const sel = d.state(); let all = 0, done = 0, h = head + msgHTML();
   for (const r of d.rooms(k)) {const L = S.filter(s => s[1] === r && d.TYPES[s[2]].kind !== 'app'); if (!L.length) continue; const n = L.filter(s => sel[s[0]]).length, w = L.filter(s => stat(d, s[0]).sh || stat(d, s[0]).bx).length; all += L.length; done += n;
-    h += `<div class="xl-fu${n === L.length ? ' on' : ''}">${ic(ROOMI[r] || '🏠')}<div class="n"><b>${esc(r)}</b><small>已装 ${n} / ${L.length}${w ? ` · ${w} 件在路上或待安装` : ''}</small></div><button class="b1" data-xl="dkroom:${esc(r)}">选家具</button></div>`;}
+    h += `<div class="xl-fu${n === L.length ? ' on' : ''}">${roomArt(r) || ic(ROOMI[r] || '🏠')}<div class="n"><b>${esc(r)}</b><small>已装 ${n} / ${L.length}${w ? ` · ${w} 件在路上或待安装` : ''}</small></div><button class="b1" data-xl="dkroom:${esc(r)}">选家具</button></div>`;}
   return h.replace(head, head + `<div class="card tip">全屋已装 ${done} / ${all} 件 · 先选房间，再选家具和风格</div>`);
 }
 export function renoClick(k, a, b) {const d = D(); if (!d) return;

@@ -5,7 +5,7 @@
 //   xmUI.karaoke(songs, opts)             KTV 点歌台（歌单、已点队列、切歌、暂停）
 //   xmUI.lyrics(opts)                     大屏歌词滚动（画在 canvas 上，可直接当 three.js CanvasTexture）
 //   xmUI.playbar(opts)                    播放控制条（暂停 / 继续 / 音量 / 切歌 / 退出）
-import {SONG_ART} from './ui_art.js?v=834';
+import {SONG_ART} from './ui_art.js?v=835';
 const xmUI = window.xmUI = window.xmUI || {};
 const songCv = (s, c = 'cv') => SONG_ART.has(s.id) ? `<img class="${c}" src="../assets/ui/media/song_${s.id}.webp" alt="" onerror="this.remove()">` : '';   // KTV 歌曲封面
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -17,6 +17,8 @@ const unlock = () => {try {document.exitPointerLock && document.exitPointerLock(
 const COVERS = [['#ff9a4d', '#e8612d'], ['#4fb3f2', '#2f6db5'], ['#3fd0a6', '#178a6d'], ['#ffc93c', '#e08a00'], ['#f2665a', '#b8443b'], ['#a98be8', '#6b4fc8']];
 const hash = s => {let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h;};
 function cover(it, cls = '') {
+  const id = {wingit:'fly',caminandes2:'alpaca2',caminandes3:'alpaca3',dailydweebs:'puppy'}[it.id];
+  if (id && !it.cover) it = {...it,cover:'../assets/ui/media/film_'+id+'.webp'};
   if (it.cover) return `<div class="xm-cover ${cls}"><img src="${esc(it.cover)}" alt=""></div>`;
   const [a, b] = COVERS[hash(it.id || it.title) % COVERS.length];
   return `<div class="xm-cover ph ${cls}" style="--c1:${a};--c2:${b}"><i>🎬</i><b>${esc((it.title || '?').replace(/[《》]/g, '').slice(0, 2))}</b></div>`;

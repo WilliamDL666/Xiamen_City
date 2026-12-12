@@ -1,4 +1,4 @@
-import { FOOD_HD } from './ui_art.js?v=834';
+import { FOOD_HD } from './ui_art.js?v=835';
 // 只使用磁盘上确有对应文件的 ID。未知旧存档条目保留背包图标。
 const life = new Set([
   'mall_toothbrush',

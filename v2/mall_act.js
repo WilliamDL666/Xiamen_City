@@ -1,4 +1,5 @@
-import {itemArt,itemPic} from './item_art.js?v=834';
+import {shopArt,mini} from './scene_icons.js?v=835';
+import {itemArt,itemPic} from './item_art.js?v=835';
 // ---------- 商场店里能交互（生图建模 2026-12-10，总策划转用户：「商场里的影城，电玩城，餐厅什么的都需要可以交互的」）----------
 // 范围：万象城、SM 一期、SM 二期所有能走进去的店。宿主（mixc_in.js / sm_in.js / sm2_in.js）把店的位置交过来，这里统一做：
 //   · 门口和店里的提示「按 E · 点餐 / 买票 / 买币 / 抓娃娃 / 逛逛」，按 E 弹出这家店的面板（和电梯楼层面板同一套 .xmgate 样式，数字键或点按钮）
@@ -10,8 +11,8 @@ import {itemArt,itemPic} from './item_art.js?v=834';
 //   · 商店：服装、运动店买了当场穿上（ctx.wear.set）并进背包；周大福首饰、超市零食日用品进背包（能吃的直接走 food）
 // 宿主坐标：spots 全在宿主本地坐标（toW 换到世界），y 是本地楼面高度；F = {ox, oz, tx, tz, nx, nz}，n 朝店里，店的范围 u ∈ [u0, u1]、v ∈ [v0, v1]
 // 调试：ctx.mallAct = {list(), run(i)}（qa 用来逐家按一遍）
-import {makeRacer} from './pcgame.js?v=834';
-import {makePlayer, filmList} from './media.js?v=834';
+import {makeRacer} from './pcgame.js?v=835';
+import {makePlayer, filmList} from './media.js?v=835';
 
 const FONT = '"Microsoft YaHei","PingFang SC","SimHei",sans-serif';
 const F_ = (n, p, st, dish, id) => ({n, p, st, dish, kind: 'food', id});
@@ -58,7 +59,7 @@ export function makeMallAct(ctx, o) {
 
   // ================= 面板 =================
   function menu(s, title, items, sub = '') {
-    UI.open(`<div class="hd"><h2><i>${esc(s.icon || '🍽')}</i>${esc(title)}</h2></div><button class="x" title="关闭（Esc）">✕</button><div class="sub"><b>${esc(sub || s.shop.name)}</b><span class="mn">手里 ¥${ctx.wallet ? ctx.wallet.money : '—'}</span></div>
+    UI.open(`<div class="hd"><h2><i>${mini(MENUS[s.menu]?.art || shopArt(s.menu||s.act),32) || esc(s.icon || '🍽')}</i>${esc(title)}</h2></div><button class="x" title="关闭（Esc）">✕</button><div class="sub"><b>${esc(sub || s.shop.name)}</b><span class="mn">手里 ¥${ctx.wallet ? ctx.wallet.money : '—'}</span></div>
 <div class="grid">${items.map((it, k) => `<button class="st" data-k="${k}"><kbd>${k + 1}</kbd>${it.art ? `<img src="${it.art}" alt="" style="width:clamp(34px,5vw,56px);aspect-ratio:1;object-fit:contain;flex:none">` : itemPic(it.id||"",51,it.n)}<span class="tx"><b>${esc(it.n)}</b><small>${esc(it.sub || (it.p ? '¥' + it.p : '免费') + (it.st > 0 ? ' · 体力 +' + it.st : ''))}</small></span></button>`).join('')}</div>
 <div class="ft" style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;opacity:.75"><span>点一下或按数字键</span><span><kbd>Esc</kbd> 关闭</span></div>`, k => {const it = items[k]; if (it) (it.act || (() => order(s, it)))();});
   }

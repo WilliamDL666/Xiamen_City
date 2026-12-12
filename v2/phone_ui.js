@@ -6,10 +6,10 @@
 //   · 设置 App（ctx.phonePages.settings）：声音、无限体力、无限金钱、昼夜
 //   · 右侧追踪卡的「下一步」（xmUI.questNext）和折叠
 // 样式在 ui.css「手机」一节。
-import {NPC_ART, PHONE_ART, JOB_ART} from './ui_art.js?v=834';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
-import {workHTML, workClick, workReset} from './workui.js?v=834';   // 打工 App、上班提示、记分牌、下班结算（xmUI.workIn / workHud / workResult）
-import {sportsHTML, sportsClick, sportsReset} from './sportsui.js?v=834';
-import {LIFE_PAGES, lifeClick, lifeReset} from './lifeui.js?v=834';   // 第三期：网购、家居（摆放模式）、我的店（xmUI.placeMode），规则接 ctx.life   // 运动：计时牌、点球、投篮、节奏条、成绩弹窗（xmUI.sport*），手机「运动」App
+import {NPC_ART, PHONE_ART, JOB_ART} from './ui_art.js?v=835';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
+import {workHTML, workClick, workReset} from './workui.js?v=835';   // 打工 App、上班提示、记分牌、下班结算（xmUI.workIn / workHud / workResult）
+import {sportsHTML, sportsClick, sportsReset} from './sportsui.js?v=835';
+import {LIFE_PAGES, lifeClick, lifeReset} from './lifeui.js?v=835';   // 第三期：网购、家居（摆放模式）、我的店（xmUI.placeMode），规则接 ctx.life   // 运动：计时牌、点球、投篮、节奏条、成绩弹窗（xmUI.sport*），手机「运动」App
 const xmUI = window.xmUI = window.xmUI || {};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const IC = n => /^[a-z0-9_]+$/i.test(n) ? `<img src="../assets/ui/icons/${n}.png" alt="">` : `<span class="xp-em">${n}</span>`;   // 外包任务书 2：图标名是英文就用 png，传 emoji 就直接显示
@@ -133,7 +133,7 @@ ${o.done ? `<div class="xq-btn"><span class="xq-paid">✓ 奖励已到账 +¥${o
 // 总策划 12-07：成就分类徽章（外包任务书 41 第 4 节），每类成就标题前一枚
 const ACHV_BADGE = {'生活': 'life', '娱乐': 'fun', '交通': 'traffic', '出游': 'trip', '逛': 'shop', '美食': 'food', '收集': 'collect', '接单': 'order'};
 const APPS = [['job', 'car', '接单'], ['work', 'app_job', '打工'], ['sport', 'app_sport', '运动'], ['play', 'app_play', '去玩'], ['clock', 'app_clock', '时间'], ['task', 'task', '任务'], ['wallet', 'wallet', '钱包'], ['map', 'map', '地图'],
-  ['stamp', 'stamp', '印章'], ['food', 'food', '美食'], ['bag', 'bag', '背包'], ['garage', 'garage', '车库'], ['xp:avatar', '🧑', '形象'], ['xp:idcard', '证', '证件'],
+  ['stamp', 'stamp', '印章'], ['food', 'food', '美食'], ['bag', 'bag', '背包'], ['garage', 'garage', '车库'], ['xp:avatar', 'app_avatar', '形象'], ['xp:idcard', 'app_idcard', '证件'],
   ['metro', 'metro', '地铁'], ['xp:guide', 'compass', '导览'], ['homes', 'home', '房产'], ['eshop', 'app_shop', '网购'], ['decor', 'app_home', '家居'], ['biz', 'app_biz', '我的店'], ['photos', 'app_photos', '相册'], ['achv', 'app_achv', '成就'], ['settings', 'gear', '设置']];   // 「说明」挪进设置页底部；「相册」是外包任务书 2 加的；「成就」是外包任务书 5 加的
 // 地编 天气第 ④ 步：主屏天气预报卡（今天、明天，早 / 午 / 晚三段，火烧云也报）
 const wxCard = c => {const X = c && c.weather; if (!X || !X.forecast) return ''; let F; try {F = X.forecast();} catch (e) {return '';}

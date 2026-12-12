@@ -1,4 +1,5 @@
-import {itemArt} from './item_art.js?v=834';
+import {shopArt} from './scene_icons.js?v=835';
+import {itemArt} from './item_art.js?v=835';
 // ---------- SM 主力店的店内摆法（地编 2026-12-12，总策划：商场第 ③ 批「每层 2～3 家主力店，店里做成 3D，能走进去」；同日返修「要满、要有质感」）----------
 // sm_in.js 的 SM_SHOPS 加了 4 家（自拟店名，不画任何品牌图形）：L3 鹭岛书房（book）、海峡数码（digital）、童趣衣橱（kidswear），L2 屿居家居（home）
 // 店壳（墙、吊顶、灯带、门、门头招牌）、能走、按 E 交互都还是 sm_in.js / mall_act.js 那一套；这里摆店里的东西 + 店员 + 菜单。
@@ -8,26 +9,26 @@ import {itemArt} from './item_art.js?v=834';
 //   · 地面：书店、家居、童装木地板，数码浅灰石材；背景墙发光店名；吊顶射灯光锥 + 货架上的光斑（和店面装饰同一套叠加材质）
 //   · 细节：价签、海报、绿植、收银台上的 POS 机和购物袋；家居店直接用装修系统 decor_furn.js 的沙发、床、柜子、灯（一组一组样板间）
 // 挡人：sm_in.js 的 blk(u, v, 宽, 深)
-import {makeProps, fineProps} from './props.js?v=834';
-import {MENUS} from './mall_act.js?v=834';
-import {makeFolk} from './toyfolk.js?v=834';
-import {makeDecorKit, FURN} from './decor_furn.js?v=834';
+import {makeProps, fineProps} from './props.js?v=835';
+import {MENUS} from './mall_act.js?v=835';
+import {makeFolk} from './toyfolk.js?v=835';
+import {makeDecorKit, FURN} from './decor_furn.js?v=835';
 
 const goods = (n, p, d, id) => ({n, p, kind: 'bag', id: 'sm_' + id, art:itemArt('sm_'+id), d});
 Object.assign(MENUS, {
-  book: {title: '书店', items: [goods('《厦门地图册》', 38, '骑楼、鼓浪屿、环岛路都在里面', 'book_map'), goods('闽南语入门', 42, '「食饱未」怎么说', 'book_minnan'), goods('绘本 · 鼓浪屿的猫', 35, '给小朋友', 'book_cat'),
+  book: {art:itemArt('sm_book_map'), title: '书店', items: [goods('《厦门地图册》', 38, '骑楼、鼓浪屿、环岛路都在里面', 'book_map'), goods('闽南语入门', 42, '「食饱未」怎么说', 'book_minnan'), goods('绘本 · 鼓浪屿的猫', 35, '给小朋友', 'book_cat'),
     goods('笔记本', 18, '牛皮纸封面', 'notebook'), goods('书签套装', 12, '凤凰木花', 'bookmark'), goods('手冲咖啡（店里喝）', 28, '靠窗的位子', 'book_coffee')]},
-  digital: {title: '数码电器', items: [goods('无线耳机', 299, '降噪', 'earbuds'), goods('手机壳', 49, '透明款', 'phonecase'), goods('充电宝', 129, '一万毫安', 'powerbank'),
+  digital: {art:itemArt('sm_earbuds'), title: '数码电器', items: [goods('无线耳机', 299, '降噪', 'earbuds'), goods('手机壳', 49, '透明款', 'phonecase'), goods('充电宝', 129, '一万毫安', 'powerbank'),
     goods('智能手表', 899, '能测心率', 'watch'), goods('机械键盘', 399, '青轴', 'keyboard'), goods('平板电脑', 2999, '11 英寸', 'tablet')]},
-  kidswear: {title: '童装', items: [goods('小黄鸭 T 恤', 79, '纯棉', 'kid_tee'), goods('背带裤', 129, '牛仔', 'kid_overall'), goods('雨靴', 89, '厦门的夏天', 'kid_boots'),
+  kidswear: {art:shopArt('cloth'), title: '童装', items: [goods('小黄鸭 T 恤', 79, '纯棉', 'kid_tee'), goods('背带裤', 129, '牛仔', 'kid_overall'), goods('雨靴', 89, '厦门的夏天', 'kid_boots'),
     goods('遮阳帽', 59, '海边用', 'kid_hat'), goods('毛绒玩具', 69, '海豚', 'kid_plush')]},
-  jewelry: {title: '珠宝腕表', items: [goods('925 银手链', 399, '刻字免费', 'j_bracelet'), goods('珍珠耳钉', 680, '淡水珍珠', 'j_pearl'), goods('金吊坠 · 白鹭', 2980, '足金', 'j_pendant'),
+  jewelry: {art:shopArt('jewel'), title: '珠宝腕表', items: [goods('925 银手链', 399, '刻字免费', 'j_bracelet'), goods('珍珠耳钉', 680, '淡水珍珠', 'j_pearl'), goods('金吊坠 · 白鹭', 2980, '足金', 'j_pendant'),
     goods('机械腕表', 5800, '蓝宝石镜面', 'j_watch'), goods('情侣对戒', 3600, '一对', 'j_rings')]},
-  beauty: {title: '美妆香水', items: [goods('口红', 320, '正红色', 'b_lipstick'), goods('香水 · 海盐鼠尾草', 980, '50 毫升', 'b_perfume'), goods('面霜', 760, '保湿', 'b_cream'),
+  beauty: {art:itemArt('sm_b_lipstick'), title: '美妆香水', items: [goods('口红', 320, '正红色', 'b_lipstick'), goods('香水 · 海盐鼠尾草', 980, '50 毫升', 'b_perfume'), goods('面霜', 760, '保湿', 'b_cream'),
     goods('眼影盘', 520, '大地色', 'b_eyeshadow'), goods('护手霜三支装', 168, '小样', 'b_handcream')]},
-  sport2: {title: '运动潮牌', items: [goods('跑鞋', 899, '缓震', 's_runner'), goods('篮球鞋', 1299, '高帮', 's_hoops'), goods('球衣', 499, '主场款', 's_jersey'),
+  sport2: {art:shopArt('sport'), title: '运动潮牌', items: [goods('跑鞋', 899, '缓震', 's_runner'), goods('篮球鞋', 1299, '高帮', 's_hoops'), goods('球衣', 499, '主场款', 's_jersey'),
     goods('运动袜三双', 99, '中筒', 's_socks'), goods('篮球', 299, '7 号', 's_ball'), goods('双肩包', 459, '防泼水', 's_bag')]},
-  home: {title: '家居', items: [goods('香薰蜡烛', 68, '白茶味', 'candle'), goods('抱枕', 89, '亚麻', 'cushion'), goods('陶瓷马克杯', 45, '德化白瓷', 'mug'),
+  home: {art:itemArt('sm_candle'), title: '家居', items: [goods('香薰蜡烛', 68, '白茶味', 'candle'), goods('抱枕', 89, '亚麻', 'cushion'), goods('陶瓷马克杯', 45, '德化白瓷', 'mug'),
     goods('台灯', 199, '暖光', 'lamp'), goods('绿植 · 龟背竹', 129, '好养活', 'plant'), goods('收纳篮', 59, '藤编', 'basket')]},
 });
 

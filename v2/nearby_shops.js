@@ -1,4 +1,5 @@
-import {compact} from './travel_hud.js?v=834';
+import {shopArt,mini} from './scene_icons.js?v=835';
+import {compact} from './travel_hud.js?v=835';
 // 设计依据：厦门玩具城市现有电脑端米白/墨线界面；原生JS、DOM浮层，不增加音效或新玩法。
 // 店名和门位只读现有数据；本模块只负责附近列表与落脚，不触发购买、营业或游戏完成。
 const RADIUS = 180, DENSE = 3, PAGE = 5, INTERVAL = .5;
@@ -18,13 +19,13 @@ export function mallShopEntries(ctx) {
     for (const w of h.WALK || []) {
       const s = w.spec; if (!s || seen.has(s.id)) continue; seen.add(s.id);
       const p = point(h, w.mx + w.nx * 1.2, w.mz + w.nz * 1.2, h.LV[w.k], -w.nx, -w.nz);
-      if (finite(p)) out.push({...p, id: zone + ':' + s.id, name: s.name, type: nearbyKind(s.kind), zone, area, floor: w.k, floorName: (zone === 'sm1' ? ['B1', 'L1', 'L2', 'L3'][w.k] : 'L' + (w.k + 1)), source: '商场门位', host: h});
+      if (finite(p)) out.push({...p, id: zone + ':' + s.id, name: s.name, kind:s.kind, type: nearbyKind(s.kind), zone, area, floor: w.k, floorName: (zone === 'sm1' ? ['B1', 'L1', 'L2', 'L3'][w.k] : 'L' + (w.k + 1)), source: '商场门位', host: h});
     }
     // SM二期餐厅公开了真实门面坐标F；售票/抓娃娃等柜台区域不冒充店门。
     for (const s of h.act?.spots || []) {
       if (seen.has(s.shop.id) || s.v0 !== -1.2) continue; seen.add(s.shop.id);
       const F = s.F, k = h.LV.findIndex(y => Math.abs(y - s.y) < .4), p = point(h, F.ox - F.nx * 1.2, F.oz - F.nz * 1.2, s.y, F.nx, F.nz);
-      if (finite(p)) out.push({...p, id: zone + ':' + s.shop.id, name: s.shop.name, type: nearbyKind(s.shop.kind), zone, area, floor: k, floorName: 'L' + (k + 1), source: '商场门位', host: h});
+      if (finite(p)) out.push({...p, id: zone + ':' + s.shop.id, name: s.shop.name, kind:s.menu||s.shop.kind, type: nearbyKind(s.shop.kind), zone, area, floor: k, floorName: 'L' + (k + 1), source: '商场门位', host: h});
     }
   }
   return out;
@@ -116,7 +117,7 @@ export function makeNearbyShops(ctx) {
     el.querySelector('footer').style.display=compact && collapsed?'none':'';
     const rows = compact && collapsed ? snapshot.items.slice(0,2) : snapshot.items.slice(page * PAGE, (page + 1) * PAGE), key = rows.map(s => s.id).join('|');
     if (key !== signature) {signature = key; list.replaceChildren(...rows.map(s => {const li = document.createElement('li'), b = document.createElement('button'); b.className = 'ns-go'; b.dataset.shop = s.id;
-      b.innerHTML = '<span class="ns-type"></span><span class="ns-name"><span></span><em></em></span><span class="ns-distance"></span>'; b.querySelector('.ns-type').textContent = s.type; b.querySelector('.ns-name>span').textContent = s.name; b.querySelector('em').textContent = s.floorName; b.setAttribute('aria-label', '到' + s.name + '门口'); li.appendChild(b); return li;}));}
+      b.innerHTML = '<span class="ns-type"></span><span class="ns-name"><span></span><em></em></span><span class="ns-distance"></span>'; const category = b.querySelector('.ns-type'); category.title=s.type;category.innerHTML=mini(shopArt(s.kind,s.type),24);if(!category.firstChild)category.textContent=s.type; b.querySelector('.ns-name>span').textContent = s.name; b.querySelector('em').textContent = s.floorName; b.setAttribute('aria-label', '到' + s.name + '门口'); li.appendChild(b); return li;}));}
     rows.forEach((s, i) => {list.children[i].querySelector('.ns-distance').textContent = Math.round(s.distance) + '米';});
   }
   toggle.addEventListener('click', () => {collapsed = !collapsed; if(compact){page=0;render();}else el.querySelector('.ns-body').hidden = collapsed; toggle.textContent = collapsed ? '+' : '−'; toggle.setAttribute('aria-expanded', String(!collapsed)); toggle.setAttribute('aria-label', (collapsed ? '展开' : '收起') + '附近店铺');});

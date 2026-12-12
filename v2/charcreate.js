@@ -2,7 +2,7 @@
 // openCharCreate(ctx, {first}) —— first: true 是新玩家开局流程：捏脸换装 → 起名字（2～8 个字）→ 保存
 // 入口：新玩家开局自动弹（avatar.js）、帝景苑衣帽间（wear.js 的 dress()）、手机「形象」App（phone_ui.js）
 // 预览单独开一个小画布（avatar_parts.js 的 makeStage），关掉界面就释放；保存走 ctx.avatar.set(look) / ctx.avatar.setName(name)
-import {FACE, HAIR_COLORS10, SKINS6, WEAR, SLOT_COLOR, AV_DEFAULT, normLook, randomLook, makeStage} from './avatar_parts.js?v=834';
+import {FACE, HAIR_COLORS10, SKINS6, WEAR, SLOT_COLOR, AV_DEFAULT, normLook, randomLook, makeStage} from './avatar_parts.js?v=835';
 
 const CATS = {
   face: [['face', '脸型', '🙂'], ['eyes', '眼睛', '👀'], ['brows', '眉毛', '〰️'], ['mouth', '嘴巴', '👄'], ['hairStyle', '发型', '💇'], ['hairColor', '发色', '🎨'], ['skin', '肤色', '✋'], ['body', '身材', '📏']],
@@ -46,7 +46,9 @@ const CSS = `
 #xcc .cc-it.on{border-color:#ff7a45;background:#fff2e6;box-shadow:0 4px 0 #e8612d}
 #xcc .cc-it>i{font-style:normal;font-size:24px;line-height:1}
 #xcc .cc-it b{font-size:14px;font-weight:800}
-#xcc .cc-dots{display:flex;gap:5px;justify-content:center;flex-wrap:wrap}
+#xcc .cc-choice{display:flex;align-items:center;flex-direction:column;width:100%;color:inherit;gap:5px;padding:2px 0;background:none;border:0;cursor:pointer}
+#xcc .cc-choice i{height:36px;font-size:26px;font-style:normal}
+#xcc .cc-dots{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin-top:auto;padding:3px 0}
 #xcc .cc-dot{width:20px;height:20px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 2px #e6d6bc;padding:0}
 #xcc .cc-dot.on{box-shadow:0 0 0 3px #ff7a45}
 #xcc .cc-sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
@@ -114,7 +116,7 @@ ${first ? '<span class="cc-steps"><i class="s1 on">① 捏脸换装</i><i class=
   // ---- 右边：分类和选项 ----
   const dots = (slot, k, colors) => `<span class="cc-dots">${colors.map(c => `<button class="cc-dot${look[slot] === k && look[SLOT_COLOR[slot]] === c ? ' on' : ''}" data-cc="col" data-k="${k}" data-c="${c}" style="background:${c}" title="换这个颜色"></button>`).join('')}</span>`;
   function bodyHTML() {
-    const icon = (CATS.face.concat(CATS.wear).find(x => x[0] === cat) || [])[2] || '✨';
+    const icon = `<img src="../assets/ui/cc/${cat}.png" alt="" width="36" height="36" style="object-fit:contain">`;
     if (cat === 'hairColor' || cat === 'skin') {const L = cat === 'skin' ? SKINS6 : HAIR_COLORS10;
       return `<div class="cc-sw">${L.map(([n, c]) => `<button class="${look[cat] === c ? 'on' : ''}" data-cc="val" data-k="${c}"><span style="background:${c}"></span>${n}</button>`).join('')}</div>`;}
     if (cat === 'body') {const row = (k, n, a, b, lo, hi) => `<div class="cc-row"><b>${n}</b><input type="range" min="${a}" max="${b}" step=".01" value="${look[k]}" data-cc="rng" data-k="${k}"><em>${look[k] < (a + b) / 2 - .02 ? lo : look[k] > (a + b) / 2 + .02 ? hi : '适中'}</em></div>`;
@@ -122,7 +124,7 @@ ${first ? '<span class="cc-steps"><i class="s1 on">① 捏脸换装</i><i class=
     if (CATS.wear.some(x => x[0] === cat)) {
       const items = Object.entries(WEAR[cat]);
       return `<div class="cc-grid">${items.map(([k, o]) => {const on = (look[cat] || 'none') === k;
-        return `<button class="cc-it${on ? ' on' : ''}" data-cc="val" data-k="${k}"><i>${k === 'none' ? '🚫' : icon}</i><b>${esc(o.n)}</b>${o.c ? dots(cat, k, o.c) : '<span class="cc-dots" style="height:20px"></span>'}</button>`;}).join('')}</div>`;
+        return `<div class="cc-it${on ? ' on' : ''}"><button class="cc-choice" data-cc="val" data-k="${k}" aria-pressed="${on}"><i>${k === 'none' ? '—' : icon}</i><b>${esc(o.n)}</b></button>${o.c ? dots(cat, k, o.c) : ''}</div>`;}).join('')}</div>`;
     }
     const items = Object.entries(FACE[cat] || {});
     let h = `<div class="cc-grid">${items.map(([k, n]) => `<button class="cc-it${look[cat] === k ? ' on' : ''}" data-cc="val" data-k="${k}"><i>${icon}</i><b>${esc(n)}</b></button>`).join('')}</div>`;
@@ -142,7 +144,7 @@ ${first ? '<span class="cc-steps"><i class="s1 on">① 捏脸换装</i><i class=
       setTimeout(() => {try {inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);} catch (e) {}}, 30);
     } else {
       main.innerHTML = `<div class="cc-grp"><button class="${grp === 'face' ? 'on' : ''}" data-cc="grp" data-k="face">捏脸</button><button class="${grp === 'wear' ? 'on' : ''}" data-cc="grp" data-k="wear">换装</button>${first ? '' : '<button data-cc="grp" data-k="name">名字</button>'}</div>
-<div class="cc-cats">${CATS[grp].map(([k, n, ic]) => `<button class="${cat === k ? 'on' : ''}" data-cc="cat" data-k="${k}">${ic} ${n}</button>`).join('')}</div><div class="cc-body">${bodyHTML()}</div>`;
+<div class="cc-cats">${CATS[grp].map(([k, n, ic]) => `<button class="${cat === k ? 'on' : ''}" data-cc="cat" data-k="${k}"><img src="../assets/ui/cc/${k}.png" width="22" height="22" style="vertical-align:middle;object-fit:contain;pointer-events:none" alt=""> ${n}</button>`).join('')}</div><div class="cc-body">${bodyHTML()}</div>`;
     }
     aimK = step === 2 || cat === 'name' ? 'full' : grp === 'face' && !['hairStyle', 'body'].includes(cat) ? 'face' : 'full';
     footer();

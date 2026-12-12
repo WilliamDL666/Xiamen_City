@@ -1,4 +1,5 @@
-import {makeTaskRewards,taskReward} from './task_rewards.js?v=834';
+import {finds,findURL,mini} from './scene_icons.js?v=835';
+import {makeTaskRewards,taskReward} from './task_rewards.js?v=835';
 // ---------- 城里的任务点（单机一期，总规划第六节；数据 data/content/taskpoints.json，第一批 60 个）----------
 // 街上站着发任务的街坊：头顶一块上下浮的「！」牌子，接了变「…」，做完牌子就没了；离玩家 150 米外不摆出来。
 // 走近按 F 弹对话卡（开场白 → 接受 / 下次再说）；一次最多同时接 3 个；接了借 quest.js 的追踪卡、光柱、指路箭头指过去（追踪键 tp:编号）。
@@ -6,7 +7,7 @@ import {makeTaskRewards,taskReward} from './task_rewards.js?v=834';
 //   （fish_catch、job_shift、buy、cat_feed、sea_trip、metro、cruise、sport……只听已有事件，不改别的玩法）。
 // 做完发钱 + 居民信用分（存 xm.credit，身份证要用），发 ctx.emit('taskpoint_done', {id, credit})；进度存 xm.taskpoints；标了 repeat 的过 3 个游戏日能再接。
 // 对外：ctx.taskpoints = {list, tracked(key), mapEntries(), go(id), phoneHTML(), count(), credit(), accept(id), drop(id), state()}
-import {makeToy} from './toy.js?v=834';
+import {makeToy} from './toy.js?v=835';
 
 const MAXACC = 3, SHOW = 150, AGAIN = 3;
 const TYPE_N = {deliver: '跑腿', guide: '指路', find: '找东西', photo: '拍照', play: '帮个忙'};
@@ -17,7 +18,7 @@ export async function makeTaskPoints(ctx, api = {}) {
   for (let n = 0; n < 120 && !(ctx.game && ctx.game.day && ctx.wallet && ctx.on && ctx.ground); n++) await new Promise(r => setTimeout(r, 500));
   const G = ctx.game; if (!G || !ctx.on) return null;
   let D;
-  try {D = await (await fetch('./data/content/taskpoints.json?v=834', {cache: 'no-cache'})).json();} catch (e) {console.warn('任务点数据没读到', e); return null;}
+  try {D = await (await fetch('./data/content/taskpoints.json?v=835', {cache: 'no-cache'})).json();} catch (e) {console.warn('任务点数据没读到', e); return null;}
   const LIST = (D.points || []).filter(p => p && p.id && Array.isArray(p.at) && Array.isArray(p.steps) && p.steps.length);
   const byId = id => LIST.find(p => p.id === id);
   const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -77,7 +78,14 @@ export async function makeTaskPoints(ctx, api = {}) {
   const SM = {'!': signMat('!'), '…': signMat('…')};
   // 找东西：每样东西一个浮着的小图标（表情字），离 60 米内才出来
   const ICON = new Map();
-  function iconMat(ic) {
+  function iconMat(ic,name) {
+    const src = findURL(name);
+    if(src){
+      if(ICON.has(src))return ICON.get(src);
+      const texture=new THREE.TextureLoader().load(src);texture.colorSpace=THREE.SRGBColorSpace;
+      const sprite=new THREE.SpriteMaterial({map:texture,transparent:true,depthWrite:false});
+      sprite.userData.toy=true;ICON.set(src,sprite);return sprite;
+    }
     if (ICON.has(ic)) return ICON.get(ic);
     const c = document.createElement('canvas'); c.width = c.height = 128; const q = c.getContext('2d');
     const g = q.createRadialGradient(64, 64, 10, 64, 64, 62); g.addColorStop(0, 'rgba(255,240,200,.95)'); g.addColorStop(.6, 'rgba(255,200,120,.45)'); g.addColorStop(1, 'rgba(255,200,120,0)');
@@ -235,6 +243,7 @@ export async function makeTaskPoints(ctx, api = {}) {
 <div class="rw"><span>💰 ¥${+r.money || 0}</span><span>🪪 居民信用分 +${+r.credit || 0}</span>${taskReward(p).kind!=='money'?`<span>${esc(taskReward(p).text)}</span>`:''}${p.repeat ? '<span>做完过 3 天能再接</span>' : ''}</div>`;
       btn = `<button class="ok" data-tpc="ok">接受（1）</button><button class="no" data-tpc="close">下次再说（2）</button>`; okFn = () => {closeCard(); accept(p.id);};
     }
+    body+=finds(p,a?.f);
     card.innerHTML = `<div class="hd"><b>${esc(p.npc.n)}</b><small>${esc(p.npc.role || '')}</small><span class="tg">${esc(tagOf(p))}</span></div><div class="say">「${esc(say)}」</div>${body}<div class="bt">${btn}</div><div class="ft">按 1 / Enter 接受 · 2 / Esc 关掉 · 走开自动收起</div>`;
     card.style.display = 'block'; cardP = p; prompt();
     try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
@@ -318,7 +327,7 @@ export async function makeTaskPoints(ctx, api = {}) {
         s.items.forEach((it, i) => {
           const k = id + ':it:' + i; if (f.includes(i)) {dropExtra(k); return;}
           const d = Math.hypot(Q.x - it.at[0], Q.z - it.at[1]);
-          if (d < 60) {const e = extraAt(k, () => {const o = new THREE.Sprite(iconMat(it.ic)); o.scale.set(.9, .9, 1); const y = standY(it.at[0], it.at[1]); o.position.set(it.at[0], y + .75, it.at[1]); return {o, y};}); e.o.visible = true; e.o.position.y = e.y + .75 + Math.sin(tt * 3 + i) * .12;}
+          if (d < 60) {const e = extraAt(k, () => {const o = new THREE.Sprite(iconMat(it.ic,it.n)); o.scale.set(.9, .9, 1); const y = standY(it.at[0], it.at[1]); o.position.set(it.at[0], y + .75, it.at[1]); return {o, y};}); e.o.visible = true; e.o.position.y = e.y + .75 + Math.sin(tt * 3 + i) * .12;}
           else if (extra.has(k)) extra.get(k).o.visible = false;
           if (d < 2.2 && m === 'walk') {f.push(i); dropExtra(k); const left = s.items.length - f.length; toast('找到了 · ' + it.n, left ? `还差 ${left} 样` : '三样都找齐了'); if (!left) advance(p); else refresh();}
         });
@@ -380,8 +389,8 @@ export async function makeTaskPoints(ctx, api = {}) {
       const a = S.acc[p.id], at = stepAt(p, stepOf(p)), on = trk === 'tp:' + p.id, r = p.reward || {};
       h += `<article class="xq${on ? ' on' : ''}"><div class="xq-top"><span class="xq-tag${on ? '' : ' k'}">${on ? '追踪中' : esc(p.area)}</span><span class="xq-r">${esc(rewardText(p))}</span></div>
 <h3 class="xq-t">${esc(p.n)}</h3><div class="xq-npc">${esc(p.npc.n)} · ${esc(p.npc.role || '')}</div>
-<ul class="xq-s">${p.steps.map((s, i) => `<li class="${i < a.s ? 'ok' : ''}"><i></i>${esc(i === a.s ? stepText(p) : s.t || (s.k === 'back' ? '回去找' + p.npc.n : ''))}</li>`).join('')}</ul>
-<div class="xq-f">${at ? `<span class="xq-at">📍 ${esc(at.n || '')}${dist(at.x, at.z) != null ? ' · ' + fmtD(dist(at.x, at.z)) : ''}</span>` : ''}${Object.keys(S.bag).filter(k => S.bag[k] === p.id).map(k => `<span class="xq-at">🎒 ${esc(k)}</span>`).join('')}</div>
+${finds(p,a.f)}<ul class="xq-s">${p.steps.map((s, i) => `<li class="${i < a.s ? 'ok' : ''}"><i></i>${esc(i === a.s ? stepText(p) : s.t || (s.k === 'back' ? '回去找' + p.npc.n : ''))}</li>`).join('')}</ul>
+<div class="xq-f">${at ? `<span class="xq-at">📍 ${esc(at.n || '')}${dist(at.x, at.z) != null ? ' · ' + fmtD(dist(at.x, at.z)) : ''}</span>` : ''}${Object.keys(S.bag).filter(k => S.bag[k] === p.id).map(k => `<span class="xq-at">${mini(findURL(k)) || '🎒'} ${esc(k)}</span>`).join('')}</div>
 <div class="xq-btn">${on ? '<button class="b2" disabled>正在追踪</button>' : `<button class="b2" data-xp="track:tp:${p.id}">追踪</button>`}<button class="b2" data-tp="drop:${p.id}">放下</button></div></article>`;
     }
     const open = LIST.filter(p => p.av0 && !S.acc[p.id]).map(p => ({p, d: dist(p.hx, p.hz)})).sort((x, y) => (x.d || 0) - (y.d || 0)).slice(0, 8);
@@ -390,7 +399,7 @@ export async function makeTaskPoints(ctx, api = {}) {
     for (const {p, d} of open) {
       const r = p.reward || {};
       h += `<article class="xq"><div class="xq-top"><span class="xq-tag k">${esc(tagOf(p))}</span><span class="xq-r">${esc(rewardText(p))}</span></div>
-<h3 class="xq-t">${esc(p.n)}</h3><p class="xq-d">${esc(p.npc.n)}：「${esc(p.npc.say)}」</p>
+<h3 class="xq-t">${esc(p.n)}</h3>${finds(p)}<p class="xq-d">${esc(p.npc.n)}：「${esc(p.npc.say)}」</p>
 <div class="xq-f"><span class="xq-at">📍 ${esc(p.npc.n)} · ${fmtD(d)}</span></div><div class="xq-btn"><button class="b1" data-tp="nav:${p.id}">带我去 ›</button></div></article>`;
     }
     const later = LIST.filter(p => !S.acc[p.id] && cooling(p) === 0 && !timeOK(p)).length;

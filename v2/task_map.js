@@ -1,4 +1,14 @@
 // 地图与任务规则分开：两张地图共用标记数据、命中框和图标；不为每个任务建DOM或贴图。
+const symbols = {food:'poi_food',shop:'poi_shop',hotel:'poi_hotel',sight:'poi_scenic',edu:'poi_school',med:'poi_hospital',bank:'poi_bank',trans:'poi_transit',gov:'poi_gov',fuel:'poi_fuel',charge:'poi_charge',door:'ent_door',ferry:'ent_boat',cable:'ent_cable'};
+const images=new Map();
+// 图集按可见类别取图。首次解码前保留原有符号和点击范围。
+export function mapArt(g,key,x,y,r){
+ if(!Object.hasOwn(symbols,key))return false;
+ let pic=images.get(key);
+ if(!pic){pic=new Image();pic.src='../assets/ui/map/'+symbols[key]+'.png';images.set(key,pic)}
+ if(!pic.naturalWidth)return false;
+ g.drawImage(pic,x-r,y-r,2*r,2*r);return true
+}
 export const TASK_STYLES={money:{color:'#bb6a21',label:'金钱'},item:{color:'#287b68',label:'道具'},clue:{color:'#7551a1',label:'线索'}};
 export function mapTasks(ctx){return [...(ctx.taskpoints?.mapEntries?.()||[]),...(ctx.daily?.mapEntries?.()||[])];}
 export function taskGlyph(g,kind,x,y,r){

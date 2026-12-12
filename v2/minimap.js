@@ -1,10 +1,11 @@
-import {drawBusMap} from './bus_map.js?v=834';
-import {mapTasks,drawTaskMarks} from './task_map.js?v=834';
+import {mapArt} from './task_map.js?v=835';
+import {drawBusMap} from './bus_map.js?v=835';
+import {mapTasks,drawTaskMarks} from './task_map.js?v=835';
 // 地图：右上角小地图 + 按 M（或点小地图）打开的大地图，样子照着高德的二维地图
 // 小地图：步行/开车时车头朝上跟着转，俯瞰时上北下南，只标大地名和路名
 // 大地图：拖动平移、滚轮/双击/双指缩放；地名按缩放分级出现（区 → 街道、山、湖 → 社区、景点、学校 → 商店、餐馆、公交站），
 //         路名顺着路写；点一下弹出地点卡片，可以"去这里"；左上角能搜地名和路名
-import {ENTRANCES} from './entrances.js?v=834';
+import {ENTRANCES} from './entrances.js?v=835';
 // 入口图标（UI设计 U6）：门 = 橙色、轮渡 = 蓝色、缆车 = 青色；A 塔电梯在商场里面，并到商场正门那个图标上
 const ENT_IC = {door: ['#ff7a45', '门'], ferry: ['#2f8fe0', '船'], cable: ['#16a6a0', '缆']};
 const ENT_SHOW = ENTRANCES.filter(e => e.kind !== 'lift').map(e => {
@@ -197,8 +198,8 @@ export async function makeMinimap(ctx) {
       boxes.push([x0 - M / 2, y0 - M / 3, x1 + M / 2, y1 + M / 3]); nLab++;
       placed.push({it, x0, y0, x1, y1});
       if (S.ic) {
-        g.beginPath(); g.arc(sx, sy, ic / 2, 0, 6.2832); g.fillStyle = S.c; g.fill(); g.lineWidth = 1.5 * dpr; g.strokeStyle = '#fff'; g.stroke();
-        g.font = `bold ${fs * .78}px "PingFang SC","Microsoft YaHei",sans-serif`; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText(S.ic, sx, sy + .5 * dpr);
+        if(!mapArt(g,it.cat,sx,sy,ic*.63)){g.beginPath(); g.arc(sx, sy, ic / 2, 0, 6.2832); g.fillStyle = S.c; g.fill(); g.lineWidth = 1.5 * dpr; g.strokeStyle = '#fff'; g.stroke();
+        g.font = `bold ${fs * .78}px "PingFang SC","Microsoft YaHei",sans-serif`; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText(S.ic, sx, sy + .5 * dpr);}
         g.font = `${fs}px "PingFang SC","Microsoft YaHei",sans-serif`; g.textAlign = 'left';
         g.lineWidth = 3 * dpr; g.strokeStyle = 'rgba(255,255,255,.95)'; g.fillStyle = S.c; halo(txt, sx + ic / 2 + 3 * dpr, sy);
       } else {
@@ -238,9 +239,9 @@ export async function makeMinimap(ctx) {
     for (const q of ENT_SHOW) {
       const [ex, ey] = proj(q.x, q.z), s = o.big ? 11 * dpr : 8.5 * dpr;
       if (ex < -s || ey < -s || ex > Wc + s || ey > Hc + s) continue;
-      g.beginPath(); if (g.roundRect) g.roundRect(ex - s, ey - s, 2 * s, 2 * s, s * .45); else g.rect(ex - s, ey - s, 2 * s, 2 * s);
+      if(!mapArt(g,q.e.kind==='board'?q.e.scene:'door',ex,ey,s*1.18)){g.beginPath(); if (g.roundRect) g.roundRect(ex - s, ey - s, 2 * s, 2 * s, s * .45); else g.rect(ex - s, ey - s, 2 * s, 2 * s);
       g.fillStyle = q.ic[0]; g.fill(); g.lineWidth = 2 * dpr; g.strokeStyle = '#fff'; g.stroke();
-      g.font = `900 ${s * 1.15}px "PingFang SC","Microsoft YaHei",sans-serif`; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText(q.ic[1], ex, ey + .5 * dpr);
+      g.font = `900 ${s * 1.15}px "PingFang SC","Microsoft YaHei",sans-serif`; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText(q.ic[1], ex, ey + .5 * dpr);}
       if (o.big && mcss < 6) {
         const fs = 12.5 * dpr; g.font = `bold ${fs}px "PingFang SC","Microsoft YaHei",sans-serif`; g.textAlign = 'left';
         g.lineWidth = 3.2 * dpr; g.strokeStyle = 'rgba(255,255,255,.96)'; g.fillStyle = '#2b3242'; halo(q.e.name, ex + s + 4 * dpr, ey);
@@ -250,8 +251,8 @@ export async function makeMinimap(ctx) {
     // 插队3补能站：运行时安全车位，大小地图使用同一组位置；不写入路网。
     for (const q of ctx.vehicleEnergy?.stations || []) {if (!q.ready) continue; const [x, y] = proj(q.x, q.z), r = (o.big ? 11 : 9) * dpr;
       if (x < -r || y < -r || x > Wc + r || y > Hc + r) continue; const cat = q.type === 'fuel' ? 'fuel' : 'charge', S = CAT[cat];
-      g.fillStyle = S.c; g.strokeStyle = '#fff'; g.lineWidth = 2 * dpr; g.beginPath(); g.roundRect(x-r,y-r,r*2,r*2,3*dpr); g.fill(); g.stroke();
-      g.font = `bold ${r*1.35}px "Microsoft YaHei"`; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText(S.ic,x,y+.5*dpr);
+      if(!mapArt(g,cat,x,y,r*1.18)){g.fillStyle = S.c; g.strokeStyle = '#fff'; g.lineWidth = 2 * dpr; g.beginPath(); g.roundRect(x-r,y-r,r*2,r*2,3*dpr); g.fill(); g.stroke();
+      g.font = `bold ${r*1.35}px "Microsoft YaHei"`; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText(S.ic,x,y+.5*dpr);}
       placed.push({it:{n:q.name,cat,x:q.x,z:q.z},x0:x-r,y0:y-r,x1:x+r,y1:y+r});
       if (o.big && mcss < 6) {g.font = `bold ${12*dpr}px "Microsoft YaHei"`;g.textAlign='left';g.strokeStyle='#fff';g.fillStyle=S.c;halo(q.name,x+r+4*dpr,y);}
     }
