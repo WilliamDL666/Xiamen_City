@@ -1,7 +1,8 @@
 // 街景：人行道抬高 + 路缘石、树池、街具、红绿灯、公交站（真实站名）、路边停车、车流、行人
+import {refinedStreet,graniteCurb} from './street_finish.js?v=807';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=806';
-import {makeLooks} from './looks.js?v=806';
+import {makeToy} from './toy.js?v=807';
+import {makeLooks} from './looks.js?v=807';
 
 export async function makeStreet(ctx, onp) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL} = ctx;
@@ -13,7 +14,7 @@ export async function makeStreet(ctx, onp) {
 
   // ---------- 材质 ----------
   const paveD = img('concrete_pavement'), paveN = img('concrete_pavement', 'nor', false);
-  const sideMat = new THREE.MeshStandardMaterial({map: paveD, normalMap: paveN, roughness: .92, color: '#d6d3cc'});
+  const sideMat = new THREE.MeshStandardMaterial({map: paveD, normalMap: paveN, roughness: .91, color: refinedStreet?'#dadbd8':'#d6d3cc'});
   // 人行道、路缘石夜里也吃灯光图
   // litSh：着色器里加「路灯灯光图」：夜里 = 自身颜色 × 脚下灯光图 × k + 自身颜色 × fill（fill：不在路灯下也看得出人形）
   const litSh = (s, k = 2.2, fill = 0) => {s.uniforms.tLight = U.tLight; s.uniforms.uLB = U.uLB; s.uniforms.uNight = U.uNight;
@@ -23,7 +24,7 @@ export async function makeStreet(ctx, onp) {
     m.customProgramCacheKey = () => 'lit' + m.uuid;};
   lit(sideMat);
   paveD.repeat.set(1, 1);
-  const curbMat = new THREE.MeshStandardMaterial({map: img('granite_tile'), color: '#d9d6cf', roughness: .7});
+  const curbMat = new THREE.MeshStandardMaterial({map: refinedStreet?graniteCurb(cv,ctex):img('granite_tile'), color: refinedStreet?'#f9f8f5':'#d9d6cf', roughness: .7});
   lit(curbMat);
   const vcMat = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .6, metalness: .1});
   const sideGlow = c => {};
@@ -95,9 +96,19 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
           const ya = ground(ax, az), yb = ground(bx, bz), h = .17, w = .22;
           // 立面（朝马路）+ 顶面
           const f = [[ax, ya - .05, az], [bx, yb + h, bz], [bx, yb - .05, bz], [ax, ya - .05, az], [ax, ya + h, az], [bx, yb + h, bz]];
-          for (const q of f) {pos.push(...q); nrm.push(-nx, 0, -nz); uv.push((q[0] + q[2]) / 2, q[1] * 2);}
+          for (let k = 0; k < 6; k++) {
+            const q = f[k];
+            pos.push(...q); nrm.push(-nx, 0, -nz);
+            if (refinedStreet) {
+              const start = k === 0 || k === 3 || k === 4, top = k === 1 || k === 4 || k === 5;
+              uv.push((start ? t0 : t1) * L, top ? .493 : .02);
+            } else uv.push((q[0] + q[2]) / 2, q[1] * 2);
+          }
           const t = [[ax, ya + h, az], [bx + nx * w, yb + h, bz + nz * w], [bx, yb + h, bz], [ax, ya + h, az], [ax + nx * w, ya + h, az + nz * w], [bx + nx * w, yb + h, bz + nz * w]];
-          for (const q of t) {pos.push(...q); nrm.push(0, 1, 0); uv.push(q[0] / 1.5, q[2] / 1.5);}
+          for (const q of t) {pos.push(...q); nrm.push(0, 1, 0); if(refinedStreet){
+            const u=q[0]-a[0],v=q[2]-a[1];
+            uv.push((u*dx+v*dz)/L,.51+(u*nx+v*nz)*2);
+          }else uv.push(q[0] / 1.5, q[2] / 1.5);}
         }
       }
     });
@@ -175,7 +186,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   const CARG = {};
   for (const n of new Set(CARN)) {const [k, col] = CDEF[n]; const g = mergeGeometries(TOYS.bake(TOYS.vehicle(k, col))); CARG[n] = {g, mat: carMat};}
   // 生图建模（汽车第二批）：街上车流换成 assets/cars 的街车模型（street_cars.js：每款近 / 远两档实例化、BRT 高架、观光车、共享单车）；模型读好之前先用上面的玩具车
-  const SCAR = (await import('./street_cars.js?v=806')).makeStreetCars(ctx, {ST, ground});
+  const SCAR = (await import('./street_cars.js?v=807')).makeStreetCars(ctx, {ST, ground});
   Object.assign(CLEN, SCAR.CLEN);
   onp?.(.3);
   // 路边停车（每块近景）
@@ -660,11 +671,15 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
     const lowM = new THREE.MeshStandardMaterial({map: leafTex('#3f6e2c', [['#4f8a3a', .7], ['#2e5a22', .6], ['#5a9a42', .4]]), roughness: .9, side: THREE.DoubleSide});   // 主辅路绿化带外圈：矮绿灌木
     // 环岛路靠海路缘的花坛：红、黄、玫红的小花点在绿叶上（百度街景 环岛南路书法广场段）
     // 花点要大、不让玩具风模糊处理（模糊后红黄混成一片橙）
-    const flowerTex = (() => {const [c, g] = cv(256, 256); g.fillStyle = '#3f8a34'; g.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 500; i++) {g.fillStyle = ['#4fa040', '#2f6e28'][i % 2]; g.beginPath(); g.ellipse(rr(0, 256), rr(0, 256), rr(5, 10), rr(3, 7), rr(0, 3.14), 0, 7); g.fill();}
-      for (let i = 0; i < 110; i++) {const x = rr(0, 256), y = rr(0, 256), r = rr(10, 18), col = ['#ff2a3a', '#ffd21e', '#ff5aa8', '#ff8a1c', '#ffffff'][Math.floor(rnd() * 4.3)]; g.fillStyle = col; for (let k = 0; k < 5; k++) {g.beginPath(); g.arc(x + Math.cos(k * 1.257) * r * .55, y + Math.sin(k * 1.257) * r * .55, r * .5, 0, 7); g.fill();} g.fillStyle = '#ffe9a0'; g.beginPath(); g.arc(x, y, r * .25, 0, 7); g.fill();}
+    const flowerTex = (() => {const [c, g] = cv(256, 256); g.fillStyle = refinedStreet ? '#385a30' : '#3f8a34'; g.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 500; i++) {g.fillStyle = (refinedStreet ? ['#68864a', '#294a29'] : ['#4fa040', '#2f6e28'])[i % 2]; g.beginPath(); g.ellipse(rr(0, 256), rr(0, 256), rr(5, 10), rr(3, 7), rr(0, 3.14), 0, 7); g.fill();}
+      for (let i = 0; i < 110; i++) {const x = rr(0, 256), y = rr(0, 256), r = refinedStreet ? rr(2.4, 6.1) : rr(10, 18), col = (refinedStreet ? ['#bb2c49','#eab450','#df5570','#cf5132','#fff1d1'] : ['#ff2a3a', '#ffd21e', '#ff5aa8', '#ff8a1c', '#ffffff'])[Math.floor(rnd() * 4.3)]; g.fillStyle = col; for (let k = 0; k < 5; k++) {g.beginPath(); g.arc(x + Math.cos(k * 1.257) * r * .55, y + Math.sin(k * 1.257) * r * .55, r * .5, 0, 7); g.fill();} g.fillStyle = '#ffe9a0'; g.beginPath(); g.arc(x, y, r * .25, 0, 7); g.fill();}
       const t = ctex(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;})();
     const flowerM = new THREE.MeshStandardMaterial({map: flowerTex, roughness: .9, side: THREE.DoubleSide}); flowerM.userData.noToy = true;
+    if (refinedStreet) {
+      for (const m of [hedgeM, lowM, redM]) m.userData.noToy = true;
+      redM.color.set('#c4cabe');
+    }
     const MEDG = [];
     for (const {r, g: gl, h, f} of cells.values()) {const grp = new THREE.Group(); grp.userData.indoorHide = true;
       for (const [arr, mt] of [[r, redM], [gl, lowM], [h, hedgeM], [f, flowerM]]) {

@@ -1,7 +1,8 @@
 // 城市：按 256 米一块读数据，造地形（路面/人行道/绿地画进地块贴图）、楼（自动立面）、标线、斑马线、树、路灯
+import {refinedStreet, archFrond, palmTexture, leafShade, chunkHoleCount, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=807';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeResBld} from './resbld.js?v=806';
-import {fixBld, extraBld} from './city_hfix.js?v=806';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
+import {makeResBld} from './resbld.js?v=807';
+import {fixBld, extraBld} from './city_hfix.js?v=807';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
 
 export async function makeCity(ctx) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL, TL, MAXANI} = ctx;
@@ -25,15 +26,20 @@ export async function makeCity(ctx) {
       g.fillStyle = `rgb(${a[0] + (b[0] - a[0]) * f | 0},${a[1] + (b[1] - a[1]) * f | 0},${a[2] + (b[2] - a[2]) * f | 0})`; g.fillRect(x, y + r, w, 1.6);
     }
   }
-  const TOYF = true;   // 玩具风立面：干净、没有污渍和防盗网
+  const TOYF = !refinedStreet;   // 玩具风立面：干净、没有污渍和防盗网
   function facade(kind, v) {
+    // 窗色、雨痕走独立序列，切换精修不改变后续城市生成的随机数。
+    let detailSeed = 37 + v * 91 + kind.length * 73;
+    const detailRnd = () => (detailSeed = detailSeed * 16807 % 2147483647) / 2147483647;
+    const detailRange = (a, b) => a + (b - a) * detailRnd();
+    const glassTones = ['#708593','#647989','#7a909c','#78756c','#77909c','#6e8491'];
     const S = 1024, k = S / 512;
     const [c, g] = cv(S, S), [m, gm] = cv(S, S);
     const [bays, floors, bw, fh] = CFG[kind], cw = S / bays, rh = S / floors;
     const MK = {w: '#ff0000', a: '#000000', g: '#00ffff', n: '#00ff00', d: '#000000'};
     const R = (x, y, w, h, col, l = 'a') => {if (col.stops) vgrad(g, x, y, w, h, col.stops); else {g.fillStyle = col; g.fillRect(x, y, w, h);} gm.fillStyle = MK[l]; gm.fillRect(x, y, w, h);};
-    const tone = (x, y, w, h, col) => {if (TOYF && /rgba\((0,0,0|40,35,30|55,48,40|60,20,10|90,30,20)/.test(col.replace(/ /g, ''))) col = col.replace(/,([\d.]+)\)$/, (m, a) => ',' + (parseFloat(a) * .35).toFixed(3) + ')'); g.fillStyle = col; g.fillRect(x, y, w, h);};   // 玩具风：阴影、污渍、雨痕淡到三分之一          // 只改颜色：墙上的阴影、污渍（仍然被染色）
-    const glassG = () => TOYF ? ({stops: [[0, '#d2ecfc'], [.5, '#a2d2f2'], [1, '#7cb6e2']]}) : ({stops: [[0, '#aec3cf'], [.35, pick(['#4a5862', '#3c4952', '#56646d', '#4b443b', '#5d6a70', '#40505a'])], [1, '#20272c']]});
+    const tone = (x, y, w, h, col) => {if (/rgba\((0,0,0|40,35,30|55,48,40|60,20,10|90,30,20)/.test(col.replace(/ /g, ''))) col = col.replace(/,([\d.]+)\)$/, (m, a) => ',' + (parseFloat(a) * (TOYF ? .35 : .72)).toFixed(3) + ')'); g.fillStyle = col; g.fillRect(x, y, w, h);};   // 玩具风：阴影、污渍、雨痕淡到三分之一          // 只改颜色：墙上的阴影、污渍（仍然被染色）
+    const glassG = () => TOYF ? ({stops: [[0, '#d2ecfc'], [.5, '#a2d2f2'], [1, '#7cb6e2']]}) : ({stops: [[0, '#aec3cf'], [.35, glassTones[Math.floor(detailRnd()*glassTones.length)]], [1, '#414e56']]});
     // 一扇窗：墙上的凹进阴影、窗框、玻璃、竖梃、窗台、窗台下雨痕
     // 玩具风窗户：圆角白框、浅天蓝玻璃（上浅下深一点）、一道斜白高光，没有防盗网和雨痕
     const rr_ = (x, y, w, h, r, col, l) => {for (const [cc, fill] of [[g, col], [gm, MK[l]]]) {cc.fillStyle = fill; cc.beginPath(); cc.roundRect(x, y, w, h, r); cc.fill();}};
@@ -57,7 +63,12 @@ export async function makeCity(ctx) {
       g.fillStyle = fc; const nm = o.mul ?? (w > 70 * k ? 2 : 1); for (let i = 1; i <= nm; i++) g.fillRect(x + w * i / (nm + 1) - 1.5 * k, y, 3 * k, h);
       if (o.tr) g.fillRect(x, y + h * .28, w, 3 * k);
       if (o.sill !== false) {R(x - f - 3 * k, y + h + f, w + 2 * f + 6 * k, 4 * k, o.sillc || '#e6e4de', 'd'); tone(x - f - 3 * k, y + h + f + 4 * k, w + 2 * f + 6 * k, 5 * k, 'rgba(0,0,0,.12)');
-        for (let s = 0; s < 3; s++) tone(x + rr(0, w), y + h + f + 9 * k, rr(2, 5) * k, rr(15, 60) * k, 'rgba(40,35,30,.06)');}
+        for (let s = 0; s < 3; s++) tone(x + detailRange(0, w), y + h + f + 9 * k, detailRange(2, 5) * k, detailRange(15, 60) * k, 'rgba(40,35,30,.06)');}
+      // 老街窗台下的阴影、窗框内衬和玻璃反光烘入原图集，不增加窗户网格。
+      const trim = kind==='old' || kind==='mn';
+      tone(x,y+h-2*k,w,2*k,'rgba(255,252,239,.26)');
+      tone(x-f,y-f,w+2*f,k,'rgba(255,251,232,.5)');
+      if(trim)tone(x-f,y+h+f+4*k,w+2*f,2*k,'rgba(44,38,33,.22)');
       if (o.grille && !TOYF) {   // 防盗网（玩具风不画）
         g.strokeStyle = 'rgba(60,62,64,.9)'; g.lineWidth = 2 * k; gm.strokeStyle = '#000'; gm.lineWidth = 2 * k;
         const px = x - 8 * k, pw = w + 16 * k, py = y - 6 * k, ph = h + 14 * k;
@@ -83,7 +94,7 @@ export async function makeCity(ctx) {
     const ac = (x, y, w = cw * .17) => {R(x, y, w, w * .7, '#e4e5e2', 'd'); g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.arc(x + w * .35, y + w * .35, w * .24, 0, 7); g.fill(); g.fillStyle = 'rgba(0,0,0,.15)'; g.fillRect(x, y + w * .7, w, 3 * k); R(x - 2 * k, y + w * .7, w + 4 * k, 2 * k, '#888', 'd');};
     const rail = (x, y, w, h, col = TOYF ? '#ffffff' : 'rgba(60,62,64,.9)') => {g.fillStyle = col; gm.fillStyle = '#000'; for (const cc of [g, gm]) {cc.fillRect(x, y, w, 3 * k); cc.fillRect(x, y + h - 2 * k, w, 2 * k); for (let xx = x; xx <= x + w; xx += 7 * k) cc.fillRect(xx, y, 1.6 * k, h);}};
     const tiles = (step, a) => {g.fillStyle = `rgba(0,0,0,${a})`; for (let y = 0; y < S; y += step * k) g.fillRect(0, y, S, 1); for (let x = 0; x < S; x += step * k) g.fillRect(x, 0, 1, S);};
-    const stains = n => {if (TOYF) return;for (let q = 0; q < n; q++) {g.fillStyle = `rgba(${rnd() < .6 ? '55,48,40' : '255,255,255'},${rr(.02, .07)})`; g.beginPath(); g.ellipse(rr(0, S), rr(0, S), rr(10, 70) * k, rr(6, 45) * k, 0, 0, 7); g.fill();}};
+    const stains = n => {if (TOYF) return;n=Math.round(n*.32);for (let q = 0; q < n; q++) {g.fillStyle = `rgba(${detailRnd() < .6 ? '55,48,40' : '255,255,255'},${detailRange(.02, .07)})`; g.beginPath(); g.ellipse(detailRange(0, S), detailRange(0, S), detailRange(10, 70) * k, detailRange(6, 45) * k, 0, 0, 7); g.fill();}};
     const floorLine = (y, col = 'rgba(0,0,0,.07)', h = 3) => tone(0, y, S, h * k, col);
     R(0, 0, S, S, '#ffffff', 'w');
     const F = (fn) => {for (let f = 0; f < floors; f++) for (let b = 0; b < bays; b++) fn(b * cw, S - (f + 1) * rh, b, f);};
@@ -402,7 +413,7 @@ float SD=floor(vTint.a*997.+.5);
   function terrainMat(s1, s2, i, j, size = CH) {
     const m = new THREE.MeshStandardMaterial({roughness: .92, metalness: 0});
     m.onBeforeCompile = s => {
-      Object.assign(s.uniforms, {tLight: U.tLight, uLB: U.uLB, tS1: {value: s1}, tS2: {value: s2}, uChunk: {value: new THREE.Vector3(i * CH, j * CH, size)}, uNight: U.uNight, uSand: U.uSand, uHoleA: TH.A, uHoleB: TH.B, uHoleN: TH.n});
+      Object.assign(s.uniforms, {tLight: U.tLight, uLB: U.uLB, tS1: {value: s1}, tS2: {value: s2}, uChunk: {value: new THREE.Vector3(i * CH, j * CH, size)}, uNight: U.uNight, uSand: U.uSand, uHoleA: TH.A, uHoleB: TH.B, uHoleN: refinedStreet ? chunkHoleCount(TH, i * CH, j * CH, size) : TH.n});
       for (const k in TX) s.uniforms['t_' + k] = {value: TX[k]};
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
@@ -411,20 +422,22 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
 vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
         .replace('#include <map_fragment>', `for(int i=0;i<32;i++){if(i>=uHoleN)break;vec2 d=vW.xz-uHoleA[i].xy;vec2 l=vec2(d.x*uHoleA[i].w-d.y*uHoleA[i].z,d.x*uHoleA[i].z+d.y*uHoleA[i].w);if(abs(l.x)<uHoleB[i].x&&abs(l.y)<uHoleB[i].y)discard;}   /* 地铁出入口：挖洞 */
 {vec2 su=(vW.xz-uChunk.xy)/uChunk.z;vec3 s1=texture2D(tS1,su).rgb,s2=texture2D(tS2,su).rgb;
- vec2 p=vW.xz;float big=n2(p*.013)*.6+n2(p*.05)*.4;
+ vec2 p=vW.xz;float broad=n2(p*.013);float big=broad*.6+n2(p*.05)*.4;
  float a=s1.r,sw=s1.g*(1.-a),gr=s1.b*(1.-a)*(1.-sw),fo=s2.r*(1.-a)*(1.-sw),sa=s2.g*(1.-a),sp=s2.b*(1.-a);
- vec3 base=mix(mix(T(t_pave,p/3.)*.88,T(t_wall,p/5.)*.92,.35+.3*n2(p*.03)),vec3(.55,.53,.5),.22);   /* 玩具风：楼间空地浅暖灰 */
+ vec3 paving=T(t_pave,p/2.6);
+ vec3 base=mix(mix(${refinedStreet?'paving':'T(t_pave,p/3.)'}*.88,T(t_wall,p/5.)*.92,.35+.3*${refinedStreet?'broad':'n2(p*.03)'}),vec3(.55,.53,.5),.22);   /* 玩具风：楼间空地浅暖灰 */
  float hill=smoothstep(28.,45.,vW.y);vec3 green=${OLDLOOK ? 'mix(T(t_grass,p/9.)*vec3(.5,1.,1.45),vec3(.075,.24,.04),.35)' : 'mix(T(t_grass,p/9.)*vec3(.62,1.,1.05),vec3(.085,.215,.045),.35)'}*mix(1.,.82,hill);   /* 玩具风：草地往饱满的亮绿靠，纹理只留一点 */   /* 贴图本身偏枯黄：拉成卫星图上厦门绿地的颜色（草坪偏亮绿，山上林下更暗） */
  vec3 c=mix(base,green,max(hill,0.));
  c=mix(c,T(t_sand,p/5.),sa);
  c=mix(c,green*mix(.85,1.1,big),gr);
  float spw=min(1.,s2.b*2.2)*(1.-a);c=mix(c,vec3(.055,.17,.045)*mix(.85,1.15,n2(p*.3)),spw*step(s2.b,.75));c=mix(c,vec3(.42,.075,.05),spw*step(.75,s2.b));   /* 线性颜色：草坪深绿、跑道砖红 */
- c=mix(c,mix(T(t_gran,p/2.4)*.95,vec3(.7,.6,.54),.2),fo);   /* 玩具风：步行街、广场是暖米粉色砖 */
- c=mix(c,mix(T(t_pave,p/2.6)*.95,vec3(.6,.57,.55),.15),sw);   /* 人行道：浅暖灰砖 */
- vec3 as=mix(T(t_asph,p/6.)*.55,vec3(.16,.16,.16),.25)*mix(.92,1.05,big);   /* 玩具风：路面是干净的中灰，裂缝几乎看不见 */
+ c=mix(c,mix(T(t_gran,p/2.4)*.95,${refinedStreet?'vec3(.53,.51,.47),.11':'vec3(.7,.6,.54),.2'}),fo);
+ c=mix(c,mix(paving*.95,vec3(.6,.57,.55),.15),sw);   /* 人行道：浅暖灰砖 */
+ vec3 aggregate=T(t_asph,p/6.);
+ vec3 as=${refinedStreet?'mix(aggregate*vec3(.44,.47,.51),vec3(.124,.136,.149),.27)*mix(.86,1.12,big)':'mix(aggregate*.55,vec3(.16,.16,.16),.25)*mix(.92,1.05,big)'};
  c=mix(c,as,a);
  c*=mix(.9,1.06,big);
- gRough=mix(.95,.82,a)-a*uNight*.3;
+ gRough=${refinedStreet?'mix(.89,clamp(.88-aggregate.g*.29,.66,.88),a)-a*uNight*.13':'mix(.95,.82,a)-a*uNight*.3'};
  {vec3 q=mix(vec3(.6,.7,.5),vec3(.5,.64,.4),max(hill,0.));            /* 沙盘：陆地浅绿，山上深一点 */
   q=mix(q,vec3(.86,.8,.62),sa);q=mix(q,vec3(.46,.62,.38),gr);
   q=mix(q,vec3(.5,.68,.42),spw*step(s2.b,.75));q=mix(q,vec3(.85,.55,.5),spw*step(.75,s2.b));
@@ -500,7 +513,19 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     const B = mat => {let b = buckets.get(mat); if (!b) {b = {pos: [], nrm: [], uv: [], tint: [], col: [], bh: [], lay: []}; buckets.set(mat, b);} return b;};
     let LAY = 0;
     let BH = [0, 10];
+    const packed = far && refinedStreet ? farWalls(THREE, list) : null;
     const quad = (b, ax, az, bx, bz, y0, y1, u0, u1, v0, v1, nx, nz, tint) => {
+      if (packed) return packed.quad(ax,az,bx,bz,y0,y1,u0,u1,v0,v1,nx,nz,tint,BH,LAY);
+      if (refinedStreet) {
+        // 同一面墙的两片三角形共享对角线。相邻墙面仍分开，保留各自的法线、楼高和 UV。
+        b.pos.push(ax, y0, az, bx, y1, bz, bx, y0, bz, ax, y1, az);
+        b.uv.push(u0, v0, u1, v1, u1, v0, u0, v1);
+        for (let k = 0; k < 4; k++) {
+          b.nrm.push(nx, 0, nz); b.tint.push(tint[0], tint[1], tint[2], tint[3]);
+          b.bh.push(BH[0], BH[1]); b.lay.push(LAY);
+        }
+        return;
+      }
       b.pos.push(ax, y0, az, bx, y1, bz, bx, y0, bz, ax, y0, az, ax, y1, az, bx, y1, bz);
       for (let k = 0; k < 6; k++) {b.nrm.push(nx, 0, nz); b.tint.push(...tint); b.bh.push(BH[0], BH[1]); b.lay.push(LAY);}
       b.uv.push(u0, v0, u1, v1, u1, v0, u0, v0, u0, v1, u1, v1);
@@ -617,14 +642,27 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     }
     const out = [];
     for (const [mat, b] of buckets) {
-      if (!b.pos.length) continue;
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
-      if (b.nrm.length) geo.setAttribute('normal', new THREE.Float32BufferAttribute(b.nrm, 3)); else geo.computeVertexNormals();
-      if (b.uv.length) geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
-      if (b.tint.length) {geo.setAttribute('tint', new THREE.Float32BufferAttribute(b.tint, 4)); geo.setAttribute('bh', new THREE.Float32BufferAttribute(b.bh, 2)); geo.setAttribute('lay', new THREE.Float32BufferAttribute(b.lay, 1));}
-      if (b.col.length) geo.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
-      if (!b.nrm.length) geo.computeVertexNormals();
+      const packedWall = mat === WALL && packed;
+      if (packedWall) {
+        if (!packed.finish(geo)) continue;
+      } else {
+        if (!b.pos.length) continue;
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
+        if (b.nrm.length) geo.setAttribute('normal', new THREE.Float32BufferAttribute(b.nrm, 3)); else geo.computeVertexNormals();
+        if (b.uv.length) geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
+        if (b.tint.length) {geo.setAttribute('tint', new THREE.Float32BufferAttribute(b.tint, 4)); geo.setAttribute('bh', new THREE.Float32BufferAttribute(b.bh, 2)); geo.setAttribute('lay', new THREE.Float32BufferAttribute(b.lay, 1));}
+        if (b.col.length) geo.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
+      }
+      if (refinedStreet && mat === WALL) {
+        const n = geo.attributes.position.count;
+        const index = n < 65536 ? new Uint16Array(n / 4 * 6) : new Uint32Array(n / 4 * 6);
+        for (let v = 0, i = 0; v < n; v += 4) {
+          index[i++] = v; index[i++] = v + 1; index[i++] = v + 2;
+          index[i++] = v; index[i++] = v + 3; index[i++] = v + 1;
+        }
+        geo.setIndex(new THREE.BufferAttribute(index, 1));
+      }
       const mesh = new THREE.Mesh(geo, mat);
       mesh.castShadow = mesh.receiveShadow = true;
       out.push(mesh);
@@ -870,6 +908,15 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   })();
   const lineMat = new THREE.MeshStandardMaterial({color: '#ffffff', map: paintTex, alphaTest: .5, roughness: .86, metalness: 0, vertexColors: true});
   lineMat.userData.noToy = true;
+  // 反光标线在暗处仍有细微的暖白回光，保留白漆本身的磨损和黄线颜色。
+  if (refinedStreet) {
+    lineMat.onBeforeCompile = sh => {
+      sh.uniforms.uNight = U.uNight;
+      sh.fragmentShader = 'uniform float uNight;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*uNight*vec3(.086,.081,.071);');
+    };
+    lineMat.customProgramCacheKey=()=>'roadPaintNight';
+  }
   function buildMarks(d) {
     const pos = [], col = [], uv = [];
     const strip = (pts, w, dash, c) => {
@@ -959,44 +1006,67 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
 
   // ================= 树、路灯 =================
   // 玩具风树（宣传图）：圆滚滚的树冠球 + 短粗树干。三种：大圆球、三球一簇、高椭圆
-  const ball = (r, x, y, z, sx = 1, sy = 1, sz = 1) => {const g = new THREE.IcosahedronGeometry(r, 2); g.scale(sx, sy, sz); g.translate(x, y, z); g.deleteAttribute('uv'); return g;};
+  const ball = (r, x, y, z, sx = 1, sy = 1, sz = 1) => {const g = new THREE.IcosahedronGeometry(r, refinedStreet ? 1 : 2); g.scale(sx, sy, sz); g.translate(x, y, z); g.deleteAttribute('uv'); return g;};
   const trunk = (h, r0, r1) => {const t = new THREE.CylinderGeometry(r1, r0, h, 9); t.translate(0, h / 2, 0); t.deleteAttribute('uv'); return t;};
   const TREEV = [
     {leaf: mergeGeometries([ball(2.5, 0, 5.4, 0, 1, .92, 1), ball(1.4, 1.6, 4.4, .6), ball(1.3, -1.4, 4.6, -.8)]), bark: trunk(4.2, .34, .24)},
     {leaf: mergeGeometries([ball(1.9, 0, 6.2, 0), ball(1.7, 1.5, 4.9, .3), ball(1.7, -1.3, 5.0, .9), ball(1.6, .2, 4.8, -1.5)]), bark: trunk(4.6, .3, .2)},
     {leaf: mergeGeometries([ball(1.9, 0, 6.0, 0, 1, 1.55, 1), ball(1.2, 0, 3.9, 0)]), bark: trunk(3.6, .28, .2)},
   ];
-  const leafTex = TL.load('../assets/trees/leaf.png'); leafTex.colorSpace = THREE.SRGBColorSpace; leafTex.anisotropy = 4;
-  const leafMat = new THREE.MeshStandardMaterial({roughness: .72, color: '#3a962a'});   // 玩具风：哑光亮绿，没有树叶贴图
+  if(refinedStreet)for(const v of TREEV)leafShade(THREE,v.leaf,3,5.1,.107);
+  const leafMat = new THREE.MeshStandardMaterial({roughness: refinedStreet ? .8 : .72,vertexColors:refinedStreet,color:refinedStreet?'#588349':'#3a962a'});   // 玩具风：哑光亮绿，没有树叶贴图
   const barkMat = new THREE.MeshStandardMaterial({color: '#6a5442', roughness: .85});
   // 椰子树（鹭江道、演武路）
+  function frond(k,far){
+    const l=new THREE.PlaneGeometry(far?1.85:1.74,5,far?1:2,far?2:4);
+    l.translate(0,2.5,0);
+    archFrond(l,k,far);
+    l.rotateY(k*Math.PI*2/(far?6:9)+(far?0:rr(-.2,.2)));l.translate(1.2,9,0);
+    return l;
+  }
   function palmGeo() {
     const t = new THREE.CylinderGeometry(.18, .32, 9, 6, 6); t.translate(0, 4.5, 0);
     const p = t.attributes.position; for (let i = 0; i < p.count; i++) {const y = p.getY(i); p.setX(i, p.getX(i) + .015 * y * y);} t.computeVertexNormals();
-    const ls = []; for (let k = 0; k < 9; k++) {const l = new THREE.PlaneGeometry(1.7, 5, 2, 5); l.translate(0, 2.5, 0); l.rotateX(Math.PI / 2 - .35); const q = l.attributes.position; for (let i = 0; i < q.count; i++) {const z = q.getZ(i); q.setY(i, q.getY(i) - .09 * z * z);} l.rotateY(k * Math.PI * 2 / 9 + rr(-.2, .2)); l.translate(1.2, 9, 0); ls.push(l);}
+    const ls = []; for (let k = 0; k < 9; k++) {if(refinedStreet){ls.push(frond(k,false));continue;}const l = new THREE.PlaneGeometry(1.7, 5, 2, 5); l.translate(0, 2.5, 0); l.rotateX(Math.PI / 2 - .35); const q = l.attributes.position; for (let i = 0; i < q.count; i++) {const z = q.getZ(i); q.setY(i, q.getY(i) - .09 * z * z);} l.rotateY(k * Math.PI * 2 / 9 + rr(-.2, .2)); l.translate(1.2, 9, 0); ls.push(l);}
     const f = mergeGeometries(ls); f.computeVertexNormals(); return {bark: t, leaf: f};
   }
   TREEV.push(palmGeo());
   const palmLeaf = new THREE.MeshStandardMaterial({color: '#4fae32', side: THREE.DoubleSide, roughness: .7});
+  const nearPalm=refinedStreet?new THREE.MeshStandardMaterial({map:palmTexture(cv,ctex),alphaTest:.34,side:THREE.DoubleSide,roughness:.8}):palmLeaf;
+  if(refinedStreet){palmLeaf.color.set('#567948');barkMat.color.set('#695442');barkMat.userData.noToy=nearPalm.userData.noToy=true;}
   // 远处的树：一个低面数的树冠球 + 树干
-  const farTree = (() => {const c = new THREE.IcosahedronGeometry(2.6, 1); c.scale(1, .92, 1); c.translate(0, 5.4, 0); const t = new THREE.CylinderGeometry(.22, .3, 4, 5); t.translate(0, 2, 0); return {leaf: c, bark: t};})();
-  const farLeafMat = new THREE.MeshStandardMaterial({color: '#3a962a', roughness: .8});
+  const farTree = (() => {const c = new THREE.IcosahedronGeometry(2.6, refinedStreet?0:1); c.scale(1, .92, 1); c.translate(0, 5.4, 0); const t = new THREE.CylinderGeometry(.22, .3, 4, 5); t.translate(0, 2, 0); return {leaf: c, bark: t};})();
+  if(refinedStreet)leafShade(THREE,farTree.leaf,3,5,.04);
+  const farLeafMat = new THREE.MeshStandardMaterial({vertexColors:refinedStreet,color:refinedStreet?'#587f48':'#3a962a',roughness:.8});
+  if(refinedStreet){
+    sandify(nearPalm,'.25,.48,.18',.5);
+    for(const m of [leafMat,farLeafMat,palmLeaf,nearPalm]){
+      const before=m.onBeforeCompile;
+      m.onBeforeCompile=(sh,r)=>{before.call(m,sh,r);sh.uniforms.uCanopyNight=U.uNight;
+        sh.fragmentShader='uniform float uCanopyNight;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*uCanopyNight*vec3(.055,.081,.098);');};
+    }
+  }
   // 地编 降绘制：远处（200~1000 米）的椰子树用低面数版（原来远处也用近处那棵，约 1000 面一棵、四五千棵 → 一百多万面）：5 棱弯树干 + 6 片两段的叶子，约 50 面
   const farPalm = (() => {const t = new THREE.CylinderGeometry(.18, .32, 9, 5, 3); t.translate(0, 4.5, 0); const p = t.attributes.position; for (let i = 0; i < p.count; i++) {const y = p.getY(i); p.setX(i, p.getX(i) + .015 * y * y);} t.computeVertexNormals();
-    const ls = []; for (let k = 0; k < 6; k++) {const l = new THREE.PlaneGeometry(1.9, 5, 1, 2); l.translate(0, 2.5, 0); l.rotateX(Math.PI / 2 - .35); const q = l.attributes.position; for (let i = 0; i < q.count; i++) {const z = q.getZ(i); q.setY(i, q.getY(i) - .09 * z * z);} l.rotateY(k / 6 * Math.PI * 2); l.translate(1.2, 9, 0); ls.push(l);}
+    const ls = []; for (let k = 0; k < 6; k++) {if(refinedStreet){ls.push(frond(k,true));continue;}const l = new THREE.PlaneGeometry(1.9, 5, 1, 2); l.translate(0, 2.5, 0); l.rotateX(Math.PI / 2 - .35); const q = l.attributes.position; for (let i = 0; i < q.count; i++) {const z = q.getZ(i); q.setY(i, q.getY(i) - .09 * z * z);} l.rotateY(k / 6 * Math.PI * 2); l.translate(1.2, 9, 0); ls.push(l);}
     const f = mergeGeometries(ls); f.computeVertexNormals(); return {bark: t, leaf: f};})();
   sandify(leafMat, '.22,.44,.15', .6); sandify(farLeafMat, '.22,.44,.15', .6); sandify(palmLeaf, '.25,.48,.18', .5);   // 沙盘里的树：清新的中绿
+  if (refinedStreet) {
+    for (const v of TREEV.slice(0,3)) v.combined = treeBatch(THREE, mergeGeometries, v, barkMat.color, leafMat.color);
+    farTree.combined = treeBatch(THREE, mergeGeometries, farTree, barkMat.color, farLeafMat.color);
+  }
   // 路灯：灰色灯杆 + 弯臂 + 灯头（夜里亮）
   // 玩具风路灯（宣传图）：圆润的白灯杆、底下一个圆座、顶上弯出去一个圆灯罩
   const lampGeo = (() => {
-    const pole = new THREE.CylinderGeometry(.11, .15, 8.6, 14); pole.translate(0, 4.3, 0);
-    const base = new THREE.CylinderGeometry(.3, .36, .5, 16); base.translate(0, .25, 0);
-    const knob = new THREE.SphereGeometry(.17, 14, 10); knob.translate(0, 8.65, 0);
-    const arm = new THREE.CylinderGeometry(.07, .07, 1.9, 10); arm.rotateZ(Math.PI / 2); arm.translate(.95, 8.7, 0);
-    const cap = new THREE.SphereGeometry(.42, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2); cap.translate(1.95, 8.62, 0);
+    const pole = new THREE.CylinderGeometry(.11, .15, 8.6, refinedStreet ? 8 : 14); pole.translate(0, 4.3, 0);
+    const base = new THREE.CylinderGeometry(.3, .36, .5, refinedStreet ? 10 : 16); base.translate(0, .25, 0);
+    const knob = new THREE.SphereGeometry(.17, refinedStreet ? 8 : 14, refinedStreet ? 5 : 10); knob.translate(0, 8.65, 0);
+    const arm = new THREE.CylinderGeometry(.07, .07, 1.9, refinedStreet ? 6 : 10); arm.rotateZ(Math.PI / 2); arm.translate(.95, 8.7, 0);
+    const cap = new THREE.SphereGeometry(.42, refinedStreet ? 12 : 18, refinedStreet ? 6 : 10, 0, Math.PI * 2, 0, Math.PI / 2); cap.translate(1.95, 8.62, 0);
     return mergeGeometries([pole, base, knob, arm, cap].map(g => {g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g;}));
   })();
-  const headGeo = new THREE.SphereGeometry(.34, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2); headGeo.translate(1.95, 8.64, 0);   // 灯罩底下发光的半球
+  const headGeo = new THREE.SphereGeometry(.34, refinedStreet ? 12 : 16, refinedStreet ? 5 : 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2); headGeo.translate(1.95, 8.64, 0);   // 灯罩底下发光的半球
   // 地编 降绘制：远处（200~1000 米）的路灯低面数版——原来远处也用近处那盏（灯杆 + 灯头约 1000 面、一千多盏 → 一百多万面）：5 棱灯杆 + 方臂 + 小灯罩，约 50 面
   const farLampGeo = (() => {const pole = new THREE.CylinderGeometry(.11, .15, 8.6, 5); pole.translate(0, 4.3, 0); const arm = new THREE.BoxGeometry(1.9, .12, .12); arm.translate(.95, 8.7, 0); const cap = new THREE.CylinderGeometry(.2, .42, .22, 6); cap.translate(1.95, 8.73, 0);
     return mergeGeometries([pole, arm, cap].map(g => {g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g;}));})();
@@ -1004,35 +1074,45 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   const lampMat = new THREE.MeshStandardMaterial({color: '#f3f1ea', metalness: 0, roughness: .5});
   const headMat = new THREE.MeshStandardMaterial({color: '#fff6dc', emissive: '#ffd9a0', emissiveIntensity: 0, roughness: .3});
   ctx.onTod.push(t => {headMat.emissiveIntensity = t.night * 3;});
+  const streetLamp = refinedStreet ? lampMaterial(THREE, U.uNight) : null;
+  const lampNear = refinedStreet ? lampBatch(THREE, mergeGeometries, lampGeo, headGeo) : lampGeo;
+  const lampFar = refinedStreet ? lampBatch(THREE, mergeGeometries, farLampGeo, farHeadGeo) : farLampGeo;
   const tmpO = new THREE.Object3D();
+  const treeKind = t => t[2] === 3 ? 3 : t[2] === 1 ? 1 : t[2] === 2 ? (Math.floor(hsh(t[0], t[1]) * 3)) : (hsh(t[0], t[1]) < .5 ? 0 : 2);
   function buildTrees(d, near) {
+    const batchFar = refinedStreet && !near;
     const out = [];
     const byT = [[], [], [], []];
     for (const t of d.t || []) {
       if (ctx.noTree && ctx.noTree(t[0], t[1], t[3] * (t[2] === 0 ? 1.1 : 1))) continue;   // 室内（商场里）、桥面投影外扩 3 米 + 树冠半径内不长树（第三个参数：树的缩放）
       // 类型：0 林地，1 行道树，2 公园，3 椰子
-      const ty = t[2] === 3 ? 3 : t[2] === 1 ? 1 : t[2] === 2 ? (Math.floor(hsh(t[0], t[1]) * 3)) : (hsh(t[0], t[1]) < .5 ? 0 : 2);
-      byT[ty].push(t);
+      const ty = treeKind(t);
+      // 远景三类阔叶树共用同一套几何和材质，合批后仍按原种类缩放。
+      byT[batchFar && ty !== 3 ? 0 : ty].push(t);
     }
     byT.forEach((arr, ty) => {
       if (!arr.length) return;
       const V = near ? TREEV[ty] : (ty === 3 ? farPalm : farTree);
-      const lm = ty === 3 ? palmLeaf : near ? leafMat : farLeafMat;
-      const im1 = new THREE.InstancedMesh(V.bark, barkMat, arr.length), im2 = new THREE.InstancedMesh(V.leaf, lm, arr.length);
+      const lm = ty === 3 ? (near?nearPalm:palmLeaf) : near ? leafMat : farLeafMat;
+      const im1 = V.combined ? null : new THREE.InstancedMesh(V.bark, barkMat, arr.length);
+      const im2 = new THREE.InstancedMesh(V.combined || V.leaf, lm, arr.length);
       arr.forEach((t, k) => {
-        tmpO.position.set(t[0], ground(t[0], t[1]) - .1, t[1]); tmpO.rotation.set(0, hsh(t[1], t[0]) * 6.28, 0); const s = t[3] * (ty === 0 ? 1.1 : 1); tmpO.scale.set(s, s, s); tmpO.updateMatrix();
-        im1.setMatrixAt(k, tmpO.matrix); im2.setMatrixAt(k, tmpO.matrix);
+        tmpO.position.set(t[0], ground(t[0], t[1]) - .1, t[1]); tmpO.rotation.set(0, hsh(t[1], t[0]) * 6.28, 0); const s = t[3] * ((batchFar ? treeKind(t) : ty) === 0 ? 1.1 : 1); tmpO.scale.set(s, s, s); tmpO.updateMatrix();
+        im1?.setMatrixAt(k, tmpO.matrix); im2.setMatrixAt(k, tmpO.matrix);
         const c = new THREE.Color().setHSL(.25 + hsh(t[0], 5) * .07, .35 + hsh(t[1], 3) * .2, .75 + hsh(t[0], t[1]) * .25);
         im2.setColorAt(k, c);
       });
-      im1.castShadow = im2.castShadow = true; im2.receiveShadow = true; im1.userData.tree = im2.userData.tree = true;
-      out.push(im1, im2);
+      if (im1) {im1.castShadow = im1.userData.tree = true; out.push(im1);}
+      im2.castShadow = im2.receiveShadow = im2.userData.tree = true;
+      out.push(im2);
     });
     const LL = (d.l || []).filter(([x, z]) => !(ctx.deckOver && ctx.deckOver(x, z, 10)) && !(ctx.noProp && ctx.noProp(x, z)));   // noProp：大楼占地里（SM 等）不立路灯（生图建模 12-10）   // 头顶上的桥面离地不到 10 米：路灯（9.5 米高）会从桥面里穿出来，不画
     if (LL.length) {
-      const a = new THREE.InstancedMesh(near ? lampGeo : farLampGeo, lampMat, LL.length), b = new THREE.InstancedMesh(near ? headGeo : farHeadGeo, headMat, LL.length);
-      LL.forEach(([x, z, r], k) => {tmpO.position.set(x, ground(x, z), z); tmpO.rotation.set(0, r - Math.PI / 2, 0); tmpO.scale.set(1, 1, 1); tmpO.updateMatrix(); a.setMatrixAt(k, tmpO.matrix); b.setMatrixAt(k, tmpO.matrix);});
-      a.castShadow = true; a.userData.lamp = b.userData.lamp = true; out.push(a, b);
+      const a = new THREE.InstancedMesh(near ? lampNear : lampFar, streetLamp || lampMat, LL.length);
+      const b = refinedStreet ? null : new THREE.InstancedMesh(near ? headGeo : farHeadGeo, headMat, LL.length);
+      LL.forEach(([x, z, r], k) => {tmpO.position.set(x, ground(x, z), z); tmpO.rotation.set(0, r - Math.PI / 2, 0); tmpO.scale.set(1, 1, 1); tmpO.updateMatrix(); a.setMatrixAt(k, tmpO.matrix); b?.setMatrixAt(k, tmpO.matrix);});
+      a.castShadow = a.userData.lamp = true; out.push(a);
+      if (b) {b.userData.lamp = true; out.push(b);}
     }
     return out;
   }
@@ -1147,10 +1227,15 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     if (c.trees) for (const m of c.trees) scene.add(m);
     c.treeMode = mode;
   }
-  let busyT = 0;
+  let busyT = 0, pendingBlock = false;
   function update(camPos, focus, dt, force = false) {
     busyT -= dt;
-    if (busyT > 0 && !force) return;
+    if (busyT > 0 && !force) {
+      // 两个远景合块分帧建，避免同帧上传两片城区。强制刷新时仍一次处理完。
+      if (pendingBlock) {updateBlocks(1); pendingBlock = false;}
+      return;
+    }
+    pendingBlock = false;
     busyT = .25;
     // 地编 12-11 高空远加载：高度改用「镜头离脚下地面多高」（坐直升机、飞机时焦点跟着人在天上，原来高度差≈0，一点不多加载）；室内不算
     let gA = 0; if (!OLDLOAD) try {const I = ctx.indoor && ctx.indoor.state && ctx.indoor.state(); if (!(I && I.on)) gA = camPos.y - Math.max(0, ground(camPos.x, camPos.z));} catch (e) {}
@@ -1187,7 +1272,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       const twant = tm === 2 ? 2 : tm === 1 ? (OLDC ? 1 : c.inTB ? 0 : c.treeMode) : 0;
       if (c.treeMode !== twant && (budget > 0 || twant === 0)) {setTrees(c, twant); if (twant) budget--;}
     }
-    updateBlocks(force ? 999 : 2);
+    updateBlocks(force ? 999 : refinedStreet ? 1 : 2);
     updateTreeBlocks(force ? 999 : 2);
     RB.update(camPos);
   }
@@ -1203,7 +1288,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       const sig = cs.map(c => c.i + '_' + c.j).sort().join('|');
       let b = blocks.get(k);
       if (b && b.sig === sig) {for (const c of cs) {if (c.bldLod) setBld(c, 0); if (c.terrain) dropTerrain(c);} continue;}   // 地编：块里某块出去又回来（合块还没来得及重建、成员又一样了）时，它自己的楼、地形别留着和合块叠着画
-      if (budget-- <= 0) continue;
+      if (budget-- <= 0) {if (refinedStreet) pendingBlock = true; continue;}
       if (b) disposeBlock(b); else {b = {meshes: []}; blocks.set(k, b);}
       b.sig = sig;
       const [bi, bj] = k.split(',').map(Number), x0 = bi * BLK * CH, z0 = bj * BLK * CH, SZ = BLK * CH;

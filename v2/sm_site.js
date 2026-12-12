@@ -8,7 +8,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 export async function makeSmSite(ctx) {
   const {THREE: T, scene, cv, ctex} = ctx, ground = ctx.ground || (() => 0);
-  const D = await (await fetch('data/sm_site.json?v=806')).json();
+  const D = await (await fetch('data/sm_site.json?v=807')).json();
   const FOOT = Object.values(D.foot);
   const pip = (x, z, P) => {let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) {const a = P[i], b = P[j]; if ((a[1] > z) !== (b[1] > z) && x < a[0] + (z - a[1]) * (b[0] - a[0]) / (b[1] - a[1])) c = !c;} return c;};
   const segd = (x, z, a, b) => {const dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L)); return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz);};
