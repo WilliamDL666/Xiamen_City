@@ -1,6 +1,7 @@
 // 开车：一辆车（Kenney 轿车，缩放到 4.5 米），WASD/方向键开，空格手刹，R 回到最近的路上
 // 路面高度跟着地形 + 桥面/高架（ctx.surfaces），只有真实的楼会撞；开不进海
-import {makeToy} from './toy.js?v=802';
+import {oldAvatar} from './avatar_rig.js?v=803';
+import {makeToy} from './toy.js?v=803';
 
 export async function makeDrive(ctx) {
   const {THREE, scene, ground} = ctx;
@@ -35,7 +36,7 @@ export async function makeDrive(ctx) {
   bike.visible = false; scene.add(bike);
   // 换成生图建模的新电动车 assets/cars/bike_delivery.glb（读不到就继续用上面的玩具车）；骑手还是原来那个戴黄头盔的小人。节点：wheel-front-left / wheel-back-left（绕本地 X 转）、steer（整个车把，绕本地 Z 转）、eye（骑手眼睛）
   let bikeSteer = null, bikeQ0 = null, bikeEye = null;
-  (async () => {try {const {GLTFLoader} = await import('three/addons/loaders/GLTFLoader.js'); const sc = (await new GLTFLoader().loadAsync('../assets/cars/bike_delivery.glb?v=802')).scene, ws = [];
+  (async () => {try {const {GLTFLoader} = await import('three/addons/loaders/GLTFLoader.js'); const sc = (await new GLTFLoader().loadAsync('../assets/cars/bike_delivery.glb?v=803')).scene, ws = [];
     sc.traverse(o => {if (/^wheel-(front|back)-(left|right)$/.test(o.name)) ws.push(o); else if (o.name === 'steer') bikeSteer = o; else if (o.name === 'eye') bikeEye = o; if (o.isMesh) {o.castShadow = true; if (o.material && o.material.userData) o.material.userData.toy = true;}});
     if (!ws.length) return; for (const ch of [...bike.children]) if (ch !== SC.rider) bike.remove(ch);
     bike.add(sc); bike.userData.wheels = ws; bikeQ0 = bikeSteer ? bikeSteer.quaternion.clone() : null; SC.rider.position.set(0, .40, -.33);   // 新车坐垫面高 0.92、中心在 z -0.32
@@ -43,14 +44,34 @@ export async function makeDrive(ctx) {
   // 车型参数：car 小汽车；bike 电动车（限速 30 km/h 左右，车身窄，镜头近）
   const VT = {car: {MAX: 25, ACC: 7.5, BRK: 16, hl: 1.7, hw: .84, wb: 2.2, back: 7.6, up: 2.9, lean: .012, steer: 1}, bike: {MAX: 8.6, ACC: 4.2, BRK: 9, hl: .85, hw: .32, wb: 1.25, back: 4.6, up: 2.1, lean: .06, steer: 1}};
   let veh = 'car', V = VT.car, parked = false;
-  const vis = () => {const on = S.on || parked; car.visible = on && veh === 'car'; bike.visible = on && veh === 'bike'; if (!S.on) inside(false);};
+  const vis = () => {const on = S.on || parked; car.visible = on && veh === 'car'; bike.visible = on && veh === 'bike'; if (!S.on) inside(false); if(driver)driver.visible=S.on&&!inOn;};
   function setVehicle(t) {veh = VT[t] ? t : 'car'; V = VT[veh]; vis();}
   // 换车型（车库）：换掉车身模型、轮子，按模型尺寸和车型性能改参数
+  let driver = null;
+  const seat = new V3();
+  function dressDriver(look) {
+    if (!driver || !look) return;
+    TOY.setLook(driver,{...look,av:1,sit:true});
+    driver.userData._wearRider=false;
+    driver.userData.pose?.('drive');
+    const scale=(look.k||1)*.94;
+    driver.scale.set((look.w||1)*.94,scale,(look.w||1)*.94);
+    if(mdl.eye) {mdl.eye.getWorldPosition(seat);car.worldToLocal(seat);}
+    else seat.set(-.35,1.19,-.12);
+    driver.position.copy(seat);driver.position.y-=1.26*scale;driver.position.z-=.105;
+    driver.visible=S.on&&!inOn;
+  }
+  ctx.on?.('wear',dressDriver);
   function setCarModel(m, st) {
+    if(driver){car.remove(driver);driver.userData.disposeRig?.();driver=null;}
     car.remove(body); body = m.group; car.add(body); wheels = m.wheels || []; siren = m.siren || null; if (mdl && mdl !== m) inside(false); mdl = m; steerQ0 = m.steer ? m.steer.quaternion.clone() : null; inOn = false; if (m.interior) m.interior.visible = false;
     Object.assign(VT.car, {MAX: 25, ACC: 7.5, BRK: 16, steer: 1, lean: .012}, st || {}, {hl: m.hl || 1.7, hw: m.hw || .84, wb: m.wb || 2.2, back: 6.4 + (m.hl || 1.7) * .75, up: 2.2 + (m.h || 1.5) * .5});
     // 两轮摩托（玩法设计 2026-11-30）：车身窄（碰撞宽度跟模型走）、过弯往里压车（lean 大）、车上坐一个骑手小人（驾驶视角藏起来）
-    if (st && st.moto && !m._rider) {m._rider = SC.rider.clone(); m._rider.position.set(0, .34, -.3); m.group.add(m._rider);}
+    if (st && st.moto && !m._rider) {m._rider = TOY.chibi({...SC.rider.userData.look,sit:true,helmet:'#f5c518'}); m._rider.position.set(0, .34, -.3); m.group.add(m._rider);}
+    if (!oldAvatar && !st?.moto && !m._rider) {
+      driver=new THREE.Group();driver.name='playerDriver';driver.visible=false;car.add(driver);
+      dressDriver(ctx.avatar?.get() || ctx.wear?.look() || {});
+    }
     if (veh === 'car') V = VT.car;
   }
   // 上车动画里车灯闪一下
@@ -161,6 +182,14 @@ export async function makeDrive(ctx) {
     const hf = floor(S.x + s * 1.8, S.z + c * 1.8, S.y), hbk = floor(S.x - s * 1.8, S.z - c * 1.8, S.y);
     if (hf > -1e8 && hbk > -1e8) S.pitch += (Math.atan2(hbk - hf, 3.6) - S.pitch) * Math.min(1, dt * 8);
     S.roll += (-S.steer * S.v * V.lean - S.roll) * Math.min(1, dt * 5);
+    if (!oldAvatar && S.on) {
+      const cyclist = veh==='bike'?SC.rider:mdl?._rider;
+      const actor=cyclist||driver;
+      if(actor?.visible && actor.userData.pose) {
+        actor.userData.pose(cyclist?'bike':'drive',0,S.steer);
+        actor.userData.grip(veh==='bike'?bikeSteer:mdl?.steer,!!cyclist,S.steer*(cyclist?1:STEER_K));
+      }
+    }
     if (veh === 'bike') {bike.position.set(S.x, S.y, S.z); bike.rotation.set(S.pitch * .5, S.yaw, Math.max(-.45, Math.min(.45, S.roll)), 'YXZ'); for (const w of bike.userData.wheels) w.rotation.x += S.v * dt / .3; if (bikeSteer && bikeQ0) bikeSteer.quaternion.copy(bikeQ0).multiply(_qz.setFromAxisAngle(_Z, S.steer));}
     else {car.position.set(S.x, S.y, S.z); car.rotation.set(S.pitch, S.yaw, S.roll, 'YXZ');
       for (const w of wheels) {w.rotation.x += S.v * dt / .34; if (w.userData.front) w.rotation.y = S.steer;}
@@ -187,7 +216,7 @@ export async function makeDrive(ctx) {
     camT += dt; const sp = Math.min(1, Math.abs(S.v) / 12), bob = Math.sin(camT * (6 + sp * 6)) * .012 * sp;
     lookOff += (lookT - lookOff) * Math.min(1, dt * (dragX !== null ? 10 : 3));
     let ex = S.x + s * m.f + c * m.r, ez = S.z + c * m.f - s * m.r, ey = S.y + m.h + bob;
-    const seatCar = kind === 'car' && CAMS[camMode] === 'cockpit' && mdl && mdl.eye; inside(!!seatCar);
+    const seatCar = kind === 'car' && CAMS[camMode] === 'cockpit' && mdl && mdl.eye; inside(!!seatCar); if(driver)driver.visible=S.on&&!seatCar;
     const seatBike = kind === 'bike' && CAMS[camMode] === 'cockpit' && bikeEye; SC.rider.visible = !seatBike;   // 骑手视角把小人藏起来，不然镜头在他脑袋里
     if (seatBike) {bike.updateMatrixWorld(true); bikeEye.getWorldPosition(_eye); ex = _eye.x; ey = _eye.y + bob; ez = _eye.z;}
     if (mdl && mdl._rider) mdl._rider.visible = !seatCar;
@@ -198,7 +227,7 @@ export async function makeDrive(ctx) {
   function camera(cam, dt, first) {
     if (camJump) {first = true; camJump = false;}
     if (CAMS[camMode] === 'cockpit' || CAMS[camMode] === 'hood') return camInside(cam, dt, first);
-    inside(false); SC.rider.visible = true; if (mdl && mdl._rider) mdl._rider.visible = true;
+    inside(false); if(driver)driver.visible=S.on; SC.rider.visible = true; if (mdl && mdl._rider) mdl._rider.visible = true;
     zoomK +=(zoomKT - zoomK) * Math.min(1, dt * 6 || 1);
     const far = CAMS[camMode] === 'far' ? 1.8 : 1;
     const s = Math.sin(S.yaw), c = Math.cos(S.yaw), back = (V.back + Math.abs(S.v) * .12) * far * zoomK, upH = (V.up + Math.abs(S.v) * .04) * (CAMS[camMode] === 'far' ? 1.5 : 1) * zoomK;

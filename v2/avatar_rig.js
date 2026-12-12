@@ -1,0 +1,673 @@
+// 玩家手办，单位米，朝 +Z。服饰仍从捏脸目录取款式和颜色，不更改存档格式。
+const materials = new WeakMap();
+const PI = Math.PI,
+  sin = Math.sin,
+  cos = Math.cos;
+export const oldAvatar = new URLSearchParams(globalThis.location?.search).has('oldavatar');
+
+export function bindFigure(T, source, parts, look) {
+  const { skin, hairColor: hair, topColor: shirt, bottomColor: pants } = look;
+  const { head: oldHead, inner, arms: oldArms, legs: oldLegs } = source.userData;
+  const g = new T.Group(),
+    bones = [],
+    arms = [],
+    legs = [],
+    elbows = [],
+    knees = [],
+    feet = [],
+    hands = [];
+  function joint(parent, name, x, y, z = 0) {
+    const b = new T.Bone();
+    b.name = name;
+    b.position.set(x, y, z);
+    bones.push(b);
+    parent?.add(b);
+    return b;
+  }
+  const hips = joint(null, 'hips', 0, 0.665),
+    spine = joint(hips, 'spine', 0, 0.112),
+    head = joint(spine, 'head', 0, 0.413);
+  const side = [-1, 1];
+  for (const s of side) {
+    const tag = s < 0 ? 'L' : 'R',
+      a = joint(spine, 'arm.' + tag, s * 0.196, 0.319),
+      l = joint(hips, 'thigh.' + tag, s * 0.084, 0);
+    arms.push(a);
+    legs.push(l);
+    const e = joint(a, 'elbow.' + tag, 0, -0.214),
+      k = joint(l, 'knee.' + tag, 0, -0.285);
+    elbows.push(e);
+    knees.push(k);
+    hands.push(joint(e, 'hand.' + tag, 0, -0.18));
+    feet.push(joint(k, 'ankle.' + tag, 0, -0.274));
+  }
+  // 一次绘制，关节附近的顶点在上下两根骨骼间渐变。所有位置为绑定姿势下的模型坐标。
+  const pos = [],
+    color = [],
+    normal = [],
+    joints = [],
+    weights = [],
+    index = [];
+  const v = new T.Vector3(),
+    n = new T.Vector3();
+  const tint = (c, k) => new T.Color(c).multiplyScalar(k);
+  function add(geo, c, b, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0, blend = null) {
+    const a = geo.attributes,
+      offset = pos.length / 3,
+      rgb = new T.Color(c),
+      bi = bones.indexOf(b);
+    const mat = new T.Matrix4().compose(
+      new T.Vector3(x, y, z),
+      new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz)),
+      new T.Vector3(sx, sy, sz),
+    );
+    const nm = new T.Matrix3().getNormalMatrix(mat);
+    for (let i = 0; i < a.position.count; i++) {
+      v.fromBufferAttribute(a.position, i).applyMatrix4(mat);
+      n.fromBufferAttribute(a.normal, i).applyMatrix3(nm).normalize();
+      pos.push(v.x, v.y, v.z);
+      normal.push(n.x, n.y, n.z);
+      color.push(rgb.r, rgb.g, rgb.b);
+      let second = bi,
+        t = 0;
+      if (blend) {
+        second = bones.indexOf(blend[0]);
+        t = T.MathUtils.smoothstep(blend[1] - v.y, -blend[2], blend[2]);
+      }
+      joints.push(bi, second, 0, 0);
+      weights.push(1 - t, t, 0, 0);
+    }
+    const idx = geo.index?.array;
+    for (let i = 0; i < (idx?.length ?? a.position.count); i++) index.push(offset + (idx ? idx[i] : i));
+    geo.dispose();
+  }
+  const oval = (b, c, x, y, z, w, h, d, roll = 0, yaw = 0, pitch = 0) =>
+    add(new T.SphereGeometry(1, 16, 12), c, b, x, y, z, w, h, d, pitch, yaw, roll);
+  function tube(b, c, pts, r) {
+    const path = new T.CatmullRomCurve3(pts.map((p) => new T.Vector3(...p)));
+    add(new T.TubeGeometry(path, 10, r, 7, false), c, b);
+  }
+  // 椭圆截面的连续曲面，衣摆、袖口和膝部保留独立环线。
+  function form(b, c, x, z, profile, blend = null) {
+    const geo = new T.LatheGeometry(
+      profile.map(([y, r]) => new T.Vector2(r, y)),
+      24,
+    );
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const [, r, d = r, q = 0] = profile[i % profile.length];
+      p.setZ(i, (p.getZ(i) * d) / (r || 1) + q);
+    }
+    geo.computeVertexNormals();
+    add(geo, c, b, x, 0, z, 1, 1, 1, 0, 0, 0, blend);
+  }
+  const bare = look.top === 'bare',
+    base = bare ? skin : look.top === 'stripe' ? '#fffaf3' : shirt;
+  const trunk = look.bottom === 'trunks',
+    shorts = ['shorts', 'sportshorts'].includes(look.bottom);
+  const pant = ['wide', 'pants', 'jeans', 'overalls'].includes(look.bottom),
+    wide = look.bottom === 'wide';
+  const sleeveless = bare || ['tank', 'jersey', 'swim'].includes(look.top),
+    tee = ['tee', 'polo'].includes(look.top);
+  const hem = tint(base, 0.81);
+  oval(hips, pants, 0, 0.681, 0, 0.158, 0.084, 0.088);
+  form(spine, skin, 0, 0, [
+    [1.1, 0.064],
+    [1.16, 0.06],
+    [1.232, 0.065],
+    [1.24, 0],
+  ]);
+  form(
+    spine,
+    base,
+    0,
+    0,
+    [
+      [0.665, 0],
+      [0.667, 0.157, 0.109],
+      [0.679, 0.175, 0.125],
+      [0.709, 0.177, 0.125],
+      [0.76, 0.166, 0.119],
+      [0.84, 0.159, 0.119],
+      [0.98, 0.168, 0.126],
+      [1.06, 0.176, 0.116],
+      [1.106, 0.165, 0.098],
+      [1.132, 0.13, 0.086],
+      [1.15, 0.074, 0.069],
+      [1.15, 0],
+    ],
+    [hips, 0.754, 0.091],
+  );
+  if (!bare) {
+    form(spine, hem, 0, 0, [
+      [1.133, 0.099, 0.083],
+      [1.144, 0.091, 0.081],
+      [1.152, 0.078, 0.073],
+      [1.154, 0.061, 0.061],
+    ]);
+    form(hips, hem, 0, 0, [
+      [0.674, 0.172, 0.123],
+      [0.681, 0.177, 0.127],
+      [0.689, 0.178, 0.127],
+    ]);
+  }
+  for (const [i, s] of side.entries()) {
+    const x = s * 0.084,
+      a = s * 0.196,
+      l = legs[i],
+      k = knees[i],
+      f = feet[i],
+      arm = arms[i],
+      el = elbows[i],
+      hand = hands[i];
+    const cuff = wide ? 0.091 : pant ? 0.072 : 0.054;
+    form(
+      l,
+      pant ? pants : skin,
+      x,
+      0,
+      [
+        [0.099, 0],
+        [0.114, cuff],
+        [0.162, cuff],
+        [0.244, wide ? 0.09 : 0.072],
+        [0.315, 0.071],
+        [0.35, 0.071],
+        [0.384, 0.073],
+        [0.42, 0.076],
+        [0.49, 0.08],
+        [0.59, 0.084],
+        [0.661, 0.084],
+        [0.7, 0.073],
+        [0.712, 0],
+      ],
+      [k, 0.38, 0.066],
+    );
+    if (pant)
+      form(k, tint(pants, look.bottom === 'jeans' ? 1.38 : 0.86), x, 0, [
+        [0.129, cuff + 0.002],
+        [0.138, cuff + 0.004],
+        [0.157, cuff + 0.003],
+        [0.163, cuff],
+      ]);
+    if (shorts || trunk)
+      form(l, pants, x, 0, [
+        [trunk ? 0.572 : 0.446, 0.068],
+        [trunk ? 0.575 : 0.45, 0.087],
+        [0.61, 0.087],
+        [0.695, 0.077],
+      ]);
+    if (look.bottom === 'sportshorts')
+      tube(
+        l,
+        '#fff7ea',
+        [
+          [x + s * 0.084, 0.46, 0],
+          [x + s * 0.086, 0.56, 0],
+          [x + s * 0.08, 0.67, 0],
+        ],
+        0.006,
+      );
+    oval(arm, base, a * 0.91, 1.077, 0, 0.075, 0.057, 0.068);
+    const armColor = sleeveless || tee ? skin : base;
+    form(
+      arm,
+      armColor,
+      a,
+      0,
+      [
+        [0.684, 0],
+        [0.69, 0.044],
+        [0.725, 0.044],
+        [0.786, 0.05],
+        [0.835, 0.055],
+        [0.868, 0.052],
+        [0.895, 0.051],
+        [0.93, 0.054],
+        [1.022, 0.059],
+        [1.101, 0.059],
+        [1.135, 0.04],
+        [1.148, 0],
+      ],
+      [el, 0.882, 0.054],
+    );
+    if (!sleeveless && tee) {
+      const low = tee ? 0.955 : 0.945;
+      form(arm, base, a, 0, [
+        [low, 0.057],
+        [low + 0.002, 0.071],
+        [1.008, 0.072],
+        [1.086, 0.071],
+        [1.114, 0.064],
+        [1.136, 0.046],
+        [1.149, 0.018],
+        [1.15, 0],
+      ]);
+      form(arm, hem, a, 0, [
+        [low, 0.072],
+        [low + 0.013, 0.072],
+      ]);
+    } else if (!sleeveless) {
+      form(el, hem, a, 0, [
+        [0.708, 0.05],
+        [0.746, 0.051],
+      ]);
+      if (look.top === 'stripe')
+        for (const y of [0.78, 0.885, 0.99])
+          form(y < 0.87 ? el : arm, shirt, a, 0, [
+            [y, 0.059],
+            [y + 0.029, 0.059],
+          ]);
+    }
+    oval(hand, skin, a, 0.653, 0.006, 0.052, 0.079, 0.057);
+    oval(hand, skin, a - s * 0.029, 0.671, 0.05, 0.027, 0.042, 0.025, -s * 0.32);
+    // 旧鞋款、手表、手提包在新的踝关节和腕关节上随动。
+    const copy = (m, b, x, y, z, sx, sy, sz) =>
+      add(
+        m.geometry,
+        m.material.color,
+        b,
+        x,
+        y,
+        z,
+        m.scale.x * sx,
+        m.scale.y * sy,
+        m.scale.z * sz,
+        m.rotation.x,
+        m.rotation.y,
+        m.rotation.z,
+      );
+    for (const m of oldLegs[i].children.slice(parts.shoes[i])) {
+      const p = m.position;
+      copy(m, f, x + p.x * 0.91, (p.y + 0.53) * 1.02, p.z * 0.93, 0.91, 1.02, 0.93);
+    }
+    if (['sneaker', 'hightop', 'canvas'].includes(look.shoe)) {
+      for (let j = 0; j < 3; j++)
+        tube(
+          f,
+          '#fdfbf5',
+          [
+            [x - 0.046, 0.126 - j * 0.007, 0.075 + j * 0.02],
+            [x, 0.139 - j * 0.007, 0.075 + j * 0.02],
+            [x + 0.046, 0.126 - j * 0.007, 0.075 + j * 0.02],
+          ],
+          0.005,
+        );
+    }
+    for (const m of oldArms[i].children.slice(parts.wrist[i])) {
+      const p = m.position;
+      copy(m, p.y < -0.36 ? hand : el, a + p.x, 0.697 + (p.y + 0.265) * 1.19, p.z * 0.78, 0.82, 0.9, 0.82);
+    }
+  }
+  for (const m of inner.children) {
+    if (
+      !m.isMesh ||
+      m === parts.torso ||
+      (look.top === 'tee' && m.geometry.type === 'TorusGeometry' && m.position.z === 0.1)
+    )
+      continue;
+    const p = m.position,
+      b = p.y < 0.61 ? hips : spine;
+    add(
+      m.geometry,
+      m.material.color,
+      b,
+      p.x * 0.74,
+      p.y * 1.13,
+      p.z * 0.86,
+      m.scale.x * 0.74,
+      m.scale.y * 1.13,
+      m.scale.z * 0.86,
+      m.rotation.x,
+      m.rotation.y,
+      m.rotation.z,
+    );
+  }
+  const cy = 1.397,
+    face = look.face,
+    fw = face === 'oval' ? 0.92 : face === 'heart' ? 0.96 : face === 'square' ? 1.03 : 1;
+  const chin = face === 'heart' ? 0.068 : face === 'square' ? 0.121 : 0.092;
+  form(head, skin, 0, 0, [
+    [1.196, 0],
+    [1.203, chin * 0.57, 0.067, 0.016],
+    [1.22, chin, 0.112, 0.018],
+    [1.25, fw * 0.15, 0.145, 0.014],
+    [1.282, fw * 0.177, 0.168, 0.008],
+    [1.33, fw * 0.192, 0.184],
+    [1.398, fw * 0.199, 0.19],
+    [1.47, fw * 0.19, 0.18],
+    [1.535, 0.152, 0.147],
+    [1.582, 0.092, 0.096],
+    [1.604, 0],
+  ]);
+  const front = (x, y) => 0.19 * Math.sqrt(Math.max(0.05, 1 - (x / (0.2 * fw)) ** 2 - ((y - cy) / 0.224) ** 2));
+  const ink = '#291f20',
+    lip = '#773d35',
+    eye = look.eyes,
+    br = look.brows;
+  for (const s of side) {
+    oval(head, skin, s * 0.192 * fw, cy - 0.032, -0.004, 0.036, 0.052, 0.036);
+    oval(head, tint(skin, 0.78), s * 0.204 * fw, cy - 0.034, 0.023, 0.015, 0.025, 0.009);
+    const x = s * 0.072 * fw,
+      y = cy - 0.021,
+      z = front(x, y) + 0.004;
+    const stroke = (c, y, w, h, tilt, r) =>
+      tube(
+        head,
+        c,
+        [-1, -0.5, 0, 0.5, 1].map((t) => {
+          const u = x + s * t * w,
+            v = y + h * (1 - t * t) + tilt * t;
+          return [u, v, front(u, v) + 0.004];
+        }),
+        r,
+      );
+    if (eye === 'sleepy' || eye === 'smile')
+      stroke(ink, y - 0.006, 0.024, eye === 'smile' ? 0.014 : 0, -0.002, 0.005);
+    else {
+      const big = eye === 'big' || eye === 'round',
+        h = big ? 0.033 : 0.023;
+      if (eye === 'round') oval(head, '#fff9ec', x, y, z, 0.035, 0.036, 0.013, 0, s * 0.35);
+      oval(
+        head,
+        ink,
+        x,
+        y,
+        z + 0.006,
+        big ? 0.024 : 0.017,
+        h,
+        0.011,
+        eye === 'cat' ? s * 0.48 : eye === 'droop' ? -s * 0.45 : 0,
+        s * 0.34,
+      );
+      oval(head, '#fff', x - 0.004, y + h * 0.38, z + 0.017, 0.0055, 0.0055, 0.004);
+      if (eye === 'lash') stroke(ink, y + 0.016, 0.023, 0.005, 0.006, 0.0038);
+    }
+    if (br !== 'none')
+      stroke(
+        hair,
+        cy + 0.034,
+        br === 'short' ? 0.022 : 0.03,
+        br === 'arch' ? 0.013 : 0.005,
+        br === 'sharp' ? 0.012 : br === 'worried' ? -0.012 : -0.002,
+        br === 'thick' ? 0.009 : 0.005,
+      );
+    if (look.blush)
+      oval(head, '#f3aa94', s * 0.111 * fw, cy - 0.065, 0.146, 0.029, 0.012, 0.005, 0, s * 0.65, 0.27);
+    if (look.freckles)
+      for (const [u, h] of [
+        [0.105, 0.052],
+        [0.125, 0.05],
+        [0.118, 0.064],
+      ])
+        oval(head, '#ad674a', s * u * fw, cy - h, front(u * fw, cy - h) + 0.003, 0.0038, 0.0038, 0.004);
+  }
+  oval(head, skin, 0, cy - 0.057, 0.183, 0.014, 0.012, 0.014);
+  const mouth = look.mouth,
+    my = cy - 0.098;
+  if (['grin', 'o', 'tongue'].includes(mouth)) {
+    oval(head, lip, 0, my, 0.174, mouth === 'o' ? 0.014 : 0.032, 0.019, 0.008, 0, 0, 0.4);
+    if (mouth === 'grin') oval(head, '#fffefa', 0, my + 0.008, 0.182, 0.026, 0.008, 0.004);
+    if (mouth === 'tongue') oval(head, '#f98081', 0, my - 0.013, 0.18, 0.018, 0.012, 0.005);
+  } else {
+    tube(
+      head,
+      lip,
+      [-1, -0.5, 0, 0.5, 1].map((t) => [
+        t * 0.035,
+        my + (mouth === 'flat' ? 0 : mouth === 'cat' ? Math.abs((2 * t) % 2) * -0.009 : t * t * 0.012),
+        0.177,
+      ]),
+      0.004,
+    );
+  }
+  // 发际线随方位向耳后下落，后脑的体积和刘海独立，帽子压低头顶的发束。
+  const hs = look.hairStyle,
+    bob = ['long', 'bob'].includes(hs),
+    buzz = ['buzz', 'elder'].includes(hs);
+  const cap = parts.covered,
+    dome = new T.SphereGeometry(1, 40, 18),
+    p = dome.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const a = Math.atan2(p.getX(i), p.getZ(i)),
+      t = Math.acos(Math.min(1, p.getY(i))) / PI;
+    const angle = t * ((cap ? 1.29 : 1.03) + 1.31 * (1 - T.MathUtils.smoothstep(cos(a), -0.62, 0.83)));
+    const w = cap || buzz ? 0.205 : 0.218;
+    const radius = w * (1 - 0.28 * T.MathUtils.smoothstep(angle, 1.87, 2.39));
+    p.setXYZ(
+      i,
+      sin(angle) * sin(a) * radius,
+      cos(angle) * (cap || buzz ? 0.209 : 0.233),
+      sin(angle) * cos(a) * radius - 0.012,
+    );
+  }
+  dome.computeVertexNormals();
+  add(dome, hair, head, 0, cy, 0);
+  for (const s of side) {
+    if (bob) {
+      const h = hs === 'long' ? 0.22 : 0.151;
+      oval(head, hair, s * 0.166, cy - 0.068, -0.066, 0.059, h, 0.131, -s * 0.09);
+      oval(head, tint(hair, 1.09), s * 0.176, cy - 0.049, 0.058, 0.036, h * 0.9, 0.062, s * 0.1);
+    } else if (!buzz) oval(head, hair, s * 0.18, cy + 0.046, 0.044, 0.029, 0.069, 0.06, -s * 0.17);
+  }
+  if (bob)
+    oval(
+      head,
+      hair,
+      0,
+      cy - (hs === 'long' ? 0.131 : 0.051),
+      -0.139,
+      0.196,
+      hs === 'long' ? 0.248 : 0.171,
+      0.096,
+    );
+  if (!cap && !buzz) {
+    if (hs === 'twinbun')
+      for (const s of side) oval(head, hair, s * 0.164, cy + 0.183, -0.044, 0.08, 0.083, 0.08);
+    if (hs === 'mid' || bob) {
+      for (const s of side)
+        oval(head, tint(hair, 1.06), s * 0.093, cy + 0.143, 0.106, 0.127, 0.062, 0.088, -s * 0.62);
+    } else if (!['curly', 'spiky', 'twinbun', 'bun', 'pony', 'twin', 'braid'].includes(hs)) {
+      const slope = hs === 'side' ? 0.59 : 0.29;
+      oval(head, hair, 0.034, cy + 0.164, 0.105, 0.17, 0.069, 0.09, slope);
+      oval(head, tint(hair, 1.1), -0.048, cy + 0.159, 0.129, 0.126, 0.052, 0.066, slope + 0.16);
+      oval(head, hair, -0.128, cy + 0.115, 0.085, 0.067, 0.077, 0.066, -0.42);
+      if (hs === 'short') oval(head, tint(hair, 1.07), 0.051, cy + 0.211, 0.036, 0.104, 0.04, 0.066, 0.33);
+    }
+  }
+  for (const m of parts.headwear) {
+    const p = m.position,
+      isGlasses = parts.glasses.includes(m),
+      sc = isGlasses ? 0.71 : cap ? 0.72 : 0.68;
+    add(
+      m.geometry,
+      m.material.color,
+      head,
+      p.x * sc,
+      cy + p.y * sc + (isGlasses ? -0.02 : 0.005),
+      p.z * sc,
+      m.scale.x * sc,
+      m.scale.y * sc,
+      m.scale.z * sc,
+      m.rotation.x,
+      m.rotation.y,
+      m.rotation.z,
+    );
+  }
+  const geo = new T.BufferGeometry();
+  for (const [name, data, size] of [
+    ['position', pos, 3],
+    ['normal', normal, 3],
+    ['color', color, 3],
+    ['skinWeight', weights, 4],
+  ])
+    geo.setAttribute(name, new T.Float32BufferAttribute(data, size));
+  geo.setAttribute('skinIndex', new T.Uint16BufferAttribute(joints, 4));
+  geo.setIndex(index);
+  if (!materials.has(T)) {
+    const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.66 });
+    m.userData.toy = true;
+    materials.set(T, m);
+  }
+  const mesh = new T.SkinnedMesh(geo, materials.get(T));
+  mesh.name = '鹭岛手办';
+  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.add(hips);
+  g.add(mesh);
+  mesh.updateMatrixWorld(true);
+  mesh.bind(new T.Skeleton(bones));
+  mesh.frustumCulled = false;
+  const phone = new T.Mesh(
+    new T.BoxGeometry(0.082, 0.157, 0.014),
+    new T.MeshStandardMaterial({ color: '#253747' }),
+  );
+  phone.visible = false;
+  phone.position.set(-0.03, -0.092, -0.047);
+  phone.rotation.x = 2.49;
+  hands[1].add(phone);
+  const rig = { hips, spine, head, arms, legs, elbows, knees, hands, feet, phone };
+  g.userData = {
+    av: true,
+    look,
+    arms,
+    legs,
+    head,
+    inner: mesh,
+    pose: (name, t, steer) => pose(rig, name, t, steer),
+    grip: gripControls(T, rig, mesh),
+    disposeRig() {
+      mesh.skeleton.dispose();
+      geo.dispose();
+      phone.geometry.dispose();
+      phone.material.dispose();
+    },
+  };
+  pose(rig, look.sit ? (look.helmet ? 'bike' : 'sit') : 'idle', 0);
+  return g;
+}
+
+// t 为步态相位或动作秒数，s 为方向盘/车把转角。
+function pose(r, name, t = 0, s = 0) {
+  const run = name === 'run',
+    moving = run || name === 'walk',
+    bike = name === 'bike',
+    car = name === 'drive',
+    sit = car || bike || name === 'sit';
+  const wave = name === 'wave',
+    phone = name === 'phone',
+    jump = name === 'jump';
+  r.phone.visible = phone;
+  r.hips.position.y = sit ? 0.55 : 0.665 + (moving ? Math.abs(sin(t)) * (run ? 0.044 : 0.022) : 0);
+  r.spine.rotation.set(
+    bike ? 0.26 : car ? -0.07 : phone ? 0.08 : run ? 0.18 : moving ? 0.05 : 0,
+    moving ? 0.09 * sin(t) : sit ? s * 0.16 : 0,
+    bike ? -s * 0.18 : 0,
+  );
+  r.head.rotation.set(
+    phone ? 0.36 : bike ? -0.19 : run ? -0.12 : 0,
+    sit ? s * 0.25 : wave ? 0.12 : 0,
+    moving ? 0 : 0.025 * sin(2 * t),
+  );
+  for (let i = 0; i < 2; i++) {
+    const side = i ? 1 : -1,
+      stride = sin(t) * side,
+      flex = Math.max(0, side * cos(t));
+    const knee = moving
+      ? 0.12 + flex * (run ? 1.38 : 0.69)
+      : jump
+        ? i
+          ? 0.85
+          : 0.38
+        : sit
+          ? bike
+            ? 1.22
+            : car
+              ? 0.98
+              : 1.48
+          : 0.035;
+    const hip = moving
+      ? stride * (run ? 0.83 : 0.51) - knee * 0.36
+      : jump
+        ? i
+          ? -1
+          : 0.19
+        : sit
+          ? bike
+            ? -1.36
+            : car
+              ? -1.37
+              : -1.5
+          : -0.018;
+    r.legs[i].rotation.set(hip, 0, bike ? side * 0.22 : 0);
+    r.knees[i].rotation.x = knee;
+    r.feet[i].rotation.x = sit ? -(hip + knee) * 0.65 : moving ? -stride * 0.24 : 0;
+    let a = moving ? -stride * (run ? 0.83 : 0.49) + (run ? 0.56 : 0.14) : jump ? -0.35 : sit ? -0.27 : 0.05;
+    let e = moving ? (run ? -1.23 : -0.32) : jump ? -0.36 : sit ? -0.95 : -0.14;
+    let z = side * (jump ? 1.05 : 0.091),
+      y = 0,
+      w = 0;
+    if (bike || car) {
+      a = (bike ? -0.82 : -1.03) - side * s * (bike ? 0.35 : 0.74);
+      e = bike ? -0.43 : -0.97 + side * s * 0.27;
+      z = side * (car ? 0.02 : 0.12);
+      y = (car ? -side * 0.17 : 0) - s * 0.35;
+    }
+    if (wave && i === 1) {
+      a = -0.23;
+      z = 2.23 + 0.22 * sin(t * 8);
+      e = -0.37;
+      w = 0.96 + 0.36 * sin(t * 8);
+    }
+    if (phone && i === 1) {
+      a = -0.69;
+      z = 0.03;
+      e = -1.95;
+      y = -0.16;
+    }
+    r.arms[i].rotation.set(a, y, z);
+    r.elbows[i].rotation.set(e, 0, w);
+    r.hands[i].rotation.z = wave && i ? 0.19 * sin(t * 8) : 0;
+  }
+}
+
+// 把方向盘或车把的两处握点转到肩膀局部坐标。余弦定理求肘的位置，手背随车把转向。
+function gripControls(T, rig, mesh) {
+  const target = new T.Vector3(),
+    down = new T.Vector3(0, -1, 0),
+    axis = new T.Vector3(),
+    bend = new T.Vector3(),
+    elbow = new T.Vector3(),
+    q = new T.Quaternion();
+  return (wheel, bike, turn) => {
+    if (!wheel) return;
+    wheel.updateWorldMatrix(true, false);
+    mesh.updateWorldMatrix(true, true);
+    for (let i = 0; i < 2; i++) {
+      const s = i ? 1 : -1,
+        arm = rig.arms[i],
+        forearm = rig.elbows[i];
+      target.setFromMatrixPosition(wheel.matrixWorld);
+      mesh.worldToLocal(target);
+      target.x += s * (bike ? 0.292 : 0.157) * cos(turn);
+      if (bike) target.z -= s * 0.29 * sin(turn);
+      else target.y += s * 0.157 * sin(turn);
+      mesh.localToWorld(target);
+      arm.parent.worldToLocal(target);
+      target.sub(arm.position);
+      const len = target.length(),
+        d = T.MathUtils.clamp(len, 0.09, 0.441);
+      axis.copy(target).normalize();
+      bend.copy(down).addScaledVector(axis, -down.dot(axis)).normalize();
+      const a = (0.214 ** 2 - 0.23 ** 2 + d * d) / (2 * d);
+      elbow
+        .copy(axis)
+        .multiplyScalar(a)
+        .addScaledVector(bend, Math.sqrt(Math.max(0, 0.214 ** 2 - a * a)));
+      arm.quaternion.setFromUnitVectors(down, elbow.clone().normalize());
+      forearm.quaternion.setFromUnitVectors(
+        down,
+        target.sub(elbow).normalize().applyQuaternion(q.copy(arm.quaternion).invert()),
+      );
+    }
+  };
+}

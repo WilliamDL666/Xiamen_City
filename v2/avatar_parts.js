@@ -6,6 +6,7 @@
 //   捏脸  face 脸型 / eyes 眼睛 / brows 眉毛 / mouth 嘴 / blush 腮红 / freckles 雀斑 / hairStyle 发型 / hairColor 发色 / skin 肤色 / k 身高 / w 胖瘦
 //   换装  top / bottom / shoe / hat / glasses / bag / acc 七个部位，各自配 xxxColor
 // 对外：FACE、HAIR_COLORS10、SKINS6、WEAR、AV_DEFAULT、normLook(look)、randomLook()、makeAvatarParts(THREE).build(look)、makeStage(THREE, opts)、countTris(obj)
+import {bindFigure, oldAvatar} from './avatar_rig.js?v=803';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 // ---------------- 目录 ----------------
@@ -112,6 +113,7 @@ export function makeAvatarParts(THREE) {
     const bagK = o.bag || null, bagM = M(o.bagColor || (WEAR.bag[bagK] && WEAR.bag[bagK].c ? WEAR.bag[bagK].c[0] : '#3a4a6a'), {roughness: .75});
 
     // ---- 腿 + 鞋（每条腿一组，原点在胯；走路时整组绕胯摆） ----
+    const parts = {shoes:[],wrist:[],headwear:[],covered};
     const legs = [];
     for (const sd of [-1, 1]) {
       const leg = new THREE.Group(); leg.position.set(sd * .11, .56, 0); g.add(leg);
@@ -123,6 +125,7 @@ export function makeAvatarParts(THREE) {
         if (bot === 'sportshorts') put(leg, RBp(.012, .2, .05, .004), white, sd * .112, -.08, 0);
         if (bot === 'trunks') put(leg, Cy(.1, .1, .08, 12), pants, 0, -.04, 0);
       }
+      parts.shoes.push(leg.children.length);
       if (shoe === 'canvas') {put(leg, RBp(.17, .05, .28, .02), white, 0, -.5, .05); put(leg, RBp(.16, .08, .26, .05), shoes, 0, -.45, .05); put(leg, RBp(.1, .012, .1, .005), white, 0, -.405, .09);}
       else if (shoe === 'sneaker') {put(leg, RBp(.18, .06, .3, .03), white, 0, -.5, .05); put(leg, RBp(.17, .1, .28, .06), shoes, 0, -.44, .05); put(leg, RBp(.175, .02, .12, .01), white, 0, -.45, -.02);}
       else if (shoe === 'hightop') {put(leg, RBp(.18, .06, .3, .03), white, 0, -.5, .05); put(leg, RBp(.17, .11, .28, .05), shoes, 0, -.44, .05); put(leg, Cy(.1, .1, .13, 10), shoes, 0, -.37, -.01); put(leg, RBp(.13, .05, .07, .02), white, 0, -.46, .17);}
@@ -137,7 +140,7 @@ export function makeAvatarParts(THREE) {
     }
 
     // ---- 身子 + 上衣 ----
-    put(g, RB(.46, .46, .3, .13), top === 'bare' ? skin : top === 'stripe' ? white : shirt, 0, .8, 0);
+    parts.torso = put(g, RB(.46, .46, .3, .13), top === 'bare' ? skin : top === 'stripe' ? white : shirt, 0, .8, 0);
     if (top === 'stripe') for (const y of [.66, .78, .9]) put(g, RBp(.468, .035, .308, .017), shirt, 0, y, 0);                          // 海魂衫：白底三道横条
     else if (top === 'sweater') {put(g, To(.12, .04, 6, 14), M(shade(topC, .88)), 0, 1.02, 0, PI / 2, 0, 0); put(g, RBp(.47, .06, .31, .03), M(shade(topC, .88)), 0, .6, 0);}   // 毛衣：粗领口 + 下摆罗纹
     else if (top === 'jacket') {put(g, RBp(.12, .42, .02, .01), white, 0, .8, .152); put(g, RBp(.012, .42, .01, .004), M(shade(topC, .7)), .068, .8, .158);   // 夹克：敞开的前襟露出里面白 T + 拉链
@@ -167,6 +170,7 @@ export function makeAvatarParts(THREE) {
         if (top === 'stripe') for (const y of [-.08, -.18]) put(arm, Cy(.076, .076, .035, 10), shirt, 0, y, 0);
         if (top === 'sweater') put(arm, Cy(.076, .076, .05, 10), M(shade(topC, .88)), 0, -.26, 0);}
       put(arm, S(.075, 10, 8), skin, 0, -.32, 0);
+      parts.wrist.push(arm.children.length);
       if (sd < 0 && accK === 'watch') {put(arm, Cy(.078, .078, .035, 10), accM, 0, -.265, 0); put(arm, Cy(.03, .03, .02, 10), white, 0, -.265, .075, PI / 2, 0, 0);}   // 手表戴左手
       if (sd < 0 && bagK === 'handbag') {put(arm, RBp(.2, .15, .08, .03), bagM, 0, -.48, .02); put(arm, To(.045, .01, 4, 10, PI), bagM, 0, -.405, .02);}          // 手提包拎在左手
       if (sd > 0 && bagK === 'bucketbag') {put(arm, Cy(.08, .065, .16, 12), bagM, 0, -.48, 0); put(arm, To(.05, .01, 4, 10, PI), bagM, 0, -.4, 0, 0, PI / 2, 0);}   // 水桶包拎在右手
@@ -196,6 +200,7 @@ export function makeAvatarParts(THREE) {
     else if (fc === 'heart') put(head, S(.15, 12, 8), skin, 0, -.17, .1).scale.set(1, .9, .9);          // 瓜子脸：尖一点的下巴
     // 头发
     const hs = hatK === 'swimcap' ? 'buzz' : o.hairStyle || 'short', tufts = !covered;
+    if (!oldAvatar) head.clear();
     if (o.helmet) {
       const hm = M(o.helmet, {roughness: .35});
       put(head, S(.345, 20, 12, 0, PI * 2, 0, PI * .55), hm, 0, .02, -.01).rotation.x = -.25;
@@ -205,15 +210,15 @@ export function makeAvatarParts(THREE) {
       put(head, S(.307, 20, 12, 0, PI * 2, 0, PI * (hs === 'buzz' ? .47 : .5)), hair, 0, .015, -.02).rotation.x = -.38;
       if (hs === 'elder') for (const sd of [-1, 1]) put(head, S(.07, 8, 6), hair, sd * .27, -.02, -.06);
     } else {
-      put(head, S(.315, 20, 12, 0, PI * 2, 0, PI * .52), hair, 0, .02, -.02).rotation.x = -.35;
-      if (hs === 'bob' || hs === 'long') put(head, S(.33, 20, 12, PI / 2 + .95, PI * 2 - 1.9, 0, PI * (hs === 'long' ? .7 : .66)), hair, 0, -.01, -.05).rotation.x = -.12;
-      if (hs === 'long') {put(head, RB(.5, .42, .12, .06, 2), hair, 0, -.3, -.17); for (const sd of [-1, 1]) put(head, RBp(.07, .36, .12, .035), hair, sd * .27, -.24, -.03);}   // 长直发：后背一片 + 两边垂到肩
-      if (hs === 'mid') {if (tufts) for (const sd of [-1, 1]) put(head, S(.15, 12, 8), hair, sd * .13, .17, .13).scale.set(1, .7, .75); for (const sd of [-1, 1]) put(head, S(.1, 10, 8), hair, sd * .26, -.02, .02).scale.set(.6, 1.3, 1);}
+      if (oldAvatar) put(head, S(.315, 20, 12, 0, PI * 2, 0, PI * .52), hair, 0, .02, -.02).rotation.x = -.35;
+      if (oldAvatar && (hs === 'bob' || hs === 'long')) put(head, S(.33, 20, 12, PI / 2 + .95, PI * 2 - 1.9, 0, PI * (hs === 'long' ? .7 : .66)), hair, 0, -.01, -.05).rotation.x = -.12;
+      if (oldAvatar && hs === 'long') {put(head, RB(.5, .42, .12, .06, 2), hair, 0, -.3, -.17); for (const sd of [-1, 1]) put(head, RBp(.07, .36, .12, .035), hair, sd * .27, -.24, -.03);}   // 长直发：后背一片 + 两边垂到肩
+      if (oldAvatar && hs === 'mid') {if (tufts) for (const sd of [-1, 1]) put(head, S(.15, 12, 8), hair, sd * .13, .17, .13).scale.set(1, .7, .75); for (const sd of [-1, 1]) put(head, S(.1, 10, 8), hair, sd * .26, -.02, .02).scale.set(.6, 1.3, 1);}
       else if (hs === 'curly') {for (let k = 0; k < 9; k++) {const a = k / 9 * PI * 2, r = .27, y = .12 + .08 * Math.sin(a * 2); if (!tufts && Math.sin(a) > .2) continue; put(head, S(.085, 8, 6), hair, Math.cos(a) * r, y, Math.sin(a) * r * .9 - .02);} if (tufts) put(head, S(.12, 10, 8), hair, 0, .24, .05);}
-      else if (hs === 'side') {if (tufts) put(head, S(.17, 12, 8), hair, -.07, .19, .14, 0, 0, .25).scale.set(1.5, .6, .8); put(head, S(.1, 10, 8), hair, .26, -.02, .03).scale.set(.6, 1.3, 1);}   // 侧分：一大绺往一边梳
+      else if (oldAvatar && hs === 'side') {if (tufts) put(head, S(.17, 12, 8), hair, -.07, .19, .14, 0, 0, .25).scale.set(1.5, .6, .8); put(head, S(.1, 10, 8), hair, .26, -.02, .03).scale.set(.6, 1.3, 1);}   // 侧分：一大绺往一边梳
       else if (hs === 'spiky') {if (tufts) {const up = new THREE.Vector3(0, 1, 0); for (let k = 0; k < 8; k++) {const a = k / 8 * PI * 2, p = k % 2 ? .55 : .35, d = new THREE.Vector3(Math.sin(p) * Math.cos(a), Math.cos(p), Math.sin(p) * Math.sin(a) - .25).normalize();   // 刺刺头：一圈小尖
         const m = put(head, new THREE.ConeGeometry(.075, .19, 6), hair, d.x * .3, d.y * .3 + .02, d.z * .3 - .02); m.quaternion.setFromUnitVectors(up, d);}}}
-      else if (tufts) {put(head, S(.12, 10, 8), hair, .1, .2, .14); put(head, S(.11, 10, 8), hair, -.12, .21, .12);}
+      else if (oldAvatar && tufts) {put(head, S(.12, 10, 8), hair, .1, .2, .14); put(head, S(.11, 10, 8), hair, -.12, .21, .12);}
       if (hs === 'pony') {put(head, Ca(.075, .2, 8), hair, 0, -.06, -.33).rotation.x = .45; put(head, S(.055, 8, 6), M(o.band || '#c0503f'), 0, .08, -.3);}
       if (hs === 'twin') for (const sd of [-1, 1]) {put(head, Ca(.07, .22, 8), hair, sd * .32, -.13, -.12, 0, 0, sd * .3); put(head, S(.045, 8, 6), M(o.band || '#e8616a'), sd * .27, .02, -.12);}   // 双马尾
       if (hs === 'bun' && tufts) put(head, S(.13, 12, 10), hair, 0, .29, -.1);
@@ -234,6 +239,8 @@ export function makeAvatarParts(THREE) {
       else if (hatK === 'bow') {for (const sd of [-1, 1]) put(head, RBp(.1, .085, .04, .03), hm, .15 + sd * .055, .25, .1, 0, 0, sd * .35); put(head, S(.025, 6, 4), hm, .15, .25, .12);}   // 蝴蝶结发夹
       else if (hatK === 'headband') put(head, To(.322, .022, 5, 20, PI), hm, 0, .03, .03, -.35, 0, 0);   // 发箍：从左耳上到右耳上
     }
+    parts.headwear.push(...head.children);
+    if (oldAvatar) {
     // 五官：眼睛
     const eyeM = M('#1d1a18', {roughness: .3}), hl = M('#ffffff'), ey = o.eyes || 'dot';
     for (const sd of [-1, 1]) {
@@ -263,6 +270,8 @@ export function makeAvatarParts(THREE) {
     else if (mo === 'flat') put(head, RBp(.06, .012, .015, .005), lip, 0, -.105, .283);
     else if (mo === 'cat') for (const sd of [-1, 1]) put(head, To(.018, .006, 4, 8, PI), lip, sd * .018, -.095, .284, 0, 0, PI);
     else {put(head, S(.04, 10, 6, 0, PI * 2, PI / 2, PI / 2), lip, 0, -.1, .27, -.3, 0, 0); if (mo === 'tongue') put(head, S(.022, 8, 6), M('#f08a9a'), 0, -.128, .28).scale.set(1, .7, .6);}
+    }
+    const glassStart = head.children.length;
     // 眼镜
     const gK = o.glasses, gC = o.glassesColor || (WEAR.glasses[gK] && WEAR.glasses[gK].c ? WEAR.glasses[gK].c[0] : '#2b2d31'), gm = M(gC, {roughness: .4});
     if (gK === 'frame') {for (const sd of [-1, 1]) {put(head, RBp(.13, .1, .02, .02), gm, sd * .1, 0, .292); put(head, RBp(.1, .07, .022, .015), M('#d8e4ea', {roughness: .1}), sd * .1, 0, .294);} put(head, RBp(.06, .015, .015, .006), gm, 0, .02, .298);}
@@ -273,6 +282,7 @@ export function makeAvatarParts(THREE) {
     else if (gK === 'tint') {for (const sd of [-1, 1]) put(head, RBp(.13, .09, .02, .035), M(gC, {roughness: .15}), sd * .1, 0, .292); put(head, RBp(.06, .015, .015, .006), M('#f4f2ec'), 0, .02, .298);}
     else if (gK === 'goggles') {const m2 = M(o.goggleColor || gC || '#2b6fb5', {roughness: .15, metalness: .2}); for (const sd of [-1, 1]) put(head, RBp(.11, .07, .03, .03), m2, sd * .09, .01, .29); put(head, To(.305, .01, 4, 24), dark, 0, .01, -.01, PI / 2, 0, 0);}
     else if (gK) {const m2 = M('#2b2d31', {roughness: .4}); for (const sd of [-1, 1]) put(head, To(.058, .009, 5, 12), m2, sd * .1, 0, .29); put(head, RBp(.06, .012, .012, .005), m2, 0, .01, .295);}
+    parts.glasses = head.children.slice(glassStart);
     // 配饰（头上的）：戴头盔时不戴
     if (!o.helmet) {
       if (accK === 'earrings') for (const sd of [-1, 1]) {put(head, S(.018, 6, 4), accM, sd * .29, -.08, .02); put(head, To(.028, .007, 4, 10), accM, sd * .292, -.12, .02, 0, PI / 2, 0);}
@@ -290,6 +300,10 @@ export function makeAvatarParts(THREE) {
     if (o.age === 'kid') {g.scale.setScalar(.7); head.scale.setScalar(HS * 1.12); head.position.y = NECK * sy + .31 * HS;}
     else if (o.age === 'elder') g.scale.setScalar(.95);
     g.userData = {arms, legs, head, look: o, av: true, inner};
+    if (!oldAvatar) {
+      parts.headwear.push(...head.children.slice(glassStart));
+      return bindFigure(THREE,g,parts,{...normLook(o),sit,helmet:o.helmet,topColor:topC,bottomColor:botC,hairColor:hairC,skin:skinC});
+    }
     return g;
   }
   const api = {build, M};
@@ -317,7 +331,7 @@ export function makeStage(THREE, {w = 300, h = 380, bg = null, canvas = null, pr
   const holder = new THREE.Group(); scene.add(holder);
   const parts = makeAvatarParts(THREE);
   let body = null;
-  const disposeBody = () => {if (!body) return; holder.remove(body); body.traverse(m => {if (m.isMesh && m.geometry) m.geometry.dispose();}); body = null;};
+  const disposeBody = () => {if (!body) return; holder.remove(body); if (body.userData.disposeRig) body.userData.disposeRig(); else body.traverse(m => {if (m.isMesh && m.geometry) m.geometry.dispose();}); body = null;};
   function setLook(look) {disposeBody(); const L = normLook(look); body = parts.build(L); body.scale.set(L.w, L.k, L.w); holder.add(body); return body;}
   // 镜头：kind 取景（全身 / 脸 / 半身），k 身高缩放
   const tgt = new THREE.Vector3(), pos = new THREE.Vector3();

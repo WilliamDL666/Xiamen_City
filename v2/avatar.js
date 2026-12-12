@@ -9,8 +9,8 @@
 // 对外 ctx.avatar = {get(), set(look), mesh, snapshot(opts), profile(), setName(n), third(), setThird(on), hint(), tris(), walkCam(P, dt)}
 //   snapshot({w = 300, h = 380, bg = '#d6ebf7', frame = 'bust', look, type}) → 正脸半身照 dataURL（身份证用；frame: 'bust' 半身 / 'face' 脸 / 'full' 全身；bg: null 透明底）
 //   ctx.openCharCreate({first}) 打开捏脸换装界面（charcreate.js）；保存后发 ctx.emit('avatar', look)，改名发 ctx.emit('profile', profile)
-import {makeToy} from './toy.js?v=802';
-import {AV_DEFAULT, normLook, makeStage, countTris} from './avatar_parts.js?v=802';
+import {makeToy} from './toy.js?v=803';
+import {AV_DEFAULT, normLook, makeStage, countTris} from './avatar_parts.js?v=803';
 
 export function makeAvatar(ctx) {
   const {THREE, scene, camera, renderer} = ctx, TOY = makeToy(THREE), PI = Math.PI;
@@ -34,7 +34,7 @@ export function makeAvatar(ctx) {
   const holder = new THREE.Group(); holder.name = 'playerAvatar'; holder.visible = false; holder.userData.metroKeep = true; scene.add(holder);
   let cur = LOOK, body = null;
   function rebuild() {
-    if (body) {holder.remove(body); body.traverse(m => {if (m.isMesh && m.geometry) m.geometry.dispose();});}
+    if (body) {holder.remove(body); if (body.userData.disposeRig) body.userData.disposeRig(); else body.traverse(m => {if (m.isMesh && m.geometry) m.geometry.dispose();});}
     body = TOY.chibi(Object.assign({}, cur, {av: 1}));
     body.scale.set(cur.w || 1, cur.k || 1, cur.w || 1);
     body.traverse(m => {if (m.isMesh) {m.castShadow = true; m.receiveShadow = true;}});
@@ -73,6 +73,13 @@ export function makeAvatar(ctx) {
   // ---------------- 动作：走、跑、跳、站 ----------------
   let lastX = null, lastZ = 0, spd = 0, face = 0, faceT = 0, ph = 0, idleT = 0;
   const lerpA = (a, b, t) => {let d = ((b - a + PI) % (2 * PI) + 2 * PI) % (2 * PI) - PI; return a + d * t;};
+  let waveUntil=0;
+  const wave = () => {waveUntil = performance.now()+1900;};
+  addEventListener('keydown', e => {
+    if (e.code==='KeyU' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.repeat && !busy() && ctx.getMode?.()==='walk' && !e.target.closest?.('input,textarea,[contenteditable]')) {
+      e.preventDefault(); wave();
+    }
+  });
   function animate(P, dt) {
     if (lastX === null) {lastX = P.x; lastZ = P.z; face = faceT = P.yaw;}
     const dx = P.x - lastX, dz = P.z - lastZ; lastX = P.x; lastZ = P.z;
@@ -87,6 +94,13 @@ export function makeAvatar(ctx) {
     ph += dt * (run ? 13 : 8.5) * (moving ? 1 : 0);
     const s = Math.sin(ph), k = 1 - Math.exp(-dt * 14), set = (o, key, val) => {o.rotation[key] += (val - o.rotation[key]) * k;};
     idleT += dt;
+    if (U.pose) {
+      const action = P.air ? 'jump' : ctx.phoneUI?.open ? 'phone' : performance.now()<waveUntil ? 'wave' :
+        moving ? run ? 'run' : 'walk' : 'idle';
+      U.pose(action,action==='walk'||action==='run'?ph:idleT);
+      body.position.y=P.jT>0?-.08:P.land>0?-Math.sin(P.land/.18*PI)*.07:moving?0:Math.sin(idleT*2.2)*.005;
+      return;
+    }
     let by = 0;
     if (P.air) {   // 空中：一条腿收、一条腿伸，手往两边张开
       set(L[0], 'x', -.7); set(L[1], 'x', .35); for (let i = 0; i < 2; i++) {set(A[i], 'x', -.3); set(A[i], 'z', (i ? 1 : -1) * 1.1);}
@@ -233,7 +247,7 @@ export function makeAvatar(ctx) {
   }
 
   // ---------------- 捏脸界面入口 ----------------
-  ctx.openCharCreate = (opts = {}) => import('./charcreate.js?v=802').then(m => m.openCharCreate(ctx, opts)).catch(e => console.error('捏脸界面', e));
+  ctx.openCharCreate = (opts = {}) => import('./charcreate.js?v=803').then(m => m.openCharCreate(ctx, opts)).catch(e => console.error('捏脸界面', e));
   const titleGone = () => !document.getElementById('load') && !document.getElementById('xtitle');
   {const iv = setInterval(() => {
     if (!titleGone()) return; clearInterval(iv);
@@ -242,7 +256,7 @@ export function makeAvatar(ctx) {
   }, 400);}
 
   return ctx.avatar = {
-    get: () => Object.assign({}, LOOK), set, mesh: holder, snapshot, profile, setName, walkCam, busy,
+    wave, get: () => Object.assign({}, LOOK), set, mesh: holder, snapshot, profile, setName, walkCam, busy,
     third: () => mode() === 'third', setThird, toggle, inside: () => inside, glow, hint: () => !!rd('xm.avatarHint'), tris: () => body ? countTris(body) : 0, isNew,
   };
 }

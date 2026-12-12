@@ -1,6 +1,6 @@
 // 玩具风（照宣传图）：圆滚滚的 Q 版小人、薄荷绿小圆车、橙色踏板车 + 黄色外卖箱。全部用圆角体块拼，哑光软塑料质感
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeAvatarParts} from './avatar_parts.js?v=802';   // 单机一期：玩家捏的小人（look.av）走 avatar_parts.js
+import {makeAvatarParts} from './avatar_parts.js?v=803';   // 单机一期：玩家捏的小人（look.av）走 avatar_parts.js
 
 export function makeToy(THREE0, {lo = false} = {}) {
   // lo：街上成百辆的车用低模（圆角只切 1 段、圆柱球体面数减半），一辆从 1.2 万面降到一两千面；玩家自己的车还是高模
@@ -142,6 +142,10 @@ export function makeToy(THREE0, {lo = false} = {}) {
   // 玩家当场换装：把 group 里的小人整个换成 look 的样子（位置、朝向不动；userData.arms / legs / head 换成新的，动画代码下一帧照常用）
   function setLook(g, look) {
     const n = chibi(look);
+    if (g.userData.disposeRig) {
+      g.userData.disposeRig();
+      for (const k of ['pose','disposeRig','inner']) delete g.userData[k];
+    }
     for (const c of [...g.children]) if (c.userData.__toyPart !== false) g.remove(c);
     for (const c of [...n.children]) g.add(c);
     g.scale.copy(n.scale); Object.assign(g.userData, n.userData);

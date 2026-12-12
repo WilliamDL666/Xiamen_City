@@ -4,8 +4,8 @@
 // 用 toy.js 的 TOY.setLook 套到玩家出现的小人身上：上下车的小人（garage.js 听 'wear' 事件）、电动车骑手、摩托骑手。（拍照模式里没有玩家小人，所以不用套）
 // 衣帽间：镜头转到穿衣镜前正面看自己（摆一个和你一样的小人，镜头站在对面），屏幕左边一列分类，点一下当场换上；「运动服」「泳衣」成套也在里面。界面先用简单样式，UI设计 以后精修。
 // 对外：ctx.wear = {look(), set(patch), reset(), dress()}；变了发 ctx.emit('wear', look)。
-import {makeToy} from './toy.js?v=802';
-import {OUTFIT, HAIR_COLORS, PLAYER_DEFAULT, SETS} from './looks.js?v=802';
+import {makeToy} from './toy.js?v=803';
+import {OUTFIT, HAIR_COLORS, PLAYER_DEFAULT, SETS} from './looks.js?v=803';
 
 export function makeWear(ctx) {
   const {THREE, scene} = ctx, TOY = makeToy(THREE), PI = Math.PI;
@@ -16,7 +16,7 @@ export function makeWear(ctx) {
 
   // ---- 套到骑手身上（电动车、摩托）：坐姿 + 头盔，手伸向车把 ----
   function dressRider(r) {if (!r) return; TOY.setLook(r, Object.assign({}, LOOK, {sit: true, hat: null, helmet: '#f5c518'}));
-    const A = r.userData.arms; if (A) {for (const a of A) {a.rotation.x = -1.15; a.rotation.z = 0;} A[0].position.x = -.25; A[1].position.x = .25;}
+    const A = r.userData.arms; if (r.userData.pose) r.userData.pose('bike'); else if (A) {for (const a of A) {a.rotation.x = -1.15; a.rotation.z = 0;} A[0].position.x = -.25; A[1].position.x = .25;}
     r.traverse(o => {if (o.isMesh) o.castShadow = true;});}
   function applyAll() {
     const D = ctx.drive; if (!D) return;
