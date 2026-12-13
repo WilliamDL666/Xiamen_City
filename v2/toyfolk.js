@@ -1,40 +1,29 @@
-// ---------- 室内的人：统一用 toy.js 的 Q 版小人（大头、圆身子），和街上的行人一个样 ----------
-// 站着、坐着各 16 种长相（looks.js），每种烘成一个带顶点色的几何体，按种类实例化（一种一次绘制）
-// 坐姿：腿往前抬平，屁股高约 0.46 米（坐在 0.45 米高的椅子上）；都朝 +z
+// 与捏脸共用骨骼和服装。站姿、坐姿分别烘焙，远景沿用相同关节和轮廓。
+import {compactFigure} from './street_twin.js?v=885';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=884';
-import {makeLooks} from './looks.js?v=884';
+import {makeToy} from './toy.js?v=885';
+import {makeLooks} from './looks.js?v=885';
 
-import {bounce} from './arcade_kit.js?v=884';
+import {bounce} from './arcade_kit.js?v=885';
 let CACHE = null;
 export function makeFolk(THREE) {
   if (CACHE) return CACHE;
   const T = makeToy(THREE, {lo: true});
   // 生图建模 12-04（总策划：邮轮候船厅几十个人同一个发型、同一种肤色）：8 套固定穿着 → 16 种长相（looks.js：发型 6 种 + 老人、发色、肤色、上衣下装分开、大人老人小孩、高矮胖瘦）
   const PAL = makeLooks(16, 7);
-  const bakeOne = o => {const g = mergeGeometries(T.bake(T.chibi(o))); g.computeBoundingSphere(); return g;};
-  const stand = PAL.map(o => bakeOne(o)), sit = PAL.map(o => bakeOne({...o, sit: true}).translate(0, -.1, .02));
-  // ---- 按距离分档（生图建模 2026-11-30 降面数，同街上行人那套）：35 米内原样（2.2k 面）；110 米内中档（胶囊 / 球分段少、去掉眼睛高光腮红小嘴，约 0.8k）；再远剪影（方块 + 圆脑袋，约 0.2k）
-  const T3 = {...THREE,
-    CapsuleGeometry: class extends THREE.CapsuleGeometry {constructor(r, l) {super(r, l, 1, 5);}},
-    SphereGeometry: class extends THREE.SphereGeometry {constructor(r, w = 32, h = 16, ...o) {super(r, Math.min(w, 8), Math.min(h, 6), ...o);}}};
-  const TM = makeToy(T3, {lo: true});
-  const midOne = o => {const ch = TM.chibi(o), drop = []; ch.traverse(q => {if (q.isMesh) {q.geometry.computeBoundingSphere(); if (q.geometry.boundingSphere.radius * Math.max(q.scale.x, q.scale.y) < .041) drop.push(q);}});
-    drop.forEach(q => q.parent.remove(q)); const g = mergeGeometries(TM.bake(ch)); g.computeBoundingSphere(); return g;};
-  const farOne = (o, sitting) => {
-    const out = [], add = (g, c) => {g = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(g.attributes)) if (!['position', 'normal'].includes(k)) g.deleteAttribute(k);
-      const n = g.attributes.position.count, cc = new THREE.Color(c), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([cc.r, cc.g, cc.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); out.push(g);};
-    for (const sd of [-1, 1]) {
-      add(sitting ? new THREE.BoxGeometry(.18, .18, .52).translate(sd * .11, .52, .2) : new THREE.BoxGeometry(.18, .52, .2).translate(sd * .11, .32, 0), o.pants || '#3a3f47');
-      add(new THREE.BoxGeometry(.13, .36, .13).translate(sd * .28, .8, 0), o.shirt);
-    }
-    add(new THREE.BoxGeometry(.46, .46, .3).translate(0, .8, 0), o.shirt);
-    add(new THREE.SphereGeometry(.3, 8, 6).scale(1, .96, .95).translate(0, 1.32, 0), o.skin || '#f6d2b8');
-    add(new THREE.SphereGeometry(.315, 8, 3, 0, Math.PI * 2, 0, Math.PI * .52).rotateX(-.35).translate(0, 1.34, -.02), o.hair || '#4a3428');
-    const g = mergeGeometries(out); if (sitting) g.translate(0, -.1, .02); g.computeBoundingSphere(); return g;};
+  const library=PAL.map((o,i)=>T.chibi({...o,top:['tee','shirt','hoodie','shirt'][i%4],face:['oval','heart','soft','square'][i%4]}));
+  function bakeOne(i,seated,lod=0){
+    const ch=library[i],m=ch.userData.inner;
+    if(!m.isSkinnedMesh)return mergeGeometries(T.bake(T.chibi({...PAL[i],sit:seated})));
+    ch.userData.pose(seated?'sit':'idle',0);ch.updateMatrixWorld(true);
+    const g=compactFigure(THREE,m,true,lod);
+    const s=seated?1:PAL[i].age==='kid'?.72:PAL[i].age==='elder'?.96:1;
+    g.scale(s,s,s);g.deleteAttribute('aPart');g.computeBoundingSphere();return g;
+  }
+  const stand=PAL.map((o,i)=>bakeOne(i,false)),sit=PAL.map((o,i)=>bakeOne(i,true));
   const LODS = new Map();   // 原几何 → [原样, 中档, 剪影]（用到才做）
   const lodsOf = (g0, o, sitting) => {let L = LODS.get(g0); if (!L) {L = [g0, null, null]; L.o = o; L.sit = sitting; LODS.set(g0, L);} return L;};
-  const lodGeo = (L, lv) => lv === 0 ? L[0] : (L[lv] || (L[lv] = lv === 1 ? (L.sit ? midOne({...L.o, sit: true}).translate(0, -.1, .02) : midOne(L.o)) : farOne(L.o, L.sit)));
+  const lodGeo=(L,lv)=>L[lv]??(L[lv]=bakeOne(PAL.indexOf(L.o),L.sit,lv));
   const W = new THREE.Vector3();
   const lodHook = im => {im.onBeforeRender = (r, sc, cam) => {   // 下一帧生效：离镜头最近处的距离选档
     const bs = im.boundingSphere; if (!bs) return; W.copy(bs.center).applyMatrix4(im.matrixWorld); const d = Math.max(0, cam.position.distanceTo(W) - bs.radius);

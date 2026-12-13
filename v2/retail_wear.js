@@ -1,6 +1,6 @@
 // 服装陈列。衣架、肩袖、下摆和鞋楦均为实体；每店单独合并，仅一批顶点色，保留铺位本身的坐标和交互。
 // 约定 +v 朝店里，货品正面朝 -v。?oldmallwear 可切回旧陈列。
-import {makeFolk} from './toyfolk.js?v=884';
+import {makeFolk} from './toyfolk.js?v=885';
 const pi=Math.PI, brass='#bd915e', oak='#c69874', bone='#fff5e8', ink='#263344', dark='#473c3c', linen='#ece2d5', bright='#fff4c8';
 const disabled=typeof location!=='undefined' && new URLSearchParams(location.search).has('oldmallwear');
 const coastal=['#f5ebd8','#55768c','#e09275','#155e68','#c29562','#d2c5ae','#934459','#f9ebe2'];

@@ -107,8 +107,14 @@ export function crowdShader(ctx,sh,tint,looks){
 }
 // 将关节、空间和主色相近的顶点聚合。先分别处理头发、衣物、四肢，避免裤腿或手指跨关节焊死。
 export function streetTwin(T,src,target){
-  if(!target||!sharedFaces)return;
-  const {geometry:g,skeleton}=src.userData.inner, {position:p,skinIndex:bone,color:c,normal:n}=g.attributes;
+  if(!target||!sharedFaces||!src.userData.inner.isSkinnedMesh)return;
+  const old=target.geometry,geo=compactFigure(T,src.userData.inner);
+  geo.setAttribute('aPhase',old.attributes.aPhase.clone());
+  target.geometry=geo;old.dispose();target.userData.streetTwin=true;
+}
+export function compactFigure(T,mesh,posed=false,lod=0){
+  if(posed)mesh.updateMatrixWorld(true);
+  const {geometry:g,skeleton}=mesh, {position:p,skinIndex:bone,color:c,normal:n}=g.attributes;
   const positions=[],colors=[],normals=[],parts=[],count=[],mapped=new Uint32Array(p.count);
   const joint=skeleton.bones.map(b=>{
     const right=b.name.endsWith('.R');
@@ -116,12 +122,12 @@ export function streetTwin(T,src,target){
     if(/^(arm|elbow|hand)/.test(b.name))return [right?3:4,1.118];
     return [0,0];
   });
-  const groups=new Map();
+  const groups=new Map(),v=new T.Vector3(),normal=new T.Vector3(),rot=new T.Matrix4();
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i),[k,pivot]=joint[bone.getX(i)];
-    const precise=!k&&z>.06&&Math.abs(x)<.185&&y>.679&&y<1.19;
-    const density=y>1.18?(z>.124&&Math.abs(x)<.168?86:26):22;
-    const channel=(Math.min(4,Math.round(c.getX(i)*4))*5+Math.min(4,Math.round(c.getY(i)*4)))*5+Math.min(4,Math.round(c.getZ(i)*4));
+    const precise=!posed&&!k&&z>.06&&Math.abs(x)<.185&&y>.679&&y<1.19;
+    const density=posed?(lod===2?6:lod===1?11:y>1.24?(z>.09?96:26):23):y>1.18?(z>.124&&Math.abs(x)<.168?86:26):22;
+    const channel=lod===2?0:lod===1?+(c.getX(i)>.39): (Math.min(4,Math.round(c.getX(i)*4))*5+Math.min(4,Math.round(c.getY(i)*4)))*5+Math.min(4,Math.round(c.getZ(i)*4));
     const key=precise?-i-1:(((k*125+channel)*100+Math.round(y*density))*100+Math.round(x*density))*100+Math.round(z*density);
     let j=groups.get(key);
     if(j===undefined){
@@ -130,9 +136,13 @@ export function streetTwin(T,src,target){
     }
     mapped[i]=j;count[j]++;
     const b=j*3;
-    positions[b]+=x;positions[b+1]+=y;positions[b+2]+=z;
+    if(posed){
+      mesh.applyBoneTransform(i,v.set(x,y,z));
+      normal.fromBufferAttribute(n,i).transformDirection(rot.multiplyMatrices(skeleton.bones[bone.getX(i)].matrixWorld,skeleton.boneInverses[bone.getX(i)]));
+    }else{v.set(x,y,z);normal.fromBufferAttribute(n,i);}
+    positions[b]+=v.x;positions[b+1]+=v.y;positions[b+2]+=v.z;
     colors[b]+=c.getX(i);colors[b+1]+=c.getY(i);colors[b+2]+=c.getZ(i);
-    normals[b]+=n.getX(i);normals[b+1]+=n.getY(i);normals[b+2]+=n.getZ(i);
+    normals[b]+=normal.x;normals[b+1]+=normal.y;normals[b+2]+=normal.z;
   }
   for(let i=0;i<count.length;i++){
     const j=i*3,mag=Math.hypot(normals[j],normals[j+1],normals[j+2]);
@@ -140,7 +150,7 @@ export function streetTwin(T,src,target){
     for(let q=j;q<j+3;q++){
       positions[q]/=count[i];colors[q]/=count[i];normals[q]/=mag<1e-4?1:mag;
     }
-    if(parts[i*2]>.2){
+    if(!posed&&parts[i*2]>.2){
       positions[j]+=Math.sign(positions[j])*Math.max(0,parts[i*2+1]-positions[j+1])*.205;
     }
   }
@@ -152,8 +162,5 @@ export function streetTwin(T,src,target){
   const geo=new T.BufferGeometry();
   for(const [tag,data,size] of [['position',positions,3],['normal',normals,3],['color',colors,3],['aPart',parts,2]])geo.setAttribute(tag,new T.Float32BufferAttribute(data,size));
   geo.setIndex(ix);
-  const old=target.geometry;
-  geo.setAttribute('aPhase',old.attributes.aPhase.clone());
-  target.geometry=geo;old.dispose();
-  target.userData.streetTwin=true;
+  geo.computeBoundingSphere();return geo;
 }
