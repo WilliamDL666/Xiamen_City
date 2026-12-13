@@ -1,4 +1,4 @@
-import {mallDetail, evergreen, parcel, leaves} from './mall_refine.js?v=894';
+import {mallDetail, evergreen, parcel, leaves} from './mall_refine.js?v=895';
 // ---------- 商场公共区（地编 2026-12-12，总策划：商场第 ④ 批，万象城 / SM 一期 / SM 二期一起做）----------
 // 由 mall_finish.js 在找到商场后调一次：makeMallPublic(ctx, I, cfg)。不改各商场自己的文件。
 // 先在每层按 2 米网格探出「能站、不挡人、四周空」的走廊点（商场自己的 surface / blocker），能进去的店里（WALK）不算；然后：
@@ -7,7 +7,7 @@ import {mallDetail, evergreen, parcel, leaves} from './mall_refine.js?v=894';
 //   · 中庭：悬挂装置（几十颗暖光球挂在细线上，螺旋排开）；没有中庭的 SM 一期在横街放一组节日堆头（礼盒 + 小树）
 //   · 逛街的人：toyfolk 实例化，每层 20～40 人，提着购物袋在走廊点之间慢慢走（只在商场离镜头近时才动）
 // ?oldpublic 关
-import {makeFolk} from './toyfolk.js?v=894';
+import {makeFolk} from './toyfolk.js?v=895';
 
 export function makeMallPublic(ctx, I, cfg) {
   const T = ctx.THREE;
@@ -16,13 +16,18 @@ export function makeMallPublic(ctx, I, cfg) {
   const host = I.inner, Y0 = I.Y0, LV = I.LV, NL = cfg.levels ?? LV.length;
   const free = (x, z, y) => {try {const s = I.surface(x, z, y + .3); return s !== null && s !== undefined && Math.abs(s - y) < .15 && !I.blocker(x, z, y + .5);} catch (e) {return false;}};
   const inShop = (lx, lz) => (I.WALK || []).some(w => {const dx = lx - w.mx, dz = lz - w.mz, u = dx * w.tx + dz * w.tz, v = -(dx * w.nx + dz * w.nz); return Math.abs(u) < w.hw + .5 && v > -.8 && v < w.D + .5;});
+  const atDoor=(x,z,k)=>(I.act?.spots||[]).some(s=>{
+    if(s.v0!==-1.2||Math.abs(s.y-LV[k])>.4)return false;
+    const f=s.F,dx=x-f.ox,dz=z-f.oz;
+    return Math.abs(dx*f.tx+dz*f.tz)<3.45&&Math.abs(dx*f.nx+dz*f.nz)<3.85;
+  });
   const D8 = Array.from({length: 8}, (_, i) => [Math.cos(i * Math.PI / 4), Math.sin(i * Math.PI / 4)]);
   const clear = (x, z, y, d) => D8.every(([a, b]) => free(x + a * d, z + b * d, y));
   // ---- 走廊点 ----
   const PTS = [];
   for (let k = 0; k < NL; k++) {const y = Y0 + LV[k], L = [];
     for (let lx = cfg.x0; lx <= cfg.x1; lx += 2) for (let lz = cfg.z0; lz <= cfg.z1; lz += 2) {
-      if (cfg.ok && !cfg.ok(lx, lz, k)) continue; if (inShop(lx, lz)) continue;
+      if (cfg.ok && !cfg.ok(lx, lz, k)) continue; if (inShop(lx, lz)||atDoor(lx,lz,k)) continue;
       const [x, z] = I.toW(lx, lz); if (!free(x, z, y) || !clear(x, z, y, 1.2)) continue; L.push({x, z, lx, lz});}
     PTS.push(L);}
   // ---- 材质、几何收集 ----
@@ -73,7 +78,7 @@ export function makeMallPublic(ctx, I, cfg) {
   let nSign = 0;
   for (const e of I.E || []) {const k = e.k; if (k >= NL) continue; const y = Y0 + LV[k]; const cx = (e.x0 + e.x1) / 2, cz = ((e.z0 ?? 0) + (e.z1 ?? 0)) / 2;
     for (const [dx, dz] of [[e.x1 - cx + 1.6, 0], [e.x0 - cx - 1.6, 0], [0, (e.z1 ?? cz) - cz + 1.6], [0, (e.z0 ?? cz) - cz - 1.6]]) {const [x, z] = I.toW(cx + dx, cz + dz);
-      if (free(x, z, y) && clear(x, z, y, .9) && spaced({x, z}, k, 6)) {signAt(x, z, k, AX + (dx ? Math.PI / 2 : 0)); placed.push({x, z, k}); nSign++; break;}}}
+      if (!(I.toL && atDoor(...I.toL(x,z),k)) && free(x, z, y) && clear(x, z, y, .9) && spaced({x, z}, k, 6)) {signAt(x, z, k, AX + (dx ? Math.PI / 2 : 0)); placed.push({x, z, k}); nSign++; break;}}}
   for (let k = 0; k < NL; k++) {let n = 0; for (const p of PTS[k].slice().sort(() => rnd() - .5)) {if (n >= 2) break; if (!spaced(p, k, 18) || !clear(p.x, p.z, Y0 + LV[k], 1.6)) continue; signAt(p.x, p.z, k, AX + (rnd() < .5 ? 0 : Math.PI / 2)); placed.push({x: p.x, z: p.z, k}); n++; nSign++;}}
   // ---- 中庭悬挂装置 / 节日堆头 ----
   for (const A of cfg.atria || []) {const n = A.n || 48, yTop = Y0 + A.top, yLo = Y0 + A.low; for (let i = 0; i < n; i++) {const t = i / n, a = t * Math.PI * 2 * 3.2, rr = .25 + .7 * ((i * 37) % n) / n;

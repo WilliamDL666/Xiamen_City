@@ -90,7 +90,9 @@ export function dressSm(ctx, I) {
         const a2 = off(P(.6), -.7), b2 = off(P(L - .6), -.7), w2 = .9;
         quad('halo', [[a2[0] - nx * w2, y1 - .01, a2[1] - nz * w2], [b2[0] - nx * w2, y1 - .01, b2[1] - nz * w2], [b2[0] + nx * w2, y1 - .01, b2[1] + nz * w2], [a2[0] + nx * w2, y1 - .01, a2[1] + nz * w2]], [[.5, 0], [.5, 0], [.5, 1], [.5, 1]]);}
       for (let u = 0; u <= nu; u++) {   // 壁柱石材饰面（每间两头）
-        const p = P(u * ul), c = [p[0] + nx * .1, p[1] + nz * .1]; boxV('stone', c[0], c[1], tx, tz, .27, .18, y0, y1, .35);}
+        const p = P(u * ul);
+        if(I.WALK?.some(w=>w.k===k && Math.hypot(w.mx-p[0],w.mz-p[1])<w.dh))continue;
+        const c = [p[0] + nx * .1, p[1] + nz * .1]; boxV('stone', c[0], c[1], tx, tz, .27, .18, y0, y1, .35);}
       for (let u = 0; u < nu; u++) {
         const s0 = u * ul, m = P(s0 + ul / 2);
         const lift = nz === -1 && Math.abs(m[1] - ST.z1) < 1 && [-20, 20].some(x => Math.abs(m[0] - x) < 1);

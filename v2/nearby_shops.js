@@ -1,5 +1,5 @@
-import {shopArt,mini} from './scene_icons.js?v=894';
-import {compact} from './travel_hud.js?v=894';
+import {shopArt,mini} from './scene_icons.js?v=895';
+import {compact} from './travel_hud.js?v=895';
 // 设计依据：厦门玩具城市现有电脑端米白/墨线界面；原生JS、DOM浮层，不增加音效或新玩法。
 // 店名和门位只读现有数据；本模块只负责附近列表与落脚，不触发购买、营业或游戏完成。
 const RADIUS = 180, DENSE = 3, PAGE = 5, INTERVAL = .5;
@@ -25,7 +25,7 @@ export function mallShopEntries(ctx) {
     for (const s of h.act?.spots || []) {
       if (seen.has(s.shop.id) || s.v0 !== -1.2) continue; seen.add(s.shop.id);
       const F = s.F, k = h.LV.findIndex(y => Math.abs(y - s.y) < .4), p = point(h, F.ox - F.nx * 1.2, F.oz - F.nz * 1.2, s.y, F.nx, F.nz);
-      if (finite(p)) out.push({...p, id: zone + ':' + s.shop.id, name: s.shop.name, kind:s.menu||s.shop.kind, type: nearbyKind(s.shop.kind), zone, area, floor: k, floorName: 'L' + (k + 1), source: '商场门位', host: h});
+      if (finite(p)) out.push({...p, id: zone + ':' + s.shop.id, name: s.shop.name, kind:s.menu||s.shop.kind, type: nearbyKind(s.shop.kind), zone, area, floor: k, floorName: zone==='sm1'?['B1','L1','L2','L3'][k]:'L' + (k + 1), source: '商场门位', host: h});
     }
   }
   return out;
