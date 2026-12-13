@@ -10,9 +10,9 @@
 // 12-10 第三轮：按 OSM 真实轮廓重摆——圆楼本地 +x = 东轴（顺嘉禾路）、−w = 北轴，正门朝南；蓝楼在北边（L2 天桥从蓝楼东墙进来，穿蓝楼 L2、玻璃连廊走进圆楼扶梯湾），
 //   L3 从扶梯湾后墙走连廊进影城大堂；红楼在西边（L3 从圆楼 210° 出去拐向西，进红楼美食街）
 
-import {retailAccents} from './retail_accents.js?v=883';
-import {wearStore} from './retail_wear.js?v=883';
-import {SHOPKIT} from './sm_shopkit.js?v=883';   // 地编 12-12 第 ③ 批：二期主力店的店内摆法（书店 / 数码 / 童装，和一期同一套）
+import {retailAccents} from './retail_accents.js?v=884';
+import {wearStore} from './retail_wear.js?v=884';
+import {SHOPKIT} from './sm_shopkit.js?v=884';   // 地编 12-12 第 ③ 批：二期主力店的店内摆法（书店 / 数码 / 童装，和一期同一套）
 
 // 能走进去的店
 export const SM2_SHOPS = [
@@ -261,7 +261,7 @@ export function buildSm2More(H) {
     mouth(7, 2.4, y, 3.6, 0, {m: blueSign('→ 红楼 · 红宝石', '美食街 · 电梯到 L3', '#b23a3c')});
     const zr = 41 * U[7][1];
     hall(-62, -56, -41.8, 2, {x1: [[zr - 2.4, zr + 2.4, 3.6]], x0: [[-3, 3, yc]]}, ['z0']);
-    hall(-89, -62, -3, 3, {x0: [[-2.2, 2.2]]}, ['x1']);
+    hall(-89, -62, -3, 3, {x0: [[-2.2, 2.2]],z1:[[-78,-66,4.1]]}, ['x1']);
     doorFrame(-89, 0, true); zoneXZ(-92, -88.5, -2.1, 2.1, y);
     panel(blueSign('红宝石 · 美食街', '请乘电梯到 L3', '#b23a3c'), -61.95, -30, 1, 0, 4.4, yc - 1.5, yc - .2);
     panel(blueSign('SM新生活广场 · 红宝石', '美食 · 潮流 · 亲子', '#b23a3c'), -75, -2.95, 0, 1, 5.2, yc - 1.5, yc - .2);

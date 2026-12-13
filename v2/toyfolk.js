@@ -2,9 +2,10 @@
 // 站着、坐着各 16 种长相（looks.js），每种烘成一个带顶点色的几何体，按种类实例化（一种一次绘制）
 // 坐姿：腿往前抬平，屁股高约 0.46 米（坐在 0.45 米高的椅子上）；都朝 +z
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=883';
-import {makeLooks} from './looks.js?v=883';
+import {makeToy} from './toy.js?v=884';
+import {makeLooks} from './looks.js?v=884';
 
+import {bounce} from './arcade_kit.js?v=884';
 let CACHE = null;
 export function makeFolk(THREE) {
   if (CACHE) return CACHE;
@@ -38,7 +39,7 @@ export function makeFolk(THREE) {
   const lodHook = im => {im.onBeforeRender = (r, sc, cam) => {   // 下一帧生效：离镜头最近处的距离选档
     const bs = im.boundingSphere; if (!bs) return; W.copy(bs.center).applyMatrix4(im.matrixWorld); const d = Math.max(0, cam.position.distanceTo(W) - bs.radius);
     const lv = d < 35 ? 0 : d < 110 ? 1 : 2; if (im.userData.folkLv !== lv) {im.userData.folkLv = lv; im.geometry = lodGeo(im.userData.folkL, lv);}};};
-  const mat = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .75}); mat.userData.toy = true;
+  const mat = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .75}); mat.userData.toy = true; bounce(mat,.68);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), S = new THREE.Vector3();
   // items: [{x, y, z, ry, s, v}]（父节点坐标；ry 朝向：0 = 朝 +z；v 穿着编号，可省）→ 每种穿着一个 InstancedMesh，返回 set(i, x, y, z, ry) 用来让人动起来
   function crowd(parent, items, kind = 'stand') {

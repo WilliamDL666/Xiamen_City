@@ -385,7 +385,12 @@ export function kitchen(T){
     else if(kind==='soup')noodles(0,0,0);
     else ({meat,fish:seafood,drink:tea,coffee:latte,dimsum:dim,burger,fries,noodle:noodles}[kind]||dim)(0,0,0);
   }
-  return {mesh,dress,order,noodles,tea,latte,pastry,machine,box,tube,oval,turn};
+  function panel(points,c,l=1){
+    const s=pts.length/3;
+    for(const p of points) vertex(...p,c,l);
+    idx.push(s,s+1,s+2,s,s+2,s+3);
+  }
+  return {panel,mesh,dress,order,noodles,tea,latte,pastry,machine,box,tube,oval,turn};
 }
 export function plated(T,kind,name=''){
   if(classic)return null;

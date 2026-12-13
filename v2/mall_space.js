@@ -1,4 +1,4 @@
-import { finishKit } from './finish_kit.js?v=883';
+import { finishKit } from './finish_kit.js?v=884';
 export const renew = !new URLSearchParams(location.search).has('oldspace');
 export const court = { x0: -4.6, x1: 4.6, z0: 2, z1: 14.5 };
 export function mallSpace(T, parent, base, type, L, DEC) {

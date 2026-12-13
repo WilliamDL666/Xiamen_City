@@ -1,6 +1,6 @@
-import {promenade} from './mall_promenade.js?v=883';
-import {mallSpace, renew} from './mall_space.js?v=883';
-import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal, leaves, exhibit} from './mall_refine.js?v=883';
+import {promenade} from './mall_promenade.js?v=884';
+import {mallSpace, renew} from './mall_space.js?v=884';
+import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal, leaves, exhibit} from './mall_refine.js?v=884';
 // ---------- 厦门 SM 新生活广场（二期）金色圆楼里面：4 层通高中庭（生图建模 2026-12-10，总策划）----------
 // 外壳：raw/mall_build/b_sm2.py → assets/tripo/out/sm2.glb（原点 = 包围盒底面中心，金色圆楼圆心在本地 (24.5, 8.7)，正门朝本地 +z）。接口和 sm_in.js 一样：makeSm2In(ctx, {x, z, face, y})
 // 照 docs/会话笔记/SM室内参考.md 第 3 张照片（用户实拍）：
@@ -11,11 +11,12 @@ import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal, le
 //   扶梯湾：后面（−w）三段店面让出来，x −12～12、w −27.5～−11.4；剪刀扶梯沿 w 走：L1→L2、L3→L4 在 x −6，L2→L3 在 x 0
 //   直达电梯（v2/lift.js）：左边（−x）那段店面，两部，L1～L4 每层停
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeLifts} from './lift.js?v=883';
-import {makeMallAct} from './mall_act.js?v=883';   // 12-10 店里能交互
-import {buildSm2More, SM2_BRIDGE} from './sm2_more.js?v=883';   // 能进的店、蓝楼影城电玩城、红楼美食街、天桥通道（12-10）
+import {makeLifts} from './lift.js?v=884';
+import {makeMallAct} from './mall_act.js?v=884';   // 12-10 店里能交互
+import {buildSm2More, SM2_BRIDGE} from './sm2_more.js?v=884';   // 能进的店、蓝楼影城电玩城、红楼美食街、天桥通道（12-10）
 
 const RCX = 24.5, RCZ = 8.7;                                  // 12-10 第三轮重摆以后的新外壳（老的是 27.9, 11）                                   // 圆心在外壳本地坐标里的位置
+import {galleria} from './sm_galleria.js?v=884';
 const LV = [.05, 5.25, 10.45, 15.65], TOP = 21.4, NAMES = ['L1', 'L2', 'L3', 'L4'];
 const ceilY = k => (k < 3 ? LV[k + 1] - .55 : 20.3);
 const RV = 11, RS = 17, AP = RS * Math.cos(Math.PI / 12), RW = 36.5;   // 中庭洞、店面十二边形顶点半径、边心距、外墙内侧
@@ -55,8 +56,9 @@ export function makeSm2In(ctx, P0 = {}) {
   const DEC = [];
   let lift = null, lifts2 = [];
 
+  const south=galleria(T,inner,BASE,true);
   function surfaces(x, z) {const [lx, lz] = toL(x, z); const dh = inDH(lx, lz); if (!dh && !inShell(lx, lz)) return null;
-    const out = []; if (dh) out.push(Y0 + dhY(lz));
+    const out = []; if(south.inHall(lx,lz))out.push(Y0+LV[0]); if (dh) out.push(Y0 + dhY(lz));
     for (let k = 0; k < 4; k++) if (walkable(k, lx, lz)) out.push(Y0 + LV[k]);
     for (const e of E) if (inE(e, lx, lz)) out.push(Y0 + rampY(e, lz));
     for (const L of [lift, ...lifts2]) {const h = L.surf(lx, lz, null); if (h !== null) out.push(Y0 + h);}
@@ -65,6 +67,7 @@ export function makeSm2In(ctx, P0 = {}) {
   function surface(x, z, yNow) {const s = surfaces(x, z); if (!s) return null; let b = null; for (const h of s) if (h <= yNow + .7 && (b === null || h > b)) b = h; return b;}
   function blocker(x, z, y) {const [lx, lz] = toL(x, z); if (!inShell(lx, lz)) return false; const yr = y - Y0; if (yr > TOP + 1 || yr < -2) return false;
     if (inDH(lx, lz) && yr < LV[0] + 3) return false;
+    if(Math.abs(yr-LV[0])<1.6&&south.inHall(lx,lz))return south.blocked(lx,lz);
     for (const L of [lift, ...lifts2]) {const b = L.block(lx, lz, yr); if (b !== null) return b;}
     {const b = more.block(lx, lz, yr); if (b !== null) return b;}
     for (const e of E) {if (!inE(e, lx, lz) || yr < LV[e.k] - .5 || yr > LV[e.k + 1] + .5) continue; return Math.abs(rampY(e, lz) - yr) > .75;}
@@ -96,7 +99,7 @@ export function makeSm2In(ctx, P0 = {}) {
   const paintM = MS({vertexColors: true, roughness: .18, metalness: .55, emissive: '#2a2a2a', emissiveIntensity: .3}, 1.2);   // 展车车漆
   const stepTex = (() => {const [c, g] = cv(64, 64); g.fillStyle = '#26282b'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#383b3f'; for (let x = 2; x < 64; x += 6) g.fillRect(x, 0, 3, 64); g.fillStyle = '#e8c23a'; g.fillRect(0, 0, 64, 5); g.fillRect(0, 0, 4, 64); g.fillRect(60, 0, 4, 64); return ctex(c);})();
   const stepM = MS({map: stepTex, metalness: .6, roughness: .35});
-  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=883'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;
+  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=884'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;
   const inM = new T.MeshBasicMaterial({map: inT, color: '#f4f6f8', side: T.DoubleSide}); inM.userData.toy = true;
   const GEN = [['女装', 7], ['鞋包', 9], ['运动', 15], ['童装', 7], ['眼镜', 3], ['美妆', 13], ['数码', 12], ['奶茶', 11], ['面包', 2], ['咖啡', 6], ['火锅', 14], ['书店', 10], ['家居', 9], ['玩具', 0], ['银饰', 8], ['甜品', 1]];
   const NROW = GEN.length, RH = 128;
