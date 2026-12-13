@@ -1,6 +1,6 @@
 // 传统题材由原创灯谜、剪影和场景构件表现，独立保存每馆记录。
-import {parkLand} from './park_rides.js?v=891';
-import {pagoda} from './park.js?v=891';
+import {parkLand} from './park_rides.js?v=892';
+import {pagoda} from './park.js?v=892';
 const list=[
   ['丛林飞龙','rail'],['穿越火焰山','rail'],['女娲补天','stage','石虹云'],['神州塔','tower'],
   ['九州神韵','stage','河山海'],['梁山伯与祝英台','stage','书花蝶'],['梨园游记','stage','锣鼓笛'],['缤纷华夏','stage','衣舞歌'],

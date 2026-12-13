@@ -1,7 +1,7 @@
 // 地铁界面（UI设计 · v=437）：1 号线线路图画法、门上 LED 到站屏、闸机选站面板、顶部报站条、跨海横幅、手机「地铁」App
 // 只管画面；坐车逻辑、时刻表、票价都在 metro_ride.js（玩法设计），站点数据在 metro.js（地编）。
 // metro.js / metro_ride.js 直接 import 画图函数（不依赖加载顺序），其余挂在 window.xmUI.metro 上。
-import {routeStrip, stationLabel} from './metro_network.js?v=891';
+import {routeStrip, stationLabel} from './metro_network.js?v=892';
 export const LINE = '#FF7300';
 const LINE0 = LINE;
 const FONT = '"PingFang SC","Microsoft YaHei","HarmonyOS Sans SC",sans-serif';
@@ -245,7 +245,7 @@ ${extras}<div class="card tip">点站名可导航到最近站口。换乘站刷�
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-xmnav]'); if (!b) return;
   const c = ctxOf(), st = c && c.metro && c.metro.publicStations[+b.dataset.xmnav], P = c && c.__P; if (!st || !P) return;
-  import('./entrances.js?v=891').then(({ENTRANCES}) => {
+  import('./entrances.js?v=892').then(({ENTRANCES}) => {
     const pos = x => x.stand || x.door || [x.x, x.z];
     const es = (ENTRANCES || []).filter(x => x.scene === 'metro' && x.id?.startsWith('metro_' + st.id + '_'));
     let best = null, bd = 1e9; for (const x of es) {const [ex, ez] = pos(x), d = Math.hypot(ex - P.x, ez - P.z); if (d < bd) {bd = d; best = x;}}

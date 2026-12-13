@@ -1,5 +1,6 @@
-import {paintSurface} from './anime.js?v=891';
-import {arcadeOn, historicArcades, paving} from './arcade_detail.js?v=891';
+import {connectStore,extraSigns} from './zhongshan_shops.js?v=892';
+import {paintSurface} from './anime.js?v=892';
+import {arcadeOn, historicArcades, paving} from './arcade_detail.js?v=892';
 // ---------- 中山路—中华城片区精修（玩法设计 2026-12-03，照百度全景实景对照）----------
 // 实景（docs/img/实景_中山路/，对照记录在 docs/会话笔记/中山路中华城片区实景对照.md）：
 //   · 骑楼是米白 / 奶油色石材，比游戏里亮、冷一些；窗玻璃深色，窗框白
@@ -18,7 +19,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 export async function makeZslRefine(ctx, W) {
   if (/nozslrefine/.test(location.search) || !W || !W.zsl || W.zsl.length < 2) return null;
   const {THREE, scene} = ctx, V3 = THREE.Vector3, PI = Math.PI;
-  const KIT = await fetch('../assets/qilou/kit.json?v=891').then(r => r.json()).catch(() => null); if (!KIT) return null;
+  const KIT = await fetch('../assets/qilou/kit.json?v=892').then(r => r.json()).catch(() => null); if (!KIT) return null;
   const kits = Object.values(KIT);
   const Z = W.zsl;
   const segNear = (x, z) => {let bd = 1e9, bi = 0, bt = 0; for (let i = 0; i < Z.length - 1; i++) {const [ax, az] = Z[i], [bx, bz] = Z[i + 1], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(ax + dx * t - x, az + dz * t - z); if (d < bd) {bd = d; bi = i; bt = t;}} return {d: bd, i: bi, t: bt};};
@@ -99,7 +100,7 @@ export async function makeZslRefine(ctx, W) {
   const W4 = (x, y, z, ry = 0) => new THREE.Matrix4().compose(new V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new V3(1, 1, 1));
   const SIGNS = [];   // 贴图集里的牌子：{tex 画法, w, h, mat}
   // 铸铁路灯：生图建模 12-03 交的低模（assets/bld/zsl_lamp.glb，386 面，八角台座 + 双臂两盏六角灯笼；原点杆底，灯臂沿 ±X）。两种材质各一个实例化网格 = 2 次绘制
-  const LAMPS = [], lampGlb = ctx.GL ? await ctx.GL.loadAsync('../assets/bld/zsl_lamp.glb?v=891').catch(() => null) : null;
+  const LAMPS = [], lampGlb = ctx.GL ? await ctx.GL.loadAsync('../assets/bld/zsl_lamp.glb?v=892').catch(() => null) : null;
   // 路灯、垃圾桶只摆在骑楼正前方（楼的局部坐标：沿立面 0～w，离立面 0～3.5 米），不摆进大中路这种横街路口
   const INV = PL.map(p => ({inv: p.mat.clone().invert(), x0: p.v.x0 || 0, w: p.v.bays * p.v.bay, x: p.x, z: p.z}));
   const _t = new V3();
@@ -136,13 +137,15 @@ export async function makeZslRefine(ctx, W) {
     {n: '叶氏麻糍', sub: '传统手工', at: [-1560, -1500], side: 1, bg: '#2b2b2b', fg: '#f3e2b0'},
     {n: '赵小姐的店', sub: '鼓浪屿手信', at: [-1720, -1475], side: -1, bg: '#f4ead2', fg: '#7a2a1c'},
     {n: '傅陈月华沙茶面', sub: '中山路店', at: [-1640, -1490], side: -1, bg: '#c8382c', fg: '#fff3dc'},
+    ...extraSigns(),
   ];
   const sideOf = (p, x, z) => {const s = segNear(x, z), [ax, az] = Z[s.i], [bx, bz] = Z[s.i + 1]; return Math.sign((bx - ax) * (z - az) - (bz - az) * (x - ax)) || 1;};
   for (const S of SHOP) {
-    let best = null, bd = 1e9; for (const p of PL) {if (sideOf(null, p.x, p.z) !== S.side) continue; const d = Math.hypot(p.x - S.at[0], p.z - S.at[1]); if (d < bd) {bd = d; best = p;}}
-    if (!best || bd > 40) continue; const v = best.v, ox = v.x0 || 0, Wd = v.bays * v.bay, [f0, f1] = v.fascia || [4.4, 5.2];
+    let best = null, bd = 1e9; for (const p of PL) {if (p.shop||sideOf(null, p.x, p.z) !== S.side) continue; const d = Math.hypot(p.x - S.at[0], p.z - S.at[1]); if (d < bd) {bd = d; best = p;}}
+    if (!best || bd > 90) continue; const v = best.v, ox = v.x0 || 0, Wd = v.bays * v.bay, [f0, f1] = v.fascia || [4.4, 5.2];
     // landmarks.js 的品类字招牌是每个开间一块、贴在立面前 0.17 米 → 老字号牌子放在正中那个开间、立面前 0.24 米，正好盖住原来那块
     const kb = Math.floor(v.bays / 2); best.shop = S;
+    connectStore(ctx,S,best.mat,ox+Wd*.5);
     SIGNS.push({w: v.bay - .3, h: (f1 - f0) * 1.05, m: L(best.mat, ox + (kb + .5) * v.bay, (f0 + f1) / 2, .24), draw: (q, W_, H) => {q.fillStyle = S.bg; q.fillRect(0, 0, W_, H); q.strokeStyle = S.fg; q.lineWidth = 4; q.strokeRect(5, 5, W_ - 10, H - 10);
       q.fillStyle = S.fg; q.textAlign = 'center'; q.textBaseline = 'middle'; q.font = `bold ${H * .62}px "KaiTi","STKaiti","Microsoft YaHei",serif`; q.fillText(S.n, W_ / 2, H * .54, W_ * .9);}});
   }
@@ -192,7 +195,7 @@ export async function makeZslRefine(ctx, W) {
   // 实景 06：大中路往南看，路口对面（中山路南侧）一栋奶油黄圆弧转角楼。游戏里南侧骑楼排到 x −1658 就断了，缺口里是一栋窄的明黄色城市楼块。
   // 摆法：西墙贴着那排骑楼的东头，正面对中山路（朝北）、圆弧转角朝东北（路口那边）→ 模型 z 镜像（正面 +Z 朝北时 +X 要朝东），再转 8° 顺着街
   let corner = null;
-  {const g = await (ctx.GL ? ctx.GL.loadAsync('../assets/bld/zsl_corner.glb?v=891').catch(() => null) : null);
+  {const g = await (ctx.GL ? ctx.GL.loadAsync('../assets/bld/zsl_corner.glb?v=892').catch(() => null) : null);
     if (g) {const a = .1396, ex = Math.cos(a), ez = -Math.sin(a), bx = Math.sin(a), bz = Math.cos(a);   // ex/ez 沿街朝东；bx/bz 朝南（楼的进深方向）
       const cx = -1658 + 8.75 * ex + 8.3 * bx, cz = -1478 + 8.75 * ez + 8.3 * bz, y = ctx.ground(cx, cz);
       corner = g.scene; corner.name = 'zsl_refine_corner'; corner.position.set(cx, y, cz); corner.rotation.y = a; corner.scale.set(1, 1, -1);

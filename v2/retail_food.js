@@ -390,7 +390,7 @@ export function kitchen(T){
     for(const p of points) vertex(...p,c,l);
     idx.push(s,s+1,s+2,s,s+2,s+3);
   }
-  return {panel,mesh,dress,order,noodles,tea,latte,pastry,machine,box,tube,oval,turn};
+  return {bowl,dim,seafood,skewers,burger,panel,mesh,dress,order,noodles,tea,latte,pastry,machine,box,tube,oval,turn};
 }
 export function plated(T,kind,name=''){
   if(classic)return null;
