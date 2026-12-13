@@ -1,7 +1,7 @@
 // 文园路一中，按游戏可用场地缩放校门、连廊、教学楼。各房间入口与厦大隔离。
 const red='#a14332',tile='#b9472c',stone='#f3d7b2',blue='#4d90aa';
 export const school=[{
-  id:'one',tag:'中',title:'厦门一中 · 思明校区',desc:'从校门进入，在一楼门厅选教室、食堂、图书室和学生公寓。',x:284,z:-1978,w:24,d:12,dz:10.87,tile:['#d0bba7','#e9d4bb','#ddd1bf','#ebdaca'],
+  id:'one',tag:'中',title:'厦门一中 · 思明校区',desc:'从校门步行进入双学部，逛教学楼、图书馆、田径场和生活区。',x:284,z:-1978,w:24,d:12,dz:10.87,tile:['#d0bba7','#e9d4bb','#ddd1bf','#ebdaca'],
   build(q){
     const {b,t,sign,tree,lamp,bench,stop,act,menu,go,ctx,lit,ink,white,trim,rail}=q;
     b(0,0,-8.23,43,15.6,6.79,red);stop(0,-8.2,43,6.78);
@@ -56,7 +56,7 @@ export const school=[{
     }
     const doors=[['course','地理教室'],['lunch','学生食堂'],['stack','校图书室'],['rest','学生公寓']];
     const choose=()=>menu('厦门一中','从门厅前往校园各处。',[...doors.map(([id,n])=>[n,()=>enter(id)]),['去运动场',()=>go('sport')]]);
-    act(0,8.47,'一中校门 · 校园导览',choose,3.42);act(0,.2,'教学楼门厅',choose,3.93);
+    act(0,8.47,'进入厦门一中 · 步行逛校园',()=>ctx.firstSchool.open(0,140.6),3.72);act(0,.2,'教学楼门厅',choose,3.93);
     doors.forEach(([id,n],j)=>{const x=[-12.35,-5.3,5.3,12.35][j];sign(n,x,2.77,-2.44,2.64,.64,'#874238');act(x,-1.04,'进'+n,()=>enter(id),2.62);});
   }
 },{

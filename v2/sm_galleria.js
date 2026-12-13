@@ -1,5 +1,5 @@
 // 原模型在红楼横廊和一期前厅外侧只建了外立面。把门、通道和碰撞放在同一个地坪上。
-import {fitout} from './arcade_kit.js?v=886';
+import {fitout} from './arcade_kit.js?v=887';
 const shops=['山海咖啡','屿上女装','南风花房','鹭岛小食','光影书舍','童年玩具','香氛实验室','海风烘焙'];
 const tones=['#20615c','#ae4b47','#293d54','#ba6537','#50604d','#4078a0'];
 export function galleria(T,parent,base,red){

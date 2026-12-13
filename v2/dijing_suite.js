@@ -1,5 +1,5 @@
-import {kitchen} from './retail_food.js?v=886';
-import {inlay} from './interior_inlay.js?v=886';
+import {kitchen} from './retail_food.js?v=887';
+import {inlay} from './interior_inlay.js?v=887';
 
 // 两层分批，沿用房间局部坐标、原有家具触发器与镜面。进楼前只登记橱柜碰撞。
 export function detailRooms({ctx,G,THREE:T,Yf,U0,UC,HH,ht,R,hs,LZ,KX,DX,DZ,RTX,RTZ,TTX,TTZ,TBX,TBZ,BDZ,px0,px1,pz0,pz1,blk}) {
