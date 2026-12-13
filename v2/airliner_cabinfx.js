@@ -1,6 +1,6 @@
 // 客舱不再叠加玻璃面；每隔四排安装一组小电视，前后组播放不同动画。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makePlayer, MEDIA} from './media.js?v=893';
+import {makePlayer, MEDIA} from './media.js?v=894';
 
 export function makeCabinFX(THREE, cabin, layout) {
   const frames = [], groups = [], channels = ['caminandes2', 'wingit'].map(id => ({film: MEDIA.films.find(f => f.id === id), player: makePlayer(THREE, {volume: 0, idleText: '机上短片 · 正在加载'}), geos: [], rows: [], started: false}));
@@ -10,7 +10,7 @@ export function makeCabinFX(THREE, cabin, layout) {
   for (let row = 1; row <= layout.ROWS; row += 4) {
     const channel = channels[groups.length % channels.length], z = -(layout.ROW1 + (row - 1) * layout.PITCH) + .9;
     groups.push({row, z, film: channel.film.title}); channel.rows.push(row);
-    for (const x of [-.58, .58]) {
+    for (const x of [-.621,.621]) {
       frames.push(new THREE.BoxGeometry(.55, .32, .035).translate(x, 4.8, z)); frames.push(new THREE.BoxGeometry(.07, .26, .07).translate(x, 5.06, z));
       channel.geos.push(new THREE.PlaneGeometry(.49, .2756).rotateY(Math.PI).translate(x, 4.8, z - .022),
         new THREE.PlaneGeometry(.49, .2756).translate(x,4.8,z+.022)); count++;
@@ -35,7 +35,7 @@ export function makeCabinFX(THREE, cabin, layout) {
     update(dt, on) {inside = on;
       for (const c of channels) {if (on && !c.started) {c.started = true; c.player.play(c.film); c.player.video.loop = true; c.player.video.muted = true; c.mat.map = c.player.texture; c.mat.needsUpdate = true;}
         c.player.update(dt, 0, on && !document.hidden);
-        c.mat.map=c.player.video?.readyState>=2 && c.player.time>.05?c.player.texture:c.idle;
+        c.mat.map=c.player.video?.readyState>=2 && c.player.time>2.42?c.player.texture:c.idle;
       }
     },
     info: () => ({screens: count, rowInterval: 4, groups: groups.map(g => ({...g})), videoSources: channels.filter(c => c.started).length, glassPanes: 0,

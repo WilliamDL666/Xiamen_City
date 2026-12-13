@@ -8,9 +8,9 @@
 // 镜头取自 seat() 的座位眼睛位置，并继承机身俯仰、转弯侧倾；没有屏幕假窗框。
 // 事件：flight_tour（坐完一班）、flight_night（夜里坐完）→ achv.js。对外 ctx.flight = {busy(), state()}
 export async function makeFlight(ctx) {
-  if (/[?&]oldflight(?:&|$)/.test(location.search)) return (await import('./flight_legacy.js?v=893')).makeFlight(ctx);
+  if (/[?&]oldflight(?:&|$)/.test(location.search)) return (await import('./flight_legacy.js?v=894')).makeFlight(ctx);
   const {THREE} = ctx, PI = Math.PI, TAU = PI * 2;
-  const TX = await fetch('./data/content/shows.json?v=893').then(r => r.json()).then(j => j.flight).catch(() => null) || {};
+  const TX = await fetch('./data/content/shows.json?v=894').then(r => r.json()).then(j => j.flight).catch(() => null) || {};
   const pick = a => {a = (a || []).filter(s => !/六百八/.test(s)); return a.length ? a[Math.floor(Math.random() * a.length)] : '';};   // 外包写的「六百八」和定价对不上，不用那句
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
   const emit = (e, v) => {try {ctx.emit && ctx.emit(e, v);} catch (err) {}};
@@ -62,7 +62,7 @@ export async function makeFlight(ctx) {
   const v3 = new THREE.Vector3(), lookQ = new THREE.Quaternion(), lookE = new THREE.Euler(0, 0, 0, 'YXZ');
   const assigned = () => F && ctx.airliner.seat(F.row, F.col);
   const localPlayer = () => {const P = ctx.__P, R = ctx.airliner.root; R.updateMatrixWorld(true); return R.worldToLocal(new THREE.Vector3(P.x, P.y, P.z));};
-  const atSeat = () => {const p = localPlayer(), s = assigned(); return s && Math.abs(p.x) < .4 && Math.abs(p.z - s.local.z) < .55 && Math.abs(p.y - ctx.airliner.cabinLayout.FL) < .4;};
+  const atSeat = () => {const p = localPlayer(), s = assigned(); return s && Math.abs(p.x) < .43 && Math.abs(p.z - s.local.z) < .55 && Math.abs(p.y - ctx.airliner.cabinLayout.FL) < .4;};
   function hold(P) {if (!F || !F.seated) return;
     F.offY = Math.max(-PI * .85, Math.min(PI * .85, F.offY + delta(P.yaw - F.lastY)));
     F.offP = Math.max(-1.05, Math.min(.85, F.offP + P.pitch - F.lastP)); syncSeat(false);
@@ -78,7 +78,8 @@ export async function makeFlight(ctx) {
   function board(gate) {
     const AL = ctx.airliner; if (!AL || !gate || !gate.door) {toast('飞机还没到', '稍后再来'); return;}
     S.ticket = 0; S.sec = 0; save(); nav(null); show();
-    const row = 2 + Math.floor(Math.random() * 19), col = 'ABCDEF'[Math.floor(Math.random() * 6)];
+    const layout=AL.cabinLayout;
+    const row=2+Math.floor(Math.random()*(layout.ROWS-1)), col=layout.cols[Math.floor(Math.random()*layout.cols.length)];
     F = {phase: 'board', gen: ++serial, row, col, seated: false, offY: 0, offP: 0, seen: {}, night: mday() >= 1140 || mday() < 330, gate};
     AL.setPassengerSeat(row, col); AL.play('park', {stand: gate.stand}); AL.rate = 1;
     // 确保更新顺序是客机移动 → 绕岛航线 → 座位相机。

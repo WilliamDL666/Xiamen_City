@@ -11,13 +11,14 @@
 //   pos 每帧更新：{x, y, z, yaw, pitch, v（米/秒）, seg}；rate 是播放倍速（默认 1，真实速度，滑出约 1.5 分钟）
 //   play 不接前一段也行：takeoff 不在跑道头就先放到跑道头，taxi_out 不在机位就先放到机位，taxi_in 不在跑道上就先放到脱离点
 //   坐飞机的玩法（玩法设计）：镜头挂 root 下（例：root.add(cam)，舷窗位置约 (±1.8, 3.6, 0~14)）
-import {makeFolk} from './toyfolk.js?v=893';
-import {makeCabinFX} from './airliner_cabinfx.js?v=893';
-import {bounce} from './arcade_kit.js?v=893';
+import {makeFolk} from './toyfolk.js?v=894';
+import {makeCabinFX} from './airliner_cabinfx.js?v=894';
+import {regional} from './regional.js?v=894';
+import {bounce} from './arcade_kit.js?v=894';
 export async function makeAirliner(ctx) {
   const A = ctx.places && ctx.places.airport; if (!A || !A.frame) return null;
   const {THREE, scene} = ctx, D2R = Math.PI / 180, DOOR = 16.5;
-  const gl = await ctx.GL.loadAsync('../assets/bld/airliner.glb?v=893');
+  const gl = await ctx.GL.loadAsync('../assets/bld/airliner.glb?v=894');
   const body = gl.scene; body.traverse(o => {if (o.isMesh) {o.castShadow = !/light/.test(o.material.name); o.material.userData.toy = true;}});
   const gear = body.getObjectByName('gear');
   const root = new THREE.Group(); root.name = 'airliner'; root.userData.noFarCull = true; root.userData.noNightOutline = true; root.add(body); scene.add(root);
@@ -131,20 +132,20 @@ export async function makeAirliner(ctx) {
     apply();
   }
   // ---- 客舱（生图建模 12-05，用户「像正常乘客一样看到飞机里的东西」）：assets/bld/airliner_cabin.glb（tools/v2/bld/b_airliner_cabin.py）----
-  //   24 排 3+3（A 左窗 … F 右窗，过道在 C / D 之间），排距 0.78，地板高 2.8；前门进来就是第一排；前厨房 + 帘子、后厨房 / 洗手间、行李架、阅读灯、舷窗
+  //   20 排 2+2（A 左窗、F 右窗，过道在 C / D 之间），排距 0.945，地板高 2.8；前门进来就是第一排；前厨房 + 帘子、后厨房 / 洗手间、行李架、阅读灯、舷窗
   //   镜头或玩家进了机身（本地 |x| < 2.1、地板到 5.4 米高、机头到后隔板）才加载 / 显示客舱；在里面时机身外皮改单面、内外窗面已从模型移除，保留窗框和真实窗洞
   //   对外：seat(row, col) → {x, y, z（坐垫上面）, eye（坐着的眼睛）, yaw, pitch, local, window, aisle}；onboard() 现在是不是在机舱里；setOnboard(true / false / null = 自动)
-  const CAB = {FL: 2.8, ROW1: -14.9, PITCH: .78, ROWS: 24, X: [1.41, .95, .49, -.49, -.95, -1.41], DOOR: [16.05, 16.95]};   // 12-05 地板 2.8 = 前门门槛 = 廊桥地板；DOOR：左前门门洞（本地 z，机身 +X 侧）
+  const CAB = {FL: 2.8, ROW1: -14.9, PITCH: .945, ROWS: 20, cols: 'ACDF', X: [1.344,.742,-.742,-1.344], DOOR: [16.05, 16.95]};   // 12-05 地板 2.8 = 前门门槛 = 廊桥地板；DOOR：左前门门洞（本地 z，机身 +X 侧）
   let passengerSeat = null, passengers = null;
   let cabinFX = null;
   let cabin = null, cabinLoading = false, onboard = false, forceOn = null, cabT = 0;
   const hullMats = []; body.traverse(o => {if (!o.isMesh) return; const m = o.material; if (/air_(white|stripe)/.test(m.name) && !hullMats.includes(m)) hullMats.push(m);});
   function loadCabin() {
     cabinLoading = true;
-    ctx.GL.loadAsync('../assets/bld/airliner_cabin.glb?v=893').then(gl => {cabin = gl.scene; cabin.traverse(o => {if (o.isMesh) {o.material.userData.toy = true; o.castShadow = false; o.receiveShadow = true; bounce(o.material,.72);}}); cabin.visible = onboard; root.add(cabin); populatePassengers(); cabinFX = makeCabinFX(THREE, cabin, CAB);
-      import('./toy.js?v=893').then(({makeToy}) => {const TOY = makeToy(THREE);   // 两个乘务员：一个在前门厨房、一个在过道中间，都面朝客舱
-        for (const [lk, z] of [[{top: 'shirt', topColor: '#2b3a55', bottom: 'skirt', bottomColor: '#2b3a55', shoeColor: '#2b2d31', hairStyle: 'bun', hairColor: '#1d1a18'}, 16.6], [{top: 'shirt', topColor: '#2b3a55', bottom: 'pants', bottomColor: '#2b3a55', shoeColor: '#2b2d31', hairStyle: 'short', hairColor: '#2a201b'}, -(CAB.ROW1 + 23.5 * CAB.PITCH)]]) {
-          const fa = TOY.chibi(lk); fa.scale.setScalar(1); const atDoor = z > 16; fa.position.set(atDoor ? -.95 : -.6, CAB.FL, z); if (atDoor) fa.rotation.y = Math.PI / 2 + .3;   // 前面那个站在门对面迎客（不挡门），过道那个朝客舱
+    ctx.GL.loadAsync('../assets/bld/airliner_cabin.glb?v=894').then(gl => {cabin = gl.scene; cabin.traverse(o => {if (o.isMesh) {o.material.userData.toy = true; o.castShadow = false; o.receiveShadow = true; bounce(o.material,.72);}}); regional(THREE,cabin,CAB);cabin.visible = onboard; root.add(cabin); populatePassengers(); cabinFX = makeCabinFX(THREE, cabin, CAB);
+      import('./toy.js?v=894').then(({makeToy}) => {const TOY = makeToy(THREE);   // 两个乘务员：一个在前门厨房、一个在过道中间，都面朝客舱
+        for (const [lk, z] of [[{top: 'shirt', topColor: '#2b3a55', bottom: 'skirt', bottomColor: '#2b3a55', shoeColor: '#2b2d31', hairStyle: 'bun', hairColor: '#1d1a18'}, 16.6], [{top: 'shirt', topColor: '#2b3a55', bottom: 'pants', bottomColor: '#2b3a55', shoeColor: '#2b2d31', hairStyle: 'short', hairColor: '#2a201b'}, -(CAB.ROW1 + (CAB.ROWS - .33) * CAB.PITCH)]]) {
+          const fa = TOY.chibi(lk); fa.scale.setScalar(1); const atDoor = z > 16; fa.position.set(atDoor ? -.95 : -.28, CAB.FL, z); if (atDoor) fa.rotation.y = Math.PI / 2 + .3;   // 前面那个站在门对面迎客（不挡门），过道那个朝客舱
             // 空乘约 1.8 米，和头顶屏幕留开距离，避免旧比例的头部穿过屏幕。
           if (!atDoor) fa.rotation.y = Math.PI; fa.traverse(o => {if (o.isMesh) {o.castShadow = false; bounce(o.material,.74);}}); cabin.add(fa);}}).catch(() => {});
     }).catch(e => {console.warn('客舱', e); cabinLoading = false;});
@@ -152,7 +153,7 @@ export async function makeAirliner(ctx) {
   // 乘客按穿着实例化；玩家座位留空，机舱加载后或重新分座时刷新。
   function populatePassengers() {if (!cabin) return; if (passengers) {cabin.remove(passengers); passengers.traverse(o => {if (o.isInstancedMesh) o.dispose();});}
     passengers = new THREE.Group(); passengers.name = '客舱乘客'; cabin.add(passengers); const items = [];
-    for (let row = 1; row <= CAB.ROWS; row++) for (const col of [0, 2, 3, 5]) {if ((row + col) % 3 === 0 || (passengerSeat && row === passengerSeat.row && col === passengerSeat.col)) continue;
+    for (let row = 1; row <= CAB.ROWS; row++) for (const col of [0, 1, 2, 3]) {if ((row*7+col*5) % 11 < 4 || (passengerSeat && row === passengerSeat.row && col === passengerSeat.col)) continue;
       items.push({x: CAB.X[col], y: CAB.FL, z: -(CAB.ROW1 + (row - 1) * CAB.PITCH), ry: 0, s: .96, v: (row*5 + col*3) % 16});}
     makeFolk(THREE).crowd(passengers, items, 'sit');
   }
@@ -166,11 +167,11 @@ export async function makeAirliner(ctx) {
   const inFuse = p => {if (!p) return false; lv.set(p.x, p.y, p.z); root.worldToLocal(lv); return Math.abs(lv.x) < 2.1 && lv.z > -7 && lv.z < 18.8 && lv.y > CAB.FL - .8 && lv.y < 5.4;};
   function cabinTick(dt) {if ((cabT -= dt) > 0) return; cabT = .25; if (!root.visible) {setInside(false); return;} root.updateMatrixWorld(true); const near = ctx.camera && ctx.camera.position.distanceTo(root.position) < 45; if (near && !cabin && !cabinLoading) loadCabin(); setInside(forceOn != null ? forceOn : inFuse(ctx.camera && ctx.camera.position) || inFuse(ctx.__P)); if (cabin) cabin.visible = onboard || near;}
   function seat(row, col) {
-    const i = typeof col === 'number' ? col : 'ABCDEF'.indexOf(String(col).toUpperCase()); if (!(row >= 1 && row <= CAB.ROWS) || i < 0 || i > 5) return null;
+    const i = typeof col === 'number' ? col : CAB.cols.indexOf(String(col).toUpperCase()); if (!(row >= 1 && row <= CAB.ROWS) || i < 0 || i >= CAB.X.length) return null;
     const by = CAB.ROW1 + (row - 1) * CAB.PITCH, x = CAB.X[i]; root.updateMatrixWorld(true);
     const p = new THREE.Vector3(x, CAB.FL + .43, -by).applyMatrix4(root.matrixWorld), e = new THREE.Vector3(x * .95, CAB.FL + 1.2, -(by + .05)).applyMatrix4(root.matrixWorld);   // 眼睛在座位正上方（靠窗只往过道收 5%，免得近裁剪面切墙）
-    const side = i < 3 ? 1 : -1;   // A～C 在左（本地 +X），往左转头 yaw 变大
-    return {x: p.x, y: p.y, z: p.z, eye: {x: e.x, y: e.y, z: e.z}, yaw: pos.yaw, pitch: pos.pitch, look: {yaw: pos.yaw + side * (i === 0 || i === 5 ? .5 : .15), pitch: -.1}, local: {x, y: CAB.FL + .43, z: -by}, window: i === 0 || i === 5, aisle: i === 2 || i === 3};
+    const side = i < 2 ? 1 : -1;   // A～C 在左（本地 +X），往左转头 yaw 变大
+    return {x: p.x, y: p.y, z: p.z, eye: {x: e.x, y: e.y, z: e.z}, yaw: pos.yaw, pitch: pos.pitch, look: {yaw: pos.yaw + side * (i === 0 || i === 3 ? .5 : .15), pitch: -.1}, local: {x, y: CAB.FL + .43, z: -by}, window: i === 0 || i === 3, aisle: i === 1 || i === 2};
   }
   (ctx.onFrame = ctx.onFrame || []).push(dt => {cabinTick(Math.min(dt || 0, .1)); if (cabinFX) cabinFX.update(dt, onboard);});
   // 客舱能走：飞机停在地上时（不飞、不抬头），客舱地板登记成可走的面、四周机身和座位排挡人；左前门门洞留着，从廊桥直接走进来
@@ -183,12 +184,12 @@ export async function makeAirliner(ctx) {
     if (!grounded() || y == null || y < Y0 + CAB.FL - .6 || y > Y0 + CAB.FL + 2.5 || Math.abs(x - pos.x) > 30 || Math.abs(z - pos.z) > 30) return false;
     const [lx, lz] = toLoc(x, z), ax = Math.abs(lx); if (inDoor(lx, lz)) return false; if (ax > 2.4 || lz < -7.5 || lz > 19.5) return false;   // 机身外面（廊桥上）不管
     if (ax > 1.65 || lz < -6.5 || lz > 18.4) return true;                                        // 机身侧壁、后隔板、驾驶舱隔板
-    if (lz > rowZ0 && lz < rowZ1 && ax > .27) return true;                                       // 座位排（只留过道）
+    if (lz > rowZ0 && lz < rowZ1 && ax > .415) return true;                                       // 座位排（只留过道）
     if (lz > 17.3 && ax > .78) return true; if (lz < -4.1 && ax > .55) return true;              // 前厨房柜、后厨房 / 洗手间
     return false;});
-  const api = ctx.airliner = {play, update, pos, root, seg: () => seg, rate: 1, stands: STANDS.length, _end: 'park', seat, onboard: () => onboard, cabinMedia: () => cabinFX && cabinFX.info(), setPassengerSeat: (row, col) => {passengerSeat = row == null ? null : {row, col: typeof col === 'number' ? col : 'ABCDEF'.indexOf(col)}; populatePassengers();}, setOnboard: v => {forceOn = v; cabT = 0;}, cabinLayout: CAB};
+  const api = ctx.airliner = {play, update, pos, root, seg: () => seg, rate: 1, stands: STANDS.length, _end: 'park', seat, onboard: () => onboard, cabinMedia: () => cabinFX && cabinFX.info(), setPassengerSeat: (row, col) => {passengerSeat = row == null ? null : {row, col: typeof col === 'number' ? col : CAB.cols.indexOf(col)}; populatePassengers();}, setOnboard: v => {forceOn = v; cabT = 0;}, cabinLayout: CAB};
   parkAt(0); apply();
   (ctx.onFrame = ctx.onFrame || []).push(update);
-  import('./apron.js?v=893').then(m => m.makeApron(ctx)).catch(e => console.error('停机坪车', e));   // 生图建模 12-05：推飞机拖车、摆渡车、行李拖车、加油车（用户 Tripo 模型）
+  import('./apron.js?v=894').then(m => m.makeApron(ctx)).catch(e => console.error('停机坪车', e));   // 生图建模 12-05：推飞机拖车、摆渡车、行李拖车、加油车（用户 Tripo 模型）
   return api;
 }
