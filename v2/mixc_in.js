@@ -1,5 +1,6 @@
-import {mallSpace, renew} from './mall_space.js?v=861';
-import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal, evergreen, parcel, leaves} from './mall_refine.js?v=861';
+import {promenade} from './mall_promenade.js?v=862';
+import {mallSpace, renew} from './mall_space.js?v=862';
+import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal, evergreen, parcel, leaves} from './mall_refine.js?v=862';
 // ---------- 厦门万象城（mixc）里面：能走进去逛（2026-12-08；同日按「照实景、要豪华」返修）----------
 // 外壳是 Tripo 地标 GLB（tripo_lm.js 按 data/tripo_landmarks.json 的 items.mixc 摆；inside:'mixc' 时不加包围盒碰撞，摆好后调这里）
 // 做法照 mall.js（世茂）：商场本地坐标 toW / toL（和外壳模型同一套：原点底面中心、正面朝本地 +z）；LV 三层能走，上面两层只从中庭看得见，TOP 吊顶；
@@ -11,9 +12,9 @@ import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal, ev
 // 平面（本地米）：外壳裙楼 x -93~93、z -68~60，屋顶 34；室内墙退 2 米（x ±91、z -66~58），左前角圆弧（圆心 -67, 34）；正门门洞 x 15~29（门斗中心 x 22）
 // 性能：几何按材质合并（二十来次绘制），离商场 300 米外整组不画
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeMallAct, walkSpots} from './mall_act.js?v=861';   // 12-10 店里能交互（点餐、买票、逛店）
-import {SHOPKIT} from './sm_shopkit.js?v=861';   // 地编 12-12 万象城第 ②③ 批（生图建模同意）：新三家的店内摆法 + 原 6 家补满
-import {makeLifts} from './lift.js?v=861';   // 直达电梯（生图建模 12-10，用户「万象城也加上直达电梯」）
+import {makeMallAct, walkSpots} from './mall_act.js?v=862';   // 12-10 店里能交互（点餐、买票、逛店）
+import {SHOPKIT} from './sm_shopkit.js?v=862';   // 地编 12-12 万象城第 ②③ 批（生图建模同意）：新三家的店内摆法 + 原 6 家补满
+import {makeLifts} from './lift.js?v=862';   // 直达电梯（生图建模 12-10，用户「万象城也加上直达电梯」）
 
 // 能走进去的店：每家挑「同一层、外圈直的那段、离 (x, z) 最近」的 n 间铺位（8 米一间）；品类按厦门万象城常见业态，店名不用真品牌（Ole' 是华润万象城自带的超市）
 export const MIXC_SHOPS = [
@@ -115,7 +116,7 @@ export function makeMixcIn(ctx, P0 = {}) {
   const stepM = MS({map: stepTex, metalness: .6, roughness: .35, side: T.DoubleSide});
   const skyM = (() => {const [c, g] = cv(64, 256), gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#f2f8ff'); gr.addColorStop(1, '#d4e8f7'); g.fillStyle = gr; g.fillRect(0, 0, 64, 256);
     const t = ctex(c); return MS({map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 1.25, side: T.DoubleSide});})();   // 天窗玻璃（结构交给放射梁）
-  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=861'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;   // 店内图（和世茂共用，4×4 格，16 种店）
+  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=862'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;   // 店内图（和世茂共用，4×4 格，16 种店）
   const inM = new T.MeshBasicMaterial({map: inT, color: '#fff0da'}); inM.userData.toy = true;   // 店里暖光
   // 招牌：一行一种。一楼奢侈品街（深色石材门头 + 金字，只写品类）；二三楼（米白石材 + 彩色灯箱）；能走进去的店另起一行
   const LUX = [['腕表', 8], ['珠宝', 8], ['皮具', 9], ['香水', 13], ['时装', 7], ['眼镜', 3], ['美妆', 13], ['鞋履', 15]];
@@ -279,8 +280,11 @@ export function makeMixcIn(ctx, P0 = {}) {
     const q = best[0], a = q.R.at(q.s0), b = q.R.at(q.s0 + q.ul * S.n), L = q.ul * S.n, c = q.R.at(q.s0 + L / 2);
     const w = {id: S.id, spec: S, k: S.k, mx: c[0], mz: c[1], tx: (b[0] - a[0]) / L, tz: (b[1] - a[1]) / L, nx: q.nx, nz: q.nz, hw: L / 2, D: 10.4, dh: S.n === 2 ? 3 : 1.5, y0: q.y0, y1: q.y1, yg: q.yg, blk: []};
     best.forEach((o, i) => {o.walk = w; o.walkI = i;}); WALK.push(w);}
+  const gallery = renew && mallDetail ? promenade(T, 'mixc', {put, vcM, trim: goldM, coveM}, LV, E, WALK) : null;
   let gi = 0; for (const q of units) if (!q.walk && !q.lift) {const pool = q.k === 0 ? LUX : UP, r = (gi * 7 + q.k * 5 + Math.floor(gi / pool.length)) % pool.length; gi++; q.sign = (q.k === 0 ? 0 : LUX.length) + r; q.cellI = pool[r][1];}
   // 每间铺位：店内图（橱窗后 0.45 米）、橱窗玻璃、门头招牌、壁柱、竖框、门头下沿（一楼金色，楼上灯带）、踢脚；走廊地面深色石材镶边 + 金线、走廊天花灯槽
+  if (gallery) for (const q of units) if (q.k < 3 && q.R.straight && !doorU(q) && !q.walk && !q.lift)
+    gallery.windowBay(...q.m,q.nx,q.nz,q.y0,q.yg-q.y0,q.ul,q.cellI,q.u+q.k);
   const TU = .25, TV = .25, IN = .002;
   const inHall = (q, x, z) => hallK(q) && inDH(x, z);
   for (const q of units) {const {R, s0, ul, nx, nz, y0, y1, yg} = q, tx = -nz, tz = nx, lux = q.k === 0, fM = lux ? goldM : frameM;
@@ -392,7 +396,7 @@ export function makeMixcIn(ctx, P0 = {}) {
     const dz = e.z1 - e.z0, dy = y1 - y0, len = Math.hypot(dz, dy), ang = Math.atan2(dy, dz);
     [[e.x0 + .15, e.x0 + 1.65], [e.x1 - 1.65, e.x1 - .15]].forEach(([a, b], li) => {const n = Math.ceil(len / .4), sz = dz / n, sy = dy / n, pos = [], uv = [];
       const qd = (p, t) => {for (const i of [0, 1, 2, 0, 2, 3]) {pos.push(...p[i]); uv.push(...t[i]);}};
-      for (let k = -1; k <= n; k++) {const yt = y0 + (k + 1) * sy, za = e.z0 + k * sz, zb = za + sz; qd([[a, yt, za], [b, yt, za], [b, yt, zb], [a, yt, zb]], UV1); qd([[a, yt - sy, za], [b, yt - sy, za], [b, yt, za], [a, yt, za]], [[0, 0], [1, 0], [1, .3], [0, .3]]);}
+      for (let k = -1; k <= n; k++) {const yt = Math.min(y1, y0 + (k + 1) * sy), za = e.z0 + k * sz, zb = za + sz; qd([[a, yt, za], [b, yt, za], [b, yt, zb], [a, yt, zb]], UV1); qd([[a, yt - sy, za], [b, yt - sy, za], [b, yt, za], [a, yt, za]], [[0, 0], [1, 0], [1, .3], [0, .3]]);}
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); g.applyMatrix4(BASE);
       const m = new T.Mesh(g, stepM); m.frustumCulled = false; inner.add(m); ESTEPS.push({m, dir: li === e.up ? 1 : -1, sz, sy});
       const cz = (e.z0 + e.z1) / 2, cyy = (y0 + y1) / 2;
@@ -459,6 +463,7 @@ export function makeMixcIn(ctx, P0 = {}) {
     refineSurfaces(ctx,'mixc',floorM,ceilM,frameM,glassM,shopGlassM,steelM);
     refineEntry('mixc',box,vcM,goldM,coveM);
   }
+  gallery?.finish();
   const space = mallSpace(T, inner, BASE, 'mixc', LV, DEC);
 tris += space?.tris || 0;
 for (const [m, arr] of BK) {const g = mergeGeometries(arr); if (!g) {console.warn('万象城：合并失败', m); continue;} g.applyMatrix4(BASE); g.computeBoundingSphere(); const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = false; if (m.transparent) o.renderOrder = 2; inner.add(o); tris += g.attributes.position.count / 3;}
