@@ -1,8 +1,9 @@
 // 路人沿用原来的行走路径与远景实例。近景独立骨骼，衣服、脸型和头发取自玩家捏脸目录。
-import {makeAvatarParts,randomLook} from './avatar_parts.js?v=868';
-import {pose,oldAvatar} from './avatar_rig.js?v=868';
-import {handProp,placeProp,holdUmbrella,textTarget,button,installPanelStyles,unlocked} from './people_props.js?v=868';
-import {outdoorShopEntries} from './nearby_shops.js?v=868';
+import {figureMaterial,sharedFaces,streetTwin} from './street_twin.js?v=869';
+import {makeAvatarParts,randomLook} from './avatar_parts.js?v=869';
+import {pose,oldAvatar} from './avatar_rig.js?v=869';
+import {handProp,placeProp,holdUmbrella,textTarget,button,installPanelStyles,unlocked} from './people_props.js?v=869';
+import {outdoorShopEntries} from './nearby_shops.js?v=869';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const STORE='xm.streetFriends.1';
@@ -23,7 +24,9 @@ function profile(p,look) {
 }
 
 // 共享每款衣服的顶点与材质；每次只克隆一副关节。离开近景即归还池中。
-function actors(ctx,looks) {
+function actors(ctx,looks,batches) {
+  // 远景的调色板在首次绘制前生成，不能依赖后台逐个预热的骨骼。
+  if(sharedFaces)looks.forEach((o,i)=>{let seed=hash(i+7);o.distantBottom=randomLook(()=>{seed=hash(seed);return seed/4294967296}).bottom;});
   const T=ctx.THREE, group=new T.Group();
   group.name='街坊 · 近景';ctx.scene.add(group);
   const L={...T,SphereGeometry:class extends T.SphereGeometry {
@@ -43,17 +46,19 @@ function actors(ctx,looks) {
     const src=maker.build({...lk,hairStyle:clothes.hairStyle==='elder'?'side':clothes.hairStyle,
       hairColor:clothes.hair,skin:clothes.skin,hat:clothes.cap?'cap':null,hatColor:clothes.cap,
       topColor:clothes.shirt,bottomColor:clothes.pants,shoeColor:clothes.shoes,glasses:clothes.glasses?'gold':null});
+    streetTwin(T,src,batches?.[index]);
     models.set(index,src);idle.set(index,[]);
     down(next);
   }
+  function warm(m){
+    if(models.has(m))return;
+    pending.add(m);if(!building){building=true;down(next)}
+  }
   function take(m) {
-    if(!models.has(m)){
-      pending.add(m);if(!building){building=true;down(next)}
-      return null;
-    }
+    if(!models.has(m)){warm(m);return null;}
     if(idle.get(m).length)return idle.get(m).pop();
     const root=new T.Group(), original=models.get(m).userData.inner;
-    const mesh=new T.SkinnedMesh(original.geometry,original.material);
+    const mesh=new T.SkinnedMesh(original.geometry,figureMaterial(ctx,original.material));
     const hips=original.skeleton.bones[0].clone(true);
     mesh.add(hips);root.add(mesh);
     const bones=original.skeleton.bones.map(b=>hips.getObjectByName(b.name));
@@ -98,7 +103,7 @@ function actors(ctx,looks) {
     }
     return true;
   }
-  return {group,live,draw,release,models};
+  return {group,live,draw,release,models,warm};
 }
 
 function dialogue(ctx,looks) {
@@ -204,9 +209,9 @@ function dialogue(ctx,looks) {
   return {update,close,start,get near(){return near},get talking(){return talk},get task(){return task},people};
 }
 
-export function streetPeople(ctx,looks,peds,posAt){
+export function streetPeople(ctx,looks,peds,posAt,batches){
   if(oldAvatar||new URLSearchParams(location.search).has('oldpeople'))return;
-  const pool=actors(ctx,looks), chat=dialogue(ctx,looks);
+  const pool=actors(ctx,looks,batches), chat=dialogue(ctx,looks);
   let clock=0, nextSelect=0;
   const active=new Set();
   function assign(p) {
@@ -231,6 +236,7 @@ export function streetPeople(ctx,looks,peds,posAt){
     const list=[];
     for(const p of peds){
       const d=Math.hypot(p.x-cam.x,p.z-cam.z,(p.y??cam.y)-cam.y);
+      if(sharedFaces&&d<58)pool.warm(p.m);
       if(d>(pool.live.has(p)?17:15)&&p!==chat.talking)continue;
       p.distance=d;list.push(p);
     }

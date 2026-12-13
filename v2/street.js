@@ -1,9 +1,10 @@
 // 街景：人行道抬高 + 路缘石、树池、街具、红绿灯、公交站（真实站名）、路边停车、车流、行人
-import {streetPeople} from './street_people.js?v=868';
-import {refinedStreet,graniteCurb} from './street_finish.js?v=868';
+import {sharedFaces,crowdShader,distantWalker} from './street_twin.js?v=869';
+import {streetPeople} from './street_people.js?v=869';
+import {refinedStreet,graniteCurb} from './street_finish.js?v=869';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=868';
-import {makeLooks} from './looks.js?v=868';
+import {makeToy} from './toy.js?v=869';
+import {makeLooks} from './looks.js?v=869';
 
 export async function makeStreet(ctx, onp) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL} = ctx;
@@ -187,7 +188,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   const CARG = {};
   for (const n of new Set(CARN)) {const [k, col] = CDEF[n]; const g = mergeGeometries(TOYS.bake(TOYS.vehicle(k, col))); CARG[n] = {g, mat: carMat};}
   // 生图建模（汽车第二批）：街上车流换成 assets/cars 的街车模型（street_cars.js：每款近 / 远两档实例化、BRT 高架、观光车、共享单车）；模型读好之前先用上面的玩具车
-  const SCAR = (await import('./street_cars.js?v=868')).makeStreetCars(ctx, {ST, ground});
+  const SCAR = (await import('./street_cars.js?v=869')).makeStreetCars(ctx, {ST, ground});
   Object.assign(CLEN, SCAR.CLEN);
   onp?.(.3);
   // 路边停车（每块近景）
@@ -312,9 +313,9 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
     if (tint) sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', 'vColor = vec3(1.0); vColor *= color; vColor = mix(vColor, vColor * instanceColor.xyz, aTint);');
   };
   const pedMat = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .8});
-  pedMat.onBeforeCompile = sh => {pedWalk(sh, false); litSh(sh, 1.6, .22);}; pedMat.customProgramCacheKey = () => 'ped-lit';   // 生图建模 12-03（总策划：夜里路人是黑影）：行人原来不吃路灯灯光图，夜里只剩月光 → 黑剪影；照人行道加灯光图 + 一点底光
+  pedMat.onBeforeCompile = sh => {pedWalk(sh, false); litSh(sh, 1.6, .22); crowdShader(ctx,sh,false);}; pedMat.customProgramCacheKey = () => 'ped-lit';   // 生图建模 12-03（总策划：夜里路人是黑影）：行人原来不吃路灯灯光图，夜里只剩月光 → 黑剪影；照人行道加灯光图 + 一点底光
   const pedMatT = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .8});
-  pedMatT.onBeforeCompile = sh => {pedWalk(sh, true); litSh(sh, 1.6, .22);}; pedMatT.customProgramCacheKey = () => 'ped-tint-lit';
+  pedMatT.onBeforeCompile = sh => {pedWalk(sh, true); litSh(sh, 1.6, .22); crowdShader(ctx,sh,true,sharedFaces?PEDV:null);}; pedMatT.customProgramCacheKey = () => 'ped-tint-lit';
   // ---- 行人分档（生图建模 · 性能 2026-11-30）：近处 30 米内原样（2.2k 面、六套衣服）；
   //      中档 90 米内（ctx.pedLod 可调，near 设成 1e9 就是原来全用近处版，对比用）简化小人（胶囊 / 球分段减少，去掉眼睛高光、腮红、小嘴，约 0.9k 面）；再远是剪影（方块身子 + 圆脑袋 + 头发，约 0.2k 面、不投影）
   const PL = ctx.pedLod = {near: 30, mid: 90}, SHIRT = '#ff00ff', PED_NOWHERE = new THREE.Sphere(new THREE.Vector3(0, -1e7, 0), 0);
@@ -323,7 +324,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
     for (let i = 0; i < n; i++) if (C.getX(i) > .95 && C.getY(i) < .05 && C.getZ(i) > .95) {C.setXYZ(i, 1, 1, 1); t[i] = 1;}
     g.setAttribute('aTint', new THREE.BufferAttribute(t, 1)); return g;
   };
-  const pedMidGeo = (() => {
+  const pedMidGeo = sharedFaces?distantWalker(THREE,false):(() => {
     const T3 = {...THREE,
       CapsuleGeometry: class extends THREE.CapsuleGeometry {constructor(r, l) {super(r, l, 2, 6);}},
       SphereGeometry: class extends THREE.SphereGeometry {constructor(r, w = 32, h = 16, ...o) {super(r, Math.min(w, 10), Math.min(h, 7), ...o);}}};
@@ -333,7 +334,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
     const partOf = o => {for (let p = o; p; p = p.parent) {const i = legs.indexOf(p); if (i >= 0) return [(1 + i) / 10, p.position.y]; const j = arms.indexOf(p); if (j >= 0) return [(3 + j) / 10, p.position.y];} return [0, 0];};
     return pedTintGeo(TM.bake(ch, partOf));
   })();
-  const pedFarGeo = (() => {
+  const pedFarGeo = sharedFaces?distantWalker(THREE,true):(() => {
     const out = [], col = (g, c, part = [0, 0]) => {
       g = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(g.attributes)) if (!['position', 'normal'].includes(k)) g.deleteAttribute(k);
       const n = g.attributes.position.count, cc = new THREE.Color(c), ca = new Float32Array(n * 3), pa = new Float32Array(n * 2);
@@ -357,10 +358,11 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   // 空的档位不画：不动 visible（indoor.js 进商场 / 地铁站会把行人 visible 关掉），而是让包围球在地底下、开视锥剔除，有人时关掉剔除
   const pedMesh = PEDG.map(g => pedIM(g, pedMat, true));
   const pedMid = pedIM(pedMidGeo, pedMatT, true), pedFar = pedIM(pedFarGeo, pedMatT, false);
-  for (const m of [pedMid, pedFar]) {m.setColorAt(0, PEDC[0]); m.instanceColor.setUsage(THREE.DynamicDrawUsage);}
+  for (const m of [pedMid, pedFar]) {if(sharedFaces)m.geometry.setAttribute('aPerson',new THREE.InstancedBufferAttribute(new Float32Array(NPED),1));m.setColorAt(0, PEDC[0]); m.instanceColor.setUsage(THREE.DynamicDrawUsage);}
   const peds = []; ctx.peds = peds;
   PP.forEach((path,index)=>{path.streetId=index;});
-  const people=streetPeople(ctx,PEDV,peds,posAt);
+  const people=streetPeople(ctx,PEDV,peds,posAt,pedMesh);
+  if(people&&sharedFaces)PL.near=35;
   function pedSpawn(fx, fz, R) {
     for (let tries = 0; tries < 25; tries++) {
       const p = PP[PW[Math.floor(Math.random() * PW.length)]]; const s = Math.random() * p.len;
@@ -387,12 +389,25 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
       if (people?.draw(p,y,a+(p.dir<0?Math.PI:0)))continue;
       mm.compose(pv.set(p.x, y, p.z), q4.setFromEuler(e3.set(0, a + (p.dir < 0 ? Math.PI : 0), 0)), new V3(p.sc * (PEDV[p.m].w || 1), p.sc * (PEDV[p.m].k || 1), p.sc * (PEDV[p.m].w || 1)));
       const d = Math.hypot(p.x - cam.x, y - (cam.y ?? y), p.z - cam.z);
-      if (d < PL.near) pedMesh[p.m].setMatrixAt(cnt[p.m]++, mm);
+      const batch=pedMesh[p.m],twin=batch.userData.streetTwin;
+      if(people&&sharedFaces){
+        const age=PEDV[p.m].age,k=age==='kid'?.81:age==='elder'?.95:1;
+        mm.scale(pv.set(k,k,k));
+      }
+      if(sharedFaces&&(!twin||d>=PL.near)){
+        const attr=(d<PL.mid?pedMid:pedFar).geometry.attributes, slot=d<PL.mid?nM:nF;
+        attr.aPerson.setX(slot,p.m);
+        attr.aPhase.setX(slot,p.s*p.dir*6.2-U.uTime.value*5.2);
+      }
+      if (d < PL.near&&(!sharedFaces||twin)) {
+        if(twin)batch.geometry.attributes.aPhase.setX(cnt[p.m],p.s*p.dir*6.2-U.uTime.value*5.2);
+        batch.setMatrixAt(cnt[p.m]++,mm);
+      }
       else if (d < PL.mid) {pedMid.setMatrixAt(nM, mm); pedMid.setColorAt(nM++, PEDC[p.m]);}
       else {pedFar.setMatrixAt(nF, mm); pedFar.setColorAt(nF++, PEDC[p.m]);}
     }
-    pedMesh.forEach((m, i) => {m.count = cnt[i]; m.frustumCulled = cnt[i] === 0; m.instanceMatrix.needsUpdate = true;});
-    for (const [m, n] of [[pedMid, nM], [pedFar, nF]]) {m.count = n; m.frustumCulled = n === 0; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true;}
+    pedMesh.forEach((m, i) => {m.count = cnt[i]; if(m.userData.streetTwin && cnt[i])m.geometry.attributes.aPhase.needsUpdate=true; m.frustumCulled = cnt[i] === 0; m.instanceMatrix.needsUpdate = true;});
+    for (const [m, n] of [[pedMid, nM], [pedFar, nF]]) {m.count = n; if(n&&sharedFaces)m.geometry.attributes.aPerson.needsUpdate=m.geometry.attributes.aPhase.needsUpdate=true; m.frustumCulled = n === 0; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true;}
   }
   onp?.(.6);
 
