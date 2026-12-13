@@ -1,12 +1,12 @@
-import {streetDetail} from './street_detail.js?v=873';
-import {jianyeLot,addJianye} from './jianyelu.js?v=873';
-import {paintSurface, paintLevel} from './anime.js?v=873';
+import {streetDetail} from './street_detail.js?v=874';
+import {jianyeLot,addJianye} from './jianyelu.js?v=874';
+import {paintSurface, paintLevel} from './anime.js?v=874';
 // 城市：按 256 米一块读数据，造地形（路面/人行道/绿地画进地块贴图）、楼（自动立面）、标线、斑马线、树、路灯
-import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=873';
+import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=874';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeResBld} from './resbld.js?v=873';
-import {roadPaint} from './road_paint.js?v=873';
-import {fixBld, extraBld} from './city_hfix.js?v=873';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
+import {makeResBld} from './resbld.js?v=874';
+import {roadPaint} from './road_paint.js?v=874';
+import {fixBld, extraBld} from './city_hfix.js?v=874';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
 
 export async function makeCity(ctx) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL, TL, MAXANI} = ctx;
@@ -464,6 +464,13 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
  vec3 c=mix(base,green,max(hill,0.));
  c=mix(c,T(t_sand,p/5.),sa);
  c=mix(c,green*mix(.85,1.1,big),gr);
+ ${ctx.alignRidge?`if(vW.y>12.){
+   float canopy=smoothstep(12.,55.,vW.y);
+   float grove=.62*broad+.24*n2(p*.082)+.14*n2(p*.23);
+   vec3 crown=mix(vec3(.026,.113,.067),vec3(.191,.417,.073),smoothstep(.21,.76,grove));
+   float cliff=smoothstep(.46,.79,1.-abs(normalize(cross(dFdx(vW),dFdy(vW))).y));
+   c=mix(c,mix(crown,vec3(.437,.358,.266)*(.66+.57*big),cliff),canopy*.82);
+ }`:''}
  float spw=min(1.,s2.b*2.2)*(1.-a);c=mix(c,vec3(.055,.17,.045)*mix(.85,1.15,n2(p*.3)),spw*step(s2.b,.75));c=mix(c,vec3(.42,.075,.05),spw*step(.75,s2.b));   /* 线性颜色：草坪深绿、跑道砖红 */
  c=mix(c,mix(T(t_gran,p/2.4)*.95,${refinedStreet?'vec3(.53,.51,.47),.11':'vec3(.7,.6,.54),.2'}),fo);
  c=mix(c,mix(paving*.95,vec3(.6,.57,.55),.15),sw);   /* 人行道：浅暖灰砖 */
@@ -513,8 +520,23 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       if (d.green.open) poly(g1, d.green.open, '#0000c8');
       poly(g2, d.foot, '#ff0000');
       if (d.green.sand) poly(g2, d.green.sand, '#00ff00');
-      if (d.green.pitch) poly(g2, d.green.pitch, '#000080');
-      if (d.green.track) poly(g2, d.green.track, '#0000ff');
+      if (d.green.track) {
+        if(!ctx.alignRidge)poly(g2,d.green.track,'#0000ff');
+        else{
+          poly(g2,d.green.track,'#000080');
+          // 整块田径场内侧保留草坪，跨块的闭合边不画红线。
+          g2.save();g2.strokeStyle='#0000ff';g2.lineCap='round';g2.lineWidth=s*10;
+          g2.beginPath();
+          const border=u=>Math.abs(u/256-Math.round(u/256))<.0001;
+          for(const [ring] of d.green.track)for(let k=0;k<ring.length;k++){
+            const [x,z]=ring[k],[u,v]=ring[(k+1)%ring.length];
+            if((x===u&&border(x))||(z===v&&border(z)))continue;
+            g2.moveTo((x-x0)*s,(z-z0)*s);g2.lineTo((u-x0)*s,(v-z0)*s);
+          }
+          g2.stroke();g2.restore();
+        }
+      }
+      if (d.green.pitch) poly(g2,d.green.pitch,'#000080');
     }
     // 地标的广场（双子塔下的花岗岩广场、鹭江道步道……）
     for (const pl of ctx.plazas) {
@@ -1184,7 +1206,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   // ================= 水面（湖、池塘） =================
   // 湖：比海暗一点、偏绿，浪小，岸边按水深变浅
   const lakeMat = ctx.waterMat ? ctx.waterMat({lake: true, deep: [.02, .075, .085], shallow: [.07, .16, .13], amp: .12, foam: 0, graze: .5})   /* 生图建模 风景第 3 步：湖水从发暗的灰绿调成亮一些的蓝绿，平视倒影 0.28 → 0.5 */ : new THREE.MeshStandardMaterial({color: '#2c4f52', roughness: .05});
-  import('./lake_edge.js?v=873').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
+  import('./lake_edge.js?v=874').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
   function buildWater(d) {
     const geos = [];
     for (const [lvl, r] of d.water || []) {
@@ -1209,6 +1231,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     inflight++;
     c.loading = (async () => {
       const d = await (await fetch(`data/c/${c.i}_${c.j}.json`, {cache: "no-cache"})).json();
+      ctx.alignRidge?.(d,c.i,c.j);
       c.d = d;
       d.b.forEach((b, k) => fixBld(b, c.i + '_' + c.j, k));   // 地编 12-11：楼高纠正（city_hfix.js），要在碰撞、体块之前
       if (d.b.some(b => b._del)) d.b = d.b.filter(b => !b._del);

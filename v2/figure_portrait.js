@@ -1,5 +1,5 @@
 // 搪胶头像。把肤色渐变、眼睛反光和发束的颜色烘入顶点，无独立透明贴片。
-import {faceProfile} from './figure_profiles.js?v=873';
+import {faceProfile} from './figure_profiles.js?v=874';
 export const collectible = !/[?&](figure803|figure812)\b/.test(globalThis.location?.search || '');
 const { sin, cos, PI, exp, sqrt, abs } = Math;
 export function portrait(T, head, L, skin, hair, cy, fw, add, oval, tube, tint) {
