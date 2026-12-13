@@ -1,11 +1,13 @@
 // 开车：一辆车（Kenney 轿车，缩放到 4.5 米），WASD/方向键开，空格手刹，R 回到最近的路上
 // 路面高度跟着地形 + 桥面/高架（ctx.surfaces），只有真实的楼会撞；开不进海
-import {oldAvatar} from './avatar_rig.js?v=869';
-import {makeToy} from './toy.js?v=869';
+import {vehicleFinish} from './vehicle_finish.js?v=870';
+import {oldAvatar} from './avatar_rig.js?v=870';
+import {makeToy} from './toy.js?v=870';
 
 export async function makeDrive(ctx) {
   const {THREE, scene, ground} = ctx;
   const V3 = THREE.Vector3;
+  const finish=vehicleFinish(ctx);
   // 车身：玩具风薄荷绿小圆车（宣传图）
   const TOY = makeToy(THREE), CC = TOY.cuteCar('#5fd3c8');
   const car = new THREE.Group(); let body = CC.group; car.add(body);
@@ -36,7 +38,7 @@ export async function makeDrive(ctx) {
   bike.visible = false; scene.add(bike);
   // 换成生图建模的新电动车 assets/cars/bike_delivery.glb（读不到就继续用上面的玩具车）；骑手还是原来那个戴黄头盔的小人。节点：wheel-front-left / wheel-back-left（绕本地 X 转）、steer（整个车把，绕本地 Z 转）、eye（骑手眼睛）
   let bikeSteer = null, bikeQ0 = null, bikeEye = null;
-  (async () => {try {const {GLTFLoader} = await import('three/addons/loaders/GLTFLoader.js'); const sc = (await new GLTFLoader().loadAsync('../assets/cars/bike_delivery.glb?v=869')).scene, ws = [];
+  (async () => {try {const {GLTFLoader} = await import('three/addons/loaders/GLTFLoader.js'); const sc = (await new GLTFLoader().loadAsync('../assets/cars/bike_delivery.glb?v=870')).scene, ws = [];
     sc.traverse(o => {if (/^wheel-(front|back)-(left|right)$/.test(o.name)) ws.push(o); else if (o.name === 'steer') bikeSteer = o; else if (o.name === 'eye') bikeEye = o; if (o.isMesh) {o.castShadow = true; if (o.material && o.material.userData) o.material.userData.toy = true;}});
     if (!ws.length) return; for (const ch of [...bike.children]) if (ch !== SC.rider) bike.remove(ch);
     bike.add(sc); bike.userData.wheels = ws; bikeQ0 = bikeSteer ? bikeSteer.quaternion.clone() : null; SC.rider.position.set(0, .40, -.33);   // 新车坐垫面高 0.92、中心在 z -0.32
@@ -63,6 +65,7 @@ export async function makeDrive(ctx) {
   }
   // makeGame 在 makeDrive 之后才建立事件系统。由 avatar.js 收到换装事件时同步驾驶员。
   function setCarModel(m, st) {
+    finish.setup(st?.moto?null:m);
     if(driver){car.remove(driver);driver.userData.disposeRig?.();driver=null;}
     car.remove(body); body = m.group; car.add(body); wheels = m.wheels || []; siren = m.siren || null; if (mdl && mdl !== m) inside(false); mdl = m; steerQ0 = m.steer ? m.steer.quaternion.clone() : null; inOn = false; if (m.interior) m.interior.visible = false;
     Object.assign(VT.car, {MAX: 25, ACC: 7.5, BRK: 16, steer: 1, lean: .012}, st || {}, {hl: m.hl || 1.7, hw: m.hw || .84, wb: m.wb || 2.2, back: 6.4 + (m.hl || 1.7) * .75, up: 2.2 + (m.h || 1.5) * .5});
@@ -75,7 +78,7 @@ export async function makeDrive(ctx) {
     if (veh === 'car') V = VT.car;
   }
   // 上车动画里车灯闪一下
-  function flashLights(on) {beam.intensity = on ? 80 : (ctx._night || 0) * 60; body.traverse(o => {if (o.isMesh && o.material && o.material.emissive && /fffbe8|fff6dc/.test('#' + o.material.color.getHexString())) o.material.emissiveIntensity = on ? 2 : .25;});}
+  function flashLights(on) {finish.flash(on); beam.intensity = on ? 80 : (ctx._night || 0) * 60; body.traverse(o => {if (o.isMesh && o.material && o.material.emissive && /fffbe8|fff6dc/.test('#' + o.material.color.getHexString())) o.material.emissiveIntensity = on ? 2 : .25;});}
 
   const S = {x: 0, z: 0, y: 0, yaw: 0, v: 0, steer: 0, vy: 0, pitch: 0, roll: 0, on: false};
   // 落在哪层：地面（海里不行）或者桥面，取不高于当前 + 1.2 米的最高那层
@@ -148,6 +151,7 @@ export async function makeDrive(ctx) {
   }
   function update(dt, keys) {
     const up = keys.KeyW || keys.ArrowUp, dn = keys.KeyS || keys.ArrowDown, lf = keys.KeyA || keys.ArrowLeft, rt = keys.KeyD || keys.ArrowRight, hb = keys.Space;
+    finish.update(dt,S.on&&veh==='car'&&(hb||(dn&&S.v>-.05)||(up&&S.v<-.05)));
     const energyBlocked = ctx.vehicleEnergy && !ctx.vehicleEnergy.canDrive();
     if (dt > 0 && S.on && !energyBlocked) stuckCheck(dt, up, dn);
     // 油门、刹车、倒车

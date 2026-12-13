@@ -1,18 +1,19 @@
+import {streetFinish,streetPart} from './vehicle_finish.js?v=870';
 // ---------- 街上车流：汽车第二批模型（生图建模，2026-11-30）----------
 // assets/cars/<key>.glb（近处，3k–6k 面）+ <key>_lo.glb（远处，1k–2k 面）→ 每款每档合成一个几何体（顶点色 + aLit 车灯标记），一个 InstancedMesh
 //   所有车共用一个材质：顶点色 + 夜里车灯 / 尾灯 / 路牌屏自己亮（aLit，跟着昼夜调），所以每款每档只有 1 次绘制；公交 / BRT 的车窗另一个半透明网格（看得见里面的座椅）
 // street.js 里车怎么走（车道、跟车、换道）不变，只是：spawn 时用 pick(车道) 挑车型、画车时 put(car)、每帧最后 flush()
 // 另外自己管：BRT 快速公交（只跑 data/brt.json 的 BRT 高架专用道，双向靠右）、共享单车（停在公交站旁、地铁口，镜头附近才摆）
 // 观光电瓶车只在环岛路、厦大一带的车道上出现（离开那一带就收掉）
-import {makeSharedBike} from './shared_bike.js?v=869';
+import {makeSharedBike} from './shared_bike.js?v=870';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {MORE_CARS} from './vehicle_catalog.js?v=869';
-import {makeNewCar} from './vehicle_models.js?v=869';
-import {ensureVehiclePlates} from './vehicle_plates.js?v=869';
+import {MORE_CARS} from './vehicle_catalog.js?v=870';
+import {makeNewCar} from './vehicle_models.js?v=870';
+import {ensureVehiclePlates} from './vehicle_plates.js?v=870';
 
 export function makeStreetCars(ctx, {ST, ground}) {
   const {THREE, GL, scene} = ctx;const plates=ensureVehiclePlates(ctx);
-  const VER = '?v=869';
+  const VER = '?v=870';
   // 车型：w = 车道上出现的权重；len = 车长（跟车、碰撞用）；hiOnly：只有一档；hiFile：近处那档另用一个文件（出租车：第一批玩家车 1.25 万面带内饰，街上用减面的 car_taxi_st 4k / car_taxi_lo 1.5k，tools/v2/bld/cars/taxi_lo.py）
   const K = {
     car_ev_ride: {w: 20, len: 4.4, hiFile: 'car_ev_ride_st'}, car_hatch: {w: 13, len: 4.0, hiFile: 'car_hatch_st'}, car_mpv: {w: 8, len: 5.1, hiFile: 'car_mpv_st'},   // 生图建模 12-13：精修车街上用减面的 _st（近）/ _lo（远）
@@ -33,6 +34,7 @@ export function makeStreetCars(ctx, {ST, ground}) {
     s.uniforms.uDrum = uDrum; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aLit;\nvarying float vLit;\nuniform float uDrum;\n' + DRUM_GLSL).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nif (aLit > 3.5) objectNormal = drumRot(objectNormal, false);').replace('#include <begin_vertex>', '#include <begin_vertex>\nif (aLit > 3.5) transformed = drumRot(transformed, true);').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = aLit;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLit;\nuniform float uLit, uSirR, uSirB;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * (vLit > 3.5 ? 0.0 : vLit < 1.5 ? vLit * uLit : vLit < 2.5 ? uSirR : uSirB);');};   // aLit：1 车灯、2 红警灯、3 蓝警灯
   mat.customProgramCacheKey = () => 'streetcars';
+  streetFinish(mat);
   const glassMat = new THREE.MeshStandardMaterial({color: '#3a4a56', roughness: .12, metalness: .1, transparent: true, opacity: .5, depthWrite: false}); glassMat.userData.noToy = true;
   let night = 0; (ctx.onTod = ctx.onTod || []).push(t => {night = t.night || 0; uLit.value = .2 + night * 3.4;});
 
@@ -51,7 +53,7 @@ export function makeStreetCars(ctx, {ST, ground}) {
       if (g.index) g = g.toNonIndexed();
       if (glass && keepGlass) {gls.push(g); return;}
       const n = g.attributes.position.count, ca = new Float32Array(n * 3), la = new Float32Array(n);
-      const c = glass ? new THREE.Color('#2c3944') : m.color, l = bike && m.name === 'c_body' ? .085 : m.name === 'c_siren_r' ? 2 : m.name === 'c_siren_b' ? 3 : /^c_drum/.test(m.name) ? 4 : m.userData.lit ? 1 : 0;
+      const c = glass ? new THREE.Color('#2c3944') : m.color, l = bike && m.name === 'c_body' ? .085 : m.name === 'c_siren_r' ? 2 : m.name === 'c_siren_b' ? 3 : /^c_drum/.test(m.name) ? 4 : !bike&&streetPart(m) ? streetPart(m) : m.userData.lit ? 1 : 0;
       for (let i = 0; i < n; i++) {ca[i * 3] = c.r; ca[i * 3 + 1] = c.g; ca[i * 3 + 2] = c.b; la[i] = l;}
       g.setAttribute('color', new THREE.BufferAttribute(ca, 3)); g.setAttribute('aLit', new THREE.BufferAttribute(la, 1));
       opq.push(g);
