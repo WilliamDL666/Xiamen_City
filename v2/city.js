@@ -1,9 +1,10 @@
+import {paintSurface, paintLevel} from './anime.js?v=852';
 // 城市：按 256 米一块读数据，造地形（路面/人行道/绿地画进地块贴图）、楼（自动立面）、标线、斑马线、树、路灯
-import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=851';
+import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=852';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeResBld} from './resbld.js?v=851';
-import {roadPaint} from './road_paint.js?v=851';
-import {fixBld, extraBld} from './city_hfix.js?v=851';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
+import {makeResBld} from './resbld.js?v=852';
+import {roadPaint} from './road_paint.js?v=852';
+import {fixBld, extraBld} from './city_hfix.js?v=852';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
 
 export async function makeCity(ctx) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL, TL, MAXANI} = ctx;
@@ -393,6 +394,8 @@ float SD=floor(vTint.a*997.+.5);
     return mat;
   })();
 
+  paintSurface(ctx, WALL, 'wall');
+
   // 屋顶：平屋顶是水泥（带一点油毡、水渍），坡屋顶用红瓦
   const roofFlat = (() => {
     const S = 256, [c, g] = cv(S, S);
@@ -412,6 +415,8 @@ float SD=floor(vTint.a*997.+.5);
     const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
     m.onBeforeCompile = (s, r) => {
       if (prev) prev.call(m, s, r);
+      // 桥面已经按沙盘开关铺色。再次声明 uSand 会使切换沙盘后的桥面编译失败。
+      if (s.uniforms.uSand) return;
       s.uniforms.uSand = U.uSand;
       const f = col ? `vec3(${col})` : 'clamp(.38+diffuseColor.rgb*1.35,0.,1.)';
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSand;')
@@ -429,13 +434,15 @@ float SD=floor(vTint.a*997.+.5);
     sand: img('coast_sand_01'), base: img('herringbone_pavement'), rock: img('aerial_grass_rock'), wall: img('concrete_wall_008'),
   };
   const OLDLOOK = /[?&]oldlook/.test(location.search);   // 地编 景色第 3 项：草色往自然的黄绿拉（原来偏蓝绿、发荧光）；?oldlook 用老颜色
+  const terrainPaint = paintLevel(ctx);
   function terrainMat(s1, s2, i, j, size = CH) {
     const m = new THREE.MeshStandardMaterial({roughness: .92, metalness: 0});
     m.onBeforeCompile = s => {
-      Object.assign(s.uniforms, {tLight: U.tLight, uLB: U.uLB, tS1: {value: s1}, tS2: {value: s2}, uChunk: {value: new THREE.Vector3(i * CH, j * CH, size)}, uNight: U.uNight, uSand: U.uSand, ...TH.window(i * CH, j * CH, size)});
+      Object.assign(s.uniforms, {uTerrainPaint: terrainPaint, tLight: U.tLight, uLB: U.uLB, tS1: {value: s1}, tS2: {value: s2}, uChunk: {value: new THREE.Vector3(i * CH, j * CH, size)}, uNight: U.uNight, uSand: U.uSand, ...TH.window(i * CH, j * CH, size)});
       for (const k in TX) s.uniforms['t_' + k] = {value: TX[k]};
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+uniform vec4 uTerrainPaint;
 varying vec3 vW;uniform vec4 uHoleA[32],uHoleB[32];uniform int uHoleN;uniform sampler2D tLight;uniform vec4 uLB;vec3 LM(vec3 w){vec2 q=(w.xz-uLB.xy)/uLB.zw;return texture2D(tLight,q).rgb;}uniform sampler2D tS1,tS2,t_asph,t_pave,t_grass,t_gran,t_sand,t_base,t_rock,t_wall;uniform vec3 uChunk;uniform float uNight,uSand;float gRough;vec3 gGlow;
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(dot(i,vec2(127.1,311.7)))*43758.5),b=fract(sin(dot(i+vec2(1,0),vec2(127.1,311.7)))*43758.5),c=fract(sin(dot(i+vec2(0,1),vec2(127.1,311.7)))*43758.5),d=fract(sin(dot(i+vec2(1,1),vec2(127.1,311.7)))*43758.5);return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}
 vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
@@ -446,6 +453,12 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
  vec3 paving=T(t_pave,p/2.6);
  vec3 base=mix(mix(${refinedStreet?'paving':'T(t_pave,p/3.)'}*.88,T(t_wall,p/5.)*.92,.35+.3*${refinedStreet?'broad':'n2(p*.03)'}),vec3(.55,.53,.5),.22);   /* 玩具风：楼间空地浅暖灰 */
  float hill=smoothstep(28.,45.,vW.y);vec3 green=${OLDLOOK ? 'mix(T(t_grass,p/9.)*vec3(.5,1.,1.45),vec3(.075,.24,.04),.35)' : 'mix(T(t_grass,p/9.)*vec3(.62,1.,1.05),vec3(.085,.215,.045),.35)'}*mix(1.,.82,hill);   /* 玩具风：草地往饱满的亮绿靠，纹理只留一点 */   /* 贴图本身偏枯黄：拉成卫星图上厦门绿地的颜色（草坪偏亮绿，山上林下更暗） */
+ // 晴空画风使用亮草色、蓝绿树影和淡青石板。道路、跑道、人行道等仍按原图层覆盖。
+ float summer=uTerrainPaint.y;
+ vec3 meadow=mix(vec3(.052,.24,.095),vec3(.262,.515,.071),smoothstep(.26,.73,big));
+ green=mix(green,meadow*mix(1.,.67,hill),.75*summer);
+ float court=smoothstep(.43,.58,big)*smoothstep(42.,123.,length(cameraPosition.xz-p));
+ base=mix(base,mix(vec3(.39,.397,.44),meadow,court),.432*summer);
  vec3 c=mix(base,green,max(hill,0.));
  c=mix(c,T(t_sand,p/5.),sa);
  c=mix(c,green*mix(.85,1.1,big),gr);
@@ -1074,6 +1087,9 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
         '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*uCanopyNight*vec3(.055,.081,.098);');};
     }
   }
+  paintSurface(ctx, roofFlat, 'terrace');
+  for (const m of [roofTile, clutterMat]) paintSurface(ctx, m, 'roof');
+  for (const m of [leafMat, farLeafMat, palmLeaf, nearPalm]) paintSurface(ctx, m, 'canopy');
   // 地编 降绘制：远处（200~1000 米）的椰子树用低面数版（原来远处也用近处那棵，约 1000 面一棵、四五千棵 → 一百多万面）：5 棱弯树干 + 6 片两段的叶子，约 50 面
   const farPalm = (() => {const t = new THREE.CylinderGeometry(.18, .32, 9, 5, 3); t.translate(0, 4.5, 0); const p = t.attributes.position; for (let i = 0; i < p.count; i++) {const y = p.getY(i); p.setX(i, p.getX(i) + .015 * y * y);} t.computeVertexNormals();
     const ls = []; for (let k = 0; k < 6; k++) {if(refinedStreet){ls.push(frond(k,true));continue;}const l = new THREE.PlaneGeometry(1.9, 5, 1, 2); l.translate(0, 2.5, 0); l.rotateX(Math.PI / 2 - .35); const q = l.attributes.position; for (let i = 0; i < q.count; i++) {const z = q.getZ(i); q.setY(i, q.getY(i) - .09 * z * z);} l.rotateY(k / 6 * Math.PI * 2); l.translate(1.2, 9, 0); ls.push(l);}
@@ -1147,7 +1163,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   // ================= 水面（湖、池塘） =================
   // 湖：比海暗一点、偏绿，浪小，岸边按水深变浅
   const lakeMat = ctx.waterMat ? ctx.waterMat({lake: true, deep: [.02, .075, .085], shallow: [.07, .16, .13], amp: .12, foam: 0, graze: .5})   /* 生图建模 风景第 3 步：湖水从发暗的灰绿调成亮一些的蓝绿，平视倒影 0.28 → 0.5 */ : new THREE.MeshStandardMaterial({color: '#2c4f52', roughness: .05});
-  import('./lake_edge.js?v=851').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
+  import('./lake_edge.js?v=852').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
   function buildWater(d) {
     const geos = [];
     for (const [lvl, r] of d.water || []) {

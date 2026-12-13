@@ -1,8 +1,9 @@
+import {paintSurface} from './anime.js?v=852';
 // 手工地标，按真实坐标摆：双子塔 + 世茂商场、演武大桥、中山路骑楼、海堤和鹭江道步道
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeMall} from './mall.js?v=851';
-import {makeLedShow} from './ledshow.js?v=851';
+import {makeMall} from './mall.js?v=852';
+import {makeLedShow} from './ledshow.js?v=852';
 
 export async function makeLandmarks(ctx, onp) {
   // 地编 降绘制（2026-11-30）：全城一张的大网格被 perf.js splitBig 切成 900 米一块，镜头前每块都算一次绘制（远到看不见的细东西也画）。
@@ -84,7 +85,7 @@ vec3 ledSample(vec3 P,out float um){
     // 生图建模：Blender 重建的双子塔 + 商场 + 帆形副楼（assets/bld/towers.glb，tools/v2/bld/b_towers.py），坐标系和旧 towers.glb / mall.glb 一样，一个文件替代两个。
     // 材质自带 userData.toy；两座塔的玻璃（tw_a_glass / tw_b_glass）换成带夜间灯光秀的版本；lit（商场里的暖光面）夜里亮
     const ledOf = m0 => {const m = m0.clone(); m.userData.toy = true; m.envMapIntensity = 1.1; m.onBeforeCompile = twLed.onBeforeCompile; m.customProgramCacheKey = () => 'twled-bld'; return m;};
-    const gl = await GL.loadAsync('../assets/bld/towers.glb?v=851');
+    const gl = await GL.loadAsync('../assets/bld/towers.glb?v=852');
     gl.scene.position.set(TW.x, g0 - .5, TW.z); gl.scene.rotation.y = TH; gl.scene.updateMatrixWorld(true);
     const ledM = new Map(), litMs = new Set(), TWPLAIN = [];
     gl.scene.traverse(o => {
@@ -92,7 +93,7 @@ vec3 ledSample(vec3 P,out float um){
       let mat = o.material; mat.userData.toy = true;
       if (/^tw_[ab]_glass/.test(nm)) {if (!ledM.has(mat)) ledM.set(mat, ledOf(mat)); mat = ledM.get(mat);}
       else if (mat.userData.lit && !litMs.has(mat)) {litMs.add(mat); mat.emissive = mat.color.clone(); mat.emissiveIntensity = 0;}
-      else if (mat.userData.glass) mat.envMapIntensity = .9;
+      else if (mat.userData.glass) {mat.envMapIntensity = .9; paintSurface(ctx, mat, 'glass');}
       const gw = o.geometry.clone().applyMatrix4(o.matrixWorld);
       // 生图建模（性能，2026-11-30）：素色不透明的部件（173 个，没有贴图、不是玻璃、不发光）合成一个顶点色网格，原来每个部件一次绘制、全城都看得见这一大串
       if (!/^tw_[ab]_glass/.test(nm) && mat.isMeshStandardMaterial && !mat.userData.glass && !mat.userData.lit && !mat.map && !mat.emissiveMap && !mat.transparent) TWPLAIN.push([gw, mat]);
@@ -172,13 +173,13 @@ vec3 ledSample(vec3 P,out float um){
     // A 塔（300 米那栋）里面：电梯上 37F 康莱德空中大堂、45F 海景套房、55F 云上厦门观光厅、58F 户外空中步道（tower.js）
     // 加载提速（生图建模）：A 塔室内（tower.js）+ 大门招牌挪到开场后的后台任务（ctx.deferBuild）；玩家开局就在塔边（读档在里面）时 main.js 会在开场前先建好
     (ctx.deferBuild = ctx.deferBuild || []).push({name: '双子塔室内', x: TW.x, z: TW.z, r: 320, run: async () => {
-    try {const tall = twMeshes.reduce((a, m) => {m.geometry.computeBoundingBox(); return !a || m.geometry.boundingBox.max.y > a.geometry.boundingBox.max.y ? m : a;}, null); const {makeTowerInterior} = await import('./tower.js?v=851'); ctx.towerA = await makeTowerInterior(ctx, {TW, MALL, mesh: tall});} catch (e) {console.error('双子塔室内', e);}
-    try {const {makeEntranceSigns} = await import('./entrance_signs.js?v=851'); ctx.entranceSigns = makeEntranceSigns(ctx);} catch (e) {console.error('大门招牌', e);}
+    try {const tall = twMeshes.reduce((a, m) => {m.geometry.computeBoundingBox(); return !a || m.geometry.boundingBox.max.y > a.geometry.boundingBox.max.y ? m : a;}, null); const {makeTowerInterior} = await import('./tower.js?v=852'); ctx.towerA = await makeTowerInterior(ctx, {TW, MALL, mesh: tall});} catch (e) {console.error('双子塔室内', e);}
+    try {const {makeEntranceSigns} = await import('./entrance_signs.js?v=852'); ctx.entranceSigns = makeEntranceSigns(ctx);} catch (e) {console.error('大门招牌', e);}
     }});
     // 商场走廊里能玩的东西：小火车、抓娃娃、打地鼠、投篮、美食广场、影城……（mall_more.js）
-    try {const {makeMallMore} = await import('./mall_more.js?v=851'); ctx.mallMore = makeMallMore(ctx, MALL);} catch (e) {console.error('商场里的玩意', e);}
+    try {const {makeMallMore} = await import('./mall_more.js?v=852'); ctx.mallMore = makeMallMore(ctx, MALL);} catch (e) {console.error('商场里的玩意', e);}
     // 地编 12-11：商场室内（约 53 MB）离开 700 米、看不见时压缩释放，走近 560 米内分帧还原（geo_sleep.js）
-    try {const {makeGeoSleep} = await import('./geo_sleep.js?v=851'); makeGeoSleep(ctx, {name: '商场室内', group: MALL.inner, x: TW.x, z: TW.z});} catch (e) {console.error('商场室内睡眠', e);}
+    try {const {makeGeoSleep} = await import('./geo_sleep.js?v=852'); makeGeoSleep(ctx, {name: '商场室内', group: MALL.inner, x: TW.x, z: TW.z});} catch (e) {console.error('商场室内睡眠', e);}
     // 大门看得见（地编 D7）：门头招牌、地面发光引导、商场里去 A 塔电梯的指路、A 塔 3号入口（entrance_signs.js，位置取自 entrances.js）
     // 大门招牌（entrance_signs.js）要用到 ctx.towerA，跟 A 塔室内一起放进上面那个后台任务里建
     // 新引擎曝光和环境光不一样：室内自发光压一压
@@ -198,7 +199,7 @@ vec3 ledSample(vec3 P,out float um){
   // ===================== 演武大桥 + 两头的匝道高架 =====================
   // 地编 Claude 2026-12-06 高架统一重做（任务书 docs/会话笔记/高架统一重做_任务书.md）：全城车行高架改由 viaduct.js / viaduct_core.js 一条流程生成；
   //   下面这一大段原样留着对比：网址带 ?olddeck 看 v=654 的样子，?olddeck=539 / ?olddeck=537 看更早的
-  if (!/[?&]olddeck/.test(location.search)) {const {buildViaducts} = await import('./viaduct.js?v=851'); await buildViaducts(ctx, {farTiles, updaters});}
+  if (!/[?&]olddeck/.test(location.search)) {const {buildViaducts} = await import('./viaduct.js?v=852'); await buildViaducts(ctx, {farTiles, updaters});}
   else {
     // 高度在数据管线里按 OSM 节点连接算好了（落地点、跨不跨路、匝道顺坡爬到主线）
     // 地编（2026-12-02，用户反馈「路上会有这样的东西挡住」，思明南路口那截一人高的灰墙 + 三角梅）：OSM 的人行桥里有一批桥面只比地面高 0~4 米、底下是陆地的
@@ -208,7 +209,7 @@ vec3 ledSample(vec3 P,out float um){
     const DC = W.decks.map(clr), ends = d => [d.p[0], d.p[d.p.length - 1]];
     const lowFoot = W.decks.map((d, i) => d.k === 'foot' && DC[i].mx < 4.5 && DC[i].land > .5 && !W.decks.some((e, j) => j !== i && DC[j].mx >= 4.5 && ends(d).some(a => e.p.some(b => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1.5))));
     // 每条桥面对回 OSM 的路名、ref、等级、单行（tools/v2/deck_meta.py 从 raw/osm3/osm.json 生成，和 world.json decks 一一对应）
-    const META = await fetch('data/deck_meta.json?v=851').then(r => r.json()).catch(() => []);
+    const META = await fetch('data/deck_meta.json?v=852').then(r => r.json()).catch(() => []);
     // 地编 2026-12-03 高架按走廊手工设计（用户：「按照真实地图，真实高架情况」）：data/viaduct_design.json（tools/v2/viaduct_design.py 生成）里有的桥面，
     //   中线用设计好的线代替（双幅主线拉开留中央隔离带、匝道从外侧按渐变段分出去），车道数照设计；高度、护栏、分流鼻、桥墩、碰撞照下面的标准流程。?olddesign 看原来的 OSM 线
     const DESIGN = /olddesign|[?&]olddeck=5|[?&]oldstd(&|$)/.test(location.search) ? new Map() : new Map(((await fetch('data/viaduct_design.json', {cache: 'no-cache'}).then(r => r.json()).catch(() => ({}))).roads || []).map(r => [r.id, r]));
@@ -276,7 +277,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
     const HCPIER = !/oldhaicang/.test(location.search);
     const segs = [], BC = [];
     // 哪些桥面、哪一侧、哪一段挨着住宅楼要装声屏障：tools/v2/deck_noise.py 算好的 {桥面编号: [[起点弧长, 终点弧长, 侧], ...]}
-    const NOISE = await fetch('data/deck_noise.json?v=851').then(r => r.json()).catch(() => ({}));
+    const NOISE = await fetch('data/deck_noise.json?v=852').then(r => r.json()).catch(() => ({}));
     ways.forEach((w, i) => {w.i = i; w.noise = NOISE[i];});
     const P3 = (a, b, c) => [a, b, c];
     for (const w of ways) {
@@ -1000,16 +1001,18 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
 
   // ===================== 中山路骑楼 =====================
   {
-    const QK = await (await fetch('../assets/qilou/kit.json?v=851')).json();
+    const QK = await (await fetch('../assets/qilou/kit.json?v=852')).json();
     const qShop = new THREE.MeshStandardMaterial({color: '#e8e2d6', emissive: '#ffe2b8', emissiveIntensity: .3, roughness: .4});
     const qGlow = new THREE.MeshStandardMaterial({color: '#9fd0f2', emissive: '#ffc46b', emissiveIntensity: 0, roughness: .25});   // 玩具风：骑楼窗户是浅天蓝玻璃（夜里照旧亮暖黄灯）
+    paintSurface(ctx, qGlow, 'casement');
     const bodyMats = [];
     const QV = await Promise.all(Object.entries(QK).map(async ([name, info]) => {
-      const gl = await GL.loadAsync(`../assets/qilou/${name}.glb?v=851`); gl.scene.updateMatrixWorld(true); const parts = {};
+      const gl = await GL.loadAsync(`../assets/qilou/${name}.glb?v=852`); gl.scene.updateMatrixWorld(true); const parts = {};
       gl.scene.traverse(o => {if (!o.isMesh) return; const g = o.geometry.clone().applyMatrix4(o.matrixWorld); const k = /glow/.test(o.name) ? 'glow' : /shop/.test(o.name) ? 'shop' : 'body';
         if (k === 'body') {const m = o.material; m.userData.toyWin = true; m.userData.desat = .65; m.color.set(['#f6efe2', '#f1e8d6', '#f8f3ea', '#efe5d0', '#f4ecdc'][Object.keys(QK).indexOf(name) % 5]).multiplyScalar(1.12); m.emissiveMap = m.map;   /* 百度街景 2020 中山路：骑楼是米白、象牙白的石材立面，按型号只差一点点冷暖 */ m.emissive = new THREE.Color('#ffcf8a'); m.emissiveIntensity = 0; m.roughness = .85; bodyMats.push(m); parts.body = {g, m};} else parts[k] = {g};});
       return {name, ...info, parts, inst: []};
     }));
+    for (const m of bodyMats) paintSurface(ctx, m, 'arcade');
     const QN = QV.filter(v => !v.corner), QC = QV.filter(v => v.corner);      // 普通骑楼 / 路口的圆弧转角楼
     ctx.onTod.push(t => {bodyMats.forEach(m => m.emissiveIntensity = t.night * .22); qShop.emissiveIntensity = .3 + t.night * 1.2; qGlow.emissiveIntensity = t.night * 2.2;});
     // 沿一条街铺骑楼：Z 街线，X 横街开口，QF 骑楼正面离街线的距离；opt.block 要让开的楼/地标占地，opt.wet 靠海那侧不铺，opt.spot 设落脚点
@@ -1177,6 +1180,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
       TYPES.forEach((t, n) => {for (const v_ of [0, 1]) {const cell = n * 2 + v_; room((cell % 4) * CS, Math.floor(cell / 4) * CS, t, 1234 + cell * 97);}});
       const itex = ctex(ic, false);
       const shopM = new THREE.MeshStandardMaterial({map: itex, emissive: '#ffffff', emissiveMap: itex, emissiveIntensity: .1, roughness: .15, metalness: 0, envMapIntensity: .8, color: '#d9d4cc'});
+      paintSurface(ctx, shopM, 'shop');
       // ---- 招牌图集：横招 512×112，竖招 112×448 ----
       const HW = 512, HH = 112, VW = 112, VH = 448;
       const names = [...new Set(bays.map(b => b.name))];
@@ -1252,6 +1256,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
       const woodM = new THREE.MeshStandardMaterial({color: '#a8774a', roughness: .85}), leafM = new THREE.MeshStandardMaterial({color: '#4f9a3c', roughness: .9}),
         potM = new THREE.MeshStandardMaterial({color: '#cfc8bc', roughness: .8});
       woodM.userData.toy = leafM.userData.toy = potM.userData.toy = true;
+      paintSurface(ctx, leafM, 'canopy');
       const boxG = T(new RoundedBoxGeometry(2.6, .7, 1.1, 2, .08).translate(0, .35, 0)), seatG = T(new RoundedBoxGeometry(2.6, .1, .45, 1, .03).translate(0, .45, .8));
       const shrubG = mergeGeometries([T(new THREE.IcosahedronGeometry(.55, 1).scale(1.5, .8, .9).translate(-.5, .95, 0)), T(new THREE.IcosahedronGeometry(.5, 1).scale(1.3, .9, .9).translate(.6, 1.0, 0))]);
       const potG = T(new THREE.CylinderGeometry(.32, .26, .55, 12).translate(0, .27, 0)), ballG = mergeGeometries([T(new THREE.IcosahedronGeometry(.32, 1).translate(0, .85, 0)), T(new THREE.IcosahedronGeometry(.26, 1).translate(0, 1.35, 0)), T(new THREE.IcosahedronGeometry(.18, 1).translate(0, 1.75, 0)), T(new THREE.CylinderGeometry(.03, .03, 1.4, 5).translate(0, 1.2, 0))]);
@@ -1271,6 +1276,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
           if (!onCar(x, z) && ((k / 9) | 0) % 2 === 0) PP.push([x, z]);
         }}
       const o3 = new THREE.Object3D(), inst = (geo, mat, list, rot) => {if (!list.length) return; const im = new THREE.InstancedMesh(geo, mat, list.length);
+        if (geo === shrubG) im.userData.flowerBox = true;
         list.forEach(([x, z, r], i) => {o3.position.set(x, ground(x, z) - .02, z); o3.rotation.set(0, rot ? r : 0, 0); o3.updateMatrix(); im.setMatrixAt(i, o3.matrix);}); im.castShadow = true; im.computeBoundingSphere(); scene.add(im);};
       inst(boxG, woodM, PB, true); inst(seatG, woodM, PB, true); inst(shrubG, leafM, PB, true); inst(potG, potM, PP); inst(ballG, leafM, PP);
       for (const [x, z, r] of PB) {const c = Math.cos(r), s_ = Math.sin(r); addColl([[-1.3, -.55], [1.3, -.55], [1.3, .55], [-1.3, .55]].map(([a, b]) => [x + a * c + b * s_, z - a * s_ + b * c]));}
@@ -1297,6 +1303,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
         if (k === 'shop') continue;            // 店面玻璃另外做了（带店内画面）
         const mat = k === 'body' ? pt.m : k === 'shop' ? qShop : qGlow;
         const im = new THREE.InstancedMesh(pt.g, mat, v.inst.length);
+        if (k === 'body') im.userData.arcadeKit = QK[v.name];
         v.inst.forEach((m, n) => im.setMatrixAt(n, m));
         im.castShadow = k === 'body'; im.receiveShadow = true; scene.add(im);
       }
@@ -1317,7 +1324,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
     // 地形网格面 4 米一个顶点，挨着海堤那一窄条还可能比海面低、露出海水；这条板子盖住它，铺装边也顺着岸线走（原来是锯齿状的大块铺装一直伸到水边）
     // 地编 2026-12-10 路面返修：步道板让路——data/prom_w.json（tools/v2/prom_width.py）记着每 4 米一小段最多铺多宽才不压车行道（海边路面上的褐色块）；
     //   板子还是铺满 5 米（要盖住海堤边地形网格陷下去、露出海水的那一窄条），只是压到车行道的外侧那部分改用沥青，看着就是路面一直铺到海堤
-    const PW = await fetch('data/prom_w.json?v=851').then(r => r.json()).catch(() => ({}));
+    const PW = await fetch('data/prom_w.json?v=852').then(r => r.json()).catch(() => ({}));
     const landSide = (x0, z0, x1, z1) => {const L = Math.hypot(x1 - x0, z1 - z0) || 1; return [(z1 - z0) / L, -(x1 - x0) / L];};   // W.coast 海岸线方向一致，陆地在 (dz, −dx) 那一侧（见 main.js 的水边地面修正）
     for (const [li, line] of W.coast.entries()) {
       for (let k = 0; k < line.length - 1; k++) {
@@ -1518,6 +1525,6 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
     ctx._lmFarBoxes = pairs.length;}
 
   // 地编 12-03：打工用的店（月华沙茶面店，镇邦路 78 号；以后奶茶店、快递驿站也放这）
-  import('./workshops.js?v=851').then(m => m.makeWorkShops(ctx)).catch(e => console.error('打工店面', e));
+  import('./workshops.js?v=852').then(m => m.makeWorkShops(ctx)).catch(e => console.error('打工店面', e));
   return {update(dt, camera) {for (const f of updaters) f(dt, camera);}};
 }
