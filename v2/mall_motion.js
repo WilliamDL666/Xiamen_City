@@ -1,4 +1,4 @@
-import {smExterior} from './sm_exterior.js?v=866';
+import {smExterior} from './sm_exterior.js?v=867';
 // 各馆共用一张动态画布，只有广告实际进入镜头才刷新，不需要视频或外部图片。
 function campaign(ctx, offset) {
   const T=ctx.THREE, [canvas,g]=ctx.cv(768,384), tex=new T.CanvasTexture(canvas);

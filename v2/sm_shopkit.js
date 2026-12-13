@@ -1,5 +1,6 @@
-import {shopArt} from './scene_icons.js?v=866';
-import {itemArt} from './item_art.js?v=866';
+import {digitalShowroom} from './retail_tech.js?v=867';
+import {shopArt} from './scene_icons.js?v=867';
+import {itemArt} from './item_art.js?v=867';
 // ---------- SM 主力店的店内摆法（地编 2026-12-12，总策划：商场第 ③ 批「每层 2～3 家主力店，店里做成 3D，能走进去」；同日返修「要满、要有质感」）----------
 // sm_in.js 的 SM_SHOPS 加了 4 家（自拟店名，不画任何品牌图形）：L3 鹭岛书房（book）、海峡数码（digital）、童趣衣橱（kidswear），L2 屿居家居（home）
 // 店壳（墙、吊顶、灯带、门、门头招牌）、能走、按 E 交互都还是 sm_in.js / mall_act.js 那一套；这里摆店里的东西 + 店员 + 菜单。
@@ -9,10 +10,10 @@ import {itemArt} from './item_art.js?v=866';
 //   · 地面：书店、家居、童装木地板，数码浅灰石材；背景墙发光店名；吊顶射灯光锥 + 货架上的光斑（和店面装饰同一套叠加材质）
 //   · 细节：价签、海报、绿植、收银台上的 POS 机和购物袋；家居店直接用装修系统 decor_furn.js 的沙发、床、柜子、灯（一组一组样板间）
 // 挡人：sm_in.js 的 blk(u, v, 宽, 深)
-import {makeProps, fineProps} from './props.js?v=866';
-import {MENUS} from './mall_act.js?v=866';
-import {makeFolk} from './toyfolk.js?v=866';
-import {makeDecorKit, FURN} from './decor_furn.js?v=866';
+import {makeProps, fineProps} from './props.js?v=867';
+import {MENUS} from './mall_act.js?v=867';
+import {makeFolk} from './toyfolk.js?v=867';
+import {makeDecorKit, FURN} from './decor_furn.js?v=867';
 
 const goods = (n, p, d, id) => ({n, p, kind: 'bag', id: 'sm_' + id, art:itemArt('sm_'+id), d});
 Object.assign(MENUS, {
@@ -194,6 +195,7 @@ export const SHOPKIT = {
 
   // ---- 海峡数码：浅灰石材地面，两侧配件墙挂满（实例化），后墙一排亮屏，三张体验台上的设备都亮屏，门口收银台 ----
   digital(o) {const F = shopFrame(o), {M} = F.sh, r = F.sh.rnd, hw = o.hw, D = o.D, Hc = o.Hc, packs = [];
+    if(digitalShowroom(o,F)){staffAt(o,-hw+1.53,2.08);staffAt(o,1.4,5.0);return;}
     F.floor(M.stone, -hw + .06, hw - .06, .06, D - .06, .012, 1.2);
     for (const s of [-1, 1]) {const uF = s * (hw - .2);   // 配件墙：白色洞洞板 + 一排排挂件
       F.box(M.vc, uF + s * .05, .3, (1.2 + D - .4) / 2, .08, 2.6, D - 1.6, '#f4f5f7'); F.box(M.vc, uF - s * .1, 0, (1.2 + D - .4) / 2, .3, .3, D - 1.6, '#e2e5ea');
@@ -380,7 +382,7 @@ export const SHOPKIT = {
     for (let i = 0; i < 14; i++) {const u = -hw + 1 + r() * (2 * hw - 2), v = 1.5 + r() * (D - 2.5), y = Hc - .9 - r() * .5; bl.push({u, y, v, sx: .22, sy: .27, sz: .22, c: pickR(r, KC)}); F.cyl(M.vc, u, y - .27 - .6, v, .004, .004, .6, 3, '#ffffff');}   // 气球
     F.spot(-4, 6, Hc - .05, .8, 1.2); F.spot(4, 6.6, Hc - .05, 2, .9);
     F.neon(o.S.name, 0, Math.min(3.2, Hc - .55), D - .2, 2.4, '#ffb347');
-    F.inst(new T.IcosahedronGeometry(1, 2), M.instGloss, bl); bl.forEach(() => {}); 
+    F.inst(new T.IcosahedronGeometry(1, 2), M.instGloss, bl); bl.forEach(() => {});
     F.flush();},
   mx_cloth(o) {const F = shopFrame(o), {M} = F.sh, r = F.sh.rnd, hw = o.hw, D = o.D, Hc = o.Hc, T = o.T, fold = [];
     F.floor(M.oak, -hw + .06, hw - .06, .06, D - .06, .02, 1.6);
@@ -480,7 +482,7 @@ const FILL = {
     for (const s of [-1, 1]) for (const v of [2.8, 5.8]) {const u = s * (hw - .08); F.box(M.vc, u, 1.2, v, .02, 1.4, .6, '#f2e6c8'); F.box(M.vc, u, 2.6, v, .04, .04, .7, '#5a2a1a'); F.box(M.vc, u, 1.17, v, .04, .04, .7, '#5a2a1a');   // 字画
       for (let k = 0; k < 4; k++) F.box(M.vc, u - s * .012, 2.3 - k * .28, v + (k % 2 ? .1 : -.08), .005, .14, .06, '#1a1a1a');}
     for (const [u, v] of [[-2.6, 4.1], [0, 4.1], [2.6, 4.1], [0, 7.0]]) {if (Math.abs(u) > hw - .5) continue; F.ball(M.glow, u, Hc - 1.0, v, .22, '#ff4a3a'); F.cyl(M.gold, u, Hc - .8, v, .09, .09, .06, 8);}   // 红灯笼
-    F.inst(new T.CylinderGeometry(.1, .08, .02, 14), M.inst, plates, 'tableware/plate'); F.inst(new T.SphereGeometry(.06, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M.inst, bowls, 'tableware/bowl');
+    if(new URLSearchParams(location.search).has('oldmallfood')){F.inst(new T.CylinderGeometry(.1, .08, .02, 14), M.inst, plates, 'tableware/plate'); F.inst(new T.SphereGeometry(.06, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M.inst, bowls, 'tableware/bowl');}
     F.flush(); staffAt(o, 1.6, D - 1.0);},
   mx_cinema(o) {const F = shopFrame(o), {M} = F.sh, hw = o.hw, D = o.D, Hc = o.Hc, T = o.T;
     const PC = [['#1a2a4a', '#ffd27a', '星际 · 远航'], ['#3a1020', '#ffffff', '鼓浪屿之夜'], ['#0f3a2a', '#e8f8a0', '熊猫 · 回家'], ['#2a1a3a', '#ff8fb6', '海上的钢琴']];

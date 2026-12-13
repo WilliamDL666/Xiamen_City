@@ -1,5 +1,5 @@
-import {cityGroves} from './anime_foliage.js?v=866';
-import {dressArcades} from './anime_arcades.js?v=866';
+import {cityGroves} from './anime_foliage.js?v=867';
+import {dressArcades} from './anime_arcades.js?v=867';
 
 // 在树本身的坐标中采样叶簇。两层叶片共用一张瓦片，无逐叶物体，镜头旋转时纹理跟随树冠。
 function leafStamps(ctx) {
@@ -37,8 +37,8 @@ function leafStamps(ctx) {
 
 // 晴空动画。建筑共享材质在这里登记一次，沿用城市原有的分块、实例和阴影。
 // 只有第一次启用时才改编译钩子、请求贴图。切回 hd/像素/沙盘后权重归零。
-import {setJianye} from './jianyelu.js?v=866';
-import {moonSky,afterDark} from './anime_night.js?v=866';
+import {setJianye} from './jianyelu.js?v=867';
+import {moonSky,afterDark} from './anime_night.js?v=867';
 const legacyNight=new URLSearchParams(location.search).has('oldnight');
 const painters = new WeakMap();
 function painter(scene) {
@@ -380,7 +380,7 @@ export function setupPaint(ctx,sky) {
       p.started=true;
       const loader=new T.TextureLoader();
       for (const [index,name] of ['summer','sunset'].entries()) {
-        loader.load('../assets/textures/anime/'+name+'.webp?v=866', t=>{
+        loader.load('../assets/textures/anime/'+name+'.webp?v=867', t=>{
           t.colorSpace=T.SRGBColorSpace;
           t.wrapS=T.MirroredRepeatWrapping;
           tex[index]=t;

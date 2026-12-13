@@ -1,5 +1,5 @@
-import {shopArt,mini} from './scene_icons.js?v=866';
-import {itemArt,itemPic} from './item_art.js?v=866';
+import {shopArt,mini} from './scene_icons.js?v=867';
+import {itemArt,itemPic} from './item_art.js?v=867';
 // ---------- 商场店里能交互（生图建模 2026-12-10，总策划转用户：「商场里的影城，电玩城，餐厅什么的都需要可以交互的」）----------
 // 范围：万象城、SM 一期、SM 二期所有能走进去的店。宿主（mixc_in.js / sm_in.js / sm2_in.js）把店的位置交过来，这里统一做：
 //   · 门口和店里的提示「按 E · 点餐 / 买票 / 买币 / 抓娃娃 / 逛逛」，按 E 弹出这家店的面板（和电梯楼层面板同一套 .xmgate 样式，数字键或点按钮）
@@ -11,8 +11,8 @@ import {itemArt,itemPic} from './item_art.js?v=866';
 //   · 商店：服装、运动店买了当场穿上（ctx.wear.set）并进背包；周大福首饰、超市零食日用品进背包（能吃的直接走 food）
 // 宿主坐标：spots 全在宿主本地坐标（toW 换到世界），y 是本地楼面高度；F = {ox, oz, tx, tz, nx, nz}，n 朝店里，店的范围 u ∈ [u0, u1]、v ∈ [v0, v1]
 // 调试：ctx.mallAct = {list(), run(i)}（qa 用来逐家按一遍）
-import {makeRacer} from './pcgame.js?v=866';
-import {makePlayer, filmList} from './media.js?v=866';
+import {makeRacer} from './pcgame.js?v=867';
+import {makePlayer, filmList} from './media.js?v=867';
 
 const FONT = '"Microsoft YaHei","PingFang SC","SimHei",sans-serif';
 const F_ = (n, p, st, dish, id) => ({n, p, st, dish, kind: 'food', id});
@@ -44,7 +44,9 @@ const PLUSH = [['小熊', '#c98a5a'], ['兔兔', '#f4c6d6'], ['小恐龙', '#7cc
 
 let UI = null;   // 全部商场共用一套界面（面板、提示、小游戏浮层）
 export const sharedUI = ctx => UI || (UI = makeUI(ctx));   // 房地产（home_flat.js）也用这一套面板、提示
+import {dressDining,plated} from './retail_food.js?v=867';
 export function makeMallAct(ctx, o) {
+  dressDining(ctx,o);
   const {THREE: T} = ctx, {toW, toL, Y0} = o, spots = o.spots || [], fxs = o.fx || [];
   const P = () => ctx.__P, walkMode = () => !ctx.getMode || ctx.getMode() === 'walk';
   const ls = (k, d) => {try {const v = localStorage.getItem('xm.mall.' + k); return v === null ? d : JSON.parse(v);} catch (e) {return d;}}, lsSet = (k, v) => {try {localStorage.setItem('xm.mall.' + k, JSON.stringify(v));} catch (e) {}};
@@ -70,13 +72,13 @@ export function makeMallAct(ctx, o) {
     if (it.kind === 'bag') {const r = buy({n: it.n, p: it.p, kind: 'bag', id: it.id, d: it.d}); if (!r.ok) return; say(`买了「${it.n}」`, '放进背包了'); UI.close(); return;}
     const id = it.id || ('mall_' + s.shop.id + '_' + it.n);
     const r = buy({n: it.n, p: it.p, st: it.st, kind: 'food', id, d: s.shop.name + ' · ' + it.n, mins: 15}); if (!r.ok) return;
-    if (!it.id) serve(it.dish || 'rice');
+    if (!it.id) serve(it.dish || 'rice',it.n);
     say(`${it.n} 上桌了`, r.gain ? `体力 +${r.gain}` : '吃饱了'); UI.close();
   }
   // ---- 没有 3D 模型的菜：在面前桌上（找不到桌面就端在手边高度）摆一份，吃 10 秒慢慢缩没 ----
   const dishM = c => {const m = new T.MeshStandardMaterial({color: c, roughness: .55}); m.userData.toy = true; return m;};
   const ray = new T.Raycaster();
-  function serve(kind) {
+  function serve(kind,name) {
     const p = P(); if (!p) return; const dx = Math.sin(p.yaw || 0), dz = Math.cos(p.yaw || 0);
     let x = p.x + dx * .6, z = p.z + dz * .6, y = p.y + .78;
     ray.set(new T.Vector3(x, p.y + 1.4, z), new T.Vector3(0, -1, 0)); ray.far = 1.2;
@@ -85,7 +87,9 @@ export function makeMallAct(ctx, o) {
     const add = (geo, c, px = 0, py = 0, pz = 0, ry = 0) => {const m = new T.Mesh(geo, dishM(c)); m.position.set(px, py, pz); m.rotation.y = ry; g.add(m); return m;};
     const plate = () => add(new T.CylinderGeometry(.16, .13, .025, 20), '#f6f4ee', 0, .012);
     const bowl = c => {add(new T.CylinderGeometry(.11, .07, .08, 18), '#f2efe8', 0, .04); add(new T.CylinderGeometry(.1, .1, .01, 18), c, 0, .075);};
-    if (kind === 'meat') {plate(); for (let i = 0; i < 5; i++) add(new T.BoxGeometry(.09, .012, .05), i % 2 ? '#c4564a' : '#d97a6a', -.08 + i * .04, .03 + i * .004, (i % 2) * .03, i * .4);}
+    const full=plated(T,kind,name);
+    if(full)g.add(full);
+    else if (kind === 'meat') {plate(); for (let i = 0; i < 5; i++) add(new T.BoxGeometry(.09, .012, .05), i % 2 ? '#c4564a' : '#d97a6a', -.08 + i * .04, .03 + i * .004, (i % 2) * .03, i * .4);}
     else if (kind === 'noodle') {bowl('#e3c07a'); for (let i = 0; i < 4; i++) add(new T.TorusGeometry(.04 + i * .012, .006, 4, 16), '#f3dfa6', 0, .082, 0);}
     else if (kind === 'soup' || kind === 'pot') {bowl(kind === 'pot' ? '#c3301c' : '#b8873a');}
     else if (kind === 'rice') {bowl('#f6f2e6'); add(new T.SphereGeometry(.07, 12, 8, 0, 6.3, 0, 1.4), '#fbf8ef', 0, .07);}
