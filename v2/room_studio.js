@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { coast } from './residence_finish.js?v=881';
+import { coast } from './residence_finish.js?v=882';
 export const renewed = !new URLSearchParams(location.search).has('oldrooms');
 const gold = '#d7a76b',
   light = '#ffe0a1',
@@ -208,6 +208,8 @@ export function cinema(parent, x, z, ry, width, height, depth, rows, screenY, w,
     for (let i = 0; i < count; i++) {
       const dz = 0.34 + (i + 0.5) * step;
       if (!privateBox && s === 1 && dz > depth - 2.7) continue;
+      // 帝景苑西侧通往厨房，东侧通往主卧，整块软包不能跨过门洞。
+      if (privateBox && (s===1 ? i===2 || i===3 : i<2)) continue;
       b(s * a, height / 2, dz, 0.16, height - 0.05, step - 0.022, i % 2 ? '#3b3140' : '#4d3840', 0.054);
       for (let j = 0; j < 5; j++)
         b(s * (a - 0.103), height / 2, dz - step * 0.43 + j * 0.059, 0.075, height - 0.14, 0.038, oak);

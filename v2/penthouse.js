@@ -1,10 +1,11 @@
-import {audioOut} from './sound_desk.js?v=881';
-import {skyLifts, makeSkyGarage} from './sky_lifts.js?v=881';
-import {fitted, fit, seal} from './interior_fit.js?v=881';
-import {renewed,bedroom,cinema} from './room_studio.js?v=881';
-import {crafted,finish} from './home_craft.js?v=881';
-import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=881';
-import {homeMirror} from './home_mirror.js?v=881';
+import {detailRooms} from './dijing_suite.js?v=882';
+import {audioOut} from './sound_desk.js?v=882';
+import {skyLifts, makeSkyGarage} from './sky_lifts.js?v=882';
+import {fitted, fit, seal} from './interior_fit.js?v=882';
+import {renewed,bedroom,cinema} from './room_studio.js?v=882';
+import {crafted,finish} from './home_craft.js?v=882';
+import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=882';
+import {homeMirror} from './home_mirror.js?v=882';
 // ---------- 帝景苑最高那栋：顶层整层一户的大平层（坐电梯上去，第一人称走进去，屋里很多东西能按 F 互动）----------
 // 参照（必应图片里的帝景苑室内照片）：
 //   · CCD「福建豪宅 厦门帝景苑 713㎡ 大平层」：暖米色石材、客厅大圆形吊顶 + 环形吊灯、弧形灰沙发、圆茶几圆地毯、落地玻璃看海
@@ -15,9 +16,9 @@ import {homeMirror} from './home_mirror.js?v=881';
 // 平面在自己的坐标里：x 横向，z 朝海为正，y 从地板算起；整组按塔楼位置、朝海方向摆到世界里。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeDijingHall} from './dijing_hall.js?v=881';
-import {buildUpper} from './penthouse_up.js?v=881';
-import {makePlayer, filmList} from './media.js?v=881';   // 影音室放片（玩法设计）
+import {makeDijingHall} from './dijing_hall.js?v=882';
+import {buildUpper} from './penthouse_up.js?v=882';
+import {makePlayer, filmList} from './media.js?v=882';   // 影音室放片（玩法设计）
 
 export function makePenthouse(ctx, T) {
   // 传送到门口时可能抢先执行后台任务，不能再注册第二组电梯按键和车库。
@@ -606,7 +607,7 @@ export function makePenthouse(ctx, T) {
     plant(ht - 2.4, BZ2 - 1.3, .7);}
 
   // ---------------- 泳池：沿侧面落地窗一条室内无边际泳池 + 圆形按摩池；池底马赛克、池壁变色灯带、躺椅 ----------------
-  const PD = 1.3, JX = CX + 3.0, JZ = pz0 + .4;
+  const PD = 1.3, JX = CX + 3.46, JZ = pz0 + 1.0;
   {const pw = px1 - px0, pl = pz1 - pz0, plane = (w, h, su, sv) => {const p = new THREE.PlaneGeometry(w, h); const a = p.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, a.getX(i) * su, a.getY(i) * sv); return p;};
     add(plane(pw, pl, pw / 1.2, pl / 1.2).rotateX(-Math.PI / 2).translate((px0 + px1) / 2, -PD, (pz0 + pz1) / 2), tileM);
     add(plane(pl, PD, pl / 1.2, PD / 1.2).rotateY(Math.PI / 2).translate(px0, -PD / 2, (pz0 + pz1) / 2), tileM);
@@ -779,10 +780,10 @@ export function makePenthouse(ctx, T) {
       arm(lx, lz + .95, Math.PI, camelM); arm(lx, lz - .95, 0, velvetM);
       cyl(lx, lz, .32, .32, .5, .53, marbleM, 24); cyl(lx, lz, .05, .07, 0, .5, brassM, 10); books(lx + .1, .53, lz - .06, 3, .4); vase3(lx - .14, .53, lz + .12, .55);
       flamp(lx - 1.35, lz + .95); blk(lx - .5, lx + .5, lz - 1.4, lz + 1.4);}
-    // 书房东墙：胡桃木边柜（三扇柜门）、大理石台面、两盏台灯、一摞书、一瓶花
-    {const x0 = -CX + .12, x1 = -CX + .58, z0 = -13.8, z1 = -10.6, dw = (z1 - z0 - .2) / 3; box(x0, x1, 0, .78, z0, z1, walnutM); box(x0 - .01, x1 + .02, .78, .82, z0 - .02, z1 + .02, marbleM);
+    // 书房西墙：胡桃木边柜（三扇柜门）、大理石台面、两盏台灯、一摞书、一瓶花
+    {const x0 = -CX + .12, x1 = -CX + .58, z0 = -17.96, z1 = -14.76, dw = (z1 - z0 - .2) / 3; box(x0, x1, 0, .78, z0, z1, walnutM); box(x0 - .01, x1 + .02, .78, .82, z0 - .02, z1 + .02, marbleM);
       for (let k = 0; k < 3; k++) {const za = z0 + .1 + k * dw; box(x1, x1 + .012, .1, .7, za + .03, za + dw - .03, veneerM); box(x1 + .012, x1 + .03, .38, .46, za + dw / 2 - .015, za + dw / 2 + .015, brassM);}
-      lamp((x0 + x1) / 2, .82, z0 + .45); lamp((x0 + x1) / 2, .82, z1 - .45); books((x0 + x1) / 2, .82, -12.6, 3); vase3((x0 + x1) / 2, .82, -11.7, .8); blk(x0 - .1, x1 + .1, z0, z1);}
+      lamp((x0 + x1) / 2, .82, z0 + .45); lamp((x0 + x1) / 2, .82, z1 - .45); books((x0 + x1) / 2, .82, z0+1.2, 3); vase3((x0 + x1) / 2, .82, z0+2.1, .8); blk(x0 - .1, x1 + .1, z0, z1);}
     // 茶席：草编茶席毯、窗边落地宫灯、盆景架、靠窗一张矮榻（坐垫、靠枕、小炕几）
     {rug3(TTX, TTZ, 3.0, 2.4, matM);
       {const x = TTX + 2.0, z = TTZ + 1.35; cyl(x, z, .15, .17, 0, .05, walnutM, 12); cyl(x, z, .025, .025, 0, 1.15, walnutM, 6); box(x - .19, x + .19, 1.15, 1.6, z - .19, z + .19, globeM);
@@ -815,6 +816,7 @@ export function makePenthouse(ctx, T) {
     DLP, toggleMusic: () => IA.find(q => q.id === 'music').act(), musicOn: () => music,
     audio: {ac: () => ac(), note: () => NOTE, beat: () => BEAT, jasmine: () => JASMINE}});} catch (e) {console.error('大平层二楼', e);}
 
+  detailRooms({ctx,G,THREE,Yf,U0,UC,HH,ht,R,hs,LZ,KX,DX,DZ,RTX,RTZ,TTX,TTZ,TBX,TBZ,BDZ,px0,px1,pz0,pz1,blk});
   for (const [m, arr] of acc) {const me = new THREE.Mesh(mergeGeometries(arr), m); me.castShadow = !!m.userData.cast; me.receiveShadow = true; if (m.transparent) me.renderOrder = 1; G.add(me);}
 
   // =================== 能站的面、挡人 ===================
@@ -940,7 +942,7 @@ export function makePenthouse(ctx, T) {
       seat({kind: 'sit', x: TTX - .6, z: TTZ - .95, dy: -.6, face: [.3, 1], pitch: -.35, out: [TTX - .6, TTZ - 1.7]});
       if (window.xmUI && xmUI.hold) xmUI.hold('tea'); if (ctx.panelMode) ctx.panelMode('tea', true);   // 玩法设计：C 模式藏底栏、右侧 HUD（jobs.js）
         // UI设计 12-03：小游戏开着时弹窗排队、教学卡藏起来
-      import('./tea.js?v=881').then(m => m.openTea({scene: true, tea: '安溪铁观音', toast, onEnd: g => {
+      import('./tea.js?v=882').then(m => m.openTea({scene: true, tea: '安溪铁观音', toast, onEnd: g => {
         if (window.xmUI && xmUI.release) xmUI.release('tea'); if (ctx.panelMode) ctx.panelMode('tea', false);
         if (g.quit) {toast('这泡不泡了', `做完 ${g.steps || 0} 步 · ${g.score || 0} 分 · 不算数 · F 起身`); return;}
         ctx.emit?.('play_result', {id: 'tea', score: g.score});
