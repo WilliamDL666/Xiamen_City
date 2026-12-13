@@ -1,5 +1,5 @@
-import {audioOut} from './sound_desk.js?v=882';
-import {itemPic} from './item_art.js?v=882';
+import {audioOut} from './sound_desk.js?v=883';
+import {itemPic} from './item_art.js?v=883';
 // ---------- 世茂商场里面：走廊里加的能玩的东西（全部自己建模） ----------
 // 1F：服务台、幸运大转盘、新车静态展（能坐进去）、欢乐小火车（能坐一圈）、抓娃娃机、泡泡玛特机器人商店（盲盒）、许愿池、共享按摩椅、饮料机
 // 2F：打地鼠、投篮机、奖品兑换柜、儿童海洋球池 + 滑梯、城市书摊、冰淇淋车、文创市集
@@ -10,10 +10,10 @@ import {itemPic} from './item_art.js?v=882';
 // 坐标：商场本地 (lx, lz)（原点两塔中点、x 沿两塔连线），y 是相对商场地坪 Y0 的高度；整体挂在 MALL.inner 下面、跟着商场一起显示/隐藏
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeFolk} from './toyfolk.js?v=882';
-import {buildShops} from './mall_shops.js?v=882';
-import {makeMallFood} from './mall_food.js?v=882';
-import {makePlayer, filmList} from './media.js?v=882';   // 影城放真片（玩法设计）
+import {makeFolk} from './toyfolk.js?v=883';
+import {buildShops} from './mall_shops.js?v=883';
+import {makeMallFood} from './mall_food.js?v=883';
+import {makePlayer, filmList} from './media.js?v=883';   // 影城放真片（玩法设计）
 
 export function makeMallMore(ctx, MALL) {
   const {THREE} = ctx, PI = Math.PI, DS = THREE.DoubleSide, V3 = THREE.Vector3;
@@ -649,10 +649,18 @@ export function makeMallMore(ctx, MALL) {
     F.b(0, 0, 1.1, 2.3, .26, 0, M('#d8d8dc', {metalness: .6, roughness: .3})); F.pl(0, .135, .96, 2.0, 1.2, m); F.pl(0, -.135, .96, 2.0, 1.2, m, PI); blk(k, x, z, 1.2, .4, r);}
 
   // 吊在走廊上空的条幅（两面）
-  {const ban = [['世茂 Emall', '冬日市集'], ['逛吃逛吃', '3F 美食广场'], ['亲子周末', '2F 儿童乐园']].map(([a, b], i) => texM(cvs(160, 512, q => {q.fillStyle = ['#9e1c1c', '#1d3a7a', '#e8a33d'][i]; q.fillRect(0, 0, 160, 512); q.fillStyle = '#fff6e4'; q.textAlign = 'center'; q.font = `bold 44px ${FONT}`; [...a.replace(' ', '')].slice(0, 6).forEach((ch, j) => q.fillText(ch, 80, 70 + j * 56)); q.font = `22px ${FONT}`; q.fillText(b, 80, 470);}), .7));
+  {const ban = [['鹭岛生活', '生活美学'], ['海风市集', '潮流亲子'], ['厦门风味', '餐饮娱乐']].map(([a,b],i)=>texM(cvs(256,640,q=>{
+      const g=q.createLinearGradient(0,0,0,640);
+      g.addColorStop(0,['#143849','#48304f','#6d271f'][i]);g.addColorStop(1,['#357e78','#af7170','#b56837'][i]);
+      q.fillStyle=g;q.fillRect(0,0,256,640);q.lineWidth=3;q.strokeStyle='#eac488';q.strokeRect(14,14,228,612);
+      q.textAlign='center';q.fillStyle='#ffdea2';q.font='bold 58px Arial';q.fillText((i+1)+'F',128,106);
+      q.fillStyle='#fff4d4';q.font='bold 51px '+FONT;[...a].forEach((ch,j)=>q.fillText(ch,128,193+j*67));
+      q.font='28px '+FONT;q.fillText(b,128,472);
+      for(let j=0;j<3;j++){q.beginPath();q.arc(128,645+j*23,110,Math.PI*1.16,Math.PI*1.84);q.stroke()}
+    }),.53));
     const CEIL = [LV[1] - .45, LV[2] - .45, 16 - .45];
     for (let k = 0; k < 3; k++) for (const [x, z, i] of [[-42, 28.5, 0], [-18, 28.5, 1], [18, 28.5, 2], [42, 28.5, 0], [-42, -34, 1], [-18, -34, 2], [18, -34, 0], [42, -34, 1], [-80, 8, 2], [80, -2, 0]]) {const F = at(x, z, x > 70 || x < -70 ? 0 : PI / 2, CEIL[k]);
-      F.pl(0, .01, .8, 2.6, -1.6, ban[(i + k) % 3]); F.pl(0, -.01, .8, 2.6, -1.6, ban[(i + k) % 3], PI); F.b(0, 0, .9, .04, .04, -.3, steelM); F.c(-.4, 0, .004, .004, -.3, 0, steelM, 4); F.c(.4, 0, .004, .004, -.3, 0, steelM, 4);}}
+      F.pl(0, .01, .85, 1.87, -1.235, ban[k]); F.pl(0, -.01, .85, 1.87, -1.235, ban[k], PI); F.b(0, 0, .9, .04, .04, -.3, steelM); F.c(-.4, 0, .004, .004, -.3, 0, steelM, 4); F.c(.4, 0, .004, .004, -.3, 0, steelM, 4);}}
 
   // 扶梯口的楼层导览
   {const dir = texM(cvs(256, 512, q => {q.fillStyle = '#1e1e22'; q.fillRect(0, 0, 256, 512); q.fillStyle = '#e3c27a'; q.textAlign = 'left'; q.font = `bold 30px ${FONT}`; q.fillText('楼层导览', 24, 50);

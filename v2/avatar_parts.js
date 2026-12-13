@@ -6,11 +6,11 @@
 //   捏脸  face 脸型 / eyes 眼睛 / brows 眉毛 / mouth 嘴 / blush 腮红 / freckles 雀斑 / hairStyle 发型 / hairColor 发色 / skin 肤色 / k 身高 / w 胖瘦
 //   换装  top / bottom / shoe / hat / glasses / bag / acc 七个部位，各自配 xxxColor
 // 对外：FACE、HAIR_COLORS10、SKINS6、WEAR、AV_DEFAULT、normLook(look)、randomLook()、makeAvatarParts(THREE).build(look)、makeStage(THREE, opts)、countTris(obj)
-import {bindFigure, oldAvatar} from './avatar_rig.js?v=882';
+import {bindFigure, oldAvatar} from './avatar_rig.js?v=883';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 // ---------------- 目录 ----------------
-import {faceNames} from './figure_profiles.js?v=882';
+import {faceNames} from './figure_profiles.js?v=883';
 export const FACE = {
   face: faceNames,
   eyes: {dot: '豆豆眼', big: '大眼睛', round: '圆眼睛', smile: '笑眼', sleepy: '眯眯眼', lash: '睫毛眼', cat: '上挑眼', droop: '下垂眼'},

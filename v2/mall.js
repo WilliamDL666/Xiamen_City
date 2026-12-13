@@ -1,7 +1,8 @@
 // ---------- 商场里面（能走进去）：中间一个通到顶的椭圆中庭、顶上天窗；三层能走（另外两层从中庭往上看得见），四周和两座塔的核心筒外面一圈店铺门面；中庭边玻璃栏板；两部自动扶梯（1→2、2→3）----------
 // 平面全在商场自己的坐标里（和 mall.glb 一样：原点两塔中点、X 沿两塔连线），最后整体摆到世界里
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {SHOPS} from './mall_shops.js?v=882';
+import {emall,stoneTile,stoneLight} from './emall_gallery.js?v=883';
+import {SHOPS} from './mall_shops.js?v=883';
 export function makeMall(ctx){const {THREE,scene,W,ground,cv,ctex,img,rnd,pick}=ctx;const V3=THREE.Vector3,rnd0=ctx.rr;
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t,TWP=W.towers;
  const TH=TWP.th,cs=Math.cos(TH),sn=Math.sin(TH),g0=Math.max(ground(TWP.x,TWP.z),1),Y0=g0-.5;
@@ -29,6 +30,14 @@ export function makeMall(ctx){const {THREE,scene,W,ground,cv,ctex,img,rnd,pick}=
  function surface(x,z,yNow){const s=surfaces(x,z);if(!s)return null;let b=null;for(const h of s)if(h<=yNow+.7&&(b===null||h>b))b=h;return b;}
  // 挡人：商场外墙一圈里，除了门、走廊和店铺前面这一圈，其它地方（店铺里、核心筒）都挡
  function blocker(x,z,y){const[lx,lz]=toL(x,z);if(!inRR(lx,lz,0)&&!door(lx,lz))return false;if(y>Y0+TOP+1)return false;
+   if(Math.abs(y-Y0-LV[0])<1.36){
+     if(Math.hypot(lx,lz-ATC)<5.15)return true;
+     if(lz<-41&&Math.abs(Math.abs(lx-5)-6.842)<.66&&Math.min(Math.abs(lz+48.52),Math.abs(lz+42.21))<.66)return true;
+     if(Math.abs(lx)<11&&Math.abs(lz-ATC)<16)for(let i=0;i<8;i++){
+       const a=i*Math.PI/4,u=Math.cos(a),v=Math.sin(a),dx=lx-9*u,dz=lz-ATC-14*v;
+       if(Math.hypot(lx-5.9*u,lz-ATC-8.4*v)<.64||Math.abs(dx*u+dz*v)<1.21&&Math.abs(dz*u-dx*v)<.45)return true;
+     }
+   }
    if(door(lx,lz))return false;
    for(const w of WALK){if(Math.abs(y-(Y0+LV[w.k]))>1.6)continue;const[u,v]=wHit(w,lx,lz);   // 能走进去的店：店里（离墙 0.3 米）和门洞放行；门洞两边的橱窗玻璃照旧挡
      if((Math.abs(u)<w.hw-.3&&v>.2&&v<w.D-.3)||(Math.abs(u)<w.dh-.25&&v>-.6&&v<.6))return false;}
@@ -47,12 +56,13 @@ export function makeMall(ctx){const {THREE,scene,W,ground,cv,ctex,img,rnd,pick}=
    const t1=ctex(c),t2=ctex(e);t1.wrapS=t2.wrapS=THREE.RepeatWrapping;return[t1,t2];})();
  function rr0(n){return Math.floor(rnd()*n);}
  const shopM=new THREE.MeshStandardMaterial({map:shopTex[0],emissive:'#ffffff',emissiveMap:shopTex[1],emissiveIntensity:.85,roughness:.25,metalness:.1,side:THREE.DoubleSide});
- const floorM=new THREE.MeshStandardMaterial({map:img('granite_tile_04'),normalMap:img('granite_tile_04','nor',false),normalScale:new THREE.Vector2(.35,.35),roughnessMap:img('granite_tile_04','rough',false),color:'#f3e6cf',roughness:.14,envMapIntensity:.5,metalness:.05,emissive:'#4a3f30',emissiveIntensity:.55,side:THREE.DoubleSide});   // 米色抛光大理石
- const ceilTex=(()=>{const S=512,[c,g]=cv(S,S),[e,ge]=cv(S,S);   // 天花：4 米一块，600 见方的吊顶板分缝 + 4×4 个筒灯（灯圈、反光杯）
+ const floorM=new THREE.MeshStandardMaterial({map:stoneTile(ctx),color:'#c9d2d6',roughness:.33,envMapIntensity:.32,metalness:.045,emissive:'#71717a',emissiveIntensity:.2,side:THREE.DoubleSide});   // 米色抛光大理石
+ stoneLight(floorM,BASE);
+ const ceilTex=(()=>{const S=512,[c,g]=cv(S,S),[e,ge]=cv(S,S);   // 天花：4 米一块，600 见方的吊顶板分缝 + 2×2 个筒灯（灯圈、反光杯）
    g.fillStyle='#f5f2ec';g.fillRect(0,0,S,S);ge.fillStyle='#6b5f4c';ge.fillRect(0,0,S,S);
    g.fillStyle='rgba(120,110,95,.22)';for(let k=0;k<=6;k++){const x=Math.round(k*S/6);g.fillRect(x-1,0,2,S);g.fillRect(0,x-1,S,2);}
    g.fillStyle='rgba(0,0,0,.035)';for(let k=0;k<1400;k++)g.fillRect(Math.random()*S,Math.random()*S,1.5,1.5);
-   for(let a=0;a<4;a++)for(let b=0;b<4;b++){const x=64+a*128,y=64+b*128;
+   for(let a=0;a<2;a++)for(let b=0;b<2;b++){const x=128+a*256,y=128+b*256;
      g.fillStyle='#d9d6d0';g.beginPath();g.arc(x,y,21,0,7);g.fill();const gr=g.createRadialGradient(x,y,0,x,y,17);gr.addColorStop(0,'#ffffff');gr.addColorStop(.6,'#fff6e6');gr.addColorStop(1,'#cfc6b6');g.fillStyle=gr;g.beginPath();g.arc(x,y,17,0,7);g.fill();
      const ge2=ge.createRadialGradient(x,y,0,x,y,22);ge2.addColorStop(0,'#fff');ge2.addColorStop(.55,'rgba(255,240,215,.95)');ge2.addColorStop(1,'rgba(0,0,0,0)');ge.fillStyle=ge2;ge.beginPath();ge.arc(x,y,22,0,7);ge.fill();}
    const a=ctex(c),b=ctex(e);return[a,b];})();
@@ -112,7 +122,7 @@ export function makeMall(ctx){const {THREE,scene,W,ground,cv,ctex,img,rnd,pick}=
     NMV.forEach((t,k)=>row(k,t,k));GEN.forEach((t,k)=>row(NMV.length+k,t,k));row(NROW-1,'A 塔电梯',4,'康莱德酒店 37F · 云上厦门 55F');
     const t1=ctex(c,false),t2=ctex(e,false);t1.generateMipmaps=t2.generateMipmaps=true;return[t1,t2];})();
   const signM=new THREE.MeshStandardMaterial({map:SIGN[0],emissive:'#ffffff',emissiveMap:SIGN[1],emissiveIntensity:.6,roughness:.5});
-  const inT=new THREE.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=882');inT.colorSpace=THREE.SRGBColorSpace;inT.anisotropy=8;
+  const inT=new THREE.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=883');inT.colorSpace=THREE.SRGBColorSpace;inT.anisotropy=8;
   const inM=new THREE.MeshBasicMaterial({map:inT,color:'#f4efe6'});
   const shopGlassM=new THREE.MeshStandardMaterial({color:'#eef6f8',transparent:true,opacity:.06,roughness:.05,metalness:.1,envMapIntensity:.3,depthWrite:false});shopGlassM.userData.noToy=true;   // 生图建模 S3：橱窗玻璃去白雾（原 .14 不透明 + 反射 1.4，toyfy 还会染成天蓝），noToy 让 toyfy 别改它
   const frameM=new THREE.MeshStandardMaterial({color:'#3a3d42',metalness:.7,roughness:.35,emissive:'#15171a',emissiveIntensity:.5}),pilM=whiteM;
@@ -194,7 +204,7 @@ export function makeMall(ctx){const {THREE,scene,W,ground,cv,ctex,img,rnd,pick}=
    {const cx=(e.x0+e.x1)/2,sk=new THREE.BoxGeometry(.3,1.1,len);sk.rotateX(-ang);sk.translate(cx,(e.y0+e.y1)/2+.4,(e.z0+e.z1)/2);add(sk,steelM);}}
  // 中庭底层：一圈休息座椅和几棵室内绿植
  for(let k=0;k<8;k++){const a=k/8*Math.PI*2,x=Math.cos(a)*(ATX-3),z=ATC+Math.sin(a)*(ATZ-4);const b=new THREE.BoxGeometry(2.2,.45,.7);b.rotateY(-a);b.translate(x,LV[0]+.22,z);add(b,whiteM);
-   const pot=new THREE.CylinderGeometry(.6,.5,.8,12);pot.translate(x*.6,LV[0]+.4,ATC+(z-ATC)*.6);add(pot,whiteM);const lf=new THREE.IcosahedronGeometry(1.1,1);lf.translate(x*.6,LV[0]+1.8,ATC+(z-ATC)*.6);add(lf,new THREE.MeshStandardMaterial({color:'#3f7a3a',emissive:'#14301a',emissiveIntensity:.6,flatShading:true}));}
+ }
  // 商场里的人：每层沿外圈走廊和中庭一圈来回走
  const paths=[];const mk=(pts,y)=>{const X=[],Z=[],Y=[],NX=[],NZ=[],A=[];const n=pts.length;for(let k=0;k<n;k++){const[a0,b0]=pts[k],[a1,b1]=pts[(k+1)%n],l=Math.hypot(a1-a0,b1-b0);if(l<.01)continue;const tx=(a1-a0)/l,tz=(b1-b0)/l;
      for(let d=0;d<l;d+=1){const lx=a0+tx*d,lz=b0+tz*d,[wx,wz]=toW(lx,lz);X.push(wx);Z.push(wz);Y.push(Y0+y);const ntx=tx*cs+tz*sn,ntz=-tx*sn+tz*cs;NX.push(-ntz);NZ.push(ntx);A.push(Math.atan2(ntx,ntz));}}return{X,Z,Y,NX,NZ,A,L:X.length};};
@@ -215,21 +225,24 @@ export function makeMall(ctx){const {THREE,scene,W,ground,cv,ctex,img,rnd,pick}=
   const legs=[-.35,.35].map(x=>{const g=new THREE.CylinderGeometry(.06,.06,2.6,8);g.translate(x,y0+1.9,ATC+.3);return g;});for(const g of legs)add(g,new THREE.MeshStandardMaterial({color:'#2b2b2b'}));
   // 台座外一圈花池
   const pl=new THREE.TorusGeometry(4.6,.55,10,48);pl.rotateX(Math.PI/2);pl.scale(1,.6,1);pl.translate(0,y0+.35,ATC);add(pl,whiteM);
-  const fl=new THREE.TorusGeometry(4.6,.42,8,48);fl.rotateX(Math.PI/2);fl.scale(1,.5,1);fl.translate(0,y0+.62,ATC);add(fl,new THREE.MeshStandardMaterial({color:'#5d8f45',emissive:'#1e3a16',emissiveIntensity:.6,flatShading:true}));}
+  const fl=new THREE.TorusGeometry(4.6,.42,8,48);fl.rotateX(Math.PI/2);fl.scale(1,.5,1);fl.translate(0,y0+.62,ATC);add(fl,new THREE.MeshStandardMaterial({color:'#1f503c',emissive:'#182f2a',emissiveIntensity:.6,flatShading:true}));}
  // 3) 天窗下吊着的一群暖光灯球：粗细高低不一，整串慢慢转
  const MOBILE=new THREE.Group();{const outer=new THREE.Group();outer.matrixAutoUpdate=false;outer.matrix.copy(BASE);outer.add(MOBILE);MOBILE.position.set(0,0,ATC);inner.add(outer);
   const bm=new THREE.MeshStandardMaterial({color:'#fff6e4',emissive:'#ffd79a',emissiveIntensity:1.6,roughness:.3}),cm=new THREE.MeshBasicMaterial({color:'#b9b2a6'});
-  const n=70,ball=new THREE.InstancedMesh(new THREE.SphereGeometry(1,20,12),bm,n),cab=new THREE.InstancedMesh(new THREE.CylinderGeometry(.012,.012,1,4),cm,n),mm=new THREE.Matrix4();
-  for(let k=0;k<n;k++){const a=k*2.39996,r=Math.sqrt(k/n)*(ATX-2.5),x=Math.cos(a)*r,z=Math.sin(a)*r*(ATZ/ATX)*.9,yb=LV[2]+2+((Math.sin(r*.7)+1)*.5)*(TOP-LV[2]-5)*.8+rnd0(-.6,.6),sc=rnd0(.18,.5);
+  const n=42,ball=new THREE.InstancedMesh(new THREE.SphereGeometry(1,20,12),bm,n),cab=new THREE.InstancedMesh(new THREE.CylinderGeometry(.012,.012,1,4),cm,n),mm=new THREE.Matrix4();
+  for(let k=0;k<n;k++){const a=k*2.39996,r=Math.sqrt(k/n)*(ATX-2.5),x=Math.cos(a)*r,z=Math.sin(a)*r*(ATZ/ATX)*.9,yb=LV[2]+2+((Math.sin(r*.7)+1)*.5)*(TOP-LV[2]-5)*.8+rnd0(-.6,.6),sc=rnd0(.097,.277);
     ball.setMatrixAt(k,mm.compose(new V3(x,yb,z),new THREE.Quaternion(),new V3(sc,sc,sc)));const cl=TOP-.9-yb;cab.setMatrixAt(k,mm.compose(new V3(x,yb+cl/2,z),new THREE.Quaternion(),new V3(1,cl,1)));}
+  // 沿用原先 70 组的随机步数，避免改变商场外其他区域的位置。
+  for(let i=n;i<70;i++){rnd0(-.6,.6);rnd0(.18,.5)}
   ball.frustumCulled=cab.frustumCulled=false;MOBILE.add(ball,cab);}   /* 实例的包围球只按单个球算，会被误判在画面外 */
  // 4) 三楼栏板上挂的欢迎横幅（街景里中庭栏板上挂着一条「欢迎……」），朝着正门
- {const[c,g]=cv(1024,160);g.fillStyle='#9e1c1c';g.fillRect(0,0,1024,160);g.strokeStyle='#e8c46a';g.lineWidth=8;g.strokeRect(10,10,1004,140);g.fillStyle='#f6dc8f';g.font='bold 76px "KaiTi","STKaiti","Microsoft YaHei",serif';g.textAlign='center';g.textBaseline='middle';g.fillText('欢迎光临 厦门海峡世茂广场',512,84);
-  const bm=new THREE.MeshStandardMaterial({map:ctex(c,false),emissive:'#ffffff',emissiveMap:ctex(c,false),emissiveIntensity:.35,side:THREE.DoubleSide});const pg=new THREE.PlaneGeometry(13,2);pg.rotateY(Math.PI);pg.translate(0,LV[2]-1.9,ATC-ATZ-.15);add(pg,bm);}
+ {const[c,g]=cv(1024,160);g.fillStyle='#163448';g.fillRect(0,0,1024,160);g.strokeStyle='#e8c46a';g.lineWidth=8;g.strokeRect(10,10,1004,140);g.fillStyle='#ffe4ab';g.font='bold 66px "Microsoft YaHei",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('厦门世茂广场   /   EMALL',512,84);
+  const bm=new THREE.MeshStandardMaterial({map:ctex(c,false),emissive:'#ffffff',emissiveMap:ctex(c,false),emissiveIntensity:.35,side:THREE.DoubleSide});const pg=new THREE.PlaneGeometry(6.86,.795);pg.rotateY(Math.PI);pg.translate(0,LV[2]-.805,ATC-ATZ-.19);add(pg,bm);}
  // 5) 每层天花在中庭四周做一道起伏的白色弧形吊顶带，底边一条暖光灯带
  for(const L of[LV[1],LV[2],DECO[0],DECO[1]]){const n=96,P=[];for(let k=0;k<=n;k++){const a=k/n*Math.PI*2,w=1.2+.9*Math.sin(a*3);P.push([(ATX+2.2+w)*Math.cos(a),ATC+(ATZ+2.2+w)*Math.sin(a)]);}
    const pos=[],pos2=[];for(let k=0;k<n;k++){const[a,b]=[P[k],P[k+1]],h0=L-.45,h1=L-1.35;pos.push(a[0],h1,a[1],b[0],h1,b[1],b[0],h0,b[1],a[0],h1,a[1],b[0],h0,b[1],a[0],h0,a[1]);pos2.push(a[0],h1-.04,a[1],b[0],h1-.04,b[1],b[0],h1+.04,b[1],a[0],h1-.04,a[1],b[0],h1+.04,b[1],a[0],h1+.04,a[1]);}
    for(const[arr,m]of[[pos,whiteM],[pos2,ledM]]){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));g.computeVertexNormals();add(g,m);}}
+ emall({ctx,BASE,inner,LV,DECO,E,WALK,LIFT,ATC,ATX,ATZ});
  // 扶梯：站在哪一条上、往哪边走
  const escAt=(x,z)=>{const[lx,lz]=toL(x,z);for(const e of E)if(inE(e,lx,lz)){const mid=(e.x0+e.x1)/2,li=lx<mid?0:1;return{e,dir:li===e.up?1:-1};}return null;};
  const escTick=T=>{MOBILE.rotation.y=T*.05;for(const s of ESTEPS){const ph=((T*.5*s.dir)%s.sz+s.sz)%s.sz-s.sz/2,f=ph/s.sz;s.m.position.set(s.ux*ph,f*s.sy,s.uz*ph);}};
