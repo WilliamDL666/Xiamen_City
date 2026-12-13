@@ -1,11 +1,12 @@
-import {jianyeLot,addJianye} from './jianyelu.js?v=856';
-import {paintSurface, paintLevel} from './anime.js?v=856';
+import {streetDetail} from './street_detail.js?v=857';
+import {jianyeLot,addJianye} from './jianyelu.js?v=857';
+import {paintSurface, paintLevel} from './anime.js?v=857';
 // 城市：按 256 米一块读数据，造地形（路面/人行道/绿地画进地块贴图）、楼（自动立面）、标线、斑马线、树、路灯
-import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=856';
+import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=857';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeResBld} from './resbld.js?v=856';
-import {roadPaint} from './road_paint.js?v=856';
-import {fixBld, extraBld} from './city_hfix.js?v=856';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
+import {makeResBld} from './resbld.js?v=857';
+import {roadPaint} from './road_paint.js?v=857';
+import {fixBld, extraBld} from './city_hfix.js?v=857';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
 
 export async function makeCity(ctx) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL, TL, MAXANI} = ctx;
@@ -553,7 +554,8 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   const hslB = {h: 0, s: 0, l: 0};
   // 样板楼保持原占地和碰撞。近景切换时仍可展示同一位置的旧楼，远景沿用城市场景批次。
   const replaceJianye=!new URLSearchParams(location.search).has('oldnight');
-  function buildBuildings(list, far = false, original = false) {
+  const detail=streetDetail(ctx);
+  function buildBuildings(list, far = false, original = false, faces = null) {
     const models=[];
     const buckets = new Map();     // 材质 → {pos, nrm, uv, tint}
     const B = mat => {let b = buckets.get(mat); if (!b) {b = {pos: [], nrm: [], uv: [], tint: [], col: [], bh: [], lay: []}; buckets.set(mat, b);} return b;};
@@ -603,6 +605,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       BH = [g, h];
       const fr = new Set((bd.f || []).map(k => FP ? FP.map[k] : k));
       const shopOK = !far && (st === 'low' || st === 'mid' || st === 'old' || st === 'res' || (st === 'villa' && mat.userData.vi >= 3)) && h > 6.5;
+      const dressed=detail?.record(faces,p,g,h,st,fr,ki);
       const shopMat = SHOP[Math.floor(ki * 131) % SHOP.length];
       let s = (ki * 37.7) % F.tw;   // 立面起点错开，相邻楼的窗不对齐
       const vOff = 0;
@@ -615,7 +618,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
         if (L < .05) continue;
         const nx = dz / L, nz = -dx / L;
         if (shopOK && (fr.has(k) || (st === 'villa' && L > 3 && distLT((ax + bx) / 2 + nx * 4, (az + bz) / 2 + nz * 4) < 7))) {   // 龙头路是步行街：朝着它的墙底层都开店
-          if (st === 'villa') canopy(B(clutterMat), ax, az, bx, bz, nx, nz, g + 3.4, 1.6, canC, .6, .3); else canopy(B(clutterMat), ax, az, bx, bz, nx, nz, g + 3.2, st === 'old' ? 1.0 : 1.3, canC);
+          if (!dressed && st === 'villa') canopy(B(clutterMat), ax, az, bx, bz, nx, nz, g + 3.4, 1.6, canC, .6, .3); else if(!dressed) canopy(B(clutterMat), ax, az, bx, bz, nx, nz, g + 3.2, st === 'old' ? 1.0 : 1.3, canC);
           const su = shopMat.userData.F;
           LAY = shopMat.userData.layer; quad(b, ax, az, bx, bz, gLo - 1.5, g + 4.5, s / su.tw, (s + L) / su.tw, -(1.5 + dLo) / su.th, 1, nx, nz, tint);
           LAY = mat.userData.layer; quad(b, ax, az, bx, bz, g + 4.5, top, s / F.tw, (s + L) / F.tw, 0, (h - 4.5) / F.th, nx, nz, tint);
@@ -630,7 +633,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
         quad(b, ax, az, bx, bz, gLo - 1.5, top, s / F.tw, (s + L) / F.tw, -(1.5 + dLo) / F.th, h / F.th, dz / L, -dx / L, tint); s += L;
       }
       // ---- 立面细节（近处）：深一号的勒脚、住宅楼门厅雨棚 + 大门、楼梯间白色竖条、逐层阳台 ----
-      if (!far && h > 5 && !(bd.hl && bd.hl.length) && st !== 'temple' && st !== 'xmu') {
+      if (!far && !dressed && h > 5 && !(bd.hl && bd.hl.length) && st !== 'temple' && st !== 'xmu') {
         const cb = B(clutterMat), dk = [tint[0] * .72, tint[1] * .72, tint[2] * .72];
         band(cb, p, gLo - .3, g + .75, .12, dk);                                   // 勒脚：墙根一圈深色
         // 最长的那条墙当正面
@@ -1181,7 +1184,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   // ================= 水面（湖、池塘） =================
   // 湖：比海暗一点、偏绿，浪小，岸边按水深变浅
   const lakeMat = ctx.waterMat ? ctx.waterMat({lake: true, deep: [.02, .075, .085], shallow: [.07, .16, .13], amp: .12, foam: 0, graze: .5})   /* 生图建模 风景第 3 步：湖水从发暗的灰绿调成亮一些的蓝绿，平视倒影 0.28 → 0.5 */ : new THREE.MeshStandardMaterial({color: '#2c4f52', roughness: .05});
-  import('./lake_edge.js?v=856').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
+  import('./lake_edge.js?v=857').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
   function buildWater(d) {
     const geos = [];
     for (const [lvl, r] of d.water || []) {
@@ -1250,7 +1253,9 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     if ((c.bldLod === lod && !!c.mdl === mdl) || !c.d) return;
     if (c.bld) for (const m of c.bld) {scene.remove(m); m.geometry.dispose();}
     const src = HIDE.length ? c.d.b.filter(b => !hiddenB(b)) : c.d.b;
-    c.bld = lod ? buildBuildings(mdl ? src.filter(b => !RB.pick(b)) : src, lod === 1) : null;
+    c.streetFaces=detail && lod===2 ? [] : null;
+    c.bld = lod ? buildBuildings(mdl ? src.filter(b => !RB.pick(b)) : src, lod === 1,false,c.streetFaces) : null;
+    detail?.changed();
     c.mdl = mdl; if (mdl) RB.add(c); else RB.remove(c);
     if (c.bld && lod === 1) for (const m of c.bld) m.castShadow = false;   // 远处简模不投影
     if (c.bld) for (const m of c.bld) scene.add(m);
@@ -1337,6 +1342,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     updateBlocks(force ? 999 : refinedStreet ? 1 : 2);
     updateTreeBlocks(force ? 999 : 2);
     RB.update(camPos);
+    detail?.update(camPos,chunks,force);
   }
   // 远处：4×4 块合成一个大块（楼、地形各几次绘制），代替每块单独画
   const OLDC = /[?&]oldcity/.test(location.search), BLK = 4, FARB = OLDC ? 2200 : (+QS.get('farb') || 900), blocks = new Map();   /* 地编 降面数（2026-11-30）：细模楼 1300 → 800 米、远处合块 1300 → 900 米（半空俯瞰对比看不出差别；?nearb= / ?farb= 可调，?oldcity 回到最早的样子） */   /* ?oldcity：改前的样子（对比用） */   // 地编 降绘制（2026-11-30）：原 2200。1100 米外的地形本来就是 64 像素 + 粗网格、1300 米外的楼本来就是简模，和大块里的一样，往里收画面不变
