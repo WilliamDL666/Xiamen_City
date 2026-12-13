@@ -1,5 +1,6 @@
-import {mallSpace, renew, court} from './mall_space.js?v=860';
-import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal} from './mall_refine.js?v=860';
+import {promenade} from './mall_promenade.js?v=861';
+import {mallSpace, renew, court} from './mall_space.js?v=861';
+import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal} from './mall_refine.js?v=861';
 // ---------- 厦门 SM 城市广场（一期）里面：能走进去逛（生图建模 2026-12-10，总策划）----------
 // 外壳：生图建模的 SM 一期外观（raw/mall_build/b_sm1.py → assets/tripo/out/sm1.glb，原点底面中心、正面朝本地 +z）。接入照 mixc_in.js：tripo_lm.js 摆好外壳后调 makeSmIn(ctx, {x, z, face, y})
 // 风格照 docs/会话笔记/SM室内参考.md（用户实拍）：明亮、白、实用的家庭商场，不做豪华风——
@@ -13,9 +14,9 @@ import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal} fr
 //   剪刀扶梯三部，都在商业街靠里一侧（z −14～−10.4），往 +x 上：B1→L1 和 L2→L3 在 x 12～21，L1→L2 在 x 24～33
 // 二期圆楼 4 层通高中庭（蓝色 LED 屏、展车、周大福岛柜）这一轮没做，见 docs/会话笔记/SM建模-当前状态.md「室内」一节
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeMallAct, walkSpots} from './mall_act.js?v=860';   // 12-10 店里能交互（点餐、买票、逛店）
-import {makeLifts} from './lift.js?v=860';
-import {SHOPKIT} from './sm_shopkit.js?v=860';   // 地编 12-12 第 ③ 批：书店、数码、童装、家居的店内摆法（生图建模同意）
+import {makeMallAct, walkSpots} from './mall_act.js?v=861';   // 12-10 店里能交互（点餐、买票、逛店）
+import {makeLifts} from './lift.js?v=861';
+import {SHOPKIT} from './sm_shopkit.js?v=861';   // 地编 12-12 第 ③ 批：书店、数码、童装、家居的店内摆法（生图建模同意）
 
 // 能走进去的店（店名照用户实拍整理的参考）：每家挑「同一层、离 (x, z) 最近的那段铺位」的 n 间
 export const SM_SHOPS = [
@@ -119,7 +120,7 @@ export function makeSmIn(ctx, P0 = {}) {
   const vcM = MS({vertexColors: true, roughness: .6, emissive: '#3a3a3a', emissiveIntensity: .35, side: T.DoubleSide});
   const stepTex = (() => {const [c, g] = cv(64, 64); g.fillStyle = '#26282b'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#383b3f'; for (let x = 2; x < 64; x += 6) g.fillRect(x, 0, 3, 64); g.fillStyle = '#e8c23a'; g.fillRect(0, 0, 64, 5); g.fillRect(0, 0, 4, 64); g.fillRect(60, 0, 4, 64); return ctex(c);})();
   const stepM = MS({map: stepTex, metalness: .6, roughness: .35, side: T.DoubleSide});
-  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=860'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;   // 店内图（世茂、万象城共用，4×4 格）
+  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=861'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;   // 店内图（世茂、万象城共用，4×4 格）
   const inM = new T.MeshBasicMaterial({map: inT, color: '#f4f6f8', side: T.DoubleSide}); inM.userData.toy = true;   // 双面：两排铺位的面朝向不同
   // 招牌：一行一种。一般铺位：深灰门楣 + 发光白字（只写品类）；能走进去的店：品牌色底 + 品牌字
   const GEN = [['女装', 7], ['男装', 7], ['运动鞋', 15], ['童装', 7], ['眼镜', 3], ['美妆', 13], ['手机数码', 12], ['奶茶', 11], ['面包', 2], ['咖啡', 6], ['火锅', 14], ['书店', 10], ['家居', 9], ['玩具', 0], ['银饰', 8], ['箱包', 9], ['内衣', 13], ['小吃', 1]];
@@ -243,7 +244,10 @@ export function makeSmIn(ctx, P0 = {}) {
     const q = best[0], L = q.ul * S.n, c = [q.S.a[0] + q.tx * (q.s0 + L / 2), q.S.a[1] + q.tz * (q.s0 + L / 2)];
     const w = {id: S.id, spec: S, k: S.k, mx: c[0], mz: c[1], tx: q.tx, tz: q.tz, nx: q.nx, nz: q.nz, hw: L / 2, D: 10.4, dh: S.n >= 2 ? 3 : 1.5, y0: q.y0, y1: q.y1, yg: q.yg, blk: []};
     best.forEach((o, i) => {o.walk = w; o.walkI = i;}); WALK.push(w);}
+  const gallery = renew && mallDetail ? promenade(T, 'sm1', {put, vcM, trim: steelM, coveM}, LV, E, WALK) : null;
   let gi = 0; for (const q of units) if (!q.walk && !q.lift && !q.br) {const r = (gi * 7 + q.k * 5 + Math.floor(gi / GEN.length)) % GEN.length; gi++; q.sign = r; q.cellI = GEN[r][1];}
+  if (gallery) for (const q of units) if (!q.br && !q.walk && !q.lift)
+    gallery.windowBay(...q.m,q.nx,q.nz,q.y0,q.yg-q.y0,q.ul,q.cellI,q.u+q.k);
   const TU = .25, TV = .25, IN = .002;
   for (const q of units) {const {S, s0, ul, nx, nz, tx, tz, y0, y1, yg} = q;
     const P = s => [S.a[0] + tx * s, S.a[1] + tz * s], off = (p, d) => [p[0] - nx * d, p[1] - nz * d];   // d > 0：往店里
@@ -314,7 +318,7 @@ export function makeSmIn(ctx, P0 = {}) {
 
   // ---- 剪刀扶梯：玻璃扶手栏板 + 不锈钢侧板、黑梯级（会走）；底下斜白板（L1→L2 那部印黄色像素广告）；楼上扶梯洞玻璃栏杆 ----
   const ESTEPS = [];
-  const tilt = (m, cx, cy, z, len, h, d) => {const g = new T.BoxGeometry(len, h, d).toNonIndexed(); g.rotateZ(Math.atan2(LV[1] - LV[0], 9)); g.translate(cx, cy, z); return put(m, g);};   // 沿梯身斜放的长条（三部扶梯坡度差不多，按 B1→L1 的角度）
+  const tilt = (ang, m, cx, cy, z, len, h, d) => {const g = new T.BoxGeometry(len, h, d).toNonIndexed(); g.rotateZ(ang); g.translate(cx, cy, z); return put(m, g);};   // 沿梯身按各层实际坡度斜放
   for (const e of E) {const y0 = LV[e.k], y1 = LV[e.k + 1], dx = e.x1 - e.x0, dy = y1 - y0, len = Math.hypot(dx, dy), ang = Math.atan2(dy, dx), cx = (e.x0 + e.x1) / 2, cyy = (y0 + y1) / 2;
     for (const z of [e.z0, e.z1]) {quad(glassM, [[e.x0, y1, z], [e.x1, y1, z], [e.x1, y1 + 1.05, z], [e.x0, y1 + 1.05, z]]); box(steelM, cx, y1 + 1.05, z, dx, .06, .08);}   // 洞边栏杆（长边）
     quad(glassM, [[e.x0, y1, e.z0], [e.x0, y1, e.z1], [e.x0, y1 + 1.05, e.z1], [e.x0, y1 + 1.05, e.z0]]);                                                              // 洞的低端（梯底那头）
@@ -324,7 +328,7 @@ export function makeSmIn(ctx, P0 = {}) {
       for (let k = -1; k <= n; k++) {const yt = Math.min(y1, y0 + (k + 1) * sy),   /* 最上一级压平，别冒出楼面 */ xa = e.x0 + k * sx, xb = xa + sx; qd([[xa, yt, a], [xa, yt, b], [xb, yt, b], [xb, yt, a]], UV1); qd([[xa, yt - sy, a], [xa, yt - sy, b], [xa, yt, b], [xa, yt, a]], [[0, 0], [1, 0], [1, .3], [0, .3]]);}
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); g.applyMatrix4(BASE);
       const m = new T.Mesh(g, stepM); m.frustumCulled = false; inner.add(m); ESTEPS.push({m, dir: li === e.up ? 1 : -1, sx, sy});
-      for (const z of [a - .08, b + .08]) {tilt(glassM, cx, cyy + .6, z, len, .95, .03); tilt(steelM, cx, cyy + 1.1, z, len + .6, .08, .1); tilt(steelM, cx, cyy - .05, z, len, .4, .06);}   // 玻璃扶手栏板、扶手、不锈钢侧板
+      for (const z of [a - .08, b + .08]) {tilt(ang, glassM, cx, cyy + .6, z, len, .95, .03); tilt(ang, steelM, cx, cyy + 1.1, z, len + .6, .08, .1); tilt(ang, steelM, cx, cyy - .05, z, len, .4, .06);}   // 玻璃扶手栏板、扶手、不锈钢侧板
     });
     {const g = new T.BoxGeometry(len, 1.1, e.z1 - e.z0 + .3).toNonIndexed(); g.rotateZ(ang); g.translate(cx, cyy - .75, (e.z0 + e.z1) / 2); put(whiteM, g);}   // 底下白色包板
     if (e.k === 1) {   // L1→L2 底下那块斜白板印像素广告（在商业街里走着看得见，朝走廊那面），两边灯带
@@ -375,6 +379,7 @@ export function makeSmIn(ctx, P0 = {}) {
     refineSurfaces(ctx,'sm1',floorM,ceilM,frameM,glassM,shopGlassM,steelM,bandM);
     refineEntry('sm1',box,vcM,steelM,coveM);
   }
+  gallery?.finish();
   const space = mallSpace(T, inner, BASE, 'sm1', LV, DEC);
 tris += space?.tris || 0;
 for (const [m, arr] of BK) {const g = mergeGeometries(arr); if (!g) {console.warn('SM：合并失败', m); continue;} g.applyMatrix4(BASE); g.computeBoundingSphere(); const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = false; if (m.transparent) o.renderOrder = 2; inner.add(o); tris += g.attributes.position.count / 3;}
