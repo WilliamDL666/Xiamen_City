@@ -1,8 +1,9 @@
-import {fitted, fit, seal} from './interior_fit.js?v=855';
-import {renewed,bedroom,cinema} from './room_studio.js?v=855';
-import {crafted,finish} from './home_craft.js?v=855';
-import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=855';
-import {homeMirror} from './home_mirror.js?v=855';
+import {skyLifts, makeSkyGarage} from './sky_lifts.js?v=856';
+import {fitted, fit, seal} from './interior_fit.js?v=856';
+import {renewed,bedroom,cinema} from './room_studio.js?v=856';
+import {crafted,finish} from './home_craft.js?v=856';
+import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=856';
+import {homeMirror} from './home_mirror.js?v=856';
 // ---------- 帝景苑最高那栋：顶层整层一户的大平层（坐电梯上去，第一人称走进去，屋里很多东西能按 F 互动）----------
 // 参照（必应图片里的帝景苑室内照片）：
 //   · CCD「福建豪宅 厦门帝景苑 713㎡ 大平层」：暖米色石材、客厅大圆形吊顶 + 环形吊灯、弧形灰沙发、圆茶几圆地毯、落地玻璃看海
@@ -13,10 +14,12 @@ import {homeMirror} from './home_mirror.js?v=855';
 // 平面在自己的坐标里：x 横向，z 朝海为正，y 从地板算起；整组按塔楼位置、朝海方向摆到世界里。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {buildUpper} from './penthouse_up.js?v=855';
-import {makePlayer, filmList} from './media.js?v=855';   // 影音室放片（玩法设计）
+import {buildUpper} from './penthouse_up.js?v=856';
+import {makePlayer, filmList} from './media.js?v=856';   // 影音室放片（玩法设计）
 
 export function makePenthouse(ctx, T) {
+  // 传送到门口时可能抢先执行后台任务，不能再注册第二组电梯按键和车库。
+  if (ctx.penthouse) return ctx.penthouse;
   const {THREE, scene, W, ground} = ctx;
   const {F, um, wm, hu, hw, R, g, Yf, Yc, Yt} = T, HH = Yc - Yf, U0 = HH + .3, UC = (Yt ? Yt - Yf : HH + 5) - .3;   // 二楼地板 U0、二楼天花 UC（都从一楼地板算）
   const C = F.P(um, wm);
@@ -932,7 +935,7 @@ export function makePenthouse(ctx, T) {
       seat({kind: 'sit', x: TTX - .6, z: TTZ - .95, dy: -.6, face: [.3, 1], pitch: -.35, out: [TTX - .6, TTZ - 1.7]});
       if (window.xmUI && xmUI.hold) xmUI.hold('tea'); if (ctx.panelMode) ctx.panelMode('tea', true);   // 玩法设计：C 模式藏底栏、右侧 HUD（jobs.js）
         // UI设计 12-03：小游戏开着时弹窗排队、教学卡藏起来
-      import('./tea.js?v=855').then(m => m.openTea({scene: true, tea: '安溪铁观音', toast, onEnd: g => {
+      import('./tea.js?v=856').then(m => m.openTea({scene: true, tea: '安溪铁观音', toast, onEnd: g => {
         if (window.xmUI && xmUI.release) xmUI.release('tea'); if (ctx.panelMode) ctx.panelMode('tea', false);
         if (g.quit) {toast('这泡不泡了', `做完 ${g.steps || 0} 步 · ${g.score || 0} 分 · 不算数 · F 起身`); return;}
         ctx.emit?.('play_result', {id: 'tea', score: g.score});
@@ -962,14 +965,32 @@ export function makePenthouse(ctx, T) {
   IA.push(...MORE);
   const nearPoolEdge = (lx, lz) => !inPool(lx, lz) && lx > px0 - 1.1 && lx < px0 && lz > pz0 + 1.8 && lz < pz1 - .4;
 
-  // ---- 电梯 ----
-  function liftGo(dir) {const P = P_();
-    cut({cls: 'lift', html: `<div class="t1">帝景苑 · 住宅电梯</div><div class="box"><span class="ar">${dir > 0 ? '▲' : '▼'}</span><span class="fl">${dir > 0 ? 1 : '顶层'}</span></div><div class="t2">${dir > 0 ? `上行至 ${NF} 楼 · 顶层大平层` : '下行至 1 楼大堂'}</div>`, dur: 4.6, midAt: 2.4,
-      upd: (t, el) => {const k = Math.min(1, Math.max(0, (t - .6) / 3.1)), e = k * k * (3 - 2 * k), fl = dir > 0 ? 1 + Math.round(e * (NF - 1)) : NF - Math.round(e * (NF - 1)); el.querySelector('.fl').textContent = fl === NF ? '顶层' : fl;},
-      mid: () => {if (dir > 0) {const [x, z] = L2W(0, CZ1 + 1.2); P.x = x; P.z = z; P.y = Yf; P.yaw = TH; P.pitch = 0;} else {ctx.teleport(standPt[0], standPt[1]); P.yaw = TH; P.pitch = 0;}},
-      end: () => {if (dir > 0) toast(`帝景苑 · ${NF} 楼顶层大平层`, '整层一户 · 走到东西跟前看提示按 F · 回电梯门口按 F 下楼'); else toast('帝景苑 · 大堂', '鹭江道');}});}
-
+  // 主入口仍可直接按 F 上楼。车库独立于样板间的房产权限，不改变任何所有权。
   let cur = null, lobbyNear = false;
+  const lift = skyLifts(ctx), at = L2W(dX, Math.max(hs,dZ)+6.3);
+  const lobby = {f:1, y:gy, n:'1F 大堂'}, home = {f:NF, y:Yf, n:NF+'F 顶层住宅'};
+  function enterHome() {
+    const [x,z] = L2W(0,CZ1+1.2);
+    Object.assign(P_(),{x,z,y:Yf,yaw:TH,pitch:0,air:false,vy:0,jT:0});
+    toast('帝景苑 · '+home.n,'电梯门前按 F 下楼 · P 去空中车库');
+  }
+  function enterLobby() {
+    ctx.teleport(...standPt,TH);
+    Object.assign(P_(),{pitch:0,air:false,vy:0,jT:0});
+    toast('帝景苑 · 大堂','鹭江道');
+  }
+  function liftGo(dir) {
+    const from = dir>0 ? lobby : (P_().y>Yf+U0-.8 ? {...home,f:NF+1,y:Yf+U0} : home);
+    lift.ride({name:'帝景苑观光梯',at,theta:TH,from,to:dir>0?home:lobby,done:dir>0?enterHome:enterLobby});
+  }
+  makeSkyGarage(ctx,{L2W,W2L,theta:TH,stand:standPt,at,home,lobby,enterHome,enterLobby,
+    nearLift:() => {
+      if (st || fx || !P_()) return '';
+      if (lobbyNear) return 'lobby';
+      const p = P_(), [a,b] = W2L(p.x,p.z);
+      return (cur?.id==='lift2' || (Math.abs(p.y-Yf)<1.6 && Math.hypot(a,b-CZ1)<2.4)) ? 'home' : '';
+    }});
+
   // 生图建模 12-03（玩法内容与数值 6.2）：帝景苑没买的时候是样板间——能参观（坐电梯、开关灯和窗帘、看船模、看闹钟、望远镜、坐沙发看海），
   //   冰箱、做饭、影音室、电竞房、钢琴、泡澡、睡觉这些都提示「买下后可用」；买下后（ctx.homes.state().owned 里有 dijing）恢复正常；没有买房系统时照旧都能用
   const SHOW = new Set(['lift', 'lift2', 'lights', 'curtain', 'ship', 'clock', 'scope', 'sofa', 'shoe']);
@@ -1054,6 +1075,7 @@ export function makePenthouse(ctx, T) {
       if (t >= fx.dur) {const e = fx.end; fx = null; ov.style.display = 'none'; if (e) e();}
       showPrompt(); return;}
     cur = null; lobbyNear = false;
+    if (lift.busy) {showPrompt(); return;}
     if (!P || !(ctx.getMode && ctx.getMode() === 'walk')) {if (st && !(ctx.getMode && ctx.getMode() === 'walk')) getUp(); showPrompt(); return;}
     if (st) {if (st.hint) {const h = st.hint(); if (h) showPrompt('F', ...h); else showPrompt(); return;} const k = {piano: ['起身', '数字键 1-8 弹 · P 自动弹《茉莉花》'], scope: ['放下望远镜', '鼠标转方向'], jacuzzi: ['从按摩池出来', '体力慢慢恢复'], movie: ['关掉电影起身', (movP.item ? '正在放《' + movP.item.title + '》' : '正在放《鹭岛风光》') + ' · E 选片'], sit: ['起身', '']}[st.kind]; showPrompt('F', ...k); return;}
     if (P.y > Yf - 3 && P.y < Yf + UC) {
@@ -1067,5 +1089,5 @@ export function makePenthouse(ctx, T) {
     else showPrompt();
   });
   applyScene();
-  return {Yf, NF, stand: standPt, L2W, W2L, IA, act: id => {const o = IA.find(q => q.id === id); if (o) o.act();}, getUp, refreshLighting: applyScene, U0, UC, stair: {SX, SZ}, UP, state: () => ({lvl: ctx.__P && ctx.__P.y > Yf + U0 - .8 ? 1 : 0, st: st && st.kind, scn: SCN[scn].n, curtain: curGoal, movieOn, music, fx: !!fx})};
+  return {Yf, NF, stand: standPt, L2W, W2L, IA, act: id => {const o = IA.find(q => q.id === id); if (o) o.act();}, getUp, refreshLighting: applyScene, U0, UC, stair: {SX, SZ}, UP, state: () => ({lvl: ctx.__P && ctx.__P.y > Yf + U0 - .8 ? 1 : 0, st: st && st.kind, scn: SCN[scn].n, curtain: curGoal, movieOn, music, fx: !!fx || !!lift.name?.startsWith('帝景苑')})};
 }

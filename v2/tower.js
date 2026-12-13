@@ -1,22 +1,30 @@
-import {itemPic} from './item_art.js?v=855';
-import {fitted, fit, seal} from './interior_fit.js?v=855';
-import {skyDepth,overDeck,makeSkywalk} from './skywalk.js?v=855';
-import {presidential} from './conrad_suite.js?v=855';
-import {renewed,bedroom} from './room_studio.js?v=855';
-import {finish} from './home_craft.js?v=855';
-import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=855';
+import {itemPic} from './item_art.js?v=856';
+import {fitted, fit, seal} from './interior_fit.js?v=856';
+import {skyDepth,overDeck,makeSkywalk} from './skywalk.js?v=856';
+import {presidential} from './conrad_suite.js?v=856';
+import {renewed,bedroom} from './room_studio.js?v=856';
+import {finish} from './home_craft.js?v=856';
+import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=856';
 // ---------- 世茂海峡大厦 A 塔（300 米那栋）里面：从商场坐电梯上楼 ----------
 // 楼层按公开资料：康莱德酒店 37~54 层（37F 空中大堂、往上是客房），55 层「云上厦门」观光厅（360° 看海，有咖啡座、纪念品），58 层户外体验（高空项目）。
 // 室内是按「豪华酒店 / 观光厅」的常见样子做的，不是照着照片一比一；楼板轮廓直接取塔楼模型在那个高度的截面。
 // A7 精修依据（生图建模 2026-11-30）：康莱德厦门官网和酒店设计报道——37~54 层，落地窗、浅色木饰面、柔和米色调、偏禅意；
 //   云上厦门 55F——360° 观景、咖啡和文创店、室内拍照点、多媒体互动。没找到大堂实拍细节的地方按同类空中大堂常见做法补。
 // 坐标：塔楼本地 (lx, lz) 和 landmarks.js / mall.js 一样（原点两塔中点、x 沿两塔连线）；y 是世界高度。
-import {homeMirror} from './home_mirror.js?v=855';
+import {skyLifts} from './sky_lifts.js?v=856';
+import {homeMirror} from './home_mirror.js?v=856';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeToy} from './toy.js?v=855';
+import {makeToy} from './toy.js?v=856';
 
-export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分段建（开场后在后台跑，每段之间让出主线程给画面，不再一口气卡一秒）
+export function makeTowerInterior(ctx, o) {
+  // 定时建设与传送时优先建设复用同一项异步任务，防止重复楼层和按键监听。
+  if (!ctx.towerInteriorBuild) ctx.towerInteriorBuild = buildTower(ctx,o).catch(error => {
+    ctx.towerInteriorBuild = null; throw error;
+  });
+  return ctx.towerInteriorBuild;
+}
+async function buildTower(ctx, o) {
   const {THREE, scene} = ctx, {TW, MALL, mesh} = o;
   const PI = Math.PI, DS = THREE.DoubleSide, TH = TW.th, cs = Math.cos(TH), sn = Math.sin(TH), Y0 = MALL.Y0;
   const L2W = (lx, lz) => [TW.x + lx * cs + lz * sn, TW.z - lx * sn + lz * cs], W2L = (x, z) => {const dx = x - TW.x, dz = z - TW.z; return [dx * cs - dz * sn, dx * sn + dz * cs];};
@@ -104,7 +112,7 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
   const NOP = [], nop = (fl, x0, x1, z0, z1) => NOP.push([fl, Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1)]);
   // Blender 大件套件 assets/bld/conrad_kit.glb（tools/v2/bld/b_conrad_kit.py）：每件一个空物体，子网格按材质分；按名字取件、按材质并进下面的合并批次（一种材质一次绘制）
   const KP = {}, KM = new Map(), KB = {};
-  try {const g = await ctx.GL.loadAsync('../assets/bld/conrad_kit.glb?v=855'); g.scene.updateMatrixWorld(true); g.scene.traverse(o => {if (o.isMesh && o.parent) (KP[o.parent.name] = KP[o.parent.name] || []).push(o);});} catch (e) {console.warn('conrad_kit', e);}
+  try {const g = await ctx.GL.loadAsync('../assets/bld/conrad_kit.glb?v=856'); g.scene.updateMatrixWorld(true); g.scene.traverse(o => {if (o.isMesh && o.parent) (KP[o.parent.name] = KP[o.parent.name] || []).push(o);});} catch (e) {console.warn('conrad_kit', e);}
   const kmat = m0 => {let m = KM.get(m0.name); if (m) return m; const u = m0.userData || {};
     m = m0.name === 'k_mirror' ? M({color: '#d3e2e8', roughness: .08, metalness: .15, emissive: '#7f97a3', emissiveIntensity: .45}, false) : u.glass ? M({color: '#cfe6f0', transparent: true, opacity: .2, roughness: .05, metalness: .3, depthWrite: false}, false)
       : M({color: m0.color.clone(), roughness: m0.roughness, metalness: m0.metalness, emissive: u.lit ? m0.emissive.clone() : m0.color.clone(), emissiveIntensity: u.lit ? 1.25 : .07}, !u.lit);
@@ -929,24 +937,26 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
   const ov = document.createElement('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;flex-direction:column;color:#f3e6c8;font:600 22px "Microsoft YaHei",sans-serif;pointer-events:none;opacity:0;background:repeating-linear-gradient(90deg,#3a3c40 0 3px,#44474c 3px 7px)';
   document.body.appendChild(ov);
   function cutMid(html, dur, mid, end, bg) {fx = {t: 0, dur, mid, end, done: false}; ov.innerHTML = html; ov.style.background = bg || 'radial-gradient(#1a2233,#05070c)'; ov.style.display = 'flex';}
-  function ride(from, to) {const up = to.y > from.y, n0 = from.k === 'mall' ? 1 : parseInt(from.n), n1 = to.k === 'mall' ? 1 : parseInt(to.n);
-    fx = {t: 0, dur: 4.4, done: false, up: (t, el) => {const k = Math.min(1, Math.max(0, (t - .6) / 3)), e = k * k * (3 - 2 * k), v = Math.round(n0 + (n1 - n0) * e); el.querySelector('.fl').textContent = v + 'F';},
-      mid: () => {const P = P_(), [x, z] = to.k === 'mall' ? L2W(LF.x + LF.nx * 1.4, LF.z + LF.nz * 1.4) : L2W(to.lift[0], to.lift[1] + .6); P.x = x; P.z = z; P.y = to.y; P.yaw = to.k === 'mall' ? yawL(LF.nx, LF.nz) : yawL(0, 1); P.pitch = 0;},
-      end: () => say(to.n, to.sub)};
-    ov.style.background = 'repeating-linear-gradient(90deg,#3a3c40 0 3px,#44474c 3px 7px)';
-    ov.innerHTML = `<div style="font:15px Microsoft YaHei;letter-spacing:4px;color:#d9c08a;margin-bottom:16px">世茂海峡大厦 A 塔 · 电梯</div><div style="display:flex;align-items:center;gap:20px;padding:18px 34px;border-radius:14px;background:#111;box-shadow:inset 0 0 0 2px #6b5a36"><span style="font:56px monospace;color:#ffb347">${up ? '▲' : '▼'}</span><span class="fl" style="font:bold 88px Consolas,monospace;color:#ffb347;min-width:200px;text-align:center">${n0}F</span></div><div style="margin-top:18px;font:15px Microsoft YaHei;color:#bfb6a6">${to.n}</div>`;
-    ov.style.display = 'flex';}
+  const lift = skyLifts(ctx);
+  function ride(from,to) {
+    const stop = f => ({y:f.y, n:f.n, f:f.k==='mall'?1:parseInt(f.n)});
+    lift.ride({name:'世茂 A 塔观光梯',at:L2W(F('lobby').c[0], 29),theta:TH-1.05,from:stop(from),to:stop(to),done:() => {
+      const [x,z] = to.k==='mall' ? L2W(LF.x+LF.nx*1.4,LF.z+LF.nz*1.4) : L2W(to.lift[0],to.lift[1]+.6);
+      Object.assign(P_(),{x,z,y:to.y,yaw:to.k==='mall'?yawL(LF.nx,LF.nz):TH,pitch:0,air:false,vy:0,jT:0});
+      say(to.n,to.sub);
+    }});
+  }
   const mEl = document.createElement('div'); mEl.className = 'panel xmenu';                      // 样式在 ui.css
   mEl.addEventListener('click', e => {const r = e.target.closest('[data-i]'); if (r && menu) choose(+r.dataset.i);});
   document.body.appendChild(mEl);
-  function openMenu(f) {menu = f; mEl.innerHTML = '<div class="mhd">选楼层</div>' + FL.map((q, i) => `<div class="mi ${q === f ? 'cur' : ''} ${q.k === 'room' && !key ? 'lock' : ''}" data-i="${i}"><b>${i + 1}</b><span>${q.n}<small>${q === f ? '你在这一层' : q.sub}</small></span><i>›</i></div>`).join('') + `<div class="mft">${FL.map((_, i) => `<kbd>${i + 1}</kbd>`).join('')} 按数字键或点击选择 · <kbd>Esc</kbd> 取消</div>`; mEl.style.display = 'block';}
+  function openMenu(f) {menu = f; mEl.innerHTML = '<div class="mhd">观光电梯 · 选楼层</div>' + FL.map((q, i) => `<div class="mi ${q === f ? 'cur' : ''} ${q.k === 'room' && !key ? 'lock' : ''}" data-i="${i}"><b>${i + 1}</b><span>${q.n}<small>${q === f ? '你在这一层' : q.sub}</small></span><i>›</i></div>`).join('') + `<div class="mft">${FL.map((_, i) => `<kbd>${i + 1}</kbd>`).join('')} 按数字键或点击选择 · <kbd>Esc</kbd> 取消</div>`; mEl.style.display = 'block';}
   function choose(i) {const to = FL[i], from = menu; menu = null; mEl.style.display = 'none'; if (!to || to === from) return; if (to.k === 'room' && !key) {say('需要房卡', '先到 37F 康莱德前台办入住'); return;} ride(from, to);}
   const pr = document.createElement('div'); pr.className = 'panel xprompt';                    // 样式在 ui.css
   pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>';
   document.body.appendChild(pr); let prK = '';
   const show = (a, b = '') => {const k = a ? a + b : ''; if (k === prK) return; prK = k; if (!a) {pr.style.display = 'none'; return;} pr.style.display = 'flex'; pr.querySelector('span').textContent = a; pr.querySelector('small').textContent = b;};
   let cur = null;
-  addEventListener('keydown', e => {if (!(ctx.getMode && ctx.getMode() === 'walk') || fx || drop) return;
+  addEventListener('keydown', e => {if (!(ctx.getMode && ctx.getMode() === 'walk') || lift.busy || fx || drop) return;
     if (menu) {const m = /^Digit([1-9])$/.exec(e.code); if (m) {choose(+m[1] - 1); e.stopImmediatePropagation(); e.preventDefault(); return;} if (e.code === 'KeyF' || e.code === 'Escape') {menu = null; mEl.style.display = 'none'; e.stopImmediatePropagation(); return;} return;}
     if (e.code !== 'KeyF') return; if (sitK) {getUp(); e.stopImmediatePropagation(); return;} if (cur) {cur.act(); e.stopImmediatePropagation();}}, true);
   (ctx.onWalk = ctx.onWalk || []).push(P => {if (hold) {P.x = hold.x; P.y = hold.y; P.z = hold.z;} if (fx && fx.hold) {P.x = fx.hold.x; P.y = fx.hold.y; P.z = fx.hold.z;}
@@ -958,6 +968,7 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
       if (!fx.done && fx.t > (fx.up ? 2.3 : fx.dur / 2)) {fx.done = true; fx.mid && fx.mid(); fx.hold = P ? {x: P.x, y: P.y, z: P.z} : null;}
       if (fx.t >= fx.dur) {const e = fx.end; fx = null; ov.style.display = 'none'; e && e();} show(); return;}
     cur = null;
+    if (lift.busy) {show(); return;}
     if (!P || !(ctx.getMode && ctx.getMode() === 'walk')) {if (sitK) getUp(); if (menu) {menu = null; mEl.style.display = 'none';} show(); return;}
     if (menu) {show(); return;}
     if (sitK) {show(sitK.kind === 'scope' ? '放下望远镜' : '起身', ''); return;}
@@ -967,5 +978,5 @@ export async function makeTowerInterior(ctx, o) {   // 加载提速：改成分�
   // 夜里塔顶航空障碍灯一闪一闪
   {const top = LY[LY.length - 1], m = M({color: '#ff2a1a', emissive: '#ff2a1a', emissiveIntensity: 2}, false), lamps = []; for (const p of hull(levels.get(top)).filter((_, i, a) => i % Math.max(1, Math.floor(a.length / 4)) === 0)) {const [x, z] = L2W(...p), me = new THREE.Mesh(new THREE.IcosahedronGeometry(.45, 1), m); me.position.set(x, top + .6, z); scene.add(me); lamps.push(me);}
     let T = 0; ctx.onFrame.push(dt => {T += dt; m.emissiveIntensity = (T % 1.6) < .5 ? 2.4 : .15;});}
-  return {FL, IA, L2W, W2L, state: () => ({key, harness, sit: !!sitK, menu: !!menu, fx: !!fx, drop: !!drop}), openMenu, choose, SKY};
+  return {FL, IA, L2W, W2L, state: () => ({key, harness, sit: !!sitK, menu: !!menu, fx: !!fx || lift.name==='世茂 A 塔观光梯', drop: !!drop}), openMenu, choose, SKY};
 }

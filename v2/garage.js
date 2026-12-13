@@ -1,12 +1,12 @@
 // 车库：车型目录（出租车、轿车、SUV、厢式货车、跑车、警车、电动车）、买车 / 选车、叫车到路边、上下车动画
 // 模型：优先用 assets/vehicles/*.glb（Kenney Car Kit，CC0）；没有就用玩具风程序模型顶上
 // 价格、性能都是游戏内示意数值
-import {makeToy} from './toy.js?v=855';
-import {MORE_CARS, energyProfile} from './vehicle_catalog.js?v=855';
-import {makeNewCar, addElectricBadge} from './vehicle_models.js?v=855';
-import {detailVehicleDoors} from './vehicle_doors.js?v=855';
-import {ensureVehiclePlates} from './vehicle_plates.js?v=855';
-import {makeVehicleAudio} from './vehicle_audio.js?v=855';
+import {makeToy} from './toy.js?v=856';
+import {MORE_CARS, energyProfile} from './vehicle_catalog.js?v=856';
+import {makeNewCar, addElectricBadge} from './vehicle_models.js?v=856';
+import {detailVehicleDoors} from './vehicle_doors.js?v=856';
+import {ensureVehiclePlates} from './vehicle_plates.js?v=856';
+import {makeVehicleAudio} from './vehicle_audio.js?v=856';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -334,15 +334,17 @@ export function makeGarage(ctx, api) {
   async function render(center = false) {
     const previousScroll=box.querySelector('.grid')?.scrollLeft||0;
     const el = box.querySelector('.box');
+    const sky = ctx.skyGarage?.inside();
+    const fleet = sky ? CAT.filter(c => G.owned.includes(c.id) && !c.bike && !c.moto && !c.st?.moto) : CAT;
     const card = c => {
-      const own = G.owned.includes(c.id), cur = G.cur === c.id, st = c.st;
+      const own = G.owned.includes(c.id), cur = (sky ? ctx.skyGarage.selected : G.cur) === c.id, st = c.st;
       const btn = cur ? `<button class="b g" disabled>使用中</button>` : own ? `<button class="b" data-use="${c.id}">选用</button>` : c.price < 0 ? `<button class="b g" disabled>${c.unlock === 'main' ? '主线解锁' : '未解锁'}</button>` : `<button class="b" data-buy="${c.id}">买下</button>`;
       return `<div class="cv ${cur ? 'cur' : ''}" data-id="${c.id}" data-plate="${plates.player(c.id)}"><img data-th="${c.id}" alt=""><div class="nm">${c.n}</div><div class="sb">${c.sub}</div><div class="sb energy-type">${energyProfile(c).type === 'electric' ? '纯电 · 充电' : '燃油 · 加油'} · ${energyProfile(c).capacity}${energyProfile(c).unit}</div><div class="plate-label">${plates.player(c.id)}</div>
 ${c.bike ? '<div class="stat"><span>速度</span>' + bar(8.6, 40) + '</div><div class="stat"><span>灵活</span>' + bar(1.4, 1.4) + '</div>' : `<div class="stat"><span>速度</span>${bar(st.MAX, 40)}</div><div class="stat"><span>加速</span>${bar(st.ACC, 13)}</div><div class="stat"><span>操控</span>${bar(st.steer, 1.2)}</div>`}
 <div class="ft"><span class="pr">${own ? '已拥有' : c.price < 0 ? '—' : '¥' + c.price}</span>${btn}</div></div>`;
     };
-    el.innerHTML = `<div class="hd"><div><small>车库</small><h2>选一辆车</h2></div><span class="money">钱包 ¥${W.money}</span></div>
-<div class="gar-pages"><button class="b" data-page="-1">‹ 上一组</button><span>共 ${CAT.length} 款 · 横向选车</span><button class="b" data-page="1">下一组 ›</button></div><div class="grid">${CAT.map(card).join('')}</div>${ctx.carmodUI ? ctx.carmodUI.html(G.cur) : ''}<div class="msg">${msg}</div><div class="tip">选好以后：步行时车会停到你身边的路上，走过去按 F 上车；开车时按 F 下车。C 打开 / 关闭车库 · Esc 关闭</div>`;
+    el.innerHTML = `<div class="hd"><div><small>${sky ? '帝景苑 · 空中车库' : '车库'}</small><h2>选一辆车</h2></div><span class="money">钱包 ¥${W.money}</span></div>
+<div class="gar-pages"><button class="b" data-page="-1">‹ 上一组</button><span>共 ${fleet.length} 款 · 横向选车</span><button class="b" data-page="1">下一组 ›</button></div><div class="grid">${fleet.map(card).join('')}</div>${!sky && ctx.carmodUI ? ctx.carmodUI.html(G.cur) : ''}<div class="msg">${msg}</div><div class="tip">${sky ? '选择已拥有的汽车到展台，按 F 乘汽车梯下楼，按 P 回住宅。' : '选好以后：步行时车会停到你身边的路上，走过去按 F 上车；开车时按 F 下车。'}C 打开 / 关闭车库 · Esc 关闭</div>`;
     requestAnimationFrame(() => {const list = el.querySelector('.grid'), cur = list?.querySelector('.cv.cur'); if (list) list.scrollLeft = center && cur ? Math.max(0, cur.offsetLeft - list.offsetLeft - list.clientWidth / 2 + cur.clientWidth / 2) : previousScroll;});
     for (const im of el.querySelectorAll('img[data-th]')) thumb(im.dataset.th).then(u => {im.src = u;}).catch(() => {});
   }
@@ -358,6 +360,7 @@ ${c.bike ? '<div class="stat"><span>速度</span>' + bar(8.6, 40) + '</div><div 
 
   // 选用：开车中就原地换（冒一团烟）；步行就把车叫到身边的路上
   async function use(id) {
+    if (ctx.skyGarage?.inside()) return ctx.skyGarage.select(id);
     const mode = api.getMode();
     if (mode === 'drive') {await equip(id); puffAll(); return;}
     await equip(id, true);
@@ -371,7 +374,7 @@ ${c.bike ? '<div class="stat"><span>速度</span>' + bar(8.6, 40) + '</div><div 
     drive.park(true);
   }
   // ---------------- 上车 / 下车 ----------------
-  function nearCar() {const P = api.P, S = drive.S; return drive.parked && Math.hypot(S.x - P.x, S.z - P.z) < 4.2;}
+  function nearCar() {const P = api.P, S = drive.S; return drive.parked && Math.abs(S.y-P.y)<2.5 && Math.hypot(S.x - P.x, S.z - P.z) < 4.2;}
   function enter() {
     if (busy()) return;
     api.lock(true);
@@ -405,6 +408,7 @@ ${c.bike ? '<div class="stat"><span>速度</span>' + bar(8.6, 40) + '</div><div 
   }
   addEventListener('keydown', e => {
     if (/^(INPUT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) return;   // 玩法设计 12-06：在输入框里打字（地图搜索、改店名）别开车库
+    if (ctx.skyLifts?.busy) return;
     if (e.code === 'KeyC' && !e.ctrlKey && !e.metaKey) {toggle(); return;}
     if (e.code === 'Escape' && gOpen) {toggle(false); return;}
     if (gOpen || busy()) return;
@@ -422,5 +426,29 @@ ${c.bike ? '<div class="stat"><span>速度</span>' + bar(8.6, 40) + '</div><div 
     const m = cache[G.cur]; if (m && m.siren && (drive.S.on || drive.parked)) {sirenT += dt; const a = Math.floor(sirenT * 4) % 2; m.siren[0].emissiveIntensity = a ? 2.5 : 0; m.siren[1].emissiveIntensity = a ? 0 : 2.5;}
   });
   equip(G.cur, true);
-  return {CAT, G, byId, equip, buy, unlock, toggle, use, callCar, enter, exit, pressDrive, busy, model, get open() {return gOpen;}};
+  function hasPassenger() {
+    const r = api.ride?.R;
+    return !!r && (r.st === 'trip' || (r.st === 'pickup' && r.boarded));
+  }
+  function arriveByLift(stand,theta) {
+    api.exitDrive([...stand,theta]);
+    drive.stop(false);
+  }
+  function departByLift(road,stand) {
+    drive.placeOnRoad(...stand);
+    const S = drive.S;
+    if (road) {
+      // 出梯落在车道上，尽量避开路边栏杆、街具和其他车辆。
+      for (const d of [0,7,-7,14,-14]) {
+        const x = road.x + d*Math.sin(road.yaw), z = road.z + d*Math.cos(road.yaw), y = ctx.ground(x,z);
+        if (y>.45 && !drive.hit(x,z,road.yaw,y,{hl:3,hw:1.25})) {
+          Object.assign(S,{x,z,y,yaw:road.yaw});
+          break;
+        }
+      }
+    }
+    Object.assign(S,{pitch:0,roll:0,vy:0,steer:0,v:0});
+    api.enterDrive();
+  }
+  return {hasPassenger, arriveByLift, departByLift, CAT, G, byId, equip, buy, unlock, toggle, use, callCar, enter, exit, pressDrive, busy, model, get open() {return gOpen;}};
 }
