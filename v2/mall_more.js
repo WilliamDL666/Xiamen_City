@@ -1,4 +1,4 @@
-import {itemPic} from './item_art.js?v=864';
+import {itemPic} from './item_art.js?v=865';
 // ---------- 世茂商场里面：走廊里加的能玩的东西（全部自己建模） ----------
 // 1F：服务台、幸运大转盘、新车静态展（能坐进去）、欢乐小火车（能坐一圈）、抓娃娃机、泡泡玛特机器人商店（盲盒）、许愿池、共享按摩椅、饮料机
 // 2F：打地鼠、投篮机、奖品兑换柜、儿童海洋球池 + 滑梯、城市书摊、冰淇淋车、文创市集
@@ -9,10 +9,10 @@ import {itemPic} from './item_art.js?v=864';
 // 坐标：商场本地 (lx, lz)（原点两塔中点、x 沿两塔连线），y 是相对商场地坪 Y0 的高度；整体挂在 MALL.inner 下面、跟着商场一起显示/隐藏
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeFolk} from './toyfolk.js?v=864';
-import {buildShops} from './mall_shops.js?v=864';
-import {makeMallFood} from './mall_food.js?v=864';
-import {makePlayer, filmList} from './media.js?v=864';   // 影城放真片（玩法设计）
+import {makeFolk} from './toyfolk.js?v=865';
+import {buildShops} from './mall_shops.js?v=865';
+import {makeMallFood} from './mall_food.js?v=865';
+import {makePlayer, filmList} from './media.js?v=865';   // 影城放真片（玩法设计）
 
 export function makeMallMore(ctx, MALL) {
   const {THREE} = ctx, PI = Math.PI, DS = THREE.DoubleSide, V3 = THREE.Vector3;

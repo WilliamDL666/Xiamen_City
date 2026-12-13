@@ -1,3 +1,4 @@
+import {smExterior} from './sm_exterior.js?v=865';
 // 各馆共用一张动态画布，只有广告实际进入镜头才刷新，不需要视频或外部图片。
 function campaign(ctx, offset) {
   const T=ctx.THREE, [canvas,g]=ctx.cv(768,384), tex=new T.CanvasTexture(canvas);
@@ -75,6 +76,7 @@ function campaign(ctx, offset) {
 
 // 室内组会远距休眠，外立面单独挂在场景中。保留原门洞宽度和天桥净空。
 export function makeMallMotion(ctx,m,name){
+  if((name==='sm_in'||name==='sm2_in') && !new URLSearchParams(location.search).has('oldsmlook'))return smExterior(ctx,m,name,campaign);
   const T=ctx.THREE, root=new T.Group(), [x,z]=m.toW(0,0), [u,w]=m.toW(0,1);
   root.name=name+'_facade';
   root.position.set(x,m.Y0,z); root.rotation.y=Math.atan2(u-x,w-z);
