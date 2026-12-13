@@ -264,6 +264,7 @@ export function makeTerminal(ctx,{A,P,pt,y0,solid,staff,GATES,SEC}){
   }
   for(const r of [-69.54,69.54]){
     for(let j=0;j<25;j++){
+      if(r>0&&[310,333].some(n=>Math.abs(303.16+j*1.48-n)<3.49))continue;
       box(r,303+j*1.48,.06,.23,.36,8.57,wood);
       box(r*.998,303.32+j*1.48,.06,.28,.14,8.57,'#bd9464');
     }

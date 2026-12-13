@@ -1,4 +1,4 @@
-import {makeTerminal} from './airport_terminal.js?v=892';
+import {makeTerminal} from './airport_terminal.js?v=893';
 // ---------- 高崎机场（地编 2026-12-05，总策划第三期设计第 4 节：坐观光航班）----------
 // 按游戏设定做：真实高崎机场在地图北边界外约 5 公里，这里在北边界外做一块「机场岛」。进岛车道（12-05）从城里南北主路的断头接进来，
 //   到航站楼前一圈单行环路：门口那条是出发层落客车道（一排落客位），环路中间是停车场；车道数据在 airport_road.js（main.js 并进 street.json，车流、导航、小地图都认得）。
@@ -7,12 +7,13 @@ import {makeTerminal} from './airport_terminal.js?v=892';
 // 只做场地和不动的东西：客机归生图建模（plane.glb），起降、飞行流程归玩法设计。
 // 对外：ctx.places.airport = {terminal, checkin, security, gates, stands, runway, taxi, tower, entrance, bus}
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=892';
-import {airportRoads} from './airport_road.js?v=892';
-import {makeJetBridges} from './jetbridge.js?v=892';
+import {makeFolk} from './toyfolk.js?v=893';
+import {airportRoads} from './airport_road.js?v=893';
+import {makeJetBridges} from './jetbridge.js?v=893';
 
 const A0 = [2755.9, -8812.4], RD = [.766, -.643];   // 12-10 再挪：顺着海堤往外 75 米（往北 70、往西 27），西南角离城区护岸 81 米（原来 11 米）。   // 原点、跑道方向（往东北）。2026-12-10 地图北扩到北纬 24.515：整个机场岛从 (3000, −6950) 挪到这里（往北 1792.4、往西 217），进岛路接 OSM 机场路 2781/2782
 
+import {eastTerminal} from './airport_east.js?v=893';
 export async function makeAirport(ctx) {
   const {THREE, scene} = ctx, PI = Math.PI, y0 = 2;
   const rl = Math.hypot(...RD), rx = RD[0] / rl, rz = RD[1] / rl, nx = -rz, nz = rx;   // n：跑道往东南（朝城里）
@@ -104,7 +105,13 @@ export async function makeAirport(ctx) {
     for (const [a, b] of cuts) {box((a + b) / 2, n, .4, b - a, y0, glass ? 1 : TB.H, '#c9cdd2'); if (glass) {box((a + b) / 2, n, .15, b - a, y0 + 1, TB.H - 1, '#9ccbe3', 'glass'); for (let r = a; r <= b; r += 5) box(r, n, .3, .2, y0, TB.H, '#c9cdd2');} solid(a, b, n - .3, n + .3, y0 + TB.H);}
     for (const [c, w] of doors) box(c, n, .4, w, y0 + 3.6, TB.H - 3.6, glass ? '#9ccbe3' : '#c9cdd2', glass ? 'glass' : 'fix');};
   wallLine(TB.n1, DOORS.map(c => [c, 6]), true); wallLine(TB.n0, GATES.map(g => [g.r, 4]), true);
-  for (const r of [TB.r0, TB.r1]) {box(r, tbn, tbW, .5, y0, TB.H, '#eef0f2'); solid(r - .3, r + .3, TB.n0, TB.n1, y0 + TB.H);}
+  for (const r of [TB.r0, TB.r1]){
+    const passages=r>0&&enhanced;
+    for(const [a,d] of passages?[[302,307],[313,330],[336,340]]:[[TB.n0,TB.n1]]){
+      box(r,(a+d)/2,d-a,.5,y0,TB.H,'#eef0f2');solid(r-.3,r+.3,a,d,y0+TB.H);
+    }
+    if(passages)for(const n of [310,333])box(r,n,6,.5,y0+4.77,TB.H-4.77,'#e3e8e8');
+  }
   // 正门雨篷 + 大字
   box(tbr, TB.n1 + 6, 12, tbL - 20, y0 + 6.5, .5, '#f2f4f6'); for (const r of [-40, -10, 10, 40]) cyl(r, TB.n1 + 5, .25, .25, y0, 6.5, '#c9cdd2');   // 雨篷柱子在人行道上，不压落客车道
   // 值机岛（陆侧进门往里，两排各 6 个柜台）
@@ -196,6 +203,7 @@ export async function makeAirport(ctx) {
   if(enhanced){
     const staff=(r,n,v)=>{const [x,z]=P(r,n);stand.push({x,y:y0,z,ry:yawP(0,1),v});};
     out.services=makeTerminal(ctx,{A:out,P,L,pt,y0,solid,staff,GATES,CHECK,SEC});
+    eastTerminal(ctx,out,P,L,pt,y0,solid,staff);
     FK.crowd(scene,stand,'stand');
   }
   ctx.places = Object.assign(ctx.places || {}, {airport: out});
