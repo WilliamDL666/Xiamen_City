@@ -1,11 +1,12 @@
 // 城市步行节点。地面和门口始终可查询，造型在首次靠近时批量生成。
-import {waterside} from './waterside.js?v=878';
-import {school} from './school.js?v=878';
-import {kitchen} from './retail_food.js?v=878';
-import {mountain} from './mountain.js?v=878';
+import {waterside} from './waterside.js?v=879';
+import {school} from './school.js?v=879';
+import {heritage} from './heritage.js?v=879';
+import {kitchen} from './retail_food.js?v=879';
+import {mountain} from './mountain.js?v=879';
 
 export function cityWalk(ctx){
-  const T=ctx.THREE,sites=[...mountain,...school,...waterside],near=[],cells=new Map(),prev=ctx.noTree;
+  const T=ctx.THREE,sites=[...mountain,...heritage,...school,...waterside],near=[],cells=new Map(),prev=ctx.noTree;
   const key=(x,z)=>Math.floor(x/64)+Math.floor(z/64)*512;
   const disabled=new URLSearchParams(location.search).has('oldwalk');
   if(disabled)return;

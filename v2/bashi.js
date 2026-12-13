@@ -9,7 +9,7 @@
 // 摊位道具（摊台、泡沫箱、大盆、电子秤、遮阳伞……）用户在 Tripo 做，到了 assets/tripo/out/prop_*.glb 再换；现在都是体块占位。
 // 对外：ctx.market = {stalls: [{id, n, kind, x, z, y, yaw}]}（x, z 是买菜的人站的地方，yaw 是摊子正面朝向）, hours, open(kind)
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=878';
+import {makeFolk} from './toyfolk.js?v=879';
 
 const STREETS = {
   K: {n: '开禾路', p: [[-1986.0, -1836.3], [-2004.9, -1887.8], [-2019.2, -1922.4], [-2027.3, -1934.6], [-2030.9, -1939.8], [-2037.4, -1948.4], [-2056.9, -1975.4], [-2062.4, -1983.0], [-2077.6, -1990.3]], zones: [[0, 55, 'dry'], [55, 118, 'sea'], [118, 999, 'veg']]},
@@ -68,6 +68,12 @@ export async function makeBashi(ctx) {
     quadW([W3(st, -h - GAP / 2, V_ROAD, 2.8), W3(st, h + GAP / 2, V_ROAD, 2.8), W3(st, h + GAP / 2, vb, 3.4), W3(st, -h - GAP / 2, vb, 3.4)], ZC[k], 'fix');
     for (const a of [-h, h]) box(st, a - .03, a + .03, V_ROAD + .05, V_ROAD + .11, 0, 2.8, '#7d8790');
     box(st, -h - GAP / 2, h + GAP / 2, V_ROAD - .02, V_ROAD + .04, 2.62, 2.82, ZC[k]);
+    for(let j=0;j<9;j++)box(st,-h+j*SL/9,-h+(j+1)*SL/9,V_ROAD-.05,V_ROAD+.03,2.51,2.63,j%2?'#f4e8d9':ZC[k]);
+    for(const a of [-.83,.83]){
+      cyl(st,a,V_T0+.16,.012,.011,.36,2.52,'#313743','fix',5);
+      cyl(st,a,V_T0+.16,.071,.196,.113,2.41,ZC[k],'fix',9);
+      ball(st,a,V_T0+.16,.088,2.399,'#fff3b3','fix',1,.73,1);
+    }
     // 摊台
     if (k === 'sea') {box(st, -h + .1, h - .1, V_T0, V_T1, 0, .78, '#e9eef0'); box(st, -h + .05, h - .05, V_T0 - .05, V_T1 + .05, .78, .84, '#b9c2c8');}
     else if (k === 'meat') {box(st, -h + .1, h - .1, V_T0, V_T1, 0, .85, '#f2f0ea'); box(st, -h + .05, h - .05, V_T0 - .05, V_T1 + .05, .85, .9, '#c9cdd0'); box(st, -h + .2, h - .2, V_T1 + .15, V_T1 + .2, 2.05, 2.1, '#9aa1a6');}
@@ -77,7 +83,14 @@ export async function makeBashi(ctx) {
     // 货（开摊时）
     if (k === 'sea') {
       for (let j = 0; j < 4; j++) {const a = -h + .45 + j * .72; box(st, a - .3, a + .3, V_T0 + .1, V_T0 + .55, .84, 1.08, '#f7f7f4', 'sea'); box(st, a - .27, a + .27, V_T0 + .13, V_T0 + .52, 1.08, 1.1, '#e6f2f7', 'sea');
-        for (let f = 0; f < 3; f++) ball(st, a - .15 + f * .15, V_T0 + .3, .07, 1.13, ['#8f9aa3', '#b8b2a2', '#c26a4a'][(i + j + f) % 3], 'sea', 2.2, .7, 1);}
+        for(let f=0;f<3;f++){
+          const u=a+(f-1)*.151,v=V_T0+.31,skin=['#72a0ba','#deb46f','#dd7153'][(i+j+f)%3];
+          ball(st,u,v,.067,1.146,skin,'sea',.9,.78,2.29);
+          ball(st,u,v,.042,1.19,'#d4dbca','sea',.53,.22,2.41);
+          for(const d of [-1,1])ball(st,u+d*.023,v+.154,.033,1.151,skin,'sea',.83,.5,1.26);
+          ball(st,u+.026,v-.094,.013,1.183,'#162938','sea');
+          box(st,u-.039,u+.04,v-.146,v-.126,1.151,1.16,'#b63e38','sea');
+        }}
       for (let j = 0; j < 3; j++) {const a = -h + .6 + j * .95; box(st, a - .32, a + .32, V_T1 - .45, V_T1 - .05, .84, 1.06, '#f7f7f4', 'sea');}
       // 地上的蓝色大盆（装活鲜、打氧）+ 后面码起来的泡沫箱
       for (let j = 0; j < 2; j++) {const a = -.75 + j * 1.5; cyl(st, a, V_T0 - .55, .42, .34, .3, 0, '#2f6fb8', 'sea', 14); cyl(st, a, V_T0 - .55, .39, .39, .02, .27, '#6f8c86', 'sea', 14);
@@ -91,13 +104,29 @@ export async function makeBashi(ctx) {
       ball(st, -1, V_T0 + .4, .1, 1.02, '#f1e2c8', 'meat', 1, .8, 1); ball(st, -.8, V_T0 + .4, .1, 1.02, '#f1e2c8', 'meat', 1, .8, 1);
     } else if (k === 'veg') {
       const VC = ['#3f8a3a', '#5aa24a', '#2f7a3f', '#7fb85a'];
-      for (let j = 0; j < 6; j++) {const a = -h + .35 + j * .46, c = VC[(i + j) % 4]; for (let b = 0; b < 3; b++) cyl(st, a + (b - 1) * .1, V_T0 + .25 + (b % 2) * .25, .07, .09, .38, .77, c, 'veg', 6);}
+      for(let j=0;j<6;j++){
+        const a=-h+.35+j*.46,c=VC[(i+j)%4],v=V_T0+.31;
+        box(st,a-.215,a+.215,v-.252,v+.32,.78,.84,'#b97942','veg');
+        for(let l=0;l<3;l++){
+          const u=a+.12*(l-1),z=v+.15*(l%2);
+          if((i+j)%3===0){ball(st,u,z,.131,.923,l%2?'#eb8e28':'#d34524','veg',.9,.81,.91);cyl(st,u,z,.047,.019,.048,1.009,c,'veg',5);}
+          else{
+            cyl(st,u,z,.061,.035,.175,.824,'#d5e5a0','veg',6);
+            for(const d of [-1,1])ball(st,u+.048*d,z+.045*d,.075,1.061,d===1?c:'#68a641','veg',.82,1.66,.97);
+          }
+        }
+      }
       for (let j = 0; j < 3; j++) {const a = -h + .5 + j * 1; for (let b = 0; b < 5; b++) ball(st, a + (b % 3 - 1) * .13, V_T1 - .3 + Math.floor(b / 3) * .14, .075, .84, ['#c8402e', '#d9a03a', '#8a4fa0', '#e0c050'][(i + j) % 4], 'veg');}
       for (let j = 0; j < 3; j++) cyl(st, -1 + j, V_T0 - .4, .28, .22, .25, 0, '#c9a46a', 'veg', 10);   // 地上竹筐
     } else {
       const DC = ['#c0392b', '#d9a441', '#7a4a2a', '#e8d9b0', '#5a3a2a'];
       for (let j = 0; j < 5; j++) {const a = -h + .35 + j * .58; cyl(st, a, V_T0 + .3, .22, .25, .38, .77, '#d8c7a0', 'dry', 10); cyl(st, a, V_T0 + .3, .2, .2, .03, 1.15, DC[(i + j) % 5], 'dry', 10);}
-      for (let j = 0; j < 4; j++) cyl(st, -h + .5 + j * .65, V_T1 - .25, .1, .1, .26, .77, ['#7a2f20', '#3a2a1a'][j % 2], 'dry', 8);
+      for(let j=0;j<4;j++){
+        const x=-h+.5+j*.65,v=V_T1-.25;
+        cyl(st,x,v,.12,.11,.26,.77,['#7a2f20','#3a2a1a'][j%2],'dry',8);
+        cyl(st,x,v,.122,.12,.109,.85,'#f0c886','dry',8);
+        cyl(st,x,v,.117,.117,.046,1.03,'#ad3a26','dry',8);
+      }
       for (let j = 0; j < 3; j++) cyl(st, -1 + j, V_T0 - .35, .26, .28, .55, 0, '#cbb58a', 'dry', 10);   // 地上大麻袋
     }
   });

@@ -1,4 +1,4 @@
-import {trim} from './sound_desk.js?v=878';
+import {trim} from './sound_desk.js?v=879';
 // ---------- 白鹭洲公园音乐喷泉（地编 2026-12-01，用户：「白鹭洲我要有音乐喷泉」）----------
 // 实景依据：
 //   位置、形状：Esri World Imagery 卫星图（WGS84，和游戏同一套坐标）——白鹭洲西园、湖滨中路西侧，一个「钥匙孔」形水池：东边长方形、西边半圆，
@@ -12,7 +12,7 @@ import {trim} from './sound_desk.js?v=878';
 // 性能：水柱一个 InstancedMesh（参数放一张 128×3 的浮点贴图，着色器里弯成抛物线）、水珠一个 Points、落点水花一个 InstancedMesh、池水一个、静态件按材质合并；
 //   相机 900 米外整组不画、不更新（只看钟点）
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {SONGS} from './mediadata.js?v=878';
+import {SONGS} from './mediadata.js?v=879';
 
 export function makeFountain(ctx) {
   const {THREE, scene, camera, ground} = ctx;

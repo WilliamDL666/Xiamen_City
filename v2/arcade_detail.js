@@ -1,4 +1,4 @@
-import { finishKit } from './finish_kit.js?v=878';
+import { finishKit } from './finish_kit.js?v=879';
 export const arcadeOn = !new URLSearchParams(location.search).has('oldarcade');
 // 以现有街面 UV 烘焙花岗石拼花，横街沿用原来的断口。
 export function paving(ctx, tile) {
@@ -152,6 +152,25 @@ export function historicArcades(ctx, W, PL) {
       b(light, u, 3.61, -3.8, w - 0.06, 0.047, 0.079, 'lit');
       b(cream, u, f + 3.39, 0.24, w + 0.26, 0.12, 0.25);
       b(gold, u, f - 0.07, 0.17, w + 0.11, 0.06, 0.175, 'metal');
+      // 让花藤顺着窗台下垂，檐下见光，柱脚接地。复用街区合批。
+      if((seed+i)%3!==1){
+        b('#956145',u,f+.83,.49,w*.83,.33,.62);
+        b(cream,u,f+1.03,.52,w*.89,.113,.67);
+        for(let j=0;j<12;j++){
+          const q=u+w*(j-5.5)*.067,h=f+.99+.23*Math.sin(seed+j*2.21),len=.28+.59*(.5+.5*Math.cos(j*1.73));
+          const green=j%2?'#3a7944':'#2a6353';
+          face(green,point(q-.32,h+.31,.81),point(q+.28,h+.36,.835),point(q+.14,h-len,.98));
+          face(j%3?'#e63873':'#ff90ab',point(q-.17,h+.19,.935),point(q+.19,h+.23,.93),point(q+.08,h-.21,.99),point(q-.15,h-.12,.995));
+          if(j%3===0)b('#ff5082',q+.08,h-len*.43,.989,.17,.18,.1);
+        }
+      }
+      for(const d of [-1,1]){
+        const x=u+d*(w*.5+.02);
+        b('#e8d4b8',x,.39,.17,.53,.78,.5);
+        b(cream,x,.87,.17,.58,.15,.57);
+        b(gold,x,3.26,.19,.49,.078,.48,'metal');
+        b(cream,x,3.34,.19,.58,.12,.5);
+      }
       if (k === 1 || k === 3) {
         // 交替出挑的布篷，净高超过三米，保留招牌和旗杆位置。
         awnings++;
