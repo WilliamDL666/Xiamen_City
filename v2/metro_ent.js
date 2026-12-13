@@ -1,4 +1,5 @@
-import {stationLabel} from './metro_network.js?v=852';
+import {addJianyeGate} from './jianye_gate.js?v=853';
+import {stationLabel} from './metro_network.js?v=853';
 // ---------- 地铁 1 号线地面出入口（生图建模 2026-11-30）----------
 // 模型：assets/bld/metro_ent.glb（tools/v2/bld/metro/b_metro_ent.py），照 Wikimedia Commons 实拍：镇海路站 2 号口、文灶站 4 号口、莲坂站 2 号口
 //   （橙红色大雨棚往前伸、底面红格栅嵌长条灯；深灰门框 + 门头灯箱；两侧玻璃墙深灰竖框；角上立柱圆灯箱）；底座「出砖入石」接站内「闽南筑韵」主题
@@ -9,11 +10,11 @@ import {stationLabel} from './metro_network.js?v=852';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 
-import {embellishEntrance} from './metro_finish.js?v=852';
+import {embellishEntrance} from './metro_finish.js?v=853';
 export async function makeMetroEnts(ctx, ST) {
   const {THREE, scene, GL} = ctx;
   const LINE = '#ff7300', FONT = '"Microsoft YaHei","PingFang SC","SimHei",sans-serif';
-  const gl = await GL.loadAsync('../assets/bld/metro_ent.glb?v=852');
+  const gl = await GL.loadAsync('../assets/bld/metro_ent.glb?v=853');
   gl.scene.updateMatrixWorld(true);
   let night = 0; const uLit = {value: .3};
   // ---- 材质：顶点色 + aLit（灯条、灯箱夜里亮）----
@@ -104,14 +105,18 @@ export async function makeMetroEnts(ctx, ST) {
   // ---- 每 0.5 秒按离镜头的距离分档、摆实例 ----
   const NEAR = 260, FAR = 1500, STAIR = 150; let tAcc = 0;
   const place = () => {const c = ctx.camera && ctx.camera.position; if (!c) return; const cnt = {};
-    for (const k of Object.keys(IM)) cnt[k] = {hi: 0, lo: 0}; let ns = 0;
+    for (const k of Object.keys(IM)) cnt[k] = {hi: 0, lo: 0, glass: 0}; let ns = 0;
     for (const a of all) {const d = Math.hypot(a.E.x - c.x, a.E.z - c.z); if (d > FAR) {if(a.trim)a.trim.visible=false;continue;} const P = IM[a.v];
-      if (d < 145 && !a.trim) a.trim=embellishEntrance(ctx,a,VAR[a.v]);
+      if (d < 145 && !a.trim) {
+        a.trim=embellishEntrance(ctx,a,VAR[a.v]);
+        if (a.st.name === '建业路' && String(a.E.ref) === '1' && !new URLSearchParams(location.search).has('oldnight'))
+          a.gate = addJianyeGate(ctx, a.trim, VAR[a.v]);
+      }
       if(a.trim)a.trim.visible=d<160;
-      if (d < NEAR) {P.hi.setMatrixAt(cnt[a.v].hi, a.m); if (P.glass) P.glass.setMatrixAt(cnt[a.v].hi, a.m); cnt[a.v].hi++;} else if (P.lo) P.lo.setMatrixAt(cnt[a.v].lo++, a.m);
+      if (d < NEAR) {P.hi.setMatrixAt(cnt[a.v].hi, a.m); if (P.glass && !(a.gate && a.trim.visible)) P.glass.setMatrixAt(cnt[a.v].glass++, a.m); cnt[a.v].hi++;} else if (P.lo) P.lo.setMatrixAt(cnt[a.v].lo++, a.m);
       if (d < STAIR && stairIM) stairIM.setMatrixAt(ns++, a.ms);}
     const fin = (im, n) => {if (!im) return; im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true; if (n) im.computeBoundingSphere();};
-    for (const k of Object.keys(IM)) {fin(IM[k].hi, cnt[k].hi); fin(IM[k].glass, cnt[k].hi); fin(IM[k].lo, cnt[k].lo);} fin(stairIM, ns);
+    for (const k of Object.keys(IM)) {fin(IM[k].hi, cnt[k].hi); fin(IM[k].glass, cnt[k].glass); fin(IM[k].lo, cnt[k].lo);} fin(stairIM, ns);
     let near = false; for (const a of all) if (Math.hypot(a.E.x - c.x, a.E.z - c.z) < 700) {near = true; break;} signMesh.visible = near;};
   place();
   (ctx.onFrame = ctx.onFrame || []).push(dt => {tAcc -= dt || 0; if (tAcc > 0) return; tAcc = .5; place();});

@@ -1,10 +1,11 @@
-import {paintSurface, paintLevel} from './anime.js?v=852';
+import {jianyeLot,addJianye} from './jianyelu.js?v=853';
+import {paintSurface, paintLevel} from './anime.js?v=853';
 // 城市：按 256 米一块读数据，造地形（路面/人行道/绿地画进地块贴图）、楼（自动立面）、标线、斑马线、树、路灯
-import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=852';
+import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=853';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeResBld} from './resbld.js?v=852';
-import {roadPaint} from './road_paint.js?v=852';
-import {fixBld, extraBld} from './city_hfix.js?v=852';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
+import {makeResBld} from './resbld.js?v=853';
+import {roadPaint} from './road_paint.js?v=853';
+import {fixBld, extraBld} from './city_hfix.js?v=853';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
 
 export async function makeCity(ctx) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL, TL, MAXANI} = ctx;
@@ -475,7 +476,17 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   q=mix(q,vec3(.5,.68,.42),spw*step(s2.b,.75));q=mix(q,vec3(.85,.55,.5),spw*step(.75,s2.b));
   q=mix(q,vec3(.8,.8,.77),max(fo,sw));q=mix(q,vec3(.93,.93,.91),a);
   diffuseColor.rgb=mix(c,q*mix(.96,1.03,big),uSand);}
- gGlow=c*uNight*(.06*(a+sw+fo)+.02+LM(vW)*2.2);}`)
+ gGlow=c*uNight*(.06*(a+sw+fo)+.02+LM(vW)*2.2);
+ if(uTerrainPaint.w>.01){
+   vec3 lamp=LM(vW);
+   float pool=smoothstep(.01,.205,lamp.r);
+   vec2 tile=fract(vW.xz*vec2(1.35,2.7));
+   float joints=(1.-smoothstep(.015,.036,min(tile.x,tile.y)))*(1.-smoothstep(.06,.36,fwidth(tile.y)));
+   float edge=clamp(1.-a-gr-fo-sa-sp,0.,1.);
+   vec3 blue=vec3(.091,.127,.297)*(.52+.46*big)*(.72-.32*a);
+   gGlow+=uTerrainPaint.w*(blue*c+lamp*vec3(.53,.236,.047)+pool*vec3(.09,.038,.013))*(1.-.35*edge*joints);
+ }
+}`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=gRough;')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=gGlow;');
     };
@@ -540,7 +551,10 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   const RB = makeResBld(ctx, {STY, ground, skip: bd => STY[bd.s] === 'villa' && nearLT(bd.p[0][0], bd.p[0][1])});
   // far=true：远处简模——每种楼型只用第一套立面，不做店面、线脚、女儿墙、屋顶杂物
   const hslB = {h: 0, s: 0, l: 0};
-  function buildBuildings(list, far = false) {
+  // 样板楼保持原占地和碰撞。近景切换时仍可展示同一位置的旧楼，远景沿用城市场景批次。
+  const replaceJianye=!new URLSearchParams(location.search).has('oldnight');
+  function buildBuildings(list, far = false, original = false) {
+    const models=[];
     const buckets = new Map();     // 材质 → {pos, nrm, uv, tint}
     const B = mat => {let b = buckets.get(mat); if (!b) {b = {pos: [], nrm: [], uv: [], tint: [], col: [], bh: [], lay: []}; buckets.set(mat, b);} return b;};
     let LAY = 0;
@@ -563,6 +577,10 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       b.uv.push(u0, v0, u1, v1, u1, v0, u0, v0, u0, v1, u1, v1);
     };
     for (const bd of list) {
+      if (!far && !original && replaceJianye && jianyeLot(bd)) {
+        models.push(...addJianye(ctx,bd,buildBuildings([bd],false,true)));
+        continue;
+      }
       const st = STY[bd.s], vs = MATS[st], ki = bd.k;
       // 远处：只分「写字楼玻璃」和「其它」两种立面，一块地最多 4 次绘制；鼓浪屿龙头路两边 70 米内用灰泥/花岗岩/底层小店那三套（照实景）
       const vsel = st === 'villa' ? (nearLT(bd.p[0][0], bd.p[0][1]) ? 3 + Math.floor(ki * 997) % 3 : Math.floor(ki * 997) % vs.length) : Math.floor(ki * 997) % vs.length;
@@ -672,7 +690,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
         if (!far && st !== 'office' && h > 5) clutter(B(clutterMat), bd, top, ki);
       }
     }
-    const out = [];
+    const out = models;
     for (const [mat, b] of buckets) {
       const geo = new THREE.BufferGeometry();
       const packedWall = mat === WALL && packed;
@@ -1163,7 +1181,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   // ================= 水面（湖、池塘） =================
   // 湖：比海暗一点、偏绿，浪小，岸边按水深变浅
   const lakeMat = ctx.waterMat ? ctx.waterMat({lake: true, deep: [.02, .075, .085], shallow: [.07, .16, .13], amp: .12, foam: 0, graze: .5})   /* 生图建模 风景第 3 步：湖水从发暗的灰绿调成亮一些的蓝绿，平视倒影 0.28 → 0.5 */ : new THREE.MeshStandardMaterial({color: '#2c4f52', roughness: .05});
-  import('./lake_edge.js?v=852').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
+  import('./lake_edge.js?v=853').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
   function buildWater(d) {
     const geos = [];
     for (const [lvl, r] of d.water || []) {

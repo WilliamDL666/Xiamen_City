@@ -1,5 +1,5 @@
-import {cityGroves} from './anime_foliage.js?v=852';
-import {dressArcades} from './anime_arcades.js?v=852';
+import {cityGroves} from './anime_foliage.js?v=853';
+import {dressArcades} from './anime_arcades.js?v=853';
 
 // 在树本身的坐标中采样叶簇。两层叶片共用一张瓦片，无逐叶物体，镜头旋转时纹理跟随树冠。
 function leafStamps(ctx) {
@@ -37,6 +37,9 @@ function leafStamps(ctx) {
 
 // 晴空动画。建筑共享材质在这里登记一次，沿用城市原有的分块、实例和阴影。
 // 只有第一次启用时才改编译钩子、请求贴图。切回 hd/像素/沙盘后权重归零。
+import {setJianye} from './jianyelu.js?v=853';
+import {moonSky,afterDark} from './anime_night.js?v=853';
+const legacyNight=new URLSearchParams(location.search).has('oldnight');
 const painters = new WeakMap();
 function painter(scene) {
   if (!painters.has(scene)) painters.set(scene, {surfaces: new Map()});
@@ -224,9 +227,8 @@ const paintKinds = {
     #endif
   `,
   canopy: lightBands + `
-    vec3 stamp=texture2D(tBower,vBower.xy).rgb;
-    float detail=texture2D(tBower,vBower.xy*2.15+.327).r;
-    float stipple=stamp.r*.73+.27*detail;
+    vec3 stamp=leafColor();
+    float stipple=stamp.r;
     float light=sunlit+.105*N.y+.35*(stipple-.503);
     float stepLeaf=smoothstep(.148,.207,light);
     vec3 jade=mix(vec3(.009,.078,.049),vec3(.071,.292,.046),stepLeaf);
@@ -295,15 +297,27 @@ function extend(material, kind, u) {
       s.fragmentShader='varying float vTerra;\n'+s.fragmentShader;
     }
     if (kind === 'canopy') {
-      s.fragmentShader='uniform sampler2D tBower;varying vec2 vBower;\n'+s.fragmentShader;
+      s.fragmentShader=`
+      uniform sampler2D tBower;
+      varying vec3 vLeafPos,vBranchNormal;
+      vec3 leafColor() {
+        vec3 weights=abs(normalize(vBranchNormal));
+        weights*=weights;weights*=weights;
+        weights/=max(dot(weights,vec3(1.)),.001);
+        vec3 s=vLeafPos*.166;
+        vec3 stamp=weights.x*texture2D(tBower,s.zy).rgb+
+          weights.y*texture2D(tBower,s.xz+.39).rgb+weights.z*texture2D(tBower,s.xy+.63).rgb;
+        return stamp;
+      }
+      `+s.fragmentShader;
       // 拉开远处树冠的层次，不改行人的视线、树干、碰撞和近景的投影。
-      s.vertexShader='uniform vec4 uInk;varying vec2 vBower;\n'+s.vertexShader.replace('#include <begin_vertex>', `
+      s.vertexShader='uniform vec4 uInk;varying vec3 vLeafPos,vBranchNormal;\n'+s.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
-      vBower=(position.xz+vec2(.554,-.797)*position.y)*.139;
+      vLeafPos=position;vBranchNormal=normal;
       #ifdef USE_INSTANCING
-        vBower+=fract(instanceMatrix[3].xz*.137);
+        vLeafPos.xz+=fract(instanceMatrix[3].xz*.137)*5.;
         float distTree=length((modelMatrix*instanceMatrix[3]).xyz-cameraPosition);
-        float crown=smoothstep(22.,166.,distTree)*smoothstep(2.95,4.55,position.y)*uInk.y;
+        float crown=smoothstep(22.,166.,distTree)*smoothstep(2.95,4.55,position.y)*max(uInk.y,uInk.w*.87);
         float shape=fract(dot(instanceMatrix[3].xz,vec2(.178,.475)));
         float lobe=sin(2.6*position.x+shape)*sin(2.15*position.z);
         transformed.xz*=1.+(.37+.493*shape+.12*lobe)*crown;
@@ -313,14 +327,17 @@ function extend(material, kind, u) {
     }
     if (kind === 'sky') {
       s.fragmentShader = s.fragmentShader
-        .replace('c=skyNight(d,c);','if(uInk.y < .9999){ c=skyNight(d,c);')
-        .replace('gl_FragColor=vec4(c,1.);', ' } if(uInk.y>.0001){' + clearSky + '} gl_FragColor=vec4(c,1.);');
+        .replace('step(.983,seed)', 'step(.983-uInk.w*.038,seed)')
+        .replace('disk*nk);','disk*nk*mix(1.,smoothstep(.98,1.04,length(mp+vec2(.35,-.18))),uInk.w));')
+        .replace('c=skyNight(d,c);','if(uInk.y < .9999 && uInk.w*(1.-smoothstep(.14,.72,max(uGrey,uCover))) < .9999){ c=skyNight(d,c);')
+        .replace('gl_FragColor=vec4(c,1.);', ' } if(uInk.y>.0001){' + clearSky + '}' + moonSky + ' gl_FragColor=vec4(c,1.);');
     } else {
       s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
   if(uInk.y>.0001){
     ${paintKinds[kind]}
     outgoingLight=mix(outgoingLight,max(ink,vec3(0.)),uInk.y);
   }
+  ${afterDark(kind)}
   #include <opaque_fragment>`);
     }
   };
@@ -358,7 +375,7 @@ export function setupPaint(ctx,sky) {
       p.started=true;
       const loader=new T.TextureLoader();
       for (const [index,name] of ['summer','sunset'].entries()) {
-        loader.load('../assets/textures/anime/'+name+'.webp?v=852', t=>{
+        loader.load('../assets/textures/anime/'+name+'.webp?v=853', t=>{
           t.colorSpace=T.SRGBColorSpace;
           t.wrapS=T.MirroredRepeatWrapping;
           tex[index]=t;
@@ -378,9 +395,11 @@ export function setupPaint(ctx,sky) {
     const player=ctx.avatar?.mesh, pet=ctx.pets?._OUT?.c?.root;
     u.uPedestrian.value=player?.visible ? player.position : hidden;
     u.uCompanion.value=pet?.visible ? pet.position : hidden;
+    ctx._jianyeOn=!!active && !legacyNight;
+    setJianye(ctx,ctx._jianyeOn);
     p.groves?.(!!active,day);
     p.arcades?.(!!active,night);
-    u.uInk.value.set(active,day,warm ? Math.min(1,night/.45) : 0,night>=1?1:0);
+    u.uInk.value.set(active,day,warm ? Math.min(1,night/.45) : 0,active && night>=1 && !legacyNight && t ? 1-.28*cloud : 0);
   };
 }
 
@@ -403,6 +422,13 @@ vec3 inkGrade(vec3 d,float l,float z,float edge,vec4 phase) {
   c+=vec3(.003,.017,.038)*lit*smoothstep(.65,.83,min(d.g,d.r))*sky;
   c=mix(c,vec3(.43,.72,.97),.112*lit*smoothstep(300.,2750.,z)*(1.-sky));
   c=mix(c,c*vec3(.35,.74,.91)+vec3(.0,.093,.16),.8*lit*(1.-warm)*smoothstep(2050.,7400.,z)*(1.-sky));
+  // 低亮度保持冷蓝，强化琥珀色灯具。避免逐栋叠点光源。
+  if(night>.001) {
+    float fire=smoothstep(.096,.47,d.r-d.b);
+    vec3 noon=c*vec3(.991,1.027,1.045)+dim*vec3(.018,.027,.055);
+    noon+=vec3(.057,.023,-.011)*fire;
+    c=mix(c,noon,night);
+  }
   vec3 pen=mix(vec3(.045,.10,.24),vec3(.142,.074,.21),warm);
   float weight=mix(.66,.26,smoothstep(34.,580.,z))*(1.-night*.45);
   c=mix(c,min(c,pen+.17*c),weight*edge);

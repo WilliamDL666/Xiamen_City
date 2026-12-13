@@ -5,14 +5,15 @@
 //   顶面法线一律朝上（原来按三角形算，坡上、弯上的块和平的块亮度不一样，叠着的两块深浅不一）
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {viaductCore} from './viaduct_core.js?v=852';
+import {paintLevel} from './anime.js?v=853';
+import {viaductCore} from './viaduct_core.js?v=853';
 
 export async function buildViaducts(ctx, {farTiles, updaters}) {
   const {THREE, scene, W, ground, img, U} = ctx, Q = location.search;
   const G0 = (x, z) => Math.max(ground(x, z), 0);
-  const META = await fetch('data/deck_meta.json?v=852').then(r => r.json()).catch(() => []);
+  const META = await fetch('data/deck_meta.json?v=853').then(r => r.json()).catch(() => []);
   const DESIGN = /olddesign/.test(Q) ? new Map() : new Map(((await fetch('data/viaduct_design.json', {cache: 'no-cache'}).then(r => r.json()).catch(() => ({}))).roads || []).map(r => [r.id, r]));
-  const NOISE = await fetch('data/deck_noise.json?v=852').then(r => r.json()).catch(() => ({}));
+  const NOISE = await fetch('data/deck_noise.json?v=853').then(r => r.json()).catch(() => ({}));
   const t0 = performance.now();
   const R = viaductCore({W, META, DESIGN, NOISE, ground, Q});
   const {ways, segs} = R;
@@ -90,6 +91,17 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
       else {slab(.07, .16, 1.24, 1.33, C_RAIL); if (tl > .8) post(.085, .145, 1.04, 1.25, .03, C_POST);}
       BAR.push([c.p0[0] + ia[0] * .23, c.p0[1] + ia[1] * .23, c.a.y, c.p1[0] + ib[0] * .23, c.p1[1] + ib[1] * .23, c.b.y, c.wi]);}
     const barM = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .75, side: THREE.DoubleSide});
+    // 沿真实桥栏取色，远眺时形成连续灯带。近处保留栏杆本来的灰度和反射。
+    barM.onBeforeCompile = s=>{
+      s.uniforms.uBridgeInk=paintLevel(ctx);
+      s.fragmentShader='uniform vec4 uBridgeInk;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',`
+        #include <emissivemap_fragment>
+        vec3 rim=vec3(1.29,.655,.217);
+        float dist=smoothstep(26.,142.,length(vViewPosition));
+        float blueRail=step(.08,vColor.b-vColor.r);
+        totalEmissiveRadiance+=rim*uBridgeInk.w*dist*(.57+blueRail*.62)*vColor.b;
+      `);
+    };
     const glassM = new THREE.MeshStandardMaterial({color: '#a9dcf5', roughness: .15, metalness: .1, transparent: true, opacity: .38, depthWrite: false, side: THREE.DoubleSide});
     barM.userData.toy = glassM.userData.toy = true;
     const CL = [];
@@ -159,7 +171,28 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
     if (lamps.length) {const pole = new THREE.CylinderGeometry(.08, .12, 10, 8); pole.translate(0, 5, 0); const arm = new THREE.BoxGeometry(.12, .12, 2.4); arm.translate(0, 9.9, 1.1); const head = new THREE.BoxGeometry(.5, .16, 1.2); head.translate(0, 9.85, 2.2);
       const hm = new THREE.MeshStandardMaterial({color: '#eef1f3', emissive: '#ffe2b0', emissiveIntensity: 0}); ctx.onTod.push(t => {hm.emissiveIntensity = t.night * 3.2;});
       const a = new THREE.InstancedMesh(mergeGeometries([pole, arm]), railMat, lamps.length), b = new THREE.InstancedMesh(head, hm, lamps.length), o = new THREE.Object3D();
-      lamps.forEach(([x, y, z, r], k) => {o.position.set(x, y, z); o.rotation.set(0, r, 0); o.updateMatrix(); a.setMatrixAt(k, o.matrix); b.setMatrixAt(k, o.matrix);}); a.castShadow = true; scene.add(a, b);}}
+      lamps.forEach(([x, y, z, r], k) => {o.position.set(x, y, z); o.rotation.set(0, r, 0); o.updateMatrix(); a.setMatrixAt(k, o.matrix); b.setMatrixAt(k, o.matrix);}); a.castShadow = true; scene.add(a, b);
+      // 用现有灯头坐标合批绘制柔光，远景也能看清演武大桥的曲线。
+      const sparks=new THREE.BufferGeometry().setFromPoints(lamps.map(([x,y,z,r])=>
+        new THREE.Vector3(x+2.2*Math.sin(r),y+9.85,z+2.2*Math.cos(r))));
+      const glow=new THREE.ShaderMaterial({
+        uniforms:{level:paintLevel(ctx)},depthWrite:false,transparent:true,blending:THREE.AdditiveBlending,
+        vertexShader:`uniform vec4 level; varying float intensity;
+          void main(){
+            vec4 q=modelViewMatrix*vec4(position,1.);
+            intensity=level.w*smoothstep(30.,90.,-q.z)*(1.-smoothstep(750.,1400.,-q.z));
+            gl_Position=projectionMatrix*q;
+            gl_PointSize=clamp(7400./max(1.,-q.z),7.,42.);
+          }`,
+        fragmentShader:`varying float intensity;
+          void main(){
+            vec2 p=gl_PointCoord-.5;float r=dot(p,p);
+            gl_FragColor=vec4(1.,.69,.33,intensity*(exp(-21.*r)*.69+1.9*exp(-285.*r)));
+          }`
+      });
+      const beacon=new THREE.Points(sparks,glow);beacon.name='桥上灯火';scene.add(beacon);
+      updaters.push(()=>{beacon.visible=glow.uniforms.level.value.w>.001;});
+    }}
 
   // ---------- 能走能开的面、查询接口（和 v=654 一样的接口，别的模块照旧调）----------
   const SG = new Map(), GG = new Map();

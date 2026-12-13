@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { coast } from './residence_finish.js?v=852';
+import { coast } from './residence_finish.js?v=853';
 export const renewed = !new URLSearchParams(location.search).has('oldrooms');
 const gold = '#d7a76b',
   light = '#ffe0a1',
