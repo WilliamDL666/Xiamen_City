@@ -9,8 +9,8 @@
 // 对外 ctx.avatar = {get(), set(look), mesh, snapshot(opts), profile(), setName(n), third(), setThird(on), hint(), tris(), walkCam(P, dt)}
 //   snapshot({w = 300, h = 380, bg = '#d6ebf7', frame = 'bust', look, type}) → 正脸半身照 dataURL（身份证用；frame: 'bust' 半身 / 'face' 脸 / 'full' 全身；bg: null 透明底）
 //   ctx.openCharCreate({first}) 打开捏脸换装界面（charcreate.js）；保存后发 ctx.emit('avatar', look)，改名发 ctx.emit('profile', profile)
-import {makeToy} from './toy.js?v=853';
-import {AV_DEFAULT, normLook, makeStage, countTris} from './avatar_parts.js?v=853';
+import {makeToy} from './toy.js?v=854';
+import {AV_DEFAULT, normLook, makeStage, countTris} from './avatar_parts.js?v=854';
 
 export function makeAvatar(ctx) {
   const {THREE, scene, camera, renderer} = ctx, TOY = makeToy(THREE), PI = Math.PI;
@@ -95,6 +95,7 @@ export function makeAvatar(ctx) {
     holder.position.set(P.x, P.y, P.z); holder.rotation.y = face;
     if (!body) return;
     const U = body.userData, L = U.legs, A = U.arms; if (!L || !A) return;
+    if (ctx.sharedBike?.active) {ctx.sharedBike.pose(body, holder, P); return;}
     const run = spd > 4, moving = spd > .25, amp = moving ? Math.min(1, spd / 2.2) * (run ? .95 : .62) : 0;
     ph += dt * (run ? 13 : 8.5) * (moving ? 1 : 0);
     const s = Math.sin(ph), k = 1 - Math.exp(-dt * 14), set = (o, key, val) => {o.rotation[key] += (val - o.rotation[key]) * k;};
@@ -261,7 +262,7 @@ export function makeAvatar(ctx) {
   }
 
   // ---------------- 捏脸界面入口 ----------------
-  ctx.openCharCreate = (opts = {}) => import('./charcreate.js?v=853').then(m => m.openCharCreate(ctx, opts)).catch(e => console.error('捏脸界面', e));
+  ctx.openCharCreate = (opts = {}) => import('./charcreate.js?v=854').then(m => m.openCharCreate(ctx, opts)).catch(e => console.error('捏脸界面', e));
   const titleGone = () => !document.getElementById('load') && !document.getElementById('xtitle');
   {const iv = setInterval(() => {
     if (!titleGone()) return; clearInterval(iv);

@@ -4,14 +4,15 @@
 // street.js 里车怎么走（车道、跟车、换道）不变，只是：spawn 时用 pick(车道) 挑车型、画车时 put(car)、每帧最后 flush()
 // 另外自己管：BRT 快速公交（只跑 data/brt.json 的 BRT 高架专用道，双向靠右）、共享单车（停在公交站旁、地铁口，镜头附近才摆）
 // 观光电瓶车只在环岛路、厦大一带的车道上出现（离开那一带就收掉）
+import {makeSharedBike} from './shared_bike.js?v=854';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {MORE_CARS} from './vehicle_catalog.js?v=853';
-import {makeNewCar} from './vehicle_models.js?v=853';
-import {ensureVehiclePlates} from './vehicle_plates.js?v=853';
+import {MORE_CARS} from './vehicle_catalog.js?v=854';
+import {makeNewCar} from './vehicle_models.js?v=854';
+import {ensureVehiclePlates} from './vehicle_plates.js?v=854';
 
 export function makeStreetCars(ctx, {ST, ground}) {
   const {THREE, GL, scene} = ctx;const plates=ensureVehiclePlates(ctx);
-  const VER = '?v=853';
+  const VER = '?v=854';
   // 车型：w = 车道上出现的权重；len = 车长（跟车、碰撞用）；hiOnly：只有一档；hiFile：近处那档另用一个文件（出租车：第一批玩家车 1.25 万面带内饰，街上用减面的 car_taxi_st 4k / car_taxi_lo 1.5k，tools/v2/bld/cars/taxi_lo.py）
   const K = {
     car_ev_ride: {w: 20, len: 4.4, hiFile: 'car_ev_ride_st'}, car_hatch: {w: 13, len: 4.0, hiFile: 'car_hatch_st'}, car_mpv: {w: 8, len: 5.1, hiFile: 'car_mpv_st'},   // 生图建模 12-13：精修车街上用减面的 _st（近）/ _lo（远）
@@ -36,19 +37,21 @@ export function makeStreetCars(ctx, {ST, ground}) {
   let night = 0; (ctx.onTod = ctx.onTod || []).push(t => {night = t.night || 0; uLit.value = .2 + night * 3.4;});
 
   // glb → {g: 不透明（顶点色 + aLit）, glass: 半透明车窗（只有 glass: true 的车型单独拿出来）}
-  function bake(sc, keepGlass) {
+  function bake(sc, keepGlass, bike = false) {
     sc.updateMatrixWorld(true);
     const opq = [], gls = [];
     sc.traverse(o => {
       if (!o.isMesh || o.userData.playerOnlyBadge) return;
       for (let p = o; p; p = p.parent) if (/^(interior|steer|eye)/.test(p.name)) return;     // 第一批的车：内饰、方向盘不要
-      const m = o.material;if(/^i_/.test(m.name))return;const glass = !!m.userData.glass;
+      const m = o.material;if(!bike && /^i_/.test(m.name))return;
+      if (bike && m.name === 'c_body') m.color.set('#20b4ff');
+      const glass = !!m.userData.glass;
       let g = o.geometry.clone().applyMatrix4(o.matrixWorld);
       for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
       if (g.index) g = g.toNonIndexed();
       if (glass && keepGlass) {gls.push(g); return;}
       const n = g.attributes.position.count, ca = new Float32Array(n * 3), la = new Float32Array(n);
-      const c = glass ? new THREE.Color('#2c3944') : m.color, l = m.name === 'c_siren_r' ? 2 : m.name === 'c_siren_b' ? 3 : /^c_drum/.test(m.name) ? 4 : m.userData.lit ? 1 : 0;
+      const c = glass ? new THREE.Color('#2c3944') : m.color, l = bike && m.name === 'c_body' ? .085 : m.name === 'c_siren_r' ? 2 : m.name === 'c_siren_b' ? 3 : /^c_drum/.test(m.name) ? 4 : m.userData.lit ? 1 : 0;
       for (let i = 0; i < n; i++) {ca[i * 3] = c.r; ca[i * 3 + 1] = c.g; ca[i * 3 + 2] = c.b; la[i] = l;}
       g.setAttribute('color', new THREE.BufferAttribute(ca, 3)); g.setAttribute('aLit', new THREE.BufferAttribute(la, 1));
       opq.push(g);
@@ -61,11 +64,16 @@ export function makeStreetCars(ctx, {ST, ground}) {
   const OLD_HI = {car_ev_ride: 'car_ev_ride', car_hatch: 'car_hatch', car_mpv: 'car_mpv', car_taxi: 'car_taxi_st', truck_light: 'truck_light', car_ambulance: 'car_ambulance', truck_box: 'truck_box',
     truck_fire: 'truck_fire', truck_mixer: 'truck_mixer', truck_sanitation: 'truck_sanitation', truck_sprinkler: 'truck_sprinkler', bus_tour: 'bus_tour', bus_school: 'bus_school', bus_city: 'bus_city', bus_brt: 'bus_brt',
     ebike_city: 'ebike_city', trike_express: 'trike_express', cart_sightseeing: 'cart_sightseeing', bike_share: 'bike_share'};
+  const BIKE_SPOTS = [];
+  const hire = ctx.sharedBike = makeSharedBike(ctx, BIKE_SPOTS);
   const load = async key => {
     const k = K[key], n = k.n || 40;
     const old = OLDCARS && key in OLD_HI, dir = old ? 'old/' : '';   // ?oldcars：精修过的街车换回精修前的旧模型（assets/cars/old/，近处那档用当时的文件名）
-    const hi = bake(k.native ? makeNewCar(THREE, k.native).group : (await GL.loadAsync(`../assets/cars/${dir}${old ? OLD_HI[key] : k.hiFile || key}.glb${VER}`)).scene, k.glass);
-    const lo = k.hiOnly ? hi : bake(k.native ? makeNewCar(THREE, k.native, true).group : (await GL.loadAsync(`../assets/cars/${dir}${key}_lo.glb${VER}`)).scene, false);
+    const model = k.native ? makeNewCar(THREE, k.native).group : (await GL.loadAsync(`../assets/cars/${dir}${old ? OLD_HI[key] : k.hiFile || key}.glb${VER}`)).scene;
+    const bike = key === 'bike_share';
+    const hi = bake(model, k.glass, bike);
+    if (bike) hire.install(model);
+    const lo = k.hiOnly ? hi : bake(k.native ? makeNewCar(THREE, k.native, true).group : (await GL.loadAsync(`../assets/cars/${dir}${key}_lo.glb${VER}`)).scene, false, bike);
     T[key] = {hi: inst(hi.g, mat, n), lo: k.hiOnly ? null : inst(lo.g, mat, n), ghi: hi.glass ? inst(hi.glass, glassMat, n) : null, c: [0, 0], n, geoLo: lo.g, geoHi: hi.g};
     if(key!=='bike_share')plates.registerType(key,hi.g,k.native||{});
     if (T[key].lo) T[key].lo.castShadow = false;                 // 性能：远处那档不投影子（90 米外看不出来，省阴影那一遍的绘制）
@@ -145,24 +153,28 @@ export function makeStreetCars(ctx, {ST, ground}) {
   api.brtBuses = buses;
 
   // ---------- 共享单车：公交站旁、地铁口，一排排停着（镜头 160 米内才摆）----------
-  const BIKE_SPOTS = [];
   function initBikes() {
     const h = (x, z) => {const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s);};
     for (const [x, z, a] of ST.bus || []) {
       const r = a + Math.PI, cx = Math.cos(r), sx = Math.sin(r), n = 3 + Math.floor(h(x, z) * 5);       // 雨棚本地 x 轴 = (cos r, −sin r)，本地 z 轴 = (sin r, cos r)，开口朝本地 +z
-      for (let i = 0; i < n; i++) {const u = 4.4 + i * .72, w = -.25; BIKE_SPOTS.push([x + u * cx + w * sx, z - u * sx + w * cx, r + (h(i, x) - .5) * .25]);}
+      for (let i = 0; i < n; i++) {const u = 4.4 + i * .82, w = -.25; BIKE_SPOTS.push([x + u * cx + w * sx, z - u * sx + w * cx, r + (h(i, x) - .5) * .05]);}
     }
     for (const st of (ctx.metro && ctx.metro.publicStations) || []) for (const E of st.ENTS || []) {
       const [x, z] = E.stand, sx = Math.cos(E.yaw), sz = -Math.sin(E.yaw), n = 5 + Math.floor(h(x, z) * 5);
-      for (let i = 0; i < n; i++) {const u = 3.4 + i * .72; BIKE_SPOTS.push([x + sx * u, z + sz * u, E.yaw + Math.PI / 2 + (h(i, z) - .5) * .3]);}
+      // 入口侧面有地铁标志立柱，车列留出通行空间，车头朝外。
+      for (let i = 0; i < n; i++) {const u = 5.2 + i * .82; BIKE_SPOTS.push([x + sx * u, z + sz * u, E.yaw + Math.PI + (h(i, z) - .5) * .05]);}
     }
   }
   function bikesUpdate(f) {
     if (!T.bike_share || !BIKE_SPOTS.length) return;
     const cam = ctx.camera.position;
-    for (const [x, z, a] of BIKE_SPOTS) {
+    hire.begin();
+    for (const slot of BIKE_SPOTS) {
+      if (slot === hire.active) continue;
+      const [x, z, a] = slot;
       if (Math.abs(x - cam.x) > 160 || Math.abs(z - cam.z) > 160) continue;
-      put('bike_share', x, ground(x, z) + .15, z, a);
+      const y = slot[3] ?? (ground(x, z) + .02);
+      if (put('bike_share', x, y, z, a)) hire.offer(slot, y);
     }
   }
   return api;

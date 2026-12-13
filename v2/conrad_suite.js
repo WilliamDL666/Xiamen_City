@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { studio, lounge } from './room_studio.js?v=853';
+import { studio, lounge } from './room_studio.js?v=854';
 
 const gold = '#c79e67',
   pearl = '#f4e7d1',
