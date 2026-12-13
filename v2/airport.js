@@ -1,3 +1,4 @@
+import {makeTerminal} from './airport_terminal.js?v=871';
 // ---------- 高崎机场（地编 2026-12-05，总策划第三期设计第 4 节：坐观光航班）----------
 // 按游戏设定做：真实高崎机场在地图北边界外约 5 公里，这里在北边界外做一块「机场岛」。进岛车道（12-05）从城里南北主路的断头接进来，
 //   到航站楼前一圈单行环路：门口那条是出发层落客车道（一排落客位），环路中间是停车场；车道数据在 airport_road.js（main.js 并进 street.json，车流、导航、小地图都认得）。
@@ -6,9 +7,9 @@
 // 只做场地和不动的东西：客机归生图建模（plane.glb），起降、飞行流程归玩法设计。
 // 对外：ctx.places.airport = {terminal, checkin, security, gates, stands, runway, taxi, tower, entrance, bus}
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=870';
-import {airportRoads} from './airport_road.js?v=870';
-import {makeJetBridges} from './jetbridge.js?v=870';
+import {makeFolk} from './toyfolk.js?v=871';
+import {airportRoads} from './airport_road.js?v=871';
+import {makeJetBridges} from './jetbridge.js?v=871';
 
 const A0 = [2755.9, -8812.4], RD = [.766, -.643];   // 12-10 再挪：顺着海堤往外 75 米（往北 70、往西 27），西南角离城区护岸 81 米（原来 11 米）。   // 原点、跑道方向（往东北）。2026-12-10 地图北扩到北纬 24.515：整个机场岛从 (3000, −6950) 挪到这里（往北 1792.4、往西 217），进岛路接 OSM 机场路 2781/2782
 
@@ -90,6 +91,7 @@ export async function makeAirport(ctx) {
   // 机位：引导线 + 机头停止线
   for (const st of STANDS) {rect(st.r - .2, st.r + .2, AP.n0, st.n + 3.8, y0 + .045, '#f0c419'); rect(st.r - 2, st.r + 2, st.n + 3.8, st.n + 4.2, y0 + .046, '#f0c419'); rect(st.r - 15, st.r + 15, AP.n0 + 6, AP.n0 + 6.3, y0 + .045, '#ffffff');}
   // ===== 4. 航站楼（一层通高，长 140、深 38、高 14），朝城里那面是正门 =====
+  const enhanced=!new URLSearchParams(location.search).has('oldterminal');
   const TB = {r0: -70, r1: 70, n0: 302, n1: 340, H: 14};
   const tbW = TB.n1 - TB.n0, tbL = TB.r1 - TB.r0, tbr = (TB.r0 + TB.r1) / 2, tbn = (TB.n0 + TB.n1) / 2;
   rect(TB.r0, TB.r1, TB.n0, TB.n1, y0 + .06, '#e6e2da', 'fix');
@@ -138,6 +140,7 @@ export async function makeAirport(ctx) {
     ...[-35, 35].map(rc => ({r: rc, n: 329 - .2, y: y0 + 3.55, w: 8, h: 1.4, txt: '值机', bg: '#1d4f91', face: 1})), {r: 0, n: 316 + .45, y: y0 + 3.25, w: 10, h: 1.1, txt: '安检', bg: '#1d4f91', face: 1},
     ...GATES.map(g => ({r: g.r, n: TB.n0 + 1.05, y: y0 + 3.05, w: 3, h: .9, txt: `${g.k + 1} 号登机口`, bg: '#1d4f91', face: 1})), {r: BUS.r, n: TB.n0 - 8.56, y: y0 + 2.45, w: 2, h: .55, txt: '摆渡车', bg: '#1d4f91', face: -1}, {r: 0, n: AR.curb.n0 - .6, y: y0 + 2.4, w: 7, h: 1.1, txt: '出发 · 落客区', bg: '#1d4f91', face: 1}, {r: -40, n: PK.n1 + .6, y: y0 + 2.2, w: 5, h: 1.1, txt: 'P 停车场', bg: '#1d4f91', face: 1},
     {r: RW.r0 + 60, n: 0, y: y0 + .07, w: 16, h: 24, txt: '05', bg: '#3c3f44', ground: true, face: 1}, {r: RW.r1 - 60, n: 0, y: y0 + .07, w: 16, h: 24, txt: '23', bg: '#3c3f44', ground: true, face: -1}];
+  if(enhanced) SG.splice(1,3+GATES.length);
   {const cw = 512, ch = 128, cv = document.createElement('canvas'); cv.width = cw; cv.height = ch * SG.length; const q = cv.getContext('2d');
     SG.forEach((g, i) => {q.fillStyle = g.bg; q.fillRect(0, i * ch, cw, ch); q.fillStyle = '#ffffff'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.font = `bold ${g.ground ? 110 : g.txt.length > 6 ? 62 : 78}px "Microsoft YaHei","SimHei",sans-serif`; q.fillText(g.txt, cw / 2, i * ch + ch / 2 + 4);});
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
@@ -175,7 +178,7 @@ export async function makeAirport(ctx) {
     for (let q = 0; q < (i % 3 === 0 ? 3 : 1); q++) {const [x, z] = P(c.r + (hash(i + q) - .5) * .6, c.n + 1 + q * 1.1); stand.push({x, y: y0, z, ry: yawP(0, -1), v: 820 + i * 3 + q});}});
   SEC.forEach((s, i) => {const [x, z] = P(s.r + 1.3, s.n - .5); stand.push({x, y: y0, z, ry: yawP(-1, 0), v: 860 + i});});
   SEATS.forEach((s, i) => {if (hash(i + 50) < .35) {const [x, z] = P(s.r, s.n - .1); sit.push({x, y: y0, z, ry: yawP(0, -1), v: 880 + i});}});
-  FK.crowd(scene, stand, 'stand'); if (sit.length) FK.crowd(scene, sit, 'sit');
+  if(!enhanced)FK.crowd(scene, stand, 'stand'); if (sit.length) FK.crowd(scene, sit, 'sit');
 
   // ===== 9. 点位 =====
   const pt = (r, n, y = y0, fr = 0, fn = -1) => {const [x, z] = P(r, n); return {x, z, y, yaw: yawP(fr, fn)};};
@@ -190,6 +193,11 @@ export async function makeAirport(ctx) {
     dropoff: DROP, parking: PARKS, road: {lanes: AR.lanes.map(l => l.r), entry: (([x, z]) => ({x, z}))(P(...AR.ACC[0]))},
     tower: pt(TW_.r, TW_.n), frame: {O: A0, r: [rx, rz], n: [nx, nz]},
   };
+  if(enhanced){
+    const staff=(r,n,v)=>{const [x,z]=P(r,n);stand.push({x,y:y0,z,ry:yawP(0,1),v});};
+    out.services=makeTerminal(ctx,{A:out,P,L,pt,y0,solid,staff,GATES,CHECK,SEC});
+    FK.crowd(scene,stand,'stand');
+  }
   ctx.places = Object.assign(ctx.places || {}, {airport: out});
   try {out.jetbridges = makeJetBridges(ctx, {y0, P, L, frame: {rx, rz, nx, nz}, TB, STANDS, GATES, FUSE});} catch (e) {console.error('廊桥', e);}
   // 飞行镜头的地图边界扩到包住机场岛、引道、跑道两头和起飞爬升段（往东北爬到 450 米约 3.3 公里）

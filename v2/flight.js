@@ -8,9 +8,9 @@
 // 镜头取自 seat() 的座位眼睛位置，并继承机身俯仰、转弯侧倾；没有屏幕假窗框。
 // 事件：flight_tour（坐完一班）、flight_night（夜里坐完）→ achv.js。对外 ctx.flight = {busy(), state()}
 export async function makeFlight(ctx) {
-  if (/[?&]oldflight(?:&|$)/.test(location.search)) return (await import('./flight_legacy.js?v=870')).makeFlight(ctx);
+  if (/[?&]oldflight(?:&|$)/.test(location.search)) return (await import('./flight_legacy.js?v=871')).makeFlight(ctx);
   const {THREE} = ctx, PI = Math.PI, TAU = PI * 2;
-  const TX = await fetch('./data/content/shows.json?v=870').then(r => r.json()).then(j => j.flight).catch(() => null) || {};
+  const TX = await fetch('./data/content/shows.json?v=871').then(r => r.json()).then(j => j.flight).catch(() => null) || {};
   const pick = a => {a = (a || []).filter(s => !/六百八/.test(s)); return a.length ? a[Math.floor(Math.random() * a.length)] : '';};   // 外包写的「六百八」和定价对不上，不用那句
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
   const emit = (e, v) => {try {ctx.emit && ctx.emit(e, v);} catch (err) {}};
@@ -143,6 +143,23 @@ export async function makeFlight(ctx) {
   let near = null;
   addEventListener('keydown', e => {if (e.code !== 'KeyF' || e.repeat || F || !near || !(ctx.getMode && ctx.getMode() === 'walk')) return;
     e.stopImmediatePropagation(); e.preventDefault(); const A = AP(), m = mday();
+    if(near.k==='service'){
+      const key=near.point.key;
+      if(key==='depart'){
+        const next=S.sec?A.gates[0]:S.ticket?A.security[1]:A.checkin[0];
+        const target=S.sec?'1 号登机口':S.ticket?'国内安检':'A 岛值机柜台';
+        nav(next,target,'厦门环岛观光');
+        say('鹭岛观光  ·  '+(S.sec?'请登机':S.ticket?'已值机':'未购票'),'已指引至'+target+'  ·  06:00 – 22:00');
+      }else if(key==='declare'||key==='info'){
+        say(key==='declare'?'海关申报咨询':'国际出发问询','海关 → 国际值机 → 边检 → 安检。环岛观光请走国内通道。');
+      }else{
+        const food=key==='scm'?{id:key,n:'沙茶面',st:35,p:25}:{id:key,n:'奶茶',st:12,p:15};
+        const result=ctx.game?.consume?.({...food,kind:'food',where:'高崎 T3',cd:3});
+        if(result?.ok)say(food.n+'  ·  ¥'+food.p,'已用餐  ·  体力 +'+result.gain);
+        else toast('暂未购买',result?.msg||'请稍后再试');
+      }
+      return;
+    }
     if (near.k === 'checkin') {
       if (m < OPEN[0] || m >= OPEN[1]) {toast('观光航班停了', '06:00 – 22:00 起飞'); return;}
       if (S.ticket) {toast('登机牌已经有了', '去安检，再到 1 号登机口'); return;}
@@ -167,7 +184,9 @@ export async function makeFlight(ctx) {
     if (F || !A || !P || !(ctx.getMode && ctx.getMode() === 'walk')) {if (!F) show(); return;}
     const T = A.terminal && A.terminal.center; if (T && Math.hypot(P.x - T.x, P.z - T.z) > 260) {show(); return;}
     const close = (p, r) => p && Math.hypot(P.x - p.x, P.z - p.z) < r && Math.abs(P.y - p.y) < 2;
-    if ((A.checkin || []).some(p => close(p, 1.8))) {near = {k: 'checkin'}; show(S.ticket ? '登机牌已经有了' : `买观光航班机票 · ¥${PRICE}`, S.ticket ? '去安检' : '绕厦门岛飞一圈 · 06:00 – 22:00');}
+    const svc=A.services?.near(P);
+    if(svc&&svc.key!=='self'){near={k:'service',point:svc};show(svc.action,svc.detail);return;}
+    if (svc?.key==='self'||(A.checkin || []).some(p => close(p, 1.8))) {near = {k: 'checkin'}; show(S.ticket ? '登机牌已经有了' : `买观光航班机票 · ¥${PRICE}`, S.ticket ? '去安检' : '绕厦门岛飞一圈 · 06:00 – 22:00');}
     else if ((A.security || []).some(p => close(p, 2.2))) {near = {k: 'security'}; show('过安检', S.ticket ? (S.sec ? '已经过了' : '把包放上传送带') : '先去值机');}
     else if ((A.gates || []).some(g => g.bridge && close(g, 2.2))) {near = {k: 'gate', gate: A.gates.find(g => g.bridge && close(g, 2.2))}; show('登机 · 观光航班', S.ticket && S.sec ? '顺着廊桥上飞机' : S.ticket ? '先过安检' : '先去值机买票');}
     else show();
