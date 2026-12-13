@@ -1,5 +1,5 @@
-import {cityGroves} from './anime_foliage.js?v=857';
-import {dressArcades} from './anime_arcades.js?v=857';
+import {cityGroves} from './anime_foliage.js?v=858';
+import {dressArcades} from './anime_arcades.js?v=858';
 
 // 在树本身的坐标中采样叶簇。两层叶片共用一张瓦片，无逐叶物体，镜头旋转时纹理跟随树冠。
 function leafStamps(ctx) {
@@ -37,8 +37,8 @@ function leafStamps(ctx) {
 
 // 晴空动画。建筑共享材质在这里登记一次，沿用城市原有的分块、实例和阴影。
 // 只有第一次启用时才改编译钩子、请求贴图。切回 hd/像素/沙盘后权重归零。
-import {setJianye} from './jianyelu.js?v=857';
-import {moonSky,afterDark} from './anime_night.js?v=857';
+import {setJianye} from './jianyelu.js?v=858';
+import {moonSky,afterDark} from './anime_night.js?v=858';
 const legacyNight=new URLSearchParams(location.search).has('oldnight');
 const painters = new WeakMap();
 function painter(scene) {
@@ -298,7 +298,7 @@ function extend(material, kind, u) {
     }
     if (kind === 'canopy') {
       s.fragmentShader=`
-      uniform sampler2D tBower;
+      uniform sampler2D tBower;uniform float uRainLeaves;
       varying vec3 vLeafPos,vBranchNormal;
       vec3 leafColor() {
         vec3 weights=abs(normalize(vBranchNormal));
@@ -311,7 +311,7 @@ function extend(material, kind, u) {
       }
       `+s.fragmentShader;
       // 拉开远处树冠的层次，不改行人的视线、树干、碰撞和近景的投影。
-      s.vertexShader='uniform vec4 uInk;varying vec3 vLeafPos,vBranchNormal;\n'+s.vertexShader.replace('#include <begin_vertex>', `
+      s.vertexShader='uniform vec4 uInk;uniform float uRainLeaves,uPaintTime;varying vec3 vLeafPos,vBranchNormal;\n'+s.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
       vLeafPos=position;vBranchNormal=normal;
       #ifdef USE_INSTANCING
@@ -322,6 +322,10 @@ function extend(material, kind, u) {
         float lobe=sin(2.6*position.x+shape)*sin(2.15*position.z);
         transformed.xz*=1.+(.37+.493*shape+.12*lobe)*crown;
         transformed.y+=lobe*.27*crown;
+        if(uRainLeaves>.001){
+          float gust=sin(uPaintTime*2.9+shape*14.)+.36*sin(uPaintTime*6.8+position.z);
+          transformed.xz+=vec2(.14,.069)*gust*uRainLeaves*smoothstep(2.8,7.8,position.y);
+        }
       #endif
       `);
     }
@@ -338,6 +342,7 @@ function extend(material, kind, u) {
     outgoingLight=mix(outgoingLight,max(ink,vec3(0.)),uInk.y);
   }
   ${afterDark(kind)}
+  ${kind==='canopy'?'outgoingLight=mix(outgoingLight,outgoingLight*vec3(.63,.83,.89)+vec3(.032,.061,.086)*smoothstep(.52,1.,normal.y),uRainLeaves);':''}
   #include <opaque_fragment>`);
     }
   };
@@ -347,7 +352,7 @@ function extend(material, kind, u) {
 export function setupPaint(ctx,sky) {
   const {THREE:T,scene,U}=ctx;
   const p=painter(scene), tex=[];
-  const u=p.uniforms={uInk:paintLevel(ctx),uPaintTime:U.uTime,tPaintSky:{value:null}};
+  const u=p.uniforms={uRainLeaves:ctx.scenery?.uni?.uRainSky||{value:0},uInk:paintLevel(ctx),uPaintTime:U.uTime,tPaintSky:{value:null}};
   const hidden=new T.Vector3(0,-9999,0);
   u.uPedestrian={value:hidden};
   u.uCompanion={value:hidden};
@@ -375,7 +380,7 @@ export function setupPaint(ctx,sky) {
       p.started=true;
       const loader=new T.TextureLoader();
       for (const [index,name] of ['summer','sunset'].entries()) {
-        loader.load('../assets/textures/anime/'+name+'.webp?v=857', t=>{
+        loader.load('../assets/textures/anime/'+name+'.webp?v=858', t=>{
           t.colorSpace=T.SRGBColorSpace;
           t.wrapS=T.MirroredRepeatWrapping;
           tex[index]=t;

@@ -1,4 +1,4 @@
-import { quad } from './drone.js?v=857';
+import { quad } from './drone.js?v=858';
 import * as T from 'three';
 // 沿岸有固定放飞点，纸鸢与牵线共用一个锚点，各条尾带分别随风起伏。
 const pi = Math.PI;
@@ -267,7 +267,7 @@ export function dayLife(ctx, root) {
     const p = ctx.camera.position;
     if (time >= check) {
       check = time + 0.5;
-      clear = !/storm|seafog|drizzle/.test(ctx.weather?.get?.().kind || '') && !ctx.indoor?.state?.().on;
+      clear = !/storm|seafog|drizzle|rain|thunder/.test(ctx.weather?.get?.().kind || '') && !ctx.indoor?.state?.().on;
     }
     const ok = day && clear && !(ctx.weather?.rain > 0.12);
     if (ok === active && time < next) return;

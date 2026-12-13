@@ -5,13 +5,50 @@
 //   屋顶遮雨：下雨时从镜头头顶往下拍一张 64×64 米、64×64 的「最高面高度图」（只画高度、不更新阴影和矩阵、不画全城铺开的实例网格（树、路灯、路桩），2～4 毫秒；只在镜头走出 12 米时重拍，站着不动不拍），
 //   雨丝落到屋顶 / 骑楼 / 桥 / 室内天花板以下就不画 → 屋里不下雨、窗外照样看得到雨，没有一刀切的断面；在地下（地铁站）整个不画。
 //   高度图拍不了的时候退回：进屋（avatar 判断的室内、室内模式）时镜头 6 米内不画、6～10 米慢慢淡出。
-// 声音：网页音频现场合成（一段 2 秒白噪声循环 → 滤波），不下载素材；跟手机「声音」开关走；进屋雨声变闷变小。
-//   雨声 = 高通 + 低通的噪声（暴雨更亮更响）；风声 = 带通噪声、频率和音量慢慢起伏（暴雨才明显）；雷声 = 低通噪声包络，闪电后 0.8～3 秒到。
-// 闪电：暴雨时 6～16 秒一次，曝光和天空连闪两下（scenery.setFlash）。
+// 声音采用已有环境实录，随游戏静音设置、室内遮挡和天气变化。
+// 闪电：雷雨时 6～16 秒一次，曝光和天空连闪两下（scenery.setFlash）。
 // 第 ④ 步：路人打伞（一组实例的伞面 + 一组伞柄，跟着 ctx.peds 走，只给镜头 90 米内的人打，最多 160 把）；
 //   车内驾驶座视角（drive.js 的 ctx.inCabin）下雨时挡风玻璃下沿两根雨刷来回刮（小雨慢、带停顿，暴雨快）。
 export function makeWeatherFX(ctx, W, scenery) {
   const {THREE} = ctx;
+  const classic=new URLSearchParams(location.search).has('oldrain');
+  // 在入口、雨篷、室内停留时，行人和主角的伞与雨声使用同一个遮雨判断。
+  function sheltered(x,y,z) {
+    if(ctx.dijingHall?.inside(x,z,y)||ctx.ground(x,z)>y+1.2)return true;
+    const size=ctx.W.chunk;
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+      const key=(Math.floor(x/size)+i)+','+(Math.floor(z/size)+j);
+      const faces=ctx.city?.CK.get(key)?.streetFaces;
+      if(!faces)continue;
+      for(const f of faces){
+        if(!f.retail||y<f.g-.55||y>f.g+1.1)continue;
+        const dx=x-f.x,dz=z-f.z,d=dx*f.nx+dz*f.nz;
+        if(d>-.08&&d<1.19&&Math.abs(dx*f.nz-dz*f.nx)<f.len*.5)return true;
+      }
+    }
+    const p=ctx.__P;
+    if(p&&Math.abs(x-p.x)+Math.abs(z-p.z)<1.2&&indoorNow())return true;
+    return false;
+  }
+  // 后轮两侧的细雾共用一个点批次，纯视觉表现，不参与车体碰撞。
+  const nMist=104,particles=new THREE.BufferGeometry(),drops=new THREE.BufferAttribute(new Float32Array(nMist*3),3);
+  particles.setAttribute('position',drops);
+  const spray=new THREE.Points(particles,new THREE.PointsMaterial({size:.067,color:0xb9d9eb,opacity:.47,transparent:true,depthWrite:false}));
+  spray.frustumCulled=false;spray.visible=false;spray.name='轮胎水雾';ctx.scene.add(spray);
+  function wheelMist(rn,t) {
+    const s=ctx.drive?.S;
+    spray.visible=!!(s&&rn>.11&&ctx.getMode()==='drive'&&Math.abs(s.v)>2.2&&!s.air&&!ctx.cutscene);
+    if(!spray.visible)return;
+    spray.position.set(s.x,s.y+.09,s.z);spray.rotation.y=s.yaw;
+    const speed=Math.min(Math.abs(s.v)/17,1.25);
+    spray.material.opacity=Math.min(.57,rn*speed*.74);
+    for(let i=0;i<nMist;i++){
+      const phase=(t*2.6+i*.618)%1;
+      const side=i%2?1:-1;
+      drops.setXYZ(i,side*(.79+phase*(.48+.29*Math.sin(i*73))),phase*(1-phase)*speed*(.98+.54*Math.sin(i*43)),(s.v<0?1:-1)*(1.42+phase*2.95*speed));
+    }
+    drops.needsUpdate=true;
+  }
   // ---------------- 雨丝 ----------------
   const N = 6000, R = 16, H = 22;
   const base = new THREE.PlaneGeometry(1, 1).translate(0, .5, 0);
@@ -33,7 +70,7 @@ void main(){
   if(ru.x>0.&&ru.x<1.&&ru.y>0.&&ru.y<1.&&p0.y<texture2D(uRoof,ru).r+.15){gl_Position=vec4(2.,2.,2.,1.);vA=0.;vX=0.;return;}}   // 头顶有遮挡：不下
  vec3 vd=normalize(p0-cameraPosition),sd=normalize(cross(d,vd));
  float cd=length(p0-d*uLen*.5-cameraPosition);                       // 雨丝中点离镜头多远
- vec3 p=p0+sd*position.x*.035*mix(.35,1.,smoothstep(1.,4.,cd))-d*position.y*uLen;   // 贴着镜头的变细
+ vec3 p=p0+sd*position.x*.0145*mix(.35,1.,smoothstep(1.,4.,cd))-d*position.y*uLen*(.53+.54*aOff.x);   // 贴着镜头的变细
  float r=length(p0.xz-uCam.xz);
  vA=(1.-smoothstep(.65*uR,uR,r))*smoothstep(1.2,3.2,cd)*mix(1.,smoothstep(6.,10.,r),uIn);   // 远处淡出；离镜头 3.2 米内淡出、1.2 米内不画（总策划：贴脸的几根像灰色粗棍子）；屋里 6～10 米淡出
  vX=position.x*2.;
@@ -63,9 +100,17 @@ void main(){
     if (!P || !P.length || k <= 0 || !pedH || (pedRef && !pedRef.visible)) {umb.count = stick.count = 0; return;}
     const cam = ctx.camera.position; let n = 0;
     for (const p of P) {
-      if (n >= NU) break; const dx = p.x - cam.x, dz = p.z - cam.z; if (dx * dx + dz * dz > 8100) continue;
+      if (n >= NU) break; if(ctx.streetPeople?.pool?.live.has(p))continue; const dx = p.x - cam.x, dz = p.z - cam.z; if (dx * dx + dz * dz > 8100) continue;
       if (p.__u === undefined) p.__u = Math.random(); if (p.__u > k) continue;
-      const y = pedY(p) + pedH * (p.sc || 1) + .1 + .03 * Math.sin(t * 5 + p.__u * 40);
+      const ground=pedY(p);
+      // 遮雨结果在近处缓存约半步。远处路人只绘制简化伞，不每帧查找雨篷。
+      if(dx*dx+dz*dz<36*36){
+        if(p._dryUntil===undefined||p._dryUntil<t||p._dryUntil>t+.36){
+          p._dry=sheltered(p.x,ground,p.z);p._dryUntil=t+.22+p.__u*.12;
+        }
+        if(p._dry)continue;
+      }
+      const y = ground + pedH * (p.sc || 1) + .1 + .03 * Math.sin(t * 5 + p.__u * 40);
       uq.setFromEuler(ue.set(.08 * Math.sin(t * 2.3 + p.__u * 17), p.__u * 6.3, .08 * Math.cos(t * 1.9 + p.__u * 23)));
       um.compose(uv.set(p.x, y, p.z), uq, us); umb.setMatrixAt(n, um); stick.setMatrixAt(n, um); umb.setColorAt(n, UCOL[Math.floor(p.__u * 977) % UCOL.length]); n++;
     }
@@ -122,7 +167,8 @@ void main(){
 
   function tick(dt) {
     dt = Math.min(dt, .25);
-    const p = W.rawParams(), rn = p.rain, cam = ctx.camera, ug = under(), ind = indoorNow();
+    const p = W.rawParams(), rn = p.rain, cam = ctx.camera, ug = under(), ind = indoorNow()||ctx.dijingHall?.inside(cam.position.x,cam.position.z,cam.position.y);
+    wheelMist(ug||ind||classic||W.sand()?0:rn,RU.uT.value);
     inK += ((ind ? 1 : 0) - inK) * Math.min(1, dt * 3);
     // 雨丝
     rain.visible = rn > .01 && !ug && !W.sand();
@@ -130,18 +176,18 @@ void main(){
       RU.uCam.value.copy(cam.position); RU.uT.value += dt; RU.uRain.value = Math.min(1, rn * 1.05);
       instT += dt; if (Math.hypot(cam.position.x - roofC.x, cam.position.z - roofC.y) > 12 || Math.abs(cam.position.y - roofY) > 20) {roofY = cam.position.y; captureRoof(cam.position);}
       RU.uIn.value = RU.uRoofOn.value > .5 ? 0 : inK;
-      RU.uSpd.value = 9 + 6 * rn; RU.uLen.value = .55 + .6 * rn; RU.uWind.value.set(.6 + 2.6 * rn * rn, .3 + 1.2 * rn * rn);
+      RU.uSpd.value = 9 + 6 * rn; RU.uLen.value = classic?.55+.6*rn:.155+.31*rn; RU.uWind.value.set(.6 + 2.6 * rn * rn, .3 + 1.2 * rn * rn);
       const F = ctx.scene.fog; if (F) RU.uCol.value.copy(F.color).multiplyScalar(1.15).addScalar(.06 + .5 * flashV(flashT));
-      RU.uA.value = .3 + .3 * rn;
+      RU.uA.value = classic?.3+.3*rn:.31+.16*rn;
     }
     umbrellas(ug || W.sand() ? 0 : rn, RU.uT.value || 0); wipers(ug ? 0 : rn, dt);
     // 闪电（暴雨，雨量大于 0.75）
     if (flashT >= 0) {flashT += dt; if (flashT > 1.2) flashT = -1;}
-    if (rn > .75 && !W.sand()) {nextBolt -= dt; if (nextBolt <= 0) {nextBolt = 6 + Math.random() * 10; flashT = 0; boom = .8 + Math.random() * 2.2; boomK = .6 + Math.random() * .4;}}
+    if (rn > .75 && W.get().kind==='thunder' && !W.sand()) {nextBolt -= dt; if (nextBolt <= 0) {nextBolt = 6 + Math.random() * 10; flashT = 0; boom = .8 + Math.random() * 2.2; boomK = .6 + Math.random() * .4;}}
     if (boom >= 0) {boom -= dt; if (boom < 0) thunder(boomK * (ind ? .6 : 1));}
     scenery.setFlash(flashV(flashT) * (ind ? .45 : 1) * (ug ? 0 : 1));
-    ctx.fieldRain=ug ? 0 : rn;
+    ctx.fieldRain=ug ? 0 : rn*(1-.65*inK);
   }
   (ctx.onFrame = ctx.onFrame || []).push(tick);
-  return {rain, captureRoof, state: () => ({roof: RU.uRoofOn.value, rain: rain.visible, indoor: inK, under: under(), audio: ctx.fieldAudio?.state()?.context==='running', flash: flashT})};
+  return {rain, captureRoof, sheltered, state: () => ({roof: RU.uRoofOn.value, rain: rain.visible, indoor: inK, under: under(), audio: ctx.fieldAudio?.state()?.context==='running', flash: flashT})};
 }
