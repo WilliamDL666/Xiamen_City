@@ -1,8 +1,8 @@
 // 景点导览（参考「城市沙盘」那种做法）：左边分片区的景点列表 + 搜索，点一个镜头飞过去，右边出景点卡片；
 // 俯瞰时地标上方浮着带编号的白色标签，点标签也能打开卡片。
 // 坐标都来自 OSM（地图数据里的地名点）或游戏里已有的落脚点；简介只写公开的常识性事实，不放照片。
-import {ENTRANCES} from './entrances.js?v=876';
-import {SPOT_ART} from './ui_art.js?v=876';   // UI设计 12-03：用户生成的景点卡图（assets/ui/spot/<缩写>.jpg）
+import {ENTRANCES} from './entrances.js?v=877';
+import {SPOT_ART} from './ui_art.js?v=877';   // UI设计 12-03：用户生成的景点卡图（assets/ui/spot/<缩写>.jpg）
 export function makeGuide(ctx, api) {
   const {THREE, W, ground} = ctx;
   const spot = n => (ctx.spots || []).find(s => s.name === n);
@@ -99,6 +99,12 @@ export function makeGuide(ctx, api) {
   if(!/[?&](oldcivic|notyzx)\b/.test(location.search)) IT.push({k:IT.length,no:'体',n:'厦门市体育中心',cat:'城区',x:1380.6,z:-5082.7,dist:366,nostamp:true,landing:{x:1414,z:-4969,yaw:-2.854},d:'从南侧马拉松门进入田径场，穿过跑道到足球场。东边是综合健身馆，西侧广场晚上可以跳舞。'});
   if(ctx.civic) IT.push({k:IT.length,no:'文',n:'厦门文化艺术中心',cat:'城区',x:1422,z:-5496,dist:490,nostamp:true,landing:{x:1552,z:-5533,yaw:-1.294},d:'体育路 95 号，沿东西向白色连廊散步，看看图书馆、博物馆、文化馆与科技馆。馆内暂未开放。'});
   if(!new URLSearchParams(location.search).has('oldbeach'))IT.push({k:IT.length,no:'椰',n:'椰风寨',cat:'海边 · 环岛路',x:7503,z:-796,dist:225,nostamp:true,landing:{x:7503,z:-796,yaw:.802-Math.PI},d:'沿海滩散步，在潮汐咖啡点一份椰香拿铁。在咖啡厅旁借电动车或沙滩摩托，沿木栈桥走到尽头按 F 登艇。'});
+  for(const [no,n,x,z,d] of [
+    ['阅','厦大 · 图书馆',191,230.23,'从南门走进地方文献阅览室，在桌边按 F 自习。'],
+    ['食','厦大 · 南光餐厅',481.36,601.84,'进门沿中央过道到窗口打饭。'],
+    ['宿','厦大 · 芙蓉二宿舍',534.57,414.42,'四人间的 4 号床可以午睡，桌前可以自习。'],
+    ['课','厦大 · 嘉庚三教室',182,385.69,'进入阶梯教室，走到座位边上课。']
+  ])IT.push({k:IT.length,no,n,x,z,d,cat:'厦大 · 南普陀',dist:160,nostamp:true,landing:{x,z,yaw:Math.PI}});
   for(const s of ctx.atlas?.sites||[])IT.push({k:IT.length,no:s.tag,n:s.title,cat:s.cat||'城区',x:s.x,z:s.z,dist:160,nostamp:true,landing:s.land,d:s.desc});
   // ---------------- 样式 ----------------
   const st = document.createElement('style');

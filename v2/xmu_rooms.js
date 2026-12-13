@@ -5,8 +5,9 @@
 // 两个室内是「口袋房间」：盖在门口附近空地的地面以下 28 米（城市里看不见），进出门都是传送；
 //   地面、墙、家具碰撞走 ctx.surfaces / ctx.blockers，ctx.freeZones 让镜头自动切第一人称；房间只在人进去时才显示、点灯
 // 题库只用核实过的校史：1921 年陈嘉庚创办、校训「自强不息，止于至善」、鲁迅 1926 年来厦大任教、建南大会堂 1954 年落成（人民政协网 2014-11-13）
+import {addStudy,campusEdge} from './academy.js?v=877';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=876';
+import {makeFolk} from './toyfolk.js?v=877';
 
 const FONT = '"PingFang SC","Microsoft YaHei",sans-serif';
 const QUIZ = [
@@ -84,11 +85,11 @@ export function makeXmuRooms(ctx, B) {
     (ctx.freeZones = ctx.freeZones || []).push((x, z, y) => {const u = x - ox, v = z - oz; return inRect(u, v) && y > Y0 - 2 && y < Y0 + o.H + 1;});
     R.enter = (back) => {
       if (!R.grp) {R.grp = new T.Group(); R.grp.position.set(ox, Y0, oz); R.grp.visible = false; scene.add(R.grp); o.build(R.grp, R);}
-      const P = ctx.__P; R.back = back; const [u, v, yaw] = o.spawn;
+      const P = ctx.__P; R.back = Math.hypot(P.x-back.x,P.z-back.z)<5 ? {...back,x:P.x,z:P.z,y:P.y} : back; const [u, v, yaw] = o.spawn;
       P.x = ox + u; P.z = oz + v; P.y = Y0 + o.floor(u, v) + .05; P.vy = 0; P.air = false; P.yaw = yaw; P.pitch = 0;
       o.onEnter && o.onEnter(R);
     };
-    R.leave = () => {const P = ctx.__P, b = R.back; R.seat = null; if (!b) return; P.x = b.x; P.z = b.z; P.y = ctx.ground(b.x, b.z) + .1; P.vy = 0; P.air = false; P.yaw = b.yaw; P.pitch = 0;};
+    R.leave = () => {const P = ctx.__P, b = R.back; R.seat = null; if (!b) return; P.x = b.x; P.z = b.z; P.y = b.y ?? (ctx.ground(b.x, b.z) + .1); P.vy = 0; P.air = false; P.yaw = b.yaw; P.pitch = 0;};
     rooms.push(R); return R;
   }
   const backOf = (b, lx, lz) => {const [x, z] = toW(b, lx, lz); return {x, z, yaw: b.face};};
@@ -158,6 +159,13 @@ export function makeXmuRooms(ctx, B) {
         for (const [x, y, s] of [[300, h * .7, 1], [420, h * .66, .8], [700, h * .76, 1.1]]) {q.fillStyle = '#16161a'; q.beginPath(); q.ellipse(x, y, 26 * s, 11 * s, 0, 0, 6.3); q.fill(); q.lineWidth = 6 * s; q.strokeStyle = '#16161a'; q.beginPath(); q.moveTo(x + 14 * s, y - 4); q.quadraticCurveTo(x + 30 * s, y - 30 * s, x + 20 * s, y - 40 * s); q.stroke(); q.fillStyle = '#c0392b'; q.fillRect(x + 14 * s, y - 44 * s, 10 * s, 5 * s);}
       });
       K.plane(texMat(view, true), 1.8, 1.8, 13.4, 22, 11, Math.PI);
+      for(const {u0,v0,c} of BEDS){
+        for(let j=0;j<6;j++)K.box('#e1e8e6',u0+.06,1.861,v0+.61+.213*j,u0+.89,1.865,v0+.64+.213*j);
+        K.box(c,u0+.14,1.81,v0+.195,u0+.86,1.913,v0+.235);
+        const x=u0+.35;
+        K.cyl('#d79563',x,.76,v0+.63,.069,.122);
+        for(let j=0;j<5;j++)K.cyl('#54985a',x+.039*Math.sin(j),.877,v0+.63+.034*Math.cos(j),.027,.082+j*.019,6,.007);
+      }
       K.done(g);
       fan = new T.Group(); fan.position.set(1.8, 2.75, 3.55); const fm = new T.MeshStandardMaterial({color: '#e8e8e8'}); fm.userData.toy = true;
       fan.add(new T.Mesh(new T.CylinderGeometry(.1, .12, .12, 10), fm)); const rod = new T.Mesh(new T.CylinderGeometry(.02, .02, .25, 6), fm); rod.position.y = .18; fan.add(rod);
@@ -225,10 +233,15 @@ export function makeXmuRooms(ctx, B) {
       for (let i = 0; i < NR; i++) {const y = (i + 1) * RH, v0 = ROW0 + i * RP;
         for (const [a, b] of BLK) {K.box(WOOD, a, y + .72, v0 + .1, b, y + .76, v0 + .5); K.box('#7a5636', a, y + .3, v0 + .45, b, y + .72, v0 + .5);
           for (let k = 0; k < 10; k++) {const u = a + .35 + k * .7; K.box(SEAT, u - .24, y + .42, v0 + .8, u + .24, y + .48, v0 + 1.2); K.box(SEAT, u - .24, y + .48, v0 + 1.18, u + .24, y + .95, v0 + 1.24);}}}
+      for(let row=0;row<NR;row++)for(const [a] of BLK)for(let j=0;j<10;j++){
+        if((row+j)%3===0)continue;
+        const u=a+.34+j*.7,y=(row+1)*RH+.762,z=ROW0+row*RP+.28;
+        K.box('#f9eed9',u-.16,y,z-.12,u+.16,y+.018,z+.12);
+        K.box('#405f77',u-.004,y+.018,z-.12,u+.004,y+.02,z+.12);
+        K.cyl('#6ca395',u+.227,y,z,.038,.18);
+      }
       // 老师（讲台上）
-      const tm = new T.MeshStandardMaterial({color: '#3c4a5c'}); tm.userData.toy = true; const hm = new T.MeshStandardMaterial({color: '#f0c9a0'}); hm.userData.toy = true;
-      const tb = new T.Mesh(new T.CylinderGeometry(.22, .26, 1.15, 10), tm); tb.position.set(6.6, .3 + .58, 1.6); g.add(tb);
-      const th = new T.Mesh(new T.SphereGeometry(.17, 12, 10), hm); th.position.set(6.6, .3 + 1.32, 1.6); g.add(th);
+      makeFolk(T).crowd(g,[{x:6.6,y:.31,z:1.6,v:4}]);
       for (let k = 0; k < 3; k++) K.box({k: 'llamp', m: new T.MeshStandardMaterial({color: '#ffffff', emissive: '#fff6dd', emissiveIntensity: 1.2})}, 2 + k * 5.5, 7.1, 6, 4 + k * 5.5, 7.2, 16);
       K.done(g);
       // 来上课的同学：200 个座位坐了七十来个（Q 版小人，坐姿朝 +z，转过来面朝黑板）
@@ -268,12 +281,21 @@ export function makeXmuRooms(ctx, B) {
 
   // ================= 门口：进出 =================
   const DOORS = [];
+  const {meal,read}=addStudy(ctx,pocket,openMenu);
+  campusEdge(ctx);
+  if(B.lib_main?.door){
+    const [x,z]=B.lib_main.door;
+    DOORS.push({x,z,r:4.5,t:'进图书馆',s:'地方文献阅览室 · 自习',go:()=>read.enter({x,z,yaw:B.lib_main.face})});
+  }
   for (const k of ['fr_1', 'fr_2', 'fr_3', 'fr_4']) if (B[k]?.door) {const b = B[k], name = {fr_1: '芙蓉一', fr_2: '芙蓉二', fr_3: '芙蓉三', fr_4: '芙蓉四'}[k];
     DOORS.push({x: b.door[0], z: b.door[1], r: 3.2, t: `进${name}宿舍`, s: '上楼去 312 室（四人间）', go: () => {dorm.bname = name; const [x, z] = b.door; dorm.enter({x, z, yaw: b.face});}});}
   if (jc) for (const sx of [-1, 1]) {const [x, z] = toW(jc, sx * 31.5, 0); DOORS.push({x, z, r: 3.2, t: '进嘉庚三阶梯教室', s: '上课答题小游戏', go: () => lec.enter({x, z, yaw: jc.face + sx * Math.PI / 2})});}
-  if (B.ng_canteen?.door) {const [x, z] = B.ng_canteen.door; DOORS.push({x, z, r: 4.0, t: '进南光餐厅打饭', s: '沙茶面 · 海蛎煎 · 卤肉饭 · 花生汤', go: openMenu});}
+  if (B.ng_canteen?.door) {const [x, z] = B.ng_canteen.door; DOORS.push({x, z, r: 4.0, t: '进南光餐厅打饭', s: '沙茶面 · 海蛎煎 · 卤肉饭 · 花生汤', go: ()=>meal.enter({x,z,yaw:B.ng_canteen.face})});}
 
   let cur = null, uiT = 0;
+  pr.style.pointerEvents='auto';pr.style.cursor='pointer';
+  pr.onclick=()=>{if(walkMode()&&!modal){if(lec.seat)window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyF'}));else cur?.go();}};
+  (ctx.fTake??=[]).push(()=>!!(walkMode()&&(cur||modal||lec.seat)));
   addEventListener('keydown', e => {
     if (e.code !== 'KeyF' || e.repeat || modal || !walkMode() || !ctx.__P) return;
     if (lec.seat) {e.stopImmediatePropagation(); e.preventDefault(); const s = SEATS[lec.seat.i], P = ctx.__P, au = s.u < 9 ? (s.u < 4.7 ? .7 : 9) : (s.u > 13.3 ? 17.3 : 9);
@@ -294,7 +316,7 @@ export function makeXmuRooms(ctx, B) {
     uiT -= dt; if (uiT > 0) return; uiT = .12;
     cur = null; if (!walkMode() || modal) {show(''); return;}
     if (lec.seat) {cur = null; show('起身', quiz ? '' : '回到走道'); return;}
-    for (const R of [dorm, lec]) if (R.inside) {const [u, v] = R.toL(P.x, P.z);
+    for (const R of rooms) if (R.inside) {const [u, v] = R.toL(P.x, P.z);
       for (const a of R.acts || []) if (u > a.u[0] && u < a.u[1] && v > a.v[0] && v < a.v[1]) {cur = a; show(a.t, a.s); return;}
       if (R === lec) {const r = rowOf(v); const aisle = !BLK.some(([a, b]) => u > a && u < b);
         if (aisle && r >= 0 && r < NR) {const i = nearSeat(u, v); if (i >= 0) {cur = {go: () => {lec.seat = {i}; P.yaw = Math.PI; P.pitch = -.08; startQuiz();}}; show('入座上课', `第 ${r + 1} 排 · 课堂小测 5 题`); return;}}}
@@ -302,5 +324,6 @@ export function makeXmuRooms(ctx, B) {
     for (const d of DOORS) if (Math.hypot(P.x - d.x, P.z - d.z) < d.r) {cur = d; show(d.t, d.s); return;}
     show('');
   });
-  ctx.xmuRooms = {dorm, lec, DOORS, openMenu, startQuiz, SEATS};
+  ctx.learning={inside:()=>rooms.some(r=>r.inside)};
+  ctx.xmuRooms = {dorm, lec, meal, read, DOORS, openMenu, startQuiz, SEATS};
 }

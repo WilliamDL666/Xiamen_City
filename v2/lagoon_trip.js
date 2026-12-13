@@ -1,4 +1,4 @@
-import {makeLagoonYacht} from './lagoon_yacht.js?v=876';
+import {makeLagoonYacht} from './lagoon_yacht.js?v=877';
 
 // 椰风寨码头。位置以 s、t 米计，t 轴朝海，船上行走和驾驶共用玩家及摄像机。
 export function makeLagoonTrip(ctx){

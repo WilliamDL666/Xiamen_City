@@ -384,7 +384,7 @@ export function kitchen(T){
     else if(kind==='soup')noodles(0,0,0);
     else ({meat,fish:seafood,drink:tea,coffee:latte,dimsum:dim,burger,fries,noodle:noodles}[kind]||dim)(0,0,0);
   }
-  return {mesh,dress,order,tea,latte,pastry,machine,box,tube,oval,turn};
+  return {mesh,dress,order,noodles,tea,latte,pastry,machine,box,tube,oval,turn};
 }
 export function plated(T,kind,name=''){
   if(classic)return null;
