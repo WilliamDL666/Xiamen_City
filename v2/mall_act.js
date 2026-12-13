@@ -1,5 +1,5 @@
-import {shopArt,mini} from './scene_icons.js?v=858';
-import {itemArt,itemPic} from './item_art.js?v=858';
+import {shopArt,mini} from './scene_icons.js?v=859';
+import {itemArt,itemPic} from './item_art.js?v=859';
 // ---------- 商场店里能交互（生图建模 2026-12-10，总策划转用户：「商场里的影城，电玩城，餐厅什么的都需要可以交互的」）----------
 // 范围：万象城、SM 一期、SM 二期所有能走进去的店。宿主（mixc_in.js / sm_in.js / sm2_in.js）把店的位置交过来，这里统一做：
 //   · 门口和店里的提示「按 E · 点餐 / 买票 / 买币 / 抓娃娃 / 逛逛」，按 E 弹出这家店的面板（和电梯楼层面板同一套 .xmgate 样式，数字键或点按钮）
@@ -11,8 +11,8 @@ import {itemArt,itemPic} from './item_art.js?v=858';
 //   · 商店：服装、运动店买了当场穿上（ctx.wear.set）并进背包；周大福首饰、超市零食日用品进背包（能吃的直接走 food）
 // 宿主坐标：spots 全在宿主本地坐标（toW 换到世界），y 是本地楼面高度；F = {ox, oz, tx, tz, nx, nz}，n 朝店里，店的范围 u ∈ [u0, u1]、v ∈ [v0, v1]
 // 调试：ctx.mallAct = {list(), run(i)}（qa 用来逐家按一遍）
-import {makeRacer} from './pcgame.js?v=858';
-import {makePlayer, filmList} from './media.js?v=858';
+import {makeRacer} from './pcgame.js?v=859';
+import {makePlayer, filmList} from './media.js?v=859';
 
 const FONT = '"Microsoft YaHei","PingFang SC","SimHei",sans-serif';
 const F_ = (n, p, st, dish, id) => ({n, p, st, dish, kind: 'food', id});

@@ -1,6 +1,6 @@
-import {faceProfile} from './figure_profiles.js?v=858';
-import { collectible, portrait } from './figure_portrait.js?v=858';
-import { softFigure, bodyHeight, stretch, shoulder, locks, mitten } from './figure_finish.js?v=858';
+import {faceProfile} from './figure_profiles.js?v=859';
+import { collectible, portrait } from './figure_portrait.js?v=859';
+import { softFigure, bodyHeight, stretch, shoulder, locks, mitten } from './figure_finish.js?v=859';
 // 玩家手办，单位米，朝 +Z。服饰仍从捏脸目录取款式和颜色，不更改存档格式。
 const materials = new WeakMap();
 const PI = Math.PI,
@@ -811,7 +811,7 @@ export function bindFigure(T, source, parts, look) {
 }
 
 // t 为步态相位或动作秒数，s 为方向盘/车把转角。
-function pose(r, name, t = 0, s = 0) {
+export function pose(r, name, t = 0, s = 0) {
   const run = name === 'run',
     moving = run || name === 'walk',
     bike = name === 'bike',
