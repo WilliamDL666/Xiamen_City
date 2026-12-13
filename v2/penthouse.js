@@ -1,9 +1,9 @@
-import {skyLifts, makeSkyGarage} from './sky_lifts.js?v=863';
-import {fitted, fit, seal} from './interior_fit.js?v=863';
-import {renewed,bedroom,cinema} from './room_studio.js?v=863';
-import {crafted,finish} from './home_craft.js?v=863';
-import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=863';
-import {homeMirror} from './home_mirror.js?v=863';
+import {skyLifts, makeSkyGarage} from './sky_lifts.js?v=864';
+import {fitted, fit, seal} from './interior_fit.js?v=864';
+import {renewed,bedroom,cinema} from './room_studio.js?v=864';
+import {crafted,finish} from './home_craft.js?v=864';
+import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=864';
+import {homeMirror} from './home_mirror.js?v=864';
 // ---------- 帝景苑最高那栋：顶层整层一户的大平层（坐电梯上去，第一人称走进去，屋里很多东西能按 F 互动）----------
 // 参照（必应图片里的帝景苑室内照片）：
 //   · CCD「福建豪宅 厦门帝景苑 713㎡ 大平层」：暖米色石材、客厅大圆形吊顶 + 环形吊灯、弧形灰沙发、圆茶几圆地毯、落地玻璃看海
@@ -14,8 +14,9 @@ import {homeMirror} from './home_mirror.js?v=863';
 // 平面在自己的坐标里：x 横向，z 朝海为正，y 从地板算起；整组按塔楼位置、朝海方向摆到世界里。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {buildUpper} from './penthouse_up.js?v=863';
-import {makePlayer, filmList} from './media.js?v=863';   // 影音室放片（玩法设计）
+import {makeDijingHall} from './dijing_hall.js?v=864';
+import {buildUpper} from './penthouse_up.js?v=864';
+import {makePlayer, filmList} from './media.js?v=864';   // 影音室放片（玩法设计）
 
 export function makePenthouse(ctx, T) {
   // 传送到门口时可能抢先执行后台任务，不能再注册第二组电梯按键和车库。
@@ -842,13 +843,16 @@ export function makePenthouse(ctx, T) {
     bm(new THREE.BoxGeometry(9, .45, 4.2).translate(dX, gy + 4.6, dZ + 2.1), whiteM);
     bm(new THREE.BoxGeometry(9.06, .12, 4.26).translate(dX, gy + 4.36, dZ + 2.1), brassM);
     for (const sd of [-1, 1]) bm(new THREE.CylinderGeometry(.16, .16, 4.4, 12).translate(dX + sd * 4.1, gy + 2.2, dZ + 3.9), brassM);
+    if(new URLSearchParams(location.search).has('oldhall')){
     bm(new THREE.BoxGeometry(6, 3.8, .12).translate(dX, gy + 1.9, dZ + .06), M({color: '#f3dcae', emissive: '#ffcf8a', emissiveIntensity: .6, roughness: .2, metalness: .3, envMapIntensity: 1}));
     for (let k = -2; k <= 2; k++) bm(new THREE.BoxGeometry(.08, 3.8, .16).translate(dX + k * 1.5, gy + 1.9, dZ + .1), brassM);
+    }
     const sc = document.createElement('canvas'); sc.width = 512; sc.height = 96; const q = sc.getContext('2d'); q.fillStyle = '#2b2a28'; q.fillRect(0, 0, 512, 96); q.fillStyle = '#e3c27a'; q.font = 'bold 64px "KaiTi","STKaiti","Microsoft YaHei",serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('帝 景 苑', 256, 50);
     const st_ = new THREE.CanvasTexture(sc); st_.colorSpace = THREE.SRGBColorSpace;
     bm(new THREE.PlaneGeometry(4.2, .8).translate(dX, gy + 4.6, dZ + 4.22), M({map: st_, emissive: '#ffffff', emissiveMap: st_, emissiveIntensity: .4, envMapIntensity: 1}));}
   const NF = Math.max(30, Math.round((Yf - g) / 3.2) + 1);
-  ctx.spots && ctx.spots.push({name: '帝景苑', sub: `鹭江道 · 大堂门口按 F 坐电梯上 ${NF} 楼顶层大平层`, x: standPt[0], z: standPt[1], yaw: Math.atan2(door[0] - standPt[0], door[1] - standPt[1])});
+  const hall=new URLSearchParams(location.search).has('oldhall')?null:makeDijingHall(ctx,{L2W,W2L,dX,dZ,gy,TH,NF});
+  ctx.spots && ctx.spots.push({name: '帝景苑', sub: '湖滨南路 · 穿过大堂去两侧观光梯', x: standPt[0], z: standPt[1], yaw: Math.atan2(door[0] - standPt[0], door[1] - standPt[1])});
 
   // =================== 声音：钢琴（合成）、黑胶背景音乐 ===================
   let AC = null; const ac = () => {if (!AC) {try {AC = new (window.AudioContext || window.webkitAudioContext)();} catch (e) {}} if (AC && AC.state === 'suspended') AC.resume(); return AC;};
@@ -935,7 +939,7 @@ export function makePenthouse(ctx, T) {
       seat({kind: 'sit', x: TTX - .6, z: TTZ - .95, dy: -.6, face: [.3, 1], pitch: -.35, out: [TTX - .6, TTZ - 1.7]});
       if (window.xmUI && xmUI.hold) xmUI.hold('tea'); if (ctx.panelMode) ctx.panelMode('tea', true);   // 玩法设计：C 模式藏底栏、右侧 HUD（jobs.js）
         // UI设计 12-03：小游戏开着时弹窗排队、教学卡藏起来
-      import('./tea.js?v=863').then(m => m.openTea({scene: true, tea: '安溪铁观音', toast, onEnd: g => {
+      import('./tea.js?v=864').then(m => m.openTea({scene: true, tea: '安溪铁观音', toast, onEnd: g => {
         if (window.xmUI && xmUI.release) xmUI.release('tea'); if (ctx.panelMode) ctx.panelMode('tea', false);
         if (g.quit) {toast('这泡不泡了', `做完 ${g.steps || 0} 步 · ${g.score || 0} 分 · 不算数 · F 起身`); return;}
         ctx.emit?.('play_result', {id: 'tea', score: g.score});
@@ -975,9 +979,9 @@ export function makePenthouse(ctx, T) {
     toast('帝景苑 · '+home.n,'电梯门前按 F 下楼 · P 去空中车库');
   }
   function enterLobby() {
-    ctx.teleport(...standPt,TH);
+    ctx.teleport(...(hall?.landing||standPt),TH);
     Object.assign(P_(),{pitch:0,air:false,vy:0,jT:0});
-    toast('帝景苑 · 大堂','鹭江道');
+    toast('帝景苑 · 大堂','湖滨南路 · 直行可回到室外');
   }
   function liftGo(dir) {
     const from = dir>0 ? lobby : (P_().y>Yf+U0-.8 ? {...home,f:NF+1,y:Yf+U0} : home);
@@ -1013,6 +1017,7 @@ export function makePenthouse(ctx, T) {
     if (st) {getUp(); e.stopImmediatePropagation(); return;}
     if (cur) {if (locked(cur)) toast('帝景苑样板间 · 买下后可用', '¥6000 · 按 H 打开「房产」买下，就能用冰箱、影音室、电竞房，还能在这儿过夜'); else cur.act(); e.stopImmediatePropagation(); return;}
     if (lobbyNear) {liftGo(1); e.stopImmediatePropagation();}
+    else if(hall?.area(P_())==='desk'){hall.greet();e.stopImmediatePropagation();}
   }, true);
   addEventListener('keyup', e => {if (st && st.kind === 'pc' && UP) UP.key(e.code, false);}, true);
   (ctx.onWalk = ctx.onWalk || []).push(P => {
@@ -1085,6 +1090,12 @@ export function makePenthouse(ctx, T) {
       if (!cur && !lvl && diveT < 0 && nearPoolEdge(lx, lz) && fx_ > .3) cur = {label: () => ['跳进泳池', '水深 1.3 米'], act: () => {dive0 = {a: [lx, lz], b: [Math.min(px1 - 1, lx + 2.2), lz]}; diveT = 0; emit('dive');}};
       if (!lvl && inPool(lx, lz) && lz > pz0 + 1.6) {if (!poolTold && diveT < 0) {poolTold = true; toast('游泳池', '水深 1.3 米 · 从有扶手的那头台阶上岸');}} else if (!inPool(lx, lz)) poolTold = false;
       if (cur) {const [a, b] = cur.label(); showPrompt('F', a, locked(cur) ? LOCKTIP : b);} else showPrompt();
+    } else if(hall){
+      const zone=hall.area(P);
+      if(zone==='lift'){lobbyNear=true;showPrompt('F','观光电梯 · '+NF+' 楼住宅','P 前往空中车库');}
+      else if(zone==='desk')showPrompt('F','咨询礼宾管家','了解电梯和楼层');
+      else if(zone==='door')showPrompt('W','穿过自动门 · 帝景苑大堂','前台两侧为观光梯');
+      else showPrompt();
     } else if (Math.hypot(P.x - standPt[0], P.z - standPt[1]) < 6 && P.y < Yf - 50) {lobbyNear = true; showPrompt('F', `进帝景苑大堂 · 坐电梯上 ${NF} 楼`, '顶层整层大平层');}
     else showPrompt();
   });
