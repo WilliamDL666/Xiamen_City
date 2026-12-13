@@ -1,6 +1,6 @@
 // 游乐园的可乘设施。模型与轨迹共用坐标，乘坐时只驱动所在的那一台。
-import {fitout} from './arcade_kit.js?v=889';
-import {spire,pagoda} from './park.js?v=889';
+import {fitout} from './arcade_kit.js?v=890';
+import {spire,pagoda} from './park.js?v=890';
 const pi=Math.PI,TAU=pi*2,{sin,cos}=Math;
 const ink='#254258',ivory='#fff6dc',gold='#ffb837',red='#d44640',aqua='#1eafc2';
 const colors=[red,'#278aca',gold,'#913d75','#29826e','#ee7237'];
@@ -120,7 +120,7 @@ export function attraction(q,d){
   const root=mobile.flush();
   const pose=(u,l=0,camera=false)=>{
     const cam=q.ctx.camera,at=(a,b,c)=>new T.Vector3(q.s.X+x+a,q.s.Y+b,q.s.Z+z+c);
-    const a=u*TAU*(2+i%3),damp=sin(Math.PI*u),lift=Math.abs(sin(u*pi*4));
+    const a=u*TAU*3.5,damp=sin(Math.PI*u),lift=Math.abs(sin(u*pi*7));
     let p,look;
     if(track){
       const v=path.getPointAt(u%1),dir=path.getTangentAt(u%1),side=new T.Vector3(dir.z,0,-dir.x).normalize();
@@ -136,7 +136,7 @@ export function attraction(q,d){
       root.position.set(x,damp*(2.2+sin(a)),z);root.rotation.y=a;root.rotation.z=.103*sin(a)*damp;
       p=at(17*cos(a*.23),5+3*lift,17*sin(a*.23));look=at(0,3.82,0);
     }else if(k==='swing'){
-      root.position.set(x,14,z);root.rotation.x=sin(a)*1.34;
+      root.position.set(x,14,z);root.rotation.x=sin(a*2)*1.34;
       p=at(16,7+4*lift,8);look=at(0,10-5*cos(root.rotation.x),-6*sin(root.rotation.x));
     }else{
       root.position.set(x+l*4.87,3.39+.52*sin(31*u),z+5);
@@ -186,7 +186,7 @@ export function activities(ctx){
       const good=g.sequence[g.note]===n+1;
       g.hit=good;g.note++;g.l=n;
       if(good)g.score++;
-      g.msg=good?'接对了！':'刚才是「'+d.motifs[g.sequence[g.note-1]]+'」';
+      g.msg=good?(d.park===1?'点亮「'+d.motifs[n+1]+'」':'接对了！'):'刚才是「'+d.motifs[g.sequence[g.note-1]]+'」';
       if(g.note===g.sequence.length)result(g);return;
     }
     if(g.lane){g.l=n;return;}
@@ -253,7 +253,7 @@ export function activities(ctx){
     }else{
       const phase=u*7,step=Math.floor(phase),f=phase-step;
       const want=((step*2+d.i+Math.floor(step/3))%3)-1;
-      g.step=step;g.ready=f>.4&&f<.87;g.flash-=dt;
+      g.step=step;g.ready=d.k==='tower'?f>.68&&f<.985:d.k==='surf'?f>.24&&f<.68:f>.32&&f<.74;g.flash-=dt;
       g.jump=Math.max(0,g.jump-dt*1.36);
       g.roll+=(g.l-g.roll)*Math.min(1,dt*8);
       if(d.k==='surf')g.roll=sin(pi*g.jump);

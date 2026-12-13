@@ -5,9 +5,9 @@
 // 两个室内是「口袋房间」：盖在门口附近空地的地面以下 28 米（城市里看不见），进出门都是传送；
 //   地面、墙、家具碰撞走 ctx.surfaces / ctx.blockers，ctx.freeZones 让镜头自动切第一人称；房间只在人进去时才显示、点灯
 // 题库只用核实过的校史：1921 年陈嘉庚创办、校训「自强不息，止于至善」、鲁迅 1926 年来厦大任教、建南大会堂 1954 年落成（人民政协网 2014-11-13）
-import {addStudy,campusEdge,secondaryStudy} from './academy.js?v=889';
+import {addStudy,campusEdge,secondaryStudy} from './academy.js?v=890';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=889';
+import {makeFolk} from './toyfolk.js?v=890';
 
 const FONT = '"PingFang SC","Microsoft YaHei",sans-serif';
 const QUIZ = [
