@@ -1,5 +1,6 @@
-import {makeDrone} from './drone.js?v=872';
-import {makePostcards} from './postcards.js?v=872';
+import {audioOut} from './sound_desk.js?v=873';
+import {makeDrone} from './drone.js?v=873';
+import {makePostcards} from './postcards.js?v=873';
 // 拍照模式（外包任务书 2 · 2026-12-03；任务书 9 收尾：连弹窗一起藏、相册缩略图、G 九宫格）
 //   按 K 进/退出；1–4 切滤镜；G 九宫格；滚轮远近；空格拍照
 //   照片存 IndexedDB（库 xm_photos，最多 60 张，超了删最旧的）；手机「相册」App 读同一份库
@@ -121,12 +122,12 @@ function shutter() {
     const src = ac.createBufferSource(); src.buffer = buf;
     const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = 1.2;
     const g1 = ac.createGain(); g1.gain.setValueAtTime(.5, t); g1.gain.exponentialRampToValueAtTime(.001, t + .05);
-    src.connect(bp); bp.connect(g1); g1.connect(ac.destination); src.start(t);
+    src.connect(bp); bp.connect(g1); g1.connect(audioOut(ac,'ui')); src.start(t);
     // 第二下：闷一点的回弹
     const o = ac.createOscillator(), g2 = ac.createGain();
     o.type = 'triangle'; o.frequency.setValueAtTime(210, t + .045); o.frequency.exponentialRampToValueAtTime(120, t + .12);
     g2.gain.setValueAtTime(.16, t + .045); g2.gain.exponentialRampToValueAtTime(.001, t + .14);
-    o.connect(g2); g2.connect(ac.destination); o.start(t + .045); o.stop(t + .16);
+    o.connect(g2); g2.connect(audioOut(ac,'ui')); o.start(t + .045); o.stop(t + .16);
   } catch (e) {}
 }
 

@@ -1,4 +1,5 @@
-import {itemPic} from './item_art.js?v=872';
+import {audioOut} from './sound_desk.js?v=873';
+import {itemPic} from './item_art.js?v=873';
 // ---------- 世茂商场里面：走廊里加的能玩的东西（全部自己建模） ----------
 // 1F：服务台、幸运大转盘、新车静态展（能坐进去）、欢乐小火车（能坐一圈）、抓娃娃机、泡泡玛特机器人商店（盲盒）、许愿池、共享按摩椅、饮料机
 // 2F：打地鼠、投篮机、奖品兑换柜、儿童海洋球池 + 滑梯、城市书摊、冰淇淋车、文创市集
@@ -9,10 +10,10 @@ import {itemPic} from './item_art.js?v=872';
 // 坐标：商场本地 (lx, lz)（原点两塔中点、x 沿两塔连线），y 是相对商场地坪 Y0 的高度；整体挂在 MALL.inner 下面、跟着商场一起显示/隐藏
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeFolk} from './toyfolk.js?v=872';
-import {buildShops} from './mall_shops.js?v=872';
-import {makeMallFood} from './mall_food.js?v=872';
-import {makePlayer, filmList} from './media.js?v=872';   // 影城放真片（玩法设计）
+import {makeFolk} from './toyfolk.js?v=873';
+import {buildShops} from './mall_shops.js?v=873';
+import {makeMallFood} from './mall_food.js?v=873';
+import {makePlayer, filmList} from './media.js?v=873';   // 影城放真片（玩法设计）
 
 export function makeMallMore(ctx, MALL) {
   const {THREE} = ctx, PI = Math.PI, DS = THREE.DoubleSide, V3 = THREE.Vector3;
@@ -86,7 +87,7 @@ export function makeMallMore(ctx, MALL) {
   const lsSet = (k, v) => {try {localStorage.setItem('xm.mall.' + k, JSON.stringify(v));} catch (e) {}};
   const toBag = (name, p = 0, where) => {const r = buy(Object.assign({n: name, p, kind: 'bag', id: name}, where ? {where} : {})); return r.ok ? (r.count || 1) : 0;};   // 背包 id 就用中文名（老存档兼容）
   const qn = n => 'A' + String(n).padStart(3, '0');   // 取餐号：不足三位补零（A021），满三位原样（A100）
-  let AC = null; const blip = (f0 = 880, dur = .25, type = 'sine', vol = .06) => {try {AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f0; o.connect(g); g.connect(AC.destination); g.gain.setValueAtTime(vol, AC.currentTime); g.gain.exponentialRampToValueAtTime(.001, AC.currentTime + dur); o.start(); o.stop(AC.currentTime + dur + .05);} catch (e) {}};
+  let AC = null; const blip = (f0 = 880, dur = .25, type = 'sine', vol = .06) => {try {AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f0; o.connect(g); g.connect(audioOut(AC,'ui')); g.gain.setValueAtTime(vol, AC.currentTime); g.gain.exponentialRampToValueAtTime(.001, AC.currentTime + dur); o.start(); o.stop(AC.currentTime + dur + .05);} catch (e) {}};
   const ding = () => {blip(988, .35); setTimeout(() => blip(784, .5), 260);};
   let tickets = ls('tickets', 0);
 

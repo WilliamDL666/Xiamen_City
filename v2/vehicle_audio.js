@@ -1,3 +1,4 @@
+import {soundPanel,audioDesk,groupFor} from './sound_desk.js?v=873';
 // 城市声场。单个音频上下文，各场景按需加载实录。来源见 assets/media/field/来源.md。
 export function makeVehicleAudio(ctx, drive) {
   return (ctx.vehicleAudio ||= {
@@ -10,7 +11,7 @@ export function installFieldAudio(ctx) {
     loops = new Map(),
     last = new Map();
   let ac,
-    master,
+    buses,master,
     analyser,
     on = true,
     age = 1,
@@ -30,9 +31,10 @@ export function installFieldAudio(ctx) {
     button.classList.toggle('on', on);
     button.setAttribute('aria-pressed', String(on));
     button.title = on ? '城市实录已开启 · 点击静音' : '点击开启街道、脚步和交通实录';
+    button.title+=' · 右键分项调音';
     document.documentElement.dataset.citySound = on ? 'on' : 'off';
   }
-  display();
+  display();soundPanel(button);
   function buffer(name) {
     if (!clips.has(name))
       clips.set(
@@ -59,7 +61,7 @@ export function installFieldAudio(ctx) {
       master = ac.createGain();
       analyser = ac.createAnalyser();
       analyser.fftSize = 256;
-      master.connect(analyser).connect(ac.destination);
+      buses=audioDesk(ac,master,analyser);
       for (const name of ['click', 'step1', 'step2']) buffer(name);
     }
     if (ac.state === 'suspended' || ac.state === 'interrupted') ac.resume().catch(() => {});
@@ -89,7 +91,7 @@ export function installFieldAudio(ctx) {
       src.buffer = b;
       src.playbackRate.value = rate;
       gain.gain.value = level;
-      src.connect(gain).connect(master);
+      src.connect(gain).connect(buses[groupFor(name)]);
       src.start();
     });
   }
@@ -112,7 +114,7 @@ export function installFieldAudio(ctx) {
         l.src.playbackRate.value = l.rate;
         l.g.gain.value = 0;
         l.g.gain.setTargetAtTime(l.level, ac.currentTime, 0.22);
-        l.src.connect(l.g).connect(master);
+        l.src.connect(l.g).connect(buses[groupFor(name)]);
         l.src.start(0, Math.random() * b.duration * 0.25);
       });
     }
@@ -124,6 +126,7 @@ export function installFieldAudio(ctx) {
       l.src.playbackRate.setTargetAtTime(rate, ac.currentTime, 0.16);
     }
   }
+  const parkZones=[[1422,-5496,165,165],[-982,-1983,270,270],[-380,-3630,276,165],[220,-4000,276,375],[940,-865,1060,670],[3620,-810,1550,1040],[300,395,654,480],[296,-1910,265,188],[-1670,-3680,325,460],[3310,-4630,238,252]];
   function mix() {
     if (!live() || !ac) return;
     request++;
@@ -136,7 +139,15 @@ export function installFieldAudio(ctx) {
       bus = ctx.cityBus?.riding,
       local = P && st ? st.W2L(P.x, P.z) : [Infinity, Infinity],
       inStation = Math.abs(local[0]) < 62 && Math.abs(local[1]) < 96;
-    if (express?.active) {
+    const boat=ctx.lagoonTrip?.state?.(),camp=ctx.learning?.inside?.();
+    if (boat?.aboard) {
+      scene=boat.wet?'cabin':'yacht';
+      const f=Math.min(1,Math.abs(boat.speed)/11);
+      room('surf',boat.wet?.056:.25+.11*f,.86+.08*f);
+      if(boat.driving)room('motor',.093+.18*f,.72+.34*f);
+    } else if(camp) {
+      scene='indoor';room('market',camp==='meal'?.23:.032);
+    } else if (express?.active) {
       scene = express.moving ? 'express' : 'market';
       room('market', express.moving ? 0.055 : 0.26);
       room('express', express.moving ? 0.55 : 0.045);
@@ -167,7 +178,7 @@ export function installFieldAudio(ctx) {
         v = P?.z || 0,
         edge = ctx.ground;
       const sea =
-        !!edge &&
+        !ctx.islandBeach?.seat() && !!edge &&
         [
           [-36, 0],
           [36, 0],
@@ -175,11 +186,14 @@ export function installFieldAudio(ctx) {
           [0, -36],
           [0, 0],
         ].some(([a, b]) => edge(u + a, v + b) < 0.35);
-      const plaza = Math.abs(v + 1470 + 0.15 * (u + 1750)) < 42 && u < -970 && u > -2010;
-      const nearPark = Math.hypot(u - 1422, v + 5496) < 165 || Math.hypot(u + 982, v + 1983) < 270;
+      const plaza = ctx.islandBeach?.get()==='bar'||Math.abs(v + 1470 + 0.15 * (u + 1750)) < 42 && u < -970 && u > -2010;
+      const nearPark=parkZones.some(([x,z,w,d])=>((u-x)/w)**2+((v-z)/d)**2<1);
+      const byPool=Math.hypot(u+451,v+3596);
+      if(byPool<84)room('surf',Math.max(0,(84-byPool)/84)*.123,1.19);
+      if(ctx.sharedBike?.active&&ctx.islandBeach?.rental.active())room('motor',.07+.08*Math.min(1,ctx.sharedBike.speed/10),1.04);
       scene = plaza ? 'market' : sea ? 'surf' : nearPark ? 'park' : 'street';
       room('street', sea || plaza || nearPark ? 0.1 : mode === 'walk' ? 0.31 : 0.14);
-      if (sea) room('surf', 0.32);
+      if (sea||ctx.islandBeach?.seat()) room('surf', 0.32);
       if (plaza) room('market', 0.33);
       if (document.documentElement.dataset.tod !== 'night' && !(ctx.fieldRain > 0.4))
         room('park', nearPark ? 0.31 : 0.065);
@@ -187,7 +201,7 @@ export function installFieldAudio(ctx) {
     room('rotor', rotor);
     rotor = 0;
     if (!express?.active && area !== 'metro' && !ride?.R.aboard)
-      room('rain', (ctx.fieldRain || 0) * (area || inStation ? 0.08 : 0.31));
+      room('rain', (ctx.fieldRain || 0) * (area || inStation || camp || boat?.wet ? 0.08 : 0.31));
     for (const [k, l] of loops)
       if (l.request !== request) {
         loops.delete(k);
@@ -210,7 +224,7 @@ export function installFieldAudio(ctx) {
     z = p.z;
     if (
       ctx.getMode?.() !== 'walk' ||
-      p.air ||
+      p.air || ctx.sharedBike?.active || ctx.lagoonTrip?.active() || ctx.islandBeach?.seat() || ctx.cutscene ||
       ctx.cityBus?.riding ||
       ctx.metroRide?.R.aboard ||
       ctx.express?.state?.().moving ||
@@ -255,7 +269,7 @@ export function installFieldAudio(ctx) {
   });
   (ctx.onFrame ||= []).push(tick);
   ctx.fieldAudio = {
-    shot,
+    shot,live,context:()=>live()?ac:null,bus:k=>buses[k],
     rotor: (n) => (rotor = Math.max(n, rotor)),
     state: () => {
       const a = new Float32Array(256);

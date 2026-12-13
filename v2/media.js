@@ -1,3 +1,4 @@
+import {levels,trim} from './sound_desk.js?v=873';
 // 影院 / 影音室 / KTV 的影音播放（玩法设计）
 // · 内容表 MEDIA：只放游戏自带、开放授权（CC BY / CC0）的影片和伴奏，文件在 assets/media/，清单在 mediadata.js
 // · 按需加载：点了播放才建 <video>（preload="none"），开局不加载任何影音文件
@@ -6,7 +7,7 @@
 // · 测试画面：内容还没下载时，用本地 canvas 生成一段带测试音的「视频」（captureStream），走的是同一套 <video> + VideoTexture 流程
 export const MEDIA_DIR = '../assets/media/';
 // 影片：{id, title, sub, file, dur 秒, author, license, url}；歌曲：{id, title, file, dur, author, license, url, lyrics: [[秒, '歌词'], ...]}
-import {FILMS, SONGS, MEDIA_CREDITS} from './mediadata.js?v=872';   // 内容表（用户 2026-11-30 同意下载）
+import {FILMS, SONGS, MEDIA_CREDITS} from './mediadata.js?v=873';   // 内容表（用户 2026-11-30 同意下载）
 export const MEDIA = {films: FILMS, songs: SONGS, credits: MEDIA_CREDITS};
 export const TEST_FILM = {id: 'test', title: '测试画面', sub: '本地生成 · 20 秒', dur: 20, test: true};
 
@@ -48,7 +49,8 @@ export function makePlayer(THREE, opt = {}) {
     testStop = () => {cancelAnimationFrame(raf); clearInterval(beep); clearTimeout(endT); tracks.forEach(t => t.stop()); try {osc && osc.stop(); ac && ac.close();} catch (e) {} testStop = null;};
     return new MediaStream(tracks);
   }
-  const applySound = ()=>{if(video&&item)video.muted=document.hidden||document.documentElement.dataset.citySound==='off'};
+  const gain=()=>master*vol*levels.music*trim(item?.id);
+  const applySound=()=>{if(video&&item){video.volume=gain();video.muted=document.hidden||document.documentElement.dataset.citySound==='off'}};
   const api = {
     get texture() {return item && tex ? tex : idleT;},          // 贴银幕用：在放就是视频，不在放是待机画面
     get video() {return video;},
@@ -61,14 +63,14 @@ export function makePlayer(THREE, opt = {}) {
       api.stop(true); addEventListener('xm-audiochange',applySound);document.addEventListener('visibilitychange',applySound);const v = ensureVideo(); item = it; ended = onEnd || null; autoPaused = false;
       if (it.test) {v.removeAttribute('src'); v.srcObject = testStream(it.dur || 20);}
       else {v.srcObject = null; v.src = MEDIA_DIR + it.file; v.preload = 'auto';}
-      v.volume = master * vol; v.muted = document.documentElement.dataset.citySound==='off'; if (!it.test) {try {v.currentTime = 0;} catch (e) {}}
+      applySound(); if (!it.test) {try {v.currentTime = 0;} catch (e) {}}
       return v.play().catch(() => {v.muted = true; return v.play().catch(() => {});});
     },
     pause() {if (video && item) video.pause();},
     resume() {if (video && item) video.play().catch(() => {});},
     toggle() {if (!video || !item) return; if (video.paused) api.resume(); else api.pause();},
     seek(t) {if (video && item && !item.test) video.currentTime = Math.max(0, t);},
-    setVolume(v) {master = Math.max(0, Math.min(1, v)); if (video) video.volume = master * vol;},
+    setVolume(v) {master = Math.max(0, Math.min(1, v)); if (video) video.volume = gain();},
     // 停掉：quiet = 不触发 onEnd（换片时用）；否则当成「提前离场」回调
     stop(quiet) {
       removeEventListener('xm-audiochange',applySound);document.removeEventListener('visibilitychange',applySound);if (testStop) testStop();
@@ -80,7 +82,7 @@ export function makePlayer(THREE, opt = {}) {
     update(dt, dist, inRoom = true) {
       if (!video || !item) return;
       vol = dist === undefined ? 1 : Math.max(0, Math.min(1, 1 - (dist - R0) / (R1 - R0)));
-      video.volume = master * vol;
+      video.volume = gain();
       if (!inRoom && !video.paused) {video.pause(); autoPaused = true;}
       else if (inRoom && autoPaused) {autoPaused = false; video.play().catch(() => {});}
     },

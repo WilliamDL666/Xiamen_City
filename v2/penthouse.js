@@ -1,9 +1,10 @@
-import {skyLifts, makeSkyGarage} from './sky_lifts.js?v=872';
-import {fitted, fit, seal} from './interior_fit.js?v=872';
-import {renewed,bedroom,cinema} from './room_studio.js?v=872';
-import {crafted,finish} from './home_craft.js?v=872';
-import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=872';
-import {homeMirror} from './home_mirror.js?v=872';
+import {audioOut} from './sound_desk.js?v=873';
+import {skyLifts, makeSkyGarage} from './sky_lifts.js?v=873';
+import {fitted, fit, seal} from './interior_fit.js?v=873';
+import {renewed,bedroom,cinema} from './room_studio.js?v=873';
+import {crafted,finish} from './home_craft.js?v=873';
+import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=873';
+import {homeMirror} from './home_mirror.js?v=873';
 // ---------- 帝景苑最高那栋：顶层整层一户的大平层（坐电梯上去，第一人称走进去，屋里很多东西能按 F 互动）----------
 // 参照（必应图片里的帝景苑室内照片）：
 //   · CCD「福建豪宅 厦门帝景苑 713㎡ 大平层」：暖米色石材、客厅大圆形吊顶 + 环形吊灯、弧形灰沙发、圆茶几圆地毯、落地玻璃看海
@@ -14,9 +15,9 @@ import {homeMirror} from './home_mirror.js?v=872';
 // 平面在自己的坐标里：x 横向，z 朝海为正，y 从地板算起；整组按塔楼位置、朝海方向摆到世界里。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeDijingHall} from './dijing_hall.js?v=872';
-import {buildUpper} from './penthouse_up.js?v=872';
-import {makePlayer, filmList} from './media.js?v=872';   // 影音室放片（玩法设计）
+import {makeDijingHall} from './dijing_hall.js?v=873';
+import {buildUpper} from './penthouse_up.js?v=873';
+import {makePlayer, filmList} from './media.js?v=873';   // 影音室放片（玩法设计）
 
 export function makePenthouse(ctx, T) {
   // 传送到门口时可能抢先执行后台任务，不能再注册第二组电梯按键和车库。
@@ -658,7 +659,7 @@ export function makePenthouse(ctx, T) {
 
   // ---------------- 一楼再加满：橘猫、扫地机器人、煮沙茶面、烤蛋挞、蜡烛、战船模型、象棋、梳妆台、闹钟、拖鞋、小黄鸭、香薰蜡烛、火烈鸟泳圈、浮条、玄关换鞋凳、落地花瓶、智能音箱 ----------------
   const pick = a => a[Math.floor(rn() * a.length)];
-  const MORE = [], snd2 = (f0, f1, dur, vol = .12, type = 'triangle') => {const a = ac(); if (!a) return; const o = a.createOscillator(), g = a.createGain(), t = a.currentTime; o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .03); g.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + .05);};
+  const MORE = [], snd2 = (f0, f1, dur, vol = .12, type = 'triangle') => {const a = ac(); if (!a) return; const o = a.createOscillator(), g = a.createGain(), t = a.currentTime; o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .03); g.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(g); g.connect(audioOut(a,'ui')); o.start(t); o.stop(t + dur + .05);};
   const flameM = new THREE.MeshBasicMaterial({color: '#ffcf6a'}), flames = [];
   const flame = (x, y, z) => {const f = new THREE.Mesh(new THREE.ConeGeometry(.025, .07, 8), flameM); f.position.set(x, y, z); f.visible = false; G.add(f); flames.push(f); return f;};
   // 橘猫：一组单独的网格，在客厅里走来走去
@@ -859,7 +860,7 @@ export function makePenthouse(ctx, T) {
   const NOTE = [261.63, 293.66, 329.63, 349.23, 392.0, 440.0, 493.88, 523.25];
   function tone(freq, t0, dur = 1.4, vol = .22, type = 'triangle') {const a = ac(); if (!a) return; const o1 = a.createOscillator(), o2 = a.createOscillator(), g1 = a.createGain(), g2 = a.createGain(), f = a.createBiquadFilter();
     o1.type = type; o2.type = 'sine'; o1.frequency.value = freq; o2.frequency.value = freq * 2; g2.gain.value = .25; f.type = 'lowpass'; f.frequency.value = Math.min(9000, freq * 7);
-    o1.connect(f); o2.connect(g2); g2.connect(f); f.connect(g1); g1.connect(a.destination);
+    o1.connect(f); o2.connect(g2); g2.connect(f); f.connect(g1); g1.connect(audioOut(a,'ui'));
     g1.gain.setValueAtTime(0, t0); g1.gain.linearRampToValueAtTime(vol, t0 + .012); g1.gain.exponentialRampToValueAtTime(.0008, t0 + dur); o1.start(t0); o2.start(t0); o1.stop(t0 + dur + .05); o2.stop(t0 + dur + .05);}
   const keyFlash = [];
   function playKey(i) {const a = ac(); if (!a) return; tone(NOTE[i], a.currentTime + .005); keyFlash.push({i, t: .25});}
@@ -939,7 +940,7 @@ export function makePenthouse(ctx, T) {
       seat({kind: 'sit', x: TTX - .6, z: TTZ - .95, dy: -.6, face: [.3, 1], pitch: -.35, out: [TTX - .6, TTZ - 1.7]});
       if (window.xmUI && xmUI.hold) xmUI.hold('tea'); if (ctx.panelMode) ctx.panelMode('tea', true);   // 玩法设计：C 模式藏底栏、右侧 HUD（jobs.js）
         // UI设计 12-03：小游戏开着时弹窗排队、教学卡藏起来
-      import('./tea.js?v=872').then(m => m.openTea({scene: true, tea: '安溪铁观音', toast, onEnd: g => {
+      import('./tea.js?v=873').then(m => m.openTea({scene: true, tea: '安溪铁观音', toast, onEnd: g => {
         if (window.xmUI && xmUI.release) xmUI.release('tea'); if (ctx.panelMode) ctx.panelMode('tea', false);
         if (g.quit) {toast('这泡不泡了', `做完 ${g.steps || 0} 步 · ${g.score || 0} 分 · 不算数 · F 起身`); return;}
         ctx.emit?.('play_result', {id: 'tea', score: g.score});

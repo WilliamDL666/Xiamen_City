@@ -1,3 +1,4 @@
+import {audioOut} from './sound_desk.js?v=873';
 // v2/rhythm.js
 // 体育运动 · 节奏操作条（外包任务书 29）：广场舞 dance、游泳 swim。
 // 独立 Canvas 2D，不 import 项目里任何文件。只画屏幕下方约 22% 的一条，其余完全透明，好让玩家看见 3D 里的自己。
@@ -21,7 +22,7 @@ const THEMES = {
   swim: {bar: 'rgba(6,24,34,.62)', edge: 'rgba(110,214,255,.36)', main: '#6ed6ff', hot: '#dcf6ff', deep: '#2597c8', text: '#e2f7ff', sub: 'rgba(226,247,255,.60)', ink: '#06303f', glow: '110,214,255'},
 };
 let SEQ = 0;
-import {offerPractice} from './tutorial_lessons.js?v=872';
+import {offerPractice} from './tutorial_lessons.js?v=873';
 export function openRhythm(opts = {}) {
   const lesson = opts.lesson, swim = opts.mode === 'swim';
   if (!('_native' in opts) && !/[?&]oldlesson\b/.test(location.search))
@@ -173,7 +174,7 @@ export function openRhythm(opts = {}) {
       g.gain.setValueAtTime(.0001, t0);
       g.gain.exponentialRampToValueAtTime(.035, t0 + .006);
       g.gain.exponentialRampToValueAtTime(.0001, t0 + .075);
-      o.connect(g); g.connect(actx.destination); o.start(t0); o.stop(t0 + .09);
+      o.connect(g); g.connect(audioOut(actx,'ui')); o.start(t0); o.stop(t0 + .09);
     } catch (e) { /* 声音失败不影响判定 */ }
   }
   // ---- 判分 ----

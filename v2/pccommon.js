@@ -1,3 +1,4 @@
+import {audioOut} from './sound_desk.js?v=873';
 // 电竞房电脑小游戏的公共部分（玩法设计）：最高分存档、HUD 小标签、统一的结算卡、简单的电子音
 // 每个游戏的最高分分开存：localStorage xm.pc.<游戏 id>.best（别再出现投篮机那种共用存档）
 export const FONT = '"Microsoft YaHei","PingFang SC",sans-serif';
@@ -93,12 +94,12 @@ let AC = null;
 export function audio() {if (!AC) {try {AC = new (window.AudioContext || window.webkitAudioContext)();} catch (e) {}} if (AC && AC.state === 'suspended') AC.resume(); return AC;}
 // 钢琴感的音：基频 + 两个泛音，快速起音、指数衰减
 export function pianoNote(freq, vol = .12, dur = 1.1) {
-  const a = audio(); if (!a) return; const t = a.currentTime, g = a.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(.0008, t + dur); g.connect(a.destination);
+  const a = audio(); if (!a) return; const t = a.currentTime, g = a.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(.0008, t + dur); g.connect(audioOut(a,'ui'));
   [[1, 1], [2, .35], [3, .12]].forEach(([m, v]) => {const o = a.createOscillator(), og = a.createGain(); o.type = m === 1 ? 'triangle' : 'sine'; o.frequency.value = freq * m; og.gain.value = v; o.connect(og); og.connect(g); o.start(t); o.stop(t + dur + .05);});
 }
 export function blip(freq = 880, dur = .12, type = 'square', vol = .05) {
   const a = audio(); if (!a) return; const t = a.currentTime, o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(freq, t);
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0008, t + dur); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + .02);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0008, t + dur); o.connect(g); g.connect(audioOut(a,'ui')); o.start(t); o.stop(t + dur + .02);
 }
 // 种子随机数（每局可复现）
 export function rng(seed = 1) {let s = seed % 2147483647; if (s <= 0) s += 2147483646; return () => (s = (s * 16807) % 2147483647) / 2147483647;}

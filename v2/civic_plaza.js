@@ -1,4 +1,4 @@
-import { finishKit } from './finish_kit.js?v=872';
+import { finishKit } from './finish_kit.js?v=873';
 // 馆牌、格栅及廊内的公共艺术。与原场馆同一局部坐标，步行碰撞也使用这里的实体占地。
 export function plaza(ctx, root, solid, pos, panels) {
   const { box: b, face, beam, ring, disk, plant, sign, finish } = finishKit(ctx.THREE, root, '四馆步行轴');

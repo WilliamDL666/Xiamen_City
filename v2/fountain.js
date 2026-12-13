@@ -1,3 +1,4 @@
+import {trim} from './sound_desk.js?v=873';
 // ---------- 白鹭洲公园音乐喷泉（地编 2026-12-01，用户：「白鹭洲我要有音乐喷泉」）----------
 // 实景依据：
 //   位置、形状：Esri World Imagery 卫星图（WGS84，和游戏同一套坐标）——白鹭洲西园、湖滨中路西侧，一个「钥匙孔」形水池：东边长方形、西边半圆，
@@ -11,7 +12,7 @@
 // 性能：水柱一个 InstancedMesh（参数放一张 128×3 的浮点贴图，着色器里弯成抛物线）、水珠一个 Points、落点水花一个 InstancedMesh、池水一个、静态件按材质合并；
 //   相机 900 米外整组不画、不更新（只看钟点）
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {SONGS} from './mediadata.js?v=872';
+import {SONGS} from './mediadata.js?v=873';
 
 export function makeFountain(ctx) {
   const {THREE, scene, camera, ground} = ctx;
@@ -155,26 +156,51 @@ export function makeFountain(ctx) {
   const clockMin = () => {const Gm = ctx.rideG || (window.__v2 && window.__v2.ride && window.__v2.ride.G); return Gm ? Gm.min : -1;};
   const isNightView = () => U.uNight.value > .5;
   function startShow(why) {const k = Math.max(0, Math.floor(clockMin() / 1440)) % PROGRAMS.length; F.show = {prog: PROGRAMS[k], i: 0, t: 0, why}; F.watched = 0; F.beatN = 0; onSong();}
-  function stopShow() {F.show = null; F.gapT = 30; if (AU.el) {AU.el.pause();} F.song = null;}
+  function stopShow() {F.show = null; F.gapT = 30; silence(); F.song = null;}
   // ---- 声音：<audio> → 分析器（不受距离影响）/ 音量（随距离）→ 扬声器 ----
   const AU = {ac: null, el: null, an: null, gain: null, buf: null, fbuf: null, prevBass: 0, avg: 0, lastBeat: 0};
-  const ensureAudio = () => {if (AU.ac) {if (AU.ac.state === 'suspended') AU.ac.resume().catch(() => {}); return AU.ac;}
-    try {const ac = AU.ac = new (window.AudioContext || window.webkitAudioContext)(); const el = AU.el = new Audio(); el.preload = 'auto'; el.crossOrigin = 'anonymous';
-      const src = ac.createMediaElementSource(el); AU.an = ac.createAnalyser(); AU.an.fftSize = 1024; AU.an.smoothingTimeConstant = .5; AU.gain = ac.createGain(); AU.gain.gain.value = 0;
-      src.connect(AU.an); src.connect(AU.gain); AU.gain.connect(ac.destination); AU.fbuf = new Uint8Array(AU.an.frequencyBinCount); AU.buf = new Uint8Array(AU.an.fftSize);
-      if (ac.state === 'suspended') ac.resume().catch(() => {});} catch (e) {AU.ac = null;} return AU.ac;};
-  {const kick = () => {if (AU.ac && AU.ac.state === 'suspended') AU.ac.resume().catch(() => {});}; addEventListener('keydown', kick); addEventListener('pointerdown', kick);}
+  // 分析原始音轨，播放支路经曲目补偿、距离、室内低通、音乐母线。
+  let audioDistance=Infinity,level=0;
+  function silence(){
+    if(!AU.el)return;
+    AU.el.pause();AU.gain.gain.cancelScheduledValues(AU.ac.currentTime);AU.gain.gain.value=0;level=0;
+  }
+  function ensureAudio(){
+    if(AU.el)return true;
+    const ac=ctx.fieldAudio?.context();if(!ac)return false;
+    const el=new Audio();el.preload='auto';
+    try{
+      const src=ac.createMediaElementSource(el),an=ac.createAnalyser(),g=ac.createGain(),lp=ac.createBiquadFilter();
+      an.fftSize=1024;an.smoothingTimeConstant=.5;
+      g.gain.value=0;lp.type='lowpass';lp.frequency.value=17000;
+      src.connect(an);src.connect(g).connect(lp).connect(ctx.fieldAudio.bus('music'));
+      Object.assign(AU,{ac,el,an,gain:g,lp,fbuf:new Uint8Array(an.frequencyBinCount),buf:new Uint8Array(an.fftSize)});
+      return true;
+    }catch{return false}
+  }
+  const gate=()=>{if(!ctx.fieldAudio?.live())silence()};
+  addEventListener('xm-audiochange',gate);document.addEventListener('visibilitychange',gate);
   const MEDIA_DIR = '../assets/media/';
-  function onSong() {const sh = F.show, so = sh.prog[sh.i]; F.song = so; sh.t = 0; F.songWatch = 0;
-    if (F.near && ctx.toast) ctx.toast('白鹭洲音乐喷泉 · 《' + so.title + '》', `音乐：Kevin MacLeod「${so.orig}」· CC BY 4.0`);
-    if (AU.el) {AU.el.src = MEDIA_DIR + so.file; AU.el.currentTime = 0;}}
-  function syncAudio(want) {   // 人在 320 米内才放声音；走近时对上表演进度
-    const so = F.song; if (!so) return;
-    if (!want) {if (AU.el && !AU.el.paused) AU.el.pause(); return;}
-    if (!ensureAudio() || !AU.el) return;
-    const url = MEDIA_DIR + so.file; if (!AU.el.src.endsWith(so.file)) AU.el.src = url;
-    if (Math.abs(AU.el.currentTime - F.show.t) > 1.5) {try {AU.el.currentTime = F.show.t;} catch (e) {}}
-    if (AU.el.paused) AU.el.play().catch(() => {});}
+  function onSong(){
+    const sh=F.show,so=sh.prog[sh.i];F.song=so;sh.t=0;F.songWatch=0;
+    silence();
+    if(F.near)ctx.toast?.('白鹭洲音乐喷泉 · 《'+so.title+'》','音乐：Kevin MacLeod「'+so.orig+'」· CC BY 4.0');
+  }
+  function syncAudio(){
+    const so=F.song;
+    audioDistance=Math.hypot(F.dist,camera.position.y-G0-1.6);
+    if(!so||!F.show||audioDistance>272||!ctx.fieldAudio?.live()){if(AU.el&&!AU.el.paused)silence();return}
+    if(!ensureAudio())return;
+    const el=AU.el,t=F.show.t,now=AU.ac.currentTime,inside=ctx.indoor?.state()?.on;
+    if(!el.src.endsWith(so.file))el.src=MEDIA_DIR+so.file;
+    if(Math.abs(el.currentTime-t)>1.4)try{el.currentTime=t}catch{}
+    if(el.paused&&!el.ended)el.play().catch(()=>{});
+    const smooth=x=>{const a=Math.min(1,Math.max(0,x));return a*a*(3-2*a)};
+    const fade=smooth(Math.min(t/1.5,(so.dur-t)/2.4));
+    level=trim(so.id)*fade*smooth((255-audioDistance)/223)*(inside?.13:1);
+    AU.gain.gain.setTargetAtTime(level,now,.075);
+    AU.lp.frequency.setTargetAtTime(inside?780:17600,now,.18);
+  }
   // ---- 分析：音量（RMS）、低音能量、高音；低音突增 = 一拍（最短 0.28 秒一拍）；没声音时按曲子 BPM 打拍子 ----
   function analyse(dt) {let live = false;
     if (AU.an && AU.el && !AU.el.paused) {AU.an.getByteTimeDomainData(AU.buf); let sum = 0; for (let k = 0; k < AU.buf.length; k++) {const v = (AU.buf[k] - 128) / 128; sum += v * v;} const rms = Math.sqrt(sum / AU.buf.length);
@@ -282,10 +308,7 @@ export function makeFountain(ctx) {
       if (F.dist < 160) {F.watched += dt; F.songWatch = (F.songWatch || 0) + dt;}
       if (sh.t >= F.song.dur) {if (!F.stamped && F.songWatch >= F.song.dur * .8 && ctx.game && ctx.game.stampAt) {F.stamped = ctx.game.stampAt('白鹭洲音乐喷泉') || F.stamped;}
         sh.i++; if (sh.i >= sh.prog.length) stopShow(); else onSong();}}
-    // 声音：320 米内放，音量随距离（35 米内最大，260 米外没声）
-    const want = !!F.show && F.dist < 320;
-    syncAudio(want);
-    if (AU.gain) {const v = F.show ? .85 * Math.pow(Math.max(0, Math.min(1, (260 - F.dist) / 225)), 1.6) : 0; AU.gain.gain.value += (v - AU.gain.gain.value) * Math.min(1, dt * 4);}
+    syncAudio();
     // 远了整组不画、不更新
     const vis = F.dist < 900; grp.visible = vis; if (!vis) return;
     analyse(dt);
@@ -296,5 +319,5 @@ export function makeFountain(ctx) {
   // 导览、相机落点：东头入口广场往西看
   {const [x, z] = L2W(47, 0), [tx, tz] = L2W(0, 0); ctx.spots.push({name: '白鹭洲音乐喷泉', sub: '白鹭洲西园 · 每晚 20:00 开演', x, z, yaw: Math.atan2(tx - x, tz - z)});}
   return ctx.fountain = {x: CX, z: CZ, L2W, J, F, PROGRAMS, NAMES, start: () => startShow('manual'), stop: stopShow, view: L2W(47, 0),
-    info: () => ({show: !!F.show, song: F.song && F.song.title, t: F.show && +F.show.t.toFixed(1), pattern: F.pattern, name: NAMES[F.pattern], beats: F.beatN, live: F.live, L: +F.L.toFixed(2), dist: Math.round(F.dist)})};
+    info: () => ({audioDistance,level,paused:AU.el?.paused,show: !!F.show, song: F.song && F.song.title, t: F.show && +F.show.t.toFixed(1), pattern: F.pattern, name: NAMES[F.pattern], beats: F.beatN, live: F.live, L: +F.L.toFixed(2), dist: Math.round(F.dist)})};
 }

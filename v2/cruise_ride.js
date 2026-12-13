@@ -1,4 +1,5 @@
-import {deckArt} from './scene_icons.js?v=872';
+import {audioOut} from './sound_desk.js?v=873';
+import {deckArt} from './scene_icons.js?v=873';
 // ---------- 坐邮轮「鼓浪屿号」（玩法设计 2026-12-03）----------
 // 方案：docs/会话笔记/玩法设计-邮轮玩法方案.md（总策划定：票价 ¥128 / ¥168、航程约 30 分钟可 Shift 快进、沙狐球做——沙狐球外包，见外包任务书 3）
 // 船：生图建模的 cruise_ship.js（甲板能走、41 个互动点 ia_*）。这里只管玩法：
@@ -12,8 +13,8 @@ import {deckArt} from './scene_icons.js?v=872';
 // 对外：ctx.cruiseRide = {buy, ckLabel, passText, boardPos, onBoard, sailing, state, R, dbg}
 // 网址带 ?nocruiseride 关掉（cruise.js 那边判断），回到原来「值机 → 登船 → 甲板」的流程
 
-import {ROUTES, prepareRoutes, posAt, hhmm, nextDeparture, validTicket, dayText} from './cruise_routes.js?v=872';
-import {makeCruiseBooking} from './cruise_booking.js?v=872';
+import {ROUTES, prepareRoutes, posAt, hhmm, nextDeparture, validTicket, dayText} from './cruise_routes.js?v=873';
+import {makeCruiseBooking} from './cruise_booking.js?v=873';
 const VMAX = 9, ACC = .25, STOP_S = 40, FF = 6;   // 航速 9 米 / 秒，加减速 0.25 米 / 秒²，景点停 40 秒，Shift 快进 ×6
 const FALLBACK = {haicang: '海沧大桥', gly_west: '鼓浪屿西 · 日光岩', shuzhuang: '菽庄花园', zcg: '皓月园 · 郑成功像', lujiang: '鹭江', skyline: '鹭江道天际线', twin: '双子塔灯光秀', gly_night: '鼓浪屿夜景', yanwu: '演武大桥 · 沙坡尾', hulishan: '胡里山近海', jinxia: '金厦方向海面'};
 
@@ -82,9 +83,9 @@ export async function makeCruiseRide(ctx) {
   // ---- 声音 ----
   let AC = null; const ac = () => {if (!AC) {try {AC = new (window.AudioContext || window.webkitAudioContext)();} catch (e) {}} if (AC && AC.state === 'suspended') AC.resume(); return AC;};
   const snd = (f, t0, dur, vol) => {const a = ac(); if (!a) return; const o = a.createOscillator(), o2 = a.createOscillator(), gn = a.createGain(), fl = a.createBiquadFilter(); o.type = o2.type = 'sawtooth'; o.frequency.value = f; o2.frequency.value = f * 1.5; fl.type = 'lowpass'; fl.frequency.value = 900;
-    o.connect(fl); o2.connect(fl); fl.connect(gn); gn.connect(a.destination); gn.gain.setValueAtTime(0, t0); gn.gain.linearRampToValueAtTime(vol, t0 + .15); gn.gain.setValueAtTime(vol, t0 + dur - .3); gn.gain.linearRampToValueAtTime(0, t0 + dur); o.start(t0); o2.start(t0); o.stop(t0 + dur + .05); o2.stop(t0 + dur + .05);};
+    o.connect(fl); o2.connect(fl); fl.connect(gn); gn.connect(audioOut(a,'ride')); gn.gain.setValueAtTime(0, t0); gn.gain.linearRampToValueAtTime(vol, t0 + .15); gn.gain.setValueAtTime(vol, t0 + dur - .3); gn.gain.linearRampToValueAtTime(0, t0 + dur); o.start(t0); o2.start(t0); o.stop(t0 + dur + .05); o2.stop(t0 + dur + .05);};
   const horn = (n = 1) => {const a = ac(); if (!a) return; for (let i = 0; i < n; i++) snd(110, a.currentTime + i * 2.8, 2.2, .12);};
-  const beep = (f = 880) => {const a = ac(); if (!a) return; const o = a.createOscillator(), gn = a.createGain(); o.frequency.value = f; o.connect(gn); gn.connect(a.destination); gn.gain.setValueAtTime(.06, a.currentTime); gn.gain.exponentialRampToValueAtTime(.001, a.currentTime + .25); o.start(); o.stop(a.currentTime + .3);};
+  const beep = (f = 880) => {const a = ac(); if (!a) return; const o = a.createOscillator(), gn = a.createGain(); o.frequency.value = f; o.connect(gn); gn.connect(audioOut(a,'ride')); gn.gain.setValueAtTime(.06, a.currentTime); gn.gain.exponentialRampToValueAtTime(.001, a.currentTime + .25); o.start(); o.stop(a.currentTime + .3);};
 
   // ---- 船票 ----
   const nextDep = nextDeparture;
@@ -272,7 +273,7 @@ export async function makeCruiseRide(ctx) {
       act: () => {const [n, p, d] = SHOP[shopI++ % SHOP.length]; const r = use({n, p, kind: 'bag', id: n, d}); if (!r.ok) {no(r); return;} beep(1300); toast('买了' + n, `¥${p} · 放进背包（现在有 ${r.count} 件）`);}},
     {k: 'ia_shuffle', r: 2.6, label: () => ['玩沙狐球', '¥10 一局 · 和电脑比三回合'], act: () => {
       if (shuffleOpen) return;
-      import('./shuffle.js?v=872').then(m => {if (!m.openShuffle) throw 0; if (!W() || !W().spend(10, '鼓浪屿号 · 沙狐球')) {no({msg: '钱不够：一局 ¥10'}); return;}
+      import('./shuffle.js?v=873').then(m => {if (!m.openShuffle) throw 0; if (!W() || !W().spend(10, '鼓浪屿号 · 沙狐球')) {no({msg: '钱不够：一局 ¥10'}); return;}
         // 再来一局也收 ¥10，钱不够就不开新局（shuffle.js 的 onAgain 钩子）
         // C 模式（玩法设计 12-03）：站到发球线、镜头顺着球道看，面板不盖黑遮罩、球道靠右；面板关掉（离开 / Esc）就放人
         {const a = D.ia.ia_shuffle; R.seat = {X: a[0], Y: a[1], Z: a[2], k: 'ia_shuffle', kind: 'game'}; if (window.xmUI && xmUI.hold) xmUI.hold('shuffle'); if (ctx.panelMode) ctx.panelMode('shuffle', true); const w = iaW('ia_shuffle'), P = P_(); P.yaw = w[3]; P.pitch = -.25;}

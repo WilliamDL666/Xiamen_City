@@ -1,5 +1,6 @@
-import {shopArt,mini} from './scene_icons.js?v=872';
-import {itemArt,itemPic} from './item_art.js?v=872';
+import {audioOut} from './sound_desk.js?v=873';
+import {shopArt,mini} from './scene_icons.js?v=873';
+import {itemArt,itemPic} from './item_art.js?v=873';
 // ---------- 商场店里能交互（生图建模 2026-12-10，总策划转用户：「商场里的影城，电玩城，餐厅什么的都需要可以交互的」）----------
 // 范围：万象城、SM 一期、SM 二期所有能走进去的店。宿主（mixc_in.js / sm_in.js / sm2_in.js）把店的位置交过来，这里统一做：
 //   · 门口和店里的提示「按 E · 点餐 / 买票 / 买币 / 抓娃娃 / 逛逛」，按 E 弹出这家店的面板（和电梯楼层面板同一套 .xmgate 样式，数字键或点按钮）
@@ -11,8 +12,8 @@ import {itemArt,itemPic} from './item_art.js?v=872';
 //   · 商店：服装、运动店买了当场穿上（ctx.wear.set）并进背包；周大福首饰、超市零食日用品进背包（能吃的直接走 food）
 // 宿主坐标：spots 全在宿主本地坐标（toW 换到世界），y 是本地楼面高度；F = {ox, oz, tx, tz, nx, nz}，n 朝店里，店的范围 u ∈ [u0, u1]、v ∈ [v0, v1]
 // 调试：ctx.mallAct = {list(), run(i)}（qa 用来逐家按一遍）
-import {makeRacer} from './pcgame.js?v=872';
-import {makePlayer, filmList} from './media.js?v=872';
+import {makeRacer} from './pcgame.js?v=873';
+import {makePlayer, filmList} from './media.js?v=873';
 
 const FONT = '"Microsoft YaHei","PingFang SC","SimHei",sans-serif';
 const F_ = (n, p, st, dish, id) => ({n, p, st, dish, kind: 'food', id});
@@ -44,7 +45,7 @@ const PLUSH = [['小熊', '#c98a5a'], ['兔兔', '#f4c6d6'], ['小恐龙', '#7cc
 
 let UI = null;   // 全部商场共用一套界面（面板、提示、小游戏浮层）
 export const sharedUI = ctx => UI || (UI = makeUI(ctx));   // 房地产（home_flat.js）也用这一套面板、提示
-import {dressDining,plated} from './retail_food.js?v=872';
+import {dressDining,plated} from './retail_food.js?v=873';
 export function makeMallAct(ctx, o) {
   dressDining(ctx,o);
   const {THREE: T} = ctx, {toW, toL, Y0} = o, spots = o.spots || [], fxs = o.fx || [];
@@ -242,7 +243,7 @@ function makeUI(ctx) {
   // 滋滋声：一段循环的高通白噪声，音量跟最近的烤盘距离走（第一次按键后才建 AudioContext）
   let ac = null, gain = null; const loud = {};
   const initAudio = () => {if (ac) return; try {ac = new (window.AudioContext || window.webkitAudioContext)(); const n = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < .2 ? 1 : .35);
-    const s = ac.createBufferSource(); s.buffer = n; s.loop = true; const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2400; gain = ac.createGain(); gain.gain.value = 0; s.connect(hp).connect(gain).connect(ac.destination); s.start();} catch (e) {ac = null;}};
+    const s = ac.createBufferSource(); s.buffer = n; s.loop = true; const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2400; gain = ac.createGain(); gain.gain.value = 0; s.connect(hp).connect(gain).connect(audioOut(ac,'ui')); s.start();} catch (e) {ac = null;}};
   addEventListener('keydown', initAudio, {once: true}); addEventListener('pointerdown', initAudio, {once: true});
   return {open, close, game, fxs, busy: () => !!pan || !!G,
     prompt(id, a, b = '') {if (a) owner = id; else if (owner !== id) return; if (!a) {pr.style.display = 'none'; owner = ''; return;} pr.style.display = 'flex'; pr.querySelector('span').textContent = /^按/.test(a) ? a : '按 E · ' + a; pr.querySelector('small').textContent = b;},

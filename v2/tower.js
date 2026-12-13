@@ -1,21 +1,22 @@
-import {itemPic} from './item_art.js?v=872';
-import {fitted, fit, seal} from './interior_fit.js?v=872';
-import {skyDepth,overDeck,makeSkywalk} from './skywalk.js?v=872';
-import {presidential} from './conrad_suite.js?v=872';
-import {renewed,bedroom} from './room_studio.js?v=872';
-import {finish} from './home_craft.js?v=872';
-import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=872';
+import {audioOut} from './sound_desk.js?v=873';
+import {itemPic} from './item_art.js?v=873';
+import {fitted, fit, seal} from './interior_fit.js?v=873';
+import {skyDepth,overDeck,makeSkywalk} from './skywalk.js?v=873';
+import {presidential} from './conrad_suite.js?v=873';
+import {renewed,bedroom} from './room_studio.js?v=873';
+import {finish} from './home_craft.js?v=873';
+import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=873';
 // ---------- 世茂海峡大厦 A 塔（300 米那栋）里面：从商场坐电梯上楼 ----------
 // 楼层按公开资料：康莱德酒店 37~54 层（37F 空中大堂、往上是客房），55 层「云上厦门」观光厅（360° 看海，有咖啡座、纪念品），58 层户外体验（高空项目）。
 // 室内是按「豪华酒店 / 观光厅」的常见样子做的，不是照着照片一比一；楼板轮廓直接取塔楼模型在那个高度的截面。
 // A7 精修依据（生图建模 2026-11-30）：康莱德厦门官网和酒店设计报道——37~54 层，落地窗、浅色木饰面、柔和米色调、偏禅意；
 //   云上厦门 55F——360° 观景、咖啡和文创店、室内拍照点、多媒体互动。没找到大堂实拍细节的地方按同类空中大堂常见做法补。
 // 坐标：塔楼本地 (lx, lz) 和 landmarks.js / mall.js 一样（原点两塔中点、x 沿两塔连线）；y 是世界高度。
-import {skyLifts} from './sky_lifts.js?v=872';
-import {homeMirror} from './home_mirror.js?v=872';
+import {skyLifts} from './sky_lifts.js?v=873';
+import {homeMirror} from './home_mirror.js?v=873';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeToy} from './toy.js?v=872';
+import {makeToy} from './toy.js?v=873';
 
 export function makeTowerInterior(ctx, o) {
   // 定时建设与传送时优先建设复用同一项异步任务，防止重复楼层和按键监听。
@@ -112,7 +113,7 @@ async function buildTower(ctx, o) {
   const NOP = [], nop = (fl, x0, x1, z0, z1) => NOP.push([fl, Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1)]);
   // Blender 大件套件 assets/bld/conrad_kit.glb（tools/v2/bld/b_conrad_kit.py）：每件一个空物体，子网格按材质分；按名字取件、按材质并进下面的合并批次（一种材质一次绘制）
   const KP = {}, KM = new Map(), KB = {};
-  try {const g = await ctx.GL.loadAsync('../assets/bld/conrad_kit.glb?v=872'); g.scene.updateMatrixWorld(true); g.scene.traverse(o => {if (o.isMesh && o.parent) (KP[o.parent.name] = KP[o.parent.name] || []).push(o);});} catch (e) {console.warn('conrad_kit', e);}
+  try {const g = await ctx.GL.loadAsync('../assets/bld/conrad_kit.glb?v=873'); g.scene.updateMatrixWorld(true); g.scene.traverse(o => {if (o.isMesh && o.parent) (KP[o.parent.name] = KP[o.parent.name] || []).push(o);});} catch (e) {console.warn('conrad_kit', e);}
   const kmat = m0 => {let m = KM.get(m0.name); if (m) return m; const u = m0.userData || {};
     m = m0.name === 'k_mirror' ? M({color: '#d3e2e8', roughness: .08, metalness: .15, emissive: '#7f97a3', emissiveIntensity: .45}, false) : u.glass ? M({color: '#cfe6f0', transparent: true, opacity: .2, roughness: .05, metalness: .3, depthWrite: false}, false)
       : M({color: m0.color.clone(), roughness: m0.roughness, metalness: m0.metalness, emissive: u.lit ? m0.emissive.clone() : m0.color.clone(), emissiveIntensity: u.lit ? 1.25 : .07}, !u.lit);
@@ -413,7 +414,7 @@ async function buildTower(ctx, o) {
   function photo() {try {ctx.renderer.render(scene, ctx.camera); const url = ctx.renderer.domElement.toDataURL('image/jpeg', .8); ph.innerHTML = `<img src="${url}" style="display:block;width:260px;height:180px;object-fit:cover"><div style="position:absolute;left:0;right:0;bottom:10px">云上厦门 · 238 米 · ${new Date().toLocaleDateString('zh-CN')}</div>`; ph.style.display = 'block'; phT = 5; flashT = .5; blip(1500);} catch (e) {say('相机出了点问题');}}
   // 37F 大堂：三角钢琴（数字键 1-8 弹，P 自动弹）、前台服务铃
   const NOTE = [261.63, 293.66, 329.63, 349.23, 392.0, 440.0, 493.88, 523.25];
-  const tone = (fq, t0, dur = 1.3, vol = .2) => {try {AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); const o = AC.createOscillator(), o2 = AC.createOscillator(), gn = AC.createGain(), g2 = AC.createGain(); o.type = 'triangle'; o2.type = 'sine'; o.frequency.value = fq; o2.frequency.value = fq * 2; g2.gain.value = .25; o.connect(gn); o2.connect(g2); g2.connect(gn); gn.connect(AC.destination);
+  const tone = (fq, t0, dur = 1.3, vol = .2) => {try {AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); const o = AC.createOscillator(), o2 = AC.createOscillator(), gn = AC.createGain(), g2 = AC.createGain(); o.type = 'triangle'; o2.type = 'sine'; o.frequency.value = fq; o2.frequency.value = fq * 2; g2.gain.value = .25; o.connect(gn); o2.connect(g2); g2.connect(gn); gn.connect(audioOut(AC,'ui'));
     const t = AC.currentTime + (t0 || 0); gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(vol, t + .012); gn.gain.exponentialRampToValueAtTime(.0008, t + dur); o.start(t); o2.start(t); o.stop(t + dur + .05); o2.stop(t + dur + .05);} catch (e) {}};
   const SONG = [[5, .5], [3, .25], [5, .25], [8, 1], [6, .5], [8, .25], [6, .25], [5, 1], [5, .5], [1, .25], [2, .25], [3, .5], [2, .25], [1, .25], [2, 1.5]];   // 自己编的一小段曲子
   {const f = F('lobby'), [cx, cz] = f.c, PX = cx - 12, PZ = cz + 9; if (inPoly(f.walk, PX, PZ + 2)) {const y = f.y, sh = new THREE.Shape(), pts = [[-.75, 0], [.75, 0], [.75, .95]]; for (let k = 1; k <= 12; k++) {const t = k / 12; pts.push([.75 - t * .55 - Math.sin(t * PI) * .12, .95 + t * 1.0]);} pts.push([-.25, 2.0], [-.6, 1.85], [-.75, 1.55]); pts.forEach(([a, b], i) => i ? sh.lineTo(a, -b) : sh.moveTo(a, -b));
@@ -930,7 +931,7 @@ async function buildTower(ctx, o) {
   // 吃喝 / 付钱 / 回体力统一走 ctx.game.consume；失败（钱不够、今天用完、冷却中）就把提示弹出来，返回 {ok:false}
   const use = o => {const g = ctx.game; if (!g || !g.consume) return {ok: false}; const r = g.consume(Object.assign({where: '康莱德'}, o)); if (!r.ok) say(o.n, r.msg); return r;};
   const pick = a => a[Math.floor(rn() * a.length)];
-  let AC = null; const blip = (f0 = 880) => {try {AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); const o = AC.createOscillator(), gn = AC.createGain(); o.frequency.value = f0; o.connect(gn); gn.connect(AC.destination); gn.gain.setValueAtTime(.06, AC.currentTime); gn.gain.exponentialRampToValueAtTime(.001, AC.currentTime + .3); o.start(); o.stop(AC.currentTime + .35);} catch (e) {}};
+  let AC = null; const blip = (f0 = 880) => {try {AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); const o = AC.createOscillator(), gn = AC.createGain(); o.frequency.value = f0; o.connect(gn); gn.connect(audioOut(AC,'ui')); gn.gain.setValueAtTime(.06, AC.currentTime); gn.gain.exponentialRampToValueAtTime(.001, AC.currentTime + .3); o.start(); o.stop(AC.currentTime + .35);} catch (e) {}};
   const yawL = (dx, dz) => TH + Math.atan2(dx, dz);
   function seat(f, lx, lz, dy, face, out, kind = 'sit') {const P = P_(), [x, z] = L2W(lx, lz); hold = {x, z, y: f.y + dy}; sitK = {f, out, kind}; P.x = x; P.z = z; P.y = f.y + dy; P.yaw = yawL(...face); P.pitch = kind === 'scope' ? .02 : 0; if (kind !== 'scope') say('坐下了', 'F 起身');}
   function getUp() {if (!sitK) return; const P = P_(), [x, z] = L2W(...sitK.out); P.x = x; P.z = z; P.y = sitK.f.y; if (sitK.kind === 'scope') {ctx.camera.fov = 70; ctx.camera.updateProjectionMatrix(); scope = false;} hold = null; sitK = null;}

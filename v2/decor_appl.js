@@ -1,8 +1,9 @@
+import {audioOut} from './sound_desk.js?v=873';
 // 金尚小区的家电用起来（生图建模 · 2026-12-11，装修第四批）
 // 电视能看（home_flat 的 addTV，每户一台）、冰箱放菜（grocery.fridge）、空调开了有风有声、洗衣机转、
 // 游戏机接电视打游戏（pcdesk 的四个小游戏）、扫地机器人在屋里跑、热水器开着洗澡多加体力。
 // home_jinshang.js 调：A.unit(f, k, o) 建造时挂电视；A.place(k, R, sel) 每次重建后摆会动的部分；A.label / A.act 给 IA；A.heaterOn(k)
-import {makePCs} from './pcdesk.js?v=872';
+import {makePCs} from './pcdesk.js?v=873';
 
 export function makeAppl(ctx, {SLOTS, TYPES, FACE, toast, rects, hang}) {
   const T = ctx.THREE, U = {}, DIRN = {'1,0': 'E', '-1,0': 'W', '0,1': 'N', '0,-1': 'S'};
@@ -20,7 +21,7 @@ export function makeAppl(ctx, {SLOTS, TYPES, FACE, toast, rects, hang}) {
   let AC = null, NB = null;
   const ac = () => {if (!AC) {try {AC = new (window.AudioContext || window.webkitAudioContext)(); const n = AC.sampleRate * 2; NB = AC.createBuffer(1, n, AC.sampleRate); const d = NB.getChannelData(0); let b = 0; for (let i = 0; i < n; i++) {b = (b + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = b * 3.5;}} catch (e) {AC = null;}} if (AC && AC.state === 'suspended') AC.resume(); return AC;};
   function hum(kind) {const a = ac(); if (!a) return null; const src = a.createBufferSource(); src.buffer = NB; src.loop = true; const fl = a.createBiquadFilter(), g = a.createGain(); g.gain.value = 0;
-    fl.type = kind === 'vac' ? 'bandpass' : 'lowpass'; fl.frequency.value = {ac: 520, wash: 260, vac: 1400}[kind]; fl.Q.value = kind === 'vac' ? 2 : .7; src.connect(fl); fl.connect(g); g.connect(a.destination); src.start();
+    fl.type = kind === 'vac' ? 'bandpass' : 'lowpass'; fl.frequency.value = {ac: 520, wash: 260, vac: 1400}[kind]; fl.Q.value = kind === 'vac' ? 2 : .7; src.connect(fl); fl.connect(g); g.connect(audioOut(a,'env')); src.start();
     let osc = null; if (kind !== 'ac') {osc = a.createOscillator(); const og = a.createGain(); osc.frequency.value = kind === 'wash' ? 48 : 210; og.gain.value = kind === 'wash' ? .25 : .06; osc.connect(og); og.connect(g); osc.start();}
     return {g, base: {ac: .5, wash: .9, vac: .35}[kind], stop() {try {src.stop(); osc && osc.stop();} catch (e) {}}};}
   const vol = (h, x, z, on) => {if (!h) return; const P = ctx.__P, dd = P ? Math.hypot(P.x - x, P.z - z) + Math.abs(P.y - (ctx.homeJinshang ? ctx.homeJinshang.Y3 : P.y)) * 2 : 99; const v = on ? h.base * Math.max(0, 1 - dd / 7) : 0; h.g.gain.value += (v - h.g.gain.value) * .15;};

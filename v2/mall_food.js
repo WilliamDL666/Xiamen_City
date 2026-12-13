@@ -1,3 +1,4 @@
+import {audioOut} from './sound_desk.js?v=873';
 // ---------- 世茂商场 3F 餐饮店精修（生图建模 2026-12-12，总策划派活「商场内的店铺也要精修」「质感好一点」）----------
 // 第 ① 批「炭火烤肉」（yakiniku）：冷柜按份扣钱取肉；坐下自己烤——薄片肉（五花肥瘦层、牛舌圆片、玉米一段段……），两面各自算熟度，
 //   生的粉红 → 熟了出焦痕和烤网印 → 焦黑，连续过渡（cookMat 着色器）；烤网底下一层通红的炭块，滋滋声、油烟往排烟罩里收、肥油滴下炭火一亮；
@@ -7,8 +8,8 @@
 // 用 mall_more.js 递过来的小工具（坐标、合并、挡人、交互点、坐下、菜单、计分条、小票卡）；静态零件走 mall_more 的合并，交给 geo_sleep；
 //   别的商场复用：makeYakiniku / makeHotpot(ctx, H, F, w)，接口见 docs/会话笔记/房地产-进度.md
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {makeMallFood3} from './mall_food3.js?v=872';
-import {fridge, sauceBar, tableSet, photoMenu, thumbsOf, posterSlots} from './food_props.js?v=872';   // v790 精度返修：立体菜品冷柜、调料台、桌面、带图位的菜单
+import {makeMallFood3} from './mall_food3.js?v=873';
+import {fridge, sauceBar, tableSet, photoMenu, thumbsOf, posterSlots} from './food_props.js?v=873';   // v790 精度返修：立体菜品冷柜、调料台、桌面、带图位的菜单
 
 // ---------- 质感工具（总策划 12-12：「我希望质感好一点」）：暖光环境图 + 木纹、石材、金属、炭火 ----------
 //   · 环境图：three 自带 RoomEnvironment，灯箱调成暖白，PMREM 做一次全局缓存；金属、清漆木面、石面挂上它才有反光
@@ -131,10 +132,10 @@ export function noiseLoop(ctx, kind) {
     try {const n = A.sampleRate * 2, b = A.createBuffer(1, n, A.sampleRate), d = b.getChannelData(0); let last = 0;
       for (let i = 0; i < n; i++) {const w = Math.random() * 2 - 1; if (kind === 'boil') {last = (last + .02 * w) / 1.02; d[i] = last * 3.5;} else d[i] = w * (Math.random() < .03 ? 1 : .3);}
       const s = A.createBufferSource(); s.buffer = b; s.loop = true; const f = A.createBiquadFilter(); f.type = kind === 'boil' ? 'lowpass' : 'bandpass'; f.frequency.value = kind === 'boil' ? 420 : 4200; f.Q.value = kind === 'boil' ? .8 : .7;
-      g = A.createGain(); g.gain.value = 0; s.connect(f); f.connect(g); g.connect(A.destination); s.start();} catch (e) {g = null;}};
+      g = A.createGain(); g.gain.value = 0; s.connect(f); f.connect(g); g.connect(audioOut(A,'ui')); s.start();} catch (e) {g = null;}};
   return {set(v) {if (v > 0) start(); if (g) g.gain.setTargetAtTime(v, A.currentTime, .1);}};
 }
-export function blip(ctx, f = 660, v = .04, dur = .25, type = 'sine') {const A = audioCtx(ctx); if (!A) return; try {const o = A.createOscillator(), g = A.createGain(); o.type = type; o.frequency.value = f; g.gain.value = v; o.connect(g); g.connect(A.destination); o.start(); g.gain.exponentialRampToValueAtTime(.0001, A.currentTime + dur); o.stop(A.currentTime + dur + .02);} catch (e) {}}
+export function blip(ctx, f = 660, v = .04, dur = .25, type = 'sine') {const A = audioCtx(ctx); if (!A) return; try {const o = A.createOscillator(), g = A.createGain(); o.type = type; o.frequency.value = f; g.gain.value = v; o.connect(g); g.connect(audioOut(A,'ui')); o.start(); g.gain.exponentialRampToValueAtTime(.0001, A.currentTime + dur); o.stop(A.currentTime + dur + .02);} catch (e) {}}
 // 玩家在不在这家店里（店框里 |u|<hw、0<v<D、同一层）；出门那一下回调
 export function doorWatch(ctx, F, w, toL, onExit) {
   const st = {inside: false, u: 0, v: 0};
@@ -239,7 +240,7 @@ export function foodTutorial(ctx, id, title, steps, active) {
 }
 
 // ---------- 世茂 3F 入口：mall_more.js 调这个，按 SHOPF 里有的店分别开 ----------
-import {dressShimao} from './retail_food.js?v=872';
+import {dressShimao} from './retail_food.js?v=873';
 export function makeMallFood(ctx, H) {
   dressShimao(ctx,H);
   const out = {}, sf = H.SHOPF, base = id => Object.assign({where: '世茂商场 3F', floorY: H.Y0 + H.LV[sf[id].w.k]}, sf[id].w);
