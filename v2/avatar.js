@@ -9,8 +9,9 @@
 // 对外 ctx.avatar = {get(), set(look), mesh, snapshot(opts), profile(), setName(n), third(), setThird(on), hint(), tris(), walkCam(P, dt)}
 //   snapshot({w = 300, h = 380, bg = '#d6ebf7', frame = 'bust', look, type}) → 正脸半身照 dataURL（身份证用；frame: 'bust' 半身 / 'face' 脸 / 'full' 全身；bg: null 透明底）
 //   ctx.openCharCreate({first}) 打开捏脸换装界面（charcreate.js）；保存后发 ctx.emit('avatar', look)，改名发 ctx.emit('profile', profile)
-import {makeToy} from './toy.js?v=859';
-import {AV_DEFAULT, normLook, makeStage, countTris} from './avatar_parts.js?v=859';
+import {makeToy} from './toy.js?v=860';
+import {makeActorMoves} from './actor_moves.js?v=860';
+import {AV_DEFAULT, normLook, makeStage, countTris} from './avatar_parts.js?v=860';
 
 export function makeAvatar(ctx) {
   const {THREE, scene, camera, renderer} = ctx, TOY = makeToy(THREE), PI = Math.PI;
@@ -32,12 +33,34 @@ export function makeAvatar(ctx) {
 
   // ---------------- 场景里的小人 ----------------
   const holder = new THREE.Group(); holder.name = 'playerAvatar'; holder.visible = false; holder.userData.metroKeep = true; scene.add(holder);
-  let cur = LOOK, body = null;
+  let cur = LOOK, body = null, baseBody = null;
+  function buildBody(expression) {
+    const model = TOY.chibi(Object.assign({}, cur, expression, {av: 1}));
+    model.scale.set(cur.w || 1, cur.k || 1, cur.w || 1);
+    model.traverse(m => {if (m.isMesh) {m.castShadow = true; m.receiveShadow = true;}});
+    return model;
+  }
+  function disposeBody(model) {
+    if (model.userData.disposeRig) model.userData.disposeRig();
+    else model.traverse(m => {if (m.isMesh && m.geometry) m.geometry.dispose();});
+  }
+  // 表情只替换场景中的模型，保留原装扮。结束后仅释放临时模型。
+  function showExpression(expression) {
+    const next = expression ? buildBody(expression) : baseBody;
+    if (body === next) return;
+    holder.remove(body);
+    if (body !== baseBody) disposeBody(body);
+    body = next;
+    holder.add(body);
+  }
   function rebuild() {
-    if (body) {holder.remove(body); if (body.userData.disposeRig) body.userData.disposeRig(); else body.traverse(m => {if (m.isMesh && m.geometry) m.geometry.dispose();});}
-    body = TOY.chibi(Object.assign({}, cur, {av: 1}));
-    body.scale.set(cur.w || 1, cur.k || 1, cur.w || 1);
-    body.traverse(m => {if (m.isMesh) {m.castShadow = true; m.receiveShadow = true;}});
+    const next = buildBody();
+    if (body) {
+      holder.remove(body);
+      if (body !== baseBody) disposeBody(body);
+      disposeBody(baseBody);
+    }
+    body = baseBody = next;
     holder.add(body);
   }
   rebuild();
@@ -47,12 +70,14 @@ export function makeAvatar(ctx) {
   {let n = 0; const iv = setInterval(() => {if (syncWear() || ++n > 120) clearInterval(iv);}, 300);}
   if (ctx.on) ctx.on('wear', lk => {
     if (!wearSynced || !lk) return;
+    moves.stop();
     cur = normLook(Object.assign({}, LOOK, lk));
     rebuild();
     ctx.drive?.dressDriver?.(cur);
   });
 
   function set(look, {silent = false} = {}) {
+    moves.stop();
     LOOK = normLook(look); cur = LOOK; wr('xm.avatar', LOOK); wr('xm.avatarHint', false);
     rebuild(); syncWear(); if (!silent) emit('avatar', Object.assign({}, LOOK));
     return Object.assign({}, LOOK);
@@ -79,7 +104,13 @@ export function makeAvatar(ctx) {
   let lastX = null, lastZ = 0, spd = 0, face = 0, faceT = 0, ph = 0, idleT = 0;
   const lerpA = (a, b, t) => {let d = ((b - a + PI) % (2 * PI) + 2 * PI) % (2 * PI) - PI; return a + d * t;};
   let waveUntil=0;
-  const wave = () => {waveUntil = performance.now()+1900;};
+  let faceCamera = false;
+  const moves = makeActorMoves(ctx, {
+    available: () => ctx.getMode?.() === 'walk' && !ctx.sharedBike?.active && !ctx.phoneUI?.open && titleGone() && !busy(),
+    body: () => body, expression: showExpression,
+    turn: () => {faceCamera = true; waveUntil = 0;},
+  });
+  const wave = () => {moves.stop(); waveUntil = performance.now()+1900;};
   addEventListener('keydown', e => {
     if (e.code==='KeyU' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.repeat && !busy() && ctx.getMode?.()==='walk' && !e.target.closest?.('input,textarea,[contenteditable]')) {
       e.preventDefault(); wave();
@@ -90,6 +121,9 @@ export function makeAvatar(ctx) {
     const dx = P.x - lastX, dz = P.z - lastZ; lastX = P.x; lastZ = P.z;
     let v = dt > 0 ? Math.hypot(dx, dz) / dt : 0; if (v > 25) {v = 0; face = faceT = P.yaw;}   // 传送：不算速度，直接面朝镜头方向
     spd += (v - spd) * Math.min(1, dt * 10);
+    if (moves.active() && (v > .3 || P.air || P.jT > 0 || ctx.sharedBike?.active || ctx.phoneUI?.open)) moves.stop();
+    if (faceCamera && moves.active()) faceT = P.yaw + PI;
+    faceCamera = false;
     if (v > .3 && v < 25) faceT = Math.atan2(dx, dz);
     face = lerpA(face, faceT, Math.min(1, dt * 12));
     holder.position.set(P.x, P.y, P.z); holder.rotation.y = face;
@@ -104,6 +138,7 @@ export function makeAvatar(ctx) {
       const action = P.air ? 'jump' : ctx.phoneUI?.open ? 'phone' : performance.now()<waveUntil ? 'wave' :
         moving ? run ? 'run' : 'walk' : 'idle';
       U.pose(action,action==='walk'||action==='run'?ph:idleT);
+      moves.tick(U,dt);
       body.position.y=P.jT>0?-.08:P.land>0?-Math.sin(P.land/.18*PI)*.07:moving?0:Math.sin(idleT*2.2)*.005;
       return;
     }
@@ -168,7 +203,7 @@ export function makeAvatar(ctx) {
   };
   let lastMirror=0;
   function poseForMirror(P,now) {
-    if (!P || mode()==='third' || now===lastMirror) return;
+    if (!P || mode()==='third' || moves.active() || now===lastMirror) return;
     const dt=Math.min(.08,(now-lastMirror)/1000);
     lastMirror=now;
     animate(P,dt);
@@ -177,7 +212,7 @@ export function makeAvatar(ctx) {
   function walkCam(P, dt) {
     const walking = !ctx.getMode || ctx.getMode() === 'walk';
     if (walking) checkInside(P, dt);
-    if (mode() !== 'third' || busy() || !walking) {used = false; tInit = false; lastX = null; glow.intensity = 0; return;}
+    if ((mode() !== 'third' && !moves.active()) || busy() || !walking) {used = false; tInit = false; lastX = null; glow.intensity = 0; return;}
     animate(P, dt);
     const ind = st(ctx.indoor), indoor = inside || !!(ind && ind.on);
     const k = cur.k || 1, ty = P.y + (indoor ? 1.12 : 1.25) * k;   // 屋里镜头低一点
@@ -218,7 +253,7 @@ export function makeAvatar(ctx) {
 
   // ---------------- 按键、滚轮 ----------------
   // 室外：存档；屋里：只改这一趟（出门恢复存档里的）
-  function setThird(on) {const m = on ? 'third' : 'first'; if (inside) inMode = m; else {WC.mode = m; saveWC();} tInit = false; fpHold = false; drawBtn(); return on;}
+  function setThird(on) {moves.stop(); const m = on ? 'third' : 'first'; if (inside) inMode = m; else {WC.mode = m; saveWC();} tInit = false; fpHold = false; drawBtn(); return on;}
   function toggle() {
     if (!ctx.getMode || ctx.getMode() !== 'walk' || busy()) {ctx.toast && ctx.toast('视角', '步行时才能切第一 / 第三人称'); return;}
     const on = setThird(mode() !== 'third');
@@ -262,7 +297,7 @@ export function makeAvatar(ctx) {
   }
 
   // ---------------- 捏脸界面入口 ----------------
-  ctx.openCharCreate = (opts = {}) => import('./charcreate.js?v=859').then(m => m.openCharCreate(ctx, opts)).catch(e => console.error('捏脸界面', e));
+  ctx.openCharCreate = (opts = {}) => import('./charcreate.js?v=860').then(m => m.openCharCreate(ctx, opts)).catch(e => console.error('捏脸界面', e));
   const titleGone = () => !document.getElementById('load') && !document.getElementById('xtitle');
   {const iv = setInterval(() => {
     if (!titleGone()) return; clearInterval(iv);
@@ -271,7 +306,7 @@ export function makeAvatar(ctx) {
   }, 400);}
 
   return ctx.avatar = {
-    poseForMirror, wave, get: () => Object.assign({}, LOOK), set, mesh: holder, snapshot, profile, setName, walkCam, busy,
+    poseForMirror, wave, moves, get: () => Object.assign({}, LOOK), set, mesh: holder, snapshot, profile, setName, walkCam, busy,
     third: () => mode() === 'third', setThird, toggle, inside: () => inside, glow, hint: () => !!rd('xm.avatarHint'), tris: () => body ? countTris(body) : 0, isNew,
   };
 }
