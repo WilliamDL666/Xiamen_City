@@ -1,6 +1,6 @@
-import {digitalShowroom} from './retail_tech.js?v=890';
-import {shopArt} from './scene_icons.js?v=890';
-import {itemArt} from './item_art.js?v=890';
+import {digitalShowroom} from './retail_tech.js?v=891';
+import {shopArt} from './scene_icons.js?v=891';
+import {itemArt} from './item_art.js?v=891';
 // ---------- SM 主力店的店内摆法（地编 2026-12-12，总策划：商场第 ③ 批「每层 2～3 家主力店，店里做成 3D，能走进去」；同日返修「要满、要有质感」）----------
 // sm_in.js 的 SM_SHOPS 加了 4 家（自拟店名，不画任何品牌图形）：L3 鹭岛书房（book）、海峡数码（digital）、童趣衣橱（kidswear），L2 屿居家居（home）
 // 店壳（墙、吊顶、灯带、门、门头招牌）、能走、按 E 交互都还是 sm_in.js / mall_act.js 那一套；这里摆店里的东西 + 店员 + 菜单。
@@ -10,10 +10,10 @@ import {itemArt} from './item_art.js?v=890';
 //   · 地面：书店、家居、童装木地板，数码浅灰石材；背景墙发光店名；吊顶射灯光锥 + 货架上的光斑（和店面装饰同一套叠加材质）
 //   · 细节：价签、海报、绿植、收银台上的 POS 机和购物袋；家居店直接用装修系统 decor_furn.js 的沙发、床、柜子、灯（一组一组样板间）
 // 挡人：sm_in.js 的 blk(u, v, 宽, 深)
-import {makeProps, fineProps} from './props.js?v=890';
-import {MENUS} from './mall_act.js?v=890';
-import {makeFolk} from './toyfolk.js?v=890';
-import {makeDecorKit, FURN} from './decor_furn.js?v=890';
+import {makeProps, fineProps} from './props.js?v=891';
+import {MENUS} from './mall_act.js?v=891';
+import {makeFolk} from './toyfolk.js?v=891';
+import {makeDecorKit, FURN} from './decor_furn.js?v=891';
 
 const goods = (n, p, d, id) => ({n, p, kind: 'bag', id: 'sm_' + id, art:itemArt('sm_'+id), d});
 Object.assign(MENUS, {

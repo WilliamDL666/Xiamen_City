@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { studio } from './room_studio.js?v=890';
+import { studio } from './room_studio.js?v=891';
 
 // 机头朝局部 -Z。四片半透明旋翼合成一批，顶点按各自的轴心反向旋转。
 export function quad(parent) {

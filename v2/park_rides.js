@@ -1,6 +1,10 @@
 // 游乐园的可乘设施。模型与轨迹共用坐标，乘坐时只驱动所在的那一台。
-import {fitout} from './arcade_kit.js?v=890';
-import {spire,pagoda} from './park.js?v=890';
+export function chute(i,u){
+  return [.91+13.85*((1-u)**2.4)+Math.sin(3*Math.PI*u)**2*(i===6?1.58:.74),u*27-13.5];
+}
+import {makeAvatarParts} from './avatar_parts.js?v=891';
+import {fitout} from './arcade_kit.js?v=891';
+import {spire,pagoda} from './park.js?v=891';
 const pi=Math.PI,TAU=pi*2,{sin,cos}=Math;
 const ink='#254258',ivory='#fff6dc',gold='#ffb837',red='#d44640',aqua='#1eafc2';
 const colors=[red,'#278aca',gold,'#913d75','#29826e','#ee7237'];
@@ -23,14 +27,21 @@ export function attraction(q,d){
     const flat=k==='surf',river=k==='raft',high=k==='fly';
     const r=14.1;
     const nodes=[];
+    const straight=k==='slide'&&(i===0||i===6),spiral=k==='slide'&&!straight;
     for(let j=0;j<36;j++){
       const a=j*TAU/36,p=i%3;
       const x1=sin(a)*r*(.88+.11*cos((p+1)*a)),z1=cos(a)*(12.4-2.8*sin((p+2)*a));
       const y=flat?1.54+.7*sin(a*5):river?1.25+(i%3+1)*Math.pow(sin(a),6):high?10+h*(.51-.5*cos(a*2)):
         1.39+h*Math.pow(.5-.5*cos(a*(p+1)),2)+1.5*Math.sin(a*2)**2;
-      nodes.push(new T.Vector3(x1,y,z1));
+      if(straight){
+        const [height,along]=chute(i,j/35);
+        nodes.push(new T.Vector3(0,height,along));
+      }else if(spiral){
+        const f=j/35,r=14.42-f*8.4,ang=f*TAU*(i===1?1.42:i===2?1.93:2.41);
+        nodes.push(new T.Vector3(sin(ang)*r,.72+14.2*(1-f)**1.71,cos(ang)*r));
+      }else nodes.push(new T.Vector3(x1,y,z1));
     }
-    path=new T.CatmullRomCurve3(nodes,true);
+    path=new T.CatmullRomCurve3(nodes,k!=='slide');
     const pts=path.getSpacedPoints(70);
     if(water)q.tube(x,.06,z,16.1,.33,'#4ecbd5',40);
     for(let j=0;j<70;j++){
@@ -56,7 +67,7 @@ export function attraction(q,d){
     }else if(high){
       for(let j=0;j<6;j++)o(x+sin(j*1.4)*6,5+j%3*2,z+cos(j*1.4)*6,4,2.2,4,ivory,9);
       spire(q,x,z,9,2.5,ivory,c);
-    }else if(k==='slide'){
+    }else if(spiral){
       for(let j=0;j<9;j++)t(x,j*1.1,z,4.2-j*.28,1.21,j%2?gold:c,18);
       o(x,11,z,3.2,3.2,3.2,ivory,10);
     }else{
@@ -123,12 +134,15 @@ export function attraction(q,d){
     const a=u*TAU*3.5,damp=sin(Math.PI*u),lift=Math.abs(sin(u*pi*7));
     let p,look;
     if(track){
-      const v=path.getPointAt(u%1),dir=path.getTangentAt(u%1),side=new T.Vector3(dir.z,0,-dir.x).normalize();
+      const progress=k==='slide'?Math.min(1,u**1.32):u%1;
+      const v=path.getPointAt(progress),dir=path.getTangentAt(progress),side=new T.Vector3(dir.z,0,-dir.x).normalize();
       v.addScaledVector(side,l*.68);
       if(k==='surf')v.y+=l*1.74;
       root.position.set(x+v.x,v.y,z+v.z);
       root.rotation.set(-Math.asin(dir.y),Math.atan2(dir.x,dir.z),l*.16,'YXZ');
-      p=at(v.x-dir.x*4.48,v.y+3.07,v.z-dir.z*4.48);look=at(v.x+dir.x*3,v.y+1.24,v.z+dir.z*3);
+      p=at(v.x-dir.x*4.48,v.y+3.07+Math.max(0,-dir.y)*4.4,v.z-dir.z*4.48);
+      if(k==='slide'&&(i===0||i===6))p=at(v.x+3.25,v.y+6.82,v.z-2.34);
+      look=at(v.x+dir.x*3,v.y+1.24,v.z+dir.z*3);
     }else if(k==='tower'){
       root.position.set(x,.74+lift**.6*h*2,z);root.rotation.y=a;
       p=at(13,root.position.y+6,15);look=at(0,root.position.y-1,0);
@@ -203,6 +217,14 @@ export function activities(ctx){
     const sequence=Array.from({length:4+d.i%3},(_,i)=>(i*i+2*d.i+Math.floor(Math.random()*3))%3);
     p.game={d,t:0,l:0,roll:0,jump:0,score:0,lane,step:0,max:d.k==='stage'?sequence.length:7,
       sequence,note:0,watch:true,msg:'',flash:0,duration:d.k==='stage'?24:16+d.i%4};
+    if(d.k!=='stage'){
+      const guest=makeAvatarParts(ctx.THREE).build({...ctx.avatar.get(),sit:true});
+      guest.position.set(0,.4,-.23);
+      if(d.k==='spin')guest.position.set(0,1.65,7.7);
+      if(d.k==='swing')guest.position.set(0,-9.51,.44);
+      if(d.k==='tower')guest.position.set(0,.43,2.82);
+      d.model.root.add(guest);p.game.guest=guest;
+    }
     overlay.hidden=false;$('strong').textContent=d.name;$('footer').replaceChildren();
     if(d.k==='stage')d.motifs.forEach((x,i)=>button((i+1)+' '+x,i-1,colors[i]));
     else if(lane){button('◀ 左',-1,ink);button('居中',0,'#167764');button('右 ▶',1,ink);}
@@ -220,6 +242,7 @@ export function activities(ctx){
   }
   function finish(){
     const g=p.game;if(!g)return;
+    if(g.guest){g.guest.removeFromParent();g.guest.userData.disposeRig?.();}
     g.d.model.root.visible=true;g.d.model.pose(0);p.game=null;overlay.hidden=true;
     if(g.d.site.active)g.d.site.goto(g.d.x,g.d.z+19.2);
   }

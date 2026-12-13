@@ -1,7 +1,7 @@
 // 由 tools/v2/atlas_surface.py 生成。只叠加山地，不改道路、地块和高架的序号。
 export async function applyRidge(W,G,heights,shore){
   if(new URLSearchParams(location.search).has('oldridge'))return null;
-  const [meta,buf]=await Promise.all([fetch('data/ridge.json?v=890').then(r=>r.json()),fetch('data/ridge.bin?v=890').then(r=>r.arrayBuffer())]);
+  const [meta,buf]=await Promise.all([fetch('data/ridge.json?v=891').then(r=>r.json()),fetch('data/ridge.bin?v=891').then(r=>r.arrayBuffer())]);
   const {x,z,nx,nz,lakes}=meta,delta=new Int16Array(buf);
   if(delta.length!==nx*nz)return null;
   const offset=(x-G.x0+(z-G.z0)*G.nx)/G.cell;
