@@ -1,4 +1,4 @@
-import {soundPanel,audioDesk,groupFor} from './sound_desk.js?v=880';
+import {soundPanel,audioDesk,groupFor} from './sound_desk.js?v=881';
 // 城市声场。单个音频上下文，各场景按需加载实录。来源见 assets/media/field/来源.md。
 export function makeVehicleAudio(ctx, drive) {
   return (ctx.vehicleAudio ||= {
@@ -58,7 +58,7 @@ export function installFieldAudio(ctx) {
     if (!ac) {
       if (!(window.AudioContext || window.webkitAudioContext)) return;
       ac = new (window.AudioContext || window.webkitAudioContext)();
-      master = ac.createGain();
+      master = ac.createGain();master.gain.value=0;
       analyser = ac.createAnalyser();
       analyser.fftSize = 256;
       buses=audioDesk(ac,master,analyser);
@@ -126,7 +126,7 @@ export function installFieldAudio(ctx) {
       l.src.playbackRate.setTargetAtTime(rate, ac.currentTime, 0.16);
     }
   }
-  const parkZones=[[1422,-5496,165,165],[-982,-1983,270,270],[-380,-3630,276,165],[220,-4000,276,375],[940,-865,1060,670],[3620,-810,1550,1040],[300,395,654,480],[296,-1910,265,188],[-1670,-3680,325,460],[3310,-4630,238,252]];
+  const parkZones=[[1422,-5496,165,165],[-982,-1983,270,270],[-380,-3630,276,165],[220,-4000,276,375],[940,-865,1060,670],[3620,-810,1550,1040],[300,395,654,480],[296,-1910,265,188],[-1670,-3680,325,460],[3410,-5030,164,156]];
   function mix() {
     if (!live() || !ac) return;
     request++;
@@ -146,7 +146,7 @@ export function installFieldAudio(ctx) {
       room('surf',boat.wet?.056:.25+.11*f,.86+.08*f);
       if(boat.driving)room('motor',.093+.18*f,.72+.34*f);
     } else if(camp) {
-      scene='indoor';room('market',camp==='meal'?.23:.032);
+      scene='indoor';room('market',camp==='meal'||camp==='lunch'?.19:.024);
     } else if (express?.active) {
       scene = express.moving ? 'express' : 'market';
       room('market', express.moving ? 0.055 : 0.26);
@@ -186,9 +186,10 @@ export function installFieldAudio(ctx) {
           [0, -36],
           [0, 0],
         ].some(([a, b]) => edge(u + a, v + b) < 0.35);
-      const plaza = ctx.islandBeach?.get()==='bar'||Math.abs(v + 1470 + 0.15 * (u + 1750)) < 42 && u < -970 && u > -2010;
+      const plaza = Math.hypot(u+2032,v+1931)<91 && !!ctx.market?.open('veg') || ctx.islandBeach?.get()==='bar'||Math.abs(v + 1470 + 0.15 * (u + 1750)) < 42 && u < -970 && u > -2010;
       const nearPark=parkZones.some(([x,z,w,d])=>((u-x)/w)**2+((v-z)/d)**2<1);
       const byPool=Math.hypot(u+451,v+3596);
+      if(Math.hypot(u-6621,v+136)<95&&!sea)room('surf',.19);
       if(byPool<84)room('surf',Math.max(0,(84-byPool)/84)*.123,1.19);
       if(ctx.sharedBike?.active&&ctx.islandBeach?.rental.active())room('motor',.07+.08*Math.min(1,ctx.sharedBike.speed/10),1.04);
       scene = plaza ? 'market' : sea ? 'surf' : nearPark ? 'park' : 'street';

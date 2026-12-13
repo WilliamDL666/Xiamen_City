@@ -1,10 +1,10 @@
 // 城市步行节点。地面和门口始终可查询，造型在首次靠近时批量生成。
-import {waterside} from './waterside.js?v=880';
-import {school} from './school.js?v=880';
-import {heritage} from './heritage.js?v=880';
-import {districts,seaside} from './district.js?v=880';
-import {kitchen} from './retail_food.js?v=880';
-import {mountain} from './mountain.js?v=880';
+import {waterside} from './waterside.js?v=881';
+import {school} from './school.js?v=881';
+import {heritage} from './heritage.js?v=881';
+import {districts,seaside} from './district.js?v=881';
+import {kitchen} from './retail_food.js?v=881';
+import {mountain} from './mountain.js?v=881';
 
 export function cityWalk(ctx){
   const T=ctx.THREE,sites=[...mountain,...districts,...seaside,...heritage,...school,...waterside],near=[],cells=new Map(),prev=ctx.noTree;
@@ -163,8 +163,8 @@ export function cityWalk(ctx){
     for(let j=0;j<s.stairs;j++)b(0,-.17*(j+2),d+.17+j*.34,4,.17,.345,j%2?'#d8b899':'#efcca2');
     const kit={...data,T,g,k,lit,s,b,t,turn,o,stop,act,sign,board,lamp,bench,tree,rail,ink,wood,white,trim,green};
     s.build(kit);
-    const main=k.mesh();g.add(main);s.mat=main.material;
-    const lights=lit.mesh();if(lights.geometry.index.count)g.add(lights);
+    const main=k.mesh(true);g.add(main);s.mat=main.material;
+    const lights=lit.mesh(true);if(lights.geometry.index.count)g.add(lights);
     ctx.scene.add(g);
   }
   let last='',elapsed=0;
@@ -190,8 +190,13 @@ export function cityWalk(ctx){
       if(show&&!s.group)build(s);
       if(!s.group)continue;
       s.group.visible=show;
-      if(!show)continue;
-      if(s.light!==night){s.light=night;s.mat.color.setRGB(1-night*.61,1-night*.62,1-night*.45);}
+      if(!show){if(s.run!=null)s.run=null;continue;}
+      const rain=Math.round((ctx.weather?.rain||0)*10)/10;
+      if(s.light!==night||s.rain!==rain){
+        s.light=night;s.rain=rain;
+        const amber=night*(1-night)*.31;
+        s.mat.color.setRGB(1-night*.64+amber-rain*.16,.985-night*.61-rain*.14,.98-night*.43-amber-rain*.055);
+      }
       if(dist<100**2){near.push(s);for(const f of s.update)f(dt,elapsed,night);}
     }
     const a=target();if(panel.open&&!a)close();

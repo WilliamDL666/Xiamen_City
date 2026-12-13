@@ -50,7 +50,16 @@ export function soundPanel(button){
   reset.textContent='恢复推荐音量';reset.style.cssText='background:#ffe9cc;border:0;padding:9px 12px;border-radius:12px;color:#87431d;cursor:pointer';
   reset.onclick=()=>{Object.assign(levels,defaults);Object.values(sliders).forEach(f=>f());save()};
   desk.append(reset);document.body.appendChild(desk);
-  button.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();if(!desk.open)desk.showModal()});
+  const open=()=>{if(!desk.open)desk.showModal();};
+  button.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();open()});
+  let timer,ignoreUntil=0;
+  const cancel=()=>clearTimeout(timer);
+  button.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='mouse')return;
+    cancel();timer=setTimeout(()=>{ignoreUntil=performance.now()+820;open();},540);
+  });
+  for(const type of ['pointerup','pointerleave','pointercancel'])button.addEventListener(type,cancel);
+  button.addEventListener('click',e=>{if(performance.now()<ignoreUntil){e.preventDefault();e.stopImmediatePropagation();}},true);
   desk.onkeydown=e=>e.stopPropagation();
   desk.onclick=e=>{if(e.target===desk)desk.close()};
 }

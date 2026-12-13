@@ -1,8 +1,8 @@
 // 景点导览（参考「城市沙盘」那种做法）：左边分片区的景点列表 + 搜索，点一个镜头飞过去，右边出景点卡片；
 // 俯瞰时地标上方浮着带编号的白色标签，点标签也能打开卡片。
 // 坐标都来自 OSM（地图数据里的地名点）或游戏里已有的落脚点；简介只写公开的常识性事实，不放照片。
-import {ENTRANCES} from './entrances.js?v=880';
-import {SPOT_ART} from './ui_art.js?v=880';   // UI设计 12-03：用户生成的景点卡图（assets/ui/spot/<缩写>.jpg）
+import {ENTRANCES} from './entrances.js?v=881';
+import {SPOT_ART} from './ui_art.js?v=881';   // UI设计 12-03：用户生成的景点卡图（assets/ui/spot/<缩写>.jpg）
 export function makeGuide(ctx, api) {
   const {THREE, W, ground} = ctx;
   const spot = n => (ctx.spots || []).find(s => s.name === n);
@@ -106,6 +106,10 @@ export function makeGuide(ctx, api) {
     ['课','厦大 · 嘉庚三教室',182,385.69,'进入阶梯教室，走到座位边上课。']
   ])IT.push({k:IT.length,no,n,x,z,d,cat:'厦大 · 南普陀',dist:160,nostamp:true,landing:{x,z,yaw:Math.PI}});
   for(const s of ctx.atlas?.sites||[])if(!s.exterior)IT.push({k:IT.length,no:s.tag,n:s.title,cat:s.cat||'城区',x:s.x,z:s.z,dist:160,nostamp:true,landing:s.land,d:s.desc});
+  for(const [n,id] of [['园林植物园','wan'],['白鹭洲公园','egret']]){
+    const o=IT.find(a=>a.n===n),s=ctx.atlas?.sites.find(a=>a.id===id);
+    if(o&&s){o.landing=s.land;o.x=s.x;o.z=s.z;o.d+=' '+s.desc;}
+  }
   // ---------------- 样式 ----------------
   const st = document.createElement('style');
   st.textContent = `
@@ -198,7 +202,7 @@ export function makeGuide(ctx, api) {
     e.querySelector('span').textContent = o.n;
     e.addEventListener('click', ev => {ev.stopPropagation(); select(o);});
     pinsEl.appendChild(e);
-    return {o, e, y: null};
+    return {o,e,y:null,half:Math.ceil(28+6.3*o.n.length)};
   });
 
   let cur = null, open = false;   // UI设计 2026-12-01：进游戏默认收起，只在点「导览」或按 G 时打开（新老玩家都不自动弹）
@@ -235,16 +239,32 @@ export function makeGuide(ctx, api) {
       pinsEl.style.display = show ? '' : 'none';
       if (!show) return;
       const W_ = innerWidth, H_ = innerHeight, cp = cam.position;
-      // 近的标签放在前面；离镜头太远、跑到屏幕外的不显示
+      // 选中的地点优先。使用估算宽度，避免逐帧强制浏览器排版。
+      const candidates=[],placed=[];
+      const maxPins=W_<660?7:W_<1130?15:26;
+      const left=open&&W_>=680?292:0,right=W_>=900?238:0;
       for (const p of PINS) {
         if (p.y === null) p.y = Math.max(0, ground(p.o.x, p.o.z)) + 28;
         v.set(p.o.x, p.y, p.o.z);
         const d = v.distanceTo(cp);
         v.project(cam);
         const vis = v.z < 1 && v.x > -1.1 && v.x < 1.1 && v.y > -1.1 && v.y < 1.1 && d < Math.max(2500, hgt * 4.5);
-        if (!vis) {p.e.style.display = 'none'; continue;}
-        p.e.style.display = '';
-        p.e.style.left = ((v.x + 1) / 2 * W_) + 'px'; p.e.style.top = ((1 - v.y) / 2 * H_) + 'px';
+        p.sx=(v.x+1)*.5*W_;p.sy=(1-v.y)*.5*H_;p.d=d;
+        if(!vis||v.z< -1||p.sx<p.half||p.sx>W_-p.half||p.sy<57||p.sy>H_-73||
+          (p.o!==cur&&(p.sx-p.half<left||(p.sx+p.half>W_-right&&p.sy<555)))){
+          p.e.style.display='none';continue;
+        }
+        p.rank=p.o===cur?-1:d+(p.o.nostamp?24:0)-(p.active?42:0);
+        candidates.push(p);
+      }
+      candidates.sort((a,b)=>a.rank-b.rank);
+      for(const p of candidates){
+        p.active=placed.length<maxPins&&!placed.some(t=>Math.abs(t.sx-p.sx)<t.half+p.half+4&&Math.abs(t.sy-p.sy)<56);
+        if(!p.active){p.e.style.display='none';continue;}
+        placed.push(p);
+        const d=p.d;
+        p.e.style.display='';
+        p.e.style.left=Math.round(p.sx)+'px';p.e.style.top=Math.round(p.sy)+'px';
         p.e.style.zIndex = String(10000 - Math.round(d / 10));
         p.e.style.opacity = String(p.o === cur ? 1 : Math.max(.45, Math.min(1, 1.6 - d / Math.max(2500, hgt * 4.5))));
       }

@@ -201,7 +201,7 @@ export function streetDetail(ctx) {
         if(tag>=4. && tag<12.)k=mod(lot.y,4.);
         float tile=tag<12.?tag+k:tag;
         vec3 hue=mix(vec3(.89,.947,1.),vec3(1.,.885,.741),row);
-        float lamp=max(streetTime,.57*rainLevel);
+        float lamp=max(streetTime,.49*rainLevel);
         vec3 shade=mix(color*hue*(1.-rainLevel*.32),nightColor,lamp);
         if(tag==0.||tag==4.)shade*=mix(vec3(.52,.722,.96),vec3(1.),max(lamp,tag*.17));
         if(tag==12.&&color.r>.77)shade*=mix(vec3(.67,.743,.90),vec3(1.,.91,.84),smoothstep(.06,.69,row));
@@ -212,13 +212,24 @@ export function streetDetail(ctx) {
         if(tag==12.&&color.r>.67)shade*=row<.18?vec3(.85,.98,1.12):row>.81?vec3(1.12,.72,.54):vec3(1.);
         if(tag==13.)shade*=row<.25?vec3(.65,1.28,.96):row>.69?vec3(1.65,1.11,.72):vec3(1.);
         if(tag==12.&&color.r<.04&&position.z>.29)shade*=row<.33?vec3(2.,1.74,.99):row>.65?vec3(8.5,.71,.61):vec3(1.);
+        // 阴台下沿压暗，暖光留在窗内。使用立面自身朝向，远近转向不改变配色。
+        float facing=clamp(.57*instanceMatrix[2].x-.42*instanceMatrix[2].z,-.78,.78);
+        if(tag==12.||tag==13.){
+          float shadeBand=mix(.82,1.,smoothstep(.11,1.15,position.y));
+          shade*=shadeBand*mix(1.+.14*facing,1.,lamp);
+          if(position.z>.5&&position.y>1.)shade+=vec3(.066,.042,.018)*(1.-lamp);
+        }
+        if(tag==0.||tag==4.){
+          shade*=mix(vec3(1.02,1.03,1.06),vec3(1.,.945,.875),lamp);
+          shade+=vec3(.022,.059,.105)*smoothstep(.48,3.1,position.y)*(1.-streetTime);
+        }
         vColor=vec3(shade);
         vec2 cell=uv;
         if(tag==8.)cell.y=(2.-floor(lot.y*.25)+cell.y)/3.;
         vMapUv=(vec2(mod(tile,4.),3.-floor(tile*.25))+cell)*.25;
       `);
   };
-  const m=new T.Matrix4();
+  const m=new T.Matrix4(),candidates=[];
   let quality=0;
   let x0=Infinity,z0=Infinity,y0=Infinity,revision=1,old=0;
   const groups={entry:155,store:240,arc:310,curve:360,rail:470,office:790,flat:650,far:1550};
@@ -268,7 +279,7 @@ export function streetDetail(ctx) {
     const reach=tier===2?66:tier===1?90:122, facade=tier===2?39:tier===1?53:76;
     const radius=reach*reach;
     x0=x;z0=z;y0=y;old=revision;
-    const candidates=[];
+    candidates.length=0;
     for(const c of chunks) {
       if(!c.streetFaces||Math.abs(c.cx-x)>ctx.W.chunk+176||Math.abs(c.cz-z)>ctx.W.chunk+176)continue;
       for(const f of c.streetFaces){

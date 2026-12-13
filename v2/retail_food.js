@@ -12,11 +12,12 @@ export function kitchen(T){
     const t=swatches.get(c);
     pts.push(x,y,z); colors.push(k*t.r,k*t.g,k*t.b);
   }
-  function mesh(){
+  function mesh(release=false){
     const g=new T.BufferGeometry();
     g.setAttribute('position',new T.Float32BufferAttribute(pts,3));
     g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
     g.setIndex(idx);g.computeBoundingSphere();
+    if(release){pts.length=0;colors.length=0;idx.length=0;swatches.clear();}
     const mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,toneMapped:false});
     mat.userData.noToy=true;
     return new T.Mesh(g,mat);
