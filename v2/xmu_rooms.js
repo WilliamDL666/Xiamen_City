@@ -5,9 +5,9 @@
 // 两个室内是「口袋房间」：盖在门口附近空地的地面以下 28 米（城市里看不见），进出门都是传送；
 //   地面、墙、家具碰撞走 ctx.surfaces / ctx.blockers，ctx.freeZones 让镜头自动切第一人称；房间只在人进去时才显示、点灯
 // 题库只用核实过的校史：1921 年陈嘉庚创办、校训「自强不息，止于至善」、鲁迅 1926 年来厦大任教、建南大会堂 1954 年落成（人民政协网 2014-11-13）
-import {addStudy,campusEdge} from './academy.js?v=877';
+import {addStudy,campusEdge,secondaryStudy} from './academy.js?v=878';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=877';
+import {makeFolk} from './toyfolk.js?v=878';
 
 const FONT = '"PingFang SC","Microsoft YaHei",sans-serif';
 const QUIZ = [
@@ -282,6 +282,30 @@ export function makeXmuRooms(ctx, B) {
   // ================= 门口：进出 =================
   const DOORS = [];
   const {meal,read}=addStudy(ctx,pocket,openMenu);
+  const school=secondaryStudy(ctx,pocket,i=>{
+    if(i===0){
+      const questions=[['哪一个地标靠近厦大白城？',['演武大桥','海沧大桥'],0],['厦门岛西南面隔海相望的是？',['大嶝岛','鼓浪屿'],1],['雨林世界和多肉植物区在哪里？',['海湾公园','园林植物园'],1]];
+      let n=0,score=0;
+      const ask=()=>{
+        const [question,choices,right]=questions[n];
+        openModal('<b>地理随堂测　'+(n+1)+' / 3</b><p>'+question+'</p>'+choices.map((v,j)=>btn(j,v,'')).join(''),{fClose:true,pick:j=>{
+          if(j<0||j>=choices.length)return;
+          if(j===right)score++;closeModal();
+          if(++n<questions.length)ask();
+          else {ctx.atlas?.save('quiz',Math.max(score,ctx.atlas?.state.quiz||0));toast('地理测验　'+score+' / 3','演武大桥 · 鼓浪屿 · 园林植物园');}
+        }});
+      };ask();return;
+    }
+    if(i===1){
+      openModal('<b>一中食堂</b>'+MENU.map((d,j)=>btn(j,d.n,'¥'+d.p+' · 体力 +'+d.st)).join(''),{fClose:true,pick:j=>{
+        const d=MENU[j];if(!d)return;closeModal();
+        const r=ctx.game?.consume?.({n:d.n,p:d.p,st:d.st,kind:'food',id:d.id,where:'一中食堂',mins:20,key:'yz_lunch',cd:20})||{ok:true};
+        toast('一中食堂',r.ok?'吃了一份'+d.n:r.msg||'稍后再来');
+      }});return;
+    }
+    const n=i===2?'图书室自习':'公寓午休',r=ctx.game?.consume?.({n,where:'厦门一中',mins:i===2?60:30,st:i===2?0:16,key:'yz_'+i,cd:60})||{ok:true};
+    toast(n,r.ok?(i===2?'读完一章地理课本':'午休了半小时'):r.msg||'稍后再来');
+  });
   campusEdge(ctx);
   if(B.lib_main?.door){
     const [x,z]=B.lib_main.door;
@@ -325,5 +349,5 @@ export function makeXmuRooms(ctx, B) {
     show('');
   });
   ctx.learning={inside:()=>rooms.some(r=>r.inside)};
-  ctx.xmuRooms = {dorm, lec, meal, read, DOORS, openMenu, startQuiz, SEATS};
+  ctx.xmuRooms = {school,dorm, lec, meal, read, DOORS, openMenu, startQuiz, SEATS};
 }

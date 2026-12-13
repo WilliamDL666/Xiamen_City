@@ -1,6 +1,6 @@
-import {kitchen} from './retail_food.js?v=877';
-import {makeFolk} from './toyfolk.js?v=877';
-import {boundary} from './xmu_edge.js?v=877';
+import {kitchen} from './retail_food.js?v=878';
+import {makeFolk} from './toyfolk.js?v=878';
+import {boundary} from './xmu_edge.js?v=878';
 
 const brick='#a85844',cream='#fff1d1',ink='#263e49',wood='#b8794b',jade='#1f7664';
 const books=['#5b89a2','#d49c35',jade,brick,'#4f5073','#efd2a3'];
@@ -151,4 +151,77 @@ export function addStudy(ctx,pocket,openMenu){
     return R;
   }
   return {meal:room(true),read:room(false)};
+}
+
+// 一中校园的教室、学生公寓、食堂与阅览室共用校园碰撞层，各自建模、各自出入。
+export function secondaryStudy(ctx,pocket,choose){
+  const rooms={};
+  for(const [i,id,title] of [[0,'course','地理教室'],[1,'lunch','一中食堂'],[2,'stack','校图书室'],[3,'rest','学生公寓']]){
+    const food=i===1,solids=[];
+    if(i===1||i===2){
+      solids.push([.1,0,13.9,food?1.98:1.03]);
+      for(const x of [3.34,10.66])for(const z of [3.35,5.88,8.41])solids.push([x-1.38,z-1.12,x+1.38,z+1.12]);
+    }
+    const R=rooms[id]=pocket({id,O:[264+18*i,-1950],W:14,D:10,H:4,pad:.3,floor:()=>0,spawn:[7,8.94,Math.PI],solids,build(g){
+      if(i===1||i===2){furnish(ctx,g,food,title);return;}
+      const k=kitchen(ctx.THREE),{box:b,tube:t,oval:o}=k;
+      const wall=i===0?'#77b6a7':'#98b3c8';
+      b(7,-.14,5,14,.14,10,'#ddc8a6');b(7,3.85,5,14,.2,10,cream);
+      for(const z of [0,10]){b(7,.01,z,14,3.92,.14,cream);b(7,0,z,14,1.08,.22,wall);}
+      for(const x of [.06,13.94]){
+        b(x,0,5,.24,3.91,10,cream);b(x,0,5,.3,1.07,10,wall);
+        for(let j=0;j<4;j++){
+          const z=1.2+j*2.5;b(x,.99,z,.29,2.17,2.2,'#98cee8');b(x,.96,z,.42,.09,2.4,cream);
+          for(let l=0;l<3;l++)b(x,1,z+(l-1)*.76,.32,2.22,.044,cream);
+          b(x,2.61,z,.33,.046,2.2,cream);
+        }
+      }
+      for(const x of [3,7,11])for(const z of [2,5,8]){
+        b(x,3.71,z,2.48,.15,.46,'#b3ab96');b(x,3.64,z,2.34,.089,.34,'#fffdfa');
+      }
+      b(7,0,9.85,2.1,2.57,.15,wood);b(7,1.13,9.73,1.6,1.15,.11,'#8eb8ce');
+      if(i===0){
+        b(7,.88,.16,8.8,2.1,.18,wood);
+        label(ctx,g,'地理　海岸与城市',7,1.96,.26,8.52,1.88,'#19534a');
+        b(7,.93,.38,9.06,.07,.2,'#846650');b(7,.02,1.48,1.9,1.01,.72,wood);
+        b(7,1.02,1.48,2.02,.09,.81,'#ddad72');
+        t(7.55,1.11,1.43,.061,.35,ink);o(7.55,1.52,1.43,.267,.271,.267,'#4d96b9',12);
+        for(let j=0;j<7;j++)o(7.55+Math.sin(j)*.176,1.51+.192*Math.cos(j),1.596,.094,.077,.087,'#8ebf62');
+        solids.push([5.92,.22,8.08,2.05]);
+        const kids=[];
+        for(let r=0;r<4;r++)for(let j=0;j<8;j++){
+          const z=3.17+r*1.47,x=1.44+j*1.34+(j>=4?1.78:0);
+          b(x,.73,z,1.12,.08,.55,'#edb265');b(x,.52,z,.95,.21,.51,wood);
+          b(x,.42,z+.56,.52,.069,.38,jade);b(x,.46,z+.73,.55,.42,.054,jade);
+          for(const a of [-1,1]){b(x+a*.44,0,z,.059,.72,.31,ink);b(x+a*.21,0,z+.54,.042,.44,.24,ink);}
+          b(x,.814,z,.38,.027,.26,cream);b(x,.844,z,.008,.002,.25,ink);t(x-.35,.813,z,.043,.188,books[j%6]);
+          if((r+j)%4===0)kids.push({x,y:0,z:z+.54,v:(j+r*2)%7,ry:Math.PI});
+          solids.push([x-.61,z-.35,x+.61,z+.88]);
+        }
+        makeFolk(ctx.THREE).crowd(g,kids,'sit');
+      }else{
+        for(const x of [2.06,11.94])for(let j=0;j<3;j++){
+          const z=1.82+j*2.77;
+          for(const a of [-1,1])for(const d of [-1,1])b(x+a*.6,0,z+d, .057,2.26,.057,ink);
+          for(const h of [.48,1.77]){
+            b(x,h,z,1.23,.11,2.03,wood);b(x,h+.11,z,1.18,.13,1.97,cream);
+            b(x,h+.24,z+.21,1.11,.11,1.45,books[j+1]);b(x,h+.24,z-.71,.85,.14,.35,'#fffef7');
+            for(const a of [-1,1])b(x+a*.59,h+.44,z,.042,.055,1.96,ink);
+          }
+          for(let r=0;r<6;r++)b(x,.21+.278*r,z+1.027,1.19,.058,.051,ink);
+          solids.push([x-.76,z-1.1,x+.76,z+1.24]);
+        }
+        for(let j=0;j<6;j++){
+          b(4.83+j*.86,0,.56,.84,2.27,.9,j%2?wall:jade);
+          b(5.06+j*.86,1.04,1.022,.073,.19,.051,cream);
+        }
+        solids.push([4.29,0,9.84,1.15]);label(ctx,g,'学生公寓　·　自律互助',7,2.89,.19,5.36,.72);
+        for(const x of [4.76,9.24]){studyDesk(k,x,5,false,3);solids.push([x-1.37,3.9,x+1.37,6.1]);}
+      }
+      g.add(k.mesh());
+    }});
+    R.acts=[{u:[5.6,8.4],v:[8.52,10.1],t:'回到一中校园',s:'向前走可参与校园活动',go:()=>R.leave()},
+      {u:[.2,13.8],v:[1,food?3.21:8.51],t:['课堂答题','窗口点餐','自习一小时','午休半小时'][i],s:title,go:()=>choose(i)}];
+  }
+  return rooms;
 }
