@@ -1,4 +1,4 @@
-import { finishKit } from './finish_kit.js?v=879';
+import { finishKit } from './finish_kit.js?v=880';
 export const renovated = !new URLSearchParams(location.search).has('oldconcourse');
 export function railDetail(ctx, root, holes, bands, roof, rect, train) {
   if (!renovated) return null;
@@ -38,6 +38,31 @@ export function railDetail(ctx, root, holes, bands, roof, rect, train) {
   // 南北进站雨棚。中间留出自动门、上下行扶梯和进站人流。
   for (let s of [-1, 1]) {
     let a = s === 1 ? 0 : pi;
+    // 站前广场在原有南北入口两侧各设树池、木座、导向塔，正对门的 23 米留给客流。
+    for(const side of [-1,1]){
+      const u=side*16.8,v=s*112;
+      b(navy,u,1.98,v,1.62,3.96,.52);
+      b(yellow,u,3.99,v,1.72,.14,.61,0,glow);
+      sign('进站 ↑',s>0?'南 广 场':'北 广 场',u,2.65,v+s*.28,1.53,1.32,a,navy,white);
+      for(let y=0;y<5;y++)b(steel,u,.46+y*.12,v+.272*s,1.38,.051,.023,0,met);
+      rect(u-.91,u+.91,v-.36,v+.36,0,4.3);
+      for(let i=0;i<3;i++){
+        const x=side*(23.6+12.1*i),z=s*(113+2*i);
+        b(steel,x,.29,z,8.4,.57,2.63);b(white,x,.57,z,8.6,.14,2.83);
+        b(green,x,.65,z,8.29,.13,2.47);
+        for(let j=-6;j<=6;j++)plant(x+j*.592,.69,z+(j%2)*.21,.87,1.12);
+        plant(x,.71,z,2.73,5.48,true);
+        for(let j=0;j<4;j++)b('#bd7951',x,.51,z+s*(1.47+j*.148),7.95,.111,.129);
+        for(const l of [-1,1])b(ink,x+l*2.87,.26,z+s*1.63,.115,.49,.67,0,met);
+        b(sun,x,.37,z+s*1.34,8.18,.046,.075,0,glow);
+        rect(x-4.31,x+4.31,z-1.82,z+1.82,0,1.3);
+      }
+      for(let j=0;j<45;j++){
+        const x=side*11.89,z=(103.51+j*.81)*s;
+        b('#d7b376',x,.083,z,.664,.018,.77);
+        for(let i=-1;i<2;i++)b('#fcd079',x+i*.17,.099,z,.061,.017,.59);
+      }
+    }
     b(steel, 0, 5.06, s * 98.28, 51.2, 0.25, 8.61, 0, met);
     b(white, 0, 4.88, s * 102.57, 51.57, 0.64, 0.34);
     b(sun, 0, 4.57, s * 102.74, 51.43, 0.056, 0.09, 0, glow);

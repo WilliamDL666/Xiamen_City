@@ -1,8 +1,8 @@
 // 景点导览（参考「城市沙盘」那种做法）：左边分片区的景点列表 + 搜索，点一个镜头飞过去，右边出景点卡片；
 // 俯瞰时地标上方浮着带编号的白色标签，点标签也能打开卡片。
 // 坐标都来自 OSM（地图数据里的地名点）或游戏里已有的落脚点；简介只写公开的常识性事实，不放照片。
-import {ENTRANCES} from './entrances.js?v=879';
-import {SPOT_ART} from './ui_art.js?v=879';   // UI设计 12-03：用户生成的景点卡图（assets/ui/spot/<缩写>.jpg）
+import {ENTRANCES} from './entrances.js?v=880';
+import {SPOT_ART} from './ui_art.js?v=880';   // UI设计 12-03：用户生成的景点卡图（assets/ui/spot/<缩写>.jpg）
 export function makeGuide(ctx, api) {
   const {THREE, W, ground} = ctx;
   const spot = n => (ctx.spots || []).find(s => s.name === n);
@@ -105,7 +105,7 @@ export function makeGuide(ctx, api) {
     ['宿','厦大 · 芙蓉二宿舍',534.57,414.42,'四人间的 4 号床可以午睡，桌前可以自习。'],
     ['课','厦大 · 嘉庚三教室',182,385.69,'进入阶梯教室，走到座位边上课。']
   ])IT.push({k:IT.length,no,n,x,z,d,cat:'厦大 · 南普陀',dist:160,nostamp:true,landing:{x,z,yaw:Math.PI}});
-  for(const s of ctx.atlas?.sites||[])IT.push({k:IT.length,no:s.tag,n:s.title,cat:s.cat||'城区',x:s.x,z:s.z,dist:160,nostamp:true,landing:s.land,d:s.desc});
+  for(const s of ctx.atlas?.sites||[])if(!s.exterior)IT.push({k:IT.length,no:s.tag,n:s.title,cat:s.cat||'城区',x:s.x,z:s.z,dist:160,nostamp:true,landing:s.land,d:s.desc});
   // ---------------- 样式 ----------------
   const st = document.createElement('style');
   st.textContent = `

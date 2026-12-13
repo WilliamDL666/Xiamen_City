@@ -1,12 +1,13 @@
 // 城市步行节点。地面和门口始终可查询，造型在首次靠近时批量生成。
-import {waterside} from './waterside.js?v=879';
-import {school} from './school.js?v=879';
-import {heritage} from './heritage.js?v=879';
-import {kitchen} from './retail_food.js?v=879';
-import {mountain} from './mountain.js?v=879';
+import {waterside} from './waterside.js?v=880';
+import {school} from './school.js?v=880';
+import {heritage} from './heritage.js?v=880';
+import {districts,seaside} from './district.js?v=880';
+import {kitchen} from './retail_food.js?v=880';
+import {mountain} from './mountain.js?v=880';
 
 export function cityWalk(ctx){
-  const T=ctx.THREE,sites=[...mountain,...heritage,...school,...waterside],near=[],cells=new Map(),prev=ctx.noTree;
+  const T=ctx.THREE,sites=[...mountain,...districts,...seaside,...heritage,...school,...waterside],near=[],cells=new Map(),prev=ctx.noTree;
   const key=(x,z)=>Math.floor(x/64)+Math.floor(z/64)*512;
   const disabled=new URLSearchParams(location.search).has('oldwalk');
   if(disabled)return;
@@ -45,7 +46,8 @@ export function cityWalk(ctx){
     const t=cells.get(key(x,z));if(!t)return false;
     for(const s of t){
       const u=x-s.x,v=z-s.z;
-      if(Math.abs(u)>s.w+.24||Math.abs(v)>s.d+.24||y>s.y+6)continue;
+      if(Math.abs(u)>s.w+.24||Math.abs(v)>s.d+.24||y>s.y+(s.height||6)||y<s.y-s.depth-.57)continue;
+      if(s.exterior&&Math.abs(u)<s.w-1.46&&v<2.39&&v>-.29-s.d)return true;
       if(y<s.y-.55&&(v<s.d-.1||Math.abs(u)>1.92))return true;
       if(s.solid.some(([a,b,w,d])=>Math.abs(u-a)<w&&Math.abs(v-b)<d))return true;
     }
@@ -171,6 +173,20 @@ export function cityWalk(ctx){
     const p=ctx.getMode?.()==='walk'?ctx.__P:ctx.camera.position,night=ctx.U.uNight.value;
     for(const s of sites){
       const dist=(s.x-p.x)**2+(s.z-p.z)**2,show=dist<410**2;
+      if(s.exterior){
+        const far=!show&&dist<2300**2;
+        if(far&&!s.far){
+          const k=kitchen(T),z=(2.43-s.d)*.5,depth=s.d+.99;
+          k.box(0,0,z,2*s.w-3.47,s.height,depth,s.shade);
+          for(let h=.45;h<s.height-1;h+=3.37)for(const a of [-1,1]){
+            k.box(0,h,z+a*(depth*.5+.02),s.w*2-4,1.87,.24,'#658dad');
+            k.box(a*(s.w-1.65),h,z,.22,1.87,depth-.9,'#658dad');
+          }
+          k.box(0,s.height,z,s.w*2-3,.52,depth+.64,'#a45747');
+          s.far=k.mesh();s.far.position.set(s.x,s.y,s.z);ctx.scene.add(s.far);
+        }
+        if(s.far){s.far.visible=far;if(far)s.far.material.color.setScalar(1-night*.68);}
+      }
       if(show&&!s.group)build(s);
       if(!s.group)continue;
       s.group.visible=show;
