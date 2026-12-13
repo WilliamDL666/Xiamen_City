@@ -1,10 +1,10 @@
 // 城市步行节点。地面和门口始终可查询，造型在首次靠近时批量生成。
-import {waterside} from './waterside.js?v=887';
-import {school} from './school.js?v=887';
-import {heritage} from './heritage.js?v=887';
-import {districts,seaside} from './district.js?v=887';
-import {kitchen} from './retail_food.js?v=887';
-import {mountain} from './mountain.js?v=887';
+import {waterside} from './waterside.js?v=888';
+import {school} from './school.js?v=888';
+import {heritage} from './heritage.js?v=888';
+import {districts,seaside} from './district.js?v=888';
+import {kitchen} from './retail_food.js?v=888';
+import {mountain} from './mountain.js?v=888';
 
 export function cityWalk(ctx){
   const T=ctx.THREE,sites=[...mountain,...districts,...seaside,...heritage,...school,...waterside],near=[],cells=new Map(),prev=ctx.noTree;
@@ -200,8 +200,8 @@ export function cityWalk(ctx){
       }
       if(dist<100**2){near.push(s);for(const f of s.update)f(dt,elapsed,night);}
     }
-    const a=target();if(panel.open&&!a)close();
-    const label=!panel.open&&a?a.label:'';
+    const a=target();if(panel.open&&!a&&!data.keep?.())close();
+    const label=!panel.open&&!ctx.parks?.modal()&&a?a.label:'';
     if(last!==label){last=label;prompt.style.display=label?'flex':'none';prompt.textContent='F　'+label;}
   });
 }

@@ -1,7 +1,7 @@
 // 城内步行区和独立园区共用门口、场景加载、行人、碰撞与昼夜变化。
 // 独立场景沿用原地点的平面坐标，退出恢复原来的落脚点和朝向。
-import {fitout} from './arcade_kit.js?v=887';
-import {makeFolk} from './toyfolk.js?v=887';
+import {fitout} from './arcade_kit.js?v=888';
+import {makeFolk} from './toyfolk.js?v=888';
 
 export function grounds(ctx){
   const T=ctx.THREE,all=[],doors=[],A=ctx.atlas;
@@ -50,6 +50,7 @@ export function grounds(ctx){
       q.box(0,-.55,0,2*w+15,.55,2*d+15,'#9abf78');
       for(let i=0;i<48;i++){
         const a=i*Math.PI/24;
+        if(s.id==='fantawild'&&Math.cos(a)>.2)continue;
         q.oval(Math.sin(a)*(w+78),-13,Math.cos(a)*(d+78),77,29+13*Math.sin(i*9),72,i%2?'#447a70':'#51947c',8);
       }
       for(const a of [-1,1]){

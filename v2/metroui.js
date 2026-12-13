@@ -1,7 +1,7 @@
 // 地铁界面（UI设计 · v=437）：1 号线线路图画法、门上 LED 到站屏、闸机选站面板、顶部报站条、跨海横幅、手机「地铁」App
 // 只管画面；坐车逻辑、时刻表、票价都在 metro_ride.js（玩法设计），站点数据在 metro.js（地编）。
 // metro.js / metro_ride.js 直接 import 画图函数（不依赖加载顺序），其余挂在 window.xmUI.metro 上。
-import {routeStrip, stationLabel} from './metro_network.js?v=887';
+import {routeStrip, stationLabel} from './metro_network.js?v=888';
 export const LINE = '#FF7300';
 const LINE0 = LINE;
 const FONT = '"PingFang SC","Microsoft YaHei","HarmonyOS Sans SC",sans-serif';
@@ -143,7 +143,11 @@ function gate(o) {
   const el = mk(`<div class="xmgate panel"><div class="hd"><h2><i style="background:${o.line.color}">${o.line.no}</i>厦门地铁 · ${esc(stationLabel(o.station))}</h2></div><button class="x" title="取消（F / Esc）">✕</button>
 <div class="sub"><b>刷码进站 · 选目的地</b><span class="mn">余额 ¥ ${esc(o.money)}</span></div><div style="display:flex;gap:8px;padding:5px 12px 10px">${o.lines.map(l=>`<button data-route="${l.no}" style="background:${l===o.line?l.color:'#fffaf0'};color:${l===o.line?'white':'#283849'};border:2px solid ${l.color};border-radius:10px;flex:1;padding:7px 2px;font-weight:800;cursor:pointer">${l.no} 号线</button>`).join('')}</div><canvas class="mp" width="1600" height="220"></canvas><div class="grid"></div>
 <div class="ft"><span>按里程分段计价 · 起步 4 公里 2 元 · 出站不再扣</span><span><kbd>1</kbd>–<kbd>${Math.min(o.items.length,9)}</kbd> 或点选 · <kbd>F</kbd> / <kbd>Esc</kbd> 取消</span></div></div>`);
-  el.querySelector('.grid').innerHTML = o.items.map((it, k) => `<button class="st${it.sea ? ' sea' : ''}${o.money != null && it.fare > o.money ? ' poor' : ''}" data-k="${k}"><kbd>${k<9?k + 1:'·'}</kbd><span class="tx"><b>${esc(it.name)}</b><small>${esc(it.en)} · ${it.km.toFixed(1)} 公里</small></span>${it.sea ? '<span class="tag sea">跨海观光</span>' : `<span class="tag">${esc(it.tag)}</span>`}<span class="fare">¥${it.fare}</span></button>`).join('');
+  el.querySelector('.grid').innerHTML = o.items.map((it, k) => `<button class="st${it.sea ? ' sea' : ''}${o.money != null && it.fare > o.money ? ' poor' : ''}" data-k="${k}"><kbd>${k<9?k + 1:'·'}</kbd><span class="tx"><b>${esc(it.name)}</b><small>${esc(it.en)} · ${it.resort?'一站直达':it.km.toFixed(1)+' 公里'}</small></span>${it.sea ? '<span class="tag sea">跨海观光</span>' : `<span class="tag">${esc(it.tag)}</span>`}<span class="fare">¥${it.fare}</span></button>`).join('');
+  if(o.items.at(-1)?.resort){
+    const grid=el.querySelector('.grid'),btn=grid.lastElementChild;
+    btn.style.background='#ffe3ae';grid.prepend(btn);
+  }
   const cv = el.querySelector('.mp'); drawMetroMap(cv.getContext('2d'), cv.width, cv.height, {stations:o.line.stations,no:o.line.no,color:o.line.color,here: o.here, themed: true, wall: false, compact: true});
   el.querySelector('.grid').style.overflowY='auto';
   el.style.maxHeight='88dvh'; el.style.overflowY='auto'; el.style.top='48dvh';
@@ -241,7 +245,7 @@ ${extras}<div class="card tip">点站名可导航到最近站口。换乘站刷�
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-xmnav]'); if (!b) return;
   const c = ctxOf(), st = c && c.metro && c.metro.publicStations[+b.dataset.xmnav], P = c && c.__P; if (!st || !P) return;
-  import('./entrances.js?v=887').then(({ENTRANCES}) => {
+  import('./entrances.js?v=888').then(({ENTRANCES}) => {
     const pos = x => x.stand || x.door || [x.x, x.z];
     const es = (ENTRANCES || []).filter(x => x.scene === 'metro' && x.id?.startsWith('metro_' + st.id + '_'));
     let best = null, bd = 1e9; for (const x of es) {const [ex, ez] = pos(x), d = Math.hypot(ex - P.x, ez - P.z); if (d < bd) {bd = d; best = x;}}

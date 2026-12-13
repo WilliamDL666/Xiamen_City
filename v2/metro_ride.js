@@ -11,11 +11,11 @@
 //   性能：列车只在玩家所在车站附近、或者玩家在车上时才画（最多 3 列，每列 8 次绘制调用）；车上时接 indoor.js 的 metro 模式（四面封死，城市全藏）
 // 对外：ctx.metroRide = {state(), eta(st), fare(a, b), R, dbg}
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {drawMetroLed} from './metroui.js?v=887';
-import {METRO_AD} from './ui_art.js?v=887';   // UI设计：车厢广告生图（有 4 张就换成横幅广告）
-import {makeFolk} from './toyfolk.js?v=887';   // 站台候车的 Q 版小人   // UI设计：门上到站屏画法
+import {drawMetroLed} from './metroui.js?v=888';
+import {METRO_AD} from './ui_art.js?v=888';   // UI设计：车厢广告生图（有 4 张就换成横幅广告）
+import {makeFolk} from './toyfolk.js?v=888';   // 站台候车的 Q 版小人   // UI设计：门上到站屏画法
 
-import {itineraries, stationLabel} from './metro_network.js?v=887';
+import {itineraries, stationLabel} from './metro_network.js?v=888';
 export function makeMetroRide(ctx) {
   const MT = ctx.metro; if (!MT) return null;
   const {THREE, scene, cv, ctex} = ctx;
@@ -241,7 +241,7 @@ export function makeMetroRide(ctx) {
   // 降绘制（玩法设计 2026-11-30）：车模 54 个部件都是纯色材质，按「部件类 × 材质大类（实色 / 发光 / 玻璃）」合并成一个几何、颜色烘进顶点色：一列车 54 → 10 次绘制
   const MERGED = {O: litV({side: THREE.DoubleSide, roughness: .5}), G: null};
   MERGED.L = toy(new THREE.MeshStandardMaterial({vertexColors: true, roughness: .3, side: THREE.DoubleSide})); MERGED.L.onBeforeCompile = sh => {sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * 1.1;');};
-  ctx.GL && ctx.GL.loadAsync('../assets/bld/metro_car.glb?v=887').then(gl => {
+  ctx.GL && ctx.GL.loadAsync('../assets/bld/metro_car.glb?v=888').then(gl => {
     const bins = new Map(); gl.scene.updateMatrixWorld(true);
     gl.scene.traverse(o => {if (!o.isMesh) return; let p = o; while (p && !GLB_KIND[p.name]) p = p.parent; if (!p) return;
       const mt = glbPrep(o.material), cls = mt.userData.glass ? 'G' : mt.userData.lit ? 'L' : 'O', key = GLB_KIND[p.name] + '|' + cls;
@@ -619,6 +619,7 @@ export function makeMetroRide(ctx) {
     }
     if(st.no===1&&no===1&&NS===8) items.push({name:'跨海观光 · 集美学村',en:'Jimei Xuecun · 原车折返',sea:true,km:KM_JM-KM[st.idx],fare:fare(st.idx,'jm'),target:'jm',changes:[]});
     for(const item of items)item.act=()=>pay(st,item);
+    if(ctx.parks&&!R.aboard&&!R.trip?.inside)items.push({name:'方特 · 三园',en:'直达中洲岛',km:0,fare:0,tag:'游戏专线',resort:true,act:()=>{chime(false);ctx.parks.depart(false,st);}});
     closeMenu();menu={items};
     menuUI=window.xmUI.metro.gate({station:st.name, here:line.stations.findIndex(s=>s.name===st.name), lines:MT.lines,line, money:ctx.wallet?.money,items,
       select:n=>gateMenu(st,n),onPick:k=>{const item=menu?.items[k];closeMenu();item?.act()},onClose:closeMenu});
