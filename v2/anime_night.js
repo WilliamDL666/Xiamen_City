@@ -53,10 +53,13 @@ const night={
     light*=mix(.76,(.76+.41*uv.y)*curtain*(1.-mullion*.75),fade)*lamps;
     vec3 pane=blue*(.49+.51*row)+light*on;
     float line=1.-smoothstep(.018,.06+fwidth(uv.y)*.2,abs(uv.y-.046));
-    float cap=smoothstep(.952,.99,top);
+    // 檐口只在当前楼的墙面像素上出现，地块隐藏时不会留下独立的轮廓。
+    float corner=vBH.y-height;
+    float spread=clamp(fwidth(height),.08,2.);
+    float cap=(1.-smoothstep(.12,.26+spread,abs(corner-.53)))*min(1.,.64/spread)*step(44.,vBH.y);
     float trim=line*fade*step(.67,row);
     ink=stone*(.87+.35*top)+vec3(.189,.081,.027)*entry;
-    ink+=vec3(1.,.482,.118)*(.31*trim+cap*.43)*gM.r;
+    ink+=vec3(1.,.482,.118)*(.31*trim+cap*.89)*gM.r;
     ink+=vec3(.097,.043,.019)*on*(.37+.63*fade);
     ink=mix(ink,pane,gM.g);
     ink+=totalEmissiveRadiance*mix(.68,.13,gM.g);

@@ -5,14 +5,17 @@
 // 颜色亮度大于 1，夜里的泛光（main.js nightFX）会把它们吹出光晕；全部合成一个网格（一次绘制），只在夜里显示
 export async function makeNightLights(ctx) {
   const {THREE, scene} = ctx;
-  const D = await fetch('data/night_outline.json?v=867').then(r => r.json()).catch(() => null);
+  const D = await fetch('data/night_outline.json?v=868').then(r => r.json()).catch(() => null);
   if (!D) return null;
   const P = [], C = [];
   const PAL = [[2.6, 1.95, .95], [2.6, 2.4, 2.0], [1.0, 2.1, 2.7]];   // 暖金、暖白、青蓝（大于 1：泛光吹得起来）
   const quad = (a, b, c, d, col) => {for (const q of [a, b, c, a, c, d]) {P.push(q[0], q[1], q[2]); C.push(col[0], col[1], col[2]);}};
   // 高楼（IDX：每栋楼在顶点数组里的起止和楼顶高度，换成居民楼模型的楼按模型实际高度抬灯带用）
   const IDX = new Map();
-  for (const [flat, g, h] of D.b) {
+  // 数据里的楼高和建筑替换、远近切换不同步。普通楼改用墙面着色器自带的檐线，
+  // 只有对照模式读取独立的楼顶框线。桥、道路和地标自身灯光不受影响。
+  const legacyFrames = new URLSearchParams(location.search).has('oldrooflights');
+  if (legacyFrames) for (const [flat, g, h] of D.b) {
     const v0 = P.length / 3;
     const pts = []; for (let i = 0; i < flat.length; i += 2) pts.push([flat[i], flat[i + 1]]);
     let area = 0; for (let i = 0; i < pts.length; i++) {const [x1, z1] = pts[i], [x2, z2] = pts[(i + 1) % pts.length]; area += x1 * z2 - x2 * z1;}
@@ -155,14 +158,14 @@ export async function makeNightLights(ctx) {
     for (const lv of L.levels) lv.object.traverse(o => {if (!o.isMesh || !o.material) return; for (const mm of [].concat(o.material)) {if (SG.mats.includes(mm) || !mm.emissive) continue; mm.emissive.set('#ffcf8a'); if (mm.map) mm.emissiveMap = mm.map; mm.emissiveIntensity = 0; mm.needsUpdate = true; SG.mats.push(mm);}});
   };
   (ctx.onTod = ctx.onTod || []).push(t => {const n = t.night || 0; if (n >= .9) songenLights(); if (SG.mesh) SG.mesh.visible = n >= .9; for (const mm of SG.mats) mm.emissiveIntensity = n * .32;});
-  let lmDone = false; const t0 = performance.now(); const tryLm = () => {if (lmDone || performance.now() - t0 < 20000) return; lmDone = true; ctx.nightLights.landmarks = addLandmarks();};
+  let lmDone = false; const t0 = performance.now(); const tryLm = () => {if (!legacyFrames || lmDone || performance.now() - t0 < 20000) return; lmDone = true; ctx.nightLights.landmarks = addLandmarks();};
   // 2026-12-03 起默认打开（悬空的问题已修，见 addLandmarks 上面的说明）；网址加 ?nolmoutline 关掉
-  const LM_ON = !/nolmoutline/.test(location.search); if (LM_ON) setTimeout(tryLm, 25000);
+  const LM_ON = legacyFrames && !/nolmoutline/.test(location.search); if (LM_ON) setTimeout(tryLm, 25000);
   (ctx.onTod = ctx.onTod || []).push(t => {mesh.visible = extra.visible = (t.night || 0) >= .9; if (deckDots) deckDots.visible = mesh.visible; if (extra.visible && LM_ON) tryLm();});
   if (ctx.getTod) mesh.visible = extra.visible = ctx.getTod() === 'night'; if (deckDots) deckDots.visible = mesh.visible;
   // 被换成居民楼模型（resbld）的楼：模型比数据里的楼高，灯带会被盖住 → 夜里每 4 秒按模型实际高度把这栋楼灯带的顶部顶点抬上去
   let rt = 0; const pos = geo.attributes.position;
-  (ctx.onFrame = ctx.onFrame || []).push(dt => {rt -= dt || 0; if (rt > 0 || !mesh.visible) return; rt = 4;
+  if(legacyFrames)(ctx.onFrame = ctx.onFrame || []).push(dt => {rt -= dt || 0; if (rt > 0 || !mesh.visible) return; rt = 4;
     const city = ctx.city, cam = ctx.camera && ctx.camera.position; if (!city || !city.chunks || !city.RB || !cam) return; const dims = city.RB.dims(); let moved = false;
     for (const c of city.chunks) {if (!c.d || !c.d.b) continue;
       for (const b of c.d.b) {const r = b.__rb; if (!r || !r.m) continue; const e = IDX.get(b.p[0][0].toFixed(1) + ',' + b.p[0][1].toFixed(1)); if (!e) continue;
@@ -203,6 +206,6 @@ export function addZslLanterns(ctx, W, ground) {
   spots.forEach(([x, z], i) => {m4.makeTranslation(x, ground(x, z) + 5.2, z); for (const im of ims) im.setMatrixAt(i, m4);});
   for (const im of ims) {im.userData.noFarCull = true; scene.add(im);}
   (ctx.onTod = ctx.onTod || []).push(t => {const n = t.night || 0; ims[0].material.emissiveIntensity = .25 + n * 2.2; ims[1].material.emissiveIntensity = .1 + n * .6;});
-  import('./zsl_neon.js?v=867').then(m => m.makeZslNeon(ctx, W)).catch(e => console.error('中山路霓虹', e));   // 2026-12-03：骑楼霓虹灯管 + 竖灯箱（zsl_neon.js，?nozslneon 关掉）
+  import('./zsl_neon.js?v=868').then(m => m.makeZslNeon(ctx, W)).catch(e => console.error('中山路霓虹', e));   // 2026-12-03：骑楼霓虹灯管 + 竖灯箱（zsl_neon.js，?nozslneon 关掉）
   return ctx.zslLanterns = {n: spots.length};
 }
