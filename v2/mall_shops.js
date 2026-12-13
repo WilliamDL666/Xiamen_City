@@ -6,6 +6,8 @@
 //   原来走廊里的玩法搬进店里的部分（泡泡玛特盲盒机、城市书摊、闽南小吃档口）还在 mall_more.js 原来那几段，用 SHOPF 换了摆放位置
 // 店内坐标：每家店自己的小坐标系 F（mall_more 的 at）——原点在店面线中点，+v 往店里（0 = 店面线，D = 后墙），u 沿店面（-hw ~ hw），高度从本层地面算
 // 店名依据：百度地图「海峡世茂广场 / 世茂Emall」店铺列表（2026-11-30 查）；核不到的用业态名
+import {retailAccents} from './retail_accents.js?v=866';
+import {wearStore} from './retail_wear.js?v=866';
 export const SHOPS = [
   {id: 'popmart', name: '泡泡玛特', en: 'POP MART', k: 0, x: -48, z: -41.2, kind: 'toy', biz: '潮玩盲盒', col: ['#1b1b1b', '#ffffff'],
     basis: '百度地图：泡泡玛特POPMART(世茂Emall店)，厦门海峡世茂广场 F1；原来西边核心筒南面那两台机器人商店（盲盒机）搬进店里', check: true},
@@ -52,6 +54,7 @@ export function buildShops(H, SHOPF) {
     const {F, w} = SHOPF[id], S = w.spec, k = w.k, hw = w.hw, D = w.D, Hc = w.y1 - w.y0, Hg = w.yg - w.y0, dh = w.dh;
     const P = (u, v, w_, h, d, y0, m, ry) => F.b(u, v, w_, h, d, y0, m, ry);
     const blkL = (u, v, wu, dv) => blk(k, ...F.p(u, v), wu, dv, F.r);     // 店里的家具挡人（u 宽、v 深）
+    retailAccents({H,S,F,w,hw,D,Hc,dh,k});
     const pal = {toy: ['#f7f4ef', '#fdfbf8'], tea: ['#c9c6bf', '#e3e0d9'], book: ['#b98a5e', '#f3ead8'], cloth: ['#c9ad85', '#efe4d4'], cvs: ['#e6e8ea', '#f7f8f9'], food: ['#c98d5e', '#f4e9d8'], yakiniku: ['#4a3022', '#e9dcc6'], hotpot: ['#5a1a14', '#efe2cc'], chuanr: ['#2e2a28', '#3a2620'], teadiy: ['#d8c4a0', '#f7f5f0'], shacha: ['#9a4a34', '#f4f1ea']}[S.kind];
     const feat = {toy: '#f9dbe6', tea: '#4a4a4c', book: '#6b4a32', cloth: '#d9c4a8', cvs: '#2a6fbf', food: '#b8332a', yakiniku: '#3a2418', hotpot: '#7a1410', chuanr: '#3a2620', teadiy: '#2f8f8a', shacha: '#8a1c14'}[S.kind];   // 后墙主题色
     const floorM = M(pal[0], {roughness: .5, emissiveIntensity: .1}), wallM = M(pal[1], {roughness: .7, emissiveIntensity: .12}), featM = M(feat, {roughness: .7, emissiveIntensity: .12});
@@ -124,7 +127,7 @@ export function buildShops(H, SHOPF) {
       F.c(hw - 1.1, 1.4, .3, .35, 0, .5, M('#ece6da'), 14); F.s(hw - 1.1, 1.0, 1.4, .45, M('#4f8f45', {roughness: .9, flatShading: true}));   // 门边一盆绿植
       blkC(k, ...F.p(hw - 1.1, 1.4), .45);
       standP(k, F, 2.2, 6.4, 0, 1); standP(k, F, -2.3, 2.8, -PI / 2, .95);
-    } else if (S.kind === 'cloth') { // LWINSEA 为系：两侧墙挂衣杆、中间叠衣台、橱窗两个模特、后角试衣间 + 落地镜
+    } else if (S.kind === 'cloth' && !wearStore({T:THREE,S,F,hw,D,Hc,dh,blk:blkL,standP,k})) { // LWINSEA 为系：两侧墙挂衣杆、中间叠衣台、橱窗两个模特、后角试衣间 + 落地镜
       const C6 = ['#f2e4d0', '#d9b99b', '#9fb7a8', '#e8c4c4', '#3a3d42', '#c9b27a', '#ffffff', '#a8b8d8'];
       for (const sg of [-1, 1]) {const u = sg * (hw - .45); P(u, 3.6, .04, .04, 4.6, 1.65, steelM); for (const dv of [-2.2, 2.2]) P(u, 3.6 + dv, .04, 1.7, .04, 0, steelM);
         for (let i = 0; i < 26; i++) {const v = 1.45 + i * .17; P(u, v, .42, .72, .05, .88, M(C6[(i + (sg > 0 ? 3 : 0)) % C6.length], {roughness: .9})); P(u, v, .06, .1, .02, 1.6, steelM);}

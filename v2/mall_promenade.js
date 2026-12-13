@@ -1,3 +1,15 @@
+import {wearWindow} from './retail_wear.js?v=866';
+
+// 三馆复用四套人台源模型。合批时翻转正面并按实际橱窗净深压缩 Z。
+const mannequins=new WeakMap();
+const oldDisplay=typeof location!=='undefined'&&new URLSearchParams(location.search).has('oldmallwear');
+function dressForm(T,variant){
+  let sets=mannequins.get(T);
+  if(!sets){sets=[];mannequins.set(T,sets);}
+  if(!sets[variant])sets[variant]=wearWindow(T,1.2,variant)?.geometry;
+  return sets[variant];
+}
+
 // 商场近景。所有顶点均为建筑本地坐标，复用各馆原有的材质桶和楼体变换。
 export function promenade(T, type, {put, vcM, trim, coveM}, L, E, stores) {
   const luxury = type === 'mixc', first = type === 'sm1';
@@ -51,6 +63,115 @@ export function promenade(T, type, {put, vcM, trim, coveM}, L, E, stores) {
     return {p, panel, flat, block};
   }
   // 展示窗只有 43 厘米净深。背板到玻璃之间做成有侧面、台阶和灯楣的实体橱窗。
+  // 只烘焙顾客实际能看到的商品面，复用店面的顶点色流。
+  function display({p,block,panel,flat},u,w,height,cell,index){
+    const seed=Math.abs(Math.floor(index));
+    if(cell===7){
+      const g=dressForm(T,seed%4);
+      if(!g)return false;
+      const {position, color}=g.attributes;
+      const {p:vertices,col}=buffers.get(vcM);
+      const scale=Math.min(1,(height-.78)/1.87);
+      for(let k=0;k<(g.index?.count||position.count);k++){
+        const i=g.index?g.index.getX(k):k;
+        vertices.push(...p(u-scale*position.getX(i),.535+scale*position.getY(i),-.237-.59*position.getZ(i)));
+        col.push(color.getX(i),color.getY(i),color.getZ(i));
+      }
+      panel(brass,u,2.62,-.392,w*.73,.03);
+      return true;
+    }
+    const tones=['#55908a','#ecb468','#ba6552','#35608c','#cea8b3','#905674'];
+    // 转台、灯罩、圆瓶采用六棱截面；背面与底面朝背板和层板。
+    const spin=(a,h,r0,r1,d,c)=>{
+      const q=(j,r,H)=>p(a+r*cos(j*tau/6),H,-.236+r*sin(j*tau/6));
+      for(let j=0;j<6;j++)face(vcM,q(j,r0,h),q(j,r1,h+d),q(j+1,r1,h+d),q(j+1,r0,h),c);
+      for(let j=0;j<2;j++)face(vcM,q(0,r1,h+d),q(5-j*2,r1,h+d),q(4-j*2,r1,h+d),q(3-j*2,r1,h+d),c);
+    };
+    for(let level=0;level<3;level++){
+      const h=.55+level*.735;
+      if(level){
+        flat(cream,u,h,-.237,w,.34);
+        panel(trim,u,h-.04,-.064,w,.04);
+        panel(coveM,u,h-.062,-.085,w-.11,.019);
+      }
+      if(cell===10){
+        // 真实厚度的书脊、烫金题签和横放书册。
+        for(let k=0;k<6;k++){
+          const a=u+w*(k-4.4)*.092, hei=.3+((k+seed+level)%4)*.045;
+          block(tones[(seed+k+level)%6],a,h,-.251,w*.088,hei,.256);
+          panel(cream,a,h+hei-.102,-.12,w*.045,.057);
+          panel(brass,a,h+.042,-.119,w*.079,.013);
+        }
+        for(let k=0;k<3;k++){
+          const a=u+w*.298+.015*(k%2);
+          block(cream,a,h+k*.065,-.241,w*.296,.056,.223);
+          flat(tones[(k+level)%6],a,h+.059+k*.065,-.241,w*.306,.241);
+        }
+        continue;
+      }
+      for(let j=-1;j<=1;j++){
+        const a=u+j*w*.29,c=tones[(seed+level+j+1)%6],r=Math.min(.135,w*.091);
+        if(cell===12){
+          const W=j?.181:w*.236,H=j?.35:.298;
+          block(brass,a,h,-.218,W+.055,.027,.21);
+          block(ink,a,h+.024,-.23,W,H,.036);
+          panel(c,a,h+.045,-.208,W-.027,H-.043);
+          panel('#dfeff9',a,h+.078,-.206,W-.06,.021);
+          panel('#182d3b',a,h+H-.015,-.206,.06,.013);
+          if(!j)flat(ink,a,h+.029,-.155,W,.078);
+        }else if(cell===13){
+          // 香水瓶的切角瓶肩、压泵、瓶盖和正面标签。
+          const ht=j?.205:.282;
+          spin(a,h,r*.92,r,ht,c);
+          spin(a,h+ht,r,r*.49,.058,c);
+          block(brass,a,h+ht+.058,-.24,.066,.054,.068);
+          block(j?ink:brass,a,h+ht+.11,-.24,.122,.072,.109);
+          panel(cream,a,h+.066,-.23+r*.87,r*1.03,.098);
+          panel(ink,a,h+.097,-.226+r*.87,r*.71,.013);
+        }else if(cell===6||cell===11){
+          spin(a,h,r*.64,r,.263,j?cream:c);
+          spin(a,h+.263,r*1.08,r*1.08,.039,ink);
+          panel(j?c:cream,a,h+.073,-.238+r*.87,r*.88,.11);
+          if(cell===11)block(cream,a+.016,h+.302,-.237,.019,.155,.019);
+        }else if([1,2,5,14].includes(cell)){
+          spin(a,h,r*.78,r*1.12,.046,cream);
+          if(cell===2){
+            spin(a,h+.046,r*.84,r*.84,.127,'#d59557');
+            spin(a,h+.173,r*.88,.041,.095,'#fff0cd');
+            block('#bd4738',a,h+.268,-.225,.066,.061,.069);
+          }else{
+            spin(a,h+.046,r*.58,r,.116,cell===14?ink:c);
+            spin(a,h+.162,r*.87,r*.87,.021,'#d77c34');
+            block('#669043',a+.019,h+.183,-.237,.077,.044,.078);
+          }
+        }else if(cell===3||cell===8){
+          block(cream,a,h,-.225,.196,.15,.159);
+          if(cell===8){
+            block(c,a,h+.15,-.2,.067,.274,.055);
+            block(brass,a,h+.214,-.166,.15,.145,.049);
+            panel(ink,a,h+.231,-.14,.117,.108);
+            panel(cream,a,h+.28,-.138,.061,.009);
+          }else{
+            block(brass,a,h+.186,-.172,.294,.017,.138);
+            for(const s of [-1,1])block(ink,a+s*.084,h+.161,-.099,.132,.087,.027);
+          }
+        }else if(cell===15){
+          block(cream,a,h,-.237,.327,.048,.151);
+          block(c,a,h+.048,-.237,.31,.082,.15);
+          block(c,a-.067,h+.13,-.236,.183,.087,.15);
+          for(let k=0;k<3;k++)panel(cream,a-.055+.035*k,h+.074,-.159,.014,.08);
+        }else{
+          block(c,a,h,-.236,.289,.22,.172);
+          block(brass,a,h+.22,-.236,.163,.084,.047);
+          panel(ink,a,h+.229,-.209,.11,.055);
+          panel(cream,a,h+.113,-.147,.115,.028);
+          if(cell===0)for(const s of [-1,1])block(ink,a+s*.051,h+.058,-.142,.037,.044,.024);
+        }
+      }
+    }
+    return true;
+  }
+
   function windowBay(x, z, nx, nz, y, height, width, cell, index) {
     if (width < 5.8) return;
     const {p, panel, flat, block} = frame(x, y, z, nz, -nx, nx, nz);
@@ -70,7 +191,8 @@ export function promenade(T, type, {put, vcM, trim, coveM}, L, E, stores) {
     panel(cream,u,.14,-.072,w,.41);
     panel(trim,u,.48,-.064,w,.071);
     flat(wood,u,.55,-.244,w,.36);
-    // 三种陈列方式：悬挂成衣、梯形香水瓶和层架上的彩盒。
+    // 保留旧版开关。新陈列不可用时仍有原来的商品。
+    if (oldDisplay || !display({p,block,panel,flat},u,w,height,cell,index)) {
     if (cell === 7) {
       panel(trim,u,2.38,-.23,w,.047);
       for (let j = -1; j <= 1; j++) {
@@ -102,6 +224,7 @@ export function promenade(T, type, {put, vcM, trim, coveM}, L, E, stores) {
           if (perfume) panel(trim,a,h+ht,-.21,.107,.088);
         }
       }
+    }
     }
     // 靠街的一面嵌入格栅灯箱，不往扶梯洞上方延伸。
     const e = -side * width * .395;

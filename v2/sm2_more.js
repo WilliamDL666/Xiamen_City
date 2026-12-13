@@ -10,7 +10,9 @@
 // 12-10 第三轮：按 OSM 真实轮廓重摆——圆楼本地 +x = 东轴（顺嘉禾路）、−w = 北轴，正门朝南；蓝楼在北边（L2 天桥从蓝楼东墙进来，穿蓝楼 L2、玻璃连廊走进圆楼扶梯湾），
 //   L3 从扶梯湾后墙走连廊进影城大堂；红楼在西边（L3 从圆楼 210° 出去拐向西，进红楼美食街）
 
-import {SHOPKIT} from './sm_shopkit.js?v=865';   // 地编 12-12 第 ③ 批：二期主力店的店内摆法（书店 / 数码 / 童装，和一期同一套）
+import {retailAccents} from './retail_accents.js?v=866';
+import {wearStore} from './retail_wear.js?v=866';
+import {SHOPKIT} from './sm_shopkit.js?v=866';   // 地编 12-12 第 ③ 批：二期主力店的店内摆法（书店 / 数码 / 童装，和一期同一套）
 
 // 能走进去的店
 export const SM2_SHOPS = [
@@ -276,7 +278,8 @@ export function buildSm2More(H) {
   for (const S of SM2_SHOPS.filter(s => s.seg && SHOPKIT[s.kind])) {const [k, deg] = S.seg, j = deg / 30, F = Fr(AP * U[j][0], AP * U[j][1], U[j][0], U[j][1]), y0 = LV[k], yc = ceilY(k), W = 8.8, D = 11;
     room(S, F, W, D, y0, yc, {dw: 1.2});
     ACTS.push({shop: {id: S.id, name: S.name, kind: S.kind}, F: xF(F), y: y0, u0: -W / 2, u1: W / 2, v0: -1.2, v1: D, act: 'shop', menu: S.kind, icon: {book: '📚', digital: '📱', kidswear: '🧸', home: '🛋'}[S.kind]});
-    if (H.BASE && H.ctx) try {SHOPKIT[S.kind]({T, S, ctx: H.ctx, BASE: H.BASE, y0, hw: W / 2, D, Hc: yc - y0, w: {mx: F.ox, mz: F.oz, tx: F.tx, tz: F.tz, nx: -F.nx, nz: -F.nz},
+    if (H.BASE && H.ctx) try {const supply=o=>{retailAccents(o);return wearStore(o);};const fit=supply({T,S,ctx:H.ctx,BASE:H.BASE,y0,hw:W/2,D,Hc:yc-y0,w:{mx:F.ox,mz:F.oz,tx:F.tx,tz:F.tz,nx:-F.nx,nz:-F.nz},P:(u,v)=>P(F,u,v),blk:(u,v,wu,dv)=>obs(F,u-wu/2,u+wu/2,v-dv/2,v+dv/2,y0)});
+      if(!fit)SHOPKIT[S.kind]({T, S, ctx: H.ctx, BASE: H.BASE, y0, hw: W / 2, D, Hc: yc - y0, w: {mx: F.ox, mz: F.oz, tx: F.tx, tz: F.tz, nx: -F.nx, nz: -F.nz},
       P: (u, v) => P(F, u, v), blk: (u, v, wu, dv) => obs(F, u - wu / 2, u + wu / 2, v - dv / 2, v + dv / 2, y0)});} catch (e) {console.warn('SM 二期主力店', S.id, e);}}
 
   // ================= L2：天桥通道（扶梯湾后墙 → 玻璃连廊 → 蓝楼 L2 往北 → 拐向东 → 蓝楼东墙天桥门）=================
