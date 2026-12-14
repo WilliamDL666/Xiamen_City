@@ -1,3 +1,5 @@
+import {outline,gates,tracks} from './school.js?v=909';
+import {courts} from './school_campus.js?v=909';
 // 独立步行层与主城共用平面坐标。单独画园区平面，标点直接取实际的交互位置。
 export function here(ctx){
   if(ctx.getMode?.()!=='walk')return null;
@@ -11,7 +13,7 @@ export function stops(site){
   if(!site)return [];
   return (site.points?[...site.points,...site.actions]:site.actions).map(a=>({
     cat:'inside',n:a.label==='开始校园跑'?'田径场 · 校园跑':a.label.split('　')[0],x:a.x,z:a.z,
-    go:()=>site.goto(a.u??a.x-site.X,a.v??a.z-site.Z,a.z-site.Z>site.d-13?0:Math.PI)
+    go:()=>site.goto(a.u??a.x-site.X,a.v??a.z-site.Z,a.yaw??(a.z-site.Z>site.d-13?0:Math.PI))
   }));
 }
 
@@ -29,23 +31,38 @@ export function localPlan(ctx,s,g,W,H,v,dpr,proj,big){
     g.fillStyle=col;
     g.beginPath();g.roundRect(x-w/2,z-d/2,w,d,r);g.fill();
   }
-  rect(0,0,s.w*2+6,s.d*2+6,'#fff8da',8);
-  rect(0,0,s.w*2,s.d*2,school?'#b6dc99':'#b9e3ae',7);
+  function line(points,width,col,area=false){
+    g.beginPath();for(const [x,z] of points)g.lineTo(x,z);
+    if(area){g.closePath();g.fillStyle=area;g.fill();}
+    g.lineWidth=width;g.strokeStyle=col;g.lineCap='round';g.lineJoin='round';g.stroke();
+  }
+  if(!school){
+    rect(0,0,s.w*2+6,s.d*2+6,'#fff8da',8);
+    rect(0,0,s.w*2,s.d*2,'#b9e3ae',7);
+  }
   if(school){
-    for(const x of [-161,-85,-4,82,161])rect(x,0,9,284,sand);
-    for(const z of [-58,14,85,121])rect(0,z,348,9,sand);
-    rect(0,114,82,60,sand);
-    for(const {x,z,w,d} of s.mapBuildings){
-      rect(x,z+3,w,d,'#c27a5d',2);rect(x,z,w,d,'#f3a371',2);
-      rect(x,z-1,w-1,1.7,'#ffdbad');
-      rect(x,z+d/2+4,w+4,7,sand);
-      rect(x,z+d/2,4,4,accent);
+    line([[51,-141],[20,-120],[-91,-59],[-221,-6],[-274,28],[-313,71],[-334,128]],13,'#e2e3ce');
+    line(outline,3.2,'#fff8da','#b6dc99');
+    for(const {w,points,roof} of s.paths)line(points,w,roof?'#b88053':sand);
+    for(const {x,z,a,w,d} of s.mapBuildings){
+      g.save();g.translate(x,z);g.rotate(-a);
+      rect(0,3,w,d,'#c27a5d',2);rect(0,0,w,d,'#f3a371',2);
+      rect(0,-1,w-1,1.7,'#ffdbad');rect(0,d/2,4,4,accent);
+      g.restore();
     }
-    rect(53,-100,129,71,'#d26448',35);rect(53,-100,114,56,'#f6ffd9',28);
-    rect(53,-100,111,53,'#73b97c',26);rect(53,-100,1.4,52,'#fff9de');
-    for(const x of [68,109,146,-58,-114]){
-      rect(x,104,23,13,'#fcfff4');rect(x,104,22,12,'#639bb1');
-      rect(x,104,1,12,'#fff');
+    for(const {x,z,a,half,r,lanes} of tracks){
+      g.save();g.translate(x,z);g.rotate(-a);
+      for(const [radius,c] of [[r+lanes*1.15,'#d26448'],[r,'#f6ffd9'],[r-1,'#73b97c']])
+        rect(0,0,2*half+radius*2,radius*2,c,radius);
+      rect(0,0,1.4,r*2,'#fff9de');g.restore();
+    }
+    for(const [x,z,a] of courts){
+      g.save();g.translate(x,z);g.rotate(-a);
+      rect(0,0,25,14,'#fcfff4');rect(0,0,24,13,'#639bb1');rect(0,0,1,12,'#fff');
+      g.restore();
+    }
+    for(const {x,z,a} of gates){
+      g.save();g.translate(x,z);g.rotate(-a);rect(0,0,17,6,accent,1);g.restore();
     }
   }else if(index<0){
     rect(0,0,237,148,sand,22);

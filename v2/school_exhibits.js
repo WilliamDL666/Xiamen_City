@@ -1,4 +1,4 @@
-import {fitout} from './arcade_kit.js?v=908';
+import {fitout} from './arcade_kit.js?v=909';
 // 一中专用场馆，四处分别从对应的楼门进入。只在第一次进楼时建模。
 const data=[
   ['科学实验楼','天文实验室','哪一颗行星的公转周期最短？',['水星','地球','土星'],0,'水星最靠近太阳。'],
@@ -124,7 +124,7 @@ export function exhibitRooms(ctx){
       }])),1.29);
       q.flush();
       host.tick(()=>{const pos=ctx.camera.position;
-        const [u,v]=host.s.local(pos.x,pos.z);
+        const [u,v]=host.toLocal(pos.x,pos.z);
         q.root.visible=Math.abs(u-cx)<42&&Math.abs(v-mid)<45&&pos.y<34;
       });
     };

@@ -1,5 +1,5 @@
-import {carve} from './campus_cut.js?v=908';
-import {fitout} from './arcade_kit.js?v=908';
+import {carve} from './campus_cut.js?v=909';
+import {fitout} from './arcade_kit.js?v=909';
 
 // 正向轴朝楼外，入口中心为 0。走廊、地面、座位和交互用同一套楼栋坐标。
 export function campusRooms(ctx,B,rooms,study){
@@ -103,9 +103,9 @@ export function campusRooms(ctx,B,rooms,study){
     const h=ctx.ground(x,z)+.14;
     attach(lec,'嘉庚三 · 阶梯教室',x,z,a,h,9.2,Math.max(4.25,h-.16),b,.85,1);
   }
-  ctx.placeSchoolRoom=(id,name,u,v)=>{
+  ctx.placeSchoolRoom=(id,name,u,v,angle=0)=>{
     const s=ctx.firstSchool,[x,z]=s.world(u,v);
-    attach(study.school[id],name,x,z,s.yaw,s.Y+.035,0,s.Y+.035,null,s.sx,s.sz);
+    attach(study.school[id],name,x,z,s.yaw+angle,s.Y+.035,0,s.Y+.035,null,s.sx,s.sz);
   };
   const find=(x,z,y)=>{
     for(const d of doors){const o=d.at(x,z,y);if(o)return {d,o};}
