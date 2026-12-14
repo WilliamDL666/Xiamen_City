@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { studio, bedroom } from './room_studio.js?v=898';
+import { studio, bedroom } from './room_studio.js?v=899';
 export const retrofit = !new URLSearchParams(location.search).has('oldrooms');
 const gold = '#d7a76b',
   ivory = '#f7ebd6',

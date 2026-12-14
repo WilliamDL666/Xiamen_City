@@ -1,4 +1,4 @@
-import {parkLand,chute} from './park_rides.js?v=898';
+import {parkLand,chute} from './park_rides.js?v=899';
 const lists=[
  ['彩虹滑道','slide'],['超级碗','slide'],['旋风迷洞','slide'],['飓风湾','surf'],
  ['天旋地转','slide'],['风驰极限','slide'],['比翼双飞','slide'],['水上梦工厂','surf'],
@@ -9,7 +9,7 @@ export function waterPark(ctx){
   parkLand(ctx,2,lists,(q,d)=>{
     const {x,z,i,k}=d,{box:b,tube:t,oval:o,beam}=q;
     const colors=['#ef5b56','#ff9940','#f9c833','#49b87f','#18bce2','#6260c4'];
-    if(i===0||i===6){
+    if(i===0){
       for(let j=-3;j<=3;j++){
         const u=x+j*3.74;
         if(j)for(let f=0;f<28;f++){

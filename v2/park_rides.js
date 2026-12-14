@@ -2,9 +2,10 @@
 export function chute(i,u){
   return [.91+13.85*((1-u)**2.4)+Math.sin(3*Math.PI*u)**2*(i===6?1.58:.74),u*27-13.5];
 }
-import {makeAvatarParts} from './avatar_parts.js?v=898';
-import {fitout} from './arcade_kit.js?v=898';
-import {spire,pagoda} from './park.js?v=898';
+import {backstage} from './park_details.js?v=899';
+import {makeAvatarParts} from './avatar_parts.js?v=899';
+import {fitout} from './arcade_kit.js?v=899';
+import {spire,pagoda} from './park.js?v=899';
 const pi=Math.PI,TAU=pi*2,{sin,cos}=Math;
 const ink='#254258',ivory='#fff6dc',gold='#ffb837',red='#d44640',aqua='#1eafc2';
 const colors=[red,'#278aca',gold,'#913d75','#29826e','#ee7237'];
@@ -27,7 +28,7 @@ export function attraction(q,d){
     const flat=k==='surf',river=k==='raft',high=k==='fly';
     const r=14.1;
     const nodes=[];
-    const straight=k==='slide'&&(i===0||i===6),spiral=k==='slide'&&!straight;
+    const straight=k==='slide'&&i===0,pair=k==='slide'&&i===6,spiral=k==='slide'&&!straight&&!pair;
     for(let j=0;j<36;j++){
       const a=j*TAU/36,p=i%3;
       const x1=sin(a)*r*(.88+.11*cos((p+1)*a)),z1=cos(a)*(12.4-2.8*sin((p+2)*a));
@@ -36,6 +37,9 @@ export function attraction(q,d){
       if(straight){
         const [height,along]=chute(i,j/35);
         nodes.push(new T.Vector3(0,height,along));
+      }else if(pair){
+        const f=j/35;
+        nodes.push(new T.Vector3(-3.67+sin(f*TAU*1.21)*4.9,.95+13*(1-f)**1.37,27*f-13.5));
       }else if(spiral){
         const f=j/35,r=14.42-f*8.4,ang=f*TAU*(i===1?1.42:i===2?1.93:2.41);
         nodes.push(new T.Vector3(sin(ang)*r,.72+14.2*(1-f)**1.71,cos(ang)*r));
@@ -54,6 +58,16 @@ export function attraction(q,d){
         }
         if(water)q.panel([[x+u.x-dx*1.28,u.y,z+u.z-dz*1.28],[x+v.x-dx*1.28,v.y,z+v.z-dz*1.28],[x+v.x+dx*1.28,v.y,z+v.z+dz*1.28],[x+u.x+dx*1.28,u.y,z+u.z+dz*1.28]],'#74ebef');
         else b(x+u.x,u.y-.12,z+u.z,2.84,.17,.25,gold,dir);
+        if(pair){
+          const a=u.x+7.34,f=v.x+7.34;
+          for(const sd of [-1,1]){
+            const off=sd*dx*1.21,w=sd*dz*1.21;
+            frame(a+off,u.y,u.z+w,f+off,v.y,v.z+w,.33,'#fa623a');
+            frame(a+off,u.y+.49,u.z+w,f+off,v.y+.49,v.z+w,.28,ivory);
+          }
+          q.panel([[x+a-dx*1.28,u.y,z+u.z-dz*1.28],[x+f-dx*1.28,v.y,z+v.z-dz*1.28],[x+f+dx*1.28,v.y,z+v.z+dz*1.28],[x+a+dx*1.28,u.y,z+u.z+dz*1.28]],'#49ccea');
+          if(j%4===0)t(x+a,0,z+u.z,.18,u.y,ink,6);
+        }
         if(j%4===0)t(x+u.x,0,z+u.z,.18,u.y,ink,6);
       }
       if(j%10===4&&lane)for(let a=0;a<10;a++){
@@ -67,6 +81,17 @@ export function attraction(q,d){
     }else if(high){
       for(let j=0;j<6;j++)o(x+sin(j*1.4)*6,5+j%3*2,z+cos(j*1.4)*6,4,2.2,4,ivory,9);
       spire(q,x,z,9,2.5,ivory,c);
+    }else if(pair){
+      b(x,13.47,z-15,13.73,.47,3.2,aqua);
+      for(let l=-6;l<=6;l+=3){
+        t(x+l,0,z-16,.19,16.88,ink,6);
+        o(x+l,17,z-16,.46,.46,.46,gold,7);
+      }
+      b(x,17.22,z-15,13.73,.27,3.68,red);
+    }else if(straight){
+      for(const s of [-1,1])for(let l=0;l<4;l++)t(x+13.5*s,.17,z-10+l*6,.173,12-l*3,aqua,6);
+    }else if(spiral&&i===1){
+      q.turn(x,0,z,[[1.32,.32,ink],[2.65,.47,aqua],[4.61,1.97,gold],[5.1,3.09,red],[5.14,3.54,ivory],[5.34,3.59,ivory],[5.23,2.91,aqua],[2.72,.29,ink]],28);
     }else if(spiral){
       for(let j=0;j<9;j++)t(x,j*1.1,z,4.2-j*.28,1.21,j%2?gold:c,18);
       o(x,11,z,3.2,3.2,3.2,ivory,10);
@@ -101,7 +126,7 @@ export function attraction(q,d){
     mobile.turn(0,7.22,0,[[0,0,ivory],[9.65,0,c],[9.7,.63,gold],[5.6,2.53,c],[0,4.7,gold]],20);
     for(let j=0;j<12;j++){
       const a=TAU*j/12,u=sin(a)*7.7,v=cos(a)*7.7;
-      mobile.tube(u,.82,v,.074,6.52,ivory,6);
+      mobile.tube(u,.33,v-.56,.074,6.93,ivory,6);
       mobile.tube(u,.83+(j%2)*.33,v,.93,.82,colors[(j+i)%6],10);
       if(!high&&/转马/.test(name)){
         mobile.oval(u,1.79,v,1.04,.54,.38,ivory,7);
@@ -128,6 +153,7 @@ export function attraction(q,d){
     mobile.oval(0,0,0,1.08,1.08,1.08,'#ffef80',13);
     mobile.tube(0,-1.53,0,.67,.13,ivory,14);
   }
+  const detail=backstage(q,d,mobile);
   const root=mobile.flush();
   const pose=(u,l=0,camera=false)=>{
     const cam=q.ctx.camera,at=(a,b,c)=>new T.Vector3(q.s.X+x+a,q.s.Y+b,q.s.Z+z+c);
@@ -141,13 +167,17 @@ export function attraction(q,d){
       root.position.set(x+v.x,v.y,z+v.z);
       root.rotation.set(-Math.asin(dir.y),Math.atan2(dir.x,dir.z),l*.16,'YXZ');
       p=at(v.x-dir.x*4.48,v.y+3.07+Math.max(0,-dir.y)*4.4,v.z-dir.z*4.48);
-      if(k==='slide'&&(i===0||i===6))p=at(v.x+3.25,v.y+6.82,v.z-2.34);
+      if(k==='slide'&&(i===0||i===6)){
+        const side=i===0?3.25:-3.56;
+        p=at(v.x+side,v.y+6.82,v.z-(i===6?1.28:2.34));
+      }
       look=at(v.x+dir.x*3,v.y+1.24,v.z+dir.z*3);
     }else if(k==='tower'){
       root.position.set(x,.74+lift**.6*h*2,z);root.rotation.y=a;
       p=at(13,root.position.y+6,15);look=at(0,root.position.y-1,0);
     }else if(k==='spin'){
-      root.position.set(x,damp*(2.2+sin(a)),z);root.rotation.y=a;root.rotation.z=.103*sin(a)*damp;
+      const fly=/飞椅|飞翔|飞舞/.test(name);
+      root.position.set(x,fly?damp*(2.2+sin(a)):0,z);root.rotation.y=a;root.rotation.z=fly?.103*sin(a)*damp:0;
       p=at(17*cos(a*.23),5+3*lift,17*sin(a*.23));look=at(0,3.82,0);
     }else if(k==='swing'){
       root.position.set(x,14,z);root.rotation.x=sin(a*2)*1.34;
@@ -159,7 +189,7 @@ export function attraction(q,d){
     if(camera){cam.position.copy(p);cam.lookAt(look);cam.updateMatrixWorld();}
   };
   pose(0);
-  return {root,pose};
+  return {root,pose,detail};
 }
 // 不另启循环。触屏和按键调用同一输入方法，离场、切视角和放弃都归还控制权。
 export function activities(ctx){
@@ -170,6 +200,7 @@ export function activities(ctx){
   style.textContent=`
   .park-game{position:fixed;inset:0;pointer-events:none;z-index:95;font:700 15px/1.38 system-ui;color:#45322f;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:clamp(8px,3vh,32px) 6px;box-sizing:border-box}
   .park-game[hidden]{display:none}
+  body:has(.park-game:not([hidden])) :is(#bar,#where,#hudR,#help,#cross,#toast,#qarrow){display:none!important}
   .park-game section,.park-game footer{max-width:94vw;box-sizing:border-box;pointer-events:auto;background:#fff9edf8;border:2px solid #ffe0b2;box-shadow:0 5px 28px #23170240;border-radius:22px;padding:9px 15px;text-align:center}
   .park-game section{width:min(440px,94vw)}
   .park-game header{display:flex;align-items:center;gap:12px;justify-content:space-between}
@@ -177,7 +208,7 @@ export function activities(ctx){
   .park-game button{touch-action:manipulation;background:#f77732;color:#fff;font:inherit;border:none;box-shadow:inset 0 -3px #96350b36;min-width:48px;min-height:44px;border-radius:14px;padding:7px 16px;cursor:pointer}
   .park-game button:active{transform:translateY(2px)}
   .park-game header button{background:#f7ebd8;color:#724123}
-  .park-game footer{display:flex;gap:8px;padding:7px;margin-bottom:min(14vh,96px)}
+  .park-game footer{display:flex;gap:8px;padding:7px;margin-bottom:1vh}
   .park-game em{display:block;margin-top:5px;min-height:1.4em;font-style:normal}
   .park-game i{height:6px;display:block;background:#f9e2c7;overflow:hidden;border-radius:6px;margin:6px 0}
   .park-game i b{background:#e88427;height:100%;display:block;transform-origin:left}
@@ -220,7 +251,7 @@ export function activities(ctx){
     if(d.k!=='stage'){
       const guest=makeAvatarParts(ctx.THREE).build({...ctx.avatar.get(),sit:true});
       guest.position.set(0,.4,-.23);
-      if(d.k==='spin')guest.position.set(0,1.65,7.7);
+      if(d.k==='spin')guest.position.set(0,/转马/.test(d.name)?2.37:1.65,7.7);
       if(d.k==='swing')guest.position.set(0,-9.51,.44);
       if(d.k==='tower')guest.position.set(0,.43,2.82);
       d.model.root.add(guest);p.game.guest=guest;
@@ -344,6 +375,7 @@ export function parkLand(ctx,n,entries,decor){
     }
     let j=0;
     q.tick((dt,time)=>{
+      for(const d of list)d.model.detail.visible=Math.hypot(ctx.__P.x-site.X-d.x,ctx.__P.z-site.Z-d.z)<74;
       if(p.game)return;
       // 仅更新身边的设施，远处只保留静态轮廓。
       for(const d of list)if((d.i%2)===(j%2)&&Math.hypot(ctx.__P.x-site.X-d.x,ctx.__P.z-site.Z-d.z)<81)d.model.pose((time*.038+d.i*.18)%1);
