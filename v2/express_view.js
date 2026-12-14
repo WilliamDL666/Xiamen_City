@@ -1,5 +1,5 @@
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { finishKit } from './finish_kit.js?v=910';
+import { finishKit } from './finish_kit.js?v=911';
 // 乘车时独占现有渲染器，镜头和城市分离。线路是按体验时长压缩的连续立体布景，回程沿原路反向。
 export function expressView(ctx) {
   const T = ctx.THREE,

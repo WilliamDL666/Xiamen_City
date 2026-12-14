@@ -1,5 +1,5 @@
-import {addJianyeGate} from './jianye_gate.js?v=910';
-import {stationLabel} from './metro_network.js?v=910';
+import {addJianyeGate} from './jianye_gate.js?v=911';
+import {stationLabel} from './metro_network.js?v=911';
 // ---------- 地铁 1 号线地面出入口（生图建模 2026-11-30）----------
 // 模型：assets/bld/metro_ent.glb（tools/v2/bld/metro/b_metro_ent.py），照 Wikimedia Commons 实拍：镇海路站 2 号口、文灶站 4 号口、莲坂站 2 号口
 //   （橙红色大雨棚往前伸、底面红格栅嵌长条灯；深灰门框 + 门头灯箱；两侧玻璃墙深灰竖框；角上立柱圆灯箱）；底座「出砖入石」接站内「闽南筑韵」主题
@@ -10,11 +10,11 @@ import {stationLabel} from './metro_network.js?v=910';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 
-import {embellishEntrance} from './metro_finish.js?v=910';
+import {embellishEntrance} from './metro_finish.js?v=911';
 export async function makeMetroEnts(ctx, ST) {
   const {THREE, scene, GL} = ctx;
   const LINE = '#ff7300', FONT = '"Microsoft YaHei","PingFang SC","SimHei",sans-serif';
-  const gl = await GL.loadAsync('../assets/bld/metro_ent.glb?v=910');
+  const gl = await GL.loadAsync('../assets/bld/metro_ent.glb?v=911');
   gl.scene.updateMatrixWorld(true);
   let night = 0; const uLit = {value: .3};
   // ---- 材质：顶点色 + aLit（灯条、灯箱夜里亮）----

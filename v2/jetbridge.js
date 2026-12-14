@@ -31,8 +31,9 @@ export function makeJetBridges(ctx, A) {
   const place = (g, r, n, h, dr, dn, pitch = 0) => {g.name = 'jetbridge';const [x, z] = P(r, n); g.position.set(x, y0 + h, z); g.rotation.set(-pitch, yawOf(dr, dn), 0, 'YXZ'); scene.add(g); return g;};
   const ramp = r => FL * Math.max(0, Math.min(1, r));
 
-  const firstPart = scene.children.length, B = [];
+  const B = [];
   for (const g of GATES) {
+    const firstPart=scene.children.length;
     const st = STANDS[g.k], rd = g.r, nC = (TB.n0 - .2 + 298.9) / 2 + .15, n0 = 298.9, n1 = TB.n0 - .2;   // 固定走廊里面 n 从 298.9 到 301.8（贴着外墙）
     const rS = rd + 1, rE = rd + 25, rR = rd + 28.3, ROT = [rR, 300.2];
     // ---- 固定走廊：平 → 缓坡 → 平 ----
@@ -87,12 +88,38 @@ export function makeJetBridges(ctx, A) {
     const legs = new THREE.Group(); bx(legs, .35, FL - .6, .35, -.9, (FL - .6) / 2 + .3, 0, MAT.leg); bx(legs, .35, FL - .6, .35, .9, (FL - .6) / 2 + .3, 0, MAT.leg); bx(legs, 2.6, .25, .5, 0, FL - .25, 0, MAT.leg);
     bx(legs, 2.4, .5, 1.0, 0, .45, 0, MAT.joint); for (const s of [-1, 1]) {const wh = new THREE.Mesh(new THREE.CylinderGeometry(.4, .4, .3, 16), MAT.dark); wh.rotation.z = PI / 2; wh.position.set(s * 1.1, .4, 0); legs.add(wh);}
     place(legs, 0, 0, 0, dh[0], dh[1]);
+    // 固定走廊、圆形平台的嵌套窗框和外节一同合批。伸缩件各保留自身的变换。
+    const fixed=new THREE.Group();fixed.name='jetbridge';
+    const [fx,fz]=P(rd,n0);fixed.position.set(fx,y0,fz);
+    for(const part of scene.children.slice(firstPart)){
+      if(part===inner||part===cab||part===legs)continue;
+      part.position.sub(fixed.position);fixed.add(part);
+    }
+    scene.add(fixed);
+    for(const group of [fixed,inner,cab,legs])batch(group);
     B.push({k: g.k, st, rd, n0, n1, rS, rE, rR, ROT, dh, DL, start, OUT, inner, cab, legs, e: 0, eT: 0, cabC: [0, 0]});
   }
-  // 各节仍可独立伸缩，节内按材质合并，避免窗框和软篷分片各占一次绘制。
-  for (const g of scene.children.slice(firstPart)) {const mats = new Map(); g.updateMatrix();
-    for (const me of [...g.children]) {if (!me.isMesh) continue; me.updateMatrix(); const src = me.geometry, geo = (src.index ? src.toNonIndexed() : src.clone()).applyMatrix4(me.matrix); geo.deleteAttribute('uv'); if (!mats.has(me.material)) mats.set(me.material, []); mats.get(me.material).push(geo); g.remove(me); me.geometry.dispose();}
-    for (const [mat, geos] of mats) {const merged = mergeGeometries(geos), me = new THREE.Mesh(merged, mat); me.castShadow = mat !== MAT.glass && mat !== MAT.light; me.receiveShadow = true; g.add(me); for (const geo of geos) geo.dispose();}}
+  function batch(group){
+    const mats=new Map();
+    group.updateWorldMatrix(true,true);
+    const inverse=group.matrixWorld.clone().invert();
+    group.traverse(me=>{
+      if(!me.isMesh)return;
+      const src=me.geometry,geo=src.index?src.toNonIndexed():src.clone();
+      geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse,me.matrixWorld));
+      geo.deleteAttribute('uv');
+      if(!mats.has(me.material))mats.set(me.material,[]);
+      mats.get(me.material).push(geo);
+      src.dispose();
+    });
+    group.clear();
+    for(const [mat,geos] of mats){
+      const me=new THREE.Mesh(mergeGeometries(geos),mat);
+      me.castShadow=mat!==MAT.glass&&mat!==MAT.light;me.receiveShadow=true;group.add(me);
+      for(const geo of geos)geo.dispose();
+    }
+    MAT.glass.forceSinglePass=true;
+  }
   // 伸出程度 e（0 收回、1 贴住机门）→ 内节长度、桥头、升降腿的位置
   const RET = 5.0;
   function pose(b) {
