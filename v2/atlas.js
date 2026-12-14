@@ -1,10 +1,10 @@
 // 城市步行节点。地面和门口始终可查询，造型在首次靠近时批量生成。
-import {waterside} from './waterside.js?v=896';
-import {school} from './school.js?v=896';
-import {heritage} from './heritage.js?v=896';
-import {districts,seaside} from './district.js?v=896';
-import {kitchen} from './retail_food.js?v=896';
-import {mountain} from './mountain.js?v=896';
+import {waterside} from './waterside.js?v=897';
+import {school} from './school.js?v=897';
+import {heritage} from './heritage.js?v=897';
+import {districts,seaside} from './district.js?v=897';
+import {kitchen} from './retail_food.js?v=897';
+import {mountain} from './mountain.js?v=897';
 
 export function cityWalk(ctx){
   const T=ctx.THREE,sites=[...mountain,...districts,...seaside,...heritage,...school,...waterside],near=[],cells=new Map(),prev=ctx.noTree;
@@ -73,6 +73,7 @@ export function cityWalk(ctx){
   }
   const go=id=>{const s=sites.find(o=>o.id===id);if(!s)return;const {x,z,yaw}=s.land;close();ctx.teleport(x,z,yaw);ctx.toast?.(s.title,s.desc);};
   const target=()=>{
+    if(ctx.parks?.modal())return;
     const p=ctx.__P;
     if(!p||ctx.getMode?.()!=='walk')return;
     const local=data.local?.();if(local)return local;

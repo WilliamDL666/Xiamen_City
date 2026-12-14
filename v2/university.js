@@ -23,7 +23,7 @@ export function university(ctx){
         b(x,h+2.45,z,3.69,.14,.62,'#bb4231',rot);
         for(let j=0;j<3;j++)sign(x+s*.108,h+1.89-.58*j,z+c*.108,2.92,.49,[title,sub,'校园导览   ·   查看路线'][j],j?'#fff4db':'#893a2f',j?'#264458':'#ffedbe',rot);
         stop(x,z,Math.abs(c*3)+.13,Math.abs(s*3)+.13);
-        act(x+s,z+c,'校园导览  ·  '+title,guide,3.55);
+        act(x+2.1*s,z+2.1*c,'校园导览  ·  '+title,guide,3.55);
       }
       boards.forEach(([x,z,...a])=>marker(x-X,z-Z,...a));
       for(const [ax,az,bx,bz,w] of ways){

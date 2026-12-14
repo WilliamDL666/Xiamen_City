@@ -11,11 +11,11 @@
 //   性能：列车只在玩家所在车站附近、或者玩家在车上时才画（最多 3 列，每列 8 次绘制调用）；车上时接 indoor.js 的 metro 模式（四面封死，城市全藏）
 // 对外：ctx.metroRide = {state(), eta(st), fare(a, b), R, dbg}
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {drawMetroLed} from './metroui.js?v=896';
-import {METRO_AD} from './ui_art.js?v=896';   // UI设计：车厢广告生图（有 4 张就换成横幅广告）
-import {makeFolk} from './toyfolk.js?v=896';   // 站台候车的 Q 版小人   // UI设计：门上到站屏画法
+import {drawMetroLed} from './metroui.js?v=897';
+import {METRO_AD} from './ui_art.js?v=897';   // UI设计：车厢广告生图（有 4 张就换成横幅广告）
+import {makeFolk} from './toyfolk.js?v=897';   // 站台候车的 Q 版小人   // UI设计：门上到站屏画法
 
-import {itineraries, stationLabel} from './metro_network.js?v=896';
+import {itineraries, stationLabel} from './metro_network.js?v=897';
 export function makeMetroRide(ctx) {
   const MT = ctx.metro; if (!MT) return null;
   const {THREE, scene, cv, ctex} = ctx;
@@ -227,7 +227,8 @@ export function makeMetroRide(ctx) {
   // ---- 正式列车模型（生图建模 2026-11-30）：assets/bld/metro_car.glb（照 1 号线中车唐山 B 型车实拍，tools/v2/bld/metro/b_metro_car.py）----
   // 节点：car_ext 车体外壳 / car_glass 车窗 / car_int 内饰简版（每节一份）/ car_int_hi 内饰细节（只画离镜头最近、14 米内那一节）/ door_leaf 一扇车门 / cab 车头
   // 读进来之前先用上面的占位车；读到了把占位的车体、车窗、灯带、车门、车头藏掉，报站屏、广告、隧道套筒照旧用
-  const GLB_KIND = {car_ext: 'car', car_glass: 'car', car_int: 'car', car_int_hi: 'hi', door_leaf: 'door', cab: 'cab', passengers: 'pax'};   // passengers：每节车厢里坐着 / 站着的 Q 版乘客（只画离镜头 32 米内的车厢，省三列车 × 6 节的面数）
+  const passengers=[[-1,-4.6,0],[-1,-3.65,4],[1,-.65,2],[1,.87,3],[-1,4.9,6],[1,4.16,9],[-1,8.62,12]];
+  const GLB_KIND = {car_ext: 'car', car_glass: 'car', car_int: 'car', car_int_hi: 'hi', door_leaf: 'door', cab: 'cab'};   // passengers：每节车厢里坐着 / 站着的 Q 版乘客（只画离镜头 32 米内的车厢，省三列车 × 6 节的面数）
   const glbPrep = m => {m.userData.toy = true;
     if (m.userData.glass) {m.transparent = true; m.opacity = .24; m.depthWrite = false; m.side = THREE.DoubleSide; m.roughness = .1; m.envMapIntensity = .1;}
     else if (m.userData.lit) {m.emissive = m.color.clone(); m.emissiveIntensity = 1.1;}
@@ -241,7 +242,7 @@ export function makeMetroRide(ctx) {
   // 降绘制（玩法设计 2026-11-30）：车模 54 个部件都是纯色材质，按「部件类 × 材质大类（实色 / 发光 / 玻璃）」合并成一个几何、颜色烘进顶点色：一列车 54 → 10 次绘制
   const MERGED = {O: litV({side: THREE.DoubleSide, roughness: .5}), G: null};
   MERGED.L = toy(new THREE.MeshStandardMaterial({vertexColors: true, roughness: .3, side: THREE.DoubleSide})); MERGED.L.onBeforeCompile = sh => {sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * 1.1;');};
-  ctx.GL && ctx.GL.loadAsync('../assets/bld/metro_car.glb?v=896').then(gl => {
+  ctx.GL && ctx.GL.loadAsync('../assets/bld/metro_car.glb?v=897').then(gl => {
     const bins = new Map(); gl.scene.updateMatrixWorld(true);
     gl.scene.traverse(o => {if (!o.isMesh) return; let p = o; while (p && !GLB_KIND[p.name]) p = p.parent; if (!p) return;
       const mt = glbPrep(o.material), cls = mt.userData.glass ? 'G' : mt.userData.lit ? 'L' : 'O', key = GLB_KIND[p.name] + '|' + cls;
@@ -249,6 +250,14 @@ export function makeMetroRide(ctx) {
       const n = geo.attributes.position.count, col = new Float32Array(n * 3), cc = mt.color; for (let i = 0; i < n; i++) {col[i * 3] = cc.r; col[i * 3 + 1] = cc.g; col[i * 3 + 2] = cc.b;} geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
       let b = bins.get(key); if (!b) bins.set(key, b = {kind: GLB_KIND[p.name], cls, geos: [], mat: mt}); b.geos.push(geo);});
     const parts = [...bins.values()].map(b => {let mat = MERGED[b.cls]; if (b.cls === 'G') {mat = MERGED.G || (MERGED.G = Object.assign(b.mat.clone(), {vertexColors: true})); mat.color.set('#ffffff');} return {kind: b.kind, geo: mergeGeometries(b.geos), mat};});
+    // 原车模把圆头人直接做进了 passengers 节点。改为和站台共用一套坐姿、站姿，每节车仍是一个实例。
+    const folk=makeFolk(THREE);
+    const riders=passengers.map(([sx,z,i])=>folk.sit[i].clone().rotateY(-sx*Math.PI/2).translate(1.048*sx,0,z));
+    for(const [x,z,n,a] of [[.54,-1.14,8,-.57],[-.58,3.52,14,.92]])
+      riders.push(folk.stand[n].clone().rotateY(a).translate(x,0,z));
+    const pax=mergeGeometries(riders);
+    for(const g of riders)g.dispose();
+    parts.push({kind:'pax',geo:pax,mat:folk.mat});
     for (const o of POOL) addGlb(o, parts);
   }).catch(e => console.warn('metro_car.glb 没读到，继续用占位车', e));
   const m4 = new THREE.Matrix4(), m5 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v3 = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), zero = new THREE.Vector3(0, 0, 0), Y = new THREE.Vector3(0, 1, 0);
@@ -268,7 +277,7 @@ export function makeMetroRide(ctx) {
       for (let c = 0; c < NC; c++) {const o = t.cars[c], d = (o.x - cp.x) ** 2 + (o.z - cp.z) ** 2 + (o.y + 1.2 - cp.y) ** 2; if (d < hd) {hd = d; hc = c;}}
       for (const p of mesh.glbParts) {
         if (p.kind === 'car') for (let c = 0; c < NC; c++) {carM(t.cars[c], m4); p.im.setMatrixAt(c, m4);}
-        else if (p.kind === 'pax') {let k = 0; for (let c = 0; c < NC; c++) {const o = t.cars[c]; if ((o.x - cp.x) ** 2 + (o.z - cp.z) ** 2 < 32 * 32) {carM(o, m4); p.im.setMatrixAt(k++, m4);}} p.im.count = k; p.im.visible = k > 0;}
+        else if (p.kind === 'pax') {let k = 0; for (let c = 0; c < NC; c++) {const o = t.cars[c]; if (Math.abs(o.y-cp.y)<7 && (o.x - cp.x) ** 2 + (o.z - cp.z) ** 2 < 32 * 32) {carM(o, m4); p.im.setMatrixAt(k++, m4);}} p.im.count = k; p.im.visible = k > 0;}
         else if (p.kind === 'hi') {if (hc >= 0) {carM(t.cars[hc], m4); p.im.setMatrixAt(0, m4); p.im.count = 1;} else p.im.count = 0; p.im.visible = hc >= 0;}
         else if (p.kind === 'door') {for (let c = 0; c < NC; c++) {carM(t.cars[c], m4); let k = c * 16; for (const sx of [-1, 1]) for (const d of DOOR_Z) for (const s2 of [-1, 1]) {const op = sx === sideX;
           m5.makeTranslation(sx * (1.37 + (op ? out : 0)), .975, d + s2 * (.325 + (op ? slide : 0))); if (sx < 0) m5.multiply(q4m.makeRotationY(PI)); p.im.setMatrixAt(k++, m5.premultiply(m4));}}}
@@ -544,7 +553,7 @@ export function makeMetroRide(ctx) {
   let act = null;
   function seatSpot(o, lx, lz) {   // 离人最近的座位（车厢局部）
     let best = null, bd = 1.4;
-    for (const sx of [-1, 1]) for (const [z0, z1] of SPANS) {const a0 = z0 + .45, a1 = z1 - .45; for (let z = a0; z <= a1 + 1e-6; z += .55) {const d = Math.hypot(sx * 1.02 - lx, z - lz); if (d < bd) {bd = d; best = [sx, z];}}}
+    for (const sx of [-1, 1]) for (const [z0, z1] of SPANS) {const a0 = z0 + .45, a1 = z1 - .45; for (let z = a0; z <= a1 + 1e-6; z += .55) {if(passengers.some(([s,v])=>s===sx&&Math.abs(v-z)<.66))continue;const d = Math.hypot(sx * 1.02 - lx, z - lz); if (d < bd) {bd = d; best = [sx, z];}}}
     return best;}
   function prompts(P) {
     act = null;

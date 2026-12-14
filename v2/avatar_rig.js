@@ -1,6 +1,6 @@
-import {faceProfile} from './figure_profiles.js?v=896';
-import { collectible, portrait } from './figure_portrait.js?v=896';
-import { softFigure, bodyHeight, stretch, shoulder, locks, mitten } from './figure_finish.js?v=896';
+import {faceProfile} from './figure_profiles.js?v=897';
+import { collectible, portrait } from './figure_portrait.js?v=897';
+import { softFigure, bodyHeight, stretch, shoulder, locks, mitten } from './figure_finish.js?v=897';
 // 玩家手办，单位米，朝 +Z。服饰仍从捏脸目录取款式和颜色，不更改存档格式。
 const materials = new WeakMap();
 const PI = Math.PI,
