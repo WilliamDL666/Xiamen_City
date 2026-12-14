@@ -1,7 +1,7 @@
 // 文园路校内步行层。按初、高中两个学部组织，教室与餐厅仍使用既有的学习及消费记录。
-import {block,bindSchool} from './school.js?v=904';
-import {schoolYard} from './campus_yard.js?v=904';
-import {exhibitRooms} from './school_exhibits.js?v=904';
+import {block,bindSchool} from './school.js?v=905';
+import {schoolYard} from './campus_yard.js?v=905';
+import {exhibitRooms} from './school_exhibits.js?v=905';
 export function firstSchool(ctx){
   const special=exhibitRooms(ctx);
   const campus=ctx.grounds.site('wy','厦门一中 · 文园路',block.X,block.Z,176,144,q=>{

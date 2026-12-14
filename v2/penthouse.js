@@ -1,11 +1,12 @@
-import {detailRooms} from './dijing_suite.js?v=904';
-import {audioOut} from './sound_desk.js?v=904';
-import {skyLifts, makeSkyGarage} from './sky_lifts.js?v=904';
-import {fitted, fit, seal} from './interior_fit.js?v=904';
-import {renewed,bedroom,cinema} from './room_studio.js?v=904';
-import {crafted,finish} from './home_craft.js?v=904';
-import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=904';
-import {homeMirror} from './home_mirror.js?v=904';
+import {chairsAt,skyHome} from './dijing_living.js?v=905';
+import {detailRooms} from './dijing_suite.js?v=905';
+import {audioOut} from './sound_desk.js?v=905';
+import {skyLifts, makeSkyGarage} from './sky_lifts.js?v=905';
+import {fitted, fit, seal} from './interior_fit.js?v=905';
+import {renewed,bedroom,cinema} from './room_studio.js?v=905';
+import {crafted,finish} from './home_craft.js?v=905';
+import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=905';
+import {homeMirror} from './home_mirror.js?v=905';
 // ---------- 帝景苑最高那栋：顶层整层一户的大平层（坐电梯上去，第一人称走进去，屋里很多东西能按 F 互动）----------
 // 参照（必应图片里的帝景苑室内照片）：
 //   · CCD「福建豪宅 厦门帝景苑 713㎡ 大平层」：暖米色石材、客厅大圆形吊顶 + 环形吊灯、弧形灰沙发、圆茶几圆地毯、落地玻璃看海
@@ -16,9 +17,9 @@ import {homeMirror} from './home_mirror.js?v=904';
 // 平面在自己的坐标里：x 横向，z 朝海为正，y 从地板算起；整组按塔楼位置、朝海方向摆到世界里。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeDijingHall} from './dijing_hall.js?v=904';
-import {buildUpper} from './penthouse_up.js?v=904';
-import {makePlayer, filmList} from './media.js?v=904';   // 影音室放片（玩法设计）
+import {makeDijingHall} from './dijing_hall.js?v=905';
+import {buildUpper} from './penthouse_up.js?v=905';
+import {makePlayer, filmList} from './media.js?v=905';   // 影音室放片（玩法设计）
 
 export function makePenthouse(ctx, T) {
   // 传送到门口时可能抢先执行后台任务，不能再注册第二组电梯按键和车库。
@@ -80,7 +81,7 @@ export function makePenthouse(ctx, T) {
   const tileT = tex(cvs(128, 128, (q, w, h) => {q.fillStyle = '#e9f6f8'; q.fillRect(0, 0, w, h); for (let a = 0; a < 8; a++) for (let b = 0; b < 8; b++) {q.fillStyle = `hsl(${188 + rn() * 10},${55 + rn() * 15}%,${50 + rn() * 14}%)`; q.fillRect(a * 16 + 1, b * 16 + 1, 14, 14);}}));
   const causT = tex(cvs(256, 256, (q, w, h) => {q.fillStyle = '#4fbfd8'; q.fillRect(0, 0, w, h); q.strokeStyle = 'rgba(235,255,255,.4)'; q.lineWidth = 2;
     for (let k = 0; k < 40; k++) {const x = rn() * w, y = rn() * h, r = 8 + rn() * 18; q.beginPath(); for (let i = 0; i <= 7; i++) {const a = i / 7 * 6.283, d = r * (.6 + rn() * .5); const px = x + Math.cos(a) * d, py = y + Math.sin(a) * d; i ? q.lineTo(px, py) : q.moveTo(px, py);} q.stroke();}}));
-  const glassT = tex(cvs(64, 256, (q, w, h) => {q.clearRect(0, 0, w, h); q.fillStyle = 'rgba(196,224,236,.18)'; q.fillRect(0, 0, w, h);
+  const glassT = tex(cvs(64, 256, (q, w, h) => {q.clearRect(0, 0, w, h); q.fillStyle = skyHome?'rgba(167,216,241,.063)':'rgba(196,224,236,.18)'; q.fillRect(0, 0, w, h);
     q.fillStyle = '#d8c39c'; q.fillRect(0, 0, 3, h); q.fillRect(0, h - 10, w, 10); q.fillRect(0, 0, w, 8); q.fillStyle = 'rgba(255,255,255,.35)'; q.fillRect(3, 8, 1, h - 18);}));
   const rugLivT = tex(cvs(512, 512, (q, w, h) => {q.fillStyle = '#c4b8a4'; q.fillRect(0, 0, w, h); q.strokeStyle = 'rgba(120,100,75,.45)'; for (const [r, lw] of [[240, 10], [222, 3], [150, 2], [96, 6]]) {q.lineWidth = lw; q.beginPath(); q.arc(256, 256, r, 0, 7); q.stroke();}
   }));
@@ -709,8 +710,12 @@ export function makePenthouse(ctx, T) {
     add(new THREE.PlaneGeometry(.6, .6).rotateX(-Math.PI / 2).translate(0, .425, -10.5), M({map: cb, roughness: .8}, false));
     MORE.push({id: 'xq', x: 0, z: -9.4, r: 1.5, label: () => ['下一盘象棋', '影音室茶几'], act: () => {snd2(1800, 1800, .05, .08, 'square'); toast(pick(['马后炮，将军！', '红方弃车保帅', '和棋', '你赢了一盘']), '茶几上的残局');}});}
   // 卧室：梳妆台（带灯泡镜）、床头闹钟、床边拖鞋
-  {const vx = 10.9, vz = BZ2 + .45; box(vx - .8, vx + .8, 0, .76, vz - .3, vz + .3, whiteM); box(vx - .82, vx + .82, .76, .79, vz - .32, vz + .32, marbleM); homeMirror(ctx,G,vx,1.4,vz-.322,Math.PI,1.1,1); for (let k = 0; k < 8; k++) {const t = k / 7; sph(vx - .6 + t * 1.2 * (k < 4 ? 0 : 1) + (k < 4 ? 0 : 0), 1, vz - .31, .03, globeM);}
+  {const vx = 10.9, vz = BZ2 + .45; box(vx - .8, vx + .8, 0, .76, vz - .3, vz + .3, whiteM); box(vx - .82, vx + .82, .76, .79, vz - .32, vz + .32, marbleM);
+    if(skyHome)homeMirror(ctx,G,vx,1.493,vz-.139,0,1.104,1.281,{arch:true});
+    else {
+    homeMirror(ctx,G,vx,1.4,vz-.322,Math.PI,1.1,1); for (let k = 0; k < 8; k++) {const t = k / 7; sph(vx - .6 + t * 1.2 * (k < 4 ? 0 : 1) + (k < 4 ? 0 : 0), 1, vz - .31, .03, globeM);}
     for (let k = 0; k < 5; k++) sph(vx - .62, 1.0 + k * .2, vz - .29, .028, globeM); for (let k = 0; k < 5; k++) sph(vx + .62, 1.0 + k * .2, vz - .29, .028, globeM);
+    }
     for (let k = 0; k < 4; k++) cyl(vx - .4 + k * .2, vz, .025, .02, .79, .88 + (k % 2) * .06, [pinkM, whiteM, brassM, juiceM][k], 8); cyl(vx, vz + .65, .2, .2, .42, .46, velvetM, 16); cyl(vx, vz + .65, .04, .05, 0, .42, brassM, 8); blk(vx - .9, vx + .9, vz - .4, vz + .9);
     MORE.push({id: 'vanity1', x: vx, z: vz + 1.4, r: 1.6, label: () => ['坐梳妆台前', '带灯泡的化妆镜'], act: () => toast('照照镜子', pick(['今天气色不错', '换了个发型', '喷了点香水']))});
     const ax = BDX + .5, az = BDZ + 1.65; box(ax - .08, ax + .08, .58, .68, az - .03, az + .03, M({color: '#c0392b', roughness: .4})); box(ax - .06, ax + .06, .6, .66, az - .035, az - .03, M({color: '#111', emissive: '#7fff9a', emissiveIntensity: .8}, false));
@@ -928,6 +933,7 @@ export function makePenthouse(ctx, T) {
   const FL = [];
   const puff = (x, y, z, t = 4) => {steamAt = [x, y, z]; steamT = t;};
   const IA = [
+    ...chairsAt(blk,seat,0,KX),
     {id: 'lift', x: 0, z: CZ1 + .2, r: 1.5, label: () => ['坐电梯下楼', '回到一楼大堂'], act: () => liftGo(-1)},
     {id: 'lights', x: -2.35, z: CZ1, r: 1.3, label: () => [`灯光场景：${SCN[scn].n} → ${SCN[(scn + 1) % SCN.length].n}`, '智能面板 · 全屋灯光'], act: () => {scn = (scn + 1) % SCN.length; applyScene(); toast('灯光场景 · ' + SCN[scn].n, SCN[scn].d); emit('lights');}},
     {id: 'curtain', x: 2.35, z: CZ1, r: 1.3, label: () => [curGoal ? '打开窗帘' : '关上窗帘', '智能面板 · 电动纱帘'], act: () => {curGoal = curGoal ? 0 : 1; toast(curGoal ? '纱帘慢慢合上' : '纱帘拉开，海景回来了'); emit('curtain');}},
@@ -942,7 +948,7 @@ export function makePenthouse(ctx, T) {
       seat({kind: 'sit', x: TTX - .6, z: TTZ - .95, dy: -.6, face: [.3, 1], pitch: -.35, out: [TTX - .6, TTZ - 1.7]});
       if (window.xmUI && xmUI.hold) xmUI.hold('tea'); if (ctx.panelMode) ctx.panelMode('tea', true);   // 玩法设计：C 模式藏底栏、右侧 HUD（jobs.js）
         // UI设计 12-03：小游戏开着时弹窗排队、教学卡藏起来
-      import('./tea.js?v=904').then(m => m.openTea({scene: true, tea: '安溪铁观音', toast, onEnd: g => {
+      import('./tea.js?v=905').then(m => m.openTea({scene: true, tea: '安溪铁观音', toast, onEnd: g => {
         if (window.xmUI && xmUI.release) xmUI.release('tea'); if (ctx.panelMode) ctx.panelMode('tea', false);
         if (g.quit) {toast('这泡不泡了', `做完 ${g.steps || 0} 步 · ${g.score || 0} 分 · 不算数 · F 起身`); return;}
         ctx.emit?.('play_result', {id: 'tea', score: g.score});

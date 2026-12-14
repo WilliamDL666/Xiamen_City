@@ -1,5 +1,6 @@
-import {kitchen} from './retail_food.js?v=904';
-import {inlay} from './interior_inlay.js?v=904';
+import {skyHome, studio, living} from './dijing_living.js?v=905';
+import {kitchen} from './retail_food.js?v=905';
+import {inlay} from './interior_inlay.js?v=905';
 
 // 两层分批，沿用房间局部坐标、原有家具触发器与镜面。进楼前只登记橱柜碰撞。
 export function detailRooms({ctx,G,THREE:T,Yf,U0,UC,HH,ht,R,hs,LZ,KX,DX,DZ,RTX,RTZ,TTX,TTZ,TBX,TBZ,BDZ,px0,px1,pz0,pz1,blk}) {
@@ -199,7 +200,8 @@ export function detailRooms({ctx,G,THREE:T,Yf,U0,UC,HH,ht,R,hs,LZ,KX,DX,DZ,RTX,R
     }
     // 卧室沿浴室实墙收口，预留与衣柜、阳台和浴缸间的走道。
     p(8,12.2,HH*.5,-16.47,6.96,HH-.11);
-    frame(0,12.19,2.25,-16.39,5.12,2.86);
+    if(skyHome)frame(0,13.49,2.22,-16.39,2.94,2.24);
+    else frame(0,12.19,2.25,-16.39,5.12,2.86);
     for(let j of [-1,1]){
       b(12.2+j*3.27,.15,-16.33,.08,HH-.3,.11,gold);
       shade(12.2+j*2.986,1.87,-16.17,HH,.162,oak);
@@ -240,6 +242,8 @@ export function detailRooms({ctx,G,THREE:T,Yf,U0,UC,HH,ht,R,hs,LZ,KX,DX,DZ,RTX,R
       if(j%4===0)b(px0+1.34,HH-.258,z,7.98,.028,.033,pale);
     }
     for(let i=0;i<5;i++)towels(px0-1.52,.407,pz0+3.6+i*3,blue);
+    const plan={k,rug,p,frame,shade,recess,halo,foliage,flask,hanging,towels,hs,ht,R,LZ,DX,DZ,KX,RTX,RTZ,TBX,TBZ,BDZ,TTX,TTZ,px0,px1,pz0,pz1};
+    if(skyHome)living(plan,HH,false);
     finish(0);
 
     const H=UC-U0;
@@ -329,6 +333,8 @@ export function detailRooms({ctx,G,THREE:T,Yf,U0,UC,HH,ht,R,hs,LZ,KX,DX,DZ,RTX,R
     for(let j=-3;j<=3;j++)b(-.6+j,.467,-15.58,.954,.068,.735,j%2?'#693f80':'#86588c');
     b(-.6,.303,-15.128,7.21,.039,.053,pink);
     // 电竞套间，每个机位独立声学舱、主机进风灯轮、机械键帽和椅背包边。
+    if(skyHome)studio(plan,H);
+    else {
     const pc=[-10.6,-12.9,-15.2,-17.5];
     for(let j=0;j<4;j++){
       const z=pc[j],accent=j%2?pink:ice;
@@ -361,13 +367,14 @@ export function detailRooms({ctx,G,THREE:T,Yf,U0,UC,HH,ht,R,hs,LZ,KX,DX,DZ,RTX,R
       }
     }
     rug(4,8.43,-14.05,3.31,9.37);
+    }
     rug(14,13.016,-11.25,5.58,5.03);rug(12,12.44,-14.14,10.83,10.13,H-.044);
     for(let x of [10.75,15.25]){
       b(x,.16,-8.33,.061,3.44,.06,ice);
       b(x,.137,-12.941,.12,.816,.07,blue);
     }
     for(let j=0;j<3;j++){
-      if(j!==1)frame(j===0?10:14,7.75+1.97*j,2.074,-hs+.61,1.762,2.76);
+      if(!skyHome&&j!==1)frame(j===0?10:14,7.75+1.97*j,2.074,-hs+.61,1.762,2.76);
       b(11.63+1.36*j,.476,-12.181,1.293,.045,.713,blue);
       b(11.63+1.36*j,.227,-12.892,1.295,.65,.069,ink);
       b(11.63+1.36*j,.816,-12.942,1.26,.038,.05,j%2?ice:pink);
@@ -378,6 +385,7 @@ export function detailRooms({ctx,G,THREE:T,Yf,U0,UC,HH,ht,R,hs,LZ,KX,DX,DZ,RTX,R
     p(8,13,.396,-8.26,4.67,.706,pi);
     b(13,.427,-8.345,4.28,.126,.26,ink);b(13,.452,-8.484,4.176,.038,.031,pink);
     for(let j=0;j<4;j++)frame(j%2?14:10,6.725,1.769,-18.99-j, .824,2.725,half);
+    if(!skyHome){
     // 依照圆角落地窗的内沿布置街机背板。投篮计分屏保留在中间。
     const centerX=ht-R,centerZ=-hs+R;
     for(let j=0;j<6;j++){
@@ -396,6 +404,7 @@ export function detailRooms({ctx,G,THREE:T,Yf,U0,UC,HH,ht,R,hs,LZ,KX,DX,DZ,RTX,R
       b(ht-.501,.106,z-1.077,.092,4.041,.048,j%2?ice:pink);
       if(!j)frame(14,ht-.566,2.043,z,1.848,2.71,-half);
     }
+    }
     for(let z of [-11.2,-15.2]){
       const x=z<-13?16.6:17.871;
       b(x-.506,2.3,z,.17,.07,1.3,ink);b(x-.6,2.316,z,.055,.04,1.157,ice);
@@ -407,7 +416,7 @@ export function detailRooms({ctx,G,THREE:T,Yf,U0,UC,HH,ht,R,hs,LZ,KX,DX,DZ,RTX,R
     }
     p(9,8.6,2.162,-8.152,.652,4.163,pi);
     // 休闲区的扇形地垫
-    for(let j=0;j<4;j++)halo(12.59,.045,-18.949,1.33+j*.17,j%2?blue:ice,.027);
+    if(!skyHome)for(let j=0;j<4;j++)halo(12.59,.045,-18.949,1.33+j*.17,j%2?blue:ice,.027);
     // 台球包厢与博饼圆桌
     rug(2,-12.6,12.9,5.13,6.93);
     recess(-12.6,12.9,5.19,6.79,H);
@@ -474,6 +483,7 @@ export function detailRooms({ctx,G,THREE:T,Yf,U0,UC,HH,ht,R,hs,LZ,KX,DX,DZ,RTX,R
       b(x,H-.136,13.51,.233,.124,9.95,ink);
       b(x,H-.144,13.51,.11,.015,9.84,lit);
     }
+    if(skyHome)living(plan,H,true);
     finish(U0);
   }
   (ctx.onFrame ||= []).push(()=>{

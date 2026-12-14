@@ -4,12 +4,13 @@
 //   南侧（朝海）：台球 + 中秋博饼（厦门的博饼规则）、客房、健身房（跑步机、沙袋）
 //   中间：旋转楼梯、电梯厅、空中酒吧
 // 坐标同 penthouse.js：x 横向，z 朝海为正；y 从一楼地板算起，二楼地板在 U0。
-import {homeMirror} from './home_mirror.js?v=904';
+import {skyHome, stations, chairsAt} from './dijing_living.js?v=905';
+import {homeMirror} from './home_mirror.js?v=905';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makePCs} from './pcdesk.js?v=904';
-import {makePlayer, MEDIA} from './media.js?v=904';   // KTV 伴奏（玩法设计）   // 电竞房四台电脑：游戏桌面 + 四个小游戏（玩法设计）
+import {makePCs} from './pcdesk.js?v=905';
+import {makePlayer, MEDIA} from './media.js?v=905';   // KTV 伴奏（玩法设计）   // 电竞房四台电脑：游戏桌面 + 四个小游戏（玩法设计）
 
-import {itemArt} from './item_art.js?v=904';
+import {itemArt} from './item_art.js?v=905';
 function showMooncake(name) {
   const src=itemArt(name);
   if(!src)return;
@@ -146,6 +147,7 @@ export function buildUpper(K) {
 
   // =================== 电竞房（东北角）===================
   const ZS = [-10.6, -12.9, -15.2, -17.5];
+  const seats = stations(hs);
   // 四台电脑各一块屏（各自的游戏桌面）；墙上大屏同步正在玩 / 最近玩的那台（pcI）
   const ARC = makePCs(ZS.length, 640, 360), PCS = ARC.pcs, racer = ARC.games[0];
   ARC.onScore = (id, sc) => {ctx.emit && ctx.emit('pcscore', {id, sc});};   // 打完一局报分：电竞房每日委托（game.js）听这个
@@ -160,7 +162,14 @@ export function buildUpper(K) {
   const deskScrM = M({color: '#000000', emissive: '#ffffff', emissiveMap: deskT, emissiveIntensity: .9}, false);
   {const [x0, z0, x1, z1] = RM.esp; linX(DV, -hs + .3, NZ, 1, acM); linZ(NZ, DV, eN, -1, acM, [gEs]);
     ceil(RP.esp, eCeilM, HU - .03);
-    ZS.forEach((z, k) => {
+    if (skyHome) {
+      for (const [j,{x,z}] of seats.entries()) {
+        // 屏幕仍是会动的原生游戏画布，和桌下横梁、窗景椅共用坐标。
+        pl(.76, .4275, 0, x-.084, 1.042, z-.236, pcMat[j]);
+        blk(x-1, x+1, z-.485, z+.465);
+        blk(x-.395, x+.395, z+.709, z+1.46);
+      }
+    } else ZS.forEach((z, k) => {
       bx(6.62, 7.55, .74, .78, z - .95, z + .95, blackM); bx(7.5, 7.56, .7, .74, z - .95, z + .95, k % 2 ? rgbM2 : rgbM);
       for (const dz of [-.88, .88]) bx(6.66, 7.46, 0, .74, z + dz - .03, z + dz + .03, darkM);
       bx(6.76, 6.84, .78, .98, z - .06, z + .06, darkM); bx(6.79, 6.85, .92, 1.56, z - .56, z + .56, blackM);
@@ -192,7 +201,7 @@ export function buildUpper(K) {
     blk(16.1, 17.7, NZ - .7, NZ);}
 
   {const r = ring(.35, 12), m = .35;
-    add(strip([[DV + .2, -(hs - m)], ...r.slice(39, 52), [ht - m, NZ - .3]], U + .02, UC - .44, 1.5, false), blindM);                     // 电竞房：遮光卷帘放下来
+    if(!skyHome)add(strip([[DV + .2, -(hs - m)], ...r.slice(39, 52), [ht - m, NZ - .3]], U + .02, UC - .44, 1.5, false), blindM);                     // 电竞房：遮光卷帘放下来
     add(strip([[-DV + .15, -(hs - m)], [DV - .15, -(hs - m)]], U + .02, UC - .44, 1.5, false), blindM);                               // KTV
     for (const [a, b] of [[DV + .2, ht - R], [-DV + .15, DV - .15]]) bx(a, b, HU - .5, HU - .4, -(hs - .45), -(hs - .25), darkM);}
 
@@ -539,8 +548,24 @@ export function buildUpper(K) {
   const pcov = document.createElement('div'); pcov.id = 'pcov'; pcov.innerHTML = '<div class="scr"></div><div class="tip">← → 转向 · ↑ 油门 · ↓ 刹车 · <b>空格</b> 氮气 · <b>回车</b> 再来一局 · <b>F</b> 离开电脑</div>';
   pcov.querySelector('.scr').appendChild(PCS[0].canvas); document.body.appendChild(pcov);
   const pcTip = pcov.querySelector('.tip'); let pcHelp = '';
+  let enlarged=false, eDown=false;
+  function showPC(full) {
+    enlarged=full;
+    pcov.style.display=full?'flex':'none';
+  }
+  const pcKey = (code,down) => {
+    const activePC=PCS[pcI];
+    if(skyHome&&code==='KeyE'){
+      if(down&&!eDown)showPC(!enlarged);
+      eDown=down;
+      return;
+    }
+    const before=activePC.mode;
+    activePC.key(code,down);
+    if(skyHome&&before!==activePC.mode)showPC(activePC.mode==='game');
+  };
   const pcOn = i => {try {const gd = window.__v2 && window.__v2.guide; if (gd && gd.toggle) gd.toggle(false);} catch (e) {}   // 坐下打游戏：收起左边的导览列表
-    pcI = i; pcov.querySelector('.scr').replaceChildren(PCS[i].canvas); PCS[i].start(); pcHelp = ''; pcov.style.display = 'flex'; K.toast(`鹭岛电竞 · ${i + 1} 号机`, '四个小游戏 · 方向键选、回车开始'); K.emit('esports');};
+    pcI = i; pcov.querySelector('.scr').replaceChildren(PCS[i].canvas); PCS[i].start(); pcHelp = ''; eDown=false; showPC(!skyHome); K.toast(`鹭岛电竞 · ${i + 1} 号机`, skyHome?'鼠标环顾窗景 · E 放大屏幕 · 回车开始':'四个小游戏 · 方向键选、回车开始'); K.emit('esports');};
   const pcOff = i => {const gm = PCS[i].stop(); engine(false); pcov.style.display = 'none'; if (gm && gm.best) K.toast('离开电脑', `《${gm.name}》最高 ${gm.best} ${gm.unit}`);};
 
   // =================== 台球：开球（简单的二维碰撞）===================
@@ -617,11 +642,18 @@ export function buildUpper(K) {
     if (climb.t >= 1) {const up = climb.dir > 0, [ex, ez] = K.L2W(up ? SX + 1.3 : SX + .35, up ? SZ + .5 : SZ - 2.3); P.x = ex; P.z = ez; P.y = Yf + (up ? U0 : 0); P.yaw = up ? yawFor(1, 0) : yawFor(0, -1); climb = null;
       if (!up) K.toast('一楼', '旋转楼梯 · 楼梯口按 F 可以再上去');}});
   const IA = [
+    ...chairsAt(blk,seat,1),
     {id: 'stairUp', lv: 0, x: SX + .5, z: SZ - 2.2, r: 1.8, label: () => ['走楼梯上二楼', '旋转楼梯 · 电竞房、KTV、健身房、台球博饼…'], act: () => startClimb(1)},
     {id: 'stairDn', lv: 1, x: SX + 1.5, z: SZ + .5, r: 1.6, label: () => ['走楼梯下一楼', '旋转楼梯'], act: () => startClimb(-1)},
     {id: 'lift2', lv: 1, x: 0, z: CZ1 + .2, r: 1.5, label: () => ['坐电梯下楼', '回到一楼大堂'], act: () => K.liftGo(-1)},
-    ...ZS.map((z, i) => ({id: i ? 'pc' + i : 'pc', lv: 1, x: 7.95, z, r: 1.5, label: () => ['坐下打游戏', PCS[i].label()],
-      act: () => seat({kind: 'pc', x: 8.2, z, dy: -.45, face: [-1, 0], pitch: -.03, out: [9.4, z], hint: () => null, on: () => pcOn(i), off: () => pcOff(i)})})),
+    ...ZS.map((oldZ, i) => {
+      const {x,z}=seats[i];
+      const pose=skyHome
+        ? {x,z:z+1.044,dy:-.105,face:[0,-1],pitch:-.215,out:[x,z+2.054]}
+        : {x:8.2,z:oldZ,dy:-.45,face:[-1,0],pitch:-.03,out:[9.4,oldZ]};
+      return {id:i?'pc'+i:'pc',lv:1,x:pose.x,z:pose.z,r:1.5,label:()=>[skyHome?'坐到窗边电脑前':'坐下打游戏',PCS[i].label()],
+        act:()=>seat({...pose,kind:'pc',hint:()=>enlarged?null:['起身','E 放大屏幕 · 方向键选择 · 回车开始'],on:()=>pcOn(i),off:()=>pcOff(i)})};
+    }),
     {id: 'esofa', lv: 1, x: 13, z: -11.9, r: 1.9, label: () => ['坐沙发看大屏', '大屏同步正在玩的电脑'], act: () => seat({kind: 'sit', x: 13, z: -12.2, dy: -.5, face: [0, 1], pitch: .05, out: [15.9, -11.4], on: () => K.toast('电竞房', '大屏同步正在玩的那台电脑 · F 起身')})},
     {id: 'ktv', lv: 1, x: KC, z: -14.7, r: 2.6, label: () => kUI() ? ['坐下点歌', `KTV · ${MEDIA.songs.length} 首厦门原创歌词 · 点歌台点歌`] : ['开唱《' + ksNext().title + '》', `KTV · 每次坐下点下一首 · 共 ${KS.length} 首`], act: () => seat({kind: 'ktv', x: KC, z: KZ, dy: -.5, face: [0, 1], pitch: .08, out: [KC, -12.3],
       hint: () => ['起身', (ktv ? (ktv.real ? `正在唱《${ktv.song.title}》 · 跟着屏幕上的歌词唱` : '正在唱《茉莉花》 · 跟着屏幕上跳的小球') : (ktvMsg || '点一首歌开唱吧')) + (kpan ? ' · E 点歌' : '')],
@@ -673,7 +705,7 @@ export function buildUpper(K) {
   const PRIZES = ['白鹭公仔', '小丑鱼抱枕', '钢琴造型钥匙扣（鼓浪屿是钢琴之岛）', '凤凰花发夹', '沙茶面造型挂件'];
   tip('claw', CLX - 1.1, CLZ, 1.4, () => ['玩抓娃娃', clawT >= 0 ? '爪子在动…' : '自家的机子不用投币 · 碰碰运气'], () => {if (clawT >= 0) return; clawT = 0; clawWin = rn() < .35; clawTo = [(rn() - .5) * .5, (rn() - .5) * .5]; prize.material = pick(toyMs); blip(660); K.emit('claw');});
 
-  const HX = 9.9, HZ = -22.4, hball = new THREE.Mesh(new THREE.IcosahedronGeometry(.1, 1), orangeM);
+  const HX = skyHome ? 7.53 : 9.9, HZ = skyHome ? -17.5 : -22.4, hball = new THREE.Mesh(new THREE.IcosahedronGeometry(.1, 1), orangeM);
   const hsC = document.createElement('canvas'); hsC.width = 128; hsC.height = 48; const hsT = new THREE.CanvasTexture(hsC); hsT.colorSpace = THREE.SRGBColorSpace;
   const drawHS = n => {const q = hsC.getContext('2d'); q.fillStyle = '#140404'; q.fillRect(0, 0, 128, 48); q.fillStyle = '#ff3b30'; q.font = 'bold 34px Consolas,monospace'; q.textAlign = 'center'; q.fillText(String(n).padStart(2, '0'), 64, 37); hsT.needsUpdate = true;};
   drawHS(0);
@@ -695,8 +727,12 @@ export function buildUpper(K) {
     blk(FX - .5, FX + .5, FZ - .5, FZ + .5);}
   tip('edrink', FX - 1.0, FZ, 1.4, ['拿罐饮料', '饮料柜 · 体力 +12'], () => K.eat({n: '饮料柜的电解质饮料', id: 'home_edrink', st: 12, daily: 3, d: '电竞房饮料柜里冰着的', dailyMsg: '饮料柜空了，明天阿姨会来补货'}, r => {say('拿了一罐冰的电解质饮料', '体力 +' + r.gain); blip(520, .2);}));
   {const beanM = M({color: '#2f6fe0', roughness: .95, emissive: '#0a1a3a', emissiveIntensity: .25});
-    for (const [x, z, m] of [[11.6, -18.8, kSofaM], [13.6, -19.4, beanM]]) {sp(x, .3, z, .55, m, 1, .55, 1, 2); sp(x, .55, z - .38, .42, m, 1, .7, .55, 1); blk(x - .55, x + .55, z - .6, z + .55);}}
+    for (const [x, z, m] of (skyHome?[[7.86,-10.17,kSofaM],[7.86,-12.49,beanM]]:[[11.6, -18.8, kSofaM], [13.6, -19.4, beanM]])) {sp(x, .3, z, .55, m, 1, .55, 1, 2); sp(x-(skyHome?.38:0), .55, z-(skyHome?0:.38), .42, m, skyHome?.55:1, .7, skyHome?1:.55, 1); blk(x - .55, x + .55, z - .6, z + .55);}}
+  if(skyHome){
+    for(const [j,z] of [-10.17,-12.49].entries())sitAt('bean'+j,7.86,z,[1,.42],[9.05,z],'窝进懒人沙发','侧看大屏与窗景',-.87,1.33);
+  }else{
   sitAt('bean0', 11.6, -18.75, [0, 1], [11.6, -17.6], '窝进懒人沙发', '远远看大屏', -1.05, 1.5); sitAt('bean1', 13.6, -19.35, [0, 1], [13.6, -18.2], '窝进懒人沙发', '远远看大屏', -1.05, 1.5);
+  }
   for (let k = 0; k < 5; k++) bx(12.25 + k * .09, 12.32 + k * .09, .41, .52 + rn() * .06, -10.95, -10.8, [redM, orangeM, greenM, rgbM2, camelM][k]);
   tip('snack', 12.5, -9.8, 1.4, ['吃包零食', '茶几上的零食 · 体力 +5'], () => K.eat({n: '茶几上的零食', id: 'home_snack', st: 5, daily: 3, d: '薯片、牛轧糖、馅饼', dailyMsg: '零食吃完了，明天阿姨会再买一些回来'}, r => say(pick(['吃了包薯片', '吃了两块牛轧糖（鼓浪屿特产）', '吃了一块馅饼（厦门特产）']), '体力 +' + r.gain)));
   tip('trophy', 16.9, -9.3, 1.4, ['看奖杯', '战队奖杯柜'], () => say('奖杯柜', pick(['「鹭岛杯」赛车赛 冠军', '思明区网吧联赛 亚军', '环岛路线上赛 最快单圈'])));
@@ -1110,7 +1146,7 @@ export function buildUpper(K) {
     // 正在玩的那台每帧画；其余几台放演示，每秒约 20 帧；墙上大屏照着 pcI 那台抄一份
     if (playing || (up && lx > 3 && lz < -4)) {
       PCS.forEach((p, k) => {pcAcc[k] += dt; if ((playing && k === pcI) || pcAcc[k] > .05) {p.frame(pcAcc[k], TT); pcTex[k].needsUpdate = true; pcAcc[k] = 0; if (k === pcI) {wallG.drawImage(p.canvas, 0, 0); racerT.needsUpdate = true;}}});
-      if (playing) {const h = PCS[pcI].help; if (h !== pcHelp) {pcHelp = h; pcTip.innerHTML = h;}}
+      if (playing) {const h = PCS[pcI].help; if (h !== pcHelp) {pcHelp = h; pcTip.innerHTML = h+(skyHome?' · <b>E</b> 窗景模式':'');}}
     }
     // KTV
     if (lyT && ktvM.emissiveMap === lyT) {if (ktv && ktv.real) kp.update(dt, 2, true); if (ly.update(kp.time)) lyT.needsUpdate = true;}
@@ -1141,5 +1177,5 @@ export function buildUpper(K) {
     if (bobT >= 0) {bobT += dt; const k = Math.min(1, bobT / 1.3); diceDraw(k); if (k < 1 && rn() < dt * 18) clack(1); if (bobT >= 1.3) {bobT = -1; bobDone();}}
   }
 
-  return {IA: [...IA, ...XIA], frame, key: (code, down) => PCS[pcI].key(code, down), racer, PCS, U: U0, ktvOpen: () => ktvPanel()};
+  return {IA: [...IA, ...XIA], frame, key: pcKey, racer, PCS, U: U0, ktvOpen: () => ktvPanel()};
 }
