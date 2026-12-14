@@ -1,5 +1,5 @@
-import {outline,gates,tracks} from './school.js?v=909';
-import {courts} from './school_campus.js?v=909';
+import {outline,gates,tracks} from './school.js?v=910';
+import {courts} from './school_campus.js?v=910';
 // 独立步行层与主城共用平面坐标。单独画园区平面，标点直接取实际的交互位置。
 export function here(ctx){
   if(ctx.getMode?.()!=='walk')return null;
@@ -74,16 +74,20 @@ export function localPlan(ctx,s,g,W,H,v,dpr,proj,big){
     rect(0,88,21,29,ink,3);
     for(const sign of [-1,1])for(let k=0;k<6;k++)rect(sign*(27+k*15.4),-46,15,10,'#e8a474',2);
   }else{
-    for(const [x,z,w,d] of s.plan.lanes)rect(x,z,w,d,sand,1);
     for(const [x,z,rx,rz] of s.plan.water){
       g.fillStyle='#37afbc';g.beginPath();g.ellipse(x,z,rx,rz,0,0,Math.PI*2);g.fill();
-      rect(x,z,11,11,'#ffe994',5.5);
     }
+    for(const {points,w} of s.plan.lanes)line(points,w,sand);
     for(const d of park.catalog[index]){
-      rect(d.x,d.z,41,38,index===2?'#83d8ef':'#b1d793',4);
-      rect(d.x,d.z,22,22,d.c,11);
-      rect(d.x,d.z,13,13,'#fff0d0',6.5);
+      g.save();g.translate(d.x,d.z);g.rotate(-d.a);g.scale(d.s,d.s);
+      if(d.k==='stage'||d.k==='fly'){
+        rect(0,-2,29,25,d.c,3);rect(0,-2,22,17,'#ffe7b8',2);
+      }else{
+        rect(0,0,32,32,d.c,16);rect(0,0,19,19,index===2?'#74d9de':'#ffe7bd',9.5);
+      }
+      rect(0,17,10,3.4,accent,1);g.restore();
     }
+    for(const side of [-1,1])rect(side*34,s.d-10,42,10,'#e8a268',2);
     rect(0,s.d-6,24,6,accent,2);
   }
   g.restore();

@@ -1,12 +1,12 @@
 // 模型与乘员共享轨迹。只驱动玩家所在设备，不创建第二个渲染循环。
-import {backstage} from './park_details.js?v=909';
-import {fitout} from './arcade_kit.js?v=909';
-import {spire,pagoda} from './park.js?v=909';
-import {parkLand} from './park_land.js?v=909';
-import {ease,trackMotion} from './park_motion.js?v=909';
-import {storyOf,performance as indoorRide} from './park_stories.js?v=909';
+import {backstage} from './park_details.js?v=910';
+import {fitout} from './arcade_kit.js?v=910';
+import {spire,pagoda} from './park.js?v=910';
+import {parkLand} from './park_land.js?v=910';
+import {ease,trackMotion} from './park_motion.js?v=910';
+import {storyOf,performance as indoorRide} from './park_stories.js?v=910';
 export {parkLand};
-export {chute} from './park_motion.js?v=909';
+export {chute} from './park_motion.js?v=910';
 const pi=Math.PI,TAU=pi*2,{sin,cos}=Math;
 const ink='#254258',ivory='#fff6dc',gold='#ffb837',red='#d44640',aqua='#1eafc2';
 const colors=[red,'#278aca',gold,'#913d75','#29826e','#ee7237'];
@@ -303,7 +303,7 @@ export function activities(ctx){
     quiet(g);g.inside?.destroy();g.splash?.destroy();keys.clear();drag=null;
     g.d.model.root.visible=true;g.d.model.pose(0);p.game=null;overlay.hidden=true;
     if(g.d.site.active){
-      g.d.site.goto(g.d.x,g.d.z+19.2);
+      g.d.site.goto(...g.d.entry);
       ctx.camera.fov=g.fov;ctx.camera.updateProjectionMatrix();
     }
   }

@@ -3,7 +3,7 @@
 // toon ：全分辨率；明暗压成几档（像赛璐璐/绘本），按深度找轮廓描深棕色线
 // hd：环境光遮蔽（墙角、家具底下、人脚下压暗）+ 对比、饱和度提一点 + 暗角
 // anime（默认）：晴空动画，?style=hd 回到原来的三维画面。也可用 __v2.style('anime') 切换。
-import {cityPaint, inkGrade} from './anime.js?v=909';
+import {cityPaint, inkGrade} from './anime.js?v=910';
 export function makeStyle(THREE, renderer, scene, camera) {
   let mode = 'none', rt = null;
   const paint = cityPaint(scene);
