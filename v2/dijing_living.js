@@ -70,36 +70,14 @@ export function studio(plan,H){
     for(let s of [-1,1]){
       const dx=mx+.473*s;
       b(dx,.8,z-.241,.124,.223,.127,onyx);
-      for(const [h,r] of [[.866,.046],[.971,.021]]){
-        o(dx,h,z-.177,r,r,.009,silver,10);
-        o(dx,h,z-.17,r*.82,r*.82,.01,ink,10);
-        o(dx,h,z-.162,r*.39,r*.39,.008,color);
-      }
     }
     // 微型主机，双涡轮、散热网、前置接口，每席单独配色。
     const tower=x+.739;
     b(tower,.795,z-.047,.247,.456,.432,onyx);
     b(tower,.804,z+.171,.224,.425,.011,slate);
-    for(let t=0;t<2;t++){
-      const y=.913+t*.188;
-      o(tower,y,z+.178,.093,.095,.009,color,18);
-      o(tower,y,z+.185,.076,.077,.009,ink,16);
-      for(let n=0;n<8;n++){
-        const a=n*pi/4;
-        o(tower+.046*Math.cos(a),y+.046*Math.sin(a),z+.191,.018,.017,.004,blue,5);
-      }
-      o(tower,y,z+.195,.017,.017,.004,color);
-    }
     for(let t=0;t<5;t++)b(tower-.075+t*.039,1.197,z+.18,.022,.012,.004,t===4?color:ink);
     for(let a=0;a<8;a++)b(tower-.091+a*.026,1.251,z-.078,.011,.003,.294,slate);
     // 键帽、空格、滚轮、高度错开的耳机架。
-    b(mx,.802,z+.142,.503,.014,.198,slate);
-    for(let t=0;t<5;t++)for(let m=0;m<14;m++){
-      if(t===4&&m>2&&m<10)continue;
-      b(mx-.229+.035*m,.817,z+.069+t*.036,.031,.012,.031,
-        !t||m===13||m===0?color:(t===1&&m===2)||(t===2&&m>=1&&m<=3)?porcelain:ink);
-    }
-    b(mx-.021,.817,z+.213,.238,.012,.031,porcelain);
     o(x+.34,.819,z+.149,.046,.032,.074,slate,12);
     b(x+.34,.848,z+.129,.009,.004,.032,color);
     const ex=x-.765;
@@ -123,13 +101,7 @@ export function studio(plan,H){
     }
     b(x,.43,f,.607,.079,.59,ink);
     o(x,.509,f,.327,.082,.33,leather,17);
-    b(x,.54,f+.313,.541,.832,.087,leather);
-    o(x,.717,f+.282,.231,.116,.066,slate,10);
-    o(x,1.34,f+.322,.23,.117,.075,leather,12);
-    b(x,1.275,f+.366,.193,.024,.027,color);
     for(const s of [-1,1]){
-      b(x+.273*s,.565,f+.313,.049,.751,.129,slate);
-      b(x+.273*s,.618,f+.385,.018,.676,.017,color);
       b(x+.326*s,.461,f,.037,.22,.083,silver);
       b(x+.326*s,.674,f,.083,.048,.33,leather);
     }
@@ -141,8 +113,8 @@ export function studio(plan,H){
 // 只在新增落地家具处登记碰撞。座点、旋转和离座落点与两组休闲椅共用一份定义。
 const chairs=[
   [{x:11.58,z:-12.72,a:half,out:[11.61,-11.54],name:'主卧 · 坐下看城景'}],
-  [{x:-.94,z:14.59,a:.25,out:[-1.98,14.88],name:'客房 · 靠窗读书'},
-   {x:.94,z:14.59,a:-.25,out:[1.95,14.88],name:'客房 · 坐下看海'}]
+  [{x:-1.66,z:14.59,a:.25,out:[-2.58,14.88],name:'客房 · 靠窗读书'},
+   {x:.22,z:14.59,a:-.25,out:[.22,13.49],name:'客房 · 坐下看海'}]
 ];
 
 export function chairsAt(blk,seat,level,KX){
@@ -155,7 +127,7 @@ export function chairsAt(blk,seat,level,KX){
     }
     blk(12.22,13.2,-13.28,-12.32);
     blk(12.12,14.91,-16.47,-15.95);
-  }else blk(-.45,.45,15.29,16.19);
+  }else blk(-1.17,-.27,15.29,16.19);
   return chairs[level].map(({x,z,a,out,name},i)=>{
     blk(x-.58,x+.58,z-.58,z+.58);
     return {id:'skyChair'+level+i,lv:level,x,z,r:1.44,label:()=>[name,'休息片刻'],
@@ -364,7 +336,7 @@ export function living(plan,H,upper){
   }
 
   // 海景客卧。双人会客区、分格衣橱、缝线床旗和床尾软凳。
-  coffeeTable(0,15.74);
+  coffeeTable(-.72,15.74);
   for(let j=0;j<4;j++){
     const z=10.575+.75*j;
     b(5.773,.074,z,.049,2.484,.728,j%2?sea:oak);
@@ -440,6 +412,6 @@ export function living(plan,H,upper){
     b(x-.163,.122,15.363,.238,.014,.158,sea);
     flask(x+.189,.052,15.365,blue,.224);
   }
-  for(let j=0;j<4;j++)b(6.647,.801+j*.603,-1,.044,.023,6.296,brass);
+
   for(let z of [-3.991,1.862])shade(8,2.226,z,H,.226,sea);
 }

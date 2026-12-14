@@ -1,6 +1,7 @@
-import {skyHome, studio, living} from './dijing_living.js?v=906';
-import {kitchen} from './retail_food.js?v=906';
-import {inlay} from './interior_inlay.js?v=906';
+import {club} from './dijing_club.js?v=907';
+import {skyHome, studio, living, stations} from './dijing_living.js?v=907';
+import {kitchen} from './retail_food.js?v=907';
+import {inlay} from './interior_inlay.js?v=907';
 
 // 两层分批，沿用房间局部坐标、原有家具触发器与镜面。进楼前只登记橱柜碰撞。
 export function detailRooms({ctx,G,THREE:T,Yf,U0,UC,HH,ht,R,hs,LZ,KX,DX,DZ,RTX,RTZ,TTX,TTZ,TBX,TBZ,BDZ,px0,px1,pz0,pz1,blk}) {
@@ -206,6 +207,21 @@ export function detailRooms({ctx,G,THREE:T,Yf,U0,UC,HH,ht,R,hs,LZ,KX,DX,DZ,RTX,R
       b(12.2+j*3.27,.15,-16.33,.08,HH-.3,.11,gold);
       shade(12.2+j*2.986,1.87,-16.17,HH,.162,oak);
       p(7,6.182,2.4,BDZ+j*2.96,1.4,4.75,half);
+      for(let n=0;n<12;n++){
+        const z=BDZ+j*(2.256+n*.111);
+        b(6.209,.13,z,.048,4.51,.061,n%3?oak:wood);
+      }
+      for(const d of [2.24,3.535]){
+        b(6.258,.127,BDZ+j*d,.108,4.512,.046,gold);
+        b(6.305,.343,BDZ+j*d,.029,4.111,.032,pale);
+      }
+      b(6.204,.125,BDZ+j*1.724,.039,4.415,.912,wood);
+      for(let n=-2;n<=2;n++)b(6.231,.14,BDZ+j*1.724+n*.17,.051,4.41,.014,gold);
+      for(const y of [1.385,1.819,1.899])c(6.65,y,BDZ+j*1.65,.205,.018,gold,12);
+      for(let n=0;n<10;n++){
+        const a=n*Math.PI/5;
+        c(6.65+.198*Math.cos(a),1.395,BDZ+j*1.65+.198*Math.sin(a),.008,.427,gold,5);
+      }
     }
     recess(11.39,BDZ,9.26,6.76,HH);hanging(11.95,BDZ,1.08,HH-1.53,HH,32);
     hanging(11.95,BDZ,.785,HH-1.87,HH,24);
@@ -384,7 +400,7 @@ export function detailRooms({ctx,G,THREE:T,Yf,U0,UC,HH,ht,R,hs,LZ,KX,DX,DZ,RTX,R
     p(9,9.84,3.982,-8.245,1.88,.746,pi);
     p(8,13,.396,-8.26,4.67,.706,pi);
     b(13,.427,-8.345,4.28,.126,.26,ink);b(13,.452,-8.484,4.176,.038,.031,pink);
-    for(let j=0;j<4;j++)frame(j%2?14:10,6.725,1.769,-18.99-j, .824,2.725,half);
+    if(!skyHome)for(let j=0;j<4;j++)frame(j%2?14:10,6.725,1.769,-18.99-j, .824,2.725,half);
     if(!skyHome){
     // 依照圆角落地窗的内沿布置街机背板。投篮计分屏保留在中间。
     const centerX=ht-R,centerZ=-hs+R;
@@ -443,6 +459,51 @@ export function detailRooms({ctx,G,THREE:T,Yf,U0,UC,HH,ht,R,hs,LZ,KX,DX,DZ,RTX,R
     }
     p(8,-6.158,3.274,15,5.22,1.737,half);frame(1,-6.073,3.222,15,4.47,1.227,half);
     recess(0,15,11.2,11.73,H);hanging(.69,15,1.53,H-.81,H,36);
+    // 观赛位背墙用凹柜陈列球杆、铜奖杯和粉盒，靠门的木格留出投镖盘。
+    for(const s of [-1,1]){
+      const z=12.84+s*2.51;
+      b(-6.688,.082,z,.136,H-.16,1.619,wood);
+      for(const y of [.18,.95,2.812,3.43]){
+        b(-6.849,y,z,.296,.063,1.644,oak);
+        b(-6.997,y,z,.019,.036,1.622,gold);
+        b(-6.965,y-.028,z,.021,.021,1.499,pale);
+      }
+      for(let i=-4;i<=4;i++){
+        const u=z+i*.148;
+        c(-6.888,1.02,u,.019,1.49,oak,7);
+        c(-6.888,1.02,u,.023,.49,i%2?ink:sea,7);
+        for(const h of [1.16,1.5,2.398])c(-6.888,h,u,.025,.027,gold,7);
+      }
+      for(const y of [1.208,2.253])b(-6.909,y,z,.045,.044,1.506,gold);
+      for(let j=-1;j<=1;j++){
+        const u=z+j*.496;
+        b(-6.866,2.878,u,.184,.078,.211,ink);
+        v(-6.866,2.956,u,[[.082,0,gold],[.019,.083,gold],[.029,.137,gold],[.127,.3,gold],[.108,.299,oak],[.019,.156,wood]],10);
+        for(let i=0;i<3;i++)b(-6.818,.249+.107*i,u,.231,.103,.417,i%2?sea:ink);
+      }
+    }
+    p(7,-6.646,H/2,12.84,3.38,H-.14,-half);
+    frame(1,-6.74,2.35,12.84,2.919,1.66,-half);
+    for(let j=0;j<16;j++)b(-6.714,.137,11.31+.203*j,.076,1.16,.097,wood);
+    b(-6.782,1.297,12.84,.118,.031,3.234,gold);
+    for(let j=0;j<11;j++){
+      const x=-16.069+j*.126;
+      b(x,.105,8.156,.079,3.658,.092,wood);
+      c(x,.58,8.288,.019,1.452,j%2?oak:gold,6);
+    }
+    for(let y of [.479,1.75,2.09])b(-15.436,y,8.264,1.496,.062,.21,oak);
+    for(let x of [-15.95,-14.949])b(x,2.39,8.29,.033,.976,.042,pale);
+    // 健身房留出镜墙与器械行程，器械墙上沿嵌灯轨。
+    for(let j=0;j<14;j++){
+      const z=8.46+j*.879;
+      b(6.795,3.894,z,.164,.44,.828,j%2?ink:wood);
+      b(6.886,3.883,z,.046,.047,.869,pale);
+    }
+    for(let s of [-1,1]){
+      const x=13.84+s*2.14;
+      b(x,.08,8.212,.081,3.95,.111,gold);
+      b(x+.061*s,.116,8.24,.032,3.87,.051,pale);
+    }
     // 健身房，保险杠色片、哑铃层架、划区瑜伽带、灯箱。西墙保留整面镜。
     p(8,13.89,H/2,8.143,6.362,H-.119);
     frame(11,13.84,2.22,8.237,2.72,2.789);
@@ -484,7 +545,9 @@ export function detailRooms({ctx,G,THREE:T,Yf,U0,UC,HH,ht,R,hs,LZ,KX,DX,DZ,RTX,R
       b(x,H-.144,13.51,.11,.015,9.84,lit);
     }
     if(skyHome)living(plan,H,true);
+    const accents=skyHome&&club(T,plan,H,stations(hs));
     finish(U0);
+    if(accents)floors[floors.length-1].add(accents);
   }
   (ctx.onFrame ||= []).push(()=>{
     const camera=ctx.camera.position,d=camera.y-Yf;
