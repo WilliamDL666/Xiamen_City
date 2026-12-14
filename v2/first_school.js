@@ -1,7 +1,7 @@
 // 文园路校内步行层。按初、高中两个学部组织，教室与餐厅仍使用既有的学习及消费记录。
-import {block,bindSchool} from './school.js?v=902';
-import {schoolYard} from './campus_yard.js?v=902';
-import {exhibitRooms} from './school_exhibits.js?v=902';
+import {block,bindSchool} from './school.js?v=903';
+import {schoolYard} from './campus_yard.js?v=903';
+import {exhibitRooms} from './school_exhibits.js?v=903';
 export function firstSchool(ctx){
   const special=exhibitRooms(ctx);
   const campus=ctx.grounds.site('wy','厦门一中 · 文园路',block.X,block.Z,176,144,q=>{
@@ -12,24 +12,32 @@ export function firstSchool(ctx){
     for(let v=0;v<3;v++)b(0,.017,144+v,28,.01,.15,'#b1977c');
     for(let j=-6;j<=6;j++)b(j*2,.02,136,.036,.01,10,'#a99781');
     const destinations=[];
-    campus.mapBuildings=[];
-    function enter(id){
-      const p=ctx.__P,r=ctx.xmuRooms?.school?.[id];
-      if(!r)return ctx.toast('教学楼正在准备');
-      r.enter({x:p.x,y:p.y,z:p.z,yaw:0});
-    }
+    campus.mapBuildings=[];campus.points=[];
     function building(x,z,w,d,n,name,id,tint=red){
       const height=n*3.76,zf=z+d/2;
-      b(x,0,z,w,height,d,tint);stop(x,z,w,d,height+3);
+      // 入口层留出实心楼板下的可通行空间，专用场馆占双层。
+      const exhibit=special[name],wide=exhibit?24.3:14.22,top=exhibit?7.52:3.76;
+      b(x,top,z,w,height-top,d,tint);
+      for(const a of [-1,1]){
+        const u=x+a*(w+wide)/4;
+        b(u,0,z,(w-wide)/2,top,d,tint);stop(u,z,(w-wide)/2,d);
+        stop(x+a*(wide/2+1.64)/2,zf,(wide-3.28)/2,.2);
+      }
+      const deep=exhibit?d-.56:10.14;
+      b(x,0,zf-(d+deep)/2,wide,top,d-deep,tint);stop(x,zf-(d+deep)/2,wide,d-deep);
+      if(exhibit)exhibit(q,x,zf,d);
+      else ctx.placeSchoolRoom?.(id,name,x,zf);
+      campus.points.push({x:campus.X+x,z:campus.Z+zf+4.8,label:name});
       b(x,-.01,zf+2,w+3,.02,5.3,'#dfc5a2');
       const m=Math.floor(w/3.8),step=w/m;
       for(let j=0;j<n;j++){
         const h=j*3.76;
-        b(x,h+.08,z,w+.64,.26,d+.9,stone);
-        b(x,h+.35,zf+.85,w,.16,1.81,'#9f683e');
+        if(h>=top)b(x,h+.08,z,w+.64,.26,d+.9,stone);
+        if(j)b(x,h+.35,zf+.85,w,.16,1.81,'#9f683e');
         for(let i=0;i<m;i++){
           const u=x+(i+.5)*step-w/2;
           for(const a of [1,-1]){
+            if(a===1&&!j&&Math.abs(u-x)<step*.45+1.6)continue;
             const v=z+a*(d*.5+.09);
             b(u,h+.87,v,step*.78,2.26,.21,'#603933');
             b(u,h+.95,v+a*.093,step*.71,2.06,.1,j===0&&i%4===0?'#f7c17b':'#5392af');
@@ -45,6 +53,7 @@ export function firstSchool(ctx){
         }
         for(let i=0;i<=m;i++){
           const u=x-w*.5+i*step;
+          if(!j&&Math.abs(u-x)<1.68)continue;
           b(u,h,zf+1.52,.32,3.76,.33,stone);
           if(!j)stop(u,zf+1.52,.32,.33);
         }
@@ -52,8 +61,8 @@ export function firstSchool(ctx){
       }
       for(let j=0;j<=7;j++)b(x,height+j*.26,z,w+1.7-j*.42,.28,(d+3.8)*(1-j*.116),j%2?roof:'#995143');
       b(x,height+2.01,z,w-.5,.24,.67,stone);
-      b(x,0,zf+.17,4.56,3,.32,navy);
-      for(let k=-1;k<=1;k++)b(x+k*1.34,0,zf+.35,1.24,2.64,.08,'#59899b');
+      for(const a of [-1,1])b(x+a*1.69,0,zf+.15,.26,3.34,.3,navy);
+      b(x,2.97,zf+.15,3.4,.41,.3,navy);
       b(x,3.32,zf+2,7,.38,4,stone);b(x,2.41,zf+3.87,6.8,.92,.21,green);
       sign(x,2.45,zf+4.01,6.61,.84,name,green);
       for(const sd of [-1,1]){q.plant(x+sd*3,0,zf+3.4);stop(x+sd*3,zf+3.4,.73,.73);}
@@ -87,9 +96,7 @@ export function firstSchool(ctx){
       destinations.push([name,x,zf+6]);
       campus.mapBuildings.push({x,z,w,d,name});
       person(x-2,zf+4.4,m%15,.45);person(x+2,zf+4.9,(n+m)%16,-1.4);
-      const display=()=>menu(name,'步行参观校园，也可以在这里参加活动。',[
-        special[name]?['参观'+special[name].name,special[name].enter]:['去'+({course:'地理教室',rest:'学生公寓',lunch:'食堂打饭',stack:'图书室自习'})[id],()=>enter(id)],['查看校园导览',guide]]);
-      act(x,zf+3.36,name,display,3.34);
+
     }
     function guide(){
       menu('厦门一中 · 文园路','左侧为初中部，右侧为高中部。田径场在高中部后方。',[

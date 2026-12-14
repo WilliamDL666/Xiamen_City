@@ -2,10 +2,10 @@
 export function chute(i,u){
   return [.91+13.85*((1-u)**2.4)+Math.sin(3*Math.PI*u)**2*(i===6?1.58:.74),u*27-13.5];
 }
-import {backstage} from './park_details.js?v=902';
-import {makeAvatarParts} from './avatar_parts.js?v=902';
-import {fitout} from './arcade_kit.js?v=902';
-import {spire,pagoda} from './park.js?v=902';
+import {backstage} from './park_details.js?v=903';
+import {makeAvatarParts} from './avatar_parts.js?v=903';
+import {fitout} from './arcade_kit.js?v=903';
+import {spire,pagoda} from './park.js?v=903';
 const pi=Math.PI,TAU=pi*2,{sin,cos}=Math;
 const ink='#254258',ivory='#fff6dc',gold='#ffb837',red='#d44640',aqua='#1eafc2';
 const colors=[red,'#278aca',gold,'#913d75','#29826e','#ee7237'];

@@ -1,6 +1,6 @@
-import {kitchen} from './retail_food.js?v=902';
-import {makeFolk} from './toyfolk.js?v=902';
-import {boundary} from './xmu_edge.js?v=902';
+import {kitchen} from './retail_food.js?v=903';
+import {makeFolk} from './toyfolk.js?v=903';
+import {boundary} from './xmu_edge.js?v=903';
 
 const brick='#a85844',cream='#fff1d1',ink='#263e49',wood='#b8794b',jade='#1f7664';
 const books=['#5b89a2','#d49c35',jade,brick,'#4f5073','#efd2a3'];
@@ -73,16 +73,21 @@ function studyDesk(k,x,z,food,idx){
   }
   if(!food){t(x,.8,z,.047,.46,ink);t(x,1.24,z,.28,.14,jade,12,.41);}
 }
+function shell(b,color,dado){
+  b(7,0,0,14,4,.155,color);b(7,0,.1,14,1.03,.13,dado);
+  for(const sd of [-1,1]){
+    b(7+sd*4.14,0,10,5.72,4,.15,color);b(7+sd*4.14,0,9.91,5.72,1,.12,dado);
+    b(7+sd*1.29,0,9.89,.15,2.85,.28,wood);
+    b(7+sd*1.21,0,9.43,.09,2.76,1.1,wood);
+  }
+  b(7,2.77,10,2.57,1.23,.18,color);
+}
 function furnish(ctx,g,food,title){
   const k=kitchen(ctx.THREE),{box:b,tube:t,oval:o}=k;
   b(7,-.16,5,14,.16,10,'#998879');b(7,3.95,5,14,.17,10,cream);
   for(let i=0;i<14;i++)for(let j=0;j<10;j++)b(i+.5,-.02,j+.5,.991,.022,.991,(i+j)%2?'#eadbcc':'#e5d6c6');
-  for(const z of [0,10]){
-    b(7,0,z,14,4,.155,'#f9e6cc');b(7,0,z+(z?-.1:.1),14,1.03,.13,jade);
-  }
-  b(7,.01,9.81,2.2,2.72,.18,wood);
+  shell(b,'#f9e6cc',jade);
   for(const a of [-1,1]){
-    b(7+a*.52,.83,9.69,.84,1.58,.075,'#9fc9da');b(7+a*.14,1.12,9.63,.045,.39,.08,cream);
     const x=7+a*6.98;
     b(x,0,5,.19,4,10,'#d7c1a4');
     for(let j=0;j<5;j++){
@@ -138,14 +143,14 @@ export function addStudy(ctx,pocket,openMenu){
   function room(food){
     const title=food?'南光餐厅':'厦大图书馆',solids=[[.1,0,13.9,food?1.98:1.03]];
     for(const x of [3.34,10.66])for(const z of [3.35,5.88,8.41])solids.push([x-1.38,z-1.12,x+1.38,z+1.12]);
-    const R=pocket({id:food?'meal':'read',O:food?[443,449]:[462,449],W:14,D:10,H:4,pad:.3,
+    const R=pocket({id:food?'meal':'read',W:14,D:10,H:4,pad:.3,
       floor:()=>0,spawn:[7,8.92,Math.PI],solids,build:g=>furnish(ctx,g,food,title)});
     const read=()=>{
       const r=ctx.game?.consume?.({n:'图书馆自习',where:title,mins:60,cd:30})||{ok:true};
       ctx.toast?.(r.ok?'完成一小时自习':'阅览室',r.ok?'读完了一章闽南建筑史。':r.msg||'刚自习过，休息一下。');
     };
     R.acts=[
-      {u:[5.73,8.28],v:[8.51,10.1],t:'回到校园',s:'沿中间过道往里走可'+(food?'打饭':'自习'),go:()=>R.leave()},
+
       {u:[.15,13.85],v:[.93,food?3.24:8.49],t:food?'窗口打饭':'入座自习',s:food?'四个窗口 · 查看今日菜单':'阅读地方文献 · 一小时',go:food?openMenu:read}
     ];
     return R;
@@ -162,12 +167,12 @@ export function secondaryStudy(ctx,pocket,choose){
       solids.push([.1,0,13.9,food?1.98:1.03]);
       for(const x of [3.34,10.66])for(const z of [3.35,5.88,8.41])solids.push([x-1.38,z-1.12,x+1.38,z+1.12]);
     }
-    const R=rooms[id]=pocket({id,O:[264+18*i,-1950],W:14,D:10,H:4,pad:.3,floor:()=>0,spawn:[7,8.94,Math.PI],solids,build(g){
+    const R=rooms[id]=pocket({id,W:14,D:10,H:4,pad:.3,floor:()=>0,spawn:[7,8.94,Math.PI],solids,build(g){
       if(i===1||i===2){furnish(ctx,g,food,title);return;}
       const k=kitchen(ctx.THREE),{box:b,tube:t,oval:o}=k;
       const wall=i===0?'#77b6a7':'#98b3c8';
       b(7,-.14,5,14,.14,10,'#ddc8a6');b(7,3.85,5,14,.2,10,cream);
-      for(const z of [0,10]){b(7,.01,z,14,3.92,.14,cream);b(7,0,z,14,1.08,.22,wall);}
+      shell(b,cream,wall);
       for(const x of [.06,13.94]){
         b(x,0,5,.24,3.91,10,cream);b(x,0,5,.3,1.07,10,wall);
         for(let j=0;j<4;j++){
@@ -179,7 +184,7 @@ export function secondaryStudy(ctx,pocket,choose){
       for(const x of [3,7,11])for(const z of [2,5,8]){
         b(x,3.71,z,2.48,.15,.46,'#b3ab96');b(x,3.64,z,2.34,.089,.34,'#fffdfa');
       }
-      b(7,0,9.85,2.1,2.57,.15,wood);b(7,1.13,9.73,1.6,1.15,.11,'#8eb8ce');
+
       if(i===0){
         b(7,.88,.16,8.8,2.1,.18,wood);
         label(ctx,g,'地理　海岸与城市',7,1.96,.26,8.52,1.88,'#19534a');
@@ -220,7 +225,7 @@ export function secondaryStudy(ctx,pocket,choose){
       }
       g.add(k.mesh());
     }});
-    R.acts=[{u:[5.6,8.4],v:[8.52,10.1],t:'回到一中校园',s:'向前走可参与校园活动',go:()=>R.leave()},
+    R.acts=[
       {u:[.2,13.8],v:[1,food?3.21:8.51],t:['课堂答题','窗口点餐','自习一小时','午休半小时'][i],s:title,go:()=>choose(i)}];
   }
   return rooms;

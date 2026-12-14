@@ -1,3 +1,4 @@
+import {fitout} from './arcade_kit.js?v=903';
 // 一中专用场馆，四处分别从对应的楼门进入。只在第一次进楼时建模。
 const data=[
   ['科学实验楼','天文实验室','哪一颗行星的公转周期最短？',['水星','地球','土星'],0,'水星最靠近太阳。'],
@@ -9,13 +10,21 @@ export function exhibitRooms(ctx){
   const out={};
   for(let i=0;i<data.length;i++){
     const [title,name,question,options,ans,explain]=data[i];
-    const r=ctx.grounds.site('schoolRoom'+i,name,284,-1978,12,14,q=>{
+    out[title]=(host,cx,front,depth)=>{
+      const dz=(depth-.62)/28,mid=front-dz*14;
+      const q=fitout(ctx.THREE,host.root,name);
+      q.root.position.set(cx,.016,mid);q.root.scale.set(1,.86,dz);
+      q.stop=(x,z,w,d)=>host.stop(cx+x,mid+dz*z,w,dz*d);
+      q.person=(x,z,...rest)=>host.person(cx+x,mid+dz*z,...rest);
+      q.act=(x,z,...rest)=>host.act(cx+x,mid+dz*z,...rest);
+      q.menu=host.menu;q.save=host.save;
       const {box:b,oval:o,tube:t,sign,beam,stop,person,menu,act}=q;
       const pine='#126455',red='#a94131',blue='#327692',cream='#fff4db',gold='#d5904b',ink='#29415c',oak='#ab7246';
       const theme=[ink,red,pine,blue][i];
       for(let j=-13;j<=13;j++)b(0,.004,j,24,.043,.997,j%2?'#dda771':'#e7b77e');
       for(const d of [-1,1]){
-        b(0,0,14*d,24,7,.13,cream);b(12*d,0,0,.18,7,28,cream);
+        if(d<0)b(0,0,-14,24,7,.13,cream);
+        b(d*6.81,0,14,10.38,7,.17,cream);b(12*d,0,0,.18,7,28,cream);
         b(11.85*d,0,0,.17,1.32,28,theme);
         for(let j=-3;j<=3;j++){
           const x=11.84*d,z=j*3.69;
@@ -33,13 +42,8 @@ export function exhibitRooms(ctx){
         }
       }
       sign(0,4.19,-13.82,13.81,1.57,name,theme,cream,0,'厦门一中    /    '+title);
-      b(0,.042,13.71,5.18,3.48,.26,oak);
-      sign(0,2.47,13.56,4.47,.61,'返回校园',theme,cream,Math.PI);
-      for(let x of [-1,1]){
-        b(x,.13,13.51,1.83,2.26,.08,theme);
-        q.plant(3.9*x,.04,12.72,1.73);
-      }
-      act(0,12.92,'返回校园',r.leave,2.74);
+      b(0,3.15,14,3.29,3.85,.17,oak);
+      for(const d of [-1,1])q.plant(d*4,.04,12.7,1.64);
       if(i===3){
         b(0,.049,0,9.02,.022,18.06,'#e78849');
         for(const d of [-1,1]){
@@ -118,8 +122,12 @@ export function exhibitRooms(ctx){
         if(k===ans){q.save('schoolVisit'+i);ctx.toast('回答正确　·　'+[0,1,2,3].filter(a=>q.state['schoolVisit'+a]).length+' / 4',explain);}
         else ctx.toast('再看看展厅',explain);
       }])),3.4);
-    },1240+i*120);
-    out[title]={name,enter:()=>r.open(0,9.38)};
+      q.flush();
+      host.tick(()=>{const pos=ctx.camera.position;
+        const [u,v]=host.s.local(pos.x,pos.z);
+        q.root.visible=Math.abs(u-cx)<42&&Math.abs(v-mid)<45&&pos.y<34;
+      });
+    };
   }
   return out;
 }

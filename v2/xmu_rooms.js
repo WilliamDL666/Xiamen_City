@@ -1,13 +1,9 @@
-// ---------- 厦大精修第 ③ 批：四人宿舍、阶梯教室、南光餐厅（生图建模 2026-12-11）----------
-// 宿舍：芙蓉一～四任一栋正门按 F 上楼，进「上床下桌」四人间（4 号床是你的：午睡回体力；书桌学习一小时；阳台看芙蓉湖）；门口按 F 下楼
-// 阶梯教室：嘉庚三（jg_c）两头的门按 F 进去；十排阶梯座位、黑板、讲台。走道上按 F 入座 → 上课答题小游戏（5 题，按 1～4 或点选项，每题 12 秒）
-// 南光餐厅：正门按 F 打饭（沙茶面、海蛎煎、卤肉饭、花生汤；ctx.game.consume 扣钱回体力）
-// 两个室内是「口袋房间」：盖在门口附近空地的地面以下 28 米（城市里看不见），进出门都是传送；
-//   地面、墙、家具碰撞走 ctx.surfaces / ctx.blockers，ctx.freeZones 让镜头自动切第一人称；房间只在人进去时才显示、点灯
-// 题库只用核实过的校史：1921 年陈嘉庚创办、校训「自强不息，止于至善」、鲁迅 1926 年来厦大任教、建南大会堂 1954 年落成（人民政协网 2014-11-13）
-import {addStudy,campusEdge,secondaryStudy} from './academy.js?v=902';
+// 房间布置与互动。入口、台阶、室内碰撞见 campus_rooms.js。
+import {campusRooms} from './campus_rooms.js?v=903';
+
+import {addStudy,campusEdge,secondaryStudy} from './academy.js?v=903';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=902';
+import {makeFolk} from './toyfolk.js?v=903';
 
 const FONT = '"PingFang SC","Microsoft YaHei",sans-serif';
 const QUIZ = [
@@ -33,7 +29,6 @@ export function makeXmuRooms(ctx, B) {
   const {THREE: T, scene} = ctx;
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
   const walkMode = () => ctx.getMode && ctx.getMode() === 'walk';
-  const toW = (b, lx, lz) => {const c = Math.cos(b.face), s = Math.sin(b.face); return [b.c[0] + lx * c + lz * s, b.c[1] - lx * s + lz * c];};
   // ---------------- 公用：F 提示、弹窗
   const pr = document.createElement('div'); pr.className = 'panel xprompt'; pr.style.display = 'none'; document.body.appendChild(pr);
   let prKey = '';
@@ -68,39 +63,14 @@ export function makeXmuRooms(ctx, B) {
   const cvTex = (w, h, draw) => {const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;};
   const texMat = (tex, basic = false) => {const m = basic ? new T.MeshBasicMaterial({map: tex, toneMapped: false}) : new T.MeshStandardMaterial({map: tex, roughness: .9}); return {k: 'tex' + Math.random(), m};};
 
-  // ---------------- 口袋房间
-  const rooms = [];
-  function pocket(o) {
-    const [ox, oz] = o.O, Y0 = ctx.ground(ox, oz) - 28;
-    const R = {...o, Y0, grp: null, inside: false, toL: (x, z) => [x - ox, z - oz]};
-    const inRect = (u, v) => u > -.5 && u < o.W + .5 && v > -.5 && v < o.D + .5;
-    ctx.surfaces.push((x, z, y) => {const u = x - ox, v = z - oz; if (!inRect(u, v) || y > Y0 + o.H + 2) return null; const f = o.floor(u, v); return f === null ? null : Y0 + f;});
-    (ctx.blockers = ctx.blockers || []).push((x, z, y) => {
-      if (R.seat) return false;
-      const u = x - ox, v = z - oz; if (!inRect(u, v) || y < Y0 - 2 || y > Y0 + o.H + 1) return false;
-      if (u < o.pad || u > o.W - o.pad || v < o.pad || v > o.D - o.pad) return true;
-      for (const s of o.solids) if (u > s[0] && u < s[2] && v > s[1] && v < s[3] && (s[4] === undefined || y < Y0 + s[4])) return true;
-      return false;
-    });
-    (ctx.freeZones = ctx.freeZones || []).push((x, z, y) => {const u = x - ox, v = z - oz; return inRect(u, v) && y > Y0 - 2 && y < Y0 + o.H + 1;});
-    R.enter = (back) => {
-      if (!R.grp) {R.grp = new T.Group(); R.grp.position.set(ox, Y0, oz); R.grp.visible = false; scene.add(R.grp); o.build(R.grp, R);}
-      const P = ctx.__P; R.back = Math.hypot(P.x-back.x,P.z-back.z)<5 ? {...back,x:P.x,z:P.z,y:P.y} : back; const [u, v, yaw] = o.spawn;
-      P.x = ox + u; P.z = oz + v; P.y = Y0 + o.floor(u, v) + .05; P.vy = 0; P.air = false; P.yaw = yaw; P.pitch = 0;
-      o.onEnter && o.onEnter(R);
-    };
-    R.leave = () => {const P = ctx.__P, b = R.back; R.seat = null; if (!b) return; P.x = b.x; P.z = b.z; P.y = b.y ?? (ctx.ground(b.x, b.z) + .1); P.vy = 0; P.air = false; P.yaw = b.yaw; P.pitch = 0;};
-    rooms.push(R); return R;
-  }
-  const backOf = (b, lx, lz) => {const [x, z] = toW(b, lx, lz); return {x, z, yaw: b.face};};
-
+  const rooms=[];
+  function pocket(o){rooms.push(o);return o;}
   // ================= 四人宿舍（上床下桌）=================
   // 房间 u 0～3.6（宽）、v 0～7（深，门在 v = 0），阳台 v 7.15～8.4；y 0 是地板
   const BEDS = [{u0: 0, v0: .8, c: '#7fa7c9', cur: '#d8c9e6'}, {u0: 0, v0: 2.9, c: '#e2a96b', cur: null}, {u0: 2.65, v0: .8, c: '#9cc59a', cur: '#f0d3a8'}, {u0: 2.65, v0: 2.9, c: '#c96f6f', cur: null, mine: true}];
-  const dormPt = [490, 445];               // 芙蓉湖东岸和芙蓉二之间的草地底下（卫星图上只有树，没有楼）
   let fan = null;
   const dorm = pocket({
-    id: 'dorm', W: 3.6, D: 8.4, H: 3.3, pad: .22, O: dormPt, spawn: [2.85, .55, 0],
+    id: 'dorm', W: 3.6, D: 8.4, H: 3.3, pad: .22, spawn: [2.85, .55, 0],
     floor: (u, v) => (u > -.3 && u < 3.9 && v > -.3 && v < 8.7 ? (v > 7.08 ? -.05 : 0) : null),
     solids: [[-1, .75, .97, 4.95], [2.63, .75, 5, 4.95], [-1, 5.0, .62, 6.9], [2.98, 5.0, 5, 6.9], [-1, 6.98, .55, 7.18], [3.05, 6.98, 5, 7.18]],
     build(g) {
@@ -108,8 +78,8 @@ export function makeXmuRooms(ctx, B) {
       K.box('#d6cfc1', -.15, -.1, -.15, 3.75, 0, 7.08); K.box('#c8c3b8', -.15, -.15, 7.08, 3.75, -.05, 8.55);           // 地砖、阳台地
       K.box('#f6f4ee', -.15, 3.0, -.15, 3.75, 3.1, 8.55);                                                                  // 天花
       for (const [u0, u1] of [[-.15, 0], [3.6, 3.75]]) {K.box(WALL, u0, 0, -.15, u1, 3, 8.55); K.box(DADO, u0 < 0 ? 0 : 3.59, 0, 0, u0 < 0 ? .01 : 3.6, 1.0, 7.0);}
-      K.box(WALL, -.15, 0, -.15, 2.3, 3, 0); K.box(WALL, 3.35, 0, -.15, 3.75, 3, 0); K.box(WALL, 2.3, 2.15, -.15, 3.35, 3, 0);   // 门墙（门洞 2.3～3.35）
-      K.box('#8a5a3a', 2.32, 0, -.12, 3.33, 2.13, -.06); K.cyl('#d8c06a', 3.15, 1.0, -.03, .03, .08, 6);                    // 门、把手
+      K.box(WALL,-.15,0,-.15,1.03,3,0);K.box(WALL,2.57,0,-.15,3.75,3,0);K.box(WALL,1.03,2.36,-.15,2.57,3,0);
+      K.box('#8a5a3a',1.02,0,-.15,1.09,2.36,.65);
       K.box(WALL, -.15, 0, 7.0, .6, 3, 7.15); K.box(WALL, 3.0, 0, 7.0, 3.75, 3, 7.15); K.box(WALL, .6, 2.4, 7.0, 3.0, 3, 7.15);   // 阳台门洞
       K.box(METAL, .6, 0, 7.04, .66, 2.4, 7.11); K.box(METAL, 2.94, 0, 7.04, 3.0, 2.4, 7.11); K.box(METAL, .6, 2.34, 7.04, 3.0, 2.4, 7.11);
       K.box(WALL, -.15, 0, 8.4, 3.75, 1.1, 8.55); K.box('#e8e4da', -.2, 1.1, 8.38, 3.8, 1.16, 8.6);                          // 阳台栏板
@@ -172,14 +142,11 @@ export function makeXmuRooms(ctx, B) {
       for (let k = 0; k < 3; k++) {const bl = new T.Mesh(new T.BoxGeometry(.62, .015, .12), fm); bl.position.set(Math.cos(k * 2.094) * .38, -.02, Math.sin(k * 2.094) * .38); bl.rotation.y = -k * 2.094; fan.add(bl);}
       g.add(fan);
       makeFolk(T).crowd(g, [{x: .82, y: 0, z: .8 + 1.15, ry: -Math.PI / 2, v: 3}, {x: .82, y: 0, z: 2.9 + 1.15, ry: -Math.PI / 2, v: 10}], 'sit');   // 两个室友坐在书桌前
-      g.add(new T.AmbientLight('#fff4e2', .5)); const pl = new T.PointLight('#fff2da', 5, 0, 2); pl.position.set(1.8, 2.7, 3.5); g.add(pl);
-      const pl2 = new T.PointLight('#dceeff', 3, 0, 2); pl2.position.set(1.8, 2.4, 7.8); g.add(pl2);
     },
     onEnter() {const L = ['室友：「晚上一起去南光吃沙茶面？」', '室友：「谁的外卖？放门口了啊。」', '室友：「明天早八，我先睡了。」', '室友：「阳台上那件红衣服谁的？要下雨了。」'];
-      toast(`${dorm.bname} · 312 室`, L[Math.floor(Math.random() * L.length)] + ' · 4 号床是你的');},
+      toast(`${dorm.bname} · 四人间`, L[Math.floor(Math.random() * L.length)] + ' · 4 号床是你的');},
   });
   dorm.acts = [
-    {u: [2.4, 3.5], v: [-.5, .9], t: '下楼', s: '回到楼门口', go: () => dorm.leave()},
     {u: [1.6, 2.65], v: [2.85, 3.6], t: '爬上 4 号床午睡', s: '睡一个半小时 · 回体力', go: () => {
       const r = ctx.game?.consume ? ctx.game.consume({n: '宿舍午睡', where: '芙蓉宿舍', mins: 90, st: 35, cd: 240}) : {ok: true};
       toast(r.ok ? '午睡了一个半小时' : '宿舍', r.ok ? '醒来听见楼下有人在抱吉他 · 体力回来了' : (r.msg || '刚睡过，还不困'));}},
@@ -196,15 +163,13 @@ export function makeXmuRooms(ctx, B) {
   const ROW0 = 5, RP = 1.4, RH = .36, NR = 10, BLK = [[1.2, 8.2], [9.8, 16.8]];
   const rowOf = v => Math.floor((v - ROW0) / RP);
   const lecFloor = (u, v) => {if (u < -.3 || u > 18.3 || v < -.3 || v > 20.3) return null; if (v < 2.6) return .3; if (v < ROW0) return 0; return Math.min(NR, rowOf(v) + 1) * RH;};
-  const jc = B.jg_c;
-  const lecPt = [488, 385];                  // 同一片草地，宿舍南边
   const lecSolids = [[-1, -1, 19, .9, 1.4], [7.6, .6, 10.4, 1.4]];                         // 黑板下的粉笔槽一带、讲桌
   for (let i = 0; i < NR; i++) for (const [a, b] of BLK) lecSolids.push([a, ROW0 + i * RP + .05, b, ROW0 + i * RP + RP - .05]);
   const SEATS = [];
   for (let i = 0; i < NR; i++) for (const [a, b] of BLK) for (let k = 0; k < 10; k++) SEATS.push({r: i, u: a + .35 + k * .7, v: ROW0 + i * RP + 1.0, y: (i + 1) * RH});
   let quiz = null, best = +(localStorage.getItem('xmu_quiz_best') || 0);
   const lec = pocket({
-    id: 'lec', W: 18, D: 20, H: 7.4, pad: .25, O: lecPt, spawn: [15.8, 19.3, Math.PI],
+    id: 'lec', W: 18, D: 20, H: 7.4, pad: .25, spawn: [15.8, 19.3, Math.PI],
     floor: lecFloor, solids: lecSolids,
     build(g) {
       const K = Kit(), WALL = '#efe9dc', WOOD = '#9a6c44', SEAT = '#2f5d8a';
@@ -213,8 +178,7 @@ export function makeXmuRooms(ctx, B) {
       K.box('#b59c78', -.2, 0, -.2, 18.2, .3, 2.6);                                                        // 讲台
       K.box('#f7f5ef', -.2, 7.2, -.2, 18.2, 7.4, 20.2);
       K.box(WALL, -.4, 0, -.2, -.2, 7.4, 20.2); K.box(WALL, 18.2, 0, -.2, 18.4, 7.4, 20.2); K.box(WALL, -.4, 0, -.4, 18.4, 7.4, -.2);
-      K.box(WALL, -.4, 0, 20.2, 15.0, 7.4, 20.4); K.box(WALL, 16.6, 0, 20.2, 18.4, 7.4, 20.4); K.box(WALL, 15.0, NR * RH + 2.2, 20.2, 16.6, 7.4, 20.4);
-      K.box('#7a4e30', 15.0, NR * RH, 20.25, 15.8, NR * RH + 2.2, 20.35);                                   // 后门（半开）
+      K.box(WALL,-.4,0,20.2,7.82,7.4,20.4);K.box(WALL,10.18,0,20.2,18.4,7.4,20.4);K.box(WALL,7.82,6.1,20.2,10.18,7.4,20.4);
       // 东墙一排高窗（窗外画着嘉庚楼群）
       const out = texMat(cvTex(512, 256, (q, w, h) => {const s = q.createLinearGradient(0, 0, 0, h); s.addColorStop(0, '#86bde8'); s.addColorStop(1, '#e3f0f6'); q.fillStyle = s; q.fillRect(0, 0, w, h);
         q.fillStyle = '#5a8a55'; for (let i = 0; i < 20; i++) {q.beginPath(); q.arc(i * 28, h * .9, 26, Math.PI, 0); q.fill();}
@@ -247,8 +211,6 @@ export function makeXmuRooms(ctx, B) {
       // 来上课的同学：200 个座位坐了七十来个（Q 版小人，坐姿朝 +z，转过来面朝黑板）
       const sits = []; SEATS.forEach((s, i) => {if ((i * 37 + 11) % 17 < 6) sits.push({x: s.u, y: s.y, z: s.v - .05, ry: Math.PI, v: i % 16});});
       makeFolk(T).crowd(g, sits, 'sit');
-      g.add(new T.AmbientLight('#fff6e8', 1.0));
-      for (const [u, v] of [[4.5, 6], [13.5, 6], [4.5, 15], [13.5, 15]]) {const p = new T.PointLight('#fff4e0', 22, 0, 2); p.position.set(u, 6.6, v); g.add(p);}
     },
     onEnter() {toast('嘉庚三 · 阶梯教室', `走道上按 F 入座上课 · 课堂小测最好成绩 ${best}/5`);},
   });
@@ -269,7 +231,7 @@ export function makeXmuRooms(ctx, B) {
       toast(n >= 4 ? `答对 ${n}/5 · 老师点名表扬` : `答对 ${n}/5`, n >= 4 ? '平时分 +5 · 下课铃响了' : n >= 2 ? '还行 · 回去把校史再翻翻' : '上课别走神 · 下课铃响了');}
     quiz.render = render; quiz.pick = pick; render();
   }
-  lec.acts = [{u: [14.6, 17.2], v: [19.0, 20.2], t: '从后门出去', s: '回到嘉庚三门口', go: () => lec.leave()}];
+  lec.acts = [];
 
   // ================= 南光餐厅：打饭 =================
   function openMenu() {
@@ -280,7 +242,7 @@ export function makeXmuRooms(ctx, B) {
   }
 
   // ================= 门口：进出 =================
-  const DOORS = [];
+
   const {meal,read}=addStudy(ctx,pocket,openMenu);
   const school=secondaryStudy(ctx,pocket,i=>{
     if(i===0){
@@ -307,15 +269,7 @@ export function makeXmuRooms(ctx, B) {
     toast(n,r.ok?(i===2?'读完一章地理课本':'午休了半小时'):r.msg||'稍后再来');
   });
   campusEdge(ctx);
-  if(B.lib_main?.door){
-    const [x,z]=B.lib_main.door;
-    DOORS.push({x,z,r:4.5,t:'进图书馆',s:'地方文献阅览室 · 自习',go:()=>read.enter({x,z,yaw:B.lib_main.face})});
-  }
-  for (const k of ['fr_1', 'fr_2', 'fr_3', 'fr_4']) if (B[k]?.door) {const b = B[k], name = {fr_1: '芙蓉一', fr_2: '芙蓉二', fr_3: '芙蓉三', fr_4: '芙蓉四'}[k];
-    DOORS.push({x: b.door[0], z: b.door[1], r: 3.2, t: `进${name}宿舍`, s: '上楼去 312 室（四人间）', go: () => {dorm.bname = name; const [x, z] = b.door; dorm.enter({x, z, yaw: b.face});}});}
-  if (jc) for (const sx of [-1, 1]) {const [x, z] = toW(jc, sx * 31.5, 0); DOORS.push({x, z, r: 3.2, t: '进嘉庚三阶梯教室', s: '上课答题小游戏', go: () => lec.enter({x, z, yaw: jc.face + sx * Math.PI / 2})});}
-  if (B.ng_canteen?.door) {const [x, z] = B.ng_canteen.door; DOORS.push({x, z, r: 4.0, t: '进南光餐厅打饭', s: '沙茶面 · 海蛎煎 · 卤肉饭 · 花生汤', go: ()=>meal.enter({x,z,yaw:B.ng_canteen.face})});}
-
+  const {doors:DOORS,update}=campusRooms(ctx,B,rooms,{school,dorm,lec,meal,read});
   let cur = null, uiT = 0;
   pr.style.pointerEvents='auto';pr.style.cursor='pointer';
   pr.onclick=()=>{if(walkMode()&&!modal){if(lec.seat)window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyF'}));else cur?.go();}};
@@ -323,29 +277,25 @@ export function makeXmuRooms(ctx, B) {
   addEventListener('keydown', e => {
     if (e.code !== 'KeyF' || e.repeat || modal || !walkMode() || !ctx.__P) return;
     if (lec.seat) {e.stopImmediatePropagation(); e.preventDefault(); const s = SEATS[lec.seat.i], P = ctx.__P, au = s.u < 9 ? (s.u < 4.7 ? .7 : 9) : (s.u > 13.3 ? 17.3 : 9);
-      lec.seat = null; P.x = lecPt[0] + au; P.z = lecPt[1] + s.v; P.y = lec.Y0 + s.y; P.vy = 0; show(''); return;}
+      lec.seat = null; [P.x,P.z] = lec.toW(au,s.v); P.y = lec.Y0 + s.y; P.vy = 0; show(''); return;}
     if (!cur) return; e.stopImmediatePropagation(); e.preventDefault(); cur.go();
   });
   (ctx.onFrame = ctx.onFrame || []).push(dt => {
     const P = ctx.__P; if (!P) return;
     if (quiz && quiz.lock > 0) {quiz.lock -= dt; if (quiz.lock <= 0) quiz.after();}
     else if (quiz && modal) {quiz.t -= dt; const bar = box.querySelector('#xq_bar'); if (bar) bar.style.width = Math.max(0, quiz.t / 12 * 100) + '%'; if (quiz.t <= 0) quiz.pick(-1);}
-    for (const R of rooms) {
-      const [u, v] = R.toL(P.x, P.z), on = R.grp && u > -1 && u < R.W + 1 && v > -1 && v < R.D + 1 && P.y > R.Y0 - 2 && P.y < R.Y0 + R.H + 1;
-      if (R.grp && R.grp.visible !== on) R.grp.visible = on;
-      R.inside = !!on;
-    }
+    update(P);
     if (dorm.inside && fan) fan.rotation.y += dt * 6;
-    if (lec.seat) {const s = SEATS[lec.seat.i]; P.x = lecPt[0] + s.u; P.z = lecPt[1] + s.v; P.y = lec.Y0 + s.y; P.vy = 0;}
+    if (lec.seat) {const s = SEATS[lec.seat.i]; [P.x,P.z] = lec.toW(s.u,s.v); P.y = lec.Y0 + s.y; P.vy = 0;}
     uiT -= dt; if (uiT > 0) return; uiT = .12;
     cur = null; if (!walkMode() || modal) {show(''); return;}
     if (lec.seat) {cur = null; show('起身', quiz ? '' : '回到走道'); return;}
     for (const R of rooms) if (R.inside) {const [u, v] = R.toL(P.x, P.z);
       for (const a of R.acts || []) if (u > a.u[0] && u < a.u[1] && v > a.v[0] && v < a.v[1]) {cur = a; show(a.t, a.s); return;}
       if (R === lec) {const r = rowOf(v); const aisle = !BLK.some(([a, b]) => u > a && u < b);
-        if (aisle && r >= 0 && r < NR) {const i = nearSeat(u, v); if (i >= 0) {cur = {go: () => {lec.seat = {i}; P.yaw = Math.PI; P.pitch = -.08; startQuiz();}}; show('入座上课', `第 ${r + 1} 排 · 课堂小测 5 题`); return;}}}
+        if (aisle && r >= 0 && r < NR) {const i = nearSeat(u, v); if (i >= 0) {cur = {go: () => {lec.seat = {i}; P.yaw = Math.PI+lec.yaw; P.pitch = -.08; startQuiz();}}; show('入座上课', `第 ${r + 1} 排 · 课堂小测 5 题`); return;}}}
       show(''); return;}
-    for (const d of DOORS) if (Math.hypot(P.x - d.x, P.z - d.z) < d.r) {cur = d; show(d.t, d.s); return;}
+
     show('');
   });
   ctx.learning={inside:()=>rooms.find(r=>r.inside)?.id};

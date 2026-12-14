@@ -9,7 +9,7 @@ export function here(ctx){
 
 export function stops(site){
   if(!site)return [];
-  return site.actions.map(a=>({
+  return (site.points?[...site.points,...site.actions]:site.actions).map(a=>({
     cat:'inside',n:a.label==='开始校园跑'?'田径场 · 校园跑':a.label.split('　')[0],x:a.x,z:a.z,
     go:()=>site.goto(a.u??a.x-site.X,a.v??a.z-site.Z,a.z-site.Z>site.d-13?0:Math.PI)
   }));

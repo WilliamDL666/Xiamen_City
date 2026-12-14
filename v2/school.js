@@ -25,6 +25,6 @@ export function bindSchool(ctx,s){
   });
   s.onBuild=()=>{
     s.root.scale.set(sx,1,sz);s.root.rotation.y=yaw;
-    for(const a of s.actions){a.u=a.x-X;a.v=a.z-Z;[a.x,a.z]=world(a.u,a.v);}
+    for(const a of [...s.actions,...s.points]){a.u=a.x-X;a.v=a.z-Z;[a.x,a.z]=world(a.u,a.v);}
   };
 }
