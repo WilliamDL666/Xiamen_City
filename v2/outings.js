@@ -47,7 +47,7 @@ export function outings(ctx,walkAt){
     if(o.id==='park'&&parks.active())return k<0?'回三园广场':'进入'+parks.names[k];
     return o.action;
   }
-  return {choices,enter,action};
+  return {choices,enter,action,walkAt};
 }
 
 export function matches(o,q){

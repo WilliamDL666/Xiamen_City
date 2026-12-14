@@ -1,7 +1,7 @@
 // 观光布局为 2+2，机身、门槛、舷窗和廊桥使用原坐标。
 // 只保留旧金属件中的前后隔间，座椅和行李架附件另作合批。
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {fitout,bounce} from './arcade_kit.js?v=914';
+import {fitout,bounce} from './arcade_kit.js?v=915';
 export function regional(T,cabin,L){
   cabin.traverse(o=>{
     if(!o.isMesh)return;

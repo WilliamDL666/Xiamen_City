@@ -1,13 +1,13 @@
-import {here,localPlan,stops} from './venue_map.js?v=914';
-import {matches,shortcuts,drawOutings,outingStyle} from './outings.js?v=914';
-import {mapArt} from './task_map.js?v=914';
-import {drawBusMap} from './bus_map.js?v=914';
-import {mapTasks,drawTaskMarks} from './task_map.js?v=914';
+import {here,localPlan,stops} from './venue_map.js?v=915';
+import {matches,shortcuts,drawOutings,outingStyle} from './outings.js?v=915';
+import {mapArt} from './task_map.js?v=915';
+import {drawBusMap} from './bus_map.js?v=915';
+import {mapTasks,drawTaskMarks} from './task_map.js?v=915';
 // 地图：右上角小地图 + 按 M（或点小地图）打开的大地图，样子照着高德的二维地图
 // 小地图：步行/开车时车头朝上跟着转，俯瞰时上北下南，只标大地名和路名
 // 大地图：拖动平移、滚轮/双击/双指缩放；地名按缩放分级出现（区 → 街道、山、湖 → 社区、景点、学校 → 商店、餐馆、公交站），
 //         路名顺着路写；点一下弹出地点卡片，可以"去这里"；左上角能搜地名和路名
-import {ENTRANCES} from './entrances.js?v=914';
+import {ENTRANCES} from './entrances.js?v=915';
 // 入口图标（UI设计 U6）：门 = 橙色、轮渡 = 蓝色、缆车 = 青色；A 塔电梯在商场里面，并到商场正门那个图标上
 const ENT_IC = {door: ['#ff7a45', '门'], ferry: ['#2f8fe0', '船'], cable: ['#16a6a0', '缆']};
 const ENT_SHOW = ENTRANCES.filter(e => e.kind !== 'lift').map(e => {
@@ -117,7 +117,9 @@ export async function makeMinimap(ctx) {
   for (const p of D.bld) items.push({t: 'bld', p, b: bb(p)});
   for (const [c, p] of D.roads) items.push({t: 'road', c, p, b: bb(p)});
   for (const [c, p] of ctx.mapRoads || []) items.push({t: 'road', c, p, b: bb(p)});   // 地编 12-05：运行时加的路（机场进岛车道）
+  for(const trail of ctx.trail?.map || []) items.push({t:'trail',...trail,b:bb(trail.p)});
   const LABS = (D.labels || []).map(([x, z, n, cat, rk], k) => ({t: 'lab', x, z, n, cat, rk, k}));
+  for(const s of ctx.trail?.stops || []) LABS.push({t:'lab',x:s.x,z:s.z,n:s.title,cat:'sight',rk:2,k:LABS.length});
   for (const o of LABS) {
     // 一中的全名点与可进入的校门相距几米，用校门替代，保留其它学校和操场。
     if(o.n==='福建省厦门第一中学'&&choices.some(d=>d.id==='school'))continue;
@@ -171,6 +173,12 @@ export async function makeMinimap(ctx) {
       const wpx = Math.max(s.min * dpr, s.w / mpp) * mpp;
       if (pass === 0) {if (!s.edge) continue; line(it); g.strokeStyle = s.edge; g.lineWidth = wpx + 1.6 * dpr * mpp; g.setLineDash(tun ? [6 * dpr * mpp, 4 * dpr * mpp] : []); g.stroke();}
       else {line(it); g.strokeStyle = tun ? '#f4f1ea' : s.fill; g.lineWidth = wpx; g.setLineDash(c === 7 ? [3 * dpr * mpp, 3 * dpr * mpp] : c === 8 ? [7 * dpr * mpp, 7 * dpr * mpp] : []); g.stroke();}
+    }
+    g.setLineDash([]);
+    // 步道只占底图一层，不改路网、不顶掉其它任务的导航线。
+    if(mcss<24)for(const it of vis)if(it.t==='trail'){
+      line(it);g.strokeStyle=it.col;g.lineWidth=Math.max(2.6,(it.branch?1.35:2.25)*dpr*mpp);
+      g.setLineDash(it.branch?[3*dpr*mpp,2*dpr*mpp]:[]);g.stroke();
     }
     g.setLineDash([]);
     // 导航路线（网约车）：橙色粗线，终点一个红点
@@ -452,7 +460,8 @@ export async function makeMinimap(ctx) {
   };
   function showCard(x, z, title, sub) {
     card.classList.remove('feature');cover.hidden=true;lead.hidden=true;
-    B.pin = {x, z}; B.dirty = true;card.querySelector('.go').textContent='去这里';
+    const trail=ctx.trail?.stops.find(s=>s.x===x&&s.z===z);
+    B.pin = {x, z, trail}; B.dirty = true;card.querySelector('.go').textContent=trail?'上步道':'去这里';
     card.querySelector('h4').textContent = title; card.querySelector('p').textContent = sub;
     card.style.display = 'block'; placeCard();
   }
@@ -463,6 +472,9 @@ export async function makeMinimap(ctx) {
   }else if(B.pin.task){sx=Math.max(155,Math.min(frame.clientWidth-155,sx));sy=Math.max(card.offsetHeight+45,Math.min(frame.clientHeight-20,sy));}card.style.left = sx + 'px'; card.style.top = sy + 'px';}
   card.querySelector('.x').addEventListener('click', () => {card.style.display = 'none'; B.pin = null; B.dirty = true;});
   card.querySelector('.go').addEventListener('click', () => {if (B.pin) {
+    if(B.pin.trail){
+      const stop=B.pin.trail; B.pin=null;closeBig();ctx.trail.visit(stop);return;
+    }
     if(B.pin.inside){
       if(B.district===here(ctx))B.pin.inside.go();
       closeBig();return;

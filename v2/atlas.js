@@ -1,10 +1,10 @@
 // 城市步行节点。地面和门口始终可查询，造型在首次靠近时批量生成。
-import {waterside} from './waterside.js?v=914';
-import {school} from './school.js?v=914';
-import {heritage} from './heritage.js?v=914';
-import {districts,seaside} from './district.js?v=914';
-import {kitchen} from './retail_food.js?v=914';
-import {mountain} from './mountain.js?v=914';
+import {waterside} from './waterside.js?v=915';
+import {school} from './school.js?v=915';
+import {heritage} from './heritage.js?v=915';
+import {districts,seaside} from './district.js?v=915';
+import {kitchen} from './retail_food.js?v=915';
+import {mountain,installTrails} from './mountain.js?v=915';
 
 export function cityWalk(ctx){
   const T=ctx.THREE,sites=[...mountain,...districts,...seaside,...heritage,...school,...waterside],near=[],cells=new Map(),prev=ctx.noTree;
@@ -77,7 +77,7 @@ export function cityWalk(ctx){
     if(ctx.parks?.modal())return;
     const p=ctx.__P;
     if(!p||ctx.getMode?.()!=='walk')return;
-    const local=data.local?.();if(local)return local;
+    const local=data.local?.()||ctx.trail?.target(p);if(local)return local;
     let best=Infinity,hit;
     for(const s of near){
       if(Math.abs(p.y-s.y)>2.6)continue;
@@ -103,6 +103,7 @@ export function cityWalk(ctx){
   const landingY=(x,z)=>cells.get(key(x,z))?.find(s=>Math.abs(x-s.x)<=s.w&&Math.abs(z-s.z)<=s.d)?.y;
   const data={landingY,sites,state,save,go,menu,ctx,target,use,close,panel};
   ctx.atlas=data;
+  installTrails(ctx);
   function build(s){
     const g=new T.Group(),k=kitchen(T),lit=kitchen(T);
     g.name=s.title;g.position.set(s.x,s.y,s.z);s.group=g;

@@ -35,9 +35,11 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = ''}) {
       lowFoot[len(A) >= len(B) ? CI[b] : CI[a]] = true; nd++;}
     ST.dup = nd;}
   const ways = [];
-  W.decks.forEach((d, i) => {if (lowFoot[i]) return; const D = DESIGN.get((META[i] || {}).id), P = D ? D.p : d.p;
-    ways.push({p: P.map(q => [q[0], q[1]]), yr: P.map(q => q[2]), w: d.w, layer: +d.layer || 1, main: d.k === 'main', foot: d.k === 'foot', lanes: d.lanes, di: i, m: META[i] || {}, des: D || null});});
-  ways.forEach((w, i) => {w.i = i; w.noise = NOISE[i];});
+  // 隔音板按旧的过滤后序号储存。专用步道接管的桥不再重建，但要保留它原先消耗的序号。
+  let oldIndex = 0;
+  W.decks.forEach((d, i) => {if (lowFoot[i]) return; const noise = NOISE[oldIndex++]; if (d.trail) return; const D = DESIGN.get((META[i] || {}).id), P = D ? D.p : d.p;
+    ways.push({p: P.map(q => [q[0], q[1]]), yr: P.map(q => q[2]), w: d.w, layer: +d.layer || 1, main: d.k === 'main', foot: d.k === 'foot', lanes: d.lanes, di: i, noise, m: META[i] || {}, des: D || null});});
+  ways.forEach((w, i) => {w.i = i;});
   const brt = w => w.m.svc === 'bus' || (w.m.hw === 'service' && w.w <= 5.3);
   const isLink = w => /_link/.test(w.m.hw || '');
   // 标准断面（v=654 定的规矩，不改）：每车道 3.5 米 + 两侧路肩、护栏各 0.5 米；同一条路取 OSM 车道数的众数；单车道匝道另加 3 米应急车道
