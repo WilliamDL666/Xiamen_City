@@ -1,19 +1,19 @@
-import {streetFinish,streetPart} from './vehicle_finish.js?v=916';
+import {streetFinish,streetPart} from './vehicle_finish.js?v=917';
 // ---------- 街上车流：汽车第二批模型（生图建模，2026-11-30）----------
 // assets/cars/<key>.glb（近处，3k–6k 面）+ <key>_lo.glb（远处，1k–2k 面）→ 每款每档合成一个几何体（顶点色 + aLit 车灯标记），一个 InstancedMesh
 //   所有车共用一个材质：顶点色 + 夜里车灯 / 尾灯 / 路牌屏自己亮（aLit，跟着昼夜调），所以每款每档只有 1 次绘制；公交 / BRT 的车窗另一个半透明网格（看得见里面的座椅）
 // street.js 里车怎么走（车道、跟车、换道）不变，只是：spawn 时用 pick(车道) 挑车型、画车时 put(car)、每帧最后 flush()
 // 另外自己管：BRT 快速公交（只跑 data/brt.json 的 BRT 高架专用道，双向靠右）、共享单车（停在公交站旁、地铁口，镜头附近才摆）
 // 观光电瓶车只在环岛路、厦大一带的车道上出现（离开那一带就收掉）
-import {makeSharedBike} from './shared_bike.js?v=916';
+import {makeSharedBike} from './shared_bike.js?v=917';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {MORE_CARS} from './vehicle_catalog.js?v=916';
-import {makeNewCar} from './vehicle_models.js?v=916';
-import {ensureVehiclePlates} from './vehicle_plates.js?v=916';
+import {MORE_CARS} from './vehicle_catalog.js?v=917';
+import {makeNewCar} from './vehicle_models.js?v=917';
+import {ensureVehiclePlates} from './vehicle_plates.js?v=917';
 
 export function makeStreetCars(ctx, {ST, ground}) {
   const {THREE, GL, scene} = ctx;const plates=ensureVehiclePlates(ctx);
-  const VER = '?v=916';
+  const VER = '?v=917';
   // 车型：w = 车道上出现的权重；len = 车长（跟车、碰撞用）；hiOnly：只有一档；hiFile：近处那档另用一个文件（出租车：第一批玩家车 1.25 万面带内饰，街上用减面的 car_taxi_st 4k / car_taxi_lo 1.5k，tools/v2/bld/cars/taxi_lo.py）
   const K = {
     car_ev_ride: {w: 20, len: 4.4, hiFile: 'car_ev_ride_st'}, car_hatch: {w: 13, len: 4.0, hiFile: 'car_hatch_st'}, car_mpv: {w: 8, len: 5.1, hiFile: 'car_mpv_st'},   // 生图建模 12-13：精修车街上用减面的 _st（近）/ _lo（远）

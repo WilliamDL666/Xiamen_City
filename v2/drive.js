@@ -1,9 +1,9 @@
-import {driverCluster} from './driver_cluster.js?v=916';
+import {driverCluster} from './driver_cluster.js?v=917';
 // 开车：一辆车（Kenney 轿车，缩放到 4.5 米），WASD/方向键开，空格手刹，R 回到最近的路上
 // 路面高度跟着地形 + 桥面/高架（ctx.surfaces），只有真实的楼会撞；开不进海
-import {vehicleFinish} from './vehicle_finish.js?v=916';
-import {oldAvatar} from './avatar_rig.js?v=916';
-import {makeToy} from './toy.js?v=916';
+import {vehicleFinish} from './vehicle_finish.js?v=917';
+import {oldAvatar} from './avatar_rig.js?v=917';
+import {makeToy} from './toy.js?v=917';
 
 export async function makeDrive(ctx) {
   const {THREE, scene, ground} = ctx;
@@ -39,7 +39,7 @@ export async function makeDrive(ctx) {
   bike.visible = false; scene.add(bike);
   // 换成生图建模的新电动车 assets/cars/bike_delivery.glb（读不到就继续用上面的玩具车）；骑手还是原来那个戴黄头盔的小人。节点：wheel-front-left / wheel-back-left（绕本地 X 转）、steer（整个车把，绕本地 Z 转）、eye（骑手眼睛）
   let bikeSteer = null, bikeQ0 = null, bikeEye = null;
-  (async () => {try {const {GLTFLoader} = await import('three/addons/loaders/GLTFLoader.js'); const sc = (await new GLTFLoader().loadAsync('../assets/cars/bike_delivery.glb?v=916')).scene, ws = [];
+  (async () => {try {const {GLTFLoader} = await import('three/addons/loaders/GLTFLoader.js'); const sc = (await new GLTFLoader().loadAsync('../assets/cars/bike_delivery.glb?v=917')).scene, ws = [];
     sc.traverse(o => {if (/^wheel-(front|back)-(left|right)$/.test(o.name)) ws.push(o); else if (o.name === 'steer') bikeSteer = o; else if (o.name === 'eye') bikeEye = o; if (o.isMesh) {o.castShadow = true; if (o.material && o.material.userData) o.material.userData.toy = true;}});
     if (!ws.length) return; for (const ch of [...bike.children]) if (ch !== SC.rider) bike.remove(ch);
     bike.add(sc); bike.userData.wheels = ws; bikeQ0 = bikeSteer ? bikeSteer.quaternion.clone() : null; SC.rider.position.set(0, .40, -.33);   // 新车坐垫面高 0.92、中心在 z -0.32
@@ -47,7 +47,7 @@ export async function makeDrive(ctx) {
   // 车型参数：car 小汽车；bike 电动车（限速 30 km/h 左右，车身窄，镜头近）
   const VT = {car: {MAX: 25, ACC: 7.5, BRK: 16, hl: 1.7, hw: .84, wb: 2.2, back: 7.6, up: 2.9, lean: .012, steer: 1}, bike: {MAX: 8.6, ACC: 4.2, BRK: 9, hl: .85, hw: .32, wb: 1.25, back: 4.6, up: 2.1, lean: .06, steer: 1}};
   let veh = 'car', V = VT.car, parked = false;
-  const vis = () => {const on = S.on || parked; car.visible = on && veh === 'car'; bike.visible = on && veh === 'bike'; if (!S.on) inside(false); if(driver)driver.visible=S.on&&!inOn;};
+  const vis = () => {const on = S.on || parked; car.visible = on && veh === 'car'; bike.visible = on && veh === 'bike'; if (!S.on) {inside(false);ctx.streetImpacts?.leave?.();} if(driver)driver.visible=S.on&&!inOn;};
   function setVehicle(t) {veh = VT[t] ? t : 'car'; V = VT[veh]; vis();}
   // 换车型（车库）：换掉车身模型、轮子，按模型尺寸和车型性能改参数
   let driver = null;
@@ -66,6 +66,7 @@ export async function makeDrive(ctx) {
   }
   // makeGame 在 makeDrive 之后才建立事件系统。由 avatar.js 收到换装事件时同步驾驶员。
   function setCarModel(m, st) {
+    ctx.streetImpacts?.leave?.();
     finish.setup(st?.moto?null:m);gauges.fit(m);
     if(driver){car.remove(driver);driver.userData.disposeRig?.();driver=null;}
     car.remove(body); body = m.group; car.add(body); wheels = m.wheels || []; siren = m.siren || null; if (mdl && mdl !== m) inside(false); mdl = m; steerQ0 = m.steer ? m.steer.quaternion.clone() : null; inOn = false; if (m.interior) m.interior.visible = false;

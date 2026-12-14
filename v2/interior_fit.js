@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { studio } from './room_studio.js?v=916';
+import { studio } from './room_studio.js?v=917';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 export const fitted = !new URLSearchParams(location.search).has('oldinteriors');
 const ink = '#26252a',

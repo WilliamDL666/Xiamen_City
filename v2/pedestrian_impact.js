@@ -1,3 +1,4 @@
+import {roadStory} from './road_story.js?v=917';
 // 只在玩家车辆实际产生位移时结算。探路、脱困、换车、相机检测都只问 touch，不产生冲量。
 const clamp=(v,lo=0,hi=1)=>Math.max(lo,Math.min(hi,v));
 const fade=t=>{const x=clamp(t);return x*x*(3-2*x);};
@@ -11,7 +12,7 @@ function gap(px,pz,x,z,s,c,L,W){
   return Math.max(0,f)**2+Math.max(0,u)**2;
 }
 export function pedestrianImpacts(ctx,peds){
-  const active=new Set();
+  const active=new Set(),story=roadStory(ctx);
   let vehicle,lock=0;
   const level=(p,y)=>Math.abs((p.y??p.p?.y??ctx.ground(p.x,p.z))-y)<1.38;
   function touch(p,x,z,s,c,L,W,y){
@@ -21,7 +22,7 @@ export function pedestrianImpacts(ctx,peds){
     if(!dt||!S.on||vehicle?.kind!==kind||Math.hypot(S.x-vehicle.x,S.z-vehicle.z)>5)lock=0;
     vehicle={S,V,kind,x:S.x,z:S.z};
     lock=Math.max(0,lock-dt);
-    return lock>0;
+    return story?.tick(dt)||lock>0;
   }
   // 矩形圆角扫掠。优先取最先接触者，初始已重叠只准向外脱离。
   function sweep(S,x,z,yaw,travel,V){
@@ -61,7 +62,7 @@ export function pedestrianImpacts(ctx,peds){
     S.roll+=side*.025*strength;
     S.bump=.1+.15*strength;
     ctx.fieldAudio?.shot?.('step2',.18+.2*strength,.76);
-    ctx.toast?.(heavy?'行人摔倒了，已紧急制动':'行人踉跄了一下，已刹车',heavy?'请停车，等对方起身、让出道路。':'请减速，注意避让行人。');
+    if(!heavy||!story?.start())ctx.toast?.(heavy?'行人摔倒了，已紧急制动':'行人踉跄了一下，已刹车',heavy?'请停车，等对方起身、让出道路。':'请减速，注意避让行人。');
     return true;
   }
   function moving(p){
@@ -136,7 +137,7 @@ export function pedestrianImpacts(ctx,peds){
     }
     return false;
   }
-  return {touch,prepare,sweep,apply,moving,advance,avoidTraffic,remove:p=>active.delete(p)};
+  return {leave:()=>story?.close(),touch,prepare,sweep,apply,moving,advance,avoidTraffic,remove:p=>active.delete(p)};
 }
 
 // 以髋关节为支点先屈膝、向后坐倒，再以手臂支撑起身。骨骼属于近景池，下一帧从 pose() 的基础姿势开始。
