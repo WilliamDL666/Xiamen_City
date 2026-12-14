@@ -1,5 +1,5 @@
 // 方特是一条虚构的游戏接驳线，不修改运营线网、票价表、换乘寻路与任务的站号。
-import {fitout} from './arcade_kit.js?v=900';
+import {fitout} from './arcade_kit.js?v=901';
 
 const gold='#ffcd69',brick='#ba4636',aqua='#258e9a',ivory='#fff1d2',ink='#234055',blue='#2565ac';
 const TAU=Math.PI*2;
@@ -163,21 +163,24 @@ export function resort(ctx){
     act(0,23,'查看三园导览',directory,9);
   },444);
   const hud=document.createElement('button');
+  hud.className='park-directory';
   hud.type='button';hud.style.cssText='display:none;position:fixed;left:50%;transform:translateX(-50%);top:max(12px,env(safe-area-inset-top));padding:10px 18px;border-radius:22px;border:2px solid #ffb873;background:#fff7e9;color:#69381f;font:bold 15px system-ui;z-index:66;cursor:pointer;box-shadow:0 4px 14px #50301f36';
   document.body.append(hud);
-  function depart(back,st){
+  function depart(back,st,park=-1){
     if(ride)return;
     if(!back){origin=st.name;ctx.metroRide.leave();ctx.metroRide.R.trip=null;plaza.open(0,62);}
     else plaza.goto(0,62);
     if(!visitor)visitor=train(T,plaza);
     visitor.visible=true;
-    ride={elapsed:0,back};ctx.toast('方特直达 · 游戏专线',back?'返回'+origin:origin+' → 中洲岛');
+    ride={elapsed:0,back,park};ctx.toast('方特直达 · 游戏专线',back?'返回'+origin:origin+' → 中洲岛');
   }
   function arrive(){
     if(!ride)return;
-    const back=ride.back;ride=null;visitor.visible=false;
-    if(back)plaza.leave();else plaza.goto(0,53);
-    ctx.toast(back?origin+'站':'厦门方特','已到站');
+    const {back,park}=ride;ride=null;visitor.visible=false;
+    if(back)plaza.leave();
+    else if(park>=0)go(park);
+    else plaza.goto(0,53);
+    ctx.toast(back?origin+'站':names[park]||'厦门方特','已到站');
   }
   function go(i){
     if(i<0){plaza.goto(0,53);return;}

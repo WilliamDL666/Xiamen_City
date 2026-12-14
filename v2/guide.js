@@ -1,8 +1,9 @@
 // 景点导览（参考「城市沙盘」那种做法）：左边分片区的景点列表 + 搜索，点一个镜头飞过去，右边出景点卡片；
 // 俯瞰时地标上方浮着带编号的白色标签，点标签也能打开卡片。
 // 坐标都来自 OSM（地图数据里的地名点）或游戏里已有的落脚点；简介只写公开的常识性事实，不放照片。
-import {ENTRANCES} from './entrances.js?v=900';
-import {SPOT_ART} from './ui_art.js?v=900';   // UI设计 12-03：用户生成的景点卡图（assets/ui/spot/<缩写>.jpg）
+import {matches,shortcuts} from './outings.js?v=901';
+import {ENTRANCES} from './entrances.js?v=901';
+import {SPOT_ART} from './ui_art.js?v=901';   // UI设计 12-03：用户生成的景点卡图（assets/ui/spot/<缩写>.jpg）
 export function makeGuide(ctx, api) {
   const {THREE, W, ground} = ctx;
   const spot = n => (ctx.spots || []).find(s => s.name === n);
@@ -55,7 +56,12 @@ export function makeGuide(ctx, api) {
   const ART = n => '../assets/ui/img/' + n + '.png';
   const CIMG = {'鼓浪屿': 'cat_gly', '老城 · 鹭江': 'cat_lc', '厦大 · 南普陀': 'cat_xd', '海边 · 环岛路': 'newday', '城区': 'cat_lc'}, SIMG = {'日光岩': 'spot_rgy'};
   // 景点 → 附近能进的大门（U6）：A 塔电梯这种在室内的，换成它要先进的那个门；600 米内最近的一个
-  const doorOf = o => {let best = null, bd = 600; for (const e0 of ENTRANCES) {if (o.doorPre && !e0.id.startsWith(o.doorPre)) continue;const e = e0.kind === 'lift' ? ENTRANCES.find(q => q.id === e0.via) || e0 : e0; const d = Math.hypot(e.door[0] - o.x, e.door[1] - o.z); if (d < bd) {bd = d; best = e;}} return best;};
+  const doorOf = o => {
+    if(o.outing){
+      const d=o.outing;
+      return {name:d.via,door:[d.x,d.z],hint:d.hint,r:5};
+    }
+    let best = null, bd = 600; for (const e0 of ENTRANCES) {if (o.doorPre && !e0.id.startsWith(o.doorPre)) continue;const e = e0.kind === 'lift' ? ENTRANCES.find(q => q.id === e0.via) || e0 : e0; const d = Math.hypot(e.door[0] - o.x, e.door[1] - o.z); if (d < bd) {bd = d; best = e;}} return best;};
   // 地编 2026-12-03（用户：「我传送到大门就是刚好要到大门那，不用再走那么远」）：传送落点 = 入口大门正前方 3 米（挡着就试 2、4、5 米，再不行用登记的 stand），脸朝门
   //   门的朝外方向：stand → 门的反方向（stand 就站在门外正对大门）；stand 和门重合的（上船点）用 yaw 反推。R：离目标多远以内的门才算它的门
   const doorFront = (e, back = [3, 2, 4, 5]) => {const [dx0, dz0] = e.door, sx = e.stand ? e.stand[0] - dx0 : 0, sz = e.stand ? e.stand[1] - dz0 : 0, L = Math.hypot(sx, sz);
@@ -110,6 +116,13 @@ export function makeGuide(ctx, api) {
     const o=IT.find(a=>a.n===n),s=ctx.atlas?.sites.find(a=>a.id===id);
     if(o&&s){o.landing=s.land;o.x=s.x;o.z=s.z;o.d+=' '+s.desc;}
   }
+  const destinations=ctx.outings.choices.map(outing=>{
+    const {id,name:n,x,z,landing,info:d,tag:no}=outing;
+    // 复用一中原条目，位置和步行入口保持一致。三园专线独立于集章任务。
+    let item=IT.find(it=>it.n===n);
+    if(!item){item={k:IT.length,cat:'城区',nostamp:true};IT.push(item);}
+    return Object.assign(item,{outing,n,no,x,z,landing,d,dist:id==='school'?165:225});
+  });
   // ---------------- 样式 ----------------
   const st = document.createElement('style');
   st.textContent = `
@@ -156,13 +169,14 @@ export function makeGuide(ctx, api) {
   const pan = document.createElement('div');
   pan.id = 'guide';
   pan.innerHTML = `<div class="hd" style="position:relative"><div class="t">厦门 · 山海之间</div><div class="s">${IT.filter(o => !o.nostamp).length} 个景点</div><button class="x" title="收起（G）">✕</button><input placeholder="搜索景点" spellcheck="false"></div><div class="ls"></div>`;
+  shortcuts(pan.querySelector('.hd'),ctx.outings.choices,o=>select(destinations.find(d=>d.outing===o)));
   document.body.appendChild(pan);
   const ls = pan.querySelector('.ls'), inp = pan.querySelector('input');
   const rows = [];
   function list(q = '') {
     ls.innerHTML = ''; rows.length = 0; const stp = stamped();
     for (const c of CATS) {
-      const its = IT.filter(o => o.cat === c && (!q || o.n.includes(q) || o.d.includes(q)));
+      const its = IT.filter(o => o.cat === c && (!q || o.n.includes(q) || o.d.includes(q) || o.outing && matches(o.outing,q)));
       if (!its.length) continue;
       const h = document.createElement('div'); h.className = 'cat'; const all = IT.filter(o => o.cat === c && !o.nostamp); const cs = {'海边 · 环岛路': '世茂海峡大厦', '城区': '筼筜湖'}[c], ci = cs && SPOT_ART[cs] ? '../assets/ui/spot/' + SPOT_ART[cs] + '.jpg' : ART(CIMG[c] || 'cat_lc'); h.innerHTML = `<img src="${ci}" alt=""><span>${c}</span><em>${all.filter(o => stp[o.n]).length} / ${all.length}</em>`; ls.appendChild(h);
       for (const o of its) {
@@ -185,6 +199,12 @@ export function makeGuide(ctx, api) {
   card.querySelector('.x').addEventListener('click', () => {card.style.display = 'none'; cur = null; mark();});
   card.querySelectorAll('.bt button').forEach(b => b.addEventListener('click', () => {
     if (!cur) return;
+    if(cur.outing&&b.dataset.a==='walk'){
+      if(ctx.outings.enter(cur.outing)){
+        card.style.display='none';toggle(false);
+      }
+      return;
+    }
     const s = cur.sp ? spot(cur.sp) : null, x = s ? s.x : cur.x, z = s ? s.z : cur.z;
     if (b.dataset.a === 'door') {const e = doorOf(cur); if (e && ctx.quests && ctx.quests.navTo) {ctx.quests.navTo({x: e.door[0], z: e.door[1], n: e.name, d: e.hint, r: e.r || 8}); card.style.display = 'none'; ctx.toast && ctx.toast('开始带路：' + e.name, ctx.getMode && ctx.getMode() === 'fly' ? '按 2 步行或 3 开车，跟着顶部箭头和光柱走' : '跟着顶部箭头和光柱走');} return;}
     if (b.dataset.a === 'walk') {const f = landOf(cur); if (f) api.walkAt(f.x, f.z, f.yaw); else api.walkAt(x, z, s ? s.yaw : 0); card.style.display = 'none';}   // 地编：有大门的落在门前
@@ -216,11 +236,15 @@ export function makeGuide(ctx, api) {
     {const m = ctx.content && ctx.content.guideMore ? ctx.content.guideMore(o.n) : null, ex = card.querySelector('.ex'), es = s => String(s).replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'})[c]);   // 外包文案第二批：看点 3 条 + 小贴士
       ex.innerHTML = m ? (m.see || []).map(s => `<i>· ${es(s)}</i>`).join('') + (m.tip ? `<em>💡 ${es(m.tip)}</em>` : '') : ''; ex.style.display = m ? '' : 'none';}
     const cg = card.querySelector('.cg'); cg.textContent = o.cat; cg.style.background = CC[o.cat];
-    card.querySelector('.pic').src = SPOT_ART[o.n] ? '../assets/ui/spot/' + SPOT_ART[o.n] + '.jpg' : ART(SIMG[o.n] || CIMG[o.cat] || 'cat_lc');   // UI设计：有景点图用景点图
-    const de = doorOf(o), db = card.querySelector('[data-a="door"]'); db.style.display = de ? '' : 'none'; db.title = de ? de.name : '';
+    card.classList.toggle('trip',!!o.outing);
+    card.querySelector('[data-a="walk"]').textContent=o.outing?ctx.outings.action(o.outing):'步行进入';
+    card.querySelector('[data-a="drive"]').textContent=o.outing?.id==='park'?'开车去车站':'开车前往';
+    card.querySelector('.pic').src = o.outing ? '../assets/ui/spot/'+o.outing.art+'.jpg' : SPOT_ART[o.n] ? '../assets/ui/spot/' + SPOT_ART[o.n] + '.jpg' : ART(SIMG[o.n] || CIMG[o.cat] || 'cat_lc');   // UI设计：有景点图用景点图
+    const de = doorOf(o), db = card.querySelector('[data-a="door"]'); db.style.display = de && !(o.outing && (ctx.firstSchool?.active||ctx.parks?.active())) ? '' : 'none'; db.title = de ? de.name : '';
+    db.textContent=o.outing?'导航到'+o.outing.via:'带我去大门';
     card.style.display = 'block';
     mark();
-    if (fly) api.flyTo(o.x, o.z, o.dist || 360, 36, 20);
+    if (fly && !(o.outing && (ctx.firstSchool?.active||ctx.parks?.active()))) api.flyTo(o.x, o.z, o.dist || 360, 36, 20);
   }
   function next() {select(IT[cur ? (cur.k + 1) % IT.length : 0]);}
   function toggle(v) {

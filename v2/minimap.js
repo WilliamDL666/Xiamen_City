@@ -1,11 +1,13 @@
-import {mapArt} from './task_map.js?v=900';
-import {drawBusMap} from './bus_map.js?v=900';
-import {mapTasks,drawTaskMarks} from './task_map.js?v=900';
+import {here,localPlan,stops} from './venue_map.js?v=901';
+import {matches,shortcuts,drawOutings,outingStyle} from './outings.js?v=901';
+import {mapArt} from './task_map.js?v=901';
+import {drawBusMap} from './bus_map.js?v=901';
+import {mapTasks,drawTaskMarks} from './task_map.js?v=901';
 // 地图：右上角小地图 + 按 M（或点小地图）打开的大地图，样子照着高德的二维地图
 // 小地图：步行/开车时车头朝上跟着转，俯瞰时上北下南，只标大地名和路名
 // 大地图：拖动平移、滚轮/双击/双指缩放；地名按缩放分级出现（区 → 街道、山、湖 → 社区、景点、学校 → 商店、餐馆、公交站），
 //         路名顺着路写；点一下弹出地点卡片，可以"去这里"；左上角能搜地名和路名
-import {ENTRANCES} from './entrances.js?v=900';
+import {ENTRANCES} from './entrances.js?v=901';
 // 入口图标（UI设计 U6）：门 = 橙色、轮渡 = 蓝色、缆车 = 青色；A 塔电梯在商场里面，并到商场正门那个图标上
 const ENT_IC = {door: ['#ff7a45', '门'], ferry: ['#2f8fe0', '船'], cable: ['#16a6a0', '缆']};
 const ENT_SHOW = ENTRANCES.filter(e => e.kind !== 'lift').map(e => {
@@ -50,6 +52,7 @@ export async function makeMinimap(ctx) {
 #bigmap .card .go:hover{background:#1f6fee}
 #bigmap .card .x{position:absolute;right:8px;top:6px;border:none;background:none;color:#aaa;font-size:16px;cursor:pointer}
 @media (max-width:700px){#mini{width:150px;height:150px}#bigmap .frame{left:0;top:0;right:0;bottom:0;border-radius:0}#bigmap .search{width:calc(100% - 80px)}}`;
+  st.textContent+=outingStyle;
   document.head.appendChild(st);
 
   // 小地图
@@ -64,13 +67,16 @@ export async function makeMinimap(ctx) {
   big.innerHTML = `<div class="frame"><canvas></canvas>
     <div class="search"><input placeholder="搜索地点、路名" spellcheck="false"><div class="res"></div></div>
     <button class="close" title="关闭（M / Esc）">✕</button><div class="ttl">厦门 · 大地图</div>
-    <div class="btns"><button data-z="in" title="放大">＋</button><button data-z="out" title="缩小">－</button><button data-z="me" title="回到我的位置">◎</button></div>
+    <div class="btns"><button data-z="zone" title="切换城区和园区地图" style="font-size:13px;font-weight:bold" hidden>全市</button><button data-z="in" title="放大">＋</button><button data-z="out" title="缩小">－</button><button data-z="me" title="回到我的位置">◎</button></div>
     <div class="scale"><span></span><b></b></div>
     <div class="tip">¥ 金钱 · 礼盒：道具 · 放大镜：线索 ｜ 拖动平移 · 滚轮缩放</div>
-    <div class="card"><button class="x">✕</button><h4></h4><p></p><button class="go">去这里</button></div></div>`;
+    <div class="card"><button class="x">✕</button><img class="cover" alt="" hidden><h4></h4><p></p><button class="go">去这里</button><button class="lead" hidden>导航</button></div></div>`;
   document.body.appendChild(big);
   const bcv = big.querySelector('canvas'), bg = bcv.getContext('2d'), frame = big.querySelector('.frame');
   const inp = big.querySelector('input'), resEl = big.querySelector('.res'), card = big.querySelector('.card');
+  const choices=ctx.outings.choices,cover=card.querySelector('.cover'),lead=card.querySelector('.lead');
+  const areaButton=big.querySelector('[data-z="zone"]');
+  shortcuts(big.querySelector('.search'),choices,o=>showOuting(o));
   const bscale = big.querySelector('.scale span'), bbar = big.querySelector('.scale b');
 
   // ---------------- 道路样式（宽度按米，跟着比例尺换算；min 是最细几像素） ----------------
@@ -112,7 +118,11 @@ export async function makeMinimap(ctx) {
   for (const [c, p] of D.roads) items.push({t: 'road', c, p, b: bb(p)});
   for (const [c, p] of ctx.mapRoads || []) items.push({t: 'road', c, p, b: bb(p)});   // 地编 12-05：运行时加的路（机场进岛车道）
   const LABS = (D.labels || []).map(([x, z, n, cat, rk], k) => ({t: 'lab', x, z, n, cat, rk, k}));
-  for (const o of LABS) items.push(o);
+  for (const o of LABS) {
+    // 一中的全名点与可进入的校门相距几米，用校门替代，保留其它学校和操场。
+    if(o.n==='福建省厦门第一中学'&&choices.some(d=>d.id==='school'))continue;
+    items.push(o);
+  }
   items.forEach((o, k) => {o.id = k; if (o.t === 'lab') put(o, o.x, o.z, o.x, o.z); else put(o, ...o.b);});
   // 路名：沿着路写
   const NAMES = W.names.filter(([n, p]) => p.length > 1).map(([n, p]) => {let L = 0; for (let k = 1; k < p.length; k++) L += Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1]); return {n, p, L};}).filter(o => o.L > 60);
@@ -133,6 +143,12 @@ export async function makeMinimap(ctx) {
     const {cx, cz, mpp, rot, ox, oy} = v, mcss = mpp * dpr, cs = Math.cos(rot), sn = Math.sin(rot);
     const proj = (x, z) => {const dx = x - cx, dz = z - cz; return [ox + (dx * cs - dz * sn) / mpp, oy + (dx * sn + dz * cs) / mpp];};
     g.setTransform(1, 0, 0, 1, 0, 0);
+    const district=o.big?B.district:here(ctx);
+    if(district){
+      const hits=localPlan(ctx,district,g,Wc,Hc,v,dpr,proj,o.big);
+      if(!o.big)miniTasks=hits;
+      return overlay(hits);
+    }
     g.fillStyle = '#7ccaf4'; g.fillRect(0, 0, Wc, Hc);           // 海（玩具风配色，UI设计）
     g.save();
     g.translate(ox, oy); g.rotate(rot); g.scale(1 / mpp, 1 / mpp); g.translate(-cx, -cz);
@@ -257,6 +273,11 @@ export async function makeMinimap(ctx) {
       if (o.big && mcss < 6) {g.font = `bold ${12*dpr}px "Microsoft YaHei"`;g.textAlign='left';g.strokeStyle='#fff';g.fillStyle=S.c;halo(q.name,x+r+4*dpr,y);}
     }
     const taskHits=drawTaskMarks(g,{proj,dpr,w:Wc,h:Hc,me:o.me?proj(o.me.x,o.me.z):null},mapTasks(ctx));const busHits=drawBusMap(ctx,g,{proj,dpr,w:Wc,h:Hc,big:o.big});placed.push(...busHits,...taskHits);if(!o.big)miniTasks=[...taskHits,...busHits];
+    const places=drawOutings(g,choices,proj,dpr,Wc,Hc,o.big,o.pin?.outing);
+    placed.unshift(...places);
+    if(!o.big)miniTasks.unshift(...places);
+    return overlay(placed);
+    function overlay(placed){
     // 选中的点：红色大头针
     if (o.pin) {
       const [px, py] = proj(o.pin.x, o.pin.z), s = dpr;
@@ -276,12 +297,13 @@ export async function makeMinimap(ctx) {
       g.restore();
     }
     return placed;
+    }
   }
 
   // ---------------- 小地图 ----------------
   let miniTasks=[];
   let dpr = 1, t = 0, me = {x: 0, z: 0, h: 0}, lastMode = 'fly';
-  wrap.addEventListener('click', e => {const rect=cvs.getBoundingClientRect(),x=(e.clientX-rect.left)*cvs.width/rect.width,y=(e.clientY-rect.top)*cvs.height/rect.height;const hit=miniTasks.find(q=>x>=q.x0&&x<=q.x1&&y>=q.y0&&y<=q.y1);openBig();if(hit){if(hit.it.cat==='bus')ctx.cityBus?.open(hit.it.id);else showTask(hit.it);}});
+  wrap.addEventListener('click', e => {const rect=cvs.getBoundingClientRect(),x=(e.clientX-rect.left)*cvs.width/rect.width,y=(e.clientY-rect.top)*cvs.height/rect.height;const hit=miniTasks.find(q=>x>=q.x0&&x<=q.x1&&y>=q.y0&&y<=q.y1);openBig();if(hit){if(hit.it.outing)showOuting(hit.it.outing);else if(hit.it.cat==='inside')showInside(hit.it);else if(hit.it.cat==='bus')ctx.cityBus?.open(hit.it.id);else showTask(hit.it);}});
   function drawSmall(x, z, heading, mode, speed = 0, height = 0) {
     dpr = Math.min(2, devicePixelRatio || 1);
     const Wc = Math.round(wrap.clientWidth * dpr), Hc = Math.round(wrap.clientHeight * dpr);
@@ -299,9 +321,27 @@ export async function makeMinimap(ctx) {
   // ---------------- 大地图 ----------------
   const B = {on: false, cx: 0, cz: 0, mpp: 2.2, pin: null, dirty: true, placed: []};
   const MPPMIN = .18, MPPMAX = 30;
+  function mapScope(site){
+    B.district=site;
+    const current=here(ctx);
+    frame.classList.toggle('localMap',!!site);areaButton.hidden=!current;
+    areaButton.textContent=site?'全市':current===ctx.firstSchool?'校内':'园内';
+    frame.querySelector('.ttl').textContent=site?.title||'厦门 · 大地图';
+    inp.placeholder=!site?'搜索地点、路名':site===ctx.firstSchool?'搜索校内场馆、教学楼':'搜索园内地点、项目';
+    B.pin=null;B.dirty=true;card.style.display='none';
+    if(site){
+      const w=frame.clientWidth,h=frame.clientHeight;
+      B.mpp=Math.max(.35,2*site.w/Math.max(180,w-100),2*site.d/Math.max(160,h-170));
+      B.cx=site.X+B.mpp*12;B.cz=site.Z-B.mpp*26;
+    }else if(current){
+      const d=choices.find(o=>o.id===(current===ctx.firstSchool?'school':'park'));
+      B.cx=d?.x??me.x;B.cz=d?.z??me.z;B.mpp=2.2;
+    }
+  }
   function openBig() {
     B.on = true; B.cx = me.x; B.cz = me.z; B.mpp = 2.2; B.pin = null; B.dirty = true;
-    big.classList.add('on'); card.style.display = 'none';
+    big.classList.add('on');inp.value='';resEl.style.display='none';
+    mapScope(here(ctx));
     document.exitPointerLock?.();
   }
   function closeBig() {B.on = false; big.classList.remove('on'); resEl.style.display = 'none'; inp.blur();}
@@ -309,7 +349,7 @@ export async function makeMinimap(ctx) {
   big.addEventListener('pointerdown', e => {if (e.target === big) closeBig();});   // 点外面的暗处关闭
   addEventListener('keydown', e => {
     if (e.target === inp) return;
-    if (e.code === 'KeyM') {B.on ? closeBig() : openBig();}
+    if (e.code === 'KeyM'&&!e.repeat) {B.on ? closeBig() : openBig();}
     if (e.code === 'Escape' && B.on) closeBig();
   });
   // 屏幕 ↔ 世界（大地图不转，上北下南）
@@ -353,9 +393,10 @@ export async function makeMinimap(ctx) {
   bcv.addEventListener('dblclick', e => {const [x, y] = local(e); zoomAt(x, y, .5);});
   big.querySelectorAll('.btns button').forEach(b => b.addEventListener('click', () => {
     const [w, h] = bsize();
+    if(b.dataset.z==='zone'){inp.value='';resEl.style.display='none';mapScope(B.district?null:here(ctx));return;}
     if (b.dataset.z === 'in') zoomAt(w / 2, h / 2, .5);
     else if (b.dataset.z === 'out') zoomAt(w / 2, h / 2, 2);
-    else {B.cx = me.x; B.cz = me.z; B.mpp = Math.min(B.mpp, 1.2); B.dirty = true;}
+    else {if(here(ctx)&&!B.district)mapScope(here(ctx));B.cx = me.x; B.cz = me.z; B.mpp = Math.min(B.mpp, 1.2); B.dirty = true;}
   }));
   // 点一下：看看点到了什么（地名、路名、或者附近最近的地名），弹出卡片
   const dist = (x, z) => {const d = Math.hypot(x - me.x, z - me.z); return d < 1000 ? `距你 ${Math.round(d)} 米` : `距你 ${(d / 1000).toFixed(1)} 公里`;};
@@ -364,6 +405,12 @@ export async function makeMinimap(ctx) {
     let hit = null, bd = 1e9;
     for (const q of [...B.placed].sort((a,b)=>(b.it.cat==='task')-(a.it.cat==='task'))) {const cxp = Math.max(q.x0, Math.min(X, q.x1)), cyp = Math.max(q.y0, Math.min(Y, q.y1)), d = Math.hypot(cxp - X, cyp - Y); if (d < 14 * dprB && d < bd) {bd = d; hit = q.it;}}
     const [wx, wz] = toWorld(px, py);
+    if(hit?.outing){showOuting(hit.outing);return;}
+    if(B.district){
+      if(hit?.cat==='inside')showInside(hit);
+      else {card.style.display='none';B.pin=null;B.dirty=true;}
+      return;
+    }
     if (hit) {
       const S = hit.cat === 'road' ? {t: '道路'} : (CAT[hit.cat] || CAT.other);
       const x = hit.cat === 'road' ? wx : hit.x, z = hit.cat === 'road' ? wz : hit.z;
@@ -376,17 +423,57 @@ export async function makeMinimap(ctx) {
       showCard(wx, wz, '地图上的位置', (nb && nd < 600 ? `${nb.n}附近 · ` : '') + dist(wx, wz));
     }
   }
+  function showInside(it){
+    B.cx=it.x;B.cz=it.z-65*B.mpp;
+    showCard(it.x,it.z,it.n,B.district.title);
+    B.pin.inside=it;
+    card.querySelector('.go').textContent='去这里';
+  }
+  function showOuting(o,park=-1){
+    if(B.district)mapScope(null);
+    inp.blur();resEl.style.display='none';
+    const title=park<0?o.name:'方特 · '+ctx.parks.names[park];
+    B.cx=o.x;B.mpp=1.15;
+    showCard(o.x,o.z,title,o.info);
+    Object.assign(B.pin,{outing:o,park});
+    card.classList.add('feature');cover.hidden=false;
+    cover.src='../assets/ui/spot/'+o.art+'.jpg';
+    card.querySelector('.go').textContent=ctx.outings.action(o,park);
+    lead.hidden=!!here(ctx);lead.textContent=o.id==='park'?'导航到车站':'导航到校门';
+    // 让卡片与地图钉同时出现在画面里，横屏手机给搜索栏留位。
+    B.cz=o.z-Math.min(frame.clientHeight*.5-23,card.offsetHeight*.5+45)*B.mpp;
+    placeCard();
+  }
+  lead.onclick=()=>{
+    const o=B.pin?.outing;if(!o)return;
+    if(here(ctx)){ctx.toast('请先回到市区再步行导航');return;}
+    ctx.quests?.navTo({x:o.x,z:o.z,n:o.via,d:o.hint,r:5});
+    closeBig();ctx.toast('导航到'+o.via,o.hint);
+  };
   function showCard(x, z, title, sub) {
+    card.classList.remove('feature');cover.hidden=true;lead.hidden=true;
     B.pin = {x, z}; B.dirty = true;card.querySelector('.go').textContent='去这里';
     card.querySelector('h4').textContent = title; card.querySelector('p').textContent = sub;
     card.style.display = 'block'; placeCard();
   }
   function showTask(task){showCard(task.x,task.z,task.n,task.d+'\n'+task.reward+' · '+dist(task.x,task.z));B.pin.task=task.id;card.querySelector('.go').textContent='带我去';placeCard();}
-  function placeCard() {if (!B.pin || card.style.display === 'none') return; let [sx, sy] = toScreen(B.pin.x, B.pin.z);if(B.pin.task){sx=Math.max(155,Math.min(frame.clientWidth-155,sx));sy=Math.max(card.offsetHeight+45,Math.min(frame.clientHeight-20,sy));}card.style.left = sx + 'px'; card.style.top = sy + 'px';}
+  function placeCard() {if (!B.pin || card.style.display === 'none') return; let [sx, sy] = toScreen(B.pin.x, B.pin.z);if(B.pin.outing||B.pin.inside){
+    sx=Math.max(card.offsetWidth/2+3,Math.min(frame.clientWidth-card.offsetWidth/2-3,sx));
+    sy=Math.max(card.offsetHeight+42,Math.min(frame.clientHeight-14,sy));
+  }else if(B.pin.task){sx=Math.max(155,Math.min(frame.clientWidth-155,sx));sy=Math.max(card.offsetHeight+45,Math.min(frame.clientHeight-20,sy));}card.style.left = sx + 'px'; card.style.top = sy + 'px';}
   card.querySelector('.x').addEventListener('click', () => {card.style.display = 'none'; B.pin = null; B.dirty = true;});
-  card.querySelector('.go').addEventListener('click', () => {if (B.pin) {if(B.pin.task){const task=mapTasks(ctx).find(t=>t.id===B.pin.task);if(!task){ctx.toast?.('这件事现在不能接','任务状态已更新，请重新选择');card.style.display='none';B.pin=null;B.dirty=true;return;}if(task.go()){B.pin=null;closeBig();}return;}const f = B.pin.door && ctx.doorFront ? ctx.doorFront(B.pin.x, B.pin.z, {R: 80}) : null; if (f) ctx.teleport?.(f.x, f.z, f.yaw); else ctx.teleport?.(B.pin.x, B.pin.z); B.pin = null; closeBig();}});   // 地编 2026-12-03：80 米内有登记的大门就落在门前 3 米、脸朝门
+  card.querySelector('.go').addEventListener('click', () => {if (B.pin) {
+    if(B.pin.inside){
+      if(B.district===here(ctx))B.pin.inside.go();
+      closeBig();return;
+    }
+    if(B.pin.outing){
+      if(ctx.outings.enter(B.pin.outing,B.pin.park))closeBig();
+      return;
+    }
+    if(B.pin.task){const task=mapTasks(ctx).find(t=>t.id===B.pin.task);if(!task){ctx.toast?.('这件事现在不能接','任务状态已更新，请重新选择');card.style.display='none';B.pin=null;B.dirty=true;return;}if(task.go()){B.pin=null;closeBig();}return;}const f = B.pin.door && ctx.doorFront ? ctx.doorFront(B.pin.x, B.pin.z, {R: 80}) : null; if (f) ctx.teleport?.(f.x, f.z, f.yaw); else ctx.teleport?.(B.pin.x, B.pin.z); B.pin = null; closeBig();}});   // 地编 2026-12-03：80 米内有登记的大门就落在门前 3 米、脸朝门
   // 搜索：地名 + 路名
-  const SEARCH = LABS.map(o => ({n: o.n, x: o.x, z: o.z, t: (CAT[o.cat] || CAT.other).t, rk: o.rk}));
+  const SEARCH = LABS.filter(o=>o.id!==undefined).map(o => ({n: o.n, x: o.x, z: o.z, t: (CAT[o.cat] || CAT.other).t, rk: o.rk}));
   {const seenR = new Set(); for (const r of NAMES) {if (seenR.has(r.n)) continue; seenR.add(r.n); const m = r.p[Math.floor(r.p.length / 2)]; SEARCH.push({n: r.n, x: m[0], z: m[1], t: '道路', rk: 1.5});}}
   inp.addEventListener('keydown', e => {e.stopPropagation(); if (e.key === 'Escape') {inp.value = ''; resEl.style.display = 'none'; inp.blur();} if (e.key === 'Enter') resEl.firstChild?.click();});
   inp.addEventListener('keyup', e => e.stopPropagation());
@@ -395,11 +482,29 @@ export async function makeMinimap(ctx) {
     if (!q) {resEl.style.display = 'none'; return;}
     const energySearch = (ctx.vehicleEnergy?.stations || []).filter(s => s.ready).map(s => ({n:s.name,x:s.x,z:s.z,t:s.type === 'fuel' ? '加油站' : '充电站',rk:1}));
     const taskSearch=mapTasks(ctx).map(t=>({...t,t:'任务',rk:0,task:t}));
-    const r = SEARCH.concat(energySearch,taskSearch).filter(o => o.n.includes(q)).sort((a, b) => (a.n.startsWith(q) ? 0 : 1) - (b.n.startsWith(q) ? 0 : 1) || a.rk - b.rk || a.n.length - b.n.length).slice(0, 8);
+    const featured=[];
+    for(const o of choices){
+      if(matches(o,q))featured.push({n:o.name,t:o.cat,outing:o});
+      if(o.id==='park')ctx.parks.names.forEach((name,i)=>{
+        const n='方特 · '+name;
+        const part=q.replace(/[\s·]/g,'').replace('东方神话','东方神画').replace('水世界','水上乐园');
+        if(part&&('厦门方特'+name).includes(part)){
+          const row={n,t:'直达园区',outing:o,park:i};
+          if(part.includes(name))featured.unshift(row);else featured.push(row);
+        }
+      });
+    }
+    const local=stops(B.district).filter(d=>d.n.includes(q)).map(d=>({...d,t:B.district===ctx.firstSchool?'校内':'园内'}));
+    const r = local.concat(featured,SEARCH.concat(energySearch,taskSearch).filter(o => o.n.includes(q)).sort((a, b) => (a.n.startsWith(q) ? 0 : 1) - (b.n.startsWith(q) ? 0 : 1) || a.rk - b.rk || a.n.length - b.n.length)).slice(0, 8);
     if (!r.length) {resEl.innerHTML = '<div><span>没有找到</span></div>'; resEl.style.display = 'block'; return;}
     for (const o of r) {
       const d = document.createElement('div'); d.innerHTML = `<span></span><i></i>`; d.querySelector('span').textContent = o.n; d.querySelector('i').textContent = o.t;
-      d.addEventListener('click', () => {B.cx = o.x; B.cz = o.z; B.mpp = Math.min(B.mpp, o.t === '道路' ? 2 : 1); resEl.style.display = 'none'; inp.blur(); if(o.task)showTask(o.task);else showCard(o.x, o.z, o.n, `${o.t} · ${dist(o.x, o.z)}`);});
+      d.addEventListener('click', () => {
+        resEl.style.display='none';inp.blur();
+        if(o.cat==='inside'){showInside(o);return;}
+        if(o.outing){showOuting(o.outing,o.park);return;}
+        if(B.district)mapScope(null);
+        B.cx = o.x; B.cz = o.z; B.mpp = Math.min(B.mpp, o.t === '道路' ? 2 : 1); resEl.style.display = 'none'; inp.blur(); if(o.task)showTask(o.task);else showCard(o.x, o.z, o.n, `${o.t} · ${dist(o.x, o.z)}`);});
       resEl.appendChild(d);
     }
     resEl.style.display = 'block';
@@ -412,13 +517,14 @@ export async function makeMinimap(ctx) {
   }
   let bt = 0;
   function drawBig(dt) {
+    if(B.district&&here(ctx)!==B.district)mapScope(here(ctx));
     bt -= dt;
     if (!B.dirty && bt > 0) return;
     bt = .25; B.dirty = false;
     const d = Math.min(2, devicePixelRatio || 1), Wc = Math.round(bcv.clientWidth * d), Hc = Math.round(bcv.clientHeight * d);
     if (!Wc || !Hc) return;
     if (bcv.width !== Wc || bcv.height !== Hc) {bcv.width = Wc; bcv.height = Hc;}
-    B.placed = render(bg, Wc, Hc, {cx: B.cx, cz: B.cz, mpp: B.mpp / d, rot: 0, ox: Wc / 2, oy: Hc / 2}, d, {me, big: true, maxLab: 400, maxRoad: 120, rkCap: 4, pin: B.pin});
+    B.placed = render(bg, Wc, Hc, {cx: B.cx, cz: B.cz, mpp: B.mpp / d, rot: 0, ox: Wc / 2, oy: Hc / 2}, d, {me:!B.district&&here(ctx)?null:me, big: true, maxLab: 400, maxRoad: 120, rkCap: 4, pin: B.pin});
     drawScale(); placeCard();
   }
 

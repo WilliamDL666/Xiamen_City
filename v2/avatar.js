@@ -1,4 +1,4 @@
-import {figureMaterial} from './street_twin.js?v=900';
+import {figureMaterial} from './street_twin.js?v=901';
 // ---------- 玩家自己的小人 + 步行第三人称镜头（单机一期：捏脸换装、第三人称） ----------
 // · 小人用 toy.js 的 Q 版小人（look.av → avatar_parts.js 拼），走、跑、跳、站各有简单动作，和街上行人一个风格
 // · 外观存档 xm.avatar（avatar_parts.js 的 look）；名字存 xm.profile.name；镜头存 xm.walkCam = {mode: 'third' | 'first', dist}
@@ -10,9 +10,9 @@ import {figureMaterial} from './street_twin.js?v=900';
 // 对外 ctx.avatar = {get(), set(look), mesh, snapshot(opts), profile(), setName(n), third(), setThird(on), hint(), tris(), walkCam(P, dt)}
 //   snapshot({w = 300, h = 380, bg = '#d6ebf7', frame = 'bust', look, type}) → 正脸半身照 dataURL（身份证用；frame: 'bust' 半身 / 'face' 脸 / 'full' 全身；bg: null 透明底）
 //   ctx.openCharCreate({first}) 打开捏脸换装界面（charcreate.js）；保存后发 ctx.emit('avatar', look)，改名发 ctx.emit('profile', profile)
-import {makeToy} from './toy.js?v=900';
-import {makeActorMoves} from './actor_moves.js?v=900';
-import {AV_DEFAULT, normLook, makeStage, countTris} from './avatar_parts.js?v=900';
+import {makeToy} from './toy.js?v=901';
+import {makeActorMoves} from './actor_moves.js?v=901';
+import {AV_DEFAULT, normLook, makeStage, countTris} from './avatar_parts.js?v=901';
 
 export function makeAvatar(ctx) {
   const {THREE, scene, camera, renderer} = ctx, TOY = makeToy(THREE), PI = Math.PI;
@@ -164,6 +164,8 @@ export function makeAvatar(ctx) {
   // 室内：ctx.indoor（新房子、帝景苑、双子塔、地铁、航站楼、万象城）或任一 ctx.freeZones（SM 一二期、连廊、体育馆、车厢……城市楼块碰撞让开的室内）；邮轮露天甲板除外
   let inside = false, inMode = null, inT = 9, tipN = rd('xm.viewTip') || 0;
   const isInside = P => {
+    // 校园与三园在独立步行层，室外区域也登记了 freeZones。
+    if (ctx.firstSchool?.active || ctx.parks?.active()) return false;
     if (ctx._ferry?.ride?.follow) return true;
     const ind = st(ctx.indoor); if (ind && ind.on) return true;
     for (const id in ctx.homeFlats || {}) {try {if (ctx.homeFlats[id].inside(P)) return true;} catch (e) {}}
@@ -300,7 +302,7 @@ export function makeAvatar(ctx) {
   }
 
   // ---------------- 捏脸界面入口 ----------------
-  ctx.openCharCreate = (opts = {}) => import('./charcreate.js?v=900').then(m => m.openCharCreate(ctx, opts)).catch(e => console.error('捏脸界面', e));
+  ctx.openCharCreate = (opts = {}) => import('./charcreate.js?v=901').then(m => m.openCharCreate(ctx, opts)).catch(e => console.error('捏脸界面', e));
   const titleGone = () => !document.getElementById('load') && !document.getElementById('xtitle');
   {const iv = setInterval(() => {
     if (!titleGone()) return; clearInterval(iv);

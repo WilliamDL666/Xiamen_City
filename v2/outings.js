@@ -1,0 +1,159 @@
+// 城市地图只标真实可达的入口。独立校园和三园的地图在各自的步行场景内绘制。
+export function outings(ctx,walkAt){
+  const school=ctx.atlas?.sites.find(s=>s.id==='one'),parks=ctx.parks;
+  const station=ctx.metro?.stations.find(s=>s.name==='镇海路')||ctx.metro?.stations[0];
+  const exit=station?.ENTS.find(e=>e.ref==='1')||station?.ENTS[0];
+  const choices=[];
+  if(school&&ctx.firstSchool){
+    const {x,z}=school.land;
+    choices.push({id:'school',name:'厦门一中 · 思明校区',short:'厦门一中',tag:'中',cat:'校园',color:'#196c69',
+      x,z,landing:school.land,art:'wy_campus',action:'进入校园',via:'文园路校门',
+      aliases:['福建省厦门第一中学','厦门市第一中学','厦门第一中学','一中','厦门1中','文园路一中','文园路校门'],
+      info:'从文园路校门进入。初中部在左边，高中部在右边，进校后打开地图可以选教学楼、食堂和田径场。',
+      hint:'到文园路校门，按 F 进入厦门一中。'});
+  }
+  if(parks&&exit&&ctx.metroRide){
+    const via=station.name+'站 '+exit.ref+' 号口';
+    choices.push({id:'park',name:'厦门方特 · 三园',short:'方特三园',tag:'园',cat:'游戏专线',color:'#944477',
+      x:exit.x,z:exit.z,landing:{x:exit.stand[0],z:exit.stand[1],yaw:exit.yaw},art:'ft_parks',
+      action:'乘专线去方特',via,
+      aliases:['厦门方特旅游区','方特乐园','方特专线','方特站','方特游乐园','同安方特','中洲岛','东方神话','水世界','游乐场',...parks.names.map(n=>'厦门方特'+n)],
+      info:'梦幻王国、东方神画、水上乐园都在中洲岛。地图标的是'+via+'，也可以在任一地铁闸机选「方特 · 三园」。',
+      hint:'进入地铁站，到闸机按 F 选「方特 · 三园」。'});
+  }
+  function enter(o,k=-1){
+    if(!o)return false;
+    if(parks?.modal()){ctx.toast('请先结束当前行程或项目');return false;}
+    if(choices.some(d=>d.via===ctx.quests?.nav?.n))ctx.quests.navTo(null);
+    if(o.id==='park'&&parks.active()){
+      parks.go(k);
+      return true;
+    }
+    if(o.id==='school'&&ctx.firstSchool.active){
+      ctx.firstSchool.goto(0,125);
+      return true;
+    }
+    const {x,z,yaw}=o.landing;
+    if(ctx.metroRide?.R.aboard)ctx.metroRide.leave();
+    walkAt(x,z,yaw);
+    if(o.id==='school'){
+      ctx.firstSchool.open(0,125);
+      ctx.toast('厦门一中 · 思明校区','点右上角小地图或按 M，查看校内地图');
+    }else parks.depart(false,station,k);
+    return true;
+  }
+  function action(o,k=-1){
+    if(o.id==='school'&&ctx.firstSchool.active)return '回到校门';
+    if(o.id==='park'&&parks.active())return k<0?'回三园广场':'进入'+parks.names[k];
+    return o.action;
+  }
+  return {choices,enter,action};
+}
+
+export function matches(o,q){
+  const norm=t=>t.replace(/[ ·　]/g,'');
+  const key=norm(q);
+  return [o.name,o.short,...o.aliases].some(n=>norm(n).includes(key));
+}
+
+// 将专线标签错开地铁口，不让站名覆盖可点击区域。
+export function drawOutings(g,choices,proj,dpr,width,height,big,selected){
+  const hits=[];
+  g.save();
+  for(const o of choices){
+    const [x,y]=proj(o.x,o.z);
+    if(x<0||x>width||y<0||y>height||o===selected)continue;
+    const label=big?(o.id==='park'?'方特三园 · 专线':o.short):o.short;
+    g.font='900 '+(big?14:11)*dpr+'px "Microsoft YaHei", sans-serif';
+    const w=g.measureText(label).width+(big?37:17)*dpr,h=(big?32:21)*dpr;
+    const cx=Math.max(w*.5+3*dpr,Math.min(width-w*.5-3*dpr,x));
+    const cy=y+(y>h+36*dpr?-1:1)*(h*.5+(big?32:22)*dpr);
+    g.lineWidth=2*dpr;g.strokeStyle=o.color;g.fillStyle=o.color;
+    g.beginPath();g.moveTo(x,y);g.lineTo(cx,cy);g.stroke();
+    g.beginPath();g.arc(x,y,4*dpr,0,Math.PI*2);g.fill();
+    g.strokeStyle='#fff';g.stroke();
+    const x0=cx-w*.5,y0=cy-h*.5;
+    g.beginPath();g.roundRect(x0,y0,w,h,h*.5);g.fill();g.stroke();
+    g.textBaseline='middle';g.fillStyle='white';g.textAlign='center';
+    g.fillText(label,cx+(big?9:0)*dpr,cy+.6*dpr);
+    if(big){
+      g.beginPath();g.arc(x0+16*dpr,cy,9*dpr,0,Math.PI*2);g.fill();
+      g.fillStyle=o.color;g.font='900 '+12*dpr+'px "Microsoft YaHei"';
+      g.fillText(o.tag,x0+16*dpr,cy+.6*dpr);
+    }
+    const it={n:o.name,x:o.x,z:o.z,cat:'outing',outing:o};
+    hits.push({it,x0,y0,x1:x0+w,y1:y0+h});
+    if(o.id==='school')hits.push({it,x0:x-7*dpr,x1:x+7*dpr,y0:y-7*dpr,y1:y+7*dpr});
+  }
+  g.restore();
+  return hits;
+}
+
+export function shortcuts(parent,choices,choose){
+  const holder=document.createElement('div');
+  holder.className='outingLinks';
+  for(const o of choices){
+    const b=document.createElement('button'),i=document.createElement('i');
+    b.type='button';b.dataset.outing=o.id;i.style.background=o.color;i.textContent=o.tag;
+    b.append(i,o.short);b.onclick=()=>choose(o);holder.append(b);
+  }
+  if(choices.length)parent.append(holder);
+}
+
+export const outingStyle=`
+.outingLinks{display:flex;gap:7px;margin:9px 0 1px;align-items:center}
+.outingLinks button,#bigmap .card .lead{background:var(--ui-hi,#fff8e8);border:2px solid var(--ui-rim,#f8daab);color:var(--ui-ink,#523826);box-shadow:0 2px 0 var(--ui-rim2,#cfac89);font:900 14px var(--ui-font,sans-serif);border-radius:24px;display:inline-flex;align-items:center;justify-content:center;padding:4px 12px 4px 6px;min-height:38px;gap:5px;cursor:pointer;white-space:nowrap}
+.outingLinks i{color:white;font:900 13px/23px var(--ui-font,sans-serif);width:23px;border-radius:50%}
+.outingLinks button:hover,#bigmap .card .lead:hover{border-color:var(--ui-orange,#ff814e)}
+.outingLinks button:active{transform:translateY(2px);box-shadow:none}
+#guide .hd .outingLinks{justify-content:center}
+#guide .hd .outingLinks button{font-size:13px;padding-right:8px}
+#bigmap .card .lead{padding:4px 12px;margin-left:7px;font-size:13px}
+#bigmap .card .lead[hidden],#bigmap .card img[hidden]{display:none}
+#bigmap .card .cover{width:100%;object-fit:cover;border-radius:12px;height:118px;margin:0 0 7px;display:block}
+#bigmap .frame>.search{z-index:3}
+#bigmap .search .res{max-height:54dvh;overflow-y:auto}
+#bigmap .frame .card.feature{width:260px;z-index:2}
+#bigmap .card.feature .go{padding:0 14px!important}
+#bigmap .card.feature .x{background:#fff;color:#384359;box-shadow:0 1px 4px #25282f38}
+#bigmap .frame .card .cover[hidden]{display:none}
+#bigmap .frame .card.feature p{margin-bottom:10px}
+#bigmap .frame .card.feature .go,#bigmap .card.feature .lead{min-height:40px}
+#bigmap .frame .card.feature .go{font-size:14px!important}
+#bigmap .frame [data-bus-map]{right:79px!important}
+#bigmap .frame.localMap .tip,#bigmap .frame.localMap [data-bus-map]{display:none}
+body:has(#bigmap.on) .park-directory,body:has(#guide:not(.off)) .park-directory,body:has(#gcard.trip[style*="block"]) .park-directory{display:none!important}
+#bigmap .btns button[data-z="zone"]{white-space:nowrap;line-height:1.1!important;font-size:14px!important;letter-spacing:0}
+#bigmap .frame.localMap .ttl{white-space:nowrap}
+#bigmap .frame.localMap .outingLinks{display:none}
+#bigmap .search:has(.res[style*="block"]) .outingLinks{display:none}
+#gcard.trip{z-index:22;max-height:86dvh;overflow:auto;box-sizing:border-box}
+#gcard.trip .bt button[data-a="next"]{display:none}
+@media(max-width:960px){
+ #bigmap .frame .ttl{display:none}
+ #bigmap .frame>.search{width:min(302px,calc(100% - 84px))!important}
+ #gcard.trip{left:50%!important;right:auto!important;top:50%!important;bottom:auto!important;transform:translate(-50%,-50%);width:min(340px,94vw)!important}
+}
+@media(max-height:610px){
+ #bigmap .frame .card.feature .cover,#gcard.trip .pic{display:none}
+ #bigmap .frame>.search{width:min(239px,calc(100% - 84px))!important}
+ #bigmap .search .outingLinks{gap:4px}
+ #bigmap .search .outingLinks button{font-size:12px;padding-right:7px}
+}
+@media(max-height:475px){
+ #bigmap .frame .btns{bottom:14px!important;gap:7px!important}
+ #bigmap .frame .btns button{width:44px!important;height:44px!important;line-height:38px!important}
+ #bigmap .frame .card.feature{z-index:4}
+ #guide:not(.off){top:6px!important;bottom:6px!important;max-height:96dvh!important}
+ #bigmap .frame .tip{display:none}
+}
+@media(max-width:540px){
+ #bigmap .frame [data-bus-map]{right:auto!important;left:16px;top:auto!important;bottom:54px}
+}
+@media(max-width:450px){
+ #bigmap .frame .tip{display:none}
+ #bigmap .frame .card.feature{width:min(258px,75vw)}
+ #bigmap .frame>.search{left:10px!important}
+ #bigmap .frame .outingLinks button{padding-right:8px;font-size:13px}
+}
+`;
