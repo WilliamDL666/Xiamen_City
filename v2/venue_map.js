@@ -57,7 +57,11 @@ export function localPlan(ctx,s,g,W,H,v,dpr,proj,big){
     rect(0,88,21,29,ink,3);
     for(const sign of [-1,1])for(let k=0;k<6;k++)rect(sign*(27+k*15.4),-46,15,10,'#e8a474',2);
   }else{
-    rect(0,0,s.w*2-5,s.d*2-4,sand,5);
+    for(const [x,z,w,d] of s.plan.lanes)rect(x,z,w,d,sand,1);
+    for(const [x,z,rx,rz] of s.plan.water){
+      g.fillStyle='#37afbc';g.beginPath();g.ellipse(x,z,rx,rz,0,0,Math.PI*2);g.fill();
+      rect(x,z,11,11,'#ffe994',5.5);
+    }
     for(const d of park.catalog[index]){
       rect(d.x,d.z,41,38,index===2?'#83d8ef':'#b1d793',4);
       rect(d.x,d.z,22,22,d.c,11);

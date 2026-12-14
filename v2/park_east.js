@@ -1,6 +1,5 @@
 // 传统题材由原创灯谜、剪影和场景构件表现，独立保存每馆记录。
-import {parkLand} from './park_rides.js?v=905';
-import {pagoda} from './park.js?v=905';
+import {parkLand} from './park_rides.js?v=906';
 const list=[
   ['丛林飞龙','rail'],['穿越火焰山','rail'],['女娲补天','stage','石虹云'],['神州塔','tower'],
   ['九州神韵','stage','河山海'],['梁山伯与祝英台','stage','书花蝶'],['梨园游记','stage','锣鼓笛'],['缤纷华夏','stage','衣舞歌'],
@@ -40,15 +39,12 @@ export function oriental(ctx){
         for(let j=0;j<12;j++){
           const a=j*2.37,u=x+sd*(7+Math.sin(a)*2.3),v=z+Math.cos(a)*3;
           if(i===1)q.turn(u,0,v,[[2.4,0,red],[2.01,j*.4,'#ef5a23'],[.96,3+j*.49,gold],[0,4+j*.54,'#f89836']],6);
-          else if(i===0)q.tree(u,v,6+j*.91);
+          else if(i===0)q.tree(x+(u-x)*.61,v,5+j*.42);
         }
       }
     }
     if(k==='tower'){
       for(let j=1;j<=4;j++)q.turn(x,j*4,z,[[0,0,red],[1.6,0,cream],[1.88,.4,ink],[1.54,.77,ink]],8);
-    }
-    if(!i){
-      for(const sd of [-1,1])for(let j=0;j<5;j++)pagoda(q,sd*106,-108+j*49,3,3.32);
     }
   });
 }

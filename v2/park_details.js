@@ -1,5 +1,5 @@
 // 园内近景。静态轮廓和机械结构分开，游客进入相邻街区后才绘制细节。
-import {fitout} from './arcade_kit.js?v=905';
+import {fitout} from './arcade_kit.js?v=906';
 const red='#b9353b',coral='#f87547',sun='#ffbe43',cream='#fff1cc',blue='#276bb2',mint='#27807b',ink='#22385a',oak='#994924';
 const tau=Math.PI*2,{sin,cos}=Math;
 export function backstage(q,d,m){
@@ -152,17 +152,17 @@ export function backstage(q,d,m){
     }
   }
   if(k==='rail'||k==='fly'){
-    m.box(0,.39,1.18,1.73,.52,.29,c);m.box(0,.9,1.165,1.69,.054,.36,sun);
+    m.box(0,.39,1.18,1.73,.26,.29,c);m.box(0,.64,1.165,1.69,.054,.36,sun);
     for(const s of [-1,1]){
       m.box(s*.84,.453,0,.108,.167,2.45,cream);
-      m.oval(s*.49,.72,1.31,.17,.107,.11,'#fff7b5',6);
+      m.oval(s*.49,.55,1.31,.17,.107,.11,'#fff7b5',6);
       m.beam(s*.36,1.217,-.33,s*.36,.9,.46,.052,ink,7);
     }
     m.box(0,.898,.478,.815,.073,.088,ink);
   }
   if(n===0&&k==='rail'){
     for(let j=0;j<7;j++){
-      const a=j*tau/7,v=cos(a)*4.44,u=sin(a)*4.44;
+      const a=j*tau/7,v=cos(a)*3.62,u=sin(a)*3.62;
       if(i===0||i===1){
         t(u,0,v,.52,6.31,ink,7);
         for(let k=0;k<3;k++)t(u,5.328+k*.34,v,.61,.18,k===1?cream:c,7);
