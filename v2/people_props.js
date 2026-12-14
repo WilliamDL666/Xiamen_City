@@ -1,6 +1,6 @@
 // 两套人物共用道具与按键检查。道具从骨骼读取握点，伞和纸袋保持竖直。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {nearbyShopBusy} from './nearby_shops.js?v=899';
+import {nearbyShopBusy} from './nearby_shops.js?v=900';
 
 export const textTarget = e => e.ctrlKey || e.altKey || e.metaKey || e.target?.closest?.('input,textarea,select,[contenteditable]');
 

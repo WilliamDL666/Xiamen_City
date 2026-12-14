@@ -206,8 +206,19 @@ export function smExterior(ctx,m,name,campaign){
     // 白色菱形折板筒体，吊顶内缩，上下收边。分段开口让出玻璃门厅及背面的连廊。
     curve(39.14,23.3,18.6,-Math.PI,Math.PI,facets);
     for(const s of [-1,1]){
-      curve(39.14,9.95,8.19,s===1?.312:-2.99,s===1?2.99:-.312,facets);
-      curve(38.5,3.06,5.68,s===1?.321:-2.91,s===1?2.91:-.321,arcGlass);
+      // 西北侧弧面让出首层大门和三层红楼天桥，北面留蓝楼出入口。
+      if(s===1){
+        curve(39.14,9.95,8.19,.312,2.937,facets);
+        curve(38.5,3.06,5.68,.321,2.91,arcGlass);
+      }else{
+        const a=-Math.PI*2/3;
+        curve(39.14,9.95,8.19,-2.99,a-.077,facets);
+        curve(39.14,9.95,8.19,a+.077,-.312,facets);
+        curve(39.14,8.09,4.47,a-.077,a+.077,facets);
+        curve(38.5,3.06,5.68,-2.91,a-.065,arcGlass);
+        curve(38.5,3.06,5.68,a+.065,-.321,arcGlass);
+        curve(38.5,4.93,1.96,a-.065,a+.065,arcGlass);
+      }
     }
     ring(39.27,32.76,.72,.61,ivory);
     ring(39.27,32.28,.17,.59,'#fff0cf',true);
@@ -215,7 +226,7 @@ export function smExterior(ctx,m,name,campaign){
     ring(39.5,6.38,.13,.57,'#ffe9be',true,-2.92,2.92);
     for(let j=0;j<40;j++){
       const a=.345+j*(Math.PI-.61)/39;
-      for(const s of [-1,1])box(38.68*Math.sin(a)*s,2.96,38.68*Math.cos(a),.17,5.8,.39,steel,a*s);
+      for(const s of [-1,1])if(!(s<0&&Math.abs(a-2*Math.PI/3)<.08))box(38.68*Math.sin(a)*s,2.96,38.68*Math.cos(a),.17,5.8,.39,steel,a*s);
     }
     for(const s of [-1,1])ring(39.55,17.2+5.11*s,.38,.79,deep,false,-1.003,-.477);
     for(const a of [-.995,-.485])box(39.5*Math.sin(a),17.2,39.5*Math.cos(a),.44,10.42,.81,deep,a);

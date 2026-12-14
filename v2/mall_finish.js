@@ -102,7 +102,7 @@ float mfSpot(vec2 w, float blur) {            // 商场本地坐标 → 筒灯�
       }
     });
     stat.malls.push(name);
-    if (name !== 'sm_bridge_in') import('./mall_motion.js?v=899').then(mod => {
+    if (name !== 'sm_bridge_in') import('./mall_motion.js?v=900').then(mod => {
       stat[name + 'Facade'] = mod.makeMallMotion(ctx, ctx[c.key], name);
     }).catch(e => console.warn('商场外立面', name, e));
     {const PUB = {   // 第 ④ 批公共区（地编 12-12）：座椅绿植、导视牌、中庭悬挂装置 / 节日堆头、逛街的人
@@ -113,10 +113,10 @@ float mfSpot(vec2 w, float blur) {            // 商场本地坐标 → 筒灯�
         ok: (lx, lz) => {const r = Math.hypot(lx, lz); return r >= 11.8 && r <= 15.8;}, atria: [{x: 0, z: 0, rx: 10, rz: 10, top: 19.6, low: 8.4, n: 48, r: .3, }]},
     }[name];
     if(PUB && ctx[CFG[name].key]?.space) {PUB.atria = []; PUB.stands = [];}
-    if (PUB) import('./mall_public.js?v=899').then(mp => {try {stat[PUB.name + 'Public'] = mp.makeMallPublic(ctx, ctx[CFG[name].key], PUB);} catch (e) {console.warn('商场公共区', name, e);}}).catch(e => console.warn('商场公共区', e));}
-    if (name === 'mixc_in') import('./mall_dress_glass.js?v=899').then(md => {const r = md.dressByGlass(ctx, ctx.mixcIn, {name: 'mixc', pillar: 'marble', trim: 'gold', env: E, grayFloor: .62, reflK: 1.6, marbleFloor: true, band: true}); stat.mixcDress = r;}).catch(e => console.warn('万象城店面装饰', e));   // 第 ④ 批：万象城（米白大理石柱 + 香槟金）
-    if (name === 'sm2_in') import('./mall_dress_glass.js?v=899').then(md => {const r = md.dressByGlass(ctx, ctx.sm2In, {name: 'sm2', pillar: 'stone', trim: 'steel', env: E, grayFloor: .62}); stat.sm2Dress = r;}).catch(e => console.warn('SM 二期店面装饰', e));   // 第 ③ 批：二期店面（浅色石材柱）
-    if (name === 'sm_in') import('./mall_dress_sm.js?v=899').then(md => {stat.smDress = md.dressSm(ctx, {...ctx.smIn, env: E}); if (stat.smDress) stat.smDress = {units: stat.smDress.units, tris: stat.smDress.tris, signs: stat.smDress.signs};}).catch(e => console.warn('SM 店面装饰', e));   // 第 ② 批
+    if (PUB) import('./mall_public.js?v=900').then(mp => {try {stat[PUB.name + 'Public'] = mp.makeMallPublic(ctx, ctx[CFG[name].key], PUB);} catch (e) {console.warn('商场公共区', name, e);}}).catch(e => console.warn('商场公共区', e));}
+    if (name === 'mixc_in') import('./mall_dress_glass.js?v=900').then(md => {const r = md.dressByGlass(ctx, ctx.mixcIn, {name: 'mixc', pillar: 'marble', trim: 'gold', env: E, grayFloor: .62, reflK: 1.6, marbleFloor: true, band: true}); stat.mixcDress = r;}).catch(e => console.warn('万象城店面装饰', e));   // 第 ④ 批：万象城（米白大理石柱 + 香槟金）
+    if (name === 'sm2_in') import('./mall_dress_glass.js?v=900').then(md => {const r = md.dressByGlass(ctx, ctx.sm2In, {name: 'sm2', pillar: 'stone', trim: 'steel', env: E, grayFloor: .62}); stat.sm2Dress = r;}).catch(e => console.warn('SM 二期店面装饰', e));   // 第 ③ 批：二期店面（浅色石材柱）
+    if (name === 'sm_in') import('./mall_dress_sm.js?v=900').then(md => {stat.smDress = md.dressSm(ctx, {...ctx.smIn, env: E}); if (stat.smDress) stat.smDress = {units: stat.smDress.units, tris: stat.smDress.tris, signs: stat.smDress.signs};}).catch(e => console.warn('SM 店面装饰', e));   // 第 ② 批
   };
 
   let t = 0;

@@ -1,8 +1,8 @@
 // 红楼二、四层和蓝楼一、二层，所有坐标以二期圆楼为原点。蓝楼影厅跨层，顶层不另铺地坪。
-import {fitout} from './arcade_kit.js?v=899';
-import {makeFolk} from './toyfolk.js?v=899';
-import {kiosk} from './sm_kiosk.js?v=899';
-import {MENUS} from './mall_act.js?v=899';
+import {fitout} from './arcade_kit.js?v=900';
+import {makeFolk} from './toyfolk.js?v=900';
+import {kiosk} from './sm_kiosk.js?v=900';
+import {MENUS} from './mall_act.js?v=900';
 const ink='#233352',latte='#efd0a8',cream='#fff1d8',gold='#de9b49',red='#ac3934',blue='#256395',wood='#88513c';
 export function wings(ctx,host,base,LV,Y0,toL){
   const T=ctx.THREE,spots=[],levels=[];
@@ -104,7 +104,7 @@ export function wings(ctx,host,base,LV,Y0,toL){
     for(let i=0;i<3;i++)tables(-6.5+i*18.5,-86,4);
     salon(-4,-79);salon(25,-79);atrium(11,-79,.84);
     for(const i of [-1,1]){
-      const x=15+13*i;
+      const x=i<0?-.98:28;
       trim(x,-55,6.94,8.03);tables(x,-54.52,2);
       for(const z of [-64,-50])salon(x,z);
     }
@@ -258,7 +258,7 @@ export function wings(ctx,host,base,LV,Y0,toL){
     box(-16.19,3.46,0,.093,.055,8.58,'#ffce7c');
     sign(-16.18,3.61,0,7.3,.68,'L'+(k+1)+'    金宝石    ·    直达电梯',face,ink);
     if(k<3){
-      for(let i=0;i<6;i++){
+      for(let i=0;i<(k===0?3:6);i++){
         const z=-29.2-2.89*i;
         for(const d of [-1,1]){
           box(5+d*2.226,.072,z,.119,.817,2.92,k%2?ink:blue);
@@ -267,7 +267,7 @@ export function wings(ctx,host,base,LV,Y0,toL){
         }
         box(5,3.048,z,4.49,.091,.148,wood);box(5,3.0,z,3.76,.07,.064,'#fff1c1');
       }
-      sign(5,2.52,-32,3.61,.47,['蓝宝石   ·   海岸食集','天桥   ·   前往一期','影城   ·   电玩城'][k]);
+      sign(5,2.52,-32,3.61,.47,['广场出口   ·   蓝宝石','天桥   ·   前往一期','影城   ·   电玩城'][k]);
       box(5,2.50,-32.08,3.64,.52,.115,ink);
       for(const x of [3.54,6.46])q.tube(x,y+2.97,-32.08,.016,.55,gold);
     }

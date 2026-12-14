@@ -1,6 +1,6 @@
-import {promenade} from './mall_promenade.js?v=899';
-import {mallSpace, renew} from './mall_space.js?v=899';
-import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal, leaves, exhibit} from './mall_refine.js?v=899';
+import {promenade} from './mall_promenade.js?v=900';
+import {mallSpace, renew} from './mall_space.js?v=900';
+import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal, leaves, exhibit} from './mall_refine.js?v=900';
 // ---------- 厦门 SM 新生活广场（二期）金色圆楼里面：4 层通高中庭（生图建模 2026-12-10，总策划）----------
 // 外壳：raw/mall_build/b_sm2.py → assets/tripo/out/sm2.glb（原点 = 包围盒底面中心，金色圆楼圆心在本地 (24.5, 8.7)，正门朝本地 +z）。接口和 sm_in.js 一样：makeSm2In(ctx, {x, z, face, y})
 // 照 docs/会话笔记/SM室内参考.md 第 3 张照片（用户实拍）：
@@ -11,13 +11,14 @@ import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal, le
 //   扶梯湾：后面（−w）三段店面让出来，x −12～12、w −27.5～−11.4；剪刀扶梯沿 w 走：L1→L2、L3→L4 在 x −6，L2→L3 在 x 0
 //   直达电梯（v2/lift.js）：左边（−x）那段店面，两部，L1～L4 每层停
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeLifts} from './lift.js?v=899';
-import {makeMallAct} from './mall_act.js?v=899';   // 12-10 店里能交互
-import {buildSm2More, SM2_BRIDGE} from './sm2_more.js?v=899';   // 能进的店、蓝楼影城电玩城、红楼美食街、天桥通道（12-10）
+import {makeLifts} from './lift.js?v=900';
+import {makeMallAct} from './mall_act.js?v=900';   // 12-10 店里能交互
+import {buildSm2More, SM2_BRIDGE} from './sm2_more.js?v=900';   // 能进的店、蓝楼影城电玩城、红楼美食街、天桥通道（12-10）
 
 const RCX = 24.5, RCZ = 8.7;                                  // 12-10 第三轮重摆以后的新外壳（老的是 27.9, 11）                                   // 圆心在外壳本地坐标里的位置
-import {wings} from './sm_wings.js?v=899';
-import {galleria} from './sm_galleria.js?v=899';
+import {courtyard} from './sm_court.js?v=900';
+import {wings} from './sm_wings.js?v=900';
+import {galleria} from './sm_galleria.js?v=900';
 const LV = [.05, 5.25, 10.45, 15.65], TOP = 21.4, NAMES = ['L1', 'L2', 'L3', 'L4'];
 const ceilY = k => (k < 3 ? LV[k + 1] - .55 : 20.3);
 const RV = 11, RS = 17, AP = RS * Math.cos(Math.PI / 12), RW = 36.5;   // 中庭洞、店面十二边形顶点半径、边心距、外墙内侧
@@ -57,6 +58,7 @@ export function makeSm2In(ctx, P0 = {}) {
   const DEC = [];
   let lift = null, lifts2 = [];
 
+  const yard=courtyard(ctx,inner,BASE,toL,Y0,RCX,RCZ);
   const south=galleria(T,inner,BASE,true),wing=wings(ctx,inner,BASE,LV,Y0,toL);
   function surfaces(x, z) {const [lx, lz] = toL(x, z); const dh = inDH(lx, lz); if (!dh && !inShell(lx, lz)) return null;
     const out = []; wing.heights(lx,lz,out);if(south.inHall(lx,lz))out.push(Y0+LV[0]); if (dh) out.push(Y0 + dhY(lz));
@@ -66,7 +68,10 @@ export function makeSm2In(ctx, P0 = {}) {
     for (const h of more.heights(lx, lz)) out.push(Y0 + h);
     return out.length ? out : null;}
   function surface(x, z, yNow) {const s = surfaces(x, z); if (!s) return null; let b = null; for (const h of s) if (h <= yNow + .7 && (b === null || h > b)) b = h; return b;}
-  function blocker(x, z, y) {const [lx, lz] = toL(x, z); if (!inShell(lx, lz)) return false; const yr = y - Y0; if (yr > TOP + 1 || yr < -2) return false;
+  function blocker(x, z, y) {const [lx, lz] = toL(x, z); const yr = y - Y0;
+    const inDoor=yard.block(lx,lz,yr);
+    if(inDoor!==null)return inDoor;
+    if(!inShell(lx,lz))return false; if (yr > TOP + 1 || yr < -2) return false;
     if (inDH(lx, lz) && yr < LV[0] + 3) return false;
     if(Math.abs(yr-LV[0])<1.6&&south.inHall(lx,lz))return south.blocked(lx,lz);
     for (const L of [lift, ...lifts2]) {const b = L.block(lx, lz, yr); if (b !== null) return b;}
@@ -101,7 +106,7 @@ export function makeSm2In(ctx, P0 = {}) {
   const paintM = MS({vertexColors: true, roughness: .18, metalness: .55, emissive: '#2a2a2a', emissiveIntensity: .3}, 1.2);   // 展车车漆
   const stepTex = (() => {const [c, g] = cv(64, 64); g.fillStyle = '#26282b'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#383b3f'; for (let x = 2; x < 64; x += 6) g.fillRect(x, 0, 3, 64); g.fillStyle = '#e8c23a'; g.fillRect(0, 0, 64, 5); g.fillRect(0, 0, 4, 64); g.fillRect(60, 0, 4, 64); return ctex(c);})();
   const stepM = MS({map: stepTex, metalness: .6, roughness: .35});
-  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=899'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;
+  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=900'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;
   const inM = new T.MeshBasicMaterial({map: inT, color: '#f4f6f8', side: T.DoubleSide}); inM.userData.toy = true;
   const GEN = [['女装', 7], ['鞋包', 9], ['运动', 15], ['童装', 7], ['眼镜', 3], ['美妆', 13], ['数码', 12], ['奶茶', 11], ['面包', 2], ['咖啡', 6], ['火锅', 14], ['书店', 10], ['家居', 9], ['玩具', 0], ['银饰', 8], ['甜品', 1]];
   const NROW = GEN.length, RH = 128;
@@ -291,7 +296,15 @@ export function makeSm2In(ctx, P0 = {}) {
 tris += space?.tris || 0;
 for (const [m, arr] of BK) {const g = mergeGeometries(arr); if (!g) {console.warn('SM2：合并失败', m); continue;} g.applyMatrix4(BASE); g.computeBoundingSphere(); const o = new T.Mesh(g, m); if (m.transparent) o.renderOrder = 2; inner.add(o); tris += g.attributes.position.count / 3;}
   for (const s of ESTEPS) tris += s.m.geometry.attributes.position.count / 3;
-  (ctx.surfaces = ctx.surfaces || []).push((x, z, y) => surface(x, z, y));
+  (ctx.surfaces = ctx.surfaces || []).push((x, z, y) => {
+    const h=surface(x,z,y);
+    // 传送只把广场地面当落点。站在桥下仍是室外，走到楼上才进入商场。
+    if(h===null&&y<Y0+3){
+      const [a,b]=toL(x,z);
+      if(yard.block(a,b,0)===false)return ground(x,z);
+    }
+    return h;
+  });
   (ctx.blockers = ctx.blockers || []).push(blocker);
   (ctx.freeZones = ctx.freeZones || []).push((x, z, y) => {const [lx, lz] = toL(x, z); return (inShell(lx, lz) || inDH(lx, lz)) && y < Y0 + TOP;});
   const wdx = sn, wdz = cs;   // 本地 +w 的世界方向
@@ -299,6 +312,7 @@ for (const [m, arr] of BK) {const g = mergeGeometries(arr); if (!g) {console.war
   const anim = t => {for (const s of ESTEPS) {const ph = ((t * .5 * s.dir) % s.sx + s.sx) % s.sx - s.sx / 2; s.m.position.set(wdx * s.s * ph, ph / s.sx * s.sy, wdz * s.s * ph);}};
   const [CX, CZ] = toW(0, 0); let vis = null, opened = 0, oT = 0;
   (ctx.onFrame = ctx.onFrame || []).push(dt => {const c = ctx.camera && ctx.camera.position; if (!c) return; const near = Math.hypot(c.x - CX, c.z - CZ) < 260; if (near !== vis) {vis = near; inner.visible = near;} if (!near) return;
+    yard.update(dt);
     wing.update();
     anim(ctx.U && ctx.U.uTime ? ctx.U.uTime.value : performance.now() / 1000);
     if (opened < 2 && (oT -= dt || 0) <= 0) {oT = 2; if (openVest()) opened++;}});
