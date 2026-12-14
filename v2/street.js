@@ -1,10 +1,11 @@
 // 街景：人行道抬高 + 路缘石、树池、街具、红绿灯、公交站（真实站名）、路边停车、车流、行人
-import {sharedFaces,crowdShader,distantWalker} from './street_twin.js?v=912';
-import {streetPeople} from './street_people.js?v=912';
-import {refinedStreet,graniteCurb} from './street_finish.js?v=912';
+import {sharedFaces,crowdShader,distantWalker} from './street_twin.js?v=913';
+import {pedestrianImpacts} from './pedestrian_impact.js?v=913';
+import {streetPeople} from './street_people.js?v=913';
+import {refinedStreet,graniteCurb} from './street_finish.js?v=913';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=912';
-import {makeLooks} from './looks.js?v=912';
+import {makeToy} from './toy.js?v=913';
+import {makeLooks} from './looks.js?v=913';
 
 export async function makeStreet(ctx, onp) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL} = ctx;
@@ -188,7 +189,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   const CARG = {};
   for (const n of new Set(CARN)) {const [k, col] = CDEF[n]; const g = mergeGeometries(TOYS.bake(TOYS.vehicle(k, col))); CARG[n] = {g, mat: carMat};}
   // 生图建模（汽车第二批）：街上车流换成 assets/cars 的街车模型（street_cars.js：每款近 / 远两档实例化、BRT 高架、观光车、共享单车）；模型读好之前先用上面的玩具车
-  const SCAR = (await import('./street_cars.js?v=912')).makeStreetCars(ctx, {ST, ground});
+  const SCAR = (await import('./street_cars.js?v=913')).makeStreetCars(ctx, {ST, ground});
   Object.assign(CLEN, SCAR.CLEN);
   onp?.(.3);
   // 路边停车（每块近景）
@@ -264,6 +265,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
       {const D = ctx.drive; if (D && (D.S.on || D.parked)) {const dx = D.S.x - c.x, dz = D.S.z - c.z, fw = dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw), sd = Math.abs(dx * Math.cos(c.yaw) - dz * Math.sin(c.yaw)); if (fw > 0 && fw < 16 && sd < 2.4) gap = Math.min(gap, fw - 3);}}   // 玩家的车挡在前面：跟着停
       const target = gap < 9 ? 0 : gap < 20 ? c.l.v * .4 : c.l.v * (c.vm || (c.vm = rr(.75, 1.05)));
       c.v += (target - c.v) * Math.min(1, dt * (target < c.v ? 4 : 1));
+      if (impacts.avoidTraffic(c,CLEN[c.t]||3.3)) c.v=0;
       c.s += c.v * dt;
       // 玩法设计 12-03：堵着不动超过 10 秒、又离玩家 12 米以外（不会在眼前凭空消失）→ 收掉，空出来的名额在别处重新放一辆
       c.stuck = c.v < .3 ? (c.stuck || 0) + dt : 0;
@@ -360,6 +362,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   const pedMid = pedIM(pedMidGeo, pedMatT, true), pedFar = pedIM(pedFarGeo, pedMatT, false);
   for (const m of [pedMid, pedFar]) {if(sharedFaces)m.geometry.setAttribute('aPerson',new THREE.InstancedBufferAttribute(new Float32Array(NPED),1));m.setColorAt(0, PEDC[0]); m.instanceColor.setUsage(THREE.DynamicDrawUsage);}
   const peds = []; ctx.peds = peds;
+  const impacts=ctx.streetImpacts=pedestrianImpacts(ctx,peds);
   PP.forEach((path,index)=>{path.streetId=index;});
   const people=streetPeople(ctx,PEDV,peds,posAt,pedMesh);
   if(people&&sharedFaces)PL.near=35;
@@ -374,20 +377,25 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   function pedsUpdate(dt, f) {
     const R = 220;
     const NT = Math.round(NPED * Math.max(.2, Math.min(1, ctx.pedK ?? 1)));   // 地编 天气：下雨路人少（weather.js 设 ctx.pedK），先去掉离镜头 80 米外的
-    for (let i = peds.length - 1; i >= 0; i--) {const d = Math.hypot(peds[i].x - f.x, peds[i].z - f.z); if (d > R + 40 || (peds.length > NT && d > 80)) {people?.remove(peds[i]);peds.splice(i, 1);}}
+    for (let i = peds.length - 1; i >= 0; i--) {const d = Math.hypot(peds[i].x - f.x, peds[i].z - f.z); if (d > R + 40 || (peds.length > NT && d > 80)) {impacts.remove(peds[i]);people?.remove(peds[i]);peds.splice(i, 1);}}
     let n = 0; while (peds.length < NT && n++ < 20) pedSpawn(f.x, f.z, R);
     const cnt = new Array(PEDV.length).fill(0), cam = ctx.camera ? ctx.camera.position : f; let nM = 0, nF = 0;
     people?.begin(dt,cam,pedMesh[0].visible);
     for (const p of peds) {
-      p.s += p.v * p.dir * dt * (people?.speed(p) ?? 1);
+      const oldS=p.s;
+      p.s += p.v * p.dir * dt * (p.impact?impacts.moving(p):people?.speed(p) ?? 1);
       if (p.s < 0 || p.s > p.p.len) {p.dir *= -1; p.s = Math.max(0, Math.min(p.p.len, p.s));}
       const [x, z, a] = posAt(p.p, p.s), nx = Math.cos(a), nz = -Math.sin(a);
-      p.x = x + nx * p.off; p.z = z + nz * p.off;
+      const px=x+nx*p.off,pz=z+nz*p.off;
       let y;
       if (p.p.ys) {const P = p.p, L = P.L; let k = 1; while (k < L.length - 1 && L[k] < p.s) k++; const t = Math.max(0, Math.min(1, (p.s - L[k - 1]) / ((L[k] - L[k - 1]) || 1))); y = P.ys[k - 1] + (P.ys[k] - P.ys[k - 1]) * t;}
-      else y = p.p.y !== undefined ? p.p.y : Math.max(ground(p.x, p.z), .5) + .15;
+      else y = p.p.y !== undefined ? p.p.y : Math.max(ground(px, pz), .5) + .15;
+      p.y=y=impacts.advance(p,dt,px,pz,y,oldS);
+      p.bearing=a+(p.dir<0?Math.PI:0);
       if (people?.draw(p,y,a+(p.dir<0?Math.PI:0)))continue;
-      mm.compose(pv.set(p.x, y, p.z), q4.setFromEuler(e3.set(0, a + (p.dir < 0 ? Math.PI : 0), 0)), new V3(p.sc * (PEDV[p.m].w || 1), p.sc * (PEDV[p.m].k || 1), p.sc * (PEDV[p.m].w || 1)));
+      // 骨骼预热时和旧人物开关下沿用实例，不闪回站姿。
+      const lean=p.impact?.down||0;
+      mm.compose(pv.set(p.x, y+.18*lean, p.z), q4.setFromEuler(e3.set(-1.38*lean,lean?p.impact.yaw:p.bearing,0,'YXZ')), new V3(p.sc * (PEDV[p.m].w || 1), p.sc * (PEDV[p.m].k || 1), p.sc * (PEDV[p.m].w || 1)));
       const d = Math.hypot(p.x - cam.x, y - (cam.y ?? y), p.z - cam.z);
       const batch=pedMesh[p.m],twin=batch.userData.streetTwin;
       if(people&&sharedFaces){

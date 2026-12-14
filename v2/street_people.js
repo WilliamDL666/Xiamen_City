@@ -1,9 +1,10 @@
 // 路人沿用原来的行走路径与远景实例。近景独立骨骼，衣服、脸型和头发取自玩家捏脸目录。
-import {figureMaterial,sharedFaces,streetTwin} from './street_twin.js?v=912';
-import {makeAvatarParts,randomLook} from './avatar_parts.js?v=912';
-import {pose,oldAvatar} from './avatar_rig.js?v=912';
-import {handProp,placeProp,holdUmbrella,textTarget,button,installPanelStyles,unlocked} from './people_props.js?v=912';
-import {outdoorShopEntries} from './nearby_shops.js?v=912';
+import {impactPose} from './pedestrian_impact.js?v=913';
+import {figureMaterial,sharedFaces,streetTwin} from './street_twin.js?v=913';
+import {makeAvatarParts,randomLook} from './avatar_parts.js?v=913';
+import {pose,oldAvatar} from './avatar_rig.js?v=913';
+import {handProp,placeProp,holdUmbrella,textTarget,button,installPanelStyles,unlocked} from './people_props.js?v=913';
+import {outdoorShopEntries} from './nearby_shops.js?v=913';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const STORE='xm.streetFriends.1';
@@ -34,6 +35,21 @@ function actors(ctx,looks,batches) {
   }};
   const maker=makeAvatarParts(L);
   const models=new Map(), idle=new Map(), live=new Map(), pending=new Set();
+  let shadowGeo,shadowMat;
+  function contactShadow(a,p){
+    if(!shadowGeo){
+      const [cv,c]=ctx.cv(64,64),gradient=c.createRadialGradient(32,32,1,32,32,32);
+      gradient.addColorStop(0,'rgba(31,27,38,.52)');gradient.addColorStop(1,'rgba(31,27,38,0)');
+      c.fillStyle=gradient;c.fillRect(0,0,64,64);
+      shadowGeo=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2);
+      shadowMat=new T.MeshBasicMaterial({map:new T.CanvasTexture(cv),transparent:true,depthWrite:false,toneMapped:false});
+      shadowMat.userData.noToy=true;
+    }
+    if(!a.shadow){a.shadow=new T.Mesh(shadowGeo,shadowMat);a.root.add(a.shadow);}
+    const d=p.impact.down;
+    a.shadow.visible=true;
+    a.shadow.position.set(0,.013,0);a.shadow.scale.set(.83+.46*d,1,.54+1.66*d);
+  }
   const down=(fn)=>globalThis.requestIdleCallback?requestIdleCallback(fn,{timeout:650}):setTimeout(fn,50);
   let building=false;
   function next() {
@@ -89,6 +105,16 @@ function actors(ctx,looks,batches) {
     root.scale.set(p.sc*looks[p.m].w,p.sc*looks[p.m].k,p.sc*looks[p.m].w).multiplyScalar(factor);
     root.position.set(p.x,p.y,p.z);
     root.rotation.y=talk?Math.atan2(ctx.__P.x-p.x,ctx.__P.z-p.z):p.bearing;
+    rig.hips.rotation.x=0;
+    if(a.shadow)a.shadow.visible=false;
+    if(p.impact){
+      umbrella.visible=bag.visible=false;p.noWeatherUmbrella=true;
+      a.action=null;a.then=0;
+      contactShadow(a,p);
+      pose(rig,p.impact.t<p.impact.stand?'idle':'walk',p.s*p.dir*6.2);
+      root.rotation.y=impactPose(p,rig,p.bearing);
+      return true;
+    }
     umbrella.visible=p.noWeatherUmbrella=!!p.raining;
     bag.visible=!p.raining&&p.person%5===2&&age!=='kid';
     const period=p.distance<6||talk?0:1/24;
@@ -237,11 +263,11 @@ export function streetPeople(ctx,looks,peds,posAt,batches){
     for(const p of peds){
       const d=Math.hypot(p.x-cam.x,p.z-cam.z,(p.y??cam.y)-cam.y);
       if(sharedFaces&&d<58)pool.warm(p.m);
-      if(d>(pool.live.has(p)?17:15)&&p!==chat.talking)continue;
+      if(d>(p.impact?40:pool.live.has(p)?17:15)&&p!==chat.talking)continue;
       p.distance=d;list.push(p);
     }
-    chat.update(clock,list);
-    const priority=p=>p===chat.talking?-2:p===chat.near?-1:p.distance-(pool.live.has(p)?1:0);
+    chat.update(clock,list.filter(p=>!p.impact));
+    const priority=p=>p.impact?-3:p===chat.talking?-2:p===chat.near?-1:p.distance-(pool.live.has(p)?1:0);
     list.sort((a,b)=>priority(a)-priority(b));
     const pr=ctx.fx?.autoRes?.pr??1;
     const limit=pr<=.65?4:pr<.84?6:MAX_RIGS;
@@ -258,6 +284,7 @@ export function streetPeople(ctx,looks,peds,posAt,batches){
     p.y=y;
     if(!active.has(p))return false;
     p.bearing=bearing;
+    if(p.impact){p.action=p.impact.phase;return pool.draw(p,clock,false);}
     if(!(clock<p.weatherNext)){
       p.weatherNext=clock+.42;
       p.raining=ctx.weather?.rain>.12&&!ctx.weather?.sheltered?.(p.x,y,p.z);

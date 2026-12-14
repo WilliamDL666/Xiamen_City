@@ -1,7 +1,7 @@
-import {attraction} from './park_rides.js?v=912';
-import {spire,pagoda} from './park.js?v=912';
-import {fitout} from './arcade_kit.js?v=912';
-import {groundsPlan,landscape,highStreet,installBanks} from './park_garden.js?v=912';
+import {attraction} from './park_rides.js?v=913';
+import {spire,pagoda} from './park.js?v=913';
+import {fitout} from './arcade_kit.js?v=913';
+import {groundsPlan,landscape,highStreet,installBanks} from './park_garden.js?v=913';
 const pi=Math.PI,TAU=pi*2,{sin,cos}=Math;
 const ink='#254258',ivory='#fff6dc',gold='#ffb837',red='#d44640',aqua='#1eafc2';
 const colors=[red,'#278aca',gold,'#913d75','#29826e','#ee7237'];

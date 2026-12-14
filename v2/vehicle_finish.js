@@ -38,6 +38,17 @@ const COAT=`
   vec3 cCool=mix(vec3(.37,.57,.89),vec3(.087,.229,.553),cN);
   vec3 cWarm=mix(vec3(1.,.856,.57),vec3(.77,.444,.20),cN);
   vec3 cGlint=cCool*(.31*cAbove+.14*cF+.68*cStripe)+cWarm*(.24*cHaze+.46*cEdge);
+  // 用游戏本身的天空纹理作低成本环境反射。路侧明暗带随车移动，不需要再渲染一遍场景。
+  float ca=atan(cSky.x,cSky.z);
+  float cu=.041-ca*.63661977+.083*sin(2.*ca+1.52)+uRoadTime*.00072;
+  vec3 cloud=texture2D(uRoadSky,vec2(cu,clamp(cH*1.87+.04,0.,1.))).rgb;
+  float band=smoothstep(-.09,.04,cH)*(1.-smoothstep(.21,.37,cH));
+  vec2 line=(cSky.xz+.007*cameraPosition.xz)*17.;
+  float skyLine=smoothstep(.0,.12,abs(fract(line.x*.32+line.y*.21)-.5));
+  vec3 trim=mix(vec3(.04,.09,.13),vec3(.73,.82,.9),skyLine);
+  vec3 env=mix(mix(cCool,cloud,.67)*(1.-cN*.73),trim*(1.-cN*.7),band);
+  float sheen=pow(max(0.,dot(cSky,uCarSun)),96.);
+  cGlint+=env*(.78*cAbove+.15*cF)+cWarm*(sheen*2.9+band*skyLine*cN*.42);
   if(uCarPart<1.5){
     // 直接取当前改装漆，避免换漆后残留旧色。夜间蓝调天空不盖掉原色。
     vec3 cTint=diffuseColor.rgb;
@@ -45,6 +56,7 @@ const COAT=`
       + cTint*(.036+.276*cN+.089*cAbove)
       + (.05+.38*cF+.055*cN+.05*uCarWet)*cGlint
       + vec3(.014,.028,.054)*cN*(.37+cAbove);
+    outgoingLight*=.79+.21*smoothstep(-.45,.12,cH);
   } else if(uCarPart<2.5){
     outgoingLight=outgoingLight*.86+cGlint*.43+vec3(.027,.051,.096)*cN;
   } else if(uCarPart<3.5){
@@ -84,7 +96,7 @@ const LAMP=`
 
 export function vehicleFinish(ctx) {
   const installed=new WeakSet();
-  const state={uCarNight:ctx.U.uNight,uCarBrake:{value:0},uCarFlash:{value:0},uCarWet:{value:0}};
+  const state={uCarSun:{value:new ctx.THREE.Vector3(0,1,0)},uRoadSky:{value:null},uRoadTime:ctx.U.uTime,uCarNight:ctx.U.uNight,uCarBrake:{value:0},uCarFlash:{value:0},uCarWet:{value:0}};
   function setup(m) {
     state.uCarBrake.value=state.uCarFlash.value=0;
     if(classic || !m)return;
@@ -102,7 +114,7 @@ export function vehicleFinish(ctx) {
         Object.assign(s.uniforms,state,{uCarPart:{value:type}});
         if(!lamp)s.vertexShader='varying vec2 vAutoXZ;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vAutoXZ=position.xy;');
         if(lamp)s.vertexShader='attribute vec2 aLens; varying vec2 vLens;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vLens=aLens;');
-        s.fragmentShader='uniform float uCarNight,uCarPart,uCarBrake,uCarFlash,uCarWet;\n'+
+        s.fragmentShader='uniform sampler2D uRoadSky;uniform vec3 uCarSun;uniform float uRoadTime,uCarNight,uCarPart,uCarBrake,uCarFlash,uCarWet;\n'+
           (lamp?'varying vec2 vLens;\n':'varying vec2 vAutoXZ;\n')+
           s.fragmentShader.replace('#include <opaque_fragment>',(lamp?LAMP:COAT)+'\n#include <opaque_fragment>');
       };
@@ -114,6 +126,8 @@ export function vehicleFinish(ctx) {
     if(classic)return;
     state.uCarBrake.value+=((on?1:0)-state.uCarBrake.value)*Math.min(1,dt*22);
     state.uCarWet.value=ctx.weather?.wet||0;
+    if(ctx.look)state.uCarSun.value.copy(ctx.look.sunDir);
+    state.uRoadSky.value=ctx.paintedSky?.value||null;
   }
   return {setup,update,flash:on=>state.uCarFlash.value=on?1:0};
 }
