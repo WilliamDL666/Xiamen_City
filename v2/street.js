@@ -1,10 +1,10 @@
 // 街景：人行道抬高 + 路缘石、树池、街具、红绿灯、公交站（真实站名）、路边停车、车流、行人
-import {sharedFaces,crowdShader,distantWalker} from './street_twin.js?v=907';
-import {streetPeople} from './street_people.js?v=907';
-import {refinedStreet,graniteCurb} from './street_finish.js?v=907';
+import {sharedFaces,crowdShader,distantWalker} from './street_twin.js?v=908';
+import {streetPeople} from './street_people.js?v=908';
+import {refinedStreet,graniteCurb} from './street_finish.js?v=908';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=907';
-import {makeLooks} from './looks.js?v=907';
+import {makeToy} from './toy.js?v=908';
+import {makeLooks} from './looks.js?v=908';
 
 export async function makeStreet(ctx, onp) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL} = ctx;
@@ -188,7 +188,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   const CARG = {};
   for (const n of new Set(CARN)) {const [k, col] = CDEF[n]; const g = mergeGeometries(TOYS.bake(TOYS.vehicle(k, col))); CARG[n] = {g, mat: carMat};}
   // 生图建模（汽车第二批）：街上车流换成 assets/cars 的街车模型（street_cars.js：每款近 / 远两档实例化、BRT 高架、观光车、共享单车）；模型读好之前先用上面的玩具车
-  const SCAR = (await import('./street_cars.js?v=907')).makeStreetCars(ctx, {ST, ground});
+  const SCAR = (await import('./street_cars.js?v=908')).makeStreetCars(ctx, {ST, ground});
   Object.assign(CLEN, SCAR.CLEN);
   onp?.(.3);
   // 路边停车（每块近景）

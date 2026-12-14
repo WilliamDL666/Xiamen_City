@@ -1,4 +1,4 @@
-import {fitout} from './arcade_kit.js?v=907';
+import {fitout} from './arcade_kit.js?v=908';
 // 一中专用场馆，四处分别从对应的楼门进入。只在第一次进楼时建模。
 const data=[
   ['科学实验楼','天文实验室','哪一颗行星的公转周期最短？',['水星','地球','土星'],0,'水星最靠近太阳。'],
@@ -118,10 +118,10 @@ export function exhibitRooms(ctx){
       sign(6.6,1.35,9.54,4.38,.84,'课堂挑战   ·   答题',theme);
       b(6.6,.03,9.37,4.52,2.34,.3,oak);stop(6.6,9.37,4.56,.31);
       person(4,9.41,14,.17);
-      act(5.56,10.06,'课堂挑战  ·  '+name,()=>q.menu(name,question,options.map((t,k)=>[t,()=>{
-        if(k===ans){q.save('schoolVisit'+i);ctx.toast('回答正确　·　'+[0,1,2,3].filter(a=>q.state['schoolVisit'+a]).length+' / 4',explain);}
+      act(.84,10.06,'课堂挑战  ·  '+name,()=>q.menu(name,question,options.map((t,k)=>[t,()=>{
+        if(k===ans){q.save('schoolVisit'+i);ctx.toast('回答正确　·　'+[0,1,2,3].filter(a=>host.state['schoolVisit'+a]).length+' / 4',explain);}
         else ctx.toast('再看看展厅',explain);
-      }])),3.4);
+      }])),1.29);
       q.flush();
       host.tick(()=>{const pos=ctx.camera.position;
         const [u,v]=host.s.local(pos.x,pos.z);

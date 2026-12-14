@@ -1,5 +1,5 @@
-import {attraction} from './park_rides.js?v=907';
-import {spire,pagoda} from './park.js?v=907';
+import {attraction} from './park_rides.js?v=908';
+import {spire,pagoda} from './park.js?v=908';
 const pi=Math.PI,TAU=pi*2,{sin,cos}=Math;
 const ink='#254258',ivory='#fff6dc',gold='#ffb837',red='#d44640',aqua='#1eafc2';
 const colors=[red,'#278aca',gold,'#913d75','#29826e','#ee7237'];

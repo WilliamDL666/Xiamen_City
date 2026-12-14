@@ -7,9 +7,9 @@
 // 绘制：每站约 14 次（按材质合并 + 一张文字/广告图集）；贴图（地砖、工字砖、吊顶板、盲道）8 站共用
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
-import {METRO_CLEARANCE, cutClearance, clearanceCaps} from './metro_clearance.js?v=907';
+import {METRO_CLEARANCE, cutClearance, clearanceCaps} from './metro_clearance.js?v=908';
 
-import {embellishStation} from './metro_finish.js?v=907';
+import {embellishStation} from './metro_finish.js?v=908';
 export function makeMetroDeco(ctx) {
   const {THREE, cv, ctex} = ctx, MT = ctx.metro; if (!MT) return;
   const HC = -7, HP = -14, PW = 6, PL = 60, HALL_W = 11, CU = 32, CW = 11, LINE = MT.line.color;
