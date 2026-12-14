@@ -1,5 +1,8 @@
 // 文园路校内步行层。按初、高中两个学部组织，教室与餐厅仍使用既有的学习及消费记录。
+import {schoolYard} from './campus_yard.js?v=898';
+import {exhibitRooms} from './school_exhibits.js?v=898';
 export function firstSchool(ctx){
+  const special=exhibitRooms(ctx);
   const campus=ctx.grounds.site('wy','厦门一中 · 文园路',284,-1978,176,144,q=>{
     const {box:b,oval:o,tube:t,beam,tree,lamp,bench,person,stop,act,sign,menu,save,state}=q;
     const red='#a94431',ochre='#dd8563',stone='#f5dfbc',roof='#794639',green='#1d645f',navy='#25465a';
@@ -78,7 +81,7 @@ export function firstSchool(ctx){
       destinations.push([name,x,zf+6]);
       person(x-2,zf+4.4,m%15,.45);person(x+2,zf+4.9,(n+m)%16,-1.4);
       const display=()=>menu(name,'步行参观校园，也可以在这里参加活动。',[
-        ['去'+({course:'地理教室',rest:'学生公寓',lunch:'食堂打饭',stack:'图书室自习'})[id],()=>enter(id)],['查看校园导览',guide]]);
+        special[name]?['参观'+special[name].name,special[name].enter]:['去'+({course:'地理教室',rest:'学生公寓',lunch:'食堂打饭',stack:'图书室自习'})[id],()=>enter(id)],['查看校园导览',guide]]);
       act(x,zf+3.36,name,display,3.34);
     }
     function guide(){
@@ -175,12 +178,7 @@ export function firstSchool(ctx){
       stop(x,110,13,6);bench(x,0,114,5);
       for(const u of [-6,6])tree(x+u,104,7,true);
     }
-    for(let j=-6;j<=6;j++){
-      const x=j*24;if(!j)continue;
-      b(x,0,136,24,.58,.44,red);
-      for(let i=-11;i<12;i++)b(x+i,0,136,.11,2.46,.1,navy);
-      stop(x,136,24,.34);tree(x,131,5.6);
-    }
+    schoolYard(q);
     for(let i=0;i<6;i++)person(-7+i*2,116+i%2*2,2+i,i);
     sign(0,1.05,110,5.1,1.38,'校园导览　·　文园路',green);
     b(0,0,109.89,5.24,2.5,.2,red);stop(0,110,5.2,.2);
