@@ -1,4 +1,4 @@
-import { quad } from './drone.js?v=915';
+import { quad } from './drone.js?v=916';
 import * as T from 'three';
 // 沿岸有固定放飞点，纸鸢与牵线共用一个锚点，各条尾带分别随风起伏。
 const pi = Math.PI;

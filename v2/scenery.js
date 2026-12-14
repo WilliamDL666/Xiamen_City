@@ -21,9 +21,10 @@
 //   · 去掉画布 CSS 滤镜（原来 saturate 1.3 + contrast：颜色发荧光、塑料感，还把截图、拍照一起染色）。
 //   · 天空不走色调映射：天空着色器里自己补一点饱和度，免得去掉 CSS 后天发灰。草地颜色往自然的黄绿拉一点（city.js，?oldlook 不变）。
 export const XM_SAT = 1.38, XM_CON = .36;   // 第 4 项一起微调：v730 偏灰偏暗 → 饱和、对比各加一点（白天曝光另 ×1.1）
-import {setupPaint} from './anime.js?v=915';
-import {stormSky,wetHeader,wetReflection} from './wet_street.js?v=915';
-import {makeWeather} from './weather.js?v=915';
+import {solarCycle} from './sky_cycle.js?v=916';
+import {setupPaint} from './anime.js?v=916';
+import {stormSky,wetHeader,wetReflection} from './wet_street.js?v=916';
+import {makeWeather} from './weather.js?v=916';
 export function lookChunks(THREE, renderer) {
   if (/[?&]oldlook/.test(location.search)) return;
   {const C = THREE.ShaderChunk, a = 'vec3 AgXToneMapping( vec3 color ) {';
@@ -72,12 +73,12 @@ export function makeScenery(ctx) {
     uGr: {value: new THREE.Vector4(0, .2, .08, .8)}, uSun: {value: L.sunDir}, uSunC: {value: new THREE.Color('#ffe8c8')}, uHalo: {value: 1},
     uCloudC: {value: new THREE.Color('#ffffff')}, uCloud: {value: 1}, uCirrus: {value: 1},
     uFogC: {value: new THREE.Color('#cfe4f4')}, uHaze: {value: 1}, uBand: {value: 1}, uBandK: {value: 1}, uSkyK: {value: 1},
-    uT: U.uTime, uNightK: {value: 0}, tCl: {value: cloudTex()},
+    uT: U.uTime, uRise:{value:0}, uNightK: {value: 0}, tCl: {value: cloudTex()},
     uRainSky: {value: 0}, uCover: {value: 0}, uCDark: {value: 0}, uGrey: {value: 0}, uFlash: {value: 0}, uFire: {value: 0},   // uFire 火烧云 0～1（weather.js 经 setFire 设）
       // 天气：云量、云变暗、天发灰（weather.js 经 setWeather 设）
   };
   let nightGLSL = 'vec3 skyNight(vec3 d,vec3 c){return c;}';
-  const frag = () => `uniform vec3 top,mid,hor,uSun,uSunC,uCloudC,uFogC;uniform vec4 uGr;uniform float uRainSky,uCover,uCDark,uGrey,uFlash,uFire,uT,uHalo,uCloud,uCirrus,uHaze,uNightK,uBand,uBandK,uSkyK;uniform sampler2D tCl;varying vec3 vP;
+  const frag = () => `uniform vec3 top,mid,hor,uSun,uSunC,uCloudC,uFogC;uniform vec4 uGr;uniform float uRise,uRainSky,uCover,uCDark,uGrey,uFlash,uFire,uT,uHalo,uCloud,uCirrus,uHaze,uNightK,uBand,uBandK,uSkyK;uniform sampler2D tCl;varying vec3 vP;
 ${nightGLSL}
 void main(){
  vec3 d=normalize(vP);float h=d.y,hp=max(h,0.);
@@ -330,7 +331,8 @@ if(uLake<.5){vec3 vv=normalize(vViewPosition),nn=normalize(normal);float fr=pow(
   };
   ctx.scenery = {uni, apply, LOOK, setWeather, setFlash, setFire, roofU: RF, fire: () => FIRE, isSand: () => !!B.sand};
   try {makeWeather(ctx, ctx.scenery);} catch (e) {console.warn('weather', e);}
-  setTimeout(() => import('./scenery_life.js?v=915').then(m => m.makeSceneryLife(ctx)).catch(e => console.warn('景色第 6 项', e)), 8000);   // 帆船、渔船补点、筼筜湖白鹭、树随风摇
-  import('./mall_finish.js?v=915').then(m => {ctx.mallFinish = m.makeMallFinish(ctx);}).catch(e => console.warn('商场质感', e));   // 地编 12-12：SM、万象城室内质感（环境反射、抛光地面筒灯倒影、玻璃反光、金属），?oldfinish 关
+  setTimeout(() => import('./scenery_life.js?v=916').then(m => m.makeSceneryLife(ctx)).catch(e => console.warn('景色第 6 项', e)), 8000);   // 帆船、渔船补点、筼筜湖白鹭、树随风摇
+  import('./mall_finish.js?v=916').then(m => {ctx.mallFinish = m.makeMallFinish(ctx);}).catch(e => console.warn('商场质感', e));   // 地编 12-12：SM、万象城室内质感（环境反射、抛光地面筒灯倒影、玻璃反光、金属），?oldfinish 关
+  solarCycle(ctx,uni,SG,LOOK,()=>W);
   return ctx.scenery;
 }

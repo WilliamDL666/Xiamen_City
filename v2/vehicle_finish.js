@@ -40,7 +40,7 @@ const COAT=`
   vec3 cGlint=cCool*(.31*cAbove+.14*cF+.68*cStripe)+cWarm*(.24*cHaze+.46*cEdge);
   // 用游戏本身的天空纹理作低成本环境反射。路侧明暗带随车移动，不需要再渲染一遍场景。
   float ca=atan(cSky.x,cSky.z);
-  float cu=.041-ca*.63661977+.083*sin(2.*ca+1.52)+uRoadTime*.00072;
+  float cu=.041-ca*.63661977+.083*sin(2.*ca+1.52)+uRoadTime*.00238;
   vec3 cloud=texture2D(uRoadSky,vec2(cu,clamp(cH*1.87+.04,0.,1.))).rgb;
   float band=smoothstep(-.09,.04,cH)*(1.-smoothstep(.21,.37,cH));
   vec2 line=(cSky.xz+.007*cameraPosition.xz)*17.;
@@ -96,7 +96,7 @@ const LAMP=`
 
 export function vehicleFinish(ctx) {
   const installed=new WeakSet();
-  const state={uCarSun:{value:new ctx.THREE.Vector3(0,1,0)},uRoadSky:{value:null},uRoadTime:ctx.U.uTime,uCarNight:ctx.U.uNight,uCarBrake:{value:0},uCarFlash:{value:0},uCarWet:{value:0}};
+  const state={uCarSun:{value:new ctx.THREE.Vector3(0,1,0)},uRoadSky:{value:null},uRoadTime:{value:0},uCarNight:ctx.U.uNight,uCarBrake:{value:0},uCarFlash:{value:0},uCarWet:{value:0}};
   function setup(m) {
     state.uCarBrake.value=state.uCarFlash.value=0;
     if(classic || !m)return;
@@ -128,6 +128,7 @@ export function vehicleFinish(ctx) {
     state.uCarWet.value=ctx.weather?.wet||0;
     if(ctx.look)state.uCarSun.value.copy(ctx.look.sunDir);
     state.uRoadSky.value=ctx.paintedSky?.value||null;
+    state.uRoadTime.value=ctx.paintedWind?.value??ctx.U.uTime.value;
   }
   return {setup,update,flash:on=>state.uCarFlash.value=on?1:0};
 }

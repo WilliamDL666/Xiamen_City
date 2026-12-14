@@ -1,5 +1,5 @@
-import {cityGroves} from './anime_foliage.js?v=915';
-import {dressArcades} from './anime_arcades.js?v=915';
+import {cityGroves} from './anime_foliage.js?v=916';
+import {dressArcades} from './anime_arcades.js?v=916';
 
 // 在树本身的坐标中采样叶簇。两层叶片共用一张瓦片，无逐叶物体，镜头旋转时纹理跟随树冠。
 function leafStamps(ctx) {
@@ -37,8 +37,8 @@ function leafStamps(ctx) {
 
 // 晴空动画。建筑共享材质在这里登记一次，沿用城市原有的分块、实例和阴影。
 // 只有第一次启用时才改编译钩子、请求贴图。切回 hd/像素/沙盘后权重归零。
-import {setJianye} from './jianyelu.js?v=915';
-import {moonSky,afterDark} from './anime_night.js?v=915';
+import {setJianye} from './jianyelu.js?v=916';
+import {moonSky,afterDark} from './anime_night.js?v=916';
 const legacyNight=new URLSearchParams(location.search).has('oldnight');
 const painters = new WeakMap();
 function painter(scene) {
@@ -65,11 +65,17 @@ export function cityPaint(scene) {
 const skySample = `
 uniform sampler2D tPaintSky;
 uniform float uPaintTime;
+#ifdef IS_SKY_DOME
+uniform sampler2D tDawn;
+#endif
 vec3 paintSky(vec3 d, float h) {
   float az = atan(d.x,d.z);
   float v = clamp(h*2.48+.020,0.,1.);
-  float u = .041-az*.63661977 + .083*sin(az*2.+1.52) + uPaintTime*.00072;
+  float u = .041-az*.63661977 + .083*sin(az*2.+1.52) + uPaintTime*.00238;
   vec3 cloud = texture2D(tPaintSky,vec2(u,v)).rgb;
+  #ifdef IS_SKY_DOME
+  if(uInk.z>.001) cloud=mix(cloud,texture2D(tDawn,vec2(u,v)).rgb,uInk.z);
+  #endif
   vec3 zenith=mix(vec3(.006,.094,.51),vec3(.098,.049,.245),uInk.z);
   cloud=mix(cloud,zenith,smoothstep(.34,.54,h));
   float light=smoothstep(.38,.90,cloud.r);
@@ -78,9 +84,21 @@ vec3 paintSky(vec3 d, float h) {
 
 // 保留乌云、低空雾带、闪电、星空和夜里的大屏。晴朗时跳过旧天空的多层噪声。
 const clearSky = `
+    // 远处积云随风移动，高层的卷云有独立速度，越接近地平线越细。
     vec3 psky=paintSky(d,h);
+    vec2 drift=d.xz/max(.15,h+.17);
+    float fine=texture2D(tCl,drift*vec2(.21,.55)+vec2(.0039,.0011)*uPaintTime).g;
+    float veil=smoothstep(.585,.858,fine)*smoothstep(.06,.38,h)*.38;
+    psky=mix(psky,uCloudC,veil);
+    float gold=uInk.z;
+    // 清晨海面到天顶是偏冷的浅蓝，低处留一层杏色透光。
+    vec3 east=mix(vec3(1.26,.62,.28),vec3(.085,.35,.92),smoothstep(.01,.38,h));
+    psky=mix(psky,east,uRise*.46*(1.-smoothstep(.65,1.2,psky.r)));
+    float glint=pow(sd,11.)*.47+pow(sd,96.)*.76;
+    psky+=vec3(1.,.49,.12)*glint*gold*uHalo;
+    psky=mix(psky,psky*vec3(.54,.42,.77),gold*smoothstep(.21,.66,h)*.65);
     psky=mix(psky,psky*vec3(1.38,.70,.56)+vec3(.17,.025,0.),uFire*.48);
-    psky+=uSunC*(.15*pow(sd,20.)+.39*pow(sd,260.)+2.15*smoothstep(.99958,.99988,sd))*uHalo;
+    psky+=uSunC*(.15*pow(sd,20.)+.39*pow(sd,260.)+3.18*smoothstep(.99946-gold*.0005,.99977-gold*.00047,sd)*smoothstep(-.003,.002,h))*uHalo;
     psky=mix(uFogC,psky,smoothstep(-.032,.007,h));
     c=mix(c,psky,uInk.y);
 `;
@@ -287,7 +305,7 @@ function extend(material, kind, u) {
         }
       `+s.fragmentShader;
     }
-    s.fragmentShader = 'uniform vec4 uInk;\n' + (sky ? skySample + '\n' : '') + s.fragmentShader;
+    s.fragmentShader = (kind==='sky'?'#define IS_SKY_DOME\n':'') + 'uniform vec4 uInk;\n' + (sky ? skySample + '\n' : '') + s.fragmentShader;
     if (kind === 'terrace') {
       // 顶点色在同一栋楼的平屋面上相同，随机值不会随着相机移动。
       s.vertexShader='varying float vTerra;\n'+s.vertexShader.replace('#include <begin_vertex>', `
@@ -352,11 +370,12 @@ function extend(material, kind, u) {
 export function setupPaint(ctx,sky) {
   const {THREE:T,scene,U}=ctx;
   const p=painter(scene), tex=[];
-  const u=p.uniforms={uRainLeaves:ctx.scenery?.uni?.uRainSky||{value:0},uInk:paintLevel(ctx),uPaintTime:U.uTime,tPaintSky:{value:null}};
+  const u=p.uniforms={uRainLeaves:ctx.scenery?.uni?.uRainSky||{value:0},uInk:paintLevel(ctx),uPaintTime:{value:0},tPaintSky:{value:null},tDawn:{value:null}};
   const hidden=new T.Vector3(0,-9999,0);
   u.uPedestrian={value:hidden};
   u.uCompanion={value:hidden};
   ctx.paintedSky=u.tPaintSky;
+  ctx.paintedWind=u.uPaintTime;
   u.uStreetSun={value:ctx.look.sunDir};
   paintSurface(ctx,ctx.look.toySky.material,'sky');
   paintSurface(ctx,ctx.look.seaMat,'water');
@@ -381,7 +400,7 @@ export function setupPaint(ctx,sky) {
       p.started=true;
       const loader=new T.TextureLoader();
       for (const [index,name] of ['summer','sunset'].entries()) {
-        loader.load('../assets/textures/anime/'+name+'.webp?v=915', t=>{
+        loader.load('../assets/textures/anime/'+name+'.webp?v=916', t=>{
           t.colorSpace=T.SRGBColorSpace;
           t.wrapS=T.MirroredRepeatWrapping;
           tex[index]=t;
@@ -393,8 +412,11 @@ export function setupPaint(ctx,sky) {
   };
   p.update=()=>{
     const night=U.uNight.value, warm=night>0 && night<1;
-    const t=tex[warm?1:0];
-    u.tPaintSky.value=t || null;
+    const motion=ctx.solar,twilight=motion?.moon??(night>=1?1:0);
+    const t=tex[0]||tex[1];
+    u.tPaintSky.value=t||null;
+    u.tDawn.value=tex[1]||t||null;
+    u.uPaintTime.value=motion?.wind??U.uTime.value;
     const cloud=Math.max(sky.uCover.value,sky.uGrey.value);
     const active=p.enabled && !U.uSand.value ? 1 : 0;
     const day=active && night<1 && t ? Math.min(1,Math.max(0,(.81-cloud)/.65)) : 0;
@@ -405,7 +427,9 @@ export function setupPaint(ctx,sky) {
     setJianye(ctx,ctx._jianyeOn);
     p.groves?.(!!active,day);
     p.arcades?.(!!active,night);
-    u.uInk.value.set(active,day,warm ? Math.min(1,night/.45) : 0,active && night>=1 && !legacyNight && t ? 1-.28*cloud : 0);
+    const warmth=motion?.gold??(warm?Math.min(1,night/.45):0);
+    u.uInk.value.set(active,day*(1-twilight),warmth*(1-twilight),
+      active && !legacyNight && t ? twilight*(1-.28*cloud) : 0);
   };
 }
 

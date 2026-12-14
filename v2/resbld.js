@@ -1,5 +1,5 @@
-import {classicHarbour,quietHours} from './harbour_lights.js?v=915';
-import {paintSurface} from './anime.js?v=915';
+import {classicHarbour,quietHours} from './harbour_lights.js?v=916';
+import {paintSurface} from './anime.js?v=916';
 // ---------- 普通居民楼换成 Blender 模型（assets/bld/res_*.glb，tools/v2/bld/b_res_rXX.py 生成；规矩见 tools/v2/bld/README_居民楼.md）----------
 // 城里的普通楼原来是 city.js 按 OSM 占地拉出来的体块。这里给近处的楼挑一种居民楼模型套上去：
 //   · 按楼型（low / mid / res / old / villa）、占地长宽、高度挑最合适的模型和变体，缩放到占地大小（缩放超出范围的不套，还用原来的体块）
@@ -115,7 +115,7 @@ export function makeResBld(ctx, {STY, ground, skip}) {
     for (const k of ['O', 'G', 'L']) out[k] = parts[k].length ? mergeGeometries(parts[k]) : null;
     return out;
   };
-  const load = n => GL.loadAsync(`../assets/bld/${n}.glb?v=915`).then(g => g.scene);
+  const load = n => GL.loadAsync(`../assets/bld/${n}.glb?v=916`).then(g => g.scene);
   (async () => {
     await Promise.all(V.map(async v => {
       const [hi, lo, lo2] = await Promise.all([load(v), load(v + '_lo'), load(v + '_lo2')]);

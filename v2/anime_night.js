@@ -1,11 +1,11 @@
-import {classicHarbour,harbourWall} from './harbour_lights.js?v=915';
+import {classicHarbour,harbourWall} from './harbour_lights.js?v=916';
 // 夜色单独混合。白天的分色依赖太阳直射，夜里改用窗户遮罩、檐线和原路灯图。
 // 原有天空仍负责雾、雨、闪电和流星，晴朗时才绘制月光云层。
 export const moonSky = `
     float clearNight=uInk.w*(1.-smoothstep(.14,.72,max(uGrey,uCover)));
     if(clearNight>.001){
       float angle=atan(d.x,d.z);
-      float uu=.312-angle*.63662+.052*sin(2.*angle)+uPaintTime*.00042;
+      float uu=.312-angle*.63662+.052*sin(2.*angle)+uPaintTime*.00166;
       vec3 tile=texture2D(tPaintSky,vec2(uu,clamp(h*1.75+.027,0.,1.))).rgb;
       float cloud=smoothstep(.047,.8,tile.r)*(1.-smoothstep(.38,.55,h));
       float rim=smoothstep(.76,.994,tile.r);
