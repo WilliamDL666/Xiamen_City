@@ -7,10 +7,10 @@ export function outings(ctx,walkAt){
   if(school&&ctx.firstSchool){
     const {x,z}=school.land;
     choices.push({id:'school',name:'厦门一中 · 思明校区',short:'厦门一中',tag:'中',cat:'校园',color:'#196c69',
-      x,z,landing:school.land,art:'wy_campus',action:'进入校园',via:'文园路校门',
+      x,z,landing:school.land,art:'wy_campus',action:'去文园路校门',via:'文园路校门',
       aliases:['福建省厦门第一中学','厦门市第一中学','厦门第一中学','一中','厦门1中','文园路一中','文园路校门'],
       info:'从文园路校门进入。初中部在左边，高中部在右边，进校后打开地图可以选教学楼、食堂和田径场。',
-      hint:'到文园路校门，按 F 进入厦门一中。'});
+      hint:'沿人行道走过校门，直接进入厦门一中。'});
   }
   if(parks&&exit&&ctx.metroRide){
     const via=station.name+'站 '+exit.ref+' 号口';
@@ -37,8 +37,8 @@ export function outings(ctx,walkAt){
     if(ctx.metroRide?.R.aboard)ctx.metroRide.leave();
     walkAt(x,z,yaw);
     if(o.id==='school'){
-      ctx.firstSchool.open(0,125);
-      ctx.toast('厦门一中 · 思明校区','点右上角小地图或按 M，查看校内地图');
+
+      ctx.toast('厦门一中 · 思明校区','从校门直接走进校园，按 M 查看校内地图');
     }else parks.depart(false,station,k);
     return true;
   }

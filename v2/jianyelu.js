@@ -111,7 +111,7 @@ function atlas(ctx) {
     g.clearRect(771,1153,764,382);g.drawImage(flower,772,1157,762,366);tex.needsUpdate=true;
   };
   g.clearRect(771,1153,764,382);
-  flower.src='../assets/textures/anime/bougainvillea.webp?v=901';
+  flower.src='../assets/textures/anime/bougainvillea.webp?v=902';
   return tex;
 }
 

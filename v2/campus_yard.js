@@ -82,9 +82,10 @@ export function campusDetails(q,name){
 }
 export function schoolYard(q){
   const {box:b,oval:o,sign,stop,tube:t,bench,person}=q;
+  wall(q,-172,-143.25,0,344);
   // 运动场与校舍之间留出环路。南门两侧的门楼用砖柱、花窗与骑楼屋面相连。
   for(const d of [-1,1]){
-    wall(q,172*d,-140,-Math.PI/2,273);
+    wall(q,172*d,-143,-Math.PI/2,279);
     wall(q,12*d,136,d>0?0:Math.PI,158.1);
     const x=d*9.17;
     b(x,0,135,4.83,3.53,6.12,'#9c3d2e');stop(x,135,4.83,6.12);

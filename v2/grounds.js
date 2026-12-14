@@ -1,7 +1,7 @@
 // 城内步行区和独立园区共用门口、场景加载、行人、碰撞与昼夜变化。
 // 独立场景沿用原地点的平面坐标，退出恢复原来的落脚点和朝向。
-import {fitout} from './arcade_kit.js?v=901';
-import {makeFolk} from './toyfolk.js?v=901';
+import {fitout} from './arcade_kit.js?v=902';
+import {makeFolk} from './toyfolk.js?v=902';
 
 export function grounds(ctx){
   const T=ctx.THREE,all=[],doors=[],A=ctx.atlas;
@@ -46,7 +46,7 @@ export function grounds(ctx){
     };
     const kit=Object.assign(q,{ctx,s,act,person,y,tree,lamp,stop,menu:A.menu,save:A.save,state:A.state,
       tick:f=>s.ticks.push(f),phase:()=>{q.flush();s.parts.push(q.root.children.at(-1));}});
-    if(Y){
+    if(Y&&!s.world){
       q.box(0,-.55,0,2*w+15,.55,2*d+15,'#9abf78');
       for(let i=0;i<48;i++){
         const a=i*Math.PI/24;
@@ -57,7 +57,7 @@ export function grounds(ctx){
         q.box(a*w,0,0,.5,1.64,d*2,'#327453');q.box(0,0,a*d,w*2,1.64,.5,'#327453');
       }
     }
-    s.build(kit);
+    s.build(kit);s.onBuild?.();
     const n=q.root.children.length;q.flush();s.paint=q.root.children[n];
     for(const [people,pose] of [[s.walkers,'stand'],[s.seats,'sit']]){
       if(!people.length)continue;
@@ -67,7 +67,8 @@ export function grounds(ctx){
       const v=new T.Vector3();
       s.ticks.push(()=>{
         const cam=ctx.camera.position;
-        v.set(cam.x-X,cam.y-Y,cam.z-Z);
+        if(s.local){const [a,b]=s.local(cam.x,cam.z);v.set(a,cam.y-Y,b);}
+        else v.set(cam.x-X,cam.y-Y,cam.z-Z);
         for(const im of crowd.ims){
           const bs=im.boundingSphere;
           im.visible=v.distanceToSquared(bs.center)<(bs.radius+68)**2&&Math.abs(v.y)<78;
@@ -76,12 +77,12 @@ export function grounds(ctx){
     }
   }
   const here=(s,x,z)=>Math.abs(x-s.X)<s.w+4&&Math.abs(z-s.Z)<s.d+4;
-  const zone=(x,z,h)=>all.find(s=>s.Y&&s.root&&Math.abs(s.Y-h)<56&&here(s,x,z));
+  const zone=(x,z,h)=>all.find(s=>s.Y&&!s.world&&s.root&&Math.abs(s.Y-h)<56&&here(s,x,z));
   ctx.surfaces.push((x,z,h)=>zone(x,z,h)?.Y??null);
   (ctx.freeZones??=[]).push((x,z,h)=>!!zone(x,z,h));
   ctx.blockers.push((x,z,h)=>{
     for(const s of all){
-      if(!s.active||!here(s,x,z)||s.Y&&Math.abs(h-s.Y)>56)continue;
+      if(s.world||!s.active||!here(s,x,z)||s.Y&&Math.abs(h-s.Y)>56)continue;
       const a=x-s.X,b=z-s.Z;
       if(s.Y&&(Math.abs(a)>s.w-.61||Math.abs(b)>s.d-.61))return true;
       if(s.obs.some(([u,v,w,d,y,H])=>Math.abs(a-u)<w&&Math.abs(b-v)<d&&h-s.Y>y-1.5&&h-s.Y<y+H))return true;
@@ -103,13 +104,15 @@ export function grounds(ctx){
     const p=ctx.__P;if(!p)return;time+=dt;
     for(const s of all){
       const cam=ctx.camera.position,walk=ctx.getMode?.()==='walk';
-      const active=s.Y?walk&&Math.abs(p.y-s.Y)<60&&here(s,p.x,p.z):
+      const active=s.contains?walk&&Math.abs(p.y-s.Y)<32&&s.contains(p.x,p.z):s.Y?walk&&Math.abs(p.y-s.Y)<60&&here(s,p.x,p.z):
         (Math.abs(cam.x-s.X)<s.w+170&&Math.abs(cam.z-s.Z)<s.d+170&&cam.y<260)||
         (walk&&p.y<160&&here(s,p.x,p.z));
-      if(active&&!s.root)load(s);
+      const visible=active||!!s.world&&Math.hypot(cam.x-s.X,cam.z-s.Z,cam.y*.62)<1120;
+      if(visible&&!s.root)load(s);
       if(!s.root)continue;
-      s.active=s.root.visible=active;
-      if(!active)continue;
+      if(s.active&&!active)s.onExit?.();
+      s.active=active;s.root.visible=visible;
+      if(!visible)continue;
       const n=ctx.U.uNight.value;
       s.paint.material.color.setRGB(1-n*.55,.995-n*.52,1-n*.39);
       for(const f of s.ticks)f(dt,time,n);

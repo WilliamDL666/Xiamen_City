@@ -1,10 +1,10 @@
 // 城市步行节点。地面和门口始终可查询，造型在首次靠近时批量生成。
-import {waterside} from './waterside.js?v=901';
-import {school} from './school.js?v=901';
-import {heritage} from './heritage.js?v=901';
-import {districts,seaside} from './district.js?v=901';
-import {kitchen} from './retail_food.js?v=901';
-import {mountain} from './mountain.js?v=901';
+import {waterside} from './waterside.js?v=902';
+import {school} from './school.js?v=902';
+import {heritage} from './heritage.js?v=902';
+import {districts,seaside} from './district.js?v=902';
+import {kitchen} from './retail_food.js?v=902';
+import {mountain} from './mountain.js?v=902';
 
 export function cityWalk(ctx){
   const T=ctx.THREE,sites=[...mountain,...districts,...seaside,...heritage,...school,...waterside],near=[],cells=new Map(),prev=ctx.noTree;
@@ -25,6 +25,7 @@ export function cityWalk(ctx){
     s.y=top+.12;s.depth=top-base+.42;
     s.stairs=Math.max(1,Math.ceil((s.y-ctx.ground(s.x,s.z+d))/.17));
     s.land={x:s.x+(s.dx||0),z:s.z+(s.dz??(d-1.4)),yaw:s.yaw??Math.PI};
+    if(s.markerOnly)continue;
     for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++){
       const k=key(s.x+64*u,s.z+64*v);
       if(!cells.has(k))cells.set(k,[]);
@@ -174,6 +175,7 @@ export function cityWalk(ctx){
     elapsed+=dt;near.length=0;
     const p=ctx.getMode?.()==='walk'?ctx.__P:ctx.camera.position,night=ctx.U.uNight.value;
     for(const s of sites){
+      if(s.markerOnly)continue;
       const dist=(s.x-p.x)**2+(s.z-p.z)**2,show=dist<410**2;
       if(s.exterior){
         const far=!show&&dist<2300**2;

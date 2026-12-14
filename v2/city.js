@@ -1,12 +1,12 @@
-import {streetDetail} from './street_detail.js?v=901';
-import {jianyeLot,addJianye} from './jianyelu.js?v=901';
-import {paintSurface, paintLevel} from './anime.js?v=901';
+import {streetDetail} from './street_detail.js?v=902';
+import {jianyeLot,addJianye} from './jianyelu.js?v=902';
+import {paintSurface, paintLevel} from './anime.js?v=902';
 // 城市：按 256 米一块读数据，造地形（路面/人行道/绿地画进地块贴图）、楼（自动立面）、标线、斑马线、树、路灯
-import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=901';
+import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=902';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeResBld} from './resbld.js?v=901';
-import {roadPaint} from './road_paint.js?v=901';
-import {fixBld, extraBld} from './city_hfix.js?v=901';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
+import {makeResBld} from './resbld.js?v=902';
+import {roadPaint} from './road_paint.js?v=902';
+import {fixBld, extraBld} from './city_hfix.js?v=902';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
 
 export async function makeCity(ctx) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL, TL, MAXANI} = ctx;
@@ -1206,7 +1206,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   // ================= 水面（湖、池塘） =================
   // 湖：比海暗一点、偏绿，浪小，岸边按水深变浅
   const lakeMat = ctx.waterMat ? ctx.waterMat({lake: true, deep: [.02, .075, .085], shallow: [.07, .16, .13], amp: .12, foam: 0, graze: .5})   /* 生图建模 风景第 3 步：湖水从发暗的灰绿调成亮一些的蓝绿，平视倒影 0.28 → 0.5 */ : new THREE.MeshStandardMaterial({color: '#2c4f52', roughness: .05});
-  import('./lake_edge.js?v=901').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
+  import('./lake_edge.js?v=902').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
   function buildWater(d) {
     const geos = [];
     for (const [lvl, r] of d.water || []) {
@@ -1267,7 +1267,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   const HIDE = ctx.cityHide = ctx.cityHide || [];
   const hiddenB = b => {if (!HIDE.length) return false; if (b.__hdN === HIDE.length) return b.__hd;
     let cx = 0, cz = 0; for (const q of b.p) {cx += q[0]; cz += q[1];} cx /= b.p.length; cz /= b.p.length;
-    b.__hdN = HIDE.length; b.__hd = HIDE.some(h => Math.hypot(cx - h.x, cz - h.z) < h.r); if (b.__hd) b.__rb = null; return b.__hd;};
+    b.__hdN = HIDE.length; b.__hd = ctx.firstSchool?.overlaps?.(b) || HIDE.some(h => Math.hypot(cx - h.x, cz - h.z) < h.r); if (b.__hd) b.__rb = null; return b.__hd;};
   ctx.cityHidden = hiddenB;   // 生图建模 12-10：被 cityHide 藏掉的楼也不算碰撞（main.js blocked / camBlocked 认 o.src），不然地标门口会被看不见的旧楼块挡住
   function hideAt(x, z, r = 8) {HIDE.push({x, z, r});
     for (const c of chunks) if (c.bld && c.d && Math.abs(c.cx - x) < W.chunk + r && Math.abs(c.cz - z) < W.chunk + r && c.d.b.some(hiddenB)) {const l = c.bldLod, m = c.mdl; c.bldLod = -1; setBld(c, l, m);}}

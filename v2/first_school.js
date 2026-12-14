@@ -1,11 +1,16 @@
 // 文园路校内步行层。按初、高中两个学部组织，教室与餐厅仍使用既有的学习及消费记录。
-import {schoolYard} from './campus_yard.js?v=901';
-import {exhibitRooms} from './school_exhibits.js?v=901';
+import {block,bindSchool} from './school.js?v=902';
+import {schoolYard} from './campus_yard.js?v=902';
+import {exhibitRooms} from './school_exhibits.js?v=902';
 export function firstSchool(ctx){
   const special=exhibitRooms(ctx);
-  const campus=ctx.grounds.site('wy','厦门一中 · 文园路',284,-1978,176,144,q=>{
+  const campus=ctx.grounds.site('wy','厦门一中 · 文园路',block.X,block.Z,176,144,q=>{
     const {box:b,oval:o,tube:t,beam,tree,lamp,bench,person,stop,act,sign,menu,save,state}=q;
-    const red='#a94431',ochre='#dd8563',stone='#f5dfbc',roof='#794639',green='#1d645f',navy='#25465a';
+    const red='#985544',ochre='#c38d6c',stone='#f2e4cc',roof='#694337',green='#1d645f',navy='#25465a';
+    b(0,-.36,-1.5,348,.36,285,'#75995b');
+    b(0,-.19,139,28,.204,18,'#e3d0b9');
+    for(let v=0;v<3;v++)b(0,.017,144+v,28,.01,.15,'#b1977c');
+    for(let j=-6;j<=6;j++)b(j*2,.02,136,.036,.01,10,'#a99781');
     const destinations=[];
     campus.mapBuildings=[];
     function enter(id){
@@ -87,15 +92,15 @@ export function firstSchool(ctx){
       act(x,zf+3.36,name,display,3.34);
     }
     function guide(){
-      menu('厦门一中 · 文园路','左侧为初中部，右侧为高中部。田径场位于北侧。',[
+      menu('厦门一中 · 文园路','左侧为初中部，右侧为高中部。田径场在高中部后方。',[
         ...destinations.map(([n,x,z])=>[n,()=>campus.goto(x,z)]),
-        ['田径场',()=>campus.goto(53,-45)],['校门',()=>campus.goto(0,125,0)],['离开校园',campus.leave]]);
+        ['田径场',()=>campus.goto(53,-45)],['校门',()=>campus.goto(0,125,0)],['文园路门外',campus.leave]]);
     }
     // 两条教学轴线、贯穿两部的东西校道与门前广场。
-    for(const x of [-161,-85,-4,82,161])b(x,0,0,9,.017,280,'#d6c6b3');
+    for(const x of [-161,-85,0,82,161])b(x,0,0,9,.017,280,'#d6c6b3');
     for(const z of [-58,14,85,121])b(0,.021,z,345,.024,9,'#e1ceb3');
     b(0,.01,114,82,.021,47,'#efd3ab');
-    for(const x of [-85,-4,82]){
+    for(const x of [-85,0,82]){
       for(let j=0;j<22;j++){
         const z=-133+j*12;
         if([121,-58,14,85].some(n=>Math.abs(z-n)<7)||Math.abs(x)<6&&z<-57)continue;
@@ -165,9 +170,9 @@ export function firstSchool(ctx){
       for(const u of [-1,1])t(x+(i%2?u*4:0),0,z+(i%2?0:u*4),.16,.67,'#ffca45');
       if(i===0)act(x,z,'开始校园跑',()=>{race=1;start=0;ctx.toast('校园跑','先向右跑到第一个弯道');},4);
     });
-    const leave=campus.leave;campus.leave=()=>{race=0;leave();};
+    campus.onExit=()=>{race=0;};
     q.tick(dt=>{if(!race)return;start+=dt;const p=ctx.__P,[x,z]=checkpoints[race%4];
-      if(Math.hypot(p.x-campus.X-x,p.z-campus.Z-z)>6)return;
+      const [u,v]=campus.local(p.x,p.z);if(Math.hypot(u-x,v-z)>6)return;
       if(race++===4){race=0;save('wy_record',Math.min(start,state.wy_record||Infinity));ctx.toast('完成一圈　'+start.toFixed(1)+' 秒','最佳　'+state.wy_record.toFixed(1)+' 秒');}
       else ctx.toast('通过第 '+(race-1)+' 个计时点','沿跑道继续');});
     for(const x of [-5,5]){b(x,0,135,1.4,6.4,1.18,red);b(x,5.8,135,1.72,.45,1.61,stone);stop(x,135,1.4,1.2);}
@@ -182,10 +187,11 @@ export function firstSchool(ctx){
     }
     schoolYard(q);
     for(let i=0;i<6;i++)person(-7+i*2,116+i%2*2,2+i,i);
-    sign(0,1.05,110,5.1,1.38,'校园导览　·　文园路',green);
-    b(0,0,109.89,5.24,2.5,.2,red);stop(0,110,5.2,.2);
-    act(0,112,'校园导览',guide,4.1);act(0,134,'返回文园路',campus.leave,5);
+    sign(-8,1.05,110,5.1,1.38,'校园导览　·　文园路',green);
+    b(-8,0,109.89,5.24,2.5,.2,red);stop(-8,110,5.2,.2);
+    act(-8,112,'校园导览',guide,4.1);
     campus.guide=guide;
-  },362);
+  },2.13);
+  bindSchool(ctx,campus);
   ctx.firstSchool=campus;
 }

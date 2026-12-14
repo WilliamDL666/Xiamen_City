@@ -11,7 +11,7 @@ export function stops(site){
   if(!site)return [];
   return site.actions.map(a=>({
     cat:'inside',n:a.label==='开始校园跑'?'田径场 · 校园跑':a.label.split('　')[0],x:a.x,z:a.z,
-    go:()=>site.goto(a.x-site.X,a.z-site.Z,a.z-site.Z>site.d-13?0:Math.PI)
+    go:()=>site.goto(a.u??a.x-site.X,a.v??a.z-site.Z,a.z-site.Z>site.d-13?0:Math.PI)
   }));
 }
 
@@ -24,6 +24,7 @@ export function localPlan(ctx,s,g,W,H,v,dpr,proj,big){
   g.fillStyle=school?'#95c98b':'#80cbe1';g.fillRect(0,0,W,H);
   g.translate(v.ox,v.oy);g.rotate(v.rot);
   g.scale(1/v.mpp,1/v.mpp);g.translate(s.X-v.cx,s.Z-v.cz);
+  if(s.world){g.rotate(-s.yaw);g.scale(s.sx,s.sz);}
   function rect(x,z,w,d,col,r=0){
     g.fillStyle=col;
     g.beginPath();g.roundRect(x-w/2,z-d/2,w,d,r);g.fill();
