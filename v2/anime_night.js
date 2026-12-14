@@ -1,3 +1,4 @@
+import {classicHarbour,harbourWall} from './harbour_lights.js?v=904';
 // 夜色单独混合。白天的分色依赖太阳直射，夜里改用窗户遮罩、檐线和原路灯图。
 // 原有天空仍负责雾、雨、闪电和流星，晴朗时才绘制月光云层。
 export const moonSky = `
@@ -135,6 +136,20 @@ const night={
     ink=mix(outgoingLight,ink+outgoingLight*.32,(1.-wLand)*(1.-wFoam)*.81);
   `
 };
+if(!classicHarbour){
+  night.wall=moon+windowGlass+harbourWall;
+  // 近海塔楼靠顶部偏紫，低层更接近海水的靛青，保留独立灯光秀。
+  night.tower+=`
+    float veil=smoothstep(40.,275.,vTW.y);
+    vec3 skyTint=mix(vec3(.012,.082,.096),vec3(.141,.031,.274),veil);
+    ink+=skyTint*(.23+line*.55+edge*.37)*(1.-uLedOn);
+  `;
+  // 仅处理已合成的水纹和岸灯，水面反射随波分段，保持蓝调暗部。
+  night.water+=`
+    vec3 glintTint=mix(vec3(.134,.938,.868),vec3(.895,.346,.697),step(.727,lamp));
+    ink+=glintTint*shine*(1.-wLand)*(1.-wFoam)*.36;
+  `;
+}
 export function afterDark(kind) {
   if(!night[kind]) return '';
   return `

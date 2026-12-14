@@ -1,12 +1,14 @@
-import {streetDetail} from './street_detail.js?v=903';
-import {jianyeLot,addJianye} from './jianyelu.js?v=903';
-import {paintSurface, paintLevel} from './anime.js?v=903';
+import {classicHarbour,neighbourhood,quietHours,roadLight} from './harbour_lights.js?v=904';
+import {profile,roofline} from './roof_profiles.js?v=904';
+import {streetDetail} from './street_detail.js?v=904';
+import {jianyeLot,addJianye} from './jianyelu.js?v=904';
+import {paintSurface, paintLevel} from './anime.js?v=904';
 // 城市：按 256 米一块读数据，造地形（路面/人行道/绿地画进地块贴图）、楼（自动立面）、标线、斑马线、树、路灯
-import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=903';
+import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=904';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeResBld} from './resbld.js?v=903';
-import {roadPaint} from './road_paint.js?v=903';
-import {fixBld, extraBld} from './city_hfix.js?v=903';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
+import {makeResBld} from './resbld.js?v=904';
+import {roadPaint} from './road_paint.js?v=904';
+import {fixBld, extraBld} from './city_hfix.js?v=904';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
 
 export async function makeCity(ctx) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL, TL, MAXANI} = ctx;
@@ -350,15 +352,15 @@ float SD=floor(vTint.a*997.+.5);
     const arr = f => O.map(f);
     const mat = new THREE.MeshStandardMaterial({roughness: .85, metalness: 0, envMapIntensity: .8});
     mat.onBeforeCompile = s => {
-      Object.assign(s.uniforms, {tCol: {value: tCol}, tMsk: {value: tMsk}, tLight: U.tLight, uLB: U.uLB, uNight: U.uNight, uSand: U.uSand,
+      Object.assign(s.uniforms, {uQuietHours:quietHours,tCol: {value: tCol}, tMsk: {value: tMsk}, tLight: U.tLight, uLB: U.uLB, uNight: U.uNight, uSand: U.uSand,
         uGR: {value: arr(o => o.gr ?? .12)}, uGM: {value: arr(o => o.gm ?? .35)}, uLitP: {value: arr(o => o.litp ?? .38)}, uCurt: {value: arr(o => o.curt ?? .45)},
         uRgh: {value: arr(o => o.rough ?? .85)}, uCells: {value: Fs.map(F => new THREE.Vector2(...F.cells))}, uTWa: {value: Fs.map(F => F.tw)}});
       const N = LAYERS.length;
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 tint;attribute vec2 bh;attribute float lay;varying vec4 vTint;varying vec2 vBH;varying float vWY;varying vec2 vWXZ;varying vec2 vUv2;flat varying int vLay;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTint=tint;vBH=bh;vUv2=uv;vLay=int(lay+.5);vec4 wq=modelMatrix*vec4(transformed,1.);vWY=wq.y;vWXZ=wq.xz;');
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 tint;attribute vec2 bh;attribute float lay;varying vec4 vTint;varying vec2 vBH;varying float vWY;varying vec2 vWXZ;varying vec2 vUv2;flat varying int vLay,vArea;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTint=tint;vBH=bh;vUv2=uv;vLay=int(mod(lay+.5,64.));vArea=int(floor((lay+.5)/64.));vec4 wq=modelMatrix*vec4(transformed,1.);vWY=wq.y;vWXZ=wq.xz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 precision highp sampler2DArray;
-varying vec4 vTint;varying vec2 vBH;varying float vWY;varying vec2 vWXZ;varying vec2 vUv2;flat varying int vLay;
+varying vec4 vTint;varying vec2 vBH;varying float vWY;varying vec2 vWXZ;varying vec2 vUv2;flat varying int vLay,vArea;uniform float uQuietHours;
 uniform sampler2DArray tCol,tMsk;uniform sampler2D tLight;uniform vec4 uLB;uniform float uNight,uSand;
 uniform float uGR[${N}],uGM[${N}],uLitP[${N}],uCurt[${N}],uRgh[${N}],uTWa[${N}];uniform vec2 uCells[${N}];vec3 gM;
 float hi(vec2 c,float sd){vec3 p=vec3(mod(c,vec2(251.,241.)),sd);p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
@@ -572,7 +574,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   const tmpC = new THREE.Color();
   // 生图建模：近处的普通居民楼换成 Blender 模型（resbld.js）；鼓浪屿龙头路两边的店屋照实景另做，不换
   const RB = makeResBld(ctx, {STY, ground, skip: bd => STY[bd.s] === 'villa' && nearLT(bd.p[0][0], bd.p[0][1])});
-  // far=true：远处简模——每种楼型只用第一套立面，不做店面、线脚、女儿墙、屋顶杂物
+  // 远处沿用同栋楼的立面图层，不做店面、线脚、女儿墙和散件。
   const hslB = {h: 0, s: 0, l: 0};
   // 样板楼保持原占地和碰撞。近景切换时仍可展示同一位置的旧楼，远景沿用城市场景批次。
   const replaceJianye=!new URLSearchParams(location.search).has('oldnight');
@@ -581,23 +583,25 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     const models=[];
     const buckets = new Map();     // 材质 → {pos, nrm, uv, tint}
     const B = mat => {let b = buckets.get(mat); if (!b) {b = {pos: [], nrm: [], uv: [], tint: [], col: [], bh: [], lay: []}; buckets.set(mat, b);} return b;};
-    let LAY = 0;
+    // 低 6 位是原纹理层，高位是所属街区，沿用近远景的同一浮点属性。
+    let LAY = 0, zone = 0;
     let BH = [0, 10];
     const packed = far && refinedStreet ? farWalls(THREE, list) : null;
     const quad = (b, ax, az, bx, bz, y0, y1, u0, u1, v0, v1, nx, nz, tint) => {
-      if (packed) return packed.quad(ax,az,bx,bz,y0,y1,u0,u1,v0,v1,nx,nz,tint,BH,LAY);
+      const layer = LAY + zone*64;
+      if (packed) return packed.quad(ax,az,bx,bz,y0,y1,u0,u1,v0,v1,nx,nz,tint,BH,layer);
       if (refinedStreet) {
         // 同一面墙的两片三角形共享对角线。相邻墙面仍分开，保留各自的法线、楼高和 UV。
         b.pos.push(ax, y0, az, bx, y1, bz, bx, y0, bz, ax, y1, az);
         b.uv.push(u0, v0, u1, v1, u1, v0, u0, v1);
         for (let k = 0; k < 4; k++) {
           b.nrm.push(nx, 0, nz); b.tint.push(tint[0], tint[1], tint[2], tint[3]);
-          b.bh.push(BH[0], BH[1]); b.lay.push(LAY);
+          b.bh.push(BH[0], BH[1]); b.lay.push(layer);
         }
         return;
       }
       b.pos.push(ax, y0, az, bx, y1, bz, bx, y0, bz, ax, y0, az, ax, y1, az, bx, y1, bz);
-      for (let k = 0; k < 6; k++) {b.nrm.push(nx, 0, nz); b.tint.push(...tint); b.bh.push(BH[0], BH[1]); b.lay.push(LAY);}
+      for (let k = 0; k < 6; k++) {b.nrm.push(nx, 0, nz); b.tint.push(...tint); b.bh.push(BH[0], BH[1]); b.lay.push(layer);}
       b.uv.push(u0, v0, u1, v1, u1, v0, u0, v0, u0, v1, u1, v1);
     };
     for (const bd of list) {
@@ -606,9 +610,10 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
         continue;
       }
       const st = STY[bd.s], vs = MATS[st], ki = bd.k;
+      zone=neighbourhood(bd.p[0][0],bd.p[0][1]);
       // 远处：只分「写字楼玻璃」和「其它」两种立面，一块地最多 4 次绘制；鼓浪屿龙头路两边 70 米内用灰泥/花岗岩/底层小店那三套（照实景）
       const vsel = st === 'villa' ? (nearLT(bd.p[0][0], bd.p[0][1]) ? 3 + Math.floor(ki * 997) % 3 : Math.floor(ki * 997) % vs.length) : Math.floor(ki * 997) % vs.length;
-      const mat = far ? (st === 'office' ? MATS.office[0] : st === 'villa' ? MATS.villa[nearLT(bd.p[0][0], bd.p[0][1]) ? 3 : 0] : st === 'xmu' ? MATS[st][0] : MATS.mid[0]) : bd.rb ? MATS.mn[ki * 13 % 1 < .5 ? 0 : 1] : vs[vsel], F = mat.userData.F;   // rb：闽南红砖墙（曾厝垵）
+      const mat = far && classicHarbour ? (st === 'office' ? MATS.office[0] : st === 'villa' ? MATS.villa[nearLT(bd.p[0][0], bd.p[0][1]) ? 3 : 0] : st === 'xmu' ? MATS[st][0] : MATS.mid[0]) : bd.rb ? MATS.mn[ki * 13 % 1 < .5 ? 0 : 1] : vs[vsel], F = mat.userData.F;   // rb：闽南红砖墙（曾厝垵）
       const pal = mat.userData.pal; tmpC.set(pal[Math.floor(ki * 7919) % pal.length]);
       // 地编（2026-12-02）：不再给墙色提饱和度（原来 ×1.3 做糖果色）；用户要写实楼色
       //   老城一片（中山路、思明南北路、大同路，约 x −2350~−900、z −2450~−950）：不管楼型，普通楼一半改用老城灰泥 / 红砖色（远看那批也一样）
@@ -619,7 +624,9 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       const jit = .87 + hsh(ki, 3.1) * .17;   // 地编：相邻楼明暗拉开一点（原来 .94~1.04）
       const tint = [tmpC.r * jit, tmpC.g * jit, tmpC.b * jit, ki];
       // 玩具风：近处的楼墙角削成圆弧（积木感）；原来第几条边是临街店面，换成圆角后的边号
-      const FP = far ? null : filletRing(bd.p), p = FP ? FP.pts : bd.p, n = p.length, h = bd.h;
+      const shape=classicHarbour?null:profile(bd,st,zone);
+      const radius=shape?[.33,.62,1.66,.52,2.25][shape.type]:1.4;
+      const FP = far ? null : filletRing(bd.p,radius), p = FP ? FP.pts : bd.p, n = p.length, h = bd.h;
       // 坡地上：楼底（首层地坪）按占地里最高那处地面（最多抬 10 米），墙一直往下砌到最低处地面以下，楼不会半截埋进坡里
       let gHi = bd.g, gMn = bd.g; for (const [x, z] of p) {const q = ground(x, z); gHi = Math.max(gHi, q); gMn = Math.min(gMn, q);}
       const gLo = gMn, g = bd.g + Math.min(12, Math.max(0, gHi - bd.g - .05)), dLo = g - gLo;   // 首层 = 数据里定的门前路面高；还有比它高的地面就抬到那儿（不陷）；墙砌到占地最低处以下
@@ -691,7 +698,10 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       // 屋顶
       // 鼓浪屿：卫星图上八成是橙红瓦坡顶（龙头路两边的店屋也是），剩下两成是平顶女儿墙
       const villaPitch = st === 'villa' && hsh(ki, 5.5) < .8;
-      if (bd.r && (villaPitch || st === 'xmu' || st === 'temple' || bd.pr)) {
+      if(shape&&shape.type<2){
+        roofline(B(roofFlat),p,top,shape,far);
+        if(!far)band(B(clutterMat),p,top-.31,top,.224,[.89,.78,.641]);
+      } else if (bd.r && (villaPitch || st === 'xmu' || st === 'temple' || bd.pr)) {
         hipRoof(B(roofTile), bd.r, top, bd.pr ? 'villa' : st, ki);     // bd.pr：白城教工宿舍那片的橙红瓦四坡顶
         // 坡屋顶下面也封一个平顶，免得从缝里看穿
         flatRoof(B(roofFlat), p, top - .05, [.75, .73, .7]);
@@ -701,10 +711,12 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
         // 地编（2026-12-02，楼色照现实第二版）：平屋顶原来是墙色浅一号（俯瞰一片白）；改成墙色和水泥灰各半、深浅不一，两成是深一点的旧水泥 / 防水层
         const c = (hsh(ki, 4.4) < .2 ? .68 : .8) + hsh(ki, 9.7) * .16;
         flatRoof(B(roofFlat), p, top, [c * (tint[0] * .55 + .3), c * (tint[1] * .55 + .3), c * (tint[2] * .55 + .29)], bd.hl);
+        if(shape)roofline(B(roofFlat),p,top,shape,far);
         // 女儿墙：屋顶外沿一圈 0.9 米高的矮墙（外面贴同一张立面，里面是水泥）
         const pc = [tint[0] * .92, tint[1] * .92, tint[2] * .92];
         // 高层住宅、写字楼：屋顶一圈高出来的「帽子」（框架/装饰墙），颜色比墙浅
         if (far) {}
+        else if(shape)parapet(B(clutterMat),p,top,shape.type===3?1.6:.94,pc);
         else if ((st === 'res' || st === 'office') && h > 40) parapet(B(clutterMat), p, top, 3.2 + hsh(ki, 4.4) * 2.5, st === 'office' ? [.82, .85, .88] : [Math.min(1, pc[0] * 1.08), Math.min(1, pc[1] * 1.08), Math.min(1, pc[2] * 1.08)]);
         else if (st !== 'office') parapet(B(clutterMat), p, top, .9, pc);
         if (!far) for (const hr of bd.hl || []) parapet(B(clutterMat), hr, top, .9, pc);
@@ -712,7 +724,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
         if (!far && st !== 'office') band(B(clutterMat), p, top - .75, top + .05, .38, [.98, .97, .95]);   // 玩具风：屋顶一圈厚实的白色帽檐
         if (!far && (st === 'old' || st === 'low' || st === 'mid') && h > 9) band(B(clutterMat), p, g + 4.4, g + 4.75, .18, [.9, .89, .86]);
         if (!far && st === 'office' && h > 20) band(B(clutterMat), p, g + 5.5, g + 6.1, .5, [.85, .87, .88]);
-        if (!far && st !== 'office' && h > 5) clutter(B(clutterMat), bd, top, ki);
+        if (!shape && !far && st !== 'office' && h > 5) clutter(B(clutterMat), bd, top, ki);
       }
     }
     const out = models;
@@ -744,8 +756,8 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     }
     return out;
   }
-  // 多边形每个角削成圆弧：半径最多 1.4 米、不超过两边各自的 30%；几乎是直线的角不削。map[原边号] = 新多边形里那条直边的编号
-  function filletRing(P) {
+  // 多边形每个角削成圆弧：半径按楼型选择，不超过两边各自的 30%；几乎是直线的角不削。map[原边号] = 新多边形里那条直边的编号
+  function filletRing(P,radius=1.4) {
     const n = P.length, pts = [], map = [], starts = [];
     for (let i = 0; i < n; i++) {
       const A = P[(i + n - 1) % n], Bv = P[i], C = P[(i + 1) % n];
@@ -753,7 +765,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       starts.push(pts.length);
       if (la < .2 || lc < .2) {pts.push(Bv); continue;}
       const cos = (ax * cx + az * cz) / (la * lc);
-      const r = Math.min(1.4, la * .3, lc * .3);
+      const r = Math.min(radius, la * .3, lc * .3);
       if (cos < -.94 || r < .25) {pts.push(Bv); continue;}                            // 几乎是直线、或者边太短：不削
       const p1 = [Bv[0] + ax / la * r, Bv[1] + az / la * r], p2 = [Bv[0] + cx / lc * r, Bv[1] + cz / lc * r], SEG = 4;
       for (let k = 0; k <= SEG; k++) {const t = k / SEG, u = 1 - t; pts.push([u * u * p1[0] + 2 * u * t * Bv[0] + t * t * p2[0], u * u * p1[1] + 2 * u * t * Bv[1] + t * t * p2[1]]);}
@@ -1206,7 +1218,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   // ================= 水面（湖、池塘） =================
   // 湖：比海暗一点、偏绿，浪小，岸边按水深变浅
   const lakeMat = ctx.waterMat ? ctx.waterMat({lake: true, deep: [.02, .075, .085], shallow: [.07, .16, .13], amp: .12, foam: 0, graze: .5})   /* 生图建模 风景第 3 步：湖水从发暗的灰绿调成亮一些的蓝绿，平视倒影 0.28 → 0.5 */ : new THREE.MeshStandardMaterial({color: '#2c4f52', roughness: .05});
-  import('./lake_edge.js?v=903').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
+  import('./lake_edge.js?v=904').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
   function buildWater(d) {
     const geos = [];
     for (const [lvl, r] of d.water || []) {
@@ -1424,7 +1436,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     const [X0, Z0, X1, Z1] = W.bounds, S = .25, w = Math.ceil((X1 - X0) * S), h = Math.ceil((Z1 - Z0) * S);
     const [c, g] = cv(w, h); g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'lighter';
     const pt = (x, z, r, col, a) => {const px = (x - X0) * S, pz = (z - Z0) * S, rr_ = r * S; const gr = g.createRadialGradient(px, pz, 0, px, pz, rr_); gr.addColorStop(0, `rgba(${col},${a})`); gr.addColorStop(1, `rgba(${col},0)`); g.fillStyle = gr; g.fillRect(px - rr_, pz - rr_, rr_ * 2, rr_ * 2);};
-    for (const [x, z, r] of ST.lamps || []) pt(x + Math.sin(r) * 2, z + Math.cos(r) * 2, 15, '255,205,140', .55);
+    for (const [x, z, r] of ST.lamps || []) pt(x + Math.sin(r) * 2, z + Math.cos(r) * 2, 15, roadLight(x,z), .55);
     for (const [x, z] of ST.shops || []) pt(x, z, 6, '255,225,180', .35);
     for (const l of ctx.lights || []) pt(l[0], l[1], l[2], l[3] || '255,210,150', l[4] ?? .5);
     const t = ctex(c, false, true); t.flipY = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;

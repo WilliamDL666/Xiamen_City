@@ -1,3 +1,4 @@
+import {classicHarbour,neighbourhood,quietHours} from './harbour_lights.js?v=904';
 // 临街建筑近景。沿用建筑端点、地台高度、商铺标记和既有碰撞。
 // 每种构件一批实例，整座岛共用一张小图集。行走时只移动实例，不重建模型。
 function townAtlas(ctx) {
@@ -138,6 +139,45 @@ function kit(T,type) {
       front(x-.096,x+.096,1.97,2.04,.505,gold);
     }
     planter(-1.44,.12,.327);
+  } else if(type==='bay'){
+    // 海景公寓三面飘窗。两侧玻璃、转角竖梃及底板构造实际窗体深度。
+    front(-2,2,0,3.5,.039,stone);
+    box(-2,2,3.26,3.5,.34,quartz);
+    const edges=[[-1.68,.021],[-1.22,.709],[1.22,.709],[1.68,.021]];
+    for(let j=0;j<3;j++){
+      const [a,z]=edges[j],[b,w]=edges[j+1];
+      const pane=(y,h,c,tag)=>quad([a,y,z],[b,y,w],[b,h,w],[a,h,z],c,tag);
+      pane(.36,.57,quartz);pane(.57,.68,metal);pane(.68,2.87,room,0);pane(2.87,3.08,cream);
+      box(a-.039,a+.039,.58,2.9,z+.047,metal,.016);
+      if(j===1){
+        for(const h of [.36,3.08])quad([-1.68,h,.021],[1.68,h,.021],[b,h,w],[a,h,z],h<1?shadow:quartz);
+        front(a,b,.665,.708,.72,gold);front(a,b,2.44,2.51,.727,metal);
+        box(-.042,.042,.69,2.88,.78,metal,.69);
+      }
+    }
+    box(1.65,1.71,.58,2.88,.071,metal);
+    for(const x of [-1.93,1.76])box(x,x+.17,.0,3.31,.182,shadow);
+  } else if(type==='loggia'){
+    // 挑廊两翼、砖屏风、栏杆投影，避免所有住宅一律贴通高蓝色落地窗。
+    front(-2,2,0,3.5,.041,shadow);
+    front(-1.76,1.76,.16,2.91,.077,metal);
+    front(-1.66,1.66,.18,2.81,.094,room,0);
+    for(const x of [-.744,.688])front(x,x+.069,.18,2.83,.124,metal);
+    box(-2,2,0,.213,1.018,quartz);
+    box(-2,-1.79,.17,3.5,.984,brick);
+    box(1.81,2,.17,3.5,.303,cream);
+    box(-1.78,2,3.26,3.5,.85,quartz);
+    box(-1.8,1.94,.17,.65,.96,stone,.83);
+    for(let i=0;i<15;i++){
+      const x=i*.249-1.75;
+      front(x-.023,x+.022,.63,1.18,.953,metal);
+    }
+    front(-1.81,1.94,1.12,1.209,.986,metal);
+    for(let i=0;i<5;i++){
+      const x=1.024+i*.186;
+      front(x,x+.105,.68,3.31,.849,brick);
+    }
+    planter(-.783,.74,.997);
   } else if(type==='far'){
     front(-2,2,0,3.5,.04,quartz);
     front(-1.65,1.65,.39,3,.074,room,0);
@@ -192,13 +232,18 @@ export function streetDetail(ctx) {
   material.userData.noToy=true;
   material.customProgramCacheKey=()=> 'street-facade-1';
   material.onBeforeCompile=s=>{
-    s.uniforms.streetTime=ctx.U.uNight;s.uniforms.rainLevel=rain;
-    s.vertexShader='attribute vec3 lot;attribute vec3 nightColor;attribute float tag;uniform float streetTime,rainLevel;\n'+s.vertexShader
+    s.uniforms.streetTime=ctx.U.uNight;s.uniforms.rainLevel=rain;s.uniforms.streetLate=quietHours;
+    s.vertexShader='attribute vec4 lot;attribute vec3 nightColor;attribute float tag;uniform float streetTime,rainLevel,streetLate;\n'+s.vertexShader
       .replace('#include <color_vertex>',`
         float seed=lot.z;
         float row=lot.x;
         float k=floor(seed*3.99);
         if(tag>=4. && tag<12.)k=mod(lot.y,4.);
+        float area=lot.w;
+        if(area>=0.&&tag==0.&&streetTime>.89){
+          float lit=step(seed,.27+row*.318-streetLate*.214);
+          k=2.*lit+step(.5,fract(seed*33.45));
+        }
         float tile=tag<12.?tag+k:tag;
         vec3 hue=mix(vec3(.89,.947,1.),vec3(1.,.885,.741),row);
         float lamp=max(streetTime,.49*rainLevel);
@@ -223,6 +268,23 @@ export function streetDetail(ctx) {
           shade*=mix(vec3(1.02,1.03,1.06),vec3(1.,.945,.875),lamp);
           shade+=vec3(.022,.059,.105)*smoothstep(.48,3.1,position.y)*(1.-streetTime);
         }
+        if(area>=0.){
+          if(tag==0.&&k>1.5){
+            float cool=step(.63,fract(seed*17.))*(area==1.||area==2.?.3:1.);
+            shade*=mix(vec3(1.),mix(vec3(1.05,.874,.679),vec3(.54,.87,1.51),cool),lamp);
+          }
+          if(tag==12.&&color.r>.21){
+            vec3 wall=area==1.||area==2.?vec3(1.17,.799,.64):
+              (area==5.||area==6.?vec3(.794,.987,1.04):vec3(1.));
+            shade*=mix(wall,vec3(1.),.27);
+            shade*=mix(vec3(1.),mix(vec3(.635,.667,.873),vec3(.92,.709,.549),row),lamp);
+          }
+          if(tag==8.||tag==4.){
+            vec3 tint=area==4.?mix(vec3(1.16,.657,.89),vec3(.68,1.12,1.27),step(.48,row)):
+              (area==5.||area==6.?vec3(.806,1.069,1.23):vec3(1.064,.893,.757));
+            shade*=mix(vec3(1.),tint,lamp);
+          }
+        }
         vColor=vec3(shade);
         vec2 cell=uv;
         if(tag==8.)cell.y=(2.-floor(lot.y*.25)+cell.y)/3.;
@@ -233,9 +295,11 @@ export function streetDetail(ctx) {
   let quality=0;
   let x0=Infinity,z0=Infinity,y0=Infinity,revision=1,old=0;
   const groups={entry:155,store:240,arc:310,curve:360,rail:470,office:790,flat:650,far:1550};
+  // 把一部分普通窗组替换为凸窗和挑廊，保持总实例数上限。
+  if(!classicHarbour)Object.assign(groups,{bay:211,loggia:194,flat:425,rail:365,curve:285});
   for(const [kind,count] of Object.entries(groups)){
     const mesh=new T.InstancedMesh(kit(T,kind),material,count);
-    mesh.geometry.setAttribute('lot',new T.InstancedBufferAttribute(new Float32Array(count*3),3).setUsage(T.DynamicDrawUsage));
+    mesh.geometry.setAttribute('lot',new T.InstancedBufferAttribute(new Float32Array(count*4),4).setUsage(T.DynamicDrawUsage));
     mesh.name='临街构件 · '+kind;mesh.count=0;mesh.visible=false;
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.frustumCulled=false;
     mesh.userData.noFarCull=true;
@@ -245,7 +309,7 @@ export function streetDetail(ctx) {
   // 分块本身负责销毁记录。仅收录当前实际绘制的楼，不另做一份地块列表。
   street.record=(faces,p,g,h,style,shops,seed)=>{
     if(!faces||h<5.6||style==='xmu'||style==='temple')return false;
-    const n=p.length;
+    const n=p.length,zone=classicHarbour?-1:neighbourhood(p[0][0],p[0][1]);
     let area=0;
     for(let i=0;i<n;i++){
       const [x,z]=p[i],[a,b]=p[(i+1)%n];area+=x*b-a*z;
@@ -256,17 +320,18 @@ export function streetDetail(ctx) {
       if(len<3.2)continue;
       const k=(area>0?1:-1)/len;
       faces.push({x:(x+a)/2,z:(z+b)/2,nx:(b-z)*k,nz:(x-a)*k,
-        len,g,h,style,retail:shops.has(i)&&h>6.5,seed:Math.round(seed*997)});
+        len,g,h,style,zone,retail:shops.has(i)&&h>6.5,seed:Math.round(seed*997)});
       count++;
     }
     return count>0;
   };
-  let palette,sign,hash;
+  let palette,sign,hash,areaCode;
   function put(kind,x,y,z,nx,nz,w,h) {
+    if((kind==='bay'||kind==='loggia')&&slots[kind].count>=groups[kind])kind='flat';
     const batch=slots[kind];if(batch.count>=groups[kind])return;
     m.set(nz*w/4,0,nx,x, 0,h/3.5,0,y, -nx*w/4,0,nz,z, 0,0,0,1);
     hash=Math.imul(hash,1664525)+1013904223|0;
-    batch.geometry.attributes.lot.setXYZ(batch.count,palette,sign,(hash>>>0)/4294967296);
+    batch.geometry.attributes.lot.setXYZW(batch.count,palette,sign,(hash>>>0)/4294967296,areaCode);
     batch.setMatrixAt(batch.count++,m);
   }
   street.update=(pos,chunks,force)=>{
@@ -295,7 +360,7 @@ export function streetDetail(ctx) {
     for(const f of candidates) {
       const {nx,nz,len,g,h,style,seed,retail}=f;
       // 同一栋楼沿用同一套外墙颜色，店名按铺面排，每层的灯光与窗饰固定。
-      palette=(seed%31)/30;
+      palette=(seed%31)/30;areaCode=f.zone;
       const cols=Math.max(1,Math.round(len/(style==='office'?5.1:4.45))),w=len/cols;
       const base=retail?Math.min(4.48,h*.56):0;
       const rows=Math.max(1,Math.round((h-base)/3.37)),dy=(h-base)/rows;
@@ -308,11 +373,16 @@ export function streetDetail(ctx) {
         for(let i=0;i<rows;i++){
           const Y=g+base+i*dy,D=d2+(y-Y)**2;
           if(D>radius){if(Y>y)break;continue;}
+          if(!classicHarbour)hash=Math.imul(73*seed+19*j+167*i+1,0x7feb352d);
           let type='flat';
           if(D>facade*facade)type='far';
           else if(style==='office')type='office';
           else if(style==='old'||style==='villa')type='arc';
           else if(!i&&!retail)type='flat';
+          else if(!classicHarbour&&seed%5===0&&(j%3!==1||i%4===0))type='bay';
+          else if(!classicHarbour&&seed%5===1&&(j%2===0||i%5===1))type='loggia';
+          else if(!classicHarbour&&seed%5===2&&cols>2&&(j===0||j===cols-1))type='bay';
+          else if(!classicHarbour&&seed%5===3&&i%3===0)type='loggia';
           else if((j+seed)%(seed%3===0?2:4)===0||(seed%3===1&&i%4===1))
             type=D<52**2&&(seed%3===0||j%2===0)?'curve':'rail';
           put(type,X,Y,Z,nx,nz,w,dy);
@@ -323,7 +393,7 @@ export function streetDetail(ctx) {
       street.stats[name]=b.count;b.visible=b.count>0;
       if(b.count){
         const a=b.geometry.attributes.lot;
-        a.clearUpdateRanges();a.addUpdateRange(0,b.count*3);a.needsUpdate=true;
+        a.clearUpdateRanges();a.addUpdateRange(0,b.count*4);a.needsUpdate=true;
         b.instanceMatrix.clearUpdateRanges();b.instanceMatrix.addUpdateRange(0,b.count*16);b.instanceMatrix.needsUpdate=true;}
     }
   };

@@ -1,5 +1,5 @@
-import {fitted, fit, seal} from './interior_fit.js?v=903';
-import {renewed,cinema,salonWall} from './room_studio.js?v=903';
+import {fitted, fit, seal} from './interior_fit.js?v=904';
+import {renewed,cinema,salonWall} from './room_studio.js?v=904';
 // ---------- 台湾山庄 · 巴厘香墅独栋（生图建模 · 房地产一期 ④；整改第二批重做，2026-12-10）----------
 // 现实：台湾山庄二期「巴厘香墅」在仙岳路北边、SM 城市广场西边，2006 年交房，容积率 0.6；新加坡巴马丹拿做的「新亚洲」风格建筑 + 巴厘岛风情园林。
 //   190 户：独栋 26 户（620～715 ㎡）、双拼 78 户、联排 34 户、叠加 52 户（焦点网）；挂牌独栋有 405、446、598 ㎡ 几种。
@@ -13,10 +13,10 @@ import {renewed,cinema,salonWall} from './room_studio.js?v=903';
 //   3F 书房、长辈房、茶室、健身房、卫生间、西露台。
 // 楼梯：门厅北边 U 形双跑，B1 到 3F 叠在一个楼梯间里；每层 20 级（踏步 26 厘米），东跑往北上到中间平台、西跑往南折回上一层；
 //   台阶、平台都能走（ctx.surfaces 按台阶算高度），中间矮玻璃栏板 + 木扶手，靠墙一条扶手。来源见 docs/会话笔记/房地产-一期方案.md「资料来源 ④」
-import {makeFlat, makeWinLights, makeYardLights, FURN, makeWarp, OLDHOME} from './home_flat.js?v=903';
-import {sharedUI} from './mall_act.js?v=903';
-import {makeRacer} from './pcgame.js?v=903';
-import {filmList} from './media.js?v=903';
+import {makeFlat, makeWinLights, makeYardLights, FURN, makeWarp, OLDHOME} from './home_flat.js?v=904';
+import {sharedUI} from './mall_act.js?v=904';
+import {makeRacer} from './pcgame.js?v=904';
+import {filmList} from './media.js?v=904';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const W = 14, D = 10.5, FB = 3.6, F1 = 3.5, F2 = 3.3, F3 = 3.1, PL = .45, UB = 1.6;   // 一栋 14 × 10.5 米；层高（B1、1F、2F、3F）；室内地坪比院子高 0.45；3F 只盖 u 1.6～14（西边是露台）

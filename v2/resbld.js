@@ -1,4 +1,5 @@
-import {paintSurface} from './anime.js?v=903';
+import {classicHarbour,quietHours} from './harbour_lights.js?v=904';
+import {paintSurface} from './anime.js?v=904';
 // ---------- 普通居民楼换成 Blender 模型（assets/bld/res_*.glb，tools/v2/bld/b_res_rXX.py 生成；规矩见 tools/v2/bld/README_居民楼.md）----------
 // 城里的普通楼原来是 city.js 按 OSM 占地拉出来的体块。这里给近处的楼挑一种居民楼模型套上去：
 //   · 按楼型（low / mid / res / old / villa）、占地长宽、高度挑最合适的模型和变体，缩放到占地大小（缩放超出范围的不套，还用原来的体块）
@@ -48,6 +49,39 @@ export function makeResBld(ctx, {STY, ground, skip}) {
   matO.customProgramCacheKey = () => 'resbld-lit';
   ctx.onTod && ctx.onTod.push(t => {matG.emissiveIntensity = .3 * t.night; matL.emissiveIntensity = .9 * t.night; uLit.value = .9 * t.night;});
 
+  if(!classicHarbour)for(const m of [matG,matO]){
+    const before=m.onBeforeCompile,oldKey=m.customProgramCacheKey();
+    const glazing=m===matG;
+    m.customProgramCacheKey=()=>oldKey+':residence-colour';
+    m.onBeforeCompile=function(sh,r){
+      before.call(this,sh,r);
+      sh.uniforms.uWindowHour=quietHours;
+      sh.uniforms.uWindowNight=ctx.U.uNight;
+      sh.vertexShader='varying vec3 vFlatCell;\n'+sh.vertexShader.replace('#include <color_vertex>',`
+        #include <color_vertex>
+        float home=fract(dot(instanceMatrix[3].xz,vec2(.1493,.317)));
+        vFlatCell=vec3(position.x+position.z,position.y,home);
+        ${glazing?'':`
+          vec3 stucco=mix(vec3(.72,.852,.997),vec3(1.102,.869,.653),home);
+          stucco=mix(stucco,vec3(.933,.574,.469),step(.792,home));
+          float surround=smoothstep(.182,.4,color.r)*step(abs(color.r-color.b),.31);
+          vColor.xyz*=mix(vec3(1.),stucco,surround*(1.-aLit));
+        `}
+      `);
+      sh.fragmentShader='varying vec3 vFlatCell;uniform float uWindowNight,uWindowHour;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>',`
+        #include <emissivemap_fragment>
+        if(uWindowNight>.01${glazing?'':'&&abs(vLit-.33333)<.005'}){
+          vec2 suite=vFlatCell.xy/vec2(3.4,3.19);
+          float home=vFlatCell.z;
+          float unit=fract(dot(floor(suite),vec2(.714,.349))+home*1.719);
+          float openWindow=1.-smoothstep(.205,.507,unit-.158*home+.236*uWindowHour);
+          vec3 bulb=mix(vec3(1.113,.537,.184),vec3(.44,.77,.975),step(.67,fract(home+unit*.56)));
+          float blind=.61+.39*smoothstep(.08,.864,fract(suite.y));
+          totalEmissiveRadiance=(vec3(.016,.054,.122)+bulb*openWindow*blind)*uWindowNight;
+        }
+      `);
+    };
+  }
   paintSurface(ctx, matG, 'glass');
   paintSurface(ctx, matO, 'block');
   // 一个 glb → {O, G, L} 三份合并好的几何（模型坐标：原点占地中心、正面朝 +Z），R09 只留房子
@@ -81,7 +115,7 @@ export function makeResBld(ctx, {STY, ground, skip}) {
     for (const k of ['O', 'G', 'L']) out[k] = parts[k].length ? mergeGeometries(parts[k]) : null;
     return out;
   };
-  const load = n => GL.loadAsync(`../assets/bld/${n}.glb?v=903`).then(g => g.scene);
+  const load = n => GL.loadAsync(`../assets/bld/${n}.glb?v=904`).then(g => g.scene);
   (async () => {
     await Promise.all(V.map(async v => {
       const [hi, lo, lo2] = await Promise.all([load(v), load(v + '_lo'), load(v + '_lo2')]);
