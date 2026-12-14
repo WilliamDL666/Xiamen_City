@@ -9,12 +9,13 @@
 // ③ 到点就放：在哪都会放（远处也看得到）；开场前 60 分钟（游戏时间，真 1 分钟）手机提醒一次。观赏点开场前 60 分钟到散场后 20 分钟有一群路人坐台阶、站岸边，头顶偶尔冒一句 crowd 里的话。
 // ④ 到观赏点按 F 坐下：坐到最近的空台阶，镜头切到观赏点的 cam（鼠标可以转头），Esc 站起来。去玩里「看烟花 / 看无人机秀」直达台阶。
 // 事件：show_watch {kind: 'fireworks' | 'drones', id}（在现场看完一场）→ achv.js。对外 ctx.showtime = {next(kind), calendar, playing(), sky}
-import {makeSkyShow} from './skyshow.js?v=911';
-import {makeFolk} from './toyfolk.js?v=911';
+import {makeSkyShow} from './skyshow.js?v=912';
+import {nightExtras} from './sky_petals.js?v=912';
+import {makeFolk} from './toyfolk.js?v=912';
 
 export async function makeShowTime(ctx) {
   const {THREE, scene} = ctx, PI = Math.PI;
-  const DATA = await fetch('./data/content/shows.json?v=911').then(r => r.json()).catch(() => null) || {};
+  const DATA = await fetch('./data/content/shows.json?v=912').then(r => r.json()).catch(() => null) || {};
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
   const emit = (e, v) => {try {ctx.emit && ctx.emit(e, v);} catch (err) {}};
   const clock = () => ctx.game && ctx.game.clock ? ctx.game.clock() : 0, mday = () => ((clock() % 1440) + 1440) % 1440, dayN = () => Math.floor(clock() / 1440);
@@ -49,30 +50,68 @@ export async function makeShowTime(ctx) {
   const VENUE = {seaworld: () => ctx.places && ctx.places.seaworld && ctx.places.seaworld.fireworksView, lujiang: () => ctx.places && ctx.places.lujiang && ctx.places.lujiang.droneView};
   VENUE.yanwu = VENUE.lujiang;   // 中秋演武大桥那场先放鹭江观赏点
   const PROGS = [...(DATA.fireworks || []).map(p => ({kind: 'fireworks', p, where: p.where || 'seaworld', at: rule(p.when)})), ...(DATA.drones || []).map(p => ({kind: 'drones', p, where: p.where || 'lujiang', at: rule(p.when)}))];
-  function showsOn(d) {const o = dateOf(d); return PROGS.map(s => ({...s, d, start: s.at(o)})).filter(s => s.start != null);}
-  function next(kind) {const now = clock(); for (let d = dayN(); d < dayN() + 14; d++) for (const s of showsOn(d).filter(q => !kind || q.kind === kind).sort((a, b) => a.start - b.start)) {const t = d * 1440 + s.start; if (t + (s.p.mins || 5) > now) return {...s, t};} return null;}
+  const classic=new URLSearchParams(location.search).has('oldfireworks');
+  const daily=new Map(),tag=s=>s.p.id+'@'+s.d;
+  function showsOn(d){
+    if(daily.has(d))return daily.get(d);
+    const o=dateOf(d),main=PROGS.map(s=>({...s,d,start:s.at(o)})).filter(s=>s.start!=null).sort((a,b)=>a.start-b.start);
+    // 春节烟花与无人机原节目单同刻，后场在前场结束后接续。
+    for(let i=1;i<main.length;i++)main[i].start=Math.max(main[i].start,main[i-1].start+(main[i-1].p.mins||5)+1);
+    const all=classic?main:main.concat(nightExtras(d,main)).sort((a,b)=>a.start-b.start);
+    if(daily.size>32)daily.delete(daily.keys().next().value);
+    daily.set(d,all);return all;
+  }
+  function next(kind){
+    if(cur&&(!kind||cur.kind===kind))return {...cur,t:cur.d*1440+cur.start};
+    const now=clock();
+    for(let d=dayN();d<dayN()+14;d++)for(const s of showsOn(d)){
+      if((kind&&s.kind!==kind)||played.has(tag(s)))continue;
+      const t=d*1440+s.start;
+      if(t+(s.p.mins||5)>now)return {...s,t};
+    }
+    return null;
+  }
   const whenText = s => {if (!s) return '这两周没有'; const dd = s.d - dayN(); return `${dd === 0 ? '今天' : dd === 1 ? '明天' : '周' + WD[dateOf(s.d).w]} ${hm(s.start)}`;};
 
   // =================== ③ 放 ===================
-  const sky = makeSkyShow({THREE, scene, camera: ctx.camera});
+  const sky = makeSkyShow({THREE, scene, camera: ctx.camera, classic});
   let cur = null, played = new Set(), reminded = new Set();
-  sky.onEnd(() => {if (!cur) return; const c = cur; cur = null; endAt[c.where === 'yanwu' ? 'lujiang' : c.where] = {t: clock(), s: c}; if (watch && watch.kind === c.kind) {emit('show_watch', {kind: c.kind, id: c.p.id}); emit(c.kind === 'fireworks' ? 'show_fw' : 'show_dr', c.p.id); toast(`${c.p.n} 散场了`, pick(DATA.crowd && DATA.crowd.after) || '');}});
+  sky.onEnd(() => {if (!cur) return; const c = cur; cur = null; if(c.ambient)return; endAt[c.where === 'yanwu' ? 'lujiang' : c.where] = {t: clock(), s: c}; if (watch && watch.kind === c.kind && watch.where===c.where) {emit('show_watch', {kind: c.kind, id: c.p.id}); emit(c.kind === 'fireworks' ? 'show_fw' : 'show_dr', c.p.id); toast(`${c.p.n} 散场了`, pick(DATA.crowd && DATA.crowd.after) || '');}});
   function launch(s) {const V = VENUE[s.where] && VENUE[s.where](); if (!V) return; const sh = V.show, st = V.stand;
-    try {if (s.kind === 'fireworks') sky.playFireworks(s.p, {x: sh.x, y: 0, z: sh.z});
+    if(sky.playing)sky.stop();
+    cur=null;
+    try {if (s.kind === 'fireworks') sky.playFireworks(s.p, {x:sh.x,y:0,z:sh.z,water:Math.hypot(V.cam.x-sh.x,V.cam.z-sh.z),face:Math.atan2(V.cam.x-sh.x,V.cam.z-sh.z)});
       else {const k = .55, C = V.cam; sky.playDrones(Object.assign({count: 1600}, s.p), {x: sh.x, y: sh.y || 120, z: sh.z, face: Math.atan2(C.x - sh.x, C.z - sh.z), scale: 1.3, launch: {x: st.x + (sh.x - st.x) * k, y: 0, z: st.z + (sh.z - st.z) * k, spread: 300}});}   // 起飞场：岸边往表演中心 55% 的海面上，不从人头顶飞过去
     } catch (e) {console.warn('夜空表演', e); return;}
-    cur = s; toast(`${s.p.n} 开始了`, near(s) ? '抬头看！' : `在${V.n}，远远也看得到`);}
+    if(!sky.playing)return false;
+    cur=s;
+    if(s.ambient){
+      if(near(s))toast(s.p.n,'抬头看看海面上空');
+      return true;
+    }
+    toast(`${s.p.n} 开始了`, near(s) ? '抬头看！' : `在${V.n}，远远也看得到`);return true;}
   const near = s => {const V = VENUE[s.where] && VENUE[s.where](), P = ctx.__P; return V && P && Math.hypot(P.x - V.stand.x, P.z - V.stand.z) < 120;};
   // 时钟一下跳很多（睡觉、手机「时间」里跳到某个时刻）：跳过去的场次算放过了，不补放；落在某场正放的几分钟里（mins 以内）才照放
-  let lastTick = null;
-  function skipJumped(now) {if (lastTick != null && now - lastTick > 10) {const d0 = Math.floor(lastTick / 1440);
-      for (let d = d0; d <= dayN(); d++) for (const s of showsOn(d)) {const t = d * 1440 + s.start, key = s.p.id + '@' + d; if (t > lastTick && now >= t + (s.p.mins || 5)) {played.add(key); reminded.add(key);}}}
-    lastTick = now;}
-  function tick() {
-    const now = clock(), d = dayN(); skipJumped(now);
-    for (const s of [...showsOn(d - 1), ...showsOn(d)]) {const t = s.d * 1440 + s.start, key = s.p.id + '@' + s.d;
-      if (!reminded.has(key) && now >= t - 60 && now < t) {reminded.add(key); const V = VENUE[s.where] && VENUE[s.where](); toast(`📱 ${hm(s.start)} ${s.p.n}`, `${V ? V.n : ''} · 还有 ${Math.ceil(t - now)} 分钟 · 「去玩」里能直达`);}
-      if (!played.has(key) && now >= t && now < t + 30 && !sky.playing) {played.add(key); launch(s);}}   // 开场后 30 分钟内进来都补放（游戏 1 秒 = 1 分钟，别错过）
+  let lastTick=null;
+  function tick(){
+    const now=clock(),d=dayN();if(!Number.isFinite(now))return;
+    const jumped=lastTick!=null&&(now-lastTick>4||now<lastTick-.1);
+    if(jumped&&cur){sky.stop();cur=null;nearS=null;show();if(watch)standUp();}
+    if(cur&&!sky.playing)cur=null;
+    if(lastTick==null||Math.floor(lastTick/1440)!==d){
+      for(const set of [played,reminded])for(const key of set)if(+key.split('@')[1]<d-1)set.delete(key);
+    }
+    lastTick=now;
+    for(const s of showsOn(d)){
+      const t=s.d*1440+s.start,key=tag(s);
+      if(!s.ambient&&!reminded.has(key)&&now>=t-60&&now<t){
+        reminded.add(key);const V=VENUE[s.where]?.();toast('📱 '+hm(s.start)+' '+s.p.n,(V?.n||'')+' · 还有 '+Math.ceil(t-now)+' 分钟 · 「去玩」里能直达');
+      }
+      if(played.has(key)||now<t)continue;
+      if(now>=t+(s.p.mins||5)+(!jumped&&s.ambient?1:0)){played.add(key);continue;}
+      if(sky.playing&&(!cur?.ambient||s.ambient))continue;
+      if(launch(s))played.add(key);
+    }
   }
 
   // ---- 观赏点的人群（开场前 30 分钟 ～ 散场后 20 分钟）----
@@ -88,9 +127,9 @@ export async function makeShowTime(ctx) {
   // 游戏时钟平时 1 秒 = 1 分钟；表演放的时候 slowClock 放慢到 1 秒 = 1 秒（20:30 开场、20:35 散场，跟节目单一致）。人群、坐下提示跟着「正在放」走，开场前 60 分钟（真 1 分钟）来人，散场后 20 分钟走
   const endAt = {};
   function crowdTick() {const now = clock(), d = dayN(); const want = {}, W = s => s.where === 'yanwu' ? 'lujiang' : s.where;
-    for (const s of [...showsOn(d - 1), ...showsOn(d)]) {const t = s.d * 1440 + s.start; if (now >= t - 60 && now < t + 30 && !played.has(s.p.id + '@' + s.d)) want[W(s)] = s;}
+    for (const s of [...showsOn(d - 1), ...showsOn(d)]) {const t = s.d * 1440 + s.start; if(now>=t-(s.ambient?12:60)&&now<t+(s.p.mins||5)&&!played.has(tag(s))&&!want[W(s)])want[W(s)]=s;}
     if (cur) want[W(cur)] = cur;
-    for (const w in endAt) if (now - endAt[w].t < 20 && !want[w]) want[w] = endAt[w].s;
+    for (const w in endAt) if (now >= endAt[w].t && now - endAt[w].t < 20 && !want[w]) want[w] = endAt[w].s;
     for (const w of ['seaworld', 'lujiang']) {const on = !!want[w]; if (on) crowdFor(w); const C = CROWD[w]; if (C && C.on !== on) {C.on = on; for (const im of C.ims) im.visible = on;}}
     return want;}
   // 头顶冒一句（和路人闲聊同样的奶白气泡）
@@ -126,7 +165,7 @@ export async function makeShowTime(ctx) {
   // 放的时候游戏时钟放慢到 1 秒 = 1 秒（平时 1 秒 = 1 分钟）：这一帧时钟往前走了多少，拿回 59/60。睡觉、快进这种一下跳很多的不管
   let lastClk = null;
   function slowClock() {const now = clock(); if (ctx.timeScale) {lastClk = now; return;}   // 有 timectl.js 的 ctx.timeScale 就由它在 ride.js 里直接放慢，这里不用再拿回
-    if (sky.playing && lastClk != null) {const d = now - lastClk; if (d > 0 && d < 3 && ctx.game && ctx.game.advance) ctx.game.advance(-d * 59 / 60);} lastClk = clock();}
+    if (!cur?.ambient && sky.playing && lastClk != null) {const d = now - lastClk; if (d > 0 && d < 3 && ctx.game && ctx.game.advance) ctx.game.advance(-d * 59 / 60);} lastClk = clock();}
   // 云：表演的时候，镜头看表演中心那个方向 35° 以内的玩具云藏起来（白云比加法混合的光点亮，叠在前面就看不清图案），散场放回来
   let cloudG = null, cloudHid = [];
   const cv1 = new THREE.Vector3(), cv2 = new THREE.Vector3();
@@ -141,7 +180,11 @@ export async function makeShowTime(ctx) {
   let acc = 0;
   (ctx.onFrame = ctx.onFrame || []).push(dt => {
     dt = Math.min(dt || 0, .1);
-    try {sky.update(dt);} catch (e) {}
+    const paused=ctx.timeCtl?.rate?.()==='pause';
+    sky.pause(paused);
+    if(paused)return;
+    if(lastTick!=null&&Math.abs(clock()-lastTick)>4){tick();acc=0;}
+    try {sky.update(dt);} catch (e) {console.warn('夜空表演更新',e);sky.stop();cur=null;}
     slowClock(); clouds();
     if (bubT > 0) {bubT -= dt; if (bubT <= 0) bub.visible = false;}
     acc -= dt; if (acc > 0) return; acc = .5;
@@ -157,6 +200,7 @@ export async function makeShowTime(ctx) {
     if (nearS) show(`坐下看${nearS.kind === 'fireworks' ? '烟花' : '无人机秀'}`, `${nearS.p.n} · ${cur ? '正在放' : hm(nearS.start) + ' 开始'}`); else show();
   });
   setTimeout(() => {for (const [w, n] of [['seaworld', '海上世界 · 看烟花'], ['lujiang', '鹭江 · 看无人机秀']]) {const V = VENUE[w](); if (V && ctx.spots && !ctx.spots.some(s => s.name === n)) ctx.spots.push({name: n, sub: '夜空表演观赏台阶', x: V.stand.x, z: V.stand.z, yaw: V.face});}}, 6000);
-  return ctx.showtime = {next, whenText, calendar, sky, playing: () => cur && {kind: cur.kind, n: cur.p.n}, venue: w => VENUE[w] && VENUE[w](), sitDown, standUp,
-    debugPlay: id => {const s = PROGS.find(q => q.p.id === id); if (s) launch({...s, d: dayN(), start: mday()});}};
+  return ctx.showtime = {next, whenText, calendar, sky, playing: () => cur && {kind:cur.kind,n:cur.p.n,ambient:!!cur.ambient,where:cur.where},
+    venueFor:kind=>VENUE[next(kind)?.where]?.(), schedule:(d=dayN())=>showsOn(d).map(s=>({id:s.p.id,start:s.start,n:s.p.n,where:s.where,ambient:!!s.ambient})), venue: w => VENUE[w] && VENUE[w](), sitDown, standUp,
+    debugPlay: id => {const s = showsOn(dayN()).find(q=>q.p.id===id)||PROGS.find(q => q.p.id === id); if (s) launch({...s, d: dayN(), start: mday()});}};
 }

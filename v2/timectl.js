@@ -14,7 +14,11 @@ export function makeTimeCtl(ctx) {
   let rate = (() => {try {return localStorage.getItem('xm.timeRate') || 'normal';} catch (e) {return 'normal';}})();
   if (!RATES.some(r => r[0] === rate)) rate = 'normal';
   const rateV = () => (RATES.find(r => r[0] === rate) || RATES[2])[3];
-  ctx.timeScale = () => {const T = ctx.showtime; if (T && T.sky && T.sky.playing) return 1 / 60; return rateV();};   // 放表演的时候 1 秒 = 1 秒
+  ctx.timeScale=()=>{
+    if(rate==='pause')return 0;
+    const T=ctx.showtime;
+    return T?.sky?.playing&&!T.playing?.()?.ambient?1/60:rateV();
+  };   // 主秀按真实时长，短场沿用玩家选择的流速。
   function setRate(k) {if (!RATES.some(r => r[0] === k)) return; rate = k; try {localStorage.setItem('xm.timeRate', k);} catch (e) {} badge(); const r = RATES.find(q => q[0] === k); toast(`时间 · ${r[2]}`, k === 'pause' ? '时钟停了，天色不变；手机「时间」里恢复' : '');}
   // m：分钟数（420 = 07:00），也收 '07:00' / '7:30' 这种字符串；别的一律不跳（以前传空值会把时钟弄成 NaN）
   function jumpTo(m) {if (typeof m === 'string') {const t = /^(\d{1,2}):(\d{2})$/.exec(m.trim()); m = t ? +t[1] * 60 + +t[2] : NaN;}
@@ -34,14 +38,21 @@ export function makeTimeCtl(ctx) {
   const btn = (k, v, t, on) => `<button data-tc="${k}:${v}" style="border:0;border-radius:12px;padding:9px 10px;margin:3px;font:inherit;font-weight:700;cursor:pointer;background:${on ? 'var(--acc,#e8612d)' : 'var(--chip,#f1e6d2)'};color:${on ? '#fff' : 'var(--cink,#4a3426)'}">${t}</button>`;
   function html() {
     const C = ctx.calendar, T = ctx.showtime, nf = T && T.next && T.next('fireworks'), nd = T && T.next && T.next('drones');
+    const live=T?.playing?.();
+    const where=s=>s.where==='seaworld'?'海上世界':'鹭江';
+    const subtitle=live?(rate==='pause'?' · 演出暂停':live.ambient?' · 海湾短场':' · 主场演出按真实时长播放'):'';
     return `<div style="padding:6px 4px;font:14px 'Microsoft YaHei',sans-serif;color:var(--cink,#4a3426)">
 <div class="card" style="text-align:center;padding:14px"><div style="font-size:40px;font-weight:900;letter-spacing:1px">${hm(mday())}</div><div style="opacity:.75">${C ? C.text() : ''}</div>
-<div style="margin-top:4px;font-size:12px;opacity:.7">${RATES.find(r => r[0] === rate)[2]}${T && T.playing && T.playing() ? ' · 正在放表演（1 秒 = 1 秒）' : ''}</div></div>
+<div style="margin-top:4px;font-size:12px;opacity:.7">${RATES.find(r => r[0] === rate)[2]}${subtitle}</div></div>
 <div class="lb" style="margin:12px 4px 4px;font-weight:900">跳到</div><div>${[[420, '🌅 早上 07:00'], [720, '☀️ 中午 12:00'], [1050, '🌇 黄昏 17:30'], [1200, '🌙 夜里 20:00']].map(([m, t]) => btn('jump', m, t, false)).join('')}</div>
 <div style="display:flex;align-items:center;gap:6px;margin:6px 4px">${btn('dial', -30, '−', false)}<b style="font-size:22px;min-width:70px;text-align:center">${hm(dial)}</b>${btn('dial', 30, '＋', false)}${btn('jump', dial, '跳过去', true)}</div>
 <div style="font-size:12px;opacity:.7;margin:0 4px">只往后跳：选的钟点今天已经过了就是明天的。跳过的烟花、无人机场次不补放。</div>
 <div class="lb" style="margin:12px 4px 4px;font-weight:900">时间流速</div><div>${RATES.map(([k, ic, t]) => btn('rate', k, `${ic} ${t}`, k === rate)).join('')}</div>
-${nf || nd ? `<div style="font-size:12px;opacity:.75;margin:10px 4px">下一场：${nf ? `🎆 ${nf.p.n} ${T.whenText(nf)}` : ''}${nf && nd ? '　' : ''}${nd ? `✨ ${nd.p.n} ${T.whenText(nd)}` : ''}</div>` : ''}</div>`;
+${nf || nd ? `<div style="font-size:12px;line-height:1.8;opacity:.82;margin:10px 4px">
+${[nf,nd].filter(Boolean).map(s=>`<div>${s.kind==='fireworks'?'🎆':'✨'} ${where(s)} · ${s.p.n}　${live?.kind===s.kind?'演出中':T.whenText(s)}</div>`).join('')}
+${nf&&!live&&nf.t-clock()>2&&nf.t-clock()<1440?btn('jump',nf.start-1,'到烟花开场前 1 分钟',false):''}
+</div>` : ''}</div>`;
+
   }
   ctx.phonePages = Object.assign(ctx.phonePages || {}, {clock: {title: '时间', html}});
   const rerender = () => {const U = ctx.phoneUI; if (U && U.open && U.page === 'clock') U.render();};

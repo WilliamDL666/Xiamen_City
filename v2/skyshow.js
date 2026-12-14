@@ -1,4 +1,5 @@
-import {audioOut} from './sound_desk.js?v=911';
+import {colors,makeStreamers,petals,petalStyles} from './sky_petals.js?v=912';
+import {audioOut} from './sound_desk.js?v=912';
 // v2/skyshow.js · 夜空表演：烟花 + 无人机灯光秀
 // -----------------------------------------------------------------------------
 // 用法（游戏里由「玩法设计」接排期）：
@@ -19,13 +20,13 @@ import {audioOut} from './sound_desk.js?v=911';
 // 性能：烟花全部粒子放在一个 THREE.Points（同屏上限 6000），动画在顶点着色器里算；
 //   无人机 1000 架也是一个 THREE.Points，每帧只改 position（1000 个点）。
 // 只依赖 three（由调用方传入）和本模块旁边的 skyshow_shapes.js（无人机图案点阵）。
-import {SHAPES, sampleShape} from './skyshow_shapes.js?v=911';
-import {animalPose} from './skyshow_animals.js?v=911';
+import {SHAPES, sampleShape} from './skyshow_shapes.js?v=912';
+import {animalPose} from './skyshow_animals.js?v=912';
 
 const MAX_PARTICLES = 6000;
 const MAX_DRONES = 1600;   // 玩法设计 12-05：1000 → 1600（光点缩小以后亮度靠数量撑，「厦」这种笔画多的字也要点够）
 const FIRE_STYLES = ['peony_red', 'peony_gold', 'peony_white', 'willow_gold', 'ring_blue',
-  'heart_pink', 'crossette', 'crackle', 'fan', 'finale'];
+  'heart_pink', 'crossette', 'crackle', 'fan', 'finale',...petalStyles];
 const SHAPE_COLORS = {
   egret: '#ffffff', twin_towers: '#7fd3ff', rock: '#ffd27a', text_xiamen: '#ff9d5c',
   text_welcome: '#ffd36e', heart: '#ff6fa8', bowl: '#ffb35c', piano: '#f2f6ff',
@@ -108,11 +109,13 @@ void main() {
   vAlpha = smoothstep(0.0, 0.04, age) * pow(fade, 1.25);
   vColor = aColor;
   vTw = aTwinkle * (0.45 + 0.55 * sin(age * 46.0 + aTwinkle * 9.0));
-  float m = 1.0 + aParam.w * 2.4;
+  float m = 1.0 + aParam.w * 1.65;
   float px = aParam.z * uPixelRatio * (700.0 / max(1.0, -mv.z));
   gl_PointSize = clamp(px * m, 1.0, 220.0);
   vTrail = aParam.w;
-  vec4 vv = projectionMatrix * modelViewMatrix * vec4(aVel, 0.0);
+  vec3 tangent=aVel*e;
+  tangent.y+=uGravity*aPhys.y*age*(.5+.5*e);
+  vec4 vv = projectionMatrix * modelViewMatrix * vec4(tangent, 0.0);
   vDir = length(vv.xy) > 1e-5 ? normalize(vv.xy) : vec2(1.0, 0.0);
 }`;
 
@@ -123,16 +126,16 @@ varying vec2 vDir;
 varying float vTrail;
 varying float vTw;
 void main() {
-  float m = 1.0 + vTrail * 2.4;
+  float m = 1.0 + vTrail * 1.65;
   vec2 c = gl_PointCoord - 0.5;
   c.y = -c.y;
   vec2 perp = vec2(-vDir.y, vDir.x);
   float along = dot(c, vDir);
   float across = dot(c, perp);
   float d = length(vec2(along / 0.5, across / (0.5 / m)));
-  float body = smoothstep(1.0, 0.02, d);
-  float core = exp(-dot(c, c) * 60.0);
-  float tw = mix(1.0, vTw, step(0.05, vTw));
+  float body = 1.0-smoothstep(.035,1.,d);
+  float core = exp(-dot(c, c) * 68.0 * m);
+  float tw = .89+.11*clamp(vTw,0.,1.);
   vec3 col = vColor * (body * 0.85 + core * 0.9) * vAlpha * tw;
   gl_FragColor = vec4(col, 1.0);
 }`;
@@ -175,17 +178,24 @@ void main() {
 const GLOW_FS = `
 uniform vec3 uColor;
 uniform float uOpacity;
+uniform float uTime;
 varying vec2 vUv;
 void main() {
-  float d = length(vUv - 0.5) * 2.0;
-  float a = max(1.0 - d, 0.0);
-  a = a * a;
-  gl_FragColor = vec4(uColor * a * uOpacity, 1.0);
+  vec2 q=2.*vUv-1.;
+  float row=floor(q.y*71.);
+  float noise=fract(sin(row*43.38)*7931.2);
+  float x=q.x+.13*sin(row*1.82+uTime*1.4)+.03*sin(q.y*62.+uTime*3.);
+  float spread=.19+.12*noise;
+  float weight=exp(-x*x/(spread*spread))*max(0.,1.-q.y*q.y);
+  float dashes=pow(max(0.,sin(12.*noise+uTime*3.2+q.x*8.)),3.);
+  float glint=(.16+1.42*dashes)*(.47+.53*noise);
+  gl_FragColor=vec4(uColor*uOpacity*weight*glint,1.);
 }`;
 // ============================== 模块 ==============================
 export function makeSkyShow(opts) {
   const T = (opts && opts.THREE) || globalThis.THREE;
   if (!T) throw new Error('makeSkyShow 需要 THREE（请放在 {THREE, scene, camera} 里传进来）');
+  const classic=!!opts.classic;let paused=false;
   const scene = opts.scene, camera = opts.camera, listener = opts.listener || null;
   if (!scene || !camera) throw new Error('makeSkyShow 需要 scene 和 camera');
 
@@ -210,6 +220,7 @@ export function makeSkyShow(opts) {
   const liveNodes = new Set();
   let lastSound = null;
   function audioReady() {
+    if(paused||fx.ambient||document.hidden||document.documentElement.dataset.citySound==='off')return null;
     if (!actx) {
       try {
         if (listener && listener.context) {
@@ -222,7 +233,7 @@ export function makeSkyShow(opts) {
           if (!AC) return null;
           actx = new AC();
           amaster = actx.createGain();
-          amaster.connect(audioOut(actx,'ui'));
+          amaster.connect(audioOut(actx,'music'));
         }
         amaster.gain.value = 0.9;
         const rate = actx.sampleRate;
@@ -429,13 +440,14 @@ export function makeSkyShow(opts) {
     pts.frustumCulled = false; pts.renderOrder = 20;
     const group = new T.Group(); group.name = 'skyshow_fireworks'; group.add(pts); group.userData.noFarCull = group.userData.metroKeep = true;   // 同上（玩法设计 12-05）
     scene.add(group);
+    fx.streamers=classic?null:makeStreamers(T,group,mat.uniforms.uTime);
     fx.group = group; fx.points = pts; fx.geo = geo; fx.mat = mat; fx.attrs = A;
     // 海面反光贴片：3 块轮流用（每块都是一次大面片，少一点省填充率）
     fx.glows = [];
     for (let i = 0; i < 3; i++) {
       const gg = new T.PlaneGeometry(1, 1);
       const mm = new T.ShaderMaterial({
-        uniforms: {uColor: {value: new T.Color(0xffc46a)}, uOpacity: {value: 0}},
+        uniforms: {uTime:mat.uniforms.uTime,uColor: {value: new T.Color(0xffc46a)}, uOpacity: {value: 0}},
         vertexShader: GLOW_VS, fragmentShader: GLOW_FS,
         transparent: true, blending: T.AdditiveBlending, depthWrite: false, depthTest: true, side: T.DoubleSide,
       });
@@ -460,6 +472,7 @@ export function makeSkyShow(opts) {
       });
       scene.remove(fx.group);
     }
+    fx.streamers=null;fx.ambient=false;
     fx.group = null; fx.points = null; fx.geo = null; fx.mat = null; fx.attrs = null;
     fx.shells = []; fx.events = []; fx.glows = []; fx.head = 0;
     fx.active = false;
@@ -467,6 +480,9 @@ export function makeSkyShow(opts) {
   function fxAdd(px, py, pz, vx, vy, vz, r, g, b, size, life, trail, twinkle, drag, grav) {
     if (!fx.attrs) return;
     const i = fx.head; fx.head = (fx.head + 1) % MAX_PARTICLES;
+    if(fx.streamers&&life>1.65&&(trail>=1.1||i%(trail>=.8?4:13)===0)){
+      fx.streamers.add(px,py,pz,vx,vy,vz,r,g,b,life,drag,grav,life>3.4?1.58:.87);
+    }
     const A = fx.attrs, i3 = i * 3, i4 = i * 4, i2 = i * 2;
     A.pos[i3] = px; A.pos[i3 + 1] = py; A.pos[i3 + 2] = pz;
     A.vel[i3] = vx; A.vel[i3 + 1] = vy; A.vel[i3 + 2] = vz;
@@ -481,14 +497,20 @@ export function makeSkyShow(opts) {
     fxAdd(x, y, z, 0, 0, 0, 1.15, 1.1, 1.0, 26 + 26 * power, 0.13, 0, 0, 2.5, 0);
     fxAdd(x, y, z, 0, 0, 0, 0.95, 0.9, 0.82, 62 + 38 * power, 0.18, 0, 0, 2.5, 0);
   }
-  function fxGlow(x, z, radius) {
+  function fxGlow(x, z, radius,style) {
     if (!fx.glows.length) return;
     let slot = fx.glows[0];
     for (const s of fx.glows) if (s.life <= 0) { slot = s; break; }
-    slot.mesh.position.x = x; slot.mesh.position.z = z;
-    slot.mesh.scale.set(radius * 2, radius * 2, 1);
+    const col=colors[style]?.[0]||({peony_red:[1.2,.18,.25],heart_pink:[1.13,.26,.52],ring_blue:[.16,.58,1.27],peony_white:[.86,.91,1.]})[style]||[1.25,.63,.22];
+    slot.mat.uniforms.uColor.value.setRGB(...col);
+    // 反光朝岸边收窄。最亮的部分落在观景台和花心之间，岸上仰看也能看见碎光。
+    const flow=fx.water*.44;
+    slot.mesh.position.x=fx.origin.x+.54*(x-fx.origin.x)+fx.front*flow;
+    slot.mesh.position.z=fx.origin.z+.54*(z-fx.origin.z)+fx.right*flow;
+    slot.mesh.rotation.set(-Math.PI/2,fx.face,0,'YXZ');
+    slot.mesh.scale.set(radius*.86,fx.water*.91,1);
     slot.mesh.visible = true;
-    slot.life = 0.75; slot.max = 0.75;
+    slot.life=slot.max=2.32;
     slot.mat.uniforms.uOpacity.value = 0.7;
   }
 
@@ -500,6 +522,11 @@ export function makeSkyShow(opts) {
   function burst(style, x, y, z, power) {
     power = power || 1;
     switch (style) {
+      case 'orchid':case 'lagoon':case 'cascade':case 'orbit':{
+        petals(style,x,y,z,power,fx.face,fxAdd,(wait,fn)=>fx.events.push({t:fx.clock+wait,fn}));
+        burstGlow(x,y,z,colors[style][0],175,1.82);
+        break;
+      }
       case 'peony_red':
       case 'peony_gold':
       case 'peony_white': {
@@ -540,7 +567,7 @@ export function makeSkyShow(opts) {
           const dx = Math.cos(a), dy = Math.sin(a) * Math.cos(tilt), dz = Math.sin(a) * Math.sin(tilt);
           const sp = rand(62, 80);
           const b = rand(0.8, 1.2);
-          fxAdd(x, y, z, dx * sp, dy * sp, dz * sp, 0.38 * b, 1.05 * b, 1.6 * b,
+          fxAdd(x, y, z, (dx*fx.right+dz*fx.front)*sp, dy*sp,(dz*fx.right-dx*fx.front)*sp, 0.38 * b, 1.05 * b, 1.6 * b,
             rand(5.0, 7.0), rand(1.9, 2.4), 0.3, 0.12, 0.75, 0.55);
         }
         for (let i = 0; i < 50; i++) {
@@ -558,7 +585,8 @@ export function makeSkyShow(opts) {
           const hy = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
           const sp = rand(55, 74);
           const b = rand(0.8, 1.15);
-          fxAdd(x, y, z, (hx / 16 + rand(-0.045, 0.045)) * sp, (hy / 16 + rand(-0.045, 0.045)) * sp, rand(-5, 5),
+          const vx=(hx/16+rand(-.035,.035))*sp;
+          fxAdd(x,y,z,vx*fx.right+rand(-3,3),(hy/16+rand(-.035,.035))*sp,-vx*fx.front+rand(-3,3),
             1.7 * b, (0.46 + Math.random() * 0.12) * b, (0.78 + Math.random() * 0.12) * b,
             rand(5.2, 7.4), rand(2.3, 2.9), 0.35, 0.1, 1.0, 0.75);
         }
@@ -617,22 +645,23 @@ export function makeSkyShow(opts) {
       }
       case 'finale': {
         // 齐放：几种一起上
-        const seq = ['peony_red', 'peony_gold', 'ring_blue', 'willow_gold', 'peony_white', 'crackle', 'heart_pink', 'crossette'];
+        const seq=classic?['peony_red', 'peony_gold', 'ring_blue', 'willow_gold', 'peony_white', 'crackle', 'heart_pink', 'crossette']:['orchid','orbit','peony_gold','lagoon','willow_gold','cascade'];
         for (let i = 0; i < seq.length; i++) {
-          const px = x + rand(-260, 260), py = y + rand(-60, 70), pz = z + rand(-120, 120);
+          const u=(i%2?1:-1)*(45+Math.floor(i/2)*52);
+          const px=x+u*fx.right,py=y+rand(-46,38),pz=z-u*fx.front;
           fx.events.push({t: fx.clock + 0.15 + i * 0.26, fn: () => burst(seq[i], px, py, pz, 0.8)});
         }
         fx.events.push({t: fx.clock + 2.7, fn: () => {
           burst('peony_white', x, y + 20, z, 1.5);
-          burst('willow_gold', x - 160, y - 20, z, 1.4);
-          burst('crackle', x + 160, y + 10, z, 1.5);
+          burst('willow_gold',x-145*fx.right,y-20,z+145*fx.front,1.12);
+          burst('crackle',x+145*fx.right,y+10,z-145*fx.front,1.12);
         }});
         break;
       }
       default: break;
     }
     fxFlash(x, y, z, power);
-    fxGlow(x, z, 130 + 80 * power);
+    fxGlow(x,z,117+57*power,style);
     sndBoom(x, y, z, power);
   }
 
@@ -640,11 +669,11 @@ export function makeSkyShow(opts) {
   function launchShell(style, x, z, power, height) {
     if (!fx.active || !fx.points) return;
     const baseY = fx.origin.y;
-    const h = height || rand(180, 300);
+    const h=height||(classic?rand(180,300):rand(115,197));
     const dur = 0.85 + h / 300;
     const shell = {
-      style, x0: x, y0: baseY, z0: z,
-      x1: x + rand(-48, 48), y1: baseY + h, z1: z + rand(-38, 38),
+      style, power,x0: x, y0: baseY, z0: z,
+      x1:x+rand(-15,15),y1:baseY+h,z1:z+rand(-13,13),
       t: 0, dur, emit: 0,
     };
     const geo = new T.BufferGeometry();
@@ -671,6 +700,8 @@ export function makeSkyShow(opts) {
     fxDispose();
     fxInit();
     newShowDone();
+    fx.ambient=!!program?.ambient;fx.water=origin?.water||292;
+    fx.face=origin?.face||0;fx.right=Math.cos(fx.face);fx.front=Math.sin(fx.face);fx.beat=0;
     fx.active = true; fx.done = false; fx.lastDone = null;
     fx.name = (program && (program.n || program.name || program.id)) || '烟花表演';
     fx.acts = parseFireActs(program);
@@ -701,7 +732,7 @@ export function makeSkyShow(opts) {
   }
   function actInterval(style) {
     const base = {
-      peony_red: 1.0, peony_gold: 1.0, peony_white: 1.0, willow_gold: 1.45, ring_blue: 1.2,
+      orchid:1.79,lagoon:1.91,orbit:1.76,cascade:2.24,peony_red: 1.0, peony_gold: 1.0, peony_white: 1.0, willow_gold: 1.45, ring_blue: 1.2,
       heart_pink: 1.4, crossette: 1.65, crackle: 1.1, fan: 1.95, finale: 4.8,
     }[style] || 1.2;
     const pace = 1.4 - 0.6 * fxPercent();       // 越到后面越密
@@ -710,7 +741,24 @@ export function makeSkyShow(opts) {
 
   function fxSpawnAct(act) {
     const power = 0.8 + 0.5 * fxPercent();
-    const o = fx.origin;
+    const o=fx.origin;
+    if(!classic){
+      const n=fx.beat++,side=n%2?-1:1;
+      const shot=(style,u,h,delay=0)=>{
+        const shell=()=>launchShell(style,o.x+fx.right*u,o.z-fx.front*u,power,h);
+        if(delay>0)fx.events.push({t:fx.clock+delay,fn:shell});else shell();
+      };
+      if(act.style==='fan'){
+        for(let j=-2;j<=2;j++)shot('fan',j*73,108+Math.abs(j)*26,(j+2)*.143);
+      }else if(act.style==='finale')shot('finale',0,165);
+      else{
+        const style=!fx.ambient&&n%4===2?petalStyles[(n>>2)%4]:act.style;
+        const u=n%3===0?0:side*rand(77,136);
+        shot(style,u,u===0?rand(158,182):rand(109,154));
+        if(u!==0&&n%3===1)shot(style==='cascade'?'lagoon':'cascade',-u,rand(122,159),.44);
+      }
+      return;
+    }
     if (act.style === 'fan') {
       for (let i = 0; i < 7; i++) {
         const dx = (i - 3) * 58, dz = (i - 3) * 26;
@@ -733,7 +781,8 @@ export function makeSkyShow(opts) {
   }
 
   function fxUpdate(dt) {
-    fx.clock += dt;
+    fx.clock+=dt;
+    fx.mat.uniforms.uTime.value=fx.clock;
     // 定时事件（十字分裂、扇形、终场）
     for (let i = fx.events.length - 1; i >= 0; i--) {
       if (fx.events[i].t <= fx.clock) {
@@ -746,22 +795,23 @@ export function makeSkyShow(opts) {
       const s = fx.shells[i];
       s.t += dt;
       const p = clamp(s.t / s.dur, 0, 1);
-      const e = p * p;
+      const e = 1-Math.pow(1-p,1.61);
       const cx = s.x0 + (s.x1 - s.x0) * e, cy = s.y0 + (s.y1 - s.y0) * e, cz = s.z0 + (s.z1 - s.z0) * e;
-      s.arr[0] = s.x0; s.arr[1] = s.y0; s.arr[2] = s.z0;
+      const tail=classic?0:Math.max(0,e-.24-.43*(1.-p));
+      s.arr[0]=s.x0+(s.x1-s.x0)*tail;s.arr[1]=s.y0+(s.y1-s.y0)*tail;s.arr[2]=s.z0+(s.z1-s.z0)*tail;
       s.arr[3] = cx; s.arr[4] = cy; s.arr[5] = cz;
       s.geo.attributes.position.needsUpdate = true;
       s.mat.opacity = 0.6 * (0.5 + 0.5 * Math.sin(Math.PI * Math.min(1, p * 1.1)));
       s.emit += dt;
       if (s.emit > 0.055) {
         s.emit = 0;
-        fxAdd(cx, cy, cz, rand(-3, 3), rand(-8, 1), rand(-3, 3), 1.0, 0.78, 0.45, 1.5, rand(0.3, 0.55), 0.2, 0, 1.2, 0.9);
+        fxAdd(cx, cy, cz, rand(-3, 3), rand(-8, 1), rand(-3, 3), 1.3, .83, .34, 2.3, rand(.45,.8), .34, 0, 1.2, .9);
       }
       if (p >= 1) {
         fx.group.remove(s.line);
         s.geo.dispose(); s.mat.dispose();
         fx.shells.splice(i, 1);
-        burst(shellBurstStyle(s.style), s.x1, s.y1, s.z1, 0.85 + 0.35 * fxPercent());
+        burst(shellBurstStyle(s.style), s.x1,s.y1,s.z1,s.power);
       }
     }
     // 节目推进
@@ -780,7 +830,7 @@ export function makeSkyShow(opts) {
           fx.nextSpawn = 0.15;
           if (fx.actIndex >= fx.acts.length) {
             fx.ending = true;
-            fx.endAt = fx.clock + 5.0;      // 等最后一波粒子落下去
+            fx.endAt=fx.clock+(act.style==='finale'?8.6:6.14);      // 等最后一波粒子落下去
           }
         }
       } else {
@@ -811,7 +861,7 @@ export function makeSkyShow(opts) {
       at.aPhys.needsUpdate = true;
       fx.clockDirty = false;
     }
-    fx.mat.uniforms.uTime.value = fx.clock;
+    fx.streamers?.sync();
     fx.mat.uniforms.uPixelRatio.value = pixelRatio();
   }
   // 粒子数（同屏还剩多少颗没死，给测试页显示）
@@ -1193,7 +1243,14 @@ export function makeSkyShow(opts) {
       fx.done = false; dr.done = false; endFired = false;
       fx.lastDone = null; dr.lastDone = null;
     },
+    pause(value){
+      if(paused===value)return;paused=value;
+      if(!listener&&actx&&actx.state!=='closed'){
+        const op=value?actx.suspend():actx.resume();op?.catch(()=>{});
+      }
+    },
     update(dt) {
+      if(paused)return;
       const d = clamp(Number(dt) || 0, 0, 0.1);
       if (fx.active) fxUpdate(d);
       if (dr.active) drUpdate(d);

@@ -9,8 +9,8 @@
 //   · 开车、坐地铁、打工、正在玩别的时：先提示「先结束当前的事」。
 // 界面先用简单样式（UI设计 待命），和打工 App 一个风格。对外：ctx.play = {open(), close(), list(), go(id)}。
 // 设计依据：现有电脑版原生DOM菜单，暖色卡纸、现有图标和橙色操作钮；不改玩法、角色或声音。
-import {makePlayHistory, recommendPlay, playBestText} from './play_history.js?v=911';
-import {makeHeliTour} from './heli_tour.js?v=911';
+import {makePlayHistory, recommendPlay, playBestText} from './play_history.js?v=912';
+import {makeHeliTour} from './heli_tour.js?v=912';
 export function makePlay(ctx) {
   makeHeliTour(ctx,()=>busy());
   const history = makePlayHistory(ctx);
@@ -58,9 +58,9 @@ export function makePlay(ctx) {
       resolve: () => {const s = (ctx.spots || []).find(q => q.name === '鼓浪屿 · 橘猫小橘'); return s ? {x: s.x, z: s.z, yaw: s.yaw} : null;}},
     {cat: '小游戏', id: 'cat', ic: '🐱', n: '撸猫', d: '小橘在帝景苑 · 喂食、逗猫、摸摸', where: '帝景苑大平层', hide: () => !(ctx.pet && ctx.pet.adopted()),
       resolve: () => {const P = ctx.pet, c = P && P.adopted() && P.cat; return c ? {x: c.pos.x + 1.2, z: c.pos.z + 1.2, y: c.pos.y, yaw: 0} : null;}},
-    ...[['fireworks', '🎆', '看烟花', 'seaworld', '海上世界岸边观赏台阶'], ['drones', '✨', '看无人机秀', 'lujiang', '鹭江边观赏台阶']].map(([k, ic, n, w, where]) => ({cat: '出游', id: 'show_' + k, ic, n, where,
+    ...[['fireworks', '🎆', '看烟花', 'seaworld', '海上世界或鹭江观赏台阶'], ['drones', '✨', '看无人机秀', 'lujiang', '鹭江边观赏台阶']].map(([k, ic, n, w, where]) => ({cat: '出游', id: 'show_' + k, ic, n, where,
       d: () => {const T = ctx.showtime, s = T && T.next(k); return s ? `${s.p.n} · ${T.whenText(s)}` : '节目单还没到';},
-      resolve: () => {const V = ctx.showtime && ctx.showtime.venue(w); if (!V) return null; const s = V.seats[Math.floor(V.seats.length / 2)] || V.stand; return {x: s.x, z: s.z, y: s.y, yaw: V.face};},
+      resolve: () => {const V = ctx.showtime?.venueFor?.(k) || ctx.showtime?.venue(w); if (!V) return null; const s = V.seats[Math.floor(V.seats.length / 2)] || V.stand; return {x: s.x, z: s.z, y: s.y, yaw: V.face};},
       state: () => {const T = ctx.showtime, pl = T && T.playing(); if (pl && pl.kind === k) return {open: true, txt: '正在放 · ' + pl.n}; const s = T && T.next(k); if (!s) return {open: false, txt: '没排期'}; const now = ctx.game.clock(), t = s.d * 1440 + s.start;
         return now >= t - 60 ? {open: true, txt: now >= t ? '马上开始' : `${Math.ceil(t - now)} 分钟后开始`} : {open: false, txt: T.whenText(s), wake: s.d === Math.floor(now / 1440) ? s.start - 50 : undefined};}})),
     {cat: '出游', id: 'sea', ic: '🛥️', n: '海上体验', d: '游艇出海 · 海上摩托 · 帆船课 · 夜游小艇', where: '海上世界 · 游艇码头', resolve: () => {const A = ctx.places && ctx.places.seaworld && ctx.places.seaworld.marina; return A ? {x: A.pier.x, z: A.pier.z, yaw: A.pier.yaw} : null;},
