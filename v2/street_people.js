@@ -1,9 +1,9 @@
 // 路人沿用原来的行走路径与远景实例。近景独立骨骼，衣服、脸型和头发取自玩家捏脸目录。
-import {figureMaterial,sharedFaces,streetTwin} from './street_twin.js?v=895';
-import {makeAvatarParts,randomLook} from './avatar_parts.js?v=895';
-import {pose,oldAvatar} from './avatar_rig.js?v=895';
-import {handProp,placeProp,holdUmbrella,textTarget,button,installPanelStyles,unlocked} from './people_props.js?v=895';
-import {outdoorShopEntries} from './nearby_shops.js?v=895';
+import {figureMaterial,sharedFaces,streetTwin} from './street_twin.js?v=896';
+import {makeAvatarParts,randomLook} from './avatar_parts.js?v=896';
+import {pose,oldAvatar} from './avatar_rig.js?v=896';
+import {handProp,placeProp,holdUmbrella,textTarget,button,installPanelStyles,unlocked} from './people_props.js?v=896';
+import {outdoorShopEntries} from './nearby_shops.js?v=896';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const STORE='xm.streetFriends.1';

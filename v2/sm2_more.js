@@ -10,9 +10,9 @@
 // 12-10 第三轮：按 OSM 真实轮廓重摆——圆楼本地 +x = 东轴（顺嘉禾路）、−w = 北轴，正门朝南；蓝楼在北边（L2 天桥从蓝楼东墙进来，穿蓝楼 L2、玻璃连廊走进圆楼扶梯湾），
 //   L3 从扶梯湾后墙走连廊进影城大堂；红楼在西边（L3 从圆楼 210° 出去拐向西，进红楼美食街）
 
-import {retailAccents} from './retail_accents.js?v=895';
-import {wearStore} from './retail_wear.js?v=895';
-import {SHOPKIT} from './sm_shopkit.js?v=895';   // 地编 12-12 第 ③ 批：二期主力店的店内摆法（书店 / 数码 / 童装，和一期同一套）
+import {retailAccents} from './retail_accents.js?v=896';
+import {wearStore} from './retail_wear.js?v=896';
+import {SHOPKIT} from './sm_shopkit.js?v=896';   // 地编 12-12 第 ③ 批：二期主力店的店内摆法（书店 / 数码 / 童装，和一期同一套）
 
 // 能走进去的店
 export const SM2_SHOPS = [
@@ -25,11 +25,15 @@ export const SM2_SHOPS = [
   {id: 's2_wanda', name: '万达影城', en: 'WANDA CINEMAS', kind: 'cinema', col: ['#b3122e', '#ffffff']},
   {id: 's2_arcade', name: '卡通尼', en: 'GAME CENTER', kind: 'arcade', col: ['#2a1450', '#7ef9ff']},
   // 地编 12-12 第 ③ 批（生图建模同意）：圆楼 L2 150°、L3 120°、L4 150° 各让一段做主力店，自拟店名
+  {id:'s2_toys',name:'玩具反斗城',en:'TOYS',kind:'toy',col:['#165286','#ffe593'],seg:[1,210]},
+  {id:'s2_smart',name:'光屿影音',en:'SOUND',kind:'digital',col:['#154476','#e7fff4'],seg:[0,0]},
+  {id:'s2_nest',name:'鹿岛家居',en:'LIVING',kind:'home',col:['#854c37','#fce5c1'],seg:[2,30]},
   {id: 's2_kidswear', name: '海豚童装', en: 'KIDS WEAR', kind: 'kidswear', col: ['#2ec4b6', '#ffffff'], seg: [1, 150]},
   {id: 's2_book', name: '潮汐书房', en: 'BOOKS · CAFE', kind: 'book', col: ['#1f3d5a', '#f2e6c8'], seg: [2, 120]},
   {id: 's2_digital', name: '蓝湾数码', en: 'DIGITAL · 手机 电脑', kind: 'digital', col: ['#0f2a4a', '#7fd3ff'], seg: [3, 150]},
 ];
 // 圆楼各层门面（只做门面，[店名, 店内图格子]）；红楼美食街门面
+import {toyRoom} from './sm_wings.js?v=896';
 const RING = [
   [['POLO RALPH LAUREN', 7], ['TOMMY HILFIGER', 7], ['PANDORA', 8], ['SEPHORA 丝芙兰', 13], ['Apple', 12], ['星巴克', 6], ['纪梵希', 13]],
   [['ZARA', 7], ['Bershka', 7], ['Stradivarius', 7], ['ZARA HOME', 9], ['MUJI 无印良品', 9], ['玩具反斗城', 0], ['香港传奇', 2]],
@@ -244,37 +248,40 @@ export function buildSm2More(H) {
     const doorFrame = (x, z, alongZ) => {for (const s of [-1, 1]) box(frameM, alongZ ? x : x + s * 2.25, y, alongZ ? z + s * 2.25 : z, .16, yo - y, .16); box(frameM, x, yo - .08, z, alongZ ? .16 : 4.66, .16, alongZ ? 4.66 : .16);};
     // ---- 蓝楼一楼 ----
     path([[BX, -27.5], [BX, -45.8]], 2.4, y, 3.6, {v0: -1, v1: .6});
-    hall(-15.6, 39.8, -72, -45.6, {x0: [[-71.4, -68.2, yc]], x1: [[-52, -47.6]], z1: [[BX - 2.4, BX + 2.4, 3.6]]});
+    hall(-15.6, 39.8, -72, -45.6, {z0:[[0,10,3.7]],x0: [[-71.4, -68.2, yc]], x1: [[-52, -47.6]], z1: [[BX - 2.4, BX + 2.4, 3.6]]});
     doorFrame(39.8, -49.8, true); zoneXZ(39, 42, -51.9, -47.7, y);   // 门槛（门厅边到外墙外）
     panel(blueSign('万达影城 · 卡通尼电玩城', '请乘电梯到 L3', '#b3122e'), -15.55, -63.5, 1, 0, 5.2, yc - 1.5, yc - .2);
     panel(blueSign('SM新生活广场 · 蓝宝石', '影城 · 电玩 · 健身'), 39.75, -56.5, -1, 0, 5.2, yc - 1.5, yc - .2);
     panel(blueSign('→ 圆楼 · 金宝石', '中庭 · 扶梯 · 周大福'), BX, -45.75, 0, -1, 3.6, 2.6, 3.4);
-    for (const [x, z] of [[8, -60], [22, -60], [8, -52], [22, -52]]) {cyl(vcM, x, y, z, .6, .5, .7, 12, '#f2f2f0'); ico(vcM, x, y + 1.5, z, .9, '#3f8f4a', 1); obsXZ(x - .8, x + .8, z - .8, z + .8, y);}
+    for (const [x, z] of [[9.4, -60], [21, -60], [9.4, -52], [21, -52]]) {cyl(vcM, x, y, z, .6, .5, .7, 12, '#f2f2f0'); ico(vcM, x, y + 1.5, z, .9, '#3f8f4a', 1); obsXZ(x - .8, x + .8, z - .8, z + .8, y);}
     zoneXZ(-15.62, -14.8, -71.4, -68.2, y);   // 电梯门口的地面一直铺到门线
     {const P = [['星际远航', 'IMAX 热映', '#0d1b4a', '#3a6fd8'], ['海岛夏天', '本周上映', '#0f6b6b', '#f2b84b'], ['熊猫快跑', '合家欢动画', '#1d5a2a', '#9bd16a'], ['卡通尼', '电玩 · 抓娃娃', '#6a1b7a', '#f06aa8'], ['午夜追踪', '悬疑 · 预售中', '#1a1a1a', '#b3122e']];
-      P.forEach((q, i) => {const x = -6 + i * 8.5; panel(poster(...q), x, -71.95, 0, 1, 1.6, .6, 3.0); box(frameM, x, .6, -71.9, 1.8, .06, .1);});
-      P.slice(0, 4).forEach((q, i) => {const x = -2 + i * 9; panel(poster(...P[(i + 2) % 5]), x, -45.65, 0, -1, 1.6, .6, 3.0);});
-      for (const x of [-4, 6, 16, 26]) {box(vcM, x, y, -58.8, 2.4, .45, .6, 0, '#8b5a3c'); obsXZ(x - 1.3, x + 1.3, -59.2, -58.4, y);}}   // 候场长凳
-    LIFTS.push({hall: {x: -15.6, z: -69.8, tx: 0, tz: 1, nx: 1, nz: 0, hw: 1.6, cars: [0]}, ks: [0, 2], yc: [4.2, L3 + 5.2], title: '蓝楼 · 万达影城 直达电梯', note: 'L1 一楼门厅 ↔ L3 影城', sub: ['一楼门厅 · 环路入口', '', '万达影城 · 卡通尼电玩城']});
+      P.forEach((q, i) => {const x = -6 + i * 8.5; if(x>0&&x<10)return;panel(poster(...q), x, -71.95, 0, 1, 1.6, .6, 3.0); box(frameM, x, .6, -71.9, 1.8, .06, .1);});
+      P.slice(0, 4).forEach((q, i) => {const x = -2 + i * 9; if(x>2&&x<8)return;panel(poster(...P[(i + 2) % 5]), x, -45.65, 0, -1, 1.6, .6, 3.0);});
+      for (const x of [-4, 6, 26]) {box(vcM, x, y, -58.8, 2.4, .45, .6, 0, '#8b5a3c'); obsXZ(x - 1.3, x + 1.3, -59.2, -58.4, y);}}   // 候场长凳
+    LIFTS.push({hall: {x: -15.6, z: -69.8, tx: 0, tz: 1, nx: 1, nz: 0, hw: 1.6, cars: [0]}, ks:[0,1,2],yc:[4.2,9.25,L3+5.2],title:'蓝楼 · 直达电梯',note:'L1 门厅 · L2 天桥 · L3 影城',sub:['门厅 · 海岸食集','生活馆 · 一期天桥', '万达影城 · 卡通尼电玩城']});
     // ---- 红楼一楼 ----
     path([[AP * U[7][0], AP * U[7][1]], [41 * U[7][0], 41 * U[7][1]], [-56.2, 41 * U[7][1]]], 2.4, y, 3.6, {v1: .5});
     mouth(7, 2.4, y, 3.6, 0, {m: blueSign('→ 红楼 · 红宝石', '美食街 · 电梯到 L3', '#b23a3c')});
     const zr = 41 * U[7][1];
     hall(-62, -56, -41.8, 2, {x1: [[zr - 2.4, zr + 2.4, 3.6]], x0: [[-3, 3, yc]]}, ['z0']);
-    hall(-89, -62, -3, 3, {x0: [[-2.2, 2.2]],z1:[[-78,-66,4.1]]}, ['x1']);
+    hall(-89, -62, -3, 3, {x0: [[-2.2, 2.2]],z0:[[-78,-71,3.67]],z1:[[-78,-66,4.1]]}, ['x1']);
     doorFrame(-89, 0, true); zoneXZ(-92, -88.5, -2.1, 2.1, y);
     panel(blueSign('红宝石 · 美食街', '请乘电梯到 L3', '#b23a3c'), -61.95, -30, 1, 0, 4.4, yc - 1.5, yc - .2);
-    panel(blueSign('SM新生活广场 · 红宝石', '美食 · 潮流 · 亲子', '#b23a3c'), -75, -2.95, 0, 1, 5.2, yc - 1.5, yc - .2);
+    panel(blueSign('红宝石 · 花园小街', '美食 · 潮流 · 亲子', '#b23a3c'), -74.5, -2.95, 0, 1, 5.2, yc - .52, yc - .06);
     zoneXZ(-62, -56, -41.82, -41, y); zoneXZ(-63, -61, -2.7, 2.7, y);   // 电梯门口；横廊接长厅
     {const P = [['沙茶面', '厦门老味道', '#7a2a12', '#e8a03c'], ['海蛎煎', '现煎 · 外酥里嫩', '#3a2a1a', '#d97a2a'], ['土笋冻', '闽南小吃', '#4a3a2a', '#c9b48a'], ['花生汤', '甜品 · 糖水', '#6a3a1a', '#f2d49b']];
       P.forEach((q, i) => {const z = -34 + i * 8; panel(poster(...q), -61.95, z, 1, 0, 1.6, .6, 3.0); panel(poster(...P[(i + 1) % 4]), -56.05, z + 2, -1, 0, 1.6, .6, 3.0);});}
-    LIFTS.push({hall: {x: -59, z: -41.8, tx: 1, tz: 0, nx: 0, nz: 1, hw: 3, cars: [0]}, ks: [0, 2], yc: [4.2, YC3], title: '红楼 · 直达电梯', note: 'L1 一楼门厅 ↔ L3 美食街', sub: ['一楼门厅 · 环路入口', '', '红宝石美食街']});
+    LIFTS.push({hall: {x: -59, z: -41.8, tx: 1, tz: 0, nx: 0, nz: 1, hw: 3, cars: [0]}, ks:[0,1,2,3],yc:[4.2,9.25,YC3,19.65],title:'红楼 · 直达电梯',note:'L1 至 L4 每层停靠',sub:['花园小街 · 南廊','潮流馆','红宝石美食街','阅享馆']});
   }
 
   // ================= L4：新陶乡（60° 那段）=================
   {const j = 2, F = Fr(AP * U[j][0], AP * U[j][1], U[j][0], U[j][1]); room(SM2_SHOPS[5], F, 8.8, 11, L4, ceilY(3), {dw: 1.2});}
 
   // ================= 地编 12-12 第 ③ 批：三家主力店（店壳照 room()，店内摆法用 sm_shopkit.js，按 E 买东西）=================
+  const toys=SM2_SHOPS.find(s=>s.id==='s2_toys'),D=U[7],Ftoy=Fr(AP*D[0],AP*D[1],...D);
+  room(toys,Ftoy,8.8,11,L2,ceilY(1),{dw:1.47});
+  toyRoom(T,H.inner,H.BASE,toys,Ftoy,L2,obs,ACTS);
   for (const S of SM2_SHOPS.filter(s => s.seg && SHOPKIT[s.kind])) {const [k, deg] = S.seg, j = deg / 30, F = Fr(AP * U[j][0], AP * U[j][1], U[j][0], U[j][1]), y0 = LV[k], yc = ceilY(k), W = 8.8, D = 11;
     room(S, F, W, D, y0, yc, {dw: 1.2});
     ACTS.push({shop: {id: S.id, name: S.name, kind: S.kind}, F: xF(F), y: y0, u0: -W / 2, u1: W / 2, v0: -1.2, v1: D, act: 'shop', menu: S.kind, icon: {book: '📚', digital: '📱', kidswear: '🧸', home: '🛋'}[S.kind]});
@@ -283,7 +290,7 @@ export function buildSm2More(H) {
       P: (u, v) => P(F, u, v), blk: (u, v, wu, dv) => obs(F, u - wu / 2, u + wu / 2, v - dv / 2, v + dv / 2, y0)});} catch (e) {console.warn('SM 二期主力店', S.id, e);}}
 
   // ================= L2：天桥通道（扶梯湾后墙 → 玻璃连廊 → 蓝楼 L2 往北 → 拐向东 → 蓝楼东墙天桥门）=================
-  {path([EN(BX, 27.5), EN(BX, NDOOR), EN(EB, NDOOR)], SM2_BRIDGE.hw, L2, 9.0, {v0: -1, v1: .8});
+  {path([EN(BX, 27.5), EN(BX, 45.74)], SM2_BRIDGE.hw, L2, 9.0, {v0: -1, v1: .8});
     panel(blueSign('天桥 → SM城市广场', '一期 · 沃尔玛 · 地铁乌石浦站'), BX, -27.4, 0, 1, 3.6, 9.0 - .78, 9.0 - .08);}
 
   // ================= L3：红楼美食街（圆楼 210° 出去，拐向西，从红楼北墙中段进通道）=================
@@ -408,7 +415,7 @@ export function buildSm2More(H) {
   XF = null;
 
   // 圆楼门面：k 层第 i 间（按出现顺序）
-  const facadeOf = (k, i) => {const pool = RING[k], [name, cell] = pool[i % pool.length]; return {row: NAMES.findIndex(n => n.name === name), cell};};
+  const facadeOf = (k, i) => {const pool = k===1?RING[k].filter(p=>p[0]!=='玩具反斗城'):RING[k], [name, cell] = pool[i % pool.length]; return {row: NAMES.findIndex(n => n.name === name), cell};};
   const SKIP = [[3, 60], [2, 210], [0, 210], ...SM2_SHOPS.filter(s => s.seg).map(s => s.seg)];   // 地编 12-12：加上三家主力店让出的段
   const skipSeg = (k, d) => SKIP.some(([a, b]) => a === k && b === d);
   return {acts: ACTS, fx: FXL, lifts: LIFTS, bayDoor: SM2_BAYDOOR, skipSeg, facade: facadeOf, heights, block, inArea, nameM, rowUV, NR, BRIDGE: SM2_BRIDGE, zones: ZONES, obs: OBS};

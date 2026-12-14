@@ -1,5 +1,5 @@
 // 食材图集保持透明，画布直接使用分格坐标。每次进厨房只加载用到的鱼种。
-import { menu, prepared } from './kitchen_steps.js?v=895';
+import { menu, prepared } from './kitchen_steps.js?v=896';
 const cache = new Map();
 const prep = [
   'wedges',

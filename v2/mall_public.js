@@ -1,4 +1,4 @@
-import {mallDetail, evergreen, parcel, leaves} from './mall_refine.js?v=895';
+import {mallDetail, evergreen, parcel, leaves} from './mall_refine.js?v=896';
 // ---------- 商场公共区（地编 2026-12-12，总策划：商场第 ④ 批，万象城 / SM 一期 / SM 二期一起做）----------
 // 由 mall_finish.js 在找到商场后调一次：makeMallPublic(ctx, I, cfg)。不改各商场自己的文件。
 // 先在每层按 2 米网格探出「能站、不挡人、四周空」的走廊点（商场自己的 surface / blocker），能进去的店里（WALK）不算；然后：
@@ -7,7 +7,7 @@ import {mallDetail, evergreen, parcel, leaves} from './mall_refine.js?v=895';
 //   · 中庭：悬挂装置（几十颗暖光球挂在细线上，螺旋排开）；没有中庭的 SM 一期在横街放一组节日堆头（礼盒 + 小树）
 //   · 逛街的人：toyfolk 实例化，每层 20～40 人，提着购物袋在走廊点之间慢慢走（只在商场离镜头近时才动）
 // ?oldpublic 关
-import {makeFolk} from './toyfolk.js?v=895';
+import {makeFolk} from './toyfolk.js?v=896';
 
 export function makeMallPublic(ctx, I, cfg) {
   const T = ctx.THREE;
@@ -16,7 +16,11 @@ export function makeMallPublic(ctx, I, cfg) {
   const host = I.inner, Y0 = I.Y0, LV = I.LV, NL = cfg.levels ?? LV.length;
   const free = (x, z, y) => {try {const s = I.surface(x, z, y + .3); return s !== null && s !== undefined && Math.abs(s - y) < .15 && !I.blocker(x, z, y + .5);} catch (e) {return false;}};
   const inShop = (lx, lz) => (I.WALK || []).some(w => {const dx = lx - w.mx, dz = lz - w.mz, u = dx * w.tx + dz * w.tz, v = -(dx * w.nx + dz * w.nz); return Math.abs(u) < w.hw + .5 && v > -.8 && v < w.D + .5;});
-  const atDoor=(x,z,k)=>(I.act?.spots||[]).some(s=>{
+  const halls=[...new Set([I.lift,...(I.lifts2||[])].flatMap(l=>l?.cars?.map(c=>c.hall)||[]))];
+  const atDoor=(x,z,k)=>halls.some(h=>{
+    const e=h.M.elements,dx=x-e[12],dz=z-e[14];
+    return Math.abs(dx*e[0]+dz*e[2])<6.3&&Math.abs(dx*e[8]+dz*e[10])<6.15;
+  })||(I.act?.spots||[]).some(s=>{
     if(s.v0!==-1.2||Math.abs(s.y-LV[k])>.4)return false;
     const f=s.F,dx=x-f.ox,dz=z-f.oz;
     return Math.abs(dx*f.tx+dz*f.tz)<3.45&&Math.abs(dx*f.nx+dz*f.nz)<3.85;
