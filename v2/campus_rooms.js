@@ -1,5 +1,5 @@
-import {carve} from './campus_cut.js?v=924';
-import {fitout} from './arcade_kit.js?v=924';
+import {carve} from './campus_cut.js?v=925';
+import {fitout} from './arcade_kit.js?v=925';
 
 // 正向轴朝楼外，入口中心为 0。走廊、地面、座位和交互用同一套楼栋坐标。
 export function campusRooms(ctx,B,rooms,study){

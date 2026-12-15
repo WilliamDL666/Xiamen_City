@@ -1,4 +1,4 @@
-import {offset,outline,gates,tracks} from './school.js?v=924';
+import {offset,outline,gates,tracks} from './school.js?v=925';
 
 // 所有朝向用同一局部坐标系，实体、房门、碰撞和初中部的斜跑道都随之旋转。
 export function frame(host,x,z,a){
