@@ -1,23 +1,24 @@
-import {audioOut} from './sound_desk.js?v=930';
-import {itemPic} from './item_art.js?v=930';
-import {fitted, fit, seal} from './interior_fit.js?v=930';
-import {skyDepth,overDeck,makeSkywalk} from './skywalk.js?v=930';
-import {presidential} from './conrad_suite.js?v=930';
-import {renewed,bedroom} from './room_studio.js?v=930';
-import {finish} from './home_craft.js?v=930';
-import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=930';
+import {audioOut} from './sound_desk.js?v=931';
+import {itemPic} from './item_art.js?v=931';
+import {fitted, fit, seal} from './interior_fit.js?v=931';
+import {skyJump} from './tower_jump.js?v=931';
+import {skyDepth,overDeck,makeSkywalk} from './skywalk.js?v=931';
+import {presidential} from './conrad_suite.js?v=931';
+import {renewed,bedroom} from './room_studio.js?v=931';
+import {finish} from './home_craft.js?v=931';
+import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=931';
 // ---------- 世茂海峡大厦 A 塔（300 米那栋）里面：从商场坐电梯上楼 ----------
 // 楼层按公开资料：康莱德酒店 37~54 层（37F 空中大堂、往上是客房），55 层「云上厦门」观光厅（360° 看海，有咖啡座、纪念品），58 层户外体验（高空项目）。
 // 室内是按「豪华酒店 / 观光厅」的常见样子做的，不是照着照片一比一；楼板轮廓直接取塔楼模型在那个高度的截面。
 // A7 精修依据（生图建模 2026-11-30）：康莱德厦门官网和酒店设计报道——37~54 层，落地窗、浅色木饰面、柔和米色调、偏禅意；
 //   云上厦门 55F——360° 观景、咖啡和文创店、室内拍照点、多媒体互动。没找到大堂实拍细节的地方按同类空中大堂常见做法补。
 // 坐标：塔楼本地 (lx, lz) 和 landmarks.js / mall.js 一样（原点两塔中点、x 沿两塔连线）；y 是世界高度。
-import {well,landing} from './tower_well.js?v=930';
-import {skyLifts} from './sky_lifts.js?v=930';
-import {homeMirror} from './home_mirror.js?v=930';
+import {well,landing} from './tower_well.js?v=931';
+import {skyLifts} from './sky_lifts.js?v=931';
+import {homeMirror} from './home_mirror.js?v=931';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeToy} from './toy.js?v=930';
+import {makeToy} from './toy.js?v=931';
 
 export function makeTowerInterior(ctx, o) {
   // 定时建设与传送时优先建设复用同一项异步任务，防止重复楼层和按键监听。
@@ -114,7 +115,7 @@ async function buildTower(ctx, o) {
   const NOP = [], nop = (fl, x0, x1, z0, z1) => NOP.push([fl, Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1)]);
   // Blender 大件套件 assets/bld/conrad_kit.glb（tools/v2/bld/b_conrad_kit.py）：每件一个空物体，子网格按材质分；按名字取件、按材质并进下面的合并批次（一种材质一次绘制）
   const KP = {}, KM = new Map(), KB = {};
-  try {const g = await ctx.GL.loadAsync('../assets/bld/conrad_kit.glb?v=930'); g.scene.updateMatrixWorld(true); g.scene.traverse(o => {if (o.isMesh && o.parent) (KP[o.parent.name] = KP[o.parent.name] || []).push(o);});} catch (e) {console.warn('conrad_kit', e);}
+  try {const g = await ctx.GL.loadAsync('../assets/bld/conrad_kit.glb?v=931'); g.scene.updateMatrixWorld(true); g.scene.traverse(o => {if (o.isMesh && o.parent) (KP[o.parent.name] = KP[o.parent.name] || []).push(o);});} catch (e) {console.warn('conrad_kit', e);}
   const kmat = m0 => {let m = KM.get(m0.name); if (m) return m; const u = m0.userData || {};
     m = m0.name === 'k_mirror' ? M({color: '#d3e2e8', roughness: .08, metalness: .15, emissive: '#7f97a3', emissiveIntensity: .45}, false) : u.glass ? M({color: '#cfe6f0', transparent: true, opacity: .2, roughness: .05, metalness: .3, depthWrite: false}, false)
       : M({color: m0.color.clone(), roughness: m0.roughness, metalness: m0.metalness, emissive: u.lit ? m0.emissive.clone() : m0.color.clone(), emissiveIntensity: u.lit ? 1.25 : .07}, !u.lit);
@@ -138,7 +139,7 @@ async function buildTower(ctx, o) {
     {k: 'lobby', n: '37F 康莱德酒店', sub: '空中大堂 · 前台、大堂吧', y: Y0 + 158, H: 6},
     {k: 'room', n: '45F 康莱德 · '+suiteTitle, sub: '需要房卡（37F 前台办入住）', y: Y0 + 192, H: 4},
     {k: 'obs', n: '55F 云上厦门', sub: '360° 观光厅 · 咖啡座、纪念品', y: Y0 + 232, H: 7},
-    {k: 'sky', n: '58F 户外空中步道', sub: '海天漫步 · 天台合影 · 高空速降', y: Y0 + 246, H: 4.5},
+    {k: 'sky', n: '58F 户外空中步道', sub: '海天漫步 · 云端蹦极 · 海景速降', y: Y0 + 246, H: 4.5},
   ];
   for (const f of FL) if (f.k !== 'mall') {f.raw = outlineAt(f.y + 1.5); f.poly = inset(f.raw, .55); f.walk = inset(f.raw, 1.0); f.c = cen(f.poly);
     const xs = f.poly.map(p => p[0]), zs = f.poly.map(p => p[1]); f.bx = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
@@ -293,6 +294,7 @@ async function buildTower(ctx, o) {
       IA.push({f, x: lx, z: lz - 1.4, r: 1.8, label: () => ['看介绍牌', ''], act: () => say('世茂海峡大厦', '两座帆形塔楼，高的那座约 300 米 · 康莱德酒店在 37~54 层 · 云上厦门观光厅在 55 层')});}}}
 
   await yieldT();
+  const jump=skyJump(ctx,F('sky'),SKY,L2W,TH,(a,b)=>say(a,b));
   // ---- 58F 户外空中步道：从 +z 那面伸出去一条玻璃底步道，护栏、安全绳桩；能高空速降 ----
   {const f = F('sky'), y = f.y, {x0, x1, z0, z1} = SKY;
     if(!promenade){
@@ -303,7 +305,9 @@ async function buildTower(ctx, o) {
     pl(2.6, .65, f.c[0] + 4.85, y + 3.5, f.core[3] + .13, 0, 1, signM('空中步道', '58F', '#c0392b', '#ffffff', 256, 64));   // 康莱德精修查招牌：原来正挂在电梯楼层牌前面、下沿还被门套压着，挪到右边墙面
     for (let k = 0; k < 6; k++) bx(f.c[0] - 5 + k * 1.1, f.c[0] - 4.2 + k * 1.1, y, y + 1.9, f.core[2] - .6, f.core[2], M({color: '#e8a33d', roughness: .5})); blk(f, f.c[0] - 5.2, f.c[0] + 1.6, f.core[2] - .7, f.core[2]);
     IA.push({f, x: f.c[0] - 2, z: f.core[2] - 1.5, r: 2, label: () => [harness ? '已经系好安全绳' : '穿安全装备', '储物柜 · 安全绳、头盔'], act: () => {harness = true; say('装备穿好了', '安全绳扣好 · 去外面的玻璃步道');}});
-    IA.push({f, x: (x0 + x1) / 2, z: z1 - 1.2, r: 2.2, label: () => ['高空速降', harness ? '从 250 米往下速降到广场' : '先穿安全装备'], act: () => {if (!harness) {say('先穿安全装备', '储物柜在电梯厅后面'); return;} drop = {t: 0};}});}
+    IA.push({f,x:(x0+x1)/2,z:z1-1.36,r:2.36,
+      label:()=>['云端蹦极 · 高空速降',harness?'选择项目 · 第一人称':'穿安全装备并选择项目'],
+      act:()=>{harness=true;jump.choose();}});}
 
   await yieldT();
   // =================== 沿窗一圈摆家具组：别让大平面空着 ===================
@@ -359,7 +363,7 @@ async function buildTower(ctx, o) {
   const STAMPN = ['37F 康莱德', '45F 海景套房', '55F 云上厦门', '58F 空中步道'], TS = (() => {try {return JSON.parse(localStorage.getItem('xm.tower')) || {};} catch (e) {return {};}})();
   const stamps = new Set(Array.isArray(TS.stamps) ? TS.stamps.filter(k => STAMPN.includes(k)) : []); let certGot = !!TS.cert;
   // （这两行原来在文件末尾；分段建时中途就会有每帧回调、按键监听跑起来，要先声明好）
-  let key = typeof TS.key === 'string' ? TS.key : null, harness = false, hold = null, sitK = null, drop = null, menu = null, fx = null;
+  let key = typeof TS.key === 'string' ? TS.key : null, harness = false, hold = null, sitK = null, menu = null, fx = null;
   const P_ = () => ctx.__P;
   const saveT = () => {try {localStorage.setItem('xm.tower', JSON.stringify({stamps: [...stamps], cert: certGot, key}));} catch (e) {}};
   // 复访同一盖章台也可以预览，集齐后四枚章按楼层印在证书上。
@@ -968,14 +972,21 @@ async function buildTower(ctx, o) {
   document.body.appendChild(pr); let prK = '';
   const show = (a, b = '') => {const k = a ? a + b : ''; if (k === prK) return; prK = k; if (!a) {pr.style.display = 'none'; return;} pr.style.display = 'flex'; pr.querySelector('span').textContent = a; pr.querySelector('small').textContent = b;};
   let cur = null;
-  addEventListener('keydown', e => {if (!(ctx.getMode && ctx.getMode() === 'walk') || lift.busy || fx || drop) return;
+  pr.style.cssText='pointer-events:auto;cursor:pointer;max-width:92vw';
+  pr.addEventListener('pointerdown',e=>e.stopPropagation());
+  pr.addEventListener('click',e=>{
+    e.stopPropagation();
+    if(menu||ctx.cutscene||jump.busy||fx||ctx.getMode()!=='walk')return;
+    if(sitK)getUp();else cur?.act();
+  });
+  addEventListener('keydown', e => {if (!(ctx.getMode && ctx.getMode() === 'walk') || lift.busy || fx || jump.busy) return;
     if (menu) {const m = /^Digit([1-9])$/.exec(e.code); if (m) {choose(+m[1] - 1); e.stopImmediatePropagation(); e.preventDefault(); return;} if (e.code === 'KeyF' || e.code === 'Escape') {menu = null; mEl.style.display = 'none'; e.stopImmediatePropagation(); return;} return;}
-    if (e.code !== 'KeyF') return; if (sitK) {getUp(); e.stopImmediatePropagation(); return;} if (cur) {cur.act(); e.stopImmediatePropagation();}}, true);
+    if (e.code !== 'KeyF' || e.repeat) return; if (sitK) {getUp(); e.stopImmediatePropagation(); return;} if (cur) {cur.act(); e.stopImmediatePropagation();}}, true);
   (ctx.onWalk = ctx.onWalk || []).push(P => {if (hold) {P.x = hold.x; P.y = hold.y; P.z = hold.z;} if (fx && fx.hold) {P.x = fx.hold.x; P.y = fx.hold.y; P.z = fx.hold.z;}
-    if (drop) {const f = F('sky'), [x0, z0] = L2W((SKY.x0 + SKY.x1) / 2, SKY.z1 + 1), [x1, z1] = L2W((SKY.x0 + SKY.x1) / 2, SKY.z1 + 34), k = Math.min(1, drop.t / 7), e = k * k * (3 - 2 * k);
-      P.x = x0 + (x1 - x0) * e; P.z = z0 + (z1 - z0) * e; const gy = ctx.ground ? ctx.ground(x1, z1) : 8; P.y = f.y + (gy - f.y) * e; P.pitch = -.9 + .8 * e; drop.yaw = drop.yaw ?? P.yaw;}});
+  });
+
   (ctx.onFrame = ctx.onFrame || []).push(dt => {const P = P_();
-    if (drop) {drop.t += dt; show(); if (drop.t >= 7.2) {drop = null; const P2 = P_(); P2.pitch = 0; say('落地！', '从 250 米速降到了地面 · 心还在跳'); blip(660);} return;}
+    if(jump.busy){cur=null;show();return;}
     if (fx) {fx.t += dt; if (!fx.hold && P) fx.hold = {x: P.x, y: P.y, z: P.z}; ov.style.opacity = fx.t < .45 ? fx.t / .45 : fx.t > fx.dur - .6 ? Math.max(0, (fx.dur - fx.t) / .6) : 1; if (fx.up) fx.up(fx.t, ov);
       if (!fx.done && fx.t > (fx.up ? 2.3 : fx.dur / 2)) {fx.done = true; fx.mid && fx.mid(); fx.hold = P ? {x: P.x, y: P.y, z: P.z} : null;}
       if (fx.t >= fx.dur) {const e = fx.end; fx = null; ov.style.display = 'none'; e && e();} show(); return;}
@@ -990,5 +1001,5 @@ async function buildTower(ctx, o) {
   // 夜里塔顶航空障碍灯一闪一闪
   {const top = LY[LY.length - 1], m = M({color: '#ff2a1a', emissive: '#ff2a1a', emissiveIntensity: 2}, false), lamps = []; for (const p of hull(levels.get(top)).filter((_, i, a) => i % Math.max(1, Math.floor(a.length / 4)) === 0)) {const [x, z] = L2W(...p), me = new THREE.Mesh(new THREE.IcosahedronGeometry(.45, 1), m); me.position.set(x, top + .6, z); scene.add(me); lamps.push(me);}
     let T = 0; ctx.onFrame.push(dt => {T += dt; m.emissiveIntensity = (T % 1.6) < .5 ? 2.4 : .15;});}
-  return {FL, IA, L2W, W2L, state: () => ({key, harness, sit: !!sitK, menu: !!menu, fx: !!fx || lift.name==='世茂 A 塔观光梯', drop: !!drop}), openMenu, choose, SKY};
+  return {FL, IA, L2W, W2L, state: () => ({key, harness, sit: !!sitK, menu: !!menu, fx: !!fx || lift.name==='世茂 A 塔观光梯', drop: jump.running, jumpMenu: jump.busy&&!jump.running}), openMenu, choose, SKY};
 }

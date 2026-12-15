@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { studio } from './room_studio.js?v=930';
+import { studio } from './room_studio.js?v=931';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const pi = Math.PI,
@@ -55,12 +55,13 @@ export function makeSkywalk(ctx, f, S, L2W, angle, IA, say) {
       rail(xy(i, inner, -0.6), xy(i, inner, -0.083), 0.053, marine);
     }
     for (const r of [inner, outer]) {
+      if(r===outer && i===N/2) continue; // 中间的固定栏改成联动门
       const [x, , z] = xy(i, r);
       cyl(x, 0.684, z, 0.036, 1.364, steel, 0, 10);
       cyl(x, 0.12, z, 0.077, 0.244, marine, 0, 10);
       cyl(x, 1.286, z, 0.05, 0.048, gold, 0, 10);
       for (const h of [0.22, 1.16]) cyl(x, h, z, 0.048, 0.07, marine, 0, 8);
-      if (i <= N) {
+      if (i <= N && !(r===outer && i===N/2-1)) {
         for (const [y, d, c] of [
           [-0.195, 0.163, marine],
           [-0.03, 0.055, steel],
@@ -85,7 +86,7 @@ export function makeSkywalk(ctx, f, S, L2W, angle, IA, say) {
         cyl(x, 0.01, z, 0.028, 0.014, steel, 0, 8);
       }
     }
-    if (i % 2 === 0) {
+    if (i % 2 === 0 && i!==N/2) {
       // 沿外侧的连续顶索和三角挑梁，内侧保持视野通透。
       rail(xy(i, outer, 1.29), xy(i, outer, 3.27), 0.039, steel);
       rail(xy(i, outer, 2.71), xy(i, middle, 3.24), 0.046, steel);
@@ -99,6 +100,38 @@ export function makeSkywalk(ctx, f, S, L2W, angle, IA, say) {
     ])
       rail(xy(i, r, y), xy(i + 1, r, y), d, c);
   }
+  // 海上跳台。与弧线的第 11 和 13 根栏柱共用端点，门随准备动画升起。
+  const lip = xy(13,outer)[2], half=xy(13,outer)[0], orange='#f38136';
+  b(0,-.135,lip+.36,half*2,.255,1.05,marine);
+  for(let i=-4;i<=4;i++) b(i*.15,.004,lip+.34,.146,.026,1,i===0?gold:'#af6940');
+  for(let s of [-1,1]){
+    const x=s*half;
+    b(x,1.61,lip,.154,3.22,.17,marine);
+    b(x,1.61,lip-.093,.044,3.05,.028,orange);
+    b(x,.59,lip+.49,.067,1.18,.069,steel);
+    b(x,1.17,lip+.22,.071,.075,.58,orange);
+    rail([s*1.38,2.28,lip-.14],[x,3.18,lip],.049,steel);
+    rail([x,-.23,lip+.8],[x,-.98,lip-2.5],.057,steel);
+    b(x,3.09,lip+.55,.14,.205,1.37,marine);
+    b(x,3.14,lip+.55,.152,.035,1.37,teal);
+  }
+  b(0,3.08,lip+1.19,1.48,.19,.16,marine);
+  for(const s of [-1,1])b(s*.18,2.96,lip+1.19,.12,.28,.24,orange);
+  b(0,2.72,lip,1.93,.68,.205,marine);
+  const tab=document.createElement('canvas');tab.width=768;tab.height=256;
+  const t=tab.getContext('2d');t.fillStyle='#0e3856';t.fillRect(0,0,768,256);
+  t.textAlign='center';t.fillStyle='#ffca79';t.font='bold 46px Arial';t.fillText('58 F    /    S K Y   J U M P',384,66);
+  t.fillStyle='#fffbf2';t.font='bold 114px "Microsoft YaHei"';t.fillText('蹦极 · 速降',384,201);
+  const print=new T.CanvasTexture(tab);print.colorSpace=T.SRGBColorSpace;
+  const placard=new T.Mesh(new T.PlaneGeometry(1.9,.633),new T.MeshBasicMaterial({map:print,toneMapped:false}));
+  placard.rotation.y=pi;placard.position.set(0,2.72,lip-.106);root.add(placard);
+  const gate=new T.Group(),gateMat=new T.MeshStandardMaterial({color:orange,emissive:'#942a0c',emissiveIntensity:.34});
+  gate.position.z=lip;root.add(gate);
+  for(let i=0;i<3;i++){
+    const bar=new T.Mesh(new T.BoxGeometry(half*2,.068,.065),gateMat);
+    bar.position.y=.34+i*.39;gate.add(bar);
+  }
+  S.openGate = t=>{gate.position.y=Math.max(0,Math.min(1,t))*2.25;};
   // 从站内走到两侧切线的连接板，正中不通行一侧也装玻璃栏。
   const len = S.skin - S.z0;
   b(0, -0.153, -len / 2, 10.7, 0.27, len + 0.04, marine);
@@ -178,7 +211,7 @@ export function makeSkywalk(ctx, f, S, L2W, angle, IA, say) {
   g.fillText('云上厦门    ·    海天漫步', 768, 70);
   g.font = 'bold 38px Arial';
   g.fillStyle = '#9ce4e8';
-  g.fillText('S K Y   W A L K        /        5 8 F', 768, 147);
+  g.fillText('蹦极  ·  速降     /     沿步道至前方跳台', 768, 147);
   g.font = 'bold 59px "Microsoft YaHei"';
   g.fillStyle = '#f4c873';
   g.fillText('↑  入口', 153, 98);

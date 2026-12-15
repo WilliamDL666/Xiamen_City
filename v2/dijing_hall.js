@@ -1,6 +1,6 @@
 // 帝景苑首层。入口沿用原地图门点，局部负 z 通往电梯，正 z 返回小区。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=930';
+import {makeToy} from './toy.js?v=931';
 
 // 裙房原有玻璃和发光内衬分别在门后 1.6 米和 3.2 米。只在这一栋塔的门厅范围开口。
 function openWall(ctx,anchor,angle) {
