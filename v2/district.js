@@ -179,6 +179,8 @@ export const seaside=[
     board('荷塘小径',-1.7,5.42,2.93);
     act(0,5.5,'观察荷叶',()=>menu('荷叶与睡莲','荷叶可以高高挺出水面。看看万石湖的睡莲，叶片贴着水面。',[['前往万石湖',()=>q.go('wan')]]));
   }},
+ {id:'guanyin',markerOnly:true,tag:'岸',title:'环岛路 · 观音山海滨休闲区',x:10635.5,z:-6470.77,w:1,d:1,dz:0,yaw:-Math.PI/2,
+   cat:'海边 · 环岛路',desc:'沿观音山的闽南骑楼散散步，再经过露天广场看海。'},
  {id:'yellow',tag:'滩',title:'环岛路 · 黄厝海滨',x:6621,z:-136,w:13,d:7,cat:'海边 · 环岛路',desc:'在海滨休息区晒太阳，再沿环岛路去椰风寨。',build(q){
     const {b,t,turn,o,sign,act,menu,ctx,stop,white,ink}=q;
     for(const a of [-1,1]){

@@ -1,4 +1,4 @@
-import {basketballArea,stadium} from './yanwu_plan.js?v=945';
+import {basketballArea,stadium} from './yanwu_plan.js?v=946';
 // 厦大楼群轴线同 jg_songen.json。地面、植被留白和玩家脚下用同一套坐标。
 const c=Math.cos(.4014),s=Math.sin(.4014);
 const qs=new URLSearchParams(location.search);

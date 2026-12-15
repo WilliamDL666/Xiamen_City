@@ -1,4 +1,4 @@
-import { match } from './football_rules.js?v=945';
+import { match } from './football_rules.js?v=946';
 // 城市里的比赛只在开赛时建模，退出时销毁整组资源。
 function teamView(ctx, t, m) {
   const T = ctx.THREE,

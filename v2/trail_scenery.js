@@ -1,7 +1,7 @@
 // 山海步道专用造型。每个可见分块合批，近景换木板、细栏、花箱与导向灯。
 // 索塔的主缆挂在实际桥面边缘，扶手和行走检测使用同一截面。
-import {kitchen} from './retail_food.js?v=945';
-import {groves} from './trail_groves.js?v=945';
+import {kitchen} from './retail_food.js?v=946';
+import {groves} from './trail_groves.js?v=946';
 const cream='#fff2d6',pearl='#e4ecea',steel='#5c8290',ink='#244558',wood='#ad6341',brass='#dc9853';
 const stripe=['','#198db7','#16866d','#bb7b44'];
 const tau=2*Math.PI;
