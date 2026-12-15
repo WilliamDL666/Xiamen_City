@@ -1,5 +1,5 @@
-import {carve} from './campus_cut.js?v=938';
-import {fitout} from './arcade_kit.js?v=938';
+import {carve} from './campus_cut.js?v=939';
+import {fitout} from './arcade_kit.js?v=939';
 
 // 正向轴朝楼外，入口中心为 0。走廊、地面、座位和交互用同一套楼栋坐标。
 export function campusRooms(ctx,B,rooms,study){
@@ -23,7 +23,7 @@ export function campusRooms(ctx,B,rooms,study){
     const slope=depth>.3&&Math.abs(rise)>.08,n=slope?Math.max(1,Math.ceil(Math.abs(rise)/.18)):1;
     const floor=t=>start+rise*Math.min(n,Math.max(0,Math.ceil((t-.13)*n/Math.max(.2,depth-.74))))/n;
     if(building){
-      carve(T,building.root,mat,[[-width*.5-.03,Y-.12,-depth-deep-.01,width*.5+.03,Y+R.H+.03,-depth+.04],
+      carve(T,building.root,mat,[[-width*.5-.03-(R.lightWell||0),Y-.12,-depth-deep-.01,width*.5+.03,Y+R.H+.03,-depth+.04],
         [-h0,Math.min(start,Y)-.15,-depth-.32,h0,top+2.83,1.2]]);
     }
     function construct(){
@@ -81,7 +81,7 @@ export function campusRooms(ctx,B,rooms,study){
       if(t<depth)return Math.abs(u)<=h0+.15?{u,t,h:floor(t),hall:true}:null;
       if(Math.abs(u)>width*.5+.05)return null;
       const [U,V]=toL(X,Z);
-      return {u,t,h:Y+(R.floor(U,V)??0),U,V};
+      return {u,t,h:Y+(R.floor(U,V,h-Y)??0),U,V};
     };
     info.at=at;
     info.block=(o,h)=>{
@@ -90,6 +90,7 @@ export function campusRooms(ctx,B,rooms,study){
       if(o.hall)return Math.abs(u)>h0-.24&&t>-.12;
       if(t<depth+.38&&Math.abs(u)<(bed?.61:lecture?.92:1.06))return false;
       if(U<R.pad||U>R.W-R.pad||V<R.pad||V>R.D-R.pad)return true;
+      if(R.guard)return R.guard(U,V,h-Y);
       return R.solids.some(([l,f,r,b,y])=>U>l&&U<r&&V>f&&V<b&&(y===undefined||h<Y+y));
     };
   }

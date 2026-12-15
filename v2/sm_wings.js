@@ -1,9 +1,9 @@
-import {ruby} from './ruby_hall.js?v=938';
+import {ruby} from './ruby_hall.js?v=939';
 // 红楼二、四层和蓝楼一、二层，所有坐标以二期圆楼为原点。蓝楼影厅跨层，顶层不另铺地坪。
-import {fitout} from './arcade_kit.js?v=938';
-import {makeFolk} from './toyfolk.js?v=938';
-import {kiosk} from './sm_kiosk.js?v=938';
-import {MENUS} from './mall_act.js?v=938';
+import {fitout} from './arcade_kit.js?v=939';
+import {makeFolk} from './toyfolk.js?v=939';
+import {kiosk} from './sm_kiosk.js?v=939';
+import {MENUS} from './mall_act.js?v=939';
 const ink='#233352',latte='#efd0a8',cream='#fff1d8',gold='#de9b49',red='#ac3934',blue='#256395',wood='#88513c';
 export function wings(ctx,host,base,LV,Y0,toL){
   const T=ctx.THREE,spots=[],levels=[];

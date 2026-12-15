@@ -1,6 +1,7 @@
-import {kitchen} from './retail_food.js?v=938';
-import {makeFolk} from './toyfolk.js?v=938';
-import {boundary} from './xmu_edge.js?v=938';
+import {readingHall} from './xmu_reading.js?v=939';
+import {kitchen} from './retail_food.js?v=939';
+import {makeFolk} from './toyfolk.js?v=939';
+import {boundary} from './xmu_edge.js?v=939';
 
 const brick='#a85844',cream='#fff1d1',ink='#263e49',wood='#b8794b',jade='#1f7664';
 const books=['#5b89a2','#d49c35',jade,brick,'#4f5073','#efd2a3'];
@@ -140,22 +141,16 @@ function furnish(ctx,g,food,title){
 }
 // 继续使用厦大已有的室内碰撞层、提示、餐费与时间规则。
 export function addStudy(ctx,pocket,openMenu){
-  function room(food){
-    const title=food?'南光餐厅':'厦大图书馆',solids=[[.1,0,13.9,food?1.98:1.03]];
-    for(const x of [3.34,10.66])for(const z of [3.35,5.88,8.41])solids.push([x-1.38,z-1.12,x+1.38,z+1.12]);
-    const R=pocket({id:food?'meal':'read',W:14,D:10,H:4,pad:.3,
-      floor:()=>0,spawn:[7,8.92,Math.PI],solids,build:g=>furnish(ctx,g,food,title)});
-    const read=()=>{
-      const r=ctx.game?.consume?.({n:'图书馆自习',where:title,mins:60,cd:30})||{ok:true};
-      ctx.toast?.(r.ok?'完成一小时自习':'阅览室',r.ok?'读完了一章闽南建筑史。':r.msg||'刚自习过，休息一下。');
-    };
-    R.acts=[
-
-      {u:[.15,13.85],v:[.93,food?3.24:8.49],t:food?'窗口打饭':'入座自习',s:food?'四个窗口 · 查看今日菜单':'阅读地方文献 · 一小时',go:food?openMenu:read}
-    ];
-    return R;
-  }
-  return {meal:room(true),read:room(false)};
+  const solids=[[.1,0,13.9,1.98]];
+  for(const x of [3.34,10.66])for(const z of [3.35,5.88,8.41])solids.push([x-1.38,z-1.12,x+1.38,z+1.12]);
+  const meal=pocket({id:'meal',W:14,D:10,H:4,pad:.3,
+    floor:()=>0,spawn:[7,8.92,Math.PI],solids,build:g=>furnish(ctx,g,true,'南光餐厅')});
+  meal.acts=[{u:[.15,13.85],v:[.93,3.24],t:'窗口打饭',s:'四个窗口 · 查看今日菜单',go:openMenu}];
+  const read=readingHall(ctx,pocket,()=>{
+    const r=ctx.game?.consume?.({n:'图书馆自习',where:'厦大图书馆',mins:60,cd:30})||{ok:true};
+    ctx.toast?.(r.ok?'完成一小时自习':'阅览室',r.ok?'读完了一章闽南建筑史。':r.msg||'刚自习过，休息一下。');
+  });
+  return {meal,read};
 }
 
 // 一中校园的教室、学生公寓、食堂与阅览室共用校园碰撞层，各自建模、各自出入。

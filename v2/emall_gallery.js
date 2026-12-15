@@ -1,5 +1,5 @@
-import { kitchen } from './retail_food.js?v=938';
-import { inlay } from './interior_inlay.js?v=938';
+import { kitchen } from './retail_food.js?v=939';
+import { inlay } from './interior_inlay.js?v=939';
 
 // 世茂的楼板 UV 每 4 米重复一次。浅色石英砖、细分缝和晶脉共用一张图。
 export function stoneTile({cv,ctex}){
