@@ -21,10 +21,10 @@
 //   · 去掉画布 CSS 滤镜（原来 saturate 1.3 + contrast：颜色发荧光、塑料感，还把截图、拍照一起染色）。
 //   · 天空不走色调映射：天空着色器里自己补一点饱和度，免得去掉 CSS 后天发灰。草地颜色往自然的黄绿拉一点（city.js，?oldlook 不变）。
 export const XM_SAT = 1.38, XM_CON = .36;   // 第 4 项一起微调：v730 偏灰偏暗 → 饱和、对比各加一点（白天曝光另 ×1.1）
-import {solarCycle} from './sky_cycle.js?v=932';
-import {setupPaint} from './anime.js?v=932';
-import {stormSky,wetHeader,wetReflection} from './wet_street.js?v=932';
-import {makeWeather} from './weather.js?v=932';
+import {solarCycle} from './sky_cycle.js?v=933';
+import {setupPaint} from './anime.js?v=933';
+import {stormSky,wetHeader,wetReflection} from './wet_street.js?v=933';
+import {makeWeather} from './weather.js?v=933';
 export function lookChunks(THREE, renderer) {
   if (/[?&]oldlook/.test(location.search)) return;
   {const C = THREE.ShaderChunk, a = 'vec3 AgXToneMapping( vec3 color ) {';
@@ -331,8 +331,8 @@ if(uLake<.5){vec3 vv=normalize(vViewPosition),nn=normalize(normal);float fr=pow(
   };
   ctx.scenery = {uni, apply, LOOK, setWeather, setFlash, setFire, roofU: RF, fire: () => FIRE, isSand: () => !!B.sand};
   try {makeWeather(ctx, ctx.scenery);} catch (e) {console.warn('weather', e);}
-  setTimeout(() => import('./scenery_life.js?v=932').then(m => m.makeSceneryLife(ctx)).catch(e => console.warn('景色第 6 项', e)), 8000);   // 帆船、渔船补点、筼筜湖白鹭、树随风摇
-  import('./mall_finish.js?v=932').then(m => {ctx.mallFinish = m.makeMallFinish(ctx);}).catch(e => console.warn('商场质感', e));   // 地编 12-12：SM、万象城室内质感（环境反射、抛光地面筒灯倒影、玻璃反光、金属），?oldfinish 关
+  setTimeout(() => import('./scenery_life.js?v=933').then(m => m.makeSceneryLife(ctx)).catch(e => console.warn('景色第 6 项', e)), 8000);   // 帆船、渔船补点、筼筜湖白鹭、树随风摇
+  import('./mall_finish.js?v=933').then(m => {ctx.mallFinish = m.makeMallFinish(ctx);}).catch(e => console.warn('商场质感', e));   // 地编 12-12：SM、万象城室内质感（环境反射、抛光地面筒灯倒影、玻璃反光、金属），?oldfinish 关
   solarCycle(ctx,uni,SG,LOOK,()=>W);
   return ctx.scenery;
 }
