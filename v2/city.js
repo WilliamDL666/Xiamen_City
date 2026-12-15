@@ -1,18 +1,19 @@
-import {oldGround} from './yanwu_plan.js?v=943';
-import {newSportsGround,plazaTree} from './xmu_grounds.js?v=943';
-import {classicHarbour,neighbourhood,quietHours,roadLight} from './harbour_lights.js?v=943';
-import {islandLot,recede,blockTint,cornice,roofCourt} from './island_blocks.js?v=943';
-import {profile,roofline} from './roof_profiles.js?v=943';
-import {installFlowerStreets,crownForks} from './island_bloom.js?v=943';
-import {streetDetail} from './street_detail.js?v=943';
-import {jianyeLot,addJianye} from './jianyelu.js?v=943';
-import {paintSurface, paintLevel} from './anime.js?v=943';
+import {tideHeight,tidalSand,rampSand} from './tide_plan.js?v=944';
+import {oldGround} from './yanwu_plan.js?v=944';
+import {newSportsGround,plazaTree} from './xmu_grounds.js?v=944';
+import {classicHarbour,neighbourhood,quietHours,roadLight} from './harbour_lights.js?v=944';
+import {islandLot,recede,blockTint,cornice,roofCourt} from './island_blocks.js?v=944';
+import {profile,roofline} from './roof_profiles.js?v=944';
+import {installFlowerStreets,crownForks} from './island_bloom.js?v=944';
+import {streetDetail} from './street_detail.js?v=944';
+import {jianyeLot,addJianye} from './jianyelu.js?v=944';
+import {paintSurface, paintLevel} from './anime.js?v=944';
 // 城市：按 256 米一块读数据，造地形（路面/人行道/绿地画进地块贴图）、楼（自动立面）、标线、斑马线、树、路灯
-import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=943';
+import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=944';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeResBld} from './resbld.js?v=943';
-import {roadPaint} from './road_paint.js?v=943';
-import {fixBld, extraBld} from './city_hfix.js?v=943';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
+import {makeResBld} from './resbld.js?v=944';
+import {roadPaint} from './road_paint.js?v=944';
+import {fixBld, extraBld} from './city_hfix.js?v=944';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
 
 export async function makeCity(ctx) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL, TL, MAXANI} = ctx;
@@ -443,14 +444,20 @@ float SD=floor(vTint.a*997.+.5);
   };
   const OLDLOOK = /[?&]oldlook/.test(location.search);   // 地编 景色第 3 项：草色往自然的黄绿拉（原来偏蓝绿、发荧光）；?oldlook 用老颜色
   const terrainPaint = paintLevel(ctx);
+  const swash=ctx.swash={value:tideHeight(720)};
+  (ctx.onFrame||=[]).push(dt=>{
+    const t=ctx.game?.clock?.();
+    if(Number.isFinite(t))swash.value+=(tideHeight(t)-swash.value)*Math.min(1,dt*1.35);
+  });
   function terrainMat(s1, s2, i, j, size = CH) {
     const m = new THREE.MeshStandardMaterial({roughness: .92, metalness: 0});
     m.onBeforeCompile = s => {
-      Object.assign(s.uniforms, {uTerrainPaint: terrainPaint, tLight: U.tLight, uLB: U.uLB, tS1: {value: s1}, tS2: {value: s2}, uChunk: {value: new THREE.Vector3(i * CH, j * CH, size)}, uNight: U.uNight, uSand: U.uSand, ...TH.window(i * CH, j * CH, size)});
+      Object.assign(s.uniforms, {uTerrainPaint: terrainPaint, uSwash:swash, uShoreClock:U.uTime, tLight: U.tLight, uLB: U.uLB, tS1: {value: s1}, tS2: {value: s2}, uChunk: {value: new THREE.Vector3(i * CH, j * CH, size)}, uNight: U.uNight, uSand: U.uSand, ...TH.window(i * CH, j * CH, size)});
       for (const k in TX) s.uniforms['t_' + k] = {value: TX[k]};
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 uniform vec4 uTerrainPaint;
+uniform float uSwash,uShoreClock;
 varying vec3 vW;uniform vec4 uHoleA[32],uHoleB[32];uniform int uHoleN;uniform sampler2D tLight;uniform vec4 uLB;vec3 LM(vec3 w){vec2 q=(w.xz-uLB.xy)/uLB.zw;return texture2D(tLight,q).rgb;}uniform sampler2D tS1,tS2,t_asph,t_pave,t_grass,t_gran,t_sand,t_base,t_rock,t_wall;uniform vec3 uChunk;uniform float uNight,uSand;float gRough;vec3 gGlow;
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(dot(i,vec2(127.1,311.7)))*43758.5),b=fract(sin(dot(i+vec2(1,0),vec2(127.1,311.7)))*43758.5),c=fract(sin(dot(i+vec2(0,1),vec2(127.1,311.7)))*43758.5),d=fract(sin(dot(i+vec2(1,1),vec2(127.1,311.7)))*43758.5);return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}
 vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
@@ -468,7 +475,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
  float court=smoothstep(.43,.58,big)*smoothstep(42.,123.,length(cameraPosition.xz-p));
  base=mix(base,mix(vec3(.39,.397,.44),meadow,court),.432*summer);
  vec3 c=mix(base,green,max(hill,0.));
- c=mix(c,T(t_sand,p/5.),sa);
+ ${tidalSand}
  c=mix(c,green*mix(.85,1.1,big),gr);
  ${ctx.alignRidge?`if(vW.y>12.){
    float canopy=smoothstep(12.,55.,vW.y);
@@ -485,12 +492,14 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
  c=mix(c,as,a);
  c*=mix(.9,1.06,big);
  gRough=${refinedStreet?'mix(.89,clamp(.88-aggregate.g*.29,.66,.88),a)-a*uNight*.13':'mix(.95,.82,a)-a*uNight*.3'};
+ gRough=mix(gRough,.485,wetBeach*(1.-sw)*(1.-fo));
  {vec3 q=mix(vec3(.6,.7,.5),vec3(.5,.64,.4),max(hill,0.));            /* 沙盘：陆地浅绿，山上深一点 */
   q=mix(q,vec3(.86,.8,.62),sa);q=mix(q,vec3(.46,.62,.38),gr);
   q=mix(q,vec3(.5,.68,.42),spw*step(s2.b,.75));q=mix(q,vec3(.85,.55,.5),spw*step(.75,s2.b));
   q=mix(q,vec3(.8,.8,.77),max(fo,sw));q=mix(q,vec3(.93,.93,.91),a);
   diffuseColor.rgb=mix(c,q*mix(.96,1.03,big),uSand);}
  gGlow=c*uNight*(.06*(a+sw+fo)+.02+LM(vW)*2.2);
+ gGlow+=shoreFroth*vec3(.167,.273,.335)*(1.-.46*uNight)+wetBeach*vec3(.014,.049,.087)*(1.-.47*uNight);
  if(uTerrainPaint.w>.01){
    vec3 lamp=LM(vW);
    float pool=smoothstep(.01,.205,lamp.r);
@@ -567,7 +576,11 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     g.translate(i * CH + CH / 2, 0, j * CH + CH / 2);
     const p = g.attributes.position;
     for (let k = 0; k < p.count; k++) {const x = p.getX(k), z = p.getZ(k); let y = ground(x, z); if (ctx.groundCap) {const c = ctx.groundCap(x, z); if (c !== null && y > c) y = c;} p.setY(k, y);}   // 室内（商场）里地形不许冒出地板
+    rampSand(p,ground,n,CH/n);
     g.computeVertexNormals();
+    // 水下的陡壁不应压黑岸线。只修正向海边缘的法线，陆地坡面照常受光。
+    const normal=g.attributes.normal;
+    for(let k=0;k<p.count;k++)if(p.getY(k)===Math.fround(-.171))normal.setXYZ(k,0,1,0);
     return g;
   }
 
@@ -1273,7 +1286,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   // 湖：比海暗一点、偏绿，浪小，岸边按水深变浅
   const lakeMat = ctx.waterMat ? ctx.waterMat({lake: true, deep: [.02, .075, .085], shallow: [.07, .16, .13], amp: .12, foam: 0, graze: .5})   /* 生图建模 风景第 3 步：湖水从发暗的灰绿调成亮一些的蓝绿，平视倒影 0.28 → 0.5 */ : new THREE.MeshStandardMaterial({color: '#2c4f52', roughness: .05});
   // 同步海堤与桥口的裁切线，等三条栈桥定位后再铺压顶。
-  ctx.finishLakeEdge=()=>import('./lake_edge.js?v=943').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
+  ctx.finishLakeEdge=()=>import('./lake_edge.js?v=944').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
   function buildWater(d) {
     const geos = [];
     for (const [lvl, r] of d.water || []) {

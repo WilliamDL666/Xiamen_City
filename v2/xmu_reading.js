@@ -1,8 +1,8 @@
 // 照片 17 阅览大厅：入口在南，靠西为采光井，内院一侧排长桌，向东进书廊。
 // 室内和原城市使用同一坐标。地面与书架、旋转的栏板、台阶沿用同一组尺寸。
-import {masonry} from './coast_batch.js?v=943';
-import {prints} from './local_prints.js?v=943';
-import {makeFolk} from './toyfolk.js?v=943';
+import {masonry} from './coast_batch.js?v=944';
+import {prints} from './local_prints.js?v=944';
+import {makeFolk} from './toyfolk.js?v=944';
 
 const W=16,D=24,H=7.68,L=3.87,stairsX=13.47,start=21.23,end=14.19,n=23;
 const rim=z=>9.29+1.28*(1-Math.cos((z-12)*.236));

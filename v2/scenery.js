@@ -21,10 +21,10 @@
 //   · 去掉画布 CSS 滤镜（原来 saturate 1.3 + contrast：颜色发荧光、塑料感，还把截图、拍照一起染色）。
 //   · 天空不走色调映射：天空着色器里自己补一点饱和度，免得去掉 CSS 后天发灰。草地颜色往自然的黄绿拉一点（city.js，?oldlook 不变）。
 export const XM_SAT = 1.38, XM_CON = .36;   // 第 4 项一起微调：v730 偏灰偏暗 → 饱和、对比各加一点（白天曝光另 ×1.1）
-import {solarCycle} from './sky_cycle.js?v=943';
-import {setupPaint} from './anime.js?v=943';
-import {stormSky,wetHeader,wetReflection} from './wet_street.js?v=943';
-import {makeWeather} from './weather.js?v=943';
+import {solarCycle} from './sky_cycle.js?v=944';
+import {setupPaint} from './anime.js?v=944';
+import {stormSky,wetHeader,wetReflection} from './wet_street.js?v=944';
+import {makeWeather} from './weather.js?v=944';
 export function lookChunks(THREE, renderer) {
   if (/[?&]oldlook/.test(location.search)) return;
   {const C = THREE.ShaderChunk, a = 'vec3 AgXToneMapping( vec3 color ) {';
@@ -306,7 +306,28 @@ if(wRip>.001){float rf=wRip*(1.-smoothstep(10.,32.,length(${P}-cameraPosition)))
   wc=mix(wc,vec3(.30,.34,.22)*(.85+.4*cs),sb*.42);wc*=mix(1.,.82,smoothstep(160.,700.,dp)*(1.-uLake));
   wc=mix(wc,vec3(dot(wc,vec3(.2126,.7152,.0722)))*vec3(.9,1.,1.04)*.95,uWGrey);   /* 天气：阴天、雨天海面发灰 */
   wc=mix(wc,wc*vec3(1.2,.55,.45)+vec3(.12,.03,0.),uWFire*.75);   /* 火烧云：海水映红 */
-  float fl=smoothstep(10.,2.5,dp)*(.7+.3*smoothstep(.35,.6,n))*(1.-uLake)*uFoam;wFoam=max(wFoam,fl);}   /* 沙滩边一圈连续的白浪线 */
+  float fl=smoothstep(10.,2.5,dp)*(.7+.3*smoothstep(.35,.6,n))*(1.-uLake)*uFoam;wFoam=max(wFoam,fl);
+  // 东、南浴场与鼓浪屿沿岸的浅水，去掉旧岸线距离场造成的直角白边。
+  // 仅在贴岸的水面补采样。海堤和湖仍沿用原来的水陆过渡，保留远处岸线。
+  float sandCove=max(
+    max(smoothstep(330.,472.,vW.x)*smoothstep(764.,886.,vW.z),smoothstep(4560.,4790.,vW.x)*smoothstep(-1820.,-1580.,vW.z)),
+    max(max(smoothstep(8040.,8230.,vW.x)*smoothstep(-3970.,-3760.,vW.z),smoothstep(10100.,10390.,vW.x)*smoothstep(-7630.,-7320.,vW.z)),
+         (1.-smoothstep(-1880.,-1790.,vW.x))*smoothstep(-3540.,-3310.,vW.x)*smoothstep(-242.,-155.,vW.z)));
+  sandCove*=(1.-uLake)*(1.-smoothstep(15.,41.,dp))*(1.-smoothstep(0.,.98,gh));
+  if(sandCove>.001){
+    vec2 off=vec2(3.6)/uGB.zw;
+    float dd=.38*dp+.155*dot(vec4(texture2D(tSh,u2+off).g,texture2D(tSh,u2-off).g,texture2D(tSh,u2+vec2(off.x,-off.y)).g,texture2D(tSh,u2+vec2(-off.x,off.y)).g),vec4(1.));
+    float curl=.5+.5*sin(dd*1.25+uTime*.99+n*7.1+cs*1.24+sin(vW.x*.371+vW.z*.419+uTime*.52));
+    float surf=smoothstep(.87,.995,curl)*smoothstep(.35,.81,n*.64+cs*.46);
+    float froth=(.34*surf+.08*smoothstep(.5,.87,cs))*(1.-smoothstep(7.,30.,dd))*uFoam;
+    vec3 seaGlass=mix(vec3(.046,.648,.71),uShal,clamp(dd*.048,0.,.89))*(.878+.17*n+.119*(cs-.35));
+    seaGlass=mix(seaGlass,vec3(dot(seaGlass,vec3(.2126,.7152,.0722)))*vec3(.91,.98,1.),uWGrey);
+    seaGlass=mix(seaGlass,seaGlass*vec3(1.2,.55,.45)+vec3(.12,.03,0.),uWFire*.75);
+    wc=mix(wc,seaGlass,(1.-smoothstep(5.,18.,dd))*sandCove);
+    wFoam=mix(wFoam,froth,sandCove);
+    wLand*=1.-sandCove;
+  }
+ }
  wFoam*=1.-smoothstep(-1.3,-1.,gh)*(1.-uLake);   /* 岸线图把高于 -1 米的都算陆地（离岸 0 米 → 满浪花）：会展中心旁 -0.8 米的浅湖原来整片画成白浪；这些地方不起浪 */
  diffuseColor.rgb=mix(mix(diffuseColor.rgb,wc,(1.-uLake)),vec3(.95,.97,.98),wFoam*(1.-uLake));
  diffuseColor.rgb=mix(diffuseColor.rgb,lc,wLand);wFoam*=1.-wLand;}`);
@@ -331,8 +352,8 @@ if(uLake<.5){vec3 vv=normalize(vViewPosition),nn=normalize(normal);float fr=pow(
   };
   ctx.scenery = {uni, apply, LOOK, setWeather, setFlash, setFire, roofU: RF, fire: () => FIRE, isSand: () => !!B.sand};
   try {makeWeather(ctx, ctx.scenery);} catch (e) {console.warn('weather', e);}
-  setTimeout(() => import('./scenery_life.js?v=943').then(m => m.makeSceneryLife(ctx)).catch(e => console.warn('景色第 6 项', e)), 8000);   // 帆船、渔船补点、筼筜湖白鹭、树随风摇
-  import('./mall_finish.js?v=943').then(m => {ctx.mallFinish = m.makeMallFinish(ctx);}).catch(e => console.warn('商场质感', e));   // 地编 12-12：SM、万象城室内质感（环境反射、抛光地面筒灯倒影、玻璃反光、金属），?oldfinish 关
+  setTimeout(() => import('./scenery_life.js?v=944').then(m => m.makeSceneryLife(ctx)).catch(e => console.warn('景色第 6 项', e)), 8000);   // 帆船、渔船补点、筼筜湖白鹭、树随风摇
+  import('./mall_finish.js?v=944').then(m => {ctx.mallFinish = m.makeMallFinish(ctx);}).catch(e => console.warn('商场质感', e));   // 地编 12-12：SM、万象城室内质感（环境反射、抛光地面筒灯倒影、玻璃反光、金属），?oldfinish 关
   solarCycle(ctx,uni,SG,LOOK,()=>W);
   return ctx.scenery;
 }
