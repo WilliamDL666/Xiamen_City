@@ -1,8 +1,9 @@
-import {fitted} from './interior_fit.js?v=935';
-import {renewed,bedroom} from './room_studio.js?v=935';
-import {crafted,finish} from './home_craft.js?v=935';
+import {createCollections, trim} from './decor_collections.js?v=936';
+import {fitted} from './interior_fit.js?v=936';
+import {renewed,bedroom} from './room_studio.js?v=936';
+import {crafted,finish} from './home_craft.js?v=936';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {refinedHome, stone, oak, coast, linen} from './residence_finish.js?v=935';
+import {refinedHome, stone, oak, coast, linen} from './residence_finish.js?v=936';
 // ---------- 装修家具造型（生图建模 · 装修玩法第二批，2026-12-11）----------
 // 四种风格不是换颜色，是四套造型：
 //   现代：白灰黑、直线、细黑金属腿、悬空柜、平板吸顶灯
@@ -13,7 +14,7 @@ import {refinedHome, stone, oak, coast, linen} from './residence_finish.js?v=935
 // 坐标：家具自己的 x 往旁边、z 从靠墙那面往外（0 = 墙）、y 往上；at(u, v, [fu, fv]) 把家具背面中点放在户型坐标 (u, v)，正面朝 (fu, fv)
 // 同一户的家具合成几张网格（按材质分：哑光、布、木纹、亮面、金属、大理石、丝绒、发光、玻璃），颜色放在顶点色里
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {STYLES} from './decor_data.js?v=935';
+import {STYLES} from './decor_data.js?v=936';
 
 export function makeDecorKit(ctx, {lampM}) {
   const T = ctx.THREE;
@@ -73,6 +74,7 @@ export function makeDecorKit(ctx, {lampM}) {
     const put = (geo, c, m) => {geo.applyMatrix4(L); geo.applyMatrix4(F); if (geo.index) geo = geo.toNonIndexed(); const n = geo.attributes.position.count, a = new Float32Array(n * 3); C.set(c); for (let i = 0; i < n; i++) {a[i * 3] = C.r; a[i * 3 + 1] = C.g; a[i * 3 + 2] = C.b;} geo.setAttribute('color', new T.BufferAttribute(a, 3)); (BK[m] = BK[m] || []).push(geo);};
     const loc = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => L.compose(pv.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), sv.set(sx, sy, sz));
     const K = {
+      form(geo,x,y,z,c,m='m',rx=0,ry=0,rz=0){loc(x,y,z,rx,ry,rz);put(geo,c,m);},
       bedding:(options)=>{const o=bedroom(new T.Group(),0,0,0,0,options);o.applyMatrix4(F);extra.push(...o.children.slice().map(m=>{m.applyMatrix4(o.matrix);return m;}));},
       at(u, v, [fu, fv], y = 0) {F.makeBasis(sv.set(-fv, 0, -fu), new T.Vector3(0, 1, 0), new T.Vector3(fu, 0, -fv)); F.setPosition(u, y, -v); return K;},
       box(x0, x1, y0, y1, z0, z1, c, m = 'm') {loc((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); const w=Math.abs(x1-x0),h=Math.abs(y1-y0),d=Math.abs(z1-z0),r=Math.min(w,h,d);
@@ -266,7 +268,8 @@ function bed(K, st, w, d) {const p = P(st), hw = w / 2, pil = w > 1.3 ? [-w / 4,
 // ---------- 硬装：主题墙、窗帘、吊灯 ----------
 // 主题墙：K 已经 at() 到那面墙的中点（朝屋里）；宽 w、高 h；wet = 厨卫（铺砖）
 export function accentWall(K, st, w, h, wet) {const p = P(st), hw = w / 2;
-  if(refinedHome && !wet && w>1.35){
+  if(collections)trim(K,st,w,h,wet);
+  if(!collections&&refinedHome && !wet && w>1.35){
     for(const sign of [-1,1]){
       const x=sign*(hw-.125);
       K.box(x-.065,x+.065,.1,h-.09,.034,.052,p.dark,'w');
@@ -321,6 +324,9 @@ export const APPL = {
     for (const x of [-.1, .1]) K.cyl(x, .2, .012, y - .7, y - .19, '#c8ccd0', 'k', 6);},
 };
 // 快递纸箱：w×h×d，中心在原点、底在 y = 0；带封箱胶带和面单
+// 所有可更换家具使用同一套工艺，旧档不需要迁移。
+const collections=refinedHome&&!new URLSearchParams(location.search).has('oldfurn');
+if(collections)createCollections(FURN,APPL);
 export function parcel(K, w, h, d) {const hw = w / 2, hd = d / 2;
   K.box(-hw, hw, 0, h, -hd, hd, '#c89a62', 'f'); K.box(-.04, .04, h, h + .003, -hd - .002, hd + .002, '#d9c79a', 'g'); K.box(-.04, .04, h * .6, h + .002, hd, hd + .003, '#d9c79a', 'g');
   K.box(hw * .1, hw * .7, h * .25, h * .5, hd, hd + .004, '#f4f2ec'); K.box(hw * .15, hw * .65, h * .42, h * .46, hd + .004, hd + .005, '#d65a31');}

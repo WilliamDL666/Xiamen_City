@@ -1,4 +1,4 @@
-import {homeMirror} from './home_mirror.js?v=935';
+import {homeMirror} from './home_mirror.js?v=936';
 // ---------- 金尚小区 · 简装老房（生图建模 · 装修玩法第一批，2026-12-11）----------
 // 现实：金尚小区在湖里金尚路，1998 年左右建成，74 栋 1～7 层楼梯房，一梯两户、南北通透，66～96 ㎡ 的两房和小三房（安居客、房天下挂牌）。
 // 位置：卫星图核对过，游戏里这片是一排排板楼；换掉小区标签南边那栋（原来错猜成 55.7 米高的楼块）。
@@ -7,13 +7,13 @@ import {homeMirror} from './home_mirror.js?v=935';
 // 室内是毛坯：水泥地、白腻子墙、灯泡吊在电线上；卫生间有坐便和淋浴、厨房有水泥台和水槽，主卧地上一张床垫（买下选定以后才有），能睡。
 // 进出：北面两个单元门按 F「上楼」（过场）到 3 楼楼梯间；楼梯间按 F 下楼。
 // 对外：ctx.homeJinshang = {fl, UNITS, pick(), choose(k), openPicker(), SITE, Y3, L2W, W2L}；装修（第二批起）按 UNITS[k] 的房间摆家具。
-import {makeFlat, makeWinLights, makeYardLights, FURN} from './home_flat.js?v=935';
-import {JS_K, jsWarp, jsFurn} from './home_plans.js?v=935';
-import {sharedUI} from './mall_act.js?v=935';
-import {SLOTS, TYPES, STYLES, STYLE_ORDER, slotPrice} from './decor_data.js?v=935';
-import {makeAppl} from './decor_appl.js?v=935';
-import {makePetParcels} from './decor_pet.js?v=935';
-import {makeDecorKit, FURN as DFURN, APPL, parcel, accentWall, curtains, ceilingLamp} from './decor_furn.js?v=935';
+import {makeFlat, makeWinLights, makeYardLights, FURN} from './home_flat.js?v=936';
+import {JS_K, jsWarp, jsFurn} from './home_plans.js?v=936';
+import {sharedUI} from './mall_act.js?v=936';
+import {SLOTS, TYPES, STYLES, STYLE_ORDER, slotPrice} from './decor_data.js?v=936';
+import {makeAppl} from './decor_appl.js?v=936';
+import {makePetParcels} from './decor_pet.js?v=936';
+import {makeDecorKit, FURN as DFURN, APPL, parcel, accentWall, curtains, ceilingLamp} from './decor_furn.js?v=936';
 
 const A = -13 * Math.PI / 180;   // 朝向（长边朝东偏南 13°）
 const K = JS_K;   // 生图建模 v781：×1.25（总策划 12-12；?oldhome 看放大前）
@@ -249,7 +249,19 @@ export function makeJinshang(ctx) {
         if (s[2] === 'fridge' || s[2] === 'washer') {const du = F[0] ? d / 2 : w / 2, dv = F[0] ? w / 2 : d / 2, x = [o + s[3] - du, s[4] - dv, o + s[3] + du, s[4] + dv, 0, 1.8]; f.solids.push(x); R.sol.push(x);} continue;}
       if (!STYLES[st]) continue;
       if (t.kind === 'finish') {finish(K, U, o, s, st, R); continue;}
-      const w = s[6] || t.w, d = t.d, F = FACE[s[5]]; const bu = o + s[3] - F[0] * d / 2, bv = s[4] - F[1] * d / 2; K.at(bu, bv, F);
+      const w = s[6] || t.w, d = t.d, F = FACE[s[5]]; let bu = o + s[3] - F[0] * d / 2, bv = s[4] - F[1] * d / 2;
+      // 卫生间砌墙和硬装的内表面比旧柜背靠前，C、D 户型会把反射镜完全埋住。
+      if(s[2]==='vanity'){
+        const r=roomOf(U,s[3],s[4]);
+        if(r&&F[0]){
+          const wall=F[0]>0?r[1]:r[3];
+          bu=o+wall+F[0]*(half(U,'u',wall)+.019);
+        }else if(r){
+          const wall=F[1]>0?r[2]:r[4];
+          bv=wall+F[1]*(half(U,'v',wall)+.019);
+        }
+      }
+      K.at(bu,bv,F);
       let opt; if (s[2] === 'kitchen') {const line = F[0] ? 'u' : 'v', wc = line === 'u' ? bu - o : bv; opt = {gaps: openings(U).filter(q => q.line === line && Math.abs(q.c - wc) < .2 && !q.full).map(q => {const a = line === 'u' ? (q.a - bv) * F[0] : -(q.a - (bu - o)) * F[1], b = line === 'u' ? (q.b - bv) * F[0] : -(q.b - (bu - o)) * F[1]; return [Math.min(a, b) - .05, Math.max(a, b) + .05, q.y0];})};}
       DFURN[s[2]](K, st, w, d, opt);
       if(s[2]==='vanity'){
@@ -258,7 +270,7 @@ export function makeJinshang(ctx) {
         homeMirror(ctx,grp,bu+F[0]*depth,y,-bv-F[1]*depth,Math.atan2(F[0],-F[1]),mw,mh,
           {root:f.g,circle:st==='wood',arch:!['modern','wood','chinese'].includes(st)});
       }
-      if (SOLIDT[s[2]]) {const du = F[0] ? d / 2 : w / 2, dv = F[0] ? w / 2 : d / 2, x = [o + s[3] - du, s[4] - dv, o + s[3] + du, s[4] + dv, 0, s[2] === 'wardrobe' || s[2] === 'shelf' ? 2.3 : 1.0]; f.solids.push(x); R.sol.push(x);}
+      if (SOLIDT[s[2]]) {const du = F[0] ? d / 2 : w / 2, dv = F[0] ? w / 2 : d / 2, u = bu+F[0]*d/2, v = bv+F[1]*d/2, x = [u-du, v-dv, u+du, v+dv, 0, s[2] === 'wardrobe' || s[2] === 'shelf' ? 2.3 : 1.0]; f.solids.push(x); R.sol.push(x);}
       if (s[2] === 'kitchen') hasKit = true; if (s[2] === 'bed2') {R.bed = st; R.matIA.u = o + s[3] + F[0] * (d / 2 + .45); R.matIA.v = s[4] + F[1] * (d / 2 + .45);}}
     if (!R.bed) {R.matIA.u = o + U.bed[0]; R.matIA.v = U.bed[1] - 1.3;}
     if (!hasKit) {const kw = U.kit[2]; K.at(o + U.kit[0], D - .06, [0, -1]); K.box(-kw / 2, kw / 2, 0, .82, 0, .58, '#9d9a93'); K.box(-kw / 2 - .02, kw / 2 + .02, .82, .86, -.02, .6, '#b4b1aa'); K.box(-kw / 4 - .25, -kw / 4 + .25, .8, .861, .12, .46, '#8a9092', 'k'); K.cyl(-kw / 4, .08, .012, .86, 1.1, '#b8bec0', 'k', 8);}
