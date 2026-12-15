@@ -1,6 +1,6 @@
 // SM 二期花园广场。以圆楼中心为原点，y 为楼面相对标高。
-import {fitout} from './arcade_kit.js?v=923';
-import {kitchen} from './retail_food.js?v=923';
+import {fitout} from './arcade_kit.js?v=924';
+import {kitchen} from './retail_food.js?v=924';
 
 // 外壳的两档 GLB 都按材质合批过。加载后只剔除两座首层玻璃盒及屋面，保留门厅和上层天桥。
 function removeLinks(lod,ox,oz){

@@ -467,6 +467,21 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = ''}) {
         for (let q = 0; q < 6; q++) col.push(...c);}}}
 
   // ---------- 10. 人行天桥：桥面、桥身、两边矮墙 + 钢管（照原来的样子）----------
+  // 演武立交下三条实测步行线。现有中心线保留，最外侧转弯向两边平缓展开。
+  const lookout=new Set([488970153,488970155,1178645233]);
+  if(!/[?&]oldyanwu\b/.test(Q))for(const w of ways){
+    if(!w.foot||!lookout.has(w.m?.id))continue;
+    w.yanwu=true;
+    for(const p of w.pts){
+      const taper=Math.min(1,p.s/28,(w.len-p.s)/28);
+      const main=w.m.id===488970153;
+      // 海堤接头原数据末端为 0.05 米，低于本游戏 2 米的岸线，沿末段缓坡抬至岸上。
+      if(w.m.id===488970155)p.y=Math.max(p.y,1.65+.4*Math.max(0,1-(w.len-p.s)/39));
+      else p.y=Math.max(p.y,1.65);
+      const bay=main?10.6*Math.exp(-(((p.s-211)/51)**2)):0;
+      p.hw=1.9+Math.max(0,taper)*((main?3.42:2.08)+bay);
+    }
+  }
   const ftop = [], fside = [], fpar = [], frail = [];
   for (const w of ways) {if (!w.foot) continue; const P = w.pts;
     for (let k = 0; k + 1 < P.length; k++) {const a = P[k], b = P[k + 1], ha = a.hw, hb = b.hw;
@@ -477,7 +492,7 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = ''}) {
         const box = (h0, h1, i0, i1, arr) => {const A0 = [p0[0] + ix * i0, p0[1] + iz * i0], A1 = [p0[0] + ix * i1, p0[1] + iz * i1], B0 = [p1[0] + jx * i0, p1[1] + jz * i0], B1 = [p1[0] + jx * i1, p1[1] + jz * i1];
           for (const [X, Z] of [[A0, B0], [A1, B1]]) arr.push(X[0], a.y + h0, X[1], Z[0], b.y + h1, Z[1], X[0], a.y + h1, X[1], X[0], a.y + h0, X[1], Z[0], b.y + h0, Z[1], Z[0], b.y + h1, Z[1]);
           arr.push(A0[0], a.y + h1, A0[1], A1[0], a.y + h1, A1[1], B1[0], b.y + h1, B1[1], A0[0], a.y + h1, A0[1], B1[0], b.y + h1, B1[1], B0[0], b.y + h1, B0[1]);};
-        box(-.05, .9, 0, 1, fpar); box(1.05, 1.15, .3, .7, frail);}
+        if(!w.yanwu){box(-.05, .9, 0, 1, fpar); box(1.05, 1.15, .3, .7, frail);}}
       segs.push({ax: a.x, az: a.z, bx: b.x, bz: b.z, ay: a.y, by: b.y, ar: a.yr, br: b.yr, hw: (ha + hb) / 2 - .45, wi: w.i, f: k === 0, l: k === P.length - 2});}}
 
   // 调试：残留的叠着又不同高的点（位置），交叉净空不够的点

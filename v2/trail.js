@@ -1,7 +1,7 @@
 // 真实步行路径。共线地段只保留一份桥面和碰撞，接驳道在主路的同高节点处开口。
 // 线位及来源见 trail_data.js。?olddeck、?oldtrail 可与通用桥对照。
-import {decks,lines} from './trail_data.js?v=923';
-import {trailScenery} from './trail_scenery.js?v=923';
+import {decks,lines} from './trail_data.js?v=924';
+import {trailScenery} from './trail_scenery.js?v=924';
 
 const names=['','云海线','林海线','支线'];
 const colors=['','#197cad','#148260','#96623d'];

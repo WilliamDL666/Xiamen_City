@@ -5,18 +5,20 @@
 //   顶面法线一律朝上（原来按三角形算，坡上、弯上的块和平的块亮度不一样，叠着的两块深浅不一）
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {paintLevel} from './anime.js?v=923';
-import {viaductCore} from './viaduct_core.js?v=923';
+import {paintLevel} from './anime.js?v=924';
+import {promenade} from './seaside_walk.js?v=924';
+import {viaductCore} from './viaduct_core.js?v=924';
 
 export async function buildViaducts(ctx, {farTiles, updaters}) {
   const {THREE, scene, W, ground, img, U} = ctx, Q = location.search;
   const G0 = (x, z) => Math.max(ground(x, z), 0);
-  const META = await fetch('data/deck_meta.json?v=923').then(r => r.json()).catch(() => []);
+  const META = await fetch('data/deck_meta.json?v=924').then(r => r.json()).catch(() => []);
   const DESIGN = /olddesign/.test(Q) ? new Map() : new Map(((await fetch('data/viaduct_design.json', {cache: 'no-cache'}).then(r => r.json()).catch(() => ({}))).roads || []).map(r => [r.id, r]));
-  const NOISE = await fetch('data/deck_noise.json?v=923').then(r => r.json()).catch(() => ({}));
+  const NOISE = await fetch('data/deck_noise.json?v=924').then(r => r.json()).catch(() => ({}));
   const t0 = performance.now();
   const R = viaductCore({W, META, DESIGN, NOISE, ground, Q});
   const {ways, segs} = R;
+  promenade(ctx,ways);
   ctx._via = {ms: Math.round(performance.now() - t0), ST: R.ST, BAD: R.BAD};
   ctx._lowFootDecks = R.lowFoot.reduce((a, v, i) => (v && a.push(i), a), []);
   ctx._deckWays = ways; ctx._deckSegs = segs; ctx._deckNose = R.NOSE; ctx._deckGore = R.GORE;
@@ -143,7 +145,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
 
   // ---------- 人行天桥两侧的三角梅花槽（照 v=654） ----------
   {const box = [], fl = [], lf = [];
-    for (const w of ways) {if (!w.foot) continue; const P = w.pts, hw = w.w / 2;
+    for (const w of ways) {if (!w.foot||w.yanwu) continue; const P = w.pts, hw = w.w / 2;
       for (let s = .8; s < w.len; s += 1.7) {let k = 0; while (k < P.length - 2 && P[k + 1].s < s) k++; const a = P[k], b = P[k + 1], t = Math.max(0, Math.min(1, (s - a.s) / ((b.s - a.s) || 1))), x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, y = a.y + (b.y - a.y) * t;
         if (y - G0(x, z) < 1.0) continue;
         const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l, r = Math.atan2(dx, dz), tx = dx / l, tz = dz / l, clr = y - G0(x, z);
@@ -214,9 +216,19 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
     const d = Math.abs(s.ar + (s.br - s.ar) * t - yRaw); if (d < bd) {bd = d; best = s.ay + (s.by - s.ay) * t;}} return best == null || bd > 3 ? yRaw : best;};
   // 走在 / 开在桥面上：脚下 0.7 米以内最高的那层
   ctx.surfaces.push((x, z, yNow) => {const l = SG.get(Math.floor(x / 20) + ',' + Math.floor(z / 20)); if (!l) return null; let best = null;
-    for (const s of l) {const t = tOf(s, x, z); if (dOf(s, x, z, t) > s.hw) continue; const y = s.ay + (s.by - s.ay) * t; if (y <= yNow + .7 && (best === null || y > best)) best = y;}
-    return best;});
+    let deck=null,nearest=Infinity;
+    for (const s of l) {
+      const t=tOf(s,x,z),dist=dOf(s,x,z,t);
+      if(dist>s.hw)continue;
+      const y=s.ay+(s.by-s.ay)*t;
+      if(!(y<=yNow+.7))continue;
+      if(ways[s.wi]?.yanwu){
+        if(dist<nearest){nearest=dist;deck=y;}
+      }else if(best===null||y>best)best=y;
+    }
+    return deck!==null&&(best===null||deck>best)?deck:best;});
+  const heart=ways.find(w=>w.yanwu&&w.m.id===488970153);
   const mid = W.yanwu.reduce((a, w) => w.p.length > a.p.length ? w : a, W.yanwu[0]), mp = mid.p[Math.floor(mid.p.length / 2)], mq = mid.p[Math.floor(mid.p.length / 2) + 1];
-  ctx.spots.push({name: '演武大桥', sub: '海上的观景桥', x: mp[0], z: mp[1], yaw: Math.atan2(mq[0] - mp[0], mq[1] - mp[1])});
+  ctx.spots.push({name: '演武大桥', sub: '海上的观景桥', x: heart?-550.3:mp[0], z: heart?906.2:mp[1], yaw: heart?-Math.PI/2:Math.atan2(mq[0] - mp[0], mq[1] - mp[1])});
   console.log('高架统一重做', ctx._via.ms + 'ms', R.ST);
 }
