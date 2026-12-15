@@ -1,4 +1,4 @@
-import { finishKit } from './finish_kit.js?v=927';
+import { finishKit } from './finish_kit.js?v=928';
 export const renew = !new URLSearchParams(location.search).has('oldspace');
 export const court = { x0: -4.6, x1: 4.6, z0: 2, z1: 14.5 };
 export function mallSpace(T, parent, base, type, L, DEC) {
@@ -141,8 +141,8 @@ export function mallSpace(T, parent, base, type, L, DEC) {
     plant(x, y + 0.95, z, 1.89, 3.16, true);
     DEC.push({ x, z, k: 1, r: 3.35 });
   } else if (type === 'sm2') {
-    const gems = ['#1f6687', '#a04448', '#ab772d'],
-      names = ['蓝宝石', '红宝石', '黄宝石'];
+    const gems = ['#926538', '#c09457', '#b5884c'],
+      names = ['黄宝石', '黄宝石', '黄宝石'];
     for (let k = 0; k < 4; k++) {
       const y = L[k],
         top = k < 3 ? L[k + 1] - 0.55 : 20.3;
@@ -173,7 +173,7 @@ export function mallSpace(T, parent, base, type, L, DEC) {
           B(brass, x, top + 0.266, z, 4.23, 1.05, 0.2, r, m);
           sign(
             names[j] + '    L' + (k + 2),
-            ['SAPPHIRE', 'RUBY', 'TOPAZ'][j] + '    /    SM',
+            'TOPAZ    /    SM',
             x - c(a) * 0.108,
             top + 0.266,
             z - s(a) * 0.108,
@@ -207,7 +207,7 @@ export function mallSpace(T, parent, base, type, L, DEC) {
         ry = pi / 2 - a;
       B(gems[i % 3], 2.52 * c(a), 6.42, 2.52 * s(a), 2.98, 1.39, 0.145, ry, m);
       sign(
-        i % 2 ? 'SM 新生活广场' : '城市之心',
+        i % 2 ? 'SM   黄宝石' : 'TOPAZ',
         'XIAMEN   /   LIFESTYLE',
         2.6 * c(a),
         6.42,
@@ -220,7 +220,7 @@ export function mallSpace(T, parent, base, type, L, DEC) {
       beam(brass, [2.52 * c(a), 6.89, 2.52 * s(a)], [2.52 * c(a), 20.24, 2.52 * s(a)], 0.025);
     }
     for (let y of [5.66, 7.08]) R(amber, 0, y, 0, 3, 3, 0, 0.1, g, 6);
-    for (let j = 0; j < 88; j++) {
+    for (let j = 0; j < 68; j++) {
       const a = j * 2.4,
         r = 3.58 + (j % 9) * 0.59,
         x = c(a) * r,
@@ -228,7 +228,7 @@ export function mallSpace(T, parent, base, type, L, DEC) {
         y = 8.45 + (5.85 * (j % 13)) / 13 + 2.55 * s(a * 2),
         w = 0.18 + (j % 4) * 0.061;
       beam(brass, [x, 20.27, z], [x, y, z], 0.009);
-      R(gems[j % 3], x, y, z, w, w, -w, 0.33, m, 5);
+      R(['#ffc865','#eed396','#fff2cf'][j % 3], x, y, z, w, w, -w, 0.33, m, 5);
       R(j % 4 ? amber : ivory, x, y, z, w, w, -w, -0.54, g, 5);
     }
     for (let i = 0; i < 4; i++) corona(0, 19 - i * 2.46, 0, 8 - i * 1.4, brass);

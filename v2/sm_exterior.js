@@ -254,8 +254,8 @@ export function smExterior(ctx,m,name,campaign){
     }
     box(40.73,29.53,-68,1.3,6,21,deep);
     logo(41.47,29.44,-68,17.52,3.9,'万 达 影 城',Math.PI/2);
-    box(-54.5,16,18,1.84,5.96,26,deep);
-    logo(-53.43,16,18,22,3.85,'红宝石  ·  美食',Math.PI/2);
+    box(-54.5,16,40.5,1.84,5.96,26,deep);
+    logo(-53.43,16,40.5,22,3.85,'红宝石  ·  运动潮流',Math.PI/2);
   }
   const depth=one?50.68:45.1, clear=one?8:7, face=one?44.8:42.61;
   const span=one?32.5:30.55;

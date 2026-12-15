@@ -1,5 +1,5 @@
 // 柜台、货品、门位和菜单共享同一组局部坐标，+v 指向店内。
-import {MENUS} from './mall_act.js?v=927';
+import {MENUS} from './mall_act.js?v=928';
 const names=[
   ['山海咖啡','橘湾手冲','赤霞咖啡','白鹭烘豆','水岸咖啡','海盐拿铁 海风椰青 桂花冷萃','drink'],
   ['屿上女装','薄荷成衣','桃枝衣橱','织造社','光屿裁缝','细条纹衫 轻纱裙 亚麻外套','cloth'],
@@ -21,9 +21,9 @@ const names=[
 ];
 const palette=['#257068','#a63e45','#3c6454','#b55828','#334a68','#da7351','#945571','#95552f','#397c7b','#294c67','#93613c'];
 const ink='#292f40',milk='#fff5da',gold='#dda452';
-export function kiosk(q,spots,people,id,n,series,F,y,w=8.6,depth=4){
+export function kiosk(q,spots,people,id,n,series,F,y,w=8.6,depth=4,storeName){
   const {ox,oz,tx,tz,nx,nz}=F,a=Math.atan2(-nx,-nz),line=names[n%names.length];
-  const name=line[series%5],kind=line[6],c=palette[n%palette.length],shop={id,name,kind};
+  const name=storeName||line[series%5],kind=line[6],c=palette[n%palette.length],shop={id,name,kind};
   const xy=(u,v)=>[ox+u*tx+v*nx,oz+u*tz+v*nz];
   const at=(u,h,v)=>{const [x,z]=xy(u,v);return [x,y+h,z];};
   const b=(u,h,v,W,H,D,col)=>q.box(...at(u,h,v),W,H,D,col,a);

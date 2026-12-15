@@ -1,6 +1,6 @@
 // SM 二期花园广场。以圆楼中心为原点，y 为楼面相对标高。
-import {fitout} from './arcade_kit.js?v=927';
-import {kitchen} from './retail_food.js?v=927';
+import {fitout} from './arcade_kit.js?v=928';
+import {kitchen} from './retail_food.js?v=928';
 
 // 外壳的两档 GLB 都按材质合批过。加载后只剔除两座首层玻璃盒及屋面，保留门厅和上层天桥。
 function removeLinks(lod,ox,oz){
@@ -29,10 +29,10 @@ const red='#a13736',blue='#19558c',honey='#996124';
 const rad=Math.PI/180;
 const westAngle=-120*rad;
 const entrances=[
-  [-55,-20.5,90*rad,red,'红宝石　｜　花园小街','出门  ·  金宝石中庭'],
-  [38.49*Math.sin(westAngle),38.49*Math.cos(westAngle),westAngle,honey,'金宝石　｜　中央大厅','出门  ·  红宝石美食'],
-  [5,-44.8,0,blue,'蓝宝石　｜　海岸食集','出门  ·  金宝石中庭'],
-  [5,-37.78,Math.PI,honey,'金宝石　｜　中央大厅','出门  ·  蓝宝石影城']
+  [-55,-20.5,90*rad,red,'红宝石　｜　运动潮流','出门  ·  黄宝石中庭'],
+  [38.49*Math.sin(westAngle),38.49*Math.cos(westAngle),westAngle,honey,'黄宝石　｜　精品中庭','出门  ·  红宝石美食'],
+  [5,-44.8,0,blue,'蓝宝石　｜　影城潮玩','出门  ·  黄宝石中庭'],
+  [5,-37.78,Math.PI,honey,'黄宝石　｜　中央大厅','出门  ·  蓝宝石影城']
 ];
 export function courtyard(ctx,inner,base,toL,Y0,ox,oz){
   removeLinks(ctx.scene.getObjectByName('tripo:sm2'),ox,oz);

@@ -1,3 +1,4 @@
+import {ruby} from './ruby_hall.js?v=928';
 // ---------- SM 新生活广场（二期）：能走进去的店、蓝楼影城 / 电玩城、红楼美食街、天桥通道（生图建模 2026-12-10，总策划）----------
 // 用户：「二期的店也接着做，一二期用之前做的廊桥连在一起，要有烤肉店、火锅店、特色菜店、电玩城、电影院，按真实店铺」
 // 店名照 docs/会话笔记/SM店铺清单.md（网上公开资料，多为 2016～2019 年旧文）。真实楼层在游戏里对不上的写在清单里。
@@ -10,9 +11,9 @@
 // 12-10 第三轮：按 OSM 真实轮廓重摆——圆楼本地 +x = 东轴（顺嘉禾路）、−w = 北轴，正门朝南；蓝楼在北边（L2 天桥从蓝楼东墙进来，穿蓝楼 L2、玻璃连廊走进圆楼扶梯湾），
 //   L3 从扶梯湾后墙走连廊进影城大堂；红楼在西边（L3 从圆楼 210° 出去拐向西，进红楼美食街）
 
-import {retailAccents} from './retail_accents.js?v=927';
-import {wearStore} from './retail_wear.js?v=927';
-import {SHOPKIT} from './sm_shopkit.js?v=927';   // 地编 12-12 第 ③ 批：二期主力店的店内摆法（书店 / 数码 / 童装，和一期同一套）
+import {retailAccents} from './retail_accents.js?v=928';
+import {wearStore} from './retail_wear.js?v=928';
+import {SHOPKIT} from './sm_shopkit.js?v=928';   // 地编 12-12 第 ③ 批：二期主力店的店内摆法（书店 / 数码 / 童装，和一期同一套）
 
 // 能走进去的店
 export const SM2_SHOPS = [
@@ -33,7 +34,7 @@ export const SM2_SHOPS = [
   {id: 's2_digital', name: '蓝湾数码', en: 'DIGITAL · 手机 电脑', kind: 'digital', col: ['#0f2a4a', '#7fd3ff'], seg: [3, 150]},
 ];
 // 圆楼各层门面（只做门面，[店名, 店内图格子]）；红楼美食街门面
-import {toyRoom} from './sm_wings.js?v=927';
+import {toyRoom} from './sm_wings.js?v=928';
 const RING = [
   [['POLO RALPH LAUREN', 7], ['TOMMY HILFIGER', 7], ['PANDORA', 8], ['SEPHORA 丝芙兰', 13], ['Apple', 12], ['星巴克', 6], ['纪梵希', 13]],
   [['ZARA', 7], ['Bershka', 7], ['Stradivarius', 7], ['ZARA HOME', 9], ['MUJI 无印良品', 9], ['玩具反斗城', 0], ['香港传奇', 2]],
@@ -253,7 +254,7 @@ export function buildSm2More(H) {
     doorFrame(39.8, -49.8, true); zoneXZ(39, 42, -51.9, -47.7, y);   // 门槛（门厅边到外墙外）
     panel(blueSign('万达影城 · 卡通尼电玩城', '请乘电梯到 L3', '#b3122e'), -15.55, -63.5, 1, 0, 5.2, yc - 1.5, yc - .2);
     panel(blueSign('SM新生活广场 · 蓝宝石', '影城 · 电玩 · 健身'), 39.75, -56.5, -1, 0, 5.2, yc - 1.5, yc - .2);
-    panel(blueSign('花园广场','出门直行至金宝石'),BX,-45.77,0,-1,3.6,3.12,3.93);
+    panel(blueSign('花园广场','出门直行至黄宝石'),BX,-45.77,0,-1,3.6,3.12,3.93);
     for (const [x, z] of [[9.4, -60], [21, -60], [9.4, -52], [21, -52]]) {cyl(vcM, x, y, z, .6, .5, .7, 12, '#f2f2f0'); ico(vcM, x, y + 1.5, z, .9, '#3f8f4a', 1); obsXZ(x - .8, x + .8, z - .8, z + .8, y);}
     zoneXZ(-15.62, -14.8, -71.4, -68.2, y);   // 电梯门口的地面一直铺到门线
     {const P = [['星际远航', 'IMAX 热映', '#0d1b4a', '#3a6fd8'], ['海岛夏天', '本周上映', '#0f6b6b', '#f2b84b'], ['熊猫快跑', '合家欢动画', '#1d5a2a', '#9bd16a'], ['卡通尼', '电玩 · 抓娃娃', '#6a1b7a', '#f06aa8'], ['午夜追踪', '悬疑 · 预售中', '#1a1a1a', '#b3122e']];
@@ -270,7 +271,7 @@ export function buildSm2More(H) {
     hall(-89, -62, -3, 3, {x0: [[-2.2, 2.2]],z0:[[-78,-71,3.67]],z1:[[-78,-66,4.1]]}, ['x1']);
     doorFrame(-89, 0, true); zoneXZ(-92, -88.5, -2.1, 2.1, y);
     panel(blueSign('红宝石 · 美食街', '请乘电梯到 L3', '#b23a3c'), -61.95, -30, 1, 0, 4.4, yc - 1.5, yc - .2);
-    panel(blueSign('红宝石 · 花园小街', '美食 · 潮流 · 亲子', '#b23a3c'), -74.5, -2.95, 0, 1, 5.2, yc - .52, yc - .06);
+    panel(blueSign('红宝石 · 长中庭', '对面入口 · 运动潮流 / 展车', '#b23a3c'), -74.5, -2.95, 0, 1, 5.2, yc - .52, yc - .06);
     zoneXZ(-62, -56, -41.82, -41, y); zoneXZ(-63, -61, -2.7, 2.7, y);   // 电梯门口；横廊接长厅
     {const P = [['沙茶面', '厦门老味道', '#7a2a12', '#e8a03c'], ['海蛎煎', '现煎 · 外酥里嫩', '#3a2a1a', '#d97a2a'], ['土笋冻', '闽南小吃', '#4a3a2a', '#c9b48a'], ['花生汤', '甜品 · 糖水', '#6a3a1a', '#f2d49b']];
       P.forEach((q, i) => {const z = -34 + i * 8; panel(poster(...q), -61.95, z, 1, 0, 1.6, .6, 3.0); panel(poster(...P[(i + 1) % 4]), -56.05, z + 2, -1, 0, 1.6, .6, 3.0);});}
@@ -312,10 +313,15 @@ export function buildSm2More(H) {
     for (const x of [-80, -125, -145]) {pushDec(x, -7.2, .7, 2); cyl(vcM, x, y, -7.2, .45, .35, .6, 10, '#f2f2f0'); ico(vcM, x, y + 1.3, -7.2, .7, '#3f8f4a', 1); obsXZ(x - .8, x + .8, -8, -6.4, y);}
     // 南边一排店：能进的 12 米、门面 10 米
     const SEQ = [['s2_buniam', 12], ['搭饍', 10], ['s2_gongxiu', 12], ['宴遇', 10], ['s2_erye', 12], ['湖碟轩', 10], ['s2_taotaoju', 12], ['珍珍珍拉面', 10], ['s2_xibei', 12], ['大丰收李家', 10], ['王品牛排', 8]];
-    let x = -38; for (const [id, W] of SEQ) {const cx = x - W / 2, F = Fr(cx, RC.z0, 0, -1), S = SM2_SHOPS.find(s => s.id === id);
-      if (S) room(S, F, W, 12, y, yc, {dw: 1.4}); else facade(F, W, y, yc, id, (RED_FACADE.find(r => r[0] === id) || [0, 14])[1]);
-      box(whiteM, x, y, RC.z0 + .05, .4, yc - y, .3); x -= W;}
-    wz(RC.z0, RC.x0, x);
+    let x = -38; for (const [id, W] of SEQ) {// 南段餐饮改在挑空西侧。原坐标 z 轴朝东，-31.2 对应圆楼局部 x=-81.2。
+      const cx = x-W/2, shifted=ruby&&cx<=-88, front=shifted?-31.2:RC.z0, F = Fr(cx,front,0,-1), S = SM2_SHOPS.find(s => s.id === id);
+      if (S) room(S, F, W, shifted?7.36:12, y, yc, {dw: 1.4}); else facade(F, W, y, yc, id, (RED_FACADE.find(r => r[0] === id) || [0, 14])[1]);
+      box(whiteM, x, y, front + .05, .4, yc - y, .3); x -= W;}
+    wz(ruby?-31.2:RC.z0, RC.x0, x);
+    if(ruby){
+      quad(whiteM, [[-82,y,-31.2],[-82,y,RC.z0],[-82,yc,RC.z0],[-82,yc,-31.2]]);
+      box(whiteM,-119,yc+.002,-31.2,74,.94,.07);
+    }
   }
   XF = null;
 

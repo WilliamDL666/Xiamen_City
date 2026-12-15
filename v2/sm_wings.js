@@ -1,8 +1,9 @@
+import {ruby} from './ruby_hall.js?v=928';
 // 红楼二、四层和蓝楼一、二层，所有坐标以二期圆楼为原点。蓝楼影厅跨层，顶层不另铺地坪。
-import {fitout} from './arcade_kit.js?v=927';
-import {makeFolk} from './toyfolk.js?v=927';
-import {kiosk} from './sm_kiosk.js?v=927';
-import {MENUS} from './mall_act.js?v=927';
+import {fitout} from './arcade_kit.js?v=928';
+import {makeFolk} from './toyfolk.js?v=928';
+import {kiosk} from './sm_kiosk.js?v=928';
+import {MENUS} from './mall_act.js?v=928';
 const ink='#233352',latte='#efd0a8',cream='#fff1d8',gold='#de9b49',red='#ac3934',blue='#256395',wood='#88513c';
 export function wings(ctx,host,base,LV,Y0,toL){
   const T=ctx.THREE,spots=[],levels=[];
@@ -17,13 +18,14 @@ export function wings(ctx,host,base,LV,Y0,toL){
       box(x,0,z,w,4.15,d,'#e5c6a7');box(x,0,z,w+.04,.26,d+.04,color);box(x,3.54,z,w+.048,.42,d+.048,wood);
       box(x,3.46,z,w+.07,.068,d+.07,'#ffdb8a');
     }
-    function shell(){
-      const w=x1-x0,d=z1-z0;
+    function shell(limit=z1){
+      const z1a=limit;
+      const w=x1-x0,d=z1a-z0,Z=(z0+z1a)/2;
       floor(x0+.28,x1-.28,z0+.28,z1-.28);
       box(X,-.18,Z,w,.18,d,'#eddbc5');
-      q.panel([[x0,y+4,z0],[x1,y+4,z0],[x1,y+4,z1],[x0,y+4,z1]],cream);
+      q.panel([[x0,y+4,z0],[x1,y+4,z0],[x1,y+4,z1a],[x0,y+4,z1a]],cream);
       for(let a=x0+1;a<x1;a+=2)box(a,.001,Z,.02,.003,d,'#bdaf9d');
-      for(let a=z0+1;a<z1;a+=2)box(X,.001,a,w,.003,.022,'#bdaf9d');
+      for(let a=z0+1;a<z1a;a+=2)box(X,.001,a,w,.003,.022,'#bdaf9d');
       for(let a=x0+1.7;a<x1;a+=4.2){
         box(a,3.86,Z,.31,.14,d,wood);box(a,3.815,Z,.155,.06,d,'#fffae1');
       }
@@ -33,10 +35,10 @@ export function wings(ctx,host,base,LV,Y0,toL){
       box(x,.015,z,w-.12,.005,d-.12,'#ffe3a7');
       box(x,.02,z,w-.18,.004,d-.18,'#e8d1b5');
     }
-    function bay(x,z,nx,nz,n,series){
+    function bay(x,z,nx,nz,n,series,label){
       const F={ox:x,oz:z,tx:-nz,tz:nx,nx,nz},a=Math.atan2(-nx,-nz);
       const at=(u,v)=>[x+nx*v-nz*u,z+nz*v+nx*u];
-      kiosk(q,spots,people,'isle_'+spots.length,n,series,F,y,8.74,4.3);
+      kiosk(q,spots,people,'isle_'+spots.length,n,series,F,y,8.74,4.3,label);
       const [u,v]=at(0,-.18),[a1,a2]=at(0,2.21);
       box(a1,3.03,a2,8.81,.96,4.74,color,a);
       box(a1,2.994,a2,8.78,.042,4.72,'#fff9d6',a);
@@ -109,7 +111,7 @@ export function wings(ctx,host,base,LV,Y0,toL){
       for(const z of [-64,-50])salon(x,z);
     }
     trim(15,-57,10.85,10.85);atrium(15,-57,1.22);
-    canopy(5,-47.8,'金宝石   ·   中庭');canopy(33,-52,'蓝楼   ·   迎宾厅',5,Math.PI/2);
+    canopy(5,-47.8,'黄宝石   ·   中庭');canopy(33,-52,'蓝楼   ·   迎宾厅',5,Math.PI/2);
     // 木饰面服务岛和双屏导览
     box(-8,.01,-61,5.8,1.02,1.08,blue);box(-8,1.03,-61,6,.081,1.25,cream);
     sign(-8,.3,-60.44,3.9,.51,'服务台  INFORMATION');solid(-8,-61,6,1.22);
@@ -150,7 +152,7 @@ export function wings(ctx,host,base,LV,Y0,toL){
       tree(x,-75,1.84);
     }
     atrium(11.5,-77,1.6);
-    canopy(37,-61.9,'天桥  ·  前往一期',4.2,Math.PI/2);canopy(5,-47.2,'圆楼  ·  扶梯');
+    canopy(37,-61.9,'天桥  ·  前往一期',4.2,Math.PI/2);canopy(5,-47.2,'黄宝石  ·  扶梯');
     canopy(-12,-69.8,'直梯  ·  万达影城',4.2,Math.PI/2);finish();
   }
   // 一楼红楼小巷。替换单调白墙，通道尽头接市集。
@@ -178,7 +180,7 @@ export function wings(ctx,host,base,LV,Y0,toL){
       }
     }
     for(const x of [-60.6,-57.4]){box(x,.008,-19,.17,.008,40,red);box(x,3.87,-19,.24,.19,41,gold);}
-    canopy(-59,-35,'L1—L4   直达电梯',3.8);canopy(-59,-8,'花园  ·  南廊  ·  出口',3.8);
+    canopy(-59,-35,'L1—L4   直达电梯',3.8);canopy(-59,-8,'展车 / 红扶梯   前方左转',4.5);
     for(const x of [-82,-68])tree(x,-1.95,1.46);
     finish();
   }
@@ -186,11 +188,11 @@ export function wings(ctx,host,base,LV,Y0,toL){
   for(const k of [1,3]){
     const art=k===1,title=art?'红宝石 · 潮流馆':'红宝石 · 阅享馆',tone=art?'#b14942':'#2d5c53';
     const {box,sign,solid,floor,tree,wall,shell,trim,bay,tables,salon,atrium,canopy,finish,q,y,people}=level(k,title,tone,[-88.28,-55.62,-41.8,82.4]);
-    shell();floor(-61.68,-56.32,-42,-40.7);
+    shell(ruby?-1.49:82.4);floor(-61.68,-56.32,-42,-40.7);
     wall(-75.14,-41.8,26.28,.17);wall(-72,82.4,32.66,.17);
     wall(-88.28,20.3,.21,124.2);wall(-55.62,20.3,.21,124.2);
     // 把展台、包座、茶桌和展墙交替，长廊一侧留出完整的视线。
-    for(let i=0;i<3;i++){
+    for(let i=0;i<(ruby?1:3);i++){
       const z=-22+41*i;
       trim(-72,z,19,37.7);
       const j=art?[1,6,9][i]:[4,11,12][i];
@@ -228,6 +230,28 @@ export function wings(ctx,host,base,LV,Y0,toL){
       }
       for(const x of [-63.24,-70.13])people.push({x,y,z:z-7+i*2,ry:Math.PI*.57,v:i*3+Number(x<-65)});
     }
+    if(ruby){
+      for(let j=0;j<9;j++)for(const sd of [-1,1]){
+        const x=sd>0?-60.86:-83.13,z=3.22+j*9.26;
+        const label=art
+          ?sd<0?['安踏','运动生活','adidas','玩偶工房','花艺','山海茶社','童趣','COFFEE','旅行影像']
+                 :['山系户外','滑板少年','跑步装备','玩具研究所','一朵花','南柚饮品','儿童户外','海盐咖啡','音响体验']
+          :sd<0?['LIFE','鹭岛读物','香氛','运动美学','花间','童装','FILA','海洋书屋','手作瓷器']
+                 :['瓷器生活','画册书店','香水实验室','NIKE','花礼','小小运动员','瑜伽服饰','旅行书店','瓷艺馆'];
+        const id=art?[1,15,1,5,2,8,15,0,9]:[10,4,6,1,13,15,1,11,10];
+        const n=(j+(sd>0?3:0))%9;
+        bay(x,z,sd,0,id[n],art?3:4,label[n]);
+        const bg=['#443631','#254284','#312e2e','#956550','#7d8876','#6a3933','#24252b','#4b6a59','#734a44'][n];
+        for(const dz of [-4.45,4.45]){
+          box(x+sd*.23,.02,z+dz,.73,4.08,.36,'#cbc6c5');
+          box(x-sd*.19,.02,z+dz,.075,4.08,.116,'#dfc38a');
+        }
+        const a=-sd*Math.PI*.5;
+        box(x-sd*.12,3.045,z,.24,.979,8.94,bg);
+        q.sign(x-sd*.25,y+3.072,z,8.79,.866,label[n],bg,'#fff6ef',a);
+        for(let t=-5;t<=5;t++)box(x-sd*.18,2.96,z+t*.74,.25,.06,.15,'#fff7d7');
+      }
+    }
     finish();
   }
   {
@@ -248,7 +272,7 @@ export function wings(ctx,host,base,LV,Y0,toL){
   }
   // 进出蓝楼的玻璃连廊，桥内侧包木饰面，桥外仍可透过玻璃看城市。
   for(let k=0;k<4;k++){
-    const {box,sign,finish,q,y}=level(k,'金宝石 · 直梯厅',ink,[-22,11,-46,6]);
+    const {box,sign,finish,q,y}=level(k,'黄宝石 · 直梯厅',ink,[-22,11,-46,6]);
     const face=Math.PI/2;
     for(const z of [-4.12,-3.36,-.7,.7,3.36,4.12]){
       box(-16.32,.03,z,.16,4.41,.156,wood);
@@ -256,7 +280,7 @@ export function wings(ctx,host,base,LV,Y0,toL){
     }
     box(-16.32,3.46,0,.19,1,8.54,ink);
     box(-16.19,3.46,0,.093,.055,8.58,'#ffce7c');
-    sign(-16.18,3.61,0,7.3,.68,'L'+(k+1)+'    金宝石    ·    直达电梯',face,ink);
+    sign(-16.18,3.61,0,7.3,.68,'L'+(k+1)+'    黄宝石    ·    直达电梯',face,ink);
     if(k<3){
       for(let i=0;i<(k===0?3:6);i++){
         const z=-29.2-2.89*i;
@@ -277,12 +301,12 @@ export function wings(ctx,host,base,LV,Y0,toL){
     const c=ctx.camera.position,[x,z]=toL(c.x,c.z);
     for(const L of levels){
       const [a,b,c0,d]=L.extent;
-      L.root.visible= Math.abs(c.y-Y0-L.y-1.94)<3.66 && x>a-54&&x<b+54&&z>c0-54&&z<d+54;
+      L.root.visible=(ruby&&L.root.name.startsWith('红宝石')&&z>-15&&x<-44||Math.abs(c.y-Y0-L.y-1.94)<3.66) && x>a-54&&x<b+54&&z>c0-54&&z<d+54;
     }
   }
   const has=(L,x,z)=>L.rooms.some(([a,b,c,d])=>x>a&&x<b&&z>c&&z<d);
   return {spots,update,
-    heights(x,z,out){for(const L of levels)if(has(L,x,z))out.push(Y0+L.y);},
+    heights(x,z,out){for(const L of levels)if(has(L,x,z)&&!(ruby&&L.root.name.startsWith('红宝石')&&z>11&&z<70&&x>-77&&x<-66.6))out.push(Y0+L.y);},
     block(x,z,h){
       let own=false;
       for(const L of levels)if(Math.abs(h-L.y)<1.6){
