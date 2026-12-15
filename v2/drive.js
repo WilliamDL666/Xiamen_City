@@ -1,10 +1,12 @@
-import {makeDisplay} from './car_display.js?v=926';
-import {driverCluster} from './driver_cluster.js?v=926';
+import {serviceBay} from './car_service.js?v=927';
+import {restoreCar,syncTint} from './car_dents.js?v=927';
+import {makeDisplay} from './car_display.js?v=927';
+import {driverCluster} from './driver_cluster.js?v=927';
 // 开车：一辆车（Kenney 轿车，缩放到 4.5 米），WASD/方向键开，空格手刹，R 回到最近的路上
 // 路面高度跟着地形 + 桥面/高架（ctx.surfaces），只有真实的楼会撞；开不进海
-import {vehicleFinish} from './vehicle_finish.js?v=926';
-import {oldAvatar} from './avatar_rig.js?v=926';
-import {makeToy} from './toy.js?v=926';
+import {vehicleFinish} from './vehicle_finish.js?v=927';
+import {oldAvatar} from './avatar_rig.js?v=927';
+import {makeToy} from './toy.js?v=927';
 
 export async function makeDrive(ctx) {
   const {THREE, scene, ground} = ctx;
@@ -17,7 +19,7 @@ export async function makeDrive(ctx) {
   // 新车模（生图建模 汽车第一批，garage.js 读进来）：interior 内饰组、steer 方向盘、eye 驾驶员眼睛、glass 车窗材质。驾驶座视角时打开内饰、车窗调得更透，方向盘跟着打方向转
   let mdl = null, steerQ0 = null, inOn = false; ctx.inCabin = () => inOn;   // 地编 天气：车内驾驶座视角时雨刷才出来（weather_fx.js）
   const _eye = new THREE.Vector3(), _qz = new THREE.Quaternion(), _Z = new THREE.Vector3(0, 0, 1), STEER_K = 3;   // 方向盘转角 = 前轮转角 × 3（往左打 = 从驾驶座看逆时针；方向盘本地 Z 朝驾驶员，所以取负）（前轮最多约 0.55 弧度 → 方向盘约 95°）
-  function inside(on) {if(!on)display?.hide();if (on === inOn) return; inOn = on; if (!mdl) return; if (mdl.interior) mdl.interior.visible = on; for (const g of mdl.glass || []) g.opacity = on ? .073 : .5; cabinLight(on);}
+  function inside(on) {if(!on)display?.hide();if (on === inOn) return; inOn = on; if (!mdl) return; if (mdl.interior) mdl.interior.visible = on; for (const g of mdl.glass || []) g.opacity = on ? .073 : .5; syncTint(mdl,on); cabinLight(on);}
   // 车内补光（玩法设计 12-03，总策划：车顶挡了天光，S 级米色座椅、木纹门板在车内视角里全是黑的）：
   //   只给内饰材质（生图建模约定 i_ 开头，加车顶内衬 c_liner；车灯 / 仪表 / 氛围灯这些 lit 的不动）一点「自发光 = 自己的颜色」，
   //   白天 0.5、夜里 0.1 并带一点氛围灯的暖色（夜里车内要暗，氛围灯才显得出来）；挡风玻璃外面的画面不受影响。切回车外还原。不加灯，免得所有材质重新编译
@@ -40,7 +42,7 @@ export async function makeDrive(ctx) {
   bike.visible = false; scene.add(bike);
   // 换成生图建模的新电动车 assets/cars/bike_delivery.glb（读不到就继续用上面的玩具车）；骑手还是原来那个戴黄头盔的小人。节点：wheel-front-left / wheel-back-left（绕本地 X 转）、steer（整个车把，绕本地 Z 转）、eye（骑手眼睛）
   let bikeSteer = null, bikeQ0 = null, bikeEye = null;
-  (async () => {try {const {GLTFLoader} = await import('three/addons/loaders/GLTFLoader.js'); const sc = (await new GLTFLoader().loadAsync('../assets/cars/bike_delivery.glb?v=926')).scene, ws = [];
+  (async () => {try {const {GLTFLoader} = await import('three/addons/loaders/GLTFLoader.js'); const sc = (await new GLTFLoader().loadAsync('../assets/cars/bike_delivery.glb?v=927')).scene, ws = [];
     sc.traverse(o => {if (/^wheel-(front|back)-(left|right)$/.test(o.name)) ws.push(o); else if (o.name === 'steer') bikeSteer = o; else if (o.name === 'eye') bikeEye = o; if (o.isMesh) {o.castShadow = true; if (o.material && o.material.userData) o.material.userData.toy = true;}});
     if (!ws.length) return; for (const ch of [...bike.children]) if (ch !== SC.rider) bike.remove(ch);
     bike.add(sc); bike.userData.wheels = ws; bikeQ0 = bikeSteer ? bikeSteer.quaternion.clone() : null; SC.rider.position.set(0, .40, -.33);   // 新车坐垫面高 0.92、中心在 z -0.32
@@ -68,7 +70,7 @@ export async function makeDrive(ctx) {
   // makeGame 在 makeDrive 之后才建立事件系统。由 avatar.js 收到换装事件时同步驾驶员。
   function setCarModel(m, st) {
     ctx.streetImpacts?.leave?.();
-    finish.setup(st?.moto?null:m);gauges.fit(m);
+    restoreCar(m);finish.setup(st?.moto?null:m);gauges.fit(m);
     if(driver){car.remove(driver);driver.userData.disposeRig?.();driver=null;}
     car.remove(body); body = m.group; car.add(body); wheels = m.wheels || []; siren = m.siren || null; if (mdl && mdl !== m) inside(false); mdl = m; steerQ0 = m.steer ? m.steer.quaternion.clone() : null; inOn = false; if (m.interior) m.interior.visible = false;
     Object.assign(VT.car, {MAX: 25, ACC: 7.5, BRK: 16, steer: 1, lean: .012}, st || {}, {hl: m.hl || 1.7, hw: m.hw || .84, wb: m.wb || 2.2, back: 6.4 + (m.hl || 1.7) * .75, up: 2.2 + (m.h || 1.5) * .5});
@@ -79,6 +81,7 @@ export async function makeDrive(ctx) {
       dressDriver(ctx.avatar?.get() || ctx.wear?.look() || {});
     }
     if (veh === 'car') V = VT.car;
+    service.bind(st?.moto?null:m);
   }
   // 上车动画里车灯闪一下
   function flashLights(on) {finish.flash(on); beam.intensity = on ? 80 : (ctx._night || 0) * 60; body.traverse(o => {if (o.isMesh && o.material && o.material.emissive && /fffbe8|fff6dc/.test('#' + o.material.color.getHexString())) o.material.emissiveIntensity = on ? 2 : .25;});}
@@ -104,26 +107,50 @@ export async function makeDrive(ctx) {
   const corners = (x, z, yaw, L = V.hl, Wd = V.hw) => {const s = Math.sin(yaw), c = Math.cos(yaw); return [[L, Wd], [L, -Wd], [-L, Wd], [-L, -Wd]].map(([f, r]) => [x + s * f + c * r, z + c * f - s * r]);};
   // 车身是个矩形：楼（沿车身一圈 12 个点 + 楼角插进车身）、护栏、树干 / 路灯 / 街具 / 公交站、路上的车、行人，都不许穿过去
   let lastHit = '';
+  const service=serviceBay(ctx,S);
+  let point=null;
   function hit(x, z, yaw, y, probe = false, swept = false) {
     const s = Math.sin(yaw), c = Math.cos(yaw), L = probe.hl || V.hl, Wd = probe.hw || V.hw;
     const loc = (px, pz) => {const dx = px - x, dz = pz - z; return [dx * s + dz * c, dx * c - dz * s];};   // 世界 → 车身坐标（前、右）
     const inBox = (px, pz, m) => {const [f, r] = loc(px, pz); return Math.abs(f) < L + m && Math.abs(r) < Wd + m;};
+    const record=(px,pz,other=0)=>{
+      if(!probe&&swept){const [f,r]=loc(px,pz);point={f:f/L,r:r/Wd,other}}
+      return true;
+    };
     const P_ = []; for (const f of [-1, -.5, 0, .5, 1]) for (const r of [-1, 1]) P_.push([x + s * f * L + c * r * Wd, z + c * f * L - s * r * Wd]);
     P_.push([x + s * L, z + c * L], [x - s * L, z - c * L]);
-    if (P_.some(([px, pz]) => ctx.blockedB ? ctx.blockedB(px, pz, y + .5) : ctx.blocked(px, pz, y + .5))) {lastHit = 'bld'; return true;}
+    let firstPoint=null;
+    for(const [px,pz] of P_){
+      if(!(ctx.blockedB?ctx.blockedB(px,pz,y+.5):ctx.blocked(px,pz,y+.5)))continue;
+      lastHit='bld';
+      if(probe||!swept)return true;
+      if(!firstPoint)firstPoint=[px,pz];
+      if(Math.abs(loc(px,pz)[1])<.01)return record(px,pz);
+    }
+    if(firstPoint)return record(...firstPoint);
     const R = L + 1, x0 = x - R, x1 = x + R, z0 = z - R, z1 = z + R;
-    if (ctx.collIn && ctx.collIn(x0, z0, x1, z1, o => {if (o.y0 !== undefined && (y + .5 > o.y1 || y + 1.6 < o.y0)) return false; for (const [px, pz] of o.p) if (px > x0 && px < x1 && pz > z0 && pz < z1 && inBox(px, pz, 0)) return true; return false;})) {lastHit = 'bld'; return true;}
+    if (ctx.collIn && ctx.collIn(x0, z0, x1, z1, o => {if (o.y0 !== undefined && (y + .5 > o.y1 || y + 1.6 < o.y0)) return false; for (const [px, pz] of o.p) if (px > x0 && px < x1 && pz > z0 && pz < z1 && inBox(px, pz, 0)) return record(px,pz); return false;})) {lastHit = 'bld'; return true;}
     const cs = corners(x, z, yaw, L, Wd);
-    if (ctx.railBox && ctx.railBox([cs[0], cs[1], cs[3], cs[2]], y + .3)) {lastHit = 'rail'; return true;}
+    if (ctx.railBox && ctx.railBox([cs[0], cs[1], cs[3], cs[2]], y + .3)) {
+      lastHit='rail';
+      if(swept&&!probe){
+        // 将护栏命中的车体分成障碍可能接触的六段，区别蹭门和正撞。
+        for(const f of [0,.67,-.67])for(const r of [-.61,.61]){
+          const px=x+s*f*L+c*r*Wd,pz=z+c*f*L-s*r*Wd,b=corners(px,pz,yaw,L*.34,Wd*.4);
+          if(ctx.railBox([b[0],b[1],b[3],b[2]],y+.3))return record(px+s*f*L*.48,pz+c*f*L*.48);
+        }
+      }
+      return true;
+    }
     // 小障碍（路灯、树干、站牌……）登记时没有高度：底座按它所在位置的地面算，只有车身高度和它重叠（底座下 1.5 米 ~ 底座上 3.5 米）才算撞上，
     // 这样桥上的车不会被桥下的路灯、树卡住（桥面一般比下面的路高 4.5 米以上）；护栏走上面的 railBox，不受影响
     const sturdy = !probe && veh === 'car' && ctx.carFx && ctx.carFx().sturdy;   // 硬派越野（玩法设计 2026-11-30）：1.2 米以下的矮街具（垃圾桶、路桩、长椅、消防栓）直接压过去
-    if (ctx.obsIn && ctx.obsIn(x0, z0, x1, z1, (ox, oz, r, h) => {if (sturdy && (h ?? 6) < 1.2) return false; const gb = ground(ox, oz); return y > gb - 1.5 && y < gb + 3.5 && inBox(ox, oz, r);})) {lastHit = 'obs'; return true;}
+    if (ctx.obsIn && ctx.obsIn(x0, z0, x1, z1, (ox, oz, r, h) => {if (sturdy && (h ?? 6) < 1.2) return false; const gb = ground(ox, oz); return y > gb - 1.5 && y < gb + 3.5 && inBox(ox, oz, r)&&record(ox,oz);})) {lastHit = 'obs'; return true;}
     const T = ctx.traffic;
     if (T) for (const t of T.cars) {
       if (Math.abs(t.x - x) > 9 || Math.abs(t.z - z) > 9) continue;
       const hl = ((T.CLEN && T.CLEN[t.t]) || 3.3) / 2 - .8, ts = Math.sin(t.yaw), tc = Math.cos(t.yaw);
-      for (const k of [-1, 0, 1]) if (inBox(t.x + ts * hl * k, t.z + tc * hl * k, .85)) {lastHit = 'car'; if (!probe) t.v = 0; return true;}
+      for (const k of [-1, 0, 1]) if (inBox(t.x + ts * hl * k, t.z + tc * hl * k, .85)) {lastHit='car';record(t.x+ts*hl*k,t.z+tc*hl*k,(t.v||0)*(ts*s+tc*c)); if (!probe&&swept) t.v=0;return true;}
     }
     if (!swept&&ctx.peds) for (const p of ctx.peds) {
       const inside=ctx.streetImpacts?ctx.streetImpacts.touch(p,x,z,s,c,L,Wd,y):
@@ -160,10 +187,11 @@ export async function makeDrive(ctx) {
     const up = keys.KeyW || keys.ArrowUp, dn = keys.KeyS || keys.ArrowDown, lf = keys.KeyA || keys.ArrowLeft, rt = keys.KeyD || keys.ArrowRight, hb = keys.Space;
     const impacts=ctx.streetImpacts,holding=impacts?.prepare(S,V,veh,dt);
     finish.update(dt,S.on&&veh==='car'&&(holding||hb||(dn&&S.v>-.05)||(up&&S.v<-.05)));
-    const energyBlocked = ctx.vehicleEnergy && !ctx.vehicleEnergy.canDrive();
+    const wear=service.step(dt,veh==='car'&&!mdl?._rider);
+    const energyBlocked = service.held||ctx.vehicleEnergy && !ctx.vehicleEnergy.canDrive();
     if (dt > 0 && S.on && !energyBlocked&&!holding) stuckCheck(dt, up, dn);
     // 油门、刹车、倒车
-    const MAX = V.MAX, ACC = V.ACC, BRK = V.BRK;
+    const MAX=V.MAX*(wear?.vmax??1),ACC=V.ACC*(wear?.accel??1),BRK=V.BRK;
     if (up) S.v += (S.v < 0 ? BRK : ACC * (1 - Math.max(0, S.v) / MAX)) * dt;
     else if (dn) S.v -= (S.v > 0 ? BRK : 4) * dt;
     else S.v -= Math.sign(S.v) * Math.min(Math.abs(S.v), 2.2 * dt);
@@ -171,7 +199,7 @@ export async function makeDrive(ctx) {
     S.v = Math.max(veh === 'bike' ? -2 : -7, Math.min(MAX, S.v));
     if (energyBlocked||holding) S.v = 0;
     // 转向：速度越快打得越小
-    const tgt = (lf ? 1 : 0) - (rt ? 1 : 0), maxS = .55 * (V.steer || 1) / (1 + Math.abs(S.v) * .06);
+    const tgt = (lf ? 1 : 0) - (rt ? 1 : 0), maxS = .55*(wear?.turn??1)*(V.steer || 1) / (1 + Math.abs(S.v) * .06);
     S.steer += (tgt * maxS - S.steer) * Math.min(1, dt * 6);
     const yawRate = S.v * Math.tan(S.steer) / V.wb * (hb ? 1.4 : 1);
     const nyaw = S.yaw + yawRate * dt;
@@ -179,10 +207,10 @@ export async function makeDrive(ctx) {
     const nx = S.x + Math.sin(nyaw) * travelled, nz = S.z + Math.cos(nyaw) * travelled;
     const f = floor(nx, nz, S.y);
     // 先判断这一步能否行驶，再沿实际轨迹查行人。原地、切车、探路不会结算碰撞。
-    const moving=!!impacts&&dt>0&&S.on&&Math.abs(travelled)>1e-6;
-    lastHit='';
+    const moving=dt>0&&S.on&&Math.abs(travelled)>1e-6;
+    lastHit='';point=null;
     const blocked=f< -1e8||f>S.y+1.2||hit(nx,nz,nyaw,S.y,false,moving);
-    const contact=!blocked&&moving?impacts.sweep(S,nx,nz,nyaw,travelled,V):null;
+    const contact=impacts&&!blocked&&moving?impacts.sweep(S,nx,nz,nyaw,travelled,V):null;
     if (blocked||contact) {
       if(contact){
         // 降帧时一帧可能走过一米多，先行至接触前的最后安全点，防止隔空碰撞。
@@ -194,6 +222,10 @@ export async function makeDrive(ctx) {
       }
       const ped=lastHit==='ped',impact=contact&&impacts.apply(contact,S);
       if (Math.abs(S.v) > 2.5 && f > -1e8 && (!ped||impact)) {S.hits = (S.hits || 0) + (ctx.crashMul ? ctx.crashMul() : 1); S.bump = .25;}
+      if(!ped&&moving&&wear&&point&&Math.abs(S.v)>1.45&&!hit(S.x,S.z,S.yaw,S.y,true,true)){
+        const dv=S.v-point.other;
+        if(dv*S.v>0)service.hit(point.f,point.r,dv);
+      }
       S.v *= ped ? 0 : -.25;
       if (!ped&&!hit(S.x, S.z, nyaw, S.y)) S.yaw = nyaw * .5 + S.yaw * .5;
     }
@@ -217,7 +249,7 @@ export async function makeDrive(ctx) {
       }
     }
     if (veh === 'bike') {bike.position.set(S.x, S.y, S.z); bike.rotation.set(S.pitch * .5, S.yaw, Math.max(-.45, Math.min(.45, S.roll)), 'YXZ'); for (const w of bike.userData.wheels) w.rotation.x += S.v * dt / .3; if (bikeSteer && bikeQ0) bikeSteer.quaternion.copy(bikeQ0).multiply(_qz.setFromAxisAngle(_Z, S.steer));}
-    else {car.position.set(S.x, S.y, S.z); car.rotation.set(S.pitch, S.yaw, S.roll, 'YXZ');
+    else {car.position.set(S.x, S.y, S.z); const j=service.spring; car.rotation.set(S.pitch+j*service.pitch,S.yaw,S.roll+j*service.roll,'YXZ');
       for (const w of wheels) {w.rotation.x += S.v * dt / .34; if (w.userData.front) w.rotation.y = S.steer;}
       if (mdl && mdl.steer && steerQ0) mdl.steer.quaternion.copy(steerQ0).multiply(_qz.setFromAxisAngle(_Z, -S.steer * STEER_K));}
   }
