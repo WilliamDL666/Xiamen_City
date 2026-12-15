@@ -1,4 +1,4 @@
-import {skyMotion} from './sky_motion.js?v=931';
+import {skyMotion} from './sky_motion.js?v=932';
 
 // 仅第一人称镜头离开步道。角色、碰撞和存档仍在合法的地面上，速降完成才移到广场。
 export function skyJump(ctx, f, S, world, theta, say) {

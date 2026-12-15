@@ -8,7 +8,7 @@
 //   · 在双子塔里（康莱德精修 2026-11-30，窗户能看到外面以后）：从 200 多米高往外看，远处小到只剩几个像素的东西（街具、小房子、车……按「包围盒尺寸 / 距离」< 0.012，约 0.7°）不画，每 3 秒按位置重算
 //   · 帝景苑大平层的室内（penthouse.js，一组 400 多次绘制）只在玩家离它 250 米以内才画——别处根本看不见（包在楼里），以前在双子塔里、街上都在白画
 // 走出去自动恢复。__v2.ctx.indoor.state() 可以看现在是不是室内模式
-import {makeInteriorLight} from './interior_light.js?v=931';
+import {makeInteriorLight} from './interior_light.js?v=932';
 export function makeIndoor(ctx) {
   const {scene, renderer} = ctx;
   let on = null, hid = [], far = [], shT = 0, scanT = 0, farT = 0; const T3 = ctx.THREE, BOX = new WeakMap();
@@ -96,14 +96,24 @@ export function makeIndoor(ctx) {
   const stGlow = () => {if (!stMats) {if (!ctx.metro || !ctx.metro.stations) return; stMats = new Map(); for (const st of ctx.metro.all) st.grp.traverse(o => {if (!o.isMesh) return; for (const m of [].concat(o.material)) if (m && m.isMeshStandardMaterial && !m.transparent && !stMats.has(m)) stMats.set(m, m.emissiveIntensity);});}
     const b = !litOn && night >= 1 ? .45 : 0; for (const [m, e0] of stMats) m.emissiveIntensity = e0 + b;};
   (ctx.onTod = ctx.onTod || []).push(t => {night = t.night || 0; if (litOn) metroLight(); stGlow();});
+  // 58 层的玻璃也要能从里面看出去。露台保留室外灯光、桥面和海面。
+  let roofGlass=false;
   const enter = k => {if (k === 'metro' && !/oldmetrolight/.test(location.search)) metroLight(); /* ?oldmetrolight 看原来跟着昼夜变的样子 */ on = k; hid = pick(); for (const o of hid) o.visible = false; if (k === 'tower') {seeOut(true); tiny(ctx.__P); farT = 3;} renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; shT = 0; if (k === 'mall' || k === 'metro') {hideFar(ctx.__P); farT = 3;}};
   const leave = () => {if (on === 'metro') metroUnlight(); for (const o of hid) o.visible = true; hid = []; hideFar(null); tiny(null); seeOut(false); on = null; renderer.shadowMap.autoUpdate = true;};
   (ctx.onFrame = ctx.onFrame || []).push(dt => {
     phT -= dt; if (phT < 0) {phT = .5; findPh(); const P = ctx.__P, ph = ctx.penthouse; if (phG && P && ph) {const [cx, cz] = ph.L2W(0, 0); phG.visible = Math.hypot(P.x - cx, P.z - cz) < 250;}}   // 大平层室内：250 米外不画
     scanT -= dt; if (scanT > 0 && !on) return; scanT = .25;                                         // 室外时每 0.25 秒看一次走没走进去
     const walk = ctx.getMode ? ctx.getMode() === 'walk' : true, k = walk ? where(ctx.__P) : null;
+    const f=ctx.towerA?.FL.find(q=>q.k==='sky'),P=ctx.__P;
+    let roof=false;
+    if(!k&&walk&&f&&P&&Math.abs(P.y-f.y)<2.2){
+      const [x,z]=ctx.towerA.W2L(P.x,P.z);
+      roof=Math.abs(x-f.c[0])<26&&Math.abs(z-f.c[1])<26;
+    }
+    if(roofGlass&&!roof){seeOut(false);roofGlass=false;}
     if (k !== on) lighting.restore();
     if (k && !on) enter(k); else if (!k && on) leave(); else if (k && on && k !== on) {leave(); enter(k);}
+    if(roof&&!roofGlass){seeOut(true);roofGlass=true;}
     lighting.update(on);   // 新房子夜里不调全局半球光（窗外会被照成白天，interior_light.js 里跳过 home），白天室内暖白照样管（地编 12-11）
     if (on) {shT += dt; if (shT > 1) {shT = 0; renderer.shadowMap.needsUpdate = true;}}
     if (on === 'metro') {const P = ctx.__P, st = ctx.metro.inside(P), lv = st ? st.id + (ctx.metro.enclosed(st, P) ? ':in' : ':open') : null; if (lv !== mLv) {mLv = lv; farT = 3; hideFar(P);} else if (st && lv.endsWith(':in')) seal(st);} else mLv = null;   // 地铁：站厅盒子 ↔ 通道 ↔ 站台换了地方，马上重算，不等 3 秒

@@ -1,24 +1,25 @@
-import {audioOut} from './sound_desk.js?v=931';
-import {itemPic} from './item_art.js?v=931';
-import {fitted, fit, seal} from './interior_fit.js?v=931';
-import {skyJump} from './tower_jump.js?v=931';
-import {skyDepth,overDeck,makeSkywalk} from './skywalk.js?v=931';
-import {presidential} from './conrad_suite.js?v=931';
-import {renewed,bedroom} from './room_studio.js?v=931';
-import {finish} from './home_craft.js?v=931';
-import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=931';
+import {audioOut} from './sound_desk.js?v=932';
+import {itemPic} from './item_art.js?v=932';
+import {fitted, fit, seal} from './interior_fit.js?v=932';
+import {upperStudio} from './tower_studios.js?v=932';
+import {skyJump} from './tower_jump.js?v=932';
+import {skyDepth,overDeck,makeSkywalk} from './skywalk.js?v=932';
+import {presidential} from './conrad_suite.js?v=932';
+import {renewed,bedroom} from './room_studio.js?v=932';
+import {finish} from './home_craft.js?v=932';
+import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=932';
 // ---------- 世茂海峡大厦 A 塔（300 米那栋）里面：从商场坐电梯上楼 ----------
 // 楼层按公开资料：康莱德酒店 37~54 层（37F 空中大堂、往上是客房），55 层「云上厦门」观光厅（360° 看海，有咖啡座、纪念品），58 层户外体验（高空项目）。
 // 室内是按「豪华酒店 / 观光厅」的常见样子做的，不是照着照片一比一；楼板轮廓直接取塔楼模型在那个高度的截面。
 // A7 精修依据（生图建模 2026-11-30）：康莱德厦门官网和酒店设计报道——37~54 层，落地窗、浅色木饰面、柔和米色调、偏禅意；
 //   云上厦门 55F——360° 观景、咖啡和文创店、室内拍照点、多媒体互动。没找到大堂实拍细节的地方按同类空中大堂常见做法补。
 // 坐标：塔楼本地 (lx, lz) 和 landmarks.js / mall.js 一样（原点两塔中点、x 沿两塔连线）；y 是世界高度。
-import {well,landing} from './tower_well.js?v=931';
-import {skyLifts} from './sky_lifts.js?v=931';
-import {homeMirror} from './home_mirror.js?v=931';
+import {well,landing} from './tower_well.js?v=932';
+import {skyLifts} from './sky_lifts.js?v=932';
+import {homeMirror} from './home_mirror.js?v=932';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeToy} from './toy.js?v=931';
+import {makeToy} from './toy.js?v=932';
 
 export function makeTowerInterior(ctx, o) {
   // 定时建设与传送时优先建设复用同一项异步任务，防止重复楼层和按键监听。
@@ -115,7 +116,7 @@ async function buildTower(ctx, o) {
   const NOP = [], nop = (fl, x0, x1, z0, z1) => NOP.push([fl, Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1)]);
   // Blender 大件套件 assets/bld/conrad_kit.glb（tools/v2/bld/b_conrad_kit.py）：每件一个空物体，子网格按材质分；按名字取件、按材质并进下面的合并批次（一种材质一次绘制）
   const KP = {}, KM = new Map(), KB = {};
-  try {const g = await ctx.GL.loadAsync('../assets/bld/conrad_kit.glb?v=931'); g.scene.updateMatrixWorld(true); g.scene.traverse(o => {if (o.isMesh && o.parent) (KP[o.parent.name] = KP[o.parent.name] || []).push(o);});} catch (e) {console.warn('conrad_kit', e);}
+  try {const g = await ctx.GL.loadAsync('../assets/bld/conrad_kit.glb?v=932'); g.scene.updateMatrixWorld(true); g.scene.traverse(o => {if (o.isMesh && o.parent) (KP[o.parent.name] = KP[o.parent.name] || []).push(o);});} catch (e) {console.warn('conrad_kit', e);}
   const kmat = m0 => {let m = KM.get(m0.name); if (m) return m; const u = m0.userData || {};
     m = m0.name === 'k_mirror' ? M({color: '#d3e2e8', roughness: .08, metalness: .15, emissive: '#7f97a3', emissiveIntensity: .45}, false) : u.glass ? M({color: '#cfe6f0', transparent: true, opacity: .2, roughness: .05, metalness: .3, depthWrite: false}, false)
       : M({color: m0.color.clone(), roughness: m0.roughness, metalness: m0.metalness, emissive: u.lit ? m0.emissive.clone() : m0.color.clone(), emissiveIntensity: u.lit ? 1.25 : .07}, !u.lit);
@@ -277,11 +278,11 @@ async function buildTower(ctx, o) {
   let scope = false;
   {const f = F('obs'), y = f.y, [cx, cz] = f.c, [x0, x1, z0, z1] = f.bx, c3 = f.core[3];
     pl(8, 1.6, cx, y + 4.78, c3 + .13, 0, 1, signM('云上厦门', '55F · 238 米', '#0e2a4a', '#ffffff', 512, 128));   // 康莱德精修查招牌：原来 y+4.6 下沿压住电梯楼层牌上沿 5 厘米，抬高
-    const kx = cx + 9, kz = cz + 1; bx(kx - 2.4, kx + 2.4, y, y + 1.05, kz - .5, kz + .5, woodM); bx(kx - 2.45, kx + 2.45, y + 1.05, y + 1.1, kz - .55, kz + .55, whiteM); bx(kx - .4, kx + .4, y + 1.1, y + 1.6, kz - .2, kz + .2, blackM); pl(3, .7, kx, y + 2.6, kz - .6, 0, -1, signM('咖啡座', '', '#3b2a20', '#f6e7c8', 256, 64)); blk(f, kx - 2.5, kx + 2.5, kz - .6, kz + .6);
+    const kx=cx+9,kz=cz+1;
+    blk(f,kx-2.5,kx+2.5,kz-.6,kz+1.9);staff(f,kx+.339,kz+.9,PI,{shirt:'#347776',pants:'#392f38',hair:'#412322'});
     IA.push({f, x: kx, z: kz - 1.6, r: 2.2, label: () => ['买杯咖啡', '55 层咖啡座 · ¥32 · 体力 +10'], act: () => {const r = use({n: '云上拿铁', p: 32, st: 10, kind: 'food', id: 'hotel_coffee', d: '55F 云上厦门咖啡座的拿铁，坐在 238 米高的地方喝', where: '云上厦门'}); if (!r.ok) return; say('一杯拿铁', `坐在 238 米高的地方喝 · ¥32 · 体力 +${r.gain}`);}});
     for (const [tx, tz] of [[kx - 3, kz - 4.5], [kx + 1, kz - 5], [kx + 4.5, kz - 3.5]]) if (inPoly(f.walk, tx, tz)) {cy(tx, tz, .45, .45, y + .72, y + .75, marbleM, 24); cy(tx, tz, .05, .07, y, y + .72, steelM, 8); for (const a of [0, PI]) {const [ax, az] = [tx + Math.cos(a) * .75, tz + Math.sin(a) * .75]; cy(ax, az, .2, .2, y + .44, y + .48, camelM, 14); cy(ax, az, .02, .02, y, y + .44, steelM, 6);} blk(f, tx - .55, tx + .55, tz - .55, tz + .55);}
-    const gx = cx - 9, gz = cz + 1; bx(gx - 2.4, gx + 2.4, y, y + .9, gz - .5, gz + .5, whiteM); for (let k = 0; k < 3; k++) bx(gx - 2.4, gx + 2.4, y + 1.2 + k * .5, y + 1.24 + k * .5, gz + .9, gz + 1.3, woodM); for (let k = 0; k < 15; k++) bx(gx - 2.2 + (k % 5) * .9, gx - 1.9 + (k % 5) * .9, y + 1.24 + Math.floor(k / 5) * .5, y + 1.5 + Math.floor(k / 5) * .5, gz + .95, gz + 1.25, [redM, M({color: '#2f6fc0'}), M({color: '#e8c46a'}), whiteM][k % 4]);
-    pl(3, .7, gx, y + 2.9, gz + .88, 0, -1, signM('纪念品', '', '#7a1c2c', '#ffe9b0', 256, 64)); blk(f, gx - 2.5, gx + 2.5, gz - .6, gz + 1.4);
+    const gx=cx-9,gz=cz+1;blk(f,gx-2.5,gx+2.5,gz-.6,gz+1.6);
     IA.push({f, x: gx, z: gz - 1.6, r: 2.2, label: () => ['买个纪念品', '云上厦门 · 伴手礼 · ¥40'], act: () => {const nm = pick(['双子塔造型冰箱贴', '鼓浪屿钢琴音乐盒', '白鹭明信片一套', '一盒馅饼']), r = use({n: nm, p: 40, kind: 'bag', id: nm === '一盒馅饼' ? 'xb' : nm, d: '云上厦门 55F 纪念品店', where: '云上厦门'}); if (!r.ok) return; say('买了一个', `${nm} · ¥40 · 放进背包了`);}});
     // 四个角各一台投币望远镜
     const raw = f.walk; for (let k = 0; k < 4; k++) {const p = raw[Math.floor(k * raw.length / 4)], [tx, tz] = [p[0] + (cx - p[0]) * .08, p[1] + (cz - p[1]) * .08];
@@ -302,8 +303,8 @@ async function buildTower(ctx, o) {
     for (const [a, b, c, d] of [[x0, x0 + .05, z0, z1], [x1 - .05, x1, z0, z1], [x0, x1, z1 - .05, z1]]) {bx(a, b, y, y + 1.2, c, d, glassM); bx(a - .03, b + .03, y + 1.18, y + 1.25, c - .03, d + .03, steelM);}
     for (let k = 0; k < 5; k++) {const lx = x0 + 1 + k * (x1 - x0 - 2) / 4; cy(lx, z1 - .4, .06, .06, y, y + 1.4, M({color: '#e8a33d', roughness: .5}), 8);}
     }
-    pl(2.6, .65, f.c[0] + 4.85, y + 3.5, f.core[3] + .13, 0, 1, signM('空中步道', '58F', '#c0392b', '#ffffff', 256, 64));   // 康莱德精修查招牌：原来正挂在电梯楼层牌前面、下沿还被门套压着，挪到右边墙面
-    for (let k = 0; k < 6; k++) bx(f.c[0] - 5 + k * 1.1, f.c[0] - 4.2 + k * 1.1, y, y + 1.9, f.core[2] - .6, f.core[2], M({color: '#e8a33d', roughness: .5})); blk(f, f.c[0] - 5.2, f.c[0] + 1.6, f.core[2] - .7, f.core[2]);
+    pl(2.6, .65, f.c[0] + 4.85, y + 3.5, f.core[3] + .13, 0, 1, signM('步道 →', 'SKY WALK', '#154765', '#ffffff', 256, 64));   // 康莱德精修查招牌：原来正挂在电梯楼层牌前面、下沿还被门套压着，挪到右边墙面
+    blk(f,f.c[0]-5.2,f.c[0]+1.69,f.core[2]-.82,f.core[2]);
     IA.push({f, x: f.c[0] - 2, z: f.core[2] - 1.5, r: 2, label: () => [harness ? '已经系好安全绳' : '穿安全装备', '储物柜 · 安全绳、头盔'], act: () => {harness = true; say('装备穿好了', '安全绳扣好 · 去外面的玻璃步道');}});
     IA.push({f,x:(x0+x1)/2,z:z1-1.36,r:2.36,
       label:()=>['云端蹦极 · 高空速降',harness?'选择项目 · 第一人称':'穿安全装备并选择项目'],
@@ -323,7 +324,7 @@ async function buildTower(ctx, o) {
     for (let i = 0; i < r.length; i++) {const [a, b] = r[i], [c, d] = r[(i + 1) % r.length], L = Math.hypot(c - a, d - b); acc_ += L; if (acc_ < step) continue; acc_ = 0;
       const lx = a, lz = b; if (near(f, lx, lz, 1.6) || (f.k === 'sky' && lz > SKY.zm - 4)) continue;
       const out = Math.atan2(lx - cx, lz - cz), k = n++;
-      if (f.k === 'obs') {obox(lx, lz, out, 2.4, .08, .5, f.y + .4, woodM); for (const s_ of [-1, 1]) obox(lx, lz, out, .08, .4, .45, f.y, steelM, s_ * 1.05, 0); BL.push([f, lx - 1.3, lx + 1.3, lz - 1.3, lz + 1.3]);
+      if (f.k === 'obs') {obox(lx, lz, out, 2.4, .08, .5, f.y + .4, woodM); for (const s_ of [-1, 1]) obox(lx, lz, out, .08, .4, .45, f.y, steelM, s_ * 1.05, 0); BL.push([f, lx - 1.3, lx + 1.3, lz - 1.3, lz + 1.3, Math.sin(out), Math.cos(out)]);
         IA.push({f, x: lx - Math.sin(out) * 1.2, z: lz - Math.cos(out) * 1.2, r: 1.5, label: () => ['坐长凳看海', '55 层 · 238 米'], act: () => seat(f, lx, lz, -.55, [Math.sin(out), Math.cos(out)], [lx - Math.sin(out) * 1.3, lz - Math.cos(out) * 1.3])}); continue;}
       if (k % 3 === 2) {plant(f, lx, lz); floorLamp(f, lx - Math.cos(out) * 1.2, lz + Math.sin(out) * 1.2); BL.push([f, lx - .6, lx + .6, lz - .6, lz + .6]); continue;}
       const m = [velvetM, camelM, creamM][k % 3], px = Math.cos(out) * .7, pz = -Math.sin(out) * .7;
@@ -558,10 +559,13 @@ async function buildTower(ctx, o) {
 
   // ---- 58F：头盔架、工作台、长凳、警示牌、外面一个风向袋 ----
   {const f = F('sky'), y = f.y, [cx, cz] = f.c;
-    {const [lx, lz] = place(f, f.core[1] + 2.5, cz, .8); if (lx !== null) {obox(lx, lz, 0, .4, 1.6, 2, y, steelM); for (let k = 0; k < 6; k++) sp(lx - .1, y + .6 + (k % 3) * .4, lz - .6 + Math.floor(k / 3) * 1.2, .15, [M({color: '#f2c218'}), whiteM, redM][k % 3], 1, .8, 1); blk(f, lx - .3, lx + .3, lz - 1.1, lz + 1.1);
-      IA.push({f, x: lx + 1.2, z: lz, r: 1.4, label: () => ['戴头盔', '头盔架'], act: () => say('戴上头盔', '「咔哒」一声扣好')});}}
-    {const [lx, lz] = place(f, f.core[0] - 2.5, cz + 2, .8); if (lx !== null) {obox(lx, lz, 0, .8, 1.0, 1.8, y, whiteM); obox(lx, lz, 0, .3, .3, .02, y + 1.0, M({color: '#0b2a4a', emissive: '#5fb0ff', emissiveIntensity: .6}, false), 0, -.5);
-      IA.push({f, x: lx - 1.3, z: lz, r: 1.4, label: () => ['问工作人员', '安全须知'], act: () => say('工作人员：', '「速降全程有两根安全绳，放松，看前面的海就好」')}); blk(f, lx - .5, lx + .5, lz - 1, lz + 1);}}
+    {const [lx, lz] = place(f, f.core[1] + 2.5, cz, .8); if (lx !== null) {
+      f.caps=[lx-cx,lz-cz];blk(f,lx-.32,lx+.32,lz-1.1,lz+1.1);
+      IA.push({f, x: lx + 1.2, z: lz, r: 1.4, label: () => ['穿安全装备', '头盔架 · 装备领取'], act: () => {harness=true;say('装备已就绪', '沿玻璃步道走到正面的蹦极台');}});}}
+    {const [lx, lz] = place(f, f.core[0] - 2.5, cz + 2, .8); if (lx !== null) {
+      f.host=[lx-cx,lz-cz];staff(f,lx+.823,lz,-PI/2,{shirt:'#d66a35',hair:'#452723',pants:'#1b3356'});
+      blk(f,lx+.46,lx+1.21,lz-.38,lz+.38);
+      IA.push({f, x: lx - 1.3, z: lz, r: 1.4, label: () => ['问工作人员', '安全须知'], act: () => say('工作人员：', '「沿步道走到正前方橙色门，蹦极会送你回来，速降会落到广场。」')}); blk(f, lx - .5, lx + .5, lz - 1, lz + 1);}}
     const warnT = ctexC(cvs(256, 128, q => {q.fillStyle = '#f2c218'; q.fillRect(0, 0, 256, 128); q.fillStyle = '#111'; for (let k = -2; k < 12; k++) {q.beginPath(); q.moveTo(k * 28, 0); q.lineTo(k * 28 + 14, 0); q.lineTo(k * 28 - 14, 18); q.lineTo(k * 28 - 28, 18); q.fill();} q.font = 'bold 34px "Microsoft YaHei",sans-serif'; q.textAlign = 'center'; q.fillText('请系好安全绳', 128, 86);}));
     if(!promenade)pl(1.2, .6, SKY.x0 + .1, y + 1.7, SKY.zm + .5, 1, 0, M({map: warnT, emissive: '#ffffff', emissiveMap: warnT, emissiveIntensity: .3, side: DS}, false));
     if(!promenade){const [x, z] = L2W(SKY.x1 - .3, SKY.z1 - .3); add(new THREE.CylinderGeometry(.03, .03, 2.6, 6).translate(x, y + 1.3, z), steelM); add(new THREE.ConeGeometry(.22, 1.1, 10, 1, true).rotateZ(PI / 2 - .2).translate(x + .5, y + 2.4, z), M({color: '#ff6a2a', side: DS}));}
@@ -742,16 +746,15 @@ async function buildTower(ctx, o) {
       // 咖啡座
       flo([[kx - 4.6, kz - 6.8], [kx + 5.6, kz - 6.8], [kx + 5.6, kz + 2.2], [kx - 4.6, kz + 2.2]], y + .012, woodM);
       bx(kx - 2.4, kx + 2.4, y, y + .9, kz + 1.3, kz + 1.8, walnutM); bx(kx - 2.42, kx + 2.42, y + .9, y + .95, kz + 1.28, kz + 1.82, marbleM); bx(kx - 2.5, kx + 2.5, y, y + 3.6, kz + 1.8, kz + 1.95, walnutM); blk(f, kx - 2.5, kx + 2.5, kz + 1.25, kz + 2.0);
-      for (const yy of [1.55, 2.05]) {bx(kx - 2.3, kx + 2.3, y + yy, y + yy + .04, kz + 1.55, kz + 1.8, oakM); for (let k = 0; k < 9; k++) cy(kx - 2 + k * .5, kz + 1.68, .04, .035, y + yy + .04, y + yy + .14, k % 3 ? whiteM : M({color: '#2f86b8', roughness: .4}), 10);}
-      pl(3.6, 1.0, kx, y + 2.9, kz + 1.79, 0, -1, signM('云上咖啡', '拿铁 32 · 美式 28 · 椰子冰 30', '#2b2a28', '#f3e2b8', 512, 140)); bx(kx - 1.86, kx + 1.86, y + 2.36, y + 2.4, kz + 1.72, kz + 1.8, coveM);
-      bx(kx + .8, kx + 2.1, y + 1.1, y + 1.45, kz - .35, kz + .25, glassM); for (let k = 0; k < 8; k++) sp(kx + .95 + (k % 4) * .3, y + 1.16, kz - .2 + Math.floor(k / 4) * .28, .055, [pinkM, M({color: '#f2c218'}), M({color: '#9fd4a8'}), whiteM][k % 4], 1, .6, 1);
-      for (const dx of [-1.6, 0, 1.6]) pend(f, kx + dx, kz, y + 2.6, .2);
+      for(const yy of [1.53,1.91])bx(kx-2.3,kx+2.3,y+yy,y+yy+.04,kz+1.55,kz+1.8,oakM);
+      for(const dx of [-1.6,0,1.6])pend(f,kx+dx,kz-.978,y+2.54,.186);
       if (ok(f, kx + 3.3, kz + 1.0, .4)) planter(f, kx + 3.3, kz + 1.0);
       for (const [tx, tz] of [[kx - 3, kz - 4.5], [kx + 1, kz - 5], [kx + 4.5, kz - 3.5]]) if (inPoly(f.walk, tx, tz)) vase(tx, tz, y + .75, .5);
       // 文创区
       bx(gx - 2.6, gx + 2.6, y, y + 3.4, gz + 1.3, gz + 1.45, walnutM); bx(gx - 2.5, gx + 2.5, y + 3.0, y + 3.04, gz + 1.22, gz + 1.3, coveM); blk(f, gx - 2.6, gx + 2.6, gz + 1.25, gz + 1.5);
       rug(f, gx - .6, gz - 1.2, 8, 4.6, rugC);
-      {const p_ = spot(f, gx - 3.8, gz - .8, .9); if (p_) {const [lx, lz] = p_; bx(lx - .7, lx + .7, y, y + .7, lz - .5, lz + .5, oakM); for (let k = 0; k < 6; k++) obox(lx - .45 + (k % 3) * .45, lz - .2 + Math.floor(k / 3) * .4, rn2() * .4, .3, .12 + (k % 2) * .08, .22, y + .7, [redM, M({color: '#2f6fc0'}), M({color: '#f2c218'}), pinkM][k % 4]);
+      {const p_ = spot(f, gx - 3.8, gz - .8, .9); if (p_) {const [lx, lz] = p_;
+        f.giftPod = [lx-cx,lz-cz];
         cy(lx + .9, lz, .03, .03, y, y + 1.5, steelM, 6); for (let k = 0; k < 4; k++) pl(.22, .15, lx + .9 + Math.sin(k * PI / 2) * .06, y + 1.0 + (k % 2) * .25, lz + Math.cos(k * PI / 2) * .06, Math.sin(k * PI / 2), Math.cos(k * PI / 2), artM[k]); blk(f, lx - .8, lx + 1.0, lz - .6, lz + .6);}}
       {const t = ctexC(cvs(512, 512, (q, w, h) => {q.fillStyle = '#e9eef0'; q.beginPath(); q.arc(256, 256, 254, 0, 7); q.fill(); q.strokeStyle = '#2f86b8'; q.lineWidth = 14; q.beginPath(); q.arc(256, 256, 236, 0, 7); q.stroke(); q.lineWidth = 4; q.beginPath(); q.arc(256, 256, 210, 0, 7); q.stroke();
           for (let k = 0; k < 8; k++) {const a = k * PI / 4, L = k % 2 ? 130 : 195; q.fillStyle = k % 2 ? '#9fc7dc' : '#2f86b8'; q.beginPath(); q.moveTo(256 + Math.cos(a) * L, 256 + Math.sin(a) * L); q.lineTo(256 + Math.cos(a + .2) * 46, 256 + Math.sin(a + .2) * 46); q.lineTo(256 + Math.cos(a - .2) * 46, 256 + Math.sin(a - .2) * 46); q.fill();}
@@ -807,19 +810,17 @@ async function buildTower(ctx, o) {
       // 咖啡座：再加一张小圆桌两把椅子、立式菜单牌、甜品冷柜
       {const p_ = spot(f, kx + 6.3, kz - .6, .9); if (p_) {const [tx, tz] = p_; cy(tx, tz, .4, .4, y + .72, y + .75, marbleM, 24); cy(tx, tz, .05, .07, y, y + .72, steelM, 8); chair(f, tx, tz - .62, 0, camelM); chair(f, tx, tz + .62, PI, camelM); vase(tx, tz, y + .75, .45); blk(f, tx - .45, tx + .45, tz - .45, tz + .45);}}
       {const x = kx + 2.9, z = kz - 1.9; if (ok(f, x, z, .3)) {bx(x - .03, x + .03, y, y + 1.2, z - .03, z + .03, walnutM); bx(x - .35, x + .35, y + .7, y + 1.45, z - .03, z + .03, darkM); pl(.62, .66, x, y + 1.08, z - .035, 0, -1, signM('今日推荐', '椰子冰拿铁 · ¥30', '#2b2a28', '#f3e2b8', 256, 256)); cy(x, z, .2, .22, y, y + .04, walnutM, 14); blk(f, x - .25, x + .25, z - .25, z + .25);}}
-      {const x0 = kx + 2.75, x1 = kx + 3.65, z0 = kz - .55, z1 = kz + .15; if (ok(f, (x0 + x1) / 2, (z0 + z1) / 2, .2)) {bx(x0, x1, y, y + .9, z0, z1, walnutM); bx(x0 + .02, x1 - .02, y + .9, y + 1.42, z0 + .02, z1 - .02, glassM); bx(x0 + .04, x1 - .04, y + 1.38, y + 1.41, z0 + .04, z1 - .04, coveM);
-        for (let k = 0; k < 8; k++) sp(x0 + .14 + (k % 4) * .2, y + .98 + Math.floor(k / 4) * .22, (z0 + z1) / 2, .07, [pinkM, M({color: '#f2c218'}), M({color: '#9fd4a8'}), M({color: '#8a5a3a'})][k % 4], 1, .7, 1);
-        for (const yy of [1.14]) bx(x0 + .03, x1 - .03, y + yy, y + yy + .015, z0 + .03, z1 - .03, glassM); blk(f, x0 - .05, x1 + .05, z0 - .05, z1 + .05);}}
+      // 冷柜、点单屏和咖啡机由 upperStudio 与吧台合并。
       await yieldT();
       // ---- 文创：中岛货架（两面摆满伴手礼）、T 恤挂架、白鹭公仔展台 ----
-      const GOODS = [redM, M({color: '#2f6fc0'}), M({color: '#f2c218'}), pinkM, M({color: '#9fd4a8'}), whiteM];
+
       {const p_ = spot(f, cx - 13.6, cz + 3.8, 1.2); if (p_) {const [gx, gz] = p_; bx(gx - 1.0, gx + 1.0, y, y + .2, gz - .32, gz + .32, walnutM); bx(gx - .03, gx + .03, y + .2, y + 1.35, gz - .3, gz + .3, whiteM);
         for (const yy of [.2, .62, 1.0, 1.35]) bx(gx - 1.0, gx + 1.0, y + yy, y + yy + .035, gz - .32, gz + .32, oakM);
-        for (const sd of [-1, 1]) for (let row = 0; row < 3; row++) for (let k = 0; k < 6; k++) {const h = .14 + ((k + row) % 3) * .05; bx(gx - .9 + k * .31, gx - .9 + k * .31 + .22, y + [.235, .655, 1.035][row], y + [.235, .655, 1.035][row] + h, gz + sd * .17 - .1, gz + sd * .17 + .1, GOODS[(k + row * 2 + (sd > 0 ? 1 : 0)) % GOODS.length]);}
+        f.giftAisle = [gx-cx,gz-cz];
         pl(1.0, .26, gx, y + 1.6, gz, 0, -1, signM('厦门伴手礼', '', '#7a1c2c', '#ffe9b0', 256, 64)); bx(gx - .5, gx + .5, y + 1.47, y + 1.73, gz - .015, gz + .015, darkM); blk(f, gx - 1.05, gx + 1.05, gz - .4, gz + .4);}}
       {const p_ = spot(f, cx - 11.6, cz + 6.4, .9); if (p_) {const [tx, tz] = p_; for (const sd of [-1, 1]) {bx(tx + sd * .7 - .02, tx + sd * .7 + .02, y, y + 1.5, tz - .02, tz + .02, steelM); bx(tx + sd * .7 - .2, tx + sd * .7 + .2, y, y + .03, tz - .2, tz + .2, steelM);}
         bx(tx - .72, tx + .72, y + 1.48, y + 1.51, tz - .015, tz + .015, steelM);
-        for (let k = 0; k < 7; k++) {const x = tx - .54 + k * .18; bx(x - .015, x + .015, y + 1.36, y + 1.48, tz - .005, tz + .005, steelM); bx(x - .03, x + .03, y + .78, y + 1.38, tz - .2, tz + .2, GOODS[k % GOODS.length]);}
+        f.giftShirts=[tx-cx,tz-cz];
         pl(.8, .2, tx, y + 1.66, tz - .03, 0, -1, signM('纪念衫', '', '#0e2a4a', '#ffd23f', 256, 64)); blk(f, tx - .8, tx + .8, tz - .3, tz + .3);}}
       {const p_ = spot(f, cx - 15.2, cz + .2, .8); if (p_) {const [px, pz] = p_; cy(px, pz, .5, .55, y, y + .62, whiteM, 24); cy(px, pz, .56, .56, y + .62, y + .66, oakM, 24);
         sp(px, y + 1.0, pz, .32, whiteM, 1.25, .9, 1); sp(px + .26, y + 1.42, pz, .15, whiteM); add(new THREE.ConeGeometry(.04, .18, 8).rotateZ(-PI / 2).translate(...(([a, b]) => [a, 0, b])(L2W(px + .44, pz))).translate(0, y + 1.42, 0), M({color: '#f2c218', roughness: .4}));
@@ -909,8 +910,30 @@ async function buildTower(ctx, o) {
       if(onSky(lx,lz))return false;
     }
     if (!inPoly(f.walk, lx, lz)) return inPoly(f.raw, lx, lz) || Math.hypot(lx - f.c[0], lz - f.c[1]) < 80;
-    for (const b of BL) if (b[0] === f && lx > b[1] && lx < b[2] && lz > b[3] && lz < b[4]) return true; return false;});
+    for (const b of BL) if (b[0] === f && lx > b[1] && lx < b[2] && lz > b[3] && lz < b[4]){
+      if (b.length===7) { // 观光长凳按自身的方向留出起身位置。
+        const u=lx-(b[1]+b[2])*.5,v=lz-(b[3]+b[4])*.5;
+        if(Math.abs(u*b[5]+v*b[6])>.29||Math.abs(u*b[6]-v*b[5])>1.25)continue;
+      }
+      return true;
+    }
+    return false;});
 
+  for(const f of [F('obs'),F('sky')]){
+    await yieldT();upperStudio(ctx,f,L2W,TH);
+    if(f.k==='sky'){
+      for(const side of [-1,1]){
+        const x=f.c[0]+side*4.938,z=f.c[1]-6.95;
+        blk(f,x-1.24,x+1.24,z-.288,z+.288);
+      }
+      for(const side of [-1,1])for(let j=0;j<2;j++){
+        const x=f.c[0]+side*(7.5+j*4.11),z=f.c[1]+8-j*.82;
+        blk(f,x-1.36,x+1.36,z-.5,z+.54);
+        blk(f,x+side*1.521-.344,x+side*1.521+.344,z-.35,z+.35);
+        IA.push({f,x,z:z+1.266,r:1.38,label:()=>['坐下看海','58F · 休息区'],act:()=>seat(f,x,z+.056,-.48,[0,1],[x,z+1.233])});
+      }
+    }
+  }
   // =================== 合并 ===================
   let mi_ = 0; for (const [m, arr] of acc) {if (++mi_ % 6 === 0) await yieldT(); const me = new THREE.Mesh(mergeGeometries(arr), m); me.castShadow = !!m.userData.cast; me.receiveShadow = true; if (m.transparent) me.renderOrder = 2; scene.add(me);suiteMeshes.push(me);}
 
