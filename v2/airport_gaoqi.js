@@ -1,7 +1,7 @@
 // 高崎机场。按游戏机场岛的比例，陆侧上二楼值机，沿候机指廊下到既有廊桥标高。
 // T3 西指廊参考 2024 新候机区的老机身展陈和古厝，T4 用海洋蓝与波浪顶。
 // https://www.investxiamen.org.cn/detail/9856.html  https://xiamenairport.com.cn/lkzn/hjldt.aspx
-import {fitout} from './arcade_kit.js?v=934';
+import {fitout} from './arcade_kit.js?v=935';
 
 const ink='#192f4a',blue='#1e6099',sea='#157d8b',ivory='#fcf5e8',brass='#efb853',silver='#a0b5c4',
   steel='#557488',light='#fff1c2',wood='#b67b52',brick='#a7513c',night='#183244',glass='#92ccdc',
