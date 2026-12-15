@@ -1,6 +1,6 @@
-import {kitchen} from './retail_food.js?v=922';
-import {makeFolk} from './toyfolk.js?v=922';
-import {boundary} from './xmu_edge.js?v=922';
+import {kitchen} from './retail_food.js?v=923';
+import {makeFolk} from './toyfolk.js?v=923';
+import {boundary} from './xmu_edge.js?v=923';
 
 const brick='#a85844',cream='#fff1d1',ink='#263e49',wood='#b8794b',jade='#1f7664';
 const books=['#5b89a2','#d49c35',jade,brick,'#4f5073','#efd2a3'];

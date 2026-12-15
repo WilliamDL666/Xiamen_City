@@ -1,6 +1,8 @@
-import {audioOut} from './sound_desk.js?v=922';
-import {shopArt,mini} from './scene_icons.js?v=922';
-import {itemArt,itemPic} from './item_art.js?v=922';
+import {finishWindows} from './mall_windows.js?v=923';
+import {catalogOn, installCatalog, productPicture} from './mall_catalog.js?v=923';
+import {audioOut} from './sound_desk.js?v=923';
+import {shopArt,mini} from './scene_icons.js?v=923';
+import {itemArt,itemPic} from './item_art.js?v=923';
 // ---------- 商场店里能交互（生图建模 2026-12-10，总策划转用户：「商场里的影城，电玩城，餐厅什么的都需要可以交互的」）----------
 // 范围：万象城、SM 一期、SM 二期所有能走进去的店。宿主（mixc_in.js / sm_in.js / sm2_in.js）把店的位置交过来，这里统一做：
 //   · 门口和店里的提示「按 E · 点餐 / 买票 / 买币 / 抓娃娃 / 逛逛」，按 E 弹出这家店的面板（和电梯楼层面板同一套 .xmgate 样式，数字键或点按钮）
@@ -12,8 +14,8 @@ import {itemArt,itemPic} from './item_art.js?v=922';
 //   · 商店：服装、运动店买了当场穿上（ctx.wear.set）并进背包；周大福首饰、超市零食日用品进背包（能吃的直接走 food）
 // 宿主坐标：spots 全在宿主本地坐标（toW 换到世界），y 是本地楼面高度；F = {ox, oz, tx, tz, nx, nz}，n 朝店里，店的范围 u ∈ [u0, u1]、v ∈ [v0, v1]
 // 调试：ctx.mallAct = {list(), run(i)}（qa 用来逐家按一遍）
-import {makeRacer} from './pcgame.js?v=922';
-import {makePlayer, filmList} from './media.js?v=922';
+import {makeRacer} from './pcgame.js?v=923';
+import {makePlayer, filmList} from './media.js?v=923';
 
 const FONT = '"Microsoft YaHei","PingFang SC","SimHei",sans-serif';
 const F_ = (n, p, st, dish, id) => ({n, p, st, dish, kind: 'food', id});
@@ -45,9 +47,10 @@ const PLUSH = [['小熊', '#c98a5a'], ['兔兔', '#f4c6d6'], ['小恐龙', '#7cc
 
 let UI = null;   // 全部商场共用一套界面（面板、提示、小游戏浮层）
 export const sharedUI = ctx => UI || (UI = makeUI(ctx));   // 房地产（home_flat.js）也用这一套面板、提示
-import {dressDining,plated} from './retail_food.js?v=922';
+import {dressDining,plated} from './retail_food.js?v=923';
 export function makeMallAct(ctx, o) {
   dressDining(ctx,o);
+  finishWindows(ctx,o);
   const {THREE: T} = ctx, {toW, toL, Y0} = o, spots = o.spots || [], fxs = o.fx || [];
   const P = () => ctx.__P, walkMode = () => !ctx.getMode || ctx.getMode() === 'walk';
   const ls = (k, d) => {try {const v = localStorage.getItem('xm.mall.' + k); return v === null ? d : JSON.parse(v);} catch (e) {return d;}}, lsSet = (k, v) => {try {localStorage.setItem('xm.mall.' + k, JSON.stringify(v));} catch (e) {}};
@@ -62,6 +65,23 @@ export function makeMallAct(ctx, o) {
 
   // ================= 面板 =================
   function menu(s, title, items, sub = '') {
+    if(catalogOn && s.menu && ['sm1','sm2','mixc'].includes(o.id)){
+      installCatalog();
+      const wallet=ctx.wallet?.money;
+      const balance=!Number.isFinite(wallet)||wallet>=99999999?'∞':'¥'+wallet.toLocaleString('zh-CN');
+      const cards=items.map((it,i)=>{
+        const art=productPicture(s,it);
+        const desc=it.wear?'购买并穿戴':it.d;
+        return `<button class="st" data-k="${i}"><kbd>${i+1}</kbd><span class="swatch">${art?'<img src="'+esc(art)+'" alt="">':''}</span>
+          <span class="tx"><b>${esc(it.n)}</b><small>${esc(it.sub||('¥'+it.p+(it.st>0?' · 体力 +'+it.st:'')))}</small>${desc?'<em>'+esc(desc)+'</em>':''}</span></button>`;
+      }).join('');
+      const zone={sm1:'SM 一期',sm2:'SM 二期',mixc:'万象城'}[o.id];
+      UI.open(`<div class="hd"><h2><i>${mini(MENUS[s.menu]?.art||shopArt(s.shop.kind,'买'),30)}</i>${esc(s.shop.name)}</h2></div>
+        <button class="x" aria-label="关闭">✕</button><div class="sub"><b>${zone} · ${items.length} 件可选</b><span class="mn">余额 ${balance}</span></div>
+        <div class="grid">${cards}</div><div class="ft">点选商品或按数字键购买　<kbd>Esc</kbd> 关闭</div>`,
+        k=>{const it=items[k];if(it)(it.act||(()=>order(s,it)))();},true);
+      return;
+    }
     UI.open(`<div class="hd"><h2><i>${mini(MENUS[s.menu]?.art || shopArt(s.menu||s.act),32) || esc(s.icon || '🍽')}</i>${esc(title)}</h2></div><button class="x" title="关闭（Esc）">✕</button><div class="sub"><b>${esc(sub || s.shop.name)}</b><span class="mn">手里 ¥${ctx.wallet ? ctx.wallet.money : '—'}</span></div>
 <div class="grid">${items.map((it, k) => `<button class="st" data-k="${k}"><kbd>${k + 1}</kbd>${it.art ? `<img src="${it.art}" alt="" style="width:clamp(34px,5vw,56px);aspect-ratio:1;object-fit:contain;flex:none">` : itemPic(it.id||"",51,it.n)}<span class="tx"><b>${esc(it.n)}</b><small>${esc(it.sub || (it.p ? '¥' + it.p : '免费') + (it.st > 0 ? ' · 体力 +' + it.st : ''))}</small></span></button>`).join('')}</div>
 <div class="ft" style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;opacity:.75"><span>点一下或按数字键</span><span><kbd>Esc</kbd> 关闭</span></div>`, k => {const it = items[k]; if (it) (it.act || (() => order(s, it)))();});
@@ -227,9 +247,11 @@ function makeUI(ctx) {
   // 跟着游戏主循环走（浏览器标签在后台时 requestAnimationFrame 会停，主循环有自己的兜底）
   (ctx.onFrame = ctx.onFrame || []).push(() => {const now = performance.now(), dt = Math.min(.1, (now - last) / 1000); last = now; for (const f of [...fxs]) if (!f()) fxs.delete(f); if (G) {if (!G.step(dt)) closeGame();}});
   const close = () => {if (pan) {pan.remove(); pan = null; onPick = null;}};
-  function open(html, pick) {close(); pan = document.createElement('div'); pan.className = 'xmgate panel'; pan.style.width = 'min(620px,calc(100vw - 40px))'; pan.innerHTML = html; onPick = pick;
+  function open(html, pick, catalog=false) {close(); pan = document.createElement('div'); pan.className = 'xmgate panel'+(catalog?' mall-catalog':''); pan.style.width = 'min(620px,calc(100vw - 40px))'; pan.innerHTML = html; onPick = pick;
     pan.addEventListener('click', e => {const b = e.target.closest('[data-k]'); if (b) {onPick && onPick(+b.dataset.k); return;} if (e.target.closest('.x')) close();});
-    document.body.appendChild(pan); try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}}
+    document.body.appendChild(pan);
+    if(catalog){pan.setAttribute('role','dialog');pan.setAttribute('aria-label',pan.querySelector('h2').textContent);}
+    try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}}
   function game(cv, title, sub, key, step, done) {close(); gameEl = document.createElement('div'); gameEl.className = 'xmgate panel'; gameEl.style.width = 'auto';
     gameEl.innerHTML = `<div class="hd"><h2><i>🕹</i>${title}</h2></div><button class="x" title="关闭（Esc）">✕</button><div class="sub"><b>${sub}</b></div>`; cv.style.cssText = 'display:block;margin:8px auto 0;border-radius:10px;max-width:100%'; gameEl.appendChild(cv);
     gameEl.querySelector('.x').addEventListener('click', () => closeGame()); document.body.appendChild(gameEl); G = {key, step, done};

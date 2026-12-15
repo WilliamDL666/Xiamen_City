@@ -1,9 +1,10 @@
-import {shopArt,mini} from './scene_icons.js?v=922';
-import {compact} from './travel_hud.js?v=922';
+import {catalogOn,kindName,shopSample} from './mall_catalog.js?v=923';
+import {shopArt,mini} from './scene_icons.js?v=923';
+import {compact} from './travel_hud.js?v=923';
 // 设计依据：厦门玩具城市现有电脑端米白/墨线界面；原生JS、DOM浮层，不增加音效或新玩法。
 // 店名和门位只读现有数据；本模块只负责附近列表与落脚，不触发购买、营业或游戏完成。
 const RADIUS = 180, DENSE = 3, PAGE = 5, INTERVAL = .5;
-const FOOD = new Set(['food', 'cafe', 'burger', 'seafood', 'bbq', 'hotpot', 'tea', 'nw', 'restaurant', 'fast_food', 'ice_cream', 'bar', 'pub', 'food_court']);
+const FOOD = new Set(['food', 'cafe', 'burger', 'seafood', 'bbq', 'hotpot', 'tea', 'nw', 'restaurant', 'fast_food', 'drink','cake','noodle','ice_cream', 'bar', 'pub', 'food_court']);
 const PLAY = new Set(['kids', 'cinema', 'arcade', 'karaoke_box', 'amusement_arcade', 'toy']);
 const POI_KIND = new Set(['shop', 'pharmacy', ...FOOD, ...PLAY]);
 export const nearbyKind = kind => FOOD.has(kind) ? '吃' : PLAY.has(kind) ? '玩' : '买';
@@ -25,7 +26,7 @@ export function mallShopEntries(ctx) {
     for (const s of h.act?.spots || []) {
       if (seen.has(s.shop.id) || s.v0 !== -1.2) continue; seen.add(s.shop.id);
       const F = s.F, k = h.LV.findIndex(y => Math.abs(y - s.y) < .4), p = point(h, F.ox - F.nx * 1.2, F.oz - F.nz * 1.2, s.y, F.nx, F.nz);
-      if (finite(p)) out.push({...p, id: zone + ':' + s.shop.id, name: s.shop.name, kind:s.menu||s.shop.kind, type: nearbyKind(s.shop.kind), zone, area, floor: k, floorName: zone==='sm1'?['B1','L1','L2','L3'][k]:'L' + (k + 1), source: '商场门位', host: h});
+      if (finite(p)) out.push({...p, id: zone + ':' + s.shop.id, name: s.shop.name, kind:s.shop.kind||s.menu, type: nearbyKind(s.shop.kind), zone, area, floor: k, floorName: zone==='sm1'?['B1','L1','L2','L3'][k]:'L' + (k + 1), source: '商场门位', host: h});
     }
   }
   return out;
@@ -107,17 +108,49 @@ export function makeNearbyShops(ctx) {
     el.querySelector('.ns-toggle').setAttribute('aria-label','展开附近店铺');
     el.querySelector('.ns-toggle').textContent='+';
   }
+  let filter='';
+  const tabs=document.createElement('div');tabs.className='ns-picks';
+  if(catalogOn){
+    style.textContent+=`
+      #nearbyShops.mall-list{width:258px;max-height:calc(100dvh - 180px);overflow-y:auto;scrollbar-width:thin}
+      #nearbyShops.mall-list .ns-area{margin:3px 0 7px}
+      #nearbyShops.mall-list .ns-go{grid-template-columns:38px minmax(0,1fr) 41px;padding:4px 7px;min-height:52px;gap:7px}
+      #nearbyShops.mall-list .ns-type{display:grid;place-items:center;border-radius:9px;background:#fff0d8;height:37px}
+      #nearbyShops.mall-list .ns-name em{font-size:11px;line-height:1.35}
+      #nearbyShops.mall-list .ns-distance{color:var(--ui-ink);font-weight:800}
+      #nearbyShops .ns-picks:not([hidden]){display:flex;gap:4px;margin:4px 0 11px}
+      #nearbyShops .ns-picks button{flex:1;min-height:33px;white-space:nowrap;font-size:12px;padding:1px;font-weight:700}
+      #nearbyShops .ns-picks button[aria-pressed="true"]{color:#fff;background:#ae4c19;border-color:#984015;box-shadow:0 2px #863511}
+      @media(max-width:680px){#nearbyShops.mall-list:has([aria-expanded="false"]){width:184px;padding:7px}
+      #nearbyShops.mall-list:has([aria-expanded="false"]) .ns-body{display:none}}
+      @media(max-height:450px){#nearbyShops.mall-list{top:42px;max-height:calc(100dvh - 110px)}}
+    `;
+    for(const [k,name] of [['','全部'],['吃','餐饮'],['买','购物'],['玩','娱乐']]){
+      const b=document.createElement('button');b.dataset.kind=k;b.textContent=name;tabs.appendChild(b);
+      b.onclick=()=>{filter=k;page=0;render();};
+    }
+    el.querySelector('.ns-area').after(tabs);
+  }
   let page = 0, zone = '', collapsed = compact, signature = '', timer = 0, snapshot = {items: []};
   const list = el.querySelector('.ns-list'), toggle = el.querySelector('.ns-toggle');
   function render() {
-    const pages = Math.max(1, Math.ceil(snapshot.items.length / PAGE)); page = Math.min(page, pages - 1);
-    el.querySelector('.ns-area').textContent = snapshot.area + ' · 距离从近到远 · N 选择店铺';
-    el.querySelector('.ns-page').textContent = (page + 1) + ' / ' + pages + ' · 共' + snapshot.items.length + '家';
+    const mall=catalogOn&&snapshot.zone&&snapshot.zone!=='street';
+    el.classList.toggle('mall-list',!!mall);
+    tabs.hidden=!mall||(compact&&collapsed);
+    const chosen=mall&&filter&&!tabs.hidden?filter:'';
+    const filtered=chosen?snapshot.items.filter(s=>s.type===chosen):snapshot.items;
+    for(const b of tabs.children){
+      b.setAttribute('aria-pressed',String(b.dataset.kind===chosen));
+      b.disabled=!!b.dataset.kind&&!snapshot.items.some(s=>s.type===b.dataset.kind);
+    }
+    const pages = Math.max(1, Math.ceil(filtered.length / PAGE)); page = Math.min(page, pages - 1);
+    el.querySelector('.ns-area').textContent = snapshot.area + (mall?' · '+snapshot.items.length+' 家店 · N 选店':' · 距离从近到远 · N 选择店铺');
+    el.querySelector('.ns-page').textContent = (page + 1) + ' / ' + pages + ' · 共' + filtered.length + '家';
     el.querySelector('.ns-prev').disabled = page === 0; el.querySelector('.ns-next').disabled = page === pages - 1;
     el.querySelector('footer').style.display=compact && collapsed?'none':'';
-    const rows = compact && collapsed ? snapshot.items.slice(0,2) : snapshot.items.slice(page * PAGE, (page + 1) * PAGE), key = rows.map(s => s.id).join('|');
+    const rows = compact && collapsed ? snapshot.items.slice(0,2) : filtered.slice(page * PAGE, (page + 1) * PAGE), key = rows.map(s => s.id).join('|');
     if (key !== signature) {signature = key; list.replaceChildren(...rows.map(s => {const li = document.createElement('li'), b = document.createElement('button'); b.className = 'ns-go'; b.dataset.shop = s.id;
-      b.innerHTML = '<span class="ns-type"></span><span class="ns-name"><span></span><em></em></span><span class="ns-distance"></span>'; const category = b.querySelector('.ns-type'); category.title=s.type;category.innerHTML=mini(shopArt(s.kind,s.type),24);if(!category.firstChild)category.textContent=s.type; b.querySelector('.ns-name>span').textContent = s.name; b.querySelector('em').textContent = s.floorName; b.setAttribute('aria-label', '到' + s.name + '门口'); li.appendChild(b); return li;}));}
+      b.innerHTML = '<span class="ns-type"></span><span class="ns-name"><span></span><em></em></span><span class="ns-distance"></span>'; const category = b.querySelector('.ns-type'); category.title=s.type;category.innerHTML=mall?mini(shopSample(s.kind,s.type),34):mini(shopArt(s.kind,s.type),24);if(!category.firstChild)category.textContent=s.type; b.querySelector('.ns-name>span').textContent = s.name; b.querySelector('em').textContent = s.floorName+(mall?' · '+kindName(s):''); b.setAttribute('aria-label', '到' + s.name + '门口'); li.appendChild(b); return li;}));}
     rows.forEach((s, i) => {list.children[i].querySelector('.ns-distance').textContent = Math.round(s.distance) + '米';});
   }
   toggle.addEventListener('click', () => {collapsed = !collapsed; if(compact){page=0;render();}else el.querySelector('.ns-body').hidden = collapsed; toggle.textContent = collapsed ? '+' : '−'; toggle.setAttribute('aria-expanded', String(!collapsed)); toggle.setAttribute('aria-label', (collapsed ? '展开' : '收起') + '附近店铺');});
@@ -130,6 +163,6 @@ export function makeNearbyShops(ctx) {
     document.exitPointerLock?.(); if (collapsed) toggle.click(); (list.querySelector('button') || toggle).focus(); e.preventDefault(); e.stopImmediatePropagation();}, true);
   (ctx.onFrame = ctx.onFrame || []).push(dt => {timer -= dt || 0; if (timer > 0) return; timer = INTERVAL;
     if (nearbyShopBusy(ctx)) {el.hidden = true; return;} snapshot = nearbyShopList(ctx); el.hidden = !snapshot.items.length; if (el.hidden) {zone = ''; return;}
-    if (zone !== snapshot.zone) {zone = snapshot.zone; page = 0;} render();});
+    if (zone !== snapshot.zone) {zone = snapshot.zone; page = 0; filter='';} render();});
   return ctx.nearbyShops = {list: () => nearbyShopList(ctx), go: id => arriveNearbyShop(ctx, id)};
 }
