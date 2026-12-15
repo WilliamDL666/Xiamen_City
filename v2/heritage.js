@@ -1,4 +1,4 @@
-import {trim} from './sound_desk.js?v=929';
+import {trim} from './sound_desk.js?v=930';
 // 只在主动点播时读取已有曲目，随主音量和距离自动淡出。
 function recital(ctx,s){
   const audio=ctx.fieldAudio,ac=audio?.context();

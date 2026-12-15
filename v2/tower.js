@@ -1,22 +1,23 @@
-import {audioOut} from './sound_desk.js?v=929';
-import {itemPic} from './item_art.js?v=929';
-import {fitted, fit, seal} from './interior_fit.js?v=929';
-import {skyDepth,overDeck,makeSkywalk} from './skywalk.js?v=929';
-import {presidential} from './conrad_suite.js?v=929';
-import {renewed,bedroom} from './room_studio.js?v=929';
-import {finish} from './home_craft.js?v=929';
-import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=929';
+import {audioOut} from './sound_desk.js?v=930';
+import {itemPic} from './item_art.js?v=930';
+import {fitted, fit, seal} from './interior_fit.js?v=930';
+import {skyDepth,overDeck,makeSkywalk} from './skywalk.js?v=930';
+import {presidential} from './conrad_suite.js?v=930';
+import {renewed,bedroom} from './room_studio.js?v=930';
+import {finish} from './home_craft.js?v=930';
+import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=930';
 // ---------- 世茂海峡大厦 A 塔（300 米那栋）里面：从商场坐电梯上楼 ----------
 // 楼层按公开资料：康莱德酒店 37~54 层（37F 空中大堂、往上是客房），55 层「云上厦门」观光厅（360° 看海，有咖啡座、纪念品），58 层户外体验（高空项目）。
 // 室内是按「豪华酒店 / 观光厅」的常见样子做的，不是照着照片一比一；楼板轮廓直接取塔楼模型在那个高度的截面。
 // A7 精修依据（生图建模 2026-11-30）：康莱德厦门官网和酒店设计报道——37~54 层，落地窗、浅色木饰面、柔和米色调、偏禅意；
 //   云上厦门 55F——360° 观景、咖啡和文创店、室内拍照点、多媒体互动。没找到大堂实拍细节的地方按同类空中大堂常见做法补。
 // 坐标：塔楼本地 (lx, lz) 和 landmarks.js / mall.js 一样（原点两塔中点、x 沿两塔连线）；y 是世界高度。
-import {skyLifts} from './sky_lifts.js?v=929';
-import {homeMirror} from './home_mirror.js?v=929';
+import {well,landing} from './tower_well.js?v=930';
+import {skyLifts} from './sky_lifts.js?v=930';
+import {homeMirror} from './home_mirror.js?v=930';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeToy} from './toy.js?v=929';
+import {makeToy} from './toy.js?v=930';
 
 export function makeTowerInterior(ctx, o) {
   // 定时建设与传送时优先建设复用同一项异步任务，防止重复楼层和按键监听。
@@ -113,7 +114,7 @@ async function buildTower(ctx, o) {
   const NOP = [], nop = (fl, x0, x1, z0, z1) => NOP.push([fl, Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1)]);
   // Blender 大件套件 assets/bld/conrad_kit.glb（tools/v2/bld/b_conrad_kit.py）：每件一个空物体，子网格按材质分；按名字取件、按材质并进下面的合并批次（一种材质一次绘制）
   const KP = {}, KM = new Map(), KB = {};
-  try {const g = await ctx.GL.loadAsync('../assets/bld/conrad_kit.glb?v=929'); g.scene.updateMatrixWorld(true); g.scene.traverse(o => {if (o.isMesh && o.parent) (KP[o.parent.name] = KP[o.parent.name] || []).push(o);});} catch (e) {console.warn('conrad_kit', e);}
+  try {const g = await ctx.GL.loadAsync('../assets/bld/conrad_kit.glb?v=930'); g.scene.updateMatrixWorld(true); g.scene.traverse(o => {if (o.isMesh && o.parent) (KP[o.parent.name] = KP[o.parent.name] || []).push(o);});} catch (e) {console.warn('conrad_kit', e);}
   const kmat = m0 => {let m = KM.get(m0.name); if (m) return m; const u = m0.userData || {};
     m = m0.name === 'k_mirror' ? M({color: '#d3e2e8', roughness: .08, metalness: .15, emissive: '#7f97a3', emissiveIntensity: .45}, false) : u.glass ? M({color: '#cfe6f0', transparent: true, opacity: .2, roughness: .05, metalness: .3, depthWrite: false}, false)
       : M({color: m0.color.clone(), roughness: m0.roughness, metalness: m0.metalness, emissive: u.lit ? m0.emissive.clone() : m0.color.clone(), emissiveIntensity: u.lit ? 1.25 : .07}, !u.lit);
@@ -924,6 +925,8 @@ async function buildTower(ctx, o) {
     put(new THREE.PlaneGeometry(5.6, .9).translate(0, mY + 3.9, .11), signM('A 塔电梯', '康莱德酒店 37F · 云上厦门 55F · 空中步道 58F', '#1c1d20', '#e3c27a', 512, 96));
     for (const [geo, m] of g) {const me = new THREE.Mesh(geo, m); me.castShadow = true; scene.add(me);}}
   IA.push({f: FL[0], x: LF.x + LF.nx * .9, z: LF.z + LF.nz * .9, r: 2.4, label: () => ['坐 A 塔电梯', '康莱德酒店 · 云上厦门观光厅 · 空中步道'], act: () => openMenu(FL[0])});
+  const vestibule=landing(0,3.25);
+  IA.push({f:FL[0],x:vestibule[0],z:vestibule[1],r:2.26,label:()=>['坐海景观光梯','云上厦门 · 海天漫步'],act:()=>openMenu(FL[0])});
   for (const f of FL) if (f.k !== 'mall') IA.push({f, x: f.lift[0], z: f.lift[1], r: 2.4, label: () => ['坐电梯', '选楼层'], act: () => openMenu(f)});
 
   // =================== 交互：提示、选楼层、过场、坐下、速降 ===================
@@ -939,11 +942,19 @@ async function buildTower(ctx, o) {
   document.body.appendChild(ov);
   function cutMid(html, dur, mid, end, bg) {fx = {t: 0, dur, mid, end, done: false}; ov.innerHTML = html; ov.style.background = bg || 'radial-gradient(#1a2233,#05070c)'; ov.style.display = 'flex';}
   const lift = skyLifts(ctx);
+  let returnToGlass=false;
   function ride(from,to) {
+    if(from.k==='mall'){
+      const [px,pz]=W2L(P_().x,P_().z);
+      returnToGlass=Math.hypot(px-vestibule[0],pz-vestibule[1])<3;
+    }
     const stop = f => ({y:f.y, n:f.n, f:f.k==='mall'?1:parseInt(f.n)});
-    lift.ride({name:'世茂 A 塔观光梯',at:L2W(F('lobby').c[0], 29),theta:TH-1.05,from:stop(from),to:stop(to),done:() => {
-      const [x,z] = to.k==='mall' ? L2W(LF.x+LF.nx*1.4,LF.z+LF.nz*1.4) : L2W(to.lift[0],to.lift[1]+.6);
-      Object.assign(P_(),{x,z,y:to.y,yaw:to.k==='mall'?yawL(LF.nx,LF.nz):TH,pitch:0,air:false,vy:0,jT:0});
+    lift.ride({name:'世茂 A 塔观光梯',at:L2W(well.x,well.z),theta:TH+well.angle,door:MALL.wellDoor,from:stop(from),to:stop(to),done:() => {
+      const [x,z] = to.k==='mall' ? (returnToGlass?L2W(...vestibule):L2W(LF.x+LF.nx*1.4,LF.z+LF.nz*1.4)) : L2W(to.lift[0],to.lift[1]+.6);
+      Object.assign(P_(),{x,z,y:to.y,yaw:to.k==='mall'?(returnToGlass?TH+well.angle:yawL(LF.nx,LF.nz)):TH,pitch:0,air:false,vy:0,jT:0});
+      // 升降最后一帧就切回目标层，避免撤掉轿厢后还有一帧悬在井内。
+      const p=P_(),cam=ctx.camera;
+      cam.position.set(x,p.y+1.62,z);cam.rotation.set(0,p.yaw+PI,0,'YXZ');
       say(to.n,to.sub);
     }});
   }

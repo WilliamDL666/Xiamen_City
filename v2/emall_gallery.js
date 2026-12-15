@@ -1,5 +1,5 @@
-import { kitchen } from './retail_food.js?v=929';
-import { inlay } from './interior_inlay.js?v=929';
+import { kitchen } from './retail_food.js?v=930';
+import { inlay } from './interior_inlay.js?v=930';
 
 // 世茂的楼板 UV 每 4 米重复一次。浅色石英砖、细分缝和晶脉共用一张图。
 export function stoneTile({cv,ctex}){
@@ -153,17 +153,23 @@ export function emall({ctx,BASE,inner,LV,DECO,E,WALK,LIFT,ATC,ATX,ATZ}){
     for(let side of [-1,1]){
       const z=side>0?35.2:-41.2;
       for(let x0 of [-76,17]){
-        const width=59;
+        const width=59,westWell=side>0&&x0<0;
+        function strip(h,zw,height,depth,tint){
+          const split=westWell && Math.abs(zw-29)<3.25;
+          for (const [a,bx] of (split?[[-76,-48.1],[-41.9,-17]]:[[x0,x0+width]]))
+            b((a+bx)/2,h,zw,bx-a,height,depth,tint);
+        }
         for(let [a,w,hue] of [[1.147,.11,brass],[1.49,.39,col],[1.92,.044,gold],[8.7,.126,col],[8.94,.043,brass]]){
-          b(x0+width*.5,y+.012,z-side*a,width,.01,w,hue);
+          strip(y+.012,z-side*a,.01,w,hue);
         }
         for(let t of [2.16,7.99]){
-          b(x0+width*.5,ceil-.118,z-side*t,width,.1,.36,col);
-          b(x0+width*.5,ceil-.129,z-side*t,width,.018,.073,lit);
+          strip(ceil-.118,z-side*t,.1,.36,col);
+          strip(ceil-.129,z-side*t,.018,.073,lit);
         }
         for(let j=0;j<9;j++){
           const x=x0+3+j*6.55;
           b(x,y+.023,z-side*1.5,.251,.01,.251,gold,Math.PI*.25);
+          if(westWell&&Math.abs(x+45)<4.3)continue;
           for(let u of [-1.03,0,1.03])b(x+u,ceil-.093,z-side*4.98,.213,.093,5.45,oak);
           for(let u of [-1,1])lamp(x,ceil,z-side*(5.13+u*.795),.86,.275,col);
         }

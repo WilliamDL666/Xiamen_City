@@ -43,6 +43,12 @@ function cabin(ctx, motor) {
   const brass = '#cd9c61', glow = '#fff1c5', dark = '#182738';
   box(0, -.1, 0, 2*w, .2, 2*d, dark);
   box(0, h, 0, 2*w, .12, 2*d, '#304251');
+  if(!motor){
+    box(0,.111,0,2*w-.22,.024,2*d-.22,'#bc9d75');
+    box(0,.128,0,2*w-.44,.015,2*d-.44,'#406079');
+    for(let i=-5;i<=5;i++)box(i*.255,.139,0,.244,.01,2*d-.83,i%2?'#947458':'#a2805e');
+    for(const v of [-1,1])box(0,.151,v*(d-.45),2.86,.013,.043,'#e1bd73');
+  }
   for (const s of [-1, 1]) {
     box(s*w, h/2, 0, .036, h, 2*d, '#c5eeff', 'glass');
     box(0, h/2, s*d, 2*w, h, .035, '#c5eeff', 'glass');
@@ -95,7 +101,7 @@ export function skyLifts(ctx) {
     e.stopImmediatePropagation(); e.preventDefault();
     if (e.code === 'Escape') running.finish();
   }, true);
-  function ride({name, at, theta, from, to, car, done}) {
+  function ride({name, at, theta, from, to, car, done, door}) {
     if (running || ctx.cutscene) return false;
     ctx.sharedBike?.release();
     document.exitPointerLock?.();
@@ -115,13 +121,17 @@ export function skyLifts(ctx) {
       document.body.classList.remove('in-sky-lift');
       running = null; ctx.cutscene = null; hud.style.display = 'none'; cage.visible = false;
       camera.fov = saved; camera.updateProjectionMatrix();
-      done();
+      door?.(0);done();
     }
     function tick(dt) {
       time += dt;
       if (time >= duration) {finish(); return;}
       const u = time / duration, s = u*u*(3-2*u), y = from.y + (to.y-from.y)*s;
       cage.position.set(x, y, z);
+      if(door){
+        const k=Math.max(0,1-Math.abs(y-(ctx.MALL.Y0+ctx.MALL.LV[0]))/.93);
+        door(k*k*(3-2*k));
+      }
       if (dt > 0) {
         const S = ctx.drive.S;
         if (!pendingFocus) savedFocus.set(S.x, S.y, S.z);

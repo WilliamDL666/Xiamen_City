@@ -1,7 +1,7 @@
 // 文园路校园直接落在主城地块上。楼群位置按道路、运动场与原有室内尺寸适配。
-import {block,bindSchool,gates,tracks,offset} from './school.js?v=929';
-import {frame,yard,sports,entrances,nearSports} from './school_campus.js?v=929';
-import {exhibitRooms} from './school_exhibits.js?v=929';
+import {block,bindSchool,gates,tracks,offset} from './school.js?v=930';
+import {frame,yard,sports,entrances,nearSports} from './school_campus.js?v=930';
+import {exhibitRooms} from './school_exhibits.js?v=930';
 export function firstSchool(ctx){
   const special=exhibitRooms(ctx);
   const campus=ctx.grounds.site('wy','厦门一中 · 文园路',block.X,block.Z,327,248,q=>{
