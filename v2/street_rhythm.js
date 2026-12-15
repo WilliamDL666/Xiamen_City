@@ -1,5 +1,5 @@
 // 人车的活动范围由玩家位置决定，出生与离场还要同时避开镜头。?oldflow 恢复旧策略。
-import {block,gates,offset} from './school.js?v=944';
+import {block,gates,offset} from './school.js?v=945';
 const {min,max,abs,hypot,cos,sin}=Math;
 function pulse(hour,start,end){
   return max(0,min(1,(hour-start+.55)/.55,(end-hour+.55)/.55));
@@ -33,6 +33,13 @@ export function streetRhythm(ctx,ST,ground){
     route('market',5,[[3024.6,1576.5],[3013.1,1637.5]],.49,9));
   const stopRoutes=new Map();
   let close=[];
+  // 景区步行线复用城市行人池，路面采样高度避免人物在高架栈道下行走。
+  function promenade(id,points,width,count,start=6,end=22.35){
+    if(old||points.length<2||places.some(p=>p.promenade===id))return;
+    const path=route('stroll',30000+id,points.map(p=>p.slice(0,2)),width,count);
+    path.promenade=id;path.ys=points.map(p=>p[2]);path.start=start;path.end=end;
+    places.push(path);search=0;
+  }
   function stopPath(st){
     if(!stopRoutes.has(st)){
       const [x,z,a]=st;
@@ -53,7 +60,7 @@ export function streetRhythm(ctx,ST,ground){
       nearCross=crossings.filter(k=>abs(k.x-fx)<195&&abs(k.z-fz)<195);
       nearStops=stops.filter(k=>abs(k[0]-fx)<250&&abs(k[1]-fz)<250);
       close=places.filter(k=>abs(k.x-fx)<200&&abs(k.z-fz)<220&&
-        (k.role==='school'?cycle.release>.25:ctx.workShops?.nightmarket?.open?.()));
+        (k.role==='stroll'?cycle.hour>=k.start&&cycle.hour<k.end:k.role==='school'?cycle.release>.25:ctx.workShops?.nightmarket?.open?.()));
       if(cycle.awake>.3)close.push(...nearStops.slice(0,12).map(stopPath));
       search=now+.92;
     }
@@ -74,6 +81,7 @@ export function streetRhythm(ctx,ST,ground){
   function mayRetire(o,wants,car=false){
     if(old)return wants;
     if(o.p?.role==='school'&&cycle.release<.1||o.p?.role==='market'&&!ctx.workShops?.nightmarket?.open?.())wants=true;
+    if(o.p?.role==='stroll'&&(cycle.hour<o.p.start||cycle.hour>=o.p.end))wants=true;
     if(!wants||o.impact||ctx.streetPeople?.chat?.talking===o){o.outAt=0;return false}
     const dx=o.x-fx,dz=o.z-fz;
     if(first&&dx*dx+dz*dz>800**2)return true;
@@ -118,6 +126,7 @@ export function streetRhythm(ctx,ST,ground){
       o.dir=cycle.hour<12?1:-1;o.bag=true;
       o.v=1.18+(o.slot%3)*.13;o.off=(o.slot%3-1)*.77;
     }
+    if(o.p.role==='stroll'){o.rest=now+4+o.person%11;o.v=.96+o.person%7*.077;return}
     if(o.p.role==='bus'){o.stopAt=o.s;o.rest=now+.25;return}
     let best=1e9;
     for(const [x,z] of nearStops){
@@ -144,7 +153,7 @@ export function streetRhythm(ctx,ST,ground){
     if(now>o.rest&&speed===1){
       const wait=o.stopAt!=null&&abs(o.s-o.stopAt)<22;
       const pair=o.person%6===1;
-      if(wait||cycle.stroll>.3||pair&&cycle.release>.42){
+      if(wait||o.p.role==='stroll'||cycle.stroll>.3||pair&&cycle.release>.42){
         o.pauseKind=wait||!pair?'phone':'idle';
         o.pauseUntil=now+(wait?9:2.2+o.person%4);
         o.stopAt=null;
@@ -155,6 +164,6 @@ export function streetRhythm(ctx,ST,ground){
     return speed*(1+.16*cycle.work+.1*cycle.release-.13*cycle.stroll);
   }
   function curb(o){if(o.p?.role==='bus')o.rest=now+.25;if(o.p.cross){o.atCurb=true;o.pauseUntil=now+.9;o.pauseKind='idle'}}
-  return ctx.streetRhythm={old,begin,visible,allow,mayRetire,register,crossCandidate,assign,pace,curb,stats,
+  return ctx.streetRhythm={old,begin,visible,allow,mayRetire,register,promenade,crossCandidate,assign,pace,curb,stats,
     get cycle(){return cycle},get first(){return first},get crossings(){return crossings}};
 }
