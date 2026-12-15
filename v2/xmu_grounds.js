@@ -1,0 +1,16 @@
+// 厦大楼群轴线同 jg_songen.json。地面、植被留白和玩家脚下用同一套坐标。
+const c=Math.cos(.4014),s=Math.sin(.4014);
+const qs=new URLSearchParams(location.search);
+export const newSquare=!(qs.has('oldxmu')||qs.has('oldjiageng'));
+export const fromSongen=(u,v)=>[221+u*c-v*s,341+u*s+v*c];
+export const toSongen=(x,z)=>[(x-221)*c+(z-341)*s,(z-341)*c-(x-221)*s];
+export function inner(v){return 23.35+Math.max(0,Math.min(1,(Math.abs(v)-31)/7))*24.65;}
+export function bank(v){return 104.15-.00356*v*v;}
+export function marbleSquare(u,v,m=0){
+  return Math.abs(v)<=54+m&&u>=inner(v)-m&&u<=bank(v)+m;
+}
+export function plazaTree(x,z){
+  if(!newSquare||x<211||x>354||z<291||z>441)return false;
+  const [u,v]=toSongen(x,z);
+  return marbleSquare(u,v,1.87);
+}

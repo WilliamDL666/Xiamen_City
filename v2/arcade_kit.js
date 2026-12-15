@@ -1,5 +1,5 @@
 // 共用建筑构件。一个区域按实体和双面字牌合批。box 用底面标高；牌的朝向以 +z 为零。
-import {kitchen} from './retail_food.js?v=933';
+import {kitchen} from './retail_food.js?v=934';
 
 export function fitout(T, parent, name, base) {
   const root = new T.Group(), k = kitchen(T), {box:b, tube:t, oval:o} = k;

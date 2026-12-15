@@ -1,5 +1,6 @@
+import {plazaTree,fromSongen,newSquare} from './xmu_grounds.js?v=934';
 // 思明校区。以现存 OSM 建筑和北向路网为锚点，地面逐点贴合 DEM。
-import {campusDetails} from './campus_yard.js?v=933';
+import {campusDetails} from './campus_yard.js?v=934';
 export function university(ctx){
   const A=ctx.atlas, land=ctx.grounds;
   const route=[
@@ -18,6 +19,16 @@ export function university(ctx){
     return land.site('xmu_'+name,name,X,Z,225,216,q=>{
       const {box:b,tube:t,sign,y,tree,lamp,bench,person,act,stop,plant,oval:o}=q;
       campusDetails(q,name);
+      if(name==='嘉庚学园'&&newSquare){
+        // 留出中轴与台阶，湖边拍照、路口等人、两旁坐读。
+        for(const [u,v,ry,k,sit] of [[51,13,-1.77,8],[52,13.67,-1.9,1],[48,-9,1.65,6],
+          [81,-16,-.44,7],[82,-17.3,-2.74,2],[95,11,1.26,3],[95.7,10.16,1.1,6],
+          [63,47.32,Math.PI,7,true],[73.5,-47.32,0,4,true],[74.4,-47.32,0,2,true],
+          [41.3,25.7,-.8,11],[42,26.45,-1.4,9],[71,5.1,1.74,10]]){
+          const [a,d]=fromSongen(u,v),x=a-X,z=d-Z;
+          person(x,z,k,ry-.4014,!!sit,y(x,z)+.226);
+        }
+      }
       function marker(x,z,title,sub,rot=0){
         const h=y(x,z),c=Math.cos(rot),s=Math.sin(rot);
         for(const d of [-1,1])b(x+d*c*1.48,h-.26,z-d*s*1.48,.15,2.83,.17,'#934137',rot);
@@ -35,7 +46,7 @@ export function university(ctx){
         for(const sd of [1,-1]){
           for(let i=0;i<d-3;i+=10){
             const [x,z]=at(i,w*sd),h=y(x,z);
-            if(h<.55||ctx.blockedB?.(x+X,z+Z,h)||ctx.keepCampusClear?.(x+X,z+Z))continue;
+            if(plazaTree(x+X,z+Z)||h<.55||ctx.blockedB?.(x+X,z+Z,h)||ctx.keepCampusClear?.(x+X,z+Z))continue;
             if(i%40===10){
               lamp(x,z,4.6);
               b(x,h+2.47,z,.81,1.6,.09,'#af3b32',rot);
@@ -54,7 +65,7 @@ export function university(ctx){
             }
             for(let k=0;k<5;k++){
               const [u,v]=at(i+k*1.6,w*sd+sd*1.64);
-              if(ctx.keepCampusClear?.(u+X,v+Z))continue;
+              if(plazaTree(u+X,v+Z)||ctx.keepCampusClear?.(u+X,v+Z))continue;
               b(u,y(u,v)-.21,v,1.31,.53,1.62,k%2?'#67a055':'#4d905d',rot);
               if(k%2===0)o(u,y(u,v)+.41,v,.54,.31,.61,k?'#d85067':'#e68878',6);
             }
@@ -117,7 +128,7 @@ export function university(ctx){
   district('群贤校道',8,347,[[-131,355,-24,396,7.5],[-35,417,83,468,7],[-123,210,-131,299,6]],
     [[-167,348,'群贤校门','群贤楼群   →   嘉庚楼群',-1.33],[-113,313,'大南校门','图书馆   ·   芙蓉湖',-1.26],[-23,406,'群贤楼群','校史   ·   演武场']], [[-99,341,'百年校史  ·  志愿服务站',0]]);
   district('嘉庚学园',239,306,[[124,237,213,238,6],[264,228,171,466,7.9],[323,245,236,455,6.4]],
-    [[183,234,'图书馆','地方文献阅览室'],[298,354,'颂恩楼','嘉庚三   ·   阶梯教室',1.18],[251,408,'嘉庚三','阶梯教室',1.1]],[[306,340,'建筑学社  ·  嘉庚印象',1]]);
+    [[183,234,'图书馆','地方文献阅览室'],[313,351,'颂恩楼','嘉庚三   ·   阶梯教室',1.18],[251,408,'嘉庚三','阶梯教室',1.1]],[[307,327,'建筑学社  ·  嘉庚印象',1]]);
   district('芙蓉生活区',507,466,[[410,559,525,578,6.4],[533,309,558,487,6.3],[312,474,452,490,7],[501,614,609,592,5.8]],
     [[447,555,'芙蓉宿舍','南光餐厅  →',3.13],[491,607,'南光餐厅','餐厅   ·   生活服务'],[529,419,'芙蓉二','宿舍区',-1.58],[368,488,'芙蓉湖','湖畔散步   ·   看黑天鹅']],[[405,540,'社团招新  ·  湖畔研习会',2]]);
   district('上弦场',289,733,[[131,766,242,709,6],[297,707,431,725,5.5],[146,810,412,839,6.2]],

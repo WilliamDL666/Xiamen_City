@@ -1,3 +1,4 @@
+import {plazaTree} from './xmu_grounds.js?v=934';
 // 思明校区。建南楼群与上弦场实景 https://news.xmu.edu.cn/info/1811/481661.htm
 // 原模型的窗洞、梁柱和台基为基准。新增饰面、红木窗棂和石檐，不重叠原来的碰撞墙。
 const legacy=new URLSearchParams(location.search).has('oldxmudetail');
@@ -147,7 +148,7 @@ function lakeGarden(ctx){
       const t=(next-walked)/len,x=ax+t*dx-cx,z=az+t*dz-cz;
       const d=Math.hypot(x,z)||1,ox=x/d,oz=z/d;
       const u=x+ox*1.45,v=z+oz*1.45,ground=ctx.ground(cx+u,cz+v);
-      if(ground>level+.2&&ground<level+2.2){
+      if(!plazaTree(cx+u,cz+v)&&ground>level+.2&&ground<level+2.2){
         if(Math.floor(next/11)%3===0){
           // 柳条落在树冠边沿，离开天鹅及投喂点。
           box(u,ground+2.1,v,.31,4.3,.34,'#775642',ang);

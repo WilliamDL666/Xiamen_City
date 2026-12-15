@@ -1,7 +1,7 @@
 // 厦门单人网页游戏 · Three.js 场景上的中文 DOM 面板。桌面键盘、手机触控共用一份商品表。
 // 保留游戏的奶油白、橙色、深墨线和原有静音策略。商品画使用仓库原图与按实际穿戴颜色绘制的矢量小样。
-import {itemArt} from './item_art.js?v=933';
-import {shopArt} from './scene_icons.js?v=933';
+import {itemArt} from './item_art.js?v=934';
+import {shopArt} from './scene_icons.js?v=934';
 export const catalogOn=!new URLSearchParams(globalThis.location?.search).has('oldmall917');
 const categories={
   hotpot:'火锅',hotpot2:'火锅',seafood:'闽菜',food:'小吃',bbq:'烤肉',tea:'茶楼',nw:'西北菜',cafe:'咖啡',burger:'快餐',

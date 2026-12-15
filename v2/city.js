@@ -1,14 +1,15 @@
-import {classicHarbour,neighbourhood,quietHours,roadLight} from './harbour_lights.js?v=933';
-import {profile,roofline} from './roof_profiles.js?v=933';
-import {streetDetail} from './street_detail.js?v=933';
-import {jianyeLot,addJianye} from './jianyelu.js?v=933';
-import {paintSurface, paintLevel} from './anime.js?v=933';
+import {plazaTree} from './xmu_grounds.js?v=934';
+import {classicHarbour,neighbourhood,quietHours,roadLight} from './harbour_lights.js?v=934';
+import {profile,roofline} from './roof_profiles.js?v=934';
+import {streetDetail} from './street_detail.js?v=934';
+import {jianyeLot,addJianye} from './jianyelu.js?v=934';
+import {paintSurface, paintLevel} from './anime.js?v=934';
 // 城市：按 256 米一块读数据，造地形（路面/人行道/绿地画进地块贴图）、楼（自动立面）、标线、斑马线、树、路灯
-import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=933';
+import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=934';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeResBld} from './resbld.js?v=933';
-import {roadPaint} from './road_paint.js?v=933';
-import {fixBld, extraBld} from './city_hfix.js?v=933';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
+import {makeResBld} from './resbld.js?v=934';
+import {roadPaint} from './road_paint.js?v=934';
+import {fixBld, extraBld} from './city_hfix.js?v=934';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
 
 export async function makeCity(ctx) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL, TL, MAXANI} = ctx;
@@ -1182,7 +1183,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     const out = [];
     const byT = [[], [], [], []];
     for (const t of d.t || []) {
-      if (ctx.noTree && ctx.noTree(t[0], t[1], t[3] * (t[2] === 0 ? 1.1 : 1))) continue;   // 室内（商场里）、桥面投影外扩 3 米 + 树冠半径内不长树（第三个参数：树的缩放）
+      if (plazaTree(t[0],t[1]) || (ctx.noTree && ctx.noTree(t[0], t[1], t[3] * (t[2] === 0 ? 1.1 : 1)))) continue;   // 室内（商场里）、桥面投影外扩 3 米 + 树冠半径内不长树（第三个参数：树的缩放）
       // 类型：0 林地，1 行道树，2 公园，3 椰子
       const ty = treeKind(t);
       // 远景三类阔叶树共用同一套几何和材质，合批后仍按原种类缩放。
@@ -1218,7 +1219,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   // ================= 水面（湖、池塘） =================
   // 湖：比海暗一点、偏绿，浪小，岸边按水深变浅
   const lakeMat = ctx.waterMat ? ctx.waterMat({lake: true, deep: [.02, .075, .085], shallow: [.07, .16, .13], amp: .12, foam: 0, graze: .5})   /* 生图建模 风景第 3 步：湖水从发暗的灰绿调成亮一些的蓝绿，平视倒影 0.28 → 0.5 */ : new THREE.MeshStandardMaterial({color: '#2c4f52', roughness: .05});
-  import('./lake_edge.js?v=933').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
+  import('./lake_edge.js?v=934').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
   function buildWater(d) {
     const geos = [];
     for (const [lvl, r] of d.water || []) {
@@ -1264,7 +1265,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
         // 第 4 个参数：高度（米，玩法设计的「跳过矮障碍」按它判断能不能跳）——按 street.js 里画出来的样子：树干到树冠 6 米 × 缩放、路灯 9.5 米、路牌 3 米；
         // 垃圾桶 1.1、长椅靠背 0.95、路桩 0.95、消防栓 0.8 米（含 0.15 米路缘）
         const FH = {sign: 3.0, bin: 1.1, bench: .95, bollard: .95, hydrant: .8};
-        for (const t of d.t || []) if (!(ctx.noTree && ctx.noTree(t[0], t[1], t[3] * (t[2] === 0 ? 1.1 : 1)))) ctx.addObs(t[0], t[1], (t[2] === 3 ? .28 : .34) * Math.min(1.6, t[3] || 1), 6 * (t[3] || 1));
+        for (const t of d.t || []) if (!plazaTree(t[0],t[1]) && !(ctx.noTree && ctx.noTree(t[0], t[1], t[3] * (t[2] === 0 ? 1.1 : 1)))) ctx.addObs(t[0], t[1], (t[2] === 3 ? .28 : .34) * Math.min(1.6, t[3] || 1), 6 * (t[3] || 1));
         for (const [x, z] of d.l || []) if (!(ctx.deckOver && ctx.deckOver(x, z)) && !(ctx.noProp && ctx.noProp(x, z))) ctx.addObs(x, z, .24, 9.5);
         for (const f of d.fu || []) if (!(ctx.deckOver && ctx.deckOver(f[0], f[1])) && !(ctx.noProp && ctx.noProp(f[0], f[1]))) ctx.addObs(f[0], f[1], .45, FH[f[2]] ?? 1.1);
       }
