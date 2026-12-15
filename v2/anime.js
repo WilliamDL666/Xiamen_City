@@ -1,5 +1,5 @@
-import {cityGroves} from './anime_foliage.js?v=937';
-import {dressArcades} from './anime_arcades.js?v=937';
+import {cityGroves} from './anime_foliage.js?v=938';
+import {dressArcades} from './anime_arcades.js?v=938';
 
 // 在树本身的坐标中采样叶簇。两层叶片共用一张瓦片，无逐叶物体，镜头旋转时纹理跟随树冠。
 function leafStamps(ctx) {
@@ -37,8 +37,8 @@ function leafStamps(ctx) {
 
 // 晴空动画。建筑共享材质在这里登记一次，沿用城市原有的分块、实例和阴影。
 // 只有第一次启用时才改编译钩子、请求贴图。切回 hd/像素/沙盘后权重归零。
-import {setJianye} from './jianyelu.js?v=937';
-import {moonSky,afterDark} from './anime_night.js?v=937';
+import {setJianye} from './jianyelu.js?v=938';
+import {moonSky,afterDark} from './anime_night.js?v=938';
 const legacyNight=new URLSearchParams(location.search).has('oldnight');
 const painters = new WeakMap();
 function painter(scene) {
@@ -253,6 +253,9 @@ const paintKinds = {
     jade=mix(jade,vec3(.307,.542,.074),smoothstep(.373,.574,light+.05*N.y));
     jade*=.33+.93*stipple;
     jade+=vec3(.282,.321,.05)*smoothstep(.71,.96,stamp.g)*smoothstep(.26,.66,light);
+    #ifdef ISLAND_BLOSSOMS
+      jade=inBloom(jade,stamp,smoothstep(-.33,.76,light),0.);
+    #endif
     ink=mix(outgoingLight,jade*(.86+base.g*1.04),.94*smoothstep(.0,.035,base.g-base.r));
   `,
   water: `
@@ -400,7 +403,7 @@ export function setupPaint(ctx,sky) {
       p.started=true;
       const loader=new T.TextureLoader();
       for (const [index,name] of ['summer','sunset'].entries()) {
-        loader.load('../assets/textures/anime/'+name+'.webp?v=937', t=>{
+        loader.load('../assets/textures/anime/'+name+'.webp?v=938', t=>{
           t.colorSpace=T.SRGBColorSpace;
           t.wrapS=T.MirroredRepeatWrapping;
           tex[index]=t;

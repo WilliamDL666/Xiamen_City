@@ -1,6 +1,6 @@
-import {fitout} from './arcade_kit.js?v=937';
-import {glazing,tileFloor} from './atrium_finish.js?v=937';
-import {makeFolk} from './toyfolk.js?v=937';
+import {fitout} from './arcade_kit.js?v=938';
+import {glazing,tileFloor} from './atrium_finish.js?v=938';
+import {makeFolk} from './toyfolk.js?v=938';
 const TAU=Math.PI*2,half=Math.PI*.5,brass='#bf985c',slate='#30383f',pearl='#f7f1df',milk='#fff5d2';
 function hoop(q,x,y,z,r,col,w=.063,n=48){
   for(let i=0;i<n;i++){

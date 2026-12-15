@@ -1,4 +1,4 @@
-import {classicHarbour,harbourWall} from './harbour_lights.js?v=937';
+import {classicHarbour,harbourWall} from './harbour_lights.js?v=938';
 // 夜色单独混合。白天的分色依赖太阳直射，夜里改用窗户遮罩、檐线和原路灯图。
 // 原有天空仍负责雾、雨、闪电和流星，晴朗时才绘制月光云层。
 export const moonSky = `
@@ -104,13 +104,17 @@ const night={
   `,
   canopy:moon+`
     // 三个方向混合取样，避免沿视线平行的叶片被拉成直条。
-    float a=smoothstep(.206,.717,leafColor().r);
+    vec3 nightStamp=leafColor();
+    float a=smoothstep(.206,.717,nightStamp.r);
     float leaf=smoothstep(.0,.034,diffuseColor.g-diffuseColor.r);
     float warm=smoothstep(.15,.84,-N.y*.65+N.z*.18+a*.45);
     vec3 jade=mix(vec3(.003,.016,.039),vec3(.009,.077,.084),key);
     jade=mix(jade,vec3(.285,.214,.022),warm*.39);
     jade*=.27+.97*a;
     jade+=vec3(.94,.625,.068)*smoothstep(.78,.98,a)*warm;
+    #ifdef ISLAND_BLOSSOMS
+      jade=inBloom(jade,nightStamp,.31*key+.44*warm,1.);
+    #endif
     ink=mix(outgoingLight,jade,leaf);
   `,
   pavement:moon+`

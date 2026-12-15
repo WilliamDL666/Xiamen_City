@@ -1,16 +1,17 @@
-import {plazaTree} from './xmu_grounds.js?v=937';
-import {classicHarbour,neighbourhood,quietHours,roadLight} from './harbour_lights.js?v=937';
-import {islandLot,recede,blockTint,cornice,roofCourt} from './island_blocks.js?v=937';
-import {profile,roofline} from './roof_profiles.js?v=937';
-import {streetDetail} from './street_detail.js?v=937';
-import {jianyeLot,addJianye} from './jianyelu.js?v=937';
-import {paintSurface, paintLevel} from './anime.js?v=937';
+import {plazaTree} from './xmu_grounds.js?v=938';
+import {classicHarbour,neighbourhood,quietHours,roadLight} from './harbour_lights.js?v=938';
+import {islandLot,recede,blockTint,cornice,roofCourt} from './island_blocks.js?v=938';
+import {profile,roofline} from './roof_profiles.js?v=938';
+import {installFlowerStreets,crownForks} from './island_bloom.js?v=938';
+import {streetDetail} from './street_detail.js?v=938';
+import {jianyeLot,addJianye} from './jianyelu.js?v=938';
+import {paintSurface, paintLevel} from './anime.js?v=938';
 // 城市：按 256 米一块读数据，造地形（路面/人行道/绿地画进地块贴图）、楼（自动立面）、标线、斑马线、树、路灯
-import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=937';
+import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=938';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeResBld} from './resbld.js?v=937';
-import {roadPaint} from './road_paint.js?v=937';
-import {fixBld, extraBld} from './city_hfix.js?v=937';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
+import {makeResBld} from './resbld.js?v=938';
+import {roadPaint} from './road_paint.js?v=938';
+import {fixBld, extraBld} from './city_hfix.js?v=938';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
 
 export async function makeCity(ctx) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL, TL, MAXANI} = ctx;
@@ -1147,6 +1148,15 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     {leaf: mergeGeometries([ball(1.9, 0, 6.2, 0), ball(1.7, 1.5, 4.9, .3), ball(1.7, -1.3, 5.0, .9), ball(1.6, .2, 4.8, -1.5)]), bark: trunk(4.6, .3, .2)},
     {leaf: mergeGeometries([ball(1.9, 0, 6.0, 0, 1, 1.55, 1), ball(1.2, 0, 3.9, 0)]), bark: trunk(3.6, .28, .2)},
   ];
+  if(refinedStreet){
+    // 用四枚低模小冠分散球形边沿，等量替换一个大冠，仍共用原来的街树材质。
+    const tree=TREEV[1];tree.bark.dispose();tree.leaf.dispose();
+    const cluster=(r,x,y,z)=>{const g=new THREE.IcosahedronGeometry(r,0);g.scale(1,.79,1);g.translate(x,y,z);g.deleteAttribute('uv');return g;};
+    tree.bark=crownForks(THREE,mergeGeometries);
+    tree.leaf=mergeGeometries([ball(2.03,.15,6.13,-.19,1.03,.87),ball(1.66,1.47,4.99,.31,1,.81),
+      ball(1.74,-1.31,5.07,.94,1,.85),cluster(1.69,.041,4.87,-1.61),
+      cluster(1.12,-1.77,5.61,-.46),cluster(1.07,.48,4.79,1.61),cluster(.987,1.87,5.76,-.91)]);
+  }
   if(refinedStreet)for(const v of TREEV)leafShade(THREE,v.leaf,3,5.1,.107);
   const leafMat = new THREE.MeshStandardMaterial({roughness: refinedStreet ? .8 : .72,vertexColors:refinedStreet,color:refinedStreet?'#588349':'#3a962a'});   // 玩具风：哑光亮绿，没有树叶贴图
   const barkMat = new THREE.MeshStandardMaterial({color: '#6a5442', roughness: .85});
@@ -1216,6 +1226,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   const lampFar = refinedStreet ? lampBatch(THREE, mergeGeometries, farLampGeo, farHeadGeo) : farLampGeo;
   const tmpO = new THREE.Object3D();
   const treeKind = t => t[2] === 3 ? 3 : t[2] === 1 ? 1 : t[2] === 2 ? (Math.floor(hsh(t[0], t[1]) * 3)) : (hsh(t[0], t[1]) < .5 ? 0 : 2);
+  const blossom=refinedStreet&&!/[?&]oldflowers\b/.test(location.search) ? installFlowerStreets(ctx,[leafMat,farLeafMat]) : null;
   function buildTrees(d, near) {
     const batchFar = refinedStreet && !near;
     const out = [];
@@ -1237,6 +1248,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
         tmpO.position.set(t[0], ground(t[0], t[1]) - .1, t[1]); tmpO.rotation.set(0, hsh(t[1], t[0]) * 6.28, 0); const s = t[3] * ((batchFar ? treeKind(t) : ty) === 0 ? 1.1 : 1); tmpO.scale.set(s, s, s); tmpO.updateMatrix();
         im1?.setMatrixAt(k, tmpO.matrix); im2.setMatrixAt(k, tmpO.matrix);
         const c = new THREE.Color().setHSL(.25 + hsh(t[0], 5) * .07, .35 + hsh(t[1], 3) * .2, .75 + hsh(t[0], t[1]) * .25);
+        if(blossom&&ty!==3)c.b+=2*blossom(t,hsh(t[1]+43,t[0]));
         im2.setColorAt(k, c);
       });
       if (im1) {im1.castShadow = im1.userData.tree = true; out.push(im1);}
@@ -1257,7 +1269,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   // ================= 水面（湖、池塘） =================
   // 湖：比海暗一点、偏绿，浪小，岸边按水深变浅
   const lakeMat = ctx.waterMat ? ctx.waterMat({lake: true, deep: [.02, .075, .085], shallow: [.07, .16, .13], amp: .12, foam: 0, graze: .5})   /* 生图建模 风景第 3 步：湖水从发暗的灰绿调成亮一些的蓝绿，平视倒影 0.28 → 0.5 */ : new THREE.MeshStandardMaterial({color: '#2c4f52', roughness: .05});
-  import('./lake_edge.js?v=937').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
+  import('./lake_edge.js?v=938').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
   function buildWater(d) {
     const geos = [];
     for (const [lvl, r] of d.water || []) {
