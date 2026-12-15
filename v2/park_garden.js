@@ -1,6 +1,7 @@
 // 三园游线按方特公开导览中的主题组合缩尺编排，项目 id 与既有存档保持一致。
 // 每个项目独立指定场地位置、体量，入口朝向从最近的主游线推导。
 // https://xiamen.fangte.com/dreamland/ParkMap  https://xiamen.fangte.com/oriental/RoutesService
+import {fairOpen,fairLots} from './park_fair.js?v=921';
 const layouts=[
   {
     W:250,D:209,
@@ -149,9 +150,11 @@ export function landscape(q,n,plan){
     }
   });
   // 桥下水系、岸边小树和跨街花带之间留出可辨认的通行带。
-  const clear=(x,z,r)=>
+  const free=(x,z,r)=>
     Math.abs(x)<W-r&&Math.abs(z)<D-r&&z<D-29&&!pool(water,x,z,r)&&
     !points.some(p=>hypot(x-p.x,z-p.z)<p.s*24+r)&&!walks(plan,x,z,r);
+  plan.lots=fairOpen?fairLots(plan,free):[];
+  const clear=(x,z,r)=>free(x,z,r)&&!plan.lots.some(([a,b,,R])=>hypot(a-x,b-z)<R+r);
   for(let i=0;i<ring.length-1;i++){
     const [x,z]=ring[i],[u,v]=ring[i+1],a=Math.atan2(z-v,u-x),s=i%2?1:-1;
     const [X,Z]=at(x,z,a,0,s*(7.87+1.3*cos(i*4)));
@@ -235,6 +238,7 @@ export function highStreet(q,n,{D,quarter}){
     }
     for(let j=0;j<5;j++){
       const z=D-24-j*5.53,x=side*(11+j*.8);
+      if(fairOpen)continue;
       if(j%2)q.lamp(x,z,5);else q.plant(x,0,z,1.7);
       if(j===0||j===3)q.bench(x,0,z+2,3.1,-side*1.57);
     }

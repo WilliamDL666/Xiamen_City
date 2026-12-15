@@ -1,12 +1,12 @@
 // 模型与乘员共享轨迹。只驱动玩家所在设备，不创建第二个渲染循环。
-import {backstage} from './park_details.js?v=920';
-import {fitout} from './arcade_kit.js?v=920';
-import {spire,pagoda} from './park.js?v=920';
-import {parkLand} from './park_land.js?v=920';
-import {ease,trackMotion} from './park_motion.js?v=920';
-import {storyOf,performance as indoorRide} from './park_stories.js?v=920';
+import {backstage} from './park_details.js?v=921';
+import {fitout} from './arcade_kit.js?v=921';
+import {spire,pagoda} from './park.js?v=921';
+import {parkLand} from './park_land.js?v=921';
+import {ease,trackMotion} from './park_motion.js?v=921';
+import {storyOf,performance as indoorRide} from './park_stories.js?v=921';
 export {parkLand};
-export {chute} from './park_motion.js?v=920';
+export {chute} from './park_motion.js?v=921';
 const pi=Math.PI,TAU=pi*2,{sin,cos}=Math;
 const ink='#254258',ivory='#fff6dc',gold='#ffb837',red='#d44640',aqua='#1eafc2';
 const colors=[red,'#278aca',gold,'#913d75','#29826e','#ee7237'];
@@ -135,6 +135,11 @@ export function attraction(q,d){
       if(k==='slide'&&i===5){eye.set(0,.71,.13);pitch=.18;}
       else if(k==='surf'){eye.set(0,.58,.13);pitch=i===3?-.068:-.31;}
       else {eye.set(0,water?1.029:1.37,water?.13:.05);pitch=water?.17:.123;}
+      if(d.railTrim){
+        const rush=small?0:game?.rush||0;
+        eye.set(0,1.368-.028*rush,.02);
+        pitch=(name==='时空穿梭'?.29:.168)+.043*rush;
+      }
       if(name==='情侣飞车')root.rotateZ(.38*sin(u*TAU*3));
     }else if(k==='tower'){
       const lift=ease(u/.16)-.73*ease((u-.24)/.155)+.55*ease((u-.407)/.155)-.72*ease((u-.65)/.129)+.22*ease((u-.8)/.079)-.32*ease((u-.89)/.105);
@@ -344,7 +349,12 @@ export function activities(ctx){
     g.roll=surf?sin(pi*g.jump):0;
     d.model.pose(u,g.roll,true);
     cam.rotateY(g.yaw);cam.rotateX(g.pitch);
-    const speed=Math.max(0,g.slope||0),fov=(g.comfort?68:72+speed*5);
+    const speed=g.rush??Math.max(0,g.slope||0);
+    const fov=g.comfort?68:g.rush==null?72+speed*5:68+speed*15;
+    if(g.rush!=null){
+      const stage=g.reversing?'倒行':g.slope>.6?'俯冲':g.slope<-.55?'爬升':speed>.74?'加速':'沿轨滑行';
+      g.caption=stage+' · '+Math.ceil(g.duration-t)+' 秒';
+    }
     if(Math.abs(cam.fov-fov)>.08){cam.fov=fov;cam.updateProjectionMatrix();}
     cam.updateMatrixWorld();
     g.splash?.animate(g);

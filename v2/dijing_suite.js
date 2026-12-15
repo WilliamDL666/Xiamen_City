@@ -1,7 +1,7 @@
-import {club} from './dijing_club.js?v=920';
-import {skyHome, studio, living, stations} from './dijing_living.js?v=920';
-import {kitchen} from './retail_food.js?v=920';
-import {inlay} from './interior_inlay.js?v=920';
+import {club} from './dijing_club.js?v=921';
+import {skyHome, studio, living, stations} from './dijing_living.js?v=921';
+import {kitchen} from './retail_food.js?v=921';
+import {inlay} from './interior_inlay.js?v=921';
 
 // 两层分批，沿用房间局部坐标、原有家具触发器与镜面。进楼前只登记橱柜碰撞。
 export function detailRooms({ctx,G,THREE:T,Yf,U0,UC,HH,ht,R,hs,LZ,KX,DX,DZ,RTX,RTZ,TTX,TTZ,TBX,TBZ,BDZ,px0,px1,pz0,pz1,blk}) {

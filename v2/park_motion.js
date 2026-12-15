@@ -1,4 +1,6 @@
-import {fitout} from './arcade_kit.js?v=920';
+import {fitout} from './arcade_kit.js?v=921';
+import {fairOpen} from './park_fair.js?v=921';
+import {leadCar,coasterDetail,gravity} from './park_coaster.js?v=921';
 // 设备按本地 +Z 行进。车、轨枕、排水槽和乘员共用一列连续的轨道标架。
 // 尺度与速度适配园区用地，不把公开资料没有提供的轨道数据当作测量结果。
 const {sin,cos,PI:pi}=Math,tau=2*pi,ink='#214053',cream='#fff3d7',gold='#f9b94d',oak='#906240';
@@ -37,6 +39,17 @@ function layout(d){
     progress=polar?timeline([[0,.204],[.208,0],[.5,.63,1.87],[.627,1],[.926,.28,-2],[1,.204]]):
       timeline([[0,0],[.11,.103,1.95],[.31,.418,1.24],[.55,.846,1.96],[.632,1],[.93,.074,-1.92],[1,0]]);
     roll=u=>race?tau*ease((u-.475)/.32):-.58*sin(pi*clamp((u-.63)/.171));
+    if(fairOpen){
+      // 进圈前直线加速，翻到环顶放慢。极地快车先倒退爬升，再冲出发射段。
+      progress=polar?timeline([[0,.222],[.201,0],[.336,.229,2.44],[.464,.412,1.12],
+        [.558,.618,2.62],[.676,.903,1.43],[.72,1],[.796,.835,-3],[.932,.31,-2.15],[1,.222]]):
+        timeline([[0,0],[.042,.009,.35],[.104,.121,2.75],[.205,.327,1.02],[.294,.474,2.37],
+          [.465,.778,1.7],[.52,.898,2.44],[.609,1],[.662,.917,-2.67],[.912,.088,-2.74],[1,0]]);
+      roll=race?u=>tau*(ease((u-.487)/.22)+ease((u-.71)/.186)):
+        u=>-.78*sin(pi*clamp((u-.56)/.17))-tau*ease((u-.73)/.158);
+      // 环线双轨错开。内环轨顶留出返程车辆的高度。
+      for(const p of nodes)if(p[0]<-5.47)p[0]=-11.66+1.19*(p[0]+10);
+    }
   }else if(slide){
     loop=false;
     progress=timeline([[0,0],[.15,.063,.89],[.88,.93,1.25],[1,1]]);
@@ -97,18 +110,32 @@ export function trackMotion(q,d,m){
   const {nodes,loop,progress,roll,hang,wood,snow,river,polar,race,raft,surf,slide}=layout(d);
   const water=raft||slide||surf,tube=q.tube,box=q.box;
   const path=new T.CatmullRomCurve3(nodes.map(a=>new T.Vector3(...a)),loop);
-  const count=race||polar||river||slide?136:80,pts=path.getSpacedPoints(count);
+  const premium=fairOpen&&!water;
+  if(premium)path.arcLengthDivisions=720;
+  const count=premium?(polar||race?200:144):race||polar||river||slide?136:80,pts=path.getSpacedPoints(count);
+  const travel=premium&&(wood||hang||snow)?gravity(pts):progress;
+  const launch=premium&&(race||polar);
   const matrix=new T.Matrix4(),axis=new T.Vector3(0,1,0);
   const frames=pts.map((p,j)=>{
     const u=j/count,dir=path.getTangentAt(u);
     // 环内轨道接近垂直时，始终以环的侧轴构架，避免车厢和人眼翻转。
     const side=(race||polar)&&p.x<-5.41?new T.Vector3(1,0,0).addScaledVector(dir,-dir.x).normalize():
       new T.Vector3().crossVectors(axis,dir).normalize();
+    // 环后直线段平滑衔接水平标架。垂直冲顶时保留车头朝向，避免突然翻身。
+    if(launch&&p.x>=-6.4&&p.x<-5.41&&dir.z>.4){
+      side.lerp(new T.Vector3().crossVectors(axis,dir).normalize(),ease((p.x+6.4)/.99)).normalize();
+    }
     side.applyAxisAngle(dir,roll(u));
     const up=new T.Vector3().crossVectors(dir,side);
     return {rot:new T.Quaternion().setFromRotationMatrix(matrix.makeBasis(side,up,dir)),
       at:(a,h)=>[x+p.x+a*side.x+h*up.x,p.y+a*side.y+h*up.y,z+p.z+a*side.z+h*up.z]};
   });
+  if(premium){
+    leadCar(m,c,hang,wood);
+    const mesh=coasterDetail(q,d,frames,pts,{race,polar,wood,hang,snow});
+    // 放进该项目原有的近景批次，远景不单独绘制近景细件。
+    d.railTrim=mesh;
+  }
   if(water&&!d.channel)tube(x,.06,z,16.46,.33,'#42c6ce',42);
   if(!surf)for(let j=0;j<count;j++){
     const f=frames[j],g=frames[j+1],p=pts[j],u=j/count;
@@ -120,7 +147,7 @@ export function trackMotion(q,d,m){
       }
       if(j%(wood?2:6)===0){
         if(polar||race){
-          if((p.y>12&&p.x>0)||p.y<3.4){
+          if(launch?p.y>10&&p.x>0||p.y<2.44||p.y>=5&&p.x<-10&&p.z<-8:(p.y>12&&p.x>0)||p.y<3.4){
             const side=p.x<0?-1:1;
             bar([x+p.x+side*2.62,0,z+p.z],f.at(side*.9,0),.156,ink);
           }
@@ -256,6 +283,10 @@ export function trackMotion(q,d,m){
   }else if(water){
     m.turn(0,.06,0,[[.56,0,ink],[.85,.065,gold],[1.03,.36,gold],[.92,.51,cream],[.72,.5,c],[.61,.26,ink]],20,1.24);
     for(const s of [-1,1])m.beam(.61*s,.39,.3,.56*s,.61,.7,.053,ink);
+  }else if(premium&&hang){
+    m.box(0,.351,-.18,1.5,.19,.63,ink);
+    m.box(0,1.55,-.39,1.4,.23,.31,c);
+    for(const s of [-1,1])m.beam(.63*s,.41,-.42,.69*s,1.73,-.39,.117,c);
   }else{
     m.box(0,.12,0,1.72,.28,2.28,c);
     for(const s of [-1,1]){
@@ -284,7 +315,7 @@ export function trackMotion(q,d,m){
       root.position.set(x+(game?.swim||0),.62+buoy+.42*lean,z+(i===3?3.8+4.52*cos(u*tau):4.91+2.23*cos(u*tau)));
       root.rotation.set(0,pi+.18*sin(a*.19),.034*sin(a));return;
     }
-    const f=progress(u)*count,j=Math.min(count-1,Math.floor(f));
+    const f=travel(u)*count,j=Math.min(count-1,Math.floor(f));
     const v=path.getPointAt(f/count);
     root.position.set(x+v.x,v.y,z+v.z);
     root.quaternion.copy(frames[j].rot).slerp(frames[j+1].rot,f-j);
@@ -299,7 +330,18 @@ export function trackMotion(q,d,m){
     if(!water&&!polar&&!race&&!wood&&!hang)root.rotateZ(.12*sin(u*4*pi));
     if(water)root.rotateZ(.062*sin(21*u)+.054*lean);
     if(raft)root.rotateY(.17*sin(19*u));
-    if(game)game.slope=-fwd.y;
+    if(game){
+      if(premium){
+        // 根据弧长实际改变量改变声响和视角，倒退时减速、过顶和反转都能被感知。
+        const from=travel(Math.max(u-.003,0)),to=travel(Math.min(u+.003,1));
+        const rush=game.rush=clamp(Math.abs(to-from)/.015);
+        game.reversing=to<from;
+        game.slope=fwd.y*(game.reversing?1:-1);
+        if(!game.comfort){
+          root.translateY(.006*rush*sin(2*pi*count*travel(u)));
+        }
+      }else game.slope=-fwd.y;
+    }
   }
   return pose;
 }

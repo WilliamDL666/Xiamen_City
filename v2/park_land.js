@@ -1,7 +1,8 @@
-import {attraction} from './park_rides.js?v=920';
-import {spire,pagoda} from './park.js?v=920';
-import {fitout} from './arcade_kit.js?v=920';
-import {groundsPlan,landscape,highStreet,installBanks} from './park_garden.js?v=920';
+import {fairOpen,streetFood,shadeLine} from './park_fair.js?v=921';
+import {attraction} from './park_rides.js?v=921';
+import {spire,pagoda} from './park.js?v=921';
+import {fitout} from './arcade_kit.js?v=921';
+import {groundsPlan,landscape,highStreet,installBanks} from './park_garden.js?v=921';
 const pi=Math.PI,TAU=pi*2,{sin,cos}=Math;
 const ink='#254258',ivory='#fff6dc',gold='#ffb837',red='#d44640',aqua='#1eafc2';
 const colors=[red,'#278aca',gold,'#913d75','#29826e','#ee7237'];
@@ -9,6 +10,7 @@ function promenade(q,n,plan){
   const {box:b,person,stop}=q,{D}=plan;
   landscape(q,n,plan);
   highStreet(q,n,plan);
+  streetFood(q,n,plan);
   lakeLandmark(q,n);
   for(let i=-7;i<=7;i++){
     if(!i)continue;
@@ -93,6 +95,7 @@ function garden(q,d){
       const a=x+s*(4.16+j*1.98),v=z+24.6;
       b(a,.06,v,1.95,.026,.64,j%2?ivory:c);
     }
+    if(fairOpen&&s<0)continue;
     const u=x+s*9.63;
     b(u,.12,z+17.86,.14,4.89,.14,ink);
     b(u,2.32,z+17.86,1.12,2.63,.13,temple?'#822423':c);
@@ -180,7 +183,7 @@ function venue(q,d,n,decor){
   q.act(ex,ez,name+'　·　开始体验',()=>q.ctx.parks.play(d),4.42);
   q.s.actions.at(-1).yaw=yaw;
   person(-4.68,18.1,i%6,.2);person(5.73,18,4+i%9,-.35);
-  queue(kit,local);garden(kit,local);
+  shadeLine(kit,local);queue(kit,local);garden(kit,local);
   local.model=d.model=attraction(kit,local);decor?.(kit,local);
   const first=kit.root.children.length;
   kit.flush();d.shell=kit.root.children[first];d.group=kit.root;
@@ -222,7 +225,7 @@ export function parkLand(ctx,n,entries,decor){
   ctx.blockers.push((x,z,y)=>{
     if(!site.active||Math.abs(y-site.Y)>6)return false;
     x-=site.X;z-=site.Z;
-    return list.some(d=>Math.abs(x-d.x)<40&&Math.abs(z-d.z)<40&&d.block(x,z));
+    return site.cartWalls?.some(f=>f(x,z))||list.some(d=>Math.abs(x-d.x)<40&&Math.abs(z-d.z)<40&&d.block(x,z));
   });
   for(const [i,[title,k,m='星月云']] of entries.entries()){
     list.push({i,...plan.points[i],k,site,name:title,motifs:Array.from(m),key:'ft_'+n+'_'+i,park:n,c:colors[(i+n)%6]});
@@ -231,7 +234,9 @@ export function parkLand(ctx,n,entries,decor){
     p.keep();
     const visited=list.filter(d=>A.state[d.key+'_played']).length;
     A.menu(name+'　'+visited+' / '+list.length,'点选项目到入口，按 F 或点屏幕提示开始。',[
-      ['回三园广场',()=>p.go(-1)],...list.map(d=>[(A.state[d.key+'_played']?'✓ ':'')+d.name+(A.state[d.key]?'　最佳 '+A.state[d.key]:''),
+      ['回三园广场',()=>p.go(-1)],
+      ...(site.foodStops||[]).slice(0,2).map(f=>['餐饮 · '+f.name,()=>site.goto(...f.entry)]),
+      ...list.map(d=>[(A.state[d.key+'_played']?'✓ ':'')+d.name+(A.state[d.key]?'　最佳 '+A.state[d.key]:''),
       ()=>site.goto(...d.entry)])]);
   };
 }

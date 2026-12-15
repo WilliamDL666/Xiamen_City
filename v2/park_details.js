@@ -1,5 +1,5 @@
 // 园内近景。静态轮廓和机械结构分开，游客进入相邻街区后才绘制细节。
-import {fitout} from './arcade_kit.js?v=920';
+import {fitout} from './arcade_kit.js?v=921';
 const red='#b9353b',coral='#f87547',sun='#ffbe43',cream='#fff1cc',blue='#276bb2',mint='#27807b',ink='#22385a',oak='#994924';
 const tau=Math.PI*2,{sin,cos}=Math;
 export function backstage(q,d,m){
@@ -151,7 +151,7 @@ export function backstage(q,d,m){
       }
     }
   }
-  if(k==='rail'||k==='fly'){
+  if((k==='rail'&&!d.railTrim)||k==='fly'){
     m.box(0,.39,1.18,1.73,.26,.29,c);m.box(0,.64,1.165,1.69,.054,.36,sun);
     for(const s of [-1,1]){
       m.box(s*.84,.453,0,.108,.167,2.45,cream);
@@ -180,6 +180,7 @@ export function backstage(q,d,m){
       else o(u,2.42,v,1.21,1.44+(i===11?1.89:0),1.18,i===11?'#a4805a':i===12?(j%2?coral:'#da3761'):'#287d55',8);
     }
   }
+  if(d.railTrim)local.root.add(d.railTrim);
   local.flush();
   return local.root;
 }
