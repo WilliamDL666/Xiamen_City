@@ -1,10 +1,10 @@
 // 路人沿用原来的行走路径与远景实例。近景独立骨骼，衣服、脸型和头发取自玩家捏脸目录。
-import {impactPose} from './pedestrian_impact.js?v=925';
-import {figureMaterial,sharedFaces,streetTwin} from './street_twin.js?v=925';
-import {makeAvatarParts,randomLook} from './avatar_parts.js?v=925';
-import {pose,oldAvatar} from './avatar_rig.js?v=925';
-import {handProp,placeProp,holdUmbrella,textTarget,button,installPanelStyles,unlocked} from './people_props.js?v=925';
-import {outdoorShopEntries} from './nearby_shops.js?v=925';
+import {impactPose} from './pedestrian_impact.js?v=926';
+import {figureMaterial,sharedFaces,streetTwin} from './street_twin.js?v=926';
+import {makeAvatarParts,randomLook} from './avatar_parts.js?v=926';
+import {pose,oldAvatar} from './avatar_rig.js?v=926';
+import {handProp,placeProp,holdUmbrella,textTarget,button,installPanelStyles,unlocked} from './people_props.js?v=926';
+import {outdoorShopEntries} from './nearby_shops.js?v=926';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const STORE='xm.streetFriends.1';
@@ -116,7 +116,7 @@ function actors(ctx,looks,batches) {
       return true;
     }
     umbrella.visible=p.noWeatherUmbrella=!!p.raining;
-    bag.visible=!p.raining&&p.person%5===2&&age!=='kid';
+    bag.visible=!p.raining&&(p.bag||p.person%5===2)&&age!=='kid';
     const period=p.distance<6||talk?0:1/24;
     if(!a.then||time-a.then>=period||p.action!==a.action||a.wet!==!!p.raining){
       a.then=time;a.action=p.action;a.wet=!!p.raining;
@@ -304,7 +304,7 @@ export function streetPeople(ctx,looks,peds,posAt,batches){
     if(p!==chat.talking&&!p.raining && (clock+p.person%31)%32<.22 && clock>(p.pauseUntil||0)) {
       p.pauseUntil=clock+2.5;p.pauseKind=p.person%2?'phone':'idle';
     }
-    p.action=p===chat.talking?(p.wave>clock?'wave':'idle'):
+    p.action=p===chat.talking?(p.wave>clock?'wave':'idle'):p.atCurb?'idle':
       clock<p.pauseUntil?p.pauseKind||'idle':p.hurry?'run':'walk';
     return pool.draw(p,clock,p===chat.talking);
   }

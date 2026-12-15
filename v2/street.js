@@ -1,11 +1,12 @@
+import {streetRhythm} from './street_rhythm.js?v=926';
 // 街景：人行道抬高 + 路缘石、树池、街具、红绿灯、公交站（真实站名）、路边停车、车流、行人
-import {sharedFaces,crowdShader,distantWalker} from './street_twin.js?v=925';
-import {pedestrianImpacts} from './pedestrian_impact.js?v=925';
-import {streetPeople} from './street_people.js?v=925';
-import {refinedStreet,graniteCurb} from './street_finish.js?v=925';
+import {sharedFaces,crowdShader,distantWalker} from './street_twin.js?v=926';
+import {pedestrianImpacts} from './pedestrian_impact.js?v=926';
+import {streetPeople} from './street_people.js?v=926';
+import {refinedStreet,graniteCurb} from './street_finish.js?v=926';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=925';
-import {makeLooks} from './looks.js?v=925';
+import {makeToy} from './toy.js?v=926';
+import {makeLooks} from './looks.js?v=926';
 
 export async function makeStreet(ctx, onp) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL} = ctx;
@@ -134,6 +135,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
     const mesh = new THREE.Mesh(mergeGeometries(gs), vcMat); mesh.castShadow = true; mesh.receiveShadow = true; return mesh;
   }
   const mat4 = (x, y, z, ry, sx = 1, sy = 1, sz = 1) => {tmpO.position.set(x, y, z); tmpO.rotation.set(0, ry, 0); tmpO.scale.set(sx, sy, sz); tmpO.updateMatrix(); return tmpO.matrix.clone();};
+  const flow = streetRhythm(ctx,ST,ground);
   const lights = [];   // 红绿灯：组号决定先红还是先绿
   function furniture(c) {
     const out = [];
@@ -149,6 +151,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
     if (zs.length) {
       const P = [], HB = [], LR = [], LY = [], LG = [];
       for (const zz of zs) {
+        flow.register(zz);
         // 地编 12-03 地面道路标准化：灯杆位置由 build_world.py 定好（只立在人行道 / 隔离带上，没地方立的不立）：[x, z, a, w, 长, 有灯, 杆x, 杆z, 横臂朝向x, 横臂朝向z, 横臂长]；老数据（4 项）照原来的算法
         const [x, z, a, w] = zz; if (zz.length > 4 && !(zz[5] && zz.length > 10)) continue;
         const ux = Math.sin(a), uz = Math.cos(a), hx = -ux, hz = -uz;
@@ -189,7 +192,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   const CARG = {};
   for (const n of new Set(CARN)) {const [k, col] = CDEF[n]; const g = mergeGeometries(TOYS.bake(TOYS.vehicle(k, col))); CARG[n] = {g, mat: carMat};}
   // 生图建模（汽车第二批）：街上车流换成 assets/cars 的街车模型（street_cars.js：每款近 / 远两档实例化、BRT 高架、观光车、共享单车）；模型读好之前先用上面的玩具车
-  const SCAR = (await import('./street_cars.js?v=925')).makeStreetCars(ctx, {ST, ground});
+  const SCAR = (await import('./street_cars.js?v=926')).makeStreetCars(ctx, {ST, ground});
   Object.assign(CLEN, SCAR.CLEN);
   onp?.(.3);
   // 路边停车（每块近景）
@@ -211,7 +214,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   const startH = new Map();
   const hk = (x, z) => Math.round(x / 8) + ',' + Math.round(z / 8);
   LN.forEach((l, i) => {const [x, z] = l.p[0]; const k = hk(x, z); if (!startH.has(k)) startH.set(k, []); startH.get(k).push(i);});
-  function nextLane(l) {
+  function nextLane(l,car) {
     const [x, z] = l.p[l.p.length - 1], c = [];
     const [px, pz] = l.p[l.p.length - 2] || l.p[0];
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
@@ -220,6 +223,16 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
         // 别掉头：新车道方向和来的方向夹角 < 120°
         const [nx, nz] = q.p[Math.min(2, q.p.length - 1)], d1x = x - px, d1z = z - pz, d2x = nx - sx, d2z = nz - sz;
         if ((d1x * d2x + d1z * d2z) / ((Math.hypot(d1x, d1z) * Math.hypot(d2x, d2z)) || 1) < -.5) continue; c.push(q);}
+    }
+    if(!flow.old){
+      const free=c.filter(q=>q.len>1 && SCAR.keep(car,q) && !q.cars.some(v=>v.s<7));
+      if(free.length){
+        // 有多条出路时优先避开排长队的路段，随机性只用于同等通畅的岔路。
+        const min=Math.min(...free.map(q=>q.cars.length/q.len));
+        const open=free.filter(q=>q.cars.length/q.len<=min+.016);
+        return open[Math.floor(Math.random()*open.length)];
+      }
+      return null;
     }
     return c.length ? c[Math.floor(Math.random() * c.length)] : null;
   }
@@ -240,22 +253,28 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
       const l = LN[Math.floor(Math.random() * LN.length)];
       const s = Math.random() * l.len, [x, z] = posAt(l, s);
       const d = Math.hypot(x - fx, z - fz);
-      if (d > R || d < 40) continue;
+      if (d > R || d < 40 || !flow.allow(x,z,true)) continue;
       // 玩法设计 12-03（用户：「道路太小，车堵住」）：路口附近（车道两头 15 米）不放车；窄路（限速 7 m/s 以下的小路，占一半车道）只放三成
       if (s < 15 || s > l.len - 15) continue;
       if (l.v <= 7 && Math.random() > .35) continue;
       if (l.cars.some(c => Math.abs(c.s - s) < 12)) continue;
       const t = (SCAR.ok && SCAR.pick(l)) || types[Math.floor(Math.random() * types.length)];
       const car = {l, s, v: l.v * rr(.7, 1), t, yaw: 0, x, z, vm: /ebike|trike|cart/.test(t) ? rr(.45, .6) : undefined};   // 电动车、三轮、观光车开得慢
+      car.yaw=posAt(l,s)[2];
       l.cars.push(car); cars.push(car); return;
     }
   }
   const mm = new THREE.Matrix4(), q4 = new THREE.Quaternion(), e3 = new THREE.Euler(), one = new V3(1, 1, 1), pv = new V3();
+  const walkingAcross=[];
   function carsUpdate(dt, f) {
+    walkingAcross.length=0;
+    if(!flow.old)for(const p of peds)if(p.p.cross&&!p.atCurb)walkingAcross.push(p);
     const R = 520;
-    // 离太远的车收掉
-    for (let i = cars.length - 1; i >= 0; i--) {const c = cars[i]; if (Math.hypot(c.x - f.x, c.z - f.z) > R + 80) {c.l.cars.splice(c.l.cars.indexOf(c), 1); cars.splice(i, 1);}}
-    let n = 0; while (cars.length < NCAR && n++ < 6) spawn(f.x, f.z, R);
+    const targetCount=flow.old?NCAR:Math.round(NCAR*flow.cycle.vehicles);
+    // 离场需先离开视野。车道和绘制实例在同一次更新中释放。
+    for (let i = cars.length - 1; i >= 0; i--) {const c = cars[i]; const d=Math.hypot(c.x-f.x,c.z-f.z);
+      if (flow.mayRetire(c,d>R+80||!flow.old&&(c.stuck>14||cars.length>targetCount&&d>175),true)) {c.l.cars.splice(c.l.cars.indexOf(c), 1); cars.splice(i, 1);}}
+    let n = 0; while (cars.length < targetCount && n++ < 6) spawn(f.x, f.z, R);
     const cnt = {}; for (const t of types) cnt[t] = 0;
     let hc = 0;
     SCAR.begin();
@@ -263,20 +282,47 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
       // 跟车：同车道前面 10 米内有车就减速
       let gap = 1e9; for (const o of c.l.cars) if (o !== c && o.s > c.s) gap = Math.min(gap, o.s - c.s - ((CLEN[o.t] || 3.3) + (CLEN[c.t] || 3.3)) / 2 + 3.3);   // 按车长算车距（公交 12 米）
       {const D = ctx.drive; if (D && (D.S.on || D.parked)) {const dx = D.S.x - c.x, dz = D.S.z - c.z, fw = dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw), sd = Math.abs(dx * Math.cos(c.yaw) - dz * Math.sin(c.yaw)); if (fw > 0 && fw < 16 && sd < 2.4) gap = Math.min(gap, fw - 3);}}   // 玩家的车挡在前面：跟着停
+      if(!flow.old&&c.l.len-c.s<Math.max(18,c.v*2)){
+        if(!c.exit||c.exit.cars.some(b=>b.s<6)){
+          if(!c.retry||c.retry<=0){c.exit=nextLane(c.l,c);c.retry=.57;}
+          else c.retry-=dt;
+        }
+        if(!c.exit||c.exit.cars.some(b=>b.s<6))gap=Math.min(gap,c.l.len-c.s+5);
+      }
+      if(!flow.old&&ctx.peds){
+        const ux=Math.sin(c.yaw),uz=Math.cos(c.yaw);
+        for(const p of walkingAcross){
+          if(!p.p.cross||p.atCurb||Math.abs(p.x-c.x)>23||Math.abs(p.z-c.z)>23)continue;
+          const dx=p.x-c.x,dz=p.z-c.z,along=dx*ux+dz*uz;
+          if(along>0&&along<22&&Math.abs(dx*uz-dz*ux)<3.2)gap=Math.min(gap,along-2);
+        }
+      }
       const target = gap < 9 ? 0 : gap < 20 ? c.l.v * .4 : c.l.v * (c.vm || (c.vm = rr(.75, 1.05)));
       c.v += (target - c.v) * Math.min(1, dt * (target < c.v ? 4 : 1));
       if (impacts.avoidTraffic(c,CLEN[c.t]||3.3)) c.v=0;
       c.s += c.v * dt;
       // 玩法设计 12-03：堵着不动超过 10 秒、又离玩家 12 米以外（不会在眼前凭空消失）→ 收掉，空出来的名额在别处重新放一辆
       c.stuck = c.v < .3 ? (c.stuck || 0) + dt : 0;
-      if (c.stuck > 10) {const D = ctx.drive, px = D && D.S.on ? D.S.x : f.x, pz = D && D.S.on ? D.S.z : f.z; if (Math.hypot(c.x - px, c.z - pz) > 12) {c.l.cars.splice(c.l.cars.indexOf(c), 1); c.x = 1e9; continue;}}
+      if (flow.old&&c.stuck > 10) {const D = ctx.drive, px = D && D.S.on ? D.S.x : f.x, pz = D && D.S.on ? D.S.z : f.z; if (Math.hypot(c.x - px, c.z - pz) > 12) {c.l.cars.splice(c.l.cars.indexOf(c), 1); c.x = 1e9; continue;}}
       if (c.s >= c.l.len) {
-        const nl = nextLane(c.l);
-        c.l.cars.splice(c.l.cars.indexOf(c), 1);
-        if (!nl || !SCAR.keep(c, nl)) {c.x = 1e9; continue;}   // 观光车开出环岛路 / 厦大那一带就收掉
-        c.s -= c.l.len; c.l = nl; nl.cars.push(c);
+        const nl = flow.old?nextLane(c.l,c):c.exit||nextLane(c.l,c);
+        if(!flow.old&&(!nl||nl.cars.some(b=>b.s<6))){
+          c.s=c.l.len-.015;c.v=0;c.exit=null;
+        }else{
+          const last=c.l.p[c.l.p.length-1];
+          c.l.cars.splice(c.l.cars.indexOf(c),1);
+          if (!nl || !SCAR.keep(c,nl)) {c.x=1e9;continue;}
+          c.s-=c.l.len;c.l=nl;nl.cars.push(c);c.exit=null;c.retry=0;
+          const dist=flow.old?0:Math.hypot(last[0]-nl.p[0][0],last[1]-nl.p[0][1]);
+          if(dist>.08){c.entry={last,dist};c.s-=dist;}
+        }
       }
-      const [x, z, a] = posAt(c.l, Math.min(c.s, c.l.len - .01));
+      // 地图上相邻两条车道的端点可能相差数米，按经过的实际距离走完接缝。
+      let [x,z,a]=posAt(c.l,Math.max(0,Math.min(c.s,c.l.len-.01)));
+      if(c.s<0&&c.entry){
+        const {dist,last}=c.entry,u=Math.min(1,-c.s/dist);
+        a=Math.atan2(x-last[0],z-last[1]);x+=(last[0]-x)*u;z+=(last[1]-z)*u;
+      }else c.entry=null;
       // 转向平滑
       let da = a - c.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); c.yaw += da * Math.min(1, dt * 6);
       c.x = x; c.z = z;
@@ -368,23 +414,25 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   if(people&&sharedFaces)PL.near=35;
   function pedSpawn(fx, fz, R) {
     for (let tries = 0; tries < 25; tries++) {
-      const p = PP[PW[Math.floor(Math.random() * PW.length)]]; const s = Math.random() * p.len;
+      const p = flow.crossCandidate()||PP[PW[Math.floor(Math.random()*PW.length)]];
+      if(!p||p.len<.3)continue;
+      const s = p.cross?0:Math.random()*p.len;
       const [x, z] = posAt(p, s); const d = Math.hypot(x - fx, z - fz);
-      if (d > R) continue;
-      peds.push({p, s, dir: Math.random() < .5 ? 1 : -1, v: rr(1, 1.5), off: rr(-p.w, p.w), m: Math.floor(Math.random() * PEDV.length), sc: rr(.96, 1.04), x, z}); people?.assign(peds[peds.length-1]);return;
+      if (d > R||!flow.allow(x,z,false,p.y??p.ys?.[0])||p.cross&&!flow.allow(...p.p[1]))continue;
+      peds.push({p, s, dir: Math.random() < .5 ? 1 : -1, v: rr(1, 1.5), off: rr(-p.w, p.w), m: Math.floor(Math.random() * PEDV.length), sc: rr(.96, 1.04), x, z}); people?.assign(peds[peds.length-1]);flow.assign(peds[peds.length-1]);return;
     }
   }
   function pedsUpdate(dt, f) {
     const R = 220;
-    const NT = Math.round(NPED * Math.max(.2, Math.min(1, ctx.pedK ?? 1)));   // 地编 天气：下雨路人少（weather.js 设 ctx.pedK），先去掉离镜头 80 米外的
-    for (let i = peds.length - 1; i >= 0; i--) {const d = Math.hypot(peds[i].x - f.x, peds[i].z - f.z); if (d > R + 40 || (peds.length > NT && d > 80)) {impacts.remove(peds[i]);people?.remove(peds[i]);peds.splice(i, 1);}}
-    let n = 0; while (peds.length < NT && n++ < 20) pedSpawn(f.x, f.z, R);
+    const NT = Math.round(NPED * Math.max(.2, Math.min(1, ctx.pedK ?? 1)) * (flow.old?1:flow.cycle.foot));   // 地编 天气：下雨路人少（weather.js 设 ctx.pedK），先去掉离镜头 80 米外的
+    for (let i = peds.length - 1; i >= 0; i--) {const d = Math.hypot(peds[i].x - f.x, peds[i].z - f.z); if (flow.mayRetire(peds[i],d>R+40||peds.length>NT&&d>80)) {impacts.remove(peds[i]);people?.remove(peds[i]);peds.splice(i, 1);}}
+    let n = 0; while (peds.length < NT && n++ < (flow.first?48:20)) pedSpawn(f.x, f.z, R);
     const cnt = new Array(PEDV.length).fill(0), cam = ctx.camera ? ctx.camera.position : f; let nM = 0, nF = 0;
     people?.begin(dt,cam,pedMesh[0].visible);
     for (const p of peds) {
       const oldS=p.s;
-      p.s += p.v * p.dir * dt * (p.impact?impacts.moving(p):people?.speed(p) ?? 1);
-      if (p.s < 0 || p.s > p.p.len) {p.dir *= -1; p.s = Math.max(0, Math.min(p.p.len, p.s));}
+      p.s += p.v * p.dir * dt * (p.impact?impacts.moving(p):flow.pace(p,people?.speed(p)??1));
+      if (p.s < 0 || p.s > p.p.len) {p.dir *= -1; p.s = Math.max(0, Math.min(p.p.len, p.s));flow.curb(p);}
       const [x, z, a] = posAt(p.p, p.s), nx = Math.cos(a), nz = -Math.sin(a);
       const px=x+nx*p.off,pz=z+nz*p.off;
       let y;
@@ -402,16 +450,19 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
         const age=PEDV[p.m].age,k=age==='kid'?.81:age==='elder'?.95:1;
         mm.scale(pv.set(k,k,k));
       }
-      if(sharedFaces&&(!twin||d>=PL.near)){
-        const attr=(d<PL.mid?pedMid:pedFar).geometry.attributes, slot=d<PL.mid?nM:nF;
+      const useNear=!!(twin||!sharedFaces)&&d<(PL.near+(flow.old?0:p.lastLod===0?4:-2));
+      const useMid=d<PL.mid+(flow.old?0:p.lastLod===2?-6:6);
+      p.lastLod=useNear?0:useMid?1:2;
+      if(sharedFaces&&!useNear){
+        const attr=(useMid?pedMid:pedFar).geometry.attributes, slot=useMid?nM:nF;
         attr.aPerson.setX(slot,p.m);
         attr.aPhase.setX(slot,p.s*p.dir*6.2-U.uTime.value*5.2);
       }
-      if (d < PL.near&&(!sharedFaces||twin)) {
+      if (useNear) {
         if(twin)batch.geometry.attributes.aPhase.setX(cnt[p.m],p.s*p.dir*6.2-U.uTime.value*5.2);
         batch.setMatrixAt(cnt[p.m]++,mm);
       }
-      else if (d < PL.mid) {pedMid.setMatrixAt(nM, mm); pedMid.setColorAt(nM++, PEDC[p.m]);}
+      else if (useMid) {pedMid.setMatrixAt(nM, mm); pedMid.setColorAt(nM++, PEDC[p.m]);}
       else {pedFar.setMatrixAt(nF, mm); pedFar.setColorAt(nF++, PEDC[p.m]);}
     }
     pedMesh.forEach((m, i) => {m.count = cnt[i]; if(m.userData.streetTwin && cnt[i])m.geometry.attributes.aPhase.needsUpdate=true; m.frustumCulled = cnt[i] === 0; m.instanceMatrix.needsUpdate = true;});
@@ -768,5 +819,5 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
     ctx.onTod.push(t => {glowM.emissiveIntensity = .1 + t.night * 2.4;});
     ctx._glampN = n;
   }
-  return {update(dt, f) {carsUpdate(dt, f); pedsUpdate(dt, f); lightsUpdate(); railsUpdate(dt, f);}, cars, peds, ST};
+  return {update(dt, f) {flow.begin(dt,f);carsUpdate(dt, f); pedsUpdate(dt, f); lightsUpdate(); railsUpdate(dt, f);}, cars, peds, ST};
 }

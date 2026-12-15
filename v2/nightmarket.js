@@ -7,9 +7,9 @@
 //   · 烤串摊：炭火，沙茶里脊肉串刷沙茶酱，烤生蚝铺蒜蓉小米辣
 // 主巷：OSM way 1445419469（村子中间往南直通环岛南路，约 250 米）。摊位沿巷子两侧每 4.5 米试一个位置，压到楼（读地块数据的楼轮廓）就跳过，巷子中间 4.8 米留着走人。
 // 接口：ctx.workShops.nightmarket = {stations: {bbq}, cam, queue, counter, hours: [1020, 1320], open()}；ctx.work 在了就 setStation('stall', …)
-import {makeShopDetails,shopBoxGeometry} from './shop_details.js?v=925';
+import {makeShopDetails,shopBoxGeometry} from './shop_details.js?v=926';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=925';
+import {makeFolk} from './toyfolk.js?v=926';
 
 const LANE = [[3041.0, 1433.9], [3036.3, 1446.0], [3021.9, 1545.6], [3027.1, 1563.2], [3012.0, 1643.3], [2993.3, 1681.5]];
 const FOODS = ['沙茶面', '海蛎煎', '土笋冻', '烧仙草', '五香卷', '烤生蚝', '姜母鸭', '满煎糕', '四果汤', '花生汤', '手撕鸡', '铁板鱿鱼', '手工冰淇淋', '鱼丸汤', '芋包'];
@@ -168,7 +168,7 @@ export async function makeNightMarket(ctx) {
   // ===== 6. 夜里的人：每个摊子前站一两个，巷子里零星几个 =====
   const FK = makeFolk(THREE), crowd = [];
   stalls.forEach((st, i) => {const n = 1 + (i % 2); for (let k = 0; k < n; k++) {const [x, z] = W(st.s - .5 + k * .9, st.sg * 1.6); crowd.push({x, y: ground(x, z), z, ry: yawAt(st.s, 0, st.sg), v: i * 3 + k});}});
-  for (let s = 15; s < LEN - 10; s += 7) {const [x, z] = W(s, ((s * 7) % 3 - 1) * .7); crowd.push({x, y: ground(x, z), z, ry: yawAt(s, (s % 2) ? 1 : -1, 0), v: 200 + s});}
+  if(ctx.streetRhythm?.old) for (let s = 15; s < LEN - 10; s += 7) {const [x, z] = W(s, ((s * 7) % 3 - 1) * .7); crowd.push({x, y: ground(x, z), z, ry: yawAt(s, (s % 2) ? 1 : -1, 0), v: 200 + s});}
   if (crowd.length) {const cg = new THREE.Group(); FK.crowd(cg, crowd, 'stand'); G.add(cg);}
 
   // ===== 7. 碰撞（摊子、牌坊、烤串摊）=====
