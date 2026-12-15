@@ -1,4 +1,4 @@
-import {audioOut} from './sound_desk.js?v=928';
+import {audioOut} from './sound_desk.js?v=929';
 // v2/kitchen_fx.js
 // 四个做饭小游戏（摇奶茶 / 沙茶面后厨 / 夜市烤串 / 功夫茶）公用的「厨房手感包」（外包任务书 31，第一、二、三阶段共用）。
 // 这是四个面板之间唯一允许互相 import 的文件：只放公用的东西，不碰任何面板的判分逻辑。

@@ -1,7 +1,7 @@
 // 环岛路椰风寨的临海绿带与露营点。坐标沿用岛岸坐标，帐篷与桌椅集中在骑行道两侧。
 // 参考厦门日报 2025-12-31《不少市民游客在露营点乐享“微度假”》。餐车图案、帐篷位置为游戏设计。
-import {kitchen} from './retail_food.js?v=928';
-import {makeFolk} from './toyfolk.js?v=928';
+import {kitchen} from './retail_food.js?v=929';
+import {makeFolk} from './toyfolk.js?v=929';
 
 export function makeBeachCamp(ctx,root,ground,world){
   if(new URLSearchParams(location.search).has('oldbeach917'))return;

@@ -1,13 +1,13 @@
 // 服装陈列。衣架、肩袖、下摆和鞋楦均为实体；每店单独合并，仅一批顶点色，保留铺位本身的坐标和交互。
 // 约定 +v 朝店里，货品正面朝 -v。?oldmallwear 可切回旧陈列。
-import {makeFolk} from './toyfolk.js?v=928';
+import {makeFolk} from './toyfolk.js?v=929';
 const pi=Math.PI, brass='#bd915e', oak='#c69874', bone='#fff5e8', ink='#263344', dark='#473c3c', linen='#ece2d5', bright='#fff4c8';
 const disabled=typeof location!=='undefined' && new URLSearchParams(location.search).has('oldmallwear');
 const coastal=['#f5ebd8','#55768c','#e09275','#155e68','#c29562','#d2c5ae','#934459','#f9ebe2'];
 const children=['#fabb42','#789fc5','#da7a60','#5dbda5','#ffeeab','#4884ad','#efa297','#e8f4ea'];
 const track=[ink,'#ea6444','#e4e5db','#4683ac','#eca728','#56765e','#df4735','#f3f1eb'];
 const material=new WeakMap();
-function studio(T) {
+export function studio(T) {
   const xyz=[],rgb=[],indices=[],swatch=new Map();
   let X=0,Y=0,Z=0,C=1,S=0,K=1;
   function local(x,y,z,a,k,build){
@@ -171,8 +171,8 @@ export function wearStore(o) {
   if(disabled||!['cloth','sport','sport2','kidswear'].includes(o.S.kind))return false;
   const {T,S,ctx,BASE,y0,hw,D,F,blk,Hc}=o, B=studio(T);
   const {box,form,disc,local,shirt,hook,runner,oval,mannequin,purse,face}=B;
-  const shimao=!!F,sport=S.kind.startsWith('sport'),kids=S.kind==='kidswear',lux=S.id==='mx_cloth';
-  const wood=sport?ink:lux?'#a47a62':kids?'#d2a074':oak,line=sport?'#ec683a':lux?brass:kids?'#eba648':brass;
+  const shimao=!!F,sport=S.kind.startsWith('sport'),kids=S.kind==='kidswear',lux=S.id==='mx_cloth'||!!o.w?.couture;
+  const wood=lux?'#a47a62':sport?ink:kids?'#d2a074':oak,line=lux?brass:sport?'#ec683a':kids?'#eba648':brass;
   const pal=kids?children:sport?track:coastal;
   const offset=['lwinsea','sm_hm','mx_cloth','s2_kidswear','sm_kidswear','sm_nike','mx_sport'].indexOf(S.id)+1;
   // 室内物件沿用统一店铺坐标。所有挡人轮廓与陈列底座一一对应。

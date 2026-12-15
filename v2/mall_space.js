@@ -1,4 +1,4 @@
-import { finishKit } from './finish_kit.js?v=928';
+import { finishKit } from './finish_kit.js?v=929';
 export const renew = !new URLSearchParams(location.search).has('oldspace');
 export const court = { x0: -4.6, x1: 4.6, z0: 2, z1: 14.5 };
 export function mallSpace(T, parent, base, type, L, DEC) {
@@ -236,10 +236,9 @@ export function mallSpace(T, parent, base, type, L, DEC) {
     // 岛式铺位仅有展示窗，外圈可进店的门口保持净宽。
     for (const [j, [u, v, a, title, sub, col]] of [
       [-15, -27, 0, 'LUCE', '珠 宝 工 坊', '#162e32'],
-      [-19, 16, pi, 'SOIE', '丝 绸 工 艺', '#6d453c'],
+
       [-48, -9, pi / 2, 'ATELIER', '皮 具 艺 术', '#352f2a'],
-      [15, -5, -pi / 2, 'LUMIÈRE', '香 氛 美 学', '#674f40'],
-      [25, 10, 0, 'VOYAGE', '旅 行 精 品', '#293849'],
+
     ].entries()) {
       for (let k = 0; k < 2; k++) {
         let h = L[k];
@@ -295,6 +294,7 @@ export function mallSpace(T, parent, base, type, L, DEC) {
           );
         }
       }
+      if (u===22) continue;
       for (let i = 0; i < 55; i++) {
         const t = (i * tau) / 55;
         R(i % 3 ? '#c8b596' : '#635b57', u, y + 0.019, v, w * 0.62, d * 0.64, 0.34, 0, m, 3, t, 0.105);

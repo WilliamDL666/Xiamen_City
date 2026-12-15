@@ -1,6 +1,7 @@
-import {promenade} from './mall_promenade.js?v=928';
-import {mallSpace, renew} from './mall_space.js?v=928';
-import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal, evergreen, parcel, leaves} from './mall_refine.js?v=928';
+import {buildGallery, shopCorner} from './mix_gallery.js?v=929';
+import {promenade} from './mall_promenade.js?v=929';
+import {mallSpace, renew} from './mall_space.js?v=929';
+import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal, evergreen, parcel, leaves} from './mall_refine.js?v=929';
 // ---------- 厦门万象城（mixc）里面：能走进去逛（2026-12-08；同日按「照实景、要豪华」返修）----------
 // 外壳是 Tripo 地标 GLB（tripo_lm.js 按 data/tripo_landmarks.json 的 items.mixc 摆；inside:'mixc' 时不加包围盒碰撞，摆好后调这里）
 // 做法照 mall.js（世茂）：商场本地坐标 toW / toL（和外壳模型同一套：原点底面中心、正面朝本地 +z）；LV 三层能走，上面两层只从中庭看得见，TOP 吊顶；
@@ -12,11 +13,11 @@ import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal, ev
 // 平面（本地米）：外壳裙楼 x -93~93、z -68~60，屋顶 34；室内墙退 2 米（x ±91、z -66~58），左前角圆弧（圆心 -67, 34）；正门门洞 x 15~29（门斗中心 x 22）
 // 性能：几何按材质合并（二十来次绘制），离商场 300 米外整组不画
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeMallAct, walkSpots} from './mall_act.js?v=928';   // 12-10 店里能交互（点餐、买票、逛店）
-import {retailAccents} from './retail_accents.js?v=928';
-import {wearStore} from './retail_wear.js?v=928';
-import {SHOPKIT} from './sm_shopkit.js?v=928';   // 地编 12-12 万象城第 ②③ 批（生图建模同意）：新三家的店内摆法 + 原 6 家补满
-import {makeLifts} from './lift.js?v=928';   // 直达电梯（生图建模 12-10，用户「万象城也加上直达电梯」）
+import {makeMallAct, walkSpots} from './mall_act.js?v=929';   // 12-10 店里能交互（点餐、买票、逛店）
+import {retailAccents} from './retail_accents.js?v=929';
+import {wearStore} from './retail_wear.js?v=929';
+import {SHOPKIT} from './sm_shopkit.js?v=929';   // 地编 12-12 万象城第 ②③ 批（生图建模同意）：新三家的店内摆法 + 原 6 家补满
+import {makeLifts} from './lift.js?v=929';   // 直达电梯（生图建模 12-10，用户「万象城也加上直达电梯」）
 
 // 能走进去的店：每家挑「同一层、外圈直的那段、离 (x, z) 最近」的 n 间铺位（8 米一间）；品类按厦门万象城常见业态，店名不用真品牌（Ole' 是华润万象城自带的超市）
 export const MIXC_SHOPS = [
@@ -78,25 +79,27 @@ export function makeMixcIn(ctx, P0 = {}) {
       if(touched)obj.instanceMatrix.needsUpdate=true;
     });
   }
-  const inIsl = (x, z, m = 0) => ISL.some(([a, b, c, d]) => x > a - m && x < b + m && z > c - m && z < d + m);
+  const display = renew && mallDetail;
+  const inIsl = (x, z, m = 0, k = 0) => ISL.some(([a, b, c, d], i) =>
+    x > a - m && x < b + m && z > c - m && z < d + m && (!display || k >= 2 || shopCorner(i,x,z,m)));
   const inAt = (x, z, m = 0) => AT.some(a => ((x - a.cx) / (a.rx + m)) ** 2 + ((z - a.cz) / (a.rz + m)) ** 2 < 1);
   const inE = (e, x, z, m = 0) => x >= e.x0 - m && x <= e.x1 + m && z >= e.z0 - m && z <= e.z1 + m, rampY = (e, z) => lerp(LV[e.k], LV[e.k + 1], clamp((z - e.z0) / (e.z1 - e.z0), 0, 1));
   const inDH = (x, z) => x > DH[0] && x < DH[1] && z > DH[2] && z < DH[3];
-  const walkable = (x, z) => inRR(x, z, SH) && !inIsl(x, z, .3);
+  const walkable = (x, z, k=0) => inRR(x, z, SH) && !inIsl(x, z, .3, k);
   const gOut = (() => {const [a, b] = toW(22, DH[3]); return ground(a, b) - Y0;})();
   const dhY = z => z <= OZ1 ? LV[0] : lerp(LV[0], gOut + .03, (z - OZ1) / (DH[3] - OZ1));   // 门厅：门外这段是坡道，接到外面地面
   const WALK = [], wHit = (w, lx, lz) => {const dx = lx - w.mx, dz = lz - w.mz; return [dx * w.tx + dz * w.tz, -(dx * w.nx + dz * w.nz)];};   // → [沿店面 u, 往店里 v]
   let lift = null;   // 直达电梯（下面材质建好后再建）
-  const DEC = [{x: AT[0].cx, z: AT[0].cz, r: 5.6, k: 0}, {x: AT[1].cx, z: AT[1].cz, r: 3.4, k: 0}];   // 地上挡人的摆设（圣诞树台座、花池、绿植、长椅、指示牌）：圆，k 层
+  const DEC = [{x: AT[0].cx, z: AT[0].cz, r: 5.6, k: 0}, {x: AT[1].cx, z: AT[1].cz, r: display ? 2.62 : 3.4, k: 0}];   // 地上挡人的摆设（圣诞树台座、花池、绿植、长椅、指示牌）：圆，k 层
 
   // ---- 能站的高度、挡人（和 mall.js 一样的接口，世界坐标）----
   function surfaces(x, z) {const [lx, lz] = toL(x, z);
     const dh = inDH(lx, lz); if (!dh && !inShell(lx, lz)) return null;
     const out = []; if (dh) out.push(Y0 + dhY(lz));
     if (walkable(lx, lz)) {out.push(Y0 + LV[0]);
-      for (const k of [1, 2]) if (!inAt(lx, lz, -.02) && !E.some(e => e.k + 1 === k && inE(e, lx, lz))) out.push(Y0 + LV[k]);
+      for (const k of [1, 2]) if ((k !== 2 || !inIsl(lx, lz, .3, 2)) && !inAt(lx, lz, -.02) && !E.some(e => e.k + 1 === k && inE(e, lx, lz))) out.push(Y0 + LV[k]);
       for (const e of E) if (inE(e, lx, lz)) out.push(Y0 + rampY(e, lz));}
-    for (const w of WALK) {const [u, v] = wHit(w, lx, lz); if (Math.abs(u) < w.hw && v > -.05 && v < w.D) out.push(Y0 + LV[w.k]);}
+    for (const w of WALK) {const [u, v] = wHit(w, lx, lz); if (Math.abs(u) < w.hw && (v > -.05 || (Math.abs(u)<w.dh && v>-.45)) && v < w.D) out.push(Y0 + LV[w.k]);}
     if (lift) {const h = lift.surf(lx, lz, null); if (h !== null) out.push(Y0 + h);}   // 电梯轿厢、门口
     return out.length ? out : null;}
   function surface(x, z, yNow) {const s = surfaces(x, z); if (!s) return null; let b = null; for (const h of s) if (h <= yNow + .7 && (b === null || h > b)) b = h; return b;}
@@ -106,7 +109,7 @@ export function makeMixcIn(ctx, P0 = {}) {
     if (lift) {const b = lift.block(lx, lz, yr); if (b !== null) return b;}                              // 电梯：门开着才进得去，轿厢里能站
     for (const w of WALK) {if (Math.abs(yr - LV[w.k]) > 1.6) continue; const [u, v] = wHit(w, lx, lz);   // 能走进去的店：店里（离墙 0.3 米）和门洞放行，家具挡
       if ((Math.abs(u) < w.hw - .3 && v > .2 && v < w.D - .3) || (Math.abs(u) < w.dh - .25 && v > -.6 && v < .6)) return w.blk.some(([u0, u1, v0, v1]) => u > u0 && u < u1 && v > v0 && v < v1);}
-    if (!walkable(lx, lz)) return true;                                                                  // 店铺、岛式店铺块、外墙
+    if (!walkable(lx, lz, yr > LV[2]-1.4 ? 2 : 0)) return true;                                                                  // 店铺、岛式店铺块、外墙
     if (LV.findIndex(h => Math.abs(yr - h) < .35) > 0 && inAt(lx, lz, .35)) return true;                 // 楼上中庭边的玻璃栏杆
     for (const e of E) {if (!inE(e, lx, lz) || yr < LV[e.k] - .5 || yr > LV[e.k + 1] + .5) continue; if (Math.abs(rampY(e, lz) - yr) > .75) return true;}   // 扶梯洞栏杆、扶梯底下
     return false;}
@@ -139,7 +142,7 @@ export function makeMixcIn(ctx, P0 = {}) {
   const stepM = MS({map: stepTex, metalness: .6, roughness: .35, side: T.DoubleSide});
   const skyM = (() => {const [c, g] = cv(64, 256), gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#f2f8ff'); gr.addColorStop(1, '#d4e8f7'); g.fillStyle = gr; g.fillRect(0, 0, 64, 256);
     const t = ctex(c); return MS({map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 1.25, side: T.DoubleSide});})();   // 天窗玻璃（结构交给放射梁）
-  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=928'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;   // 店内图（和世茂共用，4×4 格，16 种店）
+  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=929'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;   // 店内图（和世茂共用，4×4 格，16 种店）
   const inM = new T.MeshBasicMaterial({map: inT, color: '#fff0da'}); inM.userData.toy = true;   // 店里暖光
   // 招牌：一行一种。一楼奢侈品街（深色石材门头 + 金字，只写品类）；二三楼（米白石材 + 彩色灯箱）；能走进去的店另起一行
   const LUX = [['腕表', 8], ['珠宝', 8], ['皮具', 9], ['香水', 13], ['时装', 7], ['眼镜', 3], ['美妆', 13], ['鞋履', 15]];
@@ -283,8 +286,8 @@ export function makeMixcIn(ctx, P0 = {}) {
       R.at = s => {s = clamp(s, 0, R.L); let i = 0; while (i < c.length - 2 && c[i + 1] < s) i++; const a = R.pts[i], b = R.pts[i + 1], f = (s - c[i]) / ((c[i + 1] - c[i]) || 1); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];};}
     return out;};
   const units = [], cornersW = [];
-  const POLYS = [{p: rrect(SH), side: walkable, ring: true}, ...ISL.map(r => ({p: rbox(r, 1.2), side: walkable}))];
-  const LEVELS = [0, 1, 2].map(k => ({k, y0: LV[k], y1: (k < 2 ? LV[k + 1] : DECO[0]) - .45, polys: POLYS}));
+  const POLYS = [{p: rrect(SH), side: walkable, ring: true}, ...ISL.map((r,i) => ({p: rbox(r, 1.2), side: (x,z)=>walkable(x,z,2), couture:i===2||i===4}))];
+  const LEVELS = [0, 1, 2].map(k => ({k, y0: LV[k], y1: (k < 2 ? LV[k + 1] : DECO[0]) - .45, polys: display && k<2 ? POLYS.filter(p=>!p.couture) : POLYS}));
   for (const [j, y] of DECO.entries()) LEVELS.push({k: 3 + j, y0: y, y1: (j ? TOP : DECO[1] - .45), polys: AT.map(a => ({p: ellPts(a, 7, 120), side: (x, z) => inAt(x, z, 7)}))});
   for (const Lv of LEVELS) Lv.polys.forEach(P => runs(P.p).forEach(R => {const nu = R.straight ? Math.max(1, Math.round(R.L / 8)) : R.L < 6 ? 0 : Math.max(1, Math.round(R.L / 8));
     if (!nu) {cornersW.push({R, y0: Lv.y0, y1: Lv.y1}); return;}
@@ -303,6 +306,10 @@ export function makeMixcIn(ctx, P0 = {}) {
     const q = best[0], a = q.R.at(q.s0), b = q.R.at(q.s0 + q.ul * S.n), L = q.ul * S.n, c = q.R.at(q.s0 + L / 2);
     const w = {id: S.id, spec: S, k: S.k, mx: c[0], mz: c[1], tx: (b[0] - a[0]) / L, tz: (b[1] - a[1]) / L, nx: q.nx, nz: q.nz, hw: L / 2, D: 10.4, dh: S.n === 2 ? 3 : 1.5, y0: q.y0, y1: q.y1, yg: q.yg, blk: []};
     best.forEach((o, i) => {o.walk = w; o.walkI = i;}); WALK.push(w);}
+  if (display) for (let k=0;k<2;k++){
+    const spec={id:'mx_gallery_'+k,name:k?'路易威登 · 成衣':'路易威登 · 鞋履',kind:k?'cloth':'sport2',col:['#7b5038','#fff6db']};
+    WALK.push({id:spec.id,spec,k,mx:30.5,mz:10,tx:1,tz:0,nx:0,nz:1,hw:5.5,D:10.4,dh:1.94,y0:LV[k],y1:LV[k]+5.35,yg:LV[k]+4.15,blk:[],couture:true});
+  }
   const gallery = renew && mallDetail ? promenade(T, 'mixc', {put, vcM, trim: goldM, coveM}, LV, E, WALK) : null;
   let gi = 0; for (const q of units) if (!q.walk && !q.lift) {const pool = q.k === 0 ? LUX : UP, r = (gi * 7 + q.k * 5 + Math.floor(gi / pool.length)) % pool.length; gi++; q.sign = (q.k === 0 ? 0 : LUX.length) + r; q.cellI = pool[r][1];}
   // 每间铺位：店内图（橱窗后 0.45 米）、橱窗玻璃、门头招牌、壁柱、竖框、门头下沿（一楼金色，楼上灯带）、踢脚；走廊地面深色石材镶边 + 金线、走廊天花灯槽
@@ -345,10 +352,17 @@ export function makeMixcIn(ctx, P0 = {}) {
     const fr = w.k === 0 ? goldM : frameM, pal = {market: ['#e8e4dc', '#f6f4ee', '#1d5c3a'], cafe: ['#a87a50', '#efe4d4', '#3e2f25'], cinema: ['#3a2a4a', '#2a2238', '#151020'], kids: ['#9fd6ef', '#fff3dc', '#ffb347'], cloth: ['#e6dccb', '#f7f1e6', '#2f2a27'], food: ['#c9a27a', '#f4e9d8', '#7e1d17']}[S.kind] || (SHOPKIT.pal && SHOPKIT.pal[S.kind]) || ['#efe8dc', '#f8f4ec', S.col[0]];
     // 门面：招牌、门洞两边橱窗玻璃、门框、灯带
     const row = WROW + MIXC_SHOPS.indexOf(S), sv0 = 1 - (row + 1) / NROW, sv1 = 1 - row / NROW, fl = (w.tx * w.nz - w.tz * w.nx) < 0;   // 站走廊看过去招牌字要正
-    q(signM, [[-hw, -.08, Hg], [hw, -.08, Hg], [hw, -.08, Hc], [-hw, -.08, Hc]], fl ? [[1, sv0], [0, sv0], [0, sv1], [1, sv1]] : [[0, sv0], [1, sv0], [1, sv1], [0, sv1]]);
+    if(!w.couture) q(signM, [[-hw, -.08, Hg], [hw, -.08, Hg], [hw, -.08, Hc], [-hw, -.08, Hc]], fl ? [[1, sv0], [0, sv0], [0, sv1], [1, sv1]] : [[0, sv0], [1, sv0], [1, sv1], [0, sv1]]);
     q(ledM, [[-hw, -.1, Hg - .07], [hw, -.1, Hg - .07], [hw, -.1, Hg - .02], [-hw, -.1, Hg - .02]]);
-    for (const s of [-1, 1]) {q(shopGlassM, [[s * w.dh, .02, 0], [s * (hw - .2), .02, 0], [s * (hw - .2), .02, Hg], [s * w.dh, .02, Hg]]); b(fr, s * w.dh, 0, .1, Hg, .14, 0); b(fr, s * (w.dh + (hw - w.dh) / 2), 0, .07, Hg, .1, 0);}
-    b(fr, 0, 0, 2 * hw, .12, .1, 0); b(fr, 0, 0, 2 * w.dh, .1, .14, Hg - .1);
+    for (const s of [-1, 1]) {
+      // 精品店按窗挺分片，避免自动包柱覆盖弧廊的入口与字牌。
+      const mullions=w.couture ? [w.dh,(hw+w.dh)/2,hw-.2] : [w.dh,hw-.2];
+      for(let i=1;i<mullions.length;i++){
+        const l=s*mullions[i-1], r=s*mullions[i];
+        q(shopGlassM, [[l,.02,0],[r,.02,0],[r,.02,Hg],[l,.02,Hg]]);
+      }
+      b(fr, s * w.dh, 0, .1, Hg, .14, 0); b(fr, s * (w.dh + (hw - w.dh) / 2), 0, .07, Hg, .1, 0);}
+    if(!w.couture) b(fr, 0, 0, 2 * hw, .12, .1, 0); b(fr, 0, 0, 2 * w.dh, .1, .14, Hg - .1);
     // 壳子：地面、两侧墙、后墙（主题色）、吊顶（筒灯）+ 两条灯带
     q(vcM, [[-hw + .05, 0, .01], [hw - .05, 0, .01], [hw - .05, D, .01], [-hw + .05, D, .01]], UV1, pal[0]);
     for (const s of [-1, 1]) q(vcM, [[s * (hw - .05), .02, 0], [s * (hw - .05), D, 0], [s * (hw - .05), D, Hc], [s * (hw - .05), .02, Hc]], UV1, pal[1]);
@@ -431,7 +445,7 @@ export function makeMixcIn(ctx, P0 = {}) {
 
   // ---- 中庭装饰 ----
   // 地面圆形拼花
-  medal(AT[0].cx, AT[0].cz, LV[0], 10); medal(AT[1].cx, AT[1].cz, LV[0], 6.3);
+  medal(AT[0].cx, AT[0].cz, LV[0], 10); if(!display) medal(AT[1].cx, AT[1].cz, LV[0], 6.3);
   // 主中庭：大圣诞树（12 月）——白石台座 + 金边 + 四层树冠 + 彩球 + 顶上金星 + 礼物盒
   if(!renew){const a = AT[0], y0 = LV[0]; cyl(whiteM, a.cx, y0, a.cz, 5.1, 5.3, .55, 48); cyl(goldM, a.cx, y0 + .55, a.cz, 5.12, 5.12, .05, 48); cyl(ledM, a.cx, y0 + .02, a.cz, 5.35, 5.35, .06, 48);
     cyl(vcM, a.cx, y0 + .55, a.cz, .5, .6, 1.6, 10, '#5a3b26');
@@ -451,7 +465,7 @@ export function makeMixcIn(ctx, P0 = {}) {
       else box(vcM,x,y0+.55,z,s,s,s,ang,color);
     }}
   // 正门中庭：圆形花池（白石 + 金边）+ 一棵造型树
-  {const a = AT[1], y0 = LV[0]; cyl(whiteM, a.cx, y0, a.cz, 3, 3.1, .5, 32); cyl(goldM, a.cx, y0 + .5, a.cz, 3.02, 3.02, .05, 32); cyl(vcM, a.cx, y0 + .5, a.cz, 2.8, 2.8, .1, 32, '#4a7a3a'); for (let i = 0; i < 7; i++) {const ang = i / 7 * Math.PI * 2; if(mallDetail){
+  if(!display){const a = AT[1], y0 = LV[0]; cyl(whiteM, a.cx, y0, a.cz, 3, 3.1, .5, 32); cyl(goldM, a.cx, y0 + .5, a.cz, 3.02, 3.02, .05, 32); cyl(vcM, a.cx, y0 + .5, a.cz, 2.8, 2.8, .1, 32, '#4a7a3a'); for (let i = 0; i < 7; i++) {const ang = i / 7 * Math.PI * 2; if(mallDetail){
     const x=a.cx+Math.cos(ang)*1.73,z=a.cz+Math.sin(ang)*1.73;
     put(vcM,paint(leaves(T,x,y0+.6,z,.8,18),i%2?'#336246':'#577a44'));
     for(let k=0;k<6;k++)ico(vcM,x+.43*Math.sin(k*1.047),y0+1.12+.15*(k%3),z+.43*Math.cos(k*1.047),.105,k%2?'#e7d6b3':'#b66466');
@@ -474,11 +488,11 @@ export function makeMixcIn(ctx, P0 = {}) {
   {const [c, g] = cv(1024, 160); g.fillStyle = '#26221f'; g.fillRect(0, 0, 1024, 160); g.strokeStyle = '#c9a865'; g.lineWidth = 6; g.strokeRect(10, 10, 1004, 140); g.fillStyle = '#e2c486'; g.font = `bold 64px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('厦门万象城  ·  MixC  ·  圣诞季', 512, 84);
     const t = ctex(c, false), bm = MS({map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .45, side: T.DoubleSide}), a = AT[1], pg = new T.PlaneGeometry(12, 1.6); pg.translate(a.cx, LV[2] - 2.75, a.cz + a.rz + .35); put(bm, pg);}
   // 绿植、长椅、导视牌：中庭四周和走廊岛式店铺块的转角，挑能站人、不挡扶梯和店门的地方
-  {const ok = (x, z, k, r = 1.2) => walkable(x, z) && !inAt(x, z, k ? 1.2 : -.5) && !E.some(e => inE(e, x, z, 2.2)) && !inDH(x, z) && !DEC.some(d => d.k === k && Math.hypot(d.x - x, d.z - z) < d.r + r + .8) &&
+  {const ok = (x, z, k, r = 1.2) => !(display && k<2 && x>-7 && x<38 && z>-12 && z<43) && walkable(x, z, k) && !inAt(x, z, k ? 1.2 : -.5) && !E.some(e => inE(e, x, z, 2.2)) && !inDH(x, z) && !DEC.some(d => d.k === k && Math.hypot(d.x - x, d.z - z) < d.r + r + .8) &&
       !WALK.some(w => w.k === k && Math.hypot(x - w.mx, z - w.mz) < w.hw + 2) && !inIsl(x, z, 1.4) && inRR(x, z, SH + 1.6);
     for (const [k, every] of [[0, 1], [1, 2], [2, 2]]) {let n = 0; for (const [x0, x1, z0, z1] of ISL) for (const [x, z] of [[x0 - 2.2, z0 - 2.2], [x1 + 2.2, z0 - 2.2], [x1 + 2.2, z1 + 2.2], [x0 - 2.2, z1 + 2.2]]) {if (n++ % every) continue; if (ok(x, z, k)) plant(x, z, k, k ? 1 : 1.25);}}
     for (const a of AT) for (let i = 0; i < 8; i++) {const t = (i + .5) / 8 * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), x = a.cx + c * (a.rx + 2.6), z = a.cz + s * (a.rz + 2.6);
-      if (i % 2 === 0) {if (ok(x, z, 0)) plant(x, z, 0, 1.15);} else {const bx = a.cx + c * (a.rx - (a === AT[0] ? 4.2 : 2.6)), bz = a.cz + s * (a.rz - (a === AT[0] ? 3.2 : 2.2)); if (ok(bx, bz, 0, 1.2) || inAt(bx, bz)) bench(bx, bz, 0, -Math.atan2(s * a.rx, c * a.rz) + Math.PI / 2);}}
+      if (i % 2 === 0) {if (ok(x, z, 0)) plant(x, z, 0, 1.15);} else {const bx = a.cx + c * (a.rx - (a === AT[0] ? 4.2 : 2.6)), bz = a.cz + s * (a.rz - (a === AT[0] ? 3.2 : 2.2)); if ((!display || a !== AT[1]) && (ok(bx, bz, 0, 1.2) || inAt(bx, bz))) bench(bx, bz, 0, -Math.atan2(s * a.rx, c * a.rz) + Math.PI / 2);}}
     for (const [x, z] of [[2, 11], [-40, 26], [40, 18], [-15, -22]]) if (ok(x, z, 0, 1)) totem(x, z, 0);
     for (const [x, z, k] of [[14, 40, 1], [30, 40, 2], [-15, 12, 1], [-15, 12, 2]]) if (ok(x, z, k, 1)) totem(x, z, k);}
 
@@ -489,6 +503,7 @@ export function makeMixcIn(ctx, P0 = {}) {
     refineEntry('mixc',box,vcM,goldM,coveM);
   }
   gallery?.finish();
+  if(display) buildGallery(T,inner,BASE,LV,DEC);
   const space = mallSpace(T, inner, BASE, 'mixc', LV, DEC);
 tris += space?.tris || 0;
 for (const [m, arr] of BK) {const g = mergeGeometries(arr); if (!g) {console.warn('万象城：合并失败', m); continue;} g.applyMatrix4(BASE); g.computeBoundingSphere(); const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = false; if (m.transparent) o.renderOrder = 2; inner.add(o); tris += g.attributes.position.count / 3;}
@@ -513,5 +528,5 @@ for (const [m, arr] of BK) {const g = mergeGeometries(arr); if (!g) {console.war
     else if (isIn) {isIn = false; for (const o of hidI) o.visible = true; hidI.clear();}});
   console.log(`万象城室内：${WALK.length} 家能进的店（${WALK.map(w => w.spec.name).join('、')}），${units.length} 间铺位，约 ${Math.round(tris / 1000)}k 面`);
   const act = makeMallAct(ctx, {id: 'mixc', name: '万象城', toW, toL, Y0, spots: walkSpots(WALK, LV), host: inner});
-  return {act, inner, space, surfaces, surface, blocker, escAt, toW, toL, Y0, LV, E, WALK, tris: tris + lift.tris, lift};
+  return {act, inner, space, display, surfaces, surface, blocker, escAt, toW, toL, Y0, LV, E, WALK, tris: tris + lift.tris, lift};
 }

@@ -8,7 +8,7 @@
 //   · 在双子塔里（康莱德精修 2026-11-30，窗户能看到外面以后）：从 200 多米高往外看，远处小到只剩几个像素的东西（街具、小房子、车……按「包围盒尺寸 / 距离」< 0.012，约 0.7°）不画，每 3 秒按位置重算
 //   · 帝景苑大平层的室内（penthouse.js，一组 400 多次绘制）只在玩家离它 250 米以内才画——别处根本看不见（包在楼里），以前在双子塔里、街上都在白画
 // 走出去自动恢复。__v2.ctx.indoor.state() 可以看现在是不是室内模式
-import {makeInteriorLight} from './interior_light.js?v=928';
+import {makeInteriorLight} from './interior_light.js?v=929';
 export function makeIndoor(ctx) {
   const {scene, renderer} = ctx;
   let on = null, hid = [], far = [], shT = 0, scanT = 0, farT = 0; const T3 = ctx.THREE, BOX = new WeakMap();
@@ -45,12 +45,32 @@ export function makeIndoor(ctx) {
       if (key !== actKey) {actKey = key; for (const o of far) o.visible = true; far = [];}}   // 能看到外面的出入口换了：先全放出来，下面重新按新的藏
     for (const o of scene.children) {if (!o.visible || o === st.grp || o === st.top || o.isLight || o.isCamera || o.userData.metroKeep || nearExit(o)) continue;   // 封死的地铁站里：本站地下组和灯以外全藏；城市块边走边加载，每帧只扫新冒出来的
     let lit = LIT.get(o); if (lit === undefined) {lit = false; o.traverse(c => {if (c.isLight) lit = true;}); LIT.set(o, lit);} if (lit) continue; o.visible = false; far.push(o);} if (far.length > 6000) far = [...new Set(far)];};   /* 别的模块每帧自己改 visible 的，会重复记进来，攒多了去个重 */
-  const hideFar = P => {for (const o of far) o.visible = true; far = []; if (!P) return;
+  // 万象城只有朝 +z 的门厅能平视街景。室内保留整栋楼、玻璃门外的视线扇区与高层天际线。
+  let inGallery=false;
+  const enclosedGallery=P=>{
+    const I=ctx.mixcIn;
+    if(on!=='mall'||!I?.display||!P||P.y-I.Y0>26)return false;
+    const [x,z]=I.toL(P.x,P.z);
+    if(Math.abs(x)>90||z>39||z< -64)return false;
+    const eye=ctx.camera?.position;
+    return !!eye&&I.toL(eye.x,eye.z)[1]<44&&eye.y<I.Y0+29;
+  };
+  const hideFar = P => {for (const o of far) o.visible = true; far = []; inGallery=enclosedGallery(P);if (!P) return;
     // 地编：地铁站。站台层、站厅盒子里四面是墙、看不到外面（ctx.metro.enclosed）：除了本站的组和灯，场景里全部不画；通道、楼梯下半段抬头看得见出入口外面，半径缩到 200 米
     const st = on === 'metro' && ctx.metro ? ctx.metro.inside(P) : null, R = st ? 200 : 600;
     if (st && ctx.metro.enclosed(st, P)) {seal(st); return;}
     for (const o of scene.children) {if (!o.visible || o.userData.metroKeep) continue; if (st && o === st.grp) continue;   /* metroKeep：玩法设计的地铁列车、跨海过场（会动，包围盒缓存不准），不藏 */ let b = BOX.get(o); if (!b) {b = new T3.Box3().setFromObject(o); BOX.set(o, b);} if (b.isEmpty() || b.max.x - b.min.x > 1500 || b.max.z - b.min.z > 1500) continue;
-      const dx = Math.max(b.min.x - P.x, 0, P.x - b.max.x), dz = Math.max(b.min.z - P.z, 0, P.z - b.max.z); if (Math.hypot(dx, dz) > R) {o.visible = false; far.push(o);}}};
+      const dx = Math.max(b.min.x - P.x, 0, P.x - b.max.x), dz = Math.max(b.min.z - P.z, 0, P.z - b.max.z); let skip=Math.hypot(dx,dz)>R;
+      if(inGallery&&!skip&&!o.isLight&&!o.isCamera){
+        const I=ctx.mixcIn;
+        if(o.userData.tree||o.userData.lamp)skip=true;
+        else if(!o.isSkinnedMesh&&Math.hypot(dx,dz)>135&&b.max.y<I.Y0+95){
+          // 包围盒完整落在门厅背面才剔除；大地形、穹顶和人车都留在原管理器。
+          skip=Math.max(I.toL(b.min.x,b.min.z)[1],I.toL(b.max.x,b.max.z)[1],
+            I.toL(b.min.x,b.max.z)[1],I.toL(b.max.x,b.min.z)[1])<30;
+        }
+      }
+      if (skip) {o.visible = false; far.push(o);}}};
   const tiny = P => {for (const o of far) o.visible = true; far = []; if (!P) return;   // 双子塔里：远处小到几个像素的整组不画
     for (const o of scene.children) {if (!o.visible || o === phG) continue; let b = BOX.get(o); if (!b) {b = new T3.Box3().setFromObject(o); if (!b.isEmpty()) BOX.set(o, b);} if (b.isEmpty()) continue;
       const sx = b.max.x - b.min.x, sy = b.max.y - b.min.y, sz = b.max.z - b.min.z, s = Math.max(sx, sy, sz); if (s > 1500) continue;
@@ -87,6 +107,7 @@ export function makeIndoor(ctx) {
     lighting.update(on);   // 新房子夜里不调全局半球光（窗外会被照成白天，interior_light.js 里跳过 home），白天室内暖白照样管（地编 12-11）
     if (on) {shT += dt; if (shT > 1) {shT = 0; renderer.shadowMap.needsUpdate = true;}}
     if (on === 'metro') {const P = ctx.__P, st = ctx.metro.inside(P), lv = st ? st.id + (ctx.metro.enclosed(st, P) ? ':in' : ':open') : null; if (lv !== mLv) {mLv = lv; farT = 3; hideFar(P);} else if (st && lv.endsWith(':in')) seal(st);} else mLv = null;   // 地铁：站厅盒子 ↔ 通道 ↔ 站台换了地方，马上重算，不等 3 秒
+    if(on==='mall' && inGallery!==enclosedGallery(ctx.__P)) farT=0;
     if (on === 'mall' || on === 'metro') {farT -= dt; if (farT < 0) {farT = 3; hideFar(ctx.__P);}}                     // 商场里走动，每 3 秒按新位置重算一次
     if (on === 'tower') {farT -= dt; if (farT < 0) {farT = 3; tiny(ctx.__P);}}
   });
