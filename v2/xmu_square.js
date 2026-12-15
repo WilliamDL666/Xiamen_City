@@ -1,8 +1,8 @@
-import {banyan,palm} from './native_grove.js?v=939';
+import {banyan,palm} from './native_grove.js?v=940';
 import * as T from 'three';
-import {masonry} from './coast_batch.js?v=939';
-import {prints} from './local_prints.js?v=939';
-import {fromSongen as world,toSongen as local,inner,bank,marbleSquare,newSquare} from './xmu_grounds.js?v=939';
+import {masonry} from './coast_batch.js?v=940';
+import {prints} from './local_prints.js?v=940';
+import {fromSongen as world,toSongen as local,inner,bank,marbleSquare,newSquare} from './xmu_grounds.js?v=940';
 
 // 依照厦大建院资料，嘉庚广场以花岗岩台阶衔接楼群，以弧线收进芙蓉湖。
 // https://archt.xmu.edu.cn/info/1013/12943.htm

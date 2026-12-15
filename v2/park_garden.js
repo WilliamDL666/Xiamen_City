@@ -1,7 +1,7 @@
 // 三园游线按方特公开导览中的主题组合缩尺编排，项目 id 与既有存档保持一致。
 // 每个项目独立指定场地位置、体量，入口朝向从最近的主游线推导。
 // https://xiamen.fangte.com/dreamland/ParkMap  https://xiamen.fangte.com/oriental/RoutesService
-import {fairOpen,fairLots} from './park_fair.js?v=939';
+import {fairOpen,fairLots} from './park_fair.js?v=940';
 const layouts=[
   {
     W:250,D:209,

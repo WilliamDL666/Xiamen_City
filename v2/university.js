@@ -1,6 +1,6 @@
-import {plazaTree,fromSongen,newSquare} from './xmu_grounds.js?v=939';
+import {palmDrive,plazaTree,fromSongen,newSquare} from './xmu_grounds.js?v=940';
 // 思明校区。以现存 OSM 建筑和北向路网为锚点，地面逐点贴合 DEM。
-import {campusDetails} from './campus_yard.js?v=939';
+import {campusDetails} from './campus_yard.js?v=940';
 export function university(ctx){
   const A=ctx.atlas, land=ctx.grounds;
   const route=[
@@ -40,6 +40,18 @@ export function university(ctx){
       }
       boards.forEach(([x,z,...a])=>marker(x-X,z-Z,...a));
       for(const [ax,az,bx,bz,w] of ways){
+        if(palmDrive&&name==='群贤校道'&&ax===-35){
+          // 石板路和棕榈由 qunxian_walk 建造，保留师生与路灯，绕开铜像正前方。
+          for(let i=0;i<11;i++){
+            const x=-57+16.15*i,z=429.5+x*(x<0?.516:.495),d=(i%2?1:-1);
+            if(Math.abs(x-23)<7)continue;
+            const u=x-X,v=z-Z;
+            person(u-d*.66,v+d*1.15,i%5,1.11+(d<0?Math.PI:0));
+            if(i%2===0)person(u+d*.28,v+d*1.64,(i+2)%6,1.25);
+            if(i%2)lamp(u-3.44,v+6.87,4.85);
+          }
+          continue;
+        }
         const d=Math.hypot(bx-ax,bz-az),ux=(bx-ax)/d,uz=(bz-az)/d;
         const at=(i,k)=>[ax+i*ux-k*uz-X,az+i*uz+k*ux-Z];
         const rot=Math.atan2(ux,uz);

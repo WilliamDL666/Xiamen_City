@@ -9,7 +9,10 @@ export function bank(v){return 104.15-.00356*v*v;}
 export function marbleSquare(u,v,m=0){
   return Math.abs(v)<=54+m&&u>=inner(v)-m&&u<=bank(v)+m;
 }
+export const palmDrive=!qs.has('oldxmu')&&!qs.has('oldpalmwalk');
+export const driveLine=x=>429.5+x*(x<0?.516:.495);
 export function plazaTree(x,z){
+  if(palmDrive&&x>-68&&x<125&&z>381&&z<501&&Math.abs(z-driveLine(x))<9.51)return true;
   if(!newSquare||x<211||x>354||z<291||z>441)return false;
   const [u,v]=toSongen(x,z);
   return marbleSquare(u,v,1.87);
