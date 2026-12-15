@@ -1,9 +1,10 @@
-import {makeToy} from './toy.js?v=918';
+import {makeBeachCamp} from './island_camp.js?v=919';
+import {makeToy} from './toy.js?v=919';
 // 椰风寨。沿岸坐标 s、离岸坐标 t，与游艇模型、海边骑行和导览共用。
-import {makeIslandCafe} from './island_cafe.js?v=918';
-import {kitchen} from './retail_food.js?v=918';
-import {makeIslandRental} from './island_rental.js?v=918';
-import {makeLagoonTrip} from './lagoon_trip.js?v=918';
+import {makeIslandCafe} from './island_cafe.js?v=919';
+import {kitchen} from './retail_food.js?v=919';
+import {makeIslandRental} from './island_rental.js?v=919';
+import {makeLagoonTrip} from './lagoon_trip.js?v=919';
 
 export function makeIslandBeach(ctx){
   if(ctx.islandBeach)return ctx.islandBeach;
@@ -15,7 +16,8 @@ export function makeIslandBeach(ctx){
   const ground=(s,t)=>ctx.ground(...world(s,t));
   const coffee=makeIslandCafe(T),floor=ground(4,43)+.06;
   coffee.position.set(4,floor,43);root.add(coffee);
-  const rental=makeIslandRental(ctx,root),trip=makeLagoonTrip(ctx);
+  const camp=makeBeachCamp(ctx,root,ground,world);
+  const rental=makeIslandRental(ctx,root,camp),trip=makeLagoonTrip(ctx);
   trip.root.userData.noFarCull=true;
   const K=kitchen(T),{box,tube,turn}=K, wood='#a46137',gold='#efa23f',milk='#fff5d6',sea='#116469';
   const pier=t=>1.05+Math.max(0,Math.min(1,(111-t)/41))*1.27;
@@ -88,6 +90,12 @@ export function makeIslandBeach(ctx){
   for(let i=0;i<9;i++)box(4,ground(4,52.2+i*.43)-.079,52.2+i*.43,2.48,.112,.418,'#dba66b');
   for(let i=0;i<31;i++)box(5.47+i*.43,ground(5.47+i*.43,54.86)-.079,54.86,.418,.112,2.63,i%2?'#dba66b':'#e1b777');
   const palms=[[-3,43,6.5],[11,42,7.2],[-3,50,5.4],[11,50,6.2],[15,70,6.1],[25.6,71,6.6],[66,73,5.8]];
+  if(camp){
+    sign(25.2,47.01,3.23,'椰 林 冰 饮','冰椰青   ·   ¥ 12',0);
+    for(const [s,t] of [[15,40],[33,39],[43,49],[47,40],[58,46],[75,47],[-19,42],[-34,40],[-53,43],[-72,47]]){
+      palms.push([s,t,6.03+.9*Math.sin(s)]);
+    }
+  }
   for(const [s,t,h] of palms){
     const y=ground(s,t),tilt=s<4?-.7:.67;
     for(let i=0;i<14;i++){
@@ -121,6 +129,7 @@ export function makeIslandBeach(ctx){
     if(!close(x,z)||y>6||y<-.6||trip.active())return false;
     const [s,t]=local(x,z),d=Math.abs(s-20);
     if((t<51||t>69)&&palms.some(([u,w])=>(u-s)**2+(w-t)**2<.21))return true;
+    if(camp?.blocked(s,t))return true;
     if(t>42.65&&t<43.59&&Math.abs(s-4)<.4)return true;
     for(const [u,w] of signPosts)if(Math.abs(t-w)<.28&&Math.abs(Math.abs(s-u)-.93)<.28)return true;
     if(t>=70&&t<133.95&&d>1.26&&d<1.72)return true;
@@ -142,6 +151,7 @@ export function makeIslandBeach(ctx){
     const p=ctx.__P;
     if(!p||ctx.getMode()!=='walk'||ctx.phoneUI?.open||ctx.avatar?.busy?.()||ctx.sharedBike?.active||trip.active()||ctx.cutscene||!close(p.x,p.z)||Math.abs(p.y-floor)>1)return '';
     const [s,t]=local(p.x,p.z);
+    if(camp&&Math.abs(s-camp.cart[0])<2.1&&t>48.21&&t<50.75)return 'drink';
     if(sit&&Math.hypot(s-sit[0],t-sit[1])<1.45)return 'sit';
     if(Math.abs(s-4)<2.93&&t>44.75&&t<47.6)return 'bar';
     if(Math.abs(s-4)<1.92&&Math.abs(t-50.24)<1.55)return 'chair';
@@ -163,7 +173,7 @@ export function makeIslandBeach(ctx){
         b.textContent=menu[i][0]+' ¥'+menu[i][1];
         b.onclick=e=>{e.stopPropagation();buy(i)};prompt.appendChild(b);
       }
-    }else if(id)prompt.innerHTML='<kbd>F</kbd><div><span>'+({bar:'潮汐咖啡 · 看菜单',chair:'坐下看海',sit:'从观海座起身'})[id]+'</span><small>椰风寨 · 海景露台</small></div>';
+    }else if(id)prompt.innerHTML='<kbd>F</kbd><div><span>'+({drink:'椰林冰饮 · 冰椰青 ¥12',bar:'潮汐咖啡 · 看菜单',chair:'坐下看海',sit:'从观海座起身'})[id]+'</span><small>椰风寨 · 海景露台</small></div>';
   }
   function buy(i){
     if(mode!=='order'||get()!=='bar')return;
@@ -173,6 +183,10 @@ export function makeIslandBeach(ctx){
   }
   function act(){
     const p=ctx.__P,cur=get();
+    if(cur==='drink'){
+      const r=ctx.game.consume({n:'冰椰青',p:12,st:16,id:'island_coconut',cd:2,kind:'food',where:'椰风寨 · 椰林冰饮'});
+      ctx.toast(r?.ok?'冰椰青 · ¥12':'暂未购买',r?.ok?'体力 +'+r.gain:r?.msg||'请稍后再试');return;
+    }
     if(cur==='bar'){if(mode){buy(selection);return;}selection=0;mode='order';}
     if(cur==='chair'){
       const [s]=local(p.x,p.z),x=s>4?4.64:3.36;
@@ -209,5 +223,5 @@ export function makeIslandBeach(ctx){
       if(ctx.avatar?.mesh)ctx.avatar.mesh.visible=false;
     }
   });
-  return ctx.islandBeach={root,rental,trip,local,world,coffee,get,seat:()=>!!sit};
+  return ctx.islandBeach={root,camp,rental,trip,local,world,coffee,get,seat:()=>!!sit};
 }

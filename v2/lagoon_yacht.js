@@ -1,6 +1,8 @@
+import {makeReef} from './lagoon_reef.js?v=919';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 // 双层游艇，局部坐标以水线为原点，+Z 指向船首。所有静态构件按材质合批。
-export function makeLagoonYacht(T) {
+export function makeLagoonYacht(T, night) {
+  const modern=!new URLSearchParams(globalThis.location?.search).has('oldbeach917');
   const root=new T.Group();root.name='Lagoon 17';
   const reef=new T.Group();reef.name='舷窗外礁石';root.add(reef);
   const pi=Math.PI,V=(...p)=>new T.Vector3(...p),batches=new Map();
@@ -34,6 +36,10 @@ export function makeLagoonYacht(T) {
     g.applyQuaternion(new T.Quaternion().setFromUnitVectors(V(0,1,0),v.normalize()));
     put(g.translate(...p.lerp(q,.5).toArray()),col,m);
   };
+  if(modern){
+    glass.opacity=.5;
+    paint.emissive.set('#423e36');teak.emissive.set('#4b3b33');
+  }
   // 舷缘、水线、龙骨截面；舱窗段留出实际开口，不叠一张图片。
   const lines=[[-7.92,2.18,1.56],[-6.62,2.69,2.26],[-5.4,2.8,2.39],[-2.93,2.89,2.43],[-1,2.9,2.43],[2.4,2.9,2.43],[3.25,2.85,2.41],[4.9,2.58,2.11],[6.23,2.07,1.51],[7.55,1.14,.75],[8.5,.05,.02]];
   for(const s of [-1,1]){
@@ -42,7 +48,7 @@ export function makeLagoonYacht(T) {
       const face=(y1,y2,x1,x2,l1,l2,color,mat=paint)=>quad([x1*s,y1,z],[l1*s,y1,zz],[l2*s,y2,zz],[x2*s,y2,z],color,mat);
       face(-2.01,-1.65,0,a,0,b,navy);
       face(-1.65,-1.37,a,a,b,b,navy);
-      face(-1.37,.38,a,a,b,b,j===5?'#88daec':navy,j===5?glass:paint);
+      if(!(modern&&j===5))face(-1.37,.38,a,a,b,b,j===5?'#88daec':navy,j===5?glass:paint);
       face(-1.631,.376,a+.012,a+.012,b+.012,b+.012,j===5?'#145270':'#112d48',outer);
       face(.38,.54,a,w-.07,b,v-.07,navy);
       face(.54,.81,w-.07,w-.02,v-.07,v-.02,ivory);
@@ -75,7 +81,7 @@ export function makeLagoonYacht(T) {
       box(2.35*s,y,.7,.22,.093,3.48,gold,steel);
       box(2.28*s,y-.07,.7,.1,.024,3.47,'#ffdb95',lit);
     }
-    for(const z of [-1,.7,2.4])box(2.373*s,-.49,z,.15,1.8,.07,charcoal);
+    for(const z of modern?[-1,2.4]:[-1,.7,2.4])box(2.373*s,-.49,z,.15,1.8,.07,charcoal);
   }
   quad([-2.18,1,-7.92],[2.18,1,-7.92],[1.56,-1.65,-7.92],[-1.56,-1.65,-7.92],ivory);
   box(0,.92,-8.06,4.42,.22,.86,ivory);box(0,1.04,-8.06,4.32,.02,.85,oak,teak);
@@ -240,6 +246,121 @@ export function makeLagoonYacht(T) {
   box(-1.26,1.29,1,.67,.46,1.66,navy);
   box(-1.26,1.6,1,.7,.16,1.76,ivory);
   box(-1.51,1.89,1,.18,.54,1.76,tan);
+  if(modern){
+    // 两道流线明暗带，从水线沿前甲板抬升。船艉留出登艇宽度。
+    for(const hand of [-1,1]){
+      for(let i=1;i<lines.length;i++){
+        const [z,w,a]=lines[i-1],[zz,v,b]=lines[i];
+        const high=z=>1.33+.39*Math.pow(Math.abs(z)/8.5,3);
+        const rail=(d,y,t)=>[hand*(d-.056),y,t];
+        const A=rail(w,1.074,z),B=rail(v,1.074,zz),C=rail(v,high(zz),zz),D=rail(w,high(z),z);
+        quad(A,B,C,D,ivory);pipe(D,C,.035,gold);
+        const side=(x,p,t)=>[hand*(x+.013),p,t];
+        const bow=t=>.52+.17*Math.max(0,t-4)/4.5;
+        const P=side(a,bow(z)-.19,z),Q=side(b,bow(zz)-.19,zz);
+        pipe(P,Q,.026,'#ffc886',lit);
+        if(i>1&&i<9){
+          const band=(w,y,t)=>[hand*(w+.011),y,t];
+          quad(band(w-.014,.91,z),band(v-.014,.91,zz),band(v,1.01,zz),band(w,1.01,z),charcoal);
+        }
+      }
+      // 前倾立柱、舷侧后掠硬顶和斜切玻璃。两侧通道仍可通行。
+      const pane=(x,y,z)=>[x*hand,y,z];
+      quad(pane(1.748,1.83,-2.72),pane(1.748,1.83,2.94),pane(1.603,3.39,2.12),pane(1.603,3.39,-2.45),'#143e56',glass);
+      quad(pane(1.74,1.05,-2.72),pane(1.74,1.05,-2.01),pane(1.62,3.45,-1.1),pane(1.62,3.45,-2.46),ivory);
+      quad(pane(1.758,1.85,-1.95),pane(1.758,1.85,2.9),pane(1.739,2.07,2.81),pane(1.739,2.07,-1.92),charcoal);
+      quad(pane(1.66,3.21,-3.23),pane(1.66,3.21,2.22),pane(1.71,3.51,2.55),pane(1.71,3.51,-3.68),navy);
+      pipe(pane(1.755,2.08,-1.96),pane(1.755,2.08,2.89),.024,silver);
+      pipe(pane(1.69,3.18,-3.19),pane(1.69,3.18,2.27),.018,'#fff4d6',lit);
+      for(let k=0;k<6;k++)pipe(pane(1.727,2.25+k*.105,-2.52+k*.01),pane(1.727,2.25+k*.105,-1.92+k*.033),.022,navy);
+      // 硬顶上的拱形天线架、卫星罩和示位灯。
+      pipe(pane(1.28,3.58,-1.52),pane(.91,4.38,-2.48),.114,ivory,paint);
+      pipe(pane(.91,4.38,-2.48),pane(.56,4.43,-2.49),.085,ivory,paint);
+      pipe(pane(.84,3.69,-2.31),pane(.84,3.94,-2.31),.181,navy,paint);
+      oval(.84*hand,3.98,-2.31,.197,.215,.197,ivory);
+      for(const z of [4.07,4.86,5.65]){
+        pad(hand*1.518,1.55,z,.84,.142,.753,.062,ivory);
+        box(hand*1.518,1.627,z,.67,.012,.033,mint,teak);
+      }
+      pad(hand*2.193,1.79,-5.74,.64,.19,1.41,.077,'#fff0d2');
+      pad(hand*2.25,2.025,-5.167,.49,.398,.246,.109,hand>0?mint:navy,.14);
+      // 弧角船舷观景窗置于水线下，深色弹性密封圈和香槟金压条。
+      const xx=2.284*hand;
+      box(xx,.169,.7,.162,.459,3.4,ivory);
+      for(const r of [.48,.57,.66,.75])box(xx-.085*hand,r,.7,.052,.036,3.39,tan,teak);
+      for(const h of [-.068,-1.32]){
+        box(xx-.025*hand,h,.7,.172,.077,3.45,navy);
+        box(xx-.119*hand,h,.7,.025,.042,3.46,gold,steel);
+      }
+      for(const end of [-1,1]){
+        const z=.7+1.611*end;
+        box(xx,-.698,z,.137,1.26,.083,navy);
+        box(xx-.078*hand,-.698,z,.02,1.26,.034,gold,steel);
+        for(const edge of [-1,1]){
+          for(let j=0;j<6;j++){
+            const arc=t=>[xx-.1*hand,-.699+edge*(.42+.203*Math.cos(t)),z-end*(.2-.203*Math.sin(t))];
+            const P=arc(j*Math.PI/12),Q=arc((j+1)*Math.PI/12);
+            pipe(P,Q,.022,gold,steel);
+            quad(P,Q,[xx-.1*hand,-.699+edge*.628,z],[xx-.1*hand,-.699+edge*.628,z],navy);
+          }
+        }
+      }
+      for(const end of [-1,1]){
+        for(let j=0;j<4;j++){
+          const z=.7+end*(1.527+j*.068);
+          box(xx-hand*(.164+.032*(j%2)),-.456,z,.082,2.43,.08,j%2?'#c4b29b':'#f6e7c9');
+          box(xx-hand*.201,-.47,z,.101,.07,.078,gold,steel);
+        }
+      }
+      const x=hand*1.32;
+      box(x,-1.303,4.14,.575,.62,.67,'#83533b',teak);
+      pad(x,-.987,4.14,.587,.063,.669,.03,'#f2dfc6');
+      pipe([x,-.963,4.14],[x,-.59,4.14],.027,gold,steel);
+      pipe([x,-.933,4.14],[x,-.886,4.14],.111,gold,steel);
+      box(x,-.943,3.862,.181,.033,.123,hand>0?navy:mint);
+      box(x,-.923,3.862,.161,.014,.113,ivory);
+      // 窗边藏灯和游艇读物，窗下半圆坐榻为中间通道留足宽度。
+      pad(2.029*hand,-1.441,.704,.43,.4,2.99,.07,'#6e4839');
+      for(const z of [-.25,.7,1.65])pad(hand*2.007,-1.216,z,.47,.153,.943,.067,ivory);
+      pad(hand*2.017,-1.038,2.026,.37,.348,.24,.074,mint,-.2);
+      pipe([hand*1.8,-1.483,-.727],[hand*1.8,-1.483,2.17],.009,'#ffe5a9',lit);
+      for(let i=0;i<4;i++)box(hand*(.55+.042*i),-.772,2.884,.014,.014,.516,i%2?ivory:gold,teak);
+    }
+    // 顶棚包缝、氛围灯、海图架和床下阴影。
+    for(const k of [-1,1]){
+      for(let i=0;i<3;i++)box(k*(1.64+i*.1),.84,1.676,.072,.054,5.5,'#a17555',teak);
+      box(k*1.566,.82,1.676,.029,.027,5.5,'#ffd491',lit);
+      oval(.473*k,-1.611,3.018,.629,.012,.76,'#346066',teak);
+    }
+    pad(0,.826,1.6,2.32,.062,4.54,.029,'#f6ecdc');
+    for(let k=0;k<6;k++)box(0,.79,-.18+k*.67,2.202,.012,.012,tan,teak);
+    box(0,-1.546,3.467,1.63,.198,1.75,'#714534',teak);
+    for(const [w,h,c] of [[1.366,.453,gold],[1.28,.384,ivory],[1.22,.351,navy]]){
+      box(0,.391,4.186+w*.042,w,h,.024,c);
+    }
+    for(let i=0;i<18;i++){
+      const x=-.562+i*.066;
+      box(x,.321,4.214,.069,.083+.061*Math.sin(i*.62),.016,mint);
+    }
+    oval(.284,.448,4.208,.062,.062,.006,'#ffe1a3',lit);
+    pad(0,4.385,-2.48,1.41,.087,.196,.04,ivory);
+    pipe([0,4.396,-2.5],[0,4.985,-2.681],.022);
+    oval(0,4.985,-2.681,.045,.059,.047,'#fff6da',lit);
+    pad(.871,1.952,.665,.815,.835,.26,.12,'#e6cfa9',-.137);
+    pad(.871,2.328,.637,.56,.26,.233,.094,navy,-.117);
+    for(const h of [1.763,1.877,1.991,2.105]){
+      box(.871,h,.51,.624,.016,.024,'#ffe8c5',teak,-.13);
+    }
+    for(let i=0;i<3;i++){
+      pad(-1.255,1.704,.412+i*.58,.59,.207,.564,.075,ivory);
+      pad(-1.457,1.965,.412+i*.58,.238,.541,.549,.068,'#b88356');
+    }
+    for(const z of [-1.92,-1.64,-1.36,-1.08,-.8])box(0,3.282,z,2.757,.036,.154,tan,teak);
+    for(const k of [-1,1])box(k*1.277,3.257,.41,.038,.022,3.04,'#ffc983',lit);
+  }
+  const stat={draws:0,tris:0};
+  const reefLight=modern?makeReef(T,{reef,sea,put,oval,pipe,quad,stat}):null;
+  if(!modern)
   // 海景舷窗外的立体小礁，距舷窗约一米，跟随住舱显示。
   for(const s of [-1,1]){
     const x=s*4.44;
@@ -260,7 +381,6 @@ export function makeLagoonYacht(T) {
     }
   }
   let shell;
-  const stat={draws:0,tris:0};
   for(const [m,b] of batches){
     const g=new T.BufferGeometry();
     for(const [k,list] of [['position',b.p],['normal',b.n],['color',b.c]])g.setAttribute(k,new T.Float32BufferAttribute(list,3));
@@ -294,7 +414,7 @@ export function makeLagoonYacht(T) {
     g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));
     return g;
   }
-  const count=18, fishM=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,toneMapped:false});
+  const count=modern?40:18, fishM=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,toneMapped:false});
   fishM.userData.toy=true;
   const fish=(geometry,n=count)=>{
     if(!geometry.attributes.color)geometry.setAttribute('color',new T.BufferAttribute(new Float32Array(geometry.attributes.position.count*3).fill(1),3));
@@ -331,11 +451,15 @@ export function makeLagoonYacht(T) {
       wake.instanceMatrix.needsUpdate=true;
     }
     shell.visible=!inside;reef.visible=!!inside;if(!reef.visible)return;
-    t+=Math.min(.12,dt||0);
+    t+=Math.min(.12,dt||0);reefLight?.(t,night?.value);
     for(let i=0;i<count;i++){
-      const s=i%2?1:-1,phase=t*(.3+i%3*.043)+i*2.45, k=.86+.24*Math.cos(i*4);
-      const x=s*(3.36+.46*Math.cos(phase)),y=-.51+.35*Math.cos(i*4.64)+.1*Math.sin(phase*4),z=.66+1.64*Math.sin(phase);
-      const yaw=Math.atan2(-s*.46*Math.sin(phase),1.64*Math.cos(phase)),dx=Math.sin(yaw),dz=Math.cos(yaw);
+      const s=i%2?1:-1,school=i<12?0:i<26?1:2;
+      const phase=modern?t*(.133+.06*school)+school*2.56+s*1.18+.51*Math.sin(i*7.83)+i*.13:t*(.3+i%3*.043)+i*2.45;
+      const k=modern?.88+.15*school+.27*Math.cos(i*4):.86+.24*Math.cos(i*4);
+      const span=modern?3.38+.7*school:1.64;
+      const x=s*((modern?3.5+school*1.33:3.36)+.46*Math.cos(phase));
+      const y=(modern?-.72-.064*school:-.51)+.35*Math.cos(i*4.64)+.1*Math.sin(phase*4),z=.66+span*Math.sin(phase);
+      const yaw=Math.atan2(-s*.46*Math.sin(phase),span*Math.cos(phase)),dx=Math.sin(yaw),dz=Math.cos(yaw);
       pose(body,i,x,y,z,.071*k,.102*k,.199*k,yaw);
       const wag=yaw+.56*Math.sin(t*13+i);
       pose(tail,i,x-k*(.173*dx+.068*Math.sin(wag)),y,z-k*(.173*dz+.068*Math.cos(wag)),.046*k,.125*k,.136*k,wag);

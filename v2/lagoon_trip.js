@@ -1,9 +1,10 @@
-import {makeLagoonYacht} from './lagoon_yacht.js?v=918';
+import {makeLagoonYacht} from './lagoon_yacht.js?v=919';
 
 // 椰风寨码头。位置以 s、t 米计，t 轴朝海，船上行走和驾驶共用玩家及摄像机。
 export function makeLagoonTrip(ctx){
   if(ctx.lagoonTrip)return ctx.lagoonTrip;
-  const T=ctx.THREE, boat=makeLagoonYacht(T), root=boat.root;
+  const T=ctx.THREE, boat=makeLagoonYacht(T,ctx.U?.uNight), root=boat.root;
+  const modern=!new URLSearchParams(globalThis.location?.search).has('oldbeach917');
   const theta=.802, c=Math.cos(theta),sn=Math.sin(theta);
   const world=(s,t)=>[7460+c*s+sn*t,-832-sn*s+c*t];
   const [dx,dz]=world(20,132.4), home={s:20,t:142.1,angle:0,speed:0};
@@ -77,7 +78,7 @@ export function makeLagoonTrip(ctx){
       if(z>=-1.2)local.area='cabin';
       else if(z<=-5.4)local.area='deck';
     }else{
-      if(a>2.1||z>4.16||(z>2.22&&a>1.81))return;
+      if((modern&&a>1.61&&z<2.35)||a>2.1||z>4.16||(z>2.22&&a>1.81))return;
       if(a<1.11&&z>2.32||a>1.0&&a<1.82&&z>3.57)return;
       if(z< -1.2){if(a>.68)return;local.area='stairs';}
     }
