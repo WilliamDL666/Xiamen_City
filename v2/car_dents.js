@@ -1,4 +1,4 @@
-import {panels} from './car_wear.js?v=941';
+import {panels} from './car_wear.js?v=942';
 
 // 以车身局部坐标记录受力。变形和漆面遮罩随车门一起动，永远保留原始 GLB 网格。
 const patches=new WeakMap();

@@ -10,8 +10,8 @@
 // 对玩法设计：ctx.sports.tracks / pitches 照 sports.js 的格式登记（加载时就登记，sports.js 读到的就是这里的跑道和球门）。
 // 人：看台上零星坐着学生（白天多、半夜没人）；跑道上跑步的人早 6–8 点、晚 18–21 点多，白天少，半夜一两个。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=941';
-import {loadProp, placeProp} from './sportprops.js?v=941';
+import {makeFolk} from './toyfolk.js?v=942';
+import {loadProp, placeProp} from './sportprops.js?v=942';
 
 const C0 = [276.4, 756.7], ANG = 5 * Math.PI / 180, LS = 84.39, RIN = 36.5, LW = 1.22, NL = 6, ROUT = RIN + NL * LW;
 // 看台顶边（挨着北边的路）、底边（挨着跑道 / 小球场 / 沙地），从西头到东南头
@@ -194,7 +194,9 @@ export async function makeXianchang(ctx) {
 
     // ===== 5. 看台 =====
     const P3 = (p, y) => [p[0], y0 + y, p[1]];
-    const STONE = ['#cfc8b7', '#c6bfad'], RISER = '#aea694', WALK = '#bdb5a3', AIS = '#e2dccd';
+    const STONE = ['#e8dfcc', '#e6d8c1', '#e0d3c3', '#eddfc9'], WALK = '#cab9a0', AIS = '#f4d498';
+    const nosing = [];
+    const riser = ['#d9c8b2','#ebd6bd','#e4ceba','#efdcc6'];
     for (let i = 0; i < NS - 1; i++) {
       const j = i + 1, [fa0, fb0] = fr(i), [fa1, fb1] = fr(j), ti = tt(i), tj = tt(j), ais = inAisle(i) && inAisle(j);
       // 跑道边的平沿
@@ -203,8 +205,12 @@ export async function makeXianchang(ctx) {
         const gi0 = fa0 + (fb0 - fa0) * k / NROW, gi1 = fa0 + (fb0 - fa0) * (k + 1) / NROW, gj0 = fa1 + (fb1 - fa1) * k / NROW, gj1 = fa1 + (fb1 - fa1) * (k + 1) / NROW;
         const hi = rowH(k, ti), hj = rowH(k, tj), hi0 = k ? rowH(k - 1, ti) : 0, hj0 = k ? rowH(k - 1, tj) : 0;
         const a0 = lerp(B[i], T[i], gi0), a1 = lerp(B[j], T[j], gj0), b0 = lerp(B[i], T[i], gi1), b1 = lerp(B[j], T[j], gj1);
-        quad(P3(a0, hi), P3(a1, hj), P3(b1, hj), P3(b0, hi), ais ? AIS : STONE[k % 2]);         // 台面
-        quad(P3(a0, hi0), P3(a1, hj0), P3(a1, hj), P3(a0, hi), RISER);                       // 立面（朝跑道）
+        quad(P3(a0, hi), P3(a1, hj), P3(b1, hj), P3(b0, hi), ais ? AIS : STONE[(3 * k + Math.floor(i / 3)) % 4]);         // 台面
+        // 石阶上沿较浅。顶边随两端高度同比收窄，避免退到地面以下。
+        const grain = ((i >> 1) + k + Math.floor(i / 5)) % 4;
+        const v0 = hi - (hi - hi0) * .19, v1 = hj - (hj - hj0) * .19;
+        quad(P3(a0, hi0), P3(a1, hj0), P3(a1, v1), P3(a0, v0), ais ? '#cc9949' : riser[grain]);
+        nosing.push(...P3(a0,v0),...P3(a1,v1),...P3(a1,hj),...P3(a0,v0),...P3(a1,hj),...P3(a0,hi));
       }
       const c0 = lerp(B[i], T[i], fb0), c1 = lerp(B[j], T[j], fb1), H0 = Hof(ti), H1 = Hof(tj);
       quad(P3(c0, H0), P3(c1, H1), P3(T[j], H1), P3(T[i], H0), WALK);                          // 顶上走道
@@ -215,6 +221,7 @@ export async function makeXianchang(ctx) {
         if (!(inAisle(i) && Math.abs(i - aisleI.find(a => Math.abs(i - a) <= 1)) === 0)) {const g = new THREE.BoxGeometry(.07, .07, L + .05); g.rotateY(ry); g.translate(mx, y0 + Hm + 1.0, mz); push(g, '#f2efe8'); const g2 = new THREE.BoxGeometry(.06, .06, L + .05); g2.rotateY(ry); g2.translate(mx, y0 + Hm + .5, mz); push(g2, '#f2efe8');}
         if (i % 2 === 0) box(.09, 1.05, .09, r0[0], y0 + H0 + .52, r0[1], ry, '#f2efe8');}
     }
+    tri(nosing,'#fff5e5');
     // 两头的端面（渐矮到 0，补个侧封）
     // 走道：中间一根扶手
     for (const ai of aisleI) {for (let k = 0; k < NROW; k++) {const [fa, fb] = fr(ai), f = fa + (fb - fa) * (k + .5) / NROW, p = lerp(B[ai], T[ai], f), h = rowH(k, tt(ai)); box(.06, .9, .06, p[0], y0 + h + .45, p[1], 0, '#9aa0a6');}

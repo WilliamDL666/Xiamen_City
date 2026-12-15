@@ -1,12 +1,12 @@
-import {streetRhythm} from './street_rhythm.js?v=941';
+import {streetRhythm} from './street_rhythm.js?v=942';
 // 街景：人行道抬高 + 路缘石、树池、街具、红绿灯、公交站（真实站名）、路边停车、车流、行人
-import {sharedFaces,crowdShader,distantWalker} from './street_twin.js?v=941';
-import {pedestrianImpacts} from './pedestrian_impact.js?v=941';
-import {streetPeople} from './street_people.js?v=941';
-import {refinedStreet,graniteCurb} from './street_finish.js?v=941';
+import {sharedFaces,crowdShader,distantWalker} from './street_twin.js?v=942';
+import {pedestrianImpacts} from './pedestrian_impact.js?v=942';
+import {streetPeople} from './street_people.js?v=942';
+import {refinedStreet,graniteCurb} from './street_finish.js?v=942';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=941';
-import {makeLooks} from './looks.js?v=941';
+import {makeToy} from './toy.js?v=942';
+import {makeLooks} from './looks.js?v=942';
 
 export async function makeStreet(ctx, onp) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL} = ctx;
@@ -192,7 +192,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   const CARG = {};
   for (const n of new Set(CARN)) {const [k, col] = CDEF[n]; const g = mergeGeometries(TOYS.bake(TOYS.vehicle(k, col))); CARG[n] = {g, mat: carMat};}
   // 生图建模（汽车第二批）：街上车流换成 assets/cars 的街车模型（street_cars.js：每款近 / 远两档实例化、BRT 高架、观光车、共享单车）；模型读好之前先用上面的玩具车
-  const SCAR = (await import('./street_cars.js?v=941')).makeStreetCars(ctx, {ST, ground});
+  const SCAR = (await import('./street_cars.js?v=942')).makeStreetCars(ctx, {ST, ground});
   Object.assign(CLEN, SCAR.CLEN);
   onp?.(.3);
   // 路边停车（每块近景）
@@ -652,6 +652,13 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
       if (ctx.metroPadAt) RAILS.forEach((q, i) => {if (ctx.metroPadAt((q[0] + q[2]) / 2, (q[1] + q[3]) / 2)) kill.add(i);}); ctx._railPadCut = kill.size - nk;}
     // 地编 2026-12-03（开车实测：匝道落地那头横着一段街道护栏，起步就撞上）：护栏中点落在离地不到 1.2 米的桥面（匝道落地段）上的，不画、不挡。?oldramprail 看原来的
     if (ctx.deckOver && !/oldramprail/.test(location.search)) {let nr = 0; RAILS.forEach((q, i) => {if (!kill.has(i) && ctx.deckOver((q[0] + q[2]) / 2, (q[1] + q[3]) / 2, 1.2)) {kill.add(i); nr++;}}); ctx._railRampCut = nr;}
+    // 道路自动生成的行人栏杆横穿建南大会堂六级台阶，截断全部三扇门。
+    // 在入桶前一起剔除外观和车、人碰撞，不改变其余路段。
+    if (ctx.jiannanHall) RAILS.forEach(([ax, az, bx, bz], i) => {
+      if (ax < 266 || ax > 304 || az < 680 || az > 702) return;
+      const [x, z] = ctx.jiannanHall.toL((ax + bx) / 2, (az + bz) / 2);
+      if (Math.abs(x) < 12.75 && z >= 33 && z <= 38.5) kill.add(i);
+    });
     const keep = RAILS.filter((q, i) => !kill.has(i)); ctx._railCut = [RAILS.length, kill.size];
     RAILS.length = 0; for (const q of keep) RAILS.push(q);
     index();

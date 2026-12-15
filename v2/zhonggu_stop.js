@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { studio } from './room_studio.js?v=941';
+import { studio } from './room_studio.js?v=942';
 const pine = '#105d4f',
   dark = '#143e38',
   bone = '#f6e8c8',

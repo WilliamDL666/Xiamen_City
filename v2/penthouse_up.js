@@ -4,13 +4,13 @@
 //   南侧（朝海）：台球 + 中秋博饼（厦门的博饼规则）、客房、健身房（跑步机、沙袋）
 //   中间：旋转楼梯、电梯厅、空中酒吧
 // 坐标同 penthouse.js：x 横向，z 朝海为正；y 从一楼地板算起，二楼地板在 U0。
-import {skyHome, stations, chairsAt} from './dijing_living.js?v=941';
-import {homeMirror} from './home_mirror.js?v=941';
+import {skyHome, stations, chairsAt} from './dijing_living.js?v=942';
+import {homeMirror} from './home_mirror.js?v=942';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makePCs} from './pcdesk.js?v=941';
-import {makePlayer, MEDIA} from './media.js?v=941';   // KTV 伴奏（玩法设计）   // 电竞房四台电脑：游戏桌面 + 四个小游戏（玩法设计）
+import {makePCs} from './pcdesk.js?v=942';
+import {makePlayer, MEDIA} from './media.js?v=942';   // KTV 伴奏（玩法设计）   // 电竞房四台电脑：游戏桌面 + 四个小游戏（玩法设计）
 
-import {itemArt} from './item_art.js?v=941';
+import {itemArt} from './item_art.js?v=942';
 function showMooncake(name) {
   const src=itemArt(name);
   if(!src)return;
