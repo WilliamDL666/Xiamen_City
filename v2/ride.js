@@ -1,7 +1,7 @@
 // 网约车「鹭约车」：开车时上线接单 → 开去接乘客 → 按导航送到 → 结算（车费 + 小费，看乘车体验）
 // 另外管着：钱包（存在本机浏览器里）、游戏时间（现实 1 秒 = 游戏 1 分钟）
 // 路线在车道网上算（和车流用的同一张网：车道首尾 9 米内相接，不掉头），A* 按长度
-import {makeToy} from './toy.js?v=917';
+import {makeToy} from './toy.js?v=918';
 export function makeRide(ctx) {
   const {THREE, scene, ground} = ctx;
   const ST = ctx.street.ST, drive = ctx.drive;
@@ -478,5 +478,6 @@ export function makeRide(ctx) {
   };
   function togglePhone() {const on = phone.style.display !== 'flex'; phone.style.display = on ? 'flex' : 'none'; if (on) renderPhone();}
   renderHud(); renderPhone();
+  ctx.roadGuide={findRoute,LN};
   return {G, R, hails, takeHail, foodGen, setOnline, togglePhone, nearestLane, LN, accept, decline, findRoute, makeOffer, phone};
 }

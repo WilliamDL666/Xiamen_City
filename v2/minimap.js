@@ -1,13 +1,13 @@
-import {here,localPlan,stops} from './venue_map.js?v=917';
-import {matches,shortcuts,drawOutings,outingStyle} from './outings.js?v=917';
-import {mapArt} from './task_map.js?v=917';
-import {drawBusMap} from './bus_map.js?v=917';
-import {mapTasks,drawTaskMarks} from './task_map.js?v=917';
+import {here,localPlan,stops} from './venue_map.js?v=918';
+import {matches,shortcuts,drawOutings,outingStyle} from './outings.js?v=918';
+import {mapArt} from './task_map.js?v=918';
+import {drawBusMap} from './bus_map.js?v=918';
+import {mapTasks,drawTaskMarks} from './task_map.js?v=918';
 // 地图：右上角小地图 + 按 M（或点小地图）打开的大地图，样子照着高德的二维地图
 // 小地图：步行/开车时车头朝上跟着转，俯瞰时上北下南，只标大地名和路名
 // 大地图：拖动平移、滚轮/双击/双指缩放；地名按缩放分级出现（区 → 街道、山、湖 → 社区、景点、学校 → 商店、餐馆、公交站），
 //         路名顺着路写；点一下弹出地点卡片，可以"去这里"；左上角能搜地名和路名
-import {ENTRANCES} from './entrances.js?v=917';
+import {ENTRANCES} from './entrances.js?v=918';
 // 入口图标（UI设计 U6）：门 = 橙色、轮渡 = 蓝色、缆车 = 青色；A 塔电梯在商场里面，并到商场正门那个图标上
 const ENT_IC = {door: ['#ff7a45', '门'], ferry: ['#2f8fe0', '船'], cable: ['#16a6a0', '缆']};
 const ENT_SHOW = ENTRANCES.filter(e => e.kind !== 'lift').map(e => {
@@ -453,6 +453,13 @@ export async function makeMinimap(ctx) {
     placeCard();
   }
   lead.onclick=()=>{
+    if(B.pin?.car&&!B.pin.outing){
+      const {x,z,car}=B.pin;
+      const nav=ctx.quests.nav;
+      const cancel=nav?.x===x&&nav.z===z;
+      ctx.quests.navTo(cancel?null:{x,z,n:car,r:20});
+      closeBig();ctx.toast(cancel?'结束导航':'车机导航 · '+car,ctx.nav?'订单结束后恢复私人路线':'V 切换到驾驶座查看路线');return;
+    }
     const o=B.pin?.outing;if(!o)return;
     if(here(ctx)){ctx.toast('请先回到市区再步行导航');return;}
     ctx.quests?.navTo({x:o.x,z:o.z,n:o.via,d:o.hint,r:5});
@@ -461,12 +468,16 @@ export async function makeMinimap(ctx) {
   function showCard(x, z, title, sub) {
     card.classList.remove('feature');cover.hidden=true;lead.hidden=true;
     const trail=ctx.trail?.stops.find(s=>s.x===x&&s.z===z);
-    B.pin = {x, z, trail}; B.dirty = true;card.querySelector('.go').textContent=trail?'上步道':'去这里';
+    B.pin = {x, z, trail};
+    if(!here(ctx)&&ctx.drive?.S.on&&ctx.drive.vehicle==='car'&&!new URLSearchParams(location.search).has('oldcabin')){
+      B.pin.car=title;lead.hidden=false;
+      const nav=ctx.quests?.nav;lead.textContent=nav?.x===x&&nav.z===z?'结束导航':'车机导航';
+    } B.dirty = true;card.querySelector('.go').textContent=trail?'上步道':'去这里';
     card.querySelector('h4').textContent = title; card.querySelector('p').textContent = sub;
     card.style.display = 'block'; placeCard();
   }
   function showTask(task){showCard(task.x,task.z,task.n,task.d+'\n'+task.reward+' · '+dist(task.x,task.z));B.pin.task=task.id;card.querySelector('.go').textContent='带我去';placeCard();}
-  function placeCard() {if (!B.pin || card.style.display === 'none') return; let [sx, sy] = toScreen(B.pin.x, B.pin.z);if(B.pin.outing||B.pin.inside){
+  function placeCard() {if (!B.pin || card.style.display === 'none') return; let [sx, sy] = toScreen(B.pin.x, B.pin.z);if(B.pin.outing||B.pin.inside||B.pin.car){
     sx=Math.max(card.offsetWidth/2+3,Math.min(frame.clientWidth-card.offsetWidth/2-3,sx));
     sy=Math.max(card.offsetHeight+42,Math.min(frame.clientHeight-14,sy));
   }else if(B.pin.task){sx=Math.max(155,Math.min(frame.clientWidth-155,sx));sy=Math.max(card.offsetHeight+45,Math.min(frame.clientHeight-20,sy));}card.style.left = sx + 'px'; card.style.top = sy + 'px';}

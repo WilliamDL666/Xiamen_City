@@ -1,6 +1,6 @@
 // 建南大会堂暂用现有授权配乐伴奏。与喷泉相同的响度基准，门厅隔墙低通。
-import {SONGS} from './mediadata.js?v=917';
-import {trim} from './sound_desk.js?v=917';
+import {SONGS} from './mediadata.js?v=918';
+import {trim} from './sound_desk.js?v=918';
 export function makeShowMusic(ctx){
   const set=['lujiang','rider','nanputuo','gulangyu'];
   let el,lp,g,current,prev=-1,muffled;

@@ -1,5 +1,5 @@
 // 思明校区。以现存 OSM 建筑和北向路网为锚点，地面逐点贴合 DEM。
-import {campusDetails} from './campus_yard.js?v=917';
+import {campusDetails} from './campus_yard.js?v=918';
 export function university(ctx){
   const A=ctx.atlas, land=ctx.grounds;
   const route=[

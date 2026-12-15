@@ -5,15 +5,15 @@
 //   顶面法线一律朝上（原来按三角形算，坡上、弯上的块和平的块亮度不一样，叠着的两块深浅不一）
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {paintLevel} from './anime.js?v=917';
-import {viaductCore} from './viaduct_core.js?v=917';
+import {paintLevel} from './anime.js?v=918';
+import {viaductCore} from './viaduct_core.js?v=918';
 
 export async function buildViaducts(ctx, {farTiles, updaters}) {
   const {THREE, scene, W, ground, img, U} = ctx, Q = location.search;
   const G0 = (x, z) => Math.max(ground(x, z), 0);
-  const META = await fetch('data/deck_meta.json?v=917').then(r => r.json()).catch(() => []);
+  const META = await fetch('data/deck_meta.json?v=918').then(r => r.json()).catch(() => []);
   const DESIGN = /olddesign/.test(Q) ? new Map() : new Map(((await fetch('data/viaduct_design.json', {cache: 'no-cache'}).then(r => r.json()).catch(() => ({}))).roads || []).map(r => [r.id, r]));
-  const NOISE = await fetch('data/deck_noise.json?v=917').then(r => r.json()).catch(() => ({}));
+  const NOISE = await fetch('data/deck_noise.json?v=918').then(r => r.json()).catch(() => ({}));
   const t0 = performance.now();
   const R = viaductCore({W, META, DESIGN, NOISE, ground, Q});
   const {ways, segs} = R;
