@@ -1,12 +1,12 @@
 // 模型与乘员共享轨迹。只驱动玩家所在设备，不创建第二个渲染循环。
-import {backstage} from './park_details.js?v=942';
-import {fitout} from './arcade_kit.js?v=942';
-import {spire,pagoda} from './park.js?v=942';
-import {parkLand} from './park_land.js?v=942';
-import {ease,trackMotion} from './park_motion.js?v=942';
-import {storyOf,performance as indoorRide} from './park_stories.js?v=942';
+import {backstage} from './park_details.js?v=943';
+import {fitout} from './arcade_kit.js?v=943';
+import {spire,pagoda} from './park.js?v=943';
+import {parkLand} from './park_land.js?v=943';
+import {ease,trackMotion} from './park_motion.js?v=943';
+import {storyOf,performance as indoorRide} from './park_stories.js?v=943';
 export {parkLand};
-export {chute} from './park_motion.js?v=942';
+export {chute} from './park_motion.js?v=943';
 const pi=Math.PI,TAU=pi*2,{sin,cos}=Math;
 const ink='#254258',ivory='#fff6dc',gold='#ffb837',red='#d44640',aqua='#1eafc2';
 const colors=[red,'#278aca',gold,'#913d75','#29826e','#ee7237'];

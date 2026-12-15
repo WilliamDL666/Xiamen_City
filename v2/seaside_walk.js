@@ -1,7 +1,8 @@
+import {bayDetail} from './bay_detail.js?v=943';
 // 演武立交外侧的三条步行线。中心线取现有 OSM 节点，外缘按观景需求扩宽。
 // https://m.mnw.cn/xiamen/news/1217025.html
-import {makeFolk} from './toyfolk.js?v=942';
-import {fitout} from './arcade_kit.js?v=942';
+import {makeFolk} from './toyfolk.js?v=943';
+import {fitout} from './arcade_kit.js?v=943';
 
 const ivory='#f6f5e8',edge='#bacacc',steel='#688295',brass='#d19853',slate='#405969';
 const cos=Math.cos,sin=Math.sin;
@@ -9,7 +10,7 @@ export function promenade(ctx,ways){
   const paths=ways.filter(w=>w.yanwu);
   if(!paths.length)return;
   const T=ctx.THREE,kit=fitout(T,ctx.scene,'演武 · 望海栈道');
-  const {box,beam,panel,tube,oval,turn,sign}=kit;
+  const {box,beam,panel,tube,turn,sign}=kit;
   const blocks=[],rails=[];
   // 踏面、双侧排水线和白色鱼腹梁，渐宽处亦使用图形与脚下碰撞共用的断面。
   for(const w of paths){
@@ -64,27 +65,7 @@ export function promenade(ctx,ways){
   }
   // 海面转角留出横向视线。遮阳亭、环形花池与步道分开，不阻挡行人通过。
   const floor=1.695;
-  for(const [x,z] of [[-566,913],[-543,899],[-577,898]]){
-    tube(x,floor,z,1.62,.38,edge,24);tube(x,floor+.38,z,1.7,.11,ivory,24);
-    tube(x,floor+.49,z,1.43,.08,'#577249',22);
-    for(let j=0;j<30;j++){
-      const a=j*2.4,r=.27+Math.sqrt(j/30);
-      oval(x+r*cos(a),floor+.65,z+r*sin(a),.29,.21,.27,['#bd2859','#517d43','#fc7876','#83a94e'][j%4]);
-    }
-    tube(x,floor+.4,z,.134,2.8,'#795139',8);
-    for(let j=0;j<9;j++)oval(x+cos(j*2.4)*.94,floor+3.23+j*.105,z+sin(j*2.4)*.94,1.12,.93,1.02,['#387859','#5d9946','#87af46'][j%3],9);
-    blocks.push([x,z,1.7,floor]);
-  }
-  const x=-556,z=898.6;
-  for(let j=0;j<8;j++){
-    const a=j*Math.PI/4,X=x+3.2*cos(a),Z=z+3.2*sin(a);
-    tube(X,floor,Z,.15,3.46,ivory);tube(X,floor,Z,.21,.39,steel);
-    beam(X,floor+2.95,Z,x+4.15*cos(a),floor+3.6,z+4.15*sin(a),.095,edge);
-    beam(X,floor+3.4,Z,x,floor+4.83,z,.121,ivory);
-    if(j%2)kit.bench(x+2.6*cos(a),floor,z+2.6*sin(a),2.1,Math.PI/2-a);
-    blocks.push([X,Z,.22,floor]);
-  }
-  turn(x,floor,z,[[.01,4.6,edge],[4.36,3.39,edge],[4.4,3.55,ivory],[2.15,4.02,'#b0d6d8'],[.01,4.8,ivory]],24);
+  bayDetail(ctx,kit,paths,blocks);
   for(const [X,Z,ang,title] of [[-564.5,901.5,1.48,'演武大桥观景平台'],[-612,834,1.5,'观海栈道']]){
     for(const s of [-1,1])tube(X+s*.96*cos(ang),floor,Z-s*.96*sin(ang),.055,1.55,slate,8);
     box(X,floor+.9,Z,2.4,.69,.12,slate,ang);
@@ -123,6 +104,6 @@ export function promenade(ctx,ways){
     }
     return false;
   });
-  const body=kit.flush().children.find(o=>o.isMesh);
-  ctx.onTod.push(t=>body.material.color.setRGB(1-.62*t.night,1-.59*t.night,1-.40*t.night));
+  const body=kit.flush().children.find(o=>o.isMesh && o.name.endsWith(' · 陈设'));
+  ctx.onTod.push(t=>body.material.color.setRGB(1-.69*t.night,1-.64*t.night,1-.49*t.night));
 }

@@ -3,21 +3,21 @@
 // landmarks.js 调这个；网址带 ?olddeck 走 landmarks.js 里原来那一大段（v=654 的样子），?olddeck=539 / 537 更早
 // 材质：桥面和地面马路同一套路面（city.js 地形着色器车行道那层：同一张沥青贴图、世界坐标 1/6 平铺、大块明暗、夜里吃城市灯光图），全城高架就这一个材质；
 //   顶面法线一律朝上（原来按三角形算，坡上、弯上的块和平的块亮度不一样，叠着的两块深浅不一）
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {paintLevel} from './anime.js?v=942';
-import {promenade} from './seaside_walk.js?v=942';
-import {viaductCore} from './viaduct_core.js?v=942';
+import {paintLevel} from './anime.js?v=943';
+import {promenade} from './seaside_walk.js?v=943';
+import {viaductCore,makeWalkCut} from './viaduct_core.js?v=943';
 
 export async function buildViaducts(ctx, {farTiles, updaters}) {
   const {THREE, scene, W, ground, img, U} = ctx, Q = location.search;
   const G0 = (x, z) => Math.max(ground(x, z), 0);
-  const META = await fetch('data/deck_meta.json?v=942').then(r => r.json()).catch(() => []);
+  const META = await fetch('data/deck_meta.json?v=943').then(r => r.json()).catch(() => []);
   const DESIGN = /olddesign/.test(Q) ? new Map() : new Map(((await fetch('data/viaduct_design.json', {cache: 'no-cache'}).then(r => r.json()).catch(() => ({}))).roads || []).map(r => [r.id, r]));
-  const NOISE = await fetch('data/deck_noise.json?v=942').then(r => r.json()).catch(() => ({}));
+  const NOISE = await fetch('data/deck_noise.json?v=943').then(r => r.json()).catch(() => ({}));
   const t0 = performance.now();
   const R = viaductCore({W, META, DESIGN, NOISE, ground, Q});
   const {ways, segs} = R;
+  ctx.walkCut=makeWalkCut(ways);
   promenade(ctx,ways);
   ctx._via = {ms: Math.round(performance.now() - t0), ST: R.ST, BAD: R.BAD};
   ctx._lowFootDecks = R.lowFoot.reduce((a, v, i) => (v && a.push(i), a), []);
@@ -64,7 +64,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
   //   线来自 viaduct_core.js 的外轮廓（已经连成整条、分流鼻半圆收口），这里只拉截面；按 400 米分块，1500 米外不画
   const BAR = [];
   {const PROF = [[0, -.3], [0, 1.0], [.04, 1.06], [.18, 1.06], [.22, 1.0], [.26, .32], [.46, .1], [.46, -.02]];
-    const C_WALL = new THREE.Color('#acaba5'), C_TOE = new THREE.Color('#878580'), C_RAIL = new THREE.Color('#7fbbe8'), C_POST = new THREE.Color('#f3f5f6'), C_NP = new THREE.Color('#8aa0b4');
+    const C_LAMP = new THREE.Color('#82cfcf'), C_WALL = new THREE.Color('#acaba5'), C_TOE = new THREE.Color('#878580'), C_RAIL = new THREE.Color('#7fbbe8'), C_POST = new THREE.Color('#f3f5f6'), C_NP = new THREE.Color('#8aa0b4');
     const cells = new Map(), cellOf = (x, z) => {const k = Math.floor(x / 400) + ',' + Math.floor(z / 400); if (!cells.has(k)) cells.set(k, {p: [], c: [], g: []}); return cells.get(k);};
     // 地编 12-12 空气墙返修：匝道快落地那段（桥面离地 < 1.6 米）的护栏要是横过地面车道（车道中心线离护栏线 < 0.5 米），整段不建 —— 原来护栏末端伸进路口转弯车道，车一拐就撞
     const SD = /[?&]oldrampbar\b/.test(location.search) ? null : await (ctx.streetData || Promise.resolve(null)).catch(() => null), LG = new Map();
@@ -90,7 +90,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
       const post = (u0, u1, h0, h1, f, col) => {const k = [[u0, -f], [u1, -f], [u1, f], [u0, f]]; for (let i = 0; i < 4; i++) {const [ua, fa] = k[i], [ub, fb] = k[(i + 1) % 4]; quad(col, A(ua, h0, fa), A(ua, h1, fa), A(ub, h1, fb), A(ub, h0, fb));} quad(col, A(u0, h1, -f), A(u1, h1, -f), A(u1, h1, f), A(u0, h1, f));};
       if (c.nz) {post(.06, .18, 1.0, 3.62, .06, C_NP); slab(.08, .16, 1.04, 1.14, C_NP); slab(.1, .14, 2.3, 2.36, C_NP); slab(.06, .18, 3.5, 3.6, C_NP);
         for (const q of [A(.12, 1.14), A(.12, 3.5), B(.12, 3.5), A(.12, 1.14), B(.12, 3.5), B(.12, 1.14)]) cell.g.push(q[0], q[1], q[2]);}
-      else {slab(.07, .16, 1.24, 1.33, C_RAIL); if (tl > .8) post(.085, .145, 1.04, 1.25, .03, C_POST);}
+      else {slab(.07, .16, 1.24, 1.33, ways[c.wi]?.main ? C_LAMP : C_RAIL); if (tl > .8) post(.085, .145, 1.04, 1.25, .03, C_POST);}
       BAR.push([c.p0[0] + ia[0] * .23, c.p0[1] + ia[1] * .23, c.a.y, c.p1[0] + ib[0] * .23, c.p1[1] + ib[1] * .23, c.b.y, c.wi]);}
     const barM = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .75, side: THREE.DoubleSide});
     // 沿真实桥栏取色，远眺时形成连续灯带。近处保留栏杆本来的灰度和反射。
@@ -101,7 +101,9 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
         vec3 rim=vec3(1.29,.655,.217);
         float dist=smoothstep(26.,142.,length(vViewPosition));
         float blueRail=step(.08,vColor.b-vColor.r);
-        totalEmissiveRadiance+=rim*uBridgeInk.w*dist*(.57+blueRail*.62)*vColor.b;
+        float mainRail=blueRail*(1.-step(.05,abs(vColor.b-vColor.g)));
+        vec3 wall=rim*dist*(.49+blueRail*.57)*vColor.b;
+        totalEmissiveRadiance+=uBridgeInk.w*mix(wall,vec3(1.,.95,.72)*(.56+1.49*dist),mainRail);
       `);
     };
     const glassM = new THREE.MeshStandardMaterial({color: '#a9dcf5', roughness: .15, metalness: .1, transparent: true, opacity: .38, depthWrite: false, side: THREE.DoubleSide});
@@ -164,37 +166,40 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
           im.computeBoundingSphere(); im.castShadow = isBox; im.userData.ball = !isBox; grp.add(im);}
         let cx = 0, cz = 0; const all = c.b.concat(c.f); for (const v of all) {cx += v[0]; cz += v[2];} grp.userData.c = [cx / all.length, cz / all.length]; scene.add(grp); groups.push(grp);}
       updaters.push((dt, camera) => {if (!camera) return; const cp = camera.position; for (const g of groups) {const dx = g.userData.c[0] - cp.x, dz = g.userData.c[1] - cp.z, d2 = dx * dx + dz * dz; g.visible = d2 < 480 * 480; if (g.visible) {const ge = d2 < 200 * 200 ? sg : sg0; for (const im of g.children) if (im.userData.ball) im.geometry = ge;}}});}}
-  // ---------- 演武大桥上的路灯：每 36 米一盏，立在外侧护栏上（灯位落在别的桥面上的不立）----------
-  {const lamps = [];
-    for (const w of ways) {if (!w.main) continue; const P = w.pts;
-      for (let s = 10; s < w.len; s += 36) {let k = 0; while (k < P.length - 2 && P[k + 1].s < s) k++; const a = P[k], b = P[k + 1], t = Math.max(0, Math.min(1, (s - a.s) / ((b.s - a.s) || 1))), x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, y = a.y + (b.y - a.y) * t;
-        const nx = a.nx, nz = a.nz, hw = a.hw - .2, lx = x + nx * hw * .9, lz = z + nz * hw * .9; if (R.surfAt(lx, lz, y, 1.5, w)) continue;
-        lamps.push([x + nx * hw, y, z + nz * hw, Math.atan2(-nx, -nz)]); (ctx.lights = ctx.lights || []).push([x - nx * 1.5, z - nz * 1.5, 16, '255,215,160', .5]);}}
-    if (lamps.length) {const pole = new THREE.CylinderGeometry(.08, .12, 10, 8); pole.translate(0, 5, 0); const arm = new THREE.BoxGeometry(.12, .12, 2.4); arm.translate(0, 9.9, 1.1); const head = new THREE.BoxGeometry(.5, .16, 1.2); head.translate(0, 9.85, 2.2);
-      const hm = new THREE.MeshStandardMaterial({color: '#eef1f3', emissive: '#ffe2b0', emissiveIntensity: 0}); ctx.onTod.push(t => {hm.emissiveIntensity = t.night * 3.2;});
-      const a = new THREE.InstancedMesh(mergeGeometries([pole, arm]), railMat, lamps.length), b = new THREE.InstancedMesh(head, hm, lamps.length), o = new THREE.Object3D();
-      lamps.forEach(([x, y, z, r], k) => {o.position.set(x, y, z); o.rotation.set(0, r, 0); o.updateMatrix(); a.setMatrixAt(k, o.matrix); b.setMatrixAt(k, o.matrix);}); a.castShadow = true; scene.add(a, b);
-      // 用现有灯头坐标合批绘制柔光，远景也能看清演武大桥的曲线。
-      const sparks=new THREE.BufferGeometry().setFromPoints(lamps.map(([x,y,z,r])=>
-        new THREE.Vector3(x+2.2*Math.sin(r),y+9.85,z+2.2*Math.cos(r))));
+  // 演武主线照明靠护栏，取实际留下的防撞墙，不在匝道开口、跨海缝隙上猜测灯位。
+  // 道路本身仍沿用城市夜灯图。光晕深度测试贴合栏面，没有十米高的灯柱挡海景。
+  {
+    const spots=[],last=new Set();
+    for (const [ax,az,ay,bx,bz,by,wi] of BAR) {
+      if (!ways[wi]?.main) continue;
+      const x=(ax+bx)/2,z=(az+bz)/2,y=(ay+by)/2;
+      const key=Math.floor(x/14)*4096+Math.floor(z/14);
+      if(last.has(key))continue;
+      last.add(key);
+      spots.push(new THREE.Vector3(x,y+1.296,z));
+      (ctx.lights ||= []).push([x,z,13,'255,224,173',.4]);
+    }
+    if (spots.length) {
+      const sparks=new THREE.BufferGeometry().setFromPoints(spots);
       const glow=new THREE.ShaderMaterial({
         uniforms:{level:paintLevel(ctx)},depthWrite:false,transparent:true,blending:THREE.AdditiveBlending,
         vertexShader:`uniform vec4 level; varying float intensity;
           void main(){
             vec4 q=modelViewMatrix*vec4(position,1.);
-            intensity=level.w*smoothstep(30.,90.,-q.z)*(1.-smoothstep(750.,1400.,-q.z));
-            gl_Position=projectionMatrix*q;
-            gl_PointSize=clamp(7400./max(1.,-q.z),7.,42.);
+            intensity=level.w*smoothstep(8.,33.,-q.z)*(1.-smoothstep(720.,1310.,-q.z));
+            q.z+=.195;gl_Position=projectionMatrix*q;
+            gl_PointSize=clamp(2900./max(1.,-q.z),4.,27.);
           }`,
         fragmentShader:`varying float intensity;
           void main(){
             vec2 p=gl_PointCoord-.5;float r=dot(p,p);
-            gl_FragColor=vec4(1.,.69,.33,intensity*(exp(-21.*r)*.69+1.9*exp(-285.*r)));
+            gl_FragColor=vec4(1.,.79,.51,intensity*(exp(-21.*r)*.45+exp(-289.*r)));
           }`
       });
-      const beacon=new THREE.Points(sparks,glow);beacon.name='桥上灯火';scene.add(beacon);
+      const beacon=new THREE.Points(sparks,glow);beacon.name='演武 · 桥栏灯火';scene.add(beacon);
       updaters.push(()=>{beacon.visible=glow.uniforms.level.value.w>.001;});
-    }}
+    }
+  }
 
   // ---------- 能走能开的面、查询接口（和 v=654 一样的接口，别的模块照旧调）----------
   const SG = new Map(), GG = new Map();

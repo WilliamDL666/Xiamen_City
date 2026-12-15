@@ -495,7 +495,84 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = ''}) {
         if(!w.yanwu){box(-.05, .9, 0, 1, fpar); box(1.05, 1.15, .3, .7, frail);}}
       segs.push({ax: a.x, az: a.z, bx: b.x, bz: b.z, ay: a.y, by: b.y, ar: a.yr, br: b.yr, hw: (ha + hb) / 2 - .45, wi: w.i, f: k === 0, l: k === P.length - 2});}}
 
+  clearPierWalks(piers,ways);
   // 调试：残留的叠着又不同高的点（位置），交叉净空不够的点
   const BAD = []; for (const s of SEP) {const d = Y[s.n] - yOn(s.B, s.kb, s.t, Y); if (d < CLR - .3) BAD.push(['sep', +NX[s.n].toFixed(1), +NZ[s.n].toFixed(1), +d.toFixed(2), s.A.i, s.B.i]);}
   return {ways, car, lowFoot, segs, top, side, goreTop, hatch, BC, marks: MK, piers, barrels, ftop, fside, fpar, frail, GORE, NOSE, ST, BAD, surfAt, score};
+}
+// 栈道和车行桥源数据的宽度不同。栈道按观景需求加宽后，重新核对桥下净空。
+// 只调整压在栈道范围内的桥墩。中心在通道内时，用横跨两侧的门架托回原桥面。
+// 柱在边缘相切时只将盖梁随柱横移，避免两根立柱挤到同一侧。
+export function clearPierWalks(piers,ways){
+  const paths=ways.filter(w=>w.yanwu);
+  if(!paths.length)return;
+  const strips=[];
+  for(const w of paths)for(let i=1;i<w.pts.length;i++){
+    const a=w.pts[i-1],b=w.pts[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
+    if(len>.001)strips.push({a,b,len,nx:-dz/len,nz:dx/len});
+  }
+  const near=(x,z)=>{
+    let best=null;
+    for(const r of strips){
+      const {a,b,nx,nz,len}=r,u=x-a.x,v=z-a.z;
+      if(Math.abs(u)>30||Math.abs(v)>30)continue;
+      const d=Math.min(len,Math.max(0,u*nz-v*nx)),X=a.x+nz*d,Z=a.z-nx*d;
+      const distance=Math.hypot(x-X,z-Z);
+      if(!best||best.distance>distance)best={X,Z,nx,nz,distance,hw:a.hw+(b.hw-a.hw)*d/len,
+        y:a.y+(b.y-a.y)*d/len,sign:u*nx+v*nz>=0?1:-1};
+    }
+    return best;
+  };
+  for(const p of piers){
+    if(p.x< -674||p.z<620||p.z>965||p.x> -285)continue;
+    const radius=p.cols.length===1?1.6:1.4;
+    let hit=null;
+    for(const o of p.cols){
+      const r=near(p.x+p.nx*o,p.z+p.nz*o);
+      if(!r||r.y+2.9>p.y1)continue;
+      const overlap=r.hw+radius-r.distance;
+      if(overlap>0&&(!hit||overlap>hit.overlap))hit={...r,overlap};
+    }
+    if(!hit)continue;
+    const r=near(p.x,p.z);
+    if(!r)continue;
+    if(r.distance<r.hw+1){
+      const span=r.hw+1.83;
+      p.x=r.X;p.z=r.Z;p.nx=r.nx;p.nz=r.nz;
+      p.cols=[-span,span];p.hw=Math.max(p.hw,(span+1.1)/.8);
+    }else{
+      const shift=hit.sign*(hit.overlap+.2);
+      p.x+=hit.nx*shift;p.z+=hit.nz*shift;
+    }
+  }
+}
+// 海堤顶扶手和岸墙一同在栈桥两侧收口。对每个截面四边形做线段裁切，
+// 只移除真正横穿步道的部分，不把整段海岸栏杆删除。
+export function makeWalkCut(ways){
+  const strips=[];
+  for(const w of ways)if(w.yanwu){
+    const edge=(p,d)=>[p.x+d*p.nx*p.hw,p.z+d*p.nz*p.hw];
+    for(let i=1;i<w.pts.length;i++){
+      const a=w.pts[i-1],b=w.pts[i];
+      const P=[edge(a,-1),edge(b,-1),edge(b,1),edge(a,1)];
+      strips.push({P,x:a.x,z:a.z,r:Math.max(a.hw,b.hw)+Math.hypot(b.x-a.x,b.z-a.z)+5});
+    }
+  }
+  return (x,z,X,Z)=>{
+    if(!strips.length||x< -670||x> -300||z<600||z>950)return null;
+    let enter=1,leave=0;
+    for(const {P,x:cx,z:cz,r} of strips){
+      if(Math.abs(x-cx)>r||Math.abs(z-cz)>r)continue;
+      let u=0,v=1;
+      for(let k=0;k<4;k++){
+        const [a,b]=P[k],[c,d]=P[(k+1)%4];
+        const f=(c-a)*(z-b)-(d-b)*(x-a),g=(c-a)*(Z-b)-(d-b)*(X-a);
+        if(f<0&&g<0){v=-1;break;}
+        if(f<0)u=Math.max(u,f/(f-g));
+        if(g<0)v=Math.min(v,f/(f-g));
+      }
+      if(v>u){enter=Math.min(u,enter);leave=Math.max(v,leave);}
+    }
+    return leave>enter?[enter,leave]:null;
+  };
 }

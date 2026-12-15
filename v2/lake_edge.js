@@ -28,7 +28,7 @@ export async function makeLakeEdge(ctx, lakeMat) {
     }
   }
   const spwNear = (x, z) => spwPosts.some(([x0, z0, x1, z1]) => {const dx = x1 - x0, dz = z1 - z0, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / L2)); return Math.hypot(x - x0 - dx * t, z - z0 - dz * t) < 10;});
-  const D = await fetch('data/lake_edge.json?v=942').then(r => r.json()).catch(() => null);
+  const D = await fetch('data/lake_edge.json?v=943').then(r => r.json()).catch(() => null);
   if (!D) return null;
   // 沙坡尾路灯、系船柱的位置由 lake_edge.py 算好（楼压着驳岸的地方不放）：[边号, 沿边距离]
   if (SPW && D.spw) {
@@ -110,6 +110,8 @@ export async function makeLakeEdge(ctx, lakeMat) {
       const y0 = Math.max(1.1, ground(x0, z0)), y1 = Math.max(1.1, ground(x1, z1)); if (y0 > 6 || y1 > 6) continue;
       if (SPW && Math.hypot((x0 + x1) / 2 + 790, (z0 + z1) / 2 - 140) < 200 && spwNear((x0 + x1) / 2, (z0 + z1) / 2)) continue;   // 沙坡尾那段归上面
       const C = cellOf((x0 + x1) / 2, (z0 + z1) / 2);
+      // 压顶也须让开栈道，否则门口会多出一道悬在脚边的石槛。
+      if(ctx.walkCut?.(x0,z0,x1,z1))continue;
       flat(C, x0, z0, x1, z1, nx, nz, -.3, .5, y0 + .32, y1 + .32, COPE);
       face(C, x0 - nx * .3, z0 - nz * .3, x1 - nx * .3, z1 - nz * .3, y0 + .32, y1 + .32, y0 - .1, y1 - .1, COPE);
       face(C, x0 + nx * .5, z0 + nz * .5, x1 + nx * .5, z1 + nz * .5, y0 + .32, y1 + .32, y0, y1, COPE);
