@@ -152,8 +152,8 @@ export function lampMaterial(T, night) {
 
 // 远景没有商铺分层，每条非退化边恰好生成一面墙。按外环和内院边数一次分配，
 // 直接填 GPU 所需的交错数组，避免合块时六个 JS 数组反复扩容再拷贝到显存缓冲。
-export function farWalls(T, buildings) {
-  let edges = 0;
+export function farWalls(T, buildings, atticEdges=0) {
+  let edges = atticEdges;
   for (const b of buildings) {
     edges += b.p.length;
     if (b.hl) for (const r of b.hl) edges += r.length;

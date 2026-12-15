@@ -1,6 +1,6 @@
-import {dayLife,addWake} from './sky_life.js?v=936';
-import {makeAviationModels} from './aviation_models.js?v=936';
-import {NIGHT_GLSL} from './night_sky.js?v=936';
+import {dayLife,addWake} from './sky_life.js?v=937';
+import {makeAviationModels} from './aviation_models.js?v=937';
+import {NIGHT_GLSL} from './night_sky.js?v=937';
 export function makeRotorSound(ctx,source){
   return {tick(){const p=source();if(p){const d=ctx.camera.position.distanceTo(p);if(d<800)ctx.fieldAudio?.rotor(.33/(1+(d/120)**2))}},
     warm(){},state:()=>ctx.fieldAudio?.state()||{}};

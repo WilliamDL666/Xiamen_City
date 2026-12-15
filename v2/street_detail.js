@@ -1,4 +1,4 @@
-import {classicHarbour,neighbourhood,quietHours} from './harbour_lights.js?v=936';
+import {classicHarbour,neighbourhood,quietHours} from './harbour_lights.js?v=937';
 // 临街建筑近景。沿用建筑端点、地台高度、商铺标记和既有碰撞。
 // 每种构件一批实例，整座岛共用一张小图集。行走时只移动实例，不重建模型。
 function townAtlas(ctx) {
@@ -52,7 +52,21 @@ function townAtlas(ctx) {
         }
         rect(15,323,350,8,'#572e33');rect(0,354,384,30,'#352032');
       }
-      g.fillStyle=blue?'#cbefff45':'#e3f5ff35';
+      if(i<4&&!classicHarbour){
+        // 玻璃保留室内的暗部，外侧加细窗梃、半垂竹帘与二层浅色天空反光。
+        wash(0,0,W,173,blue?'#c4e4eb93':'#d7effa82','#abcede08');
+        for(const a of (i%2?[103,281]:[162])){
+          rect(a,0,9,362,'#293d46ce');rect(a+1,0,3,362,'#e6dbbdaf');
+        }
+        if(i===0||i===3){
+          for(let a=3;a<88;a+=10){rect(10,a,364,5,'#ebdfc5a0');rect(10,a+5,364,2,'#453c3754');}
+          rect(13,89,354,5,'#635951ab');
+        }
+        rect(0,332,384,22,'#3d393653');rect(0,355,384,4,'#f8e8bc8c');
+        const sky=g.createLinearGradient(34,159,289,39);
+        sky.addColorStop(0,'#b4e0f504');sky.addColorStop(.71,'#e6f9f750');sky.addColorStop(.76,'#dafff72a');sky.addColorStop(1,'#b5d6e712');rect(0,0,384,355,sky);
+      }
+      g.fillStyle=blue?'#cbefff34':'#e3f5ff24';
       g.beginPath();g.moveTo(0,210);g.lineTo(354,0);g.lineTo(383,39);g.lineTo(0,307);g.fill();
     } else if(i<12){
       for(let line=0;line<3;line++){
@@ -230,7 +244,7 @@ export function streetDetail(ctx) {
   const map=townAtlas(ctx);
   const material=new T.MeshBasicMaterial({map,vertexColors:true,side:T.DoubleSide,alphaTest:.41,toneMapped:false});
   material.userData.noToy=true;
-  material.customProgramCacheKey=()=> 'street-facade-1';
+  material.customProgramCacheKey=()=> 'street-facade-2';
   material.onBeforeCompile=s=>{
     s.uniforms.streetTime=ctx.U.uNight;s.uniforms.rainLevel=rain;s.uniforms.streetLate=quietHours;
     s.vertexShader='attribute vec4 lot;attribute vec3 nightColor;attribute float tag;uniform float streetTime,rainLevel,streetLate;\n'+s.vertexShader
@@ -269,6 +283,11 @@ export function streetDetail(ctx) {
           shade+=vec3(.022,.059,.105)*smoothstep(.48,3.1,position.y)*(1.-streetTime);
         }
         if(area>=0.){
+          if(tag==0.){
+            float depth=fract(seed*36.711);
+            vec3 sky=mix(vec3(.951,1.101,1.014),vec3(1.081,1.029,.945),depth);
+            shade=mix(shade,shade*sky+vec3(.051,.081,.069),1.-lamp);
+          }
           if(tag==0.&&k>1.5){
             float cool=step(.63,fract(seed*17.))*(area==1.||area==2.?.3:1.);
             shade*=mix(vec3(1.),mix(vec3(1.05,.874,.679),vec3(.54,.87,1.51),cool),lamp);
