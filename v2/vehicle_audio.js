@@ -1,4 +1,4 @@
-import {soundPanel,audioDesk,groupFor} from './sound_desk.js?v=921';
+import {soundPanel,audioDesk,groupFor} from './sound_desk.js?v=922';
 // 城市声场。单个音频上下文，各场景按需加载实录。来源见 assets/media/field/来源.md。
 export function makeVehicleAudio(ctx, drive) {
   return (ctx.vehicleAudio ||= {

@@ -7,9 +7,10 @@
 // 走近 150 米才搭（分帧不必：全是几十个合并网格 + 实例化座椅），离开 250 米交给 geo_sleep 压缩释放（同商场室内那套）
 // 演出：08:00～22:00 开放，四个节目轮着演（合唱、民族舞、南音、管弦乐），每个约 100 秒：开幕 → 演出 → 落幕 → 幕间
 // 玩法：在纵走道上按 F 坐到这一排最好的空位（中间那块挑最靠中间的），坐着回体力、屏幕上方显示正在演的节目；再按 F 起身回走道
+import {dressLobby} from './xmu_craft.js?v=922';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=921';
-import {makeShowMusic} from './xmu_music.js?v=921';
+import {makeFolk} from './toyfolk.js?v=922';
+import {makeShowMusic} from './xmu_music.js?v=922';
 
 export function makeJiannanHall(ctx, H) {
   if (!H) return;
@@ -95,6 +96,7 @@ export function makeJiannanHall(ctx, H) {
     const bx = (x0, x1, y0, y1, z0, z1, col, k = 'main') => {
       const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); g.deleteAttribute('uv');
       C.set(col); const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) {a[i * 3] = C.r; a[i * 3 + 1] = C.g; a[i * 3 + 2] = C.b;} g.setAttribute('color', new THREE.BufferAttribute(a, 3)); GS[k].push(g);};
+    dressLobby(bx);
     // 门厅
     bx(-20.1, 20.1, 1.5, 1.53, 16.8, 29.9, '#dccfb2'); for (let i = -9; i <= 9; i++) bx(i * 2.2 - .04, i * 2.2 + .04, 1.53, 1.54, 16.8, 29.9, '#b9a988');
     bx(-1.6, 1.6, 1.53, 1.56, 18.6, 29.9, '#8e2228'); bx(-14.2, 14.2, 1.53, 1.56, 17.0, 18.6, '#8e2228');
@@ -142,6 +144,17 @@ export function makeJiannanHall(ctx, H) {
     main.receiveShadow = true; main.material.userData.toy = true; inner.add(main, lit);
     // 天幕（画布贴图，按节目换）、节目单
     backM = new THREE.MeshBasicMaterial({map: backTex[0]}); const back = new THREE.Mesh(new THREE.PlaneGeometry(28, 9.6), backM); back.position.set(0, 6.1, -26.3); inner.add(back);
+    if (!new URLSearchParams(location.search).has('oldxmudetail')) {
+      const name = canvasTex(768,224,(g,w,h)=>{
+        g.fillStyle='#802021'; g.fillRect(0,0,w,h);
+        g.strokeStyle='#e3b870'; g.lineWidth=5;
+        for(const d of [8,18]) g.strokeRect(d,d,w-2*d,h-2*d);
+        g.font='bold 112px KaiTi,STKaiti,serif';g.fillStyle='#ffe4a6';g.textAlign='center';g.textBaseline='middle';
+        g.fillText('建 南 大 会 堂',w/2,h/2,w-84);
+      });
+      const plaque=new THREE.Mesh(new THREE.PlaneGeometry(5.94,1.74),new THREE.MeshBasicMaterial({map:name}));
+      plaque.position.set(0,12.5,-17.28);inner.add(plaque);
+    }
     const board = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 3.5), new THREE.MeshBasicMaterial({map: boardTex})); board.position.set(0, 4.4, 16.88); inner.add(board);
     // 大幕：两扇红丝绒，带褶（开幕时往两边收）
     const cm = new THREE.MeshStandardMaterial({color: '#9c1c24', roughness: .9, side: THREE.DoubleSide}); cm.userData.toy = true;
@@ -171,7 +184,7 @@ export function makeJiannanHall(ctx, H) {
     BAL.forEach(([x, y, z], i) => {if (((Math.sin(i * 7.31) * 9137.7) % 1 + 1) % 1 < .18) aud.push({x, y, z, ry: Math.PI, v: i + 3});});
     AUD = folk.crowd(inner, aud, 'sit');
     PERF = folk.crowd(inner, Array.from({length: 26}, (_, i) => ({x: 0, y: -50, z: -21, ry: 0, v: i * 5 + 1})), 'stand');
-    import('./geo_sleep.js?v=921').then(g => g.makeGeoSleep(ctx, {name: '建南大会堂室内', group: inner, x: cx, z: cz, far: 250, near: 150})).catch(() => {});
+    import('./geo_sleep.js?v=922').then(g => g.makeGeoSleep(ctx, {name: '建南大会堂室内', group: inner, x: cx, z: cz, far: 250, near: 150})).catch(() => {});
   }
 
   // ---------------- 演出时间表

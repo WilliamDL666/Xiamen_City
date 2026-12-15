@@ -1,8 +1,8 @@
-import {fairOpen,streetFood,shadeLine} from './park_fair.js?v=921';
-import {attraction} from './park_rides.js?v=921';
-import {spire,pagoda} from './park.js?v=921';
-import {fitout} from './arcade_kit.js?v=921';
-import {groundsPlan,landscape,highStreet,installBanks} from './park_garden.js?v=921';
+import {fairOpen,streetFood,shadeLine} from './park_fair.js?v=922';
+import {attraction} from './park_rides.js?v=922';
+import {spire,pagoda} from './park.js?v=922';
+import {fitout} from './arcade_kit.js?v=922';
+import {groundsPlan,landscape,highStreet,installBanks} from './park_garden.js?v=922';
 const pi=Math.PI,TAU=pi*2,{sin,cos}=Math;
 const ink='#254258',ivory='#fff6dc',gold='#ffb837',red='#d44640',aqua='#1eafc2';
 const colors=[red,'#278aca',gold,'#913d75','#29826e','#ee7237'];
