@@ -179,6 +179,10 @@ export const seaside=[
     board('荷塘小径',-1.7,5.42,2.93);
     act(0,5.5,'观察荷叶',()=>menu('荷叶与睡莲','荷叶可以高高挺出水面。看看万石湖的睡莲，叶片贴着水面。',[['前往万石湖',()=>q.go('wan')]]));
   }},
+ {id:'hulimemory',markerOnly:true,tag:'馆',title:'兴隆路 · 厦门经济特区纪念馆',x:240,z:-7567,w:1,d:1,dz:0,yaw:Math.PI,
+   cat:'城区',desc:'穿过弧墙，左转沿白色展厅外墙看院子里的鹭江号。'},
+ {id:'shapoweiBank',markerOnly:true,tag:'埠',title:'沙坡尾 · 避风坞东岸',x:-737.78,z:114.16,w:1,d:1,dz:0,yaw:-.8725273,
+   cat:'老城 · 鹭江',desc:'顺着木栈道看老店和渔船，天黑后再看水面摇动的灯影。'},
  {id:'guanyin',markerOnly:true,tag:'岸',title:'环岛路 · 观音山海滨休闲区',x:10635.5,z:-6470.77,w:1,d:1,dz:0,yaw:-Math.PI/2,
    cat:'海边 · 环岛路',desc:'沿观音山的闽南骑楼散散步，再经过露天广场看海。'},
  {id:'yellow',tag:'滩',title:'环岛路 · 黄厝海滨',x:6621,z:-136,w:13,d:7,cat:'海边 · 环岛路',desc:'在海滨休息区晒太阳，再沿环岛路去椰风寨。',build(q){

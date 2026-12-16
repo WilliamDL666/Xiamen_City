@@ -6,6 +6,7 @@ export function prints(root, cols=2, rows=8, w=512, h=128) {
   const cv=document.createElement('canvas'),g=cv.getContext('2d'),pieces=[];
   cv.width=cols*w;cv.height=rows*h;
   const ids=new Map();
+  let cutout=false;
   function plaque(x,y,z,width,height,heading,sub='',bg='#133752',ink='#fbe5ac',yaw=Math.PI,custom=null) {
     const id=[heading,sub,bg,ink].join('|');
     if(!ids.has(id)){
@@ -13,7 +14,8 @@ export function prints(root, cols=2, rows=8, w=512, h=128) {
       if(i>=rows*cols)throw new Error('图集已满 '+heading);
       ids.set(id,i);g.save();g.translate((i%cols)*w,Math.floor(i/cols)*h);
       g.beginPath();g.rect(0,0,w,h);g.clip();
-      g.fillStyle=bg;g.fillRect(0,0,w,h);
+      if(bg==null)cutout=true;
+      else{g.fillStyle=bg;g.fillRect(0,0,w,h);}
       if(custom)custom(g,w,h);
       else {
         g.strokeStyle=ink;g.lineWidth=1.8;g.strokeRect(10,9,w-20,h-18);
@@ -31,7 +33,7 @@ export function prints(root, cols=2, rows=8, w=512, h=128) {
   function finish(){
     if(!pieces.length)return;
     const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
-    const me=new T.Mesh(mergeGeometries(pieces),new T.MeshBasicMaterial({map,toneMapped:false}));
+    const me=new T.Mesh(mergeGeometries(pieces),new T.MeshBasicMaterial({map,toneMapped:false,alphaTest:cutout ? .32 : 0}));
     me.name='同层标识';root.add(me);return me;
   }
   return {plaque,finish};

@@ -1,5 +1,5 @@
-import {traveler} from './train_guest.js?v=953';
-import {railDetail} from './rail_detail.js?v=953';
+import {traveler} from './train_guest.js?v=954';
+import {railDetail} from './rail_detail.js?v=954';
 // 厦门站：照实景复刻的站房（Blender 模型 assets/xmmarks/station.glb）+ 能走进去的内部：
 //   南、北立面正中是大门 → 进站楼门厅 → 两侧坡道上到二层高架候车厅（座椅、立柱、检票口牌子）
 //   → 候车厅里每个站台正上方开一个楼梯口，走楼梯下到站台 → 站台上白色弧形长雨棚，股道上停着动车。
@@ -19,7 +19,7 @@ export async function makeStation(ctx) {
   root.updateMatrixWorld(true);
 
   // ---- 站房模型 ----
-  const gl = await GL.loadAsync('../assets/xmmarks/station.glb?v=953');
+  const gl = await GL.loadAsync('../assets/xmmarks/station.glb?v=954');
   const glMats = [];
   gl.scene.traverse(o => {if (o.isMesh) {o.castShadow = o.receiveShadow = true; o.material.roughness = .55; o.material.emissive = new THREE.Color('#ffffff'); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = 0; glMats.push(o.material);}});
   root.add(gl.scene);
