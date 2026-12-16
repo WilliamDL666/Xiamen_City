@@ -1,11 +1,11 @@
 // 近人尺度的小景。按地点生成，仅在相机靠近时绘制。坐标为沿岸 u，向海 v，y 为实际标高。
 import * as T from 'three';
-import {masonry} from './coast_batch.js?v=950';
-import {prints} from './local_prints.js?v=950';
-import {sandLevel} from './tide_plan.js?v=950';
-import {palm} from './native_grove.js?v=950';
+import {masonry} from './coast_batch.js?v=951';
+import {prints} from './local_prints.js?v=951';
+import {sandLevel} from './tide_plan.js?v=951';
+import {palm} from './native_grove.js?v=951';
 
-export function streetscape(ctx,{id,title,at:[X,Z,a],radius,build,labels=8,near=178}){
+export function streetscape(ctx,{id,title,at:[X,Z,a],radius,build,labels=8,near=178,horizon=radius+374}){
   const C=Math.cos(a),S=Math.sin(a),local=(x,z)=>[C*(x-X)-S*(z-Z),S*(x-X)+C*(z-Z)];
   const world=(u,v)=>[X+C*u+S*v,Z-S*u+C*v];
   const land=(u,v)=>{const [x,z]=world(u,v);return Math.max(ctx.ground(x,z),sandLevel(ctx.ground,x,z));};
@@ -41,10 +41,10 @@ export function streetscape(ctx,{id,title,at:[X,Z,a],radius,build,labels=8,near=
     const p=ctx.camera.position;
     const d=(p.x-X)**2+(p.z-Z)**2;
     if(!root){
-      if(d>(radius+405)**2)return;
+      if(d>(horizon+31)**2)return;
       place();
     }
-    root.visible=d<(radius+374)**2;
+    root.visible=d<horizon**2;
     if(!root.visible)return;
     detail.visible=d<(radius+near)**2;
     if(!update.length)return;
