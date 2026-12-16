@@ -60,6 +60,7 @@ export function handWork(id, S, L, fresh, done, note) {
       : id === 'shrimp'
         ? L.bowl
         : L[S.act?.to || (['soup', 'noodle'].includes(id) ? 'pot' : 'wok')];
+    if(L.hero)return {...L.hero};
     const cx = r.cx;
     const cy = m ? r.cy : r.y + r.h * (id === 'shrimp' ? 0.43 : r === L.wok ? 0.54 : 0.38);
     const w = m ? Math.min(r.w * 0.61, r.h * 0.91) : r.w * (id === 'shrimp' ? 0.7 : r === L.wok ? 0.53 : 0.61);
@@ -117,7 +118,7 @@ export function handWork(id, S, L, fresh, done, note) {
     } else {
       const edge = Math.abs(x) > 0.21 ? Math.sign(x) : 0;
       if (edge && edge !== m.side) {
-        if (m.side) m.progress += 0.25;
+        if (m.side) { m.progress += 0.25; m.toss=S.t; }
         m.side = edge;
       }
       m.rotation = Math.max(-0.42, Math.min(0.42, x));

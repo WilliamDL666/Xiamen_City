@@ -1,3 +1,4 @@
+import {cookStage} from './kitchen_stage.js';
 import {grip, wisps, badge} from './kitchen_touch.js';
 import {makeKitchenFx} from './kitchen_fx.js';
 import {handWork, withActions, prepared} from './kitchen_steps.js?v=969';
@@ -254,6 +255,7 @@ export function openHomeCook(opts = {}) {
     cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr); cv.style.width = vw + 'px'; cv.style.height = vh + 'px';
     L.w = vw; L.h = vh; L.dpr = dpr; lay();
   }
+  let stage;
   function lay() {
     const W = L.w, H = L.h, mx = Math.max(10, W * .012), mh = Math.max(6, H * .012);
     // 按本步需要操作的物件取景。绘制、高亮、指针命中共用同一组屏幕坐标。
@@ -320,6 +322,18 @@ export function openHomeCook(opts = {}) {
       LAY.tip = rect(W*.26,H*.21,W*.48,34);
       LAY.meter = rect(W*.28,H*.91,W*.44,Math.max(38,H*.06));
       LAY.action = rect(W*.755,H*.894,W*.19,Math.max(42,H*.077));
+    }
+    if (focus && !dip && (closePan || step==='season') && stage===undefined) stage=cookStage(window.__v2?.ctx?.THREE,dishId,fresh);
+    LAY.hero=null;
+    if (focus && !dip && stage && (closePan || step==='season')) {
+      const R=Math.min(W*.199,H*.342), cx=W*.488, cy=H*.48;
+      LAY.p=rect(-.13*W,-H*.212,1.26*W,H*1.31);
+      LAY.hero=LAY[dish.vessel]=rect(cx-R,cy-R*.788,2*R,1.576*R);
+      LAY.stove=rect(cx-R*1.14,cy-R*.72,R*2.28,R*1.87);
+      LAY.knobR=LAY.knobL={x:cx,y:cy+R*1.087,r:H*.041};
+      LAY.tip=rect(cx-W*.212,H*.042,W*.424,34);
+      LAY.shelf=rect(W*.731,H*.174,W*.26,H*.268);
+      LAY.bottles.forEach(({box},i)=>Object.assign(box,rect(LAY.shelf.x+LAY.shelf.w*i/5,LAY.shelf.y,LAY.shelf.w/5,LAY.shelf.h)));
     }
     LAY.boardChip = rect(b.x+b.w*.06,b.cy-b.h*.21,b.w*.88,b.h*.63);
     S.smoke.length = 0; S.fx.length = 0; S.steam.length = 0;   // 窗口变了，旧粒子位置作废
@@ -774,7 +788,8 @@ export function openHomeCook(opts = {}) {
       ctx.fillStyle='#fffce8';
       for(let i=0;i<26;i++)ctx.fillRect(x+Math.sin(i*4.31)*10,y-h*((t*2+i*.37)%1),2,3);
     }
-    ctx.translate(x+12,y-h);ctx.rotate(-2.28);artFitG(ctx,id,0,h*.42,h*.57,h*.97);ctx.restore();
+    if(!LAY.hero){ctx.translate(x+12,y-h);ctx.rotate(-2.28);artFitG(ctx,id,0,h*.42,h*.57,h*.97);}
+    ctx.restore();
   }
   function drawShelf() {
     const r = LAY.shelf, u = LAY.u;
@@ -782,11 +797,13 @@ export function openHomeCook(opts = {}) {
     const need = S.act && S.act.k === 'season' ? S.act.need : null;
     LAY.bottles.forEach(b => {
       const box = b.box, bw = box.w * .92, bh = box.h * .86;
-      ctx.save();
-      if(S.pour?.id===b.id) ctx.globalAlpha=1-Math.min(1,4*Math.sin(Math.PI*Math.min(1,(S.t-S.pour.start)/.56)));
-      ctx.save(); ctx.globalAlpha *= .2; el(ctx, box.cx, box.y + box.h * .86, bw * .36, box.h * .035, 0, '#2a1a0c'); ctx.restore();
-      drawBottle(ctx, b.id, box.cx, box.y + box.h * .88, bw, bh);
-      ctx.restore();
+      if(!LAY.hero){
+        ctx.save();
+        if(S.pour?.id===b.id) ctx.globalAlpha=1-Math.min(1,4*Math.sin(Math.PI*Math.min(1,(S.t-S.pour.start)/.56)));
+        ctx.save(); ctx.globalAlpha *= .2; el(ctx, box.cx, box.y + box.h * .86, bw * .36, box.h * .035, 0, '#2a1a0c'); ctx.restore();
+        drawBottle(ctx, b.id, box.cx, box.y + box.h * .88, bw, bh);
+        ctx.restore();
+      }
       if (need && need[b.id]) {
         ctx.save(); ctx.strokeStyle = 'rgba(255,180,70,' + (.45 + .4 * Math.sin(S.t * 5)) + ')'; ctx.lineWidth = 2; rr(box.x + 2, box.y + box.h * .08, box.w - 4, box.h * .84, 8 * u); ctx.stroke(); ctx.restore();
         const got = (S.se.cnt[b.id] || 0);
@@ -994,7 +1011,18 @@ function drawChip(id, r, name, dim) {
     ctx.setTransform(L.dpr, 0, 0, L.dpr, 0, 0);
     ctx.clearRect(0, 0, L.w, L.h);
     if (!scene) drawBackdrop();
-    drawPanel(); drawSink(); drawBoard(); drawSaltBowl(); drawStove(); drawShelf(); drawServe(); drawActionBtn(); drawChips(); drawPour();
+    drawPanel();
+    if(LAY.hero){
+      stage.draw(ctx,S,LAY,L.w,L.h);
+      drawShelf(); if(S.act.k==='heat')drawKnob();
+      drawActionBtn();drawPour();
+      if(S.act.k!=='heat'&&!(dishId==='noodle'&&S.act.k==='season')){
+        const r=LAY.hero;
+        wisps(ctx,r.cx,r.cy-r.h*.12,r.w*.69,S.t,.86,false);
+      }
+    }else{
+      drawSink(); drawBoard(); drawSaltBowl(); drawStove(); drawShelf(); drawServe(); drawActionBtn(); drawChips(); drawPour();
+    }
     if(!S.ended){
       const r=vessel(),h=S.h,hot=S.act.k==='heat' && h.fire>=0;
       if(hot){
@@ -1010,7 +1038,7 @@ function drawChip(id, r, name, dim) {
         grip(ctx,S.ptr.x+28,S.ptr.y+10,46,.2);
         if(S.drag.plate)grip(ctx,S.ptr.x-33,S.ptr.y+9,46,-.2,true);
       }
-      if(S.act.k==='season'&&S.pour&&S.t-S.pour.start<.55){
+      if(!LAY.hero&&S.act.k==='season'&&S.pour&&S.t-S.pour.start<.55){
         const h=Math.min(r.h*.54,115);grip(ctx,seasonTargetX()+h*.48,seasonTargetY()-h*1.24,49,-.1);
       }
     }
@@ -1075,6 +1103,7 @@ function drawChip(id, r, name, dim) {
     if (closed) return;
     closed = true;
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    stage?.dispose();stage=null;
     kitchen.destroy();ac.abort();
     call(opts.onClose);
     if (root.parentNode) root.remove();
