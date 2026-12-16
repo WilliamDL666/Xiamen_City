@@ -1,11 +1,15 @@
 // 两种运动共享键盘、摇杆、休息与结算。球场按需构建，结束即释放，不改城市存档中的外观。
 import { makeBasket } from './court_basket.js?v=969';
+import { makeShuttle } from './court_shuttle.js?v=969';
 const entries = [
   ['three', '半场 3 对 3', '传切配合，先得 21 分或打满 3 分钟'],
   ['duel', '一对一', '变向突破，攻防转换先出三分线'],
   ['free', '自由练习', '随时投篮、上篮或扣篮，没有倒计时'],
   ['arc', '五点三分', '五处轮换，60 秒挑战最高分'],
   ['classic', '定点投篮', '保留原来的角度和力度挑战'],
+  ['single', '羽毛球单打', '21 分制，领先 2 分取胜，30 分封顶'],
+  ['double', '羽毛球双打', '轮换发球，与搭档前后补位'],
+  ['feed', '多球练习', '跟随落点，接住 15 次不同方向的来球'],
 ];
 const keys = ['ShiftLeft', 'KeyL', 'KeyK', 'KeyI', 'KeyJ', 'KeyQ'];
 const layout = `<style>
@@ -70,6 +74,8 @@ kbd{font:800 13px Arial;display:inline-grid;place-items:center;min-width:24px;he
 }
 @media(max-height:550px){.card{width:665px;padding:12px}.list{display:grid;grid-template-columns:1fr 1fr;gap:8px}.card .choice{padding:6px 9px 10px;margin-top:0}.card header{margin-bottom:10px}.notice{top:21%}}
 @media(max-width:420px){.card{padding:13px}.choice small{letter-spacing:0}.status i{width:60px}.meter{bottom:22%}}
+.switch{display:flex;gap:6px;margin:4px 0 12px}.switch button{flex:1;font-size:15px}.switch button[aria-pressed="false"]{--c:white;--cd:#e1d5c0}
+@media(max-height:410px){.card p{display:none}.card header h2{font-size:18px}.switch button,.card header button{min-height:34px;font-size:13px}.choice small{font-size:11px}}
 </style>
 <div class="backdrop"><section class="card"></section></div>
 <section class="live" hidden><div class="bar"><b></b><strong></strong><time></time><span></span></div>
@@ -140,16 +146,25 @@ export function openCourt(ctx, h, finish, record) {
     if (ctx.cutscene === frame) ctx.cutscene = null;
     finish(classic);
   }
+  let shuttles = false;
   function menu() {
     clear();
     phase = 'menu';
     overlay.hidden = false;
     live.hidden = true;
     card.innerHTML =
-      '<header><h2>球场约战</h2><button class="btn" data-back>离开</button></header><p></p><div class="list"></div>';
+      '<header><h2>球场约战</h2><button class="btn" data-back>离开</button></header><p></p><div class="switch"><button class="btn">篮球</button><button class="btn">羽毛球</button></div><div class="list"></div>';
     put('p', h.n);
     find('[data-back]').onclick = () => leave();
+    [...root.querySelectorAll('.switch button')].forEach((button, i) => {
+      button.setAttribute('aria-pressed', String(shuttles === !!i));
+      button.onclick = () => {
+        shuttles = !!i;
+        menu();
+      };
+    });
     entries.forEach(([id, label, sub], i) => {
+      if (i >= 5 !== shuttles) return;
       const b = document.createElement('button');
       b.className = 'btn choice';
       b.innerHTML = '<kbd>' + (i + 1) + '</kbd><span><b>' + label + '</b><small>' + sub + '</small></span>';
@@ -166,7 +181,8 @@ export function openCourt(ctx, h, finish, record) {
     last = -1;
     clear();
     try {
-      session = makeBasket(ctx, h, id);
+      shuttles = ['single', 'double', 'feed'].includes(id);
+      session = shuttles ? makeShuttle(ctx, h, id) : makeBasket(ctx, h, id);
       ctx.sports.court = session.m;
       if (ctx.avatar?.mesh) ctx.avatar.mesh.visible = false;
       play();
@@ -237,7 +253,7 @@ export function openCourt(ctx, h, finish, record) {
       else if (phase === 'pause') play();
       else leave();
     } else if (phase === 'menu' && on) {
-      const row = entries[e.code === 'Enter' ? 0 : Number(e.key) - 1];
+      const row = entries[e.code === 'Enter' ? (shuttles ? 5 : 0) : Number(e.key) - 1];
       if (row) start(row[0]);
     } else if (on && e.code === 'Enter' && phase === 'result') start(mode);
     else press(e.code === 'Space' ? 'KeyK' : e.code, on);
