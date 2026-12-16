@@ -241,6 +241,9 @@ export async function makeDrive(ctx) {
     const hf = floor(S.x + s * 1.8, S.z + c * 1.8, S.y), hbk = floor(S.x - s * 1.8, S.z - c * 1.8, S.y);
     if (hf > -1e8 && hbk > -1e8) S.pitch += (Math.atan2(hbk - hf, 3.6) - S.pitch) * Math.min(1, dt * 8);
     S.roll += (-S.steer * S.v * V.lean - S.roll) * Math.min(1, dt * 5);
+    pose(dt);
+  }
+  function pose(dt){
     if (!oldAvatar && S.on) {
       const cyclist = veh==='bike'?SC.rider:mdl?._rider;
       const actor=cyclist||driver;
@@ -316,6 +319,7 @@ export async function makeDrive(ctx) {
     cam.position.copy(camPos); cam.lookAt(look);
   }
   return {
+    racePose(dt,brake){inside(false);if(driver)driver.visible=true;service.step(dt,true);finish.update(dt,brake);pose(dt)},
     S, car, bike, dressDriver, update, camera, zoom, cycleCam, unstick, get carModelId() {return mdl?.vehicleId || 'mint';}, get camMode() {return CAMS[camMode];}, placeOnRoad, setVehicle, setCarModel, flashLights, hit, get lastHit() {return lastHit;}, get vehicle() {return veh;}, get parked() {return parked;},
     start(x, z) {placeOnRoad(x, z); S.on = true; parked = false; vis(); update(0, {}); },
     resume() {S.on = true; parked = false; S.v = 0; vis(); update(0, {});},             // 停在路边的车直接开走（上车动画之后）

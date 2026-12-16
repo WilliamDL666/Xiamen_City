@@ -326,6 +326,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
       // 转向平滑
       let da = a - c.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); c.yaw += da * Math.min(1, dt * 6);
       c.x = x; c.z = z;
+      if(ctx.cityRace?.closed(x,z))continue;
       const y = ground(x, z);
       mm.compose(pv.set(x, y, z), q4.setFromEuler(e3.set(0, c.yaw, 0)), one);
       if (SCAR.has(c.t)) {SCAR.put(c, x, y, z); continue;}   // 新街车模型自己带车灯（夜里亮），不用下面的灯块
@@ -440,6 +441,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
       else y = p.p.y !== undefined ? p.p.y : Math.max(ground(px, pz), .5) + .15;
       p.y=y=impacts.advance(p,dt,px,pz,y,oldS);
       p.bearing=a+(p.dir<0?Math.PI:0);
+      if(ctx.cityRace?.closed(p.x,p.z))continue;
       if (people?.draw(p,y,a+(p.dir<0?Math.PI:0)))continue;
       // 骨骼预热时和旧人物开关下沿用实例，不闪回站姿。
       const lean=p.impact?.down||0;

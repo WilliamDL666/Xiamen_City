@@ -10,6 +10,7 @@ import {makeVehicleAudio} from './vehicle_audio.js?v=969';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
+import {cityRace} from './city_race.js?v=969';
 import {finishBody} from './car_bodykit.js?v=969';
 export function makeGarage(ctx, api) {
   const {THREE, scene, ground} = ctx, drive = api.drive, W = ctx.wallet;
@@ -434,6 +435,7 @@ ${c.bike ? '<div class="stat"><span>速度</span>' + bar(8.6, 40) + '</div><div 
     const m = cache[G.cur]; if (m && m.siren && (drive.S.on || drive.parked)) {sirenT += dt; const a = Math.floor(sirenT * 4) % 2; m.siren[0].emissiveIntensity = a ? 2.5 : 0; m.siren[1].emissiveIntensity = a ? 0 : 2.5;}
   });
   equip(G.cur, true);
+  cityRace(ctx,api);
   function hasPassenger() {
     const r = api.ride?.R;
     return !!r && (r.st === 'trip' || (r.st === 'pickup' && r.boarded));

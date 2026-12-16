@@ -118,7 +118,7 @@ export function makeStreetCars(ctx, {ST, ground}) {
   api.put = (c, x, y, z) => {if(put(c.t,x,y,z,c.yaw,0,c))plates.putNPC(c,x,y,z,c.yaw);};
   api.begin = () => {plates.beginNPC();for (const t of Object.values(T)) t.c[0] = t.c[1] = 0;};
   api.flush = (dt, f) => {
-    brtUpdate(dt, f); bikesUpdate(f);for(const c of ctx.traffic?.cars||[])if(!api.has(c.t))plates.putNPC(c,c.x,ground(c.x,c.z),c.z,c.yaw);plates.flushNPC();
+    brtUpdate(dt, f); bikesUpdate(f);for(const c of ctx.traffic?.cars||[])if(!api.has(c.t)&&!ctx.cityRace?.closed(c.x,c.z))plates.putNPC(c,c.x,ground(c.x,c.z),c.z,c.yaw);plates.flushNPC();
     uDrum.value = performance.now() * .0016 % (Math.PI * 2);      // 搅拌罐约 4 秒一圈
     {const ph = Math.floor(performance.now() / 160) % 4, on = .5 + night * 3; uSirR.value = ph < 2 ? on : .08; uSirB.value = ph < 2 ? .08 : on;}   // 警灯：红蓝交替闪（夜里更亮）
     for (const t of Object.values(T)) {
