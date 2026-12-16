@@ -102,6 +102,24 @@ function planAI(discs) {
 }
 // ===================== 界面 =====================
 let SEQ = 0;     // 每次打开都用一组独立的 id / 样式名，多个实例也不会互相踩
+import {blip} from './pccommon.js';
+import {grip} from './kitchen_touch.js';
+const TAU=Math.PI*2;
+
+// 直线滑行的精确离散刹停距离，沿路第一次碰到盘后不再猜测连续碰撞。
+export function shuffleGuide(x,power,discs) {
+  const v=speedOfPower(power),n=Math.ceil(v/(FRICTION*STEP));
+  let y=START_Y+n*v*STEP-FRICTION*STEP*STEP*n*(n-1)/2;
+  let blocked=false;
+  for(const other of discs){
+    const dx=other.x-x;
+    if(Math.abs(dx)>2*DISC_R || other.y<=START_Y)continue;
+    const at=Math.max(START_Y,other.y-Math.sqrt((2*DISC_R)**2-dx*dx));
+    if(at<y){y=at;blocked=true;}
+  }
+  return {y,blocked,score:scoreOf(x,y),out:y>LANE_L};
+}
+
 export function openShuffle(opts = {}) {
   const onEnd = typeof opts.onEnd === 'function' ? opts.onEnd : null;
   const toast = typeof opts.toast === 'function' ? opts.toast : null;
@@ -184,7 +202,7 @@ export function openShuffle(opts = {}) {
   <div class="stage">
     <canvas></canvas>
     <div class="power"><div class="ptrack"><i></i></div><b>力度 0</b></div>
-    <div class="hint">移动鼠标选起点 · 按住左键蓄力 · 松开推出</div>
+    <div class="hint">鼠标或 ← → 选位，按住左键或空格看落点，松开推盘</div>
   </div>
   <aside class="side">
     <div class="round">第 <b>1</b> / 3 回合</div>
@@ -221,14 +239,14 @@ export function openShuffle(opts = {}) {
     const gap = Math.max(14, Math.min(32, vw * .02));
     const availH = Math.max(320, vh - headH - 44 - 52);           // 下面留力度条 / 提示 / 脚注
     const availW = Math.max(210, vw - sideW - gap * 2 - 30);
-    const ASPECT = 132 / 328;                                     // 球道 100×300，再加两边和上下的甲板
+    const ASPECT = 158 / 328;                                     // 球道 100×300，再加两边和上下的甲板
     const ch = Math.max(330, Math.min(availH, availW / ASPECT));
     const cw = Math.round(ch * ASPECT);
     const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
     cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
     cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    LAY.cw = cw; LAY.ch = ch; LAY.scale = Math.min(cw / 132, ch / 328);
+    LAY.cw = cw; LAY.ch = ch; LAY.scale = Math.min(cw / 158, ch / 328);
     LAY.w = LANE_W * LAY.scale; LAY.h = LANE_L * LAY.scale; LAY.x = (cw - LAY.w) / 2;
     LAY.y = (ch - LAY.h) * 10 / 28;                                 // 上甲板窄一点、下甲板宽一点
     deco.grain = [];
@@ -254,7 +272,7 @@ export function openShuffle(opts = {}) {
       : S.phase === 'aiAim' ? '电脑在选起点…' : S.phase === 'aiCharge' ? '电脑在蓄力…'
       : S.phase === 'fly' ? '等盘停下来…' : S.phase === 'roundEnd' ? '本回合结算' : '本局结束';
     u.hint.textContent = S.phase === 'aim' ? '移动鼠标选起点 · 按住左键蓄力 · 松开推出'
-      : S.phase === 'charge' ? '松开左键，把盘推出去！'
+      : S.phase === 'charge' ? '圆环预判停位或首次碰撞 · 松手推盘'
       : (S.phase === 'aiAim' || S.phase === 'aiCharge') ? '电脑正在选起点和力度……'
       : S.phase === 'fly' ? '盘在滑，等它停下来' : S.phase === 'roundEnd' ? '三回合累计，分高者赢'
       : '点「再来一局」或「离开」';
@@ -290,12 +308,20 @@ export function openShuffle(opts = {}) {
     // 上一杆如果正好停在发球点，错开一点再放，免得新盘和旧盘叠在一起
     for (let k = 0; k < 12 && S.discs.some(d => Math.hypot(d.x - aimX, d.y - START_Y) < DISC_R * 2 + .4); k++)
       aimX = clamp(aimX + (k % 2 ? 1 : -1) * (DISC_R * 2 + .6) * (1 + (k >> 1)), -AIM_X, AIM_X);
-    S.discs.push({side, x: aimX, y: START_Y, vx: 0, vy: speedOfPower(S.power)});
+    S.stroke={time:tNow,x:aimX,power:S.power};
+    S.moving={side, x: aimX, y: START_Y, vx: 0, vy: speedOfPower(S.power)};
+    S.discs.push(S.moving);blip(340+S.power*1.6,.1,'triangle',.055);
     S.phase = 'fly'; S.power = 0; S.acc = 0; S.restT = 0; S.msg = null;
     hudDirty = true;
   }
   function endThrow() {
     S.acc = 0; S.restT = 0;
+    if(S.moving&&S.discs.includes(S.moving)){
+      const d=S.moving, pts=scoreOf(d.x,d.y);
+      if(pts>0){S.cheer=tNow;blip(520+pts*28,.17,'sine',.05);}
+      else blip(178,.1,'triangle',.04);
+    }
+    S.moving=null;
     if (!S.left.me && !S.left.ai) {scoreRound(); return;}
     S.turn = S.turn === 'me' ? 'ai' : 'me';
     if (S.turn === 'ai') {
@@ -476,6 +502,17 @@ export function openShuffle(opts = {}) {
     if (!(S.phase === 'aim' || S.phase === 'charge' || S.phase === 'aiAim' || S.phase === 'aiCharge')) return;
     const aiTurn = S.phase === 'aiAim' || S.phase === 'aiCharge', aimX = aiTurn ? S.aiAimX : S.aimX;
     const me = S.turn === 'me', cxp = px(aimX), cyp = py(START_Y), r = DISC_R * LAY.scale;
+    if(me && S.phase==='charge'){
+      const preview=shuffleGuide(aimX,S.power,S.discs);
+      const ty=py(Math.min(LANE_L,preview.y)), col=preview.blocked?'#b4ebff':preview.out||preview.score<0?'#ff746a':preview.score?'#9ff59d':'#fff2b5';
+      ctx.save();ctx.strokeStyle=col;ctx.lineWidth=2.5;
+      ctx.beginPath();ctx.moveTo(cxp,cyp);ctx.lineTo(cxp,ty);ctx.stroke();
+      ctx.beginPath();ctx.arc(cxp,ty,r*1.15,0,TAU);ctx.fillStyle='#1c324a8a';ctx.fill();ctx.stroke();
+      const text=preview.blocked?'先碰盘':preview.out?'会出界':preview.score?preview.score+' 分':'预计停位';
+      const x=clamp(cxp,36,LAY.cw-36),y=clamp(ty-28,15,LAY.ch-90);
+      ctx.fillStyle='#152939';rr(x-34,y-11,68,22,8);ctx.fill();
+      ctx.fillStyle=col;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 12px "Microsoft YaHei"';ctx.fillText(text,x,y);ctx.restore();
+    }
     ctx.save(); ctx.setLineDash([Math.max(3, r * .45), Math.max(5, r * .7)]);   // 固定朝正前方的瞄准线
     ctx.strokeStyle = me ? 'rgba(255,225,150,.3)' : 'rgba(160,220,255,.3)';
     ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(cxp, cyp - r); ctx.lineTo(cxp, py(LANE_L)); ctx.stroke(); ctx.restore();
@@ -489,6 +526,7 @@ export function openShuffle(opts = {}) {
     ctx.strokeStyle = '#d9b06a'; ctx.lineWidth = Math.max(2, r * .3);
     ctx.beginPath(); ctx.moveTo(cxp, c0 + Math.max(9, r * 2)); ctx.lineTo(cxp, c0 + Math.max(18, r * 3.4)); ctx.stroke();
     ctx.lineCap = 'butt';
+    if(me)grip(ctx,cxp+3,c0+13,18*LAY.scale,.99);
     drawDisc({side: S.turn, x: aimX, y: START_Y}, .8);
     ctx.save(); ctx.setLineDash([4, 4]);
     ctx.strokeStyle = me ? 'rgba(255,225,120,.9)' : 'rgba(140,215,255,.9)'; ctx.lineWidth = 1.6;
@@ -549,12 +587,46 @@ export function openShuffle(opts = {}) {
       ctx.fillRect(-c.r / 2, -c.r, c.r, c.r * 2); ctx.restore();
     }
   }
+  function spectators(){
+    const cheering=tNow-(S.cheer??-10)<1.15, u=LAY.scale;
+    for(let i=0;i<6;i++){
+      const side=i%2===0?1:-1, lane=side===1?LAY.x*.48:LAY.cw-LAY.x*.48;
+      const bounce=cheering?Math.abs(Math.sin(9*tNow+i))*4:Math.sin(2*tNow+i);
+      ctx.save();ctx.translate(lane,LAY.ch*(.26+.165*Math.floor(i/2))+u*bounce);
+      ctx.scale(side*u,u);ctx.rotate(-.12);
+      const coat=['#f59057','#50a89f','#f8ce56','#588fc6','#d57662','#79b2cf'][i];
+      ctx.lineCap='round';ctx.strokeStyle='#462d25';ctx.lineWidth=1.2;
+      const oval=(x,y,rx,ry,c)=>{ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,TAU);ctx.fillStyle=c;ctx.fill();ctx.stroke();};
+      oval(0,7,9,10,coat);
+      for(const s of [-1,1]){
+        const x=9*s+2,y=cheering?-10+bounce:5;
+        ctx.strokeStyle=coat;ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(5*s,9);ctx.lineTo(x,y);ctx.stroke();
+        ctx.strokeStyle='#462d25';ctx.lineWidth=.7;oval(x,y,2.4,2.4,'#ffcca4');
+      }
+      oval(1,-3,8.5,9,'#492e25');oval(2,-2,7.5,7.4,'#ffce9e');
+      for(const x of [1,6])oval(x,-3,.56,.87,'#30252b');
+      ctx.beginPath();ctx.arc(3,.1,2,0,Math.PI);ctx.stroke();
+      oval(1,-10,9.2,3.2,coat);ctx.restore();
+    }
+    if(S.stroke&&S.phase==='fly'){
+      const t=(tNow-S.stroke.time)/.22;
+      if(t<1){
+        const x=px(S.stroke.x),y=py(START_Y)+u*(8+S.stroke.power*.07-22*Math.sin(t*Math.PI*.7));
+        ctx.save();ctx.globalAlpha=1-t*t;ctx.lineWidth=u*2.8;ctx.strokeStyle='#ffdc92';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+u*29);ctx.stroke();
+        grip(ctx,x+3,y+14,18*u,.99);ctx.restore();
+      }
+    }
+  }
   function draw() {
     ctx.clearRect(0, 0, LAY.cw, LAY.ch);
-    drawDeck(); drawLane(); drawZones();
+    drawDeck(); drawLane(); drawZones();spectators();
     const ds = S.discs.slice().sort((a, b) => b.y - a.y);
     for (const d of ds) drawDisc(d, 1);
-    drawAim(); drawBadges(); drawFx(); drawMsg();
+    if(S.moving && S.phase==='fly' && S.discs.includes(S.moving)){
+      const d=S.moving;ctx.save();ctx.strokeStyle='#fff4c18a';ctx.lineWidth=4;
+      ctx.beginPath();ctx.moveTo(px(d.x),py(d.y));ctx.lineTo(px(d.x-d.vx*.095),py(d.y-d.vy*.095));ctx.stroke();ctx.restore();
+    }
+    drawAim(); drawBadges(); drawFx(); if(S.phase!=='charge')drawMsg();
     if (S.phase === 'over') drawConfetti();
   }
   // ---- 输入 ----
@@ -582,9 +654,19 @@ export function openShuffle(opts = {}) {
     launch('me', S.aimX); hudDirty = true;
   };
   cv.addEventListener('pointerup', release, {signal});
-  cv.addEventListener('pointercancel', release, {signal});
+  window.addEventListener('keyup',e=>{
+    if(e.code==='Space'&&S.phase==='charge'&&ptr.id===null)release(e);
+  },{signal,capture:true});
+  cv.addEventListener('pointercancel',()=>{if(S.phase==='charge'){ptr.id=null;S.power=0;S.phase='aim';hudDirty=true;}},{signal});
   window.addEventListener('pointerup', release, {signal});
   window.addEventListener('keydown', e => {
+    if(!closed && S.phase==='aim' &&
+      ['ArrowLeft','ArrowRight','Space'].includes(e.code)){
+      e.preventDefault(); e.stopImmediatePropagation();
+      if(e.code==='Space'){if(!e.repeat){S.phase='charge';S.power=0;S.chargeDir=1;hudDirty=true;}}
+      else S.aimX=clamp(S.aimX+(e.code==='ArrowLeft'?-2:2),-AIM_X,AIM_X);
+      return;
+    }
     if (!closed && (e.code === 'Escape' || e.key === 'Escape')) {e.preventDefault(); e.stopImmediatePropagation(); close(S.phase === 'over' ? 'leave' : 'quit');}
   }, {capture: true, signal});
   window.addEventListener('resize', () => {if (!closed) {fit(); hudDirty = true;}}, {signal});
@@ -621,5 +703,5 @@ export function openShuffle(opts = {}) {
   };
   raf = requestAnimationFrame(tick);
   syncHud(); syncPower(); draw();
-  return {close() {close('silent');}};
+  return {close(){close('silent');},...(opts.debug?{get state(){return S;}}:{})};
 }

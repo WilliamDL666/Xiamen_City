@@ -106,6 +106,34 @@ export function makeCruiseInterior(ctx, CS, model, D) {
   folk.crowd(current, lobbyGuests.slice(0, 3)); folk.crowd(current, lobbyGuests.slice(3), 'sit');
   D.ia.ia_lobby = [-15, 0, lz, 0]; D.ia.ia_reception = [33.5, 7, lz, 0];
 
+  // 5 层中庭娱乐角。朝船尾的两台机柜、铜边台球桌和同一处选项入口。
+  D.ia.ia_club=[29.6,-4.6,lz,0];
+  B(M.navy,28.5,33.6,-6.4,-.9,lz+.01,lz+.035);
+  for(const y of [-5.35,-3.85]){
+    B(M.navy,31.35,32.45,y-.55,y+.55,lz,lz+2.2);
+    B(M.gold,31.27,31.42,y-.52,y+.52,lz+1.04,lz+1.96);
+    B(M.black,31.21,31.29,y-.46,y+.46,lz+1.08,lz+1.88);
+    B(M.water,31.18,31.23,y-.41,y+.41,lz+1.14,lz+1.82);
+    for(let j=0;j<4;j++)for(let k=0;k<3;k++)
+      B([M.orange,M.red,M.white][k],31.15,31.19,y-.37+j*.19,y-.2+j*.19,lz+1.58+k*.066,lz+1.63+k*.066);
+    B(M.white,31.12,31.17,y-.12,y+.12,lz+1.19,lz+1.22);
+    S(M.light,31.1,y,lz+1.39,.058);
+    B(M.wood,30.88,31.45,y-.56,y+.56,lz+.94,lz+1.05);
+    C(M.black,31.08,y-.2,lz+1.05,.037,.16);S(M.red,31.08,y-.2,lz+1.23,.083);
+    for(let i=0;i<3;i++)C([M.orange,M.green,M.red][i],31.06,y+.04+i*.16,lz+1.04,.065,.055);
+    B(M.light,31.23,31.36,y-.46,y+.46,lz+2.02,lz+2.14);
+    block(30.88,32.45,y-.56,y+.56,lz,lz+2.2);
+  }
+  sign('海风娱乐厅 · F 选游戏',31.16,-4.6,lz+2.56,3.68,.53,Math.PI);
+  for(const x of [29.5,31.95])for(const y of [-2.4,-1.28])C(M.wood,x,y,lz,.10,.91);
+  B(M.wood,29.32,32.13,-2.62,-1.06,lz+.77,lz+.97);
+  B(M.gold,29.32,32.13,-2.62,-1.06,lz+.96,lz+1);
+  B(M.leaf,29.38,32.07,-2.56,-1.12,lz+1,lz+1.025);
+  for(const x of [29.44,30.72,32.01])for(const y of [-2.49,-1.19])C(M.black,x,y,lz+1.024,.08,.008);
+  for(let j=0;j<6;j++)S([M.red,M.orange,M.water][j%3],31.27+(j%3)*.105,-1.8+Math.floor(j/3)*.108,lz+1.08,.052);
+  S(M.white,29.92,-1.75,lz+1.08,.052);
+  block(29.32,32.13,-2.62,-1.06,lz,lz+1.07);
+
   // 7层：地毯走廊、闭合的其他舱门，以及自己的海景705客房。
   room('客房走廊与705海景房', 20.08, 2.85); const cz = 20.08;
   B(M.carpet, -24.6, 55.6, -1.9, 1.9, cz, cz + .012);

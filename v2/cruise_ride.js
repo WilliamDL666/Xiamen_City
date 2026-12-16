@@ -116,22 +116,24 @@ export async function makeCruiseRide(ctx) {
     ['ia_lounge_1', '🌅', '观景台', '最高一层，看鼓浪屿'], ['ia_photo_bow', '📸', '船头拍照', '散步甲板最前面'], ['ia_photo_name', '📸', '船名牌拍照', '「鼓浪屿号」大字'], ['ia_scope_l', '🔭', '望远镜', '观景台两边']];
   const LIFE = CS.interior;
   if (LIFE) DECK.unshift(['ia_lift_top', '☀️', '顶层 · 丽都泳池甲板', '泳池、躺椅、池畔酒吧与散步游客', [-20.5, -3.2]], ['ia_lobby', '🏛️', '5层 · 中庭大堂', '挑空中庭、服务前台与散步甲板出口'], ['ia_cabin', '🛏️', '7层 · 我的705海景房', '客房走廊 · 床边按F睡觉，舷窗看海'], ['ia_dining', '🍽️', '9层 · 海景自助餐厅', '在取餐台按F吃饭，船票含一次'], ['ia_theatre', '🎭', '11层 · 星海剧场', '座椅、舞台与海上之夜表演']);
+  if(D.ia.ia_club)DECK.unshift(['ia_club','🎱','5层 · 海风娱乐厅','台球、磁吸飞镖、乒乓、迷你高尔夫、街机、派对']);
   const deckRows = (lift = false) => lift && LIFE ? LIFE.floors.map(f => ({k: '_lift_' + f.k, ic: '↕️', n: f.n, d: '乘电梯前往本层'})).concat([{k: '_lift_ia_lift_prom', ic: '🚪', n: '散步甲板 · 舷梯口', d: '靠港时可以下船'}]) : DECK.map(([k, ic, n, d]) => ({k, ic, n, d})).concat(R.st === 'dock' ? [...(R.tk ? [{k: '_depart', ic: '🕒', n: '跳到本班开船', d: passText()}] : []), {k: '_off', ic: '🚪', n: '下船', d: '回到候船厅（靠港时才能下）'}] : []);
   const deckList = lift=>deckRows(lift).map(o=>({...o,art:deckArt(o.k)}));
   function standAt(X, Y, Z, fx, fy) {const P = P_(); if (!P) return; const [x, y, z] = locW(X, Y, Z), [tx, , tz] = locW(fx, fy, Z); Object.assign(P,{air:false,vy:0,jT:0,land:0}); P.x = x; P.z = z; P.y = y; P.yaw = Math.atan2(tx - x, tz - z); P.pitch = 0;}
   function deckGo(k) {
-    if(cut?.travel)return;
+    if(cut?.travel||club||shuffleOpen)return;
     if (k.startsWith('_lift_')) {liftTo(k.slice(6)); return;}
     if (k === '_depart') {skipToDeparture(); return;}
     if (k === '_off') {if (R.st !== 'dock') {toast('船在海上', '靠港以后再下船'); return;} R.onboard = false; R.seat = null; T.offShip(); return;}
     const it = DECK.find(o => o[0] === k), a = D.ia[k]; if (!it || !a) return; if (R.seat) R.seat = null;
     const [X, Y] = it[4] || [a[0], a[1]]; endScope();
     if (newEntry && k === 'ia_lift_top') standAt(-18,-4,44.06,-7,0);
+    else if(k==='ia_club')standAt(27.6,-3.9,14.08,31.35,-3.6);
     else if (newEntry && k === 'ia_cabin') standAt(15,-4,20.08,18,-9);
     else if (newEntry && k === 'ia_dining') standAt(15,0,26.08,25,6);
     else if (newEntry && !it[4]) standAt(X,Y,a[2],X+Math.cos(a[3]||0),Y+Math.sin(a[3]||0));
     else standAt(X, Y, a[2], a[0], a[1]);
-    toast(`到了 · ${it[2]}`, '按 F 开始');}
+    toast(`到了 · ${it[2]}`, k==='ia_club'?'按 F 选游戏 · 六项娱乐免费体验':'按 F 开始');}
   const openLift = () => {if (LIFE && ctx.play) ctx.play.open({deck: true, lift: true}); else liftTo(!onShip(P_()) || P_().y < 40);};
   // 固定到随船移动的轿厢/踏步；进厢才切近景，离开后恢复玩家原先的视角。
   function travel(trip,onArrival) {
@@ -247,7 +249,28 @@ export async function makeCruiseRide(ctx) {
   const DISH = [['海鲜粥', 'zhou'], ['沙茶面', 'scm'], ['炸五香', 'wuxiang'], ['四果汤', 'siguo']];
   let dishI = 0, shopI = 0;
   const SHOP = [['邮轮模型', 88, '一艘「鼓浪屿号」邮轮模型'], ['船长帽', 60, '一顶白色船长帽'], ['白鹭冰箱贴', 25, '一个白鹭冰箱贴']];
-  let shuffleOpen = null;
+  let shuffleOpen = null,club=null;
+  function leaveClub(){
+    club=null;
+    if(R.seat?.kind==='club')R.seat=null;
+    window.xmUI?.release?.('linerClub');
+    ctx.panelMode?.('linerClub',false);
+  }
+  async function playClub(){
+    if(club||shuffleOpen||cut||!onShip(P_()))return;
+    club={};
+    try{
+      const {openClub}=await import('./cruise_club.js');
+      const p=P_(),loc=onShip(p);
+      if(!loc||cut){club=null;return;}
+      R.seat={X:loc[0],Y:loc[1],Z:p.y,k:'ia_club',kind:'club'};
+      window.xmUI?.hold?.('linerClub');
+      ctx.panelMode?.('linerClub',true);
+      club=openClub({onClose:leaveClub,onResult:r=>ctx.emit?.('cruise_game',r)});
+    }catch(error){
+      leaveClub();console.error('海风娱乐厅',error);toast('娱乐厅加载失败','请重新按 F 进入');
+    }
+  }
   const IA = [
     {k: 'ia_gangway', r: 2.6, label: () => R.st === 'dock' ? ['下船', '回到候船厅'] : ['舷梯门关着', '靠港以后再下船'], act: () => {if (R.st !== 'dock') {toast('船在海上', '舷梯门关着 · 靠港以后再下船'); return;} R.onboard = false; R.seat = null; T.offShip();}},
     {k: 'ia_lift_top', r: 2, label: () => [LIFE ? '乘电梯 · 选择楼层' : '坐电梯 · 下散步甲板', R.st === 'dock' ? '舷梯口在散步甲板，下船走那边' : '船头拍照点、舷梯口都在散步甲板'], act: () => LIFE ? openLift() : liftTo(false)},
@@ -271,8 +294,9 @@ export async function makeCruiseRide(ctx) {
     ...['ia_photo_bow', 'ia_photo_name', 'ia_photo_ring'].map(k => ({k, r: 2.4, label: () => ['拍张照', PHOTO[k] + (R.photos[k] ? ' · 拍过了' : '')], act: () => snap(k, PHOTO[k])})),
     {k: 'ia_shop', r: 2.6, label: () => {const [n, p] = SHOP[shopI % SHOP.length]; return ['逛纪念品亭', `这回拿：${n} ¥${p}（每按一次买一样）`];},
       act: () => {const [n, p, d] = SHOP[shopI++ % SHOP.length]; const r = use({n, p, kind: 'bag', id: n, d}); if (!r.ok) {no(r); return;} beep(1300); toast('买了' + n, `¥${p} · 放进背包（现在有 ${r.count} 件）`);}},
+    {k:'ia_club',r:3.15,label:()=>['海风娱乐厅','台球 · 飞镖 · 乒乓 · 高尔夫 · 街机 · 派对'],act:playClub},
     {k: 'ia_shuffle', r: 2.6, label: () => ['玩沙狐球', '¥10 一局 · 和电脑比三回合'], act: () => {
-      if (shuffleOpen) return;
+      if (shuffleOpen||club) return;
       import('./shuffle.js?v=969').then(m => {if (!m.openShuffle) throw 0; if (!W() || !W().spend(10, '鼓浪屿号 · 沙狐球')) {no({msg: '钱不够：一局 ¥10'}); return;}
         // 再来一局也收 ¥10，钱不够就不开新局（shuffle.js 的 onAgain 钩子）
         // C 模式（玩法设计 12-03）：站到发球线、镜头顺着球道看，面板不盖黑遮罩、球道靠右；面板关掉（离开 / Esc）就放人
@@ -324,7 +348,7 @@ export async function makeCruiseRide(ctx) {
 
   // ---- F 键、每帧 ----
   let cur = null;
-  addEventListener('keydown', e => {if (booking.busy() || e.code !== 'KeyF' || cut || !(ctx.getMode && ctx.getMode() === 'walk')) return;
+  addEventListener('keydown', e => {if (club||shuffleOpen||booking.busy() || e.code !== 'KeyF' || cut || !(ctx.getMode && ctx.getMode() === 'walk')) return;
     if (R.seat) {if (R.scope) endScope(); getUp(); e.stopImmediatePropagation(); return;}
     if (cur) {cur.act(); e.stopImmediatePropagation();}}, true);
   let stepped = false;
@@ -344,9 +368,9 @@ export async function makeCruiseRide(ctx) {
     if (cardT > 0) {cardT -= dt; if (cardT <= 0) card.style.display = 'none';}
     if (R.scope) {R.scope.t -= dt; R.scope.cam.fov = 14; R.scope.cam.updateProjectionMatrix(); if (R.scope.t <= 0) {endScope(); getUp();}}
     if (R.seat && R.seat.kind === 'game' && !document.querySelector('[id^="shfl"]')) {R.seat = null; shuffleOpen = null; if (window.xmUI && xmUI.release) xmUI.release('shuffle'); if (ctx.panelMode) ctx.panelMode('shuffle', false);}   // 沙狐球面板关了：放人
-    if (R.seat && R.seat.kind !== 'scope' && R.seat.kind !== 'game' && ctx.game && ctx.game.rest) ctx.game.rest(dt, 1.5);
+    if (R.seat && R.seat.kind!=='club' && R.seat.kind !== 'scope' && R.seat.kind !== 'game' && ctx.game && ctx.game.rest) ctx.game.rest(dt, 1.5);
     const here = onShip(P);
-    const hideFloors = !newEntry || !ctx.play || !here || ctx.getMode?.() !== 'walk' || !!cut || booking.busy() || !!R.scope || R.seat?.kind==='game';
+    const hideFloors = !!club || !newEntry || !ctx.play || !here || ctx.getMode?.() !== 'walk' || !!cut || booking.busy() || !!R.scope || R.seat?.kind==='game';
     if (floorsBtn.hidden !== hideFloors) floorsBtn.hidden = hideFloors;
     // 顶部航次条
     if (here && (R.tk || R.st !== 'dock')) {
@@ -359,7 +383,7 @@ export async function makeCruiseRide(ctx) {
     } else bar.style.display = 'none';
     // F 提示
     cur = null;
-    if (!P || cut || booking.busy() || !here || !(ctx.getMode && ctx.getMode() === 'walk')) {show(); return;}
+    if (club || !P || cut || booking.busy() || !here || !(ctx.getMode && ctx.getMode() === 'walk')) {show(); return;}
     if (R.seat) {show(R.scope ? '放下望远镜' : '起身', ''); return;}
     const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); let bd = 1e9;
     for (const o of IA) {const w = CS.ia[o.k] || iaW(o.k); if (!w || Math.abs(w[1] - P.y) > 1.6) continue; const dx = w[0] - P.x, dz = w[2] - P.z, d = Math.hypot(dx, dz); if (d > o.r) continue; const dot = (dx * fx + dz * fz) / (d || 1); if (d > 1 && dot < .2) continue; const sc = d - dot * .6; if (sc < bd) {bd = sc; cur = o;}}
