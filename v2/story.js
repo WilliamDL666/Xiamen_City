@@ -78,7 +78,7 @@ export function makeStory(ctx, api, ui) {
 body:has(#stCard.on) #qdone{top:13%!important}
 @media (min-width:701px) and (max-width:1120px){#stCard{left:68px;transform:translate(0,14px);width:min(520px,calc(100vw - 350px))}#stCard.on{transform:none}}
 @media (max-width:700px){#stCard{bottom:calc(92px + env(safe-area-inset-bottom));padding:9px 12px 9px 9px}#stCard .av{width:46px;height:46px;font-size:19px}#stCard .sy{font-size:14px;line-height:1.45}#stCard .x{display:none}}
-body.st-near .xprompt:not(#stPrompt):not(#stDo),body.st-near #gprompt,body.st-near .xhint{display:none!important}
+body.st-near .xprompt:not(#stPrompt):not(#stDo),body.st-near #gprompt,body.st-near .xhint,body:has(#stCard.on.talk) .xprompt,body:has(#stCard.on.talk) .xhint{display:none!important}
 body.st-scene #hudR,body.st-scene #bar,body.st-scene #qarrow,body.st-scene #where,body.st-scene #brand,body.st-scene #help,body.st-scene .xprompt,body.st-scene #xent{opacity:0!important;pointer-events:none!important}
 .st-row{display:flex;gap:8px;margin-top:8px}.st-row button{flex:1;min-height:36px;border-radius:999px;border:2px solid var(--ui-rim2,#f0d6b8);background:var(--ui-hi,#fff3ea);color:var(--ui-ink,#3a3f4b);font:800 13px var(--ui-font,"Microsoft YaHei",sans-serif);cursor:pointer}.st-row button.on{background:var(--ui-orange,#ff7a45);border-color:var(--ui-orange,#ff7a45);color:#fff}`;
   document.head.appendChild(css);
@@ -95,24 +95,31 @@ body.st-scene #hudR,body.st-scene #bar,body.st-scene #qarrow,body.st-scene #wher
   const shots = new Map(); const artOf = c => {if (c === CAST.me) return myFace(); if (c.art && NPC_ART.has(c.art)) return `../assets/ui/npc/${c.art}.webp`; if (!c.look) return ''; if (!shots.has(c)) {let u = ''; try {u = ctx.avatar.snapshot({w: 128, h: 128, frame: 'face', bg: '#f3e6cf', look: c.look}) || '';} catch (e) {} if (!u) return ''; shots.set(c, u);} return shots.get(c);};
   function showCard(o) {
     const c = CAST[o.who] || CAST.me, w = who(o.who), drv = mode() === 'drive', mine = c === CAST.me, img = drv ? '' : artOf(c); if (mine) w.n = ctx.avatar?.profile?.()?.name || '我';
-    el.className = drv ? 'sub' : ''; el.style.setProperty('--c', c.c);
-    el.innerHTML = `<span class="av">${img ? `<img src="${img}" alt="">` : esc(c.a)}</span><div class="bd"><div class="hd"><b>${esc(w.n)}</b><small>${esc(w.r)}</small></div><div class="sy">${esc(o.text)}</div>${o.go ? `<span class="go">▸ ${esc(o.go)}</span>` : ''}</div><span class="x">Enter 收起</span>`;
+    el.className = (drv ? 'sub' : '') + (o.talk ? ' talk' : ''); el.style.setProperty('--c', c.c);
+    el.innerHTML = `<span class="av">${img ? `<img src="${img}" alt="">` : esc(c.a)}</span><div class="bd"><div class="hd"><b>${esc(w.n)}</b><small>${esc(w.r)}</small></div><div class="sy">${esc(o.text)}</div>${o.go ? `<span class="go">▸ ${esc(o.go)}</span>` : ''}</div><span class="x">${o.talk ? 'F 继续' : 'Enter 收起'}</span>`;
     void el.offsetWidth; el.classList.add('on');
   }
   const hide = () => {el.classList.remove('on'); now = null; gap = .35;};
+  const popOn = () => !!window.xmUI?.popupBusy?.();
+  // 别的「按 F」（买票、委托）先来问一声：主线的人在跟前、正在说话、弹窗没出完时让开。按了 F 就当是收起这句话
+  const talking = () => now?.kind === 'say';                                    // ui.js 的弹窗队：我在说话时先排着
+  let asked = 0; const mute = () => {if (!near && now?.kind !== 'say' && !popOn() && !(queue.length && gap > 0)) return false; asked = performance.now(); return true;};
   el.addEventListener('click', hide);
   addEventListener('keydown', e => {if (e.code === 'Enter' && now?.kind === 'say' && !/^(INPUT|TEXTAREA)$/.test(e.target?.tagName || '') && !document.querySelector('#tpCard[style*="block"],dialog[open]')) hide();});
   const blocked = () => !!document.getElementById('load') || !!document.getElementById('xtitle') || ctx.phoneUI?.open || !!ctx.cutscene || document.body.classList.contains('xhold');
   // 人在室内时外面的楼是收起来的，拍不了章末场面：先存着，出了门、没人说话时再放
   const indoors = () => {try {return !!ctx.indoor?.state?.()?.on;} catch (e) {return false;}}; let later = '';
+  let popWait = 0, open = 4;                                                    // open：一进来等别的提示条（居民证收好了）收掉再开口，最多 4 秒
   function pump(dt) {
     if (later && !now && gap <= 0 && !queue.length && !scening && !blocked() && !indoors()) {const id = later; later = ''; playEnd(id); return;}
     if (gap > 0) gap -= dt;
     if (now) {if (now.kind === 'say' && blocked()) {queue.unshift(now); hide(); return;} left -= dt; if (left <= 0) hide(); return;}
-    if (gap > 0 || !queue.length || blocked() || (scening && queue[0].kind !== 'say')) return;   // 小任务进行中只放对话
+    if (popOn() && popWait < 15) {popWait += dt; return;}                        // 盖章、新的一天还没出完：等它
+    popWait = 0; if (gap > 0 || !queue.length || blocked() || (scening && queue[0].kind !== 'say')) return;   // 小任务进行中只放对话
+    if (open > 0 && +document.getElementById('toast')?.style.opacity > .5) {open -= dt; return;} open = 0;
     const o = queue.shift();
     if (o.kind === 'say') {now = o; left = o.ms || textMs(o.text); showCard(o);}
-    else if (o.kind === 'banner') {ui.banner(o.k, o.t, o.r || 0, o.x || ''); gap = 2.8;}   // 横幅收了再接着说话
+    else if (o.kind === 'banner') {ui.banner(o.k, o.t, o.r || 0, o.x || ''); gap = .5;}   // 横幅收了（popOn）再接着说话
     else if (o.kind === 'end') {if (indoors()) {later = o.id; core.seen(o.id);} else playEnd(o.id);}
     else if (o.kind === 'run') o.f();
   }
@@ -123,8 +130,8 @@ body.st-scene #hudR,body.st-scene #bar,body.st-scene #qarrow,body.st-scene #wher
     if (s.unlock?.includes('police')) api.garage?.unlock('police');
     if (s.id === 'c1a' && ui.pier) {if (!stamps()[ui.pier.goal.n]) api.game.stampAt(ui.pier.goal.n); if (stamps()[ui.pier.goal.n] && !auto) ui.pier.complete();}
     if (auto) {say({who: s.who, text: `「${s.t}」以前做过，直接算完成。`, ms: 3.2}); return;}
-    if (s.g.k === 'talk') say({who: s.g.who, text: s.say});
-    say({who: s.dw || (s.g.k === 'talk' ? s.g.who : s.who), text: s.done});   // dw：做完那句是谁说的（人不在跟前就自己说）
+    if (s.g.k === 'talk') say({who: s.g.who, text: s.say, talk: true});
+    say({who: s.dw || (s.g.k === 'talk' ? s.g.who : s.who), text: s.done, talk: s.g.k === 'talk'});   // dw：做完那句是谁说的（人不在跟前就自己说）
     queue.push({kind: 'banner', k: '主线完成', t: s.t, r: paid, x: s.last ? s.ch + ' · 完成' : ''});
     if (s.last && s.end) queue.push({kind: 'end', id: s.end});
   }
@@ -187,13 +194,14 @@ body.st-scene #hudR,body.st-scene #bar,body.st-scene #qarrow,body.st-scene #wher
     if (g.k === 'talk') {const p = person(g.who); if (p && Math.hypot(P.x - p.x, P.z - p.z) < 3.4) near = {t: '和' + who(g.who).n + '说话', s: who(g.who).r, f: () => {const p1 = extras.get(g.who); if (p1) p1.av.rotation.y = Math.atan2(P.x - p1.x, P.z - p1.z); core.talk(g.who);}};}
     else if (g.k === 'scene') {const p = target(s), r = SC.scenes[g.id]?.r || 30; if (p && Math.hypot(P.x - p.x, P.z - p.z) < r) near = {t: s.t, s: '按 F 开始', f: () => runScene(g.id, s)};}
   }
-  takeF.push(() => {if (!near || scening || ctx.photo?.on || document.body.classList.contains('xhold')) return false; const f = near.f; near = null; prompt(); f(); return true;});
+  takeF.push(() => {if (!near || scening || ctx.photo?.on || document.body.classList.contains('xhold')) return false; const f = near.f; near = null; prompt(); if (now?.kind === 'say') hide(); f(); return true;});
+  takeF.push(() => {if (now?.kind !== 'say' || blocked() || !(now.talk || performance.now() - asked < 400)) return false; hide(); return true;});   // 当面说话时 F 一句一句往下翻
   (ctx.fTake = ctx.fTake || []).push(() => !!near);
   let prK = ''; function prompt() {const k = near ? near.t + near.s : ''; if (k === prK) return; prK = k; document.body.classList.toggle('st-near', !!near); pr.style.display = near ? 'flex' : 'none'; if (near) {pr.querySelector('span').textContent = near.t; pr.querySelector('small').textContent = near.s;}}
   (ctx.onFrame = ctx.onFrame || []).push(dt => {
     pump(dt); if (scening?.tick) {try {scening.tick(dt);} catch (e) {console.error('主线小任务', e); endScene(true);}}
     t -= dt; if (t <= 0) {t = .3; look(); prompt(); tendPeople(); const h = scening?.hint ? scening.hint() : ''; if (h !== hint0) {hint0 = h; ui.refresh();}}
-    slow -= dt; if (slow <= 0) {slow = 2; core.settle(); patchPhone();}
+    slow -= dt; if (slow <= 0) {slow = 2; if (window.xmUI) window.xmUI.talking = talking; core.settle(); patchPhone();}
   });
 
   // ---------------- 专门的小任务、章末场面（story_scenes.js）。还没做的用占位：说一句就算完，不会卡住 ----------------
@@ -257,7 +265,7 @@ body.st-scene #hudR,body.st-scene #bar,body.st-scene #qarrow,body.st-scene #wher
   return ctx.story = {
     core, data: DATA, legacy, album, target, nextText, say, showAll, where: person, SC, who,
     cur: () => core.cur(), replay: id => {const d = SC.ends[id]; if (d) d.play();}, runScene: id => runScene(id, core.cur() || core.steps[0]),
-    get speaking() {return !!now || queue.length > 0;}, get busy() {return !!scening;},
+    mute, get speaking() {return !!now || queue.length > 0;}, get talking() {return talking();}, get busy() {return !!scening;},
     tracked() {const s = core.cur(); if (!s) return null; const p = core.progress(); const m = legacy[core.index]; return {lb: s.ch, t: s.t, d: s.hint || '', nx: scening?.hint ? scening.hint() : nextText(s), c: p.c, n: p.n, at: scening?.at ? scening.at() : target(s), r: s.r, key: 'main', g: m.g, main: m};},
   };
 }

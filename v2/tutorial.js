@@ -8,11 +8,9 @@ import {runTutorial} from './tutorial_native.js?v=970';
 // 进度存在 localStorage 的 xm.tut：{step, done, tips:{}}；教学没做完时刷新，还是从码头开始、接着上次那一步
 export function makeTutorial(ctx, api) {
   const store = {get(k, d) {try {const v = localStorage.getItem('xm.' + k); return v === null ? d : JSON.parse(v);} catch (e) {return d;}}, set(k, v) {try {localStorage.setItem('xm.' + k, JSON.stringify(v));} catch (e) {}}};
-  // 出生点：鹭江道人行道上、轮渡码头候船楼东侧，面朝中山路口（yaw = atan2(dx, dz)）。地编 D2 已核对位置和朝向；以后要改就改这里，或者由 ctx.spawnPoint 覆盖
-  // 离候船楼中心 60 米：出了轮渡「按 F 买船票」的 45 米范围（免得和教学第 2 步「按 F 进店」混淆），又在主线第 1 步「去轮渡码头看看」的 70 米到达范围内
-  // 朝向：顺着鹭江道看向东南约 210 米的中山路西口（鹭江宾馆路口，约 (-2006, -1437)），地编核过实景
-  // 往西北挪了 3 米：原来那个点正好站在一棵行道树后面，镜头被树干挡住
-  const SPAWN0 = {x: -2151, z: -1588, yaw: 0.75, n: '厦门轮渡码头'};
+  // 出生点：候船楼西北侧的江边步道，面朝鹭江和鼓浪屿，第一眼就看到海（总策划 12-17 验收：原来那点正对一面灰墙）
+  // 离候船楼约 52 米：在轮渡「按 F 买船票」的 45 米范围外，免得和教学的 F 混在一起；以后要改就改这里，或者由 ctx.spawnPoint 覆盖
+  const SPAWN0 = {x: -2241, z: -1629, yaw: -.58, n: '厦门轮渡码头'};
   const spawn = () => Object.assign({}, SPAWN0, ctx.spawnPoint || {});
   let T = store.get('tut', null);
   const fresh = T === null && store.get('money', null) === null;          // 真正的新存档：没教过、也没挣过花过钱

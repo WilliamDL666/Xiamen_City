@@ -42,6 +42,7 @@ export async function makeTaskPoints(ctx, api = {}) {
   const accN = () => Object.keys(S.acc).length;
   function cooling(p) {const d = S.done[p.id]; if (!d) return 0; if (!p.repeat) return -1; const left = AGAIN - (day() - d.d); return left > 0 ? left : 0;}   // -1 = 做完了不能再接；>0 = 还要等几天
   function timeOK(p) {
+    if (p.ch && ctx.story && !ctx.story.core.S.all && (ctx.story.core.cur()?.ci ?? 99) + 1 < p.ch) return false;   // ch：主线到第几章才出现（码头的陈小姐等第一章做完）
     const w = p.when || []; if (!w.length) return true;
     const r = rainy();
     return w.some(k => k === 'night' ? night() : k === 'day' ? !night() : k === 'rain' ? r !== false : true);
@@ -262,6 +263,8 @@ export async function makeTaskPoints(ctx, api = {}) {
     openCard(near); e.stopImmediatePropagation(); e.preventDefault();
   }, true);
 
+  (ctx.fTake = ctx.fTake || []).push(() => !!near || !!cardP);
+
   // ---------- 每帧 ----------
   let tt = 0, tick = 0;
   const legs = (o, sp, t) => {const u = o.userData || {}, sw = sp > .3 ? Math.sin(t * 9) * .55 : 0; (u.legs || []).forEach((l, i) => {l.rotation.x = i ? -sw : sw;}); (u.arms || []).forEach((l, i) => {l.rotation.x = i ? sw * .7 : -sw * .7;});};
@@ -336,7 +339,7 @@ export async function makeTaskPoints(ctx, api = {}) {
     // 发任务的人：站着轻轻晃、F 提示
     near = null;
     if (cardP) {if (!P || m !== 'walk' || Math.hypot(P.x - cardP.hx, P.z - cardP.hz) > 5 && !cardP.walking) closeCard(); prompt(); return;}
-    if (m !== 'walk' || !P) {prompt(); return;}
+    if (m !== 'walk' || !P || ctx.story?.mute?.() || ctx.ticketUI?.isOpen) {prompt(); return;}   // 主线的人先说；买票窗开着时不抢
     let bd = 2.6;
     for (const p of LIST) {if (!p.giver || !p.giver.visible || p.walking) continue; const d = Math.hypot(P.x - p.giver.position.x, P.z - p.giver.position.z); if (d < bd && Math.abs(P.y - p.giver.position.y) < 2.5) {bd = d; near = p;}}
     if (near) {const a = S.acc[near.id]; prompt(a ? `和${near.npc.n}说话` : near.av0 ? `${near.npc.n}有事找你` : `和${near.npc.n}聊两句`, a ? stepText(near) : `${near.npc.role || ''} · ${near.n}`);}

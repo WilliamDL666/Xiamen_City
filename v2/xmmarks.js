@@ -551,7 +551,9 @@ export async function makeXmMarks(ctx) {
         fWantF = false; return;
       }
       let near = -1; FST.forEach((st, i) => {if (Math.hypot(P.x - st.c[0], P.z - st.c[1]) < 45) near = i;});
-      if (near < 0 || (ctx.ticketUI && ctx.ticketUI.isOpen)) {fHint.style.display = 'none'; fWantF = false; return;}
+      // 一处只留一个 F：主线的人、委托的人、别的「按 F」提示在跟前时，买票让开（买票范围有 45 米，最容易叠）
+      const taken = () => ctx.story?.mute?.() || (ctx.fTake || []).some(f => {try {return f();} catch (e) {return false;}}) || [...document.querySelectorAll('.xprompt')].some(e => e.style.display !== 'none' && e.getClientRects().length);
+      if (near < 0 || (ctx.ticketUI && ctx.ticketUI.isOpen) || taken()) {fHint.style.display = 'none'; fWantF = false; return;}
       const W_ = ctx.wallet, left = W_ ? (W_.tickets.ferry || 0) : 1;
       fHint.textContent = left > 0 ? `按 F 上船（去${FST[near].to} · 手里还有 ${left} 张船票）` : `按 F 买船票（去${FST[near].to}）`; fHint.style.display = 'block';
       if (!fWantF) return; fWantF = false;

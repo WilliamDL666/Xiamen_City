@@ -270,7 +270,8 @@ xmUI.setWeather = function (w) {const r = document.documentElement; if (w) r.dat
     if (c.el) {c.el.style.pointerEvents = ''; c.el.removeEventListener('pointerdown', c.skip); c.el.classList.remove('xskip');}
     timer = setTimeout(next, 450);};
   const next = () => {
-    timer = 0; if (cur) return; const qi = H.size ? Q.findIndex(q => q.pass) : 0, c = qi >= 0 ? Q.splice(qi, 1)[0] : null;   // 暂停中只出带 pass 的
+    timer = 0; if (cur) return; if (Q.length && !Q.some(q => q.pass) && xmUI.talking?.()) {timer = setTimeout(next, 300); return;}   // 主线正在说话（story.js）：等它说完再出，一次只出一样
+    const qi = H.size ? Q.findIndex(q => q.pass) : 0, c = qi >= 0 ? Q.splice(qi, 1)[0] : null;   // 暂停中只出带 pass 的
     if (!c) {if (!Q.length) document.body.classList.remove('xpop'); return;}
     cur = c; document.body.classList.add('xpop');
     try {c.show && c.show();} catch (e) {console.error('弹窗显示', e); cur = null; return next();}
