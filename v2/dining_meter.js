@@ -17,14 +17,14 @@ export function serviceBar(){
     const r=host.attachShadow({mode:'open'});
     r.innerHTML=`<style>
     :host{box-sizing:border-box}*{box-sizing:border-box}button{cursor:pointer}
-    :host{position:fixed;z-index:15;top:max(15px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:min(610px,93vw);display:block;border-radius:20px;background:#fff8e8;border:2px solid #4d3526;box-shadow:0 5px #623719bc;padding:10px 14px 12px;color:#473021;font:700 13px/1.45 system-ui,"Microsoft YaHei",sans-serif}
+    :host{position:fixed;z-index:15;top:max(15px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:min(610px,93vw);display:block;border-radius:20px;background:#fff8e8;border:2px solid #4d3526;box-shadow:0 5px #623719bc;padding:10px 14px 12px!important;color:#473021;font:700 13px/1.45 system-ui,"Microsoft YaHei",sans-serif}
     b{display:block;font-size:16px}small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#865133;font-size:12px}
     section,nav{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}section{margin:4px 0}
     section button,section div{flex:1;min-height:35px;border:0;box-shadow:none;min-width:44px;text-align:center;border-radius:9px;background:#f2e2c6;font-size:11px;padding:3px 4px}
     section .on{box-shadow:0 0 0 2px #f4742d;background:#ffefc7}
     i{display:block;height:5px;border-radius:3px;background:#b09a8566;margin:2px 0}em{display:block;height:100%;border-radius:3px}
     button{font:inherit;background:#fffdf7;color:inherit;border:1.5px solid #713e23;border-radius:10px;min-width:37px;min-height:36px;padding:3px 9px;box-shadow:0 2px #883d20;touch-action:none;user-select:none}button.primary{background:#ffad44}button:active{transform:translateY(2px);box-shadow:none}
-    @media(max-width:780px),(max-height:510px){:host{top:6px;padding:7px;max-width:96vw}b{font-size:13px}button{font-size:12px;padding:2px 6px;min-width:31px;min-height:31px}section button,section div{min-width:30px}nav{gap:4px}}
+    @media(max-width:780px),(max-height:510px){:host{top:6px;padding:7px!important;max-width:96vw}b{font-size:13px}button{font-size:12px;padding:2px 6px;min-width:31px;min-height:31px}section button,section div{min-width:30px}nav{gap:4px}}
     </style><b></b><small></small><section></section><nav></nav>`;
     title=r.querySelector('b');detail=r.querySelector('small');tracks=r.querySelector('section');
     for(const a of [...controls[kind],'起身']){
@@ -50,7 +50,7 @@ export function serviceBar(){
     if(!a||!game||!controls[game.kind]||!game.S){if(host)clear();return false}
     if(mode!==game.kind||active!==game)build(game.kind,game);
     if(title.textContent!==a)title.textContent=a;
-    const info=b.split(/\s+(?:←|Q\/E|· ←|· Q\/E)/)[0];
+    const info=String(b).split(/\s+(?:←|Q\/E|· ←|· Q\/E)/)[0];
     const label=info.replace(/\s*·\s*$/,'');if(detail.textContent!==label)detail.textContent=label;
     const s=game.S,rows=[];
     if(s.grill){

@@ -191,7 +191,6 @@ export function wares(T,type,name){
     }
   }else if(cup){
     const c=/葡萄|芋/.test(name)?0x916c9a:/莓/.test(name)?0xe26274:/绿|茉莉|青/.test(name)?0x80a351:0x9e4522;
-    plate(0,0,0,1);
     lathe(0,.077,0,[[0,0],[.4,0],[.46,.039],[.553,.238],[.609,.652],[.606,.73],[.55,.73],[.519,.45],[0,.45]],jade);
     ring(0,.807,0,.582,.033,china);ring(0,.766,0,.61,.014,gold);
     wheel(0,.667,0,.555,.182,c);

@@ -34,6 +34,9 @@ export function setTable(T,type,name){
   }
   scene.add(sk.finish());
   const crockery=wares(T,type,name);middle.add(crockery);shadow(middle,1.24);
+  if(drink){
+    const saucer=sculpt(T);saucer.plate(0,0,0,1);middle.add(saucer.finish())
+  }
   const b1=hot?broth(T,true):null,b2=hot?broth(T,false):null;
   if(hot)middle.add(b1,b2);
   const raw=portion(T,type,name),roast=portion(T,type,name,true);
@@ -89,6 +92,14 @@ export function setTable(T,type,name){
     t.line([[.083*s,.398,.775],[.11*s,.596,1.18],[.136*s,.753,1.52]],bbq?.056:.034,bbq?0xa83425:gold);
   }
   tool.add(t.finish());tool.rotation.y=.81;
+  const spoonful=sculpt(T);
+  if(soup){
+    spoonful.oval(0,.027,0,.066,.018,.126,0xb25320);
+    spoonful.ring(.012,.05,.066,.019,.007,0xb1cc48);
+    spoonful.oval(-.019,.056,-.039,.041,.033,.047,china);
+    spoonful.line([[-.029,.052,-.073],[.036,.054,.02],[.062,.023,.05],[.075,-.086,.04]],.009,0xffcd7d);
+  }
+  const sample=soup?spoonful.finish():null;if(sample)tool.add(sample);
   const garnish=sculpt(T);
   if(drink){
     garnish.wheel(0,.766,0,.546,.028,0xe09453);
@@ -100,6 +111,13 @@ export function setTable(T,type,name){
   }else if(soup){
     garnish.leaves(-.253,.653,.24,.253);
     for(let i=0;i<13;i++)garnish.ring(.434*Math.cos(i*2.4),.648,.451*Math.sin(i*2.4),.036,.014,0x76ab36);
+  }else if(type==='cake'){
+    const ice=/冰淇淋|冰沙|麦旋风|烧仙草/.test(name);
+    const h=ice?.488:/可颂|牛角包|酥|蛋挞|曲奇/.test(name)?.224:.321;
+    for(let i=-2;i<=2;i++){
+      const x=i*.074;
+      garnish.line([[x-.02,h-.063,-.168],[x+.014,h,-.134],[x-.017,h+.009,-.04],[x+.025,h,.082],[x,h-.006,.155],[x-.019,h-.069,.179]],.015,china,12)
+    }
   }else if(bbq){
     garnish.leaves(0,-.053,0,.458,9)
   }else{
@@ -163,12 +181,19 @@ export function setTable(T,type,name){
       heatGlints.instanceMatrix.needsUpdate=true;
     }
     if(drink||soup){
-      const amount=action==='sip'?p:0;
+      const amount=drink&&action==='sip'?lift:0;
       crockery.position.z=amount*1.91;crockery.position.y=amount*.78;
       crockery.rotation.x=amount*.45;
       topping.position.copy(crockery.position);topping.rotation.copy(crockery.rotation);
       simmer.visible=!amount&&soup;
       topping.material.color.set([0xffffff,0xffdd8b,0xedd3af][m.flavor]||0xffffff);
+    }
+    if(sample){
+      sample.visible=action==='sip'&&p>.19;
+      if(action==='sip'){
+        const lift=Math.max(0,(p-.19)/.81);
+        point.set(.19*Math.cos(p*4),mid.y-.036+lift*1.37,mid.z+.39*Math.sin(p*3)+lift*lift*3.73)
+      }
     }
     if(type==='cake')topping.material.color.set([0xff5c71,0xffbc32,0xb272ff][m.flavor]);
     if(action==='dip')point.y-=lift*.592;
@@ -205,13 +230,13 @@ export function setTable(T,type,name){
       roast.material.color.setScalar(m.over?.46:1);
     }
     topping.visible=m.garnished||(action==='wrap'&&p>.44);
-    if(drink||soup)topping.scale.setScalar(m.garnished?1:action==='stir'||action==='pour'?Math.max(.001,p):.001);
+    if(drink||soup||type==='cake')topping.scale.setScalar(m.garnished?1:action==='stir'||action==='pour'?Math.max(.001,p):.001);
     if(action==='stir'||action==='pour')topping.visible=true;
     sauces.forEach((s,i)=>s.visible=bowl.visible&&i===m.sauce);
-    tool.visible=(!!a||!!m.drag)&&action!=='sip';
+    tool.visible=(!!a||!!m.drag)&&(soup||action!=='sip');
     const end=action==='pour'?mid:point;tool.position.copy(end);tool.position.y+=drink||soup?.053:.086;
     if(action==='stir')tool.position.y=mid.y+.049;
-    if(action==='pour')tool.position.x+=.3*Math.sin(p*TAU);
+    if(action==='pour'){tool.position.x+=.3*Math.sin(p*TAU);if(type==='cake')tool.position.y+=1.08}
     if(action==='cut')tool.position.x+=.112*Math.sin(p*TAU*3);
     bubbles.visible=hot||soup&&action!=='sip';
     if(bubbles.visible)for(let i=0;i<48;i++){
@@ -223,7 +248,7 @@ export function setTable(T,type,name){
       const s=steam[i],e=(time*.6+i*.134)%1;
       s.position.set((drink?.25:.751)*Math.cos(i*2)+e*.164*Math.sin(time+i),mid.y+.133+e*.888,.376*Math.sin(i*2));
       s.scale.set(.24+e*.312,.21+e*.69,1);
-      s.material.opacity=Math.sin(e*Math.PI)*.227*(bbq&&m.pos!=='center'?0:1)
+      s.material.opacity=Math.sin(e*Math.PI)*.227*(bbq&&m.pos!=='center'?0:drink&&action==='sip'?1-lift:1)
     }
     stars.forEach((s,i)=>{const t=Math.min(1,(time-m.flash)/.54);s.visible=t>=0&&t<1;if(s.visible){s.position.copy(point).add(vec(.47*Math.sin(i*1.26),.28+t*.43,.363*Math.cos(i*1.26)));s.scale.setScalar(Math.sin(t*Math.PI));s.scale.y*=2}});
     const key=m.drag?m.next.to:m.pos;
