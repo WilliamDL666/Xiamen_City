@@ -4,11 +4,32 @@
 // 说话的人：街上的行人 ctx.peds（street.js，只在玩家 220 米内生成）+ toyfolk.js 摆的小人（地铁站台、商场、邮轮码头……，按实例化网格的包围球先筛附近的）。
 // 开车、打工 C 模式 / 功夫茶 / 沙狐球（body.xscene）、拍照模式、弹窗暂停（xmUI.held）时不出。
 // 性能：每 0.5 秒查一次附近的人；平时每帧只更新正在说话那一个的气泡位置。
-import {makeFolk} from './toyfolk.js?v=951';
+import {makeFolk} from './toyfolk.js?v=952';
+
+// 话题跟着沿岸行走的人。相隔一条街的住户与游客仍可保留自己的台词。
+const local={
+  yellow:['看看海浪那边','栏杆下有只小螃蟹','沿岸走能看到白鹭','再走走就到沙滩啦'],
+  guanyin:['从中间巷子去看海','去看那座沙堡吧','骑楼下等你','沙滩那边有只白海豚'],
+  wharf:['这条巷子通大学路','贴着栈道拍船好看','等一等，船在晃呢','对岸就是艺术西区'],
+  art:['去彩虹墙拍一张吧','我挑了张海报','这几个杯子是手捏的','老厂房现在真热闹'],
+  huli:['院子里停着一艘船','从兴隆路过来的','这座楼有些年头了','这边能看见老船']
+};
+const night={
+  yellow:['今晚的海风很舒服','星星落到脚下啦'],
+  guanyin:['沿着廊灯往前走','傍晚的海最好看'],
+  wharf:['暖灯映在水里了','这儿能拍到双子塔'],
+  art:['看，夜市的灯亮了','舞台的灯也亮了','旧厂房夜里真好看']
+};
+function strollLine(id,dark,pick){
+  const key=id>=10&&id<=12?'yellow':id>=20&&id<=25?'guanyin':
+    id>=30&&id<=32?'wharf':id>=33&&id<=35?'art':id===36?'huli':null;
+  if(!key)return '';
+  return pick(dark&&night[key]&&Math.random()<.53?night[key]:local[key]);
+}
 
 export async function makeChatter(ctx) {
   const {THREE, scene} = ctx;
-  const TX = await fetch('./data/content/chatter.json?v=951').then(r => r.json()).catch(() => null);
+  const TX = await fetch('./data/content/chatter.json?v=952').then(r => r.json()).catch(() => null);
   if (!TX) return null;
   const pick = a => a && a.length ? a[Math.floor(Math.random() * a.length)] : '';
 
@@ -80,9 +101,9 @@ export async function makeChatter(ctx) {
     look -= dt; if (look > 0) return; look = .5;
     const c = nearby(P); if (!c.length) return;
     c.sort((a, b) => a.d - b.d); const s = c[Math.floor(Math.random() * Math.min(3, c.length))];   // 最近的两三个里随便一个
-    const t = line(P); if (!t) return;
+    const t = strollLine(s.ped?.p?.promenade,isNight(),pick)||line(P); if (!t) return;
     if (s.ped) said.add(s.ped); else {saidF.add(s.key); if (saidF.size > 400) saidF.clear();}
-    cur = s; curT = 3.5; wait = 20 + Math.random() * 10; draw(t); bub.visible = true; bub.position.copy(headAt(s, P)); scene.add(bub);
+    s.line=t;cur = s; curT = 3.5; wait = 20 + Math.random() * 10; draw(t); bub.visible = true; bub.position.copy(headAt(s, P)); scene.add(bub);
   });
   return ctx.chatter = {area: () => ctx.__P && area(ctx.__P), say: () => {wait = 0; look = 0;}, get cur() {return cur;}};
 }

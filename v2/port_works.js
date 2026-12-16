@@ -1,8 +1,9 @@
-import {banyan} from './native_grove.js?v=951';
+import * as T from 'three';
+import {banyan} from './native_grove.js?v=952';
 // 沙坡尾艺术西区。保留原四幅互动海报和民宿，西区手作市集沿旧厂房展开。
 // 场地主题参考福建地方志《沙坡尾》、厦门文旅的彩虹墙和复古路牌。画作、店名为游戏原创。
-import {streetscape,bench} from './foreshore.js?v=951';
-import {shed,bulbs} from './dock_shed.js?v=951';
+import {streetscape,bench} from './foreshore.js?v=952';
+import {shed,bulbs} from './dock_shed.js?v=952';
 
 const iron=0x243d42,coral=0xc34132,chalk=0xffebbe,teal=0x297375,wood=0x9c623c,pi=Math.PI;
 const stripe=[0xe64741,0xf0882f,0xfbc648,0x71ac43,0x2ca7a5,0x345fb2,0x81539f];
@@ -26,29 +27,71 @@ function lanes(k){
   }
 }
 
-function entrance(k){
-  const {q,sign,stop,fine:f}=k,z=31.31;
-  for(const x of [136,150.246]){
-    stop(x,z,.678,1.435,1.93,10.5);
-    q.box(x,2.628,z,.804,1.242,1.441,iron,.18);
-    for(const v of [-.42,.42])q.box(x,6.1,z+v,.271,7.896,.232,coral,.24);
-    for(let j=0;j<6;j++)q.beam([x,3.16+j*.958,z+(j%2?.42:-.42)],[x,4.12+j*.958,z+(j%2?-.42:.42)],.104,coral,.24);
-    q.beam([x,6.421,z],[x+(x>139?-3:3),8.412,z],.197,coral,.2);
-    f.box(x,4.233,z-.67,.333,1.931,.107,chalk,.29);
-    for(let j=0;j<5;j++)f.box(x,3.477+.357*j,z-.746,.239,.087,.063,iron,.247,0,0,-.463);
+function screen(k){
+  const {q,fine:f,root,stop}=k,z=31.31;
+  // 夜市照片里是可以透过的黑色钢网。两边空隙可穿行，挂字不做实体招牌。
+  const steel=0x223237,x0=136,x1=149.7,x2=156.411,top=8.308;
+  for(const x of [x0,x1,x2]){
+    stop(x,z,.468,.662,1.96,8.58);
+    q.box(x,2.401,z,.61,.718,.718,steel,.193);
+    for(const t of [-1,1])q.box(x+t*.118,5.27,z,.078,6.661,.155,steel,.17);
+    for(let i=0;i<12;i++)q.box(x,2.667+i*.482,z,.288,.061,.124,steel,.183);
   }
-  for(let yy of [8.211,9.856])for(let d of [-.516,.516])q.box(143.13,yy,z+d,19.543,.247,.244,coral,.285);
-  for(let j=0;j<16;j++)for(let d of [-.516,.516])q.beam([133.359+j*1.22,8.211,z+d],[133.359+(j+1)*1.22,9.856,z+d],.102,coral,.225);
-  q.box(143.13,9.02,z-.718,12.336,2.027,.29,iron,.282);
-  sign(143.13,9.028,z-.889,12.188,1.887,'沙 坡 尾　艺 术 西 区','SHA PO WEI    ART ZONE','#205153','#ffeeac',pi);
-  q.box(143.13,8.168,z-.828,12.09,.065,.238,chalk,.931);
-  q.pole(149.49,6.824,z-.024,.026,2.68,iron,.177,6);
-  q.box(149.49,5.492,z,.223,.41,.232,0xe69238,.35);
+  for(const [x,y,X,Y] of [[x0,top,x2,top],[x0,6.21,x1,6.21],[x1,7.386,x2,7.386],[x1,5.348,x2,5.348],[x1,2.231,x2,2.231],[x1-1.987,5.597,x1,5.597]]){
+    q.beam([x,y,z],[X,Y,z],.109,steel,.18,.134);
+  }
+  for(let y of [6.283,7.256,8.242])q.box(142.83,y,z+.06,13.8,.047,.056,0x42575b,.205);
+  for(let x of [138.41,140.6,142.79,144.98,147.17])f.box(x,7.26,z,.052,1.99,.059,steel,.207);
   for(let j=0;j<7;j++){
-    const x=142.985+(j-3)*1.171;
-    q.beam([x,7.896,z-.163],[x,7.47,z-.163],.031,iron,.221);
-    q.face([[x-.366,7.47,z-.163],[x+.366,7.47,z-.163],[x,6.406,z-.163]],stripe[j],.485);
+    const x=150.236+j*.899;
+    f.pole(x,7.761,z-.111,.03,.384,steel,.217,6);
+    q.orb(x,7.963,z-.112,.105,.154,.106,chalk,1.72,1);
   }
+  q.box(148.328,4.379,z-.183,2.339,4.565,.196,steel,.213);
+  stop(148.33,z,2.41,.365);
+  // 一个图集画钢网、灯管字和小号夜市牌，不做逐字灯光计算。
+  const cv=document.createElement('canvas');cv.width=2048;cv.height=648;
+  const g=cv.getContext('2d'),u=2048/(x2-x0);
+  const X=x=>(x2-x)*u,Y=y=>(8.5-y)*u;
+  function mesh(a,b,c,d){
+    g.save();g.beginPath();g.rect(X(c),Y(d),u*(c-a),u*(d-b));g.clip();
+    g.strokeStyle='rgba(25,38,44,.82)';g.lineWidth=1.55;
+    for(let j=-680;j<2752;j+=14.5){
+      g.beginPath();g.moveTo(j,0);g.lineTo(j+648,648);g.stroke();
+      g.beginPath();g.moveTo(j,0);g.lineTo(j-648,648);g.stroke();
+    }
+    g.restore();
+  }
+  mesh(x0,6.216,x1,top);mesh(x1,2.26,x2,7.374);
+  g.fillStyle='#1c353f';g.fillRect(7,Y(7.282),X(x1)-15,181);
+  g.fillStyle='#203645';g.fillRect(X(149.509),Y(6.629),238,459);
+  g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
+  function tube(s,x,y,size,tint,max,glow){
+    g.font='400 '+size+'px "Microsoft YaHei",sans-serif';
+    g.shadowColor=glow;g.shadowBlur=size>80?6:11;g.fillStyle=tint;
+    g.fillText(s,X(x),Y(y),max);g.shadowBlur=0;g.fillText(s,X(x),Y(y),max);
+    g.shadowBlur=0;
+  }
+  for(let i=0;i<4;i++)tube('艺术西区'[i],146.317-i*2.371,7.297,94,'#ffffef',151,'#ffffcf');
+  tube('艺  术  西  区',153.036,6.661,72,'#fff8e4',510,'#fff4bd');
+  tube('SHAPOWEI ART ZONE',153.036,6.025,36,'#ecf7ea',534,'#cdf6ff');
+  tube('文  艺   |   生  活   |   街  区',153.049,5.608,23,'#ffe9bd',524,'#f4c773');
+  for(let j=0;j<3;j++)tube(['SPW','ART','ZONE'][j],148.807,6.211-.538*j,39,'#adfaff',112,'#25bcff');
+  for(let j=0;j<2;j++)tube('夜市'[j],147.804,6.083-j*.866,74,'#ffe2f4',84,'#f78cdc');
+  g.strokeStyle='#cdffff';g.lineCap='round';g.lineWidth=9;g.shadowBlur=23;g.shadowColor='#08a8ff';
+  for(const s of [-1,1]){
+    g.beginPath();g.moveTo(X(148.334-s*.753),Y(2.753));g.lineTo(X(148.334+s*.495),Y(4.313));g.stroke();
+    g.beginPath();g.arc(X(148.334+s*.516),Y(4.113),.336*u,0,2*pi);g.stroke();
+  }
+  const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+  const mat=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false});
+  const plate=new T.Mesh(new T.PlaneGeometry(x2-x0,648/u),mat);
+  plate.position.set((x2+x0)/2,8.5-324/u,z-.289);
+  plate.rotation.y=pi;plate.name='艺术西区 · 夜市门牌';root.add(plate);
+}
+function entrance(k){
+  const {q,sign,stop}=k;
+  screen(k);
   // 港口路牌，使用实际游览方向
   q.pole(147.377,3.866,36.436,.083,3.687,iron,.239,8);
   stop(147.377,36.436,.179);

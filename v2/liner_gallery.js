@@ -1,7 +1,7 @@
 // 鼓浪屿号 · 海风廊。船坐标 (X,Y,Z高) → Three (X,Z,-Y)，所有物件随船转向。
 // 同层静态件烘焙合批；门扇、数字屏和扶梯玻璃独立。无需新增灯、外部模型或全屏特效。
 import * as T from 'three';
-import {studio} from './room_studio.js?v=951';
+import {studio} from './room_studio.js?v=952';
 
 const brass='#d7a76b', amber='#ffe0a1', pearl='#fff1d9', oak='#905033', walnut='#533025',
   teal='#166477', ink='#142d43', dark='#192330', sky='#7ccbd1', red='#bd5840', tau=Math.PI*2;
