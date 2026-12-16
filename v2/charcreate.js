@@ -1,3 +1,4 @@
+import {book} from './style_book.js?v=969';
 import {wearIcon} from './wardrobe_art.js?v=969';
 // ---------- 捏脸换装界面（单机一期）：全屏，左边转圈的小人实时预览，右边分类选项 ----------
 // openCharCreate(ctx, {first}) —— first: true 是新玩家开局流程：捏脸换装 → 起名字（2～8 个字）→ 保存
@@ -8,7 +9,7 @@ import {FACE, HAIR_COLORS10, SKINS6, WEAR, SLOT_COLOR, AV_DEFAULT, normLook, ran
 
 const CATS = {
   face: [['face', '脸型', '🙂'], ['eyes', '眼睛', '👀'], ['brows', '眉毛', '〰️'], ['mouth', '嘴巴', '👄'], ['hairStyle', '发型', '💇'], ['hairColor', '发色', '🎨'], ['skin', '肤色', '✋'], ['body', '身材', '📏']],
-  wear: [['top', '上衣', '👕'], ['bottom', '下装', '👖'], ['shoe', '鞋子', '👟'], ['hat', '帽子', '🧢'], ['glasses', '眼镜', '👓'], ['bag', '包包', '🎒'], ['acc', '配饰', '🧣']],
+  wear: [['styles','造型',''],['top', '上衣', '👕'], ['bottom', '下装', '👖'], ['shoe', '鞋子', '👟'], ['hat', '帽子', '🧢'], ['glasses', '眼镜', '👓'], ['bag', '包包', '🎒'], ['acc', '配饰', '🧣']],
 };
 const NAMES = ['阿鹭', '小白鹭', '鼓浪仔', '凤凰木', '沙茶面', '海蛎煎', '花生汤', '三角梅', '曾厝垵', '小渡轮', '骑楼下', '鹭岛人', '阿嬷的猫', '海风', '椰子冻', '土笋冻'];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -118,7 +119,7 @@ export function openCharCreate(ctx, {first = false, onDone = null} = {}) {
   const THREE = ctx.THREE, A = ctx.avatar;
   let look = normLook(A ? A.get() : AV_DEFAULT);
   const orig = JSON.stringify(look);
-  let name = (A && A.profile().name) || '', step = 1, grp = 'face', cat = 'face';
+  let name = (A && A.profile().name) || '', step = 1, grp = 'wear', cat = 'styles';
   if (!document.getElementById('xcc-css')) {const s = document.createElement('style'); s.id = 'xcc-css'; s.textContent = CSS; document.head.appendChild(s);}
   const el = document.createElement('div'); el.id = 'xcc';
   el.innerHTML = `<div class="cc-l"><div class="cc-hd"><h2>${first ? '捏一个你' : '我的形象'}</h2><small>${first ? '在厦门逛街的就是 TA' : '捏脸、换装、起名字'}</small>
@@ -136,7 +137,7 @@ ${first ? '<span class="cc-steps"><i class="s1 on">① 捏脸换装</i><i class=
   let rotY = -.35, auto = true, drag = null, alive = true, lastT = performance.now(), aimK = 'full';
   stg.setLook(look); stg.holder.rotation.y = rotY;
   const aimNow = () => stg.aim(aimK, look.k, 1);
-  const draw = (dt = 0) => {if (!alive) return; if (auto && !drag) rotY += dt * .45; stg.holder.rotation.y = rotY; stg.aim(aimK, look.k, Math.min(1, dt * 6)); stg.render();};
+  const draw = (dt = 0) => {if (!alive) return; if (auto && !drag) rotY += dt * .45; stg.holder.rotation.y = rotY; stg.body?.userData.pose?.('idle',performance.now()/1000); stg.aim(aimK, look.k, Math.min(1, dt * 6)); stg.render();};
   const loop = t => {if (!alive) return; const dt = Math.min(.1, (t - lastT) / 1000); lastT = t; draw(dt); requestAnimationFrame(loop);};
   requestAnimationFrame(loop);
   pv.addEventListener('pointerdown', e => {drag = e.clientX; auto = false; pv.setPointerCapture && pv.setPointerCapture(e.pointerId);});
@@ -147,7 +148,9 @@ ${first ? '<span class="cc-steps"><i class="s1 on">① 捏脸换装</i><i class=
 
   // ---- 右边：分类和选项 ----
   const dots = (slot, k, colors) => `<span class="cc-dots">${colors.map(c => `<button class="cc-dot${look[slot] === k && look[SLOT_COLOR[slot]] === c ? ' on' : ''}" data-cc="col" data-k="${k}" data-c="${c}" style="background:${c}" title="换这个颜色"></button>`).join('')}</span>`;
+  const wardrobe=book(()=>look,l=>{look=normLook(l);rotY=-.21;auto=false;refresh()},()=>keepScroll(render));
   function bodyHTML() {
+    if (cat==='styles')return wardrobe.cards();
     const icon = `<img src="../assets/ui/cc/${cat}.png" alt="" width="36" height="36" style="object-fit:contain">`;
     if (cat === 'hairColor' || cat === 'skin') {const L = cat === 'skin' ? SKINS6 : HAIR_COLORS10;
       return `<div class="cc-sw">${L.map(([n, c]) => `<button class="${look[cat] === c ? 'on' : ''}" data-cc="val" data-k="${c}"><span style="background:${c}"></span>${n}</button>`).join('')}</div>`;}
@@ -160,7 +163,7 @@ ${first ? '<span class="cc-steps"><i class="s1 on">① 捏脸换装</i><i class=
     }
     const items = Object.entries(FACE[cat] || {});
     let h = `<div class="cc-grid">${items.map(([k, n]) => `<button class="cc-it${look[cat] === k ? ' on' : ''}" data-cc="val" data-k="${k}"><i>${cat==='face'?faceStamp(k):icon}</i><b>${esc(n)}</b></button>`).join('')}</div>`;
-    if (cat === 'face') h += `<div class="cc-sub">小细节</div><div class="cc-tg">${[['blush', '腮红'], ['freckles', '雀斑']].map(([k, n]) => `<button class="${look[k] ? 'on' : ''}" data-cc="tog" data-k="${k}">${n}<em>${look[k] ? '开' : '关'}</em></button>`).join('')}</div>`;
+    if (cat === 'face') h += `<div class="cc-sub">小细节</div><div class="cc-tg">${[['blush', '腮红'], ['freckles', '雀斑'], ['stubble', '短胡茬']].map(([k, n]) => `<button class="${look[k] ? 'on' : ''}" data-cc="tog" data-k="${k}">${n}<em>${look[k] ? '开' : '关'}</em></button>`).join('')}</div>`;
     return h;
   }
   function nameHTML() {
@@ -176,7 +179,7 @@ ${first ? '<span class="cc-steps"><i class="s1 on">① 捏脸换装</i><i class=
       setTimeout(() => {try {inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);} catch (e) {}}, 30);
     } else {
       main.innerHTML = `<div class="cc-grp"><button class="${grp === 'face' ? 'on' : ''}" data-cc="grp" data-k="face">捏脸</button><button class="${grp === 'wear' ? 'on' : ''}" data-cc="grp" data-k="wear">换装</button>${first ? '' : '<button data-cc="grp" data-k="name">名字</button>'}</div>
-<div class="cc-cats">${CATS[grp].map(([k, n, ic]) => `<button class="${cat === k ? 'on' : ''}" data-cc="cat" data-k="${k}"><img src="../assets/ui/cc/${k}.png" width="22" height="22" style="vertical-align:middle;object-fit:contain;pointer-events:none" alt=""> ${n}</button>`).join('')}</div><div class="cc-body">${bodyHTML()}</div>`;
+<div class="cc-cats">${CATS[grp].map(([k, n, ic]) => `<button class="${cat === k ? 'on' : ''}" data-cc="cat" data-k="${k}"><img src="../assets/ui/cc/${k==='styles'?'body':k}.png" width="22" height="22" style="vertical-align:middle;object-fit:contain;pointer-events:none" alt=""> ${n}</button>`).join('')}</div><div class="cc-body">${bodyHTML()}</div>`;
     }
     aimK = step === 2 || cat === 'name' ? 'full' : grp === 'face' && !['hairStyle', 'body'].includes(cat) ? 'face' : 'full';
     footer();
@@ -190,6 +193,8 @@ ${first ? '<span class="cc-steps"><i class="s1 on">① 捏脸换装</i><i class=
   el.addEventListener('click', e => {
     const b = e.target.closest('[data-cc]'); if (!b) return; e.stopPropagation();
     const a = b.dataset.cc, k = b.dataset.k;
+    if(wardrobe.click(a,k))return;
+    if(['undo','rand','val','col','tog'].includes(a))wardrobe.reset();
     if (a === 'grp') {if (k === 'name') {cat = 'name';} else {grp = k; cat = CATS[k][0][0];} render();}
     else if (a === 'cat') {cat = k; render(); main.querySelector('.cc-body').scrollTop = 0;}
     else if (a === 'val') {

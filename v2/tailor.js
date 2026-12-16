@@ -9,9 +9,9 @@ export const collection={
 };
 export function tailor({T,look:L,skin,base,hips,spine,legs,arms,feet,elbows,form,oval,tube,tint,add}){
   const {top,bottom,bottomColor:denim,shoe,shoeColor}=L;
-  const cream='#fff4db', navy='#1d2d46', yellow='#ffbd50',rim=tint(base,.54),piping=tint(base,1.27);
+  const cream=L.lining||'#fff4db', navy='#1d2d46', yellow='#ffbd50',rim=tint(base,.54),piping=tint(base,1.27);
   const sports=top==='jersey'||top==='coast', varsity=top==='varsity', cord=top==='cable', flight=top==='pilot',racer=top==='circuit';
-  const coat=varsity||cord||flight||racer||top==='apron';
+  const coat=varsity||cord||flight||racer;
   const band=(b,c,x,h,r,d,w)=>form(b,c,x,0,[[h,r,d],[h+w,r,d]]);
   if(coat){
     form(spine,base,0,0,[[.663,.147,.108],[.676,.184,.134],[.71,.184,.135],[.736,.193,.141],[.746,.192,.14],[.765,.181,.132],[.817,.182,.134],[.91,.18,.133],[1.02,.196,.14],[1.073,.21,.134],[1.117,.177,.108],[1.146,.092,.089],[1.15,.073,.07]],[hips,.754,.091]);
@@ -40,6 +40,12 @@ export function tailor({T,look:L,skin,base,hips,spine,legs,arms,feet,elbows,form
     for(let j=0;j<(cord?3:6);j++)oval(spine,flight||racer?navy:cream,0,.743+j*.066,.15,.008,.008,.004);
     if(flight||racer)oval(spine,yellow,.043,.98,.147,.008,.018,.005,-.14);
     if(!cord){
+      if(L.bag!=='backpack'){
+        for(const s of [-1,1]){
+          tube(spine,cream,[[0,.971,-.141],[s*.045,1.013,-.139],[s*.09,1.018,-.128],[s*.143,1.003,-.102]],.007);
+          tube(spine,varsity?cream:yellow,[[0,.91,-.136],[s*.035,.943,-.137],[s*.088,.941,-.117]],.005);
+        }
+      }
       oval(spine,navy,.091,1.041,.125,.038,.04,.009,0,.38);
       oval(spine,cream,.091,1.041,.132,.033,.035,.009,0,.38);
       tube(spine,base,[[.069,1.051,.152],[.091,1.034,.144],[.115,1.053,.133]],.006);
@@ -96,7 +102,7 @@ export function tailor({T,look:L,skin,base,hips,spine,legs,arms,feet,elbows,form
       for(let i=0;i<n;i++){
         const a=i*2*Math.PI/n,f=fold?[1.035,1.02,1,.953,.945][i%5]:1;
         verts.push(Math.sin(a)*w*f,y,Math.cos(a)*d*f);
-        const c=j===1&&fold?new T.Color('#a7bbd6'):tint(denim,f<.97?.66:1);
+        const c=j===1&&fold?new T.Color('#8194b5'):tint(denim,f<.97?.66:1);
         cols.push(c.r,c.g,c.b);
         if(j){const k=j*n+i,b=j*n+(i+1)%n;idx.push(k-n,b-n,k,k,b-n,b)}
       }

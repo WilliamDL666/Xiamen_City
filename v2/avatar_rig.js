@@ -49,10 +49,24 @@ export function bindFigure(T, source, parts, look) {
   }
   const expressive=collectible&&!new URLSearchParams(globalThis.location?.search).has('classicLook');
   const adult=expressive && !look.child;
-  const headW=adult ? (look.face==='round'||look.face==='bun'?.836:.762) : 1.07;
-  const headH=adult ? (look.face==='round'||look.face==='bun'?.841:.78) : 1.04;
+  const softFace=look.face==='round'||look.face==='bun';
+  const headW=adult ? (softFace?.806:look.face==='sculpt'?.685:.721) : 1.07;
+  const headH=adult ? (softFace?.83:look.face==='sculpt'?.723:.751) : 1.04;
   const eyelids=expressive?joint(head,'blink',0,(.184*headH-.018)/stretch):null;
   const fringe=expressive?joint(head,'fringe',0,.29,.018):null;
+  // 弯曲超过直角时，两端直接混合会把肘膝压扁。中间环改跟随半角，保持截面。
+  const supports = new Map(), chest=roleFit(look.top);
+  if(expressive)for(const pivot of [...elbows,...knees]){
+    const bend=joint(pivot,pivot.name+'.curve',0,0);
+    // 路人与球员复用同一套骨骼的克隆，保留弯曲补偿且始终读取克隆自身的父骨骼。
+    bend.clone=function(){const copy=T.Bone.prototype.clone.call(this);copy.updateMatrix=this.updateMatrix;copy.clone=this.clone;return copy;};
+    const identity=new T.Quaternion();
+    bend.updateMatrix=function(){
+      this.quaternion.slerpQuaternions(identity,this.parent.quaternion,.5).invert();
+      T.Bone.prototype.updateMatrix.call(this);
+    };
+    supports.set(pivot,bones.indexOf(bend));
+  }
   let eyePart=false, hairPart=false;
   // 一次绘制，关节附近的顶点在上下两根骨骼间渐变。所有位置为绑定姿势下的模型坐标。
   const pos = [],
@@ -85,7 +99,6 @@ export function bindFigure(T, source, parts, look) {
         pos.push(v.x * hx, bodyHeight(1.19) + (v.y - 1.19) * hy - (collectible ? 0.018 : 0), v.z * hz);
         n.set(n.x / hx, n.y / hy, n.z / hz).normalize();
       } else if (softFigure) {
-        const chest=roleFit(look.top);
         const limb = arms.includes(b) || elbows.includes(b) || hands.includes(b);
         const off = limb ? Math.sign(x) * 0.196 : 0;
         const width = limb ? (collectible ? 0.956 : 0.9) : 1;
@@ -104,8 +117,10 @@ export function bindFigure(T, source, parts, look) {
         second = bones.indexOf(blend[0]);
         t = T.MathUtils.smoothstep(blend[1] - v.y, -blend[2], blend[2]);
       }
-      joints.push(bi, second, 0, 0);
-      weights.push(1 - t, t, 0, 0);
+      const mid=blend && supports.get(blend[0]);
+      const overlap=mid ? Math.min(1-t,t)*1.68 : 0;
+      joints.push(bi,second,mid||0,0);
+      weights.push(1-t-overlap*.5,t-overlap*.5,overlap,0);
     }
     const idx = geo.index?.array;
     for (let i = 0; i < (idx?.length ?? a.position.count); i++) index.push(offset + (idx ? idx[i] : i));
@@ -294,7 +309,7 @@ export function bindFigure(T, source, parts, look) {
         [0.244, wide ? 0.09 : 0.072],
         [0.315, softFigure && pant ? cuff : 0.071],
         [0.35, softFigure && pant ? cuff : 0.071],
-        [0.384, softFigure && pant ? cuff + 0.001 : 0.073],
+        [.366,pant?cuff:.071],[.381,pant?cuff+.003:.073],[.399,pant?cuff+.002:.074],
         [0.42, 0.076],
         [0.49, 0.08],
         [0.59, softFigure && !pant ? 0.07 : 0.087],
@@ -333,7 +348,7 @@ export function bindFigure(T, source, parts, look) {
     if (collectible) oval(spine, base, s * 0.127, 1.07, 0, 0.072, 0.059, 0.067, -s * 0.29);
     else if (softFigure) oval(spine, base, s * 0.137, 1.075, 0, 0.072, 0.056, 0.068, -s * 0.4);
     else oval(arm, base, a * 0.91, 1.077, 0, 0.075, 0.057, 0.068);
-    const armColor = sleeveless || tee ? skin : base;
+    const armColor =  sleeveless || tee ? skin : base;
     form(
       arm,
       armColor,
@@ -345,8 +360,7 @@ export function bindFigure(T, source, parts, look) {
         [0.725, 0.044],
         [0.786, 0.05],
         [0.835, 0.055],
-        [0.868, 0.052],
-        [0.895, 0.051],
+        [0.856,.054],[0.873,.055],[.882,.056],[.901,.055],
         [0.93, 0.054],
         ...(softFigure && tee
           ? collectible
@@ -414,8 +428,9 @@ export function bindFigure(T, source, parts, look) {
         m.rotation.y,
         m.rotation.z,
       );
-    if (softFigure && ['sneaker','hightop','canvas'].includes(look.shoe)) {
-      form(f, '#efece7', x, 0.035, [
+    if (softFigure && ['sneaker','hightop','canvas','loafer','boots'].includes(look.shoe)) {
+      const formal=look.shoe==='loafer'||look.shoe==='boots';
+      form(f, formal?'#2c2122':'#efece7', x, 0.035, [
         [0.002, 0],
         [0.004, 0.068, 0.131],
         [0.012, 0.078, 0.143],
@@ -424,7 +439,7 @@ export function bindFigure(T, source, parts, look) {
         [0.045, 0.069, 0.133],
       ]);
       if (collectible) {
-        form(f, '#d7cdbd', x, 0.035, [
+        form(f, formal?'#694632':'#d7cdbd', x, 0.035, [
           [0.017, 0.0795, 0.1445],
           [0.022, 0.0795, 0.1445],
         ]);
@@ -456,6 +471,21 @@ export function bindFigure(T, source, parts, look) {
         const p = m.position;
         copy(m, f, x + p.x * 0.91, (p.y + 0.53) * 1.02, p.z * 0.93, 0.91, 1.02, 0.93);
       }
+    if (look.shoe==='boots'){
+      const leather=look.shoeColor||'#59382c';
+      form(f,leather,x,-.002,[[.077,.078,.10],[.138,.085,.089],[.211,.087,.089],[.228,.089,.09],[.237,.06,.06]]);
+      form(f,tint(leather,.47),x,0,[[.215,.092,.094],[.235,.092,.095],[.237,.087,.085]]);
+      for(let j=0;j<4;j++){
+        const y=.128+j*.023,z=.084-Math.abs(.15-y)*.08;
+        for(const side of [-1,1]){
+          oval(f,'#d9a059',x+side*.038,y,z,.009,.009,.009);
+          tube(f,'#30211d',[[x+side*.038,y,z],[x,y+.008,z+.016],[x-side*.038,y+.02,z]],.004);
+        }
+      }
+    }else if(look.shoe==='loafer'){
+      tube(f,tint(look.shoeColor,.6),[[x-.063,.082,.094],[x,.129,.081],[x+.063,.082,.094]],.013);
+      tube(f,'#cf995c',[[x-.027,.129,.079],[x,.138,.082],[x+.027,.129,.079]],.004);
+    }
     if (['sneaker', 'hightop', 'canvas'].includes(look.shoe)) {
       for (let j = 0; j < 3; j++)
         tube(
@@ -477,6 +507,7 @@ export function bindFigure(T, source, parts, look) {
   if (expressive) craft({T,look,head,spine,arms,elbows,hips,base,form,oval,tube,tint,add,cy:1.397});
   if (expressive) tailor({T,look,skin,base,hips,spine,legs,arms,feet,elbows,form,oval,tube,tint,add});
   for (const m of inner.children) {
+    if(expressive && ['jersey','tank','swim'].includes(look.top)&&parts.front.includes(m))continue;
     if(expressive && look.bag==='backpack' && m.position.z===.155 && Math.abs(m.position.x)===.12)continue;
     if (expressive && ['pleated','skirt','longskirt'].includes(look.bottom) && m.geometry?.type==='CylinderGeometry' && m.position.y<=.52 && m.position.z===0) continue;
     if (
@@ -853,7 +884,7 @@ export function pose(r, name, t = 0, s = 0) {
     bike ? -s * 0.18 : 0,
   );
   r.head.rotation.set(
-    phone ? 0.36 : bike ? -0.19 : run ? -0.12 : 0,
+    phone ? 0.36 : bike ? -0.19 : run ? -0.12 : sit ? 0 : .058,
     sit ? s * 0.25 : wave ? 0.12 : 0,
     moving ? .03*sin(t) : 0.025 * sin(2 * t),
   );
@@ -918,9 +949,10 @@ export function pose(r, name, t = 0, s = 0) {
     r.elbows[i].rotation.set(e, 0, w);
     if (name==='idle' && r.style){
       const suit=r.style==='suit'||r.style==='blazer',cool=r.style==='block';
-      r.elbows[i].rotation.x= suit?-.27:cool? (i?-.68:-.31):-.23;
-      r.arms[i].rotation.x=(suit?.16:cool?.34:.105)+.026*sin(t*2+side);
-      r.arms[i].rotation.z=side*(suit?.145:.191);
+      r.elbows[i].rotation.x= suit?-.33:cool? (i?-.76:-.44):-.31;
+      r.arms[i].rotation.x=(suit?.19:cool?(i?.275:.32):.164)+.026*sin(t*2+side);
+      r.arms[i].rotation.z=side*(suit?.195:cool&&i?.36:.22);
+      if(cool&&i)r.elbows[i].rotation.z=-.165;
       r.legs[i].rotation.z+=side*(cool?.101:suit?-.04:.023);
       r.spine.rotation.z=(cool?.055:suit?-.018:.009)*sin(t*.4+.9);
       r.spine.rotation.y= (suit?-.094:cool?.15:0)+.019*sin(t*1.61);

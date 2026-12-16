@@ -55,7 +55,7 @@ Object.assign(WEAR.bottom,{cargo:{n:'工装裤',c:['#617561','#887151','#3c4b63'
 export const SLOT_COLOR = {top: 'topColor', bottom: 'bottomColor', shoe: 'shoeColor', hat: 'hatColor', glasses: 'glassesColor', bag: 'bagColor', acc: 'accColor'};
 // 默认形象：和原来开局的橙色 T 恤小人一样
 export const AV_DEFAULT = {av: 1, face: 'round', eyes: 'dot', brows: 'short', mouth: 'smile', blush: true, freckles: false, hairStyle: 'short', hairColor: '#3a2a20', skin: '#f6d2b8', k: 1, w: 1,
-  top: 'tee', topColor: '#ff8a5c', bottom: 'pants', bottomColor: '#3a5a9a', shoe: 'sneaker', shoeColor: '#f4f4f2', hat: null, hatColor: null, glasses: null, glassesColor: null, bag: null, bagColor: null, acc: null, accColor: null};
+  stubble:false,lining:null,top: 'tee', topColor: '#ff8a5c', bottom: 'pants', bottomColor: '#3a5a9a', shoe: 'sneaker', shoeColor: '#f4f4f2', hat: null, hatColor: null, glasses: null, glassesColor: null, bag: null, bagColor: null, acc: null, accColor: null};
 const KEYS = Object.keys(AV_DEFAULT);
 // 补齐字段、认老存档（xm.look 的 hairStyle: 'cap'、'none'、hair / shirt 这些老名字）
 export function normLook(o) {
@@ -162,6 +162,7 @@ export function makeAvatarParts(THREE) {
     else if (top === 'tank' || top === 'jersey' || top === 'swim') {put(g, RBp(.3, .05, .02, .01), skin, 0, 1.0, .145);
       if (top === 'jersey') {put(g, RBp(.2, .16, .01, .01), white, 0, .78, .152); put(g, RBp(.08, .1, .012, .004), M(o.numColor || '#2b2d31'), 0, .78, .156); for (const sd of [-1, 1]) put(g, RBp(.02, .2, .31, .01), white, sd * .232, .9, 0);}}
     else if (top === 'tee') put(g, To(.075, .012, 5, 12), shirt, 0, 1.03, .1, PI / 2, 0, 0);
+    parts.front=g.children.slice(g.children.indexOf(parts.torso)+1);
     // ---- 下装挂在身子上的部分（裙子、裤腰、背带） ----
     if (bot === 'skirt') put(g, Cy(.24, .31, .3, 16), pants, 0, .52, 0).scale.set(1, 1, .8);
     else if (bot === 'pleated') put(g, Cy(.24, .34, .28, 12), M(botC, {flatShading: true}), 0, .5, 0).scale.set(1, 1, .82);   // 百褶裙：12 条棱的平面着色，像一道道褶
@@ -225,7 +226,7 @@ export function makeAvatarParts(THREE) {
       if (oldAvatar && hs === 'mid') {if (tufts) for (const sd of [-1, 1]) put(head, S(.15, 12, 8), hair, sd * .13, .17, .13).scale.set(1, .7, .75); for (const sd of [-1, 1]) put(head, S(.1, 10, 8), hair, sd * .26, -.02, .02).scale.set(.6, 1.3, 1);}
       else if (hs === 'curly') {for (let k = 0; k < 9; k++) {const a = k / 9 * PI * 2, r = .27, y = .12 + .08 * Math.sin(a * 2); if (!tufts && Math.sin(a) > .2) continue; put(head, S(.085, 8, 6), hair, Math.cos(a) * r, y, Math.sin(a) * r * .9 - .02);} if (tufts) put(head, S(.12, 10, 8), hair, 0, .24, .05);}
       else if (oldAvatar && hs === 'side') {if (tufts) put(head, S(.17, 12, 8), hair, -.07, .19, .14, 0, 0, .25).scale.set(1.5, .6, .8); put(head, S(.1, 10, 8), hair, .26, -.02, .03).scale.set(.6, 1.3, 1);}   // 侧分：一大绺往一边梳
-      else if (hs === 'spiky') {if (tufts) {const up = new THREE.Vector3(0, 1, 0); for (let k = 0; k < 8; k++) {const a = k / 8 * PI * 2, p = k % 2 ? .55 : .35, d = new THREE.Vector3(Math.sin(p) * Math.cos(a), Math.cos(p), Math.sin(p) * Math.sin(a) - .25).normalize();   // 刺刺头：一圈小尖
+      else if (oldAvatar && hs === 'spiky') {if (tufts) {const up = new THREE.Vector3(0, 1, 0); for (let k = 0; k < 8; k++) {const a = k / 8 * PI * 2, p = k % 2 ? .55 : .35, d = new THREE.Vector3(Math.sin(p) * Math.cos(a), Math.cos(p), Math.sin(p) * Math.sin(a) - .25).normalize();   // 刺刺头：一圈小尖
         const m = put(head, new THREE.ConeGeometry(.075, .19, 6), hair, d.x * .3, d.y * .3 + .02, d.z * .3 - .02); m.quaternion.setFromUnitVectors(up, d);}}}
       else if (oldAvatar && tufts) {put(head, S(.12, 10, 8), hair, .1, .2, .14); put(head, S(.11, 10, 8), hair, -.12, .21, .12);}
       if (hs === 'pony') {put(head, Ca(.075, .2, 8), hair, 0, -.06, -.33).rotation.x = .45; put(head, S(.055, 8, 6), M(o.band || '#c0503f'), 0, .08, -.3);}
@@ -313,7 +314,7 @@ export function makeAvatarParts(THREE) {
     g.userData = {arms, legs, head, look: o, av: true, inner};
     if (!oldAvatar) {
       parts.headwear.push(...head.children.slice(glassStart));
-      return bindFigure(THREE,g,parts,{...normLook(o),sit,helmet:o.helmet,topColor:topC,bottomColor:botC,hairColor:hairC,skin:skinC});
+      return bindFigure(THREE,g,parts,{...normLook(o),child:o.age==='kid',sit,helmet:o.helmet,topColor:topC,bottomColor:botC,hairColor:hairC,skin:skinC});
     }
     return g;
   }
@@ -332,10 +333,11 @@ export function makeStage(THREE, {w = 300, h = 380, bg = null, canvas = null, pr
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   if (bg) renderer.setClearColor(bg, 1); else renderer.setClearColor(0, 0);
   const scene = new THREE.Scene();
-  scene.add(new THREE.HemisphereLight('#fff6ea', '#b8a890', 1.5));
+  scene.add(new THREE.HemisphereLight('#fff6ef', '#d9c6c6', 1.87));
   const key = new THREE.DirectionalLight('#fff1dc', 2.2); key.position.set(1.6, 3.2, 3); key.castShadow = true; key.shadow.mapSize.set(512, 512);
-  Object.assign(key.shadow.camera, {left: -1.2, right: 1.2, top: 2.2, bottom: -.3, near: .5, far: 10}); key.shadow.bias = -.002; scene.add(key);
-  const fill = new THREE.DirectionalLight('#dbe9ff', .7); fill.position.set(-2.5, 1.5, 1.2); scene.add(fill);
+  Object.assign(key.shadow.camera, {left: -1.2, right: 1.2, top: 2.2, bottom: -.3, near: .5, far: 10}); key.shadow.normalBias=.014; key.shadow.bias = -.0016; scene.add(key);
+  const edge = new THREE.DirectionalLight('#ffdfad', 2.1); edge.position.set(-1.5,2.4,-1.9); scene.add(edge);
+  const fill = new THREE.DirectionalLight('#dbe9ff', .87); fill.position.set(-2.5, 1.5, 1.2); scene.add(fill);
   const floor = new THREE.Mesh(new THREE.CircleGeometry(.62, 32), new THREE.ShadowMaterial({opacity: .22})); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
   let ped = null; if (pedestal) {ped = new THREE.Mesh(new THREE.CylinderGeometry(.66, .7, .1, 40), new THREE.MeshStandardMaterial({color: '#ffdcae', roughness: .7})); ped.position.y = -.051; ped.receiveShadow = true; scene.add(ped);}   // 捏脸界面：小人站在一个奶油色圆台上
   const camera = new THREE.PerspectiveCamera(28, w / h, .1, 40);
@@ -347,8 +349,8 @@ export function makeStage(THREE, {w = 300, h = 380, bg = null, canvas = null, pr
   // 镜头：kind 取景（全身 / 脸 / 半身），k 身高缩放
   const tgt = new THREE.Vector3(), pos = new THREE.Vector3();
   function aim(kind = 'full', k = 1, rate = 1) {
-    const hc = (NECK * SY + .29 * HS) * k;   // 头中心高
-    const fr = kind === 'face' ? [hc, .76, .76] : kind === 'bust' ? [hc - .14 * k, .98, .8] : [.86 * k, 2.05, 1.1];   // [看哪儿, 要装下的高, 要装下的宽]
+    const hc = 1.46 * k;   // 头中心高
+    const fr = kind === 'face' ? [hc, .64, .68] : kind === 'bust' ? [hc - .14 * k, .98, .8] : [.84 * k, 2.08*k, .95];   // [看哪儿, 要装下的高, 要装下的宽]
     const t = Math.tan(camera.fov * Math.PI / 360), d = Math.max(fr[1] / 2 / t, fr[2] / 2 / (t * camera.aspect)) + .3;
     tgt.lerp(new THREE.Vector3(0, fr[0], 0), rate); pos.lerp(new THREE.Vector3(0, fr[0] + .08, d), rate);
     camera.position.copy(pos); camera.lookAt(tgt);
