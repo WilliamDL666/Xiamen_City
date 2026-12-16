@@ -373,12 +373,14 @@ roughnessFactor=mix(.045,.16,wFd);roughnessFactor=mix(roughnessFactor,.75,wFoam)
   };
   return m;
 }
-const seaMat = waterMat({deep: [.012, .075, .15], shallow: [.04, .22, .21],   /* 风景第 3 步：近岸浅绿蓝、远处亮一点的深蓝 */ amp: .13, foam: 1});   // 玩具风：碧蓝绿的海（生图建模 2026-11-30：深浅水色压暗一档，原来近岸太亮像冰）
+import {makeOceanSwim, surfaceShader} from './ocean_swim.js?v=969';
+const seaMat = waterMat({deep: [.01, .069, .152], shallow: [.029, .266, .246],   /* 风景第 3 步：近岸浅绿蓝、远处亮一点的深蓝 */ amp: .13, foam: 1});   // 玩具风：碧蓝绿的海（生图建模 2026-11-30：深浅水色压暗一档，原来近岸太亮像冰）
 seaMat.userData.dbg = 0;
 // 观海舱的船壳遮住船内海面，船外仍沿用同一片动态海水。
 const hullAxis={value:new THREE.Vector4(-1e5,-1e5,0,1)}, waterCompile=seaMat.onBeforeCompile;
 seaMat.onBeforeCompile=function(s,r) {
   waterCompile.call(this,s,r);
+  surfaceShader(s,surfCenter,stroke);
   s.uniforms.uHull=hullAxis;
   s.fragmentShader='uniform vec4 uHull;\n'+s.fragmentShader.replace('#include <clipping_planes_fragment>',`
     #include <clipping_planes_fragment>
@@ -387,7 +389,8 @@ seaMat.onBeforeCompile=function(s,r) {
     if(abs(ship.x)<2.505&&ship.y> -5.67&&ship.y<4.92)discard;
   `);
 };
-seaMat.customProgramCacheKey=()=>'island-hull-water';
+const surfCenter={value:new THREE.Vector3(-1e5,-1e5,0)}, stroke={value:new THREE.Vector4()};
+seaMat.customProgramCacheKey=()=>'island-hull-surf';
 const sea = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000).rotateX(-Math.PI / 2), seaMat);
 sea.position.set((BX0 + BX1) / 2, 0, (BZ0 + BZ1) / 2);
 sea.receiveShadow = false;
@@ -447,6 +450,7 @@ prog(.98, '开灯');
 
 // ---------- 俯瞰 ----------
 const controls = new MapControls(camera, renderer.domElement);
+ctx.setMode=setMode;ctx.raceControls=controls;
 controls.enableDamping = true;
 controls.dampingFactor = .08;
 controls.maxPolarAngle = Math.PI * .47;
@@ -586,6 +590,7 @@ function floorAt(x, z, yNow) {
   return best;
 }
 function walkAt(x, z, yaw = 0) {
+  ctx.seaSwim?.reset();
   ctx.sharedBike?.release();
   // 落在楼里就往外找最近的空地
   if (blocked(x, z, ctx.atlas?.landingY(x,z) ?? ground(x, z))) {
@@ -599,12 +604,14 @@ function walkAt(x, z, yaw = 0) {
   if (y > 1e8) for (const s of ctx.surfaces) {const h = s(x, z, 1e4); if (h !== null && h !== undefined && h < y) y = h;}
   P.y = y < 1e8 ? Math.max(y, g > .45 ? -1e9 : y) : g;
   if (y < 1e8 && g > .45 && y < g) P.y = g;
+  if(y>1e8&&g<=.45)ctx.seaSwim?.splash(P);
 }
 function setMode(m) {
   ctx.sharedBike?.release();
   // 骑车 = 开车模式换成电动车
   let veh = null; if (m === 'bike' || m === 'drive') {veh = m === 'bike' ? 'bike' : 'car'; m = 'drive';}
   const prev = mode;
+  if(m!=='walk')ctx.seaSwim?.reset();
   mode = m;
   document.querySelectorAll('#bar [data-m]').forEach(b => b.classList.toggle('on', b.dataset.m === (veh === 'bike' ? 'bike' : m)));
   if (veh && prev === 'drive' && drive.vehicle !== veh) {   // 已经在路上：原地换车
@@ -695,6 +702,7 @@ function jumpBusy() {
 }
 function thump(){ctx.fieldAudio?.shot('step2',.48,.9)}
 function tryJump() {
+  if(ctx.seaSwim?.active)return false;
   if (ctx.sharedBike?.active || P.air || P.jT > 0 || jumpBusy()) return false;
   const gS = ctx.game && ctx.game.S; if (gS && gS.st < 8) {toast('太累了，跳不动', '吃点东西或歇一会儿'); return false;}
   if (floorAt(P.x, P.z, P.y) < -1e8) return false;
@@ -721,14 +729,17 @@ function walkUpdate(dt) {
   const cycling = !!ctx.sharedBike?.active;
   if (cycling) {sp = ctx.sharedBike.motion(P, dt, keys); fx = 0; fz = sp > 0 ? 1 : 0;}
   const passenger = ctx._ferry?.ride;
-  if (fx || fz) {
+  const swim=ctx.seaSwim;
+  if(swim?.active)swim.update(P,dt,fx,fz);
+  else if (fx || fz) {
     const l = Math.hypot(fx, fz), s = Math.sin(P.yaw), c = Math.cos(P.yaw);
     const dx = (fz * s + fx * c) / l * sp, dz = (fz * c - fx * s) / l * sp;
     const tryMove = (nx, nz) => {
       if (blocked(nx, nz, P.y) && !blocked(P.x, P.z, P.y)) return false;   // 原来就在里面（跳过矮街具时落在它上方）的允许走出来，免得卡住
       for (const [ox, oz] of [[.28, 0], [-.28, 0], [0, .28], [0, -.28]]) if (blocked(nx + ox, nz + oz, P.y, true) && !blocked(P.x + ox, P.z + oz, P.y, true)) return false;   // 身体边缘碰墙（原来就贴着的不算，免得卡住）
-      if (P.air) {if (floorAt(nx, nz, P.y - .7) < -1e8) return false; P.x = nx; P.z = nz; return true;}   // 空中：只挪水平位置，高度交给下面的重力
+      if (P.air) {if (floorAt(nx, nz, P.y - .7) < -1e8 && !swim?.canEnter(P,nx,nz)) return false; P.x = nx; P.z = nz; return true;}   // 空中：只挪水平位置，高度交给下面的重力
       const f = floorAt(nx, nz, P.y);
+      if(f < -1e8 && swim?.canEnter(P,nx,nz)){swim.enter(P,nx,nz);return true;}
       if (f < -1e8 || (cycling && (Math.abs(f - P.y) > .35 || inHole(nx, nz)))) return false;
       if (f < P.y - 2.5) return false;   // 别从高处直接掉下去（桥边、台阶外）
       P.x = nx; P.z = nz; P.y = f; return true;
@@ -744,7 +755,8 @@ function walkUpdate(dt) {
     P.vy -= GRAV * dt; const ny = P.y + P.vy * dt;
     if (P.vy > 0 && blocked(P.x, P.z, ny + .25, true)) P.vy = 0;
     const f = floorAt(P.x, P.z, Math.max(P.y, ny) - .7);
-    if (P.vy <= 0 && f > -1e8 && ny <= f) {P.y = f; P.air = false; P.vy = 0; P.land = .18; thump();}
+    if(P.vy<=0 && f < -1e8 && ny<=.09 && swim?.canEnter(P,P.x,P.z))swim.splash(P);
+    else if (P.vy <= 0 && f > -1e8 && ny <= f) {P.y = f; P.air = false; P.vy = 0; P.land = .18; thump();}
     else P.y = ny;
     if (P.y < -50) {P.air = false; P.vy = 0;}
   }
@@ -788,6 +800,12 @@ const ride = makeRide(ctx);
 const guide = makeGuide(ctx, {flyTo, setMode: m => setMode(m), walkAt: (x, z, yaw) => {setMode('walk'); walkAt(x, z, yaw);}, drive: (x, z) => {setMode('drive'); drive.start(x, z); drive.camera(camera, 0, true);}, camera});
 // ---------- 游戏系统：手机、钱包收支、体力、小店、景点印章、每日委托 ----------
 ctx.__P = P;
+// 只把海岸作为可入水区。内湖、地下出入口与已有的可行走面仍交原系统管理。
+const lakeAt=(x,z)=>{
+  const e=SHC.get(Math.floor(x/20)+','+Math.floor(z/20));
+  return !!e&&(e.lake>=0||e.s.some(o=>!o.c&&SHORE.pip(SHORE.lakes[o.li][1],x,z)));
+};
+ctx.seaSwim=makeOceanSwim(ctx,{floorAt,inHole,blocked,lakeAt,keys,sea,stroke,surfCenter});
 ctx.bikeFloor = floorAt; ctx.bikeHole = inHole; ctx.bikeBusy = jumpBusy;
   makeExpress(ctx, station, keys);
 import('./nearby_shops.js?v=969').then(m => m.makeNearbyShops(ctx)).catch(e => console.error('附近店铺', e));   // 插队2：只读现有店铺与门位，步行到商圈才显示

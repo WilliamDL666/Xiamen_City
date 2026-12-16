@@ -34,7 +34,7 @@ export function makeAvatar(ctx) {
 
   // ---------------- 场景里的小人 ----------------
   const holder = new THREE.Group(); holder.name = 'playerAvatar'; holder.visible = false; holder.userData.metroKeep = true; scene.add(holder);
-  let cur = LOOK, body = null, baseBody = null;
+  let cur = LOOK, body = null, baseBody = null, swimming=false;
   function buildBody(expression) {
     const model = TOY.chibi(Object.assign({}, cur, expression, {av: 1}));
     model.scale.set(cur.w || 1, cur.k || 1, cur.w || 1);
@@ -130,7 +130,16 @@ export function makeAvatar(ctx) {
     if (v > .3 && v < 25) faceT = Math.atan2(dx, dz);
     face = lerpA(face, faceT, Math.min(1, dt * 12));
     holder.position.set(P.x, P.y, P.z); holder.rotation.y = face;
+    const water=ctx.seaSwim;
+    const inWater=!!water?.active;
+    if(inWater!==swimming||(inWater&&body===baseBody)){
+      // 临时换运动上衣、泳镜和泳裤，上岸恢复原装扮，不写人物存档。
+      swimming=inWater;
+      if(inWater)moves.stop();
+      showExpression(inWater?{top:'tee',topColor:'#fb592c',bottom:'sportshorts',bottomColor:'#152b4b',glasses:'goggles',bag:null,hat:null,acc:null,shoe:'sandal',shoeColor:'#0c3954'}:null);
+    }
     if (!body) return;
+    if(inWater&&water.pose(body,holder,P))return;
     const U = body.userData, L = U.legs, A = U.arms; if (!L || !A) return;
     if (ctx.sharedBike?.active) {ctx.sharedBike.pose(body, holder, P); return;}
     const run = spd > 4, moving = spd > .25, amp = moving ? Math.min(1, spd / 2.2) * (run ? .95 : .62) : 0;
@@ -221,11 +230,12 @@ export function makeAvatar(ctx) {
     if ((mode() !== 'third' && !moves.active()) || busy() || !walking) {used = false; tInit = false; lastX = null; glow.intensity = 0; return;}
     animate(P, dt);
     const ind = st(ctx.indoor), indoor = inside || !!(ind && ind.on);
-    const k = cur.k || 1, ty = P.y + (indoor ? 1.12 : 1.25) * k;   // 屋里镜头低一点
+    const ocean=ctx.seaSwim?.active&&ctx.seaSwim.state;
+    const k = cur.k || 1, ty = P.y + (ocean?1.23:(indoor ? 1.12 : 1.25) * k);   // 屋里镜头低一点
     if (!tInit || Math.hypot(P.x - tgt.x, P.z - tgt.z) > 6 || Math.abs(ty - tgt.y) > 3) {tgt.set(P.x, ty, P.z); tInit = true; curD = WC.dist;}
     else {const a = 1 - Math.exp(-dt * 18), b = 1 - Math.exp(-dt * 9); tgt.x += (P.x - tgt.x) * a; tgt.z += (P.z - tgt.z) * a; tgt.y += (ty - tgt.y) * b;}
-    const want = indoor ? 1.8 : WC.dist;
-    const pit = Math.max(-1.1, Math.min(.85, P.pitch)) - (indoor ? .1 : .2);
+    const want = indoor ? 1.8 : ocean ? Math.min(WC.dist,3.14) : WC.dist;
+    const pit = ocean ? Math.max(-.89,Math.min(ocean.depth>.8?.48:-.13,P.pitch-.19)) : Math.max(-1.1, Math.min(.85, P.pitch)) - (indoor ? .1 : .2);
     f.set(Math.sin(P.yaw) * Math.cos(pit), Math.sin(pit), Math.cos(P.yaw) * Math.cos(pit));
     let hit = want;
     for (let s = .35; s <= want + .001; s += .2) {
@@ -247,6 +257,7 @@ export function makeAvatar(ctx) {
     {const n = ctx.U && ctx.U.uNight ? ctx.U.uNight.value : 0, a = Math.max(0, Math.min(1, (n - .45) / .4));   // 夜里跟随补光
       glow.intensity = GLOW * a * a * (3 - 2 * a); if (glow.intensity) glow.position.set(P.x - f.x * .9, P.y + 2.1 * k, P.z - f.z * .9);}   // 身后偏镜头一侧、头顶上方：脸和背都照到，头顶不过曝
     camera.position.set(tgt.x - f.x * curD, tgt.y - f.y * curD, tgt.z - f.z * curD);
+    if(ocean)camera.position.y=Math.max(camera.position.y,ctx.ground(camera.position.x,camera.position.z)+.34);
     camera.rotation.set(pit, P.yaw + PI, 0, 'YXZ');
     camSet.copy(camera.position); used = true; tickAt = tickN;
   }
