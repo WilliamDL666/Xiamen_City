@@ -136,7 +136,9 @@ void main() {
   float body = 1.0-smoothstep(.035,1.,d);
   float core = exp(-dot(c, c) * 68.0 * m);
   float tw = .89+.11*clamp(vTw,0.,1.);
-  vec3 col = vColor * (body * 0.85 + core * 0.9) * vAlpha * tw;
+  float tail=smoothstep(-.51,.07,along);
+  vec3 rim=mix(vColor,vec3(1.,.86,.62),.26*core);
+  vec3 col = rim * (body * (.78+.22*tail) + core * 1.08) * vAlpha * tw;
   gl_FragColor = vec4(col, 1.0);
 }`;
 // 无人机：一个圆点 + 光晕 + 闪烁
@@ -522,7 +524,7 @@ export function makeSkyShow(opts) {
   function burst(style, x, y, z, power) {
     power = power || 1;
     switch (style) {
-      case 'orchid':case 'lagoon':case 'cascade':case 'orbit':{
+      case 'orchid':case 'lagoon':case 'cascade':case 'orbit':case 'egret':{
         petals(style,x,y,z,power,fx.face,fxAdd,(wait,fn)=>fx.events.push({t:fx.clock+wait,fn}));
         burstGlow(x,y,z,colors[style][0],175,1.82);
         break;
@@ -732,7 +734,7 @@ export function makeSkyShow(opts) {
   }
   function actInterval(style) {
     const base = {
-      orchid:1.79,lagoon:1.91,orbit:1.76,cascade:2.24,peony_red: 1.0, peony_gold: 1.0, peony_white: 1.0, willow_gold: 1.45, ring_blue: 1.2,
+      egret:2.72,orchid:1.79,lagoon:1.91,orbit:1.76,cascade:2.24,peony_red: 1.0, peony_gold: 1.0, peony_white: 1.0, willow_gold: 1.45, ring_blue: 1.2,
       heart_pink: 1.4, crossette: 1.65, crackle: 1.1, fan: 1.95, finale: 4.8,
     }[style] || 1.2;
     const pace = 1.4 - 0.6 * fxPercent();       // 越到后面越密
@@ -752,7 +754,7 @@ export function makeSkyShow(opts) {
         for(let j=-2;j<=2;j++)shot('fan',j*73,108+Math.abs(j)*26,(j+2)*.143);
       }else if(act.style==='finale')shot('finale',0,165);
       else{
-        const style=!fx.ambient&&n%4===2?petalStyles[(n>>2)%4]:act.style;
+        const style=!fx.ambient&&n%4===2?petalStyles[(n>>2)%petalStyles.length]:act.style;
         const u=n%3===0?0:side*rand(77,136);
         shot(style,u,u===0?rand(158,182):rand(109,154));
         if(u!==0&&n%3===1)shot(style==='cascade'?'lagoon':'cascade',-u,rand(122,159),.44);

@@ -90,10 +90,33 @@ function townAtlas(ctx) {
       for(let y=31;y<352;y+=14)rect(24,y,250,6,'#889599');
       for(let x=300;x<361;x+=8)rect(x,31,4,319,'#9aa5ae');
     } else {
-      for(let k=0;k<375;k++){
-        const x=rand()*375,y=140+Math.sin(x*.043)*41+rand()*138;
-        oval(x,y,10,20,k%3?'#245d45':'#51873c',rand()*3);
-        if(k%3===0)oval(x,y-35,14,16,['#e92a72','#ff75aa','#cd1970'][k%5%3]);
+      // 三角梅沿花箱向两端垂落。三枚苞片围住一粒小白花，保留枝叶间的透空。
+      const sprigs=[];
+      for(let j=0;j<23;j++){
+        const x=24+j*15.1;
+        const dy=36+Math.pow(Math.abs(x-196)/185,2)*149+Math.sin(x*.083)*34;
+        g.beginPath();g.moveTo(x,198);
+        for(let k=0;k<8;k++){
+          const u=x+Math.sin(k*.82+j)*11,v=200+(dy-125)*k/7+rand()*22;
+          g.lineTo(u,v);sprigs.push([u,v,k]);
+        }
+        g.strokeStyle='#45652f';g.lineWidth=4;g.stroke();
+      }
+      for(const [x,y,k] of sprigs){
+        for(const d of [-1,1]){
+          oval(x+d*7,y,7,18,['#104b43','#20704a','#439847','#799e3f'][k%4],d*.72);
+          oval(x+d*8,y-4,1.6,12,'#b7d66c94',d*.72);
+        }
+      }
+      const pink=['#bc0e54','#f01968','#ff6089','#ff98ab'];
+      for(const [x,y,k] of sprigs){
+        if(k<3 || rand()<.27)continue;
+        const a=rand()*6.28,j=rand()<.53?0:1;
+        for(let i=0;i<3;i++){
+          const r=a+i*2.094;
+          oval(x+6*Math.cos(r),y-16+12*Math.sin(r),10.5,10,pink[i+j],r);
+        }
+        oval(x,y-16,3,4.9,'#ffeed4');
       }
     }
     g.restore();
@@ -126,7 +149,12 @@ function kit(T,type) {
   }
   function planter(x,y,z) {
     box(x-.61,x+.61,y,y+.23,z,cream,z-.25);
-    front(x-.81,x+.81,y+.04,y+.78,z+.023,leaf,15);
+    front(x-.61,x+.61,y+.056,y+.08,z+.007,brick);
+    front(x-.64,x+.64,y+.174,y+.243,z+.019,gold);
+    front(x-.765,x+.765,y-.08,y+.79,z+.05,leaf,15);
+    // 与正面错开的花枝，侧看仍能见到叶片。
+    quad([x-.62,y+.15,z-.17],[x+.62,y+.15,z-.17],
+         [x+.74,y+.82,z+.127],[x-.74,y+.82,z+.127],leaf,15);
   }
   const old=type==='arc',office=type==='office';
   if(type==='store'||type==='entry'){
@@ -152,7 +180,13 @@ function kit(T,type) {
       box(x-.067,x+.067,1.47,1.99,.49,light,.35);
       front(x-.096,x+.096,1.97,2.04,.505,gold);
     }
-    planter(-1.44,.12,.327);
+    // 吊杆与廊下灯带。窄金线镶在挑檐前口。
+    front(-2,2,2.112,2.138,1.15,gold);
+    for(const x of [-1.7,1.7]){
+      quad([x-.025,2.234,1.11],[x+.025,2.234,1.11],[x+.025,2.93,.32],[x-.025,2.93,.32],metal);
+      quad([x-.24,2.334,.83],[x+.24,2.334,.83],[x+.24,2.29,.99],[x-.24,2.29,.99],light);
+    }
+    planter(-1.17,.12,.37);
   } else if(type==='bay'){
     // 海景公寓三面飘窗。两侧玻璃、转角竖梃及底板构造实际窗体深度。
     front(-2,2,0,3.5,.039,stone);
@@ -205,6 +239,17 @@ function kit(T,type) {
     if(old){
       for(const x of [-1.71,1.28]){box(x,x+.39,.46,2.94,.23,metal);
         for(let j=0;j<9;j++)front(x+.04,x+.35,.61+.25*j,.67+.25*j,.25,blue);}
+      // 闽南骑楼的拱券、扇窗和一对叠线柱头。
+      for(const x of [-1.5,1.5]){
+        box(x-.195,x+.195,2.34,2.44,.296,cream,.18);
+        front(x-.19,x+.19,2.378,2.41,.304,gold);
+      }
+      for(let k=1;k<6;k++){
+        const a=k*Math.PI/6;
+        quad([-.011,2.44,.227],[.011,2.44,.227],
+          [Math.cos(a)*1.16+.018,2.46+Math.sin(a)*.78,.227],
+          [Math.cos(a)*1.16-.018,2.46+Math.sin(a)*.78,.227],gold);
+      }
       for(let k=0;k<10;k++){
         const p=(j,r)=>[Math.cos(j*.314159)*r,2.46+Math.sin(j*.314159)*r*.665,.249];
         quad(p(k,1.16),p(k+1,1.16),p(k+1,1.34),p(k,1.34),cream);
@@ -304,6 +349,18 @@ export function streetDetail(ctx) {
             shade*=mix(vec3(1.),tint,lamp);
           }
         }
+        // 花枝冷暖随街段变化。廊下暖光只照亮窗内和遮棚下沿。
+        if(tag==15.){
+          vec3 petals=row<.22?vec3(1.23,.94,.51):row>.76?vec3(.86,.94,1.33):vec3(1.);
+          shade*=petals*mix(1.25,.59,streetTime);
+        }
+        if(tag==4.){
+          float spill=smoothstep(.65,2.3,position.y);
+          shade+=vec3(.46,.23,.101)*lamp*spill;
+          shade*=1.+.14*rainLevel;
+        }
+        if(tag==12.&&position.z>.8&&position.y>2.1&&position.y<2.35)
+          shade+=vec3(.26,.127,.044)*lamp;
         vColor=vec3(shade);
         vec2 cell=uv;
         if(tag==8.)cell.y=(2.-floor(lot.y*.25)+cell.y)/3.;

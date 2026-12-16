@@ -107,6 +107,17 @@ export function installFlowerStreets(ctx,materials){
             vFlower.a*=smoothstep(3.09,5.73,position.y);
           }
         #endif`);
+      // 凤凰木铺开成伞形树冠，枝下净空与树干沿用原模型。远近实例共用变形。
+      sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        #if defined(USE_INSTANCING_COLOR) && defined(USE_COLOR)
+          if(instanceColor.b>=6.&&instanceColor.b<8.){
+            float crown=smoothstep(2.66,4.45,position.y);
+            transformed.xz*=1.+crown*.264;
+            transformed.y+=crown*(5.47-position.y)*.33;
+          }
+        #endif
+      `);
       sh.fragmentShader=`
         varying vec4 vFlower;
         vec3 inBloom(vec3 canopy, vec3 imprint,float lum,float moon) {
@@ -114,6 +125,12 @@ export function installFlowerStreets(ctx,materials){
           float mask=smoothstep(.324,.573,bunch+.102*vFlower.a);
           vec3 tint=vFlower.rgb*(.64+.61*lum)*(.52+.91*imprint.r);
           tint+=vec3(.35,.231,.151)*smoothstep(.74,.91,imprint.g);
+          // 凤凰花橘红的簇心、花梢金黄的反光，沿用树叶纹理。
+          if(vFlower.g<.049&&vFlower.a>.02){
+            tint=mix(vec3(.57,.016,.009),vec3(1.43,.101,.035),smoothstep(.28,.76,bunch))*(.68+.51*lum);
+            tint+=vec3(.63,.44,.086)*smoothstep(.71,.88,imprint.g);
+            mask=smoothstep(.316,.543,bunch+.091*vFlower.a);
+          }
           tint*=mix(vec3(1.),vec3(.307,.337,.419),moon);
           return mix(canopy,tint,mask*vFlower.a);
         }

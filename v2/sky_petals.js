@@ -1,10 +1,10 @@
 // 每个游戏日一张确定的短场节目单。重进城市、查看手机、跳时，始终看到同一张。
-export const petalStyles=['orchid','lagoon','cascade','orbit'];
+export const petalStyles=['orchid','lagoon','cascade','orbit','egret'];
 const sets=[
   ['三角梅花雨','orchid','orbit','cascade'],
   ['南风星河','orbit','lagoon','orchid'],
   ['海上莲灯','lagoon','orchid','cascade'],
-  ['白鹭流金','cascade','orbit','lagoon']
+  ['白鹭流金','egret','cascade','egret']
 ];
 export function nightExtras(day,main){
   let seed=(Math.imul(day+241,0x9e3779b1)^0xad631)>>>0;
@@ -84,14 +84,56 @@ export function makeStreamers(T,parent,clock){
 }
 
 export const colors={
+  egret:[[.42,.94,1.35],[1.63,1.53,1.36],[1.47,.73,.24]],
   orchid:[[1.48,.19,.54],[1.28,.56,.9],[1.29,.96,.38]],
   lagoon:[[.13,1.17,1.4],[.33,.56,1.54],[1.36,1.17,.88]],
   cascade:[[1.55,1.05,.37],[1.28,.61,.23],[1.49,1.34,.84]],
   orbit:[[.55,.32,1.44],[.2,1.01,1.32],[1.2,.68,1.06]]
 };
 
+// 一只掠过海上金轮的白鹭。屏幕右向和原节目观演方位相同。
+function egret(x,y,z,power,face,emit,after){
+  const cx=Math.cos(face),cz=-Math.sin(face),palette=colors.egret;
+  const dot=(u,v,k)=>{
+    const c=palette[k],brightness=.83+.28*Math.random();
+    emit(x,y,z,u*cx,v,u*cz,c[0]*brightness,c[1]*brightness,c[2]*brightness,
+      k===1?4.2:3.45,3.24+.44*Math.random(),.09,.25,.8,.48);
+  };
+  function curve(k,n,x0,y0,x1,y1,x2,y2){
+    const steps=Math.max(6,Math.round(n*power));
+    for(let j=0;j<steps;j++){
+      const t=j/steps,r=1-t;
+      dot(r*r*x0+2*t*r*x1+t*t*x2,r*r*y0+2*t*r*y1+t*t*y2,k);
+    }
+  }
+  // 连续采样二次曲线，保留胸颈、两翼、羽梢、长喙与尾羽之间的空隙。
+  curve(1,31,-33,-3,-11,-16,20,-4);
+  curve(1,24,20,-4,19,16,43,12);
+  curve(2,11,43,12,52,11,66,8);
+  curve(1,20,43,12,40,24,21,14);
+  curve(1,14,21,14,16,10,7,8);
+  curve(1,37,7,8,-5,45,-78,57);
+  curve(1,31,-78,57,-35,33,-24,2);
+  curve(0,17,-49,43,-27,27,-18,10);
+  curve(0,27,3,22,33,49,80,49);
+  curve(0,31,80,49,42,36,8,13);
+  curve(1,18,-24,2,-43,5,-57,1);
+  curve(1,14,-57,1,-43,-5,-33,-3);
+  curve(2,25,-26,-6,-59,-12,-79,-10);
+  after(.27,()=>{
+    const n=Math.round(124*power);
+    for(let i=0;i<n;i++){
+      const a=i/n*2*Math.PI;
+      dot(97*Math.cos(a),95*Math.sin(a)+7,2);
+    }
+    curve(0,42,-64,-38,-25,-31,47,-38);
+    curve(0,27,-23,-49,23,-52,60,-45);
+  });
+}
+
 // 面向原有观赏席构图。两圈花瓣错开，内圈先亮，外圈延后绽开。
 export function petals(style,x,y,z,power,face,emit,after){
+  if(style==='egret')return egret(x,y,z,power,face,emit,after);
   const palette=colors[style],cx=Math.cos(face),cz=-Math.sin(face),tau=2*Math.PI;
   const phase=Math.random()*tau,n=style==='orchid'?5:style==='lagoon'?8:6;
   function layer(i){

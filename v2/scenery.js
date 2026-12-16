@@ -96,10 +96,21 @@ void main(){
   cc=mix(cc,vec3(dot(cc,vec3(.2126,.7152,.0722)))*vec3(.93,.97,1.03),uCDark*.75)*mix(1.,.42,uCDark*(.6+.4*(1.-a2)));   /* 阴天、雨天：云发灰变暗，厚的地方更暗 */
   vec3 fc=mix(vec3(.5,.06,.07),vec3(1.5,.5,.1),clamp(lit*1.1+pow(sd,8.)*.5-.45,0.,1.))*mix(1.,.72,smoothstep(.15,.6,h));   /* 火烧云：云底深红、向阳的边橙金，越高越暗一点 */
   cc=mix(cc,fc,uFire*(1.-uCDark));
+  /* 面向太阳的积云边缘比云腹更亮。复用同一张噪声图和云层坐标。 */
+  float coastGold=(1.-smoothstep(.1,.36,abs(uSun.y)))*uHalo*(1.-uCover);
+  float cloudEdge=ca*(1.-ca)*4.;
+  float amber=coastGold*(.14+.82*sd*sd)*(1.-smoothstep(.28,.86,h));
+  vec3 fringe=mix(vec3(1.,.346,.141),vec3(1.,.57,.365),uRise);
+  cc=mix(cc,cc*vec3(1.,.757,.896)+fringe*.226,amber*.76);
+  cc+=mix(uSunC,fringe,clamp(amber,0.,1.))*cloudEdge*(.085+.48*sd*sd*sd)*uHalo*(1.-uCover);
+  cc*=1.-.106*ca*max(0.,.91-a2);
   c=mix(c,cc,ca*.93);
+  c+=fringe*amber*.086*(1.-smoothstep(.08,.32,h))*(1.-ca);
   vec2 q=p*.2;q=vec2(q.x*.8-q.y*.6,q.x*.6+q.y*.8);
   float b=texture2D(tCl,q+uT*vec2(-.00035,.00055)).g;                                       /* 高层卷云：拉丝、更慢、方向不同 */
   c=mix(c,mix(uCloudC,vec3(1.2,.42,.3),uFire),smoothstep(.6,.92,b)*f*uCirrus*(.38+.3*uFire));   /* 火烧云：卷云也染成粉红 */
+  float threads=smoothstep(.52,.84,b)*smoothstep(.02,.17,h)*(1.-smoothstep(.3,.68,h));
+  c+=mix(vec3(.96,.32,.29),vec3(.89,.55,.33),sd)*(.16*threads*coastGold*(1.-ca));
   float ov=smoothstep(.6,.97,uCover);                                                       /* 天气：阴天以上满天一层云幕，有厚薄起伏，不漏蓝 */
   if(ov>0.){vec3 oc=mix(uCloudC*.92,vec3(dot(uCloudC,vec3(.2126,.7152,.0722))),.5)*mix(.95,.72,a)*mix(1.,.45,uCDark*(.5+.5*a2))*mix(1.,.55,uNightK);
    c=mix(c,oc,ov*smoothstep(-.02,.12,h));}
@@ -116,6 +127,9 @@ void main(){
   c=mix(c,bc,body*.96);}
  c=mix(c,vec3(dot(c,vec3(.2126,.7152,.0722)))*vec3(.95,.99,1.05),uGrey);                         /* 天气：整片天发灰 */
  ${stormSky}
+ /* 雨夜低云映出城灯的琥珀色，头顶保留冷蓝。 */
+ float lowHaze=smoothstep(.014,.068,h)*(1.-smoothstep(.074,.345,h));
+ c+=vec3(.077,.033,.016)*uNightK*uRainSky*lowHaze;
  c=mix(c,uFogC,(1.-smoothstep(-.03,.09,h))*uHaze);
  c=c*(1.+uFlash*2.2)+vec3(.55,.6,.75)*uFlash*.25;                                              /* 闪电：整片天亮一下 */                                          /* 地平线一圈雾色，接远处的雾 */
  c=max(mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.2),0.)*uSkyK;                                /* 天空不走色调映射：补一点饱和度（原来靠画布 CSS 滤镜） */
