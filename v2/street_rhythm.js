@@ -1,5 +1,5 @@
 // 人车的活动范围由玩家位置决定，出生与离场还要同时避开镜头。?oldflow 恢复旧策略。
-import {block,gates,offset} from './school.js?v=957';
+import {block,gates,offset} from './school.js?v=958';
 const {min,max,abs,hypot,cos,sin}=Math;
 function pulse(hour,start,end){
   return max(0,min(1,(hour-start+.55)/.55,(end-hour+.55)/.55));

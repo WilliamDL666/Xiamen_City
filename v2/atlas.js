@@ -1,10 +1,10 @@
 // 城市步行节点。地面和门口始终可查询，造型在首次靠近时批量生成。
-import {waterside} from './waterside.js?v=957';
-import {school} from './school.js?v=957';
-import {heritage} from './heritage.js?v=957';
-import {districts,seaside} from './district.js?v=957';
-import {kitchen} from './retail_food.js?v=957';
-import {mountain,installTrails} from './mountain.js?v=957';
+import {waterside} from './waterside.js?v=958';
+import {school} from './school.js?v=958';
+import {heritage} from './heritage.js?v=958';
+import {districts,seaside} from './district.js?v=958';
+import {kitchen} from './retail_food.js?v=958';
+import {mountain,installTrails} from './mountain.js?v=958';
 
 export function cityWalk(ctx){
   const T=ctx.THREE,sites=[...mountain,...districts,...seaside,...heritage,...school,...waterside],near=[],cells=new Map(),prev=ctx.noTree;
@@ -26,6 +26,11 @@ export function cityWalk(ctx){
     s.stairs=Math.max(1,Math.ceil((s.y-ctx.ground(s.x,s.z+d))/.17));
     s.land={x:s.x+(s.dx||0),z:s.z+(s.dz??(d-1.4)),yaw:s.yaw??Math.PI};
     if(s.markerOnly)continue;
+    if(s.garden){
+      // 造型和实际标高由园路提供，观察点共用原有导览和手记。
+      s.y=s.garden.y;
+      s.garden.install(ctx,s);
+    }
     for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++){
       const k=key(s.x+64*u,s.z+64*v);
       if(!cells.has(k))cells.set(k,[]);
@@ -33,11 +38,12 @@ export function cityWalk(ctx){
     }
   }
   function floor(s,x,z){
+    if(s.garden)return null;
     if(Math.abs(x)<=s.w&&Math.abs(z)<=s.d)return s.y;
     if(Math.abs(x)<2&&z>s.d&&z<s.d+s.stairs*.34)return s.y-.17*Math.ceil((z-s.d)/.34);
     return null;
   }
-  ctx.noTree=(x,z,r)=>!!cells.get(key(x,z))?.some(s=>Math.abs(x-s.x)<s.w+2&&Math.abs(z-s.z)<s.d+3)||!!prev?.(x,z,r);
+  ctx.noTree=(x,z,r)=>!!cells.get(key(x,z))?.some(s=>s.garden?s.garden.clear(x-s.x,z-s.z):Math.abs(x-s.x)<s.w+2&&Math.abs(z-s.z)<s.d+3)||!!prev?.(x,z,r);
   ctx.surfaces.push((x,z)=>{
     const t=cells.get(key(x,z));if(!t)return null;
     for(const s of t){const h=floor(s,x-s.x,z-s.z);if(h!==null)return h;}
@@ -47,7 +53,7 @@ export function cityWalk(ctx){
     const t=cells.get(key(x,z));if(!t)return false;
     for(const s of t){
       const u=x-s.x,v=z-s.z;
-      if(Math.abs(u)>s.w+.24||Math.abs(v)>s.d+.24||y>s.y+(s.height||6)||y<s.y-s.depth-.57)continue;
+      if(s.garden||Math.abs(u)>s.w+.24||Math.abs(v)>s.d+.24||y>s.y+(s.height||6)||y<s.y-s.depth-.57)continue;
       if(s.exterior&&Math.abs(u)<s.w-1.46&&v<2.39&&v>-.29-s.d)return true;
       if(y<s.y-.55&&(v<s.d-.1||Math.abs(u)>1.92))return true;
       if(s.solid.some(([a,b,w,d])=>Math.abs(u-a)<w&&Math.abs(v-b)<d))return true;
@@ -160,6 +166,10 @@ export function cityWalk(ctx){
       for(const h of [.19,.63,1.04])b(x,h,z,W+.08,.069,.087,h>1?wood:ink,a);
     };
     const {depth}=s;
+    if(s.garden){
+      s.build({...data,s,act});
+      return;
+    }
     b(0,-depth,0,w*2,depth-.09,d*2,'#776758');
     b(0,-.1,0,w*2+.035,.087,d*2+.035,'#8b6f55');
     const palette=s.tile||['#d4b28f','#e3c19a','#dfba96','#d9b591'];
@@ -197,7 +207,7 @@ export function cityWalk(ctx){
       s.group.visible=show;
       if(!show){if(s.run!=null)s.run=null;continue;}
       const rain=Math.round((ctx.weather?.rain||0)*10)/10;
-      if(s.light!==night||s.rain!==rain){
+      if(s.mat&&(s.light!==night||s.rain!==rain)){
         s.light=night;s.rain=rain;
         const amber=night*(1-night)*.31;
         s.mat.color.setRGB(1-night*.64+amber-rain*.16,.985-night*.61-rain*.14,.98-night*.43-amber-rain*.055);

@@ -1,21 +1,21 @@
-import {legacyQuay,recessBank} from './harbour_plan.js?v=957';
-import {tideHeight,tidalSand,rampSand} from './tide_plan.js?v=957';
-import {oldGround} from './yanwu_plan.js?v=957';
-import {clearPearl} from './pearl_plan.js?v=957';
-import {newSportsGround,plazaTree} from './xmu_grounds.js?v=957';
-import {classicHarbour,neighbourhood,quietHours,roadLight} from './harbour_lights.js?v=957';
-import {islandLot,recede,blockTint,cornice,roofCourt} from './island_blocks.js?v=957';
-import {profile,roofline} from './roof_profiles.js?v=957';
-import {installFlowerStreets,crownForks} from './island_bloom.js?v=957';
-import {streetDetail} from './street_detail.js?v=957';
-import {jianyeLot,addJianye} from './jianyelu.js?v=957';
-import {paintSurface, paintLevel} from './anime.js?v=957';
+import {legacyQuay,recessBank} from './harbour_plan.js?v=958';
+import {tideHeight,tidalSand,rampSand} from './tide_plan.js?v=958';
+import {oldGround} from './yanwu_plan.js?v=958';
+import {clearPearl} from './pearl_plan.js?v=958';
+import {newSportsGround,plazaTree} from './xmu_grounds.js?v=958';
+import {classicHarbour,neighbourhood,quietHours,roadLight} from './harbour_lights.js?v=958';
+import {islandLot,recede,blockTint,cornice,roofCourt} from './island_blocks.js?v=958';
+import {profile,roofline} from './roof_profiles.js?v=958';
+import {installFlowerStreets,crownForks} from './island_bloom.js?v=958';
+import {streetDetail} from './street_detail.js?v=958';
+import {jianyeLot,addJianye} from './jianyelu.js?v=958';
+import {paintSurface, paintLevel} from './anime.js?v=958';
 // 城市：按 256 米一块读数据，造地形（路面/人行道/绿地画进地块贴图）、楼（自动立面）、标线、斑马线、树、路灯
-import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=957';
+import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=958';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeResBld} from './resbld.js?v=957';
-import {roadPaint} from './road_paint.js?v=957';
-import {fixBld, extraBld} from './city_hfix.js?v=957';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
+import {makeResBld} from './resbld.js?v=958';
+import {roadPaint} from './road_paint.js?v=958';
+import {fixBld, extraBld} from './city_hfix.js?v=958';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
 
 export async function makeCity(ctx) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL, TL, MAXANI} = ctx;
@@ -1289,7 +1289,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   // 湖：比海暗一点、偏绿，浪小，岸边按水深变浅
   const lakeMat = ctx.waterMat ? ctx.waterMat({lake: true, deep: [.02, .075, .085], shallow: [.07, .16, .13], amp: .12, foam: 0, graze: .5})   /* 生图建模 风景第 3 步：湖水从发暗的灰绿调成亮一些的蓝绿，平视倒影 0.28 → 0.5 */ : new THREE.MeshStandardMaterial({color: '#2c4f52', roughness: .05});
   // 同步海堤与桥口的裁切线，等三条栈桥定位后再铺压顶。
-  ctx.finishLakeEdge=()=>import('./lake_edge.js?v=957').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
+  ctx.finishLakeEdge=()=>import('./lake_edge.js?v=958').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
   function buildWater(d) {
     const geos = [];
     for (const [lvl, r] of d.water || []) {
@@ -1319,6 +1319,16 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       d.b.forEach((b, k) => fixBld(b, c.i + '_' + c.j, k));   // 地编 12-11：楼高纠正（city_hfix.js），要在碰撞、体块之前
       if (d.b.some(b => b._del)) d.b = d.b.filter(b => !b._del);
       clearPearl(d,c.i,c.j);
+      // 植物园的无名园舍曾误套高层住宅。保留轮廓，按两至三层处理，碰撞同步。
+      if((c.j===-4||c.j===-5)&&(c.i===1||c.i===2)){
+        for(const b of d.b){
+          if(b.n||b.h<35)continue;
+          const base=b.p[0].join(',');
+          if(base==='506.9,-1016.7'||base==='567.8,-1039.8'||base==='563.3,-1071.1'){
+            b.s=0;b.h=base==='563.3,-1071.1'?9.74:6.64;
+          }
+        }
+      }
       // 原始序号用于修正楼高，替换外景须在 fixBld 之后、生成碰撞之前。
       if(c.j===0&&(c.i===-4||c.i===-3)&&W.lmk?.shapowei)d.b=d.b.filter(b=>!legacyQuay(b));
       // 原冷库、厂库两处无名底图楼由 port_works 原地复建，保留民宿及住宅。
