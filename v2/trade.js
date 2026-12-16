@@ -208,6 +208,8 @@ ${f ? `<div class="xt-est xt-up">${f}</div>` : ''}<div class="xt-msg${bad ? ' ba
   function close() {if (!cur) return; cur = null; el.classList.remove('on'); window.xmUI?.release?.('trade');}
   const say = (r, ok) => {bad = !r.ok; msg = r.ok ? ok : r.msg || '不行'; save();};
   let tripK = '';
+  // 跑完一趟（主线要听）：同一批货只发一次；要排在 trade_sell 前面，主线的替代算法才不会多记一次
+  const trip = (r, more) => {for (const e of r.trips || []) ctx.emit?.('trade_trip', {...e, profit: e.profit + more});};
   function act(k) {
     const [a, b, c, d] = k.split(':'), p = cur?.id, t = now(), near = cur ? nearHolds(cur).length > 1 : carBy(P_(), 9), g = C.good(sel);
     if (a === 'x') return close();
@@ -218,11 +220,11 @@ ${f ? `<div class="xt-est xt-up">${f}</div>` : ''}<div class="xt-msg${bad ? ' ba
       if (r.ok) {ctx.emit?.('trade_buy', {p, g: id, n}); if (a === 'job') {S.tut = 2; sel = 'haixian'; save(); ctx.quests?.navTo?.({x: (ctx._ferry?.FST[0].c || [])[0] ?? pt('gulangyu').x, z: (ctx._ferry?.FST[0].c || [])[1] ?? pt('gulangyu').z, n: '轮渡码头', d: '坐船去鼓浪屿', r: 20});}}}
     else if (a === 'sell' || a === 'jobend') {const hs = nearHolds(cur), job = a === 'jobend', id = job ? 'haixian' : sel, n = job ? 4 : Math.min(qty, haveN(sel, hs)), r = C.sell({p, g: id, n, from: hs, now: t, wallet}); let more = 0;
       if (r.ok && job) {more = C.firstJobPay(r.total, r.cost); if (more) {wallet.add(more, '鼓浪屿商行 · 头一单酬劳'); S.stat.profit += more;} S.tut = 3;} if (r.ok && r.away && tripK !== p + today() + Math.floor(t / 90)) {tripK = p + today() + Math.floor(t / 90); S.stat.trips++;}
-      const z = (r.gain || 0) + more; say(r, `卖了 ${n} ${C.good(id).u}${C.good(id).n}，收到 ${yen((r.total || 0) + more)}，${z < 0 ? `亏 ${yen(-z)}` : `赚 ${yen(z)}`}`); if (r.ok) ctx.emit?.('trade_sell', {p, g: id, n, gain: z});}
+      const z = (r.gain || 0) + more; say(r, `卖了 ${n} ${C.good(id).u}${C.good(id).n}，收到 ${yen((r.total || 0) + more)}，${z < 0 ? `亏 ${yen(-z)}` : `赚 ${yen(z)}`}`); if (r.ok) {trip(r, more); ctx.emit?.('trade_sell', {p, g: id, n, gain: z});}}
     else if (a === 'mv') say(C.move({g: d, n: 99, from: b, to: c, cap: capOf(c)}), c === 'car' ? '装到车上了' : '放到小推车上了');
     else if (a === 'in') say(C.stash({p, g: c, n: 99, from: b, now: t}), '寄存好了，回头来取');
     else if (a === 'out') {let r = {ok: false, msg: '装不下了，先卖掉一些'}, n = 0, fee = 0; for (const h of near ? ['car', 'cart'] : ['cart']) {const q = C.unstash({p, g: b, n: 99, to: h, cap: capOf(h), total: totalCap(near), now: t, wallet}); fee += q.fee || 0; if (q.ok) {n += q.n; r = q;} else if (!n) r = q;} say(r, `取出 ${n} ${C.good(b).u}${fee ? `，付了寄存费 ${yen(fee)}` : ''}`);}
-    else if (a === 'ss') {const r = C.sellStored({p, g: b, n: C.countOf(S.store[p].lots, b), now: t, wallet}); say(r, `卖了 ${r.n} ${C.good(b).u}${C.good(b).n}，收到 ${yen(r.total || 0)}${r.fee ? `（扣了寄存费 ${yen(r.fee)}）` : ''}`);}
+    else if (a === 'ss') {const r = C.sellStored({p, g: b, n: C.countOf(S.store[p].lots, b), now: t, wallet}); say(r, `卖了 ${r.n} ${C.good(b).u}${C.good(b).n}，收到 ${yen(r.total || 0)}${r.fee ? `（扣了寄存费 ${yen(r.fee)}）` : ''}`); trip(r, 0);}
     last = last && C.loaded() && mode() === 'walk' ? {x: P_().x, y: P_().y, z: P_().z, yaw: P_().yaw} : last; hud(); if (cur) draw();
   }
   el.addEventListener('click', e => {const b = e.target.closest('[data-xt]'); if (!b || b.disabled) return; e.stopPropagation(); act(b.dataset.xt);});

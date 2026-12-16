@@ -9,7 +9,7 @@ const fin = (v, d = 0) => typeof v === 'number' && Number.isFinite(v) ? v : d;
 // 32 位散列 → 0～1
 function h01(...a) {let h = 2166136261; for (const v of a) {h ^= v | 0; h = Math.imul(h, 16777619); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15;} h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); h ^= h >>> 16; return (h >>> 0) / 4294967296;}
 
-export const HOLDS = ['cart', 'car'];
+export const HOLDS = ['cart', 'car'], TRIP_N = 4;   // TRIP_N：卖满几件算跑了一趟
 export function carSlots(c) {   // 车型（garage.js 的 CAT 一项）→ 几格
   if (!c) return 16;
   if (c.bike || c.moto) return 10;
@@ -18,7 +18,7 @@ export function carSlots(c) {   // 车型（garage.js 的 CAT 一项）→ 几�
   if (/suv|pickup|offroad|benz_g/.test(id) || /SUV|皮卡|越野|G 级/.test(n)) return 24;
   return 16;
 }
-export function blankState(seed) {return {v: 1, seed: seed | 0, push: {}, stock: {}, cart: [], car: [], carPos: null, cartPos: null, drop: null, store: {}, seen: {}, paid: {}, fish: {d: -1, n: {}}, tut: 0, stat: {trips: 0, profit: 0}};}
+export function blankState(seed) {return {v: 1, seed: seed | 0, push: {}, stock: {}, cart: [], car: [], carPos: null, cartPos: null, drop: null, store: {}, seen: {}, paid: {}, fish: {d: -1, n: {}}, tut: 0, stat: {trips: 0, profit: 0}, batch: {id: 0, at: null, open: false}, trip: {}};}
 
 export function makeTradeCore(DATA, raw, seed = 1) {
   const R = DATA.rule, PL = DATA.places, GD = DATA.goods, pi = new Map(PL.map((p, i) => [p.id, i])), gi = new Map(GD.map((g, i) => [g.id, i]));
@@ -31,7 +31,7 @@ export function makeTradeCore(DATA, raw, seed = 1) {
     if (Number.isInteger(s.seed) && s.seed) o.seed = s.seed;
     const lots = (L, max) => {const out = []; let used = 0; for (const l of Array.isArray(L) ? L : []) {const g = l && good(l.g); if (!g) continue;
       const n = Math.min(Math.floor(fin(l.n)), Math.floor((max - used) / g.s)); if (n < 1) continue; used += n * g.s;
-      out.push({g: g.id, n, c: clamp(fin(l.c), 0, g.p * 3), t: Math.max(0, fin(l.t)), at: place(l.at) ? place(l.at).id : null});} return out;};
+      out.push({g: g.id, n, c: clamp(fin(l.c), 0, g.p * 3), t: Math.max(0, fin(l.t)), at: place(l.at) ? place(l.at).id : null, b: Math.max(0, Math.floor(fin(l.b)))});} return out;};
     const pos = p => p && Number.isFinite(p.x) && Number.isFinite(p.z) ? {x: p.x, z: p.z} : null;
     o.cart = lots(s.cart, R.walk); o.car = lots(s.car, 36); o.carPos = pos(s.carPos); o.cartPos = pos(s.cartPos);
     if (s.drop && pos(s.drop)) {const l = lots(s.drop.lots, 44); if (l.length) o.drop = {...pos(s.drop), lots: l};}
@@ -43,6 +43,8 @@ export function makeTradeCore(DATA, raw, seed = 1) {
     if (s.paid && typeof s.paid === 'object') for (const k in s.paid) if (fin(s.paid[k], -1) >= 0) o.paid[k] = s.paid[k];
     if (s.fish && Number.isInteger(s.fish.d) && s.fish.n && typeof s.fish.n === 'object') {o.fish.d = s.fish.d; for (const k in s.fish.n) o.fish.n[k] = clamp(Math.floor(fin(s.fish.n[k])), 0, 999);}
     o.tut = clamp(Math.floor(fin(s.tut)), 0, 4); if (s.stat) {o.stat.trips = Math.max(0, Math.floor(fin(s.stat.trips))); o.stat.profit = Math.round(fin(s.stat.profit));}
+    if (s.batch && Number.isInteger(s.batch.id) && s.batch.id > 0) o.batch = {id: s.batch.id, at: place(s.batch.at) ? place(s.batch.at).id : null, open: !!s.batch.open};
+    if (s.trip && typeof s.trip === 'object') for (const k in s.trip) {const q = s.trip[k]; if (!q || typeof q !== 'object') continue; const to = {}; for (const p of PL) {const e = q.to && q.to[p.id]; if (e && fin(e.n) >= 1) to[p.id] = {n: Math.floor(fin(e.n)), profit: fin(e.profit)};} o.trip[k] = {done: !!q.done, to};}
     return o;
   }
   const S = fix(raw);
@@ -72,7 +74,7 @@ export function makeTradeCore(DATA, raw, seed = 1) {
   const countOf = (L, g) => L.reduce((s, l) => s + (l.g === good(g).id ? l.n : 0), 0);
   const hold = k => k === 'cart' || k === 'car' ? S[k] : (S.store[k] = S.store[k] || {lots: [], d: 0, owe: 0}).lots;
   // 同一种货：会坏的按「同一小时进的」并一堆，不会坏的并成一堆，成本取平均
-  function put(L, lot) {const g = good(lot.g), same = L.find(l => l.g === lot.g && l.at === lot.at && (!g.rot || Math.floor(l.t / 60) === Math.floor(lot.t / 60)));
+  function put(L, lot) {const g = good(lot.g), same = L.find(l => l.g === lot.g && l.at === lot.at && (l.b || 0) === (lot.b || 0) && (!g.rot || Math.floor(l.t / 60) === Math.floor(lot.t / 60)));
     if (same) {same.c = (same.c * same.n + lot.c * lot.n) / (same.n + lot.n); same.n += lot.n; same.t = Math.min(same.t, lot.t);} else L.push({...lot});}
   // 取 n 件：先取最旧的
   function take(L, g, n) {const id = good(g).id, out = []; const a = L.filter(l => l.g === id).sort((x, y) => x.t - y.t); for (const l of a) {if (n <= 0) break; const m = Math.min(n, l.n); out.push({...l, n: m}); l.n -= m; n -= m;} for (let i = L.length - 1; i >= 0; i--) if (L[i].n <= 0) L.splice(i, 1); return out;}
@@ -94,9 +96,21 @@ export function makeTradeCore(DATA, raw, seed = 1) {
     const l = left(p, g, d); if (l <= 0) return {ok: false, why: 'stock', msg: `${G.n}今天只有 ${R.stock} ${G.u}，已经拿完了`}; if (n > l) return {ok: false, why: 'stock', msg: `今天只剩 ${l} ${G.u}`};
     if (usedOf(S[to]) + n * G.s > cap || usedOf(S.cart) + usedOf(S.car) + n * G.s > total) return {ok: false, why: 'cap', msg: '装不下了，先卖掉或寄存一些'};
     const q = quote(p, g, n, 'buy', now); if (!(wallet.money >= q.total) || !wallet.spend(q.total, `${P.n} · 进货 ${G.n} ×${n}`)) return {ok: false, why: 'money', msg: `钱不够：要 ¥${q.total}`};
-    put(S[to], {g: G.id, n, c: q.total / n, t: now, at: P.id}); addPush(gi.get(g), pi.get(p), d, R.impact * n);
+    put(S[to], {g: G.id, n, c: q.total / n, t: now, at: P.id, b: batchAt(P.id)}); addPush(gi.get(g), pi.get(p), d, R.impact * n);
     const k = P.id + '.' + G.id; S.stock[k] = {d, n: R.stock - l + n}; return {ok: true, total: q.total, n};
   }
+  // ---- 一趟货（trade_trip）：在同一个点连着进的算一批，到别处开卖以后再进就是新的一批 ----
+  function batchAt(at) {const b = S.batch; if (!b.open || b.at !== at) S.batch = {id: b.id + 1, at, open: true}; return S.batch.id;}
+  const tripKey = l => (l.b || 0) + '.' + l.at;
+  // 卖出一笔后记账：同一批货在同一个别的点累计卖满 4 件，报一次；这批以后不再报
+  function tally(P, lots, raw, total) {
+    const out = []; let n = 0, got = 0;
+    lots.forEach((l, i) => {n += l.n; const sum = i === lots.length - 1 ? total : raw(n), rev = sum - got; got = sum; if (!l.at || l.at === P.id) return;
+      if ((l.b || 0) === S.batch.id) S.batch.open = false; const t = S.trip[tripKey(l)] = S.trip[tripKey(l)] || {done: false, to: {}}; if (t.done) return;
+      const e = t.to[P.id] = t.to[P.id] || {n: 0, profit: 0}; e.n += l.n; e.profit += rev - l.c * l.n; if (!out.some(o => o.t === t)) out.push({t, e, from: l.at});});
+    const trips = out.filter(o => o.e.n >= TRIP_N).map(o => {o.t.done = true; o.t.to = {}; return {from: o.from, to: P.id, n: o.e.n, profit: Math.round(o.e.profit)};});
+    const live = new Set(); for (const L of [S.cart, S.car, S.drop ? S.drop.lots : [], ...Object.values(S.store).map(q => q.lots)]) for (const l of L) live.add(tripKey(l));
+    const cur = S.batch.id + '.' + S.batch.at; for (const k in S.trip) if (!live.has(k) && !(S.batch.open && k === cur)) delete S.trip[k]; return trips;}
   // from 可以是一处，也可以是几处（[cart, car]，按顺序先出前面的）
   const froms = f => Array.isArray(f) ? f : [f];
   function peek(g, n, from) {const id = good(g).id, out = []; for (const h of froms(from)) for (const l of hold(h).filter(l => l.g === id).sort((x, y) => x.t - y.t)) {if (n <= 0) return out; const m = Math.min(n, l.n); out.push({...l, n: m}); n -= m;} return out;}
@@ -104,8 +118,8 @@ export function makeTradeCore(DATA, raw, seed = 1) {
     const P = place(p), G = good(g), d = day(now); n = Math.floor(n); if (!P || !G || !(n >= 1)) return {ok: false, why: 'bad', msg: '没有这样货'};
     const lots = peek(g, n, from); if (lots.reduce((s, l) => s + l.n, 0) < n) return {ok: false, why: 'none', msg: `手里没有这么多${G.n}`};
     const q = quote(p, g, n, 'sell', now, lots), cost = lots.reduce((s, l) => s + l.c * l.n, 0); let k = n; for (const h of froms(from)) k -= take(hold(h), g, Math.min(k, countOf(hold(h), g))).reduce((s, l) => s + l.n, 0);
-    wallet.add(q.total, `${P.n} · 出货 ${G.n} ×${n}`); addPush(gi.get(g), pi.get(p), d, -R.impact * n); const gain = Math.round(q.total - cost); S.stat.profit += gain;
-    return {ok: true, total: q.total, n, gain, cost, away: lots.some(l => l.at && l.at !== P.id)};
+    const trips = tally(P, lots, m => quote(p, g, m, 'sell', now, lots).raw, q.total); wallet.add(q.total, `${P.n} · 出货 ${G.n} ×${n}`); addPush(gi.get(g), pi.get(p), d, -R.impact * n); const gain = Math.round(q.total - cost); S.stat.profit += gain;
+    return {ok: true, total: q.total, n, gain, cost, away: lots.some(l => l.at && l.at !== P.id), trips};
   }
   // 头一单（八市 4 包干货 → 鼓浪屿）：陈老板补到「本钱 + 船票 35 + 20」，卖得比这还好就不补
   const firstJobPay = (total, cost) => Math.max(0, Math.ceil(cost + 55 - total));

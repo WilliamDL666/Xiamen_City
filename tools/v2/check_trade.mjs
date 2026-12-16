@@ -73,6 +73,19 @@ test('小推车和车上的货能一起卖，价钱和一处卖一样；头一�
   for (const [t, c] of [[60, 90], [140, 100], [400, 100]]) assert(t + a.firstJobPay(t, c) - c >= 55);
 });
 
+test('跑一趟：A 点进货到 B 点卖满 4 件报一次，同一批不重复，原地买卖不报', () => {
+  let a = makeTradeCore(DATA, blankState(6)); const w = purse(1e6), o = {cap: 36, wallet: w}, buy = (p, g, n, t) => assert(a.buy({p, g, n, to: 'car', now: T(t), ...o}).ok), sell = (p, g, n, t) => {const r = a.sell({p, g, n, from: 'car', now: T(t), wallet: w}); assert(r.ok); return r;};
+  buy('bashi', 'haixian', 6, 1); assert.deepEqual(sell('bashi', 'haixian', 1, 1).trips, []);   // 原地卖
+  buy('bashi', 'tieguanyin', 5, 1); const r1 = sell('sm', 'haixian', 3, 1); assert.deepEqual(r1.trips, []);
+  a = makeTradeCore(DATA, JSON.parse(JSON.stringify(a.S)));   // 中途存档再读
+  const r2 = sell('sm', 'tieguanyin', 2, 1); assert.equal(r2.trips.length, 1); const e = r2.trips[0]; assert.deepEqual([e.from, e.to, e.n], ['bashi', 'sm', 5]); assert(Math.abs(e.profit - r1.gain - r2.gain) <= 2);
+  a = makeTradeCore(DATA, JSON.parse(JSON.stringify(a.S))); assert.deepEqual(sell('sm', 'haixian', 2, 1).trips, []); assert.deepEqual(sell('airport', 'tieguanyin', 3, 1).trips, []);   // 同一批剩下的
+  assert.deepEqual(a.S.trip, {}); buy('bashi', 'haixian', 4, 2); assert.equal(sell('sm', 'haixian', 4, 2).trips.length, 1);   // 新的一批
+  buy('bashi', 'haixian', 4, 3); sell('sm', 'haixian', 2, 3); assert.deepEqual(sell('airport', 'haixian', 2, 3).trips, []);   // 分两处各 2 件不算
+  buy('bashi', 'haixian', 4, 4); assert(a.stash({p: 'sm', g: 'haixian', n: 4, from: 'car', now: T(4)}).ok); assert.equal(a.sellStored({p: 'sm', g: 'haixian', n: 4, now: T(5), wallet: w}).trips.length, 1);   // 寄存后再卖
+  a.S.car = [{g: 'haixian', n: 8, c: 22, t: T(5), at: 'bashi'}]; assert.equal(sell('sm', 'haixian', 8, 6).trips.length, 1);   // 旧存档里没有批号的货
+});
+
 // ---- 用真正的规则跑 300 天，每天 3 趟（一趟按现实 7 分钟），和 sim_trade.mjs 对照 ----
 function run(cap, mode, days = 300, seed = 41) {
   const a = makeTradeCore(DATA, blankState(seed)), w = purse(1e7); let r = seed, at = 'bashi', trips = 0; const R = () => (r = (r * 16807) % 2147483647) / 2147483647;
