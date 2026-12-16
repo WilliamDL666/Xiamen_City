@@ -78,6 +78,13 @@ function teamView(ctx, t, m) {
     eye.set(cx-(hero?1:5)*sign*zoom,(hero?5.8:7.1)*zoom,cz+12.5*zoom);
     target.set(cx+(hero?0:1.5)*sign,hero?1:.86,cz-(hero?0:2.1));
     m.charge=charge==null?0:Math.min(1,.2+(m.time-charge)*1.3);
+    // 先跟进扑救与网面回弹，再切到进球队员，避免进球瞬间丢掉足球。
+    if(scene && m.time-scene.start<.54){
+      const end=Math.sign(b.x),near=b.z>=0?1:-1;
+      const span=tight?1.48:1;
+      eye.set(end*(53-7.2*span),2.47*span,near*4.6*span);
+      target.set(end*52.9,1.01,b.z*.54);
+    }
     teams.draw(eye);disposePitch.update(m);
     root.localToWorld(eye);
     root.localToWorld(target);

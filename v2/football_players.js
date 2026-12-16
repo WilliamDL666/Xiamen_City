@@ -1,6 +1,8 @@
 import {makeAvatarParts} from './avatar_parts.js?v=969';
 import {figureMaterial} from './street_twin.js?v=969';
 
+import {courtMotion,setBase} from './court_motion.js?v=969';
+
 const {PI,abs,sin,cos,min,max,hypot}=Math;
 // 简化远景时只合并同一骨骼、相近颜色的顶点。保留完整的双骨权重和原法线。
 function distant(T,g){
@@ -28,23 +30,74 @@ function distant(T,g){
   return low;
 }
 
-function pose(body,p,m,hero){
+// 支撑腿屈膝时从骨长反算髋部高度，动作混合时脚不陷进草皮。
+function slide(r, left){
+  const s=Math.pow(Math.max(0,sin(PI*min(1,left/.66))),.65);
+  r.spine.rotation.set(-.69*s,-.42*s,.27*s);
+  r.head.rotation.x=.58*s;
+  let support=0;
+  for(let i=0;i<2;i++){
+    const a=i?-1.59*s:-1.94*s, b=i?.12*s:1.02*s;
+    r.legs[i].rotation.set(a,i?-.085*s:-.28*s,(i?1:-1)*.1*s);
+    r.knees[i].rotation.x=b;
+    r.feet[i].rotation.set(-(a+b)*(1-.68*s),(i?.24:-.36)*s,0);
+    support=max(support,-r.knees[i].position.y*cos(a)-r.feet[i].position.y*cos(a+b));
+    r.arms[i].rotation.set((i?-.91:.48)*s,0,(i?1:-1)*(.25+.64*s));
+    r.elbows[i].rotation.x=-(i?.71:.25)*s;
+  }
+  r.hips.position.y=.105+support;
+}
+function strikePose(r,phase,power,loading){
+  // 蓄力提踵、脚背触球、随球摆腿、收势。出球瞬间脚背在球后侧。
+  const sweep=loading?0:sin(PI*Math.pow(phase,.62));
+  const drive=loading?-power:(1-phase)*.38+sweep*.72;
+  setBase(r,.16+.16*Math.abs(drive),.071);
+  r.spine.rotation.set(.1-.19*drive,.58*drive,-.17*drive);
+  r.head.rotation.y-=.42*drive;
+  r.legs[1].rotation.set(loading?.57*power:-.66*(1-phase)-(.52+.51*power)*sweep,0,.045);
+  r.knees[1].rotation.x=loading?1.31*power:.12+.14*(1-sweep)+.48*sin(PI*phase)**3;
+  r.feet[1].rotation.set(loading?.47*power:.41*(1-phase),-.08,.08*drive);
+  r.arms[0].rotation.set(-.3+.63*drive,0,-.37-abs(drive));
+  r.arms[1].rotation.set(.14-.92*drive,0,.28+.51*abs(drive));
+  r.elbows[0].rotation.x=-.47;r.elbows[1].rotation.x=-.56;
+}
+
+function pose(body,p,m,hero,motion,palm){
   const {rig:r,pose:set}=body.userData;
   const speed=hypot(p.vx,p.vz),swing=min(1,speed/6),phase=p.run*.82;
   const goal=m.celebration, cheer=goal?.team===p.team, t=goal?m.time-goal.start:0;
-  const dive=goal?0:sin(PI*p.dive/.64), tilt=dive*(p.diveDir||1)*sin(p.yaw);
+  const missed=goal&&!cheer&&p.keeper&&abs(p.x-goal.ball.x)<12;
+  const side=missed?Math.sign(goal.ball.z-p.z||1):p.diveDir||1;
+  const yaw=missed?-Math.sign(goal.ball.x)*PI/2:p.yaw;
+  const dive=missed?sin(PI*min(1,(t+.135)/.8)):goal?0:sin(PI*p.dive/.64);
+  const tilt=dive*side*sin(yaw);
   const strike=goal?0:sin(PI*min(1,p.strike/.33));
   const hop=p.jump>0?sin(PI*min(1,p.jump/.47)):0;
   const jump=cheer?max(0,sin(t*6.6+(hero?0:p.no*.65)))*(hero?.54:.28):hop*.44;
-  body.position.set(p.x,.012+jump+dive*.33,p.z);
-  body.rotation.set(0,hero?.18*sin(5*t):p.yaw,tilt*1.32,'YXZ');
+  const height=missed?.24+.4*min(1,goal.ball.h/1.5):.33;
+  body.position.set(p.x,.012+jump+dive*height,p.z+(missed?side*.42*dive:0));
+  body.rotation.set(0,hero?.18*sin(5*t):yaw,tilt*1.32,'YXZ');
   if(!r)return;
-  set(cheer?'jump':goal||speed<.4?'idle':speed>5?'run':'walk',goal||speed<.4?m.time:phase,0);
+  const planted=goal||speed<.4||p.strike>0||(p===m.owner&&m.charge);
+  set(cheer?'jump':planted?'idle':speed>5?'run':'walk',planted?m.time:phase,0);
+  for(let i=0;i<2;i++)r.feet[i].rotation.y=r.feet[i].rotation.z=0;
   if(cheer){
     r.spine.rotation.z=.14*sin(t*7);
     for(const i of [0,1]){
       r.arms[i].rotation.z=(i?1:-1)*(2.26+.31*sin(9*t));
       r.elbows[i].rotation.x=-.52;
+    }
+    return;
+  }
+  if(missed&&dive>.01){
+    r.spine.rotation.x=.25*dive;
+    r.head.rotation.x=.05;
+    for(let i=0;i<2;i++){
+      const dir=i?1:-1;
+      r.arms[i].rotation.set(-.24*dive,0,dir*(.33+dive*(dir*tilt<0?2.72:2.36)));
+      r.elbows[i].rotation.x=-.32*dive;
+      r.legs[i].rotation.set((i?.29:-.43)*dive,0,dir*.24*dive);
+      r.knees[i].rotation.x=(i?.54:.94)*dive;
     }
     return;
   }
@@ -57,6 +110,7 @@ function pose(body,p,m,hero){
     for(const i of [0,1]){
       r.arms[i].rotation.set(-2.86,0,i?.26:-.26);
       r.elbows[i].rotation.x=-.86;
+      motion.reach({u:body.userData},i,palm.set(p.x+(i?1:-1)*cos(p.yaw)*.17,2.06,p.z-(i?1:-1)*sin(p.yaw)*.17));
     }
     return;
   }
@@ -73,52 +127,45 @@ function pose(body,p,m,hero){
   }
   if(p.keeper){
     const guard=p!==m.owner&&!dive&&abs(m.ball.x-p.x)<22;
-    if(guard){r.hips.position.y-=.09+.022*sin(m.time*8);r.spine.rotation.x=.15;r.spine.rotation.z=.085*sin(m.time*5)}
+    if(guard){
+      if(swing<.4)setBase(r,.44+.05*sin(m.time*8),.31);
+      r.spine.rotation.x=.19;r.spine.rotation.z=.085*sin(m.time*5);
+    }
     for(const i of [0,1]){
       const dir=i?1:-1;
-      if(guard){r.legs[i].rotation.x-=.32;r.knees[i].rotation.x+=.66;}
       r.arms[i].rotation.set(-.37-dive*.65,0,dir*(.52+2.17*dive));
       r.elbows[i].rotation.x=-.5;
+      if(dive>0&&m.owner===p){
+        r.legs[i].rotation.x+=dive*(i?.3:-.46);
+        r.knees[i].rotation.x+=dive*(i?.72:.37);
+        palm.set(m.ball.x+dir*.14*cos(p.yaw),m.ball.h+.205,m.ball.z-dir*.14*sin(p.yaw));
+        motion.reach({u:body.userData},i,palm,min(1,dive*1.8));
+      }
     }
   }
   if(p.spread>0){
     for(const i of [0,1])r.arms[i].rotation.set(0,0,i?1.44:-1.44);
   }
-  if(strike>0){
+  if(p.strike>0){
     if(p.action==='throw'){
       for(const i of [0,1])r.arms[i].rotation.set(-2.48+.91*strike,0,i?.3:-.3);
+    }else if(p.action==='tackle'){
+      slide(r,p.strike);
     }else{
-      const tackle=p.action==='tackle';
-      if(tackle){
-        r.hips.position.y-=.25*strike;
-        r.knees[0].rotation.x=1.06*strike;
-        body.rotation.z+=.31*strike;
-      }
-      r.spine.rotation.x+=(tackle?.32:-.21)*strike;
-      r.spine.rotation.y+=.52*strike;
-      r.arms[0].rotation.z-=strike;
-      r.arms[1].rotation.z+=strike*.62;
-      r.legs[1].rotation.x=-strike*(p.action==='shot'?1.55:1.12);
-      r.knees[1].rotation.x=.27*strike;
-      r.feet[1].rotation.x=.45*strike;
-      r.legs[0].rotation.x=tackle?-.71*strike:-.12;
-      if(!tackle)r.knees[0].rotation.x=.27;
+      strikePose(r,max(0,1-p.strike/.32),p.action==='shot'?p.power:.29,false);
     }
-  }else if(p===m.owner&&!p.keeper){
-    r.spine.rotation.x+=.085*swing;
-    if(m.charge){
-      const q=m.charge;
-      r.spine.rotation.y-=.48*q;r.spine.rotation.z+=.18*q;
-      r.legs[1].rotation.x=.48*q;r.knees[1].rotation.x=1.19*q;
-      r.arms[0].rotation.z-=.92*q;r.arms[1].rotation.z+=.62*q;
+  }else if(p===m.owner){
+    if(m.charge)strikePose(r,0,m.charge,true);
+    else {
+      r.spine.rotation.x+=.085*swing;
+      r.feet[0].rotation.y=.26;
     }
-    r.feet[0].rotation.y=.26;
   }
-  if(p!==m.owner)r.feet[0].rotation.y=0;
 }
 
 export function squads(ctx,root,m){
   const T=ctx.THREE, parts=makeAvatarParts(T),numbers=new Map();
+  const motion=courtMotion(T,root),palm=new T.Vector3();
   const plane=new T.PlaneGeometry(.257,.243);
   function jersey(p){
     const key=p.team*100+p.no;
@@ -133,14 +180,15 @@ export function squads(ctx,root,m){
     mat.userData.noToy=true;numbers.set(key,mat);return mat;
   }
   function build(p,i){
+    const custom=i===9?ctx.avatar?.get?.():null;
     const body=parts.build({
-      ...(i===9?ctx.avatar?.get?.():{
+      ...(custom||{
         hairStyle:['short','bun','curly','bob','short','ponytail'][i%6],face:i%2?'oval':'round',
         eyes:i%3?'round':'big',hairColor:['#2d2121','#4e352b','#20212c','#704124'][i%4],
         skin:['#ffd7b2','#c78b67','#f8ca9e','#ac7055','#eeb993'][i%5]
-      }),av:1,age:'adult',sit:false,hat:null,acc:null,glasses:null,bag:null,
-      top:'tee',topColor:p.keeper?(p.team?'#ffe42e':'#078fa2'):(p.team?'#fff7d8':'#ff561d'),
-      bottom:'sportshorts',bottomColor:'#162948',shoe:'sneaker',shoeColor:i%3?'#fff4db':'#193f62',
+      }),av:1,age:'adult',sit:false,hat:null,acc:null,bag:null,child:false,
+      top:'tee',topColor:custom?.topColor||(p.keeper?(p.team?'#ffe42e':'#078fa2'):(p.team?'#fff7d8':'#ff561d')),
+      bottom:'sportshorts',bottomColor:custom?.bottomColor||'#162948',shoe:'sneaker',shoeColor:custom?.shoeColor||(i%3?'#fff4db':'#193f62'),
     });
     const {inner,rig}=body.userData;
     let hi,lo,num,chest;
@@ -164,7 +212,7 @@ export function squads(ctx,root,m){
       chest=new T.Mesh(plane,num.material);chest.position.set(0,.214,.137);chest.scale.setScalar(.72);
       rig.spine.add(num,chest);
     }
-    body.scale.setScalar(1.105);
+    body.scale.set(custom?.w||1,custom?.k||1,custom?.w||1).multiplyScalar(1.105);
     root.add(body);
     return {body,hi,lo,inner,num,chest,keeper:p.keeper};
   }
@@ -191,7 +239,7 @@ export function squads(ctx,root,m){
           a.num.visible=a.chest.visible=near;
           if(near)a.num.material=a.chest.material=jersey(p);
         }
-        pose(a.body,p,m,hero);
+        pose(a.body,p,m,hero,motion,palm);
       });
     },
     close(){

@@ -287,6 +287,7 @@ export function match() {
     }
     p.action = kind === '界外球' ? 'throw' : type;
     p.strike = 0.32;
+    p.power = power;
     p.yaw = Math.atan2(ax, az);
     p.wait = 0.28;
     origin = kind;
@@ -299,7 +300,8 @@ export function match() {
     const q = m.owner;
     if (!q || q.team === p.team || m.restart || p.wait > 0 || immune > 0 || dist(p, q) > 2.15) return;
     p.action='tackle';
-    p.strike = 0.33;
+    p.strike = 0.66;
+    p.yaw = Math.atan2(q.x-p.x,q.z-p.z);
     p.wait = 0.8;
     const behind = (p.x - q.x) * Math.sin(q.yaw) + (p.z - q.z) * Math.cos(q.yaw) < -0.55;
     if (behind && dist(p, ball) > 1.35) {
@@ -342,6 +344,8 @@ export function match() {
     }
     if (dist(p, ball) < 1.65) {
       possess(p);
+      // 抢断者起身前不能再次被自动铲抢，留一个短步把球带离脚下。
+      immune = p.strike + 0.16;
       say('抢断', 0.68);
     }
   }
@@ -423,6 +427,15 @@ export function match() {
       if(p.jump>0){p.jump=Math.max(0,p.jump-dt);continue}
       if(p.dive>0){
         p.vx=p.vz=0;
+        continue;
+      }
+      // 触地滑行再起身，保持铲抢方向，避免静止在地上却向侧面平移。
+      if (p.action === 'tackle' && p.strike > 0) {
+        const slide = Math.max(0, p.strike - .18) * 5.7;
+        p.vx = Math.sin(p.yaw) * slide;
+        p.vz = Math.cos(p.yaw) * slide;
+        p.x = limit(p.x + p.vx * dt, 52.4);
+        p.z = limit(p.z + p.vz * dt, 33.9);
         continue;
       }
       if (!p.keeper && p === m.selected && input.sprint && input.press && own?.team === 1) p.spread = 0.38;

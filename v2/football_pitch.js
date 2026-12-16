@@ -1,3 +1,53 @@
+import {speedTrail} from './court_motion.js?v=969';
+
+// 沿球门后网织一张动态网格，冲击波从落点向外扩散，边缘固定。
+// 使用进球快照，回弹和落地只作用于转播，不干扰下一轮的判定坐标。
+function goalImpact(T,root){
+  const w=42,h=13,count=(w+1)*(h+1),geo=new T.BufferGeometry(),edges=[];
+  const pos=new T.BufferAttribute(new Float32Array(count*3),3);
+  pos.setUsage(T.DynamicDrawUsage);
+  for(let j=0;j<=h;j++)for(let i=0;i<=w;i++){
+    const n=j*(w+1)+i;
+    if(i<w)edges.push(n,n+1);
+    if(j<h)edges.push(n,n+w+1);
+  }
+  geo.setIndex(edges);geo.setAttribute('position',pos);
+  const mat=new T.LineBasicMaterial({color:0xfff7d1,transparent:true,depthWrite:false});
+  const net=new T.LineSegments(geo,mat);
+  net.visible=net.frustumCulled=false;
+  root.add(net);
+  let last,impactZ,impactY,start;
+  return sceneTime=>{
+    const {celebration:scene,time}=sceneTime;
+    net.visible=false;
+    if(!scene)return;
+    const b=scene.ball,t=time-scene.start;
+    if(last!==scene){
+      last=scene;
+      impactZ=b.z;
+      impactY=Math.min(1.98,b.h+.225);
+      start=Math.abs(b.x);
+    }
+    const sign=Math.sign(b.x);
+    const hit=Math.max(0,t-.11);
+    const bend=.67*Math.sin(24*hit)*Math.exp(-hit*5);
+    const travel=Math.min(1,t/.11);
+    b.x=sign*(start+(54.47-start)*travel+Math.max(0,bend)-Math.min(.93,hit*2.55));
+    b.h=Math.max(0,impactY-.225-4.9*hit*hit);
+    if(t<.07||t>.69)return;
+    net.visible=true;
+    mat.opacity=Math.min(.9,(t-.07)*15,(.69-t)*3);
+    for(let j=0;j<=h;j++)for(let i=0;i<=w;i++){
+      const z=7.32*i/w-3.66,y=1.98*j/h;
+      const d=Math.hypot(z-impactZ,y-impactY),age=hit-.075*d;
+      const edge=Math.min(1,i*.7,(w-i)*.7,j*.8,(h-j)*.8);
+      const impulse=age>0?Math.sin(24*age)*Math.exp(-5*age-d*.94)*edge:0;
+      pos.setXYZ(j*(w+1)+i,sign*(54.7+.67*impulse),y,z);
+    }
+    pos.needsUpdate=true;
+  };
+}
+
 // 比赛层与体育中心的草坪、球门、弯道看台同坐标。场外时不保留纹理和实例。
 export function venue(T,root) {
   let seed=802;
@@ -107,7 +157,15 @@ export function venue(T,root) {
   root.add(bits);bits.frustumCulled=false;
   for(let i=0;i<48;i++)bits.setColorAt(i,color.set(i%2?'#9bbe58':'#358952'));
   for(let i=0;i<108;i++)scraps.setColorAt(i,color.set(['#ff6414','#ffc02e','#34c8dd','#fff1c3'][i%4]));
+  const impact=goalImpact(T,root),trail=speedTrail(T,root,.104,0xff8736,.15);
+  const point=new T.Vector3();
+  let lastTime=0;
   function update(m){
+    impact(m);
+    const {ball}=m;
+    const flying=!m.owner&&!m.restart&&Math.hypot(ball.vx,ball.vz)>15.5;
+    trail.update(m.time-lastTime,point.set(ball.x,ball.h+.225,ball.z),flying?ball:null);
+    lastTime=m.time;
     const scene=m.celebration,t=m.time;
     clock.value=t;
     cheer.value=scene?Math.min(1,(t-scene.start)*5):0;
@@ -148,6 +206,6 @@ export function venue(T,root) {
       bits.instanceMatrix.needsUpdate=true;
     }
   }
-  const close=()=>{pitch.dispose();ad.dispose()};
+  const close=()=>{pitch.dispose();ad.dispose();trail.close()};
   close.update=update;return close;
 }
