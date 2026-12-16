@@ -1,4 +1,4 @@
-import { quad } from './drone.js?v=955';
+import { quad } from './drone.js?v=956';
 import * as T from 'three';
 // 沿岸有固定放飞点，纸鸢与牵线共用一个锚点，各条尾带分别随风起伏。
 const pi = Math.PI;
@@ -131,7 +131,7 @@ function kites(root, ctx) {
     [2260, 1430],
     [3065, 1680],
     [9005, -3060],
-    [-79, -3619],
+    [-111, -3750],   // 白鹭洲北侧草坪。原锚点在水湾中央，风筝线穿过雕像。
   ];
   let idx = -1,
     anchors = [];

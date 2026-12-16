@@ -1,9 +1,9 @@
-import {pearlTower} from './pearl_tower.js?v=955';
-import {huliMemorial} from './huli_memorial.js?v=955';
-import {artWorks} from './port_works.js?v=955';
-import {guanyin} from './guanyin.js?v=955';
-import {huangcuo} from './huangcuo.js?v=955';
-import {shoreline} from './tide_bank.js?v=955';
+import {pearlTower} from './pearl_tower.js?v=956';
+import {huliMemorial} from './huli_memorial.js?v=956';
+import {artWorks} from './port_works.js?v=956';
+import {guanyin} from './guanyin.js?v=956';
+import {huangcuo} from './huangcuo.js?v=956';
+import {shoreline} from './tide_bank.js?v=956';
 // ---------- 景色第 6 项（地编 2026-12-11）：帆船、渔船补点、筼筜湖白鹭、树随风摇 ----------
 // 已经有的不重复做：海上世界 / 鹭江的渔船和游艇（boats.js）、三处海面的海鸥白鹭和海豚（wildlife.js），都是生图建模 12-05 做的。
 // 这里补：
@@ -14,7 +14,7 @@ import {shoreline} from './tide_bank.js?v=955';
 //   · 树随风摇：城市里的树冠（city.js 的 leafMat / farLeafMat / palmLeaf，按颜色认）在顶点着色器里按高度摆动，越高摆得越多；
 //     风力跟天气走：晴 0.35、多云 0.5、阴 0.65、小雨 0.9、暴雨 2.2。只动树冠顶点（影子不跟着摇，看不出来）。
 // 对外：ctx.sceneryLife = {sails, fishers, egrets, wind()}
-import {loadVeh} from './tripo_veh.js?v=955';
+import {loadVeh} from './tripo_veh.js?v=956';
 
 export async function makeSceneryLife(ctx) {
   shoreline(ctx);
@@ -72,7 +72,7 @@ ip=instanceMatrix[3].xyz;
   // ---------------- 筼筜湖白鹭 ----------------
   const egrets = [];
   try {
-    const gl = await ctx.GL.loadAsync('../assets/bld/wildlife.glb?v=955'), src = gl.scene.getObjectByName('egret');
+    const gl = await ctx.GL.loadAsync('../assets/bld/wildlife.glb?v=956'), src = gl.scene.getObjectByName('egret');
     if (src) for (const [cx, cz, n] of [[906, -4620, 7], [266, -3977, 5]]) {
       const grp = new THREE.Group(); root.add(grp); const birds = [];
       let gy = 0; try {gy = Math.max(ctx.ground(cx, cz), 0);} catch (e) {}

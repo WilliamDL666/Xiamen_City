@@ -1,6 +1,6 @@
-import {palmDrive,plazaTree,fromSongen,newSquare} from './xmu_grounds.js?v=955';
+import {palmDrive,plazaTree,fromSongen,newSquare} from './xmu_grounds.js?v=956';
 // 思明校区。以现存 OSM 建筑和北向路网为锚点，地面逐点贴合 DEM。
-import {campusDetails} from './campus_yard.js?v=955';
+import {campusDetails} from './campus_yard.js?v=956';
 export function university(ctx){
   const A=ctx.atlas, land=ctx.grounds;
   const route=[
