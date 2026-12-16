@@ -412,7 +412,7 @@ export function basketball(mode, random = Math.random) {
     }
     const dunk = f.kind === 'dunk';
     if (dunk || f.kind === 'layup') {
-      const k = (dunk ? 0.74 : 0.52) * sin((min(1, u * 1.08) * PI) / 2);
+      const k = (dunk ? max(0, 1 - 0.49 / max(0.01, hypot(f.sx, f.sz))) : 0.52) * sin((min(1, u * 1.08) * PI) / 2);
       a.x = f.sx * (1 - k);
       a.z = f.sz * (1 - k);
       if (dunk && range(a) < 0.46) {
@@ -422,10 +422,14 @@ export function basketball(mode, random = Math.random) {
       }
     }
     const v = clamp((f.time - f.release) / (f.duration - f.release), 0, 1);
-    const h = dunk ? 3.14 : 2.08;
-    f.x = dunk ? a.x * (1 - u) : f.sx * (1 - v);
-    f.z = dunk ? a.z * (1 - u) : f.sz * (1 - v);
-    f.y = h + (2.97 - h) * v + 4 * v * (1 - v) * (dunk ? 0.055 : f.kind === 'layup' ? 0.75 : 1.55);
+    const h = dunk ? 3.205 : (f.handY ?? 2.3);
+    const miss = f.canScore ? 0 : 0.219 * v;
+    f.x = (dunk ? 0 : (f.handX ?? f.sx) * (1 - v)) + cos(f.angle) * miss;
+    f.z = (dunk ? 0 : (f.handZ ?? f.sz) * (1 - v)) + sin(f.angle) * miss;
+    f.y =
+      h +
+      (2.97 - h + (f.canScore ? 0 : 0.14)) * v +
+      4 * v * (1 - v) * (dunk ? 0 : f.kind === 'layup' ? 0.75 : 1.55);
     if (f.time < f.duration) return;
     f.x = 0;
     f.z = 0;

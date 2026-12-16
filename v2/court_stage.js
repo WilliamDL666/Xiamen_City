@@ -70,29 +70,32 @@ export function stage(ctx, h, game, badminton = false) {
       skin: ['#f8d8b2', '#f8cda8', '#b67858', '#e3b080', '#ffdccb', '#b87c50'][a.i],
       hairColor: ['#382923', '#442922', '#2c2020', '#5e3930', '#212535', '#352529'][a.i],
     };
+    const personal = !a.i ? ctx.avatar?.get() : a.i === 1 && game.mode === 'duel' && h.friend?.look;
     const body = toy.chibi({
-      ...(!a.i ? ctx.avatar?.get() : (a.i===1 && game.mode==='duel' && h.friend?.look) || looks),
+      ...(personal || looks),
       av: 1,
+      sit: false,
       top: badminton ? 'polo' : 'jersey',
-      topColor: team[a.team],
+      topColor: personal?.topColor || team[a.team],
       bottom: 'sportshorts',
-      bottomColor: badminton ? '#f3ebe2' : '#1a2e52',
+      bottomColor: personal?.bottomColor || (badminton ? '#f3ebe2' : '#1a2e52'),
       hat: null,
       acc: null,
       bag: null,
       shoe: 'hightop',
-      shoeColor: '#fff4e3',
+      shoeColor: personal?.shoeColor || '#fff4e3',
     });
     const u = body.userData;
     if (u.inner?.isSkinnedMesh) u.inner.material = figureMaterial(ctx, u.inner.material);
-    body.scale.setScalar(1.1);
+    body.scale.set(personal?.w || 1, personal?.k || 1, personal?.w || 1).multiplyScalar(1.1);
     root.add(body);
     const bone = (name) => u.inner?.skeleton?.getBoneByName(name);
     const hands = [bone('hand.L'), bone('hand.R')];
     const spine = bone('spine');
     if (spine) {
       const number = texture(96, 96, (q) => {
-        q.fillStyle = '#fffbec';
+        q.fillStyle =
+          personal?.topColor && new T.Color(personal.topColor).getHSL({}).l > 0.68 ? '#132744' : '#fffbec';
         q.font = '900 72px Arial';
         q.textAlign = 'center';
         q.fillText(a.number, 48, 72);
@@ -226,6 +229,7 @@ export function stage(ctx, h, game, badminton = false) {
       b.shadow.position.set(a.x, 0.013, a.z);
       b.shadow.scale.setScalar(1 + height * 0.25);
       u.pose?.(height > 0.01 ? 'jump' : speed > 2.9 ? 'run' : speed > 0.25 ? 'walk' : 'idle', a.stride);
+      if (u.rig) for (const hand of u.rig.hands) hand.rotation.set(0, 0, 0);
       if (b.spine) pose(a, b);
     }
     const a = game.selected;

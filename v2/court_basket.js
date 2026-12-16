@@ -1,3 +1,4 @@
+import { courtMotion, setBase, speedTrail } from './court_motion.js?v=969';
 import { stage } from './court_stage.js?v=969';
 import { basketball } from './court_basket_rules.js?v=969';
 
@@ -85,6 +86,55 @@ function surface(q, w, h) {
     }
   q.stroke();
 }
+// 网口固定在篮圈下方，球穿过时先拉长底部，再逐层回弹。
+function basketNet(T, s) {
+  const rows = 7,
+    n = 15,
+    positions = new T.BufferAttribute(new Float32Array(rows * n * 12), 3);
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position', positions);
+  const mat = new T.LineBasicMaterial({ color: 0xfffaf1, transparent: true, opacity: 0.88 });
+  mat.userData.noToy = true;
+  const net = new T.LineSegments(geometry, mat);
+  net.frustumCulled = false;
+  s.root.add(net);
+  let last = -1;
+  function update(f) {
+    const age = f?.scored ? f.time - f.duration : -1;
+    net.visible = age >= 0;
+    if (age < 0 && last === 0) return;
+    last = age < 0 ? 0 : 1;
+    const impulse = age < 0 ? 0 : sin(age * 19) * Math.exp(-age * 5);
+    let k = 0;
+    function point(j, i) {
+      const a = ((i + (j % 2) * 0.5) * PI * 2) / n,
+        v = j / rows;
+      const radius = 0.225 - 0.084 * v + 0.021 * v * v + 0.042 * impulse * v;
+      positions.setXYZ(
+        k++,
+        sin(a) * radius + 0.044 * v * impulse,
+        2.955 - 0.422 * v - 0.236 * v * v * impulse,
+        cos(a) * radius,
+      );
+    }
+    for (let j = 0; j < rows; j++)
+      for (let i = 0; i < n; i++) {
+        point(j, i);
+        point(j + 1, i);
+        point(j, i);
+        point(j + 1, i + (j % 2 ? 1 : -1));
+      }
+    positions.needsUpdate = true;
+  }
+  return {
+    update,
+    close() {
+      geometry.dispose();
+      mat.dispose();
+      net.removeFromParent();
+    },
+  };
+}
 export function makeBasket(ctx, h, mode) {
   const T = ctx.THREE,
     m = basketball(mode),
@@ -99,74 +149,127 @@ export function makeBasket(ctx, h, mode) {
   hoops.rotation.x = PI / 2;
   let cx = 0,
     cz = 6.4;
+  const { reach, local } = courtMotion(T, s.root),
+    touch = new T.Vector3();
+  const ribbon = speedTrail(T, s.root, 0.081, 0xff792b, 0.18),
+    net = basketNet(T, s);
   function pose(a, b) {
-    const r = b.u.arms,
-      e = b.forearm,
+    const r = b.u.rig,
       owner = a === m.holder;
+    const f = m.flight?.a === a ? m.flight : null;
+    const side = a.palm === 1 ? 1 : -1;
+    if (!r) return;
+    const lift = b.body.position.y;
+    const angle = b.body.rotation.y,
+      X = cos(angle),
+      Z = -sin(angle);
+    function grip(i, dx, dy, dz, amount = 1) {
+      touch.copy(palm);
+      touch.x += X * dx - Z * dz;
+      touch.z += Z * dx + X * dz;
+      touch.y += dy;
+      reach(b, i, touch, amount);
+    }
     if (a.raise > 0 || a.reach > 0) {
-      const f = 1 - a.jump / a.jumpTime;
-      b.spine.rotation.x = -0.1;
+      const t = 1 - a.jump / a.jumpTime,
+        high = sin(PI * t);
+      const dunk = a.finish === 'dunk' && !a.reach;
+      const lay = a.finish === 'layup' && !a.reach;
+      r.spine.rotation.x = dunk ? 0.22 * high : -0.105 * high;
+      r.spine.rotation.y = dunk ? -0.35 * high : 0.095 * high;
+      r.head.rotation.x = -0.3 * high;
+      const follow = T.MathUtils.smoothstep(t, 0.28, 0.66);
+      const relax = 1 - T.MathUtils.smoothstep(t, 0.72, 1);
       for (let i = 0; i < 2; i++) {
-        const out = a.finish === 'dunk' && !i && !a.reach;
-        r[i].rotation.set(
-          out ? -0.55 : -1.57 - min(1, f * 2.9) * (a.finish === 'dunk' ? 1.29 : 0.91),
-          0,
-          out ? 1.2 : i ? 0.14 : -0.14,
-        );
-        e[i].rotation.set(out ? -0.27 : -1.07 + min(1, f * 2.6) * 0.96, 0, 0);
+        const dir = i ? 1 : -1;
+        const free = (dunk || lay) && !i;
+        r.arms[i].rotation.set((free ? -0.48 : -2.73 + 0.6 * follow) * relax, 0, dir * (free ? 1.03 : 0.18));
+        r.elbows[i].rotation.set(free ? -0.6 : -0.17 - 0.22 * follow, 0, 0);
+        r.hands[i].rotation.x = -0.9 * follow * relax;
+        r.legs[i].rotation.set((i && (dunk || lay) ? -1.38 : i ? -0.37 : 0.23) * high, 0, dir * 0.12 * high);
+        r.knees[i].rotation.x = (dunk || lay ? (i ? 1.07 : 0.83) : 0.33) * high;
+        r.feet[i].rotation.x = 0.32 * high;
+      }
+      if (f && f.release) {
+        const progress = T.MathUtils.smoothstep(f.time, 0, f.release);
+        const hold = 1 - T.MathUtils.smoothstep(f.time, f.release, f.release + 0.115);
+        const height = (1.29 + progress * (dunk ? 0.425 : 0.45)) * b.body.scale.y + lift;
+        local(palm, b, 0.041 + 0.083 * progress, 0, 0.424 - 0.117 * progress);
+        palm.y = height;
+        if (dunk) {
+          const seal = T.MathUtils.smoothstep(f.time, 0.275, f.release);
+          palm.lerp(touch.set(0, 3.205, 0), seal);
+          grip(1, 0.072, -0.078, -0.094, hold);
+          if (f.time > f.release && t < 0.77) {
+            touch.set(-sin(angle) * 0.222, 2.972, -cos(angle) * 0.222);
+            reach(b, 1, touch, (1 - hold) * (1 - T.MathUtils.smoothstep(t, 0.63, 0.77)));
+          }
+        } else {
+          grip(1, 0.051, -0.118, -0.052, hold);
+          grip(0, -0.133, -0.04, 0, hold * (1 - follow));
+          if (f.time <= f.release) {
+            f.handX = palm.x;
+            f.handY = palm.y;
+            f.handZ = palm.z;
+          }
+        }
       }
     } else if (owner) {
       if (m.charge !== null) {
-        b.spine.rotation.x = 0.19;
-        for (let i = 0; i < 2; i++) {
-          r[i].rotation.set(-0.88 - m.charge * 0.24, 0, i ? -0.14 : 0.14);
-          e[i].rotation.x = -1.35;
-        }
+        const k = T.MathUtils.smoothstep(m.charge, 0, 0.58);
+        setBase(r, 0.34 + 0.27 * k, 0.17);
+        r.spine.rotation.x = 0.08 + 0.06 * k;
+        r.head.rotation.x = -0.31;
+        local(palm, b, 0.036, 1.03 + 0.31 * k, 0.513 - 0.074 * k);
+        grip(1, 0.066, -0.118, -0.024);
+        grip(0, -0.135, -0.022, -0.025);
       } else {
-        const i = +(a.palm === 1),
-          t = absBounce();
-        r[i].rotation.set(-0.28 - 0.39 * t, 0, a.palm * 0.54);
-        e[i].rotation.x = -0.1 - 0.69 * t;
+        const beat = Math.abs(sin(m.elapsed * 7.2)),
+          height = beat * (2 - beat);
+        const cross = a.fake > 0 ? 1 - 2 * T.MathUtils.smoothstep(a.fake, 0.29, 0.56) : 1;
+        const dx = side * (0.44 + 0.038 * height) * cross;
+        r.spine.rotation.x += 0.12;
+        r.spine.rotation.z = -0.056 * side;
+        r.head.rotation.x -= 0.07;
+        local(palm, b, dx, 0.89 + 0.135 * height, 0.174 + 0.185 * (1 - Math.abs(cross)));
+        const y = palm.y;
+        palm.y = 0.151 + (y - 0.151) * height;
+        const i = +(dx > 0);
+        touch.copy(palm);
+        touch.y = y + 0.11 - 0.135 * (1 - height);
+        reach(b, i, touch);
+        r.hands[i].rotation.x = -0.6 * height;
+        r.arms[1 - i].rotation.set(-0.61, 0, -0.75 * (i ? 1 : -1));
+        r.elbows[1 - i].rotation.x = -0.63;
       }
     } else if (a.pass > 0 || a.steal > 0) {
       for (let i = 0; i < 2; i++) {
-        r[i].rotation.set(-1.45, 0, i ? 0.08 : -0.08);
-        e[i].rotation.x = -0.1;
+        r.arms[i].rotation.set(-1.44, 0, (i ? 1 : -1) * 0.12);
+        r.elbows[i].rotation.set(-0.14, 0, 0);
       }
     } else if (a.team !== +!m.attack) {
+      if (hypot(a.vx, a.vz) < 0.55) setBase(r, 0.44, 0.27);
+      r.spine.rotation.x = 0.14;
       for (let i = 0; i < 2; i++) {
-        r[i].rotation.set(-0.7, 0, i ? 1.21 : -1.21);
-        e[i].rotation.x = -0.3;
+        r.arms[i].rotation.set(-0.91, 0, (i ? 1 : -1) * 1.09);
+        r.elbows[i].rotation.x = -0.61;
       }
     }
   }
-  const absBounce = () => Math.abs(sin(m.elapsed * 7.2));
   function draw(dt) {
     s.drawPlayers(dt, pose);
     const f = m.flight,
       a = m.holder || f?.a;
     if (a) {
-      const b = s.players[a.i],
-        hand = b.hands[a.palm === 1 ? 1 : 0];
-      if (hand) {
-        hand.getWorldPosition(palm);
-        s.root.worldToLocal(palm);
-        palm.y += 0.018;
-        palm.x += sin(b.body.rotation.y) * 0.12;
-        palm.z += cos(b.body.rotation.y) * 0.12;
-        if (m.holder && m.charge === null) palm.y = 0.15 + (palm.y - 0.15) * absBounce();
-        if (m.charge !== null) {
-          palm.x = a.x + sin(b.body.rotation.y) * 0.55;
-          palm.z = a.z + cos(b.body.rotation.y) * 0.55;
-        }
-      } else palm.set(a.x, 1.3, a.z);
-      ball.position.copy(palm);
-      if (f) {
-        const blend = f.release ? min(1, max(0, (f.time - f.release + 0.07) / 0.14)) : 1;
-        ball.position.lerp(f, blend);
-      }
+      const b = s.players[a.i];
+      if (!b.u.rig) palm.set(a.x, 1.3, a.z);
+      if (!f) ball.position.copy(palm);
+      else if (f.release && f.time <= f.release) ball.position.copy(palm);
+      else ball.position.copy(f);
       shadow.position.set(ball.position.x, 0.02, ball.position.z);
     }
+    ribbon.update(dt, ball.position, f && f.time > (f.release || 0) && !f.scored ? f : null);
+    net.update(f);
     ball.rotation.x -= dt * (m.flight ? 12 : 4);
     const k = 1 - Math.exp(-dt * 5);
     const focus = m.holder || m.selected;
@@ -195,12 +298,16 @@ export function makeBasket(ctx, h, mode) {
   return {
     m,
     draw,
-    close: s.close,
+    close() {
+      ribbon.close();
+      net.close();
+      s.close();
+    },
     stats() {
       const a = m.selected,
         free = mode === 'free',
         arc = mode === 'arc';
-      const text = free ? '自由练习' : arc ? '五点三分' : mode === 'duel' ? (h.friend?.name||'单挑') : '三对三';
+      const text = free ? '自由练习' : arc ? '五点三分' : mode === 'duel' ? h.friend?.name || '单挑' : '三对三';
       return {
         text,
         home: m.score[0],

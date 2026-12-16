@@ -255,6 +255,8 @@ export function badminton(mode, rand = Math.random) {
     if (oldZ * f.z <= 0 && !f.over) {
       f.over = true;
       if (f.y < 1.524) {
+        m.netHit = { x: f.x, t: m.elapsed, side: Math.sign(f.tz) };
+        m.netRelaxed = false;
         award(1 - f.a.team, '触网');
         return;
       }

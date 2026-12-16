@@ -1,3 +1,4 @@
+import { courtMotion, setBase, speedTrail } from './court_motion.js?v=969';
 import { stage } from './court_stage.js?v=969';
 import { badminton } from './court_shuttle_rules.js?v=969';
 const { PI, cos, sin, min, max, abs } = Math;
@@ -68,7 +69,26 @@ export function makeShuttle(ctx, h, mode) {
     q.fillRect(0, 0, w, 6);
     q.fillRect(0, h - 2, w, 2);
   });
-  const screen = s.panel(6.24, 0.77, 0, 1.15, 0, net);
+  const screen = s.mesh(
+    new T.PlaneGeometry(6.24, 0.77, 30, 6),
+    s.material({ map: net, transparent: true, side: T.DoubleSide }),
+    0,
+    1.15,
+  );
+  const grid = screen.geometry.attributes.position;
+  const kickNet = () => {
+    const hit = m.netHit,
+      t = hit ? m.elapsed - hit.t : 3;
+    if (t > 1.6 && m.netRelaxed) return;
+    for (let j = 0; j < grid.count; j++) {
+      const x = grid.getX(j),
+        dist = hit ? abs(hit.x - x) : 0;
+      const pull = t < 1.6 ? hit.side * 0.15 * sin(t * 28 - dist * 2.2) * Math.exp(-t * 3.8 - dist * 1.06) : 0;
+      grid.setZ(j, pull * (1 - (x / 3.12) ** 2));
+    }
+    grid.needsUpdate = true;
+    m.netRelaxed = t > 1.6;
+  };
   screen.material.depthWrite = false;
   const strings = s.texture(96, 124, (q, w, h) => {
     q.beginPath();
@@ -103,32 +123,92 @@ export function makeShuttle(ctx, h, mode) {
   const from = new T.Vector3(),
     to = new T.Vector3(),
     local = new T.Vector3();
+  const { local: locate, reach } = courtMotion(T, s.root);
+  const trail = speedTrail(T, s.root, 0.063, 0x00bde0, 0.142);
+  const wrist = new T.Vector3(),
+    contact = new T.Vector3();
+  const down = new T.Vector3(0, -1, 0),
+    axis = new T.Vector3(),
+    align = new T.Quaternion();
   function pose(a, b) {
-    const arm = b.u.arms[1],
-      elbow = b.forearm[1],
+    const r = b.u.rig,
+      arm = r.arms[1],
+      elbow = r.elbows[1],
       bat = rackets[a.i],
-      power = a.type === 'smash';
-    const progress = a.swing / (power ? 0.5 : 0.38),
-      hit = a.swing > 0;
-    const left = b.u.arms[0];
-    if (hit) {
-      const high = power || a.type === 'clear';
-      arm.rotation.set(high ? -1.03 - 1.65 * progress : -0.52 - progress * 0.8, -0.8 * (1 - progress), 0.3);
-      elbow.rotation.x = high ? -0.17 : -0.41;
-      left.rotation.set(-0.52, 0, -1.1);
-      b.spine.rotation.y = 0.58 * (0.5 - progress);
-      b.spine.rotation.x = 0.46 * (1 - progress);
-      bat.rotation.set(-0.12, 0, -0.18);
+      left = r.arms[0];
+    const f = m.flight,
+      power = a.type === 'smash',
+      high = power || a.type === 'clear',
+      flat = a.type === 'drive';
+    const swing = a.swing > 0,
+      stage = swing ? 1 - a.swing / (power ? 0.5 : 0.38) : 0;
+    const load = f && a.team !== f.a.team && !m.waiting ? max(0, 1 - Math.hypot(a.x - f.x, a.z - f.z) / 2.8) : 0;
+    const flightSide = f ? (f.x - a.x) * cos(b.body.rotation.y) - (f.z - a.z) * sin(b.body.rotation.y) : 0;
+    const across = flightSide < -0.17;
+    const speed = Math.hypot(a.vx, a.vz);
+    if (!swing && speed < 0.45) setBase(r, 0.32 + 0.18 * load, 0.22);
+    if (swing) {
+      const snap = T.MathUtils.smoothstep(stage, 0, 0.69),
+        settle = T.MathUtils.smoothstep(stage, 0.6, 1);
+      r.spine.rotation.y = 0.28 - (flat ? 0.91 : 0.73) * snap + 0.42 * settle;
+      r.spine.rotation.x = (power ? -0.19 : 0.12) + (power ? 0.65 : 0.24) * snap - 0.22 * settle;
+      r.head.rotation.x = -r.spine.rotation.x - 0.07;
+      r.spine.rotation.z = (power ? -0.25 : 0.1) * sin(PI * stage);
+      left.rotation.set(-1.14 + 0.83 * snap, 0, -0.87 - 0.42 * snap);
+      r.elbows[0].rotation.x = -0.52;
+      if (power) {
+        const hop = sin(PI * stage);
+        r.legs[0].rotation.x = -0.78 * hop;
+        r.knees[0].rotation.x = 1.08 * hop;
+        r.legs[1].rotation.x = 0.38 * hop;
+        r.knees[1].rotation.x = 0.67 * hop;
+        r.feet[1].rotation.x = 0.41 * hop;
+      }
+      arm.rotation.set(
+        (high ? -2.62 : flat ? -1.32 : -0.73) + (power ? 1.99 : high ? 1.42 : 0.18) * snap,
+        -1.11 * snap + 0.72 * settle,
+        0.41 - 0.55 * snap,
+      );
+      elbow.rotation.set(-0.23 - 0.53 * settle, 0, 0);
+      bat.rotation.set(high ? -0.42 + 0.91 * snap : -0.29 - 0.32 * snap, 0, -0.47 * snap);
+      if (f?.a === a && f.t < 0.15) {
+        // 先让手臂靠近击球点，再转动拍柄使拍面中心触球。
+        const weight = 1 - T.MathUtils.smoothstep(f.t, 0.03, 0.15);
+        contact.set(f.sx, f.sy, f.sz);
+        locate(wrist, b, 0.19, 1.11, 0);
+        axis.copy(contact).sub(wrist);
+        const d = axis.length();
+        axis.normalize();
+        wrist.addScaledVector(axis, T.MathUtils.clamp(d - 0.55, 0.12, 0.48));
+        reach(b, 1, wrist, weight);
+        bat.parent.updateWorldMatrix(true, false);
+        s.root.localToWorld(contact);
+        bat.parent.worldToLocal(contact);
+        align.setFromUnitVectors(down, contact.normalize());
+        bat.quaternion.slerp(align, weight);
+      }
     } else {
-      arm.rotation.set(-0.45, 0, 0.4);
-      elbow.rotation.x = -1.19;
-      bat.rotation.set(-0.54, 0, 0.66);
-      b.spine.rotation.x = 0.16;
-      left.rotation.set(-0.42, 0, -0.65);
+      const prep = (f?.y > 1.48 ? 1 : 0.4) * load;
+      r.spine.rotation.x = 0.16 + 0.09 * load;
+      r.spine.rotation.y = (across ? -0.56 : 0.38) * load;
+      r.head.rotation.x = f ? T.MathUtils.clamp((1.1 - f.y) * 0.19, -0.51, 0.19) : 0.06;
+      arm.rotation.set(-0.52 - 1.01 * prep, across ? -0.67 * load : 0.19 * load, 0.39 + 0.55 * prep);
+      elbow.rotation.x = -1.03 - 0.31 * prep;
+      bat.rotation.set(-0.68 - 0.23 * prep, 0, 0.35);
+      left.rotation.set(-0.42 - 0.75 * prep, 0, -0.65);
+      r.elbows[0].rotation.x = -0.56;
+      if (!f && a === m.server) {
+        locate(contact, b, -0.165, 0.97, 0.42);
+        reach(b, 0, contact);
+        arm.rotation.set(-0.23, 0, 0.61);
+        elbow.rotation.x = -0.48;
+        bat.rotation.set(-0.58, 0, -0.8);
+      }
     }
   }
   function draw(dt) {
     s.drawPlayers(dt, pose);
+    kickNet();
     const f = m.flight;
     if (f) {
       const a = f.a;
@@ -146,10 +226,11 @@ export function makeShuttle(ctx, h, mode) {
       target.scale.setScalar(1 + 0.14 * sin(m.elapsed * 11));
     } else {
       const a = m.server;
-      bird.position.set(a.x + (a.team ? 0.29 : -0.29), 1.02, a.z + (a.team ? 0.4 : -0.4));
+      locate(bird.position, s.players[a.i], -0.17, 0.99, 0.465);
       bird.rotation.set(0, 0, 0);
       target.visible = false;
     }
+    trail.update(dt, bird.position, !m.waiting && f?.type === 'smash' ? f : null);
     dot.position.set(bird.position.x, 0.014, bird.position.z);
     for (let i = 0; i < ribbon.length; i++) {
       const b = ribbon[i];
@@ -201,5 +282,13 @@ export function makeShuttle(ctx, h, mode) {
         '回击 ' + m.returns + ' 次　跳杀 ' + m.smashes + ' 次' + (training ? '' : '　最长 ' + m.longest + ' 拍'),
     };
   }
-  return { m, draw, close: s.close, stats };
+  return {
+    m,
+    draw,
+    close() {
+      trail.close();
+      s.close();
+    },
+    stats,
+  };
 }
