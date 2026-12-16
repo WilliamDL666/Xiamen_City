@@ -22,5 +22,37 @@ check('车位在路边且有入口，不把设施摆到车道中央',()=>{const 
 check('被围楼块/海面/全部碰撞拒绝规划，不能伪造可达站',()=>{for(const c of [Object.assign(context(),{ground:()=>-5}),Object.assign(context(),{blocked:()=>true})])assert.equal(planStation(c,{x:0,z:14}),null);const b=[{p:[[-200,-200],[200,-200],[200,200],[-200,200]]}];assert.equal(planStation(context(),{x:0,z:14},b),null);});
 check('遇到店铺建筑避让后选择外侧空地，整条通道不穿楼',()=>{const b=[{p:[[-5,9],[5,9],[5,22],[-5,22]]}],p=planStation(context(),{x:0,z:14},b);assert(p);assert(Math.abs(p.x)>5||p.z>22||p.z<9);assert(p.offset>0);});
 check('整车探测挡住护栏时拒绝，探测标志始终打开',()=>{const c=context();let probes=0;c.drive={lastHit:'rail',hit(x,z,yaw,y,probe){assert.deepEqual(probe,{hl:3,hw:1.25});probes++;return true;}};assert.equal(planStation(c,{x:0,z:14}),null);assert(probes>0);});
-check('真实驾驶碰撞函数：普通叫车不抛错、探测尺寸生效且不刹停街车',()=>{const source=readFileSync(new URL('../../v2/drive.js',import.meta.url),'utf8'),body=source.slice(source.indexOf('  const corners ='),source.indexOf('  // ---- 脱困'));let box;const npc={x:0,z:0,yaw:0,v:5},ctx={blocked:()=>false,railBox:b=>{box=b;return false;},traffic:{cars:[npc]}};const hit=new Function('ctx',"const V={hl:1.7,hw:.84},ground=()=>2,veh='car';"+body+';return hit;')(ctx);assert.equal(hit(100,100,0,2),false);assert(Math.abs(Math.max(...box.map(p=>p[1]))-Math.min(...box.map(p=>p[1]))-3.4)<1e-9);hit(100,100,0,2,{hl:3,hw:1.25});assert.equal(Math.max(...box.map(p=>p[1]))-Math.min(...box.map(p=>p[1])),6);assert.equal(Math.max(...box.map(p=>p[0]))-Math.min(...box.map(p=>p[0])),2.5);assert.equal(hit(0,0,0,2,{hl:3,hw:1.25}),true);assert.equal(npc.v,5);assert.equal(hit(0,0,0,2),true);assert.equal(npc.v,0);});
+check('真实驾驶碰撞函数：普通叫车不抛错、探测尺寸生效且不刹停街车',()=>{
+  const source=readFileSync(new URL('../../v2/drive.js',import.meta.url),'utf8');
+  // 只载入矩形几何与命中判定。两者之间还有车损服务的初始化，依赖整套驾驶场景。
+  const corners=source.match(/^  const corners = .+$/m)?.[0];
+  const collision=source.match(/^  function hit\([\s\S]*?^  \}$/m)?.[0];
+  assert(corners&&collision,'未能从 drive.js 读取碰撞函数');
+  let box;
+  const npc={x:0,z:0,yaw:0,v:5};
+  const ctx={blocked:()=>false,railBox:b=>{box=b;return false;},traffic:{cars:[npc]}};
+  const {hit,contact}=new Function('ctx',[
+    "const V={hl:1.7,hw:.84},ground=()=>2,veh='car';let lastHit='',point=null;",
+    corners,collision,'return {hit,contact:()=>point};'
+  ].join('\n'))(ctx);
+  const span=i=>Math.max(...box.map(p=>p[i]))-Math.min(...box.map(p=>p[i]));
+  assert.equal(hit(100,100,0,2),false);
+  assert(Math.abs(span(1)-3.4)<1e-9);
+  assert(Math.abs(span(0)-1.68)<1e-9);
+  assert.equal(hit(100,100,0,2,{hl:3,hw:1.25}),false);
+  assert.equal(span(1),6);
+  assert.equal(span(0),2.5);
+  // 选址、静态重叠查询和试探性扫掠只读，不得干预交通或留下车损接触点。
+  assert.equal(hit(0,0,0,2,{hl:3,hw:1.25}),true);
+  assert.equal(npc.v,5);
+  assert.equal(hit(0,0,0,2),true);
+  assert.equal(npc.v,5);
+  assert.equal(hit(0,0,0,2,true,true),true);
+  assert.equal(npc.v,5);
+  assert.equal(contact(),null);
+  // drive.update 真正移动车身时传入 probe=false、swept=true。
+  assert.equal(hit(0,0,0,2,false,true),true);
+  assert.equal(npc.v,0);
+  assert.equal(contact().other,5);
+});
 console.log(JSON.stringify({passed:checks.length,checks},null,2));
