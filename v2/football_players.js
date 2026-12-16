@@ -34,7 +34,8 @@ function pose(body,p,m,hero){
   const goal=m.celebration, cheer=goal?.team===p.team, t=goal?m.time-goal.start:0;
   const dive=goal?0:sin(PI*p.dive/.64), tilt=dive*(p.diveDir||1)*sin(p.yaw);
   const strike=goal?0:sin(PI*min(1,p.strike/.33));
-  const jump=cheer?max(0,sin(t*6.6+(hero?0:p.no*.65)))*(hero?.54:.28):0;
+  const hop=p.jump>0?sin(PI*min(1,p.jump/.47)):0;
+  const jump=cheer?max(0,sin(t*6.6+(hero?0:p.no*.65)))*(hero?.54:.28):hop*.44;
   body.position.set(p.x,.012+jump+dive*.33,p.z);
   body.rotation.set(0,hero?.18*sin(5*t):p.yaw,tilt*1.32,'YXZ');
   if(!r)return;
@@ -51,9 +52,28 @@ function pose(body,p,m,hero){
   const toward=Math.atan2(m.ball.x-p.x,m.ball.z-p.z)-p.yaw;
   r.head.rotation.y=max(-.58,min(.58,Math.atan2(sin(toward),cos(toward))))*.75;
   r.head.rotation.x+=p===m.owner?.18:-min(.19,m.ball.h*.07);
+  if(p===m.owner&&m.restart?.kind==='界外球'){
+    r.spine.rotation.x=-.19;
+    for(const i of [0,1]){
+      r.arms[i].rotation.set(-2.86,0,i?.26:-.26);
+      r.elbows[i].rotation.x=-.86;
+    }
+    return;
+  }
+  if(p.wall&&(p.jump>0||m.restart)){
+    r.head.rotation.x=.13;
+    r.hips.position.y-=.045*(1-hop);
+    for(const i of [0,1]){
+      r.arms[i].rotation.set(-.51,0,i?-.32:.32);
+      r.elbows[i].rotation.x=-.22;
+      r.legs[i].rotation.x=-.21-.28*hop;
+      r.knees[i].rotation.x=.41+.57*hop;
+    }
+    return;
+  }
   if(p.keeper){
     const guard=p!==m.owner&&!dive&&abs(m.ball.x-p.x)<22;
-    if(guard)r.hips.position.y-=.09;
+    if(guard){r.hips.position.y-=.09+.022*sin(m.time*8);r.spine.rotation.x=.15;r.spine.rotation.z=.085*sin(m.time*5)}
     for(const i of [0,1]){
       const dir=i?1:-1;
       if(guard){r.legs[i].rotation.x-=.32;r.knees[i].rotation.x+=.66;}
@@ -69,6 +89,11 @@ function pose(body,p,m,hero){
       for(const i of [0,1])r.arms[i].rotation.set(-2.48+.91*strike,0,i?.3:-.3);
     }else{
       const tackle=p.action==='tackle';
+      if(tackle){
+        r.hips.position.y-=.25*strike;
+        r.knees[0].rotation.x=1.06*strike;
+        body.rotation.z+=.31*strike;
+      }
       r.spine.rotation.x+=(tackle?.32:-.21)*strike;
       r.spine.rotation.y+=.52*strike;
       r.arms[0].rotation.z-=strike;
@@ -76,11 +101,17 @@ function pose(body,p,m,hero){
       r.legs[1].rotation.x=-strike*(p.action==='shot'?1.55:1.12);
       r.knees[1].rotation.x=.27*strike;
       r.feet[1].rotation.x=.45*strike;
-      r.legs[0].rotation.x=-.12;
-      r.knees[0].rotation.x=.27;
+      r.legs[0].rotation.x=tackle?-.71*strike:-.12;
+      if(!tackle)r.knees[0].rotation.x=.27;
     }
   }else if(p===m.owner&&!p.keeper){
     r.spine.rotation.x+=.085*swing;
+    if(m.charge){
+      const q=m.charge;
+      r.spine.rotation.y-=.48*q;r.spine.rotation.z+=.18*q;
+      r.legs[1].rotation.x=.48*q;r.knees[1].rotation.x=1.19*q;
+      r.arms[0].rotation.z-=.92*q;r.arms[1].rotation.z+=.62*q;
+    }
     r.feet[0].rotation.y=.26;
   }
   if(p!==m.owner)r.feet[0].rotation.y=0;

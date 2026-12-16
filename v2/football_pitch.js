@@ -77,5 +77,77 @@ export function venue(T,root) {
     tmp.updateMatrix();crowd.setMatrixAt(n,tmp.matrix);crowd.setColorAt(n++,color.set(rand()>.3?'#422c2a':'#c9875e'));
   }
   crowd.count=n;root.add(crowd);
-  return ()=>{pitch.dispose();ad.dispose()};
+  const clock={value:0},cheer={value:0};
+  crowd.material.onBeforeCompile=s=>{
+    Object.assign(s.uniforms,{gameTime:clock,cheering:cheer});
+    s.vertexShader='uniform float gameTime,cheering;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+      float row=instanceMatrix[3].x*.22+instanceMatrix[3].z*.37;
+      float hop=max(0.,sin(row+gameTime*6.));
+      transformed.y+=(.036*sin(row+gameTime*2.)+.38*hop*cheering)/max(.1,instanceMatrix[1].y);`);
+  };
+  // 四角旗面从杆顶往外传递波纹。
+  const poles=new T.InstancedMesh(new T.CylinderGeometry(.027,.031,1.65,7),new T.MeshStandardMaterial({color:'#fbf3db'}),4);
+  const pennants=[];
+  for(const x of [-52.5,52.5])for(const z of [-34,34]){
+    tmp.position.set(x,.82,z);tmp.scale.setScalar(1);tmp.updateMatrix();
+    poles.setMatrixAt(pennants.length,tmp.matrix);
+    const flag=new T.Mesh(new T.PlaneGeometry(.58,.39,12,3).translate(.29,0,0),
+      new T.MeshStandardMaterial({color:x<0?'#ff6721':'#ffcd34',side:T.DoubleSide}));
+    flag.position.set(x,1.44,z);
+    flag.rotation.y=x<0?2.6:-.57;
+    pennants.push(flag);root.add(flag);
+  }
+  root.add(poles);
+  const scraps=new T.InstancedMesh(new T.PlaneGeometry(.065,.14),new T.MeshBasicMaterial({side:T.DoubleSide}),108);
+  root.add(scraps);scraps.frustumCulled=false;
+  const stream=Array.from({length:108},(_,i)=>({
+    u:rand(),v:rand(),az:rand()*2*Math.PI,lag:rand()*.44,side:i%2?1:-1
+  }));
+  const bits=new T.InstancedMesh(new T.TetrahedronGeometry(.027),new T.MeshBasicMaterial(),48);
+  root.add(bits);bits.frustumCulled=false;
+  for(let i=0;i<48;i++)bits.setColorAt(i,color.set(i%2?'#9bbe58':'#358952'));
+  for(let i=0;i<108;i++)scraps.setColorAt(i,color.set(['#ff6414','#ffc02e','#34c8dd','#fff1c3'][i%4]));
+  function update(m){
+    const scene=m.celebration,t=m.time;
+    clock.value=t;
+    cheer.value=scene?Math.min(1,(t-scene.start)*5):0;
+    for(const flag of pennants){
+      const pos=flag.geometry.attributes.position;
+      for(let i=0;i<pos.count;i++){
+        const x=pos.getX(i);
+        pos.setZ(i,x*(.22*Math.sin(11*x-t*6)+.082*Math.sin(19*x-t*7)));
+      }
+      pos.needsUpdate=true;
+    }
+    scraps.count=bits.count=0;
+    if(scene){
+      const p=scene.players[scene.index];
+      for(const k of stream){
+        const a=t-scene.start-k.lag;
+        if(a<0)continue;
+        const y=.24+(4.85+3.4*k.u)*a-4.25*a*a;
+        if(y<.02)continue;
+        tmp.position.set(p.x+k.side*(2.2-a*(.62+k.v*1.67)),y,p.z+Math.cos(k.az)*1.38);
+        tmp.rotation.set(k.az+7*a,4*a,k.u+9*a);tmp.updateMatrix();
+        scraps.setMatrixAt(scraps.count++,tmp.matrix);
+      }
+      scraps.instanceMatrix.needsUpdate=true;
+    }else{
+      for(const p of m.players){
+        if(p.red||p.keeper||Math.hypot(p.x-m.ball.x,p.z-m.ball.z)>13)continue;
+        const fast=Math.hypot(p.vx,p.vz)>7.45;
+        if(!fast&&!p.strike)continue;
+        for(let i=0;i<(p.strike?14:5)&&bits.count<48;i++){
+          const k=stream[i],a=(t*3.45+k.v)%1,trail=.23+a*(fast?.91:.34);
+          tmp.position.set(p.x-Math.sin(p.yaw)*trail+.29*Math.cos(k.az),
+            .045+Math.sin(a*Math.PI)*(.1+.21*k.u),p.z-Math.cos(p.yaw)*trail+.27*Math.sin(k.az));
+          tmp.rotation.set(k.az+t*7,t*3,k.u+t*4);tmp.updateMatrix();
+          bits.setMatrixAt(bits.count++,tmp.matrix);
+        }
+      }
+      bits.instanceMatrix.needsUpdate=true;
+    }
+  }
+  const close=()=>{pitch.dispose();ad.dispose()};
+  close.update=update;return close;
 }

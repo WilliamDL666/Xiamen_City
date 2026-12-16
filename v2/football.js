@@ -1,3 +1,4 @@
+import {matchAudio} from './football_audio.js?v=969';
 import {squads} from './football_players.js?v=969';
 import {venue} from './football_pitch.js?v=969';
 import { match } from './football_rules.js?v=969';
@@ -75,14 +76,16 @@ function teamView(ctx, t, m) {
     const sign=m.half===1?1:-1;
     eye.set(cx-(hero?1:5)*sign*zoom,(hero?5.8:7.1)*zoom,cz+12.5*zoom);
     target.set(cx+(hero?0:1.5)*sign,hero?1:.86,cz-(hero?0:2.1));
-    teams.draw(eye);
+    m.charge=charge==null?0:Math.min(1,.2+(m.time-charge)*1.3);
+    teams.draw(eye);disposePitch.update(m);
     root.localToWorld(eye);
     root.localToWorld(target);
     camera.position.copy(eye);camera.lookAt(target);
     const desired=tight?68:53;
     if(camera.fov!==desired){camera.fov=desired;camera.updateProjectionMatrix()}
 
-    ball.position.set(b.x,b.h+.225,b.z);
+    if(!scene&&m.restart?.kind==='界外球')ball.position.set(m.owner.x,2.11,m.owner.z);
+    else ball.position.set(b.x,b.h+.225,b.z);
     ball.rotation.x+=(b.vz||m.owner?.vz||0)*dt*4;
     ball.rotation.z-=(b.vx||m.owner?.vx||0)*dt*4;
     part(flat,dark,b.x,.015,b.z,.22,1,.22);
@@ -189,7 +192,7 @@ strong{background:#122840;font-size:21px;letter-spacing:1px}
 <canvas width="154" height="100"></canvas><div class="pad"><div></div></div>
 <div class="actions"><button class="btn" data-k="KeyQ">切人</button><button class="btn" data-k="ShiftLeft">冲刺</button><button class="btn" data-k="KeyJ">传球</button><button class="btn" data-k="KeyK">射门</button><button class="btn" data-k="KeyI">直塞</button><button class="btn" data-k="KeyZ">换人</button></div><div hidden class="result"></div>`;
 export function football(ctx, pitch, done) {
-  const m = match(),
+  const sound=matchAudio(ctx),m = match(sound.cue),
     view = teamView(ctx, pitch, m),
     host = document.createElement('div'),
     r = host.attachShadow({ mode: 'open' });
@@ -301,7 +304,7 @@ export function football(ctx, pitch, done) {
   function exit() {
     if (closed) return;
     closed = true;
-    abort.abort();
+    abort.abort();sound.close();
     view.close();
     host.remove();hide.remove();
     ctx.cutscene = null;
@@ -319,7 +322,8 @@ export function football(ctx, pitch, done) {
       if (el.textContent !== v) el.textContent = v;
     };
     label('strong', m.goals.join(' : '));
-    find('.stat').hidden=!!m.celebration;
+    find('.stat').hidden=!!m.celebration||m.end;
+    find('.actions').hidden=find('.pad').hidden=!!m.celebration||m.end;
     find('.stat').classList.toggle('charging',charge!=null);
     find('.help').hidden=m.time>8||!!m.celebration;
     label(
@@ -331,7 +335,7 @@ export function football(ctx, pitch, done) {
     );
     label(
       '.stat span',
-      player.no + (player.yellow ? ' 号 🟨 · ' : ' 号 · ') + (charge != null ? '蓄力' : attack ? '进攻' : '防守'),
+      player.no + (player.yellow ? ' 号 🟨 · ' : ' 号 · ') + (charge != null ? '蓄力' : attack ? '进攻' : !m.owner&&m.lastTeam===0 ? '接应' : '防守'),
     );
     find('i').style.width =
       100 * (charge != null ? Math.min(1, 0.2 + (m.time - charge) * 1.3) : player.energy) + '%';
@@ -373,6 +377,7 @@ export function football(ctx, pitch, done) {
       hudAt = m.time;
     }
     if (m.end) {
+      sound.cue('end');
       const panel = find('.result');
       panel.hidden = false;
       panel.innerHTML =
@@ -389,6 +394,7 @@ export function football(ctx, pitch, done) {
     }
   };
   ctx.cutscene.focusCamera=true;
+  sound.cue('whistle');
   view.draw(1,input,wide,charge);
   update();
 }
