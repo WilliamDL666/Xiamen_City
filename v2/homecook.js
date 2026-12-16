@@ -200,7 +200,8 @@ export function openHomeCook(opts = {}) {
   if (!lesson && opts.beforeStart && !opts.beforeStart()) {opts.onClose?.(); return;}
   const dishId = DISHES[opts.dish] ? opts.dish : 'squid';
   const baseDish = withActions(dishId,DISHES[dishId]), dish = dishId === 'fish' && opts.fishName ? {...baseDish, name: '清蒸' + opts.fishName, steps: baseDish.steps.map(st => ({...st, t: st.t.replaceAll('鲳鱼', opts.fishName), name: st.name === '鲳鱼' ? opts.fishName : st.name}))} : baseDish, scene = !!opts.scene;
-  const fresh = freshKitchen(dishId==='fish' ? opts.fishId || (opts.fishName === '鲈鱼' ? 'luyu' : 'pomfret') : null,dishId,()=>loadPan(dishId));
+  const fishId=dishId==='fish' ? opts.fishId || (opts.fishName === '鲈鱼' ? 'luyu' : 'pomfret') : null;
+  const fresh = freshKitchen(fishId,dishId,()=>loadPan(dishId));
   const isBass = opts.fishName === '鲈鱼';
   const ingName = {...ING_NAME, egg:'蛋液', aromatics:({greens:'蒜末',shrimp:'姜片',fish:'葱姜'})[dishId] || '葱姜蒜', fish: opts.fishName || ING_NAME.fish};
   const toast = typeof opts.toast === 'function' ? opts.toast : null;
@@ -323,7 +324,7 @@ export function openHomeCook(opts = {}) {
       LAY.meter = rect(W*.28,H*.91,W*.44,Math.max(38,H*.06));
       LAY.action = rect(W*.755,H*.894,W*.19,Math.max(42,H*.077));
     }
-    if (focus && !dip && (closePan || step==='season') && stage===undefined) stage=cookStage(window.__v2?.ctx?.THREE,dishId,fresh);
+    if (focus && !dip && (closePan || step==='season') && stage===undefined) stage=cookStage(window.__v2?.ctx?.THREE,dishId,fishId);
     LAY.hero=null;
     if (focus && !dip && stage && (closePan || step==='season')) {
       const R=Math.min(W*.199,H*.342), cx=W*.488, cy=H*.48;
