@@ -1,3 +1,4 @@
+import {gauge,ribbon,classicKitchen} from './service_gauge.js?v=970';
 import {grip,wisps} from './kitchen_touch.js';
 // v2/tea.js
 // 帝景苑顶楼茶桌的「功夫茶」小游戏：独立 Canvas 2D 实现，只用浏览器自带能力，不 import 项目里任何文件。
@@ -779,7 +780,15 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
         grip(ctx,p.x+68,p.y+8,54);grip(ctx,p.x-25,p.y-42,45,.4,true);
       }
     }
-    drawGauges(); kfx.draw(ctx);
+    drawGauges();
+    if(!classicKitchen&&S.phase!=='over'){
+      ribbon(ctx,450,9,474,STEPS.map(st=>st.name),S.step+(S.phase==='pause'?1:0));
+      if(S.step>=3)for(let i=0;i<3;i++){
+        const t=S.step===3?S.fills[i]:S.drops[i]/3;
+        gauge(ctx,CUPS[i].x-35,CUPS[i].y+45,70,9,t,{target:S.step===3?[.75,.85]:[.96,1],alert:t>(S.step===3?.85:1)});
+      }
+    }
+    kfx.draw(ctx);
   }
   // ---- 关闭：所有东西一次清干净 ----
   function close(mode) {                                          // 'quit' 中途退出 / 'leave' 结束离开 / 'silent' 外部关闭
