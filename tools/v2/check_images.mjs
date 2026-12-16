@@ -81,6 +81,7 @@ series(
   'item_art.life',
 );
 const objectValues = (n, re) => Array.from(block(n, re).matchAll(/:\s*['"]([^'"]+)['"]/g), (m) => m[1]);
+series('menu/seat/*.webp', ['burger','cake','cup','dimsum','grill','pot','soup','steak','sushi'], 'dining');
 series('menu/*', objectValues('item_art', /const dishes\s*=\s*\{([\s\S]*?)\};/), 'item_art.dishes');
 series('fish/fish_*.webp', objectValues('item_art', /const fish\s*=\s*\{([\s\S]*?)\};/), 'item_art.fish');
 series('food_hd/*.webp', objectValues('item_art', /const foodNames\s*=\s*\{([\s\S]*?)\};/), 'item_art.foodNames');

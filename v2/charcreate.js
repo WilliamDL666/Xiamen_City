@@ -181,7 +181,7 @@ ${first ? '<span class="cc-steps"><i class="s1 on">① 捏脸换装</i><i class=
       setTimeout(() => {try {inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);} catch (e) {}}, 30);
     } else {
       main.innerHTML = `<div class="cc-grp"><button class="${grp === 'face' ? 'on' : ''}" data-cc="grp" data-k="face">捏脸</button><button class="${grp === 'wear' ? 'on' : ''}" data-cc="grp" data-k="wear">换装</button>${first ? '' : '<button data-cc="grp" data-k="name">名字</button>'}</div>
-<div class="cc-cats">${CATS[grp].map(([k, n, ic]) => `<button class="${cat === k ? 'on' : ''}" data-cc="cat" data-k="${k}"><img src="../assets/ui/cc/${k==='styles'?'body':k}.png" width="22" height="22" style="vertical-align:middle;object-fit:contain;pointer-events:none" alt=""> ${n}</button>`).join('')}</div><div class="cc-body">${bodyHTML()}</div>`;
+<div class="cc-cats">${CATS[grp].map(([k, n, ic]) => `<button class="${cat === k ? 'on' : ''}" data-cc="cat" data-k="${k}"><img src="../assets/ui/cc/${k}.png" width="22" height="22" style="vertical-align:middle;object-fit:contain;pointer-events:none" alt=""> ${n}</button>`).join('')}</div><div class="cc-body">${bodyHTML()}</div>`;
     }
     aimK = step === 2 || cat === 'name' ? 'full' : grp === 'face' && !['hairStyle', 'body'].includes(cat) ? 'face' : 'full';
     footer();
