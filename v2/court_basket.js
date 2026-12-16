@@ -1,6 +1,6 @@
-import { courtMotion, setBase, speedTrail } from './court_motion.js?v=969';
-import { stage } from './court_stage.js?v=969';
-import { basketball } from './court_basket_rules.js?v=969';
+import { courtMotion, setBase, speedTrail } from './court_motion.js?v=970';
+import { stage } from './court_stage.js?v=970';
+import { basketball } from './court_basket_rules.js?v=970';
 
 const { PI, sin, cos, hypot, min, max } = Math;
 function deck(q, w, h) {

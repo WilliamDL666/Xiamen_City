@@ -1,9 +1,9 @@
 // 房间布置与互动。入口、台阶、室内碰撞见 campus_rooms.js。
-import {campusRooms} from './campus_rooms.js?v=969';
+import {campusRooms} from './campus_rooms.js?v=970';
 
-import {addStudy,campusEdge,secondaryStudy} from './academy.js?v=969';
+import {addStudy,campusEdge,secondaryStudy} from './academy.js?v=970';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=969';
+import {makeFolk} from './toyfolk.js?v=970';
 
 const FONT = '"PingFang SC","Microsoft YaHei",sans-serif';
 const QUIZ = [

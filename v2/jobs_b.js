@@ -7,7 +7,7 @@
 // 位置：地编搭好月华沙茶面以后照店里的桌子、出菜窗口对；现在是中山路那栋骑楼门口的占位堂食区（桌椅只在上班时摆出来）。
 import {waiterTray} from './waiter_tray.js';
 import {blip} from './pccommon.js';
-import {makeToy} from './toy.js?v=969';
+import {makeToy} from './toy.js?v=970';
 
 export async function makeJobsB(ctx) {
   for (let n = 0; n < 120 && !(ctx.work && ctx.work.B); n++) await new Promise(r => setTimeout(r, 500));

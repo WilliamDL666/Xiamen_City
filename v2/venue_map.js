@@ -1,5 +1,5 @@
-import {outline,gates,tracks} from './school.js?v=969';
-import {courts} from './school_campus.js?v=969';
+import {outline,gates,tracks} from './school.js?v=970';
+import {courts} from './school_campus.js?v=970';
 // 独立步行层与主城共用平面坐标。单独画园区平面，标点直接取实际的交互位置。
 export function here(ctx){
   if(ctx.getMode?.()!=='walk')return null;

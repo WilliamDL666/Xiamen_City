@@ -1,7 +1,7 @@
-import {makeAvatarParts} from './avatar_parts.js?v=969';
-import {figureMaterial} from './street_twin.js?v=969';
+import {makeAvatarParts} from './avatar_parts.js?v=970';
+import {figureMaterial} from './street_twin.js?v=970';
 
-import {courtMotion,setBase} from './court_motion.js?v=969';
+import {courtMotion,setBase} from './court_motion.js?v=970';
 
 const {PI,abs,sin,cos,min,max,hypot}=Math;
 // 简化远景时只合并同一骨骼、相近颜色的顶点。保留完整的双骨权重和原法线。

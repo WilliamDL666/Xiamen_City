@@ -1,5 +1,5 @@
 import {grip,badge} from './kitchen_touch.js';
-import {offerKitchenLesson,kitchenAdapter} from './tutorial_native.js?v=969';
+import {offerKitchenLesson,kitchenAdapter} from './tutorial_native.js?v=970';
 // v2/milktea.js
 // 打工「摇奶茶」C 模式操作面板（外包任务书 13）：独立 Canvas 2D，不 import 项目里任何文件。
 // 用法：const g = openMilkTea({level, scene, toast, onCustomer, onEnd}); g.close() 静默关闭，不回调。

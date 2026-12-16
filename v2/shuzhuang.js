@@ -1,11 +1,11 @@
 // 鼓浪屿 · 菽庄花园。保留 W.lmk.shuzhuang 的桥线和景点落脚点，接回原有琴廊两端。
 // 亭榭 https://www.sohu.com/a/677229231_121106994  听涛轩 https://www.meipian.cn/4zcrag0k
-import {masonry} from './coast_batch.js?v=969';
-import {streetscape} from './foreshore.js?v=969';
-import {banyan,palm} from './native_grove.js?v=969';
-import {registerWalls,lane,hillside,floorRect,rail,stone,chalk,bloom} from './shuzhuang_lane.js?v=969';
-import {smallPavilion,moon,fan} from './shuzhuang_pavilions.js?v=969';
-import {pianoHills} from './shuzhuang_piano.js?v=969';
+import {masonry} from './coast_batch.js?v=970';
+import {streetscape} from './foreshore.js?v=970';
+import {banyan,palm} from './native_grove.js?v=970';
+import {registerWalls,lane,hillside,floorRect,rail,stone,chalk,bloom} from './shuzhuang_lane.js?v=970';
+import {smallPavilion,moon,fan} from './shuzhuang_pavilions.js?v=970';
+import {pianoHills} from './shuzhuang_piano.js?v=970';
 
 const refit=new Set(['钢琴博物馆一馆','钢琴博物馆二馆','琴廊','壬秋诗阁','菽庄花园东门']);
 // 桥、水面及重建的台阶、门廊不留原来的通用树/树碰撞，保留园里其他成树。

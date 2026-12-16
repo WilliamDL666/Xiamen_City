@@ -1,6 +1,6 @@
 import {grip, badge as tag, ticketInk} from './kitchen_touch.js';
 import {grillStage} from './grill_stage.js';
-import {offerKitchenLesson,kitchenAdapter} from './tutorial_native.js?v=969';
+import {offerKitchenLesson,kitchenAdapter} from './tutorial_native.js?v=970';
 // v2/bbq.js
 // 打工「夜市烤串」C 模式操作面板。三维烤台合入原来的操作画布，缺少 WebGL 时沿用插画。
 // 用法：const g = openBBQ({level, scene, toast, onCustomer, onEnd, base, tipK}); g.close() 静默关闭，不回调。

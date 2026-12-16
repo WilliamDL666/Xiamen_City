@@ -1,7 +1,7 @@
 // 参考 2023 海西晨报迎宾花化记录 https://xm.fjsen.com/wap/2023-09/08/content_31405515.htm
 // 琴海花境、飘带和旋翼白鹭为展期场景演绎。中轴、两边雨廊和每扇门前都留通行空间。
-import {palm} from './native_grove.js?v=969';
-import {bench} from './foreshore.js?v=969';
+import {palm} from './native_grove.js?v=970';
+import {bench} from './foreshore.js?v=970';
 
 const aluminium='#d2dfe1';
 const ivory='#fff5de',teal='#115475',rust='#a8412a',metal='#a7c1cb';
