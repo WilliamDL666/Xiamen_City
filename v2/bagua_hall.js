@@ -1,6 +1,8 @@
-import {streetscape} from './foreshore.js?v=960';
-import {redDome} from './bagua_roof.js?v=960';
-import {palm} from './native_grove.js?v=960';
+import {masonry} from './coast_batch.js?v=961';
+import {court} from './bagua_court.js?v=961';
+import {streetscape} from './foreshore.js?v=961';
+import {redDome} from './bagua_roof.js?v=961';
+import {palm} from './native_grove.js?v=961';
 
 // 八卦楼 · 风琴博物馆。参考修缮后航拍的矩形平面、角楼和四面柱廊。
 // 既有岛面标高 2 米，正门向鼓新路。保留绕楼小路，外廊可以上去散步。
@@ -13,7 +15,7 @@ const floorStone='#ebd3ac';
 
 export function baguaHall(ctx,location){
   const {c:[x,z],face}=location;
-  const site=streetscape(ctx,{id:'bagua',title:'鼓浪屿 · 八卦楼',at:[x,z,face],radius:43,horizon:5150,near:295,labels:4,build});
+  const site=streetscape(ctx,{id:'bagua',title:'鼓浪屿 · 八卦楼',at:[x,z,face],radius:62,horizon:5150,near:295,labels:4,build});
   return site.world(0,28.35);
 }
 
@@ -131,7 +133,7 @@ function build(k){
   q.box(0,8.452,11.665,2.979,.612,.147,shade,.273);
   sign(0,8.45,11.745,2.86,.559,'风琴博物馆','ORGAN MUSEUM','#4d3027','#fff3c6',0);
   redDome(q,fine);
-  courtyard(k);
+  courtyard(k);court(k);skyline(k);
 }
 
 function tuscan(q,x,z){
@@ -349,4 +351,36 @@ function medallion(q,fine){
     q.pole(i*2.01,8.256,z,.197,.486,'#fff4c9',1.364,8,.311);
     q.pole(i*2.01,8.01,z,.067,.164,shade,.314,8,.219);
   }
+}
+// 从轮渡远眺时保留穹顶和轮廓，省去瓶柱、门窗细节、台阶和院内的影子。
+function skyline({ctx,root,update,detail}){
+  const q=masonry(ctx,root,'琴岛 · 红顶远景');
+  q.box(0,9.26,0,51.12,14.5,29.84,stone,.265);
+  for(let i=0;i<4;i++){
+    q.at(0,0,0,PI*i/2);
+    const w=i%2?14.94:25.58,d=i%2?25.58:14.94,N=i%2?3:9;
+    for(const h of [7.28,12.946]){
+      q.panel(0,h,d+.027,2*w-13.8,4.51,'#77513d','#af734c');
+      for(const a of [-1,1]){
+        q.panel(a*(w-3.54),h,d+.053,5.34,4.99,brick,.246);
+        q.panel(a*(w-3.54),h,d+.085,3.81,3.31,shutter,'#985939');
+      }
+    }
+    for(let j=0;j<=N;j++)q.box((w-7.01)*(2*j/N-1),10.09,d+.049,.986,11.17,.562,trim,.35);
+    q.box(0,16.373,d,2*w+.936,.885,.891,trim,.39);
+  }
+  q.at();q.pole(0,16.566,8.6,10.26,.947,stone,.311,18);
+  for(const x of [-6.75,-3.57,3.57,6.75])q.box(x,10.35,sqrt(105.42-x*x)+8.211,1.06,11.7,1.05,trim,.41);
+  q.box(-4.79,6.16,39.52,31.7,8.32,10.28,brick,.24);
+  for(const a of [-1,1])q.box(-4.79,11.52,39.3+2.72*a,32.42,.274,6.56,'#c25733',.18,0,a*.422);
+  redDome(q,{box(){},beam(){},at(){}});
+  const far=q.finish({receive:false});
+  let previous;
+  update.push(()=>{
+    const p=ctx.camera.position;
+    const distant=(p.x-root.position.x)**2+(p.z-root.position.z)**2>737**2;
+    if(previous===distant)return;
+    previous=distant;
+    for(const o of root.children)if(o!==detail)o.visible=o===far?distant:!distant;
+  });
 }

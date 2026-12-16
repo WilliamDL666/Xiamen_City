@@ -1,8 +1,8 @@
 // 狐尾山 · 海上明珠。外立面与山顶道路关系参考实拍 https://www.sohu.com/a/877391632_100199564
 import * as T from 'three';
-import {pearl,podiumY,glassY,topY,orbR,radiusAt} from './pearl_plan.js?v=960';
-import {terrace} from './hillside.js?v=960';
-import {streetscape} from './foreshore.js?v=960';
+import {pearl,podiumY,glassY,topY,orbR,radiusAt} from './pearl_plan.js?v=961';
+import {terrace} from './hillside.js?v=961';
+import {streetscape} from './foreshore.js?v=961';
 
 export function pearlTower(ctx){
   return streetscape(ctx,{id:'pearlTower',title:'狐尾山 · 海上明珠塔',at:pearl,radius:86,near:262,horizon:4700,labels:4,build(k){

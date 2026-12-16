@@ -1,5 +1,5 @@
 // 园内近景。静态轮廓和机械结构分开，游客进入相邻街区后才绘制细节。
-import {fitout} from './arcade_kit.js?v=960';
+import {fitout} from './arcade_kit.js?v=961';
 const red='#b9353b',coral='#f87547',sun='#ffbe43',cream='#fff1cc',blue='#276bb2',mint='#27807b',ink='#22385a',oak='#994924';
 const tau=Math.PI*2,{sin,cos}=Math;
 export function backstage(q,d,m){

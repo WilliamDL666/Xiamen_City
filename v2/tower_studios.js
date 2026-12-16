@@ -1,7 +1,7 @@
 // 保留双子塔原有动线、标高和交互点。局部造型按玻璃观光厅和爱情天台的公开资料风格化。
 import * as T from 'three';
-import {studio} from './room_studio.js?v=960';
-import {prints} from './local_prints.js?v=960';
+import {studio} from './room_studio.js?v=961';
+import {prints} from './local_prints.js?v=961';
 const pi=Math.PI,sky='#9de8f0',sea='#1b6879',blue='#133752',oak='#a9633d',coffee='#522f2c',wood='#dda068',
   cream='#fff2d4',red='#c64f37',pink='#ff8790',gold='#d7a76b',light='#ffe0a1',black='#232539',steel='#8da8b3';
 

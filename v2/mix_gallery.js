@@ -1,10 +1,10 @@
 // 参照实景 04—08。沿两座商岛用同一条弧线放样墙体、玻璃、层板、压边和碰撞。
 // 首层和二层路易威登相连的立面在扶梯侧，入口朝向服务台。
-import {fitout} from './arcade_kit.js?v=960';
-import {cards,glazing} from './atrium_finish.js?v=960';
-import {makeFolk} from './toyfolk.js?v=960';
-import {studio} from './retail_wear.js?v=960';
-import {polish} from './mix_polish.js?v=960';
+import {fitout} from './arcade_kit.js?v=961';
+import {cards,glazing} from './atrium_finish.js?v=961';
+import {makeFolk} from './toyfolk.js?v=961';
+import {studio} from './retail_wear.js?v=961';
+import {polish} from './mix_polish.js?v=961';
 const P=Math.PI,c=Math.cos,s=Math.sin,ivory='#fff1dd',ink='#352a28',brass='#b37942',light='#fff9db';
 const palette=['#d95a44','#efcf9e','#29354c','#ede3d2','#ad5d26','#725569','#35a797','#efb2ae'];
 export function shopCorner(i,x,z,m){

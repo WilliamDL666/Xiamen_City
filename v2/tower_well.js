@@ -1,7 +1,7 @@
 // 世茂 A 塔。商场平面、裙楼屋盖和观光轿厢共用同一套坐标，防止下降时穿越楼板。
 // 轿厢外缘为 1.9 × 1.65 的半宽，层间保留玻璃安装缝。
-import {fitout} from './arcade_kit.js?v=960';
-import {glazing} from './atrium_finish.js?v=960';
+import {fitout} from './arcade_kit.js?v=961';
+import {glazing} from './atrium_finish.js?v=961';
 export const well={x:-45,z:29,angle:-1.05,rx:2.14,rz:1.93};
 const {x,z,angle,rx,rz}=well,co=Math.cos(angle),si=Math.sin(angle);
 export function landing(u,d){
