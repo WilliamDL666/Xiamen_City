@@ -1,10 +1,10 @@
 // 与捏脸共用骨骼和服装。站姿、坐姿分别烘焙，远景沿用相同关节和轮廓。
-import {compactFigure} from './street_twin.js?v=947';
+import {compactFigure} from './street_twin.js?v=948';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=947';
-import {makeLooks} from './looks.js?v=947';
+import {makeToy} from './toy.js?v=948';
+import {makeLooks} from './looks.js?v=948';
 
-import {bounce} from './arcade_kit.js?v=947';
+import {bounce} from './arcade_kit.js?v=948';
 let CACHE = null;
 export function makeFolk(THREE) {
   if (CACHE) return CACHE;
@@ -24,10 +24,45 @@ export function makeFolk(THREE) {
   const LODS = new Map();   // 原几何 → [原样, 中档, 剪影]（用到才做）
   const lodsOf = (g0, o, sitting) => {let L = LODS.get(g0); if (!L) {L = [g0, null, null]; L.o = o; L.sit = sitting; LODS.set(g0, L);} return L;};
   const lodGeo=(L,lv)=>L[lv]??(L[lv]=bakeOne(PAL.indexOf(L.o),L.sit,lv));
-  const W = new THREE.Vector3();
-  const lodHook = im => {im.onBeforeRender = (r, sc, cam) => {   // 下一帧生效：离镜头最近处的距离选档
-    const bs = im.boundingSphere; if (!bs) return; W.copy(bs.center).applyMatrix4(im.matrixWorld); const d = Math.max(0, cam.position.distanceTo(W) - bs.radius);
-    const lv = d < 35 ? 0 : d < 110 ? 1 : 2; if (im.userData.folkLv !== lv) {im.userData.folkLv = lv; im.geometry = lodGeo(im.userData.folkL, lv);}};};
+  const W=new THREE.Vector3(),inv=new THREE.Matrix4(),eye=new THREE.Vector3();
+  function lodHook(im){
+    let passCount=-1;
+    im.onBeforeRender=(r,sc,cam)=>{
+      const sphere=im.boundingSphere;
+      if(!sphere||!im.count)return;
+      const world=im.matrixWorld;
+      W.copy(sphere.center).applyMatrix4(world);
+      const scale=world.getMaxScaleOnAxis();
+      eye.setFromMatrixPosition(cam.matrixWorld);
+      let d=Math.max(0,eye.distanceTo(W)-sphere.radius*scale);
+      // 透视相机下，整批最近的人也小于约 1.4 像素才跳过这次绘制。
+      // 保留实例表、碰撞和对话索引。相机变焦或切换到反射视图，各自独立判断。
+      const focal=cam.isPerspectiveCamera?Math.abs(cam.projectionMatrix.elements[5]):0;
+      const cutoff=cam.isPerspectiveCamera?Math.max(900,focal*(r.domElement?.height||1080)*.707*scale):Infinity;
+      if(d>cutoff){
+        passCount=im.count;im.count=0;return;
+      }
+      // 原先一个球囊会同时包住跑道两端，镜头在草场中央时整圈观众都使用近景。
+      // 仅在包围球过粗时，才在此批相对坐标中计算视点到最近一个人的距离。
+      if(sphere.radius>12&&im.count>1&&d<135&&scale>.0001){
+        eye.applyMatrix4(inv.copy(world).invert());
+        let nearest=Infinity;
+        const p=im.instanceMatrix.array;
+        for(let k=12;k<im.count*16;k+=16){
+          const h=(p[k]-eye.x)**2+(p[k+1]-eye.y)**2+(p[k+2]-eye.z)**2;
+          if(h<nearest)nearest=h;
+          if(h<32*32)break;
+        }
+        d=Math.max(d,Math.sqrt(nearest)*scale-1.92*scale);
+      }
+      const z=d/Math.max(1,focal*.64),old=im.userData.folkLv;
+      const lv=z<(old===0?38:33)?0:z<(old===2?103:114)?1:2;
+      if(old!==lv){im.userData.folkLv=lv;im.geometry=lodGeo(im.userData.folkL,lv);}
+    };
+    im.onAfterRender=()=>{
+      if(passCount!==-1){im.count=passCount;passCount=-1;}
+    };
+  }
   const mat = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .75}); mat.userData.toy = true; bounce(mat,.68);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), S = new THREE.Vector3();
   // items: [{x, y, z, ry, s, v}]（父节点坐标；ry 朝向：0 = 朝 +z；v 穿着编号，可省）→ 每种穿着一个 InstancedMesh，返回 set(i, x, y, z, ry) 用来让人动起来

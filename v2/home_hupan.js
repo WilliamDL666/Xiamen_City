@@ -1,4 +1,4 @@
-import {refinedHome, rugPattern} from './residence_finish.js?v=947';
+import {refinedHome, rugPattern} from './residence_finish.js?v=948';
 // ---------- 湖畔润璟 2 号楼 2501（生图建模 · 房地产一期 ③，2026-12-10；v688 照开发商 E 户型重排）----------
 // 现实：湖畔润璟在湖里区湖边水库片区（金盛路与金湫路交叉口西北），五栋纯板式高层、2 梯 2 户（网易房产介绍）；
 // 户型照吉屋网「华润建发湖畔润璟 E 户型 170 ㎡」开发商户型图（东西镜像，入户门对着电梯厅）：南面 6 米多宽横厅落地窗、南北双阳台、双套房（主卧套房带浴缸 + 次卧套房），
@@ -6,8 +6,8 @@ import {refinedHome, rugPattern} from './residence_finish.js?v=947';
 // 游戏地图（map.json）小区名在 (7515, −5292)，湖边水库的水面在它西北 350～550 米：楼转到南立面（客厅、南阳台、次卧套房）正对湖
 // 外立面没找到实景照片：照开发商效果图的样子——浅米灰石材感外墙 + 大玻璃 + 香槟金竖线条，顶上一圈框架
 // 进出：楼北面大堂按 F「坐电梯」到 25 楼电梯厅；电梯口按 F 下楼
-import {makeFlat, makeWinLights, makeYardLights, FURN, makeWarp, OLDHOME, OLDLOOK} from './home_flat.js?v=947';
-import {sharedUI} from './mall_act.js?v=947';
+import {makeFlat, makeWinLights, makeYardLights, FURN, makeWarp, OLDHOME, OLDLOOK} from './home_flat.js?v=948';
+import {sharedUI} from './mall_act.js?v=948';
 
 const FH = 3.15, BASE = .6, NF = 32, FL = 24, UW = 16, CU = [16, 20], L = 36, DU = 9.75, LB = [14, 22];
 // 层高、勒脚、层数、2501 在第 25 层（下标 24）、一户宽、核心筒、楼长、楼深（北阳台另外伸出去）、25 楼电梯厅 u 范围
@@ -59,7 +59,17 @@ export function makeHupan(ctx) {
       if (Math.abs(N.getZ(i)) > .5) U.setXY(i, x, y - BASE); else if (Math.abs(N.getX(i)) > .5) U.setXY(i, z, y - BASE); else U.setXY(i, x, z);}
     const m = new T.Mesh(geo, mats); m.position.set(um, ym, -vm); m.castShadow = true; m.receiveShadow = true; shell.add(m); return m;}
   const swap = (k, m) => FAC.map((x, i) => i === k ? m : x);
-  const B = (u0, u1, y0, y1, v0, v1, m) => {[u0, u1] = W.eu(u0, u1); [v0, v1] = W.ev(v0, v1); const o = new T.Mesh(new T.BoxGeometry(u1 - u0, y1 - y0, v1 - v0), m); o.position.set((u0 + u1) / 2, (y0 + y1) / 2, -(v0 + v1) / 2); o.castShadow = true; shell.add(o); return o;};
+  // 32 层共用的栏板、金属饰条与百叶按材质画，保留原坐标和法线。
+  // 25 层的可隐藏楼体 ph 不在这里，透明玻璃按楼层分段以保留透明排序。
+  const rows=new Map(),unit=new T.BoxGeometry(1,1,1);
+  const B=(u0,u1,y0,y1,v0,v1,m)=>{
+    [u0,u1]=W.eu(u0,u1);[v0,v1]=W.ev(v0,v1);
+    const id=m.id+':'+(m.transparent?Math.floor(y0/(FH*5)):0);
+    if(!rows.has(id))rows.set(id,{m,parts:[]});
+    const matrix=new T.Matrix4().makeScale(u1-u0,y1-y0,v1-v0);
+    matrix.setPosition((u0+u1)/2,(y0+y1)/2,-(v0+v1)/2);
+    rows.get(id).parts.push(matrix);
+  };
   const y24 = BASE + FL * FH, y25 = y24 + FH;
   sbox(-.2, L + .2, 0, BASE, -.2, DU + .2, Array(6).fill(baseM));                // 勒脚（深灰石材）
   sbox(0, L, BASE, y24, 0, DU);                                                  // 1～24 层
@@ -92,6 +102,13 @@ export function makeHupan(ctx) {
     const sg = new T.Mesh(new T.PlaneGeometry(3.0, .75), signM); sg.position.set(du, BASE + 3.9, -(DU1 + .03)); sg.rotation.y = Math.PI; shell.add(sg);
     for (const u of [CU[0] - 3, CU[1] + 1.2]) {B(u, u + 1.8, 0, BASE + .5, DU + .3, DU + 2.8, stoneM); for (const k of [0, 1]) {const s = new T.Mesh(new T.SphereGeometry(.5, 10, 8), MAT({color: k ? '#5a8a4a' : '#466e3c'})); s.scale.set(1, .7, 1.2); s.position.set(W.u(u) + .5 + k * .8, BASE + .8, -(DU1 + 1.5)); shell.add(s);}}}
 
+  for(const {m,parts} of rows.values()){
+    const batch=new T.InstancedMesh(unit,m,parts.length);
+    parts.forEach((p,i)=>batch.setMatrixAt(i,p));
+    batch.name='湖畔润璟 · 外立面';batch.castShadow=true;batch.computeBoundingSphere();
+    shell.add(batch);
+  }
+  rows.clear();
   // ---- 夜里窗户灯：32 层 × 两户（南北立面 + 两头山墙）+ 电梯厅；2501 自己那几扇（真墙外皮）买了以后天黑必亮 ----
   let fl = null;
   const WL = [];

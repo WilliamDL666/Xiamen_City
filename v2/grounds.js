@@ -1,7 +1,7 @@
 // 城内步行区和独立园区共用门口、场景加载、行人、碰撞与昼夜变化。
 // 独立场景沿用原地点的平面坐标，退出恢复原来的落脚点和朝向。
-import {fitout} from './arcade_kit.js?v=947';
-import {makeFolk} from './toyfolk.js?v=947';
+import {fitout} from './arcade_kit.js?v=948';
+import {makeFolk} from './toyfolk.js?v=948';
 
 export function grounds(ctx){
   const T=ctx.THREE,all=[],doors=[],A=ctx.atlas;
@@ -66,15 +66,24 @@ export function grounds(ctx){
       if(!people.length)continue;
       // 室外人物只在步行距离内交给显卡，建筑和路牌仍能远望。
       const group=new T.Group();q.root.add(group);
-      const crowd=makeFolk(T).crowd(group,people,pose);
+      // 同一排座位和同一小片看台合并。球场两端分别选择细节，保留原有服饰序号。
+      const bins=new Map();
+      for(let i=0;i<people.length;i++){
+        const p=people[i];
+        const key=people.length<48?0:Math.floor((p.x+31)/62)+512*Math.floor((p.z+31)/62);
+        if(!bins.has(key))bins.set(key,[]);
+        bins.get(key).push(p.v==null?{...p,v:i}:p);
+      }
+      const ims=[];
+      for(const bin of bins.values())ims.push(...makeFolk(T).crowd(group,bin,pose).ims);
       const v=new T.Vector3();
       s.ticks.push(()=>{
         const cam=ctx.camera.position;
         if(s.local){const [a,b]=s.local(cam.x,cam.z);v.set(a,cam.y-Y,b);}
         else v.set(cam.x-X,cam.y-Y,cam.z-Z);
-        for(const im of crowd.ims){
+        for(const im of ims){
           const bs=im.boundingSphere;
-          im.visible=v.distanceToSquared(bs.center)<(bs.radius+68)**2&&Math.abs(v.y)<78;
+          im.visible=v.distanceToSquared(bs.center)<(bs.radius+(bins.size>1?142:68))**2&&Math.abs(v.y)<(bins.size>1?126:78);
         }
       });
     }

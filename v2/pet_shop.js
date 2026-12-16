@@ -4,8 +4,8 @@
 // 玩法：走到笼子前按 F → 看品种、价钱、这只的性格 → 1 买下（送到你的家：pets.pickHome，一套家最多 3 只）；买走以后这格空着，第二天补货。
 //   收银台按 F：1 猫粮三斤装 ¥88（10 顿）、2 羽毛逗猫棒 ¥32（跟「网购」同一样东西，进背包）。
 // 碰撞：四面墙（门洞空着）进 ctx.blockers；地板进 ctx.surfaces。传送点 ctx.spots「猫三狗四宠物店」。
-import {makeCat} from './cat.js?v=947';
-import {CAT_BREEDS, DOG_BREEDS, BREED, dressCat, rollTraits, traitTags, dogUrl, breedImg, itemImg} from './pet_breeds.js?v=947';
+import {makeCat} from './cat.js?v=948';
+import {CAT_BREEDS, DOG_BREEDS, BREED, dressCat, rollTraits, traitTags, dogUrl, breedImg, itemImg} from './pet_breeds.js?v=948';
 
 const ROAD = [[2469, -3122], [2523, -3061], [2649, -2963], [2819, -2801]];   // 东坪山路（world.json 那条线）
 const AT = [2586, -2998];   // 店门口中点（北侧草地，离人行道 4 米多）
@@ -21,7 +21,7 @@ export function makePetShop(ctx) {
   const W = 8, D = 6, HT = 3.3, X = AT[0], Z = AT[1];
   const L2W = (lx, lz) => [X + lx * cy + lz * sy, Z - lx * sy + lz * cy], W2L = (x, z) => {const dx = x - X, dz = z - Z; return [dx * cy - dz * sy, dx * sy + dz * cy];};
   let Y = -1e9; for (const [lx, lz] of [[-W / 2, 0], [W / 2, 0], [-W / 2, -D], [W / 2, -D], [0, -D / 2], [0, 1.5]]) {const [x, z] = L2W(lx, lz); Y = Math.max(Y, ctx.ground(x, z));} Y += .06;
-  const g = new T.Group(); g.name = 'pet_shop'; g.position.set(X, Y, Z); g.rotation.y = yaw; g.userData.noFarCull = true; scene.add(g);
+  const g = new T.Group(); g.name = 'pet_shop'; g.position.set(X, Y, Z); g.rotation.y = yaw; scene.add(g);
 
   // ---- 材质、小工具 ----
   const MC = {};
@@ -59,6 +59,7 @@ export function makePetShop(ctx) {
   {const aw = canvasTex(256, 32, (x, w, h) => {for (let i = 0; i < 16; i++) {x.fillStyle = i % 2 ? '#fff4e6' : '#f08a3c'; x.fillRect(i * 16, 0, 16, h);}}); aw.wrapS = T.RepeatWrapping; aw.repeat.set(3, 1);
     const a = new T.Mesh(new T.PlaneGeometry(W, 1.1), new T.MeshStandardMaterial({map: aw, side: T.DoubleSide, roughness: .9})); a.position.set(0, 2.42, .45); a.rotation.x = -PI / 2 + .45; g.add(a);}
 
+  const firstFitting=g.children.length;
   // ---- 店里：笼子（后墙两排 4 格：7 只猫 + 1 只田园犬；右墙两排 3 格：6 只狗）、货架、收银台 ----
   // 笼子栏杆：实心细杆（贴图网格远看会断成虚线闪），每面墙一个 InstancedMesh
   // 狗在店里是幼犬（0.65 倍大），买回家以后十来天长成大狗（pets.js grow）
@@ -103,6 +104,9 @@ export function makePetShop(ctx) {
   // 地上的猫爬架、猫窝（店里摆的样品）
   box(-3.2, -2.4, 0, .04, -2.2, -1.4, '#b98c62'); box(-2.9, -2.75, .04, 1.4, -1.9, -1.75, '#cdb48a'); box(-3.15, -2.45, 1.4, 1.45, -2.15, -1.45, '#e9dcc6');
 
+  // 门脸、屋顶和窗户始终独立于室内陈列。远处看不清笼架时省下逐件绘制。
+  const fittings=new T.Group();fittings.name='宠物店 · 室内陈列';
+  fittings.add(...g.children.slice(firstFitting));g.add(fittings);
   // ---- 碰撞、地板 ----
   const WALLS = [[-W / 2, -D, W / 2, -D + .2], [-W / 2, -D, -W / 2 + .2, 0], [W / 2 - .2, -D, W / 2, 0], [-W / 2, -.2, -.8, 0], [.8, -.2, W / 2, 0],
     [-2.1, -D, 2.1, -D + .2 + CD + .05], [-W / 2, -4.9, -W / 2 + .65, -1.0], [2.0, -2.6, 3.6, -1.8], [-3.2, -2.2, -2.4, -1.4], [W / 2 - .2 - CD - .05, -5.83, W / 2, -2.87]];
@@ -163,6 +167,8 @@ export function makePetShop(ctx) {
     if (near === 'counter') openCounter(); else openCage(near);}, true);
   let look = 0;
   (ctx.onFrame = ctx.onFrame || []).push(dt => {const P = ctx.__P; if (!P) return; const d = Math.hypot(P.x - X, P.z - Z);
+    const cam=ctx.camera.position;
+    fittings.visible=(cam.x-X)**2+(cam.y-Y)**2+(cam.z-Z)**2<Math.max(172,132*(ctx.camera.zoom||1))**2;
     if (d < 40) for (const k in bodies) bodies[k].update(Math.min(dt || 0, .1));
     look -= dt; if (look > 0) return; look = .25;
     if (d < 60 && Math.abs(P.y - Y) < 20) ensure(); else if (d > 100) drop();

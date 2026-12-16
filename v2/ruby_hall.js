@@ -1,7 +1,7 @@
-import {fitout} from './arcade_kit.js?v=947';
-import {glazing,tileFloor} from './atrium_finish.js?v=947';
-import {runway,posters,landings} from './ruby_show.js?v=947';
-import {makeFolk} from './toyfolk.js?v=947';
+import {fitout} from './arcade_kit.js?v=948';
+import {glazing,tileFloor} from './atrium_finish.js?v=948';
+import {runway,posters,landings} from './ruby_show.js?v=948';
+import {makeFolk} from './toyfolk.js?v=948';
 
 // 用户实景 01、03。长中庭嵌在红楼南廊，圆厅、北厅、影城和天桥各自保留。单位米。
 export const ruby=typeof location==='undefined'||!new URLSearchParams(location.search).has('oldruby');
