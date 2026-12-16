@@ -1,3 +1,4 @@
+import {gauge,ribbon,classicKitchen} from './service_gauge.js?v=970';
 import {cookStage} from './kitchen_stage.js';
 import {grip, wisps, badge} from './kitchen_touch.js';
 import {makeKitchenFx} from './kitchen_fx.js';
@@ -896,6 +897,11 @@ function drawChip(id, r, name, dim) {
     ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.5; rr(c.x, c.y, c.w, c.h, 16 * u); ctx.stroke(); ctx.restore();
     txt('厦门家常菜 · 菜谱', c.x + 14 * u, c.y + 17 * u, fs(9.5), 'rgba(90,58,29,.5)', 'left', 800);
     txt(dish.name, c.x + 14 * u, c.y + 37 * u, fs(16), '#7a4a1e', 'left', 900);
+    if(!classicKitchen){
+      const w=c.w*.31;
+      gauge(ctx,c.x+c.w-w-15*u,c.y+30*u,w,9*u,S.step/n,{done:S.ended});
+      txt(S.ended?'已完成':(S.step+1)+' / '+n,c.x+c.w-w/2-15*u,c.y+17*u,fs(11),'#9d522c');
+    }
     const y0 = c.y + 52 * u;
     dish.steps.forEach((st, i) => {
       const y = y0 + i * LAY.rowH, cur = i === S.step && !S.ended, done = i < S.step || S.ended;
@@ -957,6 +963,21 @@ function drawChip(id, r, name, dim) {
   function drawMeter() {   // 台面上方的进度条：切菜节奏 / 冲水 / 吐沙 / 火候
     const st = S.act; if (!st) return;
     const r = LAY.meter, u = LAY.u;
+    if(!classicKitchen&&st.k!=='chop'){
+      let v=0,label='',target,alert=false;
+      if(hands.active()){v=S.motion.progress;label=S.act.short;}
+      else if(st.k==='wash'){v=S.w.prog/168;target=[100/168,128/168];label=!S.w.inSink?'把食材拖进水槽':S.w.prog>=100?'已洗净 · 松手':'按住冲洗';alert=S.w.prog>128;}
+      else if(st.k==='heat'){const q=S.h.cook/st.secs;v=q/2.05;target=[.92/2.05,1.14/2.05];alert=q>1.14;label=alert?'火候过头 · 快关火':q>=.92?'火候刚好 · 关火':'加热 · '+(S.h.fire<0?'关火':FIRES[S.h.fire]);}
+      else if(st.k==='soak'){v=S.s.t/(st.secs||7);label=S.s.inBowl?'等待吐沙':'把花蛤放进盐水碗';}
+      if(label){
+        const value=Math.round(100*(st.k==='heat'?v*2.05:st.k==='wash'?v*1.68:v));
+        ctx.save();ctx.fillStyle='#fff6e6fa';rr(r.x,r.y,r.w,r.h,14);ctx.fill();
+        const col=alert?'#aa3123':target&&v>=target[0]?'#197357':'#79411f';
+        txt(label,r.x+14,r.y+r.h*.31,fs(12),col,'left',900);
+        txt(value+'%',r.x+r.w-14,r.y+r.h*.31,fs(12),col,'right',900);
+        gauge(ctx,r.x+13,r.y+r.h*.57,r.w-26,r.h*.26,v,{target,alert,done:v>=1});ctx.restore();return;
+      }
+    }
     if(hands.active()){
       ctx.save();ctx.fillStyle='#38200fdc';rr(r.x,r.y,r.w,r.h,12);ctx.fill();
       ctx.fillStyle='#7ab95b';rr(r.x+6,r.y+r.h*.75,Math.max(1,(r.w-12)*S.motion.progress),r.h*.12,2);ctx.fill();

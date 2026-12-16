@@ -1,3 +1,4 @@
+import {gauge,ribbon,classicKitchen} from './service_gauge.js?v=970';
 import {noodleCounter} from './noodle_counter.js';
 import {grip, badge, ticketInk, wisps} from './kitchen_touch.js';
 import {offerKitchenLesson,kitchenAdapter} from './tutorial_native.js?v=970';
@@ -599,6 +600,15 @@ export function openCook(opts = {}) {
     if (artReady()) { if (L.old) lay(); drawDeskArt(g); } else drawDesk(g);
     drawHud(g);
     if(!L.old && !opts.training) basketPanel(g);
+    if(!classicKitchen&&!opts.training&&!S.ended&&W>=980&&H>=460){
+      const o=orderOf(S.sel),b=S.bowl,live=S.slots.filter(s=>s.oid===S.sel);
+      const plate=b&&o&&b.items.some(it=>it.kind==='noodle'&&it.idx===o.nd)&&o.top.every(i=>b.items.some(it=>it.kind==='top'&&it.idx===i));
+      const steps=['点单','配料','烫煮','捞起',o?.dry?'拌酱':'浇汤','葱花','出餐'];
+      const stage=!o?0:!plate?live.some(s=>s.cooking&&slotBest(s)>RAW)?3:live.length?2:1:
+        (o.dry?b.mix<.95:!b.soup)?4:!b.scallion?5:6;
+      const left=Math.min(W*.53,26+S.orders.length*122),right=W-236;
+      if(right-left>330)ribbon(g,(left+right)*.5,30,Math.min(575,right-left),steps,stage);
+    }
     fx.draw(g);
   }
   function basketPanel(ctx) {
@@ -615,6 +625,7 @@ export function openCook(opts = {}) {
       ctx.fillText(s?'#'+s.oid+' '+names:(i+1)+' 号篮',x,y-9,w-14);
       const text=!s?'空篮':!s.cooking?'下锅 '+s.target+'秒':state>=OLD?'过熟 · 捞起':state>RAW?'刚好 · 捞起':'还需 '+((RAW-state)*s.target).toFixed(1)+'秒';
       badge(ctx,x,y+9,text,col,11,w-12);ctx.restore();
+      if(!classicKitchen&&s)gauge(ctx,x-w/2+9,y+22,w-18,8,state/1.56,{target:[RAW/1.56,OLD/1.56],alert:state>=OLD});
       if(s)s.hit={x:x-w/2,y:y-26,w,h:49};
     }
   }
