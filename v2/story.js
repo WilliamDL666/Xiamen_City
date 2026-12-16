@@ -77,6 +77,7 @@ export function makeStory(ctx, api, ui) {
 #stCard .sy{font-size:15.5px;font-weight:700;margin-top:1px}#stCard .go{display:inline-block;margin-top:4px;font-size:12.5px;font-weight:900;color:var(--ui-orange-d,#c9714c)}
 #stCard .x{align-self:flex-start;font-size:11px;font-weight:800;color:var(--ui-dim,#7d7466);white-space:nowrap}
 #stCard.sub{bottom:128px;width:auto;max-width:min(640px,calc(100vw - 28px));padding:7px 18px;border-radius:999px;border:0;background:rgba(24,30,44,.72);color:#fff;pointer-events:none}#stCard.sub .av,#stCard.sub .x,#stCard.sub .go,#stCard.sub small{display:none}#stCard.sub .bd{display:flex;gap:10px;align-items:baseline}#stCard.sub .sy{margin:0;font-size:15px}
+body.xphone #stCard{display:none!important}   /* 手机开着：对话等手机收了再出 */
 body:has(#stCard.on) #qdone{top:13%!important}
 body:has(#stCard.on:not(.sub)) :is(#stDo,#stPrompt){bottom:228px!important}   /* 有人说话时，按 F 的提示挪到对话卡上面 */
 @media (min-width:701px) and (max-width:1120px){#stCard{left:68px;transform:translate(0,14px);width:min(520px,calc(100vw - 350px))}#stCard.on{transform:none}}
@@ -149,8 +150,14 @@ body.xdrive #stSkip{bottom:172px!important}#stSkip{position:fixed;right:18px;bot
     queue.push({kind: 'banner', k: '主线完成', t: s.t, r: paid, x: s.last ? s.ch + ' · 完成' : ''});
     if (s.last && s.end) queue.push({kind: 'end', id: s.end});
   }
+  // 第六章的台风定在哪天：一进第六章就定在明天，拖着没做就往后挪；早报（news.js）按 ctx.typhoonDay 提前一天登。做完系船送饭以后不再动
+  const TD = 'xm.typhoonDay'; {const n = parseInt(localStorage.getItem(TD), 10); if (n >= 0) ctx.typhoonDay = n;}
+  function typhoon(s) {
+    const now = api.game.clock?.(); if (!s || !/^c6[a-d]$/.test(s.id) || !isFinite(now)) return; const d = Math.floor(now / 1440);
+    if (ctx.typhoonDay >= d) return; ctx.typhoonDay = d + 1; try {localStorage.setItem(TD, d + 1);} catch (e) {} ctx.emit?.('typhoon', {day: d + 1});
+  }
   function begin(s, {passed = []} = {}) {
-    applyLocks(); ui.refresh();
+    applyLocks(); ui.refresh(); typhoon(s);
     const ch = DATA.chapters[s.ci]; if (s.first) queue.push({kind: 'banner', k: s.ch, t: ch.line, x: '明信片 · ' + ch.card});
     for (const u of core.opened()) if (!shown.has(u)) {shown.add(u); const o = DATA.unlocks?.[u]; if (o && !core.S.all && u !== 'police') queue.push({kind: 'run', f: () => ctx.toast?.('可以用了 · ' + o.n, o.s)});}
     intro(s); void passed;
@@ -283,6 +290,7 @@ body.xdrive #stSkip{bottom:172px!important}#stSkip{position:fixed;right:18px;bot
   import('./story_scenes.js?v=971').then(m => m.makeStoryScenes(ctx, api, {SC, say, takeF, put, drop, person, who, core, target, placeOf: ui.placeOf, textMs})).catch(e => console.warn('主线场面没加载', e));
   // 进游戏先说一句现在该做什么（开始界面收起以后）；老玩家先把做过的过掉
   if (!core.settle()?.length && core.cur()) {const s = core.cur(); if (s.id === 'c1a' && !raw) queue.push({kind: 'banner', k: s.ch, t: DATA.chapters[0].line, x: '明信片 · ' + DATA.chapters[0].card}); intro(s);}
+  typhoon(core.cur()); setInterval(() => typhoon(core.cur()), 5000);   // 没有「过了一天」的消息，隔几秒看一眼
   return ctx.story = {
     core, data: DATA, legacy, album, target, nextText, say, showAll, where: person, SC, who,
     cur: () => core.cur(), replay: id => {const d = SC.ends[id]; if (d) d.play();}, runScene: id => runScene(id, core.cur() || core.steps[0]),
