@@ -1,9 +1,10 @@
+import {loggia,roofs,pierLights} from './quay_night.js?v=953';
 // 避风坞东岸。主轮廓、骑楼细部、室外陈列分别绘制，街后大学路也有完整立面。
 // 竹栈道参考 2024 年思明区升级报道 https://news.xmnn.cn/xmxw/202411/t20241126_282011.html
 import * as T from 'three';
-import {masonry} from './coast_batch.js?v=952';
-import {prints} from './local_prints.js?v=952';
-import {edge,length,blocks,alleys} from './harbour_plan.js?v=952';
+import {masonry} from './coast_batch.js?v=953';
+import {prints} from './local_prints.js?v=953';
+import {edge,length,blocks,alleys} from './harbour_plan.js?v=953';
 
 const white=0xffedcc,cream=0xffdc9a,iron=0x294556,wood=0x8b4926,brass=0xd38c47,pi=Math.PI;
 const colors=[
@@ -69,6 +70,8 @@ function house(parts,b){
     c.box(x1,2.354,z+.152,.472,.586,.463,white,.26);
     c.box(x1,5.696,z+.156,.506,.367,.414,white,.26);
   }
+  const cafe=loggia(q,c,f,b);
+  roofs(q,c,f,b);
   // 连续屋脊与平屋顶交替。屋面收边、檐下瓦头和抬高的山墙。
   if(i%4===1||i%5===0){
     const mid=(z+B)/2,dep=(z-B)/2,tile=i%2?0xbf5b44:0xb0442a,h=Math.min(1.629,dep*.37);
@@ -98,7 +101,7 @@ function house(parts,b){
     for(let j=0;j<count;j++){
       const X=x+w*((j+.5)/count-.5);
       const bright=(i*7+l*13+j)%5<3;
-      windowBay(c,f,X,Y,z+.052,round?1.455:i%3===1?1.214:1.421,trim,bright,round,!round&&i%3===1);
+      if(!cafe)windowBay(c,f,X,Y,z+.052,round?1.455:i%3===1?1.214:1.421,trim,bright,round,!round&&i%3===1);
       q.box(X,Y,B-.035,1.342,1.845,.118,bright?0x418aa8:0x346180,bright?'#e3a85d':'#113152');
       c.box(X,Y,B-.122,.054,1.855,.078,white,.175);
       c.box(X,Y+.212,B-.122,1.346,.065,.078,white,.182);
@@ -108,7 +111,7 @@ function house(parts,b){
         f.pole(X-.56,Y-.528,B-.611,.207,.032,0x476070,.154,8,.207,pi/2);
       }
     }
-    if(l===0||((l+i)%3===2)){
+    if(!cafe&&(l===0||((l+i)%3===2))){
       const side=i%3?1:-1,front=side>0?z:B;
       const d=i%3===0?.865:1.059,xx=w*.72;
       c.box(x,Y-1.271,front+side*d/2,xx,.173,d+.184,white,.243);
@@ -309,6 +312,7 @@ export function waterfront(ctx) {
     h.flags=flags.plaque;
     h.letter=shop.plaque;h.pictures=window.plaque;
     for(const b of blocks)house(h,b);
+    pierLights(arch,ctx,shell,carving,length);
     shell.finish({shadow:true});carving.finish();fine.finish();
     shop.finish();window.finish();flags.finish();h.flags=null;
     h.letter=h.pictures=null;built=true;ctx.scene.add(root);
