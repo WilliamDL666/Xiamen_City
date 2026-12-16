@@ -9,8 +9,8 @@
 // 摊子、摊头和货品见 market_display.js 与 market_stock.js，沿用摊号，购买点及营业时间。
 // 对外：ctx.market = {stalls: [{id, n, kind, x, z, y, yaw}]}（x, z 是买菜的人站的地方，yaw 是摊子正面朝向）, hours, open(kind)
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=962';
-import {marketDisplay} from './market_display.js?v=962';
+import {makeFolk} from './toyfolk.js?v=963';
+import {marketDisplay} from './market_display.js?v=963';
 
 const STREETS = {
   K: {n: '开禾路', p: [[-1986.0, -1836.3], [-2004.9, -1887.8], [-2019.2, -1922.4], [-2027.3, -1934.6], [-2030.9, -1939.8], [-2037.4, -1948.4], [-2056.9, -1975.4], [-2062.4, -1983.0], [-2077.6, -1990.3]], zones: [[0, 55, 'dry'], [55, 118, 'sea'], [118, 999, 'veg']]},
@@ -27,7 +27,7 @@ export async function makeBashi(ctx) {
   const {THREE, scene, ground} = ctx, PI = Math.PI;
   // 地块里的楼（摊位不能压楼）
   const B = []; {const CH = ctx.W ? ctx.W.chunk : 256;
-    for (let ci = Math.floor(-2120 / CH); ci <= Math.floor(-1820 / CH); ci++) for (let cj = Math.floor(-2040 / CH); cj <= Math.floor(-1820 / CH); cj++) {const c = ctx.city.CK.get(ci + ',' + cj); if (!c) continue; try {const d = await ctx.city.fetchChunk(c); for (const b of d.b || []) B.push(b.p);} catch (e) {}}}
+    for (let ci = Math.floor(-2120 / CH); ci <= Math.floor(-1820 / CH); ci++) for (let cj = Math.floor(-2040 / CH); cj <= Math.floor(-1820 / CH); cj++) {const c = ctx.city.CK.get(ci + ',' + cj); if (!c) continue; try {const d = await ctx.city.fetchChunk(c); if(d.marketFront)B.push(d.marketFront); for (const b of d.b || []) B.push(b.p);} catch (e) {}}}
   const pip = (r, x, z) => {let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) {const [xi, zi] = r[i], [xj, zj] = r[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c;} return c;};
   const inBld = (x, z) => B.some(r => pip(r, x, z));
 
