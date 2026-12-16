@@ -1,4 +1,6 @@
 import {roadStory} from './road_story.js?v=969';
+import {launch,integrate} from './street_impacts.js';
+export {impactPose} from './street_impacts.js';
 // 只在玩家车辆实际产生位移时结算。探路、脱困、换车、相机检测都只问 touch，不产生冲量。
 const clamp=(v,lo=0,hi=1)=>Math.max(lo,Math.min(hi,v));
 const fade=t=>{const x=clamp(t);return x*x*(3-2*x);};
@@ -38,7 +40,11 @@ export function pedestrianImpacts(ctx,peds){
         const t=j/n,a=S.yaw+t*dy,u=S.x+(x-S.x)*t,v=S.z+(z-S.z)*t;
         const d=gap(p.x,p.z,u,v,Math.sin(a),Math.cos(a),L,W);
         if(d>=r||start<r&&d>=start)continue;
-        first=j;contact={p,initial:start<r,clear:(j-1)/n,dx:(x-S.x)/length,dz:(z-S.z)/length};
+        const sn=Math.sin(a),cs=Math.cos(a),px=p.x-u,pz=p.z-v;
+        const right=px*cs-pz*sn,front=px*sn+pz*cs;
+        const rx=right-clamp(right,-W,W),rz=front-clamp(front,-L,L),len=Math.hypot(rx,rz)||1;
+        first=j;contact={p,initial:start<r,clear:(j-1)/n,dx:(x-S.x)/length,dz:(z-S.z)/length,
+          nx:(rx*cs+rz*sn)/len,nz:(rz*cs-rx*sn)/len};
         break;
       }
     }
@@ -48,13 +54,18 @@ export function pedestrianImpacts(ctx,peds){
     const {p,initial,dx,dz}=contact, speed=Math.abs(S.v);
     if(initial||!S.on||speed<.35||lock>0||p.impact||p.avoidRepeat||!level(p,S.y))return false;
     const side=(p.x-S.x)*dz-(p.z-S.z)*dx>=0?1:-1;
-    const strength=clamp(speed/15),heavy=speed>=3.6;
+    // 擦过车角时，接触面的法向分量决定受力，沿车身方向只带走部分速度。
+    const nx=contact.nx??dx,nz=contact.nz??dz;
+    const normal=clamp(dx*nx+dz*nz);
+    const impulse=speed*(.36+.64*normal)*(vehicle?.kind==='bike'?.74:1);
+    const strength=clamp(impulse/15),heavy=impulse>=3.6;
     const fall=heavy?.49:.3,rest=heavy?1.06+strength*1.55:0;
     const stand=fall+rest+(heavy?1.25:.59),end=stand+(heavy?4.3:.95);
-    const k=Math.min(7.1,.48+speed*.62);
-    p.impact={dx,dz,vx:k*(dx+side*.19*dz),vz:k*(dz-side*.19*dx),
+    const k=Math.min(7.1,.48+impulse*.62);
+    p.impact={dx,dz,vx:k*(dx*.58+nx*.42+side*.13*dz),vz:k*(dz*.58+nz*.42-side*.13*dx),
       side,heavy,fall,rest,stand,end,t:0,down:0,phase:heavy?'fall':'stumble',
       yaw:Math.atan2(-dx,-dz)};
+    launch(p,strength);
     active.add(p);
     p.pauseUntil=0;p.hurry=false;p.y??=S.y;
     lock=heavy?1.05+strength*.48:.46;
@@ -68,7 +79,8 @@ export function pedestrianImpacts(ctx,peds){
   function moving(p){
     const a=p.impact;if(!a)return 1;
     if(a.t<a.stand)return 0;
-    return a.heavy?.36+.4*fade((a.t-a.stand)/(a.end-a.stand)):.8;
+    const pace=a.heavy?.36+.4*fade((a.t-a.stand)/(a.end-a.stand)):.8;
+    return Math.min(pace,.93/(p.v||1));
   }
   function carGap(x,z,p){
     if(!vehicle)return Infinity;
@@ -90,11 +102,9 @@ export function pedestrianImpacts(ctx,peds){
       }
       p.x=x;p.z=z;return y;
     }
-    const prev=a.t;a.t+=dt;
-    const {t,heavy,fall,rest,stand,end}=a;
-    a.down=fade(t/fall)*(1-fade((t-fall-rest)/(stand-fall-rest)));
-    a.phase=t>=end?'walk':t>=stand?(heavy?'limp':'walk'):!heavy?'stumble':t<fall?'fall':t<fall+rest?'fallen':'rise';
-    if(!heavy)a.down*=.22;
+    const prev=a.t;
+    integrate(a,dt);
+    const {t,heavy,stand,end}=a;
     let u=p.x,v=p.z,h=p.y;
     if(prev<stand){
       const damp=heavy?3.6:6.2,decay=Math.exp(-damp*dt),k=(1-decay)/damp;
@@ -103,16 +113,23 @@ export function pedestrianImpacts(ctx,peds){
       const d=Math.hypot(x-p.x,z-p.z);
       const k=Math.min(1,dt*(heavy?1.18:1.56)/Math.max(d,.0001));
       u+=(x-p.x)*k;v+=(z-p.z)*k;
-      if(k<1&&d>1.4)p.s=oldS;
+      if(k<1&&d>1.4&&!a.rejoin)p.s=oldS;
     }
     if(t>=stand&&(a.evade||approaching(u,v,p))){
       // 司机一直踩着油门，车头可能已占住原路。先沿车身侧移，再回到人行线。
       const {S,V}=vehicle,si=Math.sin(S.yaw),co=Math.cos(S.yaw);
       const r=(p.x-S.x)*co-(p.z-S.z)*si;
-      if(!a.evade)a.evade=Math.abs(r)>.08?Math.sign(r):a.side;
-      const shift=dt*1.1*a.evade;
-      u=p.x+shift*co;v=p.z-shift*si;
-      if(Math.abs(r)>V.hw+.65||!S.on)a.evade=0;
+      a.rejoin=true;
+      const ahead=(S.x-p.x)*Math.sin(p.bearing)+(S.z-p.z)*Math.cos(p.bearing);
+      if(!a.turn&&ahead>.15&&Math.abs(S.v)<.25){
+        // 停车正好截断脚下的路线时，沿来路掉头。持续往车前的目标点挤会使行人在车角来回横移。
+        p.dir*=-1;p.s=oldS;a.turn=true;a.evade=0;u=p.x;v=p.z;
+      }else{
+        if(!a.evade)a.evade=Math.abs(r)>.08?Math.sign(r):a.side;
+        const shift=dt*1.1*a.evade;
+        u=p.x+shift*co;v=p.z-shift*si;
+        if(Math.abs(r)>V.hw+.65||!S.on)a.evade=0;
+      }
     }
     const onDeck=p.p.y!=null||p.p.ys;
     const gy=onDeck?y:ctx.ground(u,v)+.15;
@@ -120,7 +137,10 @@ export function pedestrianImpacts(ctx,peds){
     if(blocked||approaching(u,v,p)){
       a.vx=a.vz=0;p.s=oldS;
       if(t>=stand&&!a.turn){p.dir*=-1;a.turn=true;}
-    }else{p.x=u;p.z=v;h=gy;}
+    }else{
+      if(t>=stand&&Math.hypot(u-p.x,v-p.z)>.0001)a.response.pathYaw=Math.atan2(u-p.x,v-p.z);
+      p.x=u;p.z=v;h=gy;
+    }
     if(t>=end&&Math.hypot(p.x-x,p.z-z)<.05){
       // 恢复后要走出车身范围才能再次触发，持续踩油门不会循环碰撞。
       p.avoidRepeat=carGap(p.x,p.z,p)<.76**2;active.delete(p);delete p.impact;
@@ -138,39 +158,4 @@ export function pedestrianImpacts(ctx,peds){
     return false;
   }
   return {leave:()=>story?.close(),touch,prepare,sweep,apply,moving,advance,avoidTraffic,remove:p=>active.delete(p)};
-}
-
-// 以髋关节为支点先屈膝、向后坐倒，再以手臂支撑起身。骨骼属于近景池，下一帧从 pose() 的基础姿势开始。
-export function impactPose(p,r,baseYaw){
-  const a=p.impact;
-  const {t,heavy,stand,end,side}=a;
-  r.hips.rotation.x=0;
-  if(t>=stand){
-    if(heavy&&t<end){
-      const weight=1-fade((t-stand)/(end-stand)),limp=.5+.5*Math.sin(p.s*6.2);
-      const i=side===1?1:0;
-      r.hips.position.y-=.053*limp*weight;
-      r.spine.rotation.x+=.23*weight;r.spine.rotation.z=side*(.11+.1*limp)*weight;
-      r.legs[i].rotation.x-=.19*weight;r.knees[i].rotation.x+=.32*weight;
-      r.arms[i].rotation.x=-.43*weight;r.elbows[i].rotation.x=-.92*weight;
-    }
-    return baseYaw;
-  }
-  const down=a.down;
-  const brace=heavy?Math.sin(Math.PI*down):down*4;
-  // 以骨盆带动裙摆、腰带，腿和躯干再相对骨盆反向折叠。
-  const hip=r.hips.rotation.x=-1.39*down-.38*brace;
-  r.hips.position.y+=(.185-r.hips.position.y)*down-.073*brace;
-  r.spine.rotation.set(-1.41*down+.2*brace-hip,side*.13*brace,side*.12*down);
-  r.head.rotation.set(.29*down+.22*brace,side*.16*down,0);
-  for(let i=0;i<2;i++){
-    const sign=i===1?1:-1;
-    r.legs[i].rotation.set(-1.58*down-.62*brace-hip,0,sign*.19*down);
-    r.knees[i].rotation.x=(i===0?.41:.68)*down+1.12*brace;
-    r.feet[i].rotation.x=.22*down;
-    r.arms[i].rotation.set(-.45*brace+.23*down,0,sign*(.26+1.04*brace+.62*down));
-    r.elbows[i].rotation.x=-.31-.5*brace+.12*down;
-  }
-  const turn=fade(t/.28)*(1-fade((t-stand+.48)/.48));
-  return baseYaw+delta(a.yaw,baseYaw)*turn*(heavy?1:.36);
 }

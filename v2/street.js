@@ -348,7 +348,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   // ---------- 行人（旧版的走路动作：UV 里存部位，顶点着色器摆腿摆手） ----------
   // 行人：玩具风 Q 版小人（宣传图），六套衣服配色；腿和胳膊带部位编号，着色器照旧摆腿摆手
   // 生图建模 12-04（总策划：路人闲聊截图里两个并排走的人连衣服都一样）：6 套固定穿着 → 16 种长相（looks.js：发型、发色、肤色、上衣下装分开、大人老人小孩、高矮胖瘦）
-  const PEDV = makeLooks(16, 3);
+  const PEDV = makeLooks(17, 3);  // 13 套成人服装，另保留两位老人和两位孩子
   const PEDG = PEDV.map(o => mergeGeometries(TOYS.walkerGeo(o)));
   const pedWalk = (sh, tint) => {
     sh.uniforms.uT = U.uTime;
@@ -412,6 +412,8 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   const impacts=ctx.streetImpacts=pedestrianImpacts(ctx,peds);
   PP.forEach((path,index)=>{path.streetId=index;});
   const people=streetPeople(ctx,PEDV,peds,posAt,pedMesh);
+  // 近景人物生成器会把职业服装写回外观，远景实例同步使用它的主色。
+  PEDV.forEach((look,i)=>PEDC[i].set(look.shirt));
   if(people&&sharedFaces)PL.near=35;
   function pedSpawn(fx, fz, R) {
     for (let tries = 0; tries < 25; tries++) {

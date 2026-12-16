@@ -72,7 +72,8 @@ function palette(ctx,sh,looks){
       return new T.Vector4(c.r,c.g,c.b,name==='pants'?['overalls','pleated','longskirt'].indexOf(o.distantBottom):['short','pony','bun','bob','cap','buzz'].indexOf(o.hairStyle));
     })};
   }
-  sh.vertexShader='attribute float aPerson;uniform vec4 walk_skin[16],walk_hair[16],walk_pants[16],walk_shoes[16],walk_cap[16];\n'+sh.vertexShader
+  const uniforms=['skin','hair','pants','shoes','cap'].map(name=>'walk_'+name+'['+looks.length+']').join(',');
+  sh.vertexShader='attribute float aPerson;uniform vec4 '+uniforms+';\n'+sh.vertexShader
     .replace('vColor = mix(vColor, vColor * instanceColor.xyz, aTint);',`
       int who=int(aPerson+.5);
       float htype=walk_hair[who].w;

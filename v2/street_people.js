@@ -1,7 +1,7 @@
 import {streetDuet} from './street_duet.js?v=969';
 import {cast} from './island_cast.js?v=969';
 // 路人沿用原来的行走路径与远景实例。近景独立骨骼，衣服、脸型和头发取自玩家捏脸目录。
-import {impactPose} from './pedestrian_impact.js?v=969';
+import {beginContact,impactPose,landContact} from './street_impacts.js';
 import {figureMaterial,sharedFaces,streetTwin} from './street_twin.js?v=969';
 import {makeAvatarParts,randomLook} from './avatar_parts.js?v=969';
 import {pose,oldAvatar} from './avatar_rig.js?v=969';
@@ -55,13 +55,13 @@ function actors(ctx,looks,batches) {
     if(!a.shadow){a.shadow=new T.Mesh(shadowGeo,shadowMat);a.root.add(a.shadow);}
     const d=p.impact.down;
     a.shadow.visible=true;
-    a.shadow.position.set(0,.013,0);a.shadow.scale.set(.83+.46*d,1,.54+1.66*d);
+    const body=p.impact.response;
+    a.shadow.position.set(0,.013,body.f*.112*d);a.shadow.scale.set(.83+.46*d,1,.54+1.66*d);
+    a.shadow.rotation.y=-body.f*body.roll*d;
   }
   const down=(fn)=>globalThis.requestIdleCallback?requestIdleCallback(fn,{timeout:650}):setTimeout(fn,50);
   let building=false;
-  function next() {
-    const index=pending.values().next().value;
-    if(index===undefined){building=false;return}
+  function build(index) {
     pending.delete(index);
     const clothes=looks[index];
     let s=hash(index+7);
@@ -71,10 +71,16 @@ function actors(ctx,looks,batches) {
       topColor:clothes.shirt,bottomColor:clothes.pants,shoeColor:clothes.shoes,glasses:clothes.glasses?'gold':null});
     streetTwin(T,src,batches?.[index]);
     models.set(index,src);idle.set(index,[]);
+  }
+  function next() {
+    const index=pending.values().next().value;
+    if(index===undefined){building=false;return}
+    build(index);
     down(next);
   }
-  function warm(m){
+  function warm(m,urgent=false){
     if(models.has(m))return;
+    if(urgent){build(m);return}
     pending.add(m);if(!building){building=true;down(next)}
   }
   function take(m) {
@@ -103,7 +109,10 @@ function actors(ctx,looks,batches) {
   }
   function draw(p,time,talk){
     let a=live.get(p);
+    const retained=!!a;
     if(!a){
+      // 第一次出场恰好发生碰撞时立即建好同款骨架，避免先倒下实例、再切回站立的人。
+      if(p.impact&&!models.has(p.m))build(p.m);
       a=take(p.m);if(!a)return false;
       group.add(a.root);live.set(p,a);
     }
@@ -112,15 +121,20 @@ function actors(ctx,looks,batches) {
     const factor=age==='kid'?.81:age==='elder'?.95:1;
     root.scale.set(p.sc*looks[p.m].w,p.sc*looks[p.m].k,p.sc*looks[p.m].w).multiplyScalar(factor);
     root.position.set(p.x,p.y,p.z);
+    if(p.impact&&!p.impact.response.joints){
+      if(!retained)pose(rig,'walk',p.s*p.dir*6.2);
+      beginContact(p,rig,retained?root.rotation.y:p.bearing);
+    }
     root.rotation.y=talk?Math.atan2(ctx.__P.x-p.x,ctx.__P.z-p.z):p.bearing;
-    rig.hips.rotation.x=0;
+    rig.hips.rotation.set(0,0,0);
     if(a.shadow)a.shadow.visible=false;
     if(p.impact){
       umbrella.visible=bag.visible=false;p.noWeatherUmbrella=true;
       a.action=null;a.then=0;
       contactShadow(a,p);
-      pose(rig,p.impact.t<p.impact.stand?'idle':'walk',p.s*p.dir*6.2);
+      pose(rig,p.impact.t<p.impact.stand-.25?'idle':'walk',p.s*p.dir*6.2);
       root.rotation.y=impactPose(p,rig,p.bearing);
+      landContact(p,a);
       return true;
     }
     umbrella.visible=p.noWeatherUmbrella=!!p.raining;
@@ -413,19 +427,29 @@ export function streetPeople(ctx,looks,peds,posAt,batches){
     if(!show){if(chat.near&&!ctx.cutscene?.streetPair)chat.close();return}
     if(clock<nextSelect)return;
     active.clear();nextSelect=clock+.15;
-    const list=[];
+    const list=[],car=ctx.drive?.S;
+    // 进城和切车时，优先预热车头最近的一位。每次筛选至多立即创建一款，其他服装仍分帧生成。
+    const nearCar=car?.on,si=nearCar?Math.sin(car.yaw):0,co=nearCar?Math.cos(car.yaw):0;
+    let first=null,closest=7;
     for(const p of peds){
+      let crossing=false;
+      if(nearCar&&Math.abs((p.y??p.p.y??car.y)-car.y)<1.38){
+        const x=p.x-car.x,z=p.z-car.z,along=(x*si+z*co)*(car.v<0?-1:1);
+        crossing=along>0&&along<7&&Math.abs(x*co-z*si)<2.2;
+        if(crossing&&along<closest){first=p;closest=along}
+      }
       const d=Math.hypot(p.x-cam.x,p.z-cam.z,(p.y??cam.y)-cam.y);
       if(sharedFaces&&d<58)pool.warm(p.m);
-      if(d>(p.impact?40:pool.live.has(p)?17:15)&&p!==chat.talking)continue;
+      if(!crossing&&!p.impact&&d>(pool.live.has(p)?17:15)&&p!==chat.talking)continue;
       p.distance=d;list.push(p);
     }
+    if(first)pool.warm(first.m,true);
     chat.update(clock,list.filter(p=>!p.impact));
-    const priority=p=>p.impact?-3:p===chat.talking?-2:p===chat.near?-1:p.distance-(pool.live.has(p)?1:0);
+    const priority=p=>p.impact?-4:p===first?-3:p===chat.talking?-2:p===chat.near?-1:p.distance-(pool.live.has(p)?1:0);
     list.sort((a,b)=>priority(a)-priority(b));
     const pr=ctx.fx?.autoRes?.pr??1;
     const limit=pr<=.65?4:pr<.84?6:MAX_RIGS;
-    for(let i=0;i<Math.min(limit,list.length);i++)active.add(list[i]);
+    for(let i=0;i<list.length&&(i<limit||list[i].impact);i++)active.add(list[i]);
     for(const [p,a] of pool.live)if(!active.has(p))pool.release(p,a);
   }
   function speed(p) {
@@ -436,6 +460,7 @@ export function streetPeople(ctx,looks,peds,posAt,batches){
   }
   function draw(p,y,bearing) {
     p.y=y;
+    if(p.impact)active.add(p);
     if(!active.has(p))return false;
     p.bearing=bearing;
     if(p.impact){p.action=p.impact.phase;return pool.draw(p,clock,false);}
