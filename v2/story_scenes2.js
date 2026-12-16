@@ -83,7 +83,7 @@ export function makeStoryScenes2(ctx, api, st, k) {
     }});
 
   // =================== 第六章：台风前系船 ===================
-  const loadBoat = () => import('./tripo_veh.js?v=970').then(m => m.loadVeh(ctx, 'veh_fishing_boat'));
+  const loadBoat = () => import('./tripo_veh.js?v=971').then(m => m.loadVeh(ctx, 'veh_fishing_boat'));
   SC.scenes.tie_boats = {r: 22, at: () => ({x: SPOT.hut[0], z: SPOT.hut[1], n: '沙坡尾 · 海生伯'}),
     start(a) {
       const H = clearOf(...SPOT.hut, 10), un = mood({tod: 'night', storm: true});

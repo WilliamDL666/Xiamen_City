@@ -1,6 +1,6 @@
 // 钢琴博物馆。听涛轩依着山坡，屋面三扇天窗、白键雨篷。二馆取日光岩俯视的两座坡顶、白拱廊和琴廊。
 // https://commons.wikimedia.org/wiki/File:日光岩上向南看菽庄花园.jpg
-import {lane,hillside,rail,floorRect,distance,at,stone,chalk,bloom} from './shuzhuang_lane.js?v=970';
+import {lane,hillside,rail,floorRect,distance,at,stone,chalk,bloom} from './shuzhuang_lane.js?v=971';
 const {sin,cos,atan2,PI}=Math;
 const ivory='#fff0d6',rust='#ac4933',tile='#df7747',sienna='#a65134',grey='#a49c87',blue='#345475';
 function slab(k,x,y,z,w,d,h,ry,c){

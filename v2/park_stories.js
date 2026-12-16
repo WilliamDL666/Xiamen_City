@@ -1,9 +1,9 @@
-import {grips,catacomb} from './park_passenger.js?v=970';
-import {refreshed,poolSheet} from './park_tide.js?v=970';
+import {grips,catacomb} from './park_passenger.js?v=971';
+import {refreshed,poolSheet} from './park_tide.js?v=971';
 // 室内游览车、船、穹幕和表演各有自己的行程。布景、戏台与动画均用游戏几何原创。
 // 游玩时仅构建当前的一套布景，结束即释放，不提前为每个园区加载室内模型。
-import {fitout} from './arcade_kit.js?v=970';
-import {ease} from './park_motion.js?v=970';
+import {fitout} from './arcade_kit.js?v=971';
+import {ease} from './park_motion.js?v=971';
 const {sin,cos,PI:pi}=Math,tau=pi*2;
 const oak='#81543d',gold='#febe56',honey='#ffdf8a',coral='#e75635',ink='#15203b',ivory='#fff4cb',red='#a32e31',sea='#55dce6',jade='#3e9c8e';
 const themes={
