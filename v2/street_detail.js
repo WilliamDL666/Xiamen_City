@@ -1,4 +1,4 @@
-import {classicHarbour,neighbourhood,quietHours} from './harbour_lights.js?v=949';
+import {classicHarbour,neighbourhood,quietHours} from './harbour_lights.js?v=950';
 // 临街建筑近景。沿用建筑端点、地台高度、商铺标记和既有碰撞。
 // 每种构件一批实例，整座岛共用一张小图集。行走时只移动实例，不重建模型。
 function townAtlas(ctx) {

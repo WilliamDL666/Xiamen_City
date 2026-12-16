@@ -1,4 +1,4 @@
-import {refinePet} from './pet_fine.js?v=949';
+import {refinePet} from './pet_fine.js?v=950';
 // ---------- 家里的猫：橘白猫（生图建模 2026-12-05，总策划第三期「宠物猫」）----------
 // 模型：assets/bld/cat.glb（tools/v2/bld/b_cat.py）：带骨骼，动作 idle 站 · walk 走 · run 跑 · sit 坐 · lie 趴 · sleep 睡（蜷成一团）· eat 吃 · play 玩 · rub 蹭腿 · jump 跳
 //   猫头朝 +Z，原点在身子正下方地面；身长约 0.42 米（玩具比例）；jump 是原地动作（0.33～0.62 秒在空中），位移这里做
@@ -16,7 +16,7 @@ const kindOf = id => /^sofa/.test(id) ? 'sofa' : id === 'cat_tree' ? 'cat_tree' 
 export async function makeCat(ctx, opt = {}) {
   const {THREE, scene} = ctx;
   const GL = ctx.GL || new (await import('three/addons/loaders/GLTFLoader.js')).GLTFLoader();
-  const gl = await GL.loadAsync(opt.url || '../assets/bld/cat.glb?v=949');
+  const gl = await GL.loadAsync(opt.url || '../assets/bld/cat.glb?v=950');
   const root = new THREE.Group(); root.name = 'cat'; const model = gl.scene; model.scale.setScalar(opt.scale || 1); root.add(model);
   if (opt.dress) opt.dress(model);   // 宠物品种换毛色、长相（pet_breeds.js dressCat）
   const disposeDetails = refinePet(THREE,model,opt.url);
