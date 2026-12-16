@@ -836,6 +836,7 @@ const garage = makeGarage(ctx, {drive, ride, camera, P, getMode: () => mode, loc
 ctx.garage = garage;
 import('./trade.js?v=972').then(m => m.makeTrade(ctx)).catch(e => console.error('交易行', e));   // 地编 12-17：五个买卖点、货舱、行情
 import('./play_links.js?v=972').then(m => m.makePlayLinks(ctx)).catch(e => console.error('小游戏串联', e));   // 地编 12-17：小游戏串起来
+import('./news.js?v=972').then(m => m.startNews(ctx)).catch(e => console.error('早报', e));   // 地编 12-17：鹭岛早报和现场任务
 travelHud(ctx,mini);
 const quests = makeQuests(ctx, {game, garage, guide, drive, camera, P, controls, getMode: () => mode});
 const tutorial = makeTutorial(ctx, {city, ride, setMode: m => setMode(m), walkAt, guide});   // 新手教学 + 开局（G6，tutorial.js）

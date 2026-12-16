@@ -70,11 +70,18 @@ export async function makePlayLinks(ctx) {
     if (d > 260 || d > 12 && c < .55) {if (C.tell('photo', day())) card({t: `早报今天要：${o.n}`, s: `拍到它就能投稿，${yen(RULE.photo[0])}～${yen(RULE.photo[1])}，明天给钱。`, b: [['带我去', () => go(o, '对着它按 K 拍一张')]]}); save(); return;}
     const aim = c > .9 && d > 15, time = o.dusk ? duskNow() : min() >= 420 && min() < 1110, pay = C.photoPay({aim, time}), r = C.submit(day(), o.n, pay, v.id ?? null); if (!r) return; save();
     card({t: `早报收了这张 · 明天给 ${yen(pay)}`, s: [aim ? '' : '对正一点、站远一点更值钱', time ? '' : o.dusk ? '傍晚五点到七点拍更值钱' : '白天拍更值钱'].filter(Boolean).join('；') || '构图和光线都好，就用它了。'}); done('photo_submit');});
-  function payPress() {const L = C.due(day()); if (!L.length) return; const v = L.reduce((s, p) => s + p.pay, 0); earn(v, '早报稿费 · ' + L.map(p => p.n).join('、')); say('早报编辑小林', `「${L[L.length - 1].n}」那张今天登了，稿费 ${yen(v)} 已经打过去。`); toast(`你的照片登报了 · +${yen(v)}`, L[L.length - 1].n); done('photo_paid', v); save();}
+  // 稿费随第二天 7 点的早报给（news.js 来调）；早报没载入才自己给
+  function payPress() {const L = C.due(day()); if (!L.length) return null; const v = L.reduce((s, p) => s + p.pay, 0); earn(v, '早报稿费 · ' + L.map(p => p.n).join('、')); say('早报编辑小林', `「${L[L.length - 1].n}」那张今天登了，稿费 ${yen(v)} 已经打过去。`); toast(`你的照片登报了 · +${yen(v)}`, L[L.length - 1].n); done('photo_paid', v); save(); return {...L[L.length - 1], pay: v};}
 
   // ⑤ 街头演出：两个位子，头一个在中山路口，演到三星后龙头路也来请
   const gigs = [{id: 'zsl', n: '中山路口演出位', x: -1476, z: -1511, yaw: Math.PI}, {id: 'isle', n: '龙头路演出位', x: -2346, z: -458, yaw: .39, isle: true}]; let playing = null;
-  const TOY = makeToy(THREE), LOOK = [{shirt: '#e2734c', pants: '#4a4038'}, {shirt: '#4f8ac0', hair: '#2a2220', pants: '#c9b48c'}, {shirt: '#6fae6a', pants: '#39465c'}, {shirt: '#c96a9a', hair: '#3a2418', pants: '#efe4d0'}, {shirt: '#d9b04a', pants: '#5a3f34'}, {shirt: '#7a6bb8', pants: '#2f3a44'}];
+  const TOY = makeToy(THREE), LOOK = [   // 六个看热闹的人：脸型、发型、衣服、身高都不一样
+    {face: 'long', hairStyle: 'side', hairColor: '#1d1a18', eyes: 'smile', glasses: 'frame', top: 'shirt', topColor: '#8fb3d9', bottomColor: '#3a3f47', shoe: 'loafer', shoeColor: '#6b4a32', k: 1.05},
+    {face: 'heart', hairStyle: 'long', hairColor: '#6b3a24', eyes: 'lash', mouth: 'grin', top: 'sweater', topColor: '#e8d7b8', bottom: 'longskirt', bottomColor: '#7a2e33', k: .97},
+    {face: 'round', hairStyle: 'curly', hairColor: '#b9b8b4', eyes: 'sleepy', glasses: 'gold', top: 'jacket', topColor: '#9a6a4a', bottomColor: '#6e747a', skin: '#efc5a5', k: .94, w: 1.06},
+    {face: 'oval', hairStyle: 'pony', hairColor: '#3a2a20', eyes: 'round', mouth: 'o', top: 'stripe', topColor: '#2b3a55', bottom: 'shorts', bottomColor: '#c4ae86', hat: 'visor', hatColor: '#ff8a5c', k: .98},
+    {face: 'square', hairStyle: 'buzz', hairColor: '#1d1a18', brows: 'thick', skin: '#dcaa84', top: 'tank', topColor: '#d9b04a', bottom: 'jeans', bottomColor: '#4a6a9a', shoe: 'flipflop', k: 1.06, w: 1.05},
+    {face: 'bun', hairStyle: 'twinbun', hairColor: '#1d1a18', eyes: 'big', mouth: 'tongue', top: 'hoodie', topColor: '#e8b4b8', bottom: 'overalls', bottomColor: '#4a6a9a', k: .86}].map(o => ({av: 1, ...o}));
   const M = (c, o = {}) => new THREE.MeshStandardMaterial({color: c, roughness: .7, ...o}), bx = (g, w, h, d, x, y, z, m) => {const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); q.position.set(x, y, z); q.castShadow = true; g.add(q); return q;};
   function keyboard() {const g = new THREE.Group(), dk = M('#2c2a30'), wh = M('#f7f3ea'), rd = M('#c9472f'); g.name = 'gig_keys'; bx(g, 1.16, .09, .34, 0, .82, 0, rd); bx(g, 1.06, .03, .17, 0, .875, -.06, wh); for (let i = 0; i < 10; i++) if (i % 7 !== 2 && i % 7 !== 6) bx(g, .035, .025, .1, -.48 + i * .105, .9, -.02, dk); for (const s of [-1, 1]) {const a = bx(g, .05, .95, .05, 0, .4, s * .1, dk); a.rotation.z = s * .75;} bx(g, .42, .1, .28, .95, .05, .25, M('#8a5a34')); bx(g, .36, .02, .22, .95, .105, .25, M('#e9c46a')); return g;}
   for (const g of gigs) {g.g = keyboard(); g.g.visible = false; scene.add(g.g);}
@@ -106,7 +113,7 @@ export async function makePlayLinks(ctx) {
     acts = []; const b = (t, f) => {acts.push(f); return `<button data-xl="p:${acts.length - 1}">${t}</button>`;}, ln = (t, s, bs = '') => `<div class="ln"><b>${t}</b><br><small>${s}</small>${bs ? `<div class="bs">${bs}</div>` : ''}</div>`, d = day(), o = subject(), sent = S.press.find(p => p.d === d), L = C.dollsLeft(G.countItem), why = C.gigOpen(d, min()), jobs = ctx.work?.jobs?.() || [], lv = Math.max(1, ...['milktea', 'cook', 'stall'].map(k => jobs.find(j => j.id === k)?.lv || 1));
     let h = '<div class="xl">'; if (last) h += `<h4>刚才</h4><div class="ln"><b>${esc(last.t)}</b><br><small>${esc(last.s || '')}</small>${btns(last, 'c')}</div>`;
     h += '<h4>今天能做</h4>';
-    if (o) h += ln(`早报收稿：${esc(o.n)}`, sent ? `已经投了，明天给 ${yen(sent.pay)}。拍得更好可以换。` : `${o.dusk ? '傍晚' : '白天'}拍最值钱，${yen(RULE.photo[0])}～${yen(RULE.photo[1])}，明天给钱。`, b('带路', () => go(o, '对着它按 K 拍一张')));
+    if (o && !ctx.news) h += ln(`早报收稿：${esc(o.n)}`, sent ? `已经投了，明天给 ${yen(sent.pay)}。拍得更好可以换。` : `${o.dusk ? '傍晚' : '白天'}拍最值钱，${yen(RULE.photo[0])}～${yen(RULE.photo[1])}，明天给钱。`, b('带路', () => go(o, '对着它按 K 拍一张')));
     h += ln('街坊队', S.ball.team ? (sat(d) && S.ball.sat !== d ? `今天周六有比赛，赢一场 ${yen(RULE.satWin)}。` : `已经入队，一共 ${S.ball.wins} 胜。周六有比赛。`) : `足球、篮球、羽毛球都算，${S.ball.wins}/${RULE.teamWins} 胜进队。每天首胜 ${yen(RULE.firstWin)}。`, b('去体育中心', () => go(spot(/体育中心/), '走近球场按 F')));
     h += ln('街头演出', why === 'learn' ? '先弹钢琴或唱 KTV，拿到一星就有人请。' : why === 'done' ? '今晚演过了，明晚再来。' : `19:00～22:30，每晚一场，打赏 ${yen(RULE.tip[0])}～${yen(RULE.tip[1])}。`, why === 'learn' ? '' : gigs.filter(gigOn).map(g => b(g.isle ? '龙头路' : '中山路口', () => go(g, '晚上走近按 F 开演'))).join(''));
     h += ln(`拿手菜 ${Math.min(C.signature(), RULE.dishN)}/${RULE.dishN}`, '钓到的鱼带回帝景苑厨房清蒸。三星菜送熟人，好感加倍；三种都做到三星，自己的面店、烤串摊每天多赚 5%。');
@@ -129,9 +136,9 @@ export async function makePlayLinks(ctx) {
     for (const g of gigs) {const r = Math.hypot(p.x - g.x, p.z - g.z), v = r < 140 && gigOn(g) && place(g); g.g.visible = v; if (g.g.parent !== scene) scene.add(g.g); if (v && on && r < 2.2 && Math.abs(p.y - g.y) < 2) near = g;}
     if (near) {const w = C.gigOpen(d, min()); show('街头演出', w === 'learn' ? '先弹钢琴或唱 KTV 拿到一星' : w === 'time' ? '19:00～22:30 才开演' : w === 'done' ? '今晚演过了' : '跟着箭头按方向键 · 约 50 秒');} else show();
     if (fishWait && (fishWait.t -= .3) > 0) {if (!ctx.fishing?.busy?.()) {if (G.countItem(FRESH + fishWait.n) && C.tell('fish', d)) {card({t: `${fishWait.n}带上了`, s: '回帝景苑厨房清蒸，自己吃回体力，送熟人涨好感。', b: ctx.homes?.state?.().owned?.includes('dijing') ? [['回家做菜', () => go(spot(/帝景苑/), '上楼到厨房按 F')]] : []}); save();} fishWait = null;}} else if (fishWait) fishWait = null;
-    if (d !== dayK) {dayK = d; payPress(); if (S.ball.team && sat(d) && C.tell('sat', d)) say('阿楷', `今天周六，街坊队有比赛，赢一场 ${yen(RULE.satWin)}，哪片球场都行。`); const o = subject(); if (o && S.press.length && C.tell('subject', d)) say('早报编辑小林', `今天想要一张「${o.n}」，${o.dusk ? '傍晚' : '白天'}拍最好。`); save();}
+    if (!ctx.news && T > 90) payPress(); if (d !== dayK) {dayK = d; if (S.ball.team && sat(d) && C.tell('sat', d)) say('阿楷', `今天周六，街坊队有比赛，赢一场 ${yen(RULE.satWin)}，哪片球场都行。`); const o = subject(); if (o && S.press.length && C.tell('subject', d)) say('早报编辑小林', `今天想要一张「${o.n}」，${o.dusk ? '傍晚' : '白天'}拍最好。`); save();}
   });
-  ctx.playLinks = {core: C, craftK: (lv, cookShop, others) => C.craftK(lv, cookShop, others), dishK, dollPrice, sellDolls, card, gigs, perform, press: {today: subject, list: () => S.press.map(p => ({...p}))}, open: () => {if (!ctx.phoneUI) return; ctx.phoneUI.toggle(true); ctx.phoneUI.page = 'links'; ctx.phoneUI.render();}};
+  ctx.playLinks = {core: C, craftK: (lv, cookShop, others) => C.craftK(lv, cookShop, others), dishK, dollPrice, sellDolls, card, gigs, perform, press: {today: subject, list: () => S.press.map(p => ({...p})), pay: payPress}, open: () => {if (!ctx.phoneUI) return; ctx.phoneUI.toggle(true); ctx.phoneUI.page = 'links'; ctx.phoneUI.render();}};
   console.log('小游戏串联：六条接上了');
   return ctx.playLinks;
 }
