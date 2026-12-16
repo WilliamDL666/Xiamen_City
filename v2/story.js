@@ -3,13 +3,13 @@
 //   这里管：对话卡、走近说话、到没到地方、功能一个个亮起来、手机「任务」「设置」里加的几行
 // quest.js 建任务系统时调 makeStory；剧本没读到就返回 null，quest.js 照旧走老主线。地址带 ?oldquest 也走老主线
 // 对外 ctx.story = {core, cur(), say(o), busy, showAll(on), replay(id), where(who)}
-import {makeStoryCore} from './story_core.js?v=971';
-import {makeToy} from './toy.js?v=971';
-import {makeStoryAlbum} from './story_album.js?v=971';
-import {NPC_ART} from './ui_art.js?v=971';
+import {makeStoryCore} from './story_core.js?v=972';
+import {makeToy} from './toy.js?v=972';
+import {makeStoryAlbum} from './story_album.js?v=972';
+import {NPC_ART} from './ui_art.js?v=972';
 
 const DATA = /[?&]oldquest\b/.test(globalThis.location?.search || '') ? null
-  : await fetch(new URL('./data/content/story.json?v=971', import.meta.url), {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null);
+  : await fetch(new URL('./data/content/story.json?v=972', import.meta.url), {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null);
 
 // F 键先问主线：这个监听在模块载入时就登记，排在所有系统前面，站在民宿门口搬桌子才不会变成进屋睡觉
 const takeF = [];
@@ -287,7 +287,7 @@ body.xdrive #stSkip{bottom:172px!important}#stSkip{position:fixed;right:18px;bot
   const legacy = core.steps.map(s => {const g = s.g.of ? s.g.of[0] : s.g, at = placeStub(s.g.at || s.at || s.g.of?.find(x => x.at)?.at);
     return {id: s.id, ch: s.ch, t: s.t, d: s.hint || DATA.how?.[g.ev] || '', g: {k: g.k === 'arrive' ? 'arrive' : KIND[g.ev] || 'story', id: g.match?.arg, at, n: g.k === 'ev' ? g.n || 1 : 1}, at, r: s.r, unlock: s.unlock?.includes('police') ? 'police' : undefined, who: CAST[s.who]?.art || 'guide'};});
 
-  import('./story_scenes.js?v=971').then(m => m.makeStoryScenes(ctx, api, {SC, say, takeF, put, drop, person, who, core, target, placeOf: ui.placeOf, textMs})).catch(e => console.warn('主线场面没加载', e));
+  import('./story_scenes.js?v=972').then(m => m.makeStoryScenes(ctx, api, {SC, say, takeF, put, drop, person, who, core, target, placeOf: ui.placeOf, textMs})).catch(e => console.warn('主线场面没加载', e));
   // 进游戏先说一句现在该做什么（开始界面收起以后）；老玩家先把做过的过掉
   if (!core.settle()?.length && core.cur()) {const s = core.cur(); if (s.id === 'c1a' && !raw) queue.push({kind: 'banner', k: s.ch, t: DATA.chapters[0].line, x: '明信片 · ' + DATA.chapters[0].card}); intro(s);}
   typhoon(core.cur()); setInterval(() => typhoon(core.cur()), 5000);   // 没有「过了一天」的消息，隔几秒看一眼

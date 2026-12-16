@@ -1,9 +1,9 @@
 // 实景 13、14、16。群贤楼沿用测绘基座、屋顶、廊桥和花坛位置，南侧校道取地块铺装边线中点。
 // 校史参考 https://news.xmu.edu.cn/info/1811/481711.htm
-import {masonry} from './coast_batch.js?v=971';
-import {palm} from './native_grove.js?v=971';
-import {prints} from './local_prints.js?v=971';
-import {palmDrive,driveLine} from './xmu_grounds.js?v=971';
+import {masonry} from './coast_batch.js?v=972';
+import {palm} from './native_grove.js?v=972';
+import {prints} from './local_prints.js?v=972';
+import {palmDrive,driveLine} from './xmu_grounds.js?v=972';
 const pi=Math.PI,C=Math.cos,S=Math.sin;
 const cream='#f7e8cc',sand='#d7bea0',stone='#c7b196',ivory='#fff0d1',wine='#69312b',rail='#803529',tile='#387269',bronze='#817762';
 export function finishQunxian(ctx,bld){

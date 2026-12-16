@@ -1,6 +1,6 @@
-import {bay} from './park_avenue.js?v=971';
-import {refreshed} from './park_tide.js?v=971';
-import {parkLand,chute} from './park_rides.js?v=971';
+import {bay} from './park_avenue.js?v=972';
+import {refreshed} from './park_tide.js?v=972';
+import {parkLand,chute} from './park_rides.js?v=972';
 const lists=[
  ['彩虹滑道','slide'],['超级碗','slide'],['旋风迷洞','slide'],['飓风湾','surf'],
  ['天旋地转','slide'],['风驰极限','slide'],['比翼双飞','slide'],['水上梦工厂','surf'],

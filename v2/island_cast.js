@@ -1,5 +1,5 @@
 // 同一套服装、体型和职业在角色创建与街坊池中共用，不写入或改写玩家姓名。
-import {heroine} from './isle.js?v=971';
+import {heroine} from './isle.js?v=972';
 export const signature={
   suit:{n:'双排扣西装',c:['#202d45','#453941','#526078','#d3c4ad']},
   block:{n:'街头拼色外套',c:['#22314b','#8f3720','#087f79','#483979']},
