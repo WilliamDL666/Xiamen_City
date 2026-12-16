@@ -8,6 +8,7 @@ import {audioOut} from './sound_desk.js?v=971';
 // 用 mall_more.js 递过来的小工具（坐标、合并、挡人、交互点、坐下、菜单、计分条、小票卡）；静态零件走 mall_more 的合并，交给 geo_sleep；
 //   别的商场复用：makeYakiniku / makeHotpot(ctx, H, F, w)，接口见 docs/会话笔记/房地产-进度.md
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {deliCut,enamelTray} from './mall_cuts.js?v=971';
 import {makeMallFood3} from './mall_food3.js?v=971';
 import {fridge, sauceBar, tableSet, photoMenu, thumbsOf, posterSlots} from './food_props.js?v=971';   // v790 精度返修：立体菜品冷柜、调料台、桌面、带图位的菜单
 
@@ -75,6 +76,9 @@ uniform float uA, uB, uMk, uCh, uP, uTk; uniform vec3 uR0, uR1, uC0, uC1, uTint;
   vec4 ckPt = texture2D(uPat, vCkUv);
   float ckK = smoothstep(0., 1., ckD + (ckPt.g - .5) * .3);
   vec3 ckC = mix(mix(uR0, uR1, ckPt.r), mix(uC0, uC1, ckPt.r), ckK);
+  ckC *= .86+.22*ckPt.g;
+  ckC *= 1.-.24*smoothstep(.82,.975,ckPt.g);
+  ckC += vec3(.19,.14,.085)*smoothstep(.93,.985,ckPt.b);
   ckC = mix(ckC, ckC * uTint, uTk * ckK);
   float ckS = smoothstep(.72, .92, 1. - abs(fract(vCkP.x / uP) - .5) * 2.);
   ckC = mix(ckC, uC0 * .22, ckS * uMk * smoothstep(.45, 1.15, ckD) * abs(ckNn.y) * .85);
@@ -106,6 +110,16 @@ export function patTex(T, cvs, kind) {
     else if (kind === 'wing' || kind === 'maodu' || kind === 'xiahua') for (let i = 0; i < 260; i++) {const r = 1 + rnd() * (kind === 'maodu' ? 4 : 2.5); q.fillStyle = 'rgba(255,0,0,.7)'; q.beginPath(); q.arc(rnd() * W, rnd() * W, r, 0, 7); q.fill();}
     else if (kind === 'wawacai') {for (let x = 0; x < W; x++) {const w = 22 + Math.sin(x * .2) * 3; R(x, W / 2 - w, 1, w * 2, 1);}}   // 白菜帮在中间、叶子在两边
     else if (kind === 'jinzhen') for (let x = 0; x < W; x += 7) R(x, 0, 2, W, .7);
+    if(['pork','beef','feiniu','yangrou','tongue','wing'].includes(kind)){
+      q.strokeStyle='rgba(255,0,0,.58)';
+      for(let j=0;j<48;j++){
+        const x=W*rnd(),y=W*rnd();q.lineWidth=.35+rnd()*.9;
+        q.beginPath();q.moveTo(x,y);q.quadraticCurveTo(x+4,y+2,x+13,y+rnd()*6-3);q.stroke();
+      }
+      for(let j=0;j<112;j++){
+        q.fillStyle=j%3?'#0000ff':'#00ff00';q.beginPath();q.ellipse(rnd()*W,rnd()*W,1.4*rnd()+.6,.86,rnd(),0,7);q.fill();
+      }
+    }
     for (let i = 0; i < 500; i++) {const v = rnd(); q.fillStyle = `rgba(0,${v * 120 | 0},0,.5)`; q.fillRect(rnd() * W, rnd() * W, 2 + rnd() * 5, 2 + rnd() * 5);}   // 杂斑
   });
   const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; return t;
@@ -259,7 +273,7 @@ export function makeYakiniku(ctx, H, F, w) {
   const k = w.k, hw = w.hw, D = w.D || 7.6, SHOP = w.name || '炭火烤肉';
   // t：贴网那面烤熟要几秒；r0/r1：生的（瘦、肥），c0/c1：熟的（瘦、肥）
   const ITEMS = [
-    {id: 'pork', n: '五花肉', p: 18, t: 20, st: 6, r0: '#e2878a', r1: '#f7e6dc', c0: '#a4532c', c1: '#ecb36a', geo: () => new T.BoxGeometry(.15, .01, .07), fat: 1},
+    {id: 'pork', n: '五花肉', p: 18, t: 20, st: 6, r0: '#cc4c50', r1: '#f7e6dc', c0: '#a4532c', c1: '#ecb36a', geo: () => new T.BoxGeometry(.15, .01, .07), fat: 1},
     {id: 'beef', n: '牛肋条', p: 28, t: 15, st: 8, r0: '#ae2e38', r1: '#f2d8d2', c0: '#6a3620', c1: '#b8895a', geo: () => new T.BoxGeometry(.14, .009, .06), fat: 1},
     {id: 'tongue', n: '牛舌', p: 26, t: 11, st: 6, r0: '#d48c94', r1: '#eec6c2', c0: '#8e5a3e', c1: '#b48a66', geo: () => new T.CylinderGeometry(.045, .045, .007, 26)},
     {id: 'wing', n: '鸡翅', p: 16, t: 26, st: 6, r0: '#f0d4b8', r1: '#f8e8d4', c0: '#c0762c', c1: '#e2a454', geo: () => new T.CapsuleGeometry(.021, .07, 4, 12).rotateZ(PI / 2).scale(1, .72, 1)},
@@ -268,7 +282,7 @@ export function makeYakiniku(ctx, H, F, w) {
     {id: 'corn', n: '玉米', p: 8, t: 15, st: 3, r0: '#f4d24a', r1: '#d8b030', c0: '#eaa62e', c1: '#b8801c', geo: () => new T.CylinderGeometry(.028, .028, .07, 18).rotateZ(PI / 2)},
     {id: 'cake', n: '年糕', p: 10, t: 11, st: 4, r0: '#f6f1e6', r1: '#ece4d2', c0: '#ebc47a', c1: '#d9a85a', geo: () => new T.BoxGeometry(.1, .02, .038)}];
   const byId = Object.fromEntries(ITEMS.map(o => [o.id, o]));
-  for (const o of ITEMS) {o.g = o.geo(); o.g.computeBoundingBox(); o.y0 = -o.g.boundingBox.min.y; o.pat = patTex(T, cvs, o.id);}
+  for (const o of ITEMS) {o.g = deliCut(T,o.id,o.geo); o.g.computeBoundingBox(); o.y0 = -o.g.boundingBox.min.y; o.pat = patTex(T, cvs, o.id);}
   // ---------- 装修 ----------
   const woodT = KT.wood('#5e3c26', '#2a160c', {r: .6}), woodL = KT.wood('#a0703f', '#4a2a14', {r: .45, coat: .7, ei: .8});
   const floorW = KT.wood('#6a4630', '#2e1a0e', {planks: 4, rx: 2, ry: 4, r: .5, ei: .5});
@@ -294,17 +308,26 @@ export function makeYakiniku(ctx, H, F, w) {
     for (const e of [-1, 1]) {F.b(t.u + e * (GW / 2 + .01), t.v, .02, .2, GD + .04, .58, steel); F.b(t.u, t.v + e * (GD / 2 + .01), GW + .04, .2, .02, .58, steel);}  // 炉壁（不锈钢）
     F.b(t.u, t.v, GW, .01, GD, .6, soot);                                                           // 炉膛底
     for (const sv of [-1, 1]) {F.b(t.u, t.v + sv * .78, 1.6, .42, .38, 0, woodT); F.b(t.u, t.v + sv * .97, 1.6, .5, .06, .42, woodT);}
-    for (let i = 0; i <= 12; i++) F.b(t.u - GW / 2 + i * GW / 12, t.v, .005, .005, GD, GY - .005, iron);   // 烤网铁条
+    // 圆杆交叉网一次实例绘制，网面最高处与食材底面齐平。
+    const rack = new T.InstancedMesh(new T.CylinderGeometry(1,1,1,8),M('#7b7167',{roughness:.33}),33);
+    const wire = new T.Object3D();
+    for(let j=0;j<33;j++){
+      const across=j>=23;
+      wire.position.set(across?0:GW*(j/22-.5),GY-(across?.005:.0027),across?GD*((j-23)/9-.5):0);
+      wire.rotation.set(across?0:PI/2,0,across?PI/2:0);wire.scale.set(.00265,across?GW:GD,.00265);
+      wire.updateMatrix();rack.setMatrixAt(j,wire.matrix);
+    }
+    F.grp(t.u,t.v,0,0).add(rack);   // 烤网铁条
     for (const e of [-1, 1]) F.b(t.u, t.v + e * GD / 2, GW + .01, .012, .008, GY - .008, iron);
     F.c(t.u, t.v, .2, .14, 1.6, 1.75, copper, 20); F.c(t.u, t.v, .06, .06, 1.75, 3.2, copper, 12);
     F.c(t.u, t.v, .19, .19, 1.598, 1.602, M('#ffe2b0', {emissive: '#ffd08a', emissiveIntensity: 1.2}), 20);
     blk(k, ...F.p(t.u, t.v), 1.7, 2.3, F.r);
     const LG = F.grp(t.u, t.v, 0, 0);
     const coals = new T.InstancedMesh(lump, coalM, 46), q = new T.Object3D();                          // 炭块：一层随机摆放、随机转向
-    for (let i = 0; i < 46; i++) {q.position.set((Math.random() - .5) * (GW - .05), .63 + Math.random() * .04, (Math.random() - .5) * (GD - .05)); q.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6); q.scale.setScalar(.8 + Math.random() * .7); q.updateMatrix(); coals.setMatrixAt(i, q.matrix);}
+    for (let i = 0; i < 46; i++) {q.position.set((Math.random() - .5) * (GW - .05), .695 + Math.random() * .044, (Math.random() - .5) * (GD - .05)); q.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6); q.scale.setScalar(.8 + Math.random() * .7); q.updateMatrix(); coals.setMatrixAt(i, q.matrix);}
     LG.add(coals);
     const pool = new T.Mesh(new T.PlaneGeometry(1.6, 1.0).rotateX(-PI / 2), KT.glow('#ffd9a0', .38)); pool.position.y = .752; pool.renderOrder = 3; LG.add(pool);
-    const heat = new T.Mesh(new T.PlaneGeometry(GW, GD).rotateX(-PI / 2), KT.glow('#ff5a10', .9)); heat.position.y = .675; heat.renderOrder = 3; LG.add(heat);   // 炭火往上透的红光
+    const heat = new T.Mesh(new T.PlaneGeometry(GW, GD).rotateX(-PI / 2), KT.glow('#ff5a10', .9)); heat.position.y = .741; heat.renderOrder = 3; LG.add(heat);   // 炭火往上透的红光
     const heat2 = new T.Mesh(new T.PlaneGeometry(GW * .9, .2).rotateY(0), KT.glow('#ff8a3a', .25)); heat2.position.set(0, .72, -GD / 2 + .01); LG.add(heat2);   // 近侧炉壁内的红光
     heats.push(heat);
   }
@@ -316,7 +339,7 @@ export function makeYakiniku(ctx, H, F, w) {
   const sauces = [['#4a2412', '包饭酱'], ['#c8a038', '香油盐'], ['#e8e0c8', '蒜片']];
   sauces.forEach(([c], i) => {F.c(P0.u - .2 + i * .14, P0.v - .3, .045, .035, .75, .765, cream, 16); F.c(P0.u - .2 + i * .14, P0.v - .3, .037, .037, .765, .767, M(c, {roughness: .2}), 16);});
   const tray = new T.Group(); tray.position.set(.62, .752, .05); G.add(tray);                          // 不锈钢托盘（左手边），上面摆没烤的生肉
-  tray.add(new T.Mesh(new T.BoxGeometry(.3, .012, .22), KT.metal('#c4c8cc', .25)));
+  tray.add(enamelTray(T,KT));
   const basket = new T.Group(); basket.position.set(.62, .752, -.24); G.add(basket);                    // 竹筐生菜
   basket.add(new T.Mesh(new T.CylinderGeometry(.11, .085, .05, 16, 1, true).translate(0, .025, 0), M('#c9a467', {roughness: .7, side: T.DoubleSide})));
   const LF = lettuceLeaf(T, cvs), leaves = [];
@@ -349,7 +372,10 @@ export function makeYakiniku(ctx, H, F, w) {
   const mkPiece = o => {const m = cookMat(T, o, o.pat, KT.env), me = new T.Mesh(o.g, m); return {o, m: me, U: m.userData.U, a: 0, b: 0};};   // a = 贴网那面，b = 朝上那面
   const paint = pc => {pc.U.uA.value = pc.a; pc.U.uB.value = pc.b; const s = 1 - .1 * Math.min(1, Math.max(pc.a, pc.b)); pc.m.scale.set(s, 1 + (1 - s), s);};   // 熟了略缩、略厚
   const trayDraw = () => {while (tray.children.length > 1) tray.remove(tray.children[1]);
-    S.tray.slice(0, 10).forEach((id, i) => {const pc = mkPiece(byId[id]); pc.m.position.set(-.1 + (i % 3) * .1, .006 + pc.o.y0 + Math.floor(i / 6) * .012, -.05 + (Math.floor(i / 3) % 2) * .1); pc.m.rotation.y = .25 * (i % 3 - 1); tray.add(pc.m);});};
+    S.tray.slice(0, 10).forEach((id, i) => {const pc = mkPiece(byId[id]);
+      const col=i%3;
+      pc.m.position.set(S.tray.length===1?0:(col-1)*.096,.006 + pc.o.y0 + Math.floor(i / 3) * .013, -.028+Math.floor(i/3)*.023);
+      pc.m.rotation.y = 1.39+.14*col; tray.add(pc.m);});};
   const trayKinds = () => {const c = {}; for (const id of S.tray) c[id] = (c[id] || 0) + 1; return Object.keys(c).map(id => ({id, n: c[id]}));};
   const lvl = d => d < .35 ? '生' : d < .85 ? '半生' : d < 1.5 ? '熟了' : d < 1.9 ? '有点焦' : '焦了';
   const hudDraw = () => {if (!S.seated) return; const tk = trayKinds(); if (S.tsel >= tk.length) S.tsel = 0;
@@ -489,7 +515,7 @@ export function makeHotpot(ctx, H, F, w) {
     {id: 'jinzhen', n: '金针菇', p: 8, t: 18, st: 3, r0: '#f4eed8', r1: '#e0d8be', c0: '#e0d0a6', c1: '#c8b888', geo: () => new T.CylinderGeometry(.012, .016, .07, 10).rotateZ(PI / 2), fl: .55},
     {id: 'yuwan', n: '鱼丸', p: 12, t: 35, st: 4, r0: '#f2f0ea', r1: '#e8e6de', c0: '#fbf8f0', c1: '#efe8dc', geo: () => new T.SphereGeometry(.017, 12, 8), fl: .6}];
   const byId = Object.fromEntries(ITEMS.map(o => [o.id, o]));
-  for (const o of ITEMS) {o.g = o.geo(); o.g.computeBoundingBox(); o.h = o.g.boundingBox.max.y - o.g.boundingBox.min.y; o.pat = patTex(T, cvs, o.id); o.mk = 0; o.ch = 0; o.tint = '#ff8a5a';}
+  for (const o of ITEMS) {o.g = deliCut(T,o.id,o.geo); o.g.computeBoundingBox(); o.h = o.g.boundingBox.max.y - o.g.boundingBox.min.y; o.pat = patTex(T, cvs, o.id); o.mk = 0; o.ch = 0; o.tint = '#ff8a5a';}
   // ---------- 装修：红色调、木格屏风、大理石台面 ----------
   const woodT = KT.wood('#4a2a1c', '#1e0e08', {r: .55}), woodL = KT.wood('#8a3a24', '#3a140a', {r: .45, coat: .6});
   const floorS = KT.stone('#3a3634', {rx: 4, ry: 4}), marble = KT.stone('#d8d2c8');
@@ -552,9 +578,10 @@ export function makeHotpot(ctx, H, F, w) {
   const S = {base: null, side: 0, plate: [], psel: 0, pot: [], seated: false, tab: [], ate: 0, old: 0, sauce: false, anim: null, took: 0, drops: 0, ateAll: 0, paid: 0};
   const sideX = s => s === 0 ? 1 : -1;   // 0 = 玩家左手边（组内 +x），1 = 右手边
   const mkPiece = o => {const m = cookMat(T, o, o.pat, KT.env), me = new T.Mesh(o.g, m); return {o, m: me, U: m.userData.U, d: 0};};
+  const dishGeo=new T.LatheGeometry([[0,-.004],[.048,-.004],[.062,.008],[.059,.012],[.046,.004],[0,.004]].map(([x,y])=>new T.Vector2(x,y)),32);
   const plateDraw = () => {while (plates.children.length) plates.remove(plates.children[0]);
     const kinds = plateKinds(); kinds.slice(0, 6).forEach((kd, i) => {const pg = new T.Group(); pg.position.set((i % 2) * .13, 0, -.16 + Math.floor(i / 2) * .14); plates.add(pg);
-      pg.add(new T.Mesh(new T.CylinderGeometry(.06, .05, .012, 18), cream)); for (let j = 0; j < Math.min(3, kd.n); j++) {const pc = mkPiece(byId[kd.id]); pc.m.position.set((j - 1) * .025, .012 + pc.o.h / 2, (j % 2) * .015); pc.m.rotation.y = j; pg.add(pc.m);}});};
+      pg.add(new T.Mesh(dishGeo,cream)); for (let j = 0; j < Math.min(3, kd.n); j++) {const pc = mkPiece(byId[kd.id]); pc.m.position.set(0, .005 + pc.o.h / 2, (j - (Math.min(3,kd.n)-1)*.5) * .032); pc.m.rotation.y = (j-1)*.105; pg.add(pc.m);}});};
   const plateKinds = () => {const c = {}; for (const id of S.plate) c[id] = (c[id] || 0) + 1; return Object.keys(c).map(id => ({id, n: c[id]}));};
   const lvl = d => d < .4 ? '生' : d < 1 ? '快熟了' : d < 1.8 ? '熟了' : d < 2.6 ? '有点老' : '煮老了';
   const sideName = s => S.base ? (BASES.find(b => b.id === S.base).sides[s] ? '红油' : '清汤') : '';
