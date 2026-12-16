@@ -1,8 +1,8 @@
 // 游园入口、小品和环湖坐凳。依附现有校准后的门楼和湖面，避免再做一次坐标偏移。
 // https://news.xmnn.cn/xmxw/202606/t20260604_432404.html
 // https://www.xiamenbg.cn/Home/yqdl1
-import {fitout} from './arcade_kit.js?v=946';
-import {makeFolk} from './toyfolk.js?v=946';
+import {fitout} from './arcade_kit.js?v=947';
+import {makeFolk} from './toyfolk.js?v=947';
 
 const {sin,cos,PI}=Math;
 const stone='#c8b49e',jade='#23605a',ink='#244448',pale='#f5e8cb',gold='#d7a152',iron='#3c4c55';

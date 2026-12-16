@@ -1,6 +1,6 @@
 // 方特餐饮与休息街。参考梦幻王国汉堡餐厅、东方神画水巷小吃，按游戏步行尺度重新排布。
 // https://xiamen.fangte.com/dreamland/Catering  https://xiamen.fangte.com/oriental/RoutesService
-import {fitout} from './arcade_kit.js?v=946';
+import {fitout} from './arcade_kit.js?v=947';
 
 export const fairOpen=typeof location==='undefined'||!new URLSearchParams(location.search).has('oldpark917');
 const {PI:pi,sin,cos,hypot}=Math;
