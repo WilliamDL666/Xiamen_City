@@ -1,4 +1,4 @@
-import { finishKit } from './finish_kit.js?v=959';
+import { finishKit } from './finish_kit.js?v=960';
 export const renovated = !new URLSearchParams(location.search).has('oldconcourse');
 export function railDetail(ctx, root, holes, bands, roof, rect, train) {
   if (!renovated) return null;

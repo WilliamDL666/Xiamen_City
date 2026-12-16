@@ -2,7 +2,7 @@
 // 圆角、软包、木格、车缝、陶器和绿植随房间按材质合批，无需按物品加灯或每帧更新。
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {STYLES} from './decor_data.js?v=959';
+import {STYLES} from './decor_data.js?v=960';
 const pi=Math.PI,tau=pi*2,white='#f6efe3',ink='#252730',milk='#fbfaf4',smoke='#435058',gold='#c59955';
 const set={
   modern:['#d7d9d6','#6e7885','#304051','#b05531','#c69162','#29303d','#c1b5a8'],
