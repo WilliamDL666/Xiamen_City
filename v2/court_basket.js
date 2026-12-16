@@ -200,7 +200,7 @@ export function makeBasket(ctx, h, mode) {
       const a = m.selected,
         free = mode === 'free',
         arc = mode === 'arc';
-      const text = free ? '自由练习' : arc ? '五点三分' : mode === 'duel' ? '单挑' : '三对三';
+      const text = free ? '自由练习' : arc ? '五点三分' : mode === 'duel' ? (h.friend?.name||'单挑') : '三对三';
       return {
         text,
         home: m.score[0],

@@ -71,7 +71,7 @@ export function stage(ctx, h, game, badminton = false) {
       hairColor: ['#382923', '#442922', '#2c2020', '#5e3930', '#212535', '#352529'][a.i],
     };
     const body = toy.chibi({
-      ...(!a.i ? ctx.avatar?.get() : looks),
+      ...(!a.i ? ctx.avatar?.get() : (a.i===1 && game.mode==='duel' && h.friend?.look) || looks),
       av: 1,
       top: badminton ? 'polo' : 'jersey',
       topColor: team[a.team],

@@ -398,6 +398,7 @@ export function makeSports(ctx) {
         emit('sport',{id:'badminton',score,kind:m.mode,where:h.id,rally:m.longest});
         return;
       }
+      if(h.friend&&m.mode==='duel')ctx.streetPeople?.chat.played(h.friend,m.score);
       record('basket_'+m.mode,score,(a,b)=>a>b,'篮球');
       emit('sport',{id:'hoop',makes:m.made,score,kind:m.mode,where:h.id});
       if(m.threes)emit('sport_three',h.id);
@@ -489,5 +490,13 @@ export function makeSports(ctx) {
   }
   function attach() {ctx.sports = ctx.sports || {}; ctx.sports.stats = stats;}
   attach();
-  return ctx.sport = {state: () => JSON.parse(JSON.stringify(S)), best: id => S.best[id], busy: () => busy, data: SP, trackOf, stats};
+  function invite(friend){
+    if(busy||ctx.cutscene||ctx.getMode()!=='walk'||ctx.work?.cur?.())return false;
+    const h=ctx.sports?.hoops?.find(a=>a.id.startsWith('tyzx_out'));
+    if(!h)return false;
+    ctx.teleport(h.tp.x,h.tp.z,h.yaw+Math.PI);
+    startCourt({h:{...h,friend},k:'tp'});
+    return true;
+  }
+  return ctx.sport = {state: () => JSON.parse(JSON.stringify(S)), best: id => S.best[id], busy: () => busy, data: SP, trackOf, stats, invite};
 }

@@ -1,3 +1,4 @@
+import {streetDuet} from './street_duet.js?v=969';
 import {cast} from './island_cast.js?v=969';
 // 路人沿用原来的行走路径与远景实例。近景独立骨骼，衣服、脸型和头发取自玩家捏脸目录。
 import {impactPose} from './pedestrian_impact.js?v=969';
@@ -18,7 +19,7 @@ function hash(x) {
   return (x^(x>>>16))>>>0;
 }
 function profile(p,look) {
-  const n=p.person, id=look.age==='kid'?11:n%jobs.length;
+  const n=p.person, id=look.age==='kid'?11:n%(jobs.length-1);
   const family='陈林黄张王李吴蔡郑杨洪许苏周郭曾叶钟庄彭方江赵沈';
   const given=['颂','小雨','知秋','明旭','阿青','海风','辰宇','安琪','嘉乐','一凡','小溪','云帆','宜宁','子扬','晓岚','小海','佳琪','可心','文静','语晴','念南','清和','又安','清源','梓涵'];
   const name=family[hash(n)%family.length]+(look.age==='elder'?'师傅':given[hash(n+2)%given.length]);
@@ -107,6 +108,7 @@ function actors(ctx,looks,batches) {
       group.add(a.root);live.set(p,a);
     }
     const {root,rig,umbrella,bag}=a, age=looks[p.m].age;
+    root.visible=!p.socialHidden;if(!root.visible)return true;
     const factor=age==='kid'?.81:age==='elder'?.95:1;
     root.scale.set(p.sc*looks[p.m].w,p.sc*looks[p.m].k,p.sc*looks[p.m].w).multiplyScalar(factor);
     root.position.set(p.x,p.y,p.z);
@@ -122,11 +124,12 @@ function actors(ctx,looks,batches) {
       return true;
     }
     umbrella.visible=p.noWeatherUmbrella=!!p.raining;
-    bag.visible=!p.raining&&(p.bag||p.person%5===2)&&age!=='kid';
+    bag.visible=!p.raining&&!['dance','snap','stretch'].includes(p.action)&&(p.bag||p.person%5===2)&&age!=='kid';
     const period=p.distance<6||talk?0:1/24;
     if(!a.then||time-a.then>=period||p.action!==a.action||a.wet!==!!p.raining){
       a.then=time;a.action=p.action;a.wet=!!p.raining;
       pose(rig,p.action,p.action==='walk'||p.action==='run'?p.s*p.dir*6.2:time);
+      if(!p.raining)gesture(rig,p.action,time);
       if(umbrella.visible)holdUmbrella(root,umbrella);
       if(bag.visible){
         rig.arms[0].rotation.set(.1*Math.sin(p.s*6),0,-.29);
@@ -138,22 +141,67 @@ function actors(ctx,looks,batches) {
   return {group,live,draw,release,models,warm};
 }
 
+
+
+const anecdotes={
+  企业负责人:'刚开完会，来街上走两步。傍晚看看鹭江，今天的烦恼就忘了一半。',舞者:'我在练一支新舞，下一拍跟着我试试？',港区工人:'今天码头可热闹了，靠岸的时候海鸥都跟过来了。',画廊主理人:'我在收集厦门街角的颜色，你喜欢红砖还是琉璃瓦？',
+  客轮船长:'航线天天走，海上的晚霞却没有两天一样。',园艺师:stories[6],篮球教练:'突破前先看对手的重心。想去体育中心跟我过两招吗？',文创店员:'新到了一批手绘明信片，我们一起去逛逛吧。',赛车手:'海风很大，今天绕岛兜风一定很舒服。',咖啡师:stories[1],摄影师:stories[2],运动教练:'运动前先活动手腕和肩膀，今天想挑战哪一项？'
+};
+const actionLines={
+  shake:['握手','很高兴认识你，常来这条街走走。'],five:['击掌','配合得真好！'],hug:['拥抱','谢谢你，今天的心情好多啦。'],
+  dance:['一起跳舞','再练两次，咱们就能一起上台了！'],photo:['合影','这张合影有风吹过的感觉。'],gift:['送礼','谢谢你的馅饼！下回我带花生汤来。'],
+  coffee:['喝咖啡','海风配咖啡，这一刻真舒服。'],shop:['一起逛街','这里好多有趣的小玩意儿。']
+};
+
 function dialogue(ctx,looks) {
   installPanelStyles();
+  const sheet=document.createElement('style');
+  sheet.textContent=`
+    #xmPasser .x-rel {display:flex;margin:5px 0 10px;align-items:center;gap:5px;font-size:12px;color:#805337}
+    #xmPasser .x-rel i{font:900 18px/1 system-ui;color:#e7d5c1;letter-spacing:2px;font-style:normal}
+    #xmPasser .x-rel b{color:#ef7144}
+    #xmPasser nav{display:flex;gap:4px;background:#f9e6cb;padding:4px;border-radius:15px;margin-bottom:8px}
+    #xmPasser nav button{flex:1;border:0;box-shadow:none;border-radius:11px;min-height:34px;background:transparent;padding:3px}
+    #xmPasser nav button[aria-pressed=true]{background:#fff;color:#b2430a;box-shadow:0 2px #dfb788}
+    #xmPasser .choices button{border-radius:12px;min-height:40px;padding:5px}
+    #xmPasser .choices button:only-child,#xmPasser .choices .wide{grid-column:1/-1}
+    #xmPasser .board p{min-height:44px}
+    #xmPasser .x-cancel{background:#2a2736da;border-color:#fac488;color:white;font-weight:500}
+    body.xstreetPair :is(#hudR,#bar,#qarrow,#where,#help,#xent,#cross,#credit,.xprompt){visibility:hidden!important;pointer-events:none!important}
+    body.xstreetPair #xmPasser{bottom:max(22px,env(safe-area-inset-bottom))}
+    body.xstreetPair #toast{top:max(16px,env(safe-area-inset-top))!important;width:90%}
+    body.xstreetPair #toast .a{font-size:19px;line-height:1.25}
+    @media(min-width:900px){#xmPasser.chatting{left:18px;transform:none}}
+    @media(max-width:620px){#xmPasser.chatting{bottom:105px}#xmPasser .board{max-height:58dvh}}
+    @media(max-height:560px){#xmPasser.chatting{left:10px;bottom:65px;transform:none}#xmPasser .board{width:min(330px,68vw);max-height:79dvh;padding:9px}#xmPasser .board p{font-size:13px;min-height:0;padding:7px}}
+  `;document.head.append(sheet);
   const el=document.createElement('section');
   el.id='xmPasser';el.className='xneigh';el.hidden=true;
   el.setAttribute('aria-label','街坊闲聊');document.body.append(el);
-  let people={},task=null;
-  try{const data=JSON.parse(localStorage.getItem(STORE));people=data?.people||{};task=data?.task||null}catch{}
-  function save(){try{localStorage.setItem(STORE,JSON.stringify({people,task}))}catch{}}
-  let near=null,talk=null,info,score,msg,options,ask,now=0,lastCheck=-1;
+  let people={},task=null,memory={};
+  try{const data=JSON.parse(localStorage.getItem(STORE));people=data?.people||{};task=data?.task||null;memory=data?.memory||{}}catch{}
+  function save(){try{localStorage.setItem(STORE,JSON.stringify({people,task,memory}))}catch{}}
+  let near=null,talk=null,info,score,msg,options,ask,now=0,lastCheck=-1,cancel=null;
   const liked=()=>people[talk.person]||0;
-  function credit(amount){
-    people[talk.person]=Math.min(5,liked()+amount);save();
-    score.textContent=info.job+'　·　好感 '+liked()+' / 5';
+  const day=()=>Math.floor((ctx.game?.clock?.()??720)/1440);
+  function remember(id,what,amount=1){
+    const item=memory[id]??={};
+    if(what)item.last=what;
+    item.day=day();
+    people[id]=Math.min(5,(people[id]||0)+amount);save();
+  }
+  function credit(amount,what){
+    remember(talk.person,what,amount);paint();
+  }
+  function paint(){
+    const heart=document.createElement('i'),full=document.createElement('b');
+    full.textContent='♥'.repeat(liked());heart.append(full,'♥'.repeat(5-liked()));
+    score.replaceChildren(info.job,' · ',['初识','街坊','熟人','朋友','好友','挚友'][liked()],heart);
   }
   function close(){
+    cancel?.();
     if(talk)talk.pauseUntil=0;
+    el.classList.remove('chatting');
     el.hidden=true;el.replaceChildren();talk=near=null;
   }
   function tell(s){msg.textContent=s}
@@ -164,62 +212,127 @@ function dialogue(ctx,looks) {
   }
   function start(){
     if(!near||!unlocked(ctx)||distance(near,ctx.__P)>3.8)return;
-    talk=near;info=profile(talk,looks[talk.m]);
+    talk=near;const look=looks[talk.m];
+    info=profile(talk,look);
+    const record=memory[talk.person]??={};
+    const friend={...info,id:talk.person,
+      size:talk.sc*(look.age==='kid'?.81:look.age==='elder'?.95:1),
+      look:look.outfit||ctx.streetPeople.pool.models.get(talk.m)?.userData.look||{hairColor:look.hair,skin:look.skin,topColor:look.shirt,bottomColor:look.pants}};
     ctx.moves?.close?.();document.exitPointerLock?.();
     const board=document.createElement('div');
-    board.className='board';
+    board.className='board';el.classList.add('chatting');
     const header=document.createElement('header');
     const quit=button('×',close);quit.setAttribute('aria-label','结束闲聊');
     header.append(info.name,quit);
-    score=document.createElement('span');score.className='hint';
+    score=document.createElement('div');score.className='x-rel';
     msg=document.createElement('p');msg.setAttribute('aria-live','polite');
+    const tabs=document.createElement('nav');
     options=document.createElement('div');options.className='choices';
-    board.append(header,score,msg,options);el.replaceChildren(board);el.hidden=false;
+    board.append(header,score,msg,tabs,options);el.replaceChildren(board);el.hidden=false;
     const p=ctx.__P, targets=[...(ctx.spots||[]),...(ctx.metroEnts?.all||[]).map(a=>({name:a.st.name+'站 '+a.E.ref+' 口',x:a.E.x,z:a.E.z}))].filter(s=>s.name&&Number.isFinite(s.x+s.z)&&distance(s,p)>8);
     targets.sort((a,b)=>distance(a,p)-distance(b,p));
-    const places=outdoorShopEntries(ctx,p).filter(s=>s.type==='吃'&&distance(s,p)>5).sort((a,b)=>distance(a,p)-distance(b,p));
+    const shops=outdoorShopEntries(ctx,p).sort((a,b)=>distance(a,p)-distance(b,p));
+    const places=shops.filter(s=>s.type==='吃'&&distance(s,p)>5);
+    // 双人镜头需宽敞的步行区。商铺门位只是收银交互点，直接站过去容易被柜台挡住。
+    const mall={name:'中山路步行街',x:-1518,z:-1501.8,yaw:1.68};
     let route=0,meal=0;
+    const minute=(ctx.game?.clock?.()??720)%1440;
+    const time=minute>=1080||minute<300?'晚上好':minute<720?'早上好':'下午好';
     function greet(){
-      const minute=ctx.game?.clock?.()||0;
-      const time=minute>=1080||minute<300?'晚上好':minute<720?'早上好':'下午好';
-      tell(time+'，'+(liked()?'又见面了！':'我是'+info.name+'。')+(talk.raining?'路面有点滑，慢慢走。':'今天逛得怎么样？'));
-      if(!greeted){credit(1);greeted=true;}
+      tell(time+'，'+(liked()?'又见面了！':'我是'+info.name+'。')+(talk.raining?'路面有点滑，慢慢走。':minute<660?'早起最适合沿海边散步。':minute>1100?'一起看看今晚的灯光吧。':'今天逛得怎么样？'));
+      if(record.greeted!==day()){record.greeted=day();credit(1);}
       ctx.avatar?.wave?.();talk.wave=now+1.9;
     }
-    let greeted=false;
-    options.append(button('打个招呼',greet,true),button('聊聊天',()=>tell(info.story)),
-      button('问个路',()=>tell(targets.length?directions(targets[route++%targets.length]):'手机地图里可以查到最近的景点。')),
-      button('附近美食',()=>tell(places.length?directions(places[meal++%places.length]):'去八市逛一圈吧，记得尝尝沙茶面！')));
-    const stop=targets.find(q=>distance(q,p)>32&&distance(q,p)<650);
-    if(task)options.append(button('查看委托',()=>tell(task.who+'托你去看看。'+directions(task)),true),
-      button('放弃委托',()=>{task=null;save();start()}));
-    else if(stop&&talk.person%3===0){
-      const take=button('接下委托',()=>{
-        task={name:stop.name,x:stop.x,z:stop.z,from:talk.person,who:info.name};
-        save();tell('帮我看看'+stop.name+'附近的情况，走到目的地就好。'+directions(stop));
-        take.disabled=true;
-      },true);
-      options.append(take);
+    function chatter(){
+      options.append(button('打个招呼',greet,true),button('聊聊天',()=>tell(anecdotes[info.job]||info.story)),
+        button('问个路',()=>tell(targets.length?directions(targets[route++%targets.length]):'手机地图里可以查到最近的景点。')),
+        button('附近美食',()=>tell(places.length?directions(places[meal++%places.length]):'去八市逛一圈吧，记得尝尝沙茶面！')));
+      const stop=targets.find(q=>distance(q,p)>32&&distance(q,p)<650);
+      if(task)options.append(button('查看委托',()=>tell(task.who+'托你去看看。'+directions(task)),true),
+        button('放弃委托',()=>{task=null;save();show(0)}));
+      else if(stop&&talk.person%3===0){
+        const take=button('接下委托',()=>{
+          task={name:stop.name,x:stop.x,z:stop.z,from:talk.person,who:info.name};
+          save();tell('帮我看看'+stop.name+'附近的情况，走到目的地就好。'+directions(stop));
+          take.disabled=true;
+        },true);
+        options.append(take);
+      }
     }
-    score.textContent=info.job+'　·　好感 '+liked()+' / 5';
-    tell(talk.raining?'这阵雨来得真快，还好带了伞。':liked()?'又见面啦，今天想去哪儿？':'你好呀，我叫'+info.name+'。有什么能帮你的吗？');
+    function together(kind,place){
+      if(cancel||!talk||!unlocked(ctx))return;
+      const [label,line]=actionLines[kind],isGift=kind==='gift',cost=isGift?12:kind==='coffee'?16:0;
+      if(isGift&&record.gift===day())return tell('今天已经收过你的馅饼啦，明天再见！');
+      if(cost&&!ctx.wallet?.spend(cost,'街坊 · '+label))return tell('还差一点零钱，先一起去散步吧。');
+      const local=talk;
+      if(isGift){record.gift=day();credit(1,'你送我的馅饼特别香。');}
+      if(place)ctx.teleport(place.x,place.z,place.yaw);
+      ctx.avatar?.moves?.stop();
+      board.hidden=true;el.classList.remove('chatting');
+      const stop=button(label+'　·　结束',()=>cancel?.());
+      stop.className='x-cancel';el.append(stop);
+      cancel=streetDuet(ctx,local,friend,kind,complete=>{
+        cancel=null;stop.remove();
+        if(complete&&!isGift){
+          const first=record[kind]!==day();
+          record[kind]=day();
+          credit(first?1:0,place?'上次一起去的'+place.name+'，还记得吗？':'上次和你'+label+'很开心。');
+        }
+        if(place){
+          close();
+          ctx.toast?.(friend.name+' · '+place.name,complete?line:'下次再约！');
+        }else {
+          board.hidden=false;el.classList.add('chatting');
+          if(isGift)show(1);
+          if(complete||isGift)tell(line);
+        }
+      });
+    }
+    function acts(){
+      for(const action of ['shake','five','hug','dance','photo'])options.append(button(actionLines[action][0],()=>together(action),action==='five'));
+      const b=button(record.gift===day()?'今日已送礼':'送馅饼 ¥12',()=>together('gift'));b.disabled=record.gift===day();options.append(b);
+    }
+    function dates(){
+      const duel=button('去体育中心单挑',()=>{
+        if(!ctx.sport?.invite?.(friend))return tell('球场暂时没开放，等一会儿再约吧。');
+        close();
+      },true);
+      duel.className+=' wide';
+      options.append(duel,button('请喝咖啡 ¥16',()=>together('coffee')),button('一起逛街',()=>together('shop',mall)));
+      tell('咖啡就在这里喝。约球会直接去体育中心，逛街会一起前往中山路步行街。');
+    }
+    function show(i){
+      [...tabs.children].forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+      options.replaceChildren();
+      if(i<2)tell(i===1?'动作结束后可以继续聊天，合影会存入手机相册。':anecdotes[info.job]||info.story);
+      [chatter,acts,dates][i]();
+    }
+    ['闲聊','互动','邀约'].forEach((label,i)=>tabs.append(button(label,()=>show(i))));
+    show(0);paint();
+    tell(talk.raining?'这阵雨来得真快，还好带了伞。':record.last|| (liked()?'又见面啦，今天想去哪儿？':time+'，我叫'+info.name+'。有什么能帮你的吗？'));
     talk.wave=now+1.4;quit.focus({preventScroll:true});
+  }
+  function reply(a,kind){
+    a.pauseKind=kind==='dance'?'dance':'wave';
+    a.wave=a.pauseUntil=now+(kind==='dance'?4:1.85);
+    a.replyAfter=now+12;
   }
   addEventListener('keydown',e=>{
     if(e.repeat||textTarget(e))return;
-    if(e.code==='Escape'&&talk){e.preventDefault();e.stopImmediatePropagation();close()}
+    if(e.code==='Escape'&&talk){e.preventDefault();e.stopImmediatePropagation();cancel?cancel():close()}
     else if(e.code==='KeyR'&&near&&unlocked(ctx)){
       e.preventDefault();e.stopImmediatePropagation();talk?close():start();
-    }
+    }else if(e.code==='KeyU'&&near&&!talk&&unlocked(ctx))reply(near,'wave');
   },true);
   function update(time,list) {
     now=time;
+    if(cancel){if(ctx.cutscene?.streetPair!==true)cancel();return;}
     if(now-lastCheck<.13)return;
     lastCheck=now;
     if(!ctx.__P||!unlocked(ctx)||ctx.moves?.open){if(!el.hidden)close();return}
     const p=ctx.__P;
     if(task && distance(task,p)<11 && Math.abs(p.y-ctx.ground(p.x,p.z))<3){
-      people[task.from]=Math.min(5,(people[task.from]||0)+2);
+      remember(task.from,'谢谢你上次帮我去看了'+task.name+'。',2);
       ctx.toast?.('已到达'+task.name,task.who+'向你道谢，好感提升');task=null;save();
     }
     if(talk){if(!list.includes(talk)||distance(talk,p)>4.8||Math.abs(talk.y-p.y)>1.6)close();return}
@@ -232,13 +345,48 @@ function dialogue(ctx,looks) {
       const weight=d+(1-dot)*1.3-(a===near?.3:0);
       if(weight<best&&!ctx.blocked?.((a.x+p.x)/2,(a.z+p.z)/2,p.y,true)){best=weight;pick=a}
     }
+    const active=ctx.avatar?.moves?.active?.();
+    if(pick&&now>(pick.replyAfter||0)&&['wave','dance','cheer','bow'].includes(active))reply(pick,active);
     if(pick===near)return;
     if(!pick){close();return}
     near=pick;
-    ask=button('R　和'+profile(near,looks[near.m]).name+'聊聊',start);
+    const greeter=profile(near,looks[near.m]), known=!!people[near.person];
+    const friendly=now>(pick.replyAfter||0)&&(known||near.person%4===0);
+    if(friendly)reply(pick,'wave');
+    ask=button('R　'+(friendly?greeter.name+(known?'又向你挥手':'向你打招呼'):'和'+greeter.name+'聊聊'),start);
     el.replaceChildren(ask);el.hidden=false;
   }
-  return {update,close,start,get near(){return near},get talking(){return talk},get task(){return task},people};
+  function played(friend,score){
+    remember(friend.id,'还记得上次单挑 '+score.join(' 比 ')+' 吗？再来一局吧。');
+  }
+  return {update,close,start,played,get near(){return near},get talking(){return talk},get task(){return task},people};
+}
+
+function streetBreak(ctx,p,look){
+  const minute=(ctx.game?.clock?.()??720)%1440;
+  if(minute<540||/教练|舞者/.test(look.role))return 'stretch';
+  if(minute>=1020&&minute<1170||look.role==='摄影师')return 'snap';
+  if(minute>=1170||look.role==='企业负责人')return 'phone';
+  return ['idle','stretch','phone','snap'][p.person%4];
+}
+
+function gesture(rig,name,time){
+  if(name==='snap'){
+    if(rig.phone)rig.phone.visible=true;
+    for(let i=0;i<2;i++){
+      rig.arms[i].rotation.set(-.98,0,(i?-1:1)*.42);
+      rig.elbows[i].rotation.set(-1.68,0,0);
+    }
+    rig.head.rotation.x=-.13;
+  }else if(name==='stretch'||name==='dance'){
+    const dance=name==='dance',sway=Math.sin(time*(dance?8:2));
+    rig.spine.rotation.z=.14*sway;
+    for(let i=0;i<2;i++){
+      const s=i?1:-1;
+      rig.arms[i].rotation.set(-.3,0,s*(dance?1.17:.95*2.5)+sway*(dance?.9:.09));
+      rig.elbows[i].rotation.x=dance?-.72:-.44;
+    }
+  }
 }
 
 export function streetPeople(ctx,looks,peds,posAt,batches){
@@ -262,7 +410,7 @@ export function streetPeople(ctx,looks,peds,posAt,batches){
   function begin(dt,cam,show){
     clock+=dt;
     pool.group.visible=show;
-    if(!show){if(chat.near)chat.close();return}
+    if(!show){if(chat.near&&!ctx.cutscene?.streetPair)chat.close();return}
     if(clock<nextSelect)return;
     active.clear();nextSelect=clock+.15;
     const list=[];
@@ -308,11 +456,11 @@ export function streetPeople(ctx,looks,peds,posAt,batches){
       }
     }
     if(p!==chat.talking&&!p.raining && (clock+p.person%31)%32<.22 && clock>(p.pauseUntil||0)) {
-      p.pauseUntil=clock+2.5;p.pauseKind=p.person%2?'phone':'idle';
+      p.pauseUntil=clock+2.5;p.pauseKind=streetBreak(ctx,p,looks[p.m]);
     }
     p.action=p===chat.talking?(p.wave>clock?'wave':'idle'):p.atCurb?'idle':
       clock<p.pauseUntil?p.pauseKind||'idle':p.hurry?'run':'walk';
-    return pool.draw(p,clock,p===chat.talking);
+    return pool.draw(p,clock,p===chat.talking||clock<p.wave);
   }
   return ctx.streetPeople={begin,assign,speed,draw,remove,pool,chat};
 }

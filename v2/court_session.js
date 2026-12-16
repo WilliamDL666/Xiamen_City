@@ -335,5 +335,6 @@ export function openCourt(ctx, h, finish, record) {
   document.exitPointerLock?.();
   frame.focusCamera = true;
   ctx.cutscene = frame;
-  menu();
+  if(h.friend)start('duel');
+  else menu();
 }
