@@ -95,7 +95,7 @@ export function installFieldAudio(ctx) {
       src.start();
     });
   }
-  function room(name, level, rate = 1) {
+  function room(name, level, rate = 1, pan = 0, hz = 18200) {
     if (level < 0.003) return;
     let l = loops.get(name);
     if (!l) {
@@ -114,19 +114,53 @@ export function installFieldAudio(ctx) {
         l.src.playbackRate.value = l.rate;
         l.g.gain.value = 0;
         l.g.gain.setTargetAtTime(l.level, ac.currentTime, 0.22);
-        l.src.connect(l.g).connect(buses[groupFor(name)]);
+        let output=l.src.connect(l.g);
+        // 环境实录原片为单声道，转头时使用相机的水平右向量计算左右声像。
+        if (groupFor(name)==='env') {
+          l.eq=ac.createBiquadFilter();
+          l.eq.type='lowpass';l.eq.Q.value=-3;l.eq.frequency.value=l.hz;
+          output=output.connect(l.eq);
+          if (ac.createStereoPanner) {
+            l.pan=ac.createStereoPanner();l.pan.pan.value=l.balance;
+            output=output.connect(l.pan);
+          }
+        }
+        output.connect(buses[groupFor(name)]);
         l.src.start(0, Math.random() * b.duration * 0.25);
       });
     }
     l.request = request;
     l.rate = rate;
     l.level = level;
+    l.balance=pan;l.hz=hz;
     if (l.src) {
       l.g.gain.setTargetAtTime(level, ac.currentTime, 0.19);
       l.src.playbackRate.setTargetAtTime(rate, ac.currentTime, 0.16);
+      l.pan?.pan.setTargetAtTime(pan,ac.currentTime,.21);
+      l.eq?.frequency.setTargetAtTime(hz,ac.currentTime,.28);
     }
   }
   const parkZones=[[1422,-5496,165,165],[-982,-1983,270,270],[-380,-3630,276,165],[220,-4000,276,375],[940,-865,1060,670],[3620,-810,1550,1040],[300,395,654,480],[296,-1910,265,188],[-1670,-3680,325,460],[3410,-5030,164,156]];
+  // 只在实际移动后重采样岸线。方向用世界坐标保存，转身不重复查地形。
+  const shore={x:Infinity,z:Infinity,dx:0,dz:0,level:0};
+  function coast(x,z){
+    const edge=ctx.ground;
+    if(!edge || Math.hypot(x-shore.x,z-shore.z)<2)return shore;
+    let vx=0,vz=0,n=0,peak=0;
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4,dx=Math.cos(a),dz=Math.sin(a);
+      const k=edge(x+dx*15,z+dz*15)<.35?1:edge(x+dx*38,z+dz*38)<.35?.59:
+        edge(x+dx*70,z+dz*70)<.35?.18:0;
+      vx+=dx*k;vz+=dz*k;n+=k;peak=Math.max(peak,k);
+    }
+    const atSea=edge(x,z)<.35;
+    Object.assign(shore,{x,z,dx:vx,dz:vz,level:atSea?1:Math.min(1,peak*.58+n*.12)});
+    return shore;
+  }
+  function balance(dx,dz) {
+    const m=ctx.camera?.matrixWorld?.elements;
+    return m?.length ? .59*(dx*m[0]+dz*m[2])/Math.max(1,Math.hypot(dx,dz)) : 0;
+  }
   function mix() {
     if (!live() || !ac) return;
     request++;
@@ -140,7 +174,19 @@ export function installFieldAudio(ctx) {
       local = P && st ? st.W2L(P.x, P.z) : [Infinity, Infinity],
       inStation = Math.abs(local[0]) < 62 && Math.abs(local[1]) < 96;
     const boat=ctx.lagoonTrip?.state?.(),camp=ctx.learning?.inside?.();
-    if (boat?.aboard) {
+    const liner=mode==='walk' && ctx.cruiseRide?.R?.onboard && P?.y>=10 ? ctx.cruiseRide.R : null;
+    const deck=liner && ctx.cruiseShip?.W2S?.(P.x,P.z);
+    const onShip=deck && Math.abs(deck[0])<140 && Math.abs(deck[1])<20;
+    const cabin=onShip && deck[0]>=-25 && deck[0]<56 && Math.abs(deck[1])<12.9 && P.y<37;
+    const night=document.documentElement.dataset.tod==='night';
+    const rain=ctx.fieldRain||0;
+    if (onShip) {
+      const active=!!liner.seat, lounge=cabin && (P.y<19 || P.y>=25&&P.y<31);
+      const speed=Math.min(1,Math.abs(liner.v||0)/9);
+      scene=cabin?'cabin':'deck';
+      room('surf',cabin?.069:.255+.102*speed,.91+.08*speed,0,cabin?1350:18200);
+      room('market',lounge?(active?.065:.16):cabin?.018:.052,.97);
+    } else if (boat?.aboard) {
       scene=boat.wet?'cabin':'yacht';
       const f=Math.min(1,Math.abs(boat.speed)/11);
       room('surf',boat.wet?.056:.25+.11*f,.86+.08*f);
@@ -172,37 +218,36 @@ export function installFieldAudio(ctx) {
       if (area === 'metro' && ride?.state().drawn) room('rail', 0.135);
     } else if (area) {
       scene = 'indoor';
-      room('street', 0.038);
+      room('street', 0.038, 1, 0, 1080);
     } else {
       const u = P?.x || 0,
-        v = P?.z || 0,
-        edge = ctx.ground;
-      const sea =
-        !ctx.islandBeach?.seat() && !!edge &&
-        [
-          [-36, 0],
-          [36, 0],
-          [0, 36],
-          [0, -36],
-          [0, 0],
-        ].some(([a, b]) => edge(u + a, v + b) < 0.35);
+        v = P?.z || 0;
+      const coastLine=coast(u,v),beach=ctx.islandBeach?.seat();
+      const surf=beach?1:coastLine.level;
+      const sea=surf>.3;
       const plaza = Math.hypot(u+2032,v+1931)<91 && !!ctx.market?.open('veg') || ctx.islandBeach?.get()==='bar'||Math.abs(v + 1470 + 0.15 * (u + 1750)) < 42 && u < -970 && u > -2010;
-      const nearPark=parkZones.some(([x,z,w,d])=>((u-x)/w)**2+((v-z)/d)**2<1);
+      let park=0,parkPan=0;
+      for(const [x,z,w,d] of parkZones){
+        const reach=Math.min(1,Math.max(0,(1.22-Math.hypot((u-x)/w,(v-z)/d))*2.9));
+        if(reach>park){park=reach;parkPan=.53*balance(x-u,z-v);}
+      }
+      const nearPark=park>.6;
       const byPool=Math.hypot(u+451,v+3596);
       if(Math.hypot(u-6621,v+136)<95&&!sea)room('surf',.19);
       if(byPool<84)room('surf',Math.max(0,(84-byPool)/84)*.123,1.19);
       if(ctx.sharedBike?.active&&ctx.islandBeach?.rental.active())room('motor',.07+.08*Math.min(1,ctx.sharedBike.speed/10),1.04);
       scene = plaza ? 'market' : sea ? 'surf' : nearPark ? 'park' : 'street';
-      room('street', sea || plaza || nearPark ? 0.1 : mode === 'walk' ? 0.31 : 0.14);
-      if (sea||ctx.islandBeach?.seat()) room('surf', 0.32);
-      if (plaza) room('market', 0.33);
-      if (document.documentElement.dataset.tod !== 'night' && !(ctx.fieldRain > 0.4))
-        room('park', nearPark ? 0.31 : 0.065);
+      const street=(mode==='walk'?.31:.14)*(1-.69*Math.max(surf,park,plaza?1:0));
+      room('street',street*(night?.61:1),night?.93:1,-balance(coastLine.dx,coastLine.dz)*.4,night?5600:16200);
+      if (surf) room('surf', .32*surf,.98,balance(coastLine.dx,coastLine.dz));
+      if (plaza) room('market', night?.25:.33);
+      if(!night)room('park',(.054+park*.256)*Math.max(0,1-rain*1.8),1,parkPan);
     }
     room('rotor', rotor);
     rotor = 0;
     if (!express?.active && area !== 'metro' && !ride?.R.aboard)
-      room('rain', (ctx.fieldRain || 0) * (area || inStation || camp || boat?.wet ? 0.08 : 0.31));
+      room('rain', rain * (area || inStation || camp || boat?.wet || cabin ? .11 : .31),
+        .9+rain*.14,0,area||cabin||camp||boat?.wet?1700:ctx.inCabin?3300:16900);
     for (const [k, l] of loops)
       if (l.request !== request) {
         loops.delete(k);
@@ -238,7 +283,7 @@ export function installFieldAudio(ctx) {
     if (d > 0.004 && (pace += d) > 0.82) {
       pace %= 0.82;
       step++;
-      const hard = scene === 'market' || scene === 'indoor';
+      const hard = scene === 'market' || scene === 'indoor' || scene === 'cabin';
       shot(hard ? 'tile' : step % 2 ? 'step1' : 'step2', hard ? 0.39 : 0.45, 0.96 + Math.random() * 0.09);
     }
   }
@@ -280,6 +325,7 @@ export function installFieldAudio(ctx) {
         context: ac?.state,
         scene,
         loops: [...loops.keys()],
+        mix: Object.fromEntries([...loops].map(([id,l])=>[id,{level:l.level,pan:l.balance,cutoff:l.hz}])),
         peak: Math.max(...a.map(Math.abs)),
         gain: master?.gain.value,
         clips: clips.size,
