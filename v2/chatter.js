@@ -4,7 +4,7 @@
 // 说话的人：街上的行人 ctx.peds（street.js，只在玩家 220 米内生成）+ toyfolk.js 摆的小人（地铁站台、商场、邮轮码头……，按实例化网格的包围球先筛附近的）。
 // 开车、打工 C 模式 / 功夫茶 / 沙狐球（body.xscene）、拍照模式、弹窗暂停（xmUI.held）时不出。
 // 性能：每 0.5 秒查一次附近的人；平时每帧只更新正在说话那一个的气泡位置。
-import {makeFolk} from './toyfolk.js?v=956';
+import {makeFolk} from './toyfolk.js?v=957';
 
 // 话题跟着沿岸行走的人。相隔一条街的住户与游客仍可保留自己的台词。
 const local={
@@ -12,6 +12,7 @@ const local={
   guanyin:['从中间巷子去看海','去看那座沙堡吧','骑楼下等你','沙滩那边有只白海豚'],
   wharf:['这条巷子通大学路','贴着栈道拍船好看','等一等，船在晃呢','对岸就是艺术西区'],
   art:['去彩虹墙拍一张吧','我挑了张海报','这几个杯子是手捏的','老厂房现在真热闹'],
+  doves:['小声点，别惊着它们','那只灰鸽刚飞上屋顶','白鸽在草丛里找种子','往湖边走能看到白鹭女神'],
   huli:['院子里停着一艘船','从兴隆路过来的','这座楼有些年头了','这边能看见老船']
 };
 const night={
@@ -22,14 +23,14 @@ const night={
 };
 function strollLine(id,dark,pick){
   const key=id>=10&&id<=12?'yellow':id>=20&&id<=25?'guanyin':
-    id>=30&&id<=32?'wharf':id>=33&&id<=35?'art':id===36?'huli':null;
+    id>=30&&id<=32?'wharf':id>=33&&id<=35?'art':id===36?'huli':id===37?'doves':null;
   if(!key)return '';
   return pick(dark&&night[key]&&Math.random()<.53?night[key]:local[key]);
 }
 
 export async function makeChatter(ctx) {
   const {THREE, scene} = ctx;
-  const TX = await fetch('./data/content/chatter.json?v=956').then(r => r.json()).catch(() => null);
+  const TX = await fetch('./data/content/chatter.json?v=957').then(r => r.json()).catch(() => null);
   if (!TX) return null;
   const pick = a => a && a.length ? a[Math.floor(Math.random() * a.length)] : '';
 

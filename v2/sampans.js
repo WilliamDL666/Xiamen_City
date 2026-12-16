@@ -2,7 +2,7 @@
 // 参考厦门地方志的港史记录及厦门网对样板船的走访。
 // 距离一律按实测岸线的弧长。正 z 指船头，圆角端砌石内移半米，船缆系在最近的柱上。
 import * as T from 'three';
-import {masonry} from './coast_batch.js?v=956';
+import {masonry} from './coast_batch.js?v=957';
 
 const FLEET=[
   // 岸段、离段首的米数、总长、型式（敞口/竹篷/舵楼）、主漆、船沿、偏角

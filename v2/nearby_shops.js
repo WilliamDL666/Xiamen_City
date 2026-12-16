@@ -1,6 +1,6 @@
-import {catalogOn,kindName,shopSample} from './mall_catalog.js?v=956';
-import {shopArt,mini} from './scene_icons.js?v=956';
-import {compact} from './travel_hud.js?v=956';
+import {catalogOn,kindName,shopSample} from './mall_catalog.js?v=957';
+import {shopArt,mini} from './scene_icons.js?v=957';
+import {compact} from './travel_hud.js?v=957';
 // 设计依据：厦门玩具城市现有电脑端米白/墨线界面；原生JS、DOM浮层，不增加音效或新玩法。
 // 店名和门位只读现有数据；本模块只负责附近列表与落脚，不触发购买、营业或游戏完成。
 const RADIUS = 180, DENSE = 3, PAGE = 5, INTERVAL = .5;

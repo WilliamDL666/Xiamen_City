@@ -1,9 +1,9 @@
 // 近人尺度的小景。按地点生成，仅在相机靠近时绘制。坐标为沿岸 u，向海 v，y 为实际标高。
 import * as T from 'three';
-import {masonry} from './coast_batch.js?v=956';
-import {prints} from './local_prints.js?v=956';
-import {sandLevel} from './tide_plan.js?v=956';
-import {palm} from './native_grove.js?v=956';
+import {masonry} from './coast_batch.js?v=957';
+import {prints} from './local_prints.js?v=957';
+import {sandLevel} from './tide_plan.js?v=957';
+import {palm} from './native_grove.js?v=957';
 
 export function streetscape(ctx,{id,title,at:[X,Z,a],radius,build,labels=8,near=178,horizon=radius+374}){
   const C=Math.cos(a),S=Math.sin(a),local=(x,z)=>[C*(x-X)-S*(z-Z),S*(x-X)+C*(z-Z)];

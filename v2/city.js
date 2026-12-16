@@ -1,21 +1,21 @@
-import {legacyQuay,recessBank} from './harbour_plan.js?v=956';
-import {tideHeight,tidalSand,rampSand} from './tide_plan.js?v=956';
-import {oldGround} from './yanwu_plan.js?v=956';
-import {clearPearl} from './pearl_plan.js?v=956';
-import {newSportsGround,plazaTree} from './xmu_grounds.js?v=956';
-import {classicHarbour,neighbourhood,quietHours,roadLight} from './harbour_lights.js?v=956';
-import {islandLot,recede,blockTint,cornice,roofCourt} from './island_blocks.js?v=956';
-import {profile,roofline} from './roof_profiles.js?v=956';
-import {installFlowerStreets,crownForks} from './island_bloom.js?v=956';
-import {streetDetail} from './street_detail.js?v=956';
-import {jianyeLot,addJianye} from './jianyelu.js?v=956';
-import {paintSurface, paintLevel} from './anime.js?v=956';
+import {legacyQuay,recessBank} from './harbour_plan.js?v=957';
+import {tideHeight,tidalSand,rampSand} from './tide_plan.js?v=957';
+import {oldGround} from './yanwu_plan.js?v=957';
+import {clearPearl} from './pearl_plan.js?v=957';
+import {newSportsGround,plazaTree} from './xmu_grounds.js?v=957';
+import {classicHarbour,neighbourhood,quietHours,roadLight} from './harbour_lights.js?v=957';
+import {islandLot,recede,blockTint,cornice,roofCourt} from './island_blocks.js?v=957';
+import {profile,roofline} from './roof_profiles.js?v=957';
+import {installFlowerStreets,crownForks} from './island_bloom.js?v=957';
+import {streetDetail} from './street_detail.js?v=957';
+import {jianyeLot,addJianye} from './jianyelu.js?v=957';
+import {paintSurface, paintLevel} from './anime.js?v=957';
 // 城市：按 256 米一块读数据，造地形（路面/人行道/绿地画进地块贴图）、楼（自动立面）、标线、斑马线、树、路灯
-import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=956';
+import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=957';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeResBld} from './resbld.js?v=956';
-import {roadPaint} from './road_paint.js?v=956';
-import {fixBld, extraBld} from './city_hfix.js?v=956';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
+import {makeResBld} from './resbld.js?v=957';
+import {roadPaint} from './road_paint.js?v=957';
+import {fixBld, extraBld} from './city_hfix.js?v=957';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
 
 export async function makeCity(ctx) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL, TL, MAXANI} = ctx;
@@ -1289,7 +1289,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   // 湖：比海暗一点、偏绿，浪小，岸边按水深变浅
   const lakeMat = ctx.waterMat ? ctx.waterMat({lake: true, deep: [.02, .075, .085], shallow: [.07, .16, .13], amp: .12, foam: 0, graze: .5})   /* 生图建模 风景第 3 步：湖水从发暗的灰绿调成亮一些的蓝绿，平视倒影 0.28 → 0.5 */ : new THREE.MeshStandardMaterial({color: '#2c4f52', roughness: .05});
   // 同步海堤与桥口的裁切线，等三条栈桥定位后再铺压顶。
-  ctx.finishLakeEdge=()=>import('./lake_edge.js?v=956').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
+  ctx.finishLakeEdge=()=>import('./lake_edge.js?v=957').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
   function buildWater(d) {
     const geos = [];
     for (const [lvl, r] of d.water || []) {

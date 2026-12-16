@@ -1,4 +1,4 @@
-import {classicHarbour,harbourWall} from './harbour_lights.js?v=956';
+import {classicHarbour,harbourWall} from './harbour_lights.js?v=957';
 // 夜色单独混合。白天的分色依赖太阳直射，夜里改用窗户遮罩、檐线和原路灯图。
 // 原有天空仍负责雾、雨、闪电和流星，晴朗时才绘制月光云层。
 export const moonSky = `

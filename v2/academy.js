@@ -1,7 +1,7 @@
-import {readingHall} from './xmu_reading.js?v=956';
-import {kitchen} from './retail_food.js?v=956';
-import {makeFolk} from './toyfolk.js?v=956';
-import {boundary} from './xmu_edge.js?v=956';
+import {readingHall} from './xmu_reading.js?v=957';
+import {kitchen} from './retail_food.js?v=957';
+import {makeFolk} from './toyfolk.js?v=957';
+import {boundary} from './xmu_edge.js?v=957';
 
 const brick='#a85844',cream='#fff1d1',ink='#263e49',wood='#b8794b',jade='#1f7664';
 const books=['#5b89a2','#d49c35',jade,brick,'#4f5073','#efd2a3'];

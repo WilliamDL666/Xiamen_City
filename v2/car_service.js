@@ -1,5 +1,5 @@
-import {panels,condition,impactAt,estimate,wearBook} from './car_wear.js?v=956';
-import {dentCar} from './car_dents.js?v=956';
+import {panels,condition,impactAt,estimate,wearBook} from './car_wear.js?v=957';
+import {dentCar} from './car_dents.js?v=957';
 
 export function serviceBay(ctx,S){
   let model=null,id='',state=condition({}),card=null,age=0,recent=null,timer=0,owned=false,bounce=0,roll=0,pitch=0;
