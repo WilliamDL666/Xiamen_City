@@ -179,6 +179,8 @@ export const seaside=[
     board('荷塘小径',-1.7,5.42,2.93);
     act(0,5.5,'观察荷叶',()=>menu('荷叶与睡莲','荷叶可以高高挺出水面。看看万石湖的睡莲，叶片贴着水面。',[['前往万石湖',()=>q.go('wan')]]));
   }},
+ {id:'pearlTower',markerOnly:true,tag:'塔',title:'狐尾山 · 海上明珠塔',x:-1010.4,z:-4585.1,w:1,d:1,dz:0,yaw:-3.02,
+   cat:'城区',desc:'沿气象台路到山顶，抬头看浅绿色玻璃向上展开，入夜再从湖边远望。'},
  {id:'hulimemory',markerOnly:true,tag:'馆',title:'兴隆路 · 厦门经济特区纪念馆',x:240,z:-7567,w:1,d:1,dz:0,yaw:Math.PI,
    cat:'城区',desc:'穿过弧墙，左转沿白色展厅外墙看院子里的鹭江号。'},
  {id:'shapoweiBank',markerOnly:true,tag:'埠',title:'沙坡尾 · 避风坞东岸',x:-737.78,z:114.16,w:1,d:1,dz:0,yaw:-.8725273,

@@ -1,4 +1,4 @@
-import {roadStory} from './road_story.js?v=954';
+import {roadStory} from './road_story.js?v=955';
 // 只在玩家车辆实际产生位移时结算。探路、脱困、换车、相机检测都只问 touch，不产生冲量。
 const clamp=(v,lo=0,hi=1)=>Math.max(lo,Math.min(hi,v));
 const fade=t=>{const x=clamp(t);return x*x*(3-2*x);};

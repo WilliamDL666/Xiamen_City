@@ -1,20 +1,21 @@
-import {legacyQuay,recessBank} from './harbour_plan.js?v=954';
-import {tideHeight,tidalSand,rampSand} from './tide_plan.js?v=954';
-import {oldGround} from './yanwu_plan.js?v=954';
-import {newSportsGround,plazaTree} from './xmu_grounds.js?v=954';
-import {classicHarbour,neighbourhood,quietHours,roadLight} from './harbour_lights.js?v=954';
-import {islandLot,recede,blockTint,cornice,roofCourt} from './island_blocks.js?v=954';
-import {profile,roofline} from './roof_profiles.js?v=954';
-import {installFlowerStreets,crownForks} from './island_bloom.js?v=954';
-import {streetDetail} from './street_detail.js?v=954';
-import {jianyeLot,addJianye} from './jianyelu.js?v=954';
-import {paintSurface, paintLevel} from './anime.js?v=954';
+import {legacyQuay,recessBank} from './harbour_plan.js?v=955';
+import {tideHeight,tidalSand,rampSand} from './tide_plan.js?v=955';
+import {oldGround} from './yanwu_plan.js?v=955';
+import {clearPearl} from './pearl_plan.js?v=955';
+import {newSportsGround,plazaTree} from './xmu_grounds.js?v=955';
+import {classicHarbour,neighbourhood,quietHours,roadLight} from './harbour_lights.js?v=955';
+import {islandLot,recede,blockTint,cornice,roofCourt} from './island_blocks.js?v=955';
+import {profile,roofline} from './roof_profiles.js?v=955';
+import {installFlowerStreets,crownForks} from './island_bloom.js?v=955';
+import {streetDetail} from './street_detail.js?v=955';
+import {jianyeLot,addJianye} from './jianyelu.js?v=955';
+import {paintSurface, paintLevel} from './anime.js?v=955';
 // 城市：按 256 米一块读数据，造地形（路面/人行道/绿地画进地块贴图）、楼（自动立面）、标线、斑马线、树、路灯
-import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=954';
+import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=955';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeResBld} from './resbld.js?v=954';
-import {roadPaint} from './road_paint.js?v=954';
-import {fixBld, extraBld} from './city_hfix.js?v=954';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
+import {makeResBld} from './resbld.js?v=955';
+import {roadPaint} from './road_paint.js?v=955';
+import {fixBld, extraBld} from './city_hfix.js?v=955';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
 
 export async function makeCity(ctx) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL, TL, MAXANI} = ctx;
@@ -1288,7 +1289,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   // 湖：比海暗一点、偏绿，浪小，岸边按水深变浅
   const lakeMat = ctx.waterMat ? ctx.waterMat({lake: true, deep: [.02, .075, .085], shallow: [.07, .16, .13], amp: .12, foam: 0, graze: .5})   /* 生图建模 风景第 3 步：湖水从发暗的灰绿调成亮一些的蓝绿，平视倒影 0.28 → 0.5 */ : new THREE.MeshStandardMaterial({color: '#2c4f52', roughness: .05});
   // 同步海堤与桥口的裁切线，等三条栈桥定位后再铺压顶。
-  ctx.finishLakeEdge=()=>import('./lake_edge.js?v=954').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
+  ctx.finishLakeEdge=()=>import('./lake_edge.js?v=955').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
   function buildWater(d) {
     const geos = [];
     for (const [lvl, r] of d.water || []) {
@@ -1317,6 +1318,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       c.d = d;
       d.b.forEach((b, k) => fixBld(b, c.i + '_' + c.j, k));   // 地编 12-11：楼高纠正（city_hfix.js），要在碰撞、体块之前
       if (d.b.some(b => b._del)) d.b = d.b.filter(b => !b._del);
+      clearPearl(d,c.i,c.j);
       // 原始序号用于修正楼高，替换外景须在 fixBld 之后、生成碰撞之前。
       if(c.j===0&&(c.i===-4||c.i===-3)&&W.lmk?.shapowei)d.b=d.b.filter(b=>!legacyQuay(b));
       // 原冷库、厂库两处无名底图楼由 port_works 原地复建，保留民宿及住宅。

@@ -4,16 +4,16 @@
 // 材质：桥面和地面马路同一套路面（city.js 地形着色器车行道那层：同一张沥青贴图、世界坐标 1/6 平铺、大块明暗、夜里吃城市灯光图），全城高架就这一个材质；
 //   顶面法线一律朝上（原来按三角形算，坡上、弯上的块和平的块亮度不一样，叠着的两块深浅不一）
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {paintLevel} from './anime.js?v=954';
-import {promenade} from './seaside_walk.js?v=954';
-import {viaductCore,makeWalkCut} from './viaduct_core.js?v=954';
+import {paintLevel} from './anime.js?v=955';
+import {promenade} from './seaside_walk.js?v=955';
+import {viaductCore,makeWalkCut} from './viaduct_core.js?v=955';
 
 export async function buildViaducts(ctx, {farTiles, updaters}) {
   const {THREE, scene, W, ground, img, U} = ctx, Q = location.search;
   const G0 = (x, z) => Math.max(ground(x, z), 0);
-  const META = await fetch('data/deck_meta.json?v=954').then(r => r.json()).catch(() => []);
+  const META = await fetch('data/deck_meta.json?v=955').then(r => r.json()).catch(() => []);
   const DESIGN = /olddesign/.test(Q) ? new Map() : new Map(((await fetch('data/viaduct_design.json', {cache: 'no-cache'}).then(r => r.json()).catch(() => ({}))).roads || []).map(r => [r.id, r]));
-  const NOISE = await fetch('data/deck_noise.json?v=954').then(r => r.json()).catch(() => ({}));
+  const NOISE = await fetch('data/deck_noise.json?v=955').then(r => r.json()).catch(() => ({}));
   const t0 = performance.now();
   const R = viaductCore({W, META, DESIGN, NOISE, ground, Q});
   const {ways, segs} = R;

@@ -1,7 +1,7 @@
 // 黄厝海滨段。按市交通局公布的海浪平台、种植带与地面星海投影，适配游戏公交站到潮线的间距。
 // https://www.fjdaily.com/app/content/2023-08/31/content_2036642.html
-import {streetscape,bench,garden,bollard} from './foreshore.js?v=954';
-import {masonry} from './coast_batch.js?v=954';
+import {streetscape,bench,garden,bollard} from './foreshore.js?v=955';
+import {masonry} from './coast_batch.js?v=955';
 
 const {sin,cos,PI,abs}=Math;
 const lo=-162,hi=88,step=.625,N=(hi-lo)/step;
