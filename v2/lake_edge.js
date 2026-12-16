@@ -1,3 +1,4 @@
+import {zhongPass} from './zhongpark_plan.js?v=968';
 // 湖岸（地编 12-13，总策划转用户：城里的水和陆地界限要明显）
 // 沿 data/lake_edge.json（tools/v2/lake_edge.py 生成，和 shore.json、city.js 湖面同一份岸线）每 4 米一小段砌：
 //   石砌护岸：从岸顶砌到水下 1.2 米；浅色花岗岩压顶 0.45 米；岸边步道（让开马路和楼，最宽 3 米）；
@@ -28,7 +29,7 @@ export async function makeLakeEdge(ctx, lakeMat) {
     }
   }
   const spwNear = (x, z) => spwPosts.some(([x0, z0, x1, z1]) => {const dx = x1 - x0, dz = z1 - z0, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / L2)); return Math.hypot(x - x0 - dx * t, z - z0 - dz * t) < 10;});
-  const D = await fetch('data/lake_edge.json?v=967').then(r => r.json()).catch(() => null);
+  const D = await fetch('data/lake_edge.json?v=968').then(r => r.json()).catch(() => null);
   if (!D) return null;
   // 沙坡尾路灯、系船柱的位置由 lake_edge.py 算好（楼压着驳岸的地方不放）：[边号, 沿边距离]
   if (SPW && D.spw) {
@@ -83,6 +84,7 @@ export async function makeLakeEdge(ctx, lakeMat) {
           };
           band(0, .45, t0 + .08, t1 + .08, COPE);
           if (w > .45) band(.45, w, t0 + .03, t1 + .03, WALK);
+          if(zhongPass(x0,z0,x1,z1)) continue;
           // 栏杆：两道横杆（竖片）+ 每小段起点一根立柱（朝外的单片）
           const ox = nx * .25, oz = nz * .25;
           const bar = (y, h) => {quad(C.rail, [x0 + ox, t0 + .08 + y, z0 + oz], [x1 + ox, t1 + .08 + y, z1 + oz], [x1 + ox, t1 + .08 + y + h, z1 + oz], [x0 + ox, t0 + .08 + y + h, z0 + oz]); for (let i = 0; i < 6; i++) C.rcol.push(...BAR);};

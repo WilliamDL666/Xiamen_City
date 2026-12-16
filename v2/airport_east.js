@@ -1,7 +1,7 @@
 // 高崎站区按游戏 r/n 比例扩建。两条步行连廊分别接既有候机区和出发大厅。
 // T4 共享观光航班状态、安检和 T3 廊桥。行李体验不影响原航班。
-import {fitout} from './arcade_kit.js?v=967';
-import {makeFolk} from './toyfolk.js?v=967';
+import {fitout} from './arcade_kit.js?v=968';
+import {makeFolk} from './toyfolk.js?v=968';
 export function eastTerminal(ctx,A,P,L,pt,y,solid,staff){
   const T=ctx.THREE,q=fitout(T,ctx.scene,'高崎机场 · T4 与转机廊'),{box:b,sign,tube:t,beam,plant}=q;
   const ink='#112f4e',navy='#175890',ice='#f9f6ef',gold='#f6bd55',steel='#98b1ba',wood='#b7804a',mint='#277c7e';
