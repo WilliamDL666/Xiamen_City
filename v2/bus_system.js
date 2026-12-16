@@ -3,7 +3,7 @@ import {loadBusModels,busLED} from './bus_models.js?v=970';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export async function makeCityBus(ctx){
  if(ctx.cityBus)return ctx.cityBus;const T=ctx.THREE;
- const [data,brt,models]=await Promise.all([fetch(new URL('./data/bus_routes.json',import.meta.url)).then(r=>{if(!r.ok)throw Error('公交线路未加载');return r.json();}),fetch(new URL('./data/brt.json',import.meta.url)).then(r=>r.json()),loadBusModels(T)]);
+ const [data,brt,models]=await Promise.all([fetch(new URL('./data/bus_routes.json',import.meta.url)).then(r=>{if(!r.ok)throw Error('公交线路未加载');return r.json();}),fetch(new URL('./data/brt.json',import.meta.url)).then(r=>r.json()),loadBusModels(T,ctx.U.uNight)]);
  const routes=data.routes,segments=brt.routes.flatMap(r=>r.p.slice(1).map((b,i)=>[r.p[i],b]));
  function deck(x,z){let best=Infinity,y=ctx.ground(x,z)+14.6;for(const[a,b]of segments){const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1))),d=Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz);if(d<best){best=d;y=a[2]+(b[2]-a[2])*t;}}return ctx.deckYAt?.(x,z,y)??y;}
  const stationMap=new Map();

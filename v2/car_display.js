@@ -1,4 +1,5 @@
 // 厦门 · 车机。地图和网约车共用车道图。私人导航独立存放，订单始终优先。
+import {illustrated} from './vehicle_ink.js?v=970';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 export function makeDisplay(ctx) {
@@ -36,6 +37,18 @@ export function makeDisplay(ctx) {
     for(let side of [-1,1]){
       trim(side*.075,-.132,.015,.039,.011,.009,metal);
       trim(side*.101,-.164,.01,.103,.003,.006,metal);
+    }
+    if(illustrated){
+      // 软包缝线、枪灰色双侧扶边与装饰旋钮共用中控原有的顶点色批次。
+      for(const side of [-1,1]){
+        trim(side*.17,-.045,-.016,.012,.245,.03,metal,.004);
+        trim(side*.175,-.045,-.019,.009,.234,.016,glow,.002);
+        for(let i=0;i<13;i++)trim(side*(.013+i*.011),.091,-.013,.006,.002,.002,'#ffe6c7');
+        const x=side*.128;
+        trim(x,-.131,.022,.041,.041,.02,metal,.009);
+        trim(x,-.131,.033,.031,.031,.008,'#171d29',.006);
+        trim(x,-.119,.038,.002,.006,.002,glow);
+      }
     }
     const finish=new T.MeshBasicMaterial({vertexColors:true});
     g.add(new T.Mesh(mergeGeometries(parts),finish));parts.forEach(b=>b.dispose());
@@ -80,17 +93,18 @@ export function makeDisplay(ctx) {
       tile=area;roads=[];
       for(const l of ctx.roadGuide.LN)if(l.p.some(p=>Math.abs(p[0]-x)<420&&Math.abs(p[1]-z)<420))roads.push(l.p);
     }
-    c.fillStyle='#112639';c.fillRect(0,0,640,324);
+    const day=illustrated&&(ctx.U.uNight.value||0)<.45;
+    c.fillStyle=day?'#a8dacd':'#112639';c.fillRect(0,0,640,324);
     c.save();c.beginPath();c.rect(228,0,412,324);c.clip();c.translate(430,212);c.scale(1.75,1.75);
     c.lineJoin=c.lineCap='round';
     function path(ps){
       c.beginPath();for(const [a,b] of ps)c.lineTo((x-a)*cs+(b-z)*sn,(x-a)*sn+(z-b)*cs);
     }
     function stroke(col,w){c.lineWidth=w;c.strokeStyle=col;c.stroke();}
-    for(const p of roads){path(p);stroke('#354e63',6);stroke('#537085',1);}
+    for(const p of roads){path(p);stroke(day?'#e3e9cc':'#354e63',6);stroke(day?'#fffbee':'#537085',1);}
     let dist=0;
     if(points?.length>1){
-      path(points);stroke('#053444',10);stroke('#53e4db',6);
+      path(points);stroke('#053444',10);stroke(day?'#1874ae':'#53e4db',6);
       let i=0,d=Infinity;
       for(let k=0;k<points.length;k++){const r=Math.hypot(points[k][0]-x,points[k][1]-z);if(r<d){d=r;i=k;}}
       dist=d;for(let j=i+1;j<points.length;j++)dist+=Math.hypot(points[j][0]-points[j-1][0],points[j][1]-points[j-1][1]);
@@ -99,6 +113,21 @@ export function makeDisplay(ctx) {
     c.fillStyle='#ff8547';c.fill();stroke('#fff7ed',2.4);c.restore();
     c.fillStyle='#091827';c.fillRect(0,0,226,324);
     function label(y,str,s,col){c.fillStyle=col;c.font='bold '+s+'px "Microsoft YaHei",sans-serif';c.fillText(str,19,y,187);}
+    if(illustrated){
+      // 当前道路与行车速度跟随实车，导航路线优先保留在右半屏。
+      const speed=Math.round(Math.abs(S.v)*3.6);
+      c.fillStyle=day?'#15374b':'#0b233a';
+      c.beginPath();c.roundRect(238,14,126,60,18);c.fill();
+      c.fillStyle='#f5fff4';c.font='900 36px Arial';c.fillText(String(speed),250,56);
+      c.font='bold 18px Arial';c.fillStyle='#86f7dc';c.fillText('km/h',310,55);
+      c.save();c.translate(586,52);c.rotate(S.yaw+Math.PI);
+      c.beginPath();c.arc(0,0,34,0,Math.PI*2);c.fillStyle='#10273b';c.fill();
+      for(const side of [-1,1]){
+        c.beginPath();c.moveTo(-13,0);c.lineTo(0,side*26);c.lineTo(13,0);
+        c.fillStyle=side<0?'#ff704b':'#effbf8';c.fill();
+      }
+      c.restore();c.fillStyle='#438493';c.fillRect(20,225,175,2);
+    }
     label(52,'鹭岛   /   导航',27,'#7befe1');label(124,name.slice(0,8),41,'#ffffff');
     label(188,dist?(dist<1000?Math.round(dist)+' m':(dist/1000).toFixed(1)+' km'):name==='已到附近'?'请停靠':target?'靠近道路':'厦门',38,'#ffc386');
     label(282,'M   选择目的地',25,'#b6d5e1');
@@ -110,7 +139,7 @@ export function makeDisplay(ctx) {
     if(active!==unit){hide();active=unit;unit.visible=true;time=0;}
     time-=dt;refresh-=dt;
     if(time>0)return;time=.18;
-    const [pts,title]=navigate(S),key=[Math.round(S.x),Math.round(S.z),Math.round(S.yaw*65),title].join('-');
+    const [pts,title]=navigate(S),key=[Math.round(S.x),Math.round(S.z),Math.round(S.yaw*65),illustrated&&Math.round(S.v*3.6),illustrated&&ctx.U.uNight.value>.45,title].join('-');
     if(cache===key&&pts===oldLine)return;
     cache=key;oldLine=pts;paint(S,pts,title);
   }

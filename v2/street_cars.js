@@ -1,3 +1,4 @@
+import {illustrated,shadowMaterial,coachFinish} from './vehicle_ink.js?v=970';
 import {streetFinish,streetPart} from './vehicle_finish.js?v=970';
 // ---------- 街上车流：汽车第二批模型（生图建模，2026-11-30）----------
 // assets/cars/<key>.glb（近处，3k–6k 面）+ <key>_lo.glb（远处，1k–2k 面）→ 每款每档合成一个几何体（顶点色 + aLit 车灯标记），一个 InstancedMesh
@@ -36,6 +37,13 @@ export function makeStreetCars(ctx, {ST, ground}) {
   mat.customProgramCacheKey = () => 'streetcars';
   streetFinish(mat);
   const glassMat = new THREE.MeshStandardMaterial({color: '#3a4a56', roughness: .12, metalness: .1, transparent: true, opacity: .5, depthWrite: false}); glassMat.userData.noToy = true;
+  const trafficShade=illustrated?new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),shadowMaterial(THREE),84):null;
+  const shadeSize=new THREE.Vector3(),shadowFrame=new THREE.Matrix4();
+  if(trafficShade){
+    trafficShade.count=0;trafficShade.frustumCulled=false;trafficShade.renderOrder=-1;scene.add(trafficShade);
+    coachFinish(glassMat,3,ctx.U.uNight);
+  }
+  let delta=1/60;
   let night = 0; (ctx.onTod = ctx.onTod || []).push(t => {night = t.night || 0; uLit.value = .2 + night * 3.4;});
 
   // glb → {g: 不透明（顶点色 + aLit）, glass: 半透明车窗（只有 glass: true 的车型单独拿出来）}
@@ -76,6 +84,9 @@ export function makeStreetCars(ctx, {ST, ground}) {
     const hi = bake(model, k.glass, bike);
     if (bike) hire.install(model);
     const lo = k.hiOnly ? hi : bake(k.native ? makeNewCar(THREE, k.native, true).group : (await GL.loadAsync(`../assets/cars/${dir}${key}_lo.glb${VER}`)).scene, false, bike);
+    if(illustrated)for(const geo of new Set([hi.g,lo.g])){
+      geo.setAttribute('aDrive',new THREE.InstancedBufferAttribute(new Float32Array(n*4),4));
+    }
     T[key] = {hi: inst(hi.g, mat, n), lo: k.hiOnly ? null : inst(lo.g, mat, n), ghi: hi.glass ? inst(hi.glass, glassMat, n) : null, c: [0, 0], n, geoLo: lo.g, geoHi: hi.g};
     if(key!=='bike_share')plates.registerType(key,hi.g,k.native||{});
     if (T[key].lo) T[key].lo.castShadow = false;                 // 性能：远处那档不投影子（90 米外看不出来，省阴影那一遍的绘制）
@@ -113,16 +124,41 @@ export function makeStreetCars(ctx, {ST, ground}) {
     if(owner)owner.inFocus=near;
     const im = near ? t.hi : t.lo, k = near ? 0 : 1; if (t.c[k] >= t.n) return;
     mm.compose(pv.set(x, y, z), q4.setFromEuler(e3.set(-pitch, yaw, 0)), one);
+    if(illustrated){
+      let pulse=0,brake=0,hue=0;
+      if(owner){
+        // 用车辆实际减速和偏航计算，远近模型切换时保留同一份灯态和色差。
+        const speed=owner.v||0,dy=yaw-(owner.lampAngle??yaw);
+        owner.lampAngle=yaw;
+        owner.coast=(owner.lastSpeed??speed)-speed>delta*.93?.29:Math.max(0,(owner.coast||0)-delta);
+        owner.lastSpeed=speed;brake=owner.coast||speed<.1?1:0;
+        if(Math.abs(Math.sin(dy))>.31*delta && speed>1){owner.blinkDir=Math.sign(Math.sin(dy));owner.blinkTime=.62;}
+        owner.blinkTime=Math.max(0,(owner.blinkTime||0)-delta);
+        if(owner.hue===undefined)owner.hue=Math.sin(x+z);
+        hue=owner.hue;
+        const phase=(performance.now()*.00151+hue+1)%1;
+        if(owner.blinkTime>0&&phase<.66)pulse=owner.blinkDir*Math.min(1,3*phase);
+      }
+      im.geometry.attributes.aDrive.setXYZW(t.c[k],brake,pulse,hue,+key.startsWith('bus_'));
+      if(near&&key!=='bike_share'&&trafficShade.count<84){
+        const len=K[key].len,width=len<3.3?.84:len>5.4?2.48:1.85;
+        shadowFrame.copy(mm).scale(shadeSize.set(width*1.44,1,len*1.25));
+        shadowFrame.elements[13]+=.042;
+        trafficShade.setMatrixAt(trafficShade.count++,shadowFrame);
+      }
+    }
     im.setMatrixAt(t.c[k], mm); if (near && t.ghi) t.ghi.setMatrixAt(t.c[k], mm); t.c[k]++;return true;
   }
   api.put = (c, x, y, z) => {if(put(c.t,x,y,z,c.yaw,0,c))plates.putNPC(c,x,y,z,c.yaw);};
-  api.begin = () => {plates.beginNPC();for (const t of Object.values(T)) t.c[0] = t.c[1] = 0;};
+  api.begin = () => {if(trafficShade)trafficShade.count=0;plates.beginNPC();for (const t of Object.values(T)) t.c[0] = t.c[1] = 0;};
   api.flush = (dt, f) => {
+    delta=Math.min(.1,Math.max(.002,dt||.016));
     brtUpdate(dt, f); bikesUpdate(f);for(const c of ctx.traffic?.cars||[])if(!api.has(c.t)&&!ctx.cityRace?.closed(c.x,c.z))plates.putNPC(c,c.x,ground(c.x,c.z),c.z,c.yaw);plates.flushNPC();
+    if(trafficShade){trafficShade.visible=trafficShade.count>0;if(trafficShade.count)trafficShade.instanceMatrix.needsUpdate=true;}
     uDrum.value = performance.now() * .0016 % (Math.PI * 2);      // 搅拌罐约 4 秒一圈
     {const ph = Math.floor(performance.now() / 160) % 4, on = .5 + night * 3; uSirR.value = ph < 2 ? on : .08; uSirB.value = ph < 2 ? .08 : on;}   // 警灯：红蓝交替闪（夜里更亮）
     for (const t of Object.values(T)) {
-      for (const [im, n] of [[t.hi, t.c[0]], [t.lo, t.c[1]], [t.ghi, t.c[0]]]) {if (!im) continue; im.count = n; im.visible = n > 0; if (n) im.instanceMatrix.needsUpdate = true;}
+      for (const [im, n] of [[t.hi, t.c[0]], [t.lo, t.c[1]], [t.ghi, t.c[0]]]) {if (!im) continue; im.count = n; im.visible = n > 0; if (n) {im.instanceMatrix.needsUpdate = true;if(im.geometry.attributes.aDrive)im.geometry.attributes.aDrive.needsUpdate=true;}}
     }
   };
   // 路边停的车（street.js parked）：用远处那档（每块合成一个网格，面数省一点）
