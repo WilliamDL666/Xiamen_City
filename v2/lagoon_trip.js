@@ -143,7 +143,11 @@ export function makeLagoonTrip(ctx){
   status.style.pointerEvents='auto';status.style.cursor='pointer';
   status.addEventListener('click',()=>{if(!menu()&&(!aboard?atPier():!sleeping))act();});
   const isMove=/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/;
+  let leavingDeck=false;
   function keydown(e){
+    if(leavingDeck&&e.code==='Space'&&e.repeat){
+      e.stopImmediatePropagation();e.preventDefault();return;
+    }
     if(!aboard&&e.code!=='KeyF')return;
     if(menu()||e.ctrlKey||e.altKey||e.metaKey||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName||''))return;
     const k=e.code;
@@ -155,12 +159,15 @@ export function makeLagoonTrip(ctx){
     if(k==='Escape')leave();
     else if(k==='KeyF')act();
     else if(k==='Space'&&driving)trip.speed=0;
-    else if(k==='Space')swim();
+    else if(k==='Space'){
+      swim();leavingDeck=anchored;
+      if(leavingDeck&&ctx.lagoonKeys)ctx.lagoonKeys.Space=false;
+    }
     else if(/^Digit/.test(k))msg('先返回码头','按 Esc 下船后可切换模式');
   }
   addEventListener('keydown',keydown,true);
-  addEventListener('keyup',e=>held.delete(e.code),true);
-  addEventListener('blur',()=>held.clear());
+  addEventListener('keyup',e=>{held.delete(e.code);if(e.code==='Space')leavingDeck=false},true);
+  addEventListener('blur',()=>{held.clear();leavingDeck=false});
   const pressed=(k,a)=>!!(held.has(k)||held.has(a)||ctx.lagoonKeys?.[k]||ctx.lagoonKeys?.[a]);
   function steer(dt,f,l,p){
     let speed=trip.speed;
