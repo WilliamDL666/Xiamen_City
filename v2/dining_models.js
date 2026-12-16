@@ -200,6 +200,21 @@ export function wares(T,type,name){
     plate(0,0,0,1.153);
     lathe(0,.08,0,[[0,0],[.48,0],[.565,.078],[.787,.336],[.88,.59],[.807,.59],[.72,.364],[0,.21]],china);
     ring(0,.67,0,.861,.019,jade);
+    if(/四果汤|花生汤/.test(name)){
+      const fruit=name.includes('四果');
+      wheel(0,.459,0,.79,.29,fruit?0xffc66d:0xfbd8ad,.61);
+      for(let i=0;i<(fruit?29:46);i++){
+        const r=.683*Math.sqrt((i+.5)/(fruit?29:46)),a=i*2.4,x=r*Math.cos(a),z=r*Math.sin(a);
+        if(fruit){
+          const c=[0xec4649,0x9fcb51,0xff8d26,0x8d4c35,0xfff8d2][i%5];
+          if(i%3)oval(x,.61,z,.104,.076,.104,c,a,10);else box(x,.617,z,.161,.123,.156,c,.028,a)
+        }else{
+          oval(x,.606,z,.085,.038,.046,i%3?0xffe2a6:0xd59656,a,9);
+          oval(x+.064*Math.cos(a),.609,z-.064*Math.sin(a),.066,.037,.049,0xffe2b4,a,9)
+        }
+      }
+      return finish()
+    }
     wheel(0,.459,0,.79,.29,/面|汤/.test(name)?0xbf5d24:0xffe6bb,.61);
     if(/面|糊/.test(name))for(let i=0;i<24;i++)ring(-.14+.136*Math.sin(i),.603+.014*Math.cos(i),.14*Math.cos(i),.27+.1*Math.sin(i*.67),.023,0xffdb87,4.76,i);
     for(let i=0;i<5;i++)oval(.36*Math.sin(i),.59,.43*Math.cos(i),.14,.108,.134,0xffdfb4);

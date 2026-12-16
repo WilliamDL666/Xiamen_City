@@ -4,8 +4,11 @@ export function setTable(T,type,name){
   const scene=new T.Scene(),cam=new T.OrthographicCamera(-3.3,3.3,2,-2,.1,50);
   const group=()=>{const g=new T.Group();scene.add(g);return g};
   const hot=type==='pot',bbq=type==='grill',cook=hot||bbq,drink=type==='cup',soup=type==='soup';
+  const fruitCup=drink&&/绿妍|莓莓|葡萄|牛乳|可乐|酸梅汤|菊普|酸奶|椰青/.test(name);
+  const sweet=soup&&/四果汤|花生汤/.test(name);
+  const dessert=sweet||drink||type==='cake';
   const middle=group(),left=group(),right=group(),food=group(),tool=group(),choice=group();
-  scene.add(textureTable(T),accents(T,type));
+  scene.add(textureTable(T),accents(T,dessert?'cake':type));
   const steamCanvas=document.createElement('canvas');steamCanvas.width=steamCanvas.height=96;
   const brush=steamCanvas.getContext('2d'),grad=brush.createRadialGradient(48,48,0,48,48,48);
   grad.addColorStop(0,'#fff');grad.addColorStop(.6,'#ffffff95');grad.addColorStop(1,'#ffffff00');
@@ -22,7 +25,7 @@ export function setTable(T,type,name){
   }
   shadow(base,.435,0,-1.808);
   const steam=[];
-  if(cook||soup||drink)for(let i=0;i<9;i++){
+  if(cook||soup&&!name.includes('四果')||drink&&!fruitCup)for(let i=0;i<9;i++){
     const sprite=new T.Sprite(new T.SpriteMaterial({map:mist,transparent:true,opacity:0,depthWrite:false,toneMapped:false}));
     steam.push(sprite);middle.add(sprite);
   }
@@ -39,7 +42,8 @@ export function setTable(T,type,name){
   }
   const b1=hot?broth(T,true):null,b2=hot?broth(T,false):null;
   if(hot)middle.add(b1,b2);
-  const raw=portion(T,type,name),roast=portion(T,type,name,true);
+  const raw=drink||soup?new T.Group():portion(T,type,name);
+  const roast=cook?portion(T,type,name,true):raw.clone();
   food.add(raw,roast);
   // 给同桌留一份。取用已有餐具和食材网格，保留盘底及配菜。
   const morsel=roast.clone(),cutLeft=raw.clone();
@@ -50,7 +54,7 @@ export function setTable(T,type,name){
   if(cook||type==='sushi'||type==='steak'){
     l.leaves(0,.075,.014,.546,9);
     r.leaves(.13,.072,.113,.43,9)
-  }else if(drink||type==='cake'){
+  }else if(dessert){
     for(let j=0;j<3;j++){
       const x=.185*Math.cos(j*2.1),z=.192*Math.sin(j*2.1);
       l.oval(x,.14,z,.161,.088,.173,j===0?0xf3c17e:0xe99242);
@@ -60,7 +64,7 @@ export function setTable(T,type,name){
     l.leaves(0,.085,0,.525);
     for(let i=0;i<6;i++)l.oval(.283*Math.cos(i),.13,.263*Math.sin(i),.09,.081,.09,0xe73918)
   }
-  if(drink||type==='cake')r.leaves(.19,.082,.077,.24);
+  if(dessert)r.leaves(.19,.082,.077,.24);
   left.add(l.finish());right.add(r.finish());shadow(left,.772);shadow(right,.77);
   const sides=[];
   for(let i=0;i<2;i++){
@@ -78,7 +82,7 @@ export function setTable(T,type,name){
     for(let j=0;j<7;j++)d.ring(.127*Math.cos(j),.164,.127*Math.sin(j),.026,.011,j%3?0x85b33c:0xe33616);
     const m=d.finish();m.position.copy(bowl.position);right.add(m);sauces.push(m);
   }
-  if(drink||type==='cake'){
+  if(dessert){
     bowl.visible=false;
     const d=sculpt(T);d.wheel(0,.12,0,.322,.128,0xffd9a5);d.wheel(0,.191,0,.316,.056,0xfff1cf);
     d.oval(0,.264,0,.09,.09,.091,0xe72c29);right.add(d.finish())
@@ -94,20 +98,30 @@ export function setTable(T,type,name){
   tool.add(t.finish());tool.rotation.y=.81;
   const spoonful=sculpt(T);
   if(soup){
-    spoonful.oval(0,.027,0,.066,.018,.126,0xb25320);
-    spoonful.ring(.012,.05,.066,.019,.007,0xb1cc48);
+    spoonful.oval(0,.027,0,.066,.018,.126,sweet?0xffc488:0xb25320);
+    spoonful.ring(.012,.05,.066,.019,.007,sweet?0xaf4323:0xb1cc48);
     spoonful.oval(-.019,.056,-.039,.041,.033,.047,china);
     spoonful.line([[-.029,.052,-.073],[.036,.054,.02],[.062,.023,.05],[.075,-.086,.04]],.009,0xffcd7d);
   }
   const sample=soup?spoonful.finish():null;if(sample)tool.add(sample);
   const garnish=sculpt(T);
-  if(drink){
+  if(fruitCup){
+    const c=/莓/.test(name)?0xdd3b57:/葡萄/.test(name)?0x703468:/可乐|牛乳/.test(name)?0x391811:/绿妍|青/.test(name)?0x8aaf4b:0xc69539;
+    for(let i=0;i<13;i++){
+      const a=i*2.4,r=.438*Math.sqrt(i/13);
+      if(i%3)garnish.oval(r*Math.sin(a),.782,r*Math.cos(a),.068,.06,.068,c,a,10);
+      else garnish.box(r*Math.sin(a),.797,r*Math.cos(a),.123,.081,.12,china,.025,a);
+    }
+    if(!/可乐|牛乳/.test(name))garnish.leaves(.271,.798,.126,.16,4)
+  }else if(drink){
     garnish.wheel(0,.766,0,.546,.028,0xe09453);
     for(let i=0;i<6;i++){
       const m=.093+i*.056;
       for(const s of [-1,1])garnish.line([[0,.797+i*.001,.22-i*.056],[s*m*.82,.797+i*.001,.27-i*.062],[s*m*.93,.797+i*.001,.19-i*.062],[0,.797+i*.001,.01-i*.056]],.021,china,14);
     }
     garnish.line([[0,.811,-.34],[.013,.814,0],[0,.815,.378]],.015,china,16)
+  }else if(sweet){
+    for(let i=0;i<19;i++)garnish.oval(.34*Math.sin(i*2.34),.722,.28*Math.cos(i*2.1),.042,.028,.025,china,i,7)
   }else if(soup){
     garnish.leaves(-.253,.653,.24,.253);
     for(let i=0;i<13;i++)garnish.ring(.434*Math.cos(i*2.4),.648,.451*Math.sin(i*2.4),.036,.014,0x76ab36);
@@ -129,7 +143,7 @@ export function setTable(T,type,name){
   const simmer=group();
   const heatGlints=new T.InstancedMesh(new T.TorusGeometry(.065,.006,5,15,3.7).rotateX(-Math.PI/2),
     new T.MeshBasicMaterial({color:0xfff5c1,transparent:true,opacity:.73,depthWrite:false}),22);
-  heatGlints.frustumCulled=false;simmer.add(heatGlints);simmer.visible=hot||soup;
+  heatGlints.frustumCulled=false;simmer.add(heatGlints);simmer.visible=hot||soup&&!sweet;
   const stars=[];
   for(let i=0;i<5;i++){
     const m=new T.Mesh(new T.OctahedronGeometry(.05),new T.MeshBasicMaterial({color:0xffedbd}));
@@ -185,8 +199,9 @@ export function setTable(T,type,name){
       crockery.position.z=amount*1.91;crockery.position.y=amount*.78;
       crockery.rotation.x=amount*.45;
       topping.position.copy(crockery.position);topping.rotation.copy(crockery.rotation);
-      simmer.visible=!amount&&soup;
-      topping.material.color.set([0xffffff,0xffdd8b,0xedd3af][m.flavor]||0xffffff);
+      simmer.visible=!amount&&soup&&!sweet;
+      const tint=sweet?[0x8a2817,0xf8c785,0xffac12]:[0xffffff,0xffdd8b,0xedd3af];
+      topping.material.color.set(tint[m.flavor]);
     }
     if(sample){
       sample.visible=action==='sip'&&p>.19;
@@ -238,7 +253,7 @@ export function setTable(T,type,name){
     if(action==='stir')tool.position.y=mid.y+.049;
     if(action==='pour'){tool.position.x+=.3*Math.sin(p*TAU);if(type==='cake')tool.position.y+=1.08}
     if(action==='cut')tool.position.x+=.112*Math.sin(p*TAU*3);
-    bubbles.visible=hot||soup&&action!=='sip';
+    bubbles.visible=hot||soup&&!sweet&&action!=='sip';
     if(bubbles.visible)for(let i=0;i<48;i++){
       const e=(time*.93+i*.317)%1,r=(hot?.784:.45)+.174*Math.sin(i*71.4);
       dot.position.set(r*Math.cos(i*2.4),(hot?.503:.604)+e*.025,r*Math.sin(i*2.4));dot.scale.setScalar(Math.sin(e*Math.PI)*(i%3?.74:1.31));dot.updateMatrix();bubbles.setMatrixAt(i,dot.matrix)

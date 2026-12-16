@@ -5,6 +5,7 @@ export function dinnerType(menu,it,kind){
   const n=it.n;
   if(/寿司|刺身/.test(n))return 'sushi';
   if(/牛排/.test(n))return 'steak';
+  if(/四果汤|花生汤/.test(n))return 'soup';
   if(it.dish==='drink'||/奶茶|茶后|莓莓|葡萄|牛乳|绿妍|咖啡|拿铁|美式|椰青|鲜奶|冷萃|冷泡|奶盖|菊普|饮料|可乐|酸梅汤|酸奶/.test(n)||it.dish==='coffee')return 'cup';
   if(/hotpot/.test(menu))return 'pot';
   if(menu==='bbq'&&it.dish==='meat')return 'grill';
@@ -13,7 +14,7 @@ export function dinnerType(menu,it,kind){
   if(it.dish==='burger'||it.dish==='fries')return 'burger';
   return 'shared'
 }
-const steps=(type)=>{
+const steps=(type,name)=>{
   const option=(title,opts,key)=>({title,opts,key,anim:'option'});
   const action=(title,anim,to,extra={})=>({title,anim,to,...extra});
   const sauce=option('调一碟蘸料',['香辣蒜蓉','花生沙茶','葱油酱香'],'sauce');
@@ -25,7 +26,7 @@ const steps=(type)=>{
     case 'sushi':return [option('选小料',['辣味醋','芝麻酱','日式酱油'],'sauce'),action('夹起寿司','carry','right'),dip,bite];
     case 'cup':return [option('选口味',['原味','加奶','少糖'],'flavor'),action('沿杯口转一圈','stir','center'),action('捧杯品尝','sip','center')];
     case 'cake':return [option('挑果酱',['草莓','柑橘','蓝莓'],'flavor'),action('淋上果酱','pour','center'),action('切下一口','cut','center'),share,bite];
-    case 'soup':return [option('选配料',['葱花','芫荽','蒜酥'],'flavor'),action('撒上配料','pour','center'),action('轻轻搅匀','stir','center'),action('舀起品尝','sip','center')];
+    case 'soup':return [option('选配料',/四果汤|花生汤/.test(name)?['蜜豆','花生碎','桂花']:['葱花','芫荽','蒜酥'],'flavor'),action('撒上配料','pour','center'),action('轻轻搅匀','stir','center'),action('舀起品尝','sip','center')];
     case 'burger':return [sauce,action('取餐','carry','right'),dip,bite];
     default:return [sauce,action('夹菜分盘','carry','right'),dip,bite]
   }
@@ -62,7 +63,7 @@ footer{bottom:12px;gap:6px}.actions{padding:6px 9px 9px;gap:8px}.head{min-width:
 `;
 export function dine(ctx,shop,menu,it,pay,{prepaid=false,cancel}={}){
   if(ctx.cutscene||!diningOn)return false;
-  const type=dinnerType(menu,it,shop.kind),recipe=steps(type),table=setTable(ctx.THREE,type,it.n);
+  const type=dinnerType(menu,it,shop.kind),recipe=steps(type,it.n),table=setTable(ctx.THREE,type,it.n);
   const host=document.createElement('section');host.id='xmDinner';
   host.setAttribute('aria-label','桌边用餐');host.setAttribute('role','dialog');
   const root=host.attachShadow({mode:'open'}),abort=new AbortController();
