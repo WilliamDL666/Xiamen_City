@@ -8,7 +8,7 @@ export function makeEgret(W = 640, H = 360) {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d'), store = bestStore('egret');
   const BX = 150, SEA = H - 46, PXM = 6;            // 白鹭固定在 x=150；PXM：每米多少像素
-  const S = {playing: false, over: false, t: 90, y: H * .45, vy: 0, dist: 0, fish: 0, hearts: 3, inv: 0, score: 0, best: store.get(), isNew: false, msg: '', msgT: 0, flap: 0};
+  const S = {mode:1,playing: false, over: false, t: 90, y: H * .45, vy: 0, dist: 0, fish: 0, hearts: 3, inv: 0, score: 0, best: store.get(), isNew: false, msg: '', msgT: 0, flap: 0};
   let r = rng(9), cols = [], fishes = [], nextCol = 0, nextFish = 0, scroll = 0, up = false;
   const speed = () => 150 + Math.min(80, S.dist / 25);   // 像素 / 秒，越飞越快
   function start() {r = rng(Math.floor(performance.now()) % 9973 + 1); Object.assign(S, {playing: true, over: false, t: 90, y: H * .45, vy: 0, dist: 0, fish: 0, hearts: 3, inv: 0, score: 0, isNew: false, msg: '起飞！', msgT: 1.2}); cols = []; fishes = []; nextCol = W + 60; nextFish = W + 200;}
@@ -20,7 +20,7 @@ export function makeEgret(W = 640, H = 360) {
   }
   // 一组障碍：下面一根桅杆 + 上面一根风筝线，中间留个空当
   function addCol(x) {
-    const gap = 120 - Math.min(30, S.dist / 60), mid = 90 + r() * (SEA - 180);
+    const gap = [156,120,102][S.mode] - Math.min(30, S.dist / 60), mid = 90 + r() * (SEA - 180);
     cols.push({x, top: mid - gap / 2, bot: mid + gap / 2, kite: r() < .7, boat: r() < .85});
     if (r() < .6) fishes.push({x: x + 20, y: mid, vy: 0, jump: false});        // 空当里飘着一条鱼
   }
@@ -73,13 +73,31 @@ export function makeEgret(W = 640, H = 360) {
     }
     // 小鱼
     for (const f of fishes) {g.fillStyle = '#c8d8e8'; g.beginPath(); g.ellipse(f.x, f.y, 9, 5, f.jump ? Math.atan2(f.vy, -150) : 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(f.x + 8, f.y); g.lineTo(f.x + 15, f.y - 5); g.lineTo(f.x + 15, f.y + 5); g.fill();}
+    if(!auto&&S.mode===0){
+      const c=cols.find(c=>c.x>BX&&c.x<W);
+      if(c){
+        g.save();g.setLineDash([4,7]);g.strokeStyle='#fffddd';g.lineWidth=2;
+        g.beginPath();g.moveTo(BX+38,S.y);g.lineTo(c.x,(c.top+c.bot)/2);g.stroke();g.restore();
+      }
+    }
     // 白鹭：白身子、长脖子、黄嘴、扇动的翅膀
     if (!(S.inv > 0 && Math.floor(tt * 12) % 2)) {
       const x = BX, y = S.y, wing = Math.sin(S.flap) * 12;
       g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(x, y, 16, 7, -.1, 0, 7); g.fill();
       g.beginPath(); g.moveTo(x + 10, y - 3); g.quadraticCurveTo(x + 18, y - 16, x + 24, y - 14); g.lineWidth = 4; g.strokeStyle = '#fff'; g.stroke();
       g.fillStyle = '#f2b84a'; g.beginPath(); g.moveTo(x + 24, y - 16); g.lineTo(x + 36, y - 13); g.lineTo(x + 24, y - 11); g.fill();
-      g.fillStyle = '#f4f6f8'; g.beginPath(); g.moveTo(x - 4, y - 2); g.lineTo(x - 18, y - 6 - wing); g.lineTo(x + 6, y - 3); g.fill();
+      g.fillStyle='#fff';g.beginPath();g.arc(x+22,y-14,4,0,7);g.fill();
+      g.fillStyle='#263645';g.beginPath();g.arc(x+23,y-15,1.5,0,7);g.fill();
+      g.fillStyle=S.medal?'#ffdc84':'#e9f2ff';
+      for(let k=0;k<4;k++){
+        g.beginPath();g.moveTo(x+6,y-2);
+        g.quadraticCurveTo(x-9,y-8-wing,x-25+k*3,y-10-wing+k*3);
+        g.quadraticCurveTo(x-15,y-1,x-4,y+2);g.fill();
+      }
+      g.save();g.globalAlpha=.4;g.strokeStyle=S.medal?'#ffe070':'#fff';
+      for(let k=0;k<3;k++){
+        const d=34+((tt*85+k*28)%85);g.beginPath();g.moveTo(x-d,y+k*4);g.lineTo(x-d-18,y+k*4+S.vy*.024);g.stroke();
+      }g.restore();
       g.strokeStyle = '#2b2a33'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x - 14, y + 3); g.lineTo(x - 26, y + 6); g.stroke();
     }
     if (auto) {bigText(g, '白鹭飞飞', W / 2, 64, 34, '#fff', '#3a7ab8'); g.font = `15px ${FONT}`; g.fillStyle = '#fff'; g.textAlign = 'center'; if (Math.floor(tt * 2) % 2) g.fillText('选这台电脑 · 回车开始', W / 2, 94); g.fillText('最高 ' + S.best + ' 分', W / 2, 118); return;}
@@ -95,6 +113,7 @@ export function makeEgret(W = 640, H = 360) {
     get cols() {return cols;},   // 调试 / 测试用（只读）
     help: '按住 <b>↑</b> 或 <b>空格</b> 往上飞 · 松开滑翔下降 · <b>回车</b> 再来一局',
     frame(dt, auto) {T += dt; dt = Math.min(dt, .05); update(dt, auto && !S.playing); draw(T, auto && !S.playing);},
+    setMode(mode,medal) {S.mode=mode;S.medal=medal;S.best=store.select(mode);},
     start, stop() {if (S.playing) finish(true); up = false;},
   };
 }

@@ -34,10 +34,10 @@ export function makeRacer(W = 640, H = 360) {
   // ---- 车 ----
   const COLS = ['#f2786b', '#f6c94a', '#6fb6ec', '#a98be0', '#4fc3a1', '#f28a2e', '#f4f2ea'];
   let cars = [];
-  function resetCars() {cars = []; for (const s of segs) s.cars = []; for (let k = 0; k < 34; k++) {const z = (300 + rn() * (N - 320)) * SEG, c = {off: [-.66, 0, .66][k % 3] + (rn() - .5) * .1, z, v: MAXV * (.25 + rn() * .3), col: COLS[k % COLS.length]}; cars.push(c); segAt(z).cars.push(c);}}
+  function resetCars() {cars = []; for (const s of segs) s.cars = []; for (let k = 0; k < [22,34,49][S.mode]; k++) {const z = (300 + rn() * (N - 320)) * SEG, c = {off: [-.66, 0, .66][k % 3] + (rn() - .5) * .1, z, v: MAXV * (.25 + rn() * .3), col: COLS[k % COLS.length]}; cars.push(c); segAt(z).cars.push(c);}}
   const segAt = z => segs[Math.floor(z / SEG) % N];
   // ---- 状态 ----
-  const S = {pos: 0, x: 0, v: 0, t: 90, dist: 0, nitro: 3, boost: 0, crash: 0, playing: false, over: false, best: store.get(), isNew: false, msg: '', msgT: 0};
+  const S = {mode:1,pos: 0, x: 0, v: 0, t: 90, dist: 0, nitro: 3, boost: 0, crash: 0, playing: false, over: false, best: store.get(), isNew: false, msg: '', msgT: 0};
   function start() {Object.assign(S, {pos: 0, x: 0, v: 0, t: 90, dist: 0, nitro: 3, boost: 0, crash: 0, playing: true, over: false, isNew: false, msg: '出发！', msgT: 1.5}); resetCars();}
   // 一局结束（时间到，或者中途离开电脑 / 回桌面）：记成绩
   function finish(quit) {S.playing = false; S.over = !quit; const sc = Math.round(S.dist); S.isNew = sc > 0 && store.put(sc); S.best = store.get(); S.msg = quit ? '' : (S.isNew ? '新纪录！' : '时间到'); S.msgT = quit ? 0 : 1.2; return sc;}
@@ -60,7 +60,7 @@ export function makeRacer(W = 640, H = 360) {
     S.pos = (S.pos + dt * S.v) % LEN; S.dist += dt * S.v / MAXV * 160 / 3.6;     // 按表盘车速算：MAXV = 160 km/h（氮气时到 232 km/h）
     const dx = dt * 2 * sp;
     if (L) S.x -= dx; else if (R) S.x += dx;
-    S.x -= dx * sp * seg.curve * CENT;
+    S.x -= dx * sp * seg.curve * CENT * [.68,1,1.22][S.mode];
     const mx = MAXV * (S.boost > 0 ? 1.45 : 1);
     if (U) S.v += ACC * dt * (S.boost > 0 ? 2 : 1); else if (D) S.v += BRK * dt; else S.v += DEC * dt;
     if ((S.x < -1 || S.x > 1) && S.v > OFFMAX) S.v += OFFDEC * dt;
@@ -132,11 +132,25 @@ export function makeRacer(W = 640, H = 360) {
     // 自己的车（薄荷绿，正后方视角）
     const bounce = (S.v > 0 ? Math.sin(tt * 30) * 1.2 : 0) + (S.crash > 0 ? Math.sin(tt * 80) * 4 : 0), cx = W / 2 + (keys.l ? -4 : keys.r ? 4 : 0), cy = H - 18 + bounce;
     g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(cx - 62, cy - 6, 124, 10);
-    g.fillStyle = '#5fd3c8'; g.beginPath(); g.roundRect ? g.roundRect(cx - 60, cy - 46, 120, 40, 14) : g.rect(cx - 60, cy - 46, 120, 40); g.fill();
+    if(S.boost>0){
+      g.save(); g.strokeStyle='#b1faffac';g.lineWidth=2;
+      for(let k=0;k<22;k++){
+        const a=(tt*1.8+k*.618)%1,side=k%2?1:-1, z=1+a*2;
+        const x=cx+side*z*(64+k*3),y=H*.47+z*(10+k%5*12);
+        g.beginPath();g.moveTo(x,y);g.lineTo(x+side*52,y+16);g.stroke();
+      }g.restore();
+    }
+    const paint=g.createLinearGradient(cx-60,0,cx+60,0);
+    (S.medal?['#a64228','#ffbc4c','#ffe7ae','#fb9732','#ac401c']:['#126868','#50dacd','#b7f7e8','#54cecb','#138993']).forEach((c,i)=>paint.addColorStop(i/4,c));
+    g.fillStyle = paint; g.beginPath(); g.roundRect ? g.roundRect(cx - 60, cy - 46, 120, 40, 14) : g.rect(cx - 60, cy - 46, 120, 40); g.fill();
     g.beginPath(); g.roundRect ? g.roundRect(cx - 40, cy - 74, 80, 34, 16) : g.rect(cx - 40, cy - 74, 80, 34); g.fill();
     g.fillStyle = '#20303c'; g.fillRect(cx - 32, cy - 68, 64, 20); g.fillStyle = '#ff5048'; g.fillRect(cx - 56, cy - 34, 18, 7); g.fillRect(cx + 38, cy - 34, 18, 7);
     g.fillStyle = '#222'; g.fillRect(cx - 54, cy - 10, 20, 10); g.fillRect(cx + 34, cy - 10, 20, 10);
     if (S.boost > 0) {for (let k = 0; k < 6; k++) {g.fillStyle = `rgba(${120 + k * 20},${200 - k * 10},255,${.7 - k * .1})`; g.beginPath(); g.arc(cx + (k % 2 ? 20 : -20), cy + 6 + k * 5, 9 - k, 0, 7); g.fill();}}
+    g.fillStyle='#283849';g.fillRect(cx-32,cy-30,64,6);
+    g.fillStyle='#f8eecc';g.fillRect(cx-16,cy-21,32,11);
+    g.fillStyle='#273549';g.font='bold 9px sans-serif';g.textAlign='center';g.fillText('鹭岛 01',cx,cy-12);
+    if(keys.d){g.fillStyle='#ffefd0';g.fillRect(cx-56,cy-32,18,3);g.fillRect(cx+38,cy-32,18,3);}
     // HUD
     g.font = 'bold 15px "Microsoft YaHei",sans-serif'; g.textAlign = 'left';
     const pill = (x, y, w, t, c = '#fff') => {g.fillStyle = 'rgba(10,14,30,.6)'; g.fillRect(x, y, w, 26); g.fillStyle = c; g.fillText(t, x + 8, y + 18);};
@@ -151,6 +165,7 @@ export function makeRacer(W = 640, H = 360) {
   return {
     id: 'racer', name: '环岛路狂飙', sub: '傍晚的环岛路赛车 · 90 秒跑得越远越好', unit: '米', canvas: cv, S, key, get best() {return S.best;},
     frame(dt, auto) {T += dt; if (auto && !S.playing) {if (S.v < MAXV * .7) S.v = MAXV * .7;} update(Math.min(dt, .05), auto && !S.playing); draw(T, auto && !S.playing);},
+    setMode(mode,medal) {S.mode=mode;S.medal=medal;S.best=store.select(mode);},
     start, stop() {if (S.playing) finish(true); for (const k in keys) keys[k] = false;},   // 中途离开也记成绩
     help: '← → 转向 · ↑ 油门 · ↓ 刹车 · <b>空格</b> 氮气 · <b>回车</b> 再来一局',
   };

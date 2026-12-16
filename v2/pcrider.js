@@ -9,7 +9,7 @@ export function makeRider(W = 640, H = 360) {
   const ROAD = 270, RX = (W - ROAD) / 2, LW = ROAD / 3, PX = 16;   // PX：每米多少像素
   const laneX = l => RX + LW * (l + .5), PY = H - 70;
   const VMIN = 4, VMAX = 15;
-  const S = {playing: false, over: false, t: 90, dist: 0, v: 8, lane: 1, x: laneX(1), hearts: 3, inv: 0, bowls: 0, score: 0, best: store.get(), isNew: false, msg: '', msgT: 0};
+  const S = {mode:1,playing: false, over: false, t: 90, dist: 0, v: 8, lane: 1, x: laneX(1), hearts: 3, inv: 0, bowls: 0, score: 0, best: store.get(), isNew: false, msg: '', msgT: 0};
   let obs = [], r = rng(5), spawnD = 0, scroll = 0, keys = {};
   const CARS = [
     {k: 'taxi', w: 30, h: 54, col: '#f5b02e', vo: [3, 6]},
@@ -44,7 +44,7 @@ export function makeRider(W = 640, H = 360) {
     S.v = Math.max(VMIN, Math.min(VMAX, S.v + acc * 4 * dt));
     S.x += (laneX(S.lane) - S.x) * Math.min(1, dt * 12);
     S.dist += S.v * dt; scroll = (scroll + S.v * PX * dt) % 80;
-    spawnD -= S.v * dt; if (spawnD <= 0) {spawn(); spawnD = 10 + r() * 14 - Math.min(6, S.dist / 400);}
+    spawnD -= S.v * dt; if (spawnD <= 0) {spawn(); spawnD = (10 + r() * 14 - Math.min(6, S.dist / 400))*[1.45,1,.78][S.mode];}
     for (const o of obs) o.y += (S.v - o.vo) * PX * dt;
     obs = obs.filter(o => o.y < H + 140 && o.y > -400);
     if (S.inv > 0) S.inv -= dt;
@@ -88,14 +88,23 @@ export function makeRider(W = 640, H = 360) {
       if (o.k === 'taxi') {g.fillStyle = '#fff'; g.font = `bold 9px ${FONT}`; g.textAlign = 'center'; g.fillText('的士', x, o.y + o.h / 2 + 3);}
       if (o.k === 'bus') {g.fillStyle = '#fff'; g.font = `bold 11px ${FONT}`; g.textAlign = 'center'; g.save(); g.translate(x, o.y + o.h / 2); g.rotate(-Math.PI / 2); g.fillText('BRT 快速公交', 0, 4); g.restore();}
     }
+    // 预警只看当前车道前方正在接近的车。
+    const risk=obs.find(o=>o.k!=='bowl'&&o.lane===S.lane&&o.vo<S.v&&o.y+o.h<PY&&PY-o.y-o.h<(S.v-o.vo)*PX*(S.mode===0?1.3:.72));
+    if(risk && S.mode!==2 && !auto){
+      const x=laneX(S.lane),y=risk.y+risk.h;
+      const hazard=g.createLinearGradient(x,y,x,PY);hazard.addColorStop(0,'#ff6745cd');hazard.addColorStop(1,'#ff674500');g.fillStyle=hazard;g.fillRect(x-24,y,48,PY-y);
+      g.fillStyle='#fff1c0';g.textAlign='center';g.font='bold 16px sans-serif';g.fillText('!',x,y+17);
+    }
     // 自己：外卖电动车（橙色餐箱）
     if (!(S.inv > 0 && Math.floor(tt * 12) % 2)) {
       const x = S.x, y = PY;
       g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x + 2, y + 34, 12, 5, 0, 0, 7); g.fill();
       g.fillStyle = '#2b2a33'; g.fillRect(x - 3, y - 2, 6, 38);
-      g.fillStyle = '#f28a2e'; g.beginPath(); g.roundRect ? g.roundRect(x - 13, y + 12, 26, 22, 5) : g.rect(x - 13, y + 12, 26, 22); g.fill();
+      g.fillStyle = S.medal?'#138d94':'#f28a2e'; g.beginPath(); g.roundRect ? g.roundRect(x - 13, y + 12, 26, 22, 5) : g.rect(x - 13, y + 12, 26, 22); g.fill();
       g.fillStyle = '#fff'; g.font = `bold 9px ${FONT}`; g.textAlign = 'center'; g.fillText('外卖', x, y + 27);
-      g.fillStyle = '#ffd36a'; g.beginPath(); g.arc(x, y + 2, 8, 0, 7); g.fill();
+      g.fillStyle='#362f37';g.fillRect(x-15,y-5,30,4);g.fillStyle='#ffe3b1';g.fillRect(x-13,y-4,5,5);g.fillRect(x+8,y-4,5,5);
+      g.fillStyle = '#ffd36a'; g.beginPath(); g.arc(x, y + 2, 9, 0, 7); g.fill();
+      g.fillStyle='#feffcb';g.fillRect(x-2,y-7,4,17);g.fillStyle='#39556a';g.fillRect(x-7,y-6,14,4);
     }
     if (auto) {bigText(g, '沙茶面快送', W / 2, 64, 34, '#fff', '#c8622e'); g.font = `15px ${FONT}`; g.fillStyle = '#fff'; g.textAlign = 'center'; if (Math.floor(tt * 2) % 2) g.fillText('选这台电脑 · 回车开始', W / 2, 94); g.fillText('最高 ' + S.best + ' 分', W / 2, 118); return;}
     pill(g, 10, 10, 120, `⏱ ${S.t.toFixed(1)} 秒`, S.t < 10 ? '#ff8080' : '#fff');
@@ -112,6 +121,7 @@ export function makeRider(W = 640, H = 360) {
     get obs() {return obs;}, laneX,   // 调试 / 测试用（只读）
     help: '<b>← →</b> 换车道 · <b>↑</b> 加速 · <b>↓</b> 减速 · <b>回车</b> 再来一局',
     frame(dt, auto) {T += dt; dt = Math.min(dt, .05); update(dt, auto && !S.playing); draw(T, auto && !S.playing);},
+    setMode(mode,medal) {S.mode=mode;S.medal=medal;S.best=store.select(mode);},
     start, stop() {if (S.playing) finish(true); keys = {};},
   };
 }

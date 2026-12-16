@@ -31,18 +31,19 @@ export function makePiano(W = 640, H = 360) {
     return notes;
   }
 
-  const S = {playing: false, over: false, t: 0, score: 0, combo: 0, maxCombo: 0, perfect: 0, good: 0, miss: 0, best: store.get(), isNew: false, msg: '', msgT: 0, bassI: 0};
+  const S = {mode:1,playing: false, over: false, t: 0, score: 0, combo: 0, maxCombo: 0, perfect: 0, good: 0, miss: 0, best: store.get(), isNew: false, msg: '', msgT: 0, bassI: 0};
   let notes = compose(11), flash = [0, 0, 0, 0], held = [false, false, false, false], seed = 11, demoT = 0, demoOn = false;
   function start() {demoOn = false; seed = (seed * 31 + 7) % 9973 || 3; notes = compose(seed); Object.assign(S, {playing: true, over: false, t: -1.5, score: 0, combo: 0, maxCombo: 0, perfect: 0, good: 0, miss: 0, isNew: false, msg: '准备', msgT: 1.4, bassI: 0});}
   function finish(quit) {S.playing = false; S.over = !quit; S.isNew = S.score > 0 && store.put(S.score); S.best = store.get();}
+  const hitWindow=()=>[.2,.15,.115][S.mode];
   function judge(lane, now) {
     let best = null, bd = 1;
     for (const n of notes) {if (n.judged || n.lane !== lane) continue; const d = Math.abs(n.t - now); if (d < bd) {bd = d; best = n;} if (n.t - now > .3) break;}
-    if (!best || bd > .15) return;
-    best.judged = true; const perfect = bd <= .07; best.hit = perfect ? 2 : 1;
+    if (!best || bd > hitWindow()) return;
+    best.judged = true; const perfect = bd <= [.105,.07,.05][S.mode]; best.hit = perfect ? 2 : 1;
     S.combo++; S.maxCombo = Math.max(S.maxCombo, S.combo); if (perfect) S.perfect++; else S.good++;
     S.score += Math.round((perfect ? 100 : 60) * (1 + Math.min(S.combo, 50) / 50));
-    S.msg = perfect ? '完美' : '不错'; S.msgT = .45; flash[lane] = .25; pianoNote(best.f, .11);
+    S.msg = perfect ? '完美' : now<best.t?'稍早':'稍晚'; S.msgT = .45; flash[lane] = .25; pianoNote(best.f, .11);
   }
   function key(code, down) {
     if (code === 'Enter' && down && !S.playing) {start(); return true;}
@@ -59,7 +60,7 @@ export function makePiano(W = 640, H = 360) {
     S.t += dt;
     // 伴奏：每两拍一个低音，按乐句换根音（自动放，不算分）
     while (S.bassI * 2 * BEAT <= S.t && S.bassI * 2 < BEATS) {const root = [0, 3, 4, 2][Math.floor(S.bassI / 4) % 4]; if (S.bassI * 2 >= 4) pianoNote(BASS[root], .07, 1.4); S.bassI++;}
-    for (const n of notes) if (!n.judged && S.t - n.t > .15) {n.judged = true; S.miss++; S.combo = 0; S.msg = '失误'; S.msgT = .4;}
+    for (const n of notes) if (!n.judged && S.t - n.t > hitWindow()) {n.judged = true; S.miss++; S.combo = 0; S.msg = '失误'; S.msgT = .4;}
     if (S.t > BEATS * BEAT + 1.5) finish(false);
     if (S.msgT > 0) S.msgT -= dt;
     for (let k = 0; k < 4; k++) flash[k] = Math.max(0, flash[k] - dt);
@@ -98,10 +99,16 @@ export function makePiano(W = 640, H = 360) {
       const x = LX + n.lane * LANE + 8;
       g.fillStyle = n.judged ? 'rgba(120,120,140,.5)' : LCOL[n.lane]; g.beginPath(); g.roundRect ? g.roundRect(x, y - 26, LANE - 18, 20, 8) : g.rect(x, y - 26, LANE - 18, 20); g.fill();
       g.fillStyle = 'rgba(255,255,255,.6)'; g.fillRect(x + 6, y - 23, LANE - 30, 4);
+      g.fillStyle='#27304b';g.font='bold 16px sans-serif';g.textAlign='center';g.fillText(KEYN[n.lane],x+(LANE-18)/2,y-11);
+      if(S.medal){g.fillStyle='#ffef90';g.fillText('✦',x+6,y-20);}
     }
     if (auto) {bigText(g, '鼓浪屿琴键', W / 2, 64, 34, '#fff', '#c0306a'); g.font = `15px ${FONT}`; g.fillStyle = '#fff'; g.textAlign = 'center'; if (Math.floor(tt * 2) % 2) g.fillText('选这台电脑 · 回车开始', W / 2, 94); g.fillText('最高 ' + S.best + ' 分', W / 2, 118); return;}
     pill(g, 10, 10, 130, `分数 ${S.score}`); pill(g, 10, 42, 130, `连击 ${S.combo}`, S.combo >= 10 ? '#ffd36a' : '#fff');
     const left = Math.max(0, BEATS * BEAT - Math.max(0, S.t)); pill(g, W - 120, 10, 110, `⏱ ${left.toFixed(0)} 秒`);
+    if(!S.over){
+      const hits=S.good+S.perfect+S.miss;
+      pill(g,10,74,130,'准确率 '+(hits?Math.round((S.good+S.perfect)/hits*100)+'%':'—'),'#c8fff3');
+    }
     if (S.t < 0) bigText(g, S.t < -.6 ? '准备' : '开始！', W / 2, H * .4, 34);
     else if (S.msgT > 0 && S.msg) bigText(g, S.msg, W / 2, H * .4, 28, S.msg === '完美' ? '#ffe27a' : S.msg === '失误' ? '#ff9a8a' : '#fff');
     if (S.over) resultCard(g, W, H, {title: '鼓浪屿琴键 · 一曲终了', score: S.score, best: S.best, isNew: S.isNew, lines: [`完美 ${S.perfect} · 不错 ${S.good} · 失误 ${S.miss}`, `最大连击 ${S.maxCombo}`]});
@@ -113,6 +120,7 @@ export function makePiano(W = 640, H = 360) {
     get notes() {return notes;},   // 调试 / 测试用（只读）
     help: '<b>← ↓ ↑ →</b> 四个琴键 · 音符落到线上时按 · <b>回车</b> 再来一局',
     frame(dt, auto) {T += dt; dt = Math.min(dt, .05); update(dt, auto && !S.playing); draw(T, auto && !S.playing);},
+    setMode(mode,medal) {S.mode=mode;S.medal=medal;S.best=store.select(mode);},
     start, stop() {if (S.playing) finish(true); held = [false, false, false, false];},
   };
 }

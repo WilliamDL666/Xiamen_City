@@ -4,8 +4,10 @@ import {audioOut} from './sound_desk.js?v=969';
 export const FONT = '"Microsoft YaHei","PingFang SC",sans-serif';
 
 export function bestStore(id) {
-  const k = 'xm.pc.' + id + '.best';
+  const original = 'xm.pc.' + id + '.best';
+  let k=original;
   return {
+    select(mode) { k=mode===1 ? original : original+'.'+mode;return this.get(); },
     get() {try {return +localStorage.getItem(k) || 0;} catch (e) {return 0;}},
     // 返回是不是新纪录
     put(v) {v = Math.round(v); let b = 0; try {b = +localStorage.getItem(k) || 0;} catch (e) {} if (v > b) {try {localStorage.setItem(k, String(v));} catch (e) {} return true;} return false;},
@@ -91,7 +93,7 @@ export function resultCard(g, W, H, o) {
 
 // 简单的电子音（自己建 AudioContext；坐在电脑前按过键，浏览器允许出声）
 let AC = null;
-export function audio() {if (!AC) {try {AC = new (window.AudioContext || window.webkitAudioContext)();} catch (e) {}} if (AC && AC.state === 'suspended') AC.resume(); return AC;}
+export function audio() {try{if(localStorage.getItem('xm.sfx')==='0')return null;}catch{} if (!AC) {try {AC = new (window.AudioContext || window.webkitAudioContext)();} catch (e) {}} if (AC && AC.state === 'suspended') AC.resume(); return AC;}
 // 钢琴感的音：基频 + 两个泛音，快速起音、指数衰减
 export function pianoNote(freq, vol = .12, dur = 1.1) {
   const a = audio(); if (!a) return; const t = a.currentTime, g = a.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(.0008, t + dur); g.connect(audioOut(a,'ui'));
