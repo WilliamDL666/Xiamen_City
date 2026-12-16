@@ -1,3 +1,5 @@
+import {sprint} from './park_sprint.js?v=970';
+import {refreshed} from './park_tide.js?v=970';
 // 模型与乘员共享轨迹。只驱动玩家所在设备，不创建第二个渲染循环。
 import {backstage} from './park_details.js?v=970';
 import {fitout} from './arcade_kit.js?v=970';
@@ -189,7 +191,7 @@ export function attraction(q,d){
     }
   };
   pose(0);
-  return {root,pose,detail};
+  return {root,pose,detail,opponent:move};
 }
 // 仅播放现有实录，音量经过游戏原有混音总线。离开时取消待播放的资源。
 const recordings=new Map();
@@ -242,7 +244,7 @@ export function activities(ctx){
   .park-game footer:empty,.park-game em:empty{display:none}
   .park-game [aria-pressed=true]{background:#246759;color:white}
   .park-game output{font-size:13px}
-  @media(max-width:560px){.park-game header{gap:6px}.park-game strong{font-size:14px}.park-game button{font-size:13px;padding:6px 9px;min-height:36px}.park-game output{font-size:12px}.park-game footer{gap:4px;font-size:13px}}
+  @media(max-width:560px){.park-game header{gap:6px}.park-game strong{font-size:14px}.park-game button{font-size:13px;padding:6px 9px;min-height:36px}.park-game output{font-size:12px}.park-game footer{gap:4px;font-size:13px}.park-game footer button{min-width:31px;padding:4px 7px}}
   `;
   document.head.append(style);document.body.append(overlay);
   overlay.hidden=true;
@@ -258,13 +260,14 @@ export function activities(ctx){
   function press(n){
     const g=p.game;if(!g)return;
     if(g.done){finish();return;}
-    if(g.d.k==='surf'&&n===0)g.jump=1;
+    if(g.race&&n===0)g.race.pushOff();
+    else if(g.d.k==='surf'&&n===0)g.jump=1;
     else if(n===0)g.yaw=g.pitch=0;
     else g.yaw=clamp(g.yaw-.24*n,1.51);
   }
   function toggleComfort(){
     comfort=!comfort;
-    if(p.game){p.game.comfort=comfort;p.game.levelYaw=null;}
+    if(p.game){p.game.comfort=comfort;p.game.levelYaw=null;if(comfort){p.game.pace=1;if(p.game.paceButton)p.game.paceButton.textContent='常速';}}
     $('.gentle').setAttribute('aria-pressed',String(comfort));
   }
   function play(d){
@@ -274,6 +277,7 @@ export function activities(ctx){
     const spec=storyOf(d);
     const g=p.game={d,t:0,u:0,yaw:0,pitch:0,swim:0,jump:0,lean:0,roll:0,comfort,score:0,
       duration:spec?.[1]??duration[d.name]??(d.k==='raft'?35:24),caption:'',fov:ctx.camera.fov};
+    g.pace=refreshed&&!spec&&d.k!=='surf'&&!comfort?1.26:1;
     if(spec)g.inside=indoorRide(ctx,d);
     if(d.k==='surf'||d.k==='slide'||d.k==='raft')g.splash=spray(ctx,d.model.root);
     overlay.hidden=false;$('strong').textContent=d.name;$('footer').replaceChildren();
@@ -286,12 +290,22 @@ export function activities(ctx){
       const choices=d.i===5?['高度','变坡','螺旋']:d.i===6?['左道','右道']:['红','橙','黄','绿','蓝','紫'];
       const first=d.i===0?3:0;
       $('footer').textContent='换道重滑';
+      if(refreshed&&d.i!==5)g.race=sprint(ctx.THREE,g);
       const buttons=choices.map((name,id)=>button(name,()=>{
-        g.t=0;g.yaw=g.pitch=0;g.lane=id-first;g.levelYaw=null;
+        g.t=0;g.race?.reset();g.yaw=g.pitch=0;g.lane=id-first;g.levelYaw=null;
         buttons.forEach((el,j)=>el.setAttribute('aria-pressed',String(j===id)));
       }));
       buttons[first].setAttribute('aria-pressed','true');
+      if(g.race)button('压水',g.race.pushOff);
     }else button('回正',()=>press(0));
+    if(refreshed&&!spec&&d.k!=='surf'){
+      const label=()=>g.pace===1?'常速':g.pace<1.5?'疾速':'极限';
+      const fast=button(label(),()=>{
+        if(g.comfort)toggleComfort();
+        g.pace=g.pace===1?1.26:g.pace===1.26?1.56:1;fast.textContent=label();
+      });
+      g.paceButton=fast;
+    }
     $('em').textContent='';$('output').textContent='';$('i b').style.transform='scaleX(0)';
     ctx.fieldAudio?.shot('click',.17);
     update(g,0);
@@ -299,13 +313,13 @@ export function activities(ctx){
   function result(g){
     g.done=true;quiet(g);
     A.save(g.d.key+'_played');
-    $('output').textContent='体验完成';$('em').textContent='';
+    $('output').textContent=g.race?g.race.result():refreshed&&g.d.name==='飓风湾'?'跃浪 '+g.score+'/6':'体验完成';$('em').textContent='';
     $('footer').replaceChildren();button('返回入口',finish);button('再来一次',()=>{finish();play(g.d);});
   }
   let drag=null;
   function finish(){
     const g=p.game;if(!g)return;
-    quiet(g);g.inside?.destroy();g.splash?.destroy();keys.clear();drag=null;
+    quiet(g);g.race?.destroy();g.inside?.destroy();g.splash?.destroy();keys.clear();drag=null;
     g.d.model.root.visible=true;g.d.model.pose(0);p.game=null;overlay.hidden=true;
     if(g.d.site.active){
       g.d.site.goto(...g.d.entry);
@@ -340,7 +354,7 @@ export function activities(ctx){
   },true);
   function update(g,dt){
     const {d}=g,cam=ctx.camera;
-    const t=g.t=Math.min(g.duration,g.t+dt),u=g.u=t/g.duration;
+    const t=g.t=Math.min(g.duration,g.t+(g.race&&!g.done?g.race.advance(dt):dt*g.pace)),u=g.u=t/g.duration;
     const axis=go('KeyA')-go('KeyD'),surf=d.k==='surf';
     g.yaw=clamp(g.yaw+dt*1.65*(go('ArrowLeft')-go('ArrowRight')+(surf?0:axis)),1.52);
     g.pitch=clamp(g.pitch+dt*1.32*(go('ArrowUp')-go('ArrowDown')+go('KeyW')-go('KeyS')),1.09);
@@ -355,10 +369,12 @@ export function activities(ctx){
       const stage=g.reversing?'倒行':g.slope>.6?'俯冲':g.slope<-.55?'爬升':speed>.74?'加速':'沿轨滑行';
       g.caption=stage+' · '+Math.ceil(g.duration-t)+' 秒';
     }
+    if(refreshed&&g.speed!=null)g.caption=(d.k==='slide'?(u>.86?'冲入水池':'水上滑行'):g.caption.split(' · ')[0])+' · '+Math.round(g.speed*g.pace)+' km/h';
+    g.race?.draw();
     if(Math.abs(cam.fov-fov)>.08){cam.fov=fov;cam.updateProjectionMatrix();}
     cam.updateMatrixWorld();
     g.splash?.animate(g);
-    if(g.done)return;
+    if(g.done)return; // 拍照时保持最后一帧。
     ambience(ctx,g);
     if(g.source){
       g.gain.gain.setTargetAtTime(ctx.fieldAudio.live()?.066+.056*speed:0,g.ac.currentTime,.075);
@@ -382,6 +398,7 @@ function spray(ctx,parent){
   const T=ctx.THREE,geo=new T.BufferGeometry(),xyz=new T.Float32BufferAttribute(new Float32Array(192*3),3);
   geo.setAttribute('position',xyz);
   const mat=new T.PointsMaterial({color:'#dbffff',transparent:true,opacity:.76,size:.046,depthWrite:false});
+  if(refreshed)mat.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace("void main() {","void main() {if(length(gl_PointCoord-.5)>.5)discard;")};
   const drops=new T.Points(geo,mat);drops.frustumCulled=false;parent.add(drops);
   return {
     animate(g){

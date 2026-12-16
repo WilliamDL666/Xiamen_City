@@ -1,3 +1,5 @@
+import {grips,catacomb} from './park_passenger.js?v=970';
+import {refreshed,poolSheet} from './park_tide.js?v=970';
 // 室内游览车、船、穹幕和表演各有自己的行程。布景、戏台与动画均用游戏几何原创。
 // 游玩时仅构建当前的一套布景，结束即释放，不提前为每个园区加载室内模型。
 import {fitout} from './arcade_kit.js?v=970';
@@ -120,6 +122,10 @@ export function performance(ctx,d){
     }
   }
   if(!fly&&!walking&&!tower)starfield(8,length+29);
+  if(refreshed&&boat){
+    const river=poolSheet(T,room,0,.096,-54,5.94,68,'canal');
+    actors.push(t=>river(48*t));
+  }
   const driveX=u=>qin?1.79*sin(tau*1.77*u)**3:fly?6.3*sin(u*7):boat?2.32*sin(u*8.5):any('magic','stone','ocean','fire')?2.63*sin(u*10):0;
   const pAt=z=>driveX(-z/108);
   const boatRide=boat||any('ocean'),vehicle=fitout(T,seat,'乘员视野');
@@ -134,6 +140,7 @@ export function performance(ctx,d){
       vehicle.box(s*.76,-.77,1.154,.27,.12,.032,gold);
     }
     vehicle.beam(-.46,-.48,.6,.46,-.48,.6,.052,ink,10);
+    grips(vehicle,d,true);
   }else if(!walking&&!any('festival','parade')){
     for(const s of [-1,1]){
       vehicle.box(s*.49,-.76,.08,.155,.27,.99,red);
@@ -143,6 +150,7 @@ export function performance(ctx,d){
   }
   vehicle.flush();
   if(qin){
+    catacomb(scene,make);
     // 秦砖、铜饰、壁炉、阵列陶俑，桥下保留纵深。
     for(let i=0;i<40;i++){
       const z=5-3.1*i,u=pAt(z);

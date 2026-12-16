@@ -1,3 +1,4 @@
+import {refreshed,poolSheet} from './park_tide.js?v=970';
 // 三园游线按方特公开导览中的主题组合缩尺编排，项目 id 与既有存档保持一致。
 // 每个项目独立指定场地位置、体量，入口朝向从最近的主游线推导。
 // https://xiamen.fangte.com/dreamland/ParkMap  https://xiamen.fangte.com/oriental/RoutesService
@@ -109,7 +110,10 @@ export function landscape(q,n,plan){
       if(i%4===0)tree(u,v,5+i%5,i%3===0);
       else o(u,.68,v,1.53,.79,1.1,i%2?'#589b51':'#2a8057',6);
     }
-    for(let i=0;i<21;i++){
+    if(refreshed){
+      const draw=poolSheet(q.ctx.THREE,q.root,x,.061,z,w,d);
+      q.tick((dt,t,night)=>draw(t,night));
+    }else for(let i=0;i<21;i++){
       const u=x+sin(i*5.3)*(w-5),v=z+.78*cos(i*3.75)*(d-4);
       if(pool(water,u,v,-1))b(u,.059,v,.76+i%4*.7,.002,.19,'#92e8db',.09);
     }

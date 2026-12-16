@@ -1,3 +1,4 @@
+import {avenue,portal} from './park_avenue.js?v=970';
 import {fairOpen,streetFood,shadeLine} from './park_fair.js?v=970';
 import {attraction} from './park_rides.js?v=970';
 import {spire,pagoda} from './park.js?v=970';
@@ -10,7 +11,7 @@ function promenade(q,n,plan){
   const {box:b,person,stop}=q,{D}=plan;
   landscape(q,n,plan);
   highStreet(q,n,plan);
-  streetFood(q,n,plan);
+  streetFood(q,n,plan);avenue(q,n,plan);
   lakeLandmark(q,n);
   for(let i=-7;i<=7;i++){
     if(!i)continue;
@@ -183,7 +184,7 @@ function venue(q,d,n,decor){
   q.act(ex,ez,name+'　·　开始体验',()=>q.ctx.parks.play(d),4.42);
   q.s.actions.at(-1).yaw=yaw;
   person(-4.68,18.1,i%6,.2);person(5.73,18,4+i%9,-.35);
-  shadeLine(kit,local);queue(kit,local);garden(kit,local);
+  portal(kit,local);shadeLine(kit,local);queue(kit,local);garden(kit,local);
   local.model=d.model=attraction(kit,local);decor?.(kit,local);
   const first=kit.root.children.length;
   kit.flush();d.shell=kit.root.children[first];d.group=kit.root;

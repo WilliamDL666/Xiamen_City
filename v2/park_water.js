@@ -1,3 +1,5 @@
+import {bay} from './park_avenue.js?v=970';
+import {refreshed} from './park_tide.js?v=970';
 import {parkLand,chute} from './park_rides.js?v=970';
 const lists=[
  ['彩虹滑道','slide'],['超级碗','slide'],['旋风迷洞','slide'],['飓风湾','surf'],
@@ -22,7 +24,8 @@ export function waterPark(ctx){
       }
       b(x,14,z-15.7,27,.85,4,'#1b6284');
     }
-    if(i===7||i===8||i===3){
+    bay(q,d);
+    if(!refreshed&&(i===7||i===8||i===3)){
       for(const sd of [1,-1]){
         const a=x+sd*6;
         t(a,.22,z-4,1,6,'#f58e3b');
@@ -81,7 +84,7 @@ export function waterPark(ctx){
     if(k==='surf'){
       const c=i===3?'#1488be':i===7?'#e77033':'#418769';
       b(x,.1,z-13,22,3.75,1.3,c);
-      q.sign(x,1.74,z-12.31,10,1.87,d.name,c,'#fff8cc');
+      if(!refreshed)q.sign(x,1.74,z-12.31,10,1.87,d.name,c,'#fff8cc');
       for(const sd of [-1,1]){
         const u=x+sd*8.95;
         if(i===3){
@@ -101,6 +104,7 @@ export function waterPark(ctx){
       }
     }
     // 水面浪花跟着载具走。
+    if(refreshed)return;
     const drops=[];
     for(let a=0;a<24;a++){
       const r=(a%2?1:-1)*(.66+(a%5)*.12);

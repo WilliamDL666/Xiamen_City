@@ -1,3 +1,5 @@
+import {grips} from './park_passenger.js?v=970';
+import {refreshed,poolSheet,swell,flume} from './park_tide.js?v=970';
 import {fitout} from './arcade_kit.js?v=970';
 import {fairOpen} from './park_fair.js?v=970';
 import {leadCar,coasterDetail,gravity} from './park_coaster.js?v=970';
@@ -137,6 +139,9 @@ export function trackMotion(q,d,m){
     d.railTrim=mesh;
   }
   if(water&&!d.channel)tube(x,.06,z,16.46,.33,'#42c6ce',42);
+  const tide=refreshed&&water&&!d.channel?poolSheet(T,q.root,x,.435,z,16.39,16.39,surf&&i===3?'wave':'pond'):null;
+  if(tide&&!surf)q.tick((dt,t,n)=>tide(t,n));
+  const sections=[],length=path.getLength();
   if(!surf)for(let j=0;j<count;j++){
     const f=frames[j],g=frames[j+1],p=pts[j],u=j/count;
     const bar=(a,b,r,col)=>q.beam(...a,...b,r,col,5),rr=hang?2.42:0;
@@ -166,6 +171,7 @@ export function trackMotion(q,d,m){
       for(let lane=0;lane<=(pair?1:0);lane++){
         const a=(r,h)=>{const v=f.at(r,h);v[0]+=7.34*lane;return v;},b=(r,h)=>{const v=g.at(r,h);v[0]+=7.34*lane;return v;};
         if(!bowl&&!cone){
+          if(refreshed)sections.push({a,b,s:u*length,len:length/count});
           q.panel([a(-1.33,0),a(1.33,0),b(1.33,0),b(-1.33,0)],j%9===0?'#99edf1':'#4bc9dd');
           for(const sd of [-1,1]){
             q.panel([a(sd*1.28,0),a(sd*1.46,.7),b(sd*1.46,.7),b(sd*1.28,0)],lane?'#f7704f':c);
@@ -250,10 +256,11 @@ export function trackMotion(q,d,m){
       }
     }
   }
+  if(refreshed)flume(T,q,sections);
   let crest=null,drum=null,falls=null;
   if(surf){
     // 在池中保留开阔视野。独立浪峰沿泳道推进，翻斗到达倾点后洒水。
-    if(i===3){
+    if(i===3&&!refreshed){
       const wave=fitout(T,q.root,'飓风湾 · 浪头');
       for(let j=0;j<42;j++){
         const a=j*.56-11.48,r=.72+.112*sin(j*1.6);
@@ -261,7 +268,7 @@ export function trackMotion(q,d,m){
         wave.oval(a,.46,.39,r,.31+.091*cos(2.3*j),.51,'#dafefe',6);
       }
       crest=wave.flush();
-    }else{
+    }else if(i!==3){
       const bucket=fitout(T,q.root,'翻斗台'),curtain=fitout(T,q.root,'落水');
       const r=i===7?2.3:1.28;
       for(const s of [-1,1])tube(x+(r+.21)*s,.35,z,r*.093,5.94,c,8);
@@ -270,7 +277,7 @@ export function trackMotion(q,d,m){
       drum=bucket.flush();falls=curtain.flush();
     }
     // 造浪池从水面看出去。横向控制游动方向，浪头经过时镜头同步升降。
-    for(let j=0;j<12;j++){
+    if(!refreshed)for(let j=0;j<12;j++){
       box(x-11+j*2,.36,z-11,1.77,1.3,1.4,j%2?cream:c);
       tube(x-11+j*2,1.66,z-11,.079,2.25,ink);
       box(x-10.6+j*2,3.12,z-11,.79,.68,.14,gold);
@@ -295,6 +302,7 @@ export function trackMotion(q,d,m){
       if(hang)m.beam(s*.69,.21,0,s*.69,2.34,0,.09,ink);
     }
   }
+  if(premium||(water&&!surf&& !d.channel))grips(m,d);
   const fwd=new T.Vector3();
   function pose(root,u,lean,game){
     if(surf){
@@ -302,7 +310,14 @@ export function trackMotion(q,d,m){
       const f=a/tau%1;
       const wave=ease((f-.07)/.16)*(1-ease((f-.81)/.17));
       const align=24*f-13.4-4.52*cos(u*tau);
-      const buoy=i===3?(u>.68?1.35:.94)*Math.exp(-(align**2)/3.8):.13*sin(a);
+      const foamy=swell(u,game?.swim||0,3.8+4.52*cos(u*tau));
+      if(tide)tide(u*42,q.ctx.U.uNight.value,u);
+      if(game&&tide&&i===3){
+        if(game.swells!==Math.floor(u*6)){game.swells=Math.floor(u*6);game.cleared=false}
+        if(!game.cleared&&lean>.32&&Math.abs(foamy.dz)<.83){game.cleared=true;game.score++}
+        game.caption=game.cleared?'越浪成功 · '+game.score+'/6':foamy.dz<2.1&&foamy.dz>-.4?'现在跃浪！':'第 '+Math.min(6,game.swells+1)+' 道浪 · 成功 '+game.score;
+      }
+      const buoy=i===3&&tide?foamy.y*(game?.comfort?.64:1):i===3?(u>.68?1.35:.94)*Math.exp(-(align**2)/3.8):.13*sin(a);
       if(crest){
         crest.position.set(x,.35,z-9.6+24*f);crest.scale.y=.04+wave*(u>.68?1.51:1.04);
       }
@@ -313,7 +328,7 @@ export function trackMotion(q,d,m){
         falls.scale.y=.05+spill;falls.visible=spill>.18;
       }
       root.position.set(x+(game?.swim||0),.62+buoy+.42*lean,z+(i===3?3.8+4.52*cos(u*tau):4.91+2.23*cos(u*tau)));
-      root.rotation.set(0,pi+.18*sin(a*.19),.034*sin(a));return;
+      root.rotation.set(game?.comfort?0:i===3&&tide?-.106*buoy:0,pi+.18*sin(a*.19),.034*sin(a));return;
     }
     const f=travel(u)*count,j=Math.min(count-1,Math.floor(f));
     const v=path.getPointAt(f/count);
@@ -337,10 +352,18 @@ export function trackMotion(q,d,m){
         const rush=game.rush=clamp(Math.abs(to-from)/.015);
         game.reversing=to<from;
         game.slope=fwd.y*(game.reversing?1:-1);
+        game.speed=Math.abs(to-from)*length*d.s/((Math.min(u+.003,1)-Math.max(u-.003,0))*game.duration)*3.6;
         if(!game.comfort){
           root.translateY(.006*rush*sin(2*pi*count*travel(u)));
         }
-      }else game.slope=-fwd.y;
+      }else {
+        game.slope=-fwd.y;
+        if(refreshed&&slide){
+          const k1=Math.max(0,u-.005),k2=Math.min(1,u+.005);
+          game.speed=Math.abs(travel(k2)-travel(k1))*length*d.s/((k2-k1)*game.duration)*3.6;
+          game.rush=clamp(game.speed/23);
+        }
+      }
     }
   }
   return pose;
