@@ -40,7 +40,7 @@ export function match() {
     subCount: 0,
     subWindows: 0,
     pending: [],
-    requestSub,
+    requestSub, passAim, celebration:null,
   };
   for (let team = 0; team < 2; team++)
     formation.forEach(([a, b], i) =>
@@ -130,10 +130,12 @@ export function match() {
       p.x = p.a * side(p.team);
       p.z = p.b * side(p.team);
       p.yaw = (side(p.team) * Math.PI) / 2;
-      p.vx = p.vz = p.spread = 0;
+      p.vx = p.vz = p.spread = p.strike = p.dive = p.wait = 0;
     }
   }
   function place(kind, team, x, z, msg = '') {
+    m.celebration=null;
+    for(const p of players)p.vx=p.vz=p.strike=p.dive=p.spread=0;
     if (kind === '开球') reset();
     const own = active(team),
       d = side(team),
@@ -206,16 +208,43 @@ export function match() {
     if (m.owner?.team === 0) return;
     m.selected = nearest(options, ball);
   }
+  // 预览、方向选人和正式出球共用同一个落点，直塞多留一段跑动空间。
+  function passAim(dx=0,dz=0,through=false){
+    const p=m.owner;
+    if(!p||m.celebration)return null;
+    const t=p.team,d=side(t),size=Math.hypot(dx,dz),moving=size>.1;
+    if(moving){dx/=size;dz/=size;}
+    let target, best = -Infinity;
+    for (const q of active(t)) {
+      if (q === p) continue;
+      const l = Math.max(.01,dist(q, p)),
+        vx = q.x - p.x,
+        vz = q.z - p.z;
+      const safety = Math.min(7, dist(q, nearest(active(1 - t), q)));
+      const score =
+        (moving ? ((vx * dx + vz * dz) / l) * 34 : ((d * vx) / l) * 9) +
+        safety * 1.3 -
+        Math.abs(l - (through ? 24 : 13)) * 0.57 -
+        (q.keeper ? 15 : 0);
+      if (score > best) {
+        target = q;
+        best = score;
+      }
+    }
+    const lead = through ? 7 : 0;
+    const x = limit(target.x + lead * d + target.vx * 0.28, 51);
+    const z = limit(target.z + target.vz * 0.28, 33);
+    return {target,x,z};
+  }
   function kick(type, dx = 0, dz = 0, power = 0.55) {
     const p = m.owner;
-    if (!p || m.end) return;
+    if (!p || m.end || m.celebration || p.dive>0) return;
     const t = p.team,
       d = side(t),
       kind = m.restart?.kind;
     if (kind === '界外球' || kind === '间接任意球') type = 'pass';
     if (kind === '点球') type = 'shot';
-    const moving = Math.hypot(dx, dz) > 0.1,
-      shoot = type === 'shot',
+    const shoot = type === 'shot',
       through = type === 'through';
     let ax, az, speed;
     if (shoot) {
@@ -224,26 +253,10 @@ export function match() {
       az = (dz ? Math.sign(dz) * 2.92 : Math.sin(m.time * 4) * 2.55) - ball.z;
       speed = 19 + power * 15;
     } else {
-      let best = -Infinity;
-      for (const q of active(t)) {
-        if (q === p) continue;
-        const l = dist(q, p),
-          vx = q.x - p.x,
-          vz = q.z - p.z;
-        const safety = Math.min(7, dist(q, nearest(active(1 - t), q)));
-        const score =
-          (moving ? ((vx * dx + vz * dz) / l) * 34 : ((d * vx) / l) * 9) +
-          safety * 1.3 -
-          Math.abs(l - (through ? 24 : 13)) * 0.57 -
-          (q.keeper ? 15 : 0);
-        if (score > best) {
-          passTo = q;
-          best = score;
-        }
-      }
-      const lead = through ? 7 : 0;
-      ax = limit(passTo.x + lead * d + passTo.vx * 0.28, 51) - ball.x;
-      az = limit(passTo.z + passTo.vz * 0.28, 33) - ball.z;
+      const aim = passAim(dx,dz,through);
+      passTo = aim.target;
+      ax = aim.x - ball.x;
+      az = aim.z - ball.z;
       speed = Math.min(32, 14 + Math.hypot(ax, az) * 0.32);
       if (!t) m.selected = passTo;
     }
@@ -265,6 +278,7 @@ export function match() {
       vy: shoot ? 1.3 + power * 5.4 : through ? 4 : kind === '界外球' ? 2 : 0,
       h: kind === '界外球' ? 1.8 : 0,
     });
+    p.action = kind === '界外球' ? 'throw' : type;
     p.strike = 0.32;
     p.yaw = Math.atan2(ax, az);
     p.wait = 0.28;
@@ -277,6 +291,7 @@ export function match() {
   function tackle(p) {
     const q = m.owner;
     if (!q || q.team === p.team || m.restart || p.wait > 0 || immune > 0 || dist(p, q) > 2.15) return;
+    p.action='tackle';
     p.strike = 0.33;
     p.wait = 0.8;
     const behind = (p.x - q.x) * Math.sin(q.yaw) + (p.z - q.z) * Math.cos(q.yaw) < -0.55;
@@ -335,7 +350,15 @@ export function match() {
         (!origin || last.team === attack)
       ) {
         m.goals[attack]++;
-        place('开球', 1 - attack, 0, 0, (attack ? '客队' : '主队') + '进球！ ');
+        // 立即登记中圈重开。短暂保留进球瞬间的坐标供转播镜头使用。
+        const scorer = last.team===attack ? last : nearest(active(attack),ball);
+        const ownGoal=last.team!==attack;
+        const scene = { team:attack, index:players.indexOf(scorer), start:m.time,
+          ball:{...ball,vx:0,vz:0}, players:players.map(p=>({...p})) };
+        place('开球', 1 - attack, 0, 0);
+        m.celebration=scene;
+        m.restart.at+=1.85;
+        say((attack?'海风':'鹭岛')+' · '+(ownGoal?'对手乌龙球！':scorer.no+' 号进球！'),1.85);
         return true;
       }
       if (last.team === attack) place('球门球', 1 - attack, d * 47, Math.sign(ball.z) * 6);
@@ -357,6 +380,11 @@ export function match() {
     if (m.time >= 150 && m.half === 1) {
       m.half = 2;
       place('开球', 1, 0, 0, '中场换边 · ');
+    }
+    if(m.celebration){
+      if(m.time<m.restart.at)return;
+      m.celebration=null;
+      say('开球 · '+(m.restart.team?'海风':'鹭岛'),1.05);
     }
     if (m.restart) {
       const age = m.time - m.restart.at;
@@ -385,6 +413,10 @@ export function match() {
       p.dive = Math.max(0, p.dive - dt);
       p.wait -= dt;
       p.spread = Math.max(0, p.spread - dt);
+      if(p.dive>0){
+        p.vx=p.vz=0;
+        continue;
+      }
       if (!p.keeper && p === m.selected && input.sprint && input.press && own?.team === 1) p.spread = 0.38;
       if (p === m.selected && !(p === passTo && !input.x && !input.z)) {
         let dx = input.x || 0,
@@ -414,7 +446,7 @@ export function match() {
         x = -d * (51.5 - Math.max(0, 16 - (52.5 + ball.x * d)) * 0.34);
         z = limit(ball.z * 0.47, 3);
         if (!own && r < 6) {
-          z = ball.z;
+          z = limit(ball.z+ball.vz*.09,3.42);
           speed = 6.8;
         }
       } else if (p === passTo || (!att && near && (!passTo || passTo.team !== p.team))) {
@@ -426,8 +458,9 @@ export function match() {
         dz = z - p.z,
         n = Math.hypot(dx, dz),
         scale = Math.min(speed / Math.max(n, 0.01), 5);
-      p.vx = dx * scale;
-      p.vz = dz * scale;
+      const response=1-Math.exp(-dt*(p===m.selected?17:11));
+      p.vx += (dx * scale - p.vx)*response;
+      p.vz += (dz * scale - p.vz)*response;
       p.x = limit(p.x + p.vx * dt, 52.4);
       p.z = limit(p.z + p.vz * dt, 33.9);
       if (p.strike <= 0 && n > 0.13 && !(p.spread > 0 && !own && r < 1.8)) p.yaw = Math.atan2(dx, dz);
@@ -455,14 +488,15 @@ export function match() {
       }
     const q = m.owner;
     if (q) {
-      const lead = 0.66 + Math.sin(q.run) * 0.12;
+      const dive = q.dive>0 ? Math.sin(Math.PI*q.dive/.64) : 0;
+      const lead = 0.65 + Math.sin(q.run) * 0.105;
       Object.assign(ball, {
         x: q.x + Math.sin(q.yaw) * lead,
-        z: q.z + Math.cos(q.yaw) * lead,
+        z: q.z + Math.cos(q.yaw) * lead + (q.diveDir||0)*dive*1.18,
         vx: 0,
         vz: 0,
         vy: 0,
-        h: 0,
+        h: dive*.52,
       });
       boundary();
     } else {
@@ -542,11 +576,14 @@ export function match() {
           receiver.x * side(receiver.team) < -36 &&
           Math.abs(receiver.z) < 20.16
         ) {
-          receiver.dive = 0.5;
+          receiver.yaw = side(receiver.team)*Math.PI/2;
+          receiver.diveDir = Math.sign(ball.z-receiver.z || ball.vz || 1);
+          receiver.dive = 0.64;
           say('门将扑救');
         }
         const lost = !last.team && receiver.team;
         possess(receiver);
+        if(receiver.dive>0)immune=.88;
         if (lost) switchPlayer();
       }
     }

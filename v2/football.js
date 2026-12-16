@@ -1,3 +1,5 @@
+import {squads} from './football_players.js?v=969';
+import {venue} from './football_pitch.js?v=969';
 import { match } from './football_rules.js?v=969';
 // 城市里的比赛只在开赛时建模，退出时销毁整组资源。
 function teamView(ctx, t, m) {
@@ -8,26 +10,25 @@ function teamView(ctx, t, m) {
   root.position.set(t.cx, t.y + 0.09, t.cz);
   root.rotation.y = -Math.atan2(t.az, t.ax);
   ctx.scene.add(root);
-  const material = new T.MeshStandardMaterial({ roughness: 0.76 });
-  material.userData.noToy = true;
-  function batch(g, n, mat = material) {
+  const teams=squads(ctx,root,m),disposePitch=venue(T,root);
+  function batch(g, n, mat) {
     const o = new T.InstancedMesh(g, mat, n);
     o.frustumCulled = false;
     root.add(o);
     o.count = 0;
     return o;
   }
-  const shapes = batch(new T.SphereGeometry(1, 10, 8), 580);
+  const dashes=batch(new T.PlaneGeometry(.12,.54).rotateX(-Math.PI/2),72,new T.MeshBasicMaterial());
   const dark = '#18253b',
     white = '#fffff3',
     gold = '#ffc22a';
   const flat = batch(
     new T.CircleGeometry(1, 18).rotateX(-Math.PI / 2),
-    25,
-    new T.MeshBasicMaterial({ transparent: true, opacity: 0.38, depthWrite: false }),
+    55,
+    new T.MeshBasicMaterial({ transparent: true, opacity: 0.24, depthWrite: false }),
   );
-  const ring = batch(new T.RingGeometry(0.79, 0.94, 32).rotateX(-Math.PI / 2), 2, new T.MeshBasicMaterial());
-  const mark = batch(new T.ConeGeometry(0.29, 0.44, 6).rotateZ(Math.PI), 1, ring.material);
+  const ring = batch(new T.RingGeometry(0.65, 0.73, 48).rotateX(-Math.PI / 2), 2, new T.MeshBasicMaterial());
+  const mark = batch(new T.ConeGeometry(0.19, 0.285, 6).rotateZ(Math.PI), 1, ring.material);
   const ball = new T.Mesh(new T.SphereGeometry(0.22, 18, 14), new T.MeshBasicMaterial({ color: white }));
   root.add(ball);
   const patch = new T.InstancedMesh(new T.CircleGeometry(0.07, 5), new T.MeshBasicMaterial({ color: dark }), 12);
@@ -53,83 +54,73 @@ function teamView(ctx, t, m) {
     o.setMatrixAt(o.count, tmp.matrix);
     o.setColorAt(o.count++, color.set(c));
   }
-  const meshes = [flat, shapes, ring, mark],
+  const meshes = [flat,ring,mark,dashes],
     eye = new T.Vector3(),
     target = new T.Vector3();
-  let cx = 0,
-    cz = 0;
-  function draw(dt) {
+  const camera=ctx.camera, fov=camera.fov;
+  let cx = 0,cz = 0,zoom=1;
+  function draw(dt,input,wide,charge) {
     for (let o of meshes) o.count = 0;
-    const b = m.ball;
-    ball.position.set(b.x, b.h + 0.225, b.z);
-    ball.rotation.x += b.vz * dt * 4;
-    ball.rotation.z -= b.vx * dt * 4;
-    part(flat, dark, b.x, 0.015, b.z, 0.22, 1, 0.22);
-    for (const p of m.players) {
-      if (p.red) continue;
-      const yaw = p.yaw,
-        cs = Math.cos(yaw),
-        sn = Math.sin(yaw),
-        skin = ['#db915f', '#f0b88c', '#ab6846'][p.no % 3];
-      const shirt = p.keeper ? (p.team ? '#68f698' : gold) : p.team ? '#fd352c' : '#127bff',
-        short = p.team ? dark : white;
-      const stride = Math.min(1, Math.hypot(p.vx, p.vz) * 0.3) * Math.sin(p.run) * 0.62;
-      const dip = Math.sin(p.dive * 6.28) * 0.65;
-      const add = (c, x, y, z, w, h, l, s = 0) =>
-        part(shapes, c, p.x + x * cs + z * sn, y * (1 - dip * 0.5), p.z + z * cs - x * sn, w, h, l, yaw, s);
-      part(flat, dark, p.x, 0.008, p.z, 0.5, 1, 0.36, yaw);
-      add(short, 0, 0.74, 0, 0.307, 0.24, 0.233);
-      add(shirt, 0, 1.09, 0, 0.355, 0.436, 0.256);
-      add(white, 0, 1.415, 0, 0.205, 0.045, 0.188);
-      add(skin, 0, 1.69, 0.018, 0.315, 0.326, 0.307);
-      add(p.no % 3 ? '#362322' : '#642e17', 0, 1.84, -0.05, 0.332, 0.23, 0.324);
-      for (let sign of [-1, 1]) {
-        const a = sign * stride + (sign > 0 ? Math.sin(p.strike * 9.8) * 1.14 : 0);
-        add(shirt, sign * 0.337, 1.205, 0, 0.115, 0.194, 0.14, stride * sign);
-        if (p.spread > 0) add(skin, sign * 0.521, 1.22, 0, 0.238, 0.095, 0.088);
-        else
-          add(
-            skin,
-            sign * (0.39 + dip * 0.59),
-            0.993 + dip * 0.71,
-            -stride * sign * 0.23,
-            0.092,
-            0.223,
-            0.102,
-            stride * sign,
-          );
-        add(skin, sign * 0.165, 0.525, 0.14 * Math.sin(a), 0.125, 0.207, 0.124, -a);
-        add(shirt, sign * 0.165, 0.68 - 0.402 * Math.cos(a), 0.404 * Math.sin(a), 0.113, 0.21, 0.106, -a);
-        add(dark, sign * 0.165, 0.68 - 0.584 * Math.cos(a), 0.584 * Math.sin(a) + 0.066, 0.122, 0.102, 0.199, -a);
-      }
-      if (p === m.selected) {
-        part(ring, gold, p.x, 0.022, p.z, 1, 1, 1);
-        part(mark, gold, p.x, 2.49, p.z, 1, 1, 1);
-      }
-    }
-    for (const o of meshes) {
-      o.instanceMatrix.needsUpdate = true;
-      if (o.instanceColor) o.instanceColor.needsUpdate = true;
-    }
-    const k = 1 - Math.exp(-dt * 6),
-      tight = ctx.camera.aspect < 1;
-    cx += (Math.max(-46, Math.min(46, b.x + b.vx * 0.2)) - cx) * k;
-    cz += (Math.max(-28, Math.min(28, b.z)) - cz) * k;
-    eye.set(cx, tight ? 31 : 19, cz + (tight ? 19 : 18));
-    target.set(cx, 0, cz);
+    const scene=m.celebration, list=scene?.players||m.players, b=scene?.ball||m.ball;
+    const hero=scene?.players[scene.index];
+    const tight=camera.aspect<1;
+    const scale=tight?1.48:wide?1.84:1;
+    const follow=1-Math.exp(-dt*8.1);
+    const focusX=hero?.x??Math.max(-51,Math.min(51,b.x+b.vx*.18));
+    const focusZ=hero?.z??Math.max(-32,Math.min(32,b.z+b.vz*.12));
+    if(Math.hypot(cx-focusX,cz-focusZ)>24){cx=focusX;cz=focusZ}
+    cx+=(focusX-cx)*follow;
+    cz+=(focusZ-cz)*follow;
+    zoom+=((hero?.47:scale)-zoom)*follow;
+    const sign=m.half===1?1:-1;
+    eye.set(cx-(hero?1:5)*sign*zoom,(hero?5.8:7.1)*zoom,cz+12.5*zoom);
+    target.set(cx+(hero?0:1.5)*sign,hero?1:.86,cz-(hero?0:2.1));
+    teams.draw(eye);
     root.localToWorld(eye);
     root.localToWorld(target);
-    ctx.camera.position.copy(eye);
-    ctx.camera.lookAt(target);
+    camera.position.copy(eye);camera.lookAt(target);
+    const desired=tight?68:53;
+    if(camera.fov!==desired){camera.fov=desired;camera.updateProjectionMatrix()}
+
+    ball.position.set(b.x,b.h+.225,b.z);
+    ball.rotation.x+=(b.vz||m.owner?.vz||0)*dt*4;
+    ball.rotation.z-=(b.vx||m.owner?.vx||0)*dt*4;
+    part(flat,dark,b.x,.015,b.z,.22,1,.22);
+    for(const p of list){
+      if(p.red)continue;
+      part(flat,dark,p.x,.008,p.z,.44,1,.285,p.yaw);
+      if(p===m.selected){
+        part(ring,'#64fffc',p.x,.022,p.z,1,1,1);
+        part(mark,'#4affff',p.x,2.36+.055*Math.sin(m.time*5),p.z,1,1,1);
+      }
+    }
+    if(m.owner?.team===0&&!scene&&!m.owner.dive){
+      const shooting=charge!=null||m.restart?.kind==='点球';
+      const aim=shooting?
+        {x:52.5*sign,z:input.z?Math.sign(input.z)*2.92:Math.sin(m.time*4)*2.55}:
+        m.passAim(input.x,input.z);
+      const dx=aim.x-b.x,dz=aim.z-b.z,dist=Math.hypot(dx,dz),yaw=Math.atan2(dx,dz);
+      const tint=shooting?'#ff872a':'#ffe48a';
+      for(let k=1;k<Math.min(56,dist-.72);k+=.86){
+        part(dashes,tint,b.x+k*dx/dist,.045,b.z+k*dz/dist,1,1,1,yaw);
+      }
+      part(ring,tint,aim.x,.034,aim.z,.87,1,.87);
+    }
+    for(const o of meshes){
+      o.instanceMatrix.needsUpdate=true;
+      if(o.instanceColor)o.instanceColor.needsUpdate=true;
+    }
   }
   return {
     draw,
     close() {
+      camera.fov=fov;camera.updateProjectionMatrix();
+      teams.close();disposePitch();
       ctx.scene.remove(root);
       root.traverse((o) => {
         o.geometry?.dispose();
         o.material?.dispose();
-        if (o.isInstancedMesh) o.dispose();
+        if(o.isInstancedMesh)o.dispose();
       });
     },
   };
@@ -179,8 +170,20 @@ canvas{bottom:4%;right:3%;background:#183834ba}.result{top:36%;min-width:245px;l
  .help{display:none}canvas{right:50%;transform:translateX(50%);width:110px}.call{top:25%;font-size:14px;padding:6px 10px}
 }
 @media(max-width:550px){canvas{right:3%;top:calc(3% + 56px);transform:none;width:85px}.bar{left:2%}.exit{right:2%}}
+.bar{gap:0;height:48px;background:#132942ee;padding:0 12px 0 0;color:#fff6df;border:0;border-radius:12px}
+.bar b{line-height:48px;padding-inline:15px}
+.bar .home{background:#ff6525;color:#fffaf0}.bar .away{background:#fff4d9;color:#18253b;margin-right:11px}
+strong{background:#122840;font-size:21px;letter-spacing:1px}
+.stat,canvas{background:#122745c9;border:1px solid #fff5de80;color:#fff8e9;border-radius:12px}
+.stat i{background:#49ded1}.stat.charging i{background:#ffbc41}
+.help{bottom:5%;background:#132942df;font-size:13px;border-radius:12px}
+.call{top:9%;font-size:16px;background:#ffbd50}
+.camera{right:calc(3% + 90px);top:3%;position:absolute;--c:#ffcc77;--cd:#ed8b49}
+@media(min-width:921px){canvas{bottom:4%;left:50%;transform:translateX(-50%)}.help{bottom:4%;right:3%;left:auto;transform:none}}
+@media(max-width:920px){.bar{height:37px;font-size:11px;padding-right:7px}.bar b{padding-inline:7px}.bar strong{font-size:15px}.call{top:22%}.camera{right:calc(3% + 67px);padding-inline:9px;font-size:13px}}
+@media(max-width:560px){.camera{right:3%;top:calc(3% + 122px)}.exit{padding-inline:6px}}
 </style><div class="bar"><b class="home">鹭岛</b><strong></strong><b class="away">海风</b><span></span></div>
-<button class="exit btn">退出</button>
+<button class="camera btn">全景 V</button><button class="exit btn">退出</button>
 <div class="call"></div><div class="stat"><span></span><i></i></div>
 <div class="help">WASD 移动　Shift 冲刺　J 传球 / 抢断　K 蓄力射门<br>I 直塞　Q 切人　K 逼抢　Z 换人</div>
 <canvas width="154" height="100"></canvas><div class="pad"><div></div></div>
@@ -192,6 +195,9 @@ export function football(ctx, pitch, done) {
     r = host.attachShadow({ mode: 'open' });
   host.id = 'xm-match';
   r.innerHTML = layout;
+  const hide=document.createElement('style');
+  hide.textContent='body.xsport #toast{visibility:hidden!important}';
+  document.head.append(hide);
   document.body.append(host);
   const find = (s) => r.querySelector(s),
     radar = find('canvas').getContext('2d'),
@@ -200,6 +206,7 @@ export function football(ctx, pitch, done) {
   const input = { x: 0, z: 0 },
     stick = { x: 0, z: 0 };
   let charge = null,
+    wide = false,
     closed = false,
     prev = performance.now(),
     hudAt = -1;
@@ -224,6 +231,7 @@ export function football(ctx, pitch, done) {
     if (on) keys.add(k);
     else keys.delete(k);
     read();
+    if(k==='KeyV'&&on){wide=!wide;find('.camera').textContent=wide?'跟随 V':'全景 V'}
     if (k === 'KeyZ' && on) m.requestSub();
     if (k === 'KeyQ' && on) m.switchPlayer();
     if (k === 'KeyK') {
@@ -295,12 +303,13 @@ export function football(ctx, pitch, done) {
     closed = true;
     abort.abort();
     view.close();
-    host.remove();
+    host.remove();hide.remove();
     ctx.cutscene = null;
     delete ctx.sports.match;
     done(m);
   }
   find('.exit').onclick = exit;
+  find('.camera').onclick=()=>{press('KeyV',true);press('KeyV',false)};
   function update() {
     const player = m.selected,
       secs = Math.max(0, Math.ceil(150 * m.half - m.time)),
@@ -310,6 +319,9 @@ export function football(ctx, pitch, done) {
       if (el.textContent !== v) el.textContent = v;
     };
     label('strong', m.goals.join(' : '));
+    find('.stat').hidden=!!m.celebration;
+    find('.stat').classList.toggle('charging',charge!=null);
+    find('.help').hidden=m.time>8||!!m.celebration;
     label(
       '.bar span',
       (m.half === 1 ? '上半场 → ' : '下半场 ← ') +
@@ -330,9 +342,11 @@ export function football(ctx, pitch, done) {
     radar.strokeStyle = '#ffffffa0';
     radar.strokeRect(4, 4, 146, 92);
     radar.strokeRect(77, 4, 0, 92);
-    for (const p of [...m.players, m.ball]) {
+    radar.strokeRect(4,23,22,54);radar.strokeRect(128,23,22,54);
+    radar.beginPath();radar.arc(77,50,12.3,0,Math.PI*2);radar.stroke();
+    for (const p of [...(m.celebration?.players||m.players), m.celebration?.ball||m.ball]) {
       if (p.red) continue;
-      radar.fillStyle = p === player ? '#ffcf32' : p === m.ball ? 'white' : p.team ? '#ff6259' : '#4bbcfe';
+      radar.fillStyle = p === player ? '#5afff5' : p === m.ball ? '#ffd452' : p.team ? '#fffce1' : '#ff702c';
       radar.beginPath();
       radar.arc(77 + p.x * 1.37, 50 + p.z * 1.33, p === player ? 3.7 : 2.55, 0, 7);
       radar.fill();
@@ -352,8 +366,9 @@ export function football(ctx, pitch, done) {
       m.step(h, input);
       dt -= h;
     }
-    view.draw(Math.min(delta, 0.2));
-    if (m.time - hudAt > 0.075 || m.end) {
+    if(m.owner?.team!==0||m.celebration)charge=null;
+    view.draw(Math.min(delta, 0.2),input,wide,charge);
+    if (m.time < hudAt || m.time - hudAt > 0.075 || m.end) {
       update();
       hudAt = m.time;
     }
@@ -373,6 +388,7 @@ export function football(ctx, pitch, done) {
       find('.result button').onclick = exit;
     }
   };
-  view.draw(1);
+  ctx.cutscene.focusCamera=true;
+  view.draw(1,input,wide,charge);
   update();
 }
