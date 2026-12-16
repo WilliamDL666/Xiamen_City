@@ -382,7 +382,7 @@ export function makeYakiniku(ctx, H, F, w) {
     hudDraw(); return true;};
   function stand() {S.seated = false; cur.visible = false; H.setGame(null); H.getUp();}
   const sitDown = () => {const [lx, lz] = F.p(P0.u, P0.v - .62), [ox, oz] = F.p(P0.u + 1.15, P0.v - 1.05), [fx, fz] = [Math.sin(F.r), Math.cos(F.r)];
-    H.seat(k, lx, lz, -.5, [fx, fz], [ox, oz], 'sit', {pitch: -.5}); S.seated = true; cur.visible = true; H.setGame({kind: 'yakiniku', key: keyFn}); hudDraw();
+    H.seat(k, lx, lz, -.5, [fx, fz], [ox, oz], 'sit', {pitch: -.5}); S.seated = true; cur.visible = true; H.setGame({kind: 'yakiniku', S, key: keyFn}); hudDraw();
     if (!S.tray.length && !S.grill.some(Boolean)) say('先去冷柜取肉', '右边那排亮灯的冷柜，按 F');};
   const take = o => {if (S.tray.length >= 16) {say('托盘放不下了', '先烤一些吃掉'); return;}
     const r = buy({n: SHOP + '·' + o.n, p: o.p, where: w.where}); if (!r.ok) return;
@@ -590,7 +590,7 @@ export function makeHotpot(ctx, H, F, w) {
     hudDraw(); return true;};
   function stand() {S.seated = false; ring.visible = false; H.setGame(null); H.getUp();}
   const sitDown = () => {const [lx, lz] = F.p(P0.u, P0.v - .56), [ox, oz] = F.p(P0.u + .9, P0.v - 1.0), [fx, fz] = [Math.sin(F.r), Math.cos(F.r)];
-    H.seat(k, lx, lz, -.48, [fx, fz], [ox, oz], 'sit', {pitch: -.6}); S.seated = true; ring.visible = true; H.setGame({kind: 'hotpot', key: keyFn}); hudDraw();
+    H.seat(k, lx, lz, -.48, [fx, fz], [ox, oz], 'sit', {pitch: -.6}); S.seated = true; ring.visible = true; H.setGame({kind: 'hotpot', S, key: keyFn}); hudDraw();
     if (!S.base) chooseBase();};
   const take = o => {if (S.plate.length >= 18) {say('菜盘放不下了', '先下锅吃一些'); return;}
     const r = buy({n: SHOP + '·' + o.n, p: o.p, where: w.where}); if (!r.ok) return;

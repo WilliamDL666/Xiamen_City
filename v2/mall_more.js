@@ -1,3 +1,5 @@
+import {serviceBar} from './dining_meter.js?v=971';
+import {dine,diningOn} from './dining.js?v=971';
 import {audioOut} from './sound_desk.js?v=971';
 import {itemPic} from './item_art.js?v=971';
 // ---------- 世茂商场里面：走廊里加的能玩的东西（全部自己建模） ----------
@@ -510,7 +512,16 @@ export function makeMallMore(ctx, MALL) {
     // 玩法设计 12-03：背包里有「冰淇淋券」就免费换一个（每次用一张）
     const ICN = '冰淇淋券', icN = () => ctx.game && ctx.game.countItem ? ctx.game.countItem(ICN) : 0;
     ia(1, F, 0, 1.1, 1.8, () => ['买个冰淇淋', icN() ? `有 ${icN()} 张冰淇淋券 · 免费换一个` : '¥15 · 体力 +10'], () => {const nc = icN(); openMenu(nc ? `冰淇淋车 · 用券免费（还有 ${nc} 张）` : '冰淇淋车 · ¥15 一个', FL.map(([n, st, id]) => ({n, id:'mall_icecream_'+id, sub: (nc ? '用券免费 · ' : '') + '体力 +' + st, act: () => {
-      const free = icN() > 0, r = buy({n: n + '冰淇淋', p: free ? 0 : 15, st, kind: 'food', id: 'mall_icecream_' + id, d: '世茂商场 2F 冰淇淋车 · ' + n + '口味', where: '世茂商场 · 冰淇淋车'}); if (!r.ok) return; if (free) ctx.game.useItem(ICN); say(n + '冰淇淋，好凉！', (free ? '用了一张冰淇淋券 · ' : '') + '体力 +' + r.gain);}})));});
+      const free=icN()>0;
+      const ice={n:n+'冰淇淋',p:free?0:15,st,kind:'food',id:'mall_icecream_'+id,d:'世茂商场 2F 冰淇淋车 · '+n+'口味',where:'世茂商场 · 冰淇淋车'};
+      const pay=()=>{
+        if(free&&!icN())return {ok:false,msg:'冰淇淋券已用完'};
+        const rr=buy(ice);
+        if(rr.ok&&free)ctx.game.useItem(ICN);
+        return rr
+      };
+      if(diningOn){dine(ctx,{name:ice.where},'cake',ice,pay);return}
+      const r=pay();if(!r.ok)return; say(n + '冰淇淋，好凉！', (free ? '用了一张冰淇淋券 · ' : '') + '体力 +' + r.gain);}})));});
   }
 
   // ---------- 文创市集（南边三个小摊） ----------
@@ -546,7 +557,15 @@ export function makeMallMore(ctx, MALL) {
     FOOD.steam = []; for (let k = 0; k < 6; k++) {const m = new THREE.MeshBasicMaterial({color: '#ffffff', transparent: true, opacity: 0, depthWrite: false}), me = mesh(new THREE.SphereGeometry(.12, 8, 6), m); FOOD.steam.push({me, m, t: k * .4, u: k % 2 ? -2.6 : -1.7});} FOOD.F = F;
     standP(2, F, -2.1, -.6, 0, 1, '#ffffff'); standP(2, F, 1.2, -.6, 0, 1, '#ffffff'); standP(2, F, -1.2, 1.1, PI); standP(2, F, -1.2, 1.8, PI);
     blk(2, ...F.p(0, -.45), 7.6, 2.2, F.r);
-    ia(2, F, .8, 1.15, 2.2, () => FOOD.order ? ['等叫号…', `你的号是 ${qn(FOOD.order.num)}`] : ['点一份闽南小吃', '沙茶面 · 海蛎煎 · 土笋冻……'], () => {if (FOOD.order) {say('还在做', `你的号是 ${qn(FOOD.order.num)}，听到叫号就好`); return;}
+    ia(2, F, .8, 1.15, 2.2, () => FOOD.order ? [FOOD.order.called && diningOn?'取餐入座':'等叫号…', `你的号是 ${qn(FOOD.order.num)}`] : ['点一份闽南小吃', '沙茶面 · 海蛎煎 · 土笋冻……'], () => {if (FOOD.order?.called && diningOn) {
+        const o=FOOD.order;
+        dine(ctx,{name:'世茂 · 闽南小吃'},'food',o,()=>{
+          FOOD.order=null;
+          return buy({n:o.n,st:o.st,kind:'food',id:o.id,d:o.d,where:'世茂商场 · 闽南小吃'})
+        },{prepaid:true,cancel:()=>say('已为你留餐','到取餐处拿回'+o.n)});
+        return;
+      }
+      if (FOOD.order) {say('还在做', `你的号是 ${qn(FOOD.order.num)}，听到叫号就好`); return;}
       openMenu('闽南小吃 · 点餐', DISH.map(([n, p, st, d, id]) => ({n, sub: `¥${p} · 体力 +${st}`, act: () => {if (!buy({n, p, where: '世茂商场 · 闽南小吃'}).ok) return;   // 点餐时付钱；叫号取餐时才吃（回体力、记图鉴，见 foodTick）
         FOOD.order = {n, st, d, id, num: FOOD.num++, t: 0}; say(`点了一份${n}`, `取餐号 ${qn(FOOD.order.num)} · 先找个位子坐，叫号了会通知`);}})));});
     // 桌椅
@@ -561,8 +580,10 @@ export function makeMallMore(ctx, MALL) {
         if (!best) {say('这桌坐满了', '换一桌吧'); return;} seat(2, ...best.C.p(0, .02), -.5, [Math.sin(best.C.r), Math.cos(best.C.r)], best.C.p(0, .95)); say('坐下了', FOOD.order ? '等叫号 · F 起身' : 'F 起身');});}
   }
   const foodTick = (dt, vis) => {if (vis) for (const s of FOOD.steam) {s.t += dt; if (s.t > 2.4) s.t = 0; const k = s.t / 2.4, [x, z] = FOOD.F.p(s.u + Math.sin(s.t * 2) * .05, -.15); s.me.position.set(x, L2 + 1.5 + k * .9, z); s.me.scale.setScalar(.5 + k * 1.6); s.m.opacity = .35 * (1 - k) * Math.min(1, k * 5);}
-    const o = FOOD.order; if (!o) return; o.t += dt; if (o.t > 6 && !o.called) {o.called = true; FOOD.draw(qn(o.num)); ding(); say(`📢「请 ${qn(o.num)} 号顾客取餐」`, `${o.n}好了 · 端过来就吃`);}
-    if (o.t > 9) {FOOD.order = null; const r = buy({n: o.n, st: o.st, kind: 'food', id: o.id, d: o.d, where: '世茂商场 · 闽南小吃'}); say(`${o.n}，好吃！`, `${o.d} · 体力 +${r.gain || 0}`);}};
+    const o = FOOD.order; if (!o) return; o.t += dt; if (o.t > 6 && !o.called) {o.called = true; FOOD.draw(qn(o.num)); ding(); say(`📢「请 ${qn(o.num)} 号顾客取餐」`, `${o.n}好了 · 回柜台取餐`);}
+    if (!diningOn && o.t > 9) {
+      const eat=()=>buy({n:o.n,st:o.st,kind:'food',id:o.id,d:o.d,where:'世茂商场 · 闽南小吃'});
+      FOOD.order = null; const r = eat(); say(`${o.n}，好吃！`, `${o.d} · 体力 +${r.gain || 0}`);}};
 
   // ---------- 万达影城：售票机、爆米花、海报、检票口 ----------
   const CIN = {ticket: null, popcorn: false};
@@ -732,7 +753,9 @@ export function makeMallMore(ctx, MALL) {
         HEYTEA.order = {n, st, d, id, t: 0, ready: false}; say(`点了一杯${n}`, nc ? '用了一张 5 元券 · 大约十秒，好了会叫你' : '大约十秒 · 好了会叫你'); blip(990, .1);}};}));});
     ia(k, F, 1.1, D - 2.1, 1.6, () => HEYTEA.order && HEYTEA.order.ready ? ['取茶', HEYTEA.order.n + ' · 出杯口'] : ['出杯口', HEYTEA.order ? '还在做…' : '先在左边吧台点单'], () => {const o = HEYTEA.order;
       if (!o) {say('出杯口还空着', '先到左边吧台点一杯'); return;} if (!o.ready) {say('还在做', '店员在摇了，再等几秒'); return;}
-      HEYTEA.order = null; cup.visible = false; ate(buy(eatO(o.n, 0, o.st, o.id, '1F 喜茶 · ' + o.d, W)), o.n, o.d);});
+      const drink=()=>{HEYTEA.order=null;cup.visible=false;return buy(eatO(o.n,0,o.st,o.id,'1F 喜茶 · '+o.d,W))};
+      if(diningOn){dine(ctx,{name:W},'drink',o,drink,{prepaid:true});return}
+      ate(drink(),o.n,o.d);});
     // 门口两张高桌：左边两个高脚凳、右边靠门那个（另一个站着客人）
     for (const [tu, vs] of [[-(3.98 - 1.1), [.9, 2.3]], [3.98 - 1.1, [.9]]]) ia(k, F, tu, 1.6, 1.7, () => ['坐高脚凳', '喜茶 · 窗边高桌'], () => {
       const P = ctx.__P, [lx, lz] = toL(P.x, P.z); let bv = vs[0], bd = 1e9; for (const v of vs) {const [x, z] = F.p(tu, v), d = Math.hypot(x - lx, z - lz); if (d < bd) {bd = d; bv = v;}}
@@ -831,7 +854,8 @@ export function makeMallMore(ctx, MALL) {
   const closeMenu = () => {menu = null; mEl.style.display = 'none';};
   const hEl = document.createElement('div'); hEl.className = 'panel xhud';                       // 小游戏顶部计分条，样式在 ui.css
   document.body.appendChild(hEl); let hK = '';
-  function hud(a, b = '') {const kk = a ? a + b : ''; if (kk === hK) return; hK = kk; if (!a) {hEl.style.display = 'none'; return;} hEl.style.display = 'block'; hEl.innerHTML = `<div class="a">${a}</div><div class="b">${b}</div>`;}
+  const service=diningOn?serviceBar():null;
+  function hud(a, b = '') {if(service?.(game,a,b)){hK='';hEl.style.display='none';return} const kk = a ? a + b : ''; if (kk === hK) return; hK = kk; if (!a) {hEl.style.display = 'none'; return;} hEl.style.display = 'block'; hEl.innerHTML = `<div class="a">${a}</div><div class="b">${b}</div>`;}
   const cEl = document.createElement('div'); cEl.className = 'panel xcard';                      // 结果卡 / 小票，样式在 ui.css
   document.body.appendChild(cEl); let cardT = 0;
   function showCard(html) {cEl.innerHTML = html + '<div class="xft"><kbd>F</kbd> 收起</div>'; cEl.style.display = 'block'; cardOpen = true; cardT = 0;}

@@ -42,11 +42,17 @@ export const MENUS = {
   kids: {title: '儿童乐园', items: [{n: '海洋球 + 滑梯 30 分钟', p: 38, kind: 'play', st: 10, mins: 30, msg: '在海洋球池里滚了半小时，开心'}, {n: '蹦床 20 分钟', p: 30, kind: 'play', st: -5, mins: 20, msg: '蹦得满头大汗'}, {n: '旋转木马一圈', p: 15, kind: 'play', st: 5, mins: 5, msg: '叮叮当当转了一圈'}]},
   coin: {title: '卡通尼 · 游戏币', items: [{n: '10 个币', p: 20, coin: 10}, {n: '25 个币', p: 45, coin: 25}, {n: '60 个币（送 5 个）', p: 100, coin: 65}]},
 };
+// 增补美食街和咖啡店的堂食特选，原商品顺序、售价、任务 id 保持不变。
+if(diningOn){
+  MENUS.food.items.push(F_('厚切牛排',89,32,'steak'),F_('炙烧三文鱼寿司',39,18,'sushi'));
+  MENUS.cafe.items.push(F_('草莓千层蛋糕',32,15,'cake'));
+}
 const PROMPT = {menu: '点餐', shop: '逛逛', ticket: '买票', film: '坐下看电影', coin: '买游戏币', claw: '抓娃娃', racer: '玩赛车', kids: '玩一会儿'};
 const PLUSH = [['小熊', '#c98a5a'], ['兔兔', '#f4c6d6'], ['小恐龙', '#7cc46a'], ['海豚', '#6ab0e8'], ['小黄鸭', '#ffd84a'], ['熊猫', '#f4f4f2']];
 
 let UI = null;   // 全部商场共用一套界面（面板、提示、小游戏浮层）
 export const sharedUI = ctx => UI || (UI = makeUI(ctx));   // 房地产（home_flat.js）也用这一套面板、提示
+import {dine,diningOn,dinnerType} from './dining.js?v=971';
 import {dressDining,plated} from './retail_food.js?v=971';
 export function makeMallAct(ctx, o) {
   dressDining(ctx,o);
@@ -69,16 +75,19 @@ export function makeMallAct(ctx, o) {
       installCatalog();
       const wallet=ctx.wallet?.money;
       const balance=!Number.isFinite(wallet)||wallet>=99999999?'∞':'¥'+wallet.toLocaleString('zh-CN');
+      const seated=diningOn&&s.act==='menu'&&s.menu!=='popcorn';
       const cards=items.map((it,i)=>{
-        const art=productPicture(s,it);
-        const desc=it.wear?'购买并穿戴':it.d;
+        const course=seated?dinnerType(s.menu,it,s.shop.kind):null;
+        const own=course&&(it.dish==='sushi'||it.dish==='steak'||it.n==='草莓千层蛋糕'||s.menu.startsWith('counter_'));
+        const art=own?'../assets/ui/menu/seat/'+(course==='shared'?'dimsum':course)+'.webp':productPicture(s,it);
+        const desc=seated?'入座享用':it.wear?'购买并穿戴':it.d;
         return `<button class="st" data-k="${i}"><kbd>${i+1}</kbd><span class="swatch">${art?'<img src="'+esc(art)+'" alt="">':''}</span>
           <span class="tx"><b>${esc(it.n)}</b><small>${esc(it.sub||('¥'+it.p+(it.st>0?' · 体力 +'+it.st:'')))}</small>${desc?'<em>'+esc(desc)+'</em>':''}</span></button>`;
       }).join('');
       const zone={sm1:'SM 一期',sm2:'SM 二期',mixc:'万象城'}[o.id];
       UI.open(`<div class="hd"><h2><i>${mini(MENUS[s.menu]?.art||shopArt(s.shop.kind,'买'),30)}</i>${esc(s.shop.name)}</h2></div>
         <button class="x" aria-label="关闭">✕</button><div class="sub"><b>${zone} · ${items.length} 件可选</b><span class="mn">余额 ${balance}</span></div>
-        <div class="grid">${cards}</div><div class="ft">点选商品或按数字键购买　<kbd>Esc</kbd> 关闭</div>`,
+        <div class="grid">${cards}</div><div class="ft">${seated?'选一道菜入座 · 享用后结账':'点选商品或按数字键购买'}　<kbd>Esc</kbd> 关闭</div>`,
         k=>{const it=items[k];if(it)(it.act||(()=>order(s,it)))();},true);
       return;
     }
@@ -92,7 +101,13 @@ export function makeMallAct(ctx, o) {
     if (it.kind === 'play') {const r = buy({n: it.n, p: it.p, st: it.st, mins: it.mins}); if (!r.ok) return; say(it.msg, it.mins ? `过了 ${it.mins} 分钟` : ''); UI.close(); return;}
     if (it.kind === 'bag') {const r = buy({n: it.n, p: it.p, kind: 'bag', id: it.id, d: it.d}); if (!r.ok) return; say(`买了「${it.n}」`, '放进背包了'); UI.close(); return;}
     const id = it.id || ('mall_' + s.shop.id + '_' + it.n);
-    const r = buy({n: it.n, p: it.p, st: it.st, kind: 'food', id, d: s.shop.name + ' · ' + it.n, mins: 15}); if (!r.ok) return;
+    const payMeal=()=>buy({n: it.n,p:it.p,st:it.st,kind:'food',id,d:s.shop.name+' · '+it.n,mins:15});
+    if(diningOn && s.act==='menu' && s.menu!=='popcorn'){
+      if(Number.isFinite(ctx.wallet?.money)&&ctx.wallet.money<it.p){say('余额不足','用餐需要 ¥'+it.p);return}
+      if(dine(ctx,s.shop,s.menu,it,payMeal))UI.close();
+      return
+    }
+    const r=payMeal();if(!r.ok)return;
     if (!it.id) serve(it.dish || 'rice',it.n);
     say(`${it.n} 上桌了`, r.gain ? `体力 +${r.gain}` : '吃饱了'); UI.close();
   }
@@ -233,7 +248,7 @@ export function makeMallAct(ctx, o) {
   addEventListener('keydown', e => {if (watch && (e.code === 'Space' || e.code === 'Escape')) {end(true); e.stopImmediatePropagation(); e.preventDefault(); return;}
     if ((e.code !== 'KeyE' && e.code !== 'KeyF') || e.repeat || UI.busy() || !near || !walkMode()) return; if (run(near)) {e.stopImmediatePropagation(); e.preventDefault();}}, true);
   (ctx.fTake = ctx.fTake || []).push(() => !!near && walkMode());   // 店里按 F 归这里，不去上旁边的车
-  const api = {toW, Y0, near: () => nearI, list: () => spots.map((s, i) => ({i, shop: s.shop.name, act: s.act})), run: i => run(spots[i]), spots, close: () => UI.close(), busy: () => UI.busy()};
+  const api = {toW, Y0, near: () => nearI, list: () => spots.map((s, i) => ({i, shop: s.shop.name, act: s.act})), run: i => run(spots[i]), spots, close: () => {ctx.dining?.close?.();UI.close()}, busy: () => UI.busy() || !!ctx.dining};
   (ctx.mallAct = ctx.mallAct || {})[o.id] = api;
   return api;
 }

@@ -149,8 +149,9 @@ export function kitchen(T){
     plate(x,y,z,.16,.78);
     for(let i=0;i<5;i++){
       const u=x-.084+.042*i,h=y+.02+i*.004;
-      box(u,h,z,.052,.014,.14,i%2?'#d5534b':'#be3932',.24);
-      for(const d of [-.015,.015])box(u+d,h+.014,z,.005,.002,.14,'#ffd9b2',.24);
+      const red=i%2?'#d5534b':'#bf3b37',fat='#ffe1c9';
+      turn(u,h,z,[[.027,0,red],[.031,.009,fat],[.029,.014,red],[.024,.016,red],[0,.018,red]],11,2.36,.11);
+      for(let j=-1;j<2;j++)box(u+j*.009,h+.016,z+j*.029,.032,.002,.004,fat,.44-.2*j);
     }
     for(let i=-1;i<=1;i++)oval(x+i*.029,y+.035,z-.087,.027,.026,.022,leaf);
   }
@@ -264,6 +265,32 @@ export function kitchen(T){
     }
     box(0,.12,D-.11,2*hw-.31,3.11,.07,wood);
     for(let j=-hw+.34;j<hw-.31;j+=.236)box(j,1,D-.166,.05,2.17,.051,'#b1794c');
+    // 两侧餐具架避开中央菜单和前台，顶檐、灯槽和小器皿都合入店内同一批几何。
+    if(hw>3.25)for(const s of [-1,1]){
+      const cx=s*(hw-1.31),z=D-.334;
+      box(cx,1.34,z+.11,1.59,1.26,.048,accent);
+      for(const side of [-1,1])box(cx+side*.757,1.34,z,.056,1.26,.31,wood);
+      for(const h of [1.36,1.93,2.52]){
+        box(cx,h,z,1.538,.056,.326,wood);
+        box(cx,h+.012,z-.167,1.515,.019,.014,brass);
+        if(h>1.4)box(cx,h-.017,z-.106,1.432,.018,.029,glow);
+      }
+      for(let i=-2;i<3;i++){
+        const u=cx+i*.276,c=[milk,accent,'#63a090','#be653a',milk][i+2];
+        const y=1.416,H=i%2?.35:.29;
+        turn(u,y,z,[[.091,0,c],[.114,.059,c],[.104,H-.042,c],[.071,H,c],[.082,H+.023,brass],[0,H+.025,brass]],10);
+        tube(u,y+H+.023,z,.031,.036,wood,8);
+        box(u,y+.102,z-.109,.111,.098,.01,i%2?milk:brass);
+        box(u,y+.147,z-.116,.071,.015,.006,wood);
+        if(coffee||i%2){
+          const glass=coffee?'#a65726':'#334e45';
+          turn(u,1.986,z,[[.062,0,glass],[.07,.226,glass],[.034,.276,glass],[.032,.365,glass],[.036,.369,brass],[.036,.396,brass],[0,.397,brass]],10);
+          tube(u,2.062,z,.071,.112,i%2?milk:'#e39056',10);
+        }else for(let j=0;j<3;j++){
+          turn(u,1.986+j*.055,z,[[.053,0,milk],[.111,.093,milk],[.117,.107,brass],[.11,.116,milk],[.047,.022,milk],[0,.022,milk]],12);
+        }
+      }
+    }
     for(const h of [1.28,2.71,3.18])box(0,h,D-.18,2*hw-.37,.034,.049,glow);
   }
   function dress(id,hw,D){

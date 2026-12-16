@@ -373,7 +373,11 @@ function dialogue(ctx,looks) {
   function played(friend,score){
     remember(friend.id,'还记得上次单挑 '+score.join(' 比 ')+' 吗？再来一局吧。');
   }
-  return {update,close,start,played,get near(){return near},get talking(){return talk},get task(){return task},people};
+  function dined(friend,dish){
+    if(friend.id==null)return;
+    remember(friend.id,'还记得一起吃的'+dish+'吗？下次再去吧。',0)
+  }
+  return {update,close,start,played,dined,get near(){return near},get talking(){return talk},get task(){return task},people};
 }
 
 function streetBreak(ctx,p,look){
@@ -487,5 +491,14 @@ export function streetPeople(ctx,looks,peds,posAt,batches){
       clock<p.pauseUntil?p.pauseKind||'idle':p.hurry?'run':'walk';
     return pool.draw(p,clock,p===chat.talking||clock<p.wave);
   }
-  return ctx.streetPeople={begin,assign,speed,draw,remove,pool,chat};
+  function tablemates(){
+    const result=[];
+    for(const p of peds){
+      if(!(chat.people[p.person]>0))continue;
+      const look=looks[p.m],idx=cast.findIndex(c=>c.job===look.role);
+      result.push({...profile(p,look),id:p.person,role:idx>=0?idx:Math.abs(p.m)%cast.length,stars:chat.people[p.person]})
+    }
+    return result.sort((a,b)=>b.stars-a.stars)
+  }
+  return ctx.streetPeople={begin,assign,speed,draw,remove,pool,chat,tablemates};
 }

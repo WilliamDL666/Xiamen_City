@@ -903,7 +903,7 @@ function tick(dt) {
   frames++; fpsT += dt; if (fpsT > 1) {fps = Math.round(frames / fpsT); frames = 0; fpsT = 0; autoRes.feed(fps);}
 }
 const STY = makeStyle(THREE, renderer, scene, camera);   // 画风试验（?style=pixel / toon）
-function draw() {if (ctx.express?.draw()) return; if (STY.render()) return; if (U.uSand.value > .5 && mode === 'fly') composer.render(); else if (useBloom()) nightFX.render(); else renderer.render(scene, camera);}
+function draw() {if(ctx.cutscene?.diningView){ctx.cutscene.diningView(renderer);return} if (ctx.express?.draw()) return; if (STY.render()) return; if (U.uSand.value > .5 && mode === 'fly') composer.render(); else if (useBloom()) nightFX.render(); else renderer.render(scene, camera);}
 function frame() {
   tick(Math.min(.05, clock.getDelta()));
   draw();

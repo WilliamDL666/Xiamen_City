@@ -157,7 +157,7 @@ export function makeChuanr(ctx, H, F, w) {
     hudDraw(); return true;};
   function stand() {S.seated = false; cur.visible = false; H.setGame(null); H.getUp();}
   const sitDown = () => {const [lx, lz] = F.p(P0.u, P0.v - .62), [ox, oz] = F.p(P0.u + 1.15, P0.v - 1.05), [fx, fz] = [Math.sin(F.r), Math.cos(F.r)];
-    H.seat(k, lx, lz, -.5, [fx, fz], [ox, oz], 'sit', {pitch: -.55}); S.seated = true; cur.visible = true; H.setGame({kind: 'chuanr', key: keyFn}); hudDraw();
+    H.seat(k, lx, lz, -.5, [fx, fz], [ox, oz], 'sit', {pitch: -.55}); S.seated = true; cur.visible = true; H.setGame({kind: 'chuanr', S, key: keyFn}); hudDraw();
     if (!S.tray.length && !S.grill.some(Boolean)) say('先去冷柜取串', '右边那排亮灯的冷柜，按 F');};
   const take = o => {if (S.tray.length >= 16) {say('托盘放不下了', '先烤一些吃掉'); return;}
     const r = buy({n: SHOP + '·' + o.n, p: o.p, where: w.where}); if (!r.ok) return;
@@ -366,7 +366,7 @@ export function makeTeaDIY(ctx, H, F, w) {
   addEventListener('keyup', e => {if (e.code === 'Space' && S.pour) {S.pour = null; stream.visible = false; hudDraw();}});
   function stand() {S.seated = false; S.pour = null; stream.visible = false; cur.visible = false; H.setGame(null); H.getUp();}
   const sitDown = () => {const [lx, lz] = F.p(BU + .68, BV), [ox, oz] = F.p(BU + 1.4, BV), [a, b] = F.p(BU, BV), [c, d] = F.p(BU + 1, BV);
-    H.seat(k, lx, lz, 0, [a - c, b - d], [ox, oz], 'sit', {pitch: -.62}); S.seated = true; cur.visible = true; H.setGame({kind: 'teadiy', key: keyFn});
+    H.seat(k, lx, lz, 0, [a - c, b - d], [ox, oz], 'sit', {pitch: -.62}); S.seated = true; cur.visible = true; H.setGame({kind: 'teadiy', S, stream, fill:()=>C()?fill(C()):0, key: keyFn});
     if (!S.cup) newCup(); hudDraw(); if (!S.cup) say('还没有杯子', '先去前台拿杯');};
   const takeCup = z => {if (S.cups.length + (S.cup ? 1 : 0) >= 2) {say('手上已经有两个杯子了', '先做完再拿'); return;}
     const r = buy({n: SHOP + '·' + z.n, p: z.p, where: w.where}); if (!r.ok) return; S.cups.push(z); S.tab.push({n: 'DIY ' + z.n, p: z.p}); S.bought++; say(`拿了一个${z.n}`, `¥${z.p} · 去左边 DIY 吧台按 F`); blip(ctx, 740);};
@@ -531,7 +531,7 @@ export function makeShacha(ctx, H, F, w) {
     hudDraw(); return true;};
   function stand() {S.seated = false; cur.visible = false; H.setGame(null); H.getUp();}
   const sitDown = () => {const [lx, lz] = F.p(BU + .66, BV), [ox, oz] = F.p(BU + 1.4, BV), [a, b] = F.p(BU, BV), [c, d] = F.p(BU + 1, BV);
-    H.seat(k, lx, lz, 0, [a - c, b - d], [ox, oz], 'sit', {pitch: -.62}); S.seated = true; cur.visible = true; H.setGame({kind: 'shacha', key: keyFn}); hudDraw();
+    H.seat(k, lx, lz, 0, [a - c, b - d], [ox, oz], 'sit', {pitch: -.62}); S.seated = true; cur.visible = true; H.setGame({kind: 'shacha', S, key: keyFn}); hudDraw();
     if (!S.bag.length && !S.bowl.length) say('篮子是空的', '先去前台玻璃柜选面和料');};
   const take = o => {if (S.bag.length >= 10) {say('篮子装满了', '先烫一些'); return;} const r = buy({n: SHOP + '·' + o.n, p: o.p, where: w.where}); if (!r.ok) return;
     S.bag.push(o.id); S.tab.push({n: o.n, p: o.p}); S.bought++; say(`拿了一份${o.n}`, `¥${o.p} · 篮子里 ${S.bag.length} 样 · 去左边自助烫面台按 F`); blip(ctx, 740);};
