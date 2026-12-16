@@ -14,7 +14,7 @@ const formation = [
   [-0.6, 0],
   [-5, 24],
 ];
-export function match(cue=()=>{}) {
+export function match() {
   const players = [],
     ball = { x: 0, z: 0, h: 0, vx: 0, vz: 0, vy: 0 };
   const m = {
@@ -139,7 +139,6 @@ export function match(cue=()=>{}) {
     m.celebration=null;
     for(const p of players){p.vx=p.vz=p.strike=p.dive=p.spread=p.jump=0;p.wall=false}
     if (kind === '开球') reset();
-    if(kind!=='开球'||msg.includes('中场'))cue('whistle');
     const own = active(team),
       d = side(team),
       spot = { x, z },
@@ -286,7 +285,6 @@ export function match(cue=()=>{}) {
       // 人墙约 0.12 秒后起跳，球到墙面时接近最高点。
       for(const q of players)if(q.wall)q.jump=.59;
     }
-    cue(shoot?'shot':'pass');
     p.action = kind === '界外球' ? 'throw' : type;
     p.strike = 0.32;
     p.yaw = Math.atan2(ax, az);
@@ -300,7 +298,6 @@ export function match(cue=()=>{}) {
   function tackle(p) {
     const q = m.owner;
     if (!q || q.team === p.team || m.restart || p.wait > 0 || immune > 0 || dist(p, q) > 2.15) return;
-    cue('slide');
     p.action='tackle';
     p.strike = 0.33;
     p.wait = 0.8;
@@ -366,7 +363,7 @@ export function match(cue=()=>{}) {
         const scene = { team:attack, index:players.indexOf(scorer), start:m.time,
           ball:{...ball,vx:0,vz:0}, players:players.map(p=>({...p})) };
         place('开球', 1 - attack, 0, 0);
-        m.celebration=scene;cue('goal');
+        m.celebration=scene;
         m.restart.at+=1.85;
         say((attack?'海风':'鹭岛')+' · '+(ownGoal?'对手乌龙球！':scorer.no+' 号进球！'),1.85);
         return true;
@@ -531,7 +528,6 @@ export function match(cue=()=>{}) {
           ball.vx *= -0.56;
           if (bar) ball.vy = -Math.abs(ball.vy) - 1;
           else ball.vz += Math.sign(ball.z) * (zHit < 3.66 ? -3 : 3);
-          cue('post');
           say(bar ? '击中横梁' : '击中门柱');
         }
       }
@@ -591,7 +587,6 @@ export function match(cue=()=>{}) {
           receiver.yaw = side(receiver.team)*Math.PI/2;
           receiver.diveDir = Math.sign(ball.z-receiver.z || ball.vz || 1);
           receiver.dive = 0.64;
-          cue('save');
           say('门将扑救');
         }
         const lost = !last.team && receiver.team;

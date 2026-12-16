@@ -192,7 +192,7 @@ strong{background:#122840;font-size:21px;letter-spacing:1px}
 <canvas width="154" height="100"></canvas><div class="pad"><div></div></div>
 <div class="actions"><button class="btn" data-k="KeyQ">切人</button><button class="btn" data-k="ShiftLeft">冲刺</button><button class="btn" data-k="KeyJ">传球</button><button class="btn" data-k="KeyK">射门</button><button class="btn" data-k="KeyI">直塞</button><button class="btn" data-k="KeyZ">换人</button></div><div hidden class="result"></div>`;
 export function football(ctx, pitch, done) {
-  const sound=matchAudio(ctx),m = match(sound.cue),
+  const sound=matchAudio(ctx),m = match(),
     view = teamView(ctx, pitch, m),
     host = document.createElement('div'),
     r = host.attachShadow({ mode: 'open' });
@@ -304,7 +304,7 @@ export function football(ctx, pitch, done) {
   function exit() {
     if (closed) return;
     closed = true;
-    abort.abort();sound.close();
+    abort.abort();
     view.close();
     host.remove();hide.remove();
     ctx.cutscene = null;
@@ -371,13 +371,13 @@ export function football(ctx, pitch, done) {
       dt -= h;
     }
     if(m.owner?.team!==0||m.celebration)charge=null;
+    sound.step(m);
     view.draw(Math.min(delta, 0.2),input,wide,charge);
     if (m.time < hudAt || m.time - hudAt > 0.075 || m.end) {
       update();
       hudAt = m.time;
     }
     if (m.end) {
-      sound.cue('end');
       const panel = find('.result');
       panel.hidden = false;
       panel.innerHTML =
@@ -394,7 +394,6 @@ export function football(ctx, pitch, done) {
     }
   };
   ctx.cutscene.focusCamera=true;
-  sound.cue('whistle');
   view.draw(1,input,wide,charge);
   update();
 }
