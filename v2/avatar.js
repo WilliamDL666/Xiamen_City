@@ -36,7 +36,7 @@ export function makeAvatar(ctx) {
   const holder = new THREE.Group(); holder.name = 'playerAvatar'; holder.visible = false; holder.userData.metroKeep = true; scene.add(holder);
   let cur = LOOK, body = null, baseBody = null, swimming=false;
   function buildBody(expression) {
-    const model = TOY.chibi(Object.assign({}, cur, expression, {av: 1}));
+    const model = TOY.chibi(Object.assign({}, cur, expression?.eyes ? {jewel:null} : null, expression, {av: 1}));
     model.scale.set(cur.w || 1, cur.k || 1, cur.w || 1);
     const skin=model.userData.inner;
     if(skin?.isSkinnedMesh)skin.material=figureMaterial(ctx,skin.material);
@@ -136,7 +136,7 @@ export function makeAvatar(ctx) {
       // 临时换运动上衣、泳镜和泳裤，上岸恢复原装扮，不写人物存档。
       swimming=inWater;
       if(inWater)moves.stop();
-      showExpression(inWater?{top:'tee',topColor:'#fb592c',bottom:'sportshorts',bottomColor:'#152b4b',glasses:'goggles',bag:null,hat:null,acc:null,shoe:'sandal',shoeColor:'#0c3954'}:null);
+      showExpression(inWater?{lining:null,top:'tee',topColor:'#fb592c',bottom:'sportshorts',bottomColor:'#152b4b',glasses:'goggles',bag:null,hat:null,acc:null,shoe:'sandal',shoeColor:'#0c3954'}:null);
     }
     if (!body) return;
     if(inWater&&water.pose(body,holder,P))return;

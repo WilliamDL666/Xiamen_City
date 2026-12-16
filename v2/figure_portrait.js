@@ -9,18 +9,29 @@ export function portrait(T, head, L, skin, hair, cy, fw, add, oval, tube, tint, 
     blush = new T.Color('#ff7d75');
   const {radii,height,spacing,width}=faceProfile(L.face);
   fw=width;
+  const isle=L.face==='isle';
+  const role=['isle','worker','leader','dancer','gallery'].includes(L.jewel)?L.jewel:null;
+  const artist=role==='gallery',worker=role==='worker',man=role&&!isle&&!artist;
+  function nose(x,y){
+    if(!role)return 0;
+    const tip=exp(-((x/(man?.024:.019))**2+((y+.077)/.017)**2));
+    const bridge=exp(-((x/.016)**2+((y+.044)/.053)**2));
+    const brow=exp(-(((abs(x)-.066)/.051)**2+((y-.022)/.018)**2));
+    return (man?.016:.009)*tip+(man?.011:.0035)*bridge+(man?.005:.002)*brow;
+  }
   const lobes = (x, y) => exp(-((abs(x) - .111*width) ** 2 / 0.0018 + (y + 0.077) ** 2 / 0.00032));
   function front(x, y) {
     const [rx, rz, offset] = radii(Math.asin(T.MathUtils.clamp(y / (y<0?height:.197), -1, 1)));
-    return offset + rz * sqrt(Math.max(0.01, 1 - (x / rx) ** 2));
+    return offset + nose(x,y) + rz * sqrt(Math.max(0.01, 1 - (x / rx) ** 2));
   }
   // 纬线在脸颊加密，鼻尖和眉弓保留柔和过渡。
   const geo = new T.BufferGeometry(),
     xyz = [],
     rgb = [],
     idx = [],
-    N = 36,
-    rows = 24;
+    N = role?64:36,
+    rows = role?36:24;
+  const warmth=new T.Color('#ffb47d'),flush=new T.Color('#ff7161'),noseTone=new T.Color('#cd7857');
   const color = new T.Color(), whiskers=new T.Color(hair);
   for (let i = 0; i <= rows; i++) {
     const r = i / rows - 0.5,
@@ -30,15 +41,22 @@ export function portrait(T, head, L, skin, hair, cy, fw, add, oval, tube, tint, 
     for (let j = 0; j < N; j++) {
       const u = (j / N) * PI * 2,
         x = rx * sin(u),
-        z = off + rz * cos(u);
+        z = off + rz * cos(u)+(cos(u)>0?nose(x,y):0);
       xyz.push(x, cy + y, z);
       const cheek = cos(u) > 0 ? lobes(x, y) : 0;
       color.copy(skin).multiplyScalar(0.938 + 0.063 * cos(u) + 0.041 * sin(v));
-      color.lerp(blush, L.blush ? 0.74 * cheek : 0);
+      if(role&&cos(u)>0){
+        const pink=exp(-(((abs(x)-.115)/.052)**2+((y+.094)/.033)**2));
+        color.lerp(warmth,worker?.04:.14).lerp(flush,(man?.23:artist?.42:.53)*pink);
+        if (abs(x)<.039&&y<0){
+          const wings=exp(-(((abs(x)-.019)/.012)**2+((y+.081)/.019)**2));
+          color.lerp(noseTone,wings*(man?.23:.094));
+        }
+      }else color.lerp(blush, L.blush ? 0.74 * cheek : 0);
       if(L.stubble&&z>-.035){
-        const boundary=.123-.091*Math.pow(Math.min(1,Math.abs(x)/.195),2)+.012*Math.cos(28*x);
+        const boundary=.145-.123*Math.pow(Math.min(1,Math.abs(x)/.19),3)+.011*Math.cos(27*x);
         const beard=T.MathUtils.smoothstep(-y-boundary,-.013,.015);
-        color.lerp(whiskers,beard*(.32+.25*Math.abs(x)/.2));
+        color.lerp(whiskers,beard*(.5+.21*Math.abs(x)/.2));
       }
       if (z > 0)
         color.multiplyScalar(1 - 0.085 * exp(-((abs(x) - 0.073) ** 2 / 0.00077 + (y + 0.024) ** 2 / 0.00081)));
@@ -70,6 +88,10 @@ export function portrait(T, head, L, skin, hair, cy, fw, add, oval, tube, tint, 
     g.computeVertexNormals();
     add(g, c, head);
   };
+  if(role){
+    jewelFace(T,head,cy,front,add,oval,line,eyeBand,skin,role);
+    return;
+  }
   const eye = L.eyes,
     br = L.brows;
   for (const s of [-1, 1]) {
@@ -186,4 +208,98 @@ export function portrait(T, head, L, skin, hair, cy, fw, add, oval, tube, tint, 
       0.0042,
     );
   }
+}
+
+function jewelFace(T,head,cy,front,add,oval,line,eyeBand,skin,role){
+  const isle=role==='isle',gallery=role==='gallery',worker=role==='worker',leader=role==='leader',dancer=role==='dancer',woman=gallery||isle;
+  const [offset,dx,dy,tilt,topTone,deep,light,bright,iris,brows]={
+    isle:[.087,1,.9,.004,'#0d1931','#086582','#03d0c1','#22dfc0','#025474','#8a3926'],
+    gallery:[.079,.995,.871,.005,'#32182b','#802e42','#bd5a36','#ffae54','#522033','#68292b'],
+    leader:[.078,1.01,.732,.005,'#171831','#254369','#3573aa','#7dbee0','#202f4c','#201b26'],
+    dancer:[.079,1.024,.829,.002,'#211534','#733d1f','#d67b1b','#ffbe41','#774028','#402829'],
+    worker:[.083,1.043,.729,.001,'#22172c','#683729','#b26028','#faba42','#58221d','#2c2027']
+  }[role];
+  const warm=new T.Color(skin).lerp(new T.Color('#f68762'),.32);
+  for(const side of [-1,1]){
+    oval(head,skin,side*(leader||dancer?.174:.186),cy-.046,.033,.034,.053,.025,side*-.13);
+    oval(head,warm,side*(leader||dancer?.18:.192),cy-.046,.052,.019,.035,.008,0,side*.29);
+    const cx=offset*side,y=-.026;
+    eyeBand(true);
+    const bands=[
+      [0,topTone,'#0c1833'],[.42,'#081529','#182036'],[.46,topTone,deep],
+      [.68,topTone,light],[.75,'#172137',bright],[.83,'#201727',light],
+      [.863,'#281c21',iris],[.891,'#dac0b9','#fff4df'],[1,'#fff0e5','#fff9ed']
+    ];
+    const pos=[],rgb=[],idx=[];
+    const n=36;
+    for (let i=0;i<bands.length;i++){
+      const [r,top,bottom]=bands[i];
+      for(let j=0;j<n;j++){
+        const a=2*PI*j/n,u=cos(a)*r,v=sin(a)*r;
+        const corner=i>6?Math.pow(abs(u),3)*(woman?.009:.011):0;
+        const x=cx+dx*(u*(.036+corner)+(i>6?side*.002:0));
+        const py=y+v*.043*dy+u*side*tilt;
+        const t=T.MathUtils.smoothstep(-v,-.31,.73);
+        const col=new T.Color(top).lerp(new T.Color(bottom),t);
+        pos.push(x,cy+py,front(x,py)+.004+.009*(1-r*r));rgb.push(col.r,col.g,col.b);
+        if(i){const k=i*n+j,b=i*n+(j+1)%n;idx.push(k-n,k,b,b,b-n,k-n);}
+      }
+    }
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+    g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+    g.setIndex(idx);g.computeVertexNormals();add(g,skin,head);
+    for(const [dx,dy,r] of [[-.012,.015,.0075],[.011,.009,.0036],[.009,-.021,.0025]]){
+      const x=cx+dx,py=y+dy*(woman?.91:.76);
+      oval(head,'#fffef2',x,cy+py,front(x,py)+.014,r,r,.0025,0,side*.37);
+    }
+    const stroke=(c,points,r,z=.004)=>line(c,points.map(([u,v,d=0])=>[cx+side*u*dx,y+(v-u*.1)*dy+u*tilt/.042,z+d]),r);
+    stroke('#431f22',[[-.041,.001],[-.027,.029],[-.007,.041],[.014,.04],[.034,.032],[.045,.017],[.052,.011]],.0051);
+    if(woman)stroke('#532329',[[.019,.039],[.032,.036],[.044,.031],[.055,.035]],.0039);
+    if(woman)stroke('#442024',[[.029,.033],[.04,.025],[.054,.021],[.064,.027]],.004);
+    eyeBand(false);
+    const brow=leader?[[ -.05,.049],[-.03,.057],[-.008,.063],[.017,.069],[.047,.066]]:
+      worker?[[-.052,.062],[-.03,.073],[0,.075],[.023,.069],[.049,.058]]:
+      dancer?[[-.048,.062],[-.027,.07],[0,.073],[.026,.068],[.048,.059]]:
+      gallery?[[-.047,.064],[-.029,.073],[0,.081],[.022,.08],[.046,.071]]:
+      [[-.05,.072],[-.032,.082],[-.006,.086],[.013,.086],[.034,.081],[.046,.071]];
+    line(brows,brow.map(([u,v])=>[cx+side*u,y+v+(dancer&&side===1?.008:0)]),worker?.0104:woman?.0065:.008);
+  }
+  if(!isle){
+    for(const side of [-1,1]){
+      line(gallery?'#ce8064':'#b16a4c',[[side*.009,-.085],[side*.015,-.083],[side*.021,-.084]],gallery?.0012:.0014);
+    }
+    if(leader){
+      line('#7a3c33',[[-.05,-.129],[-.025,-.128],[0,-.129],[.028,-.128],[.048,-.121]],.0031);
+      line('#cf8974',[[-.027,-.136],[0,-.138],[.022,-.135]],.0027);
+    }else if(gallery){
+      line('#9d3739',[[-.048,-.121],[-.024,-.124],[-.009,-.122],[0,-.123],[.01,-.121],[.025,-.123],[.05,-.115]],.0044);
+      line('#e0675d',[[-.039,-.126],[-.018,-.131],[0,-.133],[.019,-.13],[.041,-.122]],.005);
+      line('#713335',[[-.043,-.123],[-.021,-.127],[0,-.127],[.025,-.126],[.047,-.117]],.0019,.002);
+    }else{
+      // 贴合下颌曲线的笑口和牙列，两侧嘴角随角色性格轻微偏转。
+      const smile=(color,inset,back,top,bottom)=>{
+        const n=24,idx=[],pos=[];
+        for(let j=0;j<=n;j++){
+          const u=(j/n*2-1)*inset,x=u*(worker?.061:.053);
+          const lip=-.116+u*u*(worker?.006:.004)+u*(dancer?.004:-.001);
+          for(const f of [bottom,top]){
+            const y=lip+Math.pow(Math.max(0,1-u*u),.74)*f;
+            pos.push(x,cy+y,front(x,y)+back);
+          }
+          const k=j*2;
+          if(j<n)idx.push(k,k+2,k+1,k+1,k+2,k+3);
+        }
+        const g=new T.BufferGeometry();
+        g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();add(g,color,head);
+      };
+      smile(worker?'#612a24':'#8b3734',1,.003,.005,-.023);
+      smile('#fff6d9',.87,.005,.002,-.012);
+      smile('#e56654',.44,.005,-.015,-.02);
+    }
+    return;
+  }
+  line('#c1765c',[[-.013,-.081],[-.003,-.085],[.006,-.084]],.0012,.0006);
+  line('#853b34',[[-.048,-.124],[-.03,-.13],[-.002,-.131],[.029,-.129],[.047,-.122]],.0024);
+  line('#ea9b7b',[[-.024,-.137],[0,-.139],[.022,-.136]],.0021,.001);
 }

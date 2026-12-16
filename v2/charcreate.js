@@ -157,6 +157,8 @@ ${first ? '<span class="cc-steps"><i class="s1 on">① 捏脸换装</i><i class=
     if (cat === 'body') {const row = (k, n, a, b, lo, hi) => `<div class="cc-row"><b>${n}</b><input type="range" min="${a}" max="${b}" step=".01" value="${look[k]}" data-cc="rng" data-k="${k}"><em>${look[k] < (a + b) / 2 - .02 ? lo : look[k] > (a + b) / 2 + .02 ? hi : '适中'}</em></div>`;
       return row('k', '身高', .9, 1.1, '矮一点', '高一点') + row('w', '胖瘦', .88, 1.15, '瘦一点', '胖一点') + `<div class="card-tip" style="color:#9a8a72;font-size:13px;margin-top:6px">拖滑条调身材；街上的车门、座位都按标准身材摆，差别不会太夸张</div>`;}
     if (CATS.wear.some(x => x[0] === cat)) {
+      if (look.top==='wander' && ['shoe','bottom','bag','acc'].includes(cat))
+        return '<div class="cc-store"><strong>旅行套装含背包、围巾、短裤和靴子</strong><button data-cc="split">换回单品搭配</button></div>';
       const items = Object.entries(WEAR[cat]);
       return `<div class="cc-grid">${items.map(([k, o]) => {const on = (look[cat] || 'none') === k;
         return `<div class="cc-it${on ? ' on' : ''}"><button class="cc-choice" data-cc="val" data-k="${k}" aria-pressed="${on}"><i>${k === 'none' ? '—' : wearIcon(cat, k, icon)}</i><b>${esc(o.n)}</b></button>${o.c ? dots(cat, k, o.c) : ''}</div>`;}).join('')}</div>`;
@@ -194,16 +196,20 @@ ${first ? '<span class="cc-steps"><i class="s1 on">① 捏脸换装</i><i class=
     const b = e.target.closest('[data-cc]'); if (!b) return; e.stopPropagation();
     const a = b.dataset.cc, k = b.dataset.k;
     if(wardrobe.click(a,k))return;
+    if(a==='split'){look.top='tee';look.topColor='#fff0d9';wardrobe.reset();render();refresh();return;}
     if(['undo','rand','val','col','tog'].includes(a))wardrobe.reset();
     if (a === 'grp') {if (k === 'name') {cat = 'name';} else {grp = k; cat = CATS[k][0][0];} render();}
     else if (a === 'cat') {cat = k; render(); main.querySelector('.cc-body').scrollTop = 0;}
     else if (a === 'val') {
-      if (cat === 'hairColor' || cat === 'skin' || FACE[cat]) look[cat] = k;
+      if (cat === 'hairColor' || cat === 'skin' || FACE[cat]) {
+        look[cat] = k;
+        if (['face','eyes','brows','mouth'].includes(cat)) look.jewel=cat==='face'&&k==='isle'?'isle':null;
+      }
       else {const ck = SLOT_COLOR[cat], o = WEAR[cat][k]; look[cat] = k === 'none' ? null : k; look[ck] = o && o.c ? (o.c.includes(look[ck]) ? look[ck] : o.c[0]) : null;}   // 换了款式：原来的颜色这款没有就用它的第一个颜色
       keepScroll(render); refresh();
     }
     else if (a === 'col') {look[cat] = k; look[SLOT_COLOR[cat]] = b.dataset.c; keepScroll(render); refresh();}
-    else if (a === 'tog') {look[k] = !look[k]; keepScroll(render); refresh();}
+    else if (a === 'tog') {if(k==='freckles'||k==='blush')look.jewel=null;look[k] = !look[k]; keepScroll(render); refresh();}
     else if (a === 'rand') {look = randomLook(); keepScroll(render); refresh();}
     else if (a === 'undo') {look = normLook(JSON.parse(orig)); name = (A && A.profile().name) || ''; render(); refresh();}
     else if (a === 'next') {step = 2; el.querySelector('.s1').classList.remove('on'); el.querySelector('.s2').classList.add('on'); render();}

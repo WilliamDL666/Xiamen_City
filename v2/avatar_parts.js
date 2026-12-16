@@ -49,20 +49,21 @@ export const WEAR = {
 };
 Object.assign(WEAR.top,signature,collection);
 WEAR.hat.hardhat={n:'工程帽',c:['#ffc430','#fbf2da','#ed6b27','#2982aa']};
+FACE.hairStyle.isle='海风高马尾';
 FACE.eyes.calm='丹凤眼';
 Object.assign(FACE.hairStyle,{slick:'偏分背头',wave:'蓬松碎发'});
 Object.assign(WEAR.bottom,{cargo:{n:'工装裤',c:['#617561','#887151','#3c4b63']},jog:{n:'束脚运动裤',c:['#293950','#9c3928','#176e65']}});
 export const SLOT_COLOR = {top: 'topColor', bottom: 'bottomColor', shoe: 'shoeColor', hat: 'hatColor', glasses: 'glassesColor', bag: 'bagColor', acc: 'accColor'};
 // 默认形象：和原来开局的橙色 T 恤小人一样
 export const AV_DEFAULT = {av: 1, face: 'round', eyes: 'dot', brows: 'short', mouth: 'smile', blush: true, freckles: false, hairStyle: 'short', hairColor: '#3a2a20', skin: '#f6d2b8', k: 1, w: 1,
-  stubble:false,lining:null,top: 'tee', topColor: '#ff8a5c', bottom: 'pants', bottomColor: '#3a5a9a', shoe: 'sneaker', shoeColor: '#f4f4f2', hat: null, hatColor: null, glasses: null, glassesColor: null, bag: null, bagColor: null, acc: null, accColor: null};
+  jewel:null,stubble:false,lining:null,top: 'tee', topColor: '#ff8a5c', bottom: 'pants', bottomColor: '#3a5a9a', shoe: 'sneaker', shoeColor: '#f4f4f2', hat: null, hatColor: null, glasses: null, glassesColor: null, bag: null, bagColor: null, acc: null, accColor: null};
 const KEYS = Object.keys(AV_DEFAULT);
 // 补齐字段、认老存档（xm.look 的 hairStyle: 'cap'、'none'、hair / shirt 这些老名字）
 export function normLook(o) {
   o = Object.assign({}, AV_DEFAULT, o || {});
   if (!Object.hasOwn(faceNames,o.face)) o.face='round';
   if (o.hairStyle === 'cap') {o.hairStyle = 'short'; if (!o.hat) o.hat = 'cap';}
-  if (!FACE.hairStyle[o.hairStyle] && o.hairStyle !== 'elder') o.hairStyle = 'short';
+  if (o.hairStyle!=='isle' && !FACE.hairStyle[o.hairStyle] && o.hairStyle !== 'elder') o.hairStyle = 'short';
   for (const s of ['hat', 'glasses', 'bag', 'acc']) if (o[s] === 'none' || o[s] === false) o[s] = null;
   if (o.glasses === true) o.glasses = 'gold';
   o.k = Math.max(.9, Math.min(1.1, +o.k || 1)); o.w = Math.max(.88, Math.min(1.15, +o.w || 1));
