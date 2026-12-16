@@ -1,3 +1,4 @@
+import {grip} from './kitchen_touch.js';
 // 家常菜中的手上动作。坐标使用画布 CSS 像素，进度来自指针移动，不依赖帧率。
 export const menu = ['squid', 'shrimp', 'clam', 'egg', 'greens', 'soup', 'noodle', 'fish'];
 const sides = {
@@ -224,7 +225,8 @@ export function handWork(id, S, L, fresh, done, note) {
       y = a.cy + a.h * (mix ? 0.21 * Math.sin(m.rotation) : 0.08);
     g.save();
     g.translate(x, y);
-    g.rotate(mix ? 0.44 : 0.68 + m.rotation * 0.33);
+    const angle=mix ? 0.44 : 0.68 + m.rotation * 0.33;
+    g.rotate(angle);
     const w = a.w;
     g.shadowColor = 'rgba(34,13,0,.37)';
     g.shadowBlur = w * 0.031;
@@ -265,6 +267,10 @@ export function handWork(id, S, L, fresh, done, note) {
       }
     }
     g.restore();
+    const size=Math.min(70, Math.max(38,w*.47)), arm=w*.77;
+    grip(g,x+Math.sin(angle)*arm,y-Math.cos(angle)*arm,size,-.05+angle*.15);
+    const reach=mix?.51:id==='shrimp'?.53:.72;
+    grip(g,a.cx-w*reach, a.cy+w*(mix||id==='shrimp'?.12:-.08),size*.94,-.25,true);
   }
   return { start, active, hint, area, down, move, up, tick, paint, sauce, cut };
 }

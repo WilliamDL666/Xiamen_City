@@ -1,3 +1,4 @@
+import {grip,badge} from './kitchen_touch.js';
 import {offerKitchenLesson,kitchenAdapter} from './tutorial_native.js?v=969';
 // v2/milktea.js
 // 打工「摇奶茶」C 模式操作面板（外包任务书 13）：独立 Canvas 2D，不 import 项目里任何文件。
@@ -923,6 +924,23 @@ export function openMilkTea(opts = {}) {
     ctx.setTransform(L.dpr, 0, 0, L.dpr, 0, 0); ctx.clearRect(0, 0, L.w, L.h);
     if (!scene) drawBackdrop();
     drawPanel(); drawStations(); drawIceOut(); drawCup(); drawBar(); drawChips();
+    const c=S.cup,u=LAY.u;
+    if(c && !S.ended){
+      const need=orderOf(c.orderId);
+      if(S.shakeHold){
+        const sk=LAY.shaker,x=sk.cx+S.sh.pos*14*u;
+        grip(ctx,x+sk.w*.23,sk.cy+8,53*u,.1+S.sh.pos*.35);
+        grip(ctx,x-sk.w*.22,sk.cy-sk.h*.14,48*u,-.1,true);
+        if(Math.abs(S.sh.vel)>1.2 && S.t>(S.clink||0)){fx.sfx('ice',.29); S.clink=S.t+.38;}
+      }else if(S.drag)grip(ctx,c.px+cupDim().w*.29,c.py,48*u,.35);
+      if(S.pourJar>=0 && need){
+        const error=(need.line||TEA_LINE)-c.fill;
+        const jar=LAY.jars[S.pourJar];
+        grip(ctx,jar.cx+jar.w*.24,jar.cy,46*u);
+        badge(ctx,c.px,c.py-cupDim().h*.65,error>.055?'注茶 '+Math.round(c.fill*100)+'%':error<-.055?'茶量偏多':'正好 · 松手',
+          Math.abs(error)<=.055?'#187452':'#754525',Math.round(11*u));
+      }
+    }
     drawOrders(); drawHud(); drawBanner(); drawTut(); drawFx(); fx.draw(ctx);
   }
   // ---- 输入 ----
@@ -1043,5 +1061,5 @@ export function openMilkTea(opts = {}) {
   };
   raf = requestAnimationFrame(tick);
   if (opts.debug) window.__mtDbg = {S: S, LAY: LAY, L: L, TEA: TEA};   // 验收用：只有测试页传 debug 才会挂出来，关闭时删掉
-  return {close,lesson:opts.training?kitchenAdapter('milktea',S,key=>({held:cupHit(),ticket:S.tr[0],cup:LAY.cupSlots[0],tea:LAY.jars[0],sugar:LAY.syrup,ice:LAY.ice,top:LAY.toppings[0],shake:LAY.shaker,seal:LAY.sealer,serve:LAY.serve})[key]):null};
+  return {close,...(opts.debug?{S,LAY}:{}),lesson:opts.training?kitchenAdapter('milktea',S,key=>({held:cupHit(),ticket:S.tr[0],cup:LAY.cupSlots[0],tea:LAY.jars[0],sugar:LAY.syrup,ice:LAY.ice,top:LAY.toppings[0],shake:LAY.shaker,seal:LAY.sealer,serve:LAY.serve})[key]):null};
 }

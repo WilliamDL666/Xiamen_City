@@ -1,3 +1,4 @@
+import {grip,wisps} from './kitchen_touch.js';
 // v2/tea.js
 // 帝景苑顶楼茶桌的「功夫茶」小游戏：独立 Canvas 2D 实现，只用浏览器自带能力，不 import 项目里任何文件。
 // 用法：const game = openTea({onEnd, toast, tea, scene})；game.close() 静默关闭；游戏里按 Esc 会回调 quit（score = 已经做完的几步的分，steps = 做完几步）。
@@ -769,7 +770,16 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
     drawBackdrop(); drawTray(); drawGrate(); drawCaddy(); drawPet(); drawKettle(); drawCups(); drawGuest();
     const p = potPos();
     drawPot(p.x, p.y, potFill(), potRef(), S.step === 1 ? 'leaf' : 'tea');
-    drawStreams(); drawSteam(); drawFx(); drawGauges(); kfx.draw(ctx);
+    drawStreams(); drawSteam(); drawFx();
+    if(S.phase==='play'&&S.hold){
+      if(S.step===0 || S.step===2){
+        const k=kettleState();grip(ctx,k.x+50,k.y-8,55,k.tilt);
+        wisps(ctx,POT.x,POT.y,94,tNow,.56);
+      } else if(S.step===3){
+        grip(ctx,p.x+68,p.y+8,54);grip(ctx,p.x-25,p.y-42,45,.4,true);
+      }
+    }
+    drawGauges(); kfx.draw(ctx);
   }
   // ---- 关闭：所有东西一次清干净 ----
   function close(mode) {                                          // 'quit' 中途退出 / 'leave' 结束离开 / 'silent' 外部关闭

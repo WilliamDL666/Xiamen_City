@@ -1,10 +1,11 @@
+import {grip, badge, ticketInk, wisps} from './kitchen_touch.js';
 import {offerKitchenLesson,kitchenAdapter} from './tutorial_native.js?v=969';
 // v2/cook.js
 // 打工「沙茶面后厨」C 模式操作面板（外包任务书 14）：独立 Canvas 2D，不 import 项目里任何文件。
 // 用法：const g = openCook({level, scene, toast, onCustomer, onEnd}); g.close() 静默关闭，不回调。
 // scene:true → 画布全屏透明，只在屏幕下方约 45% 画灶台，左上角订单篮、右上角记分牌，中间留给 3D 店内客人；
 // scene:false → 画深色底方便单独测试。
-// 核心玩法：配料/面按「烫的时间」分三档，漏勺按里面最难熟的那样走进度——所以要先放久的、后放快的。
+// 核心玩法：配料/面按「烫的时间」分三档，相同烫煮时长自动分到一篮，各篮独立下锅、捞起和计时。
 // 一个班现实 150 秒；倒计时归零或按 Esc 都结算（Esc 提前下班 quit:true，不发满班底薪）。
 // 清理：root、<style>、AbortController 监听、requestAnimationFrame 关闭时一次清干净，不用任何定时器；界面文字全部简体中文。
 // 外包任务书 31：画面手感（音效、完美星光、飞金币、飘字、连击）走公用的 v2/kitchen_fx.js。
@@ -41,7 +42,7 @@ const LEVELS = [
   {gap: 12.5, max: 2, nmin: 2, nmax: 2}, {gap: 11.5, max: 2, nmin: 2, nmax: 3},
   {gap: 10.5, max: 3, nmin: 2, nmax: 3}, {gap: 9.5, max: 3, nmin: 3, nmax: 3}, {gap: 8.5, max: 3, nmin: 3, nmax: 4},
 ];
-// 熟度：<=生线算生，>=老线算老，中间刚好；漏勺里几样就取「最难熟」的那样的目标时间做环形进度
+// 熟度：<=生线算生，>=老线算老，中间刚好。同篮的材料烹饪时间一致
 const RAW = .78, OLD = 1.28;
 const bowlName = o => (o.dry ? '干拌 ' : o.family ? '全家福 ' : o.big2 ? '加大份 ' : '') + o.top.map(i => TOPPINGS[i].name).join('、') + ' + ' + NOODLES[o.nd].name;
 let SEQ = 0;
@@ -73,7 +74,7 @@ export function openCook(opts = {}) {
   let mixDrag = null;                                          // 第三阶段：干拌面「拌」的拖动状态
   const call = (fn, ...a) => { if (fn) { try { fn(...a); } catch (e) { /* 调用方报错不能挡住游戏 */ } } };
   const fresh = o => o && !o.cooking && !o.done;
-  const slat = id => S.slots.find(s => s.id === id);
+
   const orderOf = id => S.orders.find(o => o.id === id);
   // ---- 样式、根节点：跟着面板一起插、一起删 ----
   const styleEl = document.createElement('style');
@@ -117,13 +118,13 @@ export function openCook(opts = {}) {
     L.burn = {x: pcx, y: pBot - potH * .27};   // 12-04 用户：锅要正坐在灶眼上。汤锅插画的锅底中心在 (50%, 73%)，灶台图的火圈中心在 (50%, 32.5%)，两点对齐
     L.pot = {cx: pcx, w: potW, h: potH, top: pBot - potH, bot: pBot, soupY: pBot - potH + potH * .27, soupRx: potW * .36, soupRy: potH * .14};
     POT = {x: pcx - potW / 2, y: pBot - potH * .6, w: potW, h: potH * .6};   // 旧画法兜底用
-    L.sr = potW * .115;                                                         // 漏勺头半径（也是点击范围）
+    L.sr = potW * (SLOT_N===4?.075:.087);                                                         // 漏勺头半径（也是点击范围）
     if (SLOT_N === 4) {                                                        // 第三阶段升级：第四把漏勺
       L.slotX = [-.36, -.12, .12, .36].map(f => pcx + potW * f);
       L.slotXc = [-.27, -.09, .09, .27].map(f => pcx + potW * f);
     } else {
       L.slotX = [-.3, 0, .3].map(f => pcx + potW * f);                           // 放料时提在锅沿上方
-      L.slotXc = [-.22, 0, .22].map(f => pcx + potW * f);                        // 挂锅时收进汤里
+      L.slotXc = [-.255, 0, .255].map(f => pcx + potW * f);                        // 挂锅时收进汤里
     }
     const pw = cw * .066, ph = bh * .27;                                       // 配料碟
     L.tops = []; for (let k = 0; k < TOPPINGS.length; k++) {const cx = X(.565 + (k % 4) * .071), by = Y(k < 4 ? .42 : .77); L.tops.push({x: cx - pw / 2, y: by - ph, w: pw, h: ph, cx, by});}
@@ -189,29 +190,38 @@ export function openCook(opts = {}) {
       (o.special === 'delivery' ? '（外卖，45 秒内要出）' : o.special === 'regular' ? '（老顾客又来了）' : o.special === 'big' ? '（大单 3 碗）' : ''));
     return o;
   }
-  function slotNew() {
-    if (S.slots.length >= SLOTMAX) return null;
-    const s = {id: ++SEQ * 100 + S.slots.length, items: [], cooking: false, t0: 0, done: false, hov: false};
-    S.slots.push(s); return s;
+  // 各订单单独留碗。以固定篮号显示，捞走其它篮时不会挪动正在计时的热区。
+  function pickOrder(o) {
+    if (!o || o.gone || o.served || o.id === S.sel) return;
+    const previous=orderOf(S.sel);
+    if (previous) previous.bowl=S.bowl;
+    S.sel=o.id; S.bowl=o.bowl||null; S.bowlK=0;
+    S.pourT=0; S.scT=0; mixDrag=null;
+    fx.sfx('tick',.38);
   }
-  // 点订单：选中
-  function pickOrder(o) { S.sel = S.sel === o.id ? null : o.id; if (S.sel) fx.sfx('tick', .5); }
-  // 往漏勺里放一样（从订单里拿）：kind 'top' idx / 'noodle'
-  function putItem(s, kind, idx) {
-    if (!s || s.cooking || s.done) return false;
-    if (kind === 'noodle') {
-      if (s.items.some(i => i.kind === 'noodle')) return false;
-      s.items.push({kind: 'noodle', idx, t0: S.t});
-    } else {
-      if (s.items.some(i => i.kind === 'top' && i.idx === idx)) return false;
-      if (s.items.length >= 6) return false;
-      s.items.push({kind: 'top', idx, t0: S.t});
+  function addIngredient(o,kind,idx) {
+    if(!o || o.gone || o.served)return;
+    const food=(kind==='top'?TOPPINGS:NOODLES)[idx];
+    const same=it=>it.kind===kind && it.idx===idx;
+    if(S.bowl?.items.some(same)||S.slots.some(s=>s.oid===o.id && s.items.some(same)))
+      return note(food.name+'已经取过了',true);
+    let s=S.slots.find(s=>fresh(s)&&s.oid===o.id&&s.target===food.t);
+    if(!s){
+      if(S.slots.length>=SLOTMAX)return note('漏勺都满了，先把熟的捞进碗里',true);
+      const lane=Array.from({length:SLOTMAX},(_,i)=>i).find(i=>!S.slots.some(s=>s.lane===i));
+      s={id:++SEQ,oid:o.id,lane,target:food.t,items:[],cooking:false,t0:0,done:false};
+      S.slots.push(s);
     }
-    fx.sfx('plop', .45); return true;
+    const it={kind,idx};
+    s.items.push(it);
+    const b=kind==='top'?L.tops[idx]:L.nood[idx];
+    S.fx.push({kind:'add',t:0,it,x:b.cx||b.x,y:b.by||b.y,lane:s.lane});
+    note(food.name+'放入 '+(s.lane+1)+' 号篮 · '+s.target+' 秒');
+    fx.sfx('plop',.5);
   }
   function hang(s) {
     if (!s || s.cooking || s.done || !s.items.length) return;
-    s.cooking = true; s.t0 = S.t; fx.sfx('plop', .9);
+    s.cooking = true; s.t0 = S.t; fx.sfx('sizzle_burst',.33); fx.sfx('plop', .9);
     S.shakePulse = 1;
   }
   // 熟度：返回每样的 ratio
@@ -227,16 +237,19 @@ export function openCook(opts = {}) {
   // 捞起：判定熟度，倒进碗里
   function lift(s) {
     if (!s || !s.cooking || s.done) return;
+    const order=orderOf(s.oid);
+    if (!order || order.gone || order.served) return;
+    pickOrder(order);
     const r = ratios(s);
     let allGood = true, allRaw = true, allOld = true;
     const res = r.map(q => {
       const c = q.ratio <= RAW ? 'raw' : q.ratio >= OLD ? 'old' : 'good';
-      if (c !== 'good') allGood = false; else allRaw = false;
+      if(c!=='good')allGood=false; if(c!=='raw')allRaw=false;
       if (c !== 'old') allOld = false; else allGood = false;
       return {name: q.it.kind === 'noodle' ? NOODLES[q.it.idx].name : TOPPINGS[q.it.idx].name, c, ratio: q.ratio};
     });
     s.done = true; s.cooking = false;
-    S.bowl = S.bowl || {items: [], soup: false, scallion: false, good: true, order: null, res: [], mix: 0};
+    S.bowl = S.bowl || {items: [], soup: false, scallion: false, good: true, order: s.oid, res: [], mix: 0};
     for (const it of s.items) S.bowl.items.push(it);
     S.bowl.res = S.bowl.res.concat(res);
     S.bowl.good = S.bowl.good && allGood;
@@ -250,7 +263,11 @@ export function openCook(opts = {}) {
   // 出餐
   function serve() {
     if (!S.bowl || !S.bowl.items.length) { note('碗里还没有东西', true); return; }
-    const o = S.orders.find(x => !x.served && !x.gone);
+    const o = orderOf(S.sel);
+    if (!o || o.gone || o.served || S.bowl.order!==o.id) return note('请先选好要出的订单',true);
+    const missing = o.top.filter(idx=>!S.bowl.items.some(it=>it.kind==='top'&&it.idx===idx)).map(i=>TOPPINGS[i].name);
+    if (!S.bowl.items.some(it=>it.kind==='noodle'&&it.idx===o.nd)) missing.unshift(NOODLES[o.nd].name);
+    if (missing.length) return note('碗里还差 '+missing.join('、'), true);
     if (o && o.dry) {                                    // 第三阶段新品：干拌面不浇汤，要拌开
       if (S.bowl.soup) { note('干拌沙茶面不用浇汤', true); return; }
       if (!S.bowl.scallion) { note('还没撒葱花', true); return; }
@@ -265,8 +282,8 @@ export function openCook(opts = {}) {
       if (o.special === 'big') { mul *= 1.5; specNote = '（大单 ×1.5）'; }
       if (o.special === 'delivery') { if (wait <= 45) { bonus = 5; specNote = '（外卖准时 +¥5）'; } else { mul *= .5; specNote = '（外卖超时，小费减半）'; } }
     }
-    const lastServe = !o || !o.big || (o.bigLeft || 1) <= 1;
-    if (o) { if (o.big) o.bigLeft = Math.max(0, (o.bigLeft || 1) - 1); if (lastServe) { o.served = true; o.servedAt = S.t; } }
+    const lastServe = o.bigLeft <= 1;
+    if (o) { if (o.special==='big') o.bigLeft = Math.max(0, (o.bigLeft || 1) - 1); if (lastServe) { o.served = true; o.servedAt = S.t; } }
     S.served++; if (ok) S.satisfied++;
     if (opts.training) return;
     const tipRaw = ok ? (wait <= 20 ? 3 : wait <= 32 ? 2 : 1) : 0, tipK0 = ok ? fx.tip(tipRaw * mul) + bonus : 0, tips0 = S.tips; S.tipR = (S.tipR || 0) + tipK0; S.tips = Math.round(S.tipR * TIPK); const tip = S.tips - tips0;
@@ -282,9 +299,9 @@ export function openCook(opts = {}) {
     const words = ok ? ['汤头真香', '就是这个味', '好 Q！'] : ['火候差了点', '味道不太对'];
     fx.showcase({stars: ok ? (tipRaw >= 3 ? 3 : 2) : 1, comment: words[(Math.random() * words.length) | 0], toX: L.bell.x, toY: L.bell.y,
       draw: (c2, x2, y2, s2) => { if (bowlArt) c2.drawImage(bowlArt, x2 - s2 / 2, y2 - s2 / 2, s2, s2); else doneBowl(c2, x2, y2, s2, o); }});
-    S.bowl = null; S.bellT = .5;
+    S.bowl = o.bowl = null; S.bellT = .5; if(lastServe) S.sel=null;
     // 出餐后客人走（大单要上完最后一碗）
-    if (lastServe) setTimeout0(() => { const k = S.orders.findIndex(x => x.served && !x.gone); if (k >= 0) { S.orders[k].gone = true; } }, .8);
+    if (lastServe) setTimeout0(() => { o.gone = true; }, .8);
   }
   const timers = [];
   function setTimeout0(fn, ms) { const id = setTimeout(() => { const i = timers.indexOf(id); if (i >= 0) timers.splice(i, 1); try { fn(); } catch (e) {} }, ms * 1000); timers.push(id); return id; }
@@ -324,6 +341,12 @@ export function openCook(opts = {}) {
       }
     }
     S.orders = S.orders.filter(o => !o.gone);
+    if (S.sel && !orderOf(S.sel)) {S.sel=null;S.bowl=null;mixDrag=null;}
+    S.slots=S.slots.filter(s=>orderOf(s.oid));
+    for(const s of S.slots) if(s.cooking && !s.ready && slotBest(s)>RAW) {
+      s.ready=true;
+      fx.sfx('bell',.45);
+    }
     // 漏勺里熟过头：提示（不自动捞，玩家自己负责）
     for (const s of S.slots) if (s.cooking && slotBest(s) >= OLD) { if (!s.alerted) { s.alerted = true; note('有东西烫老了！', true); } }
     // 特效
@@ -428,7 +451,7 @@ export function openCook(opts = {}) {
     const baseX = cx - 150;
     S.slots.forEach((s, k) => {
       if (s.drag) return;
-      drawSlot(ctx, s, baseX + k * 150, cy - P.h * .62);
+      drawSlot(ctx, s, baseX + s.lane * 150, cy - P.h * .62);
     });
     // 配料碟 + 面筐
     for (let k = 0; k < TOPPINGS.length; k++) {
@@ -480,7 +503,7 @@ export function openCook(opts = {}) {
       ctx.fillStyle = on_ ? 'rgba(255,236,180,.96)' : 'rgba(255,250,238,.9)'; ctx.fill();
       ctx.strokeStyle = on_ ? '#f0a52a' : 'rgba(120,84,52,.35)'; ctx.lineWidth = on_ ? 3 : 1.5; ctx.stroke();
       ctx.fillStyle = INK; ctx.font = `700 10px ${FONT}`; ctx.textAlign = 'center';
-      ctx.fillText('第 ' + (k + 1) + ' 篮', b.x + b.w / 2, b.y + 14);
+      ctx.fillText('第 ' + o.id + ' 单', b.x + b.w / 2, b.y + 14);
       for (let i = 0; i < o.top.length; i++) { const t = TOPPINGS[o.top[i]]; ctx.beginPath(); ctx.arc(b.x + 16 + (i % 2) * 26, b.y + 32 + Math.floor(i / 2) * 18, 8, 0, TAU); ctx.fillStyle = t.color; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.15)'; ctx.lineWidth = 1; ctx.stroke(); }
       const nd = NOODLES[o.nd];
       roundRect(ctx, b.x + 8, b.y + b.h - 26, b.w - 16, 18, 5); ctx.fillStyle = nd.color; ctx.fill();
@@ -507,19 +530,19 @@ export function openCook(opts = {}) {
       ctx.beginPath(); ctx.ellipse(x - 18 + (i % 3) * 18, y - 10 + Math.floor(i / 3) * 20, 11, 6.5, .3, 0, TAU); ctx.fillStyle = c; ctx.fill();
     }
     if (s.cooking) {
-      // 环形进度：绿区（刚好）在 RAW~OLD 之间；按最难熟的那样走
+      // 环形进度：绿区（刚好）在 RAW~OLD 之间；按本篮时长走
       const worst = slotWorst(s), shown = Math.min(1.35, worst);
       const a0 = -Math.PI / 2;
       ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(0,0,0,.28)';
       ctx.beginPath(); ctx.arc(x, y, r + 12, 0, TAU); ctx.stroke();
       // 绿区
       ctx.strokeStyle = 'rgba(90,220,120,.55)';
-      ctx.beginPath(); ctx.arc(x, y, r + 12, a0 + RAW * TAU, a0 + Math.min(OLD, 1) * TAU); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, r + 12, a0 + RAW / 1.35 * TAU, a0 + OLD / 1.35 * TAU); ctx.stroke();
       // 走过的
-      ctx.strokeStyle = worst > OLD ? '#e2533f' : worst >= RAW ? '#5fc46a' : '#f0b02a';
+      ctx.strokeStyle = worst >= OLD ? '#e2533f' : worst > RAW ? '#5fc46a' : '#f0b02a';
       ctx.beginPath(); ctx.arc(x, y, r + 12, a0, a0 + shown / 1.35 * TAU); ctx.stroke();
       ctx.fillStyle = '#fff'; ctx.font = `700 11px ${FONT}`; ctx.textAlign = 'center';
-      ctx.fillText(worst > OLD ? '老了！' : worst >= RAW ? '刚好' : Math.round(worst * 100) + '%', x, y + r + 30);
+      ctx.fillText(worst >= OLD ? '老了！' : worst > RAW ? '刚好' : Math.round(worst * 100) + '%', x, y + r + 30);
     } else {
       ctx.fillStyle = 'rgba(255,250,238,.9)'; ctx.font = `600 10px ${FONT}`; ctx.textAlign = 'center';
       ctx.fillText(items.length ? '点它挂锅' : '空漏勺', x, y + r + 20);
@@ -552,7 +575,7 @@ export function openCook(opts = {}) {
       ctx.textAlign = 'center'; ctx.font = `800 16px ${FONT}`; ctx.fillStyle = 'rgba(255,240,210,.96)';
       const y2 = H * .24;
       roundRect(ctx, W / 2 - 250, y2 - 26, 500, 52, 16); ctx.fillStyle = 'rgba(40,24,12,.72)'; ctx.fill();
-      ctx.fillStyle = '#ffe7b8'; ctx.fillText('先放烫得久的（鸭血、面），过一会儿再放快的（鱿鱼、虾、猪肝）', W / 2, y2 + 6);
+      ctx.fillStyle = '#ffe7b8'; ctx.fillText('点订单取料，自动分篮 · 点篮下锅，亮绿时再点捞起', W / 2, y2 + 6);
     }
     // 当前选中订单
     const sel = S.sel && orderOf(S.sel);
@@ -564,7 +587,26 @@ export function openCook(opts = {}) {
   function draw() {
     g.clearRect(0, 0, W, H);
     if (artReady()) { if (L.old) lay(); drawDeskArt(g); } else drawDesk(g);
-    drawHud(g); fx.draw(g);
+    drawHud(g);
+    if(!L.old && !opts.training) basketPanel(g);
+    fx.draw(g);
+  }
+  function basketPanel(ctx) {
+    const w=Math.min(125,L.cw*.41/SLOTMAX),y=L.desk.y-32;
+    for(let i=0;i<SLOTMAX;i++) {
+      const s=S.slots.find(v=>v.lane===i), x=L.pot.cx+(i-(SLOTMAX-1)/2)*w;
+      const state=s?.cooking?slotBest(s):0;
+      const col=!s?'#726359':state>=OLD?'#b23227':state>RAW?'#147654':ticketInk(s.oid);
+      const names=s?.items.map(it=>(it.kind==='top'?TOPPINGS:NOODLES)[it.idx].name).join('·');
+      ctx.save();
+      roundRect(ctx,x-w/2+3,y-26,w-6,49,10);
+      ctx.fillStyle=s?'#fff7e7':'#fffbefc5';ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=2;ctx.stroke();
+      ctx.textAlign='center';ctx.font='bold 12px '+FONT;ctx.fillStyle=col;
+      ctx.fillText(s?'#'+s.oid+' '+names:(i+1)+' 号篮',x,y-9,w-14);
+      const text=!s?'空篮':!s.cooking?'下锅 '+s.target+'秒':state>=OLD?'过熟 · 捞起':state>RAW?'刚好 · 捞起':'还需 '+((RAW-state)*s.target).toFixed(1)+'秒';
+      badge(ctx,x,y+9,text,col,11,w-12);ctx.restore();
+      if(s)s.hit={x:x-w/2,y:y-26,w,h:49};
+    }
   }
   // ---------- 插画版 ----------
   function pic(ctx, im, cx, by, mw, mh, alpha = 1, rot = 0, ay = 1) {   // 等比画进 mw×mh，(cx, by) 对准图的底边中点（ay=1）或中心（ay=.5）
@@ -621,7 +663,13 @@ export function openCook(opts = {}) {
       label(ctx, '汤快干了！点汤勺加高汤', P.cx, P.top - 12, 12);
     }
     // 漏勺：S.slots 按顺序挂在锅沿三处；没用上的位置挂着空漏勺（装饰）
-    for (let k = 0; k < L.slotX.length; k++) {const s = S.slots[k]; if (s && !s.drag) drawSlotArt(ctx, s, k); else if (!s) drawStrainer(ctx, L.slotX[k], P.top + P.h * .13, k, [], false, .92);}   // 空漏勺挂在锅里：勺头靠着后锅沿，柄斜靠出锅外
+    for (let k = 0; k < L.slotX.length; k++) {const s = S.slots.find(slot=>slot.lane===k); if (s && !s.drag) drawSlotArt(ctx, s, k); else if (!s) drawStrainer(ctx, L.slotX[k], P.top + P.h * .13, k, [], false, .92);}   // 空漏勺挂在锅里：勺头靠着后锅沿，柄斜靠出锅外
+    wisps(ctx,P.cx,P.soupY,P.w*.78,S.potT,.6);
+    for(const f of S.fx) if(f.kind==='add'&&f.t<.34) {
+      const k=f.t/.34, x=f.x+(L.slotX[f.lane]-f.x)*k,y=f.y+(P.top-f.y)*k-Math.sin(k*Math.PI)*62;
+      pic(ctx,itemPic(f.it),x,y,45,40,1,0,.5);
+      grip(ctx,x+16,y-6,41);
+    }
     // 面筐（左）、配料碟（右两行）
     for (let k = 0; k < 3; k++) {const b = L.nood[k]; pic(ctx, ART[NDK[k]], b.cx, b.by, b.w, b.h); label(ctx, NOODLES[k].name, b.cx, b.by + 14);}
     for (let k = 0; k < TOPPINGS.length; k++) {const b = L.tops[k]; pic(ctx, ART[INGK[k]], b.cx, b.by, b.w, b.h); label(ctx, TOPPINGS[k].name, b.cx, b.by + 13);}
@@ -650,6 +698,7 @@ export function openCook(opts = {}) {
       if (m > .9) {ctx.save(); ctx.strokeStyle = '#a8401c'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x - sp.s * .35, y + sp.s * .1); ctx.quadraticCurveTo(x - sp.s * .4, y + sp.s * .5, B.cx + B.w * .08, B.by - bh * .55); ctx.stroke();
         ctx.strokeStyle = 'rgba(255,200,150,.5)'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();}
       pic(ctx, ART.ladle, x, y, sp.s * 1.3, sp.s * 2.4, 1, rot, .5);
+      grip(ctx,x+sp.s*.4,y-sp.s*.2,sp.s*.84,-.4);
     } else pic(ctx, ART.ladle, sp.x, sp.by, sp.s * .9, sp.s * 1.9);
     label(ctx, '浇汤', sp.x, sp.by + 13, 10);
     pic(ctx, ART.scallion, sc.x, sc.by, sc.s * 1.25, sc.s * 1.1); label(ctx, '葱花', sc.x, sc.by + 13, 10);
@@ -661,6 +710,7 @@ export function openCook(opts = {}) {
     for (const f of S.fx) if (f.kind === 'lift' && f.items) {
       const k = Math.min(1, f.t / .55), x = f.x + (B.cx - f.x) * k, y = f.y + (B.by - bh * .9 - f.y) * k - Math.sin(k * Math.PI) * 60;
       drawStrainer(ctx, x, y, 0, f.items, false, 1, -.3 * k);
+      grip(ctx,x-L.sr*k,y-L.sr*1.8,L.sr*1.4,-.5);
       ctx.fillStyle = 'rgba(176,70,30,.85)';
       for (let i = 0; i < 4; i++) {const dk = ((f.t * 3 + i / 4) % 1); ctx.beginPath(); ctx.ellipse(x - L.sr * .3 + i * L.sr * .2, y + L.sr * .9 + dk * 40, 2.2, 3.4, 0, 0, TAU); ctx.globalAlpha = 1 - dk; ctx.fill(); ctx.globalAlpha = 1;}
     }
@@ -668,9 +718,10 @@ export function openCook(opts = {}) {
     S.orders.forEach((o, k) => {
       const b = L.baskets[k]; if (!b) return; const on_ = S.sel === o.id;
       fx.drawTicket(ctx, b.x, b.y, b.w, b.h, on_);
+      ctx.fillStyle=ticketInk(o.id);ctx.fillRect(b.x+8,b.y+5,26,4);
       const lim = o.limit || PATIENCE, left = Math.max(0, 1 - (S.t - o.t0) / lim);
       ctx.fillStyle = INK; ctx.font = `800 11px ${FONT}`; ctx.textAlign = 'left';
-      ctx.fillText('第 ' + (k + 1) + ' 篮', b.x + 46, b.y + 16);
+      ctx.fillText('第 ' + o.id + ' 单', b.x + 46, b.y + 16);
       if (o.special === 'big') ctx.fillText('大单 ×' + (o.bigLeft || 1), b.x + 46, b.y + 30);
       fx.drawFace(ctx, b.x + 26, b.y + 40, 17, {id: o.cid, patience: left});
       if (o.special) fx.drawSpecIcon(ctx, b.x + b.w - 15, b.y + 16, 20, o.special);
@@ -691,8 +742,8 @@ export function openCook(opts = {}) {
     ctx.drawImage(im, -w / 2, -h * .78, w, h);             // 勺头中心约在图下方 22% 处
     ctx.restore();
     items.forEach((it, i) => {
-      const bob = dip ? Math.sin(S.potT * 5 + i * 1.7) * r * .12 : 0, ix = x - r * .45 + (i % 3) * r * .45, iy = y - r * .25 + Math.floor(i / 3) * r * .4 + bob;
-      pic(ctx, itemPic(it), ix, iy, r * .62, r * .55, 1, dip ? Math.sin(S.potT * 3 + i) * .4 : 0, .5);
+      const bob = dip ? Math.sin(S.potT * 5 + i * 1.7) * r * .12 : 0, ix = x - r * .27 * (Math.min(items.length,3)-1) + (i % 3) * r * .54, iy = y - r * .25 + Math.floor(i / 3) * r * .4 + bob;
+      pic(ctx, itemPic(it), ix, iy, r * (items.length===1?1.4:.8), r * (items.length===1?1.1:.77), 1, dip ? Math.sin(S.potT * 3 + i) * .4 : 0, .5);
     });
     if (dip) {                                             // 汤没过下半截
       ctx.save(); ctx.beginPath(); ctx.ellipse(x, y + r * .25, r * 1.02, r * .55, 0, 0, Math.PI); ctx.fillStyle = 'rgba(150,52,22,.72)'; ctx.fill();
@@ -702,15 +753,20 @@ export function openCook(opts = {}) {
   function drawSlotArt(ctx, s, k) {
     const P = L.pot, r = L.sr, x = (s.cooking ? L.slotXc : L.slotX)[k], y = s.cooking ? P.soupY + r * .1 : P.top + P.h * .13;
     s.x = x; s.y = y;
-    drawStrainer(ctx, x, y, k, s.items, s.cooking);
-    if (s.cooking) {                                       // 环形进度：绿区在 RAW~OLD 之间，按最难熟的那样走
-      const worst = slotWorst(s), shown = Math.min(1.35, worst), a0 = -Math.PI / 2, rr = r + 9;
+    ctx.save();
+    if(s.cooking) {
+      const q=slotBest(s);
+      ctx.filter=q>OLD?'sepia(.6) brightness(.7)':q>=RAW?'saturate(1.4) brightness(1.1)':'none';
+    }
+    drawStrainer(ctx, x, y, k, s.items, s.cooking);ctx.restore();
+    if (s.cooking) {                                       // 环形进度：绿区在 RAW~OLD 之间，按本篮时长走
+      const worst = slotWorst(s), shown = Math.min(1.35, worst), a0 = -Math.PI / 2, rr = r + 5;
       ctx.save(); ctx.lineCap = 'butt'; ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.arc(x, y, rr, 0, TAU); ctx.stroke();
-      ctx.strokeStyle = 'rgba(90,220,120,.6)'; ctx.beginPath(); ctx.arc(x, y, rr, a0 + RAW * TAU, a0 + Math.min(OLD, 1) * TAU); ctx.stroke();
-      ctx.strokeStyle = worst > OLD ? '#e2533f' : worst >= RAW ? '#5fc46a' : '#f0b02a'; ctx.beginPath(); ctx.arc(x, y, rr, a0, a0 + shown / 1.35 * TAU); ctx.stroke(); ctx.restore();
-      const t = worst > OLD ? '老了！' : worst >= RAW ? '刚好' : Math.round(worst * 100) + '%';
+      ctx.strokeStyle = 'rgba(90,220,120,.6)'; ctx.beginPath(); ctx.arc(x, y, rr, a0 + RAW / 1.35 * TAU, a0 + OLD / 1.35 * TAU); ctx.stroke();
+      ctx.strokeStyle = worst >= OLD ? '#e2533f' : worst > RAW ? '#5fc46a' : '#f0b02a'; ctx.beginPath(); ctx.arc(x, y, rr, a0, a0 + shown / 1.35 * TAU); ctx.stroke(); ctx.restore();
+      const t = worst >= OLD ? '老了！' : worst > RAW ? '刚好' : Math.round(worst * 100) + '%';
       ctx.font = `800 12px ${FONT}`; const tw = ctx.measureText(t).width + 14; roundRect(ctx, x - tw / 2, y - rr - 24, tw, 18, 9); ctx.fillStyle = 'rgba(40,24,12,.75)'; ctx.fill();
-      ctx.fillStyle = worst > OLD ? '#ffb4a0' : worst >= RAW ? '#b6f5b0' : '#ffe39a'; ctx.textAlign = 'center'; ctx.fillText(t, x, y - rr - 11);
+      ctx.fillStyle = worst >= OLD ? '#ffb4a0' : worst > RAW ? '#b6f5b0' : '#ffe39a'; ctx.textAlign = 'center'; ctx.fillText(t, x, y - rr - 11);
     } else {
       const t = s.items.length ? '点它挂锅' : '空漏勺'; ctx.font = `800 11px ${FONT}`; const tw = ctx.measureText(t).width + 14;
       roundRect(ctx, x - tw / 2, y - r - 30, tw, 18, 9); ctx.fillStyle = s.items.length ? 'rgba(240,165,42,.92)' : 'rgba(40,24,12,.6)'; ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(t, x, y - r - 17);
@@ -725,14 +781,9 @@ export function openCook(opts = {}) {
     const curDry = orderOf(S.sel) || S.orders.find(x => !x.served && !x.gone);
     if (curDry && curDry.dry && S.bowl && S.bowl.items.length && Math.hypot(p.x - L.bowl.cx, p.y - (L.bowl.by - L.bowl.w * .2)) < L.bowl.w * .8) { mixDrag = {last: p.x, dir: 0, rev: 0}; return; }
     // 漏勺
-    for (const s of S.slots) {
-      if (Math.hypot(p.x - s.x, p.y - s.y) <= (L.sr || 46) + 6) {
-        if (s.cooking) lift(s);
-        else if (s.items.length) hang(s);
-        else { note('空漏勺：先放配料', true); }
-        return;
-      }
-    }
+    const target = S.slots.find(s=>s.hit && !L.old && p.x>=s.hit.x && p.x<s.hit.x+s.hit.w && p.y>=s.hit.y && p.y<s.hit.y+s.hit.h)
+      || S.slots.map(s=>({s,d:Math.hypot(p.x-s.x,p.y-s.y)})).sort((a,b)=>a.d-b.d).find(v=>v.d<=(L.sr||46)+6)?.s;
+    if(target){ if(target.cooking)lift(target); else hang(target);return; }
     // 汤勺 / 葱花 / 出餐铃
     if (Math.hypot(p.x - L.spoon.x, p.y - L.spoon.y) <= L.spoon.r + 6) { if (S.soupLow) addSoup(); else pourSoup(); return; }
     if (Math.hypot(p.x - L.scallion.x, p.y - L.scallion.y) <= L.scallion.r + 6) { scallion(); return; }
@@ -746,11 +797,7 @@ export function openCook(opts = {}) {
         if (!S.sel) { note('先点左上角的订单篮', true); return; }
         const o = orderOf(S.sel); if (!o) return;
         if (!o.top.includes(k)) { note('这篮没点「' + TOPPINGS[k].name + '」', true); return; }
-        let s = S.slots.find(fresh); if (!s) s = slotNew(); if (!s) { note('漏勺用完了', true); return; }
-        if (putItem(s, 'top', k)) {
-          // 引导：第一碗看完就记住
-          if (!opts.training && !tutDone) { S.tutOn = true; }
-        }
+        addIngredient(o,'top',k);
         return;
       }
     }
@@ -761,8 +808,7 @@ export function openCook(opts = {}) {
         if (!S.sel) { note('先点左上角的订单篮', true); return; }
         const o = orderOf(S.sel); if (!o) return;
         if (o.nd !== k) { note('这篮点的是「' + NOODLES[o.nd].name + '」', true); return; }
-        let s = S.slots.find(fresh); if (!s) s = slotNew(); if (!s) { note('漏勺用完了', true); return; }
-        putItem(s, 'noodle', k); return;
+        addIngredient(o,'noodle',k); return;
       }
     }
   }, {passive: true});
@@ -808,9 +854,9 @@ export function openCook(opts = {}) {
     for (const id of timers) clearTimeout(id); timers.length = 0;
     ac.abort();
     try { root.remove(); styleEl.remove(); } catch (e) {}
-    fx.destroy();
+    fx.destroy(); delete window.xmCook?.[uid];
   }
   window.xmCook = window.xmCook || {};
-  window.xmCook[uid] = {close, S};
+  window.xmCook[uid] = {close, S, L};
   return {close,lesson:opts.training?kitchenAdapter('cook',S,key=>({ticket:L.baskets[0],noodle:L.nood[0],top:L.tops[2],slot:S.slots[0]?{x:S.slots[0].x-30,y:S.slots[0].y-30,w:60,h:60}:null,soup:{x:L.spoon.x-20,y:L.spoon.y-20,w:40,h:40},scallion:{x:L.scallion.x-20,y:L.scallion.y-20,w:40,h:40},serve:{x:L.bell.x-20,y:L.bell.y-20,w:40,h:40}})[key]):null};
 }
