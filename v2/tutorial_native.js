@@ -347,7 +347,7 @@ export function kitchenAdapter(id, S, layout, sideReady) {
       st('把辣椒罐拖到串上', 'chili', (s) => s.slots.some((x) => x?.chili)),
       {
         ...st(
-          '两面都金黄后，把串拖进打包袋',
+          '两面都金黄后，把串拖到右边出餐盘',
           'serve',
           (s) => s.served > 0 && s.satisfied > 0,
           (s) => (s.served > s.satisfied ? '火候或调料不对' : ''),

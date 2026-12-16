@@ -392,6 +392,41 @@ export function grillStage(T,kinds){
     shadow.scale.set(.174,.004,.444);
     return slots[i]={o,brush,shadow};
   }
+  // 托盘中的静物沿用炉上的几何、灯光和酱色。只在开摊时投影一次，
+  // 与炉面共用 WebGL 上下文，出餐和夹取可直接复用，避免每帧绘制几万个三角面。
+  let kitchenSheet=null;
+  function portions(count) {
+    if(kitchenSheet)return kitchenSheet;
+    if(dead||gl.isContextLost())return null;
+    const group=new T.Scene(),rows=4,px=116,py=202,n=count;
+    for(const child of scene.children)if(child.isLight)group.add(child.clone());
+    const pitch=.57,height=1.02;
+    const eye=cam.clone();
+    Object.assign(eye,{left:-pitch*n/2,right:pitch*n/2,top:height*rows/2,bottom:-height*rows/2});
+    eye.updateProjectionMatrix();
+    const skin=Array.from({length:rows},(_,i)=>{
+      const mat=glaze();
+      const q=[0,.46,1.08,1.08][i];
+      mat.userData.sear.set(q,q,i===3?1:0,1);
+      return mat;
+    });
+    for(let i=0;i<count;i++){
+      const key=kinds[i].key;
+      if(!foods.has(key))foods.set(key,{geo:skewer(key)});
+      for(let j=0;j<rows;j++){
+        const o=mesh(foods.get(key).geo,skin[j],group);
+        o.position.set((i-(n-1)*.5)*pitch,0,(j-(rows-1)*.5)*height/slope);
+      }
+    }
+    renderer.setSize(px*n,py*rows,false);
+    renderer.render(group,eye);
+    const sheet=document.createElement('canvas');
+    sheet.width=px*n;sheet.height=py*rows;
+    sheet.getContext('2d').drawImage(canvas,0,0);
+    group.clear();
+    kitchenSheet={sheet,px,py};
+    return kitchenSheet;
+  }
   let width=0,lastSize=0,next=0,dead=false;
   function draw(ctx,S,L,dpr){
     if(dead||gl.isContextLost())return false;
@@ -458,13 +493,13 @@ export function grillStage(T,kinds){
   }
   function dispose(){
     if(dead)return;
-    dead=true;
+    dead=true;if(kitchenSheet)kitchenSheet.sheet.width=kitchenSheet.sheet.height=1;kitchenSheet=null;
     for(const g of geos)g.dispose();
     for(const g of cache.values())g.dispose();
     for(const m of mats)m.dispose();
     specks.dispose();sparks.dispose();scene.clear();foods.clear();cache.clear();slots.length=0;
     renderer.dispose();renderer.forceContextLoss();canvas.width=canvas.height=1;
   }
-  return {draw,dispose,stats:()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
+  return {draw,dispose,portions,stats:()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
     geometries:renderer.info.memory.geometries,models:foods.size,width:canvas.width,height:canvas.height,dead})};
 }
