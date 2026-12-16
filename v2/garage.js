@@ -10,6 +10,7 @@ import {makeVehicleAudio} from './vehicle_audio.js?v=969';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
+import {finishBody} from './car_bodykit.js?v=969';
 export function makeGarage(ctx, api) {
   const {THREE, scene, ground} = ctx, drive = api.drive, W = ctx.wallet;
   const TOY = makeToy(THREE), M = TOY.M;
@@ -141,8 +142,8 @@ export function makeGarage(ctx, api) {
       d.userData.openSign = out * Math.sign(tail || -1);}                                   // 绕 Y 转 θ 后门尾的 x 变化 ≈ tail·sinθ，要和 out 同号
     return {group: g, wheels: glbWheels(g), src: 'cars:' + c.glb, interior, steer, eye: camDriver || eye, camDriver, doors, glass};
   }
-  async function model(id) {
-    if (cache[id]) return cache[id];
+  async function model(id, isolated=false) {
+    if (!isolated&&cache[id]) return cache[id];
     const c = byId(id); if (c.bike) return null;
     let m = null;
     if (c.body) m = makeNewCar(THREE, c);
@@ -152,6 +153,11 @@ export function makeGarage(ctx, api) {
       if (sc) {const g = normalize(sc, c.len, sc.userData.flip); sc.traverse(o => {if (o.isMesh) {o.castShadow = true; o.receiveShadow = true; if (o.material) [].concat(o.material).forEach(mm => {mm.userData.toy = true;});}}); m = {group: g, wheels: glbWheels(g), src: 'kenney:' + f}; break;}
     }
     if (!m) {const t = toyModel(c); const g = new THREE.Group(); g.add(t.group); m = {group: g, wheels: t.wheels, src: 'toy'};}
+    if(c.body){
+      const mats=new Map();
+      m.group.traverse(o=>{if(o.isMesh){if(!mats.has(o.material))mats.set(o.material,o.material.clone());o.material=mats.get(o.material)}});
+      m.glass=m.glass.map(a=>mats.get(a)||a);
+    }
     detailVehicleDoors(THREE, m, c);
     if (energyProfile(c).type === 'electric') addElectricBadge(THREE, m.group, c.len || 1.7);
     plates.installPlayer(m,c);
@@ -159,7 +165,7 @@ export function makeGarage(ctx, api) {
     m.hl = sz.z / 2 - .1; m.hw = sz.x / 2 - .06; m.wb = sz.z * .6; m.h = sz.y;
     m.siren = (() => {let s = null; m.group.traverse(o => {if (o.userData.siren) s = o.userData.siren;}); return s;})();
     m.vehicleId = c.id;
-    return (cache[id] = m);
+    finishBody(m,c);return isolated?m:(cache[id] = m);
   }
 
   // ---------------- 选车：装到 drive 上 ----------------
@@ -337,13 +343,13 @@ export function makeGarage(ctx, api) {
     const sky = ctx.skyGarage?.inside();
     const fleet = sky ? CAT.filter(c => G.owned.includes(c.id) && !c.bike && !c.moto && !c.st?.moto) : CAT;
     const card = c => {
-      const own = G.owned.includes(c.id), cur = (sky ? ctx.skyGarage.selected : G.cur) === c.id, st = c.st;
+      const own = G.owned.includes(c.id), cur = (sky ? ctx.skyGarage.selected : G.cur) === c.id, st = ctx.carmodUI?.stats(c.id)||c.st;
       const btn = cur ? `<button class="b g" disabled>使用中</button>` : own ? `<button class="b" data-use="${c.id}">选用</button>` : c.price < 0 ? `<button class="b g" disabled>${c.unlock === 'main' ? '主线解锁' : '未解锁'}</button>` : `<button class="b" data-buy="${c.id}">买下</button>`;
       return `<div class="cv ${cur ? 'cur' : ''}" data-id="${c.id}" data-plate="${plates.player(c.id)}"><img data-th="${c.id}" alt=""><div class="nm">${c.n}</div><div class="sb">${c.sub}</div><div class="sb energy-type">${energyProfile(c).type === 'electric' ? '纯电 · 充电' : '燃油 · 加油'} · ${energyProfile(c).capacity}${energyProfile(c).unit}</div><div class="plate-label">${plates.player(c.id)}</div>
 ${c.bike ? '<div class="stat"><span>速度</span>' + bar(8.6, 40) + '</div><div class="stat"><span>灵活</span>' + bar(1.4, 1.4) + '</div>' : `<div class="stat"><span>速度</span>${bar(st.MAX, 40)}</div><div class="stat"><span>加速</span>${bar(st.ACC, 13)}</div><div class="stat"><span>操控</span>${bar(st.steer, 1.2)}</div>`}
 <div class="ft"><span class="pr">${own ? '已拥有' : c.price < 0 ? '—' : '¥' + c.price}</span>${btn}</div></div>`;
     };
-    el.innerHTML = `<div class="hd"><div><small>${sky ? '帝景苑 · 空中车库' : '车库'}</small><h2>选一辆车</h2></div><span class="money">钱包 ¥${W.money}</span></div>
+    el.innerHTML = `<div class="hd"><div><small>${sky ? '帝景苑 · 空中车库' : '车库'}</small><h2>选一辆车</h2></div>${!sky?'<div style="display:flex;gap:10px"><button class="b" data-tune="1">配件商城 · 试装</button>'+(ctx.cityRace?'<button class="b" data-race="1">城市赛车</button>':'')+'</div>':''}<span class="money">钱包 ¥${W.money}</span></div>
 <div class="gar-pages"><button class="b" data-page="-1">‹ 上一组</button><span>共 ${fleet.length} 款 · 横向选车</span><button class="b" data-page="1">下一组 ›</button></div><div class="grid">${fleet.map(card).join('')}</div>${!sky && ctx.carmodUI ? ctx.carmodUI.html(G.cur) : ''}<div class="msg">${msg}</div><div class="tip">${sky ? '选择已拥有的汽车到展台，按 F 乘汽车梯下楼，按 P 回住宅。' : '选好以后：步行时车会停到你身边的路上，走过去按 F 上车；开车时按 F 下车。'}C 打开 / 关闭车库 · Esc 关闭</div>`;
     requestAnimationFrame(() => {const list = el.querySelector('.grid'), cur = list?.querySelector('.cv.cur'); if (list) list.scrollLeft = center && cur ? Math.max(0, cur.offsetLeft - list.offsetLeft - list.clientWidth / 2 + cur.clientWidth / 2) : previousScroll;});
     for (const im of el.querySelectorAll('img[data-th]')) thumb(im.dataset.th).then(u => {im.src = u;}).catch(() => {});
@@ -351,6 +357,8 @@ ${c.bike ? '<div class="stat"><span>速度</span>' + bar(8.6, 40) + '</div><div 
   box.addEventListener('click', async e => {
     if (e.target === box) {toggle(false); return;}
     const b = e.target.closest('button'); if (!b) return;
+    if(b.dataset.tune){ctx.carmodUI?.open(G.cur);return;}
+    if(b.dataset.race){ctx.cityRace?.open();return;}
     if (b.dataset.page) {const list = box.querySelector('.grid'); list.scrollBy({left: Number(b.dataset.page) * list.clientWidth * .85, behavior: 'smooth'}); return;}
     if (b.dataset.cm && ctx.carmodUI) {msg = await ctx.carmodUI.click(b.dataset.cm, G.cur) || ''; render(); return;}   // 玩法设计 12-05：改装件（mycar.js）
     if (b.dataset.buy) {const r = buy(b.dataset.buy), c = byId(b.dataset.buy); msg = r === 'ok' ? `买下了 ${c.n}！点「选用」开走` : r === 'money' ? `钱不够：${c.n} 要 ¥${c.price}，钱包 ¥${W.money}。开网约车、送外卖、做任务能挣钱` : ''; render();}
@@ -408,7 +416,7 @@ ${c.bike ? '<div class="stat"><span>速度</span>' + bar(8.6, 40) + '</div><div 
   }
   addEventListener('keydown', e => {
     if (/^(INPUT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) return;   // 玩法设计 12-06：在输入框里打字（地图搜索、改店名）别开车库
-    if (ctx.skyLifts?.busy) return;
+    if (ctx.skyLifts?.busy||ctx.cityRace?.active||ctx.carmodUI?.visible) return;
     if (e.code === 'KeyC' && !e.ctrlKey && !e.metaKey) {toggle(); return;}
     if (e.code === 'Escape' && gOpen) {toggle(false); return;}
     if (gOpen || busy()) return;
@@ -450,5 +458,5 @@ ${c.bike ? '<div class="stat"><span>速度</span>' + bar(8.6, 40) + '</div><div 
     Object.assign(S,{pitch:0,roll:0,vy:0,steer:0,v:0});
     api.enterDrive();
   }
-  return {hasPassenger, arriveByLift, departByLift, CAT, G, byId, equip, buy, unlock, toggle, use, callCar, enter, exit, pressDrive, busy, model, get open() {return gOpen;}};
+  return {refresh:()=>{if(gOpen)render()},hasPassenger, arriveByLift, departByLift, CAT, G, byId, equip, buy, unlock, toggle, use, callCar, enter, exit, pressDrive, busy, model, get open() {return gOpen;}};
 }

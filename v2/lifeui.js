@@ -13,6 +13,7 @@ import {mini} from './scene_icons.js?v=969';
 // 状态变了请 ctx.emit('life')，开着的页面会重画。
 // 摆放模式也能单独调：xmUI.placeMode({home, item, onPlace(spot), onCancel()}) → {close()}
 import {LIFE_ART} from './ui_art.js?v=969';
+import {parts} from './vehicle_tune.js?v=969';
 import {renoHTML, renoClick, renoReset} from './decor_shop.js?v=969';   // 生图建模 12-11：「装修」「家电」页签（金尚小区）
 const xmUI = window.xmUI = window.xmUI || {};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -64,11 +65,14 @@ export function shopHTML() {
   }
   if (tab === 'reno' || tab === 'appl' || tab === 'pet') return top + `<div class="xl-tabs">${TABS.map(([k, n, e]) => `<button data-xl="tab:${k}" class="${tab === k ? 'on' : ''}"><i>${mini('../assets/ui/life/tab_'+k+'.png',23)}</i>${n}</button>`).join('')}</div>${msgHTML()}` + renoHTML(tab);
   const list = ITEMS().filter(o => tabOf(o) === tab);
+  const cm=C()?.carmodUI,car=C()?.garage?.byId(C()?.garage?.G.cur);
   return top + `<div class="xl-tabs">${TABS.map(([k, n, e]) => `<button data-xl="tab:${k}" class="${tab === k ? 'on' : ''}"><i>${mini('../assets/ui/life/tab_'+k+'.png',23)}</i>${n}</button>`).join('')}</div>${msgHTML()}
-<div class="xl-grid">${list.map(o => {const inC = cart.find(x => x.id === o.id);
-    const meta = o.size ? `${o.size[0]}×${o.size[1]} 格` : o.mins ? `${o.mins} 分钟` : o.kind === 'car' ? {paint: '车漆', wheel: '轮毂', sticker: '贴纸', spoiler: '尾翼', roof: '行李架'}[o.slot] || '' : '';
+${tab==='car'&&car?'<button class="xl-buy" style="margin:0 0 12px" data-xl="trycar">配件商城 · 3D 试装 · '+esc(car.n)+'</button>':''}
+<div class="xl-grid">${list.map(o => {const reason=o.kind==='car'&&cm?.can(car?.id,o.id);const inC = cart.find(x => x.id === o.id);
+    const meta = o.size ? `${o.size[0]}×${o.size[1]} 格` : o.mins ? `${o.mins} 分钟` : o.kind === 'car' ? parts.find(a=>a[0]===o.slot)?.[1] || '' : '';
     return `<div class="xl-it">${icon(o)}<b>${esc(o.n)}</b><small>${esc(o.d)}</small><div class="pf"><span class="pr">${yuan(o.p)}</span>${meta ? `<span class="mt">${esc(meta)}</span>` : ''}</div>
-<button class="add${inC ? ' in' : ''}" data-xl="add:${o.id}">${inC ? `已加 ${inC.qty} · 再加` : '加入购物车'}</button></div>`;}).join('') || '<div class="card tip">这一类还没上架</div>'}</div>`;
+${o.kind==='car'?'<button class="add" style="margin-bottom:4px;background:#212e43;color:white" data-xl="trycar:'+o.id+'">'+(reason?'查看适用车型':'上车试装')+'</button>':''}
+<button ${reason?'disabled title="'+esc(reason)+'"':''} class="add${inC ? ' in' : ''}" data-xl="add:${o.id}">${reason?'当前车型不适用':inC ? `已加 ${inC.qty} · 再加` : '加入购物车'}</button></div>`;}).join('') || '<div class="card tip">这一类还没上架</div>'}</div>`;
 }
 function shopClick(k, a, b) {
   if (k === 'tab') {tab = a; msg = null; rerender(); scrollTop(); return;}
@@ -259,6 +263,7 @@ function bizClick(k, a, b) {
 export const LIFE_PAGES = {eshop: {title: '网购', html: shopHTML}, decor: {title: '家居', html: decorHTML}, biz: {title: '我的店', html: bizHTML}};
 export function lifeClick(s) {
   const [k, a, b] = s.split(':');
+  if(k==='trycar'){C()?.carmodUI?.open(C().garage.G.cur,a);return;}
   if (k.startsWith('dk')) renoClick(k, a, b);
   else if (['tab', 'cart', 'add', 'qty', 'order'].includes(k)) shopClick(k, a, b);
   else if (['goshop', 'stow', 'place'].includes(k)) decorClick(k, a);

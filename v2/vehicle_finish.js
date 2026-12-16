@@ -25,6 +25,15 @@ function lensCoordinates(T,g) {
   g.setAttribute('aLens',buf);
 }
 
+// 在门板扇动前记录车体坐标，花纹跟随车门，车身转向时也保持连续。
+function bodyCoordinates(T,root,o){
+  let g=o.geometry;
+  if(g.getAttribute('aCoach'))return;
+  const pos=g.attributes.position,mat=root.matrixWorld.clone().invert().multiply(o.matrixWorld);
+  const a=new T.BufferAttribute(new Float32Array(pos.count*3),3),v=new T.Vector3();
+  for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i).applyMatrix4(mat);a.setXYZ(i,v.x,v.y,v.z)}
+  g.setAttribute('aCoach',a);
+}
 const COAT=`
   vec3 cEye=normalize(vViewPosition);
   vec3 cSky=inverseTransformDirection(reflect(-cEye,normal),viewMatrix);
@@ -52,6 +61,22 @@ const COAT=`
   if(uCarPart<1.5){
     // 直接取当前改装漆，避免换漆后残留旧色。夜间蓝调天空不盖掉原色。
     vec3 cTint=diffuseColor.rgb;
+    if(uFinish.x>.5){
+      vec3 sunset=mix(vec3(.091,.021,.45),vec3(.90,.028,.142),smoothstep(-1.84,.32,vCoach.z));
+      sunset=mix(sunset,vec3(1.,.21,.018),smoothstep(-.26,1.46,vCoach.z));
+      outgoingLight*=clamp((sunset+.018)/(cTint+.018),.03,3.);
+      outgoingLight+=sunset*(.36+.18*cAbove);cTint=sunset;
+    }
+    if(uFinish.w>.5&&uRoof>.5){
+      float weave=step(.5,fract((vCoach.z+vCoach.x)*47.));
+      outgoingLight=vec3(.022,.030,.045)+(.033+.029*weave)*cGlint;cTint=vec3(.02);
+    }
+    if(uFinish.y>.5){
+      float hip=abs(vCoach.y-.53+.12*vCoach.z+.065*sin(vCoach.z*3.));
+      float lineDist=mix(abs(abs(vCoach.x)-.202),hip,step(.58,abs(vCoach.x)));
+      float mark=max(1.-smoothstep(.044,.057,lineDist),1.-smoothstep(.007,.013,abs(lineDist-.085)));
+      outgoingLight=mix(outgoingLight,vec3(1.,.89,.68)*(.54+.46*cAbove),mark*.92);
+    }
     outgoingLight=outgoingLight*mix(.91,.82,cN)
       + cTint*(.036+.276*cN+.089*cAbove)
       + (.05+.38*cF+.055*cN+.05*uCarWet)*cGlint
@@ -80,50 +105,59 @@ const LAMP=`
   float cLens=abs(dot(normalize(vViewPosition),normal));
   float cFace=.4+.6*cLens;
   if (uCarPart>4.5) {
-    float signalGain=.19+.68*cN+1.01*uCarBrake+.46*uCarFlash;
+    float signalGain=.51+1.2*cN+2.7*uCarBrake+.68*uCarFlash;
     vec3 housing=vec3(.095,.002,.003)*(.66+.45*cMold);
     float cTrack=abs(cUV.y-.51-.19*cUV.x);
     float cLine=1.-smoothstep(.032,.095,cTrack);
     float cSplit=1.-smoothstep(.017,.056,abs(cUV.y-.3-.18*cUV.x));
     vec3 leds=vec3(1.,.012,.003)*(.012+.094*cMold+.64*cGuide+.33*cSplit)*cFlutes;
     outgoingLight=cFace*(housing+leds*signalGain)
-      + vec3(.521,.128,.043)*cLine*(.21+cN*.55+uCarBrake*1.28);
+      + vec3(1.,.096,.024)*cLine*(.38+cN*1.35+uCarBrake*1.58);
+    outgoingLight+=vec3(1.,.038,.013)*(.22+cN*.39+uCarBrake)*cMold;
   } else {
     outgoingLight=vec3(.21,.29,.37)*(.53+.32*cMold)
-      + vec3(1.,.97,.849)*(.15+.67*cN+uCarFlash)*(.24+cGuide+.31*cMold)*cFace*cFlutes;
+      + vec3(1.,.97,.849)*(.33+.95*cN+uCarFlash)*(.24+cGuide+.31*cMold)*cFace*cFlutes;
+    float dl=1.-smoothstep(.046,.124,abs(cUV.y-.68-.12*cUV.x));
+    float cells=step(.18,fract(4.*cUV.x-cUV.y*.35))*smoothstep(.09,.21,cUV.y)*(1.-smoothstep(.42,.53,cUV.y));
+    if(uFinish.z>.5)outgoingLight=vec3(.042,.46,.91)+vec3(.52,2.4,3.4)*(.18+dl+cells)*(.91+cN+uCarFlash);
+    else outgoingLight+=vec3(.69,.91,1.)*dl*(.54+cN);
   }
 `;
 
 export function vehicleFinish(ctx) {
+  let root=null;
   const installed=new WeakSet();
-  const state={uCarSun:{value:new ctx.THREE.Vector3(0,1,0)},uRoadSky:{value:null},uRoadTime:{value:0},uCarNight:ctx.U.uNight,uCarBrake:{value:0},uCarFlash:{value:0},uCarWet:{value:0}};
+  const state={uFinish:{value:new ctx.THREE.Vector4()},uCarSun:{value:new ctx.THREE.Vector3(0,1,0)},uRoadSky:{value:null},uRoadTime:{value:0},uCarNight:ctx.U.uNight,uCarBrake:{value:0},uCarFlash:{value:0},uCarWet:{value:0}};
   function setup(m) {
     state.uCarBrake.value=state.uCarFlash.value=0;
+    root=m?.group;
     if(classic || !m)return;
+    root.updateWorldMatrix(true,true);
     m.group.traverse(o=>{
       const mat=o.isMesh&&o.material;
       if(!mat?.isMeshStandardMaterial)return;
       const type=profiles.get(mat.name);if(!type)return;
       const lamp=type===4||type===5;
-      if(lamp)lensCoordinates(ctx.THREE,o.geometry);
+      if(lamp)lensCoordinates(ctx.THREE,o.geometry);else if(type===1)bodyCoordinates(ctx.THREE,root,o);
       if(installed.has(mat))return;
       installed.add(mat);
       const prev=mat.onBeforeCompile,key=mat.customProgramCacheKey();
       mat.onBeforeCompile=function(s,r) {
         prev.call(this,s,r);
-        Object.assign(s.uniforms,state,{uCarPart:{value:type}});
-        if(!lamp)s.vertexShader='varying vec2 vAutoXZ;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vAutoXZ=position.xy;');
+        Object.assign(s.uniforms,state,{uCarPart:{value:type},uRoof:{value:+(mat.name==='c_roof')}});
+        if(!lamp)s.vertexShader=(type===1?'attribute vec3 aCoach;':'')+'varying vec3 vCoach;varying vec2 vAutoXZ;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vAutoXZ=position.xy;vCoach='+(type===1?'aCoach':'position')+';');
         if(lamp)s.vertexShader='attribute vec2 aLens; varying vec2 vLens;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vLens=aLens;');
-        s.fragmentShader='uniform sampler2D uRoadSky;uniform vec3 uCarSun;uniform float uRoadTime,uCarNight,uCarPart,uCarBrake,uCarFlash,uCarWet;\n'+
-          (lamp?'varying vec2 vLens;\n':'varying vec2 vAutoXZ;\n')+
+        s.fragmentShader='uniform vec4 uFinish; uniform float uRoof; uniform sampler2D uRoadSky;uniform vec3 uCarSun;uniform float uRoadTime,uCarNight,uCarPart,uCarBrake,uCarFlash,uCarWet;\n'+
+          (lamp?'varying vec2 vLens;\n':'varying vec3 vCoach;varying vec2 vAutoXZ;\n')+
           s.fragmentShader.replace('#include <opaque_fragment>',(lamp?LAMP:COAT)+'\n#include <opaque_fragment>');
       };
-      mat.customProgramCacheKey=()=>key+(lamp?'|车灯1':'|车漆1');
+      mat.customProgramCacheKey=()=>key+(lamp?'|车灯2':type===1?'|车漆2':'|饰面2');
       mat.needsUpdate=true;
     });
   }
   function update(dt,on){
     if(classic)return;
+    const k=root?.userData.kit;state.uFinish.value.set(+!!k?.gradient,+!!k?.stripe,+!!k?.ice,+!!k?.carbon);
     state.uCarBrake.value+=((on?1:0)-state.uCarBrake.value)*Math.min(1,dt*22);
     state.uCarWet.value=ctx.weather?.wet||0;
     if(ctx.look)state.uCarSun.value.copy(ctx.look.sunDir);

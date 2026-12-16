@@ -191,7 +191,8 @@ export async function makeDrive(ctx) {
     const energyBlocked = service.held||ctx.vehicleEnergy && !ctx.vehicleEnergy.canDrive();
     if (dt > 0 && S.on && !energyBlocked&&!holding) stuckCheck(dt, up, dn);
     // 油门、刹车、倒车
-    const MAX=V.MAX*(wear?.vmax??1),ACC=V.ACC*(wear?.accel??1),BRK=V.BRK;
+    const tune=veh==='car'&&mdl?.vehicleId?ctx.carmodUI?.stats(mdl.vehicleId):null;
+    const MAX=(tune?.MAX??V.MAX)*(wear?.vmax??1),ACC=(tune?.ACC??V.ACC)*(wear?.accel??1),BRK=tune?.BRK??V.BRK;
     if (up) S.v += (S.v < 0 ? BRK : ACC * (1 - Math.max(0, S.v) / MAX)) * dt;
     else if (dn) S.v -= (S.v > 0 ? BRK : 4) * dt;
     else S.v -= Math.sign(S.v) * Math.min(Math.abs(S.v), 2.2 * dt);
@@ -199,7 +200,7 @@ export async function makeDrive(ctx) {
     S.v = Math.max(veh === 'bike' ? -2 : -7, Math.min(MAX, S.v));
     if (energyBlocked||holding) S.v = 0;
     // 转向：速度越快打得越小
-    const tgt = (lf ? 1 : 0) - (rt ? 1 : 0), maxS = .55*(wear?.turn??1)*(V.steer || 1) / (1 + Math.abs(S.v) * .06);
+    const tgt = (lf ? 1 : 0) - (rt ? 1 : 0), maxS = .55*(wear?.turn??1)*(tune?.steer || V.steer || 1)*(1-(1-(tune?.wetGrip??1))*(ctx.weather?.wet||0)) / (1 + Math.abs(S.v) * .06);
     S.steer += (tgt * maxS - S.steer) * Math.min(1, dt * 6);
     const yawRate = S.v * Math.tan(S.steer) / V.wb * (hb ? 1.4 : 1);
     const nyaw = S.yaw + yawRate * dt;

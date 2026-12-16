@@ -16,7 +16,8 @@
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as THREE from 'three';
 
-export const PAINT = {paint_pearl: '#e9e6df', paint_ocean: '#1f6fb2', paint_black: '#1b1c1e', paint_champagne: '#b9a37c'};
+import {rebuildKit,dressCockpit} from './car_bodykit.js?v=969';
+export const PAINT = {paint_citrus:'#ee5711',paint_sunset:'#df4c32',paint_pearl: '#e9e6df', paint_ocean: '#1f6fb2', paint_black: '#1b1c1e', paint_champagne: '#b9a37c'};
 const FILE = {wheel_silver: 'carmod_wheel_silver', wheel_bronze: 'carmod_wheel_bronze', sticker_egret: 'carmod_sticker_egret', spoiler_carbon: 'carmod_spoiler_carbon'};
 const GL = new GLTFLoader(), cache = {};
 const load = id => cache[id] || (cache[id] = GL.loadAsync(`../assets/bld/${FILE[id]}.glb?v=969`).then(g => {g.scene.traverse(o => {if (o.isMesh) {o.castShadow = true; o.material.userData.toy = true; if (/mod_(silver|bronze|nut)/.test(o.material.name)) {o.material.metalness = .45; o.material.roughness = .3;} if (/sticker/.test(o.material.name)) {o.material.side = THREE.DoubleSide; o.material.polygonOffset = true; o.material.polygonOffsetFactor = -2; o.castShadow = false;}}}); return g.scene;}));
@@ -27,7 +28,8 @@ const carKey = (car, root) => {const s = (car && car.src) || (root && root.userD
 // 总策划 12-05：警车、出租车是工作用车，不让改；越野车和皮卡不装尾翼
 const NO_MOD = {car_police: '警车是工作用车，不能改装', car_taxi: '出租车是工作用车，不能改装', car_taxi_st: '出租车是工作用车，不能改装'};
 const NO_SPOILER = new Set(['car_offroad', 'car_benz_g', 'car_pickup']);
-function stateOf(root) {return root.userData.carmod || (root.userData.carmod = {cur: {paint: null, wheel: null, sticker: null, spoiler: null}, paint: [], rims: [], added: {wheel: [], sticker: [], spoiler: []}});}
+const applied=new WeakMap();
+function stateOf(root) {if(!applied.has(root))applied.set(root,{cur: {paint: null, wheel: null, sticker: null, spoiler: null}, paint: [], rims: [], added: {wheel: [], sticker: [], spoiler: []}});return applied.get(root);}
 // 车在自己坐标里的尺寸（不管车现在摆在世界哪儿、朝哪边）
 function measure(root) {
   root.updateMatrixWorld(true); const inv = root.matrixWorld.clone().invert(), b = new THREE.Box3(), tmp = new THREE.Box3(), m4 = new THREE.Matrix4();
@@ -148,10 +150,12 @@ export async function applyMod(car, mod = {}) {
   if (NO_MOD[key]) return {...S.cur, blocked: NO_MOD[key]};   // 工作用车：一样都不动，返回原因给界面提示
   if ('paint' in mod) S.cur.paint = setPaint(root, S, mod.paint);
   if ('wheel' in mod) S.cur.wheel = await setWheel(root, S, mod.wheel);
-  if ('sticker' in mod) S.cur.sticker = await setSticker(root, S, mod.sticker);
+  if ('sticker' in mod) {S.cur.sticker = await setSticker(root, S, mod.sticker);if(mod.sticker==='sticker_surf')S.cur.sticker=mod.sticker;}
   if ('spoiler' in mod) S.cur.spoiler = await setSpoiler(root, S, mod.spoiler, key);
+  for(const [slot,v] of Object.entries(mod))if(!['paint','wheel','sticker','spoiler'].includes(slot))S.cur[slot]=v;
+  rebuildKit(car,S.cur);dressCockpit(car,S.cur);
   return {...S.cur};
 }
 export async function clear(car) {return applyMod(car, {paint: null, wheel: null, sticker: null, spoiler: null});}
 export const canMod = car => {const r = rootOf(car), k = carKey(car, r); return NO_MOD[k] ? {ok: false, why: NO_MOD[k]} : {ok: true, spoiler: !NO_SPOILER.has(k)};};
-export const current = car => {const r = rootOf(car); return r && r.userData.carmod ? {...r.userData.carmod.cur} : {paint: null, wheel: null, sticker: null, spoiler: null};};
+export const current = car => {const r = rootOf(car); return r && applied.has(r) ? {...applied.get(r).cur} : {paint: null, wheel: null, sticker: null, spoiler: null};};

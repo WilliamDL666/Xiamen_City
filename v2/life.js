@@ -116,6 +116,10 @@ export async function makeLife(ctx) {
   // ---- 买 ----
   function onBuy(item) {
     const o = ALL[item.id] || item, qty = Math.max(1, item.qty | 0 || 1), cost = (o.p || 0) * qty;
+    if(o.kind==='car'){
+      const reason=ctx.carmodUI?.can(ctx.garage?.G.cur,o.id);
+      if(reason)return reason+'，请先在车库换车';
+    }
     const W = ctx.wallet; if (!W || !W.spend(cost, `网购 · ${o.n}${qty > 1 ? ' × ' + qty : ''}`)) return `钱不够：${o.n} 要 ¥${cost}，手里只有 ¥${W ? W.money : 0}`;
     if (o.kind === 'sea') {const SE = ctx.sea; if (!SE) {W.add(cost); return '码头还没准备好，钱退回了';} SE.addVoucher(o.id, qty); emit();
       toast('海上体验券到手', `${o.n}${qty > 1 ? ' × ' + qty : ''} · 去海上世界游艇码头栈桥口按 F 用券`); return true;}
