@@ -1,3 +1,4 @@
+import {scoreFlash} from './score_flash.js?v=969';
 // 两种运动共享键盘、摇杆、休息与结算。球场按需构建，结束即释放，不改城市存档中的外观。
 import { makeBasket } from './court_basket.js?v=969';
 import { makeShuttle } from './court_shuttle.js?v=969';
@@ -88,6 +89,7 @@ export function openCourt(ctx, h, finish, record) {
   host.id = 'xm-court';
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = layout;
+  const points = scoreFlash(root);
   document.body.append(host);
   const find = (s) => root.querySelector(s),
     card = find('.card'),
@@ -131,6 +133,7 @@ export function openCourt(ctx, h, finish, record) {
     read();
   }
   function clear() {
+    points.close();
     reset();
     session?.close();
     session = null;
@@ -201,6 +204,7 @@ export function openCourt(ctx, h, finish, record) {
     overlay.hidden = true;
   }
   function pause(result = false) {
+    points.close();
     if (phase !== 'play') return;
     phase = result ? 'result' : 'pause';
     reset();
@@ -329,6 +333,7 @@ export function openCourt(ctx, h, finish, record) {
     const m = session.m;
     for (let left = Math.min(0.1, dt); left > 0; left -= 1 / 60) m.step(Math.min(left, 1 / 60), dir);
     session.draw(dt);
+    points.update(m);
     hud();
     if (m.end) pause(true);
   }

@@ -1,3 +1,4 @@
+import {scoreFlash} from './score_flash.js?v=969';
 import {matchAudio} from './football_audio.js?v=969';
 import {squads} from './football_players.js?v=969';
 import {venue} from './football_pitch.js?v=969';
@@ -198,6 +199,7 @@ export function football(ctx, pitch, done) {
     r = host.attachShadow({ mode: 'open' });
   host.id = 'xm-match';
   r.innerHTML = layout;
+  const points = scoreFlash(r);
   const hide=document.createElement('style');
   hide.textContent='body.xsport #toast{visibility:hidden!important}';
   document.head.append(hide);
@@ -305,6 +307,7 @@ export function football(ctx, pitch, done) {
     if (closed) return;
     closed = true;
     abort.abort();
+    points.close();
     view.close();
     host.remove();hide.remove();
     ctx.cutscene = null;
@@ -372,6 +375,7 @@ export function football(ctx, pitch, done) {
     }
     if(m.owner?.team!==0||m.celebration)charge=null;
     sound.step(m);
+    points.update(m);
     view.draw(Math.min(delta, 0.2),input,wide,charge);
     if (m.time < hudAt || m.time - hudAt > 0.075 || m.end) {
       update();
