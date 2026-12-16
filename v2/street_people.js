@@ -1,10 +1,10 @@
 // 路人沿用原来的行走路径与远景实例。近景独立骨骼，衣服、脸型和头发取自玩家捏脸目录。
-import {impactPose} from './pedestrian_impact.js?v=963';
-import {figureMaterial,sharedFaces,streetTwin} from './street_twin.js?v=963';
-import {makeAvatarParts,randomLook} from './avatar_parts.js?v=963';
-import {pose,oldAvatar} from './avatar_rig.js?v=963';
-import {handProp,placeProp,holdUmbrella,textTarget,button,installPanelStyles,unlocked} from './people_props.js?v=963';
-import {outdoorShopEntries} from './nearby_shops.js?v=963';
+import {impactPose} from './pedestrian_impact.js?v=964';
+import {figureMaterial,sharedFaces,streetTwin} from './street_twin.js?v=964';
+import {makeAvatarParts,randomLook} from './avatar_parts.js?v=964';
+import {pose,oldAvatar} from './avatar_rig.js?v=964';
+import {handProp,placeProp,holdUmbrella,textTarget,button,installPanelStyles,unlocked} from './people_props.js?v=964';
+import {outdoorShopEntries} from './nearby_shops.js?v=964';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const STORE='xm.streetFriends.1';

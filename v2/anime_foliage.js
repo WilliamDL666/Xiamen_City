@@ -1,4 +1,4 @@
-import {plazaTree} from './xmu_grounds.js?v=963';
+import {plazaTree} from './xmu_grounds.js?v=964';
 // 城市绿地的中远景树丛。只在现有绿地内补树冠，不修改任何道路、地块或碰撞。
 // 所有街区共用一次实例绘制。按街区闲时取样，原始数据卸载后缓存可一并释放。
 export function cityGroves(ctx, leaves) {
@@ -42,7 +42,7 @@ export function cityGroves(ctx, leaves) {
       if(b[0]>x0+span || b[1]>z0+span || b[2]<x0 || b[3]<z0) continue;
       paint([pl.rings],pl.ch==='grass'?'#920000':'#000');
     }
-    for(const mask of [green.track,green.pitch,green.sand,d.water,d.car,d.side,d.foot]) paint(mask);
+    for(const mask of [green.track,green.pitch,green.sand,d.water?.map(([,rings])=>rings),d.car,d.side,d.foot]) paint(mask);
     paint((d.b||[]).map(b=>[b.p]));
     g.fillStyle='#000';
     for(const t of d.t||[]) g.fillRect(t[0]-3,t[1]-3,6,6);

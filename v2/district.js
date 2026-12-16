@@ -183,6 +183,8 @@ export const seaside=[
    cat:'城区',desc:'沿草坪去看鸽舍。小步靠近，等鸽子从屋前飞过，顺着花径去湖边。'},
  {id:'pearlTower',markerOnly:true,tag:'塔',title:'狐尾山 · 海上明珠塔',x:-1010.4,z:-4585.1,w:1,d:1,dz:0,yaw:-3.02,
    cat:'城区',desc:'沿气象台路到山顶，抬头看浅绿色玻璃向上展开，入夜再从湖边远望。'},
+ {id:'northview',markerOnly:true,tag:'园',title:'湖里公园 · 游船码头',x:1080.66,z:-7009.12,w:1,d:1,dz:0,yaw:2.64,
+   cat:'城区',desc:'沿木栈道看湖上游船和红瓦双亭，从南侧小桥走上环湖路。'},
  {id:'hulimemory',markerOnly:true,tag:'馆',title:'兴隆路 · 厦门经济特区纪念馆',x:240,z:-7567,w:1,d:1,dz:0,yaw:Math.PI,
    cat:'城区',desc:'穿过弧墙，左转沿白色展厅外墙看院子里的鹭江号。'},
  {id:'shapoweiBank',markerOnly:true,tag:'埠',title:'沙坡尾 · 避风坞东岸',x:-737.78,z:114.16,w:1,d:1,dz:0,yaw:-.8725273,

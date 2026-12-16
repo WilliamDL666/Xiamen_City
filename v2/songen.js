@@ -1,6 +1,6 @@
 // 一主四从，四坡锥顶、四角楼和柱架。依据厦大建院嘉庚楼群记录及用户 09 / 10 / 12 / 15 / 18 图。
 // https://archt.xmu.edu.cn/info/1013/12943.htm
-import {masonry} from './coast_batch.js?v=963';
+import {masonry} from './coast_batch.js?v=964';
 const pi=Math.PI,granite='#e5dacf',white='#fff4df',frame='#f9ecda',seam='#ad9387',gray='#928984',
   brick='#963e35',dark='#462e2a',tile='#be4836',ridge='#e46543',jade='#3a858c',shadow='#466784',
   cap='#efc692',lit='#ffda8f',stone='#cbb7a8';
