@@ -207,8 +207,9 @@ xmUI.placeMode = function ({home, item, onPlace, onCancel}) {
 };
 
 // ================= 我的店 =================
-const BIZ = {milktea: {n: '奶茶店', e: '🧋', c1: '#ffd6a8', c2: '#f08a4b', job: '奶茶店打工'}, bbq: {n: '烤串摊', e: '🍢', c1: '#ffcf9e', c2: '#d9542c', job: '烤串摊打工'}, noodle: {n: '沙茶面店', e: '🍜', c1: '#ffe0a0', c2: '#c97a1c', job: '沙茶面后厨打工'}};
+const BIZ = {cart: {n: '四果汤小摊', e: '🍧', c1: '#ffe3ea', c2: '#e0708c', job: ''}, milktea: {n: '奶茶店', e: '🧋', c1: '#ffd6a8', c2: '#f08a4b', job: '奶茶店打工'}, bbq: {n: '烤串摊', e: '🍢', c1: '#ffcf9e', c2: '#d9542c', job: '烤串摊打工'}, noodle: {n: '沙茶面店', e: '🍜', c1: '#ffe0a0', c2: '#c97a1c', job: '沙茶面后厨打工'}};
 function businessIcon(id,m) {
+  if (id === 'cart') return '<img src="../assets/ui/food_hd/sgt.webp" width="46" height="46" style="object-fit:contain;max-width:100%;max-height:100%" alt="">';
   const k = {milktea:'milktea',bbq:'skewer',noodle:'noodle'}[id];
   return k ? '<img src="../assets/ui/work/work_'+k+'.webp" width="46" height="46" style="object-fit:contain;max-width:100%;max-height:100%" alt="">' : m.e;
 }
@@ -219,17 +220,17 @@ export function bizHTML() {
   const B = DATA.biz;
   if (bizSel && B[bizSel]) return bizDetail(bizSel, B[bizSel], bizSt(bizSel));
   let tot = 0, nOwn = 0; for (const id in B) {const s = bizSt(id); if (s.owned) {nOwn++; tot += s.today && s.today.income != null ? s.today.income : s.income || 0;}}
-  let h = `<div class="xl-top biz"><div><small>我的店 · 当老板</small><b>${nOwn ? `今天营业额 ${yuan(tot)}` : '还没有自己的店'}</b><span>${nOwn ? `${nOwn} 家店在营业 · 每天早上到账` : '打工到 Lv5，就能把那家店盘下来'}</span></div><span class="xl-em">🏪</span></div>${msgHTML()}`;
+  let h = `<div class="xl-top biz"><div><small>我的店 · 当老板</small><b>${nOwn ? `今天营业额 ${yuan(tot)}` : '还没有自己的店'}</b><span>${nOwn ? `${nOwn} 家店在营业 · 每天早上到账` : '先摆个小摊，打工到 Lv3 再盘大店'}</span></div><span class="xl-em">🏪</span></div>${msgHTML()}`;
   for (const id in B) {const b = B[id], s = bizSt(id), m = BIZ[id] || {n: id, e: '🏪', c1: '#eee', c2: '#999'};
     h += `<button class="xl-shop${s.owned ? ' own' : ''}" data-xl="bsel:${id}" style="--c1:${m.c1};--c2:${m.c2}"><span class="pic">${businessIcon(id,m)}</span><div class="n"><b>${m.n}</b>
-<small>${s.owned ? `第 ${s.level || 0} / ${b.levels.length} 档装修 · 员工 ${(s.staff || []).length} 人` : `盘店 ${yuan(b.buy)}${s.need ? ' · ' + esc(s.need) : s.canBuy === false ? '' : ''}`}</small></div>
+<small>${s.owned ? b.levels.length ? `第 ${s.level || 0} / ${b.levels.length} 档装修 · 员工 ${(s.staff || []).length} 人` : '中山路 · 有人帮你看摊' : `盘店 ${yuan(b.buy)}${s.need && !s.canBuy ? ' · ' + esc(s.need) : s.canBuy === false ? '' : ''}`}</small></div>
 ${s.owned ? `<span class="inc">${s.today && s.today.income != null ? '+' + yuan(s.today.income) : '营业中'}<i>今天</i></span>` : `<span class="xtag${s.canBuy ? ' ok' : ''}">${s.canBuy ? '可以盘下' : '未解锁'}</span>`}<i class="go">›</i></button>`;}
   return h + `<div class="card tip">盘下后每天早上收到营业额；升级装修、雇员工都能让生意更好。</div>`;
 }
 function bizDetail(id, b, s) {
   const m = BIZ[id] || {n: id, e: '🏪', c1: '#eee', c2: '#999'}, lv = s.level || 0, staff = s.staff || [];
   let h = `<button class="xs-link" data-xl="bsel:"><span>‹ 全部店铺</span><i></i></button>
-<div class="xl-bhd" style="--c1:${m.c1};--c2:${m.c2}"><span class="pic">${businessIcon(id,m)}</span><div><small>${s.owned ? '我的店' : '可以盘下的店'}</small><b>${s.owned && s.name ? esc(s.name) : m.n}</b><span>${s.owned ? `开张第 ${s.days || 1} 天 · 第 ${lv} 档装修` : `盘店价 ${yuan(b.buy)}`}</span></div></div>${msgHTML()}`;
+<div class="xl-bhd" style="--c1:${m.c1};--c2:${m.c2}"><span class="pic">${businessIcon(id,m)}</span><div><small>${s.owned ? '我的店' : '可以盘下的店'}</small><b>${s.owned && s.name ? esc(s.name) : m.n}</b><span>${s.owned ? `开张第 ${s.days || 1} 天${b.levels.length ? ` · 第 ${lv} 档装修` : ''}` : `盘店价 ${yuan(b.buy)}`}</span></div></div>${msgHTML()}`;
   // 玩法设计 12-06：改店名（招牌跟着变，最多 8 个字）
   if (s.owned) h += `<div class="card" style="padding:8px 10px"><div style="display:flex;gap:6px;align-items:center;text-align:left"><span style="font-size:12px;opacity:.7;white-space:nowrap">店名</span><input id="xl-bname-${id}" maxlength="8" value="${esc(s.name || '')}" spellcheck="false" style="flex:1;min-width:0;border:1px solid rgba(0,0,0,.15);border-radius:8px;padding:6px 8px;font:inherit"><button class="b1" data-xl="bname:${id}" style="white-space:nowrap">改店名</button></div></div>`;
   if (!s.owned) {
@@ -239,10 +240,10 @@ function bizDetail(id, b, s) {
     const t = s.today || {};
     h += `<div class="card xl-today"><div class="lb">今天进账</div><div class="xl-amt">${t.income != null ? '+' + yuan(t.income) : '—'}<small>${t.rev != null ? '营业额 ' + yuan(t.rev) : '营业额'}</small></div>${t.t ? `<p class="ev${t.pct < 0 ? ' bad' : ''}">📌 ${esc(t.t)}${t.pct ? `<b>${t.pct > 0 ? '+' : ''}${t.pct}%</b>` : ''}</p>` : '<p class="ev">今天风平浪静，照常营业</p>'}</div>`;
   }
-  h += `<div class="lb xl-lb">升级装修 · ${lv} / ${b.levels.length}</div><div class="xl-ups">${b.levels.map((u, i) => {const done = i < lv, next = i === lv && s.owned;
+  if (b.levels.length) h += `<div class="lb xl-lb">升级装修 · ${lv} / ${b.levels.length}</div><div class="xl-ups">${b.levels.map((u, i) => {const done = i < lv, next = i === lv && s.owned;
     return `<div class="xl-up${done ? ' done' : next ? ' next' : ''}"><i class="no">${done ? '✓' : i + 1}</i><div class="n"><b>${esc(u.n)}</b><small>${esc(u.d)} · 每天 +${u.income}%</small></div>
 ${done ? '<span class="ok">已装好</span>' : next ? `<button class="b1" data-xl="bup:${id}">升级 ${yuan(u.p)}</button>` : `<span class="pr">${yuan(u.p)}</span>`}</div>`;}).join('')}</div>`;
-  h += `<div class="lb xl-lb">员工 · ${staff.length} / ${b.staff.length}</div><div class="xl-staff">${b.staff.map((p, k) => {const on = staff.includes(k);
+  if (b.staff.length) h += `<div class="lb xl-lb">员工 · ${staff.length} / ${b.staff.length}</div><div class="xl-staff">${b.staff.map((p, k) => {const on = staff.includes(k);
     return `<div class="xl-st${on ? ' on' : ''}"><span class="av">${mini('../assets/ui/npc/staff_'+(k%3+1)+'.webp',43)}</span><div class="n"><b>${esc(p.n)}</b><small>${esc(p.d)}</small><em>${esc(p.effect)} · 日薪 ${yuan(p.wage)}</em></div>
 ${on ? '<span class="ok">在岗</span>' : s.owned ? `<button class="b1" data-xl="bhire:${id}:${k}">雇用 ${yuan(p.p)}</button>` : `<span class="pr">${yuan(p.p)}</span>`}</div>`;}).join('')}</div>`;
   const rv = s.owned ? (s.reviews || []) : (b.reviews || []).slice(0, 3);

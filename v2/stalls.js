@@ -14,11 +14,11 @@ const LIST = [
   {key: 'stall:zsl_gift', name: '中山路手信铺', sign: '厦门手信', sub: '馅饼 · 鱼皮花生 · 牛轧糖', kind: 1, where: '中山路', at: [-1469.64, -1504.49], face: [-.111, -.994], body: '#2f6fb3', stripe: '#2f6fb3'},
 ];
 
-export function makeStalls(ctx) {
+export function makeStalls(ctx, list = LIST) {   // list：my_cart.js 用同一套车身摆玩家自己的小摊（own: true，不进点单表）
   const {THREE, scene} = ctx, V3 = THREE.Vector3;
   ctx.stalls = ctx.stalls || [];
   const col = c => new THREE.Color(c);
-  for (const S of LIST) {
+  for (const S of list) {
     const [x, z] = S.at, [fx, fz] = S.face, yaw = Math.atan2(fx, fz), y = ctx.ground(x, z);
     const parts = [];
     const box = (w, h, d, c, px, py, pz) => {const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(); g.translate(px, py, pz); paint(g, c); parts.push(g);};
@@ -45,7 +45,7 @@ export function makeStalls(ctx) {
     q.font = '28px "Microsoft YaHei","PingFang SC",sans-serif'; q.fillStyle = '#ffe6c4'; q.fillText(S.sub, 256, 126);
     const sm = new THREE.MeshStandardMaterial({map: ctx.ctex(c, false), emissive: '#ffffff', emissiveMap: ctx.ctex(c, false), emissiveIntensity: .35}); sm.userData.toy = true;
     const sg = mergeGeometries([new THREE.PlaneGeometry(1.9, .6).translate(0, 0, .01), new THREE.PlaneGeometry(1.9, .6).rotateY(Math.PI).translate(0, 0, -.01)]);   // 两面都是正字
-    const sign = new THREE.Mesh(sg, sm); sign.position.set(0, 2.05, .5); root.add(sign);
+    const sign = new THREE.Mesh(sg, sm); sign.position.set(0, 2.05, .5); root.add(sign); if (S.own) Object.assign(S, {root, signMesh: sign, x, y, z, yaw});
     // 柜台上摆一碗真的沙茶面（food3d.js 的模型，读到了才放）
     const bowl = () => {if (S.kind !== 0) return true; if (!ctx.food3d || !ctx.food3d.geoOf) return false; ctx.food3d.geoOf('scm').then(fg => {if (!fg) return; const fm = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .6}); fm.userData.toy = true; const b = new THREE.Mesh(fg, fm); b.position.set(.25, 1.01, .22); root.add(b);}); return true;};
     if (!bowl()) {let n = 0; const t = setInterval(() => {if (bowl() || ++n > 30) clearInterval(t);}, 1000);}
@@ -54,7 +54,7 @@ export function makeStalls(ctx) {
     const coll = {p: c4, bb: [Math.min(...c4.map(p => p[0])), Math.min(...c4.map(p => p[1])), Math.max(...c4.map(p => p[0])), Math.max(...c4.map(p => p[1]))]};
     if (ctx.addColl) ctx.addColl(coll); else ctx.colliders.push(coll);
     // 点单的位置：摊前 1.4 米，半径 2.4 米内按 F
-    ctx.stalls.push({key: S.key, name: S.name, where: S.where, kind: S.kind, x: x + fx * 1.4, z: z + fz * 1.4, r: 2.4, root});
+    if (!S.own) ctx.stalls.push({key: S.key, name: S.name, where: S.where, kind: S.kind, x: x + fx * 1.4, z: z + fz * 1.4, r: 2.4, root});
   }
   return ctx.stalls;
 }
