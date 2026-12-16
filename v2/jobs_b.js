@@ -5,6 +5,8 @@
 // 每桌有耐心条（等领座、等点单、等上菜、等买单时往下掉），掉光了客人生气走掉。考验先做哪件事。
 // 一班 180 秒；结算：每桌 ¥4（随等级涨）+ 小费（耐心剩得越多越多）+ 底薪，交给 jobs.js 的 clockOut。
 // 位置：地编搭好月华沙茶面以后照店里的桌子、出菜窗口对；现在是中山路那栋骑楼门口的占位堂食区（桌椅只在上班时摆出来）。
+import {waiterTray} from './waiter_tray.js';
+import {blip} from './pccommon.js';
 import {makeToy} from './toy.js?v=969';
 
 export async function makeJobsB(ctx) {
@@ -62,9 +64,10 @@ export async function makeJobsB(ctx) {
     const bowl = () => bowlGeo ? new THREE.Mesh(bowlGeo, bowlM) : new THREE.Mesh(new THREE.CylinderGeometry(.14, .09, .1, 14), mat('#f3efe6'));
     // 状态
     let t = 0, served = 0, tips = 0, lost = 0, nextG = 2, carry = [], ready = [], gid = 0;
+    const tray = waiterTray(tables, carry);
     const waitGrp = [];   // 门口等领座的客人
     const hud = !lesson && window.xmUI && xmUI.workHud ? xmUI.workHud({job: W.jobs().find(o => o.id === 'waiter'), rows: [['已服务', '0 桌'], ['小费', '¥0'], ['端着', '—']], left: SHIFT}) : null;
-    const hudSet = () => {const rows = [['已服务', served + ' 桌'], ['小费', '¥' + tips], ['端着', carry.length ? carry.map(c => c + ' 号桌').join('、') : '—'], ['走掉', lost + ' 桌']]; if (hud) hud.set({rows, left: Math.max(0, Math.ceil(SHIFT - t))}); else hudEl.innerHTML = `<b>月华沙茶面 · 服务员</b><br>${rows.map(r => r.join('：')).join('<br>')}<br>还剩 ${Math.max(0, Math.ceil(SHIFT - t))} 秒 · Esc 提前下班`;};
+    const hudSet = () => {const rows = [['已服务', served + ' 桌'], ['小费', '¥' + tips], ['可取餐', ready.length ? ready.join('、')+' 号桌' : '—'], ['端着', carry.length ? carry.map(c => c + ' 号桌').join('、') : '—'], ['走掉', lost + ' 桌']]; if (hud) hud.set({rows, left: Math.max(0, Math.ceil(SHIFT - t))}); else hudEl.innerHTML = `<b>月华沙茶面 · 服务员</b><br>${rows.map(r => r.join('：')).join('<br>')}<br>还剩 ${Math.max(0, Math.ceil(SHIFT - t))} 秒 · Esc 提前下班`;};
     const hudEl = document.createElement('div'); if (!hud && !lesson) {hudEl.className = 'panel'; hudEl.style.cssText = 'position:fixed;right:16px;top:200px;z-index:21;padding:10px 14px;border-radius:14px;background:rgba(255,253,245,.9);font:13px/1.6 "Microsoft YaHei",sans-serif;color:#3a2a20'; document.body.appendChild(hudEl);}
     // 客人：一组 1~3 个 Q 版小人
     function newGroup() {const n = 1 + Math.floor(Math.random() * 3), ppl = []; for (let k = 0; k < n; k++) {const look = {shirt: SHIRTS[Math.floor(Math.random() * SHIRTS.length)], pants: '#3a4a6a', hair: Math.random() < .5 ? '#2a2220' : '#5a3a22'}, av = TOY.chibi(look); av.userData.look = look; av.traverse(o => {if (o.isMesh) o.castShadow = true;});
@@ -93,7 +96,7 @@ export async function makeJobsB(ctx) {
       for (const g of waitGrp.slice()) {g.pat -= (lesson ? 0 : dt) / (PAT.seat * patK); g.bub.userData.draw('领座', g.pat, '#3f7faf'); if (g.pat <= 0) {waitGrp.splice(waitGrp.indexOf(g), 1); dropGroup(g, true); lost++; toast('门口的客人走了', `「${say('waiter', 'cust_angry', '没人领座')}」`);}}
       for (const tb of tables) {
         if (tb.st === 'order') {tb.pat -= (lesson ? 0 : dt) / (PAT.order * patK); tb.bub.userData.draw('点单 ' + tb.no + ' 号', tb.pat, '#c23b2c');}
-        else if (tb.st === 'cook') {tb.t -= dt; tb.pat -= (lesson ? 0 : dt) / (PAT.food * patK); tb.bub.userData.draw('等上菜', tb.pat); if (tb.t <= 0) {tb.st = 'food'; ready.push(tb.no); const b = bowl(); b.position.set(pass[0] + sx * (ready.length - 2) * .3, passY, pass[1] + sz * (ready.length - 2) * .3); b.userData.no = tb.no; root.add(b); tb.passBowl = b;}}
+        else if (tb.st === 'cook') {tb.t -= dt; tb.pat -= (lesson ? 0 : dt) / (PAT.food * patK); tb.bub.userData.draw('等上菜', tb.pat); if (tb.t <= 0) {tb.st = 'food'; ready.push(tb.no); blip(1046,.22,'sine',.04); const b = bowl(); b.position.set(pass[0] + sx * (ready.length - 2) * .3, passY, pass[1] + sz * (ready.length - 2) * .3); b.userData.no = tb.no; root.add(b); tb.passBowl = b;}}
         else if (tb.st === 'food') {tb.pat -= (lesson ? 0 : dt) / (PAT.food * patK); tb.bub.userData.draw('等上菜', tb.pat);}
         else if (tb.st === 'eat') {tb.t -= dt; tb.bub.userData.draw('😋 吃着呢'); if (tb.t <= 0) {tb.st = 'pay'; tb.pat = 1;}}
         else if (tb.st === 'pay') {tb.pat -= (lesson ? 0 : dt) / (PAT.pay * patK); tb.bub.userData.draw('买单 ¥', tb.pat, '#2f7a55');}
@@ -103,16 +106,17 @@ export async function makeJobsB(ctx) {
         const s = Math.min(d, (l.dir < 0 ? 2.4 : 1.5) * dt); a.x += dx / d * s; a.z += dz / d * s; a.y = Y(a.x, a.z); l.av.scale.setScalar(1); l.av.rotation.y = Math.atan2(dx, dz);}
       // F：离谁近、该做什么
       act = null; const P = ctx.__P; if (!P) return;
+      tray.draw(dt,P);
       let best = null, bd = 1.6;
       const cand = (d, a, b, f) => {if (d < bd) {bd = d; best = [a, b, f];}};
       if (waitGrp.length) {const g = waitGrp[0], d = Math.hypot(P.x - door[0], P.z - door[1]); const free = tables.find(x => x.st === 'free'); cand(d - .5, '领座', free ? `带到 ${free.no} 号桌` : '没有空桌了', () => {if (!free) {toast('没有空桌', '先收拾吃完的桌子'); return;} waitGrp.shift(); seatAt(free, g);});}
       for (const tb of tables) {const d = Math.hypot(P.x - tb.x, P.z - tb.z);
-        if (tb.st === 'order') cand(d, `记单 · ${tb.no} 号桌`, tb.order, () => {tb.st = 'cook'; tb.t = lesson ? 1 : 8 + Math.random() * 4; toast(`${tb.no} 号桌下单了`, `「${tb.order}」· 后厨做好会在出菜窗口`);});
-        else if (tb.st === 'food' && carry.includes(tb.no)) cand(d, `上菜 · ${tb.no} 号桌`, '', () => {carry.splice(carry.indexOf(tb.no), 1); tb.st = 'eat'; tb.t = lesson ? 1 : 15 + Math.random() * 5; tb.tip = tb.pat; const b = bowl(); b.position.set(tb.x, tb.top + .01, tb.z); root.add(b); tb.tableBowl = b;});
-        else if (carry.length && ['order', 'cook', 'food', 'eat', 'pay'].includes(tb.st) && !carry.includes(tb.no)) cand(d + .4, `${tb.no} 号桌`, '端的不是这桌的菜', () => {toast('送错桌了', `手上是 ${carry.join('、')} 号桌的`); tb.pat = Math.max(0, tb.pat - .15);});
+        if (tb.st === 'order') cand(d, `记单 · ${tb.no} 号桌`, tb.order, () => {tb.st = 'cook'; blip(490,.08,'triangle',.035); tb.t = lesson ? 1 : 8 + Math.random() * 4; toast(`${tb.no} 号桌下单了`, `「${tb.order}」· 后厨做好会在出菜窗口`);});
+        else if (tb.st === 'food' && carry.includes(tb.no)) cand(d, `上菜 · ${tb.no} 号桌`, '', () => {carry.splice(carry.indexOf(tb.no), 1); blip(742,.13,'sine',.035); tb.st = 'eat'; tb.t = lesson ? 1 : 15 + Math.random() * 5; tb.tip = tb.pat; const b = bowl(); b.position.set(tb.x, tb.top + .01, tb.z); root.add(b); tb.tableBowl = b;});
+        else if (carry.length && tb.st === 'food' && !carry.includes(tb.no)) cand(d + .4, `${tb.no} 号桌`, '端的不是这桌的菜', () => {toast('送错桌了', `手上是 ${carry.join('、')} 号桌的`); tb.pat = Math.max(0, tb.pat - .15);});
         else if (tb.st === 'pay') cand(d, `收钱收桌 · ${tb.no} 号桌`, '', () => {if (lesson) {show(); lesson.pass(); return;} const tip = Math.round(((tb.tip || 0) * .6 + tb.pat * .4) * 3); tips += tip; served++; ctx.emit && ctx.emit('job_unit_live', 'waiter'); toast(`${tb.no} 号桌买单了`, `「${say('waiter', tip >= 2 ? 'cust_happy' : 'cust_meh', '多谢')}」· ${tip ? '小费 ¥' + tip : '没给小费'}`); freeTable(tb, false);});}
       {const d = Math.hypot(P.x - pass[0], P.z - pass[1]); const can = ready.filter(n => !carry.includes(n));
-        if (can.length) cand(d, '取菜', `${can[0]} 号桌的沙茶面${carry.length >= 2 ? '（手上已经端了 2 碗）' : ''}`, () => {if (carry.length >= 2) {toast('端不下了', '一次最多 2 碗'); return;} const no = can[0]; carry.push(no); ready.splice(ready.indexOf(no), 1); const tb = tables.find(x => x.no === no); if (tb && tb.passBowl) {root.remove(tb.passBowl); tb.passBowl = null;}});}
+        if (can.length) cand(d, '取菜', `${can[0]} 号桌的沙茶面${carry.length >= 2 ? '（手上已经端了 2 碗）' : ''}`, () => {if (carry.length >= 2) {toast('端不下了', '一次最多 2 碗'); return;} const no = can[0]; carry.push(no); blip(620,.09,'triangle',.032); ready.splice(ready.indexOf(no), 1); const tb = tables.find(x => x.no === no); if (tb && tb.passBowl) {root.remove(tb.passBowl); tb.passBowl = null;}});}
       if (best) {show(best[0], best[1]); act = best[2];} else show();
       if (lesson) {
         const tb = tables[0], target = tb.st === 'free' ? door : tb.st === 'cook' || (tb.st === 'food' && !carry.length) ? pass : [tb.x,tb.z];
@@ -128,7 +132,7 @@ export async function makeJobsB(ctx) {
     }
     function freeTable(tb, angry) {if (tb.grp) dropGroup(tb.grp, angry); tb.grp = null; tb.st = 'free'; tb.pat = 1; tb.bub.userData.draw(''); if (tb.tableBowl) {root.remove(tb.tableBowl); tb.tableBowl = null;} if (tb.passBowl) {root.remove(tb.passBowl); tb.passBowl = null;} const k = ready.indexOf(tb.no); if (k >= 0) ready.splice(k, 1); const c = carry.indexOf(tb.no); if (c >= 0) carry.splice(c, 1);}
     let ended = false;
-    function end(quit) {if (ended) return; ended = true; ctx.onFrame = (ctx.onFrame || []).filter(f => f !== frame); removeEventListener('keydown', key, true); pr.remove(); hudEl.remove(); if (hud) hud.close(); scene.remove(root);
+    function end(quit) {if (ended) return; ended = true; ctx.onFrame = (ctx.onFrame || []).filter(f => f !== frame); removeEventListener('keydown', key, true); pr.remove(); tray.remove(); hudEl.remove(); if (hud) hud.close(); scene.remove(root);
       const stars = served === 0 ? 1 : lost === 0 && served >= 4 ? 3 : served >= 2 && lost <= 1 ? 2 : 1;
       if (lesson) return;
       done({served, tips, stars, quit});}
