@@ -1,3 +1,5 @@
+import {milkGlass} from './milk_glass.js?v=970';
+import {ribbon,gauge,classicKitchen} from './service_gauge.js?v=970';
 import {grip,badge} from './kitchen_touch.js';
 import {offerKitchenLesson,kitchenAdapter} from './tutorial_native.js?v=970';
 // v2/milktea.js
@@ -98,6 +100,8 @@ export function openMilkTea(opts = {}) {
   root.innerHTML = `<canvas></canvas><div class="end" hidden><div class="card"><div class="cap">厦门 · 奶茶店</div><div class="stars"></div><div class="title">下班了</div><div class="sub"></div><div class="rows"><div><span>底薪</span><b class="r1"></b></div><div><span>提成</span><b class="r2"></b></div><div><span>小费</span><b class="r3"></b></div></div><div class="total"><span>总计</span><b class="rt"></b></div><div class="btns"><button class="again" type="button">再上一个班</button><button class="leave" type="button">下班</button></div></div></div>`;
   document.body.appendChild(root);
   const q = sel => root.querySelector(sel), cv = q('canvas'), ctx = cv.getContext('2d');
+  let glass;
+  if(!classicKitchen)try{glass=milkGlass(opts.THREE||window.__v2?.ctx?.THREE,TEA,TOPPINGS)}catch(e){console.warn('杯子改用插画',e)}
   const fx = makeKitchenFx(cv, {panel: 'milktea'});         // 公用厨房手感包（音效 / 完美 / 飞金币 / 连击）
   // ---- 布局：画布按窗口缩放；操作台在下方约 45% ----
   function fit() {
@@ -690,6 +694,10 @@ export function openMilkTea(opts = {}) {
     }
   }
   function drawCup() {
+    if(glass){
+      try{if(glass.draw(ctx,S,LAY,orderOf(S.cup?.orderId),cupDim()))return}
+      catch(e){console.warn('杯子改用插画',e);glass.dispose();glass=null}
+    }
     if (artReady()) return drawCupArt();
     const c = S.cup; if (!c) return;
     const u = LAY.u, d = cupDim(), cx = c.px, cy = c.py - (S.drag ? 8 * u : 0), w = d.w, h = d.h;
@@ -766,7 +774,7 @@ export function openMilkTea(opts = {}) {
   // ---- 画：订单条（第二阶段：小票变「客人卡」——左边客人头像 + 耐心环，纸用 ui/ticket，特殊订单带图标） ----
   function drawOrders() {
     S.tr = [];
-    const tw = clamp(L.w * .135, 150, 206), th = tw * .6, gx = Math.max(8, L.w * .008);
+    const tw = clamp(L.w * .157, 155, 245), th = tw * .54, gx = Math.max(8, L.w * .008);
     S.orders.forEach((o, i) => {
       o.appear = Math.min(1, o.appear + (S.dt || .016) * 3.4);
       const e = 1 - Math.pow(1 - o.appear, 3), sel = S.sel === o.id;
@@ -781,7 +789,7 @@ export function openMilkTea(opts = {}) {
       const nm = o.tea === 0 && o.top.includes(0) ? '珍珠奶茶' : TEA[o.tea].name;
       txt('#' + o.id, x + tw - 10 - (o.special ? th * .36 : 0), y + th * .15, Math.max(9, th * .08), 'rgba(122,90,55,.5)', 'right', 700);
       ctx.fillStyle = TEA[o.tea].deep; ctx.beginPath(); ctx.arc(tx + 4, y + th * .33, Math.max(4, th * .048), 0, TAU); ctx.fill();
-      txt(nm, tx + 12, y + th * .33, Math.max(11, tw * .078), '#4b3018', 'left', 900);
+      txt(nm, tx + 12, y + th * .33, Math.max(11, tw * .069), '#4b3018', 'left', 900);
       txt(CUPS[o.cup].name + ' · ' + SUGAR[o.sugar] + ' · ' + ICE[o.ice], tx, y + th * .53, Math.max(9, tw * .056), INK2, 'left', 600);
       txt(o.top.length ? '小料：' + o.top.map(k => TOPPINGS[k].name).join('、') : '小料：不加', tx, y + th * .68, Math.max(9, tw * .056), INK2, 'left', 600);
       if (o.special === 'delivery') fx.drawDeliveryClock(ctx, x + tw - th * .13, y + th * .84, th * .22, 45 - (S.t - o.born), true);
@@ -941,6 +949,19 @@ export function openMilkTea(opts = {}) {
           Math.abs(error)<=.055?'#187452':'#754525',Math.round(11*u));
       }
     }
+
+    if(!classicKitchen&&!opts.training&&!S.ended&&L.w>740&&L.h>450){
+      const o=orderOf(c?.orderId||S.sel),steps=['选单','取杯','注茶','加料','摇匀','封口','递出'];
+      const i=!o?0:!c?1:c.sealed?6:c.inShaker?4:c.fill<(o.line||.7)-.055?2:
+        c.ice<o.ice||c.sugar<o.sugar||c.top.length<o.top.length?3:c.shake<.6?4:5;
+      ribbon(ctx,L.w/2,LAY.panel.y-72*u,Math.min(580*u,L.w*.7),steps,i);
+      if(c&&!S.drag&&!c.inShaker){
+        const y=LAY.panel.y+30*u,x=LAY.mat.cx;
+        const label=TEA[o?.tea||0].name;
+        txt(label,x,y,14*u,INK);
+        gauge(ctx,x-57*u,y+14*u,114*u,9*u,c.fill,{target:[(o?.line||.7)-.055,(o?.line||.7)+.055],alert:c.fill>(o?.line||.7)+.10});
+      }
+    }
     drawOrders(); drawHud(); drawBanner(); drawTut(); drawFx(); fx.draw(ctx);
   }
   // ---- 输入 ----
@@ -1046,7 +1067,7 @@ export function openMilkTea(opts = {}) {
     closed = true; if (raf) { cancelAnimationFrame(raf); raf = 0; }
     ac.abort();
     if (root.parentNode) root.remove(); if (styleEl.parentNode) styleEl.remove();
-    fx.destroy();
+    glass?.dispose();fx.destroy();
     if (opts.debug) { try { if (window.__mtDbg && window.__mtDbg.S === S) delete window.__mtDbg; } catch (e) {} }
     S.orders.length = 0; S.fx.length = 0; S.cup = null; S.tr = [];
   }
