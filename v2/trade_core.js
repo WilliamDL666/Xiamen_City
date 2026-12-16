@@ -70,21 +70,23 @@ export function makeTradeCore(DATA, raw, seed = 1) {
   const day = m => Math.floor(m / 1440);
   const left = (p, g, d) => {const r = S.stock[place(p).id + '.' + good(g).id]; return R.stock - (r && r.d === d ? r.n : 0);};
   const rotK = (l, now) => {const g = good(l.g); if (!g.rot) return 1; return Math.max(0, 1 - R.rot * Math.max(0, Math.floor((now - l.t) / 1440)));};   // 买来满一天开始掉，每天 25%
+  // 囤货费：一批货放满 3 天以后，每格每天 2 元，卖的时候从货款里扣，扣到 0 为止
+  const heldDays = (l, now) => Math.max(0, Math.floor((now - l.t) / 1440)), holdOf = (l, now) => Math.max(0, heldDays(l, now) - R.holdFree) * R.holdFee * good(l.g).s;
   const usedOf = L => L.reduce((s, l) => s + l.n * good(l.g).s, 0);
   const countOf = (L, g) => L.reduce((s, l) => s + (l.g === good(g).id ? l.n : 0), 0);
   const hold = k => k === 'cart' || k === 'car' ? S[k] : (S.store[k] = S.store[k] || {lots: [], d: 0, owe: 0}).lots;
-  // 同一种货：会坏的按「同一小时进的」并一堆，不会坏的并成一堆，成本取平均
-  function put(L, lot) {const g = good(lot.g), same = L.find(l => l.g === lot.g && l.at === lot.at && (l.b || 0) === (lot.b || 0) && (!g.rot || Math.floor(l.t / 60) === Math.floor(lot.t / 60)));
+  // 同一种货：会坏的按「同一小时进的」并一堆，不会坏的按「同一天进的」并（囤货费要看放了几天），成本取平均
+  function put(L, lot) {const g = good(lot.g), same = L.find(l => l.g === lot.g && l.at === lot.at && (l.b || 0) === (lot.b || 0) && Math.floor(l.t / (g.rot ? 60 : 1440)) === Math.floor(lot.t / (g.rot ? 60 : 1440)));
     if (same) {same.c = (same.c * same.n + lot.c * lot.n) / (same.n + lot.n); same.n += lot.n; same.t = Math.min(same.t, lot.t);} else L.push({...lot});}
   // 取 n 件：先取最旧的
   function take(L, g, n) {const id = good(g).id, out = []; const a = L.filter(l => l.g === id).sort((x, y) => x.t - y.t); for (const l of a) {if (n <= 0) break; const m = Math.min(n, l.n); out.push({...l, n: m}); l.n -= m; n -= m;} for (let i = L.length - 1; i >= 0; i--) if (L[i].n <= 0) L.splice(i, 1); return out;}
 
   // ---- 报价：n 件一件一件算，买一件涨 2%、卖一件跌 2% ----
   function quote(p, g, n, side, now, lots) {
-    const P = pi.get(p), G = gi.get(g), d = day(now); let s = 0, k = 0;
+    const P = pi.get(p), G = gi.get(g), d = day(now); let s = 0, k = 0, fee = 0, days = 0;
     if (side === 'buy') {for (; k < n; k++) s += mid(G, P, d, R.impact * k) * R.buy; return {n, total: Math.ceil(s - 1e-9), raw: s};}
-    const L = lots || [{g: GD[G].id, n, t: now}]; for (const l of L) for (let i = 0; i < l.n && k < n; i++, k++) s += mid(G, P, d, -R.impact * k) * R.sell * rotK(l, now);
-    return {n: k, total: Math.floor(s + 1e-9), raw: s};
+    const L = lots || [{g: GD[G].id, n, t: now}]; for (const l of L) for (let i = 0, h = holdOf(l, now); i < l.n && k < n; i++, k++) {s += mid(G, P, d, -R.impact * k) * R.sell * rotK(l, now); fee += h; days = Math.max(days, heldDays(l, now));}
+    fee = Math.min(fee, Math.floor(s + 1e-9)); s -= fee; return {n: k, total: Math.floor(s + 1e-9), raw: s, fee, days};
   }
   const unit = (p, g, side, now) => mid(gi.get(g), pi.get(p), day(now)) * (side === 'buy' ? R.buy : R.sell);
   // 相对「平时」（基准价 × 地点系数）涨跌多少
@@ -118,10 +120,10 @@ export function makeTradeCore(DATA, raw, seed = 1) {
     const P = place(p), G = good(g), d = day(now); n = Math.floor(n); if (!P || !G || !(n >= 1)) return {ok: false, why: 'bad', msg: '没有这样货'};
     const lots = peek(g, n, from); if (lots.reduce((s, l) => s + l.n, 0) < n) return {ok: false, why: 'none', msg: `手里没有这么多${G.n}`};
     const q = quote(p, g, n, 'sell', now, lots), cost = lots.reduce((s, l) => s + l.c * l.n, 0); let k = n; for (const h of froms(from)) k -= take(hold(h), g, Math.min(k, countOf(hold(h), g))).reduce((s, l) => s + l.n, 0);
-    const trips = tally(P, lots, m => quote(p, g, m, 'sell', now, lots).raw, q.total); wallet.add(q.total, `${P.n} · 出货 ${G.n} ×${n}`); addPush(gi.get(g), pi.get(p), d, -R.impact * n); const gain = Math.round(q.total - cost); S.stat.profit += gain;
-    return {ok: true, total: q.total, n, gain, cost, away: lots.some(l => l.at && l.at !== P.id), trips};
+    const trips = tally(P, lots, m => quote(p, g, m, 'sell', now, lots).raw, q.total); wallet.add(q.total, `${P.n} · 出货 ${G.n} ×${n}${q.fee ? `（扣囤货费 ¥${q.fee}）` : ''}`); addPush(gi.get(g), pi.get(p), d, -R.impact * n); const gain = Math.round(q.total - cost); S.stat.profit += gain;
+    return {ok: true, total: q.total, n, gain, cost, hold: q.fee, away: lots.some(l => l.at && l.at !== P.id), trips};
   }
-  // 头一单（八市 4 包干货 → 鼓浪屿）：陈老板补到「本钱 + 船票 35 + 20」，卖得比这还好就不补
+  // 头一单（八市 4 包干货 → 鼓浪屿）：船票免掉，陈老板补到「本钱 + 55」，卖得比这还好就不补
   const firstJobPay = (total, cost) => Math.max(0, Math.ceil(cost + 55 - total));
   // ---- 搬货：小推车 ⇄ 车上 ⇄ 寄存 ----
   function move({g, n, from, to, cap}) {const G = good(g); n = Math.floor(n); if (!G || !(n >= 1) || from === to) return {ok: false, msg: '搬不了'};
@@ -154,5 +156,5 @@ export function makeTradeCore(DATA, raw, seed = 1) {
   const history = (p, g, now, n = 7) => {const P = pi.get(p), G = gi.get(g), d = day(now); return Array.from({length: n}, (_, i) => {const q = d - n + 1 + i; return {d: q, v: mid(G, P, q)};});};
   function why(p, g, now) {const P = pi.get(p), G = gi.get(g), d = day(now), out = news(d).filter(e => e.g === G && (e.p < 0 || e.p === P)).map(e => e.text), u = pushOf(G, P, d); if (u > .03) out.push('你最近在这里买得多，掌柜把价抬上去了'); else if (u < -.03) out.push('你最近在这里卖得多，价被压下来了'); if (!out.length) {const n = noise(G, P, d); out.push(n > .03 ? '买的人多一点，价稍微高些' : n < -.03 ? '货比较足，价稍微低些' : '和平时差不多');} return out;}
 
-  return {S, DATA, R, PL, GD, place, good, day, noise: (g, p, d) => noise(gi.get(g), pi.get(p), d), news, setNews: f => {extra = f;}, price: (p, g, d) => mid(gi.get(g), pi.get(p), d), unit, quote, change, left, rotK, usedOf, countOf, hold, put, peek, firstJobPay, buy, sell, move, stash, unstash, sellStored, storeOwe, loaded, blocks, leaveBehind, pickUp, factor, fishK, fishSold, estimate, history, why, push: (p, g, d) => pushOf(gi.get(g), pi.get(p), d), fix};
+  return {S, DATA, R, PL, GD, place, good, day, noise: (g, p, d) => noise(gi.get(g), pi.get(p), d), news, setNews: f => {extra = f;}, price: (p, g, d) => mid(gi.get(g), pi.get(p), d), unit, quote, change, left, rotK, heldDays, holdOf, usedOf, countOf, hold, put, peek, firstJobPay, buy, sell, move, stash, unstash, sellStored, storeOwe, loaded, blocks, leaveBehind, pickUp, factor, fishK, fishSold, estimate, history, why, push: (p, g, d) => pushOf(gi.get(g), pi.get(p), d), fix};
 }

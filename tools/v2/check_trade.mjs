@@ -86,16 +86,25 @@ test('跑一趟：A 点进货到 B 点卖满 4 件报一次，同一批不重复
   a.S.car = [{g: 'haixian', n: 8, c: 22, t: T(5), at: 'bashi'}]; assert.equal(sell('sm', 'haixian', 8, 6).trips.length, 1);   // 旧存档里没有批号的货
 });
 
-// ---- 用真正的规则跑 300 天，每天 3 趟（一趟按现实 7 分钟），和 sim_trade.mjs 对照 ----
-function run(cap, mode, days = 300, seed = 41) {
-  const a = makeTradeCore(DATA, blankState(seed)), w = purse(1e7); let r = seed, at = 'bashi', trips = 0; const R = () => (r = (r * 16807) % 2147483647) / 2147483647;
-  for (let d = 1; d <= days; d++) for (let t = 0; t < 3; t++) {const now = d * 1440 + 420 + t * 420, to = ID.filter(p => p !== at);
-    const plan = (p, only) => {let left = cap, v = 0; const load = {}; while (left > 0) {let b = null; for (const g of G) {if (only && g !== only) continue; const s = a.good(g).s, n = load[g] || 0; if (s > left || n >= a.left(at, g, d)) continue; const gain = a.quote(p, g, n + 1, 'sell', now).raw - a.quote(p, g, n, 'sell', now).raw - (a.quote(at, g, n + 1, 'buy', now).raw - a.quote(at, g, n, 'buy', now).raw); if ((only || gain > 0) && (!b || gain / s > b.r)) b = {g, r: gain / s, s, gain};} if (!b) break; load[b.g] = (load[b.g] || 0) + 1; left -= b.s; v += b.gain;} return {p, load, v};};
-    const k = mode === '乱买' ? plan(to[Math.floor(R() * 4)], G[Math.floor(R() * G.length)]) : to.map(p => plan(p)).sort((x, y) => y.v - x.v)[0];
-    for (const g in k.load) assert(a.buy({p: at, g, n: k.load[g], to: 'car', cap, now, wallet: w}).ok); for (const g in k.load) assert(a.sell({p: k.p, g, n: k.load[g], from: 'car', now: now + 1, wallet: w}).ok); at = k.p; trips++;}
-  return (w.money - 1e7) / trips / 7;
+test('囤货费：放满 3 天以后每格每天 2 元，卖时扣，扣到 0 为止', () => {
+  const a = makeTradeCore(DATA, blankState(6)), L = (g, n, d) => [{g, n, c: 10, t: T(d), at: 'bashi'}], q = (g, n, d) => a.quote('sm', g, n, 'sell', T(d), L(g, n, 1));
+  assert.equal(q('haixian', 4, 4).fee, 0); assert.equal(q('haixian', 4, 6).fee, 4 * 2 * 2); assert.equal(q('shuma', 3, 5).fee, 3 * 2 * 2); assert.equal(q('haixian', 4, 6).days, 5);
+  const z = q('mingxinpian', 2, 60); assert.equal(z.total, 0); assert(z.fee <= 40); a.S.car = L('haixian', 4, 1); const w = purse(0), p = q('haixian', 4, 8), r = a.sell({p: 'sm', g: 'haixian', n: 4, from: 'car', now: T(8), wallet: w}); assert.equal(w.money, p.total); assert.equal(r.hold, 4 * 2 * 4);
+  a.S.store.sm = {lots: L('mingxinpian', 2, 1), d: 1, owe: 0}; assert(a.sellStored({p: 'sm', g: 'mingxinpian', n: 2, now: T(90), wallet: w}).ok); assert.equal(w.money, p.total);
+  a.S.car = []; for (const d of [1, 2]) assert(a.buy({p: 'bashi', g: 'haixian', n: 1, to: 'car', cap: 16, now: T(d), wallet: purse(99)}).ok); assert.equal(a.S.car.length, 2);   // 隔天进的不并在一起
+});
+
+// ---- 用真正的规则跑 300 天，和 sim_trade.mjs 一样按真实路程算用时：直线 × 1.35 ÷ 12.5 米/秒 + 装卸 1.5 分钟；鼓浪屿只能带 8 格、多 4 分钟、付船票 ----
+const XY = DATA.places.map(p => [p.x, p.z]), mins = (a, b) => {const [i, j] = [a, b].map(x => ID.indexOf(x)); return (a === 'gulangyu' || b === 'gulangyu' ? 4 : 0) + Math.hypot(XY[i][0] - XY[j][0], XY[i][1] - XY[j][1]) * 1.35 / 12.5 / 60 + 1.5;};
+function run(cap0, mode, days = 300, seed = 41) {
+  const a = makeTradeCore(DATA, blankState(seed)), w = purse(1e7); let r = seed, at = 'bashi', used = 0, now = 1440; const R = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  while (now < (days + 1) * 1440) {const to = ID.filter(p => p !== at), d = a.day(now);
+    const plan = (p, only) => {const isle = p === 'gulangyu' || at === 'gulangyu', cap = isle ? 8 : cap0; let left = cap, v = isle ? -a.R.ferry : 0; const load = {}; while (left > 0) {let b = null; for (const g of G) {if (only && g !== only) continue; const s = a.good(g).s, n = load[g] || 0; if (s > left || n >= a.left(at, g, d)) continue; const gain = a.quote(p, g, n + 1, 'sell', now).raw - a.quote(p, g, n, 'sell', now).raw - (a.quote(at, g, n + 1, 'buy', now).raw - a.quote(at, g, n, 'buy', now).raw); if ((only || gain > 0) && (!b || gain / s > b.r)) b = {g, r: gain / s, s, gain};} if (!b) break; load[b.g] = (load[b.g] || 0) + 1; left -= b.s; v += b.gain;} return {p, load, v, cap, isle};};
+    const k = mode === '乱买' ? plan(to[Math.floor(R() * 4)], G[Math.floor(R() * G.length)]) : to.map(p => plan(p)).sort((x, y) => y.v / mins(at, y.p) - x.v / mins(at, x.p))[0], m = mins(at, k.p);
+    for (const g in k.load) assert(a.buy({p: at, g, n: k.load[g], to: 'car', cap: k.cap, now, wallet: w}).ok); if (k.isle) assert(w.spend(a.R.ferry, '船票')); now += m * 60; used += m; for (const g in k.load) assert(a.sell({p: k.p, g, n: k.load[g], from: 'car', now, wallet: w}).ok); at = k.p;}
+  return (w.money - 1e7) / used;
 }
-test('从步行到货车，会看行情的每分钟 10～20 元，乱买会亏', () => {for (const [n, c] of [['步行', 8], ['小车', 16], ['皮卡', 24], ['货车', 36]]) {const s = [41, 42, 43].map(x => run(c, '行情', 200, x)).reduce((p, q) => p + q) / 3, b = run(c, '乱买'); console.log(`        ${n} ${c} 格：会看行情 ¥${s.toFixed(1)}／分，乱买 ¥${b.toFixed(1)}／分`); assert(s >= 10 && s <= 20, n); assert(b < 0);}});
+test('从步行到货车，会看行情的每分钟 8～22 元，乱买会亏', () => {for (const [n, c] of [['步行', 8], ['小车', 16], ['皮卡', 24], ['货车', 36]]) {const s = [41, 42, 43].map(x => run(c, '行情', 200, x)).reduce((p, q) => p + q) / 3, b = run(c, '乱买'); console.log(`        ${n} ${c} 格：会看行情 ¥${s.toFixed(1)}／分，乱买 ¥${b.toFixed(1)}／分`); assert(s >= 8 && s <= 22, n); assert(b < 0);}});
 // 只记数、不判对错：守着一种货反复跳日子等高价，一趟能多赚多少
-{const a = makeTradeCore(DATA, blankState(41)), W1 = 16; let best = 0; for (let d = 1; d < 200; d++) {let v = 0; for (const g of G) {const n = Math.floor(W1 / a.good(g).s / 2); for (const p of ID) for (const q of ID) if (p !== q) v = Math.max(v, a.quote(q, g, n, 'sell', T(d + 10)).raw - a.quote(p, g, n, 'buy', T(d)).raw);} best += v;} console.log('  记录  囤一种货 10 天后去最好的地方卖，平均赚 ¥' + Math.round(best / 199));}
+{const a = makeTradeCore(DATA, blankState(41)), W1 = 16; let best = 0; for (let d = 1; d < 200; d++) {let v = 0; for (const g of G) {const n = Math.floor(W1 / a.good(g).s / 2); for (const p of ID) for (const q of ID) if (p !== q) v = Math.max(v, a.quote(q, g, n, 'sell', T(d + 10), [{g, n, c: 0, t: T(d), at: p}]).raw - a.quote(p, g, n, 'buy', T(d)).raw);} best += v;} console.log('  记录  囤一种货 10 天后去最好的地方卖，平均赚 ¥' + Math.round(best / 199));}
 console.log(`交易行规则：${pass} 项全过`);

@@ -555,7 +555,7 @@ export async function makeXmMarks(ctx) {
       const W_ = ctx.wallet, left = W_ ? (W_.tickets.ferry || 0) : 1;
       fHint.textContent = left > 0 ? `按 F 上船（去${FST[near].to} · 手里还有 ${left} 张船票）` : `按 F 买船票（去${FST[near].to}）`; fHint.style.display = 'block';
       if (!fWantF) return; fWantF = false;
-      if (left <= 0) {ctx.ticketUI && ctx.ticketUI.open({title: '鼓浪屿轮渡', sub: near === 0 ? '轮渡码头 → 钢琴码头（过鹭江海峡）' : '钢琴码头 → 轮渡码头', one: 35, round: 70, key: 'ferry', note: '鼓浪屿上不能开车，只能走路', after: '按 F 上船'}); return;}
+      if (left <= 0) {ctx.ticketUI && ctx.ticketUI.open(Object.assign({title: '鼓浪屿轮渡', sub: near === 0 ? '轮渡码头 → 钢琴码头（过鹭江海峡）' : '钢琴码头 → 轮渡码头', one: 35, round: 70, key: 'ferry', note: '鼓浪屿上不能开车，只能走路', after: '按 F 上船'}, ctx.trade?.fare?.())); return;}
       if (W_ && !W_.useTicket('ferry')) return;
       const start = near === 0 ? 1 : DOCK + RUN + 1;
       let best = null, bw = 1e9; for (const o of boats) {const t = ((T + o.ph) % CY + CY) % CY, w = ((start - t) % CY + CY) % CY; if (w < bw) {bw = w; best = o;}}

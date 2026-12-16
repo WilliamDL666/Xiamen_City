@@ -154,6 +154,8 @@ body.xtnear #gprompt{display:none!important}
   const ICON = g => `<span class="xt-ic" style="background:${g.c}" data-i="${g.n[0]}"><img src="../assets/ui/trade/${g.id}.webp?v=970" alt="" onload="this.parentNode.style.background='none'" onerror="this.parentNode.textContent=this.parentNode.dataset.i"></span>`;
   const chg = v => {const n = Math.round(v * 100); return n >= 3 ? `<span class="xt-ch xt-up">▲ 贵 ${n}%</span>` : n <= -3 ? `<span class="xt-ch xt-dn">▼ 便宜 ${-n}%</span>` : '<span class="xt-ch xt-eq">平</span>';};
   const fresh = l => {const k = C.rotK(l, now()); return C.good(l.g).rot ? (k >= 1 ? '新鲜' : k <= 0 ? '坏了，卖不出钱' : `放久了，只值 ${Math.round(k * 100)}%`) : '';};
+  // 放了几天、囤货费多少（3 天后每格每天 2 元，卖的时候扣）
+  const held = L => {const t = now(); let d = 0, fee = 0; for (const l of L) {d = Math.max(d, C.heldDays(l, t)); fee += C.holdOf(l, t) * l.n;} return d < 1 ? '' : `放了 ${d} 天 · ` + (fee ? `囤货费 ${yen(fee)}` : d === R.holdFree ? `明天起收囤货费` : `满 ${R.holdFree} 天后收囤货费`);};
   let cur = null, tab = 'deal', sel = 'haixian', qty = 1, dest = null, to = 'cart', msg = '', bad = false, step = 0, prK = '', lastHTML = '';
   const nearHolds = o => carBy(o, 60) ? ['cart', 'car'] : ['cart'];
   const haveN = (g, hs) => hs.reduce((s, h) => s + C.countOf(S[h], g), 0);
@@ -172,8 +174,8 @@ body.xtnear #gprompt{display:none!important}
   const more = (p, g, live) => `<div class="xt-more">${chart(p, g, live)}<div class="xt-why">${esc(C.why(p, g, now() - (live ? 0 : 1440)).join('；'))}</div></div>`;
   function jobTip() {
     const n = C.S.cart.concat(S.car).reduce((s, l) => s + (l.g === 'haixian' && l.at === 'bashi' ? l.n : 0), 0), id = cur.id;
-    if (S.tut === 1 || (S.tut === 2 && n < 4)) return id === 'bashi' ? `<div class="xt-tip"><b>头一单，稳赚</b><br>拿 4 包海鲜干货，坐轮渡送到鼓浪屿商行。陈老板包你赚，船票也算他的。<br><button class="xt-big" data-xt="job">拿 4 包，${yen(C.quote('bashi', 'haixian', 4, 'buy', now()).total)}</button></div>` : S.tut === 1 ? `<div class="xt-tip">头一回跑货？去八市货栈找阿财伯，他那儿有一单稳赚的。</div>` : '';
-    if (S.tut === 2) return id === 'gulangyu' ? `<div class="xt-tip"><b>干货送到了</b><br>陈老板：辛苦啦，这 4 包我收，船票也给你算上。<br><button class="xt-big s" data-xt="jobend">交 4 包干货</button></div>` : `<div class="xt-tip">手里有 4 包干货要送去鼓浪屿商行：先去轮渡码头坐船，上岛走到龙头路。</div>`; return '';
+    if (S.tut === 1 || (S.tut === 2 && n < 4)) return id === 'bashi' ? `<div class="xt-tip"><b>头一单，稳赚</b><br>拿 4 包海鲜干货，坐轮渡送到鼓浪屿商行。陈老板包你赚，这趟船票免费。<br><button class="xt-big" data-xt="job">拿 4 包，${yen(C.quote('bashi', 'haixian', 4, 'buy', now()).total)}</button></div>` : S.tut === 1 ? `<div class="xt-tip">头一回跑货？去八市货栈找阿财伯，他那儿有一单稳赚的。</div>` : '';
+    if (S.tut === 2) return id === 'gulangyu' ? `<div class="xt-tip"><b>干货送到了</b><br>陈老板：辛苦啦，这 4 包我收，跑腿钱也给你算上。<br><button class="xt-big s" data-xt="jobend">交 4 包干货</button></div>` : `<div class="xt-tip">手里有 4 包干货要送去鼓浪屿商行：先去轮渡码头坐船，上岛走到龙头路。</div>`; return '';
   }
   function dealHTML() {
     const p = cur.id, hs = nearHolds(cur), near = hs.length > 1, g = C.good(sel), t = now(), have = haveN(sel, hs); if (!near) to = 'cart';
@@ -186,15 +188,15 @@ ${near ? `<div class="xt-chips">${hs.map(h => `<button class="xt-chip${to === h 
 <div class="xt-chips">${C.PL.filter(q => q.id !== p).map(q => `<button class="xt-chip${dest === q.id ? ' on' : ''}" data-xt="d:${q.id}">送到${q.s}</button>`).join('')}</div>
 <div class="xt-est ${e < 0 ? 'xt-up' : ''}">按昨天的行情，送到${C.place(dest).s}大约${e < 0 ? `要亏 ${yen(-e)}，想好再买` : `赚 ${yen(e)}`}</div>
 <div class="xt-go"><button class="xt-big" data-xt="buy" ${no ? 'disabled' : ''}>买 ${qty} ${g.u}<small>${no || yen(b.total)}</small></button><button class="xt-big s" data-xt="sell" ${s ? '' : 'disabled'}>卖 ${sn || qty} ${g.u}<small>${s ? `${yen(s.total)}，${gain < 0 ? `亏 ${yen(-gain)}` : `赚 ${yen(gain)}`}` : '手里没有'}</small></button></div>
-${f ? `<div class="xt-est xt-up">${f}</div>` : ''}<div class="xt-msg${bad ? ' bad' : ''}" aria-live="polite">${esc(msg)}</div></div></div>`;
+${f ? `<div class="xt-est xt-up">${f}</div>` : ''}${held(lots) ? `<div class="xt-est${s?.fee ? ' xt-up' : ''}">${held(lots)}${s?.fee ? '，卖价里已经扣掉' : ''}</div>` : ''}<div class="xt-msg${bad ? ' bad' : ''}" aria-live="polite">${esc(msg)}</div></div></div>`;
   }
-  const sum = L => {const m = new Map(); for (const l of L) {const a = m.get(l.g) || {g: C.good(l.g), n: 0, c: 0, f: ''}; a.n += l.n; a.c += l.c * l.n; const f = fresh(l); if (f && f !== '新鲜') a.f = f; m.set(l.g, a);} return [...m.values()];};
-  const stuff = (L, btn) => sum(L).map(a => `<div class="xt-st">${ICON(a.g)}<div><b>${a.g.n} ×${a.n}</b><small>进价 ${yen(a.c / a.n)}${a.f ? ' · ' + a.f : ''}</small></div>${btn(a.g.id)}</div>`).join('') || '<div class="xt-st"><div><small>空的</small></div></div>';
+  const sum = L => {const m = new Map(); for (const l of L) {const a = m.get(l.g) || {g: C.good(l.g), n: 0, c: 0, f: '', L: []}; a.L.push(l); a.n += l.n; a.c += l.c * l.n; const f = fresh(l); if (f && f !== '新鲜') a.f = f; m.set(l.g, a);} return [...m.values()];};
+  const stuff = (L, btn) => sum(L).map(a => `<div class="xt-st">${ICON(a.g)}<div><b>${a.g.n} ×${a.n}</b><small>进价 ${yen(a.c / a.n)}${a.f ? ' · ' + a.f : ''}${held(a.L) ? '<br>' + held(a.L) : ''}</small></div>${btn(a.g.id)}</div>`).join('') || '<div class="xt-st"><div><small>空的</small></div></div>';
   function holdHTML(near, p, attr = 'xt') {
     const b = (k, t) => `<button data-${attr}="${k}">${t}</button>`;
     let h = `<div class="xt-sec"><span>小推车</span><small>${used('cart')} / ${R.walk} 格</small></div>${stuff(S.cart, g => (p ? b('in:cart:' + g, '寄存') : '') + (near ? b('mv:cart:car:' + g, '装车') : ''))}`;
     h += `<div class="xt-sec"><span>车上 · ${esc(carOf()?.n || '没有车')}</span><small>${used('car')} / ${carCap()} 格${near ? '' : S.car.length ? ' · 车不在旁边' : ' · 车开过来才能装'}</small></div>${stuff(S.car, g => near ? (p ? b('in:car:' + g, '寄存') : '') + b('mv:car:cart:' + g, '放小推车') : '')}`;
-    if (p) {const owe = C.storeOwe(p, now()), L = S.store[p] ? S.store[p].lots : [], u = C.usedOf(L); h += `<div class="xt-sec"><span>寄存在这里</span><small>${u} / ${R.storeMax} 格${owe ? ` · 该付 ${yen(owe)}` : ''}</small></div>${stuff(L, g => b('out:' + g, '取出') + b('ss:' + g, '直接卖'))}<div class="xt-why xt-eq">前 ${R.storeFree} 格不收钱，多出来的每格每天 ${yen(R.storeFee)}。</div>`;}
+    if (p) {const owe = C.storeOwe(p, now()), L = S.store[p] ? S.store[p].lots : [], u = C.usedOf(L); h += `<div class="xt-sec"><span>寄存在这里</span><small>${u} / ${R.storeMax} 格${owe ? ` · 该付 ${yen(owe)}` : ''}</small></div>${stuff(L, g => b('out:' + g, '取出') + b('ss:' + g, '直接卖'))}<div class="xt-why xt-eq">前 ${R.storeFree} 格不收钱，多出来的每格每天 ${yen(R.storeFee)}。一批货放满 ${R.holdFree} 天后，每格每天另收囤货费 ${yen(R.holdFee)}，卖的时候扣。</div>`;}
     return h;
   }
   const TEACH = [['看牌子', '红的是比平时贵，绿的是比平时便宜。便宜的地方进货，贵的地方出货。'], ['带着走', '走路推小推车，能放 8 格。车停在旁边就能装车，车越大装得越多。'], ['路上', '有货的时候不能传送，公交、地铁、轮渡都能坐。不想带就寄存在掌柜这儿，8 格不收钱。']];
@@ -278,6 +280,8 @@ ${f ? `<div class="xt-est xt-up">${f}</div>` : ''}<div class="xt-msg${bad ? ' ba
     hud(); if (cur) draw(); sv -= .5; if (sv <= 0 && C.loaded() && last) {sv = 2; const c = carSpot(); S.cartPos = {x: last.x, z: last.z}; S.carPos = c && (drv().parked || mode() === 'drive') ? {x: c.x, z: c.z} : S.carPos; save();}
   });
 
-  Object.assign(api, {core: C, loaded: C.loaded, open, close, state: () => JSON.parse(JSON.stringify(S)), factor: (g, p, d) => {try {return C.factor(g, d == null ? now() : d * 1440, p);} catch (e) {return 1;}}, fishK: id => C.fishK(id, now()), fishSold: id => {C.fishSold(id, now()); save();}, points: pts, act, transit, _last: () => last});
+  // 带货坐鼓浪屿轮渡（xmmarks.js 售票时问）：10 元一程；头一单那趟不收钱；空手还是原价
+  const fare = () => {if (!S.cart.length) return {}; const job = S.tut === 2 && S.cart.some(l => l.g === 'haixian' && l.at === 'bashi'); return job ? {one: 0, note: '头一单送货，这趟船票免费'} : {one: R.ferry, round: R.ferry * 2, note: `带货过海，船票 ${yen(R.ferry)} 一程`};};
+  Object.assign(api, {fare, core: C, loaded: C.loaded, open, close, state: () => JSON.parse(JSON.stringify(S)), factor: (g, p, d) => {try {return C.factor(g, d == null ? now() : d * 1440, p);} catch (e) {return 1;}}, fishK: id => C.fishK(id, now()), fishSold: id => {C.fishSold(id, now()); save();}, points: pts, act, transit, _last: () => last});
   console.log('交易行：' + DATA.places.map(p => p.n).join('、'));
 }
