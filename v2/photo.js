@@ -281,7 +281,7 @@ export function makePhoto(ctx) {
     } catch (e) {console.error('照片存库', e); toast('照片没有保存成功', '请检查浏览器存储空间后重拍'); return;}
     // 右下角小缩略图，约 2 秒（用缩略图显示，省内存）
     if (thumbEl) {thumbEl.innerHTML = '<img src="' + (tdata || data) + '" alt="">'; thumbEl.classList.add('on'); clearTimeout(thumbEl._t); thumbEl._t = setTimeout(() => thumbEl.classList.remove('on'), 2000);}
-    try {ctx.emit && ctx.emit('photo', {where, filter: f.k});} catch (e) {}
+    try {ctx.emit && ctx.emit('photo', {where, filter: f.k, id: photoId});} catch (e) {}
     try {await postcards.collect(site, {...rec, id: photoId, day, thumb: tdata});} catch (e) {console.error('明信片存库', e);toast('明信片未保存', '原照片已在相册，请稍后重拍');}
   }
 

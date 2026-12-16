@@ -169,12 +169,12 @@ export async function makeLife(ctx) {
     const stP = st.staff.reduce((a, k) => a + ((+String(b.staff[k] && b.staff[k].effect).match(/([+-]?\d+)%/)?.[1]) || 0), 0);
     const ev = eventOf(id, d), evP = ev ? ev.income : 0, wage = st.staff.reduce((a, k) => a + (b.staff[k] ? b.staff[k].wage : 0), 0);
     const rev = Math.round(BIZ_BASE[id] * (1 + lvP / 100) * (1 + stP / 100) * (1 + evP / 100) * (st.staff.length ? 1 : .5));
-    const k = stockK(id, d); return {rev, wage, income: Math.max(0, Math.round((rev * .4 - wage) * k)), ev, evP, k};}
+    const k0 = stockK(id, d), craft = ctx.playLinks?.craftK?.(jobLv((BIZ_JOB[id] || [])[0]), id !== 'milktea', k0) ?? 1, k = k0 * craft; return {rev, wage, income: Math.max(0, Math.round((rev * .4 - wage) * k)), ev, evP, k: k0, craft};}
   function biz(id) {const b = BZ[id]; if (!b) return null; const st = S.biz[id], [j, jn] = BIZ_JOB[id] || [], lv = jobLv(j);
     if (!st) return {owned: false, canBuy: lv >= NEED_LV, need: `${jn}打工 Lv${NEED_LV}（现在 Lv${lv}）`, level: 0, staff: []};
     const t = dayCalc(id, day());
     return {owned: true, canBuy: false, name: st.name || defName(id), level: st.level, staff: st.staff.slice(), days: Math.max(1, day() - st.since + 1), income: t.income,
-      today: {t: [t.ev ? t.ev.t : '', t.k <= .97 ? '进货贵了，少赚一点' : t.k >= 1.03 ? '进货便宜，多赚一点' : ''].filter(Boolean).join(' · '), pct: t.evP, income: t.income, rev: t.rev}, reviews: st.reviews.slice()};}
+      today: {t: [t.ev ? t.ev.t : '', t.k <= .97 ? '进货贵了，少赚一点' : t.k >= 1.03 ? '进货便宜，多赚一点' : '', t.craft > 1.001 ? `你的手艺 +${Math.round((t.craft - 1) * 100)}%` : ''].filter(Boolean).join(' · '), pct: t.evP, income: t.income, rev: t.rev}, reviews: st.reviews.slice()};}
   const money = () => ctx.wallet ? ctx.wallet.money : 0;
   const pay = (n, what) => {const W = ctx.wallet; if (!W) return '钱包还没好'; if (!W.spend(n, what)) return `钱不够：${what}要 ¥${n}，手里只有 ¥${money()}`; return null;};
   // 改店名（「我的店」App 里输入框）：默认「小鹭的××店」，最多 8 个字；招牌（myshop3d.js）读 biz(id).name

@@ -80,7 +80,7 @@ export async function makeGifts(ctx) {
     let html = `<h3>${o.n} · ${o.role}　<span style="color:#e0463c">${'♥'.repeat(favor(o.id))}${'♡'.repeat(Math.max(0, MAXF - favor(o.id)))}</span></h3>`;
     html += `<p class="say">「${done ? pick(L_ && L_.idle) || '今天已经收过啦，明天再来坐坐。' : pick(L_ && L_.give) || '哎，你来啦！'}」</p>`;
     if (!done) {if (!g.length) html += `<p>背包里没有能送的手信（馅饼、铁观音、牛轧糖、明信片……街边手信店能买）。${o.n}最爱<b>${o.favN}</b>。</p>`;
-      else g.forEach(it => {const fav = it.k === o.fav, cash = backOf(it.k); items.push(() => give(o, it.k)); html += `<button data-i="${items.length - 1}"><span>${itemPic(it.k,38,it.n)}${items.length}. ${it.n}${fav ? ' ❤ 最爱' : ''}（有 ${it.c}）</span><b>回礼 ¥${cash} · ♥+${fav ? 2 : 1}</b></button>`;});}
+      else g.forEach(it => {const fav = it.k === o.fav, cash = backOf(it.k), up = (fav ? 2 : 1) * (ctx.playLinks?.dishK(it.k) || 1); items.push(() => give(o, it.k)); html += `<button data-i="${items.length - 1}"><span>${itemPic(it.k,38,it.n)}${items.length}. ${it.n}${fav ? ' ❤ 最爱' : ''}（有 ${it.c}）</span><b>回礼 ¥${cash} · ♥+${up}</b></button>`;});}
     if (o.id === 'qin' && favor('qin') >= MAXF) {items.push(() => {closeMenu(); tour();}); html += `<button data-i="${items.length - 1}"><span>${items.length}. 带我逛鼓浪屿</span><b>领你去没盖的章</b></button>`;}
     if (o.id === 'xu' && favor('xu') >= MAXF) {items.push(() => {closeMenu(); toast('老许讲克虏伯大炮', XU_STORY);}); html += `<button data-i="${items.length - 1}"><span>${items.length}. 再听老许讲讲大炮</span><b></b></button>`;}
     html += `<div class="ft">${favor(o.id) >= MAXF ? '好感满了 · ' + o.perk : `满 ${MAXF} 颗心：${o.perk}`} · 每天收一次 · 按数字键选 · Esc 关</div>`;
@@ -90,9 +90,9 @@ export async function makeGifts(ctx) {
   }
   function give(o, k) {
     if (S.day[o.id] === today()) {toast(o.n + '今天收过了', '明天再来'); return false;}
-    if (!G.useItem(k)) return false;
-    const fav = k === o.fav, cash = backOf(k), f0 = favor(o.id);
-    S.f[o.id] = Math.min(MAXF, f0 + (fav ? 2 : 1)); S.day[o.id] = today(); save(); o.draw();
+    const dk = ctx.playLinks?.dishK(k) || 1; if (!G.useItem(k)) return false;   // 先看这道菜几星，再从背包里扣
+    const fav = k === o.fav, cash = backOf(k), f0 = favor(o.id), up = (fav ? 2 : 1) * dk;
+    S.f[o.id] = Math.min(MAXF, f0 + up); S.day[o.id] = today(); save(); o.draw();
     ctx.wallet && ctx.wallet.add(cash, `${o.n}的回礼 · ${G.itemName(k)}`);
     const L_ = lines(o.key); closeMenu();
     toast(`送给${o.n}一份${G.itemName(k)}${fav ? '（最爱！）' : ''}`, `「${pick(L_ && L_.done) || '哎呀，太客气了！'}」 · 回礼 ¥${cash} · 好感 ${'♥'.repeat(S.f[o.id])}`);

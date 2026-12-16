@@ -376,10 +376,12 @@ export function makeSports(ctx) {
   // ---- 走近起跑线 / 点球点按 F ----
   let fixture=null;
   const pitchCenter=()=>ctx.sports?.tracks?.find(t=>t.id==='tyzx');
+  // 地编 12-17：对抗赛带上双方比分和输赢（win：true 赢、false 输、null 平），给 play_links.js 用
+  const versus=s=>Array.isArray(s)&&s.length>1?{scores:[s[0],s[1]],win:s[0]===s[1]?null:s[0]>s[1]}:{};
   async function startFixture(t){
     if(busy||ctx.cutscene)return;
     busy='football';show();UI().sportMode?.(true);
-    const finish=m=>{busy=null;UI().sportMode?.(false);if(m?.end)emit('sport',{id:'football',where:t.id,score:m.goals});};
+    const finish=m=>{busy=null;UI().sportMode?.(false);if(m?.end)emit('sport',{id:'football',where:t.id,score:m.goals,...versus(m.goals)});};
     try{const {football}=await import('./football.js?v=970');football(ctx,t,finish);}
     catch(e){finish();toast('球场加载失败');console.error(e);}
   }
@@ -395,12 +397,12 @@ export function makeSports(ctx) {
       const score=m.score[0];
       if(m.sport==='shuttle'){
         record('shuttle_'+m.mode,score,(a,b)=>a>b,'羽毛球');
-        emit('sport',{id:'badminton',score,kind:m.mode,where:h.id,rally:m.longest});
+        emit('sport',{id:'badminton',score,kind:m.mode,where:h.id,rally:m.longest,...(m.mode==='feed'?{}:versus(m.score))});
         return;
       }
       if(h.friend&&m.mode==='duel')ctx.streetPeople?.chat.played(h.friend,m.score);
       record('basket_'+m.mode,score,(a,b)=>a>b,'篮球');
-      emit('sport',{id:'hoop',makes:m.made,score,kind:m.mode,where:h.id});
+      emit('sport',{id:'hoop',makes:m.made,score,kind:m.mode,where:h.id,...(/^(three|duel)$/.test(m.mode)?versus(m.score):{})});
       if(m.threes)emit('sport_three',h.id);
     }
     try{const {openCourt}=await import('./court_session.js?v=970');openCourt(ctx,h,finish,result);}

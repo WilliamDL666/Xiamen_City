@@ -177,12 +177,15 @@ body.xtnear #gprompt{display:none!important}
     if (S.tut === 1 || (S.tut === 2 && n < 4)) return id === 'bashi' ? `<div class="xt-tip"><b>头一单，稳赚</b><br>拿 4 包海鲜干货，坐轮渡送到鼓浪屿商行。陈老板包你赚，这趟船票免费。<br><button class="xt-big" data-xt="job">拿 4 包，${yen(C.quote('bashi', 'haixian', 4, 'buy', now()).total)}</button></div>` : S.tut === 1 ? `<div class="xt-tip">头一回跑货？去八市货栈找阿财伯，他那儿有一单稳赚的。</div>` : '';
     if (S.tut === 2) return id === 'gulangyu' ? `<div class="xt-tip"><b>干货送到了</b><br>陈老板：辛苦啦，这 4 包我收，跑腿钱也给你算上。<br><button class="xt-big s" data-xt="jobend">交 4 包干货</button></div>` : `<div class="xt-tip">手里有 4 包干货要送去鼓浪屿商行：先去轮渡码头坐船，上岛走到龙头路。</div>`; return '';
   }
+  // 抓娃娃集齐一套（play_links.js）：按两件半「童装潮玩」的卖价收（12 次左右抓齐，成本约 120 元）
+  const dollPay = () => cur && ctx.playLinks?.dollPrice ? ctx.playLinks.dollPrice(C.unit(cur.id, 'chaowan', 'sell', now())) : 0;
+  const dollTip = () => {const v = dollPay(); return v > 0 ? `<div class="xt-tip"><b>你集齐了一套娃娃</b><br>整套一起收，这里给 ${yen(v)}。<br><button class="xt-big s" data-xt="dolls">卖掉这一套</button></div>` : '';};
   function dealHTML() {
     const p = cur.id, hs = nearHolds(cur), near = hs.length > 1, g = C.good(sel), t = now(), have = haveN(sel, hs); if (!near) to = 'cart';
     const left = C.left(p, sel, today()), rm = room(sel, to, near); qty = Math.max(1, Math.min(qty, Math.max(1, left, have)));
     const b = C.quote(p, sel, qty, 'buy', t), sn = Math.min(qty, have), lots = C.peek(sel, sn, hs), s = sn ? C.quote(p, sel, sn, 'sell', t, lots) : null, gain = s ? Math.round(s.total - lots.reduce((q, l) => q + l.c * l.n, 0)) : 0;
     if (!dest || dest === p) dest = C.PL.find(q => q.id !== p).id; const e = C.estimate(p, sel, qty, dest, t), f = lots.map(fresh).find(x => x && x !== '新鲜'), no = left < qty ? (left ? `今天只剩 ${left} ${g.u}` : '今天拿完了') : rm < qty ? '装不下了' : wallet.money < b.total ? '钱不够' : '';
-    return `<div class="main"><div class="list">${jobTip()}${rows(p, true, hs, 'xt')}</div><div class="side"><div class="xt-sec" style="margin-top:0"><span>${g.n}</span><small>${g.rot ? '会坏：一天后每天掉 25%' : `${g.s > 1 ? '一件占 2 格' : '占 1 格'} · 放不坏`}</small></div>${chart(p, sel, true)}<div class="xt-why">${esc(C.why(p, sel, t).join('；'))}</div>
+    return `<div class="main"><div class="list">${jobTip()}${dollTip()}${rows(p, true, hs, 'xt')}</div><div class="side"><div class="xt-sec" style="margin-top:0"><span>${g.n}</span><small>${g.rot ? '会坏：一天后每天掉 25%' : `${g.s > 1 ? '一件占 2 格' : '占 1 格'} · 放不坏`}</small></div>${chart(p, sel, true)}<div class="xt-why">${esc(C.why(p, sel, t).join('；'))}</div>
 <div class="xt-qty"><button data-xt="q:-1" aria-label="少一件">−</button><b>${qty}</b><button data-xt="q:1" aria-label="多一件">＋</button><span>${g.u}</span><button data-xt="q:max" style="padding:0 10px">能买多少买多少</button></div>
 ${near ? `<div class="xt-chips">${hs.map(h => `<button class="xt-chip${to === h ? ' on' : ''}" data-xt="to:${h}">装${h === 'cart' ? '小推车' : '车上'} ${used(h)}/${capOf(h)}</button>`).join('')}</div>` : ''}
 <div class="xt-chips">${C.PL.filter(q => q.id !== p).map(q => `<button class="xt-chip${dest === q.id ? ' on' : ''}" data-xt="d:${q.id}">送到${q.s}</button>`).join('')}</div>
@@ -226,6 +229,7 @@ ${f ? `<div class="xt-est xt-up">${f}</div>` : ''}${held(lots) ? `<div class="xt
     else if (a === 'mv') say(C.move({g: d, n: 99, from: b, to: c, cap: capOf(c)}), c === 'car' ? '装到车上了' : '放到小推车上了');
     else if (a === 'in') say(C.stash({p, g: c, n: 99, from: b, now: t}), '寄存好了，回头来取');
     else if (a === 'out') {let r = {ok: false, msg: '装不下了，先卖掉一些'}, n = 0, fee = 0; for (const h of near ? ['car', 'cart'] : ['cart']) {const q = C.unstash({p, g: b, n: 99, to: h, cap: capOf(h), total: totalCap(near), now: t, wallet}); fee += q.fee || 0; if (q.ok) {n += q.n; r = q;} else if (!n) r = q;} say(r, `取出 ${n} ${C.good(b).u}${fee ? `，付了寄存费 ${yen(fee)}` : ''}`);}
+    else if (a === 'dolls') {const v = dollPay(), ok = v > 0 && ctx.playLinks.sellDolls(v, cur.p.n); say({ok, msg: '一套还没齐'}, `一套娃娃卖了 ${yen(v)}`);}
     else if (a === 'ss') {const r = C.sellStored({p, g: b, n: C.countOf(S.store[p].lots, b), now: t, wallet}); say(r, `卖了 ${r.n} ${C.good(b).u}${C.good(b).n}，收到 ${yen(r.total || 0)}${r.fee ? `（扣了寄存费 ${yen(r.fee)}）` : ''}`); trip(r, 0);}
     last = last && C.loaded() && mode() === 'walk' ? {x: P_().x, y: P_().y, z: P_().z, yaw: P_().yaw} : last; hud(); if (cur) draw();
   }

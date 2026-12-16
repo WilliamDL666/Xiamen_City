@@ -835,6 +835,7 @@ function exitDrive(p) {           // 下车动画放完：车停在原地，人�
 const garage = makeGarage(ctx, {drive, ride, camera, P, getMode: () => mode, lock: v => {locked = v;}, enterDrive, exitDrive});
 ctx.garage = garage;
 import('./trade.js?v=970').then(m => m.makeTrade(ctx)).catch(e => console.error('交易行', e));   // 地编 12-17：五个买卖点、货舱、行情
+import('./play_links.js?v=970').then(m => m.makePlayLinks(ctx)).catch(e => console.error('小游戏串联', e));   // 地编 12-17：小游戏串起来
 travelHud(ctx,mini);
 const quests = makeQuests(ctx, {game, garage, guide, drive, camera, P, controls, getMode: () => mode});
 const tutorial = makeTutorial(ctx, {city, ride, setMode: m => setMode(m), walkAt, guide});   // 新手教学 + 开局（G6，tutorial.js）

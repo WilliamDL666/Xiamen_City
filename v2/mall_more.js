@@ -281,6 +281,7 @@ export function makeMallMore(ctx, MALL) {
     if (g.out === 'win' && t > 5.2 && g.carry) {g.carry = false; g.drop = 0;}
     if (g.drop !== undefined) {g.drop += dt; C.prize.position.y -= dt * 2.4; if (C.prize.position.y < L0 + .5) C.prize.visible = false;}
     if (t > 6 && !g.done) {g.done = true; C.game = null; game = null; getUp();
+      const doll = g.out === 'win'; setTimeout(() => ctx.emit?.('claw_result', {win: doll, name: C.name, where: '世茂商场'}), 60);   // 地编 12-17：串联用
       if (g.out === 'win') {const n = toBag('娃娃·' + C.name); say(`抓到了「${C.name}」！`, `从出口掉出来了 · 背包里共 ${n} 只`); ding(); setTimeout(() => C.place(), 1200);}
       else if (g.out === 'slip') {say('哎呀，快到出口掉下去了', pick(['爪子松了一下……', '就差一点点！', '这台爪子有点松']));blip(220, .4);}
       else {say('没抓到', pick(['爪子从旁边擦过去了', '位置偏了一点', '再来一次？']));blip(200, .4);}}}};
