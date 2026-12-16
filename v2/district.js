@@ -179,6 +179,12 @@ export const seaside=[
     board('荷塘小径',-1.7,5.42,2.93);
     act(0,5.5,'观察荷叶',()=>menu('荷叶与睡莲','荷叶可以高高挺出水面。看看万石湖的睡莲，叶片贴着水面。',[['前往万石湖',()=>q.go('wan')]]));
   }},
+ {id:'marketWalk',markerOnly:true,tag:'市',title:'八市 · 第八市场',x:-2012,z:-1900,w:1,d:1,dz:0,yaw:-2.678,
+   cat:'老城 · 鹭江',desc:'厦门第八市场，沿开禾路逛早市。上午可以在摊前挑海鲜、蔬菜和干货，摊位分时收摊。'},
+ {id:'kaihe',markerOnly:true,tag:'街',title:'开禾路口 · 开元路',x:-1985.42,z:-1832.25,w:1,d:1,dz:0,yaw:-2.79,
+   cat:'老城 · 鹭江',desc:'从弧形老楼和红砖骑楼之间进入开禾路，沿巷步行到八市。'},
+ {id:'springHouse',markerOnly:true,tag:'湖',title:'中山公园 · 晓春楼',x:-585.29,z:-2018.98,w:1,d:1,dz:0,yaw:1.866,
+   cat:'老城 · 鹭江',desc:'站在魁星湖边看史迹馆外廊，沿步道过石拱桥可到湖心岛和花展馆。也可以从南门经醒狮球、音乐亭前来。'},
  {id:'dovelawn',markerOnly:true,tag:'鸽',title:'白鹭洲 · 鸽子广场',x:-155,z:-3657,w:1,d:1,dz:0,yaw:-2.384,
    cat:'城区',desc:'沿草坪去看鸽舍。小步靠近，等鸽子从屋前飞过，顺着花径去湖边。'},
  {id:'pearlTower',markerOnly:true,tag:'塔',title:'狐尾山 · 海上明珠塔',x:-1010.4,z:-4585.1,w:1,d:1,dz:0,yaw:-3.02,

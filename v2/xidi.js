@@ -1,12 +1,12 @@
-import {cabinet} from './xidi_counter.js?v=968';
-import {masonry} from './coast_batch.js?v=968';
+import {cabinet} from './xidi_counter.js?v=969';
+import {masonry} from './coast_batch.js?v=969';
 // 筼筜路湖畔。现有沿街楼块首点、横向两端、后沿、前沿、层数、外观族与游戏店牌。
 // 参考 https://www.sohu.com/a/936280617_121106994 以及 https://news.xmnn.cn/xmxw/202210/t20221027_45926.html
 // 街道按原底图。用橱柜、楼上百叶和种植池做出深度，无额外室内入口。
-import {streetscape} from './foreshore.js?v=968';
-import {cafeTable,planter,cafeMonument} from './xidi_terrace.js?v=968';
-import {makeFolk} from './toyfolk.js?v=968';
-import {lots} from './xidi_plan.js?v=968';
+import {streetscape} from './foreshore.js?v=969';
+import {cafeTable,planter,cafeMonument} from './xidi_terrace.js?v=969';
+import {makeFolk} from './toyfolk.js?v=969';
+import {lots} from './xidi_plan.js?v=969';
 const cream='#f3e5cd', chalk='#fff4d9', stone='#c9ba9d', iron='#253f4b', yellow='#f5bd5a', terra='#b65439', brass='#b17e48';
 const swatch=[
   ['#eacb98','#36786b','#875d45','#744034'],

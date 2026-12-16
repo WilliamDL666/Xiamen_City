@@ -1,5 +1,5 @@
 // 方特是一条虚构的游戏接驳线，不修改运营线网、票价表、换乘寻路与任务的站号。
-import {fitout} from './arcade_kit.js?v=968';
+import {fitout} from './arcade_kit.js?v=969';
 
 const gold='#ffcd69',brick='#ba4636',aqua='#258e9a',ivory='#fff1d2',ink='#234055',blue='#2565ac';
 const TAU=Math.PI*2;
