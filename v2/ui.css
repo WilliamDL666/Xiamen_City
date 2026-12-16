@@ -535,6 +535,7 @@ body:has(#rcard[style*="flex"]) #hudR #qtrack{display:none!important}   /* 有�
 
 /* ---------- U1 教学卡（xmUI.tutorial）、浮字（xmUI.float / money / stamina） ---------- */
 #xmtut{position:fixed;left:50%;top:92px;transform:translateX(-50%);z-index:14;width:min(460px,calc(100vw - 40px));padding:14px 18px 14px!important;display:flex;flex-direction:column;gap:9px;border-radius:26px!important;border:3px solid var(--ui-orange2)!important;box-shadow:0 5px 0 var(--ui-orange-s),0 14px 30px color-mix(in srgb,var(--ui-shc) 25%,transparent),inset 0 2px 0 var(--ui-hl)!important;transition:opacity .25s}
+@media (min-width:701px) and (max-width:1120px){#xmtut{left:calc((100vw - 264px)/2);width:min(460px,calc(100vw - 310px))}#qdone{left:calc((100vw - 264px)/2)!important;max-width:calc(100vw - 310px);box-sizing:border-box}}   /* 生图建模 12-17：窗口窄时让开右侧那一列，提示大字不再被任务卡挡住 */
 #xmtut.pop{animation:xtutIn .35s cubic-bezier(.3,1.5,.5,1)}#xmtut.out{opacity:0}
 @keyframes xtutIn{from{transform:translateX(-50%) translateY(-8px) scale(.94);opacity:.4}to{transform:translateX(-50%);opacity:1}}
 #xmtut .th{display:flex;align-items:center;justify-content:space-between;gap:10px}

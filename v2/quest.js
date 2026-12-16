@@ -2,6 +2,7 @@ import {makePierRoute} from './pier_route.js?v=970';
 // 任务系统：主线「鹭岛新生活」一章接一章 + 支线（长期目标）+ 每日委托（game.js 里那三个）
 // 屏幕左上角任务追踪卡、目标点上一道光柱、画面上方一个指路箭头；手机「任务」里切换追踪哪一个
 // 奖励都是游戏内示意数值
+import {makeStory} from './story.js?v=970';   // 生图建模 12-17：主线换成《阿嬷的明信片》（八章 40 步），老主线留在下面，剧本没读到或者 ?oldquest 时用
 import {doorOf} from './places.js?v=970';   // 地点名 → 真实大门（G8）
 export function makeQuests(ctx, api) {
   const {THREE, scene, ground} = ctx, W = ctx.wallet;
@@ -9,7 +10,7 @@ export function makeQuests(ctx, api) {
   const P = (n, x, z) => ({n, x, z});
   const PL = {ferry: P('厦门轮渡码头', -2209, -1590), zsl: P('中山路步行街', -1490, -1505), xmu: P('厦门大学 · 上弦场', 279, 758), rgy: P('日光岩', -2812, -180), zca: P('曾厝垵', 3065, 1680), hls: P('胡里山炮台', 1170, 1310), cable: P('钟鼓索道', -92, -1378), gly: P('鼓浪屿龙头路', -2343, -460), ljd: P('鹭江道', -2284, -1905)};
   // ---------------- 主线 ----------------
-  const MAIN = [
+  let MAIN = [
     {ch: '第一章 · 落脚', t: '去轮渡码头看看', d: '刚到厦门，先去鹭江道边的轮渡码头转转，海对面就是鼓浪屿。', g: {k: 'arrive', at: PL.ferry}, r: 30},
     {ch: '第一章 · 落脚', t: '吃一碗沙茶面', d: '中山路骑楼底下小吃店多，走到店门口按 F 进店。', g: {k: 'eat', id: 'scm'}, at: PL.zsl, r: 40},
     {ch: '第二章 · 开工', t: '接一单网约车', d: '按 3 叫车，走过去按 F 上车；Tab 拿出手机上线，有人叫车按 E 接单。', g: {k: 'taxi', n: 1}, r: 60},
@@ -33,7 +34,8 @@ export function makeQuests(ctx, api) {
   Q.side = Q.side || {}; Q.eat = Q.eat || []; Q.gift = Q.gift || [];
   const save = () => store.set('quests', Q);
   const sideS = id => (Q.side[id] = Q.side[id] || {c: 0, done: false});
-  const curMain = () => MAIN[Q.main] || null;
+  let ST = null;                                              // 新主线（story.js）；有它时老的 Q.main、Q.mc 只读不动
+  const curMain = () => ST ? ST.legacy[ST.core.index] || null : MAIN[Q.main] || null;
 
   // ---------------- 进度 ----------------
   function goalN(g) {return g.n || 1;}
@@ -53,7 +55,7 @@ export function makeQuests(ctx, api) {
     const isSnack = id => (api.game.FOOD || []).some(f => f.id === id), isGift = id => (api.game.GIFT || []).some(f => f.id === id);
     if (ev === 'eat' && isSnack(arg) && !Q.eat.includes(arg)) Q.eat.push(arg);
     if (ev === 'buy' && isGift(arg) && !Q.gift.includes(arg)) Q.gift.push(arg);
-    const m = curMain();
+    const m = ST ? null : curMain();
     if (m) {const c = bump(m.g, ev, arg, Q.mc); if (c !== Q.mc) {Q.mc = c; if (c >= goalN(m.g)) finishMain();}}
     for (const s of SIDE) {const st = sideS(s.id); if (st.done) continue; const c = bump(s.g, ev, arg, st.c); if (c !== st.c) {st.c = c; if (c >= goalN(s.g)) {st.done = true; W.add(s.r, '支线完成 · ' + s.t); banner('支线完成', s.t, s.r); if (Q.track === 'side:' + s.id) Q.track = 'main';}}}
     save(); renderTrack(); if (ctx.phoneUI && ctx.phoneUI.open) ctx.phoneUI.render();
@@ -98,7 +100,8 @@ export function makeQuests(ctx, api) {
     if (Q.track && Q.track.startsWith('side:')) {const s = SIDE.find(x => 'side:' + x.id === Q.track), st = s && sideS(s.id); if (s && !st.done) return {lb: '支线', t: s.t, d: s.d, c: st.c, n: goalN(s.g), at: toDoor(s.g.at || s.at), r: s.r, key: Q.track, g: s.g, side: s};}
     if (Q.track && Q.track.startsWith('daily')) {const tl = api.game.S.tasks ? api.game.S.tasks.list : [], i = +(Q.track.split(':')[1]), pick = Number.isInteger(i) && tl[i] && !tl[i].done ? i : tl.findIndex(x => !x.done), t = tl[pick]; if (t) return {lb: '每日委托', t: t.t, d: t.d || '', c: t.c, n: t.n, at: ctx.daily ? ctx.daily.destination(t) : placeOf(t.atn, t.door), r: t.r, key: 'daily:' + pick, k: t.k, daily: t};}
     const m = curMain();
-    if (pier && m===MAIN[0]) return {lb:m.ch,t:m.t,c:Q.mc,n:1,key:'main',g:m.g,main:m,pier:true,...pier.next()};
+    if (ST && !(pier && m && m===MAIN[0])) return ST.tracked();
+    if (pier && m===MAIN[0]) return {lb:m.ch,t:m.t,c:ST?0:Q.mc,n:1,key:'main',g:m.g,main:m,pier:true,...pier.next()};
     if (m) return {lb: m.ch, t: m.t, d: m.d, c: Q.mc, n: goalN(m.g), at: toDoor(m.g.at || m.at), r: m.r, key: 'main', g: m.g, main: m};
     return null;
   }
@@ -137,7 +140,7 @@ export function makeQuests(ctx, api) {
     lastPierStep=t.pier?t.d:'';
     trackEl.style.display = 'flex';
     // UI设计 12-03：追踪卡精简成「当前追踪这一条 + 下一步」，右上角可以折叠（折叠状态由 phone_ui.js 记）；描述放到手机任务 App 里
-    const nx = t.pier ? t.d : window.xmUI && window.xmUI.questNext ? window.xmUI.questNext(t) : '';
+    const nx = t.nx || (t.pier ? t.d : window.xmUI && window.xmUI.questNext ? window.xmUI.questNext(t) : '');
     const h = `<span class="lb">${t.lb}${t.pier ? pier.button : ''}<button class="qx" title="折叠 / 展开">▾</button></span><span class="tt">${t.t}</span>${nx ? `<span class="nx">下一步：${nx}</span>` : t.d ? `<span class="dd">${t.d}</span>` : ''}<span class="pg"><i><b style="width:${Math.round(Math.min(1, t.c / t.n) * 100)}%"></b></i>${Math.min(t.c, t.n)} / ${t.n}</span><span class="ds"></span>`;
     if (h !== lastHTML) {trackEl.innerHTML = h; lastHTML = h;}
   }
@@ -158,9 +161,9 @@ export function makeQuests(ctx, api) {
     // 到达类目标：主线 + 支线都查
     arrT -= dt;
     if (arrT < 0 && p) {arrT = .5;
-      const m = curMain();
+      const m = ST ? null : curMain();
       // 出生点就在原判定圈内。第一站须步行到候船楼，路过公交与开车经过不算到达。
-      if (pier && m===MAIN[0]) {
+      if (pier && m && m===MAIN[0]) {
         if (mode==='walk' && !ctx.cityBus?.riding && !ctx.tutorial?.active && Math.hypot(p.x-pier.goal.x,p.z-pier.goal.z)<14) on('arrive',m.g.at.n);
       } else if (m && m.g.k === 'arrive' && Math.hypot(p.x - m.g.at.x, p.z - m.g.at.z) < 70) on('arrive', m.g.at.n);
       for (const s of SIDE) if (s.g.k === 'arrive' && !sideS(s.id).done && Math.hypot(p.x - s.g.at.x, p.z - s.g.at.z) < 70) on('arrive', s.g.at.n);
@@ -195,7 +198,11 @@ export function makeQuests(ctx, api) {
     return h;
   }
   function setTrack(k) {Q.track = k; nav = null; save(); lastHTML = ''; renderTrack();}
-  ctx.quests = {phoneHTML, setTrack, on, Q, MAIN, SIDE, tracked, banner, placeOf, navTo, get nav() {return nav;}, goalN, sideS, toDoor, renderTrack: () => {lastHTML = ''; renderTrack();}};   // goalN / sideS / toDoor / renderTrack：手机任务 App 用（UI设计 12-03）
+  // 手机、教学、码头路线读的是 Q.main / Q.mc：有新主线时换成新主线的位置，存档里老的数字不动
+  const view = {get main() {return ST ? ST.core.index : Q.main;}, get mc() {return ST ? ST.core.progress().c : Q.mc;}, get side() {return Q.side;}, get track() {return Q.track;}, set track(k) {Q.track = k;}, get eat() {return Q.eat;}, get gift() {return Q.gift;}};
+  ctx.quests = {phoneHTML, setTrack, on, Q: view, get MAIN() {return MAIN;}, SIDE, tracked, banner, placeOf, navTo, get nav() {return nav;}, goalN, sideS, toDoor, renderTrack: () => {lastHTML = ''; renderTrack();}};   // goalN / sideS / toDoor / renderTrack：手机任务 App 用（UI设计 12-03）
+  ST = makeStory(ctx, api, {banner, placeOf, pier, refresh: () => {lastHTML = ''; renderTrack(); if (ctx.phoneUI && ctx.phoneUI.open && ctx.phoneUI.page === 'task') ctx.phoneUI.render();}});
+  if (ST) {MAIN = ST.legacy; lastHTML = ''; renderTrack();}
   import('./taskpoints.js?v=970').then(m => m.makeTaskPoints(ctx, api)).catch(e => console.warn('任务点没加载', e));   // 单机一期：城里的任务点
   return ctx.quests;
 }

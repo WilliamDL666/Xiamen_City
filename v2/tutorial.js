@@ -59,9 +59,9 @@ export function makeTutorial(ctx, api) {
 
   // ---------------- 三步教学 ----------------
   const STEPS = [
-    {title: '走一走', text: '按 <b>W A S D</b> 走路，按住 <b>Shift</b> 跑（跑步耗体力）。<br>点一下画面就能用鼠标转视角，按 Esc 放开鼠标。', keys: ['W', 'A', 'S', 'D', 'Shift'], ok: '✓ 会走了'},
-    {title: '进店买点吃的', text: '往前就是中山路，骑楼底下都是小店。走到店门口，看到「进店」提示时按 <b>F</b>，随便买一样——吃东西能回体力。', keys: ['F'], ok: '✓ 买到了'},
-    {title: '打开手机', text: '按 <b>Tab</b> 拿出手机，点「<b>任务</b>」，看看今天的委托和主线。', keys: ['Tab'], ok: '✓ 看到了'}];
+    {title: '走一走', text: '按 <b>W A S D</b> 走路，按住 <b>Shift</b> 跑（跑步耗体力）。<br>点一下画面就能用鼠标转视角，按 Esc 放开鼠标。', keys: ['W', 'A', 'S', 'D', 'Shift'], ok: '✓ 会走了', k: 'walk'},
+    {title: '进店买点吃的', text: '往前就是中山路，骑楼底下都是小店。走到店门口，看到「进店」提示时按 <b>F</b>，随便买一样——吃东西能回体力。', keys: ['F'], ok: '✓ 买到了', k: 'buy'},
+    {title: '打开手机', text: '按 <b>Tab</b> 拿出手机，点「<b>任务</b>」，看看今天的委托和主线。', keys: ['Tab'], ok: '✓ 看到了', k: 'phone'}].filter(s => !(ctx.story && s.k === 'buy'));   // 新主线第一章自己会带着去吃沙茶面，教学里不重复
   let cur = null, sx = 0, sz = 0, started = false, gotBuy = false, waitT = 0;
   function show(i) {
     const s = STEPS[i]; if (!s) return finish();
@@ -74,6 +74,7 @@ export function makeTutorial(ctx, api) {
   }
   function finish() {
     T.done = true; save(); tipT = 10;                     // 完成卡先看 10 秒，再轮到小提示卡
+    if (ctx.story) {card({title: '教学完成！', text: '跟着屏幕上方的<b>箭头</b>走，先去看海。手机「任务」里随时能看下一步。', auto: 8}); return;}
     card({title: '教学完成！', text: '接下来跟着屏幕上方的<b>箭头</b>走主线。手机里每天有 3 个委托，做完都有奖励。<br>钱不够了就开网约车（按 3）、骑电动车送外卖（按 4）。', auto: 9});
   }
   ctx.on && ctx.on('eat', () => {gotBuy = true;}); ctx.on && ctx.on('buy', () => {gotBuy = true;});
@@ -98,7 +99,7 @@ export function makeTutorial(ctx, api) {
   // ---------------- 每帧 ----------------
   let tt = 0, quietT = 1.5;
   // 开局会连着弹「盖章」「主线完成」「新任务」几个弹窗；等它们都消失、安静 1.5 秒后再出教学卡，免得叠在一起
-  const popupOn = () => {const q = document.getElementById('qdone'), g = document.getElementById('gstamp'); return (q && q.classList.contains('on')) || (g && +getComputedStyle(g).opacity > .05);};
+  const popupOn = () => {const q = document.getElementById('qdone'), g = document.getElementById('gstamp'); return !!(ctx.story && ctx.story.speaking) || (q && q.classList.contains('on')) || (g && +getComputedStyle(g).opacity > .05);};
   (ctx.onFrame = ctx.onFrame || []).push(dt => {
     if (hideT > 0) {hideT -= dt; if (hideT <= 0) el.classList.remove('in');}
     if (tipT > 0) tipT -= dt;
@@ -113,9 +114,10 @@ export function makeTutorial(ctx, api) {
       if (waitT > 0) {waitT -= .25; if (waitT <= 0) show(T.step); return;}
       if (!cur) return;
       const p = ctx.__P;
-      if (T.step === 0 && mode === 'walk' && p && Math.hypot(p.x - sx, p.z - sz) > 20) next();
-      else if (T.step === 1 && gotBuy) next();
-      else if (T.step === 2 && ctx.phoneUI && ctx.phoneUI.open && ctx.phoneUI.page === 'task') next();
+      const k = STEPS[T.step] && STEPS[T.step].k;
+      if (k === 'walk' && mode === 'walk' && p && Math.hypot(p.x - sx, p.z - sz) > 20) next();
+      else if (k === 'buy' && gotBuy) next();
+      else if (k === 'phone' && ctx.phoneUI && ctx.phoneUI.open && ctx.phoneUI.page === 'task') next();
       return;
     }
     // 小提示卡
