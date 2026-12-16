@@ -161,7 +161,7 @@ export const ENTRANCES = [
     hint: '景点主入口（开放场所，落脚点就在这里）', basis: '开放场所，没有大门：定一个主入口落脚点（原来的传送点；没有传送点的取离景点最近的人行步道 street.json peds）', check: false},
   {id: 'gate_zengcuoan', name: '曾厝垵 · 大门', kind: 'gate', scene: 'spot', door: [3068.0, 1671.1], stand: [3069.1, 1668.3], yaw: -0.378, width: null,
     hint: '景点大门（不能进室内，传送落在门前 3 米）', basis: '门楼照维基共享资源实景照片做了模型（xmmarks.js），大门 = 门楼正面（模型中心往外 3 米；传送点在门楼正前方，往里量到中心的距离照 xmmarks.js 的 r.P(0, d)）', check: true},
-  {id: 'gate_huizhan', name: '会展中心 · 大门', kind: 'gate', scene: 'spot', door: [8890.7, -2994.3], stand: [8888.0, -2995.6], yaw: 1.135, width: null,
+  {id: 'gate_huizhan', name: '会展中心 · 大门', kind: 'gate', scene: 'spot', door: [8900.5, -2985.6], stand: [8897.9, -2986.8], yaw: 1.135, width: 5.6,
     hint: '景点大门（不能进室内，传送落在门前 3 米）', basis: '游戏里这个景点的传送点原来就照实景放在正立面前、朝着楼（xmmarks.js / landmarks.js 的 spotSet）；从传送点朝楼打水平射线，碰到的外墙当大门（地编 2026-12-03）', check: false},
   {id: 'gate_theatre', name: '海峡大剧院 · 大门', kind: 'gate', scene: 'spot', door: [9336.9, -3198.1], stand: [9338.2, -3200.8], yaw: -0.434, width: null,
     hint: '景点大门（不能进室内，传送落在门前 3 米）', basis: '游戏里这个景点的传送点原来就照实景放在正立面前、朝着楼（xmmarks.js / landmarks.js 的 spotSet）；从传送点朝楼打水平射线，碰到的外墙当大门（地编 2026-12-03）', check: false},

@@ -189,6 +189,8 @@ export const seaside=[
    cat:'城区',desc:'穿过弧墙，左转沿白色展厅外墙看院子里的鹭江号。'},
  {id:'shapoweiBank',markerOnly:true,tag:'埠',title:'沙坡尾 · 避风坞东岸',x:-737.78,z:114.16,w:1,d:1,dz:0,yaw:-.8725273,
    cat:'老城 · 鹭江',desc:'顺着木栈道看老店和渔船，天黑后再看水面摇动的灯影。'},
+ {id:'expoBeach',markerOnly:true,tag:'跑',title:'环岛东路 · 会展海滩',x:9290.05,z:-2659.84,w:1,d:1,dz:0,yaw:-.616,
+   cat:'海边 · 环岛路',desc:'沿海边的红色慢行道向前，到木台望海，回城看会展广场。'},
  {id:'guanyin',markerOnly:true,tag:'岸',title:'环岛路 · 观音山海滨休闲区',x:10635.5,z:-6470.77,w:1,d:1,dz:0,yaw:-Math.PI/2,
    cat:'海边 · 环岛路',desc:'沿观音山的闽南骑楼散散步，再经过露天广场看海。'},
  {id:'yellow',tag:'滩',title:'环岛路 · 黄厝海滨',x:6621,z:-136,w:13,d:7,cat:'海边 · 环岛路',desc:'在海滨休息区晒太阳，再沿环岛路去椰风寨。',build(q){

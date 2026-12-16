@@ -1,7 +1,7 @@
 // 门厅、橱窗与中庭共用店铺局部坐标。沿门面为 x，进店为 z，中央步行带保持开放。
 // 门位和柜台取自游戏原有商铺。SM 以蓝橙、木格和花瓣形吊饰区分两期，万象城用香槟金。
-import {kitchen} from './retail_food.js?v=964';
-import {catalogOn} from './mall_catalog.js?v=964';
+import {kitchen} from './retail_food.js?v=965';
+import {catalogOn} from './mall_catalog.js?v=965';
 
 const gold='#d9ac6a',ivory='#fff4d8',walnut='#794834',blue='#203c56',light='#fff5b9';
 const dishes=new Set(['food','burger','tea','nw','hotpot','noodle','cafe','drink','cake','bbq','seafood','hotpot2']);
