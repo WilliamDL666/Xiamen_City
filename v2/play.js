@@ -108,6 +108,7 @@ export function makePlay(ctx) {
     ...[['jiannan','建南大会堂看演出','建南大会堂'],['furong_lake','芙蓉湖喂黑天鹅','芙蓉湖'],['lecture','阶梯教室答题','阶梯教室']].map(([id,n,where])=>({cat:'小游戏',id:'xmu_'+id,ic:'🎓',n,d:'直达校园互动点，到了按 F 开始',where:'厦门大学 · '+where,campus:id,resolve:()=>campusPoint(id)}))
   );
   const val = v => typeof v === 'function' ? v() : v;
+  ACTS.push(...(ctx.cityDays?.playItems()||[]));
   const stateOf = a => {const s = typeof a.state === 'function' ? a.state() : (a.state || {open: true, txt: ''}), reason = ctx.weather?.closed(a.id); if (reason) {const closed = {...s, open: false, txt: reason, weatherClosed: true}; delete closed.wake; return closed;} if (a.home && !owned(a.home)) return Object.assign({}, s, {open: false, txt: '要先买下帝景苑', needHome: true}); return s;};
 
   // ---- 正在忙别的：先结束 ----
