@@ -2,7 +2,7 @@ import {itemPic} from './item_art.js?v=969';
 // ---------- 送手信给熟人（玩法设计 2026-12-03，《玩法设计-背包物品用途方案》第二节，总策划拍板）----------
 // 城里四个有固定地点的熟人：林阿姨（轮渡码头售票口）、小周（钟鼓索道下站）、老许（胡里山炮台门口）、阿琴（鼓浪屿龙头路口）。
 // 走近按 F「送手信」→ 从背包里挑一样手信送出：
-//   · 回礼：手信原价 × 1.2 的现金；送到他最爱的那样 × 2。每人每天只收一次。
+//   · 回礼：你买它实付价的一半现金（地编 12-17：原来按原价 1.2～2 倍，行情低时买来送是稳赚）；送到他最爱的那样好感多涨。每人每天只收一次。
 //   · 好感：送一次 +1 颗心，最爱的 +2，满 5 颗心解锁好处（台词用外包文案 v2/data/content/npc.json：ferry / cable / fort / qin）：
 //       林阿姨 → 每天第一张轮渡单程免费；小周 → 索道票半价；老许 → 讲一段克虏伯大炮的故事 + 成就「老许的讲解」；阿琴 → 「带我逛」：领你去鼓浪屿还没盖的章
 // 能送的：街边手信六样（馅饼、鱼皮花生、铁观音、明信片、牛轧糖、凤梨酥）、博饼博到的饼。
@@ -35,6 +35,9 @@ export async function makeGifts(ctx) {
   const pick = a => a && a.length ? a[Math.floor(Math.random() * a.length)] : '';
   // 能送的东西：手信六样按原价；博饼的饼按 ¥20 算
   const PRICE = {}; for (const g of G.GIFT || []) PRICE[g.id] = g.p;
+  // 实付价：背包里同一种手信按平均价记；没记过的（别处拿来的、老存档）按原价
+  const backOf = k => Math.floor((S.paid && S.paid[k] >= 0 ? S.paid[k] : PRICE[k] || 20) / 2);
+  const paid = (k, p, had) => {S.paid = S.paid || {}; const o = S.paid[k] >= 0 ? S.paid[k] : PRICE[k] || p; S.paid[k] = +((o * had + p) / (had + 1)).toFixed(2); save();};
   const giftable = () => Object.keys(G.S.bag).filter(k => G.S.bag[k] > 0 && (PRICE[k] || (G.cakeSt && G.cakeSt(k)))).map(k => ({k, n: G.itemName(k), c: G.S.bag[k], p: PRICE[k] || 20}));
 
   // ---- 摆人：落脚点往前 3 米、偏 1.6 米，找一块能站的地；人朝着落脚点（玩家过来的方向）----
@@ -77,7 +80,7 @@ export async function makeGifts(ctx) {
     let html = `<h3>${o.n} · ${o.role}　<span style="color:#e0463c">${'♥'.repeat(favor(o.id))}${'♡'.repeat(Math.max(0, MAXF - favor(o.id)))}</span></h3>`;
     html += `<p class="say">「${done ? pick(L_ && L_.idle) || '今天已经收过啦，明天再来坐坐。' : pick(L_ && L_.give) || '哎，你来啦！'}」</p>`;
     if (!done) {if (!g.length) html += `<p>背包里没有能送的手信（馅饼、铁观音、牛轧糖、明信片……街边手信店能买）。${o.n}最爱<b>${o.favN}</b>。</p>`;
-      else g.forEach(it => {const fav = it.k === o.fav, cash = Math.round(it.p * (fav ? 2 : 1.2)); items.push(() => give(o, it.k)); html += `<button data-i="${items.length - 1}"><span>${itemPic(it.k,38,it.n)}${items.length}. ${it.n}${fav ? ' ❤ 最爱' : ''}（有 ${it.c}）</span><b>回礼 ¥${cash} · ♥+${fav ? 2 : 1}</b></button>`;});}
+      else g.forEach(it => {const fav = it.k === o.fav, cash = backOf(it.k); items.push(() => give(o, it.k)); html += `<button data-i="${items.length - 1}"><span>${itemPic(it.k,38,it.n)}${items.length}. ${it.n}${fav ? ' ❤ 最爱' : ''}（有 ${it.c}）</span><b>回礼 ¥${cash} · ♥+${fav ? 2 : 1}</b></button>`;});}
     if (o.id === 'qin' && favor('qin') >= MAXF) {items.push(() => {closeMenu(); tour();}); html += `<button data-i="${items.length - 1}"><span>${items.length}. 带我逛鼓浪屿</span><b>领你去没盖的章</b></button>`;}
     if (o.id === 'xu' && favor('xu') >= MAXF) {items.push(() => {closeMenu(); toast('老许讲克虏伯大炮', XU_STORY);}); html += `<button data-i="${items.length - 1}"><span>${items.length}. 再听老许讲讲大炮</span><b></b></button>`;}
     html += `<div class="ft">${favor(o.id) >= MAXF ? '好感满了 · ' + o.perk : `满 ${MAXF} 颗心：${o.perk}`} · 每天收一次 · 按数字键选 · Esc 关</div>`;
@@ -88,7 +91,7 @@ export async function makeGifts(ctx) {
   function give(o, k) {
     if (S.day[o.id] === today()) {toast(o.n + '今天收过了', '明天再来'); return false;}
     if (!G.useItem(k)) return false;
-    const fav = k === o.fav, p = PRICE[k] || 20, cash = Math.round(p * (fav ? 2 : 1.2)), f0 = favor(o.id);
+    const fav = k === o.fav, cash = backOf(k), f0 = favor(o.id);
     S.f[o.id] = Math.min(MAXF, f0 + (fav ? 2 : 1)); S.day[o.id] = today(); save(); o.draw();
     ctx.wallet && ctx.wallet.add(cash, `${o.n}的回礼 · ${G.itemName(k)}`);
     const L_ = lines(o.key); closeMenu();
@@ -134,5 +137,5 @@ export async function makeGifts(ctx) {
     return o;
   }
   console.log('送手信：熟人 ' + NPC.filter(o => o.av).map(o => o.n).join('、'));
-  return ctx.gifts = {NPC, favor, ticketDeal, give: (id, k) => {const o = NPC.find(q => q.id === id); return o ? give(o, k) : false;}, state: () => JSON.parse(JSON.stringify(S)), open: id => {const o = NPC.find(q => q.id === id); if (o) openMenu(o);}, close: closeMenu};
+  return ctx.gifts = {NPC, favor, paid, ticketDeal, give: (id, k) => {const o = NPC.find(q => q.id === id); return o ? give(o, k) : false;}, state: () => JSON.parse(JSON.stringify(S)), open: id => {const o = NPC.find(q => q.id === id); if (o) openMenu(o);}, close: closeMenu};
 }

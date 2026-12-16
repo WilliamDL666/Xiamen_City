@@ -39,7 +39,7 @@ export function makeFishGear(ctx, DB, save) {
     if (mode === 'sell' && (!ctx.wallet || !ctx.wallet.add)) return false;
     c.settled = true;
     if (mode === 'take') game.addItem(fishBagId(c.n));
-    if (mode === 'sell') {const amount = Math.round(c.price); DB.money += amount; save(); ctx.wallet.add(amount, '卖鱼 · ' + c.n);}
+    if (mode === 'sell') {const amount = Math.round(c.price); DB.money += amount; save(); ctx.wallet.add(amount, '卖鱼 · ' + c.n); ctx.trade?.fishSold(c.f.id);}
     return true;
   }
   return {bait, rod, have, buy, upgrade, select, cast, weight, settle, state: () => JSON.parse(JSON.stringify(G))};

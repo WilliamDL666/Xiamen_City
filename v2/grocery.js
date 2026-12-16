@@ -23,6 +23,8 @@ export function makeGrocery(ctx) {
     ['zicai', '紫菜', 'dry', '包', 10, null, null, '紫菜蛋花汤'], ['youmian', '油面', 'dry', '斤', 6, 48, 120, '黄色的碱水面'], ['shacha', '沙茶酱', 'dry', '罐', 15, null, null, '厦门味道'],
     ['jiangyou', '酱油', 'dry', '瓶', 12, null, null, '酱油水的「酱油」'], ['youcong', '油葱酥', 'dry', '罐', 8, null, null, '拌面、炒青菜撒一点'],
   ].map(([k, n, kind, unit, price, life, fl, d]) => ({k, n, kind, unit, price, life, fl, d}));
+  // 交易行（地编 12-17）：海鲜跟鲜鱼的行情走、干货跟海鲜干货走，幅度按一半算；肉和菜不动
+  const cost = g => {const f = g.kind === 'sea' ? '鲜鱼' : g.kind === 'dry' ? '海鲜干货' : ''; return Math.max(1, Math.round(g.price * (f ? 1 + ((ctx.trade?.factor(f) ?? 1) - 1) / 2 : 1)));};
   const byK = k => GOODS.find(g => g.k === k), bagId = g => '菜·' + g.n;
   // v793 货单、冰箱每样东西前面放图（生图建模）：GPT A 批新到 5 张（上海青、葱、姜、蒜、油葱酥），其余用做菜小游戏现成的 home/raw_*、cook 插画
   const IMG_BASE = new URL('../assets/ui/minigame/', import.meta.url).href;
@@ -66,9 +68,9 @@ export function makeGrocery(ctx) {
   setInterval(tick, 1000);
 
   function buy(k) {const g = byK(k); if (!g) return {ok: false, msg: '没有这样东西'};
-    const w = W(); if (w && !w.spend(g.price, '八市 · ' + g.n)) return {ok: false, msg: `钱不够：要 ¥${g.price}`};
+    const w = W(), p = cost(g); if (w && !w.spend(p, '八市 · ' + g.n)) return {ok: false, msg: `钱不够：要 ¥${p}`};
     S.items.push({k, life: g.life == null ? null : g.life * 60, home: null}); save(); if (G() && G().addItem) G().addItem(bagId(g)); emit('grocery'); emit('buy', bagId(g));
-    return {ok: true, msg: `${g.n} ${g.unit} · ¥${g.price}`};}
+    return {ok: true, msg: `${g.n} ${g.unit} · ¥${p}`};}
   const have = (k, n = 1) => basket().filter(i => i.k === k).length >= n;
   // 用掉（以后做饭用）：先用最快坏的那份
   function take(k, n = 1) {const L = basket().filter(i => i.k === k).sort((a, b) => (a.life ?? 1e9) - (b.life ?? 1e9)).slice(0, n); if (L.length < n) return false;
@@ -93,7 +95,7 @@ export function makeGrocery(ctx) {
     if (!view) return;
     if (view.type === 'stall') {const s = view.stall, goods = GOODS.filter(g => s.kinds.includes(g.kind)), b = basket();
       panel.innerHTML = `<h3>🧺 ${s.n}</h3><div class="sub">${s.line || (s.street ? s.street + ' · ' + schedule(s) : '新鲜的，看看要什么')} · 背包里有 ${b.length} 份菜</div><div class="msg">${msg}</div>
-<div class="list">${s.kinds.map(kd => `<div class="sec">${KIND[kd]}</div>` + goods.filter(g => g.kind === kd).map(g => `<div class="row">${pic(g.k)}<b>${g.n}</b><small>¥${g.price} / ${g.unit}${g.life ? ` · 放 ${g.life} 小时${g.fl ? `（冰箱 ${g.fl / 24 >= 1 ? Math.round(g.fl / 24) + ' 天' : g.fl + ' 小时'}）` : ''}` : ' · 不会坏'}${g.d ? ' · ' + g.d : ''}</small><button data-gbuy="${g.k}">买一份</button></div>`).join('')).join('')}</div>
+<div class="list">${s.kinds.map(kd => `<div class="sec">${KIND[kd]}</div>` + goods.filter(g => g.kind === kd).map(g => `<div class="row">${pic(g.k)}<b>${g.n}</b><small>¥${cost(g)} / ${g.unit}${g.life ? ` · 放 ${g.life} 小时${g.fl ? `（冰箱 ${g.fl / 24 >= 1 ? Math.round(g.fl / 24) + ' 天' : g.fl + ' 小时'}）` : ''}` : ' · 不会坏'}${g.d ? ' · ' + g.d : ''}</small><button data-gbuy="${g.k}">买一份</button></div>`).join('')).join('')}</div>
 <div class="ft"><span>海鲜、肉买回来 6 小时内要做，或者回家放冰箱</span><button data-gdo="close">走了（Esc）</button></div>`;}
     else {const f = fridgeItems(view.home), b = basket().filter(i => byK(i.k).life != null);
       panel.innerHTML = `<h3>🧊 冰箱</h3><div class="sub">海鲜、肉在冰箱里能放 2 天，蔬菜 5 天</div><div class="msg">${msg}</div><div class="list">

@@ -22,10 +22,10 @@ export async function makeFishing(ctx) {
   // ===== 鱼表（厦门近海 / 内湾常见，尺寸用真实体长区间，厘米）=====
   // rar: 0 普通 / 1 少见 / 2 稀有；hp 收线难度（越大越爱窜）；spots 哪些钓点出；hours 出没时段（游戏分钟，空 = 全天）
   const FISH = [
-    { id: 'huangqi', n: '黄鳍鲷', rar: 0, hp: 1.0, sz: [18, 38], price: 26, spots: ['lujiang', 'seaworld'], hours: [] },
+    { id: 'huangqi', n: '黄鳍鲷', rar: 0, hp: 1.0, sz: [18, 38], price: 26, spots: ['lujiang', 'seaworld', 'yanwu'], hours: [] },
     { id: 'heidiao', n: '黑鲷', rar: 0, hp: 1.15, sz: [20, 42], price: 32, spots: ['lujiang', 'yanwu'], hours: [[300, 660], [1020, 1320]] },
     { id: 'luyu', n: '鲈鱼', rar: 0, hp: 1.25, sz: [25, 55], price: 38, spots: ['lujiang', 'yanwu'], hours: [[300, 540], [1020, 1380]] },
-    { id: 'xiaohuangyu', n: '小黄鱼', rar: 0, hp: .85, sz: [12, 24], price: 18, spots: ['seaworld', 'lujiang'], hours: [] },
+    { id: 'xiaohuangyu', n: '小黄鱼', rar: 0, hp: .85, sz: [12, 24], price: 18, spots: ['seaworld', 'lujiang', 'yanwu'], hours: [] },
     { id: 'majiao', n: '马鲛', rar: 1, hp: 1.5, sz: [40, 90], price: 66, spots: ['yanwu', 'seaworld'], hours: [[300, 600], [900, 1200]] },
     { id: 'shiban', n: '石斑', rar: 1, hp: 1.7, sz: [30, 70], price: 88, spots: ['yanwu'], hours: [] },
     { id: 'daiyu', n: '带鱼', rar: 1, hp: 1.2, sz: [50, 120], price: 45, spots: ['yanwu', 'seaworld'], hours: [[1080, 1440], [0, 300]] },
@@ -321,7 +321,7 @@ ${BAITS.map(b => `<div class="bait"><div><b>${b.n} ${gear.have(b.id) ? '×' + ge
         const f2 = R.fish || rollFish(R.spot.id), sz = sizeOf(f2);
         R.st = 'result';
         if (Math.random() < .12 && f2.rar === 0) { const tr = TRASH[Math.floor(Math.random() * TRASH.length)]; R.caught = { trash: true, n: tr.n, price: tr.price, img: tr.img }; }
-        else R.caught = { trash: false, f: f2, n: f2.n, size: sz, price: Math.round(f2.price * (sz / f2.sz[1]) * 10) / 10 + f2.price * .2 };
+        else R.caught = { trash: false, f: f2, n: f2.n, size: sz, price: Math.max(1, (f2.price * (sz / f2.sz[1]) + f2.price * .2) * (ctx.trade?.fishK(f2.id) ?? 1)) };   // 交易行（地编 12-17）：跟鲜鱼行情，同一种鱼当天卖得越多越便宜
         showResult();
       }
     }

@@ -161,17 +161,20 @@ export async function makeLife(ctx) {
   const jobLv = j => {try {const o = ctx.work && ctx.work.jobs && ctx.work.jobs().find(q => q.id === j); return o ? o.lv || 1 : 1;} catch (e) {return 1;}};
   function eventOf(id, d) {const ev = (BZ[id] && BZ[id].events) || []; if (!ev.length) return null; const k = ['milktea', 'bbq', 'noodle'].indexOf(id) + 1;
     return hash(d * 7.3 + k * 13.1) < .25 ? null : ev[Math.floor(hash(d * 3.1 + k * 5.7) * ev.length)];}   // 四天里大约三天有一件小事
+  // 交易行（地编 12-17）：进货贵了当天少赚、便宜了多赚，最多 ±10%。奶茶店看水果和茶，沙茶面店、烤串摊看鱼和干货
+  const STOCKS = {milktea: ['水果', '铁观音'], bbq: ['鲜鱼', '海鲜干货'], noodle: ['鲜鱼', '海鲜干货']};
+  const stockK = (id, d) => {const f = (STOCKS[id] || []).map(g => ctx.trade?.factor(g, null, d) ?? 1); return f.length ? Math.max(.9, Math.min(1.1, 1 - (f.reduce((a, v) => a + v, 0) / f.length - 1) * .45)) : 1;};
   function dayCalc(id, d) {const b = BZ[id], st = S.biz[id]; if (!b || !st) return null;
     const lvP = b.levels.slice(0, st.level).reduce((a, l) => a + (l.income || 0), 0);
     const stP = st.staff.reduce((a, k) => a + ((+String(b.staff[k] && b.staff[k].effect).match(/([+-]?\d+)%/)?.[1]) || 0), 0);
     const ev = eventOf(id, d), evP = ev ? ev.income : 0, wage = st.staff.reduce((a, k) => a + (b.staff[k] ? b.staff[k].wage : 0), 0);
     const rev = Math.round(BIZ_BASE[id] * (1 + lvP / 100) * (1 + stP / 100) * (1 + evP / 100) * (st.staff.length ? 1 : .5));
-    return {rev, wage, income: Math.max(0, Math.round(rev * .4 - wage)), ev, evP};}
+    const k = stockK(id, d); return {rev, wage, income: Math.max(0, Math.round((rev * .4 - wage) * k)), ev, evP, k};}
   function biz(id) {const b = BZ[id]; if (!b) return null; const st = S.biz[id], [j, jn] = BIZ_JOB[id] || [], lv = jobLv(j);
     if (!st) return {owned: false, canBuy: lv >= NEED_LV, need: `${jn}打工 Lv${NEED_LV}（现在 Lv${lv}）`, level: 0, staff: []};
     const t = dayCalc(id, day());
     return {owned: true, canBuy: false, name: st.name || defName(id), level: st.level, staff: st.staff.slice(), days: Math.max(1, day() - st.since + 1), income: t.income,
-      today: {t: t.ev ? t.ev.t : '', pct: t.evP, income: t.income, rev: t.rev}, reviews: st.reviews.slice()};}
+      today: {t: [t.ev ? t.ev.t : '', t.k <= .97 ? '进货贵了，少赚一点' : t.k >= 1.03 ? '进货便宜，多赚一点' : ''].filter(Boolean).join(' · '), pct: t.evP, income: t.income, rev: t.rev}, reviews: st.reviews.slice()};}
   const money = () => ctx.wallet ? ctx.wallet.money : 0;
   const pay = (n, what) => {const W = ctx.wallet; if (!W) return '钱包还没好'; if (!W.spend(n, what)) return `钱不够：${what}要 ¥${n}，手里只有 ¥${money()}`; return null;};
   // 改店名（「我的店」App 里输入框）：默认「小鹭的××店」，最多 8 个字；招牌（myshop3d.js）读 biz(id).name

@@ -154,6 +154,8 @@ export function makeGame(ctx, api) {
     {id: 'tea2', n: '奶茶', m: '奶', d: '珍珠奶茶，少糖', st: 12, p: 15, c: '#b98a6a'},
     {id: 'ice', n: '冰棍', m: '冰', d: '绿豆冰棍', st: 8, p: 4, c: '#7cc8a8'},
     {id: 'bun', n: '包子', m: '包', d: '两个肉包', st: 18, p: 6, c: '#d8b88a'}];
+  // 交易行（地编 12-17）：馅饼、牛轧糖、明信片跟行情走
+  const costOf = i => /^(xb|nzt|card)$/.test(i.id) ? Math.max(1, Math.round(i.p * (ctx.trade?.factor(i.n) ?? 1))) : i.p;
   const SHOPK = [{n: '小吃店', items: FOOD}, {n: '手信店', items: GIFT}, {n: '便利店', items: SNACK}];
   let shopNear = null, shopT = 0, shopOpen = null;
   const segD = (px, pz, ax, az, bx, bz) => {const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / L2)); return [Math.hypot(ax + dx * t - px, az + dz * t - pz), t];};
@@ -192,7 +194,7 @@ export function makeGame(ctx, api) {
     const pic = i => FOODPIC.test(i.id) || FOOD_HD.has(i.id) ? `<img class="pic" src="${FOODART(i.id)}" alt="">` : `<span class="ic" style="background:${i.c}">${i.m}</span>`;
     const SB = ['shop_snack', 'shop_gift', 'shop_conv'][shopNear.kind], hasB = SHOP_ART.has(SB); shopEl.classList.toggle('bn', hasB);   // UI设计：小吃店 / 手信店 / 便利店门头横幅（assets/ui/shop/），没有就用条纹遮阳篷
     shopEl.innerHTML = `<button class="back">‹ 返回</button><div class="aw${hasB ? ' img' : ''}"${hasB ? ` style="background-image:url(../assets/ui/shop/${SB}.webp)"` : ''}></div><div class="hd"><h2>${shopNear.name || K.n + ' · ' + (shopNear.where || '街边')}</h2></div><div class="mn">¥ ${money(W.money)}</div>
-<div class="grid">${K.items.map(i => `<div class="it">${i.st && !S.food[i.id] ? '<span class="new">新</span>' : ''}${pic(i)}<div class="tx"><div class="nm">${i.n}</div><div class="ds">${i.d}</div><span class="ef ${i.st ? '' : 'bag'}">${i.st ? '体力 +' + i.st : '放进背包'}</span></div><div class="by"><span class="pr">¥ ${i.p}</span><button class="bb" data-id="${i.id}">买</button></div></div>`).join('')}</div>
+<div class="grid">${K.items.map(i => `<div class="it">${i.st && !S.food[i.id] ? '<span class="new">新</span>' : ''}${pic(i)}<div class="tx"><div class="nm">${i.n}</div><div class="ds">${i.d}</div><span class="ef ${i.st ? '' : 'bag'}">${i.st ? '体力 +' + i.st : '放进背包'}</span></div><div class="by"><span class="pr">¥ ${costOf(i)}</span><button class="bb" data-id="${i.id}">买</button></div></div>`).join('')}</div>
 <div class="ft"><span class="msg"></span><span>${shopNear.kind === 1 ? '带点什么回去' : '来点什么'} · 价格是游戏内示意价 · <kbd>Esc</kbd> 离开</span></div>`;
     shopEl.querySelector('.back').addEventListener('click', closeShop);
     shopEl.style.display = 'flex';
@@ -201,7 +203,8 @@ export function makeGame(ctx, api) {
   function closeShop() {shopOpen = null; shopEl.style.display = 'none';}
   function buy(it, shopName) {
     const msg = shopEl.querySelector('.msg');
-    if (!W.spend(it.p, shopName + ' · ' + it.n)) {msg.className = 'msg bad'; msg.textContent = `钱不够：要 ¥${it.p}，手里 ¥${W.money}`; return;}
+    const p = costOf(it); if (!W.spend(p, shopName + ' · ' + it.n)) {msg.className = 'msg bad'; msg.textContent = `钱不够：要 ¥${p}，手里 ¥${W.money}`; return;}
+    if (!it.st) ctx.gifts?.paid?.(it.id, p, S.bag[it.id] || 0);
     msg.className = 'msg ok';
     if (it.st) {const first = !S.food[it.id]; S.food[it.id] = (S.food[it.id] || 0) + 1; S.st = Math.min(stCap(), S.st + it.st); msg.textContent = `${it.n}，好吃！体力 +${it.st}` + (first ? ' · 记进美食图鉴' : ''); ctx.emit('eat', it.id);}
     else {S.bag[it.id] = (S.bag[it.id] || 0) + 1; msg.textContent = `${it.n} 放进背包了（共 ${S.bag[it.id]} 份）`; ctx.emit('buy', it.id);}

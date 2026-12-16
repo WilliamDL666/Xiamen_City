@@ -371,6 +371,7 @@ ${c.bike ? '<div class="stat"><span>速度</span>' + bar(8.6, 40) + '</div><div 
   async function use(id) {
     if (ctx.skyGarage?.inside()) return ctx.skyGarage.select(id);
     const mode = api.getMode();
+    if (ctx.trade?.stopCar(id)) return;   // 交易行：车上有货不能换车、叫车
     if (mode === 'drive') {await equip(id); puffAll(); return;}
     await equip(id, true);
     callCar(); ctx.toast && ctx.toast(byId(id).n + ' 到了', '车停在旁边的路上 · 走过去按 F 上车');
@@ -378,6 +379,7 @@ ${c.bike ? '<div class="stat"><span>速度</span>' + bar(8.6, 40) + '</div><div 
   function puffAll() {const S = drive.S; let u = 0; const id = setInterval(() => {u += .06; puffStep(u, S); if (u > 1.2) {clearInterval(id); puffs.forEach(p => p.visible = false);}}, 30);}
   // 车停到人旁边最近的车道上
   function callCar() {
+    if (ctx.trade?.stopCar(null)) return false;
     const P = api.P; drive.placeOnRoad(P.x, P.z);
     if (Math.hypot(drive.S.x - P.x, drive.S.z - P.z) > 60) drive.placeOnRoad(P.x + 1, P.z + 1);
     drive.park(true);
@@ -409,8 +411,10 @@ ${c.bike ? '<div class="stat"><span>速度</span>' + bar(8.6, 40) + '</div><div 
   function pressDrive() {
     const mode = api.getMode();
     if (mode === 'walk') {
+      const far = !drive.parked || Math.hypot(drive.S.x - api.P.x, drive.S.z - api.P.z) > 22;
+      if ((far || byId(G.cur).bike) && ctx.trade?.stopCar(byId(G.cur).bike ? 'mint' : G.cur)) return true;   // 交易行
       if (byId(G.cur).bike) equip('mint', true);
-      if (!drive.parked || Math.hypot(drive.S.x - api.P.x, drive.S.z - api.P.z) > 22) callCar();
+      if (far) callCar();
       enter(); return true;
     }
     return false;

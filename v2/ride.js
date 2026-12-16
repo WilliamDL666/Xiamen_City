@@ -10,7 +10,7 @@ export function makeRide(ctx) {
   const store = {get(k, d) {try {const v = localStorage.getItem('xm.' + k); return v === null ? d : JSON.parse(v);} catch (e) {return d;}},
     set(k, v) {try {localStorage.setItem('xm.' + k, JSON.stringify(v));} catch (e) {}}};
   // 无限金钱（用户 12-01 要求，测试用，以后再关）：默认开，存 xm.infMoney；网址 ?money=normal 临时关。开着时花钱不扣，挣的钱照常记
-  const INFM_URL_OFF = /[?&]money=normal/.test(location.search);
+  const INFM_URL_OFF = /[?&]money=normal\b/.test(location.search);
   const infMoney = () => {if (INFM_URL_OFF) return false; try {return localStorage.getItem('xm.infMoney') !== 'false';} catch (e) {return true;}};
   addEventListener('xm-infmoney', () => renderHud());
   const G = {money: store.get('money', 200), min: (v => typeof v === 'number' && isFinite(v) ? v : 8 * 60)(store.get('clock', 8 * 60)),   // 玩法设计 12-06：存档里的时钟坏成 null / NaN（以前跳时间传了空值）就从早上 8 点重来

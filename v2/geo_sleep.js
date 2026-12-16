@@ -60,6 +60,7 @@ export function makeGeoSleep(ctx, {name, group, get, x, z, far = 700, near = 560
     }
   }
   function restore({it, buf}) {
+    it.geo.dispose();   // 睡着时别的模块（mall_windows 按远近开关）可能又把它显示出来，显卡里留了一份空的；不清掉，还原后大小对不上会每帧报错、画面停住（地编 12-17）
     for (const m of it.meta) {m.a.array = new m.C(buf, m.off, m.n); m.a.count = m.n / m.a.itemSize; m.a.needsUpdate = true;}
     it.geo.boundingBox = it.bb || null; it.geo.boundingSphere = it.bs || null;   // 睡着时别人算过包围盒（空数组算出来是坏的）也照原样放回
     it.mesh.visible = it.vis; it.asleep = false; it.waking = false; it.blob = null;

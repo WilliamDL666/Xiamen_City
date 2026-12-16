@@ -590,6 +590,7 @@ function floorAt(x, z, yNow) {
   return best;
 }
 function walkAt(x, z, yaw = 0) {
+  if (ctx.trade?.stop(x, z)) return;   // 交易行：带着货不能传送（trade.js）
   ctx.seaSwim?.reset();
   ctx.sharedBike?.release();
   // 落在楼里就往外找最近的空地
@@ -607,6 +608,7 @@ function walkAt(x, z, yaw = 0) {
   if(y>1e8&&g<=.45)ctx.seaSwim?.splash(P);
 }
 function setMode(m) {
+  if (ctx.trade?.stopMode(m, mode)) return;   // 交易行：带着货不能凭空叫车
   ctx.sharedBike?.release();
   // 骑车 = 开车模式换成电动车
   let veh = null; if (m === 'bike' || m === 'drive') {veh = m === 'bike' ? 'bike' : 'car'; m = 'drive';}
@@ -640,7 +642,7 @@ function setMode(m) {
     if (prev !== 'drive') {
       // 从俯瞰中心落地；落在楼里或海里就换到最近的传送点
       const t = controls.target;
-      walkAt(t.x, t.z, Math.atan2(camera.position.x - t.x, camera.position.z - t.z) + Math.PI);
+      if (!ctx.trade?.stop(t.x, t.z, true)) walkAt(t.x, t.z, Math.atan2(camera.position.x - t.x, camera.position.z - t.z) + Math.PI);
       if (blocked(P.x, P.z, P.y) || P.y < .45) goSpot(0);
     }
   } else {
@@ -657,7 +659,7 @@ function goSpot(k) {
   if (!s) return;
   spotI = k;
   if (mode === 'walk') walkAt(s.x, s.z, s.yaw);
-  else if (mode === 'drive') {drive.start(s.x, s.z); drive.camera(camera, 0, true);}
+  else if (mode === 'drive') {if (ctx.trade?.stop(s.x, s.z)) return; drive.start(s.x, s.z); drive.camera(camera, 0, true);}
   else {controls.target.set(s.x, ground(s.x, s.z), s.z); camera.position.set(s.x - Math.sin(s.yaw) * 220, 160, s.z - Math.cos(s.yaw) * 220);}
   toast(s.name, s.sub || '');
 }
@@ -832,6 +834,7 @@ function exitDrive(p) {           // 下车动画放完：车停在原地，人�
 }
 const garage = makeGarage(ctx, {drive, ride, camera, P, getMode: () => mode, lock: v => {locked = v;}, enterDrive, exitDrive});
 ctx.garage = garage;
+import('./trade.js?v=969').then(m => m.makeTrade(ctx)).catch(e => console.error('交易行', e));   // 地编 12-17：五个买卖点、货舱、行情
 travelHud(ctx,mini);
 const quests = makeQuests(ctx, {game, garage, guide, drive, camera, P, getMode: () => mode});
 const tutorial = makeTutorial(ctx, {city, ride, setMode: m => setMode(m), walkAt, guide});   // 新手教学 + 开局（G6，tutorial.js）
@@ -921,7 +924,7 @@ requestAnimationFrame(frame);
 
 // ---------- 测试接口 ----------
 // 大地图上点一下传送
-ctx.teleport = (x, z, yaw) => {if (mode === 'walk') walkAt(x, z, yaw ?? P.yaw);   /* 地编 2026-12-03：可选 yaw（落在大门前时脸朝门） */ else if (mode === 'drive') {drive.start(x, z); drive.camera(camera, 0, true);} else {controls.target.set(x, ground(x, z), z); camera.position.set(x, camera.position.y, z + Math.max(200, camera.position.y));}};
+ctx.teleport = (x, z, yaw) => {if (mode === 'walk') walkAt(x, z, yaw ?? P.yaw);   /* 地编 2026-12-03：可选 yaw（落在大门前时脸朝门） */ else if (mode === 'drive') {if (ctx.trade?.stop(x, z)) return; drive.start(x, z); drive.camera(camera, 0, true);} else {controls.target.set(x, ground(x, z), z); camera.position.set(x, camera.position.y, z + Math.max(200, camera.position.y));}};
 window.__v2 = {
   drive, mini, guide, flyTo, station, ride, game, garage: () => garage, quests: () => quests, step: (dt, n = 1) => {for (let k = 0; k < n; k++) tick(dt);},
   ctx, city, marks, street, camera, controls, setTod, setMode, goSpot, P, walkAt, ground, draw: () => draw(), bloom,
