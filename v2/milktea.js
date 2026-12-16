@@ -5,7 +5,7 @@ import {offerKitchenLesson,kitchenAdapter} from './tutorial_native.js?v=970';
 // v2/milktea.js
 // 打工「摇奶茶」C 模式操作面板（外包任务书 13）：独立 Canvas 2D，不 import 项目里任何文件。
 // 用法：const g = openMilkTea({level, scene, toast, onCustomer, onEnd}); g.close() 静默关闭，不回调。
-// scene:true → 画布全屏透明，只在屏幕下方约 45% 画操作台，左上角订单条、右上角记分牌，中间留给 3D 店面；scene:false → 画深色底方便单独测试。
+// scene:true → 画布全屏透明，只在屏幕下方约 45% 画操作台，左上角订单条、右上角记分牌，中间留给 3D 店面；scene:false → 独立练习用的灯箱展示架。
 // 一个班现实 150 秒；倒计时归零或按 Esc 都结算（Esc 提前下班 quit:true，没有满班底薪 ¥15）。
 // 清理：root、<style>、AbortController 监听、requestAnimationFrame 关闭时一次清干净，不用任何定时器；界面文字全部简体中文，颜色照真实奶茶（奶茶奶白、乌龙茶褐、珍珠黑、芋圆紫）。
 // 外包任务书 31：画面手感（音效、完美星光、飞金币、飘字、连击）走公用的 v2/kitchen_fx.js。
@@ -423,6 +423,30 @@ export function openMilkTea(opts = {}) {
     const g = ctx.createRadialGradient(w * .5, h * .3, 0, w * .5, h * .3, Math.max(w, h) * .78);
     g.addColorStop(0, '#3e2c20'); g.addColorStop(.55, '#221610'); g.addColorStop(1, '#0b0705');
     ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    if(!classicKitchen){
+      // 独立模式没有三维街景，利用已解锁的成品插画搭一个同色系暖灯茶架。
+      const bottom=LAY.panel.y*.8, rows=Math.min(TEA_POOL.length,Math.max(2,Math.floor(w/(bottom*.47))));
+      const unit=Math.min(bottom*.39,w/(rows+1.5)),shade=ctx.createLinearGradient(0,0,0,bottom);
+      shade.addColorStop(0,'#162d2c');shade.addColorStop(.65,'#386459');shade.addColorStop(1,'#659281');
+      ctx.save();ctx.fillStyle=shade;ctx.fillRect(0,0,w,bottom);
+      for(let x=0;x<w;x+=Math.max(14,unit*.193)){
+        ctx.fillStyle='#051b2029';ctx.fillRect(x,0,2,bottom);ctx.fillStyle='#fec97716';ctx.fillRect(x+2,0,1,bottom);
+      }
+      const y=bottom*.91;
+      ctx.fillStyle='#643a26';ctx.fillRect(0,y,w,bottom*.09);ctx.fillStyle='#d49255';ctx.fillRect(0,y,w,bottom*.05);
+      ctx.shadowColor='#ffd888';ctx.shadowBlur=14;ctx.fillStyle='#ffe9aa';ctx.fillRect(0,y,w,3);
+      txt('鹭 岛 茶 语',w*.5,bottom*.276,Math.max(18,unit*.22),'#fff3c3','center',900);
+      ctx.shadowBlur=0;
+      const names=['done_milk','done_fruit','done_mango','done_oolong','new_taro','new_watermelon','new_redbean','new_brownsugar'];
+      for(let i=0;i<rows;i++){
+        const idx=TEA_POOL[i===rows-1?TEA_POOL.length-1:i],pic=fx.art('milktea',names[idx]),x=w*.5+(i-(rows-1)/2)*unit*1.12;
+        const halo=ctx.createRadialGradient(x,bottom*.58,0,x,bottom*.59,unit*.75);
+        halo.addColorStop(0,'#fff4bf70');halo.addColorStop(1,'#ffdf9300');ctx.fillStyle=halo;ctx.fillRect(x-unit,0,unit*2,y);
+        if(pic){ctx.shadowColor='#2a130e90';ctx.shadowBlur=8;ctx.drawImage(pic,x-unit*.54,y-unit*1.24,unit*1.08,unit*1.08);ctx.shadowBlur=0}
+        txt(TEA[idx].name,x,y-unit*.086,Math.max(10,unit*.108),'#fff7df','center',800);
+      }
+      ctx.restore();return;
+    }
     ctx.save(); ctx.globalAlpha = .14;
     const cols = ['#f6c46a', '#f09a5a', '#e8e0d0', '#c98a4a'];
     for (let i = 0; i < 10; i++) {
