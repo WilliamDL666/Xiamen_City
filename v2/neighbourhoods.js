@@ -1,7 +1,7 @@
 // 近处保留阳台、窗台、生活物件和门牌；远景只留楼体、窗带和楼顶。所有邻居楼仅做外立面。
-import {fitout} from './arcade_kit.js?v=965';
-import {makeFolk} from './toyfolk.js?v=965';
-import {estates} from './neighbourhood_plan.js?v=965';
+import {fitout} from './arcade_kit.js?v=966';
+import {makeFolk} from './toyfolk.js?v=966';
+import {estates} from './neighbourhood_plan.js?v=966';
 
 const {PI:pi,sin,cos}=Math,ivory='#fbecd4',ink='#253e52',gold='#dba25d',wood='#9a5e3b',green='#286452',roof='#4c575c';
 const offset=(x,z,a,u,v)=>[x+u*cos(a)+v*sin(a),z-u*sin(a)+v*cos(a)];

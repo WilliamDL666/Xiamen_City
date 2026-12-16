@@ -37,7 +37,10 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = ''}) {
   const ways = [];
   // 隔音板按旧的过滤后序号储存。专用步道接管的桥不再重建，但要保留它原先消耗的序号。
   let oldIndex = 0;
-  W.decks.forEach((d, i) => {if (lowFoot[i]) return; const noise = NOISE[oldIndex++]; if (d.trail) return; const D = DESIGN.get((META[i] || {}).id), P = D ? D.p : d.p;
+  W.decks.forEach((d, i) => {if (lowFoot[i]) return; const noise = NOISE[oldIndex++]; if (d.trail) return;
+    // 四十四桥等六段专门按海面重绘，沿用上方原序号，后面桥梁的消噪数据不变。
+    if(W.lmk?.shuzhuang && d.k==='foot' && d.p.every(([x,z])=>x>=-2621&&x<=-2584&&z>=89&&z<=243)) return;
+    const D = DESIGN.get((META[i] || {}).id), P = D ? D.p : d.p;
     ways.push({p: P.map(q => [q[0], q[1]]), yr: P.map(q => q[2]), w: d.w, layer: +d.layer || 1, main: d.k === 'main', foot: d.k === 'foot', lanes: d.lanes, di: i, noise, m: META[i] || {}, des: D || null});});
   ways.forEach((w, i) => {w.i = i;});
   const brt = w => w.m.svc === 'bus' || (w.m.hw === 'service' && w.w <= 5.3);

@@ -1,4 +1,4 @@
-import {audioOut} from './sound_desk.js?v=965';
+import {audioOut} from './sound_desk.js?v=966';
 // 电竞房电脑小游戏的公共部分（玩法设计）：最高分存档、HUD 小标签、统一的结算卡、简单的电子音
 // 每个游戏的最高分分开存：localStorage xm.pc.<游戏 id>.best（别再出现投篮机那种共用存档）
 export const FONT = '"Microsoft YaHei","PingFang SC",sans-serif';

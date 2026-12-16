@@ -1,10 +1,10 @@
-import {loggia,roofs,pierLights} from './quay_night.js?v=965';
+import {loggia,roofs,pierLights} from './quay_night.js?v=966';
 // 避风坞东岸。主轮廓、骑楼细部、室外陈列分别绘制，街后大学路也有完整立面。
 // 竹栈道参考 2024 年思明区升级报道 https://news.xmnn.cn/xmxw/202411/t20241126_282011.html
 import * as T from 'three';
-import {masonry} from './coast_batch.js?v=965';
-import {prints} from './local_prints.js?v=965';
-import {edge,length,blocks,alleys} from './harbour_plan.js?v=965';
+import {masonry} from './coast_batch.js?v=966';
+import {prints} from './local_prints.js?v=966';
+import {edge,length,blocks,alleys} from './harbour_plan.js?v=966';
 
 const white=0xffedcc,cream=0xffdc9a,iron=0x294556,wood=0x8b4926,brass=0xd38c47,pi=Math.PI;
 const colors=[

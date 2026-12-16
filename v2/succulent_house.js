@@ -1,5 +1,5 @@
 // 仙人掌科的海螺馆与多肉的扇贝馆。屋顶拱脚、窗框、入口和挡土墙共用轮廓。
-import {masonry} from './coast_batch.js?v=965';
+import {masonry} from './coast_batch.js?v=966';
 
 const {sin,cos,PI,abs,hypot}=Math;
 const white='#eff8ec',steel='#bcd4d3';

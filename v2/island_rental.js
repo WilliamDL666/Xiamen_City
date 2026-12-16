@@ -1,5 +1,5 @@
 // 椰风寨海滩体验车。沿用步行的碰撞、镜头、骨骼、触摸方向和切换模式时还车的逻辑。
-import {makeIslandRide} from './island_rides.js?v=965';
+import {makeIslandRide} from './island_rides.js?v=966';
 
 export function makeIslandRental(ctx,root,camp){
   const T=ctx.THREE, angle=root.rotation.y, sin=Math.sin(angle), cos=Math.cos(angle);

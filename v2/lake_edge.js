@@ -28,7 +28,7 @@ export async function makeLakeEdge(ctx, lakeMat) {
     }
   }
   const spwNear = (x, z) => spwPosts.some(([x0, z0, x1, z1]) => {const dx = x1 - x0, dz = z1 - z0, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / L2)); return Math.hypot(x - x0 - dx * t, z - z0 - dz * t) < 10;});
-  const D = await fetch('data/lake_edge.json?v=965').then(r => r.json()).catch(() => null);
+  const D = await fetch('data/lake_edge.json?v=966').then(r => r.json()).catch(() => null);
   if (!D) return null;
   // 沙坡尾路灯、系船柱的位置由 lake_edge.py 算好（楼压着驳岸的地方不放）：[边号, 沿边距离]
   if (SPW && D.spw) {
@@ -55,6 +55,8 @@ export async function makeLakeEdge(ctx, lakeMat) {
   const COPE = [.93, .91, .87], WALK = [.8, .77, .72], POST = [.24, .26, .28], BAR = [.86, .86, .83];
   const isSpw = lk => SPW && lk.r[0] && Math.hypot(lk.r[0].p[0][0] - SPW.ring[0][0], lk.r[0].p[0][1] - SPW.ring[0][1]) < 1;
   for (const lk of D.lakes) {
+    // 菽庄园内池岸由园林模块逐段贴地，不再叠加通用挡墙。
+    if(ctx.W?.lmk?.shuzhuang && lk.r[0]?.p[0]?.[0]===-2613.6 && lk.r[0].p[0][1]===122.4) continue;
     const spw = isSpw(lk);
     const wy = lk.wl < 3 ? Math.min(lk.wl, 1.4) : lk.wl, bot = wy - 1.2;
     for (const rg of lk.r) {
