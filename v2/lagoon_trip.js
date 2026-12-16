@@ -10,17 +10,17 @@ export function makeLagoonTrip(ctx){
   const [dx,dz]=world(20,132.4), home={s:20,t:142.1,angle:0,speed:0};
   const trip={...home}, local={x:0,z:-7.41,area:'deck'}, held=new Set();
   const spot=new T.Vector3(),clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
-  let aboard=false,driving=false,sleeping=0,warning=0,wet=false,restore=null;
+  let aboard=false,anchored=false,driving=false,sleeping=0,warning=0,wet=false,restore=null;
   const msg=(a,b='')=>ctx.toast?.(a,b);
   const storm=()=>!!ctx.weather?.closed?.('sea')||/^(storm|thunder)$/.test(ctx.weather?.get?.()?.kind||'');
   const moored=()=>Math.hypot(trip.s-20,trip.t-142.1)<.25;
   const menu=()=>ctx.phoneUI?.open||ctx.ticketUI?.isOpen||ctx.express?.modal?.();
   const atPier=()=>{
     const p=ctx.__P;
-    return p&&ctx.getMode?.()==='walk'&&Math.abs(p.y-1.05)<1.3&&Math.hypot(p.x-dx,p.z-dz)<2.25;
+    return p&&!ctx.seaSwim?.active&&ctx.getMode?.()==='walk'&&Math.abs(p.y-1.05)<1.3&&Math.hypot(p.x-dx,p.z-dz)<2.25;
   };
   const status=document.createElement('div');
-  status.className='panel';status.style.cssText='display:none;position:fixed;z-index:25;bottom:11%;left:50%;transform:translateX(-50%);color:#fff;background:rgba(12,40,57,.93);text-align:center;padding:10px 19px;border-radius:14px;border:1px solid #83bcc5;max-width:88vw;pointer-events:none;line-height:1.45;font:600 15px "Microsoft YaHei",sans-serif';
+  status.className='panel';status.style.cssText='display:none;position:fixed;z-index:25;bottom:clamp(110px,17%,150px);left:50%;transform:translateX(-50%);color:#fff;background:rgba(12,40,57,.93);text-align:center;padding:10px 19px;border-radius:14px;border:1px solid #83bcc5;max-width:88vw;pointer-events:none;line-height:1.45;font:600 15px "Microsoft YaHei",sans-serif';
   const head=document.createElement('div'),hint=document.createElement('div');
   hint.style.cssText='font-size:12px;color:#bde0e3;margin-top:4px;font-weight:400';status.append(head,hint);document.body.append(status);
   function show(a='',b=''){
@@ -38,18 +38,38 @@ export function makeLagoonTrip(ctx){
     spot.set(local.x,height(),local.z).applyMatrix4(root.matrixWorld);
     Object.assign(p,{x:spot.x,y:spot.y,z:spot.z,vy:0,air:false,jT:0,land:0});
   }
-  function board(){
-    if(!atPier()||menu())return;
+  function board(swimmer=false){
+    if((!swimmer&&!atPier())||menu())return false;
     if(storm()){msg('暴雨暂停出海','放晴后再到栈桥尽头登船');return;}
     ctx.sharedBike?.release?.();
-    aboard=true;driving=false;held.clear();
+    aboard=true;anchored=driving=false;held.clear();
     Object.assign(local,{x:0,z:-7.48,area:'deck'});
-    const p=ctx.__P;sync(p);p.yaw=theta;p.pitch=-.12;
+    const p=ctx.__P;sync(p);p.yaw=root.rotation.y;p.pitch=-.12;
     msg('已登艇','沿两边走到驾驶台，或沿中央楼梯下舱');
+    return true;
+  }
+  // 只在停稳的后甲板开放侧梯。下水时船保持原航向与位置。
+  function swim(){
+    if(!aboard||action()!=='leave'||menu()||storm()||Math.abs(trip.speed)>.1)return;
+    if(!ctx.infStamina?.on?.()&&ctx.game?.S.st<10){msg('先恢复体力再下水');return}
+    const p=ctx.__P,a=root.rotation.y;
+    spot.set(-3.31,0,-7.45).applyMatrix4(root.matrixWorld);
+    aboard=false;held.clear();
+    if(!ctx.seaSwim?.enterFromBoat(p,spot.x,spot.z,a-Math.PI/2)){
+      aboard=true;msg('这里无法下水','请把船移到开阔水域');return;
+    }
+    anchored=true;trip.speed=0;show();
+    msg('已从船尾入水','靠近侧梯按空格登艇，按 R 游回停船处');
+  }
+  function reboard(){
+    if(aboard||!ctx.seaSwim?.active)return false;
+    spot.set(-2.87,0,-7.45).applyMatrix4(root.matrixWorld);
+    const p=ctx.__P;
+    return Math.hypot(spot.x-p.x,spot.z-p.z)<3.65&&board(true);
   }
   function leave(returnToPier=true){
     if(!aboard)return;
-    aboard=driving=false;held.clear();sleeping=0;
+    aboard=anchored=driving=false;held.clear();sleeping=0;
     restore?.();restore=null;wet=false;boat.life(0,false);
     Object.assign(trip,home);place();show();
     if(returnToPier&&ctx.__P){
@@ -115,6 +135,11 @@ export function makeLagoonTrip(ctx){
       msg('海上好眠','休息约 '+r.hours+' 小时，体力已恢复');
     }
   }
+  const swimKey=document.createElement('button');
+  swimKey.type='button';swimKey.textContent='下水游泳';
+  swimKey.style.cssText='margin:5px auto 0;padding:7px 16px;border:1px solid #092449;background:#ffcc71;border-radius:12px;color:#16273d;font:700 14px sans-serif;cursor:pointer;touch-action:manipulation';
+  swimKey.onclick=e=>{e.stopPropagation();swim()};
+  status.append(swimKey);
   status.style.pointerEvents='auto';status.style.cursor='pointer';
   status.addEventListener('click',()=>{if(!menu()&&(!aboard?atPier():!sleeping))act();});
   const isMove=/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/;
@@ -130,6 +155,7 @@ export function makeLagoonTrip(ctx){
     if(k==='Escape')leave();
     else if(k==='KeyF')act();
     else if(k==='Space'&&driving)trip.speed=0;
+    else if(k==='Space')swim();
     else if(/^Digit/.test(k))msg('先返回码头','按 Esc 下船后可切换模式');
   }
   addEventListener('keydown',keydown,true);
@@ -170,7 +196,9 @@ export function makeLagoonTrip(ctx){
   (ctx.onWalk=ctx.onWalk||[]).push(walk);
   function frame(dt){
     warning-=dt||0;
+    swimKey.hidden=!aboard||action()!=='leave'||menu();
     if(!aboard){
+      if(anchored&&!ctx.seaSwim?.active){anchored=false;Object.assign(trip,home);place()}
       if(atPier()&&!menu())show(storm()?'暴雨暂停出海':'F  登上游艇','椰风寨  ·  私人栈桥');
       else show();
       return;
@@ -199,12 +227,12 @@ export function makeLagoonTrip(ctx){
     else if(a==='helm')show('F  坐上驾驶座','面向船首  ·  Esc 返回码头');
     else if(a==='bed')show('F  睡觉恢复体力','时间将跳至傍晚或次日早晨');
     else if(a==='sleep')show('海上好眠','舱内休息中');
-    else if(a==='leave')show(moored()?'F  从船尾下船':'F  返航并下船','两侧通驾驶台和前甲板，中央楼梯通住舱');
+    else if(a==='leave')show(moored()?'F  从船尾下船':'F  返航并下船','空格从侧梯下水 · 两侧通驾驶台，中央楼梯通住舱');
     else if(local.area==='stairs')show('观海住舱  ↓','沿原路上楼  ·  Esc 返港');
     else show();
   }
   ctx.onFrame.push(frame);
-  return ctx.lagoonTrip={root,active:()=>aboard,leave,action,
-    state:()=>({aboard,driving,sleeping,wet,...trip,...local,y:height(),action:action(),storm:storm()}),
+  return ctx.lagoonTrip={root,active:()=>aboard,leave,action,swim,reboard,
+    state:()=>({aboard,anchored,driving,sleeping,wet,...trip,...local,y:height(),action:action(),storm:storm()}),
     pier:{x:dx,z:dz,y:1.05,yaw:theta},stats:boat.stat};
 }

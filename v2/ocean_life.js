@@ -1,7 +1,7 @@
 // 海底装饰只在近岸和游泳时启用，以世界坐标布置，不跟随镜头滑动。
 const {PI,sin,cos,hypot,max,min}=Math;
 const hash=x=>{const y=sin(x*15.313)*10463.114;return y-Math.floor(y)};
-export function tidalLife(ctx,pier){
+export function tidalLife(ctx,pier,beachAt){
   const {THREE:T,scene,ground,U}=ctx, root=new T.Group();
   root.name='浅湾生态';root.userData.noFarCull=true;scene.add(root);
   const obj=new T.Object3D(),c=new T.Color();
@@ -76,7 +76,7 @@ export function tidalLife(ctx,pier){
     if(key===tile)return;
     tile=key;
     floor.position.set(cx,0,cz);
-    const beach=floor.material.uniforms.beach.value=(hypot(cx-pier.x,cz-pier.z)<82||hypot(cx-875,cz-1045)<214)?1:0;
+    const beach=floor.material.uniforms.beach.value=(hypot(cx-pier.x,cz-pier.z)<82||beachAt({x:cx,z:cz}))?1:0;
     const pos=floor.geometry.attributes.position;
     for(let i=0;i<pos.count;i++){
       const x=cx+pos.getX(i),z=cz+pos.getZ(i);
@@ -100,20 +100,6 @@ export function tidalLife(ctx,pier){
       }
     }
     changed(rock);changed(weed);
-  }
-  // 木栈桥末端留出攀爬通道，扶手顺着甲板外缘。
-  const ladder=new T.Group(),steel=new T.MeshStandardMaterial({color:'#e6e8dd',metalness:.4,roughness:.33});
-  ladder.position.set(pier.x,0,pier.z);ladder.rotation.y=.802;root.add(ladder);
-  for(const s of [-1,1]){
-    const rail=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([
-      new T.Vector3(-1.17,1.04,s*.36),new T.Vector3(-1.22,1.66,s*.36),
-      new T.Vector3(-1.86,1.63,s*.36),new T.Vector3(-1.94,.95,s*.36),new T.Vector3(-1.94,-1.1,s*.36)
-    ]),18,.049,9,false),steel);
-    ladder.add(rail);
-  }
-  for(let i=0;i<7;i++){
-    const rung=new T.Mesh(new T.BoxGeometry(.16,.068,.76),steel);
-    rung.position.set(-1.94,.9-i*.307,0);ladder.add(rung);
   }
   const dome=new T.Mesh(new T.SphereGeometry(18,28,16),new T.ShaderMaterial({
     side:T.BackSide,uniforms:{night:U.uNight},
@@ -190,7 +176,6 @@ export function tidalLife(ctx,pier){
   return {
     update(p,state,dt,age){
       root.visible=true;
-      ladder.visible=hypot(p.x-pier.x,p.z-pier.z)<55;
       under(ctx.camera.position.y<-.1);
       bed(p.x,p.z);schools(p,U.uTime.value);splashes(p,state,U.uTime.value,age);
     },
