@@ -242,7 +242,8 @@ export function makeAchv(ctx) {
     if (S.u[a.id]) return;
     S.u[a.id] = 1;
     saveState(S);
-    try {
+    // 盖章、主线横幅还没出完就等一等，别叠在一起（最多等 12 秒）
+    const show = () => {try {
       const art = badge(a);
       ctx.toast?.((art ? '' : '🏅 ') + '成就解锁：' + a.n, a.d);
       // toast 每次用 textContent 写入新消息，所以下一条普通提示会自动移除徽章。
@@ -254,7 +255,9 @@ export function makeAchv(ctx) {
         icon.style.cssText = 'vertical-align:middle;margin-right:8px;object-fit:contain';
         title.prepend(icon);
       }
-    } catch (e) { console.warn("成就提示显示失败", e); }
+    } catch (e) { console.warn("成就提示显示失败", e); }};
+    let left = 30; const wait = () => {if (typeof window !== 'undefined' && window.xmUI?.popupBusy?.() && left-- > 0) setTimeout(wait, 400); else show();};
+    if (typeof window !== 'undefined' && window.xmUI) setTimeout(wait, 300); else show();
     try {if (a.r > 0 && ctx.wallet && ctx.wallet.add) ctx.wallet.add(a.r);} catch (e) {}
     try {ctx.emit && ctx.emit('achv', a.id);} catch (e) {}
   }

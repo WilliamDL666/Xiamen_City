@@ -3,6 +3,7 @@
 //   小任务：走、端、请、交，每步都有提示；中途走开 180 米就算先放下，回来按 F 重新开始
 import {makeToy} from './toy.js?v=970';
 import {trim} from './sound_desk.js?v=970';
+import {makeStoryScenes2} from './story_scenes2.js?v=970';
 
 export function makeStoryScenes(ctx, api, st) {
   const {THREE, scene, camera} = ctx, {SC} = st, TOY = makeToy(THREE), PI = Math.PI, P = () => api.P || ctx.__P;
@@ -13,7 +14,7 @@ export function makeStoryScenes(ctx, api, st) {
 #stFilm{position:fixed;inset:0;z-index:41;pointer-events:none;display:none}#stFilm.on{display:block}
 #stFilm::before,#stFilm::after{content:'';position:absolute;left:0;right:0;height:8vh;background:#0d1322}#stFilm::before{top:0}#stFilm::after{bottom:0}
 #stFilm i{position:absolute;inset:8vh 0;display:none}#stFilm[data-tint=dusk] i{display:block;background:linear-gradient(180deg,rgba(255,128,58,.3),rgba(255,172,84,.24) 45%,rgba(255,120,60,.06))}   /* 黄昏：叠一层晚霞色，不改天气 */
-body.st-scene .xhint,body.st-scene #toast,body.st-scene #xmtut,body.st-scene #qdone,body.st-scene #gstamp{visibility:hidden!important}
+body.st-scene .xhint,body.st-scene #toast,body.st-scene #speed,body.st-scene #vehicleEnergy,body.st-scene #credit,body.st-scene #xmtut,body.st-scene #qdone,body.st-scene #gstamp{visibility:hidden!important}
 #stFilm p{position:absolute;left:50%;bottom:calc(8vh + 22px);transform:translateX(-50%);margin:0;width:max-content;max-width:min(86vw,760px);text-align:center;color:#fff;font:800 22px/1.6 var(--ui-font,"Microsoft YaHei",sans-serif);text-shadow:0 2px 10px rgba(0,0,0,.75);opacity:0;transition:opacity .7s}#stFilm p.on{opacity:1}
 #stFilm button{position:absolute;right:22px;top:calc(8vh + 16px);pointer-events:auto;border:0;border-radius:999px;padding:8px 16px;background:rgba(20,26,40,.6);color:#fff;font:800 13px var(--ui-font,"Microsoft YaHei",sans-serif);cursor:pointer}
 @media (max-width:700px){#stFilm p{font-size:17px}}
@@ -60,7 +61,7 @@ body.st-task #nearbyShops,body.st-task #xent{display:none!important}
       if (t < 0) {wait += dt; if (wait < .65) return; if (!set) {try {if (o.tod && ctx.getTod() !== o.tod) ctx.setTod(o.tod); set = o.setup();} catch (e) {console.error('章末场面', e); close(); return;} camera.fov = o.fov || 42; camera.updateProjectionMatrix();}
         set.camera(0, 0, eye, look); camera.position.copy(eye); camera.lookAt(look); set.tick?.(0, dt); if (wait > .65 + hold && ready(hold)) {try {set.stop?.(); set = o.setup();} catch (e) {console.error('章末场面', e); close(); return;} set.camera(0, 0, eye, look); camera.position.copy(eye); camera.lookAt(look); t = 0; film.classList.add('on'); film.dataset.tint = o.tint || ''; fade.classList.remove('on'); if (o.song) music = tune(...SONG[o.song], {at: o.songAt || 0, vol: .8});} return;}
       t += dt; const u = Math.min(1, t / o.dur); set.tick?.(t, dt); set.camera(t, u, eye, look); camera.position.copy(eye); camera.lookAt(look);
-      const s = o.subs[si]; if (s && t >= s[0]) {si++; sub.innerHTML = esc(s[1]); sub.classList.add('on'); frame.off = t + (s[2] || 5.5);} if (frame.off && t > frame.off) {frame.off = 0; sub.classList.remove('on');}
+      const s = o.subs[si]; if (s && t >= s[0]) {si++; sub.innerHTML = esc(typeof s[1] === 'function' ? s[1]() : s[1]); sub.classList.add('on'); frame.off = t + (s[2] || 5.5);} if (frame.off && t > frame.off) {frame.off = 0; sub.classList.remove('on');}
       if (u >= 1) end();
     }
     frame.focusCamera = true; addEventListener('keydown', key, true); film.querySelector('button').onclick = end;
@@ -172,15 +173,15 @@ body.st-task #nearbyShops,body.st-task #xent{display:none!important}
     const opts = () => {const s = cur(); return s ? s.opts(w) : [];};
     const key = () => {if (!near || ctx.phoneUI?.open || ctx.cutscene) return false; const o = near; near = null; pr.style.display = 'none'; const s = cur(); o.f(w); if (s.done(w)) next(); return true;};
     function next() {cur()?.after?.(w); i++; if (i >= steps.length) api2.finish(); else cur().start?.(w);}
-    st.takeF.push(key); const take = () => !!near; (ctx.fTake = ctx.fTake || []).push(take); cur().start?.(w);
+    st.takeF.unshift(key); const take = () => !!near; (ctx.fTake = ctx.fTake || []).push(take); cur().start?.(w);
     // 手上端着的东西：跟在身前
     w.carry = o => {if (held) wipe(held); held = o || null; if (held) scene.add(held);};
     return {
       hint: () => {const s = cur(); return s ? typeof s.hint === 'function' ? s.hint(w) : s.hint : '';}, at: () => {const p = P(); let b = null, bd = 1e9; for (const o of opts()) {const d = Math.hypot(o.x - p.x, o.z - p.z) + (o.low || 0); if (d < bd) {bd = d; b = o;}} return b ? {x: b.x, z: b.z, n: b.n || b.t} : at;},
       tick(dt) {
-        const p = P(); if (!p || stopped) return; w.t = (w.t || 0) + dt; w.tick?.(dt, p);
+        const p = P(); if (!p || stopped) return; w.t = (w.t || 0) + dt; w.tick?.(dt, p); if (cur()?.auto?.(w)) {next(); if (stopped) return;}
         if (held) {const s = Math.sin(p.yaw), c = Math.cos(p.yaw); held.position.set(p.x + s * .55, p.y + 1.05, p.z + c * .55); held.rotation.y = p.yaw;}
-        near = null; let bd = 2.6; if (api.getMode() === 'walk' && !ctx.cutscene && !ctx.phoneUI?.open) for (const o of opts()) {const d = Math.hypot(o.x - p.x, o.z - p.z); if (d < (o.r || 2.6) && d < bd + (o.r || 0)) {bd = d; near = o;}}
+        near = null; let bd = 0; if (api.getMode() === 'walk' && !ctx.cutscene && !ctx.phoneUI?.open) for (const o of opts()) {const d = Math.hypot(o.x - p.x, o.z - p.z); if (d - (o.r || 2.6) < bd) {bd = d - (o.r || 2.6); near = o;}}
         pr.style.display = near ? 'flex' : 'none'; document.body.classList.toggle('st-near', !!near); if (near) {pr.querySelector('span').textContent = near.t; pr.querySelector('small').textContent = near.s || '';}
         if (Math.hypot(p.x - at.x, p.z - at.z) > 180) {ctx.toast?.('先放一放', '回来按 F 可以重新开始'); api2.quit();}
       },
@@ -236,5 +237,6 @@ body.st-task #nearbyShops,body.st-task #xent{display:none!important}
         {hint: '坐在旁边，听完这一段', start: w => {hear(0); w.until = w.t + 9; w.t2 = w.t; st.say({who: 'pian', text: '对，就是这一段。你听。', ms: 4});}, opts: w => w.t - w.t2 > 8 ? [{x: PN[0] + 1.2, z: PN[1] + 1, r: 6, t: '谢谢老先生', f(w) {w.ok = 3;}}] : [], done: w => w.ok === 3},
       ]});
     }};
+  makeStoryScenes2(ctx, api, st, {M, bx, cy, wipe, table, dish, lantern, doll, meDoll, warm, LOOK, limb, stride, G, clearOf, end, chain, tune, SONG, ease, esc, P});
   SC.door = door; SC.shoot = shoot; SC.tuneARC = ARC; SC.garden = GARDEN; SC.skip = () => playing?.end();
 }

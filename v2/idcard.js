@@ -178,6 +178,9 @@ export async function drawFront(cv, V, {stamp = true} = {}) {
   if (img) {const s = Math.max(pw / img.width, ph / img.height), iw = img.width * s, ih = img.height * s; g.drawImage(img, px + (pw - iw) / 2, py + (ph - ih) / 2, iw, ih);}
   else {g.fillStyle = '#a9c9e2'; g.beginPath(); g.arc(px + pw / 2, py + 130, 58, 0, PI * 2); g.fill(); g.beginPath(); g.ellipse(px + pw / 2, py + ph + 10, 110, 120, 0, PI, 0); g.fill();}
   g.restore();
+  if (V.title) {   // 主线通关后的称号，压在照片下边（生图建模 12-17）
+    g.fillStyle = '#e8842c'; rr(g, px - 4, py + ph - 46, pw + 8, 46, 12); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; fitText(g, V.title, pw * .6, 27, 800); g.fillText(V.title, px + pw * .33, py + ph - 14); g.textAlign = 'left';
+  }
   // 字段
   const x0 = 352, lab = (t, x, y) => {g.fillStyle = '#6b93ba'; g.font = font(21, 600); g.fillText(t, x, y);};
   const val = (t, x, y, px2, maxW, w = 700) => {g.fillStyle = '#12304f'; fitText(g, t, maxW, px2, w); g.fillText(t, x, y);};
@@ -321,7 +324,7 @@ export function makeIdCard(ctx) {
     return cur ? `暂住 · ${cur.n.replace(/（.*?）/g, '')}` : '暂住';
   }
   const view = () => ({name: name(), gender: C.gender || '', birth: C.birth || 1, addr: addr(), no: C.no || '000000', year: C.year || new Date().getFullYear(),
-    yno: `鹭 ${C.year || ''} ${C.no || ''}`, issued: C.issued || today(), credit: credit(), lv: levelOf(credit()), photo: C.photo || null, log: C.log});
+    yno: `鹭 ${C.year || ''} ${C.no || ''}`, issued: C.issued || today(), credit: credit(), lv: levelOf(credit()), photo: C.photo || null, log: C.log, title: ctx.story?.title?.() || ''});
 
   // ---- 证件照：正脸半身，压成 jpeg，≤ 60KB ----
   function takePhoto() {

@@ -348,7 +348,7 @@ export function makeRide(ctx) {
     hud.querySelector('.m').textContent = infMoney() ? '¥ ∞' : '¥ ' + G.money.toLocaleString('zh-CN');
     hud.querySelector('.t b').textContent = fmtT(G.min);
     hud.querySelector('.t span').textContent = rush(G.min) ? '高峰 · 单子多' : (G.min % 1440) / 60 < 6 || (G.min % 1440) / 60 >= 22 ? '深夜' : '平峰';
-    hud.querySelector('.on').style.display = G.online ? 'block' : 'none';
+    hud.querySelector('.on').style.display = G.online ? 'block' : 'none'; hud.querySelector('.on').textContent = '● ' + (isBike() ? '外卖' : '鹭约车') + ' 在线';
   }
   function renderPhone() {
     phone.querySelector('.n').textContent = G.today.trips; phone.querySelector('.e').textContent = '¥' + G.today.earn;

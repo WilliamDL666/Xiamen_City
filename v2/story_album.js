@@ -1,6 +1,6 @@
 // 生图建模 12-17：手机相册里的「阿嬷的画」——左边阿嬷的明信片（assets/ui/story/card_c1…webp，960×640），右边玩家在同一个地方拍的照片
 //   走到那一章就翻到那一张；在画里的地方附近拍照，缩略图自动贴到右边（存 xm.storyPics，只存 320 宽的小图）；看过的章末场面在这里重看
-const ART = new Set(['c1', 'c2', 'c3', 'c4']);                         // 画好的；后四章画好了往里加
+const ART = new Set(['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8']);
 const NEAR = 600;
 export function makeStoryAlbum(ctx, api, {core, data, placeOf, replay, esc}) {
   const LS = 'xm.storyPics', CH = data.chapters; let on = false, pics = {};
@@ -33,7 +33,8 @@ export function makeStoryAlbum(ctx, api, {core, data, placeOf, replay, esc}) {
     if (a) {e.stopPropagation(); const k = a.dataset.sa; if (k === 'tab') {on = true; redraw();} else if (k.startsWith('end:')) {ctx.phoneUI?.toggle?.(false); setTimeout(() => replay(k.slice(4)), 250);} return;}
     if (e.target.closest?.('[data-pc="photos"],[data-pc="album"]')) on = false;
   }, true);
-  return {count, html,
+  const stick = (id, data) => {pics[id] = data; try {localStorage.setItem(LS, JSON.stringify(pics));} catch (e) {} redraw();};   // 小任务里直接贴一张（第八张）
+  return {count, html, stick,
     patch(page) {const old = page.html; page.html = () => {
       const h = old(), tab = `<button data-sa="tab" aria-pressed="${on}">阿嬷的画 ${count()}/${CH.length}</button>`, m = h.match(/<div class="pc-tabs">[\s\S]*?<\/div>/); if (!m) return h;
       let t = m[0].replace('</div>', tab + '</div>'); if (!on) return h.replace(m[0], t);

@@ -6,7 +6,6 @@
 const END = 'END';
 export const CHAPTER_OPEN = {c2: ['play'], c7: ['biz']};                     // 章节一开始就开放的（不挂在某一步上）
 const STATE = new Set(['home_buy', 'vehicle_buy', 'biz_buy', 'job_level']);   // 「已经有了」就不能再做一遍的，什么时候都直接算过，不然会卡死
-const STAND_IN = {trade_trip: 'food_done'};                                   // 依赖的玩法没接上时的替代条件（story.json 的 need）
 const TALLY = {driver: {taxi_done: 1, food_done: 1}, boss: {job_shift: 1.5, biz_buy: 12}, trader: {trade_trip: 2}, guide: {stamp: .4, job_tour_done: 3, postcard: 1}, player: {sport: 1.5}};
 const isObj = o => !!o && typeof o === 'object' && !Array.isArray(o);
 
@@ -16,11 +15,12 @@ export function flatten(data) {
 // 坏了也能接着玩：认得的步骤留下，「现在哪一步」不对就从有记录的最后一步往后接
 export function repair(raw, steps) {
   const ids = new Set(steps.map(s => s.id)), keep = o => {const r = {}; if (isObj(o)) for (const k of Object.keys(o)) if (ids.has(k) && o[k]) r[k] = 1; return r;};
-  const S = {v: 1, at: steps[0].id, count: {}, done: {}, rewarded: {}, choice: 'skip', all: false, old: false, tally: {}, seen: {}};
+  const S = {v: 1, at: steps[0].id, count: {}, done: {}, rewarded: {}, choice: 'skip', all: false, old: false, tally: {}, seen: {}, fin: '', kept: {}};
   if (!isObj(raw)) return S;
   S.done = keep(raw.done); S.rewarded = Object.assign(keep(raw.rewarded), S.done);          // 做完过的一律当领过，宁可少发不重发
   S.choice = raw.choice === 'fresh' ? 'fresh' : 'skip'; S.all = raw.all === true; S.old = raw.old === true;
   if (isObj(raw.tally)) for (const k of Object.keys(TALLY)) if (raw.tally[k] > 0 && isFinite(raw.tally[k])) S.tally[k] = +raw.tally[k];
+  if (typeof raw.fin === 'string') S.fin = raw.fin; if (isObj(raw.kept)) for (const k of Object.keys(raw.kept)) if (raw.kept[k]) S.kept[k] = 1;
   if (isObj(raw.seen)) for (const k of Object.keys(raw.seen)) if (raw.seen[k]) S.seen[k] = 1;
   let last = -1; steps.forEach((s, i) => {if (S.done[s.id]) last = i;});
   const next = last + 1 < steps.length ? steps[last + 1].id : END;
@@ -29,18 +29,17 @@ export function repair(raw, steps) {
   return S;
 }
 
-// hooks：save(存档)、has(ev, match) 已经有了吗、did(g) 以前做过吗、avail(ev) 这个消息有没有人发、price(房子) 价格、
-//        pay(钱, 步骤)、onDone(步骤, {auto})、onStep(步骤)、onEnd()
+// hooks：save(存档)、has(ev, match) 已经有了吗、did(g) 以前做过吗、price(房子) 价格、
+//        pay(钱, 步骤)、onDone(步骤, {auto})、onStep(步骤)、onEnd(结局, {shift})：通关时叫一次；通关后换了主业再叫一次（shift）
 export function makeStoryCore(data, raw, hooks = {}) {
   const steps = flatten(data), idx = new Map(steps.map((s, i) => [s.id, i])), S = repair(raw, steps), H = hooks;
   const call = (k, ...a) => {try {return H[k] ? H[k](...a) : undefined;} catch (e) {console.error('主线 · ' + k, e);}};
   const save = () => call('save', S), cur = () => S.at === END ? null : steps[idx.get(S.at)] || null;
-  const evOf = g => STAND_IN[g.ev] && call('avail', g.ev) === false ? STAND_IN[g.ev] : g.ev;
 
   function match(g, v) {
     const m = g.match;
     if (g.ev === 'outfit' && v == null) return false;             // 换回原来的衣服也会发一次空的
-    if (!m || evOf(g) !== g.ev) return true;
+    if (!m) return true;
     return Object.keys(m).every(k => k === 'arg' ? v === m.arg : k === 'min_lv' ? +String(v).split(':')[1] >= m.min_lv : k === 'min_price' ? +call('price', v) >= m.min_price : isObj(v) && v[k] === m[k]);
   }
   // 目标树里每个叶子一个计数，键是它的位置（单个目标是 'g'，of 里的是 'g0'、'g1'）
@@ -77,7 +76,7 @@ export function makeStoryCore(data, raw, hooks = {}) {
         save();                                                   // 先记完成再发钱：钱包记账会刷新手机，不能重入后重复发
         if (pay && s.r) call('pay', s.r, s);
         passed.push(s); call('onDone', s, {auto, paid: pay ? s.r : 0});
-        if (S.at === END) call('onEnd', ending());
+        if (S.at === END) {S.fin = ending().id; save(); call('onEnd', ending(), {shift: false});}
       }
     } finally {busy = false;}
     if (passed.length && cur()) call('onStep', cur(), {passed});
@@ -94,15 +93,18 @@ export function makeStoryCore(data, raw, hooks = {}) {
   const opened = () => {const s = new Set(); const i = S.at === END ? steps.length : idx.get(S.at);
     steps.forEach((x, k) => {if ((k <= i || S.done[x.id]) && x.unlock) x.unlock.forEach(u => s.add(u)); if (k <= i && x.first) (CHAPTER_OPEN[x.cid] || []).forEach(u => s.add(u));}); return s;};
   return {
-    steps, S, cur, leaf, progress, settle, ending, opened, evOf,
+    steps, S, cur, leaf, progress, settle, ending, opened,
     get index() {return S.at === END ? steps.length : idx.get(S.at);},
-    event(ev, v) {for (const k of Object.keys(TALLY)) if (TALLY[k][ev]) {S.tally[k] = (S.tally[k] || 0) + TALLY[k][ev]; if (!busy) save();} return hit(g => g.k === 'ev' && evOf(g) === ev && match(g, v));},
+    event(ev, v) {for (const k of Object.keys(TALLY)) if (TALLY[k][ev]) {S.tally[k] = (S.tally[k] || 0) + TALLY[k][ev]; if (!busy) save();}
+      if (S.at === END && S.fin && ending().id !== S.fin) {S.fin = ending().id; save(); call('onEnd', ending(), {shift: true});}   // 通关以后换了主业
+      return hit(g => g.k === 'ev' && g.ev === ev && match(g, v));},
     arrive: n => hit(g => g.k === 'arrive' && g.at === n),
     talk: who => hit(g => g.k === 'talk' && g.who === who),
     scene: id => hit(g => g.k === 'scene' && g.id === id),
     wants(k) {const r = []; const s = cur(); if (s) each(s.g, (g, p) => {if (g.k === k && !leafOK(g, p)) r.push(g);}); return r;},
     showAll(on) {S.all = !!on; save();},
     seen(id) {S.seen[id] = 1; save();},
+    keep(id) {if (S.kept[id]) return false; S.kept[id] = 1; save(); return true;},                    // 纪念品每样只给一次
     markOld() {S.old = true; S.all = true; save();},
     choose(c) {                                                   // 老玩家：fresh 从头体验（奖励不重发）、skip 跳过做过的
       S.choice = c === 'fresh' ? 'fresh' : 'skip';

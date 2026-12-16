@@ -43,7 +43,6 @@ export function makeStory(ctx, api, ui) {
 
   const core = makeStoryCore(DATA, raw, {
     save: S => ls.set('story', S), price,
-    avail: ev => ev !== 'trade_trip' || !!ctx.trade,
     has(ev, m) {
       if (ev === 'home_buy') return homes().some(id => !m.min_price || price(id) >= m.min_price);
       if (ev === 'vehicle_buy') return cars().length > 0;
@@ -59,7 +58,10 @@ export function makeStory(ctx, api, ui) {
     },
     pay: (n, s) => W()?.add(n, '主线完成 · ' + s.t),
     onDone: finished, onStep: begin, onCount: () => ui.refresh(),
-    onEnd: e => queue.push({kind: 'banner', k: '主线通关', t: '阿嬷的明信片', x: `${e.n} · ${e.line}`}),
+    onEnd(e, {shift}) {                                                          // 五种结局：称号写在居民证上，纪念品进背包（能摆上置物架）
+      queue.push({kind: 'banner', k: shift ? '换了主业' : '主线通关', t: e.n, x: e.line});
+      if (core.keep(e.id)) queue.push({kind: 'run', f: () => {ctx.game?.addItem?.(e.gift); ctx.toast?.('收到纪念品 · ' + e.gift, '放进背包了，在家里的置物架上能摆出来');}});
+    },
   });
   // 以前玩过的（做完教学、盖过几个章、买过车房、做过主线，任意一样；新档一开局脚下就会自动盖一两个，不算）：全部显示，从第一章开始，做过的直接算
   if (raw === null && ((q0.main || 0) > 0 || Object.values(q0.side || {}).some(x => x?.done) || ls.get('tut', null)?.done || Object.keys(stamps()).length > 3 || homes().length || cars().length)) core.markOld();
@@ -76,10 +78,12 @@ export function makeStory(ctx, api, ui) {
 #stCard .x{align-self:flex-start;font-size:11px;font-weight:800;color:var(--ui-dim,#7d7466);white-space:nowrap}
 #stCard.sub{bottom:128px;width:auto;max-width:min(640px,calc(100vw - 28px));padding:7px 18px;border-radius:999px;border:0;background:rgba(24,30,44,.72);color:#fff;pointer-events:none}#stCard.sub .av,#stCard.sub .x,#stCard.sub .go,#stCard.sub small{display:none}#stCard.sub .bd{display:flex;gap:10px;align-items:baseline}#stCard.sub .sy{margin:0;font-size:15px}
 body:has(#stCard.on) #qdone{top:13%!important}
+body:has(#stCard.on:not(.sub)) :is(#stDo,#stPrompt){bottom:228px!important}   /* 有人说话时，按 F 的提示挪到对话卡上面 */
 @media (min-width:701px) and (max-width:1120px){#stCard{left:68px;transform:translate(0,14px);width:min(520px,calc(100vw - 350px))}#stCard.on{transform:none}}
 @media (max-width:700px){#stCard{bottom:calc(92px + env(safe-area-inset-bottom));padding:9px 12px 9px 9px}#stCard .av{width:46px;height:46px;font-size:19px}#stCard .sy{font-size:14px;line-height:1.45}#stCard .x{display:none}}
-body.st-near .xprompt:not(#stPrompt):not(#stDo),body.st-near #gprompt,body.st-near .xhint,body:has(#stCard.on.talk) .xprompt,body:has(#stCard.on.talk) .xhint{display:none!important}
+body.st-near .xprompt:not(#stPrompt):not(#stDo),body.st-near #gprompt,body.st-near .xhint,body.st-near .xfish-prompt,body.xphone .xfish-prompt,body:has(#stCard.on.talk) .xfish-prompt,body:has(#stCard.on.talk) .xprompt,body:has(#stCard.on.talk) .xhint{display:none!important}
 body.st-scene #hudR,body.st-scene #bar,body.st-scene #qarrow,body.st-scene #where,body.st-scene #brand,body.st-scene #help,body.st-scene .xprompt,body.st-scene #xent{opacity:0!important;pointer-events:none!important}
+body.xdrive #stSkip{bottom:172px!important}#stSkip{position:fixed;right:18px;bottom:112px;z-index:11;min-height:38px;padding:0 16px;border-radius:999px;border:2px solid var(--ui-rim2,#f0d6b8);background:var(--ui-cream,#fff8ec);color:var(--ui-dim,#7d7466);font:800 13px var(--ui-font,"Microsoft YaHei",sans-serif);cursor:pointer;box-shadow:0 4px 14px rgba(30,40,70,.18)}body.st-scene #stSkip{display:none!important}
 .st-row{display:flex;gap:8px;margin-top:8px}.st-row button{flex:1;min-height:36px;border-radius:999px;border:2px solid var(--ui-rim2,#f0d6b8);background:var(--ui-hi,#fff3ea);color:var(--ui-ink,#3a3f4b);font:800 13px var(--ui-font,"Microsoft YaHei",sans-serif);cursor:pointer}.st-row button.on{background:var(--ui-orange,#ff7a45);border-color:var(--ui-orange,#ff7a45);color:#fff}`;
   document.head.appendChild(css);
   const lockCSS = document.createElement('style'); document.head.appendChild(lockCSS);
@@ -106,7 +110,17 @@ body.st-scene #hudR,body.st-scene #bar,body.st-scene #qarrow,body.st-scene #wher
   let asked = 0; const mute = () => {if (!near && now?.kind !== 'say' && !popOn() && !(queue.length && gap > 0)) return false; asked = performance.now(); return true;};
   el.addEventListener('click', hide);
   addEventListener('keydown', e => {if (e.code === 'Enter' && now?.kind === 'say' && !/^(INPUT|TEXTAREA)$/.test(e.target?.tagName || '') && !document.querySelector('#tpCard[style*="block"],dialog[open]')) hide();});
-  const blocked = () => !!document.getElementById('load') || !!document.getElementById('xtitle') || ctx.phoneUI?.open || !!ctx.cutscene || document.body.classList.contains('xhold');
+  // 屏幕当中开着大窗口（小吃摊、商店、证件……）：主线先不插话，等关了再说
+  let winT = 0, win = false;
+  const bigWin = () => {
+    const n = performance.now(); if (n - winT < 250) return win; winT = n; win = false;
+    for (let e = document.elementFromPoint(innerWidth / 2, innerHeight * .45); e && e !== document.body; e = e.parentElement) {
+      if (e.tagName === 'CANVAS' || e.id === 'app' || /^st[A-Z]/.test(e.id)) return false;
+      if (getComputedStyle(e).position === 'fixed') {const r = e.getBoundingClientRect(); return win = r.width * r.height > innerWidth * innerHeight * .2;}
+    }
+    return false;
+  };
+  const blocked = () => !!document.getElementById('load') || !!document.getElementById('xtitle') || ctx.phoneUI?.open || !!ctx.cutscene || document.body.classList.contains('xhold') || bigWin();
   // 人在室内时外面的楼是收起来的，拍不了章末场面：先存着，出了门、没人说话时再放
   const indoors = () => {try {return !!ctx.indoor?.state?.()?.on;} catch (e) {return false;}}; let later = '';
   let popWait = 0, open = 4;                                                    // open：一进来等别的提示条（居民证收好了）收掉再开口，最多 4 秒
@@ -177,18 +191,21 @@ body.st-scene #hudR,body.st-scene #bar,body.st-scene #qarrow,body.st-scene #wher
   }
   function nextText(s = core.cur()) {
     if (!s) return ''; const g = core.leaf(s);
-    if (g.k === 'arrive') return '前往' + g.at; if (g.k === 'talk') return `找到${who(g.who).n}，按 F 说话`; if (g.k === 'scene') return `到${g.at}，按 F 开始`;
-    return s.hint && g.ev === 'home_buy' ? s.hint : DATA.how?.[core.evOf(g)] || s.t;
+    if (g.k === 'arrive') return '前往' + g.at; if (g.k === 'talk') return `找到${who(g.who).n}，按 F 说话`; if (g.k === 'scene') {const c = SC.scenes[g.id], n = c?.at?.()?.n || g.at; return c?.drive ? `开车到${n}，就能出发` : `到${n}，按 F 开始`;}
+    return s.hint && g.ev === 'home_buy' ? s.hint : DATA.how?.[g.ev] || s.t;
   }
 
   // ---------------- 每帧：到没到、走近说话、小任务入口 ----------------
-  let t = 0, slow = 0, near = null, hint0 = '';
+  let t = 0, slow = 0, near = null, hint0 = '', parted = true;
   function look() {
     near = null; const s = core.cur(), P = me(); if (!s || !P || scening || ctx.phoneUI?.open || ctx.cutscene) return;
     const m = mode(), g = core.leaf(s);
     for (const a of core.wants('arrive')) {
       if (s.id === 'c1a' && ui.pier) {if (m === 'walk' && !ctx.cityBus?.riding && !ctx.tutorial?.active && Math.hypot(P.x - ui.pier.goal.x, P.z - ui.pier.goal.z) < 14) {core.arrive(a.at); return;} continue;}
       const c = guideAt(a.at), d = ui.placeOf(a.at); if ((c && Math.hypot(P.x - c.x, P.z - c.z) < 70) || (d && Math.hypot(P.x - d.x, P.z - d.z) < 30)) {core.arrive(a.at); return;}
+    }
+    if (m === 'drive' && g.k === 'scene' && SC.scenes[g.id]?.drive && !ctx.work?.cur?.()) {   // 开着车到了起点，直接开始；放下过一次要先离开再回来
+      const p = target(s), d = p ? Math.hypot(P.x - p.x, P.z - p.z) : 1e9; if (d > 200) parted = true; else if (d < (SC.scenes[g.id].r || 60) && parted) {parted = false; runScene(g.id, s);} return;
     }
     if (m !== 'walk' || ctx.cityBus?.riding || ctx.work?.cur?.()) return;
     if (g.k === 'talk') {const p = person(g.who); if (p && Math.hypot(P.x - p.x, P.z - p.z) < 3.4) near = {t: '和' + who(g.who).n + '说话', s: who(g.who).r, f: () => {const p1 = extras.get(g.who); if (p1) p1.av.rotation.y = Math.atan2(P.x - p1.x, P.z - p1.z); core.talk(g.who);}};}
@@ -207,10 +224,14 @@ body.st-scene #hudR,body.st-scene #bar,body.st-scene #qarrow,body.st-scene #wher
   // ---------------- 专门的小任务、章末场面（story_scenes.js）。还没做的用占位：说一句就算完，不会卡住 ----------------
   function runScene(id, s) {
     const d = SC.scenes[id]; if (!d?.start) {say({who: s.who, text: s.say}); core.scene(id); return;}
-    queue.length = 0; if (now) hide(); scening = {id}; ui.refresh();
+    queue.length = 0; if (now) hide(); scening = {id}; ui.refresh(); skipBtn(id);
     try {scening = Object.assign({id, finish: () => endScene(false, id), quit: () => endScene(true)}, d.start({finish: () => endScene(false, id), quit: () => endScene(true), step: s}) || {});} catch (e) {console.error('主线小任务没开起来', e); scening = null; core.scene(id);}
   }
-  function endScene(quit, id) {const c = scening; scening = null; try {c?.stop?.();} catch (e) {console.error(e);} if (!quit && id) core.scene(id); ui.refresh();}
+  // 小任务都能跳过：进行中右下角有一个按钮，点两下才算，免得误点
+  const sk = document.createElement('button'); sk.id = 'stSkip'; sk.type = 'button'; sk.style.display = 'none'; document.body.appendChild(sk); let skId = '', skT = 0;
+  function skipBtn(id) {skId = id || ''; skT = 0; sk.textContent = '跳过这一段'; sk.style.display = id ? '' : 'none';}
+  sk.onclick = e => {e.stopPropagation(); sk.blur(); if (performance.now() - skT > 4000) {skT = performance.now(); sk.textContent = '再点一次，直接算完成'; setTimeout(() => {if (skId) sk.textContent = '跳过这一段';}, 4000); return;} if (scening) endScene(false, skId, true);};
+  function endScene(quit, id, cut) {const c = scening; scening = null; skipBtn(''); try {c?.stop?.();} catch (e) {console.error(e);} queue.length = 0; if ((quit || cut) && now) hide();   /* 小任务里没说完的话不带到外面 */ if (!quit && id) core.scene(id); ui.refresh();}
   function playEnd(id) {const d = SC.ends[id]; core.seen(id); if (!d) return; try {d.play();} catch (e) {console.error('章末场面', e);}}
 
   // ---------------- 功能一个个亮起来：只是先不显示，快捷键照样能用 ----------------
@@ -265,6 +286,7 @@ body.st-scene #hudR,body.st-scene #bar,body.st-scene #qarrow,body.st-scene #wher
   return ctx.story = {
     core, data: DATA, legacy, album, target, nextText, say, showAll, where: person, SC, who,
     cur: () => core.cur(), replay: id => {const d = SC.ends[id]; if (d) d.play();}, runScene: id => runScene(id, core.cur() || core.steps[0]),
+    ending: () => core.ending(), title: () => core.S.fin ? core.ending().n : '',
     mute, get speaking() {return !!now || queue.length > 0;}, get talking() {return talking();}, get busy() {return !!scening;},
     tracked() {const s = core.cur(); if (!s) return null; const p = core.progress(); const m = legacy[core.index]; return {lb: s.ch, t: s.t, d: s.hint || '', nx: scening?.hint ? scening.hint() : nextText(s), c: p.c, n: p.n, at: scening?.at ? scening.at() : target(s), r: s.r, key: 'main', g: m.g, main: m};},
   };
