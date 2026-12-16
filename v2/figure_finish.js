@@ -102,6 +102,33 @@ export function locks(T, head, style, hair, cy, cap, add, oval, tint) {
     }
   }
   if (cap || ['buzz', 'elder', 'spiky'].includes(style)) return;
+  if (style==='slick'){
+    for (let i=-5;i<=5;i++) {
+      const x=i*.036, w=Math.abs(i/5);
+      curl([[x,.08-.102*w,.195-.103*w*w],[x*.84-.016,.178-.065*w,.15-w*.064],[x*.82+.045,.23-.09*w,-.006],[x*.78+.03,.089-w*.06,-.187]],.041,.036,1.28+.26*Math.cos(i*2.1));
+    }
+    curl([[-.015,.208,.11],[-.061,.185,.166],[-.16,.098,.134],[-.167,.008,.112]],.031,.022,1.28);
+    return;
+  }
+  if (style==='wave'){
+    for(let j=0;j<14;j++){
+      const a=j*.45,u=Math.cos(a),v=Math.sin(a);
+      curl([[.005,.192,.022],[.117*u,.246,.112*v],[.194*u+.017,.144,.195*v],[.241*u-.021,.036+.06*Math.sin(j*2.12),.21*v]],.065,.057,1.35+.28*Math.sin(j*3));
+    }
+  }
+  if (collectible && style!=='bald') {
+    // 顺发旋铺前额发梢和鬓角，保留眼睛与眉毛的空间。
+    const d=bob?1:-1;
+    for(let i=-3;i<=3;i++){
+      const u=i/3, a=.18*u, h=Math.abs(u);
+      curl([[.024*d,.211,.044],[a*.65+.026*d,.194,.139-h*.056],[a*.93,.139-h*.041,.191-h*h*.066],
+        [a-.036*d*(1-h),.047+.043*Math.abs(Math.sin(i*2.1))-.069*Math.pow(h,6),.191-.10*h*h]],.04+.008*h,.038,1.27+.24*Math.sin(i*4));
+    }
+    for(const s of [-1,1]) {
+      curl([[s*.132,.153,.086],[s*.184,.092,.099],[s*.201,.016,.088],[s*.181,-.077,.084]],.033,.035,1.2);
+      if (!bob) curl([[.02,.187,-.09],[s*.069,.24,-.047],[s*.121,.243,-.041],[s*.163,.22,-.07]],.026,.033,1.24);
+    }
+  }
   if (bob || style === 'mid') {
     const part = bob ? (collectible ? 0.078 : 0.052) : 0;
     if (collectible && bob) {
@@ -321,9 +348,8 @@ export function locks(T, head, style, hair, cy, cap, add, oval, tint) {
 
 export function mitten(hand, x, s, skin, form, oval, tint) {
   form(hand, skin, x, 0, [
-    [0.556, 0, 0.001, 0.017],
-    [0.561, 0.017, 0.029, 0.015],
-    [0.578, 0.029, 0.047, 0.012],
+    [0.590, 0, 0.001, 0.013],
+    [0.596, 0.023, 0.045, 0.012],
     [0.61, 0.035, 0.054, 0.008],
     [0.641, 0.038, 0.056, 0.006],
     [0.666, 0.039, 0.05, 0.003],
@@ -331,6 +357,12 @@ export function mitten(hand, x, s, skin, form, oval, tint) {
     [0.714, 0.039, 0.04],
     [0.72, 0],
   ]);
+  // 四指分节收尖，食指靠拇指，指尖微微向掌心收。
+  for (let i = 0; i < 4; i++) {
+    const len = [.037, .042, .039, .032][i], z = .05 - i * .026;
+    oval(hand, skin, x - s*.003, .611 - len*.67, z, .020, len, .014, -s*.13, 0, (i-1.6)*.07);
+    oval(hand, tint(skin,.96), x - s*.014, .621 - len*1.64, z, .015, len*.54, .012, -s*.54);
+  }
   oval(hand, skin, x - s * 0.025, 0.637, 0.048, 0.024, 0.05, 0.023, -s * 0.36, 0, -0.48);
   oval(hand, skin, x - s * 0.038, 0.609, 0.065, 0.018, 0.023, 0.018, 0, 0, -0.3);
   form(hand, tint(skin, 0.86), x, 0, [

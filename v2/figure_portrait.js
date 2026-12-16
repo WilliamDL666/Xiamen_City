@@ -2,14 +2,14 @@
 import {faceProfile} from './figure_profiles.js?v=969';
 export const collectible = !/[?&](figure803|figure812)\b/.test(globalThis.location?.search || '');
 const { sin, cos, PI, exp, sqrt, abs } = Math;
-export function portrait(T, head, L, skin, hair, cy, fw, add, oval, tube, tint) {
+export function portrait(T, head, L, skin, hair, cy, fw, add, oval, tube, tint, eyeBand = () => {}) {
   const ink = '#30212a',
     lip = '#963c36',
     black = '#231821',
     blush = new T.Color('#ff7d75');
   const {radii,height,spacing,width}=faceProfile(L.face);
   fw=width;
-  const lobes = (x, y) => exp(-((abs(x) - .111*width) ** 2 / 0.00123 + (y + 0.069) ** 2 / 0.00046));
+  const lobes = (x, y) => exp(-((abs(x) - .111*width) ** 2 / 0.0018 + (y + 0.077) ** 2 / 0.00032));
   function front(x, y) {
     const [rx, rz, offset] = radii(Math.asin(T.MathUtils.clamp(y / (y<0?height:.197), -1, 1)));
     return offset + rz * sqrt(Math.max(0.01, 1 - (x / rx) ** 2));
@@ -34,7 +34,7 @@ export function portrait(T, head, L, skin, hair, cy, fw, add, oval, tube, tint) 
       xyz.push(x, cy + y, z);
       const cheek = cos(u) > 0 ? lobes(x, y) : 0;
       color.copy(skin).multiplyScalar(0.938 + 0.063 * cos(u) + 0.041 * sin(v));
-      color.lerp(blush, L.blush ? 0.57 * cheek : 0);
+      color.lerp(blush, L.blush ? 0.74 * cheek : 0);
       if (z > 0)
         color.multiplyScalar(1 - 0.085 * exp(-((abs(x) - 0.073) ** 2 / 0.00077 + (y + 0.024) ** 2 / 0.00081)));
       rgb.push(color.r, color.g, color.b);
@@ -88,21 +88,35 @@ export function portrait(T, head, L, skin, hair, cy, fw, add, oval, tube, tint) 
     );
     const curve = (v, w, h, slant = 0, dz = 0) =>
       [-1, -0.5, 0, 0.5, 1].map((t) => [x + s * w * t, v + h * (1 - t * t) + slant * t, dz]);
+    eyeBand(true);
     if (eye === 'smile' || eye === 'sleepy') {
       line(black, curve(y - 0.004, 0.03, eye === 'smile' ? 0.017 : -0.007, -0.002), 0.0054);
     } else {
       const big = ['round', 'big'].includes(eye),
         lash = eye === 'lash',
-        rx = big ? 0.03 : lash ? 0.0235 : 0.0217,
-        ry = big ? 0.036 : lash ? 0.03 : 0.028;
-      const roll = eye === 'cat' ? 0.28 * s : eye === 'droop' ? -0.27 * s : 0;
-      if (eye === 'round' || lash)
-        oval(head, '#fff8eb', x, cy + y, z + 0.001, rx + 0.006, ry + 0.001, 0.009, roll, yaw);
-      oval(head, ink, x, cy + y, z + 0.005, rx, ry, 0.013, roll, yaw);
-      oval(head, '#824735', x + s * 0.003, cy + y - 0.006, z + 0.012, rx * 0.87, ry * 0.76, 0.009, roll, yaw);
-      oval(head, '#211824', x + s * 0.004, cy + y + 0.003, z + 0.016, rx * 0.81, ry * 0.78, 0.008, roll, yaw);
-      oval(head, '#fffefa', x + s * 0.005 - 0.006, cy + y + 0.012, z + 0.023, 0.0069, 0.0075, 0.004);
-      oval(head, '#fee6c7', x + s * 0.005 + 0.007, cy + y - 0.012, z + 0.021, 0.0031, 0.0033, 0.0025);
+        rx = eye==='calm'?.035:big ? 0.034 : lash ? 0.031 : 0.029,
+        ry = eye==='calm'?.0195:big ? 0.037 : lash ? 0.033 : eye==='cat'?.026:.031;
+      const roll = eye==='calm'?.15*s:eye === 'cat' ? 0.18 * s : eye === 'droop' ? -0.27 * s : 0;
+      // 虹膜分层贴在弧形眼白上，外眼角和发梢一样收尖，避开突出的球状眼球。
+      const shape = new T.BufferGeometry(), pos=[], rgb=[], faces=[];
+      const bands=[[.0,'#261627'],[.50,'#231729'],[.55,'#4d2630'],[.79,'#83452a'],[.87,'#37212d'],[.92,'#30202b'],[.94,'#fff0da'],[1,'#fffaf4']];
+      const rimTone=new T.Color('#f49b4c');
+      for (let row=0;row<bands.length;row++){
+        const [r,hex]=bands[row];
+        for(let j=0;j<24;j++){
+          const a=j*PI/12, u=cos(a)*r, v=sin(a)*r;
+          const px=x+u*rx*1.14, py=y+v*ry+roll*u*.028+.006*u*s;
+          const cl=new T.Color(hex);
+          if(row===2||row===3)cl.lerp(rimTone,Math.max(0,-v)*.82);
+          pos.push(px,cy+py,front(px,py)+.005+.007*(1-r*r));rgb.push(cl.r,cl.g,cl.b);
+          if(row){const k=row*24+j,b=row*24+(j+1)%24;faces.push(k-24,k,b,b,b-24,k-24)}
+        }
+      }
+      shape.setAttribute('position',new T.Float32BufferAttribute(pos,3));shape.setAttribute('color',new T.Float32BufferAttribute(rgb,3));shape.setIndex(faces);shape.computeVertexNormals();add(shape,ink,head);
+      for(const [u,h,r] of [[-.012,.014,.008],[.012,-.012,.0035],[.002,.02,.003]]){
+        oval(head,'#fffef5',x+u,cy+y+h,front(x+u,y+h)+.013,r,r*.96,.003,0,yaw);
+      }
+      line(ink,[-1,-.82,-.52,0,.5,.86,1.19].map(t=>[x+rx*t*s*1.12,y+ry*sqrt(Math.max(0,1-.91*t*t))+.006*t+roll*t*s*.026+(t>1?.016:0),.005]),lash?.006:.0045);
       if (lash || eye === 'cat') {
         line(ink, curve(y + 0.014, rx + 0.006, 0.013, 0.004, 0.006), 0.0047);
         line(
@@ -116,6 +130,7 @@ export function portrait(T, head, L, skin, hair, cy, fw, add, oval, tube, tint) 
         );
       }
     }
+    eyeBand(false);
     if (br !== 'none') {
       const tone = new T.Color(hair).lerp(new T.Color('#3d2520'), 0.52);
       line(
@@ -146,9 +161,9 @@ export function portrait(T, head, L, skin, hair, cy, fw, add, oval, tube, tint) 
     0,
     cy - 0.059,
     front(0, -0.059) - 0.001,
-    0.0138,
-    0.0112,
-    0.0119,
+    0.012,
+    0.009,
+    0.007,
   );
   const m = L.mouth;
   if (['grin', 'tongue', 'o'].includes(m)) {

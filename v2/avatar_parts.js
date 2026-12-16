@@ -1,3 +1,5 @@
+import {signature} from './island_cast.js?v=969';
+import {collection} from './tailor.js?v=969';
 // ---------- 玩家自己的小人：捏脸 + 换装的部件目录和拼装（单机一期「捏脸换装」） ----------
 // 和 toy.js 的 Q 版小人同一套尺寸和做法（大头半径 0.3、短身子、圆角体块；小部件用 1 段圆角 RBp），朝 +z。
 // toy.js 的 chibi(look) 碰到 look.av 就转到这里的 build(look)：骑手（wear.js 套到电动车 / 摩托上）、上下车动画的小人、海上项目、运动场里的你，都会是捏好的这一个。
@@ -45,6 +47,11 @@ export const WEAR = {
     bowtie: {n: '领结', c: ['#c0392f', '#2b2d31', '#2b3a55', '#d9b04a']}, watch: {n: '手表', c: ['#2b2d31', '#c9a24a', '#b0b4ba', '#c0503f']}, earrings: {n: '耳环', c: ['#c9a24a', '#b0b4ba', '#e8616a']},
     headphones: {n: '头戴耳机', c: ['#2b2d31', '#f4f2ea', '#ff8a5c', '#4fb3f2']}, flower: {n: '头花', c: ['#e8616a', '#ffc93c', '#f4f2ea', '#c08ad8']}},
 };
+Object.assign(WEAR.top,signature,collection);
+WEAR.hat.hardhat={n:'工程帽',c:['#ffc430','#fbf2da','#ed6b27','#2982aa']};
+FACE.eyes.calm='丹凤眼';
+Object.assign(FACE.hairStyle,{slick:'偏分背头',wave:'蓬松碎发'});
+Object.assign(WEAR.bottom,{cargo:{n:'工装裤',c:['#617561','#887151','#3c4b63']},jog:{n:'束脚运动裤',c:['#293950','#9c3928','#176e65']}});
 export const SLOT_COLOR = {top: 'topColor', bottom: 'bottomColor', shoe: 'shoeColor', hat: 'hatColor', glasses: 'glassesColor', bag: 'bagColor', acc: 'accColor'};
 // 默认形象：和原来开局的橙色 T 恤小人一样
 export const AV_DEFAULT = {av: 1, face: 'round', eyes: 'dot', brows: 'short', mouth: 'smile', blush: true, freckles: false, hairStyle: 'short', hairColor: '#3a2a20', skin: '#f6d2b8', k: 1, w: 1,
@@ -110,7 +117,7 @@ export function makeAvatarParts(THREE) {
     const white = M('#f4f2ec', {roughness: .55}), dark = M('#2b2d31', {roughness: .5});
     const sit = !!o.sit, top = o.top || 'tee', bot = o.bottom || 'pants', shoe = o.shoe || 'sneaker';
     const hatK = o.helmet ? null : o.hat || null, hatC = o.hatColor || (WEAR.hat[hatK] && WEAR.hat[hatK].c ? WEAR.hat[hatK].c[0] : hatK === 'swimcap' ? '#f2f2ee' : '#2b3a55');
-    const covered = !!o.helmet || ['cap', 'bucket', 'straw', 'beanie', 'beret', 'swimcap'].includes(hatK);   // 罩住头顶的帽子：刘海、丸子、刺刺收起来
+    const covered = !!o.helmet || ['cap', 'bucket', 'straw', 'beanie', 'beret', 'swimcap','hardhat'].includes(hatK);   // 罩住头顶的帽子：刘海、丸子、刺刺收起来
     const accK = o.acc || null, accM = M(o.accColor || (WEAR.acc[accK] && WEAR.acc[accK].c ? WEAR.acc[accK].c[0] : '#c9a24a'), {roughness: .45});
     const bagK = o.bag || null, bagM = M(o.bagColor || (WEAR.bag[bagK] && WEAR.bag[bagK].c ? WEAR.bag[bagK].c[0] : '#3a4a6a'), {roughness: .75});
 
@@ -160,7 +167,7 @@ export function makeAvatarParts(THREE) {
     else if (bot === 'pleated') put(g, Cy(.24, .34, .28, 12), M(botC, {flatShading: true}), 0, .5, 0).scale.set(1, 1, .82);   // 百褶裙：12 条棱的平面着色，像一道道褶
     else if (bot === 'longskirt') put(g, Cy(.24, .34, .46, 16), pants, 0, .42, 0).scale.set(1, 1, .82);
     else if (bot === 'overalls') {put(g, RBp(.45, .09, .3, .035), pants, 0, .59, 0); put(g, RBp(.26, .2, .03, .012), pants, 0, .74, .152); for (const sd of [-1, 1]) {put(g, RBp(.045, .24, .02, .01), pants, sd * .1, .92, .152); put(g, S(.016, 6, 4), M('#c9a24a', {metalness: .4, roughness: .35}), sd * .1, .82, .17);}}
-    else if (bot !== 'pants' && bot !== 'jeans' && bot !== 'wide') put(g, RBp(.44, .1, .29, .04), pants, 0, .55, 0);   // 短裤 / 泳裤 / 泳衣下摆的裤腰
+    else if (bot !== 'pants' && bot !== 'jeans' && bot !== 'wide' && bot !== 'cargo' && bot !== 'jog') put(g, RBp(.44, .1, .29, .04), pants, 0, .55, 0);   // 短裤 / 泳裤 / 泳衣下摆的裤腰
 
     // ---- 胳膊（每条一组，原点在肩） ----
     const arms = [], bareArm = ['tank', 'jersey', 'swim', 'bare'].includes(top), shortSl = top === 'tee' || top === 'polo';
@@ -183,7 +190,7 @@ export function makeAvatarParts(THREE) {
     // ---- 包（背在身上的） ----
     if (bagK === 'backpack') {put(g, RBp(.36, .38, .16, .06), bagM, 0, .82, -.23); put(g, RBp(.26, .12, .06, .03), bagM, 0, .7, -.32); for (const sd of [-1, 1]) put(g, RBp(.05, .4, .03, .015), bagM, sd * .12, .83, .155);}
     else if (bagK === 'tote') {put(g, RBp(.06, .3, .26, .02), bagM, -.3, .5, .02); put(g, RBp(.02, .5, .03, .01), bagM, -.22, .85, .05, 0, 0, -.35);}
-    else if (bagK === 'crossbody') {put(g, RBp(.035, .6, .02, .01), bagM, -.02, .8, .158, 0, 0, .8); put(g, RBp(.17, .13, .06, .03), bagM, -.24, .56, .11); put(g, RBp(.17, .05, .065, .02), M(shade(o.bagColor || '#9a6a4a', .8)), -.24, .61, .112);}
+    else if (bagK === 'crossbody') {put(g, RBp(.035, .515, .02, .01), bagM, -.014, .82, .182, 0, 0, -.765); put(g, RBp(.17, .13, .06, .03), bagM, -.24, .56, .11); put(g, RBp(.17, .05, .065, .02), M(shade(o.bagColor || '#9a6a4a', .8)), -.24, .61, .112);}
     else if (bagK === 'messenger') {put(g, RBp(.035, .6, .02, .01), bagM, .02, .8, .158, 0, 0, -.8); put(g, RBp(.07, .24, .3, .03), bagM, .29, .54, 0); put(g, RBp(.075, .1, .3, .02), M(shade(o.bagColor || '#6b4a32', .8)), .292, .62, 0);}
     else if (bagK === 'waist') {put(g, To(.25, .014, 4, 20), bagM, 0, .6, 0, PI / 2, 0, 0).scale.set(1, .66, 1); put(g, RBp(.2, .1, .07, .035), bagM, 0, .6, .17);}
     else if (bagK === 'drawstring') {put(g, RBp(.32, .36, .05, .02), bagM, 0, .82, -.18); for (const sd of [-1, 1]) put(g, Cy(.008, .008, .42, 4), dark, sd * .12, .82, .155);}

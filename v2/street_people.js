@@ -1,3 +1,4 @@
+import {cast} from './island_cast.js?v=969';
 // 路人沿用原来的行走路径与远景实例。近景独立骨骼，衣服、脸型和头发取自玩家捏脸目录。
 import {impactPose} from './pedestrian_impact.js?v=969';
 import {figureMaterial,sharedFaces,streetTwin} from './street_twin.js?v=969';
@@ -21,7 +22,7 @@ function profile(p,look) {
   const family='陈林黄张王李吴蔡郑杨洪许苏周郭曾叶钟庄彭方江赵沈';
   const given=['颂','小雨','知秋','明旭','阿青','海风','辰宇','安琪','嘉乐','一凡','小溪','云帆','宜宁','子扬','晓岚','小海','佳琪','可心','文静','语晴','念南','清和','又安','清源','梓涵'];
   const name=family[hash(n)%family.length]+(look.age==='elder'?'师傅':given[hash(n+2)%given.length]);
-  return {name,job:(look.age==='elder'?'退休':'')+jobs[id],story:stories[id]};
+  return {name,job:look.role||(look.age==='elder'?'退休':'')+jobs[id],story:look.role?('我是'+look.role+'，'+stories[id]):stories[id]};
 }
 
 // 共享每款衣服的顶点与材质；每次只克隆一副关节。离开近景即归还池中。
@@ -34,6 +35,11 @@ function actors(ctx,looks,batches) {
     constructor(r,w=18,h=12,...rest){super(r,Math.max(6,Math.ceil(w*.46)),Math.max(4,Math.ceil(h*.52)),...rest)}
   }};
   const maker=makeAvatarParts(L);
+  let slot=0;
+  for(const c of looks)if(c.age==='adult'){
+    const {job,look}=cast[slot++%cast.length];
+    Object.assign(c,{role:job,outfit:look,distantBottom:look.bottom,hairStyle:look.hairStyle,hair:look.hairColor,skin:look.skin,shirt:look.topColor,pants:look.bottomColor,shoes:look.shoeColor,k:look.k,w:look.w,cap:look.hatColor});
+  }
   const models=new Map(), idle=new Map(), live=new Map(), pending=new Set();
   let shadowGeo,shadowMat;
   function contactShadow(a,p){
@@ -59,7 +65,7 @@ function actors(ctx,looks,batches) {
     const clothes=looks[index];
     let s=hash(index+7);
     const lk=randomLook(()=>{s=hash(s);return s/4294967296});
-    const src=maker.build({...lk,hairStyle:clothes.hairStyle==='elder'?'side':clothes.hairStyle,
+    const src=maker.build(clothes.outfit||{...lk,hairStyle:clothes.hairStyle==='elder'?'side':clothes.hairStyle,
       hairColor:clothes.hair,skin:clothes.skin,hat:clothes.cap?'cap':null,hatColor:clothes.cap,
       topColor:clothes.shirt,bottomColor:clothes.pants,shoeColor:clothes.shoes,glasses:clothes.glasses?'gold':null});
     streetTwin(T,src,batches?.[index]);
@@ -82,7 +88,7 @@ function actors(ctx,looks,batches) {
     mesh.frustumCulled=false;mesh.castShadow=false;
     const pair=n=>['L','R'].map(side=>hips.getObjectByName(n+'.'+side));
     const hands=pair('hand'),phone=hands[1].children[0];
-    const rig={hips,spine:hips.getObjectByName('spine'),head:hips.getObjectByName('head'),
+    const rig={style:looks[m].outfit?.top,eyelids:hips.getObjectByName('blink'),fringe:hips.getObjectByName('fringe'),hips,spine:hips.getObjectByName('spine'),head:hips.getObjectByName('head'),
       arms:pair('arm'),legs:pair('thigh'),elbows:pair('elbow'),knees:pair('knee'),feet:pair('ankle'),hands,phone};
     root.userData.arms=rig.arms;
     const umbrella=handProp(T,m%2?'sun':'sea'), bag=handProp(T,'bag');

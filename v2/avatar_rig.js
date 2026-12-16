@@ -1,3 +1,5 @@
+import {craft,roleFit} from './island_cast.js?v=969';
+import {tailor} from './tailor.js?v=969';
 import {faceProfile} from './figure_profiles.js?v=969';
 import { collectible, portrait } from './figure_portrait.js?v=969';
 import { softFigure, bodyHeight, stretch, shoulder, locks, mitten } from './figure_finish.js?v=969';
@@ -45,6 +47,13 @@ export function bindFigure(T, source, parts, look) {
     hands.push(joint(e, 'hand.' + tag, 0, -0.18));
     feet.push(joint(k, 'ankle.' + tag, 0, -0.274));
   }
+  const expressive=collectible&&!new URLSearchParams(globalThis.location?.search).has('classicLook');
+  const adult=expressive && !look.child;
+  const headW=adult ? (look.face==='round'||look.face==='bun'?.836:.762) : 1.07;
+  const headH=adult ? (look.face==='round'||look.face==='bun'?.841:.78) : 1.04;
+  const eyelids=expressive?joint(head,'blink',0,(.184*headH-.018)/stretch):null;
+  const fringe=expressive?joint(head,'fringe',0,.29,.018):null;
+  let eyePart=false, hairPart=false;
   // 一次绘制，关节附近的顶点在上下两根骨骼间渐变。所有位置为绑定姿势下的模型坐标。
   const pos = [],
     color = [],
@@ -59,16 +68,16 @@ export function bindFigure(T, source, parts, look) {
     const a = geo.attributes,
       offset = pos.length / 3,
       rgb = new T.Color(c),
-      bi = bones.indexOf(b);
+      bi = bones.indexOf(eyePart && eyelids ? eyelids : hairPart && fringe ? fringe : b);
     const mat = new T.Matrix4().compose(
       new T.Vector3(x, y, z),
       new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz)),
       new T.Vector3(sx, sy, sz),
     );
     const nm = new T.Matrix3().getNormalMatrix(mat);
-    const hx = collectible ? 0.895 : 0.794,
-      hy = collectible ? 0.862 : 0.766,
-      hz = collectible ? 0.865 : 0.792;
+    const hx = expressive ? headW : collectible ? 0.895 : 0.794,
+      hy = expressive ? headH : collectible ? 0.862 : 0.766,
+      hz = expressive ? headW : collectible ? 0.865 : 0.792;
     for (let i = 0; i < a.position.count; i++) {
       v.fromBufferAttribute(a.position, i).applyMatrix4(mat);
       n.fromBufferAttribute(a.normal, i).applyMatrix3(nm).normalize();
@@ -76,10 +85,11 @@ export function bindFigure(T, source, parts, look) {
         pos.push(v.x * hx, bodyHeight(1.19) + (v.y - 1.19) * hy - (collectible ? 0.018 : 0), v.z * hz);
         n.set(n.x / hx, n.y / hy, n.z / hz).normalize();
       } else if (softFigure) {
+        const chest=roleFit(look.top);
         const limb = arms.includes(b) || elbows.includes(b) || hands.includes(b);
         const off = limb ? Math.sign(x) * 0.196 : 0;
         const width = limb ? (collectible ? 0.956 : 0.9) : 1;
-        pos.push((off * shoulder) / 0.196 + (v.x - off) * width, bodyHeight(v.y), v.z * width);
+        pos.push(((off * shoulder) / 0.196 + (v.x - off) * width)*(1+(chest-1)*T.MathUtils.smoothstep(v.y,.718,1.09)), bodyHeight(v.y), v.z * width);
         n.set(n.x / width, n.y / (v.y > 0.106 ? stretch : 1), n.z / width).normalize();
       } else pos.push(v.x, v.y, v.z);
       normal.push(n.x, n.y, n.z);
@@ -87,7 +97,10 @@ export function bindFigure(T, source, parts, look) {
       else color.push(rgb.r, rgb.g, rgb.b);
       let second = bi,
         t = 0;
-      if (blend) {
+      if(geo.userData.cloth){
+        second=bones.indexOf(legs[v.x<0?0:1]);
+        t=.79*T.MathUtils.smoothstep(.68-v.y,0,.23)*T.MathUtils.smoothstep(Math.abs(v.x),.002,.09);
+      }else if (blend) {
         second = bones.indexOf(blend[0]);
         t = T.MathUtils.smoothstep(blend[1] - v.y, -blend[2], blend[2]);
       }
@@ -102,8 +115,8 @@ export function bindFigure(T, source, parts, look) {
     add(
       new T.SphereGeometry(
         1,
-        collectible && w <= 0.018 ? 8 : softFigure ? 12 : 16,
-        collectible && w <= 0.018 ? 6 : softFigure ? 9 : 12,
+        collectible && w <= 0.018 ? 8 : expressive && b===head ? 18 : softFigure ? 12 : 16,
+        collectible && w <= 0.018 ? 6 : expressive && b===head ? 12 : softFigure ? 9 : 12,
       ),
       c,
       b,
@@ -173,9 +186,9 @@ export function bindFigure(T, source, parts, look) {
     base = bare ? skin : look.top === 'stripe' ? '#fffaf3' : shirt;
   const trunk = look.bottom === 'trunks',
     shorts = ['shorts', 'sportshorts'].includes(look.bottom);
-  const pant = ['wide', 'pants', 'jeans', 'overalls'].includes(look.bottom),
+  const pant = ['wide', 'pants', 'jeans', 'overalls','cargo','jog'].includes(look.bottom),
     wide = look.bottom === 'wide';
-  const sleeveless = bare || ['tank', 'jersey', 'swim'].includes(look.top),
+  const sleeveless = bare || ['tank', 'jersey', 'swim','coast'].includes(look.top),
     tee = ['tee', 'polo'].includes(look.top);
   const hem = tint(base, collectible ? 0.82 : softFigure ? 0.74 : 0.81);
   if (softFigure && pant) {
@@ -284,12 +297,12 @@ export function bindFigure(T, source, parts, look) {
         [0.384, softFigure && pant ? cuff + 0.001 : 0.073],
         [0.42, 0.076],
         [0.49, 0.08],
-        [0.59, softFigure && !pant ? 0.07 : 0.084],
+        [0.59, softFigure && !pant ? 0.07 : 0.087],
         [0.661, softFigure && !pant ? 0.069 : 0.084],
         [0.7, softFigure && !pant ? 0.06 : 0.073],
         [0.712, 0],
       ],
-      [k, 0.38, 0.066],
+      [k, 0.38, 0.09],
     );
     if (pant)
       form(k, tint(pants, look.bottom === 'jeans' ? 1.38 : 0.86), x, 0, [
@@ -350,7 +363,7 @@ export function bindFigure(T, source, parts, look) {
               [softFigure ? 1.132 : 1.148, 0],
             ]),
       ],
-      [el, 0.882, 0.054],
+      [el, 0.882, 0.08],
     );
     if (!sleeveless && tee) {
       const low = collectible ? 0.967 : tee ? 0.955 : 0.945;
@@ -401,7 +414,7 @@ export function bindFigure(T, source, parts, look) {
         m.rotation.y,
         m.rotation.z,
       );
-    if (softFigure && look.shoe === 'sneaker') {
+    if (softFigure && ['sneaker','hightop','canvas'].includes(look.shoe)) {
       form(f, '#efece7', x, 0.035, [
         [0.002, 0],
         [0.004, 0.068, 0.131],
@@ -461,7 +474,11 @@ export function bindFigure(T, source, parts, look) {
       copy(m, p.y < -0.36 ? hand : el, a + p.x, 0.697 + (p.y + 0.265) * 1.19, p.z * 0.78, 0.82, 0.9, 0.82);
     }
   }
+  if (expressive) craft({T,look,head,spine,arms,elbows,hips,base,form,oval,tube,tint,add,cy:1.397});
+  if (expressive) tailor({T,look,skin,base,hips,spine,legs,arms,feet,elbows,form,oval,tube,tint,add});
   for (const m of inner.children) {
+    if(expressive && look.bag==='backpack' && m.position.z===.155 && Math.abs(m.position.x)===.12)continue;
+    if (expressive && ['pleated','skirt','longskirt'].includes(look.bottom) && m.geometry?.type==='CylinderGeometry' && m.position.y<=.52 && m.position.z===0) continue;
     if (
       !m.isMesh ||
       m === parts.torso ||
@@ -495,7 +512,7 @@ export function bindFigure(T, source, parts, look) {
   const cy = 1.397,
     face = look.face,
     fw = faceProfile(face).width;
-  if (collectible) portrait(T, head, look, skin, hair, cy, fw, add, oval, tube, tint);
+  if (collectible) portrait(T, head, look, skin, hair, cy, fw, add, oval, tube, tint, inside => {eyePart=inside;});
   else {
     const chin = face === 'heart' ? 0.068 : face === 'square' ? 0.121 : 0.092;
     form(
@@ -679,7 +696,8 @@ export function bindFigure(T, source, parts, look) {
   }
   dome.computeVertexNormals();
   add(dome, hair, head, 0, cy, 0);
-  if (softFigure) locks(T, head, hs, hair, cy, cap, add, oval, tint);
+  hairPart=true;
+  if (softFigure) {locks(T, head, hs, hair, cy, cap, add, oval, tint);hairPart=false;}
   else {
     for (const s of side) {
       if (bob) {
@@ -789,9 +807,9 @@ export function bindFigure(T, source, parts, look) {
   phone.position.set(-0.03, -0.092, -0.047);
   phone.rotation.x = 2.49;
   hands[1].add(phone);
-  const rig = { hips, spine, head, arms, legs, elbows, knees, hands, feet, phone };
+  const rig = { style:look.top, eyelids, fringe, hips, spine, head, arms, legs, elbows, knees, hands, feet, phone };
   g.userData = {
-    av: true,
+    av: true, rig,
     look,
     arms,
     legs,
@@ -821,16 +839,23 @@ export function pose(r, name, t = 0, s = 0) {
     phone = name === 'phone',
     jump = name === 'jump';
   r.phone.visible = phone;
+  if (r.eyelids) {
+    const clock = (globalThis.performance?.now() || 0)*.001 + r.eyelids.id*.725;
+    const blink = Math.min(clock % 4.37, Math.abs(clock % 10.2 - 7.4));
+    r.eyelids.scale.y = 1 - .94 * Math.max(0,1-Math.abs(blink-.082)/.082);
+    r.fringe.rotation.x = moving ? .036*sin(t*2) : .009*sin(clock*2);
+    r.fringe.rotation.z = .012*sin(clock*1.7);
+  }
   r.hips.position.y = sit ? 0.55 : bodyHeight(0.665) + (moving ? Math.abs(sin(t)) * (run ? 0.044 : 0.022) : 0);
   r.spine.rotation.set(
     bike ? 0.26 : car ? -0.07 : phone ? 0.08 : run ? 0.18 : moving ? 0.05 : 0,
-    moving ? 0.09 * sin(t) : sit ? s * 0.16 : 0,
+    moving ? 0.135 * sin(t) : sit ? s * 0.16 : 0,
     bike ? -s * 0.18 : 0,
   );
   r.head.rotation.set(
     phone ? 0.36 : bike ? -0.19 : run ? -0.12 : 0,
     sit ? s * 0.25 : wave ? 0.12 : 0,
-    moving ? 0 : 0.025 * sin(2 * t),
+    moving ? .03*sin(t) : 0.025 * sin(2 * t),
   );
   for (let i = 0; i < 2; i++) {
     const side = i ? 1 : -1,
@@ -848,7 +873,7 @@ export function pose(r, name, t = 0, s = 0) {
             : car
               ? 0.98
               : 1.48
-          : 0.035;
+          : .095;
     const hip = moving
       ? stride * (run ? 0.83 : 0.51) - knee * 0.36
       : jump
@@ -861,13 +886,14 @@ export function pose(r, name, t = 0, s = 0) {
             : car
               ? -1.37
               : -1.5
-          : -0.018;
+          : -.055;
     r.legs[i].rotation.set(hip, 0, bike ? side * 0.22 : 0);
     r.knees[i].rotation.x = knee;
+    r.legs[i].rotation.z += !sit && !jump ? side*(moving?.035:.064) : 0;
     r.feet[i].rotation.x = sit ? -(hip + knee) * 0.65 : moving ? -stride * 0.24 : 0;
     let a = moving ? -stride * (run ? 0.83 : 0.49) + (run ? 0.56 : 0.14) : jump ? -0.35 : sit ? -0.27 : 0.05;
     let e = moving ? (run ? -1.23 : -0.32) : jump ? -0.36 : sit ? -0.95 : -0.14;
-    let z = side * (jump ? 1.05 : softFigure && !sit ? (moving ? 0.19 : collectible ? 0.487 : 0.37) : 0.091),
+    let z = side * (jump ? 1.05 : softFigure && !sit ? (moving ? 0.19 : collectible ? 0.21 : 0.37) : 0.091),
       y = 0,
       w = 0;
     if (bike || car) {
@@ -890,6 +916,16 @@ export function pose(r, name, t = 0, s = 0) {
     }
     r.arms[i].rotation.set(a, y, z);
     r.elbows[i].rotation.set(e, 0, w);
+    if (name==='idle' && r.style){
+      const suit=r.style==='suit'||r.style==='blazer',cool=r.style==='block';
+      r.elbows[i].rotation.x= suit?-.27:cool? (i?-.68:-.31):-.23;
+      r.arms[i].rotation.x=(suit?.16:cool?.34:.105)+.026*sin(t*2+side);
+      r.arms[i].rotation.z=side*(suit?.145:.191);
+      r.legs[i].rotation.z+=side*(cool?.101:suit?-.04:.023);
+      r.spine.rotation.z=(cool?.055:suit?-.018:.009)*sin(t*.4+.9);
+      r.spine.rotation.y= (suit?-.094:cool?.15:0)+.019*sin(t*1.61);
+      r.head.rotation.y=-r.spine.rotation.y*.7;
+    }
     r.hands[i].rotation.z = wave && i ? 0.19 * sin(t * 8) : 0;
   }
 }
