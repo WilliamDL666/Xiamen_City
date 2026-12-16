@@ -1,9 +1,9 @@
 // 依照厦门市园林植物园「雨林世界」溪潭、雾森、踏石及悬挂蕨类的实拍。
 // 接到原来贯通景区的步行路。实景范围更大，这里是可连续行走的一段。
-import {streetscape,bollard} from './foreshore.js?v=961';
-import {winding} from './garden_trail.js?v=961';
-import {grove} from './rain_grove.js?v=961';
-import {rainforestAir} from './rain_haze.js?v=961';
+import {streetscape,bollard} from './foreshore.js?v=962';
+import {winding} from './garden_trail.js?v=962';
+import {grove} from './rain_grove.js?v=962';
+import {rainforestAir} from './rain_haze.js?v=962';
 
 const {sin,cos,abs,min,max}=Math;
 const Y=105.47,rx=7.63,rz=6.34;

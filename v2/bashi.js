@@ -6,10 +6,11 @@
 //   · 菜摊：水叶菜一捆捆竖着码；肉摊挂钩、案板；干货摊一袋袋、一罐罐
 //   · 5:30 起摊，6:00–9:00 最挤，午后海鲜、肉收了只剩一半，18:00–19:00 收摊
 //   · 卫星图上整条街被遮阳篷盖住看不清，摊位按 OSM 街道两侧排：离楼不够站摊主的地方跳过，路口留空
-// 摊位道具（摊台、泡沫箱、大盆、电子秤、遮阳伞……）用户在 Tripo 做，到了 assets/tripo/out/prop_*.glb 再换；现在都是体块占位。
+// 摊子、摊头和货品见 market_display.js 与 market_stock.js，沿用摊号，购买点及营业时间。
 // 对外：ctx.market = {stalls: [{id, n, kind, x, z, y, yaw}]}（x, z 是买菜的人站的地方，yaw 是摊子正面朝向）, hours, open(kind)
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=961';
+import {makeFolk} from './toyfolk.js?v=962';
+import {marketDisplay} from './market_display.js?v=962';
 
 const STREETS = {
   K: {n: '开禾路', p: [[-1986.0, -1836.3], [-2004.9, -1887.8], [-2019.2, -1922.4], [-2027.3, -1934.6], [-2030.9, -1939.8], [-2037.4, -1948.4], [-2056.9, -1975.4], [-2062.4, -1983.0], [-2077.6, -1990.3]], zones: [[0, 55, 'dry'], [55, 118, 'sea'], [118, 999, 'veg']]},
@@ -17,7 +18,7 @@ const STREETS = {
   G: {n: '古营路', p: [[-1881.7, -1878.3], [-1894.3, -1891.7], [-1943.8, -1935.9], [-1952.2, -1943.3], [-1983.8, -1989.1], [-1992.0, -1997.1]], zones: [[0, 55, 'dry'], [55, 999, 'veg']]},
 };
 const JUNC = [[-1986.0, -1836.3], [-2004.9, -1887.8], [-1943.8, -1935.9], [-1842.8, -2013.4], [-1881.7, -1878.3]];
-const ZC = {sea: '#3f78b8', meat: '#c0392b', veg: '#3f9a5a', dry: '#eef0f0'}, ZN = {sea: '水产', meat: '鲜肉', veg: '蔬菜', dry: '干货'};
+const ZN = {sea: '水产', meat: '鲜肉', veg: '蔬菜', dry: '干货'};
 const HOURS = {sea: [330, 780], meat: [330, 780], veg: [330, 1110], dry: [360, 1140], mob: [330, 600]};
 const V_ROAD = 3.0, V_T0 = 3.75, V_T1 = 4.8, V_SELL = 5.35, CLR = 5.8, SL = 3.0, GAP = .45;   // 横向：篷前沿、台子前后、摊主站的位置、离楼至少
 
@@ -48,88 +49,18 @@ export async function makeBashi(ctx) {
   // 编号：每个区自己从 1 排
   const NUM = {}; for (const st of SLOTS) {NUM[st.kind] = (NUM[st.kind] || 0) + 1; st.no = NUM[st.kind]; st.id = 'bs_' + st.kind + '_' + st.no; st.n = ZN[st.kind] + ' ' + st.no + ' 号摊';}
 
-  // ===== 几何体：按「一直在」和各类「开摊时才有」分组合并 =====
-  const GR = {fix: [], sea: [], meat: [], veg: [], dry: [], mob: [], cover_sea: [], cover_meat: [], cover_veg: [], cover_dry: [], wet: []};
+  // 流动摊和水迹共用旧合并路径。固定摊使用实例化模型。
+  const GR = {mob: [], wet: []};
   const col = (g, c) => {g = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); if (!g.attributes.normal) g.computeVertexNormals();
     const cc = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([cc.r, cc.g, cc.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;};
   // 摊位局部系：a 顺街、v 往街边（楼那边）、y 向上
   const put = (st, g, a, v, y, c, grp, ry = 0) => {const m4 = new THREE.Matrix4().makeBasis(new THREE.Vector3(st.p.tx, 0, st.p.tz), new THREE.Vector3(0, 1, 0), new THREE.Vector3(st.nx, 0, st.nz)), [x, z] = st.W(a, v);
     if (ry) g.rotateY(ry); m4.setPosition(x, ground(x, z) + y, z); g.applyMatrix4(m4); GR[grp].push(col(g, c));};
-  const box = (st, a0, a1, v0, v1, y0, y1, c, grp = 'fix') => put(st, new THREE.BoxGeometry(a1 - a0, y1 - y0, v1 - v0), (a0 + a1) / 2, (v0 + v1) / 2, (y0 + y1) / 2, c, grp);
   const cyl = (st, a, v, r0, r1, h, y, c, grp, seg = 10) => put(st, new THREE.CylinderGeometry(r0, r1, h, seg), a, v, y + h / 2, c, grp);
-  const ball = (st, a, v, r, y, c, grp, sx = 1, sy = 1, sz = 1) => {const g = new THREE.SphereGeometry(r, 7, 5); g.scale(sx, sy, sz); put(st, g, a, v, y, c, grp);};
   const rnd = (i, k) => {const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s);};
   const quadW = (pts, c, grp) => {const arr = []; const [p0, p1, p2, p3] = pts; arr.push(...p0, ...p1, ...p2, ...p0, ...p2, ...p3); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); g.computeVertexNormals(); if (g.attributes.normal.getY(0) < 0) {const q = []; q.push(...p0, ...p2, ...p1, ...p0, ...p3, ...p2); g.setAttribute('position', new THREE.Float32BufferAttribute(q, 3)); g.computeVertexNormals();} GR[grp].push(col(g, c));};
   const W3 = (st, a, v, y) => {const [x, z] = st.W(a, v); return [x, ground(x, z) + y, z];};
 
-  SLOTS.forEach((st, i) => {
-    const k = st.kind, h = SL / 2, vb = Math.min(st.vb, 7);
-    // 彩钢板遮阳篷（前低后高）+ 前沿立柱 + 前沿一条檐板（分区底色）
-    quadW([W3(st, -h - GAP / 2, V_ROAD, 2.8), W3(st, h + GAP / 2, V_ROAD, 2.8), W3(st, h + GAP / 2, vb, 3.4), W3(st, -h - GAP / 2, vb, 3.4)], ZC[k], 'fix');
-    for (const a of [-h, h]) box(st, a - .03, a + .03, V_ROAD + .05, V_ROAD + .11, 0, 2.8, '#7d8790');
-    box(st, -h - GAP / 2, h + GAP / 2, V_ROAD - .02, V_ROAD + .04, 2.62, 2.82, ZC[k]);
-    for(let j=0;j<9;j++)box(st,-h+j*SL/9,-h+(j+1)*SL/9,V_ROAD-.05,V_ROAD+.03,2.51,2.63,j%2?'#f4e8d9':ZC[k]);
-    for(const a of [-.83,.83]){
-      cyl(st,a,V_T0+.16,.012,.011,.36,2.52,'#313743','fix',5);
-      cyl(st,a,V_T0+.16,.071,.196,.113,2.41,ZC[k],'fix',9);
-      ball(st,a,V_T0+.16,.088,2.399,'#fff3b3','fix',1,.73,1);
-    }
-    // 摊台
-    if (k === 'sea') {box(st, -h + .1, h - .1, V_T0, V_T1, 0, .78, '#e9eef0'); box(st, -h + .05, h - .05, V_T0 - .05, V_T1 + .05, .78, .84, '#b9c2c8');}
-    else if (k === 'meat') {box(st, -h + .1, h - .1, V_T0, V_T1, 0, .85, '#f2f0ea'); box(st, -h + .05, h - .05, V_T0 - .05, V_T1 + .05, .85, .9, '#c9cdd0'); box(st, -h + .2, h - .2, V_T1 + .15, V_T1 + .2, 2.05, 2.1, '#9aa1a6');}
-    else {box(st, -h + .1, h - .1, V_T0, V_T1, 0, .72, '#8a6a4a'); box(st, -h + .05, h - .05, V_T0 - .1, V_T1 + .05, .72, .77, '#a8835c');}
-    // 收摊时盖的帆布
-    box(st, -h + .05, h - .05, V_T0 - .08, V_T1 + .08, .78, 1.05, k === 'veg' ? '#4f7f5c' : '#3d6fb0', 'cover_' + k);
-    // 货（开摊时）
-    if (k === 'sea') {
-      for (let j = 0; j < 4; j++) {const a = -h + .45 + j * .72; box(st, a - .3, a + .3, V_T0 + .1, V_T0 + .55, .84, 1.08, '#f7f7f4', 'sea'); box(st, a - .27, a + .27, V_T0 + .13, V_T0 + .52, 1.08, 1.1, '#e6f2f7', 'sea');
-        for(let f=0;f<3;f++){
-          const u=a+(f-1)*.151,v=V_T0+.31,skin=['#72a0ba','#deb46f','#dd7153'][(i+j+f)%3];
-          ball(st,u,v,.067,1.146,skin,'sea',.9,.78,2.29);
-          ball(st,u,v,.042,1.19,'#d4dbca','sea',.53,.22,2.41);
-          for(const d of [-1,1])ball(st,u+d*.023,v+.154,.033,1.151,skin,'sea',.83,.5,1.26);
-          ball(st,u+.026,v-.094,.013,1.183,'#162938','sea');
-          box(st,u-.039,u+.04,v-.146,v-.126,1.151,1.16,'#b63e38','sea');
-        }}
-      for (let j = 0; j < 3; j++) {const a = -h + .6 + j * .95; box(st, a - .32, a + .32, V_T1 - .45, V_T1 - .05, .84, 1.06, '#f7f7f4', 'sea');}
-      // 地上的蓝色大盆（装活鲜、打氧）+ 后面码起来的泡沫箱
-      for (let j = 0; j < 2; j++) {const a = -.75 + j * 1.5; cyl(st, a, V_T0 - .55, .42, .34, .3, 0, '#2f6fb8', 'sea', 14); cyl(st, a, V_T0 - .55, .39, .39, .02, .27, '#6f8c86', 'sea', 14);
-        box(st, a + .05, a + .07, V_T0 - .55, V_T0 - .05, .27, .29, '#2b2b2b', 'sea'); box(st, a + .05, a + .07, V_T0 - .07, V_T0 - .05, .29, .84, '#2b2b2b', 'sea');}
-      for (let j = 0; j < 5; j++) box(st, -h + .3 + (j % 3) * .55, -h + .8 + (j % 3) * .55, V_SELL + .2, V_SELL + .6, Math.floor(j / 3) * .32, Math.floor(j / 3) * .32 + .3, '#f4f4f1', 'sea');
-      box(st, h - .55, h - .2, V_T0 + .2, V_T0 + .5, .84, .92, '#d9dde0', 'sea');   // 电子秤
-    } else if (k === 'meat') {
-      for (let j = 0; j < 4; j++) {const a = -h + .6 + j * .65; box(st, a - .04, a + .04, V_T1 + .16, V_T1 + .2, 1.75, 2.05, '#8a8f94', 'meat'); box(st, a - .16, a + .16, V_T1 + .08, V_T1 + .28, 1.25, 1.75, j % 2 ? '#d98a7c' : '#e3a08f', 'meat');}
-      box(st, -.6, .3, V_T0 + .25, V_T0 + .8, .9, .98, '#c49a6c', 'meat');   // 案板
-      for (let j = 0; j < 3; j++) box(st, .5 + j * .3 - h * 0, .75 + j * .3, V_T0 + .15, V_T0 + .6, .9, .98, '#d98a7c', 'meat');
-      ball(st, -1, V_T0 + .4, .1, 1.02, '#f1e2c8', 'meat', 1, .8, 1); ball(st, -.8, V_T0 + .4, .1, 1.02, '#f1e2c8', 'meat', 1, .8, 1);
-    } else if (k === 'veg') {
-      const VC = ['#3f8a3a', '#5aa24a', '#2f7a3f', '#7fb85a'];
-      for(let j=0;j<6;j++){
-        const a=-h+.35+j*.46,c=VC[(i+j)%4],v=V_T0+.31;
-        box(st,a-.215,a+.215,v-.252,v+.32,.78,.84,'#b97942','veg');
-        for(let l=0;l<3;l++){
-          const u=a+.12*(l-1),z=v+.15*(l%2);
-          if((i+j)%3===0){ball(st,u,z,.131,.923,l%2?'#eb8e28':'#d34524','veg',.9,.81,.91);cyl(st,u,z,.047,.019,.048,1.009,c,'veg',5);}
-          else{
-            cyl(st,u,z,.061,.035,.175,.824,'#d5e5a0','veg',6);
-            for(const d of [-1,1])ball(st,u+.048*d,z+.045*d,.075,1.061,d===1?c:'#68a641','veg',.82,1.66,.97);
-          }
-        }
-      }
-      for (let j = 0; j < 3; j++) {const a = -h + .5 + j * 1; for (let b = 0; b < 5; b++) ball(st, a + (b % 3 - 1) * .13, V_T1 - .3 + Math.floor(b / 3) * .14, .075, .84, ['#c8402e', '#d9a03a', '#8a4fa0', '#e0c050'][(i + j) % 4], 'veg');}
-      for (let j = 0; j < 3; j++) cyl(st, -1 + j, V_T0 - .4, .28, .22, .25, 0, '#c9a46a', 'veg', 10);   // 地上竹筐
-    } else {
-      const DC = ['#c0392b', '#d9a441', '#7a4a2a', '#e8d9b0', '#5a3a2a'];
-      for (let j = 0; j < 5; j++) {const a = -h + .35 + j * .58; cyl(st, a, V_T0 + .3, .22, .25, .38, .77, '#d8c7a0', 'dry', 10); cyl(st, a, V_T0 + .3, .2, .2, .03, 1.15, DC[(i + j) % 5], 'dry', 10);}
-      for(let j=0;j<4;j++){
-        const x=-h+.5+j*.65,v=V_T1-.25;
-        cyl(st,x,v,.12,.11,.26,.77,['#7a2f20','#3a2a1a'][j%2],'dry',8);
-        cyl(st,x,v,.122,.12,.109,.85,'#f0c886','dry',8);
-        cyl(st,x,v,.117,.117,.046,1.03,'#ad3a26','dry',8);
-      }
-      for (let j = 0; j < 3; j++) cyl(st, -1 + j, V_T0 - .35, .26, .28, .55, 0, '#cbb58a', 'dry', 10);   // 地上大麻袋
-    }
-  });
   // 湿地面：水产段的路面一条深色、反光的湿痕
   for (const st of SLOTS) if (st.kind === 'sea') quadW([W3(st, -SL / 2 - GAP, -.5, .03), W3(st, SL / 2 + GAP, -.5, .03), W3(st, SL / 2 + GAP, V_T0, .03), W3(st, -SL / 2 - GAP, V_T0, .03)], '#46505a', 'wet');
 
@@ -143,20 +74,6 @@ export async function makeBashi(ctx) {
       for (let k = 0; k < 3; k++) {const a = -.6 + k * .6; cyl(st, a, .55, .3, .24, .28, 0, '#c9a46a', 'mob', 10); for (let b = 0; b < 3; b++) cyl(st, a + (b - 1) * .09, .55, .06, .08, .3, .2, ['#3f8a3a', '#5aa24a', '#7fb85a'][(i + k + b) % 3], 'mob', 6);}
       const [px, pz] = [x, z - 1.4]; MOB.push({id: 'bs_mob_' + (i + 1), n: '流动菜摊', kind: 'veg', x, z: z + 1.6, y: g0, yaw: 0, mob: true, seller: [x, z - .4]});});}
 
-  // ===== 摊位招牌：一张贴图集（统一底色 + 品类 + 编号）=====
-  const NS = SLOTS.length, COLS = 4, ROWS = Math.ceil(NS / COLS);
-  const atlas = document.createElement('canvas'); atlas.width = 1024; atlas.height = Math.max(64, ROWS * 64); const q = atlas.getContext('2d');
-  SLOTS.forEach((st, i) => {const cx = (i % COLS) * 256, cy = Math.floor(i / COLS) * 64; q.fillStyle = ZC[st.kind]; q.fillRect(cx, cy, 256, 64);
-    q.fillStyle = st.kind === 'dry' ? '#2a3a4a' : '#ffffff'; q.font = 'bold 40px "Microsoft YaHei","SimHei",sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(`${ZN[st.kind]} ${st.no}`, cx + 128, cy + 34);});
-  const atex = new THREE.CanvasTexture(atlas); atex.colorSpace = THREE.SRGBColorSpace; atex.anisotropy = 4;
-  {const pos = [], uv = []; SLOTS.forEach((st, i) => {const u0 = (i % COLS) / COLS, u1 = u0 + 1 / COLS, v1 = 1 - Math.floor(i / COLS) / ROWS, v0 = v1 - 1 / ROWS, w = 1.3;
-      const a = W3(st, -w / 2, V_ROAD - .06, 2.32), b = W3(st, w / 2, V_ROAD - .06, 2.32), c = W3(st, w / 2, V_ROAD - .06, 2.64), d = W3(st, -w / 2, V_ROAD - .06, 2.64);
-      // 正面朝街心（−v）：从街心看过去 a 在右手还是左手，跟 sg 有关，统一用双面 + 按法线翻转 uv
-      const flip = st.sg < 0; const U0 = flip ? u1 : u0, U1 = flip ? u0 : u1;
-      pos.push(...a, ...b, ...c, ...a, ...c, ...d); uv.push(U1, v0, U0, v0, U0, v1, U1, v0, U0, v1, U1, v1);});
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
-    const m = new THREE.MeshStandardMaterial({map: atex, roughness: .6, side: THREE.DoubleSide, emissive: '#ffffff', emissiveMap: atex, emissiveIntensity: .15}); m.userData.noToy = true; const me = new THREE.Mesh(g, m); me.name = 'bashi_signs'; scene.add(me);}
-
   // ===== 合并 =====
   const MESH = {};
   for (const [k, arr] of Object.entries(GR)) {if (!arr.length) continue; const gm = mergeGeometries(arr);
@@ -168,7 +85,7 @@ export async function makeBashi(ctx) {
   // ===== 人：摊主（开摊时站在台子后面）、买菜的人（早上多）、街上走来走去的人 =====
   const FK = makeFolk(THREE), sellers = [], buyers = [];
   SLOTS.forEach((st, i) => {const [x, z] = st.W((rnd(i, 1) - .5) * 1.2, V_SELL), [fx, fz] = [-st.nx, -st.nz]; sellers.push({x, y: ground(x, z), z, ry: Math.atan2(fx, fz), v: 200 + i, kind: st.kind});
-    const nb = 1 + Math.floor(rnd(i, 2) * 2); for (let b = 0; b < nb; b++) {const [bx, bz] = st.W((b - .5) * .8 + (rnd(i, 3 + b) - .5) * .4, V_ROAD + .1 - rnd(i, 7 + b) * .5); buyers.push({x: bx, y: ground(bx, bz), z: bz, ry: Math.atan2(st.nx, st.nz) + (rnd(i, 9 + b) - .5) * .6, v: 400 + i * 2 + b, kind: st.kind, r: rnd(i, 11 + b)});}});
+    const nb = 1 + Math.floor(rnd(i, 2) * 2); for (let b = 0; b < nb; b++) {const [bx, bz] = st.W((b - .5) * 1.46 + (rnd(i, 3 + b) - .5) * .24, V_ROAD - .49 - rnd(i, 7 + b) * .44); buyers.push({x: bx, y: ground(bx, bz), z: bz, ry: Math.atan2(st.nx, st.nz) + (rnd(i, 9 + b) - .5) * .6, v: 400 + i * 2 + b, kind: st.kind, r: rnd(i, 11 + b)});}});
   for (const m of MOB) {sellers.push({x: m.seller[0], y: m.y, z: m.seller[1], ry: 0, v: 380 + sellers.length, kind: 'mob'});}
   // 每类一组，按营业时间整组显示 / 藏
   const crowdBy = (list, kinds) => {const o = {}; for (const k of kinds) {const L = list.filter(p => p.kind === k); if (L.length) o[k] = FK.crowd(scene, L, 'stand');} return o;};
@@ -184,13 +101,13 @@ export async function makeBashi(ctx) {
 
   const mday = () => {const c = ctx.game && ctx.game.clock ? ctx.game.clock() : null; return c == null ? 8 * 60 : ((c % 1440) + 1440) % 1440;};
   const open = k => {const [a, b] = HOURS[k], m = mday(); return m >= a && m < b;};
+  marketDisplay(ctx, SLOTS, STREETS, open);
   let acc = 0, tAll = 0;
   (ctx.onFrame = ctx.onFrame || []).push(dt => {
     dt = Math.min(dt || 0, .1); tAll += dt; const cam = ctx.camera && ctx.camera.position; if (!cam || Math.abs(cam.x + 1960) > 600 || Math.abs(cam.z + 1940) > 600) return;
     acc -= dt; const m = mday();
     if (acc <= 0) {acc = 1;
       for (const k of ['sea', 'meat', 'veg', 'dry', 'mob']) {const o = open(k); if (MESH[k]) MESH[k].visible = o; if (SELL[k]) for (const im of SELL[k].ims) im.visible = o;}
-      for (const k of ['sea', 'meat', 'veg', 'dry']) if (MESH['cover_' + k]) MESH['cover_' + k].visible = !open(k);   // 收了的摊盖帆布
       if (MESH.wet) MESH.wet.visible = m >= 300 && m < 960;
       const busy = m >= 360 && m < 540 ? 3 : m >= 330 && m < 780 ? 2 : m >= 780 && m < 1110 ? 1 : 0;
       for (const [t, B_] of Object.entries(BUY)) {const show = busy >= (t === 'a' ? 1 : t === 'b' ? 2 : 3); for (const im of B_.c.ims) im.visible = show;}

@@ -2,7 +2,7 @@
 // 食材 20 样（价格先按厦门菜市场常见价估，外包 23 号资料到了再对）：海鲜、肉买回来 6 个游戏小时内要做掉或放冰箱（冰箱里放 2 天）；蔬菜放 2 天、冰箱 5 天；干货调料不会坏。
 // 菜篮进背包：背包里显示成「菜·小管」这样一份一份的；新鲜度另记在 xm.grocery（每一份自己的剩余时间），过期就坏掉、从背包里扔掉。
 // 摊位：地编的 ctx.market.stalls（[{id, n 摊名, kind: 'sea'|'meat'|'veg'|'dry', x, z, y, yaw}]）到了就用；没有就在第八市场（poi -2056, -1986）旁边摆两个占位摊（海鲜肉摊、菜摊杂货）。
-//   走到摊前按 F 打开货单，点「买一份」扣钱进菜篮。营业：海鲜、肉 6:00–13:00，菜和干货 6:00–18:00，晚上收摊。
+//   摊号、货品和营业时间跟随场景。第八市场尚未就绪时只使用备用营业时间。
 // 冰箱：帝景苑大平层的冰箱（penthouse.js 的 fridge）按 F → 放菜、取菜，照样能拿椰子水。另外两处住处的冰箱等地编给点位。
 // 对外：ctx.grocery = {GOODS, buy(k), items(), basket(), fridgeItems(home), fridge(home, extra), have(k, n), take(k, n), hint(bagId), open(stall)}；变了发 ctx.emit('grocery')。
 export function makeGrocery(ctx) {
@@ -33,7 +33,17 @@ export function makeGrocery(ctx) {
   const pic = k => IMG[k] ? `<img class="gi" src="${IMG_BASE + IMG[k]}" alt="" onerror="this.style.visibility='hidden'">` : '<span class="gi"></span>';
   const KIND = {sea: '海鲜', meat: '肉蛋', veg: '蔬菜', dry: '干货调料'};
   const HOURS = {sea: [360, 780], meat: [360, 780], veg: [360, 1080], dry: [360, 1080]};
-  const isOpen = kinds => kinds.some(k => {const [a, b] = HOURS[k], m = mday(); return m >= a && m < b;});
+  const shopKinds = s => s.mob ? ['mob'] : s.kinds;
+  const available = s => shopKinds(s).some(k => {
+    if (ctx.market?.hours?.[k] && ctx.market.open) return ctx.market.open(k);
+    const [a,b] = HOURS[k] || HOURS.veg, m = mday();
+    return m >= a && m < b;
+  });
+  const schedule = s => {
+    const clockText = m => String(Math.floor(m/60)).padStart(2,'0') + ':' + String(m%60).padStart(2,'0');
+    const [a,b] = ctx.market?.hours?.[shopKinds(s)[0]] || HOURS[shopKinds(s)[0]] || HOURS.veg;
+    return '营业时间 ' + clockText(a) + '–' + clockText(b);
+  };
 
   // ---- 存档：每一份食材 {k, life 还能放几分钟（游戏时间；null 不会坏）, home 放在哪个家的冰箱（null 在菜篮里）} ----
   const LS = 'xm.grocery', S = (() => {try {return Object.assign({items: [], last: null}, JSON.parse(localStorage.getItem(LS)) || {});} catch (e) {return {items: [], last: null};}})();
@@ -82,7 +92,7 @@ export function makeGrocery(ctx) {
   function draw(msg = '') {
     if (!view) return;
     if (view.type === 'stall') {const s = view.stall, goods = GOODS.filter(g => s.kinds.includes(g.kind)), b = basket();
-      panel.innerHTML = `<h3>🧺 ${s.n}</h3><div class="sub">${s.line || '新鲜的，看看要什么'} · 背包里有 ${b.length} 份菜</div><div class="msg">${msg}</div>
+      panel.innerHTML = `<h3>🧺 ${s.n}</h3><div class="sub">${s.line || (s.street ? s.street + ' · ' + schedule(s) : '新鲜的，看看要什么')} · 背包里有 ${b.length} 份菜</div><div class="msg">${msg}</div>
 <div class="list">${s.kinds.map(kd => `<div class="sec">${KIND[kd]}</div>` + goods.filter(g => g.kind === kd).map(g => `<div class="row">${pic(g.k)}<b>${g.n}</b><small>¥${g.price} / ${g.unit}${g.life ? ` · 放 ${g.life} 小时${g.fl ? `（冰箱 ${g.fl / 24 >= 1 ? Math.round(g.fl / 24) + ' 天' : g.fl + ' 小时'}）` : ''}` : ' · 不会坏'}${g.d ? ' · ' + g.d : ''}</small><button data-gbuy="${g.k}">买一份</button></div>`).join('')).join('')}</div>
 <div class="ft"><span>海鲜、肉买回来 6 小时内要做，或者回家放冰箱</span><button data-gdo="close">走了（Esc）</button></div>`;}
     else {const f = fridgeItems(view.home), b = basket().filter(i => byK(i.k).life != null);
@@ -92,7 +102,7 @@ export function makeGrocery(ctx) {
 </div><div class="ft">${view.extra ? `<button data-gdo="drink">${view.extra.label}</button>` : ''}${b.length ? '<button data-gdo="all">全部放进去</button>' : ''}<span></span><button data-gdo="close">关上（Esc）</button></div>`;}
   }
   panel.addEventListener('click', e => {const t = e.target.closest('[data-gbuy],[data-gin],[data-gout],[data-gdo]'); if (!t || !view) return; e.stopPropagation();
-    if (t.dataset.gbuy) {const r = buy(t.dataset.gbuy); draw(r.ok ? '买了 ' + r.msg : r.msg); return;}
+    if (t.dataset.gbuy) {if (view.type === 'stall' && !available(view.stall)) {draw('收摊了，' + schedule(view.stall)); return;} const r = buy(t.dataset.gbuy); draw(r.ok ? '买了 ' + r.msg : r.msg); return;}
     if (t.dataset.gin != null && t.dataset.gin !== undefined && t.dataset.gin !== '') {const i = S.items[+t.dataset.gin]; if (i && !i.home) {i.home = view.home; G() && G().useItem && G().useItem(bagId(byK(i.k))); save(); emit('grocery');} draw('放进冰箱了'); return;}
     if (t.dataset.gout) {const i = S.items[+t.dataset.gout]; if (i && i.home) {i.home = null; G() && G().addItem && G().addItem(bagId(byK(i.k))); save(); emit('grocery');} draw('拿出来了，在背包里'); return;}
     const d = t.dataset.gdo;
@@ -146,13 +156,23 @@ export function makeGrocery(ctx) {
     if (MK.parent !== scene) scene.add(MK);
     const P = ctx.__P; near = null;
     if (view || !P || !(ctx.getMode && ctx.getMode() === 'walk') || (ctx.work && ctx.work.cur && ctx.work.cur())) {showPr(); return;}
-    if (Math.hypot(P.x + 2056, P.z + 1986) > 400 && !(ctx.market && ctx.market.stalls)) {showPr(); return;}
-    for (const s of stalls()) if (Math.hypot(P.x - s.x, P.z - s.z) < 2.6) {near = s; break;}
-    if (near) showPr(isOpen(near.kinds) ? `买菜 · ${near.n.replace('（占位摊）', '')}` : `${near.n.replace('（占位摊）', '')} · 收摊了`, isOpen(near.kinds) ? `${near.kinds.map(k => KIND[k]).join('、')} · 背包里 ${basket().length} 份菜` : '早上 6 点开摊，海鲜肉摊中午 1 点收、菜摊傍晚 6 点收');
+    if (Math.hypot(P.x + 2056, P.z + 1986) > 400) {showPr(); return;}
+    let best = 2.6;
+    for (const s of stalls()) {
+      const d = Math.hypot(P.x - s.x, P.z - s.z);
+      if (d < best && Math.abs(P.y - (s.y ?? P.y)) < 2.5 && (!s.mob || available(s))) {
+        near = s; best = d;
+      }
+    }
+    if (near) showPr(available(near) ? `买菜 · ${near.n.replace('（占位摊）', '')}` : `${near.n.replace('（占位摊）', '')} · 收摊了`, available(near) ? `${near.kinds.map(k => KIND[k]).join('、')} · 背包里 ${basket().length} 份菜` : schedule(near));
     else showPr();});
-  addEventListener('keydown', e => {if (e.code !== 'KeyF' || e.repeat || !near || view) return; e.stopImmediatePropagation(); e.preventDefault();
-    if (!isOpen(near.kinds)) {toast(near.n.replace('（占位摊）', '') + '收摊了', '八市早上最热闹：6 点开摊，海鲜肉摊中午收，菜摊傍晚收'); return;}
-    showPr(); show({type: 'stall', stall: near});}, true);
+  const visit = e => {if (e.repeat || !near || view) return; e.stopImmediatePropagation(); e.preventDefault();
+    if (!available(near)) {toast(near.n.replace('（占位摊）', '') + '收摊了',schedule(near)); return;}
+    showPr(); show({type: 'stall', stall: near});
+  };
+  addEventListener('keydown', e => {if (e.code === 'KeyF') visit(e);}, true);
+  pr.style.pointerEvents='auto';pr.style.cursor='pointer';
+  pr.addEventListener('click', visit);
   // 第八市场进落脚点（导览、以后每日委托找）
   setTimeout(() => {if (!ctx.spots) return; const s = stalls()[0]; if (s && !ctx.spots.some(o => o.name === '第八市场 · 买菜')) ctx.spots.push({name: '第八市场 · 买菜', sub: '八市 · 走到摊前按 F 买菜', x: s.x, z: s.z + 2.5, yaw: PI});}, 3000);
 
