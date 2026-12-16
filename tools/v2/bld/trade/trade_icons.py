@@ -109,7 +109,9 @@ def shrimp(loc, rz, tilt, s=1.0, c=0):
     a = .3; ball(.07, m, (math.cos(a - .42) * .115, math.sin(a - .42) * .115, 0), (.85, 1.25, .95), (0, 0, a - .42), 20)      # 头
     ex, ey = math.cos(a - .72) * .14, math.sin(a - .72) * .14
     for sd in (1, -1):
-        ball(.013, M('ink', '#2c2522', .3), (ex, ey, sd * .045)); tube([(ex, ey, sd * .02), (ex + .03, ey - .09, sd * .05), (ex + .12, ey - .13, sd * .08)], [.006, .005, .002], m2)
+        ball(.013, M('ink', '#2c2522', .3), (ex, ey, sd * .045))
+        tip = V((ex + .12, ey - .13, sd * .08)) * s; ct, st = math.cos(tilt), math.sin(tilt); ty, tz = tip.y * ct - tip.z * st, tip.y * st + tip.z * ct; wx, wy = loc[0] + tip.x * math.cos(rz) - ty * math.sin(rz), loc[1] + tip.x * math.sin(rz) + ty * math.cos(rz)
+        if not (math.hypot(wx, wy) > .5 and loc[2] + tz < .36): tube([(ex, ey, sd * .02), (ex + .03, ey - .09, sd * .05), (ex + .12, ey - .13, sd * .08)], [.006, .005, .002], m2)      # 会穿出篮子的须不画
         a2 = .3 + n * .5; ball(.04, m2, (math.cos(a2) * .1, math.sin(a2) * .1, sd * .028), (.5, 1.25, .28), (0, 0, a2 + sd * .1), 14)
     for k in range(4): a = 1.0 + k * .45; tube([(math.cos(a) * .06, math.sin(a) * .06, 0), (math.cos(a + .2) * .022, math.sin(a + .2) * .022, .01)], [.008, .004], m2)
     return g
