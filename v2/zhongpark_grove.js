@@ -2,10 +2,10 @@
 // https://www.sohu.com/a/740234108_123181
 // https://www.sohu.com/a/526394123_404519
 import * as T from 'three';
-import {palm} from './native_grove.js?v=972';
-import {bench,bollard} from './foreshore.js?v=972';
-import {roof} from './zhongpark_hall.js?v=972';
-import {routes} from './zhongpark_plan.js?v=972';
+import {palm} from './native_grove.js?v=973';
+import {bench,bollard} from './foreshore.js?v=973';
+import {roof} from './zhongpark_hall.js?v=973';
+import {routes} from './zhongpark_plan.js?v=973';
 const {PI,cos,sin,max}=Math;
 const greens=['#256046','#397a3a','#477d3d','#59882c','#18604a','#3e862f'];
 function fig(k,x,z,h,seed,bloom=false){

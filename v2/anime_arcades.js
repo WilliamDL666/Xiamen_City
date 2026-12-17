@@ -82,7 +82,7 @@ function balconyAtlas(ctx) {
     g.drawImage(flowers,4,519,1016,497);
     tex.needsUpdate=true;
   };
-  flowers.src='../assets/textures/anime/bougainvillea.webp?v=972';
+  flowers.src='../assets/textures/anime/bougainvillea.webp?v=973';
   return tex;
 }
 

@@ -1,12 +1,12 @@
-import {streetDuet} from './street_duet.js?v=972';
-import {cast} from './island_cast.js?v=972';
+import {streetDuet} from './street_duet.js?v=973';
+import {cast} from './island_cast.js?v=973';
 // 路人沿用原来的行走路径与远景实例。近景独立骨骼，衣服、脸型和头发取自玩家捏脸目录。
 import {beginContact,impactPose,landContact} from './street_impacts.js';
-import {figureMaterial,sharedFaces,streetTwin} from './street_twin.js?v=972';
-import {makeAvatarParts,randomLook} from './avatar_parts.js?v=972';
-import {pose,oldAvatar} from './avatar_rig.js?v=972';
-import {handProp,placeProp,holdUmbrella,textTarget,button,installPanelStyles,unlocked} from './people_props.js?v=972';
-import {outdoorShopEntries} from './nearby_shops.js?v=972';
+import {figureMaterial,sharedFaces,streetTwin} from './street_twin.js?v=973';
+import {makeAvatarParts,randomLook} from './avatar_parts.js?v=973';
+import {pose,oldAvatar} from './avatar_rig.js?v=973';
+import {handProp,placeProp,holdUmbrella,textTarget,button,installPanelStyles,unlocked} from './people_props.js?v=973';
+import {outdoorShopEntries} from './nearby_shops.js?v=973';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const STORE='xm.streetFriends.1';

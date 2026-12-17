@@ -1,7 +1,7 @@
 // 开元路口向开禾路望。按街口实拍保留弯角水泥楼、红砖楼、逐间外挑的小棚和街巷宽度。
 // https://www.sohu.com/a/528398513_115776  年代有差异，店名和楼上使用细节为街景演绎。
-import {prints} from './local_prints.js?v=972';
-import {streetscape} from './foreshore.js?v=972';
+import {prints} from './local_prints.js?v=973';
+import {streetscape} from './foreshore.js?v=973';
 
 const {PI,sin,cos,atan2,hypot}=Math;
 const cream='#eadcc4',limestone='#cdc2ab',chalk='#fbf4db',iron='#345366',dove='#b2bcba',blue='#357c82',green='#106351',brick='#b36951';

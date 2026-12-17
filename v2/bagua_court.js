@@ -1,5 +1,5 @@
 // 航拍可见主楼南侧的长条附楼、植篱和院中大树。外墙细节按附楼展览报道作风格化处理。
-import {banyan,palm} from './native_grove.js?v=972';
+import {banyan,palm} from './native_grove.js?v=973';
 
 const {abs,cos,sin,PI}=Math;
 const sill='#ebd2a1',cream='#ffedc9',clay='#9f482d',terracotta='#cf5832',grey='#785844';
