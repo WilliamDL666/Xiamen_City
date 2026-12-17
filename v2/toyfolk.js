@@ -1,10 +1,10 @@
 // 与捏脸共用骨骼和服装。站姿、坐姿分别烘焙，远景沿用相同关节和轮廓。
-import {compactFigure} from './street_twin.js?v=973';
+import {compactFigure} from './street_twin.js?v=974';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=973';
-import {makeLooks} from './looks.js?v=973';
+import {makeToy} from './toy.js?v=974';
+import {makeLooks} from './looks.js?v=974';
 
-import {bounce} from './arcade_kit.js?v=973';
+import {bounce} from './arcade_kit.js?v=974';
 let CACHE = null;
 export function makeFolk(THREE) {
   if (CACHE) return CACHE;

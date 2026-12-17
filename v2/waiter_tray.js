@@ -1,4 +1,4 @@
-import {gauge,ribbon,classicKitchen} from './service_gauge.js?v=973';
+import {gauge,ribbon,classicKitchen} from './service_gauge.js?v=974';
 // 月华沙茶面 · 跟着服务员脚步轻晃的托盘。桌号和耐心均取自场内真实订单。
 import {grip,wisps,badge,ticketInk} from './kitchen_touch.js';
 

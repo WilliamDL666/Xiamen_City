@@ -1,12 +1,12 @@
 // 岛东会展片区。原主楼、街道和海峡大剧院不动，A、B 馆原地替换。
 // ?oldexpo 回看住宅外观的旧展馆及原广场。
-import {streetscape} from './foreshore.js?v=973';
-import {prints} from './local_prints.js?v=973';
-import {masonry} from './coast_batch.js?v=973';
-import {exhibitionHalls,expoFootprints} from './expo_halls.js?v=973';
-import {exhibitionCoast} from './expo_sea.js?v=973';
-import {expoEntry} from './expo_entry.js?v=973';
-import {expoPlaza} from './expo_plaza.js?v=973';
+import {streetscape} from './foreshore.js?v=974';
+import {prints} from './local_prints.js?v=974';
+import {masonry} from './coast_batch.js?v=974';
+import {exhibitionHalls,expoFootprints} from './expo_halls.js?v=974';
+import {exhibitionCoast} from './expo_sea.js?v=974';
+import {expoEntry} from './expo_entry.js?v=974';
+import {expoPlaza} from './expo_plaza.js?v=974';
 
 
 // 远景只铺两栋展馆壳体。接近时把门面、花境和小件分帧合并。

@@ -1,7 +1,7 @@
-import {gauge,ribbon,classicKitchen} from './service_gauge.js?v=973';
+import {gauge,ribbon,classicKitchen} from './service_gauge.js?v=974';
 import {noodleCounter} from './noodle_counter.js';
 import {grip, badge, ticketInk, wisps} from './kitchen_touch.js';
-import {offerKitchenLesson,kitchenAdapter} from './tutorial_native.js?v=973';
+import {offerKitchenLesson,kitchenAdapter} from './tutorial_native.js?v=974';
 // v2/cook.js
 // 沙茶面后厨。独立三维台面，画布负责票据、火候和小屏操作。
 // 用法：const g = openCook({level, scene, toast, onCustomer, onEnd}); g.close() 静默关闭，不回调。

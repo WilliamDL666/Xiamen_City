@@ -1,6 +1,6 @@
-import {parts,stock,fit,stats} from './vehicle_tune.js?v=973';
-import {applyMod} from './carmod.js?v=973';
-import {studio} from './car_studio.js?v=973';
+import {parts,stock,fit,stats} from './vehicle_tune.js?v=974';
+import {applyMod} from './carmod.js?v=974';
+import {studio} from './car_studio.js?v=974';
 
 const css=`
 :host{position:fixed;inset:0;z-index:32650;font:600 14px "Microsoft YaHei",sans-serif;color:#30291f;display:grid;grid-template-columns:minmax(0,1fr) clamp(344px,29vw,460px);background:#14213b}

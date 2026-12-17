@@ -1,4 +1,4 @@
-import {makeReef} from './lagoon_reef.js?v=973';
+import {makeReef} from './lagoon_reef.js?v=974';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 // 双层游艇，局部坐标以水线为原点，+Z 指向船首。所有静态构件按材质合批。
 export function makeLagoonYacht(T, night) {
