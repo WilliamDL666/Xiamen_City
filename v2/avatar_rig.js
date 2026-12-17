@@ -948,7 +948,7 @@ export function pose(r, name, t = 0, s = 0) {
   for (let i = 0; i < 2; i++) {
     const side = i ? 1 : -1,
       stride = sin(t) * side,
-      flex = Math.max(0, side * cos(t));
+      flex = Math.max(0, -side * cos(t)); // 往前迈的那条腿才弯膝抬脚（原来反了，像太空步）
     const knee = moving
       ? 0.12 + flex * (run ? 1.38 : 0.69)
       : jump
