@@ -283,7 +283,7 @@ function makeUI(ctx) {
     const s = ac.createBufferSource(); s.buffer = n; s.loop = true; const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2400; gain = ac.createGain(); gain.gain.value = 0; s.connect(hp).connect(gain).connect(audioOut(ac,'ui')); s.start();} catch (e) {ac = null;}};
   addEventListener('keydown', initAudio, {once: true}); addEventListener('pointerdown', initAudio, {once: true});
   return {open, close, game, fxs, busy: () => !!pan || !!G,
-    prompt(id, a, b = '') {if (a) owner = id; else if (owner !== id) return; if (!a) {pr.style.display = 'none'; owner = ''; return;} pr.style.display = 'flex'; pr.querySelector('span').textContent = /^按/.test(a) ? a : '按 E · ' + a; pr.querySelector('small').textContent = b;},
+    prompt(id, a, b = '') {if (a) owner = id; else if (owner !== id) return; if (!a) {pr.style.display = 'none'; owner = ''; return;} pr.style.display = 'flex'; {const k = pr.querySelector('kbd'), m = /^按 ([A-Z]) /.exec(a); if (k) k.textContent = m ? m[1] : 'E';} pr.querySelector('span').textContent = /^按/.test(a) ? a : '按 E · ' + a; pr.querySelector('small').textContent = b;},
     cinema(video, title) {const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:12;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center';
       const h = document.createElement('div'); h.textContent = title; h.style.cssText = `color:#e8c46a;font:700 18px ${FONT};margin-bottom:10px`; d.appendChild(h);
       if (video) {video.style.cssText = 'width:min(96vw,160vh);height:auto;max-height:86vh;display:block;background:#000'; d.appendChild(video);} document.body.appendChild(d); return d;},
