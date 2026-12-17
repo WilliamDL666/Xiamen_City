@@ -1,3 +1,4 @@
+import {itemArt} from './item_art.js?v=974';
 // 城市步行节点。地面和门口始终可查询，造型在首次靠近时批量生成。
 import {waterside} from './waterside.js?v=974';
 import {school} from './school.js?v=974';
@@ -74,6 +75,13 @@ export function cityWalk(ctx){
     for(const [label,cb] of [...opts,['继续逛逛',close]]){
       const b=document.createElement('button');b.type='button';b.textContent=label;
       b.style='display:block;cursor:pointer;width:100%;margin-top:7px;padding:10px 9px;border:1px solid #edc397;border-radius:13px;font:inherit;'+(cb===close?'background:#fff7ec;color:#73554b':'background:#ffe0ad;color:#653514');
+      const name=String(label).split(/\s+¥/)[0],src=name!==String(label)&&itemArt(name,name);
+      if(src){
+        const img=new Image();img.src=src;img.alt='';
+        img.style.cssText='width:59px;height:59px;object-fit:contain;background:#fff7e5;border-radius:12px;flex:none';
+        b.style.cssText+=';display:flex;align-items:center;gap:12px;padding:6px 9px;text-align:left';
+        b.prepend(img);
+      }
       b.onclick=e=>{e.stopPropagation();close();cb();};panel.append(b);
     }
     if(!panel.open)panel.showModal();

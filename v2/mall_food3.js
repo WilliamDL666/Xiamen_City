@@ -3,7 +3,7 @@
 // 柜台 + 设备 + 菜单墙 + 店员 + 坐着的客人；「自己做」第一次进店默认出教程小卡片（foodTutorial，Codex 的 ctx.tutorial 好了自动切过去）
 // 接口同 makeYakiniku(ctx, H, F, w)：F 店框（原点门面中点、+v 往店里），w = {k, hw, D, name, where, floorY}
 import {foodKit, cookMat, patTex, puffs, noiseLoop, blip, doorWatch, receipt, cabinet, menuWall, foodTutorial, soupMat} from './mall_food.js?v=974';
-import {fridge, tableSet, photoMenu, thumbsOf, dishOf, bake} from './food_props.js?v=974';
+import {menuUrl, fridge, tableSet, photoMenu, thumbsOf, dishOf, bake} from './food_props.js?v=974';
 
 const PI = Math.PI;
 const rep = (m, x, y) => {const t = m.map; if (t) {t.wrapS = t.wrapT = 1000; t.repeat.set(x, y); t.needsUpdate = true;} return m;};   // 1000 = RepeatWrapping
@@ -163,7 +163,7 @@ export function makeChuanr(ctx, H, F, w) {
     const r = buy({n: SHOP + '·' + o.n, p: o.p, where: w.where}); if (!r.ok) return;
     S.tray.push(o.id, o.id); S.tab.push({n: o.n, p: o.p}); S.took++; trayDraw(); say(`取了一份${o.n}`, `¥${o.p} · 托盘里 ${S.tray.length} 串 · 回桌子按 F 坐下烤`); blip(ctx, 740);};
   ia(k, F, CU - .9, (CV0 + CV1) / 2, 2.2, () => ['取串', '冷柜自取 · 一份两串 · 按份计价'],
-    () => H.openMenu('冷柜 · 选一份（两串）', ITEMS.map(o => ({n: o.n, sub: `¥${o.p} / 两串`, act: () => take(o)})), `托盘里 ${S.tray.length} 串 · 钱当场付，走时出小票`));
+    () => H.openMenu('冷柜 · 选一份（两串）', ITEMS.map(o => ({n: o.n, art:menuUrl('chuanr',o.id), sub: `¥${o.p} / 两串`, act: () => take(o)})), `托盘里 ${S.tray.length} 串 · 钱当场付，走时出小票`));
   ia(k, F, P0.u + .4, P0.v - 1.0, 1.6, () => ['坐下烤串', S.tray.length ? `托盘里 ${S.tray.length} 串` : '先去冷柜取串'], sitDown);
   ia(k, F, hw - 1.3, 1.9, 1.4, () => ['问问店员', '收银台'], () => say('店员：欢迎光临', '串在右边冷柜自己拿，一份两串；孜然、辣椒面桌上有；走的时候给您出小票'));
   ia(k, F, .9, 1.7, 1.0, () => ['看师傅烤串', '门口明档'], () => say('师傅：烤串要勤翻', '朝炭那面先熟，翻过来再烤；快好了撒孜然，香味才出得来'));
@@ -370,7 +370,7 @@ export function makeTeaDIY(ctx, H, F, w) {
     if (!S.cup) newCup(); hudDraw(); if (!S.cup) say('还没有杯子', '先去前台拿杯');};
   const takeCup = z => {if (S.cups.length + (S.cup ? 1 : 0) >= 2) {say('手上已经有两个杯子了', '先做完再拿'); return;}
     const r = buy({n: SHOP + '·' + z.n, p: z.p, where: w.where}); if (!r.ok) return; S.cups.push(z); S.tab.push({n: 'DIY ' + z.n, p: z.p}); S.bought++; say(`拿了一个${z.n}`, `¥${z.p} · 去左边 DIY 吧台按 F`); blip(ctx, 740);};
-  ia(k, F, fu, 1.15, 1.5, () => ['点单拿杯', 'DIY 自己摇 · 中杯 ¥12 / 大杯 ¥15'], () => H.openMenu('椰风茶铺 · 拿一个杯子', CUPS.map(z => ({n: z.n, sub: `¥${z.p} · 两勺小料以内免费`, act: () => takeCup(z)})), '拿了杯子去左边 DIY 吧台自己做'));
+  ia(k, F, fu, 1.15, 1.5, () => ['点单拿杯', 'DIY 自己摇 · 中杯 ¥12 / 大杯 ¥15'], () => H.openMenu('椰风茶铺 · 拿一个杯子', CUPS.map(z => ({n: z.n, art:menuUrl('teadiy',z.id), sub: `¥${z.p} · 两勺小料以内免费`, act: () => takeCup(z)})), '拿了杯子去左边 DIY 吧台自己做'));
   ia(k, F, BU + 1.0, BV, 1.3, () => ['站到 DIY 吧台', S.cup || S.cups.length ? '小料 → 冰 → 茶 → 奶 → 糖 → 封口' : '先去前台拿杯'], sitDown);
   ia(k, F, fu - .6, 1.15, 1.0, () => ['问问店员', '前台'], () => say('店员：你好呀', '在前台拿杯子，去左边吧台自己加料；茶和奶按住空格倒，别倒太满哦'));
   function checkout() {if (S.cup && !S.cup.drink) {S.cup = null; cupG.visible = false;} S.cups = [];
@@ -535,7 +535,7 @@ export function makeShacha(ctx, H, F, w) {
     if (!S.bag.length && !S.bowl.length) say('篮子是空的', '先去前台玻璃柜选面和料');};
   const take = o => {if (S.bag.length >= 10) {say('篮子装满了', '先烫一些'); return;} const r = buy({n: SHOP + '·' + o.n, p: o.p, where: w.where}); if (!r.ok) return;
     S.bag.push(o.id); S.tab.push({n: o.n, p: o.p}); S.bought++; say(`拿了一份${o.n}`, `¥${o.p} · 篮子里 ${S.bag.length} 样 · 去左边自助烫面台按 F`); blip(ctx, 740);};
-  ia(k, F, fu - .45, 1.15, 1.5, () => ['选面和料', '面 ¥8（含汤）· 料 ¥3～7'], () => H.openMenu('八市沙茶面 · 玻璃柜', [...NOOD, ...TOPS].map(o => ({n: o.n, sub: `¥${o.p}${o.nd ? ' · 含沙茶汤' : ''} · 烫 ${o.t} 秒左右`, act: () => take(o)})), `篮子里 ${S.bag.length} 样 · 先选一份面，再加料`));
+  ia(k, F, fu - .45, 1.15, 1.5, () => ['选面和料', '面 ¥8（含汤）· 料 ¥3～7'], () => H.openMenu('八市沙茶面 · 玻璃柜', [...NOOD, ...TOPS].map(o => ({n: o.n, art:menuUrl('shacha',o.id), sub: `¥${o.p}${o.nd ? ' · 含沙茶汤' : ''} · 烫 ${o.t} 秒左右`, act: () => take(o)})), `篮子里 ${S.bag.length} 样 · 先选一份面，再加料`));
   ia(k, F, BU + 1.0, BV, 1.3, () => ['站到自助烫面台', S.bag.length ? `篮子里 ${S.bag.length} 样` : '先去前台选面和料'], sitDown);
   ia(k, F, fu + .6, 1.15, 1.0, () => ['问问老板娘', '明档'], () => say('老板娘：来啦', '面和料在玻璃柜里挑，去左边自己烫；面烫八秒，猪肝鱿鱼三秒就够，烫老了就硬了'));
   function checkout() {S.bowl = []; S.soup = 0; S.strI = null; strDraw(); bowlDraw(); if (!S.tab.length) {S.bag = []; return;}

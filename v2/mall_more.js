@@ -1,6 +1,7 @@
 import {serviceBar} from './dining_meter.js?v=974';
 import {dine,diningOn} from './dining.js?v=974';
 import {audioOut} from './sound_desk.js?v=974';
+import {showFoodMenu} from './food_cards.js?v=974';
 import {itemPic} from './item_art.js?v=974';
 // ---------- 世茂商场里面：走廊里加的能玩的东西（全部自己建模） ----------
 // 1F：服务台、幸运大转盘、新车静态展（能坐进去）、欢乐小火车（能坐一圈）、抓娃娃机、泡泡玛特机器人商店（盲盒）、许愿池、共享按摩椅、饮料机
@@ -566,7 +567,7 @@ export function makeMallMore(ctx, MALL) {
         return;
       }
       if (FOOD.order) {say('还在做', `你的号是 ${qn(FOOD.order.num)}，听到叫号就好`); return;}
-      openMenu('闽南小吃 · 点餐', DISH.map(([n, p, st, d, id]) => ({n, sub: `¥${p} · 体力 +${st}`, act: () => {if (!buy({n, p, where: '世茂商场 · 闽南小吃'}).ok) return;   // 点餐时付钱；叫号取餐时才吃（回体力、记图鉴，见 foodTick）
+      openMenu('闽南小吃 · 点餐', DISH.map(([n, p, st, d, id]) => ({n, id, sub: `¥${p} · 体力 +${st}`, act: () => {if (!buy({n, p, where: '世茂商场 · 闽南小吃'}).ok) return;   // 点餐时付钱；叫号取餐时才吃（回体力、记图鉴，见 foodTick）
         FOOD.order = {n, st, d, id, num: FOOD.num++, t: 0}; say(`点了一份${n}`, `取餐号 ${qn(FOOD.order.num)} · 先找个位子坐，叫号了会通知`);}})));});
     // 桌椅
     const tableM = M('#f4f1ea', {roughness: .3}), chairM = M('#c98a4a', {roughness: .6}), bowlM = M('#ffffff', {roughness: .3}), soupM = M('#c0602a', {roughness: .3});
@@ -748,7 +749,7 @@ export function makeMallMore(ctx, MALL) {
       if (HEYTEA.order) {say(HEYTEA.order.ready ? '你的' + HEYTEA.order.n + '好了' : '还在做', HEYTEA.order.ready ? '到右边出杯口拿' : '店员在摇，马上好'); return;}
       // 玩法设计 12-03：背包里有「喜茶 5 元券」（大转盘转到的）就自动用一张，每杯减 ¥5
       const G_ = ctx.game, CPN = '喜茶 5 元券', nc = G_ && G_.countItem ? G_.countItem(CPN) : 0;
-      openMenu('喜茶 · 点单' + (nc ? ` · 有 ${nc} 张 5 元券，自动用一张` : ''), TEA.map(([n, p, st, d, id]) => {const q = nc ? Math.max(0, p - 5) : p; return {n, sub: nc ? `用券 ¥${q}（原价 ¥${p}）· 体力 +${st}` : `¥${p} · 体力 +${st}`, act: () => {
+      openMenu('喜茶 · 点单' + (nc ? ` · 有 ${nc} 张 5 元券，自动用一张` : ''), TEA.map(([n, p, st, d, id]) => {const q = nc ? Math.max(0, p - 5) : p; return {n, id, sub: nc ? `用券 ¥${q}（原价 ¥${p}）· 体力 +${st}` : `¥${p} · 体力 +${st}`, act: () => {
         if (nc && G_.countItem(CPN) > 0) {if (!pay(q, W + ' · ' + n + '（用 5 元券）')) return; G_.useItem(CPN);} else if (!pay(p, W + ' · ' + n)) return;   // 点单时付钱；取茶时才喝（回体力、记图鉴）
         HEYTEA.order = {n, st, d, id, t: 0, ready: false}; say(`点了一杯${n}`, nc ? '用了一张 5 元券 · 大约十秒，好了会叫你' : '大约十秒 · 好了会叫你'); blip(990, .1);}};}));});
     ia(k, F, 1.1, D - 2.1, 1.6, () => HEYTEA.order && HEYTEA.order.ready ? ['取茶', HEYTEA.order.n + ' · 出杯口'] : ['出杯口', HEYTEA.order ? '还在做…' : '先在左边吧台点单'], () => {const o = HEYTEA.order;
@@ -804,12 +805,12 @@ export function makeMallMore(ctx, MALL) {
   // ---------- 2F 罗森：冷柜拿饮料饭团、关东煮 / 咖啡、收银台热包子 ----------
   {const S = SH('lawson'); if (S) {const {F, k, D} = S, W = '世茂商场 · 罗森', hw = 3.98, su = -(hw - 1.1);
     const FR = [['矿泉水', 3, 6, '一瓶', 'water'], ['奶茶', 15, 12, '珍珠奶茶，少糖', 'tea2'], ['冰棍', 4, 8, '绿豆冰棍', 'ice'], ['金枪鱼饭团', 8, 15, '海苔现包，三角形的', 'lawson_onigiri'], ['照烧鸡腿便当', 22, 30, '收银台可以帮你热一下', 'lawson_bento']];
-    const fridge = () => openMenu('罗森 · 冷柜', FR.map(([n, p, st, d, id]) => ({n, sub: `¥${p} · 体力 +${st}` + (/^lawson_/.test(id) ? '' : ' · 街边同价'), act: () => ate(buy(eatO(n, p, st, id, d, W)), n, d)})));
+    const fridge = () => openMenu('罗森 · 冷柜', FR.map(([n, p, st, d, id]) => ({n, id, sub: `¥${p} · 体力 +${st}` + (/^lawson_/.test(id) ? '' : ' · 街边同价'), act: () => ate(buy(eatO(n, p, st, id, d, W)), n, d)})));
     for (const u of [-2.0, 2.0]) ia(k, F, u, D - .45, 2.0, () => ['开冷柜', '矿泉水 ¥3 · 饭团 ¥8 · 便当 ¥22……'], fridge);
     ia(k, F, su, .85, 1.7, () => ['关东煮 · 咖啡', '罗森 · 收银台边上'], () => openMenu('罗森 · 关东煮和咖啡', [
       {n: '关东煮一杯', sub: '¥12 · 体力 +15 · 萝卜、鱼豆腐、魔芋丝', act: () => ate(buy(eatO('关东煮', 12, 15, 'lawson_oden', '萝卜、鱼豆腐、魔芋丝，汤是昆布熬的', W)), '关东煮', '汤热乎乎的')},
       {n: '美式咖啡', sub: '¥12 · 体力 +6 · 现磨', act: () => ate(buy(eatO('罗森美式', 12, 6, 'lawson_coffee', '现磨美式，不加糖', W)), '美式咖啡', '提神')}]));
-    ia(k, F, su, 1.6, 1.6, () => ['收银台', '罗森 · 热包子 ¥6'], () => openMenu('罗森 · 收银台', [{n: '包子', sub: '¥6 · 体力 +18 · 两个肉包（街边同价）', act: () => ate(buy(eatO('包子', 6, 18, 'bun', '两个肉包', W)), '包子')}]));
+    ia(k, F, su, 1.6, 1.6, () => ['收银台', '罗森 · 热包子 ¥6'], () => openMenu('罗森 · 收银台', [{n: '包子', id:'bun', sub: '¥6 · 体力 +18 · 两个肉包（街边同价）', act: () => ate(buy(eatO('包子', 6, 18, 'bun', '两个肉包', W)), '包子')}]));
   }}
 
   (ctx.onFrame = ctx.onFrame || []).push(dt => {heyteaTick(dt);});
@@ -850,8 +851,10 @@ export function makeMallMore(ctx, MALL) {
   const mEl = document.createElement('div'); mEl.className = 'panel xmenu';                      // 样式在 ui.css
   mEl.addEventListener('click', e => {const r = e.target.closest('[data-i]'); if (!r || !menu) return; const it = menu.items[+r.dataset.i]; if (it) {closeMenu(); it.act();}});
   document.body.appendChild(mEl);
-  function openMenu(title, items, extra = '') {menu = {items}; mEl.innerHTML = `<div class="mhd">${title}</div>` + items.map((q2, i) => `<div class="mi" data-i="${i}"><b>${i + 1}</b>${itemPic(q2.id || q2.n,42,q2.n)}<span>${q2.n}<small>${q2.sub || ''}</small></span><i>›</i></div>`).join('') + (extra ? `<div class="mft">${extra}</div>` : `<div class="mft">按数字键或点击选择 · <kbd>F</kbd> / <kbd>Esc</kbd> 取消</div>`); mEl.style.display = 'block';}
-  const closeMenu = () => {menu = null; mEl.style.display = 'none';};
+  function openMenu(title, items, extra = '') {menu = {items};
+    if(showFoodMenu(mEl,title,items,extra,closeMenu))return;
+    mEl.innerHTML = `<div class="mhd">${title}</div>` + items.map((q2, i) => `<div class="mi" data-i="${i}"><b>${i + 1}</b>${itemPic(q2.id || q2.n,42,q2.n)}<span>${q2.n}<small>${q2.sub || ''}</small></span><i>›</i></div>`).join('') + (extra ? `<div class="mft">${extra}</div>` : `<div class="mft">按数字键或点击选择 · <kbd>F</kbd> / <kbd>Esc</kbd> 取消</div>`); mEl.style.display = 'block';}
+  const closeMenu = () => {menu = null; mEl.classList.remove('meal-card'); mEl.style.display = 'none';};
   const hEl = document.createElement('div'); hEl.className = 'panel xhud';                       // 小游戏顶部计分条，样式在 ui.css
   document.body.appendChild(hEl); let hK = '';
   const service=diningOn?serviceBar():null;

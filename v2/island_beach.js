@@ -1,3 +1,4 @@
+import {itemArt} from './item_art.js?v=974';
 import {makeBeachCamp} from './island_camp.js?v=974';
 import {makeToy} from './toy.js?v=974';
 // 椰风寨。沿岸坐标 s、离岸坐标 t，与游艇模型、海边骑行和导览共用。
@@ -164,6 +165,7 @@ export function makeIslandBeach(ctx){
     const id=mode?mode+selection:cur;
     if(last===id)return;last=id;
     prompt.style.display=id?'flex':'none';
+    prompt.style.flexWrap=mode==='order'?'wrap':'';
     if(mode==='order'){
       prompt.innerHTML='<div><span>潮汐咖啡</span><small>← → 选择　F 点餐　Esc 关闭</small></div>';
       for(let i=0;i<menu.length;i++){
@@ -171,6 +173,9 @@ export function makeIslandBeach(ctx){
         b.style.cssText='background:#fff4dc;border:1px solid #f0be88;color:#643c23;border-radius:10px;padding:9px;cursor:pointer';
         if(selection===i){b.style.background='#fa812e';b.style.color='white';}
         b.textContent=menu[i][0]+' ¥'+menu[i][1];
+        const pic=new Image();pic.src=itemArt('',menu[i][0]);pic.alt='';
+        pic.style.cssText='display:block;margin:auto;width:clamp(42px,9vw,75px);height:clamp(42px,9vw,75px);object-fit:contain';
+        b.prepend(pic);
         b.onclick=e=>{e.stopPropagation();buy(i)};prompt.appendChild(b);
       }
     }else if(id)prompt.innerHTML='<kbd>F</kbd><div><span>'+({drink:'椰林冰饮 · 冰椰青 ¥12',bar:'潮汐咖啡 · 看菜单',chair:'坐下看海',sit:'从观海座起身'})[id]+'</span><small>椰风寨 · 海景露台</small></div>';

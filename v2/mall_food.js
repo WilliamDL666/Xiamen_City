@@ -10,7 +10,7 @@ import {audioOut} from './sound_desk.js?v=974';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {deliCut,enamelTray} from './mall_cuts.js?v=974';
 import {makeMallFood3} from './mall_food3.js?v=974';
-import {fridge, sauceBar, tableSet, photoMenu, thumbsOf, posterSlots} from './food_props.js?v=974';   // v790 精度返修：立体菜品冷柜、调料台、桌面、带图位的菜单
+import {menuUrl, fridge, sauceBar, tableSet, photoMenu, thumbsOf, posterSlots} from './food_props.js?v=974';   // v790 精度返修：立体菜品冷柜、调料台、桌面、带图位的菜单
 
 // ---------- 质感工具（总策划 12-12：「我希望质感好一点」）：暖光环境图 + 木纹、石材、金属、炭火 ----------
 //   · 环境图：three 自带 RoomEnvironment，灯箱调成暖白，PMREM 做一次全局缓存；金属、清漆木面、石面挂上它才有反光
@@ -414,7 +414,7 @@ export function makeYakiniku(ctx, H, F, w) {
     const r = buy({n: SHOP + '·' + o.n, p: o.p, where: w.where}); if (!r.ok) return;
     S.tray.push(o.id, o.id); S.tab.push({n: o.n, p: o.p}); S.took++; trayDraw(); say(`取了一份${o.n}`, `¥${o.p} · 托盘里 ${S.tray.length} 块 · 回桌子按 F 坐下烤`); blip(ctx, 740);};
   ia(k, F, CU - .9, (CV0 + CV1) / 2, 2.2, () => ['取肉和菜', '自助冷柜 · 一份两块 · 按份计价'],
-    () => H.openMenu('自助冷柜 · 选一份（两块）', ITEMS.map(o => ({n: o.n, sub: `¥${o.p} / 份`, act: () => take(o)})), `托盘里 ${S.tray.length} 块 · 钱当场付，走时出小票`));
+    () => H.openMenu('自助冷柜 · 选一份（两块）', ITEMS.map(o => ({n: o.n, art:menuUrl('yakiniku',o.id), sub: `¥${o.p} / 份`, act: () => take(o)})), `托盘里 ${S.tray.length} 块 · 钱当场付，走时出小票`));
   ia(k, F, P0.u + .4, P0.v - 1.0, 1.6, () => ['坐下烤肉', S.tray.length ? `托盘里 ${S.tray.length} 块` : '先去冷柜取肉'], sitDown);
   ia(k, F, hw - 1.3, 1.9, 1.4, () => ['问问店员', '收银台'], () => say('店员：欢迎光临', '肉和菜在右边冷柜自己拿，一份两块；生菜、蘸料免费；走的时候给您出小票'));
   function checkout() {
@@ -591,7 +591,7 @@ export function makeHotpot(ctx, H, F, w) {
       `菜盘：${pk.length ? pk.map((t, i) => (i === S.psel ? '【' : '') + byId[t.id].n + '×' + t.n + (i === S.psel ? '】' : '')).join(' ') : '空（去菜品柜取）'}　·　←→ 选左右锅　Q/E 换菜　空格 下锅　R 捞起来吃　F 起身`);};
   const pickBest = s => {let b = null; for (const p of S.pot) if (p.side === s && p.d >= 1 && (!b || Math.abs(p.d - 1.4) < Math.abs(b.d - 1.4))) b = p; return b;};
   const ladTo = (x, z, cb) => {S.anim = {t: 0, from: LAD0.clone(), to: new T.Vector3(x, SY + .03, z), cb};};
-  const chooseBase = () => H.openMenu('点锅底', BASES.map(b => ({n: b.n, sub: `¥${b.p} · ${b.d}`, act: () => {
+  const chooseBase = () => H.openMenu('点锅底', BASES.map(b => ({n: b.n, art:menuUrl('hotpot',b.id), sub: `¥${b.p} · ${b.d}`, act: () => {
     const r = buy({n: SHOP + '·' + b.n, p: b.p, where: w.where}); if (!r.ok) return; S.base = b.id; S.tab.push({n: b.n, p: b.p});
     b.sides.forEach((rd, i) => {const U = pots[0].soups[i].material.userData.U; U.uRed.value = rd; U.uSoup.value.set(rd ? '#a8200f' : '#e9dcb0'); U.uOil.value.set(rd ? '#f0641a' : '#f6e6a8');});
     say(`上锅：${b.n}`, '锅开了，菜品柜取菜，回来按空格下锅'); blip(ctx, 520); hudDraw();}})), '一桌一锅，锅底只点一次');
@@ -623,7 +623,7 @@ export function makeHotpot(ctx, H, F, w) {
     const r = buy({n: SHOP + '·' + o.n, p: o.p, where: w.where}); if (!r.ok) return;
     S.plate.push(o.id, o.id, o.id); S.tab.push({n: o.n, p: o.p}); S.took++; plateDraw(); say(`取了一份${o.n}`, `¥${o.p} · 回桌子按 F 坐下涮`); blip(ctx, 740);};
   ia(k, F, CU - .9, (CV0 + CV1) / 2, 2.2, () => ['取菜', '菜品柜 · 一份三块 · 按份计价'],
-    () => H.openMenu('菜品柜 · 选一份（三块）', ITEMS.map(o => ({n: o.n, sub: `¥${o.p} / 份`, act: () => take(o)})), `菜盘里 ${S.plate.length} 块 · 钱当场付，走时出小票`));
+    () => H.openMenu('菜品柜 · 选一份（三块）', ITEMS.map(o => ({n: o.n, art:menuUrl('hotpot',o.id), sub: `¥${o.p} / 份`, act: () => take(o)})), `菜盘里 ${S.plate.length} 块 · 钱当场付，走时出小票`));
   ia(k, F, P0.u + .35, P0.v - .95, 1.5, () => ['坐下涮火锅', S.base ? `${BASES.find(b => b.id === S.base).n} · 菜盘 ${S.plate.length} 块` : '先点锅底'], sitDown);
   ia(k, F, 1.0, D - 1.2, 1.4, () => ['调蘸料', '麻酱、香油蒜泥、小米辣、香菜……免费'], () => {S.sauce = true; say('调了一碗蘸料', '麻酱 + 香油蒜泥 + 香菜 + 小米辣，吃起来更香'); blip(ctx, 600);});
   ia(k, F, hw - 1.3, 1.9, 1.4, () => ['问问店员', '收银台'], () => say('店员：欢迎光临', '先坐下点锅底，菜在右边菜品柜自己拿，蘸料台免费，走的时候出小票'));

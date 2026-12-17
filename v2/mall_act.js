@@ -52,7 +52,7 @@ const PLUSH = [['小熊', '#c98a5a'], ['兔兔', '#f4c6d6'], ['小恐龙', '#7cc
 
 let UI = null;   // 全部商场共用一套界面（面板、提示、小游戏浮层）
 export const sharedUI = ctx => UI || (UI = makeUI(ctx));   // 房地产（home_flat.js）也用这一套面板、提示
-import {dine,diningOn,dinnerType} from './dining.js?v=974';
+import {dine,diningOn} from './dining.js?v=974';
 import {dressDining,plated} from './retail_food.js?v=974';
 export function makeMallAct(ctx, o) {
   dressDining(ctx,o);
@@ -77,16 +77,14 @@ export function makeMallAct(ctx, o) {
       const balance=!Number.isFinite(wallet)||wallet>=99999999?'∞':'¥'+wallet.toLocaleString('zh-CN');
       const seated=diningOn&&s.act==='menu'&&s.menu!=='popcorn';
       const cards=items.map((it,i)=>{
-        const course=seated?dinnerType(s.menu,it,s.shop.kind):null;
-        const own=course&&(it.dish==='sushi'||it.dish==='steak'||it.n==='草莓千层蛋糕'||s.menu.startsWith('counter_'));
-        const art=own?'../assets/ui/menu/seat/'+(course==='shared'?'dimsum':course)+'.webp':productPicture(s,it);
+        const art=productPicture(s,it);
         const desc=seated?'入座享用':it.wear?'购买并穿戴':it.d;
-        return `<button class="st" data-k="${i}"><kbd>${i+1}</kbd><span class="swatch">${art?'<img src="'+esc(art)+'" alt="">':''}</span>
+        return `<button class="st" data-k="${i}"><kbd>${i+1}</kbd><span class="swatch">${art?'<img src="'+esc(art)+'" alt="'+esc(it.n)+'">':''}</span>
           <span class="tx"><b>${esc(it.n)}</b><small>${esc(it.sub||('¥'+it.p+(it.st>0?' · 体力 +'+it.st:'')))}</small>${desc?'<em>'+esc(desc)+'</em>':''}</span></button>`;
       }).join('');
       const zone={sm1:'SM 一期',sm2:'SM 二期',mixc:'万象城'}[o.id];
       UI.open(`<div class="hd"><h2><i>${mini(MENUS[s.menu]?.art||shopArt(s.shop.kind,'买'),30)}</i>${esc(s.shop.name)}</h2></div>
-        <button class="x" aria-label="关闭">✕</button><div class="sub"><b>${zone} · ${items.length} 件可选</b><span class="mn">余额 ${balance}</span></div>
+        <button class="x" aria-label="关闭">✕</button><div class="sub"><b>${zone} · ${items.length} ${seated?'道菜品':'件可选'}</b><span class="mn">余额 ${balance}</span></div>
         <div class="grid">${cards}</div><div class="ft">${seated?'选一道菜入座 · 享用后结账':'点选商品或按数字键购买'}　<kbd>Esc</kbd> 关闭</div>`,
         k=>{const it=items[k];if(it)(it.act||(()=>order(s,it)))();},true);
       return;

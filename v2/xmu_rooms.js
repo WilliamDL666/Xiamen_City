@@ -1,3 +1,4 @@
+import {showFoodMenu} from './food_cards.js?v=974';
 // 房间布置与互动。入口、台阶、室内碰撞见 campus_rooms.js。
 import {campusRooms} from './campus_rooms.js?v=974';
 
@@ -234,8 +235,20 @@ export function makeXmuRooms(ctx, B) {
   lec.acts = [];
 
   // ================= 南光餐厅：打饭 =================
+  function canteen(title,handlers){
+    closeModal();
+    const panel=document.createElement('div');
+    panel.className='panel xmenu';panel.style.zIndex='200';
+    panel.addEventListener('click',e=>{
+      const card=e.target.closest('button[data-i]');
+      if(card&&modal)modal.pick(+card.dataset.i);
+    });
+    modal={...handlers,close:()=>panel.remove()};
+    document.body.appendChild(panel);
+    showFoodMenu(panel,title,MENU.map(d=>({...d,sub:'¥'+d.p+' · 体力 +'+d.st})),'选一份用餐 · 按 Esc 离开',closeModal);
+  }
   function openMenu() {
-    openModal(`<div style="font-size:18px;margin-bottom:6px">南光餐厅 · 今日窗口</div><div style="opacity:.7;font-size:13px;margin-bottom:6px">按 1～4 打饭，Esc 走开</div>${MENU.map((d, i) => btn(i, d.n, `¥${d.p} · 体力 +${d.st}`)).join('')}`, {fClose: true, pick: k => {
+    canteen('南光餐厅 · 今日窗口', {fClose: true, pick: k => {
       const d = MENU[k]; if (!d) return; closeModal();
       const r = ctx.game?.consume ? ctx.game.consume({n: d.n, p: d.p, st: d.st, kind: 'food', id: d.id, d: d.d, where: '南光餐厅', mins: 20, key: 'xmu_canteen', cd: 20}) : {ok: true, gain: d.st};
       toast(r.ok ? `吃了一份${d.n}` : '南光餐厅', r.ok ? `${d.d} · ${r.gain === 0 ? '体力本来就是满的' : '体力 +' + (r.gain ?? d.st)}` : (r.msg || '刚吃过，等会儿再来'));}});
@@ -259,7 +272,7 @@ export function makeXmuRooms(ctx, B) {
       };ask();return;
     }
     if(i===1){
-      openModal('<b>一中食堂</b>'+MENU.map((d,j)=>btn(j,d.n,'¥'+d.p+' · 体力 +'+d.st)).join(''),{fClose:true,pick:j=>{
+      canteen('一中食堂',{fClose:true,pick:j=>{
         const d=MENU[j];if(!d)return;closeModal();
         const r=ctx.game?.consume?.({n:d.n,p:d.p,st:d.st,kind:'food',id:d.id,where:'一中食堂',mins:20,key:'yz_lunch',cd:20})||{ok:true};
         toast('一中食堂',r.ok?'吃了一份'+d.n:r.msg||'稍后再来');

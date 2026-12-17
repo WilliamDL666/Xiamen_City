@@ -128,6 +128,7 @@ const raw = {
 };
 const base = '../assets/ui/';
 const foodNames = {
+  烧肉粽:'rz', 蚝仔煎:'hlj', 韭菜盒:'jch', 红茶馅饼:'xb', 凤梨酥:'fls',
   铁观音: 'tea',
   花生汤: 'hst',
   沙茶面: 'scm',
@@ -195,6 +196,24 @@ export const dishes = {
   方便面: 'market_noodle.png',
   牛奶: 'market_milk.png',
 };
+// 同一菜名跨店使用同一插图。自助冷柜里成串、成盘的原料由 food_props 按店区分。
+const localPlates={
+  海盐拿铁:'seasalt',海风椰青:'coconut',桂花冷萃:'cold',拌面:'peanutnoodle',椰子酥:'coco',
+  茉莉鲜奶:'jasmine',青柠冷泡:'lime',芋圆烧仙草:'herb',芋泥冰沙:'taro',杏仁茶:'almond',
+  黄油曲奇:'cookies',乳酪卷:'roll',奶油卷:'creamroll',海鲜面:'seafood',虾面:'prawn',鱼丸面:'ballnoodle',
+  芝麻麻糍:'taroSesame',花生麻糍:'peanuts',椰子饼:'coco',绿豆馅饼:'taroPie',香芋酥:'purple',
+  烧仙草:'herb',芋圆冰:'iceherb',红豆双皮奶:'beans',虾仁炒饭:'fried',椰香拿铁:'icedlatte',
+  鲜果挞:'tart',卤肉饭套餐:'mince',鲜椰青:'coconut',冰椰青:'coconut',海鲜饭:'seafoodrice',
+  金汤海鲜面:'seafood',西瓜汁:'melon',鸡肉串:'chicken',牛乳甜筒:'cone',草莓双球:'pinkice',
+  薯条可乐餐:'friescola',招牌双层汉堡:'doubleburger',白毫银针:'white',大红袍:'black',茶点礼盒:'gift'
+};
+const specialty={
+  牛角包:'menu/cafe_croissant.png',海盐可颂:'menu/cafe_croissant.png',手冲咖啡:'menu/cafe_americano.png',
+  草莓千层蛋糕:'menu/seat/cake.webp',炙烧三文鱼寿司:'menu/seat/sushi.webp',厚切牛排:'menu/seat/steak.webp',
+  蛋挞:'food_hd/home_tart.webp',酥脆鸡腿堡:'menu/burger_chicken.png',清蒸鱼:'minigame/home/dish_fish.webp',
+  奶茶:'minigame/milktea/done_milk.webp',珍珠奶茶:'food_hd/heytea_boba.webp',乌龙茶:'menu/tea_hongcha.png',
+  罗森美式:'menu/cafe_americano.png',功夫茶:'food_hd/home_tea.webp',手作鱼丸:'menu/hotpot_yuwan.png'
+};
 const cakeNames = {
   状元饼: 'food_hd/cake_zhuangyuan.webp',
   对堂饼: 'food_hd/cake_duitang.webp',
@@ -213,6 +232,8 @@ const plush = [
 ];
 const aliases = { sm_j_pearl: 'cft_pearl', sm_mug: 'cup_porcelain', mall_umbrella: 'umbrella_fold' };
 export function itemArt(id, name) {
+  if (Object.hasOwn(localPlates,name)) return base+'menu/local/'+localPlates[name]+'.webp';
+  if (Object.hasOwn(specialty,name)) return base+specialty[name];
   const extra = marketArt(id);
   if (extra) return base + extra;
   if (Object.hasOwn(dishes, name)) return base + 'menu/' + dishes[name];
