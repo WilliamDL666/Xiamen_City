@@ -188,10 +188,10 @@ export function addLampHalos(ctx, ST, ground) {
   const pos = new Float32Array(L.length * 3);
   L.forEach(([x, z, r], i) => {const hx = x + Math.sin(r) * 1.95, hz = z + Math.cos(r) * 1.95; pos.set([hx, ground(hx, hz) + 8.45, hz], i * 3);});
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  gr.addColorStop(0, 'rgba(255,240,210,1)'); gr.addColorStop(.18, 'rgba(255,205,140,.75)'); gr.addColorStop(.5, 'rgba(255,170,90,.18)'); gr.addColorStop(1, 'rgba(255,150,70,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  gr.addColorStop(0, 'rgba(255,250,238,1)'); gr.addColorStop(.2, 'rgba(255,240,216,.5)'); gr.addColorStop(.5, 'rgba(255,232,202,.11)'); gr.addColorStop(1, 'rgba(255,228,196,0)');   /* 地编 12-18：原来 7 米一团橙色，总策划要暖白、小一点 */ g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.computeBoundingSphere();
-  const mat = new THREE.PointsMaterial({map: tex, size: 7, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: new THREE.Color(1.6, 1.3, 1.0), fog: true}); mat.userData.noToy = true;
+  const mat = new THREE.PointsMaterial({map: tex, size: 3.4, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: new THREE.Color(1.25, 1.18, 1.06), fog: true}); mat.userData.noToy = true;
   const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.userData.noFarCull = true; pts.visible = false; scene.add(pts);
   (ctx.onTod = ctx.onTod || []).push(t => {pts.visible = (t.night || 0) >= .9;});
   if (ctx.getTod) pts.visible = ctx.getTod() === 'night';

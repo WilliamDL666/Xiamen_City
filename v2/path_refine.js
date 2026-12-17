@@ -2,7 +2,7 @@
 // 一条路 = data/refine_paths.json 里一项（tools/v2/refine_data.mjs 给中线和类型自动量出来）：
 //   street：车道沥青 → 路缘石 → 设施带（绿带、树、灯、街具）→ 人行道加盲道 → 绿篱 / 楼前铺装 → 草；中间有分隔带就种三角梅
 //   sea：海堤压顶和栏杆 → 5 米石板带 → 绿带 → 步道（路缘石、大板）→ 草、树
-// 只换样子和地面高度：车道、车流、导航、楼和护栏的挡人位置不动。两头各 6 米按砖块换成旧路，没有硬边。?oldpath 看原来的
+// 只换样子和地面高度：车道、车流、导航、楼和护栏的挡人位置不动。两头 3 米处横一条石条收口，外面是旧路。?oldpath 看原来的
 import * as PK from './path_kit.js?v=977';
 import {paintLevel} from './anime.js?v=977';
 const FADE = 6, WALK_W = 4, FLAT = 6.3, SLOPE = .75;   // 人行道 4 米 + 绿篱 1.3 米 + 1 米过渡是平的，再往外山坡按 37° 草坡起
@@ -27,13 +27,15 @@ export function layout(D, raw) {
     L.quay = mark(PK.line(D.quay, 1)); L.path = mark(PK.line(D.path, 1)); const fq = PK.nearest(L.quay, 8), fp = PK.nearest(L.path, 27), UQ = L.quay[L.quay.length - 1].u, q = {}; L.fq = fq; L.fp = fp;
     L.flat = (x, z, h) => h;
     L.ours = (x, z) => !!fp(x, z, q); L.cut = () => false;
-    L.quayCut = (x, z) => {const r = fq(x, z, q); return !!r && r.d < 1.5 && r.u > .5 && r.u < UQ - .5;};                  // 旧的栏杆、石板带、压顶让开（墙和挡人的不动）
+    L.quayCut = (x, z) => {const r = fq(x, z, q); return !!r && r.d < 1.5 && r.u > 3.2 && r.u < UQ - 3.2;};                  // 旧的栏杆、石板带、压顶让开（墙和挡人的不动）
     // 地形网格跨过海堤的三角形会从墙里戳出来（白三角）：离墙 2.6 米内的顶点收到水下，上面有 5 米石板带盖着
     L.sink = (x, z) => {const r = fq(x, z, q); return r && r.d < 2.6 && r.u > -3 && r.u < UQ + 3 ? -1.22 : null;};
   }
   const BL = (D.bld || []).map(p => [p, p.reduce((b, [x, z]) => [min(b[0], x), min(b[1], z), max(b[2], x), max(b[3], z)], [1e9, 1e9, -1e9, -1e9])]);
   // 离楼不到 m 米（楼里面也算）
   L.built = (x, z, m = 0) => BL.some(([p, b]) => {if (x < b[0] - m || z < b[1] - m || x > b[2] + m || z > b[3] + m) return false; let c = false, d = 1e9; for (let i = 0, j = p.length - 1; i < p.length; j = i++) {const [x0, z0] = p[i], [x1, z1] = p[j], dx = x1 - x0, dz = z1 - z0, t = max(0, min(1, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1))); d = min(d, hypot(x0 + dx * t - x, z0 + dz * t - z)); if ((z0 > z) !== (z1 > z) && x < dx * (z - z0) / dz + x0) c = !c;} return c || d < m;});
+  // 步道半宽 2.6 米碰到墙的地方，那一侧收到墙根外 10 厘米，前后慢慢放开
+  if (L.path) for (const [k, sd] of [['kl', -1], ['kr', 1]]) {const P = L.path, K = P.map(p => {for (let v = .9; v < 2.75; v += .05) if (L.built(p.x + p.nx * v * sd, p.z + p.nz * v * sd, .1)) return min(1, (v - .05) / 2.6); return 1;}); for (let i = 1; i < K.length; i++) K[i] = min(K[i], K[i - 1] + .08); for (let i = K.length - 2; i >= 0; i--) K[i] = min(K[i], K[i + 1] + .08); P.forEach((p, i) => {p[k] = K[i];});}
   const pts = D.line || D.path, bb = pts.reduce((b, [x, z]) => [min(b[0], x), min(b[1], z), max(b[2], x), max(b[3], z)], [1e9, 1e9, -1e9, -1e9]); L.box = [bb[0] - 30, bb[1] - 30, bb[2] + 30, bb[3] + 30]; L.mid = [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2, hypot(bb[2] - bb[0], bb[3] - bb[1]) / 2 + 24];
   return L;
 }
@@ -59,7 +61,7 @@ export function buildStreet(E, L) {
     s.P.forEach((p, i) => {for (const [m, v] of [[bed, .8], [hedge, 5]]) if (keep(p.x + p.nx * v, p.z + p.nz * v) || p.u < FADE + 1 || p.u > s.U - FADE - 1) m[i] = 1;}); return {bed, hedge};};
   L.sides.forEach((s, si) => {
     const {P, U} = s, G = gap(s), seed = 11 + si * 36, q0 = {};
-    PK.sweep(P, PK.WALK, ground, acc); for (const i of [0, P.length - 3]) PK.sweep(P.slice(i, i + 3), [[2.4, .176, 3, .176, 6]], ground, acc);
+    PK.sweep(P, PK.WALK, ground, acc); for (const i of [4, P.length - 7]) PK.sweep(P.slice(i, i + 3), [[2.4, .176, 3, .176, 6]], ground, acc);
     // 设施带：灯杆和街具站在留口里，留口之间是连续绿带，每段两棵树（间距约 7 米）
     const lamps = D.lamps.map(l => [s.find(l[0], l[1], {}), l]).filter(([r]) => r && r.d < 3.4).map(([r]) => r.u).sort((a, b) => a - b), ls = lamps.length ? lamps : [U / 2], M = []; for (let u = ls[0]; u > -20; u -= 15.6) M.unshift(u);
     for (let i = 1; i <= ls.length; i++) {const a = ls[i - 1], b = ls[i] ?? a + 31.2, n = max(1, round((b - a) / 15.6)); for (let k = 1; k <= n; k++) M.push(a + (b - a) * k / n);} while (M[M.length - 1] < U) M.push(M[M.length - 1] + 15.6);

@@ -116,14 +116,14 @@ export function line(pts, step = 1) {
 export const at = (P, u, v) => {const i = Math.max(0, Math.min(P.length - 1, Math.round(u / (P[1].u - P[0].u)))), p = P[i]; return {x: p.x + p.nx * v, z: p.z + p.nz * v, a: Math.atan2(p.nx, p.nz), p};};
 
 // ---------- 沿线拉断面 ----------
-// prof：[[v0, h0, v1, h1, part, 分几份]…]，v 横向、h 离地高；y(x, z) 是地面高
+// prof：[[v0, h0, v1, h1, part, 分几份]…]，v 横向、h 离地高；y(x, z) 是地面高；点上的 kl、kr 是左右两侧收窄的比例
 export function sweep(P, prof, y, acc = {pos: [], nrm: [], puv: [], part: [], ix: []}) {
   for (const [v0, h0, v1, h1, part, div = 1] of prof) {
     const l = Math.hypot(v1 - v0, h1 - h0), nu = (v1 - v0) / l, nh = -(h1 - h0) / l;
     for (let q = 0; q < div; q++) {
       const a = v0 + (v1 - v0) * q / div, b = v0 + (v1 - v0) * (q + 1) / div, ha = h0 + (h1 - h0) * q / div, hb = h0 + (h1 - h0) * (q + 1) / div, base = acc.pos.length / 3;
       P.forEach((p, i) => {
-        for (const [v, h] of [[a, ha], [b, hb]]) {const x = p.x + p.nx * v, z = p.z + p.nz * v; acc.pos.push(x, y(x, z) + h, z); acc.nrm.push(p.nx * nh, nu, p.nz * nh); acc.puv.push(p.u, v); acc.part.push(part); (acc.fa ||= []).push(p.f ?? 1);}
+        for (const [v, h] of [[a, ha], [b, hb]]) {const w = v * (v < 0 ? p.kl ?? 1 : p.kr ?? 1), x = p.x + p.nx * w, z = p.z + p.nz * w; acc.pos.push(x, y(x, z) + h, z); acc.nrm.push(p.nx * nh, nu, p.nz * nh); acc.puv.push(p.u, v); acc.part.push(part); (acc.fa ||= []).push(p.f ?? 1);}
         if (i) {const k = base + i * 2; acc.ix.push(k - 2, k - 1, k, k - 1, k + 1, k);}
       });
     }
@@ -146,7 +146,7 @@ export function paveGeo(THREE, acc) {
   return g;
 }
 // 夜里的亮度、沙盘的颜色和 terrainMat 用同一套算法，挨着草地不会一明一暗
-// 两头：点上带 f（0～1），沥青按碎斑、铺装按一块块砖换成旧路面，没有一条齐整的硬边
+// 两头：点上带 f（0～1），沥青按碎斑、铺装到 3 米处用一条横石条收口，外面就是旧路面
 export function paveMat(ctx, ink, hw) {
   const {THREE, U} = ctx, m = new THREE.MeshStandardMaterial({roughness: .82, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1});   // 车道线的偏移是 -2，压在沥青上面
   m.onBeforeCompile = s => {
@@ -155,8 +155,9 @@ export function paveMat(ctx, ink, hw) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=puv;vQ=part;vFa=fa;vW=(modelMatrix*vec4(transformed,1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 varying vec2 vP;varying float vQ,vFa;varying vec3 vW;uniform sampler2D tLight;uniform vec4 uLB,uTerrainPaint;uniform float uNight,uSand,uPkHw;vec3 gGlow;${PAVE}`)
-      .replace('#include <map_fragment>', `{if(vFa<.999&&vFa<(vQ>3.5&&vQ<4.5?.65*pkN(vP*vec2(.5,1.3))+.35*pkN(vP*5.):pkH(floor(vP/vec2(.6,.3)))))discard;
+      .replace('#include <map_fragment>', `{bool tar=vQ>3.5&&vQ<4.5;if(vFa<.999&&vFa<(tar?.65*pkN(vP*vec2(.5,1.3))+.35*pkN(vP*5.):.5))discard;
  vec2 f=fwidth(vP);vec3 c=pkPave(vQ,vP.x,vP.y,uPkHw,f.x,f.y);
+ if(!tar&&vFa<.57){float j=abs(fract(vP.y/.8+.5)-.5)*.8,e=min(vFa-.5,.57-vFa)*6.;c=vec3(.6,.585,.555)*(.93+.12*pkH(floor(vec2(vP.y/.8+.5,3.))))*(1.-.45*max(1.-smoothstep(.008,.008+f.y*1.5,j),1.-smoothstep(.015,.015+f.x*1.5,e)));}   // 接头：0.42 米宽一条横石条，新旧铺装各到石条为止
  vec3 lamp=texture2D(tLight,(vW.xz-uLB.xy)/uLB.zw).rgb;
  diffuseColor.rgb=mix(c,vec3(.8,.8,.77),uSand);
  gGlow=c*uNight*(.08+lamp*2.2);
