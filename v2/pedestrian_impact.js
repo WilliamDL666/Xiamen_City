@@ -1,4 +1,4 @@
-import {roadStory} from './road_story.js?v=977';
+import {roadStory} from './road_story.js?v=978';
 import {launch,integrate} from './street_impacts.js';
 export {impactPose} from './street_impacts.js';
 // 只在玩家车辆实际产生位移时结算。探路、脱困、换车、相机检测都只问 touch，不产生冲量。
@@ -73,7 +73,7 @@ export function pedestrianImpacts(ctx,peds){
     S.roll+=side*.025*strength;
     S.bump=.1+.15*strength;
     ctx.fieldAudio?.shot?.('step2',.18+.2*strength,.76);
-    if(!heavy||!story?.start())ctx.toast?.(heavy?'行人摔倒了，已紧急制动':'行人踉跄了一下，已刹车',heavy?'请停车，等对方起身、让出道路。':'请减速，注意避让行人。');
+    if(!heavy||!story?.start(impulse,p))ctx.toast?.(heavy?'行人摔倒了，已紧急制动':'行人踉跄了一下，已刹车',heavy?'请停车，等对方起身、让出道路。':'请减速，注意避让行人。');
     return true;
   }
   function moving(p){

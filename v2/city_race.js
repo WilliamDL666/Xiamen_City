@@ -1,6 +1,6 @@
-import {events,track,timeText,mapPath} from './race_routes.js?v=977';
-import {raceModel} from './race_physics.js?v=977';
-import {stats} from './vehicle_tune.js?v=977';
+import {events,track,timeText,mapPath} from './race_routes.js?v=978';
+import {raceModel} from './race_physics.js?v=978';
+import {stats} from './vehicle_tune.js?v=978';
 const KEY='xm.cityRace.1';
 const styles=`
 :host{position:fixed;inset:0;z-index:32560;color:#fff8e7;font:600 15px "Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
@@ -109,7 +109,7 @@ export function cityRace(ctx,api){
     const note=$('.note');if(note)note.textContent='正在布置封闭赛道…';
     try{
       if(ctx.cutscene||ctx.vehicleEnergy?.busy()||ctx.carService?.held)throw Error('请先完成当前交互');
-      const {raceView}=await import('./race_view.js?v=977');
+      const {raceView}=await import('./race_view.js?v=978');
       const m=raceModel(selected,ctx.carmodUI?.stats(c.id)||stats(c),book[id]);
       const vehicle=await g.model(c.id);
       const fx=await raceView(ctx,selected,m,vehicle);

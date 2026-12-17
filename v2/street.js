@@ -1,17 +1,17 @@
-import {freePix} from './freepix.js?v=977';
-import {linkTraffic} from './road_links.js?v=977';
-import {streetRhythm} from './street_rhythm.js?v=977';
+import {freePix} from './freepix.js?v=978';
+import {linkTraffic} from './road_links.js?v=978';
+import {streetRhythm} from './street_rhythm.js?v=978';
 // 街景：人行道抬高 + 路缘石、树池、街具、红绿灯、公交站（真实站名）、路边停车、车流、行人
-import {sharedFaces,crowdShader,distantWalker} from './street_twin.js?v=977';
-import {newWalk,walkShader,walkDepth,walkAttributes,addPhone} from './street_walk.js?v=977';   // 路人走路动作（生图建模 12-18），?oldwalk 看原来的
-import {makeCrowd} from './street_crowd.js?v=977';
-import {pedestrianImpacts} from './pedestrian_impact.js?v=977';
-import {streetPeople} from './street_people.js?v=977';
-import {refinedStreet,graniteCurb} from './street_finish.js?v=977';
+import {sharedFaces,crowdShader,distantWalker} from './street_twin.js?v=978';
+import {newWalk,walkShader,walkDepth,walkAttributes,addPhone} from './street_walk.js?v=978';   // 路人走路动作（生图建模 12-18），?oldwalk 看原来的
+import {makeCrowd} from './street_crowd.js?v=978';
+import {pedestrianImpacts} from './pedestrian_impact.js?v=978';
+import {streetPeople} from './street_people.js?v=978';
+import {refinedStreet,graniteCurb} from './street_finish.js?v=978';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=977';
-import {makeLooks} from './looks.js?v=977';
-import {ENTRANCES} from './entrances.js?v=977';
+import {makeToy} from './toy.js?v=978';
+import {makeLooks} from './looks.js?v=978';
+import {ENTRANCES} from './entrances.js?v=978';
 
 export async function makeStreet(ctx, onp) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL} = ctx;
@@ -199,7 +199,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   const CARG = {};
   for (const n of new Set(CARN)) {const [k, col] = CDEF[n]; const g = mergeGeometries(TOYS.bake(TOYS.vehicle(k, col))); CARG[n] = {g, mat: carMat};}
   // 生图建模（汽车第二批）：街上车流换成 assets/cars 的街车模型（street_cars.js：每款近 / 远两档实例化、BRT 高架、观光车、共享单车）；模型读好之前先用上面的玩具车
-  const SCAR = (await import('./street_cars.js?v=977')).makeStreetCars(ctx, {ST, ground});
+  const SCAR = (await import('./street_cars.js?v=978')).makeStreetCars(ctx, {ST, ground});
   Object.assign(CLEN, SCAR.CLEN);
   onp?.(.3);
   // 路边停车（每块近景）
@@ -445,7 +445,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   function pedsUpdate(dt, f) {
     const R = 220;
     const NT = Math.round(NPED * Math.max(.2, Math.min(1, ctx.pedK ?? 1)) * (flow.old?1:flow.cycle.foot));   // 地编 天气：下雨路人少（weather.js 设 ctx.pedK），先去掉离镜头 80 米外的
-    for (let i = peds.length - 1; i >= 0; i--) {const d = Math.hypot(peds[i].x - f.x, peds[i].z - f.z); if (flow.mayRetire(peds[i],d>R+40||peds.length>NT&&d>80)) {impacts.remove(peds[i]);crowd?.gone(peds[i]);people?.remove(peds[i]);peds.splice(i, 1);}}
+    for (let i = peds.length - 1; i >= 0; i--) {const d = Math.hypot(peds[i].x - f.x, peds[i].z - f.z); if (peds[i].transferred||flow.mayRetire(peds[i],d>R+40||peds.length>NT&&d>80)) {impacts.remove(peds[i]);crowd?.gone(peds[i]);people?.remove(peds[i]);peds.splice(i, 1);}}
     let n = 0; while (peds.length < NT && n++ < (flow.first?48:20)) pedSpawn(f.x, f.z, R);
     const cnt = new Array(PEDV.length).fill(0), cam = ctx.camera ? ctx.camera.position : f; let nM = 0, nF = 0;
     people?.begin(dt,cam,pedMesh[0].visible);

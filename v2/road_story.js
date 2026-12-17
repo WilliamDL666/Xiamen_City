@@ -7,15 +7,20 @@ const scenes = [
 ];
 export function roadStory(ctx) {
   if(typeof document==='undefined'||new URLSearchParams(location.search).has('oldstory'))return;
-  let panel,story,index=0,wait=0,cooldown=0,settled=false;
+  let panel,story,index=0,wait=0,cooldown=0,settled=false,patient=null;
   function close(){
-    story=null;if(panel)panel.hidden=true;
+    if(patient&&!settled)ctx.hospital.rescue();
+    patient=null;story=null;if(panel)panel.hidden=true;
   }
   function choose(i){
     if(!story||settled)return;
+    if(patient){
+      if(i===0)ctx.hospital.escort(patient);
+      else ctx.hospital.rescue();
+    }
     panel.querySelector('p').textContent=story[3+i*2];
     panel.querySelector('div').hidden=true;
-    panel.querySelector('b').textContent='已停车处理 · 让行人先走';
+    panel.querySelector('b').textContent=patient?(i?'救援已接手':'已陪同上车 · 请谨慎驾驶'):'已停车处理 · 让行人先走';
     settled=true;wait=4.2;
   }
   function build(){
@@ -39,10 +44,13 @@ export function roadStory(ctx) {
     },true);
   }
   return {
-    start(){
-      if(story||cooldown>0||ctx.getMode?.()!=='drive')return false;
+    start(impulse,p){
+      const send=impulse>=5&&ctx.hospital&&!ctx.hospital.care.s.escort;
+      if(story||(!send&&cooldown>0)||ctx.getMode?.()!=='drive')return false;
       if(!panel)build();
-      story=scenes[index++%scenes.length];wait=13;cooldown=22;settled=false;
+      patient=send?p:null;
+      story=send?['行人需要帮助','我摔伤了，可以陪我去中山医院吗？','送去急诊','已标出急诊落客区。停车下车后，陪同到分诊台。','联系救援','救援人员已到场。']:scenes[index++%scenes.length];
+      wait=send?20:13;cooldown=22;settled=false;
       panel.hidden=false;panel.querySelector('div').hidden=false;
       panel.querySelector('b').textContent='紧急制动  /  '+story[0];
       panel.querySelector('p').textContent=story[1];
@@ -53,7 +61,7 @@ export function roadStory(ctx) {
       cooldown=Math.max(0,cooldown-dt);
       if(!story)return false;
       wait-=dt;
-      if(wait<=0){if(settled)close();else choose(0);}
+      if(wait<=0){if(settled)close();else choose(patient?1:0);}
       return !!story&&!settled;
     },close
   };

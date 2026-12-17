@@ -2,7 +2,7 @@
 // https://lyzz.visitbeijing.com.cn/news/detail?id=12017
 // https://www.sohu.com/a/526394123_404519
 // https://www.sohu.com/a/331704231_100199564
-import {roof} from './zhongpark_hall.js?v=977';
+import {roof} from './zhongpark_hall.js?v=978';
 const {PI,cos,sin,hypot}=Math,limestone='#eadfc7',edge='#c6b59b',gold='#fbd38a',bark='#59492b',patina='#3a7961';
 function globe(k){
   const {q,fine}=k;

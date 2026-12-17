@@ -1,0 +1,227 @@
+// 厦门单机 · Three.js / 原生中文界面，键鼠与触屏，沿用奶油白橙色、游戏静音设置及原角色。
+// 门牌和现场机构分区参考公开资料。诊疗和费用仅用于游戏，内部为可游玩的比例。
+import {buildHospitalSite,hospitalClears,hospitalSite as site} from './zs_site.js?v=978';
+import {buildHall} from './zs_hall.js?v=978';
+import {buildEmergency} from './zs_emergency.js?v=978';
+import {buildMedical} from './zs_medical.js?v=978';
+import {buildExam} from './zs_exam.js?v=978';
+import {buildAnnex} from './zs_annex.js?v=978';
+import {makeCare} from './zs_care.js?v=978';
+import {bounce} from './arcade_kit.js?v=978';
+import {makeFolk} from './toyfolk.js?v=978';
+
+const rooms=[
+  ['hall','门诊大厅','out',20,15,buildHall],
+  ['clinic','诊区与检验','out',18,12,buildHall],
+  ['er','急诊中心','er',15,11,buildEmergency],
+  ['ward','1 号楼 · 外科病区','ward',15,11,buildEmergency],
+  ['medical','2 号楼 · 内科病区','medical',15,11,buildMedical],
+  ['exam','3 号楼 · 体检中心','exam',15,11,buildExam],
+  ['service','4 号楼 · 便民服务','service',15,11,buildAnnex],
+  ['history','5 号楼 · 振河楼','history',15,11,buildAnnex]
+];
+const waypoints=Object.fromEntries(rooms.map(([id,,door])=>[id,site[door]]));
+const aidName='中山医院 · 急诊落客区';
+const dist=(p,a)=>Math.hypot(p.x-a[0],p.z-a[1]);
+function replaced(p){
+  if(!p?.length)return false;
+  const [x,z]=p[0];if(x<0||x>570||z< -3760||z> -3160)return false;
+  let x0=x,x1=x,z0=z,z1=z;
+  for(const [u,v] of p){x0=Math.min(x0,u);z0=Math.min(z0,v);x1=Math.max(x1,u);z1=Math.max(z1,v);}
+  return hospitalClears((x0+x1)/2,(z0+z1)/2);
+}
+function clearTile(d,i,j){
+  if(i< -1||i>2||j< -16||j> -12)return;
+  d.b=d.b.filter(b=>!replaced(b.p));
+  for(const k of ['t','l','fu'])if(d[k])d[k]=d[k].filter(([x,z])=>!hospitalClears(x,z));
+}
+export function openZhongshan(ctx){
+  const {grounds:G,atlas:A}=ctx,care=makeCare(ctx),s=care.s,world=buildHospitalSite(ctx);
+  const floors={};
+  const inside=()=>{
+    const p=ctx.__P;if(!p||p.y<490||ctx.getMode?.()!=='walk')return null;
+    const r=floors[rooms[Math.round((p.y-520)/125)]?.[0]];
+    return r?.root&&Math.abs(p.y-r.Y)<9&&Math.abs(p.x-r.X)<r.w+1&&Math.abs(p.z-r.Z)<r.d+1?r:null;
+  };
+  const show=(title,msg,items=[])=>{
+    A.menu(title,msg,items);
+    const dlg=A.panel;
+    dlg.dataset.zs='true';
+    dlg.addEventListener('close',()=>{if(!dlg.open)delete dlg.dataset.zs;},{once:true});
+    dlg.querySelector('button:last-child').textContent='关闭';
+  };
+  function leave(){
+    const r=inside();if(!r)return;
+    const [x,z,a]=waypoints[r.key];
+    r.active=false;r.root.visible=false;
+    G.place(x,ctx.ground(x,z)+.06,z,a+Math.PI);
+  }
+  function enter(id){
+    const r=floors[id],prev=inside();
+    if(prev&&prev!==r){prev.active=false;prev.root.visible=false;}
+    r.open(...(r.layout?.spawn||[0,id==='hall'?10:8,Math.PI]));
+    r.goto(...r.layout.spawn);
+    if(!r.lit){
+      r.root.traverse(o=>{if(o.material&&!Array.isArray(o.material))bounce(o.material,.62);});
+      r.lit=true;
+    }
+    ctx.toast?.(r.title,'点击左侧导诊卡看路线 · 靠近服务点按 F');
+  }
+  function directions(){
+    const t=care.target();
+    show('中山医院 · 院内导诊',s.escort?'陪同伤者前往急诊预检台。':
+      (s.kind==='well'?'可到自助机挂号体检。':'下一站 · '+t.place)+'\n门诊大厅  取号、缴费、取药\n门诊诊区  就诊、检验\n急诊中心  分诊、影像、处置、留观\n住院病区  护士站、病房、洗漱间',
+      [['前往'+floors[t.room].caption,()=>enter(t.room)],['查看各楼层',lift]]);
+  }
+  function lift(){
+    const r=inside(),t=care.target();
+    show('中山医院 · 电梯','当前在'+(r?.caption||'院区')+'，请选择目的地。',[
+      ...rooms.filter(([key])=>key!==r?.key).map(([id,n])=>[n+(t.room===id&&s.kind!=='well'?' · 下一站':''),()=>enter(id)]),
+      ['返回院外',leave]]);
+  }
+  function use(id){
+    if(id==='exit')return leave();
+    if(id==='lift')return lift();
+    if(id==='escalator')return enter('clinic');
+    if(id==='help')return directions();
+    const rest=(n,st,mins)=>()=>{
+      const result=ctx.game.consume({n,st,mins,cd:60,key:'zsRest',where:'中山医院'});
+      ctx.toast(result.ok?n+' · 体力 +'+result.gain:result.msg);
+    };
+    if(id==='garden'||id==='lounge')return show('院内休息区','放下背包，坐下来休息一会儿。',[['休息 15 分钟',rest('休息',10,15)]]);
+    if(id==='consult')return show('内科 · 护士站','走廊一侧是阳光花园，另一侧可以体验康复训练。病房内请保持安静。',[['查看导诊',directions]]);
+    if(id==='visit')return show('病房探视','一位长辈正在看窗外的风景。',[
+      ['陪他聊聊厦门',()=>{ctx.game.advance(10);ctx.toast('聊起筼筜湖的白鹭','他说，等出院想去湖边走走。');}]]);
+    if(id==='rehab')return show('病区训练室','完成一组游戏内康复训练。',[['体验训练 · 20 分钟',rest('康复训练',15,20)]]);
+    if(id==='insurance')return show('便民服务 · 就诊记录','当前状态 · '+care.target().desc+'\\n已完成就诊 '+s.visits+' 次，陪送 '+s.helped+' 次。\\n挂号、结算均使用游戏币。余额不足可在窗口申请本笔援助。',[['查看导诊',directions]]);
+    if(id==='history')return show('中山印记 · 院区沙盘','沿着墙上的时间线，从 1928 年读起。沙盘上可以找到临湖的病房楼和沿湖滨南路展开的门急诊楼。',[['去大厅看一看',()=>enter('hall')]]);
+    if(id==='food')return show('中山食坊','今天有两份套餐。',[['香菇鸡肉饭',12,22],['海鲜面线',10,18]].map(([n,p,st])=>[n+' · '+p+' 元',()=>{
+      const result=ctx.game.consume({n,p,st,kind:'food',id:n,where:'中山食坊',key:'zsMeal',cd:90});
+      ctx.toast(result.ok?n+' · 体力 +'+result.gain:result.msg);
+    }]));
+    if(id==='wash')return ctx.toast('已洗手','病房就在洗漱间旁边');
+    care.visit(id,show);
+  }
+  for(const [i,[id,caption,entry,w,d,build]] of rooms.entries()){
+    const [x,z]=site[entry];
+    const r=G.site('zs_'+id,'中山医院 · '+caption,x,z,w,d,I=>{
+      r.layout=build(ctx,I,id);
+      for(const a of r.layout.points)I.act(a.x,a.z,a.label,()=>use(a.id),a.r||1.8);
+      if(id==='er'){
+        const group=new ctx.THREE.Group();I.root.add(group);
+        makeFolk(ctx.THREE).crowd(group,[{x:1.71,z:5.48,y:0,ry:Math.PI,v:3}]);
+        group.visible=s.escort&&s.arrived;
+        I.tick(()=>group.visible=s.escort&&s.arrived);
+      }
+    },520+125*i);
+    Object.assign(r,{enclosed:true,caption,key:id});floors[id]=r;
+    if(id!=='clinic')G.gate(x,z,'进入'+caption,()=>enter(id),3.75);
+  }
+  const hud=careCard(panel);
+  function navigate(){
+    const t=care.target(),ride=s.escort&&!s.arrived;
+    const [x,z]=ride?site.drop:waypoints[t.room],n=ride?aidName:'中山医院 · '+floors[t.room].caption;
+    ctx.quests.navTo({x,z,n,r:ride?6:3,d:ride?'沿红色导视前往急诊，停稳后下车':'靠近门口按 F'});
+    ctx.toast('导航到'+n,'进入医院后点击导诊卡查看当前进度');
+  }
+  function escort(p){
+    if(s.escort)return;
+    if(p)p.transferred=true;
+    care.escort();navigate();
+  }
+  function rescue(){
+    if(ctx.quests?.nav?.n===aidName)ctx.quests.navTo(null);
+    care.rescue();
+  }
+  function panel(){
+    const r=inside(),t=care.target();
+    if(!r)return show('中山医院 · '+t.desc,s.escort?(s.arrived?'已到落客区，下车后进入急诊，到分诊台移交伤者。':'送往急诊落客区，停车后陪同伤者到分诊台。'):'下一站 · '+t.place,
+      [['开始导航',navigate],...(s.escort?[['请救援人员接手',rescue]]:[])]);
+    if(s.escort&&!s.arrived)return show('伤者还在途中','先将车停在急诊落客区，或请救援人员接手。',[['返回院外',leave],['交给救援人员',rescue]]);
+    const a=goal(r);
+    show(r.title,'下一站 · '+t.place+'\n'+(s.escort?'正在陪同伤者':('已完成就诊 '+s.visits+' 次'))+'   ·   已送医 '+s.helped+' 次',[
+      ...(a?[['带我到'+a.label,()=>{const p=ctx.__P;r.goto(a.x,a.z,p.yaw);}]]:[]),
+      ['楼层导览',lift],['返回院外',leave]]);
+  }
+  function goal(r){
+    const t=care.target(),p=ctx.__P,id=s.kind==='well'&&!s.escort&&r.key==='exam'?'checkin':t.room===r.key?t.id:'lift';
+    let best=null,d=Infinity;
+    for(const a of r.layout.points){
+      if(a.id!==id&&!(id==='register'&&a.id==='kiosk'))continue;
+      const f=Math.hypot(p.x-r.X-a.x,p.z-r.Z-a.z);if(f<d){best=a;d=f;}
+    }
+    return best;
+  }
+  let clock=0;
+  ctx.onFrame.push(dt=>{
+    if(!ctx.__P||!ctx.getMode)return;
+    care.tick(dt);
+    clock-=dt;if(clock>0)return;clock=.12;
+    const r=inside(),mode=ctx.getMode(),p=mode==='drive'?ctx.drive.S:ctx.__P;
+    const near=!r&&hospitalClears(p.x,p.z);
+    if(s.escort&&!s.arrived&&!r&&mode==='drive'&&Math.abs(p.v)<.85&&dist(p,site.drop)<12){
+      care.arrive();ctx.toast('急诊落客区','停稳按 F 下车，陪同伤者到分诊台');
+    }
+    if(mode==='fly'||ctx.cutscene||A.panel.open||ctx.phoneUI?.open||(!r&&!near&&!s.escort&&s.kind==='well')){hud.hide();return;}
+    const t=care.target();
+    if(r){
+      const a=goal(r);
+      if(a)hud.update(p,[r.X+a.x,r.Z+a.z],a.label,a.r,t.desc);
+    }else {
+      const ride=s.escort&&!s.arrived;
+      hud.update(p,ride?site.drop:waypoints[t.room],ride?'急诊落客区':s.escort&&mode==='drive'?'停车后按 F 下车':floors[t.room].caption,ride?12:3.75,t.desc);
+    }
+  });
+  // 院内小地图直接取各层的墙、柜台和导诊点，和步行碰撞共用尺寸。
+  function drawFloor(r,g,width,height,dpr){
+    const p=ctx.__P,scale=Math.min((width-20*dpr)/(2*r.w),(height-26*dpr)/(2*r.d));
+    const x=a=>width/2+a*scale,z=a=>height/2-4*dpr+a*scale;
+    g.save();g.fillStyle='#e6efed';g.fillRect(0,0,width,height);
+    g.fillStyle='#fff9eb';g.fillRect(x(-r.w),z(-r.d),2*r.w*scale,2*r.d*scale);
+    g.fillStyle='#92b5bb';
+    for(const [u,v,w,d] of r.obs)g.fillRect(x(u-w),z(v-d),2*w*scale,2*d*scale);
+    const a=goal(r);
+    for(const spot of r.layout.points){
+      g.beginPath();g.arc(x(spot.x),z(spot.z),dpr*(spot===a?6:3),0,Math.PI*2);
+      g.fillStyle=spot===a?'#eb622d':spot.id==='exit'?'#285887':'#187572';g.fill();
+      g.lineWidth=dpr;g.strokeStyle='white';g.stroke();
+    }
+    g.translate(x(p.x-r.X),z(p.z-r.Z));g.rotate(Math.PI-p.yaw);g.scale(dpr,dpr);
+    g.beginPath();g.moveTo(0,-8);g.lineTo(6,6);g.lineTo(0,3);g.lineTo(-6,6);g.closePath();
+    g.fillStyle='#133c59';g.fill();g.lineWidth=1.7;g.strokeStyle='white';g.stroke();g.restore();
+  }
+  ctx.hospital={...world,site,floors,inside,leave,enter,care,clearTile,replaced,escort,rescue,drawFloor,injure:care.injure,get hurt(){return s.kind==='hurt';}};
+}
+function careCard(click){
+  const style=document.createElement('style');
+  style.textContent=`
+    #zs-card{position:fixed;left:max(12px,env(safe-area-inset-left));top:clamp(72px,14vh,135px);z-index:15;
+    color:var(--ui-ink,#49362d);border:2px solid var(--ui-rim,#f3cf9f);background:var(--ui-hi,#fff9ed);
+    padding:7px 12px 7px 7px;border-radius:18px;box-shadow:0 3px var(--ui-rim2,#bc8961),0 7px 16px #31273d33;
+    font:bold 14px/1.45 var(--ui-font,system-ui);cursor:pointer;text-align:left;max-width:min(232px,52vw)}
+    dialog[data-zs]{margin:auto;inset:0;overscroll-behavior:contain}
+    dialog[data-zs]::backdrop{background:#09244150}
+    dialog[data-zs] strong{color:#14665e!important}
+    dialog[data-zs] button{min-height:44px}
+    dialog[data-zs] button:focus-visible{outline:3px solid #14665e;outline-offset:1px}
+    dialog[data-zs] button:first-of-type:not(:last-child){background:var(--ui-orange,#ff8748)!important;color:#392516!important;box-shadow:0 3px #b0522c}
+    #zs-card:not([hidden]){display:flex;align-items:center;gap:9px}
+    #zs-card i{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;
+    background:#14766f;color:white;font:900 22px/1 system-ui}
+    #zs-card small{display:block;color:#95501f;font-size:12px}
+    #zs-card:active{transform:translateY(2px)} #zs-card:focus-visible{outline:3px solid #087067}
+    @media (max-width:600px),(max-height:480px){#zs-card{left:7px;top:61px;padding:4px 8px;font-size:12px;gap:5px}#zs-card i{width:27px;height:27px;font-size:18px}}
+    body:has(#bigmap[style*="display: flex"]) #zs-card{visibility:hidden}
+  `;
+  const b=document.createElement('button');b.id='zs-card';b.type='button';b.hidden=true;b.title='就医进度与导诊';
+  b.innerHTML='<i aria-hidden="true">↑</i><span><strong></strong><small></small></span>';
+  document.head.append(style);document.body.append(b);b.onclick=click;
+  let last='';
+  return {hide(){b.hidden=true;},update(p,a,name,r,kind){
+    const d=dist(p,a),close=d<r;
+    const info=(kind==='健康'?'院内导诊':kind)+' · '+(close?'已到达':d>999?(d/1000).toFixed(1)+' 公里':Math.ceil(d)+' 米');
+    if(last!==name+info){b.querySelector('strong').textContent=name;b.querySelector('small').textContent=info;last=name+info;}
+    b.firstChild.style.transform='rotate('+(p.yaw-Math.atan2(a[0]-p.x,a[1]-p.z))+'rad)';
+    b.hidden=false;
+  }};
+}

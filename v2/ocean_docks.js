@@ -1,4 +1,4 @@
-import {shores} from './tide_plan.js?v=977';
+import {shores} from './tide_plan.js?v=978';
 const {sin,cos,hypot,atan2,max}=Math;
 const dist=(p,q)=>hypot(p.x-q.x,p.z-q.z);
 

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {energyProfile} from './vehicle_catalog.js?v=977';
+import {energyProfile} from './vehicle_catalog.js?v=978';
 // 改装挂点取自原车轮心和保险杠。每种材质合成一批，拆装时只释放本模块生成的几何。
 const trim=new T.MeshStandardMaterial({color:'#19212b',roughness:.42,metalness:.44,side:T.DoubleSide});
 const alloy=new T.MeshStandardMaterial({color:'#bbced9',roughness:.27,metalness:.73,side:T.DoubleSide});

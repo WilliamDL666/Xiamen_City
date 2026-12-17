@@ -4,6 +4,14 @@ export function outings(ctx,walkAt){
   const station=ctx.metro?.stations.find(s=>s.name==='镇海路')||ctx.metro?.stations[0];
   const exit=station?.ENTS.find(e=>e.ref==='1')||station?.ENTS[0];
   const choices=[];
+  if(ctx.hospital){
+    const [x,z,yaw]=ctx.hospital.site.go;
+    choices.push({id:'hospital',name:'厦门大学附属中山医院',short:'中山医院',tag:'医',cat:'医疗',color:'#097874',
+      x,z,landing:{x,z,yaw},art:'zs_hospital',action:'前往医院正门',via:'中山医院',
+      aliases:['厦门中山医院','厦大附属中山医院','门诊','医院','急诊','生病','看病','受伤','住院','感冒','挂号','湖滨南路209号'],
+      info:'湖滨南路 209 号。沿青绿色导视去门诊挂号，红色通道通往急诊。病房可从住院楼或院内电梯进入。',
+      hint:'按院内路牌走到入口，查看导诊。'});
+  }
   if(school&&ctx.firstSchool){
     const {x,z}=school.land;
     choices.push({id:'school',name:'厦门一中 · 思明校区',short:'厦门一中',tag:'中',cat:'校园',color:'#196c69',
@@ -39,7 +47,8 @@ export function outings(ctx,walkAt){
     if(o.id==='school'){
 
       ctx.toast('厦门一中 · 思明校区','从校门直接走进校园，按 M 查看校内地图');
-    }else parks.depart(false,station,k);
+    }else if(o.id==='hospital')ctx.toast('中山医院',o.hint);
+    else parks.depart(false,station,k);
     return true;
   }
   function action(o,k=-1){
@@ -101,7 +110,9 @@ export function shortcuts(parent,choices,choose){
 }
 
 export const outingStyle=`
-.outingLinks{display:flex;gap:7px;margin:9px 0 1px;align-items:center}
+.outingLinks{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0 1px;align-items:center}
+#guide .hd .outingLinks button{font-size:12px;padding-inline:4px;gap:3px}
+#guide .hd .outingLinks i{width:19px;line-height:19px}
 .outingLinks button,#bigmap .card .lead{background:var(--ui-hi,#fff8e8);border:2px solid var(--ui-rim,#f8daab);color:var(--ui-ink,#523826);box-shadow:0 2px 0 var(--ui-rim2,#cfac89);font:900 14px var(--ui-font,sans-serif);border-radius:24px;display:inline-flex;align-items:center;justify-content:center;padding:4px 12px 4px 6px;min-height:38px;gap:5px;cursor:pointer;white-space:nowrap}
 .outingLinks i{color:white;font:900 13px/23px var(--ui-font,sans-serif);width:23px;border-radius:50%}
 .outingLinks button:hover,#bigmap .card .lead:hover{border-color:var(--ui-orange,#ff814e)}
