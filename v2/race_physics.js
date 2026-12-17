@@ -1,4 +1,4 @@
-import {clamp,angle} from './race_routes.js?v=976';
+import {clamp,angle} from './race_routes.js?v=977';
 // 车辆在道路切线 / 法线坐标中积分，转向会改变横移、轮胎侧滑与前进速度。
 // 轻微回正辅助保留键盘可操作性，急弯需主动打方向或减速。
 export function raceModel(track,setup,best){

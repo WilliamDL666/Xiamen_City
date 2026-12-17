@@ -1,5 +1,5 @@
 // 实拍特征：真率亭悬山绿瓦，千波亭四角与瓜形刹，渡月亭以轩窗框海岸，招凉亭取折扇形。
-import {red,stone,chalk,ash,rail,wall,floorRect} from './shuzhuang_lane.js?v=976';
+import {red,stone,chalk,ash,rail,wall,floorRect} from './shuzhuang_lane.js?v=977';
 const {PI,sin,cos}=Math;
 
 function column(k,x,y,z,h=2.67,r=.168){

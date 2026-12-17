@@ -1,6 +1,6 @@
-import {raceWake} from './race_wake.js?v=976';
+import {raceWake} from './race_wake.js?v=977';
 import * as T from 'three';
-import {clamp,angle} from './race_routes.js?v=976';
+import {clamp,angle} from './race_routes.js?v=977';
 
 // 复用游戏中的车库模型；对手每辆车烘成一批，忽略内饰、牌照和玩家个性装饰。
 function bake(model,tint,ghost=false){

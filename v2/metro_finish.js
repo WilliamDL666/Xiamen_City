@@ -1,6 +1,6 @@
 import * as T from 'three';
-import { studio } from './room_studio.js?v=976';
-import { cutClearance } from './metro_clearance.js?v=976';
+import { studio } from './room_studio.js?v=977';
+import { cutClearance } from './metro_clearance.js?v=977';
 const ink = '#203141',
   brass = '#e1b373',
   steel = '#9baeb7',

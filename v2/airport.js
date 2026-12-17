@@ -1,4 +1,4 @@
-import {makeTerminal} from './airport_terminal.js?v=976';
+import {makeTerminal} from './airport_terminal.js?v=977';
 // ---------- 高崎机场（地编 2026-12-05，总策划第三期设计第 4 节：坐观光航班）----------
 // 按游戏设定做：真实高崎机场在地图北边界外约 5 公里，这里在北边界外做一块「机场岛」。进岛车道（12-05）从城里南北主路的断头接进来，
 //   到航站楼前一圈单行环路：门口那条是出发层落客车道（一排落客位），环路中间是停车场；车道数据在 airport_road.js（main.js 并进 street.json，车流、导航、小地图都认得）。
@@ -7,14 +7,14 @@ import {makeTerminal} from './airport_terminal.js?v=976';
 // 只做场地和不动的东西：客机归生图建模（plane.glb），起降、飞行流程归玩法设计。
 // 对外：ctx.places.airport = {terminal, checkin, security, gates, stands, runway, taxi, tower, entrance, bus}
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=976';
-import {airportRoads} from './airport_road.js?v=976';
-import {makeJetBridges} from './jetbridge.js?v=976';
+import {makeFolk} from './toyfolk.js?v=977';
+import {airportRoads} from './airport_road.js?v=977';
+import {makeJetBridges} from './jetbridge.js?v=977';
 
 const A0 = [2755.9, -8812.4], RD = [.766, -.643];   // 12-10 再挪：顺着海堤往外 75 米（往北 70、往西 27），西南角离城区护岸 81 米（原来 11 米）。   // 原点、跑道方向（往东北）。2026-12-10 地图北扩到北纬 24.515：整个机场岛从 (3000, −6950) 挪到这里（往北 1792.4、往西 217），进岛路接 OSM 机场路 2781/2782
 
-import {buildGaoqi} from './airport_gaoqi.js?v=976';
-import {eastTerminal} from './airport_east.js?v=976';
+import {buildGaoqi} from './airport_gaoqi.js?v=977';
+import {eastTerminal} from './airport_east.js?v=977';
 export async function makeAirport(ctx) {
   const {THREE, scene} = ctx, PI = Math.PI, y0 = 2;
   const rl = Math.hypot(...RD), rx = RD[0] / rl, rz = RD[1] / rl, nx = -rz, nz = rx;   // n：跑道往东南（朝城里）
