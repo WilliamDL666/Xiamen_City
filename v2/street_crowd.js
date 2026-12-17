@@ -1,9 +1,10 @@
 // 路人怎么走（生图建模 2026-12-18，任务书_1218_路人动作.md 第 4～7 条）：左右散开、迎面让一下、两个人并排边走边说、路边长椅坐一会儿、步子和样子
 // 只改「人站在路的哪一侧、朝哪、步子走到哪」，不增加人数；路线、红灯、躲车、撞人仍归 street.js / street_rhythm.js / pedestrian_impact.js。动作本身在 street_walk.js
-// p 上的字段：off 想走的横向位置，lat 现在的横向位置，dodge 临时让开，ph 步子走到哪（0～2π），move 走动程度，rp 给近处骨骼用的相位，gait 骨骼一弧度走几米，sty 样子，st 样子的份量，mate / lead 并排的两个人，sit 坐长椅
-import {gaitOf, stepGait, STYLE} from './street_walk.js?v=975';
+// p 上的字段：off 想走的横向位置，lat 现在的横向位置，dodge 临时让开，ph 步子走到哪（0～2π，和近处骨骼人同一个算法），phx 离开路线多走的路，move 走动程度，sty 样子，st 样子的份量，mate / lead 并排的两个人，sit 坐长椅
+import {gaitOf, stepGait, ridePhase, STYLE} from './street_walk.js?v=975';
 const {abs, min, max, hypot, sin, cos, atan2, sign, floor, random, exp, PI} = Math, turn = (a, b) => atan2(sin(a - b), cos(a - b)), clamp = (v, a, b) => max(a, min(b, v));
-export const MID = 1.79;   // street_walk 的 0 是右脚跟落地，骨骼的 0 是右脚撑地正中
+// 等 Codex 提交 street_people.js 以后改成 true 并补那边几行（写在 docs/会话笔记/房地产-进度.md）：近处骨骼人现在不会坐、不会看手机、老人不驼背
+export const RIG_READY = false;
 
 // 迎面或者前面慢的人挡着：该往哪边让。返回想去的横向位置，null = 不用让。lo / hi 这条路左右能走到哪
 export function sidestep(p, list, lo, hi) {
@@ -17,7 +18,7 @@ export function sidestep(p, list, lo, hi) {
 // 一条路上左右错开：试几个位置，挑离别人最远的
 export function spreadOff(list, lo, hi, rnd = random) {let to = 0, far = -1; for (let k = 0; k < 5; k++) {const o = lo + (hi - lo) * rnd(); let d = 9; for (const q of list) d = min(d, abs((q.off ?? 0) - o)); if (d > far) {far = d; to = o;}} return to;}
 
-export function makeCrowd(ctx, {lanes, ground, posAt, peds, looks, flow}) {
+export function makeCrowd(ctx, {lanes, ground, posAt, peds, looks, rig = RIG_READY}) {
   let clock = 0, next = 0, budget = 0, wait = null; const benches = [], groups = new Map(), G = 24;
   // 车道网格：路宽要往外放时先看离车道够不够远
   let grid = null; const key = (x, z) => floor(x / G) * 100003 + floor(z / G);
@@ -56,7 +57,7 @@ export function makeCrowd(ctx, {lanes, ground, posAt, peds, looks, flow}) {
   // ---- 长椅：street.js 摆路边家具时登记 ----
   const bench = (x, z, yaw, y) => {if (!benches.some(b => abs(b.x - x) < .3 && abs(b.z - z) < .3)) {benches.push({x, z, yaw, y, by: [null, null]}); if (benches.length > 400) benches.shift();}};
   function seat(p) {
-    if (p.mate || p.lead || p.p.cross || p.p.ys || p.impact || ctx.weather?.rain > .1 || ctx.streetPeople?.chat?.talking === p) return;
+    if (!rig || p.mate || p.lead || p.p.cross || p.p.ys || p.impact || ctx.weather?.rain > .1 || ctx.streetPeople?.chat?.talking === p) return;
     for (const b of benches) {if (abs(b.x - p.x) > 3.2 || abs(b.z - p.z) > 3.2 || abs(b.y - p.y) > .4) continue; const i = b.by[0] ? 1 : 0; if (b.by[i]) continue; const u = i ? .42 : -.42, fx = sin(b.yaw), fz = cos(b.yaw), sx = b.x + fz * u, sz = b.z - fx * u;
       if (ctx.blocked?.(sx + fx * .75, sz + fz * .75, p.y)) continue; b.by[i] = p; p.sit = {b, i, st: 0, t: 0, x: sx, z: sz, fx, fz, yaw: b.yaw, long: 14 + random() * 20}; return;}
   }
@@ -84,12 +85,13 @@ export function makeCrowd(ctx, {lanes, ground, posAt, peds, looks, flow}) {
   function smooth(p, x, z, dt, v) {if (p.x === undefined || p.impact) {p.ex = p.ez = 0; return [x, z];} let ex = p.ex || 0, ez = p.ez || 0; const jx = x + ex - p.x, jz = z + ez - p.z, j = hypot(jx, jz), ok = (v + .5) * dt + .005; if (j > ok && j < 3.5) {const k = ok / j; ex = p.x + jx * k - x; ez = p.z + jz * k - z;} else if (j >= 3.5) ex = ez = 0; const e = hypot(ex, ez), cut = min(e, .7 * dt); if (e > 0) {ex -= ex / e * cut; ez -= ez / e * cut;} p.ex = ex; p.ez = ez; return [x + ex, z + ez];}
   // 位置定了以后：朝向跟着真正走的方向转，步子按真正走过的路程推
   function step(p, x0, z0, dt, path) {
-    const dx = p.x - x0, dz = p.z - z0, ds = min(hypot(dx, dz), 3.2 * dt), v = dt > 0 ? ds / dt : 0, run = p.hurry && ctx.streetPeople?.pool?.live.has(p);
+    const dx = p.x - x0, dz = p.z - z0, ds = min(hypot(dx, dz), 3.2 * dt), v = dt > 0 ? ds / dt : 0;
     if (!p.sit && !p.impact) {const to = v > .35 ? atan2(dx, dz) : path; p.bearing = p.bearing === undefined ? path : p.bearing + turn(to, p.bearing) * min(1, dt * 7);}
-    const g = run ? (p.rg ??= {cyc: 1.835 * p.big, half: .5}) : p.wg; stepGait(p, g, ds, dt); p.rp = p.ph - MID; p.gait = g.cyc / (2 * PI * p.big);
+    stepGait(p, p.wg, ds, dt); if (p.sit) p.phx = (p.phx || 0) + ds; p.ph = ridePhase(p, p.big);
     const code = p.sit ? STYLE.plain : p.pauseKind === 'phone' && v < .1 && p.want === STYLE.plain ? STYLE.phone : p.want; if (code !== p.sty) {p.st -= dt * 4; if (p.st <= 0) {p.st = 0; p.sty = code;}} else if (p.st < 1) p.st = min(1, p.st + dt * 4);
   }
+  // 骨骼人还没有的样子（驼背、看手机、边走边比划），走近到 17 米前先收掉，切换时不跳（w）
   // 写进实例数据：x 走动（负数 = 坐下的程度），y 半步长，z 样子 + 份量，w 种子
-  function write(attr, i, p) {const A = attr.array, k = i * 4; A[k] = p.sit?.down > 0 ? -p.sit.down : p.move; A[k + 1] = min(p.wg.half, .32); A[k + 2] = p.sty + p.long + p.st * .9; A[k + 3] = p.seed;}
+  function write(attr, i, p) {const A = attr.array, k = i * 4, c = ctx.camera?.position, odd = p.sty === STYLE.elder || p.sty === STYLE.phone || p.sty >= STYLE.talkL && p.sty <= STYLE.talkR, w = rig || !odd || !c ? 1 : clamp((hypot(p.x - c.x, p.z - c.z) - 17) / 7, 0, 1); A[k] = p.sit?.down > 0 ? -p.sit.down : p.move; A[k + 1] = min(p.wg.half, .32); A[k + 2] = p.sty + p.long + p.st * .9 * w; A[k + 3] = p.seed;}
   return {born, gone, begin, bench, lateral, smooth, seated, step, write, limits, part, benches, get clock() {return clock;}};
 }

@@ -10,10 +10,10 @@ export const DUTY = .57, STYLE = {plain: 0, elder: 1, kid: 2, phone: 3, bag: 4, 
 
 // 一个人的步子：big = 实际身高倍数，v = 米 / 秒。cyc 一个完整迈步周期走多远（米），half 半步长（模型尺寸）
 // skirt：穿裙子、长外套的步子小一点
-export function gaitOf(big, v, style = 0, skirt = false) {
-  const u = style === STYLE.elder ? .5 + .28 * v : style === STYLE.kid ? .6 + .3 * v : .62 + .33 * v, cyc = Math.max(.6, Math.min(1.12, u)) * (skirt ? .72 : 1);
-  return {cyc: cyc * big, half: cyc * DUTY / 2, style};
-}
+// 步长以近处骨骼人为准（street_people.js 走路 gait .159：相位 = 路程 ÷ (gait × 身高缩放)），一个来回两步 = 2π × .159 ≈ 1 米 × 身高；远近切换才接得上
+export const RIG_GAIT = .159;
+export function gaitOf(big, v, style = 0) {const cyc = RIG_GAIT * Math.PI * 2; return {cyc: cyc * big, half: cyc * DUTY / 2, style};}
+export const ridePhase = (p, big) => {const t = Math.PI * 2, a = (p.s * p.dir + (p.phx || 0)) / (RIG_GAIT * big) + Math.PI * DUTY; return ((a % t) + t) % t;};   // 骨骼的 0 是右脚撑在身子正下方 = 这里的 DUTY 一半
 // 每帧推一下：走了 ds 米。停下来就把走动程度收回 0（站姿），不会停在迈腿的半路
 export function stepGait(o, g, ds, dt) {
   o.ph = ((o.ph || 0) + Math.abs(ds) / g.cyc * Math.PI * 2) % (Math.PI * 2);

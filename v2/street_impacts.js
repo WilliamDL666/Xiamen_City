@@ -97,7 +97,7 @@ export function impactPose(p,r,baseYaw){
   const hit=heavy&&b.grounded?exp(-9*(t-a.fall))*sin((t-a.fall)*19):0;
   const limp=heavy?late*(1-fade((t-stand)/(end-stand))):0;
   const shock=sin(min(1,t/.27)*PI)*(1+strength);
-  const gait=sin(p.rp??p.s*p.dir*6.2);
+  const gait=sin(p.s*p.dir*6.2);
   const pose=joints(r);
   const home=r.hips.position.y;
   function apply(i,x,y=0,z=0){
