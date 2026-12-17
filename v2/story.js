@@ -201,7 +201,7 @@ body.xdrive #stSkip{bottom:172px!important}#stSkip{position:fixed;right:18px;bot
   function nextText(s = core.cur()) {
     if (!s) return ''; const g = core.leaf(s);
     if (g.k === 'arrive') return '前往' + g.at; if (g.k === 'talk') return `找到${who(g.who).n}，按 F 说话`; if (g.k === 'scene') {const c = SC.scenes[g.id], n = c?.at?.()?.n || g.at; return c?.drive ? `开车到${n}，就能出发` : `到${n}，按 F 开始`;}
-    return s.hint && /^(home_buy|trade_trip)$/.test(g.ev) ? s.hint : DATA.how?.[g.ev] || s.t;
+    return s.hint && /^(home_buy|trade_trip|biz_buy)$/.test(g.ev) ? s.hint : DATA.how?.[g.ev] || s.t;
   }
 
   // ---------------- 每帧：到没到、走近说话、小任务入口 ----------------

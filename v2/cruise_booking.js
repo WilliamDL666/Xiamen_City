@@ -3,6 +3,8 @@ import {ROUTES, sailings, hhmm, dayText, duration} from './cruise_routes.js?v=97
 
 export function makeCruiseBooking(ctx, {R, now, save}) {
   const passText = () => R.tk ? `${ROUTES[R.tk.r].name} · ${dayText(R.tk.at, now())} ${hhmm(R.tk.at)} 开船` : '';
+  const treat = id => id === 'B' && !R.tk ? ctx.story?.core?.help?.('c8d') || 0 : 0;   // 主线第八章：林阿姨请这张夜游票，只请一次
+  const fare = id => Math.max(0, ROUTES[id].price - treat(id));
   // 所有入口共用一次持票检查；先验证原始班次，再扣款，失败不改船票。
   function buy(id, at) {
     if (R.st !== 'dock') return {ok: false, msg: '正在航行，靠港以后再买票'};
@@ -10,10 +12,12 @@ export function makeCruiseBooking(ctx, {R, now, save}) {
     const r = ROUTES[id], t = now();
     if (!r || !Number.isSafeInteger(at) || at < t || !sailings(t).some(s => s.r === id && s.at === at))
       return {ok: false, msg: '这个班次已经开船或不在售，请重新选择'};
-    if (!ctx.wallet || !ctx.wallet.spend(r.price, `鼓浪屿号 · ${r.name} ${dayText(at, t)} ${hhmm(at)}`))
-      return {ok: false, msg: `余额不足，船票需要 ¥${r.price}`};
-    R.tk = {r: id, at, buffet: false, drink: false}; save();
-    ctx.toast && ctx.toast('船票已买好', passText());
+    const p = fare(id), gift = p < r.price;
+    if (p && (!ctx.wallet || !ctx.wallet.spend(p, `鼓浪屿号 · ${r.name} ${dayText(at, t)} ${hhmm(at)}`)))
+      return {ok: false, msg: `余额不足，船票需要 ¥${p}`};
+    if (gift) ctx.story.core.takeHelp('c8d');
+    R.tk = {r: id, at, buffet: false, drink: false, gift}; save();
+    ctx.toast && ctx.toast(gift ? '林阿姨请你坐船' : '船票已买好', passText());
     return {ok: true, pass: passText()};
   }
   let root = null, timer = null, restore = null, hold = null;
@@ -51,7 +55,7 @@ export function makeCruiseBooking(ctx, {R, now, save}) {
     $('.cb-close').onclick = close;
     function ticket() {
       const r = ROUTES[R.tk.r];
-      main.innerHTML = `<div class="cb-ticket"><small>登船牌 · 已付款，无需重复购买</small><h2>${r.name}</h2><p>${passText()}</p><p>¥${r.price} · 含一次自助餐${r.drink ? '和一杯饮料' : ''}</p><p>${r.desc}</p></div><p class="cb-note">可以先逛候船厅。跳到开船会完成安检、廊桥登船，并把游戏时间推进到本班时刻。</p><div class="cb-actions"><button data-wait>留在候船厅</button><button class="cb-primary" data-skip>跳到开船 →</button></div>`;
+      main.innerHTML = `<div class="cb-ticket"><small>登船牌 · 已付款，无需重复购买</small><h2>${r.name}</h2><p>${passText()}</p><p>${R.tk.gift ? '林阿姨请客' : '¥' + r.price} · 含一次自助餐${r.drink ? '和一杯饮料' : ''}</p><p>${r.desc}</p></div><p class="cb-note">可以先逛候船厅。跳到开船会完成安检、廊桥登船，并把游戏时间推进到本班时刻。</p><div class="cb-actions"><button data-wait>留在候船厅</button><button class="cb-primary" data-skip>跳到开船 →</button></div>`;
       footer.innerHTML = '<span>已持有本次船票 · 下船后回值机柜台可重新领牌</span>';
       const done = skip => {const text = passText(); close(); onBooked(text, skip);};
       $('[data-wait]').onclick = () => done(false); $('[data-skip]').onclick = () => done(true);
@@ -62,12 +66,12 @@ export function makeCruiseBooking(ctx, {R, now, save}) {
       for (const [id,r] of Object.entries(ROUTES)) {
         const mins = duration(r), rows = sailings(now(), id).filter(s => Math.floor(s.at/1440) === Math.floor(now()/1440)+day);
         const card = document.createElement('article'); card.className = 'cb-route';
-        card.innerHTML = `<h3><span>${r.name}</span><span>¥${r.price}</span></h3><p>${r.desc}</p><p>航行约 ${mins} 分钟 · Shift 快进约 ${Math.ceil(mins/6)} 分钟 · 含自助餐${r.drink ? '＋饮料' : ''}</p><div class="cb-times"></div>`;
+        card.innerHTML = `<h3><span>${r.name}</span><span>${treat(id) ? '林阿姨请客 · 免票' : '¥' + r.price}</span></h3><p>${r.desc}</p><p>航行约 ${mins} 分钟 · Shift 快进约 ${Math.ceil(mins/6)} 分钟 · 含自助餐${r.drink ? '＋饮料' : ''}</p><div class="cb-times"></div>`;
         for (const t of rows) {const b = document.createElement('button'); b.dataset.at = t.at; b.dataset.r = id; b.textContent = hhmm(t.at); b.setAttribute('aria-label', `${r.name} ${dayText(t.at, now())} ${hhmm(t.at)}`); b.setAttribute('aria-pressed',selected?.r === id && selected?.at === t.at); b.onclick = () => {selected = t; pick(); root.querySelector(`[data-r="${id}"][data-at="${t.at}"]`).focus();}; card.querySelector('.cb-times').appendChild(b);}
         main.appendChild(card);
       }
       main.insertAdjacentHTML('beforeend','<p class="cb-note">时长为现实航行时间，包含景点停留。游戏时钟与航行同时前进；每张船票限本次行程。</p><div class="cb-error" role="status" aria-live="polite"></div>');
-      footer.innerHTML = `<div class="cb-status">${selected ? `<b>${ROUTES[selected.r].name} · ${dayText(selected.at,now())} ${hhmm(selected.at)}</b>含一次自助餐${ROUTES[selected.r].drink ? '和一杯饮料' : ''}` : '<b>先选一个开船时刻</b>三条航线，沿岸风景各不相同'}</div><button class="cb-primary" data-buy ${!selected ? 'disabled' : ''}>${selected ? `买票 · ¥${ROUTES[selected.r].price}` : '选择班次后买票'}</button>`;
+      footer.innerHTML = `<div class="cb-status">${selected ? `<b>${ROUTES[selected.r].name} · ${dayText(selected.at,now())} ${hhmm(selected.at)}</b>含一次自助餐${ROUTES[selected.r].drink ? '和一杯饮料' : ''}` : '<b>先选一个开船时刻</b>三条航线，沿岸风景各不相同'}</div><button class="cb-primary" data-buy ${!selected ? 'disabled' : ''}>${selected ? treat(selected.r) ? '领票 · 林阿姨请客' : `买票 · ¥${ROUTES[selected.r].price}` : '选择班次后买票'}</button>`;
       root.querySelectorAll('[data-day]').forEach(b => b.onclick = () => {day = +b.dataset.day; selected = null; pick(); root.querySelector(`[data-day="${day}"]`).focus();});
       $('[data-buy]').onclick = () => {if (!selected) return; const res = buy(selected.r, selected.at); if (!res.ok) {$('.cb-error').textContent = res.msg; tick(); return;} onBooked(res.pass, false); ticket();};
       tick();

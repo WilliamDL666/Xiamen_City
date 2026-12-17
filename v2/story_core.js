@@ -1,7 +1,7 @@
 // 主线《阿嬷的明信片》的规则（任务书 docs/任务书_1217_主线和玩法串联.md 第一节，剧本 data/content/story.json）
 // 这里只管「到哪一步、算不算做到、奖励发没发、开放了什么」，不碰界面和场景，node 里能直接用假消息走完 40 步（tools/v2/check_story_flow.mjs）
 //
-// 存档 xm.story：{v, at 现在哪一步, count 这一步做了几次, done 做完的, rewarded 领过奖的, choice 'skip' | 'fresh', all 全部显示, old 以前玩过, tally 结局用的次数, seen 看过的章末}
+// 存档 xm.story：{v, at 现在哪一步, count 这一步做了几次, done 做完的, rewarded 领过奖的, helped 用掉的帮忙钱, choice 'skip' | 'fresh', all 全部显示, old 以前玩过, tally 结局用的次数, seen 看过的章末}
 // 目标 g.k：arrive 走到、talk 说话、ev 玩法消息、any 一个就行、all 都要、scene 专门的一小段
 const END = 'END';
 export const CHAPTER_OPEN = {c2: ['play'], c7: ['biz']};                     // 章节一开始就开放的（不挂在某一步上）
@@ -15,9 +15,10 @@ export function flatten(data) {
 // 坏了也能接着玩：认得的步骤留下，「现在哪一步」不对就从有记录的最后一步往后接
 export function repair(raw, steps) {
   const ids = new Set(steps.map(s => s.id)), keep = o => {const r = {}; if (isObj(o)) for (const k of Object.keys(o)) if (ids.has(k) && o[k]) r[k] = 1; return r;};
-  const S = {v: 1, at: steps[0].id, count: {}, done: {}, rewarded: {}, choice: 'skip', all: false, old: false, tally: {}, seen: {}, fin: '', kept: {}};
+  const S = {v: 1, at: steps[0].id, count: {}, done: {}, rewarded: {}, helped: {}, choice: 'skip', all: false, old: false, tally: {}, seen: {}, fin: '', kept: {}};
   if (!isObj(raw)) return S;
   S.done = keep(raw.done); S.rewarded = Object.assign(keep(raw.rewarded), S.done);          // 做完过的一律当领过，宁可少发不重发
+  S.helped = keep(raw.helped);
   S.choice = raw.choice === 'fresh' ? 'fresh' : 'skip'; S.all = raw.all === true; S.old = raw.old === true;
   if (isObj(raw.tally)) for (const k of Object.keys(TALLY)) if (raw.tally[k] > 0 && isFinite(raw.tally[k])) S.tally[k] = +raw.tally[k];
   if (typeof raw.fin === 'string') S.fin = raw.fin; if (isObj(raw.kept)) for (const k of Object.keys(raw.kept)) if (raw.kept[k]) S.kept[k] = 1;
@@ -92,8 +93,11 @@ export function makeStoryCore(data, raw, hooks = {}) {
 
   const opened = () => {const s = new Set(); const i = S.at === END ? steps.length : idx.get(S.at);
     steps.forEach((x, k) => {if ((k <= i || S.done[x.id]) && x.unlock) x.unlock.forEach(u => s.add(u)); if (k <= i && x.first) (CHAPTER_OPEN[x.cid] || []).forEach(u => s.add(u));}); return s;};
+  // 帮忙钱（story.json 的 help：老沈垫招牌钱、林阿姨请船票）：只在走到那一步时有，用一次就没了；以前领过这步奖励的、从头体验的都不再给
+  const help = id => {const s = cur(); return s && s.id === id && s.help > 0 && !S.rewarded[id] && !S.helped[id] ? s.help : 0;};
+  const takeHelp = id => {const n = help(id); if (n) {S.helped[id] = 1; save();} return n;};
   return {
-    steps, S, cur, leaf, progress, settle, ending, opened,
+    steps, S, cur, help, takeHelp, leaf, progress, settle, ending, opened,
     get index() {return S.at === END ? steps.length : idx.get(S.at);},
     event(ev, v) {for (const k of Object.keys(TALLY)) if (TALLY[k][ev]) {S.tally[k] = (S.tally[k] || 0) + TALLY[k][ev]; if (!busy) save();}
       if (S.at === END && S.fin && ending().id !== S.fin) {S.fin = ending().id; save(); call('onEnd', ending(), {shift: true});}   // 通关以后换了主业

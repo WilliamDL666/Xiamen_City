@@ -223,7 +223,7 @@ export function bizHTML() {
   let h = `<div class="xl-top biz"><div><small>我的店 · 当老板</small><b>${nOwn ? `今天营业额 ${yuan(tot)}` : '还没有自己的店'}</b><span>${nOwn ? `${nOwn} 家店在营业 · 每天早上到账` : '先摆个小摊，打工到 Lv3 再盘大店'}</span></div><span class="xl-em">🏪</span></div>${msgHTML()}`;
   for (const id in B) {const b = B[id], s = bizSt(id), m = BIZ[id] || {n: id, e: '🏪', c1: '#eee', c2: '#999'};
     h += `<button class="xl-shop${s.owned ? ' own' : ''}" data-xl="bsel:${id}" style="--c1:${m.c1};--c2:${m.c2}"><span class="pic">${businessIcon(id,m)}</span><div class="n"><b>${m.n}</b>
-<small>${s.owned ? b.levels.length ? `第 ${s.level || 0} / ${b.levels.length} 档装修 · 员工 ${(s.staff || []).length} 人` : '中山路 · 有人帮你看摊' : `盘店 ${yuan(b.buy)}${s.need && !s.canBuy ? ' · ' + esc(s.need) : s.canBuy === false ? '' : ''}`}</small></div>
+<small>${s.owned ? b.levels.length ? `第 ${s.level || 0} / ${b.levels.length} 档装修 · 员工 ${(s.staff || []).length} 人` : '中山路 · 有人帮你看摊' : `盘店 ${yuan(b.buy)}${s.aid ? `，老沈垫 ${yuan(s.aid)}` : ''}${s.need && !s.canBuy ? ' · ' + esc(s.need) : s.canBuy === false ? '' : ''}`}</small></div>
 ${s.owned ? `<span class="inc">${s.today && s.today.income != null ? '+' + yuan(s.today.income) : '营业中'}<i>今天</i></span>` : `<span class="xtag${s.canBuy ? ' ok' : ''}">${s.canBuy ? '可以盘下' : '未解锁'}</span>`}<i class="go">›</i></button>`;}
   return h + `<div class="card tip">盘下后每天早上收到营业额；升级装修、雇员工都能让生意更好。</div>`;
 }
@@ -234,8 +234,8 @@ function bizDetail(id, b, s) {
   // 玩法设计 12-06：改店名（招牌跟着变，最多 8 个字）
   if (s.owned) h += `<div class="card" style="padding:8px 10px"><div style="display:flex;gap:6px;align-items:center;text-align:left"><span style="font-size:12px;opacity:.7;white-space:nowrap">店名</span><input id="xl-bname-${id}" maxlength="8" value="${esc(s.name || '')}" spellcheck="false" style="flex:1;min-width:0;border:1px solid rgba(0,0,0,.15);border-radius:8px;padding:6px 8px;font:inherit"><button class="b1" data-xl="bname:${id}" style="white-space:nowrap">改店名</button></div></div>`;
   if (!s.owned) {
-    h += `<div class="card xl-own"><div class="r"><span>盘店价</span><b>${yuan(b.buy)}</b></div><div class="r"><span>条件</span><b>${esc(s.need || `${m.job} Lv5`)}</b></div>
-<button class="xl-buy${s.canBuy ? '' : ' off'}" data-xl="bbuy:${id}">${s.canBuy ? `盘下这家店 · ${yuan(b.buy)}` : '还没解锁'}</button></div>`;
+    h += `<div class="card xl-own"><div class="r"><span>盘店价</span><b>${yuan(b.buy)}</b></div>${s.aid ? `<div class="r"><span>老沈垫一半招牌钱（只这一次）</span><b>−${yuan(s.aid)}</b></div>` : ''}<div class="r"><span>条件</span><b>${esc(s.need || `${m.job} Lv5`)}</b></div>
+<button class="xl-buy${s.canBuy ? '' : ' off'}" data-xl="bbuy:${id}">${s.canBuy ? s.aid ? `老沈垫 ${yuan(s.aid)}，你付 ${yuan(b.buy - s.aid)}` : `盘下这家店 · ${yuan(b.buy)}` : '还没解锁'}</button></div>`;
   } else {
     const t = s.today || {};
     h += `<div class="card xl-today"><div class="lb">今天进账</div><div class="xl-amt">${t.income != null ? '+' + yuan(t.income) : '—'}<small>${t.rev != null ? '营业额 ' + yuan(t.rev) : '营业额'}</small></div>${t.t ? `<p class="ev${t.pct < 0 ? ' bad' : ''}">📌 ${esc(t.t)}${t.pct ? `<b>${t.pct > 0 ? '+' : ''}${t.pct}%</b>` : ''}</p>` : '<p class="ev">今天风平浪静，照常营业</p>'}</div>`;

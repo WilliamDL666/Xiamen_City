@@ -54,6 +54,27 @@ for (const [id, ev, v] of [['driver', 'taxi_done'], ['boss', 'biz_buy', 'noodle'
   for (let i = 0; i < 30; i++) c.event(ev, v); c.scene('last_postcard'); must(ends.join() === id, `结局 ${id}：得到 ${ends}`); must(D.endings.find(e => e.id === id).gift, '结局没有纪念品 ' + id); must(c.keep(id) && !c.keep(id), '纪念品会重复给 ' + id);
   const b = makeStoryCore(D, JSON.parse(JSON.stringify(c.S)), {onEnd: (e, o) => ends.push(e.id + (o.shift ? '+' : ''))}), to = id === 'trader' ? 'driver' : 'trader'; for (let i = 0; i < 400; i++) b.event(to === 'driver' ? 'taxi_done' : 'trade_trip', {}); must(ends[1] === to + '+' && ends.length === 2, `换主业 ${id}→${to}：${ends}`);
 }
+// 补贴：老沈垫招牌钱、街坊送礼金、林阿姨请船票。只在那一步给一次，刷新、读旧档、从头体验都不能再领
+{const at = id => STEPS.findIndex(s => s.id === id), step = id => STEPS[at(id)], reload = c => makeStoryCore(D, JSON.parse(JSON.stringify(c.S)), {});
+  must(step('c7c').help === 1500 && step('c7e').r === 800 && step('c8d').help === 168, '补贴数目不对');
+  for (const id of ['c7c', 'c8d']) {
+    const i = at(id), mk = o => makeStoryCore(D, Object.assign({at: id, done: upto(i)}, o), {}), full = step(id).help;
+    let c = mk(); must(c.help(id) === full && c.help(id) === full, id + '：只看一眼不该用掉');
+    c = reload(c); must(c.takeHelp(id) === full, id + '：刷新后没用过的还在'); must(c.help(id) === 0 && c.takeHelp(id) === 0, id + '：能领两次');
+    c = reload(c); must(c.cur().id === id && c.takeHelp(id) === 0, id + '：刷新后又能领'); c.choose('fresh'); must(reload(c).takeHelp(id) === 0, id + '：从头体验又能领');
+    must(makeStoryCore(D, {at: STEPS[i - 1].id, done: upto(i - 1)}, {}).help(id) === 0, id + '：还没走到就给了');
+    const old = makeStoryCore(D, {at: STEPS[i + 1].id, done: upto(i + 1)}, {}); must(old.takeHelp(id) === 0, id + '：老存档过了这步还补发'); old.choose('fresh');
+    for (let k = 0; k < i; k++) {old.S.done[STEPS[k].id] = 1;} old.S.at = id; must(old.cur().id === id && old.takeHelp(id) === 0, id + '：领过这步奖励的从头体验又能领');
+    must(makeStoryCore(D, {at: id, done: upto(i), helped: {zzz: 1, [id]: true}}, {}).help(id) === 0, id + '：用掉的记录读不回来');
+  }
+  let paid = 0; const p = {pay: n => {paid += n;}}, a = makeStoryCore(D, {at: 'c7e', done: upto(at('c7e'))}, p); a.scene('shop_opening'); must(paid === 800, '礼金应为 800，实发 ' + paid);
+  const b = makeStoryCore(D, JSON.parse(JSON.stringify(a.S)), p); b.choose('fresh'); b.S.at = 'c7e'; b.scene('shop_opening'); must(paid === 800, '礼金重复发了');
+  // 船票：真走一遍买票的代码
+  globalThis.addEventListener ||= () => {}; const {makeCruiseBooking} = await import('../../v2/cruise_booking.js'), core = makeStoryCore(D, {at: 'c8d', done: upto(at('c8d'))}, {});
+  let money = 300; const ctx = {story: {core}, wallet: {get money() {return money;}, spend: n => money >= n && (money -= n, true)}}, R = {st: 'dock', tk: null}, K = makeCruiseBooking(ctx, {R, now: () => 1100, save() {}});
+  must(K.buy('A', 1440 + 600).ok && money === 172, '请的是夜游，环岛票要照收'); R.tk = null;
+  must(K.buy('B', 1170).ok && money === 172 && R.tk.gift, '夜游票没免'); must(K.buy('B', 1170).reused, '有票还能再领'); R.tk = null;
+  must(K.buy('B', 1260).ok && money === 4, '第二张夜游票应照收 168');}
 const used = new Set(STEPS.flatMap(s => s.unlock || []).concat('play', 'biz')); for (const u of used) must(D.unlocks?.[u]?.s, 'story.json 的 unlocks 缺 ' + u);
 for (const u of Object.keys(D.unlocks || {})) must(D.unlocks[u].s.length <= 30, 'unlocks 太长 ' + u);
 if (bad.length) {console.error(bad.join('\n')); process.exit(1);}

@@ -172,11 +172,12 @@ export async function makeLife(ctx) {
     const rev = Math.round(BIZ_BASE[id] * (1 + lvP / 100) * (1 + stP / 100) * (1 + evP / 100));
     const k0 = stockK(id, d), craft = ctx.playLinks?.craftK?.(jobLv((BIZ_JOB[id] || [])[0]), id === 'bbq' || id === 'noodle', k0) ?? 1, k = k0 * craft; return {rev, wage, income: Math.max(0, Math.round((rev * .4 - wage) * k)), ev, evP, k: k0, craft};}
   function biz(id) {const b = BZ[id]; if (!b) return null; const st = S.biz[id], [j, jn] = BIZ_JOB[id] || [], lv = jobLv(j);
-    if (!st && !BIZ_JOB[id]) return {owned: false, canBuy: true, need: '没有，有本钱就行', level: 0, staff: []};
-    if (!st) return {owned: false, canBuy: lv >= NEED_LV, need: `${jn}打工 Lv${NEED_LV}（现在 Lv${lv}）`, level: 0, staff: []};
+    if (!st && !BIZ_JOB[id]) return {owned: false, canBuy: true, need: '没有，有本钱就行', level: 0, staff: [], aid: aid(id)};
+    if (!st) return {owned: false, canBuy: lv >= NEED_LV, need: `${jn}打工 Lv${NEED_LV}（现在 Lv${lv}）`, level: 0, staff: [], aid: aid(id)};
     const t = dayCalc(id, day());
     return {owned: true, canBuy: false, name: st.name || defName(id), level: st.level, staff: st.staff.slice(), days: Math.max(1, day() - st.since + 1), income: t.income,
       today: {t: [t.ev ? t.ev.t : '', t.k <= .97 ? '进货贵了，少赚一点' : t.k >= 1.03 ? '进货便宜，多赚一点' : '', t.craft > 1.001 ? `你的手艺 +${Math.round((t.craft - 1) * 100)}%` : ''].filter(Boolean).join(' · '), pct: t.evP, income: t.income, rev: t.rev}, reviews: st.reviews.slice()};}
+  const aid = id => S.biz[id] ? 0 : Math.min(BZ[id]?.buy || 0, ctx.story?.core?.help?.('c7c') || 0);   // 主线第七章：老沈给第一家店垫一半招牌钱，只垫一次（story_core.js 记着）
   const money = () => ctx.wallet ? ctx.wallet.money : 0;
   const pay = (n, what) => {const W = ctx.wallet; if (!W) return '钱包还没好'; if (!W.spend(n, what)) return `钱不够：${what}要 ¥${n}，手里只有 ¥${money()}`; return null;};
   // 改店名（「我的店」App 里输入框）：默认「小鹭的××店」，最多 8 个字；招牌（myshop3d.js）读 biz(id).name
@@ -185,8 +186,8 @@ export async function makeLife(ctx) {
     if ([...name].length > 8) return '店名最多 8 个字'; st.name = name; save(); emit(); toast('店名改好了', `招牌换成「${name}」`); return true;}
   function onBizBuy(id) {const b = BZ[id], s0 = biz(id); if (!b) return '没有这家店'; if (s0.owned) return '已经是你的店了';
     if (!s0.canBuy) return `还没解锁：${s0.need}`;
-    const e = pay(b.buy, `盘下${BIZ_NAME[id]}`); if (e) return e;
-    S.biz[id] = {level: 0, staff: [], since: day(), last: day(), reviews: [], earned: 0}; save(); emit(); ctx.emit && ctx.emit('biz_buy', id);
+    const h = aid(id), e = pay(b.buy - h, `盘下${BIZ_NAME[id]}${h ? ` · 老沈垫了 ¥${h}` : ''}`); if (e) return e;
+    S.biz[id] = {level: 0, staff: [], since: day(), last: day(), reviews: [], earned: 0}; save(); if (h) ctx.story.core.takeHelp('c7c'); emit(); ctx.emit && ctx.emit('biz_buy', id);
     toast(`${BIZ_NAME[id]}是你的了`, b.staff.length ? '自己先看着，装修到第 3 档再多雇人更划算 · 每天 0 点结账进钱包' : '摆在中山路 · 有人帮你看着，每天 0 点结账进钱包'); cart3D(); return true;}
   function onBizUpgrade(id) {const b = BZ[id], st = S.biz[id]; if (!st) return '先盘下这家店'; if (st.level >= b.levels.length) return '装修已经做满了';
     const u = b.levels[st.level], e = pay(u.p, `${BIZ_NAME[id]} · ${u.n}`); if (e) return e;
