@@ -467,7 +467,7 @@ uniform float uSwash,uShoreClock;
 varying vec3 vW;uniform vec4 uHoleA[32],uHoleB[32];uniform int uHoleN;uniform sampler2D tLight;uniform vec4 uLB;vec3 LM(vec3 w){vec2 q=(w.xz-uLB.xy)/uLB.zw;return texture2D(tLight,q).rgb;}uniform sampler2D tS1,tS2,t_asph,t_pave,t_grass,t_gran,t_sand,t_base,t_rock,t_wall;uniform vec3 uChunk;uniform float uNight,uSand;float gRough;vec3 gGlow;
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(dot(i,vec2(127.1,311.7)))*43758.5),b=fract(sin(dot(i+vec2(1,0),vec2(127.1,311.7)))*43758.5),c=fract(sin(dot(i+vec2(0,1),vec2(127.1,311.7)))*43758.5),d=fract(sin(dot(i+vec2(1,1),vec2(127.1,311.7)))*43758.5);return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}
 vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
-        .replace('#include <map_fragment>', `for(int i=0;i<32;i++){if(i>=uHoleN)break;vec2 d=vW.xz-uHoleA[i].xy;vec2 l=vec2(d.x*uHoleA[i].w-d.y*uHoleA[i].z,d.x*uHoleA[i].z+d.y*uHoleA[i].w);if(abs(l.x)<uHoleB[i].x&&abs(l.y)<uHoleB[i].y)discard;}   /* 地铁出入口：挖洞 */
+        .replace('#include <map_fragment>', `for(int i=0;i<32;i++){if(i>=uHoleN)break;vec2 d=vW.xz-uHoleA[i].xy;vec2 l=vec2(d.x*uHoleA[i].w-d.y*uHoleA[i].z,d.x*uHoleA[i].z+d.y*uHoleA[i].w);if(abs(l.x)<uHoleB[i].x&&abs(l.y)<uHoleB[i].y&&(uHoleB[i].z==0.||vW.y<uHoleB[i].z))discard;}   /* 地铁出入口：挖洞 */
 {vec2 su=(vW.xz-uChunk.xy)/uChunk.z;vec3 s1=texture2D(tS1,su).rgb,s2=texture2D(tS2,su).rgb;
  vec2 p=vW.xz;float broad=n2(p*.013);float big=broad*.6+n2(p*.05)*.4;
  float a=s1.r,sw=s1.g*(1.-a),gr=s1.b*(1.-a)*(1.-sw),fo=s2.r*(1.-a)*(1.-sw),sa=s2.g*(1.-a),sp=s2.b*(1.-a);
@@ -1352,6 +1352,9 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       if(c.j===0&&(c.i===-4||c.i===-3)&&W.lmk?.shapowei)d.b=d.b.filter(b=>!legacyQuay(b));
       // 原冷库、厂库两处无名底图楼由 port_works 原地复建，保留民宿及住宅。
       if(c.i===-3&&(c.j===0||c.j===1))d.b=d.b.filter(b=>b.n||!['-757.4,234.1','-756.8,263.6'].includes(b.p[0].join(',')));
+      // 钟鼓山南洞口：三栋自动楼块的地基穿入浅埋段。北口仅移开遮住方向标志的行道树。
+      if(c.i===0&&c.j===-1)d.b=d.b.filter(b=>b.n||!['6,-122.3','28.8,-136.6','29.2,-184.6'].includes(b.p[0].join(',')));
+      if(c.i===-1&&c.j===-6)d.t=d.t.filter(([x,z])=>!(x> -74&&x< -70&&z> -1300&&z< -1280));
       // 兴隆路 23 号院落。只替换落在场地内的五块无名建筑。
       if(c.j===-30&&(c.i===0||c.i===1))d.b=d.b.filter(b=>b.n||!['229.4,-7594.1','208.6,-7596','226.4,-7613.5','268,-7575.9','273.9,-7596.7'].includes(b.p[0].join(',')));
       {const ex = extraBld(c.i + '_' + c.j); if (ex.length) d.b.push(...ex);}   // 地编 12-11：补数据里缺的楼（建发国际、中航紫金）   // 地编 12-11：乱建清单删掉的假楼（细高柱子、压在水上的）

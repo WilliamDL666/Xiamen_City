@@ -1,4 +1,5 @@
 // 厦大（建南楼群、上弦场看台、嘉庚楼群——Blender 嘉庚建筑模型）和鼓浪屿（日光岩、郑成功像、龙头路）——旧版手工内容按真实坐标摆
+import {makeZhongguTunnel} from './zhonggu_tunnel.js?v=974';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 export async function makeLandmarks2(ctx) {
@@ -205,7 +206,9 @@ export async function makeLandmarks2(ctx) {
   {const conc = '#c9c5bd', dark = new THREE.MeshBasicMaterial({color: '#0b0c0e'}), lampM = new THREE.MeshStandardMaterial({color: '#fff3d0', emissive: '#ffcf7a', emissiveIntensity: .4});
     ctx.onTod.push(t => {lampM.emissiveIntensity = .4 + t.night * 2;});
     const darkG = [], lampG = [];
+    ctx.zhonggu=makeZhongguTunnel(ctx);
     for (const [x, z, a, w] of W.portals || []) {
+      if(ctx.zhonggu.mouth(x,z))continue;
       const y = ground(x, z), t = M(x, y, z, a), add = (geo, lx, ly, lz, c = conc) => push(geo, c, t.clone().multiply(M(lx, ly, lz)));
       const hw = w / 2;
       add(new THREE.BoxGeometry(2.2, 8.5, 1.6), -hw - 1.1, 4.25, 0); add(new THREE.BoxGeometry(2.2, 8.5, 1.6), hw + 1.1, 4.25, 0);

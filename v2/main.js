@@ -385,6 +385,8 @@ seaMat.onBeforeCompile=function(s,r) {
   s.uniforms.uHull=hullAxis;
   s.fragmentShader='uniform vec4 uHull;\n'+s.fragmentShader.replace('#include <clipping_planes_fragment>',`
     #include <clipping_planes_fragment>
+    // 钟鼓山内陆地下段，海平面不可切穿洞身
+    if(vW.x> -124. && vW.x<111. && vW.z> -1286. && vW.z< -68.)discard;
     vec2 rel=vW.xz-uHull.xy;
     vec2 ship=vec2(dot(rel,vec2(uHull.w,-uHull.z)),dot(rel,uHull.zw));
     if(abs(ship.x)<2.505&&ship.y> -5.67&&ship.y<4.92)discard;
@@ -534,7 +536,7 @@ function addColl(o) {
 // 手工地标的碰撞体不许挡车道：还有车道点落在里面的，绕中心往里收（每次 4%，最多收到 70%），让开为止
 try {
   const st = await (ctx.streetData || fetch('data/street.json').then(r => r.json())), LP = [];
-  for (const ln of st.lanes) for (const q of ln.p) LP.push(q[0], q[1]);
+  for (const ln of st.lanes) if(!ln.tunnel) for (const q of ln.p) LP.push(q[0], q[1]);
   const pipC = (p, x, z) => {let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) {const [xi, zi] = p[i], [xj, zj] = p[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c;} return c;};
   const LG = new Map(); for (let i = 0; i < LP.length; i += 2) {const k = Math.floor(LP[i] / 32) + ',' + Math.floor(LP[i + 1] / 32); let a = LG.get(k); if (!a) LG.set(k, a = []); a.push(LP[i], LP[i + 1]);}   // 加载提速：车道点按 32 米分桶，只查碰撞体附近那几桶（原来每个碰撞体都扫一遍全部 34 万个点，约 5 秒；结果不变）
   const lanesIn = (p, bb) => {for (let a = Math.floor(bb[0] / 32); a <= Math.floor(bb[2] / 32); a++) for (let b = Math.floor(bb[1] / 32); b <= Math.floor(bb[3] / 32); b++) {const L = LG.get(a + ',' + b); if (!L) continue;
@@ -587,6 +589,8 @@ function blocked(x, z, y, noObs) {
 const inHole = (x, z) => {for (const h of ctx.groundHoles || []) {const dx = x - h.x, dz = z - h.z; if (Math.abs(dx) > 9 || Math.abs(dz) > 9) continue; const a = dx * h.c - dz * h.s, b = dx * h.s + dz * h.c; if (Math.abs(a) < h.hw && Math.abs(b) < h.hl) return true;} return false;};
 // 能站的高度：地形（海里不行）、桥面、商场楼层等由地标模块登记的面
 function floorAt(x, z, yNow) {
+  const bore=ctx.zhonggu?.floor(x,z,yNow);
+  if(bore!=null)return bore;
   let best = -1e9;
   for (const s of ctx.surfaces) {const h = s(x, z, yNow); if (h !== null && h !== undefined && h <= yNow + .7 && h > best) best = h;}
   const g = ground(x, z);
@@ -632,12 +636,23 @@ function setMode(m) {
   // 下车：人站在车旁边
   if (prev === 'drive' && m !== 'drive') {
     const S = drive.S; drive.stop(true); P.x = S.x; P.z = S.z; P.y = S.y; P.yaw = S.yaw;     // 车停在原地，走回来按 F 还能开
+    if (m === 'walk' && ctx.zhonggu?.floor(S.x,S.z,S.y)!=null) {
+      camera.fov=70; camera.updateProjectionMatrix();
+      for(const side of [2.05,-2.05]){
+        const x=S.x+Math.cos(S.yaw)*side,z=S.z-Math.sin(S.yaw)*side;
+        const y=ctx.zhonggu.floor(x,z,S.y);
+        if(y!=null&&!blocked(x,z,y+.5)){
+          Object.assign(P,{x,z,y,air:false,vy:0,pitch:0});break;
+        }
+      }
+      return;
+    }
     if (m === 'walk') {camera.fov = 70; camera.updateProjectionMatrix(); walkAt(S.x + Math.cos(S.yaw) * 2.6, S.z - Math.sin(S.yaw) * 2.6, S.yaw); return;}
   }
   if (m === 'drive') {
     camera.fov = 62; document.exitPointerLock?.();
     const src = prev === 'walk' ? [P.x, P.z] : [controls.target.x, controls.target.z];
-    drive.start(src[0], src[1]); drive.camera(camera, 0, true); camera.updateProjectionMatrix();
+    drive.start(src[0], src[1],prev==='walk'?P.y:undefined); drive.camera(camera, 0, true); camera.updateProjectionMatrix();
     if (!compact) toast(veh === 'bike' ? '骑电动车' : '开车', veh === 'bike' ? 'WASD 骑 · Tab 手机接外卖单 · R 回到路上' : 'WASD / 方向键 · 路边有人招手就停车按 F · Tab 上线接网约车单 · 卡住按 R 回车道');
     return;
   }
@@ -685,7 +700,7 @@ addEventListener('keydown', e => {
   else if (e.code === 'Digit2') setMode('walk');
   else if (e.code === 'Digit3') {if (!(garage && garage.pressDrive())) setMode('drive');}   // 步行时：叫车到路边 + 走过去上车
   else if (e.code === 'Digit4') setMode('bike');
-  else if (e.code === 'KeyR' && mode === 'drive') {drive.placeOnRoad(drive.S.x, drive.S.z); drive.unstick && drive.unstick(true); drive.camera(camera, 0, true); toast('回到最近的车道', '车停稳了，接着开');}   // 玩法设计 12-03：放到车道上要是正好压着车 / 护栏，再挪到旁边空的地方
+  else if (e.code === 'KeyR' && mode === 'drive') {drive.placeOnRoad(drive.S.x, drive.S.z,drive.S.y); drive.unstick && drive.unstick(true); drive.camera(camera, 0, true); toast('回到最近的车道', '车停稳了，接着开');}   // 玩法设计 12-03：放到车道上要是正好压着车 / 护栏，再挪到旁边空的地方
   else if (e.code === 'KeyJ' && ctx.phoneUI) {ctx.phoneUI.toggle(true); ctx.phoneUI.page = 'task'; ctx.phoneUI.render();}   // 任务列表
   else if (e.code === 'KeyT') guide.next();
   else if (e.code === 'KeyG') guide.toggle();

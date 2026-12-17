@@ -103,6 +103,8 @@ export async function makeDrive(ctx) {
   const S = {x: 0, z: 0, y: 0, yaw: 0, v: 0, steer: 0, vy: 0, pitch: 0, roll: 0, on: false};
   // 落在哪层：地面（海里不行）或者桥面，取不高于当前 + 1.2 米的最高那层
   function floor(x, z, yNow) {
+    const bore=ctx.zhonggu?.floor(x,z,yNow);
+    if(bore!=null)return bore;
     let best = -1e9;
     for (const f of ctx.surfaces) {const h = f(x, z, yNow + .5); if (h !== null && h !== undefined && h <= yNow + 1.2 && h > best) best = h;}
     const g = ground(x, z);
@@ -110,11 +112,13 @@ export async function makeDrive(ctx) {
     return best;
   }
   // 找最近的车道放车
-  function placeOnRoad(x, z) {
+  function placeOnRoad(x, z, height) {
+    const underground=ctx.zhonggu?.floor(x,z,height)!=null;
     const L = ctx.street?.ST?.lanes || [];
     let bd = 1e18, bp = [x, z], ba = 0;
-    for (const l of L) for (let k = 0; k < l.p.length - 1; k += 1) {const [px, pz] = l.p[k], d = (px - x) ** 2 + (pz - z) ** 2; if (d < bd) {bd = d; bp = [px, pz]; const q = l.p[k + 1]; ba = Math.atan2(q[0] - px, q[1] - pz);}}
+    for (const l of L) if(!!l.tunnel===underground) for (let k = 0; k < l.p.length - 1; k += 1) {const [px, pz] = l.p[k], d = (px - x) ** 2 + (pz - z) ** 2; if (d < bd) {bd = d; bp = [px, pz]; const q = l.p[k + 1]; ba = Math.atan2(q[0] - px, q[1] - pz);}}
     S.x = bp[0]; S.z = bp[1]; S.yaw = ba; S.v = 0; S.steer = 0; S.vy = 0;
+    if(underground){S.y=ctx.zhonggu.locate(S.x,S.z)?.y??height;return;}
     let y = -1e9; for (const f of ctx.surfaces) {const h = f(S.x, S.z, ground(S.x, S.z) + 2); if (h !== null && h !== undefined && h > y) y = h;}
     S.y = Math.max(y, ground(S.x, S.z));
   }
@@ -143,9 +147,10 @@ export async function makeDrive(ctx) {
     }
     if(firstPoint)return record(...firstPoint);
     const R = L + 1, x0 = x - R, x1 = x + R, z0 = z - R, z1 = z + R;
-    if (ctx.collIn && ctx.collIn(x0, z0, x1, z1, o => {if (o.y0 !== undefined && (y + .5 > o.y1 || y + 1.6 < o.y0)) return false; for (const [px, pz] of o.p) if (px > x0 && px < x1 && pz > z0 && pz < z1 && inBox(px, pz, 0)) return record(px,pz); return false;})) {lastHit = 'bld'; return true;}
+    const inTunnel=ctx.zhonggu?.floor(x,z,y)!=null;
+    if (!inTunnel && ctx.collIn && ctx.collIn(x0, z0, x1, z1, o => {if (o.y0 !== undefined && (y + .5 > o.y1 || y + 1.6 < o.y0)) return false; for (const [px, pz] of o.p) if (px > x0 && px < x1 && pz > z0 && pz < z1 && inBox(px, pz, 0)) return record(px,pz); return false;})) {lastHit = 'bld'; return true;}
     const cs = corners(x, z, yaw, L, Wd);
-    if (ctx.railBox && ctx.railBox([cs[0], cs[1], cs[3], cs[2]], y + .3)) {
+    if (!inTunnel && ctx.railBox && ctx.railBox([cs[0], cs[1], cs[3], cs[2]], y + .3)) {
       lastHit='rail';
       if(swept&&!probe){
         // 将护栏命中的车体分成障碍可能接触的六段，区别蹭门和正撞。
@@ -159,10 +164,10 @@ export async function makeDrive(ctx) {
     // 小障碍（路灯、树干、站牌……）登记时没有高度：底座按它所在位置的地面算，只有车身高度和它重叠（底座下 1.5 米 ~ 底座上 3.5 米）才算撞上，
     // 这样桥上的车不会被桥下的路灯、树卡住（桥面一般比下面的路高 4.5 米以上）；护栏走上面的 railBox，不受影响
     const sturdy = !probe && veh === 'car' && ctx.carFx && ctx.carFx().sturdy;   // 硬派越野（玩法设计 2026-11-30）：1.2 米以下的矮街具（垃圾桶、路桩、长椅、消防栓）直接压过去
-    if (ctx.obsIn && ctx.obsIn(x0, z0, x1, z1, (ox, oz, r, h) => {if (sturdy && (h ?? 6) < 1.2) return false; const gb = ground(ox, oz); return y > gb - 1.5 && y < gb + 3.5 && inBox(ox, oz, r)&&record(ox,oz);})) {lastHit = 'obs'; return true;}
+    if (!inTunnel && ctx.obsIn && ctx.obsIn(x0, z0, x1, z1, (ox, oz, r, h) => {if (sturdy && (h ?? 6) < 1.2) return false; const gb = ground(ox, oz); return y > gb - 1.5 && y < gb + 3.5 && inBox(ox, oz, r)&&record(ox,oz);})) {lastHit = 'obs'; return true;}
     const T = ctx.traffic;
     if (T) for (const t of T.cars) {
-      if (Math.abs(t.x - x) > 9 || Math.abs(t.z - z) > 9) continue;
+      if (Math.abs(t.x - x) > 9 || Math.abs(t.z - z) > 9 || Math.abs((t.y??y)-y)>2.3) continue;
       const hl = ((T.CLEN && T.CLEN[t.t]) || 3.3) / 2 - .8, ts = Math.sin(t.yaw), tc = Math.cos(t.yaw);
       for (const k of [-1, 0, 1]) if (inBox(t.x + ts * hl * k, t.z + tc * hl * k, .85)) {lastHit='car';record(t.x+ts*hl*k,t.z+tc*hl*k,(t.v||0)*(ts*s+tc*c)); if (!probe&&swept) t.v=0;return true;}
     }
@@ -339,11 +344,13 @@ export async function makeDrive(ctx) {
     const far = veh==='car'?1.04:1;
     const s = Math.sin(S.yaw), c = Math.cos(S.yaw), back = (V.back + Math.abs(S.v) * .12) * far * zoomK, upH = (V.up + Math.abs(S.v) * .04) * (veh==='car'?1.21:1) * zoomK;
     const want = new V3(S.x - s * back, S.y + upH, S.z - c * back);
-    const gw = ground(want.x, want.z); if (want.y < gw + 1.2) want.y = gw + 1.2;
+    const tube=ctx.zhonggu?.floor(S.x,S.z,S.y)!=null;
+    const gw = ctx.zhonggu?.floor(want.x,want.z,S.y) ?? (tube?S.y:ground(want.x,want.z));
+    if(tube)want.y=Math.min(want.y,gw+4); if (want.y < gw + 1.2) want.y = gw + 1.2;
     // 车和镜头之间被楼挡住：把镜头拉近。拉近要快、退回要慢，而且平滑着走，不再一帧瞬移（以前碰到护栏就闪一下）
     {const hx = S.x, hy = S.y + 1.6, hz = S.z, bl = ctx.camBlocked || ctx.blockedB || ctx.blocked; let kT = 1;
       for (let t = .2; t <= 1.001; t += .1) {const px = hx + (want.x - hx) * t, py = hy + (want.y - hy) * t, pz = hz + (want.z - hz) * t;
-        if (bl(px, pz, py)) {kT = Math.max(.15, t - .14); break;}}
+        if ((tube&&ctx.zhonggu.locate(px,pz)&&ctx.zhonggu.floor(px,pz,S.y)==null)||bl(px, pz, py)) {kT = Math.max(.15, t - .14); break;}}
       if (first || kT<camK) camK = kT; else camK += (kT - camK) * Math.min(1, dt * (kT < camK ? 10 : 2.5));
       if (camK < .999) want.set(hx + (want.x - hx) * camK, hy + (want.y - hy) * camK + (1 - camK) * 1.2, hz + (want.z - hz) * camK);}
     if (first || camK<.99) camPos.copy(want); else camPos.lerp(want,1-Math.exp(-dt*9));
@@ -354,7 +361,7 @@ export async function makeDrive(ctx) {
   return {
     racePose(dt,brake){inside(false);if(driver)driver.visible=true;service.step(dt,true);finish.update(dt,brake,S.steer);pose(dt)},
     S, car, bike, dressDriver, update, camera, zoom, cycleCam, unstick, get carModelId() {return mdl?.vehicleId || 'mint';}, get camMode() {return CAMS[camMode];}, placeOnRoad, setVehicle, setCarModel, flashLights, hit, get lastHit() {return lastHit;}, get vehicle() {return veh;}, get parked() {return parked;},
-    start(x, z) {placeOnRoad(x, z); S.on = true; parked = false; vis(); update(0, {}); },
+    start(x, z, height) {placeOnRoad(x, z, height); S.on = true; parked = false; vis(); update(0, {}); },
     resume() {S.on = true; parked = false; S.v = 0; vis(); update(0, {});},             // 停在路边的车直接开走（上车动画之后）
     park(v = true) {parked = v; if (v) {S.on = false; S.v = 0;} vis(); if (v) update(0, {});},   // 车停着（人下车了 / 叫车到路边）
     stop(keep) {S.on = false; parked = !!keep; vis();},

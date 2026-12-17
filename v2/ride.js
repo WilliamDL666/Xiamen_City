@@ -60,7 +60,7 @@ export function makeRide(ctx) {
   // ---------------- 车道网 + A* ----------------
   // 车道数据里一条车道往往是一整条路（过路口不断开），首尾相接接不上。所以按「车道上的点」建网：
   // 沿车道往前走；在任何一点都能换到 6 米内的另一条同向/横向车道上（路口转弯、并线），不能换到对向车道（不逆行、不掉头）
-  const LN = ST.lanes.map(l => {const p = l.p, L = [0]; for (let k = 1; k < p.length; k++) L.push(L[k - 1] + Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1])); return {p, L, len: L[L.length - 1]};});
+  const LN = ST.lanes.map(l => {const p = l.p, L = [0]; for (let k = 1; k < p.length; k++) L.push(L[k - 1] + Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1])); return {p, L, len: L[L.length - 1], tunnel:l.tunnel};});
   let NN = 0; const OFF = LN.map(l => {const o = NN; NN += l.p.length; return o;});
   const PX = new Float32Array(NN), PZ = new Float32Array(NN), DX = new Float32Array(NN), DZ = new Float32Array(NN), LI = new Int32Array(NN), LAST = new Uint8Array(NN);
   LN.forEach((l, i) => l.p.forEach(([x, z], k) => {
@@ -69,11 +69,11 @@ export function makeRide(ctx) {
   }));
   const CG = new Map(), ck = (x, z) => Math.floor(x / 8) * 100003 + Math.floor(z / 8);
   for (let id = 0; id < NN; id++) {const key = ck(PX[id], PZ[id]); let a = CG.get(key); if (!a) CG.set(key, a = []); a.push(id);}
-  function nearestNode(x, z, yaw, R = 60) {
+  function nearestNode(x, z, yaw, R = 60, tube = false) {
     let best = -1, bd = 1e9; const r = Math.ceil(R / 8), cx = Math.floor(x / 8), cz = Math.floor(z / 8), sy = yaw === undefined ? 0 : Math.sin(yaw), cy = yaw === undefined ? 0 : Math.cos(yaw);
     for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) {
       const l = CG.get((cx + a) * 100003 + (cz + b)); if (!l) continue;
-      for (const id of l) {let d = Math.hypot(PX[id] - x, PZ[id] - z); if (d > R) continue;
+      for (const id of l) {if(!!LN[LI[id]].tunnel!==tube)continue;let d = Math.hypot(PX[id] - x, PZ[id] - z); if (d > R) continue;
         if (yaw !== undefined) {const c = DX[id] * sy + DZ[id] * cy; if (c < .3) continue; d -= c * 4;}
         if (d < bd) {bd = d; best = id;}}
     }
@@ -81,7 +81,8 @@ export function makeRide(ctx) {
   }
   const G_ = new Float32Array(NN), FR = new Int32Array(NN), CL = new Uint8Array(NN), TR = new Array(NN);
   function findRoute(fx, fz, fyaw, tx, tz) {
-    const A = nearestNode(fx, fz, fyaw, 40), B = nearestNode(tx, tz, undefined, 250);
+    const inTube=drive.S.on&&Math.hypot(fx-drive.S.x,fz-drive.S.z)<4&&ctx.zhonggu?.floor(fx,fz,drive.S.y)!=null;
+    const A = nearestNode(fx, fz, fyaw, 40,inTube), B = nearestNode(tx, tz, undefined, 250);
     if (A < 0 || B < 0) return null;
     const bx = PX[B], bz = PZ[B];
     G_.fill(Infinity); FR.fill(-1); CL.fill(0);
@@ -105,6 +106,10 @@ export function makeRide(ctx) {
           for (const v of l) {
             if (LI[v] === LI[u]) continue;
             const ddx = PX[v] - PX[u], ddz = PZ[v] - PZ[u], d = Math.hypot(ddx, ddz); if (d > RR) continue;
+            // 地下不能转上山路，仅在同向进出口接入地面。
+            if(LN[LI[v]].tunnel!==LN[LI[u]].tunnel){
+              if(d>4||!LAST[u]||v!==OFF[LI[v]])continue;
+            }
             if (DX[u] * DX[v] + DZ[u] * DZ[v] < -.35) continue;
             if (d > 6 && (ddx * DX[u] + ddz * DZ[u]) < -2) continue;          // 远一点的换道只能往前接，不往回跳
             a0.push(v, d + 4);
@@ -116,7 +121,7 @@ export function makeRide(ctx) {
     }
     if (!ok) return null;
     const ids = []; for (let c = B; c !== -1; c = FR[c]) ids.push(c); ids.reverse();
-    const pts = []; for (const id of ids) {const last = pts[pts.length - 1]; if (!last || Math.hypot(PX[id] - last[0], PZ[id] - last[1]) > .5) pts.push([PX[id], PZ[id]]);}
+    const pts = []; for (const id of ids) {const last = pts[pts.length - 1]; if (!last || Math.hypot(PX[id] - last[0], PZ[id] - last[1]) > .5) pts.push(LN[LI[id]].tunnel?[PX[id],PZ[id],ctx.zhonggu.locate(PX[id],PZ[id])?.y]:[PX[id],PZ[id]]);}
     if (pts.length < 2) pts.push([bx + .1, bz]);
     let len = 0; for (let k = 1; k < pts.length; k++) len += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
     return {pts, len, end: [bx, bz], dir: [DX[B], DZ[B]]};
@@ -141,7 +146,7 @@ export function makeRide(ctx) {
     const pos = []; let acc = 0;
     for (let k = Math.max(0, from); k + 1 < pts.length && acc < 420; k++) {
       const [ax, az] = pts[k], [bx, bz] = pts[k + 1], L = Math.hypot(bx - ax, bz - az); if (L < .05) continue; acc += L;
-      const nx = -(bz - az) / L * .7, nz = (bx - ax) / L * .7, ya = ground(ax, az) + .12, yb = ground(bx, bz) + .12;
+      const nx = -(bz - az) / L * .7, nz = (bx - ax) / L * .7, ya = (pts[k][2]??ground(ax, az)) + .12, yb = (pts[k+1][2]??ground(bx, bz)) + .12;
       pos.push(ax + nx, ya, az + nz, bx + nx, yb, bz + nz, bx - nx, yb, bz - nz, ax + nx, ya, az + nz, bx - nx, yb, bz - nz, ax - nx, ya, az - nz);
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

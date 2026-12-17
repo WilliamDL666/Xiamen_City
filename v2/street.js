@@ -211,7 +211,8 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
     const m = new THREE.Mesh(mergeGeometries(gs), CARG.sedan.mat); m.castShadow = true; m.receiveShadow = true; return [m];
   }
   // 车流：车道线首尾相接成网；只在镜头附近放车
-  const LN = ST.lanes.map(l => {const p = l.p, L = [0]; for (let k = 1; k < p.length; k++) L.push(L[k - 1] + Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1])); return {p, L, len: L[L.length - 1], v: l.v, cars: []};});
+  ctx.zhonggu?.connect(ST.lanes);
+  const LN = ST.lanes.map(l => {const p = l.p, L = [0]; for (let k = 1; k < p.length; k++) L.push(L[k - 1] + Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1])); return {p, L, len: L[L.length - 1], v: l.v, tunnel:l.tunnel, cars: []};});
   const startH = new Map();
   const hk = (x, z) => Math.round(x / 8) + ',' + Math.round(z / 8);
   LN.forEach((l, i) => {const [x, z] = l.p[0]; const k = hk(x, z); if (!startH.has(k)) startH.set(k, []); startH.get(k).push(i);});
@@ -328,7 +329,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
       let da = a - c.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); c.yaw += da * Math.min(1, dt * 6);
       c.x = x; c.z = z;
       if(ctx.cityRace?.closed(x,z))continue;
-      const y = ground(x, z);
+      const y = c.y = (c.l.tunnel?ctx.zhonggu.locate(x,z)?.y:null)??ground(x,z);
       mm.compose(pv.set(x, y, z), q4.setFromEuler(e3.set(0, c.yaw, 0)), one);
       if (SCAR.has(c.t)) {SCAR.put(c, x, y, z); continue;}   // 新街车模型自己带车灯（夜里亮），不用下面的灯块
       carMesh[c.t].setMatrixAt(cnt[c.t]++, mm);
@@ -644,7 +645,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   // 车道（掉头口、匝道、路口转弯道）从护栏上穿过去的地方：护栏断开——那几节和前后 3 米内的都拿掉，正常沿车道开不会撞
   {
     const dead = new Set();
-    for (const l of ST.lanes || []) for (let k = 0; k + 1 < l.p.length; k++) {
+    for (const l of ST.lanes || []) if(!l.tunnel) for (let k = 0; k + 1 < l.p.length; k++) {
       const [x, z] = l.p[k], [x2, z2] = l.p[k + 1], s = Math.atan2(x2 - x, z2 - z), sn = Math.sin(s), cs = Math.cos(s), y = ground(x, z) + .3;
       for (let t = 0; t < 1; t += .5) {const px = x + (x2 - x) * t, pz = z + (z2 - z) * t;
         railBox([[2.3, 1.05], [2.3, -1.05], [-2.3, -1.05], [-2.3, 1.05]].map(([f, r]) => [px + sn * f + cs * r, pz + cs * f - sn * r]), y, dead);}
