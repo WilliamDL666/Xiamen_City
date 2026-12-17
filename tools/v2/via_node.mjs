@@ -8,7 +8,7 @@ const G = W.grid, GI = new Int16Array(fs.readFileSync(new URL('../../v2/data/' +
 const ground = (x, z) => {const i = (x - G.x0) / G.cell, j = (z - G.z0) / G.cell, i0 = Math.max(0, Math.min(G.nx - 2, Math.floor(i))), j0 = Math.max(0, Math.min(G.nz - 2, Math.floor(j))), a = Math.min(1, Math.max(0, i - i0)), b = Math.min(1, Math.max(0, j - j0)), k = j0 * G.nx + i0;
   return GH[k] * (1 - a) * (1 - b) + GH[k + 1] * a * (1 - b) + GH[k + G.nx] * (1 - a) * b + GH[k + G.nx + 1] * a * b;};
 const t0 = Date.now();
-const r = viaductCore({W, META, DESIGN: new Map((DES.roads || []).map(q => [q.id, q])), NOISE, ground, Q: process.argv[2] || ''});
+const r = viaductCore({W, SMOOTH: R('deck_smooth.json'), META, DESIGN: new Map((DES.roads || []).map(q => [q.id, q])), NOISE, ground, Q: process.argv[2] || ''});
 const {OVL, conv, ...st} = r.ST; console.log('conv', JSON.stringify((conv || []).slice(-6))); console.log('ms', Date.now() - t0, JSON.stringify(st));
 console.log('tris top', r.top.length / 9, 'side', r.side.length / 9, 'rail segs', r.BC.length, 'piers', r.piers.length, 'gore', r.GORE.length, 'bad', r.BAD.length);
 const nm = i => {const w = r.ways[i]; return (w.m.nm || w.m.hw) + '#' + w.m.id;};

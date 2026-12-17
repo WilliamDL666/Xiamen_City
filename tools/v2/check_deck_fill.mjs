@@ -15,7 +15,7 @@ function ground(x, z) {
     n = a + b * G.nx;
   return H[n] * 0.1 || 0;
 }
-const run = (Q) => viaductCore({ W, META, DESIGN: new Map(DES.roads.map((d) => [d.id, d])), NOISE, ground, Q });
+const run = (Q) => viaductCore({ W, SMOOTH: R('deck_smooth.json'), META, DESIGN: new Map(DES.roads.map((d) => [d.id, d])), NOISE, ground, Q });
 
 import assert from 'node:assert/strict';
 const r = run(''),

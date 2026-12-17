@@ -14,7 +14,7 @@
 //   ⑤ 标线一个函数画：落在主线（锁成同高时的「主」那条）路面里的不画；外面接着别的桥面的那条边线画成虚线
 //   ⑥ 碰撞（能开的面、护栏）用同一套桥面带
 // 这个文件不用 three.js，只出数据（顶点数组、护栏线、碰撞段），v2/viaduct.js 负责建网格；tools/v2/via_node.mjs 能在 node 里直接跑这一段调参
-export function viaductCore({W, META, DESIGN, NOISE, ground, Q = ''}) {
+export function viaductCore({W, META, DESIGN, NOISE, ground, Q = '', SMOOTH = null}) {
   const G0 = (x, z) => Math.max(ground(x, z), 0);
   const ST = {};   // 统计
   const CLR = 7, CL1 = 7.05,   // CLR：不相干的两层交叉，上层桥面比下层高 7 米（任务书要 ≥ 6.3；按 6.3 求解时卡在冲突处的反而更低，普查 a2 变多）
@@ -40,6 +40,8 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = ''}) {
   W.decks.forEach((d, i) => {if (lowFoot[i]) return; const noise = NOISE[oldIndex++]; if (d.trail) return;
     // 四十四桥等六段专门按海面重绘，沿用上方原序号，后面桥梁的消噪数据不变。
     if(W.lmk?.shuzhuang && d.k==='foot' && d.p.every(([x,z])=>x>=-2621&&x<=-2584&&z>=89&&z<=243)) return;
+    // 32 米长、落差 12 米的断头短支路：端点离 BRT 不到 3 米被并在一起，把 BRT 桥面拽进地里两米。竖曲线这套不建它
+    if (SMOOTH && !/oldsmooth/.test(Q) && (META[i] || {}).id === 895819320) return;
     const D = DESIGN.get((META[i] || {}).id), P = D ? D.p : d.p;
     ways.push({p: P.map(q => [q[0], q[1]]), yr: P.map(q => q[2]), w: d.w, layer: +d.layer || 1, main: d.k === 'main', foot: d.k === 'foot', lanes: d.lanes, di: i, noise, m: META[i] || {}, des: D || null});});
   ways.forEach((w, i) => {w.i = i;});
@@ -99,6 +101,12 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = ''}) {
     p.n = n; NW[n].add(w); HR[n] = Math.max(HR[n], p.yr - NG[n]);}
   const NN = NX.length; ST.nodes = NN; ST.junctions = NW.filter(s => s.size > 1).length;
   const interior = (w, n) => w.pts[0].n !== n && w.pts[w.pts.length - 1].n !== n;
+  // 平面走向理顺（地编 12-18）：上面把接头硬并到一点，会拐出小 Z 字；离线算好每个节点挪到哪（同一份 deck_smooth.json），这里换上，再重算法线、弧长
+  const SM = SMOOTH && !/oldsmooth/.test(Q) && (SMOOTH.solve || (SMOOTH.x && SMOOTH.n === NN && SMOOTH.h === nodeHash(NX, NZ))) ? SMOOTH : null; if (SMOOTH && !SM && !/oldsmooth/.test(Q)) console.warn('高架顺滑数据过期，没用上：重跑 tools/v2/deck_smooth.mjs');
+  if (SM) {if (SM.solve) SM.plan({NN, NX, NZ, NW, PINH: HR, car, brt, isLink}); else for (let n = 0; n < NN; n++) {NX[n] += SM.x[n] / 1000; NZ[n] += SM.z[n] / 1000;}
+    for (let n = 0; n < NN; n++) NG[n] = G0(NX[n], NZ[n]);
+    for (const w of car) {const P = w.pts; P.forEach((p, k) => {p.x = NX[p.n]; p.z = NZ[p.n]; p.s = k ? P[k - 1].s + Math.hypot(p.x - P[k - 1].x, p.z - P[k - 1].z) : 0;}); w.len = P[P.length - 1].s;
+      P.forEach((p, k) => {let a = k, c = k; while (a > 0 && p.s - P[a].s < .5) a--; while (c < P.length - 1 && P[c].s - p.s < .5) c++; const dx = P[c].x - P[a].x, dz = P[c].z - P[a].z, l = Math.hypot(dx, dz); if (l > .01) {p.nx = -dz / l; p.nz = dx / l;}});}}
   // 车行桥面线段网格（找平面叠着的、导流区、护栏判断都用）
   const SG = new Map(); for (const w of car) for (let k = 0; k + 1 < w.pts.length; k++) {const a = w.pts[k], b = w.pts[k + 1]; gridAdd(SG, a.x, a.z, b.x, b.z, w.w / 2 + 2, [w, k]);}
   const prj = (w, k, x, z) => {const a = w.pts[k], b = w.pts[k + 1], dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz || 1e-9, t0 = ((x - a.x) * dx + (z - a.z) * dz) / L2, t = Math.max(0, Math.min(1, t0)), L = Math.sqrt(L2);
@@ -218,6 +226,8 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = ''}) {
     for (const cp of [.0695, .0695, .08, .08]) {const D = Y.slice(); env2(D, false, cp); for (let n = 0; n < NN; n++) if (!FX[n]) Y[n] = Math.min(Y[n], D[n]);
       const Uu = Y.slice(); env2(Uu, true, cp); for (let n = 0; n < NN; n++) if (!FX[n]) Y[n] = Math.max(Y[n], Uu[n]); slaveCopy();}}
   ST.iters = it; if (/dbgconv/.test(Q)) {const dn = n => ({n, x: +NX[n].toFixed(1), z: +NZ[n].toFixed(1), ways: [...NW[n]].map(w => w.i + ":" + (w.m.nm || w.m.hw)), slave: SLAVE.has(n) ? SLAVE.get(n).B.i : null, pinby: PINBY.has(n) ? [PINBY.get(n), [...NW[PINBY.get(n)]].map(w => w.i)] : null, hr: +HR[n].toFixed(2), ng: +NG[n].toFixed(2), y: +Y[n].toFixed(2), T: +T[n].toFixed(2), pin: PIN[n]}); ST.dbg = (Q.match(/dbgn=([\d,]+)/) || [0, ""])[1].split(",").filter(Boolean).map(Number).map(dn);}
+  // 竖曲线（地编 12-18）：上面只限坡度、不管坡度变化，接点处会折。离线算好每个节点的高度（tools/v2/deck_smooth.mjs → data/deck_smooth.json），这里换上；?oldsmooth 不换
+  if (SM) {if (SM.solve) SM.solve({NN, Y, NX, NZ, NG, NW, PIN, FIX, HCLB, SLAVE, SEP, car, CLR, ADJ, interior, VK, HR}); else {let v = 0; for (let n = 0; n < NN; n++) {v += SM.y[n]; Y[n] = Math.max(v / 1000, NG[n] + .02);}} ST.smooth = NN;}
   for (const w of car) for (const p of w.pts) p.y = Y[p.n];
   // 残留：交叉净空不够、平面叠着又不同高的（统计用，普查脚本另外量）
   {let cr = 0, ovl = 0; for (const s of SEP) if (Y[s.n] - yOn(s.B, s.kb, s.t, Y) < CLR - .3) cr++; ST.sepBad = cr;
@@ -506,6 +516,8 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = ''}) {
 // 栈道和车行桥源数据的宽度不同。栈道按观景需求加宽后，重新核对桥下净空。
 // 只调整压在栈道范围内的桥墩。中心在通道内时，用横跨两侧的门架托回原桥面。
 // 柱在边缘相切时只将盖梁随柱横移，避免两根立柱挤到同一侧。
+// deck_smooth.json：{n: 节点数, h: 原始坐标校验, x/z: [平面挪动，毫米], y: [高度，毫米，差分存]}，按节点顺序。桥面数据换过（校验对不上）就整份不用
+export const nodeHash = (NX, NZ) => {let h = 0; for (let n = 0; n < NX.length; n++) h = (Math.imul(h, 31) + Math.round(NX[n] * 2) * 7 + Math.round(NZ[n] * 2)) | 0; return h;};
 export function clearPierWalks(piers,ways){
   const paths=ways.filter(w=>w.yanwu);
   if(!paths.length)return;

@@ -3,7 +3,7 @@ import fs from 'fs';
 import {viaductCore} from '../../v2/viaduct_core.js';
 const tag = process.argv[2] || 'after', R = p => JSON.parse(fs.readFileSync(new URL('../../v2/data/' + p, import.meta.url))), W = R('world.json'), G = W.grid, H = new Int16Array(fs.readFileSync(new URL('../../v2/data/' + G.bin, import.meta.url)).buffer.slice(0)), ST = R('street.json');
 const ground = (x, z) => {const i = (x - G.x0) / G.cell, j = (z - G.z0) / G.cell, a0 = Math.max(0, Math.min(G.nx - 2, Math.floor(i))), b0 = Math.max(0, Math.min(G.nz - 2, Math.floor(j))), a = Math.min(1, Math.max(0, i - a0)), b = Math.min(1, Math.max(0, j - b0)), k = b0 * G.nx + a0; return ((H[k] * (1 - a) + H[k + 1] * a) * (1 - b) + (H[k + G.nx] * (1 - a) + H[k + G.nx + 1] * a) * b) / 10;};
-const r = viaductCore({W, META: R('deck_meta.json'), DESIGN: new Map((R('viaduct_design.json').roads || []).map(q => [q.id, q])), NOISE: R('deck_noise.json'), ground, Q: process.argv[3] || ''});
+const r = viaductCore({W, SMOOTH: R('deck_smooth.json'), META: R('deck_meta.json'), DESIGN: new Map((R('viaduct_design.json').roads || []).map(q => [q.id, q])), NOISE: R('deck_noise.json'), ground, Q: process.argv[3] || ''});
 export const SPOTS = {yanwu: [-620, 890, 620], dongdu: [-1784, -4489, 420], chenggong: [4372, -6518, 420], jiahe: [-400, -5400, 450], xianyue: [1800, -5800, 450]};
 const dir = new URL('../../raw/deckqa/', import.meta.url); fs.mkdirSync(dir, {recursive: true}); const f2 = v => Math.round(v * 1000) / 1000;
 for (const [n, [cx, cz, rad]] of Object.entries(SPOTS)) {const inb = (x, z) => Math.abs(x - cx) < rad && Math.abs(z - cz) < rad, tris = a => {const o = []; for (let i = 0; i < a.length; i += 9) if (inb(a[i], a[i + 2])) for (let k = 0; k < 9; k++) o.push(f2(a[i + k])); return o;};

@@ -5,7 +5,7 @@ import {plan, deckSurf, isBrt, POLE} from '../../v2/deck_lights.js';
 const R = p => JSON.parse(fs.readFileSync(new URL('../../v2/data/' + p, import.meta.url)));
 const W = R('world.json'), G = W.grid, H = new Int16Array(fs.readFileSync(new URL('../../v2/data/' + G.bin, import.meta.url)).buffer.slice(0));
 const ground = (x, z) => {const i = (x - G.x0) / G.cell, j = (z - G.z0) / G.cell, a0 = Math.max(0, Math.min(G.nx - 2, Math.floor(i))), b0 = Math.max(0, Math.min(G.nz - 2, Math.floor(j))), a = Math.min(1, Math.max(0, i - a0)), b = Math.min(1, Math.max(0, j - b0)), k = b0 * G.nx + a0; return ((H[k] * (1 - a) + H[k + 1] * a) * (1 - b) + (H[k + G.nx] * (1 - a) + H[k + G.nx + 1] * a) * b) / 10;};
-const r = viaductCore({W, META: R('deck_meta.json'), DESIGN: new Map((R('viaduct_design.json').roads || []).map(q => [q.id, q])), NOISE: R('deck_noise.json'), ground, Q: ''});
+const r = viaductCore({W, SMOOTH: R('deck_smooth.json'), META: R('deck_meta.json'), DESIGN: new Map((R('viaduct_design.json').roads || []).map(q => [q.id, q])), NOISE: R('deck_noise.json'), ground, Q: ''});
 const t0 = performance.now(), car = r.segs.filter(s => s.wi == null || !r.ways[s.wi].foot), D = plan(r.BC, r.ways, r.segs, ground), surf = deckSurf(car); let L = 0, inn = 0; const bad = new Map();
 for (const {pts} of D.strips) for (let i = 1; i < pts.length; i++) {const a = pts[i - 1], b = pts[i], l = Math.hypot(b[0] - a[0], b[2] - a[2]); L += l; const x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2, z = (a[2] + b[2]) / 2;
   if (surf(x, z, y, y - .6, y + .6, 1.2) != null) {inn += l; const k = Math.round(x / 50) * 50 + ',' + Math.round(z / 50) * 50; bad.set(k, (bad.get(k) || 0) + l);}}

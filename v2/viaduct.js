@@ -15,8 +15,9 @@ export async function buildViaducts(ctx, {farTiles, updaters}) {
   const META = await fetch('data/deck_meta.json?v=976').then(r => r.json()).catch(() => []);
   const DESIGN = /olddesign/.test(Q) ? new Map() : new Map(((await fetch('data/viaduct_design.json', {cache: 'no-cache'}).then(r => r.json()).catch(() => ({}))).roads || []).map(r => [r.id, r]));
   const NOISE = await fetch('data/deck_noise.json?v=976').then(r => r.json()).catch(() => ({}));
+  const SMOOTH = /oldsmooth/.test(Q) ? null : await fetch('data/deck_smooth.json?v=976').then(r => r.ok ? r.json() : null).catch(() => null);   // 路面竖曲线（离线算好的高度），?oldsmooth 看原来的
   const t0 = performance.now();
-  const R = viaductCore({W, META, DESIGN, NOISE, ground, Q});
+  const R = viaductCore({W, META, DESIGN, NOISE, ground, Q, SMOOTH});
   const {ways, segs} = R;
   ctx.walkCut=makeWalkCut(ways);
   promenade(ctx,ways);

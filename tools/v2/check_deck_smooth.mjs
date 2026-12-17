@@ -8,7 +8,7 @@ const G = W.grid, GI = new Int16Array(fs.readFileSync(new URL('../../v2/data/' +
 const ground = (x, z) => {const i = (x - G.x0) / G.cell, j = (z - G.z0) / G.cell, i0 = Math.max(0, Math.min(G.nx - 2, Math.floor(i))), j0 = Math.max(0, Math.min(G.nz - 2, Math.floor(j))), a = Math.min(1, Math.max(0, i - i0)), b = Math.min(1, Math.max(0, j - j0)), k = j0 * G.nx + i0;
   return GH[k] * (1 - a) * (1 - b) + GH[k + 1] * a * (1 - b) + GH[k + G.nx] * (1 - a) * b + GH[k + G.nx + 1] * a * b;};
 const t0 = Date.now();
-const r = viaductCore({W, META, DESIGN: new Map((DES.roads || []).map(q => [q.id, q])), NOISE, ground, Q: process.argv[2] || ''});
+const r = viaductCore({W, SMOOTH: R('deck_smooth.json'), META, DESIGN: new Map((DES.roads || []).map(q => [q.id, q])), NOISE, ground, Q: process.argv[2] || ''});
 const segs=r.segs.filter(s=>s.wi==null||!r.ways[s.wi].foot);
 const grid=new Map();for(const s of segs){const h=s.hw+1;for(let a=Math.floor((Math.min(s.ax,s.bx)-h)/20);a<=Math.floor((Math.max(s.ax,s.bx)+h)/20);a++)for(let b=Math.floor((Math.min(s.az,s.bz)-h)/20);b<=Math.floor((Math.max(s.az,s.bz)+h)/20);b++){const k=a+','+b;(grid.get(k)||grid.set(k,[]).get(k)).push(s);}}
 const at=(x,z)=>grid.get(Math.floor(x/20)+','+Math.floor(z/20))||[];
