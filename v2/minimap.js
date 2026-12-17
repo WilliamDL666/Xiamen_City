@@ -127,7 +127,7 @@ export async function makeMinimap(ctx) {
   }
   items.forEach((o, k) => {o.id = k; if (o.t === 'lab') put(o, o.x, o.z, o.x, o.z); else put(o, ...o.b);});
   // 路名：沿着路写
-  const NAMES = W.names.filter(([n, p]) => p.length > 1).map(([n, p]) => {let L = 0; for (let k = 1; k < p.length; k++) L += Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1]); return {n, p, L};}).filter(o => o.L > 60);
+  const NAMES = W.names.filter(([n, p]) => p.length > 1).map(([n, p]) => {let L = 0; for (let k = 1; k < p.length; k++) L += Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1]); const xs = p.map(q => q[0]), zs = p.map(q => q[1]); return {n, p, L, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs)};}).filter(o => o.L > 60);
 
   // 线段裁到矩形里（Liang–Barsky）：返回 [x0,y0,x1,y1,长度] 或 null
   function clip([x0, y0], [x1, y1], X0, Y0, X1, Y1) {
@@ -157,11 +157,13 @@ export async function makeMinimap(ctx) {
     const R = Math.hypot(Math.max(ox, Wc - ox), Math.max(oy, Hc - oy)) * mpp + 40;
     const seen = new Set(), vis = [];
     for (let a = Math.floor((cx - R) / GS); a <= Math.floor((cx + R) / GS); a++) for (let b = Math.floor((cz - R) / GS); b <= Math.floor((cz + R) / GS); b++) {const l = idx.get(a + ',' + b); if (l) for (const it of l) if (!seen.has(it.id)) {seen.add(it.id); vis.push(it);}}
-    const poly = (r, fill) => {g.beginPath(); for (const ring of r) {ring.forEach(([px, pz], k) => k ? g.lineTo(px, pz) : g.moveTo(px, pz)); g.closePath();} g.fillStyle = fill; g.fill('evenodd');};
-    for (const it of vis) if (it.t === 'land') poly(it.r, '#fbedc4');
-    for (const it of vis) if (it.t === 'green') poly(it.r, '#a9dc8b');
-    for (const it of vis) if (it.t === 'water') poly(it.r, '#7ccaf4');
-    if (mcss < 3.5) {g.fillStyle = '#f4dfbe'; g.strokeStyle = '#e3c79c'; g.lineWidth = mpp; for (const it of vis) if (it.t === 'bld') {g.beginPath(); it.p.forEach(([px, pz], k) => k ? g.lineTo(px, pz) : g.moveTo(px, pz)); g.closePath(); g.fill(); g.stroke();}}
+    // 地块、楼、路的轮廓记成现成的路径，下次直接画，不再一个点一个点地描（流畅度第 4 样；?old4 退回每次重描）
+    const path = (it, rings, close) => {if (it.pa && !ctx._old4) return it.pa; const q = new Path2D(); for (const ring of rings) {ring.forEach(([px, pz], k) => k ? q.lineTo(px, pz) : q.moveTo(px, pz)); if (close) q.closePath();} return it.pa = q;};
+    const poly = (it, fill) => {g.fillStyle = fill; g.fill(path(it, it.r, true), 'evenodd');};
+    for (const it of vis) if (it.t === 'land') poly(it, '#fbedc4');
+    for (const it of vis) if (it.t === 'green') poly(it, '#a9dc8b');
+    for (const it of vis) if (it.t === 'water') poly(it, '#7ccaf4');
+    if (mcss < 3.5) {g.fillStyle = '#f4dfbe'; g.strokeStyle = '#e3c79c'; g.lineWidth = mpp; for (const it of vis) if (it.t === 'bld') {const q = path(it, [it.p], true); g.fill(q); g.stroke(q);}}
     // 路：先画所有描边再画填充；低级的在下面；缩得很远时小路不画
     const roads = vis.filter(it => it.t === 'road').sort((a, b) => (b.c % 10) - (a.c % 10));
     g.lineCap = 'round'; g.lineJoin = 'round';
@@ -171,8 +173,8 @@ export async function makeMinimap(ctx) {
       const c = it.c % 10, s = RS[c], tun = it.c >= 10;
       if (skip(c)) continue;
       const wpx = Math.max(s.min * dpr, s.w / mpp) * mpp;
-      if (pass === 0) {if (!s.edge) continue; line(it); g.strokeStyle = s.edge; g.lineWidth = wpx + 1.6 * dpr * mpp; g.setLineDash(tun ? [6 * dpr * mpp, 4 * dpr * mpp] : []); g.stroke();}
-      else {line(it); g.strokeStyle = tun ? '#f4f1ea' : s.fill; g.lineWidth = wpx; g.setLineDash(c === 7 ? [3 * dpr * mpp, 3 * dpr * mpp] : c === 8 ? [7 * dpr * mpp, 7 * dpr * mpp] : []); g.stroke();}
+      if (pass === 0) {if (!s.edge) continue; g.strokeStyle = s.edge; g.lineWidth = wpx + 1.6 * dpr * mpp; g.setLineDash(tun ? [6 * dpr * mpp, 4 * dpr * mpp] : []); g.stroke(path(it, [it.p]));}
+      else {g.strokeStyle = tun ? '#f4f1ea' : s.fill; g.lineWidth = wpx; g.setLineDash(c === 7 ? [3 * dpr * mpp, 3 * dpr * mpp] : c === 8 ? [7 * dpr * mpp, 7 * dpr * mpp] : []); g.stroke(path(it, [it.p]));}
     }
     g.setLineDash([]);
     // 步道只占底图一层，不改路网、不顶掉其它任务的导航线。
@@ -237,7 +239,7 @@ export async function makeMinimap(ctx) {
       g.font = `${fs}px "PingFang SC","Microsoft YaHei",sans-serif`; g.textAlign = 'center';
       for (const r of NAMES) {
         if (nRoad >= o.maxRoad) break;
-        if (r.L / mpp < 40) continue;
+        if (r.L / mpp < 40 || r.x1 < cx - R || r.x0 > cx + R || r.z1 < cz - R || r.z0 > cz + R) continue;   // 全城的路名先按范围筛掉，画不到的不投影
         const sp = r.p.map(([x, z]) => proj(x, z));
         // 每段裁到画面里，量出看得见的总长，字写在看得见部分的正中间
         const mg = 14 * dpr, segs = []; let vis = 0;
@@ -312,6 +314,7 @@ export async function makeMinimap(ctx) {
   let miniTasks=[];
   let dpr = 1, t = 0, me = {x: 0, z: 0, h: 0}, lastMode = 'fly';
   wrap.addEventListener('click', e => {const rect=cvs.getBoundingClientRect(),x=(e.clientX-rect.left)*cvs.width/rect.width,y=(e.clientY-rect.top)*cvs.height/rect.height;const hit=miniTasks.find(q=>x>=q.x0&&x<=q.x1&&y>=q.y0&&y<=q.y1);openBig();if(hit){if(hit.it.outing)showOuting(hit.it.outing);else if(hit.it.cat==='inside')showInside(hit.it);else if(hit.it.cat==='bus')ctx.cityBus?.open(hit.it.id);else showTask(hit.it);}});
+  ctx._old4 ??= /[?&]old4\b/.test(location.search); let still = '', stillT = 0;
   function drawSmall(x, z, heading, mode, speed = 0, height = 0) {
     dpr = Math.min(2, devicePixelRatio || 1);
     const Wc = Math.round(wrap.clientWidth * dpr), Hc = Math.round(wrap.clientHeight * dpr);
@@ -557,7 +560,10 @@ export async function makeMinimap(ctx) {
     update(dt, x, z, heading, mode, speed, height) {
       me.x = x; me.z = z; me.h = heading; lastMode = mode;
       if (B.on) {drawBig(dt); return;}
-      t -= dt; if (t > 0) return; t = .08; drawSmall(x, z, heading, mode, speed, height);
+      t -= dt; stillT -= dt; if (t > 0) return; t = .08;
+      // 站着没动、没转头：半秒重画一次就够（上面的公交、任务点还会变）
+      const key = [x.toFixed(1), z.toFixed(1), heading.toFixed(2), mode, speed.toFixed(1), Math.round(height), ctx.nav?.route?.length || 0, ctx.mapMarks?.length || 0].join(); if (key === still && stillT > 0 && !ctx._old4) return; still = key; stillT = .5;
+      drawSmall(x, z, heading, mode, speed, height);
     },
   };
 }

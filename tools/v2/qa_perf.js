@@ -106,3 +106,12 @@ export async function ab(spots = Object.keys(SPOTS), n = 25) {
     for (const k in T) {use(k); q[k] = [+med(T[k]).toFixed(1), cnt()];} q.逻辑 = +med(L).toFixed(1); use('新'); o[s + tod] = q; await wait(1);}
   R.setSize(innerWidth, innerHeight, false); return o;
 }
+// 整帧（逻辑 + 画完）新旧交替量：边走边慢慢转头，1920×1200。set(旧吗) 切开关；结果在 window.WF，单位毫秒：[中位数, 最慢二十分之一]
+export async function whole(set = old => {C()._old4 = old;}, names = ['旧', '新'], spots = Object.keys(SPOTS), rounds = 4, n = 60) {
+  const R = C().renderer, gl = R.getContext(), px = new Uint8Array(4), o = window.WF = {}, p = C().__P; R.setSize(1920, 1200, false);
+  const f = () => {const t = performance.now(); p.yaw += .004; p.x += .03; v().step(1 / 60, 1); const m = performance.now(); v().draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return [m - t, performance.now() - t];}, q = (a, k) => +a.sort((x, y) => x - y)[Math.floor(a.length * k)].toFixed(1);
+  for (const s of spots) for (const tod of ['day', 'night']) {await go(s, tod); for (let i = 0; i < 150; i++) {f(); if (i % 20 === 0) await wait(1);} const T = names.map(() => [[], []]);
+    for (let r = 0; r < rounds; r++) for (let k = 0; k < names.length; k++) {set(names[k] === '旧'); for (let i = 0; i < 6; i++) f(); for (let i = 0; i < n; i++) {const [a, b] = f(); T[k][0].push(a); T[k][1].push(b);} await wait(1);}
+    set(false); o[s + (tod === 'day' ? '白天' : '夜晚')] = Object.fromEntries(names.map((nm, k) => [nm, {逻辑: q(T[k][0], .5), 整帧: q(T[k][1], .5), 慢: q(T[k][1], .95)}]));}
+  R.setSize(innerWidth, innerHeight, false); o.完 = 1; return o;
+}

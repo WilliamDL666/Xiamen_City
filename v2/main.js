@@ -119,8 +119,9 @@ const SHC = new Map(), SHR = 12, SHB = SHORE.base || 2;
   SHORE.lakes.forEach(([wl, rings], li) => {let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const [x, z] of rings[0]) {x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z);}
     for (let i = Math.floor(x0 / 20); i <= Math.floor(x1 / 20); i++) for (let j = Math.floor(z0 / 20); j <= Math.floor(z1 / 20); j++) {const k = i + ',' + j; if (SHC.has(k)) continue; if (pip(rings, i * 20 + 10, j * 20 + 10)) SHC.set(k, {s: [], lake: li});}});
 }
+const SHN = new Map(); for (const [k, v] of SHC) {const [i, j] = k.split(',').map(Number); SHN.set(i * 8192 + j, v);}   // 同一张表换成数字编号：每帧几百次问地面高度，拼字符串太费（地编 流畅度第 4 样）
 function ground(x, z) {
-  const h = groundRaw(x, z), e = SHC.get(Math.floor(x / 20) + ',' + Math.floor(z / 20));
+  const h = groundRaw(x, z), e = SHN.get(Math.floor(x / 20) * 8192 + Math.floor(z / 20));
   if (h<2 && x>-825 && x<-628 && z>1 && z<222 && dryAlley(x,z)) return 2;
   if (!e) return h;
   if (!e.s.length) return Math.min(h, SHORE.lakes[e.lake][0] - .8);

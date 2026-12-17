@@ -5,7 +5,8 @@ export function routeShape(points){
  return {points,lengths,length:lengths.at(-1)};
 }
 export function sampleBus(shape,s){
- s=Math.max(0,Math.min(shape.length,s));let i=1;while(i<shape.lengths.length-1&&shape.lengths[i]<s)i++;
+ s=Math.max(0,Math.min(shape.length,s));const N=shape.lengths;let i=1,hi=Math.max(1,N.length-1);while(i<hi){const m=(i+hi)>>1;if(N[m]<s)i=m+1;else hi=m;}   // 二分找在哪一段（线路几百上千个点，原来每辆每帧从头数）
+
  const a=shape.points[i-1],b=shape.points[i],f=(s-shape.lengths[i-1])/Math.max(.001,shape.lengths[i]-shape.lengths[i-1]);
  return {x:a[0]+(b[0]-a[0])*f,z:a[1]+(b[1]-a[1])*f,y:(a[2]??0)+((b[2]??0)-(a[2]??0))*f,yaw:Math.atan2(b[0]-a[0],b[1]-a[1])};
 }
