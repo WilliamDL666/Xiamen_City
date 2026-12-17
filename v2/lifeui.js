@@ -127,6 +127,7 @@ xmUI.placeMode = function ({home, item, onPlace, onCancel}) {
   let rot = 0, mouse = null, cur = null, alive = true;
   if (xmUI.hold) xmUI.hold('place');
   document.body.classList.add('xplace');
+  {const t = document.getElementById('toast'); if (t) t.style.opacity = 0;}   // 刚收起家具马上又摆：上一条「收起来了」的大字先淡出，不挡着正中选位置（地编 2026-12-17）
   // 3D：整片格子（淡）、脚印（绿 / 红）、半透明体块和朝向箭头
   const grp = new T.Group(); grp.name = 'xl_place'; grp.renderOrder = 6; c.scene.add(grp);
   const P = (cc, rr, y = .06) => {const x = G.origin.x + G.ax[0] * cc + G.az[0] * rr, z = G.origin.z + G.ax[1] * cc + G.az[1] * rr; return [x, G.y + y, z];};
