@@ -1,13 +1,15 @@
 // ---------- 海上世界（地编 2026-12-05，总策划第三期设计第 3 节：东渡邮轮中心北边的海边商业街区 + 摩天轮）----------
-// 按游戏设定做，不照实景（用户：「先不要实景的东西，先改好玩的」）。场地：邮轮中心北边、海岸线和东渡路之间那条绿地（约 90 × 250 米）。
+// 以原有游戏边界适配购物街和地面站台，保留购票、海边合影和上船动线。场地：邮轮中心北边、海岸线和东渡路之间那条绿地（约 90 × 250 米）。
 // 坐标系：原点 O，s 沿海岸往北，t 往岸上（东）。南段摩天轮（靠邮轮中心），中间广场喷泉，北段小游艇码头；商场沿东边一排。
-// 只做场地和不动的东西：摩天轮的转盘、吊舱归生图建模（assets/bld/ferris.glb，第 2 批）；没到之前画一圈细线占位（到了自动不画）。
+// 场地外观在 seaworld_quay，转盘与球舱在 ferris_tides。
 // 对外：ctx.places.seaworld = {center, entrance, ferris: {hub, axis, R, n, platform, ticket, queue, exit}, fountain, marina: {pier, berths}, shops, benches, spots}
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {makeFolk} from './toyfolk.js?v=974';
 
+import {promenade} from './seaworld_quay.js?v=974';
+import {classicBay} from './bay_fittings.js?v=974';
 const O = [-1990, -5240], SD = [.16, -.987];
-const FERRIS = {s: -42, t: -2, H: 45, R: 40, n: 36};
+const FERRIS = {s: -42, t: -2, H: 45, R: 40, n: classicBay?36:32};
 
 export async function makeSeaWorld(ctx) {
   const {THREE, scene, ground} = ctx, PI = Math.PI;
@@ -120,14 +122,15 @@ export async function makeSeaWorld(ctx) {
     const [x, z] = P(s, t); BENCH.push({x, z, y: y0, yaw: Math.atan2(...(([px, pz]) => [px - x, pz - z])(P(FC.s, FC.t)))});}
 
   // ===== 4. 商场：东边一排三栋（2～3 层），一楼通透玻璃店面、雨篷、招牌（品类字，不编店名）=====
-  const SHOPS = [];
+  const SHOPS = [],fronts=[];
   const mall = (s0, s1, floors, wallC, awnC, signs, big, dep = 20) => {const sm = (s0 + s1) / 2, c = cAt(sm), t1 = Math.min(c.te, cAt(s0).te, cAt(s1).te) - 2, t0 = t1 - dep, tm = (t0 + t1) / 2, H = floors * 4.6, d = s1 - s0;
     box(sm, tm, t1 - t0, d, y0, H, wallC); box(sm, tm, t1 - t0 + .6, d + .6, y0 + H, .5, '#f6f4ef'); solid(s0, s1, t0, t1, y0 + H);
     box(sm, t0 - .05, .1, d - 1, y0 + .2, 3.6, '#8fc0d8', 'glass');                                       // 一楼临海一面玻璃
     for (let f = 1; f < floors; f++) box(sm, t0 - .05, .1, d - 2, y0 + f * 4.6 + 1, 2.4, '#9fc8dc', 'glass');
     const n = Math.max(2, Math.floor(d / 9));
+    fronts.push({s0,s1,t0,floors,n});
     for (let k = 0; k < n; k++) {const s = s0 + (k + .5) * d / n; box(s, t0 - 1.3, 2.6, d / n - 1.4, y0 + 3.8, .12, awnC[k % awnC.length]);   // 雨篷
-      const nm = signs[k % signs.length], [x, z] = P(s, t0 - 2.2); SHOPS.push({n: nm, x, z, y: y0, yaw: Math.atan2(tx, tz)}); SIGNS.push({s, t: t0 - .12, y: y0 + 4.3, w: Math.min(5, d / n - 1.6), txt: nm, bg: awnC[k % awnC.length]});}
+      const nm = signs[k % signs.length], [x, z] = P(s, t0 - 2.2); SHOPS.push({n: nm, x, z, y: y0, yaw: Math.atan2(tx, tz)}); SIGNS.push({s, t: t0 - (classicBay ? .12 : 2.71), y: y0 + (classicBay?4.3:4.07), w: Math.min(5, d / n - 1.6), txt: nm, bg: awnC[k % awnC.length]});}
     for (let k = 0; k < Math.floor(d / 3); k++) box(s0 + 1.5 + k * 3, t0 + .4, .5, .06, y0 + H + .5, .9, '#f2f2ee');   // 屋顶平台栏杆
     // 地编 12-10：两头山墙和背面补立面——每层一圈腰线、一排窗（夜里亮），一楼山墙中间开玻璃门 + 小雨篷
     for (let f = 0; f <= floors; f++) box(sm, tm, t1 - t0 + .24, d + .24, y0 + f * 4.6 - (f ? .2 : 0), f ? .32 : .45, f ? '#d8d0c2' : '#bdb4a5');
@@ -136,7 +139,7 @@ export async function makeSeaWorld(ctx) {
         for (let k = 0; k < nw; k++) {const tt = t0 + 1 + (k + .5) * (t1 - t0 - 2) / nw; if (f === 0 && Math.abs(tt - tm) < 2.6) continue; box(se + sg * .06, tt, 2.2, .1, wy, 2.2, '#9fc8dc', 'glass'); box(se + sg * .08, tt, 2.4, .06, wy - .12, .12, '#e9e4da');}
         if (f === 0) {box(se + sg * .06, tm, 3.6, .1, y0, 3, '#8fc0d8', 'glass'); box(se + sg * 1.1, tm, 4.4, 2.2, y0 + 3.3, .12, awnC[0]); box(se + sg * .09, tm, .1, .08, y0, 3, '#6d747a');}}
       const nb = Math.max(2, Math.floor((d - 2) / 3.6)); for (let k = 0; k < nb; k++) {const ss = s0 + 1 + (k + .5) * (d - 2) / nb; box(ss, t1 + .06, .1, 2.4, wy, 2.2, '#9fc8dc', 'glass'); box(ss, t1 + .08, .06, 2.6, wy - .12, .12, '#e9e4da');}}
-    if (big) SIGNS.push({s: sm, t: t0 - .15, y: y0 + H - 2.2, w: 14, h: 2.4, txt: big, bg: '#1d5fa8', big: true});};
+    if (classicBay&&big) SIGNS.push({s: sm, t: t0 - .15, y: y0 + H - 2.2, w: 14, h: 2.4, txt: big, bg: '#1d5fa8', big: true});};
   const SIGNS = [];
   mall(-128, -92, 2, '#f3ece1', ['#e8733a', '#2f8fb8'], ['海鲜餐厅', '咖啡']);
   mall(4, 66, 3, '#f6f1e8', ['#d94f5c', '#f0b429', '#2fa37a', '#2f8fb8'], ['冰淇淋', '伴手礼', '服装', '奶茶', '书店', '餐厅'], '海上世界');
@@ -156,7 +159,7 @@ export async function makeSeaWorld(ctx) {
   // 码头小亭子
   box(MS + 6, mc.tc + 5, 3, 4, y0, 3, '#f4efe6'); box(MS + 6, mc.tc + 5, 3.6, 4.6, y0 + 3, .3, '#2f8fb8'); solid(MS + 4, MS + 8, mc.tc + 3.5, mc.tc + 6.5, y0 + 3.3);
   SIGNS.push({s: MS + 6, t: mc.tc + 3.45, y: y0 + 2.2, w: 3.4, txt: '游艇码头', bg: '#2f8fb8', face: -1});
-  SIGNS.push({s: TK.s, t: TK.t - 1.66, y: y0 + 2.4, w: 3.8, txt: '摩天轮 售票处', bg: '#c94f3d'});
+  if(classicBay)SIGNS.push({s: TK.s, t: TK.t - 1.66, y: y0 + 2.4, w: 3.8, txt: '摩天轮 售票处', bg: '#c94f3d'});
 
   // 地编 12-10：摩天轮和商场之间靠路那片空地做文创小吃市集 + 美食区（树池让开）
   const MKT = {s0: -58, s1: -6, t0: 37, t1: 66}, inMkt = (s_, t_) => s_ > MKT.s0 - 2 && s_ < MKT.s1 + 2 && t_ > MKT.t0 - 2 && t_ < MKT.t1 + 2;
@@ -278,7 +281,7 @@ export async function makeSeaWorld(ctx) {
   {const g = new THREE.CylinderGeometry(.08, .2, 1, 10); g.translate(0, .5, 0); const me = new THREE.Mesh(g, jm); me.position.set(...W3(FC.s, FC.t, y0 + 4.4)); scene.add(me); jets.push(me);}
   // 摩天轮转盘占位：生图建模的 ferris.glb 到了就不画
   let ghost = null;
-  {const has = ctx.GL ? await ctx.GL.loadAsync('../assets/bld/ferris.glb').then(() => true).catch(() => false) : false;
+  {const has = !classicBay || (ctx.GL && await ctx.GL.loadAsync('../assets/bld/ferris.glb').then(() => true).catch(() => false));
     if (!has && !/noferrisph/.test(location.search)) {const gs = []; const ring = new THREE.TorusGeometry(F.R, .25, 6, 96); gs.push(ring); for (let k = 0; k < 12; k++) {const a = k / 12 * PI * 2, g = new THREE.CylinderGeometry(.12, .12, F.R, 6); g.translate(0, F.R / 2, 0); g.rotateZ(a); gs.push(g);}
       const m = new THREE.MeshStandardMaterial({color: '#dfe6ec', transparent: true, opacity: .55}); m.userData.noToy = true; ghost = new THREE.Mesh(mergeGeometries(gs.map(g => g.index ? g.toNonIndexed() : g).map(g => {for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); return g;})), m);
       ghost.position.set(...hub); ghost.rotation.y = Math.atan2(sx, sz) - PI / 2; ghost.name = 'ferris_placeholder'; scene.add(ghost);}}
@@ -336,6 +339,7 @@ export async function makeSeaWorld(ctx) {
     shops: SHOPS, benches: BENCH, frame: {O, s: [sx, sz], t: [tx, tz]},
     vendors: VEND.map(({seller, ...v}) => v), umbrellas: UMB.map(u => ({x: P(u.s, u.t)[0], z: P(u.s, u.t)[1], y: y0, seats: u.seats.length})), busk: BUSK, photo: PHOTO, market: {stalls: STALL.map(q => ({n: q.n, ...pt(q.s, q.t + q.fd * 2.2, y0, 0, -q.fd)})), aisle: pt(AISLE.s0, AISLE.t, y0, 1, 0)},
   };
+  if(!classicBay)promenade(ctx,out.frame,fronts,cAt);
   ctx.places = Object.assign(ctx.places || {}, {seaworld: out});
   if (ctx.spots && !ctx.spots.some(s => s.name === '海上世界')) ctx.spots.push({name: '海上世界', sub: '摩天轮 · 海边步道 · 游艇码头', x: out.entrance.x, z: out.entrance.z, yaw: out.entrance.yaw});
   console.log(`海上世界：商场 3 栋（店面 ${SHOPS.length}）、摩天轮底座 + 站台 + 售票处、喷泉广场、游艇泊位 ${BERTHS.length}、长椅 ${BENCH.length}${ghost ? '、转盘占位' : ''}`);

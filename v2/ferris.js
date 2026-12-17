@@ -1,3 +1,4 @@
+// 默认加载潮汐之眼球形轿厢。以下说明和 glb 保留给 ?oldbay 对照。
 // ---------- 海上世界摩天轮：转盘转动 + 吊舱始终朝下 + 夜里彩灯（生图建模 2026-12-05，总策划第三期第 2 批）----------
 // 模型：assets/bld/ferris.glb（tools/v2/bld/b_ferris.py）：wheel（轮子，XY 平面、绕本地 Z 转）+ cabin（一个吊舱，原点在挂点）
 // 位置照地编 seaworld.js 的 ctx.places.seaworld.ferris = {hub, axis, plane, R, n, ...}；底座、A 字架、站台、售票处都是地编的
@@ -5,8 +6,11 @@
 // 夜里（ctx.onTod night > 0.5）：轮辐、轮辋、吊舱一圈彩色灯珠，颜色慢慢流动；白天关
 // 对外：ctx.ferris = {update(dt), setNight(on), cabinPos(i) → {x, y, z}（吊舱 i 舱底中心，世界坐标）, n, angle(), root}
 //   坐摩天轮的玩法（玩法设计）：用 cabinPos(i) 每帧放镜头；吊舱 i 最低点（上客位置）时 angle 满足 a_i + angle ≡ −π/2
+import {wheelOfTides} from './ferris_tides.js?v=974';
+import {classicBay} from './bay_fittings.js?v=974';
 export async function makeFerris(ctx) {
   const F = ctx.places && ctx.places.seaworld && ctx.places.seaworld.ferris; if (!F) return null;
+  if(!classicBay)return wheelOfTides(ctx,F);
   const {THREE, scene} = ctx, GL = ctx.GL;
   const gl = await GL.loadAsync('../assets/bld/ferris.glb?v=974');
   const R = F.R || 40, N = F.n || 36, HW = 3.5, HUB = 3.0, DROP = 3.1;   // DROP：挂点到舱底
