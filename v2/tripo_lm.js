@@ -44,7 +44,7 @@ export async function makeTripoLm(ctx) {
     if (used || o.visible || o.userData.mark !== id) {st.留着.push(id); return;}
     for (const g of G) g.dispose();
     for (const m of M) {for (const k of TK) if (m[k]) {const t = m[k], d = t.source.data; m[k] = null; t.dispose(); t.source.data = null; if (d && d.close) d.close();} m.dispose();}
-    scene.remove(o); o.clear(); hidden.splice(hidden.indexOf(o), 1); if (ctx.dropMark) ctx.dropMark(id); st.放掉.push(id);
+    scene.remove(o); o.clear(); delete o.userData.__farG; hidden.splice(hidden.indexOf(o), 1); if (ctx.dropMark) ctx.dropMark(id); st.放掉.push(id);
   }
   const STONE = new THREE.MeshStandardMaterial({color: '#a39c8f', roughness: .9}); STONE.userData.toy = true;
   let tris = 0;
