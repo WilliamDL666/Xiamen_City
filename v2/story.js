@@ -192,6 +192,8 @@ body.xdrive #stSkip{bottom:172px!important}#stSkip{position:fixed;right:18px;bot
     if (!s) return null; const g = core.leaf(s);
     if (g.k === 'talk') {const p = person(g.who); if (p) return {x: p.x, z: p.z, n: who(g.who).n};}
     if (g.k === 'scene' && SC.scenes[g.id]?.at) {const p = SC.scenes[g.id].at(); if (p) return p;}
+    if (g.ev === 'home_buy' && g.match?.min_price) return null;   // 换大房在手机里挑，别把箭头指到沙坡尾的小屋
+    if (g.ev === 'trade_trip' && !ctx.trade?.loaded?.()) {const L = ctx.trade?.points || [], P = me(), far = p => P ? Math.hypot(p.x - P.x, p.z - P.z) : 0, p = (ctx.trade?.state?.()?.tut ?? 0) < 3 ? L.find(q => q.id === 'bashi') : L.filter(q => q.id !== 'gulangyu' || far(q) < 700).sort((a, b) => far(a) - far(b))[0]; if (p) return {x: p.x, z: p.z, n: p.p?.n || '八市货栈'};}   // 手里没货就指去货栈；有货时交易行自己带路
     if (g.ev === 'gift') {const p = person('lin'); if (p) return {x: p.x, z: p.z, n: who('lin').n};}
     if (g.ev === 'fish_catch') {const P = me() || {x: -720, z: 200}; let b = null, bd = 1e9; for (const t of ctx.fishing?.spots || []) {const x = t.px ?? t.x, z = t.pz ?? t.z, d = Math.hypot(x - P.x, z - P.z); if (d < bd) {bd = d; b = {x, z, n: t.n || t.name || '钓点'};}} if (b) return b;}
     const n = g.at || s.at || (g.k === 'ev' && s.g.of ? s.g.of.find(x => x.at)?.at : null) || SPOT_EV[g.ev]; return n ? ui.placeOf(n) : null;
@@ -199,7 +201,7 @@ body.xdrive #stSkip{bottom:172px!important}#stSkip{position:fixed;right:18px;bot
   function nextText(s = core.cur()) {
     if (!s) return ''; const g = core.leaf(s);
     if (g.k === 'arrive') return '前往' + g.at; if (g.k === 'talk') return `找到${who(g.who).n}，按 F 说话`; if (g.k === 'scene') {const c = SC.scenes[g.id], n = c?.at?.()?.n || g.at; return c?.drive ? `开车到${n}，就能出发` : `到${n}，按 F 开始`;}
-    return s.hint && g.ev === 'home_buy' ? s.hint : DATA.how?.[g.ev] || s.t;
+    return s.hint && /^(home_buy|trade_trip)$/.test(g.ev) ? s.hint : DATA.how?.[g.ev] || s.t;
   }
 
   // ---------------- 每帧：到没到、走近说话、小任务入口 ----------------
