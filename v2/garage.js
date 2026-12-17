@@ -1,18 +1,18 @@
 // 车库：车型目录（出租车、轿车、SUV、厢式货车、跑车、警车、电动车）、买车 / 选车、叫车到路边、上下车动画
 // 模型：优先用 assets/vehicles/*.glb（Kenney Car Kit，CC0）；没有就用玩具风程序模型顶上
 // 价格、性能都是游戏内示意数值
-import {makeToy} from './toy.js?v=975';
-import {MORE_CARS, energyProfile} from './vehicle_catalog.js?v=975';
-import {makeNewCar, addElectricBadge} from './vehicle_models.js?v=975';
-import {detailVehicleDoors} from './vehicle_doors.js?v=975';
-import {ensureVehiclePlates} from './vehicle_plates.js?v=975';
-import {makeVehicleAudio} from './vehicle_audio.js?v=975';
+import {makeToy} from './toy.js?v=976';
+import {MORE_CARS, energyProfile} from './vehicle_catalog.js?v=976';
+import {makeNewCar, addElectricBadge} from './vehicle_models.js?v=976';
+import {detailVehicleDoors} from './vehicle_doors.js?v=976';
+import {ensureVehiclePlates} from './vehicle_plates.js?v=976';
+import {makeVehicleAudio} from './vehicle_audio.js?v=976';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-import {cityRace} from './city_race.js?v=975';
-import {coachwork} from './vehicle_coachwork.js?v=975';
-import {finishBody} from './car_bodykit.js?v=975';
+import {cityRace} from './city_race.js?v=976';
+import {coachwork} from './vehicle_coachwork.js?v=976';
+import {finishBody} from './car_bodykit.js?v=976';
 export function makeGarage(ctx, api) {
   const {THREE, scene, ground} = ctx, drive = api.drive, W = ctx.wallet;
   const TOY = makeToy(THREE), M = TOY.M;

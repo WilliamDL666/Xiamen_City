@@ -1,9 +1,9 @@
 // 中山公园湖心区。以原门内游路为起点，沿魁星山、史迹馆两侧走上两座湖心岛。
-import {streetscape} from './foreshore.js?v=975';
-import {routes,bridges,zhongPass,zhongTree} from './zhongpark_plan.js?v=975';
-import {flowerHouse,watersideHall} from './zhongpark_hall.js?v=975';
-import {yuan} from './zhongpark_yuan.js?v=975';
-import {parkside} from './zhongpark_grove.js?v=975';
+import {streetscape} from './foreshore.js?v=976';
+import {routes,bridges,zhongPass,zhongTree} from './zhongpark_plan.js?v=976';
+import {flowerHouse,watersideHall} from './zhongpark_hall.js?v=976';
+import {yuan} from './zhongpark_yuan.js?v=976';
+import {parkside} from './zhongpark_grove.js?v=976';
 
 const X=-550,Z=-2010,{cos,sin,hypot}=Math;
 export function zhongPark(ctx){

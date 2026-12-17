@@ -1,7 +1,7 @@
-import {buildGallery, shopCorner} from './mix_gallery.js?v=975';
-import {promenade} from './mall_promenade.js?v=975';
-import {mallSpace, renew} from './mall_space.js?v=975';
-import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal, evergreen, parcel, leaves} from './mall_refine.js?v=975';
+import {buildGallery, shopCorner} from './mix_gallery.js?v=976';
+import {promenade} from './mall_promenade.js?v=976';
+import {mallSpace, renew} from './mall_space.js?v=976';
+import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal, evergreen, parcel, leaves} from './mall_refine.js?v=976';
 // ---------- 厦门万象城（mixc）里面：能走进去逛（2026-12-08；同日按「照实景、要豪华」返修）----------
 // 外壳是 Tripo 地标 GLB（tripo_lm.js 按 data/tripo_landmarks.json 的 items.mixc 摆；inside:'mixc' 时不加包围盒碰撞，摆好后调这里）
 // 做法照 mall.js（世茂）：商场本地坐标 toW / toL（和外壳模型同一套：原点底面中心、正面朝本地 +z）；LV 三层能走，上面两层只从中庭看得见，TOP 吊顶；
@@ -13,12 +13,12 @@ import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal, ev
 // 平面（本地米）：外壳裙楼 x -93~93、z -68~60，屋顶 34；室内墙退 2 米（x ±91、z -66~58），左前角圆弧（圆心 -67, 34）；正门门洞 x 15~29（门斗中心 x 22）
 // 性能：几何按材质合并（二十来次绘制），离商场 300 米外整组不画
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeMallAct, walkSpots} from './mall_act.js?v=975';   // 12-10 店里能交互（点餐、买票、逛店）
-import {retailAccents} from './retail_accents.js?v=975';
-import {wearStore} from './retail_wear.js?v=975';
-import {SHOPKIT} from './sm_shopkit.js?v=975';   // 地编 12-12 万象城第 ②③ 批（生图建模同意）：新三家的店内摆法 + 原 6 家补满
-import {makeLifts} from './lift.js?v=975';   // 直达电梯（生图建模 12-10，用户「万象城也加上直达电梯」）
-import {shopPic} from './shop_tex.js?v=975';
+import {makeMallAct, walkSpots} from './mall_act.js?v=976';   // 12-10 店里能交互（点餐、买票、逛店）
+import {retailAccents} from './retail_accents.js?v=976';
+import {wearStore} from './retail_wear.js?v=976';
+import {SHOPKIT} from './sm_shopkit.js?v=976';   // 地编 12-12 万象城第 ②③ 批（生图建模同意）：新三家的店内摆法 + 原 6 家补满
+import {makeLifts} from './lift.js?v=976';   // 直达电梯（生图建模 12-10，用户「万象城也加上直达电梯」）
+import {shopPic} from './shop_tex.js?v=976';
 
 // 能走进去的店：每家挑「同一层、外圈直的那段、离 (x, z) 最近」的 n 间铺位（8 米一间）；品类按厦门万象城常见业态，店名不用真品牌（Ole' 是华润万象城自带的超市）
 export const MIXC_SHOPS = [

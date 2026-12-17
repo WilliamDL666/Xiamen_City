@@ -1,5 +1,5 @@
-import {newKit,standGeometry} from './football_kit.js?v=975';
-import {speedTrail} from './court_motion.js?v=975';
+import {newKit,standGeometry} from './football_kit.js?v=976';
+import {speedTrail} from './court_motion.js?v=976';
 
 // 沿球门后网织一张动态网格，冲击波从落点向外扩散，边缘固定。
 // 使用进球快照，回弹和落地只作用于转播，不干扰下一轮的判定坐标。

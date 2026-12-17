@@ -1,10 +1,10 @@
-import {fitGallery} from './liner_gallery.js?v=975';
-import {retrofit,windows,fitLiner} from './liner_studio.js?v=975';
+import {fitGallery} from './liner_gallery.js?v=976';
+import {retrofit,windows,fitLiner} from './liner_studio.js?v=976';
 // 鼓浪屿号可游览船内：沿用现有 Oriana 级船体与玩具风，内部是游戏适配布局，不冒充原船平面图。
 // 参考：Michael Byard 的 Oriana 实拍（Tiffany Court、中庭、餐厅、Theatre Royal），出处见本次验收文档。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=975';
-import {makeCruiseDecor} from './cruise_decor.js?v=975';
+import {makeFolk} from './toyfolk.js?v=976';
+import {makeCruiseDecor} from './cruise_decor.js?v=976';
 
 // 从旧的实心楼块中切出房间、楼梯井、门窗；保留各属性，加载时一次处理。
 function cutBoxes(T, geo, boxes) {
@@ -222,7 +222,7 @@ export function makeCruiseInterior(ctx, CS, model, D) {
   const gallery=renew?fitGallery(groups,floors,ramps,block):null;
   const poolSurface=retrofit&&groups.get('甲板伞具与游客').getObjectByName('池面');
   const decor = makeCruiseDecor(ctx, groups, obstacles);
-  const detailReady = Promise.all([ctx.GL.loadAsync('../assets/bld/cruise_interior_detail.glb?v=975'), fetch('../assets/bld/cruise_interior_detail.json?v=975').then(r => {if (!r.ok) throw Error('邮轮精修碰撞数据加载失败'); return r.json();}), decor.ready]).then(([gl, data]) => {
+  const detailReady = Promise.all([ctx.GL.loadAsync('../assets/bld/cruise_interior_detail.glb?v=976'), fetch('../assets/bld/cruise_interior_detail.json?v=976').then(r => {if (!r.ok) throw Error('邮轮精修碰撞数据加载失败'); return r.json();}), decor.ready]).then(([gl, data]) => {
     const links = {'cruise_lobby_detail': '中庭大堂', 'cruise_cabin_detail': '客房走廊与705海景房', 'cruise_dining_detail': '海景自助餐厅', 'cruise_theatre_detail': '星海剧场'};
     for (const [key, name] of Object.entries(links)) {const g = gl.scene.getObjectByName(key); if (!g) throw Error('邮轮精修缺少区域：' + key); g.traverse(o => {if (!o.isMesh) return; if(retrofit&&key==='cruise_cabin_detail'){
           o.geometry=cutBoxes(T,o.geometry,[[16.72,20.17,6.91,19.55,21.62,10.15],[15.18,20.18,8.56,16.42,22.23,9.72],[19.84,20.18,8.56,21.16,22.23,9.72]]);
