@@ -535,6 +535,16 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   }
   // 画地块贴图：两张画布，每个通道一类地面
   function drawSplat(c, res) {return drawSplatArea([c.d], res, c.i * CH, c.j * CH, CH);}
+  // 草地往里缩 0.35 米的那块：在一张备用画布上先填满，再沿边描一道黑线抠掉边上一圈，叠回去（地块边上被切开的那几条边不描）
+  const LIN = new Map();
+  function lawnIn(g, rings, res, s, x0, z0) {
+    if (!LIN.has(res)) LIN.set(res, cv(res, res)); const [tc, tg] = LIN.get(res), on = u => Math.abs(u / CH - Math.round(u / CH)) < 1e-4;
+    tg.globalCompositeOperation = 'source-over'; tg.fillStyle = '#000'; tg.fillRect(0, 0, res, res); tg.fillStyle = '#000099';
+    for (const r of rings) {tg.beginPath(); for (const ring of r) {ring.forEach(([x, z], k) => k ? tg.lineTo((x - x0) * s, (z - z0) * s) : tg.moveTo((x - x0) * s, (z - z0) * s)); tg.closePath();} tg.fill('evenodd');}
+    tg.strokeStyle = '#000'; tg.lineWidth = .7 * s; tg.lineJoin = tg.lineCap = 'round'; tg.beginPath();
+    for (const r of rings) for (const ring of r) for (let k = 0; k < ring.length; k++) {const [x, z] = ring[k], [u, v] = ring[(k + 1) % ring.length]; if ((x === u && on(x)) || (z === v && on(z))) continue; tg.moveTo((x - x0) * s, (z - z0) * s); tg.lineTo((u - x0) * s, (v - z0) * s);}
+    tg.stroke(); g.drawImage(tc, 0, 0);
+  }
   function drawSplatArea(ds, res, x0, z0, SZ) {
     const s = res / SZ;
     const mk = () => {const [cc, g] = cv(res, res); g.fillStyle = '#000'; g.fillRect(0, 0, res, res); g.globalCompositeOperation = 'lighter'; return [cc, g];};
@@ -544,7 +554,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       for (const r of rings) {g.beginPath(); for (const ring of r) {ring.forEach(([x, z], k) => k ? g.lineTo((x - x0) * s, (z - z0) * s) : g.moveTo((x - x0) * s, (z - z0) * s)); g.closePath();} g.fill('evenodd');}
     };
     for (const d of ds) {
-      if (d.lawn) poly(g1, d.lawn, '#0000ff');
+      if (d.lawn) {if (/[?&]oldcurb\b/.test(location.search)) poly(g1, d.lawn, '#0000ff'); else {poly(g1, d.lawn, '#000066'); lawnIn(g1, d.lawn, res, s, x0, z0);}}   // 地编 12-18：草边往里 0.35 米一圈只画到 0.4，着色器把这圈画成石边（ground_fill.js）
       poly(g1, d.car, '#ff0000');
       poly(g1, d.side, '#00ff00');
       for (const k of ['park', 'grass', 'wood']) if (d.green[k]) poly(g1, d.green[k], '#0000ff');
@@ -1333,7 +1343,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     inflight++;
     c.loading = (async () => {
       const d = await (await fetch(`data/c/${c.i}_${c.j}.json`, {cache: "no-cache"})).json();
-      {const q = ctx.gnd && await ctx.gnd.load(c.i, c.j); if (q) {d.lawn = q.g; d.t = (d.t || []).concat(q.t);}}   // 空地里该铺草的（ground_fill.js）
+      {const q = ctx.gnd && await ctx.gnd.load(c.i, c.j); if (q) {d.lawn = q.g; d.t = (d.t || []).concat(q.t); ctx.gnd.plant(c.i, c.j, d);}}   // 空地里该铺草的（ground_fill.js）
       ctx.alignRidge?.(d,c.i,c.j);
       c.d = d;
       d.b.forEach((b, k) => fixBld(b, c.i + '_' + c.j, k));   // 地编 12-11：楼高纠正（city_hfix.js），要在碰撞、体块之前

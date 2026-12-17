@@ -27,9 +27,22 @@ def grass(i, j):
     pave = unary_union([foot, shut.intersection(b.buffer(9.2))])
     g = big.difference(pave).difference(near(i, j, 'sand', big).buffer(1))
     g = g.buffer(-1.5, **J).buffer(1.5, **J)                                        # 不到 3 米宽的草条不留
+    g = g.difference(walks(i, j, bx, g, side, car))
     hard = unary_union([car, side]); parts = [p for p in (g.geoms if isinstance(g, MultiPolygon) else [g]) if p.difference(hard).area > 45]
     g = unary_union(parts).buffer(-.8).buffer(1.6).buffer(-.8).intersection(bx).simplify(.12)   # 草块的角修圆一点
     return [p for p in (g.geoms if hasattr(g, 'geoms') else [g]) if p.geom_type == 'Polygon' and p.area > 1]
+# 院子小路：每栋楼从离人行道 / 马路最近的那面墙拉一条 1.6 米宽的铺装路过去（草里要穿 3 米以上才铺；15 米内已有一条就不重复）
+def walks(i, j, bx, g, side, car):
+    from shapely.geometry import LineString
+    from shapely.ops import nearest_points
+    hard = unary_union([side, car]); out = []
+    if hard.is_empty or g.is_empty: return Polygon()
+    for b in [q for a in (-1, 0, 1) for c in (-1, 0, 1) for q in ((tile(i + a, j + c) or {}).get('b') or [])]:
+        if b.area < 120 or not b.intersects(bx.buffer(20)) or b.distance(g) > 3: continue
+        p, q = nearest_points(b, hard); L = LineString([p, q])
+        if not 4 < L.length < 45 or L.intersection(g).length < 3 or any(L.distance(o) < 15 for o in out): continue
+        out.append(L)
+    return unary_union([L.buffer(.8, cap_style=2) for L in out] or [Polygon()])
 # 楼间草地里补树：离楼 5 米、离路 2.5 米、树与树 9 米以上；本来就是公园绿地的不补
 def trees(i, j, g):
     bx = box(i * CH, j * CH, (i + 1) * CH, (j + 1) * CH); b = near(i, j, 'b', bx.buffer(60)); lawn = unary_union(g or [Polygon()]).difference(near(i, j, 'green', bx).buffer(3)).difference(near(i, j, 'foot', bx).buffer(2))
