@@ -70,7 +70,7 @@ function detailHTML(o, cur) {
 ${lockLine(o)}<div class="xwboss">${bossAv(o, 'big')}<div><small>${esc((o.boss && o.boss.n) || '老板')}</small><p>${esc(o.ad || '店里正缺人手，来帮忙吧！')}</p></div></div>
 <div class="xwsec"><h4>怎么干</h4><p>${esc(o.how || L.how)}</p></div>
 <div class="xwsec"><h4>工资</h4><div class="xwpay"><span><b>¥${o.pay ? o.pay.base : 0}</b>底薪</span>${o.pay && o.pay.per ? `<span><b>¥${o.pay.per}</b>每${esc(o.pay.unit || '单')}</span>` : ''}<span><b>＋</b>好评小费</span></div>
-<small class="xwnote">一个班现实 2～3 分钟 · 消耗体力 ${o.st || 0}${o.best ? ` · 最好成绩 ${'★'.repeat(o.best)}` : ''}${o.shifts ? ` · 上过 ${o.shifts} 个班` : ''}</small></div>
+<small class="xwnote">一个班现实 2～3 分钟 · 消耗体力 ${o.st || 0}${o.best ? ` · 最好成绩 ${'★'.repeat(o.best)}` : ''}${o.shifts ? ` · 上过 ${o.shifts} 个班` : ''}${o.cut ? ` · 今天做了 ${o.today} 班，再做打六折` : ' · 每天前 3 班全额'}</small></div>
 <div class="xwsec"><h4>等级</h4>${lvBar(o)}${ranks.length ? `<ol class="xwranks">${ranks.map((r, i) => `<li class="${i + 1 === (o.lv || 1) ? 'now' : i + 1 < (o.lv || 1) ? 'ok' : ''}"><i>${i + 1}</i>${esc(r)}</li>`).join('')}</ol>` : ''}</div>
 <div class="xhm-btn">${goBtn(o, cur)}</div></div></div>`;
 }
@@ -130,9 +130,11 @@ xmUI.workResult = function (r = {}) {
 <div class="who">${esc(o.title || '')} · ${esc(o.shop || '')}</div>
 <div class="bill"><div class="r"><span>底薪</span><b>${yuan(r.base)}</b></div>
 <div class="r"><span>提成${p.n != null ? ` · ${p.n} ${esc(unit)}` : ''}</span><b>${yuan(p.amt)}</b></div>
-<div class="r"><span>小费</span><b>${yuan(r.tips)}</b></div>${r.bonus ? `<div class="r"><span>奖金</span><b>${yuan(r.bonus)}</b></div>` : ''}
+<div class="r"><span>小费</span><b>${yuan(r.tips)}</b></div>${r.bonus ? `<div class="r"><span>奖金</span><b>${yuan(r.bonus)}</b></div>` : ''}${r.cut ? `
+<div class="r"><span>今天第 ${r.cut.n} 班，老板手头紧，打六折</span><b>−${yuan(r.cut.amt)}</b></div>` : ''}
 <div class="r tot"><span>总计</span><b>${yuan(total)}</b></div></div>
-<div class="say">${bossAv(o)}<div><small>${esc((o.boss && o.boss.n) || '老板')}</small><p>${esc(said || (st >= 2 ? '干得不错，下次还来！' : '慢慢来，熟了就快了。'))}</p></div></div>
+<div class="say">${bossAv(o)}<div><small>${esc((o.boss && o.boss.n) || '老板')}</small><p>${esc(said || (st >= 2 ? '干得不错，下次还来！' : '慢慢来，熟了就快了。'))}</p></div></div>${r.cut ? `
+<small class="xwnote">同一份工每天前 3 班全额，换份工或者明天再来又是全额</small>` : ''}
 ${r.lvUp ? `<div class="up" style="--c:${L.c2}">⬆ 升到 Lv.${r.lvUp.lv}${r.lvUp.rank ? ' · ' + esc(r.lvUp.rank) : ''}</div>` : ''}
 <button class="ok">好的</button></div>`;
   resEl.querySelector('.ok').addEventListener('click', close);

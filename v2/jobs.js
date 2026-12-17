@@ -8,6 +8,7 @@ import {offerPractice} from './tutorial_lessons.js?v=973';
 // 员工位：地编搭好店以后 ctx.work.setStation(id, {x, z, y, yaw}) 对位置；现在是中山路骑楼廊下的占位点。
 // 事件：job_shift {id, served, stars, total}（每日委托、成就）、job_unit 岗位 id（每做一单发一次，成就「奶茶 100 杯」这种）、job_level 'id:lv'。存档 xm.jobs
 import {makeToy} from './toy.js?v=973';
+import {FULL_N, cutPay, shiftsOn} from './jobs_pay.js?v=973';
 
 // 数值（每现实分钟 ¥12~14，总策划 12-03 定：和网约车相当或略高）：一班约 2.5 分钟；底薪 + 每单提成 + 小费。等级每升一级底薪和提成 +12%
 //   C 模式外包面板：底薪 ¥8（传 base 给面板）、提成 ¥3 照面板、小费按面板的减半（传 tipK: .5），面板记分牌和游戏结算对得上
@@ -47,6 +48,7 @@ export async function makeJobs(ctx) {
   const save = () => {try {localStorage.setItem(LS, JSON.stringify(S));} catch (e) {}};
   const js = id => S.j[id] || (S.j[id] = {xp: 0, shifts: 0, best: 0, units: 0, earned: 0});
   const lvOf = id => {const x = js(id).xp; let l = 1; for (let i = 1; i < XP.length; i++) if (x >= XP[i]) l = i + 1; return l;};
+  const today = () => shiftsOn(S, Math.floor(G.clock() / 1440));   // 今天每份工做了几班
   const byId = id => JOBS.find(j => j.id === id);
   // 外包文案 v2/data/content/jobs.json（总策划 12-03 验收）：岗位名、店名、招聘语、老板、称号，和一堆随机台词
   //   老板 boss 是字符串「阿珍姨 · 老板娘」，这里包成 {n, k} 给 UI；台词字段：boss_in 上班、boss_out_good / boss_out_bad 下班、levelup 升级、
@@ -69,7 +71,7 @@ export async function makeJobs(ctx) {
     return JOBS.map(j => {const s = js(j.id), lv = lvOf(j.id), m = mult(lv), at = station(j);
       return {id: j.id, title: txt(j, 'title'), shop: txt(j, 'shop'), where: j.where, hours: j.hours.slice(), open: isOpen(j),
         pay: {base: Math.round(j.base * m), per: Math.round(j.per * m * 10) / 10, unit: j.unit}, lv, rank: (txt(j, 'ranks') || j.ranks)[lv - 1], xp: s.xp, xpNext: lv < 5 ? XP[lv] : null,
-        st: j.st, ad: txt(j, 'ad'), boss: txt(j, 'boss'), at: {x: at.x, z: at.z, n: txt(j, 'shop')}, shifts: s.shifts, best: s.best || 0,
+        st: j.st, ad: txt(j, 'ad'), boss: txt(j, 'boss'), at: {x: at.x, z: at.z, n: txt(j, 'shop')}, shifts: s.shifts, today: today()[j.id] || 0, cut: (today()[j.id] || 0) >= FULL_N, best: s.best || 0,
         locked: j.mode === 'B' && !B[j.id] ? '岗位还在准备中（店面搭好就开）' : undefined};});
   }
   function go(id) {const j = byId(id); if (!j) return false; const at = station(j);
@@ -100,7 +102,7 @@ export async function makeJobs(ctx) {
     if (!near) {show(); return;}
     const lv = lvOf(near.id), m = mult(lv);
     show(isOpen(near) ? `打卡上班 · ${txt(near, 'shop')}${txt(near, 'title')}` : `${txt(near, 'shop')} · 还没开门`,
-      isOpen(near) ? `Lv${lv} · 底薪 ¥${Math.round(near.base * m)} + 每${near.unit} ¥${Math.round(near.per * m * 10) / 10} · 一班约 2~3 分钟 · 体力 -${near.st}` : `营业时间 ${hm(near.hours[0])}–${hm(near.hours[1])}`);
+      isOpen(near) ? `Lv${lv} · 底薪 ¥${Math.round(near.base * m)} + 每${near.unit} ¥${Math.round(near.per * m * 10) / 10} · 一班约 2~3 分钟 · 体力 -${near.st}${(today()[near.id] || 0) >= FULL_N ? ` · 今天做了 ${today()[near.id]} 班，工钱打六折，换份工还是全额` : ''}` : `营业时间 ${hm(near.hours[0])}–${hm(near.hours[1])}`);
   });
 
   function clockIn(j) {
@@ -137,7 +139,7 @@ export async function makeJobs(ctx) {
     const lv = lvOf(j.id), m = mult(lv), served = Math.max(0, r.served | 0), stars = Math.max(1, Math.min(3, r.stars | 0 || 1)), quitEarly = !!r.quit;
     // perAmt：每单钱不一样时（快递按距离、楼层）由玩法给总数
     const base = quitEarly ? 0 : Math.round(j.base * m), per = Math.round((r.perAmt != null ? r.perAmt : served * j.per) * m), tips = Math.max(0, Math.round(r.tips || 0)), bonus = Math.max(0, Math.round(r.bonus || 0));
-    const total = base + per + tips + bonus, s = js(j.id), lv0 = lv;
+    const T = today(), nth = (T[j.id] || 0) + 1, full = base + per + tips + bonus, total = cutPay(full, nth - 1), s = js(j.id), lv0 = lv; if (full > 0) T[j.id] = nth;
     s.shifts++; s.units += served; s.earned += total; s.best = Math.max(s.best || 0, stars); s.xp += stars >= 3 ? 2 : stars >= 2 ? 1 : 0; save();
     G.S.st = Math.max(0, (G.S.st || 0) - j.st);
     const lv1 = lvOf(j.id), lvUp = lv1 > lv0 ? {lv: lv1, rank: (txt(j, 'ranks') || j.ranks)[lv1 - 1]} : undefined;
@@ -145,14 +147,14 @@ export async function makeJobs(ctx) {
     emit('job_shift', {id: j.id, served, stars, total}); for (let k = 0; k < served; k++) emit('job_unit', j.id); if (lvUp) emit('job_level', j.id + ':' + lv1);
     const boss = txt(j, 'boss'), line = lvUp ? say(j.id, 'levelup', '升级啦！') : stars >= 2 ? say(j.id, 'boss_out_good', stars >= 3 ? '干得漂亮！明天还来啊。' : '不错不错，辛苦了。') : say(j.id, 'boss_out_bad', '今天有点手忙脚乱，慢慢来。');
     const pay = () => {ctx.wallet && ctx.wallet.add(total, `打工 · ${txt(j, 'shop')}${txt(j, 'title')}`);};
-    const res = {job: jobRow(j.id), base, per: {n: r.unitN != null ? r.unitN : served, amt: per, unit: j.unit}, tips, bonus: bonus || undefined, total, stars, line: `${boss.n}：${line}`, lvUp};
+    const res = {job: jobRow(j.id), base, per: {n: r.unitN != null ? r.unitN : served, amt: per, unit: j.unit}, tips, bonus: bonus || undefined, cut: full > total ? {n: nth, amt: full - total} : undefined, total, stars, line: `${boss.n}：${line}`, lvUp};
     pay();   // 钱下班就到账，不等结算弹窗关掉（弹窗只负责显示）
     if (window.xmUI && xmUI.release) xmUI.release('job');   // 先放开弹窗队列再出结算（UI设计 建议的顺序）
     if (window.xmUI && xmUI.workResult) xmUI.workResult(Object.assign(res, {onClose: () => {}})); else fallbackResult(j, res);
   }
   function fallbackResult(j, r) {
     const el = document.createElement('div'); el.className = 'panel'; el.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;padding:18px 22px;border-radius:18px;min-width:280px;font:14px "Microsoft YaHei",sans-serif;background:var(--card,#fffdf6);color:var(--cink,#33281f);box-shadow:0 14px 40px rgba(0,0,0,.3)';
-    el.innerHTML = `<h3 style="margin:0 0 8px">下班啦 · ${txt(j, 'shop')}${txt(j, 'title')}</h3><div>底薪 ¥${r.base}</div><div>提成 ${r.per.n} ${j.unit} × ¥${Math.round(j.per * mult(lvOf(j.id)) * 10) / 10} = ¥${r.per.amt}</div><div>小费 ¥${r.tips}</div>${r.bonus ? `<div>奖金 ¥${r.bonus}</div>` : ''}<div style="font-size:18px;font-weight:700;margin:6px 0">合计 ¥${r.total}　<span style="color:#e0a020">${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}</span></div><div style="color:#7a5a3a">${r.line}</div>${r.lvUp ? `<div style="color:#2f7a55;font-weight:700">升到 Lv${r.lvUp.lv} · ${r.lvUp.rank}！</div>` : ''}<div style="margin-top:10px;font-size:12px;color:#8a7a6a">点一下关闭</div>`;
+    el.innerHTML = `<h3 style="margin:0 0 8px">下班啦 · ${txt(j, 'shop')}${txt(j, 'title')}</h3><div>底薪 ¥${r.base}</div><div>提成 ${r.per.n} ${j.unit} × ¥${Math.round(j.per * mult(lvOf(j.id)) * 10) / 10} = ¥${r.per.amt}</div><div>小费 ¥${r.tips}</div>${r.bonus ? `<div>奖金 ¥${r.bonus}</div>` : ''}${r.cut ? `<div>今天第 ${r.cut.n} 班，打六折 −¥${r.cut.amt}</div>` : ''}<div style="font-size:18px;font-weight:700;margin:6px 0">合计 ¥${r.total}　<span style="color:#e0a020">${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}</span></div><div style="color:#7a5a3a">${r.line}</div>${r.lvUp ? `<div style="color:#2f7a55;font-weight:700">升到 Lv${r.lvUp.lv} · ${r.lvUp.rank}！</div>` : ''}<div style="margin-top:10px;font-size:12px;color:#8a7a6a">点一下关闭</div>`;
     el.addEventListener('click', () => el.remove()); document.body.appendChild(el); setTimeout(() => el.remove(), 9000);
   }
 
