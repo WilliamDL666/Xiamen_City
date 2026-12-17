@@ -1,3 +1,4 @@
+import {linkTraffic} from './road_links.js?v=974';
 import {streetRhythm} from './street_rhythm.js?v=974';
 // 街景：人行道抬高 + 路缘石、树池、街具、红绿灯、公交站（真实站名）、路边停车、车流、行人
 import {sharedFaces,crowdShader,distantWalker} from './street_twin.js?v=974';
@@ -211,6 +212,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
     const m = new THREE.Mesh(mergeGeometries(gs), CARG.sedan.mat); m.castShadow = true; m.receiveShadow = true; return [m];
   }
   // 车流：车道线首尾相接成网；只在镜头附近放车
+  linkTraffic(ST.lanes);
   ctx.zhonggu?.connect(ST.lanes);
   const LN = ST.lanes.map(l => {const p = l.p, L = [0]; for (let k = 1; k < p.length; k++) L.push(L[k - 1] + Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1])); return {p, L, len: L[L.length - 1], v: l.v, tunnel:l.tunnel, cars: []};});
   const startH = new Map();

@@ -1,3 +1,4 @@
+import {linkChunk} from './road_links.js?v=974';
 import {zhongClear} from './zhongpark_plan.js?v=974';
 import {clearXidi} from './xidi_plan.js?v=974';
 import {clearShuzhuang} from './shuzhuang.js?v=974';
@@ -1355,6 +1356,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       // 钟鼓山南洞口：三栋自动楼块的地基穿入浅埋段。北口仅移开遮住方向标志的行道树。
       if(c.i===0&&c.j===-1)d.b=d.b.filter(b=>b.n||!['6,-122.3','28.8,-136.6','29.2,-184.6'].includes(b.p[0].join(',')));
       if(c.i===-1&&c.j===-6)d.t=d.t.filter(([x,z])=>!(x> -74&&x< -70&&z> -1300&&z< -1280));
+      linkChunk(d,c.i,c.j);
       // 兴隆路 23 号院落。只替换落在场地内的五块无名建筑。
       if(c.j===-30&&(c.i===0||c.i===1))d.b=d.b.filter(b=>b.n||!['229.4,-7594.1','208.6,-7596','226.4,-7613.5','268,-7575.9','273.9,-7596.7'].includes(b.p[0].join(',')));
       {const ex = extraBld(c.i + '_' + c.j); if (ex.length) d.b.push(...ex);}   // 地编 12-11：补数据里缺的楼（建发国际、中航紫金）   // 地编 12-11：乱建清单删掉的假楼（细高柱子、压在水上的）

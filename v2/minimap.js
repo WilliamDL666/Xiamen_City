@@ -1,3 +1,4 @@
+import {linkMap} from './road_links.js?v=974';
 import {here,localPlan,stops} from './venue_map.js?v=974';
 import {matches,shortcuts,drawOutings,outingStyle} from './outings.js?v=974';
 import {mapArt} from './task_map.js?v=974';
@@ -17,6 +18,7 @@ const ENT_SHOW = ENTRANCES.filter(e => e.kind !== 'lift').map(e => {
 export async function makeMinimap(ctx) {
   const {W} = ctx;
   const D = await (await fetch('data/map.json', {cache: 'no-cache'})).json();
+  linkMap(D);
 
   // ---------------- 样式 ----------------
   const st = document.createElement('style');
