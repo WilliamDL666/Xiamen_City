@@ -110,8 +110,9 @@ export function crowdShader(ctx,sh,tint,looks){
 // 将关节、空间和主色相近的顶点聚合。先分别处理头发、衣物、四肢，避免裤腿或手指跨关节焊死。
 export function streetTwin(T,src,target){
   if(!target||!sharedFaces||!src.userData.inner.isSkinnedMesh)return;
-  const old=target.geometry,geo=compactFigure(T,src.userData.inner);
-  geo.setAttribute('aPhase',old.attributes.aPhase.clone());
+  let geo=compactFigure(T,src.userData.inner);const old=target.geometry;
+  if(target.userData.twinGeo)geo=target.userData.twinGeo(geo);   // street.js：新走法要多一份步子数据、右手加手机
+  if(!geo.attributes.aPhase)geo.setAttribute('aPhase',old.attributes.aPhase.clone());
   target.geometry=geo;old.dispose();target.userData.streetTwin=true;
 }
 export function compactFigure(T,mesh,posed=false,lod=0){

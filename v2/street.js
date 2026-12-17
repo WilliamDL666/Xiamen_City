@@ -3,6 +3,8 @@ import {linkTraffic} from './road_links.js?v=975';
 import {streetRhythm} from './street_rhythm.js?v=975';
 // 街景：人行道抬高 + 路缘石、树池、街具、红绿灯、公交站（真实站名）、路边停车、车流、行人
 import {sharedFaces,crowdShader,distantWalker} from './street_twin.js?v=975';
+import {newWalk,walkShader,walkDepth,walkAttributes,addPhone} from './street_walk.js?v=975';   // 路人走路动作（生图建模 12-18），?oldwalk 看原来的
+import {makeCrowd} from './street_crowd.js?v=975';
 import {pedestrianImpacts} from './pedestrian_impact.js?v=975';
 import {streetPeople} from './street_people.js?v=975';
 import {refinedStreet,graniteCurb} from './street_finish.js?v=975';
@@ -140,6 +142,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   const mat4 = (x, y, z, ry, sx = 1, sy = 1, sz = 1) => {tmpO.position.set(x, y, z); tmpO.rotation.set(0, ry, 0); tmpO.scale.set(sx, sy, sz); tmpO.updateMatrix(); return tmpO.matrix.clone();};
   const flow = streetRhythm(ctx,ST,ground);
   const lights = [];   // 红绿灯：组号决定先红还是先绿
+  const benchQ = []; let crowd = null;   // 路人怎么走（street_crowd.js），下面行人那一节建；长椅先记着
   function furniture(c) {
     const out = [];
     const by = {};
@@ -147,6 +150,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
     const BK = [];
     const padAt = (x, z) => !!(ctx.metroPadAt && ctx.metroPadAt(x, z)) || !!(ctx.noProp && ctx.noProp(x, z)) || (ctx.groundHoles || []).some(h => {const dx = x - h.x, dz = z - h.z; return Math.abs(dx * h.s + dz * h.c) < h.hl + 1.2 && Math.abs(dx * h.c - dz * h.s) < h.hw + 1.2;});   // 地台被车道切掉的地方：楼梯口挖洞范围外扩 1.2 米也算   // 生图建模 2026-12-01：地铁口铺装地台里不摆街具、树池（口挪到人行道上以后，树池压在楼梯口上，从雨棚下往下看像一块斜插的板；树本来就被 metro.js 的 noTree 跳过了）
     for (const [tp, arr] of Object.entries(by)) for (const [x, z, , a] of arr) if (!padAt(x, z)) BK.push([FURN[tp], mat4(x, ground(x, z) + .15, z, a + (tp === 'bench' ? Math.PI : 0))]);
+    for (const [x, z, , a] of by.bench || []) if (newWalk && !padAt(x, z)) benchQ.push([x, z, a + Math.PI, ground(x, z) + .15]);   // 路人会去坐（street_crowd.js）
     // 树池：行道树脚下
     for (const [x, z, ty] of c.d.t || []) if ((ty === 1 || ty === 3) && !padAt(x, z)) {const gs = [ground(x, z), ground(x - .75, z - .75), ground(x + .75, z - .75), ground(x - .75, z + .75), ground(x + .75, z + .75)], lo = Math.min(...gs), hi = Math.max(...gs); BK.push([FURN.grate, mat4(x, lo, z, 0, 1, (hi - lo + .17) / .17, 1)]);}   // 地编 12-13：坡上的树池按最低角落地、石框往上砌到最高角（原来按中心放，一边悬空一边埋进地里）
     // 红绿灯：每道斑马线一根，立在来车方向的右手边，横臂伸到路上
@@ -356,6 +360,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   const PEDV = makeLooks(17, 3);  // 13 套成人服装，另保留两位老人和两位孩子
   const PEDG = PEDV.map(o => mergeGeometries(TOYS.walkerGeo(o)));
   const pedWalk = (sh, tint) => {
+    if (newWalk) {walkShader(sh, {time: U.uTime, tint, far: tint ? 1 : 0}); return;}
     sh.uniforms.uT = U.uTime;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aPart;attribute float aPhase;uniform float uT;' + (tint ? 'attribute float aTint;' : ''))
       .replace('#include <begin_vertex>', `vec3 transformed=vec3(position);
@@ -367,9 +372,9 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
     if (tint) sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', 'vColor = vec3(1.0); vColor *= color; vColor = mix(vColor, vColor * instanceColor.xyz, aTint);');
   };
   const pedMat = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .8});
-  pedMat.onBeforeCompile = sh => {pedWalk(sh, false); litSh(sh, 1.6, .22); crowdShader(ctx,sh,false);}; pedMat.customProgramCacheKey = () => 'ped-lit';   // 生图建模 12-03（总策划：夜里路人是黑影）：行人原来不吃路灯灯光图，夜里只剩月光 → 黑剪影；照人行道加灯光图 + 一点底光
+  pedMat.onBeforeCompile = sh => {pedWalk(sh, false); litSh(sh, 1.6, .22); crowdShader(ctx,sh,false);}; pedMat.customProgramCacheKey = () => newWalk ? 'ped-lit-walk' : 'ped-lit';   // 生图建模 12-03（总策划：夜里路人是黑影）：行人原来不吃路灯灯光图，夜里只剩月光 → 黑剪影；照人行道加灯光图 + 一点底光
   const pedMatT = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .8});
-  pedMatT.onBeforeCompile = sh => {pedWalk(sh, true); litSh(sh, 1.6, .22); crowdShader(ctx,sh,true,sharedFaces?PEDV:null);}; pedMatT.customProgramCacheKey = () => 'ped-tint-lit';
+  pedMatT.onBeforeCompile = sh => {pedWalk(sh, true); litSh(sh, 1.6, .22); crowdShader(ctx,sh,true,sharedFaces?PEDV:null);}; pedMatT.customProgramCacheKey = () => newWalk ? 'ped-tint-lit-walk' : 'ped-tint-lit';
   // ---- 行人分档（生图建模 · 性能 2026-11-30）：近处 30 米内原样（2.2k 面、六套衣服）；
   //      中档 90 米内（ctx.pedLod 可调，near 设成 1e9 就是原来全用近处版，对比用）简化小人（胶囊 / 球分段减少，去掉眼睛高光、腮红、小嘴，约 0.9k 面）；再远是剪影（方块身子 + 圆脑袋 + 头发，约 0.2k 面、不投影）
   const PL = ctx.pedLod = {near: 30, mid: 90}, SHIRT = '#ff00ff', PED_NOWHERE = new THREE.Sphere(new THREE.Vector3(0, -1e7, 0), 0);
@@ -378,7 +383,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
     for (let i = 0; i < n; i++) if (C.getX(i) > .95 && C.getY(i) < .05 && C.getZ(i) > .95) {C.setXYZ(i, 1, 1, 1); t[i] = 1;}
     g.setAttribute('aTint', new THREE.BufferAttribute(t, 1)); return g;
   };
-  const pedMidGeo = sharedFaces?distantWalker(THREE,false):(() => {
+  const pedMidGeo = sharedFaces?(newWalk?addPhone(THREE,distantWalker(THREE,false,true),true):distantWalker(THREE,false)):(() => {
     const T3 = {...THREE,
       CapsuleGeometry: class extends THREE.CapsuleGeometry {constructor(r, l) {super(r, l, 2, 6);}},
       SphereGeometry: class extends THREE.SphereGeometry {constructor(r, w = 32, h = 16, ...o) {super(r, Math.min(w, 10), Math.min(h, 7), ...o);}}};
@@ -388,7 +393,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
     const partOf = o => {for (let p = o; p; p = p.parent) {const i = legs.indexOf(p); if (i >= 0) return [(1 + i) / 10, p.position.y]; const j = arms.indexOf(p); if (j >= 0) return [(3 + j) / 10, p.position.y];} return [0, 0];};
     return pedTintGeo(TM.bake(ch, partOf));
   })();
-  const pedFarGeo = sharedFaces?distantWalker(THREE,true):(() => {
+  const pedFarGeo = sharedFaces?distantWalker(THREE,true,newWalk):(() => {
     const out = [], col = (g, c, part = [0, 0]) => {
       g = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(g.attributes)) if (!['position', 'normal'].includes(k)) g.deleteAttribute(k);
       const n = g.attributes.position.count, cc = new THREE.Color(c), ca = new Float32Array(n * 3), pa = new Float32Array(n * 2);
@@ -413,6 +418,10 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   const pedMesh = PEDG.map(g => pedIM(g, pedMat, true));
   const pedMid = pedIM(pedMidGeo, pedMatT, true), pedFar = pedIM(pedFarGeo, pedMatT, false);
   for (const m of [pedMid, pedFar]) {if(sharedFaces)m.geometry.setAttribute('aPerson',new THREE.InstancedBufferAttribute(new Float32Array(NPED),1));m.setColorAt(0, PEDC[0]); m.instanceColor.setUsage(THREE.DynamicDrawUsage);}
+  if (newWalk) {   // 步子数据跟着实例走；影子也跟着迈腿（换深度材质，不多画）
+    for (const m of [pedMid, pedFar]) walkAttributes(THREE, m.geometry, NPED); pedMid.customDepthMaterial = walkDepth(THREE, U.uTime, 1);
+    const near = walkDepth(THREE, U.uTime, 0); for (const m of pedMesh) {m.customDepthMaterial = near; m.userData.twinGeo = g => walkAttributes(THREE, addPhone(THREE, g), NPED);}
+  }
   const peds = []; ctx.peds = peds;
   const impacts=ctx.streetImpacts=pedestrianImpacts(ctx,peds);
   PP.forEach((path,index)=>{path.streetId=index;});
@@ -420,6 +429,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   // 近景人物生成器会把职业服装写回外观，远景实例同步使用它的主色。
   PEDV.forEach((look,i)=>PEDC[i].set(look.shirt));
   if(people&&sharedFaces)PL.near=35;
+  if(newWalk)crowd=ctx.streetCrowd=makeCrowd(ctx,{lanes:LN,ground,posAt,peds,looks:PEDV,flow});
   function pedSpawn(fx, fz, R) {
     for (let tries = 0; tries < 25; tries++) {
       const p = flow.crossCandidate()||PP[PW[Math.floor(Math.random()*PW.length)]];
@@ -427,29 +437,37 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
       const s = p.cross?0:Math.random()*p.len;
       const [x, z] = posAt(p, s); const d = Math.hypot(x - fx, z - fz);
       if (d > R||!flow.allow(x,z,false,p.y??p.ys?.[0])||p.cross&&!flow.allow(...p.p[1]))continue;
-      peds.push({p, s, dir: Math.random() < .5 ? 1 : -1, v: rr(1, 1.5), off: rr(-p.w, p.w), m: Math.floor(Math.random() * PEDV.length), sc: rr(.96, 1.04), x, z}); people?.assign(peds[peds.length-1]);flow.assign(peds[peds.length-1]);return;
+      peds.push({p, s, dir: Math.random() < .5 ? 1 : -1, v: rr(1, 1.5), off: rr(-p.w, p.w), m: Math.floor(Math.random() * PEDV.length), sc: rr(.96, 1.04), x, z}); people?.assign(peds[peds.length-1]);flow.assign(peds[peds.length-1]);crowd?.born(peds[peds.length-1]);return;
     }
   }
   function pedsUpdate(dt, f) {
     const R = 220;
     const NT = Math.round(NPED * Math.max(.2, Math.min(1, ctx.pedK ?? 1)) * (flow.old?1:flow.cycle.foot));   // 地编 天气：下雨路人少（weather.js 设 ctx.pedK），先去掉离镜头 80 米外的
-    for (let i = peds.length - 1; i >= 0; i--) {const d = Math.hypot(peds[i].x - f.x, peds[i].z - f.z); if (flow.mayRetire(peds[i],d>R+40||peds.length>NT&&d>80)) {impacts.remove(peds[i]);people?.remove(peds[i]);peds.splice(i, 1);}}
+    for (let i = peds.length - 1; i >= 0; i--) {const d = Math.hypot(peds[i].x - f.x, peds[i].z - f.z); if (flow.mayRetire(peds[i],d>R+40||peds.length>NT&&d>80)) {impacts.remove(peds[i]);crowd?.gone(peds[i]);people?.remove(peds[i]);peds.splice(i, 1);}}
     let n = 0; while (peds.length < NT && n++ < (flow.first?48:20)) pedSpawn(f.x, f.z, R);
     const cnt = new Array(PEDV.length).fill(0), cam = ctx.camera ? ctx.camera.position : f; let nM = 0, nF = 0;
     people?.begin(dt,cam,pedMesh[0].visible);
+    if(crowd){while(benchQ.length)crowd.bench(...benchQ.pop());crowd.begin(dt);}
     for (const p of peds) {
-      const oldS=p.s;
-      p.s += p.v * p.dir * dt * (p.impact?impacts.moving(p):flow.pace(p,people?.speed(p)??1));
+      const oldS=p.s,x0=p.x,z0=p.z;
+      if(crowd&&p.impact&&(p.mate||p.lead))crowd.part(p);
+      if(p.lead){p.s=p.lead.s;p.dir=p.lead.dir;p.pauseUntil=p.lead.pauseUntil;p.pauseKind='idle';}   // 并排走的第二个人跟着第一个
+      else if(!p.sit)p.s += p.v * p.dir * dt * (p.impact?impacts.moving(p):Math.min(flow.pace(p,people?.speed(p)??1),p.mate?people?.speed(p.mate)??1:9));
       if (p.s < 0 || p.s > p.p.len) {p.dir *= -1; p.s = Math.max(0, Math.min(p.p.len, p.s));flow.curb(p);}
       const [x, z, a] = posAt(p.p, p.s), nx = Math.cos(a), nz = -Math.sin(a);
-      const px=x+nx*p.off,pz=z+nz*p.off;
+      const off=crowd?crowd.lateral(p,dt):p.off;let px=x+nx*off,pz=z+nz*off;
       let y;
       if (p.p.ys) {const P = p.p, L = P.L; let k = 1; while (k < L.length - 1 && L[k] < p.s) k++; const t = Math.max(0, Math.min(1, (p.s - L[k - 1]) / ((L[k] - L[k - 1]) || 1))); y = P.ys[k - 1] + (P.ys[k] - P.ys[k - 1]) * t;}
       else y = p.p.y !== undefined ? p.p.y : Math.max(ground(px, pz), .5) + .15;
-      p.y=y=impacts.advance(p,dt,px,pz,y,oldS);
-      p.bearing=a+(p.dir<0?Math.PI:0);
+      if(crowd&&p.sit&&crowd.seated(p,dt,px,pz))p.y=y;
+      else{
+        if(crowd)[px,pz]=crowd.smooth(p,px,pz,dt,p.v);
+        p.y=y=impacts.advance(p,dt,px,pz,y,oldS);
+      }
+      if(!crowd||p.impact)p.bearing=a+(p.dir<0?Math.PI:0);
+      if(crowd)crowd.step(p,x0,z0,dt,a+(p.dir<0?Math.PI:0));
       if(ctx.cityRace?.closed(p.x,p.z))continue;
-      if (people?.draw(p,y,a+(p.dir<0?Math.PI:0)))continue;
+      if (people?.draw(p,y,p.bearing))continue;
       // 骨骼预热时和旧人物开关下沿用实例，不闪回站姿。
       const lean=p.impact?.down||0;
       mm.compose(pv.set(p.x, y+.18*lean, p.z), q4.setFromEuler(e3.set(-1.38*lean,lean?p.impact.yaw:p.bearing,0,'YXZ')), new V3(p.sc * (PEDV[p.m].w || 1), p.sc * (PEDV[p.m].k || 1), p.sc * (PEDV[p.m].w || 1)));
@@ -465,15 +483,18 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
       if(sharedFaces&&!useNear){
         const attr=(useMid?pedMid:pedFar).geometry.attributes, slot=useMid?nM:nF;
         attr.aPerson.setX(slot,p.m);
-        attr.aPhase.setX(slot,p.s*p.dir*6.2-U.uTime.value*5.2);
+        if(crowd){attr.aPhase.array[slot]=p.ph;crowd.write(attr.aGait,slot,p);}
+        else attr.aPhase.setX(slot,p.s*p.dir*6.2-U.uTime.value*5.2);
       }
       if (useNear) {
-        if(twin)batch.geometry.attributes.aPhase.setX(cnt[p.m],p.s*p.dir*6.2-U.uTime.value*5.2);
+        if(crowd){batch.geometry.attributes.aPhase.array[cnt[p.m]]=p.ph;crowd.write(batch.geometry.attributes.aGait,cnt[p.m],p);}
+        else if(twin)batch.geometry.attributes.aPhase.setX(cnt[p.m],p.s*p.dir*6.2-U.uTime.value*5.2);
         batch.setMatrixAt(cnt[p.m]++,mm);
       }
       else if (useMid) {pedMid.setMatrixAt(nM, mm); pedMid.setColorAt(nM++, PEDC[p.m]);}
       else {pedFar.setMatrixAt(nF, mm); pedFar.setColorAt(nF++, PEDC[p.m]);}
     }
+    if(crowd)for(const [g,n] of [...pedMesh.map((m,i)=>[m.geometry,m.userData.streetTwin?cnt[i]:0]),[pedMid.geometry,nM],[pedFar.geometry,nF]])if(n){const at=g.attributes.aGait;at.clearUpdateRanges();at.addUpdateRange(0,n*4);at.needsUpdate=true;}
     pedMesh.forEach((m, i) => {m.count = cnt[i]; if(m.userData.streetTwin && cnt[i])m.geometry.attributes.aPhase.needsUpdate=true; m.frustumCulled = cnt[i] === 0; m.instanceMatrix.needsUpdate = true;});
     for (const [m, n] of [[pedMid, nM], [pedFar, nF]]) {m.count = n; if(n&&sharedFaces)m.geometry.attributes.aPerson.needsUpdate=m.geometry.attributes.aPhase.needsUpdate=true; m.frustumCulled = n === 0; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true;}
   }

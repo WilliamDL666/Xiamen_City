@@ -1,10 +1,11 @@
 // 批量路人的走路动作（生图建模 2026-12-18，任务书_1218_路人动作.md）。不加骨骼、不加绘制次数：全在顶点着色器里摆
 // 做法：先定脚落在哪（踩地时相对身子匀速往后，正好抵消往前走的路程，所以不打滑），再由脚反推胯和膝盖弯多少；手反着摆、手肘微弯、肩胯反着转、身子起伏换重心
-// 每个人两份实例数据：aPhase 步子走到哪（0～2π，右脚跟落地是 0，按走过的路程累加）；aGait = (走动程度 0 站～1 走, 半步长, 样子, 每人不同的种子)，穿长裙的样子号加 8
+// 每个人两份实例数据：aPhase 步子走到哪（0～2π，右脚跟落地是 0，按走过的路程累加）；aGait = (走动程度 0 站～1 走，负数是坐下的程度；半步长；样子号 + 份量 × 0.9；每人不同的种子)，穿长裙的样子号加 8
 // 样子：0 平常 1 老人 2 小孩 3 看手机 4 挎包 5 / 6 边走边跟左 / 右边的人说话 7 赶时间；夸张程度 uFar：中档、远档把摆手和抬脚放大一点
 // ?oldwalk 退回原来的直腿摆动
 import {sharedFaces} from './street_twin.js?v=975';
-export const newWalk = sharedFaces && !new URLSearchParams(globalThis.location?.search).has('oldwalk');
+const Q = new URLSearchParams(globalThis.location?.search);
+export const newWalk = sharedFaces && !['oldwalk', 'oldpeople', 'oldavatar'].some(k => Q.has(k));
 export const DUTY = .57, STYLE = {plain: 0, elder: 1, kid: 2, phone: 3, bag: 4, talkL: 5, talkR: 6, hurry: 7};
 
 // 一个人的步子：big = 实际身高倍数，v = 米 / 秒。cyc 一个完整迈步周期走多远（米），half 半步长（模型尺寸）
@@ -30,12 +31,12 @@ void wkRot(inout vec3 p,inout vec3 n,float y0,float a){float c=cos(a),s=sin(a),y
 void wkYaw(inout vec3 p,inout vec3 n,float a){float c=cos(a),s=sin(a);p.xz=vec2(p.x*c+p.z*s,p.z*c-p.x*s);n.xz=vec2(n.x*c+n.z*s,n.z*c-n.x*s);}
 void wkRoll(inout vec3 p,inout vec3 n,float y0,float a){float c=cos(a),s=sin(a),y=p.y-y0;p.xy=vec2(p.x*c-y*s,y0+p.x*s+y*c);n.xy=vec2(n.x*c-n.y*s,n.x*s+n.y*c);}
 void walkPose(inout vec3 p,inout vec3 n){
-  float part=floor(aPart.x*10.+.001),m=aGait.x,code=floor(aGait.z+.5),skirt=step(7.5,code),style=code-8.*skirt,seed=aGait.w,y0=p.y;
-  float elder=style==1.?1.:0.,kid=style==2.?1.:0.,phone=style==3.?1.:0.,bag=style==4.?1.:0.,talk=style==5.?1.:style==6.?-1.:0.,rush=style==7.?1.:0.;
+  float part=floor(aPart.x*10.+.001),m=max(aGait.x,0.),sit=max(-aGait.x,0.),code=floor(aGait.z+.01),wt=min(1.,(aGait.z-code)/.9),skirt=step(7.5,code),style=code-8.*skirt,seed=aGait.w,y0=p.y;
+  float elder=style==1.?wt:0.,kid=style==2.?wt:0.,phone=style==3.?wt:0.,bag=style==4.?wt:0.,talk=style==5.?wt:style==6.?-wt:0.,rush=style==7.?wt:0.;
   float rest=1.-m,sw=sin(aPhase),cw=cos(aPhase);
   // 身子：双脚着地时最低、单脚撑地时最高；重心移到撑地的那只脚
-  float bob=-m*(.018+.019*cos(2.*aPhase-.45)+.010*kid*(1.+cos(2.*aPhase-.45))+.012*elder)-rest*.004;
-  float sway=m*.024*sw*(1.+.4*elder)+rest*.020*sin(uT*.55+seed*5.);
+  float bob=-m*(.018+.019*cos(2.*aPhase-.45)+.010*kid*(1.+cos(2.*aPhase-.45))+.012*elder)-rest*.004-sit*.185;
+  float sway=m*.024*sw*(1.+.4*elder)+(rest-sit)*.020*sin(uT*.55+seed*5.);
   float hipYaw=-.13*cw*m*(1.-.4*elder),topYaw=.17*cw*m*(1.+.3*uFar)*(1.-.4*elder);
   if(part>.5&&part<2.5){
     float side=part<1.5?1.:-1.,u=fract(aPhase/6.2831853+(side>0.?0.:.5)),D=${DUTY.toFixed(2)},A=aGait.y*m,F,z,lift;
@@ -51,6 +52,7 @@ void walkPose(inout vec3 p,inout vec3 n){
     float dz=z+side*.086*hipYaw,dy=.619+bob-lift,r=min(sqrt(dy*dy+dz*dz),.6184);
     float k=acos(clamp((r*r-.19135)/.19119,-1.,1.)),h=atan(-dz,dy)-atan(.303*sin(k),.3155+.303*cos(k));
     if(skirt>.5){float w=smoothstep(.22,.34,y0);p.z*=1.-.82*w;p.x=mix(p.x,side*.07,.45*w);}     // 长裙里的大腿收细，不从裙子里穿出来
+    if(sit>0.){h=mix(h,-1.5,sit);k=mix(k,1.46,sit);F=mix(F,0.,sit);}
     wkRot(p,n,.117,(F-h-k)*smoothstep(.185,.10,y0));
     wkRot(p,n,.4205,k*smoothstep(.485,.355,y0));
     wkRot(p,n,.736,h);
@@ -61,15 +63,17 @@ void walkPose(inout vec3 p,inout vec3 n){
     if(part>4.5&&phone<.5){p=vec3(0.,.9,0.);return;}     // 手机：只有看手机的人手里才有
     float side=part<3.5||part>4.5?1.:-1.,q=cw*side,amp=(.45+.17*uFar+.14*rush)*(1.-.35*elder+.15*kid);
     float a=m*(q*amp-.10)+rest*.03*sin(uT*1.1+seed),e=-(.12+m*(.07+.13*max(0.,-q)+.62*rush))-.22*elder*m;a-=.26*elder;
-    if(phone>.5&&side>0.){a=-.62+.03*sw*m;e=-1.62;}
-    if(bag>.5&&side<0.){a=.08*q*m-.05;e=-.55;}
-    if(talk*side>.5){float g=.5+.5*sin(uT*2.3+seed)*sin(uT*.9+seed*3.);a=mix(a,-.55-.25*g,.5+.5*g);e=mix(e,-1.25+.3*sin(uT*3.1),.5+.5*g);}
+    if(phone>0.&&side>0.){a=mix(a,-.62+.03*sw*m,phone);e=mix(e,-1.62,phone);}
+    if(bag>0.&&side<0.){a=mix(a,.08*q*m-.05,bag);e=mix(e,-.55,bag);}
+    if(sit>0.){a=mix(a,-.42,sit);e=mix(e,-.85,sit);}
+    if(talk*side>0.){float g=.5+.5*sin(uT*2.3+seed)*sin(uT*.9+seed*3.),w=abs(talk)*(.5+.5*g);a=mix(a,-.55-.25*g,w);e=mix(e,-1.25+.3*sin(uT*3.1),w);}
     wkRot(p,n,.881,e*smoothstep(.945,.817,y0));
     wkRot(p,n,1.118,a);
   }
   // 上身：胯和肩反着转，腰间过渡；头尽量朝前看
   float top=part>2.5?1.:smoothstep(.82,1.08,y0),head=part>2.5?0.:smoothstep(1.265,1.345,y0);
   if(part<.5){
+    if(sit>0.&&y0<.74)wkRot(p,n,.736,-1.36*sit*smoothstep(.74,.64,y0));     // 坐下：裙摆搭在腿上
     if(y0<.72){float o=m*min(.62+.16*skirt,(.72-y0)*(2.4+.8*skirt));p.z=p.z*(1.+o)+o*(.04+.04*kid);}     // 裙摆、大衣下摆跟着步子撑开，腿不穿出来
     float look=rest*.55*sin(uT*.43+seed*7.)*smoothstep(-.2,.5,sin(uT*.21+seed*3.))+talk*.5*(.6+.4*sin(uT*.6+seed))+m*.10*sin(uT*.37+seed*4.)*(1.-phone);
     if(head>0.){wkRot(p,n,1.317,head*(phone*.34-.05*m-elder*.22+.03*m*sin(2.*aPhase)));wkYaw(p,n,head*look);wkRoll(p,n,1.317,head*(-.035*sw*m));}
@@ -77,7 +81,7 @@ void walkPose(inout vec3 p,inout vec3 n){
   p.y+=part<.5?rest*.006*sin(uT*1.7+seed)*smoothstep(.85,1.15,y0):0.;
   wkYaw(p,n,mix(hipYaw,topYaw,top)*(1.-.85*head));
   wkRot(p,n,.80,top*(.055*m+.25*elder+.09*rush*m+.05*phone));
-  if(elder>.5)wkRot(p,n,1.02,.13*(part>2.5?1.:smoothstep(1.,1.16,y0)));     // 老人：腰往前倾，上背再弯一点
+  if(elder>0.)wkRot(p,n,1.02,.13*elder*(part>2.5?1.:smoothstep(1.,1.16,y0)));     // 老人：腰往前倾，上背再弯一点
   wkRoll(p,n,.80,top*(-.032*sw*m-rest*.02*sin(uT*.55+seed*5.)));
   p.y+=bob;p.x+=sway;
 }

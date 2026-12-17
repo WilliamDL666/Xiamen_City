@@ -122,7 +122,7 @@ function actors(ctx,looks,batches) {
     root.scale.set(p.sc*looks[p.m].w,p.sc*looks[p.m].k,p.sc*looks[p.m].w).multiplyScalar(factor);
     root.position.set(p.x,p.y,p.z);
     if(p.impact&&!p.impact.response.joints){
-      if(!retained)pose(rig,'walk',p.s*p.dir*6.2);
+      if(!retained)pose(rig,'walk',p.rp??p.s*p.dir*6.2);
       beginContact(p,rig,retained?root.rotation.y:p.bearing);
     }
     root.rotation.y=talk?Math.atan2(ctx.__P.x-p.x,ctx.__P.z-p.z):p.bearing;
@@ -132,7 +132,7 @@ function actors(ctx,looks,batches) {
       umbrella.visible=bag.visible=false;p.noWeatherUmbrella=true;
       a.action=null;a.then=0;
       contactShadow(a,p);
-      pose(rig,p.impact.t<p.impact.stand-.25?'idle':'walk',p.s*p.dir*6.2);
+      pose(rig,p.impact.t<p.impact.stand-.25?'idle':'walk',p.rp??p.s*p.dir*6.2);
       root.rotation.y=impactPose(p,rig,p.bearing);
       landContact(p,a);
       return true;
@@ -142,7 +142,15 @@ function actors(ctx,looks,batches) {
     const period=p.distance<6||talk?0:1/24;
     if(!a.then||time-a.then>=period||p.action!==a.action||a.wet!==!!p.raining){
       a.then=time;a.action=p.action;a.wet=!!p.raining;
-      pose(rig,p.action,p.action==='walk'||p.action==='run'?p.s*p.dir*6.2:time);
+      const onFoot=p.action==='walk'||p.action==='run';
+      // 新走法（street_crowd.js 算的 rp / gait）：和远处小人同一套步长、相位，切换时步子接得上；起步停步时步子慢慢放开、收小
+      const same=onFoot&&p.rp!==undefined;
+      const gait=same?p.gait*Math.max(.25,p.move):0;
+      pose(rig,p.action,same?p.rp:onFoot?p.s*p.dir*6.2:time,0,gait);
+      if(p.rp!==undefined&&p.st>0){
+        if(p.sty===1){rig.spine.rotation.x+=.3*p.st;rig.head.rotation.x-=.22*p.st;for(const a of rig.arms)a.rotation.x-=.26*p.st;}
+        if(p.sty===3&&p.action==='walk'){rig.phone.visible=true;rig.arms[1].rotation.set(-.62,-.16,.03);rig.elbows[1].rotation.set(-1.75,0,0);rig.head.rotation.x=.34;}
+      }
       if(!p.raining)gesture(rig,p.action,time);
       if(umbrella.visible)holdUmbrella(root,umbrella);
       if(bag.visible){
@@ -487,7 +495,7 @@ export function streetPeople(ctx,looks,peds,posAt,batches){
     if(p!==chat.talking&&!p.raining && (clock+p.person%31)%32<.22 && clock>(p.pauseUntil||0)) {
       p.pauseUntil=clock+2.5;p.pauseKind=streetBreak(ctx,p,looks[p.m]);
     }
-    p.action=p===chat.talking?(p.wave>clock?'wave':'idle'):p.atCurb?'idle':
+    p.action=p.sit?.down>0&&p!==chat.talking?(p.sit.down>.5?'sit':'idle'):p===chat.talking?(p.wave>clock?'wave':'idle'):p.atCurb?'idle':
       clock<p.pauseUntil?p.pauseKind||'idle':p.hurry?'run':'walk';
     return pool.draw(p,clock,p===chat.talking||clock<p.wave);
   }

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>路人走路 · 小街测试页</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","./street_cars.js?v=975":"data:text/javascript,export const makeStreetCars=()=>({ok:false,CLEN:{},begin(){},flush(){},put(){},has(){return false},keep(){return true},pick(){return 'sedan'}})"}}</script>
+<style>html,body{height:100%;margin:0;overflow:hidden;background:#cfe4ee}#err{position:fixed;left:8px;bottom:8px;font:13px system-ui;color:#a00}</style>
+</head>
+<body><div id="err"></div>
+<script type="module">
+// 小街测试页（生图建模 12-18）：不载城，用游戏里真的 street.js 跑一条 400 米的街——马路、两边人行道、海边步道、长椅；街上的车用占位。?oldwalk 看旧走法
+// window.S = {ctx, street, run(秒), at(x,z,看向x,看向z,高), shot(名), cost(帧)}
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {makeStreet} from './street.js?v=975';
+addEventListener('error', e => err.textContent += e.message + ' '); addEventListener('unhandledrejection', e => err.textContent += (e.reason?.stack || e.reason) + ' ');
+const Q = new URLSearchParams(location.search), W = 1200, H = 620, R = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true}); R.setPixelRatio(1); R.setSize(W, H); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; document.body.append(R.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#a9d8ee'); const camera = new THREE.PerspectiveCamera(46, W / H, .1, 900);
+const hemi = new THREE.HemisphereLight('#e9f5ff', '#b9ab90', 1.5), sun = new THREE.DirectionalLight('#fff3dc', 2.3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, {left: -50, right: 50, top: 50, bottom: -50, far: 220}); scene.add(hemi, sun, sun.target);
+const flat = (w, l, c, x, y, z) => {const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({color: c, roughness: .95})); m.position.set(x, y, z); m.receiveShadow = true; scene.add(m); return m;};
+flat(600, 600, '#8fbf7d', 0, .98, 0); flat(8, 420, '#555a60', 0, 1.0, 0); flat(3.4, 420, '#cfcac0', 6.2, 1.15, 0); flat(3.4, 420, '#cfcac0', -6.2, 1.15, 0); flat(4.9, 420, '#b59a86', 30, 1.15, 0); flat(200, 420, '#4fb6cf', 136, 1.02, 0);
+const line = (x, w) => {const p = []; for (let z = -200; z <= 200; z += 4) p.push([x, z]); return {p, w, n: 3};};
+const seed = {v: 7}, rnd = () => (seed.v = (seed.v * 16807) % 2147483647) / 2147483647, TL = new THREE.TextureLoader();
+const lightMap = new THREE.DataTexture(new Uint8Array([255, 215, 160, 255]), 1, 1); lightMap.needsUpdate = true;
+const U = {uSand: {value: 0}, uNight: {value: 0}, uTime: {value: 0}, tLight: {value: lightMap}, uLB: {value: new THREE.Vector4(-300, -300, 600, 600)}}, P = {x: 30, y: 1.15, z: -20};
+const cv = (w, h) => {const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')];}, ctex = c => {const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;};
+const med = Q.has('full') ? 1 : .34;
+const ctx = window.ctx = {THREE, scene, renderer: R, camera, W: {chunk: 256}, ground: () => 1, cv, ctex, img: (id, n = 'diff') => {const t = TL.load(`../assets/tex/${id}_${n}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;}, rnd, rr: (a, b) => a + (b - a) * rnd(), pick: a => a[Math.floor(rnd() * a.length)], U, GL: new GLTFLoader(), TL, onTod: [], onFrame: [], detailHooks: [], __P: P, getMode: () => 'walk', pedK: med, blocked: () => false, weather: {rain: 0}, game: {minute: 720, state: {}}, toast: (a, b) => {(window.toasts ??= []).push(a);},
+  streetData: Promise.resolve({lanes: [{p: line(2, 0).p, v: 8, w: 3}, {p: line(-2, 0).p.reverse(), v: 8, w: 3}], peds: [line(6.2, .77), line(-6.2, .77), line(30, .77)], bus: [], lamps: [], shops: [], rails: [], med: [], glamps: []})};
+const st = await makeStreet(ctx), fu = []; for (let z = -190; z < 190; z += 24) {fu.push([32.6, z, 'bench', Math.PI / 2]); fu.push([27.3, z + 12, 'bench', -Math.PI / 2]);}
+const full = {car: [], side: [], fu, t: [], z: [], pk: [], s: []}; for (const h of ctx.detailHooks) {try {for (const m of h({i: 0, j: 0, d: full}) || []) if (m) scene.add(m);} catch (e) {console.warn('街块挂钩', e.message);}}
+let dt = 1 / 30; const tick = (d = dt) => {U.uTime.value += d; for (const f of ctx.onFrame) f(d); camera.updateMatrixWorld(); st.update(d, P);};
+const draw = () => {sun.position.set(P.x + 30, 60, P.z + 22); sun.target.position.set(P.x, 1, P.z); sun.target.updateMatrixWorld(); R.render(scene, camera);};
+window.S = {ctx, st, P, U, tick, draw, run(s, d = dt) {for (let t = 0; t < s; t += d) tick(d); draw();}, at(x, z, u, v, h = 2.6, me) {P.x = me ? me[0] : x; P.z = me ? me[1] : z; camera.position.set(x, 1 + h, z); camera.lookAt(u, 1.9, v); camera.updateMatrixWorld();},
+  night(k) {U.uNight.value = k; hemi.intensity = 1.5 - k * 1.15; sun.intensity = 2.3 - k * 2.1; scene.background.set(k > .5 ? '#1c2742' : '#a9d8ee'); for (const f of ctx.onTod) f({night: k, hour: k > .5 ? 21 : 12});}, ms(n = 200) {const a = []; for (let i = 0; i < n; i++) {const t = performance.now(); tick(1 / 60); a.push(performance.now() - t);} a.sort((x, y) => x - y); return +a[n >> 1].toFixed(3);},
+  gpu(n = 60) {const g = R.getContext(), px = new Uint8Array(4), a = []; for (let i = 0; i < n; i++) {tick(1 / 60); const t = performance.now(); draw(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); a.push(performance.now() - t);} a.sort((x, y) => x - y); return +a[n >> 1].toFixed(2);},
+  async save(name, w = 900) {draw(); const [c, g] = cv(w, Math.round(w * H / W)); g.drawImage(R.domElement, 0, 0, c.width, c.height); return (await fetch('http://localhost:8799/' + encodeURIComponent(name), {method: 'POST', body: c.toDataURL(/png$/.test(name) ? 'image/png' : 'image/jpeg', .86)})).text();}};
+S.at(30, -32, 30, 0); S.run(1); document.title = '好了';
+</script>
+</body>
+</html>
