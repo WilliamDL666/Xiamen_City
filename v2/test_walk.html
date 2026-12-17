@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>路人走路 · 测试页</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<style>
+  html,body{height:100%;margin:0;overflow:hidden;background:#cfe4ee;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+  #bar{position:fixed;left:12px;top:12px;display:flex;flex-wrap:wrap;gap:6px;max-width:720px}
+  #bar button{font:inherit;font-size:14px;border:0;border-radius:9px;padding:7px 12px;cursor:pointer;background:#fff7ea;color:#5a3a1a;box-shadow:0 2px 0 #d9c3a0}
+  #bar button.on{background:#f5a623;color:#fff}
+  #info{position:fixed;left:12px;bottom:12px;font-size:13px;color:#4a4038;background:rgba(255,250,240,.9);padding:7px 11px;border-radius:8px;line-height:1.6}
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<div id="info">左边一排是现在的走法，右边一排是新的。</div>
+<script type="module">
+// 路人走路测试页（生图建模 12-18，任务书_1218_路人动作.md）。不载城：人物、材质用游戏里同一份代码，左边旧版、右边新版
+// window.T6(k) 一个迈步周期 6 格；window.TD(d) 站在 d 米外看；window.TC() 各种样子的人。都返回画布
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {makeLooks} from './looks.js?v=975';
+import {cast} from './island_cast.js?v=975';
+import {makeAvatarParts, randomLook} from './avatar_parts.js?v=975';
+import {pose} from './avatar_rig.js?v=975';
+import {compactFigure, distantWalker, crowdShader} from './street_twin.js?v=975';
+import {walkShader, walkDepth, oldWalkShader, walkAttributes, gaitOf, stepGait, STYLE} from './street_walk.js?v=975';
+const R = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true}); R.setPixelRatio(1); R.setSize(innerWidth, innerHeight); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; document.body.appendChild(R.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#cfe4ee');
+const cam = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, .1, 400), ctl = new OrbitControls(cam, R.domElement);
+scene.add(new THREE.HemisphereLight('#eaf4ff', '#b5a58c', 1.9)); const sun = new THREE.DirectionalLight('#fff1d8', 2.6); sun.position.set(9, 14, 8); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, {left: -14, right: 14, top: 14, bottom: -14, far: 60}); scene.add(sun, sun.target);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 260), new THREE.MeshStandardMaterial({color: '#bcb3a4', roughness: 1})); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+{const g = new THREE.GridHelper(260, 260, '#a89e8e', '#b1a797'); g.position.y = .004; scene.add(g);}   // 一格 1 米，看脚有没有打滑
+const ctx = {THREE, U: {uNight: {value: 0}}}, U = {value: 0};
+
+// ---- 长相：和 street_people.js 的 actors 同一套搭法 ----
+const hash = x => {x = Math.imul(x ^ (x >>> 16), 0x7feb352d); x = Math.imul(x ^ (x >>> 15), 0x846ca68b); return (x ^ (x >>> 16)) >>> 0;};
+const LOOKS = makeLooks(17, 3); LOOKS.forEach((o, i) => {let s = hash(i + 7); o.distantBottom = randomLook(() => {s = hash(s); return s / 4294967296;}).bottom;});
+{let k = 0; for (const c of LOOKS) if (c.age === 'adult') {const {job, look} = cast[k++ % cast.length]; Object.assign(c, {role: job, outfit: look, distantBottom: look.bottom, hairStyle: look.hairStyle, hair: look.hairColor, skin: look.skin, shirt: look.topColor, pants: look.bottomColor, shoes: look.shoeColor, k: look.k, w: look.w, cap: look.hatColor});}}
+const low = {...THREE, SphereGeometry: class extends THREE.SphereGeometry {constructor(r, w = 18, h = 12, ...q) {super(r, Math.max(6, Math.ceil(w * .46)), Math.max(4, Math.ceil(h * .52)), ...q);}}};
+const maker = makeAvatarParts(low), models = new Map();
+const model = i => {if (!models.has(i)) {const c = LOOKS[i]; let s = hash(i + 7); const lk = randomLook(() => {s = hash(s); return s / 4294967296;});
+  models.set(i, maker.build(c.outfit || {...lk, hairStyle: c.hairStyle === 'elder' ? 'side' : c.hairStyle, hairColor: c.hair, skin: c.skin, hat: c.cap ? 'cap' : null, hatColor: c.cap, topColor: c.shirt, bottomColor: c.pants, shoeColor: c.shoes, glasses: c.glasses ? 'gold' : null}));} return models.get(i);};
+const ageK = o => o.age === 'kid' ? .81 : o.age === 'elder' ? .95 : 1, skirtOf = o => /skirt|pleated/.test(o.distantBottom) , styleOf = (o, i) => o.age === 'elder' ? 1 : o.age === 'kid' ? 2 : 0;
+
+// ---- 一批人：mode old / new / rig；lod 0 近处 1 中档 2 远档 ----
+const mat = (isNew, lod) => {const m = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .8}); m.onBeforeCompile = sh => {if (isNew) walkShader(sh, {time: U, tint: lod > 0, far: lod ? 1 : 0}); else oldWalkShader(sh, {time: U, tint: lod > 0}); crowdShader(ctx, sh, lod > 0, lod ? LOOKS : null);}; m.customProgramCacheKey = () => 'tw' + isNew + lod; return m;};
+const twins = new Map(), far = {};
+function person(i, isNew, lod) {
+  let g; if (lod) g = (far[lod + '' + isNew] ??= distantWalker(THREE, lod === 2, isNew)).clone(); else {if (!twins.has(i)) twins.set(i, compactFigure(THREE, model(i).userData.inner)); g = twins.get(i).clone();}
+  walkAttributes(THREE, g, 1); if (lod) g.setAttribute('aPerson', new THREE.InstancedBufferAttribute(new Float32Array([i]), 1));
+  const m = new THREE.InstancedMesh(g, mat(isNew, lod), 1); m.castShadow = lod < 2; m.frustumCulled = false; if (isNew && lod < 2) m.customDepthMaterial = walkDepth(THREE, U, lod); if (lod) m.setColorAt(0, new THREE.Color(LOOKS[i].shirt));
+  const o = LOOKS[i]; m.userData = {i, isNew, big: (o.k || 1) * ageK(o), w: (o.w || 1) * ageK(o)}; return m;
+}
+function rigOf(i) {
+  const src = model(i).userData.inner, root = new THREE.Group(), mesh = new THREE.SkinnedMesh(src.geometry, src.material), hips = src.skeleton.bones[0].clone(true); mesh.add(hips); root.add(mesh);
+  mesh.bind(new THREE.Skeleton(src.skeleton.bones.map(b => hips.getObjectByName(b.name)), src.skeleton.boneInverses), src.bindMatrix); mesh.frustumCulled = false; mesh.castShadow = true;
+  const pr = n => ['L', 'R'].map(s => hips.getObjectByName(n + '.' + s)), hands = pr('hand'); const o = LOOKS[i]; root.scale.set((o.w || 1) * ageK(o), (o.k || 1) * ageK(o), (o.w || 1) * ageK(o));
+  return {root, rig: {style: o.outfit?.top, eyelids: hips.getObjectByName('blink'), fringe: hips.getObjectByName('fringe'), hips, spine: hips.getObjectByName('spine'), head: hips.getObjectByName('head'), arms: pr('arm'), legs: pr('thigh'), elbows: pr('elbow'), knees: pr('knee'), feet: pr('ankle'), hands, phone: hands[1].children[0]}};
+}
+const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), V2 = new THREE.Vector3();
+function set(m, {x = 0, z = 0, yaw = 0, ph = 0, move = 1, half = .27, style = 0, seed = 1}) {
+  const u = m.userData; m.setMatrixAt(0, M4.compose(V.set(x, 0, z), Q.setFromAxisAngle(Y, yaw), V2.set(u.w, u.big, u.w))); m.instanceMatrix.needsUpdate = true; m.position.y = .0;
+  const a = m.geometry.attributes; a.aPhase.setX(0, u.isNew ? ph : ph - U.value * 5.2); a.aPhase.needsUpdate = true; a.aGait.setXYZW(0, move, half, style + (LOOKS[u.i].distantBottom === 'longskirt' ? 8 : 0), seed); a.aGait.needsUpdate = true;
+}
+let live = []; const clear = () => {for (const o of live) scene.remove(o.m || o.r.root); live = [];}, put = o => {scene.add(o.m || o.r.root); live.push(o); return o;};
+const canvas = (w, h) => {const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')];};
+const text = (g, t, x, y, s = 22, c = '#3a3028') => {g.font = `700 ${s}px "Microsoft YaHei",sans-serif`; g.lineWidth = s / 5; g.strokeStyle = 'rgba(255,250,240,.9)'; g.strokeText(t, x, y); g.fillStyle = c; g.fillText(t, x, y);};
+let frozen = false;
+function shot(w, h) {R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); R.render(scene, cam);}
+const back = () => {R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); frozen = false; live0();};
+
+// 一个迈步周期 6 格：上旧下新（rig 再加一排近处骨骼人）
+window.T6 = (i = 0, {lod = 0, rig = false, side = true, style = null} = {}) => {
+  frozen = true; clear(); const w = 250, h = 380, rows = rig ? 3 : 2, [c, g] = canvas(w * 6, (h + 34) * rows), o = LOOKS[i], st = style ?? styleOf(o, i), gt = gaitOf((o.k || 1) * ageK(o), 1.25, st, skirtOf(o));
+  cam.fov = 30; cam.position.set(side ? 4.1 : 2.5, 1.2, side ? 1 : 3.5); cam.lookAt(0, .9, 0);
+  for (let r = 0; r < rows; r++) for (let k = 0; k < 6; k++) {clear(); const ph = k / 6 * Math.PI * 2; U.value = 3 + k * .13;
+    if (r < 2) {const m = person(i, r === 1, lod); put({m}); set(m, {ph, half: gt.half, style: st});} else {const q = rigOf(i); put({r: q}); pose(q.rig, 'walk', ph);}
+    shot(w, h); if (!k) {g.fillStyle = '#fff7ea'; g.fillRect(0, r * (h + 34), w * 6, 34);} g.drawImage(R.domElement, k * w, r * (h + 34) + 34); if (!k) text(g, ['现在的走法（腿、胳膊是直的）', '新的走法', '15 米内的骨骼人（现在的）'][r], 10, r * (h + 34) + 26);}
+  back(); return c;
+};
+// 站在 d 米外看一排人（1080p 满屏、视角 55 度时的真实大小），下面是同一张放大
+window.TD = (d, zoom = 1) => {
+  frozen = true; clear(); U.value = 5; const lod = d < 35 ? 0 : d < 90 ? 1 : 2, ids = [0, 1, 8, 3, 6], n = ids.length, gap = 1.25, W = 1920, H = 1080; cam.fov = 55; cam.position.set(0, 2.3, d); cam.lookAt(0, 1.0, 0);
+  ids.forEach((i, j) => [0, 1].forEach(s => {const m = person(i, !!s, lod), x = (s ? 1 : -1) * 4.1 + (j - 2) * gap, o = LOOKS[i], st = styleOf(o, i); put({m}); set(m, {x, yaw: 1.25, ph: [.15, 2.3, 4.6, 3.3, 5.3][j], half: gaitOf((o.k || 1) * ageK(o), 1.25, st, skirtOf(o)).half, style: st, seed: j});}));
+  shot(W, H); const px = H / (2 * Math.tan(27.5 * Math.PI / 180) * d), CW = 1500, sw = Math.min(W, 14.6 * px), sh = 2.5 * px, y0 = H / 2 - 1.15 * px, bh = Math.max(150, sh * 1.25), k = CW / sw, big = d > 12, [c, g] = canvas(CW, big ? 40 + bh + 34 + sh * k : 40 + sh * k);
+  g.fillStyle = '#fff7ea'; g.fillRect(0, 0, c.width, c.height); text(g, `${d} 米　左边五个是现在的走法，右边五个是新的（同样五个人）`, 16, 28); g.imageSmoothingQuality = 'high';
+  if (big) {g.drawImage(R.domElement, W / 2 - CW / 2, H / 2 - bh * .5, CW, bh, 0, 40, CW, bh); text(g, '上面是 1080p 满屏时的真实大小，下面是同一张放大', 16, 40 + bh + 25, 19); g.drawImage(R.domElement, W / 2 - sw / 2, y0, sw, sh, 0, 40 + bh + 34, CW, sh * k);} else g.drawImage(R.domElement, W / 2 - sw / 2, y0, sw, sh, 0, 40, CW, sh * k);
+  back(); return c;
+};
+// 各种样子：一排新版，外加停下来的
+window.TC = (phase = 1.0, t = 4) => {
+  frozen = true; clear(); U.value = t; const L = [['平常', 0, 0], ['老人', 3, 1], ['小孩', 6, 2], ['看手机', 1, 3], ['挎包', 4, 4], ['边走边说', 2, 5], ['赶时间', 5, 7], ['站着等', 7, 0, 0]], W = 1440, H = 470; cam.fov = 15; cam.position.set(1.5, 1.7, 12.4); cam.lookAt(0, .88, 0);
+  L.forEach(([n, i, st, mv = 1], j) => {const m = person(i, true, 0), o = LOOKS[i]; put({m}); set(m, {x: (j - 3.5) * 1.22, yaw: .75, ph: phase + (mv ? j * .9 : 0), half: gaitOf((o.k || 1) * ageK(o), st === 7 ? 1.6 : 1.25, st, skirtOf(o)).half, style: st, seed: j * 1.7, move: mv});});
+  shot(W, H); const [c, g] = canvas(W, H + 36); g.fillStyle = '#fff7ea'; g.fillRect(0, 0, W, H + 36); g.drawImage(R.domElement, 0, 36); L.forEach(([n], j) => {V.set((j - 3.5) * 1.22, 0, 0).project(cam); text(g, n, (V.x + 1) / 2 * W - n.length * 10, 27, 20);}); back(); return c;
+};
+// 动图用：第 k / n 帧，左旧右新，镜头跟着走，地上格子不动才看得出脚滑不滑
+window.TG = (k, n, {i = 0, w = 720, h = 420} = {}) => {
+  frozen = true; clear(); const o = LOOKS[i], big = (o.k || 1) * ageK(o), st = styleOf(o, i), gt = gaitOf(big, 1.25, st, skirtOf(o)), go = gt.cyc * k / n; U.value = 3 + go / 1.25;
+  [0, 1].forEach(s => {const m = person(i, !!s, 0); put({m}); set(m, {x: s ? 1 : -1, yaw: Math.PI / 2, ph: k / n * Math.PI * 2, half: gt.half, style: st});}); grid.scale.x = gt.cyc; grid.position.x = -go;
+  cam.fov = 25; cam.position.set(0, 1.35, 5.4); cam.lookAt(0, .86, 0); shot(w, h); const [c, g] = canvas(w, h); g.drawImage(R.domElement, 0, 0); grid.scale.x = 1; back(); return c;
+};
+const grid = scene.children.find(o => o.type === 'GridHelper');
+
+// ---- 平时：两排人从 5 米走到 100 米 ----
+let slow = 1, hold = false, zv = 0; const rowAt = [5, 9, 14, 20, 28, 40, 55, 75, 100];
+function live0() {clear(); cam.fov = 50; cam.position.set(0, 3, 1.5); ctl.target.set(0, .8, -14); ctl.update(); grid.position.x = 0;
+  rowAt.forEach((d, j) => [0, 1].forEach(s => {const i = [0, 3, 6, 1, 4, 2, 5, 7, 8][j], o = LOOKS[i], lod = d < 35 ? 0 : d < 90 ? 1 : 2, m = person(i, !!s, lod), st = s ? (styleOf(o, i) || [0, 0, 0, 3, 4, 5, 7, 0, 0][j]) : 0, g = gaitOf((o.k || 1) * ageK(o), st === 1 ? .85 : 1.25, st, skirtOf(o)); put({m, d, s, g, st, v: st === 1 ? .85 : 1.25, x: (s ? 1 : -1) * (1.1 + j * 1.15), z: -d, seed: j * 1.3, go: {ph: j, move: 1}, dir: 1});}));}
+const names = [['正常速度', () => slow = 1], ['慢放四倍', () => slow = .25], ['停一下（看站姿）', () => hold = !hold]], bar = document.getElementById('bar');
+names.forEach(([n, f], k) => {const b = document.createElement('button'); b.textContent = n; b.onclick = () => {f(); [...bar.children].forEach((q, j) => q.className = (j < 2 ? slow === [1, .25][j] : hold) ? 'on' : '');}; bar.append(b);}); bar.children[0].className = 'on';
+let last = performance.now();
+function frame(t) {requestAnimationFrame(frame); const dt = Math.min(.05, (t - last) / 1000) * slow; last = t; if (frozen) return; U.value += dt;
+  for (const p of live) {if (!p.go) continue; const ds = hold ? 0 : p.v * dt; p.z += ds * p.dir; if (Math.abs(p.z + p.d) > 2.2) p.dir = -Math.sign(p.z + p.d); if (p.s) stepGait(p.go, p.g, ds, dt); else p.go.ph += ds * 6.2; set(p.m, {x: p.x, z: p.z, yaw: p.dir > 0 ? 0 : Math.PI, ph: p.go.ph, move: p.go.move, half: p.g.half, style: p.st, seed: p.seed});}
+  R.render(scene, cam);}
+addEventListener('resize', () => {if (!frozen) back();}); live0(); requestAnimationFrame(frame); window.ready = true;
+window.LOOKS = LOOKS; window.verts = () => [false, true].map(b => [1, 2].map(l => {const g = distantWalker(THREE, l === 2, b); return g.attributes.position.count + '点 ' + g.index.count / 3 + '面';}));
+window.rigFoot = () => {const q = rigOf(0), v = new THREE.Vector3(), L = []; for (let k = 0; k < 8; k++) {pose(q.rig, 'walk', k / 8 * Math.PI * 2); q.root.updateMatrixWorld(true); q.rig.feet[1].getWorldPosition(v); L.push([k * 45, +v.z.toFixed(2), +v.y.toFixed(3)]);} return L;};
+window.save = (c, n, type = 'image/png') => fetch('http://localhost:8799/' + encodeURIComponent(n), {method: 'POST', body: c.toDataURL(type, .92)}).then(r => r.text());
+</script>
+</body>
+</html>

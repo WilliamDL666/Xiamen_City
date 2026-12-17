@@ -23,10 +23,11 @@ function fill(ctx,sh){
   `);
 }
 // 远景维持同一身材和配色。一个网格包含可选的发束、帽檐，由实例编号选择。
-export function distantWalker(T,far){
+// bend：腿和胳膊多分几圈点，膝盖和手肘才弯得起来（street_walk.js）
+export function distantWalker(T,far,bend=false){
   const pos=[],norm=[],parts=[],tint=[],index=[];
   function piece(tag,x,y,z,w,h,d,arm=0,shape='oval'){
-    const g=shape==='box'?new T.BoxGeometry(2,2,2):shape==='coat'?new T.CylinderGeometry(.89,1,2,far?5:8):
+    const rings=bend&&arm&&h>.2?4:1,g=shape==='box'?new T.BoxGeometry(2,2,2,1,rings,1):shape==='coat'?new T.CylinderGeometry(.89,1,2,far?5:8,rings):
       new T.SphereGeometry(1,far?5:8,far?3:4);
     g.scale(w,h,d).translate(x,y,z);
     const i=pos.length/3;
