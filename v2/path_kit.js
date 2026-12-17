@@ -11,6 +11,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // ---------- 铺装花纹 ----------
 // u 顺着路（米），v 横着路（米），fu、fv 是一个屏幕像素盖住多少米。缝比像素细时按占比淡成平均色，远处不闪
+import {groundGLSL} from './ground_fill.js?v=977';
 export const PAVE = `
 float pkH(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float pkSt(float e,float x,float f){return clamp((x-e)/max(f,1e-4)+.5,0.,1.);}
@@ -80,15 +81,16 @@ export const AREA = `uniform vec3 uPkA[4];float pkArea(vec2 p){float m=0.;for(in
 export function edgeShader(s, K) {   // 另外：夜里「直接加的橙」换成按路面颜色照亮
   Object.assign(s.uniforms, {uPk: K.on, uPkWay: K.way, uPkWin: K.win, tPk: K.tex, uPkHw: K.hw, uPkA: K.area});
   const F = s.fragmentShader, rep = (a, b) => {if (!s.fragmentShader.includes(a)) throw Error('edgeShader：地面着色器里找不到「' + a.slice(0, 40) + '」'); s.fragmentShader = s.fragmentShader.replace(a, b);};
-  rep('vec3 T(sampler2D t,vec2 p)', `uniform float uPk,uPkWay,uPkHw;uniform vec3 uPkWin;uniform sampler2D tPk;${AREA}float pkM;
+  rep('vec3 T(sampler2D t,vec2 p)', `uniform float uPk,uPkWay,uPkHw;uniform vec3 uPkWin;uniform sampler2D tPk;uniform float uGnd;${AREA}float pkM;vec3 gO1;float gO2;
 ${PAVE}
 // 贴图里 1 个像素宽的软边 → 1 个屏幕像素宽的硬边；缩到看不清时退回原来的值，所以远处不闪
 float pkE(float x,float m,float t,float w){float h=clamp((x-t)/max(w,.004)+.5,0.,1.)*m;return mix(h,x,smoothstep(.35,.9,w));}
+float pkB(float x,float w){return smoothstep(.1-w*.5,.1+w*.5,x)*(1.-smoothstep(.5-w*.5,.5+w*.5,x))*(1.-smoothstep(.25,.7,w));}   // 软边上 0.1～0.5 那一道：石边
 vec3 T(sampler2D t,vec2 p)`);
   const n0 = 'lamp*vec3(.53,.236,.047)+pool*vec3(.09,.038,.013)'; rep(n0, `mix(${n0},lamp*c*1.1,pkM)`);
   const a = 's2=texture2D(tS2,su).rgb;';
   rep(a, a + `
- pkM=uPk*pkArea(vW.xz);
+ gO1=s1;gO2=s2.r;pkM=uPk*max(uGnd,pkArea(vW.xz));
  if(pkM>.001){vec3 w1=fwidth(s1),w2=fwidth(s2),o1=s1;float o2=s2.r;
   float rag=(n2(vW.xz*3.1)-.5)*.34+(n2(vW.xz*11.)-.5)*.3;             // 草边 5～10 厘米的起伏，只有草有
   float m=mix(.784,1.,smoothstep(.86,.97,s1.b));
@@ -100,6 +102,7 @@ vec3 T(sampler2D t,vec2 p)`);
   if(q.x>0.&&q.y>0.&&q.x<1.&&q.y<1.){pkIn=1.-pkSt(uPkHw,abs(t.x),f.x);
    vec3 pv=pkPave(0.,t.y,t.x,uPkHw,f.y,f.x);pv=mix(pv,pkPave(1.,t.y,t.x,uPkHw,f.y,f.x),pkSt(uPkHw-.13,abs(t.x),f.x));c=mix(c,pv,pkIn);}}
  ` + b.replace('c*=', 'c*=') );
+  groundGLSL(s);
   return F !== s.fragmentShader;
 }
 

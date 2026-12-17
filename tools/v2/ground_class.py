@@ -1,0 +1,59 @@
+# 全图灰地面分类（地编 2026-12-18，任务书 docs/任务书_1218_全图灰地面.md 第一节）
+# 露底色的地分成「草」和「铺装」两类：存草的多边形，没存的就是铺装。楼脚一圈、楼和人行道之间的窄缝是铺装，其余铺草，草一直铺到路缘脚下。
+# 存成 v2/data/g/块.json，每块 4×4 个地块（和游戏里的远处合块一样大），游戏加载地块时读。
+# 用法：python tools/v2/ground_class.py x0 z0 x1 z1 [x0 z0 x1 z1 …]   只算碰到这些框的地块；可以反复跑，已有的保留
+import json, os, random, sys
+from shapely.geometry import Polygon, box, MultiPolygon
+from shapely.ops import unary_union
+CH, BLK, M, OUT = 256, 4, 44, 'v2/data/g'
+def rings(p): return p if isinstance(p[0][0], (list, tuple)) else [p]
+def poly(p):
+    r = [[(q[0], q[1]) for q in k] for k in rings(p) if len(k) > 2]
+    if not r: return None
+    g = Polygon(r[0], r[1:]); return g if g.is_valid else g.buffer(0)
+_c = {}
+def tile(i, j):
+    if (i, j) not in _c:
+        f = f'v2/data/c/{i}_{j}.json'
+        if not os.path.exists(f): _c[i, j] = None; return None
+        d = json.load(open(f, encoding='utf-8')); g = lambda l: [q for q in (poly(p) for p in l) if q is not None and not q.is_empty]
+        _c[i, j] = dict(b=g([b['p'] if isinstance(b, dict) else b[0] for b in d['b']]), side=g(d['side']), car=g(d['car']), foot=g(d['foot']), sand=g(d['green'].get('sand', [])), green=g([p for v in d['green'].values() for p in v]), t=[t[:2] for t in d['t']], water=g([w[1] for w in d['water']]))
+    return _c[i, j]
+def near(i, j, k, bx): return unary_union([q for a in (-1, 0, 1) for b in (-1, 0, 1) for q in ((tile(i + a, j + b) or {}).get(k) or []) if q.intersects(bx)] or [Polygon()])
+def grass(i, j):
+    bx = box(i * CH, j * CH, (i + 1) * CH, (j + 1) * CH); big = bx.buffer(M, join_style=2); b, side, car = (near(i, j, k, big) for k in ('b', 'side', 'car')); J = dict(join_style=2, mitre_limit=2)
+    foot = b.buffer(2.6, **J)                                                       # 楼脚散水和宅前路
+    shut = unary_union([b, side]).buffer(4.5, **J).buffer(-4.5, **J)                # 楼与楼、楼与人行道之间 9 米以内的窄缝
+    pave = unary_union([foot, shut.intersection(b.buffer(9.2))])
+    g = big.difference(pave).difference(near(i, j, 'sand', big).buffer(1))
+    g = g.buffer(-1.5, **J).buffer(1.5, **J)                                        # 不到 3 米宽的草条不留
+    hard = unary_union([car, side]); parts = [p for p in (g.geoms if isinstance(g, MultiPolygon) else [g]) if p.difference(hard).area > 45]
+    g = unary_union(parts).buffer(-.8).buffer(1.6).buffer(-.8).intersection(bx).simplify(.12)   # 草块的角修圆一点
+    return [p for p in (g.geoms if hasattr(g, 'geoms') else [g]) if p.geom_type == 'Polygon' and p.area > 1]
+# 楼间草地里补树：离楼 5 米、离路 2.5 米、树与树 9 米以上；本来就是公园绿地的不补
+def trees(i, j, g):
+    bx = box(i * CH, j * CH, (i + 1) * CH, (j + 1) * CH); b = near(i, j, 'b', bx.buffer(60)); lawn = unary_union(g or [Polygon()]).difference(near(i, j, 'green', bx).buffer(3)).difference(near(i, j, 'foot', bx).buffer(2))
+    ok = lawn.difference(b.buffer(5)).difference(unary_union([near(i, j, 'car', bx), near(i, j, 'side', bx)]).buffer(2.5)).intersection(b.buffer(38)).intersection(bx.buffer(-1)); R = random.Random(i * 977 + j); old = [tuple(t) for t in tile(i, j)['t']]; out = []
+    if ok.is_empty: return out
+    from shapely.prepared import prep
+    from shapely.geometry import Point
+    P = prep(ok); x0, z0 = i * CH, j * CH
+    for a in range(0, 26):
+        for c in range(0, 26):
+            x, z = x0 + (a + R.random()) * CH / 26, z0 + (c + R.random()) * CH / 26; kind, s, go = R.choice((2, 2, 1)), .72 + R.random() * .34, R.random() < .72
+            if go and P.contains(Point(x, z)) and all((x - q[0]) ** 2 + (z - q[1]) ** 2 > 81 for q in old): old.append((x, z)); out += [round((x - x0) * 10), round((z - z0) * 10), kind, round(s * 100)]
+    return out
+def main(a):
+    os.makedirs(OUT, exist_ok=True); boxes = [box(*a[k:k + 4]) for k in range(0, len(a), 4)]; todo = {}
+    for f in os.listdir('v2/data/c'):
+        i, j = map(int, f[:-5].split('_'))
+        if any(b.intersects(box(i * CH + 1, j * CH + 1, (i + 1) * CH - 1, (j + 1) * CH - 1)) for b in boxes): todo.setdefault((i // BLK, j // BLK), []).append((i, j))
+    n = 0
+    for (bi, bj), l in sorted(todo.items()):
+        f = f'{OUT}/{bi}_{bj}.json'; o = json.load(open(f)) if os.path.exists(f) else {}
+        for i, j in l:   # 坐标都是相对地块左上角的分米整数，首尾相接排成一串
+            g = grass(i, j); o[f'{i}_{j}'] = dict(g=[[[v for x, z in r.coords[:-1] for v in (round((x - i * CH) * 10), round((z - j * CH) * 10))] for r in (p.exterior, *p.interiors)] for p in g], t=trees(i, j, g)); n += 1
+        json.dump(o, open(f, 'w'), separators=(',', ':'))
+    json.dump(sorted(f[:-5] for f in os.listdir(OUT) if f != 'index.json'), open(f'{OUT}/index.json', 'w'))
+    print('算了', n, '个地块，', len(todo), '个文件，共', sum(os.path.getsize(f'{OUT}/{f}') for f in os.listdir(OUT)) // 1024, 'KB')
+main(list(map(float, sys.argv[1:])))

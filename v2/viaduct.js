@@ -10,6 +10,7 @@ import {viaductCore,makeWalkCut} from './viaduct_core.js?v=977';
 import {deckLights} from './deck_lights.js?v=977';
 import {tapers, walls, grade} from './deck_ends.js?v=977';
 import {dropBikeway} from './bikeway_gone.js?v=977';
+import {leafMat, shrubGeo} from './path_kit.js?v=977';
 
 export async function buildViaducts(ctx, {farTiles, updaters}) {
   const {THREE, scene, W, ground, img, U} = ctx, Q = location.search;
@@ -161,17 +162,27 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
     const im = new THREE.InstancedMesh(bg, bm, R.barrels.length), o = new THREE.Object3D(); R.barrels.forEach(([x, y, z], k) => {o.position.set(x, y, z); o.updateMatrix(); im.setMatrixAt(k, o.matrix);}); im.castShadow = true; scene.add(im); farTiles(im, 700);}
 
   // ---------- 人行天桥两侧的三角梅花槽（照 v=654） ----------
+  // 地编 12-18：原来是横着摆的绿方块加玫红大圆球。改成沿桥边的浅色花槽，上面一蓬蓬小花簇（path_kit.js 的叶子材质），面数更少。?oldtrough 看原来的
+  const oldTrough = /[?&]oldtrough\b/.test(Q);
   {const box = [], fl = [], lf = [];
     for (const w of ways) {if (!w.foot||w.yanwu) continue; const P = w.pts, hw = w.w / 2;
       for (let s = .8; s < w.len; s += 1.7) {let k = 0; while (k < P.length - 2 && P[k + 1].s < s) k++; const a = P[k], b = P[k + 1], t = Math.max(0, Math.min(1, (s - a.s) / ((b.s - a.s) || 1))), x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, y = a.y + (b.y - a.y) * t;
         if (y - G0(x, z) < 1.0) continue;
         const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l, r = Math.atan2(dx, dz), tx = dx / l, tz = dz / l, clr = y - G0(x, z);
-        for (const sg of [1, -1]) {const ox = x + nx * sg * (hw + .45), oz = z + nz * sg * (hw + .45); box.push([ox, y + .55, oz, r]);
+        for (const sg of [1, -1]) {const ox = x + nx * sg * (hw + .45), oz = z + nz * sg * (hw + .45); box.push([ox, y + .55, oz, r]); if (!oldTrough) {if (clr > 4 && Math.abs(Math.sin(s * 7.13 + sg) * 9137.7 % 1) > .62) lf.push([ox + nx * sg * .22, y - .02, oz + nz * sg * .22, r, .62]); continue;}
           const rnd = k2 => Math.abs((Math.sin(s * 12.9898 + sg * 78.233 + k2 * 37.719) * 43758.5453) % 1);
           for (let j = 0; j < 3; j++) {const u = (rnd(j) - .5) * 1.5, up = rnd(j + 5), pink = rnd(j + 9) > .3, yy = up > .55 ? y + .85 + rnd(j + 2) * .35 : y + .25 - rnd(j + 3) * (clr > 5 ? 1.4 : .4);
             (pink ? fl : lf).push([ox + tx * u + nx * sg * (.25 + rnd(j + 7) * .35), yy, oz + tz * u + nz * sg * (.25 + rnd(j + 7) * .35), .32 + rnd(j + 11) * .32]);}
           if (clr > 5 && rnd(20) > .55) fl.push([ox + nx * sg * .6, y - 1.2 - rnd(21) * 1.1, oz + nz * sg * .6, .3 + rnd(22) * .25]);}}}
-    if (box.length) {const leafM = new THREE.MeshStandardMaterial({color: '#3f9a4a', roughness: .9}), pinkM = new THREE.MeshStandardMaterial({color: '#e0429a', roughness: .8}); leafM.userData.toy = pinkM.userData.toy = true;
+    if (box.length && !oldTrough) {const cells = new Map(), o = new THREE.Object3D(), groups = [], leaf = leafMat(ctx, {color: '#5a9040', bloom: ['#dc3f92', .5]}), pot = new THREE.MeshStandardMaterial({color: '#d8d3c6', roughness: .85}), bg = new THREE.BoxGeometry(1.7, .34, .46), sg = shrubGeo(THREE, 21); pot.userData.toy = true;
+      for (const [arr, k] of [[box, 'b'], [lf, 'l']]) for (const v of arr) {const key = Math.floor(v[0] / 250) + ',' + Math.floor(v[2] / 250); if (!cells.has(key)) cells.set(key, {b: [], l: []}); cells.get(key)[k].push(v);}
+      for (const c of cells.values()) {const grp = new THREE.Group(), all = [...c.b.map(v => [v[0], v[1] - .1, v[2], v[3], 1]), ...c.l], im = new THREE.InstancedMesh(bg, pot, c.b.length), fm = new THREE.InstancedMesh(sg, leaf, all.length);
+        c.b.forEach(([x, y, z, r], k) => {o.position.set(x, y - .12, z); o.rotation.set(0, r + Math.PI / 2, 0); o.scale.set(1, 1, 1); o.updateMatrix(); im.setMatrixAt(k, o.matrix);});
+        all.forEach(([x, y, z, r, e], k) => {const h = Math.abs(Math.sin(x * 12.99 + z * 78.23) * 43758.5 % 1); o.position.set(x, y, z); o.rotation.set(0, r + Math.PI / 2 + (h > .5 ? Math.PI : 0), 0); o.scale.set((1.12 + h * .2) * e, (.78 + h * .4) * e, (.72 + h * .2) * e); o.updateMatrix(); fm.setMatrixAt(k, o.matrix);});
+        im.name = '天桥花槽'; fm.name = '天桥三角梅'; for (const m of [im, fm]) {m.computeBoundingSphere(); m.castShadow = m.receiveShadow = true; grp.add(m);}
+        let cx = 0, cz = 0; for (const v of c.b) {cx += v[0]; cz += v[2];} grp.userData.c = [cx / c.b.length, cz / c.b.length]; scene.add(grp); groups.push(grp);}
+      updaters.push((dt, camera) => {if (!camera) return; const cp = camera.position; for (const g of groups) {const dx = g.userData.c[0] - cp.x, dz = g.userData.c[1] - cp.z; g.visible = dx * dx + dz * dz < 480 * 480;}});}
+    if (box.length && oldTrough) {const leafM = new THREE.MeshStandardMaterial({color: '#3f9a4a', roughness: .9}), pinkM = new THREE.MeshStandardMaterial({color: '#e0429a', roughness: .8}); leafM.userData.toy = pinkM.userData.toy = true;
       const bg = new RoundedBoxGeometry(1.6, .75, .8, 1, .2), sg = new THREE.IcosahedronGeometry(1, 1), sg0 = new THREE.IcosahedronGeometry(1, 0), o = new THREE.Object3D(), cells = new Map();
       const put = (arr, kind) => {for (const v of arr) {const key = Math.floor(v[0] / 250) + ',' + Math.floor(v[2] / 250); if (!cells.has(key)) cells.set(key, {b: [], f: [], l: []}); cells.get(key)[kind].push(v);}};
       put(box, 'b'); put(fl, 'f'); put(lf, 'l'); const groups = [];

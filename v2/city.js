@@ -526,6 +526,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=gRough;')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=gGlow;');
       ctx.refine?.edge(s);   // 精修段：地块贴图的软边收成清楚的线，夜里灯下是中性色（path_refine.js）
+      if (ctx.refine) ctx.gnd?.shader(s, i, j, Math.round(size / CH));
     };
     m.customProgramCacheKey = () => 'terrain';
     m.userData.sand = true;
@@ -543,6 +544,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       for (const r of rings) {g.beginPath(); for (const ring of r) {ring.forEach(([x, z], k) => k ? g.lineTo((x - x0) * s, (z - z0) * s) : g.moveTo((x - x0) * s, (z - z0) * s)); g.closePath();} g.fill('evenodd');}
     };
     for (const d of ds) {
+      if (d.lawn) poly(g1, d.lawn, '#0000ff');
       poly(g1, d.car, '#ff0000');
       poly(g1, d.side, '#00ff00');
       for (const k of ['park', 'grass', 'wood']) if (d.green[k]) poly(g1, d.green[k], '#0000ff');
@@ -1331,6 +1333,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     inflight++;
     c.loading = (async () => {
       const d = await (await fetch(`data/c/${c.i}_${c.j}.json`, {cache: "no-cache"})).json();
+      {const q = ctx.gnd && await ctx.gnd.load(c.i, c.j); if (q) {d.lawn = q.g; d.t = (d.t || []).concat(q.t);}}   // 空地里该铺草的（ground_fill.js）
       ctx.alignRidge?.(d,c.i,c.j);
       c.d = d;
       d.b.forEach((b, k) => fixBld(b, c.i + '_' + c.j, k));   // 地编 12-11：楼高纠正（city_hfix.js），要在碰撞、体块之前
