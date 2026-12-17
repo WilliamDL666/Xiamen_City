@@ -221,7 +221,7 @@ body.xdrive #stSkip{bottom:172px!important}#stSkip{position:fixed;right:18px;bot
   takeF.push(() => {if (!near || scening || ctx.photo?.on || document.body.classList.contains('xhold')) return false; const f = near.f; near = null; prompt(); if (now?.kind === 'say') hide(); f(); return true;});
   takeF.push(() => {if (now?.kind !== 'say' || blocked() || !(now.talk || performance.now() - asked < 400)) return false; hide(); return true;});   // 当面说话时 F 一句一句往下翻
   (ctx.fTake = ctx.fTake || []).push(() => !!near);
-  let prK = ''; function prompt() {const k = near ? near.t + near.s : ''; if (k === prK) return; prK = k; document.body.classList.toggle('st-near', !!near); pr.style.display = near ? 'flex' : 'none'; if (near) {pr.querySelector('span').textContent = near.t; pr.querySelector('small').textContent = near.s;}}
+  let prK = ''; function prompt() {const k = near ? near.t + near.s : ''; if (!scening) document.body.classList.toggle('st-near', !!near); if (k === prK) return; prK = k; document.body.classList.toggle('st-near', !!near); pr.style.display = near ? 'flex' : 'none'; if (near) {pr.querySelector('span').textContent = near.t; pr.querySelector('small').textContent = near.s;}}
   (ctx.onFrame = ctx.onFrame || []).push(dt => {
     pump(dt); if (scening?.tick) {try {scening.tick(dt);} catch (e) {console.error('主线小任务', e); endScene(true);}}
     t -= dt; if (t <= 0) {t = .3; look(); prompt(); tendPeople(); const h = scening?.hint ? scening.hint() : ''; if (h !== hint0) {hint0 = h; ui.refresh();}}

@@ -18,10 +18,10 @@ export function makeStoryScenes2(ctx, api, st, k) {
 #stDice .d{display:flex;gap:8px;justify-content:center;margin:8px 0}#stDice .d i{width:40px;height:40px;border-radius:10px;background:#fff;box-shadow:inset 0 0 0 2px #e3d6bf,0 3px 0 #d9c8a8;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:6px;box-sizing:border-box}
 #stDice .d b{border-radius:50%;width:8px;height:8px;place-self:center;background:#2d5fa8}#stDice .d .r b{background:#d8322a}#stDice .d .r1 b{width:15px;height:15px}
 #stFrame{position:fixed;left:50%;top:44%;width:min(58vw,84vh);aspect-ratio:3/2;transform:translate(-50%,-50%);z-index:8;pointer-events:none;border:10px solid #fffaf0;border-radius:4px;box-shadow:0 0 0 2px rgba(60,50,40,.35),0 12px 40px rgba(0,0,0,.35)}
-#stFrame svg{position:absolute;inset:0;width:100%;height:100%}#stFrame path{fill:none;stroke:#fffaf0;stroke-width:.7;stroke-dasharray:2 1.4;opacity:.95}#stFrame.ok path{stroke:#7be0a2;stroke-dasharray:none}
+body:has(#stFrame) #stDo{z-index:9}#stFrame svg{position:absolute;inset:0;width:100%;height:100%}#stFrame path{fill:none;stroke:#fffaf0;stroke-width:.7;stroke-dasharray:2 1.4;opacity:.95}#stFrame.ok path{stroke:#7be0a2;stroke-dasharray:none}
 #stFrame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;clip-path:inset(0 100% 0 0);transition:clip-path 4.5s ease-in-out}#stFrame.draw img{clip-path:inset(0)}#stFrame.shot{animation:stShot .5s}@keyframes stShot{0%{background:#fff}100%{background:transparent}}
 #stPhoto{position:fixed;right:7vw;top:50%;width:min(30vw,380px);transform:translateY(-50%) rotate(2.5deg);z-index:42;padding:12px 12px 40px;background:#fbf6ea;box-shadow:0 18px 50px rgba(0,0,0,.45);opacity:0;transition:opacity 1.2s}#stPhoto.on{opacity:1}#stPhoto img{display:block;width:100%}
-@media (max-width:700px){#stPhoto{width:56vw;right:20vw;top:34%}#stFrame{width:92vw}#stDice{min-width:0;left:10px;top:60px;padding:10px 12px}#stDice .d{gap:4px}#stDice .d i{width:30px;height:30px;padding:4px}#stDice .d b{width:6px;height:6px}}`;
+@media (max-width:700px){#stPhoto{width:56vw;right:20vw;top:34%}#stFrame{width:min(92vw,62vh);top:38%}#stDice{min-width:0;left:10px;top:60px;padding:10px 12px}#stDice .d{gap:4px}#stDice .d i{width:30px;height:30px;padding:4px}#stDice .d b{width:6px;height:6px}}`;
   document.head.appendChild(css);
 
   // ---------------- 临时换天色、天气：慢慢变过去，收工时还原 ----------------
@@ -90,7 +90,7 @@ export function makeStoryScenes2(ctx, api, st, k) {
       const post = (x, z) => {const g = new THREE.Group(); cy(g, .16, .2, .6, '#d9542c', 0, .3, 0, 12); cy(g, .25, .25, .1, '#ffcf6a', 0, .62, 0, 12); g.position.set(x, G(x, z), z); scene.add(g); return warm(g);};
       const rope = () => {const g = new THREE.Group(); for (let i = 0; i < 4; i++) {const t = new THREE.Mesh(new THREE.TorusGeometry(.2 - i * .012, .03, 6, 18), M('#d8b878')); t.rotation.x = PI / 2; t.position.y = i * .055 - .08; g.add(t);} return g;};
       return chain(a, {at: {x: H[0], z: H[1]}, setup() {
-        const old = man('hai', H[0] + 1.2, H[1] + .6), lamp = lantern(); lamp.userData.lit(1); lamp.position.set(H[0] + 1.8, G(...H) + 1.6, H[1] + 1); scene.add(lamp);
+        const old = man('hai', H[0] + 1.2, H[1] + .6), lamp = lantern(), pole = new THREE.Group(), px = H[0] + 2.6, pz = H[1] + 1.5; lamp.userData.lit(1); cy(pole, .05, .07, 3.9, '#8a5230', 0, 1.95, 0, 10); bx(pole, .8, .06, .06, '#8a5230', -.36, 3.82, 0); pole.position.set(px, G(px, pz), pz); warm(pole); scene.add(pole); lamp.position.set(-.7, 3.2, 0); pole.add(lamp);   // 灯笼挂在竹竿上，高过镜头
         const w = {tied: 0, dead: false, boats: SPOT.boats.map(([x0, z0], i) => {
           const [x, z] = clearOf(x0, z0, 6); let nx = 0, nz = 1, hit = false;   // 船停在水那一侧：往四周找最近的水面
           for (let r = 2; r < 12 && !hit; r++) for (let q = 0; q < 24 && !hit; q++) {const c = Math.cos(q / 12 * PI), s = Math.sin(q / 12 * PI); if (wet(x + c * r, z + s * r) && wet(x + c * (r + 5), z + s * (r + 5))) {nx = c; nz = s; hit = true;}}
@@ -105,7 +105,7 @@ export function makeStoryScenes2(ctx, api, st, k) {
             if (b.st) {const A = new THREE.Vector3(b.x, b.p.position.y + .55, b.z), E = new THREE.Vector3(b.g.position.x - b.nx * 1.6, b.g.position.y + 1.1, b.g.position.z - b.nz * 1.6), D = E.sub(A); b.ln.visible = true; b.ln.position.copy(A).addScaledVector(D, .5); b.ln.scale.set(1, D.length(), 1); b.ln.quaternion.setFromUnitVectors(UP, D.normalize());}
           }
         },
-        stop() {w.dead = true; un(); wipe(old); wipe(lamp); for (const b of w.boats) {wipe(b.p); wipe(b.lp); scene.remove(b.g); wipe(b.ln);}}}; return w;
+        stop() {w.dead = true; un(); wipe(old); wipe(pole); for (const b of w.boats) {wipe(b.p); wipe(b.lp); scene.remove(b.g); wipe(b.ln);}}}; return w;
       }, steps: [
         {hint: '找海生伯拿缆绳', opts: () => [{x: H[0] + 1.2, z: H[1] + .6, r: 3.4, t: '拿一捆缆绳', f(w) {w.carry(rope()); w.got = true; st.say({who: 'hai', text: '先套桩，再绕两圈。要等船晃过来的时候才拉得紧！', ms: 6});}}], done: w => w.got},
         {hint: w => `把三条船系牢（${w.tied} / 3）`, opts: w => w.boats.filter(b => b.st < 3).map(b => ({x: b.x, z: b.z, r: 3, n: `第 ${b.i + 1} 条船`, t: ['把绳头套上桩', '绕两圈', b.off < 1.1 ? '船靠过来了，拉紧！' : '等船晃过来……'][b.st], s: b.st === 2 ? '船离岸近的时候按 F' : '',
@@ -227,16 +227,16 @@ export function makeStoryScenes2(ctx, api, st, k) {
   SC.scenes.last_postcard = {r: 26, at: () => ({x: SPOT.tower[0], z: SPOT.tower[1], n: '阿嬷当年站的地方'}),
     start(a) {
       const T = clearOf(...SPOT.tower, 14), un = mood({tod: 'night'}), v = new THREE.Vector3(), f = new THREE.Vector3(); let fr = null;
-      const aim = () => {const [x, z] = TW(); camera.getWorldDirection(f); v.set(x, 150, z).sub(camera.position); if (f.dot(v) <= 0) return 9; v.set(x, 150, z).project(camera); return v.x;};   // 双子塔在画面里偏左还是偏右
+      const aim = () => {const [x, z] = TW(); camera.getWorldDirection(f); v.set(x, 150, z).sub(camera.position); if (f.dot(v) <= 0) return f.x * v.z - f.z * v.x > 0 ? 9 : -9; v.set(x, 150, z).project(camera); return v.x;};   // 双子塔在画面里偏左还是偏右
       return chain(a, {at: {x: T[0], z: T[1]}, setup() {
         const mk = new THREE.Group(); cy(mk, .55, .55, .03, '#ffe9a8', 0, .03, 0, 28); for (const s of [-1, 1]) {const q = bx(mk, .16, .03, .34, '#c9824e', s * .13, .06, 0); q.rotation.y = s * .12;} mk.position.set(T[0], G(...T), T[1]); scene.add(mk);
         const AV = ctx.avatar, third = AV?.third?.(), fov = v => {if (camera.fov !== v) {camera.fov = v; camera.updateProjectionMatrix();}}; let zoom = false;   // 取景时换成第一人称、镜头拉近，拍完换回来
-        const w = {ok: 0, x: 9, paint: 0, frame() {zoom = true; AV?.setThird?.(false); const [x, z] = TW(), p = P(); p.yaw = Math.atan2(x - T[0], z - T[1]) + .5; p.pitch = .1;}, tick(dt) {if (zoom && api.getMode() === 'walk') fov(FOV);if (fr && w.ok === 1) {w.x = aim(); fr.classList.toggle('ok', Math.abs(w.x) < HIT);} if (w.ok === 2 && (w.paint += dt) > 6.5) w.ok = 3;}, stop() {un(); wipe(mk); fr?.remove(); if (zoom) {zoom = false; fov(70); if (third) AV?.setThird?.(true);}}}; return w;
+        const w = {ok: 0, x: 9, paint: 0, frame() {zoom = true; AV?.setThird?.(false); const [x, z] = TW(), p = P(); p.yaw = Math.atan2(x - T[0], z - T[1]) - Math.atan(Math.tan(FOV / 360 * PI) * camera.aspect * .5); p.pitch = .1;}, tick(dt) {if (zoom && api.getMode() === 'walk') fov(FOV);if (fr && w.ok === 1) {w.x = aim(); fr.classList.toggle('ok', Math.abs(w.x) < HIT);} if (w.ok === 2 && (w.paint += dt) > 6.5) w.ok = 3;}, stop() {un(); wipe(mk); fr?.remove(); if (zoom) {zoom = false; fov(70); if (third) AV?.setThird?.(true);}}}; return w;
       }, steps: [
         {hint: '站到地上那双脚印上', opts: () => [{x: T[0], z: T[1], r: 1.8, t: '站到这里', s: '阿嬷当年就站在这', f(w) {
           w.ok = 1; w.frame(); fr = document.createElement('div'); fr.id = 'stFrame'; fr.innerHTML = '<svg viewBox="0 0 96 64"><path d="M40.500 46C40 30 40.500 18 45 11 47 16 47.300 24 47.300 30V46M48.700 46V28C48.700 20 49.500 13.500 52 9.500 54.300 15 55 24 55 32V46M6 46H90"/></svg>'; document.body.appendChild(fr);
-          st.say({who: 'me', text: '把画框对准双子塔，就是她空着的那一面。', ms: 5});}}], done: w => w.ok >= 1},
-        {hint: w => Math.abs(w.x) < HIT ? '对准了，按 F 拍下来' : Math.abs(w.x) > 1 ? '转过身，找到海那边的双子塔' : w.x > 0 ? '镜头再往右一点' : '镜头再往左一点', opts: w => [{x: T[0], z: T[1], r: 5, t: Math.abs(w.x) < HIT ? '就是这个角度，拍' : '还没对准双子塔', s: '移动鼠标转镜头', f(w) {
+          st.say({who: 'me', text: '把画框对准双子塔，就是她空着的那一面。', ms: 3.5});}}], done: w => w.ok >= 1},
+        {hint: w => Math.abs(w.x) < HIT ? '对准了，按 F 拍下来' : Math.abs(w.x) > 1 ? `往${w.x > 0 ? '右' : '左'}转，双子塔在那边` : w.x > 0 ? '镜头再往右一点' : '镜头再往左一点', opts: w => [{x: T[0], z: T[1], r: 5, t: Math.abs(w.x) < HIT ? '就是这个角度，拍' : w.x > 0 ? '往右转一点，对准双子塔' : '往左转一点，对准双子塔', s: '移动鼠标转镜头', f(w) {
           if (Math.abs(w.x) >= HIT) return; snap(fr); fr.classList.add('shot'); const im = new Image(); im.alt = '画好的第八张明信片'; im.src = '../assets/ui/story/card_c8.webp'; fr.querySelector('svg').remove(); fr.appendChild(im); setTimeout(() => fr?.classList.add('draw'), 700);
           w.ok = 2; st.say({who: 'me', text: '颜色一点一点填上去。第八张，画好了。', ms: 6});}}], done: w => w.ok >= 2},
         {hint: w => w.ok === 3 ? '在背面写上一句话' : '看着颜色填满', opts: w => w.ok === 3 ? [{x: T[0], z: T[1], r: 8, t: '写上一句话', f(w) {w.ok = 4;}}] : [], done: w => w.ok === 4},

@@ -18,7 +18,7 @@ body.st-scene .xhint,body.st-scene #toast,body.st-scene #speed,body.st-scene #ve
 #stFilm p{position:absolute;left:50%;bottom:calc(8vh + 22px);transform:translateX(-50%);margin:0;width:max-content;max-width:min(86vw,760px);text-align:center;color:#fff;font:800 22px/1.6 var(--ui-font,"Microsoft YaHei",sans-serif);text-shadow:0 2px 10px rgba(0,0,0,.75);opacity:0;transition:opacity .7s}#stFilm p.on{opacity:1}
 #stFilm button{position:absolute;right:22px;top:calc(8vh + 16px);pointer-events:auto;border:0;border-radius:999px;padding:8px 16px;background:rgba(20,26,40,.6);color:#fff;font:800 13px var(--ui-font,"Microsoft YaHei",sans-serif);cursor:pointer}
 @media (max-width:700px){#stFilm p{font-size:17px}}
-body.st-task #nearbyShops,body.st-task #xent{display:none!important}
+body.st-task #nearbyShops,body.st-task #xent,body.st-task .xprompt:not(#stDo),body.st-task #gprompt,body.st-task .xhint,body.st-task .xfish-prompt{display:none!important}
 #stSheet{position:fixed;left:16px;top:64px;z-index:9;width:220px;padding:12px;border-radius:18px;background:var(--ui-cream,#fff8ec);border:3px solid var(--ui-rim2,#f0d6b8);box-shadow:0 8px 24px rgba(30,40,70,.22);font:800 13px/1.5 var(--ui-font,"Microsoft YaHei",sans-serif);color:var(--ui-ink,#3a3f4b)}#stSheet canvas{display:block;width:100%;border-radius:10px;margin-top:6px}#stSheet>div+div:not(:empty){margin-top:10px}
 @media (max-width:700px){#stSheet{width:130px;top:56px;left:8px;padding:8px;font-size:12px}}`;
   document.head.appendChild(css);
@@ -87,7 +87,8 @@ body.st-task #nearbyShops,body.st-task #xent{display:none!important}
     const g = new THREE.Group(), red = new THREE.MeshLambertMaterial({color: '#d8322a', emissive: '#ff5a2a', emissiveIntensity: 0}); red.userData.own = true;
     const b = new THREE.Mesh(new THREE.SphereGeometry(.34, 20, 14), red); b.scale.y = .82; g.add(b); cy(g, .13, .13, .06, '#e8b64a', 0, .28, 0); cy(g, .13, .13, .06, '#e8b64a', 0, -.28, 0); cy(g, .012, .012, .34, '#8a5230', 0, .46, 0, 6); cy(g, .03, .06, .3, '#e8b64a', 0, -.46, 0, 8);
     const gm = new THREE.SpriteMaterial({map: glowTex(), color: '#ff9a4a', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending}); gm.userData.own = true; const s = new THREE.Sprite(gm); s.scale.setScalar(2.6); g.add(s);
-    g.userData.lit = v => {red.emissiveIntensity = v * 1.1; gm.opacity = v * .75;}; return g;
+    let on = 0; const wp = new THREE.Vector3(); s.onBeforeRender = (r, sc, cam) => {const d = wp.setFromMatrixPosition(s.matrixWorld).distanceTo(cam.position), q = Math.min(1, Math.max(0, (d - 1.6) / 4)); gm.opacity = on * .75 * q * q * (3 - 2 * q);};   // 镜头贴近时光晕变淡，免得整个画面糊成橙色
+    g.userData.lit = v => {red.emissiveIntensity = v * 1.1; on = v; gm.opacity = v * .75;}; return g;
   }
   let glowMap = null; const glowTex = () => glowMap ??= makeGlow();
   function makeGlow() {const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(.35, 'rgba(255,220,170,.35)'); g.addColorStop(1, 'rgba(255,200,120,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);}
@@ -171,9 +172,10 @@ body.st-task #nearbyShops,body.st-task #xent{display:none!important}
     const cur = () => steps[i], pr = document.createElement('div'); pr.id = 'stDo'; pr.className = 'panel xprompt'; pr.style.display = 'none'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; document.body.appendChild(pr);
     let near = null, held = null;
     const opts = () => {const s = cur(); return s ? s.opts(w) : [];};
+    const own = () => !stopped && api.getMode() === 'walk' && !ctx.phoneUI?.open && !ctx.cutscene && !ctx.photo?.on && !document.body.classList.contains('xhold');   // 小任务里走着路：F 只归主线，旁边买房、睡觉、上车的都不接
     const key = () => {if (!near || ctx.phoneUI?.open || ctx.cutscene) return false; const o = near; near = null; pr.style.display = 'none'; const s = cur(); o.f(w); if (s.done(w)) next(); return true;};
     function next() {cur()?.after?.(w); i++; if (i >= steps.length) api2.finish(); else cur().start?.(w);}
-    st.takeF.unshift(key); const take = () => !!near; (ctx.fTake = ctx.fTake || []).push(take); cur().start?.(w);
+    st.takeF.unshift(key); st.takeF.push(own); const take = () => !!near || own(); (ctx.fTake = ctx.fTake || []).push(take); cur().start?.(w);
     // 手上端着的东西：跟在身前
     w.carry = o => {if (held) wipe(held); held = o || null; if (held) scene.add(held);};
     return {
@@ -185,7 +187,7 @@ body.st-task #nearbyShops,body.st-task #xent{display:none!important}
         pr.style.display = near ? 'flex' : 'none'; document.body.classList.toggle('st-near', !!near); if (near) {pr.querySelector('span').textContent = near.t; pr.querySelector('small').textContent = near.s || '';}
         if (Math.hypot(p.x - at.x, p.z - at.z) > 180) {ctx.toast?.('先放一放', '回来按 F 可以重新开始'); api2.quit();}
       },
-      stop() {stopped = true; st.takeF.splice(st.takeF.indexOf(key), 1); const k = ctx.fTake.indexOf(take); if (k >= 0) ctx.fTake.splice(k, 1); pr.remove(); document.body.classList.remove('st-near', 'st-task'); if (held) wipe(held); w.stop?.();},
+      stop() {stopped = true; st.takeF.splice(st.takeF.indexOf(key), 1); st.takeF.splice(st.takeF.indexOf(own), 1); const k = ctx.fTake.indexOf(take); if (k >= 0) ctx.fTake.splice(k, 1); pr.remove(); document.body.classList.remove('st-near', 'st-task'); if (held) wipe(held); w.stop?.();},
     };
   }
 
