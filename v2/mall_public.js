@@ -7,6 +7,7 @@ import {mallDetail, evergreen, parcel, leaves} from './mall_refine.js?v=975';
 //   · 中庭：悬挂装置（几十颗暖光球挂在细线上，螺旋排开）；没有中庭的 SM 一期在横街放一组节日堆头（礼盒 + 小树）
 //   · 逛街的人：toyfolk 实例化，每层 20～40 人，提着购物袋在走廊点之间慢慢走（只在商场离镜头近时才动）
 // ?oldpublic 关
+import {currentCrowd,paperBag} from './shop_walk.js?v=975';
 import {makeFolk} from './toyfolk.js?v=975';
 
 export function makeMallPublic(ctx, I, cfg) {
@@ -109,24 +110,34 @@ export function makeMallPublic(ctx, I, cfg) {
   // ---- 逛街的人 ----
   const walkers = [], items = [];
   for (let k = 0; k < NL; k++) {const L = PTS[k]; if (L.length < 10) continue; const n = Math.min(cfg.people ?? 30, Math.floor(L.length / 4)), y = Y0 + LV[k];
-    for (let i = 0; i < n; i++) {const p = pick(L); walkers.push({k, y, x: p.x, z: p.z, tx: p.x, tz: p.z, wait: rnd() * 4, sp: .8 + rnd() * .5, ry: rnd() * 6.28, bag: rnd() < .7}); items.push({x: p.x, y, z: p.z, ry: 0, s: .95 + rnd() * .1, v: (i * 7 + k * 3) % 16});}}
+    for (let i = 0; i < n; i++) {const p = pick(L); walkers.push({k, y, x: p.x, z: p.z, tx: p.x, tz: p.z, wait: rnd() * 4, sp: .8 + rnd() * .5, ry: rnd() * 6.28, bag: rnd() < .7}); items.push({x: p.x, y, z: p.z, ry: 0, s: .95 + rnd() * .1, bag:walkers[walkers.length-1].bag, v: (i * 7 + k * 3) % 16});}}
   let FK = null, crowd = null, bagIM = null;
-  try {FK = makeFolk(T); crowd = FK.crowd(host, items, 'stand');} catch (e) {console.warn('商场逛街的人', e);}
+  try {FK = makeFolk(T); crowd = FK.crowd(host, items, currentCrowd?'walk':'stand');} catch (e) {console.warn('商场逛街的人', e);}
   const bagN = walkers.filter(w => w.bag).length;
-  if (bagN) {bagIM = new T.InstancedMesh(new T.BoxGeometry(.26, .3, .1), new T.MeshStandardMaterial({roughness: .7}), bagN); bagIM.frustumCulled = false; let j = 0; for (const w of walkers) if (w.bag) {w.bi = j; bagIM.setColorAt(j, col.set(pick(['#c8102e', '#f6e1e6', '#1a1a1f', '#e8c97a', '#2f7fd1', '#ffffff']))); j++;} host.add(bagIM);}
+  if (bagN) {bagIM = new T.InstancedMesh(currentCrowd?paperBag(T):new T.BoxGeometry(.26, .3, .1), new T.MeshStandardMaterial({vertexColors:currentCrowd,roughness: .7}), bagN); bagIM.frustumCulled = false; let j = 0; for (const w of walkers) if (w.bag) {w.bi = j; bagIM.setColorAt(j, col.set(pick(['#c8102e', '#f6e1e6', '#1a1a1f', '#e8c97a', '#2f7fd1', '#ffffff']))); j++;} host.add(bagIM);}
   const m4 = new T.Matrix4(), q = new T.Quaternion(), V = new T.Vector3(), S1 = new T.Vector3(1, 1, 1), Yx = new T.Vector3(0, 1, 0);
   const lineFree = (w, x1, z1) => {const d = Math.hypot(x1 - w.x, z1 - w.z), n = Math.ceil(d / 1.5); for (let i = 1; i <= n; i++) {const t = i / n; if (!free(w.x + (x1 - w.x) * t, w.z + (z1 - w.z) * t, w.y)) return false;} return true;};
   let acc = 0, t0 = 0;
   if (crowd && crowd.set) (ctx.onFrame = ctx.onFrame || []).push(dt => {
     const cam = ctx.camera && ctx.camera.position; if (!cam || !host.visible) return; t0 += dt || .016; acc += dt || .016; if (acc < 1 / 30) return; const st = Math.min(acc, .2); acc = 0;
-    let j = 0;
     for (let i = 0; i < walkers.length; i++) {const w = walkers[i];
       if (w.wait > 0) w.wait -= st;
       else {const dx = w.tx - w.x, dz = w.tz - w.z, d = Math.hypot(dx, dz);
         if (d < .3) {w.wait = 1 + rnd() * 5; const L = PTS[w.k]; for (let tries = 0; tries < 4; tries++) {const p = pick(L); if (Math.hypot(p.x - w.x, p.z - w.z) < 25 && lineFree(w, p.x, p.z)) {w.tx = p.x; w.tz = p.z; break;}}}
         else {const s = Math.min(d, w.sp * st); w.x += dx / d * s; w.z += dz / d * s; w.ry = Math.atan2(dx, dz);}}
-      const bob = w.wait > 0 ? 0 : Math.abs(Math.sin(t0 * 7 + i)) * .03;
-      crowd.set(i, w.x, w.y + bob, w.z, w.ry);
+      const step=Math.sin(t0*(5.6+w.sp*1.45)+i);
+      w.speed=(w.speed||0)+((w.wait>0?0:1)-(w.speed||0))*Math.min(1,st*10);
+      const swing=step*w.speed, item=items[i],look=FK.PAL[item.v];
+      const size=currentCrowd?item.s:1;
+      const bob = currentCrowd?.009*w.speed*step*step:w.wait > 0 ? 0 : Math.abs(Math.sin(t0 * 7 + i)) * .03;
+      crowd.set(i, w.x, w.y + bob, w.z, w.ry,size,swing);
+      if(currentCrowd&&w.bag&&bagIM){
+        const sc=size*(look.age==='kid'?.72:look.age==='elder'?.96:1), side=.32*sc*look.w, front=(.034+.065*swing)*sc;
+        const sn=Math.sin(w.ry),cs=Math.cos(w.ry);
+        V.set(w.x+cs*side+sn*front,w.y+bob+sc*.456*look.k,w.z-sn*side+cs*front);
+        m4.compose(V,q.setFromAxisAngle(Yx,w.ry),S1.setScalar(sc));
+        bagIM.setMatrixAt(w.bi,m4);continue;
+      }
       if (w.bag && bagIM) {const ox = Math.cos(w.ry) * .32, oz = -Math.sin(w.ry) * .32; m4.compose(V.set(w.x + ox, w.y + .45 + bob, w.z + oz), q.setFromAxisAngle(Yx, w.ry), S1); bagIM.setMatrixAt(w.bi, m4); j++;}}
     if (bagIM) bagIM.instanceMatrix.needsUpdate = true;
   });

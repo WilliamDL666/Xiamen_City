@@ -1,3 +1,4 @@
+import {raceWake} from './race_wake.js?v=975';
 import * as T from 'three';
 import {clamp,angle} from './race_routes.js?v=975';
 
@@ -182,7 +183,7 @@ export async function raceView(ctx,t,m,car){
   const npcs=others.map((o,i)=>bake(o,colors[i]));
   const ghost=bake(car,'#31ffe1',true);
   ghost.visible=false;root.add(ghost,...npcs);
-  const posts=roadProps(root,t),lights=effects(root,car);
+  const posts=roadProps(root,t),lights=effects(root,car),wake=raceWake(root,car);
   ctx.scene.add(root);
   let paint,prevYaw=null;
   const aim=new T.Vector3();
@@ -199,7 +200,7 @@ export async function raceView(ctx,t,m,car){
       ghost.visible=Math.abs(m.s-m.ghost.s)<175&&Math.abs(m.s-m.ghost.s)>2.15;
       ghost.position.set(p.x,p.y+.035,p.z);ghost.rotation.set(p.pitch,p.yaw,0,'YXZ');
     }
-    posts(m);lights(S,m,dt,ctx.weather?.wet||0);
+    posts(m);lights(S,m,dt,ctx.weather?.wet||0);wake(S,m,dt);
     paint?.();
     const speed=clamp(0,1,m.v/52),p=t.at(m.s),next=t.at(m.s+11,0);
     const target=p.yaw+m.heading*.39+m.slip*.14;
