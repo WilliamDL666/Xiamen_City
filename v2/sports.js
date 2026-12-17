@@ -7,6 +7,7 @@
 // 奖励：个人最好（存 xm.sports）；每项第一次打破自己的纪录给 ¥20；玩完一次「神清气爽」：接下来 2 小时（游戏时间）体力上限 +10（game.js 的 fresh）。
 // 12-05 加了 60 秒投篮、游泳（体育中心游泳馆）、广场舞（体育中心广场 19–21 点），节奏条用外包 rhythm.js。
 // 事件：sport {id: 'run' | 'pk' | 'hoop' | 'swim' | 'dance', ...}（每日委托）、sport_run（跑完一次）、sport_pk5（点球 5 罚全中）、sports（成绩变了，「运动」App 刷新）。
+import {newKit,drillPlayer,guardPose} from './football_kit.js?v=975';
 import {makeToy} from './toy.js?v=975';
 import {openRhythm} from './rhythm.js?v=975';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -98,7 +99,7 @@ export function makeSports(ctx) {
     UI().sportMode && UI().sportMode(true);
     pick.style.display = 'block'; pick.innerHTML = `<b>${t.n} · 跑圈计时</b><br><kbd>1</kbd> ${meters(1)} 米（${S.best['run'+meters(1)] ? '最好 ' + fmt(S.best['run'+meters(1)]) : '还没跑过'}）　<kbd>2</kbd> ${meters(2)} 米（${S.best['run'+meters(2)] ? '最好 ' + fmt(S.best['run'+meters(2)]) : '还没跑过'}）<br><small>Shift 冲刺扣体力，体力 8 以下就跑不动了 · Esc 不跑了</small>`;
     function go(m) {target = m; phase = 'cd'; pick.style.display = 'none';
-      if (Math.random() < .55) {const av = TOY.chibi({shirt: ['#2f6fb3', '#e0463c', '#5fbf7f'][Math.floor(Math.random() * 3)], pants: '#2a2f3a', hair: '#1d1a18'}); av.traverse(o => {if (o.isMesh) o.castShadow = true;}); const b = bub(); av.add(b);
+      if (Math.random() < .55) {const av = newKit?drillPlayer(ctx,false):TOY.chibi({shirt: ['#2f6fb3', '#e0463c', '#5fbf7f'][Math.floor(Math.random() * 3)], pants: '#2a2f3a', hair: '#1d1a18'}); av.traverse(o => {if (o.isMesh) o.castShadow = true;}); const b = bub(); if(newKit)b.position.y=2.05; av.add(b);
         const [px, pz] = k.at(0, .6 + k.laneW); av.position.set(px, Y(px, pz), pz); av.rotation.y = yaw; scene.add(av); pacer = {av, b, s: 0, v: 5.3 + Math.random() * .6, bT: 2.5}; b.userData.draw('一起跑！');}
       const start = () => {if (ended) return; if (unhold) {unhold(); unhold = null;} phase = 'run'; time = 0; [sPrev] = k.proj(P.x, P.z); dist = 0;
         hud = UI().sportHud ? UI().sportHud({icon: '🏃', title: `${t.n} · ${target} 米`}) : null;};
@@ -114,7 +115,7 @@ export function makeSports(ctx) {
       if (outT > 3) {toast('离开跑道了', '这次成绩不算（抄近路可不行）'); end('out'); return;}
       if (dist >= lap * lapLength && lap * lapLength < target - .5) {laps.push(time - lapT0); lapT0 = time; lap++;}
       if (pacer) {pacer.s += pacer.v * dt; const [px, pz] = k.at(Math.min(pacer.s, target + 15), .6 + k.laneW), a = pacer.av.position, d0x = px - a.x, d0z = pz - a.z; a.set(px, Y(px, pz), pz); if (Math.hypot(d0x, d0z) > .01) pacer.av.rotation.y = Math.atan2(d0x, d0z);
-        const L = pacer.av.userData.legs; if (L && pacer.s < target + 15) {const w = Math.sin(time * 14) * .7; L[0].rotation.x = w; L[1].rotation.x = -w;}
+        const L = pacer.av.userData.legs; if(newKit) pacer.av.userData.pose?.(pacer.s<target+15?'run':'idle',pacer.s/(.372*pacer.av.scale.z),0,.372); else if (L && pacer.s < target + 15) {const w = Math.sin(time * 14) * .7; L[0].rotation.x = w; L[1].rotation.x = -w;}
         if (pacer.bT > 0 && (pacer.bT -= dt) <= 0) pacer.b.userData.draw('');
         if (pacer.s >= target && !pacer.done) {pacer.done = true; pacer.b.userData.draw(dist < target ? '我先到啦！' : '你好快！'); pacer.bT = 3;}}
       const best = S.best['run' + target], G = ctx.game, cap = G && G.stCap ? G.stCap() : 100, st = G && G.S ? G.S.st : 100;
@@ -125,7 +126,7 @@ export function makeSports(ctx) {
     (ctx.onFrame = ctx.onFrame || []).push(frame);
     function end(why) {if (ended) return; ended = true; busy = null;
       ctx.onFrame = (ctx.onFrame || []).filter(f => f !== frame); removeEventListener('keydown', key, true); if (unhold) unhold(); pick.style.display = 'none'; if (hud) hud.close();
-      if (pacer) {const p = pacer; setTimeout(() => scene.remove(p.av), why === 'done' ? 4000 : 0);}
+      if (pacer) {const p = pacer; setTimeout(() => {scene.remove(p.av);p.av.userData.disposeRig?.();p.b.material.map.dispose();p.b.material.dispose()}, why === 'done' ? 4000 : 0);}
       UI().sportMode && UI().sportMode(false);
       if (why !== 'done') return;
       laps.push(time - lapT0);
@@ -147,8 +148,8 @@ export function makeSports(ctx) {
       for (const s of [-1, 1]) {const post = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, g.h, 10), wm); post.position.set(s * g.w / 2, g.h / 2, 0); gx.add(post);}
       const cb = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, g.w + .12, 10), wm); cb.rotation.z = PI / 2; cb.position.set(0, g.h, 0); gx.add(cb);
       glb('sport_soccer_goal').then(m => {if (!m || !root.parent) return; while (gx.children.length) gx.remove(gx.children[0]); gx.add(m.clone());});}
-    const keeper = TOY.chibi({shirt: '#f2c14e', pants: '#2a2f3a', hair: '#1d1a18'}); keeper.scale.setScalar(1.35); keeper.position.set(g.x, gy, g.z); keeper.rotation.y = sp.yaw + PI; keeper.traverse(o => {if (o.isMesh) o.castShadow = true;}); root.add(keeper);
-    const kb = bub(); kb.position.y = 1.4; keeper.add(kb);
+    const keeper = newKit?drillPlayer(ctx,true):TOY.chibi({shirt: '#f2c14e', pants: '#2a2f3a', hair: '#1d1a18'}); if(!newKit)keeper.scale.setScalar(1.35); keeper.position.set(g.x, gy, g.z); keeper.rotation.y = sp.yaw + PI; keeper.traverse(o => {if (o.isMesh) o.castShadow = true;}); root.add(keeper);
+    const kb = bub(); kb.position.y = newKit?2.05:1.4; keeper.add(kb);
     const ball = new THREE.Group(); root.add(ball);
     {const bm = new THREE.MeshStandardMaterial({color: '#ffffff', roughness: .45}); bm.userData.toy = true; const b0 = new THREE.Mesh(new THREE.SphereGeometry(.11, 18, 12), bm); b0.castShadow = true; ball.add(b0);
       glb('sport_soccer_ball').then(m => {if (!m || !root.parent) return; ball.remove(b0); ball.add(m.clone());});}
@@ -181,10 +182,17 @@ export function makeSports(ctx) {
     function frame(dt) {if (ended) return; dt = Math.min(dt || 0, .1); pkT += dt; if (hud) hud.set({time: pkT});
       if (root.parent !== scene) scene.add(root);
       if (ring.visible) {const [tx, ty, tz] = tgt(); ring.position.set(tx - fx * .05, ty, tz - fz * .05); ring.scale.setScalar(1 + Math.sin(performance.now() / 180) * .06);}
+      if(newKit&&phase!=='fly')guardPose(keeper,pkT);
       if (phase === 'fly' && fl) {fl.t += dt; const f = Math.min(1, fl.t / fl.dur);
         const kf = Math.min(1, fl.t / .38); keeper.position.set(g.x + rx * fl.dh * 1.7 * kf, gy + (fl.dh ? Math.sin(kf * PI) * .35 : 0), g.z + rz * fl.dh * 1.7 * kf); keeper.rotation.z = -fl.dh * kf * 1.2;
         if (fl.out === 'save' && f > .82) {ball.position.lerpVectors(fl.a, fl.b, .82); ball.position.addScaledVector(new THREE.Vector3(-fx, 0, -fz), (f - .82) * 6); ball.position.y = Math.max(gy + .11, ball.position.y - (f - .82) * 4);}
         else {ball.position.lerpVectors(fl.a, fl.b, f); ball.position.y += Math.sin(f * PI) * (fl.out === 'over' ? .8 : .35);}
+        if(newKit){
+          const u=Math.min(1,fl.t/(fl.dur+.45)), progress=Math.sin(Math.PI*u);
+          const leap=fl.dh?1.76*progress:0;
+          keeper.position.set(g.x+rx*fl.dh*leap,gy+(v?.44:.105)*progress,g.z+rz*fl.dh*leap);
+          guardPose(keeper,pkT,fl.dh,u,!!v);
+        }
         ball.rotation.x += dt * 18;
         if (fl.t >= fl.dur + .9) {const ok = fl.out === 'goal'; res.push(ok); if (ok) goals++; k++;
           kb.userData.draw(ok ? '可恶！' : fl.out === 'save' ? '扑到了！' : '哈哈，飞了'); setTimeout(() => kb.userData.draw(''), 1600);
@@ -202,7 +210,7 @@ export function makeSports(ctx) {
       ctx.onFrame = (ctx.onFrame || []).filter(f => f !== frame); removeEventListener('keydown', key, true); unhold();
       try {dp && dp.close && dp.close();} catch (e) {} try {ch && ch.close && ch.close();} catch (e) {}
       if (hud) hud.close(); UI().sportMode && UI().sportMode(false);
-      setTimeout(() => scene.remove(root), keepScene ? 2500 : 0);}
+      setTimeout(() => {scene.remove(root);keeper.userData.disposeRig?.();kb.material.map.dispose();kb.material.dispose();ring.geometry.dispose();ringM.dispose();}, keepScene ? 2500 : 0);}
   }
 
   // =================== 60 秒投篮（玩法设计 12-05；地编 ctx.sports.hoops：体育馆 2 个、室外 24 个）===================

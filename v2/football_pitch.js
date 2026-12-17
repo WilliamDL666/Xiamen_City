@@ -1,3 +1,4 @@
+import {newKit,standGeometry} from './football_kit.js?v=975';
 import {speedTrail} from './court_motion.js?v=975';
 
 // 沿球门后网织一张动态网格，冲击波从落点向外扩散，边缘固定。
@@ -57,7 +58,7 @@ export function venue(T,root) {
     paint(c.getContext('2d'),w,h);
     const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;return map;
   }
-  const pitch=board(2120,1380,(q,w,h)=>{
+  const pitch=board(2014,1311,(q,w,h)=>{
     for(let n=0;n<16;n++){
       const x=w*n/16;
       q.fillStyle=n%2?'#57a853':'#4c994e';q.fillRect(x,0,w/16+1,h);
@@ -69,7 +70,7 @@ export function venue(T,root) {
     const light=q.createLinearGradient(0,0,w*.22,h);
     light.addColorStop(0,'#e5dd7526');light.addColorStop(.42,'#e1cf730f');light.addColorStop(1,'#13455b38');
     q.fillStyle=light;q.fillRect(0,0,w,h);
-    q.translate(w/2,h/2);q.scale(20,20);q.lineWidth=.145;
+    q.translate(w/2,h/2);q.scale(19,19);q.lineWidth=.145;
     q.strokeStyle=q.fillStyle='#ffffec';
     const pi=Math.PI;
     function arc(x,y,r,a=0,b=pi*2,dot=false){
@@ -108,7 +109,10 @@ export function venue(T,root) {
   }
   strips.count=n;root.add(strips);
   // 利用看台的实际下沿、台阶间距与高差批绘观众。
-  const crowd=new T.InstancedMesh(new T.IcosahedronGeometry(.3,0),new T.MeshStandardMaterial({roughness:.93}),18000);
+  const mat=new T.MeshStandardMaterial({roughness:.93,vertexColors:newKit});
+  const crowd=new T.InstancedMesh(newKit?standGeometry(T,false):new T.IcosahedronGeometry(.3,0),mat,newKit?8000:18000);
+  const heads=newKit?new T.InstancedMesh(standGeometry(T,true),mat,8000):crowd;
+  let headCount=0;
   const palette=['#ff8843','#fff1d1','#3a5991','#f4cb4a','#de4a28','#f0f8ef','#185773'];
   const color=new T.Color();
   n=0;
@@ -120,13 +124,22 @@ export function venue(T,root) {
     if(rand()<.18||Math.abs(along)%12<1.25||x*x/10609+side*side/8649>.96)continue;
     const y=(i+1)*.45;
     tmp.position.set(x,y+.46,-side);
-    tmp.scale.set(1.12,1.67,.92);
+    if(newKit){tmp.rotation.y=-Math.atan2(x,side);tmp.scale.set(.32,.42,.3);}
+    else tmp.scale.set(1.12,1.67,.92);
     tmp.updateMatrix();crowd.setMatrixAt(n,tmp.matrix);crowd.setColorAt(n++,color.set(palette[Math.floor(rand()*palette.length)]));
     tmp.position.y+=.52;
+    if(newKit){
+      tmp.scale.setScalar(.227);
+      tmp.updateMatrix();
+      heads.setMatrixAt(headCount,tmp.matrix);
+      heads.setColorAt(headCount++,color.set(['#ffcd99','#f8b183','#ba7251','#f7c19e'][Math.floor(rand()*4)]));
+      continue;
+    }
     tmp.scale.setScalar(.78);
     tmp.updateMatrix();crowd.setMatrixAt(n,tmp.matrix);crowd.setColorAt(n++,color.set(rand()>.3?'#422c2a':'#c9875e'));
   }
   crowd.count=n;root.add(crowd);
+  if(newKit){heads.count=headCount;root.add(heads);tmp.rotation.y=0;}
   const clock={value:0},cheer={value:0};
   crowd.material.onBeforeCompile=s=>{
     Object.assign(s.uniforms,{gameTime:clock,cheering:cheer});
@@ -164,7 +177,7 @@ export function venue(T,root) {
     impact(m);
     const {ball}=m;
     const flying=!m.owner&&!m.restart&&Math.hypot(ball.vx,ball.vz)>15.5;
-    trail.update(m.time-lastTime,point.set(ball.x,ball.h+.225,ball.z),flying?ball:null);
+    trail.update(m.time-lastTime,point.set(ball.x,ball.h+(newKit?.155:.225),ball.z),flying?ball:null);
     lastTime=m.time;
     const scene=m.celebration,t=m.time;
     clock.value=t;

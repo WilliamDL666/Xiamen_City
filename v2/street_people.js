@@ -42,6 +42,7 @@ function actors(ctx,looks,batches) {
     Object.assign(c,{role:job,outfit:look,distantBottom:look.bottom,hairStyle:look.hairStyle,hair:look.hairColor,skin:look.skin,shirt:look.topColor,pants:look.bottomColor,shoes:look.shoeColor,k:look.k,w:look.w,cap:look.hatColor});
   }
   const models=new Map(), idle=new Map(), live=new Map(), pending=new Set();
+  const grounded=!new URLSearchParams(globalThis.location?.search).has('oldpv976');
   let shadowGeo,shadowMat;
   function contactShadow(a,p){
     if(!shadowGeo){
@@ -53,6 +54,10 @@ function actors(ctx,looks,batches) {
       shadowMat.userData.noToy=true;
     }
     if(!a.shadow){a.shadow=new T.Mesh(shadowGeo,shadowMat);a.root.add(a.shadow);}
+    if(!p.impact){
+      a.shadow.visible=true;a.shadow.position.set(0,.018,.035);
+      a.shadow.scale.set(.71,1,.86);a.shadow.rotation.y=0;return;
+    }
     const d=p.impact.down;
     a.shadow.visible=true;
     const body=p.impact.response;
@@ -137,12 +142,15 @@ function actors(ctx,looks,batches) {
       landContact(p,a);
       return true;
     }
+    if(grounded&&p.distance<10)contactShadow(a,p);
     umbrella.visible=p.noWeatherUmbrella=!!p.raining;
     bag.visible=!p.raining&&!['dance','snap','stretch'].includes(p.action)&&(p.bag||p.person%5===2)&&age!=='kid';
     const period=p.distance<6||talk?0:1/24;
     if(!a.then||time-a.then>=period||p.action!==a.action||a.wet!==!!p.raining){
       a.then=time;a.action=p.action;a.wet=!!p.raining;
-      pose(rig,p.action,p.action==='walk'||p.action==='run'?p.s*p.dir*6.2:time);
+      const onFoot=p.action==='walk'||p.action==='run';
+      const gait=grounded&&onFoot?(p.action==='walk'?.159:.292):0;
+      pose(rig,p.action,onFoot?p.s*p.dir*(gait?1/(gait*root.scale.z):6.2):time,0,gait);
       if(!p.raining)gesture(rig,p.action,time);
       if(umbrella.visible)holdUmbrella(root,umbrella);
       if(bag.visible){

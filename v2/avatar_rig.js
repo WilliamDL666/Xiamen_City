@@ -898,7 +898,7 @@ export function bindFigure(T, source, parts, look) {
     legs,
     head,
     inner: mesh,
-    pose: (name, t, steer) => pose(rig, name, t, steer),
+    pose: (name, t, steer, gait) => pose(rig, name, t, steer, gait),
     grip: gripControls(T, rig, mesh),
     disposeRig() {
       mesh.skeleton.dispose();
@@ -912,7 +912,7 @@ export function bindFigure(T, source, parts, look) {
 }
 
 // t 为步态相位或动作秒数，s 为方向盘/车把转角。
-export function pose(r, name, t = 0, s = 0) {
+export function pose(r, name, t = 0, s = 0, gait = 0) {
   const run = name === 'run',
     moving = run || name === 'walk',
     bike = name === 'bike',
@@ -1022,6 +1022,39 @@ export function pose(r, name, t = 0, s = 0) {
       r.head.rotation.set(.023,.052*sin(t*1.5),.029);
     }
     r.hands[i].rotation.z = wave && i ? 0.19 * sin(t * 8) : 0;
+  }
+  if (gait && moving) groundStride(r, t, gait, run);
+}
+
+// 只用于城市里步行、奔跑。支撑脚在角色坐标下反向走过实际位移，
+// 抬脚后从脚尖蹬地过渡到脚跟落地。用两段腿长反解髋、膝、踝。
+function groundStride(r,t,gait,run) {
+  const A=run?.75:PI/2, span=gait*A, beat=sin(t);
+  const dip=run?.076:.01, lift=run?.124:-.052*(span/.30)**2;
+  const pelvis=bodyHeight(.665)-dip+lift*beat*beat;
+  r.hips.position.y=pelvis;
+  r.spine.rotation.z=(run?.034:.019)*cos(t);
+  r.spine.rotation.y*=.66;
+  r.head.rotation.y=-r.spine.rotation.y*.74;
+  for(let i=0;i<2;i++) {
+    const phase=t+(i?0:PI);
+    const u=phase-2*PI*Math.floor((phase+PI)/(2*PI));
+    const m=Math.abs(u), back=u>0;
+    const p=Math.max(0,(m-A)/(PI-A)), roll=Math.min(1,m/A)**4;
+    const stride=m<=A?gait*m:span*(1-p)*(1+p*(run?2.54:1.84));
+    const z=back?-stride:stride;
+    const swing=sin(p*PI*.5);
+    const pitch=roll*(1-swing)*(back?.35:-.235)+swing*(back?.32:-.11)*(1-p);
+    const h=Math.sin(Math.abs(pitch))*(back?.155:.09)+.104*cos(pitch)+
+        swing*((run?.205:.065)+(1-p)*(back?(run?.26:.094):.022));
+    const dy=pelvis-h,l=-r.knees[i].position.y,k=-r.feet[i].position.y;
+    const knee=Math.acos(Math.max(-1,Math.min(.999,(dy*dy+z*z-l*l-k*k)/(2*l*k))));
+    const hip=Math.atan2(-z,dy)-Math.atan2(k*sin(knee),l+k*cos(knee));
+    r.legs[i].rotation.x=hip;
+    r.knees[i].rotation.x=knee;
+    r.feet[i].rotation.x=pitch-hip-knee;
+    r.arms[i].rotation.z*=.77;
+    if (!run)r.arms[i].rotation.x=.15+(r.arms[i].rotation.x-.14)*.68;
   }
 }
 

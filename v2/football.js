@@ -1,3 +1,4 @@
+import {newKit} from './football_kit.js?v=975';
 import {scoreFlash} from './score_flash.js?v=975';
 import {matchAudio} from './football_audio.js?v=975';
 import {squads} from './football_players.js?v=975';
@@ -31,7 +32,9 @@ function teamView(ctx, t, m) {
   );
   const ring = batch(new T.RingGeometry(0.65, 0.73, 48).rotateX(-Math.PI / 2), 2, new T.MeshBasicMaterial());
   const mark = batch(new T.ConeGeometry(0.19, 0.285, 6).rotateZ(Math.PI), 1, ring.material);
-  const ball = new T.Mesh(new T.SphereGeometry(0.22, 18, 14), new T.MeshBasicMaterial({ color: white }));
+  const ball = new T.Mesh(new T.SphereGeometry(0.22, 24, 18), newKit?
+    new T.MeshStandardMaterial({color:white,roughness:.48,emissive:'#25252d'}):new T.MeshBasicMaterial({color:white}));
+  if(newKit)ball.scale.setScalar(.69);
   root.add(ball);
   const patch = new T.InstancedMesh(new T.CircleGeometry(0.07, 5), new T.MeshBasicMaterial({ color: dark }), 12);
   const points = new T.IcosahedronGeometry(0.221, 0),
@@ -93,10 +96,10 @@ function teamView(ctx, t, m) {
     if(camera.fov!==desired){camera.fov=desired;camera.updateProjectionMatrix()}
 
     if(!scene&&m.restart?.kind==='界外球')ball.position.set(m.owner.x,2.11,m.owner.z);
-    else ball.position.set(b.x,b.h+.225,b.z);
+    else ball.position.set(b.x,b.h+(newKit?.155:.225),b.z);
     ball.rotation.x+=(b.vz||m.owner?.vz||0)*dt*4;
     ball.rotation.z-=(b.vx||m.owner?.vx||0)*dt*4;
-    part(flat,dark,b.x,.015,b.z,.22,1,.22);
+    part(flat,dark,b.x,.015,b.z,newKit?.16:.22,1,newKit?.16:.22);
     for(const p of list){
       if(p.red)continue;
       part(flat,dark,p.x,.008,p.z,.44,1,.285,p.yaw);
@@ -406,5 +409,7 @@ export function football(ctx, pitch, done) {
   };
   ctx.cutscene.focusCamera=true;
   view.draw(1,input,wide,charge);
+  // 从远处快速到场后，立即恢复球门和边线的远景裁剪层。
+  if(newKit)ctx.farCull?.update(2);
   update();
 }

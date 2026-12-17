@@ -351,8 +351,70 @@ export function makePets(ctx) {
     const hd = new T.Mesh(new T.TorusGeometry(.07, .012, 6, 14, Math.PI), M('#3a3f45', .6)); hd.position.set(0, Hh, 0); g.add(hd);
     g.userData.noFarCull = true; ctx.scene.add(g); return g;}
   const leashMat = M('#d9443a', .6);
+  const fitLeash=!new URLSearchParams(globalThis.location?.search).has('oldpv976');
+  const collarPoint=V3(),handPoint=V3(),strand=V3(),toward=V3(),cross=V3(),side=V3();
+  let pawShadow;
+  function followLeash(a,b){
+    // 同一条绳只更新顶点，避免每帧重新分配、销毁几何体。
+    const rings=18,sides=6;
+    if(!OUT.leash){
+      const cv=document.createElement('canvas');cv.width=cv.height=64;
+      const ink=cv.getContext('2d'),dark=ink.createRadialGradient(32,32,1,32,32,32);
+      dark.addColorStop(0,'rgba(32,23,57,.48)');dark.addColorStop(1,'rgba(32,23,57,0)');
+      ink.fillStyle=dark;ink.fillRect(0,0,64,64);
+      const mat=new T.MeshBasicMaterial({map:new T.CanvasTexture(cv),transparent:true,depthWrite:false,toneMapped:false});
+      mat.userData.noToy=true;
+      pawShadow=new T.Mesh(new T.PlaneGeometry(.62,1.05).rotateX(-Math.PI/2),mat);
+      pawShadow.userData.noFarCull=true;
+      const geo=new T.BufferGeometry(),index=[];
+      for(let i=0;i<rings;i++)for(let j=0;j<sides;j++){
+        const u=i*sides+j,v=i*sides+(j+1)%sides;
+        index.push(u,v,v+sides,u,v+sides,u+sides);
+      }
+      geo.setIndex(index);
+      for(const name of ['position','normal'])geo.setAttribute(name,new T.BufferAttribute(
+        new Float32Array((rings+1)*sides*3),3).setUsage(T.DynamicDrawUsage));
+      OUT.leash=new T.Mesh(geo,leashMat);OUT.leash.name='牵引绳';
+      OUT.leash.userData.noFarCull=true;OUT.leash.frustumCulled=false;ctx.scene.add(OUT.leash,pawShadow);
+    }
+    const {position,normal}=OUT.leash.geometry.attributes;
+    const span=a.distanceTo(b),slack=Math.max(.018,.17-span*.043);
+    const {x:dx,y:dy,z:dz,yaw}=OUT.c.pos;
+    pawShadow.visible=true;
+    pawShadow.position.set(dx,dy+.018,dz);pawShadow.rotation.y=yaw;
+    pawShadow.scale.setScalar(OUT.c.root.children[0]?.scale.x||1);
+    const front=Math.max(0,Math.min(1,((b.x-a.x)*Math.sin(yaw)+(b.z-a.z)*Math.cos(yaw))/.7));
+    const clearance=.053*front*(OUT.c.root.children[0]?.scale.x||1);
+    side.set(b.z-a.z,0,a.x-b.x);
+    if(side.lengthSq()<1e-8)side.set(1,0,0);else side.normalize();
+    for(let i=0;i<=rings;i++){
+      const t=i/rings;
+      strand.copy(a).lerp(b,t);strand.y-=4*slack*t*(1-t);
+      // 狗跑在身后时绳头沿侧扣向外绕开脸颊，跑到前方则顺着肩背向后。
+      const lift=clearance*(1-Math.exp(-span*t*21))*(1-t);
+      strand.x-=Math.cos(yaw)*lift;strand.z+=Math.sin(yaw)*lift;
+      toward.subVectors(b,a);toward.y+=4*slack*(2*t-1);
+      cross.crossVectors(toward,side).normalize();
+      const thickness=i===0||i>=rings-1?.011:.0075;
+      for(let j=0;j<sides;j++){
+        const a=j*Math.PI*2/sides,u=Math.cos(a),v=Math.sin(a);
+        const x=side.x*u+cross.x*v,y=cross.y*v,z=side.z*u+cross.z*v,k=i*sides+j;
+        position.setXYZ(k,strand.x+x*thickness,strand.y+y*thickness,strand.z+z*thickness);
+        normal.setXYZ(k,x,y,z);
+      }
+    }
+    position.needsUpdate=normal.needsUpdate=true;OUT.leash.visible=true;
+  }
   function setLeash(on, a, b) {
-    if (!on) {if (OUT.leash) OUT.leash.visible = false; return;}
+    if (!on) {if (OUT.leash) OUT.leash.visible = false; if(pawShadow)pawShadow.visible=false; return;}
+    if(fitLeash){
+      const grip=ctx.avatar?.mesh?.getObjectByName('hand.L');
+      if(grip&&ctx.avatar.mesh.visible){
+        grip.localToWorld(handPoint.set(0,-.04,0));
+        if(handPoint.distanceToSquared(b)<.8)b=handPoint;
+      }
+      followLeash(a,b);return;
+    }
     const mid = a.clone().lerp(b, .5); mid.y -= Math.max(.05, .35 - a.distanceTo(b) * .08);   // 松一点就往下垂
     const geo = new T.TubeGeometry(new T.QuadraticBezierCurve3(a, mid, b), 14, .007, 4, false);
     if (!OUT.leash) {OUT.leash = new T.Mesh(geo, leashMat); OUT.leash.userData.noFarCull = true; OUT.leash.frustumCulled = false; ctx.scene.add(OUT.leash);} else {OUT.leash.geometry.dispose(); OUT.leash.geometry = geo;}
@@ -404,7 +466,7 @@ export function makePets(ctx) {
     const st = c.pos; let dx = P.x - st.x, dz = P.z - st.z, d = Math.hypot(dx, dz);
     if (OUT.last && OUT.last !== 'walk' || d > 25 || Math.abs(P.y - st.y) > 4 || OUT.stuck > 2.5) {   // 下车、传送、走远了、卡住了：瞬移到身后
       const b = behindPlayer(P, 1.6); let y = floorY(b.x, b.z, P.y + .5); if (y < -1e8 || Math.abs(y - P.y) > 1.5) y = P.y;
-      c.place(b.x, y, b.z, yaw); OUT.stuck = 0; OUT.last = 'walk'; c.play('idle'); return;}
+      setLeash(false); c.place(b.x, y, b.z, yaw); OUT.stuck = 0; OUT.last = 'walk'; c.play('idle'); return;}
     OUT.last = 'walk';
     const moving = OUT.ps > .4;
     if (d > 2.6 || (moving && d > 1.6)) {   // 跟上：人在走就一直跟着走（离 1.6～2.6 米），人走多快它走多快，落后越多越快
@@ -416,10 +478,13 @@ export function makePets(ctx) {
         c.place(nx, ny, nz, null); const cur = st.yaw, to = a; let dd = to - cur; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); c.place(nx, ny, nz, cur + dd * Math.min(1, dt * 8));
         moved = true; OUT.dist += step; break;}
       OUT.stuck = moved ? Math.max(0, OUT.stuck - dt) : OUT.stuck + dt; OUT.sitT = 0;
-      c.play(v > 2.4 ? 'run' : 'walk', {speed: v > 2.4 ? Math.min(2.2, v / 3.2) : Math.max(.7, v / 1.1)});
+      const trot=fitLeash?v>1.85:v>2.4;
+      const pace=fitLeash?v/(R.children[0]?.scale.x||1):v;
+      c.play(trot?'run':'walk',{speed:trot?Math.min(2.2,pace/(fitLeash?1.96:3.2)):Math.max(.7,pace/(fitLeash?.73:1.1))});
     } else {OUT.stuck = 0; OUT.sitT += dt; c.play(OUT.sitT > 4 ? 'sit' : 'idle'); if (d < 2.2) {const to = Math.atan2(dx, dz); let dd = to - st.yaw; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); c.place(st.x, st.y, st.z, st.yaw + dd * Math.min(1, dt * 3));}}
-    c.root.getObjectByName('neck') ? c.root.getObjectByName('neck').getWorldPosition(_c) : _c.set(st.x, st.y + .35, st.z);
-    setLeash(true, _c.clone(), hand.clone());
+    const clip=c.root.getObjectByName('pet_leash_clip')||c.root.getObjectByName('neck');
+    if(clip)clip.getWorldPosition(collarPoint);else collarPoint.set(st.x,st.y+.35,st.z);
+    setLeash(true,collarPoint,hand);
     if ((OUT.tick += dt) > 60) {OUT.tick = 0; if (OUT.dist > 30) {p.mood = clamp(p.mood + 6); love(p, 1, false); p.lastWalk = clock(); emit('dog_walk', Math.round(OUT.dist)); save();} OUT.dist = 0;}
   }
   addEventListener('keydown', e => {if (e.code !== 'KeyX' || e.repeat || menuC || !OUT.c || !(ctx.getMode && ctx.getMode() === 'walk')) return; if (window.xmUI && xmUI.held && xmUI.held()) return;

@@ -16,6 +16,7 @@ import {AV_DEFAULT, normLook, makeStage, countTris} from './avatar_parts.js?v=97
 
 export function makeAvatar(ctx) {
   const {THREE, scene, camera, renderer} = ctx, TOY = makeToy(THREE), PI = Math.PI;
+  const groundWalk=!new URLSearchParams(globalThis.location?.search).has('oldpv976');
   const rd = k => {try {return JSON.parse(localStorage.getItem(k));} catch (e) {return null;}};
   const wr = (k, v) => {try {localStorage.setItem(k, JSON.stringify(v));} catch (e) {}};
   const emit = (e, v) => {try {ctx.emit && ctx.emit(e, v);} catch (er) {console.error(er);}};
@@ -67,6 +68,17 @@ export function makeAvatar(ctx) {
     holder.add(body);
   }
   rebuild();
+  let soleShadow;
+  if(groundWalk){
+    const cv=document.createElement('canvas');cv.width=cv.height=64;
+    const draw=cv.getContext('2d'),fade=draw.createRadialGradient(32,32,1,32,32,32);
+    fade.addColorStop(0,'rgba(30,21,51,.41)');fade.addColorStop(1,'rgba(30,21,51,0)');
+    draw.fillStyle=fade;draw.fillRect(0,0,64,64);
+    const mat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthWrite:false,toneMapped:false});
+    mat.userData.noToy=true;
+    soleShadow=new THREE.Mesh(new THREE.PlaneGeometry(.74,.93).rotateX(-PI/2),mat);
+    soleShadow.position.set(0,.017,.037);holder.add(soleShadow);
+  }
   // 和 wear.js 同步（它在 jobs.js 里晚一点才建好）：存好的形象套给骑手 / 上下车的小人；别处临时换装（运动服、泳衣）也照样显示在身上
   let wearSynced = false;
   const syncWear = () => {if (!ctx.wear || !ctx.wear.set) return false; wearSynced = true; try {ctx.wear.set(Object.assign({}, LOOK));} catch (e) {console.error('形象同步', e);} return true;};
@@ -139,17 +151,19 @@ export function makeAvatar(ctx) {
       showExpression(inWater?{lining:null,top:'tee',topColor:'#fb592c',bottom:'sportshorts',bottomColor:'#152b4b',glasses:'goggles',bag:null,hat:null,acc:null,shoe:'sandal',shoeColor:'#0c3954'}:null);
     }
     if (!body) return;
+    if(soleShadow)soleShadow.visible=!inWater&&!P.air&&!ctx.sharedBike?.active;
     if(inWater&&water.pose(body,holder,P))return;
     const U = body.userData, L = U.legs, A = U.arms; if (!L || !A) return;
     if (ctx.sharedBike?.active) {ctx.sharedBike.pose(body, holder, P); return;}
     const run = spd > 4, moving = spd > .25, amp = moving ? Math.min(1, spd / 2.2) * (run ? .95 : .62) : 0;
-    ph += dt * (run ? 13 : 8.5) * (moving ? 1 : 0);
+    const gait=groundWalk&&U.rig?(run?.381:.194):0;
+    if(moving)ph+=dt*(gait?v/(gait*body.scale.z):(run?13:8.5));
     const s = Math.sin(ph), k = 1 - Math.exp(-dt * 14), set = (o, key, val) => {o.rotation[key] += (val - o.rotation[key]) * k;};
     idleT += dt;
     if (U.pose) {
       const action = P.air ? 'jump' : ctx.phoneUI?.open ? 'phone' : performance.now()<waveUntil ? 'wave' :
         moving ? run ? 'run' : 'walk' : 'idle';
-      U.pose(action,action==='walk'||action==='run'?ph:idleT);
+      U.pose(action,action==='walk'||action==='run'?ph:idleT,0,gait);
       moves.tick(U,dt);
       body.position.y=P.jT>0?-.08:P.land>0?-Math.sin(P.land/.18*PI)*.07:moving?0:Math.sin(idleT*2.2)*.005;
       return;

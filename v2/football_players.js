@@ -1,3 +1,4 @@
+import {newKit,playerLook,kitDetails} from './football_kit.js?v=975';
 import {makeAvatarParts} from './avatar_parts.js?v=975';
 import {figureMaterial} from './street_twin.js?v=975';
 
@@ -66,20 +67,34 @@ function pose(body,p,m,hero,motion,palm){
   const {rig:r,pose:set}=body.userData;
   const speed=hypot(p.vx,p.vz),swing=min(1,speed/6),phase=p.run*.82;
   const goal=m.celebration, cheer=goal?.team===p.team, t=goal?m.time-goal.start:0;
+  // 低机位下让门将提前读球。仅改变扑救姿态，是否接到球仍由比赛逻辑判定。
+  const b=m.ball;
+  const lead=(Math.sign(p.x)*52.61-b.x)/(b.vx||.01);
+  const gap=b.z+b.vz*lead-p.z;
+  const chase=newKit&&p.keeper&&!goal&&!m.owner&&!m.restart&&!p.dive&&abs(b.vx)>16&&
+    lead>0&&lead<.16&&abs(gap)>1.61&&abs(gap)<4.7&&p.x*b.vx>0;
   const missed=goal&&!cheer&&p.keeper&&abs(p.x-goal.ball.x)<12;
-  const side=missed?Math.sign(goal.ball.z-p.z||1):p.diveDir||1;
-  const yaw=missed?-Math.sign(goal.ball.x)*PI/2:p.yaw;
-  const dive=missed?sin(PI*min(1,(t+.135)/.8)):goal?0:sin(PI*p.dive/.64);
+  const side=chase?Math.sign(gap):missed?Math.sign(goal.ball.z-p.z||1):p.diveDir||1;
+  const yaw=missed||chase?-Math.sign(p.x)*PI/2:p.yaw;
+  const dive=chase?sin(PI*(.16-lead)/.8):missed?sin(PI*min(1,(t+(newKit?.16:.135))/.8)):goal?0:sin(PI*p.dive/.64);
   const tilt=dive*side*sin(yaw);
   const strike=goal?0:sin(PI*min(1,p.strike/.33));
   const hop=p.jump>0?sin(PI*min(1,p.jump/.47)):0;
   const jump=cheer?max(0,sin(t*6.6+(hero?0:p.no*.65)))*(hero?.54:.28):hop*.44;
-  const height=missed?.24+.4*min(1,goal.ball.h/1.5):.33;
-  body.position.set(p.x,.012+jump+dive*height,p.z+(missed?side*.42*dive:0));
-  body.rotation.set(0,hero?.18*sin(5*t):yaw,tilt*1.32,'YXZ');
+  const height=missed||chase?.24+.4*min(1,(goal?.ball.h??b.h)/1.5):.33;
+  body.position.set(p.x,.012+jump+dive*height,p.z+(missed||chase?side*.42*dive:0));
+  body.rotation.set(0,hero?.18*sin(5*t):yaw,tilt*(newKit?1.11:1.32),'YXZ');
   if(!r)return;
   const planted=goal||speed<.4||p.strike>0||(p===m.owner&&m.charge);
-  set(cheer?'jump':planted?'idle':speed>5?'run':'walk',planted?m.time:phase,0);
+  // p.run 是全程跑动米数乘 2.6。只累计本帧步子，减速时不重置相位。
+  const run=speed>3.12, gait=run?.379:.194, step=body.userData;
+  if(newKit){
+    const delta=max(0,p.run-(step.previousDistance??p.run));
+    step.previousDistance=p.run;
+    step.phase=(step.phase??0)+delta/(2.6*body.scale.z*gait);
+  }
+  const movement=(newKit?run:speed>5)?'run':'walk';
+  set(cheer?'jump':planted?'idle':movement,planted?m.time:newKit?step.phase:phase,0,newKit?gait:0);
   for(let i=0;i<2;i++)r.feet[i].rotation.y=r.feet[i].rotation.z=0;
   if(cheer){
     r.spine.rotation.z=.14*sin(t*7);
@@ -89,14 +104,14 @@ function pose(body,p,m,hero,motion,palm){
     }
     return;
   }
-  if(missed&&dive>.01){
+  if((missed||chase)&&dive>.01){
     r.spine.rotation.x=.25*dive;
     r.head.rotation.x=.05;
     for(let i=0;i<2;i++){
       const dir=i?1:-1;
       r.arms[i].rotation.set(-.24*dive,0,dir*(.33+dive*(dir*tilt<0?2.72:2.36)));
       r.elbows[i].rotation.x=-.32*dive;
-      r.legs[i].rotation.set((i?.29:-.43)*dive,0,dir*.24*dive);
+      r.legs[i].rotation.set((i?.29:-.43)*dive,0,dir*.18*dive);
       r.knees[i].rotation.x=(i?.54:.94)*dive;
     }
     return;
@@ -166,14 +181,26 @@ function pose(body,p,m,hero,motion,palm){
 export function squads(ctx,root,m){
   const T=ctx.THREE, parts=makeAvatarParts(T),numbers=new Map();
   const motion=courtMotion(T,root),palm=new T.Vector3();
-  const plane=new T.PlaneGeometry(.257,.243);
+  const plane=new T.PlaneGeometry(.257,.243,newKit?8:1,1);
+  if(newKit){
+    const a=plane.attributes.position;
+    for(let i=0;i<a.count;i++)a.setZ(i,-(a.getX(i)**2)*1.65);
+    plane.computeVertexNormals();
+  }
   function jersey(p){
     const key=p.team*100+p.no;
     if(numbers.has(key))return numbers.get(key);
     const c=document.createElement('canvas');c.width=c.height=128;
     const q=c.getContext('2d');
     q.textAlign='center';q.fillStyle=p.team?'#112347':'#fff8dc';q.font='900 92px Arial';
-    q.fillText(p.no,64,105);
+    if(newKit){
+      q.fillStyle=p.team?'#112347':'#fff9e0';
+      q.font='bold 20px Arial';
+      q.fillText(p.team?'HAIFENG':'XIAMEN',64,23);
+      q.font='900 85px Arial';
+      q.fillText(p.no,64,98);
+      q.fillRect(38,111,52,4);
+    }else q.fillText(p.no,64,105);
     const map=new T.CanvasTexture(c);
     map.colorSpace=T.SRGBColorSpace;
     const mat=new T.MeshBasicMaterial({map,alphaTest:.32});
@@ -181,7 +208,7 @@ export function squads(ctx,root,m){
   }
   function build(p,i){
     const custom=i===9?ctx.avatar?.get?.():null;
-    const body=parts.build({
+    const body=parts.build(newKit?playerLook(p,i,custom):{
       ...(custom||{
         hairStyle:['short','bun','curly','bob','short','ponytail'][i%6],face:i%2?'oval':'round',
         eyes:i%3?'round':'big',hairColor:['#2d2121','#4e352b','#20212c','#704124'][i%4],
@@ -198,7 +225,8 @@ export function squads(ctx,root,m){
       // 同一网格绘出长袜、袖口与门将手套，不额外拆成多批绘制。
       const {position:a,color,skinIndex:j}=hi.attributes;
       const sock=new T.Color(p.team?'#fdf8e4':'#ed4921'),navy=new T.Color('#102749');
-      for(let k=0;k<a.count;k++){
+      if(newKit)kitDetails(T,inner,p);
+      else for(let k=0;k<a.count;k++){
         const y=a.getY(k),x=abs(a.getX(k)),bone=inner.skeleton.bones[j.getX(k)].name;
         const tone=y>.14&&y<.383&&x<.21?(y>.335?navy:sock):
           p.keeper&&bone.startsWith('hand')?navy:
@@ -209,7 +237,7 @@ export function squads(ctx,root,m){
       inner.boundingSphere=new T.Sphere(new T.Vector3(0,1,0),1.5);
       inner.frustumCulled=true;
       num=new T.Mesh(plane,jersey(p));num.position.set(0,.22,-.133);num.rotation.y=PI;
-      chest=new T.Mesh(plane,num.material);chest.position.set(0,.214,.137);chest.scale.setScalar(.72);
+      chest=new T.Mesh(plane,num.material);chest.position.set(0,.214,.137);chest.scale.setScalar(newKit?.56:.72);
       rig.spine.add(num,chest);
     }
     body.scale.set(custom?.w||1,custom?.k||1,custom?.w||1).multiplyScalar(1.105);
@@ -219,6 +247,7 @@ export function squads(ctx,root,m){
   const players=m.players.map(build);
   function dispose(a){
     root.remove(a.body);
+    if(a.hi)a.inner.geometry=a.hi;
     a.lo?.dispose();
     if(a.body.userData.disposeRig)a.body.userData.disposeRig();
     else a.body.traverse(o=>o.geometry?.dispose());
@@ -232,7 +261,7 @@ export function squads(ctx,root,m){
         a.body.visible=!p.red;
         if(p.red)return;
         const hero=m.celebration?.index===i;
-        const near=hero||m.selected===p||hypot(eye.x-p.x,eye.y,eye.z-p.z)<17;
+        const near=hero||m.selected===p||hypot(eye.x-p.x,eye.y,eye.z-p.z)<(newKit?20:17);
         if(a.lo){
           a.inner.castShadow=near;
           a.inner.geometry=near?a.hi:a.lo;
