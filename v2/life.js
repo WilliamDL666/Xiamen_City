@@ -150,12 +150,12 @@ export async function makeLife(ctx) {
   // =================== 我的店（第三期第 3 批 ③）：盘店、升级装修、雇人、每天结账 ===================
   // 数值（玩法设计定，别让钱涨得太快）：
   //   解锁：对应岗位打工到 Lv3（奶茶店 ← 摇奶茶、烤串摊 ← 夜市烤串、沙茶面店 ← 后厨）。
-  //   每天营业额 = 底数 × (1 + 已做装修的 % 之和) × (1 + 在岗员工的 % 之和) × (1 + 今天小事的 %)；一个员工都没有：老板一个人只开半天（× 0.5）。
+  //   每天营业额 = 底数 × (1 + 已做装修的 % 之和) × (1 + 在岗员工的 % 之和) × (1 + 今天小事的 %)；没雇人时老板自己看着，也是全天开（总策划 12-17 改，原来减半）。
   //   进账 = 营业额 × 40%（扣掉原料、水电、房租）− 员工日薪，最少 0（不会倒扣钱）。
-  //   底数：奶茶店 1200、烤串摊 900、沙茶面店 1400。例：奶茶店刚盘下、不雇人每天约 ¥240；装修全满 + 三个员工约 ¥660，回本 40～90 天（游戏日）。
+  //   底数：奶茶店 1200、烤串摊 1000、沙茶面店 1400。每天约（空店 → 装修满 → 全配齐）：烤串 ¥427→845→1005，奶茶 ¥511→972→1149，沙茶面 ¥584→1097→1289；装修到第 3 档后多雇一人才多赚。
   //   每天 0 点结账：前一天的进账打进钱包（最多补 7 天），记 1～2 条评价（装修、员工越多好评越多）。小事按日子和店算，一天一条。
-  //   小摊位（地编 12-17，主线后四章用）：¥3000，不要打工等级，不雇人、不装修，底数 850 全天开；平均每天约 ¥360，8～9 天回本，低于烤串摊配齐后的约 ¥520。
-  const BZ = DATA.biz || {}, BIZ_BASE = {milktea: 1200, bbq: 900, noodle: 1400, cart: 850}, BIZ_JOB = {milktea: ['milktea', '摇奶茶'], bbq: ['stall', '夜市烤串'], noodle: ['cook', '后厨']}, NEED_LV = 3;
+  //   小摊位（地编 12-17，主线后四章用）：¥3000，不要打工等级，不雇人、不装修，底数 850 全天开；平均每天约 ¥360，8～9 天回本，低于三家大店的空店（最少 ¥427）。
+  const BZ = DATA.biz || {}, BIZ_BASE = {milktea: 1200, bbq: 1000, noodle: 1400, cart: 850}, BIZ_JOB = {milktea: ['milktea', '摇奶茶'], bbq: ['stall', '夜市烤串'], noodle: ['cook', '后厨']}, NEED_LV = 3;
   S.biz = S.biz || {};
   const day = () => ctx.game && ctx.game.day ? ctx.game.day() : 0;
   const hash = n => {const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x);};
@@ -169,7 +169,7 @@ export async function makeLife(ctx) {
     const lvP = b.levels.slice(0, st.level).reduce((a, l) => a + (l.income || 0), 0);
     const stP = st.staff.reduce((a, k) => a + ((+String(b.staff[k] && b.staff[k].effect).match(/([+-]?\d+)%/)?.[1]) || 0), 0);
     const ev = eventOf(id, d), evP = ev ? ev.income : 0, wage = st.staff.reduce((a, k) => a + (b.staff[k] ? b.staff[k].wage : 0), 0);
-    const rev = Math.round(BIZ_BASE[id] * (1 + lvP / 100) * (1 + stP / 100) * (1 + evP / 100) * (st.staff.length || !b.staff.length ? 1 : .5));
+    const rev = Math.round(BIZ_BASE[id] * (1 + lvP / 100) * (1 + stP / 100) * (1 + evP / 100));
     const k0 = stockK(id, d), craft = ctx.playLinks?.craftK?.(jobLv((BIZ_JOB[id] || [])[0]), id === 'bbq' || id === 'noodle', k0) ?? 1, k = k0 * craft; return {rev, wage, income: Math.max(0, Math.round((rev * .4 - wage) * k)), ev, evP, k: k0, craft};}
   function biz(id) {const b = BZ[id]; if (!b) return null; const st = S.biz[id], [j, jn] = BIZ_JOB[id] || [], lv = jobLv(j);
     if (!st && !BIZ_JOB[id]) return {owned: false, canBuy: true, need: '没有，有本钱就行', level: 0, staff: []};
@@ -187,7 +187,7 @@ export async function makeLife(ctx) {
     if (!s0.canBuy) return `还没解锁：${s0.need}`;
     const e = pay(b.buy, `盘下${BIZ_NAME[id]}`); if (e) return e;
     S.biz[id] = {level: 0, staff: [], since: day(), last: day(), reviews: [], earned: 0}; save(); emit(); ctx.emit && ctx.emit('biz_buy', id);
-    toast(`${BIZ_NAME[id]}是你的了`, b.staff.length ? '先雇个人看店，不然只开半天 · 每天 0 点结账进钱包' : '摆在中山路 · 有人帮你看着，每天 0 点结账进钱包'); cart3D(); return true;}
+    toast(`${BIZ_NAME[id]}是你的了`, b.staff.length ? '自己先看着，装修到第 3 档再多雇人更划算 · 每天 0 点结账进钱包' : '摆在中山路 · 有人帮你看着，每天 0 点结账进钱包'); cart3D(); return true;}
   function onBizUpgrade(id) {const b = BZ[id], st = S.biz[id]; if (!st) return '先盘下这家店'; if (st.level >= b.levels.length) return '装修已经做满了';
     const u = b.levels[st.level], e = pay(u.p, `${BIZ_NAME[id]} · ${u.n}`); if (e) return e;
     st.level++; save(); emit(); toast(`${BIZ_NAME[id]} · ${u.n}`, `装修第 ${st.level} 档 · 每天营业额 +${u.income}%`); return true;}
