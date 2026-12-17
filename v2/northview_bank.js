@@ -1,7 +1,7 @@
 // 湖里公园水边。枝梢、岸边芦苇和救生圈只在近景出现。种植带让开有出入口的一侧。
 import * as T from 'three';
-import {WATER as L,bank,shore,dist2,alley} from './northview_plan.js?v=978';
-import {palm} from './native_grove.js?v=978';
+import {WATER as L,bank,shore,dist2,alley} from './northview_plan.js?v=979';
+import {palm} from './native_grove.js?v=979';
 
 const {cos,sin,PI}=Math;
 const greens=['#467835','#6f9e39','#245b43','#37854b','#94ad39'],stone=['#917562','#bca78c','#bca387','#8e877b','#746859'];

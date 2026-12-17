@@ -2,7 +2,7 @@
 // 位置全部取自 v2/entrances.js（和 UI 的入口标签对齐）；招牌高度按各门实测的门洞 / 门头 / 雨棚高度定（下面 CFG），不挡门、不穿雨棚
 // 玩具风：圆角灯箱、糖果色边框、地面是一条柔光的圆角引导带（箭头一闪一闪往门里走），不做科幻光效
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {ENTRANCES} from './entrances.js?v=978';
+import {ENTRANCES} from './entrances.js?v=979';
 
 export function makeEntranceSigns(ctx) {
   const {THREE, scene} = ctx, V3 = THREE.Vector3, PI = Math.PI;
@@ -41,7 +41,8 @@ export function makeEntranceSigns(ctx) {
 
   const made = [];
   for (const e of ENTRANCES) {
-    const cfg = CFG[e.id]; if (!cfg || e.kind === 'board') continue;
+    // 邮轮中心三扇自动门已有嵌入门楣的双语标识。
+    const cfg = CFG[e.id]; if (!cfg || e.kind === 'board' || e.scene==='cruise') continue;
     const [dx, dz] = e.door, [sx, sz] = e.stand; let ux = dx - sx, uz = dz - sz; const L = Math.hypot(ux, uz) || 1; ux /= L; uz /= L;   // u：从门外朝门里
     const g = ctx.ground(dx, dz), col = PAL[e.scene] || '#ff7a59', yaw = Math.atan2(-ux, -uz);   // 招牌朝外
     const G = new THREE.Group(); G.position.set(dx - ux * (cfg.out || 0), g, dz - uz * (cfg.out || 0)); G.rotation.y = yaw; root.add(G);

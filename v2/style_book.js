@@ -1,5 +1,5 @@
 // 鹭岛生活 · 单人捏脸和试衣。原生 JS + Three.js，电脑和触屏，沿用游戏奶油白和橙色、柔光转台及静音设置。
-import {cast} from './island_cast.js?v=978';
+import {cast} from './island_cast.js?v=979';
 
 const styles=`
 #xcc .cc-x + .cc-main .cc-grp{padding-right:70px}

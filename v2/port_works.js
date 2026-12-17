@@ -1,9 +1,9 @@
 import * as T from 'three';
-import {banyan} from './native_grove.js?v=978';
+import {banyan} from './native_grove.js?v=979';
 // 沙坡尾艺术西区。保留原四幅互动海报和民宿，西区手作市集沿旧厂房展开。
 // 场地主题参考福建地方志《沙坡尾》、厦门文旅的彩虹墙和复古路牌。画作、店名为游戏原创。
-import {streetscape,bench} from './foreshore.js?v=978';
-import {shed,bulbs} from './dock_shed.js?v=978';
+import {streetscape,bench} from './foreshore.js?v=979';
+import {shed,bulbs} from './dock_shed.js?v=979';
 
 const iron=0x243d42,coral=0xc34132,chalk=0xffebbe,teal=0x297375,wood=0x9c623c,pi=Math.PI;
 const stripe=[0xe64741,0xf0882f,0xfbc648,0x71ac43,0x2ca7a5,0x345fb2,0x81539f];

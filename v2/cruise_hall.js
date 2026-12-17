@@ -6,13 +6,16 @@
 // 航站楼本体在 cruise.js（中段已有值机岛、安检、蓝色候船椅、问询台、航班屏、两头免税店 / 咖啡）。原来两头各一百多米空着：
 //   北头做「通关区」（中国海关门架 → 黄色隔离带排队 → 一排边检查验台 + 快捷通道闸机），南头做「候船登船区」（成排深色连排椅 → 黄色隔离带 → 2 号 / 3 号登船口 + LED 检票屏），
 //   整个吊顶加黑色线性灯带网格；坐着、排队的 Q 版旅客。只往 cruise.js 的 BLc 里加挡人的盒子，不改 cruise.js。
+import {finishTerminal} from './cruise_lounge.js?v=979';
+import {bounce} from './arcade_kit.js?v=979';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=978';
+import {makeFolk} from './toyfolk.js?v=979';
 
 export async function makeCruiseHall(ctx) {
   for (let n = 0; n < 240 && !ctx.cruiseTerm; n++) await new Promise(r => setTimeout(r, 500));
   const T = ctx.cruiseTerm; if (!T || !T.toW || !T.tR) return null;
-  const {THREE, scene} = ctx, PI = Math.PI;
+  const {THREE} = ctx, PI = Math.PI;
+  const scene=new THREE.Group();scene.name='邮轮中心 · 通关及候船';ctx.scene.add(scene);
   const {toW, toL, tR, s0, s1, smid, g, BLc} = T;
   const [ox, oz] = toW(0, 0), [ux_, uz_] = toW(1, 0), [vx_, vz_] = toW(0, 1);
   const U = [ux_ - ox, uz_ - oz], V = [vx_ - ox, vz_ - oz];
@@ -85,8 +88,8 @@ export async function makeCruiseHall(ctx) {
   const LED_S = SB - 4, lr = tR(LED_S), ledT = Math.min(lr[1] - 12, lr[0] + 40), gateT0 = ledT - 8, gateT1 = ledT + 8;
   // 3a LED 检票大屏（红字滚动），挂在登船口上方，朝候船区（-s）
   const ledC = document.createElement('canvas'); ledC.width = 1024; ledC.height = 192; const ledTx = new THREE.CanvasTexture(ledC); ledTx.colorSpace = THREE.SRGBColorSpace;
-  const LINES = ['2 号登船入口  19:30 开始检票', '3 号登船入口  21:00 开始检票', '请旅客备好护照、船卡  有序排队'];
-  let ledX = 0, ledI = 0;
+  const LINES = ['2、3 号登船口   请有序检票', '请留意登船牌上的开船时间', '请提前备好您的船卡'];
+  let ledX = 943, ledI = 0;
   const drawLed = () => {const q = ledC.getContext('2d'); q.fillStyle = '#0a0606'; q.fillRect(0, 0, 1024, 192); q.fillStyle = '#ff2a1e'; q.font = `bold 86px ${HEI}`; q.textBaseline = 'middle'; const txt = LINES[ledI]; const w = q.measureText(txt).width; q.fillText(txt, 1024 - ledX, 98); ledX += 6; if (ledX > 1024 + w) {ledX = 0; ledI = (ledI + 1) % LINES.length;} ledTx.needsUpdate = true;};
   drawLed();
   const ledM = new THREE.MeshStandardMaterial({color: '#000000', emissive: '#ffffff', emissiveMap: ledTx, emissiveIntensity: 1}); ledM.userData.noToy = true;
@@ -98,7 +101,18 @@ export async function makeCruiseHall(ctx) {
     box(s - .6, s + .6, gt - 1.6, gt - .4, 0, 1.0, '#1d3f78'); box(s - .65, s + .65, gt - 1.65, gt - .35, 1.0, 1.06, '#f2f3f1'); box(s - .3, s + .3, gt - 1.2, gt - .8, 1.06, 1.4, '#2a2d31');
     for (const o of [.4, 1.6]) box(s - .9, s + .9, gt + o - .12, gt + o + .12, 0, 1.0, '#c9ced3');
     sign(3.2, .8, s - .8, gt, 3.4, -1, 0, name, '#173f7a'); blk(s - .9, s + .9, gt - 1.7, gt - .3); blk(s - 1, s + 1, gt + .25, gt + .55); blk(s - 1, s + 1, gt + 1.45, gt + 1.75);}
-  for (let t = lr[0] + 4; t < lr[1] - 4; t += 2.5) if (Math.abs(t - gateT0) > 2.2 && Math.abs(t - gateT1) > 2.2 && !busy(LED_S - .2, LED_S + .2, t, t + 2.5, 0)) {box(LED_S - .05, LED_S + .05, t, t + 2.5, 0, 2.4, '#d5e9ef'); blk(LED_S - .15, LED_S + .15, t, t + 2.5);}   // 玻璃隔断（门洞两处留开）
+  const dividers=[];
+  for(let t=lr[0]+4;t<lr[1]-4;t+=2.5){
+    if([gateT0,gateT1].some(gt=>t+2.5>gt-2&&t<gt+2)||busy(LED_S-.2,LED_S+.2,t,t+2.5,0))continue;
+    box(LED_S-.044,LED_S+.044,t,t+2.5,.12,2.33,'#b0d6e4',dividers);
+    for(const [h,v,c] of [[0,.14,'#708799'],[.94,1.02,'#2e6395'],[2.31,2.38,'#8fa5b3']])box(LED_S-.063,LED_S+.063,t,t+2.5,h,v,c);
+    box(LED_S-.081,LED_S+.081,t,t+.046,0,2.41,'#8fa5b3');
+    blk(LED_S-.15,LED_S+.15,t,t+2.5);
+  }
+  if(dividers.length){
+    const glass=new THREE.MeshBasicMaterial({transparent:true,opacity:.24,depthWrite:false,vertexColors:true,toneMapped:false});
+    glass.userData.noToy=true;scene.add(new THREE.Mesh(mergeGeometries(dividers),glass));
+  }
   // 3c 登船口前的黄色隔离带排队（两组，来回折）
   const gq = [];
   for (const gt of [gateT0, gateT1]) for (let k = 0; k < 4; k++) {const s = LED_S - 4 - k * 1.8; belt(s, gt - 3, s, gt + 2.2); gq.push([s - .9, gt - .4]);}
@@ -106,32 +120,36 @@ export async function makeCruiseHall(ctx) {
   const SEATS = [], benchRun = (s, ta, tb) => {   // 一排：座板、靠背连成一长条，每 4 个座一个扶手 + 一对脚
     box(s - .25, s + .25, ta, tb, .4, .47, '#2b2e33'); box(s - .32, s - .25, ta, tb, .47, .95, '#2b2e33'); box(s - .05, s + .05, ta, tb, .2, .26, '#9aa1a8');
     for (let t = ta; t <= tb + .01; t += 2.48) {box(s - .25, s + .2, t - .03, t + .03, .47, .66, '#9aa1a8'); box(s - .2, s + .2, t - .04, t + .04, 0, .4, '#7e858b');}
-    for (let t = ta + .31; t < tb; t += .62) SEATS.push([s, t]); blk(s - .4, s + .35, ta, tb);};
-  for (let s = SA + 4; s < LED_S - 14; s += 3.2) {const r = tR(s); if (!r) continue; const A = r[0] + 10, B = r[1] - 6, mid = (A + B) / 2;
+    for (let t = ta + .31; t < tb; t += .62) {SEATS.push([s, t]);box(s-.327,s-.235,t-.013,t+.013,.466,.952,"#626b71");} blk(s - .4, s + .35, ta, tb);};
+  for (let s = SA + 4; s < LED_S - 14; s += 4.3) {const r = tR(s); if (!r) continue; const A = r[0] + 10, B = r[1] - 6, mid = (A + B) / 2;
     for (const [ta, tb] of [[A, mid - 1.6], [mid + 1.6, B]]) {let t = ta; while (t < tb - 2.5) {let e = t; while (e + .62 <= tb && !busy(s - .4, s + .35, e, e + .62, .2)) e += .62; if (e - t >= 2.48) benchRun(s, t, e); t = e + .62;}}}
   // 3e 几间小商铺（靠陆侧墙）：便利店、伴手礼、简餐，深蓝 / 暖色门头
   const shops = [];
   for (const [s, txt, c] of [[SA + 6, '便利店', '#1f6b4a'], [SA + 20, '厦门伴手礼', '#8a3b22'], [SA + 34, '简餐 · 饮品', '#6a4a2a']]) {const r = tR(s); if (!r) continue; const t0 = r[0] + 1.2, t1 = r[0] + 7;
     if (busy(s - 5, s + 5, t0, t1, .2)) continue;
-    box(s - 5, s - 4.8, t0, t1, 0, 3.6, '#f1f0ec'); box(s + 4.8, s + 5, t0, t1, 0, 3.6, '#f1f0ec'); box(s - 5, s + 5, t0, t0 + .2, 0, 3.6, '#f1f0ec'); box(s - 5, s + 5, t0, t1, 3.6, 3.8, '#f1f0ec');
-    box(s - 4, s + 4, t1 - 1.6, t1 - 1.0, 0, 1.0, '#eae4d6'); box(s - 4.6, s + 4.6, t0 + .25, t0 + .7, 0, 2.6, '#d8cdb4');
-    for (let k = 0; k < 8; k++) box(s - 4.4 + k * 1.1, s - 3.7 + k * 1.1, t0 + .3, t0 + .65, .9 + (k % 3) * .5, 1.2 + (k % 3) * .5, ['#c0392b', '#e8a33d', '#2f6fc0', '#3f8f45'][k % 4]);
-    sign(6, 1.0, s, t1 + .02, 3.15, 0, 1, txt, c, '#fff', null, .5, 130); blk(s - 5.1, s + 5.1, t0, t1 - .9); shops.push([s, t1]);}
+    shops.push([s, t1]);}
   sign(7, 1.0, (SA + LED_S) / 2, at((SA + LED_S) / 2, 3), 5.0, 0, 1, '候船区 · 登船口 →', '#173f7a');
 
   // ===== 4. 合并 + 灯光 =====
-  {const gm = mergeGeometries(parts); gm.computeVertexNormals(); const m = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .55}); m.userData.noToy = true; const me = new THREE.Mesh(gm, m); me.castShadow = true; me.receiveShadow = true; scene.add(me);}
+  {const gm = mergeGeometries(parts); gm.computeVertexNormals(); const m = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .55}); m.userData.noToy = true; bounce(m,.84); const me = new THREE.Mesh(gm, m); me.castShadow = false; me.receiveShadow = true; scene.add(me);}
   {const gm = mergeGeometries(LIT); const m = new THREE.MeshStandardMaterial({color: '#ffffff', emissive: '#fff8ec', emissiveIntensity: 1.1}); m.userData.noToy = true; scene.add(new THREE.Mesh(gm, m));}
 
-  // ===== 5. Q 版旅客：候船椅上坐三成、排队的、查验台里坐着边检民警 =====
+  // ===== 5. 旅客：对端厅按距离限制人数、排队的、查验台里坐着边检民警 =====
   const FK = makeFolk(THREE);
-  const sit = SEATS.filter((_, i) => (i * 7919) % 100 < 30).map(([s, t], i) => {const [x, z] = toW(s - .05, t); return {x, y: g, z, ry: face(1, 0), v: i * 3 + 1};});
+  const sit = SEATS.filter((_, i) => (i * 7919) % 100 < 5).map(([s, t], i) => {const [x, z] = toW(s - .05, t); return {x, y: g, z, ry: face(1, 0), v: i * 3 + 1};});
   if (sit.length) FK.crowd(scene, sit, 'sit');
   const stand = [];
   qLanes.forEach((s, k) => {for (let j = 0; j < 6; j++) if ((k * 6 + j) % 3) {const t = qT0 + 2 + j * (qT1 - qT0 - 4) / 6; const [x, z] = toW(s, t); stand.push({x, y: g, z, ry: face(0, k % 2 ? -1 : 1), v: k * 7 + j});}});
   gq.forEach(([s, t], k) => {for (let j = 0; j < 3; j++) {const [x, z] = toW(s, t - 2 + j * 1.6); stand.push({x, y: g, z, ry: face(0, 1), v: 40 + k * 3 + j});}});
   booths.forEach(([s, t], k) => {if (k % 2 === 0) {const [x, z] = toW(s - 1.4, t); stand.push({x, y: g, z, ry: face(1, 0), v: 80 + k});}});
   xray.forEach(([s, t], k) => {let [x, z] = toW(s + 1.05, t + 2.1); stand.push({x, y: g, z, ry: face(0, -1), v: 140 + k}); [x, z] = toW(s - 5.3, t); stand.push({x, y: g, z, ry: face(1, 0), v: 150 + k}); [x, z] = toW(s - 6.4, t); stand.push({x, y: g, z, ry: face(1, 0), v: 160 + k});});
+  const {stairs}=finishTerminal(ctx,T,{scene,booths,xray,gates,BS,LED_S,gateT0,gateT1,shops,busy,blk,stand,face});
+  const updateVisibility=()=>{
+    const cam=ctx.camera.position,[s,t]=toL(cam.x,cam.z);
+    scene.visible=s>s0-65&&s<s1+65&&Math.abs(t)<152&&Math.abs(cam.y-g)<40&&
+      (Math.abs(t)<38||T.distEdge(s,t)<65);
+  };
+  updateVisibility();ctx.onFrame.push(updateVisibility);
   if (stand.length) FK.crowd(scene, stand, 'stand');
   // 玩法设计 12-04（总策划急：用户站在「登船口」牌子下找不到能上船的口）：2 号、3 号登船口也能按 F 登船，
   //   和 cruise.js 南头尽头的 GATE 1 同一套（没值机提示先值机、没安检提示先安检），三个口谁近用谁；站位在检票台北边、闸机通道口前
@@ -143,7 +161,7 @@ export async function makeCruiseHall(ctx) {
   const cops = booths.map(([s, t], k) => {const [x, z] = toW(s + 1.15, t); return {x, y: g, z, ry: face(-1, 0), v: 120 + k};});
   if (cops.length) FK.crowd(scene, cops, 'sit');
 
-  const out = {xray: xray.length, booths: booths.length, gates: gates.length, seats: SEATS.length, seated: sit.length, standing: stand.length, shops: shops.length, lights: LIT.length,
+  const out = {stairs, xray: xray.length, booths: booths.length, gates: gates.length, seats: SEATS.length, seated: sit.length, standing: stand.length, shops: shops.length, lights: LIT.length,
     zones: {customs: [NA, NB], boarding: [SA, SB]}, led: {s: LED_S, t: ledT}, board};   // board：三个能登船的口（世界坐标），「去玩」和候船厅带路用
   ctx.cruiseHall = out; console.log('候船厅补满', out); return out;
 }

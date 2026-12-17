@@ -1,16 +1,16 @@
-import {audioOut} from './sound_desk.js?v=978';
+import {audioOut} from './sound_desk.js?v=979';
 // ---------- 厦门国际邮轮中心（东渡，OSM 160424437「东渡码头」+ 1498777417 登船廊道）----------
-// 参照：维基共享资源实景照片（Xiamen International Cruise Terminal - DSCF9305 等，2012；正门、南门天桥、候船厅照片）、Esri 卫星图
-//   · 一长排白色贝壳状弧形钢屋面，一节压一节往南翘起，每节翘起那头下面是一道深色高侧窗（卫星图上 7~8 道横向深色条）
-//   · 屋檐下一圈深色玻璃幕墙；陆侧一条大雨棚、棕红色柱子；正门棕红石材门头，上面红字「厦门国际邮轮中心」+ 英文，门前三根旗杆
+// 新航站楼：临街落客、白色横带和蓝绿玻璃体块，贴合游戏原占地。
+import {makeTerminalSkin} from './cruise_terminal.js?v=979';
+import {bounce} from './arcade_kit.js?v=979';
 //   · 候船厅：白色格栅吊顶、方灯，一排排蓝色候船椅，值机柜台、安检；南头接二层玻璃登船廊道，廊桥搭到邮轮上
 // 游戏玩法：进门 → 值机（拿登船牌）→ 安检 → 南头登船口按 F 上邮轮顶层甲板；甲板上能拉汽笛、躺躺椅、下船。
 // 坐标：x 东、z 南；航站楼自己的坐标 s 沿长边（朝南为正）、t 横向（朝海为正）。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeFolk} from './toyfolk.js?v=978';
-import {CRUISE_ART} from './ui_art.js?v=978';
-import {ROUTES as LOCAL_ROUTES, hhmm} from './cruise_routes.js?v=978';
+import {makeFolk} from './toyfolk.js?v=979';
+import {CRUISE_ART} from './ui_art.js?v=979';
+import {ROUTES as LOCAL_ROUTES, hhmm} from './cruise_routes.js?v=979';
 
 export function makeCruiseTerminal(ctx, S, ship) {
   const {THREE, scene} = ctx;
@@ -38,126 +38,30 @@ export function makeCruiseTerminal(ctx, S, ship) {
   const yawL = (ds, dt) => {const dx = u[0] * ds + v[0] * dt, dz = u[1] * ds + v[1] * dt; return Math.atan2(dx, dz);};
 
   // =================== 贴图、材质 ===================
-  const roofT = tex(cvs(64, 64, (q, w, h) => {q.fillStyle = '#f1f3f2'; q.fillRect(0, 0, w, h); q.fillStyle = 'rgba(140,150,156,.4)'; for (let x = 0; x < w; x += 16) q.fillRect(x, 0, 2, h);}));
-  const cwT = tex(cvs(128, 128, (q, w, h) => {const gr = q.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#3d5163'); gr.addColorStop(1, '#22303c'); q.fillStyle = gr; q.fillRect(0, 0, w, h);
-    q.fillStyle = 'rgba(255,255,255,.08)'; for (let k = 0; k < 4; k++) {q.beginPath(); q.moveTo(k * 32 + 4, h); q.lineTo(k * 32 + 14, 0); q.lineTo(k * 32 + 20, 0); q.lineTo(k * 32 + 10, h); q.fill();}
-    q.fillStyle = '#9aa4aa'; for (let x = 0; x < w; x += 32) q.fillRect(x, 0, 3, h); q.fillRect(0, 0, w, 5); q.fillRect(0, 62, w, 2);}));
-  const cwGlowT = tex(cvs(128, 128, (q, w, h) => {q.fillStyle = '#000'; q.fillRect(0, 0, w, h); q.fillStyle = '#ffd59a'; for (let x = 0; x < w; x += 32) {q.globalAlpha = .55 + (x % 64 ? .2 : 0); q.fillRect(x + 4, 8, 26, 52); q.fillRect(x + 4, 68, 26, 56);} q.globalAlpha = 1;}));
   // 地编 12-04（总策划拍板，外包资料照片 13/15/16）：浅灰抛光石材大板（0.9 × 0.9 米），细纹 + 浅色细缝；少反天空（原来地砖反出一片蓝）
   const floorT = tex(cvs(256, 256, (q, w, h) => {q.fillStyle = '#d3d2ce'; q.fillRect(0, 0, w, h); for (let k = 0; k < 1400; k++) {q.fillStyle = rn() < .5 ? 'rgba(0,0,0,.035)' : 'rgba(255,255,255,.08)'; q.fillRect(rn() * w, rn() * h, 2, 2);}
     q.strokeStyle = 'rgba(120,118,112,.12)'; q.lineWidth = 1.2; for (let k = 0; k < 7; k++) {q.beginPath(); let x = rn() * w, y = rn() * h; q.moveTo(x, y); for (let j = 0; j < 6; j++) {x += (rn() - .4) * 50; y += (rn() - .5) * 30; q.lineTo(x, y);} q.stroke();}
     q.fillStyle = 'rgba(150,148,142,.45)'; q.fillRect(0, 0, w, 1.5); q.fillRect(0, 0, 1.5, h);}), [1 / .9, 1 / .9]);
   const ceilT = tex(cvs(128, 128, (q, w, h) => {q.fillStyle = '#eceeee'; q.fillRect(0, 0, w, h); q.strokeStyle = 'rgba(120,125,130,.35)'; q.lineWidth = 2; for (let k = 0; k <= 4; k++) {q.beginPath(); q.moveTo(k * 32, 0); q.lineTo(k * 32, h); q.stroke(); q.beginPath(); q.moveTo(0, k * 32); q.lineTo(w, k * 32); q.stroke();} q.fillStyle = '#fffbe8'; q.fillRect(44, 44, 40, 40);}), [1 / 4.8, 1 / 4.8]);
   const ceilEmT = tex(cvs(128, 128, (q, w, h) => {q.fillStyle = '#000'; q.fillRect(0, 0, w, h); q.fillStyle = '#fff4d8'; q.fillRect(44, 44, 40, 40);}), [1 / 4.8, 1 / 4.8]);
-  const roofM = M({map: roofT, metalness: .25, roughness: .42, side: DS, emissive: '#30363a', emissiveIntensity: .25});
-  const fasM = M({color: '#f4f6f6', roughness: .45, metalness: .2, emissive: '#3c4244', emissiveIntensity: .25, side: DS});
-  const cwM = M({map: cwT, roughness: .12, metalness: .5, side: DS, emissive: '#ffffff', emissiveMap: cwGlowT, emissiveIntensity: 0});
-  const clerM = M({color: '#1a242c', roughness: .08, metalness: .6, side: DS, emissive: '#ffcf8a', emissiveIntensity: 0});
-  const colM = M({color: '#8a4630', roughness: .55});
-  const stoneM = M({color: '#7b4b3b', roughness: .65, emissive: '#1e0e08', emissiveIntensity: .2});
   const whiteM = M({color: '#f2f2ee', roughness: .5, emissive: '#3a3a38', emissiveIntensity: .15});
   const greyM = M({color: '#9aa0a4', roughness: .45, metalness: .4});
   const darkM = M({color: '#2a2d31', roughness: .4});
   const floorM = M({map: floorT, color: '#f6ede0', roughness: .22, metalness: 0, envMapIntensity: .35,   /* 底色压一点暖：室内主要是天光，偏蓝 */ emissive: '#3a3936', emissiveIntensity: .1}, false);
   const ceilM = M({map: ceilT, roughness: .8, side: DS, emissive: '#ffffff', emissiveMap: ceilEmT, emissiveIntensity: .45}, false);
-  const seatM = M({color: '#2f5fb0', roughness: .5, emissive: '#0a1a3a', emissiveIntensity: .25});
+  const seatM = M({color: '#216b93', roughness: .5, emissive: '#0a1a3a', emissiveIntensity: .25});
   const redM = M({color: '#c8281e', roughness: .5});
   const glassM = M({color: '#dff2f5', transparent: true, opacity: .25, roughness: .05, metalness: .3, side: DS, depthWrite: false}, false);
-  const lightM = M({color: '#fff6e2', emissive: '#ffe2b0', emissiveIntensity: 1.2}, false);
-  const nightGlow = [[cwM, 0, .55], [clerM, 0, .35]];
 
   // =================== 几何：按材质攒起来最后合并 ===================
-  // 外壳（贝壳屋面、幕墙、雨棚柱廊、门头、铝翅片、门前花池）换成 Blender 新模型 assets/bld/cterm.glb（tools/v2/bld/b_cterm.py）：
-  // 这几段照旧跑（挡人用的 blk()、屋面高度这些还要），只是 shell = true 时几何不再加进场景；室内照旧
-  let shell = false;
-  const acc = new Map(), add = (geo, m) => {if (shell) return geo; let a = acc.get(m); if (!a) acc.set(m, a = []); a.push(geo.index ? geo.toNonIndexed() : geo); return geo;};
-  ctx.GL && ctx.GL.loadAsync('../assets/bld/cterm.glb?v=978').then(gl => fetch('../assets/bld/cterm.json?v=978').then(r => r.json()).then(j => {
-    const done = new Set();
-    gl.scene.traverse(o => {if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; const m = o.material; if (done.has(m)) return; done.add(m); m.userData.toy = true;
-      if (m.userData.glass) {m.envMapIntensity = .9; m.emissive = new THREE.Color('#ffd59a'); m.emissiveIntensity = 0; ctx.onTod && ctx.onTod.push(t => {m.emissiveIntensity = .3 * t.night;});}
-      else if (m.userData.lit) {m.emissive = m.color.clone(); m.emissiveIntensity = 0; ctx.onTod && ctx.onTod.push(t => {m.emissiveIntensity = .9 * t.night;});}});
-    gl.scene.position.set(j.c[0], j.g, j.c[1]); gl.scene.rotation.y = j.face; scene.add(gl.scene);
-    // 生图建模 降绘制（2026-11-30，照地编 xmmarks 的远景版）：700 米外换并好的远景件——素色件烘顶点色并一块、玻璃并一块、灯并一块（夜里照样亮），17 次 → 3 次
-    const root = gl.scene, kids = [...root.children], farM = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .7}); farM.userData.toy = true;
-    let farG = null, isFar = null, ft = 0;
-    const buildFar = () => {root.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), mm = new THREE.Matrix4(), G = new Map();
-      root.traverse(q => {if (!q.isMesh || Array.isArray(q.material)) return; const m = q.material, key = m.userData.glass ? 'glass' : m.userData.lit ? 'lit' : (m.map || m.transparent) ? m.uuid : 'plain';
-        let g = q.geometry.index ? q.geometry.toNonIndexed() : q.geometry.clone(); for (const k of Object.keys(g.attributes)) if (!['position', 'normal'].includes(k)) g.deleteAttribute(k);
-        g.applyMatrix4(mm.multiplyMatrices(inv, q.matrixWorld)); const c = key === 'plain' || key === 'glass' || key === 'lit' ? m.color : new THREE.Color(1, 1, 1), n = g.attributes.position.count, ca = new Float32Array(n * 3);
-        for (let i = 0; i < n; i++) ca.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(ca, 3)); if (!G.has(key)) G.set(key, {m, gs: []}); G.get(key).gs.push(g);});
-      const far = new THREE.Group();
-      for (const [key, {m, gs}] of G) {let mat = farM; if (key !== 'plain') {mat = m.clone(); mat.vertexColors = true; mat.color = new THREE.Color(1, 1, 1); ctx.onTod && ctx.onTod.push(() => {mat.emissiveIntensity = m.emissiveIntensity;}); mat.emissiveIntensity = m.emissiveIntensity;}
-        let mg = null; try {mg = mergeGeometries(gs);} catch (e) {} if (!mg) continue; const me = new THREE.Mesh(mg, mat); me.receiveShadow = true; far.add(me);}
-      return far;};
-    (ctx.onFrame = ctx.onFrame || []).push(dt => {ft -= dt || 0; if (ft > 0) return; ft = .5; const P = ctx.camera && ctx.camera.position; if (!P) return;
-      const far = root.position.distanceTo(P) > 700; if (far === isFar) return; isFar = far;
-      if (far && !farG) {farG = buildFar(); root.add(farG);} if (farG) farG.visible = far; for (const c of kids) c.visible = !far;});
-  })).catch(e => console.error('邮轮中心新模型', e));
-  const grid = (nU, nV, f) => {const pos = [], uv = [], idx = []; for (let j = 0; j <= nV; j++) for (let i = 0; i <= nU; i++) {const [x, y, z, uu, vv] = f(i / nU, j / nV); pos.push(x, y, z); uv.push(uu, vv);}
-    for (let j = 0; j < nV; j++) for (let i = 0; i < nU; i++) {const a = j * (nU + 1) + i, b = a + 1, c = a + nU + 1, d = c + 1; idx.push(a, c, b, b, c, d);}
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals(); return geo;};
+  const acc = new Map(), add = (geo, m) => {let a = acc.get(m); if (!a) acc.set(m, a = []); a.push(geo.index ? geo.toNonIndexed() : geo); return geo;};
   const bxL = (sa, sb, ta, tb, y0, y1, m) => {const [x, z] = toW((sa + sb) / 2, (ta + tb) / 2); return add(new THREE.BoxGeometry(Math.abs(sb - sa), y1 - y0, Math.abs(tb - ta)).applyMatrix4(ROT).translate(x, g + (y0 + y1) / 2, z), m);};
   const cyL = (s, t, r0, r1, y0, y1, m, n = 16) => {const [x, z] = toW(s, t); return add(new THREE.CylinderGeometry(r0, r1, y1 - y0, n).translate(x, g + (y0 + y1) / 2, z), m);};
   const plL = (w, h, s, t, y, ds, dt, m) => {const [x, z] = toW(s, t); return add(new THREE.PlaneGeometry(w, h).rotateY(yawL(ds, dt)).translate(x, g + y, z), m);};
   const BLc = [], blk = (sa, sb, ta, tb) => BLc.push([Math.min(sa, sb), Math.max(sa, sb), Math.min(ta, tb), Math.max(ta, tb)]);
-
-  shell = true;
-  // =================== 贝壳屋面：8 节，一节压一节往南翘 ===================
-  const NM = 8, ML = (s1 - s0) / NM, mods = [];
-  for (let k = 0; k < NM; k++) {const a = s0 + k * ML - (k ? 0 : 3), b = s0 + (k + 1) * ML + (k === NM - 1 ? 3 : 0); let lo = 1e9, hi = -1e9;
-    for (const s of [a + .6, (a + b) / 2, b - .6]) {const r = tR(s); if (r) {lo = Math.min(lo, r[0]); hi = Math.max(hi, r[1]);}}
-    mods.push({a, b, T0: lo - 9, T1: hi + 5});}
-  const yR = (k, s, t) => {const m = mods[k], sp = Math.max(0, Math.min(1, (s - m.a) / (m.b - m.a))), tp = Math.max(-1, Math.min(1, (t - (m.T0 + m.T1) / 2) / ((m.T1 - m.T0) / 2)));
-    return g + 12.5 + 8.5 * Math.pow(Math.sin(sp * PI / 2), 1.3) + 2.4 * (1 - tp * tp);};
-  const modAt = s => Math.max(0, Math.min(NM - 1, Math.floor((s - s0) / ML)));
-  const roofAt = (s, t) => yR(modAt(s), s, t);
-  mods.forEach((m, k) => {const ext = k < NM - 1 ? 1.6 : 0, sb = m.b + ext;
-    add(grid(16, 14, (i, j) => {const s = m.a + (sb - m.a) * i, t = m.T0 + (m.T1 - m.T0) * j, [x, z] = toW(s, t); return [x, yR(k, s, t), z, t / 4, s / 20];}), roofM);
-    for (const t of [m.T0, m.T1]) add(grid(16, 1, (i, j) => {const s = m.a + (sb - m.a) * i, [x, z] = toW(s, t); return [x, yR(k, s, t) - j * 1.1, z, s / 6, j];}), fasM);
-    add(grid(14, 1, (i, j) => {const t = m.T0 + (m.T1 - m.T0) * i, [x, z] = toW(sb, t); return [x, yR(k, sb, t) - j * .9, z, t / 6, j];}), fasM);
-    add(grid(14, 1, (i, j) => {const t = m.T0 + (m.T1 - m.T0) * i, [x, z] = toW(m.a, t); return [x, yR(k, m.a, t) - j * .6, z, t / 6, j];}), fasM);
-    if (k < NM - 1) {const n = mods[k + 1], ta = Math.max(m.T0, n.T0), tb = Math.min(m.T1, n.T1);   // 高侧窗：这一节翘起的头和下一节低的起点之间
-      add(grid(14, 1, (i, j) => {const t = ta + (tb - ta) * i, [x, z] = toW(m.b, t); return [x, j ? yR(k, m.b, t) - .2 : yR(k + 1, m.b, t), z, t / 3, j];}), clerM);}});
-
-  // =================== 玻璃幕墙：沿占地一圈，墙顶顶到屋面 ===================
-  {const edges = []; for (let i = 0; i < LP.length; i++) edges.push([LP[i], LP[(i + 1) % LP.length]]);
-    let along = 0;
-    for (const [p, q] of edges) {const L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L < .05) continue; const ks = new Set([0, 1]); for (let k = 1; k < Math.ceil(L / 3); k++) ks.add(k / Math.ceil(L / 3));
-      for (let k = 1; k < NM; k++) {const b = mods[k].a; if ((p[0] - b) * (q[0] - b) < 0) {const f = (b - p[0]) / (q[0] - p[0]); ks.add(Math.max(0, f - .01 / L)); ks.add(Math.min(1, f + .01 / L));}}
-      const fs = [...ks].sort((a, b) => a - b), V = fs.map(f => {const s = p[0] + (q[0] - p[0]) * f, t = p[1] + (q[1] - p[1]) * f, [x, z] = toW(s, t); return [x, z, roofAt(s, t) - .15, along + f * L];});
-      const pos = [], uv = [];
-      for (let i = 0; i < V.length - 1; i++) {const [x0, z0, y0, d0] = V[i], [x1, z1, y1, d1] = V[i + 1];
-        for (const [x, y, z, uu, vv] of [[x0, g, z0, d0, 0], [x1, g, z1, d1, 0], [x1, y1, z1, d1, y1 - g], [x0, g, z0, d0, 0], [x1, y1, z1, d1, y1 - g], [x0, y0, z0, d0, y0 - g]]) {pos.push(x, y, z); uv.push(uu / 6.4, vv / 6);}}
-      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals(); add(geo, cwM);
-      along += L;}}
-  // 楼板线（二层）和墙脚一圈石材
-  {const ring = LP.map(([s, t]) => toW(s, t)); ring.push(ring[0]);
-    for (const [y, h, m] of [[7.8, .5, whiteM], [0, .4, stoneM]]) {const pos = [], uv = []; for (let i = 0; i < ring.length - 1; i++) {const [x0, z0] = ring[i], [x1, z1] = ring[i + 1], d = Math.hypot(x1 - x0, z1 - z0); for (const o of [-.12, .12]) {const nx = (z1 - z0) / d * o, nz = -(x1 - x0) / d * o;
-        for (const [x, yy, z] of [[x0 + nx, g + y, z0 + nz], [x1 + nx, g + y, z1 + nz], [x1 + nx, g + y + h, z1 + nz], [x0 + nx, g + y, z0 + nz], [x1 + nx, g + y + h, z1 + nz], [x0 + nx, g + y + h, z0 + nz]]) {pos.push(x, yy, z); uv.push(0, 0);}}}
-      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals(); add(geo, new THREE.MeshStandardMaterial({color: m.color, roughness: .5, side: DS}));}}
-
-  // =================== 陆侧大雨棚 + 棕红色柱廊 + 正门 ===================
-  const CAN = 9, CANY = 7;
-  {const N = 40, sa = s0 + 8, sb = s1 - 8; const lo = s => (tR(s) || [0, 0])[0];
-    add(grid(N, 1, (i, j) => {const s = sa + (sb - sa) * i, t = lo(s) - j * CAN, [x, z] = toW(s, t); return [x, g + CANY, z, s / 4.8, j * CAN / 4.8];}), ceilM);
-    add(grid(N, 1, (i, j) => {const s = sa + (sb - sa) * i, t = lo(s) - CAN, [x, z] = toW(s, t); return [x, g + CANY - .1 + j * 1.0, z, s / 6, j];}), fasM);
-    add(grid(N, 1, (i, j) => {const s = sa + (sb - sa) * i, t = lo(s) - j * CAN, [x, z] = toW(s, t); return [x, g + CANY + .9, z, s / 6, j];}), whiteM);
-    for (let s = sa + 4; s < sb - 2; s += 12) {const t = lo(s) - CAN + .8; cyL(s, t, .3, .46, .35, CANY - .5, colM, 20); cyL(s, t, .62, .62, 0, .35, stoneM, 20); cyL(s, t, .62, .32, CANY - .5, CANY, colM, 20); blk(s - .7, s + .7, t - .7, t + .7);
-      for (const dt_ of [-2.2, -6.6]) for (const ds of [-3, 3]) {const [x, z] = toW(s + ds, lo(s + ds) + dt_ * .8); add(new THREE.CircleGeometry(.18, 14).rotateX(PI / 2).translate(x, g + CANY - .02, z), lightM);}}}
-  const ET = (tR(smid) || [0, 0])[0];                                     // 正门那段墙的 t
-  {bxL(smid - 18, smid + 18, ET - 2.4, ET - .2, 0, 6.6, stoneM); bxL(smid - 7, smid + 7, ET - 2.5, ET - 2.3, .1, 4.4, glassM);
-    for (const d of [-7, 7]) bxL(smid + d - .3, smid + d + .3, ET - 2.6, ET - 2.2, 0, 4.5, darkM);
-    const signT = tex(cvs(1024, 160, q => {q.fillStyle = '#f4f4f0'; q.fillRect(0, 0, 1024, 160); q.fillStyle = '#c8161e'; q.textAlign = 'center'; q.font = 'bold 92px "KaiTi","STKaiti","Microsoft YaHei",serif'; q.fillText('厦门国际邮轮中心', 512, 96); q.font = 'bold 30px Arial,sans-serif'; q.fillText('XIAMEN INTERNATIONAL CRUISE TERMINAL', 512, 145);}));
-    signT.wrapS = signT.wrapT = THREE.ClampToEdgeWrapping;
-    shell = false; plL(30, 4.7, smid, ET - CAN - .06, CANY + 3.4, 0, -1, M({map: signT, roughness: .5, emissive: '#ffffff', emissiveMap: signT, emissiveIntensity: .25}, false)); shell = true;
-    bxL(smid - 15.4, smid + 15.4, ET - CAN + .1, ET - CAN + .3, CANY + .9, CANY + 5.9, whiteM);
-    for (const d of [-8, 0, 8]) {const s = smid + d, t = ET - CAN - 14; cyL(s, t, .09, .12, 0, 16, greyM, 10); cyL(s, t, .6, .6, 0, .3, stoneM, 14); blk(s - .7, s + .7, t - .7, t + .7);}}
-  const flags = [];
-  {const ft = tex(cvs(96, 64, q => {q.fillStyle = '#de2910'; q.fillRect(0, 0, 96, 64); q.fillStyle = '#ffde00'; const st = (x, y, r, a = 0) => {q.beginPath(); for (let k = 0; k < 10; k++) {const rr = k % 2 ? r * .4 : r, aa = a - PI / 2 + k * PI / 5; q.lineTo(x + Math.cos(aa) * rr, y + Math.sin(aa) * rr);} q.fill();}; st(16, 16, 10); for (const [x, y] of [[32, 6], [38, 13], [38, 22], [32, 28]]) st(x, y, 3.4, .5);}));
-    const fm = new THREE.MeshStandardMaterial({map: ft, side: DS, roughness: .8});
-    for (const d of [-8, 0, 8]) {const geo = new THREE.PlaneGeometry(4.2, 2.8, 12, 1).translate(2.1, 0, 0), f = new THREE.Mesh(geo, fm), [x, z] = toW(smid + d, ET - CAN - 14); f.position.set(x, g + 14.4, z); f.rotation.y = yawL(0, -1) + PI / 2; scene.add(f); flags.push(f);}}
-
-  shell = false;
+  const CAN=9, ET=tR(smid)[0], mods=[];
+  const DOORS = [[smid - 6.5, smid + 6.5], [s0 + 30, s0 + 36], [s1 - 40, s1 - 34]];   // 陆侧三处门（正门最宽）
+  const facade=makeTerminalSkin(ctx,{LP,g,toW,tR,DOORS,blk});
   // =================== 候船厅里面：地面、吊顶、柱子、值机、安检、候船椅、店、登船口 ===================
   {const sh = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z))); const fl = new THREE.Mesh(new THREE.ShapeGeometry(sh).rotateX(-PI / 2).translate(0, g + .03, 0), floorM); fl.receiveShadow = true; scene.add(fl);
     const shc = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, z))); add(new THREE.ShapeGeometry(shc).rotateX(PI / 2).translate(0, g + 8, 0), ceilM);}
@@ -191,7 +95,7 @@ export function makeCruiseTerminal(ctx, S, ship) {
   // 安检：三条通道（X 光机 + 安检门），两边一道玻璃隔断
   const SCS = [smid - 10, smid, smid + 10];
   SCS.forEach(s => {const t = at(s, 29); bxL(s - 1.6, s + 1.6, t - .6, t + .6, 0, 1.2, greyM); bxL(s - 1.2, s + 1.2, t - .45, t + .45, 1.2, 1.25, darkM); bxL(s - 2.2, s - 1.6, t - .4, t + .4, 0, .8, darkM); bxL(s + 1.6, s + 2.2, t - .4, t + .4, 0, .8, darkM);
-    for (const o of [-.45, .45]) bxL(s + 2.8 + o - .08, s + 2.8 + o + .08, t - .15, t + .15, 0, 2.2, whiteM); bxL(s + 2.25, s + 3.35, t - .15, t + .15, 2.2, 2.35, whiteM); blk(s - 2.3, s + 2.3, t - .7, t + .7);});
+    for (const o of [-.45, .45]) bxL(s - 2.8 + o - .08, s - 2.8 + o + .08, t - .15, t + .15, 0, 2.2, whiteM); bxL(s - 3.35, s - 2.25, t - .15, t + .15, 2.2, 2.35, whiteM); blk(s - 2.3, s + 2.3, t - .7, t + .7);});
   for (const [sa, sb] of [[s0 + 6, smid - 13.5], [smid - 6.5, smid - 3.5], [smid + 3.5, smid + 6.5], [smid + 13.5, s1 - 6]]) {const n = Math.max(1, Math.round((sb - sa) / 4)); for (let k = 0; k < n; k++) {const a = sa + (sb - sa) * k / n, b = sa + (sb - sa) * (k + 1) / n; bxL(a, b, at((a + b) / 2, 29) - .03, at((a + b) / 2, 29) + .03, 0, 2.2, glassM);}}
   // 候船区：一排排蓝色候船椅（朝陆侧，看得见航班屏）；椅子是一把把的（圆角坐垫、靠背、铝扶手、横梁）
   const CH = [];
@@ -212,51 +116,23 @@ export function makeCruiseTerminal(ctx, S, ship) {
   {bxL(GS - 2.5, GS - 1.3, GT - 3, GT + 3, 0, 1.1, whiteM); plL(5, 1.2, GS - 1.9, GT, 3.4, -1, 0, shopSign('登船口  GATE 1', '#1f5fae')); bxL(GS - 2, GS - 1.8, GT - 2.6, GT + 2.6, 2.7, 4.0, whiteM);
     bxL(GS + 1.2, GS + 1.4, GT - 4, GT + 4, 0, 3.6, glassM); blk(GS - 2.6, GS - 1.2, GT - 3.1, GT + 3.1);}
 
-  shell = true;
-  // =================== 精细化：幕墙铝翅片和横框、屋面铝包边、正门移门、门前花池路桩行李车、室内细部 ===================
   const aluM = M({color: '#c9ced2', metalness: .7, roughness: .3, emissive: '#2a2e30', emissiveIntensity: .2});
-  for (let i = 0; i < LP.length; i++) {const p = LP[i], q = LP[(i + 1) % LP.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L < 1) continue;
-    const es = (q[0] - p[0]) / L, et = (q[1] - p[1]) / L; let ns = et, nt = -es; if (inPoly((p[0] + q[0]) / 2 + ns * .5, (p[1] + q[1]) / 2 + nt * .5)) {ns = -ns; nt = -nt;}
-    const n = Math.max(1, Math.round(L / 1.6)), yawN = yawL(ns, nt), yawE = yawL(es, et);
-    for (let k = 1; k < n; k++) {const s = p[0] + es * L * k / n, t = p[1] + et * L * k / n, top = roofAt(s, t) - g - .3, [x, z] = toW(s + ns * .15, t + nt * .15);
-      add(new THREE.BoxGeometry(.07, top, .3).rotateY(yawN).translate(x, g + top / 2, z), aluM);}
-    const np = Math.max(1, Math.round(L / 3));
-    for (let k = 0; k < np; k++) {const fm = (k + .5) / np, s = p[0] + es * L * fm, t = p[1] + et * L * fm, [x, z] = toW(s + ns * .1, t + nt * .1);
-      for (const y of [3.9, 11.7, 15.6]) if (roofAt(s, t) - g > y + .8) add(new THREE.BoxGeometry(.2, .1, L / np + .02).rotateY(yawE).translate(x, g + y, z), aluM);}}
-  // 屋面每一节的边缘：一圈铝包边圆管（贝壳的「唇」），屋面上几道顺坡的铝压条
-  mods.forEach((m, k) => {const ext = k < NM - 1 ? 1.6 : 0, sb = m.b + ext, edge = [];
-    for (let i = 0; i <= 20; i++) {const s = m.a + (sb - m.a) * i / 20, [x, z] = toW(s, m.T0); edge.push(new THREE.Vector3(x, yR(k, s, m.T0) - 1.1, z));}
-    for (let i = 1; i <= 14; i++) {const t = m.T0 + (m.T1 - m.T0) * i / 14, [x, z] = toW(sb, t); edge.push(new THREE.Vector3(x, yR(k, sb, t) - .9, z));}
-    for (let i = 19; i >= 0; i--) {const s = m.a + (sb - m.a) * i / 20, [x, z] = toW(s, m.T1); edge.push(new THREE.Vector3(x, yR(k, s, m.T1) - 1.1, z));}
-    add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edge), 90, .16, 6), aluM);
-    for (let i = 1; i < 6; i++) {const t = m.T0 + (m.T1 - m.T0) * i / 6, pts_ = []; for (let j = 0; j <= 12; j++) {const s = m.a + (sb - m.a) * j / 12, [x, z] = toW(s, t); pts_.push(new THREE.Vector3(x, yR(k, s, t) + .12, z));} add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts_), 24, .07, 4), aluM);}});
-  // 正门：两组自动移门（铝框、门中缝）、门头小招牌、门前地垫和三级台阶
-  {for (let k = 0; k <= 6; k++) {const s = smid - 7 + k * 14 / 6; bxL(s - .05, s + .05, ET - 2.62, ET - 2.48, 0, 4.4, aluM);} bxL(smid - 7, smid + 7, ET - 2.62, ET - 2.48, 3.0, 3.12, aluM); bxL(smid - 7, smid + 7, ET - 2.62, ET - 2.48, 4.3, 4.45, aluM);
-    for (const d of [-3.5, 3.5]) bxL(smid + d - .02, smid + d + .02, ET - 2.66, ET - 2.44, 0, 3.0, darkM);
-    const enT = tex(cvs(256, 48, q => {q.fillStyle = '#1f3a5a'; q.fillRect(0, 0, 256, 48); q.fillStyle = '#fff'; q.font = 'bold 26px "Microsoft YaHei",sans-serif'; q.textAlign = 'center'; q.fillText('出发 入口  ENTRANCE', 128, 33);})); enT.wrapS = enT.wrapT = THREE.ClampToEdgeWrapping;
-    plL(3.6, .66, smid, ET - 2.68, 3.65, 0, -1, M({map: enT, emissive: '#ffffff', emissiveMap: enT, emissiveIntensity: .5}, false));
-    bxL(smid - 7.5, smid + 7.5, ET - 5.5, ET - 2.6, -.01, .02, M({color: '#3a3f46', roughness: 1}, false));
-    for (let k = 0; k < 3; k++) bxL(smid - 9, smid + 9, ET - 5.6 - k * .35 - .35, ET - 5.6 - k * .35, 0, .15 - k * .05, stoneM);}
-  // 门前：雨棚外沿一排石材花池（种着灌木）、一排不锈钢路桩、几辆行李车
-  {const shrubM = M({color: '#3f7f3a', roughness: .9, flatShading: true, emissive: '#10260c', emissiveIntensity: .3}), lo = s => (tR(s) || [0, 0])[0];
-    for (let s = s0 + 16; s < s1 - 10; s += 12) {if (Math.abs(s - smid) < 11) continue; const t = lo(s) - CAN - 1.6; bxL(s - 1.6, s + 1.6, t - .5, t + .5, 0, .55, stoneM); bxL(s - 1.5, s + 1.5, t - .4, t + .4, .55, .6, M({color: '#4a3a2c', roughness: 1}));
-      for (let j = 0; j < 4; j++) {const [x, z] = toW(s - 1.1 + j * .74, t + (j % 2 ? .1 : -.1)); add(new THREE.IcosahedronGeometry(.42, 1).scale(1, .75, 1).translate(x, g + .85, z), shrubM);} blk(s - 1.7, s + 1.7, t - .6, t + .6);}
-    for (let s = s0 + 12; s < s1 - 8; s += 3) {if (Math.abs(s - smid) < 10) continue; const t = lo(s) - CAN - 3.4; cyL(s, t, .1, .1, 0, .8, aluM, 10); cyL(s, t, .11, .11, .8, .86, darkM, 10);}
-    for (let k = 0; k < 4; k++) {const s = smid + 9.5 + k * .9, t = ET - CAN + 1.5; bxL(s - .3, s + .3, t - .45, t + .45, .25, .28, aluM); bxL(s - .3, s + .3, t + .42, t + .45, .25, 1.05, aluM); bxL(s - .32, s + .32, t + .4, t + .5, 1.0, 1.06, redM);
-      for (const [a, b] of [[-.25, -.4], [.25, -.4], [-.25, .4], [.25, .4]]) cyL(s + a, t + b, .06, .06, 0, .12, darkM, 8);}
-    blk(smid + 9.1, smid + 12.9, ET - CAN + 1, ET - CAN + 2);}
-  shell = false;
-  // 室内：一排排候船椅（实例化，一把一把的）
+  for(const material of [floorM,ceilM,seatM,aluM])bounce(material,.79);
+  // 近距离仍保留座椅、角色的完整实例；屋顶和实体楼层完全遮挡时不再提交。
+  const passengers=new THREE.Group();
+  passengers.name='邮轮中心 · 中央厅旅客及候船椅';scene.add(passengers);
+  const seatZone=()=>{
+    const p=ctx.camera.position,[s,t]=toL(p.x,p.z);
+    passengers.visible=Math.abs(p.y-g)<40&&Math.abs(s-smid)<127&&Math.abs(t-ET-28)<98;
+  };
+  ctx.onFrame.push(seatZone);seatZone();
   if (CH.length) {const sgn = (v[0] * Z.x + v[1] * Z.z) > 0 ? 0 : PI;
-    const seatG = mergeGeometries([new RoundedBoxGeometry(.5, .08, .46, 2, .03).translate(0, .46, 0), new RoundedBoxGeometry(.5, .5, .06, 2, .025).rotateX(-.12).translate(0, .78, .24)]).rotateY(sgn);
+    const seatG = mergeGeometries([new RoundedBoxGeometry(.5, .08, .46, 1, .03).translate(0, .46, 0), new RoundedBoxGeometry(.5, .5, .06, 1, .025).rotateX(-.12).translate(0, .78, .24)]).rotateY(sgn);
     const armG = mergeGeometries([new THREE.BoxGeometry(.04, .03, .44).translate(.29, .63, 0), new THREE.BoxGeometry(.04, .2, .04).translate(.29, .53, -.16), new THREE.BoxGeometry(.06, .42, .06).translate(0, .21, .05)]).rotateY(sgn);
     const imS = new THREE.InstancedMesh(seatG, seatM, CH.length), imA = new THREE.InstancedMesh(armG, aluM, CH.length), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion().setFromRotationMatrix(ROT), one = new THREE.Vector3(1, 1, 1);
     CH.forEach(([s, t], i) => {const [x, z] = toW(s, t); m4.compose(new THREE.Vector3(x, g, z), q4, one); imS.setMatrixAt(i, m4); imA.setMatrixAt(i, m4);});
-    imS.castShadow = imA.castShadow = true; imS.receiveShadow = true; scene.add(imS, imA);
-    // 生图建模 降面数（2026-11-30）：570 把椅子 34 万面，室内的，离镜头 300 米外不画（包围球挪到地底下让视锥剔掉；不动 visible，和 indoor.js 不打架）
-    {imS.computeBoundingSphere(); imA.computeBoundingSphere(); const bS = imS.boundingSphere.clone(), bA = imA.boundingSphere.clone(), NOW = new THREE.Sphere(new THREE.Vector3(0, -1e7, 0), 0); let ct = 0, cf = null;
-      (ctx.onFrame = ctx.onFrame || []).push(dt => {ct -= dt || 0; if (ct > 0) return; ct = .5; const P = ctx.camera && ctx.camera.position; if (!P) return;
-        const far = P.distanceTo(bS.center) - bS.radius > 300; if (far === cf) return; cf = far; imS.boundingSphere = far ? NOW : bS; imA.boundingSphere = far ? NOW : bA;});}
+    imS.receiveShadow=true; passengers.add(imS,imA);
+    imS.computeBoundingSphere();imA.computeBoundingSphere();
     for (const [sa, sb] of [[smid - 47, smid - 7], [smid + 7, smid + 41]]) {const t0 = at((sa + sb) / 2, 32.4), t1 = Math.min(at((sa + sb) / 2, 50), (tR((sa + sb) / 2) || [0, 0])[1] - 3); if (t1 > t0) bxL(sa, sb, t0, t1, 0, .025, M({color: '#5a6e8a', roughness: 1, emissive: '#101a28', emissiveIntensity: .2}, false));}}
   // 值机：行李传送带、柜台小屏、两头自助值机机、一米线
   CKS.forEach(s => {const t = at(s, 19);
@@ -286,16 +162,16 @@ export function makeCruiseTerminal(ctx, S, ship) {
   const colors = ['#2f6fc0', '#c0392b', '#e8a33d', '#3f8f45', '#ece6da', '#5a4a8a', '#1d1d20', '#d86f97', '#6fb7a8', '#b88f5f'];
   // ---- 旅客：坐着的（候船椅上随机坐一部分）、值机排队的、拖着箱子走来走去的（都是实例化的小人）----
   const sgnC = (v[0] * Z.x + v[1] * Z.z) > 0 ? 0 : PI;
-  const seated = CH.filter((_, i) => (i * 7919) % 100 < 32), queue = [], walkers = [];
+  const seated = CH.filter((_, i) => (i * 7919) % 100 < 10), queue = [], walkers = [];
   for (const s of CKS) {const t = at(s, 19); for (let k = 0; k < 3; k++) for (let q = 0; q < 2; q++) queue.push([s - 5.2 + k * 2.6 * 2, t - 2.0 - q * .9]);}
   for (let k = 0; k < 10; k++) walkers.push({s: smid - 40 + rn() * 80, t: at(smid, 24 + (k % 3) * 1.2), v: (rn() < .5 ? -1 : 1) * (.8 + rn() * .5), c: colors[k % colors.length]});
   // 人统一用 toy.js 的 Q 版小人（toyfolk.js）；朝向：yawL(本地方向) 减去 TH 就是世界里绕 y 的角
   const FK = makeFolk(THREE), wy = (dx, dz) => yawL(dx, dz), sitY = wy(0, sgnC ? -1 : 1);
-  FK.crowd(scene, seated.map(([s, t], i) => {const [x, z] = toW(s, t); return {x, y: g, z, ry: sitY, v: i * 3};}), 'sit');
-  FK.crowd(scene, queue.map(([s, t], i) => {const [x, z] = toW(s, t); return {x, y: g, z, ry: wy(0, 1), v: i * 5 + 2};}), 'stand');
-  const WK = FK.crowd(scene, walkers.map((w, i) => {const [x, z] = toW(w.s, w.t); return {x, y: g, z, ry: 0, v: i};}), 'stand');
+  FK.crowd(passengers, seated.map(([s, t], i) => {const [x, z] = toW(s, t); return {x, y: g, z, ry: sitY, v: i * 3};}), 'sit');
+  FK.crowd(passengers, queue.map(([s, t], i) => {const [x, z] = toW(s, t); return {x, y: g, z, ry: wy(0, 1), v: i * 5 + 2};}), 'stand');
+  const WK = FK.crowd(passengers, walkers.map((w, i) => {const [x, z] = toW(w.s, w.t); return {x, y: g, z, ry: 0, v: i};}), 'stand');
   const bagG = new RoundedBoxGeometry(.38, .52, .22, 2, .05).translate(0, .32, 0), imBag = new THREE.InstancedMesh(bagG, new THREE.MeshStandardMaterial({color: '#ffffff', roughness: .4}), walkers.length);
-  {const col = new THREE.Color(); walkers.forEach((w, i) => imBag.setColorAt(i, col.set(['#2f2f33', '#c0392b', '#2f6fc0', '#c9a35a'][i % 4]))); imBag.frustumCulled = false; scene.add(imBag);}
+  {const col = new THREE.Color(); walkers.forEach((w, i) => imBag.setColorAt(i, col.set(['#2f2f33', '#c0392b', '#2f6fc0', '#c9a35a'][i % 4]))); imBag.frustumCulled = false; passengers.add(imBag);}
   const walkTick = (dt, T) => {const m4 = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
     walkers.forEach((w, i) => {w.s += w.v * dt; if (w.s > smid + 44 || w.s < smid - 48) w.v *= -1; const [x, z] = toW(w.s, w.t), bob = Math.abs(Math.sin(T * 6 + i)) * .03, ry = yawL(w.v > 0 ? 1 : -1, 0);
       WK.set(i, x, g + bob, z, ry); q.setFromAxisAngle(Y, ry);
@@ -343,36 +219,15 @@ export function makeCruiseTerminal(ctx, S, ship) {
   // ---- 问询台广播：「叮咚——」----
   MOREIA.push({s: smid + 2.4, t: at(smid, 6.2), r: 1.4, label: () => ['听一段广播', '问询台的广播话筒旁边'], act: () => {beep(784); setTimeout(() => beep(659), 300); setTimeout(() => beep(523), 600); toast('「叮咚——」', pick(['前往冲绳的旅客请注意，现在开始登船，请到南头一号登船口', '请携带好随身物品，过安检时笔记本电脑需单独放置', '寻人启事：张先生，您的家人在问询台等您']));}});
   let TTc = 0;
-  (ctx.onFrame = ctx.onFrame || []).push(dt => {TTc += dt; const P = ctx.__P; if (!P || Math.abs(P.y - g) > 30) return; walkTick(Math.min(dt, .05), TTc);
+  (ctx.onFrame = ctx.onFrame || []).push(dt => {TTc += dt; const P = ctx.__P; if (!P || Math.abs(P.y - g) > 30) return; if(passengers.visible)walkTick(Math.min(dt, .05), TTc);
     if (wrapT >= 0) {wrapT += dt; wrap.rotation.y += dt * 6; wrap.userData.film.scale.y = Math.min(1, wrapT / 4); if (wrapT > 4.5) {wrapT = -1; toast('打包好了', '箱子裹得严严实实');}}});
 
-  // =================== 登船廊道：二层玻璃走廊，柱子架着；两座廊桥搭到船上 ===================
-  if (S.corr && S.corr.length >= 4) {const C = S.corr.map(([x, z]) => [x, z]), cL = C.map(([x, z]) => toL(x, z));
-    // 长边方向：取最长的边
-    let bi = 0, bl = 0; for (let i = 0; i < C.length; i++) {const [a, b] = C[i], [c, d] = C[(i + 1) % C.length], l = Math.hypot(c - a, d - b); if (l > bl) {bl = l; bi = i;}}
-    const A = C[bi], B = C[(bi + 1) % C.length], D = C[(bi + 2) % C.length], ax = (B[0] - A[0]) / bl, az = (B[1] - A[1]) / bl, wv = [D[0] - B[0], D[1] - B[1]], wid = Math.hypot(...wv);
-    const nx = wv[0] / wid, nz = wv[1] / wid, Y0 = g + 7.5, Y1 = g + 13;
-    const cP = (l, w) => [A[0] + ax * l + nx * w, A[1] + az * l + nz * w];
-    const CR = new THREE.Matrix4().makeBasis(new THREE.Vector3(ax, 0, az), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-az, 0, ax));
-    const cbox = (l0, l1, w0, w1, y0, y1, m) => {const [x, z] = cP((l0 + l1) / 2, (w0 + w1) / 2); add(new THREE.BoxGeometry(l1 - l0, y1 - y0, Math.abs(w1 - w0)).applyMatrix4(CR).translate(x, (y0 + y1) / 2, z), m);};
-    cbox(0, bl, 0, wid, Y0, Y0 + .5, whiteM); cbox(0, bl, 0, wid, Y1, Y1 + .4, whiteM); cbox(-.2, bl + .2, -.3, wid + .3, Y1 + .4, Y1 + .9, fasM);
-    for (const w of [0, wid]) {const pos = [], uv = []; const p0 = cP(0, w), p1 = cP(bl, w); for (const [x, y, z, uu, vv] of [[p0[0], Y0 + .5, p0[1], 0, 0], [p1[0], Y0 + .5, p1[1], bl / 6.4, 0], [p1[0], Y1, p1[1], bl / 6.4, 1], [p0[0], Y0 + .5, p0[1], 0, 0], [p1[0], Y1, p1[1], bl / 6.4, 1], [p0[0], Y1, p0[1], 0, 1]]) {pos.push(x, y, z); uv.push(uu, vv);}
-      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals(); add(geo, cwM);}
-    for (let l = 0; l <= bl; l += 2) for (const w of [-.06, wid + .06]) {const [x, z] = cP(l, w); add(new THREE.BoxGeometry(.07, Y1 - Y0 - .5, .14).rotateY(Math.atan2(nx, nz)).translate(x, (Y0 + .5 + Y1) / 2, z), aluM);}
-    for (let l = 3; l < bl - 1; l += 12) for (const w of [1.2, wid - 1.2]) {const [x, z] = cP(l, w); add(new THREE.CylinderGeometry(.5, .5, Y0 - g + .2, 14).translate(x, (g + Y0) / 2, z), colM); const [ls, lt] = toL(x, z); blk(ls - .65, ls + .65, lt - .65, lt + .65);}
-    const cc = ship && ship.c, cs = ship ? Math.cos(ship.face) : 1, sn = ship ? Math.sin(ship.face) : 0, SP = (a, b) => [cc[0] + a * cs + b * sn, cc[1] - a * sn + b * cs];
-    if (ship) for (const a of [-35, 25]) {const [hx, hz] = SP(a, -17.4); let best = 1e9, bp = null; for (let l = 0; l <= bl; l += 1) for (const w of [0, wid]) {const [x, z] = cP(l, w), d = Math.hypot(x - hx, z - hz); if (d < best) {best = d; bp = [x, z];}}
-      const dx = hx - bp[0], dz = hz - bp[1], L = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz);
-      add(new THREE.BoxGeometry(3.2, 2.8, L).rotateY(yaw).translate((bp[0] + hx) / 2, Y0 + 2.2, (bp[1] + hz) / 2), whiteM);
-      add(new THREE.BoxGeometry(3.3, .9, L).rotateY(yaw).translate((bp[0] + hx) / 2, Y0 + 2.6, (bp[1] + hz) / 2), M({color: '#2b3a48', roughness: .1, metalness: .5}));
-      add(new THREE.CylinderGeometry(.35, .35, Y0 - g + 1, 12).translate(bp[0] + dx * .55, (g + Y0 + 1) / 2, bp[1] + dz * .55), greyM); const [ls, lt] = toL(bp[0] + dx * .55, bp[1] + dz * .55); blk(ls - .5, ls + .5, lt - .5, lt + .5);}}
+  // 连接航站楼和靠泊邮轮的海景玻璃廊桥见 cruise_quay.js。
 
   // =================== 合并 ===================
-  for (const [m, arr] of acc) {const me = new THREE.Mesh(mergeGeometries(arr), m); me.castShadow = !!m.userData.cast; me.receiveShadow = true; if (m.transparent) me.renderOrder = 1; scene.add(me);}
-  ctx.onTod && ctx.onTod.push(t => {for (const [m, d, n] of nightGlow) m.emissiveIntensity = d + (n - d) * t.night;});
+  for (const [m, arr] of acc) {if(!m.transparent)bounce(m,.78);const me = new THREE.Mesh(mergeGeometries(arr), m); me.castShadow = !!m.userData.cast; me.receiveShadow = true; if (m.transparent) me.renderOrder = 1; scene.add(me);}
 
   // =================== 挡人：玻璃墙（除了门）、里面的家具 ===================
-  const DOORS = [[smid - 6.5, smid + 6.5], [s0 + 30, s0 + 36], [s1 - 40, s1 - 34]];   // 陆侧三处门（正门最宽）
   const isLand = (s, t) => {const r = tR(s); return r && Math.abs(t - r[0]) < 1.2;};
   (ctx.blockers = ctx.blockers || []).push((x, z, y) => {
     if (y < g - 2 || y > g + 9) return false;
@@ -390,8 +245,8 @@ export function makeCruiseTerminal(ctx, S, ship) {
   // 生图建模 12-03：换成 Blender 建的「鼓浪屿号」（cruise_ship.js：船身、10 层上层建筑、丽都甲板 44 米和这里 DECK 同高、能走的甲板和楼梯）；
   //   下面这层旧的程序甲板（玻璃栏杆、躺椅、泳池、汽笛台）只在网址带 ?oldship 时才建；登船 toDeck、下船、汽笛、泳池、躺椅这些交互（DIA）照旧
   const OLDSHIP = /oldship/.test(location.search);
-  if (ship && !OLDSHIP) import('./cruise_ship.js?v=978').then(m => {ctx.cruiseShip = m.makeCruiseShip(ctx, ship);}).catch(e => console.error('邮轮（新）', e));
-  if (ship && !OLDSHIP && !/nocruiseride/.test(location.search)) import('./cruise_ride.js?v=978').then(m => m.makeCruiseRide(ctx)).catch(e => console.error('坐邮轮', e));   // 玩法设计 12-03：买票、开船环鼓浪屿 / 鹭江夜游、广播、船上玩的（cruise_ride.js）
+  if (ship && !OLDSHIP) import('./cruise_ship.js?v=979').then(m => {ctx.cruiseShip = m.makeCruiseShip(ctx, ship);}).catch(e => console.error('邮轮（新）', e));
+  if (ship && !OLDSHIP && !/nocruiseride/.test(location.search)) import('./cruise_ride.js?v=979').then(m => m.makeCruiseRide(ctx)).catch(e => console.error('坐邮轮', e));   // 玩法设计 12-03：买票、开船环鼓浪屿 / 鹭江夜游、广播、船上玩的（cruise_ride.js）
   if (ship && OLDSHIP) {
     ctx.surfaces.push((x, z, yNow) => {if (yNow < DECK - 6) return null; const [a, b] = toShip(x, z); return a > dA0 && a < dA1 && Math.abs(b) < dB ? DECK : null;});
     (ctx.freeZones = ctx.freeZones || []).push((x, z, y) => {if (y < DECK - 6) return false; const [a, b] = toShip(x, z); return a > dA0 - 2 && a < dA1 + 2 && Math.abs(b) < dB + 2;});
@@ -472,7 +327,7 @@ export function makeCruiseTerminal(ctx, S, ship) {
     {s: GS - 3.2, t: GT, r: 3, label: () => ['登船', pass ? (cleared ? '从廊道上船' : '先过安检') : '先值机、过安检'], act: () => {if (!pass) {toast('还没有登船牌', '先去值机柜台办理'); return;} if (!cleared) {toast('还没过安检', '安检在候船厅中间'); return;} toDeck();}},
     {s: DFS, t: at(DFS, 1.5), r: 3, label: () => {const [n, p] = dutyNext(DUTY_SHOP); return ['逛免税店', `挑点伴手礼 · 这回拿：${n} ¥${p}（每按一次买一样）`];}, act: () => dutyBuy(DUTY_SHOP, '买了伴手礼')},
     {s: CFS, t: at(CFS, 4.2), r: 2.4, label: () => ['买杯咖啡', '拿铁 ¥22 · 体力 +10'], act: () => {const r = use({n: '拿铁', p: 22, st: 10, kind: 'food', id: 'cruise_coffee', d: '候船厅咖啡吧的一杯拿铁', where: '邮轮中心'}); if (!r.ok) {no(r); return;} toast('买了一杯拿铁', '¥22 · ' + stTxt(r));}},
-    {s: smid, t: at(smid, -CAN - 10), r: 4, label: () => ['在招牌前拍张照', '「厦门国际邮轮中心」'], act: () => {beep(1500); toast('咔嚓！', '在「厦门国际邮轮中心」红字招牌前拍了张照');}},
+    {s: smid, t: at(smid, -CAN - 10), r: 4, label: () => ['在招牌前拍张照', '「厦门国际邮轮中心」'], act: () => {beep(1500); toast('咔嚓！', '在「厦门国际邮轮中心」招牌前拍了张照');}},
     ...[0, 1, 2, 3].map(row => ({s: smid - 27, t: at(smid - 27, 33 + row * 3.2), r: 1.6, label: () => ['坐下候船', '蓝色候船椅'], act: () => {const s = smid - 27, t = at(s, 34 + row * 3.2), [x, z] = toW(s, t); const [ox, oz] = toW(s, t - 1.2); seat(x, z, g - .5, yawL(0, -1), [ox, oz, g]); toast('坐下候船', 'F 起身');}})),
   ];
   IA.push(...MOREIA);
@@ -491,11 +346,10 @@ export function makeCruiseTerminal(ctx, S, ship) {
   let cur = null;
   addEventListener('keydown', e => {if (ctx.cruiseRide?.bookingBusy() || e.code !== 'KeyF' || !(ctx.getMode && ctx.getMode() === 'walk') || fx) return; if (sitK) {getUp(); e.stopImmediatePropagation(); return;} if (cur) {cur.act(); e.stopImmediatePropagation();}}, true);
   (ctx.onWalk = ctx.onWalk || []).push(P => {if (hold) {P.x = hold.x; P.y = hold.y; P.z = hold.z;} if (fx && fx.hold) {P.x = fx.hold.x; P.y = fx.hold.y; P.z = fx.hold.z;}});
-  let TT = 0, lastFidsMinute = -1;
+  let lastFidsMinute = -1;
   (ctx.onFrame = ctx.onFrame || []).push(dt => {
-    TT += dt; const P = P_(), minute = Math.floor(ctx.game?.clock?.() || 0);
+    const P = P_(), minute = Math.floor(ctx.game?.clock?.() || 0);
     if (minute !== lastFidsMinute) {lastFidsMinute = minute; drawFids();}
-    flags.forEach((f, i) => {const p = f.geometry.attributes.position; for (let k = 0; k < p.count; k++) {const x = p.getX(k); p.setZ(k, Math.sin(x * 1.6 - TT * 4 - i) * .18 * (x / 4.2));} p.needsUpdate = true;});
     if (fx) {fx.t += dt; if (!fx.hold && P) fx.hold = {x: P.x, y: P.y, z: P.z}; ov.style.opacity = fx.t < .4 ? fx.t / .4 : fx.t > fx.dur - .5 ? Math.max(0, (fx.dur - fx.t) / .5) : 1;
       if (!fx.done && fx.t > fx.dur / 2) {fx.done = true; fx.mid && fx.mid(); fx.hold = P ? {x: P.x, y: P.y, z: P.z} : null;}
       if (fx.t >= fx.dur) {const e = fx.end; fx = null; ov.style.display = 'none'; e && e();} show(); return;}
@@ -509,7 +363,7 @@ export function makeCruiseTerminal(ctx, S, ship) {
     if (cur) {const [a, b] = cur.label(); show(a, b);} else show();
   });
   // 落脚点：正门外广场
-  {const [x, z] = toW(smid + 12, at(smid, -CAN - 22)), [tx, tz] = toW(smid, ET); const sp = {name: '东渡邮轮中心', sub: '厦门国际邮轮中心 · 贝壳屋顶航站楼 · 进门值机、安检、登船', x, z, yaw: Math.atan2(tx - x, tz - z)};
+  {const [x, z] = toW(smid + 12, at(smid, -CAN - 22)), [tx, tz] = toW(smid, ET); const sp = {name: '东渡邮轮中心', sub: '厦门国际邮轮中心 · 海景新航站楼 · 进门值机、安检、登船', x, z, yaw: Math.atan2(tx - x, tz - z)};
     const k = ctx.spots.findIndex(q => q.name === '东渡邮轮中心'); if (k >= 0) ctx.spots[k] = sp; else ctx.spots.push(sp);}
-  return {toL, toW, tR, distEdge, BLc, ET, DOORS, s0, s1, smid, g, mods, ship, state: () => ({pass, cleared, sit: !!sitK, fx: !!fx}), act: i => IA[i] && IA[i].act(), IA, DIA, toDeck, offShip, openCheckin};
+  return {toL, toW, tR, distEdge, BLc, ET, DOORS, s0, s1, smid, g, mods, facade, ship, state: () => ({pass, cleared, sit: !!sitK, fx: !!fx}), act: i => IA[i] && IA[i].act(), IA, DIA, toDeck, offShip, openCheckin};
 }
