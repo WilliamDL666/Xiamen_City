@@ -71,7 +71,7 @@ export function finishBody(m,c){
   const {put,block,finish}=batch(shell);
   const hasPipe=energyProfile(c).type==='fuel'&&!['pickup','van','offroad','benz_g'].includes(c.id);
   // 后裙蜂窝散热口、亮边和内凹双出排气管。
-  if(hasPipe){
+  if(hasPipe&&!m.axleSpan){
     const z=rear+.145,h=low+.089;
     for(const side of [-1,1]){
       const x=side*width*.60;
@@ -84,7 +84,7 @@ export function finishBody(m,c){
       }
     }
   }
-  if(sport){
+  if(sport&&!m.axleSpan){
     apron(put,trim,width,rear,low+.024,-1,.38,.071,-.067);
     for(let n=-2;n<=2;n++)block(trim,.155*n,low+.012,rear+.111,.022,.096,.23);
     apron(put,trim,width,front,low+.035,1,.42,.068,-.025);
@@ -97,7 +97,7 @@ export function finishBody(m,c){
   }});
   const anchors={width,front,rear,axF,axB,low,radius,group,mats,roof:bounds(m,/^c_roof$/)};
   sets.set(root,anchors);
-  if(hasPipe)m.exhaust={x:width*.60,y:low+.085,z:rear+.06};
+  if(hasPipe&&!m.axleSpan)m.exhaust={x:width*.60,y:low+.085,z:rear+.06};
 }
 export function rebuildKit(m,k){
   const root=m.group,A=sets.get(root);

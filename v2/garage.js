@@ -11,6 +11,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 import {cityRace} from './city_race.js?v=974';
+import {coachwork} from './vehicle_coachwork.js?v=974';
 import {finishBody} from './car_bodykit.js?v=974';
 export function makeGarage(ctx, api) {
   const {THREE, scene, ground} = ctx, drive = api.drive, W = ctx.wallet;
@@ -40,7 +41,7 @@ export function makeGarage(ctx, api) {
     {id: 'evsedan', n: '新能源轿跑', sub: '溜背纯电轿跑：加速最快，辅助驾驶撞车扣分 ×0.7，网约车 +10%', color: '#9cc3da', price: 3300, len: 4.8, glb: 'car_evsedan', glbV: 22, files: ['sedan'], fx: {fare: 1.1, crash: .7}, st: {MAX: 36, ACC: 13.5, BRK: 20, steer: 1.05}},
     {id: 'exec', n: '行政轿车', sub: '黑色行政轿车：商务单车费 ×1.5，但招手的人少', color: '#1e2124', price: 3800, len: 5.1, glb: 'car_exec', glbV: 22, files: ['sedan'], fx: {fare: 1.5, hail: 2}, st: {MAX: 33, ACC: 9, BRK: 18, steer: .9}},
     // 玩法设计 12-03（总策划：S 级行政车定位、比行政轿车稍强；G 级硬派越野、比硬派越野再强一点）：生图建模的真车模，四扇门都能开、有 cam_driver
-    {id: 'benz_s', n: '奔驰 S 级', sub: '曜岩黑豪华轿车：老板专车，网约车车费 ×1.6、招手的人比行政轿车多，坐得稳撞车扣分 ×0.8', color: '#141518', price: 5000, len: 5.29, glb: 'car_benz_s', glbV: 22, files: ['sedan'], fx: {fare: 1.6, hail: 3, crash: .8}, st: {MAX: 35, ACC: 10, BRK: 19, steer: .92}},
+    {id: 'benz_s', n: '迈巴赫 S 级', sub: '奔驰 · 海夜蓝与铂银双色长轴轿车：老板专车，网约车车费 ×1.6、招手的人比行政轿车多，坐得稳撞车扣分 ×0.8', color: '#192c46', price: 5000, len: 5.48, glb: 'car_benz_s', glbV: 22, files: ['sedan'], fx: {fare: 1.6, hail: 3, crash: .8}, st: {MAX: 35, ACC: 10, BRK: 19, steer: .92}},
     {id: 'benz_g', n: '奔驰 G 级', sub: '石墨灰方盒子越野：路边矮街具直接压过去、撞车扣分 ×0.4，外卖 +15%，比硬派越野快', color: '#4a4d52', price: 4800, len: 4.82, glb: 'car_benz_g', glbV: 22, files: ['suv'], fx: {sturdy: true, crash: .4, food: 1.15}, st: {MAX: 31, ACC: 9, BRK: 17, steer: .88}},
     // 生图建模（汽车第三批，2026-11-30）：车库新车 11 款，模型 assets/cars/<glb>.glb（带内饰 / 方向盘 / eye）；价格、性能先照同类车占位，玩法设计再定；moto：两轮摩托（现在还按小车开，玩法设计接摩托手感）（模型）
     ...MORE_CARS,
@@ -161,9 +162,10 @@ export function makeGarage(ctx, api) {
     }
     detailVehicleDoors(THREE, m, c);
     if (energyProfile(c).type === 'electric') addElectricBadge(THREE, m.group, c.len || 1.7);
+    coachwork(m,c);
     plates.installPlayer(m,c);
     const b = new THREE.Box3().setFromObject(m.group), sz = b.getSize(new THREE.Vector3());
-    m.hl = sz.z / 2 - .1; m.hw = sz.x / 2 - .06; m.wb = sz.z * .6; m.h = sz.y;
+    m.hl = sz.z / 2 - .1; m.hw = sz.x / 2 - .06; m.wb = m.axleSpan || sz.z * .6; m.h = sz.y;
     m.siren = (() => {let s = null; m.group.traverse(o => {if (o.userData.siren) s = o.userData.siren;}); return s;})();
     m.vehicleId = c.id;
     finishBody(m,c);return isolated?m:(cache[id] = m);

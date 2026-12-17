@@ -22,7 +22,7 @@ vec3 seasideCoat(vec3 base, vec3 paint, vec3 n, vec3 eye, vec3 coach, float part
   float band=1.-smoothstep(.021,.058,abs(h-.49-u*.25));
   float ribbon=1.-smoothstep(.005,.018,abs(h-.61-u*.25));
   float flare=1.-smoothstep(.04,.086,abs(u-.34+.26*h));
-  float flash=band*.93+ribbon*.51+flare*.26;
+  float flash=band*.63+ribbon*.36+flare*.25;
   vec3 result=base;
   if(part<1.5){
     // 基色和改漆保持主导，暗面偏冷，亮面有暖边。侧面折角给车门划出腰线。
@@ -35,7 +35,13 @@ vec3 seasideCoat(vec3 base, vec3 paint, vec3 n, vec3 eye, vec3 coach, float part
     float value=.32+.28*split+.12*sky+.21*skyline+.18*smoothstep(-.12,.34,up);
     vec3 tintBase=coat*value*mix(1.,.48,dusk)*tint;
     vec3 sheen=ice*(.008+.045*skyline+.125*flash+.24*rim)+peach*(edge*.102+.042*flare);
-    vec3 outCol=mix(base,tintBase,.49)+sheen*(.66+.45*rim)+coat*flash*.17;
+    // 高光在肩线聚集，车门中段保留路面暗反射，深色车不压成一块黑。
+    float shoulder=smoothstep(.03,.15,up)*(1.-smoothstep(.3,.63,up));
+    float gloss=.43+.38*rim+.23*shoulder;
+    vec3 outCol=mix(base,tintBase,.52)+sheen*gloss+coat*flash*.18;
+    outCol+=ice*(.077*shoulder+.010)*(1.-.32*dusk);
+    outCol+=peach*(.05+.06*dusk)*(1.-smoothstep(.01,.049,abs(h+.176)));
+    outCol*=.92+.08*split;
     outCol=mix(outCol,outCol*vec3(.39,.48,.66),low*.88);
     outCol*=.85+.15*smoothstep(.0,.07,waist);
     outCol+=crease*(coat*.11+ice*.063);
@@ -51,15 +57,15 @@ vec3 seasideCoat(vec3 base, vec3 paint, vec3 n, vec3 eye, vec3 coach, float part
     float cut=smoothstep(-.6,-.55,h)+smoothstep(.13,.19,h);
     result=base*.37+paint*(.09+.12*cut)+ice*(.043+.11*cut+.24*flash)+peach*edge*.21;
   }else if(part<3.5){
-    vec3 sea=mix(vec3(.008,.041,.10),vec3(.023,.119,.29),sky);
-    sea=mix(sea,vec3(.045,.15,.34),skyline)*mix(1.,.34,dusk);
+    vec3 sea=mix(vec3(.004,.009,.016),vec3(.011,.039,.062),sky);
+    sea=mix(sea,vec3(.032,.078,.132),skyline)*mix(1.,.34,dusk);
     float tower=(sky-skyline)*(.62+.35*step(.45,fract(1.7*cell)));
     float dash=step(.57,fract(43.*h))*step(.4,fract(133.*u));
     vec3 lights=peach*tower*dash*dusk*.31;
     float slope=coach.x+.55*coach.z+coach.y*.83+.085*u;
     float shine=.064*(1.-smoothstep(.095,.11,abs(slope-2.05)))+.083*(1.-smoothstep(.022,.037,abs(slope-2.239)));
     float top=smoothstep(.83,1.45,coach.y);
-    result=sea*(.72+.32*top)+base*.067+ice*(.085*rim+.18*flash+.05*edge+shine)+lights;
+    result=sea*(.72+.32*top)+base*.078+ice*(.093*rim+.15*flash+.043*edge+shine*.66)+lights;
   }else if(part<5.5){
     float side=light.y*coach.x;
     float phase=abs(light.y);
@@ -70,7 +76,7 @@ vec3 seasideCoat(vec3 base, vec3 paint, vec3 n, vec3 eye, vec3 coach, float part
     result=mix(base*.56+col*lens,vec3(2.6,.49,.017),blink);
   }else if(part<7.5)result=base*.67+ice*(.016+.039*sky+.076*flash);
   else if(part<8.5){
-    result=base*.36+vec3(.017,.021,.032)*(.32+.53*sky+.32*rim+.19*edge);
+    result=base*.30+vec3(.014,.016,.023)*(.25+.51*sky+.33*rim+.14*edge);
   }else if(part>9.5){
     float width=abs(coach.x);
     float strip=1.-smoothstep(.062,.11,abs(coach.y-.785));

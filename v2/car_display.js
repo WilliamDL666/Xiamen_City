@@ -57,6 +57,7 @@ export function makeDisplay(ctx) {
     const base=new T.Vector3(eye.x,eye.y+lift,eye.z+shift);
     const shifted=/retro|wedge|lambo|hothatch|sport/.test(id);
     g.position.copy(base).add(new T.Vector3(shifted?-.238:-.206,shifted?-.122:-.132,.363));
+    if(id==='lambo')g.position.y+=.044; // 避开低位方向盘一侧的仪表罩
     g.scale.setScalar(shifted?.56:.625);
     g.rotation.order='YXZ';g.rotation.set(-.10,Math.PI-.23,0);
     const shelf=new T.Group(),start=new T.Vector3(-.288,-.176,.435);

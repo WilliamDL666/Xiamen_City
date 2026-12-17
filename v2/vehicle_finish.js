@@ -192,7 +192,7 @@ export function vehicleFinish(ctx) {
       const prev=mat.onBeforeCompile,key=mat.customProgramCacheKey();
       mat.onBeforeCompile=function(s,r) {
         prev.call(this,s,r);
-        Object.assign(s.uniforms,state,{uHub:{value:radius},uCarPart:{value:type},uRoof:{value:+(mat.name==='c_roof')}});
+        Object.assign(s.uniforms,state,{uBicolour:{value:+!!m.bicolour},uHub:{value:radius},uCarPart:{value:type},uRoof:{value:+(mat.name==='c_roof')}});
         if(!lamp)s.vertexShader=(anchored?'attribute vec3 aCoach;':'')+'varying vec3 vCoach;varying vec2 vAutoXZ;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vAutoXZ=position.xy;vCoach='+(anchored?'aCoach':'position')+';');
         if(lamp)s.vertexShader='attribute vec2 aLens; varying vec2 vLens;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vLens=aLens;');
         s.fragmentShader='uniform vec4 uFinish; uniform float uRoof; uniform sampler2D uRoadSky;uniform vec3 uCarSun;uniform float uRoadTime,uCarNight,uCarPart,uCarBrake,uCarFlash,uCarWet;\n'+
@@ -200,8 +200,21 @@ export function vehicleFinish(ctx) {
           s.fragmentShader.replace('#include <opaque_fragment>',(lamp?LAMP:COAT)+'\n#include <opaque_fragment>');
         if(!illustrated)return;
         if(lamp)s.vertexShader='attribute vec3 aCoach; varying vec3 vCoach;\n'+s.vertexShader.replace('vLens=aLens;', 'vLens=aLens;vCoach=aCoach;');
-        s.fragmentShader='uniform float uHub,uFlow;\n'+(lamp?'varying vec3 vCoach;\n':'')+s.fragmentShader.replace('void main() {',ink+'\nvoid main() {').replace('#include <opaque_fragment>',`
-          vec3 colour=seasideCoat(outgoingLight,diffuseColor.rgb,normal,normalize(vViewPosition),vCoach,uCarPart,uCarNight,vec4(uCarBrake,uFlow,0.,0.));
+        s.fragmentShader='uniform float uBicolour,uHub,uFlow;\n'+(lamp?'varying vec3 vCoach;\n':'')+s.fragmentShader.replace('void main() {',ink+'\nvoid main() {').replace('#include <opaque_fragment>',`
+          // 长轴轿车的分色沿肩线穿过四扇门。车门打开、车辆转向时仍和原钣金对齐。
+          vec3 finishPaint=diffuseColor.rgb;
+          if(uBicolour>.5 && uCarPart==1. && uFinish.x<.5 && uFinish.y<.5 && uFinish.w<.5){
+            float sill=vCoach.y-.933+.027*vCoach.z+.012*max(vCoach.z,0.)*max(vCoach.z,0.);
+            float edge=max(.001,fwidth(sill));
+            float upper=smoothstep(-edge,edge,sill);
+            float pin=1.-smoothstep(.0025,.0025+edge,abs(sill+.014));
+            vec3 silver=vec3(.52,.55,.59);
+            float lightness=clamp((outgoingLight.g+.003)/(finishPaint.g+.003),.42,1.48);
+            finishPaint=mix(finishPaint,silver,upper);
+            outgoingLight=mix(outgoingLight,silver*lightness,upper);
+            outgoingLight+=pin*vec3(.59,.49,.34);
+          }
+          vec3 colour=seasideCoat(outgoingLight,finishPaint,normal,normalize(vViewPosition),vCoach,uCarPart,uCarNight,vec4(uCarBrake,uFlow,0.,0.));
           if(uHub>.01){
             // 轮心局部坐标跟随滚动。抛光外圈、深色轴帽、拉丝轮胎边缘。
             float r=length(vCoach.yz)/uHub;
