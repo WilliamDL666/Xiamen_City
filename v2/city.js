@@ -13,6 +13,7 @@ import {islandLot,recede,blockTint,cornice,roofCourt} from './island_blocks.js?v
 import {profile,roofline} from './roof_profiles.js?v=975';
 import {installFlowerStreets,crownForks} from './island_bloom.js?v=975';
 import {streetDetail} from './street_detail.js?v=975';
+import {pix} from './freepix.js?v=975';
 import {jianyeLot,addJianye} from './jianyelu.js?v=975';
 import {paintSurface, paintLevel} from './anime.js?v=975';
 // 城市：按 256 米一块读数据，造地形（路面/人行道/绿地画进地块贴图）、楼（自动立面）、标线、斑马线、树、路灯
@@ -360,6 +361,9 @@ float SD=floor(vTint.a*997.+.5);
     const mkArr = (data, S, srgb) => {const t = new THREE.DataArrayTexture(data, S, S, NL); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = MAXANI; t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;};
     const tCol = mkArr(col, CS, true), tMsk = mkArr(msk, MS, false);
+    // 地编 12-17 省内存：原稿画布合成完就没人再看了（昼夜、沙盘都在着色器里算），只留 old[0] 的色图给 landmarks.js 补骑楼山墙；约 270 MB，?keepfacade 不放
+    if (pix.on && !/[?&]keepfacade\b/.test(location.search)) {const keep = MATS.old[0].userData.F.map; let mb = 0; for (const m of LAYERS) for (const k of ['map', 'mask']) {const t = m.userData.F[k], c = t.image; if (t === keep || c.width < 2) continue; mb += c.width * c.height * 4 / 1048576; c.width = c.height = 1;}
+      for (const c of [cc, mc]) c.width = c.height = 1; pix.list['立面原稿'] = Math.round(mb);}
     const O = LAYERS.map(m => m.userData.opt), Fs = LAYERS.map(m => m.userData.F);
     const arr = f => O.map(f);
     const mat = new THREE.MeshStandardMaterial({roughness: .85, metalness: 0, envMapIntensity: .8});
