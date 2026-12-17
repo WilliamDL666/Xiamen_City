@@ -168,7 +168,8 @@ body.xdrive #stSkip{bottom:172px!important}#stSkip{position:fixed;right:18px;bot
   // ---------------- 去哪儿、下一步怎么做 ----------------
   const SPOT_EV = {outfit: '世茂海峡大厦', home_buy: '沙坡尾'};
   function person(k) {                                                           // 现成的人在哪：林阿姨、阿琴（gifts.js），阿财伯（任务点 / 交易行），其余自己摆
-    const n = ctx.gifts?.NPC?.find(o => o.id === k && o.av); if (n) return {x: n.x, z: n.z, y: n.y, n: n.n};
+    const n = (k === 'lin' || k === 'qin') && ctx.gifts?.NPC?.find(o => o.id === k && o.av);   // 只认这两位：gifts.js 的 zhou 是索道站小周，不是 SM 的周姐
+    if (n) return {x: n.x, z: n.z, y: n.y, n: n.n};
     if (k === 'lin' || k === 'qin') {const s = ctx.spots?.find(o => o.name === (k === 'lin' ? '轮渡码头 · 林阿姨' : '龙头路 · 阿琴')); if (s) return {x: s.x, z: s.z, n: who(k).n};}
     if (k === 'cai') {const w = ctx.spots?.find(o => o.name === '八市货栈'); if (w) return {x: w.x, z: w.z, n: '阿财伯', shown: true};   // 交易行的掌柜就是他，白天晚上都在
       const p = ctx.taskpoints?.list?.find(o => o.npc?.n === '阿财伯'); if (p) return {x: p.hx, z: p.hz, n: '阿财伯', shown: !!(p.giver && p.giver.visible && p.giver.parent)};}
