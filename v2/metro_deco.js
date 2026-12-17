@@ -5,6 +5,7 @@
 //   原来的候车座椅藏掉换新的；其余是在原物外面包一层（柱子、闸机、售票机、屏蔽门框）或盖一层（地面、墙、吊顶）
 // 每站一套主题：山墙符号（金木水火土）+ 主题色，用在站名墙的山墙顶、站厅主题墙、座椅靠背
 // 绘制：每站约 14 次（按材质合并 + 一张文字/广告图集）；贴图（地砖、工字砖、吊顶板、盲道）8 站共用
+import {bayFinish} from './metro_bay.js?v=975';
 import {freePix} from './freepix.js?v=975';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -19,6 +20,93 @@ export function makeMetroDeco(ctx) {
     '镇海路': {el: '火', c: '#a83c2c', sub: '骑楼老街'}, '中山公园': {el: '木', c: '#367d4c', sub: '公园绿荫'}, '将军祠': {el: '金', c: '#a87d2a', sub: '古祠新韵'},
     '文灶': {el: '土', c: '#97683a', sub: '老城烟火'}, '湖滨东路': {el: '水', c: '#2a7aa0', sub: '筼筜湖畔'}, '莲坂': {el: '金', c: '#b5576f', sub: '莲开坂上'},
     '莲花路口': {el: '水', c: '#71539a', sub: '莲花盛放'}, '吕厝': {el: '土', c: '#285f92', sub: '海风入厝'}};
+  if(bayFinish)Object.assign(THEME,{
+    '乌石浦':{el:'火',c:'#b4553b',sub:'鹭岛艺彩'},
+    '塘边':{el:'水',c:'#277388',sub:'塘畔新绿'},
+    '火炬园':{el:'火',c:'#ba5533',sub:'火炬之光'},
+    '殿前':{el:'土',c:'#9b6934',sub:'古厝剪影'},
+    '高崎':{el:'水',c:'#216e91',sub:'海堤启航'},
+    '集美学村':{el:'木',c:'#a54131',sub:'嘉庚风华'},
+    '园博苑':{el:'木',c:'#28786a',sub:'花园水岸'},
+    '杏林村':{el:'土',c:'#ab6541',sub:'杏林春暖'},
+    '杏锦路':{el:'金',c:'#a57639',sub:'锦绣杏林'},
+    '官任':{el:'水',c:'#286f77',sub:'杏林湾畔'},
+    '诚毅广场':{el:'火',c:'#ae3e32',sub:'学村文脉'},
+    '集美软件园':{el:'金',c:'#55658a',sub:'智慧新城'},
+    '集美大道':{el:'木',c:'#37724e',sub:'林荫大道'},
+    '天水路':{el:'水',c:'#287c9b',sub:'天水一色'},
+    '厦门北站':{el:'金',c:'#96623f',sub:'闽南门户'},
+    '岩内':{el:'土',c:'#965d51',sub:'山海相逢'}
+  });
+  // 站厅画幅的左右两翼，与站牌一起进入原有图集，无新增绘制。
+  function stationPrint(q,t,idx){
+    const pi=Math.PI;
+    const rect=(x,y,w,h,c)=>{q.fillStyle=c;q.fillRect(x,y,w,h)};
+    const disk=(x,y,r,c)=>{q.beginPath();q.arc(x,y,r,0,2*pi);q.fillStyle=c;q.fill()};
+    const poly=(pts,c)=>{
+      q.beginPath();for(const [x,y] of pts)q.lineTo(x,y);q.closePath();q.fillStyle=c;q.fill();
+    };
+    for(const side of [-1,1]){
+      q.save();q.translate(side>0?1190:22,36);q.beginPath();q.rect(0,0,324,434);q.clip();
+      const sky=q.createLinearGradient(0,14,0,287);
+      sky.addColorStop(0,'#5798af');sky.addColorStop(.83,'#fff0bf');sky.addColorStop(1,'#ffe3aa');
+      rect(0,0,324,434,sky);disk(144+52*side,103,39,'#ffbc5f');
+      const n=idx*2+(side>0?1:0);
+      for(let row=0;row<3;row++){
+        const ridge=[[0,318],[0,182]];
+        for(let x=0;x<=340;x+=17)ridge.push([x,198+29*row+20*Math.sin(n+x*.021+row)+15*Math.sin(x*.037+row)]);
+        ridge.push([324,318]);poly(ridge,['#88aeaa','#5d9391','#316269'][row]);
+      }
+      rect(0,304,324,130,'#307991');
+      for(let j=0;j<23;j++)rect((n*71+j*113)%310,310+j*5,17+j%7*6,3,j%2?'#89cacc':'#4f9bac');
+      if(side<0 && [12,13,14,17,21,23].includes(idx)){
+        for(let k=0;k<2;k++){
+          const x=108+120*k,y=370-46*k,r=1-k*.38;
+          q.save();q.translate(x,y);q.scale(r,r);
+          rect(0,-147,4,146,'#643b29');
+          poly([[0,-144],[-76,-16],[0,-22]],'#ffefd0');
+          poly([[8,-121],[72,-19],[9,-25]],'#e87442');
+          poly([[-90,-12],[82,-12],[56,5],[-67,5]],'#642f2d');
+          rect(-80,-10,150,4,'#fed786');q.restore();
+        }
+      }else if([0,2,3,11,13,15,18,22].includes(idx)){
+        for(let j=0;j<3;j++){
+          const x=14+j*98,y=j===1?122+idx%3*19:208;
+          rect(x,y,101,316-y,'#b04330');
+          for(let a=0;a<3;a++)for(let b=y+16;b<304;b+=37){
+            rect(x+12+a*27,b,19,26,'#ffdfae');rect(x+15+a*27,b+3,13,23,'#204559');
+          }
+          poly([[x-11,y-38],[x+8,y-27],[x+94,y-27],[x+111,y-38],[x+100,y],[x,y]],j===1?'#265f5b':'#e37338');
+          rect(x-5,y,110,8,'#ffecbc');
+        }
+      }else if(t.el==='木'||idx===1){
+        for(let j=0;j<11;j++){
+          const x=16+j*29,y=200+45*Math.sin(n+j*.7);
+          rect(x-3,y,7,316-y,'#67482e');
+          disk(x,y,26,j%3?'#215d50':'#d96455');disk(x+7,y-15,22,j%3?'#609556':'#f18c78');
+        }
+      }else{
+        for(let i=0;i<10;i++){
+          const x=2+i*33,y=114+(n*41+i*57)%146;
+          rect(x,y,32,317-y,i%3?'#edd6ac':'#467281');rect(x,y,6,317-y,t.c);
+          for(let j=y+7;j<303;j+=14)rect(x+11,j,18,7,i%3?'#4b7883':'#ffdc9c');
+        }
+      }
+      if(side>0){
+        for(let x=11;x<324;x+=68)rect(x,326,8,54,'#e2cda1');
+        rect(0,314,324,15,'#fff0c5');
+        const left=(n*21)%100;
+        rect(left,289,183,24,'#ede7d6');rect(left,308,183,4,'#f47721');
+        for(let j=0;j<11;j++)rect(left+7+16*j,294,12,9,'#233d53');
+      }
+      for(let k=0;k<3;k++){
+        const x=57+k*38,y=105-21*Math.sin(n+k);
+        poly([[x-14,y-4],[x,y],[x+12,y-8],[x,y+5]],'#fffcec');
+      }
+      q.lineWidth=9;q.strokeStyle='#f0d6a1';q.strokeRect(0,0,324,434);
+      q.restore();
+    }
+  }
   const FONT = '"Microsoft YaHei","PingFang SC",sans-serif', KAI = '"STKaiti","KaiTi","楷体","SimKai",serif';
   const rnd = (() => {let s = 20261130; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);})();
 
@@ -67,7 +155,7 @@ export function makeMetroDeco(ctx) {
   const ADS = [   // 游戏里的广告位（虚构，不用真实品牌）
     {t: '鹭岛沙茶面', s: '一碗老厦门的味道', bg: '#b8412f', fg: '#fff4e0', dec: '#e8a04a'}, {t: '鼓浪屿音乐季', s: '钢琴码头 · 每周末开唱', bg: '#2f5d8a', fg: '#ffffff', dec: '#7fb2e5'},
     {t: '环岛路骑行', s: '海风 · 木栈道 · 30 公里', bg: '#2e8f73', fg: '#ffffff', dec: '#9fe0c4'}, {t: '街口海蛎煎', s: '外酥里嫩 · 三十年老灶', bg: '#e0a030', fg: '#3a2a10', dec: '#fff0b8'},
-    {t: '白鹭文化周', s: '城市的白色翅膀', bg: '#f2efe8', fg: '#2b3a4a', dec: '#c9d6e2'}, {t: '乘地铁 · 游厦门', s: '1 号线岛内 8 站 · 跨海到集美', bg: LINE, fg: '#ffffff', dec: '#ffd2a8'}];
+    {t: '白鹭文化周', s: '城市的白色翅膀', bg: '#f2efe8', fg: '#2b3a4a', dec: '#c9d6e2'}, {t: '乘地铁 · 游厦门', s: '1 号线 · 高崎至集美学村', bg: LINE, fg: '#ffffff', dec: '#ffd2a8'}];
   const drawAd = (A, W, H) => q => {q.fillStyle = A.bg; q.fillRect(0, 0, W, H); q.fillStyle = A.dec; q.globalAlpha = .55; q.beginPath(); q.arc(W * .86, H * .2, H * .55, 0, 7); q.fill(); q.beginPath(); q.arc(W * .08, H * 1.05, H * .4, 0, 7); q.fill(); q.globalAlpha = 1;
     q.textAlign = 'left'; q.textBaseline = 'middle'; txt(q, A.t, W * .08, H * .42, H * .24, A.fg, 'bold', W * .84); txt(q, A.s, W * .08, H * .7, H * .1, A.fg, '', W * .84);
     q.fillStyle = 'rgba(0,0,0,.25)'; q.fillRect(W - 92, H - 40, 80, 28); q.fillStyle = '#fff'; q.font = `20px ${FONT}`; q.textAlign = 'center'; q.fillText('广告', W - 52, H - 25);};
@@ -80,6 +168,7 @@ export function makeMetroDeco(ctx) {
     const link=transfer ? '换乘 '+transfer.no+' 号线' : '进站乘车';
     const T = THEME[st.name] || {el: '金', c: LINE, sub: st.no===2?'鹭岛海韵':'鹭翔花城'}, ACC = accent(T.c);
     const idx = st.idx, ALL = line.stations, prev = ALL[idx - 1], next = ALL[idx + 1];
+    const terminus = side => ALL[side<0?ALL.length-1:0].name;
     const grp = new THREE.Group(); grp.name = 'metroDeco'; st.grp.add(grp);
     // 屏蔽门玻璃（固定面板和门扇共用 metro.js 的 M.glass）调清：原来 #cfe6ee、不透明度 0.32，三层叠起来发白；改成更淡更透，看得见后面的车窗和车身
     for (const o of st.grp.children) if (o.isInstancedMesh && o.geometry.parameters && o.geometry.parameters.depth === .96 && o.material.transparent && !o.material.userData.psdClear) {
@@ -124,11 +213,29 @@ export function makeMetroDeco(ctx) {
     // 屏蔽门：白色门楣盖住原来的深色门楣，底边一道线路橙；每樘门上方一块门头屏（站名 + 去向）；门洞两边黑色门框 + 顶上横框
     for (const sg of [-1, 1]) {const v = sg * PW, f = v - sg * .08;
       B(M.white, f - .015, f + .015, y0 + 2.3, y0 + 2.8, -PL, PL); B(M.line, f - sg * .02 - .006, f - sg * .02 + .006, y0 + 2.3, y0 + 2.35, -PL, PL); B(M.dark, v - sg * .05, v + sg * .16, y0 + 2.8, y0 + 2.86, -PL, PL);
-      const side = st.tracks.find(t => t.side === sg), toward = side ? side.toward.replace(/（.*）/, '') : '';
+      const side = st.tracks.find(t => t.side === sg), toward = bayFinish ? terminus(sg) : side ? side.toward.replace(/（.*）/, '') : '';
+      if (bayFinish) {
+        // 厝顶下的红砖门楣与进站指示，全部并入原有站台批次。
+        B(M.dark,f-.042,f+.042,y0+2.86,y0+3.135,-PL,PL);
+        B(ACC,f-sg*.065-.021,f-sg*.065+.021,y0+2.926,y0+3.133,-PL,PL);
+        B(M.light,f-sg*.078-.014,f-sg*.078+.014,y0+2.88,y0+2.904,-PL,PL);
+        for (let u=-PL+1.2;u<PL;u+=2.4) {
+          B(M.steel,f-.095,f+.04,y0+2.936,y0+3.135,u-.034,u+.034);
+          B(M.light,f-sg*.109-.007,f-sg*.109+.007,y0+3.066,y0+3.10,u-.21,u+.21);
+        }
+      }
       const R = reg(512, 128, q => {q.fillStyle = '#f6f4ef'; q.fillRect(0, 0, 512, 128); logo(q, 46, 64, 30); q.fillStyle = '#16181a'; q.fillRect(96, 22, 320, 84);
         q.textAlign = 'center'; q.textBaseline = 'middle'; txt(q, '往 ' + toward, 256, 52, 34, '#ff8a2a', 'bold', 300); txt(q, st.name + ' · 屏蔽门', 256, 88, 20, '#ffcf9a', '', 300); txt(q, badge, 466, 64, 40, LINE);});
       for (let c = 0; c < TR.cars; c++) {const cu0 = -TR.len / 2 + CARL * (c + .5); for (const du of DOOR_U) {const cu = cu0 + du, d0 = cu - 1, d1 = cu + 1;
-        SQ(R, {v: f - sg * .02, y: y0 + 2.57, u: cu, w: 1.5, h: .375, ry: sg > 0 ? -Math.PI / 2 : Math.PI / 2});
+        if(bayFinish) {
+          for(const s of [-1,1]){
+            B(M.steel,v-.079,v+.075,y0+.08,y0+2.32,cu+s*1.079-.046,cu+s*1.079+.046);
+            B(M.blue,f-sg*.037-.011,f-sg*.037+.011,y0+2.205,y0+2.233,cu+s*.916-.062,cu+s*.916+.062);
+            B(M.line,f-sg*.037-.011,f-sg*.037+.011,y0+.045,y0+.111,cu+s*1.076-.036,cu+s*1.076+.036);
+          }
+          B(M.granite,f-sg*.023-.013,f-sg*.023+.013,y0+2.354,y0+2.78,cu-.842,cu+.842);
+        }
+        SQ(R, {v: f - sg * (bayFinish?.041:.02), y: y0 + 2.57, u: cu, w: 1.5, h: .375, ry: sg > 0 ? -Math.PI / 2 : Math.PI / 2});
         B(M.dark, v - .07, v + .07, y0, y0 + 2.3, d0 - .1, d0 + .01); B(M.dark, v - .07, v + .07, y0, y0 + 2.3, d1 - .01, d1 + .1); B(M.dark, v - .07, v + .07, y0 + 2.2, y0 + 2.3, d0 - .1, d1 + .1);
         B(M.granite, v - sg * .9, v - sg * .1, y0 + .006, y0 + .011, d0 + .05, d1 - .05);}}}   // 门前深色石材（候车区）
     // 屏蔽门固定玻璃（返修 2026-12-01）：开门时两扇门扇滑到固定面板后面，三层浅色玻璃叠在白车身前面整块发白——
@@ -150,7 +257,7 @@ export function makeMetroDeco(ctx) {
         q.fillStyle = '#f3e9d6'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.font = `bold 34px ${KAI}`; q.fillText(T.el, 512, 66);
         q.fillStyle = T.c; q.fillRect(0, 80, 1024, 240); q.fillStyle = '#f7f3ea'; q.fillRect(10, 90, 1004, 220); q.fillStyle = '#a3412f'; q.fillRect(10, 290, 1004, 20);
         logo(q, 92, 190, 54); q.textAlign = 'center'; q.textBaseline = 'middle'; txt(q, st.name, 500, 172, 136, '#1b1b1d', 'bold', 600, KAI); txt(q, st.en, 500, 266, 34, '#4a4f55', '', 600);
-        q.textAlign = 'right'; txt(q, nx ? '下一站' : (sg < 0 && st.no===1 ? '往乌石浦' : '终点站'), 990, 160, 28, '#6a6f75', '', 200); if (nx) txt(q, nx.name + ' ▸', 990, 210, 40, T.c, 'bold', 210);});
+        q.textAlign = 'right'; txt(q, nx ? '下一站' : '终点站', 990, 160, 28, '#6a6f75', '', 200); if (nx) txt(q, nx.name + ' ▸', 990, 210, 40, T.c, 'bold', 210);});
       for (const u of [-36, -12, 12, 36]) {SQ(R, {v: sg * (HALL_W - .09), y: y0 + 4.4, u, w: 5.12, h: 1.6, ry: sg > 0 ? -Math.PI / 2 : Math.PI / 2}); B(M.dark, sg * (HALL_W - .08), sg * (HALL_W - .06), y0 + 3.57, y0 + 4.83, u - 2.6, u + 2.6);}}
     // 广告灯箱：站名墙之间（黑框 + 发光画面）
     {let k = idx; for (const sg of [-1, 1]) for (const u of [-48, -24, 0, 24, 48]) {const A = ADS[k++ % ADS.length], R = reg(512, 288, drawAd(A, 512, 288));
@@ -160,7 +267,7 @@ export function makeMetroDeco(ctx) {
         for (const lu of [-1.15, 0, 1.15]) B(M.dark, v - .2, v + .2, y0, y0 + .4, u + lu - .04, u + lu + .04);}
       B(ACC, -.03, .03, y0 + .52, y0 + .9, u - 1.36, u + 1.36); for (const e of [-1, 1]) B(M.dark, -.05, .05, y0, y0 + .95, u + e * 1.38 - .04, u + e * 1.38 + .04); B(M.red, -.05, .05, y0 + .9, y0 + .95, u - 1.42, u + 1.42);}
     // 乘客信息屏（吊挂，两面）：往哪、下一班几分钟
-    for (const sg of [-1, 1]) {const tk = st.tracks.find(t => t.side === sg), to = tk ? tk.toward.replace(/（.*）/, '') : '';
+    for (const sg of [-1, 1]) {const tk = st.tracks.find(t => t.side === sg), to = bayFinish ? terminus(sg) : tk ? tk.toward.replace(/（.*）/, '') : '';
       const R = reg(512, 256, q => {q.fillStyle = '#0d1a2e'; q.fillRect(0, 0, 512, 256); q.fillStyle = LINE; q.fillRect(0, 0, 512, 44); q.textAlign = 'left'; q.textBaseline = 'middle'; txt(q, badge+' 号线 · 往 ' + to, 18, 23, 26, '#ffffff', 'bold', 470);
         txt(q, '站台', 24, 100, 34, '#9fd0ff', ''); q.textAlign = 'right'; txt(q, (sg<0?'1':'2')+' 站台', 488, 100, 54, '#ffd23a'); q.textAlign = 'left'; txt(q, '换乘', 24, 170, 30, '#9fd0ff', ''); q.textAlign = 'right'; txt(q, (transfer?transfer.no+' 号线':'—'), 488, 170, 40, '#ffffff');
         q.textAlign = 'center'; txt(q, '列车进站时请勿越过黄色安全线', 256, 228, 20, '#7f93ad', '');});
@@ -186,6 +293,7 @@ export function makeMetroDeco(ctx) {
       WALLQ(M.panel, v, c0 + .2, top, u0, CU, 1.5, 1); B(M.granite, v - .03, v + .03, c0, c0 + .2, -CU, CU);
       for (const [a, b] of [[-CU, holes[0][0]], [holes[0][1], CU]]) B(M.line, sg * (CW - .1), sg * (CW - .08), c0 + 2.6, c0 + 2.78, a, b);}
     {const R = reg(1536, 512, q => {q.clearRect(0, 0, 1536, 512);
+        if (bayFinish && st.no===1) stationPrint(q,T,idx);
         q.fillStyle = T.c; gable(q, T.el, 368, 40, 800, 150); q.fill(); q.fillStyle = T.c; q.fillRect(368, 170, 800, 300); q.fillStyle = '#f7f3ea'; q.fillRect(384, 186, 768, 268);
         q.strokeStyle = '#f3e9d6'; q.lineWidth = 6; gable(q, T.el, 400, 62, 736, 120); q.stroke();
         q.textAlign = 'center'; q.textBaseline = 'middle'; txt(q, st.name, 768, 290, 150, '#1b1b1d', 'bold', 700, KAI); txt(q, st.en, 768, 395, 40, '#4a4f55', '', 700);

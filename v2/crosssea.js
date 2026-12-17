@@ -7,6 +7,7 @@
 // 实景照片对照（地编-跨海段交接.md 有出处）：轨道桥在公路桥西侧、全线高架；海堤段公路和轨道之间是绿化带（三角梅）；
 //   车窗外一边是海、远处一道低平的长梁桥；集美学村站是全线唯一的地面站，站房嘉庚风格（米白墙、红砖壁柱、拱窗、红瓦坡顶）
 // 对外：makeSeaStage(ctx) → {LST, Z0, load(), build(P)}；build 同步返回 {g, sky}（和占位 mkStage 一样），数据没到时先建不靠数据的部分，到了再补
+import {bayFinish, inlet, campusWalls, bayLife, groves, bridgeLines} from './metro_bay.js?v=975';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const SEA_Z0 = -120, SEA_LST = 2150.3;   // 和 tools/v2/crosssea.py 输出的 Z0 / LST 一致（隧道口 → 集美学村站 2270 米）
@@ -55,9 +56,10 @@ export function makeSeaStage(ctx) {
     sky.renderOrder = -10; g.add(sky);
     // 海面：游戏里同一种水面着色器（生图建模调过的去冰感版本）；布景远离真实海岸，岸线贴图读不到，关掉岸边浪花、深浅水色拉近
     const seaMat = ctx.waterMat ? ctx.waterMat({deep: [.012, .075, .12], shallow: [.02, .11, .15], amp: .13, foam: 0}) : toy(new THREE.MeshStandardMaterial({color: '#2a6f86', roughness: .2}));
-    {const sea = add(new THREE.PlaneGeometry(22000, 22000).rotateX(-PI / 2), seaMat); sea.position.set(0, YS, LST / 2);}
+    {const sea = add(new THREE.PlaneGeometry(22000, 22000).rotateX(-PI / 2), bayFinish ? inlet(ctx,LST) : seaMat); sea.position.set(0, YS, LST / 2);}
     const M = {lit: litV(), glass: toy(new THREE.MeshStandardMaterial({color: '#9cc3d2', roughness: .15, metalness: .1, transparent: true, opacity: .28, depthWrite: false, side: THREE.DoubleSide})),
       glow: toy(new THREE.MeshBasicMaterial({vertexColors: true}))};
+    if (bayFinish) {const tick=bayLife(ctx,root,YS,GB,M);(ctx.onFrame=ctx.onFrame||[]).push(()=>{if(g.visible)tick();});}
     const LH = 2.6, GY = YS + LH, DY = YS + 3.0;                     // 陆地、海堤顶面
     const TOP = RAIL_S - .3, BOT = RAIL_S - 2.5;                      // 轨道梁顶（道床）、梁底
     const DYKE = [[-140, 245], [1045, LST + 70]];                      // 海堤：高崎一侧一小段 + 开口桥（245~1045）+ 集美一侧到岸（OSM 海堤路：桥 240~1049）
@@ -125,6 +127,7 @@ export function makeSeaStage(ctx) {
         b.quad([ROAD[0], y0, z], [ROAD[1], y0, z], [ROAD[1], y1, z + 10], [ROAD[0], y1, z + 10], '#5f6266');
         for (const x of ROAD) {b.quad([x, y0, z], [x, y0 - 1.6, z], [x, y1 - 1.6, z + 10], [x, y1, z + 10], '#c9c5bc'); b.quad([x, y0, z], [x, y0 + 1.1, z], [x, y1 + 1.1, z + 10], [x, y1, z + 10], '#dedbd3');}
         b.quad([ROAD[0], y0 - 1.6, z], [ROAD[1], y0 - 1.6, z], [ROAD[1], y1 - 1.6, z + 10], [ROAD[0], y1 - 1.6, z + 10], '#aaa69e');
+        if (bayFinish) bridgeLines(b,z,y0,y1);
         b.quad([-16.1, y0 + .05, z], [-15.9, y0 + .05, z], [-15.9, y1 + .05, z + 10], [-16.1, y1 + .05, z + 10], '#e8c547');}
       for (let z = 265; z < 1040; z += 40) {const y = RB(z); for (const x of [-22, -10]) b.box(x - .9, x + .9, YS - 2, y - 1.6, z - .9, z + .9, '#b8b4ab'); b.box(-25, -7, y - 2.6, y - 1.6, z - 1, z + 1, '#c4c0b7');}
       add(b.geo(), M.lit);
@@ -163,7 +166,33 @@ export function makeSeaStage(ctx) {
         b.obox(0, z + d * .5, 0, .3, .9, RY + RH + .2, RY + RH + .6, '#3d8a5c'); b.obox(0, z + d * 1.3, 0, .25, .4, RY + RH + .5, RY + RH + 1.1, '#3d8a5c');}   // 燕尾脊
       b.quad([-10.2, RY - .02, ST0 - 2], [10.2, RY - .02, ST0 - 2], [10.2, RY - .02, ST1 + 2], [-10.2, RY - .02, ST1 + 2], '#f3efe6');   // 雨棚底（吊顶）
       // 站房（东侧地面，2 层）：米白墙、红砖壁柱、拱窗、红瓦四坡顶 + 中间一座带弧形山花的门楼
-      const bx0 = -44, bx1 = -17, bz0 = LST - 34, bz1 = LST + 34, H1 = GY + 8;   // 两层；屋脊比站台低，车上往下看得到红瓦顶
+      if (bayFinish) {
+        for(const side of [-1,1]){
+          const x=side*8.4;
+          b.box(x-.24,x+.24,PY+4.92,PY+5.59,ST0,ST1,'#a9422b');
+          for(const y of [4.95,5.45])b.box(x-.251,x+.251,PY+y,PY+y+.094,ST0,ST1,'#ffe6bd');
+          for(let z=ST0+4;z<ST1;z+=10){
+            b.box(x-.30,x+.30,PY,PY+.71,z-.30,z+.30,'#a5482b');
+            b.box(x-.37,x+.37,PY+4.4,PY+5.04,z-.37,z+.37,'#d6b480');
+            b.box(x-.45,x+.45,PY+4.78,PY+5.18,z-.47,z+.47,'#ab4936');
+            b.box(Math.min(x,side*3.8),Math.max(x,side*3.8),PY+5.28,PY+5.58,z-.14,z+.14,'#d3c4ad');
+            for(const s of [-1,1])b.box(side*5.23-.08,side*5.23+.08,PY+5.17,PY+5.25,z+s*2.4-1.4,z+s*2.4+1.4,'#fffada');
+          }
+          for(const dz of [-44,-20,4,28,52])for(const s of [-1,1]){
+            const xx=side*8.3,z=LST+dz+s*1.68;
+            b.box(xx-.05,xx+.05,PY+3.97,PY+5.29,z-.05,z+.05,'#646e71');
+          }
+          for(let z=ST0+10;z<ST1-6;z+=18){
+            const xx=side*7.2;
+            b.box(xx-.53,xx+.53,PY+.43,PY+.51,z-1,z+1,'#db8653');
+            for(const s of [-1,1]){
+              b.box(xx+side*.41-.04,xx+side*.41+.04,PY+.49,PY+.96,z+s*.83-.04,z+s*.83+.04,'#6d7980');
+            }
+            b.box(xx+side*.41-.06,xx+side*.41+.06,PY+.66,PY+.94,z-1,z+1,'#c47742');
+          }
+        }
+      }
+      const bx0 = bayFinish ? -64 : -44, bx1 = bx0 + 27, bz0 = LST - 34, bz1 = LST + 34, H1 = GY + 8;   // 两层；屋脊比站台低，车上往下看得到红瓦顶
       b.box(bx0, bx1, GY, H1, bz0, bz1, '#efe7d6');
       for (let z = bz0; z <= bz1; z += 5.6) b.box(bx1 - .1, bx1 + .5, GY, H1 + .3, z - .55, z + .55, '#b5523b');       // 红砖壁柱
       for (let z = bz0 + 2.8; z < bz1; z += 5.6) for (const y of [GY + 1.0, GY + 4.8]) {b.box(bx1 + .02, bx1 + .12, y, y + 2.6, z - 1.1, z + 1.1, '#3a4b58'); b.obox(bx1 + .07, z, 0, .05, 1.1, y + 2.6, y + 3.1, '#3a4b58');}   // 拱窗（方窗 + 窗头）
@@ -180,7 +209,7 @@ export function makeSeaStage(ctx) {
       nG.fillStyle = '#1d1d1f'; nG.font = `bold 110px ${FONT}`; nG.fillText('集美学村', 512, 110); nG.fillStyle = '#4a4f55'; nG.font = `44px ${FONT}`; nG.fillText('Jimei Xuecun', 512, 192);
       const nm = toy(new THREE.MeshBasicMaterial({map: ctex(nC, false), side: THREE.DoubleSide}));
       const signs = []; for (const dz of [-44, -20, 4, 28, 52]) for (const s of [-1, 1]) {const p = new THREE.PlaneGeometry(4.6, 1.15).rotateY(s > 0 ? -PI / 2 : PI / 2).translate(s * 8.3, PY + 3.4, LST + dz); signs.push(p);}
-      {const p = new THREE.PlaneGeometry(7, 1.75).rotateY(PI / 2).translate(-15.5, GY + 7.6, LST); signs.push(p);}
+      {const p = new THREE.PlaneGeometry(7, 1.75).rotateY(PI / 2).translate(bx1 + 1.5, GY + 7.6, LST); signs.push(p);}
       add(mergeGeometries(signs), nm);
     }
 
@@ -229,6 +258,7 @@ export function makeSeaStage(ctx) {
       {const bb = GB(), skipIn = LMp('南薰楼');
         for (let k = 0; k < D.blds.length; k++) {const B = D.blds[k], p = B.p, n = p.length; let cx = 0, cz = 0; for (const q of p) {cx += q[0]; cz += q[1];} cx /= n; cz /= n;
           if (skipIn && pip(skipIn, cx, cz)) continue;
+          if (bayFinish && p.some(([x,z])=>z>-170&&z<LST+75&&x<12&&(x>-34||x>-66&&Math.abs(z-LST)<37)))continue;
           if (Math.abs(cx) < 16 && cz > -360 && cz < LST + 340) continue;                                      // 轨道桥正底下（数据里偶尔有）
           const h = B.h, y0 = GY, y1 = GY + h, jg = B.jg && h <= 26,   /* 嘉庚建筑都不高（南薰楼另做）；核心区里的新高楼照普通楼 */ wc = jg ? (k % 3 ? '#c4573e' : '#e8dcc4') : pal[k % pal.length], rc = jg ? (k % 2 ? '#3f8f5f' : '#cf6a32') : shade(pal[(k * 7) % pal.length], .86);
           for (let i = 0; i < n; i++) {const a = p[i], c = p[(i + 1) % n]; bb.quad([a[0], y0, a[1]], [c[0], y0, c[1]], [c[0], y1, c[1]], [a[0], y1, a[1]], wc);
@@ -244,19 +274,21 @@ export function makeSeaStage(ctx) {
           cap(bb, p, y1, '#3f8f5f'); bb.obox(cx, cz, 0, 5, 5, y1, y1 + 4.5, '#efe6d2'); for (let i = 0; i < 4; i++) {const a0 = i * PI / 2, a1 = a0 + PI / 2; bb.tri([cx + Math.cos(a0) * 7.5, y1 + 4.5, cz + Math.sin(a0) * 7.5], [cx + Math.cos(a1) * 7.5, y1 + 4.5, cz + Math.sin(a1) * 7.5], [cx, y1 + 9.5, cz], '#3f8f5f');}}
         // 鳌园：集美解放纪念碑（陈嘉庚墓旁，约 28 米白碑，碑顶金色题字处）
         const ao = LMat('陈嘉庚墓'); if (ao) {const [x, z] = ao; bb.box(x - 8, x + 8, GY, GY + 1.6, z - 8, z + 8, '#d9d4c8'); bb.box(x - 2.4, x + 2.4, GY + 1.6, GY + 28, z - 2.4, z + 2.4, '#f2efe8'); bb.box(x - 2.8, x + 2.8, GY + 26, GY + 28.6, z - 2.8, z + 2.8, '#e3c46a');}
-        add(bb.geo(), M.lit);}
+        add(bb.geo(), bayFinish ? campusWalls(ctx,M.lit,YS) : M.lit);}
       // 龙舟池等湖面（陆地上的水面，用同一种水）
       {const ps = []; for (const w of D.ponds) {if (w.p.length < 3) continue; const sh = new THREE.Shape(w.p.map(q => new THREE.Vector2(q[0], -q[1]))); const ge = new THREE.ShapeGeometry(sh).rotateX(-PI / 2).translate(0, GY + .08, 0); ps.push(ge);}
         if (ps.length) add(mergeGeometries(ps), seaMat);}
       // 树：陆地上撒，离楼远一点；护岸后面的绿化、公园里多一些
       {const BH = new Map(); for (const B of D.blds) {let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of B.p) {x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]);} for (let i = Math.floor(x0 / 40); i <= Math.floor(x1 / 40); i++) for (let j = Math.floor(z0 / 40); j <= Math.floor(z1 / 40); j++) {const k = i + ',' + j; if (!BH.has(k)) BH.set(k, []); BH.get(k).push([x0 - 3, x1 + 3, z0 - 3, z1 + 3]);}}
         const free = (x, z) => {for (const r of BH.get(Math.floor(x / 40) + ',' + Math.floor(z / 40)) || []) if (x > r[0] && x < r[1] && z > r[2] && z < r[3]) return false; return true;};
+        if (bayFinish) groves(THREE,root,M.lit,free,landAt,DYKE,GY,DY,LST);
+        else {
         const T = []; for (let n = 0; n < 60000 && T.length < 7000; n++) {const x = (rnd() - .5) * 6000, z = -1400 + rnd() * (LST + 4200); if (Math.abs(x) < 40 && z > -400 && z < LST + 400) continue; if (!landAt(x, z) || !free(x, z)) continue; T.push([x, z, .8 + rnd() * .7]);}
         for (const [a, c] of DYKE) for (let z = a + 4; z < c - 4; z += 11) T.push([8.2, z, .75 + rnd() * .2]);   // 海堤西侧人行道一排树
         const tg = mergeGeometries([new THREE.CylinderGeometry(.25, .35, 3, 5).translate(0, 1.5, 0), new THREE.IcosahedronGeometry(2.6, 0).scale(1, .9, 1).translate(0, 4.6, 0)].map(q => {q = q.toNonIndexed(); const n = q.attributes.position.count, cc = new Float32Array(n * 3); for (let i = 0; i < n; i++) {const tr = q.attributes.position.getY(i) < 2.9; cc[i * 3] = tr ? .45 : 1; cc[i * 3 + 1] = tr ? .35 : 1; cc[i * 3 + 2] = tr ? .25 : 1;} q.setAttribute('color', new THREE.BufferAttribute(cc, 3)); return q;}));
         const im = new THREE.InstancedMesh(tg, M.lit, T.length), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3(), co = new THREE.Color();
         T.forEach(([x, z, s], i) => {m4.compose(v3.set(x, (Math.abs(x - 8.2) < .1 && inDyke(z)) ? DY + .2 : GY, z), q4, s3.set(s, s * (.9 + rnd() * .3), s)); im.setMatrixAt(i, m4); co.setHSL(.27 + rnd() * .08, .45 + rnd() * .15, .36 + rnd() * .12); im.setColorAt(i, co);});
-        im.castShadow = im.receiveShadow = false; im.frustumCulled = false; root.add(im);}
+        im.castShadow = im.receiveShadow = false; im.frustumCulled = false; root.add(im);}}
       // 小船：开阔水面上十几条（窗外照片里海上有渔船）
       {const bb = GB(); let n = 0; for (let t = 0; t < 400 && n < 16; t++) {const x = (rnd() - .5) * 3000, z = 100 + rnd() * (LST + 900); if (Math.abs(x) < 60 || landAt(x, z) || landAt(x + 20, z) || landAt(x - 20, z)) continue; const h = rnd() * PI * 2, L = 5 + rnd() * 6;
           bb.obox(x, z, h, L * .2, L / 2, YS - .3, YS + .9, n % 3 ? '#f2f0ea' : '#3c78b8'); bb.obox(x - Math.sin(h) * L * .12, z - Math.cos(h) * L * .12, h, L * .14, L * .18, YS + .9, YS + 2.4, '#e6e1d6'); n++;}

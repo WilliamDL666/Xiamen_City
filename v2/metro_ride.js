@@ -10,6 +10,8 @@
 //           过场布景放在吕厝站正上方 1800 米高的地方（四周的城市都被室内模式藏起来，看不见），列车真的在桥上跑，人跟着车走
 //   性能：列车只在玩家所在车站附近、或者玩家在车上时才画（最多 3 列，每列 8 次绘制调用）；车上时接 indoor.js 的 metro 模式（四面封死，城市全藏）
 // 对外：ctx.metroRide = {state(), eta(st), fare(a, b), R, dbg}
+import {bayFinish} from './metro_bay.js?v=975';
+import {finishSaloon,tunnelLining} from './metro_saloon.js?v=975';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {drawMetroLed} from './metroui.js?v=975';
 import {METRO_AD} from './ui_art.js?v=975';   // UI设计：车厢广告生图（有 4 张就换成横幅广告）
@@ -182,7 +184,7 @@ export function makeMetroRide(ctx) {
     g.box(-1.38, 1.38, -.9, 2.5, HB, HB + .1, C.body); g.box(-1.2, 1.2, .95, 2.05, HB + .1, HB + .12, '#1f2428'); g.box(-1.39, 1.39, .5, .9, HB + .1, HB + .13, LINE); g.box(-1.39, 1.39, 2.05, 2.2, HB + .1, HB + .13, LINE);
     return g.merge();}
   function cabGlowGeo() {const g = GB(); for (const x of [-.95, .95]) g.box(x - .16, x + .16, .1, .3, HB + .1, HB + .14, '#fffbe6'); g.box(-.5, .5, 2.06, 2.18, HB + .13, HB + .135, '#ff9a3c'); return g.merge();}   // 车头灯 + 头部线路牌
-  function ledGeo() {const g = GB(); for (const sx of [-1, 1]) for (const d of DOOR_Z) g.put(new THREE.PlaneGeometry(1.34, .24).rotateY(-sx * PI / 2).translate(sx * 1.248, 2.035, d), '#ffffff'); return g.merge();}   // 门上报站屏（朝车厢里；生图建模：放大到正式车模门楣屏框的尺寸）
+  function ledGeo() {const g = GB(); for (const sx of [-1, 1]) for (const d of DOOR_Z) g.put(new THREE.PlaneGeometry(1.34, .24).rotateY(-sx * PI / 2).translate(sx * (bayFinish ? 1.169 : 1.248), 2.035, d), '#ffffff'); return g.merge();}   // 门上报站屏（朝车厢里；生图建模：放大到正式车模门楣屏框的尺寸）
   const AD_IMG = METRO_AD.length >= 4;
   function adGeo() {   // 端墙广告（游戏里的宣传，4 张拼一张图）
     const g = GB(); let k = 0;
@@ -203,7 +205,7 @@ export function makeMetroRide(ctx) {
   const MAT = {shell: litV(), door: litV({roughness: .4}), glow: toy(new THREE.MeshBasicMaterial({vertexColors: true})),
     glass: toy(new THREE.MeshStandardMaterial({color: '#8fb8cc', roughness: .3, metalness: 0, envMapIntensity: .04, transparent: true, opacity: .2, depthWrite: false, side: THREE.DoubleSide}))};
   const [ledC, ledG] = cv(1024, 192), ledT = ctex(ledC, false); MAT.led = toy(new THREE.MeshBasicMaterial({map: ledT}));
-  const [adC, adG] = cv(1024, 368); {const ADS = [['鼓浪屿轮渡', '轮渡码头 → 钢琴码头', '船上按住 Shift 快进', '#2f6f9f'], ['云上厦门', '世茂海峡大厦 · 观光厅', '300 米看双子塔灯光秀', '#6a5a9a'], ['沙茶面快送', '骑电动车送外卖', '手机上接单 · Tab', '#c8622e'], ['跨海看海', '1 号线北行坐到吕厝不下车', '过高集海峡去集美学村', LINE]];
+  const [adC, adG] = cv(1024, 368); {const ADS = [['鼓浪屿轮渡', '轮渡码头 → 钢琴码头', '船上按住 Shift 快进', '#2f6f9f'], ['云上厦门', '世茂海峡大厦 · 观光厅', '300 米看双子塔灯光秀', '#6a5a9a'], ['沙茶面快送', '骑电动车送外卖', '手机上接单 · Tab', '#c8622e'], ['跨海看海', '1 号线高崎至集美学村', '过高集海峡去集美学村', LINE]];
     ADS.forEach(([a, b, c, col], k) => {const x = k * 256; adG.fillStyle = '#fbf7ef'; adG.fillRect(x + 4, 4, 248, 360); adG.fillStyle = col; adG.fillRect(x + 4, 4, 248, 150); adG.fillStyle = '#ffffff'; adG.textAlign = 'center'; adG.textBaseline = 'middle';
       adG.font = `bold 40px ${FONT}`; adG.fillText(a, x + 128, 80); adG.fillStyle = '#2b2a26'; adG.font = `bold 24px ${FONT}`; adG.fillText(b, x + 128, 210, 230); adG.font = `20px ${FONT}`; adG.fillStyle = '#6b665c'; adG.fillText(c, x + 128, 260, 230);
       adG.fillStyle = col; adG.fillRect(x + 4, 330, 248, 34); adG.fillStyle = '#fff'; adG.font = `bold 18px ${FONT}`; adG.fillText('厦门 · 山海之间', x + 128, 348);});}
@@ -213,6 +215,7 @@ export function makeMetroRide(ctx) {
   const [slC, slG] = cv(512, 256); {const g = slG, gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#2a2d30'); gr.addColorStop(.5, '#3a3d40'); gr.addColorStop(1, '#232527'); g.fillStyle = gr; g.fillRect(0, 0, 512, 256);
     g.fillStyle = '#1b1c1e'; g.fillRect(0, 150, 512, 10); g.fillRect(0, 168, 512, 6); g.fillStyle = '#4a4d51'; g.fillRect(0, 0, 6, 256); g.fillRect(256, 0, 4, 256);   // 电缆、管片缝
     g.fillStyle = '#fff3d0'; g.fillRect(120, 96, 60, 14); const rg = g.createRadialGradient(150, 103, 2, 150, 103, 60); rg.addColorStop(0, 'rgba(255,240,200,.55)'); rg.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = rg; g.fillRect(80, 40, 140, 130);}   // 一盏隧道灯
+  if (bayFinish) tunnelLining(slG);
   const slT = ctex(slC, true); MAT.sleeve = toy(new THREE.MeshBasicMaterial({map: slT, side: THREE.DoubleSide}));
   const GEO = {shell: shellGeo(), glass: glassGeo(), glow: glowGeo(), door: doorGeo(), cab: cabGeo(), cabGlow: cabGlowGeo(), led: ledGeo(), ad: adGeo(), sleeve: sleeveGeo()};
   // 一套列车网格（实例化：6 节车厢共用一次绘制）；最多同时画 3 列
@@ -227,10 +230,11 @@ export function makeMetroRide(ctx) {
   // ---- 正式列车模型（生图建模 2026-11-30）：assets/bld/metro_car.glb（照 1 号线中车唐山 B 型车实拍，tools/v2/bld/metro/b_metro_car.py）----
   // 节点：car_ext 车体外壳 / car_glass 车窗 / car_int 内饰简版（每节一份）/ car_int_hi 内饰细节（只画离镜头最近、14 米内那一节）/ door_leaf 一扇车门 / cab 车头
   // 读进来之前先用上面的占位车；读到了把占位的车体、车窗、灯带、车门、车头藏掉，报站屏、广告、隧道套筒照旧用
-  const passengers=[[-1,-4.6,0],[-1,-3.65,4],[1,-.65,2],[1,.87,3],[-1,4.9,6],[1,4.16,9],[-1,8.62,12]];
+  // 保留两侧空窗座，坐到窗前不会与模型或肩膀重叠。
+  const passengers=bayFinish?[[-1,-4.8,5],[-1,-3.76,4],[1,-.88,2],[1,.88,3],[-1,4.78,6],[1,4.15,9],[-1,8.55,12]]:[[-1,-4.6,0],[-1,-3.65,4],[1,-.65,2],[1,.87,3],[-1,4.9,6],[1,4.16,9],[-1,8.62,12]];
   const GLB_KIND = {car_ext: 'car', car_glass: 'car', car_int: 'car', car_int_hi: 'hi', door_leaf: 'door', cab: 'cab'};   // passengers：每节车厢里坐着 / 站着的 Q 版乘客（只画离镜头 32 米内的车厢，省三列车 × 6 节的面数）
   const glbPrep = m => {m.userData.toy = true;
-    if (m.userData.glass) {m.transparent = true; m.opacity = .24; m.depthWrite = false; m.side = THREE.DoubleSide; m.roughness = .1; m.envMapIntensity = .1;}
+    if (m.userData.glass) {m.transparent = true; m.opacity = bayFinish ? .115 : .24; m.depthWrite = false; m.side = THREE.DoubleSide; m.roughness = .1; m.envMapIntensity = .1;}
     else if (m.userData.lit) {m.emissive = m.color.clone(); m.emissiveIntensity = 1.1;}
     else {m.emissive = m.color.clone(); m.emissiveIntensity = .3; m.envMapIntensity = .25;}   // 地下没太阳：和占位车一样自带三成自发光
     return m;};
@@ -251,9 +255,10 @@ export function makeMetroRide(ctx) {
       let b = bins.get(key); if (!b) bins.set(key, b = {kind: GLB_KIND[p.name], cls, geos: [], mat: mt}); b.geos.push(geo);});
     const parts = [...bins.values()].map(b => {let mat = MERGED[b.cls]; if (b.cls === 'G') {mat = MERGED.G || (MERGED.G = Object.assign(b.mat.clone(), {vertexColors: true})); mat.color.set('#ffffff');} return {kind: b.kind, geo: mergeGeometries(b.geos), mat};});
     // 原车模把圆头人直接做进了 passengers 节点。改为和站台共用一套坐姿、站姿，每节车仍是一个实例。
+    if (bayFinish) finishSaloon(ctx,parts,GB,SPANS,DOOR_Z,HB);
     const folk=makeFolk(THREE);
     const riders=passengers.map(([sx,z,i])=>folk.sit[i].clone().rotateY(-sx*Math.PI/2).translate(1.048*sx,0,z));
-    for(const [x,z,n,a] of [[.54,-1.14,8,-.57],[-.58,3.52,14,.92]])
+    for(const [x,z,n,a] of (bayFinish?[[.63,-2.84,8,-.72],[-.62,1.89,14,1.31]]:[[.54,-1.14,8,-.57],[-.58,3.52,14,.92]]))
       riders.push(folk.stand[n].clone().rotateY(a).translate(x,0,z));
     const pax=mergeGeometries(riders);
     for(const g of riders)g.dispose();
@@ -360,8 +365,8 @@ export function makeMetroRide(ctx) {
   function paxOf(st) {
     if (st._pax !== undefined) return st._pax; st._pax = null;
     try {const F = makeFolk(THREE), y = st.HP - st.G, items = [], seats = []; let sd = st.idx * 977 + 13; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-      for (const sg of [-1, 1]) for (const k of PAXU) for (const e of [-1, 1]) {const du = st.DOORS[sg][k]; items.push({x: sg * (PW - 1.05 - rnd() * .35), y, z: du + e * (.62 + rnd() * .2), ry: sg * PI / 2 + (rnd() - .5) * .5, v: Math.floor(rnd() * 5)});}   // 穿着只用 5 种：一种一次绘制
-      for (const u of [-54, -44, -34, 34, 44, 54]) for (const sg of [-1, 1]) if (rnd() < .35) seats.push({x: sg * .46, y: y + .02, z: u + (rnd() - .5) * 1.6, ry: sg * PI / 2, v: Math.floor(rnd() * 3)});
+      for (const sg of [-1, 1]) for (const k of PAXU) for (const e of [-1, 1]) {const du = st.DOORS[sg][k]; items.push({x: sg * (PW - 1.05 - rnd() * .35), y, z: du + e * ((bayFinish ? .965 : .62) + rnd() * .2), ry: sg * PI / 2 + (rnd() - .5) * .5, v: Math.floor(rnd() * (bayFinish ? 14 : 5))});}
+      for (const u of [-54, -44, -34, 34, 44, 54]) for (const sg of [-1, 1]) if (rnd() < .35) seats.push({x: sg * .46, y: y + .02, z: u + (rnd() - .5) * 1.6, ry: sg * PI / 2, v: Math.floor(rnd() * (bayFinish ? 9 : 3))});
       const stand = F.crowd(st.grp, items, 'stand'), sit = seats.length ? F.crowd(st.grp, seats, 'sit') : {ims: []};
       st.grp.updateMatrixWorld(true); for (const im of [...stand.ims, ...sit.ims]) {im.computeBoundingSphere(); im.visible = true;}   // 先算好世界矩阵和包围球：不然 indoor.js 按「离玩家 200 米外的小人群」把刚建的藏掉
       const perm = () => {const a = [...Array(PS).keys()]; for (let k = a.length - 1; k > 0; k--) {const j = Math.floor(rnd() * (k + 1)); [a[k], a[j]] = [a[j], a[k]];} return a;};   // 人数少时随机散在各个门口，不挤在一头
