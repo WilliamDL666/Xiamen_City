@@ -27,7 +27,7 @@ import {cast} from './island_cast.js?v=975';
 import {makeAvatarParts, randomLook} from './avatar_parts.js?v=975';
 import {pose} from './avatar_rig.js?v=975';
 import {compactFigure, distantWalker, crowdShader} from './street_twin.js?v=975';
-import {walkShader, walkDepth, oldWalkShader, walkAttributes, gaitOf, stepGait, STYLE} from './street_walk.js?v=975';
+import {walkShader, walkDepth, oldWalkShader, walkAttributes, addPhone, gaitOf, stepGait, STYLE} from './street_walk.js?v=975';
 const R = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true}); R.setPixelRatio(1); R.setSize(innerWidth, innerHeight); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; document.body.appendChild(R.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color('#cfe4ee');
 const cam = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, .1, 400), ctl = new OrbitControls(cam, R.domElement);
@@ -50,7 +50,7 @@ const ageK = o => o.age === 'kid' ? .81 : o.age === 'elder' ? .95 : 1, skirtOf =
 const mat = (isNew, lod) => {const m = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .8}); m.onBeforeCompile = sh => {if (isNew) walkShader(sh, {time: U, tint: lod > 0, far: lod ? 1 : 0}); else oldWalkShader(sh, {time: U, tint: lod > 0}); crowdShader(ctx, sh, lod > 0, lod ? LOOKS : null);}; m.customProgramCacheKey = () => 'tw' + isNew + lod; return m;};
 const twins = new Map(), far = {};
 function person(i, isNew, lod) {
-  let g; if (lod) g = (far[lod + '' + isNew] ??= distantWalker(THREE, lod === 2, isNew)).clone(); else {if (!twins.has(i)) twins.set(i, compactFigure(THREE, model(i).userData.inner)); g = twins.get(i).clone();}
+  let g; if (lod) g = (far[lod + '' + isNew] ??= isNew && lod < 2 ? addPhone(THREE, distantWalker(THREE, false, true), true) : distantWalker(THREE, lod === 2, isNew)).clone(); else {if (!twins.has(i)) twins.set(i, compactFigure(THREE, model(i).userData.inner)); g = isNew ? addPhone(THREE, twins.get(i)) : twins.get(i).clone();}
   walkAttributes(THREE, g, 1); if (lod) g.setAttribute('aPerson', new THREE.InstancedBufferAttribute(new Float32Array([i]), 1));
   const m = new THREE.InstancedMesh(g, mat(isNew, lod), 1); m.castShadow = lod < 2; m.frustumCulled = false; if (isNew && lod < 2) m.customDepthMaterial = walkDepth(THREE, U, lod); if (lod) m.setColorAt(0, new THREE.Color(LOOKS[i].shirt));
   const o = LOOKS[i]; m.userData = {i, isNew, big: (o.k || 1) * ageK(o), w: (o.w || 1) * ageK(o)}; return m;
@@ -117,7 +117,12 @@ function frame(t) {requestAnimationFrame(frame); const dt = Math.min(.05, (t - l
   R.render(scene, cam);}
 addEventListener('resize', () => {if (!frozen) back();}); live0(); requestAnimationFrame(frame); window.ready = true;
 window.LOOKS = LOOKS; window.verts = () => [false, true].map(b => [1, 2].map(l => {const g = distantWalker(THREE, l === 2, b); return g.attributes.position.count + '点 ' + g.index.count / 3 + '面';}));
-window.rigFoot = () => {const q = rigOf(0), v = new THREE.Vector3(), L = []; for (let k = 0; k < 8; k++) {pose(q.rig, 'walk', k / 8 * Math.PI * 2); q.root.updateMatrixWorld(true); q.rig.feet[1].getWorldPosition(v); L.push([k * 45, +v.z.toFixed(2), +v.y.toFixed(3)]);} return L;};
+// 骨骼人一排：老路（gait 0）走、跑，街上的走，玩家的走、跑。脚着地的那一格应该在往后走
+window.TR = () => {
+  frozen = true; clear(); const w = 220, h = 330, L = [['走（gait 0 的老路，路人、双人动作用）', 'walk', 0], ['跑（gait 0）', 'run', 0], ['玩家在城里走', 'walk', .194], ['玩家在城里跑', 'run', .381]], [c, g] = canvas(w * 8, (h + 32) * L.length); g.fillStyle = '#fff7ea'; g.fillRect(0, 0, c.width, c.height); cam.fov = 30; cam.position.set(4.1, 1.2, .8); cam.lookAt(0, .85, 0);
+  L.forEach(([n, a, gt], r) => {for (let k = 0; k < 8; k++) {clear(); const q = rigOf(0); put({r: q}); pose(q.rig, a, k / 8 * Math.PI * 2, 0, gt); shot(w, h); g.drawImage(R.domElement, k * w, r * (h + 32) + 32);} text(g, n, 10, r * (h + 32) + 24, 20);}); back(); return c;
+};
+window.rigFoot = (name = 'walk', gait = 0) => {const q = rigOf(0), v = new THREE.Vector3(), L = []; for (let k = 0; k < 8; k++) {pose(q.rig, name, k / 8 * Math.PI * 2, 0, gait); q.root.updateMatrixWorld(true); q.rig.feet[1].getWorldPosition(v); L.push([k * 45, +v.z.toFixed(2), +v.y.toFixed(3)]);} return L;};
 window.save = (c, n, type = 'image/png') => fetch('http://localhost:8799/' + encodeURIComponent(n), {method: 'POST', body: c.toDataURL(type, .92)}).then(r => r.text());
 </script>
 </body>

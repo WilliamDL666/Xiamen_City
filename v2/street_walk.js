@@ -50,7 +50,7 @@ void walkPose(inout vec3 p,inout vec3 n){
     }
     float dz=z+side*.086*hipYaw,dy=.619+bob-lift,r=min(sqrt(dy*dy+dz*dz),.6184);
     float k=acos(clamp((r*r-.19135)/.19119,-1.,1.)),h=atan(-dz,dy)-atan(.303*sin(k),.3155+.303*cos(k));
-    if(skirt>.5){float w=smoothstep(.22,.34,y0);p.z*=1.-.72*w;p.x=mix(p.x,side*.07,.45*w);}     // 长裙里的大腿收细，不从裙子里穿出来
+    if(skirt>.5){float w=smoothstep(.22,.34,y0);p.z*=1.-.82*w;p.x=mix(p.x,side*.07,.45*w);}     // 长裙里的大腿收细，不从裙子里穿出来
     wkRot(p,n,.117,(F-h-k)*smoothstep(.185,.10,y0));
     wkRot(p,n,.4205,k*smoothstep(.485,.355,y0));
     wkRot(p,n,.736,h);
@@ -58,8 +58,9 @@ void walkPose(inout vec3 p,inout vec3 n){
     return;
   }
   if(part>2.5){
-    float side=part<3.5?1.:-1.,q=cw*side,amp=(.45+.17*uFar+.14*rush)*(1.-.35*elder+.15*kid);
-    float a=m*(q*amp-.10)+rest*.03*sin(uT*1.1+seed),e=-(.14+m*(.22+.22*max(0.,-q)+.5*rush))-.35*elder*m;
+    if(part>4.5&&phone<.5){p=vec3(0.,.9,0.);return;}     // 手机：只有看手机的人手里才有
+    float side=part<3.5||part>4.5?1.:-1.,q=cw*side,amp=(.45+.17*uFar+.14*rush)*(1.-.35*elder+.15*kid);
+    float a=m*(q*amp-.10)+rest*.03*sin(uT*1.1+seed),e=-(.12+m*(.07+.13*max(0.,-q)+.62*rush))-.22*elder*m;a-=.26*elder;
     if(phone>.5&&side>0.){a=-.62+.03*sw*m;e=-1.62;}
     if(bag>.5&&side<0.){a=.08*q*m-.05;e=-.55;}
     if(talk*side>.5){float g=.5+.5*sin(uT*2.3+seed)*sin(uT*.9+seed*3.);a=mix(a,-.55-.25*g,.5+.5*g);e=mix(e,-1.25+.3*sin(uT*3.1),.5+.5*g);}
@@ -69,17 +70,26 @@ void walkPose(inout vec3 p,inout vec3 n){
   // 上身：胯和肩反着转，腰间过渡；头尽量朝前看
   float top=part>2.5?1.:smoothstep(.82,1.08,y0),head=part>2.5?0.:smoothstep(1.265,1.345,y0);
   if(part<.5){
-    if(y0<.72){float o=m*min(.62+.16*skirt,(.72-y0)*(2.4+.8*skirt));p.z=p.z*(1.+o)+o*.04;}     // 裙摆、大衣下摆跟着步子撑开，腿不穿出来
+    if(y0<.72){float o=m*min(.62+.16*skirt,(.72-y0)*(2.4+.8*skirt));p.z=p.z*(1.+o)+o*(.04+.04*kid);}     // 裙摆、大衣下摆跟着步子撑开，腿不穿出来
     float look=rest*.55*sin(uT*.43+seed*7.)*smoothstep(-.2,.5,sin(uT*.21+seed*3.))+talk*.5*(.6+.4*sin(uT*.6+seed))+m*.10*sin(uT*.37+seed*4.)*(1.-phone);
-    if(head>0.){wkRot(p,n,1.317,head*(phone*.34-.05*m-elder*.10+.03*m*sin(2.*aPhase)));wkYaw(p,n,head*look);wkRoll(p,n,1.317,head*(-.035*sw*m));}
+    if(head>0.){wkRot(p,n,1.317,head*(phone*.34-.05*m-elder*.22+.03*m*sin(2.*aPhase)));wkYaw(p,n,head*look);wkRoll(p,n,1.317,head*(-.035*sw*m));}
   }
   p.y+=part<.5?rest*.006*sin(uT*1.7+seed)*smoothstep(.85,1.15,y0):0.;
   wkYaw(p,n,mix(hipYaw,topYaw,top)*(1.-.85*head));
-  wkRot(p,n,.80,top*(.055*m+.17*elder+.09*rush*m+.05*phone));
+  wkRot(p,n,.80,top*(.055*m+.25*elder+.09*rush*m+.05*phone));
+  if(elder>.5)wkRot(p,n,1.02,.13*(part>2.5?1.:smoothstep(1.,1.16,y0)));     // 老人：腰往前倾，上背再弯一点
   wkRoll(p,n,.80,top*(-.032*sw*m-rest*.02*sin(uT*.55+seed*5.)));
   p.y+=bob;p.x+=sway;
 }
 `;
+// 给小人右手添一部手机（部位号 5，跟着右手走）。tinted：中档网格，按 aTint 上色
+export function addPhone(T, geo, tinted = false) {
+  const A = geo.attributes, P = A.position; let x = 0, y = 0, z = 0, n = 0; for (let i = 0; i < P.count; i++) if (Math.abs(A.aPart.getX(i) - .3) < .01 && P.getY(i) < .68) {x += P.getX(i); y += P.getY(i); z += P.getZ(i); n++;}
+  if (!n) return geo; const b = new T.BoxGeometry(.088, .155, .018).translate(x / n, y / n - .055, z / n + .062), m = b.attributes.position.count, out = new T.BufferGeometry();
+  const put = (k, size, f) => {const a = new Float32Array((P.count + m) * size); a.set(A[k].array.subarray(0, P.count * size)); for (let i = 0; i < m; i++) a.set(f(i), (P.count + i) * size); out.setAttribute(k, new T.BufferAttribute(a, size));}, get = k => i => [b.attributes[k].getX(i), b.attributes[k].getY(i), b.attributes[k].getZ(i)];
+  put('position', 3, get('position')); put('normal', 3, get('normal')); put('color', 3, () => tinted ? [1, 1, 1] : [.02, .024, .035]); put('aPart', 2, () => [.5, 1.118]); if (A.aTint) put('aTint', 1, () => [5]);
+  out.setIndex([...geo.index.array, ...[...b.index.array].map(i => i + P.count)]); out.boundingSphere = geo.boundingSphere; b.dispose(); return out;
+}
 // 顶点着色器换上新动作；far 0 近处 1 中远档（放大动作）。fill / palette 仍由 street_twin.js 的 crowdShader 接着改
 export function walkShader(sh, {time, tint = false, far = 0}) {
   sh.uniforms.uT = time; sh.uniforms.uFar = {value: far};
