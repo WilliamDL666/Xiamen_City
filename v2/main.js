@@ -73,7 +73,14 @@ const TL = new THREE.TextureLoader();
 const GL = new GLTFLoader();
 function cv(w, h) {const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')];}
 function ctex(c, rep = true, srgb = true) {const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = MAXANI; return t;}
-function img(id, n = 'diff', srgb = true) {const t = TL.load(`../assets/tex/${id}_${n}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = MAXANI; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;}
+// 同一张图只载一份（地编 2026-12-17）：每次还是给一张各自独立的贴图（重复次数、旋转、色彩空间各改各的），只有图片本身共用；设置全一样的几张在显卡里也只占一份。?oldimg 退回每次各载一份
+const IMGS = new Map(), oldImg = /[?&]oldimg\b/.test(location.search);
+function img1(url) {
+  if (oldImg) return TL.load(url);
+  let r = IMGS.get(url); if (!r) {IMGS.set(url, r = {wait: []}); r.t = TL.load(url, () => {for (const t of r.wait) t.version++; r.wait = null;});}
+  const s = r.t.source, v = s.version, t = r.t.clone(); s.version = v; t.version = r.wait ? 0 : 1; if (r.wait) r.wait.push(t); return t;   // clone 会把图标成「改过」，这里还原，免得已经传过的再传一遍；图没到之前先不标，到了再标
+}
+function img(id, n = 'diff', srgb = true) {const t = img1(`../assets/tex/${id}_${n}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = MAXANI; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;}
 let seed = 1;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const rr = (a, b) => a + (b - a) * rnd();
