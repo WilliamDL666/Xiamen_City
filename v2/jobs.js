@@ -102,7 +102,7 @@ export async function makeJobs(ctx) {
     if (!near) {show(); return;}
     const lv = lvOf(near.id), m = mult(lv);
     show(isOpen(near) ? `打卡上班 · ${txt(near, 'shop')}${txt(near, 'title')}` : `${txt(near, 'shop')} · 还没开门`,
-      isOpen(near) ? `Lv${lv} · 底薪 ¥${Math.round(near.base * m)} + 每${near.unit} ¥${Math.round(near.per * m * 10) / 10} · 一班约 2~3 分钟 · 体力 -${near.st}${(today()[near.id] || 0) >= FULL_N ? ` · 今天做了 ${today()[near.id]} 班，工钱打六折，换份工还是全额` : ''}` : `营业时间 ${hm(near.hours[0])}–${hm(near.hours[1])}`);
+      isOpen(near) ? `Lv${lv} · 底薪 ¥${Math.round(near.base * m)} + 每${near.unit} ¥${Math.round(near.per * m * 10) / 10} · 一班约 2~3 分钟 · 体力 -${near.st}${(today()[near.id] || 0) >= FULL_N ? ` · 今天做了 ${today()[near.id]} 班，工钱打六折（小费照拿），换份工还是全额` : ''}` : `营业时间 ${hm(near.hours[0])}–${hm(near.hours[1])}`);
   });
 
   function clockIn(j) {
@@ -139,7 +139,7 @@ export async function makeJobs(ctx) {
     const lv = lvOf(j.id), m = mult(lv), served = Math.max(0, r.served | 0), stars = Math.max(1, Math.min(3, r.stars | 0 || 1)), quitEarly = !!r.quit;
     // perAmt：每单钱不一样时（快递按距离、楼层）由玩法给总数
     const base = quitEarly ? 0 : Math.round(j.base * m), per = Math.round((r.perAmt != null ? r.perAmt : served * j.per) * m), tips = Math.max(0, Math.round(r.tips || 0)), bonus = Math.max(0, Math.round(r.bonus || 0));
-    const T = today(), nth = (T[j.id] || 0) + 1, full = base + per + tips + bonus, total = cutPay(full, nth - 1), s = js(j.id), lv0 = lv; if (full > 0) T[j.id] = nth;
+    const T = today(), nth = (T[j.id] || 0) + 1, full = base + per + tips + bonus, total = cutPay(full - tips, nth - 1, tips), s = js(j.id), lv0 = lv; if (full > 0) T[j.id] = nth;
     s.shifts++; s.units += served; s.earned += total; s.best = Math.max(s.best || 0, stars); s.xp += stars >= 3 ? 2 : stars >= 2 ? 1 : 0; save();
     G.S.st = Math.max(0, (G.S.st || 0) - j.st);
     const lv1 = lvOf(j.id), lvUp = lv1 > lv0 ? {lv: lv1, rank: (txt(j, 'ranks') || j.ranks)[lv1 - 1]} : undefined;
@@ -154,7 +154,7 @@ export async function makeJobs(ctx) {
   }
   function fallbackResult(j, r) {
     const el = document.createElement('div'); el.className = 'panel'; el.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;padding:18px 22px;border-radius:18px;min-width:280px;font:14px "Microsoft YaHei",sans-serif;background:var(--card,#fffdf6);color:var(--cink,#33281f);box-shadow:0 14px 40px rgba(0,0,0,.3)';
-    el.innerHTML = `<h3 style="margin:0 0 8px">下班啦 · ${txt(j, 'shop')}${txt(j, 'title')}</h3><div>底薪 ¥${r.base}</div><div>提成 ${r.per.n} ${j.unit} × ¥${Math.round(j.per * mult(lvOf(j.id)) * 10) / 10} = ¥${r.per.amt}</div><div>小费 ¥${r.tips}</div>${r.bonus ? `<div>奖金 ¥${r.bonus}</div>` : ''}${r.cut ? `<div>今天第 ${r.cut.n} 班，打六折 −¥${r.cut.amt}</div>` : ''}<div style="font-size:18px;font-weight:700;margin:6px 0">合计 ¥${r.total}　<span style="color:#e0a020">${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}</span></div><div style="color:#7a5a3a">${r.line}</div>${r.lvUp ? `<div style="color:#2f7a55;font-weight:700">升到 Lv${r.lvUp.lv} · ${r.lvUp.rank}！</div>` : ''}<div style="margin-top:10px;font-size:12px;color:#8a7a6a">点一下关闭</div>`;
+    el.innerHTML = `<h3 style="margin:0 0 8px">下班啦 · ${txt(j, 'shop')}${txt(j, 'title')}</h3><div>底薪 ¥${r.base}</div><div>提成 ${r.per.n} ${j.unit} × ¥${Math.round(j.per * mult(lvOf(j.id)) * 10) / 10} = ¥${r.per.amt}</div><div>小费 ¥${r.tips}</div>${r.bonus ? `<div>奖金 ¥${r.bonus}</div>` : ''}${r.cut ? `<div>今天第 ${r.cut.n} 班，工钱打六折（小费不折） −¥${r.cut.amt}</div>` : ''}<div style="font-size:18px;font-weight:700;margin:6px 0">合计 ¥${r.total}　<span style="color:#e0a020">${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}</span></div><div style="color:#7a5a3a">${r.line}</div>${r.lvUp ? `<div style="color:#2f7a55;font-weight:700">升到 Lv${r.lvUp.lv} · ${r.lvUp.rank}！</div>` : ''}<div style="margin-top:10px;font-size:12px;color:#8a7a6a">点一下关闭</div>`;
     el.addEventListener('click', () => el.remove()); document.body.appendChild(el); setTimeout(() => el.remove(), 9000);
   }
 
