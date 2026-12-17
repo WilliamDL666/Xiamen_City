@@ -13,7 +13,7 @@ import {islandLot,recede,blockTint,cornice,roofCourt} from './island_blocks.js?v
 import {profile,roofline} from './roof_profiles.js?v=975';
 import {installFlowerStreets,crownForks} from './island_bloom.js?v=975';
 import {streetDetail} from './street_detail.js?v=975';
-import {pix, freeArray} from './freepix.js?v=975';
+import {pix, freeArray, freePix} from './freepix.js?v=975';
 import {jianyeLot,addJianye} from './jianyelu.js?v=975';
 import {paintSurface, paintLevel} from './anime.js?v=975';
 // 城市：按 256 米一块读数据，造地形（路面/人行道/绿地画进地块贴图）、楼（自动立面）、标线、斑马线、树、路灯
@@ -581,6 +581,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       if (bx1 < x0 - 20 || bx0 > x0 + SZ + 20 || bz1 < z0 - 20 || bz0 > z0 + SZ + 20) continue; g1.beginPath(); r.forEach(([x, z], k) => k ? g1.lineTo((x - x0) * s, (z - z0) * s) : g1.moveTo((x - x0) * s, (z - z0) * s)); g1.closePath(); g1.stroke();}}
     const t1 = ctex(c1, false, false), t2 = ctex(c2, false, false);
     for (const t of [t1, t2]) {t.flipY = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;}
+    freePix(t1, '地块地面'); freePix(t2, '地块地面');
     return [t1, t2];
   }
   function terrainGeo(i, j, n) {
@@ -1558,7 +1559,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     for (const [x, z] of ST.shops || []) pt(x, z, 6, '255,225,180', .35);
     for (const l of ctx.lights || []) pt(l[0], l[1], l[2], l[3] || '255,210,150', l[4] ?? .5);
     const t = ctex(c, false, true); t.flipY = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
-    U.tLight.value = t; U.uLB.value.set(X0, Z0, X1 - X0, Z1 - Z0);
+    freePix(t, '夜灯光图'); U.tLight.value = t; U.uLB.value.set(X0, Z0, X1 - X0, Z1 - Z0);
   }
   return {RB, blocks, treeBlocks, buildLightmap, loadAround, fetchChunk, CK, update, refreshPlazas, chunks, MATS, SHOP, wallMat, facade, roofTile, roofFlat, buildBuildings, hideAt};
 }

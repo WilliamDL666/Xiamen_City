@@ -1,3 +1,4 @@
+import {freePix} from './freepix.js?v=975';
 import {traveler} from './train_guest.js?v=975';
 import {railDetail} from './rail_detail.js?v=975';
 // 厦门站：照实景复刻的站房（Blender 模型 assets/xmmarks/station.glb）+ 能走进去的内部：
@@ -753,7 +754,7 @@ export async function makeStation(ctx) {
       const items = signs.map(o => ({o, img: o.material.map.image, w: o.material.map.image.width, h: o.material.map.image.height})).sort((a, b) => b.h - a.h);
       const AW = 2048; let x = 0, y = 0, row = 0; for (const it of items) {if (x + it.w > AW) {x = 0; y += row; row = 0;} it.x = x; it.y = y; x += it.w; row = Math.max(row, it.h);}   // 按高度排好、一行行往下码
       const AH = THREE.MathUtils.ceilPowerOfTwo(y + row), [c, g] = cv(AW, AH); for (const it of items) g.drawImage(it.img, it.x, it.y);
-      const t = ctex(c, false), am = new THREE.MeshStandardMaterial({map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .6, side: THREE.DoubleSide});
+      const t = freePix(ctex(c, false), '车站标牌'), am = new THREE.MeshStandardMaterial({map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .6, side: THREE.DoubleSide});
       const geos = items.map(it => {it.o.updateMatrix(); let gg = it.o.geometry.clone().applyMatrix4(it.o.matrix); gg = gg.index ? gg.toNonIndexed() : gg; const uv = gg.attributes.uv;
         for (let k = 0; k < uv.count; k++) uv.setXY(k, (it.x + uv.getX(k) * it.w) / AW, 1 - (it.y + (1 - uv.getY(k)) * it.h) / AH);   // 画布贴图 flipY：v=1 是画布顶上
         root.remove(it.o); return gg;});

@@ -1,3 +1,4 @@
+import {freePix} from './freepix.js?v=975';
 import {stationLabel} from './metro_network.js?v=975';
 // ---------- 厦门地铁 1 号线 · 岛内段（地编 地铁第一部分，2026-11-30）----------
 // 站点数据：data/metro.json（tools/v2/metro.py 从 OSM 抽：镇海路—中山公园—将军祠—文灶—湖滨东路—莲坂—莲花路口—吕厝 8 站，线路色 #FF7300，6 节编组 118.7 米）
@@ -316,7 +317,7 @@ export async function makeMetro(ctx) {
       for (const it of items) {if (x + it.w > AW) {x = 0; y += row; row = 0;} it.ax = x; it.ay = y; x += it.w; row = Math.max(row, it.h);}
       const AH = THREE.MathUtils.ceilPowerOfTwo(y + row), [c, g] = cv(AW, AH);
       for (const it of items) {g.save(); g.translate(it.ax, it.ay); g.beginPath(); g.rect(0, 0, it.w, it.h); g.clip(); it.draw(g); g.restore();}
-      const t = ctex(c, false), sm = new THREE.MeshStandardMaterial({map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .75, transparent: true, alphaTest: .4, side: THREE.DoubleSide}); sm.userData.toy = true;
+      const t = freePix(ctex(c, false), '地铁标牌'), sm = new THREE.MeshStandardMaterial({map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .75, transparent: true, alphaTest: .4, side: THREE.DoubleSide}); sm.userData.toy = true;
       const lo = [], hi = [];
       for (const it of items) {const p = it.place, pg = new THREE.PlaneGeometry(p.w, p.h), uv = pg.attributes.uv;
         for (let k = 0; k < uv.count; k++) uv.setXY(k, (it.ax + uv.getX(k) * it.w) / AW, 1 - (it.ay + (1 - uv.getY(k)) * it.h) / AH);

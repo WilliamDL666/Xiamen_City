@@ -1,3 +1,4 @@
+import {freePix} from './freepix.js?v=975';
 import {refinedHome, rugPattern} from './residence_finish.js?v=975';
 // ---------- 湖畔润璟 2 号楼 2501（生图建模 · 房地产一期 ③，2026-12-10；v688 照开发商 E 户型重排）----------
 // 现实：湖畔润璟在湖里区湖边水库片区（金盛路与金湫路交叉口西北），五栋纯板式高层、2 梯 2 户（网易房产介绍）；
@@ -37,7 +38,7 @@ export function makeHupan(ctx) {
       const gr = q.createLinearGradient(x0, t0, x1, t1); gr.addColorStop(0, k === 'frost' ? '#c4ccd0' : '#56646e'); gr.addColorStop(1, k === 'frost' ? '#aab4b8' : '#36424c'); q.fillStyle = gr; q.fillRect(x0, t0, x1 - x0, t1 - t0);
       if (k !== 'frost') {q.fillStyle = 'rgba(200,220,232,.2)'; q.beginPath(); q.moveTo(x0, t1); q.lineTo(x0 + (x1 - x0) * .4, t0); q.lineTo(x0 + (x1 - x0) * .6, t0); q.lineTo(x0 + (x1 - x0) * .2, t1); q.fill();}
       q.strokeStyle = '#3e4246'; q.lineWidth = 5; q.strokeRect(x0, t0, x1 - x0, t1 - t0); const n = Math.max(1, Math.round((b - a) / 1.3)); q.lineWidth = 3; for (let i = 1; i < n; i++) {const x = x0 + (x1 - x0) * i / n; q.beginPath(); q.moveTo(x, t0); q.lineTo(x, t1); q.stroke();}}
-    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(PX / c.width, 1 / FH); t.anisotropy = 4; return t;};
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(PX / c.width, 1 / FH); t.anisotropy = 4; return freePix(t, '小区外墙');};
   const mir = w => w.flatMap(x => [x, [L - x[1], L - x[0], x[2], x[3], x[4]]]);
   // 南：转角次卧窗、南阳台（凹进去）、客厅 6 米落地窗、次卧套房窗；北：主卧阳台门 + 窗、公卫磨砂窗、餐厅阳台门、厨房窗，电梯厅窗；山墙（贴图 u = v）：转角窗、主卫磨砂窗
   const southW0 = mir([[.5, 3.3, .5, 2.6, 'win'], [3.8, 6.9, 0, 2.95, 'bal'], [7.3, 12.9, .05, 2.75, 'win'], [13.7, 15.6, .5, 2.6, 'win']]);

@@ -5,6 +5,7 @@
 //   原来的候车座椅藏掉换新的；其余是在原物外面包一层（柱子、闸机、售票机、屏蔽门框）或盖一层（地面、墙、吊顶）
 // 每站一套主题：山墙符号（金木水火土）+ 主题色，用在站名墙的山墙顶、站厅主题墙、座椅靠背
 // 绘制：每站约 14 次（按材质合并 + 一张文字/广告图集）；贴图（地砖、工字砖、吊顶板、盲道）8 站共用
+import {freePix} from './freepix.js?v=975';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 import {METRO_CLEARANCE, cutClearance, clearanceCaps} from './metro_clearance.js?v=975';
@@ -220,7 +221,7 @@ export function makeMetroDeco(ctx) {
       for (const it of items) {if (x + it.w > AW) {x = 0; y += row; row = 0;} it.ax = x; it.ay = y; x += it.w; row = Math.max(row, it.h);}
       const AH = THREE.MathUtils.ceilPowerOfTwo(y + row), [c, g] = cv(AW, AH);
       for (const it of items) {g.save(); g.translate(it.ax, it.ay); g.beginPath(); g.rect(0, 0, it.w, it.h); g.clip(); it.draw(g); g.restore();}
-      const t = ctex(c, false), sm = new THREE.MeshStandardMaterial({map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .8, transparent: true, alphaTest: .4, side: THREE.DoubleSide, roughness: .4}); sm.userData.toy = true;
+      const t = freePix(ctex(c, false), '地铁标牌'), sm = new THREE.MeshStandardMaterial({map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .8, transparent: true, alphaTest: .4, side: THREE.DoubleSide, roughness: .4}); sm.userData.toy = true;
       const arr = [];
       for (const {r, p} of QS) {const pg = new THREE.PlaneGeometry(p.w, p.h), uv = pg.attributes.uv;
         for (let k = 0; k < uv.count; k++) uv.setXY(k, (r.ax + uv.getX(k) * r.w) / AW, 1 - (r.ay + (1 - uv.getY(k)) * r.h) / AH);

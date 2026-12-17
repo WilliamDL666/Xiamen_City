@@ -1,3 +1,4 @@
+import {freePix} from './freepix.js?v=975';
 import {refinedHome, accent} from './residence_finish.js?v=975';
 // ---------- 莲坂小区 13 号楼 402（生图建模 · 房地产一期 ①，2026-12-10）----------
 // 现实：莲坂小区是 1990 年代的 6 层楼梯房小区（思明 · 湖滨南路一带）。同片区挂牌「莲坂地铁口 2 房南北通透」62.81 ㎡（方案见 docs/会话笔记/房地产-一期方案.md）
@@ -36,7 +37,7 @@ export function makeLianban(ctx) {
       if (k === 'bar') {q.strokeStyle = 'rgba(95,103,100,.95)'; q.lineWidth = 2.2; const pad = 8; for (let x = x0 - pad; x <= x1 + pad; x += 9) {q.beginPath(); q.moveTo(x, t0 - 10); q.lineTo(x, t1 + 12); q.stroke();}
         for (const y of [t0 - 10, (t0 + t1) / 2, t1 + 12]) {q.lineWidth = 3; q.beginPath(); q.moveTo(x0 - pad, y); q.lineTo(x1 + pad, y); q.stroke();}
         q.fillStyle = 'rgba(0,0,0,.12)'; q.fillRect(x0 - pad, t1 + 12, x1 - x0 + pad * 2, 6);}}
-    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(PX / c.width, 1 / FH); t.anisotropy = 4; return t;};
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(PX / c.width, 1 / FH); t.anisotropy = 4; return freePix(t, '小区外墙');};
   const mir = w => w.flatMap(x => [x, [L - x[1], L - x[0], x[2], x[3], x[4]]]);
   const southW0 = mir([[.5, 2.0, .9, 2.3, 'win'], [2.3, 3.2, 0, 2.2, 'door'], [4.4, 7.0, .9, 2.3, 'bar'], [8.7, 9.2, 1.0, 1.8, 'bar']]);
   const northW0 = mir([[.7, 2.2, .9, 2.3, 'bar'], [3.4, 4.6, 1.0, 2.3, 'bar'], [5.6, 6.3, 1.5, 2.2, 'frost'], [8.6, 9.2, 1.2, 2.4, 'win']]);

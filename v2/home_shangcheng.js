@@ -1,3 +1,4 @@
+import {freePix} from './freepix.js?v=975';
 import {refinedHome, accent} from './residence_finish.js?v=975';
 // ---------- 中海·国贸上城 3 号楼 1802（生图建模 · 房地产一期 ②，2026-12-10）----------
 // 现实：中海·国贸上城在思明区洪文、双十中学枋湖校区旁，地铁 2 号线沿线，精装三房 110 ㎡ 左右挂 485～556 万（方案见 docs/会话笔记/房地产-一期方案.md）
@@ -39,7 +40,7 @@ export function makeShangcheng(ctx) {
       if (k !== 'frost') {q.fillStyle = 'rgba(190,210,225,.18)'; q.beginPath(); q.moveTo(x0, t1); q.lineTo(x0 + (x1 - x0) * .4, t0); q.lineTo(x0 + (x1 - x0) * .62, t0); q.lineTo(x0 + (x1 - x0) * .22, t1); q.fill();}
       q.strokeStyle = '#4a4e52'; q.lineWidth = 5; q.strokeRect(x0, t0, x1 - x0, t1 - t0); const n = Math.max(1, Math.round((b - a) / 1.1)); q.lineWidth = 3; for (let i = 1; i < n; i++) {const x = x0 + (x1 - x0) * i / n; q.beginPath(); q.moveTo(x, t0); q.lineTo(x, t1); q.stroke();}
       if (k === 'win' && y0 > .3) {q.beginPath(); q.moveTo(x0, t1 - .9 * PX + y0 * PX); q.lineTo(x1, t1 - .9 * PX + y0 * PX); q.stroke();}}
-    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(PX / c.width, 1 / FH); t.anisotropy = 4; return t;};
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(PX / c.width, 1 / FH); t.anisotropy = 4; return freePix(t, '小区外墙');};
   const mir = w => w.flatMap(x => [x, [L - x[1], L - x[0], x[2], x[3], x[4]]]);
   // 南面：次卧窗、客厅落地窗、主卧窗；北面：儿童房、餐厅窗，连廊里的入户门、厨房窗，核心筒电梯厅窗；山墙：儿童房侧窗（贴图 u = v）
   const southW0 = mir([[1.6, 3.6, .6, 2.4, 'win'], [4.4, 7.0, .05, 2.55, 'glass'], [7.8, 10.2, .6, 2.4, 'win']]).concat([[13.0, 14.2, 1.4, 2.3, 'frost']]);

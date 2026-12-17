@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><title>放掉原图、掉线处理的小测试（不开游戏）</title>
+<style>body{margin:0;background:#222;color:#fff;font:16px "Microsoft YaHei"}pre{padding:10px}</style><pre id="o"></pre>
+<script type="importmap">{"imports":{"three":"/raw/qa1212/node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+// 真的显卡上试：画布、纹理数组传完放掉以后，画面颜色不变；模拟掉线、恢复。网址加 ?keeppix 看不放的样子
+import * as T from 'three';
+import {freePix, freeArray, pix} from '/v2/freepix.js?v=975';
+import {guardGL} from '/v2/gl_guard.js?v=975';
+const R = new T.WebGLRenderer({preserveDrawingBuffer: true}); R.setSize(200, 100); document.body.appendChild(R.domElement);
+const log = []; window.Q = {log, R, pix}; const say = (n, v) => {log.push([n, v]); document.getElementById('o').textContent = log.map(l => l.join('：')).join('\n');};
+const S = new T.Scene(), C = new T.OrthographicCamera(-1, 1, .5, -.5, 0, 5); C.position.z = 1;
+const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d'); g.fillStyle = '#c83214'; g.fillRect(0, 0, 1024, 1024);
+const t = freePix(new T.CanvasTexture(c), '画布'); t.colorSpace = T.SRGBColorSpace;
+const a = new T.Mesh(new T.PlaneGeometry(.9, .9), new T.MeshBasicMaterial({map: t})); a.position.x = -.5; S.add(a);
+let data = new Uint8Array(512 * 512 * 4 * 8); for (let i = 0; i < data.length; i += 4) {data[i] = 20; data[i + 1] = 90; data[i + 2] = 200; data[i + 3] = 255;}
+const ar = new T.DataArrayTexture(data, 512, 512, 8); ar.format = T.RGBAFormat; ar.minFilter = T.LinearMipmapLinearFilter; ar.generateMipmaps = true; ar.needsUpdate = true; freeArray(ar, '数组', () => {data = null;});
+const b = new T.Mesh(new T.PlaneGeometry(.9, .9), new T.ShaderMaterial({uniforms: {m: {value: ar}}, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'precision highp sampler2DArray;uniform sampler2DArray m;varying vec2 u;void main(){gl_FragColor=texture(m,vec3(u,3.));}'})); b.position.x = .5; S.add(b);
+const gl = R.getContext(), px = x => {const p = new Uint8Array(4); gl.readPixels(x, 50, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p); return [...p].join(',');};
+say('没画之前画布宽', c.width); R.render(S, C); say('第一帧颜色', px(50) + ' / ' + px(150));
+say('画完画布宽', c.width); say('数组放掉', ar.image.data === null && data === null);
+for (let i = 0; i < 5; i++) R.render(S, C); say('再画五帧颜色', px(50) + ' / ' + px(150)); say('放掉统计', JSON.stringify(pix)); say('显卡报错', gl.getError());
+t.needsUpdate = true; R.render(S, C); say('误重传一次后颜色', px(50));
+let saves = 0, reloads = 0; const G = guardGL(R, {save: () => saves++, reload: () => reloads++}); G.ready(); window.G = G;
+G.lose(); await new Promise(r => setTimeout(r, 300)); say('掉线：存档次数、提示', saves + '、' + document.getElementById('glguard')?.textContent);
+G.restore(); await new Promise(r => setTimeout(r, 1500)); say('恢复：刷新次数', reloads); say('记号', sessionStorage.getItem('xm_gl_reload')); sessionStorage.removeItem('xm_gl_reload'); say('完', 1);
+</script>

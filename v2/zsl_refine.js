@@ -1,3 +1,4 @@
+import {freePix} from './freepix.js?v=975';
 import {connectStore,extraSigns} from './zhongshan_shops.js?v=975';
 import {paintSurface} from './anime.js?v=975';
 import {arcadeOn, historicArcades, paving} from './arcade_detail.js?v=975';
@@ -166,7 +167,7 @@ export async function makeZslRefine(ctx, W) {
     let x = 0, y = 0, row = 0; for (const it of items) {if (x + it.pw > AW) {x = 0; y += row; row = 0;} it.ax = x; it.ay = y; x += it.pw; row = Math.max(row, it.ph);}
     const AH = THREE.MathUtils.ceilPowerOfTwo(y + row), [cv, q] = ctx.cv(AW, AH);
     for (const it of items) {q.save(); q.translate(it.ax, it.ay); q.beginPath(); q.rect(0, 0, it.pw, it.ph); q.clip(); it.draw(q, it.pw, it.ph); q.restore();}
-    const t = ctx.ctex(cv, false), gs = [];
+    const t = freePix(ctx.ctex(cv, false), '精修招牌'), gs = [];
     for (const it of items) {for (const back of it.both ? [0, 1] : [0]) {const pg = new THREE.PlaneGeometry(it.w, it.h), uv = pg.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, (it.ax + uv.getX(k) * it.pw) / AW, 1 - (it.ay + (1 - uv.getY(k)) * it.ph) / AH);
       if (back) pg.rotateY(PI).translate(0, 0, -.01); pg.applyMatrix4(it.m); gs.push(pg.toNonIndexed());}}
     const sm = toyM({map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .25, roughness: .6});

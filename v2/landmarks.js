@@ -1,3 +1,4 @@
+import {freePix} from './freepix.js?v=975';
 import {cutRoof} from './tower_well.js?v=975';
 import {paintSurface,paintLevel} from './anime.js?v=975';
 // 手工地标，按真实坐标摆：双子塔 + 世茂商场、演武大桥、中山路骑楼、海堤和鹭江道步道
@@ -38,7 +39,7 @@ export async function makeLandmarks(ctx, onp) {
       for (let r = 0; r < n; r++) {g.fillStyle = 'rgba(40,55,72,.35)'; g.fillRect(0, r * cw + cw * .86, S, cw * .14); g.fillStyle = 'rgba(220,232,242,.5)'; g.fillRect(0, r * cw + cw * .86, S, 2);
         for (let k = 0; k < n; k++) if (rnd() < .22) {ge.globalAlpha = rr(.25, .7); ge.fillStyle = pick(['#fff1d6', '#ffe0a8', '#e6f0ff']); ge.fillRect(k * cw + 3, r * cw + 4, cw - 6, cw * .8); ge.globalAlpha = 1;}}
       g.fillStyle = 'rgba(215,228,238,.75)'; for (let k = 0; k < n * 2; k++) g.fillRect(k * cw / 2 - 1, 0, 2, S);
-      const t1 = tex(c), t2 = tex(e); t1.repeat.set(1 / n, 1 / n); t2.repeat.set(1 / n, 1 / n);
+      const t1 = freePix(tex(c), '塔楼玻璃'), t2 = freePix(tex(e), '塔楼玻璃'); t1.repeat.set(1 / n, 1 / n); t2.repeat.set(1 / n, 1 / n);
       return new THREE.MeshStandardMaterial({map: t1, emissiveMap: t2, emissive: '#ffffff', emissiveIntensity: 0, color: '#dde9f3', metalness: .65, roughness: .08, envMapIntensity: 1.5});
     })();
     // 塔身夜里的灯光秀：彩色渐变顺着楼层流、一道亮带从下往上扫
@@ -78,7 +79,7 @@ vec3 ledSample(vec3 P,out float um){
       for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) {const x = k * cw, y = r * cw, gr = g.createLinearGradient(0, y, 0, y + cw); gr.addColorStop(0, '#6f8ea6'); gr.addColorStop(.5, '#2f4658'); gr.addColorStop(1, '#25384a'); g.fillStyle = gr; g.fillRect(x + 3, y + 3, cw - 6, cw - 6);
         if (rnd() < .6) {ge.globalAlpha = rr(.35, 1); ge.fillStyle = pick(['#ffe2b0', '#fff1d6', '#ffd08a', '#f6f0ff']); ge.fillRect(x + 3, y + cw * .25, cw - 6, cw * .72); ge.globalAlpha = 1;}}
       g.fillStyle = '#d9dde0'; for (let k = 0; k <= n; k++) {g.fillRect(k * cw - 2, 0, 4, S); g.fillRect(k * cw + cw / 2 - 1, 0, 2, S);} for (let r = 0; r <= n; r++) g.fillRect(0, r * cw - 2, S, 4);
-      const t1 = tex(c), t2 = tex(e); t1.repeat.set(1 / n, 1 / n); t2.repeat.set(1 / n, 1 / n);
+      const t1 = freePix(tex(c), '塔楼玻璃'), t2 = freePix(tex(e), '塔楼玻璃'); t1.repeat.set(1 / n, 1 / n); t2.repeat.set(1 / n, 1 / n);
       return new THREE.MeshStandardMaterial({map: t1, emissiveMap: t2, emissive: '#ffffff', emissiveIntensity: 0, metalness: .45, roughness: .15, envMapIntensity: 1.2});
     })();
     ctx.onTod.push(t => {const n = t.night; finMat.emissiveIntensity = n * .7; twGlass.emissiveIntensity = n * 1.2; twLed.emissiveIntensity = n * 1.2; mallGlass.emissiveIntensity = n * 1.3;});
@@ -1085,7 +1086,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
     // 露出来的山墙（横街口、街头）：套件只做了正面，侧面是白板——贴老房子立面；廊下 4.6 米留空，廊顶以上和后面楼身补墙
     {
       const F = ctx.city.MATS.old[0].userData.F, AD = 4.6;
-      const sideM = new THREE.MeshStandardMaterial({map: F.map, color: '#eadcc3', roughness: .9, side: THREE.DoubleSide});
+      const sideM = new THREE.MeshStandardMaterial({map: freePix(F.map, '骑楼山墙'), color: '#eadcc3', roughness: .9, side: THREE.DoubleSide});
       const fronts = []; // 每栋楼正面两个角的世界坐标
       for (const q of PL) {const a = new V3(0, 0, 0).applyMatrix4(q.mat), b = new V3(q.v.w, 0, 0).applyMatrix4(q.mat); q.a = a; q.b = b; fronts.push(a, b);}
       const pos = [], uv = [];
@@ -1183,7 +1184,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
         ig.fillStyle = rg; ig.fillRect(x0, y0, W_, H_);
       };
       TYPES.forEach((t, n) => {for (const v_ of [0, 1]) {const cell = n * 2 + v_; room((cell % 4) * CS, Math.floor(cell / 4) * CS, t, 1234 + cell * 97);}});
-      const itex = ctex(ic, false);
+      const itex = freePix(ctex(ic, false), '骑楼店内');
       const shopM = new THREE.MeshStandardMaterial({map: itex, emissive: '#ffffff', emissiveMap: itex, emissiveIntensity: .1, roughness: .15, metalness: 0, envMapIntensity: .8, color: '#d9d4cc'});
       paintSurface(ctx, shopM, 'shop');
       // ---- 招牌图集：横招 512×112，竖招 112×448 ----
@@ -1214,7 +1215,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
             (cellV[nm] = cellV[nm] || []).push([x, y]);}
           vi++;}
       }
-      const stex = ctex(sc, false);
+      const stex = freePix(ctex(sc, false), '中山路招牌');
       const signM = new THREE.MeshStandardMaterial({map: stex, emissive: '#ffffff', emissiveMap: stex, emissiveIntensity: .05, roughness: .55, side: THREE.DoubleSide});
       const frameM = new THREE.MeshStandardMaterial({color: '#3a3532', roughness: .6, metalness: .3});
       ctx.onTod.push(t => {shopM.emissiveIntensity = .1 + t.night * .7; signM.emissiveIntensity = .05 + t.night * 1.25;});

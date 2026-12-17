@@ -1,3 +1,4 @@
+import {freePix} from './freepix.js?v=975';
 import {fitted, fit, seal} from './interior_fit.js?v=975';
 import {renewed,cinema,salonWall} from './room_studio.js?v=975';
 // ---------- 台湾山庄 · 巴厘香墅独栋（生图建模 · 房地产一期 ④；整改第二批重做，2026-12-10）----------
@@ -82,7 +83,7 @@ export function makeTaiwan(ctx) {
       q.strokeStyle = '#5b4a38'; q.lineWidth = 7; q.strokeRect(x0, t0, x1 - x0, t1 - t0); const n = Math.max(1, Math.round((b - a) / 1.0)); q.lineWidth = 4; for (let i = 1; i < n; i++) {const x = x0 + (x1 - x0) * i / n; q.beginPath(); q.moveTo(x, t0); q.lineTo(x, t1); q.stroke();}
       if (y1_ - y0 > 2.8) {q.beginPath(); q.moveTo(x0, t0 + (t1 - t0) * .52); q.lineTo(x1, t0 + (t1 - t0) * .52); q.stroke();}
       if (k === 'lou') {q.fillStyle = 'rgba(58,46,36,.88)'; for (let y = t0 + 6; y < t0 + (t1 - t0) * .62; y += 11) q.fillRect(x0 + 4, y, x1 - x0 - 8, 6);}}
-    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / len, 1 / h); t.anisotropy = 4; return t;};
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / len, 1 / h); t.anisotropy = 4; return freePix(t, '小区外墙');};
   const MAT = o => {const m = new T.MeshStandardMaterial(Object.assign({roughness: .85}, o)); m.userData.toy = true; return m;};
   const FM = {};
   const WIN0 = {1: {}, 2: {}, 3: {}}; for (const k of [1, 2, 3]) for (const s of ['S', 'N', 'W', 'E']) WIN0[k][s] = WIN[k][s].filter(o => !(NEW && k === 1 && s === 'S' && (o[0] === 6.3 || o[0] === 8.4)));   // 小区别的独栋：原来的窗

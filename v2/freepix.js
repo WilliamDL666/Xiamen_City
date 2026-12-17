@@ -13,7 +13,8 @@ function once(tex, run) {
   tex.onUpdate = t => {tex.onUpdate = prev || null; if (prev) prev(t); run();};
   return tex;
 }
-export const freePix = (tex, name) => once(tex, () => {
+const keepCanvas = /[?&]keepcanvas\b/.test(location.search);
+export const freePix = (tex, name) => keepCanvas ? tex : once(tex, () => {
   const c = tex.image; if (!c || !c.getContext) {pix.wait--; return;}
   const bytes = c.width * c.height * 4; c.width = c.height = 1; note(name, bytes);});
 // 纹理数组：数据由调用的地方自己也丢掉（drop），不然闭包还拿着

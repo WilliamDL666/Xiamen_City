@@ -1,3 +1,4 @@
+import {freePix} from './freepix.js?v=975';
 import {linkTraffic} from './road_links.js?v=975';
 import {streetRhythm} from './street_rhythm.js?v=975';
 // 街景：人行道抬高 + 路缘石、树池、街具、红绿灯、公交站（真实站名）、路边停车、车流、行人
@@ -510,7 +511,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
       }
     });
     const strip = arr => arr.map(g => {for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); return g;});
-    const nameTex = ctex(nc, false); nameTex.flipY = true;
+    const nameTex = ctex(nc, false); nameTex.flipY = true; freePix(nameTex, '公交站名');
     const nm = new THREE.MeshStandardMaterial({map: nameTex, emissive: '#ffffff', emissiveMap: nameTex, emissiveIntensity: .2});
     ctx.onTod.push(tt => {nm.emissiveIntensity = .2 + tt.night * .9;});
     for (const [arr, mat] of [[frameG, frameM], [glassG, glassM], [adG, adM], [nameG, nm]]) {if (!arr.length) continue; const mesh = new THREE.Mesh(mergeGeometries(strip(arr)), mat); mesh.castShadow = mat !== glassM; mesh.receiveShadow = true; scene.add(mesh);}

@@ -1,4 +1,5 @@
 // 静态建筑细部按表面合批。尺寸单位为米，box 以中心定位，标牌朝向局部 +Z。
+import {freePix} from './freepix.js?v=975';
 export function finishKit(T, parent, name, base) {
   const group = new T.Group();
   group.name = name;
@@ -154,6 +155,7 @@ export function finishKit(T, parent, name, base) {
         const map = new T.CanvasTexture(atlas);
         map.colorSpace = T.SRGBColorSpace;
         map.anisotropy = 4;
+        freePix(map, '标牌图集');
         geo.setAttribute('uv', new T.Float32BufferAttribute(B.u, 2));
         m = new T.MeshBasicMaterial({ ...mat, map, toneMapped: false, side: T.FrontSide });
       } else if (k === 'lit') m = new T.MeshBasicMaterial({ ...mat, toneMapped: false });
@@ -177,7 +179,9 @@ export function finishKit(T, parent, name, base) {
       tris += B.idx.length / 3;
     }
     buckets.clear();
-    return { group, tris, calls: group.children.length, labels: labels.size };
+    const count = labels.size;
+    labels.clear(); atlas = null;   // 图集传进显卡后会放掉：以后再写字就另起一张
+    return { group, tris, calls: group.children.length, labels: count };
   }
   return { face, box, beam, ring, disk, plant, sign, finish };
 }

@@ -1,3 +1,4 @@
+import {freePix} from './freepix.js?v=975';
 import {addJianyeGate} from './jianye_gate.js?v=975';
 import {stationLabel} from './metro_network.js?v=975';
 // ---------- 地铁 1 号线地面出入口（生图建模 2026-11-30）----------
@@ -81,7 +82,7 @@ export async function makeMetroEnts(ctx, ST) {
   const DX = 0, DY = 1880, DR = 84;   // 圆灯箱（所有口共用一个）：白底、橙圈、M 标、「地铁」
   {const cx = DX + DR, cy = DY + DR; qx.fillStyle = '#ffffff'; qx.beginPath(); qx.arc(cx, cy, DR, 0, 7); qx.fill(); qx.strokeStyle = LINE; qx.lineWidth = 9; qx.beginPath(); qx.arc(cx, cy, DR - 6, 0, 7); qx.stroke();
     logo(cx, cy - 12, 44); qx.fillStyle = '#2f3338'; qx.textAlign = 'center'; qx.textBaseline = 'middle'; qx.font = `bold 26px ${FONT}`; qx.fillText('地铁', cx, cy + 52);}
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.flipY = false;
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.flipY = false; freePix(tex, '地铁口门头');
   const signMat = new THREE.MeshStandardMaterial({map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: .25, roughness: .45}); signMat.userData.toy = true;
   const uvRect = (g, u0, v0, u1, v1) => {const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (u0 + (u1 - u0) * uv.getX(i)) / 2048, (v0 + (v1 - v0) * (1 - uv.getY(i))) / 2048);};
   const sg = [];

@@ -1,4 +1,5 @@
 // 同一套石材、地毯、壁画和格栅按区域合批。小图周围各留 4px，避免 mip 采样相邻色块。
+import {freePix} from './freepix.js?v=975';
 const pi=Math.PI;
 export function inlay(T,more){
   const size=512,canvas=document.createElement('canvas');
@@ -97,7 +98,7 @@ export function inlay(T,more){
     q.font='24px Arial';q.fillText('S T R E N G T H     /     0 2',256,442);
   });
   more?.({tile,grad,fill,circle,goldline,grain});
-  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
+  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;freePix(tex,'石材图集');
   const mat=new T.MeshBasicMaterial({map:tex,toneMapped:false,side:T.DoubleSide});
   mat.userData.noToy=true;
   const pos=[],uv=[],idx=[];

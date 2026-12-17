@@ -1,3 +1,4 @@
+import {freePix} from './freepix.js?v=975';
 import {homeMirror} from './home_mirror.js?v=975';
 // ---------- 金尚小区 · 简装老房（生图建模 · 装修玩法第一批，2026-12-11）----------
 // 现实：金尚小区在湖里金尚路，1998 年左右建成，74 栋 1～7 层楼梯房，一梯两户、南北通透，66～96 ㎡ 的两房和小三房（安居客、房天下挂牌）。
@@ -92,7 +93,7 @@ export function makeJinshang(ctx) {
       q.fillStyle = '#d0c8b8'; q.fillRect(x0 - 3, t1, x1 - x0 + 6, 4);
       if (k === 'bar') {q.strokeStyle = 'rgba(90,96,94,.95)'; q.lineWidth = 2; for (let x = x0 - 6; x <= x1 + 6; x += 8) {q.beginPath(); q.moveTo(x, t0 - 8); q.lineTo(x, t1 + 10); q.stroke();}
         for (const y of [t0 - 8, (t0 + t1) / 2, t1 + 10]) {q.lineWidth = 3; q.beginPath(); q.moveTo(x0 - 6, y); q.lineTo(x1 + 6, y); q.stroke();}}}
-    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / len, 1 / FH); t.anisotropy = 4; return t;};
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / len, 1 / FH); t.anisotropy = 4; return freePix(t, '小区外墙');};
   const MAT = o => {const m = new T.MeshStandardMaterial(Object.assign({roughness: .88}, o)); m.userData.toy = true; return m;};
   const southM = MAT({map: strip(southW, L)}), northM = MAT({map: strip(northW, L)}), westM = MAT({map: strip(UNITS.A.G, D)}), eastM = MAT({map: strip(UNITS.C.G.map(w => [D - w[1], D - w[0], w[2], w[3], w[4]]), D)});
   const roofM = MAT({color: '#9e988e'}), paintM = MAT({color: '#e8e2d6'}), baseM = MAT({color: '#8f8a82'}), parM = MAT({color: '#d4ccbe'});

@@ -1,3 +1,4 @@
+import {freePix} from './freepix.js?v=975';
 // 数码体验店。室内机身、按键、充电座和样品包装合并，所有亮屏和价签共用一张图集。
 let atlas;
 function art(T) {
@@ -37,7 +38,7 @@ function art(T) {
     }
     g.restore();
   }
-  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;freePix(map,'数码店屏');
   atlas=new T.MeshBasicMaterial({map,side:T.DoubleSide,toneMapped:false});atlas.userData.noFinish=atlas.userData.toy=true;return atlas;
 }
 export function digitalShowroom(o,F){
