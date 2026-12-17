@@ -10,6 +10,7 @@
 // 模型：先用简单占位；用户 Tripo 的 veh_yacht / veh_jetski / veh_sailboat（生图建模导入到 assets/bld/）到了，把文件名加进 GLB_READY 就换上。
 // 事件：sea_trip（id，成就按不同项目计数）。对外 ctx.sea = {busy(), state(), addVoucher(id, n)}
 import {makeToy} from './toy.js?v=975';
+import {loadVeh} from './tripo_veh.js?v=975';
 
 export async function makeSeaFun(ctx) {
   const {THREE, scene} = ctx, PI = Math.PI, TAU = PI * 2;
@@ -61,10 +62,18 @@ export async function makeSeaFun(ctx) {
     pts.forEach(([x, z], i) => {im.setMatrixAt(i, m4.makeTranslation(x, Y - (i % 2) * .05, z)); im.setColorAt(i, COL[i % COL.length]);});
     im.frustumCulled = false; im.visible = isNight; BULBS.push(im); return im;
   }
+  // 船模型只载一份（地编 2026-12-17）：走 tripo_veh.js 的缓存，和岸边停的同款船共用网格和贴图；材质这边另抄一份，改颜色改材质不影响别处的船。每次出海只是克隆一艘，回来不能释放共用的网格和贴图。?oldsea 退回每次重新载
+  const SHIP = {}, oldSea = /[?&]oldsea\b/.test(location.search);
+  function ship(nm) {
+    if (oldSea) return ctx.GL.loadAsync(`../assets/tripo/out/${nm}.glb?v=975`).then(gl => gl.scene);
+    if (!SHIP[nm]) SHIP[nm] = loadVeh(ctx, nm).then(m => {const own = new Map(), mine = a => {if (!own.has(a)) {const b = a.clone(); delete b.userData.toy; delete b.userData.sand; own.set(a, b);} return own.get(a);};
+      m.traverse(o => {if (o.isMesh) {o.receiveShadow = false; o.material = Array.isArray(o.material) ? o.material.map(mine) : mine(o.material);}}); return m;}).catch(e => {delete SHIP[nm]; throw e;});
+    return SHIP[nm].then(m => m.clone(true));
+  }
   function model(kind) {
     const g = new THREE.Group(), nm = {yacht: 'veh_yacht', jet: 'veh_jetski', sail: 'veh_sailboat', night: 'veh_nightboat'}[kind];
     if (GLB_READY.has(nm) && ctx.GL) {const len = {yacht: 15, jet: 3.2, sail: 6, night: 12}[kind];   // 生图建模 12-05：夜游小艇照实物 12 米
-      ctx.GL.loadAsync(`../assets/tripo/out/${nm}.glb?v=975`).then(gl => {const m = gl.scene, b = new THREE.Box3().setFromObject(m), sz = b.getSize(new THREE.Vector3()); m.scale.setScalar(len / Math.max(sz.x, sz.z)); const b2 = new THREE.Box3().setFromObject(m), c = b2.getCenter(new THREE.Vector3()); m.position.set(-c.x, -b2.min.y - len * .04, -c.z); m.traverse(o => {if (o.isMesh) o.castShadow = true;}); g.clear(); g.add(m); if (kind === 'night') m.add(nightBulbs());}).catch(() => {});}
+      ship(nm).then(m => {if (g.userData.gone) return; const b = new THREE.Box3().setFromObject(m), sz = b.getSize(new THREE.Vector3()); m.scale.setScalar(len / Math.max(sz.x, sz.z)); const b2 = new THREE.Box3().setFromObject(m), c = b2.getCenter(new THREE.Vector3()); m.position.set(-c.x, -b2.min.y - len * .04, -c.z); m.traverse(o => {if (o.isMesh) o.castShadow = true;}); g.clear(); g.add(m); if (kind === 'night') m.add(g.userData.bulbs = nightBulbs());}).catch(() => {});}
     if (kind === 'yacht' || kind === 'night') {const L = kind === 'yacht' ? 15 : 9, W = kind === 'yacht' ? 4.2 : 3;
       hull(g, L, W, 1.6, '#f4f4f2'); bx(g, W * .98, .12, L * .9, 0, 1.1, -L * .05, '#c9a47a');   // 甲板
       bx(g, W * .7, 1.4, L * .35, 0, 1.85, -L * .05, '#f4f4f2'); bx(g, W * .72, .5, L * .3, 0, 2.2, L * .02, '#2a5f86', {roughness: .2});   // 驾驶舱 + 窗
@@ -126,6 +135,7 @@ export async function makeSeaFun(ctx) {
   function finish(early) {const r = R; if (!r) return; R = null;
     ctx.onWalk = (ctx.onWalk || []).filter(h => h !== hold); removeEventListener('keydown', key, true); removeEventListener('keyup', keyUp, true); for (const k in keys) keys[k] = false;
     document.body.classList.remove('xsea'); hud.style.display = 'none'; scene.remove(r.boat);
+    r.boat.userData.gone = true; const im = r.boat.userData.bulbs; if (im) {BULBS.splice(BULBS.indexOf(im), 1); im.geometry.dispose(); im.material.dispose(); im.dispose();}   // 彩灯串是这一趟自己的，回来就放掉
     const A = MA(), P = ctx.__P; if (A && P) {P.x = A.pier.x; P.z = A.pier.z; P.y = A.pier.y; P.yaw = A.pier.yaw; P.pitch = 0;}
     const it = ITEMS[r.id]; const used = Math.round((clock() - r.t0)); if (ctx.game && ctx.game.advance && it && it.mins > used) ctx.game.advance(it.mins - used);   // 游戏时间补到这一项的时长
     if (!early) {S.done[r.id] = (S.done[r.id] || 0) + 1; save(); emit('sea_trip', r.id);}   // 提前回来的不算玩过（成就）
