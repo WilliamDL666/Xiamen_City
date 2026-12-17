@@ -430,6 +430,8 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   PEDV.forEach((look,i)=>PEDC[i].set(look.shirt));
   if(people&&sharedFaces)PL.near=35;
   if(newWalk)crowd=ctx.streetCrowd=makeCrowd(ctx,{lanes:LN,ground,posAt,peds,looks:PEDV,flow});
+  // 路人身上要用的字段一次写齐（值先空着）：个个长得一样，浏览器读得快
+  const PED0 = Object.fromEntries('slot person bag rest stopAt outAt atCurb y lastLod bearing action distance pauseUntil pauseKind hurry raining noWeatherUmbrella weatherNext foundCover wave replyAfter impact avoidRepeat mate lead sit lat dodge dodgeTo dodgeT fw phx ex ez s0 near big skirt long sty want st seed ph move wg sitAt'.split(' ').map(k => [k, undefined]));
   function pedSpawn(fx, fz, R) {
     for (let tries = 0; tries < 25; tries++) {
       const p = flow.crossCandidate()||PP[PW[Math.floor(Math.random()*PW.length)]];
@@ -437,7 +439,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
       const s = p.cross?0:Math.random()*p.len;
       const [x, z] = posAt(p, s); const d = Math.hypot(x - fx, z - fz);
       if (d > R||!flow.allow(x,z,false,p.y??p.ys?.[0])||p.cross&&!flow.allow(...p.p[1]))continue;
-      peds.push({p, s, dir: Math.random() < .5 ? 1 : -1, v: rr(1, 1.5), off: rr(-p.w, p.w), m: Math.floor(Math.random() * PEDV.length), sc: rr(.96, 1.04), x, z}); people?.assign(peds[peds.length-1]);flow.assign(peds[peds.length-1]);crowd?.born(peds[peds.length-1]);return;
+      peds.push({p, s, dir: Math.random() < .5 ? 1 : -1, v: rr(1, 1.5), off: rr(-p.w, p.w), m: Math.floor(Math.random() * PEDV.length), sc: rr(.96, 1.04), x, z, ...PED0}); people?.assign(peds[peds.length-1]);flow.assign(peds[peds.length-1]);crowd?.born(peds[peds.length-1]);return;
     }
   }
   function pedsUpdate(dt, f) {

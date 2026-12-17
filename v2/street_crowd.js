@@ -2,7 +2,7 @@
 // 只改「人站在路的哪一侧、朝哪、步子走到哪」，不增加人数；路线、红灯、躲车、撞人仍归 street.js / street_rhythm.js / pedestrian_impact.js。动作本身在 street_walk.js
 // p 上的字段：off 想走的横向位置，lat 现在的横向位置，dodge 临时让开，ph 步子走到哪（0～2π，和近处骨骼人同一个算法），phx 离开路线多走的路，move 走动程度，sty 样子，st 样子的份量，mate / lead 并排的两个人，sit 坐长椅
 import {gaitOf, stepGait, ridePhase, STYLE} from './street_walk.js?v=976';
-const {abs, min, max, hypot, sin, cos, atan2, sign, floor, random, exp, PI} = Math, turn = (a, b) => atan2(sin(a - b), cos(a - b)), clamp = (v, a, b) => max(a, min(b, v));
+const {abs, min, max, hypot, sin, cos, atan2, sign, floor, random, exp, PI} = Math, TAU = PI * 2, turn = (a, b) => {const d = a - b; return d - TAU * Math.round(d / TAU);}, len = (a, b) => Math.sqrt(a * a + b * b), clamp = (v, a, b) => max(a, min(b, v));
 // 等 Codex 提交 street_people.js 以后改成 true 并补那边几行（写在 docs/会话笔记/房地产-进度.md）：近处骨骼人现在不会坐、不会看手机、老人不驼背
 export const RIG_READY = false;
 
@@ -19,7 +19,7 @@ export function sidestep(p, list, lo, hi) {
 export function spreadOff(list, lo, hi, rnd = random) {let to = 0, far = -1; for (let k = 0; k < 5; k++) {const o = lo + (hi - lo) * rnd(); let d = 9; for (const q of list) d = min(d, abs((q.off ?? 0) - o)); if (d > far) {far = d; to = o;}} return to;}
 
 export function makeCrowd(ctx, {lanes, ground, posAt, peds, looks, rig = RIG_READY}) {
-  let clock = 0, next = 0, budget = 0, wait = null; const benches = [], groups = new Map(), G = 24;
+  let camX = 0, camZ = 0, clock = 0, next = 0, budget = 0, wait = null; const benches = [], groups = new Map(), G = 24;
   // 车道网格：路宽要往外放时先看离车道够不够远
   let grid = null; const key = (x, z) => floor(x / G) * 100003 + floor(z / G);
   function laneGrid() {grid = new Map(); for (const l of lanes) for (let s = 0; s <= l.len; s += 6) {const [x, z] = posAt(l, s), k = key(x, z); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(x, z);}}
@@ -35,6 +35,7 @@ export function makeCrowd(ctx, {lanes, ground, posAt, peds, looks, rig = RIG_REA
   }
   const on = P => peds.filter(q => q.p === P);
   function dress(p) {
+    p.mate = p.lead = p.sit = null; p.ex = p.ez = p.phx = p.fw = p.dodge = p.dodgeT = p.lat = 0; p.dodgeTo = null; p.s0 = p.s; p.near = true; p.bearing = undefined;
     const o = looks[p.m], age = o.age, n = p.person ?? 0; p.big = p.sc * (o.w || 1) * (age === 'kid' ? .81 : age === 'elder' ? .95 : 1); p.skirt = /skirt|pleated/.test(o.distantBottom || ''); p.long = o.distantBottom === 'longskirt' ? 8 : 0;
     p.sty = age === 'elder' ? STYLE.elder : age === 'kid' ? STYLE.kid : p.bag || n % 5 === 2 ? STYLE.bag : n % 9 === 4 ? STYLE.phone : n % 7 === 3 ? STYLE.hurry : STYLE.plain; p.want = p.sty; p.st = 1; p.seed = (n % 97) * .37;
     if (!p.p.cross) p.v *= p.sty === STYLE.elder ? .7 : p.sty === STYLE.hurry ? 1.14 : p.sty === STYLE.phone ? .84 : 1;
@@ -51,7 +52,7 @@ export function makeCrowd(ctx, {lanes, ground, posAt, peds, looks, rig = RIG_REA
     a.mate = b; b.lead = a; b.s = a.s; b.dir = a.dir; b.v = a.v; a.off = clamp(a.off, L.lo + .05, L.hi - .95); a.lat = a.off; b.off = a.off + .84; b.lat = b.off; b.wg = gaitOf(b.big, b.v, b.sty, b.skirt); talk(a, b);}
   // 说话的样子：同伴在自己身子的哪一侧
   function talk(a, b) {for (const [p, q] of [[a, b], [b, a]]) if (looks[p.m].age === 'adult') p.want = (q.off - p.off) * p.dir > 0 ? STYLE.talkL : STYLE.talkR;}
-  function part(p) {const q = p.mate || p.lead; if (!q) return; for (const o of [p, q]) {delete o.mate; delete o.lead; const a = looks[o.m].age; o.want = a === 'elder' ? STYLE.elder : a === 'kid' ? STYLE.kid : STYLE.plain;} q.sitAt = clock + 30;}
+  function part(p) {const q = p.mate || p.lead; if (!q) return; for (const o of [p, q]) {o.mate = o.lead = null; const a = looks[o.m].age; o.want = a === 'elder' ? STYLE.elder : a === 'kid' ? STYLE.kid : STYLE.plain;} q.sitAt = clock + 30;}
   const gone = p => {part(p); if (p.sit) {p.sit.b.by[p.sit.i] = null; p.sit = null;} if (wait === p) wait = null;};
 
   // ---- 长椅：street.js 摆路边家具时登记 ----
@@ -72,26 +73,27 @@ export function makeCrowd(ctx, {lanes, ground, posAt, peds, looks, rig = RIG_REA
   }
 
   function begin(dt) {
-    clock += dt; budget = 4; if (clock < next) return; next = clock + .16; groups.clear(); const c = ctx.camera?.position || ctx.__P, me = ctx.__P, foot = ctx.getMode?.() === 'walk'; if (!c) return;
+    clock += dt; budget = 4; const cam = ctx.camera?.position || ctx.__P; if (cam) {camX = cam.x; camZ = cam.z;} if (clock < next) return; next = clock + .16; groups.clear(); const c = ctx.camera?.position || ctx.__P, me = ctx.__P, foot = ctx.getMode?.() === 'walk'; if (!c) return;
     for (const p of peds) if (abs(p.x - c.x) < 60 && abs(p.z - c.z) < 60) {let g = groups.get(p.p); if (!g) groups.set(p.p, g = []); g.push(p);}
     for (const [P, g] of groups) {const L = limits(P); for (const p of g) {if (p.lead || p.impact || p.sit || p.ph === undefined) continue; const hi = L.hi - (p.mate ? .84 : 0); let to = g.length > 1 ? sidestep(p, g, L.lo, max(L.lo, hi)) : null;
         if (to === null && foot && me && abs(me.y - p.y) < 1.5) {const dx = me.x - p.x, dz = me.z - p.z, h = p.bearing || 0, f = dx * sin(h) + dz * cos(h), r = dx * cos(h) - dz * sin(h); if (f > .3 && f < 2.6 && abs(r) < .6) to = clamp(p.off + (p.dodge || 0) - (r >= 0 ? 1 : -1) * p.dir * .75, L.lo, hi);}   // 玩家站在前面：绕一下
         if (to !== null) {p.dodgeTo = to; p.dodgeT = clock + 1.1;} else if (clock > (p.dodgeT || 0)) p.dodgeTo = null;
         if (clock > p.sitAt && !p.atCurb) {p.sitAt = clock + 4; if (benches.length && random() < .4) seat(p);}}}
   }
-  // 横着挪：每秒最多 0.6 米，走着才挪
-  function lateral(p, dt) {if (p.lead) {p.lat = p.lead.lat + .84; return p.lat;} const L = p.p, to = p.dodgeTo ?? clamp(p.off, L.lo ?? -9, (L.hi ?? 9) - (p.mate ? .84 : 0)), d = to - p.lat; p.dodge = p.dodgeTo === null || p.dodgeTo === undefined ? 0 : p.dodgeTo - p.off; p.lat += clamp(d, -.6 * dt, .6 * dt) * (p.move > .3 ? 1 : 0); return p.lat;}
+  // 横着挪：每秒最多 0.6 米，往前走着才挪（fw：往前走得多快，0～1）；停下说话、等灯时不许动，不然就是站着滑
+  function lateral(p, dt) {const u = p.x - camX, w = p.z - camZ; p.near = u * u + w * w < 4900; p.fw = dt > 0 ? min(1, abs(p.s - p.s0) / dt / .45) : 0; p.s0 = p.s; if (p.lead) {p.lat = p.lead.lat + .84; return p.lat;} const L = p.p, to = p.dodgeTo ?? clamp(p.off, L.lo ?? -9, (L.hi ?? 9) - (p.mate ? .84 : 0)), d = to - p.lat; p.dodge = p.dodgeTo === null || p.dodgeTo === undefined ? 0 : p.dodgeTo - p.off; p.lat += clamp(d, -.6 * dt, .6 * dt) * p.fw; return p.lat;}
+  const P2 = [0, 0];
   // 路线拐角、两段接缝会让人横跳一下：把跳的那一截记下来，慢慢走掉
-  function smooth(p, x, z, dt, v) {if (p.x === undefined || p.impact) {p.ex = p.ez = 0; return [x, z];} let ex = p.ex || 0, ez = p.ez || 0; const jx = x + ex - p.x, jz = z + ez - p.z, j = hypot(jx, jz), ok = (v + .5) * dt + .005; if (j > ok && j < 3.5) {const k = ok / j; ex = p.x + jx * k - x; ez = p.z + jz * k - z;} else if (j >= 3.5) ex = ez = 0; const e = hypot(ex, ez), cut = min(e, .7 * dt); if (e > 0) {ex -= ex / e * cut; ez -= ez / e * cut;} p.ex = ex; p.ez = ez; return [x + ex, z + ez];}
+  function smooth(p, x, z, dt, v) {const out = P2; if (p.x === undefined || p.impact || !p.near) {p.ex = p.ez = 0; out[0] = x; out[1] = z; return out;} let ex = p.ex || 0, ez = p.ez || 0; const jx = x + ex - p.x, jz = z + ez - p.z, j = len(jx, jz), ok = (v + .5) * dt + .005; if (j > ok && j < 3.5) {const k = ok / j; ex = p.x + jx * k - x; ez = p.z + jz * k - z;} else if (j >= 3.5) ex = ez = 0; const e = len(ex, ez), cut = min(e, .7 * dt * p.fw); if (e > 0) {ex -= ex / e * cut; ez -= ez / e * cut;} p.ex = ex; p.ez = ez; out[0] = x + ex; out[1] = z + ez; return out;}
   // 位置定了以后：朝向跟着真正走的方向转，步子按真正走过的路程推
   function step(p, x0, z0, dt, path) {
-    const dx = p.x - x0, dz = p.z - z0, ds = min(hypot(dx, dz), 3.2 * dt), v = dt > 0 ? ds / dt : 0;
-    if (!p.sit && !p.impact) {const to = v > .35 ? atan2(dx, dz) : path; p.bearing = p.bearing === undefined ? path : p.bearing + turn(to, p.bearing) * min(1, dt * 7);}
+    const dx = p.x - x0, dz = p.z - z0, ds = min(len(dx, dz), 3.2 * dt), v = dt > 0 ? ds / dt : 0;
+    if (!p.near && !p.sit) p.bearing = path; else if (!p.sit && !p.impact) {const to = v > .35 ? atan2(dx, dz) : path; p.bearing = p.bearing === undefined ? path : p.bearing + turn(to, p.bearing) * min(1, dt * 7);}
     stepGait(p, p.wg, ds, dt); if (p.sit) p.phx = (p.phx || 0) + ds; p.ph = ridePhase(p, p.big);
     const code = p.sit ? STYLE.plain : p.pauseKind === 'phone' && v < .1 && p.want === STYLE.plain ? STYLE.phone : p.want; if (code !== p.sty) {p.st -= dt * 4; if (p.st <= 0) {p.st = 0; p.sty = code;}} else if (p.st < 1) p.st = min(1, p.st + dt * 4);
   }
   // 骨骼人还没有的样子（驼背、看手机、边走边比划），走近到 17 米前先收掉，切换时不跳（w）
   // 写进实例数据：x 走动（负数 = 坐下的程度），y 半步长，z 样子 + 份量，w 种子
-  function write(attr, i, p) {const A = attr.array, k = i * 4, c = ctx.camera?.position, odd = p.sty === STYLE.elder || p.sty === STYLE.phone || p.sty >= STYLE.talkL && p.sty <= STYLE.talkR, w = rig || !odd || !c ? 1 : clamp((hypot(p.x - c.x, p.z - c.z) - 17) / 7, 0, 1); A[k] = p.sit?.down > 0 ? -p.sit.down : p.move; A[k + 1] = min(p.wg.half, .32); A[k + 2] = p.sty + p.long + p.st * .9 * w; A[k + 3] = p.seed;}
+  function write(attr, i, p) {const A = attr.array, k = i * 4, odd = p.sty === STYLE.elder || p.sty === STYLE.phone || p.sty >= STYLE.talkL && p.sty <= STYLE.talkR, w = rig || !odd || !p.near ? 1 : clamp((len(p.x - camX, p.z - camZ) - 17) / 7, 0, 1); A[k] = p.sit?.down > 0 ? -p.sit.down : p.move; A[k + 1] = min(p.wg.half, .32); A[k + 2] = p.sty + p.long + p.st * .9 * w; A[k + 3] = p.seed;}
   return {born, gone, begin, bench, lateral, smooth, seated, step, write, limits, part, benches, get clock() {return clock;}};
 }

@@ -30,4 +30,6 @@ must(miss / all < .04, `步子和路程对不上 ${(miss / all * 100).toFixed(1)
 must(sat > 0 && up > 0, '没人去坐长椅，或者坐下不起来'); must(C.benches.every(b => b.by.every(q => !q || q.sit?.b === b)), '长椅上留着走掉的人'); must(peds.length === 12, '人数变了');
 const sd = Math.sqrt(hist.reduce((s, v) => s + v * v, 0) / hist.length); must(sd > .5, `还是挤在路中间，散开 ${sd.toFixed(2)} 米`);
 {const p = peds[0], g = gaitOf(1, 1.25), o = {}; for (let i = 0; i < 60; i++) stepGait(o, g, 1.25 / 60, 1 / 60); for (let i = 0; i < 45; i++) stepGait(o, g, 0, 1 / 60); must(o.move < .02, '停下来没收回站姿'); const k = peds.find(q => q.mate), m = k.mate; C.gone(k); must(!m.lead && !m.mate, '同伴走了还跟着');}
+// 停下来（聊天、等灯）时，前面站着人也不许横着滑
+{const p = peds.find(q => !q.mate && !q.lead && !q.sit); let far = 0; for (let f = 0; f < 90; f++) {C.begin(dt); const [x, z, a] = posAt(P, p.s); me.x = p.x + sin(p.bearing) * 1.6; me.z = p.z + cos(p.bearing) * 1.6; me.y = p.y; const x0 = p.x, z0 = p.z, off = C.lateral(p, dt), [px, pz] = C.smooth(p, x + cos(a) * off, z - sin(a) * off, dt, p.v); p.x = px; p.z = pz; C.step(p, x0, z0, dt, p.bearing); if (f > 0) far += hypot(px - x0, pz - z0);} must(far < .02, `停下来还滑了 ${far.toFixed(2)} 米`);}
 if (!process.exitCode) console.log(`路人走法检查通过：横着挪的误差 ${(miss / all * 100).toFixed(1)}%，散开 ${sd.toFixed(2)} 米，挤近 ${(near / 7200).toFixed(2)} 对 / 帧，并排间距偏差最多 ${gap.toFixed(2)} 米，坐过 ${up} 次`);
