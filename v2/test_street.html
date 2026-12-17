@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <link rel="icon" href="data:,">
 <title>路人走路 · 小街测试页</title>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","./street_cars.js?v=975":"data:text/javascript,export const makeStreetCars=()=>({ok:false,CLEN:{},begin(){},flush(){},put(){},has(){return false},keep(){return true},pick(){return 'sedan'}})"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","./street_cars.js?v=976":"data:text/javascript,export const makeStreetCars=()=>({ok:false,CLEN:{},begin(){},flush(){},put(){},has(){return false},keep(){return true},pick(){return 'sedan'}})"}}</script>
 <style>html,body{height:100%;margin:0;overflow:hidden;background:#cfe4ee}#err{position:fixed;left:8px;bottom:8px;font:13px system-ui;color:#a00}</style>
 </head>
 <body><div id="err"></div>
@@ -13,7 +13,7 @@
 // window.S = {ctx, street, run(秒), at(x,z,看向x,看向z,高), shot(名), cost(帧)}
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {makeStreet} from './street.js?v=975';
+import {makeStreet} from './street.js?v=976';
 addEventListener('error', e => err.textContent += e.message + ' '); addEventListener('unhandledrejection', e => err.textContent += (e.reason?.stack || e.reason) + ' ');
 const Q = new URLSearchParams(location.search), W = 1200, H = 620, R = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true}); R.setPixelRatio(1); R.setSize(W, H); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; document.body.append(R.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color('#a9d8ee'); const camera = new THREE.PerspectiveCamera(46, W / H, .1, 900);

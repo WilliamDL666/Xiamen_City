@@ -22,12 +22,12 @@
 // window.T6(k) 一个迈步周期 6 格；window.TD(d) 站在 d 米外看；window.TC() 各种样子的人。都返回画布
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {makeLooks} from './looks.js?v=975';
-import {cast} from './island_cast.js?v=975';
-import {makeAvatarParts, randomLook} from './avatar_parts.js?v=975';
-import {pose} from './avatar_rig.js?v=975';
-import {compactFigure, distantWalker, crowdShader} from './street_twin.js?v=975';
-import {walkShader, walkDepth, oldWalkShader, walkAttributes, addPhone, gaitOf, stepGait, STYLE} from './street_walk.js?v=975';
+import {makeLooks} from './looks.js?v=976';
+import {cast} from './island_cast.js?v=976';
+import {makeAvatarParts, randomLook} from './avatar_parts.js?v=976';
+import {pose} from './avatar_rig.js?v=976';
+import {compactFigure, distantWalker, crowdShader} from './street_twin.js?v=976';
+import {walkShader, walkDepth, oldWalkShader, walkAttributes, addPhone, gaitOf, stepGait, STYLE} from './street_walk.js?v=976';
 const R = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true}); R.setPixelRatio(1); R.setSize(innerWidth, innerHeight); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; document.body.appendChild(R.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color('#cfe4ee');
 const cam = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, .1, 400), ctl = new OrbitControls(cam, R.domElement);

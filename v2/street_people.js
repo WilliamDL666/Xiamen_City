@@ -150,7 +150,11 @@ function actors(ctx,looks,batches) {
       a.then=time;a.action=p.action;a.wet=!!p.raining;
       const onFoot=p.action==='walk'||p.action==='run';
       const gait=grounded&&onFoot?(p.action==='walk'?.159:.292):0;
-      pose(rig,p.action,onFoot?p.s*p.dir*(gait?1/(gait*root.scale.z):6.2):time,0,gait);
+      pose(rig,p.action,onFoot?(p.s*p.dir+(p.phx||0))*(gait?1/(gait*root.scale.z):6.2):time,0,gait);   // phx：离开路线去长椅那几步
+      if(p.st>0){   // 样子（street_crowd.js）：老人驼背，看手机
+        if(p.sty===1){rig.spine.rotation.x+=.3*p.st;rig.head.rotation.x-=.22*p.st;for(const arm of rig.arms)arm.rotation.x-=.26*p.st;}
+        if(p.sty===3&&p.action==='walk'&&!p.raining){rig.phone.visible=true;rig.arms[1].rotation.set(-.62,-.16,.03);rig.elbows[1].rotation.set(-1.75,0,0);rig.head.rotation.x=.34;}
+      }
       if(!p.raining)gesture(rig,p.action,time);
       if(umbrella.visible)holdUmbrella(root,umbrella);
       if(bag.visible){
@@ -495,7 +499,7 @@ export function streetPeople(ctx,looks,peds,posAt,batches){
     if(p!==chat.talking&&!p.raining && (clock+p.person%31)%32<.22 && clock>(p.pauseUntil||0)) {
       p.pauseUntil=clock+2.5;p.pauseKind=streetBreak(ctx,p,looks[p.m]);
     }
-    p.action=p===chat.talking?(p.wave>clock?'wave':'idle'):p.atCurb?'idle':
+    p.action=p.sit?.down>0&&p!==chat.talking?(p.sit.down>.5?'sit':'idle'):p===chat.talking?(p.wave>clock?'wave':'idle'):p.atCurb?'idle':
       clock<p.pauseUntil?p.pauseKind||'idle':p.hurry?'run':'walk';
     return pool.draw(p,clock,p===chat.talking||clock<p.wave);
   }

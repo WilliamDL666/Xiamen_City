@@ -3,8 +3,8 @@
 // p 上的字段：off 想走的横向位置，lat 现在的横向位置，dodge 临时让开，ph 步子走到哪（0～2π，和近处骨骼人同一个算法），phx 离开路线多走的路，move 走动程度，sty 样子，st 样子的份量，mate / lead 并排的两个人，sit 坐长椅
 import {gaitOf, stepGait, ridePhase, STYLE} from './street_walk.js?v=976';
 const {abs, min, max, hypot, sin, cos, atan2, sign, floor, random, exp, PI} = Math, TAU = PI * 2, turn = (a, b) => {const d = a - b; return d - TAU * Math.round(d / TAU);}, len = (a, b) => Math.sqrt(a * a + b * b), clamp = (v, a, b) => max(a, min(b, v));
-// 等 Codex 提交 street_people.js 以后改成 true 并补那边几行（写在 docs/会话笔记/房地产-进度.md）：近处骨骼人现在不会坐、不会看手机、老人不驼背
-export const RIG_READY = false;
+// 近处骨骼人（street_people.js）也会坐、看手机、驼背了。改成 false：没人去坐长椅，走近时先收掉这些样子
+export const RIG_READY = true;
 
 // 迎面或者前面慢的人挡着：该往哪边让。返回想去的横向位置，null = 不用让。lo / hi 这条路左右能走到哪
 export function sidestep(p, list, lo, hi) {
