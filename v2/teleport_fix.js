@@ -24,7 +24,7 @@ export function canStand(ctx, x, z) {
 export function strolling(ctx) {
   const P = ctx.__P, B = document.body.classList, on = f => {try {return !!f();} catch (e) {return false;}};
   if (!P || ![P.x, P.y, P.z].every(Number.isFinite) || ctx.getMode?.() !== 'walk' || document.getElementById('load')) return false;
-  const ride = [() => ctx.sharedBike?.active, () => ctx.cityBus?.state().riding, () => ctx.metroRide?.R?.aboard, () => ctx.cruiseRide?.state().onboard, () => ctx.lagoonTrip?.active(), () => ctx._cable?.ride, () => ctx.seaSwim?.active,
+  const ride = [() => ctx.sharedBike?.active, () => ctx.cityBus?.state().riding, () => ctx.metroRide?.R?.aboard, () => ctx.cruiseRide?.state().onboard, () => ctx.lagoonTrip?.active(), () => ctx._cable?.ride, () => ctx._ferry?.ride, () => ctx.cityBus?.riding, () => ctx.seaSwim?.active,
     ...['myboat', 'sea', 'flight', 'heliTour', 'ferrisRide'].map(k => () => ctx[k]?.busy())];
   const inside = [() => ctx.indoor?.state().on, () => Object.values(ctx.homeFlats || {}).some(f => f.inside(P)), () => (ctx.freeZones || []).some(f => f(P.x, P.z, P.y)), () => P.y < ctx.ground(P.x, P.z) - 1.5];
   const doing = [() => ctx.cutscene, () => B.contains('xscene') || B.contains('xsea') || B.contains('xwear'), () => document.querySelector('.xtut, #xtut, #xcc'), () => ctx.story?.busy || ctx.story?.speaking, () => ctx.skyLifts?.busy,
