@@ -7,6 +7,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {paintLevel} from './anime.js?v=975';
 import {promenade} from './seaside_walk.js?v=975';
 import {viaductCore,makeWalkCut} from './viaduct_core.js?v=975';
+import {deckLights} from './deck_lights.js?v=975';
 
 export async function buildViaducts(ctx, {farTiles, updaters}) {
   const {THREE, scene, W, ground, img, U} = ctx, Q = location.search;
@@ -71,14 +72,14 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
     if (SD && SD.lanes) for (const l of SD.lanes) {const p = l.p; for (let k = 0; k + 1 < p.length; k++) {const key = Math.floor((p[k][0] + p[k + 1][0]) / 2 / 8) + ',' + Math.floor((p[k][1] + p[k + 1][1]) / 2 / 8); if (!LG.has(key)) LG.set(key, []); LG.get(key).push([p[k][0], p[k][1], p[k + 1][0], p[k + 1][1]]);}}
     const segX = (a, b, c, d) => {const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return o(c, d, a) * o(c, d, b) < 0 && o(a, b, c) * o(a, b, d) < 0;};
     const ptSeg = (p, s) => {const dx = s[2] - s[0], dz = s[3] - s[1], t = Math.max(0, Math.min(1, ((p[0] - s[0]) * dx + (p[1] - s[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(s[0] + dx * t - p[0], s[1] + dz * t - p[1]);};
-    let nRampCut = 0;
+    let nRampCut = 0, kept = [];
     const rampCut = c => {if (!LG.size) return false;
       if (c.a.y - Math.max(ground(c.p0[0], c.p0[1]), 0) > 1.6 && c.b.y - Math.max(ground(c.p1[0], c.p1[1]), 0) > 1.6) return false;
       const a = [c.p0[0] - c.a.nx * .23, c.p0[1] - c.a.nz * .23], b = [c.p1[0] - c.b.nx * .23, c.p1[1] - c.b.nz * .23], mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const sg of LG.get((Math.floor(mx / 8) + i) + ',' + (Math.floor(mz / 8) + j)) || []) {
         if (segX(a, b, [sg[0], sg[1]], [sg[2], sg[3]]) || ptSeg([sg[0], sg[1]], [a[0], a[1], b[0], b[1]]) < .5 || ptSeg(a, sg) < .5 || ptSeg(b, sg) < .5) return true;}
       return false;};
-    for (const c of R.BC) {if (rampCut(c)) {nRampCut++; continue;} const cell = cellOf((c.p0[0] + c.p1[0]) / 2, (c.p0[1] + c.p1[1]) / 2), P = cell.p, C = cell.c;
+    for (const c of R.BC) {if (rampCut(c)) {nRampCut++; continue;} kept.push(c); const cell = cellOf((c.p0[0] + c.p1[0]) / 2, (c.p0[1] + c.p1[1]) / 2), P = cell.p, C = cell.c;
       const ia = [-c.a.nx, -c.a.nz], ib = [-c.b.nx, -c.b.nz];
       let tx = c.p1[0] - c.p0[0], tz = c.p1[1] - c.p0[1]; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
       const A = (u, h, f = 0) => [c.p0[0] + ia[0] * u + tx * f, c.a.y + h, c.p0[1] + ia[1] * u + tz * f], B = (u, h) => [c.p1[0] + ib[0] * u, c.b.y + h, c.p1[1] + ib[1] * u];
@@ -92,6 +93,8 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
         for (const q of [A(.12, 1.14), A(.12, 3.5), B(.12, 3.5), A(.12, 1.14), B(.12, 3.5), B(.12, 1.14)]) cell.g.push(q[0], q[1], q[2]);}
       else {slab(.07, .16, 1.24, 1.33, ways[c.wi]?.main ? C_LAMP : C_RAIL); if (tl > .8) post(.085, .145, 1.04, 1.25, .03, C_POST);}
       BAR.push([c.p0[0] + ia[0] * .23, c.p0[1] + ia[1] * .23, c.a.y, c.p1[0] + ib[0] * .23, c.p1[1] + ib[1] * .23, c.b.y, c.wi]);}
+    if (!/[?&]olddecklight\b/.test(location.search)) deckLights(ctx, kept, ways, segs, updaters);   // 地编 12-18：护栏灯槽、路灯（deck_lights.js）
+    kept = null;
     const barM = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .75, side: THREE.DoubleSide});
     // 沿真实桥栏取色，远眺时形成连续灯带。近处保留栏杆本来的灰度和反射。
     barM.onBeforeCompile = s=>{

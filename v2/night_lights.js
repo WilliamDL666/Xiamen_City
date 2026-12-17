@@ -31,13 +31,18 @@ export async function makeNightLights(ctx) {
   // 高架、桥面：两侧护栏高度一条灯带
   const BC = [.85, 1.5, 2.1];
   const DP = [], DT = 9; let deckDots = null;
+  // 地编 12-18：车行高架、BRT 的灯改由 deck_lights.js 沿真实护栏画；这里只把人行桥的线交过去（位置照旧，细灯）。?olddecklight 回到旧的
+  const DL = ctx.deckLight, footD = new Set(DL ? ctx.W.decks.filter(d => d.k === 'foot').map(d => d.p[0].slice(0, 2).map(v => v.toFixed(1)) + '|' + d.p.length) : []), footL = [];
   for (const [flat, w] of D.d) {
+    const foot = footD.has([flat[0].toFixed(1), flat[1].toFixed(1)] + '|' + flat.length / 3); if (DL && !foot) continue;
     let acc = 0; const pts = []; for (let i = 0; i < flat.length; i += 3) pts.push([flat[i], flat[i + 1], ctx.deckYAt ? ctx.deckYAt(flat[i], flat[i + 1], flat[i + 2]) : flat[i + 2]]);   // 地编 v=540：桥面高度在 landmarks.js 里重新求过（顺地形、封顶、过路拱起），按它对回来，灯带不悬空、不埋进桥面
+    if (DL) {for (const s of [-1, 1]) footL.push(pts.map(([x, z, y], i) => {const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, o = (w / 2 + .15) * s; return [x - (b[1] - a[1]) / L * o, y + 1, z + (b[0] - a[0]) / L * o];})); continue;}
     for (let i = 0; i < pts.length - 1; i++) {const [x1, z1, y1] = pts[i], [x2, z2, y2] = pts[i + 1], L = Math.hypot(x2 - x1, z2 - z1) || 1, nx = -(z2 - z1) / L, nz = (x2 - x1) / L;
       for (const s of [-1, 1]) {const o = (w / 2 + .15) * s; quad([x1 + nx * o, y1 + .6, z1 + nz * o], [x2 + nx * o, y2 + .6, z2 + nz * o], [x2 + nx * o, y2 + 1.15, z2 + nz * o], [x1 + nx * o, y1 + 1.15, z1 + nz * o], BC);   // 2026-12-03：0.25 → 0.55 米高
         for (let t = (DT - acc % DT) % DT; t < L; t += DT) {const k = t / L; DP.push(x1 + (x2 - x1) * k + nx * o, y1 + (y2 - y1) * k + 1.0, z1 + (z2 - z1) * k + nz * o);}}
       acc += L;}
   }
+  if (footL.length) DL.foot(footL);
   // 桥面灯点（2026-12-03）：上面那条灯带只有半米高，几百米外不到一个像素，厦门大桥（BRT 高架过海那段）、演武大桥远看是黑的；
   //   沿两侧每 9 米一个固定像素大小的亮点（远近都是几个像素），叠加混合，一次绘制
   if (DP.length) {const c = document.createElement('canvas'); c.width = c.height = 32; const g2 = c.getContext('2d'), gr = g2.createRadialGradient(16, 16, 0, 16, 16, 16);
