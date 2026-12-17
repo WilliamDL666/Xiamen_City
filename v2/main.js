@@ -44,7 +44,7 @@ import {makeLandmarks2} from './landmarks2.js?v=973';
 import {makeGuide} from './guide.js?v=973';
 import {installFieldAudio} from './vehicle_audio.js?v=973';
 import {makeStation} from './station.js?v=973';
-import {splitBig, makeAutoRes, makeFarCull} from './perf.js?v=973';
+import {splitBig, makeAutoRes, makeFarCull, makeLazyMatrix} from './perf.js?v=973';
 import {makeXmMarks} from './xmmarks.js?v=973';
 import {makeIndoor} from './indoor.js?v=973';
 import {makeScenery, lookChunks} from './scenery.js?v=973';   // 地编 景色七项（?oldlook 不生效 = 老画面）   // 室内模式：进帝景苑 / 双子塔 / 商场后少画看不清的户外小件、阴影降频（生图建模）
@@ -446,6 +446,7 @@ city.refreshPlazas();
 city.buildLightmap(street.ST);
 if (!/noperf/.test(location.search)) {const sp = splitBig(THREE, scene); console.log('切块', sp);}          // 横跨全城的大网格切成 400 米一块，看不见的整块跳过
 if (!/noperf|nofarcull/.test(location.search)) {const fc = ctx.farCull = makeFarCull(THREE, scene, camera); (ctx.onFrame = ctx.onFrame || []).push(dt => fc.update(dt));}   // 生图建模（性能）：远处只剩几个像素的小物件整组不画（perf.js makeFarCull，用图层藏）
+if (!/noperf|oldmat/.test(location.search)) ctx.lazyMatrix = makeLazyMatrix(THREE, scene);   // 地编（性能）：藏着的物件不每帧算位置，?oldmat 退回
 prog(.98, '开灯');
 
 // ---------- 俯瞰 ----------

@@ -74,4 +74,24 @@ export async function sizes(list = [[1024, 768], [1920, 1200]], rep = 3) {const 
   for (const [w, h] of list) {R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); const a = []; for (let i = 0; i < rep; i++) {a.push(split(20)); await wait(200);} const g = k => r1(med(a.map(q => q[k]))); out[w + '×' + h] = {逻辑: g('逻辑'), 提交: g('提交'), 画完: g('画完'), 合计: r1(g('逻辑') + g('画完'))};}
   R.setSize(...o0, false); cam.aspect = o0[0] / o0[1]; cam.updateProjectionMatrix(); return out;}
 export async function table() {const T = {}; for (const n of Object.keys(SPOTS)) for (const t of ['day', 'night']) {await go(n, t); T[n + (t === 'day' ? '白天' : '夜晚')] = {...count(), ...await sizes()}; window.TABLE = T;} return T;}
+// 第 1 样的核对：画完一帧（新算法）记下所有显示着的物件、灯、阴影相机的位置，再用旧算法全算一遍，逐个比；再比两张画面
+export function matCheck() {
+  const S = C().scene, R = C().renderer, sun = C().look.sun, gl = R.getContext(), vis = [], hid = [], E = [];
+  const shot = () => {v().draw(); const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, p = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, p); return p;};
+  const a = shot(), sh0 = sun.shadow.matrix.elements.slice();
+  (function w(o, on) {on = on && o.visible; (on ? vis : hid).push([o, o.matrixWorld.elements.slice()]); for (const c of o.children) w(c, on);})(S, true);
+  S.updateMatrixWorld(true); const far = ([o, e]) => {let d = 0; const m = o.matrixWorld.elements; for (let i = 0; i < 16; i++) d = Math.max(d, Math.abs(m[i] - e[i])); return d;};
+  const bad = vis.filter(q => far(q) > 1e-6), late = hid.filter(q => far(q) > .01), um = S.updateMatrixWorld, own = Object.hasOwn(S, 'updateMatrixWorld'); if (own) S.updateMatrixWorld = function () {um.call(S, true);};
+  const b = shot(), sh1 = sun.shadow.matrix.elements; if (own) S.updateMatrixWorld = um; let px = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 6) px++;
+  return {新算法: own, 显示着: vis.length, 藏着: hid.length, 显示的不一致: bad.length, 阴影差: Math.max(...sh0.map((x, i) => Math.abs(x - sh1[i]))), 不同像素: px, 藏着的旧位置: late.length, 例: [...bad, ...late].slice(0, 6).map(([o]) => {let n = o; while (n && !n.name) n = n.parent; return (n?.name || o.type) + (bad.length ? '!' : '');})};
+}
+// 逐帧核对：装上以后每画一帧，都用旧算法另算一份位置（不写回去，不掩盖问题）来比；结果看 window.MW
+export function watch(on = true) {
+  const R = C().renderer, S = C().scene, T = C().THREE; if (!on) {if (R.__r0) {R.render = R.__r0; delete R.__r0;} return window.MW;} if (R.__r0) return; R.__r0 = R.render;
+  const REF = new WeakMap(), L = new T.Matrix4(), W = window.MW = {帧: 0, 坏帧: 0, 新露出: 0, 名: {}, 标: ''}; let was = new WeakSet(), first = true;
+  const walk = (o, pm, on) => {on = on && o.visible; let m = REF.get(o); if (!m) REF.set(o, m = new T.Matrix4()); const lm = o.matrixAutoUpdate ? L.compose(o.position, o.quaternion, o.scale) : o.matrix; pm ? m.multiplyMatrices(pm, lm) : m.copy(lm);
+    if (on) {if (!first && !was.has(o)) W.新露出++; was.add(o); const a = m.elements, b = o.matrixWorld.elements; for (let i = 0; i < 16; i++) if (Math.abs(a[i] - b[i]) > 1e-4) {let n = o; while (n && !n.name) n = n.parent; const k = W.标 + '·' + (n?.name || o.type); W.名[k] = (W.名[k] || 0) + 1; W.坏 = 1; break;}} else was.delete(o);
+    for (const c of o.children) walk(c, m, on);};
+  R.render = function (sc, cam) {this.__r0.call(this, sc, cam); if (sc === S && S.matrixWorldAutoUpdate) {W.坏 = 0; walk(S, null, true); W.帧++; W.坏帧 += W.坏; first = false;}};
+}
 export const parts = () => ({画: draws(), 函数: fns()});

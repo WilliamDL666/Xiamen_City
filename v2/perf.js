@@ -125,3 +125,31 @@ export function makeFarCull(THREE, scene, camera, {ratio = .03, minD = 800, ever
     off() {for (const o of hid) setHidden(o, false); hid.clear();},
   };
 }
+
+// 藏着的物件不每帧算位置（地编 2026-12-17，流畅度第 1 样；?oldmat 退回旧算法）：
+// three 每帧把全场一万九千个节点的世界位置都重算一遍，其实只有约六千个显示着。这里遇到 visible = false 的整组跳过；它一露出来，当帧画之前就会算，不会跳一下。
+// 藏着的也不会一直旧着：每帧轮流算一小批，约四十帧轮完一遍；藏着时新加进来的当帧算一次。别处显式写 scene.updateMatrixWorld(true) 还是全算。
+export function makeLazyMatrix(THREE, scene) {
+  const O3 = THREE.Object3D.prototype, base = O3.updateMatrixWorld, add0 = O3.add, fresh = new Set(); let cur = 0, per = 8, idx = 0;
+  O3.add = function (...objs) {add0.apply(this, objs); for (const o of objs) if (o && o.isObject3D && o !== this) fresh.add(o); return this;};
+  function walk(o) {
+    if (o !== scene && o.updateMatrixWorld !== base) {o.updateMatrixWorld(true); return;}   // 骨骼人物、镜头、声源有自己的更新，照旧整组算
+    if (o.matrixAutoUpdate) o.updateMatrix();
+    if (o.parent === null) o.matrixWorld.copy(o.matrix); else o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix);
+    o.matrixWorldNeedsUpdate = false;
+    const ch = o.children;
+    for (let i = 0, l = ch.length; i < l; i++) {const c = ch[i]; if (c.visible) walk(c); else {if (idx >= cur && idx < cur + per) c.updateMatrixWorld(true); idx++;}}
+  }
+  function newcomers() {
+    for (const o of fresh) {let hid = !o.visible, q = o.parent, dup = false; for (; q; q = q.parent) {if (fresh.has(q)) {dup = true; break;} if (!q.visible) hid = true; if (q === scene) break;}
+      if (!dup && hid && q === scene) {o.updateWorldMatrix(true, false); o.updateMatrixWorld(true);}}
+    fresh.clear();
+  }
+  scene.updateMatrixWorld = function (force) {
+    if (force === true) {base.call(scene, true); return;}
+    if (fresh.size) newcomers();
+    idx = 0; walk(scene); cur += per; if (cur >= idx) cur = 0; per = Math.max(8, Math.ceil(idx / 40));
+  };
+  base.call(scene, true);   // 装上时先全算一遍，免得加载时藏着的还没算过
+  return {get skipped() {return idx;}, off() {delete scene.updateMatrixWorld; O3.add = add0; fresh.clear();}};
+}
