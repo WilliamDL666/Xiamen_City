@@ -8,6 +8,7 @@ import {paintLevel} from './anime.js?v=976';
 import {promenade} from './seaside_walk.js?v=976';
 import {viaductCore,makeWalkCut} from './viaduct_core.js?v=976';
 import {deckLights} from './deck_lights.js?v=976';
+import {tapers, walls, grade} from './deck_ends.js?v=976';
 
 export async function buildViaducts(ctx, {farTiles, updaters}) {
   const {THREE, scene, W, ground, img, U} = ctx, Q = location.search;
@@ -25,6 +26,7 @@ export async function buildViaducts(ctx, {farTiles, updaters}) {
   ctx._lowFootDecks = R.lowFoot.reduce((a, v, i) => (v && a.push(i), a), []);
   ctx._deckWays = ways; ctx._deckSegs = segs; ctx._deckNose = R.NOSE; ctx._deckGore = R.GORE;
 
+  if (SMOOTH) ctx.deckGrade = grade(segs, ways, G0);   // 贴着地面的桥面：地面的人行道、路缘石、灯杆让开（street.js 用）
   // ---------- 材质 ----------
   const asph = img('asphalt_02'), deckMat = new THREE.MeshStandardMaterial({color: '#ffffff', roughness: .82, side: THREE.DoubleSide});
   deckMat.onBeforeCompile = s => {
@@ -80,10 +82,12 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const sg of LG.get((Math.floor(mx / 8) + i) + ',' + (Math.floor(mz / 8) + j)) || []) {
         if (segX(a, b, [sg[0], sg[1]], [sg[2], sg[3]]) || ptSeg([sg[0], sg[1]], [a[0], a[1], b[0], b[1]]) < .5 || ptSeg(a, sg) < .5 || ptSeg(b, sg) < .5) return true;}
       return false;};
-    for (const c of R.BC) {if (rampCut(c)) {nRampCut++; continue;} kept.push(c); const cell = cellOf((c.p0[0] + c.p1[0]) / 2, (c.p0[1] + c.p1[1]) / 2), P = cell.p, C = cell.c;
+    for (const c of R.BC) if (rampCut(c)) nRampCut++; else kept.push(c);
+    if (SMOOTH) {const e = tapers(kept, ground, (x, z, y, wi) => R.surfAt(x, z, y, 1.2, ways[wi])); ctx._deckEnds = {ends: e.ends, left: e.left.length};}   // 地编 12-18：护栏线头斜坡收头（deck_ends.js）
+    for (const c of kept) {const ka = c.ka ?? 1, kb = c.kb ?? 1, kh = (h, k) => h > .12 ? Math.max(.12, h * k) : h, cell = cellOf((c.p0[0] + c.p1[0]) / 2, (c.p0[1] + c.p1[1]) / 2), P = cell.p, C = cell.c;
       const ia = [-c.a.nx, -c.a.nz], ib = [-c.b.nx, -c.b.nz];
       let tx = c.p1[0] - c.p0[0], tz = c.p1[1] - c.p0[1]; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
-      const A = (u, h, f = 0) => [c.p0[0] + ia[0] * u + tx * f, c.a.y + h, c.p0[1] + ia[1] * u + tz * f], B = (u, h) => [c.p1[0] + ib[0] * u, c.b.y + h, c.p1[1] + ib[1] * u];
+      const A = (u, h, f = 0) => [c.p0[0] + ia[0] * u + tx * f, c.a.y + kh(h, ka), c.p0[1] + ia[1] * u + tz * f], B = (u, h) => [c.p1[0] + ib[0] * u, c.b.y + kh(h, kb), c.p1[1] + ib[1] * u];
       const tri = (col, ...v) => {for (const q of v) {P.push(q[0], q[1], q[2]); C.push(col.r, col.g, col.b);}};
       const quad = (col, a0, a1, b1, b0) => tri(col, a0, a1, b1, a0, b1, b0);
       for (let i = 0; i + 1 < PROF.length; i++) quad(i >= 5 ? C_TOE : C_WALL, A(...PROF[i]), A(...PROF[i + 1]), B(...PROF[i + 1]), B(...PROF[i]));
@@ -92,10 +96,15 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
       const post = (u0, u1, h0, h1, f, col) => {const k = [[u0, -f], [u1, -f], [u1, f], [u0, f]]; for (let i = 0; i < 4; i++) {const [ua, fa] = k[i], [ub, fb] = k[(i + 1) % 4]; quad(col, A(ua, h0, fa), A(ua, h1, fa), A(ub, h1, fb), A(ub, h0, fb));} quad(col, A(u0, h1, -f), A(u1, h1, -f), A(u1, h1, f), A(u0, h1, f));};
       if (c.nz) {post(.06, .18, 1.0, 3.62, .06, C_NP); slab(.08, .16, 1.04, 1.14, C_NP); slab(.1, .14, 2.3, 2.36, C_NP); slab(.06, .18, 3.5, 3.6, C_NP);
         for (const q of [A(.12, 1.14), A(.12, 3.5), B(.12, 3.5), A(.12, 1.14), B(.12, 3.5), B(.12, 1.14)]) cell.g.push(q[0], q[1], q[2]);}
-      else {slab(.07, .16, 1.24, 1.33, ways[c.wi]?.main ? C_LAMP : C_RAIL); if (tl > .8) post(.085, .145, 1.04, 1.25, .03, C_POST);}
+      else {slab(.07, .16, 1.24, 1.33, ways[c.wi]?.main ? C_LAMP : C_RAIL); if (tl > .8 && ka > .6) post(.085, .145, 1.04, 1.25, .03, C_POST);}
       BAR.push([c.p0[0] + ia[0] * .23, c.p0[1] + ia[1] * .23, c.a.y, c.p1[0] + ib[0] * .23, c.p1[1] + ib[1] * .23, c.b.y, c.wi]);}
-    if (!/[?&]olddecklight\b/.test(location.search)) deckLights(ctx, kept, ways, segs, updaters);   // 地编 12-18：护栏灯槽、路灯（deck_lights.js）
+    if (!/[?&]olddecklight\b/.test(location.search)) deckLights(ctx, kept.filter(c => !(c.ka < 1 || c.kb < 1)), ways, segs, updaters);   // 地编 12-18：护栏灯槽、路灯（deck_lights.js）
     kept = null;
+    // 低的那截桥身做成挡墙接到地面，人和车都钻不进去
+    if (SMOOTH) {const ws = walls(R.BC, ways, ground, (SD && SD.lanes) || [], (SD && SD.peds) || [], (x, z, y, wi) => R.surfAt(x, z, y - 1.6, 1.5, ways[wi])), WG = new Map(); ctx._deckWall = {len: Math.round(ws.len), skip: Math.round(ws.skip), ab: ws.ab, n: ws.box.length};
+      farTiles(mk(ws.tri, concrete), 1800); const B = ws.box;
+      B.forEach((q, i) => {for (let a = Math.floor((Math.min(q[0], q[3]) - .5) / 8); a <= Math.floor((Math.max(q[0], q[3]) + .5) / 8); a++) for (let b = Math.floor((Math.min(q[1], q[4]) - .5) / 8); b <= Math.floor((Math.max(q[1], q[4]) + .5) / 8); b++) {const k = a + ',' + b; if (!WG.has(k)) WG.set(k, []); WG.get(k).push(i);}});
+      (ctx.blockers = ctx.blockers || []).push((x, z, y) => {const l = WG.get(Math.floor(x / 8) + ',' + Math.floor(z / 8)); if (l) for (const i of l) {const q = B[i], dx = q[3] - q[0], dz = q[4] - q[1], t = Math.max(0, Math.min(1, ((x - q[0]) * dx + (z - q[1]) * dz) / (dx * dx + dz * dz || 1))), yb = q[2] + (q[5] - q[2]) * t; if (y < yb - .6 && y > yb - 3.8 && Math.hypot(q[0] + dx * t - x, q[1] + dz * t - z) < .3) return true;} return false;});}
     const barM = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .75, side: THREE.DoubleSide});
     // 沿真实桥栏取色，远眺时形成连续灯带。近处保留栏杆本来的灰度和反射。
     barM.onBeforeCompile = s=>{

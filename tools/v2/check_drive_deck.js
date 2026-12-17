@@ -23,7 +23,7 @@ window.DD = (() => {
   async function ramps() {const meta = await fetch('data/deck_meta.json').then(r => r.json()), low = new Set(C._lowFootDecks || []), DI = []; C.W.decks.forEach((d, i) => {if (!low.has(i)) DI.push(i);});
     const segs = segsAll(), byW = new Map(); for (const s of segs) {if (!byW.has(s.wi)) byW.set(s.wi, []); byW.get(s.wi).push(s);}
     const out = [];
-    for (const [wi, L] of byW) {const m = meta[DI[wi]] || {}; if (!/_link$/.test(m.hw || '') || C.W.decks[DI[wi]].k === 'foot') continue;
+    for (const [wi, L] of byW) {const wy = C._deckWays && C._deckWays[wi], m = (wy && wy.m) || meta[DI[wi]] || {}; if (!/_link$/.test(m.hw || '') || (wy ? wy.foot : C.W.decks[DI[wi]].k === 'foot')) continue;
       const a = L[0], b = L[L.length - 1], ga = a.ay - Math.max(v.ground(a.ax, a.az), 0), gb = b.by - Math.max(v.ground(b.bx, b.bz), 0), top = Math.max(...L.map(s => s.ay)); if (!(top > 5 && (ga < .3 || gb < .3))) continue;
       const pts = [[a.ax, a.az, a.ay]]; for (const s of L) pts.push([s.bx, s.bz, s.by]); if (ga > .3) pts.reverse();
       const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); const total = cum[cum.length - 1];

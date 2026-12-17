@@ -31,7 +31,7 @@ window.VD = (() => {
   async function run() {
     const META = await fetch('data/deck_meta.json?v=' + Date.now()).then(r => r.json());
     const low = new Set(C._lowFootDecks || []), DI = []; W.decks.forEach((d, i) => {if (!low.has(i)) DI.push(i);});   // 画出来的第 wi 条 → world.json 第 DI[wi] 条
-    const dk = wi => W.decks[DI[wi]], mt = wi => META[DI[wi]] || {};
+    const WY0 = C._deckWays, dk = wi => W.decks[WY0?.[wi]?.di ?? DI[wi]], mt = wi => WY0?.[wi]?.m || META[DI[wi]] || {};   // 地编 12-18：直接读游戏里的路表；按序号对会被没画的桥、后加的步道桥错开
     const foot = wi => dk(wi).k === 'foot';
     const roadName = wi => {const m = mt(wi); return (m.nm || m.ref || (m.svc === 'bus' ? 'BRT高架' : m.hw)) + (m.ref && m.nm ? '/' + m.ref : '') + ' #' + m.id + ' L' + (m.layer || '?') + ' w' + dk(wi).w;};
     // 同一条路：同名（或同 ref），或者都没名字、同等级、同 layer、同宽的单行道（分幅路的两幅）；BRT 只和 BRT 算同路

@@ -308,12 +308,13 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = '', SMOOTH = nu
   //   外边 = 离地 > 0.3 米，而且：外面 0.9 米不是别的同高（差 < 0.5 米）能开的面、这一点也不在别的桥面里面 0.15 米以上（对方和这边高差 2.5 米以内：匝道贴着主线爬坡时主线的护栏不能杵在匝道车道上）
   //   外边装护栏、做桥身侧面；不是外边的（接着别的桥面）不装，那一截再往外补 0.9 米能开的窄条（两块路面边挨边时车轮不悬空）
   const CH = [], AUX = [], SMP = [], AG = new Map();
+  const LOWOK = !!SMOOTH && !/oldsmooth/.test(Q);   // 地编 12-18：压在别的桥面上空 0.5 米以上的桥边也要护栏（原来当成「在人家车道里」不装，车从匝道边掉到主线上）
   //   第一遍：每米取样判一次
   for (const w of car) {const P = w.pts; for (const sg of [1, -1]) {const L = [];
     for (let k = 0; k + 1 < P.length; k++) {const a = P[k], b = P[k + 1], len = b.s - a.s, m = Math.max(1, Math.round(len));
       for (let j = (k ? 1 : 0); j <= m; j++) {const f = j / m, ex = a.x + a.nx * sg * a.hw + (b.x + b.nx * sg * b.hw - a.x - a.nx * sg * a.hw) * f, ez = a.z + a.nz * sg * a.hw + (b.z + b.nz * sg * b.hw - a.z - a.nz * sg * a.hw) * f, y = a.y + (b.y - a.y) * f;
         let ox = a.nx + (b.nx - a.nx) * f, oz = a.nz + (b.nz - a.nz) * f; const ol = Math.hypot(ox, oz) || 1; ox = ox / ol * sg; oz = oz / ol * sg;
-        const ins = !!surfAt(ex, ez, y, 2.5, w, .15), att = ins || !!surfAt(ex + ox * .9, ez + oz * .9, y, .5, w), up = y - G0(ex, ez);
+        const ins = !!surfAt(ex, ez, y, 2.5, w, .15, LOWOK ? (it, r) => r.y > y - .5 : undefined), att = ins || !!surfAt(ex + ox * .9, ez + oz * .9, y, .5, w), up = y - G0(ex, ez);
         const q = {k, j, m, f, s: a.s + len * f, x: ex, z: ez, y, ox, oz, att, ins, up, wi: w.i}; L.push(q); if (att && up > .3) gridAdd(AG, ex, ez, ex, ez, 1.3, q);}}
     SMP.push({w, sg, L});}}
   //   第二遍：这边是外边、旁边 1.2 米内别的桥面那边判成「接着」的（两幅之间缝宽 0.4~0.6 米，一会探到一会探不到），这边也算接着，两边一致
@@ -370,10 +371,13 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = '', SMOOTH = nu
   // 桥面下方 0.06~1.4 米内最近的别的桥面：桥身往下做到那儿收住，不插进下层路面
   const below = (x, z, y, wi) => {let best = null; for (const it of SURF.get(cellK(x, z)) || []) {if (it.w && it.w.i === wi) continue; const r = onIt(it, x, z); if (!r || r.d > r.hw) continue; if (r.y < y - .06 && r.y > y - 1.4 && (best === null || r.y > best)) best = r.y;} return best;};
   const bot = (x, z, y, wi) => {const b = below(x, z, y, wi); return b == null ? y - 1.4 : Math.max(y - 1.4, Math.min(b + .02, y - .06));};
+  // 横坡（地编 12-18）：落地那截两边地面一高一低时，高的那边桥面边跟着抬（最多 0.8 米），不让地面从路中间冒出来。量就是地面比桥面高的那点，车本来就走在两者高的上面
+  for (const w of car) for (const p of w.pts) {p.eL = p.eR = 0; if (!LOWOK) continue; for (const sg of [1, -1]) {const d = Math.max(ground(p.x + p.nx * p.hw * sg, p.z + p.nz * p.hw * sg) - p.y, (ground(p.x + p.nx * p.hw * sg * .5, p.z + p.nz * p.hw * sg * .5) - p.y) * 2) + .05; if (d > 0 && d < 1.6) p[sg > 0 ? 'eL' : 'eR'] = Math.min(d, .8);}}
   for (const w of car) {const P = w.pts;
     for (let k = 0; k + 1 < P.length; k++) {const a = P[k], b = P[k + 1];
       const aL = [a.x + a.nx * a.hw, a.z + a.nz * a.hw], aR = [a.x - a.nx * a.hw, a.z - a.nz * a.hw], bL = [b.x + b.nx * b.hw, b.z + b.nz * b.hw], bR = [b.x - b.nx * b.hw, b.z - b.nz * b.hw];
-      top.push(aL[0], a.y, aL[1], bR[0], b.y, bR[1], aR[0], a.y, aR[1], aL[0], a.y, aL[1], bL[0], b.y, bL[1], bR[0], b.y, bR[1]);
+      if (a.eL || a.eR || b.eL || b.eR) for (const [u, v, ua, va] of [[aL, bL, a.eL, b.eL], [aR, bR, a.eR, b.eR]]) top.push(a.x, a.y, a.z, v[0], b.y + va, v[1], u[0], a.y + ua, u[1], a.x, a.y, a.z, b.x, b.y, b.z, v[0], b.y + va, v[1]);
+      else top.push(aL[0], a.y, aL[1], bR[0], b.y, bR[1], aR[0], a.y, aR[1], aL[0], a.y, aL[1], bL[0], b.y, bL[1], bR[0], b.y, bR[1]);
       if (a.y - G0(a.x, a.z) > 1.2 || b.y - G0(b.x, b.z) > 1.2) {const dA = bot(a.x, a.z, a.y, w.i), dB = bot(b.x, b.z, b.y, w.i); side.push(aL[0], dA, aL[1], aR[0], dA, aR[1], bR[0], dB, bR[1], aL[0], dA, aL[1], bR[0], dB, bR[1], bL[0], dB, bL[1]);}
       segs.push({ax: a.x, az: a.z, bx: b.x, bz: b.z, ay: a.y, by: b.y, ar: a.yr, br: b.yr, hw: (a.hw + b.hw) / 2 - .45, wi: w.i, f: k === 0, l: k === P.length - 2});}}
   // 桥身侧面：沿护栏线（就是外轮廓）往下 1.4 米
@@ -466,7 +470,7 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = '', SMOOTH = nu
       // 边线：外面接着别的同高桥面（匝道并进来那截）画成虚线
       const dash = dash0 || (edge && !!surfAt((a.x + b.x) / 2 + (a.nx + b.nx) / 2 * edge * ((a.hw + b.hw) / 2 + .6), (a.z + b.z) / 2 + (a.nz + b.nz) / 2 * edge * ((a.hw + b.hw) / 2 + .6), (a.y + b.y) / 2, .5, w));
       const pcs = []; if (!dash) pcs.push([a.s, b.s]); else {let s0 = a.s; while (s0 < b.s - .01) {const ph = ((s0 % 9) + 9) % 9; if (ph < 3) {const s1 = Math.min(b.s, s0 + 3 - ph); pcs.push([s0, s1]); s0 = s1 + .001;} else s0 += 9 - ph;}}
-      for (const [s0, s1] of pcs) {const f0 = (s0 - a.s) / len, f1 = (s1 - a.s) / len, at = f => {const nx = a.nx + (b.nx - a.nx) * f, nz = a.nz + (b.nz - a.nz) * f, l = Math.hypot(nx, nz) || 1, sc = (a.hw + (b.hw - a.hw) * f) / (w.w / 2), o = off * sc; return [a.x + (b.x - a.x) * f + nx / l * o, a.y + (b.y - a.y) * f + .04, a.z + (b.z - a.z) * f + nz / l * o];};
+      for (const [s0, s1] of pcs) {const f0 = (s0 - a.s) / len, f1 = (s1 - a.s) / len, at = f => {const nx = a.nx + (b.nx - a.nx) * f, nz = a.nz + (b.nz - a.nz) * f, l = Math.hypot(nx, nz) || 1, sc = (a.hw + (b.hw - a.hw) * f) / (w.w / 2), o = off * sc, e = o > 0 ? a.eL + (b.eL - a.eL) * f : a.eR + (b.eR - a.eR) * f; return [a.x + (b.x - a.x) * f + nx / l * o, a.y + (b.y - a.y) * f + .04 + e * Math.min(1, Math.abs(o) / (a.hw || 1)), a.z + (b.z - a.z) * f + nz / l * o];};
         const A = at(f0), B = at(f1), fm = at((f0 + f1) / 2); if (hidden(fm[0], fm[2], fm[1] - .04, w)) continue;
         if (ramp && fm[1] - G0(fm[0],fm[2]) < .96) continue;
         // 演武路下桥处，三股匝道汇成两车道；汇合范围内只在外沿留边线。

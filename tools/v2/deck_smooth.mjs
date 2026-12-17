@@ -43,6 +43,8 @@ function solve({NN, Y, NX, NZ, NG, NW, PIN, FIX, HCLB, SLAVE, SEP, car, CLR, ADJ
   const sep = SEP.filter(s => !SLAVE.has(s.n)).map(s => ({n: s.n, p: s.B.pts[s.kb].n, q: s.B.pts[s.kb + 1].n, t: s.t})), sepS = SEP.filter(s => SLAVE.has(s.n)).map(s => {const m = SLAVE.get(s.n); return {n: m.t < .5 ? m.B.pts[m.kb].n : m.B.pts[m.kb + 1].n, p: s.B.pts[s.kb].n, q: s.B.pts[s.kb + 1].n, t: s.t};});
   for (const s of [...sep, ...sepS]) s.g = Math.min(6.6, Y[s.n] - (Y[s.p] * (1 - s.t) + Y[s.q] * s.t)); const SP = [...sep, ...sepS].filter(s => s.g > 5);   // 原来高差不到 5 米的是在合流，不算净空
   const lo = new Float64Array(NN), hi = new Float64Array(NN).fill(1e9); for (let n = 0; n < NN; n++) {lo[n] = Math.max(Math.min(Y[n], NG[n] + .05), NG[n] + .03); if (PIN[n]) hi[n] = Math.max(Y[n] + .6, NG[n] + (HR[n] < -.3 ? 8 : 1.6)); if (HCLB[n] > -1e8) lo[n] = Math.max(lo[n], Math.min(Y[n], HCLB[n] - .6));}
+  // 两条匝道在地面上头碰头接着的点：那儿是路口，地面路也接进来，不许抬离地面（不然落地处一道坎）
+  {let k = 0; for (const w of car) for (const p of [w.pts[0], w.pts[w.pts.length - 1]]) {const n = p.n; if (hard[n] || Y0[n] - NG[n] > .2 || HCLB[n] > -1e8 && HCLB[n] > Y0[n]) continue; hi[n] = Math.min(hi[n], Math.max(NG[n] + .1, Y0[n])); lo[n] = Math.min(lo[n], hi[n]); k++;} console.log('地面路口不许抬的端点', k);}
   // BRT 主线的高度不动（车站、公交、灯带按它摆）：自己折的地方最多挪 0.3 米
   for (const w of car) if (w.g === .068) for (const p of w.pts) {const n = p.n; if (hard[n] || HR[n] < 10) continue; lo[n] = Math.max(lo[n], Y[n] - .3); hi[n] = Math.min(hi[n], Y[n] + .3);}
   // 首尾相接的两条：后一条的点投影在前一条端点上（超出了它的范围），锁成同高等于在坡中间硬铺一小段平的，去掉

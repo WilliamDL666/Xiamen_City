@@ -62,7 +62,7 @@ export async function makeStreet(ctx, onp) {
   function densify(ring, step = 5) {   // 地编 降面数（2026-11-30）：原 3 米一段；地形是 10 米格子双线性插值，5 米一段贴地照样贴得住，人行道面数少四成
 const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ring[(k + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / step)); for (let s = 0; s < n; s++) out.push([a[0] + (b[0] - a[0]) * s / n, a[1] + (b[1] - a[1]) * s / n]);} return out;}
   function sideMesh(c) {
-    const pos = [], uv = [], rf = ctx.refine;   // 精修过的人行道、路缘石由 path_refine.js 画
+    const pos = [], uv = [], rf = ctx.refine, dg = ctx.deckGrade;   // 精修过的人行道、路缘石由 path_refine.js 画
     for (const r of c.d.side) {
       const outer = densify(r[0]), holes = r.slice(1).map(h => densify(h));
       if (outer.length < 3) continue;
@@ -71,7 +71,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
       for (const t of tris) {
         let [a, b, d] = t.map(k => all[k]);
         if ((b[1] - a[1]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[1] - a[1]) < 0) [b, d] = [d, b];
-        for (const f of rf ? rf.split(a, b, d) : [[a, b, d]]) for (const q of f) {pos.push(q[0], ground(q[0], q[1]) + .15, q[1]); uv.push(q[0] / 2.6, q[1] / 2.6);}
+        for (const f0 of rf ? rf.split(a, b, d) : [[a, b, d]]) for (const f of dg ? dg.split(...f0) : [f0]) for (const q of f) {pos.push(q[0], ground(q[0], q[1]) + .15, q[1]); uv.push(q[0] / 2.6, q[1] / 2.6);}
       }
     }
     if (!pos.length) return null;
@@ -97,11 +97,11 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
         if (L < .2) continue;
         if ((onB(a[0]) && onB(b[0]) && Math.abs(a[0] - b[0]) < .05) || (onB(a[1]) && onB(b[1]) && Math.abs(a[1] - b[1]) < .05)) continue;
         const nx = dz / L * sg, nz = -dx / L * sg;
-        const steps = Math.max(1, Math.ceil(L / 5));   // 地编 降面数：路缘石原 3 米一段
+        const dg = ctx.deckGrade?.on, near = dg && [0, .25, .5, .75, 1].some(t => dg(a[0] + dx * t + nx, a[1] + dz * t + nz)), steps = Math.max(1, Math.ceil(L / (near ? 1 : 5)));   // 地编 降面数：路缘石原 3 米一段
         for (let s = 0; s < steps; s++) {
           const t0 = s / steps, t1 = (s + 1) / steps, ax = a[0] + dx * t0, az = a[1] + dz * t0, bx = a[0] + dx * t1, bz = a[1] + dz * t1;
           const mx = (ax + bx) / 2, mz = (az + bz) / 2;
-          if (!isSide(mx + nx * 1.2, mz + nz * 1.2) || ctx.refine?.cut(mx, mz)) continue;
+          if (!isSide(mx + nx * 1.2, mz + nz * 1.2) || ctx.refine?.cut(mx, mz) || near && dg(mx + nx * .5, mz + nz * .5)) continue;
           const ya = ground(ax, az), yb = ground(bx, bz), h = .17, w = .22;
           // 立面（朝马路）+ 顶面
           const f = [[ax, ya - .05, az], [bx, yb + h, bz], [bx, yb - .05, bz], [ax, ya - .05, az], [ax, ya + h, az], [bx, yb + h, bz]];
@@ -148,7 +148,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
     const by = {};
     for (const f of c.d.fu || []) (by[f[2]] = by[f[2]] || []).push(f);
     const BK = [];
-    const padAt = (x, z) => !!ctx.refine?.ours(x, z) || !!(ctx.metroPadAt && ctx.metroPadAt(x, z)) || !!(ctx.noProp && ctx.noProp(x, z)) || (ctx.groundHoles || []).some(h => {const dx = x - h.x, dz = z - h.z; return Math.abs(dx * h.s + dz * h.c) < h.hl + 1.2 && Math.abs(dx * h.c - dz * h.s) < h.hw + 1.2;});   // 地台被车道切掉的地方：楼梯口挖洞范围外扩 1.2 米也算   // 生图建模 2026-12-01：地铁口铺装地台里不摆街具、树池（口挪到人行道上以后，树池压在楼梯口上，从雨棚下往下看像一块斜插的板；树本来就被 metro.js 的 noTree 跳过了）
+    const padAt = (x, z) => !!ctx.refine?.ours(x, z) || !!ctx.deckGrade?.on(x, z) || !!(ctx.metroPadAt && ctx.metroPadAt(x, z)) || !!(ctx.noProp && ctx.noProp(x, z)) || (ctx.groundHoles || []).some(h => {const dx = x - h.x, dz = z - h.z; return Math.abs(dx * h.s + dz * h.c) < h.hl + 1.2 && Math.abs(dx * h.c - dz * h.s) < h.hw + 1.2;});   // 地台被车道切掉的地方：楼梯口挖洞范围外扩 1.2 米也算   // 生图建模 2026-12-01：地铁口铺装地台里不摆街具、树池（口挪到人行道上以后，树池压在楼梯口上，从雨棚下往下看像一块斜插的板；树本来就被 metro.js 的 noTree 跳过了）
     for (const [tp, arr] of Object.entries(by)) for (const [x, z, , a] of arr) if (!padAt(x, z)) BK.push([FURN[tp], mat4(x, ground(x, z) + .15, z, a + (tp === 'bench' ? Math.PI : 0))]);
     for (const [x, z, , a] of by.bench || []) if (newWalk && !padAt(x, z)) benchQ.push([x, z, a + Math.PI, ground(x, z) + .15]);   // 路人会去坐（street_crowd.js）
     // 树池：行道树脚下
