@@ -1,13 +1,13 @@
-import {serviceBay} from './car_service.js?v=979';
-import {restoreCar,syncTint} from './car_dents.js?v=979';
-import {makeDisplay} from './car_display.js?v=979';
-import {driverCluster} from './driver_cluster.js?v=979';
+import {serviceBay} from './car_service.js?v=980';
+import {restoreCar,syncTint} from './car_dents.js?v=980';
+import {makeDisplay} from './car_display.js?v=980';
+import {driverCluster} from './driver_cluster.js?v=980';
 // 开车：一辆车（Kenney 轿车，缩放到 4.5 米），WASD/方向键开，空格手刹，R 回到最近的路上
 // 路面高度跟着地形 + 桥面/高架（ctx.surfaces），只有真实的楼会撞；开不进海
-import {illustrated,chassisShade} from './vehicle_ink.js?v=979';
-import {vehicleFinish} from './vehicle_finish.js?v=979';
-import {oldAvatar} from './avatar_rig.js?v=979';
-import {makeToy} from './toy.js?v=979';
+import {illustrated,chassisShade} from './vehicle_ink.js?v=980';
+import {vehicleFinish} from './vehicle_finish.js?v=980';
+import {oldAvatar} from './avatar_rig.js?v=980';
+import {makeToy} from './toy.js?v=980';
 
 export async function makeDrive(ctx) {
   const {THREE, scene, ground} = ctx;
@@ -49,7 +49,7 @@ export async function makeDrive(ctx) {
   bike.visible = false; scene.add(bike);
   // 换成生图建模的新电动车 assets/cars/bike_delivery.glb（读不到就继续用上面的玩具车）；骑手还是原来那个戴黄头盔的小人。节点：wheel-front-left / wheel-back-left（绕本地 X 转）、steer（整个车把，绕本地 Z 转）、eye（骑手眼睛）
   let bikeSteer = null, bikeQ0 = null, bikeEye = null;
-  (async () => {try {const {GLTFLoader} = await import('three/addons/loaders/GLTFLoader.js'); const sc = (await new GLTFLoader().loadAsync('../assets/cars/bike_delivery.glb?v=979')).scene, ws = [];
+  (async () => {try {const {GLTFLoader} = await import('three/addons/loaders/GLTFLoader.js'); const sc = (await new GLTFLoader().loadAsync('../assets/cars/bike_delivery.glb?v=980')).scene, ws = [];
     sc.traverse(o => {if (/^wheel-(front|back)-(left|right)$/.test(o.name)) ws.push(o); else if (o.name === 'steer') bikeSteer = o; else if (o.name === 'eye') bikeEye = o; if (o.isMesh) {o.castShadow = true; if (o.material && o.material.userData) o.material.userData.toy = true;}});
     if (!ws.length) return; for (const ch of [...bike.children]) if (ch !== SC.rider) bike.remove(ch);
     bike.add(sc); bike.userData.wheels = ws; bikeQ0 = bikeSteer ? bikeSteer.quaternion.clone() : null; SC.rider.position.set(0, .40, -.33);   // 新车坐垫面高 0.92、中心在 z -0.32
@@ -246,7 +246,7 @@ export async function makeDrive(ctx) {
         const dv=S.v-point.other;
         if(dv*S.v>0){
           service.hit(point.f,point.r,dv);
-          if(Math.abs(dv)>=12)ctx.hospital?.injure();
+          if(Math.abs(dv)>=12)ctx.hospital?.injure('crash');
         }
       }
       S.v *= ped ? 0 : -.25;

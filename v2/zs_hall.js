@@ -1,9 +1,9 @@
 // 中山医院新门急诊综合楼。开放窗、智慧终端和综合服务中心参考
 // https://xm.fjsen.com/2025-02/19/content_31844746.htm 及院方就医指南。
 // 门诊层将多个楼层的诊间和采血压缩进同层，尺寸、分区供游戏步行，不作线下导览。
-import {makeToy} from './toy.js?v=979';
-import {compactFigure} from './street_twin.js?v=979';
-import {bounce} from './arcade_kit.js?v=979';
+import {makeToy} from './toy.js?v=980';
+import {compactFigure} from './street_twin.js?v=980';
+import {bounce} from './arcade_kit.js?v=980';
 
 export function buildHall(ctx, I, room) {
   const clinic=room==='clinic',T=ctx.THREE,points=[],pi=Math.PI;
@@ -426,7 +426,7 @@ export function buildHall(ctx, I, room) {
     b(door-1.821,0,z+.117,1.451,2.436,.054,'#dbb88e');
     b(door-1.323,1.215,z+.156,.26,.712,.024,'#a3c2c4');
     b(door-1.206,.942,z+.18,.042,.312,.05,steel);
-    sign(door,2.614,z+.101,2.89,.516,num===1?'01  全科诊室':'02  内科诊室',blue,light,0,num===1?'GENERAL PRACTICE':'INTERNAL MEDICINE');
+    sign(door,2.614,z+.101,2.89,.516,num===1?'01  骨科诊室':'02  内科诊室',blue,light,0,num===1?'ORTHOPAEDICS':'INTERNAL MEDICINE');
     sign(door+1.832,1.576,z+.1,1.055,.412,'请在门外候诊',cyan,light);
     // 诊察床、可伸缩床帘折缝
     const bx=x-2.34;
@@ -457,7 +457,7 @@ export function buildHall(ctx, I, room) {
     t(x,.937,-11.789,.026,.342,steel);beam(x,1.272,-11.79,x,1.272,-11.53,.025,steel);
     medicalRack(x+1.7,-11.721,false);stops(x+.3,-11.439,5.43,.869);
     sign(x-1.165,1.6,-11.975,1.856,.72,'请保持手卫生',pale,blue,0,'HAND HYGIENE');
-    point('doctor',x+.458,-6.601,'找医生就诊',1.612);
+    point(num===1?'bone':'doctor',x+.458,-6.601,num===1?'01 骨科 · 就诊':'02 内科 · 就诊',1.612);
   }
   function diagnostics(){
     ceiling(0,0,36,24);lifts(11.746,-1);

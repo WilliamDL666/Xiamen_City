@@ -1,5 +1,5 @@
 // 同一套烘焙行人走动时只更新每个实例的步幅，不为每个顾客单独提交骨骼。
-import {cast} from './island_cast.js?v=979';
+import {cast} from './island_cast.js?v=980';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const currentCrowd = !new URLSearchParams(globalThis.location?.search).has('oldpv976');

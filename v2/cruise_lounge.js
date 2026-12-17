@@ -1,6 +1,6 @@
 // 远航路新航站楼，参照 docs/外包/邮轮中心实景/13～17。
 // 端厅和出发大厅共用原来的 s、t 轴。建筑静态细节与文字各一批，地面反光不重画全城。
-import {fitout} from './arcade_kit.js?v=979';
+import {fitout} from './arcade_kit.js?v=980';
 
 export function finishTerminal(ctx,term,{scene,booths,xray,gates,BS,LED_S,gateT0,gateT1,shops,busy,blk,stand,face}){
   const T=ctx.THREE,{toW,tR,smid,s0,s1,g}=term;

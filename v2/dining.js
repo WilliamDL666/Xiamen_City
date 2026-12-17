@@ -1,5 +1,5 @@
 // 同一道菜保留商场的价格、体力、任务编号和冷却。最后一口才走原结算。
-import {setTable} from './dining_table.js?v=979';
+import {setTable} from './dining_table.js?v=980';
 export const diningOn=!new URLSearchParams(location.search).has('olddining');
 export function dinnerType(menu,it,kind){
   const n=it.n;

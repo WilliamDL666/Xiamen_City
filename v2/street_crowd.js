@@ -1,7 +1,7 @@
 // 路人怎么走（生图建模 2026-12-18，任务书_1218_路人动作.md 第 4～7 条）：左右散开、迎面让一下、两个人并排边走边说、路边长椅坐一会儿、步子和样子
 // 只改「人站在路的哪一侧、朝哪、步子走到哪」，不增加人数；路线、红灯、躲车、撞人仍归 street.js / street_rhythm.js / pedestrian_impact.js。动作本身在 street_walk.js
 // p 上的字段：off 想走的横向位置，lat 现在的横向位置，dodge 临时让开，ph 步子走到哪（0～2π，和近处骨骼人同一个算法），phx 离开路线多走的路，move 走动程度，sty 样子，st 样子的份量，mate / lead 并排的两个人，sit 坐长椅
-import {gaitOf, stepGait, ridePhase, STYLE} from './street_walk.js?v=979';
+import {gaitOf, stepGait, ridePhase, STYLE} from './street_walk.js?v=980';
 const {abs, min, max, hypot, sin, cos, atan2, sign, floor, random, exp, PI} = Math, TAU = PI * 2, turn = (a, b) => {const d = a - b; return d - TAU * Math.round(d / TAU);}, len = (a, b) => Math.sqrt(a * a + b * b), clamp = (v, a, b) => max(a, min(b, v));
 // 近处骨骼人（street_people.js）也会坐、看手机、驼背了。改成 false：没人去坐长椅，走近时先收掉这些样子
 export const RIG_READY = true;

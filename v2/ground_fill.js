@@ -2,7 +2,7 @@
 // 原来路、人行道、步道、绿地、水、楼都没盖到的地方画一层默认灰。现在离线分好类（tools/v2/ground_class.py）：
 //   草：data/g/块.json 里的多边形，画进地块贴图的绿地通道，一直铺到路缘脚下；没存的就是铺装：浅色石板，错缝
 // 不加网格、不加绘制次数，多读一个小文件。算过的地块才换，没算的照旧。?oldground 看原来的
-import {tuftGeo, tuftMat, shrubGeo, leafMat} from './path_kit.js?v=979';
+import {tuftGeo, tuftMat, shrubGeo, leafMat} from './path_kit.js?v=980';
 const BLK = 4, CH = 256;
 export async function groundFill(ctx) {
   if (/[?&]oldground\b/.test(location.search)) return null;

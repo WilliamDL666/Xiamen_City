@@ -1,33 +1,68 @@
-// 单机角色状态和游戏币结算。就医费用、治疗效果和时间均为游戏设定。
+// 单机游戏内虚构的科室、项目和费用，不作医疗指引。按实际执行的项目结算。
 const key='xm.zs.care1';
-const steps={
-  register:['hall','挂号','挂号处'],doctor:['clinic','就诊','诊室'],lab:['clinic','检验','检验窗口'],
-  checkin:['exam','登记','体检接待'],measure:['exam','检查','体检台'],report:['exam','取报告','报告打印机'],
-  pay:['hall','缴费','收费处'],pharmacy:['hall','取药','药房'],
-  triage:['er','分诊','急诊分诊台'],scan:['er','检查','急诊影像'],treat:['er','处置','急诊处置室'],
-  observe:['er','留观','留观区'],nurse:['ward','入院','护士站'],rest:['ward','休息','病床']
+const services={
+  doctor:  ['clinic','02 内科诊室','内科就诊',5,'今天先去门诊药房拿药。'],
+  bone:    ['clinic','01 骨科诊室','骨科就诊',8,'去急诊影像区拍一张片，报告会回传。'],
+  triage:  ['er','急诊外科','急诊就诊',10,'先去中间的影像室拍片，再到右边输液区。'],
+  scan:    ['er','急诊影像室','拍片',20,'拍片完成后，报告会自动送回医生处。'],
+  observe: ['er','输液区','输液',15,'护士已备好座位，输液后结束本次就诊。'],
+  pharmacy:['hall','门诊药房','取药',8,'取药后结束本次就诊。'],
+  checkin: ['exam','体检接待','体检登记',0,'登记后在一般检查台完成测量。'],
+  measure: ['exam','一般检查台','基础体检',20,'完成测量后可以打印报告。'],
+  report:  ['exam','报告打印机','打印报告',0,'领取本次游戏内体检报告。'],
+  nurse:   ['ward','护士站','入院登记',0,'病房已准备好，去床旁休息。'],
+  rest:    ['ward','病床','病房休息',10,'休息 90 分钟后自动出院。']
 };
-const statuses={cold:'感冒',hurt:'受伤',exam:'健康检查',well:'健康'};
+const plans={
+  cold:['doctor','pharmacy'],fall:['bone','scan'],crash:['triage','scan','observe'],
+  exam:['checkin','measure','report'],stay:['nurse','rest']
+};
+const labels={cold:'感冒 · 内科',fall:'摔伤 · 骨科',crash:'撞伤 · 急诊外科',exam:'体检',stay:'住院休息'};
+const sum=items=>items.reduce((n,id)=>n+services[id][3],0);
+const list=items=>items.filter(id=>services[id][3]).map(id=>services[id][2]+'  ¥'+services[id][3]).join('　');
 export function makeCare(ctx){
   let data;
   try {data=JSON.parse(localStorage.getItem(key));}catch{}
-  const s={kind:'well',step:'register',escort:false,arrived:false,visits:0,helped:0,cool:0};
-  if(data&&Object.hasOwn(statuses,data.kind)&&Object.hasOwn(steps,data.step)){
-    for(const k in s)if(typeof data[k]===typeof s[k])s[k]=data[k];
+  const s={kind:'well',step:'checkin',plan:'',escort:false,arrived:false,visits:0,helped:0,cool:0,paid:0,lastBill:''};
+  function start(plan){
+    s.plan=plan;s.step=plans[plan][0];s.paid=0;
+    s.kind=plan==='cold'?'cold':plan==='fall'||plan==='crash'?'hurt':'exam';
+  }
+  if(data&&typeof data==='object'){
+    for(const k of ['escort','arrived','visits','helped','cool','lastBill'])if(typeof data[k]===typeof s[k])s[k]=data[k];
+    if(Object.hasOwn(plans,data.plan)&&plans[data.plan].includes(data.step)){
+      start(data.plan);s.step=data.step;s.paid=Math.max(0,Number(data.paid)||0);
+    }else if(data.kind==='cold'||data.kind==='hurt'||data.kind==='exam'){
+      // 旧版已收款项抵扣，取药或床旁出院不会再次扣款。
+      const old=data.step;
+      if(data.kind==='cold'){
+        start('cold');
+        if(['lab','pay','pharmacy'].includes(old))s.step='pharmacy';
+        s.paid=old==='register'?0:old==='pharmacy'?25:5;
+      }else if(data.kind==='hurt'){
+        start(['rest','nurse'].includes(old)?'stay':'crash');
+        s.step=old==='treat'?'observe':plans[s.plan].includes(old)?old:s.step;
+        s.paid=old==='rest'?45:0;
+      }else{
+        start('exam');
+        s.step=['report','pay'].includes(old)?'report':'measure';
+        s.paid=['measure','report'].includes(old)?20:5;
+      }
+    }
   }
   function save(){
     try{localStorage.setItem(key,JSON.stringify(s));}catch{ctx.toast?.('当前进度仅本次有效','浏览器存档空间不足');}
   }
   const clock=()=>ctx.game?.clock()||0;
   let exposure=0,sample=0;
-  function ill(kind){
+  function ill(kind,reason){
     if(s.kind==='hurt'||(kind==='cold'&&s.kind!=='well'))return;
-    s.kind=kind;s.step=kind==='hurt'?'triage':'register';exposure=0;
+    start(kind==='hurt'?(reason==='crash'?'crash':'fall'):'cold');exposure=0;
     if(ctx.game&&!ctx.infStamina?.on()){
       ctx.game.S.st=Math.max(0,ctx.game.S.st-(kind==='hurt'?24:12));ctx.game.save();
     }
     save();
-    ctx.toast?.(kind==='hurt'?'受伤了 · 暂时无法全速冲刺':'有点感冒了','点左侧就医卡，导航到中山医院');
+    ctx.toast?.(labels[s.plan]+' · '+services[s.step][1],'点左侧就医卡，导航到中山医院');
   }
   function tick(dt){
     sample+=Math.min(dt,.2);if(sample<1)return;
@@ -44,10 +79,16 @@ export function makeCare(ctx){
       if(Math.random()<.32)ill('cold');
     }
   }
+  function bill(){
+    if(!s.plan)return s.lastBill;
+    const items=plans[s.plan];
+    return list(items)+'\n'+(s.paid?'已付 ¥'+s.paid+'　':'')+'应付 ¥'+Math.max(0,sum(items)-s.paid);
+  }
   function target(){
-    const id=s.escort?'triage':s.step;
-    const [room,action,place]=steps[id];
-    return {id,room,action,place,desc:s.escort?'陪同伤者':statuses[s.kind]};
+    if(s.escort)return {id:'triage',room:'er',place:'急诊分诊台',desc:'陪同伤者'};
+    if(!s.plan)return {id:'help',room:'hall',place:'导诊台',desc:'健康'};
+    const [room,place,action]=services[s.step];
+    return {id:s.step,room,place,action,desc:labels[s.plan]};
   }
   function escort(){
     if(s.escort)return;
@@ -63,63 +104,47 @@ export function makeCare(ctx){
     s.escort=false;s.arrived=false;save();ctx.toast('已联系救援','救援人员已接手，感谢你的帮助');
   }
   function visit(id,show){
-    const {step,kind}=s;
-    const hurt=kind==='hurt',exam=kind==='exam';
-    function next(to,msg,cost=0){
-      if(s.step!==step||s.kind!==kind)return;
-      if(cost&&!ctx.wallet.spend(cost,'中山医院 · '+steps[step][1])){
-        show('余额不足','还需 '+(cost-ctx.wallet.money)+' 元。就诊进度会保留，也可申请游戏内援助。',[
-          ['申请援助 · 免去本笔费用',()=>next(to,msg)]
+    if(s.escort){
+      if(id==='triage'&&s.arrived)return show('急诊 · 交接','分诊护士已就位。请确认本次陪送。',[['将伤者交给急诊护士',handoff]]);
+      return show('优先护送伤者',s.arrived?'请到急诊分诊台交接。':'请先到急诊落客带停车，或让救援人员接手。');
+    }
+    if(id==='kiosk'||id==='register'||id==='pay'||id==='lab'||id==='treat')id='info';
+    if(!s.plan&&['nurse','checkin'].includes(id)){
+      const plan=id==='nurse'?'stay':'exam',next=services[plans[plan][1]][1];
+      return show(services[id][1],services[id][4]+'\n'+list(plans[plan]),[['登记 · 前往'+next,()=>{
+        if(s.plan||s.escort)return;
+        start(plan);s.step=plans[plan][1];save();ctx.toast('登记完成','下一站 · '+next);
+      }]]);
+    }
+    if(!s.plan)return show('院内服务','目前健康。可在 3 号楼做体检，或到 1 号楼休息。'+(s.lastBill?'\n上次结算　'+s.lastBill:''));
+    const {step,plan}=s,order=plans[plan],i=order.indexOf(step),next=order[i+1];
+    const [,place,action,,message]=services[step];
+    if(id!==step)return show(labels[plan],'请前往'+place+'。\n'+bill());
+    const amount=Math.max(0,sum(order)-s.paid);
+    const valid=()=>!s.escort&&s.plan===plan&&s.step===step;
+    if(next){
+      const to=services[next][1];
+      return show(place,message+'\n\n本次项目　'+bill(),[[action+' · 下一站 '+to,()=>{
+        if(!valid())return;
+        s.step=next;save();ctx.toast(action+'完成','按医嘱前往'+to);
+      }]]);
+    }
+    function finish(aid=false){
+      if(!valid())return;
+      if(!aid&&amount&&!ctx.wallet.spend(amount,'中山医院 · '+labels[plan])){
+        show('余额不足','还差 '+(amount-ctx.wallet.money)+' 元。可稍后结算或申请游戏援助。',[
+          ['申请援助 · 免付本次余额',()=>finish(true)]
         ]);return;
       }
-      if((to==='doctor'||to==='measure')&&kind==='well')s.kind='exam';
-      if(to){
-        s.step=to;save();
-        ctx.toast(msg,'下一站 · '+target().place);return;
+      s.lastBill=list(order)+'\n实付 ¥'+(s.paid+(aid?0:amount))+(aid?'　援助 ¥'+amount:'');
+      s.kind='well';s.step='checkin';s.plan='';s.paid=0;s.visits++;s.cool=clock()+480;
+      if(plan!=='exam'){
+        ctx.game.advance(plan==='stay'?90:plan==='crash'?30:15);
+        ctx.game.S.st=ctx.game.stCap();ctx.game.save();
       }
-      s.kind='well';s.step='register';s.visits++;s.cool=clock()+480;
-      if(!exam){
-        ctx.game.advance(hurt?90:15);ctx.game.S.st=ctx.game.stCap();ctx.game.save();
-      }
-      save();ctx.toast(msg,exam?'检查完成，欢迎下次再来':'体力已恢复 · 就诊完成');
+      save();ctx.toast(plan==='exam'?'体检完成':'本次就诊结束',aid?'已减免费用':'已结算 ¥'+amount+' · 左侧导诊卡可查账单');
     }
-    const action=(label,to,message,fee=0)=>[label+(fee?' · '+fee+' 元':''),()=>next(to,message,fee)];
-    if(id==='kiosk')id='register';
-    if(s.escort){
-      if(id==='triage'&&s.arrived)return show('急诊 · 交接','分诊护士和转运床已经就位。请确认本次陪送。',[['将伤者交给急诊护士',handoff]]);
-      return show('优先护送伤者',s.arrived?'请到急诊分诊台办理交接。':'请先到急诊落客带停车，或让救援人员接手。');
-    }
-    if(id==='checkin'&&kind==='well')return show('体检中心 · 接待','基础检查含一般检查和电子报告，费用共 20 元。',[
-      action('登记基础检查','measure','已登记，前往一般检查台',20)]);
-    if(id!==step)return show(steps[id]?.[2]||'导诊','当前需要前往'+target().place+'。可点左侧就医卡查看路线。');
-    switch(id){
-      case 'measure':return show('一般检查','身高、体重和血压数据将写入本次游戏内报告。',[
-        action('完成测量','report','请去打印体检报告')]);
-      case 'report':return show('体检报告','本次体检已完成。报告已归档到就诊记录。',[
-        action('打印报告',null,'报告已领取')]);
-      case 'register':return show('门诊 · 取号',kind==='cold'?'你有些不舒服，请挂内科号。':'你目前状态良好，可以做一次健康检查。',[
-        action(kind==='cold'?'内科挂号':'预约健康检查','doctor','请到门诊诊区候诊',5)]);
-      case 'doctor':return show('门诊 · 诊室','轮到你了。医生已调出你的就诊卡，请确认下一步。',[
-        action(exam?'开具体检单':'描述不适，领取检验单','lab','已开单，前往检验窗口')]);
-      case 'lab':return show('检验 · 采样','窗口已核对就诊信息。报告会同步给诊室。',[
-        action('完成采样并查看报告','pay',exam?'检查完成，请结算':'报告已回传，请去一楼结算')]);
-      case 'pay':return show('门诊 · 费用清单',exam?'健康检查 15 元':'检验 12 元  ·  药房 8 元',[
-        action('确认结算',exam?null:'pharmacy',exam?'检查完成':'已结算，请到药房领药',exam?15:20)]);
-      case 'pharmacy':return show('门诊药房','取药码已核对，药师正在准备药袋。',[
-        action('领取药袋并休息 15 分钟',null,'感冒已恢复')]);
-      case 'triage':return show('预检分诊','已登记本次意外受伤。请前往急诊影像区。',[
-        action('领取急诊腕带','scan','已分诊')]);
-      case 'scan':return show('急诊影像','设备已就绪，影像会传送到处置室。',[
-        action('完成检查','treat','检查完成')]);
-      case 'treat':return show('处置室','处置完成后，前往旁边的留观区。',[
-        action('接受护理','observe','请去留观区')]);
-      case 'observe':return show('急诊留观','已为你安排病床。请乘电梯去住院病区。',[
-        action('确认转入病区','nurse','住院单已送达护士站')]);
-      case 'nurse':return show('住院 · 护士站','急诊检查 20 元  ·  处置留观 15 元  ·  床位 10 元',[
-        action('确认住院结算','rest','入院完成，请去床旁休息',45)]);
-      case 'rest':return show('病房','你的床位已准备好，休息后可以办理出院。',[
-        action('休息 90 分钟并出院',null,'康复出院')]);
-    }
+    show(place+' · 费用明细',message+'\n\n'+bill(),[[action+(amount?'并支付 ¥'+amount:' · 已付清'),()=>finish()]]);
   }
-  return {s,tick,target,visit,escort,arrive,rescue,injure:()=>ill('hurt')};
+  return {s,tick,target,bill,visit,escort,arrive,rescue,injure:reason=>ill('hurt',reason)};
 }
