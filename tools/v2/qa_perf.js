@@ -1,0 +1,77 @@
+// 流畅度测量（地编 2026-12-17）：只量不改。页面要露在前面，不然浏览器会把帧率压低，数字不准。
+// 用法：const P = await import('/tools/v2/qa_perf.js'); await P.ready(); await P.all() → 三处地方、白天晚上各一份
+//   P.one('中山路', 'day')  单量一处     P.parts()  当前画面拆开看：谁画得最多、哪个每帧函数最慢
+//   P.cost()  当前画面逐项关掉，看各省多少毫秒（阴影 / 后处理 / 泛光 / 分辨率）
+const v = () => window.__v2, C = () => window.__v2.ctx;
+// 页面藏久了普通计时器会被浏览器压到一分钟一次，放到后台线程里计时就不受影响
+const W = new Worker(URL.createObjectURL(new Blob(['onmessage = e => setTimeout(() => postMessage(e.data[0]), e.data[1])']))), WQ = new Map(); let wid = 0; W.onmessage = e => {WQ.get(e.data)?.(); WQ.delete(e.data);};
+const wait = ms => new Promise(r => {WQ.set(++wid, r); W.postMessage([wid, ms]);});
+export const SPOTS = {'中山路': [-1700, -1400, 69], 'SM商圈': [3191, -6593, -120], '环岛路': [2865, 1607, 55]};
+const med = a => {const b = [...a].sort((x, y) => x - y); return b[b.length >> 1] || 0;}, p95 = a => {const b = [...a].sort((x, y) => x - y); return b[Math.floor(b.length * .95)] || 0;}, r1 = x => +x.toFixed(1);
+
+export async function ready() {for (let i = 0; i < 120 && !(window.__v2?.ctx?.game && window.__v2.city); i++) await wait(1000); C().fx.autoRes.feed = () => {}; C().renderer.setPixelRatio(1);   // 量的时候固定清晰度，不让它自动降
+  return {hidden: document.hidden, pr: C().fx.autoRes.pr, w: innerWidth, h: innerHeight, dpr: devicePixelRatio};}
+
+// 真实每帧间隔（毫秒）
+const raf = ms => new Promise(res => {const a = []; let t0 = performance.now(), last = t0; const f = t => {a.push(t - last); last = t; t - t0 < ms ? requestAnimationFrame(f) : res(a.slice(2));}; requestAnimationFrame(t => {t0 = last = t; requestAnimationFrame(f);}); wait(ms + 2500).then(() => res([]));});
+
+// 一帧里总共画了多少（阴影、后处理都算）
+function count() {const R = C().renderer; R.info.autoReset = false; R.info.reset(); v().draw(); const o = {calls: R.info.render.calls, tris: Math.round(R.info.render.triangles / 1e4)}; R.info.autoReset = true; return o;}
+// 处理器排活 + 显卡画完，各多少毫秒（readPixels 等显卡做完）
+function split(n = 12) {
+  const gl = C().renderer.getContext(), px = new Uint8Array(4), sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), T = [], D = [], A = [];
+  const w0 = performance.now(); while (performance.now() - w0 < 1500) {v().draw(); sync();}   // 先连着画一秒半把显卡叫醒，不然它在省电频率上，量出来偏大
+  for (let i = 0; i < n; i++) {const a = performance.now(); v().step(1 / 60, 1); const b = performance.now(); v().draw(); const c = performance.now(); sync(); const d = performance.now(); T.push(b - a); D.push(c - b); A.push(d - b);}
+  return {逻辑: r1(med(T)), 提交: r1(med(D)), 画完: r1(med(A))};
+}
+
+// 等周围加载完：自己推着游戏走（页面藏着时浏览器一秒只给一帧），绘制次数连着几次不变才算稳
+export async function settle(max = 30) {let last = 0, same = 0, i = 0; for (; i < max && same < 5; i++) {v().step(1 / 20, 10); const c = count().calls; same = Math.abs(c - last) < 12 ? same + 1 : 0; last = c; await wait(300);} return i;}
+export async function go(name, tod) {const [x, z, yaw] = SPOTS[name]; v().setTod(tod); v().walk(x, z, yaw, 0); const n = await settle(); v().walk(x, z, yaw, 0); v().step(1 / 30, 20); return n;}
+export async function one(name, tod) {
+  const n = await go(name, tod), f = await raf(5000), shown = f.length > 20, m = split(20);   // 藏着的页面一秒一帧，「每帧」「最慢5」没意义，记空
+  return {地点: name, 时段: tod === 'day' ? '白天' : '夜晚', 每帧: shown ? r1(med(f)) : null, 最慢5: shown ? r1(p95(f)) : null, ...m, 合计: r1(m.逻辑 + m.画完), ...count(), 清晰度: C().renderer.getPixelRatio(), 等: n};
+}
+export async function all() {const out = []; for (const n of Object.keys(SPOTS)) for (const t of ['day', 'night']) {out.push(await one(n, t)); window.PERF = out;} return out;}
+
+// 谁画得最多：按场景顶层对象分，主画面和阴影分开记
+export function draws(top = 14) {
+  const R = C().renderer, S = C().scene, o0 = R.renderBufferDirect, M = new Map(), P = C().camera || v().camera, names = new Map(); let sum = [0, 0, 0, 0];
+  const topOf = o => {while (o.parent && o.parent !== S) o = o.parent; return o;};
+  const cls = new Map(), city = v().city, put = (k, l) => {for (const q of [].concat(l || [])) q?.traverse ? q.traverse(c => cls.set(c, k)) : 0;};
+  for (const c of city.chunks || []) {put('地块:地形', c.terrain); put('地块:楼', c.bld); put('地块:树', c.trees); put('地块:近处细节', c.near); put('地块:水', c.water);}
+  for (const b of city.blocks?.values() || []) put('远处楼块', b.meshes); for (const b of city.treeBlocks?.values() || []) put('远处树块', b.meshes);
+  const tex = m => {const t = m.map || m.alphaMap || m.normalMap, u = t?.source?.data?.src || t?.name || ''; return u ? String(u).split('/').pop().split('?')[0].slice(0, 28) : '';};
+  const label = (o, m) => {if (cls.has(o)) return cls.get(o); if (o.parent && o.parent.layers?.mask === 1 << 31) return '切块:' + (o.parent.name || o.parent.material?.name || tex(m) || (o.isInstancedMesh ? '批量' : '网格') + Math.round((o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3));
+    if (!topOf(o).name && !o.name && !m.name) return '无名' + (o.isInstancedMesh ? '批量×' + o.count : '') + ' 面' + Math.round((o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position?.count || 0) / 3) + ' ' + (tex(m) || '#' + (m.color?.getHexString?.() || m.type)) + ' 子' + S.children.indexOf(topOf(o));const t = topOf(o); return (t.name || t.userData?.kind || '') + '|' + (o.name || '') + '|' + (m.name || m.type || '') + (o.isInstancedMesh ? '|批量' : '');};
+  R.renderBufferDirect = function (cam, sc, g, m, o, gr) {
+    const k = label(o, sc?.overrideMaterial || o.material.length ? m : o.material), q = M.get(k) || M.set(k, [0, 0, 0, 0]).get(k), n = (g.index ? g.index.count : g.attributes.position?.count || 0), c = Math.min(gr ? gr.count : n, g.drawRange.count, n) / 3 * (o.isInstancedMesh ? o.count : 1), s = cam === P ? 0 : 2;
+    q[s]++; q[s + 1] += c; sum[s]++; sum[s + 1] += c; return o0.apply(this, arguments);};
+  try {v().draw();} finally {R.renderBufferDirect = o0;}
+  const L = [...M].map(([k, q]) => ({k, 画: q[0], 万面: r1(q[1] / 1e4), 影画: q[2], 影万面: r1(q[3] / 1e4)}));
+  return {合计: {画: sum[0], 万面: r1(sum[1] / 1e4), 影画: sum[2], 影万面: r1(sum[3] / 1e4)}, 次数多: [...L].sort((a, b) => b.画 + b.影画 - a.画 - a.影画).slice(0, top), 面数多: [...L].sort((a, b) => b.万面 + b.影万面 - a.万面 - a.影万面).slice(0, top)};
+}
+// 每帧函数谁最慢（毫秒 / 帧）
+export function fns(n = 40, top = 10) {
+  const F = C().onFrame, keep = F.slice(), T = new Map();
+  keep.forEach((f, i) => {F[i] = dt => {const a = performance.now(); f(dt); T.set(i, (T.get(i) || 0) + performance.now() - a);};});
+  const O = [['city', v().city], ['marks', v().marks], ['street', v().street], ['mini', v().mini], ['guide', v().guide], ['station', v().station]].filter(q => q[1]?.update), back = [];
+  for (const [k, o] of O) {const u = o.update; back.push(() => {o.update = u;}); o.update = function () {const a = performance.now(), r = u.apply(this, arguments); T.set(k, (T.get(k) || 0) + performance.now() - a); return r;};}
+  const t0 = performance.now(); try {v().step(1 / 60, n);} finally {keep.forEach((f, i) => {F[i] = f;}); back.forEach(f => f());}
+  return {总: +((performance.now() - t0) / n).toFixed(2), 函数数: keep.length, 最慢: [...T].sort((a, b) => b[1] - a[1]).slice(0, top).map(([k, t]) => [typeof k === 'number' ? keep[k].toString().replace(/\s+/g, ' ').slice(0, 90) : k, +(t / n).toFixed(2)])};
+}
+// 逐项关掉看省多少（量「画完」的毫秒，最后都还原）
+export async function cost() {
+  const R = C().renderer, S = C().scene, out = {}, sun = C().look.sun, ar = C().fx.autoRes, st0 = C().fx.styleMode || 'anime', one = () => split(10).画完;
+  out.现在 = one(); const cs = sun.castShadow; sun.castShadow = false; split(3); out.关阴影 = one(); sun.castShadow = cs; split(3);
+  v().style('none'); split(3); out.关后处理 = one(); v().style('hd'); split(3); out.旧画风 = one(); v().style(st0); split(3);
+  const pr = R.getPixelRatio(); R.setPixelRatio(pr * .7); split(3); out.清晰度乘七成 = one(); R.setPixelRatio(pr); split(3);
+  const vis = S.children.filter(o => o.visible && !o.isLight); vis.forEach(o => {o.visible = false;}); split(3); out.空场景 = one(); vis.forEach(o => {o.visible = true;}); split(3); out.还原后 = one();
+  return out;
+}
+// 同一处换几种画布大小，各量三遍取中间
+export async function sizes(list = [[1024, 768], [1920, 1200]], rep = 3) {const R = C().renderer, cam = v().camera, o0 = [innerWidth, innerHeight], out = {};
+  for (const [w, h] of list) {R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); const a = []; for (let i = 0; i < rep; i++) {a.push(split(20)); await wait(200);} const g = k => r1(med(a.map(q => q[k]))); out[w + '×' + h] = {逻辑: g('逻辑'), 提交: g('提交'), 画完: g('画完'), 合计: r1(g('逻辑') + g('画完'))};}
+  R.setSize(...o0, false); cam.aspect = o0[0] / o0[1]; cam.updateProjectionMatrix(); return out;}
+export async function table() {const T = {}; for (const n of Object.keys(SPOTS)) for (const t of ['day', 'night']) {await go(n, t); T[n + (t === 'day' ? '白天' : '夜晚')] = {...count(), ...await sizes()}; window.TABLE = T;} return T;}
+export const parts = () => ({画: draws(), 函数: fns()});
