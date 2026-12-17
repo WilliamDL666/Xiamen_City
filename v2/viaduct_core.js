@@ -41,7 +41,7 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = '', SMOOTH = nu
     // 四十四桥等六段专门按海面重绘，沿用上方原序号，后面桥梁的消噪数据不变。
     if(W.lmk?.shuzhuang && d.k==='foot' && d.p.every(([x,z])=>x>=-2621&&x<=-2584&&z>=89&&z<=243)) return;
     // 32 米长、落差 12 米的断头短支路：端点离 BRT 不到 3 米被并在一起，把 BRT 桥面拽进地里两米。竖曲线这套不建它
-    if (SMOOTH && !/oldsmooth/.test(Q) && (META[i] || {}).id === 895819320) return;
+    if (SMOOTH && !/oldsmooth/.test(Q) && (META[i] || {}).id === 895819320) {lowFoot[i] = true; return;}
     const D = DESIGN.get((META[i] || {}).id), P = D ? D.p : d.p;
     ways.push({p: P.map(q => [q[0], q[1]]), yr: P.map(q => q[2]), w: d.w, layer: +d.layer || 1, main: d.k === 'main', foot: d.k === 'foot', lanes: d.lanes, di: i, noise, m: META[i] || {}, des: D || null});});
   ways.forEach((w, i) => {w.i = i;});
