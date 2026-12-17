@@ -33,6 +33,19 @@ export async function makeTripoLm(ctx) {
     const C = {p, bb: [Math.min(...p.map(q => q[0])), Math.min(...p.map(q => q[1])), Math.max(...p.map(q => q[0])), Math.max(...p.map(q => q[1]))]};
     if (ctx.addColl) ctx.addColl(C); else ctx.colliders.push(C);
   };
+  // 旧楼换新后释放（地编 2026-12-17）：这 8 座旧楼只用来定高度和兜底；新楼摆好、高度取完以后，把旧楼自己的网格和贴图放掉，碰撞、挡土台、落脚点都是另外的数据，不受影响。
+  // 进游戏后每 2 秒放一座；放之前把场景走一遍，还有别的东西用着同一份网格或贴图就整座留着。新楼没载成的根本不会进 spare。?keepold 退回（旧楼一直留着）
+  const FREE = new Set(/[?&]keepold\b/.test(location.search) ? [] : ['xiehe', 'huangry', 'haitian', 'catholic', 'tianwang', 'daxiong', 'dabei', 'cangjing']), spare = [], TK = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'];
+  const st = ctx.tripoFreed = {放掉: [], 留着: []};
+  const uses = (root, skip, fn) => {if (root === skip) return; if (root.geometry) fn(root.geometry, [].concat(root.material || [])); for (const c of root.children) uses(c, skip, fn);};
+  function freeOld({id, o}) {
+    const G = new Set(), M = new Set(), S = new Set(); uses(o, null, (g, L) => {G.add(g); for (const m of L) for (const k of TK) if (m[k]) {M.add(m); S.add(m[k].source);}});
+    let used = false; uses(scene, o, (g, L) => {if (G.has(g) || L.some(m => M.has(m) || TK.some(k => m[k] && S.has(m[k].source)))) used = true;});
+    if (used || o.visible || o.userData.mark !== id) {st.留着.push(id); return;}
+    for (const g of G) g.dispose();
+    for (const m of M) {for (const k of TK) if (m[k]) {const t = m[k], d = t.source.data; m[k] = null; t.dispose(); t.source.data = null; if (d && d.close) d.close();} m.dispose();}
+    scene.remove(o); o.clear(); hidden.splice(hidden.indexOf(o), 1); if (ctx.dropMark) ctx.dropMark(id); st.放掉.push(id);
+  }
   const STONE = new THREE.MeshStandardMaterial({color: '#a39c8f', roughness: .9}); STONE.userData.toy = true;
   let tris = 0;
   const WALKIN = ['mixc', 'sm', 'sm2', 'smBridge'], ins = {};   // 能走进去的外壳；ins：按 inside 记下摆好的外壳（天桥要等两期都摆好）
@@ -62,6 +75,7 @@ export async function makeTripoLm(ctx) {
         const bm = new THREE.Mesh(new THREE.BoxGeometry((bb.max.x - bb.min.x) * .96, hh, (bb.max.z - bb.min.z) * .96), STONE);
         bm.position.set(e.x, g0 - .6 + hh / 2 - .05, e.z); bm.rotation.y = e.face || 0; bm.castShadow = bm.receiveShadow = true; bm.userData.tripo = it.id; scene.add(bm);}}
       for (const o of old) {o.visible = false; hidden.push(o);}
+      if (FREE.has(it.id)) {let ok = false; hi.scene.traverse(o => {if (o.isMesh && o.geometry.attributes.position && o.material.map && o.material.map.image) ok = true;}); for (const o of old) if (ok && o.userData.mark === it.id) spare.push({id: it.id, o});}
       if (!old.length && !WALKIN.includes(e.inside)) coll(lod, bb);   // 万象城、SM 两期和天桥能走进去：不加包围盒碰撞，外墙由各自室内模块的 blocker 挡
       hi.scene.traverse(o => {if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;});
       list.push({id: it.id, name: e.名称, lod, old});
@@ -82,6 +96,6 @@ export async function makeTripoLm(ctx) {
   if (ins.smBridge && ins.sm && ins.sm2) import('./sm_bridge_in.js?v=975').then(m => {const p1 = ins.sm.e, L = m.smLayout({x: p1.x, z: p1.z, face: p1.face || 0});
     ctx.smBridgeIn = m.makeSmBridgeIn(ctx, {a: {x: L.a[0], z: L.a[1], y: ins.sm.lod.position.y + m.LV2}, b: {x: L.b[0], z: L.b[1], y: ins.sm2.lod.position.y + m.LV2}, yb: ins.smBridge.lod.position.y});}).catch(err => console.error('SM 天桥室内', err));
   // 旧模型可能被别的模块（远景切换、室内裁剪）重新打开，过一阵再按一次
-  let T = 0; (ctx.onFrame = ctx.onFrame || []).push(dt => {T -= dt || 0; if (T > 0) return; T = 2; for (const o of hidden) if (o.visible && !o.userData.tripoShow) o.visible = false;});
+  let T = 0; (ctx.onFrame = ctx.onFrame || []).push(dt => {T -= dt || 0; if (T > 0) return; T = 2; for (const o of hidden) if (o.visible && !o.userData.tripoShow) o.visible = false; if (spare.length) freeOld(spare.shift());});
   console.log(`Tripo 地标：摆了 ${list.length} 个（${list.map(o => o.name || o.id).join('、')}），藏掉旧模型 ${hidden.length} 个，高模合计 ${Math.round(tris / 1000)}k 面`);
 }

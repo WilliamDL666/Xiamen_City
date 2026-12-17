@@ -91,6 +91,7 @@ export async function makeXmMarks(ctx) {
   // 加载提速（生图建模）：下面是一个个 await 往下摆的，40 个模型排队读要 6 秒左右；这里先把要用的一起发出去（load 按名字缓存，后面原样取用，结果不变）
   for (const n of ['tianwang', 'zhonglou', 'daxiong', 'dabei', 'cangjing', 'hulishan', 'qiaobo', 'lundu', 'bld:huizhan', 'bld:gangqin', 'pavilion', 'zsgate', 'zcagate', 'xmgate', 'zwgate', 'dawn_egret', 'xiehe', 'huangry', 'haitian', 'catholic', 'jpcons',
     'kempinski', 'westin', 'zhonghua', 'cruise', 'ferry', 'bld:lujiang', 'customs', 'bld:fortune', 'bld:ccb', 'bld:dijing', 'bld:coast', 'bld:laiya', 'bld:dyterm', 'bld:lvfa', 'theatre', 'shuyuan', 'riguang', 'koxinga']) load(n).catch(() => {});
+  ctx.dropMark = n => {delete cache[n];};   // 旧楼释放后把这里存的原件也丢掉（地编 2026-12-17）
   const stone = new THREE.MeshStandardMaterial({color: '#9a9387', roughness: .9});
   const terr = [];
   // 摆一个模型：x, z, 朝向 face，y 取占地四角最高的地面（下面补花岗岩挡土台，坡地上不悬空）
@@ -100,7 +101,7 @@ export async function makeXmMarks(ctx) {
     const P = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
     const gs = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd], [0, 0]].map(([a, b]) => ground(...P(a, b)));
     const y = (low ? Math.min(...gs) : Math.max(...gs)) + yOff, yMin = Math.min(...gs);   // low：贴着最低的那角放（沿街一面不悬空，后面埋进坡里）
-    m.position.set(x, y, z); m.rotation.y = face; scene.add(m); farReg(m);
+    m.position.set(x, y, z); m.rotation.y = face; m.userData.mark = n; scene.add(m); farReg(m);   // mark：tripo_lm.js 换上新楼后按它认旧楼、释放
     if (base && y - yMin > .8) terr.push(new THREE.BoxGeometry(hw * 2 + 2, y - yMin + 1.5, hd * 2 + 2).translate(0, -(y - yMin + 1.5) / 2 - 1.3, 0).applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, face, 0)), new THREE.Vector3(1, 1, 1))));
     const coll = (x0, x1, z0, z1, y0, y1) => {const p = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([a, b]) => P(a, b)); const o = {p, bb: [Math.min(...p.map(q => q[0])), Math.min(...p.map(q => q[1])), Math.max(...p.map(q => q[0])), Math.max(...p.map(q => q[1]))]}; if (y0 !== undefined) {o.y0 = y + y0; o.y1 = y + y1;} ctx.colliders.push(o);};
     return {m, y, P, coll};
