@@ -21,7 +21,7 @@ for (const [n, o, pre] of [
   ['开车', {getMode: t('drive')}], ['共享单车', {sharedBike: {active: true}}], ['公交', {cityBus: {state: () => ({riding: '951'})}}], ['地铁车厢', {metroRide: {R: {aboard: true}}}], ['邮轮', {cruiseRide: {state: () => ({onboard: true})}}],
   ['自己的船', {myboat: busy}], ['出海', {sea: busy}], ['飞机', {flight: busy}], ['直升机', {heliTour: busy}], ['摩天轮', {ferrisRide: busy}], ['游艇游湖', {lagoonTrip: {active: t(true)}}], ['游泳', {seaSwim: {active: true}}],
   ['商场、地铁站厅', {indoor: {state: () => ({on: 'mall'})}}], ['自己家里', {homeFlats: {a: {inside: t(true)}}}], ['店里', {freeZones: [t(true)]}], ['地下', {__P: {x: 1, y: 0, z: 1, yaw: 0}}],
-  ['过场', {cutscene: {}}], ['剧情', {story: {busy: true}}], ['剧情在说话', {story: {speaking: true}}], ['上班', {work: {cur: t('milk')}}], ['运动', {sport: busy}], ['钓鱼', {fishing: busy}], ['带货', {trade: {state: () => ({cur: {}})}}],
+  ['过场', {cutscene: {}}], ['剧情', {story: {busy: true}}], ['剧情在说话', {story: {speaking: true}}], ['上班', {work: {cur: t('milk')}}], ['运动', {sport: busy}], ['钓鱼', {fishing: busy}], ['带货', {trade: {loaded: t(true)}}],
   ['小游戏', {}, () => cls.add('xscene')], ['新手教学', {}, () => {sel = {};}], ['有面板暂停', {}, () => {window.xmUI = {held: t(true)};}], ['还在加载', {}, () => ids.add('load')],
   ['水里', {__P: {x: -5, y: .2, z: 0, yaw: 0}}], ['楼里', {__P: {x: 950, y: 5, z: 0, yaw: 0}}], ['位置坏了', {__P: {x: NaN, y: 5, z: 0}}]]) ok('不记：' + n, shot(o, pre)?.home === 1);
 ok('开着手机走路：照记', shot({phoneUI: {open: true}}, () => {window.xmUI = {held: t(true)};})?.x === 100);

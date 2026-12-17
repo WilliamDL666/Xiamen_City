@@ -28,7 +28,7 @@ export function strolling(ctx) {
     ...['myboat', 'sea', 'flight', 'heliTour', 'ferrisRide'].map(k => () => ctx[k]?.busy())];
   const inside = [() => ctx.indoor?.state().on, () => Object.values(ctx.homeFlats || {}).some(f => f.inside(P)), () => (ctx.freeZones || []).some(f => f(P.x, P.z, P.y)), () => P.y < ctx.ground(P.x, P.z) - 1.5];
   const doing = [() => ctx.cutscene, () => B.contains('xscene') || B.contains('xsea') || B.contains('xwear'), () => document.querySelector('.xtut, #xtut, #xcc'), () => ctx.story?.busy || ctx.story?.speaking, () => ctx.skyLifts?.busy,
-    () => ctx.work?.cur(), () => ctx.trade?.state?.().cur, () => ctx.penthouse?.state().st || ctx.penthouse?.state().fx, () => ctx.mallMore?.state().game, () => ctx.cruiseTerm?.state().fx,
+    () => ctx.work?.cur(), () => ctx.trade?.loaded(), () => ctx.penthouse?.state().st || ctx.penthouse?.state().fx, () => ctx.mallMore?.state().game, () => ctx.cruiseTerm?.state().fx,
     ...['sport', 'fishing', 'fishCook', 'vehicleEnergy', 'garage'].map(k => () => ctx[k]?.busy()),
     () => window.xmUI?.held?.() && !ctx.phoneUI?.open && !document.getElementById('bigmap')?.classList.contains('on')];   // 有面板让游戏暂停着（只开着手机、地图不算）
   return ![...ride, ...inside, ...doing].some(on);
