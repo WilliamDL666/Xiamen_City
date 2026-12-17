@@ -1,4 +1,5 @@
 import { finishKit } from './finish_kit.js?v=975';
+import {oldStreet} from './zsl_garden.js?v=975';
 export const arcadeOn = !new URLSearchParams(location.search).has('oldarcade');
 // 以现有街面 UV 烘焙花岗石拼花，横街沿用原来的断口。
 export function paving(ctx, tile) {
@@ -156,7 +157,7 @@ export function historicArcades(ctx, W, PL) {
       if((seed+i)%3!==1){
         b('#956145',u,f+.83,.49,w*.83,.33,.62);
         b(cream,u,f+1.03,.52,w*.89,.113,.67);
-        for(let j=0;j<12;j++){
+        if(oldStreet)for(let j=0;j<12;j++){
           const q=u+w*(j-5.5)*.067,h=f+.99+.23*Math.sin(seed+j*2.21),len=.28+.59*(.5+.5*Math.cos(j*1.73));
           const green=j%2?'#3a7944':'#2a6353';
           face(green,point(q-.32,h+.31,.81),point(q+.28,h+.36,.835),point(q+.14,h-len,.98));
@@ -189,7 +190,7 @@ export function historicArcades(ctx, W, PL) {
         for (let j = -4; j <= 4; j++) b(ink, u + (j * (w - 0.34)) / 8, f + 1.38, 0.68, 0.039, 0.66, 0.048);
         if (!k) {
           b('#945334', u, f + 1.32, 0.54, 1.58, 0.28, 0.35);
-          for (let j = -4; j <= 4; j++) {
+          if(oldStreet) for (let j = -4; j <= 4; j++) {
             let up = f + 1.44 + 0.11 * Math.cos(j * 5);
             face(
               '#3e7550',

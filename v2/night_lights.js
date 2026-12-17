@@ -208,9 +208,41 @@ export function addZslLanterns(ctx, W, ground) {
   const cap = new THREE.CylinderGeometry(.16, .16, .1, 10); cap.translate(0, .46, 0); const tas = new THREE.CylinderGeometry(.03, .06, .32, 6); tas.translate(0, -.6, 0);
   const mk = (g, col, em) => {const m = new THREE.MeshStandardMaterial({color: col, emissive: col, emissiveIntensity: em, roughness: .5}); m.userData.toy = true; return new THREE.InstancedMesh(g, m, spots.length);};
   const ims = [mk(body, '#e0281e', .25), mk(cap, '#d9a43a', .1), mk(tas, '#d9a43a', .1)], m4 = new THREE.Matrix4();
-  spots.forEach(([x, z], i) => {m4.makeTranslation(x, ground(x, z) + 5.2, z); for (const im of ims) im.setMatrixAt(i, m4);});
+  const legacy = new URLSearchParams(location.search).has('oldpv976');
+  if (!legacy) {
+    // 绸面使用一张小图，金色压边、细密的纵向灯骨和腹部暖光一起受昼夜控制。
+    const [tile, g] = ctx.cv(256,128);
+    const grad = g.createLinearGradient(0,0,0,128);
+    ['#8c142a','#ff4936','#ff8460','#ff4936','#980f23'].forEach((color,i)=>grad.addColorStop(i/4,color));
+    g.fillStyle=grad;g.fillRect(0,0,256,128);
+    for(let i=0;i<16;i++){
+      const x=16*i;
+      g.fillStyle='#5f101d77';g.fillRect(x,0,2,128);
+      g.fillStyle='#ffe99666';g.fillRect(x+2,0,1,128);
+      g.fillStyle='#ffca70';
+      for(const y of [19,108]){
+        g.beginPath();g.moveTo(x,y);g.lineTo(x+8,y-4);g.lineTo(x+16,y);g.lineTo(x+8,y+4);g.closePath();g.fill();
+      }
+    }
+    for (const y of [11,25,102,116]) g.fillRect(0,y,256,2);
+    const tex=new THREE.CanvasTexture(tile);
+    tex.colorSpace=THREE.SRGBColorSpace;
+    const m=ims[0].material;
+    m.map=m.emissiveMap=tex;m.color.set(0xffffff);m.emissive.set('#ffb989');
+  }
+  const mount=points=>{
+    const n=Math.min(spots.length,points.length);
+    for(let i=0;i<n;i++){
+      const [x,z]=points[i];m4.makeTranslation(x,ground(x,z)+5.2,z);
+      for(const im of ims)im.setMatrixAt(i,m4);
+    }
+    for(const im of ims){im.count=n;im.instanceMatrix.needsUpdate=true;im.computeBoundingSphere();}
+    if(ctx.zslLanterns)ctx.zslLanterns.n=n;
+    return n;
+  };
+  const count=mount(ctx.zslBrackets||spots);
   for (const im of ims) {im.userData.noFarCull = true; scene.add(im);}
-  (ctx.onTod = ctx.onTod || []).push(t => {const n = t.night || 0; ims[0].material.emissiveIntensity = .25 + n * 2.2; ims[1].material.emissiveIntensity = .1 + n * .6;});
+  (ctx.onTod = ctx.onTod || []).push(t => {const n = t.night || 0; ims[0].material.emissiveIntensity = .25 + n * (legacy ? 2.2 : 1.26); ims[1].material.emissiveIntensity = .1 + n * .6;});
   import('./zsl_neon.js?v=975').then(m => m.makeZslNeon(ctx, W)).catch(e => console.error('中山路霓虹', e));   // 2026-12-03：骑楼霓虹灯管 + 竖灯箱（zsl_neon.js，?nozslneon 关掉）
-  return ctx.zslLanterns = {n: spots.length};
+  return ctx.zslLanterns = {n: count, mount};
 }

@@ -1,3 +1,4 @@
+import {floralStreet} from './zsl_garden.js?v=975';
 import {freePix} from './freepix.js?v=975';
 import {connectStore,extraSigns} from './zhongshan_shops.js?v=975';
 import {paintSurface} from './anime.js?v=975';
@@ -210,5 +211,5 @@ export async function makeZslRefine(ctx, W) {
       const coll = {p: c4, bb: [Math.min(...c4.map(p => p[0])), Math.min(...c4.map(p => p[1])), Math.max(...c4.map(p => p[0])), Math.max(...c4.map(p => p[1]))]};
       if (ctx.addColl) ctx.addColl(coll); else if (ctx.colliders) ctx.colliders.push(coll);}}
   console.log(`中山路精修：楼 ${PL.length} 栋换色、铺装 1 条、牌子 ${SIGNS.length} 块、路灯 ${LAMPS.length} 盏${lampGlb ? "（铸铁路灯模型）" : ""}，新增 ${[detail, furn, glow, signMesh].filter(Boolean).length + 1 + lampIMs.length} 次绘制${corner ? "，大中路口转角骑楼 1 栋（5 种材质 5 次）" : ""}`);
-  return ctx.zslRefine = {heritage:historicArcades(ctx, W, PL), PL, signs: SIGNS.length, meshes: [detail, furn, glow, signMesh, ...lampIMs], lamps: LAMPS.length, corner};
+  return ctx.zslRefine = {flowers:floralStreet(ctx,W,PL), heritage:historicArcades(ctx, W, PL), PL, signs: SIGNS.length, meshes: [detail, furn, glow, signMesh, ...lampIMs], lamps: LAMPS.length, corner};
 }

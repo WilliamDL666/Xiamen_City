@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { valley } from './zhonggu_grove.js?v=975';
 import { studio } from './room_studio.js?v=975';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const pi = Math.PI,
@@ -325,6 +326,7 @@ export function stationDetail(scene, cx, cz, fl, ry, yaw, out) {
 }
 // 山谷中的常绿乔木与零星三角梅。只在山坡放置，留出索道净空。
 export function hillside(ctx, A, ux, uz, L, ropeY) {
+  if (!new URLSearchParams(location.search).has('oldpv976')) return valley(ctx, A, ux, uz, L, ropeY);
   const root = new T.Group();
   root.name = '钟鼓山 · 山林';
   ctx.scene.add(root);
