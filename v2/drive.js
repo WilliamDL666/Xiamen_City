@@ -37,8 +37,11 @@ export async function makeDrive(ctx) {
   }
   // 车灯
   const tailM = new THREE.MeshBasicMaterial({color: '#c01810'});
-  const beam = new THREE.SpotLight('#fff1d0', 0, 60, .55, .5, 1.2); beam.position.set(0, .8, 2); beam.target.position.set(0, 0, 25); car.add(beam, beam.target);
-  ctx.onTod.push(t => {ctx._night = t.night; beam.intensity = t.night * 60; tailM.color.set(t.night > .3 ? '#ff2a1a' : '#c01810');});
+  const beam = new THREE.SpotLight('#fff1d0', 0, 60, .55, .5, 1.2); beam.position.set(0, .8, 2); beam.target.position.set(0, 0, 25);
+  // 地编 2026-12-17（第一次上车卡 0.7 秒）：车灯原来挂在车上，车一露面场景里就多一盏灯，眼前所有材质都得重新编译。改成一直挂在场景里、每帧跟着车走，车不在时强度 0，灯的盏数不变
+  const beamG = new THREE.Group(); beamG.name = 'carBeam'; beamG.userData.metroKeep = true; beamG.add(beam, beam.target); scene.add(beamG); let beamI = 0;
+  (ctx.onFrame = ctx.onFrame || []).push(() => {const on = car.visible && car.parent === scene; beam.intensity = on ? beamI : 0; if (on) {beamG.position.copy(car.position); beamG.quaternion.copy(car.quaternion);}});
+  ctx.onTod.push(t => {ctx._night = t.night; beamI = t.night * 60; tailM.color.set(t.night > .3 ? '#ff2a1a' : '#c01810');});
   car.visible = false; scene.add(car);
   // ---- 电动车（送外卖）：两个轮子、踏板车身、车把、后座一个保温箱，上面骑着人（戴头盔）----
   const SC = TOY.scooter(), bike = SC.group; bike.userData.wheels = SC.wheels;
@@ -95,7 +98,7 @@ export async function makeDrive(ctx) {
     service.bind(st?.moto?null:m);
   }
   // 上车动画里车灯闪一下
-  function flashLights(on) {finish.flash(on); beam.intensity = on ? 80 : (ctx._night || 0) * 60; body.traverse(o => {if (o.isMesh && o.material && o.material.emissive && /fffbe8|fff6dc/.test('#' + o.material.color.getHexString())) o.material.emissiveIntensity = on ? 2 : .25;});}
+  function flashLights(on) {finish.flash(on); beamI = on ? 80 : (ctx._night || 0) * 60; body.traverse(o => {if (o.isMesh && o.material && o.material.emissive && /fffbe8|fff6dc/.test('#' + o.material.color.getHexString())) o.material.emissiveIntensity = on ? 2 : .25;});}
 
   const S = {x: 0, z: 0, y: 0, yaw: 0, v: 0, steer: 0, vy: 0, pitch: 0, roll: 0, on: false};
   // 落在哪层：地面（海里不行）或者桥面，取不高于当前 + 1.2 米的最高那层

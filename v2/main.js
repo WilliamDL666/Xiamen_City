@@ -922,10 +922,16 @@ if (tutorial.active) await tutorial.prepare((f, n, t) => prog(.9 + f * .1, '新�
   setTimeout(next, 700);
   // 万一后台还没轮到就已经走到跟前（传送过去），立刻把它建了
   (ctx.onFrame = ctx.onFrame || []).push(() => {if (!ctx.deferLeft) return; const q = mode === 'walk' ? P : controls.target; for (const d of rest) if (!d.done && !d.busy && Math.hypot(q.x - d.x, q.z - d.z) < d.r * .5) {d.busy = true; Promise.resolve(d.run()).then(() => {d.done = true; ctx.deferLeft--;});}});}
+// 地编 2026-12-17（流畅度第 3 样）：第一次上车、第一次走到 SM 门口要用的东西提前备好；加载画面里只占一小会儿，剩下的进游戏后趁空闲一次一两件地做（warmup.js，?nowarm 关）
+try {const {makeLightPool} = await import('./light_pool.js?v=973'); makeLightPool(ctx);} catch (e) {console.warn('固定灯位', e);}
+try {const {makeWarm} = await import('./warmup.js?v=973'), warmRT = new THREE.WebGLRenderTarget(4, 4, {type: THREE.HalfFloatType, samples: 4}), w = makeWarm(ctx, {target: () => STY.mode === 'none' ? null : warmRT}); if (w) {
+  const nearSM = () => [ctx.smIn, ctx.sm2In].some(m => {if (!m) return false; const [x, z] = m.toW(0, 0); return Math.hypot(camera.position.x - x, camera.position.z - z) < 1200;});
+  w.add('车', () => [drive.car, drive.bike]); w.add('公交和单车', () => scene.children.filter(o => o.name === '线路公交' || o.name === '共享单车 · 骑行中'), () => true, true); w.add('SM', () => [ctx.smIn, ctx.sm2In].flatMap(m => m ? [m.inner, ...(m.lifts || []).map(l => l.root)] : []), nearSM);
+  w.addNear('周围', 400); await w.front(draw, 800);}} catch (e) {console.warn('预热', e);}
 prog(1, '');
 $('#load').style.opacity = 0;
 setTimeout(() => $('#load').remove(), 700);
-requestAnimationFrame(frame);
+ctx.loadMs = [Math.round(performance.now())]; requestAnimationFrame(() => {frame(); renderer.getContext().finish(); ctx.loadMs.push(Math.round(performance.now()));});   // [加载完, 第一张画面出来]，量加载多等了多久用
 
 // ---------- 测试接口 ----------
 // 大地图上点一下传送
