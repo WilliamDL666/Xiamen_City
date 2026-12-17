@@ -37,7 +37,7 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = '', SMOOTH = nu
   const ways = [];
   // 隔音板按旧的过滤后序号储存。专用步道接管的桥不再重建，但要保留它原先消耗的序号。
   let oldIndex = 0;
-  W.decks.forEach((d, i) => {if (lowFoot[i]) return; const noise = NOISE[oldIndex++]; if (d.trail) return;
+  W.decks.forEach((d, i) => {if (lowFoot[i]) return; const noise = NOISE[oldIndex++]; if (d.trail || d.gone) return;   // gone：bikeway_gone.js 删掉的
     // 四十四桥等六段专门按海面重绘，沿用上方原序号，后面桥梁的消噪数据不变。
     if(W.lmk?.shuzhuang && d.k==='foot' && d.p.every(([x,z])=>x>=-2621&&x<=-2584&&z>=89&&z<=243)) return;
     // 32 米长、落差 12 米的断头短支路：端点离 BRT 不到 3 米被并在一起，把 BRT 桥面拽进地里两米。竖曲线这套不建它

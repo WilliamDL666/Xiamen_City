@@ -18,6 +18,7 @@ const ENT_SHOW = ENTRANCES.filter(e => e.kind !== 'lift').map(e => {
 export async function makeMinimap(ctx) {
   const {W} = ctx;
   const D = await (await fetch('data/map.json', {cache: 'no-cache'})).json();
+  if (W.goneRoad) D.roads = D.roads.filter(r => !W.goneRoad(r[1]));   // 删掉的空中自行车道（bikeway_gone.js）
   linkMap(D);
 
   // ---------------- 样式 ----------------

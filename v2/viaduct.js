@@ -9,11 +9,13 @@ import {promenade} from './seaside_walk.js?v=977';
 import {viaductCore,makeWalkCut} from './viaduct_core.js?v=977';
 import {deckLights} from './deck_lights.js?v=977';
 import {tapers, walls, grade} from './deck_ends.js?v=977';
+import {dropBikeway} from './bikeway_gone.js?v=977';
 
 export async function buildViaducts(ctx, {farTiles, updaters}) {
   const {THREE, scene, W, ground, img, U} = ctx, Q = location.search;
   const G0 = (x, z) => Math.max(ground(x, z), 0);
   const META = await fetch('data/deck_meta.json?v=977').then(r => r.json()).catch(() => []);
+  dropBikeway(W, META, Q);
   const DESIGN = /olddesign/.test(Q) ? new Map() : new Map(((await fetch('data/viaduct_design.json', {cache: 'no-cache'}).then(r => r.json()).catch(() => ({}))).roads || []).map(r => [r.id, r]));
   const NOISE = await fetch('data/deck_noise.json?v=977').then(r => r.json()).catch(() => ({}));
   const SMOOTH = /oldsmooth/.test(Q) ? null : await fetch('data/deck_smooth.json?v=977').then(r => r.ok ? r.json() : null).catch(() => null);   // 路面竖曲线（离线算好的高度），?oldsmooth 看原来的
