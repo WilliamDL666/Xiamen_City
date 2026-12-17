@@ -7,6 +7,7 @@ import {refinedStreet,graniteCurb} from './street_finish.js?v=973';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {makeToy} from './toy.js?v=973';
 import {makeLooks} from './looks.js?v=973';
+import {ENTRANCES} from './entrances.js?v=973';
 
 export async function makeStreet(ctx, onp) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL} = ctx;
@@ -663,6 +664,10 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
       const [x, z] = ctx.jiannanHall.toL((ax + bx) / 2, (az + bz) / 2);
       if (Math.abs(x) < 12.75 && z >= 33 && z <= 38.5) kill.add(i);
     });
+    // 地编 2026-12-17（总策划验收时走不进 SM 一期正门：嘉禾路人行道护栏一整条横在门前 14 米）：能走进去的大门，门前 20 米内的人行道护栏留出比门宽一米的口；路中间的隔离护栏（1.1 米高的）、铁艺栏杆不动
+    for (const e of ENTRANCES) {if (e.kind !== 'door' || e.scene === 'metro' || !e.door || !e.stand) continue; const l = Math.hypot(e.stand[0] - e.door[0], e.stand[1] - e.door[1]); if (l < .5) continue;
+      const ux = (e.stand[0] - e.door[0]) / l, uz = (e.stand[1] - e.door[1]) / l, hw = Math.max(4, e.width || 0) / 2 + 1;
+      RAILS.forEach((q, i) => {if (q[5] || q[4] > 1) return; const dx = (q[0] + q[2]) / 2 - e.door[0], dz = (q[1] + q[3]) / 2 - e.door[1], a = dx * ux + dz * uz; if (a > 0 && a < 20 && Math.abs(dx * uz - dz * ux) < hw) kill.add(i);});}
     const keep = RAILS.filter((q, i) => !kill.has(i)); ctx._railCut = [RAILS.length, kill.size];
     RAILS.length = 0; for (const q of keep) RAILS.push(q);
     index();
