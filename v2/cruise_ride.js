@@ -385,7 +385,7 @@ export async function makeCruiseRide(ctx) {
       let l2 = '';
       if (R.st === 'dock') {const m = Math.ceil(R.tk.at - now()); l2 = m > 0 ? `${dayText(R.tk.at, now())} ${hhmm(R.tk.at)} 开船 · 还有 ${m} 游戏分钟 · Y 导览可跳到开船 / Shift 快进` : '马上开船';}
       else if (R.st === 'sail' && R.route) {const r = ROUTES[R.route]; if (R.hold > 0) l2 = `正在 ${spotText(R.route, r.stops[R.si][1])[0]} · 停 ${Math.ceil(R.hold)} 秒`;
-        else {const nx = R.si < r.stops.length ? spotText(R.route, r.stops[R.si][1])[0] : '东渡码头', d = (R.si < r.stopS.length ? r.stopS[R.si] : r.len) - R.s; l2 = `下一站：${nx} · 约 ${Math.max(1, Math.round(d / VMAX / 60))} 分钟 · ${(R.v * 1.944).toFixed(0)} 节${shift || autoFF() ? ' · 快进 ×6' : ''}${canEarly() ? ' · 按 F 提前靠岸' : ''}`;}}
+        else {const nx = R.si < r.stops.length ? spotText(R.route, r.stops[R.si][1])[0] : '东渡码头', d = (R.si < r.stopS.length ? r.stopS[R.si] : r.len) - R.s; l2 = `下一站：${nx} · 约 ${Math.max(1, Math.round(d / VMAX / 60 / (shift || autoFF() ? FF : 1)))} 分钟 · ${(R.v * 1.944).toFixed(0)} 节${shift || autoFF() ? ' · 快进 ×6' : ''}${canEarly() ? ' · 按 F 提前靠岸' : ''}`;}}
       else l2 = '靠港中';
       bar.innerHTML = `<b>鼓浪屿号 · ${R.route ? ROUTES[R.route].name : R.tk ? ROUTES[R.tk.r].name : ''}</b>${l2}`; bar.style.display = 'block';
     } else bar.style.display = 'none';

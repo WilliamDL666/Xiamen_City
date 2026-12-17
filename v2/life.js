@@ -186,7 +186,7 @@ export async function makeLife(ctx) {
     if ([...name].length > 8) return '店名最多 8 个字'; st.name = name; save(); emit(); toast('店名改好了', `招牌换成「${name}」`); return true;}
   function onBizBuy(id) {const b = BZ[id], s0 = biz(id); if (!b) return '没有这家店'; if (s0.owned) return '已经是你的店了';
     if (!s0.canBuy) return `还没解锁：${s0.need}`;
-    const h = aid(id), e = pay(b.buy - h, `盘下${BIZ_NAME[id]}${h ? ` · 老沈垫了 ¥${h}` : ''}`); if (e) return e;
+    const h = aid(id), e = pay(b.buy - h, `盘下${BIZ_NAME[id]}${h ? `（老沈垫 ¥${h}）` : ''}`); if (e) return e;
     S.biz[id] = {level: 0, staff: [], since: day(), last: day(), reviews: [], earned: 0}; save(); if (h) ctx.story.core.takeHelp('c7c'); emit(); ctx.emit && ctx.emit('biz_buy', id);
     toast(`${BIZ_NAME[id]}是你的了`, b.staff.length ? '自己先看着，装修到第 3 档再多雇人更划算 · 每天 0 点结账进钱包' : '摆在中山路 · 有人帮你看着，每天 0 点结账进钱包'); cart3D(); return true;}
   function onBizUpgrade(id) {const b = BZ[id], st = S.biz[id]; if (!st) return '先盘下这家店'; if (st.level >= b.levels.length) return '装修已经做满了';
