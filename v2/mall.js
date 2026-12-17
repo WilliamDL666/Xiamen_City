@@ -4,6 +4,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {shaftPath,buildWell,inWell} from './tower_well.js?v=974';
 import {emall,stoneTile,stoneLight} from './emall_gallery.js?v=974';
 import {SHOPS} from './mall_shops.js?v=974';
+import {shopPic} from './shop_tex.js?v=974';
 export function makeMall(ctx){const {THREE,scene,W,ground,cv,ctex,img,rnd,pick}=ctx;const V3=THREE.Vector3,rnd0=ctx.rr;
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t,TWP=W.towers;
  const TH=TWP.th,cs=Math.cos(TH),sn=Math.sin(TH),g0=Math.max(ground(TWP.x,TWP.z),1),Y0=g0-.5;
@@ -124,8 +125,7 @@ export function makeMall(ctx){const {THREE,scene,W,ground,cv,ctex,img,rnd,pick}=
     NMV.forEach((t,k)=>row(k,t,k));GEN.forEach((t,k)=>row(NMV.length+k,t,k));row(NROW-1,'A 塔电梯',4,'康莱德酒店 37F · 云上厦门 55F');
     const t1=ctex(c,false),t2=ctex(e,false);t1.generateMipmaps=t2.generateMipmaps=true;return[t1,t2];})();
   const signM=new THREE.MeshStandardMaterial({map:SIGN[0],emissive:'#ffffff',emissiveMap:SIGN[1],emissiveIntensity:.6,roughness:.5});
-  const inT=new THREE.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=974');inT.colorSpace=THREE.SRGBColorSpace;inT.anisotropy=8;
-  const inM=new THREE.MeshBasicMaterial({map:inT,color:'#f4efe6'});
+  const inM=new THREE.MeshBasicMaterial({color:'#f4efe6'});shopPic(ctx,inM);   // 店内图四家商场共用
   const shopGlassM=new THREE.MeshStandardMaterial({color:'#eef6f8',transparent:true,opacity:.06,roughness:.05,metalness:.1,envMapIntensity:.3,depthWrite:false});shopGlassM.userData.noToy=true;   // 生图建模 S3：橱窗玻璃去白雾（原 .14 不透明 + 反射 1.4，toyfy 还会染成天蓝），noToy 让 toyfy 别改它
   const frameM=new THREE.MeshStandardMaterial({color:'#3a3d42',metalness:.7,roughness:.35,emissive:'#15171a',emissiveIntensity:.5}),pilM=whiteM;
   const ACC=new Map(),put=(m,arr)=>{let a=ACC.get(m);if(!a)ACC.set(m,a=[]);a.push(...arr);};

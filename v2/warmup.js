@@ -19,8 +19,9 @@ export function makeWarm(ctx, {target = () => null} = {}) {
   }
   // 已经在显卡里了吗：three 上传模型时会挂 dispose 监听，上传贴图时记 __webglInit
   const TEX = ['map', 'normalMap', 'bumpMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'alphaMap', 'aoMap'];
-  const cost = m => {let n = 0; for (const k of TEX) {const i = m[k]?.image; if (i && !R.properties.get(m[k]).__webglInit) n += Math.max(1, (i.width || 0) * (i.height || 0) / 350000);} return n;};   // 还没传的贴图有多重：2048 的算 12，1024 的算 3，小的算 1
-  const inGpu = o => !!o.geometry._listeners?.dispose?.length && mats(o).every(m => TEX.every(k => !m[k] || !m[k].image || R.properties.get(m[k]).__webglInit));
+  const upd = t => t.isRenderTargetTexture || R.properties.get(t).__webglInit;   // 贴图传好了没有（画在显卡里的图不用传）
+  const cost = m => {let n = 0; for (const k of TEX) {const i = m[k]?.image; if (i && !upd(m[k])) n += Math.max(1, (i.width || 0) * (i.height || 0) / 350000);} return n;};   // 还没传的贴图有多重：2048 的算 12，1024 的算 3，小的算 1
+  const inGpu = o => !!o.geometry._listeners?.dispose?.length && mats(o).every(m => TEX.every(k => !m[k] || !m[k].image || upd(m[k])));
   // 周围还没进过画面的东西：镜头一转、一上车挪到路边，它们会一起头一回露面
   const sph = new T.Sphere(); function scanNear(d) {const P = camera.position; (function w(o) {if (!o.visible || o === G) return;
     if (o.isMesh && o.geometry && o.material && o.layers.test(camera.layers) && !known(o)) {const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); sph.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
@@ -58,7 +59,7 @@ export function makeWarm(ctx, {target = () => null} = {}) {
   let t = 3, gap = 0;
   (ctx.onFrame = ctx.onFrame || []).push(dt => {dt = Math.min(dt || 0, .1); if (G.children.length) G.clear();
     if ((t -= dt) <= 0) {t = 3; for (const s of src) if (s.when()) scan(s);}
-    if ((gap -= dt) > 0) return; gap = .05; if (wait) poll(); if (D.length) show(4); else if (E.length) tail(); else if (!wait && Q.length) send(10);});
+    if ((gap -= dt) > 0) return; gap = .05; {const l = ctx.terrainTex, i = l ? l.findIndex(t => t.image?.width && !upd(t)) : -1; if (i >= 0) {R.initTexture(l[i]); return;}} if (wait) poll(); if (D.length) show(4); else if (E.length) tail(); else if (!wait && Q.length) send(10);});
   const pause = () => new Promise(r => {const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0);});
   // 第一张画面（连同身后、四周，免得一转头又卡）要用的着色器先一起交给后台编：新电脑没有缓存，近两百个一个个当场编要二十多秒；这一步本来就省不掉，一起编快得多，有缓存时一下就过
   async function first(draw) {const t0 = performance.now(), L = [], got = new Set();

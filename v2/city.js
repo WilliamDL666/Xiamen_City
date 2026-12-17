@@ -447,7 +447,7 @@ float SD=floor(vTint.a*997.+.5);
   const TX = {
     asph: img('asphalt_02'), pave: img('concrete_pavement'), grass: img('aerial_grass_rock'), gran: img('granite_tile_04'),
     sand: img('coast_sand_01'), base: img('herringbone_pavement'), rock: img('aerial_grass_rock'), wall: img('concrete_wall_008'),
-  };
+  }; ctx.terrainTex = Object.values(TX);   // 八张底图，warmup.js 趁空闲先一张张传进显卡，免得第一块地露面时一起传
   const OLDLOOK = /[?&]oldlook/.test(location.search);   // 地编 景色第 3 项：草色往自然的黄绿拉（原来偏蓝绿、发荧光）；?oldlook 用老颜色
   const terrainPaint = paintLevel(ctx);
   const swash=ctx.swash={value:tideHeight(720)};

@@ -18,6 +18,7 @@ import {retailAccents} from './retail_accents.js?v=974';
 import {wearStore} from './retail_wear.js?v=974';
 import {SHOPKIT} from './sm_shopkit.js?v=974';   // 地编 12-12 万象城第 ②③ 批（生图建模同意）：新三家的店内摆法 + 原 6 家补满
 import {makeLifts} from './lift.js?v=974';   // 直达电梯（生图建模 12-10，用户「万象城也加上直达电梯」）
+import {shopPic} from './shop_tex.js?v=974';
 
 // 能走进去的店：每家挑「同一层、外圈直的那段、离 (x, z) 最近」的 n 间铺位（8 米一间）；品类按厦门万象城常见业态，店名不用真品牌（Ole' 是华润万象城自带的超市）
 export const MIXC_SHOPS = [
@@ -142,8 +143,7 @@ export function makeMixcIn(ctx, P0 = {}) {
   const stepM = MS({map: stepTex, metalness: .6, roughness: .35, side: T.DoubleSide});
   const skyM = (() => {const [c, g] = cv(64, 256), gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#f2f8ff'); gr.addColorStop(1, '#d4e8f7'); g.fillStyle = gr; g.fillRect(0, 0, 64, 256);
     const t = ctex(c); return MS({map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 1.25, side: T.DoubleSide});})();   // 天窗玻璃（结构交给放射梁）
-  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=974'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;   // 店内图（和世茂共用，4×4 格，16 种店）
-  const inM = new T.MeshBasicMaterial({map: inT, color: '#fff0da'}); inM.userData.toy = true;   // 店里暖光
+  const inM = new T.MeshBasicMaterial({color: '#fff0da'}); shopPic(ctx, inM); inM.userData.toy = true;   // 店里暖光
   // 招牌：一行一种。一楼奢侈品街（深色石材门头 + 金字，只写品类）；二三楼（米白石材 + 彩色灯箱）；能走进去的店另起一行
   const LUX = [['腕表', 8], ['珠宝', 8], ['皮具', 9], ['香水', 13], ['时装', 7], ['眼镜', 3], ['美妆', 13], ['鞋履', 15]];
   const UP = [['女装', 7], ['男装', 7], ['咖啡', 6], ['西餐', 5], ['火锅', 14], ['日料', 5], ['茶饮', 11], ['甜品', 2], ['书店', 10], ['数码', 12], ['生活家居', 9], ['运动', 15], ['童装', 7], ['潮玩', 0], ['比萨', 1], ['茶餐厅', 2]];

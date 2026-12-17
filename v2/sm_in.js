@@ -50,6 +50,7 @@ export const SM_SHOPS = [
 
 export const SM1_OZ = 3.0;   // 新 sm1.glb 原点 = 老外壳本地 (0, −3)：外壳本地 = 老本地 + (0, 3)
 import {galleria} from './sm_galleria.js?v=974';
+import {shopPic} from './shop_tex.js?v=974';
 const LV = [-4.8, .05, 5.25, 10.45], TOP = 15.1, NAMES = ['B1', 'L1', 'L2', 'L3'];
 const ceilY = k => (k < 3 ? LV[k + 1] - .55 : TOP);
 const OX0 = -98, OX1 = 98, OZ0 = -53, OZ1 = 36.4;                     // 室内墙
@@ -139,8 +140,7 @@ export function makeSmIn(ctx, P0 = {}) {
   const vcM = MS({vertexColors: true, roughness: .6, emissive: '#3a3a3a', emissiveIntensity: .35, side: T.DoubleSide});
   const stepTex = (() => {const [c, g] = cv(64, 64); g.fillStyle = '#26282b'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#383b3f'; for (let x = 2; x < 64; x += 6) g.fillRect(x, 0, 3, 64); g.fillStyle = '#e8c23a'; g.fillRect(0, 0, 64, 5); g.fillRect(0, 0, 4, 64); g.fillRect(60, 0, 4, 64); return ctex(c);})();
   const stepM = MS({map: stepTex, metalness: .6, roughness: .35, side: T.DoubleSide});
-  const inT = new T.TextureLoader().load('../assets/mall/shop_interiors.jpg?v=974'); inT.colorSpace = T.SRGBColorSpace; inT.anisotropy = 8;   // 店内图（世茂、万象城共用，4×4 格）
-  const inM = new T.MeshBasicMaterial({map: inT, color: '#f4f6f8', side: T.DoubleSide}); inM.userData.toy = true;   // 双面：两排铺位的面朝向不同
+  const inM = new T.MeshBasicMaterial({color: '#f4f6f8', side: T.DoubleSide}); shopPic(ctx, inM); inM.userData.toy = true;   // 双面：两排铺位的面朝向不同
   // 招牌：一行一种。一般铺位：深灰门楣 + 发光白字（只写品类）；能走进去的店：品牌色底 + 品牌字
   const GEN = [['女装', 7], ['男装', 7], ['运动鞋', 15], ['童装', 7], ['眼镜', 3], ['美妆', 13], ['手机数码', 12], ['奶茶', 11], ['面包', 2], ['咖啡', 6], ['火锅', 14], ['书店', 10], ['家居', 9], ['玩具', 0], ['银饰', 8], ['箱包', 9], ['内衣', 13], ['小吃', 1]];
   const NROW = GEN.length + SM_SHOPS.length, RH = 128;
