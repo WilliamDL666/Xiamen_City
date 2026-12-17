@@ -118,7 +118,7 @@ export async function startNews(ctx) {
   (ctx.onFrame = ctx.onFrame || []).push(dt => {
     t += dt; for (const g of sites.values()) {const u = g.userData; u.s.position.y += Math.sin(t * 2.4) * dt * .08; u.crowd.forEach((a, i) => {a.rotation.z = Math.sin(t * 1.3 + i * 2) * .03;});}
     slow -= dt; if (slow > 0) return; slow = .3; const d = day(), m = min(), p = P(); if (!p) return;
-    if (!ctx.cutscene) {if (m >= 420 && !S.days[d]) publish(d); const f = C.dueFlash(d, m); if (f) flash(f); const ty = C.typhoonAlert(d, m); if (ty) flash(ty.x, ty.t);}   // 打球、看剧情时先不打断 const ex = C.expire(d); if (ex) {save(); toast('昨天那件事过去了', ex.t.split('，')[0]); redraw();}
+    if (!ctx.cutscene) {if (m >= 420 && !S.days[d]) publish(d); const f = C.dueFlash(d, m); if (f) flash(f); const ty = C.typhoonAlert(d, m); if (ty) flash(ty.x, ty.t);}   /* 打球、看剧情时先不打断 */ const ex = C.expire(d); if (ex) {save(); toast('昨天那件事过去了', ex.t.split('，')[0]); redraw();}
     const L = C.live(d, m).map(q => q.x).filter(x => x.steps && C.opens(x, m) && S.done[x.id] !== d); if (S.task) {const x = C.by.get(S.task.id); if (!L.includes(x)) L.push(x);}
     for (const x of L) if (Math.hypot(p.x - x.at[0], p.z - x.at[1]) < SHOW) site(x); for (const id of [...sites.keys()]) {const x = C.by.get(id), r = Math.hypot(p.x - x.at[0], p.z - x.at[1]); if (r > SHOW + 15 || !L.includes(x) && r > 45) clearSite(id); else sites.get(id).userData.s.visible = L.includes(x) && (!S.task || S.task.id === id && C.step().k === 'back');}
     setTodo(); hit = null; if (ask && (mode() !== 'walk' || Math.hypot(p.x - ask.hx, p.z - ask.hz) > 5)) closeTalk(); if (mode() !== 'walk' || ctx.cutscene || ctx.phoneUI?.open || ask || ctx.trade?.state?.()?.cur) {show(); return;}
