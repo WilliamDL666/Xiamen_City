@@ -1,8 +1,10 @@
 // 高架边上缺护栏的地方（离线版 d2，地编 2026-12-18）：node tools/v2/check_deck_gap.mjs [oldsmooth] [--list]
 // 桥面边离地 1.5 米以上、0.6 米内没有护栏、外面 0.5 米没有同高（差 0.6 米内）能开的面 → 车能开下去。每 2 米一个点，25 米内算一处
+import {terrain} from './terrain_node.mjs';
 import fs from 'fs';
 import {viaductCore} from '../../v2/viaduct_core.js';
 const R = p => JSON.parse(fs.readFileSync(new URL('../../v2/data/' + p, import.meta.url))), W = R('world.json'), G = W.grid, H = new Int16Array(fs.readFileSync(new URL('../../v2/data/' + G.bin, import.meta.url)).buffer.slice(0));
+await terrain(W, H);
 const ground = (x, z) => {const i = (x - G.x0) / G.cell, j = (z - G.z0) / G.cell, a = Math.max(0, Math.min(G.nx - 2, Math.floor(i))), b = Math.max(0, Math.min(G.nz - 2, Math.floor(j))), f = Math.min(1, Math.max(0, i - a)), g = Math.min(1, Math.max(0, j - b)), k = b * G.nx + a; return (H[k] * (1 - f) * (1 - g) + H[k + 1] * f * (1 - g) + H[k + G.nx] * (1 - f) * g + H[k + G.nx + 1] * f * g) / 10;};
 const Q = process.argv.includes('oldsmooth') ? '?oldsmooth' : '', r = viaductCore({W, SMOOTH: R('deck_smooth.json'), META: R('deck_meta.json'), DESIGN: new Map((R('viaduct_design.json').roads || []).map(q => [q.id, q])), NOISE: R('deck_noise.json'), ground, Q});
 const BG = new Map(), K = (a, b) => a * 100003 + b; for (const q of r.BC) {const [ax, az] = q.p0, [bx, bz] = q.p1, s = [ax, az, q.a.y, bx, bz, q.b.y]; for (let a = Math.floor((Math.min(ax, bx) - 1) / 8); a <= Math.floor((Math.max(ax, bx) + 1) / 8); a++) for (let b = Math.floor((Math.min(az, bz) - 1) / 8); b <= Math.floor((Math.max(az, bz) + 1) / 8); b++) {const k = K(a, b); if (!BG.has(k)) BG.set(k, []); BG.get(k).push(s);}}

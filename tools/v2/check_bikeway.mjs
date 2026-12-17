@@ -1,7 +1,9 @@
 // 删空中自行车道前后对照：别的桥面高度、护栏段数一处不能变；地图上正好少 6 条线。node tools/v2/check_bikeway.mjs
+import {terrain} from './terrain_node.mjs';
 import fs from 'fs';
 import {viaductCore} from '../../v2/viaduct_core.js';
 const R = p => JSON.parse(fs.readFileSync(new URL('../../v2/data/' + p, import.meta.url))), W = R('world.json'), G = W.grid, H = new Int16Array(fs.readFileSync(new URL('../../v2/data/' + G.bin, import.meta.url)).buffer.slice(0));
+await terrain(W, H);
 const ground = (x, z) => {const i = Math.max(0, Math.min(G.nx - 1, Math.round((x - G.x0) / G.cell))), j = Math.max(0, Math.min(G.nz - 1, Math.round((z - G.z0) / G.cell))); return H[j * G.nx + i] / 10;};
 import {dropBikeway} from '../../v2/bikeway_gone.js';
 import {decks} from '../../v2/trail_data.js';

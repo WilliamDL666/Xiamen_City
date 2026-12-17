@@ -81,6 +81,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
     let nRampCut = 0, kept = [];
     const rampCut = c => {if (!LG.size) return false;
       if (c.a.y - Math.max(ground(c.p0[0], c.p0[1]), 0) > 1.6 && c.b.y - Math.max(ground(c.p1[0], c.p1[1]), 0) > 1.6) return false;
+      {const P = ways[c.wi].pts, e0 = P[0], e1 = P[P.length - 1], x = (c.p0[0] + c.p1[0]) / 2, z = (c.p0[1] + c.p1[1]) / 2; if (!/oldrampbar2/.test(location.search) && Math.min(Math.hypot(e0.x - x, e0.z - z), Math.hypot(e1.x - x, e1.z - z)) > 30) return false;}   // 地编 12-18：只管快落地的桥头；匝道中段翻过土包时离地也会不到 1.6 米，那儿的护栏不能裁
       const a = [c.p0[0] - c.a.nx * .23, c.p0[1] - c.a.nz * .23], b = [c.p1[0] - c.b.nx * .23, c.p1[1] - c.b.nz * .23], mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const sg of LG.get((Math.floor(mx / 8) + i) + ',' + (Math.floor(mz / 8) + j)) || []) {
         if (segX(a, b, [sg[0], sg[1]], [sg[2], sg[3]]) || ptSeg([sg[0], sg[1]], [a[0], a[1], b[0], b[1]]) < .5 || ptSeg(a, sg) < .5 || ptSeg(b, sg) < .5) return true;}

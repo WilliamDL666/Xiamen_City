@@ -1,7 +1,9 @@
 // 高架小预览页的数据（地编 2026-12-18）：整城算一遍 viaduct_core，按地点裁一块。node tools/v2/qa_deck_data.mjs 标签（before / after）
+import {terrain} from './terrain_node.mjs';
 import fs from 'fs';
 import {viaductCore} from '../../v2/viaduct_core.js';
 const tag = process.argv[2] || 'after', R = p => JSON.parse(fs.readFileSync(new URL('../../v2/data/' + p, import.meta.url))), W = R('world.json'), G = W.grid, H = new Int16Array(fs.readFileSync(new URL('../../v2/data/' + G.bin, import.meta.url)).buffer.slice(0)), ST = R('street.json');
+await terrain(W, H);
 const ground = (x, z) => {const i = (x - G.x0) / G.cell, j = (z - G.z0) / G.cell, a0 = Math.max(0, Math.min(G.nx - 2, Math.floor(i))), b0 = Math.max(0, Math.min(G.nz - 2, Math.floor(j))), a = Math.min(1, Math.max(0, i - a0)), b = Math.min(1, Math.max(0, j - b0)), k = b0 * G.nx + a0; return ((H[k] * (1 - a) + H[k + 1] * a) * (1 - b) + (H[k + G.nx] * (1 - a) + H[k + G.nx + 1] * a) * b) / 10;};
 const r = viaductCore({W, SMOOTH: R('deck_smooth.json'), META: R('deck_meta.json'), DESIGN: new Map((R('viaduct_design.json').roads || []).map(q => [q.id, q])), NOISE: R('deck_noise.json'), ground, Q: process.argv[3] || ''});
 export const SPOTS = {yanwu: [-620, 890, 620], dongdu: [-1784, -4489, 420], chenggong: [4372, -6518, 420], jiahe: [-400, -5400, 450], xianyue: [1800, -5800, 450]};

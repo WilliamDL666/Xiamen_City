@@ -1,9 +1,11 @@
 // 高架竖曲线求解（地编 2026-12-18）：离线把定高结果的折坡磨圆，写 v2/data/deck_smooth.json。node tools/v2/deck_smooth.mjs [只算不写]
 // 做法：二次规划，挪动总量最小；坡度、坡度变化（每米最多变 K）当约束，够不着时少量超；落地端、海沧大桥、BRT、交叉净空、地面是硬条件
+import {terrain} from './terrain_node.mjs';
 import fs from 'fs';
 import {viaductCore, nodeHash} from '../../v2/viaduct_core.js';
 import {solveQP} from './qp_sparse.mjs';
 const R = p => JSON.parse(fs.readFileSync(new URL('../../v2/data/' + p, import.meta.url))), W = R('world.json'), Gd = W.grid, H = new Int16Array(fs.readFileSync(new URL('../../v2/data/' + Gd.bin, import.meta.url)).buffer.slice(0));
+await terrain(W, H);
 const ground = (x, z) => {const i = (x - Gd.x0) / Gd.cell, j = (z - Gd.z0) / Gd.cell, a0 = Math.max(0, Math.min(Gd.nx - 2, Math.floor(i))), b0 = Math.max(0, Math.min(Gd.nz - 2, Math.floor(j))), a = Math.min(1, Math.max(0, i - a0)), b = Math.min(1, Math.max(0, j - b0)), k = b0 * Gd.nx + a0; return ((H[k] * (1 - a) + H[k + 1] * a) * (1 - b) + (H[k + Gd.nx] * (1 - a) + H[k + Gd.nx + 1] * a) * b) / 10;};
 let unl = 0;
 const K = .0019, SWEEPS = +(process.argv.find(a => /^--n=/.test(a)) || '--n=6000').slice(4);
@@ -43,6 +45,8 @@ function solve({NN, Y, NX, NZ, NG, NW, PIN, FIX, HCLB, SLAVE, SEP, car, CLR, ADJ
   const sep = SEP.filter(s => !SLAVE.has(s.n)).map(s => ({n: s.n, p: s.B.pts[s.kb].n, q: s.B.pts[s.kb + 1].n, t: s.t})), sepS = SEP.filter(s => SLAVE.has(s.n)).map(s => {const m = SLAVE.get(s.n); return {n: m.t < .5 ? m.B.pts[m.kb].n : m.B.pts[m.kb + 1].n, p: s.B.pts[s.kb].n, q: s.B.pts[s.kb + 1].n, t: s.t};});
   for (const s of [...sep, ...sepS]) s.g = Math.min(6.6, Y[s.n] - (Y[s.p] * (1 - s.t) + Y[s.q] * s.t)); const SP = [...sep, ...sepS].filter(s => s.g > 5);   // 原来高差不到 5 米的是在合流，不算净空
   const lo = new Float64Array(NN), hi = new Float64Array(NN).fill(1e9); for (let n = 0; n < NN; n++) {lo[n] = Math.max(Math.min(Y[n], NG[n] + .05), NG[n] + .03); if (PIN[n]) hi[n] = Math.max(Y[n] + .6, NG[n] + (HR[n] < -.3 ? 8 : 1.6)); if (HCLB[n] > -1e8) lo[n] = Math.max(lo[n], Math.min(Y[n], HCLB[n] - .6));}
+  // 桥头钻进陡坎的：往前 20 米内地面最高到哪，桥面就许抬到哪（再加 0.6 米），不然只能在坎底下折一下
+  for (const s of seq) for (let k = 0; k < s.length; k++) {const n = s[k]; if (!PIN[n]) continue; let m = -1e9; for (const d of [-1, 1]) for (let j = k, L = 0; j >= 0 && j < s.length && L < 20; j += d) {m = Math.max(m, NG[s[j]]); if (s[j + d] != null) L += D(s[j], s[j + d]);} hi[n] = Math.max(hi[n], m + .6);}
   // 两条匝道在地面上头碰头接着的点：那儿是路口，地面路也接进来，不许抬离地面（不然落地处一道坎）
   {let k = 0; for (const w of car) for (const p of [w.pts[0], w.pts[w.pts.length - 1]]) {const n = p.n; if (hard[n] || Y0[n] - NG[n] > .2 || HCLB[n] > -1e8 && HCLB[n] > Y0[n]) continue; hi[n] = Math.min(hi[n], Math.max(NG[n] + .1, Y0[n])); lo[n] = Math.min(lo[n], hi[n]); k++;} console.log('地面路口不许抬的端点', k);}
   // BRT 主线的高度不动（车站、公交、灯带按它摆）：自己折的地方最多挪 0.3 米

@@ -34,6 +34,8 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = '', SMOOTH = nu
       const ab = on(A, B), bA = on(B, A); if (Math.max(ab, bA) < .8 || Math.min(ab, bA) < .6) continue;
       lowFoot[len(A) >= len(B) ? CI[b] : CI[a]] = true; nd++;}
     ST.dup = nd;}
+  // 桥头正好落在陡坎半腰上（地面 12.1 米，往里 5 米就是 14.4 米的平台），两条并排的匝道因此高低错开：顺着接的路再铺 5 米，落到平台上。最后一条是坡脚太陡，往回多铺 20 米摊开。[1 接在末尾 0 接在开头, 点…]
+  const EXT = {179613789: [0, [-1646, -4426.8, 14.4]], 179613790: [1, [-1647.4, -4420.3, 14.4]], 912621818: [1, [-1647.4, -4420.3, 14.4]], 178431323: [0, [4349.1, -6285.4, 10.2], [4352.4, -6292.2, 10.9], [4355.8, -6299.8, 11.9]]};
   const ways = [];
   // 隔音板按旧的过滤后序号储存。专用步道接管的桥不再重建，但要保留它原先消耗的序号。
   let oldIndex = 0;
@@ -42,7 +44,7 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = '', SMOOTH = nu
     if(W.lmk?.shuzhuang && d.k==='foot' && d.p.every(([x,z])=>x>=-2621&&x<=-2584&&z>=89&&z<=243)) return;
     // 32 米长、落差 12 米的断头短支路：端点离 BRT 不到 3 米被并在一起，把 BRT 桥面拽进地里两米。竖曲线这套不建它
     if (SMOOTH && !/oldsmooth/.test(Q) && (META[i] || {}).id === 895819320) {lowFoot[i] = true; return;}
-    const D = DESIGN.get((META[i] || {}).id), P = D ? D.p : d.p;
+    const D = DESIGN.get((META[i] || {}).id); let P = D ? D.p : d.p; const X = SMOOTH && EXT[(META[i] || {}).id]; if (X) P = X[0] ? [...P, ...X.slice(1)] : [...X.slice(1), ...P];
     ways.push({p: P.map(q => [q[0], q[1]]), yr: P.map(q => q[2]), w: d.w, layer: +d.layer || 1, main: d.k === 'main', foot: d.k === 'foot', lanes: d.lanes, di: i, noise, m: META[i] || {}, des: D || null});});
   ways.forEach((w, i) => {w.i = i;});
   const brt = w => w.m.svc === 'bus' || (w.m.hw === 'service' && w.w <= 5.3);
@@ -472,7 +474,8 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = '', SMOOTH = nu
       const pcs = []; if (!dash) pcs.push([a.s, b.s]); else {let s0 = a.s; while (s0 < b.s - .01) {const ph = ((s0 % 9) + 9) % 9; if (ph < 3) {const s1 = Math.min(b.s, s0 + 3 - ph); pcs.push([s0, s1]); s0 = s1 + .001;} else s0 += 9 - ph;}}
       for (const [s0, s1] of pcs) {const f0 = (s0 - a.s) / len, f1 = (s1 - a.s) / len, at = f => {const nx = a.nx + (b.nx - a.nx) * f, nz = a.nz + (b.nz - a.nz) * f, l = Math.hypot(nx, nz) || 1, sc = (a.hw + (b.hw - a.hw) * f) / (w.w / 2), o = off * sc, e = o > 0 ? a.eL + (b.eL - a.eL) * f : a.eR + (b.eR - a.eR) * f; return [a.x + (b.x - a.x) * f + nx / l * o, a.y + (b.y - a.y) * f + .04 + e * Math.min(1, Math.abs(o) / (a.hw || 1)), a.z + (b.z - a.z) * f + nz / l * o];};
         const A = at(f0), B = at(f1), fm = at((f0 + f1) / 2); if (hidden(fm[0], fm[2], fm[1] - .04, w)) continue;
-        if (ramp && fm[1] - G0(fm[0],fm[2]) < .96) continue;
+        // 落地那一截（离地 0.96 米以内）原来一律不画，线到落地口就断；现在只有和别的匝道斜着交叠的地方才不画
+        if (ramp && fm[1] - G0(fm[0],fm[2]) < .96 && (/oldramppaint/.test(Q) || surfAt(fm[0], fm[2], fm[1], .9, w, -.3, it => it.w && Math.abs((it.bx - it.ax) * (b.z - a.z) - (it.bz - it.az) * (b.x - a.x)) > .17 * len * Math.hypot(it.bx - it.ax, it.bz - it.az)))) continue;
         // 演武路下桥处，三股匝道汇成两车道；汇合范围内只在外沿留边线。
         if (ramp && Math.hypot(fm[0]+404,fm[2]-739)<26) {
           if(!edge || surfAt(fm[0],fm[2],fm[1],2.5,w,-1.5))continue;

@@ -1,3 +1,4 @@
+import {terrain} from './terrain_node.mjs';
 import fs from 'fs';
 import { viaductCore } from '../../v2/viaduct_core.js';
 const R = (p) => JSON.parse(fs.readFileSync('v2/data/' + p)),
@@ -7,6 +8,7 @@ const R = (p) => JSON.parse(fs.readFileSync('v2/data/' + p)),
   NOISE = R('deck_noise.json');
 const G = W.grid,
   H = new Int16Array(fs.readFileSync('v2/data/grid.bin').buffer);
+await terrain(W, H);
 function ground(x, z) {
   let i = (x - G.x0) / 10,
     j = (z - G.z0) / 10,

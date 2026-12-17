@@ -1,10 +1,12 @@
 // 高架顺滑普查（总策划 2026-12-18）：离线跑一遍 viaduct_core，量旧灯带伸进车道多少、相邻两段坡度突变几处
 // 用法：node tools/v2/check_deck_smooth.mjs   地面只用地形网格，和游戏里差一点，用来比改前改后
+import {terrain} from './terrain_node.mjs';
 import fs from 'fs';
 import {viaductCore} from '../../v2/viaduct_core.js';
 const R = p => JSON.parse(fs.readFileSync(new URL('../../v2/data/' + p, import.meta.url)));
 const W = R('world.json'), META = R('deck_meta.json'), DES = R('viaduct_design.json'), NOISE = R('deck_noise.json');
-const G = W.grid, GI = new Int16Array(fs.readFileSync(new URL('../../v2/data/' + G.bin, import.meta.url)).buffer.slice(0)), GH = Float32Array.from(GI, v => v / 10);
+const G = W.grid, GI = new Int16Array(fs.readFileSync(new URL('../../v2/data/' + G.bin, import.meta.url)).buffer.slice(0));
+await terrain(W, GI); const GH = Float32Array.from(GI, v => v / 10);
 const ground = (x, z) => {const i = (x - G.x0) / G.cell, j = (z - G.z0) / G.cell, i0 = Math.max(0, Math.min(G.nx - 2, Math.floor(i))), j0 = Math.max(0, Math.min(G.nz - 2, Math.floor(j))), a = Math.min(1, Math.max(0, i - i0)), b = Math.min(1, Math.max(0, j - j0)), k = j0 * G.nx + i0;
   return GH[k] * (1 - a) * (1 - b) + GH[k + 1] * a * (1 - b) + GH[k + G.nx] * (1 - a) * b + GH[k + G.nx + 1] * a * b;};
 const t0 = Date.now();
