@@ -134,7 +134,7 @@ xmUI.workResult = function (r = {}) {
 <div class="r"><span>今天第 ${r.cut.n} 班，老板手头紧，打六折</span><b>−${yuan(r.cut.amt)}</b></div>` : ''}
 <div class="r tot"><span>总计</span><b>${yuan(total)}</b></div></div>
 <div class="say">${bossAv(o)}<div><small>${esc((o.boss && o.boss.n) || '老板')}</small><p>${esc(said || (st >= 2 ? '干得不错，下次还来！' : '慢慢来，熟了就快了。'))}</p></div></div>${r.cut ? `
-<small class="xwnote">同一份工每天前 3 班全额，换份工或者明天再来又是全额</small>` : ''}
+<small class="xwnote" style="margin:8px 16px 0;text-align:center">同一份工每天前 3 班全额，换份工或者明天再来又是全额</small>` : ''}
 ${r.lvUp ? `<div class="up" style="--c:${L.c2}">⬆ 升到 Lv.${r.lvUp.lv}${r.lvUp.rank ? ' · ' + esc(r.lvUp.rank) : ''}</div>` : ''}
 <button class="ok">好的</button></div>`;
   resEl.querySelector('.ok').addEventListener('click', close);
