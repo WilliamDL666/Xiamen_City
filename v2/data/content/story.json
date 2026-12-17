@@ -732,7 +732,7 @@
       "id": "shop_opening",
       "at": "中山路步行街"
      },
-     "r": 800,
+     "r": 1000,
      "dw": "me",
      "done": "花篮排到了巷口，礼金装了满满一抽屉。",
      "end": "shop_opening"

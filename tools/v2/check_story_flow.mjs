@@ -56,7 +56,7 @@ for (const [id, ev, v] of [['driver', 'taxi_done'], ['boss', 'biz_buy', 'noodle'
 }
 // 补贴：老沈垫招牌钱、街坊送礼金、林阿姨请船票。只在那一步给一次，刷新、读旧档、从头体验都不能再领
 {const at = id => STEPS.findIndex(s => s.id === id), step = id => STEPS[at(id)], reload = c => makeStoryCore(D, JSON.parse(JSON.stringify(c.S)), {});
-  must(step('c7c').help === 1500 && step('c7e').r === 800 && step('c8d').help === 168, '补贴数目不对');
+  must(step('c7c').help === 1500 && step('c7e').r === 1000 && step('c8d').help === 168, '补贴数目不对');
   for (const id of ['c7c', 'c8d']) {
     const i = at(id), mk = o => makeStoryCore(D, Object.assign({at: id, done: upto(i)}, o), {}), full = step(id).help;
     let c = mk(); must(c.help(id) === full && c.help(id) === full, id + '：只看一眼不该用掉');
@@ -67,8 +67,8 @@ for (const [id, ev, v] of [['driver', 'taxi_done'], ['boss', 'biz_buy', 'noodle'
     for (let k = 0; k < i; k++) {old.S.done[STEPS[k].id] = 1;} old.S.at = id; must(old.cur().id === id && old.takeHelp(id) === 0, id + '：领过这步奖励的从头体验又能领');
     must(makeStoryCore(D, {at: id, done: upto(i), helped: {zzz: 1, [id]: true}}, {}).help(id) === 0, id + '：用掉的记录读不回来');
   }
-  let paid = 0; const p = {pay: n => {paid += n;}}, a = makeStoryCore(D, {at: 'c7e', done: upto(at('c7e'))}, p); a.scene('shop_opening'); must(paid === 800, '礼金应为 800，实发 ' + paid);
-  const b = makeStoryCore(D, JSON.parse(JSON.stringify(a.S)), p); b.choose('fresh'); b.S.at = 'c7e'; b.scene('shop_opening'); must(paid === 800, '礼金重复发了');
+  let paid = 0; const p = {pay: n => {paid += n;}}, a = makeStoryCore(D, {at: 'c7e', done: upto(at('c7e'))}, p); a.scene('shop_opening'); must(paid === 1000, '礼金应为 1000，实发 ' + paid);
+  const b = makeStoryCore(D, JSON.parse(JSON.stringify(a.S)), p); b.choose('fresh'); b.S.at = 'c7e'; b.scene('shop_opening'); must(paid === 1000, '礼金重复发了');
   // 船票：真走一遍买票的代码
   globalThis.addEventListener ||= () => {}; const {makeCruiseBooking} = await import('../../v2/cruise_booking.js'), core = makeStoryCore(D, {at: 'c8d', done: upto(at('c8d'))}, {});
   let money = 300; const ctx = {story: {core}, wallet: {get money() {return money;}, spend: n => money >= n && (money -= n, true)}}, R = {st: 'dock', tk: null}, K = makeCruiseBooking(ctx, {R, now: () => 1100, save() {}});
