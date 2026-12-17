@@ -98,7 +98,7 @@ export function makeJinshang(ctx) {
   const roofM = MAT({color: '#9e988e'}), paintM = MAT({color: '#e8e2d6'}), baseM = MAT({color: '#8f8a82'}), parM = MAT({color: '#d4ccbe'});
 
   // ---- 外壳（米制 uv 的盒子；mats 顺序 [东, 西, 顶, 底, 南, 北]）----
-  const shell = new T.Group(); shell.position.set(SITE.x, g0, SITE.z); shell.rotation.y = SITE.a; scene.add(shell);
+  const shell = new T.Group(); shell.position.set(SITE.x, g0, SITE.z); shell.rotation.y = SITE.a; shell.userData.homeShell = 'jinshang'; scene.add(shell);
   const FAC = [eastM, westM, roofM, roofM, southM, northM];
   function sbox(u0, u1, y0, y1, v0, v1, mats = FAC) {const geo = new T.BoxGeometry(u1 - u0, y1 - y0, v1 - v0), um = (u0 + u1) / 2, ym = (y0 + y1) / 2, vm = (v0 + v1) / 2;
     const P = geo.attributes.position, N = geo.attributes.normal, U = geo.attributes.uv;

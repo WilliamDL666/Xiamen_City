@@ -324,5 +324,5 @@ for (const [m, arr] of BK) {const g = mergeGeometries(arr); if (!g) {console.war
     if (opened < 2 && (oT -= dt || 0) <= 0) {oT = 2; if (openVest()) opened++;}});
   console.log(`SM 二期室内：圆形中庭 4 层 + 蓝楼影城 / 电玩城 + 红楼美食街，约 ${Math.round((tris + lift.tris) / 1000)}k 面`);
   const act = makeMallAct(ctx, {id: 'sm2', name: 'SM新生活广场（二期）', toW, toL, Y0, spots: [...more.acts,...south.spots,...wing.spots], fx: more.fx, host: inner});
-  return {act, inner, atrium, space, surfaces, surface, blocker, escAt, toW, toL, Y0, LV, E, WALK: [], tris: tris + lift.tris, openVest, lift, lifts2, more};
+  return {act, inner, atrium, space, surfaces, surface, blocker, escAt, toW, toL, Y0, LV, E, WALK: [], tris: tris + lift.tris, openVest, lift, lifts2, more, lifts: [lift, ...lifts2], inShell: (x, z) => inShell(x, z) || inDH(x, z)};
 }

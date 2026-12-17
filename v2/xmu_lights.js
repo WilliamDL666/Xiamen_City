@@ -104,10 +104,10 @@ function wash(T,b,key,mesh,night,late) {
   m.onBeforeCompile=function(sh,renderer){
     before.call(this,sh,renderer);
     Object.assign(sh.uniforms,{galleryNight:night,galleryParams:{value:settings},galleryLate:late});
-    const varying=pane?'varying vec3 galleryCell;':'varying vec3 galleryPoint;';
+    const varying=pane?'varying vec3 galleryCell;':'varying vec3 galleryPoint;attribute vec4 srcPos;';   // srcPos：远处合并过的楼才有，存原来的坐标（far_merge.js）
     sh.vertexShader=varying+(pane?'attribute vec3 archCell;':'')+'\n'+sh.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\n'+(pane?'galleryCell=archCell;':'galleryPoint=position;'));
-    sh.fragmentShader=varying+'uniform float galleryNight,galleryLate;uniform vec3 galleryParams;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>',
+      '#include <begin_vertex>\n'+(pane?'galleryCell=archCell;':'galleryPoint=srcPos.w>1.5?srcPos.xyz:position;'));
+    sh.fragmentShader=varying.replace('attribute vec4 srcPos;','')+'uniform float galleryNight,galleryLate;uniform vec3 galleryParams;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>',
       '#include <emissivemap_fragment>\nif(galleryNight>.001){'+(pane?openings:facade)+'}');
   };
   m.needsUpdate=true;

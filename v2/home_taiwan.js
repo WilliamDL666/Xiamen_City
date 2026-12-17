@@ -141,7 +141,7 @@ export function makeTaiwan(ctx) {
   const HOLE = [-.15, W_ + .15, -.15, D_ + .15];
 
   // ---- 自己那栋 ----
-  const shell = new T.Group(); shell.position.set(SITE.x, g0, SITE.z); shell.rotation.y = SITE.a; scene.add(shell);
+  const shell = new T.Group(); shell.position.set(SITE.x, g0, SITE.z); shell.rotation.y = SITE.a; shell.userData.homeShell = 'taiwan'; scene.add(shell);
   const ph = villaShell(shell, true);
   const B = (u0, u1, y0, y1_, v0, v1, m) => mkBox(shell, YU(u0), YU(u1), y0, y1_, YV(v0), YV(v1), m);   // 院子：户型坐标（放大前）→ 放大后（YU / YV）
   // 院子：草坪、石板路、车道、锦鲤池、方块绿篱、鸡蛋花树和棕榈、后院木平台、烧烤台；围墙 + 黑色铁栅栏，南面留人行门和车道门
@@ -176,7 +176,7 @@ export function makeTaiwan(ctx) {
 
   // ---- 小区：同款 / 相近的独栋排三排（只有外壳），小区内路、草坪、绿篱、树；合并成几块网格省 draw call ----
   // 卫星图核对：南边那条东西向的小区路在 v −13～−9，北边第三排房子南面也有一条（v 50～57）
-  const est = new T.Group(); est.position.set(SITE.x, g0, SITE.z); est.rotation.y = SITE.a; scene.add(est);
+  const est = new T.Group(); est.position.set(SITE.x, g0, SITE.z); est.rotation.y = SITE.a; est.userData.homeShell = 'taiwan'; scene.add(est);
   const roof2M = MAT({map: roofM.map, color: '#b8a898', roughness: .7}), roadM = MAT({color: '#5e6062', roughness: .9}), curbM = MAT({color: '#c9c4ba'});
   const NB = [[-21, 1], [NEW ? 27 : 24, -1], [NEW ? 48 : 45, 0], [-21, 30], [3, 31], [26, 30], [49, 31], [72, 30], [3, 60], [26, 61], [49, 60], [72, 61]], facades = [];
   NB.forEach(([du, dv], i) => {const ng = ctx.ground(...L2W(du + W / 2, dv + D / 2)), grp = new T.Group(); grp.position.set(du, ng - g0, -dv); est.add(grp);

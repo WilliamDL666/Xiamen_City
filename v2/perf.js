@@ -86,9 +86,12 @@ export function makeAutoRes(renderer, onChange) {
 // 每 0.5 秒看一遍场景的顶层对象：离镜头超过 minD 米、且「最大边长 / 距离」< ratio（大约十几个像素以内）的整组藏起来，变大了再放回来。
 // 用图层藏（把网格的 layers 换到第 30 层，相机和阴影都看不见），不动 .visible —— 别的模块（室内、商场、地铁）自己开关 visible 不受影响。
 // 跳过：实例化网格（车流、行人、居民楼这些自己管远近）、灯、userData.metroKeep / noFarCull 的、本来就不在第 0 层的（perf.js 切块的原网格在第 31 层）。
+// 地编 2026-12-17（流畅度第 2 样）加三条：userData.farRatio = 自己定多小才藏；noFarCull 但标了 farSoft 的（直升机、停机坪）小到三四个像素也藏；又长又矮的（远处的动车）按看过去的高度算，不到一个多像素就藏。
+// 整组都藏好的顶层对象记在 pure 里，交给 makeRenderSkip，渲染时连翻都不翻。
 export function makeFarCull(THREE, scene, camera, {ratio = .03, minD = 800, every = .5, refresh = 150} = {}) {
+  const pure = new Set(), isPure = o => {let ok = true; o.traverse(q => {if (q.isLight || ((q.isMesh || q.isLine || q.isPoints || q.isSprite) && q.layers.mask !== HIDE)) ok = false;}); return ok;}; let pi = 0;
   const BOX = new WeakMap(), hid = new Set(), HM = new WeakSet(), HIDE = 1 << 30; let t = 0, rr = 0;
-  const skip = o => o.isInstancedMesh || o.isLight || o.isCamera || o.userData.metroKeep || o.userData.noFarCull;
+  const skip = o => o.isInstancedMesh || o.isLight || o.isCamera || (o.userData.metroKeep || o.userData.noFarCull) && !o.userData.farSoft;
   // 藏起来的网格记在 HM 里（不写 userData，免得 clone 时被复制）；从藏着的网格 clone 出来的新网格恢复成正常图层
   // （例：drive.js 摩托骑手是从远处被藏起来的自行车骑手 clone 的，以前会一直看不见）
   const O3 = THREE.Object3D.prototype, copy0 = O3.copy;
@@ -115,14 +118,16 @@ export function makeFarCull(THREE, scene, camera, {ratio = .03, minD = 800, ever
         const b = boxOf(o); if (b.isEmpty()) continue;
         const s = Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z);
         const d = Math.hypot(Math.max(b.min.x - P.x, 0, P.x - b.max.x), Math.max(b.min.y - P.y, 0, P.y - b.max.y), Math.max(b.min.z - P.z, 0, P.z - b.max.z));
-        const cull = d > minD && s / d < ratio;
-        if (cull && !hid.has(o)) {setHidden(o, true); hid.add(o);}
-        else if (!cull && hid.has(o)) {setHidden(o, false); hid.delete(o);}
+        const up = (b.max.y - b.min.y + s * Math.abs(P.y - (b.max.y + b.min.y) / 2) / (d || 1)) / (d || 1);   // 看过去有多高（弧度）：千分之一约一个像素
+        const cull = d > minD && (s / d < (o.userData.farRatio || (o.userData.farSoft ? .004 : ratio)) || (!o.userData.farSoft && up < .0013));
+        if (cull && !hid.has(o)) {setHidden(o, true); hid.add(o); if (isPure(o)) pure.add(o);}
+        else if (!cull && hid.has(o)) {setHidden(o, false); hid.delete(o); pure.delete(o);}
       }
-      for (const o of hid) if (o.parent !== scene) {setHidden(o, false); hid.delete(o);}   // 已经从场景里拿掉或挪到别处的：图层恢复，免得挂到别的地方还藏着
+      for (const o of hid) if (o.parent !== scene) {setHidden(o, false); hid.delete(o); pure.delete(o);}   // 已经从场景里拿掉或挪到别处的：图层恢复，免得挂到别的地方还藏着
+      let k = 0; for (const o of hid) {if (k++ < pi) continue; if (k > pi + 60) break; if (isPure(o)) pure.add(o); else pure.delete(o);} pi = k > pi + 60 ? pi + 60 : 0;   // 藏着时又加了新零件、灯的，轮流复查
     },
-    get hidden() {return hid.size;},
-    off() {for (const o of hid) setHidden(o, false); hid.clear();},
+    pure, get hidden() {return hid.size;},
+    off() {for (const o of hid) setHidden(o, false); hid.clear(); pure.clear();},
   };
 }
 
@@ -152,4 +157,17 @@ export function makeLazyMatrix(THREE, scene) {
   };
   base.call(scene, true);   // 装上时先全算一遍，免得加载时藏着的还没算过
   return {get skipped() {return idx;}, off() {delete scene.updateMatrixWorld; O3.add = add0; fresh.clear();}};
+}
+
+// 「这一帧不画」的名单（地编 2026-12-17，流畅度第 2 样）：只在主镜头渲染主场景的那一下把名单里的 visible 关掉，画完马上还原，
+// 所以不会和别处自己开关 visible 的代码打架；拍照、镜子用别的镜头画时不管。add(() => 可迭代的对象或 null)。
+export function makeRenderSkip(scene, camera, renderer) {
+  const src = [], off = []; let busy = false;
+  const r0 = renderer.render;
+  renderer.render = function (sc, cam) {
+    if (sc !== scene || cam !== camera || busy) return r0.call(this, sc, cam);
+    busy = true; for (const f of src) {const L = f(); if (L) for (const o of L) if (o.visible) {o.visible = false; off.push(o);}}
+    try {return r0.call(this, sc, cam);} finally {for (const o of off) o.visible = true; off.length = 0; busy = false;}
+  };
+  return {add: f => {src.push(f);}, has(o) {for (; o; o = o.parent) for (const f of src) {const L = f(); if (L && (L.has ? L.has(o) : L.includes(o))) return true;} return false;}, src};
 }

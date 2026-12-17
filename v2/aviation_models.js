@@ -23,7 +23,7 @@ export function makeAviationModels(T){
   function merge(g){const groups=new Map();g.updateMatrixWorld(true);for(const m of [...g.children])if(m.isMesh){let b=m.geometry.clone().applyMatrix4(m.matrix);if(b.index){const n=b.toNonIndexed();b.dispose();b=n;}b.deleteAttribute('uv');if(!groups.has(m.material))groups.set(m.material,[]);groups.get(m.material).push(b);g.remove(m);}for(const [material,parts]of groups){const geo=mergeGeometries(parts);parts.forEach(p=>p.dispose());g.add(new T.Mesh(geo,material));}}
   function wing(g,c,points){const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(points.flat(),3));geo.setIndex([0,1,2,0,2,3]);geo.computeVertexNormals();const material=mat(c);material.side=T.DoubleSide;const m=new T.Mesh(geo,material);g.add(m);return m;}
   function helicopter(){
-    if(GLB.heli){prepGlb(T,GLB.heli);const sc=GLB.heli.clone(true),root=new T.Group();root.name='观光直升机';root.userData.noFarCull=true;sc.position.y=.1;root.add(sc);   // 抬 0.1 米：停机坪圆盘有 0.12 米厚，滑橇别陷进去
+    if(GLB.heli){prepGlb(T,GLB.heli);const sc=GLB.heli.clone(true),root=new T.Group();root.name='观光直升机';root.userData.noFarCull=root.userData.farSoft=true;sc.position.y=.1;root.add(sc);   // 抬 0.1 米：停机坪圆盘有 0.12 米厚，滑橇别陷进去
       
       const rotor=sc.getObjectByName('rotor'),tailRotor=sc.getObjectByName('tail_rotor'),seatNode=sc.getObjectByName('seat');
       const d1=rotorDisc(T,5.25,true);d1.rotation.x=-Math.PI/2;rotor.add(d1);const d2=rotorDisc(T,.95,false);d2.rotation.y=Math.PI/2;tailRotor.add(d2);
@@ -33,7 +33,7 @@ export function makeAviationModels(T){
         if(d1.visible!==fast){d1.visible=d2.visible=fast;for(const b of blades(rotor))b.visible=!fast;for(const b of blades(tailRotor))b.visible=!fast;}};
       root.updateMatrixWorld(true);const seat=seatNode?root.worldToLocal(seatNode.getWorldPosition(new T.Vector3())):new T.Vector3(-.45,2.05,.45);seat.x=-Math.abs(seat.x);   // 乘客坐右前座（-X）：heli_tour 舱内视角往 -X 那侧看，看的是自己这边的大窗
       return {root,rotor,tailRotor,seat};}
-    const root=new T.Group();root.name='观光直升机';root.userData.noFarCull=true;
+    const root=new T.Group();root.name='观光直升机';root.userData.noFarCull=root.userData.farSoft=true;
     ell(root,'#f1eee5',[1.05,.63,.85],[0,1.55,1.15]);ell(root,'#f1eee5',[.95,.65,.65],[0,1.55,-1.55]);ell(root,'#cc672e',[.92,.28,1.2],[0,1.06,.6]);ell(root,'#4c6874',[.86,.52,.7],[0,1.75,1.52]);
     // 开放式观景侧窗：真实留空、柱框和内饰；座位视野不会被不透明假窗盖住。
     box(root,'#f1eee5',[1.95,.15,2.5],[0,2.42,-.12]);box(root,'#f1eee5',[1.9,.12,2.1],[0,.98,-.15]);

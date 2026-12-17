@@ -420,5 +420,5 @@ for (const [m, arr] of BK) {const g = mergeGeometries(arr); if (!g) {console.war
   console.log(`SM 室内：${WALK.length} 家能进的店（${WALK.map(w => w.spec.name).join('、')}），${units.length} 间铺位，约 ${Math.round(tris / 1000)}k 面`);
   const act = makeMallAct(ctx, {id: 'sm1', name: 'SM新生活广场（一期）', toW, toL, Y0, spots: [...walkSpots(WALK, LV),...west.spots,...east.spots], host: inner});
   const inBasement=(x,z,y)=>Math.abs(y-(Y0+LV[0]))<2.5 && inShell(...toL(x,z));
-  return {act, inner, space, inBasement, surfaces, surface, blocker, escAt, toW, toL, Y0, LV, E, WALK, tris: tris + lift.tris, openVest, lift};
+  return {act, inner, space, inBasement, surfaces, surface, blocker, escAt, toW, toL, Y0, LV, E, WALK, tris: tris + lift.tris, openVest, lift, lifts: [lift], inShell: (x, z) => inShell(x, z) || inDH(x, z)};
 }

@@ -113,7 +113,7 @@ export function dressByGlass(ctx, I, opt = {}) {
     {const a1 = A(.4, .75), b1 = A(p.L - .4, .75), w = .16, yy = yc - .03; quad('cove', [[a1[0] - nx * w, yy, a1[1] - nz * w], [b1[0] - nx * w, yy, b1[1] - nz * w], [b1[0] + nx * w, yy, b1[1] + nz * w], [a1[0] + nx * w, yy, a1[1] + nz * w]]);
       const W2 = 1.0; quad('halo', [[a1[0] - nx * W2, yy + .02, a1[1] - nz * W2], [b1[0] - nx * W2, yy + .02, b1[1] - nz * W2], [b1[0] + nx * W2, yy + .02, b1[1] + nz * W2], [a1[0] + nx * W2, yy + .02, a1[1] + nz * W2]], [[.5, 0], [.5, 0], [.5, 1], [.5, 1]]);}
   }
-  const grp = new T.Group(); grp.name = (opt.name || 'mall') + '_dress';
+  const grp = new T.Group(); grp.name = (opt.name || 'mall') + '_dress'; grp.userData.farRatio = .12;
   let tris = 0;
   for (const k in BUF) {const b = BUF[k]; if (!b.p.length) continue; const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(b.p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(b.u, 2)); g.computeVertexNormals();
     const me = new T.Mesh(g, M[k]); me.frustumCulled = false; if (M[k].blending === T.AdditiveBlending) me.renderOrder = 2; grp.add(me); tris += b.p.length / 9;}

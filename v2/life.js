@@ -75,7 +75,7 @@ export async function makeLife(ctx) {
   const MESH = new Map();   // uid → group
   const grid = h => ctx.homeGrid && ctx.homeGrid[h];
   function show(u) {const o = ALL[u.id]; if (!o) return; hide(u);
-    const g = modelFor(o); g.position.set(u.x, u.y, u.z); g.rotation.y = u.yaw; g.userData.noFarCull = true; g.name = 'furn_' + u.id; scene.add(g); MESH.set(u.uid, g);}
+    const g = modelFor(o); g.position.set(u.x, u.y, u.z); g.rotation.y = u.yaw; g.name = 'furn_' + u.id; scene.add(g); MESH.set(u.uid, g);}
   function hide(u) {const g = MESH.get(u.uid); if (g) {scene.remove(g); MESH.delete(u.uid);}}
   // 挡人：每件摆好的（地毯除外）按格子方向的矩形；人脚在地板上下 1.5 米内才算
   const inRect = (u, x, z, pad = 0) => {const G = grid(u.home); if (!G) return false; const dx = x - u.x, dz = z - u.z, a = Math.hypot(G.ax[0], G.ax[1]) || 1, b = Math.hypot(G.az[0], G.az[1]) || 1;

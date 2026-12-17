@@ -4,7 +4,7 @@ import {makeAirSky} from './air_sky.js?v=973';
 import {HELI_PRICE,HELI_SECONDS,heliOpen,makeHeliRoute,tourSample} from './air_routes.js?v=973';
 export function makeHeliTour(ctx,canStart){
   if(ctx.heliTour)return ctx.heliTour;const T=ctx.THREE,sky=makeAirSky(ctx),models=ctx.aviationModels||(ctx.aviationModels=makeAviationModels(T)),heli=models.helicopter(),pad={x:9220,z:-2520,y:ctx.ground(9220,-2520)};
-  const root=new T.Group();root.name='会展海岸观光停机坪';root.userData.noFarCull=true;root.userData.metroKeep=true;root.position.set(pad.x,pad.y,pad.z);ctx.scene.add(root,heli.root);
+  const root=new T.Group();root.name='会展海岸观光停机坪';root.userData.noFarCull=root.userData.farSoft=true;root.userData.metroKeep=true;root.position.set(pad.x,pad.y,pad.z);ctx.scene.add(root,heli.root);
   const disk=new T.Mesh(new T.CylinderGeometry(10,10,.14,48),models.mat('#6b7b73'));disk.position.y=.05;root.add(disk);
   const ring=new T.Mesh(new T.RingGeometry(8.5,8.8,48),models.mat('#e7e2bb'));ring.rotation.x=-Math.PI/2;ring.position.y=.13;root.add(ring);
   for(const x of [-1.1,1.1])models.box(root,'#eee9d9',[.45,.02,6],[x*2,.14,0]);models.box(root,'#eee9d9',[4.5,.02,.45],[0,.15,0]);

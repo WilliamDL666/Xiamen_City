@@ -51,7 +51,7 @@ export function makeHupan(ctx) {
   const railM = MAT({color: '#a9c4cf', transparent: true, opacity: .35, roughness: .1, depthWrite: false});
 
   // ---- 外壳（米制 uv 的盒子；mats 顺序 [东, 西, 顶, 底, 南, 北]）----
-  const shell = new T.Group(); shell.position.set(SITE.x, g0, SITE.z); shell.rotation.y = SITE.a; scene.add(shell);
+  const shell = new T.Group(); shell.position.set(SITE.x, g0, SITE.z); shell.rotation.y = SITE.a; shell.userData.homeShell = 'hupan'; scene.add(shell);
   const FAC = [endM, endM, roofM, roofM, southM, northM];
   function sbox(u0, u1, y0, y1, v0, v1, mats = FAC) {[u0, u1] = W.eu(u0, u1); [v0, v1] = W.ev(v0, v1); const geo = new T.BoxGeometry(u1 - u0, y1 - y0, v1 - v0), um = (u0 + u1) / 2, ym = (y0 + y1) / 2, vm = (v0 + v1) / 2;
     const P = geo.attributes.position, N = geo.attributes.normal, U = geo.attributes.uv;

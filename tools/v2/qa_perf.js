@@ -78,8 +78,8 @@ export async function table() {const T = {}; for (const n of Object.keys(SPOTS))
 export function matCheck() {
   const S = C().scene, R = C().renderer, sun = C().look.sun, gl = R.getContext(), vis = [], hid = [], E = [];
   const shot = () => {v().draw(); const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, p = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, p); return p;};
-  const a = shot(), sh0 = sun.shadow.matrix.elements.slice();
-  (function w(o, on) {on = on && o.visible; (on ? vis : hid).push([o, o.matrixWorld.elements.slice()]); for (const c of o.children) w(c, on);})(S, true);
+  const a = shot(), NO = (C().renderSkip?.src || []).map(f => f()).filter(Boolean), sh0 = sun.shadow.matrix.elements.slice();
+  (function w(o, on) {on = on && o.visible && !NO.some(L => L.has(o)); (on ? vis : hid).push([o, o.matrixWorld.elements.slice()]); for (const c of o.children) w(c, on);})(S, true);
   S.updateMatrixWorld(true); const far = ([o, e]) => {let d = 0; const m = o.matrixWorld.elements; for (let i = 0; i < 16; i++) d = Math.max(d, Math.abs(m[i] - e[i])); return d;};
   const bad = vis.filter(q => far(q) > 1e-6), late = hid.filter(q => far(q) > .01), um = S.updateMatrixWorld, own = Object.hasOwn(S, 'updateMatrixWorld'); if (own) S.updateMatrixWorld = function () {um.call(S, true);};
   const b = shot(), sh1 = sun.shadow.matrix.elements; if (own) S.updateMatrixWorld = um; let px = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 6) px++;
@@ -88,10 +88,21 @@ export function matCheck() {
 // 逐帧核对：装上以后每画一帧，都用旧算法另算一份位置（不写回去，不掩盖问题）来比；结果看 window.MW
 export function watch(on = true) {
   const R = C().renderer, S = C().scene, T = C().THREE; if (!on) {if (R.__r0) {R.render = R.__r0; delete R.__r0;} return window.MW;} if (R.__r0) return; R.__r0 = R.render;
-  const REF = new WeakMap(), L = new T.Matrix4(), W = window.MW = {帧: 0, 坏帧: 0, 新露出: 0, 名: {}, 标: ''}; let was = new WeakSet(), first = true;
-  const walk = (o, pm, on) => {on = on && o.visible; let m = REF.get(o); if (!m) REF.set(o, m = new T.Matrix4()); const lm = o.matrixAutoUpdate ? L.compose(o.position, o.quaternion, o.scale) : o.matrix; pm ? m.multiplyMatrices(pm, lm) : m.copy(lm);
+  const REF = new WeakMap(), L = new T.Matrix4(), W = window.MW = {帧: 0, 坏帧: 0, 新露出: 0, 名: {}, 标: ''}; let was = new WeakSet(), first = true, SL = [];
+  const SK = o => SL.some(L => L.has(o)), walk = (o, pm, on) => {on = on && o.visible && !SK(o);   // 名单里「这一帧不画」的也算藏着
+    let m = REF.get(o); if (!m) REF.set(o, m = new T.Matrix4()); const lm = o.matrixAutoUpdate ? L.compose(o.position, o.quaternion, o.scale) : o.matrix; pm ? m.multiplyMatrices(pm, lm) : m.copy(lm);
     if (on) {if (!first && !was.has(o)) W.新露出++; was.add(o); const a = m.elements, b = o.matrixWorld.elements; for (let i = 0; i < 16; i++) if (Math.abs(a[i] - b[i]) > 1e-4) {let n = o; while (n && !n.name) n = n.parent; const k = W.标 + '·' + (n?.name || o.type); W.名[k] = (W.名[k] || 0) + 1; W.坏 = 1; break;}} else was.delete(o);
     for (const c of o.children) walk(c, m, on);};
-  R.render = function (sc, cam) {this.__r0.call(this, sc, cam); if (sc === S && S.matrixWorldAutoUpdate) {W.坏 = 0; walk(S, null, true); W.帧++; W.坏帧 += W.坏; first = false;}};
+  R.render = function (sc, cam) {this.__r0.call(this, sc, cam); if (sc === S && S.matrixWorldAutoUpdate) {W.坏 = 0; SL = (C().renderSkip?.src || []).map(f => f()).filter(Boolean); walk(S, null, true); W.帧++; W.坏帧 += W.坏; first = false;}};
 }
 export const parts = () => ({画: draws(), 函数: fns()});
+// 同一页里新旧画法一张一张交替着量（1920×1200，毫秒和绘制次数）：电脑忙闲变了也不影响比较。第 2 样（makeRenderSkip 的名单、远处合并）用
+export async function ab(spots = Object.keys(SPOTS), n = 25) {
+  const R = C().renderer, gl = R.getContext(), px = new Uint8Array(4), src = C().renderSkip.src, all = [...src], FM = Object.values(C().farMerge || {}).filter(Boolean), o = window.AB = {}; R.setSize(1920, 1200, false);
+  const t1 = () => {const t = performance.now(); v().draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - t;}, med = a => a.sort((x, y) => x - y)[a.length >> 1], cnt = () => {R.info.autoReset = false; R.info.reset(); v().draw(); const c = R.info.render.calls; R.info.autoReset = true; return c;};
+  for (const s of spots) for (const tod of ['day', 'night']) {await go(s, tod); const vis = FM.map(m => m.G.visible), T = {旧: [], 新: []}, q = {}, use = k => {src.length = 0; if (k === '新') src.push(...all); FM.forEach((m, i) => {m.G.visible = k === '新' && vis[i];});};
+    for (let i = 0; i < 40; i++) t1(); for (let r = 0; r < n; r++) for (const k in T) {use(k); t1(); T[k].push(t1());}
+    const L = []; for (let i = 0; i < 30; i++) {const t = performance.now(); v().step(1 / 60, 1); L.push(performance.now() - t);}
+    for (const k in T) {use(k); q[k] = [+med(T[k]).toFixed(1), cnt()];} q.逻辑 = +med(L).toFixed(1); use('新'); o[s + tod] = q; await wait(1);}
+  R.setSize(innerWidth, innerHeight, false); return o;
+}
