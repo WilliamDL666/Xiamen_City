@@ -15,7 +15,7 @@ import {deckArt} from './scene_icons.js?v=973';
 
 import {ROUTES, prepareRoutes, posAt, hhmm, nextDeparture, validTicket, dayText} from './cruise_routes.js?v=973';
 import {makeCruiseBooking} from './cruise_booking.js?v=973';
-const VMAX = 9, ACC = .25, STOP_S = 40, FF = 6;   // 航速 9 米 / 秒，加减速 0.25 米 / 秒²，景点停 40 秒，Shift 快进 ×6
+const VMAX = 9, ACC = .25, STOP_S = 40, FF = 6, SEA = 1 / 60, SLOW_M = 25;   // 航速 9 米 / 秒，加减速 0.25 米 / 秒²，景点停 40 秒，Shift 快进 ×6
 const FALLBACK = {haicang: '海沧大桥', gly_west: '鼓浪屿西 · 日光岩', shuzhuang: '菽庄花园', zcg: '皓月园 · 郑成功像', lujiang: '鹭江', skyline: '鹭江道天际线', twin: '双子塔灯光秀', gly_night: '鼓浪屿夜景', yanwu: '演武大桥 · 沙坡尾', hulishan: '胡里山近海', jinxia: '金厦方向海面'};
 
 export async function makeCruiseRide(ctx) {
@@ -53,7 +53,7 @@ export async function makeCruiseRide(ctx) {
   const setPose = (x, z, f) => {
     const P = ctx.__P, loc = onShip(P), df = wrap(f - ship.face);
     ship.c[0] = x; ship.c[1] = z; ship.face = f; CS.model.position.x = x; CS.model.position.z = z; CS.model.rotation.y = f; CS.model.updateMatrixWorld(true);
-    if (loc) {const [nx, nz] = CS.S2W(loc[0], loc[1]); P.x = nx; P.z = nz; P.yaw += df;}
+    if (loc) {const [nx, nz] = CS.S2W(loc[0], loc[1]), cr = ctx.metroRide?.R?.carry; if (cr) {cr[0] += nx - P.x; cr[1] += nz - P.z;} P.x = nx; P.z = nz; P.yaw += df;}   // 被船带着走的不算人在跑，和地铁记在一处，不然站着也按跑步扣体力
     for (const k in D.ia) CS.ia[k] = iaW(k);   // 别的模块读 ctx.cruiseShip.ia 也是对的
   };
 
@@ -117,13 +117,14 @@ export async function makeCruiseRide(ctx) {
   const LIFE = CS.interior;
   if (LIFE) DECK.unshift(['ia_lift_top', '☀️', '顶层 · 丽都泳池甲板', '泳池、躺椅、池畔酒吧与散步游客', [-20.5, -3.2]], ['ia_lobby', '🏛️', '5层 · 中庭大堂', '挑空中庭、服务前台与散步甲板出口'], ['ia_cabin', '🛏️', '7层 · 我的705海景房', '客房走廊 · 床边按F睡觉，舷窗看海'], ['ia_dining', '🍽️', '9层 · 海景自助餐厅', '在取餐台按F吃饭，船票含一次'], ['ia_theatre', '🎭', '11层 · 星海剧场', '座椅、舞台与海上之夜表演']);
   if(D.ia.ia_club)DECK.unshift(['ia_club','🎱','5层 · 海风娱乐厅','台球、磁吸飞镖、乒乓、迷你高尔夫、街机、派对']);
-  const deckRows = (lift = false) => lift && LIFE ? LIFE.floors.map(f => ({k: '_lift_' + f.k, ic: '↕️', n: f.n, d: '乘电梯前往本层'})).concat([{k: '_lift_ia_lift_prom', ic: '🚪', n: '散步甲板 · 舷梯口', d: '靠港时可以下船'}]) : DECK.map(([k, ic, n, d]) => ({k, ic, n, d})).concat(R.st === 'dock' ? [...(R.tk ? [{k: '_depart', ic: '🕒', n: '跳到本班开船', d: passText()}] : []), {k: '_off', ic: '🚪', n: '下船', d: '回到候船厅（靠港时才能下）'}] : []);
+  const deckRows = (lift = false) => lift && LIFE ? LIFE.floors.map(f => ({k: '_lift_' + f.k, ic: '↕️', n: f.n, d: '乘电梯前往本层'})).concat([{k: '_lift_ia_lift_prom', ic: '🚪', n: '散步甲板 · 舷梯口', d: '靠港时可以下船'}]) : DECK.map(([k, ic, n, d]) => ({k, ic, n, d})).concat(R.st === 'dock' ? [...(R.tk ? [{k: '_depart', ic: '🕒', n: '跳到本班开船', d: passText()}] : []), {k: '_off', ic: '🚪', n: '下船', d: '回到候船厅（靠港时才能下）'}] : canEarly() ? [{k: '_early', ic: '⚓', n: '提前靠岸', d: '双子塔看过了，直接回东渡码头'}] : []);
   const deckList = lift=>deckRows(lift).map(o=>({...o,art:deckArt(o.k)}));
   function standAt(X, Y, Z, fx, fy) {const P = P_(); if (!P) return; const [x, y, z] = locW(X, Y, Z), [tx, , tz] = locW(fx, fy, Z); Object.assign(P,{air:false,vy:0,jT:0,land:0}); P.x = x; P.z = z; P.y = y; P.yaw = Math.atan2(tx - x, tz - z); P.pitch = 0;}
   function deckGo(k) {
     if(cut?.travel||club||shuffleOpen)return;
     if (k.startsWith('_lift_')) {liftTo(k.slice(6)); return;}
     if (k === '_depart') {skipToDeparture(); return;}
+    if (k === '_early') {dockEarly(); return;}
     if (k === '_off') {if (R.st !== 'dock') {toast('船在海上', '靠港以后再下船'); return;} R.onboard = false; R.seat = null; T.offShip(); return;}
     const it = DECK.find(o => o[0] === k), a = D.ia[k]; if (!it || !a) return; if (R.seat) R.seat = null;
     const [X, Y] = it[4] || [a[0], a[1]]; endScope();
@@ -182,7 +183,10 @@ export async function makeCruiseRide(ctx) {
   addEventListener('keyup', e => {if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') shift = false;});
   addEventListener('blur', () => {shift = false;});
   function depart() {
-    const r = ROUTES[R.tk.r]; R.st = 'sail'; R.route = R.tk.r; R.s = 0; R.v = 0; R.si = 0; R.hold = 0; R.seen = {};
+    const r = ROUTES[R.tk.r]; R.st = 'sail'; R.route = R.tk.r; R.s = 0; R.v = 0; R.si = 0; R.hold = 0; R.seen = {}; R.twin = false;
+    R.story = R.route === 'B' && ctx.story?.core?.cur?.()?.id === 'c8d';   // 主线这一趟：景点之间自动快进，看完双子塔就能提前靠岸
+    // 在海上时钟按真实时间走：船票写航行 39 分钟，就真的只过 39 分钟（以前 1 秒算 1 分钟，坐一趟过掉一天半）
+    if (ctx.timeScale && !ctx.timeScale.atSea) {const f = ctx.timeScale, g = () => R.st === 'sail' ? Math.min(f(), SEA) : f(); g.atSea = true; ctx.timeScale = g;}
     // 天色跟着航次：夜游换夜晚，白天航次 16:30 那班换黄昏
     if (ctx.setTod && ctx.getTod) {const want = R.route === 'B' ? 'night' : mday(R.tk.at) >= 960 ? 'dusk' : 'day'; if (R.route === 'B' || (ctx.getTod() !== want && ctx.getTod() !== 'sand')) ctx.setTod(want);}
     horn(2); const c = content(R.route); say(r.name, c && c.welcome ? c.welcome : '船马上要离开东渡邮轮中心码头了，请站稳扶好。');
@@ -201,7 +205,7 @@ export async function makeCruiseRide(ctx) {
   }
   function sailStep(dt) {
     const r = ROUTES[R.route];
-    if (R.hold > 0) {R.hold -= dt; R.v = 0; if (R.hold <= 0) {R.hold = 0; R.si++;} return;}
+    if (R.hold > 0) {R.hold -= dt; R.v = 0; if (R.hold <= 0) {R.hold = 0; if (r.stops[R.si][1] === 'twin') {R.twin = true; ctx.emit && ctx.emit('cruise_twin', R.route); if (R.story) toast('双子塔看完了', '按 F 提前靠岸，也可以坐完全程');} R.si++;} return;}
     const sStop = R.si < r.stopS.length ? r.stopS[R.si] : r.len, d = sStop - R.s;
     const vT = Math.max(1.2, Math.min(VMAX, Math.sqrt(2 * ACC * Math.max(0, d))));
     R.v = R.v < vT ? Math.min(vT, R.v + ACC * dt) : vT;
@@ -212,13 +216,17 @@ export async function makeCruiseRide(ctx) {
     }
     const [x, z] = posAt(r, R.s); setPose(x, z, faceAt(r, R.s));
   }
+  // 主线那趟：离下一站还远就自动快进，快到了和停着看的时候按平常速度
+  const autoFF = () => {if (!R.story || R.st !== 'sail' || R.hold > 0) return false; const r = ROUTES[R.route]; return (R.si < r.stopS.length ? r.stopS[R.si] : r.len) - R.s > SLOW_M;};
+  const canEarly = () => R.st === 'sail' && R.story && R.twin;
+  function dockEarly() {if (!canEarly()) return false; if (R.seat) getUp(); R.st = 'arriving'; arrive(); return true;}
   // 每帧：开船判定、改签、航行
   function update(dt) {
     const P = P_(), here = onShip(P);
     if (R.onboard && !here && P && P.y < 10) R.onboard = false;   // 下船了（cruise.js offShip 传回候船厅）
     if (here) R.onboard = true;
-    const k = shift && (R.st === 'sail' || (R.st === 'dock' && R.tk && R.onboard)) ? FF : 1;
-    if (k > 1) addMin(dt * (k - 1));   // 快进：游戏时钟一起快
+    const k = (shift && (R.st === 'sail' || (R.st === 'dock' && R.tk && R.onboard))) || autoFF() ? FF : 1;
+    if (k > 1) addMin(dt * (k - 1) * (R.st === 'sail' ? ctx.timeScale ? ctx.timeScale() : SEA : 1));   // 快进：游戏时钟一起快
     if (R.st === 'dock' && R.tk) {
       if (R.onboard && now() >= R.tk.at) depart();
       else if (!R.onboard && now() > R.tk.at + 1) {const n = nextDep(now(), R.tk.r) || nextDep(now()); const old = hhmm(R.tk.at); R.tk.r = n.r; R.tk.at = n.at; save(); toast('没赶上船', `${old} 那班开走了，登船牌改签到 ${hhmm(n.at)} ${ROUTES[n.r].name}`);}
@@ -347,7 +355,7 @@ export async function makeCruiseRide(ctx) {
   function scene() {return ctx.scene;}
 
   // ---- F 键、每帧 ----
-  let cur = null;
+  let cur = null; const EARLY = {act: dockEarly, label: () => ['提前靠岸', '双子塔看过了，直接回东渡码头']};
   addEventListener('keydown', e => {if (club||shuffleOpen||booking.busy() || e.code !== 'KeyF' || cut || !(ctx.getMode && ctx.getMode() === 'walk')) return;
     if (R.seat) {if (R.scope) endScope(); getUp(); e.stopImmediatePropagation(); return;}
     if (cur) {cur.act(); e.stopImmediatePropagation();}}, true);
@@ -377,7 +385,7 @@ export async function makeCruiseRide(ctx) {
       let l2 = '';
       if (R.st === 'dock') {const m = Math.ceil(R.tk.at - now()); l2 = m > 0 ? `${dayText(R.tk.at, now())} ${hhmm(R.tk.at)} 开船 · 还有 ${m} 游戏分钟 · Y 导览可跳到开船 / Shift 快进` : '马上开船';}
       else if (R.st === 'sail' && R.route) {const r = ROUTES[R.route]; if (R.hold > 0) l2 = `正在 ${spotText(R.route, r.stops[R.si][1])[0]} · 停 ${Math.ceil(R.hold)} 秒`;
-        else {const nx = R.si < r.stops.length ? spotText(R.route, r.stops[R.si][1])[0] : '东渡码头', d = (R.si < r.stopS.length ? r.stopS[R.si] : r.len) - R.s; l2 = `下一站：${nx} · 约 ${Math.max(1, Math.round(d / VMAX / 60))} 分钟 · ${(R.v * 1.944).toFixed(0)} 节${shift ? ' · 快进 ×6' : ''}`;}}
+        else {const nx = R.si < r.stops.length ? spotText(R.route, r.stops[R.si][1])[0] : '东渡码头', d = (R.si < r.stopS.length ? r.stopS[R.si] : r.len) - R.s; l2 = `下一站：${nx} · 约 ${Math.max(1, Math.round(d / VMAX / 60))} 分钟 · ${(R.v * 1.944).toFixed(0)} 节${shift || autoFF() ? ' · 快进 ×6' : ''}${canEarly() ? ' · 按 F 提前靠岸' : ''}`;}}
       else l2 = '靠港中';
       bar.innerHTML = `<b>鼓浪屿号 · ${R.route ? ROUTES[R.route].name : R.tk ? ROUTES[R.tk.r].name : ''}</b>${l2}`; bar.style.display = 'block';
     } else bar.style.display = 'none';
@@ -387,6 +395,7 @@ export async function makeCruiseRide(ctx) {
     if (R.seat) {show(R.scope ? '放下望远镜' : '起身', ''); return;}
     const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); let bd = 1e9;
     for (const o of IA) {const w = CS.ia[o.k] || iaW(o.k); if (!w || Math.abs(w[1] - P.y) > 1.6) continue; const dx = w[0] - P.x, dz = w[2] - P.z, d = Math.hypot(dx, dz); if (d > o.r) continue; const dot = (dx * fx + dz * fz) / (d || 1); if (d > 1 && dot < .2) continue; const sc = d - dot * .6; if (sc < bd) {bd = sc; cur = o;}}
+    if (!cur && canEarly()) cur = EARLY;
     if (cur) {const [a, b] = cur.label(); show(a, b);} else show();
   });
 

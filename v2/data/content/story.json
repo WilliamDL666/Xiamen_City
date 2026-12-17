@@ -35,6 +35,7 @@
   "job_level": "同一份工多做几班，升到三级",
   "biz_buy": "手机点「我的店」，盘下一家",
   "decor": "回家打开「家居」，摆一件家具",
+  "cruise_twin": "坐鹭江夜游，林阿姨请客，看完双子塔就行",
   "cruise_voyage": "买一张鹭江夜游的船票，坐完一趟"
  },
  "unlocks": {
@@ -812,9 +813,19 @@
      "who": "lin",
      "say": "今晚这张票我请。你来的那天，也是我给你指的路。",
      "g": {
-      "k": "ev",
-      "ev": "cruise_voyage",
-      "n": 1
+      "k": "any",
+      "of": [
+       {
+        "k": "ev",
+        "ev": "cruise_twin",
+        "n": 1
+       },
+       {
+        "k": "ev",
+        "ev": "cruise_voyage",
+        "n": 1
+       }
+      ]
      },
      "r": 80,
      "dw": "me",

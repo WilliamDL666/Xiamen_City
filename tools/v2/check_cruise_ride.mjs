@@ -24,6 +24,16 @@ await check('岸上不能跳开船，登船后准确跳到所选班次、只开�
 await check('等船到点自动开船；错过岸上航次免费改签同线，餐饮标记不重置',async()=>{const e=await env(599,{r:'A',at:600,buffet:true});e.setTime(602);e.frame(0);assert.equal(e.r.R.tk.at,840);assert(e.r.R.tk.buffet);assert.equal(e.ctx.wallet.money,1000);e.board();e.setTime(840);e.frame(.1);assert.equal(e.r.state().route,'A')});
 await check('夜游在白天/沙盘/原已夜间三种状态都刷新夜灯',async()=>{for(const tod of ['day','sand','night']){const e=await env(540,null,tod);e.r.buy('B',1170);e.board();e.r.skipToDeparture();assert.equal(e.tod(),'night');assert.equal(e.calls(),1)}});
 await check('航行后船模、玩家、互动坐标一起移动，船上导览可跳开船',async()=>{const e=await env();e.r.buy('A',600);e.board();assert(e.r.deckList().some(x=>x.k==='_depart'));e.r.deckGo('_depart');const before=e.ctx.cruiseShip.W2S(e.ctx.__P.x,e.ctx.__P.z);e.frame(30);assert(e.r.state().s>0);const after=e.ctx.cruiseShip.W2S(e.ctx.__P.x,e.ctx.__P.z);assert(Math.hypot(before[0]-after[0],before[1]-after[1])<1e-6);assert.equal(e.ctx.cruiseShip.model.position.x,e.ship.c[0]);assert.equal(e.ctx.cruiseShip.model.rotation.y,e.ship.face);assert(e.ctx.cruiseShip.ia.ia_guide.every(Number.isFinite))});
+await check('主线那趟自动快进，约 6 分钟看完双子塔，能提前靠岸；钟只走真实时间，船动不算人跑',async()=>{
+  const e=await env(1100);let sec=0;const carry=[0,0];e.ctx.metroRide={R:{carry}};e.ctx.timeScale=()=>1;e.ctx.story={core:{cur:()=>({id:'c8d'}),help:()=>0}};
+  e.r.buy('B',1170);e.board();e.r.skipToDeparture();assert(e.r.R.story);const t0=e.time(),x0=e.ctx.__P.x,z0=e.ctx.__P.z;
+  const tick=()=>{e.setTime(e.time()+.05*e.ctx.timeScale());e.frame(.05);sec+=.05};
+  assert(!e.r.deckList().some(x=>x.k==='_early'));while(!e.r.R.twin&&sec<900)tick();
+  assert(e.events.some(x=>x[0]==='cruise_twin'));assert(sec>270&&sec<390,'看完双子塔用了 '+sec);console.log('主线夜游看完双子塔 '+Math.round(sec)+' 秒，游戏钟走 '+Math.round(e.time()-t0)+' 分钟');
+  assert(Math.hypot(carry[0]-(e.ctx.__P.x-x0),carry[1]-(e.ctx.__P.z-z0))<1);e.r.deckGo('_early');assert.equal(e.r.R.st,'arriving');
+  while(e.r.R.st!=='dock'||!e.events.some(x=>x[0]==='cruise_voyage'))tick();assert(e.time()-t0<60);assert.equal(e.ctx.timeScale(),1);});
+await check('平时夜游不自动快进，坐完全程游戏钟走约 39 分钟',async()=>{const e=await env(1100);let sec=0;e.ctx.timeScale=()=>1;e.r.buy('B',1170);e.board();e.r.skipToDeparture();const t0=e.time();assert(!e.r.R.story);
+  while(e.r.R.st!=='dock'&&sec<4000){e.setTime(e.time()+.05*e.ctx.timeScale());e.frame(.05);sec+=.05}assert(sec>2100&&sec<2500,sec);assert(Math.abs(e.time()-t0-sec/60)<2,e.time()-t0);assert(!e.r.deckList().some(x=>x.k==='_early'));});
 await check('三线均可实际航行到港，船票消耗、事件与计数各结算一次',async()=>{for(const id of ['A','B','C']){const e=await env();e.r.buy(id,id==='A'?600:id==='B'?1170:660);e.board();e.r.skipToDeparture();for(let i=0;i<100&&!e.events.some(x=>x[0]==='cruise_voyage');i++)e.frame(60);e.frame(4);e.frame(1);assert.equal(e.r.state().st,'dock');assert.equal(e.r.R.tk,null);assert.equal(e.r.R.trips,4);assert.equal(e.events.filter(x=>x[0]==='cruise_voyage'&&x[1]===id).length,1);assert.equal(e.events.filter(x=>x[1]==='voyage').length,1);assert.deepEqual(e.ship.c,[-2090,-4987]);}});
 await check('实际值机接线：取消不领牌，买票发牌，手动安检保留，跳时只登船一次',async()=>{
   const src=readFileSync(new URL('../../v2/cruise.js',import.meta.url),'utf8'),a=src.indexOf('  const openCheckin ='),b=src.indexOf('  const IA =',a);
