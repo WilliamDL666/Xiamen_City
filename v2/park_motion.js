@@ -1,8 +1,8 @@
-import {grips} from './park_passenger.js?v=974';
-import {refreshed,poolSheet,swell,flume} from './park_tide.js?v=974';
-import {fitout} from './arcade_kit.js?v=974';
-import {fairOpen} from './park_fair.js?v=974';
-import {leadCar,coasterDetail,gravity} from './park_coaster.js?v=974';
+import {grips} from './park_passenger.js?v=975';
+import {refreshed,poolSheet,swell,flume} from './park_tide.js?v=975';
+import {fitout} from './arcade_kit.js?v=975';
+import {fairOpen} from './park_fair.js?v=975';
+import {leadCar,coasterDetail,gravity} from './park_coaster.js?v=975';
 // 设备按本地 +Z 行进。车、轨枕、排水槽和乘员共用一列连续的轨道标架。
 // 尺度与速度适配园区用地，不把公开资料没有提供的轨道数据当作测量结果。
 const {sin,cos,PI:pi}=Math,tau=2*pi,ink='#214053',cream='#fff3d7',gold='#f9b94d',oak='#906240';

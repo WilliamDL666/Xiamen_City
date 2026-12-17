@@ -1,14 +1,14 @@
-import {linkTraffic} from './road_links.js?v=974';
-import {streetRhythm} from './street_rhythm.js?v=974';
+import {linkTraffic} from './road_links.js?v=975';
+import {streetRhythm} from './street_rhythm.js?v=975';
 // 街景：人行道抬高 + 路缘石、树池、街具、红绿灯、公交站（真实站名）、路边停车、车流、行人
-import {sharedFaces,crowdShader,distantWalker} from './street_twin.js?v=974';
-import {pedestrianImpacts} from './pedestrian_impact.js?v=974';
-import {streetPeople} from './street_people.js?v=974';
-import {refinedStreet,graniteCurb} from './street_finish.js?v=974';
+import {sharedFaces,crowdShader,distantWalker} from './street_twin.js?v=975';
+import {pedestrianImpacts} from './pedestrian_impact.js?v=975';
+import {streetPeople} from './street_people.js?v=975';
+import {refinedStreet,graniteCurb} from './street_finish.js?v=975';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=974';
-import {makeLooks} from './looks.js?v=974';
-import {ENTRANCES} from './entrances.js?v=974';
+import {makeToy} from './toy.js?v=975';
+import {makeLooks} from './looks.js?v=975';
+import {ENTRANCES} from './entrances.js?v=975';
 
 export async function makeStreet(ctx, onp) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL} = ctx;
@@ -194,7 +194,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   const CARG = {};
   for (const n of new Set(CARN)) {const [k, col] = CDEF[n]; const g = mergeGeometries(TOYS.bake(TOYS.vehicle(k, col))); CARG[n] = {g, mat: carMat};}
   // 生图建模（汽车第二批）：街上车流换成 assets/cars 的街车模型（street_cars.js：每款近 / 远两档实例化、BRT 高架、观光车、共享单车）；模型读好之前先用上面的玩具车
-  const SCAR = (await import('./street_cars.js?v=974')).makeStreetCars(ctx, {ST, ground});
+  const SCAR = (await import('./street_cars.js?v=975')).makeStreetCars(ctx, {ST, ground});
   Object.assign(CLEN, SCAR.CLEN);
   onp?.(.3);
   // 路边停车（每块近景）
