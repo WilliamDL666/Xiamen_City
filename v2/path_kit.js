@@ -1,5 +1,5 @@
 // 小路精修（地编 12-18，任务书 docs/任务书_1218_小路精修.md）
-// 现在只给样板页 tools/v2/qa_path.html 用，游戏还没有引用。进游戏时 city.js 的 terrainMat 调 edgeShader，其余按地块建。
+// 公用件：v2/path_refine.js（游戏里）和样板页 tools/v2/qa_path.html 都用这一份。
 // 里面有：
 //   PAVE        铺装花纹（着色器函数）。做法①（地面着色器里画）和做法②（沿中线铺薄面）共用同一份
 //   edgeShader  把地块贴图的软边收成清楚的线；做法①也在这里
@@ -74,24 +74,26 @@ vec3 pkPave(float part,float u,float v,float hw,float fu,float fv){
  return c;
 }`;
 
+export const AREA = `uniform vec3 uPkA[4];float pkArea(vec2 p){float m=0.;for(int i=0;i<4;i++)m=max(m,1.-smoothstep(uPkA[i].z-30.,uPkA[i].z,distance(p,uPkA[i].xy)));return m;}`;
 // ---------- 地面着色器：收边 ----------
-// K = {on, way, win, tex, hw}，都是 {value}，所有地块共用。on=0 时和原来一模一样
+// K = {on, way, win, tex, hw, area}，都是 {value}，所有地块共用。on=0 时和原来一模一样；area = 4 个圆 (x, z, 半径)，只有圆里生效，边上 30 米慢慢变回原来的
 export function edgeShader(s, K) {   // 另外：夜里「直接加的橙」换成按路面颜色照亮
-  Object.assign(s.uniforms, {uPk: K.on, uPkWay: K.way, uPkWin: K.win, tPk: K.tex, uPkHw: K.hw});
+  Object.assign(s.uniforms, {uPk: K.on, uPkWay: K.way, uPkWin: K.win, tPk: K.tex, uPkHw: K.hw, uPkA: K.area});
   const F = s.fragmentShader, rep = (a, b) => {if (!s.fragmentShader.includes(a)) throw Error('edgeShader：地面着色器里找不到「' + a.slice(0, 40) + '」'); s.fragmentShader = s.fragmentShader.replace(a, b);};
-  rep('vec3 T(sampler2D t,vec2 p)', `uniform float uPk,uPkWay,uPkHw;uniform vec3 uPkWin;uniform sampler2D tPk;
+  rep('vec3 T(sampler2D t,vec2 p)', `uniform float uPk,uPkWay,uPkHw;uniform vec3 uPkWin;uniform sampler2D tPk;${AREA}float pkM;
 ${PAVE}
 // 贴图里 1 个像素宽的软边 → 1 个屏幕像素宽的硬边；缩到看不清时退回原来的值，所以远处不闪
 float pkE(float x,float m,float t,float w){float h=clamp((x-t)/max(w,.004)+.5,0.,1.)*m;return mix(h,x,smoothstep(.35,.9,w));}
 vec3 T(sampler2D t,vec2 p)`);
-  const n0 = 'lamp*vec3(.53,.236,.047)+pool*vec3(.09,.038,.013)'; rep(n0, `(uPk>.5?lamp*c*1.1:${n0})`);
+  const n0 = 'lamp*vec3(.53,.236,.047)+pool*vec3(.09,.038,.013)'; rep(n0, `mix(${n0},lamp*c*1.1,pkM)`);
   const a = 's2=texture2D(tS2,su).rgb;';
   rep(a, a + `
- if(uPk>.5){vec3 w1=fwidth(s1),w2=fwidth(s2);
+ pkM=uPk*pkArea(vW.xz);
+ if(pkM>.001){vec3 w1=fwidth(s1),w2=fwidth(s2),o1=s1;float o2=s2.r;
   float rag=(n2(vW.xz*3.1)-.5)*.34+(n2(vW.xz*11.)-.5)*.3;             // 草边 5～10 厘米的起伏，只有草有
   float m=mix(.784,1.,smoothstep(.86,.97,s1.b));
   s1=vec3(pkE(s1.r,1.,.5,w1.r),pkE(s1.g,1.,.5,w1.g),pkE(s1.b,m,.4+rag*.8,w1.b));
-  s2.r=pkE(s2.r,1.,.5,w2.r);}`);
+  s2.r=pkE(s2.r,1.,.5,w2.r);s1=mix(o1,s1,pkM);s2.r=mix(o2,s2.r,pkM);}`);
   // 做法①：小路的「顺路、横路」坐标存在一张贴图里，着色器直接画花纹
   const b = 'c*=mix(.9,1.06,big);';
   rep(b, `float pkIn=0.;if(uPk>.5&&uPkWay>.5){vec2 q=(p-uPkWin.xy)/uPkWin.z;vec2 t=texture2D(tPk,q).rg;vec2 f=fwidth(t);
@@ -121,7 +123,7 @@ export function sweep(P, prof, y, acc = {pos: [], nrm: [], puv: [], part: [], ix
     for (let q = 0; q < div; q++) {
       const a = v0 + (v1 - v0) * q / div, b = v0 + (v1 - v0) * (q + 1) / div, ha = h0 + (h1 - h0) * q / div, hb = h0 + (h1 - h0) * (q + 1) / div, base = acc.pos.length / 3;
       P.forEach((p, i) => {
-        for (const [v, h] of [[a, ha], [b, hb]]) {const x = p.x + p.nx * v, z = p.z + p.nz * v; acc.pos.push(x, y(x, z) + h, z); acc.nrm.push(p.nx * nh, nu, p.nz * nh); acc.puv.push(p.u, v); acc.part.push(part);}
+        for (const [v, h] of [[a, ha], [b, hb]]) {const x = p.x + p.nx * v, z = p.z + p.nz * v; acc.pos.push(x, y(x, z) + h, z); acc.nrm.push(p.nx * nh, nu, p.nz * nh); acc.puv.push(p.u, v); acc.part.push(part); (acc.fa ||= []).push(p.f ?? 1);}
         if (i) {const k = base + i * 2; acc.ix.push(k - 2, k - 1, k, k - 1, k + 1, k);}
       });
     }
@@ -140,26 +142,28 @@ export const QUAY = [[-.09, -.5, -.09, .34, 2], [-.09, .34, .44, .34, 2], [.44, 
 
 export function paveGeo(THREE, acc) {
   const g = new THREE.BufferGeometry(), f = (a, n) => new THREE.Float32BufferAttribute(a, n);
-  g.setAttribute('position', f(acc.pos, 3)); g.setAttribute('normal', f(acc.nrm, 3)); g.setAttribute('puv', f(acc.puv, 2)); g.setAttribute('part', f(acc.part, 1)); g.setIndex(acc.ix); g.computeBoundingSphere();
+  g.setAttribute('position', f(acc.pos, 3)); g.setAttribute('normal', f(acc.nrm, 3)); g.setAttribute('puv', f(acc.puv, 2)); g.setAttribute('part', f(acc.part, 1)); g.setAttribute('fa', f(acc.fa || new Array(acc.part.length).fill(1), 1)); g.setIndex(acc.ix); g.computeBoundingSphere();
   return g;
 }
 // 夜里的亮度、沙盘的颜色和 terrainMat 用同一套算法，挨着草地不会一明一暗
+// 两头：点上带 f（0～1），沥青按碎斑、铺装按一块块砖换成旧路面，没有一条齐整的硬边
 export function paveMat(ctx, ink, hw) {
-  const {THREE, U} = ctx, m = new THREE.MeshStandardMaterial({roughness: .82, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2});
+  const {THREE, U} = ctx, m = new THREE.MeshStandardMaterial({roughness: .82, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1});   // 车道线的偏移是 -2，压在沥青上面
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, {tLight: U.tLight, uLB: U.uLB, uNight: U.uNight, uSand: U.uSand, uTerrainPaint: ink, uPkHw: hw});
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 puv;attribute float part;varying vec2 vP;varying float vQ;varying vec3 vW;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=puv;vQ=part;vW=(modelMatrix*vec4(transformed,1.)).xyz;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 puv;attribute float part,fa;varying vec2 vP;varying float vQ,vFa;varying vec3 vW;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=puv;vQ=part;vFa=fa;vW=(modelMatrix*vec4(transformed,1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec2 vP;varying float vQ;varying vec3 vW;uniform sampler2D tLight;uniform vec4 uLB,uTerrainPaint;uniform float uNight,uSand,uPkHw;vec3 gGlow;${PAVE}`)
-      .replace('#include <map_fragment>', `{vec2 f=fwidth(vP);vec3 c=pkPave(vQ,vP.x,vP.y,uPkHw,f.x,f.y);
+varying vec2 vP;varying float vQ,vFa;varying vec3 vW;uniform sampler2D tLight;uniform vec4 uLB,uTerrainPaint;uniform float uNight,uSand,uPkHw;vec3 gGlow;${PAVE}`)
+      .replace('#include <map_fragment>', `{if(vFa<.999&&vFa<(vQ>3.5&&vQ<4.5?.65*pkN(vP*vec2(.5,1.3))+.35*pkN(vP*5.):pkH(floor(vP/vec2(.6,.3)))))discard;
+ vec2 f=fwidth(vP);vec3 c=pkPave(vQ,vP.x,vP.y,uPkHw,f.x,f.y);
  vec3 lamp=texture2D(tLight,(vW.xz-uLB.xy)/uLB.zw).rgb;
  diffuseColor.rgb=mix(c,vec3(.8,.8,.77),uSand);
  gGlow=c*uNight*(.08+lamp*2.2);
  gGlow+=uTerrainPaint.w*c*(vec3(.091,.127,.297)*.75+lamp*1.1);}`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=gGlow;');
   };
-  m.customProgramCacheKey = () => 'pathkit-pave'; m.userData.sand = true;
+  m.customProgramCacheKey = () => 'pathkit-pave'; m.userData.sand = m.userData.noToy = true;
   return m;
 }
 
@@ -178,15 +182,26 @@ export class Stuff {
   join() {const g = mergeGeometries(this.l); this.l = []; return g;}
   stamp(g, x, y, z, a = 0, s = 1) {this.l.push(g.clone().applyMatrix4(this.m.makeRotationY(a).scale(new this.T.Vector3(s, s, s)).setPosition(x, y, z))); return this;}
 }
-export function stuffMat(ctx) {
-  const {THREE, U} = ctx, m = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .62, metalness: 0});
+// 镜头前 4 米内的树干、树冠打成网点变淡，不挡车和路
+const NEAR = (p, a = '1.2', b = '4.2') => `{float nd=distance(${p},cameraPosition);if(nd<${b}&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>.12+.88*smoothstep(${a},${b},nd))discard;}`;
+// tree：树干、椰子树也用它（实例化），离地 1.16 米以下可以刷白
+export function stuffMat(ctx, {tree = false, white = false, two = false} = {}) {
+  const {THREE, U} = ctx, m = new THREE.MeshStandardMaterial({vertexColors: true, roughness: tree ? .9 : .62, metalness: 0, side: two ? THREE.DoubleSide : THREE.FrontSide});
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, {uNight: U.uNight, tLight: U.tLight, uLB: U.uLB});
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float glow;varying float vG;varying vec2 vXZ;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=glow;vXZ=(modelMatrix*vec4(transformed,1.)).xz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vG;varying vec2 vXZ;uniform float uNight;uniform sampler2D tLight;uniform vec4 uLB;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=uNight*(vG*vec3(2.6,1.75,.85)+diffuseColor.rgb*(.05+1.3*texture2D(tLight,(vXZ-uLB.xy)/uLB.zw).rgb));');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float glow;varying float vG,vH;varying vec3 vS;').replace('#include <begin_vertex>', `#include <begin_vertex>
+vG=glow;vH=position.y;
+#ifdef USE_INSTANCING
+vS=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
+#else
+vS=(modelMatrix*vec4(transformed,1.)).xyz;
+#endif`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vG,vH;varying vec3 vS;uniform float uNight;uniform sampler2D tLight;uniform vec4 uLB;')
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${tree ? NEAR('vS') : ''}${white ? 'diffuseColor.rgb=mix(vec3(.80,.79,.75),diffuseColor.rgb,smoothstep(1.16,1.19,vH));' : ''}`)
+      // 夜里的天光是蓝的：白漆、浅石头会被染成深蓝，这里补一点暖灰，树干也不会死黑
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance+=uNight*(vG*vec3(2.6,1.75,.85)+diffuseColor.rgb*(vec3(${tree ? '.115,.1,.08' : '.07,.055,.04'})+${tree ? '1.15' : '1.3'}*texture2D(tLight,(vS.xz-uLB.xy)/uLB.zw).rgb));`);
   };
-  m.customProgramCacheKey = () => 'pathkit-stuff';
+  m.customProgramCacheKey = () => 'pathkit-stuff' + tree + white; m.userData.noToy = true;
   return m;
 }
 const WOOD = '#b9794a', WOOD2 = '#a96b3f', IRON = '#46525c', WHITE = '#f1eee6', STONE = '#cfc8ba', SOIL = '#8a6748';
@@ -221,6 +236,14 @@ export function models(THREE) {
   {const r = new THREE.RingGeometry(.98, 1.16, 18).rotateX(-Math.PI / 2).translate(0, .1, 0); K.add(r, STONE).add(new THREE.CylinderGeometry(1.16, 1.18, .2, 18, 1, true).translate(0, 0, 0), STONE).add(new THREE.CircleGeometry(1, 18).rotateX(-Math.PI / 2).translate(0, .06, 0), SOIL);} M.pit = K.join();
   return M;
 }
+// 找最近点的格子表：一条线上的点每 4 米一格登记，查的时候只看这一格。out = {d 距离, v 横向, u 纵向, i 第几个点}，太远返回 null
+export function nearest(P, R) {
+  const M = new Map(), K = (i, j) => i * 65536 + j, box = [1e9, 1e9, -1e9, -1e9], S = 4;
+  P.forEach((p, n) => {box[0] = Math.min(box[0], p.x - R); box[1] = Math.min(box[1], p.z - R); box[2] = Math.max(box[2], p.x + R); box[3] = Math.max(box[3], p.z + R);
+    for (let i = Math.floor((p.x - R) / S); i <= Math.floor((p.x + R) / S); i++) for (let j = Math.floor((p.z - R) / S); j <= Math.floor((p.z + R) / S); j++) {const k = K(i, j); let a = M.get(k); if (!a) M.set(k, a = []); a.push(n);}});
+  return (x, z, out = {}) => {if (x < box[0] || z < box[1] || x > box[2] || z > box[3]) return null; const l = M.get(K(Math.floor(x / S), Math.floor(z / S))); if (!l) return null;
+    let b = R * R, n = -1; for (const i of l) {const p = P[i], d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < b) {b = d; n = i;}} if (n < 0) return null; const p = P[n]; out.d = Math.sqrt(b); out.i = n; out.u = p.u + (x - p.x) * p.nz - (z - p.z) * p.nx; out.v = (x - p.x) * p.nx + (z - p.z) * p.nz; return out;};
+}
 // 栏杆横杆：沿线拉一根方管，颜色写进顶点
 export function rail(THREE, K, P, v, y0, r, h, color) {
   const acc = {pos: [], nrm: [], puv: [], part: [], ix: []};
@@ -250,6 +273,24 @@ export function crown(THREE, seed = 5) {
   const bark = mergeGeometries([limb(0, -.1, 0, .01, .45, 0, .46, .27, 8), limb(.01, .45, 0, .08, 3.1, -.03, .27, .19, 8), limb(.06, 2.7, -.02, -.05, 5.4, .05, .19, .09, 5), limb(.05, 2.7, 0, 1.4, 4.7, .35, .13, .06, 5), limb(.05, 2.9, 0, -1.35, 4.8, .3, .13, .06, 5)]);
   return {leaf, bark};
 }
+// 给树干上顶点色、glow，配 stuffMat({tree: true})
+export function barkGeo(THREE, g, color) {g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count, c = new Float32Array(n * 3), C = new THREE.Color(color); for (let i = 0; i < n; i++) C.toArray(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setAttribute('glow', new THREE.BufferAttribute(new Float32Array(n), 1)); return g;}
+// 椰子树：细干略弯、一圈圈叶痕，树头 13 片羽状叶。干、叶一个网格，配 stuffMat({tree: true, two: true})
+export function palm(THREE, seed = 7) {
+  const R = rng(seed), pos = [], nrm = [], col = [], C = new THREE.Color(), V = (x, y, z) => new THREE.Vector3(x, y, z), tri = (a, b, c, n, k, kt = k) => {for (const [p, q] of [[a, k], [b, k], [c, kt]]) {pos.push(p.x, p.y, p.z); nrm.push(n.x, n.y, n.z); col.push(q.r, q.g, q.b);}};
+  const H = 7.4, bend = t => .75 * t * t, N = 22, S = 8, ring = (t, r) => Array.from({length: S}, (_, k) => {const a = k / S * 6.2832; return V(bend(t) + Math.cos(a) * r, t * H, Math.sin(a) * r);}), dir = k => {const a = (k + .5) / S * 6.2832; return V(Math.cos(a), .1, Math.sin(a)).normalize();};
+  const rad = t => .125 + .075 * Math.exp(-t * 9) - .035 * t, A = new THREE.Color('#a39a8b'), B = new THREE.Color('#7f7567');
+  for (let i = 0; i < N; i++) {const t0 = i / N, t1 = (i + .8) / N, t2 = (i + 1) / N, a = ring(t0, rad(t0) * 1.05), b = ring(t1, rad(t1)), c = ring(t1, rad(t1) * .93), d = ring(t2, rad(t2) * .95);   // 每节收一下，留一道深色环纹
+    for (let k = 0; k < S; k++) {const q = (k + 1) % S, n = dir(k); tri(a[k], b[k], b[q], n, A); tri(a[k], b[q], a[q], n, A); tri(c[k], d[k], d[q], n, B); tri(c[k], d[q], c[q], n, B);}}
+  const top = V(bend(1), H, 0), g0 = new THREE.Color('#3f7a35'), g1 = new THREE.Color('#79a94a'), g2 = new THREE.Color('#8c9a52');
+  for (let f = 0; f < 13; f++) {const a = f * 2.39996, up = f < 5 ? .95 : f < 9 ? .5 : .05, L = 2.7 + R() * .5, hx = Math.cos(a), hz = Math.sin(a), at = t => V(top.x + hx * L * (t - .1 * t * t), top.y + up * 1.5 * t - (1.25 + (1 - up) * .7) * t * t * 1.25, top.z + hz * L * (t - .1 * t * t)), side = V(-hz, 0, hx), M = 9;
+    C.copy(f > 9 ? g2 : g0);
+    for (let i = 0; i < M; i++) {const t = .1 + .88 * i / M, p = at(t), p2 = at(t + .085), l = .62 * Math.sin(Math.PI * Math.min(1, .2 + t * .82)) + .08, out = at(Math.min(1, t + .16)).sub(p).normalize();
+      for (const s of [-1, 1]) {const e = p.clone().addScaledVector(side, s * l).addScaledVector(out, l * .55); e.y -= l * .42; tri(p, p2, e, V(side.x * s * .35, .93, side.z * s * .35).normalize(), C, g1);}}
+    for (let i = 0; i < 5; i++) {const p = at(i / 5), q = at((i + 1) / 5), w = .035 * (1 - i / 6); tri(p.clone().addScaledVector(side, w), q, p.clone().addScaledVector(side, -w), V(0, 1, 0), g1);}}
+  for (let k = 0; k < 5; k++) {const a = k * 1.2566, c = new THREE.SphereGeometry(.13, 6, 4).translate(top.x + Math.cos(a) * .2, top.y - .18, Math.sin(a) * .2).toNonIndexed(), P = c.attributes.position, Q = c.attributes.normal, K = new THREE.Color('#8a9a3f'); for (let i = 0; i < P.count; i++) {pos.push(P.getX(i), P.getY(i), P.getZ(i)); nrm.push(Q.getX(i), Q.getY(i), Q.getZ(i)); col.push(K.r, K.g, K.b);}}
+  const g = new THREE.BufferGeometry(), F = (a, n) => new THREE.Float32BufferAttribute(a, n); g.setAttribute('position', F(pos, 3)); g.setAttribute('normal', F(nrm, 3)); g.setAttribute('color', F(col, 3)); g.setAttribute('glow', F(new Array(pos.length / 3).fill(0), 1)); return g;
+}
 export function shrubGeo(THREE, seed = 9) {
   const R = rng(seed), g = mergeGeometries([clump(THREE, .52, 0, .3, 0, 1, R, .78, .13), clump(THREE, .38, .42, .22, .14, 0, R, .8, .08), clump(THREE, .36, -.4, .2, -.1, 0, R, .8, .08)]);
   const p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) c.fill(.5 + .5 * Math.min(1, Math.max(0, p.getY(i) / .6)), i * 3, i * 3 + 3);
@@ -277,19 +318,21 @@ vec2 dots(vec3 p,float r){vec3 c=floor(p),f=fract(p);float best=9.,id=0.;
  for(int i=0;i<8;i++){vec3 o=vec3(i&1,(i>>1)&1,(i>>2)&1)+floor(f-.5);vec3 q=c+o;float h=lh(q);vec3 g=o+.5+.36*(vec3(lh(q+7.),lh(q+19.),lh(q+31.))*2.-1.)-f;float d=length(g)/(r*(.65+.7*h));if(d<best){best=d;id=h;}}
  float w=fwidth(best);return vec2(1.-smoothstep(1.-w,1.+w,best),id);}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+${NEAR('vWL', '.8', '3.4')}
 {float far=smoothstep(.1,.5,length(fwidth(vL)));
  vec2 a=dots(vL*2.1,.5),b=dots(vL*3.6+11.,.46);                         // 两层叶斑：亮的一层、暗的一层，边缘清楚
  float up=clamp(vLN.y*.5+.5,0.,1.);
  vec3 c=diffuseColor.rgb;
  c*=mix(1.,.74,b.x*(1.-far)*(1.-up*.5));
  c=mix(c,c*vec3(1.42,1.26,.96),a.x*smoothstep(.35,.8,up)*(.5+.5*a.y)*(1.-far*.6));
- if(uBloom.w>0.){float patch_=lh(floor(vL*.62+3.7)),out_=smoothstep(.42,.72,up);vec2 f=dots(vL*3.1+23.,.43);
-  float on=f.x*step(1.-uBloom.w,fract(patch_*.6+f.y*.55))*out_;
-  c=mix(c,uBloom.rgb*(.78+.4*f.y),on*(1.-far)+far*uBloom.w*out_*.45);}
+ if(uBloom.w>0.){float out_=smoothstep(.34,.66,up),ff=smoothstep(.008,.03,length(fwidth(vL)));   // 小花三四厘米，聚成拳头大的花簇；远了按占比混成一片
+  vec2 k=dots(vL*5.6+23.,.5);float cl=k.x*step(1.-uBloom.w,k.y)*smoothstep(.3,.55,up+.35*lh(floor(vL*9.)));vec2 f=dots(vL*25.+5.,.46);
+  float on=mix(f.x*step(.12,f.y),.62,ff)*cl*out_;on=mix(on,uBloom.w*out_*.3,far);
+  c=mix(c,uBloom.rgb*mix(.74+.5*f.y,.97,ff),on);}
  diffuseColor.rgb=mix(c,vec3(.34,.5,.28),uSand*.6);}`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*(uNight*(vec3(.055,.081,.098)+1.5*texture2D(tLight,(vWL.xz-uLB.xy)/uLB.zw).rgb*(1.-.6*clamp(vLN.y,0.,1.)))+(1.-uNight)*vec3(.05,.07,.03));');
   };
-  m.customProgramCacheKey = () => 'pathkit-leaf';
+  m.customProgramCacheKey = () => 'pathkit-leaf'; m.userData.noToy = true;
   return m;
 }
 // 绿篱：沿线拉一条，边缘有起伏。P 的取点越密越自然（0.5 米）
@@ -331,6 +374,6 @@ export function tuftMat(ctx, far = 34) {
       .replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')   // 草叶两面都按朝上受光，和草地一个亮度
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*uNight*(.05+2.*texture2D(tLight,(vXZ-uLB.xy)/uLB.zw).rgb);');
   };
-  m.customProgramCacheKey = () => 'pathkit-tuft' + far;
+  m.customProgramCacheKey = () => 'pathkit-tuft' + far; m.userData.noToy = true;
   return m;
 }

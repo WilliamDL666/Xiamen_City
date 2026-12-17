@@ -115,7 +115,7 @@ export async function makeLakeEdge(ctx, lakeMat) {
       if (SPW && Math.hypot((x0 + x1) / 2 + 790, (z0 + z1) / 2 - 140) < 200 && spwNear((x0 + x1) / 2, (z0 + z1) / 2)) continue;   // 沙坡尾那段归上面
       const C = cellOf((x0 + x1) / 2, (z0 + z1) / 2);
       // 压顶也须让开栈道，否则门口会多出一道悬在脚边的石槛。
-      if(ctx.walkCut?.(x0,z0,x1,z1))continue;
+      if(ctx.walkCut?.(x0,z0,x1,z1)||ctx.refine?.quay((x0+x1)/2,(z0+z1)/2))continue;
       flat(C, x0, z0, x1, z1, nx, nz, -.3, .5, y0 + .32, y1 + .32, COPE);
       face(C, x0 - nx * .3, z0 - nz * .3, x1 - nx * .3, z1 - nz * .3, y0 + .32, y1 + .32, y0 - .1, y1 - .1, COPE);
       face(C, x0 + nx * .5, z0 + nz * .5, x1 + nx * .5, z1 + nz * .5, y0 + .32, y1 + .32, y0, y1, COPE);

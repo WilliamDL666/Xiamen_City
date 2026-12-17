@@ -1365,6 +1365,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
           }
           // 海堤立面：从岸顶直到水下 3 米
           wall.push([x0, y0 + .3, z0], [x1, -3, z1], [x0, -3, z0], [x0, y0 + .3, z0], [x1, y1 + .3, z1], [x1, -3, z1]);
+          if (ctx.refine?.quay((x0 + x1) / 2, (z0 + z1) / 2)) continue;   // 精修过的海堤：栏杆、石板带由 path_refine.js 画，墙还是这一道
           const lj = nearLJ(x0, z0);
           // 栏杆：扶手
           const hh = lj ? 1.05 : .95;

@@ -525,6 +525,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
 }`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=gRough;')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=gGlow;');
+      ctx.refine?.edge(s);   // 精修段：地块贴图的软边收成清楚的线，夜里灯下是中性色（path_refine.js）
     };
     m.customProgramCacheKey = () => 'terrain';
     m.userData.sand = true;
@@ -579,12 +580,14 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     // 城区湖一圈岸边按人行道铺装描边（生图建模查到：v=377 把湖外 12 米的地抬到 2 米后，这一圈贴图里什么都没画，走「楼间空地」默认色，阳光下发白、边上还是网格锯齿）；湖里那一半在水下看不见
     if (ctx.shore && ctx.shore.lakes && !/[?&]noshore/.test(location.search)) {   /* ?noshore：看改前的样子（对比截图用） */ g1.strokeStyle = '#00ff00'; g1.lineWidth = 24 * s; g1.lineJoin = 'round'; for (const [wl, rings] of ctx.shore.lakes) for (const r of rings) {let bx0 = 1e9, bx1 = -1e9, bz0 = 1e9, bz1 = -1e9; for (const [x, z] of r) {bx0 = Math.min(bx0, x); bx1 = Math.max(bx1, x); bz0 = Math.min(bz0, z); bz1 = Math.max(bz1, z);}
       if (bx1 < x0 - 20 || bx0 > x0 + SZ + 20 || bz1 < z0 - 20 || bz0 > z0 + SZ + 20) continue; g1.beginPath(); r.forEach(([x, z], k) => k ? g1.lineTo((x - x0) * s, (z - z0) * s) : g1.moveTo((x - x0) * s, (z - z0) * s)); g1.closePath(); g1.stroke();}}
+    ctx.refine?.splat(g1, g2, s, x0, z0, SZ);
     const t1 = ctex(c1, false, false), t2 = ctex(c2, false, false);
     for (const t of [t1, t2]) {t.flipY = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;}
     freePix(t1, '地块地面'); freePix(t2, '地块地面');
     return [t1, t2];
   }
   function terrainGeo(i, j, n) {
+    if (ctx.refine?.fine(i, j, CH)) n *= 2;
     const g = new THREE.PlaneGeometry(CH, CH, n, n);
     g.rotateX(-Math.PI / 2);
     g.translate(i * CH + CH / 2, 0, j * CH + CH / 2);
@@ -592,6 +595,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     for (let k = 0; k < p.count; k++) {const x = p.getX(k), z = p.getZ(k); let y = ground(x, z); if (ctx.groundCap) {const c = ctx.groundCap(x, z); if (c !== null && y > c) y = c;} p.setY(k, y);}   // 室内（商场）里地形不许冒出地板
     rampSand(p,ground,n,CH/n);
     if(W.lmk?.shapowei&&n>=32&&i>=-5&&i<=-3&&j>=0&&j<=1)recessBank(p,W.lmk.shapowei.ring);
+    if(ctx.refine)for(let k=0;k<p.count;k++){const y=ctx.refine.sink(p.getX(k),p.getZ(k));if(y!==null)p.setY(k,Math.min(y,p.getY(k)));}
     g.computeVertexNormals();
     // 水下的陡壁不应压黑岸线。只修正向海边缘的法线，陆地坡面照常受光。
     const normal=g.attributes.normal;
@@ -1070,6 +1074,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   if (refinedStreet) {
     lineMat.onBeforeCompile = sh => {
       sh.uniforms.uNight = U.uNight;
+      if (ctx.refine) return ctx.refine.paint(sh, U);   // 精修段灯下的白线跟着亮
       sh.fragmentShader = 'uniform float uNight;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>',
         '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*uNight*vec3(.086,.081,.071);');
     };
@@ -1385,7 +1390,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
         const FH = {sign: 3.0, bin: 1.1, bench: .95, bollard: .95, hydrant: .8};
         for (const t of d.t || []) if (!plazaTree(t[0],t[1]) && !(ctx.noTree && ctx.noTree(t[0], t[1], t[3] * (t[2] === 0 ? 1.1 : 1)))) ctx.addObs(t[0], t[1], (t[2] === 3 ? .28 : .34) * Math.min(1.6, t[3] || 1), 6 * (t[3] || 1));
         for (const [x, z] of d.l || []) if (!(ctx.deckOver && ctx.deckOver(x, z)) && !(ctx.noProp && ctx.noProp(x, z))) ctx.addObs(x, z, .24, 9.5);
-        for (const f of d.fu || []) if (!(ctx.deckOver && ctx.deckOver(f[0], f[1])) && !(ctx.noProp && ctx.noProp(f[0], f[1]))) ctx.addObs(f[0], f[1], .45, FH[f[2]] ?? 1.1);
+        for (const f of d.fu || []) if (!ctx.refine?.ours(f[0], f[1]) && !(ctx.deckOver && ctx.deckOver(f[0], f[1])) && !(ctx.noProp && ctx.noProp(f[0], f[1]))) ctx.addObs(f[0], f[1], .45, FH[f[2]] ?? 1.1);
       }
       c.water = buildWater(d); if (c.water) scene.add(c.water);
       inflight--;
@@ -1555,7 +1560,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     const [X0, Z0, X1, Z1] = W.bounds, S = .25, w = Math.ceil((X1 - X0) * S), h = Math.ceil((Z1 - Z0) * S);
     const [c, g] = cv(w, h); g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'lighter';
     const pt = (x, z, r, col, a) => {const px = (x - X0) * S, pz = (z - Z0) * S, rr_ = r * S; const gr = g.createRadialGradient(px, pz, 0, px, pz, rr_); gr.addColorStop(0, `rgba(${col},${a})`); gr.addColorStop(1, `rgba(${col},0)`); g.fillStyle = gr; g.fillRect(px - rr_, pz - rr_, rr_ * 2, rr_ * 2);};
-    for (const [x, z, r] of ST.lamps || []) pt(x + Math.sin(r) * 2, z + Math.cos(r) * 2, 15, roadLight(x,z), .55);
+    for (const [x, z, r] of ST.lamps || []) if (!ctx.refine?.lamp(x, z)) pt(x + Math.sin(r) * 2, z + Math.cos(r) * 2, 15, roadLight(x,z), .55);
     for (const [x, z] of ST.shops || []) pt(x, z, 6, '255,225,180', .35);
     for (const l of ctx.lights || []) pt(l[0], l[1], l[2], l[3] || '255,210,150', l[4] ?? .5);
     const t = ctex(c, false, true); t.flipY = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;

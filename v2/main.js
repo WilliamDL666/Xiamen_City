@@ -129,8 +129,10 @@ const SHC = new Map(), SHR = 12, SHB = SHORE.base || 2;
   SHORE.lakes.forEach(([wl, rings], li) => {let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const [x, z] of rings[0]) {x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z);}
     for (let i = Math.floor(x0 / 20); i <= Math.floor(x1 / 20); i++) for (let j = Math.floor(z0 / 20); j <= Math.floor(z1 / 20); j++) {const k = i + ',' + j; if (SHC.has(k)) continue; if (pip(rings, i * 20 + 10, j * 20 + 10)) SHC.set(k, {s: [], lake: li});}});
 }
+const GF = {f: null};   // 道路精修（path_refine.js）削平人行道那一条：画的、走的、摆东西的是同一个高度
+const ground = (x, z) => {const h = ground0(x, z); return GF.f ? GF.f(x, z, h) : h;};
 const SHN = new Map(); for (const [k, v] of SHC) {const [i, j] = k.split(',').map(Number); SHN.set(i * 8192 + j, v);}   // 同一张表换成数字编号：每帧几百次问地面高度，拼字符串太费（地编 流畅度第 4 样）
-function ground(x, z) {
+function ground0(x, z) {
   const h = groundRaw(x, z), e = SHN.get(Math.floor(x / 20) * 8192 + Math.floor(z / 20));
   if (h<2 && x>-825 && x<-628 && z>1 && z<222 && dryAlley(x,z)) return 2;
   if (!e) return h;
@@ -422,6 +424,7 @@ ctx.shore = SHORE;   // 城区湖轮廓（data/shore.json）：city.js 画岸边
 
 try {ctx.airportRoad = airportRoads(); ctx.mapRoads = (ctx.mapRoads || []).concat(ctx.airportRoad.mapRoads); ctx.mapLand = (ctx.mapLand || []).concat(ctx.airportRoad.mapLand);} catch (e) {console.warn('机场车道', e);}
 ctx.streetData = fetch('data/street.json', {cache: 'no-cache'}).then(r => r.json()).then(d => {if (ctx.airportRoad && d && d.lanes) d.lanes.push(...ctx.airportRoad.lanes); return d;});   // 地编 12-05：机场进岛车道并进同一份车道数据（车流 street.js、导航 ride.js 都读它）   // 加载提速（生图建模）：街道数据开局就开始拉，street.js、landmarks2.js 和下面的车道检查共用这一份（原来同一个 19MB 文件下载、解析三遍）
+try {const {install} = await import('./path_refine.js?v=976'); await install(ctx, GF);} catch (e) {console.error('道路精修', e);}   // 地编：两段样板路（思明南路、沙坡尾外海堤），?oldpath 看原来的
 prog(.05, '准备材质');
 const city = await makeCity(ctx);
 ctx.city = city;
@@ -455,6 +458,7 @@ ctx.outings=outings(ctx,(x,z,yaw)=>{
   walkAt(x,z,yaw);
 });
 const mini = await makeMinimap(ctx);
+ctx.refine?.ready();
 city.refreshPlazas();
 city.buildLightmap(street.ST);
 if (!/noperf/.test(location.search)) {const sp = splitBig(THREE, scene); console.log('切块', sp);}          // 横跨全城的大网格切成 400 米一块，看不见的整块跳过
