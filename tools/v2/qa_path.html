@@ -9,6 +9,7 @@
 <div id="app"></div><div id="load"><div class="p"><i></i></div><div class="t"></div></div><div id="bar"></div>
 <div id="ui"></div><div id="msg">正在搭样板段……</div>
 <script type="module">
+if (!/noweather/.test(location.search)) history.replaceState(null, '', location.search ? location.href + '&noweather' : location.pathname + '?noweather');   // 样板固定晴天
 // 道路精修样板页（地编 12-18）：?seg=street 思明南路 80 米（默认）；?seg=sea 沙坡尾外海堤步道。两处都是用户截图的位置。
 // 不载整座城：直接取 main.js 的渲染、天空、海面，city.js 的地面、楼、树原代码，只读镜头边上的几块数据，立面图缩到四分之一。
 // 所以「改前」就是游戏里的样子，「改后」用的着色器以后能原样搬回 city.js。
@@ -26,6 +27,7 @@ const M = await text('main.js');
 const need = /northview_plan|harbour_plan|zhongpark_plan|gl_guard|freepix|scenery\.js|style\.js|three/, head = M.slice(0, M.indexOf('const $ = s =>')).split('\n').filter(l => /^import/.test(l) && need.test(l)).join('\n');
 let core = cut(M, 'const $ = s =>', 'installFieldAudio(ctx);');
 core = swap(core, 'renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));', 'renderer.setPixelRatio(1);');
+core = swap(core, 'if (h > cap) return cap;}\n  return h;', 'if (h > cap) return cap;}\n  return globalThis.__flat ? globalThis.__flat(x, z, h) : h;');   // 样板段要削平路边的坡
 const A = await mod(abs(head + '\n' + core) + `
 ctx.shore = SHORE; ctx.onFrame = []; ctx.colliders = []; ctx.lights = []; ctx.getTod = () => tod;
 setTod('day'); ctx.look = {toySky, clouds, nightSky, sunDir, TOD, sun, hemi, sea, seaMat};
@@ -35,13 +37,17 @@ const {ctx, THREE, renderer, scene, camera, U, sun, sunDir, W, ground} = A;
 // ---- 路面精修模块 + 城市代码（只加取用口，不改画法）----
 const PK = await import('./path_kit.js?t=' + Date.now()), DATA = await (await fetch('/tools/v2/qa_path_data.json', {cache: 'no-cache'})).json();
 const K = {on: {value: 0}, way: {value: 0}, win: {value: new THREE.Vector3(0, 0, 1)}, tex: {value: null}, hw: {value: 2.6}};
-ctx.pathEdge = s => PK.edgeShader(s, K);
+ctx.pathEdge = s => PK.edgeShader(s, K); ctx.pkOn = K.on;
 let C = await text('city.js');
 C = swap(C, 'const S = 1024, k = S / 512;', 'const S = 256, k = S / 512;'); C = swap(C, 'CS = 1024, MS = 512', 'CS = 256, MS = 128');
 C = swap(C, 'LOADR = 5200', 'LOADR = 420'); C = swap(C, 'UNLOADR = 6500', 'UNLOADR = 900'); C = swap(C, 'MDLR = 520', 'MDLR = -1');
 C = swap(C, "import {makeResBld} from './resbld.js?v=975';", 'const makeResBld = () => ({ready: false, add() {}, remove() {}, update() {}, pick: () => null});');
 C = swap(C, "m.customProgramCacheKey = () => 'terrain';", "{const b = m.onBeforeCompile; m.onBeforeCompile = s => {b(s); ctx.pathEdge(s);};} m.customProgramCacheKey = () => 'terrain';");
 C = swap(C, 'const t1 = ctex(c1, false, false)', 'ctx.pathSplat?.(g1, g2, s, x0, z0, SZ); const t1 = ctex(c1, false, false)');
+// 标线夜里也吃灯光图：灯下的白线跟着亮（改后才有）
+C = swap(C, "sh.uniforms.uNight = U.uNight;", "Object.assign(sh.uniforms, {uNight: U.uNight, uPk: ctx.pkOn, tLight: U.tLight, uLB: U.uLB}); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\\nvarying vec2 vPk;').replace('#include <project_vertex>', '#include <project_vertex>\\nvPk=(modelMatrix*vec4(transformed,1.)).xz;');");
+C = swap(C, "'uniform float uNight;\\n'+sh.fragmentShader", "'uniform float uNight,uPk;uniform sampler2D tLight;uniform vec4 uLB;varying vec2 vPk;\\n'+sh.fragmentShader");
+C = swap(C, "uNight*vec3(.086,.081,.071);", "uNight*(vec3(.086,.081,.071)+uPk*(.07+.62*texture2D(tLight,(vPk-uLB.xy)/uLB.zw).rgb));");
 C = swap(C, 'return {RB,', 'return {buildTrees, setTrees, setTerrain, RB,');
 say('读地块……');
 const {makeCity} = await mod(abs(C)), city = ctx.city = await makeCity(ctx);
@@ -64,7 +70,7 @@ const CAMS = SG.cams;
 let cam = 0, night = false, t0 = performance.now(), hold = false;
 const focus = new THREE.Vector3(FX, 2, FZ);
 function shot(i) {cam = i; const c = CAMS[i]; camera.position.set(...c.p); camera.fov = c.fov; camera.near = .2; camera.updateProjectionMatrix(); camera.lookAt(...c.t);}
-function setOn(v, way = 2) {const was = K.on.value; K.on.value = v ? 1 : 0; K.way.value = v && way === 1 ? 1 : 0; after.visible = !!v; SG.way?.(v ? way : 2); before.traverse(m => {if (m !== before) m.visible = !v || !!m.userData.keep;});
+function setOn(v, way = 2) {const was = K.on.value; K.on.value = v ? 1 : 0; K.way.value = v && way === 1 ? 1 : 0; after.visible = !!v; SG.way?.(v ? way : 2, !!v); before.traverse(m => {if (m !== before) m.visible = !v || !!m.userData.keep;});
   if (was !== K.on.value) {for (const c of city.chunks) if (c.terrain && Math.hypot(c.cx - FX, c.cz - FZ) < 400) {const l = c.lod; c.lod = -9; city.setTerrain(c, Math.max(0, l)); if (c.treeMode) {const m = c.treeMode; city.setTrees(c, 0); city.setTrees(c, m);}}}
   ctx.lights = v ? SG.lampsNew : []; city.buildLightmap({lamps: v ? [] : SG.lampsOld});}
 function setNight(n) {night = n; A.setTod(n ? 'night' : 'day');}

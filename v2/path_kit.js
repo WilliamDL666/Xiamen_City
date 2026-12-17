@@ -24,7 +24,7 @@ vec3 pkTac(vec3 c,float u,float v,float fu,float fv,float dots){          // 盲
 float pkN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(pkH(i),pkH(i+vec2(1,0)),f.x),mix(pkH(i+vec2(0,1)),pkH(i+vec2(1,1)),f.x),f.y);}
 vec3 pkStreet(float part,float u,float v,float hw,float fu,float fv,float tiny){
  if(part<4.5){                                       // 沥青：细颗粒、两条轮迹略深、贴路缘一道浅一点的排水边
-  vec3 c=vec3(.118,.126,.138)*mix(.9+.2*pkN(vec2(u,v)*.35),1.,.3);
+  vec3 c=vec3(.135,.133,.131)*mix(.9+.2*pkN(vec2(u,v)*.35),1.,.3);
   float f=max(fu,fv);c*=1.+(pkH(floor(vec2(u,v)/.022))-.5)*.34*(1.-smoothstep(.008,.03,f));
   float lane=abs(v)-1.72,t=abs(abs(lane)-.8);c*=1.-.13*(1.-smoothstep(.12,.42,t))*(.7+.3*pkN(vec2(u*.2,v)));
   c=mix(c,vec3(.185,.19,.195),pkSt(hw-.32,abs(v),fv)*.55);return c;}
