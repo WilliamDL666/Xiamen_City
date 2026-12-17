@@ -1,4 +1,6 @@
 import {zhongGrade,zhongBridges} from './zhongpark_plan.js?v=975';
+import {guardGL} from './gl_guard.js?v=975';
+import {pix} from './freepix.js?v=975';
 import {northGrade} from './northview_plan.js?v=975';
 import {dryAlley} from './harbour_plan.js?v=975';
 import {makeExpress} from './express.js?v=975';
@@ -62,6 +64,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 lookChunks(THREE, renderer);   // 地编 景色：雾曲线等着色器片段，要在任何材质编译前换
 $('#app').appendChild(renderer.domElement);
+const glGuard = window.__glGuard = guardGL(renderer, {save: () => {ctx.game?.save?.(); ctx.game?.advance?.(0);}});   // 地编 12-17：显卡掉线后存档、重新打开（gl_guard.js，?noglguard 关）；advance(0) 只把游戏时钟存下来
 const scene = new THREE.Scene();
 if (/[?&]tagsrc/.test(location.search)) {const add0 = scene.add.bind(scene); scene.add = (...os) => {const f = (new Error().stack.split(/\n/).slice(2).map(l => (l.match(/\/v2\/([\w-]+)\.js/) || [])[1]).find(Boolean)) || '?'; for (const o of os) if (o && !o.userData.src) o.userData.src = f; return add0(...os);};}   // 地编：?tagsrc 调试——记下每个顶层对象是哪个文件加的（tools/v2/check_drawcalls.js 按它分模块数绘制）
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, .25, 16000);
@@ -953,7 +956,7 @@ try {const {makeWarm} = await import('./warmup.js?v=975'), warmRT = new THREE.We
   w.addNear('周围', 400); await w.front(draw, 800);}} catch (e) {console.warn('预热', e);}
 prog(1, '');
 $('#load').style.opacity = 0;
-setTimeout(() => $('#load').remove(), 700);
+setTimeout(() => $('#load').remove(), 700); glGuard?.ready(); ctx.pix = pix;
 ctx.loadMs = [Math.round(performance.now())]; requestAnimationFrame(() => {frame(); renderer.getContext().finish(); ctx.loadMs.push(Math.round(performance.now()));});   // [加载完, 第一张画面出来]，量加载多等了多久用
 
 // ---------- 测试接口 ----------
