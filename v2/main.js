@@ -64,7 +64,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 lookChunks(THREE, renderer);   // 地编 景色：雾曲线等着色器片段，要在任何材质编译前换
 $('#app').appendChild(renderer.domElement);
-const glGuard = window.__glGuard = guardGL(renderer, {save: () => {ctx.game?.save?.(); ctx.game?.advance?.(0);}});   // 地编 12-17：显卡掉线后存档、重新打开（gl_guard.js，?noglguard 关）；advance(0) 只把游戏时钟存下来
+const glGuard = window.__glGuard = guardGL(renderer, {save: () => {ctx.teleportFix?.remember(); ctx.game?.save?.(); ctx.game?.advance?.(0);}});   // 地编 12-17：显卡掉线后存档、重新打开（gl_guard.js，?noglguard 关）；advance(0) 只把游戏时钟存下来
 const scene = new THREE.Scene();
 if (/[?&]tagsrc/.test(location.search)) {const add0 = scene.add.bind(scene); scene.add = (...os) => {const f = (new Error().stack.split(/\n/).slice(2).map(l => (l.match(/\/v2\/([\w-]+)\.js/) || [])[1]).find(Boolean)) || '?'; for (const o of os) if (o && !o.userData.src) o.userData.src = f; return add0(...os);};}   // 地编：?tagsrc 调试——记下每个顶层对象是哪个文件加的（tools/v2/check_drawcalls.js 按它分模块数绘制）
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, .25, 16000);
