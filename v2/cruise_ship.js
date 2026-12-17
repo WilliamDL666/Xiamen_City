@@ -4,6 +4,8 @@
 // 由 cruise.js 加载（网址不带 ?oldship 时）：摆在 W.lmk.cruise 的位置和朝向（和旧的简化邮轮一样）、藏掉旧船；甲板能走、栏杆外挡人
 // 船的本地坐标 (X 船首, Y 船宽, Z 离水线) → 世界：x = c.x + X·cos f − Y·sin f... 见 S2W（和 cruise.js 的 SPw(a, b) 一致：a = X，b = −Y）
 // 交互物件（泳池、按摩池、躺椅、吧台、吧凳、望远镜、船首）的世界坐标：ctx.cruiseShip.ia[名字] = [x, y, z, 朝向]，玩法设计接着做
+import {classicBay} from './bay_fittings.js?v=974';
+import {trimShip} from './cruise_exterior.js?v=974';
 import {makeCruiseInterior} from './cruise_interior.js?v=974';
 
 export function makeCruiseShip(ctx, ship) {
@@ -57,6 +59,7 @@ export function makeCruiseShip(ctx, ship) {
     const cf = Math.cos(f), sf = Math.sin(f);   // 停在码头时的朝向（开船以后 cruise_ride.js 每帧重算 ia）
     for (const [k, [X, Y, Z, phi]] of Object.entries(D.ia)) {const [x, z] = S2W(X, Y), c = Math.cos(phi), s = Math.sin(phi), dx = c * cf - s * sf, dz = -c * sf - s * cf;
       out.ia[k] = [+x.toFixed(2), +Z.toFixed(2), +z.toFixed(2), +Math.atan2(dx, dz).toFixed(3)];}
+    if(!classicBay)trimShip(ctx,m);
     out.decks = DK; out.stairs = ST; out.model = m; out.D = D; out.ship = ship; out.heights = heights; out.ready = true;
     console.log(`邮轮「鼓浪屿号」：${D.tris} 面，甲板 ${DK.length} 块、楼梯 ${ST.length} 段、交互点 ${Object.keys(D.ia).length} 个`);
   }).catch(e => console.error('邮轮模型', e));
