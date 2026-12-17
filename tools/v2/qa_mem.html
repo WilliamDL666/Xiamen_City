@@ -1,0 +1,38 @@
+<!doctype html><meta charset="utf-8"><title>量内存（地编）</title>
+<!-- 用法：http://qa58.localhost:8765/tools/v2/qa_mem.html?notitle&money=normal&stamina=normal&gigdbg&r=9
+     先装记账本，再把游戏页原样载进来。进游戏后在控制台 MEMQ() 看结果：谁申请的、现在还活着多少。只给测试用，游戏页不引用它。 -->
+<script id="记账">
+(() => {
+  // 记 64 KB 以上的数组、所有画布、所有解开的图；只留弱引用，不影响回收
+  const L = [], stack = () => {const s = (new Error().stack || '').split('\n').slice(2).map(x => (x.match(/\/([\w.-]+\.js)(?:\?[^:]*)?:(\d+)/) || []).slice(1).join(':')).filter(Boolean); return s.slice(0, 6);};
+  const note = (kind, o, size) => {L.push({kind, r: new WeakRef(o), size, at: stack()});};
+  Error.stackTraceLimit = 14;
+  for (const k of ['Float32Array', 'Uint32Array', 'Uint16Array', 'Uint8Array', 'Float64Array', 'Int32Array', 'Uint8ClampedArray', 'Int16Array', 'Int8Array']) {
+    const O = window[k]; window[k] = new Proxy(O, {construct(t, a, n) {const x = Reflect.construct(t, a, n === window[k] ? t : n); if (x.byteLength > 65536 && !(a[0] instanceof ArrayBuffer)) note('数组', x.buffer, x.byteLength); return x;}});
+  }
+  const sl = ArrayBuffer.prototype.slice; ArrayBuffer.prototype.slice = function (...a) {const b = sl.apply(this, a); if (b.byteLength > 65536) note('数组', b, b.byteLength); return b;};
+  const ab = Response.prototype.arrayBuffer; Response.prototype.arrayBuffer = function () {return ab.call(this).then(b => {if (b.byteLength > 65536) L.push({kind: '下载的原始文件', r: new WeakRef(b), size: b.byteLength, at: [this.url.replace(/.*\/|\?.*/g, '')]}); return b;});};
+  const ce = document.createElement; Document.prototype.createElement = function (n, ...a) {const e = ce.call(this, n, ...a); if (String(n).toLowerCase() === 'canvas') note('画布', e, 0); return e;};
+  const ib = window.createImageBitmap; window.createImageBitmap = (...a) => {const at = stack(); return ib.apply(window, a).then(b => {L.push({kind: '解开的图', r: new WeakRef(b), size: b.width * b.height * 4, at}); return b;});};
+  // 按「哪个文件哪一行」合计；helper：跳过公共的小工具，往上找真正要用它的那一行
+  const HELP = /^(main\.js:7\d|three|BufferGeometryUtils|GLTFLoader|\d|qa_)/;
+  window.MEMQ = (top = 25) => {
+    const C = window.__v2 && __v2.ctx, R = C && C.renderer, by = {}, sum = {}, dead = {}, MB = x => +(x / 1e6).toFixed(1);
+    for (const q of L) {const o = q.r.deref(); if (!o) {dead[q.kind] = (dead[q.kind] || 0) + q.size; continue;} const s = q.kind === '画布' ? o.width * o.height * 4 : q.kind === '解开的图' ? o.width * o.height * 4 : q.size;
+      sum[q.kind] = (sum[q.kind] || 0) + s; const at = q.at.find(x => !HELP.test(x)) || q.at[0] || '?', k = q.kind + ' ' + at; (by[k] ||= [0, 0]); by[k][0] += s; by[k][1]++;}
+    // 场景里：哪些图已经传进显卡、哪些只占内存；按顶层对象的名字合计
+    const seen = new Set(), un = {}, inScene = new Set(); let up = 0, no = 0;
+    if (C) for (const t of C.scene.children) {let nm = t.userData.mark || t.userData.tripo || t.name; t.traverse(o => {if (!nm && o.name) nm = o.name; if (o.geometry) for (const a of [...Object.values(o.geometry.attributes), o.geometry.index]) {const b = a && (a.array || a.data?.array); if (b) inScene.add(b.buffer);}
+      for (const m of [].concat(o.material || [])) for (const k in m) {const x = m[k], d = x && x.isTexture && x.source.data; if (!d || !d.width || seen.has(x.source)) continue; seen.add(x.source); const s = d.width * d.height * 4; if (R.properties.get(x).__webglTexture) up += s; else {no += s; const key = (nm || t.type) + ' · ' + d.constructor.name; un[key] = (un[key] || 0) + s;}}});}
+    let out = 0; const oy = {}; for (const q of L) {const o = q.r.deref(); if (!o || !/数组|原始/.test(q.kind) || inScene.has(o)) continue; out += q.size; const k = q.at.find(x => !HELP.test(x)) || q.at[0] || '?'; oy[k] = (oy[k] || 0) + q.size;}
+    const T = (o, n) => Object.entries(o).sort((a, b) => (b[1][0] ?? b[1]) - (a[1][0] ?? a[1])).slice(0, n).map(([k, v]) => k + ' ' + (Array.isArray(v) ? MB(v[0]) + 'MB×' + v[1] : MB(v) + 'MB'));
+    return {脚本内存: MB(performance.memory.usedJSHeapSize), 活着合计: Object.fromEntries(Object.entries(sum).map(([k, v]) => [k, MB(v)])), 已回收: Object.fromEntries(Object.entries(dead).map(([k, v]) => [k, MB(v)])), 大户: T(by, top), 不在场景里的数组: [MB(out), T(oy, top)], 图已传: MB(up), 图没传: MB(no), 没传的: T(un, top)};
+  };
+})();
+</script>
+<script>
+fetch('/v2/index.html', {cache: 'no-store'}).then(r => r.text()).then(t => {
+  const head = '<base href="/v2/"><script>' + document.getElementById('记账').textContent + '<\/script>';
+  document.open(); document.write(t.replace(/<head[^>]*>|<meta charset[^>]*>/i, m => m + head)); document.close();
+});
+</script>
