@@ -472,6 +472,7 @@ export function makeIdCard(ctx) {
       if (C.sig !== sig()) {C.stale = true; save(); setTimeout(() => toast('形象换了', '手机「证件」App 里可以重新拍证件照'), 2600);}
     });
     ctx.on('profile', () => {thumb = null;});
+    ctx.on('contact_done', d => {if (!d?.credit) return; C.log.unshift({id: d.id, n: d.n, c: d.credit, d: gameDay(), t: today()}); if (C.log.length > 30) C.log.length = 30; save(); if (vw) redraw();});   // 会找你的人
     ctx.on('taskpoint_done', d => {   // 居民信用分加分记录（分数本身 taskpoints.js 存 xm.credit）
       const c = +(d && d.credit) || 0; if (!c) return;
       const P = ctx.taskpoints && ctx.taskpoints.list ? ctx.taskpoints.list.find(p => p.id === d.id) : null;

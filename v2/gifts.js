@@ -137,5 +137,7 @@ export async function makeGifts(ctx) {
     return o;
   }
   console.log('送手信：熟人 ' + NPC.filter(o => o.av).map(o => o.n).join('、'));
-  return ctx.gifts = {NPC, favor, paid, ticketDeal, give: (id, k) => {const o = NPC.find(q => q.id === id); return o ? give(o, k) : false;}, state: () => JSON.parse(JSON.stringify(S)), open: id => {const o = NPC.find(q => q.id === id); if (o) openMenu(o);}, close: closeMenu};
+  // 帮熟人做完一件事（contacts.js）：多一颗心
+  function warm(id) {const o = NPC.find(q => q.id === id), f0 = favor(id); if (!o || f0 >= MAXF) return; S.f[id] = f0 + 1; save(); o.draw?.(); if (S.f[id] >= MAXF) setTimeout(() => {toast(`和${o.n}成了熟人！`, `「${o.perkLine}」 · ${o.perk}`); ctx.emit && ctx.emit('favor_max', id);}, 3200);}
+  return ctx.gifts = {NPC, favor, paid, warm, ticketDeal, give: (id, k) => {const o = NPC.find(q => q.id === id); return o ? give(o, k) : false;}, state: () => JSON.parse(JSON.stringify(S)), open: id => {const o = NPC.find(q => q.id === id); if (o) openMenu(o);}, close: closeMenu};
 }

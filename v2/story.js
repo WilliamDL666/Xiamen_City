@@ -23,12 +23,12 @@ const CAST = {
   me: {a: '我', c: '#ff7a45'}, lin: {art: 'ferry', a: '林', c: '#16a6a0'}, qin: {art: 'qin', a: '琴', c: '#c8553d'}, chen: {art: 'chen', a: '陈', c: '#2f8fe0', look: {shirt: '#3d6f9f', pants: '#2f3440', hair: '#2a2420'}},
   cai: {art: 'cai', a: '财', c: '#6f8a5a', look: {shirt: '#6f8a5a', pants: '#3a3a3a', hairStyle: 'elder', hair: '#cfcfcf', age: 'elder'}, at: [-2056, -1986]},
   hai: {art: 'hai', a: '海', c: '#3f6f9f', look: {shirt: '#35597c', pants: '#4a4436', hairStyle: 'elder', hair: '#e2e2de', age: 'elder'}, at: '沙坡尾'},
-  min: {art: 'min', a: '敏', c: '#d9785f', look: {shirt: '#f0d9b0', pants: '#39506a', hair: '#3a241c'}, at: '沙坡尾', off: [7, 5]},
-  zhou: {art: 'zhou', a: '周', c: '#8a5fa8', look: {shirt: '#8a5fa8', pants: '#2c2c34', hair: '#231a18'}}, shen: {art: 'shen', a: '沈', c: '#7a6a52', look: {shirt: '#5b5348', pants: '#33302c', hairStyle: 'elder', hair: '#b9b6b0', age: 'elder'}},
+  min: {art: 'min', a: '敏', c: '#d9785f', look: {shirt: '#f0d9b0', pants: '#39506a', hair: '#3a241c'}, at: [-739.3, 211.2]},
+  zhou: {art: 'zhou', a: '周', c: '#8a5fa8', look: {shirt: '#8a5fa8', pants: '#2c2c34', hair: '#231a18'}, at: [3186, -6676]}, shen: {art: 'shen', a: '沈', c: '#7a6a52', look: {shirt: '#5b5348', pants: '#33302c', hairStyle: 'elder', hair: '#b9b6b0', age: 'elder'}},
 };
 // 还没开放的：底栏按钮和手机图标先不显示（快捷键照样能用）。键是 story.json 的 unlock
 const LOCK = {
-  map_lines: ['#bar [data-m=fly]'], bike: ['#bar [data-m=bike]', 'job'], drive: ['#bar [data-m=drive]'], garage: ['#bar [data-gar]', 'garage'], play: ['#bar [data-qs]', '#bar [data-play]', '#bar [data-moves]', '#bar .tod', '#bar .sep', 'play', 'links'],
+  map_lines: ['#bar [data-m=fly]'], bike: ['#bar [data-m=bike]', 'job'], drive: ['#bar [data-m=drive]'], garage: ['#bar [data-gar]', 'garage'], play: ['#bar [data-qs]', '#bar [data-play]', '#bar [data-moves]', '#bar .tod', '#bar .sep', 'play'],
   camera: ['photos'], work: ['work'], sport: ['sport'], shop: ['eshop'], home: ['homes', 'decor'], metro: ['metro'], trade: ['trade'], news: ['news'], biz: ['biz']};
 const KIND = {eat: 'eat', taxi_done: 'taxi', food_done: 'food', ferry: 'ferry', vehicle_buy: 'vehicle_buy'};   // 手机任务页、教学提示认得的老目标名
 
@@ -176,16 +176,17 @@ body.xdrive #stSkip{bottom:172px!important}#stSkip{position:fixed;right:18px;bot
     const c = CAST[k], b = c && (Array.isArray(c.at) ? {x: c.at[0], z: c.at[1]} : c.at && ui.placeOf(c.at)); return b ? {x: b.x + (c.off?.[0] || 0), z: b.z + (c.off?.[1] || 0), n: who(k).n, base: true} : null;
   }
   // 自己摆的人：走到 120 米内才摆，走远了收掉
-  const TOY = makeToy(THREE), extras = new Map();
+  const TOY = makeToy(THREE), extras = new Map(), stands = new Set();   // stands：会找你的人（contacts.js）要常站着的
   const free = (x, z) => {for (let r = 0; r < 18; r++) for (let a = 0; a < 12; a++) {const px = x + Math.cos(a / 6 * Math.PI) * r, pz = z + Math.sin(a / 6 * Math.PI) * r, g = ctx.ground(px, pz); if (g > .3 && !(ctx.blocked && ctx.blocked(px, pz, g + .5))) return [px, pz]; if (!r) break;} return [x, z];};
   function put(k, x, z, yaw = 0) {
-    const [px, pz] = free(x, z), y = ctx.ground(px, pz), av = TOY.chibi(CAST[k]?.look || {}); av.name = 'story_' + k; av.position.set(px, y, pz); av.rotation.y = yaw; av.traverse(m => {if (m.isMesh) m.castShadow = true;}); scene.add(av);
+    drop(k); const [px, pz] = free(x, z), y = ctx.ground(px, pz), av = TOY.chibi(CAST[k]?.look || {}); av.name = 'story_' + k; av.position.set(px, y, pz); av.rotation.y = yaw; av.traverse(m => {if (m.isMesh) m.castShadow = true;}); scene.add(av);
     const o = {x: px, z: pz, y, n: who(k).n, av, k}; extras.set(k, o); return o;
   }
   function drop(k) {const o = extras.get(k); if (o) {scene.remove(o.av); extras.delete(k);}}
   function tendPeople() {
     const s = core.cur(), P = me(), need = new Set(); const g = s && core.leaf(s);
     if (g?.k === 'talk' && P) {const p = person(g.who); if (p && Math.hypot(P.x - p.x, P.z - p.z) < 120 && CAST[g.who]?.look && (p.base || p.av || p.shown === false)) {need.add(g.who); if (!extras.has(g.who)) put(g.who, p.x, p.z, Math.atan2(P.x - p.x, P.z - p.z));}}
+    if (P && !scening) for (const k of stands) {const c = CAST[k]; if (!c?.look || !Array.isArray(c.at) || Math.hypot(P.x - c.at[0], P.z - c.at[1]) > 120) continue; need.add(k); if (!extras.has(k)) put(k, c.at[0], c.at[1], Math.atan2(P.x - c.at[0], P.z - c.at[1]));}
     for (const [k, o] of extras) {if (o.keep || need.has(k)) {if (o.av.parent !== scene) scene.add(o.av); continue;} if (!P || Math.hypot(P.x - o.x, P.z - o.z) > 45) drop(k);}
   }
   function target(s = core.cur()) {
@@ -293,7 +294,9 @@ body.xdrive #stSkip{bottom:172px!important}#stSkip{position:fixed;right:18px;bot
   // 进游戏先说一句现在该做什么（开始界面收起以后）；老玩家先把做过的过掉
   if (!core.settle()?.length && core.cur()) {const s = core.cur(); if (s.id === 'c1a' && !raw) queue.push({kind: 'banner', k: s.ch, t: DATA.chapters[0].line, x: '明信片 · ' + DATA.chapters[0].card}); intro(s);}
   typhoon(core.cur()); setInterval(() => typhoon(core.cur()), 5000);   // 没有「过了一天」的消息，隔几秒看一眼
+  import('./contacts.js?v=975').then(m => m.startContacts(ctx)).catch(e => console.warn('联系人没加载', e));   // 会找你的人
   return ctx.story = {
+    art: k => artOf(CAST[k] || CAST.me), tint: k => CAST[k]?.c, stand: (k, on) => {if (on) stands.add(k); else stands.delete(k);}, face: k => {const o = extras.get(k), P = me(); if (o && P) o.av.rotation.y = Math.atan2(P.x - o.x, P.z - o.z);},
     core, data: DATA, legacy, album, target, nextText, say, showAll, where: person, SC, who,
     cur: () => core.cur(), replay: id => {const d = SC.ends[id]; if (d) d.play();}, runScene: id => runScene(id, core.cur() || core.steps[0]),
     ending: () => core.ending(), title: () => core.S.fin ? core.ending().n : '',
