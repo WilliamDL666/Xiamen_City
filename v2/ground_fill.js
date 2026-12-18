@@ -81,8 +81,23 @@ function scatter(ctx, P) {
   const ims = [[tuftGeo(THREE), tuftMat(ctx)], [tuftGeo(THREE, true), tuftMat(ctx)], [shrubGeo(THREE, 13), leafMat(ctx, {color: '#4a8a3a', bloom: ['#ffd0e0', .1]})]].map(([g, m], k) => {const im = new THREE.InstancedMesh(g, m, N[k]); im.count = 0; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = true; im.name = ['院子草丛', '院子小花', '院子灌木'][k]; scene.add(im); return im;});
   const o = new THREE.Object3D(), col = new THREE.Color(), PET = ['#ffffff', '#ffe27a', '#ff9fc0'];
   const S = {dirty: true, x: 1e9, z: 1e9, t: 0};
-  (ctx.onFrame ||= []).push(dt => {S.t -= dt; if (S.t > 0) return; S.t = .4; const c = ctx.camera.position; if (!S.dirty && Math.hypot(c.x - S.x, c.z - S.z) < 8) return; S.dirty = false; S.x = c.x; S.z = c.z; build(c);});
-  function pts(k) {   // 一块地块里的点：[x, z, 大小, 种类 0 草 1 花 2 灌木]
+  // 地编 12-18（总策划：移动时卡）：一块地块的点要算几十毫秒，改成分帧算：每帧最多花 2.5 毫秒，镜头 RS+120 米内没算的块按远近排队先算好，算完再重排实例。?oldfillsync 退回一次算完
+  const SYNC = /[?&]oldfillsync\b/.test(location.search), pend = new Map(), PRE = RS + 120;
+  (ctx.onFrame ||= []).push(dt => {
+    const c = ctx.camera.position;
+    if (!SYNC) {
+      const i0 = Math.floor((c.x - PRE) / CH), i1 = Math.floor((c.x + PRE) / CH), j0 = Math.floor((c.z - PRE) / CH), j1 = Math.floor((c.z + PRE) / CH);
+      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {const k = i + '_' + j; if (P.has(k) && !cache.has(k) && !pend.has(k)) pend.set(k, ptsGen(k));}
+      const t0 = performance.now();
+      while (pend.size && performance.now() - t0 < 2.5) {
+        let bk = null, bd = 1e18; for (const k of pend.keys()) {const [i, j] = k.split('_').map(Number), d = ((i + .5) * CH - c.x) ** 2 + ((j + .5) * CH - c.z) ** 2; if (d < bd) {bd = d; bk = k;}}
+        if (bd > (PRE + CH) ** 2) {pend.delete(bk); continue;}   // 镜头走远了，不算了
+        if (pend.get(bk).next().done) {pend.delete(bk); S.dirty = true;}
+      }
+    }
+    S.t -= dt; if (S.t > 0) return; S.t = .4; if (!S.dirty && Math.hypot(c.x - S.x, c.z - S.z) < 8) return; S.dirty = false; S.x = c.x; S.z = c.z; build(c);});
+  function pts(k) {const g = ptsGen(k); let r; do r = g.next(); while (!r.done); return r.value;}
+  function* ptsGen(k) {   // 一块地块里的点：[x, z, 大小, 种类 0 草 1 花 2 灌木]；每算一行、一圈让一次，分帧用
     if (cache.has(k)) {const v = cache.get(k); cache.delete(k); cache.set(k, v); return v;}
     const d = P.get(k), [i, j] = k.split('_').map(Number), x0 = i * CH, z0 = j * CH, A = [], B = [], out = [];
     const add = (L, polys) => {for (const p of polys || []) for (const r of p) if (r.length > 2) L.push(r);};
@@ -97,17 +112,18 @@ function scatter(ctx, P) {
       for (let n = 0; n + 1 < a.length; n += 2) for (let x = Math.max(a[n], x0) + R() * 1.1; x < Math.min(a[n + 1], x0 + CH); x += .8) {
         let h = 0; for (const v of b) if (v < x) h++; if (h & 1) continue;
         const c = blob(x, z); if (R() > .06 + .7 * Math.max(0, c)) continue;
-        const X = x + (R() - .5) * .7, Z = z + (R() - .5) * .7; if (nearTree(X, Z, .5)) continue; out.push(X, Z, 1 + R() * .9, R() < .07 ? 1 : 0);}}
+        const X = x + (R() - .5) * .7, Z = z + (R() - .5) * .7; if (nearTree(X, Z, .5)) continue; out.push(X, Z, 1 + R() * .9, R() < .07 ? 1 : 0);}
+      yield;}
     // 灌木：沿草地边往里 1.2 米，一丛一丛，中间空开
     for (const r of A) {let L = 0; for (let n = 0; n + 1 < r.length + 1; n++) {const a = r[n], b = r[(n + 1) % r.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .1) continue; const tx = (b[0] - a[0]) / l, tz = (b[1] - a[1]) / l;
       for (let u = (2.3 - L % 2.3); u < l; u += 2.3) {const x = a[0] + tx * u, z = a[1] + tz * u; if (x < x0 || x >= x0 + CH || z < z0 || z >= z0 + CH || blob(x * 1.7, z * 1.7) < .15) continue;
         for (const sd of [1, -1]) {const X = x - tz * 1.2 * sd, Z = z + tx * 1.2 * sd; if (inside(A, X, Z) && !inside(B, X, Z) && !inside(B, X - tz * .6 * sd, Z + tx * .6 * sd) && !nearTree(X, Z, 2.2)) {out.push(X, Z, .6 + R() * .4, 2); break;}}}
-      L += l;}}
+      L += l;} yield;}
     const v = Float32Array.from(out); cache.set(k, v); if (cache.size > 20) cache.delete(cache.keys().next().value); return v;
   }
   function build(c) {
     const n = [0, 0, 0], i0 = Math.floor((c.x - RS) / CH), i1 = Math.floor((c.x + RS) / CH), j0 = Math.floor((c.z - RS) / CH), j1 = Math.floor((c.z + RS) / CH);
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {const k = i + '_' + j; if (!P.has(k)) continue; const v = pts(k);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {const k = i + '_' + j; if (!P.has(k)) continue; if (!SYNC && !cache.has(k)) {S.dirty = true; continue;} const v = pts(k);
       for (let q = 0; q < v.length; q += 4) {const x = v[q], z = v[q + 1], t = v[q + 3], d2 = (x - c.x) ** 2 + (z - c.z) ** 2; if (d2 > (t === 2 ? RS * RS : RT * RT) || n[t] >= N[t]) continue;
         const sc = v[q + 2]; o.position.set(x, ground(x, z) - (t === 2 ? .05 : 0), z); o.rotation.set(0, (x * 13 + z * 7) % 6.28, 0); o.scale.set(sc, t === 2 ? sc * (.8 + (x * 7 % 1) * .4) : sc, sc); o.updateMatrix(); ims[t].setMatrixAt(n[t], o.matrix);
         if (t === 0) {const b = .8 + ((x * 3.7 + z * 1.3) % 1) * .38; ims[0].setColorAt(n[0], col.setRGB(b, b, b));} else if (t === 1) ims[1].setColorAt(n[1], col.set(PET[(x * 5 | 0) % 3 & 3] || PET[0]));
