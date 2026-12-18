@@ -75,9 +75,11 @@ export async function makeXmMarks(ctx) {
       const me = new THREE.Mesh(mg, mat); me.castShadow = false; me.receiveShadow = true; me.userData.farProxy = true; far.add(me);}
     return far;};
   const farReg = o => {if (o) FARL.push(o);};
+  // 地编 12-18（总策划：逻辑降频）：远景替身一帧只现做一栋，还有没做的就隔 0.05 秒接着做，不再一帧做两栋。?oldxmfar 退回
+  const OLDXF = /[?&]oldxmfar\b/.test(location.search);
   (ctx.onFrame = ctx.onFrame || []).push(dt => {farT -= dt || 0; if (farT > 0) return; farT = .5; const P = ctx.camera && ctx.camera.position; if (!P) return; let built = 0;
     for (const o of FARL) {if (!o.parent) continue; const far = o.position.distanceTo(P) > FAR_D; if (o.userData.__far === far) continue;
-      if (far && !o.userData.__farG) {if (built++ >= 2) continue; for (const c of o.children) {c.userData.__det = true; c.userData.__vis0 = c.visible;} const g = farOf(o); o.add(g); o.userData.__farG = g;}   // 一次最多现做两栋；__vis0 记下原来藏没藏（生图建模 12-03：帝景苑最高那栋的 dj_ph_* 是故意藏掉的，回到近处不能再打开，不然大平层窗外被模型玻璃挡住）
+      if (far && !o.userData.__farG) {if (built++ >= (OLDXF ? 2 : 1)) {if (!OLDXF) farT = .05; continue;} for (const c of o.children) {c.userData.__det = true; c.userData.__vis0 = c.visible;} const g = farOf(o); o.add(g); o.userData.__farG = g;}   // 一次最多现做两栋；__vis0 记下原来藏没藏（生图建模 12-03：帝景苑最高那栋的 dj_ph_* 是故意藏掉的，回到近处不能再打开，不然大平层窗外被模型玻璃挡住）
       o.userData.__far = far; for (const c of o.children) {if (c === o.userData.__farG) c.visible = far; else if (c.userData.__det) c.visible = !far && c.userData.__vis0 !== false;}}});
   const loadBld = n => cache['bld:' + n] || (cache['bld:' + n] = GL.loadAsync(`../assets/bld/${n}.glb?v=985`).then(g => {prepBld(g.scene); return g.scene;}));
   const bldJson = n => fetch(`../assets/bld/${n}.json?v=985`).then(r => r.json());

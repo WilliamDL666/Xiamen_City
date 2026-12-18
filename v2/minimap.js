@@ -16,7 +16,7 @@ const ENT_SHOW = ENTRANCES.filter(e => e.kind !== 'lift').map(e => {
   return {e, x: e.door[0], z: e.door[1], ic: ENT_IC[e.kind === 'board' ? e.scene : 'door'] || ENT_IC.door, sub: sub.join('、')};
 });
 export async function makeMinimap(ctx) {
-  const {W} = ctx;
+  const {W} = ctx; let pxM = .5, pxR = 100; const OLDMINI = /[?&]oldmini\b/.test(location.search);
   const D = await (await fetch('data/map.json', {cache: 'no-cache'})).json();
   if (W.goneRoad) D.roads = D.roads.filter(r => !W.goneRoad(r[1]));   // 删掉的空中自行车道（bikeway_gone.js）
   linkMap(D);
@@ -357,6 +357,7 @@ export async function makeMinimap(ctx) {
     // 比例：米/像素。步行近、开车随速度拉远、俯瞰按高度
     const mcss = mode === 'walk' ? .55 : mode === 'drive' ? .8 + speed * .05 : Math.min(8, Math.max(1, height / 180));
     const rot = mode === 'fly' ? 0 : heading - Math.PI;   // 朝前的方向放到上面
+    pxM = mcss / dpr; pxR = Math.max(Wc, Hc) / 2;   // 地编 12-18：一个像素多少米、转头一弧度边上挪几个像素（update 里判断「有没有动 1 像素」用）
     const ox = Wc / 2, oy = mode === 'drive' ? Hc * .66 : Hc / 2;
     render(g, Wc, Hc, {cx: x, cz: z, mpp: mcss / dpr, rot, ox, oy}, dpr, {me: {x, z, h: heading}, maxLab: 8, maxRoad: 6, rkCap: 2});
     north.style.transform = `rotate(${rot}rad)`;
@@ -594,9 +595,9 @@ export async function makeMinimap(ctx) {
     update(dt, x, z, heading, mode, speed, height) {
       me.x = x; me.z = z; me.h = heading; lastMode = mode;
       if (B.on) {drawBig(dt); return;}
-      t -= dt; stillT -= dt; if (t > 0) return; t = .08;
+      t -= dt; stillT -= dt; if (t > 0) return; t = OLDMINI ? .08 : .1;   // 地编 12-18：每秒 10 次就够；下面挪动、转头不到 1 像素也算没动（?oldmini 退回）
       // 站着没动、没转头：半秒重画一次就够（上面的公交、任务点还会变）
-      const key = [x.toFixed(1), z.toFixed(1), heading.toFixed(2), mode, speed.toFixed(1), Math.round(height), ctx.nav?.route?.length || 0, ctx.mapMarks?.length || 0].join(); if (key === still && stillT > 0 && !ctx._old4) return; still = key; stillT = .5;
+      const key = OLDMINI ? [x.toFixed(1), z.toFixed(1), heading.toFixed(2), mode, speed.toFixed(1), Math.round(height), ctx.nav?.route?.length || 0, ctx.mapMarks?.length || 0].join() : [Math.round(x / pxM), Math.round(z / pxM), Math.round(heading * pxR), mode, Math.round(speed), Math.round(height), ctx.nav?.route?.length || 0, ctx.mapMarks?.length || 0].join(); if (key === still && stillT > 0 && !ctx._old4) return; still = key; stillT = .5;
       drawSmall(x, z, heading, mode, speed, height);
     },
   };

@@ -108,8 +108,30 @@ export function makeFarCull(THREE, scene, camera, {ratio = .03, minD = 800, ever
   // 包围盒缓存；对象自己挪了位置（玩家的车被叫到身边、上车传送、游船）马上重算，不等轮流刷新——以前玩家的车会拿着旧位置的盒子被藏好几秒
   const calc = o => {const b = new THREE.Box3().setFromObject(o); b.__p = o.position.clone(); BOX.set(o, b); return b;};
   const boxOf = o => {const b = BOX.get(o); return !b || b.__p.distanceToSquared(o.position) > 4 ? calc(o) : b;};
+  // 地编 12-18（总策划：逻辑降频）：镜头挪动不到 2 米就跳过这一轮（最多跳 3 秒，会动的东西照样跟上）；一轮分 8 帧做完，不再半秒一下全做。?oldfarcull 退回
+  const OLDFC = /[?&]oldfarcull\b/.test(location.search), lastP = new THREE.Vector3(1e9, 0, 0); let ci = -1, per = 0, since = 0;
+  function one(o, P) {
+        if (skip(o)) return;
+        const b = boxOf(o); if (b.isEmpty()) return;
+        const s = Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z);
+        const d = Math.hypot(Math.max(b.min.x - P.x, 0, P.x - b.max.x), Math.max(b.min.y - P.y, 0, P.y - b.max.y), Math.max(b.min.z - P.z, 0, P.z - b.max.z));
+        const up = (b.max.y - b.min.y + s * Math.abs(P.y - (b.max.y + b.min.y) / 2) / (d || 1)) / (d || 1);
+        const cull = d > minD && (s / d < (o.userData.farRatio || (o.userData.farSoft ? .004 : ratio)) || (!o.userData.farSoft && up < .0013));
+        if (cull && !hid.has(o)) {setHidden(o, true); hid.add(o); if (isPure(o)) pure.add(o);}
+        else if (!cull && hid.has(o)) {setHidden(o, false); hid.delete(o); pure.delete(o);}
+  }
+  function tidy() {
+      for (const o of hid) if (o.parent !== scene) {setHidden(o, false); hid.delete(o); pure.delete(o);}
+      let k = 0; for (const o of hid) {if (k++ < pi) continue; if (k > pi + 60) break; if (isPure(o)) pure.add(o); else pure.delete(o);} pi = k > pi + 60 ? pi + 60 : 0;
+  }
   return {
     update(dt) {
+      if (!OLDFC) {const P = camera.position, ch = scene.children;
+        if (ci < 0) {t -= dt; if (t > 0) return; t = every; since += every; if (P.distanceToSquared(lastP) < 4 && since < 3) return; lastP.copy(P); since = 0; ci = 0; per = Math.ceil(ch.length / 8);}
+        for (let k = 0; k < refresh / 8 && ch.length; k++) {const o = ch[rr++ % ch.length]; if (!skip(o)) calc(o);}
+        const end = Math.min(ch.length, ci + per); for (; ci < end; ci++) one(ch[ci], P);
+        if (ci >= ch.length) {ci = -1; tidy();}
+        return;}
       t -= dt; if (t > 0) return; t = every;
       const P = camera.position, ch = scene.children;
       for (let k = 0; k < refresh && ch.length; k++) {const o = ch[rr++ % ch.length]; if (!skip(o)) calc(o);}   // 轮流重算包围盒（会动的对象，比如游船）

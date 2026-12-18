@@ -62,5 +62,15 @@ export function makeToyfy(THREE) {
     }
   }
   function apply(root) {root.traverse(o => {if (!o.material || o.isSprite) return; for (const m of [].concat(o.material)) one(m);});}
-  return {apply, one, done};
+  // 地编 12-18（总策划：逻辑降频）：不再每 2 秒把整个场景走一遍。场景里谁加了东西（add），就记下它所在的顶层那一组，下次只走这些；
+  // 换材质不经过 add，所以每 20 秒还是整场走一遍兜底。?oldtoyfy 退回每 2 秒整场
+  const dirty = new Set(); let full = 0, scn = null;
+  const O3 = THREE.Object3D.prototype, add0 = O3.add;
+  if (!O3.__toyAdd) {O3.__toyAdd = true; O3.add = function (...a) {const r = add0.apply(this, a); if (scn) {if (this === scn) for (const o of a) dirty.add(o); else {let p = this; while (p.parent && p.parent !== scn) p = p.parent; if (p.parent === scn) dirty.add(p);}} return r;};}
+  function tick(scene, dt) {   // 每 2 秒叫一次
+    if (/[?&]oldtoyfy\b/.test(location.search)) return apply(scene);
+    scn = scene; if ((full -= dt) <= 0) {full = 20; dirty.clear(); return apply(scene);}
+    for (const o of dirty) if (o.parent) apply(o); dirty.clear();
+  }
+  return {apply, one, done, tick};
 }

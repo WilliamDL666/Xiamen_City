@@ -855,7 +855,7 @@ function whereAmI(x, z) {
 
 // ---------- 玩具风：地标、街具这些写实材质统一成哑光糖果色（新加载进来的每 2 秒补一次） ----------
 const TF = makeToyfy(THREE); TF.apply(scene); let tfT = 2;
-ctx.onFrame = ctx.onFrame || []; ctx.onFrame.push(dt => {tfT -= dt; if (tfT < 0) {tfT = 2; TF.apply(scene);}});
+ctx.onFrame = ctx.onFrame || []; ctx.onFrame.push(dt => {tfT -= dt; if (tfT < 0) {tfT = 2; TF.tick(scene, 2);}});   // 地编 12-18：只处理新加的（toyfy.js）
 
 // ---------- 网约车、钱包、时间 ----------
 ctx.drive = drive; ctx.getMode = () => mode; ctx.toast = toast; ctx.whereAmI = whereAmI;
