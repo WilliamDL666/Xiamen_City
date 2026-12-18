@@ -1357,6 +1357,17 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   const chunks = W.chunks.map(([i, j, n]) => ({i, j, n, d: null, cx: i * CH + CH / 2, cz: j * CH + CH / 2, lod: -1, bldLod: 0, terrain: null, near: null, trees: null, treeMode: 0, loading: false}));
   const CK = new Map(chunks.map(c => [c.i + ',' + c.j, c]));
   const QS = new URLSearchParams(location.search), LOADR = 5200, NEARB = +QS.get('nearb') || 800, UNLOADR = 6500, MDLR = 520, XMAX = +QS.get('xmax') || 200, OLDLOAD = QS.has('oldload');   // XMAX：高空远圈里最多加载几块（地编 12-11，每块远景约 0.6～0.8 MB 几何体）   // MDLR：这个圈里的块套居民楼模型（resbld.js）
+  // 地编 12-18（总策划：避风坞水里种了 93 棵行道树）：树根落在水里的不种。水 = 根低于海面（海面 y=0，避风坞、海边），
+  // 或者落在这个分块自己画的湖面多边形里（buildWater 同一份 d.water，岸边铺装另算）且根低于湖面。行道树、公园树、空地补的树、远处合块的树都从 d.t 来，一起管。
+  // ctx.wetTree = {n, list:[[i,j,个数]], at(x,z,d)}；tools/v2/qa_wettree.js 全图扫。?oldwettree 退回
+  const WETTREE_OFF = /[?&]oldwettree\b/.test(location.search), WETT = ctx.wetTree = {n: 0, list: [], at: null};
+  const inRings = (rings, x, z) => {let ins = false; for (const r of rings) for (let k = 0, m = r.length - 1; k < r.length; m = k++) {const [xi, zi] = r[k], [xj, zj] = r[m]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) ins = !ins;} return ins;};
+  function wetAt(x, z, d) {
+    const g = ground(x, z); if (g < -.05) return 1;
+    for (const [lvl, r] of (d && d.water) || []) {const y = lvl < 3 ? Math.min(lvl, 1.4) : lvl; if (g < y - .2 && inRings(r, x, z)) return 2;}
+    return 0;
+  }
+  WETT.at = wetAt;
   let inflight = 0;
   async function fetchChunk(c) {
     if (c.d) return c.d;
@@ -1366,6 +1377,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       const d = await (await fetch(`data/c/${c.i}_${c.j}.json`, {cache: "no-cache"})).json();
       {const q = ctx.gnd && await ctx.gnd.load(c.i, c.j); if (q) {d.lawn = q.g; d.t = (d.t || []).concat(q.t); ctx.gnd.plant(c.i, c.j, d);}}   // 空地里该铺草的（ground_fill.js）
       ctx.alignRidge?.(d,c.i,c.j);
+      if (!WETTREE_OFF && d.t && d.t.length) {const n0 = d.t.length; d.t = d.t.filter(t => !wetAt(t[0], t[1], d)); const k = n0 - d.t.length; if (k) {WETT.n += k; WETT.list.push([c.i, c.j, k]);}}   // 地编 12-18：根落在水里的树不种
       c.d = d;
       d.b.forEach((b, k) => fixBld(b, c.i + '_' + c.j, k));   // 地编 12-11：楼高纠正（city_hfix.js），要在碰撞、体块之前
       if (d.b.some(b => b._del)) d.b = d.b.filter(b => !b._del);
