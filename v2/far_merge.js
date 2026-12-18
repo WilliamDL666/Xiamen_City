@@ -5,6 +5,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 export function makeFarMerge(ctx, {name, roots, near, far = 1e9, kind = () => ''}) {
   const {THREE: T, scene, camera} = ctx; if (!ctx.renderSkip) return null;
+  const OLD = /[?&]oldfarmerge\b/.test(location.search);
   const G = new T.Group(); G.name = name; G.visible = false; scene.add(G);
   const box = new T.Box3(), src = new Set(), done = new Set(); let L = null, st = -1, t = 2, jobs = null, on = false;
   const own = m => Object.hasOwn(m, 'onBeforeCompile'), noR = T.Object3D.prototype.onBeforeRender;
@@ -14,7 +15,11 @@ export function makeFarMerge(ctx, {name, roots, near, far = 1e9, kind = () => ''
   function plan() {   // 只并普通的、正常显示着的网格；带渲染回调的、骨骼的、成批的照旧自己画
     const K = new Map(); for (const r of L) {r.updateMatrixWorld(true); box.expandByObject(r); r.traverse(o => {if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.onBeforeRender !== noR || Object.keys(o.geometry.morphAttributes || {}).length || !shown(o)) return;
       const k = sig(o, r); (K.get(k) || K.set(k, []).get(k)).push(o);});}
-    return [...K.values()].filter(q => q.length > 1 || Array.isArray(q[0].material));
+    const out = [...K.values()].filter(q => q.length > 1 || Array.isArray(q[0].material));
+    if (OLD) return out;
+    // 地编 12-18（总策划：并一批一下 84 毫秒）：一组按顶点数切成小份（每份约 6 万个顶点以内），一帧只并一份；切出来只剩一件的普通网格不用并
+    const cut = []; for (const q of out) {let cur = [], n = 0; for (const o of q) {const c = o.geometry.attributes.position?.count || 0; if (cur.length && n + c > 60000) {cut.push(cur); cur = []; n = 0;} cur.push(o); n += c;} if (cur.length) cut.push(cur);}
+    return cut.filter(q => q.length > 1 || Array.isArray(q[0].material));
   }
   function bake(o) {const a = o.geometry, g = a.clone(); if ([].concat(o.material)[0].userData.galleryLight) {const p = a.attributes.position, s = new Float32Array(p.count * 4); for (let i = 0; i < p.count; i++) {s[i * 4] = p.getX(i); s[i * 4 + 1] = p.getY(i); s[i * 4 + 2] = p.getZ(i); s[i * 4 + 3] = 2;} g.setAttribute('srcPos', new T.BufferAttribute(s, 4));}
     return g.applyMatrix4(o.matrixWorld);}
@@ -33,7 +38,7 @@ export function makeFarMerge(ctx, {name, roots, near, far = 1e9, kind = () => ''
   (ctx.onFrame = ctx.onFrame || []).push(dt => {if ((t -= dt || 0) > 0) return;
     if (st === -1) {t = 2; L = roots(); if (L && L.length) {st = 0; t = 15;} return;}   // 东西摆好以后再等十五秒，让后加的先弄完
     if (st === 0) {box.makeEmpty(); for (const r of L) box.expandByObject(r); if (dist() < near) {t = 3; return;} jobs = plan(); st = 1; t = .3; return;}   // 人在跟前时有的东西是藏着的，走远了再并
-    if (st === 1) {const g = jobs.pop(); t = .12; if (g) {if (join(g)) g.forEach(o => src.add(o)); else console.warn(name, '这组没并成', g.length);}   // 一次并一种，不卡
+    if (st === 1) {const g = jobs.pop(); t = OLD ? .12 : 0; if (g) {if (join(g)) g.forEach(o => src.add(o)); else console.warn(name, '这组没并成', g.length);}   // 一次并一种，不卡
       if (!jobs.length) {st = 2; sortOut();}
       return;}
     t = .25; if (count() !== kids) sortOut(); const d = dist(); on = d > near && d < far; if (G.visible !== on) G.visible = on;});
