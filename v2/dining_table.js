@@ -1,4 +1,4 @@
-import {sculpt,portion,wares,accents,textureTable,broth,jade,china,ink,gold} from './dining_models.js?v=982';
+import {sculpt,portion,wares,accents,textureTable,broth,jade,china,ink,gold} from './dining_models.js?v=983';
 const TAU=2*Math.PI;
 export function setTable(T,type,name){
   const scene=new T.Scene(),cam=new T.OrthographicCamera(-3.3,3.3,2,-2,.1,50);

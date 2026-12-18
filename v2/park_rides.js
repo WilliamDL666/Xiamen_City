@@ -1,14 +1,14 @@
-import {sprint} from './park_sprint.js?v=982';
-import {refreshed} from './park_tide.js?v=982';
+import {sprint} from './park_sprint.js?v=983';
+import {refreshed} from './park_tide.js?v=983';
 // 模型与乘员共享轨迹。只驱动玩家所在设备，不创建第二个渲染循环。
-import {backstage} from './park_details.js?v=982';
-import {fitout} from './arcade_kit.js?v=982';
-import {spire,pagoda} from './park.js?v=982';
-import {parkLand} from './park_land.js?v=982';
-import {ease,trackMotion} from './park_motion.js?v=982';
-import {storyOf,performance as indoorRide} from './park_stories.js?v=982';
+import {backstage} from './park_details.js?v=983';
+import {fitout} from './arcade_kit.js?v=983';
+import {spire,pagoda} from './park.js?v=983';
+import {parkLand} from './park_land.js?v=983';
+import {ease,trackMotion} from './park_motion.js?v=983';
+import {storyOf,performance as indoorRide} from './park_stories.js?v=983';
 export {parkLand};
-export {chute} from './park_motion.js?v=982';
+export {chute} from './park_motion.js?v=983';
 const pi=Math.PI,TAU=pi*2,{sin,cos}=Math;
 const ink='#254258',ivory='#fff6dc',gold='#ffb837',red='#d44640',aqua='#1eafc2';
 const colors=[red,'#278aca',gold,'#913d75','#29826e','#ee7237'];

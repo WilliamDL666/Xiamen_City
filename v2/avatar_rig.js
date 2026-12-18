@@ -1,11 +1,11 @@
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {wander, plume} from './isle.js?v=982';
-import {boots} from './isle_boots.js?v=982';
-import {craft,roleFit} from './island_cast.js?v=982';
-import {tailor} from './tailor.js?v=982';
-import {faceProfile} from './figure_profiles.js?v=982';
-import { collectible, portrait } from './figure_portrait.js?v=982';
-import { softFigure, bodyHeight, stretch, shoulder, locks, mitten } from './figure_finish.js?v=982';
+import {wander, plume} from './isle.js?v=983';
+import {boots} from './isle_boots.js?v=983';
+import {craft,roleFit} from './island_cast.js?v=983';
+import {tailor} from './tailor.js?v=983';
+import {faceProfile} from './figure_profiles.js?v=983';
+import { collectible, portrait } from './figure_portrait.js?v=983';
+import { softFigure, bodyHeight, stretch, shoulder, locks, mitten } from './figure_finish.js?v=983';
 // 玩家手办，单位米，朝 +Z。服饰仍从捏脸目录取款式和颜色，不更改存档格式。
 const materials = new WeakMap();
 const PI = Math.PI,

@@ -1,5 +1,5 @@
-import {signature} from './island_cast.js?v=982';
-import {collection} from './tailor.js?v=982';
+import {signature} from './island_cast.js?v=983';
+import {collection} from './tailor.js?v=983';
 // ---------- 玩家自己的小人：捏脸 + 换装的部件目录和拼装（单机一期「捏脸换装」） ----------
 // 和 toy.js 的 Q 版小人同一套尺寸和做法（大头半径 0.3、短身子、圆角体块；小部件用 1 段圆角 RBp），朝 +z。
 // toy.js 的 chibi(look) 碰到 look.av 就转到这里的 build(look)：骑手（wear.js 套到电动车 / 摩托上）、上下车动画的小人、海上项目、运动场里的你，都会是捏好的这一个。
@@ -8,11 +8,11 @@ import {collection} from './tailor.js?v=982';
 //   捏脸  face 脸型 / eyes 眼睛 / brows 眉毛 / mouth 嘴 / blush 腮红 / freckles 雀斑 / hairStyle 发型 / hairColor 发色 / skin 肤色 / k 身高 / w 胖瘦
 //   换装  top / bottom / shoe / hat / glasses / bag / acc 七个部位，各自配 xxxColor
 // 对外：FACE、HAIR_COLORS10、SKINS6、WEAR、AV_DEFAULT、normLook(look)、randomLook()、makeAvatarParts(THREE).build(look)、makeStage(THREE, opts)、countTris(obj)
-import {bindFigure, oldAvatar} from './avatar_rig.js?v=982';
+import {bindFigure, oldAvatar} from './avatar_rig.js?v=983';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 // ---------------- 目录 ----------------
-import {faceNames} from './figure_profiles.js?v=982';
+import {faceNames} from './figure_profiles.js?v=983';
 export const FACE = {
   face: faceNames,
   eyes: {dot: '豆豆眼', big: '大眼睛', round: '圆眼睛', smile: '笑眼', sleepy: '眯眯眼', lash: '睫毛眼', cat: '上挑眼', droop: '下垂眼'},

@@ -1,4 +1,4 @@
-import {ruby} from './ruby_hall.js?v=982';
+import {ruby} from './ruby_hall.js?v=983';
 // ---------- SM 新生活广场（二期）：能走进去的店、蓝楼影城 / 电玩城、红楼美食街、天桥通道（生图建模 2026-12-10，总策划）----------
 // 用户：「二期的店也接着做，一二期用之前做的廊桥连在一起，要有烤肉店、火锅店、特色菜店、电玩城、电影院，按真实店铺」
 // 店名照 docs/会话笔记/SM店铺清单.md（网上公开资料，多为 2016～2019 年旧文）。真实楼层在游戏里对不上的写在清单里。
@@ -11,9 +11,9 @@ import {ruby} from './ruby_hall.js?v=982';
 // 12-10 第三轮：按 OSM 真实轮廓重摆——圆楼本地 +x = 东轴（顺嘉禾路）、−w = 北轴，正门朝南；蓝楼在北边（L2 天桥从蓝楼东墙进来，穿蓝楼 L2、玻璃连廊走进圆楼扶梯湾），
 //   L3 从扶梯湾后墙走连廊进影城大堂；红楼在西边（L3 从圆楼 210° 出去拐向西，进红楼美食街）
 
-import {retailAccents} from './retail_accents.js?v=982';
-import {wearStore} from './retail_wear.js?v=982';
-import {SHOPKIT} from './sm_shopkit.js?v=982';   // 地编 12-12 第 ③ 批：二期主力店的店内摆法（书店 / 数码 / 童装，和一期同一套）
+import {retailAccents} from './retail_accents.js?v=983';
+import {wearStore} from './retail_wear.js?v=983';
+import {SHOPKIT} from './sm_shopkit.js?v=983';   // 地编 12-12 第 ③ 批：二期主力店的店内摆法（书店 / 数码 / 童装，和一期同一套）
 
 // 能走进去的店
 export const SM2_SHOPS = [
@@ -34,7 +34,7 @@ export const SM2_SHOPS = [
   {id: 's2_digital', name: '蓝湾数码', en: 'DIGITAL · 手机 电脑', kind: 'digital', col: ['#0f2a4a', '#7fd3ff'], seg: [3, 150]},
 ];
 // 圆楼各层门面（只做门面，[店名, 店内图格子]）；红楼美食街门面
-import {toyRoom} from './sm_wings.js?v=982';
+import {toyRoom} from './sm_wings.js?v=983';
 const RING = [
   [['POLO RALPH LAUREN', 7], ['TOMMY HILFIGER', 7], ['PANDORA', 8], ['SEPHORA 丝芙兰', 13], ['Apple', 12], ['星巴克', 6], ['纪梵希', 13]],
   [['ZARA', 7], ['Bershka', 7], ['Stradivarius', 7], ['ZARA HOME', 9], ['MUJI 无印良品', 9], ['玩具反斗城', 0], ['香港传奇', 2]],

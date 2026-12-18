@@ -9,8 +9,8 @@
 // 摊子、摊头和货品见 market_display.js 与 market_stock.js，沿用摊号，购买点及营业时间。
 // 对外：ctx.market = {stalls: [{id, n, kind, x, z, y, yaw}]}（x, z 是买菜的人站的地方，yaw 是摊子正面朝向）, hours, open(kind)
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=982';
-import {marketDisplay} from './market_display.js?v=982';
+import {makeFolk} from './toyfolk.js?v=983';
+import {marketDisplay} from './market_display.js?v=983';
 
 const STREETS = {
   K: {n: '开禾路', p: [[-1986.0, -1836.3], [-2004.9, -1887.8], [-2019.2, -1922.4], [-2027.3, -1934.6], [-2030.9, -1939.8], [-2037.4, -1948.4], [-2056.9, -1975.4], [-2062.4, -1983.0], [-2077.6, -1990.3]], zones: [[0, 55, 'dry'], [55, 118, 'sea'], [118, 999, 'veg']]},

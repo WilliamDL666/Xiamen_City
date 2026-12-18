@@ -1,5 +1,5 @@
-import {swimDocks,coastPad} from './ocean_docks.js?v=982';
-import {tidalLife} from './ocean_life.js?v=982';
+import {swimDocks,coastPad} from './ocean_docks.js?v=983';
+import {tidalLife} from './ocean_life.js?v=983';
 const {sin,cos,hypot,max,min,PI}=Math;
 const clamp=(v,a,b)=>max(a,min(b,v));
 const angle=a=>Math.atan2(sin(a),cos(a));

@@ -8,8 +8,8 @@
 //   fishK(鱼 id)、fishSold(鱼 id)：卖鱼跟行情、同一种鱼当天越卖越便宜
 //   loaded()、open(点)、state()、core }
 // 有的玩法直接改人或车的坐标，拦不到：每帧盯着，一下挪出 60 米就拉回来；拉不住就把货留在原地，人不会被卡住。
-import {makeTradeCore, carSlots, blankState} from './trade_core.js?v=982';
-import {makeToy} from './toy.js?v=982';
+import {makeTradeCore, carSlots, blankState} from './trade_core.js?v=983';
+import {makeToy} from './toy.js?v=983';
 const KEY = 'xm.trade', BLOCK = ['车上有货，先卖掉或寄存', '带着货不能传送 · 公交、地铁、轮渡都能坐'];
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const LOOK = {bashi: {shirt: '#3f7f8f', pants: '#3a4150', hair: '#8c8c88'}, gulangyu: {shirt: '#7a5a8a', pants: '#3b3a44', hair: '#3a2c24'}, sm: {shirt: '#e2703a', pants: '#2f3a52', hair: '#1f1b1a'}, airport: {shirt: '#35608f', pants: '#3a3f47', hair: '#4a4038'}, zengcuoan: {shirt: '#c8506a', pants: '#4a5a4a', hair: '#2a201c'}};
@@ -19,7 +19,7 @@ export function makeTrade(ctx) {
   const had = raw && ((Array.isArray(raw.cart) && raw.cart.length) || (Array.isArray(raw.car) && raw.car.length));
   if (had) ctx._skipAutoHome = true;   // 有货时开局不回家，等会儿放回上次的位置
   const api = ctx.trade = {factor: () => 1, fishK: () => 1, fishSold() {}, stop: () => false, stopMode: () => false, stopCar: () => false, loaded: () => false, open() {}, state: () => null};
-  fetch('./data/content/trade.json?v=982').then(r => r.json()).then(D => build(ctx, D, raw, api)).catch(e => console.error('交易行', e));
+  fetch('./data/content/trade.json?v=983').then(r => r.json()).then(D => build(ctx, D, raw, api)).catch(e => console.error('交易行', e));
   return api;
 }
 
@@ -76,7 +76,7 @@ async function build(ctx, DATA, raw, api) {
   }
 
   // ================= 摆摊 =================
-  const TP = await import('./trade_props.js?v=982').catch(() => null);
+  const TP = await import('./trade_props.js?v=983').catch(() => null);
   const boxMat = new THREE.MeshStandardMaterial({color: '#b9824f', roughness: .8});
   const prop = k => {if (TP) try {return TP.makeTradeProps(THREE, k);} catch (e) {console.warn('交易行模型', k, e);}   // 模型没到先用方块
     const g = new THREE.Group(), [w, h, d] = {board: [1.4, 1.8, .1], stall: [2, 1, .8], cart: [.6, .5, 1]}[k] || [.46, .3, .35], me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), boxMat); me.position.y = h / 2; g.add(me);
@@ -151,7 +151,7 @@ body.xtnear #gprompt{display:none!important}
 @media(max-width:700px){body #gphone.xp{right:max(6px,calc((100vw - 352px)/2))}#xtrade{width:98vw;height:min(720px,94vh)}#xtrade .hd{padding:10px 10px 6px 14px}#xtrade .bar,#xtrade .main{padding-left:8px;padding-right:8px}#xtrade .main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:8px;padding-bottom:8px}#xtrade .main.one{grid-template-rows:minmax(0,1fr)}#xtrade .side{max-height:50vh;padding:8px 10px}#xtrade .side svg{height:80px}#xtrade .xt-qty{margin:5px 0}#xtrade .xt-chips{margin:4px 0}#xtrade .cap{margin-left:0;width:100%}}`;
   document.head.appendChild(css);
   const el = document.createElement('div'); el.id = 'xtrade'; el.className = 'panel xt'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '交易行'); document.body.appendChild(el);
-  const ICON = g => `<span class="xt-ic" style="background:${g.c}" data-i="${g.n[0]}"><img src="../assets/ui/trade/${g.id}.webp?v=982" alt="" onload="this.parentNode.style.background='none'" onerror="this.parentNode.textContent=this.parentNode.dataset.i"></span>`;
+  const ICON = g => `<span class="xt-ic" style="background:${g.c}" data-i="${g.n[0]}"><img src="../assets/ui/trade/${g.id}.webp?v=983" alt="" onload="this.parentNode.style.background='none'" onerror="this.parentNode.textContent=this.parentNode.dataset.i"></span>`;
   const chg = v => {const n = Math.round(v * 100); return n >= 3 ? `<span class="xt-ch xt-up">▲ 贵 ${n}%</span>` : n <= -3 ? `<span class="xt-ch xt-dn">▼ 便宜 ${-n}%</span>` : '<span class="xt-ch xt-eq">平</span>';};
   const fresh = l => {const k = C.rotK(l, now()); return C.good(l.g).rot ? (k >= 1 ? '新鲜' : k <= 0 ? '坏了，卖不出钱' : `放久了，只值 ${Math.round(k * 100)}%`) : '';};
   // 放了几天、囤货费多少（3 天后每格每天 2 元，卖的时候扣）

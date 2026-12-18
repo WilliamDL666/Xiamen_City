@@ -1,9 +1,9 @@
 // 生图建模 12-17：主线专门的小任务（scenes）和章末场面（ends），由 story.js 加载。没写的 story.js 用占位，不会卡住
 //   场面 15～25 秒：镜头慢慢走、一两句字幕，Esc 跳过，相册里能重看。天色只在演的时候换，演完还原，不动日期和天气
 //   小任务：走、端、请、交，每步都有提示；中途走开 180 米就算先放下，回来按 F 重新开始
-import {makeToy} from './toy.js?v=982';
-import {trim} from './sound_desk.js?v=982';
-import {makeStoryScenes2} from './story_scenes2.js?v=982';
+import {makeToy} from './toy.js?v=983';
+import {trim} from './sound_desk.js?v=983';
+import {makeStoryScenes2} from './story_scenes2.js?v=983';
 
 export function makeStoryScenes(ctx, api, st) {
   const {THREE, scene, camera} = ctx, {SC} = st, TOY = makeToy(THREE), PI = Math.PI, P = () => api.P || ctx.__P;

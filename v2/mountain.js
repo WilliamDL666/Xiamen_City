@@ -1,7 +1,7 @@
-import {rainGarden} from './rain_garden.js?v=982';
-import {desertGarden} from './succulent.js?v=982';
+import {rainGarden} from './rain_garden.js?v=983';
+import {desertGarden} from './succulent.js?v=983';
 // 万石山到东坪山。点位是游戏游览节点，切换地点不会改城市道路及存档位置。
-export {installTrails} from './trail.js?v=982';
+export {installTrails} from './trail.js?v=983';
 const list=[
  ['wan','湖','植物园 · 万石湖',121,-1431,'水边观察','睡莲','浮叶平铺在水面上，叶柄一直连到水底的根茎。'],
  ['rain','雾','植物园 · 雨林世界',314,-1000,'雾森步道','桫椤','高大的树蕨。看看树冠中心，幼叶卷曲得像一把小提琴。'],

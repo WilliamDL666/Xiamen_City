@@ -1,8 +1,8 @@
-import {masonry} from './coast_batch.js?v=982';
-import {court} from './bagua_court.js?v=982';
-import {streetscape} from './foreshore.js?v=982';
-import {redDome} from './bagua_roof.js?v=982';
-import {palm} from './native_grove.js?v=982';
+import {masonry} from './coast_batch.js?v=983';
+import {court} from './bagua_court.js?v=983';
+import {streetscape} from './foreshore.js?v=983';
+import {redDome} from './bagua_roof.js?v=983';
+import {palm} from './native_grove.js?v=983';
 
 // 八卦楼 · 风琴博物馆。参考修缮后航拍的矩形平面、角楼和四面柱廊。
 // 既有岛面标高 2 米，正门向鼓新路。保留绕楼小路，外廊可以上去散步。
