@@ -1453,19 +1453,25 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   // 地形 LOD：近处 512 像素地块贴图 + 细网格，远处 64 像素 + 粗网格
   // ms：这一次最多算几毫秒，没算完返回 false，下次接着算（旧地形一直留着，算完再换）
   function setTerrain(c, lod, ms = Infinity) {
-    if (c.lod === lod) {c.tgen = null; return true;}
+    if (c.lod === lod) {dropGen(c); return true;}
     const res = lod === 2 ? 1024 : lod === 1 ? 256 : 64, n = lod === 2 ? 64 : lod === 1 ? 32 : 16;
-    if (c.tgen?.lod !== lod) c.tgen = {lod, it: terrainGeoGen(c.i, c.j, n)};
-    const t0 = performance.now(); let r;
-    while (!(r = c.tgen.it.next()).done) if (performance.now() - t0 > ms) return false;
+    if (c.tgen?.lod !== lod) {dropGen(c); c.tgen = {lod, it: terrainGeoGen(c.i, c.j, n)};}
+    const G = c.tgen;
+    if (!G.geo) {const t0 = performance.now(); let r; while (!(r = G.it.next()).done) if (performance.now() - t0 > ms) return false; G.geo = r.value;}
+    // 地编 12-18 第二批：换高清时两张地面贴图错开两帧传进显卡（这一帧传第一张，下一帧传第二张并换上），旧地形一直留着。缺地形的块照旧当帧换。?oldterrtex 退回
+    const stag = ms !== Infinity && !/[?&]oldterrtex\b/.test(location.search) && c.terrain && ctx.renderer;
+    if (stag && !G.tex) {G.tex = drawSplat(c, res); ctx.renderer.initTexture(G.tex[0]); return false;}
+    if (stag) ctx.renderer.initTexture(G.tex[1]);
     c.tgen = null;
     if (c.terrain) {scene.remove(c.terrain); c.terrain.geometry.dispose(); c.terrain.material.dispose(); c.tex?.forEach(t => t.dispose());}
-    c.tex = drawSplat(c, res);
-    const m = new THREE.Mesh(r.value, terrainMat(c.tex[0], c.tex[1], c.i, c.j));
+    c.tex = G.tex || drawSplat(c, res);
+    const m = new THREE.Mesh(G.geo, terrainMat(c.tex[0], c.tex[1], c.i, c.j));
     m.receiveShadow = true;
     scene.add(m);
     c.terrain = m; c.lod = lod;
+    return true;
   }
+  function dropGen(c) {const G = c.tgen; if (!G) return; c.tgen = null; G.tex?.forEach(t => t.dispose()); G.geo?.dispose();}   // 没换上就作废的半成品，贴图和网格要释放
   function setDetail(c, on) {
     if (!!c.near === on) return;
     if (on) {
@@ -1542,7 +1548,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       const dd = Math.min(d, dc); c.qd = dd;
       if (!c.d) {if ((dd < R0 || (dd < R1 && nX < XMAX)) && inflight < 6 && !c.loading) {if (dd >= R0) nX++; fetchChunk(c);} continue;}
       if (dd > U1 || (dd > U0 && nX >= XMAX)) {          // 卸掉（远圈满了的、超出远圈的）
-        c.tgen = null; if (c.terrain) {scene.remove(c.terrain); c.terrain.geometry.dispose(); c.terrain.material.dispose(); c.tex?.forEach(t => t.dispose()); c.terrain = null; c.lod = -1;}
+        dropGen(c); if (c.terrain) {scene.remove(c.terrain); c.terrain.geometry.dispose(); c.terrain.material.dispose(); c.tex?.forEach(t => t.dispose()); c.terrain = null; c.lod = -1;}
         dropJobs(c); if (c.farB || c.ftree) BG++; c.farB = false; c.ftree = false; setBld(c, 0); setDetail(c, false); setTrees(c, 0); continue;
       }
       if (dd >= R0) nX++;
@@ -1573,7 +1579,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   }
   // 远处：4×4 块合成一个大块（楼、地形各几次绘制），代替每块单独画
   const OLDC = /[?&]oldcity/.test(location.search), BLK = 4, FARB = OLDC ? 2200 : (+QS.get('farb') || 900), blocks = new Map();   /* 地编 降面数（2026-11-30）：细模楼 1300 → 800 米、远处合块 1300 → 900 米（半空俯瞰对比看不出差别；?nearb= / ?farb= 可调，?oldcity 回到最早的样子） */   /* ?oldcity：改前的样子（对比用） */   // 地编 降绘制（2026-11-30）：原 2200。1100 米外的地形本来就是 64 像素 + 粗网格、1300 米外的楼本来就是简模，和大块里的一样，往里收画面不变
-  function dropTerrain(c) {c.tgen = null; if (c.terrain) {scene.remove(c.terrain); c.terrain.geometry.dispose(); c.terrain.material.dispose(); c.tex?.forEach(t => t.dispose()); c.terrain = null; c.lod = -1;}}
+  function dropTerrain(c) {dropGen(c); if (c.terrain) {scene.remove(c.terrain); c.terrain.geometry.dispose(); c.terrain.material.dispose(); c.tex?.forEach(t => t.dispose()); c.terrain = null; c.lod = -1;}}
   function disposeBlock(b) {for (const m of b.meshes) {scene.remove(m); m.geometry.dispose(); if (m.userData.own) {m.material.dispose();}} b.tex?.forEach(t => t.dispose()); b.meshes = [];}
   function updateBlocks(budget) {
     let more = false; const want = new Map();
@@ -1626,7 +1632,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     }
     return more;
   }
-  function refreshPlazas() {for (const c of chunks) {if (!c.d || !c.terrain) continue; const l = c.lod; c.lod = -9; c.tgen = null; setTerrain(c, Math.max(0, l));}}
+  function refreshPlazas() {for (const c of chunks) {if (!c.d || !c.terrain) continue; const l = c.lod; c.lod = -9; dropGen(c); setTerrain(c, Math.max(0, l));}}
   // 夜里的灯光图：全城 0.5 像素/米，路灯一圈暖光、店面一条光带、地标登记的灯
   function buildLightmap(ST) {
     const [X0, Z0, X1, Z1] = W.bounds, S = .25, w = Math.ceil((X1 - X0) * S), h = Math.ceil((Z1 - Z0) * S);
