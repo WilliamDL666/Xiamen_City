@@ -1,7 +1,7 @@
 // 鹭岛队、海风队共用市民骨骼。保留原始部件的权重、眨眼与衣摆动画。
-import {makeAvatarParts} from './avatar_parts.js?v=985';
-import {figureMaterial} from './street_twin.js?v=985';
-import {bodyHeight, shoulder} from './figure_finish.js?v=985';
+import {makeAvatarParts} from './avatar_parts.js?v=986';
+import {figureMaterial} from './street_twin.js?v=986';
+import {bodyHeight, shoulder} from './figure_finish.js?v=986';
 
 export const newKit = !new URLSearchParams(globalThis.location?.search).has('oldpv976');
 

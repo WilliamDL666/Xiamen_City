@@ -1,7 +1,7 @@
 // 鼓浪屿号外装。沿原船体剖面布置，所有局部坐标随航线一起移动。
 // 参考鼓浪屿号的海天蓝白涂装和柚木分层鸭尾。保留可游玩舱室的真实开口。
-import {fittings,TAU} from './bay_fittings.js?v=985';
-import {bays} from './liner_studio.js?v=985';
+import {fittings,TAU} from './bay_fittings.js?v=986';
+import {bays} from './liner_studio.js?v=986';
 const white='#fffaf0',ivory='#ddd9cb',navy='#153556',azure='#387db0',steel='#85aabd',ice='#91ecfd',gold='#e9a450',lamp='#ffd58b',orange='#ff7722';
 const {sin,cos,PI}=Math;
 const aft=[-120,-115,-110,-105,-100,-94,-88,-82,-76,-70],fore=[102,102,101,101,100,99,97,94,90,86];

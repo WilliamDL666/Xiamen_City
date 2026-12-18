@@ -1,5 +1,5 @@
 // 海上世界和鼓浪屿号共用的小批次。模型顶点色保留层次，夜景只切换材质，不建立动态点光源。
-import {fitout} from './arcade_kit.js?v=985';
+import {fitout} from './arcade_kit.js?v=986';
 export const classicBay=typeof location!=='undefined' && new URLSearchParams(location.search).has('oldbay');
 export const TAU=Math.PI*2;
 export function fittings(ctx,parent,name){

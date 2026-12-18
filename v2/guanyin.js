@@ -1,9 +1,9 @@
 // 观音山海滨休闲区。依据思明国控介绍的闽南骑楼商业街、浴场和沙滩，对应现有地图空地。
 // https://www.simingkonggu.com/business/projectdetail/12554536011694150/38
 // 店名与橱窗为原创游戏外景。柱廊和广场可以走通，店面不作新室内入口。
-import {sandShow} from './sand_show.js?v=985';
-import {streetscape,garden,bench,bollard} from './foreshore.js?v=985';
-import {masonry} from './coast_batch.js?v=985';
+import {sandShow} from './sand_show.js?v=986';
+import {streetscape,garden,bench,bollard} from './foreshore.js?v=986';
+import {masonry} from './coast_batch.js?v=986';
 const {sin,cos,PI,abs}=Math;
 const milk='#ffedca',white='#fff5da',ochre='#d7af77',teal='#116663',ink='#1c384a',tile='#b45133',slate='#275467',blue='#1095ab';
 const shops=[

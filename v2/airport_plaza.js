@@ -1,7 +1,7 @@
 // 本岛高崎 · 花园广场、地面停车区、空港快线。T4 地面车道位置取自 OSM 的
 // parking_aisle (856666414–856666446 等)，城市车道由 gaoqi_roads 提供。
 // 车位、树阵、车棚按游戏车辆转弯空间调整。机场外圈道路与步行入口均不截断。
-import {fitout} from './arcade_kit.js?v=985';
+import {fitout} from './arcade_kit.js?v=986';
 
 const white='#f1f5ee',cream='#fceccd',steel='#9bb5c1',blue='#22669a',ink='#203952',sea='#0f8992',
   glass='#4588ad',metal='#627b8b',gold='#ffcc63',asphalt='#647283',leaf='#468555',lamp='#ffedbf';

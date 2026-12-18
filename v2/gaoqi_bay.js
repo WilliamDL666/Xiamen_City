@@ -1,5 +1,5 @@
 // 五缘湾 · 泊位沿实测的浮桥线放置。木栈道和游艇共用分段距离判定。
-import {kitchen} from './retail_food.js?v=985';
+import {kitchen} from './retail_food.js?v=986';
 
 function yacht(T,sail){
   const k=kitchen(T),b=k.box,white='#faf8e9',blue='#194268',rail='#c9e3e4';

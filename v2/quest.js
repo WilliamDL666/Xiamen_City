@@ -1,9 +1,9 @@
-import {makePierRoute} from './pier_route.js?v=985';
+import {makePierRoute} from './pier_route.js?v=986';
 // 任务系统：主线「鹭岛新生活」一章接一章 + 支线（长期目标）+ 每日委托（game.js 里那三个）
 // 屏幕左上角任务追踪卡、目标点上一道光柱、画面上方一个指路箭头；手机「任务」里切换追踪哪一个
 // 奖励都是游戏内示意数值
-import {makeStory} from './story.js?v=985';   // 生图建模 12-17：主线换成《阿嬷的明信片》（八章 40 步），老主线留在下面，剧本没读到或者 ?oldquest 时用
-import {doorOf} from './places.js?v=985';   // 地点名 → 真实大门（G8）
+import {makeStory} from './story.js?v=986';   // 生图建模 12-17：主线换成《阿嬷的明信片》（八章 40 步），老主线留在下面，剧本没读到或者 ?oldquest 时用
+import {doorOf} from './places.js?v=986';   // 地点名 → 真实大门（G8）
 export function makeQuests(ctx, api) {
   const {THREE, scene, ground} = ctx, W = ctx.wallet;
   const store = {get(k, d) {try {const v = localStorage.getItem('xm.' + k); return v === null ? d : JSON.parse(v);} catch (e) {return d;}}, set(k, v) {try {localStorage.setItem('xm.' + k, JSON.stringify(v));} catch (e) {}}};
@@ -203,6 +203,6 @@ export function makeQuests(ctx, api) {
   ctx.quests = {phoneHTML, setTrack, on, Q: view, get MAIN() {return MAIN;}, SIDE, tracked, banner, placeOf, navTo, get nav() {return nav;}, goalN, sideS, toDoor, renderTrack: () => {lastHTML = ''; renderTrack();}};   // goalN / sideS / toDoor / renderTrack：手机任务 App 用（UI设计 12-03）
   ST = makeStory(ctx, api, {banner, placeOf, pier, refresh: () => {lastHTML = ''; renderTrack(); if (ctx.phoneUI && ctx.phoneUI.open && ctx.phoneUI.page === 'task') ctx.phoneUI.render();}});
   if (ST) {MAIN = ST.legacy; lastHTML = ''; renderTrack();}
-  import('./taskpoints.js?v=985').then(m => m.makeTaskPoints(ctx, api)).catch(e => console.warn('任务点没加载', e));   // 单机一期：城里的任务点
+  import('./taskpoints.js?v=986').then(m => m.makeTaskPoints(ctx, api)).catch(e => console.warn('任务点没加载', e));   // 单机一期：城里的任务点
   return ctx.quests;
 }

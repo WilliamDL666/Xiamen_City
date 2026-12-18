@@ -1,5 +1,5 @@
 // 按座椅局部坐标握杆，车辆翻转时手、护腕和把手始终同步。
-import {refreshed} from './park_tide.js?v=985';
+import {refreshed} from './park_tide.js?v=986';
 const {sin,cos,PI}=Math;
 const ivory='#fff3ce',gold='#efa338',navy='#1a3657',red='#bd3839',jade='#248680';
 export function grips(m,d,tram=false){
