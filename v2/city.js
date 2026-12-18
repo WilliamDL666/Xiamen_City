@@ -1473,15 +1473,43 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   // 以高空相机到地面的高度切换近景树，升降阈值错开，避免高度边界反复重建。
   let airborne=false;
   const byDistance=chunks.map(c=>({c,d:0}));
+  // 地编 12-18（总策划：移动时卡，进新地块建块一帧几十毫秒）：建块的活先排队，每帧最多做 4 毫秒（至少做一件），近的、缺地形缺楼的先做；
+  //   脚下和镜头前 150 米的块当帧做完（不会走到空地上）；按走的方向提前 2 秒的位置一起算远近，前面的先建。强制刷新（跳点、读档）照旧一次做完。?oldbuild 退回
+  const OLDBUILD = /[?&]oldbuild\b/.test(location.search), JOBS = new Map(), MV = {x: NaN, z: NaN, vx: 0, vz: 0};
+  let FORCE = false, URG = [], BG = 0, BGdone = -1;   // BG：远处合块的成员有变动就加一，没变不重算合块（原来每次都整城对一遍签名，空跑约 5 毫秒）
+  const job = (key, c, cls, fn) => {if (OLDBUILD || FORCE || cls === 0) {JOBS.delete(key); const t0 = performance.now(); fn(); prof(key[0] + '!', t0); return;} JOBS.set(key, {c, cls, fn});};
+  const dropJobs = c => {const k = c.i + '_' + c.j; for (const t of 'btdr') JOBS.delete(t + k);};
+  const urgent = c => {for (const q of URG) if (Math.abs(q[0] - c.cx) < CH / 2 + 30 && Math.abs(q[1] - c.cz) < CH / 2 + 30) return true; return false;};
+  function drain() {
+    if (!JOBS.size) return;
+    const t0 = performance.now(), L = [...JOBS];
+    for (const [, j] of L) j.k = j.cls * 1e6 + (j.c ? j.c.qd || 0 : 0);
+    L.sort((a, b) => a[1].k - b[1].k);
+    for (const [key, j] of L) {if (performance.now() - t0 > 4) break; if (JOBS.get(key) !== j) continue; JOBS.delete(key); const t1 = performance.now(); j.fn(); prof(key[0] + (j.cls === 0 ? '!' : ''), t1);}
+  }
+  const prof = (k, t0) => {const P = ctx.cityProf; if (!P) return; const d = performance.now() - t0; const q = P[k] ||= [0, 0, 0]; q[0]++; q[1] += d; q[2] = Math.max(q[2], d);};   // 调试：ctx.cityProf = {} 后记每种活的次数、总时、最长
   function update(camPos, focus, dt, force = false) {
+    if (!OLDBUILD) {
+      if (dt > 0 && MV.x === MV.x) {const vx = (focus.x - MV.x) / dt, vz = (focus.z - MV.z) / dt, a = Math.min(1, dt * 4); if (Math.hypot(vx, vz) < 400) {MV.vx += (vx - MV.vx) * a; MV.vz += (vz - MV.vz) * a;}}
+      MV.x = focus.x; MV.z = focus.z;
+      if (force) {FORCE = true; for (const [, j] of [...JOBS]) j.fn(); JOBS.clear(); FORCE = false;} else drain();
+    }
     busyT -= dt;
     if (busyT > 0 && !force) {
       // 两个远景合块分帧建，避免同帧上传两片城区。强制刷新时仍一次处理完。
-      if (pendingBlock) {updateBlocks(1); pendingBlock = false;}
+      if (pendingBlock && OLDBUILD) {updateBlocks(1); pendingBlock = false;}
       return;
     }
     pendingBlock = false;
     busyT = .25;
+    FORCE = force;
+    let PF = null;
+    if (!OLDBUILD) {   // 镜头前 150 米：走得快用走的方向，否则用镜头朝向；提前加载点：按速度往前 2 秒（最多 200 米）
+      const sp = Math.hypot(MV.vx, MV.vz); let dx = focus.x - camPos.x, dz = focus.z - camPos.z, dl = Math.hypot(dx, dz);
+      if (sp > 3) {dx = MV.vx / sp; dz = MV.vz / sp;} else if (dl > .5) {dx /= dl; dz /= dl;} else dx = dz = 0;
+      URG = []; for (let s = 0; s <= 150; s += 25) {URG.push([focus.x + dx * s, focus.z + dz * s]); if (!dx && !dz) break;}
+      if (sp > 3) {const k = Math.min(2, 200 / sp); PF = [focus.x + MV.vx * k, focus.z + MV.vz * k];}
+    }
     // 地编 12-11 高空远加载：高度改用「镜头离脚下地面多高」（坐直升机、飞机时焦点跟着人在天上，原来高度差≈0，一点不多加载）；室内不算
     let gA = 0; if (!OLDLOAD) try {const I = ctx.indoor && ctx.indoor.state && ctx.indoor.state(); if (!(I && I.on)) gA = camPos.y - Math.max(0, ground(camPos.x, camPos.z));} catch (e) {}
     const h = Math.max(0, camPos.y - focus.y, Math.min(gA, 4000));
@@ -1492,51 +1520,53 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     // 每次最多升级几块，免得卡一下
     let budget = force ? 999 : 3;
     airborne=h>(airborne?187:236)&&gA>164;
-    for(const q of byDistance)q.d=Math.hypot(q.c.cx-focus.x,q.c.cz-focus.z);
+    for(const q of byDistance)q.d=PF?Math.min(Math.hypot(q.c.cx-focus.x,q.c.cz-focus.z),Math.hypot(q.c.cx-PF[0],q.c.cz-PF[1])):Math.hypot(q.c.cx-focus.x,q.c.cz-focus.z);
     const sorted=byDistance.sort((a,b)=>a.d-b.d);
     let bb = force ? 999 : 2;
     for (const {c, d} of sorted) {
       const dc = Math.hypot(c.cx - camPos.x, c.cz - camPos.z, camPos.y - focus.y);   // 真 3D 距离：镜头在高空时脚下的块也算远
-      const dd = Math.min(d, dc);
+      const dd = Math.min(d, dc); c.qd = dd;
       if (!c.d) {if ((dd < R0 || (dd < R1 && nX < XMAX)) && inflight < 6 && !c.loading) {if (dd >= R0) nX++; fetchChunk(c);} continue;}
       if (dd > U1 || (dd > U0 && nX >= XMAX)) {          // 卸掉（远圈满了的、超出远圈的）
         if (c.terrain) {scene.remove(c.terrain); c.terrain.geometry.dispose(); c.terrain.material.dispose(); c.tex?.forEach(t => t.dispose()); c.terrain = null; c.lod = -1;}
-        c.farB = false; c.ftree = false; setBld(c, 0); setDetail(c, false); setTrees(c, 0); continue;
+        dropJobs(c); if (c.farB || c.ftree) BG++; c.farB = false; c.ftree = false; setBld(c, 0); setDetail(c, false); setTrees(c, 0); continue;
       }
       if (dd >= R0) nX++;
       const hc = Math.min(h, 900);
-      c.farB = dd > FARB + hc * .3;
+      {const f0 = c.farB; c.farB = dd > FARB + hc * .3; if (f0 !== c.farB) BG++;}
+      const ck = c.i + '_' + c.j, ug = !OLDBUILD && urgent(c);
       if (!c.farB) {
         const bl = dd < NEARB + hc * .4 ? 2 : 1, md = RB.ready && !airborne && h < 420 && dd < MDLR + hc * .3;
-        if ((c.bldLod !== bl || !!c.mdl !== (md && bl === 2)) && (bb > 0 || c.bldLod === 0)) {setBld(c, bl, md); bb--;}
+        if ((c.bldLod !== bl || !!c.mdl !== (md && bl === 2)) && (bb > 0 || c.bldLod === 0)) {job('b' + ck, c, ug ? 0 : c.bldLod === 0 ? 1 : 2, () => {if (!c.farB && c.d) setBld(c, bl, md);}); bb--;}
         const lod = dd < 300 + hc * .3 ? 2 : dd < 1100 + hc ? 1 : 0;
-        if (c.lod !== lod && (budget > 0 || c.lod < 0)) {setTerrain(c, lod); budget--;}
+        if (c.lod !== lod && (budget > 0 || c.lod < 0)) {job('t' + ck, c, ug ? 0 : c.lod < 0 ? 1 : 2, () => {if (!c.farB && c.d) setTerrain(c, lod);}); budget--;}
       }
-      setDetail(c, !airborne && h < 350 && dd < 420 + h * .3);
+      {const on = !airborne && h < 350 && dd < 420 + h * .3; if (!on || OLDBUILD) {JOBS.delete('d' + ck); setDetail(c, on);} else if (!c.near) job('d' + ck, c, ug ? 0 : 1, () => {if (c.d) setDetail(c, true);});}
       const tm = !airborne && dd < 200 + Math.min(h, 150) * .4 ? 2 : dd < 1000 + Math.min(h, 1500) * .3 ? 1 : 0;   // 近处细模树很重（几千面一棵），高空时只在脚下一小圈
       // 地编 降绘制：中距离（简模）的树不再每块自己画（一块最多 10 次绘制），交给 4×4 合块的树（updateTreeBlocks）；合块建好之前先留着自己原来的
-      c.ftree = tm === 1 && !OLDC;
+      {const f0 = c.ftree; c.ftree = tm === 1 && !OLDC; if (f0 !== c.ftree) BG++;}
       const twant = tm === 2 ? 2 : tm === 1 ? (OLDC ? 1 : c.inTB ? 0 : c.treeMode) : 0;
-      if (c.treeMode !== twant && (budget > 0 || twant === 0)) {setTrees(c, twant); if (twant) budget--;}
+      if (c.treeMode !== twant && (budget > 0 || twant === 0)) {if (twant) {job('r' + ck, c, ug ? 0 : 2, () => {if (c.d) setTrees(c, twant);}); budget--;} else {JOBS.delete('r' + ck); setTrees(c, 0);}}
     }
-    updateBlocks(force ? 999 : refinedStreet ? 1 : 2);
-    updateTreeBlocks(force ? 999 : 2);
-    RB.update(camPos);
-    detail?.update(camPos,chunks,force);
+    if (OLDBUILD || force) {updateBlocks(force ? 999 : refinedStreet ? 1 : 2); updateTreeBlocks(force ? 999 : 2);}
+    else if (BG !== BGdone) {BGdone = BG; const B = () => {if (updateBlocks(1)) job('B', null, 3, B);}, T = () => {if (updateTreeBlocks(1)) job('TB', null, 3, T);}; job('B', null, 3, B); job('TB', null, 3, T);}   // 远处合块一件一件做，排在最后
+    FORCE = false;
+    {const t0 = performance.now(); RB.update(camPos); prof('RB', t0);}
+    {const t0 = performance.now(); detail?.update(camPos,chunks,force); prof('detail', t0);}
   }
   // 远处：4×4 块合成一个大块（楼、地形各几次绘制），代替每块单独画
   const OLDC = /[?&]oldcity/.test(location.search), BLK = 4, FARB = OLDC ? 2200 : (+QS.get('farb') || 900), blocks = new Map();   /* 地编 降面数（2026-11-30）：细模楼 1300 → 800 米、远处合块 1300 → 900 米（半空俯瞰对比看不出差别；?nearb= / ?farb= 可调，?oldcity 回到最早的样子） */   /* ?oldcity：改前的样子（对比用） */   // 地编 降绘制（2026-11-30）：原 2200。1100 米外的地形本来就是 64 像素 + 粗网格、1300 米外的楼本来就是简模，和大块里的一样，往里收画面不变
   function dropTerrain(c) {if (c.terrain) {scene.remove(c.terrain); c.terrain.geometry.dispose(); c.terrain.material.dispose(); c.tex?.forEach(t => t.dispose()); c.terrain = null; c.lod = -1;}}
   function disposeBlock(b) {for (const m of b.meshes) {scene.remove(m); m.geometry.dispose(); if (m.userData.own) {m.material.dispose();}} b.tex?.forEach(t => t.dispose()); b.meshes = [];}
   function updateBlocks(budget) {
-    const want = new Map();
+    let more = false; const want = new Map();
     for (const c of chunks) if (c.d && c.farB && !(c.dd > UNLOADR)) {const k = Math.floor(c.i / BLK) + ',' + Math.floor(c.j / BLK); if (!want.has(k)) want.set(k, []); want.get(k).push(c);}
     for (const [k, b] of blocks) if (!want.has(k)) {disposeBlock(b); blocks.delete(k);}
     for (const [k, cs] of want) {
       const sig = cs.map(c => c.i + '_' + c.j).sort().join('|');
       let b = blocks.get(k);
       if (b && b.sig === sig) {for (const c of cs) {if (c.bldLod) setBld(c, 0); if (c.terrain) dropTerrain(c);} continue;}   // 地编：块里某块出去又回来（合块还没来得及重建、成员又一样了）时，它自己的楼、地形别留着和合块叠着画
-      if (budget-- <= 0) {if (refinedStreet) pendingBlock = true; continue;}
+      if (budget-- <= 0) {if (refinedStreet) pendingBlock = true; more = true; continue;}
       if (b) disposeBlock(b); else {b = {meshes: []}; blocks.set(k, b);}
       b.sig = sig;
       const [bi, bj] = k.split(',').map(Number), x0 = bi * BLK * CH, z0 = bj * BLK * CH, SZ = BLK * CH;
@@ -1550,25 +1580,27 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       // 大块建好了，块里各自的楼和地形就收掉
       for (const c of cs) {setBld(c, 0); dropTerrain(c);}
     }
+    return more;
   }
   // 中距离的树：4×4 块合成一组（简模树 2 次、椰子 2 次、路灯 2 次绘制），不投影子（200 米外的树影本来就看不清）
   const treeBlocks = new Map();
   function disposeTB(b) {for (const m of b.meshes) {scene.remove(m); m.dispose();} for (const c of b.cs) c.inTB = false; b.meshes = []; b.cs = [];}
   function updateTreeBlocks(budget) {
-    const want = new Map();
+    let more = false; const want = new Map();
     for (const c of chunks) if (c.d && c.ftree) {const k = Math.floor(c.i / BLK) + ',' + Math.floor(c.j / BLK); if (!want.has(k)) want.set(k, []); want.get(k).push(c);}
     for (const [k, b] of treeBlocks) if (!want.has(k)) {disposeTB(b); treeBlocks.delete(k);}
     for (const [k, cs] of want) {
       const sig = cs.map(c => c.i + '_' + c.j).sort().join('|');
       let b = treeBlocks.get(k);
       if (b && b.sig === sig) {for (const c of cs) {c.inTB = true; if (c.treeMode) setTrees(c, 0);} continue;}   // 同上：出去又回来的块，自己的树收掉
-      if (budget-- <= 0) continue;
+      if (budget-- <= 0) {more = true; continue;}
       if (b) disposeTB(b); else {b = {meshes: [], cs: []}; treeBlocks.set(k, b);}
       b.sig = sig; b.cs = cs;
       b.meshes = buildTrees({t: cs.flatMap(c => c.d.t || []), l: cs.flatMap(c => c.d.l || [])}, false);
       for (const m of b.meshes) {m.castShadow = false; m.computeBoundingSphere(); scene.add(m);}
       for (const c of cs) {c.inTB = true; if (c.treeMode) setTrees(c, 0);}
     }
+    return more;
   }
   function refreshPlazas() {for (const c of chunks) {if (!c.d || !c.terrain) continue; const l = c.lod; c.lod = -9; setTerrain(c, Math.max(0, l));}}
   // 夜里的灯光图：全城 0.5 像素/米，路灯一圈暖光、店面一条光带、地标登记的灯
