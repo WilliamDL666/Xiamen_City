@@ -4,11 +4,11 @@
 // 车库面板（garage.js，C 键）最下面一节「改装件 · 当前这台车」：四个位置各显示装着什么（卸下）、手里有哪些能装（装上；换下来的回到改装件里）。
 // 存档 xm.mycar = {parts: {id: 件数}, cars: {车型 id: {paint, wheel, sticker, spoiler}}}；换车（garage.js 发 vehicle_use）以后按存档 applyMod 一次。
 // 对外：ctx.carmodUI = {html(车型 id), click(动作, 车型 id), addPart(id, n), state()}
-import {applyMod, canMod} from './carmod.js?v=983';
+import {applyMod, canMod} from './carmod.js?v=984';
 
-import {parts,stock,fit,stats} from './vehicle_tune.js?v=983';
+import {parts,stock,fit,stats} from './vehicle_tune.js?v=984';
 export async function makeMyCar(ctx) {
-  const DATA = await fetch('./data/content/shop_items.json?v=983').then(r => r.json()).catch(() => null);
+  const DATA = await fetch('./data/content/shop_items.json?v=984').then(r => r.json()).catch(() => null);
   const ITEMS = {}; for (const o of (DATA && DATA.car) || []) ITEMS[o.id] = o;
   const SLOT = parts;
   const LS = 'xm.mycar', S = (() => {try {return Object.assign({parts: {}, cars: {}}, JSON.parse(localStorage.getItem(LS)) || {});} catch (e) {return {parts: {}, cars: {}};}})();
@@ -113,7 +113,7 @@ ${on ? `<button class="b g" data-cm="off:${slot}">卸下</button>` : ''}${have.m
     if(Math.abs(ctx.drive.S.v)>1.2&&ctx.getMode()==='drive'){ctx.toast('请先停车再试装');return;}
     visible=true;
     try{
-      const {workshop}=await import('./car_workshop.js?v=983');
+      const {workshop}=await import('./car_workshop.js?v=984');
       await workshop(ctx,{id,item,ITEMS,S,prices,install,save,close:()=>{visible=false;GA().refresh();if(ctx.phoneUI?.open)ctx.phoneUI.render()}});
     }catch(e){visible=false;console.error(e);ctx.toast('车坊加载失败');}
   }

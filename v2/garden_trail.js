@@ -1,6 +1,6 @@
 // 低坡上的连续路带。沿一条主轴逐段插值中心线，再横切出三列石板。
 // 步行高度复用可见三角面，避免靠近路肩时脚陷进坡里。
-import {terrace} from './hillside.js?v=983';
+import {terrace} from './hillside.js?v=984';
 export function winding(k,route,width,{swap=false,colors=['#cca475','#d3ae82','#c39d73','#ebcba1'],design=null,edge=.086}={}){
   const W=width/2;
   const X=route.map(p=>p[0]),V=[-W,-W+.144,-W/3,W/3,W-.144,W];

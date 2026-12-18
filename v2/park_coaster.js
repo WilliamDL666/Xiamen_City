@@ -1,7 +1,7 @@
 // 参考厦门方特极地快车、暴风眼、时空穿梭、丛林飞龙的乘坐过程。
 // https://k.sina.com.cn/article_5741955896_1563f4b3800100tojs.html
 // 近景与现有园景共用距离开关。所有散件在进园时一次合批，轨道和视角使用同一套标架。
-import {fitout} from './arcade_kit.js?v=983';
+import {fitout} from './arcade_kit.js?v=984';
 
 const navy='#183951',ocean='#266879',white='#fff5dc',gold='#ffa32f',steel='#b0ced2',
   wood='#995639',tan='#e9ad63',dark='#412938';

@@ -1,4 +1,4 @@
-import {freePix} from './freepix.js?v=983';
+import {freePix} from './freepix.js?v=984';
 // 数码体验店。室内机身、按键、充电座和样品包装合并，所有亮屏和价签共用一张图集。
 let atlas;
 function art(T) {

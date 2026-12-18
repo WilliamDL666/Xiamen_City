@@ -1,12 +1,12 @@
 // 厦门岛北部。真实楼基及高度见 tools/v2/gaoqi_blocks.py。
 // 主墙复用全城窗图集、楼顶、夜灯与沙盘着色。工业房、近景构件及植被在靠近后按块合并。
-import {kitchen} from './retail_food.js?v=983';
-import {streetKit} from './gaoqi_blocks_street.js?v=983';
+import {kitchen} from './retail_food.js?v=984';
+import {streetKit} from './gaoqi_blocks_street.js?v=984';
 const size=672, tau=Math.PI*2;
 const seed=(x,z)=>{const a=Math.sin(x*97.12+z*8.93)*41278.37;return a-Math.floor(a);};
 
 export async function makeGaoqiBlocks(ctx){
-  const res=await fetch('data/gaoqi_blocks.json?v=983');
+  const res=await fetch('data/gaoqi_blocks.json?v=984');
   if(!res.ok)throw new Error('岛北楼基读取失败 '+res.status);
   const {b,t,cranes,cargo,street=[]}=await res.json();
   const T=ctx.THREE,scene=ctx.scene;

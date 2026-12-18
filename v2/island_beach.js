@@ -1,11 +1,11 @@
-import {itemArt} from './item_art.js?v=983';
-import {makeBeachCamp} from './island_camp.js?v=983';
-import {makeToy} from './toy.js?v=983';
+import {itemArt} from './item_art.js?v=984';
+import {makeBeachCamp} from './island_camp.js?v=984';
+import {makeToy} from './toy.js?v=984';
 // 椰风寨。沿岸坐标 s、离岸坐标 t，与游艇模型、海边骑行和导览共用。
-import {makeIslandCafe} from './island_cafe.js?v=983';
-import {kitchen} from './retail_food.js?v=983';
-import {makeIslandRental} from './island_rental.js?v=983';
-import {makeLagoonTrip} from './lagoon_trip.js?v=983';
+import {makeIslandCafe} from './island_cafe.js?v=984';
+import {kitchen} from './retail_food.js?v=984';
+import {makeIslandRental} from './island_rental.js?v=984';
+import {makeLagoonTrip} from './lagoon_trip.js?v=984';
 
 export function makeIslandBeach(ctx){
   if(ctx.islandBeach)return ctx.islandBeach;

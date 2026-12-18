@@ -1,6 +1,6 @@
-import { courtMotion, setBase, speedTrail } from './court_motion.js?v=983';
-import { stage } from './court_stage.js?v=983';
-import { badminton } from './court_shuttle_rules.js?v=983';
+import { courtMotion, setBase, speedTrail } from './court_motion.js?v=984';
+import { stage } from './court_stage.js?v=984';
+import { badminton } from './court_shuttle_rules.js?v=984';
 const { PI, cos, sin, min, max, abs } = Math;
 function court(q, w, h) {
   q.scale(w / 10, h / 16);
