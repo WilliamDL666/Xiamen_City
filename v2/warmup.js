@@ -40,7 +40,9 @@ export function makeWarm(ctx, {target = () => null} = {}) {
   // ---- 编好再露面：走着走着新地块、新东西带着从没编过的材质进画面，以前当场编译卡住。现在先交给后台，这几帧先不画它，编好了一帧放出两种 ----
   // 贴图也一样：一帧最多传一张大的或十来张小的，没轮到的晚一两帧再画，40 米以内的不等。有缓存的电脑上只晚一两帧；没缓存的晚零点几秒，但人和车照常走。最多等 4 秒。
   // 挂在「画每一件」这一步上，只查主镜头真要画的东西，不另外走场景；m._备 记这种材质哪几类物件编过（256 = 贴图也传好了）。
-  const BIT = {i: 2, s: 4, p: 8, l: 16, q: 32}, next = new Map(), P3 = new T.Vector3(); let room = 12, batch = null, on = false;
+  const BIT = {i: 2, s: 4, p: 8, l: 16, q: 32}, next = new Map(), P3 = new T.Vector3(); let room = 12, batch = null, feed = null, on = false;
+  // 地编 12-18（总策划：warmup 偶尔一帧 30～120 毫秒）：慢在一次把四十件交给显卡编（每个新着色器要先拼好源码），改成每帧最多交 3 毫秒、几件一交，交齐了再一起等。?oldwarm 退回一次交完
+  const OLDWARM = /[?&]oldwarm\b/.test(location.search);
   const bit = o => o.isInstancedMesh ? (o.instanceColor ? 64 : 2) : o.isSkinnedMesh ? 4 : o.isMesh ? 1 : BIT[kind(o)[0]], pass = (m, b) => {if (changed(m)) m._备 = 0; m._备 = (m._备 || 0) | b;};
   // 材质后来换了着色写法、加了贴图或改成透明（SM 的地面和玻璃走近才换），就不是备过的那一种了，重新备
   const sig = m => (m.map ? 1 : 0) | (m.envMap ? 2 : 0) | (m.normalMap ? 4 : 0) | (m.transparent ? 8 : 0), changed = m => {const s = sig(m); if (m._备签 === s && m._备写 === m.onBeforeCompile) return false; m._备签 = s; m._备写 = m.onBeforeCompile; return true;};
@@ -53,7 +55,9 @@ export function makeWarm(ctx, {target = () => null} = {}) {
     return rb0.call(this, c, sc, g, m, o, gr);};
   (ctx.onFrame = ctx.onFrame || []).push(() => {room = 12;
     if (batch && (performance.now() - batch.t > 4000 || ready(batch.L))) {let n = 2; while (batch.L.length && n-- > 0) {const p = batch.L.pop(); for (const m of mats(p)) pass(m, bit(p));} if (!batch.L.length) batch = null;}   // 头一回用还要十几毫秒，所以一帧两种
-    if (!batch && next.size) {const L = [...next.values()].map(stand); next.clear(); compile(L); st.晚露面 = (st.晚露面 || 0) + L.length; batch = {L, t: performance.now()};}});
+    if (!batch && !feed && next.size) {feed = {L: [...next.values()].map(stand), i: 0}; next.clear(); if (OLDWARM) {compile(feed.L); feed.i = feed.L.length;}}
+    if (feed) {const t0 = performance.now(); while (feed.i < feed.L.length && performance.now() - t0 < 3) {compile(feed.L.slice(feed.i, feed.i + 3)); feed.i += 3;}
+      if (feed.i >= feed.L.length) {st.晚露面 = (st.晚露面 || 0) + feed.L.length; batch = {L: feed.L, t: performance.now()}; feed = null;}}});
   // get：要备的东西；when：现在该不该备（比如走近了再备）；once：同名材质只备一件（只为编译，不把几十辆公交的贴图全传进显存）；每 3 秒回头看一次有没有新换上的（换车、换装）
   const add = (name, get, when = () => true, once = false) => {src.push({name, get, when, once, got: new Set()});}, addNear = (name, near) => {src.push({name, near, when: () => true});};
   let t = 3, gap = 0;
