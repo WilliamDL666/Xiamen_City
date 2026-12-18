@@ -1,9 +1,9 @@
 // 湖里公园游船。厦门晚报 2023-05-02 的黄绿、红黑复古车和蓝白方篷，按游戏人物比例调整船宽。
 // https://www.fjdaily.com/app/content/2023-05/02/content_1867078.html
 import * as T from 'three';
-import {masonry} from './coast_batch.js?v=991';
-import {makeFolk} from './toyfolk.js?v=991';
-import {WATER} from './northview_plan.js?v=991';
+import {masonry} from './coast_batch.js?v=992';
+import {makeFolk} from './toyfolk.js?v=992';
+import {WATER} from './northview_plan.js?v=992';
 
 const PI=Math.PI,cream='#fff4d9',ink='#24313a',chrome='#c7dfde',red='#d43e32';
 const fleet=[

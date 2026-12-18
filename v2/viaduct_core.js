@@ -61,6 +61,15 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = '', SMOOTH = nu
       if (w.des) ln = w.des.lanes;
       w.stdLanes = ln; w.stdOne = o; w.w0 = w.w; w.stdEmg = link && ln === 1 ? 3 : 0;
       w.w = ln * 3.5 + w.stdEmg + 2;}}
+  // 公交专用高架按双幅车道放宽，沿用求解后的公共节点、侧墙与碰撞。
+  // 两条单行联络道保留原宽。普通小区 service 路不能按 BRT 画黄线。
+  if(!/oldbusdeck/.test(Q))for(const w of ways)if(!w.foot&&w.m.svc==='bus'){
+    w.stdOne=/^(yes|-1)$/.test(w.m.one);
+    w.stdLanes=w.stdOne?1:2;
+    w.w0=w.w;
+    w.w=w.stdOne?w.w:8.1;
+    w.busDeck=true;
+  }
   const car = ways.filter(w => !w.foot);
 
   // ---------- 1. 路网图：接口变成共用节点 ----------
@@ -460,7 +469,7 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = '', SMOOTH = nu
   //   落在「主」那条路面里的不画（匝道并进主线那截、同路两幅叠着的那截）；导流区里不画；外面接着别的同高桥面的那条边线画成虚线
   const MK = new Map(), YL = [.92, .72, .2], WH = [.95, .95, .93];
   const hidden = (x, z, y, w) => !!surfAt(x, z, y, .6, w, .1, it => it.gore || (MASTER.has(w.i + '|' + it.w.i) ? MASTER.get(w.i + '|' + it.w.i) === it.w.i : score(it.w) > score(w)));
-  for (const w of car) {const m = w.m, wd = w.stdLanes ? w.stdLanes * 3.5 + (w.stdEmg || 0) : w.w - 1; if (/^(service|living_street)/.test(m.hw || '') || (!w.stdLanes && wd < 6)) continue;
+  for (const w of car) {const m = w.m, wd = w.busDeck?w.w-1.4:w.stdLanes ? w.stdLanes * 3.5 + (w.stdEmg || 0) : w.w - 1; if (!w.busDeck&&(/^(service|living_street)/.test(m.hw || '') || (!w.stdLanes && wd < 6))) continue;
     const one = w.stdLanes ? w.stdOne : m.one === 'yes' || m.one === '-1' || w.main, lanes = w.stdLanes || (one ? Math.max(1, Math.round(wd / 3.4)) : Math.max(2, 2 * Math.round(wd / 6.8))), LN = [];
     if (!one) {LN.push([-.15, 0, YL], [.15, 0, YL]); const per = Math.max(1, lanes >> 1); for (let k = 1; k < per; k++) for (const sd of [-1, 1]) LN.push([sd * k * (wd / 2) / per, 1, WH]);}
     else if (w.stdEmg) {const sd = m.one === '-1' ? -1 : 1; LN.push([sd * (wd / 2 - w.stdEmg), 0, WH]);}

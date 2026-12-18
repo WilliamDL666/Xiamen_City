@@ -1,5 +1,6 @@
-import {finds,findURL,mini} from './scene_icons.js?v=991';
-import {makeTaskRewards,taskReward} from './task_rewards.js?v=991';
+import {walkActor} from './shop_walk.js?v=992';
+import {finds,findURL,mini} from './scene_icons.js?v=992';
+import {makeTaskRewards,taskReward} from './task_rewards.js?v=992';
 // ---------- 城里的任务点（单机一期，总规划第六节；数据 data/content/taskpoints.json，第一批 60 个）----------
 // 街上站着发任务的街坊：头顶一块上下浮的「！」牌子，接了变「…」，做完牌子就没了；离玩家 150 米外不摆出来。
 // 走近按 F 弹对话卡（开场白 → 接受 / 下次再说）；一次最多同时接 3 个；接了借 quest.js 的追踪卡、光柱、指路箭头指过去（追踪键 tp:编号）。
@@ -7,7 +8,7 @@ import {makeTaskRewards,taskReward} from './task_rewards.js?v=991';
 //   （fish_catch、job_shift、buy、cat_feed、sea_trip、metro、cruise、sport……只听已有事件，不改别的玩法）。
 // 做完发钱 + 居民信用分（存 xm.credit，身份证要用），发 ctx.emit('taskpoint_done', {id, credit})；进度存 xm.taskpoints；标了 repeat 的过 3 个游戏日能再接。
 // 对外：ctx.taskpoints = {list, tracked(key), mapEntries(), go(id), phoneHTML(), count(), credit(), accept(id), drop(id), state()}
-import {makeToy} from './toy.js?v=991';
+import {makeToy} from './toy.js?v=992';
 
 const MAXACC = 3, SHOW = 150, AGAIN = 3;
 const TYPE_N = {deliver: '跑腿', guide: '指路', find: '找东西', photo: '拍照', play: '帮个忙'};
@@ -18,7 +19,7 @@ export async function makeTaskPoints(ctx, api = {}) {
   for (let n = 0; n < 120 && !(ctx.game && ctx.game.day && ctx.wallet && ctx.on && ctx.ground); n++) await new Promise(r => setTimeout(r, 500));
   const G = ctx.game; if (!G || !ctx.on) return null;
   let D;
-  try {D = await (await fetch('./data/content/taskpoints.json?v=991', {cache: 'no-cache'})).json();} catch (e) {console.warn('任务点数据没读到', e); return null;}
+  try {D = await (await fetch('./data/content/taskpoints.json?v=992', {cache: 'no-cache'})).json();} catch (e) {console.warn('任务点数据没读到', e); return null;}
   const LIST = (D.points || []).filter(p => p && p.id && Array.isArray(p.at) && Array.isArray(p.steps) && p.steps.length);
   const EXT = new Map(), isExt = id => String(id).startsWith('ct:');   // 外来的活：会找你的人（contacts.js）派的，步骤在这里跑，接活、期限、发钱归它自己管；编号以 ct: 开头
   const byId = id => LIST.find(p => p.id === id) || EXT.get(id);
@@ -281,16 +282,16 @@ export async function makeTaskPoints(ctx, api = {}) {
 
   // ---------- 每帧 ----------
   let tt = 0, tick = 0;
-  const legs = (o, sp, t) => {const u = o.userData || {}, sw = sp > .3 ? Math.sin(t * 9) * .55 : 0; (u.legs || []).forEach((l, i) => {l.rotation.x = i ? -sw : sw;}); (u.arms || []).forEach((l, i) => {l.rotation.x = i ? sw * .7 : -sw * .7;});};
+  // 跟随时按实际距离迈步，停下、传送或从车里出来时重置姿态。
   function follow(o, P, dt, ent) {   // 跟着玩家走：拖在后面 1.8 米；离太远（开车、传送）就直接跟到身边
     const m = mode(); if (m === 'fly') {o.visible = false; return;}
     if (m === 'drive') {o.visible = false; ent.inCar = true; return;}   // 坐你的车
     o.visible = true;
     let x = o.position.x, z = o.position.z; const dx = P.x - x, dz = P.z - z, d = Math.hypot(dx, dz);
-    if (ent.inCar || d > 30) {ent.inCar = false; x = P.x - 1.6; z = P.z - 1.2; o.position.set(x, P.y, z); return;}
-    let sp = 0;
-    if (d > 1.8) {sp = Math.min(9, 1.4 + (d - 1.8) * 2.2); const st = Math.min(d - 1.8, sp * dt); x += dx / d * st; z += dz / d * st; o.rotation.y = Math.atan2(dx, dz);}
-    o.position.set(x, o.position.y + (P.y - o.position.y) * Math.min(1, dt * 6), z); legs(o, sp, tt);
+    if (ent.inCar || d > 30) {ent.inCar = false; x = P.x - 1.6; z = P.z - 1.2; o.position.set(x, P.y, z); walkActor(o,0,dt); return;}
+    let sp = 0,st = 0;
+    if (d > 1.8) {sp = Math.min(9, 1.4 + (d - 1.8) * 2.2); st = Math.min(d - 1.8, sp * dt); x += dx / d * st; z += dz / d * st; o.rotation.y = Math.atan2(dx, dz);}
+    o.position.set(x, o.position.y + (P.y - o.position.y) * Math.min(1, dt * 6), z); walkActor(o,st,dt);
   }
   (ctx.onFrame = ctx.onFrame || []).push(dt => {
     tt += dt; tick -= dt;
@@ -304,7 +305,7 @@ export async function makeTaskPoints(ctx, api = {}) {
         p.av0 = offered(p);
         if (show) ensureGiver(p);
         if (p.giver) {
-          if (p.homing && Math.hypot(Q.x - p.giver.position.x, Q.z - p.giver.position.z) > 120) {p.homing = false; p.giver.position.set(p.hx, p.hy, p.hz); legs(p.giver, 0, 0);}
+          if (p.homing && Math.hypot(Q.x - p.giver.position.x, Q.z - p.giver.position.z) > 120) {p.homing = false; p.giver.position.set(p.hx, p.hy, p.hz); walkActor(p.giver, 0, 0);}
           const vis = p.walking ? p.giver.visible : (acc || timeOK(p) || p.homing) && Math.hypot(Q.x - p.giver.position.x, Q.z - p.giver.position.z) < SHOW;   // 只在晚上 / 白天出来的人，时间不对就不站街
           if (!p.walking) p.giver.visible = vis;
           p.sign.visible = vis && (p.av0 || acc) && !p.walking;

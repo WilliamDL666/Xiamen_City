@@ -1,8 +1,8 @@
 // 厦门岛北端，© OpenStreetMap contributors / ODbL，见 tools/v2/gaoqi_roads.py。
 // 中心线只下载一份。街道、导航和路面条带共同使用节点及车道法向。
 // 保留原有 street.json 顺序以兼容已保存的比赛和任务。
-import {fitout} from './arcade_kit.js?v=991';
-import {basketArch} from './gaoqi_roads_bridge.js?v=991';
+import {fitout} from './arcade_kit.js?v=992';
+import {basketArch} from './gaoqi_roads_bridge.js?v=992';
 
 const cell=560;
 const length=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -21,15 +21,15 @@ function axis(path,junctions,w,edge,bridge,ground){
     const p=path[i],a=path[i-1]||p,b=path[i+1]||p;
     const L=length(p,a),[u,v]=normal(a,p),[s,t]=normal(p,b);
     const scale=1/Math.max(.92,1+u*s+v*t);
-    const count=junctions.get(key(p))||0;
+    const node=junctions.get(key(p));
     D+=L;
-    out.push({x:p[0],z:p[1],nx:(u+s)*scale,nz:(v+t)*scale,d:D,j:count>=3});
+    out.push({x:p[0],z:p[1],nx:(u+s)*scale,nz:(v+t)*scale,d:D,j:node.count>=3,pad:Math.max(0,node.half-w*.5)});
   }
   // 同一 OSM way 中的支路口也要在虚线与人行道上留口。
   let last=-1e6;
-  for(const p of out){if(p.j)last=p.d;p.from=p.d-last;}
+  for(const p of out){if(p.j)last=p.d+p.pad;p.from=p.d-last;}
   last=1e6;
-  for(let j=out.length-1;j>=0;j--){const p=out[j];if(p.j)last=p.d;p.to=last-p.d;}
+  for(let j=out.length-1;j>=0;j--){const p=out[j];if(p.j)last=p.d-p.pad;p.to=last-p.d;}
   const chain=[];
   for(let i=1;i<out.length;i++){
     const a=out[i-1],b=out[i],len=b.d-a.d;
@@ -104,7 +104,7 @@ function streetSurface(ctx){
   const mat=new T.MeshStandardMaterial({roughness:.89,side:T.DoubleSide,polygonOffset:true,polygonOffsetUnits:-2,polygonOffsetFactor:-.02});
   const asphalt=ctx.img('asphalt_02'),paving=ctx.img('concrete_pavement');
   mat.userData.noToy=true;
-  mat.customProgramCacheKey=()=> 'gaoqi-island-asphalt-1';
+  mat.customProgramCacheKey=()=> 'gaoqi-island-asphalt-2';
   mat.onBeforeCompile=sh=>{
     sh.uniforms.nAsphalt={value:asphalt};sh.uniforms.nPave={value:paving};
     sh.uniforms.nSand=ctx.U.uSand;sh.uniforms.nNight=ctx.U.uNight;
@@ -126,14 +126,27 @@ function streetSurface(ctx){
       if(vCut.z>0.5){
         c=mix(texture2D(nPave,vNorth/3.).rgb*.9,vec3(.59,.56,.52),.16);
         c=mix(c,vec3(.31,.325,.326),1.-smoothstep(.02,.19,abs(x-halfW)));
+        float curbs=1.-smoothstep(.12,.19,abs(x-halfW-.12));
+        c=mix(c,vec3(.59,.56,.51),curbs);
+        float tactile=1.-smoothstep(.134,.165,abs(x-halfW-1.43));
+        c=mix(c,vec3(.8,.481,.114),tactile*smoothstep(halfW+.5,halfW+1.,junction)*.72);
         c=mix(c,vec3(.79,.79,.77),nSand);
       }else{
         c=mix(texture2D(nAsphalt,vNorth/6.).rgb*vec3(.44,.47,.51),vec3(.124,.136,.149),.27);
         float aa=max(.013,fwidth(vLane.x));
         float line=abs(mod(vLane.x+margin+pitch*.5,pitch)-pitch*.5);
         float fade=1.-smoothstep(.18,.5,aa);
-        float cut=smoothstep(halfW+2.,halfW+2.4,junction);
-        if(vCut.w<4.5 && fade>.01){
+        float J=junction-halfW;
+        float cut=smoothstep(4.4,4.65,J);
+        // 离交叉口先停线、再留过街空间。路口长度按相接道路中最宽的一条计算。
+        if(vCut.w>1.5 && vCut.w<4.5 && halfW>=3.4 && J>.65 && J<4.35){
+          float band=smoothstep(.74,.94,J)*(1.-smoothstep(3.36,3.55,J));
+          float zebra=1.-smoothstep(.16,.22+aa,abs(fract((vLane.x+.42)/.88)-.5));
+          float approach=vLane.w>0.||((vCut.x<vCut.y)!=(vLane.x>0.))?1.:0.;
+          float stopLine=approach*(1.-smoothstep(.101,.154+aa,abs(J-4.12)));
+          c=mix(c,vec3(.85,.83,.76),max(zebra*band,stopLine)*fade*(1.-smoothstep(margin-.2,margin,x))*.9);
+        }
+        if(vCut.w<4.5 && fade>.01 && halfW>3.){
           bool middle=vLane.w<0. && abs(vLane.x)<.6;
           float paint=1.-smoothstep(.057,.074+aa,line);
           float dash=step(mod(along,9.),3.1);
@@ -143,10 +156,15 @@ function streetSurface(ctx){
           if(abs(vLane.w)<1.5&&halfW<3.)paint=0.;
           c=mix(c,middle?vec3(.96,.58,.09):vec3(.82,.825,.799),paint*cut*fade*.84);
         }
+        if(halfW<=3.||vCut.w>=4.5){
+          float lip=1.-smoothstep(.08,.19+aa,abs(x-halfW+.18));
+          c=mix(c,vec3(.50,.495,.46),lip*fade*smoothstep(.38,.72,J)*.73);
+          c*=1.06+.13*exp(-.45*x*x);
+        }
         c=mix(c,vec3(.921,.917,.901),nSand);
       }
       diffuseColor.rgb=c;
-      totalEmissiveRadiance+=c*nNight*.085;
+      totalEmissiveRadiance+=c*nNight*(vCut.z>.5?.197:.139)*vec3(.86,.968,1.21);
     `);
   };
   return mat;
@@ -238,8 +256,10 @@ function waterSpan(K,grid,chain,w,high,walk){
 
 export function buildGaoqiLanes({roads,edge},ground,draw){
   const lanes=[],peds=[],mapRoads=[],junctions=new Map();
-  for(const [,,,,ps] of roads)for(let i=0;i<ps.length;i++){
-    const k=key(ps[i]);junctions.set(k,(junctions.get(k)||0)+(i===0||i===ps.length-1?1:2));
+  for(const [,w,,,ps] of roads)for(let i=0;i<ps.length;i++){
+    const k=key(ps[i]),j=junctions.get(k)||{count:0,half:0};
+    j.count+=i===0||i===ps.length-1?1:2;
+    j.half=Math.max(w*.5,j.half);junctions.set(k,j);
   }
   for(let i=0;i<roads.length;i++){
     const [level,w,n,one,path,name]=roads[i];
@@ -256,7 +276,7 @@ export function buildGaoqiLanes({roads,edge},ground,draw){
 }
 
 export async function makeGaoqiRoads(ctx){
-  const response=await fetch('data/gaoqi_roads.json?v=991');
+  const response=await fetch('data/gaoqi_roads.json?v=992');
   if(!response.ok)throw Error('岛北道路数据加载失败 '+response.status);
   const data=await response.json(),edge=data.edge;
   const tiles=new Map(),water=new Map();

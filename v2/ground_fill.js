@@ -2,7 +2,7 @@
 // 原来路、人行道、步道、绿地、水、楼都没盖到的地方画一层默认灰。现在离线分好类（tools/v2/ground_class.py）：
 //   草：data/g/块.json 里的多边形，画进地块贴图的绿地通道，一直铺到路缘脚下；没存的就是铺装：浅色石板，错缝
 // 不加网格、不加绘制次数，多读一个小文件。算过的地块才换，没算的照旧。?oldground 看原来的
-import {tuftGeo, tuftMat, shrubGeo, leafMat} from './path_kit.js?v=991';
+import {tuftGeo, tuftMat, shrubGeo, leafMat} from './path_kit.js?v=992';
 const BLK = 4, CH = 256;
 export async function groundFill(ctx) {
   if (/[?&]oldground\b/.test(location.search)) return null;
@@ -30,7 +30,7 @@ export async function groundFill(ctx) {
 // 分区小贴图（地编 12-18，用户定铺全图）：tools/v2/ground_zones.py 出的 data/g_zones.json。r = 0 普通铺装，0.5 城中村和老城的浅色水泥地，1 港口厂区工地军事铁路鼓浪屿不铺（保持原样）
 //   只给碰到分区的地块网格画一张（每 256 米 128 像素，最大 512，单通道），其余不绑；最多留 160 张，实测约 5 MB
 async function zones(ctx) {
-  const Z = await fetch('data/g_zones.json?v=991', {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null); if (!Z) return null;
+  const Z = await fetch('data/g_zones.json?v=992', {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null); if (!Z) return null;
   const {THREE} = ctx, L = [], cache = new Map();
   for (const [k, col] of [['c', '#808080'], ['x', '#ffffff']]) for (const p of Z[k] || []) {
     const r = p[0]; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
@@ -100,17 +100,27 @@ function scatter(ctx, P) {
   function* ptsGen(k) {   // 一块地块里的点：[x, z, 大小, 种类 0 草 1 花 2 灌木]；每算一行、一圈让一次，分帧用
     if (cache.has(k)) {const v = cache.get(k); cache.delete(k); cache.set(k, v); return v;}
     const d = P.get(k), [i, j] = k.split('_').map(Number), x0 = i * CH, z0 = j * CH, A = [], B = [], out = [];
-    const add = (L, polys) => {for (const p of polys || []) for (const r of p) if (r.length > 2) L.push(r);};
-    add(A, d.lawn); for (const g of ['park', 'grass']) add(A, d.green?.[g]); add(B, d.car); add(B, d.side); add(B, d.foot); add(B, (d.water || []).map(w => [w[1]])); add(B, (d.b || []).map(b => [b.p || b[0]]));
+    // 各多边形独立保留内洞。多栋楼、人行道和广场交叠处取并集，不能做异或。
+    const add=(L,polys)=>{for(const p of polys||[]){
+      if(L===A){for(const r of p)if(r.length>2)L.push(r);continue;}
+      let lo=Infinity,hi=-Infinity;
+      for(const ring of p)for(const [x,z] of ring){lo=Math.min(lo,z);hi=Math.max(hi,z);}
+      L.push({p,lo,hi});
+    }};
+    add(A, d.lawn); for (const g of ['park', 'grass']) add(A, d.green?.[g]); add(B, d.car); add(B, d.side); add(B, d.foot); add(B,d.green?.pitch); add(B,d.green?.track); add(B, (d.water || []).map(w => [w[1]])); add(B, (d.b || []).map(b => [b.p || b[0]]));
     for (const pl of ctx.plazas || []) if (pl.bb[2] > x0 && pl.bb[0] < x0 + CH && pl.bb[3] > z0 && pl.bb[1] < z0 + CH) add(B, [pl.rings]);   // 地标自己的广场、操场、码头上不长
     const xs = (L, z) => {const o = []; for (const r of L) for (let n = 0, m = r.length - 1; n < r.length; m = n++) {const a = r[m], b = r[n]; if ((a[1] > z) !== (b[1] > z)) o.push(a[0] + (z - a[1]) / (b[1] - a[1]) * (b[0] - a[0]));} return o;};
-    const inside = (L, x, z) => {let k = 0; for (const v of xs(L, z)) if (v < x) k++; return k & 1;};
+    const inside = (L, x, z) => {if(L===B)return B.some(a=>a.lo<=z&&z<a.hi&&inside(a.p,x,z));let k = 0; for (const v of xs(L, z)) if (v < x) k++; return k & 1;};
     const tree = d.t || [], nearTree = (x, z, r) => tree.some(t => (t[0] - x) ** 2 + (t[1] - z) ** 2 < r * r);
     let s = (i * 73856093 ^ j * 19349663) >>> 0; const R = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
     const blob = (x, z) => Math.sin(x * .17 + Math.sin(z * .09)) * Math.sin(z * .15 + Math.sin(x * .11) * 1.3);   // 一团一团的，不是均匀撒
-    for (let z = z0 + .4; z < z0 + CH; z += .8) {const a = xs(A, z).sort((p, q) => p - q), b = xs(B, z).sort((p, q) => p - q);
+    for (let z = z0 + .4; z < z0 + CH; z += .8) {const a = xs(A, z).sort((p, q) => p - q), b=[];
+      for(const a of B)if(z>=a.lo&&z<a.hi){
+        const edge=xs(a.p,z).sort((p,q)=>p-q);
+        for(let n=1;n<edge.length;n+=2)b.push([edge[n-1]-.37,edge[n]+.37]);
+      }
       for (let n = 0; n + 1 < a.length; n += 2) for (let x = Math.max(a[n], x0) + R() * 1.1; x < Math.min(a[n + 1], x0 + CH); x += .8) {
-        let h = 0; for (const v of b) if (v < x) h++; if (h & 1) continue;
+        if(b.some(([lo,hi])=>lo<x&&x<hi))continue;
         const c = blob(x, z); if (R() > .06 + .7 * Math.max(0, c)) continue;
         const X = x + (R() - .5) * .7, Z = z + (R() - .5) * .7; if (nearTree(X, Z, .5)) continue; out.push(X, Z, 1 + R() * .9, R() < .07 ? 1 : 0);}
       yield;}
@@ -124,7 +134,13 @@ function scatter(ctx, P) {
   function build(c) {
     const n = [0, 0, 0], i0 = Math.floor((c.x - RS) / CH), i1 = Math.floor((c.x + RS) / CH), j0 = Math.floor((c.z - RS) / CH), j1 = Math.floor((c.z + RS) / CH);
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {const k = i + '_' + j; if (!P.has(k)) continue; if (!SYNC && !cache.has(k)) {S.dirty = true; continue;} const v = pts(k);
-      for (let q = 0; q < v.length; q += 4) {const x = v[q], z = v[q + 1], t = v[q + 3], d2 = (x - c.x) ** 2 + (z - c.z) ** 2; if (d2 > (t === 2 ? RS * RS : RT * RT) || n[t] >= N[t]) continue;
+      for (let q = 0; q < v.length; q += 4) {const x = v[q], z = v[q + 1], t = v[q + 3], d2 = (x - c.x) ** 2 + (z - c.z) ** 2;
+        if (d2 > (t === 2 ? RS * RS : RT * RT) || n[t] >= N[t]) continue;
+        if(ctx.hospital?.clearGround(x,z)||ctx.sportsCenter?.clearGrass?.(x,z)||ctx.templeClearGrass?.(x,z))continue;
+        if(ctx.kempinski&&Math.abs(x-575)<85&&Math.abs(z+3561)<85){
+          const [u,v]=ctx.kempinski.local(x,z);
+          if(Math.abs(u)<65&&Math.abs(v)<35)continue;
+        }
         const sc = v[q + 2]; o.position.set(x, ground(x, z) - (t === 2 ? .05 : 0), z); o.rotation.set(0, (x * 13 + z * 7) % 6.28, 0); o.scale.set(sc, t === 2 ? sc * (.8 + (x * 7 % 1) * .4) : sc, sc); o.updateMatrix(); ims[t].setMatrixAt(n[t], o.matrix);
         if (t === 0) {const b = .8 + ((x * 3.7 + z * 1.3) % 1) * .38; ims[0].setColorAt(n[0], col.setRGB(b, b, b));} else if (t === 1) ims[1].setColorAt(n[1], col.set(PET[(x * 5 | 0) % 3 & 3] || PET[0]));
         n[t]++;}}

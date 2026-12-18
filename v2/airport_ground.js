@@ -1,10 +1,11 @@
-import {wings} from './airport_wings.js?v=991';
+import {airfieldSurface,airfieldMarkings} from './airport_paving.js?v=992';
+import {wings} from './airport_wings.js?v=992';
 // 厦门高崎飞行区。官方口径为 3400 米跑道、两条平行滑行道。
 // https://www.xiamenairport.com.cn/gywm/gywm.aspx
 // OSM 跑道中心线比公布长度多约 58 米，完整保留轴线两端铺面，白色门槛线之间用公布长度。
-import {airportPlaza} from './airport_plaza.js?v=991';
-import {fitout} from './arcade_kit.js?v=991';
-import {aprons,taxiways,hangars} from './airport_layout.js?v=991';
+import {airportPlaza} from './airport_plaza.js?v=992';
+import {fitout} from './arcade_kit.js?v=992';
+import {aprons,taxiways,hangars} from './airport_layout.js?v=992';
 
 export function makeAirfield(ctx,AR,y0,hub){
   const T=ctx.THREE,{O,n}=AR.frame,root=new T.Group(),RW={r0:-1700,r1:1700,w:45};
@@ -58,7 +59,6 @@ export function makeAirfield(ctx,AR,y0,hub){
     for(let k=-8;k<=8;k++)glow.box(end+side*2,.08,2.52*k,.58,.38,.58,side>0?'#ff705c':'#6ff6a3');
   }
   for(let r=-1680;r<=1680;r+=60){
-    for(const z of [-24,24])glow.box(r,.064,z,.5,.42,.54,white);
     if(Math.abs(r)<1550)for(const z of [TX-13,TX+13])glow.box(r,.064,z,.48,.35,.48,'#48c9ff');
   }
   const base=(x1,x2,z1,z2,h)=>blocks.push([x1,x2,z1,z2,y0+h]);
@@ -122,6 +122,7 @@ export function makeAirfield(ctx,AR,y0,hub){
     for(const k of [-1,1])mark(x+21*k-.08,x+21*k+.08,z-40,z+6);
     mark(x-21,x+21,z-40,z-39.84);
   }
+  airfieldMarkings({ctx,root,area,paint,glow,q,taxiways,hub});
   // 塔台与风向袋。
   const [u,v]=TOWER;
   base(u-4,u+4,v-4,v+4,55);
@@ -181,8 +182,8 @@ export function makeAirfield(ctx,AR,y0,hub){
   // 低精度屋面一直可见，完整内装由各航站楼独立裁剪。波浪屋面沿出发层展开。
   if(hub)for(const [a,d,f,r,theme] of [[-681,-497,486,593,blue],[1316,1428,639,752,'#008aa2']]){
     const w=d-a,mid=(d+a)/2,len=r-38-f;
-    b(mid,9.8,f+len/2,w,.45,len+1,'#abbecb');
-    for(let x=a+3;x<d;x+=8)b(x,10.25,f+len/2,2,.23,len,glass);
+    b(mid,13.5,f+len/2,w,.45,len+1,'#abbecb');
+    for(let x=a+3;x<d;x+=8)b(x,13.95,f+len/2,2,.23,len,glass);
     const top=x=>16.25+Math.sin(Math.PI*(x-a)/w)*2.4;
     for(let x=a;x<d;x+=8){
       const next=Math.min(d,x+8),y=top(x),h=top(next);
@@ -198,6 +199,7 @@ export function makeAirfield(ctx,AR,y0,hub){
   // 分层深度偏移，保证与海拔 2 米的连续地面以及远距离航拍不闪烁。
   for(const [i,k] of layers.entries()){
     const mat=k.flush().children[0].material;
+    if(i<2)airfieldSurface(ctx,mat,i===0);
     if(i<3){mat.polygonOffset=true;mat.polygonOffsetFactor=-1;mat.polygonOffsetUnits=-2-i;}
   }
   const lighting=({night=0})=>{

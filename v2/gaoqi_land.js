@@ -1,11 +1,11 @@
 // 厦门本岛北段。地面、近岸水色、步行判定和地图共用 OSM 多边形。
 // 分带查找边界，避免为每次路面采样都遍历全岛；保留原南侧地块和道路编号。
-import {buildBay} from './gaoqi_bay.js?v=991';
-import {buildWaterfront} from './wuyuan_wharf.js?v=991';
-import {prepareWetland,buildWetland} from './wuyuan_wetland.js?v=991';
+import {buildBay} from './gaoqi_bay.js?v=992';
+import {buildWaterfront} from './wuyuan_wharf.js?v=992';
+import {prepareWetland,buildWetland} from './wuyuan_wetland.js?v=992';
 const edge=-7960;
 export async function northernCoast(){
-  const res=await fetch('data/gaoqi_land.json?v=991');
+  const res=await fetch('data/gaoqi_land.json?v=992');
   if(!res.ok)throw Error('岛北岸线加载失败 '+res.status);
   const data=await res.json(),rows=new Map();
   prepareWetland(data);
@@ -66,15 +66,31 @@ export function drawNorth(ctx,north){
   for(const [type,ring] of north.zones)fill(ring,palette[type]||'#b0be88');
   for(const ring of [...north.green,...north.islets])fill(ring,'#7cab58');
   const mask=new T.CanvasTexture(map);mask.colorSpace=T.SRGBColorSpace;mask.flipY=false;
+  // 楼脚与树影烘进已有用地图，分区保留地块材质，不增加渲染通道。
+  north.stamp=(buildings,trees)=>{
+    if(/oldnorthfloor/.test(location.search))return;
+    g.save();g.lineJoin='round';
+    for(const [s,h,a]of buildings){
+      g.beginPath();for(let j=0;j<a.length;j+=2)g.lineTo(a[j],a[j+1]);g.closePath();
+      g.fillStyle=s===8?'#babfc0':s===3?'#dec8ad':s===2?'#cccaba':'#cdc2ac';
+      g.lineWidth=s===8?15:9;g.strokeStyle=g.fillStyle;g.stroke();g.fill();
+      g.lineWidth=4;g.strokeStyle='rgba(45,58,76,.56)';g.stroke();
+    }
+    g.fillStyle='rgba(25,87,64,.26)';g.beginPath();
+    for(const [x,z,h] of trees)if(h>4){
+      g.moveTo(x+h*.43,z);g.arc(x,z,h*.43,0,Math.PI*2);
+    }
+    g.fill();g.restore();mask.needsUpdate=true;
+  };
   const material=new T.MeshLambertMaterial({map:mask,side:T.DoubleSide});
   material.userData.noToy=true;
   const grain=ctx.img('concrete_wall_008'),meadow=ctx.img('aerial_grass_rock');
   material.onBeforeCompile=shader=>{
     shader.uniforms.uGrain={value:grain};
-    shader.uniforms.uMeadow={value:meadow};
+    shader.uniforms.uMeadow={value:meadow};shader.uniforms.uNNight=ctx.U.uNight;
     shader.vertexShader='varying vec2 vParcel;\n'+shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n vParcel=position.xz;');
-    shader.fragmentShader='varying vec2 vParcel;uniform sampler2D uGrain,uMeadow;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+    shader.fragmentShader='varying vec2 vParcel;uniform sampler2D uGrain,uMeadow;uniform float uNNight;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
       vec2 q=vParcel/vec2(1.05,.59),aa=max(vec2(.001),fwidth(q)*.5);
       q.x+=.5*mod(floor(q.y),2.);
@@ -83,8 +99,16 @@ export function drawNorth(ctx,north){
       float h=fract(dot(fract(floor(q)*vec2(.1031,.1030)),vec2(15.53,19.31)));
       float lawn=smoothstep(.015,.12,diffuseColor.g-diffuseColor.r);
       float tileTint=.9+.45*texture2D(uGrain,vParcel*.24).g+fine*((h-.5)*.099-.32*max(joint.x,joint.y));
-      float grass=.78+.9*texture2D(uMeadow,vParcel*.072).g+.064*sin(q.x*.14+q.y*.08);
+      float bed=smoothstep(.064,.31,texture2D(uGrain,vParcel*.0087).r);
+      float grass=.81+.66*texture2D(uMeadow,vParcel*.072).g+.19*bed;
+      vec2 joints=abs(fract(vParcel*.22)-.5);
+      float coarse=1.-smoothstep(.001,.006+.22*aa.x,min(joints.x,joints.y));
+      tileTint*=.95+.087*bed-.17*coarse*fine;
+      diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.126,.303,.126),vec3(.358,.561,.108),bed),.34*lawn);
       diffuseColor.rgb*=mix(vec3(tileTint),vec3(.92,1.04,.98)*grass,lawn);
+    `).replace('#include <emissivemap_fragment>', `
+      #include <emissivemap_fragment>
+      totalEmissiveRadiance+=uNNight*diffuseColor.rgb*vec3(.083,.109,.139);
     `);
   };
   const ring=north.land[0],all=[ring,...north.water,...north.islets],p=[],idx=[],uv=[],wall=[],clr=[];

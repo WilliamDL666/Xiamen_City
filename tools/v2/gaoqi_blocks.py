@@ -1,6 +1,6 @@
 """岛北新增地块。根目录执行 python tools/v2/gaoqi_blocks.py。
 输入原游戏 3D-GloBFP Che 等 2024 (CC BY 4.0)、Geofabrik 福建 OSM (ODbL)，
-及同版 gaoqi_land.json 与 gaoqi_roads.json。依赖 osmium、Pillow。无需 GDAL。
+及同版 gaoqi_land.json 与 gaoqi_roads.json。依赖 osmium、Pillow、Shapely 2。无需 GDAL。
 输出沿用游戏原点、世界米坐标，按分区传给现有 city.buildBuildings。
 """
 import itertools
@@ -185,7 +185,11 @@ def add(p,h,extra=None):
     blocks.append([style,h,[n for point in p for n in point]])
     counts[style]+=1
 
-for p,h in shapes():add(p,h)
+deferred=[]
+for p,h in shapes():
+    n=len(blocks)
+    add(p,h)
+    if len(blocks)==n:deferred.append((p,h))
 measured=len(blocks)
 for p,t in osm:
     try:h=float(t['height']) if 'height' in t else float(t.get('building:levels',3))*3.3
@@ -197,6 +201,62 @@ for a,b,c,d in [(-727,-412,610,766),(1145,1600,795,1010)]:
     mask.polygon(path([(3837.7185+r*.78897041+n*.61443119,-11205.083-r*.61443119+n*.78897041)
                        for r,n in [(a,c),(a,d),(b,d),(b,c)]]),fill=1)
 
+# 复核近路口被整栋剔除的原始图斑。只截短侵入预留区的一端，不把楼搬到邻地。
+# 先保留完整的测绘楼、OSM 楼、绿地和全部交通设施。切后保留面积至少一半。
+import shapely
+from shapely.geometry import Polygon
+from shapely.affinity import rotate
+from shapely.geometry.polygon import orient
+def trim(p,h):
+    area=signed(p)
+    if not 68<area<32500:return
+    a=path(p)
+    xs,zs=zip(*a)
+    l,t,r,b=min(xs),min(zs),max(xs)+1,max(zs)+1
+    if l<1 or t<1 or r>=W or b>=H:return
+    part=blocked.crop((l,t,r,b))
+    if part.getextrema()[0]:return
+    shape=Image.new('1',part.size)
+    ImageDraw.Draw(shape).polygon([(u-l,v-t) for u,v in a],fill=1)
+    if sum(ImageChops.logical_and(part,shape).histogram()[1:])>.48*area:return
+    if ImageChops.logical_and(use.crop((l,t,r,b)).point(lambda i:255 if i==6 else 0,'1'),shape).getbbox():return
+    orig=Polygon(p)
+    if not orig.is_valid:return
+    # 沿楼体最长边建立局部坐标系。占用像素投影的四个边界限定可保留的矩形。
+    (x,z),(u,v)=max(zip(p,p[1:]+p[:1]),key=lambda a:math.dist(*a))
+    angle=math.atan2(v-z,u-x)
+    q=rotate(orig,-angle,origin=(x,z),use_radians=True)
+    a,b,c,d=q.bounds
+    occ=ImageChops.logical_and(part,shape)
+    cs,sn=math.cos(angle),math.sin(angle)
+    pixels=occ.load()
+    pts=[((i+l-1500-x)*cs+(j+t-13600-z)*sn+x,(j+t-13600-z)*cs-(i+l-1500-x)*sn+z)
+         for j in range(occ.height) for i in range(occ.width) if pixels[i,j]]
+    if not pts:return
+    for _ in range(4):
+        if not pts:break
+        choices=[]
+        for dir in range(4):
+            near=[]
+            for i,j in pts:
+                ds=i-a,c-i,j-b,d-j
+                if ds[dir]==min(ds):near.append(ds[dir])
+            if near:choices.append((len(near)/(max(near)+1.6),dir,max(near)+1.6))
+        _,side,cut=max(choices)
+        if side==0:a+=cut
+        elif side==1:c-=cut
+        elif side==2:b+=cut
+        else:d-=cut
+        if min(c-a,d-b)<5:return
+        pts=[(i,j) for i,j in pts if a-1.45<i<c+1.45 and b-1.45<j<d+1.45]
+    fit=q.intersection(shapely.box(a,b,c,d))
+    if fit.geom_type!='Polygon' or fit.area<max(38,area*.51):return
+    f=rotate(fit,angle,origin=(x,z),use_radians=True)
+    out=[(round(i,1),round(j,1))for i,j in orient(f).exterior.coords[:-1]]
+    if free(out) and free(clean(out)):add(out,h)
+basecount=len(blocks)
+for p,h in deferred:trim(p,h)
+print('OSM建筑补充',basecount-measured,'道路边界复核',len(deferred),'保留原址楼体',len(blocks)-basecount)
 # 临街布置路灯、花池、公共候车亭和便民小铺。每处完整占地先过道路、建筑、海岸、机场掩膜。
 street=[]
 for level,w,n,one,p,name in roads:
@@ -268,4 +328,4 @@ for _ in range(5400):
 out=base/'gaoqi_blocks.json'
 out.write_text(json.dumps({'credit':'3D-GloBFP © Che et al. 2024 CC BY 4.0 · © OpenStreetMap contributors ODbL',
     'b':blocks,'t':trees,'cranes':cranes,'cargo':cargo,'street':street},ensure_ascii=False,separators=(',',':')),encoding='utf8')
-print('图幅原建筑',measured,'OSM补楼',len(blocks)-measured,'分类',counts,'植被',len(trees),'岸桥',len(cranes),'箱组',len(cargo),'字节',out.stat().st_size)
+print('图幅原建筑',measured,'OSM补楼',basecount-measured,'分类',counts,'植被',len(trees),'岸桥',len(cranes),'箱组',len(cargo),'字节',out.stat().st_size)

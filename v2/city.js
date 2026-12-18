@@ -1,28 +1,28 @@
-import {linkChunk} from './road_links.js?v=991';
-import {zhongClear} from './zhongpark_plan.js?v=991';
-import {clearXidi} from './xidi_plan.js?v=991';
-import {clearShuzhuang} from './shuzhuang.js?v=991';
-import {northClear} from './northview_plan.js?v=991';
-import {legacyQuay,recessBank} from './harbour_plan.js?v=991';
-import {tideHeight,tidalSand,rampSand} from './tide_plan.js?v=991';
-import {oldGround} from './yanwu_plan.js?v=991';
-import {clearPearl} from './pearl_plan.js?v=991';
-import {newSportsGround,plazaTree} from './xmu_grounds.js?v=991';
-import {classicHarbour,neighbourhood,quietHours,roadLight} from './harbour_lights.js?v=991';
-import {islandLot,recede,blockTint,cornice,roofCourt} from './island_blocks.js?v=991';
-import {profile,roofline} from './roof_profiles.js?v=991';
-import {installFlowerStreets,crownForks} from './island_bloom.js?v=991';
-import {streetDetail} from './street_detail.js?v=991';
-import {pix, freeArray, freePix} from './freepix.js?v=991';
-import {jianyeLot,addJianye} from './jianyelu.js?v=991';
-import {paintSurface, paintLevel} from './anime.js?v=991';
+import {linkChunk} from './road_links.js?v=992';
+import {zhongClear} from './zhongpark_plan.js?v=992';
+import {clearXidi} from './xidi_plan.js?v=992';
+import {clearShuzhuang} from './shuzhuang.js?v=992';
+import {northClear} from './northview_plan.js?v=992';
+import {legacyQuay,recessBank} from './harbour_plan.js?v=992';
+import {tideHeight,tidalSand,rampSand} from './tide_plan.js?v=992';
+import {oldGround} from './yanwu_plan.js?v=992';
+import {clearPearl} from './pearl_plan.js?v=992';
+import {newSportsGround,plazaTree} from './xmu_grounds.js?v=992';
+import {classicHarbour,neighbourhood,quietHours,roadLight} from './harbour_lights.js?v=992';
+import {islandLot,recede,blockTint,cornice,roofCourt} from './island_blocks.js?v=992';
+import {profile,roofline} from './roof_profiles.js?v=992';
+import {installFlowerStreets,crownForks} from './island_bloom.js?v=992';
+import {streetDetail} from './street_detail.js?v=992';
+import {pix, freeArray, freePix} from './freepix.js?v=992';
+import {jianyeLot,addJianye} from './jianyelu.js?v=992';
+import {paintSurface, paintLevel} from './anime.js?v=992';
 // 城市：按 256 米一块读数据，造地形（路面/人行道/绿地画进地块贴图）、楼（自动立面）、标线、斑马线、树、路灯
-import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=991';
+import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=992';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeResBld} from './resbld.js?v=991';
-import {roadPaint} from './road_paint.js?v=991';
-import {fixBld, extraBld} from './city_hfix.js?v=991';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
-import {gpuOnly} from './perf.js?v=991';
+import {makeResBld} from './resbld.js?v=992';
+import {roadPaint} from './road_paint.js?v=992';
+import {fixBld, extraBld} from './city_hfix.js?v=992';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
+import {gpuOnly} from './perf.js?v=992';
 
 export async function makeCity(ctx) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL, TL, MAXANI} = ctx;
@@ -485,7 +485,9 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
  // 晴空画风使用亮草色、蓝绿树影和淡青石板。道路、跑道、人行道等仍按原图层覆盖。
  float summer=uTerrainPaint.y;
  vec3 meadow=mix(vec3(.052,.24,.095),vec3(.262,.515,.071),smoothstep(.26,.73,big));
- green=mix(green,meadow*mix(1.,.67,hill),.75*summer);
+ float brush=smoothstep(.29,.72,.67*big+.33*n2(p*.48));
+ green=mix(green,mix(vec3(.065,.266,.112),vec3(.249,.438,.087),brush)*mix(1.,.74,hill),.65*uTerrainPaint.x);
+ green=mix(green,meadow*mix(1.,.72,hill),.55*summer);
  float court=smoothstep(.43,.58,big)*smoothstep(42.,123.,length(cameraPosition.xz-p));
  base=mix(base,mix(vec3(.39,.397,.44),meadow,court),.432*summer);
  vec3 c=mix(base,green,max(hill,0.));
@@ -498,7 +500,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
    float cliff=smoothstep(.46,.79,1.-abs(normalize(cross(dFdx(vW),dFdy(vW))).y));
    c=mix(c,mix(crown,vec3(.437,.358,.266)*(.66+.57*big),cliff),canopy*.82);
  }`:''}
- float spw=min(1.,s2.b*2.2)*(1.-a);c=mix(c,vec3(.055,.17,.045)*mix(.85,1.15,n2(p*.3)),spw*step(s2.b,.75));c=mix(c,vec3(.42,.075,.05),spw*step(.75,s2.b));   /* 线性颜色：草坪深绿、跑道砖红 */
+ float spw=min(1.,s2.b*2.2)*(1.-a);c=mix(c,mix(vec3(.062,.235,.09),vec3(.135,.346,.085),big)*mix(.95,1.05,n2(p*.3)),spw*step(s2.b,.75));c=mix(c,vec3(.42,.075,.05),spw*step(.75,s2.b));   /* 线性颜色：草坪深绿、跑道砖红 */
  c=mix(c,mix(T(t_gran,p/2.4)*.95,${refinedStreet?'vec3(.53,.51,.47),.11':'vec3(.7,.6,.54),.2'}),fo);
  c=mix(c,mix(paving*.95,vec3(.6,.57,.55),.15),sw);   /* 人行道：浅暖灰砖 */
  vec3 aggregate=T(t_asph,p/6.);
@@ -512,7 +514,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   q=mix(q,vec3(.5,.68,.42),spw*step(s2.b,.75));q=mix(q,vec3(.85,.55,.5),spw*step(.75,s2.b));
   q=mix(q,vec3(.8,.8,.77),max(fo,sw));q=mix(q,vec3(.93,.93,.91),a);
   diffuseColor.rgb=mix(c,q*mix(.96,1.03,big),uSand);}
- gGlow=c*uNight*(.06*(a+sw+fo)+.02+LM(vW)*2.2);
+ gGlow=c*uNight*(.081*(a+sw+fo)+.047+LM(vW)*2.13);
  gGlow+=shoreFroth*vec3(.167,.273,.335)*(1.-.46*uNight)+wetBeach*vec3(.014,.049,.087)*(1.-.47*uNight);
  if(uTerrainPaint.w>.01){
    vec3 lamp=LM(vW);
@@ -1339,7 +1341,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   // 湖：比海暗一点、偏绿，浪小，岸边按水深变浅
   const lakeMat = ctx.waterMat ? ctx.waterMat({lake: true, deep: [.02, .075, .085], shallow: [.07, .16, .13], amp: .12, foam: 0, graze: .5})   /* 生图建模 风景第 3 步：湖水从发暗的灰绿调成亮一些的蓝绿，平视倒影 0.28 → 0.5 */ : new THREE.MeshStandardMaterial({color: '#2c4f52', roughness: .05});
   // 同步海堤与桥口的裁切线，等三条栈桥定位后再铺压顶。
-  ctx.finishLakeEdge=()=>import('./lake_edge.js?v=991').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
+  ctx.finishLakeEdge=()=>import('./lake_edge.js?v=992').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
   function buildWater(d) {
     const geos = [];
     for (const [lvl, r] of d.water || []) {
@@ -1369,7 +1371,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   }
   WETT.at = wetAt;
   // 地编 12-18 新路铺全城：压着盲道的旧树、旧杂物挪到设施带（tools/v2/qa_tactile.mjs --fix 算的，v2/data/refine/moves.json 按地块分）；?oldpath 不挪
-  const MOVES = /[?&]oldpath\b/.test(location.search) ? Promise.resolve(null) : fetch('data/refine/moves.json?v=991').then(r => r.ok ? r.json() : null).catch(() => null);
+  const MOVES = /[?&]oldpath\b/.test(location.search) ? Promise.resolve(null) : fetch('data/refine/moves.json?v=992').then(r => r.ok ? r.json() : null).catch(() => null);
   const moveIn = (arr, l) => {if (!arr || !l) return 0; let n = 0; for (const [x0, z0, x1, z1] of l) for (const t of arr) if (Math.abs(t[0] - x0) < .06 && Math.abs(t[1] - z0) < .06) {t[0] = x1; t[1] = z1; n++; break;} return n;};
   let inflight = 0;
   async function fetchChunk(c) {

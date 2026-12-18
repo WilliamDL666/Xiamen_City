@@ -1,7 +1,7 @@
 // 路人怎么走（生图建模 2026-12-18，任务书_1218_路人动作.md 第 4～7 条）：左右散开、迎面让一下、两个人并排边走边说、路边长椅坐一会儿、步子和样子
 // 只改「人站在路的哪一侧、朝哪、步子走到哪」，不增加人数；路线、红灯、躲车、撞人仍归 street.js / street_rhythm.js / pedestrian_impact.js。动作本身在 street_walk.js
-// p 上的字段：off 想走的横向位置，lat 现在的横向位置，dodge 临时让开，ph 步子走到哪（0～2π，和近处骨骼人同一个算法），phx 离开路线多走的路，move 走动程度，sty 样子，st 样子的份量，mate / lead 并排的两个人，sit 坐长椅
-import {gaitOf, stepGait, ridePhase, STYLE} from './street_walk.js?v=991';
+// p 上的字段：off 想走的横向位置，lat 现在的横向位置，dodge 临时让开，ph 步子走到哪（0～2π，和近处骨骼人同一个算法），move 走动程度，sty 样子，st 样子的份量，mate / lead 并排的两个人，sit 坐长椅
+import {gaitOf, stepGait, RIG_GAIT, STYLE} from './street_walk.js?v=992';
 const {abs, min, max, hypot, sin, cos, atan2, sign, floor, random, exp, PI} = Math, TAU = PI * 2, turn = (a, b) => {const d = a - b; return d - TAU * Math.round(d / TAU);}, len = (a, b) => Math.sqrt(a * a + b * b), clamp = (v, a, b) => max(a, min(b, v));
 // 近处骨骼人（street_people.js）也会坐、看手机、驼背了。改成 false：没人去坐长椅，走近时先收掉这些样子
 export const RIG_READY = true;
@@ -87,9 +87,13 @@ export function makeCrowd(ctx, {lanes, ground, posAt, peds, looks, rig = RIG_REA
   function smooth(p, x, z, dt, v) {const out = P2; if (p.x === undefined || p.impact || !p.near) {p.ex = p.ez = 0; out[0] = x; out[1] = z; return out;} let ex = p.ex || 0, ez = p.ez || 0; const jx = x + ex - p.x, jz = z + ez - p.z, j = len(jx, jz), ok = (v + .5) * dt + .005; if (j > ok && j < 3.5) {const k = ok / j; ex = p.x + jx * k - x; ez = p.z + jz * k - z;} else if (j >= 3.5) ex = ez = 0; const e = len(ex, ez), cut = min(e, .7 * dt * p.fw); if (e > 0) {ex -= ex / e * cut; ez -= ez / e * cut;} p.ex = ex; p.ez = ez; out[0] = x + ex; out[1] = z + ez; return out;}
   // 位置定了以后：朝向跟着真正走的方向转，步子按真正走过的路程推
   function step(p, x0, z0, dt, path) {
-    const dx = p.x - x0, dz = p.z - z0, ds = min(len(dx, dz), 3.2 * dt), v = dt > 0 ? ds / dt : 0;
+    const dx = p.x - x0, dz = p.z - z0, distance=len(dx,dz);
+    const ds=p.impact||p.sit?.down>0||distance>max(.3,dt*7)?0:min(distance,3.2*dt);
+    const v=dt>0?ds/dt:0;
     if (!p.near && !p.sit) p.bearing = path; else if (!p.sit && !p.impact) {const to = v > .35 ? atan2(dx, dz) : path; p.bearing = p.bearing === undefined ? path : p.bearing + turn(to, p.bearing) * min(1, dt * 7);}
-    stepGait(p, p.wg, ds, dt); if (p.sit) p.phx = (p.phx || 0) + ds; p.ph = ridePhase(p, p.big);
+    // 用实际前进距离累加。折返时不切换脚，绕行或去长椅也不在地面上滑动。
+    p.wg.cyc=(p.hurry?.292:RIG_GAIT)*TAU*p.big;
+    stepGait(p,p.wg,ds,dt);
     const code = p.sit ? STYLE.plain : p.pauseKind === 'phone' && v < .1 && p.want === STYLE.plain ? STYLE.phone : p.want; if (code !== p.sty) {p.st -= dt * 4; if (p.st <= 0) {p.st = 0; p.sty = code;}} else if (p.st < 1) p.st = min(1, p.st + dt * 4);
   }
   // 骨骼人还没有的样子（驼背、看手机、边走边比划），走近到 17 米前先收掉，切换时不跳（w）

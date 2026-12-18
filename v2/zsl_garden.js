@@ -1,6 +1,6 @@
 // 中山路花期。花廊取意百年骑楼的花海拱门、花窗和灯笼节庆布置。
 // 以两侧真实门楣做锚点，横街无锚点时不跨街挂灯，地面留给行人和摊位。
-import {finishKit} from './finish_kit.js?v=991';
+import {finishKit} from './finish_kit.js?v=992';
 export const oldStreet = new URLSearchParams(location.search).has('oldpv976');
 
 // 步行街主段增加双向散步线。沿已有铺装随坡抬升，保留街心空隙和两侧店前通行宽度。
@@ -28,7 +28,7 @@ function shoppingWalk(ctx,W){
 
 export function floralStreet(ctx,W,PL) {
   if(oldStreet||!PL.length)return null;
-  const {THREE:T,scene}=ctx, map=ctx.TL.load('../assets/textures/anime/bougainvillea.webp?v=991');
+  const {THREE:T,scene}=ctx, map=ctx.TL.load('../assets/textures/anime/bougainvillea.webp?v=992');
   map.colorSpace=T.SRGBColorSpace;
   map.anisotropy=4;
   const bloom=new T.MeshStandardMaterial({map,vertexColors:true,alphaTest:.47,roughness:.78,side:T.DoubleSide,emissiveMap:map,emissive:0xffecb9,emissiveIntensity:.24});

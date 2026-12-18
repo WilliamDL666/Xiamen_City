@@ -9,8 +9,8 @@ export function outings(ctx,walkAt){
     choices.push({id:'hospital',name:'厦门大学附属中山医院',short:'中山医院',tag:'医',cat:'医疗',color:'#097874',
       x,z,landing:{x,z,yaw},art:'zs_hospital',action:'前往医院正门',via:'中山医院',
       aliases:['厦门中山医院','厦大附属中山医院','门诊','医院','急诊','生病','看病','受伤','住院','感冒','挂号','湖滨南路209号'],
-      info:'湖滨南路 209 号。走进门即可。感冒看内科，摔伤看骨科，撞伤去急诊外科。完成最后一个项目时统一结算。',
-      hint:'按院内路牌走到入口，查看导诊。'});
+      info:'湖滨南路 209 号。靠近门口按 F 进入。感冒看内科，摔伤看骨科，撞伤去急诊外科。完成最后一个项目时统一结算。',
+      hint:'到楼前按 F 进入，查看导诊。'});
   }
   if(ctx.north)for(const [hub,x,z] of [['T3',3756,-10387.3],['T4',5381.9,-11452]]){
     choices.push({id:'gaoqi'+hub,hub,name:'厦门高崎国际机场 · '+hub+' 航站楼',short:'高崎'+hub,tag:'机',cat:'交通',color:'#17638b',

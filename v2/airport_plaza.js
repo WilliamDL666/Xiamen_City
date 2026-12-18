@@ -1,7 +1,7 @@
 // 本岛高崎 · 花园广场、地面停车区、空港快线。T4 地面车道位置取自 OSM 的
 // parking_aisle (856666414–856666446 等)，城市车道由 gaoqi_roads 提供。
 // 车位、树阵、车棚按游戏车辆转弯空间调整。机场外圈道路与步行入口均不截断。
-import {fitout} from './arcade_kit.js?v=991';
+import {fitout} from './arcade_kit.js?v=992';
 
 const white='#f1f5ee',cream='#fceccd',steel='#9bb5c1',blue='#22669a',ink='#203952',sea='#0f8992',
   glass='#4588ad',metal='#627b8b',gold='#ffcc63',asphalt='#647283',leaf='#468555',lamp='#ffedbf';
@@ -306,8 +306,8 @@ export function airportPlaza(ctx,AR,parent,parks){
       beam(u,y,z0+1.95,u,5.31,z0+8.72,.099,white,5);
       beam(u,y,z0+1.95,u+4.73,5.31,z0+8.72,.067,steel,4);
       light.beam(u,y-.25,z0+2.08,u+11.91,16.19+2.4*Math.sin(Math.PI*(u+11.91-a)/w),z0+2.08,.176,cream,5);
-      b(u,10.35,z0-75,3.5,.72,11.4,white);
-      for(let j=-1;j<=1;j++)t(u,11.07,z0-75+j*3.5,1.31,.24,metal,8);
+      b(u,13.56,z0-75,3.5,.72,11.4,white);
+      for(let j=-1;j<=1;j++)t(u,14.28,z0-75+j*3.5,1.31,.24,metal,8);
     }
     for(const x of [c-34,c,c+34]){
       b(x,5.42,z0+8.31,7.22,1.42,.25,tint);

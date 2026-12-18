@@ -6,7 +6,7 @@ export const sigOf = o => {let n = 0, v = 0, i = 0, c = ''; o.traverse(q => {if 
 export const PAD = 12, HIGH = 12;   // 离外墙 12 米以外、镜头不高于地面 12 米才算「在外面」；再近、再高、在天桥上都照旧全画
 
 export async function makeMallOutside(ctx) {
-  const DATA = await fetch('./data/mall_outside.json?v=991').then(r => r.json()).catch(() => ({}));
+  const DATA = await fetch('./data/mall_outside.json?v=992').then(r => r.json()).catch(() => ({}));
   const M = [['sm1', () => ctx.smIn], ['sm2', () => ctx.sm2In]].map(([k, get]) => ({k, get, set: new Set(DATA[k] || []), list: new Set(), n: -1}));
   const inPad = (m, x, z) => {const t = (a, b) => m.inShell(...m.toL(a, b)); if (t(x, z)) return true; for (const r of [PAD / 2, PAD]) for (let i = 0; i < 12; i++) {const a = i * Math.PI / 6; if (t(x + Math.sin(a) * r, z + Math.cos(a) * r)) return true;} return false;};
   // 镜头在两期外面吗；人在任何一期里面、天桥上，都算在里面（从一期能透过天桥看见二期）

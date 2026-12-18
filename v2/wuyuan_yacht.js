@@ -1,6 +1,6 @@
 // 五缘湾帆船港。船首朝本地 +z；浮桥在右舷。舱底、后甲板和跳板共面，标高 2 米。
-import {fitout} from './arcade_kit.js?v=991';
-import {kitchen} from './retail_food.js?v=991';
+import {fitout} from './arcade_kit.js?v=992';
+import {kitchen} from './retail_food.js?v=992';
 
 const ivory='#fff9ed',trim='#c2d6df',chrome='#e8f5ff',ink='#193448',blue='#14516a',
   bronze='#c99252',oak='#b37544',walnut='#673621',canvas='#f9e7cf',lagoon='#1b989f';

@@ -4,26 +4,33 @@
 // 材质：桥面和地面马路同一套路面（city.js 地形着色器车行道那层：同一张沥青贴图、世界坐标 1/6 平铺、大块明暗、夜里吃城市灯光图），全城高架就这一个材质；
 //   顶面法线一律朝上（原来按三角形算，坡上、弯上的块和平的块亮度不一样，叠着的两块深浅不一）
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {paintLevel} from './anime.js?v=991';
-import {promenade} from './seaside_walk.js?v=991';
-import {viaductCore,makeWalkCut} from './viaduct_core.js?v=991';
-import {deckLights} from './deck_lights.js?v=991';
-import {tapers, walls, grade} from './deck_ends.js?v=991';
-import {dropBikeway} from './bikeway_gone.js?v=991';
-import {leafMat, shrubGeo} from './path_kit.js?v=991';
-import {gpuOnly} from './perf.js?v=991';
+import {paintLevel} from './anime.js?v=992';
+import {promenade} from './seaside_walk.js?v=992';
+import {viaductCore,makeWalkCut} from './viaduct_core.js?v=992';
+import {deckLights} from './deck_lights.js?v=992';
+import {tapers, walls, grade} from './deck_ends.js?v=992';
+import {dropBikeway} from './bikeway_gone.js?v=992';
+import {leafMat, shrubGeo} from './path_kit.js?v=992';
+import {gpuOnly} from './perf.js?v=992';
 
 export async function buildViaducts(ctx, {farTiles, updaters}) {
   const {THREE, scene, W, ground, img, U} = ctx, Q = location.search;
   const G0 = (x, z) => Math.max(ground(x, z), 0);
-  const META = await fetch('data/deck_meta.json?v=991').then(r => r.json()).catch(() => []);
+  const META = await fetch('data/deck_meta.json?v=992').then(r => r.json()).catch(() => []);
   dropBikeway(W, META, Q);
   const DESIGN = /olddesign/.test(Q) ? new Map() : new Map(((await fetch('data/viaduct_design.json', {cache: 'no-cache'}).then(r => r.json()).catch(() => ({}))).roads || []).map(r => [r.id, r]));
-  const NOISE = await fetch('data/deck_noise.json?v=991').then(r => r.json()).catch(() => ({}));
-  const SMOOTH = /oldsmooth/.test(Q) ? null : await fetch('data/deck_smooth.json?v=991').then(r => r.ok ? r.json() : null).catch(() => null);   // 路面竖曲线（离线算好的高度），?oldsmooth 看原来的
+  const NOISE = await fetch('data/deck_noise.json?v=992').then(r => r.json()).catch(() => ({}));
+  const SMOOTH = /oldsmooth/.test(Q) ? null : await fetch('data/deck_smooth.json?v=992').then(r => r.ok ? r.json() : null).catch(() => null);   // 路面竖曲线（离线算好的高度），?oldsmooth 看原来的
   const t0 = performance.now();
   const R = viaductCore({W, META, DESIGN, NOISE, ground, Q, SMOOTH});
   const {ways, segs} = R;
+  // 第一码头回转区为两条独立的单行匝道。进入匝道后车身回到路中，避免擦外侧防撞墙。
+  const single=ways.filter(w=>w.busDeck&&w.stdOne).flatMap(w=>w.pts);
+  if(single.length){
+    const east=Math.max(...single.map(q=>q.x)),west=Math.min(...single.map(q=>q.x));
+    const south=Math.max(...single.map(q=>q.z)),north=Math.min(...single.map(q=>q.z));
+    ctx.brtOffset=(x,z)=>1.67*Math.min(1,Math.max(0,x-east,z-south,west-x,north-z)/22);
+  }
   ctx.walkCut=makeWalkCut(ways);
   promenade(ctx,ways);
   ctx._via = {ms: Math.round(performance.now() - t0), ST: R.ST, BAD: R.BAD};
@@ -43,7 +50,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
  vec3 c=mix(texture2D(t_asph,p/6.).rgb*.55,vec3(.16,.16,.16),.25)*mix(.92,1.05,big)*mix(.9,1.06,big);
  gRough=.82-uNight*.3;
  diffuseColor.rgb=mix(c,vec3(.93,.93,.91)*mix(.96,1.03,big),uSand);
- gGlow=c*uNight*(.08+texture2D(tLight,(vW.xz-uLB.xy)/uLB.zw).rgb*2.2);}`)
+ gGlow=c*uNight*(.14+texture2D(tLight,(vW.xz-uLB.xy)/uLB.zw).rgb*2.2);}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=gRough;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=gGlow;');
   };

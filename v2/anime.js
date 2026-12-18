@@ -1,5 +1,5 @@
-import {cityGroves} from './anime_foliage.js?v=991';
-import {dressArcades} from './anime_arcades.js?v=991';
+import {cityGroves} from './anime_foliage.js?v=992';
+import {dressArcades} from './anime_arcades.js?v=992';
 
 // 在树本身的坐标中采样叶簇。两层叶片共用一张瓦片，无逐叶物体，镜头旋转时纹理跟随树冠。
 function leafStamps(ctx) {
@@ -37,8 +37,8 @@ function leafStamps(ctx) {
 
 // 晴空动画。建筑共享材质在这里登记一次，沿用城市原有的分块、实例和阴影。
 // 只有第一次启用时才改编译钩子、请求贴图。切回 hd/像素/沙盘后权重归零。
-import {setJianye} from './jianyelu.js?v=991';
-import {moonSky,afterDark} from './anime_night.js?v=991';
+import {setJianye} from './jianyelu.js?v=992';
+import {moonSky,afterDark} from './anime_night.js?v=992';
 const legacyNight=new URLSearchParams(location.search).has('oldnight');
 const painters = new WeakMap();
 function painter(scene) {
@@ -403,7 +403,7 @@ export function setupPaint(ctx,sky) {
       p.started=true;
       const loader=new T.TextureLoader();
       for (const [index,name] of ['summer','sunset'].entries()) {
-        loader.load('../assets/textures/anime/'+name+'.webp?v=991', t=>{
+        loader.load('../assets/textures/anime/'+name+'.webp?v=992', t=>{
           t.colorSpace=T.SRGBColorSpace;
           t.wrapS=T.MirroredRepeatWrapping;
           tex[index]=t;
@@ -440,8 +440,8 @@ export function setupPaint(ctx,sky) {
 export const inkGrade=`
 vec3 inkGrade(vec3 d,float l,float z,float edge,vec4 phase) {
   float lit=phase.y, warm=phase.z, night=phase.w;
-  float lev=floor(l*7.)+smoothstep(.27,.73,fract(l*7.));
-  vec3 c=d*(1.+(.10+.16*lit)*(lev/7.-l)/max(l,.17));
+  float lev=floor(l*6.)+smoothstep(.29,.71,fract(l*6.));
+  vec3 c=d*(1.+(.22+.21*lit)*(lev/6.-l)/max(l,.17));
   c=mix(vec3(l),c,1.11+lit*.096);
   float sky=step(far*.91,z);
   float dim=1.-smoothstep(.28,.71,l);
@@ -462,8 +462,15 @@ vec3 inkGrade(vec3 d,float l,float z,float edge,vec4 phase) {
     noon+=vec3(.057,.023,-.011)*fire;
     c=mix(c,noon,night);
   }
+  // 海滨色阶，树影偏青，白墙受光偏象牙。中远景空气色压低细碎窗洞的反差。
+  float city=(1.-sky)*phase.x;
+  float leaf=smoothstep(.025,.225,d.g-max(d.b,d.r)*.86);
+  vec3 tint=vec3(-.019,.014,.036)*leaf+dim*vec3(.014,.028,.056)*(.74+.26*night);
+  tint+=vec3(.031,.012,-.016)*smoothstep(.38,.77,l)*(1.-leaf)*(1.-night);
+  c+=city*tint;
+  c=mix(c,mix(vec3(.53,.73,.88),vec3(.19,.31,.51),night),.157*city*smoothstep(96.,1350.,z));
   vec3 pen=mix(vec3(.045,.10,.24),vec3(.142,.074,.21),warm);
-  float weight=mix(.66,.26,smoothstep(34.,580.,z))*(1.-night*.45);
+  float weight=mix(.73,.24,smoothstep(34.,430.,z))*(1.-night*.47);
   c=mix(c,min(c,pen+.17*c),weight*edge);
   return clamp(c,0.,1.);
 }`;

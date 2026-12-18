@@ -1,12 +1,14 @@
 // 厦门岛北部。真实楼基及高度见 tools/v2/gaoqi_blocks.py。
 // 主墙复用全城窗图集、楼顶、夜灯与沙盘着色。工业房、近景构件及植被在靠近后按块合并。
-import {kitchen} from './retail_food.js?v=991';
-import {streetKit} from './gaoqi_blocks_street.js?v=991';
+import {kitchen} from './retail_food.js?v=992';
+import {northPaths} from './gaoqi_paths.js?v=992';
+import {yardKit} from './gaoqi_yards.js?v=992';
+import {streetKit} from './gaoqi_blocks_street.js?v=992';
 const size=672, tau=Math.PI*2;
 const seed=(x,z)=>{const a=Math.sin(x*97.12+z*8.93)*41278.37;return a-Math.floor(a);};
 
 export async function makeGaoqiBlocks(ctx){
-  const res=await fetch('data/gaoqi_blocks.json?v=991');
+  const res=await fetch('data/gaoqi_blocks.json?v=992');
   if(!res.ok)throw new Error('岛北楼基读取失败 '+res.status);
   const {b,t,cranes,cargo,street=[]}=await res.json();
   const T=ctx.THREE,scene=ctx.scene;
@@ -22,10 +24,12 @@ export async function makeGaoqiBlocks(ctx){
     const col={p,bb:[x0,z0,x1,z1],y0:1.74,y1};
     if(ctx.addColl)ctx.addColl(col);else ctx.colliders.push(col);
   }
-  for(const [s,h,xy] of b){
+  const marked=[];
+  for(const row of b){
+    const [s,h,xy]=row;
     const p=[];
     for(let j=0;j<xy.length;j+=2)p.push([xy[j],xy[j+1]]);
-    if(ctx.wetland?.removeBlock(p))continue;
+    if(ctx.wetland?.removeBlock(p))continue;marked.push(row);
     const [x,z]=p[0],k=seed(x,z),cell=district(x,z);
     const bd={p,s,h,k,g:2,f:[]};
     (s===8?cell.sheds:cell.blocks).push(bd);
@@ -37,6 +41,7 @@ export async function makeGaoqiBlocks(ctx){
   }
   if(ctx.waterfront)rings.push(...ctx.waterfront.rings);
   for(const v of t)if(!ctx.wetland?.keepClear(v[0],v[1])&&!ctx.waterfront?.clear(v[0],v[1]))district(v[0],v[1]).trees.push(v);
+  ctx.north.stamp?.(marked,t);
   const dress=streetKit(ctx,stop,district,street);
   const cells=[...chunks.values()],night=ctx.U.uNight;
   const port=quay(ctx,cranes,cargo,stop),greens=foliage(T);
@@ -111,7 +116,10 @@ export async function makeGaoqiBlocks(ctx){
       do populate(pending.pop());while(pending.length&&performance.now()-start<2.2);
     }else if(nearby.length&&ctx.city){
       const a=nearby.pop(),kit=kitchen(T);
-      for(const bd of a.list)if(bd.s===8)warehouse(T,kit,bd,true);else front(kit,bd);
+      for(const bd of a.list){
+        if(!/oldnorthfloor/.test(location.search))foundation(kit,bd);
+        if(bd.s===8)warehouse(T,kit,bd,true);else front(kit,bd);
+      }
       a.mesh=kit.mesh(true);a.mesh.name='近看 · 檐口及门厅';a.cell.body.add(a.mesh);
       active.add(a);paint.push(a.mesh.material.color);
     }
@@ -123,7 +131,9 @@ export async function makeGaoqiBlocks(ctx){
   }
   (ctx.onFrame??=[]).push(update);
   ctx.northBlocks={buildings:b.length,trees:t.length,cranes:cranes.length,street:street.length,groups:cells,update};
-  update();return ctx.northBlocks;
+  update();
+  if(!/oldnorthfloor/.test(location.search))await Promise.all([yardKit(ctx,{b,t,cranes,cargo,street}),northPaths(ctx)]).catch(e=>console.warn('岛北铺装',e));
+  return ctx.northBlocks;
 }
 
 function edges(p){
@@ -134,6 +144,23 @@ function edges(p){
     best={x:(x+u)/2,z:(z+v)/2,L,a:Math.atan2(dz,-dx),s:dz/L,c:-dx/L};
   }
   return best;
+}
+// 按原楼基向外伸出窄石材散水和深色踢脚。位于路面下，拐角共顶点。
+function foundation(q,{p,k,s,h}){
+  const light=s===8?'#b3b8bb':k<.52?'#d9cbb8':'#ccc9c0';
+  const corner=p.map(([x,z],j)=>{
+    const [u,v]=p[(j+1)%p.length],[a,b]=p[(j+p.length-1)%p.length];
+    const L=Math.hypot(u-x,v-z)||1,D=Math.hypot(x-a,z-b)||1;
+    const scale=1/Math.max(.79,1+((x-a)*(u-x)+(z-b)*(v-z))/(L*D));
+    const nx=((z-b)/D+(v-z)/L)*scale,nz=((a-x)/D+(x-u)/L)*scale;
+    const d=s===8?2.27:1.52;
+    return [[x,2.019,z],[x+nx*d,2.019,z+nz*d],[x+nx*.085,2.021,z+nz*.085],[x+nx*.085,2+Math.min(.34,h*.035),z+nz*.085]];
+  });
+  for(let j=0;j<p.length;j++){
+    const a=corner[j],b=corner[(j+1)%p.length];
+    q.panel([a[0],b[0],b[1],a[1]],light);
+    if(s!==8)q.panel([a[2],b[2],b[3],a[3]],'#817e78');
+  }
 }
 function front(q,bd){
   const f=edges(bd.p);

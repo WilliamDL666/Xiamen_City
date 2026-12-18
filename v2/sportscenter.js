@@ -1,4 +1,5 @@
-import {stadiumDetail} from './stadium_detail.js?v=991';
+import {outerLane,buildLoop} from './stadium_loop.js?v=992';
+import {stadiumDetail} from './stadium_detail.js?v=992';
 // ---------- 厦门体育中心（思明区体育路，地编 2026-12-04，总策划：体育运动「新建厦门体育中心」）----------
 // 依据：ESRI 卫星图（z17 / z18）+ OSM（体育场 way 165644302、场内足球场 160424907、室外篮球场 12 块、网球场 160425282 / 160425283、网球馆 404672658、
 //   东侧白色大楼 1347536889、东南粉红屋顶长楼 539711827）。外包任务书 27 的实景资料还没到，下面几条是按卫星图判读的，到了再核对：
@@ -8,12 +9,12 @@ import {stadiumDetail} from './stadium_detail.js?v=991';
 //   · 游泳馆 12-10 搬到文园路 97 号（swimhall.js，资料：厦门市游泳馆不在体育中心里）；以前当游泳馆的东南粉红屋顶长楼还给城市
 //   · 体育场南面一排室外篮球场（绿场地红边）、西面网球场（蓝色），都用铁丝网围着；西边体育场外的铺地广场当「广场舞」场地
 // 对玩法设计：ctx.sports 里登记 tracks（tyzx 跑道）、pitches（体育场足球场）、hoops（篮筐：馆内 2 个 + 室外每块 2 个）、dance（广场舞）；pool 在 swimhall.js
-// 人：广场舞阿姨 19:00–21:00；踢毽子的早上、傍晚；体育场外圈早晚有人跑步
+// 人：广场舞阿姨 19:00–21:00；踢毽子的早上、傍晚；体育场外圈全天有人跑步
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=991';
-import {loadProp, placeProp} from './sportprops.js?v=991';
+import {makeFolk} from './toyfolk.js?v=992';
+import {loadProp, placeProp} from './sportprops.js?v=992';
 
-const C0 = [1380.6, -5082.7], U = [.2831, .9591];                // 体育场中心、长轴（朝南略偏东）
+const C0 = [1380.6, -5082.7], U = [.2831, .9591].map(n => n / Math.hypot(.2831, .9591));  // 单位向量，跑道长度不随投影缩放
 const STAD = [[1275.1, -5052.9], [1270.9, -5079.1], [1273.1, -5107.5], [1283.9, -5138.0], [1311.6, -5170.4], [1339.9, -5187.5], [1371.0, -5193.8], [1394.3, -5191.1], [1414.7, -5182.9], [1449.1, -5166.4], [1470.8, -5146.5], [1484.5, -5119.7], [1484.3, -5080.9], [1476.0, -5050.4], [1458.3, -5016.7], [1439.0, -4990.9], [1415.4, -4976.0], [1391.0, -4970.9], [1366.0, -4972.3], [1337.4, -4978.3], [1309.5, -4991.4], [1290.1, -5007.3], [1279.4, -5023.9], [1275.1, -5052.9]];
 const BASKET = [[1301.3, -4925.2, 1319.9, -4930.9, 1309.8, -4964.1, 1291.4, -4959.2], [1291.4, -4959.2, 1272.4, -4954.0, 1283.0, -4919.5, 1301.3, -4925.2],
   [1415.0, -4951.9, 1433.5, -4957.5, 1444.7, -4921.3, 1426.2, -4915.6], [1396.5, -4946.3, 1415.0, -4951.9, 1426.2, -4915.6, 1407.7, -4910.0], [1359.5, -4935.1, 1378.0, -4940.7, 1389.2, -4904.4, 1370.7, -4898.8],
@@ -44,7 +45,7 @@ export async function makeSportsCenter(ctx) {
   ctx.sports.hoops = ctx.sports.hoops || [];
 
   // 城市里原地的楼块（看台被当成两栋长楼、两座馆的体块）藏掉，场地上不长树
-  if (ctx.city && ctx.city.hideAt) {ctx.city.hideAt(C0[0], C0[1], 112); for (const [x, z] of [[1569, -5121], [1544, -5170], [1600, -5060]]) ctx.city.hideAt(x, z, 40);}
+  if (ctx.city && ctx.city.hideAt) {ctx.city.hideAt(C0[0], C0[1], 146); for (const [x, z] of [[1569, -5121], [1544, -5170], [1600, -5060]]) ctx.city.hideAt(x, z, 40);}
   const pip = (r, x, z) => {let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) {const [xi, zi] = r[i], [xj, zj] = r[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c;} return c;};
 
   // ===== 体育场看台：沿从中心出发的射线分 240 个截面；内沿 = 跑道外 2.5 米，外沿 = 椭圆（两头 103、两侧 93）=====
@@ -57,9 +58,8 @@ export async function makeSportsCenter(ctx) {
     const gate = Math.abs(Math.sin(th)) < .055;                                // 两头（长轴上）各一个马拉松门，宽约 10 米
     SEC.push({th, ca, cb, rin, rout, n, H: n * RISE, gate});
   }
-  // 外场三道独立计时，与内场八道共存。沿看台外缘偏移，起点对南门。
-  const ring = offset => SEC.map(s => P(s.ca*(s.rout+offset),s.cb*(s.rout+offset)));
-  const outside = {id:'tyzx_outer', n:'体育中心外环', line:ring(3.3), y:y0, lanes:3, laneW:1.2};
+  // 800 米外环与内场八道共存。
+  const outside=outerLane(P,y0);
   ctx.sports.tracks.push(outside);
   const secAt = th => {const u = ((th / (PI * 2)) % 1 + 1) % 1 * NT; return SEC[Math.floor(u) % NT];};
   const bowlAt = (x, z) => {const [a, b] = AB(x, z), r = Math.hypot(a, b); if (!(r >= RS - 1 && r <= 106)) return null;   // NaN（没给坐标）也返回 null
@@ -92,7 +92,7 @@ export async function makeSportsCenter(ctx) {
     const h = bowlAt(x, z); if (h != null && h > y + .75) return true;
     return false;});
   (ctx.freeZones = ctx.freeZones || []).push((x, z) => inBox(AR, ARL - .3, ARW - .3, x, z));
-  {const prev = ctx.noTree; ctx.noTree = (x, z, sc) => {const [a, b] = AB(x, z); return Math.hypot(a, b) < 116 || inBox(AR, ARL + 2, ARW + 2, x, z) || !!(prev && prev(x, z, sc));};}
+  {const prev = ctx.noTree; ctx.noTree = (x, z, sc) => {const [a, b] = AB(x, z); return Math.hypot(a/137,(b+15.1)/142) < 1 || inBox(AR, ARL + 2, ARW + 2, x, z) || !!(prev && prev(x, z, sc));};}
 
   // 馆内篮筐、泳道、广场舞点位
   const hoopsIn = [-1, 1].map(sg => {const rim = AR.P(sg * (14 - 1.575), 0), ft = AR.P(sg * (14 - 5.8), 0), tp = AR.P(sg * (14 - 1.575 - 6.75), 0); return {id: 'tyzx_in' + (sg > 0 ? 'S' : 'N'), n: '体育馆篮球场', x: rim[0], z: rim[1], y: y0 + 3.05, yaw: Math.atan2(-AR.sx * sg, -AR.sz * sg), ft: {x: ft[0], z: ft[1]}, tp: {x: tp[0], z: tp[1]}, indoor: true};});
@@ -100,6 +100,11 @@ export async function makeSportsCenter(ctx) {
   const DANCE = P(0, 128); ctx.sports.dance = {id: 'tyzx', n: '体育中心广场', x: DANCE[0], z: DANCE[1], y: y0, yaw: yawOf(-vx, -vz), hours: [1140, 1260], r: 9};
 
   const out = {C: C0, u: U, bowl: SEC, arena: AR, walls: WALLS, bowlAt, arenaStand};
+  out.clearGrass = (x,z) => {
+    if (Math.abs(x-C0[0])>165 || Math.abs(z-C0[1])>154) return false;
+    const [a,b]=AB(x,z);
+    return (a/135)**2+((b+15.1)/140)**2<1;
+  };
   ctx.sportsCenter = out;
   build().catch(e => console.error('体育中心', e));
   return out;
@@ -112,7 +117,12 @@ export async function makeSportsCenter(ctx) {
     const col = (g, c) => {g = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
       if (!g.attributes.normal) g.computeVertexNormals(); const cc = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([cc.r, cc.g, cc.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;};
     let TGT = G; const push = (g, c) => TGT.push(col(g, c));
-    const flat = (pts, y, c) => {const sh = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z))); const g = new THREE.ShapeGeometry(sh); g.rotateX(-PI / 2); g.translate(0, y, 0); push(g, c);};
+    const flat = (pts, y, c, hole) => {
+      const point = ([x, z]) => new THREE.Vector2(x, -z);
+      const sh = new THREE.Shape(pts.map(point));
+      if (hole) sh.holes.push(new THREE.Path(hole.map(point)));
+      const g = new THREE.ShapeGeometry(sh); g.rotateX(-PI / 2); g.translate(0, y, 0); push(g, c);
+    };
     const tri = (arr, c) => {for (let i = 0; i < arr.length; i += 9) {const ax = arr[i + 3] - arr[i], ay = arr[i + 4] - arr[i + 1], az = arr[i + 5] - arr[i + 2], bx = arr[i + 6] - arr[i], by = arr[i + 7] - arr[i + 1], bz = arr[i + 8] - arr[i + 2], nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx, l = Math.hypot(nx, ny, nz) || 1;
       if (ny / l < -.3) for (let k = 0; k < 3; k++) {const t = arr[i + 3 + k]; arr[i + 3 + k] = arr[i + 6 + k]; arr[i + 6 + k] = t;}}   // 朝下的面翻过来
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); g.computeVertexNormals(); push(g, c);};
@@ -181,16 +191,10 @@ export async function makeSportsCenter(ctx) {
       const g = new THREE.BoxGeometry(.05, .05, L); g.rotateY(Math.atan2(b[0] - a[0], b[1] - a[1])); g.translate((a[0] + b[0]) / 2, y0 + h, (a[1] + b[1]) / 2); push(g, '#6f7a72');}};
 
     // ===================== 1. 体育场 =====================
-    strip(ring(5.1), 5.1, y0+.039, '#e7d7bb');
-    strip(ring(5.1), 3.7, y0+.06, '#bc503e');
-    for(let i=0;i<=3;i++) strip(ring(3.3+1.2*i),i===0||i===3?.12:.065,y0+.074,'#fff5df');
-    for(let i=0;i<NT;i+=10) {
-      const s=SEC[i], pt=(d,t)=>P(s.ca*(s.rout+d)-s.cb*t,s.cb*(s.rout+d)+s.ca*t);
-      if(!i)strip([pt(3.3,0),pt(6.9,0)],.19,y0+.08,'#fff7df',false);
-      for(const d of [3.9,5.1,6.3])strip([pt(d-.28,1),pt(d,1.48),pt(d+.28,1)],.11,y0+.081,'#ffecbb',false);
-    }
-    flat(STAD, y0 + .03, '#d8c9b0');                                         // 外圈米色铺地
-    flat(stad(ROUT + .5), y0 + .05, '#a2443a');                              // 跑道一整块红（两头半圆也是红）
+    buildLoop(ctx,out,outside);
+    // 从广场中挖出跑道，再从跑道中挖出球场，俯瞰球场不会因深度精度闪成红斑。
+    flat(STAD, y0 + .03, '#d8c9b0', stad(ROUT + .41));
+    flat(stad(ROUT + .5), y0 + .05, '#a2443a', [P(-52.96,-34.46),P(52.96,-34.46),P(52.96,34.46),P(-52.96,34.46)]);
     for (let k = 0; k <= NL; k++) strip(stad(RIN + k * LW, 72), k === 0 ? .2 : .07, y0 + .062, k === 0 ? '#eeeae0' : '#f4f1ea');
     {const a0 = P(-LS / 2, -RIN), a1 = P(-LS / 2, -ROUT); strip([a0, a1], .12, y0 + .064, '#ffffff', false); const b0 = P(LS / 2, RIN), b1 = P(LS / 2, ROUT); strip([b0, b1], .08, y0 + .064, '#f4f1ea', false);}
     plane(FS, 0, 0, 106, 69, y0 + .07, grassTex(106, 69, [FL, FW]));
@@ -320,7 +324,7 @@ export async function makeSportsCenter(ctx) {
     {const old = ctx.blockers.pop(); ctx.blockers.push((x, z, y) => {if (Math.abs(x - 1330) > 220 || Math.abs(z + 5040) > 190 || y > y0 + 4) return false; for (const [a, b] of FENCE) {if (segD(x, z, a, b) >= .35) continue; const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2; if (Math.hypot(x - mx, z - mz) < 1.1) continue; return true;} return false;});}
 
     // ===================== 6. 人 =====================
-    const FK = makeFolk(THREE), hash = n => {const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s);};
+    const FK = makeFolk(THREE);
     const mday = () => {const c = ctx.game && ctx.game.clock ? ctx.game.clock() : null; return c == null ? 12 * 60 : ((c % 1440) + 1440) % 1440;};
     // 广场舞：4 × 4，前面一个领舞、一个音箱
     const dancers = [];
@@ -331,20 +335,14 @@ export async function makeSportsCenter(ctx) {
     // 踢毽子：三个人围一圈
     const JZ = P(-30, 124), jz = [0, 1, 2].map(i => {const a = i / 3 * PI * 2; return {x: JZ[0] + Math.cos(a) * 1.6, y: y0, z: JZ[1] + Math.sin(a) * 1.6, ry: Math.atan2(-Math.cos(a), -Math.sin(a)), v: 150 + i};});
     const JC = FK.crowd(scene, jz, 'stand');
-    // 外圈跑步：沿看台外墙外 6 米一圈
-    const NR = 12, RU = []; for (let i = 0; i < NR; i++) RU.push({x: C0[0], y: y0 - 8, z: C0[1], ry: 0, v: 160 + i * 3});
-    const RC = FK.crowd(scene, RU, 'stand'), RS = RU.map((_, i) => ({ph: hash(i) * PI * 2, sp: (2.3 + hash(i + 5) * 1.3) / 108, act: hash(i + 9), on: false, bob: hash(i + 2) * 6}));
     let acc = 0, tAll = 0;
     (ctx.onFrame = ctx.onFrame || []).push(dt => {
       dt = Math.min(dt || 0, .1); tAll += dt; const cam = ctx.camera && ctx.camera.position; if (!cam || Math.abs(cam.x - C0[0]) > 700 || Math.abs(cam.z - C0[1]) > 700) return;
       const m = mday(); acc -= dt;
-      const danceOn = m >= 1140 && m < 1260, jzOn = (m >= 420 && m < 600) || (m >= 960 && m < 1140), runW = m >= 360 && m < 480 ? .9 : m >= 1080 && m < 1290 ? .9 : m >= 480 && m < 1080 ? .25 : .05;
-      if (acc <= 0) {acc = 1; RS.forEach(r => {r.on = r.act < runW;}); for (const im of DC.ims) im.visible = danceOn; for (const im of JC.ims) im.visible = jzOn; if (out.speaker) out.speaker.visible = danceOn;}
+      const danceOn = m >= 1140 && m < 1260, jzOn = (m >= 420 && m < 600) || (m >= 960 && m < 1140);
+      if (acc <= 0) {acc = 1; for (const im of DC.ims) im.visible = danceOn; for (const im of JC.ims) im.visible = jzOn; if (out.speaker) out.speaker.visible = danceOn;}
       if (danceOn) dancers.forEach((d, i) => {const beat = tAll * 2.2 + (i === 16 ? 0 : .1), sw = Math.sin(beat * PI) * .35; DC.set(i, d.x + Math.sin(beat * PI * .5) * .25 * DF.tx, y0 + Math.abs(Math.sin(beat * PI)) * .06, d.z + Math.sin(beat * PI * .5) * .25 * DF.tz, d.ry + sw);});
       if (jzOn) jz.forEach((d, i) => JC.set(i, d.x, y0 + Math.max(0, Math.sin(tAll * 4 + i * 2)) * .12, d.z, d.ry + Math.sin(tAll * 2 + i) * .3));
-      RS.forEach((r, i) => {if (!r.on) {if (r.shown !== false) {RC.set(i, C0[0], y0 - 8, C0[1], 0, .01); r.shown = false;} return;}
-        r.ph += r.sp * dt; r.bob += dt * 7; const th = r.ph, ca = Math.cos(th), cb = Math.sin(th), rr = 1 / Math.sqrt((ca / (OA + 6)) ** 2 + (cb / (OB + 6)) ** 2), [x, z] = P(ca * rr, cb * rr), [x2, z2] = P(Math.cos(th + .01) * rr, Math.sin(th + .01) * rr);
-        RC.set(i, x, y0 + .04 + Math.abs(Math.sin(r.bob)) * .07, z, Math.atan2(x2 - x, z2 - z)); r.shown = true;});
     });
     ctx.spots && ctx.spots.push({name: '厦门体育中心', sub: '体育场 · 体育馆 · 网球场', x: P(0, 150)[0], z: P(0, 150)[1], yaw: Math.atan2(ux * 0 + vx * -1, uz * 0 + vz * -1)});
     console.log(`体育中心：体育场看台 ${NT} 截面、膜顶棚 2 片、灯塔 4 座、体育馆、室外篮球场 ${BASKET.length} 块、网球场 ${TENNIS.length} 组、篮筐 ${ctx.sports.hoops.length} 个`);

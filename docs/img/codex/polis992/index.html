@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>厦门 · 鹭岛街景 · 从南普陀到高崎</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1340px;padding:3vh 3vw;color:#193343;background:#fffbf3;font:15px/1.6 "Microsoft Yahei",sans-serif}header,footer,nav{display:flex;align-items:center;flex-wrap:wrap;gap:8px}header{justify-content:space-between}h1{font-size:clamp(20px,3vw,30px);margin:0}a,small{color:#176269}p{margin:.7em 0}button{font:inherit;color:inherit;border:1px solid #e6dfce;background:white;cursor:pointer;padding:5px 14px;border-radius:30px}button[aria-pressed=true]{background:#154456;border-color:#154456;color:white}button:hover{border-color:#ef7127}
+figure{margin:14px 0;position:relative;overflow:hidden;border-radius:16px;background:#f4eee2;aspect-ratio:16/9;--pos:38%}img,#before,input,#line{position:absolute;inset:0;width:100%;height:100%;margin:0}#before{clip-path:inset(0 calc(100% - var(--pos)) 0 0)}#line{left:var(--pos);width:3px;background:#fff;box-shadow:0 0 7px #2347}#line span{position:absolute;left:1px;top:50%;transform:translate(-50%,-50%);background:#ff7936;color:white;border:2px solid white;border-radius:50%;line-height:42px;width:46px;text-align:center;font-size:22px}b{position:absolute;top:12px;left:12px;color:white;background:#092439c9;border-radius:8px;padding:4px 10px}#new{left:auto;right:12px}input{opacity:0;cursor:ew-resize}figure:focus-within{outline:3px solid #fb8544}footer{font-size:13px;border-top:1px solid #dedacc;padding-top:12px;color:#5e6d70}#open{margin-left:auto}#now{display:flex;align-items:center;gap:10px}strong{font-size:17px}@media(max-width:700px){button{font-size:13px;padding:4px 9px}body{font-size:14px}#line span{line-height:30px;width:34px}b{top:6px;font-size:11px}header{gap:0}#now{flex-wrap:wrap}}
+input{touch-action:pan-y}#open{flex-shrink:0}nav{gap:6px}button{font-size:14px}@media(max-width:700px){nav{max-height:21vh;overflow:auto}button{font-size:13px}}
+</style>
+<header><h1>鹭岛街景 · 从南普陀到高崎</h1><small>厦门 · 山海之间　/　游戏实机画面</small></header>
+<p>选取 28 个游戏视角，带 ↔ 的 17 组可拖动对比。左侧是改造前，右侧是新版。将滑块拉到最左可看完整新版。</p>
+<nav aria-label="选择场景"></nav>
+<figure><img id="after" alt=""><div id="compare"><img id="before" alt="改造前"><div id="line"><span>↔</span></div><b>改造前</b><b id="new">改造后</b><input type="range" min="0" max="100" value="38" aria-label="调整前后对比位置"></div></figure>
+<div id="now"><strong aria-live="polite"></strong><small></small><a id="open" target="_blank" rel="noopener">查看原图 ↗</a></div>
+<p>对比取自游戏实机。除标明施工中的局部对比外，旧图来自 v991。机场按楼层调整了镜头高度，天气和人流可能略有差异。岛北的建筑轮廓来自地图，装卸位与部分内部车道按场地设计。</p>
+<footer>地理数据 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap 贡献者 · ODbL</a> · 3D-GloBFP (CC BY 4.0)　场景参考 <a href="https://xm.fjdsfzw.org.cn/2023-09-02/content_139384.html">南普陀</a> <a href="https://www.fjdaily.com/app/content/2023-12/22/content_2251355.html">体育中心</a> <a href="https://www.kempinski.com/cn/hotel-xiamen/restaurants-bars">凯宾斯基</a> <a href="https://news.xmnn.cn/xmxw/202509/t20250906_364021.html">高崎机场</a> <a href="https://www.jinzhongbus.com/news/843.html">快速公交</a></footer>
+<script>
+const views=[["temnear","南普陀暮色",true,"从石桥过莲池，看中轴殿堂、台阶和两侧廊庑。"],["nightpark","莲池夜色",true,"对比夜间的莲叶、石栏和庭院。"],["sport","体育中心",true,"红色外环绕主场一周，连接起跑区和沿线健身设施。"],["loop","外环起点",true,"五条跑道与两旁的步行区域分开。"],["ath5","环道跑者",false,"22 位跑者分道绕场，步频随速度变化。"],["pitch","城区球场",true,"从地图里的场地边界取朝向，补上场线、禁区和球门。"],["tbrt","雨中 BRT",true,"双向桥面拓宽到 8.1 米，加双黄线和边线，降低湿地反光。"],["wet","桥下雨景",true,"保留路面明暗和局部反光，减轻成片的蓝色水镜。"],["lake","沿湖步道",true,"施工中对比 · 沿湖步道铺装及路缘。"],["out","中山医院",true,"清理门前铺地和人行横道里穿出来的杂草。"],["door","按 F 进楼",false,"医院七个楼门都需要按 F 确认，正常经过不会进楼。"],["silk","凯宾斯基",true,"夜间的塔楼、裙房及入口。"],["entrance","酒店门廊",false,"从街上步行进入大堂。"],["hall","酒店大堂",false,"从大堂办理入住，或乘客梯选楼层。"],["coffee","二楼自助餐",false,"在餐台取餐，到窗边享用。"],["pool","恒温泳池",false,"康体层设有泳池、躺椅与健身区。"],["suite","湖景套房",false,"入住后用房卡回房，眺望湖景。"],["gate","T3 候机",true,"出发层升至 2F，镜头跟随楼板抬高 5.2 米。"],["gate4","T4 候机",true,"对比同一候机方向的楼板、吊顶和等候区。"],["gateview","登机柜台",false,"按登机口编号找到柜台和廊桥。"],["ramp","到达扶梯",false,"沿绿色到达标识下到 1F。"],["arrive","行李提取",false,"回程在楼下领取行李，再去出口。"],["runway","跑道近景",true,"增加轮胎印和跑道表面层次。"],["eve05","夜间跑道",true,"看夜雨里跑道标线和灯光。"],["taxi","滑行道与机坪",false,"滑行线、混凝土分缝和雨天的机坪。"],["west","岛北街区",true,"按地图轮廓补楼，保留作业空间和道路。"],["northTruck","装卸区",true,"施工中对比 · 根据建筑长边和空地设计装卸位、车辆与进出标线。"],["hubroad","园区道路",true,"施工中对比 · 在铺地上补出园区内部车道。"]], q=s=>document.querySelector(s), range=q('input');
+range.oninput=()=>{q('figure').style.setProperty('--pos',range.value+'%');q('#new').hidden=range.value>92;q('#compare b').hidden=range.value<8;};
+function select(i){
+  const [key,name,pair]=views[i];
+  q('#after').src=q('#open').href=key+'.jpg';q('#after').alt=name;
+  q('#compare').hidden=!pair;
+  if(pair){q('#before').src=key+'-old.jpg';q('#before').alt=name+' · 改造前';range.value='38';range.oninput();}
+  q('strong').textContent=name;q('#new').hidden=range.value>92;
+  q('#now small').textContent=views[i][3];
+  document.querySelectorAll('button').forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
+}
+views.forEach(([,name,pair],i)=>{const b=document.createElement('button');b.textContent=(pair?'↔ ':'')+name;b.onclick=()=>select(i);q('nav').append(b)});select(0);
+</script></html>

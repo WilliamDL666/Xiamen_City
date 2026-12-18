@@ -1,6 +1,6 @@
 // ---------- 高崎机场登机廊桥（地编 2026-12-05，用户：「上飞机那个走廊穿模了，应该像真实的走廊一样」）----------
 // 每个机位一座封闭廊桥，照真实的「固定走廊 + 旋转平台 + 伸缩通道 + 桥头」：
-//   固定走廊：登机口出门，贴着航站楼外墙往东走，前 2.6 米平、再 24 米缓坡升到 2.8 米（约 6.7°），末端接旋转平台
+//   固定走廊：登机口出门，贴着航站楼外墙往东走，前 2.6 米平、再 24 米缓坡降到 2.8 米，末端接旋转平台
 //   旋转平台：圆形，直径 4.6 米，下面一根立柱
 //   伸缩通道：外节 5.5 米固定在平台上，内节伸缩（接缝一圈伸缩节），下面一组升降腿 + 轮架落地
 //   桥头：3.2 × 3 米小舱，朝客机那面敞开、一圈深色软篷贴住机身左前门门框，地板 2.8 米 = 客舱地板，直接走进客舱过道
@@ -29,7 +29,8 @@ export function makeJetBridges(ctx, A) {
     return g;
   }
   const place = (g, r, n, h, dr, dn, pitch = 0) => {g.name = 'jetbridge';const [x, z] = P(r, n); g.position.set(x, y0 + h, z); g.rotation.set(-pitch, yawOf(dr, dn), 0, 'YXZ'); scene.add(g); return g;};
-  const ramp = r => FL * Math.max(0, Math.min(1, r));
+  const sill=A.sill??0;
+  const ramp = r => sill+(FL-sill) * Math.max(0, Math.min(1, r));
 
   const B = [];
   for (const g of GATES) {
@@ -37,10 +38,10 @@ export function makeJetBridges(ctx, A) {
     const st = STANDS[g.k], rd = g.r, n0=st.n+9.9, n1=st.n+12.8, nC=(n0+n1)/2+.15; // 每个机位独立取指廊的临空边界。
     const rS = rd + 1, rE = rd + 25, rR = rd + 28.3, ROT = [rR, st.n+11.2];
     // ---- 固定走廊：平 → 缓坡 → 平 ----
-    {const pc = [[rd - 1.6, rS, 0, 0], [rS, rE, 0, FL], [rE, rR - 2.0, FL, FL]];
+    {const pc = [[rd - 1.6, rS, sill, sill], [rS, rE, sill, FL], [rE, rR - 2.0, FL, FL]];
       for (const [a, b, h0, h1] of pc) {const len = Math.hypot(b - a, h1 - h0), tb = tube(len, n1 - n0, {gate: a === rd - 1.6}); place(tb, a, nC, h0, 1, 0, Math.atan2(h1 - h0, b - a)); tb.position.y += 0;}
       // 起头封一面墙（登机口在北墙上开门，人从门里出来直接进走廊）
-      {const g0 = new THREE.Group(); bx(g0, n1 - n0 + .24, H, .15, 0, H / 2, 0, MAT.wall); place(g0, rd - 1.6, nC, 0, 1, 0);}
+      {const g0 = new THREE.Group(); bx(g0, n1 - n0 + .24, H, .15, 0, H / 2, 0, MAT.wall); place(g0, rd - 1.6, nC, sill, 1, 0);}
       // 坡下的实心墙基（从地面到坡底板，免得从侧面看到悬空）
       {const g1 = new THREE.Group(), len = rE - rS; for (let k = 0; k < len; k += 2) {const h = ramp((k + 1) / len); if (h > .3) bx(g1, n1 - n0 + .1, h - .1, 2, 0, (h - .1) / 2, k + 1, MAT.wall);} place(g1, rS, nC, 0, 1, 0);}
       {const g2 = new THREE.Group(); bx(g2, .7, FL - .1, .7, 0, (FL - .1) / 2, 0, MAT.leg); place(g2, rE + 1.5, nC, 0, 1, 0);}}
@@ -140,14 +141,14 @@ export function makeJetBridges(ctx, A) {
   // ---- 能走的面、挡人 ----
   const segD = (r, n, a, c) => {const dr = c[0] - a[0], dn = c[1] - a[1], t = Math.max(0, Math.min(1, ((r - a[0]) * dr + (n - a[1]) * dn) / (dr * dr + dn * dn || 1))); return Math.hypot(a[0] + dr * t - r, a[1] + dn * t - n);};
   const inside = (b, r, n) => {   // 在这座廊桥里面能站的地方 → 地板高（相对 y0），不在 → null
-    if (r > b.rd - 1.5 && r < b.rR && n > b.n0 + .05 && n < b.n1 - .05) return r < b.rS ? 0 : r > b.rE ? FL : ramp((r - b.rS) / (b.rE - b.rS));
-    if (Math.abs(r - b.rd) < 1.9 && n >= b.n1 - .1 && n < b.n1 + .6) return 0;                                         // 登机口门洞
+    if (r > b.rd - 1.5 && r < b.rR && n > b.n0 + .05 && n < b.n1 - .05) return r < b.rS ? sill : r > b.rE ? FL : ramp((r - b.rS) / (b.rE - b.rS));
+    if (Math.abs(r - b.rd) < 1.9 && n >= b.n1 - .1 && n < b.n1 + .6) return sill;                                         // 登机口门洞
     if (Math.hypot(r - b.ROT[0], n - b.ROT[1]) < 2.05) return FL;
     if (r >= b.cabC[0] - 1.4 && segD(r, n, b.ROT, b.cabC) < W / 2 - .25) return FL;
     if (r > b.cabC[0] - (FUSE + .35 + 1.6 - 1.5) && r < b.cabC[0] + 1.58 && Math.abs(n - b.cabC[1]) < (r < b.cabC[0] - 1.45 ? .43 : 1.25)) return FL;   // 桥头；最前面是软篷罩子，只有门宽
     return null;};
   const inPlane = (b, r, n) => Math.abs(r - b.st.r) < FUSE + .5 && n > b.st.n - 40 && n < b.st.n + 5;                  // 客机机身（交给 airliner.js）
-  const near = (b, r, n) => r > b.rd - 4 && r < b.rR + 4 && n > b.st.n - 6 && n < b.n1 + 1.2;
+  const near = (b, r, n) => r > b.rd - 4 && r < b.rR + 4 && n > b.st.n - 6 && n < b.n1 + .28;
   ctx.surfaces.push((x, z) => {const [r, n] = L(x, z); if (!(r === r)) return null; for (const b of B) {if (!near(b, r, n)) continue; const h = inside(b, r, n); if (h != null) return y0 + h;} return null;});
   (ctx.blockers = ctx.blockers || []).push((x, z, y) => {if (y == null) return false; const [r, n] = L(x, z); if (!(r === r)) return false;
     for (const b of B) {if (!near(b, r, n) || (b.e > .99 && b.k === parkedStand() && inPlane(b, r, n))) continue; const h = inside(b, r, n); if (h != null) continue;

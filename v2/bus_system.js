@@ -1,5 +1,5 @@
-import {routeShape,sampleBus,selectFleet,advanceBus,busETA,canBoardBus,nextBus} from './bus_rules.js?v=991';
-import {loadBusModels,busLED} from './bus_models.js?v=991';
+import {routeShape,sampleBus,selectFleet,advanceBus,busETA,canBoardBus,nextBus} from './bus_rules.js?v=992';
+import {loadBusModels,busLED} from './bus_models.js?v=992';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export async function makeCityBus(ctx){
  if(ctx.cityBus)return ctx.cityBus;const T=ctx.THREE;
@@ -7,7 +7,7 @@ export async function makeCityBus(ctx){
  const routes=data.routes,segments=brt.routes.flatMap(r=>r.p.slice(1).map((b,i)=>[r.p[i],b]));
  function deck(x,z){let best=Infinity,y=ctx.ground(x,z)+14.6;for(const[a,b]of segments){const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1))),d=Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz);if(d<best){best=d;y=a[2]+(b[2]-a[2])*t;}}return ctx.deckYAt?.(x,z,y)??y;}
  const stationMap=new Map();
- for(const r of routes){r.brt=r.ref.startsWith('快');r.shape=routeShape(r.points);for(const s of r.stops){const q=sampleBus(r.shape,s.s),offset=r.brt?4:6.2;s.entry={x:q.x-Math.cos(q.yaw)*offset,z:q.z+Math.sin(q.yaw)*offset,yaw:q.yaw+Math.PI/2};s.entry.y=r.brt?deck(q.x,q.z):ctx.ground(s.entry.x,s.entry.z);s.key=r.id+':'+s.id;
+ for(const r of routes){r.brt=r.ref.startsWith('快');r.shape=routeShape(r.points);for(const s of r.stops){const q=sampleBus(r.shape,s.s),offset=r.brt?(/oldbusdeck/.test(location.search)?4:4.55):6.2;s.entry={x:q.x-Math.cos(q.yaw)*offset,z:q.z+Math.sin(q.yaw)*offset,yaw:q.yaw+Math.PI/2};s.entry.y=r.brt?deck(q.x,q.z):ctx.ground(s.entry.x,s.entry.z);s.key=r.id+':'+s.id;
  // 方向分别立站牌，不能在马路对侧或另一层刷卡。
  const key=s.id+':'+Math.round(s.entry.x/4)+':'+Math.round(s.entry.z/4);let st=stationMap.get(key);if(!st){st={id:key,name:s.name,...s.entry,lines:[]};stationMap.set(key,st);}st.lines.push({route:r,index:r.stops.indexOf(s),stop:s});s.station=st.id;}}
  const stations=[...stationMap.values()],fleet=selectFleet(routes),root=new T.Group();root.name='线路公交';root.userData.noFarCull=true;ctx.scene.add(root);
@@ -24,7 +24,7 @@ export async function makeCityBus(ctx){
  for(const s of stations){const group=new T.Group();group.position.set(s.x,s.y,s.z);group.rotation.y=s.yaw;group.userData.noFarCull=true;root.add(group);s.group=group;const pole=new T.Mesh(new T.CylinderGeometry(.055,.055,2.6,6),poleMat);pole.name='bus_stop_pole';pole.position.set(0,1.3,0);pole.rotation.set(0,0,0);group.add(pole);
  const material=oldSign||s===stations[0]?signMat(s):blankMat;const sign=new T.Mesh(new T.PlaneGeometry(1.3,1.3),material);sign.position.set(0,2,.075);group.add(sign);const back=sign.clone();back.position.z=-.075;back.rotation.y=Math.PI;group.add(back);s.faces=[sign,back];s.etaText='';if(material!==blankMat)putSign(s,material);
  if(s.lines.some(l=>l.route.brt)){const pad=new T.Mesh(new T.BoxGeometry(10,.18,2.6),platformMat);pad.position.set(0,-.12,0);group.add(pad);(ctx.surfaces=ctx.surfaces||[]).push((x,z,y)=>Math.hypot(x-s.x,z-s.z)<2&&Math.abs(y-s.y)<3?s.y:null);}}
- function position(b){const q=sampleBus(b.route.shape,b.s),d=1.3;return {...q,x:q.x-Math.cos(q.yaw)*d,z:q.z+Math.sin(q.yaw)*d,y:b.route.brt?deck(q.x,q.z):ctx.ground(q.x,q.z)};}
+ function position(b){const q=sampleBus(b.route.shape,b.s),d=b.route.brt?(ctx.brtOffset?.(q.x,q.z)??1.3):1.3;return {...q,x:q.x-Math.cos(q.yaw)*d,z:q.z+Math.sin(q.yaw)*d,y:b.route.brt?deck(q.x,q.z):ctx.ground(q.x,q.z)};}
  function busy(){if(riding)return '请到站下车后再前往';if(ctx.getMode?.()==='drive'||ctx.drive?.S?.on)return '请先停车下车';if(ctx.cutscene||ctx.work?.cur?.()||ctx.sport?.busy?.()||ctx.heliTour?.busy?.()||ctx.cruiseRide?.state?.()?.onboard||ctx.penthouse?.state?.()?.st||ctx.mallMore?.state?.()?.game)return '请先结束当前活动';return null;}
  function arrivePoint(s){if(!s)return false;ctx.phoneUI?.toggle(false);window.__v2.mini?.close();window.__v2.setMode('walk');ctx.teleport(s.x+Math.cos(s.yaw)*1.6,s.z-Math.sin(s.yaw)*1.6,s.yaw);Object.assign(ctx.__P,{y:s.y,vy:0,air:false});return true;}
  function go(id){const reason=busy();if(reason){ctx.toast?.('暂时不能前往',reason);return false;}const s=stations.find(s=>s.id===id)||nearest();if(!s)return false;hide();arrivePoint(s);ctx.toast?.('到了 · '+s.name,'站牌旁按 F 查询，车辆到站开门后刷卡 ¥2');return true;}

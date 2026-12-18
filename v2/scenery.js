@@ -21,10 +21,10 @@
 //   · 去掉画布 CSS 滤镜（原来 saturate 1.3 + contrast：颜色发荧光、塑料感，还把截图、拍照一起染色）。
 //   · 天空不走色调映射：天空着色器里自己补一点饱和度，免得去掉 CSS 后天发灰。草地颜色往自然的黄绿拉一点（city.js，?oldlook 不变）。
 export const XM_SAT = 1.38, XM_CON = .36;   // 第 4 项一起微调：v730 偏灰偏暗 → 饱和、对比各加一点（白天曝光另 ×1.1）
-import {solarCycle} from './sky_cycle.js?v=991';
-import {setupPaint} from './anime.js?v=991';
-import {stormSky,wetHeader,wetReflection} from './wet_street.js?v=991';
-import {makeWeather} from './weather.js?v=991';
+import {solarCycle} from './sky_cycle.js?v=992';
+import {setupPaint} from './anime.js?v=992';
+import {stormSky,wetHeader,wetReflection} from './wet_street.js?v=992';
+import {makeWeather} from './weather.js?v=992';
 export function lookChunks(THREE, renderer) {
   if (/[?&]oldlook/.test(location.search)) return;
   {const C = THREE.ShaderChunk, a = 'vec3 AgXToneMapping( vec3 color ) {';
@@ -244,18 +244,18 @@ if(uWet>.001){float cov=0.;if(uRoofOn>.5){vec2 ru=vec2((${P}.x-uRoofC.x)/uRoofS+
  float wup=${UP},wk=uWet*(1.-${SAND})*(1.-.6*cov)*wup,pd=smoothstep(.5,.66,${N2}(${P}.xz/6.))*smoothstep(.45,1.,uWet)*(1.-${SAND})*(1.-cov)*wup;   /* 天气：雨天地面压暗、变滑反光，低洼处一摊摊积水 */
  ${classicRain?'':`
   float low=${N2}(${P}.xz/3.9)*.72+${N2}(${P}.xz*1.18)*.28;
-  pd=smoothstep(.423,.49,low)*smoothstep(.23,.85,uWet)*(1.-${SAND})*(1.-cov)*wup*wetStone;
+  pd=smoothstep(.505,.658,low)*smoothstep(.23,.85,uWet)*(1.-${SAND})*(1.-cov)*wup*wetStone;
   wetLens=uWet*wetStone*(1.-cov)*(1.-${SAND})*wup;
   wetPool=pd;
  `}
- diffuseColor.rgb*=mix(1.,.8,wk)*mix(1.,.55,pd);roughnessFactor=mix(roughnessFactor,.32,wk*.85);roughnessFactor=mix(roughnessFactor,.02,pd);   /* 积水更黑更亮：倒影更明显 */
+ diffuseColor.rgb*=mix(1.,.88,wk)*mix(1.,.74,pd);roughnessFactor=mix(roughnessFactor,.42,wk*.85);roughnessFactor=mix(roughnessFactor,.18,pd);   /* 积水更黑更亮：倒影更明显 */
  wRip=smoothstep(.5,1.,uWet)*(1.-${SAND})*(1.-cov)*(.3+.7*pd)*wup;
- ${classicRain?'':'wRip=wetLens*sqrt(uRainGauge)*(.39+.61*pd);'} }`;
+ ${classicRain?'':'wRip=wetLens*sqrt(uRainGauge)*(.16+.63*pd);'} }`;
   const wetNormal = P => `
 if(wRip>.001){float rf=wRip*(1.-smoothstep(10.,32.,length(${P}-cameraPosition)));   /* 暴雨：地上一圈圈雨点涟漪（只在镜头 32 米内） */
- if(rf>.001){vec2 g=vec2(0.);float rr=0.;for(int L=0;L<2;L++){vec2 q=${P}.xz*(L==0?1.6:2.3)+float(L)*7.31,id=floor(q),f=fract(q)-.5;float h=fract(sin(dot(id,vec2(127.1,311.7)))*43758.5);
-  vec2 dd=f-(vec2(fract(h*13.7),fract(h*71.3))-.5)*.5;float r=length(dd),ph=fract(uWT*1.3+h),x=(r-ph*.45)*38.,e=exp(-x*x*.08)*(1.-ph)*(1.-ph);g+=dd/max(r,.001)*sin(x)*e;rr+=max(sin(x),0.)*e;}
-  normal=normalize(normal+(viewMatrix*vec4(g.x,0.,g.y,0.)).xyz*rf*.45);wRing=rr*rf;}}`;
+ if(rf>.001){vec2 g=vec2(0.);float rr=0.;for(int L=0;L<2;L++){vec2 q=${P}.xz*(L==0?2.68:3.87)+float(L)*7.31,id=floor(q),f=fract(q)-.5;float h=fract(sin(dot(id,vec2(127.1,311.7)))*43758.5);
+  vec2 dd=f-(vec2(fract(h*13.7),fract(h*71.3))-.5)*.5;float r=length(dd),ph=fract(uWT*(1.22+h*.52)+h),x=(r-ph*.45)*38.,e=exp(-x*x*.08)*(1.-ph)*(1.-ph);g+=dd/max(r,.001)*sin(x)*e;rr+=max(sin(x),0.)*e;}
+  normal=normalize(normal+(viewMatrix*vec4(g.x,0.,g.y,0.)).xyz*rf*.22);wRing=rr*rf;}}`;
   const WET_EMIT = '\ntotalEmissiveRadiance+=vec3(.55,.6,.66)*wRing*.1*uWL;   /* 涟漪的亮边 */';
   const WL = {value: 1};
   const wetU = () => Object.assign({}, RF, {uWet: WU, uWT: U.uTime, uWL: WL, uRainGauge: uni.uRainSky});
@@ -366,8 +366,8 @@ if(uLake<.5){vec3 vv=normalize(vViewPosition),nn=normalize(normal);float fr=pow(
   };
   ctx.scenery = {uni, apply, LOOK, setWeather, setFlash, setFire, roofU: RF, fire: () => FIRE, isSand: () => !!B.sand};
   try {makeWeather(ctx, ctx.scenery);} catch (e) {console.warn('weather', e);}
-  setTimeout(() => import('./scenery_life.js?v=991').then(m => m.makeSceneryLife(ctx)).catch(e => console.warn('景色第 6 项', e)), 8000);   // 帆船、渔船补点、筼筜湖白鹭、树随风摇
-  import('./mall_finish.js?v=991').then(m => {ctx.mallFinish = m.makeMallFinish(ctx);}).catch(e => console.warn('商场质感', e));   // 地编 12-12：SM、万象城室内质感（环境反射、抛光地面筒灯倒影、玻璃反光、金属），?oldfinish 关
+  setTimeout(() => import('./scenery_life.js?v=992').then(m => m.makeSceneryLife(ctx)).catch(e => console.warn('景色第 6 项', e)), 8000);   // 帆船、渔船补点、筼筜湖白鹭、树随风摇
+  import('./mall_finish.js?v=992').then(m => {ctx.mallFinish = m.makeMallFinish(ctx);}).catch(e => console.warn('商场质感', e));   // 地编 12-12：SM、万象城室内质感（环境反射、抛光地面筒灯倒影、玻璃反光、金属），?oldfinish 关
   solarCycle(ctx,uni,SG,LOOK,()=>W);
   return ctx.scenery;
 }

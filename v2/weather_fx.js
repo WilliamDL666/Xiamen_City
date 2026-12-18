@@ -70,9 +70,9 @@ void main(){
   if(ru.x>0.&&ru.x<1.&&ru.y>0.&&ru.y<1.&&p0.y<texture2D(uRoof,ru).r+.15){gl_Position=vec4(2.,2.,2.,1.);vA=0.;vX=0.;return;}}   // 头顶有遮挡：不下
  vec3 vd=normalize(p0-cameraPosition),sd=normalize(cross(d,vd));
  float cd=length(p0-d*uLen*.5-cameraPosition);                       // 雨丝中点离镜头多远
- vec3 p=p0+sd*position.x*.0145*mix(.35,1.,smoothstep(1.,4.,cd))-d*position.y*uLen*(.53+.54*aOff.x);   // 贴着镜头的变细
+ vec3 p=p0+sd*position.x*.0128*mix(.35,1.,smoothstep(1.,4.,cd))-d*position.y*uLen*(.36+.76*aOff.x);   // 贴着镜头的变细
  float r=length(p0.xz-uCam.xz);
- vA=(1.-smoothstep(.65*uR,uR,r))*smoothstep(1.2,3.2,cd)*mix(1.,smoothstep(6.,10.,r),uIn);   // 远处淡出；离镜头 3.2 米内淡出、1.2 米内不画（总策划：贴脸的几根像灰色粗棍子）；屋里 6～10 米淡出
+ vA=(.6+.4*position.y)*(.65+.35*aOff.y)*(1.-smoothstep(.65*uR,uR,r))*smoothstep(1.2,3.2,cd)*mix(1.,smoothstep(6.,10.,r),uIn);   // 远处淡出；离镜头 3.2 米内淡出、1.2 米内不画（总策划：贴脸的几根像灰色粗棍子）；屋里 6～10 米淡出
  vX=position.x*2.;
  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
     fragmentShader: `uniform vec3 uCol;uniform float uA;varying float vA;varying float vX;void main(){float a=vA*uA*(1.-vX*vX);if(a<.004)discard;gl_FragColor=vec4(uCol,a);}`});
@@ -176,7 +176,7 @@ void main(){
       RU.uCam.value.copy(cam.position); RU.uT.value += dt; RU.uRain.value = Math.min(1, rn * 1.05);
       instT += dt; if (Math.hypot(cam.position.x - roofC.x, cam.position.z - roofC.y) > 12 || Math.abs(cam.position.y - roofY) > 20) {roofY = cam.position.y; captureRoof(cam.position);}
       RU.uIn.value = RU.uRoofOn.value > .5 ? 0 : inK;
-      RU.uSpd.value = 9 + 6 * rn; RU.uLen.value = classic?.55+.6*rn:.155+.31*rn; RU.uWind.value.set(.6 + 2.6 * rn * rn, .3 + 1.2 * rn * rn);
+      RU.uSpd.value = 9 + 6 * rn; RU.uLen.value = classic?.55+.6*rn:.138+.289*rn; RU.uWind.value.set(.72+2.6*rn*rn+.53*Math.sin(RU.uT.value*.57),.32+1.2*rn*rn+.36*Math.cos(RU.uT.value*.38));
       const F = ctx.scene.fog; if (F) RU.uCol.value.copy(F.color).multiplyScalar(1.15).addScalar(.06 + .5 * flashV(flashT));
       RU.uA.value = classic?.3+.3*rn:.31+.16*rn;
     }

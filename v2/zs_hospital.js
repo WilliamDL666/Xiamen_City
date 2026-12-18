@@ -1,14 +1,14 @@
 // 厦门单机 · Three.js / 原生中文界面，键鼠与触屏，沿用奶油白橙色、游戏静音设置及原角色。
 // 门牌和现场机构分区参考公开资料。诊疗和费用仅用于游戏，内部为可游玩的比例。
-import {buildHospitalSite,hospitalClears,hospitalSite as site} from './zs_site.js?v=991';
-import {buildHall} from './zs_hall.js?v=991';
-import {buildEmergency} from './zs_emergency.js?v=991';
-import {buildMedical} from './zs_medical.js?v=991';
-import {buildExam} from './zs_exam.js?v=991';
-import {buildAnnex} from './zs_annex.js?v=991';
-import {makeCare} from './zs_care.js?v=991';
-import {bounce} from './arcade_kit.js?v=991';
-import {makeFolk} from './toyfolk.js?v=991';
+import {buildHospitalSite,hospitalClears,hospitalSite as site} from './zs_site.js?v=992';
+import {buildHall} from './zs_hall.js?v=992';
+import {buildEmergency} from './zs_emergency.js?v=992';
+import {buildMedical} from './zs_medical.js?v=992';
+import {buildExam} from './zs_exam.js?v=992';
+import {buildAnnex} from './zs_annex.js?v=992';
+import {makeCare} from './zs_care.js?v=992';
+import {bounce} from './arcade_kit.js?v=992';
+import {makeFolk} from './toyfolk.js?v=992';
 
 const rooms=[
   ['hall','门诊大厅','out',20,15,buildHall],
@@ -41,35 +41,30 @@ export function openZhongshan(ctx){
   // 导诊卡可在任意位置打开，避免系统在远离交互点时把它关掉。
   const keep=A.keep;
   A.keep=()=>A.panel.dataset.zs==='true'||keep?.();
-  // 只在朝门内跨过门槛时进楼。沿着人行道经过、开车落客或刚出门都不触发。
+  // 室外沿街、落客、走过门口都不自动进楼。室内仍可从门口直接出去。
   function cross(p,dx,dz){
-    if(p.x<100||p.x>460||p.z< -3610||p.z> -3315||A.panel.open||ctx.cutscene)return false;
     const r=inside();
-    if(r){
-      if(dz<=0||Math.abs(p.x+dx-r.X)>1.55||p.z+dz-r.Z<r.d-1.55)return false;
-      if(r.key==='clinic')enter('hall');
-      else {
-        const yaw=p.yaw+waypoints[r.key][2]-Math.PI;
-        leave();p.yaw=yaw;
-      }
-      return true;
+    if(!r||A.panel.open||ctx.cutscene||dz<=0||Math.abs(p.x+dx-r.X)>1.55||p.z+dz-r.Z<r.d-1.55)return false;
+    if(r.key==='clinic')enter('hall');
+    else{
+      const yaw=p.yaw+waypoints[r.key][2]-Math.PI;
+      leave();p.yaw=yaw;
     }
-    if(Math.abs(p.y-ctx.ground(p.x,p.z))>1.3)return false;
-    for(const [id,,key] of rooms){
-      if(id==='clinic')continue;
-      const [x,z,a]=site[key],sn=Math.sin(a),cs=Math.cos(a);
-      const advance=dx*sn+dz*cs;
-      if(advance<=.001)continue;
-      const u=p.x-x,v=p.z-z,front=u*sn+v*cs;
-      if(front < -.36-advance||front>.65)continue;
-      const side=(u+dx)*cs-(v+dz)*sn;
-      const wide=key==='out'||key==='er'||key==='ward';
-      if(Math.abs(side)>(wide?5.48:2.75))continue;
-      const yaw=p.yaw-a+Math.PI;
-      enter(id);p.yaw=yaw;return true;
-    }
-    return false;
+    return true;
   }
+  const prev=A.local;
+  A.local=()=>{
+    const p=ctx.__P;
+    if(p&&ctx.getMode?.()==='walk'&&hospitalClears(p.x,p.z)&&Math.abs(p.y-ctx.ground(p.x,p.z))<1.45){
+      for(const [id,name,key] of rooms){
+        if(id==='clinic')continue;
+        const [x,z,a]=site[key],u=p.x-x,v=p.z-z,sn=Math.sin(a),cs=Math.cos(a),front=u*sn+v*cs;
+        if(front>=-5&&front<1.2&&Math.abs(u*cs-v*sn)<(['out','er','ward'].includes(key)?6.2:3.4))
+          return {label:'进入'+name,f:()=>enter(id)};
+      }
+    }
+    return prev?.();
+  };
   const inside=()=>{
     const p=ctx.__P;if(!p||p.y<490||ctx.getMode?.()!=='walk')return null;
     const r=floors[rooms[Math.round((p.y-520)/125)]?.[0]];
@@ -167,8 +162,8 @@ export function openZhongshan(ctx){
   function navigate(){
     const t=care.target(),ride=s.escort&&!s.arrived;
     const [x,z]=ride?site.drop:waypoints[t.room],n=ride?aidName:'中山医院 · '+floors[t.room].caption;
-    ctx.quests.navTo({x,z,n,r:ride?6:3,d:ride?'沿红色导视前往急诊，停稳后下车':'朝门内走即可进入'});
-    ctx.toast('导航到'+n,'直接走进大门，点导诊卡可前往科室');
+    ctx.quests.navTo({x,z,n,r:ride?6:3,d:ride?'沿红色导视前往急诊，停稳后下车':'在入口按 F 进入'});
+    ctx.toast('导航到'+n,'门口按 F 进入，点导诊卡可前往科室');
   }
   function escort(p){
     if(s.escort)return;
@@ -181,7 +176,7 @@ export function openZhongshan(ctx){
   }
   function panel(){
     const r=inside(),t=care.target();
-    if(!r)return show('中山医院 · '+t.desc,s.escort?(s.arrived?'已到落客区，下车后进入急诊，到分诊台移交伤者。':'送往急诊落客区，停车后陪同伤者到分诊台。'):'下一站 · '+t.place,
+    if(!r)return show('中山医院 · '+t.desc,s.escort?(s.arrived?'已到落客区，下车后按 F 进入急诊，到分诊台移交伤者。':'送往急诊落客区，停车后陪同伤者到分诊台。'):'下一站 · '+t.place,
       [['开始导航',navigate],...(s.escort?[['请救援人员接手',rescue]]:[])]);
     if(s.escort&&!s.arrived)return show('伤者还在途中','先将车停在急诊落客区，或请救援人员接手。',[['返回院外',leave],['交给救援人员',rescue]]);
     if(s.kind==='well'&&!s.escort)return show(r.title,'感冒去内科，摔伤去骨科，撞伤去急诊外科。'+(s.lastBill?'\n上次结算　'+s.lastBill:''),
@@ -237,7 +232,7 @@ export function openZhongshan(ctx){
     g.beginPath();g.moveTo(0,-8);g.lineTo(6,6);g.lineTo(0,3);g.lineTo(-6,6);g.closePath();
     g.fillStyle='#133c59';g.fill();g.lineWidth=1.7;g.strokeStyle='white';g.stroke();g.restore();
   }
-  ctx.hospital={...world,site,floors,inside,leave,enter,care,clearTile,replaced,escort,rescue,cross,drawFloor,injure:care.injure,get hurt(){return s.kind==='hurt';}};
+  ctx.hospital={clearGround:hospitalClears,...world,site,floors,inside,leave,enter,care,clearTile,replaced,escort,rescue,cross,drawFloor,injure:care.injure,get hurt(){return s.kind==='hurt';}};
 }
 function careCard(click){
   const style=document.createElement('style');

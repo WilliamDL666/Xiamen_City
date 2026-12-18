@@ -1,12 +1,13 @@
-import {streetDuet} from './street_duet.js?v=991';
-import {cast} from './island_cast.js?v=991';
+import {DUTY, RIG_GAIT} from './street_walk.js?v=992';
+import {streetDuet} from './street_duet.js?v=992';
+import {cast} from './island_cast.js?v=992';
 // 路人沿用原来的行走路径与远景实例。近景独立骨骼，衣服、脸型和头发取自玩家捏脸目录。
 import {beginContact,impactPose,landContact} from './street_impacts.js';
-import {figureMaterial,sharedFaces,streetTwin} from './street_twin.js?v=991';
-import {makeAvatarParts,randomLook} from './avatar_parts.js?v=991';
-import {pose,oldAvatar} from './avatar_rig.js?v=991';
-import {handProp,placeProp,holdUmbrella,textTarget,button,installPanelStyles,unlocked} from './people_props.js?v=991';
-import {outdoorShopEntries} from './nearby_shops.js?v=991';
+import {figureMaterial,sharedFaces,streetTwin} from './street_twin.js?v=992';
+import {makeAvatarParts,randomLook} from './avatar_parts.js?v=992';
+import {pose,oldAvatar} from './avatar_rig.js?v=992';
+import {handProp,placeProp,holdUmbrella,textTarget,button,installPanelStyles,unlocked} from './people_props.js?v=992';
+import {outdoorShopEntries} from './nearby_shops.js?v=992';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const STORE='xm.streetFriends.1';
@@ -149,8 +150,10 @@ function actors(ctx,looks,batches) {
     if(!a.then||time-a.then>=period||p.action!==a.action||a.wet!==!!p.raining){
       a.then=time;a.action=p.action;a.wet=!!p.raining;
       const onFoot=p.action==='walk'||p.action==='run';
-      const gait=grounded&&onFoot?(p.action==='walk'?.159:.292):0;
-      pose(rig,p.action,onFoot?(p.s*p.dir+(p.phx||0))*(gait?1/(gait*root.scale.z):6.2):time,0,gait);   // phx：离开路线去长椅那几步
+      const gait=grounded&&onFoot?(p.action==='walk'?RIG_GAIT:.292):0;
+      // 实例从脚跟落地开始计步，骨骼从支撑脚位于胯部正下方开始。
+      const phase=Number.isFinite(p.ph)?p.ph-Math.PI*DUTY:p.s*p.dir*(gait?1/(gait*root.scale.z):6.2);
+      pose(rig,p.action,onFoot?phase:time,0,gait);
       if(p.st>0){   // 样子（street_crowd.js）：老人驼背，看手机
         if(p.sty===1){rig.spine.rotation.x+=.3*p.st;rig.head.rotation.x-=.22*p.st;for(const arm of rig.arms)arm.rotation.x-=.26*p.st;}
         if(p.sty===3&&p.action==='walk'&&!p.raining){rig.phone.visible=true;rig.arms[1].rotation.set(-.62,-.16,.03);rig.elbows[1].rotation.set(-1.75,0,0);rig.head.rotation.x=.34;}
@@ -158,7 +161,7 @@ function actors(ctx,looks,batches) {
       if(!p.raining)gesture(rig,p.action,time);
       if(umbrella.visible)holdUmbrella(root,umbrella);
       if(bag.visible){
-        rig.arms[0].rotation.set(.1*Math.sin(p.s*6),0,-.29);
+        rig.arms[0].rotation.set(.1*Math.sin(phase),0,-.29);
         placeProp(root,bag,rig.arms[0]);
       }
     }
@@ -469,7 +472,11 @@ export function streetPeople(ctx,looks,peds,posAt,batches){
     for(const [p,a] of pool.live)if(!active.has(p))pool.release(p,a);
   }
   function speed(p) {
-    if(!active.has(p))return 1;
+    if(!active.has(p)){
+      // 简化行人恢复正常步速，同步清掉近景躲雨的跑步姿态。
+      if(p.hurry||p.foundCover){p.hurry=p.foundCover=false;p.weatherNext=0;}
+      return 1;
+    }
     if(p===chat.talking) return 0;
     if(clock<(p.pauseUntil||0))return 0;
     return p.hurry?1.75:1;

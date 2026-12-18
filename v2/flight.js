@@ -8,9 +8,9 @@
 // 镜头取自 seat() 的座位眼睛位置，并继承机身俯仰、转弯侧倾；没有屏幕假窗框。
 // 事件：flight_tour（坐完一班）、flight_night（夜里坐完）→ achv.js。对外 ctx.flight = {busy(), state()}
 export async function makeFlight(ctx) {
-  if (/[?&]oldflight(?:&|$)/.test(location.search)) return (await import('./flight_legacy.js?v=991')).makeFlight(ctx);
+  if (/[?&]oldflight(?:&|$)/.test(location.search)) return (await import('./flight_legacy.js?v=992')).makeFlight(ctx);
   const {THREE} = ctx, PI = Math.PI, TAU = PI * 2;
-  const TX = await fetch('./data/content/shows.json?v=991').then(r => r.json()).then(j => j.flight).catch(() => null) || {};
+  const TX = await fetch('./data/content/shows.json?v=992').then(r => r.json()).then(j => j.flight).catch(() => null) || {};
   const pick = a => {a = (a || []).filter(s => !/六百八/.test(s)); return a.length ? a[Math.floor(Math.random() * a.length)] : '';};   // 外包写的「六百八」和定价对不上，不用那句
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
   const emit = (e, v) => {try {ctx.emit && ctx.emit(e, v);} catch (err) {}};
@@ -26,7 +26,7 @@ export async function makeFlight(ctx) {
   const hub=()=>AP()?.hubs?.[S.hub];
   const bagFor=id=>S.claims.find(b=>b.hub===id);
   const guide=(d)=>{if(!d)return;
-    if(S.sec)nav(d.down,'下楼 · '+d.gate.n,'沿中央楼梯下到一层候机指廊');
+    if(S.sec)nav(d.gate,'二层 · '+d.gate.n,'通过安检后沿蓝色灯带直达二层候机厅');
     else if(S.ticket)nav(d.security,d.id+' 国内安检','二层安检 · 可先到值机岛旁托运');
     else nav(d.check,d.id+' 国内值机','上二层值机，领取登机牌');
   };
@@ -130,8 +130,8 @@ export async function makeFlight(ctx) {
       const luggage=S.bag;S.bag=null;save();
       emit('flight_tour', S.flights); if (f.night) emit('flight_night', 1);
       if(d){
-        nav(d.arrive,'国内到达','按指示进入一层行李提取大厅');
-        arrival=d;
+        nav(f.gate.arrivals,'国内到达 · 下楼','沿绿色楼梯下至一层取行李');
+        arrival=d;returnStair=f.gate.landing;
         say('欢迎回到厦门 · 第 '+S.flights+' 次',luggage?'沿国内到达指示前行，凭 '+luggage+' 领取行李':'无托运行李，请沿国内到达前往接机厅');
       }else say('欢迎回到厦门', '观光航班 · 第 '+S.flights+' 次');
     }
@@ -164,11 +164,15 @@ export async function makeFlight(ctx) {
   (ctx.onFrame = ctx.onFrame || []).push(flightTick);
 
   // ---- 走近值机柜台 / 安检口 / 登机口按 F ----
-  let near = null, arrival=null, descending=false;
+  let near = null, arrival=null, returnStair=null;
   addEventListener('keydown', e => {if (e.code !== 'KeyF' || e.repeat || F || !near || !(ctx.getMode && ctx.getMode() === 'walk')) return;
     e.stopImmediatePropagation(); e.preventDefault(); const A = AP(), m = mday();
     if(near.k==='service'){
       const {key,hub:id}=near.point,d=A.hubs?.[id];
+      if(key==='water'){
+        const result=ctx.game?.consume?.({n:'机场饮用水',st:4,cd:10,where:'高崎 '+id});
+        say('自助饮水',result?.ok?'已接一杯水 · 体力 +'+result.gain:result?.msg||'请稍后再来');return;
+      }
       if(key==='rest'){
         const result=ctx.game?.consume?.({n:'候机休息',st:12,mins:15,where:'高崎 '+id});
         if(result?.ok)say('休息了 15 分钟','体力 +'+result.gain+' · 请留意登机时间');
@@ -218,7 +222,7 @@ export async function makeFlight(ctx) {
           toast(n,result?.ok?'用餐完成 · 体力 +'+result.gain:result?.msg||'暂未购买');
         }]));
       }else if(key==='depart'){
-        if(d){guide(S.ticket?hub():d);say('环岛观光 · '+(S.ticket?S.hub:id),S.sec?'请下一层前往 '+hub().gate.n:S.ticket?'二层国内安检'+(S.bag?' · 行李牌 '+S.bag:' · 可选托运'):'请到二层人工柜台或自助机值机');return;}
+        if(d){guide(S.ticket?hub():d);say('环岛观光 · '+(S.ticket?S.hub:id),S.sec?'请在二层前往 '+hub().gate.n:S.ticket?'二层国内安检'+(S.bag?' · 行李牌 '+S.bag:' · 可选托运'):'请到二层人工柜台或自助机值机');return;}
         const next=S.sec?A.gates[0]:S.ticket?A.security[1]:A.checkin[0];
         const target=S.sec?'1 号登机口':S.ticket?'国内安检':'A 岛值机柜台';
         nav(next,target,'厦门环岛观光');
@@ -237,7 +241,7 @@ export async function makeFlight(ctx) {
       if (m < OPEN[0] || m >= OPEN[1]) {toast('观光航班停了', '06:00 – 22:00 起飞'); return;}
       if(S.ticket){toast('登机牌已经有了',S.hub+' · '+(S.sec?'请前往登机口':'请前往安检'));guide(hub());return;}
       const W = ctx.wallet; if (!W || !W.spend(PRICE, '观光航班机票')) {toast('钱不够', `一张票 ¥${PRICE}，手里只有 ¥${W ? W.money : 0}`); return;}
-      S.hub=near.hub||'T3';S.ticket=1;S.sec=0;S.bag=null;arrival=null;save();
+      S.hub=near.hub||'T3';S.ticket=1;S.sec=0;S.bag=null;arrival=null;returnStair=null;save();
       say(S.hub+' · 登机牌拿好',hub()?'¥480 · 可到值机岛旁托运，随后前往国内安检':'观光航班 · 下一步安检');
       if (ctx.idcard) ctx.idcard.present('值机 · 高崎机场观光航班');   // 单机一期：值机出示鹭岛居民证（idcard.js）
       if(hub()){
@@ -251,8 +255,8 @@ export async function makeFlight(ctx) {
       if (!S.ticket) {toast('先值机', '值机柜台在进门那两排'); return;}
       if(hub()){
         if(near.hub!==S.hub){say('请核对航站楼',S.hub+' 机票请在本楼安检');guide(hub());return;}
-        S.sec=1;save();guide(hub());descending=true;
-        say('安检通过 · '+S.hub,'沿中央楼梯下一层，前往 '+hub().gate.n,6);return;
+        S.sec=1;save();guide(hub());
+        say('安检通过 · '+S.hub,'请留在二层，按指示前往 '+hub().gate.n,6);return;
       }
       if (S.sec) {toast('已经过了安检', '去 1 号登机口'); return;}
       S.sec = 1; save(); say('安检通过', '手机、钥匙放篮子里了 · 下一步：1 号登机口', 4);
@@ -275,8 +279,8 @@ export async function makeFlight(ctx) {
       else nav(arrival.exit,'接机厅 · 出口','机场巴士与停车场');
       arrival=null;
     }
-    if(descending&&hub()&&close(hub().bottom,4)){
-      descending=false;nav(hub().gate,hub().gate.n,'沿指廊前往登机口');
+    if(returnStair&&arrival&&close(returnStair,5)){
+      returnStair=null;nav(arrival.arrive,'一层 · 国内到达','按绿色指示牌前往行李转盘');
     }
     const svc=A.services?.near(P);
     const desk=svc?.key==='self'?svc:A.checkin?.find(p=>close(p,1.8));

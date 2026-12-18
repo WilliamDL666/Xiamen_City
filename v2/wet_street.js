@@ -15,7 +15,10 @@ export const stormSky = `
    bank=mix(bank,dark,smoothstep(.526,.563,mask));
    bank*=.84+.26*high;
    bank+=vec3(.32,.245,.124)*(1.-smoothstep(.0,.022,abs(mask-.349)))*(.45+.55*sd);
-   bank*=mix(1.,.085,uNightK);
+   // 雨云间透出的暖光与远山之间留一层青蓝色薄雾。
+   float veil=(1.-smoothstep(.035,.34,h))*(1.-deep*.65);
+   bank+=mix(vec3(.075,.12,.152),vec3(.36,.205,.094),sd*sd)*veil;
+   bank*=mix(1.,.113,uNightK);
    bank=mix(uFogC,bank,smoothstep(.012,.136,h));
    c=mix(c,bank,(.69+.24*deep)*smoothstep(.04,.32,uRainSky));
  }`;
@@ -34,8 +37,8 @@ vec3 pavementMirror(vec3 P,float ring){
  vec2 uv=(P.xz-uRoofC)/uRoofS;
  float phase=sin(dot(P.xz,vec2(4.,16.))+sin(P.x*8.)+uWT*.26);
  vec2 shine=vec2(phase,cos(P.x*7.8+P.z*8.2+uWT*.61))*.004;
- vec3 day=vec3(.295,.48,.73);
- vec3 shade=vec3(.021,.067,.179);
+ vec3 day=vec3(.231,.352,.477);
+ vec3 shade=vec3(.052,.079,.14);
  float dusk=1.-smoothstep(.24,.88,uWL);
  vec3 sky=mix(day,shade,dusk);
  vec3 lit=sky;
@@ -75,9 +78,9 @@ export const wetReflection=P=>`
     if(range>.01){
       vec3 glint=pavementMirror(${P},wRing);
       float edge=1.-abs(2.*wetPool-1.);
-      outgoingLight=mix(outgoingLight,glint,wetLens*range*(.25+wetPool*.49));
-      outgoingLight+=vec3(.083,.129,.185)*edge*range*.36*wetLens;
-      outgoingLight+=vec3(.53,.755,.916)*wRing*(.47+.37*uWL);
+      outgoingLight=mix(outgoingLight,glint,wetLens*range*(.115+wetPool*.39));
+      outgoingLight+=vec3(.083,.129,.185)*edge*range*.092*wetLens;
+      outgoingLight+=vec3(.53,.755,.916)*wRing*(.23+.24*uWL);
     }
   }
 `;

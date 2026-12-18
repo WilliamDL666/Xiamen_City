@@ -2,7 +2,8 @@
 // https://www.hxnews.com/news/fj/mn/xm/202408/29/2173558.shtml
 // https://www.thepaper.cn/newsDetail_forward_31552793
 // https://www.xiamenairport.com.cn/lkzn/fwss-hjs.aspx
-import {fitout} from './arcade_kit.js?v=991';
+import {deck} from './airport_departures.js?v=992';
+import {fitout} from './arcade_kit.js?v=992';
 export const wings={
   T3:[[-408,-114,234,259,11],[70,406,233,259,11]],
   T4:[[-36,84,232,340,16],[196,362,228,340,16],[-22,33,-91,232,13]]
@@ -11,7 +12,8 @@ const ink='#18334a',sea='#127888',ivory='#fbf1dc',gold='#f5b955',grey='#7b96a1',
   steel='#4d677a',blue='#185b95',light='#fff5ca',teak='#ab6941',brick='#ab4630',PI=Math.PI;
 
 // 合为一批，扶梯和通高挑空不铺砖。按视线投影顶灯、石材颗粒和细缝，不额外渲染反射场景。
-function stone(T,root,{min,max,airside,c,id}){
+function stone(T,root,d){
+  const {min,max,airside,c,id}=d;
   const pos=[],idx=[];
   function tile(a,b,p,t,y=0){
     const k=pos.length/3;
@@ -19,6 +21,7 @@ function stone(T,root,{min,max,airside,c,id}){
     idx.push(k,k+2,k+1,k,k+3,k+2);
   }
   tile(min,max,airside,340);
+  deck(d,(a,b,p,t)=>tile(a,b,p,t,5.2));
   tile(min,c-2.5,315,340,5.2);tile(c+2.5,max,315,340,5.2);
   tile(c-2.5,c+2.5,315,326,5.2);tile(c-2.5,c+2.5,338,340,5.2);
   for(const [a,b,p,t] of wings[id])tile(a,b,p,t);
@@ -72,6 +75,10 @@ export function lounges({T,d,q,clear,person,bag,shop,service,blk,plaque,tree,sof
     for(const [a,e,y,h] of west?[[302,340,0,15.5]]:[[302,331,0,15.5],[331,337,4.3,11.2],[337,340,0,15.5]]){
       b(x,y,(a+e)/2,.27,h,e-a,mist);blk(x,(a+e)/2,.27,e-a,y,h);
     }
+    clear.box(x,9.1,(airside+302)/2,.047,4.24,302-airside,'#80bbce');
+    b(x,5.2,(airside+302)/2,.33,.58,302-airside,grey);
+    blk(x,(airside+302)/2,.32,302-airside,5.2,9);
+    for(let z=airside;z<302;z+=4)b(x,9,z,.23,4.28,.15,grey);
     const inward=x===min?1:-1;
     for(const z of west?[246.5]:[246.5,334]){
       const w=z===334?6:9;
@@ -83,8 +90,8 @@ export function lounges({T,d,q,clear,person,bag,shop,service,blk,plaque,tree,sof
           s===inward?'GATE LOUNGE   /   DINING':'MAIN HALL   /   DEPARTURES',s*PI/2,ink,gold);
       }
     }
-    plaque(x+inward*13,4.1,246.5,8.3,1.23,x===min?'↑  西厅   /   休息区':'↑  东厅   /   餐饮区','LOUNGE    ·    DINING',inward*PI/2,ink,gold);
-    for(const z of [243.5,249.5])t(x+inward*13,5.32,z,.04,3.88,steel,6);
+    plaque(x+inward*13,3.28,246.5,8.3,1.12,x===min?'↑  西厅   /   休息区':'↑  东厅   /   餐饮区','LOUNGE    ·    DINING',inward*PI/2,ink,gold);
+    for(const z of [243.5,249.5])t(x+inward*13,4.39,z,.04,.44,steel,6);
   }
   // 玻璃立面与实际通行边界同源。首层门洞、北廊开口不做碰撞。
   function wall(a,e,z,h,vertical=false){

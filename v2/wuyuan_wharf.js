@@ -1,7 +1,7 @@
 // 东岸公共空间。局部 +z 朝浮桥，x 沿岸向南。码头、商街和步行地图同用这组控制点。
-import {fitout} from './arcade_kit.js?v=991';
-import {makeFolk} from './toyfolk.js?v=991';
-import {shell,sails,glazing} from './wuyuan_facade.js?v=991';
+import {fitout} from './arcade_kit.js?v=992';
+import {makeFolk} from './toyfolk.js?v=992';
+import {shell,sails,glazing} from './wuyuan_facade.js?v=992';
 const tau=Math.PI*2,ivory='#fff8e5',blue='#153956',brass='#d3a05e',wood='#a86642';
 const X=8765.61,Z=-10005.97,A=-Math.atan2(156.58,55.38),C=Math.cos(A),S=Math.sin(A);
 const world=(x,z)=>[X+C*x+S*z,Z-S*x+C*z];

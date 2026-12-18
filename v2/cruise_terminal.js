@@ -1,7 +1,7 @@
 // 远航路新航站楼。依据 docs/外包/邮轮中心实景 04、06、08 号街景与航拍。
 // 保留游戏原来的不规则占地与三个通行口。首层按实测多边形逐段开门，
 // 上部为海侧退台、陆侧玻璃悬挑、金属长窗带和白色设备屋面。
-import {fitout} from './arcade_kit.js?v=991';
+import {fitout} from './arcade_kit.js?v=992';
 
 export function makeTerminalSkin(ctx,{LP,g,toW,tR,DOORS,blk}){
   const T=ctx.THREE,group=new T.Group(),[cx,cz]=toW(0,0),[px,pz]=toW(1,0);

@@ -1,18 +1,19 @@
+import {walkActor} from './shop_walk.js?v=992';
 // 车库：车型目录（出租车、轿车、SUV、厢式货车、跑车、警车、电动车）、买车 / 选车、叫车到路边、上下车动画
 // 模型：优先用 assets/vehicles/*.glb（Kenney Car Kit，CC0）；没有就用玩具风程序模型顶上
 // 价格、性能都是游戏内示意数值
-import {makeToy} from './toy.js?v=991';
-import {MORE_CARS, energyProfile} from './vehicle_catalog.js?v=991';
-import {makeNewCar, addElectricBadge} from './vehicle_models.js?v=991';
-import {detailVehicleDoors} from './vehicle_doors.js?v=991';
-import {ensureVehiclePlates} from './vehicle_plates.js?v=991';
-import {makeVehicleAudio} from './vehicle_audio.js?v=991';
+import {makeToy} from './toy.js?v=992';
+import {MORE_CARS, energyProfile} from './vehicle_catalog.js?v=992';
+import {makeNewCar, addElectricBadge} from './vehicle_models.js?v=992';
+import {detailVehicleDoors} from './vehicle_doors.js?v=992';
+import {ensureVehiclePlates} from './vehicle_plates.js?v=992';
+import {makeVehicleAudio} from './vehicle_audio.js?v=992';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-import {cityRace} from './city_race.js?v=991';
-import {coachwork} from './vehicle_coachwork.js?v=991';
-import {finishBody} from './car_bodykit.js?v=991';
+import {cityRace} from './city_race.js?v=992';
+import {coachwork} from './vehicle_coachwork.js?v=992';
+import {finishBody} from './car_bodykit.js?v=992';
 export function makeGarage(ctx, api) {
   const {THREE, scene, ground} = ctx, drive = api.drive, W = ctx.wallet;
   const TOY = makeToy(THREE), M = TOY.M;
@@ -226,6 +227,7 @@ export function makeGarage(ctx, api) {
     const yAt = (x, z) => Math.max(S.y, ground(x, z));
     av.visible = true; av.scale.setScalar(1);
     const walkD = kind === 'in' ? Math.hypot(sd.stand[0] - st[0], sd.stand[1] - st[1]) : 0;
+    walkActor(av,0,0);
     const T1 = kind === 'in' ? Math.min(3.2, walkD / 3.0 + .2) : .45, T2 = .55, T3 = .7;   // 正常走路 3 米/秒   // 走过去 / 开门进出 / 关门发动
     // 只转模型自己的真门；摩托和电动车不生成门板，加载失败也不放假门。
     const md = cache[G.cur], realDoor = !c.bike && !c.moto && md && md.doors ? (md.doors.fl || null) : null;
@@ -251,9 +253,10 @@ export function makeGarage(ctx, api) {
         if (t < T1) {         // 走到车门边
           const u = t / T1, x = lerp(st[0], sd.stand[0], u), z = lerp(st[1], sd.stand[1], u);
           av.position.set(x, yAt(x, z), z); av.rotation.y = Math.atan2(sd.stand[0] - st[0], sd.stand[1] - st[1]);
-          const sw = Math.sin(t * 11) * .6; legs[0].rotation.x = sw; legs[1].rotation.x = -sw; arms[0].rotation.x = -sw * .7; arms[1].rotation.x = sw * .7;
+          walkActor(av,walkD*Math.min(t,dt)/T1,dt);
           setDoor(Math.max(0, (t - (T1 - .35)) / .35) * .55, S_);   // 走到最后几步先伸手拉开门
         } else if (t < T1 + T2) {   // 开门、侧身坐进去
+          walkActor(av,0,dt);
           const u = (t - T1) / T2; legs[0].rotation.x = legs[1].rotation.x = -1.2 * u; arms[0].rotation.x = arms[1].rotation.x = 0;
           setDoor(.55 + .45 * Math.sin(Math.min(1, u * 1.6) * Math.PI / 2), S_);
           const x = lerp(sd.stand[0], sd.seat[0], ease(u)), z = lerp(sd.stand[1], sd.seat[1], ease(u));
@@ -277,7 +280,7 @@ export function makeGarage(ctx, api) {
         } else if (t < T1 + T2 + T3) {
           const u = (t - T1 - T2) / T3; if (!c.bike) closeDoor(1 - ease(Math.min(1, u * 2)), S_);
           const x = sd.stand[0] + sd.lx * u * .9, z = sd.stand[1] + sd.lz * u * .9; av.position.set(x, yAt(x, z), z);
-          const sw = Math.sin(t * 11) * .5; legs[0].rotation.x = sw; legs[1].rotation.x = -sw;
+          walkActor(av,.9*Math.min(t-T1-T2,dt)/T3,dt);
           // 镜头最后几帧推到小人眼睛的位置，接上第一人称
           if (u > .55) {const w = (u - .55) / .45, eye = new THREE.Vector3(x, av.position.y + 1.62, z); cam.position.lerp(eye, ease(w)); }
         } else {cut = null; if (!c.bike) setDoor(0, S_); av.visible = false; done && done([sd.stand[0] + sd.lx * .9, sd.stand[1] + sd.lz * .9, Math.atan2(sd.lx, sd.lz)]);}

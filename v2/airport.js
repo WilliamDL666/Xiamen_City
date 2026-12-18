@@ -1,12 +1,12 @@
-import {makeTerminal} from './airport_terminal.js?v=991';
+import {makeTerminal} from './airport_terminal.js?v=992';
 // 高崎机场 · 本岛双楼。航站楼保留独立局部坐标，停机位、廊桥与飞行共用跑道坐标。
-import {makeAirfield} from './airport_ground.js?v=991';
+import {makeAirfield} from './airport_ground.js?v=992';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=991';
-import {airportRoads} from './airport_road.js?v=991';
-import {makeJetBridges} from './jetbridge.js?v=991';
-import {buildGaoqi} from './airport_gaoqi.js?v=991';
-import {eastTerminal} from './airport_east.js?v=991';
+import {makeFolk} from './toyfolk.js?v=992';
+import {airportRoads} from './airport_road.js?v=992';
+import {makeJetBridges} from './jetbridge.js?v=992';
+import {buildGaoqi} from './airport_gaoqi.js?v=992';
+import {eastTerminal} from './airport_east.js?v=992';
 export async function makeAirport(ctx) {
   const {THREE, scene} = ctx, PI = Math.PI, y0 = 2;
   const AR=ctx.airportRoad || airportRoads(), {W,L:runwayLocal,T3,T4}=AR;
@@ -146,7 +146,7 @@ export async function makeAirport(ctx) {
     FK.crowd(scene,stand,'stand');
   }
   ctx.places = Object.assign(ctx.places || {}, {airport: out});
-  try {out.jetbridges = makeJetBridges(ctx, {y0,P:W,L:runwayLocal,frame:{rx,rz,nx,nz}, STANDS,GATES:STANDS.map(s=>({k:s.k,r:s.r-17})), FUSE});} catch (e) {console.error('廊桥', e);}
+  try {out.jetbridges = makeJetBridges(ctx, {y0,sill:hub?out.hubs.T3.top.y-y0:0,P:W,L:runwayLocal,frame:{rx,rz,nx,nz}, STANDS,GATES:STANDS.map(s=>({k:s.k,r:s.r-17})), FUSE});} catch (e) {console.error('廊桥', e);}
   // 覆盖飞机起飞和最终进近点，游玩边界由主地图管理。
   {const B=(ctx.camBounds||ctx.W?.bounds||[-1e9,-1e9,1e9,1e9]).slice(),pts=[W(-1824,1172),W(1890,-300),W(RW.r1+3800,0),W(RW.r0-300,0)];
     for (const [x, z] of pts) {B[0] = Math.min(B[0], x - 200); B[1] = Math.min(B[1], z - 200); B[2] = Math.max(B[2], x + 200); B[3] = Math.max(B[3], z + 200);} ctx.camBounds = B; out.camBounds = B;}

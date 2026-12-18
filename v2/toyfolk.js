@@ -1,11 +1,12 @@
 // 与捏脸共用骨骼和服装。站姿、坐姿分别烘焙，远景沿用相同关节和轮廓。
-import {compactFigure} from './street_twin.js?v=991';
+import {compactFigure} from './street_twin.js?v=992';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=991';
-import {makeLooks} from './looks.js?v=991';
+import {makeToy} from './toy.js?v=992';
+import {makeLooks} from './looks.js?v=992';
 
-import {bounce} from './arcade_kit.js?v=991';
-import {currentCrowd, visitor, strideMaterial} from './shop_walk.js?v=991';
+import {bounce} from './arcade_kit.js?v=992';
+import {walkAttributes} from './street_walk.js?v=992';
+import {currentCrowd, visitor, strideMaterial, advanceStride} from './shop_walk.js?v=992';
 let CACHE = null;
 export function makeFolk(THREE) {
   if (CACHE) return CACHE;
@@ -21,12 +22,8 @@ export function makeFolk(THREE) {
     ch.userData.pose(seated?'sit':'idle',0);ch.updateMatrixWorld(true);
     const g=compactFigure(THREE,m,true,lod);
     const s=seated?1:PAL[i].age==='kid'?.72:PAL[i].age==='elder'?.96:1;
-    g.scale(s,s,s);if (!seated&&currentCrowd) {
-      const walk=new THREE.BufferGeometry();
-      walk.setIndex(g.index);
-      for (const [name,attr] of Object.entries(g.attributes)) walk.setAttribute(name,attr);
-      strides.set(g,walk);
-    }
+    g.scale(s,s,s);
+    if (!seated&&currentCrowd) strides.set(g,g.attributes.aPart);
     g.deleteAttribute('aPart');g.computeBoundingSphere();return g;
   }
   const stand=PAL.map((o,i)=>bakeOne(i,false)),sit=PAL.map((o,i)=>bakeOne(i,true));
@@ -34,6 +31,29 @@ export function makeFolk(THREE) {
   const lodsOf = (g0, o, sitting) => {let L = LODS.get(g0); if (!L) {L = [g0, null, null]; L.o = o; L.sit = sitting; LODS.set(g0, L);} return L;};
   const lodGeo=(L,lv)=>L[lv]??(L[lv]=bakeOne(PAL.indexOf(L.o),L.sit,lv));
   const W=new THREE.Vector3(),inv=new THREE.Matrix4(),eye=new THREE.Vector3();
+  // 每个移动批次只有一套步态属性，三个细节档共用；顶点、索引仍引用烘焙缓存。
+  const active=new WeakMap();
+  function forBatch(im,geo){
+    const batch=active.get(im);
+    if(!batch)return geo;
+    let g=batch.cache.get(geo);
+    if(!g){
+      g=new THREE.BufferGeometry();
+      g.setIndex(geo.index);
+      Object.assign(g.attributes,geo.attributes,batch.attributes,{aPart:strides.get(geo)});
+      g.boundingSphere=geo.boundingSphere;
+      batch.cache.set(geo,g);
+    }
+    return g;
+  }
+  function animateBatch(im){
+    const {attributes}=walkAttributes(THREE,new THREE.BufferGeometry(),im.count);
+    attributes.aPhase.setUsage(THREE.DynamicDrawUsage);
+    attributes.aGait.setUsage(THREE.DynamicDrawUsage);
+    active.set(im,{attributes,cache:new WeakMap()});
+    im.geometry=forBatch(im,im.geometry);im.material=moving;
+    return attributes;
+  }
   function lodHook(im){
     let passCount=-1;
     im.onBeforeRender=(r,sc,cam)=>{
@@ -66,7 +86,7 @@ export function makeFolk(THREE) {
       }
       const z=d/Math.max(1,focal*.64),old=im.userData.folkLv;
       const lv=z<(old===0?38:33)?0:z<(old===2?103:114)?1:2;
-      if(old!==lv){im.userData.folkLv=lv;const geo=lodGeo(im.userData.folkL,lv);im.geometry=im.material===moving?strides.get(geo):geo;}
+      if(old!==lv){im.userData.folkLv=lv;const geo=lodGeo(im.userData.folkL,lv);im.geometry=forBatch(im,geo);}
     };
     im.onAfterRender=()=>{
       if(passCount!==-1){im.count=passCount;passCount=-1;}
@@ -77,20 +97,36 @@ export function makeFolk(THREE) {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), S = new THREE.Vector3();
   // items: [{x, y, z, ry, s, v}]（父节点坐标；ry 朝向：0 = 朝 +z；v 穿着编号，可省）→ 每种穿着一个 InstancedMesh，返回 set(i, x, y, z, ry) 用来让人动起来
   function crowd(parent, items, kind = 'stand') {
-    const walking=kind==='walk'&&currentCrowd&&library[0].userData.inner.isSkinnedMesh;
+    const walking=currentCrowd&&library[0].userData.inner.isSkinnedMesh&&['stand','walk','run'].includes(kind);
+    const motion=[];
     const geos = kind === 'sit' ? sit : stand, by = geos.map(() => []), where = [];
     items.forEach((o, i) => {const v = (o.v ?? i) % geos.length; where.push([v, by[v].length]); by[v].push(o);});
-    const ims = by.map((arr, v) => {if (!arr.length) return null; const im = new THREE.InstancedMesh(walking?strides.get(geos[v]):geos[v], walking?moving:mat, arr.length); parent.add(im);
-      if(walking)im.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(arr.length*3),3).setUsage(THREE.DynamicDrawUsage);
+    const ims = by.map((arr, v) => {if (!arr.length) return null; const im = new THREE.InstancedMesh(geos[v],mat,arr.length); parent.add(im);
       const lk = PAL[v], kk = kind === 'sit' ? 1 : (lk.k || 1), ww = lk.w || 1;   // 高矮（坐着的不动高度，免得屁股离开椅面）、胖瘦
-      arr.forEach((o, k) => {const s = o.s || 1; if(walking)im.instanceColor.setXYZ(k,0,o.bag?1:0,lk.age==='kid'?.72:lk.age==='elder'?.96:1); im.setMatrixAt(k, m4.compose(V.set(o.x, o.y, o.z), q.setFromAxisAngle(Y, o.ry || 0), S.set(s * ww, s * kk, s * ww)));});
+      arr.forEach((o, k) => {const s = o.s ?? 1; im.setMatrixAt(k, m4.compose(V.set(o.x, o.y, o.z), q.setFromAxisAngle(Y, o.ry || 0), S.set(s * ww, s * kk, s * ww)));});
       // 视锥剔除打开（原来关着）：包围球按实例算，再放大 1.5 米；人走出球外就把球撑大
       im.computeBoundingSphere(); im.boundingSphere.radius += 1.5; im.frustumCulled = true;
       im.userData.folkL = lodsOf(geos[v], PAL[v], kind === 'sit'); lodHook(im); return im;});
-    const set = (i, x, y, z, ry, s = 1, stride = 0) => {const [v, k] = where[i], im = ims[v], lk = PAL[v], kk = kind === 'sit' ? 1 : (lk.k || 1), ww = lk.w || 1; im.setMatrixAt(k, m4.compose(V.set(x, y, z), q.setFromAxisAngle(Y, ry), S.set(s * ww, s * kk, s * ww))); im.instanceMatrix.needsUpdate = true;
-      if(walking){im.instanceColor.setX(k,stride);im.instanceColor.needsUpdate=true;}
+    const set = (i, x, y, z, ry, s = 1) => {const [v, k] = where[i], im = ims[v], lk = PAL[v], kk = kind === 'sit' ? 1 : (lk.k || 1), ww = lk.w || 1; im.setMatrixAt(k, m4.compose(V.set(x, y, z), q.setFromAxisAngle(Y, ry), S.set(s * ww, s * kk, s * ww))); im.instanceMatrix.needsUpdate = true;
+      // 旧场景多用 stand 创建整批人物，只在某个实例真正开始走路时激活这一批。
+      if(walking){
+        const o=items[i];
+        if(!o.sit&&!o.sitting&&!o.vehicle&&!o.ride&&!o.noWalk){
+          const now=performance.now(),state=motion[i]??={
+            x:o.x,y:o.y,z:o.z,s:o.s??1,time:now-16,phase:(i*2.39996)%6.283185,amount:0,speed:0
+          };
+          const prev=state.amount;
+          advanceStride(state,o,lk,kind,x,y,z,ry,s,now);
+          if(state.amount||prev){
+            const {aPhase,aGait}=active.get(im)?.attributes??animateBatch(im);
+            aPhase.setX(k,state.phase);
+            aGait.setXYZW(k,state.amount,state.half,state.style+.89,state.scale);
+            aPhase.needsUpdate=aGait.needsUpdate=true;
+          }
+        }
+      }
       const bs = im.boundingSphere; if (bs) {const d = V.distanceTo(bs.center); if (d > bs.radius - 1) bs.radius = d + 1.5;}};
-    return {ims: ims.filter(Boolean), set};
+    return {ims: ims.filter(Boolean), set, motionAt:i=>motion[i]};
   }
   return CACHE = {crowd, stand, sit, mat, PAL};
 }

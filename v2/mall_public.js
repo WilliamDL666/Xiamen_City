@@ -1,4 +1,4 @@
-import {mallDetail, evergreen, parcel, leaves} from './mall_refine.js?v=991';
+import {mallDetail, evergreen, parcel, leaves} from './mall_refine.js?v=992';
 // ---------- 商场公共区（地编 2026-12-12，总策划：商场第 ④ 批，万象城 / SM 一期 / SM 二期一起做）----------
 // 由 mall_finish.js 在找到商场后调一次：makeMallPublic(ctx, I, cfg)。不改各商场自己的文件。
 // 先在每层按 2 米网格探出「能站、不挡人、四周空」的走廊点（商场自己的 surface / blocker），能进去的店里（WALK）不算；然后：
@@ -7,8 +7,8 @@ import {mallDetail, evergreen, parcel, leaves} from './mall_refine.js?v=991';
 //   · 中庭：悬挂装置（几十颗暖光球挂在细线上，螺旋排开）；没有中庭的 SM 一期在横街放一组节日堆头（礼盒 + 小树）
 //   · 逛街的人：toyfolk 实例化，每层 20～40 人，提着购物袋在走廊点之间慢慢走（只在商场离镜头近时才动）
 // ?oldpublic 关
-import {currentCrowd,paperBag} from './shop_walk.js?v=991';
-import {makeFolk} from './toyfolk.js?v=991';
+import {currentCrowd,paperBag} from './shop_walk.js?v=992';
+import {makeFolk} from './toyfolk.js?v=992';
 
 export function makeMallPublic(ctx, I, cfg) {
   const T = ctx.THREE;
@@ -125,20 +125,22 @@ export function makeMallPublic(ctx, I, cfg) {
       else {const dx = w.tx - w.x, dz = w.tz - w.z, d = Math.hypot(dx, dz);
         if (d < .3) {w.wait = 1 + rnd() * 5; const L = PTS[w.k]; for (let tries = 0; tries < 4; tries++) {const p = pick(L); if (Math.hypot(p.x - w.x, p.z - w.z) < 25 && lineFree(w, p.x, p.z)) {w.tx = p.x; w.tz = p.z; break;}}}
         else {const s = Math.min(d, w.sp * st); w.x += dx / d * s; w.z += dz / d * s; w.ry = Math.atan2(dx, dz);}}
-      const step=Math.sin(t0*(5.6+w.sp*1.45)+i);
-      w.speed=(w.speed||0)+((w.wait>0?0:1)-(w.speed||0))*Math.min(1,st*10);
-      const swing=step*w.speed, item=items[i],look=FK.PAL[item.v];
+      const item=items[i],look=FK.PAL[item.v];
       const size=currentCrowd?item.s:1;
-      const bob = currentCrowd?.009*w.speed*step*step:w.wait > 0 ? 0 : Math.abs(Math.sin(t0 * 7 + i)) * .03;
-      crowd.set(i, w.x, w.y + bob, w.z, w.ry,size,swing);
+      const bob=currentCrowd||w.wait>0?0:Math.abs(Math.sin(t0*7+i))*.03;
+      crowd.set(i,w.x,w.y+bob,w.z,w.ry,size);
       if(currentCrowd&&w.bag&&bagIM){
-        const sc=size*(look.age==='kid'?.72:look.age==='elder'?.96:1), side=.32*sc*look.w, front=(.034+.065*swing)*sc;
+        // 与提袋一侧手臂共享步相。脚停稳后手提袋回到身体侧面。
+        const gait=crowd.motionAt(i),phase=gait?.phase||0,m=gait?.amount||0;
+        const sc=size*(look.age==='kid'?.72:look.age==='elder'?.96:1);
+        const side=(.32+.024*Math.sin(phase)*m)*sc*look.w,front=(.034+m*(.105+.043*Math.cos(phase)))*sc;
         const sn=Math.sin(w.ry),cs=Math.cos(w.ry);
-        V.set(w.x+cs*side+sn*front,w.y+bob+sc*.456*look.k,w.z-sn*side+cs*front);
+        const lift=m*(.014-.019*Math.cos(2*phase-.45));
+        V.set(w.x+cs*side+sn*front,w.y+sc*(.456+lift)*look.k,w.z-sn*side+cs*front);
         m4.compose(V,q.setFromAxisAngle(Yx,w.ry),S1.setScalar(sc));
         bagIM.setMatrixAt(w.bi,m4);continue;
       }
-      if (w.bag && bagIM) {const ox = Math.cos(w.ry) * .32, oz = -Math.sin(w.ry) * .32; m4.compose(V.set(w.x + ox, w.y + .45 + bob, w.z + oz), q.setFromAxisAngle(Yx, w.ry), S1); bagIM.setMatrixAt(w.bi, m4); j++;}}
+      if (w.bag && bagIM) {const ox = Math.cos(w.ry) * .32, oz = -Math.sin(w.ry) * .32; m4.compose(V.set(w.x + ox, w.y + .45 + bob, w.z + oz), q.setFromAxisAngle(Yx, w.ry), S1); bagIM.setMatrixAt(w.bi, m4);}}
     if (bagIM) bagIM.instanceMatrix.needsUpdate = true;
   });
   return {pts: PTS.map(L => L.length), seats: nSeat, signs: nSign, people: walkers.length};

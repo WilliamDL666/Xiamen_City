@@ -1,20 +1,20 @@
-import {illustrated,shadowMaterial,coachFinish} from './vehicle_ink.js?v=991';
-import {streetFinish,streetPart} from './vehicle_finish.js?v=991';
+import {illustrated,shadowMaterial,coachFinish} from './vehicle_ink.js?v=992';
+import {streetFinish,streetPart} from './vehicle_finish.js?v=992';
 // ---------- 街上车流：汽车第二批模型（生图建模，2026-11-30）----------
 // assets/cars/<key>.glb（近处，3k–6k 面）+ <key>_lo.glb（远处，1k–2k 面）→ 每款每档合成一个几何体（顶点色 + aLit 车灯标记），一个 InstancedMesh
 //   所有车共用一个材质：顶点色 + 夜里车灯 / 尾灯 / 路牌屏自己亮（aLit，跟着昼夜调），所以每款每档只有 1 次绘制；公交 / BRT 的车窗另一个半透明网格（看得见里面的座椅）
 // street.js 里车怎么走（车道、跟车、换道）不变，只是：spawn 时用 pick(车道) 挑车型、画车时 put(car)、每帧最后 flush()
 // 另外自己管：BRT 快速公交（只跑 data/brt.json 的 BRT 高架专用道，双向靠右）、共享单车（停在公交站旁、地铁口，镜头附近才摆）
 // 观光电瓶车只在环岛路、厦大一带的车道上出现（离开那一带就收掉）
-import {makeSharedBike} from './shared_bike.js?v=991';
+import {makeSharedBike} from './shared_bike.js?v=992';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {MORE_CARS} from './vehicle_catalog.js?v=991';
-import {makeNewCar} from './vehicle_models.js?v=991';
-import {ensureVehiclePlates} from './vehicle_plates.js?v=991';
+import {MORE_CARS} from './vehicle_catalog.js?v=992';
+import {makeNewCar} from './vehicle_models.js?v=992';
+import {ensureVehiclePlates} from './vehicle_plates.js?v=992';
 
 export function makeStreetCars(ctx, {ST, ground}) {
   const {THREE, GL, scene} = ctx;const plates=ensureVehiclePlates(ctx);
-  const VER = '?v=991';
+  const VER = '?v=992';
   // 车型：w = 车道上出现的权重；len = 车长（跟车、碰撞用）；hiOnly：只有一档；hiFile：近处那档另用一个文件（出租车：第一批玩家车 1.25 万面带内饰，街上用减面的 car_taxi_st 4k / car_taxi_lo 1.5k，tools/v2/bld/cars/taxi_lo.py）
   const K = {
     car_ev_ride: {w: 20, len: 4.4, hiFile: 'car_ev_ride_st'}, car_hatch: {w: 13, len: 4.0, hiFile: 'car_hatch_st'}, car_mpv: {w: 8, len: 5.1, hiFile: 'car_mpv_st'},   // 生图建模 12-13：精修车街上用减面的 _st（近）/ _lo（远）
@@ -187,7 +187,7 @@ export function makeStreetCars(ctx, {ST, ground}) {
       if (b.s > b.r.len - 12 || b.s < 12) {b.dir = -b.dir; b.s = Math.max(12, Math.min(b.r.len - 12, b.s));}   // 到头掉头（换到对面车道）
       // 车身中点前后各取一点：车长 18 米，按两点连线定朝向和坡度，跟着高架弯
       const [x1, z1, y1] = at(b.r, Math.max(0, Math.min(b.r.len, b.s + b.dir * 7))), [x0, z0, y0] = at(b.r, Math.max(0, Math.min(b.r.len, b.s - b.dir * 7)));
-      const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz) || 1, x = (x0 + x1) / 2 - dz / L * 1.3, z = (z0 + z1) / 2 + dx / L * 1.3;   // 靠右 1.3 米（行进方向 (dx, dz) 的右手 = (−dz, dx)，x 东 z 南）
+      const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz) || 1, side = ctx.brtOffset?.((x0+x1)/2,(z0+z1)/2)??1.3, x = (x0 + x1) / 2 - dz / L * side, z = (z0 + z1) / 2 + dx / L * side;   // 靠右行驶（行进方向 (dx, dz) 的右手 = (−dz, dx)，x 东 z 南）
       if (Math.abs(x - cam.x) > 800 || Math.abs(z - cam.z) > 800) continue;
       const yaw=Math.atan2(dx,dz),y=(y0+y1)/2+.02;if(put('bus_brt',x,y,z,yaw,Math.atan2(y1-y0,L)))plates.putNPC(b,x,y,z,yaw,'bus_brt',Math.atan2(y1-y0,L));
     }

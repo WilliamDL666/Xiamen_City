@@ -5,13 +5,13 @@
 //   原来的候车座椅藏掉换新的；其余是在原物外面包一层（柱子、闸机、售票机、屏蔽门框）或盖一层（地面、墙、吊顶）
 // 每站一套主题：山墙符号（金木水火土）+ 主题色，用在站名墙的山墙顶、站厅主题墙、座椅靠背
 // 绘制：每站约 14 次（按材质合并 + 一张文字/广告图集）；贴图（地砖、工字砖、吊顶板、盲道）8 站共用
-import {bayFinish} from './metro_bay.js?v=991';
-import {freePix} from './freepix.js?v=991';
+import {bayFinish} from './metro_bay.js?v=992';
+import {freePix} from './freepix.js?v=992';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
-import {METRO_CLEARANCE, cutClearance, clearanceCaps} from './metro_clearance.js?v=991';
+import {METRO_CLEARANCE, cutClearance, clearanceCaps} from './metro_clearance.js?v=992';
 
-import {embellishStation} from './metro_finish.js?v=991';
+import {embellishStation} from './metro_finish.js?v=992';
 export function makeMetroDeco(ctx) {
   const {THREE, cv, ctex} = ctx, MT = ctx.metro; if (!MT) return;
   const HC = -7, HP = -14, PW = 6, PL = 60, HALL_W = 11, CU = 32, CW = 11, LINE = MT.line.color;
