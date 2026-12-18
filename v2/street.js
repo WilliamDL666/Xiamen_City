@@ -237,6 +237,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
         c.push(q);}
     }
     if (l.deck) {const nb = c.filter(q => Math.hypot(q.p[0][0] - x, q.p[0][1] - z) < 2.5); if (nb.length) c.splice(0, c.length, ...nb);}   // 桥上顺着本车道往下接，不在接缝处横跨几条道
+    if (car?.own) {const dk = c.filter(q => q.deck); if (dk.length) c.splice(0, c.length, ...dk); else car.offDeck = true;}   // 桥上专用车只接桥上的车道；没桥可接就开下去，看不见时收掉
     if(!flow.old){
       const free=c.filter(q=>q.len>1 && SCAR.keep(car,q) && !q.cars.some(v=>v.s<7));
       if(free.length){
@@ -262,8 +263,28 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   const cars = []; ctx.traffic = {cars, CLEN};   // CLEN 直接给（上面 setTimeout 那句在 await 之后会先跑，那时 ctx.traffic 还没有） ctx.peds = null;
   const posAt = (l, s) => {let k = 0, lo = 0, hi = l.L.length - 1; while (lo < hi) {const m = (lo + hi + 1) >> 1; if (l.L[m] <= s) lo = m; else hi = m - 1;} k = Math.min(lo, l.p.length - 2); const t = (s - l.L[k]) / ((l.L[k + 1] - l.L[k]) || 1); const a = l.p[k], b = l.p[k + 1]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, Math.atan2(b[0] - a[0], b[1] - a[1])];};
   const DL = LA.filter(l => l.deck);
+  // 地编 12-18（总策划：桥上看着还是空）：另加一批只跑高架的车，不算进上面的地面车数。镜头 600 米圈里的桥上车道，连原来开上桥的车一起凑到每条道每公里 2.7 辆
+  //   （主线一个方向三条道 ≈ 8 辆/公里），差多少补多少，最多 30 辆；只在看不见的地方放，多了先收看不见的；走到桥头没桥接就开下去、看不见时收掉。?olddeckfleet 关掉
+  const RD = 600, DECKFLEET = DL.length && !/[?&]olddeckfleet\b/.test(location.search), OWN = {x: 1e9, z: 1e9, seg: [], acc: [], L: 0, want: 0};
+  function spawnOwn(fx, fz, nOwn) {
+    if (!SCAR.ok) return;
+    if (Math.hypot(fx - OWN.x, fz - OWN.z) > 40) {   // 镜头走 40 米以上才重算圈里有哪些桥面段
+      OWN.x = fx; OWN.z = fz; OWN.seg = []; OWN.acc = []; OWN.L = 0;
+      for (const l of DL) for (let k = 1; k < l.p.length; k++) {const a = l.p[k - 1], b = l.p[k]; if (Math.hypot((a[0] + b[0]) / 2 - fx, (a[1] + b[1]) / 2 - fz) > RD) continue;
+        const s0 = Math.max(15, l.L[k - 1]), s1 = Math.min(l.len - 15, l.L[k]); if (s1 > s0) {OWN.seg.push([l, s0, s1]); OWN.acc.push(OWN.L += s1 - s0);}}
+    }
+    let reg = 0; for (const c of cars) if (!c.own && c.l.deck && Math.hypot(c.x - fx, c.z - fz) < RD) reg++;
+    OWN.want = Math.max(0, Math.min(30, Math.round(OWN.L * .0027 * (flow.old ? 1 : Math.min(1, flow.cycle.vehicles / .75))) - reg));   // 跟地面一样按钟点：白天满，半夜约四成
+    for (let k = 0, tries = 0; nOwn + k < OWN.want && k < 2 && tries < 12; tries++) {
+      const r = Math.random() * OWN.L; let i = 0; while (OWN.acc[i] < r) i++; const g = OWN.seg[i]; if (!g) continue;
+      const [l, s0, s1] = g, s = s0 + Math.random() * (s1 - s0), [x, z] = posAt(l, s), y = deckY(l, s);
+      if (!flow.allow(x, z, true, y) || l.cars.some(c => Math.abs(c.s - s) < 14)) continue;
+      const t = SCAR.pick(l); if (!t || t === 'cart_sightseeing') continue;
+      const car = {l, s, v: l.v * rr(.8, 1), t, yaw: posAt(l, s)[2], x, z, y, own: 1}; l.cars.push(car); cars.push(car); k++;
+    }
+  }
   function spawn(fx, fz, R) {
-    let nd = 0; for (const c of cars) if (c.l.deck) nd++; const full = nd >= cars.length * .35;   // 桥上最多占三成五，地面别空
+    let nd = 0, no = 0; for (const c of cars) if (c.own) no++; else if (c.l.deck) nd++; const full = nd >= (cars.length - no) * .35;   // 桥上最多占三成五，地面别空
     const dn = full ? [] : DL.filter(l => {const q = l.p[l.p.length >> 1]; return Math.hypot(q[0] - fx, q[1] - fz) < R;});   // 地编 12-18：镜头附近有高架，放车时三成先挑桥上的车道（车总数不变）
     for (let tries = 0; tries < 20; tries++) {
       const l = dn.length && Math.random() < .3 ? dn[Math.floor(Math.random() * dn.length)] : LA[Math.floor(Math.random() * LA.length)];
@@ -287,11 +308,13 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
     walkingAcross.length=0;
     if(!flow.old)for(const p of peds)if(p.p.cross&&!p.atCurb)walkingAcross.push(p);
     const R = 520;
+    let nOwn = 0; for (const c of cars) if (c.own) nOwn++;
     const targetCount=flow.old?NCAR:Math.round(NCAR*flow.cycle.vehicles);
     // 离场需先离开视野。车道和绘制实例在同一次更新中释放。
     for (let i = cars.length - 1; i >= 0; i--) {const c = cars[i]; const d=Math.hypot(c.x-f.x,c.z-f.z);
-      if (flow.mayRetire(c,d>R+80||!flow.old&&(c.stuck>14||cars.length>targetCount&&d>175),true)) {c.l.cars.splice(c.l.cars.indexOf(c), 1); cars.splice(i, 1);}}
-    let n = 0; while (cars.length < targetCount && n++ < 6) spawn(f.x, f.z, R);
+      if (flow.mayRetire(c,c.own?d>RD+60||c.offDeck||c.stuck>14||nOwn>OWN.want+2&&d>175:d>R+80||!flow.old&&(c.stuck>14||cars.length-nOwn>targetCount&&d>175),true)) {c.l.cars.splice(c.l.cars.indexOf(c), 1); cars.splice(i, 1);}}
+    let n = 0; while (cars.length - nOwn < targetCount && n++ < 6) spawn(f.x, f.z, R);
+    if (DECKFLEET) spawnOwn(f.x, f.z, nOwn);
     const cnt = {}; for (const t of types) cnt[t] = 0;
     let hc = 0;
     SCAR.begin();
