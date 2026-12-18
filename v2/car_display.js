@@ -1,5 +1,5 @@
 // 厦门 · 车机。地图和网约车共用车道图。私人导航独立存放，订单始终优先。
-import {illustrated} from './vehicle_ink.js?v=980';
+import {illustrated} from './vehicle_ink.js?v=981';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 export function makeDisplay(ctx) {

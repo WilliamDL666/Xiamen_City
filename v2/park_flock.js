@@ -1,6 +1,6 @@
 // 草地上散步，人在身边会扑翼绕开，落回原来的草坪。身、头与两翼在同一批里更新。
 import * as T from 'three';
-import {masonry} from './coast_batch.js?v=980';
+import {masonry} from './coast_batch.js?v=981';
 
 const PI=Math.PI;
 function pigeon(ctx){

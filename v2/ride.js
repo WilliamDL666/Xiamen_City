@@ -1,7 +1,7 @@
 // 网约车「鹭约车」：开车时上线接单 → 开去接乘客 → 按导航送到 → 结算（车费 + 小费，看乘车体验）
 // 另外管着：钱包（存在本机浏览器里）、游戏时间（现实 1 秒 = 游戏 1 分钟）
 // 路线在车道网上算（和车流用的同一张网：车道首尾 9 米内相接，不掉头），A* 按长度
-import {makeToy} from './toy.js?v=980';
+import {makeToy} from './toy.js?v=981';
 export function makeRide(ctx) {
   const {THREE, scene, ground} = ctx;
   const ST = ctx.street.ST, drive = ctx.drive;
@@ -57,76 +57,7 @@ export function makeRide(ctx) {
   const phone = el(`<div id="rphone" class="panel"><div class="hd"><i></i>鹭约车 · 司机</div><div class="st"><div>今天接单<b class="n">0</b></div><div>今天收入<b class="e">¥0</b></div></div><p class="tip"></p><button class="go"></button><div class="x">Tab 收起手机</div></div>`);
   phone.querySelector('.go').addEventListener('click', () => setOnline(!G.online));
 
-  // ---------------- 车道网 + A* ----------------
-  // 车道数据里一条车道往往是一整条路（过路口不断开），首尾相接接不上。所以按「车道上的点」建网：
-  // 沿车道往前走；在任何一点都能换到 6 米内的另一条同向/横向车道上（路口转弯、并线），不能换到对向车道（不逆行、不掉头）
-  const LN = ST.lanes.map(l => {const p = l.p, L = [0]; for (let k = 1; k < p.length; k++) L.push(L[k - 1] + Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1])); return {p, L, len: L[L.length - 1], tunnel:l.tunnel};});
-  let NN = 0; const OFF = LN.map(l => {const o = NN; NN += l.p.length; return o;});
-  const PX = new Float32Array(NN), PZ = new Float32Array(NN), DX = new Float32Array(NN), DZ = new Float32Array(NN), LI = new Int32Array(NN), LAST = new Uint8Array(NN);
-  LN.forEach((l, i) => l.p.forEach(([x, z], k) => {
-    const id = OFF[i] + k, k2 = Math.min(k + 1, l.p.length - 1), k1 = k2 - 1, dx = l.p[k2][0] - l.p[k1][0], dz = l.p[k2][1] - l.p[k1][1], d = Math.hypot(dx, dz) || 1;
-    PX[id] = x; PZ[id] = z; DX[id] = dx / d; DZ[id] = dz / d; LI[id] = i; LAST[id] = k === l.p.length - 1 ? 1 : 0;
-  }));
-  const CG = new Map(), ck = (x, z) => Math.floor(x / 8) * 100003 + Math.floor(z / 8);
-  for (let id = 0; id < NN; id++) {const key = ck(PX[id], PZ[id]); let a = CG.get(key); if (!a) CG.set(key, a = []); a.push(id);}
-  function nearestNode(x, z, yaw, R = 60, tube = false) {
-    let best = -1, bd = 1e9; const r = Math.ceil(R / 8), cx = Math.floor(x / 8), cz = Math.floor(z / 8), sy = yaw === undefined ? 0 : Math.sin(yaw), cy = yaw === undefined ? 0 : Math.cos(yaw);
-    for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) {
-      const l = CG.get((cx + a) * 100003 + (cz + b)); if (!l) continue;
-      for (const id of l) {if(!!LN[LI[id]].tunnel!==tube)continue;let d = Math.hypot(PX[id] - x, PZ[id] - z); if (d > R) continue;
-        if (yaw !== undefined) {const c = DX[id] * sy + DZ[id] * cy; if (c < .3) continue; d -= c * 4;}
-        if (d < bd) {bd = d; best = id;}}
-    }
-    return best;
-  }
-  const G_ = new Float32Array(NN), FR = new Int32Array(NN), CL = new Uint8Array(NN), TR = new Array(NN);
-  function findRoute(fx, fz, fyaw, tx, tz) {
-    const inTube=drive.S.on&&Math.hypot(fx-drive.S.x,fz-drive.S.z)<4&&ctx.zhonggu?.floor(fx,fz,drive.S.y)!=null;
-    const A = nearestNode(fx, fz, fyaw, 40,inTube), B = nearestNode(tx, tz, undefined, 250);
-    if (A < 0 || B < 0) return null;
-    const bx = PX[B], bz = PZ[B];
-    G_.fill(Infinity); FR.fill(-1); CL.fill(0);
-    const H = [], push = (f, v) => {H.push([f, v]); let i = H.length - 1; while (i > 0) {const p = (i - 1) >> 1; if (H[p][0] <= H[i][0]) break; [H[p], H[i]] = [H[i], H[p]]; i = p;}};
-    const pop = () => {const top = H[0], last = H.pop(); if (H.length) {H[0] = last; let i = 0; for (;;) {const l = 2 * i + 1, r = l + 1; let m = i; if (l < H.length && H[l][0] < H[m][0]) m = l; if (r < H.length && H[r][0] < H[m][0]) m = r; if (m === i) break; [H[m], H[i]] = [H[i], H[m]]; i = m;}} return top;};
-    const relax = (u, v, c) => {const g = G_[u] + c; if (g < G_[v]) {G_[v] = g; FR[v] = u; push(g + Math.hypot(bx - PX[v], bz - PZ[v]), v);}};
-    G_[A] = 0; push(Math.hypot(bx - PX[A], bz - PZ[A]), A);
-    let n = 0, ok = false;
-    const cap = 30000 + Math.hypot(bx - PX[A], bz - PZ[A]) * 25;          // 走不通的单子别一直找
-    while (H.length && n++ < cap) {
-      const [, u] = pop(); if (CL[u]) continue; CL[u] = 1;
-      if (u === B) {ok = true; break;}
-      if (!LAST[u]) relax(u, u + 1, Math.hypot(PX[u + 1] - PX[u], PZ[u + 1] - PZ[u]));
-      // 换车道：10 米内（车道末端 18 米内）别的车道，方向不是对着来的；每个点只算一次，缓存起来
-      let tr = TR[u];
-      if (!tr) {
-        const a0 = [];
-        const cx = Math.floor(PX[u] / 8), cz = Math.floor(PZ[u] / 8), RR = LAST[u] ? 18 : 10, rc = LAST[u] ? 3 : 2;
-        for (let a = -rc; a <= rc; a++) for (let b = -rc; b <= rc; b++) {
-          const l = CG.get((cx + a) * 100003 + (cz + b)); if (!l) continue;
-          for (const v of l) {
-            if (LI[v] === LI[u]) continue;
-            const ddx = PX[v] - PX[u], ddz = PZ[v] - PZ[u], d = Math.hypot(ddx, ddz); if (d > RR) continue;
-            // 地下不能转上山路，仅在同向进出口接入地面。
-            if(LN[LI[v]].tunnel!==LN[LI[u]].tunnel){
-              if(d>4||!LAST[u]||v!==OFF[LI[v]])continue;
-            }
-            if (DX[u] * DX[v] + DZ[u] * DZ[v] < -.35) continue;
-            if (d > 6 && (ddx * DX[u] + ddz * DZ[u]) < -2) continue;          // 远一点的换道只能往前接，不往回跳
-            a0.push(v, d + 4);
-          }
-        }
-        tr = TR[u] = new Float64Array(a0);
-      }
-      for (let q = 0; q < tr.length; q += 2) {const v = tr[q]; if (!CL[v]) relax(u, v, tr[q + 1]);}
-    }
-    if (!ok) return null;
-    const ids = []; for (let c = B; c !== -1; c = FR[c]) ids.push(c); ids.reverse();
-    const pts = []; for (const id of ids) {const last = pts[pts.length - 1]; if (!last || Math.hypot(PX[id] - last[0], PZ[id] - last[1]) > .5) pts.push(LN[LI[id]].tunnel?[PX[id],PZ[id],ctx.zhonggu.locate(PX[id],PZ[id])?.y]:[PX[id],PZ[id]]);}
-    if (pts.length < 2) pts.push([bx + .1, bz]);
-    let len = 0; for (let k = 1; k < pts.length; k++) len += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
-    return {pts, len, end: [bx, bz], dir: [DX[B], DZ[B]]};
-  }
-  function nearestLane(x, z, yaw, R) {const id = nearestNode(x, z, yaw, R); return id < 0 ? null : {i: LI[id], k: id - OFF[LI[id]], id};}
+  const {LN,findRoute,nearestLane}=rideGraph(ctx,ST,drive);
 
   // ---------------- 3D：路面上的导航带、光柱、乘客 ----------------
   const ribbonM = new THREE.MeshBasicMaterial({color: '#ff9a2e', transparent: true, opacity: .55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4});
@@ -485,4 +416,88 @@ export function makeRide(ctx) {
   renderHud(); renderPhone();
   ctx.roadGuide={findRoute,LN};
   return {G, R, hails, takeHail, foodGen, setOnline, togglePhone, nearestLane, LN, accept, decline, findRoute, makeOffer, phone};
+}
+
+export function rideGraph(ctx,ST,drive){
+  // ---------------- 车道网 + A* ----------------
+  // 车道数据里一条车道往往是一整条路（过路口不断开），首尾相接接不上。所以按「车道上的点」建网：
+  // 沿车道往前走；在任何一点都能换到 6 米内的另一条同向/横向车道上（路口转弯、并线），不能换到对向车道（不逆行、不掉头）
+  const LN = ST.lanes.map(l => {const p = l.p, L = [0]; for (let k = 1; k < p.length; k++) L.push(L[k - 1] + Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1])); return {p, L, len: L[L.length - 1], tunnel:l.tunnel, deck:l.deck};});
+  let NN = 0; const OFF = LN.map(l => {const o = NN; NN += l.p.length; return o;});
+  const PX = new Float32Array(NN), PZ = new Float32Array(NN), DX = new Float32Array(NN), DZ = new Float32Array(NN), LI = new Int32Array(NN), LAST = new Uint8Array(NN);
+  LN.forEach((l, i) => l.p.forEach(([x, z], k) => {
+    const id = OFF[i] + k, k2 = Math.min(k + 1, l.p.length - 1), k1 = k2 - 1, dx = l.p[k2][0] - l.p[k1][0], dz = l.p[k2][1] - l.p[k1][1], d = Math.hypot(dx, dz) || 1;
+    PX[id] = x; PZ[id] = z; DX[id] = dx / d; DZ[id] = dz / d; LI[id] = i; LAST[id] = k === l.p.length - 1 ? 1 : 0;
+  }));
+  const CG = new Map(), ck = (x, z) => Math.floor(x / 8) * 100003 + Math.floor(z / 8);
+  for (let id = 0; id < NN; id++) {const key = ck(PX[id], PZ[id]); let a = CG.get(key); if (!a) CG.set(key, a = []); a.push(id);}
+  function nearestNode(x, z, yaw, R = 60, tube = false) {
+    let best = -1, bd = 1e9; const r = Math.ceil(R / 8), cx = Math.floor(x / 8), cz = Math.floor(z / 8), sy = yaw === undefined ? 0 : Math.sin(yaw), cy = yaw === undefined ? 0 : Math.cos(yaw);
+    for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) {
+      const l = CG.get((cx + a) * 100003 + (cz + b)); if (!l) continue;
+      for (const id of l) {if(!!LN[LI[id]].tunnel!==tube)continue;let d = Math.hypot(PX[id] - x, PZ[id] - z); if (d > R) continue;
+        if (yaw !== undefined) {const c = DX[id] * sy + DZ[id] * cy; if (c < .3) continue; d -= c * 4;}
+        if (d < bd) {bd = d; best = id;}}
+    }
+    return best;
+  }
+  const G_ = new Float32Array(NN), FR = new Int32Array(NN), CL = new Uint8Array(NN), TR = new Array(NN);
+  function findRoute(fx, fz, fyaw, tx, tz) {
+    const inTube=drive.S.on&&Math.hypot(fx-drive.S.x,fz-drive.S.z)<4&&ctx.zhonggu?.floor(fx,fz,drive.S.y)!=null;
+    const A = nearestNode(fx, fz, fyaw, 40,inTube), B = nearestNode(tx, tz, undefined, 250);
+    if (A < 0 || B < 0) return null;
+    const bx = PX[B], bz = PZ[B];
+    G_.fill(Infinity); FR.fill(-1); CL.fill(0);
+    const H = [], push = (f, v) => {H.push([f, v]); let i = H.length - 1; while (i > 0) {const p = (i - 1) >> 1; if (H[p][0] <= H[i][0]) break; [H[p], H[i]] = [H[i], H[p]]; i = p;}};
+    const pop = () => {const top = H[0], last = H.pop(); if (H.length) {H[0] = last; let i = 0; for (;;) {const l = 2 * i + 1, r = l + 1; let m = i; if (l < H.length && H[l][0] < H[m][0]) m = l; if (r < H.length && H[r][0] < H[m][0]) m = r; if (m === i) break; [H[m], H[i]] = [H[i], H[m]]; i = m;}} return top;};
+    // 进出岛北的长途订单会走过密集匝道。略提高朝目标前进的优先级，仍沿用原搜索上限。
+    const weight=Math.min(fz,tz)<-7960 ? 1.25 : 1;
+    const relax = (u, v, c) => {const g = G_[u] + c; if (g < G_[v]) {G_[v] = g; FR[v] = u; push(g + weight*Math.hypot(bx - PX[v], bz - PZ[v]), v);}};
+    G_[A] = 0; push(Math.hypot(bx - PX[A], bz - PZ[A]), A);
+    let n = 0, ok = false;
+    const cap = 30000 + Math.hypot(bx - PX[A], bz - PZ[A]) * 25;          // 走不通的单子别一直找
+    while (H.length && n++ < cap) {
+      const [, u] = pop(); if (CL[u]) continue; CL[u] = 1;
+      if (u === B) {ok = true; break;}
+      if (!LAST[u]) relax(u, u + 1, Math.hypot(PX[u + 1] - PX[u], PZ[u + 1] - PZ[u]));
+      // 换车道：10 米内（车道末端 18 米内）别的车道，方向不是对着来的；每个点只算一次，缓存起来
+      let tr = TR[u];
+      if (!tr) {
+        const a0 = [];
+        const cx = Math.floor(PX[u] / 8), cz = Math.floor(PZ[u] / 8), RR = LAST[u] ? 18 : 10, rc = LAST[u] ? 3 : 2;
+        for (let a = -rc; a <= rc; a++) for (let b = -rc; b <= rc; b++) {
+          const l = CG.get((cx + a) * 100003 + (cz + b)); if (!l) continue;
+          for (const v of l) {
+            if (LI[v] === LI[u]) continue;
+            const ddx = PX[v] - PX[u], ddz = PZ[v] - PZ[u], d = Math.hypot(ddx, ddz); if (d > RR) continue;
+            // 地下不能转上山路，仅在同向进出口接入地面。
+            if(LN[LI[v]].tunnel!==LN[LI[u]].tunnel){
+              if(d>4||!LAST[u]||v!==OFF[LI[v]])continue;
+            }
+            if (DX[u] * DX[v] + DZ[u] * DZ[v] < -.35) continue;
+            if (d > 6 && (ddx * DX[u] + ddz * DZ[u]) < -2) continue;          // 远一点的换道只能往前接，不往回跳
+            a0.push(v, d + 4);
+          }
+        }
+        tr = TR[u] = new Float64Array(a0);
+      }
+      for (let q = 0; q < tr.length; q += 2) {const v = tr[q]; if (!CL[v]) relax(u, v, tr[q + 1]);}
+    }
+    if (!ok) return null;
+    const ids = []; for (let c = B; c !== -1; c = FR[c]) ids.push(c); ids.reverse();
+    const pts = [];
+    for (const id of ids) {
+      const last=pts.at(-1), x=PX[id], z=PZ[id];
+      if(last && Math.hypot(x-last[0],z-last[1])<=.5)continue;
+      const li=LI[id], lane=LN[li];
+      // 五缘大桥的导航带与车流共用桥面高程，不查询桥下的海床。
+      const y=lane.tunnel?ctx.zhonggu.locate(x,z)?.y:lane.deck?.[id-OFF[li]];
+      pts.push(y==null?[x,z]:[x,z,y]);
+    }
+    if (pts.length < 2) pts.push([bx + .1, bz]);
+    let len = 0; for (let k = 1; k < pts.length; k++) len += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
+    return {pts, len, end: [bx, bz], dir: [DX[B], DZ[B]]};
+  }
+  function nearestLane(x, z, yaw, R) {const id = nearestNode(x, z, yaw, R); return id < 0 ? null : {i: LI[id], k: id - OFF[LI[id]], id};}
+  return {LN,findRoute,nearestLane};
 }

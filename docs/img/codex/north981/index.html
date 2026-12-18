@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>厦门 · 岛北 · 高崎机场与五缘湾</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1340px;padding:3vh 3vw;color:#193343;background:#fffbf3;font:15px/1.6 "Microsoft Yahei",sans-serif}header,footer,nav{display:flex;align-items:center;flex-wrap:wrap;gap:8px}header{justify-content:space-between}h1{font-size:clamp(20px,3vw,30px);margin:0}a,small{color:#176269}p{margin:.7em 0}button{font:inherit;color:inherit;border:1px solid #e6dfce;background:white;cursor:pointer;padding:5px 14px;border-radius:30px}button[aria-pressed=true]{background:#154456;border-color:#154456;color:white}button:hover{border-color:#ef7127}
+figure{margin:14px 0;position:relative;overflow:hidden;border-radius:16px;background:#f4eee2;aspect-ratio:16/9;--pos:38%}img,#before,input,#line{position:absolute;inset:0;width:100%;height:100%;margin:0}#before{clip-path:inset(0 calc(100% - var(--pos)) 0 0)}#line{left:var(--pos);width:3px;background:#fff;box-shadow:0 0 7px #2347}#line span{position:absolute;left:1px;top:50%;transform:translate(-50%,-50%);background:#ff7936;color:white;border:2px solid white;border-radius:50%;line-height:42px;width:46px;text-align:center;font-size:22px}b{position:absolute;top:12px;left:12px;color:white;background:#092439c9;border-radius:8px;padding:4px 10px}#new{left:auto;right:12px}input{opacity:0;cursor:ew-resize}figure:focus-within{outline:3px solid #fb8544}footer{font-size:13px;border-top:1px solid #dedacc;padding-top:12px;color:#5e6d70}#open{margin-left:auto}#now{display:flex;align-items:center;gap:10px}strong{font-size:17px}@media(max-width:700px){button{font-size:13px;padding:4px 9px}body{font-size:14px}#line span{line-height:30px;width:34px}b{top:6px;font-size:11px}header{gap:0}#now{flex-wrap:wrap}}
+</style>
+<header><h1>岛北 · 高崎机场与五缘湾</h1><small>厦门 · 山海之间　/　游戏实机画面</small></header>
+<p>按 M 打开地图，点「高崎T3」或「高崎T4」。可以选导航，也可以直接到门前，顺着「二层出发」标牌进楼。要换楼，到门外找免费摆渡车。</p>
+<nav aria-label="选择场景"></nav>
+<figure><img id="after" alt=""><div id="compare"><img id="before" alt="改造前"><div id="line"><span>↔</span></div><b>改造前</b><b id="new">改造后</b><input type="range" min="0" max="100" value="38" aria-label="调整前后对比位置"></div></figure>
+<div id="now"><strong aria-live="polite"></strong><small></small><a id="open" target="_blank" rel="noopener">查看原图 ↗</a></div>
+<p>前五组为同一机位的实机对比。原地图边界以北约 39 平方公里已接回厦门岛，跑道与两座航站楼按地图定位。地面高程、建筑外立面、码头船只、桥梁宽度及航站楼内部按游戏需要简化。</p>
+<footer>地理数据 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap 贡献者 · ODbL</a>　<a href="https://download.geofabrik.de/asia/china/fujian.html">Geofabrik 福建摘录</a>　建筑轮廓与高度 3D-GloBFP · Che 等 · CC BY 4.0　<a href="https://www.xiamenairport.com.cn/gywm/gywm.aspx">厦门高崎国际机场</a>　<a href="https://www.china-qiao.com/ql19/xmql/xmql022.htm">五缘大桥</a></footer>
+<script>
+const views=[["landlink","新丰路向北",true],["strip","机场与海岸线",true],["t3","T3 西侧航站楼",true],["t4","T4 东侧航站楼",true],["t3night","机场夜景",true],["gateT3","T3 出发入口",false],["foreT4","T4 落客区",false],["aerialT3","停机坪与廊桥",false],["quay2","集装箱码头",false],["bay","五缘大桥",false],["marina","五缘湾游艇港",false],["airportMap","大地图选航站楼",false]], q=s=>document.querySelector(s), range=q('input');
+range.oninput=()=>q('figure').style.setProperty('--pos',range.value+'%');
+function select(i){
+  const [key,name,pair]=views[i];
+  q('#after').src=q('#open').href=key+'.jpg';q('#after').alt=name;
+  q('#compare').hidden=!pair;
+  if(pair)q('#before').src=key+'-old.jpg';
+  q('strong').textContent=name;
+  q('#now small').textContent=pair?'拖动竖线或使用方向键对比同一机位':'新增区域与交互实拍';
+  document.querySelectorAll('button').forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
+}
+views.forEach(([,name,pair],i)=>{const b=document.createElement('button');b.textContent=(pair?'↔ ':'')+name;b.onclick=()=>select(i);q('nav').append(b)});select(0);
+</script></html>

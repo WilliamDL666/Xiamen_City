@@ -1,17 +1,17 @@
-import {freePix} from './freepix.js?v=980';
-import {linkTraffic} from './road_links.js?v=980';
-import {streetRhythm} from './street_rhythm.js?v=980';
+import {freePix} from './freepix.js?v=981';
+import {linkTraffic} from './road_links.js?v=981';
+import {streetRhythm} from './street_rhythm.js?v=981';
 // 街景：人行道抬高 + 路缘石、树池、街具、红绿灯、公交站（真实站名）、路边停车、车流、行人
-import {sharedFaces,crowdShader,distantWalker} from './street_twin.js?v=980';
-import {newWalk,walkShader,walkDepth,walkAttributes,addPhone} from './street_walk.js?v=980';   // 路人走路动作（生图建模 12-18），?oldwalk 看原来的
-import {makeCrowd} from './street_crowd.js?v=980';
-import {pedestrianImpacts} from './pedestrian_impact.js?v=980';
-import {streetPeople} from './street_people.js?v=980';
-import {refinedStreet,graniteCurb} from './street_finish.js?v=980';
+import {sharedFaces,crowdShader,distantWalker} from './street_twin.js?v=981';
+import {newWalk,walkShader,walkDepth,walkAttributes,addPhone} from './street_walk.js?v=981';   // 路人走路动作（生图建模 12-18），?oldwalk 看原来的
+import {makeCrowd} from './street_crowd.js?v=981';
+import {pedestrianImpacts} from './pedestrian_impact.js?v=981';
+import {streetPeople} from './street_people.js?v=981';
+import {refinedStreet,graniteCurb} from './street_finish.js?v=981';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=980';
-import {makeLooks} from './looks.js?v=980';
-import {ENTRANCES} from './entrances.js?v=980';
+import {makeToy} from './toy.js?v=981';
+import {makeLooks} from './looks.js?v=981';
+import {ENTRANCES} from './entrances.js?v=981';
 
 export async function makeStreet(ctx, onp) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL} = ctx;
@@ -199,7 +199,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   const CARG = {};
   for (const n of new Set(CARN)) {const [k, col] = CDEF[n]; const g = mergeGeometries(TOYS.bake(TOYS.vehicle(k, col))); CARG[n] = {g, mat: carMat};}
   // 生图建模（汽车第二批）：街上车流换成 assets/cars 的街车模型（street_cars.js：每款近 / 远两档实例化、BRT 高架、观光车、共享单车）；模型读好之前先用上面的玩具车
-  const SCAR = (await import('./street_cars.js?v=980')).makeStreetCars(ctx, {ST, ground});
+  const SCAR = (await import('./street_cars.js?v=981')).makeStreetCars(ctx, {ST, ground});
   Object.assign(CLEN, SCAR.CLEN);
   onp?.(.3);
   // 路边停车（每块近景）
@@ -336,7 +336,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
       let da = a - c.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); c.yaw += da * Math.min(1, dt * 6);
       c.x = x; c.z = z;
       if(ctx.cityRace?.closed(x,z))continue;
-      const y = c.y = (c.l.tunnel?ctx.zhonggu.locate(x,z)?.y:null)??ground(x,z);
+      const y = c.y = (c.l.tunnel?ctx.zhonggu.locate(x,z)?.y:null)??(z< -7960?ctx.gaoqiRoads?.surface(x,z):null)??ground(x,z);
       mm.compose(pv.set(x, y, z), q4.setFromEuler(e3.set(0, c.yaw, 0)), one);
       if (SCAR.has(c.t)) {SCAR.put(c, x, y, z); continue;}   // 新街车模型自己带车灯（夜里亮），不用下面的灯块
       carMesh[c.t].setMatrixAt(cnt[c.t]++, mm);

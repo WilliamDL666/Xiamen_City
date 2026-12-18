@@ -1,14 +1,14 @@
-import {linkMap} from './road_links.js?v=980';
-import {here,localPlan,stops} from './venue_map.js?v=980';
-import {matches,shortcuts,drawOutings,outingStyle} from './outings.js?v=980';
-import {mapArt} from './task_map.js?v=980';
-import {drawBusMap} from './bus_map.js?v=980';
-import {mapTasks,drawTaskMarks} from './task_map.js?v=980';
+import {linkMap} from './road_links.js?v=981';
+import {here,localPlan,stops} from './venue_map.js?v=981';
+import {matches,shortcuts,drawOutings,outingStyle} from './outings.js?v=981';
+import {mapArt} from './task_map.js?v=981';
+import {drawBusMap} from './bus_map.js?v=981';
+import {mapTasks,drawTaskMarks} from './task_map.js?v=981';
 // 地图：右上角小地图 + 按 M（或点小地图）打开的大地图，样子照着高德的二维地图
 // 小地图：步行/开车时车头朝上跟着转，俯瞰时上北下南，只标大地名和路名
 // 大地图：拖动平移、滚轮/双击/双指缩放；地名按缩放分级出现（区 → 街道、山、湖 → 社区、景点、学校 → 商店、餐馆、公交站），
 //         路名顺着路写；点一下弹出地点卡片，可以"去这里"；左上角能搜地名和路名
-import {ENTRANCES} from './entrances.js?v=980';
+import {ENTRANCES} from './entrances.js?v=981';
 // 入口图标（UI设计 U6）：门 = 橙色、轮渡 = 蓝色、缆车 = 青色；A 塔电梯在商场里面，并到商场正门那个图标上
 const ENT_IC = {door: ['#ff7a45', '门'], ferry: ['#2f8fe0', '船'], cable: ['#16a6a0', '缆']};
 const ENT_SHOW = ENTRANCES.filter(e => e.kind !== 'lift').map(e => {
@@ -114,16 +114,20 @@ export async function makeMinimap(ctx) {
   const bb = pts => {let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const [x, z] of pts) {x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z);} return [x0, z0, x1, z1];};
   const items = [];
   for (const r of D.land) items.push({t: 'land', r, b: bb(r[0])});
-  for (const r of ctx.mapLand || []) items.push({t: 'land', r, b: bb(r[0])});   // 地编 12-05：机场岛
+  for (const r of ctx.mapLand || []) items.push({t: 'land', r, b: bb(r[0])});
+  for(const t of ['green','water'])for(const p of ctx.north[t])items.push({t,r:[p],b:bb(p)});
+  for(const p of ctx.north.islets)items.push({t:'green',r:[p],b:bb(p)});
+  for(const p of ctx.northBuildings)items.push({t:'bld',p,b:bb(p)});
   for (const r of D.green) items.push({t: 'green', r, b: bb(r[0])});
   for (const r of D.water) items.push({t: 'water', r, b: bb(r[0])});
   for (const p of D.bld) if(!ctx.hospital?.replaced(p))items.push({t: 'bld', p, b: bb(p)});
   for (const p of ctx.hospital?.buildings||[])items.push({t:'bld',p,b:bb(p)});
   for (const [c, p] of D.roads) items.push({t: 'road', c, p, b: bb(p)});
-  for (const [c, p] of ctx.mapRoads || []) items.push({t: 'road', c, p, b: bb(p)});   // 地编 12-05：运行时加的路（机场进岛车道）
+  for (const [c, p] of ctx.mapRoads || []) items.push({t: 'road', c, p, b: bb(p)});   // 地编 12-05：运行时加的路（高崎、五缘湾等）
   for(const trail of ctx.trail?.map || []) items.push({t:'trail',...trail,b:bb(trail.p)});
   const LABS = (D.labels || []).map(([x, z, n, cat, rk], k) => ({t: 'lab', x, z, n, cat, rk, k}));
   for(const s of ctx.trail?.stops || []) LABS.push({t:'lab',x:s.x,z:s.z,n:s.title,cat:'sight',rk:2,k:LABS.length});
+  for(const [x,z,n] of ctx.north.labels)LABS.push({t:'lab',x,z,n,cat:'sight',rk:2,k:LABS.length});
   for (const o of LABS) {
     if(ctx.hospital&&o.n.includes('中山医院')&&Math.hypot(o.x-240,o.z+3430)<210)continue;
     // 一中的全名点与可进入的校门相距几米，用校门替代，保留其它学校和操场。
@@ -169,6 +173,23 @@ export async function makeMinimap(ctx) {
     for (const it of vis) if (it.t === 'green') poly(it, '#a9dc8b');
     for (const it of vis) if (it.t === 'water') poly(it, '#7ccaf4');
     if (mcss < 3.5) {g.fillStyle = '#f4dfbe'; g.strokeStyle = '#e3c79c'; g.lineWidth = mpp; for (const it of vis) if (it.t === 'bld') {const q = path(it, [it.p], true); g.fill(q); g.stroke(q);}}
+    const air=ctx.airportRoad;
+    if(air?.chart&&Math.hypot(cx-air.frame.O[0],cz-air.frame.O[1])<R+2100){
+      const {blocks,aprons,taxiways,RW}=air.chart,{O,r,n}=air.frame;
+      g.save();g.transform(r[0],r[1],n[0],n[1],O[0],O[1]);
+      g.fillStyle='#d6e2db';
+      for(const ring of aprons){g.beginPath();for(const [x,z] of ring)g.lineTo(x,z);g.fill();}
+      g.lineJoin='round';g.lineWidth=23;g.strokeStyle='#a9bec2';
+      for(const pts of taxiways){g.beginPath();for(const [x,z] of pts)g.lineTo(x,z);g.stroke();}
+      g.fillStyle='#708ba1';g.fillRect(RW.r0,-RW.w/2,RW.r1-RW.r0,RW.w);
+      g.fillStyle='#fff2d8';for(let j=RW.r0+24;j<RW.r1-24;j+=76)g.fillRect(j,-2,39,4);
+      g.fillStyle='#a6b8c9';for(const [a,b,c,d] of blocks)g.fillRect(a,c,b-a,d-c);
+      g.fillStyle='#4c9ec5';
+      for(const d of Object.values(ctx.places?.airport?.hubs||{})){
+        const f=air[d.id];g.fillRect(f.dr+d.min,f.front,d.max-d.min,f.dn+340-f.front);
+      }
+      g.restore();
+    }
     // 路：先画所有描边再画填充；低级的在下面；缩得很远时小路不画
     const roads = vis.filter(it => it.t === 'road').sort((a, b) => (b.c % 10) - (a.c % 10));
     g.lineCap = 'round'; g.lineJoin = 'round';
@@ -463,7 +484,7 @@ export async function makeMinimap(ctx) {
     card.classList.add('feature');cover.hidden=false;
     cover.src='../assets/ui/spot/'+o.art+'.jpg';
     card.querySelector('.go').textContent=ctx.outings.action(o,park);
-    lead.hidden=!!here(ctx);lead.textContent=o.id==='hospital'?'导航到医院':o.id==='park'?'导航到车站':'导航到校门';
+    lead.hidden=!!here(ctx);lead.textContent=o.hub?'导航到航站楼':o.id==='hospital'?'导航到医院':o.id==='park'?'导航到车站':'导航到校门';
     // 让卡片与地图钉同时出现在画面里，横屏手机给搜索栏留位。
     B.cz=o.z-Math.min(frame.clientHeight*.5-23,card.offsetHeight*.5+45)*B.mpp;
     placeCard();

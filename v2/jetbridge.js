@@ -8,7 +8,7 @@
 // 哪个机位停着客机（ctx.airliner 在 park、主起落架对着这个机位），那座廊桥的伸缩通道和桥头伸过去贴住机门；其余收回（桥头离机位 5 米）。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 export function makeJetBridges(ctx, A) {
-  const {THREE, scene} = ctx, PI = Math.PI, {y0, P, L, TB, STANDS, GATES, FUSE} = A, {rx, rz, nx, nz} = A.frame;
+  const {THREE, scene} = ctx, PI = Math.PI, {y0, P, L, STANDS, GATES, FUSE} = A, {rx, rz, nx, nz} = A.frame;
   const FL = 2.8, W = 2.6, H = 2.5;                                       // 地板高、通道里面宽、净高
   const yawOf = (dr, dn) => Math.atan2(rx * dr + nx * dn, rz * dr + nz * dn);
   const M = (c, o = {}) => {const m = new THREE.MeshStandardMaterial(Object.assign({color: c, roughness: .7, side: THREE.DoubleSide}, o)); m.userData.noToy = true; return m;};
@@ -34,8 +34,8 @@ export function makeJetBridges(ctx, A) {
   const B = [];
   for (const g of GATES) {
     const firstPart=scene.children.length;
-    const st = STANDS[g.k], rd = g.r, nC = (TB.n0 - .2 + 298.9) / 2 + .15, n0 = 298.9, n1 = TB.n0 - .2;   // 固定走廊里面 n 从 298.9 到 301.8（贴着外墙）
-    const rS = rd + 1, rE = rd + 25, rR = rd + 28.3, ROT = [rR, 300.2];
+    const st = STANDS[g.k], rd = g.r, n0=st.n+9.9, n1=st.n+12.8, nC=(n0+n1)/2+.15; // 每个机位独立取指廊的临空边界。
+    const rS = rd + 1, rE = rd + 25, rR = rd + 28.3, ROT = [rR, st.n+11.2];
     // ---- 固定走廊：平 → 缓坡 → 平 ----
     {const pc = [[rd - 1.6, rS, 0, 0], [rS, rE, 0, FL], [rE, rR - 2.0, FL, FL]];
       for (const [a, b, h0, h1] of pc) {const len = Math.hypot(b - a, h1 - h0), tb = tube(len, n1 - n0, {gate: a === rd - 1.6}); place(tb, a, nC, h0, 1, 0, Math.atan2(h1 - h0, b - a)); tb.position.y += 0;}
@@ -141,13 +141,13 @@ export function makeJetBridges(ctx, A) {
   const segD = (r, n, a, c) => {const dr = c[0] - a[0], dn = c[1] - a[1], t = Math.max(0, Math.min(1, ((r - a[0]) * dr + (n - a[1]) * dn) / (dr * dr + dn * dn || 1))); return Math.hypot(a[0] + dr * t - r, a[1] + dn * t - n);};
   const inside = (b, r, n) => {   // 在这座廊桥里面能站的地方 → 地板高（相对 y0），不在 → null
     if (r > b.rd - 1.5 && r < b.rR && n > b.n0 + .05 && n < b.n1 - .05) return r < b.rS ? 0 : r > b.rE ? FL : ramp((r - b.rS) / (b.rE - b.rS));
-    if (Math.abs(r - b.rd) < 1.9 && n >= b.n1 - .1 && n < TB.n0 + .4) return 0;                                         // 登机口门洞
+    if (Math.abs(r - b.rd) < 1.9 && n >= b.n1 - .1 && n < b.n1 + .6) return 0;                                         // 登机口门洞
     if (Math.hypot(r - b.ROT[0], n - b.ROT[1]) < 2.05) return FL;
     if (r >= b.cabC[0] - 1.4 && segD(r, n, b.ROT, b.cabC) < W / 2 - .25) return FL;
     if (r > b.cabC[0] - (FUSE + .35 + 1.6 - 1.5) && r < b.cabC[0] + 1.58 && Math.abs(n - b.cabC[1]) < (r < b.cabC[0] - 1.45 ? .43 : 1.25)) return FL;   // 桥头；最前面是软篷罩子，只有门宽
     return null;};
   const inPlane = (b, r, n) => Math.abs(r - b.st.r) < FUSE + .5 && n > b.st.n - 40 && n < b.st.n + 5;                  // 客机机身（交给 airliner.js）
-  const near = (b, r, n) => r > b.rd - 4 && r < b.rR + 4 && n > b.st.n - 6 && n < TB.n0 + 1;
+  const near = (b, r, n) => r > b.rd - 4 && r < b.rR + 4 && n > b.st.n - 6 && n < b.n1 + 1.2;
   ctx.surfaces.push((x, z) => {const [r, n] = L(x, z); if (!(r === r)) return null; for (const b of B) {if (!near(b, r, n)) continue; const h = inside(b, r, n); if (h != null) return y0 + h;} return null;});
   (ctx.blockers = ctx.blockers || []).push((x, z, y) => {if (y == null) return false; const [r, n] = L(x, z); if (!(r === r)) return false;
     for (const b of B) {if (!near(b, r, n) || (b.e > .99 && b.k === parkedStand() && inPlane(b, r, n))) continue; const h = inside(b, r, n); if (h != null) continue;

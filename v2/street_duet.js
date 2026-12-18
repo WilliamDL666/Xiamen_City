@@ -1,6 +1,6 @@
 // 街头互动只在近景短时使用两副独立骨骼，不改街道实例和玩家的捏脸数据。
-import { makeAvatarParts } from './avatar_parts.js?v=980';
-import { figureMaterial } from './street_twin.js?v=980';
+import { makeAvatarParts } from './avatar_parts.js?v=981';
+import { figureMaterial } from './street_twin.js?v=981';
 const { PI, sin, cos, min, max } = Math;
 
 async function saveTogether(ctx, where) {

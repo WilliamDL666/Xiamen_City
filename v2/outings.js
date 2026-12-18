@@ -9,8 +9,15 @@ export function outings(ctx,walkAt){
     choices.push({id:'hospital',name:'厦门大学附属中山医院',short:'中山医院',tag:'医',cat:'医疗',color:'#097874',
       x,z,landing:{x,z,yaw},art:'zs_hospital',action:'前往医院正门',via:'中山医院',
       aliases:['厦门中山医院','厦大附属中山医院','门诊','医院','急诊','生病','看病','受伤','住院','感冒','挂号','湖滨南路209号'],
-      info:'湖滨南路 209 号。沿青绿色导视去门诊挂号，红色通道通往急诊。病房可从住院楼或院内电梯进入。',
+      info:'湖滨南路 209 号。走进门即可。感冒看内科，摔伤看骨科，撞伤去急诊外科。完成最后一个项目时统一结算。',
       hint:'按院内路牌走到入口，查看导诊。'});
+  }
+  if(ctx.north)for(const [hub,x,z] of [['T3',3756,-10387.3],['T4',5381.9,-11452]]){
+    choices.push({id:'gaoqi'+hub,hub,name:'厦门高崎国际机场 · '+hub+' 航站楼',short:'高崎'+hub,tag:'机',cat:'交通',color:'#17638b',
+      x,z,landing:{x,z,yaw:-2.480},art:'gaoqi_'+hub,action:'前往'+hub+'出发层',via:'高崎机场 · '+hub,
+      aliases:['高崎机场','厦门机场','机场','航站楼','飞机',hub.toLowerCase()],
+      info:'湖里区 · '+hub+' 航站楼。沿出发标识前往值机柜台。两座航站楼之间可搭乘免费摆渡车。',
+      hint:'进入'+hub+' 后沿出发标识去值机，换楼可乘摆渡车。'});
   }
   if(school&&ctx.firstSchool){
     const {x,z}=school.land;
@@ -48,6 +55,7 @@ export function outings(ctx,walkAt){
 
       ctx.toast('厦门一中 · 思明校区','从校门直接走进校园，按 M 查看校内地图');
     }else if(o.id==='hospital')ctx.toast('中山医院',o.hint);
+    else if(o.hub)ctx.toast(o.via,o.hint);
     else parks.depart(false,station,k);
     return true;
   }

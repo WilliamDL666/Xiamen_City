@@ -1,25 +1,33 @@
-// 高崎机场。按游戏机场岛的比例，陆侧上二楼值机，沿候机指廊下到既有廊桥标高。
+// 高崎机场。按两座航站楼分别定位，陆侧上二楼值机，沿候机指廊下到既有廊桥标高。
 // T3 西指廊参考 2024 新候机区的老机身展陈和古厝，T4 用海洋蓝与波浪顶。
 // https://www.investxiamen.org.cn/detail/9856.html  https://xiamenairport.com.cn/lkzn/hjldt.aspx
-import {fitout} from './arcade_kit.js?v=980';
+import {fitout} from './arcade_kit.js?v=981';
 
 const ink='#192f4a',blue='#1e6099',sea='#157d8b',ivory='#fcf5e8',brass='#efb853',silver='#a0b5c4',
   steel='#557488',light='#fff1c2',wood='#b67b52',brick='#a7513c',night='#183244',glass='#92ccdc',
   H=5.2, PI=Math.PI;
 const num=i=>('0'+i).slice(-2);
-export function buildGaoqi(ctx,A,{P,L,pt,y0,GATES,FK}){
-  const T=ctx.THREE, points=[], sections=[], pos=(x,z,h=0,f=-1)=>pt(x,z,y0+h,0,f);
-  const root=new T.Group(),[ox,oz]=P(0,0);root.name='高崎 · 双楼';root.position.set(ox,y0+.065,oz);
-  root.rotation.y=Math.atan2(...A.frame.n);ctx.scene.add(root);
+export function buildGaoqi(ctx,A,{AR,y0,GATES,FK}){
+  const T=ctx.THREE,points=[],sections=[];
   const hubs=A.hubs={}, floorHeight=(d,x,z)=>{
+    if(z>340)return 0;
     if(Math.abs(x-d.c)<2.5){
       if(z>=326&&z<=338)return H*(338-z)/12;
       if(z>=304&&z<=315)return H*(z-304)/11;
     }
     return z>=315?H:0;
   };
-  const locate=(x,z)=>z<301.5||z>340.6?null:x>=-114.5&&x<=70.5?hubs.T3:x>=83.5&&x<=196.5?hubs.T4:null;
-  const local=(x,z)=>Math.abs(x-root.position.x)>430||Math.abs(z-root.position.z)>430?null:L(x,z);
+  const locate=(x,z)=>x>=-114.5&&x<=70.5?hubs.T3:x>=83.5&&x<=196.5?hubs.T4:null;
+  // 各楼有各自的局部坐标。先用世界坐标粗筛，绝不在两座航站楼之间造一条虚拟地板。
+  const local=(x,z)=>{
+    for(const {d} of sections){
+      if(Math.abs(x-d.door.x)>220||Math.abs(z-d.door.z)>220)continue;
+      const [u,v]=AR[d.id].L(x,z);
+      if(u>=d.min-.5&&u<=d.max+.5&&v>=d.airside-.3&&v<=340.6)return [u,v];
+    }
+    return null;
+  };
+  A.terminal.contains=(x,z)=>!!local(x,z);
   ctx.surfaces.push((x,z)=>{
     const p=local(x,z);if(!p)return null;
     const d=locate(...p);return d?y0+floorHeight(d,...p):null;
@@ -39,7 +47,7 @@ export function buildGaoqi(ctx,A,{P,L,pt,y0,GATES,FK}){
   // 只在本楼附近刷新航显、滚动行李和旅客。每楼一个字牌图集，一个静态陈设网格。
   const frustum=new T.Frustum(),vp=new T.Matrix4(),oldCam=new T.Vector3(1e6,0,0),oldQ=new T.Quaternion();
   // 只在转头或跨格时更新。先合批，再剔除各批里视锥以外和隔层的乘客，保留原人物比例与姿态。
-  function visibleFolk(group){
+  function visibleFolk(group,pos){
     const batches=group.children.map(im=>{
       const all=im.instanceMatrix.array.slice(),items=[];
       for(let i=0;i<all.length;i+=16){
@@ -53,7 +61,7 @@ export function buildGaoqi(ctx,A,{P,L,pt,y0,GATES,FK}){
       for(const {im,all,items} of batches){
         let count=0;
         for(const f of items){
-          if((x-f.x)**2+(z-f.z)**2>43**2||!frustum.intersectsSphere(f.bounds))continue;
+          if((x-f.x)**2+(z-f.z)**2>36**2||!frustum.intersectsSphere(f.bounds))continue;
           if(z>316&&f.z>316&&Math.abs(f.h+1.6-h)>4.48)continue;
           const base=count++*16;
           for(let k=0;k<16;k++)im.instanceMatrix.array[base+k]=all[f.i+k];
@@ -64,16 +72,24 @@ export function buildGaoqi(ctx,A,{P,L,pt,y0,GATES,FK}){
   }
   const standAt=GATES.map(g=>g.r);
   for(const [id,c,min,max] of [['T3',0,-114,70],['T4',138,84,196]]){
+    const frame=AR[id],airside=frame.front-frame.dn,root=new T.Group(),[ox,oz]=frame.W(0,0);
+    root.name='高崎 · '+id;root.position.set(ox,y0+.065,oz);
+    root.rotation.y=Math.atan2(...A.frame.n);ctx.scene.add(root);
+    const pos=(r,n,h=0,f=-1)=>{
+      const [x,z]=frame.W(r,n);
+      return {x,z,y:y0+h,yaw:Math.atan2(A.frame.n[0]*f,A.frame.n[1]*f)};
+    };
     const west=id==='T3',tint=west?blue:sea,span=max-min,mid=(min+max)/2,
       q=fitout(T,root,id+' · 航站楼'),{box:b,tube:t,beam,sign,oval}=q,walkers=[],rest=[],walls=[],
       gates=A.gates.filter(g=>west?g.stand<3:g.stand>=3);
     for(const g of gates)g.hub=id;
-    const d=hubs[id]={id,c,min,max,walls,gates,door:pos(c,342),exit:pos(c-34,342,0,1),
+    const d=hubs[id]={id,c,min,max,airside,walls,gates,door:pos(c,342),exit:pos(c-34,342,0,1),
       entry:pos(c,338.6),top:pos(c,325,H),down:pos(c,315.6,H),bottom:pos(c,303.6),gate:gates[0]};
     const blk=(x,z,w,l,y=0,h=2)=>walls.push([x-w/2-.23,x+w/2+.23,z-l/2-.23,z+l/2+.23,y-.6,y+h]);
     const service=(key,x,z,h,action,detail='',radius=1.9,extra={})=>{
       const s={key,hub:id,...pos(x,z,h),action,detail,radius,...extra};points.push(s);return s;
     };
+    d.shuttle=service('shuttle',c+18,345.6,0,'免费摆渡车 → '+(west?'T4':'T3'),'换乘另一座航站楼',2.9);
     const person=(x,z,h=0,a=0,seated=false)=>{
       const v=(walkers.length*3+rest.length*5+7)%16;
       t(x,h+.024,z,.36,.002,'#a5a398',8,.65);
@@ -173,6 +189,60 @@ export function buildGaoqi(ctx,A,{P,L,pt,y0,GATES,FK}){
       for(let y=4.25;y<15.5;y+=2.8)b(mid,y,z,span,.098,.12,silver);
     }
     for(const x of [min,max]){b(x,0,321,.27,15.5,38,'#c5d7dc');blk(x,321,.26,38,0,20);}
+    // 补出值机楼后至机坪的完整进深。两侧长窗、肋拱、导视与朝向机坪的候机廊。
+    const length=302-airside,zc=302-length/2;
+    b(mid,-.206,zc,span,.206,length,'#e5e1d7');
+    for(const x of [min,max]){
+      b(x,0,zc,.25,.67,length,steel);
+      clear.box(x,.67,zc,.055,8.5,length,glass);
+      blk(x,zc,.24,length,0,12);
+      for(let z=airside;z<302;z+=4)b(x,.67,z,.28,8.6,.15,silver);
+    }
+    for(let z=airside+2;z<302;z+=2)b(mid,.003,z,span,.005,.03,'#b2bfc1');
+    for(let x=min+3;x<max;x+=3)b(x,.003,zc,.021,.005,length,'#b2bfc1');
+    const farDoors=gates.map(g=>standAt[g.stand]);
+    let start=min;
+    for(const x of [...farDoors,max+2]){
+      const right=x-2;
+      if(right>start){
+        const w=right-start,mx=(start+right)/2;
+        b(mx,0,airside,w,.58,.2,steel);clear.box(mx,.58,airside,w,8.55,.052,glass);
+        blk(mx,airside,w,.27,0,11);
+        for(let u=start;u<right;u+=3.12)b(u,0,airside,.12,9.2,.24,silver);
+      }
+      start=x+2;
+    }
+    for(const gate of gates){
+      const x=standAt[gate.stand];
+      b(x,3.48,airside,4.1,5.67,.22,ivory);
+      plaque(x,3.5,airside+.25,5.72,1.25,num(gate.stand+1)+'   登机口','BOARDING   GATE',0,ink,brass);
+      for(const side of [-1,1]){
+        const u=x+side*3.35;
+        b(u,.014,zc,.13,.013,length,tint);
+        b(u,8.84,zc,.53,.24,length,light);
+        for(let z=airside+16;z<295;z+=18){
+          t(u,0,z,.24,8.96,ivory);t(u,0,z,.3,.84,steel);
+          blk(u,z,.51,.51,0,9);
+          beam(u,6.02,z,u+side*2.63,9.16,z,.14,silver);
+        }
+      }
+      for(let z=airside+15;z<296;z+=30){
+        plaque(x,4.3,z,5.85,1.09,'↑  '+num(gate.stand+1)+'   登机口','BOARDING   GATE',0,ink,brass);
+        plaque(x,4.3,z-.184,5.85,1.09,'↑  到达  ·  行李提取','ARRIVALS / BAGGAGE CLAIM',PI,tint);
+        for(const side of [-1,1])t(x+side*2,5.4,z,.041,3.71,steel);
+      }
+    }
+    for(let x=min; x<max; x+=9){
+      const w=Math.min(9,max-x);
+      b(x+w*.5,9.14,zc,w,.53,length,ivory);
+      b(x,8.98,zc,.3,.29,length,silver);
+      if(x<min+4||x>max-6||farDoors.some(g=>Math.abs(g-x)<7.3))continue;
+      for(let z=airside+9;z<296;z+=12){
+        q.bench(x,.012,z,6,PI,blue);blk(x,z,6,.73);
+        b(x,.44,z+.3,6,.54,.13,steel);
+        if((z-airside)%24===9){person(x,.01,z,PI,true);q.plant(x+3.7,0,z);}
+      }
+    }
     clear.flush();const glazing=clear.root.children[0].material;
     glazing.opacity=.125;glazing.transparent=true;glazing.depthWrite=false;glazing.forceSinglePass=true;
     // 屋顶两道天窗、Y 字柱与跨越候机廊的肋拱。
@@ -198,7 +268,7 @@ export function buildGaoqi(ctx,A,{P,L,pt,y0,GATES,FK}){
     }
     b(mid,4.74,344,span,.42,8.3,ivory);soffit(mid,4.735,344,span,8.3,'#cbd7db');
     for(let x=min+3;x<max;x+=12){t(x,0,347,.18,4.75,silver);b(x,4.65,345,9,.09,.2,light);}
-    b(mid,-.15,345,span,.142,10,'#c4c4bf');
+
     plaque(c,8.5,340.32,49,3.4,'厦门高崎国际机场   '+id,'XIAMEN   GAOQI   INTERNATIONAL   AIRPORT',0,tint);
     plaque(c,3.6,339.2,7.6,1.04,'↑ 二层出发  ·  值机','DEPARTURES    CHECK-IN',0,ink,brass);
     for(const s of [-1,1]){
@@ -500,15 +570,17 @@ export function buildGaoqi(ctx,A,{P,L,pt,y0,GATES,FK}){
     const passengers=new T.Group();q.root.add(passengers);
     FK.crowd(passengers,walkers,'stand');FK.crowd(passengers,rest,'sit');
     q.flush();q.root.userData.noFarCull=true;
-    sections.push({d,passengers,moving:moving.root,belt,refresh,cull:visibleFolk(passengers)});
+    // 航拍或从另一座楼眺望时用外轮廓，避免同时绘制两座候机楼的内装。
+    const far=fitout(T,ctx.scene,id+' · 远景幕墙');
+    far.root.position.copy(root.position);far.root.rotation.copy(root.rotation);
+    far.box(mid,0,321,span,15.32,38,'#5d91a7');
+    far.box(mid,0,zc,span,9.76,length,'#55879c');
+    for(const h of [.18,4.8,10])far.box(mid,h,321,span+.25,.54,38.57,ivory);
+    far.box(mid,4.61,344,span,.54,8.3,ivory);
+    far.sign(c,8.5,340.42,49,3.4,'厦门高崎国际机场   '+id,tint,ivory,0,'XIAMEN   GAOQI   INTERNATIONAL   AIRPORT');
+    far.flush();far.root.visible=false;
+    sections.push({root,facade:far.root,d,passengers,moving:moving.root,belt,refresh,cull:visibleFolk(passengers,pos)});
   }
-  // 地面两座独立航站楼共用落客步道。
-  const link=fitout(T,root,'高崎 · 转乘步道');
-  link.box(77,-.117,345,14.03,.11,10,'#c4c4bf');
-  for(const x of [72,77,82])link.plant(x,0,341,1.2);
-  link.sign(77,2.44,341,12,1.18,'←  T3      转乘步道      T4  →',ink,brass);
-  for(const x of [71.5,82.5])link.tube(x,0,341,.068,2.53,steel);
-  link.flush();
   A.terminal.box.r0=hubs.T3.min;A.terminal.box.H=15.9;A.t4=hubs.T4;
   A.services={points,near(p){
     let nearest=null,dist=1e6;
@@ -521,18 +593,24 @@ export function buildGaoqi(ctx,A,{P,L,pt,y0,GATES,FK}){
   }};
   let elapsed=0;
   ctx.onFrame.push(dt=>{
-    const cam=ctx.camera.position,cameraDist=Math.hypot(cam.x-root.position.x,cam.z-root.position.z);
-    root.visible=cameraDist<1850;
-    if(!root.visible)return;
-    const [x,z]=L(cam.x,cam.z);
+    const cam=ctx.camera.position;
+    let any=false;
+    for(const {root,d,facade} of sections){
+      root.visible=(cam.x-d.door.x)**2+(cam.z-d.door.z)**2<640**2;
+      facade.visible=!root.visible;
+      any=any||root.visible;
+    }
+    if(!any)return;
     elapsed+=Math.min(dt||0,.1);
     const update=cam.distanceToSquared(oldCam)>.36||oldQ.angleTo(ctx.camera.quaternion)>.02;
     if(update){
       oldCam.copy(cam);oldQ.copy(ctx.camera.quaternion);ctx.camera.updateMatrixWorld();
       frustum.setFromProjectionMatrix(vp.multiplyMatrices(ctx.camera.projectionMatrix,ctx.camera.matrixWorldInverse));
     }
-    for(const {d,passengers,moving,belt,refresh,cull} of sections){
-      const near=x>d.min-45&&x<d.max+45&&z>251&&z<402;
+    for(const {root,d,passengers,moving,belt,refresh,cull} of sections){
+      if(!root.visible)continue;
+      const [x,z]=AR[d.id].L(cam.x,cam.z);
+      const near=x>d.min-45&&x<d.max+45&&z>d.airside-48&&z<402;
       passengers.visible=near;
       if(!near){moving.visible=false;continue;}
       if(update)cull(x,cam.y-y0,z);

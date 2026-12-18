@@ -102,7 +102,7 @@ export function makeMyBoat(ctx) {
     if (ctx.ground(x, z) > -1.2) return 'shore';
     if (ctx.blocked && ctx.blocked(x, z, .6)) return 'shore';
     for (const o of OBS) if (Math.hypot(o.x - x, o.z - z) < o.r + me) return 'ship';
-    const B = ctx.W && ctx.W.bounds; if (B && (x < B[0] + 50 || z < B[1] + 50 || x > B[2] - 50 || z > B[3] - 50)) return 'edge';
+    const B = ctx.W && ctx.W.bounds; if (B && (x < B[0] + 50 || z < (ctx.north?-13450:B[1]) + 50 || x > B[2] - 50 || z > B[3] - 50)) return 'edge';
     return null;}
 
   // ---- 码头：海上世界游艇码头 + 轮渡码头、钢琴码头 ----

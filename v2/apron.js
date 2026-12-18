@@ -1,12 +1,12 @@
 // ---------- 机场停机坪的车：推飞机的拖车、摆渡车、行李拖车、加油车（生图建模 2026-12-05，总策划：用户 Tripo 模型）----------
 // 模型：assets/tripo/out/veh_pushback_tug / veh_apron_bus / veh_baggage_tug / veh_fuel_truck.glb（tripo_import.py 按实物长度缩放：6.5 / 13 / 10 / 9.5 米，车头 +Z）
-// 场地照地编 airport.js 的 ctx.places.airport.frame（r 沿跑道往东北，n 往东南朝航站楼）；机位 stand 点 n = 289（机头朝楼，主起落架在 n = 272.5）
+// 场地照地编 airport.js 的 ctx.places.airport.frame（r 沿跑道往东北，n 往东南朝航站楼）；车辆路线相对于各自的机位
 //   飞机拖车：平时停在当前机位机头前侧；客机 taxi_out 一开始挂到机头前（拖杆接前起落架），跟着飞机往后推；推完飞机停下就摘钩，往停机坪里侧开走再回家
 //   摆渡车：3 号登机口（远机位、坐摆渡车）门口 ⇄ 3 号机位飞机左侧，绕开翼尖和机尾转一圈，两头各停 20 秒
 //   行李拖车：1 号机位左边一圈：航站楼行李口 → 飞机后面货舱口（停 15 秒）→ 绕回来
 //   加油车：停在 1 号机位右翼根后面，车头朝机身
 // 每帧跟着 ctx.onFrame 动；离镜头 1.5 公里外不更新位置
-import {loadVeh} from './tripo_veh.js?v=980';
+import {loadVeh} from './tripo_veh.js?v=981';
 
 export async function makeApron(ctx) {
   const A = ctx.places && ctx.places.airport; if (!A || !A.frame) return null;
@@ -39,10 +39,10 @@ export async function makeApron(ctx) {
       put(o, r, n, yawOf(q[0] - r, q[1] - n));
     };
   }
-  const s3 = ST[2] || [125, 289], s1 = ST[0] || [-40, 289];
-  const busGo = loop(bus, [[68, 292], [68, 240], [101, 240], [101, 283], [90, 297], [68, 297]], {v: 4.5, fil: 8, stops: {3: 20, 5: 20}});
-  const bagGo = loop(bag, [[s1[0] - 26, 298], [s1[0] - 26, 248], [s1[0] - 10, 248], [s1[0] - 10, 238], [s1[0] - 34, 238], [s1[0] - 34, 298]], {v: 3, fil: 5, stops: {2: 15, 0: 12}});
-  put(fuel, s1[0] + 16, 259, yawOf(-1, 0));
+  const s3=ST[2],s1=ST[0];
+  const busGo = loop(bus, [[20,3],[20,-49],[53,-49],[53,-6],[42,8],[20,8]].map(([x,z])=>[s3[0]+x,s3[1]+z]), {v: 4.5, fil: 8, stops: {3: 20, 5: 20}});
+  const bagGo = loop(bag, [[-26,9],[-26,-41],[-10,-41],[-10,-51],[-34,-51],[-34,9]].map(([x,z])=>[s1[0]+x,s1[1]+z]), {v: 3, fil: 5, stops: {2: 15, 0: 12}});
+  put(fuel, s1[0]+16,s1[1]-30, yawOf(-1, 0));
 
   // ---- 推飞机的拖车 ----
   const bar = new THREE.Mesh(new THREE.BoxGeometry(.18, .18, 1), new THREE.MeshStandardMaterial({color: '#3a3d42', roughness: .6})); bar.material.userData.toy = true; bar.castShadow = true; bar.visible = false; root.add(bar);
@@ -72,7 +72,7 @@ export async function makeApron(ctx) {
   let farT = 0, far = false;
   (ctx.onFrame = ctx.onFrame || []).push(dt => {
     dt = Math.min(dt || 0, .1);
-    if ((farT -= dt) <= 0) {farT = 1; const c = ctx.camera && ctx.camera.position; const [x, z] = W(40, 250); far = !!c && Math.hypot(c.x - x, c.z - z) > 1500; root.visible = !far;}
+    if ((farT -= dt) <= 0) {farT = 1; const c = ctx.camera && ctx.camera.position; far = !!c && A.stands.every(p=>(c.x-p.x)**2+(c.z-p.z)**2>1500**2); root.visible = !far;}
     tugFrame(dt); if (far) return; busGo(dt); bagGo(dt);
   });
   return ctx.apron = {tug, bus, bag, fuel, root};

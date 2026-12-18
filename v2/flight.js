@@ -8,9 +8,9 @@
 // 镜头取自 seat() 的座位眼睛位置，并继承机身俯仰、转弯侧倾；没有屏幕假窗框。
 // 事件：flight_tour（坐完一班）、flight_night（夜里坐完）→ achv.js。对外 ctx.flight = {busy(), state()}
 export async function makeFlight(ctx) {
-  if (/[?&]oldflight(?:&|$)/.test(location.search)) return (await import('./flight_legacy.js?v=980')).makeFlight(ctx);
+  if (/[?&]oldflight(?:&|$)/.test(location.search)) return (await import('./flight_legacy.js?v=981')).makeFlight(ctx);
   const {THREE} = ctx, PI = Math.PI, TAU = PI * 2;
-  const TX = await fetch('./data/content/shows.json?v=980').then(r => r.json()).then(j => j.flight).catch(() => null) || {};
+  const TX = await fetch('./data/content/shows.json?v=981').then(r => r.json()).then(j => j.flight).catch(() => null) || {};
   const pick = a => {a = (a || []).filter(s => !/六百八/.test(s)); return a.length ? a[Math.floor(Math.random() * a.length)] : '';};   // 外包写的「六百八」和定价对不上，不用那句
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
   const emit = (e, v) => {try {ctx.emit && ctx.emit(e, v);} catch (err) {}};
@@ -103,7 +103,7 @@ export async function makeFlight(ctx) {
     const g = F.gen, AL = ctx.airliner; F.seated = true; F.phase = 'seat'; F.offY = F.offP = 0; F.lastY = ctx.__P.yaw; F.lastP = ctx.__P.pitch;
     AL.setOnboard(true); document.body.classList.add('xflight'); show(); syncSeat();
     say(`${F.row} 排 ${F.col} 座 · 已系好安全带`, '鼠标转头看客舱和窗外 · Esc 跳到降落'); await wait(3000); if (!alive(g) || F.phase !== 'seat') return;
-    F.phase = 'taxi_out'; AL.rate = 2.5; say('拖车推出，准备滑行', '请保持就座');
+    F.phase = 'taxi_out'; AL.rate = F.gate.hub==='T4'?5:3; say('拖车推出，准备滑行', '请保持就座');
     await AL.play('taxi_out', {stand: F.gate.stand}); if (!alive(g) || F.phase !== 'taxi_out') return;
     F.phase = 'takeoff'; AL.rate = 1; say('飞机正在起飞，请坐好', '你仍坐在自己的客舱座位上');
     await AL.play('takeoff'); if (!alive(g) || F.phase !== 'takeoff') return;
@@ -113,7 +113,7 @@ export async function makeFlight(ctx) {
   async function land(g) {if (!alive(g) || ['land', 'taxi_in', 'arrived', 'off'].includes(F.phase)) return; const AL = ctx.airliner;
     F.phase = 'land'; F.circuit = null; AL.rate = 1; AL.root.visible = true;
     say('飞机开始下降，请系好安全带', '23 号跑道进近'); await AL.play('land'); if (!alive(g) || F.phase !== 'land') return;
-    F.phase = 'taxi_in'; say('已经落地，滑回机位', '停稳后才可起身'); AL.rate = 2.5;
+    F.phase = 'taxi_in'; say('已经落地，滑回机位', '停稳后才可起身'); AL.rate = F.gate.hub==='T4'?5:3;
     await AL.play('taxi_in', {stand: F.gate.stand}); if (!alive(g) || F.phase !== 'taxi_in') return;
     AL.rate = 1; F.phase = 'arrived'; say('飞机已停稳', '等待廊桥对接后，按 F 起身，再从前门下机', 12);
   }
@@ -169,7 +169,12 @@ export async function makeFlight(ctx) {
     e.stopImmediatePropagation(); e.preventDefault(); const A = AP(), m = mday();
     if(near.k==='service'){
       const {key,hub:id}=near.point,d=A.hubs?.[id];
-      if(key==='drop'){
+      if(key==='shuttle'){
+        const to=id==='T3'?A.hubs.T4:A.hubs.T3;
+        ctx.teleport(to.door.x,to.door.z,to.door.yaw);
+        say('已到达 '+to.id+' 航站楼','免费摆渡车 · 二层出发，一层到达');
+        near=null;show();return;
+      }else if(key==='drop'){
         if(!S.ticket||S.hub!==id){say('请先在 '+id+' 值机','办理后可免费托运一件行李');return;}
         if(S.sec){say('已经过安检','请携带随身行李登机');return;}
         if(!S.bag){S.bag='XM'+(1001+S.flights);save();}
@@ -182,7 +187,7 @@ export async function makeFlight(ctx) {
       }else if(key==='ground'){
         const item=bagFor(id);
         if(item){nav(d.claim,'行李提取','核对行李牌');say('行李仍在转盘',item.tag+' · '+id+' 一层');}
-        else{nav(d.exit,'到达出口','楼前步道连接 T3、T4');say('接机厅 · '+id,'前往门外乘车，沿步道可换航站楼');}
+        else{nav(d.exit,'到达出口','楼前可乘航站楼摆渡车');say('接机厅 · '+id,'前往门外乘车，可坐免费摆渡车换楼');}
       }else if(key==='exhibit'){
         say('从老航站楼到西指廊','这里保留了民航机身展陈和闽南古厝的记忆。');
       }else if(key==='gift'){
@@ -243,7 +248,7 @@ export async function makeFlight(ctx) {
     look -= dt || 0; if (look > 0) return; look = .2;
     const A = AP(), P = ctx.__P; near = null;
     if (F || !A || !P || !(ctx.getMode && ctx.getMode() === 'walk')) {if (!F) show(); return;}
-    const T = A.terminal && A.terminal.center; if (T && Math.hypot(P.x - T.x, P.z - T.z) > 260) {show(); return;}
+    const T = A.terminal && A.terminal.center; if (T && Math.hypot(P.x-T.x,P.z-T.z)>260 && (!A.t4||Math.hypot(P.x-A.t4.door.x,P.z-A.t4.door.z)>260)) {show(); return;}
     const close = (p, r) => p && Math.hypot(P.x - p.x, P.z - p.z) < r && Math.abs(P.y - p.y) < 2;
     if(arrival&&close(arrival.arrive,5)){
       const bag=bagFor(arrival.id);
