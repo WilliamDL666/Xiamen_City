@@ -5,10 +5,15 @@ import {prints} from './local_prints.js?v=984';
 import {sandLevel} from './tide_plan.js?v=984';
 import {palm} from './native_grove.js?v=984';
 
+// 地编 12-18（总策划：第一次靠近时一次建完要 200 多毫秒）：建的时候取地面高度的格点先记下来；构件的逐顶点活分到后面几帧，所有小景合用每帧 3 毫秒，
+// 做完才放进场景（远在 400 米外就开建，看不出晚几帧）；人已经在近景范围里（比如传送过来）就当帧做完。一帧最多开建一处。?oldshore 退回原来的一次建完
+const OLDSHORE=/[?&]oldshore\b/.test(location.search),slot={t:-1e9,used:0,placed:-1e9};
 export function streetscape(ctx,{id,title,at:[X,Z,a],radius,build,labels=8,near=178,horizon=radius+374}){
   const C=Math.cos(a),S=Math.sin(a),local=(x,z)=>[C*(x-X)-S*(z-Z),S*(x-X)+C*(z-Z)];
   const world=(u,v)=>[X+C*u+S*v,Z-S*u+C*v];
-  const land=(u,v)=>{const [x,z]=world(u,v);return Math.max(ctx.ground(x,z),sandLevel(ctx.ground,x,z));};
+  let grid=null;
+  const cached=(x,z)=>{const k=(x+50000)*200000+z+50000;let h=grid.get(k);if(h===undefined){h=ctx.ground(x,z);grid.set(k,h);}return h;};
+  const land=(u,v)=>{const [x,z]=world(u,v);return Math.max(ctx.ground(x,z),sandLevel(grid?cached:ctx.ground,x,z));};
   const solids=[],floors=[],update=[];
   const stop=(u,v,w,d=w,y0=-100,y1=20)=>solids.push([u,v,w*.5+.17,d*.5+.17,y0,y1]);
   const outside=(x,z)=>Math.abs(x-X)>radius||Math.abs(z-Z)>radius;
@@ -27,22 +32,40 @@ export function streetscape(ctx,{id,title,at:[X,Z,a],radius,build,labels=8,near=
     for(const f of floors){const t=f(u,v,y);if(t!=null&&(h==null||t>h))h=t;}
     return h;
   });
-  let root,detail,elapsed=0;
-  function place(){
+  let root,detail,elapsed=0,pend=null;
+  function place(lazy){
     root=new T.Group();root.name=title;root.position.set(X,0,Z);root.rotation.y=a;root.userData.noFarCull=true;
     detail=new T.Group();detail.name=title+' · 近景';root.add(detail);site.root=root;
-    const q=masonry(ctx,root,title+' · 构筑物'),fine=masonry(ctx,detail,title+' · 小件');
+    const q=masonry(ctx,root,title+' · 构筑物',{lazy}),fine=masonry(ctx,detail,title+' · 小件',{lazy});
+    const P=ctx.shoreProf,t0=performance.now();
     const signs=labels?prints(root,2,Math.ceil(labels/2)):null;
-    build({q,fine,sign:signs?.plaque,root,detail,land,stop,local,world,floors,update,ctx,site});
+    if(!OLDSHORE)grid=new Map();
+    try{build({q,fine,sign:signs?.plaque,root,detail,land,stop,local,world,floors,update,ctx,site});}finally{grid=null;}
+    if(P)P[title]=[Math.round(performance.now()-t0)];
+    pend={q,fine,signs,P,t:performance.now()};
+    if(!lazy)done();
+  }
+  function done(){
+    const {q,fine,signs,P,t}=pend;pend=null;
     q.finish({shadow:true});fine.finish();signs?.finish();
-    ctx.scene.add(root);
+    ctx.scene.add(root);if(P)P[title].push(Math.round(performance.now()-t));
   }
   (ctx.onFrame??=[]).push(dt=>{
     const p=ctx.camera.position;
     const d=(p.x-X)**2+(p.z-Z)**2;
+    const close=d<(radius+near+60)**2,now=performance.now();
     if(!root){
-      if(d>(horizon+31)**2)return;
-      place();
+      if(OLDSHORE){if(d>(horizon+31)**2)return;place(false);}
+      else{
+        if(d>(horizon+400)**2)return;
+        if(!close&&now-slot.placed<8)return;   // 同一帧已经有一处开建了，这处下一帧再建
+        place(!close);slot.placed=performance.now();
+      }
+    }
+    if(pend){
+      if(!close){if(now-slot.t>8){slot.t=now;slot.used=0;}const ms=3-slot.used;if(ms<=0)return;
+        const ok=pend.q.drain(ms)&&pend.fine.drain(Math.max(.5,ms-(performance.now()-now)));slot.used+=performance.now()-now;if(!ok)return;}
+      done();
     }
     root.visible=d<horizon**2;
     if(!root.visible)return;

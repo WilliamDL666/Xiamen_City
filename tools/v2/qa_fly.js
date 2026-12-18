@@ -3,7 +3,7 @@
 //   跑之前先 setup()：白天、晴天、上午 10 点，挂上计时
 const V = window.__v2, R = await import('/tools/v2/qa_refine.js');
 export const PF = {};
-export const ROUTES = {中山路到东渡: [[-1597, -1279], [-1712, -4060]], 成功大道到忠仑公园: [[4300, -6000], [5900, -4650]]};
+export const ROUTES = {中山路到东渡: [[-1597, -1279], [-1712, -4060]], 成功大道到忠仑公园: [[4300, -6000], [5900, -4650]], 沙坡尾到演武大桥: [[-737, 114], [-331, 837]]};
 export function setup() {
   V.ctx.game.clock = () => 600; try {V.ctx.weather.set('sunny');} catch (e) {} V.setTod('day');
   const wrap = (o, k, lab) => {const f = o[k]; if (f.__w) return; const g = function (...a) {const t = performance.now(); const r = f.apply(this, a); (PF[lab] ||= []).push(performance.now() - t); return r;}; g.__w = 1; o[k] = g;};
@@ -23,7 +23,7 @@ export async function fly(A, B, h = 25, sp = 30, dt = 1 / 30) {
   }
   const sum = {}; for (const [k, l] of Object.entries(PF)) sum[k] = [+(l.reduce((a, b) => a + b, 0) / out.length).toFixed(2), +Math.max(...l).toFixed(0)];
   const q = (l, p) => {const s = [...l].sort((a, b) => a - b); return +s[Math.floor(s.length * p)].toFixed(1);};
-  return {n: out.length, med: q(out, .5), p95: q(out, .95), max: +Math.max(...out).toFixed(0), over33: out.filter(x => x > 33).length, over50: out.filter(x => x > 50).length, stepMax: +Math.max(...st).toFixed(0), holes: holes.length, top: Object.entries(sum).sort((a, b) => b[1][1] - a[1][1]).slice(0, 5)};
+  return {n: out.length, med: q(out, .5), p95: q(out, .95), max: +Math.max(...out).toFixed(0), over33: out.filter(x => x > 33).length, over50: out.filter(x => x > 50).length, stepOver33: st.filter(x => x > 33).length, drawOver33: out.filter((x, i) => x - st[i] > 33).length, big: out.map((x, i) => [i, Math.round(st[i]), Math.round(x - st[i])]).filter(r => r[1] + r[2] > 50).slice(0, 40), stepMax: +Math.max(...st).toFixed(0), holes: holes.length, top: Object.entries(sum).sort((a, b) => b[1][1] - a[1][1]).slice(0, 5)};
 }
 export async function both() {setup(); const r = {}; for (const [k, [A, B]] of Object.entries(ROUTES)) r[k] = await fly(A, B); return r;}
 // 对比图：镜头放好后再走 3 秒（天气、灯光过渡走完），每步都重摆镜头，最后摆好就画、就拍；返回镜头朝向，两张对比图核对用
