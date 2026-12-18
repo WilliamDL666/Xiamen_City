@@ -1,7 +1,7 @@
 // 演武大桥观景平台。入口及近海铺装根据闽南网探访资料和三条底图步线。
 // https://www.mnw.cn/xiamen/news/1230219.html
-import {masonry} from './coast_batch.js?v=986';
-import {banyan} from './native_grove.js?v=986';
+import {masonry} from './coast_batch.js?v=987';
+import {banyan} from './native_grove.js?v=987';
 
 const {sin,cos,PI}=Math, navy='#234b5a',ice='#ebf7ef',soft='#ffd392';
 const stone='#d8ddd9',wood='#985b3b',gold='#d79251',shade='#305765';

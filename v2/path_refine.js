@@ -3,9 +3,9 @@
 //   street：车道沥青 → 路缘石 → 设施带（绿带、树、灯、街具）→ 人行道加盲道 → 绿篱 / 楼前铺装 → 草；中间有分隔带就种三角梅
 //   sea：海堤压顶和栏杆 → 5 米石板带 → 绿带 → 步道（路缘石、大板）→ 草、树
 // 只换样子和地面高度：车道、车流、导航、楼和护栏的挡人位置不动。两头 3 米处横一条石条收口，外面是旧路。?oldpath 看原来的
-import * as PK from './path_kit.js?v=986';
-import {paintLevel} from './anime.js?v=986';
-import {groundFill} from './ground_fill.js?v=986';
+import * as PK from './path_kit.js?v=987';
+import {paintLevel} from './anime.js?v=987';
+import {groundFill} from './ground_fill.js?v=987';
 const FADE = 6, WALK_W = 4, FLAT = 6.3, SLOPE = .75;   // 人行道 4 米 + 绿篱 1.3 米 + 1 米过渡是平的，再往外山坡按 37° 草坡起
 const rng = s => () => (s = s * 16807 % 2147483647) / 2147483647, {min, max, abs, floor, round, sin, cos, hypot, PI} = Math;
 const mark = P => {const U = P[P.length - 1].u; for (const p of P) p.f = min(1, p.u / FADE, (U - p.u) / FADE); return P;};
@@ -134,7 +134,7 @@ export const build = (E, L) => (L.type === 'sea' ? buildSea : buildStreet)(E, L)
 
 // ---------- 接进游戏：main.js 在建城之前调 install，各模块只问 ctx 上这几个口 ----------
 export async function install(ctx, GF) {
-  if (/[?&]oldpath\b/.test(location.search)) return null; const data = await fetch('data/refine_paths.json?v=986').then(r => r.ok ? r.json() : null).catch(() => null); if (!data) return null; ctx.gnd = await groundFill(ctx);
+  if (/[?&]oldpath\b/.test(location.search)) return null; const data = await fetch('data/refine_paths.json?v=987').then(r => r.ok ? r.json() : null).catch(() => null); if (!data) return null; ctx.gnd = await groundFill(ctx);
   const {THREE, scene, ground} = ctx, raw = (x, z) => ground(x, z), LS = data.map(D => layout(D, raw)), inB = (b, x, z) => x > b[0] && z > b[1] && x < b[2] && z < b[3], any = f => (x, z, a) => {for (const L of LS) if (inB(L.box, x, z) && f(L, x, z, a)) return true; return false;};
   const K = {on: {value: 1}, way: {value: 0}, win: {value: new THREE.Vector3(0, 0, 1)}, tex: {value: null}, hw: {value: 2.6}, area: {value: Array.from({length: 4}, (_, i) => new THREE.Vector3(...(LS[i]?.mid || [1e7, 1e7, 1]))) }}, h0 = (x, z) => {const f = GF.f; GF.f = null; const h = ground(x, z); GF.f = f; return h;};
   GF.f = (x, z, h) => {for (const L of LS) if (inB(L.box, x, z)) h = L.flat(x, z, h); return h;};

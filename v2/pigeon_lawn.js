@@ -1,9 +1,9 @@
 // 白鹭洲鸽子广场。实景中的双坡木鸽舍、草地与树篱，位置按游戏现有中公园空地取舍。
 // https://www.sohu.com/a/713364800_411869
 import * as T from 'three';
-import {streetscape,bench,bollard} from './foreshore.js?v=986';
-import {banyan,palm} from './native_grove.js?v=986';
-import {parkFlock} from './park_flock.js?v=986';
+import {streetscape,bench,bollard} from './foreshore.js?v=987';
+import {banyan,palm} from './native_grove.js?v=987';
+import {parkFlock} from './park_flock.js?v=987';
 
 const wood='#88603c',beam='#67402a',post='#4b6f6a',straw='#dfac6d',green='#3f7f41';
 const sides=[-1,1],X=14,Z=-18,Y=2.095,roof=Y+4.18;

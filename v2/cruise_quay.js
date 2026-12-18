@@ -1,7 +1,7 @@
 // 东渡北侧 · 以登船长廊实测长边为轴，西侧为泊位。廊桥延伸到航站楼，靠船的两段可收回。
 // 白色结构、玻璃桁架、靠船侧橡胶风琴罩参考 docs/外包/邮轮中心实景/11。
-import {fitout} from './arcade_kit.js?v=986';
-import {kitchen} from './retail_food.js?v=986';
+import {fitout} from './arcade_kit.js?v=987';
+import {kitchen} from './retail_food.js?v=987';
 export function quayside(ctx,C,outline){
   if(!outline?.length)return;
   const T=ctx.THREE,pi=Math.PI;
