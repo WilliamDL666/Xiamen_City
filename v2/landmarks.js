@@ -1012,8 +1012,13 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
     const qGlow = new THREE.MeshStandardMaterial({color: '#9fd0f2', emissive: '#ffc46b', emissiveIntensity: 0, roughness: .25});   // 玩具风：骑楼窗户是浅天蓝玻璃（夜里照旧亮暖黄灯）
     paintSurface(ctx, qGlow, 'casement');
     const bodyMats = [];
+    // 地编 12-18（总策划：首次传贴图卡顿）：骑楼墙面 2048 贴图在后台缩成 1024 再用，第一次传显卡从 70～200 毫秒降到约四分之一。
+    // 近景对比（docs/img/流畅度/骑楼近_*、骑楼底层_*）放大两倍也看不出差别。1536 的不动。?oldqilou 退回原图
+    async function halfQilouTex(root) {const seen = new Set(); const ts = []; root.traverse(o => {if (o.isMesh) for (const m of [].concat(o.material)) {const t = m.map; if (t && !seen.has(t) && t.image?.width >= 2048) {seen.add(t); ts.push(t);}}});
+      await Promise.all(ts.map(async t => {try {const im = t.image, bm = await createImageBitmap(im, {resizeWidth: im.width / 2, resizeHeight: im.height / 2, resizeQuality: 'high'}); im.close?.(); t.image = bm; t.needsUpdate = true;} catch (e) {}}));}
     const QV = await Promise.all(Object.entries(QK).map(async ([name, info]) => {
       const gl = await GL.loadAsync(`../assets/qilou/${name}.glb?v=985`); gl.scene.updateMatrixWorld(true); const parts = {};
+      if (!/[?&]oldqilou\b/.test(location.search)) await halfQilouTex(gl.scene);
       gl.scene.traverse(o => {if (!o.isMesh) return; const g = o.geometry.clone().applyMatrix4(o.matrixWorld); const k = /glow/.test(o.name) ? 'glow' : /shop/.test(o.name) ? 'shop' : 'body';
         if (k === 'body') {const m = o.material; m.userData.toyWin = true; m.userData.desat = .65; m.color.set(['#f6efe2', '#f1e8d6', '#f8f3ea', '#efe5d0', '#f4ecdc'][Object.keys(QK).indexOf(name) % 5]).multiplyScalar(1.12); m.emissiveMap = m.map;   /* 百度街景 2020 中山路：骑楼是米白、象牙白的石材立面，按型号只差一点点冷暖 */ m.emissive = new THREE.Color('#ffcf8a'); m.emissiveIntensity = 0; m.roughness = .85; bodyMats.push(m); parts.body = {g, m};} else parts[k] = {g};});
       return {name, ...info, parts, inst: []};
