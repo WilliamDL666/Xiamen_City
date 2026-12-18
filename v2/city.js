@@ -1432,7 +1432,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     c.bld = lod ? buildBuildings(mdl ? src.filter(b => !RB.pick(b)) : src, lod === 1,false,c.streetFaces) : null;
     detail?.changed();
     c.mdl = mdl; if (mdl) RB.add(c); else RB.remove(c);
-    if (c.bld && lod === 1) for (const m of c.bld) m.castShadow = false;   // 远处简模不投影
+    c.castS = undefined; if (c.bld && lod === 1) for (const m of c.bld) m.castShadow = false;   // 远处简模不投影
     if (c.bld) for (const m of c.bld) scene.add(m);
     c.bldLod = lod;
   }
@@ -1475,7 +1475,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   const byDistance=chunks.map(c=>({c,d:0}));
   // 地编 12-18（总策划：移动时卡，进新地块建块一帧几十毫秒）：建块的活先排队，每帧最多做 4 毫秒（至少做一件），近的、缺地形缺楼的先做；
   //   脚下和镜头前 150 米的块当帧做完（不会走到空地上）；按走的方向提前 2 秒的位置一起算远近，前面的先建。强制刷新（跳点、读档）照旧一次做完。?oldbuild 退回
-  const OLDBUILD = /[?&]oldbuild\b/.test(location.search), JOBS = new Map(), MV = {x: NaN, z: NaN, vx: 0, vz: 0};
+  const OLDSHADOW = /[?&]oldshadow\b/.test(location.search), OLDBUILD = /[?&]oldbuild\b/.test(location.search), JOBS = new Map(), MV = {x: NaN, z: NaN, vx: 0, vz: 0};
   let FORCE = false, URG = [], BG = 0, BGdone = -1;   // BG：远处合块的成员有变动就加一，没变不重算合块（原来每次都整城对一遍签名，空跑约 5 毫秒）
   const job = (key, c, cls, fn) => {if (OLDBUILD || FORCE || cls === 0) {JOBS.delete(key); const t0 = performance.now(); fn(); prof(key[0] + '!', t0); return;} JOBS.set(key, {c, cls, fn});};
   const dropJobs = c => {const k = c.i + '_' + c.j; for (const t of 'btdr') JOBS.delete(t + k);};
@@ -1535,6 +1535,9 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       const hc = Math.min(h, 900);
       {const f0 = c.farB; c.farB = dd > FARB + hc * .3; if (f0 !== c.farB) BG++;}
       const ck = c.i + '_' + c.j, ug = !OLDBUILD && urgent(c);
+      // 地编 12-18（总策划：阴影那一遍省一点）：细模楼块离阴影框太远、按太阳高度 150 米高的楼影子也够不进框的，不投影（画面不变）。?oldshadow 退回
+      if (!OLDSHADOW && c.bldLod === 2 && c.bld) {const rx = Math.max(0, Math.abs(c.cx - focus.x) - CH / 2), rz = Math.max(0, Math.abs(c.cz - focus.z) - CH / 2), cs = Math.hypot(rx, rz) < (ctx.shadowR || 900) + 30 + Math.min(1500, 150 / Math.max(.1, ctx.sunUp || 1));
+        if (c.castS !== cs) {c.castS = cs; for (const m of c.bld) m.castShadow = cs;}}
       if (!c.farB) {
         const bl = dd < NEARB + hc * .4 ? 2 : 1, md = RB.ready && !airborne && h < 420 && dd < MDLR + hc * .3;
         if ((c.bldLod !== bl || !!c.mdl !== (md && bl === 2)) && (bb > 0 || c.bldLod === 0)) {job('b' + ck, c, ug ? 0 : c.bldLod === 0 ? 1 : 2, () => {if (!c.farB && c.d) setBld(c, bl, md);}); bb--;}

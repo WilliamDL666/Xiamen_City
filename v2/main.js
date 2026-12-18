@@ -941,7 +941,7 @@ function tick(dt) {
   }
   // 阴影只罩着眼前这一片：越高看得越远，阴影范围跟着放大
   const hgt = Math.max(0, camera.position.y - focus.y);
-  const sr = ctx.shadowIn ? 32 : Math.min(900, Math.max(120, hgt * 1.2 + 120));   // 生图建模 12-11：人在房子里（home_flat 每帧报）阴影只罩 32 米，屋里墙角不起锯齿
+  const sr = ctx.shadowIn ? 32 : Math.min(900, Math.max(120, hgt * 1.2 + 120)); ctx.shadowR = sr; ctx.sunUp = sunDir.y / Math.max(.05, Math.hypot(sunDir.x, sunDir.z));   // 地编 12-18：city.js 按这两个数决定远处楼块投不投影   // 生图建模 12-11：人在房子里（home_flat 每帧报）阴影只罩 32 米，屋里墙角不起锯齿
   if (Math.abs(sun.shadow.camera.right - sr) > 20) {Object.assign(sun.shadow.camera, {left: -sr, right: sr, top: sr, bottom: -sr}); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = Math.max(.06, sr / 260 * .6); renderer.shadowMap.needsUpdate = true;}   // 偏移跟着阴影格子大小走（屋里格子小，偏移大了墙角会一格一格）
   const snapS = sr * 2 / 2048, fx = Math.round(focus.x / snapS) * snapS, fz = Math.round(focus.z / snapS) * snapS;
   sun.target.position.set(fx, focus.y, fz);

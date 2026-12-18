@@ -18,7 +18,7 @@ const realCol = m => {const c = m.color; if (m.userData.glass || m.userData.lit)
 
 export function makeResBld(ctx, {STY, ground, skip}) {
   const {THREE, scene, GL} = ctx;
-  const HIR = 110, FAR = 300;            // 精模半径（米）；FAR 米外换远景版（*_lo2.glb，make_lo.py -- 1100 _lo2，玻璃并进不透明那份，一种模型一次绘制）——生图建模 2026-11-30 降面数（原来精模 160 米、没有远景档）
+  const OLDSHADOW = /[?&]oldshadow\b/.test(location.search), HIR = 110, FAR = 300;            // 精模半径（米）；FAR 米外换远景版（*_lo2.glb，make_lo.py -- 1100 _lo2，玻璃并进不透明那份，一种模型一次绘制）——生图建模 2026-11-30 降面数（原来精模 160 米、没有远景档）
   const V = ['res_r01', 'res_r01_b', 'res_r01_c', 'res_r01_d', 'res_r01_e', 'res_r01_f', 'res_r02', 'res_r02_b', 'res_r02_c', 'res_r02_d', 'res_r03', 'res_r03_b', 'res_r03_c',
     'res_r04', 'res_r04_b', 'res_r04_c', 'res_r05', 'res_r05_b', 'res_r05_c', 'res_r06', 'res_r06_b', 'res_r06_c', 'res_r06_d', 'res_r06_e', 'res_r06_f', 'res_r07', 'res_r08', 'res_r09'];
   // 楼型 → 候选模型（条件：楼高 h 在范围里）。_d/_e/_f 是为城里的低层楼加的 2–4 层矮款
@@ -177,7 +177,10 @@ export function makeResBld(ctx, {STY, ground, skip}) {
   }
 
   // ---- 实例池：每个模型 × 精/低 × 三份几何 一个 InstancedMesh ----
-  const pools = new Map(), active = new Set();
+  const pools = new Map(), active = new Set(), SHP = new Set();
+  // three 画阴影时按主镜头的图层挑东西，没法只给阴影看，所以包一层：画阴影前把低模影子打开、画完再藏起来
+  if (!OLDSHADOW && ctx.renderer && !ctx.renderer.shadowMap.__rbShadow) {const sm = ctx.renderer.shadowMap, r0 = sm.render; sm.__rbShadow = true;
+    sm.render = function (...a) {for (const m of SHP) m.visible = m.count > 0; try {return r0.apply(this, a);} finally {for (const m of SHP) m.visible = false;}};}
   let dirty = false, lastX = 1e9, lastZ = 1e9, lastHigh = false;
   const pool = (v, lod) => {
     const key = v + lod; let p = pools.get(key); if (p) return p;
@@ -185,14 +188,17 @@ export function makeResBld(ctx, {STY, ground, skip}) {
   };
   const ensure = (p, v, lod, n) => {
     if (n <= p.cap) return;
-    for (const m of p.meshes) {scene.remove(m); m.dispose();}
+    for (const m of p.meshes) {scene.remove(m); m.dispose(); SHP.delete(m);}
     p.cap = Math.max(16, Math.ceil(n * 1.5)); p.meshes = [];
     const G = M[v][lod];
     for (const [k, mat] of [['O', matO], ['G', matG], ['L', matL]]) {
       if (!G[k]) continue;
       const im = new THREE.InstancedMesh(G[k], mat, p.cap); im.count = 0; im.visible = false; im.frustumCulled = true;
-      im.castShadow = lod === 'hi'; im.receiveShadow = true; scene.add(im); p.meshes.push(im);
+      im.castShadow = lod === 'hi' && OLDSHADOW; im.receiveShadow = true; scene.add(im); p.meshes.push(im);
     }
+    // 地编 12-18（总策划：阴影那一遍省一点）：精模的影子用同一栋的低模画（面数少几倍，影子形状一样）。这份平时藏着，只在画阴影那一下打开（见下面 SHP）。?oldshadow 退回精模投影
+    if (lod === 'hi' && !OLDSHADOW) for (const k of ['O', 'L', 'G']) {const g = M[v].lo?.[k]; if (!g) continue;
+      const im = new THREE.InstancedMesh(g, matO, p.cap); im.count = 0; im.visible = false; im.frustumCulled = true; im.castShadow = true; im.receiveShadow = false; im.userData.shadowOnly = true; SHP.add(im); scene.add(im); p.meshes.push(im);}
   };
   function rebuild(cx, cz, high = false) {   // high：视点在高处（楼上室内、飞行俯瞰），近处的楼也都用低模（生图建模 · 室内卡顿优化）
     const lists = new Map();
@@ -204,7 +210,7 @@ export function makeResBld(ctx, {STY, ground, skip}) {
     for (const [key, p] of pools) if (!lists.has(key)) for (const m of p.meshes) {m.count = 0; m.visible = false;}   // 生图建模（性能）：实例数 0 的池子不画（frustumCulled 关着，不藏的话空池子也算一次绘制）
     for (const [key, l] of lists) {
       const p = pool(l.v, l.lod); ensure(p, l.v, l.lod, l.a.length);
-      for (const im of p.meshes) {l.a.forEach((m, i) => im.setMatrixAt(i, m)); im.count = l.a.length; im.visible = im.count > 0; im.instanceMatrix.needsUpdate = true;
+      for (const im of p.meshes) {l.a.forEach((m, i) => im.setMatrixAt(i, m)); im.count = l.a.length; im.visible = im.count > 0 && !im.userData.shadowOnly; im.instanceMatrix.needsUpdate = true;
         im.computeBoundingSphere(); im.frustumCulled = true;}   // 按实例算包围球、打开视锥剔除（原来关着，背后的楼也画；阴影那一遍按光源视锥剔除）
     }
   }
