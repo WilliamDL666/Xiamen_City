@@ -151,9 +151,9 @@ export function tacShift(P, obs) {
   for (const [j, os] of H) {const k = P[j].kr ?? 1, c0 = TAC * k, lo = c0 - TAC_MAX * k, hi = c0 + TAC_MAX * k, cand = [c0, lo, hi];
     for (const o of os) {const n = TAC_GAP + o.r; cand.push(o.v - n, o.v + n);}
     let best = null, bv = 1e9; for (const c of cand) {if (c < lo - 1e-6 || c > hi + 1e-6) continue; const viol = os.reduce((a, o) => a + Math.max(0, TAC_GAP + o.r - Math.abs(o.v - c) - 1e-4), 0), sc = viol * 100 + Math.abs(c - c0); if (sc < bv) {bv = sc; best = c;}}
-    P[j].td = best - c0; P[j].tdH = 1;}
-  const hard = [...H.keys()]; for (let j = 0; j < P.length; j++) {if (P[j].tdH) continue; let v = 0; for (const h of hard) {const du = Math.abs(P[j].u - P[h].u); if (du >= 4) continue; const c = P[h].td * (.5 + .5 * Math.cos(Math.PI * du / 4)); if (Math.abs(c) > Math.abs(v)) v = c;} P[j].td = v;}
-  for (const j of hard) delete P[j].tdH;
+    P[j].td = best - c0; P[j].tdH = best !== c0 ? 1 : os;}   // 原位就躲得开的点不算硬点，让旁边的慢慢挪回穿过去（只要也躲得开）
+  const hard = [...H.keys()].filter(j => P[j].tdH === 1); for (let j = 0; j < P.length; j++) {if (P[j].tdH === 1) continue; let v = 0; for (const h of hard) {const du = Math.abs(P[j].u - P[h].u); if (du >= 4) continue; const c = P[h].td * (.5 + .5 * Math.cos(Math.PI * du / 4)); if (Math.abs(c) > Math.abs(v)) v = c;} const os = P[j].tdH, k = P[j].kr ?? 1; P[j].td = os && os.some(o => tacNeed(TAC * k + v, o)) ? 0 : v;}
+  for (const p of P) delete p.tdH;
   let bad = 0; for (const o of obs) {const i = ix(o.u), k = P[i].kr ?? 1; if (tacNeed(TAC * k + P[i].td, o)) bad++;} return bad;
 }
 export function sweepTac(P, y, acc) {
