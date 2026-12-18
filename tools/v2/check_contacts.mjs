@@ -67,6 +67,9 @@ for (const w of C0().WHO) {const j = C0().PK[w]; if (!j) continue; must(j.perk.e
   C = makeContacts(D, {met: {shen: 0}, step: {shen: CR.main}}); must(!C.pick(at(1, 8)), '没说就能捡'); const f = C.tip(at(1, 8)); must(f && !C.tip(at(1, 9)), '一天说了两次'); must(C.pick(at(1, 9)) === f, '捡不到'); C = makeContacts(D, copy(C.S)); must(!C.pick(at(1, 10)), '读档以后又能捡'); must(C.tip(at(2, 8)), '第二天没有新的');
   const seen = new Set(); for (let d = 0; d < 60; d++) seen.add(C.findOf(d).n); must(seen.size >= 5, '旧物地点老是那几个');}
 
+// ---- 要动手拿的货（ct_pick）：有地点、事件只认自己这件活 ----
+for (const j of D.jobs) for (const s of j.steps) if (s.ev === 'ct_pick') must(Array.isArray(s.at) && s.eq === j.id && s.item && !s.get, j.id + ' 拿货那步写得不对');
+
 // ---- 坏存档 ----
 for (const bad of [null, 7, 'x', [], {hand: 'no', offers: 3, msgs: {}, met: [], calls: 'x'}, {met: {cai: 1, ghost: 2}, step: {cai: 99}, hand: [{id: 'cai1', t: 0, due: 1e9}, {id: 'nope'}]}, {met: {cai: 0, lin: 0, min: 0, zhou: 0}, hand: ['cai1', 'cai1', 'cai5', 'lin1', 'min1', 'zhou1'].map(id => ({id, t: 0, due: 9e9}))}, {met: {cai: 0}, step: {cai: -4}, hand: [{id: 'cai1', t: NaN, due: null}], offers: [{id: 'cai1', d: 'x'}], msgs: [{who: 'cai'}, null]}]) {
   const C = makeContacts(D, bad); must(C.S.hand.length <= CR.hand, '坏存档在手超过三件'); must(new Set(C.S.hand.map(h => C.by.get(h.id).who)).size === C.S.hand.length, '坏存档同一个人两件'); for (const h of C.S.hand) must(h.due - h.t <= 1440 * 3, '坏存档期限太长'); C.tick({now: at(3, 9), credit: 0}); C.expire(at(90, 0)); must(!C.S.hand.length, '坏存档清不掉'); JSON.stringify(C.S);}

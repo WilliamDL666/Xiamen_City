@@ -99,16 +99,16 @@ body.xphone #ctCall,body.st-scene #ctCall{display:none!important}body:has(#ctCal
   const badge = () => {const a = gp?.querySelector('.xp-app[data-go="links"]'); if (!a) return; const n = C.unread() + S.offers.length; let e = a.querySelector('em'); if (!n) {e?.remove(); return;} if (!e) {e = document.createElement('em'); a.appendChild(e);} if (e.textContent !== String(n)) e.textContent = n;};
 
   // ================= 走近说话（阿敏、周姐、老陈、海生伯、沈先生）；阿财伯、林阿姨、阿琴那里 F 是买卖和送手信，派活就直接弹出来 =================
-  const pr = document.createElement('div'); pr.className = 'panel xprompt'; pr.style.display = 'none'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; document.body.appendChild(pr); let near = null, nearF = null, prK = '';
+  const pr = document.createElement('div'); pr.className = 'panel xprompt'; pr.style.display = 'none'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; document.body.appendChild(pr); let near = null, nearF = null, nearP = null, prK = '';
   const show = (a, c = '') => {const k = a ? a + '|' + c : ''; if (k === prK) return; prK = k; pr.style.display = a ? 'flex' : 'none'; if (a) {pr.querySelector('span').textContent = a; pr.querySelector('small').textContent = c;}};
   function talk(w) {const p = PEO[w]; ST.face?.(w); if (!C.met(w)) {C.meet(w, now()); save(); ST.say({who: w, text: p.hi, talk: true}); return;}
     const j = C.bump(w, now(), credit()); save(); if (j) {showCall(j.id, 'meet'); return;}
     const why = C.why(w, day(), credit()); ST.say({who: w, text: why === 'hand' ? '手上那件先做完，不急。' : why === 'credit' ? `大单要看信用分，你现在 ${credit()} 分，到 ${C.plan(w, S, day()).need} 分我就给你。` : p.idle[day() % p.idle.length], talk: true, ms: 5});}
-  (ctx.fTake = ctx.fTake || []).push(() => !!(near || nearF));
+  (ctx.fTake = ctx.fTake || []).push(() => !!(near || nearF || nearP));
   addEventListener('keydown', e => {
     if (/^(INPUT|TEXTAREA)$/.test(e.target?.tagName || '') || e.repeat) return;
     if (call && getComputedStyle(box).display !== 'none' && (e.code === 'Enter' || e.code === 'Escape')) {e.preventDefault(); e.stopImmediatePropagation(); if (e.code === 'Enter') accept(call.id); else later(); return;}
-    if (e.code !== 'KeyF' || !(near || nearF) || !walking() || ctx.cutscene || ctx.phoneUI?.open) return; e.preventDefault(); e.stopImmediatePropagation(); if (nearF) {grab(); return;} const w = near; near = null; show(); talk(w);}, true);
+    if (e.code !== 'KeyF' || !(near || nearF || nearP) || !walking() || ctx.cutscene || ctx.phoneUI?.open) return; e.preventDefault(); e.stopImmediatePropagation(); if (nearF) {grab(); return;} if (nearP) {lift(); return;} const w = near; near = null; show(); talk(w);}, true);
 
   // ================= 沈先生说的旧物：走到 120 米内摆一只小木箱，头上一颗星；走近按 F 捡 =================
   const T3 = ctx.THREE; let fobj = null;
@@ -118,7 +118,19 @@ body.xphone #ctCall,body.st-scene #ctCall{display:none!important}body:has(#ctCal
   function tendFind(p, d) {const f = today(d), want = f && Math.hypot(p.x - f.at[0], p.z - f.at[1]) < 120 ? f : null; if (!want || T3 === undefined) {dropFind(); return null;}
     if (!fobj || fobj.f !== want) {dropFind(); const g = findMesh(); g.position.set(want.at[0], ctx.ground(want.at[0], want.at[1]), want.at[1]); ctx.scene.add(g); fobj = {g, f: want};} return want;}
   function grab() {const f = C.pick(now()); nearF = null; show(); if (!f) return; dropFind(); G.addItem?.(f.n); C.say('shen', `拿到${f.n}了？这种东西，现在不好找了。`, now()); save(); toast(`捡到「${f.n}」`, '放进背包了，回家能摆上置物架'); redraw();}
-  (ctx.onFrame = ctx.onFrame || []).push(dt => {if (fobj) fobj.g.getObjectByName('star').rotation.y += dt * 2;});
+  // ================= 要动手拿的货（步骤 ev: ct_pick，item 是拿到的东西，只用来提示，不进任务小背包）：在 at 摆一只货箱，boat 给了就在水边靠一条舢板；走近按 F 拿起 =================
+  let pobj = null;
+  function boatMesh() {const g = new T3.Group(), wood = new T3.MeshStandardMaterial({color: '#7a5434', roughness: .9}), dark = new T3.MeshStandardMaterial({color: '#4a3020', roughness: .9}), m = (w, h, d, x, y, z, mt) => {const o = new T3.Mesh(new T3.BoxGeometry(w, h, d), mt); o.position.set(x, y, z); g.add(o); return o;};
+    m(1.3, .3, 4.2, 0, .15, 0, wood); m(.08, .45, 4.2, -.65, .38, 0, dark); m(.08, .45, 4.2, .65, .38, 0, dark); m(1.3, .45, .08, 0, .38, -2.1, dark); m(1.1, .06, .5, 0, .5, .6, dark); g.name = 'ct_boat'; return g;}
+  const dropPick = () => {if (!pobj) return; for (const g of pobj.gs) {ctx.scene.remove(g); g.traverse(o => {if (o.isMesh) {o.geometry.dispose(); o.material.dispose();}});} pobj = null;};
+  function tendPick(p) {let want = null;
+    for (const h of S.hand) {const j = C.by.get(h.id), s = j?.steps.find(x => x.ev === 'ct_pick'); if (s && Math.hypot(p.x - s.at[0], p.z - s.at[1]) < 120 && ctx.taskpoints.ext.text(ID(j.id)) === s.t) {want = {j, s}; break;}}
+    if (!want) {dropPick(); return null;}
+    if (!pobj || pobj.s !== want.s) {dropPick(); const s = want.s, c = findMesh(), gs = [c]; c.position.set(s.at[0], ctx.ground(s.at[0], s.at[1]), s.at[1]); ctx.scene.add(c);
+      if (s.boat) {const b = boatMesh(); b.position.set(s.boat[0], .2, s.boat[1]); b.rotation.y = s.boat[2] || 0; ctx.scene.add(b); gs.push(b);} pobj = {gs, s: want.s, j: want.j};}
+    return want;}
+  function lift() {const w = nearP; nearP = null; show(); if (!w) return; dropPick(); ctx.emit('ct_pick', w.j.id); toast((w.s.who || '') + '：', (w.s.say || '') + (w.s.item ? ` · 拿到「${w.s.item}」` : ''));}
+  (ctx.onFrame = ctx.onFrame || []).push(dt => {if (fobj) fobj.g.getObjectByName('star').rotation.y += dt * 2; if (pobj) pobj.gs[0].getObjectByName('star').rotation.y += dt * 2;});
 
   // ================= 每帧 =================
   // 忙着：开车、坐船坐车、玩别的、看剧情、开着手机，都不响铃
@@ -135,8 +147,9 @@ body.xphone #ctCall,body.st-scene #ctCall{display:none!important}body:has(#ctCal
     if (C.done('min')) {const q = ctx.news?.core?.S.days[day()], m = t % 1440, f = q?.flash?.filter(x => !x.out).sort((a, c) => a.m - c.m)[0], k = day() + ':' + f?.m; if (f && m >= f.m - 30 && m < f.m && told !== k) {told = k; const x = ctx.news.core.by.get(f.id); C.say('min', `先透个风：半小时后${x.where}那边有事，「${x.t.split('，')[0]}」。`, t); save(); tell = true;}}
     if (tell && hold > 2) {tell = false; if (C.unread()) toast(`${C.unread()} 条新消息`, '手机「街坊」里看');}
     if (call && (ctx.cutscene || ST.busy || !walking())) hideCall();   // 响到一半上车、进剧情：留在消息里
-    near = null; nearF = null; const fd = tendFind(p, day()); if (!walking() || ctx.cutscene || ctx.phoneUI?.open || call || ST.busy || ST.mute?.()) {show(); return;}
+    near = null; nearF = null; nearP = null; const fd = tendFind(p, day()), pk = tendPick(p); if (!walking() || ctx.cutscene || ctx.phoneUI?.open || call || ST.busy || ST.mute?.()) {show(); return;}
     if (fd && Math.hypot(p.x - fd.at[0], p.z - fd.at[1]) < 2.2) {nearF = fd; show(`捡起${fd.n}`, '沈先生说的那件老东西'); return;}
+    if (pk && Math.hypot(p.x - pk.s.at[0], p.z - pk.s.at[1]) < 2.2) {nearP = pk; show(`拿起${pk.s.item || '货箱'}`, pk.s.who || pk.j.t); return;}
     for (const w of C.WHO) {const a = where(w), q = Math.hypot(p.x - a.x, p.z - a.z); if (q > NEAR) continue;
       if (PEO[w].own) {if (a.av && q < 2.6) near = w;} else if (hold > 1) {if (!C.met(w)) {if (open()) {C.meet(w, t); save(); ST.say({who: w, text: PEO[w].hi, talk: true});} continue;} const j = C.bump(w, t, credit()); if (j && !popped.has(j.id + S.asked[w])) {popped.add(j.id + S.asked[w]); save(); showCall(j.id, 'meet');}}}
     if (near) {const o = C.offer(near) || !C.why(near, day(), credit(), true) && (S.asked[near] !== day() || C.plan(near, S, day(), true)?.perk); show(!C.met(near) ? `和${PEO[near].n}打个招呼` : o ? `${PEO[near].n}有事找你` : `和${PEO[near].n}聊两句`, PEO[near].role);} else show();

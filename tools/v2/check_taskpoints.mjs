@@ -75,7 +75,7 @@ function inBuilding(x, z, margin = 1) {
 const inLake = (x, z) => SHORE.lakes.some(([wl, rings]) => rings.some(r => pip(r, x, z)));
 
 // 一个坐标为什么不行（空串 = 合格）
-function why(x, z, laneMin = LANE_MIN) {
+function why(x, z, laneMin = LANE_MIN, deck = false) {   // deck：搭在水上的码头、栈桥（地形网格里是水，楼块数据里算一块），不查「在陆地上」「在楼块里」，要在游戏里看过确实站得上去
   if (!Number.isFinite(x) || !Number.isFinite(z)) return '坐标不是数字';
   if (inAirport(x, z)) {
     if (inTerminal(x, z)) return '在航站楼里';
@@ -83,9 +83,9 @@ function why(x, z, laneMin = LANE_MIN) {
     return '';
   }
   if (x < BX0 || x > BX1 || z < BZ0 || z > BZ1) return '出了地图范围';
-  const h = groundRaw(x, z); if (h < 1.2) return `不在陆地上（地面 ${h.toFixed(1)} 米）`;
+  const h = groundRaw(x, z); if (h < 1.2 && !deck) return `不在陆地上（地面 ${h.toFixed(1)} 米）`;
   if (inLake(x, z)) return '在湖里';
-  const b = inBuilding(x, z); if (b) return '在' + b + '里';
+  const b = !deck && inBuilding(x, z); if (b) return '在' + b + '里';
   const ld = laneDist(x, z); if (ld < laneMin) return `离车道中心线只有 ${ld.toFixed(1)} 米`;
   return '';
 }
@@ -116,7 +116,7 @@ const MOVED = new Map();   // 原坐标 "x,z" → 挪后的 [x, z]（写回时�
 function coord(o, key, label) {
   const v = o[key]; if (!Array.isArray(v)) return;
   nCoord++;
-  const w = why(v[0], v[1]); if (!w) return;
+  const w = why(v[0], v[1], LANE_MIN, !!o.deck); if (!w) return;
   if (FIX) {const s = snap(v[0], v[1]); if (s) {o[key] = s; MOVED.set(v[0] + ',' + v[1], s); nFixed++; console.log(`  挪了 ${label}：${v.map(n => n.toFixed(1))} → ${s}（原来${w}，挪了 ${Math.hypot(s[0] - v[0], s[1] - v[1]).toFixed(1)} 米）`); return;}}
   err(`${label} [${v}] ${w}`);
 }
