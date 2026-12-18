@@ -98,11 +98,12 @@ export function* streetSteps(E, L) {
     const inP = i => [-2, -1, 0, 1, 2].some(j => pocket.has(i + j));
     if (D.auto) for (const p of runs(P, p => p.o[0] > 4.3 && p.o[2] !== 'C' && p.u > 1 && p.u < U - 1)) {const w = min(...p.map(q => q.o[0])); sweep(p, [[4, .17, w, .17, 5, 2], [w, .17, w, -.1, 1]], ground, acc);}   // 比 4 米宽的人行道铺满
     for (const p of runs(P, (p, k) => p.o[2] === 'B' && p.o[1] < 7 && p.o[1] > .4 && p.u > 1 && p.u < U - 1)) {const e = min(...p.map(q => q.o[1])), w = D.auto ? max(4, min(...p.map(q => q.o[0] > 4.3 ? q.o[0] : 4))) : 4; sweep(p, [[w, .165, w + e + .25, .165, 9, 2]], ground, acc);}
-    for (const p of runs(P, (p, k) => !G.hedge[k] && p.o[2] !== 'B' && p.o[1] + p.o[3] > 1.4 && !inP(k))) {if (p.length < 4) continue; sweep(p, [[4.12, -.1, 4.12, .14, 1], [4.12, .14, 4.24, .14, 1], [4.24, .14, 4.24, -.1, 1]], ground, acc); greens.push(PK.hedge(THREE, thin(p), 4.78, .8, ground, .78, p[0].u));}
+    for (const p of runs(P, (p, k) => !G.hedge[k] && p.o[2] !== 'B' && p.o[1] + p.o[3] > 1.4 && !inP(k) && !(D.auto && p.o[0] > 4.3))) {   // 宽人行道已铺满，外侧不再种绿篱（不占人走的地方）
+     if (p.length < 4) continue; sweep(p, [[4.12, -.1, 4.12, .14, 1], [4.12, .14, 4.24, .14, 1], [4.24, .14, 4.24, -.1, 1]], ground, acc); greens.push(PK.hedge(THREE, thin(p), 4.78, .8, ground, .78, p[0].u));}
     for (const [k, u] of pocket) {sweep(P.slice(k - 2, k + 3), [[4, .13, 7, .13, 9, 2], [7, .13, 7, -.1, 1]], ground, acc); const q = put(MD.bench, P, u + .6, 5.7, .13, PI, [.5, .95]); if (q) T.benches.push([q.x, q.z, q.a + PI, ground(q.x, q.z) + .13]); if (!D.auto) {put(MD.square, P, u - 1.1, 6.1, .12); trees.push([P, u - 1.1, 6.1, .9]);}}
     // 后面草地上的树，离楼、步道远一点
     if (!D.auto) for (let u = 12; u < U - 8; u += 13) {const v = 8.6 + R() * 2, q = PK.at(P, u, v), w = P[round(u)].o; if (w[2] === 'B' && w[1] < v + 3.5 || w[1] + w[3] + 1 < v || L.foot.some(F => F.some(f => hypot(f.x - q.x, f.z - q.z) < 3.2)) || keep(q.x, q.z, 1) || L.built(q.x, q.z, 2.6)) continue; trees.push([P, u, v, .95 + R() * .3]);}
-    yield; const tuft = (u, v, sc, f) => {const k = round(u); if (G.hedge[k] || P[k]?.o[2] === 'B') return; const q = PK.at(P, u, v); for (const F of L.foot) for (const p of F) if (hypot(p.x - q.x, p.z - q.z) < 1.5) return; (f ? flowers : tufts).push([q.x, q.z, sc]);};
+    yield; const tuft = (u, v, sc, f) => {const k = round(u); if (G.hedge[k] || P[k]?.o[2] === 'B' || D.auto && P[k]?.o[0] > 4.3) return; const q = PK.at(P, u, v); for (const F of L.foot) for (const p of F) if (hypot(p.x - q.x, p.z - q.z) < 1.5) return; (f ? flowers : tufts).push([q.x, q.z, sc]);};
     for (let u = 8; u < U - 8; u += .22) if (R() < .6 && !inP(round(u))) tuft(u, 4.32 + (R() < .5 ? R() * .12 : .85 + R() * .4), .55 + R() * .5, R() < .06);
     for (const t of T.old) {const r = s.find(t[0], t[1], q0); if (r && r.v > 1.45 && r.v < 4.1 && r.u > 0 && r.u < U) T.st.stamp(MD.square, t[0], ground(t[0], t[1]) + .12, t[1], PK.at(P, r.u, 0).a);}
     if (!D.auto) for (let k = 0; k < U * 5; k++) {const u = 8 + R() * (U - 16), v = 5.6 + R() * 9, q = PK.at(P, u, v); if (v < P[round(u)].o[1] + P[round(u)].o[3] + 4 && sin(q.x * .31) + sin(q.z * .37 + 1) > .3) tuft(u, v, .5 + R() * .5, R() < .16);}
@@ -248,19 +249,19 @@ class InstPool {
 const matKey = m => [m.customProgramCacheKey?.() ?? '', m.type, m.color?.getHexString?.() ?? '', m.userData.bloom?.value?.toArray?.().join() ?? '', m.userData.hw ?? '', m.side, m.vertexColors].join('|');
 function stream(ctx, E) {
   const {THREE, scene} = ctx, R = ctx.refine, pools = new Map(), cells = new Map(), CS = 64, live = [], jobs = [], tiles = new Map(), prof = ctx.pathProf = {built: 0, km: 0, jobs: 0, ms: 0, max: 0, steps: 0, log: []};
-  let LMOD = null, benchQ = [], acc = 0, inflight = 0, dirty = [];   // dirty：新量好的段，等这一批都量完再让 city.js 重建压着的近景细节（开局一下量一百多段，不用来回重建）
+  let LMOD = null, benchQ = [], acc = 0, inflight = 0, dirty = [];   // dirty：刚建好或刚卸掉的段，让 city.js 重建压着的近景细节（旧人行道、旧路缘只在新路建好的地方切，不会露出一圈光地面）
   const S = ctx.pathStream = {pools, live, tiles, jobs, prof, RC, RT};
   const cellKeys = b => {const o = []; for (let i = floor(b[0] / CS); i <= floor(b[2] / CS); i++) for (let j = floor(b[1] / CS); j <= floor(b[3] / CS); j++) o.push(i + ',' + j); return o;};
   const at = (x, z) => cells.get(floor(x / CS) + ',' + floor(z / CS));
   const inB = (b, x, z) => x > b[0] && z > b[1] && x < b[2] && z < b[3];
-  R.near = (x, z) => {const s = at(x, z); if (s) for (const pc of s) if (pc.L && inB(pc.L.box, x, z) && pc.L.ours(x, z)) return true; return false;};
-  const cut0 = R.cut; R.cut = (x, z) => cut0(x, z) || (() => {const s = at(x, z); if (s) for (const pc of s) if (pc.L && inB(pc.L.box, x, z) && pc.L.cut(x, z)) return true; return false;})();
+  R.near = (x, z) => {const s = at(x, z); if (s) for (const pc of s) if (pc.lv === 2 && inB(pc.L.box, x, z) && pc.L.ours(x, z)) return true; return false;};
+  const cut0 = R.cut; R.cut = (x, z) => cut0(x, z) || (() => {const s = at(x, z); if (s) for (const pc of s) if (pc.lv === 2 && inB(pc.L.box, x, z) && pc.L.cut(x, z)) return true; return false;})();
   ctx.surfaces.push((x, z) => {if (S.nosurf) return null; const s = at(x, z); if (s) for (const pc of s) if (pc.floor && inB(pc.L.box, x, z)) {const y = pc.floor(x, z); if (y !== null) return y;} return null;});
   const dist = (b, x, z) => hypot(max(0, b[0] - x, x - b[2]), max(0, b[1] - z, z - b[3]));
   const addPiece = (D, tile) => {const bb = (D.line || D.path || D.quay || []).reduce((b, [x, z]) => [min(b[0], x), min(b[1], z), max(b[2], x), max(b[3], z)], [1e9, 1e9, -1e9, -1e9]); if (bb[0] > bb[2]) return; const pc = {D, tile, b: bb, lv: 0, busy: false}; live.push(pc); return pc;};
-  // 量：layout，登记格子；压着已经建好的近景细节就让 city.js 重建那几块
+  // 量：layout，登记格子（只登记，切旧人行道要等建好：见 stash 末尾）
   const layoutOf = pc => {const L = layout(pc.D, E.raw); if (!['street', 'sea'].includes(pc.D.type)) {const f = LMOD?.prep; if (f) Object.assign(L, f(pc.D, E.raw, L) || {});} return L;};
-  const open = pc => {pc.L = layoutOf(pc); pc.keys = cellKeys(pc.L.box); for (const k of pc.keys) (cells.get(k) || cells.set(k, new Set()).get(k)).add(pc); pc.lv = 1; dirty.push(pc.L.box);};
+  const open = pc => {pc.L = layoutOf(pc); pc.keys = cellKeys(pc.L.box); for (const k of pc.keys) (cells.get(k) || cells.set(k, new Set()).get(k)).add(pc); pc.lv = 1;};
   const close = pc => {for (const k of pc.keys || []) {const s = cells.get(k); s?.delete(pc); if (s && !s.size) cells.delete(k);} pc.L = null; pc.keys = null; pc.lv = 0; pc.it = null;};
   const steps = (L) => L.type === 'street' || L.type === 'sea' ? (function* () {const gr = cacheG(E.ground), E2 = {...E, ground: gr};
       if (L.sides) for (const s of L.sides) yield* gr.warm(s.P, -.6, 8); if (L.path) yield* gr.warm(L.path, -4.6, 4.6);
@@ -273,8 +274,9 @@ function stream(ctx, E) {
       else if (m.isMesh && m.geometry.attributes.position?.count) {const g = m.geometry, key = 'm|' + m.name + '|' + matKey(m.material) + '|' + Object.entries(g.attributes).map(([k, a]) => k + a.itemSize).join() + (m.castShadow ? '|s' : '');
         let P = pools.get(key); if (!P) pools.set(key, P = new MeshPool(THREE, scene, m)); pc.h.push([P, P.add(g)]);}}
     if (!pc.once) {pc.once = true; for (const o of T.obs) ctx.addObs?.(...o); benchQ.push(...T.benches);}
-    pc.lv = 2; prof.built++;};
-  const unbuild = pc => {for (const [P, h] of pc.h || []) P.remove(h); for (const t of pc.tuft || []) if (t[3]) {t[0].remove(t[3]); t[3] = null;} pc.h = pc.tuft = null; pc.floor = null; pc.lv = 1;};
+    pc.lv = 2; prof.built++; dirty.push(pc.L.box);};
+  // 卸：先不切旧人行道、让 city.js 排队把旧的建回来，新路的网格晚 2 秒再拿掉（中间不露光地面）
+  const later = [], unbuild = pc => {const h = pc.h || [], tu = pc.tuft || []; later.push([performance.now() + 2000, () => {for (const [P, x] of h) P.remove(x); for (const t of tu) if (t[3]) {t[0].remove(t[3]); t[3] = null;}}]); pc.h = pc.tuft = null; pc.floor = null; pc.lv = 1; dirty.push(pc.L.box);};
   // 每帧最多 BUDGET 毫秒：先量后建，近的先来
   const work = () => {const t0 = performance.now(); let n = 0;
     while (jobs.length && performance.now() - t0 < BUDGET) {const pc = jobs[0];
@@ -283,7 +285,8 @@ function stream(ctx, E) {
       if (pc.lv === 0) {try {open(pc);} catch (e) {console.error('新路铺全城：量这一段出错', pc.D.name, pc.b, e); close(pc); pc.dead = true; jobs.shift(); pc.busy = false; continue;} n++; log('量'); if (pc.want < 2) {jobs.shift(); pc.busy = false;} continue;}
       if (pc.lv === 1 && pc.want >= 2) {pc.it ||= steps(pc.L); let r; S0 = performance.now(); try {r = pc.it.next();} catch (e) {console.error('新路铺全城：建这一段出错', pc.D.name, pc.b, e); r = {done: true, value: null};} n++; log('建'); if (r.done) {pc.it = null; jobs.shift(); pc.busy = false; const s1 = performance.now(); if (r.value) stash(pc, r.value); else pc.dead = true; prof.log.push(['并', +(performance.now() - s1).toFixed(2)]);} continue;}
       jobs.shift(); pc.busy = false;}
-    if (dirty.length && !jobs.some(p => p.lv === 0 && p.want > 0)) {for (const b of dirty) prof.redetail = (prof.redetail || 0) + (ctx.city?.redetail?.(b[0], b[1], b[2], b[3]) || 0); dirty = [];}
+    while (later.length && later[0][0] < performance.now()) later.shift()[1]();
+    if (dirty.length) {for (const b of dirty) prof.redetail = (prof.redetail || 0) + (ctx.city?.redetail?.(b[0], b[1], b[2], b[3]) || 0); dirty = [];}
     const ms = performance.now() - t0; prof.ms = prof.ms * .95 + ms * .05; prof.sum = (prof.sum || 0) + ms; prof.max = max(prof.max * .995, ms); prof.steps += n; prof.jobs = jobs.length;};
   const tick = () => {const c = ctx.camera.position, x = c.x, z = c.z, lift = max(0, c.y - 60) * .5;
     for (const [k, t] of tiles) {const d = dist(t.b, x, z);
@@ -304,7 +307,7 @@ function stream(ctx, E) {
     if (lanes?.length) {LMOD = await import('./path_refine_lanes.js?v=991').catch(e => {console.warn('新路铺全城：path_refine_lanes.js', e); return null;}); for (const D of lanes) addPiece(D, null);}
     for (const [k, v] of Object.entries(idx?.tiles || {})) tiles.set(k, {b: v.slice(1), st: 0, pcs: null});
     S.index = idx;
-    (ctx.onFrame ||= []).push(dt => {prof.fr = (prof.fr || 0) + 1; acc -= dt || .016; if (acc <= 0) {acc = .25; tick();} if (jobs.length || dirty.length) work();});
+    (ctx.onFrame ||= []).push(dt => {prof.fr = (prof.fr || 0) + 1; acc -= dt || .016; if (acc <= 0) {acc = .25; tick();} if (jobs.length || dirty.length || later.length) work();});
   })();
   // 路人的线路：refine_auto.mjs 量好的挪法（离路缘 1.5～2.75 米的点挪到 2.72 米）
   if (ctx.streetData) {const pp = fetch('data/refine/peds.json?v=991').then(r => r.ok ? r.json() : null).catch(() => null);

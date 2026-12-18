@@ -1505,7 +1505,10 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     } else {for (const m of c.near) {scene.remove(m); if (m.isInstancedMesh) m.dispose(); else m.geometry.dispose();} c.near = null;}
   }
   // 新路铺全城（path_refine.js 边走边建）：新量好的一段压着已经建好的近景细节，扔掉让它照常排队重建，旧人行道、旧路缘石才会按新路让开
-  function redetail(x0, z0, x1, z1) {let n = 0; for (const c of chunks) if (c.near && c.cx + CH / 2 > x0 && c.cx - CH / 2 < x1 && c.cz + CH / 2 > z0 && c.cz - CH / 2 < z1) {setDetail(c, false); n++;} return n;}
+  function redetail(x0, z0, x1, z1) {let n = 0; for (const c of chunks) if (c.near && c.cx + CH / 2 > x0 && c.cx - CH / 2 < x1 && c.cz + CH / 2 > z0 && c.cz - CH / 2 < z1) {n++;
+    // 排队重建，新的建好再换下旧的（不先拆，远处不会闪一下空地）
+    job('r' + c.i + '_' + c.j, c, 1, () => {if (!c.near || !c.d) return; const old = c.near; c.near = null; setDetail(c, true); for (const m of old) {scene.remove(m); if (m.isInstancedMesh) m.dispose(); else m.geometry.dispose();}});}
+    return n;}
   function setTrees(c, mode) {   // 0 无，1 远处简模，2 近处细模
     if (c.treeMode === mode) return;
     if (c.trees) for (const m of c.trees) {scene.remove(m); m.dispose();}
