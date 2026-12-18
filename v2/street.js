@@ -142,6 +142,8 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   }
   const mat4 = (x, y, z, ry, sx = 1, sy = 1, sz = 1) => {tmpO.position.set(x, y, z); tmpO.rotation.set(0, ry, 0); tmpO.scale.set(sx, sy, sz); tmpO.updateMatrix(); return tmpO.matrix.clone();};
   const flow = streetRhythm(ctx,ST,ground);
+  // 生图建模 12-18（总策划：street.update 偶尔一帧很长）：栏杆重排分帧、放车放人限时、桥上车道按格子找；?oldstreetslice 退回原来的做法
+  const SLICE = !/[?&]oldstreetslice\b/.test(location.search);
   const lights = [];   // 红绿灯：组号决定先红还是先绿
   const benchQ = []; let crowd = null;   // 路人怎么走（street_crowd.js），下面行人那一节建；长椅先记着
   function furniture(c) {
@@ -266,12 +268,17 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   // 地编 12-18（总策划：桥上看着还是空）：另加一批只跑高架的车，不算进上面的地面车数。镜头 600 米圈里的桥上车道，连原来开上桥的车一起凑到每条道每公里 2.7 辆
   //   （主线一个方向三条道 ≈ 8 辆/公里），差多少补多少，最多 30 辆；只在看不见的地方放，多了先收看不见的；走到桥头没桥接就开下去、看不见时收掉。?olddeckfleet 关掉
   const RD = 600, DECKFLEET = DL.length && !/[?&]olddeckfleet\b/.test(location.search), OWN = {x: 1e9, z: 1e9, seg: [], acc: [], L: 0, want: 0};
+  // 生图建模 12-18：桥面各小段按 200 米格子登记一次，镜头挪 40 米时只看附近的格子（原来每次扫全城桥面，一次 2～8 毫秒）；顺序和原来一样：车道先后、段先后
+  const DG = new Map(); if (SLICE) DL.forEach((l, li) => {for (let k = 1; k < l.p.length; k++) {const a = l.p[k - 1], b = l.p[k], key = Math.floor((a[0] + b[0]) / 400) * 8192 + Math.floor((a[1] + b[1]) / 400); let q = DG.get(key); if (!q) DG.set(key, q = []); q.push(li * 1e5 + k);}});
   function spawnOwn(fx, fz, nOwn) {
     if (!SCAR.ok) return;
     if (Math.hypot(fx - OWN.x, fz - OWN.z) > 40) {   // 镜头走 40 米以上才重算圈里有哪些桥面段
       OWN.x = fx; OWN.z = fz; OWN.seg = []; OWN.acc = []; OWN.L = 0;
-      for (const l of DL) for (let k = 1; k < l.p.length; k++) {const a = l.p[k - 1], b = l.p[k]; if (Math.hypot((a[0] + b[0]) / 2 - fx, (a[1] + b[1]) / 2 - fz) > RD) continue;
-        const s0 = Math.max(15, l.L[k - 1]), s1 = Math.min(l.len - 15, l.L[k]); if (s1 > s0) {OWN.seg.push([l, s0, s1]); OWN.acc.push(OWN.L += s1 - s0);}}
+      const seg = (l, k) => {const a = l.p[k - 1], b = l.p[k]; if (Math.hypot((a[0] + b[0]) / 2 - fx, (a[1] + b[1]) / 2 - fz) > RD) return;
+        const s0 = Math.max(15, l.L[k - 1]), s1 = Math.min(l.len - 15, l.L[k]); if (s1 > s0) {OWN.seg.push([l, s0, s1]); OWN.acc.push(OWN.L += s1 - s0);}};
+      if (SLICE) {const ids = []; for (let i = Math.floor((fx - RD) / 200); i <= Math.floor((fx + RD) / 200); i++) for (let j = Math.floor((fz - RD) / 200); j <= Math.floor((fz + RD) / 200); j++) {const q = DG.get(i * 8192 + j); if (q) for (const v of q) ids.push(v);}
+        ids.sort((a, b) => a - b); for (const v of ids) seg(DL[Math.floor(v / 1e5)], v % 1e5);}
+      else for (const l of DL) for (let k = 1; k < l.p.length; k++) seg(l, k);
     }
     let reg = 0; for (const c of cars) if (!c.own && c.l.deck && Math.hypot(c.x - fx, c.z - fz) < RD) reg++;
     OWN.want = Math.max(0, Math.min(30, Math.round(OWN.L * .0027 * (flow.old ? 1 : Math.min(1, flow.cycle.vehicles / .75))) - reg));   // 跟地面一样按钟点：白天满，半夜约四成
@@ -313,7 +320,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
     // 离场需先离开视野。车道和绘制实例在同一次更新中释放。
     for (let i = cars.length - 1; i >= 0; i--) {const c = cars[i]; const d=Math.hypot(c.x-f.x,c.z-f.z);
       if (flow.mayRetire(c,c.own?d>RD+60||c.offDeck||c.stuck>14||nOwn>OWN.want+2&&d>175:d>R+80||!flow.old&&(c.stuck>14||cars.length-nOwn>targetCount&&d>175),true)) {c.l.cars.splice(c.l.cars.indexOf(c), 1); cars.splice(i, 1);}}
-    let n = 0; while (cars.length - nOwn < targetCount && n++ < 6) spawn(f.x, f.z, R);
+    let n = 0; const tS = performance.now(); while (cars.length - nOwn < targetCount && n++ < 6 && (!SLICE || n < 2 || performance.now() - tS < 1)) spawn(f.x, f.z, R);   // 放车每帧最多约 1 毫秒，没放完的下一帧接着放
     if (DECKFLEET) spawnOwn(f.x, f.z, nOwn);
     const cnt = {}; for (const t of types) cnt[t] = 0;
     let hc = 0;
@@ -462,7 +469,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   if(people&&sharedFaces)PL.near=35;
   if(newWalk)crowd=ctx.streetCrowd=makeCrowd(ctx,{lanes:LN,ground,posAt,peds,looks:PEDV,flow});
   // 路人身上要用的字段一次写齐（值先空着）：个个长得一样，浏览器读得快
-  const PED0 = Object.fromEntries('slot person bag rest stopAt outAt atCurb y lastLod bearing action distance pauseUntil pauseKind hurry raining noWeatherUmbrella weatherNext foundCover wave replyAfter impact avoidRepeat mate lead sit lat dodge dodgeTo dodgeT fw phx ex ez s0 near big skirt long sty want st seed ph move wg sitAt'.split(' ').map(k => [k, undefined]));
+  const PED0 = Object.fromEntries('gx gz gh slot person bag rest stopAt outAt atCurb y lastLod bearing action distance pauseUntil pauseKind hurry raining noWeatherUmbrella weatherNext foundCover wave replyAfter impact avoidRepeat mate lead sit lat dodge dodgeTo dodgeT fw phx ex ez s0 near big skirt long sty want st seed ph move wg sitAt'.split(' ').map(k => [k, undefined]));
   function pedSpawn(fx, fz, R) {
     for (let tries = 0; tries < 25; tries++) {
       const p = flow.crossCandidate()||PP[PW[Math.floor(Math.random()*PW.length)]];
@@ -473,11 +480,14 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
       peds.push({p, s, dir: Math.random() < .5 ? 1 : -1, v: rr(1, 1.5), off: rr(-p.w, p.w), m: Math.floor(Math.random() * PEDV.length), sc: rr(.96, 1.04), x, z, ...PED0}); people?.assign(peds[peds.length-1]);flow.assign(peds[peds.length-1]);crowd?.born(peds[peds.length-1]);return;
     }
   }
+  const pS = new V3();
+  // 生图建模 12-18：海边一带 ground() 要算海岸线，三百人每帧各问一次要 2 毫秒；镜头 30 米外的人挪过 0.25 米才重问（坡上最多差两三厘米，看不出），近处照旧每帧问
+  const pedGround = (p, x, z, cam) => {const dx = x - p.gx, dz = z - p.gz; if (!(dx * dx + dz * dz <= .0625) || Math.abs(x - cam.x) + Math.abs(z - cam.z) < 30) {p.gx = x; p.gz = z; p.gh = ground(x, z);} return p.gh;};
   function pedsUpdate(dt, f) {
     const R = 220;
     const NT = Math.round(NPED * Math.max(.2, Math.min(1, ctx.pedK ?? 1)) * (flow.old?1:flow.cycle.foot));   // 地编 天气：下雨路人少（weather.js 设 ctx.pedK），先去掉离镜头 80 米外的
     for (let i = peds.length - 1; i >= 0; i--) {const d = Math.hypot(peds[i].x - f.x, peds[i].z - f.z); if (peds[i].transferred||flow.mayRetire(peds[i],d>R+40||peds.length>NT&&d>80)) {impacts.remove(peds[i]);crowd?.gone(peds[i]);people?.remove(peds[i]);peds.splice(i, 1);}}
-    let n = 0; while (peds.length < NT && n++ < (flow.first?48:20)) pedSpawn(f.x, f.z, R);
+    let n = 0; const tS = performance.now(); while (peds.length < NT && n++ < (flow.first?48:20) && (!SLICE || flow.first || n < 2 || performance.now() - tS < 1)) pedSpawn(f.x, f.z, R);   // 放人同样限时（只在看不见的地方放，晚一两帧看不出）
     const cnt = new Array(PEDV.length).fill(0), cam = ctx.camera ? ctx.camera.position : f; let nM = 0, nF = 0;
     people?.begin(dt,cam,pedMesh[0].visible);
     if(crowd){while(benchQ.length)crowd.bench(...benchQ.pop());crowd.begin(dt);}
@@ -491,7 +501,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
       const off=crowd?crowd.lateral(p,dt):p.off;let px=x+nx*off,pz=z+nz*off;
       let y;
       if (p.p.ys) {const P = p.p, L = P.L; let k = 1; while (k < L.length - 1 && L[k] < p.s) k++; const t = Math.max(0, Math.min(1, (p.s - L[k - 1]) / ((L[k] - L[k - 1]) || 1))); y = P.ys[k - 1] + (P.ys[k] - P.ys[k - 1]) * t;}
-      else y = p.p.y !== undefined ? p.p.y : Math.max(ground(px, pz), .5) + .15;
+      else y = p.p.y !== undefined ? p.p.y : Math.max(SLICE ? pedGround(p, px, pz, cam) : ground(px, pz), .5) + .15;
       if(crowd&&p.sit&&crowd.seated(p,dt,px,pz))p.y=y;
       else{
         if(crowd)[px,pz]=crowd.smooth(p,px,pz,dt,p.v);
@@ -503,7 +513,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
       if (people?.draw(p,y,p.bearing))continue;
       // 骨骼预热时和旧人物开关下沿用实例，不闪回站姿。
       const lean=p.impact?.down||0;
-      mm.compose(pv.set(p.x, y+.18*lean, p.z), q4.setFromEuler(e3.set(-1.38*lean,lean?p.impact.yaw:p.bearing,0,'YXZ')), new V3(p.sc * (PEDV[p.m].w || 1), p.sc * (PEDV[p.m].k || 1), p.sc * (PEDV[p.m].w || 1)));
+      mm.compose(pv.set(p.x, y+.18*lean, p.z), q4.setFromEuler(e3.set(-1.38*lean,lean?p.impact.yaw:p.bearing,0,'YXZ')), pS.set(p.sc * (PEDV[p.m].w || 1), p.sc * (PEDV[p.m].k || 1), p.sc * (PEDV[p.m].w || 1)));
       const d = Math.hypot(p.x - cam.x, y - (cam.y ?? y), p.z - cam.z);
       const batch=pedMesh[p.m],twin=batch.userData.streetTwin;
       if(people&&sharedFaces){
@@ -769,6 +779,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   let railT = 0, railAt = null;
   const rq = new THREE.Quaternion(), rs = new V3(), rp = new V3(), rm = new THREE.Matrix4(), rE = new THREE.Euler();
   function railsUpdate(dt, f) {
+    if (SLICE) return railsSliced(dt, f);
     railT -= dt;
     if (railT > 0 && railAt && Math.hypot(railAt[0] - f.x, railAt[1] - f.z) < 30) return;
     railT = 1; railAt = [f.x, f.z];
@@ -789,6 +800,33 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
     railMesh.count = n; railMesh.instanceMatrix.needsUpdate = true;
     ironMesh.count = ni; ironMesh.instanceMatrix.needsUpdate = true;
     railFar.count = nf; railFar.instanceMatrix.needsUpdate = true; ironFar.count = nif; ironFar.instanceMatrix.needsUpdate = true;
+  }
+  // 生图建模 12-18：栏杆重排（450 米内上万节）原来一帧排完，一次 4～9 毫秒；改成每帧最多排 2 毫秒，排完再整批换上，没排完时照旧显示上一批；
+  //   离上一次排好的地方 200 米以上（传送、刚进游戏）就当帧排完，免得脚边没有栏杆
+  let RJ = null, RB = null, railDone = null;
+  function railsSliced(dt, f) {
+    railT -= dt;
+    if (!(railT > 0 && railAt && Math.hypot(railAt[0] - f.x, railAt[1] - f.z) < 30)) {
+      railT = 1; railAt = [f.x, f.z]; const R = 450, c0 = Math.floor((f.x - R) / 64), r0 = Math.floor((f.z - R) / 64);
+      RJ = {x: f.x, z: f.z, c1: Math.floor((f.x + R) / 64), r0, r1: Math.floor((f.z + R) / 64), a: c0, b: r0, i: 0, n: 0, ni: 0, nf: 0, nif: 0};
+    }
+    if (!RJ) return;
+    RB ||= {r: new Float32Array(NR * 16), rf: new Float32Array(NR * 16), i: new Float32Array(NI * 16), iF: new Float32Array(NI * 16)};
+    const J = RJ, full = !railDone || Math.hypot(railDone[0] - J.x, railDone[1] - J.z) > 200, t0 = performance.now(); let k = 0;
+    for (; J.a <= J.c1 && J.n < NR; J.a++, J.b = J.r0) for (; J.b <= J.r1 && J.n < NR; J.b++, J.i = 0) {
+      const l = RG.get(J.a + ',' + J.b); if (!l) continue;
+      for (; J.i < l.length && J.n < NR; J.i++) {
+        if (!full && (++k & 15) === 0 && performance.now() - t0 > 2) return;
+        const [x0, z0, x1, z1, h, gk] = RAILS[l[J.i]], L = Math.hypot(x1 - x0, z1 - z0); if (L < .1) continue;
+        const g0 = ground(x0, z0), g1 = ground(x1, z1);
+        rp.set(x0, g0 - .02, z0); rq.setFromEuler(rE.set(0, Math.atan2(-(z1 - z0), x1 - x0), Math.atan2(g1 - g0, L)));
+        rs.set(L, h, 1); rm.compose(rp, rq, rs);
+        const near = Math.hypot((x0 + x1) / 2 - J.x, (z0 + z1) / 2 - J.z) < RAIL_NEAR;
+        if (gk) {if (near) {if (J.ni < NI) rm.toArray(RB.i, J.ni++ * 16);} else if (J.nif < NI) rm.toArray(RB.iF, J.nif++ * 16);} else if (near) rm.toArray(RB.r, J.n++ * 16); else if (J.nf < NR) rm.toArray(RB.rf, J.nf++ * 16);
+      }
+    }
+    for (const [m, b, n] of [[railMesh, RB.r, J.n], [railFar, RB.rf, J.nf], [ironMesh, RB.i, J.ni], [ironFar, RB.iF, J.nif]]) {m.instanceMatrix.array.set(b.subarray(0, n * 16)); m.count = n; m.instanceMatrix.needsUpdate = true;}
+    railDone = [J.x, J.z]; RJ = null;
   }
   // ---------- 环岛路中央绿化带（2023 年「Huandao Road, Xiamen」照片）：修剪成方墩的深绿绿篱，靠车道一圈矮一点的红叶灌木夹黄花 ----------
   if (ST.med && ST.med.length) {
