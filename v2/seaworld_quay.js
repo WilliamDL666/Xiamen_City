@@ -1,4 +1,4 @@
-import {fittings,TAU} from './bay_fittings.js?v=981';
+import {fittings,TAU} from './bay_fittings.js?v=982';
 const {sin,cos,PI}=Math,cream='#fff5da',aqua='#7af7ff',gold='#f2ae58',warm='#ffce81',blue='#245587',ink='#243444',rose='#ff739a';
 // 以岸线为局部 X，指向内陆为 +Z。保留铺位、排队入口和拍照框的原坐标。
 export function promenade(ctx,frame,fronts,coast){

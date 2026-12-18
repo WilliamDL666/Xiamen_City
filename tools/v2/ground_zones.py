@@ -1,7 +1,7 @@
 # 全图灰地面的分区（地编 2026-12-18，总策划：铺全图前先离线排除港口、工地、铁路、机场，老城和城中村配浅色水泥地）
 # 出 v2/data/g_zones.json：x = 不铺（保持原样）的多边形，c = 浅色水泥地的多边形；还有一张预览图 docs/img/灰地面/全图分区预览.png
 #   x：鼓浪屿整岛（以后单独定）；OSM landuse=industrial（东渡港区、厂区）/ construction / military、码头（名字带「码头」的面，外扩 30 米）、铁路（railway=rail 两边各 12 米）。地图范围里没有机场（机场岛在北边界外）
-#   c：中山路老城框（和 build_world.py 的 oldtown 一样）；城中村 = 小楼密挨着（占地 < 450 m²、30 米内 ≥ 8 栋、周围中位占地 < 300 m²，和 bld_audit.py 一个标准），外扩 10 米连成片、3000 m² 以上
+#   c：中山路老城（build_world.py 的 oldtown 框里，按街区挑楼密、楼小的那些块）；城中村 = 小楼密挨着（占地 < 450 m²、30 米内 ≥ 8 栋、周围中位占地 < 300 m²，和 bld_audit.py 一个标准），外扩 10 米连成片、3000 m² 以上
 # 游戏还没用这个文件：等用户看过两处样板、定下铺全图再接进 ground_class.py。用法：python tools/v2/ground_zones.py
 import json, math, os, statistics
 from shapely.geometry import Polygon, LineString, box, mapping
@@ -42,7 +42,33 @@ for k, g in enumerate(B):
     if len(nb) >= 8 and statistics.median(A[i] for i in nb) < 300: V.append(g)
 v = unary_union([g.buffer(10) for g in V]).buffer(-4)
 v = unary_union([p for p in getattr(v, 'geoms', [v]) if p.area > 3000])
-old = box(*P(118.068, 24.4625), *P(118.090, 24.4535))
+OLDBOX = box(*P(118.068, 24.4625), *P(118.090, 24.4535))
+# 老城按街区收细（12-18 用户定铺全图后）：老城框里被马路围起来的一块块，楼不大（中位占地 < 800 m²、5 栋以上）的街区里，成片小楼外扩 7 米算老城；新小区、公园、操场、大院不算
+def oldtown():
+    CAR, BL = [], []
+    x0, z0, x1, z1 = OLDBOX.bounds
+    for i in range(int(x0 // 256) - 1, int(x1 // 256) + 1):
+        for j in range(int(z0 // 256) - 1, int(z1 // 256) + 1):
+            f = f'v2/data/c/{i}_{j}.json'
+            if not os.path.exists(f): continue
+            d = json.load(open(f, encoding='utf-8'))
+            for q in d['car']:
+                r = q if isinstance(q[0][0], (int, float)) else q[0]
+                if len(r) > 2: CAR.append(Polygon([(v[0], v[1]) for v in r]).buffer(0))
+            for b in d['b']:
+                r = b['p'] if isinstance(b, dict) else b[0]; r = r[0] if isinstance(r[0][0], (list, tuple)) else r
+                if len(r) > 2: BL.append(Polygon([(v[0], v[1]) for v in r]).buffer(0))
+    blocks = OLDBOX.difference(unary_union(CAR).buffer(.5)); TB = STRtree(BL); keep = []
+    for g in getattr(blocks, 'geoms', [blocks]):
+        if g.area < 300: continue
+        bs = [BL[k] for k in TB.query(g) if BL[k].intersects(g)]
+        if not bs: continue
+        if len(bs) < 5 or statistics.median(b.area for b in bs) >= 800: continue
+        sm = unary_union([b.buffer(12) for b in bs if b.area < 1500]).buffer(-5)   # 成片的小楼外扩一圈；空旷的公园、操场留下
+        keep.append(sm.intersection(g))
+    v = unary_union(keep)
+    return unary_union([q for q in getattr(v, 'geoms', [v]) if q.area > 2000])
+old = oldtown()
 c = unary_union([v, old]).difference(x)
 def out(g): return [[[round(q, 1) for xy in r.coords[:-1] for q in xy] for r in (p.exterior, *p.interiors)] for p in getattr(g, 'geoms', [g]) if p.geom_type == 'Polygon' and p.area > 50]
 x = x.simplify(1); c = c.simplify(1)

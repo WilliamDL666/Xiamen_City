@@ -6,13 +6,13 @@
 // 夜里（ctx.onTod night > 0.5）：轮辐、轮辋、吊舱一圈彩色灯珠，颜色慢慢流动；白天关
 // 对外：ctx.ferris = {update(dt), setNight(on), cabinPos(i) → {x, y, z}（吊舱 i 舱底中心，世界坐标）, n, angle(), root}
 //   坐摩天轮的玩法（玩法设计）：用 cabinPos(i) 每帧放镜头；吊舱 i 最低点（上客位置）时 angle 满足 a_i + angle ≡ −π/2
-import {wheelOfTides} from './ferris_tides.js?v=981';
-import {classicBay} from './bay_fittings.js?v=981';
+import {wheelOfTides} from './ferris_tides.js?v=982';
+import {classicBay} from './bay_fittings.js?v=982';
 export async function makeFerris(ctx) {
   const F = ctx.places && ctx.places.seaworld && ctx.places.seaworld.ferris; if (!F) return null;
   if(!classicBay)return wheelOfTides(ctx,F);
   const {THREE, scene} = ctx, GL = ctx.GL;
-  const gl = await GL.loadAsync('../assets/bld/ferris.glb?v=981');
+  const gl = await GL.loadAsync('../assets/bld/ferris.glb?v=982');
   const R = F.R || 40, N = F.n || 36, HW = 3.5, HUB = 3.0, DROP = 3.1;   // DROP：挂点到舱底
   const root = new THREE.Group(); root.name = 'ferris'; root.userData.noFarCull = true; root.userData.noNightOutline = true;   // 夜景楼顶灯带（night_lights.js）别把它当楼框一圈
   root.position.set(F.hub.x, F.hub.y, F.hub.z); root.rotation.y = Math.atan2(-F.plane[1], F.plane[0]);   // 本地 X → 轮子平面方向、本地 Z → 轴

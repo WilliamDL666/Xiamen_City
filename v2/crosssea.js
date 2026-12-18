@@ -7,7 +7,7 @@
 // 实景照片对照（地编-跨海段交接.md 有出处）：轨道桥在公路桥西侧、全线高架；海堤段公路和轨道之间是绿化带（三角梅）；
 //   车窗外一边是海、远处一道低平的长梁桥；集美学村站是全线唯一的地面站，站房嘉庚风格（米白墙、红砖壁柱、拱窗、红瓦坡顶）
 // 对外：makeSeaStage(ctx) → {LST, Z0, load(), build(P)}；build 同步返回 {g, sky}（和占位 mkStage 一样），数据没到时先建不靠数据的部分，到了再补
-import {bayFinish, inlet, campusWalls, bayLife, groves, bridgeLines} from './metro_bay.js?v=981';
+import {bayFinish, inlet, campusWalls, bayLife, groves, bridgeLines} from './metro_bay.js?v=982';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const SEA_Z0 = -120, SEA_LST = 2150.3;   // 和 tools/v2/crosssea.py 输出的 Z0 / LST 一致（隧道口 → 集美学村站 2270 米）
@@ -15,7 +15,7 @@ export const SEA_Z0 = -120, SEA_LST = 2150.3;   // 和 tools/v2/crosssea.py 输�
 export function makeSeaStage(ctx) {
   const {THREE, cv, ctex} = ctx, PI = Math.PI;
   let DATA = null, pend = null;
-  const load = () => pend || (pend = fetch('data/crosssea.json?v=981').then(r => r.json()).then(d => {DATA = d; if (Math.abs(d.LST - SEA_LST) > .5) console.warn('跨海布景：data LST', d.LST, '≠ 代码', SEA_LST); for (const f of waiters) f(); waiters.length = 0; return d;}).catch(e => console.error('跨海布景数据', e)));
+  const load = () => pend || (pend = fetch('data/crosssea.json?v=982').then(r => r.json()).then(d => {DATA = d; if (Math.abs(d.LST - SEA_LST) > .5) console.warn('跨海布景：data LST', d.LST, '≠ 代码', SEA_LST); for (const f of waiters) f(); waiters.length = 0; return d;}).catch(e => console.error('跨海布景数据', e)));
   const waiters = [];
   setTimeout(load, 25000);   // 开局 25 秒后后台取（1.4 MB），一般坐上车之前早到了
 

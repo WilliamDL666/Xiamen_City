@@ -6,8 +6,8 @@
 //   原来走廊里的玩法搬进店里的部分（泡泡玛特盲盒机、城市书摊、闽南小吃档口）还在 mall_more.js 原来那几段，用 SHOPF 换了摆放位置
 // 店内坐标：每家店自己的小坐标系 F（mall_more 的 at）——原点在店面线中点，+v 往店里（0 = 店面线，D = 后墙），u 沿店面（-hw ~ hw），高度从本层地面算
 // 店名依据：百度地图「海峡世茂广场 / 世茂Emall」店铺列表（2026-11-30 查）；核不到的用业态名
-import {retailAccents} from './retail_accents.js?v=981';
-import {wearStore} from './retail_wear.js?v=981';
+import {retailAccents} from './retail_accents.js?v=982';
+import {wearStore} from './retail_wear.js?v=982';
 export const SHOPS = [
   {id: 'popmart', name: '泡泡玛特', en: 'POP MART', k: 0, x: -48, z: -41.2, kind: 'toy', biz: '潮玩盲盒', col: ['#1b1b1b', '#ffffff'],
     basis: '百度地图：泡泡玛特POPMART(世茂Emall店)，厦门海峡世茂广场 F1；原来西边核心筒南面那两台机器人商店（盲盒机）搬进店里', check: true},

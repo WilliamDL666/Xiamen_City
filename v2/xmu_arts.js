@@ -1,9 +1,9 @@
 // 厦大科学艺术中心（恩明楼）。位置按 OSM 科学与艺术中心轮廓，曲面用所给图 18 估算。
 // https://iaec.xmu.edu.cn/index/ywjs.htm   https://jjc.xmu.edu.cn/info/1021/1559.htm
 import * as T from 'three';
-import {masonry} from './coast_batch.js?v=981';
-import {prints} from './local_prints.js?v=981';
-import {banyan,palm} from './native_grove.js?v=981';
+import {masonry} from './coast_batch.js?v=982';
+import {prints} from './local_prints.js?v=982';
+import {banyan,palm} from './native_grove.js?v=982';
 const pi=Math.PI,green='#136058',black='#214348',ivory='#fff0d6',pink='#d5ad9c',stone='#bba691',clay='#99462e',warm='#ffca6f';
 const center=[311.8,523.5],rot=-.4185,c=Math.cos(rot),s=Math.sin(rot);
 function world([x,z]){return [center[0]+x*c+z*s,center[1]-x*s+z*c];}

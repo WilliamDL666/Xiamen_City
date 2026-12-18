@@ -5,12 +5,14 @@
 import json, os, random, sys
 from shapely.geometry import Polygon, box, MultiPolygon
 from shapely.ops import unary_union
+from shapely.validation import make_valid
+from shapely import set_precision
 CH, BLK, M, OUT = 256, 4, 44, 'v2/data/g'
 def rings(p): return p if isinstance(p[0][0], (list, tuple)) else [p]
 def poly(p):
     r = [[(q[0], q[1]) for q in k] for k in rings(p) if len(k) > 2]
     if not r: return None
-    g = Polygon(r[0], r[1:]); return g if g.is_valid else g.buffer(0)
+    g = Polygon(r[0], r[1:]); return g if g.is_valid else make_valid(g).buffer(0)
 _c = {}
 def tile(i, j):
     if (i, j) not in _c:
@@ -19,8 +21,20 @@ def tile(i, j):
         d = json.load(open(f, encoding='utf-8')); g = lambda l: [q for q in (poly(p) for p in l) if q is not None and not q.is_empty]
         _c[i, j] = dict(b=g([b['p'] if isinstance(b, dict) else b[0] for b in d['b']]), side=g(d['side']), car=g(d['car']), foot=g(d['foot']), sand=g(d['green'].get('sand', [])), green=g([p for v in d['green'].values() for p in v]), t=[t[:2] for t in d['t']], water=g([w[1] for w in d['water']]))
     return _c[i, j]
+# 分区（ground_zones.py）：x 港口厂区工地军事铁路鼓浪屿不铺，c 城中村和老城铺浅色水泥地；这两类里都不出草、不补树（着色器按 g_zones.json 自己画）
+_Z = json.load(open('v2/data/g_zones.json')) if os.path.exists('v2/data/g_zones.json') else {'x': [], 'c': []}
+_zr = lambda r: [(r[k], r[k + 1]) for k in range(0, len(r), 2)]
+ZONE = unary_union([Polygon(_zr(p[0]), [_zr(h) for h in p[1:]]).buffer(0) for p in _Z['x'] + _Z['c']] or [Polygon()])
 def near(i, j, k, bx): return unary_union([q for a in (-1, 0, 1) for b in (-1, 0, 1) for q in ((tile(i + a, j + b) or {}).get(k) or []) if q.intersects(bx)] or [Polygon()])
 def grass(i, j):
+    try: return _grass(i, j)
+    except Exception as e:   # 个别地块多边形自相交，GEOS 报错：把这块的输入全修一遍再算
+        for k in [(i + a, j + b) for a in (-1, 0, 1) for b in (-1, 0, 1)]:
+            t = tile(*k)
+            if t: _c[k] = {n: v if n == 't' else [set_precision(make_valid(q).buffer(0), .05) for q in v] for n, v in t.items()}
+        try: return _grass(i, j)
+        except Exception as e2: print('地块', i, j, '算不了，整块按铺装：', str(e2)[:60]); return []
+def _grass(i, j):
     bx = box(i * CH, j * CH, (i + 1) * CH, (j + 1) * CH); big = bx.buffer(M, join_style=2); b, side, car = (near(i, j, k, big) for k in ('b', 'side', 'car')); J = dict(join_style=2, mitre_limit=2)
     foot = b.buffer(2.6, **J)                                                       # 楼脚散水和宅前路
     shut = unary_union([b, side]).buffer(4.5, **J).buffer(-4.5, **J)                # 楼与楼、楼与人行道之间 9 米以内的窄缝
@@ -28,6 +42,7 @@ def grass(i, j):
     g = big.difference(pave).difference(near(i, j, 'sand', big).buffer(1))
     g = g.buffer(-1.5, **J).buffer(1.5, **J)                                        # 不到 3 米宽的草条不留
     g = g.difference(walks(i, j, bx, g, side, car))
+    g = g.difference(ZONE.intersection(big))
     hard = unary_union([car, side]); parts = [p for p in (g.geoms if isinstance(g, MultiPolygon) else [g]) if p.difference(hard).area > 45]
     g = unary_union(parts).buffer(-.8).buffer(1.6).buffer(-.8).intersection(bx).simplify(.12)   # 草块的角修圆一点
     return [p for p in (g.geoms if hasattr(g, 'geoms') else [g]) if p.geom_type == 'Polygon' and p.area > 1]

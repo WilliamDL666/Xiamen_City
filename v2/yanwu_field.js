@@ -1,10 +1,10 @@
 // 演武运动场与上弦场分开。参考校方改造报道 https://news.xmu.edu.cn/info/1023/32785.htm
-import {masonry} from './coast_batch.js?v=981';
-import {banyan} from './native_grove.js?v=981';
-import {prints} from './local_prints.js?v=981';
-import {makeFolk} from './toyfolk.js?v=981';
-import {Y,L,R,lane,courts,stadium,toField,fromField,registerAthletics} from './yanwu_plan.js?v=981';
-import {newSportsGround} from './xmu_grounds.js?v=981';
+import {masonry} from './coast_batch.js?v=982';
+import {banyan} from './native_grove.js?v=982';
+import {prints} from './local_prints.js?v=982';
+import {makeFolk} from './toyfolk.js?v=982';
+import {Y,L,R,lane,courts,stadium,toField,fromField,registerAthletics} from './yanwu_plan.js?v=982';
+import {newSportsGround} from './xmu_grounds.js?v=982';
 const pi=Math.PI, midnight='#164355',coral='#c84a32',ivory='#fff8df',rim=R-.3,green='#186c5a';
 function doughnut(g,x,z,r,a=0,b=2*pi){
   g.beginPath();g.arc(x,z,r,a,b);g.stroke();

@@ -2,13 +2,14 @@
 // 原来路、人行道、步道、绿地、水、楼都没盖到的地方画一层默认灰。现在离线分好类（tools/v2/ground_class.py）：
 //   草：data/g/块.json 里的多边形，画进地块贴图的绿地通道，一直铺到路缘脚下；没存的就是铺装：浅色石板，错缝
 // 不加网格、不加绘制次数，多读一个小文件。算过的地块才换，没算的照旧。?oldground 看原来的
-import {tuftGeo, tuftMat, shrubGeo, leafMat} from './path_kit.js?v=981';
+import {tuftGeo, tuftMat, shrubGeo, leafMat} from './path_kit.js?v=982';
 const BLK = 4, CH = 256;
 export async function groundFill(ctx) {
   if (/[?&]oldground\b/.test(location.search)) return null;
   const L = await fetch('data/g/index.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null); if (!L) return null;
   const have = new Set(L), file = new Map(), done = new Set();
   const P = new Map(), plant = ctx && !/[?&]oldtuft\b/.test(location.search) ? scatter(ctx, P) : null;
+  const ZT = ctx && await zones(ctx);
   return {done,
     plant(i, j, d) {if (plant && done.has(i + '_' + j)) {P.set(i + '_' + j, d); plant.dirty = true;}},   // 地块数据到了：记下草地多边形，草丛灌木在镜头附近现算
     async load(i, j) {                                                       // 地块加载时一起读；返回 {g 草的多边形, t 楼间补的树}，没算过返回 null
@@ -22,17 +23,44 @@ export async function groundFill(ctx) {
     // 地面着色器：接在 path_kit.js edgeShader 后面（借它的收边、石板花纹、夜里的中性灯色）
     shader(s, i, j, n) {
       let k = 0; for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) if (done.has((i + a) + '_' + (j + b))) k++;
-      if (!k) return; s.uniforms.uGnd.value = 1;
+      if (!k) return; s.uniforms.uGnd.value = 1; if (ZT) s.uniforms.tGZ.value = ZT(i, j, n);
     },
+  };
+}
+// 分区小贴图（地编 12-18，用户定铺全图）：tools/v2/ground_zones.py 出的 data/g_zones.json。r = 0 普通铺装，0.5 城中村和老城的浅色水泥地，1 港口厂区工地军事铁路鼓浪屿不铺（保持原样）
+//   只给碰到分区的地块网格画一张（每 256 米 128 像素，最大 512，单通道），其余不绑；最多留 160 张，实测约 5 MB
+async function zones(ctx) {
+  const Z = await fetch('data/g_zones.json?v=982', {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null); if (!Z) return null;
+  const {THREE} = ctx, L = [], cache = new Map();
+  for (const [k, col] of [['c', '#808080'], ['x', '#ffffff']]) for (const p of Z[k] || []) {
+    const r = p[0]; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+    for (let n = 0; n < r.length; n += 2) {x0 = Math.min(x0, r[n]); x1 = Math.max(x1, r[n]); z0 = Math.min(z0, r[n + 1]); z1 = Math.max(z1, r[n + 1]);}
+    L.push({p, col, bb: [x0, z0, x1, z1]});}
+  return (i, j, n) => {
+    const k = i + '_' + j + '_' + n; if (cache.has(k)) {const v = cache.get(k); cache.delete(k); cache.set(k, v); return v;}
+    const X0 = i * CH, Z0 = j * CH, S = n * CH, hit = L.filter(q => q.bb[0] < X0 + S && q.bb[2] > X0 && q.bb[1] < Z0 + S && q.bb[3] > Z0); let t = null;
+    if (hit.length) {
+      const res = Math.min(512, 128 * n), c = document.createElement('canvas'); c.width = c.height = res; const g = c.getContext('2d'), s = res / S;
+      g.fillStyle = '#000'; g.fillRect(0, 0, res, res);
+      for (const q of hit) {g.fillStyle = q.col; g.beginPath(); for (const r of q.p) {for (let m = 0; m < r.length; m += 2) {const x = (r[m] - X0) * s, z = (r[m + 1] - Z0) * s; m ? g.lineTo(x, z) : g.moveTo(x, z);} g.closePath();} g.fill('evenodd');}
+      const px = g.getImageData(0, 0, res, res).data, u8 = new Uint8Array(res * res); for (let m = 0; m < u8.length; m++) u8[m] = px[m * 4];   // 只留一个通道，显存是 RGBA 的四分之一
+      t = new THREE.DataTexture(u8, res, res, THREE.RedFormat); t.needsUpdate = true; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    }
+    cache.set(k, t); if (cache.size > 160) {const [k0, v0] = cache.entries().next().value; v0?.dispose(); cache.delete(k0);}
+    let b = 0; for (const v of cache.values()) if (v) b += v.image.width ** 2; ctx._gz = {n: cache.size, MB: +(b / 1048576).toFixed(1)}; return t;
   };
 }
 // 铺装和收边的那几句（没分类的地块 uGnd = 0，结果和原来一样）
 export function groundGLSL(s) {
-  s.uniforms.uGnd = {value: 0};
+  s.uniforms.uGnd = {value: 0}; s.uniforms.tGZ = {value: null};
+  s.fragmentShader = 'uniform sampler2D tGZ;\n' + s.fragmentShader;
   const rep = (a, b) => {if (!s.fragmentShader.includes(a)) throw Error('groundGLSL：地面着色器里找不到「' + a.slice(0, 40) + '」'); s.fragmentShader = s.fragmentShader.replace(a, b);};
   rep('vec3 c=mix(base,green,max(hill,0.));', `if(uGnd>.5){vec2 f=fwidth(p);float t=smoothstep(.25,.9,max(f.x,f.y)),r=floor(p.y/.6),o=mod(r,2.)*.5,h=pkH(vec2(floor((p.x+o)/1.),r));
   vec3 g=mix(vec3(.545,.525,.48),vec3(.50,.495,.475),smoothstep(.35,.65,broad))*mix(.93+.13*h,1.,t);g=mix(g,g*vec3(.86,.87,.9),step(.86,h)*(1.-t));
-  base=g*(1.-.3*max(pkJ(p.y,.6,.012,f.y),pkJ(p.x+o,1.,.012,f.x)));}
+  float zr=texture2D(tGZ,(vW.xz-uChunk.xy)/uChunk.z).r+(n2(vW.xz*.9)-.5)*.12,zx=smoothstep(.8,.9,zr),zc=smoothstep(.3,.42,zr)*(1.-zx);
+  vec2 q4=floor(p/3.6);float hc=pkH(q4),bl=n2(vW.xz*.35);
+  vec3 cm=mix(vec3(.60,.59,.56),vec3(.555,.55,.53),bl)*(.96+.06*hc)*(1.-.22*max(pkJ(p.x,3.6,.01,f.x),pkJ(p.y,3.6,.01,f.y))*(1.-t));
+  vec3 pv=mix(g*(1.-.3*max(pkJ(p.y,.6,.012,f.y),pkJ(p.x+o,1.,.012,f.x))),cm,zc);base=mix(pv,base,zx);}
  vec3 c=mix(base,green,max(hill,0.));`);
   // 草边：贴图里草地边上一圈 0.35 米只有 0.4（city.js lawnIn），满值的才是草，两条边都切成一个屏幕像素宽的硬边；远处（一个像素盖住好几格）退回原来的软边
   if (!/[?&]oldcurb\b/.test(location.search)) rep('s1=mix(o1,s1,pkM);s2.r=mix(o2,s2.r,pkM);}', `s1=mix(o1,s1,pkM);s2.r=mix(o2,s2.r,pkM);}
@@ -59,6 +87,7 @@ function scatter(ctx, P) {
     const d = P.get(k), [i, j] = k.split('_').map(Number), x0 = i * CH, z0 = j * CH, A = [], B = [], out = [];
     const add = (L, polys) => {for (const p of polys || []) for (const r of p) if (r.length > 2) L.push(r);};
     add(A, d.lawn); for (const g of ['park', 'grass']) add(A, d.green?.[g]); add(B, d.car); add(B, d.side); add(B, d.foot); add(B, (d.water || []).map(w => [w[1]])); add(B, (d.b || []).map(b => [b.p || b[0]]));
+    for (const pl of ctx.plazas || []) if (pl.bb[2] > x0 && pl.bb[0] < x0 + CH && pl.bb[3] > z0 && pl.bb[1] < z0 + CH) add(B, [pl.rings]);   // 地标自己的广场、操场、码头上不长
     const xs = (L, z) => {const o = []; for (const r of L) for (let n = 0, m = r.length - 1; n < r.length; m = n++) {const a = r[m], b = r[n]; if ((a[1] > z) !== (b[1] > z)) o.push(a[0] + (z - a[1]) / (b[1] - a[1]) * (b[0] - a[0]));} return o;};
     const inside = (L, x, z) => {let k = 0; for (const v of xs(L, z)) if (v < x) k++; return k & 1;};
     const tree = d.t || [], nearTree = (x, z, r) => tree.some(t => (t[0] - x) ** 2 + (t[1] - z) ** 2 < r * r);

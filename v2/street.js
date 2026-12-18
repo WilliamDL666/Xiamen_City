@@ -1,17 +1,18 @@
-import {freePix} from './freepix.js?v=981';
-import {linkTraffic} from './road_links.js?v=981';
-import {streetRhythm} from './street_rhythm.js?v=981';
+import {freePix} from './freepix.js?v=982';
+import {linkTraffic} from './road_links.js?v=982';
+import {deckLanes, deckY, laneEndY} from './deck_traffic.js?v=982';
+import {streetRhythm} from './street_rhythm.js?v=982';
 // 街景：人行道抬高 + 路缘石、树池、街具、红绿灯、公交站（真实站名）、路边停车、车流、行人
-import {sharedFaces,crowdShader,distantWalker} from './street_twin.js?v=981';
-import {newWalk,walkShader,walkDepth,walkAttributes,addPhone} from './street_walk.js?v=981';   // 路人走路动作（生图建模 12-18），?oldwalk 看原来的
-import {makeCrowd} from './street_crowd.js?v=981';
-import {pedestrianImpacts} from './pedestrian_impact.js?v=981';
-import {streetPeople} from './street_people.js?v=981';
-import {refinedStreet,graniteCurb} from './street_finish.js?v=981';
+import {sharedFaces,crowdShader,distantWalker} from './street_twin.js?v=982';
+import {newWalk,walkShader,walkDepth,walkAttributes,addPhone} from './street_walk.js?v=982';   // 路人走路动作（生图建模 12-18），?oldwalk 看原来的
+import {makeCrowd} from './street_crowd.js?v=982';
+import {pedestrianImpacts} from './pedestrian_impact.js?v=982';
+import {streetPeople} from './street_people.js?v=982';
+import {refinedStreet,graniteCurb} from './street_finish.js?v=982';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=981';
-import {makeLooks} from './looks.js?v=981';
-import {ENTRANCES} from './entrances.js?v=981';
+import {makeToy} from './toy.js?v=982';
+import {makeLooks} from './looks.js?v=982';
+import {ENTRANCES} from './entrances.js?v=982';
 
 export async function makeStreet(ctx, onp) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL} = ctx;
@@ -199,7 +200,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   const CARG = {};
   for (const n of new Set(CARN)) {const [k, col] = CDEF[n]; const g = mergeGeometries(TOYS.bake(TOYS.vehicle(k, col))); CARG[n] = {g, mat: carMat};}
   // 生图建模（汽车第二批）：街上车流换成 assets/cars 的街车模型（street_cars.js：每款近 / 远两档实例化、BRT 高架、观光车、共享单车）；模型读好之前先用上面的玩具车
-  const SCAR = (await import('./street_cars.js?v=981')).makeStreetCars(ctx, {ST, ground});
+  const SCAR = (await import('./street_cars.js?v=982')).makeStreetCars(ctx, {ST, ground});
   Object.assign(CLEN, SCAR.CLEN);
   onp?.(.3);
   // 路边停车（每块近景）
@@ -219,20 +220,23 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   // 车流：车道线首尾相接成网；只在镜头附近放车
   linkTraffic(ST.lanes);
   ctx.zhonggu?.connect(ST.lanes);
-  const LN = ST.lanes.map(l => {const p = l.p, L = [0]; for (let k = 1; k < p.length; k++) L.push(L[k - 1] + Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1])); return {p, L, len: L[L.length - 1], v: l.v, tunnel:l.tunnel, cars: []};});
+  const mkL = l => {const p = l.p, L = [0]; for (let k = 1; k < p.length; k++) L.push(L[k - 1] + Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1])); return {p, L, len: L[L.length - 1], v: l.v, tunnel:l.tunnel, deck: l.deck, cars: []};}, LN = ST.lanes.map(mkL), LA = LN.concat(deckLanes(ctx, ground).map(mkL));   // 地编 12-18：LA 多了高架主线车道（deck_traffic.js，同一批车），路人只看地面的 LN
   const startH = new Map();
   const hk = (x, z) => Math.round(x / 8) + ',' + Math.round(z / 8);
-  LN.forEach((l, i) => {const [x, z] = l.p[0]; const k = hk(x, z); if (!startH.has(k)) startH.set(k, []); startH.get(k).push(i);});
+  LA.forEach((l, i) => {const [x, z] = l.p[0]; const k = hk(x, z); if (!startH.has(k)) startH.set(k, []); startH.get(k).push(i);});
   function nextLane(l,car) {
     const [x, z] = l.p[l.p.length - 1], c = [];
     const [px, pz] = l.p[l.p.length - 2] || l.p[0];
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
       const lst = startH.get((Math.round(x / 8) + a) + ',' + (Math.round(z / 8) + b)); if (!lst) continue;
-      for (const i of lst) {const q = LN[i]; if (q === l) continue; const [sx, sz] = q.p[0]; if (Math.hypot(sx - x, sz - z) > 9) continue;
+      for (const i of lst) {const q = LA[i]; if (q === l) continue; const [sx, sz] = q.p[0]; if (Math.hypot(sx - x, sz - z) > 9) continue;
         // 别掉头：新车道方向和来的方向夹角 < 120°
         const [nx, nz] = q.p[Math.min(2, q.p.length - 1)], d1x = x - px, d1z = z - pz, d2x = nx - sx, d2z = nz - sz;
-        if ((d1x * d2x + d1z * d2z) / ((Math.hypot(d1x, d1z) * Math.hypot(d2x, d2z)) || 1) < -.5) continue; c.push(q);}
+        if ((d1x * d2x + d1z * d2z) / ((Math.hypot(d1x, d1z) * Math.hypot(d2x, d2z)) || 1) < -.5) continue;
+        if ((l.deck || q.deck) && Math.abs(laneEndY(q, ground, 0) - laneEndY(l, ground, 1)) > 1.5) continue;   // 地编 12-18：桥上桥下不互接
+        c.push(q);}
     }
+    if (l.deck) {const nb = c.filter(q => Math.hypot(q.p[0][0] - x, q.p[0][1] - z) < 2.5); if (nb.length) c.splice(0, c.length, ...nb);}   // 桥上顺着本车道往下接，不在接缝处横跨几条道
     if(!flow.old){
       const free=c.filter(q=>q.len>1 && SCAR.keep(car,q) && !q.cars.some(v=>v.s<7));
       if(free.length){
@@ -257,12 +261,16 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   ctx.onTod.push(t => {heads.visible = tails.visible = t.night > .3;});
   const cars = []; ctx.traffic = {cars, CLEN};   // CLEN 直接给（上面 setTimeout 那句在 await 之后会先跑，那时 ctx.traffic 还没有） ctx.peds = null;
   const posAt = (l, s) => {let k = 0, lo = 0, hi = l.L.length - 1; while (lo < hi) {const m = (lo + hi + 1) >> 1; if (l.L[m] <= s) lo = m; else hi = m - 1;} k = Math.min(lo, l.p.length - 2); const t = (s - l.L[k]) / ((l.L[k + 1] - l.L[k]) || 1); const a = l.p[k], b = l.p[k + 1]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, Math.atan2(b[0] - a[0], b[1] - a[1])];};
+  const DL = LA.filter(l => l.deck);
   function spawn(fx, fz, R) {
+    let nd = 0; for (const c of cars) if (c.l.deck) nd++; const full = nd >= cars.length * .35;   // 桥上最多占三成五，地面别空
+    const dn = full ? [] : DL.filter(l => {const q = l.p[l.p.length >> 1]; return Math.hypot(q[0] - fx, q[1] - fz) < R;});   // 地编 12-18：镜头附近有高架，放车时三成先挑桥上的车道（车总数不变）
     for (let tries = 0; tries < 20; tries++) {
-      const l = LN[Math.floor(Math.random() * LN.length)];
+      const l = dn.length && Math.random() < .3 ? dn[Math.floor(Math.random() * dn.length)] : LA[Math.floor(Math.random() * LA.length)];
+      if (full && l.deck) continue;
       const s = Math.random() * l.len, [x, z] = posAt(l, s);
       const d = Math.hypot(x - fx, z - fz);
-      if (d > R || d < 40 || !flow.allow(x,z,true)) continue;
+      if (d > R || d < 40 || !flow.allow(x,z,true,l.deck?deckY(l,s):undefined)) continue;
       // 玩法设计 12-03（用户：「道路太小，车堵住」）：路口附近（车道两头 15 米）不放车；窄路（限速 7 m/s 以下的小路，占一半车道）只放三成
       if (s < 15 || s > l.len - 15) continue;
       if (l.v <= 7 && Math.random() > .35) continue;
@@ -290,7 +298,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
     for (const c of cars) {
       // 跟车：同车道前面 10 米内有车就减速
       let gap = 1e9; for (const o of c.l.cars) if (o !== c && o.s > c.s) gap = Math.min(gap, o.s - c.s - ((CLEN[o.t] || 3.3) + (CLEN[c.t] || 3.3)) / 2 + 3.3);   // 按车长算车距（公交 12 米）
-      {const D = ctx.drive; if (D && (D.S.on || D.parked)) {const dx = D.S.x - c.x, dz = D.S.z - c.z, fw = dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw), sd = Math.abs(dx * Math.cos(c.yaw) - dz * Math.sin(c.yaw)); if (fw > 0 && fw < 16 && sd < 2.4) gap = Math.min(gap, fw - 3);}}   // 玩家的车挡在前面：跟着停
+      {const D = ctx.drive; if (D && (D.S.on || D.parked)) {const dx = D.S.x - c.x, dz = D.S.z - c.z, fw = dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw), sd = Math.abs(dx * Math.cos(c.yaw) - dz * Math.sin(c.yaw)); if (fw > 0 && fw < 16 && sd < 2.4 && Math.abs((D.S.y || 0) - (c.y ?? D.S.y ?? 0)) < 3) gap = Math.min(gap, fw - 3);}}   // 玩家的车挡在前面：跟着停
       if(!flow.old&&c.l.len-c.s<Math.max(18,c.v*2)){
         if(!c.exit||c.exit.cars.some(b=>b.s<6)){
           if(!c.retry||c.retry<=0){c.exit=nextLane(c.l,c);c.retry=.57;}
@@ -298,7 +306,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
         }
         if(!c.exit||c.exit.cars.some(b=>b.s<6))gap=Math.min(gap,c.l.len-c.s+5);
       }
-      if(!flow.old&&ctx.peds){
+      if(!flow.old&&ctx.peds&&!c.l.deck){
         const ux=Math.sin(c.yaw),uz=Math.cos(c.yaw);
         for(const p of walkingAcross){
           if(!p.p.cross||p.atCurb||Math.abs(p.x-c.x)>23||Math.abs(p.z-c.z)>23)continue;
@@ -308,7 +316,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
       }
       const target = gap < 9 ? 0 : gap < 20 ? c.l.v * .4 : c.l.v * (c.vm || (c.vm = rr(.75, 1.05)));
       c.v += (target - c.v) * Math.min(1, dt * (target < c.v ? 4 : 1));
-      if (impacts.avoidTraffic(c,CLEN[c.t]||3.3)) c.v=0;
+      if (!c.l.deck && impacts.avoidTraffic(c,CLEN[c.t]||3.3)) c.v=0;
       c.s += c.v * dt;
       // 玩法设计 12-03：堵着不动超过 10 秒、又离玩家 12 米以外（不会在眼前凭空消失）→ 收掉，空出来的名额在别处重新放一辆
       c.stuck = c.v < .3 ? (c.stuck || 0) + dt : 0;
@@ -336,7 +344,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
       let da = a - c.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); c.yaw += da * Math.min(1, dt * 6);
       c.x = x; c.z = z;
       if(ctx.cityRace?.closed(x,z))continue;
-      const y = c.y = (c.l.tunnel?ctx.zhonggu.locate(x,z)?.y:null)??(z< -7960?ctx.gaoqiRoads?.surface(x,z):null)??ground(x,z);
+      const y = c.y = c.l.deck ? (q => ctx.deckYAt?.(x, z, q) ?? q)(deckY(c.l, Math.max(0, Math.min(c.s, c.l.len)))) : (c.l.tunnel?ctx.zhonggu.locate(x,z)?.y:null)??(z< -7960?ctx.gaoqiRoads?.surface(x,z):null)??ground(x,z);
       mm.compose(pv.set(x, y, z), q4.setFromEuler(e3.set(0, c.yaw, 0)), one);
       if (SCAR.has(c.t)) {SCAR.put(c, x, y, z); continue;}   // 新街车模型自己带车灯（夜里亮），不用下面的灯块
       carMesh[c.t].setMatrixAt(cnt[c.t]++, mm);

@@ -4,10 +4,10 @@
 // 场地外观在 seaworld_quay，转盘与球舱在 ferris_tides。
 // 对外：ctx.places.seaworld = {center, entrance, ferris: {hub, axis, R, n, platform, ticket, queue, exit}, fountain, marina: {pier, berths}, shops, benches, spots}
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=981';
+import {makeFolk} from './toyfolk.js?v=982';
 
-import {promenade} from './seaworld_quay.js?v=981';
-import {classicBay} from './bay_fittings.js?v=981';
+import {promenade} from './seaworld_quay.js?v=982';
+import {classicBay} from './bay_fittings.js?v=982';
 const O = [-1990, -5240], SD = [.16, -.987];
 const FERRIS = {s: -42, t: -2, H: 45, R: 40, n: classicBay?36:32};
 

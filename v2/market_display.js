@@ -1,8 +1,8 @@
 // 开禾路、营平路、古营路的路边摊。摊头均朝街，矩阵只旋转、不镜像。
 import * as T from 'three';
-import {masonry} from './coast_batch.js?v=981';
-import {prints} from './local_prints.js?v=981';
-import {stock} from './market_stock.js?v=981';
+import {masonry} from './coast_batch.js?v=982';
+import {prints} from './local_prints.js?v=982';
+import {stock} from './market_stock.js?v=982';
 
 const white='#fff1d8',iron='#364654',al='#c0c8bf',wood='#b46b3a';
 const plan={
