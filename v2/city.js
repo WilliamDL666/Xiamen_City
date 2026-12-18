@@ -598,19 +598,21 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     freePix(t1, '地块地面'); freePix(t2, '地块地面');
     return [t1, t2];
   }
-  function terrainGeo(i, j, n) {
+  function terrainGeo(i, j, n) {const it = terrainGeoGen(i, j, n); let r; while (!(r = it.next()).done); return r.value;}
+  // 地编 12-18（总策划：地形高清那一下几十毫秒）：慢的是逐点取地面高度（贴图是画布在显卡上画，只占 1 毫秒），所以每算 256 个点停一下，可以分几帧算完
+  function* terrainGeoGen(i, j, n) {
     if (ctx.refine?.fine(i, j, CH)) n *= 2;
     const g = new THREE.PlaneGeometry(CH, CH, n, n);
     g.rotateX(-Math.PI / 2);
     g.translate(i * CH + CH / 2, 0, j * CH + CH / 2);
     const p = g.attributes.position;
-    for (let k = 0; k < p.count; k++) {const x = p.getX(k), z = p.getZ(k); let y = ground(x, z); if (ctx.groundCap) {const c = ctx.groundCap(x, z); if (c !== null && y > c) y = c;} p.setY(k, y);}   // 室内（商场）里地形不许冒出地板
+    for (let k = 0; k < p.count; k++) {if ((k & 255) === 255) yield; const x = p.getX(k), z = p.getZ(k); let y = ground(x, z); if (ctx.groundCap) {const c = ctx.groundCap(x, z); if (c !== null && y > c) y = c;} p.setY(k, y);}   // 室内（商场）里地形不许冒出地板
     // 北界图块的边缘与岛北地面齐缝，避免原地形和新地面叠画。
     if(ctx.north&&j===-32)for(let k=0;k<p.count;k++)if(p.getZ(k)<-7960){p.setZ(k,-7960);p.setY(k,ground(p.getX(k),-7960));}
-    rampSand(p,ground,n,CH/n);
+    yield; rampSand(p,ground,n,CH/n); yield;
     if(W.lmk?.shapowei&&n>=32&&i>=-5&&i<=-3&&j>=0&&j<=1)recessBank(p,W.lmk.shapowei.ring);
-    if(ctx.refine)for(let k=0;k<p.count;k++){const y=ctx.refine.sink(p.getX(k),p.getZ(k));if(y!==null)p.setY(k,Math.min(y,p.getY(k)));}
-    g.computeVertexNormals();
+    if(ctx.refine)for(let k=0;k<p.count;k++){if ((k & 511) === 511) yield; const y=ctx.refine.sink(p.getX(k),p.getZ(k));if(y!==null)p.setY(k,Math.min(y,p.getY(k)));}
+    yield; g.computeVertexNormals();
     // 水下的陡壁不应压黑岸线。只修正向海边缘的法线，陆地坡面照常受光。
     const normal=g.attributes.normal;
     for(let k=0;k<p.count;k++)if(p.getY(k)===Math.fround(-.171))normal.setXYZ(k,0,1,0);
@@ -1443,12 +1445,17 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     await Promise.all(Array.from({length: 6}, async () => {while (k < list.length) {const c = list[k++]; await fetchChunk(c); setBld(c, Math.hypot(c.cx - x, c.cz - z) < NEARB ? 2 : 1); onp?.(++done / list.length, done, list.length);}}));
   }
   // 地形 LOD：近处 512 像素地块贴图 + 细网格，远处 64 像素 + 粗网格
-  function setTerrain(c, lod) {
-    if (c.lod === lod) return;
-    if (c.terrain) {scene.remove(c.terrain); c.terrain.geometry.dispose(); c.terrain.material.dispose(); c.tex?.forEach(t => t.dispose());}
+  // ms：这一次最多算几毫秒，没算完返回 false，下次接着算（旧地形一直留着，算完再换）
+  function setTerrain(c, lod, ms = Infinity) {
+    if (c.lod === lod) {c.tgen = null; return true;}
     const res = lod === 2 ? 1024 : lod === 1 ? 256 : 64, n = lod === 2 ? 64 : lod === 1 ? 32 : 16;
+    if (c.tgen?.lod !== lod) c.tgen = {lod, it: terrainGeoGen(c.i, c.j, n)};
+    const t0 = performance.now(); let r;
+    while (!(r = c.tgen.it.next()).done) if (performance.now() - t0 > ms) return false;
+    c.tgen = null;
+    if (c.terrain) {scene.remove(c.terrain); c.terrain.geometry.dispose(); c.terrain.material.dispose(); c.tex?.forEach(t => t.dispose());}
     c.tex = drawSplat(c, res);
-    const m = new THREE.Mesh(terrainGeo(c.i, c.j, n), terrainMat(c.tex[0], c.tex[1], c.i, c.j));
+    const m = new THREE.Mesh(r.value, terrainMat(c.tex[0], c.tex[1], c.i, c.j));
     m.receiveShadow = true;
     scene.add(m);
     c.terrain = m; c.lod = lod;
@@ -1476,6 +1483,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   // 地编 12-18（总策划：移动时卡，进新地块建块一帧几十毫秒）：建块的活先排队，每帧最多做 4 毫秒（至少做一件），近的、缺地形缺楼的先做；
   //   脚下和镜头前 150 米的块当帧做完（不会走到空地上）；按走的方向提前 2 秒的位置一起算远近，前面的先建。强制刷新（跳点、读档）照旧一次做完。?oldbuild 退回
   const OLDSHADOW = /[?&]oldshadow\b/.test(location.search), OLDBUILD = /[?&]oldbuild\b/.test(location.search), JOBS = new Map(), MV = {x: NaN, z: NaN, vx: 0, vz: 0};
+  const OLDTERR = /[?&]oldterrain\b/.test(location.search);
   let FORCE = false, URG = [], BG = 0, BGdone = -1;   // BG：远处合块的成员有变动就加一，没变不重算合块（原来每次都整城对一遍签名，空跑约 5 毫秒）
   const job = (key, c, cls, fn) => {if (OLDBUILD || FORCE || cls === 0) {JOBS.delete(key); const t0 = performance.now(); fn(); prof(key[0] + '!', t0); return;} JOBS.set(key, {c, cls, fn});};
   const dropJobs = c => {const k = c.i + '_' + c.j; for (const t of 'btdr') JOBS.delete(t + k);};
@@ -1528,7 +1536,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       const dd = Math.min(d, dc); c.qd = dd;
       if (!c.d) {if ((dd < R0 || (dd < R1 && nX < XMAX)) && inflight < 6 && !c.loading) {if (dd >= R0) nX++; fetchChunk(c);} continue;}
       if (dd > U1 || (dd > U0 && nX >= XMAX)) {          // 卸掉（远圈满了的、超出远圈的）
-        if (c.terrain) {scene.remove(c.terrain); c.terrain.geometry.dispose(); c.terrain.material.dispose(); c.tex?.forEach(t => t.dispose()); c.terrain = null; c.lod = -1;}
+        c.tgen = null; if (c.terrain) {scene.remove(c.terrain); c.terrain.geometry.dispose(); c.terrain.material.dispose(); c.tex?.forEach(t => t.dispose()); c.terrain = null; c.lod = -1;}
         dropJobs(c); if (c.farB || c.ftree) BG++; c.farB = false; c.ftree = false; setBld(c, 0); setDetail(c, false); setTrees(c, 0); continue;
       }
       if (dd >= R0) nX++;
@@ -1542,7 +1550,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
         const bl = dd < NEARB + hc * .4 ? 2 : 1, md = RB.ready && !airborne && h < 420 && dd < MDLR + hc * .3;
         if ((c.bldLod !== bl || !!c.mdl !== (md && bl === 2)) && (bb > 0 || c.bldLod === 0)) {job('b' + ck, c, ug ? 0 : c.bldLod === 0 ? 1 : 2, () => {if (!c.farB && c.d) setBld(c, bl, md);}); bb--;}
         const lod = dd < 300 + hc * .3 ? 2 : dd < 1100 + hc ? 1 : 0;
-        if (c.lod !== lod && (budget > 0 || c.lod < 0)) {job('t' + ck, c, ug ? 0 : c.lod < 0 ? 1 : 2, () => {if (!c.farB && c.d) setTerrain(c, lod);}); budget--;}
+        if (c.lod !== lod && (budget > 0 || c.lod < 0)) {const cls = ug && (c.lod < 0 || OLDTERR) ? 0 : ug || c.lod < 0 ? 1 : 2, fn = () => {if (!c.farB && c.d && !setTerrain(c, lod, cls === 0 || FORCE || OLDBUILD || OLDTERR ? Infinity : 3)) job('t' + ck, c, cls, fn);}; job('t' + ck, c, cls, fn); budget--;}   // 不急的地形分几帧算；脚下已经有地形、只是换高清的也不急（排最前，分帧算）。?oldterrain 一次算完
       }
       {const on = !airborne && h < 350 && dd < 420 + h * .3; if (!on || OLDBUILD) {JOBS.delete('d' + ck); setDetail(c, on);} else if (!c.near) job('d' + ck, c, ug ? 0 : 1, () => {if (c.d) setDetail(c, true);});}
       const tm = !airborne && dd < 200 + Math.min(h, 150) * .4 ? 2 : dd < 1000 + Math.min(h, 1500) * .3 ? 1 : 0;   // 近处细模树很重（几千面一棵），高空时只在脚下一小圈
@@ -1559,7 +1567,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   }
   // 远处：4×4 块合成一个大块（楼、地形各几次绘制），代替每块单独画
   const OLDC = /[?&]oldcity/.test(location.search), BLK = 4, FARB = OLDC ? 2200 : (+QS.get('farb') || 900), blocks = new Map();   /* 地编 降面数（2026-11-30）：细模楼 1300 → 800 米、远处合块 1300 → 900 米（半空俯瞰对比看不出差别；?nearb= / ?farb= 可调，?oldcity 回到最早的样子） */   /* ?oldcity：改前的样子（对比用） */   // 地编 降绘制（2026-11-30）：原 2200。1100 米外的地形本来就是 64 像素 + 粗网格、1300 米外的楼本来就是简模，和大块里的一样，往里收画面不变
-  function dropTerrain(c) {if (c.terrain) {scene.remove(c.terrain); c.terrain.geometry.dispose(); c.terrain.material.dispose(); c.tex?.forEach(t => t.dispose()); c.terrain = null; c.lod = -1;}}
+  function dropTerrain(c) {c.tgen = null; if (c.terrain) {scene.remove(c.terrain); c.terrain.geometry.dispose(); c.terrain.material.dispose(); c.tex?.forEach(t => t.dispose()); c.terrain = null; c.lod = -1;}}
   function disposeBlock(b) {for (const m of b.meshes) {scene.remove(m); m.geometry.dispose(); if (m.userData.own) {m.material.dispose();}} b.tex?.forEach(t => t.dispose()); b.meshes = [];}
   function updateBlocks(budget) {
     let more = false; const want = new Map();
@@ -1605,7 +1613,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     }
     return more;
   }
-  function refreshPlazas() {for (const c of chunks) {if (!c.d || !c.terrain) continue; const l = c.lod; c.lod = -9; setTerrain(c, Math.max(0, l));}}
+  function refreshPlazas() {for (const c of chunks) {if (!c.d || !c.terrain) continue; const l = c.lod; c.lod = -9; c.tgen = null; setTerrain(c, Math.max(0, l));}}
   // 夜里的灯光图：全城 0.5 像素/米，路灯一圈暖光、店面一条光带、地标登记的灯
   function buildLightmap(ST) {
     const [X0, Z0, X1, Z1] = W.bounds, S = .25, w = Math.ceil((X1 - X0) * S), h = Math.ceil((Z1 - Z0) * S);
