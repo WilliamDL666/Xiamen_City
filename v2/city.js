@@ -1368,6 +1368,9 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     return 0;
   }
   WETT.at = wetAt;
+  // 地编 12-18 新路铺全城：压着盲道的旧树、旧杂物挪到设施带（tools/v2/qa_tactile.mjs --fix 算的，v2/data/refine/moves.json 按地块分）；?oldpath 不挪
+  const MOVES = /[?&]oldpath\b/.test(location.search) ? Promise.resolve(null) : fetch('data/refine/moves.json?v=991').then(r => r.ok ? r.json() : null).catch(() => null);
+  const moveIn = (arr, l) => {if (!arr || !l) return 0; let n = 0; for (const [x0, z0, x1, z1] of l) for (const t of arr) if (Math.abs(t[0] - x0) < .06 && Math.abs(t[1] - z0) < .06) {t[0] = x1; t[1] = z1; n++; break;} return n;};
   let inflight = 0;
   async function fetchChunk(c) {
     if (c.d) return c.d;
@@ -1378,6 +1381,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       {const q = ctx.gnd && await ctx.gnd.load(c.i, c.j); if (q) {d.lawn = q.g; d.t = (d.t || []).concat(q.t); ctx.gnd.plant(c.i, c.j, d);}}   // 空地里该铺草的（ground_fill.js）
       ctx.alignRidge?.(d,c.i,c.j);
       if (!WETTREE_OFF && d.t && d.t.length) {const n0 = d.t.length; d.t = d.t.filter(t => !wetAt(t[0], t[1], d)); const k = n0 - d.t.length; if (k) {WETT.n += k; WETT.list.push([c.i, c.j, k]);}}   // 地编 12-18：根落在水里的树不种
+      {const mv = (await MOVES)?.[c.i + '_' + c.j]; if (mv) {moveIn(d.t, mv.t); moveIn(d.fu, mv.fu);}}
       c.d = d;
       d.b.forEach((b, k) => fixBld(b, c.i + '_' + c.j, k));   // 地编 12-11：楼高纠正（city_hfix.js），要在碰撞、体块之前
       if (d.b.some(b => b._del)) d.b = d.b.filter(b => !b._del);

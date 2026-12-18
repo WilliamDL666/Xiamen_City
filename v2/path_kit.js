@@ -138,6 +138,31 @@ export const ROAD = hw => [[-hw, -.1, -hw, .09, 1], [-hw, .09, -hw + .13, .09, 1
   [hw - .13, .03, hw - .13, .09, 1], [hw - .13, .09, hw, .09, 1], [hw, .09, hw, -.1, 1]];
 // 街道：v=0 是路缘石的外沿（朝车道），往外依次是路缘石、设施带、人行道。总宽 4 米，和现在的人行道一样宽
 export const WALK = [[0, -.05, 0, .19, 1], [0, .19, .15, .19, 1], [.15, .17, 1.4, .17, 7, 2], [1.4, .17, 4, .17, 5, 3], [4, .17, 4, -.1, 1]];
+export const WALK0 = WALK.filter((q, i) => i !== 3);
+// 盲道（人行道中间 v 2.5～2.9）离旧树、灯杆、杂物不到 0.6 米的地方：盲道那一段往旁边绕开（地编 12-18，检查脚本 tools/v2/qa_tactile.mjs）
+//   tacShift(P, obs)：obs = [{u, v, r}]（r 是东西半径），在点上记 p.td（盲道中线挪多少米，前后 4 米慢慢挪回）；返回还躲不开的个数
+//   sweepTac(P, y, acc)：人行道那一条按 p.td 拉，花纹的 v 不变（两边收边不动，只把盲道挤过去）；WALK0 是去掉这一条的 WALK
+export const TAC = 2.7, TAC_GAP = .8, TAC_MAX = 1.05;
+export function tacNeed(c, o) {const need = TAC_GAP + o.r; if (Math.abs(o.v - c) >= need - 1e-3) return 0; return o.v >= c ? o.v - need - c : o.v + need - c;}
+export function tacShift(P, obs) {
+  for (const p of P) p.td = 0; if (!obs.length || P.length < 2) return 0; const st = P[1].u - P[0].u, ix = u => Math.max(0, Math.min(P.length - 1, Math.round(u / st))), H = new Map();
+  // 东西前后 1.5 米内：盲道中线挑离原位最近、又躲得开所有东西的位置；再往外 4 米慢慢挪回
+  for (const o of obs) for (let j = ix(o.u - 1.5); j <= ix(o.u + 1.5); j++) (H.get(j) || H.set(j, []).get(j)).push(o);
+  for (const [j, os] of H) {const k = P[j].kr ?? 1, c0 = TAC * k, lo = c0 - TAC_MAX * k, hi = c0 + TAC_MAX * k, cand = [c0, lo, hi];
+    for (const o of os) {const n = TAC_GAP + o.r; cand.push(o.v - n, o.v + n);}
+    let best = null, bv = 1e9; for (const c of cand) {if (c < lo - 1e-6 || c > hi + 1e-6) continue; const viol = os.reduce((a, o) => a + Math.max(0, TAC_GAP + o.r - Math.abs(o.v - c) - 1e-4), 0), sc = viol * 100 + Math.abs(c - c0); if (sc < bv) {bv = sc; best = c;}}
+    P[j].td = best - c0; P[j].tdH = 1;}
+  const hard = [...H.keys()]; for (let j = 0; j < P.length; j++) {if (P[j].tdH) continue; let v = 0; for (const h of hard) {const du = Math.abs(P[j].u - P[h].u); if (du >= 4) continue; const c = P[h].td * (.5 + .5 * Math.cos(Math.PI * du / 4)); if (Math.abs(c) > Math.abs(v)) v = c;} P[j].td = v;}
+  for (const j of hard) delete P[j].tdH;
+  let bad = 0; for (const o of obs) {const i = ix(o.u), k = P[i].kr ?? 1; if (tacNeed(TAC * k + P[i].td, o)) bad++;} return bad;
+}
+export function sweepTac(P, y, acc) {
+  for (const seg of [0, 1]) {const base = acc.pos.length / 3;
+    P.forEach((p, i) => {const k = p.kr ?? 1, m = TAC + (p.td || 0) / k;
+      for (const [v, t] of seg ? [[m, TAC], [4, 4]] : [[1.4, 1.4], [m, TAC]]) {const w = v * k, x = p.x + p.nx * w, z = p.z + p.nz * w; acc.pos.push(x, y(x, z) + .17, z); acc.nrm.push(0, 1, 0); acc.puv.push(p.u, t); acc.part.push(5); (acc.fa ||= []).push(p.f ?? 1);}
+      if (i) {const q = base + i * 2; acc.ix.push(q - 2, q - 1, q, q - 1, q + 1, q);}});}
+  return acc;
+}
 // 种植带：中间留口的地方不拉
 export const BED = (a, b, h = .27, y = .16) => [[a, y, a, h, 1], [a, h, a + .12, h, 1], [a + .12, h, a + .12, h - .06, 1], [a + .12, h - .06, b - .12, h - .06, 8], [b - .12, h - .06, b - .12, h, 1], [b - .12, h, b, h, 1], [b, h, b, y, 1]];
 // 海边：压顶石（栏杆立在上面）→ 5 米石板带 → 矮路缘

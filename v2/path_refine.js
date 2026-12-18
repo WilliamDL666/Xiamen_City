@@ -9,6 +9,7 @@ import {groundFill} from './ground_fill.js?v=991';
 const FADE = 6, WALK_W = 4, FLAT = 6.3, SLOPE = .75;   // 人行道 4 米 + 绿篱 1.3 米 + 1 米过渡是平的，再往外山坡按 37° 草坡起
 const rng = s => () => (s = s * 16807 % 2147483647) / 2147483647, {min, max, abs, floor, round, sin, cos, hypot, PI} = Math;
 const mark = (P, a = 1, b = 1) => {const U = P[P.length - 1].u; for (const p of P) p.f = min(1, a ? p.u / FADE : 1, b ? (U - p.u) / FADE : 1); return P;};   // 两头收口；全城那批切成段的，段和段接着的那头不收
+const TR_R = .25, LAMP_R = .15, FU_R = .3;   // 盲道躲东西时当它们多粗（qa_tactile.mjs 用同一套）
 const acc0 = () => ({pos: [], nrm: [], puv: [], part: [], fa: [], ix: []}), runs = (P, ok) => {const out = []; let r = null; P.forEach((p, i) => {if (ok(p, i)) {if (!r) out.push(r = []); r.push(p);} else r = null;}); return out.filter(q => q.length > 2);};
 
 // ---------- 量好的线变成能查的：离哪条路缘多远、地面削到多平 ----------
@@ -76,14 +77,17 @@ export function* streetSteps(E, L) {
   const thin = P => L.D.auto && P.length > 3 ? P.filter((p, i) => i % 2 === 0 || i === P.length - 1) : P, sweep = (P, prof, y, acc) => PK.sweep(thin(P), prof, y, acc), BEDA = L.D.auto ? PK.BED(.3, 1.32).map((q, i) => i === 3 ? [...q.slice(0, 5), 2] : q) : PK.BED(.3, 1.32);
   const {THREE, ctx, ground, ink} = E, T = tools(E, L, 4242 + seedOf(L.D)), {R, MD, put, keep} = T, D = L.D, acc = acc0(), accR = acc0(), accF = acc0(), greens = [], covers = [], blooms = [], trees = [], tufts = [], flowers = [];
   // 全城那批：旧行道树、旧路边杂物都留着（远处、近处是同一批，不会走近了才换），不再种新树；人行道中间的旧树补一个方树池，新的小件躲开它们
-  if (D.auto) {const o = oldStuff(ctx, L); D.keep = [...(D.keep0 ||= D.keep), ...o.fu]; T.old = o.trees;}
+  if (D.auto) {const o = oldStuff(ctx, L); D.keep = [...(D.keep0 ||= D.keep), ...o.fu]; T.old = o.trees; T.fu = o.fu;}
   for (const r of L.roads) sweep(r.P, [[-r.w / 2 - .02, .016, r.w / 2 + .02, .016, 4, 6]], ground, accR);
   // 步行线在哪几处横穿绿带、绿篱：那里断开
   const gap = s => {const bed = new Uint8Array(s.P.length), hedge = new Uint8Array(s.P.length), q = {}; for (const p of D.peds) {let a = null; for (let i = 1; i < p.p.length; i++) {const [x0, z0] = p.p[i - 1], [x1, z1] = p.p[i], n = max(1, round(hypot(x1 - x0, z1 - z0) * 2)); for (let k = 0; k <= n; k++) {const r = s.find(x0 + (x1 - x0) * k / n, z0 + (z1 - z0) * k / n, q); if (!r) {a = null; continue;} if (a && abs(r.v - a[0]) > .45 * abs(r.u - a[1]) + .02) for (const [m, lo, hi] of [[bed, -.5, 1.8], [hedge, 3.6, 7]]) if (r.v > lo && r.v < hi) for (let j = max(0, r.i - 2); j <= min(m.length - 1, r.i + 2); j++) m[j] = 1; a = [r.v, r.u];}}}
     s.P.forEach((p, i) => {for (const [m, v] of [[bed, .8], [hedge, 5]]) if (keep(p.x + p.nx * v, p.z + p.nz * v) || p.u < s.fa + 1 || p.u > s.U - s.fb - 1) m[i] = 1;}); return {bed, hedge};};
   for (const [si, s] of L.sides.entries()) {
     const {P, U} = s, G = gap(s), seed = 11 + si * 36, q0 = {};
-    sweep(P, PK.WALK, ground, acc); for (const i of [s.fa > 0 ? 4 : -1, s.fb > 0 ? P.length - 7 : -1]) if (i >= 0) sweep(P.slice(i, i + 3), [[2.4, .176, 3, .176, 6]], ground, acc);
+    // 全城那批：盲道离旧树、灯杆、杂物不到 0.6 米的那一段绕开（能挪的旧东西 refine_auto 已挪到设施带，见 city.js 的 moves）
+    if (D.auto) {const ob = [], add = (x, z, r) => {const q = s.find(x, z, {}); if (q && q.d < 8 && q.u > 0 && q.u < U) ob.push({u: q.u, v: q.v, r});}; for (const t of T.old) add(t[0], t[1], TR_R); for (const l of D.lamps) add(l[0], l[1], LAMP_R); for (const f of T.fu) add(f[1], f[2], FU_R);
+      PK.tacShift(P, ob); sweep(P, PK.WALK0, ground, acc); PK.sweepTac(thin(P), ground, acc);} else sweep(P, PK.WALK, ground, acc);
+    for (const i of [s.fa > 0 ? 4 : -1, s.fb > 0 ? P.length - 7 : -1]) if (i >= 0) sweep(P.slice(i, i + 3), [[2.4, .176, 3, .176, 6]], ground, acc);
     // 设施带：灯杆和街具站在留口里，留口之间是连续绿带，每段两棵树（间距约 7 米）
     yield; const lamps = D.lamps.map(l => [s.find(l[0], l[1], {}), l]).filter(([r]) => r && r.d < 3.4).map(([r]) => r.u).sort((a, b) => a - b), ls = lamps.length ? lamps : [U / 2], M = []; for (let u = ls[0]; u > -20; u -= 15.6) M.unshift(u);
     for (let i = 1; i <= ls.length; i++) {const a = ls[i - 1], b = ls[i] ?? a + 31.2, n = max(1, round((b - a) / 15.6)); for (let k = 1; k <= n; k++) M.push(a + (b - a) * k / n);} while (M[M.length - 1] < U) M.push(M[M.length - 1] + 15.6);
