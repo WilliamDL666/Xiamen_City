@@ -17,7 +17,8 @@ async function page(url, fn) {
     ws = new WebSocket(tgt.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
     ws.onmessage = m => {const d = JSON.parse(m.data); if (d.id && wait.has(d.id)) {const w = wait.get(d.id); wait.delete(d.id); d.error ? w.rej(new Error(d.error.message)) : w.res(d.result);}};
     await send('Runtime.enable'); await send('Page.enable'); await send('Page.navigate', {url});
-    return await fn(ev);
+    const r = await fn(ev); if (r && typeof r === 'object') {await send('HeapProfiler.collectGarbage'); await sleep(1500); await send('HeapProfiler.collectGarbage'); r.gc = Math.round((await send('Runtime.getHeapUsage')).usedSize / 1048576);}   // gc：跑完强制回收两次再读，heap 是没回收的读数（含垃圾）
+    return r;
   } finally {try {await send('Browser.close');} catch (e) {} br.kill(); await sleep(1500); try {fs.rmSync(prof, {recursive: true, force: true});} catch (e) {}}
 }
 const ready = async ev => {const t0 = Date.now(); while (Date.now() - t0 < 240000) {await sleep(3000); try {if (await ev('!!(window.__v2&&__v2.ctx&&__v2.ctx.traffic)')) break;} catch (e) {}} await sleep(8000); await ev('window.V=__v2;1');};
@@ -26,7 +27,7 @@ if (OUT === 'gpu') {console.log(await page(base, async ev => {await ready(ev); r
 const res = {}; const med = a => [...a].sort((x, y) => x - y)[a.length >> 1];
 for (let n = 0; n < N; n++) for (const [k, [A, B]] of Object.entries(ROUTES)) {
   try {
-    const r = await page(base, async ev => {await ready(ev); return ev(`(async()=>{const F=await import('/tools/v2/qa_fly.js');F.setup();const r=await F.fly(${JSON.stringify(A)},${JSON.stringify(B)});return {max:r.max,over33:r.over33,over50:r.over50,med:r.med,n:r.n,holes:r.holes,heap:Math.round(performance.memory.usedJSHeapSize/1048576)};})()`);});
+    const r = await page(base, async ev => {await ready(ev); return ev(`(async()=>{const F=await import('/tools/v2/qa_fly.js');F.setup();const r=await F.fly(${JSON.stringify(A)},${JSON.stringify(B)});return {max:r.max,over33:r.over33,over50:r.over50,med:r.med,n:r.n,holes:r.holes,heap:Math.round(performance.memory.usedJSHeapSize/1048576),path:__v2.ctx.pathProf&&+((__v2.ctx.pathProf.sum||0)/(__v2.ctx.pathProf.fr||1)).toFixed(2)};})()`);});
     (res[k] = res[k] || []).push(r); console.log(k, n + 1, JSON.stringify(r));
   } catch (e) {console.log(k, n + 1, '出错', e.message.slice(0, 200));}
   fs.writeFileSync(OUT, JSON.stringify(res, null, 1));

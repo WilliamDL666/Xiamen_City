@@ -1504,6 +1504,8 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       for (const m of c.near) scene.add(m);
     } else {for (const m of c.near) {scene.remove(m); if (m.isInstancedMesh) m.dispose(); else m.geometry.dispose();} c.near = null;}
   }
+  // 新路铺全城（path_refine.js 边走边建）：新量好的一段压着已经建好的近景细节，扔掉让它照常排队重建，旧人行道、旧路缘石才会按新路让开
+  function redetail(x0, z0, x1, z1) {let n = 0; for (const c of chunks) if (c.near && c.cx + CH / 2 > x0 && c.cx - CH / 2 < x1 && c.cz + CH / 2 > z0 && c.cz - CH / 2 < z1) {setDetail(c, false); n++;} return n;}
   function setTrees(c, mode) {   // 0 无，1 远处简模，2 近处细模
     if (c.treeMode === mode) return;
     if (c.trees) for (const m of c.trees) {scene.remove(m); m.dispose();}
@@ -1667,5 +1669,5 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     const t = ctex(c, false, true); t.flipY = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
     freePix(t, '夜灯光图'); U.tLight.value = t; U.uLB.value.set(X0, Z0, X1 - X0, Z1 - Z0);
   }
-  return {RB, blocks, treeBlocks, buildLightmap, loadAround, fetchChunk, CK, update, refreshPlazas, chunks, MATS, SHOP, wallMat, facade, roofTile, roofFlat, buildBuildings, hideAt};
+  return {RB, blocks, treeBlocks, buildLightmap, loadAround, fetchChunk, CK, update, refreshPlazas, chunks, redetail, MATS, SHOP, wallMat, facade, roofTile, roofFlat, buildBuildings, hideAt};
 }

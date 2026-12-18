@@ -167,7 +167,7 @@ varying vec2 vP;varying float vQ,vFa;varying vec3 vW;uniform sampler2D tLight;un
  gGlow+=uTerrainPaint.w*c*(vec3(.091,.127,.297)*.75+lamp*1.1);}`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=gGlow;');
   };
-  m.customProgramCacheKey = () => 'pathkit-pave'; m.userData.sand = m.userData.noToy = true;
+  m.customProgramCacheKey = () => 'pathkit-pave'; m.userData.sand = m.userData.noToy = true; m.userData.hw = hw.value;   // hw：全城共用池子按它分
   return m;
 }
 
