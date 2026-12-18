@@ -1,5 +1,5 @@
 // 车漆沿车身法线采样风格化的天光带。仅作用在现有车身与灯具，不向全城添加光源或额外绘制。
-import {illustrated,ink} from './vehicle_ink.js?v=990';
+import {illustrated,ink} from './vehicle_ink.js?v=991';
 const classic = new URLSearchParams(location.search).has('oldcarlook');
 const profiles = new Map([
   ['c_body',1], ['c_body2',1], ['c_roof',1], ['c_chrome',2], ['c_rim',2],

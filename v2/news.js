@@ -3,16 +3,16 @@
 // 接到别处：行情 ctx.trade.core.setNews；车费、外卖费包一层 ctx.fareMul / foodMul；双子塔大屏广告放头条；拍照收稿 ctx.playLinks.press（稿费早上 7 点随报纸给）
 // 台风：谁定了日子就写 ctx.typhoonDay = 第几天（主线第六章），早报提前一天登；没定就不登
 // 对外：ctx.news = {core, today(), task(), go(id), open()}；消息 news_out {d, main}、news_flash {id}、news_task_done {id, money}
-import {makeNews} from './news_core.js?v=990';
-import {makeToy} from './toy.js?v=990';
-import {makeTradeProps} from './trade_props.js?v=990';
+import {makeNews} from './news_core.js?v=991';
+import {makeToy} from './toy.js?v=991';
+import {makeTradeProps} from './trade_props.js?v=991';
 const KEY = 'xm.news', SHOW = 150;
 // 地编 12-18：早报配图（生图建模拍的 16 张，assets/ui/news/<新闻id>.jpg，960×540）；突发快讯没有图。整宽 16:9，手机竖屏也够大；滑到才加载
 const PICS = new Set(['typhoon', 'harvest', 'cruise', 'music', 'flower', 'marathon', 'foodfest', 'phone', 'kids', 'tea', 'records', 'match', 'delay', 'egret', 'flood', 'cat']);
-const picOf = x => !x || !PICS.has(x.id) ? '' : `<img class="np" src="../assets/ui/news/${x.id}.jpg?v=990" alt="" loading="lazy" decoding="async" onerror="this.remove()">`;
+const picOf = x => !x || !PICS.has(x.id) ? '' : `<img class="np" src="../assets/ui/news/${x.id}.jpg?v=991" alt="" loading="lazy" decoding="async" onerror="this.remove()">`;
 
 export async function startNews(ctx) {
-  let items = null; try {items = (await (await fetch('./data/content/news.json?v=990', {cache: 'no-cache'})).json()).items;} catch (e) {console.error('早报没读到', e); return null;}
+  let items = null; try {items = (await (await fetch('./data/content/news.json?v=991', {cache: 'no-cache'})).json()).items;} catch (e) {console.error('早报没读到', e); return null;}
   for (let n = 0; n < 160 && !(ctx.game?.clock && ctx.on && ctx.wallet && ctx.weather && ctx.trade?.core && ctx.playLinks); n++) await new Promise(r => setTimeout(r, 400));
   const G = ctx.game, {THREE, scene} = ctx, PI = Math.PI; if (!G?.clock || !ctx.weather) return null; const TOY = makeToy(THREE);
   for (const x of items) for (const s of x.steps || []) if (s.k === 'photo' && !s.at) s.at = x.at;

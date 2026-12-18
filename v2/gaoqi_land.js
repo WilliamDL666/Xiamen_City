@@ -1,11 +1,14 @@
 // 厦门本岛北段。地面、近岸水色、步行判定和地图共用 OSM 多边形。
 // 分带查找边界，避免为每次路面采样都遍历全岛；保留原南侧地块和道路编号。
-import {buildBay} from './gaoqi_bay.js?v=990';
+import {buildBay} from './gaoqi_bay.js?v=991';
+import {buildWaterfront} from './wuyuan_wharf.js?v=991';
+import {prepareWetland,buildWetland} from './wuyuan_wetland.js?v=991';
 const edge=-7960;
 export async function northernCoast(){
-  const res=await fetch('data/gaoqi_land.json?v=990');
+  const res=await fetch('data/gaoqi_land.json?v=991');
   if(!res.ok)throw Error('岛北岸线加载失败 '+res.status);
   const data=await res.json(),rows=new Map();
+  prepareWetland(data);
   for(const ring of [...data.land,...data.water,...data.islets]){
     for(let i=0,j=ring.length-1;i<ring.length;j=i++){
       const [a,b]=ring[i],[c,d]=ring[j];
@@ -65,18 +68,23 @@ export function drawNorth(ctx,north){
   const mask=new T.CanvasTexture(map);mask.colorSpace=T.SRGBColorSpace;mask.flipY=false;
   const material=new T.MeshLambertMaterial({map:mask,side:T.DoubleSide});
   material.userData.noToy=true;
+  const grain=ctx.img('concrete_wall_008'),meadow=ctx.img('aerial_grass_rock');
   material.onBeforeCompile=shader=>{
+    shader.uniforms.uGrain={value:grain};
+    shader.uniforms.uMeadow={value:meadow};
     shader.vertexShader='varying vec2 vParcel;\n'+shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n vParcel=position.xz;');
-    shader.fragmentShader='varying vec2 vParcel;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+    shader.fragmentShader='varying vec2 vParcel;uniform sampler2D uGrain,uMeadow;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
-      vec2 q=vParcel*0.83;
-      float fine=1.-smoothstep(.04,.45,length(fwidth(q)));
-      vec2 s=abs(fract(q)-.5);
-      float seam=smoothstep(.468,.5,max(s.x,s.y));
+      vec2 q=vParcel/vec2(1.05,.59),aa=max(vec2(.001),fwidth(q)*.5);
+      q.x+=.5*mod(floor(q.y),2.);
+      vec2 joint=1.-smoothstep(vec2(.005,.009)-aa,vec2(.005,.009)+aa,.5-abs(fract(q)-.5));
+      float fine=1.-smoothstep(.07,.48,length(aa));
       float h=fract(dot(fract(floor(q)*vec2(.1031,.1030)),vec2(15.53,19.31)));
-      float lawn=smoothstep(.04,.16,diffuseColor.g-diffuseColor.r);
-      diffuseColor.rgb*=1.+.014*sin(q.x*.44+q.y*.31)+.022*cos(q.x*.15-q.y*.39)+fine*(1.-lawn)*((h-.5)*.056-.16*seam);
+      float lawn=smoothstep(.015,.12,diffuseColor.g-diffuseColor.r);
+      float tileTint=.9+.45*texture2D(uGrain,vParcel*.24).g+fine*((h-.5)*.099-.32*max(joint.x,joint.y));
+      float grass=.78+.9*texture2D(uMeadow,vParcel*.072).g+.064*sin(q.x*.14+q.y*.08);
+      diffuseColor.rgb*=mix(vec3(tileTint),vec3(.92,1.04,.98)*grass,lawn);
     `);
   };
   const ring=north.land[0],all=[ring,...north.water,...north.islets],p=[],idx=[],uv=[],wall=[],clr=[];
@@ -111,6 +119,8 @@ export function drawNorth(ctx,north){
   bank.setAttribute('position',buffer(wall));bank.setAttribute('color',buffer(clr));bank.computeVertexNormals();
   root.add(new T.Mesh(bank,new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})));
   buildBay(ctx,north);
+  buildWetland(ctx);
+  buildWaterfront(ctx,north);
   root.name='岛北 · 湖里沿海与五缘湾';
   return root;
 }

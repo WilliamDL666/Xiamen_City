@@ -1,14 +1,14 @@
 // 厦门单机 · Three.js / 原生中文界面，键鼠与触屏，沿用奶油白橙色、游戏静音设置及原角色。
 // 门牌和现场机构分区参考公开资料。诊疗和费用仅用于游戏，内部为可游玩的比例。
-import {buildHospitalSite,hospitalClears,hospitalSite as site} from './zs_site.js?v=990';
-import {buildHall} from './zs_hall.js?v=990';
-import {buildEmergency} from './zs_emergency.js?v=990';
-import {buildMedical} from './zs_medical.js?v=990';
-import {buildExam} from './zs_exam.js?v=990';
-import {buildAnnex} from './zs_annex.js?v=990';
-import {makeCare} from './zs_care.js?v=990';
-import {bounce} from './arcade_kit.js?v=990';
-import {makeFolk} from './toyfolk.js?v=990';
+import {buildHospitalSite,hospitalClears,hospitalSite as site} from './zs_site.js?v=991';
+import {buildHall} from './zs_hall.js?v=991';
+import {buildEmergency} from './zs_emergency.js?v=991';
+import {buildMedical} from './zs_medical.js?v=991';
+import {buildExam} from './zs_exam.js?v=991';
+import {buildAnnex} from './zs_annex.js?v=991';
+import {makeCare} from './zs_care.js?v=991';
+import {bounce} from './arcade_kit.js?v=991';
+import {makeFolk} from './toyfolk.js?v=991';
 
 const rooms=[
   ['hall','门诊大厅','out',20,15,buildHall],

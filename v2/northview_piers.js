@@ -1,7 +1,7 @@
 // 白柱红瓦的连亭与二层临湖亭，隔水看见另一岸的白色三角屋顶和游船排泊线。
-import {DECK} from './northview_plan.js?v=990';
-import {palm} from './native_grove.js?v=990';
-import {garden,bollard,bench} from './foreshore.js?v=990';
+import {DECK} from './northview_plan.js?v=991';
+import {palm} from './native_grove.js?v=991';
+import {garden,bollard,bench} from './foreshore.js?v=991';
 
 const {PI,sin,cos}=Math;
 const Y=DECK+.025,white='#f7eee1',ash='#bdb5a8',clay='#c95139',rail='#67412d';

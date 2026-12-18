@@ -1,14 +1,14 @@
-import {linkMap} from './road_links.js?v=990';
-import {here,localPlan,stops} from './venue_map.js?v=990';
-import {matches,shortcuts,drawOutings,outingStyle} from './outings.js?v=990';
-import {mapArt} from './task_map.js?v=990';
-import {drawBusMap} from './bus_map.js?v=990';
-import {mapTasks,drawTaskMarks} from './task_map.js?v=990';
+import {linkMap} from './road_links.js?v=991';
+import {here,localPlan,stops} from './venue_map.js?v=991';
+import {matches,shortcuts,drawOutings,outingStyle} from './outings.js?v=991';
+import {mapArt} from './task_map.js?v=991';
+import {drawBusMap} from './bus_map.js?v=991';
+import {mapTasks,drawTaskMarks} from './task_map.js?v=991';
 // 地图：右上角小地图 + 按 M（或点小地图）打开的大地图，样子照着高德的二维地图
 // 小地图：步行/开车时车头朝上跟着转，俯瞰时上北下南，只标大地名和路名
 // 大地图：拖动平移、滚轮/双击/双指缩放；地名按缩放分级出现（区 → 街道、山、湖 → 社区、景点、学校 → 商店、餐馆、公交站），
 //         路名顺着路写；点一下弹出地点卡片，可以"去这里"；左上角能搜地名和路名
-import {ENTRANCES} from './entrances.js?v=990';
+import {ENTRANCES} from './entrances.js?v=991';
 // 入口图标（UI设计 U6）：门 = 橙色、轮渡 = 蓝色、缆车 = 青色；A 塔电梯在商场里面，并到商场正门那个图标上
 const ENT_IC = {door: ['#ff7a45', '门'], ferry: ['#2f8fe0', '船'], cable: ['#16a6a0', '缆']};
 const ENT_SHOW = ENTRANCES.filter(e => e.kind !== 'lift').map(e => {
@@ -125,6 +125,7 @@ export async function makeMinimap(ctx) {
   for (const [c, p] of D.roads) items.push({t: 'road', c, p, b: bb(p)});
   for (const [c, p] of ctx.mapRoads || []) items.push({t: 'road', c, p, b: bb(p)});   // 地编 12-05：运行时加的路（高崎、五缘湾等）
   for(const trail of ctx.trail?.map || []) items.push({t:'trail',...trail,b:bb(trail.p)});
+  for(const p of [...ctx.north.piers,...(ctx.waterfront?.paths||[])])items.push({t:'trail',p,col:'#ba8752',branch:false,b:bb(p)});
   const LABS = (D.labels || []).map(([x, z, n, cat, rk], k) => ({t: 'lab', x, z, n, cat, rk, k}));
   for(const s of ctx.trail?.stops || []) LABS.push({t:'lab',x:s.x,z:s.z,n:s.title,cat:'sight',rk:2,k:LABS.length});
   for(const [x,z,n] of ctx.north.labels)LABS.push({t:'lab',x,z,n,cat:'sight',rk:2,k:LABS.length});
@@ -485,7 +486,7 @@ export async function makeMinimap(ctx) {
     card.classList.add('feature');cover.hidden=false;
     cover.src='../assets/ui/spot/'+o.art+'.jpg';
     card.querySelector('.go').textContent=ctx.outings.action(o,park);
-    lead.hidden=!!here(ctx);lead.textContent=o.hub?'导航到航站楼':o.id==='hospital'?'导航到医院':o.id==='park'?'导航到车站':'导航到校门';
+    lead.hidden=!!here(ctx);lead.textContent=o.waterfront?'开始导航':o.hub?'导航到航站楼':o.id==='hospital'?'导航到医院':o.id==='park'?'导航到车站':'导航到校门';
     // 让卡片与地图钉同时出现在画面里，横屏手机给搜索栏留位。
     B.cz=o.z-Math.min(frame.clientHeight*.5-23,card.offsetHeight*.5+45)*B.mpp;
     placeCard();

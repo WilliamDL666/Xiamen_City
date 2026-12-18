@@ -1,7 +1,7 @@
 // 兴隆路 23 号。按湖里区公开旧照复建临街外观，院落尺度按原有街坊收放。
 // https://www.thepaper.cn/newsDetail_forward_8872140
-import {streetscape,bench,bollard} from './foreshore.js?v=990';
-import {palm} from './native_grove.js?v=990';
+import {streetscape,bench,bollard} from './foreshore.js?v=991';
+import {palm} from './native_grove.js?v=991';
 
 const cream='#f6f2df',slate='#365565',zinc='#adbab9',base='#c6bfad',green='#527241';
 const half=Math.PI/2,sides=[-1,1];

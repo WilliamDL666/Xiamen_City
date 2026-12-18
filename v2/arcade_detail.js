@@ -1,5 +1,5 @@
-import { finishKit } from './finish_kit.js?v=990';
-import {oldStreet} from './zsl_garden.js?v=990';
+import { finishKit } from './finish_kit.js?v=991';
+import {oldStreet} from './zsl_garden.js?v=991';
 export const arcadeOn = !new URLSearchParams(location.search).has('oldarcade');
 // 以现有街面 UV 烘焙花岗石拼花，横街沿用原来的断口。
 export function paving(ctx, tile) {

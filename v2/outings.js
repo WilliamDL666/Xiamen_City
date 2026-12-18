@@ -19,6 +19,11 @@ export function outings(ctx,walkAt){
       info:'湖里区 · '+hub+' 航站楼。沿出发标识前往值机柜台。两座航站楼之间可搭乘免费摆渡车。',
       hint:'进入'+hub+' 后沿出发标识去值机，换楼可乘摆渡车。'});
   }
+  if(ctx.wetland)for(const [id,name,short,tag,color,x,z,yaw,art,via,hint,aliases] of [
+    ['wetland','五缘湾湿地公园 · 水上迷宫','湿地公园','湿','#297761',7873.59,-8092.21,Math.atan2(13.22,-17.55),'wy_wetland','迷宫西门','从西门踏上木栈道，沿水面寻找迷宫出口。',['五缘湾公园','湿地迷宫','木栈道']],
+    ['swan','五缘湾湿地公园 · 天鹅湖','天鹅湖','湖','#287374',8402.15,-8249.02,Math.atan2(-4.15,-18.98),'wy_lake','观鸟平台','沿湖边慢行道观鸟，走上栈桥看天鹅。',['黑天鹅','观鸟']],
+    ['yacht','五缘湾 · 国际游艇汇','游艇港','艇','#1a5d84',8762.3,-10004.98,-1.2795,'wy_yacht','游艇港主栈桥','沿浮桥从船尾登艇，进舱可用餐、休息和看海。',['五缘湾游艇港','五缘湾游艇码头','游艇会','帆船港']]
+  ])choices.push({id,name,short,tag,cat:'休闲',color,x,z,landing:{x,z,yaw},waterfront:true,art,via,hint,aliases,action:'前往'+via,info:hint});
   if(school&&ctx.firstSchool){
     const {x,z}=school.land;
     choices.push({id:'school',name:'厦门一中 · 思明校区',short:'厦门一中',tag:'中',cat:'校园',color:'#196c69',
@@ -55,7 +60,7 @@ export function outings(ctx,walkAt){
 
       ctx.toast('厦门一中 · 思明校区','从校门直接走进校园，按 M 查看校内地图');
     }else if(o.id==='hospital')ctx.toast('中山医院',o.hint);
-    else if(o.hub)ctx.toast(o.via,o.hint);
+    else if(o.hub||o.waterfront)ctx.toast(o.via,o.hint);
     else parks.depart(false,station,k);
     return true;
   }
@@ -84,7 +89,10 @@ export function drawOutings(g,choices,proj,dpr,width,height,big,selected){
     g.font='900 '+(big?14:11)*dpr+'px "Microsoft YaHei", sans-serif';
     const w=g.measureText(label).width+(big?37:17)*dpr,h=(big?32:21)*dpr;
     const cx=Math.max(w*.5+3*dpr,Math.min(width-w*.5-3*dpr,x));
-    const cy=y+(y>h+36*dpr?-1:1)*(h*.5+(big?32:22)*dpr);
+    let cy=y+(y>h+36*dpr?-1:1)*(h*.5+(big?32:22)*dpr);
+    if(o.waterfront&&hits.some(b=>b.x0<cx+w*.5&&b.x1>cx-w*.5&&b.y0<cy+h*.5&&b.y1>cy-h*.5)){
+      cy=y+(y>cy?1:-1)*(h*.5+(big?32:22)*dpr);
+    }
     g.lineWidth=2*dpr;g.strokeStyle=o.color;g.fillStyle=o.color;
     g.beginPath();g.moveTo(x,y);g.lineTo(cx,cy);g.stroke();
     g.beginPath();g.arc(x,y,4*dpr,0,Math.PI*2);g.fill();

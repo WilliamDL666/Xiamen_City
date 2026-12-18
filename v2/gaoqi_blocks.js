@@ -1,12 +1,12 @@
 // 厦门岛北部。真实楼基及高度见 tools/v2/gaoqi_blocks.py。
 // 主墙复用全城窗图集、楼顶、夜灯与沙盘着色。工业房、近景构件及植被在靠近后按块合并。
-import {kitchen} from './retail_food.js?v=990';
-import {streetKit} from './gaoqi_blocks_street.js?v=990';
+import {kitchen} from './retail_food.js?v=991';
+import {streetKit} from './gaoqi_blocks_street.js?v=991';
 const size=672, tau=Math.PI*2;
 const seed=(x,z)=>{const a=Math.sin(x*97.12+z*8.93)*41278.37;return a-Math.floor(a);};
 
 export async function makeGaoqiBlocks(ctx){
-  const res=await fetch('data/gaoqi_blocks.json?v=990');
+  const res=await fetch('data/gaoqi_blocks.json?v=991');
   if(!res.ok)throw new Error('岛北楼基读取失败 '+res.status);
   const {b,t,cranes,cargo,street=[]}=await res.json();
   const T=ctx.THREE,scene=ctx.scene;
@@ -25,6 +25,7 @@ export async function makeGaoqiBlocks(ctx){
   for(const [s,h,xy] of b){
     const p=[];
     for(let j=0;j<xy.length;j+=2)p.push([xy[j],xy[j+1]]);
+    if(ctx.wetland?.removeBlock(p))continue;
     const [x,z]=p[0],k=seed(x,z),cell=district(x,z);
     const bd={p,s,h,k,g:2,f:[]};
     (s===8?cell.sheds:cell.blocks).push(bd);
@@ -34,7 +35,8 @@ export async function makeGaoqiBlocks(ctx){
     local.get(key).list.push(bd);
     rings.push([...p,p[0]]);stop(p,2+h);
   }
-  for(const v of t)district(v[0],v[1]).trees.push(v);
+  if(ctx.waterfront)rings.push(...ctx.waterfront.rings);
+  for(const v of t)if(!ctx.wetland?.keepClear(v[0],v[1])&&!ctx.waterfront?.clear(v[0],v[1]))district(v[0],v[1]).trees.push(v);
   const dress=streetKit(ctx,stop,district,street);
   const cells=[...chunks.values()],night=ctx.U.uNight;
   const port=quay(ctx,cranes,cargo,stop),greens=foliage(T);

@@ -1,8 +1,8 @@
 // 湖滨南路总院。以路口为局部原点，+x 沿街向东，-z 朝筼筜湖。
 // 轮廓对照 map.json 原建筑足迹、2025 年门急诊项目公开资料，按游戏车行尺度留出落客带。
-import {fitout} from './arcade_kit.js?v=990';
-import {makeFolk} from './toyfolk.js?v=990';
-import {kitchen} from './retail_food.js?v=990';
+import {fitout} from './arcade_kit.js?v=991';
+import {makeFolk} from './toyfolk.js?v=991';
+import {kitchen} from './retail_food.js?v=991';
 const X=237,Z=-3355,A=.283,C=Math.cos(A),S=Math.sin(A),P=Math.PI;
 const at=(x,z)=>[X+x*C+z*S,Z+z*C-x*S];
 const door=(x,z,yaw=P)=>[...at(x,z),yaw+A];
