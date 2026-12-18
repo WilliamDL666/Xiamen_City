@@ -1,10 +1,10 @@
-import {showFoodMenu} from './food_cards.js?v=984';
+import {showFoodMenu} from './food_cards.js?v=985';
 // 房间布置与互动。入口、台阶、室内碰撞见 campus_rooms.js。
-import {campusRooms} from './campus_rooms.js?v=984';
+import {campusRooms} from './campus_rooms.js?v=985';
 
-import {addStudy,campusEdge,secondaryStudy} from './academy.js?v=984';
+import {addStudy,campusEdge,secondaryStudy} from './academy.js?v=985';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=984';
+import {makeFolk} from './toyfolk.js?v=985';
 
 const FONT = '"PingFang SC","Microsoft YaHei",sans-serif';
 const QUIZ = [

@@ -1,5 +1,5 @@
 // 同一套石材、地毯、壁画和格栅按区域合批。小图周围各留 4px，避免 mip 采样相邻色块。
-import {freePix} from './freepix.js?v=984';
+import {freePix} from './freepix.js?v=985';
 const pi=Math.PI;
 export function inlay(T,more){
   const size=512,canvas=document.createElement('canvas');

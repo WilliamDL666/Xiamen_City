@@ -2,8 +2,8 @@
 //   钓鱼 → 做菜 → 送人；手艺 → 自己的店；球赛 → 街坊队；拍照 → 早报；钢琴、KTV → 街头演出；抓娃娃 → 集齐一套
 // 各玩法原来的消息在这里换成统一的 play_done {id, kind, score, stars, win, where, run}，原来的不动。规则在 play_links_core.js。
 // 对外：ctx.playLinks = {core, craftK, dishK, dollPrice, sellDolls, press: {today(), list()}, card(o), open()}；消息 play_done、link_done {id, money}
-import {makeLinks, convert, DOLLS, RULE} from './play_links_core.js?v=984';
-import {makeToy} from './toy.js?v=984';
+import {makeLinks, convert, DOLLS, RULE} from './play_links_core.js?v=985';
+import {makeToy} from './toy.js?v=985';
 const KEY = 'xm.links', MEAL = '家常菜·清蒸', FRESH = '鲜鱼·';
 // 早报会点的题材：导览里有的名字才用
 const SUBJECTS = /中山路|双子塔|世茂|中山公园|胡里山|环岛路|沙坡尾|演武大桥|白鹭洲|南普陀|厦门大学|日光岩|菽庄|八卦楼|风琴|音乐喷泉|五缘|集美|鼓浪屿|体育中心|曾厝垵|筼筜/;
@@ -98,7 +98,7 @@ export async function makePlayLinks(ctx) {
     const sx = Math.sin(g.yaw), cz = Math.cos(g.yaw), cam = [g.x - sx * 2.1 - cz * 1.1, g.z - cz * 2.1 + sx * 1.1], hold = p => {p.x = cam[0]; p.z = cam[1]; p.y = g.y; p.yaw = g.yaw + .2; p.pitch = -.13;};   // 镜头在身后偏一侧：看得见自己、琴和观众
     (ctx.onWalk = ctx.onWalk || []).push(hold);
     const end = () => {ctx.onWalk = (ctx.onWalk || []).filter(f => f !== hold); scene.remove(playing.crowd); unlit(playing.crowd); playing = null; Object.assign(P(), {x: g.x, y: g.y, z: g.z, yaw: g.yaw, pitch: 0}); window.xmUI?.sportMode?.(false); window.xmUI?.release?.('gig');};
-    try {const {openRhythm} = await import('./rhythm.js?v=984'); let ui = null; ui = openRhythm({_native: true, mode: 'dance', song: g.isle ? '海边小调' : '骑楼小夜曲', bpm: g.isle ? 112 : 104, length: 48, debug: /[?&]gigdbg\b/.test(location.search), onEnd(res) {const d = playing.d; try {ui?.close();} catch (e) {} end(); if (res.quit) {toast('今晚先不演了', '不算数，想演再来'); return;}
+    try {const {openRhythm} = await import('./rhythm.js?v=985'); let ui = null; ui = openRhythm({_native: true, mode: 'dance', song: g.isle ? '海边小调' : '骑楼小夜曲', bpm: g.isle ? 112 : 104, length: 48, debug: /[?&]gigdbg\b/.test(location.search), onEnd(res) {const d = playing.d; try {ui?.close();} catch (e) {} end(); if (res.quit) {toast('今晚先不演了', '不算数，想演再来'); return;}
       const r = C.gig(Math.round((res.accuracy || 0) * 100), d, !!g.isle); if (!r) return; earn(r.money, '街头演出打赏 · ' + g.n); card({t: r.money ? `路人打赏 +${yen(r.money)} · ${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}` : '今晚没什么人听', s: r.money ? '每晚能演一场，跟得越准打赏越多。' : '多跟着拍子按方向键，明晚再来。', b: r.invite ? [['去龙头路看看', () => go(gigs[1], '明晚走近按 F 开演')]] : []});
       if (r.invite) say('阿琴', '鼓浪屿音乐周缺人，明晚来龙头路演一场？那边打赏多。'); done('gig', r.money); save();}});} catch (e) {console.error('街头演出', e); end(); toast('演出没开成', '等一下再试');}
   }

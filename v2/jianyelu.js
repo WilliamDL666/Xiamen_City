@@ -1,4 +1,4 @@
-import {freePix} from './freepix.js?v=984';
+import {freePix} from './freepix.js?v=985';
 // 建业路临街两座楼的替换模型。原地块仍管理碰撞、导航和分块装卸。
 // 仅近景建模，每栋一批图元。按轮廓和地图种子选楼，避免删楼后索引移动。
 const suites = new WeakMap();
@@ -112,7 +112,7 @@ function atlas(ctx) {
     g.clearRect(771,1153,764,382);g.drawImage(flower,772,1157,762,366);freePix(tex,'建业路窗景');tex.needsUpdate=true;
   };
   g.clearRect(771,1153,764,382);
-  flower.src='../assets/textures/anime/bougainvillea.webp?v=984';
+  flower.src='../assets/textures/anime/bougainvillea.webp?v=985';
   return tex;
 }
 

@@ -1,7 +1,7 @@
 // 湖滨南路院区。急诊科官网可核对分区，室内按病床通行宽度重建，非测绘图。
 // 墙、器材、灯带、织物与地坪均进入 fitout 的顶点色合批，只有监护点及角色需要更新。
-import {bounce} from './arcade_kit.js?v=984';
-import {makeToy} from './toy.js?v=984';
+import {bounce} from './arcade_kit.js?v=985';
+import {makeToy} from './toy.js?v=985';
 
 export function buildEmergency(ctx,I,room,customLayout){
   const ward=room==='ward'||room==='medical',points=[],H=3.6,pi=Math.PI,T=ctx.THREE;

@@ -1,4 +1,4 @@
-import {audioOut} from './sound_desk.js?v=984';
+import {audioOut} from './sound_desk.js?v=985';
 // ---------- 世茂商场 3F 餐饮店精修（生图建模 2026-12-12，总策划派活「商场内的店铺也要精修」「质感好一点」）----------
 // 第 ① 批「炭火烤肉」（yakiniku）：冷柜按份扣钱取肉；坐下自己烤——薄片肉（五花肥瘦层、牛舌圆片、玉米一段段……），两面各自算熟度，
 //   生的粉红 → 熟了出焦痕和烤网印 → 焦黑，连续过渡（cookMat 着色器）；烤网底下一层通红的炭块，滋滋声、油烟往排烟罩里收、肥油滴下炭火一亮；
@@ -8,9 +8,9 @@ import {audioOut} from './sound_desk.js?v=984';
 // 用 mall_more.js 递过来的小工具（坐标、合并、挡人、交互点、坐下、菜单、计分条、小票卡）；静态零件走 mall_more 的合并，交给 geo_sleep；
 //   别的商场复用：makeYakiniku / makeHotpot(ctx, H, F, w)，接口见 docs/会话笔记/房地产-进度.md
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {deliCut,enamelTray} from './mall_cuts.js?v=984';
-import {makeMallFood3} from './mall_food3.js?v=984';
-import {menuUrl, fridge, sauceBar, tableSet, photoMenu, thumbsOf, posterSlots} from './food_props.js?v=984';   // v790 精度返修：立体菜品冷柜、调料台、桌面、带图位的菜单
+import {deliCut,enamelTray} from './mall_cuts.js?v=985';
+import {makeMallFood3} from './mall_food3.js?v=985';
+import {menuUrl, fridge, sauceBar, tableSet, photoMenu, thumbsOf, posterSlots} from './food_props.js?v=985';   // v790 精度返修：立体菜品冷柜、调料台、桌面、带图位的菜单
 
 // ---------- 质感工具（总策划 12-12：「我希望质感好一点」）：暖光环境图 + 木纹、石材、金属、炭火 ----------
 //   · 环境图：three 自带 RoomEnvironment，灯箱调成暖白，PMREM 做一次全局缓存；金属、清漆木面、石面挂上它才有反光
@@ -254,7 +254,7 @@ export function foodTutorial(ctx, id, title, steps, active) {
 }
 
 // ---------- 世茂 3F 入口：mall_more.js 调这个，按 SHOPF 里有的店分别开 ----------
-import {dressShimao} from './retail_food.js?v=984';
+import {dressShimao} from './retail_food.js?v=985';
 export function makeMallFood(ctx, H) {
   dressShimao(ctx,H);
   const out = {}, sf = H.SHOPF, base = id => Object.assign({where: '世茂商场 3F', floorY: H.Y0 + H.LV[sf[id].w.k]}, sf[id].w);

@@ -1,8 +1,8 @@
 // 厦门岛北端，© OpenStreetMap contributors / ODbL，见 tools/v2/gaoqi_roads.py。
 // 中心线只下载一份。街道、导航和路面条带共同使用节点及车道法向。
 // 保留原有 street.json 顺序以兼容已保存的比赛和任务。
-import {fitout} from './arcade_kit.js?v=984';
-import {basketArch} from './gaoqi_roads_bridge.js?v=984';
+import {fitout} from './arcade_kit.js?v=985';
+import {basketArch} from './gaoqi_roads_bridge.js?v=985';
 
 const cell=560;
 const length=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -256,7 +256,7 @@ export function buildGaoqiLanes({roads,edge},ground,draw){
 }
 
 export async function makeGaoqiRoads(ctx){
-  const response=await fetch('data/gaoqi_roads.json?v=984');
+  const response=await fetch('data/gaoqi_roads.json?v=985');
   if(!response.ok)throw Error('岛北道路数据加载失败 '+response.status);
   const data=await response.json(),edge=data.edge;
   const tiles=new Map(),water=new Map();

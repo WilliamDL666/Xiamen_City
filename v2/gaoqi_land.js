@@ -1,9 +1,9 @@
 // 厦门本岛北段。地面、近岸水色、步行判定和地图共用 OSM 多边形。
 // 分带查找边界，避免为每次路面采样都遍历全岛；保留原南侧地块和道路编号。
-import {buildBay} from './gaoqi_bay.js?v=984';
+import {buildBay} from './gaoqi_bay.js?v=985';
 const edge=-7960;
 export async function northernCoast(){
-  const res=await fetch('data/gaoqi_land.json?v=984');
+  const res=await fetch('data/gaoqi_land.json?v=985');
   if(!res.ok)throw Error('岛北岸线加载失败 '+res.status);
   const data=await res.json(),rows=new Map();
   for(const ring of [...data.land,...data.water,...data.islets]){

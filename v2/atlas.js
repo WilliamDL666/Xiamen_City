@@ -1,11 +1,11 @@
-import {itemArt} from './item_art.js?v=984';
+import {itemArt} from './item_art.js?v=985';
 // 城市步行节点。地面和门口始终可查询，造型在首次靠近时批量生成。
-import {waterside} from './waterside.js?v=984';
-import {school} from './school.js?v=984';
-import {heritage} from './heritage.js?v=984';
-import {districts,seaside} from './district.js?v=984';
-import {kitchen} from './retail_food.js?v=984';
-import {mountain,installTrails} from './mountain.js?v=984';
+import {waterside} from './waterside.js?v=985';
+import {school} from './school.js?v=985';
+import {heritage} from './heritage.js?v=985';
+import {districts,seaside} from './district.js?v=985';
+import {kitchen} from './retail_food.js?v=985';
+import {mountain,installTrails} from './mountain.js?v=985';
 
 export function cityWalk(ctx){
   const T=ctx.THREE,sites=[...mountain,...districts,...seaside,...heritage,...school,...waterside],near=[],cells=new Map(),prev=ctx.noTree;
