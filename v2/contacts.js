@@ -1,6 +1,6 @@
 // 会找你的人（生图建模 2026-12-17，任务书_1217_新闻和交易行.md 第三批）。规则 contacts_core.js，内容 data/content/contacts.json，存档 xm.contacts
 // 认识（主线走到那一步，或者自由玩时走近打招呼）→ 来电话 / 当面派活 → 手机「街坊」里接、看进度、退 → 步骤借 taskpoints.js 跑 → 这里发钱、加信用、送纪念品
-// 人物只有一份：位置、长相、头像都问 ctx.story（阿财伯是交易行掌柜、林阿姨在 gifts.js，阿敏和周姐由 story.js 摆出来）
+// 人物只有一份：位置、长相、头像都问 ctx.story（阿财伯是交易行掌柜、林阿姨和阿琴在 gifts.js，阿敏、周姐、老陈、海生伯、沈先生由 story.js 摆出来）
 // 开车、坐船、玩别的、看剧情时不响铃，先进消息，空下来提示一次
 // 对外：ctx.contacts = {core, offer(id), accept(id), drop(id), state()}；消息 contact_done {id, who, money, credit}、trade_contract {id}（主线「谈一份供货」认它）
 import {makeContacts, CR, left} from './contacts_core.js?v=987';
@@ -15,7 +15,7 @@ export async function startContacts(ctx) {
   const C = makeContacts(D, raw), S = C.S, PEO = D.people, now = () => G.clock(), day = () => Math.floor(now() / 1440), P = () => ctx.__P, walking = () => ctx.getMode?.() === 'walk', toast = (a, b = '') => ctx.toast?.(a, b);
   const save = () => {try {localStorage.setItem(KEY, JSON.stringify(S));} catch (e) {}}, credit = () => ctx.taskpoints.credit();
   const addCredit = n => {try {localStorage.setItem('xm.credit', JSON.stringify(Math.max(0, credit() + n)));} catch (e) {}};
-  const redraw = () => {if (ctx.phoneUI?.open && /^(links|task)$/.test(ctx.phoneUI.page)) ctx.phoneUI.render();}, where = w => ST.where(w) || {x: PEO[w].at[0], z: PEO[w].at[1]};
+  const redraw = () => {if (ctx.phoneUI?.open && /^(links|task)$/.test(ctx.phoneUI.page)) ctx.phoneUI.render();}, where = w => {const a = ST.where(w); return a && (!PEO[w].own || a.av) ? a : {x: PEO[w].at[0], z: PEO[w].at[1]};};   // 自己站的人：没摆出来之前按 contacts.json 的地方
   const hour = () => ((now() % 1440) + 1440) % 1440 / 60, shift = w => {const h = PEO[w].hours; return !h || hour() >= h[0] && hour() < h[1];};
 
   // ================= 活交给任务点引擎跑 =================
@@ -33,7 +33,7 @@ export async function startContacts(ctx) {
   function finish(id) {
     const r = C.finish(id, now()); if (!r) {toast('来晚了', '这件事已经过了时间'); sweep(); return;}
     const j = r.job, p = PEO[j.who]; addCredit(r.credit); save();   // 先记完成，再发钱
-    ctx.wallet.add(r.money, `${p.n} · ${j.t}`); if (r.gift) G.addItem?.(r.gift); if (j.who === 'lin' && !j.rep) ctx.gifts?.warm?.('lin');
+    ctx.wallet.add(r.money, `${p.n} · ${j.t}`); if (r.gift) G.addItem?.(r.gift); if ((j.who === 'lin' || j.who === 'qin') && !j.rep) ctx.gifts?.warm?.(j.who);
     const end = () => {ctx.quests?.banner?.(`${p.n}的活做完了`, j.t, r.money, `信用分 +${r.credit}${r.gift ? ` · 收到「${r.gift}」，放进背包了` : ''}`); if (C.done(j.who) && r.gift) toast(`和${p.n}熟了`, p.perk);};
     if (r.scene) {for (const [who, text] of r.scene) ST.say({who, text, talk: true}); ST.say({kind: 'run', f: end});} else {if (walking()) ST.say({who: j.who, text: j.done, ms: 4}); end();}
     ctx.emit?.('contact_done', {id, who: j.who, n: j.t, money: r.money, credit: r.credit}); if (j.contract) ctx.emit?.('trade_contract', {id}); redraw();
@@ -75,9 +75,9 @@ body.xphone #ctCall,body.st-scene #ctCall{display:none!important}body:has(#ctCal
   // ================= 手机「街坊」最上面 =================
   let acts = []; const b = (t, f, m = '') => {acts.push(f); return `<button class="${m}" data-ctp="${acts.length - 1}">${t}</button>`;};
   const lead = w => {const a = where(w); ctx.quests?.navTo?.({x: a.x, z: a.z, n: PEO[w].n, d: `${PEO[w].where} · ${PEO[w].role}`, r: 5}); ctx.phoneUI?.toggle(false);};
-  function tomorrow() {   // 阿财伯：八市明天的价
-    const T = ctx.trade?.core; if (!T) return ''; const d = day(), L = T.GD.map(g => ({n: g.n, a: T.price('bashi', g.id, d), z: T.price('bashi', g.id, d + 1)})).map(o => ({...o, k: o.z / o.a - 1})).sort((x, y) => Math.abs(y.k) - Math.abs(x.k)).slice(0, 4);
-    return `<br><small>八市明天：${L.map(o => `${esc(o.n)} ${yen(o.z)}（${o.k >= 0 ? '涨' : '跌'} ${Math.abs(Math.round(o.k * 100))}%）`).join('，')}</small>`;}
+  function tomorrow(at = 'bashi', nm = '八市') {   // 阿财伯：八市明天的价；阿琴：鼓浪屿商行
+    const T = ctx.trade?.core; if (!T) return ''; const d = day(), L = T.GD.map(g => ({n: g.n, a: T.price(at, g.id, d), z: T.price(at, g.id, d + 1)})).map(o => ({...o, k: o.z / o.a - 1})).sort((x, y) => Math.abs(y.k) - Math.abs(x.k)).slice(0, 4);
+    return `<br><small>${nm}明天：${L.map(o => `${esc(o.n)} ${yen(o.z)}（${o.k >= 0 ? '涨' : '跌'} ${Math.abs(Math.round(o.k * 100))}%）`).join('，')}</small>`;}
   function html() {
     acts = []; C.seen(); save(); const d = day(), cr = credit(), trk = ctx.quests?.Q?.track; let h = '<div class="ct">';
     if (S.offers.length) h += '<h4>等你回话</h4>' + S.offers.map(f => {const j = C.by.get(f.id); return `<div class="it"><div class="rw">${av(j.who)}<div><b>${esc(PEO[j.who].n)} · ${esc(j.t)}</b><br>${esc(j.say)}<br><small>${pay(j)}</small></div></div><div class="bs">${b('接下', () => accept(j.id), 'm')}${b('这次不做', () => {C.refuse(j.id); if (call?.id === j.id) hideCall(); save(); redraw();})}</div></div>`;}).join('');
@@ -85,8 +85,8 @@ body.xphone #ctCall,body.st-scene #ctCall{display:none!important}body:has(#ctCal
     for (const q of S.hand) {const j = C.by.get(q.id), on = trk === 'tp:' + ID(j.id); h += `<div class="it${on ? ' on' : ''}"><span class="pay">${yen(j.r.money)}</span><b>${esc(j.t)}</b><br><small>${esc(PEO[j.who].n)} · ${left(q.due, now())}</small><br>${esc(TP.text(ID(j.id)))}<div class="bs">${b(on ? '正在带路' : '带路', () => {ctx.quests?.setTrack?.('tp:' + ID(j.id)); ctx.phoneUI?.toggle(false);}, 'm')}${b('退掉', () => drop(j.id))}</div></div>`;}
     h += `<h4>联系人 · 信用分 ${cr}</h4>`;
     for (const w of C.WHO) {const p = PEO[w], n = S.step[w] || 0, why = C.why(w, d, cr), j = C.plan(w); if (!C.met(w)) {if (open()) h += `<div class="it"><div class="rw">${av(w)}<div><b>${esc(p.n)}</b><br><small>还没认识 · ${esc(p.where)}${p.hours ? ` · ${p.hours[0]}:00～${p.hours[1]}:00` : ''}</small></div></div><div class="bs">${b('去打个招呼', () => lead(w))}</div></div>`; continue;}
-      const t = C.offer(w) ? '等你回话' : why === 'hand' ? '有活在你手上' : why === 'credit' ? `下一件是供货合同，信用分到 ${j.need} 才给` : why === 'wait' ? `${S.next[w] - d} 天后再找你` : '想找活，去当面问一声';
-      h += `<div class="it"><div class="rw">${av(w)}<div><b>${esc(p.n)}</b> <small>${esc(p.role)} · ${esc(p.where)}</small><br><small>做完 ${n} / ${C.main[w].length} 件 · ${t}</small>${C.done(w) ? `<br><small>熟人好处：${esc(p.perk)}</small>${w === 'cai' ? tomorrow() : ''}` : ''}</div></div><div class="bs">${b('去找人', () => lead(w))}</div></div>`;}
+      const t = C.offer(w) ? '等你回话' : why === 'hand' ? '有活在你手上' : why === 'credit' ? `下一件${j.contract ? '是供货合同' : '要信用分'}，信用分到 ${j.need} 才给` : why === 'wait' ? `${S.next[w] - d} 天后再找你` : '想找活，去当面问一声';
+      h += `<div class="it"><div class="rw">${av(w)}<div><b>${esc(p.n)}</b> <small>${esc(p.role)} · ${esc(p.where)}</small><br><small>做完 ${n} / ${C.main[w].length} 件 · ${t}</small>${C.done(w) ? `<br><small>熟人好处：${esc(p.perk)}</small>${w === 'cai' ? tomorrow() : w === 'qin' ? tomorrow('gulangyu', '鼓浪屿商行') : ''}` : ''}</div></div><div class="bs">${b('去找人', () => lead(w))}</div></div>`;}
     if (S.msgs.length) h += '<h4>消息</h4>' + S.msgs.slice(-6).reverse().map(m => `<div class="it"><b>${esc(PEO[m.who].n)}</b> <small>第 ${Math.floor(m.at / 1440) + 1} 天 ${String(Math.floor(m.at % 1440 / 60)).padStart(2, '0')}:${String(Math.floor(m.at % 60)).padStart(2, '0')}</small><br>${esc(m.t)}</div>`).join('');
     return h + '</div>';
   }
@@ -94,7 +94,7 @@ body.xphone #ctCall,body.st-scene #ctCall{display:none!important}body:has(#ctCal
   const gp = document.getElementById('gphone'); gp?.addEventListener('click', e => {const q = e.target.closest('[data-ctp]'); if (!q) return; e.stopPropagation(); acts[+q.dataset.ctp]?.();});
   const badge = () => {const a = gp?.querySelector('.xp-app[data-go="links"]'); if (!a) return; const n = C.unread() + S.offers.length; let e = a.querySelector('em'); if (!n) {e?.remove(); return;} if (!e) {e = document.createElement('em'); a.appendChild(e);} if (e.textContent !== String(n)) e.textContent = n;};
 
-  // ================= 走近说话（阿敏、周姐）；阿财伯、林阿姨那里 F 是买卖和送手信，派活就直接弹出来 =================
+  // ================= 走近说话（阿敏、周姐、老陈、海生伯、沈先生）；阿财伯、林阿姨、阿琴那里 F 是买卖和送手信，派活就直接弹出来 =================
   const pr = document.createElement('div'); pr.className = 'panel xprompt'; pr.style.display = 'none'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; document.body.appendChild(pr); let near = null, prK = '';
   const show = (a, c = '') => {const k = a ? a + '|' + c : ''; if (k === prK) return; prK = k; pr.style.display = a ? 'flex' : 'none'; if (a) {pr.querySelector('span').textContent = a; pr.querySelector('small').textContent = c;}};
   function talk(w) {const p = PEO[w]; ST.face?.(w); if (!C.met(w)) {C.meet(w, now()); save(); ST.say({who: w, text: p.hi, talk: true}); return;}
@@ -115,7 +115,7 @@ body.xphone #ctCall,body.st-scene #ctCall{display:none!important}body:has(#ctCal
     if (call && (call.t -= dt) <= 0) later(); slow -= dt; if (slow > 0) return; slow = .5; const p = P(), t = now(); if (!p || !Number.isFinite(t)) return; const bz = busy(); hold = bz ? 0 : hold + .5; if (hint > 0) {hint -= .5; return;}
     for (const w of C.WHO) if (!C.met(w) && PEO[w].met.some(s => ST.core.S.done[s])) {C.meet(w, t); save(); tell = true;}
     sweep(); place(); if (ctx.phoneUI?.open) badge();
-    for (const w of C.WHO) if (PEO[w].own) ST.stand(w, (C.met(w) || open()) && (shift(w) || !!C.mine(w)));
+    for (const w of C.WHO) if (PEO[w].own) ST.stand(w, (C.met(w) || open()) && (shift(w) || !!C.mine(w)), PEO[w].at);
     const r = C.tick({now: t, credit: credit(), quiet: hold < 2}); if (r) {save(); if (r.ring) showCall(r.job.id); else tell = true; redraw();}
     if (C.done('min')) {const q = ctx.news?.core?.S.days[day()], m = t % 1440, f = q?.flash?.filter(x => !x.out).sort((a, c) => a.m - c.m)[0], k = day() + ':' + f?.m; if (f && m >= f.m - 30 && m < f.m && told !== k) {told = k; const x = ctx.news.core.by.get(f.id); C.say('min', `先透个风：半小时后${x.where}那边有事，「${x.t.split('，')[0]}」。`, t); save(); tell = true;}}
     if (tell && hold > 2) {tell = false; if (C.unread()) toast(`${C.unread()} 条新消息`, '手机「街坊」里看');}

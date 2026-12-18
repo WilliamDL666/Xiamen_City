@@ -177,7 +177,7 @@ body.xdrive #stSkip{bottom:172px!important}#stSkip{position:fixed;right:18px;bot
     const c = CAST[k], b = c && (Array.isArray(c.at) ? {x: c.at[0], z: c.at[1]} : c.at && ui.placeOf(c.at)); return b ? {x: b.x + (c.off?.[0] || 0), z: b.z + (c.off?.[1] || 0), n: who(k).n, base: true} : null;
   }
   // 自己摆的人：走到 120 米内才摆，走远了收掉
-  const TOY = makeToy(THREE), extras = new Map(), stands = new Set();   // stands：会找你的人（contacts.js）要常站着的
+  const TOY = makeToy(THREE), extras = new Map(), stands = new Map();   // stands：会找你的人（contacts.js）要常站着的，值是站的地方（没给就用 CAST 的）
   const free = (x, z) => {for (let r = 0; r < 18; r++) for (let a = 0; a < 12; a++) {const px = x + Math.cos(a / 6 * Math.PI) * r, pz = z + Math.sin(a / 6 * Math.PI) * r, g = ctx.ground(px, pz); if (g > .3 && !(ctx.blocked && ctx.blocked(px, pz, g + .5))) return [px, pz]; if (!r) break;} return [x, z];};
   function put(k, x, z, yaw = 0) {
     drop(k); const [px, pz] = free(x, z), y = ctx.ground(px, pz), av = TOY.chibi(CAST[k]?.look || {}); av.name = 'story_' + k; av.position.set(px, y, pz); av.rotation.y = yaw; av.traverse(m => {if (m.isMesh) m.castShadow = true;}); scene.add(av);
@@ -187,7 +187,7 @@ body.xdrive #stSkip{bottom:172px!important}#stSkip{position:fixed;right:18px;bot
   function tendPeople() {
     const s = core.cur(), P = me(), need = new Set(); const g = s && core.leaf(s);
     if (g?.k === 'talk' && P) {const p = person(g.who); if (p && Math.hypot(P.x - p.x, P.z - p.z) < 120 && CAST[g.who]?.look && (p.base || p.av || p.shown === false)) {need.add(g.who); if (!extras.has(g.who)) put(g.who, p.x, p.z, Math.atan2(P.x - p.x, P.z - p.z));}}
-    if (P && !scening) for (const k of stands) {const c = CAST[k]; if (!c?.look || !Array.isArray(c.at) || Math.hypot(P.x - c.at[0], P.z - c.at[1]) > 120) continue; need.add(k); if (!extras.has(k)) put(k, c.at[0], c.at[1], Math.atan2(P.x - c.at[0], P.z - c.at[1]));}
+    if (P && !scening) for (const [k, s] of stands) {const c = CAST[k], a = s || c?.at; if (!c?.look || !Array.isArray(a) || Math.hypot(P.x - a[0], P.z - a[1]) > 120) continue; need.add(k); if (!extras.has(k)) put(k, a[0], a[1], Math.atan2(P.x - a[0], P.z - a[1]));}
     for (const [k, o] of extras) {if (o.keep || need.has(k)) {if (o.av.parent !== scene) scene.add(o.av); continue;} if (!P || Math.hypot(P.x - o.x, P.z - o.z) > 45) drop(k);}
   }
   function target(s = core.cur()) {
@@ -297,7 +297,7 @@ body.xdrive #stSkip{bottom:172px!important}#stSkip{position:fixed;right:18px;bot
   typhoon(core.cur()); setInterval(() => typhoon(core.cur()), 5000);   // 没有「过了一天」的消息，隔几秒看一眼
   import('./contacts.js?v=987').then(m => m.startContacts(ctx)).catch(e => console.warn('联系人没加载', e));   // 会找你的人
   return ctx.story = {
-    art: k => artOf(CAST[k] || CAST.me), tint: k => CAST[k]?.c, stand: (k, on) => {if (on) stands.add(k); else stands.delete(k);}, face: k => {const o = extras.get(k), P = me(); if (o && P) o.av.rotation.y = Math.atan2(P.x - o.x, P.z - o.z);},
+    art: k => artOf(CAST[k] || CAST.me), tint: k => CAST[k]?.c, stand: (k, on, at) => {if (on) stands.set(k, at || null); else stands.delete(k);}, face: k => {const o = extras.get(k), P = me(); if (o && P) o.av.rotation.y = Math.atan2(P.x - o.x, P.z - o.z);},
     core, data: DATA, legacy, album, target, nextText, say, showAll, where: person, SC, who,
     cur: () => core.cur(), replay: id => {const d = SC.ends[id]; if (d) d.play();}, runScene: id => runScene(id, core.cur() || core.steps[0]),
     ending: () => core.ending(), title: () => core.S.fin ? core.ending().n : '',

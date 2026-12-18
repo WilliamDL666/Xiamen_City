@@ -29,7 +29,7 @@ if (process.argv.includes('-v')) console.log(rows.join('\n'));
 
 // ---- 没认识不来电话；每天最多两个；忙的时候只进消息 ----
 {const C = makeContacts(D); for (let m = at(1, 0); m < at(2, 0); m += 5) must(!C.tick({now: m, credit: 999}), '没认识就来电话');
-  for (const w of C.WHO) must(C.meet(w, at(1, 12)) && !C.meet(w, at(1, 13)), '认识应该只算一次'); must(C.unread() === 4, '打招呼的消息没进来'); C.seen(); must(!C.unread(), '看过还显示没看');
+  for (const w of C.WHO) must(C.meet(w, at(1, 12)) && !C.meet(w, at(1, 13)), '认识应该只算一次'); must(C.unread() === C.WHO.length, '打招呼的消息没进来'); C.seen(); must(!C.unread(), '看过还显示没看');
   for (let m = at(1, 12); m < at(2, 0); m += 5) must(!C.tick({now: m, credit: 999}), '刚认识当天就来电话');
   for (let d = 2; d < 9; d++) {let n = 0, t = -999; for (let m = at(d, 0); m < at(d + 1, 0); m += 5) {const r = C.tick({now: m, credit: 999, quiet: d % 2 === 0}); if (!r) continue; n++; const h = m % 1440; must(h >= CR.from && h <= CR.to, '半夜来电话'); must(m - t >= CR.gap, '两个电话挨太近'); t = m; must(r.ring === (d % 2 !== 0), '忙的时候还响铃'); must(C.offer(r.job.who).id === r.job.id, '来电没进列表');} must(n <= CR.calls, `第 ${d} 天来了 ${n} 个电话`); must(n > 0, `第 ${d} 天没人找`);}}
 
