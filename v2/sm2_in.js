@@ -1,8 +1,8 @@
-import {threeGems} from './sm_gems.js?v=989';
-import {ruby,redCourt} from './ruby_hall.js?v=989';
-import {promenade} from './mall_promenade.js?v=989';
-import {mallSpace, renew} from './mall_space.js?v=989';
-import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal, leaves, exhibit} from './mall_refine.js?v=989';
+import {threeGems} from './sm_gems.js?v=990';
+import {ruby,redCourt} from './ruby_hall.js?v=990';
+import {promenade} from './mall_promenade.js?v=990';
+import {mallSpace, renew} from './mall_space.js?v=990';
+import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal, leaves, exhibit} from './mall_refine.js?v=990';
 // ---------- 厦门 SM 新生活广场（二期）金色圆楼里面：4 层通高中庭（生图建模 2026-12-10，总策划）----------
 // 外壳：raw/mall_build/b_sm2.py → assets/tripo/out/sm2.glb（原点 = 包围盒底面中心，金色圆楼圆心在本地 (24.5, 8.7)，正门朝本地 +z）。接口和 sm_in.js 一样：makeSm2In(ctx, {x, z, face, y})
 // 照 docs/会话笔记/SM室内参考.md 第 3 张照片（用户实拍）：
@@ -13,15 +13,15 @@ import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal, le
 //   扶梯湾：后面（−w）三段店面让出来，x −12～12、w −27.5～−11.4；剪刀扶梯沿 w 走：L1→L2、L3→L4 在 x −6，L2→L3 在 x 0
 //   直达电梯（v2/lift.js）：左边（−x）那段店面，两部，L1～L4 每层停
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeLifts} from './lift.js?v=989';
-import {makeMallAct} from './mall_act.js?v=989';   // 12-10 店里能交互
-import {buildSm2More, SM2_BRIDGE} from './sm2_more.js?v=989';   // 能进的店、蓝楼影城电玩城、红楼美食街、天桥通道（12-10）
+import {makeLifts} from './lift.js?v=990';
+import {makeMallAct} from './mall_act.js?v=990';   // 12-10 店里能交互
+import {buildSm2More, SM2_BRIDGE} from './sm2_more.js?v=990';   // 能进的店、蓝楼影城电玩城、红楼美食街、天桥通道（12-10）
 
 const RCX = 24.5, RCZ = 8.7;                                  // 12-10 第三轮重摆以后的新外壳（老的是 27.9, 11）                                   // 圆心在外壳本地坐标里的位置
-import {courtyard} from './sm_court.js?v=989';
-import {wings} from './sm_wings.js?v=989';
-import {galleria} from './sm_galleria.js?v=989';
-import {shopPic} from './shop_tex.js?v=989';
+import {courtyard} from './sm_court.js?v=990';
+import {wings} from './sm_wings.js?v=990';
+import {galleria} from './sm_galleria.js?v=990';
+import {shopPic} from './shop_tex.js?v=990';
 const LV = [.05, 5.25, 10.45, 15.65], TOP = 21.4, NAMES = ['L1', 'L2', 'L3', 'L4'];
 const ceilY = k => (k < 3 ? LV[k + 1] - .55 : 20.3);
 const RV = 11, RS = 17, AP = RS * Math.cos(Math.PI / 12), RW = 36.5;   // 中庭洞、店面十二边形顶点半径、边心距、外墙内侧

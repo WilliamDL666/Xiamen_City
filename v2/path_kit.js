@@ -11,7 +11,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // ---------- 铺装花纹 ----------
 // u 顺着路（米），v 横着路（米），fu、fv 是一个屏幕像素盖住多少米。缝比像素细时按占比淡成平均色，远处不闪
-import {groundGLSL} from './ground_fill.js?v=989';
+import {groundGLSL} from './ground_fill.js?v=990';
 export const PAVE = `
 float pkH(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float pkSt(float e,float x,float f){return clamp((x-e)/max(f,1e-4)+.5,0.,1.);}

@@ -1,7 +1,8 @@
+import {lounges,wings} from './airport_wings.js?v=990';
 // 高崎机场。按两座航站楼分别定位，陆侧上二楼值机，沿候机指廊下到既有廊桥标高。
 // T3 西指廊参考 2024 新候机区的老机身展陈和古厝，T4 用海洋蓝与波浪顶。
 // https://www.investxiamen.org.cn/detail/9856.html  https://xiamenairport.com.cn/lkzn/hjldt.aspx
-import {fitout} from './arcade_kit.js?v=989';
+import {fitout} from './arcade_kit.js?v=990';
 
 const ink='#192f4a',blue='#1e6099',sea='#157d8b',ivory='#fcf5e8',brass='#efb853',silver='#a0b5c4',
   steel='#557488',light='#fff1c2',wood='#b67b52',brick='#a7513c',night='#183244',glass='#92ccdc',
@@ -10,37 +11,36 @@ const num=i=>('0'+i).slice(-2);
 export function buildGaoqi(ctx,A,{AR,y0,GATES,FK}){
   const T=ctx.THREE,points=[],sections=[];
   const hubs=A.hubs={}, floorHeight=(d,x,z)=>{
-    if(z>340)return 0;
+    if(x<d.min||x>d.max||z>340)return 0;
     if(Math.abs(x-d.c)<2.5){
       if(z>=326&&z<=338)return H*(338-z)/12;
       if(z>=304&&z<=315)return H*(z-304)/11;
     }
     return z>=315?H:0;
   };
-  const locate=(x,z)=>x>=-114.5&&x<=70.5?hubs.T3:x>=83.5&&x<=196.5?hubs.T4:null;
   // 各楼有各自的局部坐标。先用世界坐标粗筛，绝不在两座航站楼之间造一条虚拟地板。
   const local=(x,z)=>{
     for(const {d} of sections){
-      if(Math.abs(x-d.door.x)>220||Math.abs(z-d.door.z)>220)continue;
+      if(Math.abs(x-d.door.x)>525||Math.abs(z-d.door.z)>525)continue;
       const [u,v]=AR[d.id].L(x,z);
-      if(u>=d.min-.5&&u<=d.max+.5&&v>=d.airside-.3&&v<=340.6)return [u,v];
+      if(u>=d.min-.5&&u<=d.max+.5&&v>=d.airside-.3&&v<=340.6)return [u,v,d];
+      for(const [a,e,p,r] of wings[d.id])if(u>=a-.5&&u<=e+.5&&v>=p-.5&&v<=r+.5)return [u,v,d];
     }
     return null;
   };
   A.terminal.contains=(x,z)=>!!local(x,z);
   ctx.surfaces.push((x,z)=>{
     const p=local(x,z);if(!p)return null;
-    const d=locate(...p);return d?y0+floorHeight(d,...p):null;
+    return y0+floorHeight(p[2],p[0],p[1]);
   });
-  ctx.freeZones.push((x,z)=>{const p=local(x,z);return !!(p&&locate(...p));});
+  ctx.freeZones.push((x,z)=>!!local(x,z));
   ctx.blockers.push((x,z,y)=>{
     const p=local(x,z);if(!p)return false;
-    const d=locate(...p);if(!d)return false;
-    const [u,v]=p,h=(y??y0)-y0;
+    const [u,v,d]=p,h=(y??y0)-y0;
     // 扶梯带的两边始终不可跨越，其余障碍只限本层，楼下不会撞上楼上柜台。
     if(Math.abs(Math.abs(u-d.c)-2.5)<.31&&((v>304&&v<315)||(v>326&&v<338)))return true;
     if(Math.abs(u-d.c)<2.5&&((v>304&&v<315)||(v>326&&v<338)))return h+.7<floorHeight(d,u,v);
-    for(const b of d.walls)if(h>=b[4]&&h<b[5]&&u>b[0]&&u<b[1]&&v>b[2]&&v<b[3])return true;
+    for(const b of d.bins.get(Math.floor(u/12)*128+Math.floor(v/12))||[])if(h>=b[4]&&h<b[5]&&u>b[0]&&u<b[1]&&v>b[2]&&v<b[3])return true;
     return false;
   });
 
@@ -110,8 +110,9 @@ export function buildGaoqi(ctx,A,{AR,y0,GATES,FK}){
       }
       k.box(x,h+.967,z,.25,.04,.055,night);k.box(x+.075,h+.43,z+.167,.127,.09,.02,ivory);
     };
-    const tree=(x,z,h=0,s=1)=>{
-      q.plant(x,h,z,s); t(x,h+.5*s,z,.08*s,1.52*s,wood,7);
+    const tree=(x,z,h=0,s=1,k=q)=>{
+      const {tube:t,oval}=k;
+      k.plant(x,h,z,s); t(x,h+.5*s,z,.08*s,1.52*s,wood,7);
       for(let j=0;j<6;j++)oval(x+Math.cos(j*2.5)*.41*s,h+s*(1.9+.13*j),z+Math.sin(j*2.5)*.41*s,.54*s,.44*s,.57*s,['#34755a','#5a9354','#759d41'][j%3],6);
       for(let j=0;j<9;j++)oval(x+.47*s*Math.cos(j*2.4),h+s*(.89+j*.06),z+.47*s*Math.sin(j*2.4),.12*s,.15*s,.13*s,j%2?'#c94980':'#fd7d91',5);
     };
@@ -134,21 +135,10 @@ export function buildGaoqi(ctx,A,{AR,y0,GATES,FK}){
       for(let j=0;j<3;j++)b(x,H-.495-j*.075,314.98,w,.044,.11,wood);
     }
     for(const h of [0,H]){
-      const start=h?315:302;
-      for(let z=start+2;z<340;z+=2)b(mid,h+.004,z,span,.006,.019,'#a6aaab');
-      for(let x=min+2;x<max;x+=2){
-        if(h&&Math.abs(x-c)<2.5)continue;
-        b(x,h+.004,(340+start)*.5,.018,.006,340-start,'#a6aaab');
-      }
       for(const side of [-1,1]){
         const l=side<0?min:c+2.55,r=side<0?c-2.55:max;
         for(const z of h?[321,335]:[308,311,335])b((l+r)/2,h+.009,z,r-l,.006,.085,steel);
       }
-    }
-    // 地面石材压暗家具根部，窗口下长条天光随横向分隔。
-    for(let x=min+2;x<max;x+=4){
-      if(Math.abs(x-c)<5)continue;
-      q.panel([[x-1.87,.011,302.3],[x+1.82,.011,302.3],[x+4.24,.011,310.6],[x+.61,.011,310.6]],'#e1e2dc');
     }
     for(const [low,high] of [[338,326],[304,315]]){
       for(let j=0;j<32;j++){
@@ -188,18 +178,10 @@ export function buildGaoqi(ctx,A,{AR,y0,GATES,FK}){
       }
       for(let y=4.25;y<15.5;y+=2.8)b(mid,y,z,span,.098,.12,silver);
     }
-    for(const x of [min,max]){b(x,0,321,.27,15.5,38,'#c5d7dc');blk(x,321,.26,38,0,20);}
     // 补出值机楼后至机坪的完整进深。两侧长窗、肋拱、导视与朝向机坪的候机廊。
     const length=302-airside,zc=302-length/2;
     b(mid,-.206,zc,span,.206,length,'#e5e1d7');
-    for(const x of [min,max]){
-      b(x,0,zc,.25,.67,length,steel);
-      clear.box(x,.67,zc,.055,8.5,length,glass);
-      blk(x,zc,.24,length,0,12);
-      for(let z=airside;z<302;z+=4)b(x,.67,z,.28,8.6,.15,silver);
-    }
-    for(let z=airside+2;z<302;z+=2)b(mid,.003,z,span,.005,.03,'#b2bfc1');
-    for(let x=min+3;x<max;x+=3)b(x,.003,zc,.021,.005,length,'#b2bfc1');
+    lounges({T,d,q,clear,person,bag,shop,service,blk,plaque,tree,soffit});
     const farDoors=gates.map(g=>standAt[g.stand]);
     let start=min;
     for(const x of [...farDoors,max+2]){
@@ -236,6 +218,7 @@ export function buildGaoqi(ctx,A,{AR,y0,GATES,FK}){
       const w=Math.min(9,max-x);
       b(x+w*.5,9.14,zc,w,.53,length,ivory);
       b(x,8.98,zc,.3,.29,length,silver);
+      soffit(x+w*.5,9.13,zc,w,length,ivory);
       if(x<min+4||x>max-6||farDoors.some(g=>Math.abs(g-x)<7.3))continue;
       for(let z=airside+9;z<296;z+=12){
         q.bench(x,.012,z,6,PI,blue);blk(x,z,6,.73);
@@ -487,7 +470,7 @@ export function buildGaoqi(ctx,A,{AR,y0,GATES,FK}){
       tree(x-3.72,333);tree(x+3.73,333);
     }
     // 候机廊、出发层商旅服务，复用游戏里商店的实物道具、用餐和钱包。
-    function shop(x,z,h,title,kind,face=1){
+    function shop(x,z,h,title,kind,face=1,k=q){
       const col=kind==='scm'?brick:kind==='tea'?sea:'#7e5034',a=face>0?0:PI;
       b(x,h,z,9.63,4.32,.3,col);blk(x,z,9.66,.33,h,4);
       plaque(x,h+3.04,z+face*2.34,9.88,1.06,title,kind==='scm'?'MINNAN  KITCHEN':kind==='tea'?'TEA   /   COFFEE':'XIAMEN   GIFTS',a,col);
@@ -498,18 +481,28 @@ export function buildGaoqi(ctx,A,{AR,y0,GATES,FK}){
       }
       for(let j=0;j<3;j++){
         b(x,h+.81+j*.65,z+face*.47,8.99,.088,.59,'#e6be83');
-        for(let k=0;k<15;k++)b(x-4.07+k*.578,h+.898+j*.65,z+face*.48,.44,.31+(k%4)*.05,.32,[ivory,brass,sea,brick][(k+j)%4]);
+        for(let i=0;i<15;i++){
+          const u=x-4.07+i*.578,y=h+.898+j*.65,v=z+face*.48,tone=[ivory,brass,sea,brick][(i+j)%4];
+          if(kind==='tea'&&j===1){
+            k.tube(u,y,v,.157,.39,tone,8);k.tube(u,y+.39,v,.167,.062,brass,8);
+          }else{
+            const ht=.31+(i%4)*.05;
+            k.box(u,y,v,.44,ht,.32,tone);
+            k.box(u,y+.05,v+face*.167,.36,.17,.023,tone===ivory?wood:ivory);
+            k.box(u,y+.13,v+face*.182,.21,.025,.016,tone===ivory?ivory:ink);
+          }
+        }
       }
       b(x,h,z+face*2,8.44,1.03,1.06,wood);b(x,h+1.03,z+face*2,8.52,.08,1.15,ivory);blk(x,z+face*2,8.54,1.09,h);
       for(let j=0;j<6;j++){
         const u=x-3.35+j*1.23;
-        if(kind==='scm')q.noodles(u,h+1.11,z+face*2);
-        else if(kind==='tea')j%2?q.tea(u,h+1.11,z+face*2,j):q.latte(u,h+1.11,z+face*2);
+        if(kind==='scm')k.noodles(u,h+1.11,z+face*2);
+        else if(kind==='tea')j%2?k.tea(u,h+1.11,z+face*2,j):k.latte(u,h+1.11,z+face*2);
         else b(u,h+1.125,z+face*2,.67,.51,.53,[sea,ivory,brass][j%3]);
       }
       person(x-.56,z+face*1.11,h,a);person(x+2.1,z+face*3.41,h,a+PI);
       const svc=service(kind,x,z+face*3.66,h,title,kind==='scm'?'沙茶面  ¥25':kind==='tea'?'奶茶  ¥15':'查看厦门旅行纪念品',3.07);
-      if(kind==='scm'&&!d.food)d.food=svc;
+      if(k===q&&kind==='scm'&&!d.food)d.food=svc;
     }
     shop(c-18,315.46,0,'闽南小馆','scm',-1);
     shop(c+17,315.46,0,'海风茶点','tea',-1);
@@ -578,6 +571,19 @@ export function buildGaoqi(ctx,A,{AR,y0,GATES,FK}){
     for(const h of [.18,4.8,10])far.box(mid,h,321,span+.25,.54,38.57,ivory);
     far.box(mid,4.61,344,span,.54,8.3,ivory);
     far.sign(c,8.5,340.42,49,3.4,'厦门高崎国际机场   '+id,tint,ivory,0,'XIAMEN   GAOQI   INTERNATIONAL   AIRPORT');
+    for(const [a,e,p,r,h] of wings[id]){
+      far.box((a+e)/2,0,(p+r)/2,e-a,h,r-p,'#43849b');
+      far.box((a+e)/2,h,(p+r)/2,e-a+.38,.71,r-p+.38,ivory);
+      for(let y=1;y<h;y+=3.2)far.box((a+e)/2,y,(p+r)/2,e-a+.31,.3,r-p+.3,silver);
+    }
+    // 机场步行碰撞按本楼 12 米方格索引，查询仅检查邻近陈设。
+    d.bins=new Map();
+    for(const wall of walls)for(let i=Math.floor(wall[0]/12);i<=Math.floor(wall[1]/12);i++)
+      for(let j=Math.floor(wall[2]/12);j<=Math.floor(wall[3]/12);j++){
+        const key=i*128+j;
+        if(!d.bins.has(key))d.bins.set(key,[]);
+        d.bins.get(key).push(wall);
+      }
     far.flush();far.root.visible=false;
     sections.push({root,facade:far.root,d,passengers,moving:moving.root,belt,refresh,cull:visibleFolk(passengers,pos)});
   }
@@ -610,7 +616,8 @@ export function buildGaoqi(ctx,A,{AR,y0,GATES,FK}){
     for(const {root,d,passengers,moving,belt,refresh,cull} of sections){
       if(!root.visible)continue;
       const [x,z]=AR[d.id].L(cam.x,cam.z);
-      const near=x>d.min-45&&x<d.max+45&&z>d.airside-48&&z<402;
+      const near=x>d.min-45&&x<d.max+45&&z>d.airside-48&&z<402||wings[d.id].some(([a,e,p,r])=>x>a-36&&x<e+36&&z>p-36&&z<r+36);
+      d.trim(x,z);
       passengers.visible=near;
       if(!near){moving.visible=false;continue;}
       if(update)cull(x,cam.y-y0,z);

@@ -1,9 +1,10 @@
+import {wings} from './airport_wings.js?v=990';
 // 厦门高崎飞行区。官方口径为 3400 米跑道、两条平行滑行道。
 // https://www.xiamenairport.com.cn/gywm/gywm.aspx
 // OSM 跑道中心线比公布长度多约 58 米，完整保留轴线两端铺面，白色门槛线之间用公布长度。
-import {airportPlaza} from './airport_plaza.js?v=989';
-import {fitout} from './arcade_kit.js?v=989';
-import {aprons,taxiways,hangars} from './airport_layout.js?v=989';
+import {airportPlaza} from './airport_plaza.js?v=990';
+import {fitout} from './arcade_kit.js?v=990';
+import {aprons,taxiways,hangars} from './airport_layout.js?v=990';
 
 export function makeAirfield(ctx,AR,y0,hub){
   const T=ctx.THREE,{O,n}=AR.frame,root=new T.Group(),RW={r0:-1700,r1:1700,w:45};
@@ -90,15 +91,16 @@ export function makeAirfield(ctx,AR,y0,hub){
       }
     }
   }
+  const footprints=[];
   if(hub){
-    concourse(-975,-681,487,512,11);
-    concourse(-497,-208,486,512,11);
-    concourse(-208,-161,483,540,14);
+    // 步行区的碰撞由 airport_gaoqi 统一管理，地图仅取轮廓。
+    for(const id of ['T3','T4']){
+      const {dr,dn}=AR[id];
+      for(const [a,e,f,r,h] of wings[id])footprints.push([a+dr,e+dr,f+dn,r+dn,h+y0]);
+    }
+    concourse(-208,-161,512,540,14);
     concourse(-695,-681,512,593,14,true);
     concourse(-497,-441,512,593,14,true);
-    concourse(1196,1316,644,752,16);
-    concourse(1428,1594,640,752,16);
-    concourse(1210,1265,321,644,13,true);
     // 长指廊两侧地面支承的固定廊桥，五个可用机位另由 jetbridge 生成。
     function bridge(x,z,sx,sz){
       b(x,3,z,3+Math.abs(sx),3,3+Math.abs(sz),white);
@@ -204,7 +206,7 @@ export function makeAirfield(ctx,AR,y0,hub){
   (ctx.onTod=ctx.onTod||[]).push(lighting);
   lighting({night:ctx.U?.uNight?.value||0});
   // 大地图和驾驶小地图沿用同一套轮廓，避免在可行驶道路上混入滑行道。
-  AR.chart={blocks,aprons,taxiways,RW};
+  AR.chart={blocks:blocks.concat(footprints),aprons,taxiways,RW};
   if(hub)airportPlaza(ctx,AR,root,PARKS);
   return {RW,TX,LINK,DROP,PARKS,TOWER};
 }

@@ -1,8 +1,8 @@
-import {bayDetail} from './bay_detail.js?v=989';
+import {bayDetail} from './bay_detail.js?v=990';
 // 演武立交外侧的三条步行线。中心线取现有 OSM 节点，外缘按观景需求扩宽。
 // https://m.mnw.cn/xiamen/news/1217025.html
-import {makeFolk} from './toyfolk.js?v=989';
-import {fitout} from './arcade_kit.js?v=989';
+import {makeFolk} from './toyfolk.js?v=990';
+import {fitout} from './arcade_kit.js?v=990';
 
 const ivory='#f6f5e8',edge='#bacacc',steel='#688295',brass='#d19853',slate='#405969';
 const cos=Math.cos,sin=Math.sin;

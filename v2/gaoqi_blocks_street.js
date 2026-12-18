@@ -1,6 +1,6 @@
 // 岛北街具。路边设施在生成时即按避让包络选址，朝 +v 的一面朝向道路。
 // 一个区块共用一个标牌批次、一组几何，夜间路灯使用共享灯池，无额外实时光源。
-import {kitchen} from './retail_food.js?v=989';
+import {kitchen} from './retail_food.js?v=990';
 const names=['鹭岛便利','闽南小馆','海风咖啡','鲜果集市','沙茶面','五缘书屋','社区服务','行李寄存','公共候车亭'];
 const tints=['#266e68','#af4725','#375067','#89a539','#e19035','#316fa1','#466a74','#437c89','#287580'];
 export function streetKit(ctx,stop,district,street){

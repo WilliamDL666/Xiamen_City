@@ -8,9 +8,9 @@
 // 镜头取自 seat() 的座位眼睛位置，并继承机身俯仰、转弯侧倾；没有屏幕假窗框。
 // 事件：flight_tour（坐完一班）、flight_night（夜里坐完）→ achv.js。对外 ctx.flight = {busy(), state()}
 export async function makeFlight(ctx) {
-  if (/[?&]oldflight(?:&|$)/.test(location.search)) return (await import('./flight_legacy.js?v=989')).makeFlight(ctx);
+  if (/[?&]oldflight(?:&|$)/.test(location.search)) return (await import('./flight_legacy.js?v=990')).makeFlight(ctx);
   const {THREE} = ctx, PI = Math.PI, TAU = PI * 2;
-  const TX = await fetch('./data/content/shows.json?v=989').then(r => r.json()).then(j => j.flight).catch(() => null) || {};
+  const TX = await fetch('./data/content/shows.json?v=990').then(r => r.json()).then(j => j.flight).catch(() => null) || {};
   const pick = a => {a = (a || []).filter(s => !/六百八/.test(s)); return a.length ? a[Math.floor(Math.random() * a.length)] : '';};   // 外包写的「六百八」和定价对不上，不用那句
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
   const emit = (e, v) => {try {ctx.emit && ctx.emit(e, v);} catch (err) {}};
@@ -169,6 +169,19 @@ export async function makeFlight(ctx) {
     e.stopImmediatePropagation(); e.preventDefault(); const A = AP(), m = mday();
     if(near.k==='service'){
       const {key,hub:id}=near.point,d=A.hubs?.[id];
+      if(key==='rest'){
+        const result=ctx.game?.consume?.({n:'候机休息',st:12,mins:15,where:'高崎 '+id});
+        if(result?.ok)say('休息了 15 分钟','体力 +'+result.gain+' · 请留意登机时间');
+        return;
+      }
+      if(key==='cart'&&d&&ctx.atlas?.menu){
+        const stop=near.point;
+        ctx.atlas.menu('候机区电瓶车',id+' · 免费接驳',d.carts.filter(s=>s!==stop).map(target=>[target.stop,()=>{
+          ctx.teleport(target.x,target.z,target.yaw);
+          near=null;show();say('已到达 '+target.stop,id+' · 免费接驳');
+        }]));
+        return;
+      }
       if(key==='shuttle'){
         const to=id==='T3'?A.hubs.T4:A.hubs.T3;
         ctx.teleport(to.door.x,to.door.z,to.door.yaw);
@@ -191,7 +204,13 @@ export async function makeFlight(ctx) {
       }else if(key==='exhibit'){
         say('从老航站楼到西指廊','这里保留了民航机身展陈和闽南古厝的记忆。');
       }else if(key==='gift'){
-        say('鹭岛伴手礼','凤梨酥、馅饼和闽南茶礼 · 旅行纪念展柜');
+        if(!ctx.atlas?.menu){say('鹭岛伴手礼','凤梨酥、馅饼和闽南茶礼 · 旅行纪念展柜');return;}
+        ctx.atlas.menu('鹭岛伴手礼','高崎机场 · '+id+'  /  购买后放入背包',[
+          ['厦门馅饼',18,16,'xmn_pie'],['凤梨酥',26,19,'xmn_pineapple'],['闽南茶礼',48,8,'xmn_tea']
+        ].map(([n,p,st,item])=>[n+'  ¥'+p,()=>{
+          const result=ctx.game?.consume?.({n,p,st,id:item,kind:'bag',where:'高崎 '+id});
+          toast(n,result?.ok?'已放入背包':result?.msg||'暂未购买');
+        }]));
       }else if(d&&ctx.atlas?.menu&&(key==='tea'||key==='scm')){
         const menu=key==='scm'?[['沙茶面',25,35,'scm'],['花生汤',8,14,'gaoqi4_1']]:[['奶茶',15,12,'tea'],['手冲咖啡',16,10,'gaoqi4_2']];
         ctx.atlas.menu(near.point.action,'高崎机场 · '+id,menu.map(([n,p,st,foodID])=>[n+'  ¥'+p,()=>{
@@ -248,7 +267,7 @@ export async function makeFlight(ctx) {
     look -= dt || 0; if (look > 0) return; look = .2;
     const A = AP(), P = ctx.__P; near = null;
     if (F || !A || !P || !(ctx.getMode && ctx.getMode() === 'walk')) {if (!F) show(); return;}
-    const T = A.terminal && A.terminal.center; if (T && Math.hypot(P.x-T.x,P.z-T.z)>260 && (!A.t4||Math.hypot(P.x-A.t4.door.x,P.z-A.t4.door.z)>260)) {show(); return;}
+    const T = A.terminal && A.terminal.center; if (T && Math.hypot(P.x-T.x,P.z-T.z)>520 && (!A.t4||Math.hypot(P.x-A.t4.door.x,P.z-A.t4.door.z)>520)) {show(); return;}
     const close = (p, r) => p && Math.hypot(P.x - p.x, P.z - p.z) < r && Math.abs(P.y - p.y) < 2;
     if(arrival&&close(arrival.arrive,5)){
       const bag=bagFor(arrival.id);

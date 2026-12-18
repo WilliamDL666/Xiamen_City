@@ -1,8 +1,8 @@
 // 东渡邮轮中心陆侧。参考 docs/外包/邮轮中心实景 的 04 临街照。
 // 坐标沿用 cruise.js，s 正向朝南、t 正向朝海。落客路服从现有路网 897 / 80 / 1986。
-import {fitout} from './arcade_kit.js?v=989';
-import {makeFolk} from './toyfolk.js?v=989';
-import {kitchen} from './retail_food.js?v=989';
+import {fitout} from './arcade_kit.js?v=990';
+import {makeFolk} from './toyfolk.js?v=990';
+import {kitchen} from './retail_food.js?v=990';
 
 export function makeCruisePlaza(ctx,C){
   const T=ctx.THREE,{toW,tR,smid,g,DOORS}=C,[cx,cz]=toW(0,0),[ux,uz]=toW(1,0);
