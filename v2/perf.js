@@ -193,3 +193,17 @@ export function makeRenderSkip(scene, camera, renderer) {
   };
   return {add: f => {src.push(f);}, has(o) {for (; o; o = o.parent) for (const f of src) {const L = f(); if (L && (L.has ? L.has(o) : L.includes(o))) return true;} return false;}, src};
 }
+
+// 只留显存（地编 2026-12-18，总策划：减内存）：静态网格第一次传进显卡以后，内存里那份顶点数组换成空的（显卡里那份照常画、照常投影）。
+// 先把包围盒、包围球算好（剔除、远处隐藏要用）；射线检测改成不中（数组没了，不能再拿它算碰撞——碰撞要另有数据，比如桥护栏用 BAR）。
+// 只用在建完就不再改、也没人读顶点的网格上。?oldgpuonly 退回（一直留着内存那份）
+const GPUONLY_OFF = /[?&]oldgpuonly\b/.test(globalThis.location?.search || '');
+export function gpuOnly(mesh) {
+  if (GPUONLY_OFF || !mesh?.geometry) return mesh; const g = mesh.geometry;
+  if (!g.boundingBox) g.computeBoundingBox(); if (!g.boundingSphere) g.computeBoundingSphere();
+  mesh.raycast = () => {};
+  const drop = function () {this.array = new this.array.constructor(0);};
+  for (const k in g.attributes) {const a = g.attributes[k]; if (!a.isInterleavedBufferAttribute) a.onUpload(drop);}
+  if (g.index) g.index.onUpload(drop);
+  return mesh;
+}

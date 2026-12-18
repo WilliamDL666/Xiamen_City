@@ -22,6 +22,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {makeResBld} from './resbld.js?v=986';
 import {roadPaint} from './road_paint.js?v=986';
 import {fixBld, extraBld} from './city_hfix.js?v=986';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
+import {gpuOnly} from './perf.js?v=986';
 
 export async function makeCity(ctx) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL, TL, MAXANI} = ctx;
@@ -841,7 +842,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
         }
         geo.setIndex(new THREE.BufferAttribute(index, 1));
       }
-      const mesh = new THREE.Mesh(geo, mat);
+      const mesh = gpuOnly(new THREE.Mesh(geo, mat));   // 地编 12-18（减内存）：楼块顶点传进显卡后内存不留；藏楼、换精度都是从 c.d 重建，不读这些顶点（?oldgpuonly 退回）
       mesh.castShadow = mesh.receiveShadow = true;
       out.push(mesh);
     }
