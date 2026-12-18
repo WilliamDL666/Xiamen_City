@@ -27,6 +27,12 @@ export function makeWarm(ctx, {target = () => null} = {}) {
     if (o.isMesh && o.geometry && o.material && o.layers.test(camera.layers) && !known(o)) {const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); sph.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
       if (o.isInstancedMesh || sph.distanceToPoint(P) < d) {mark(o); if (!inGpu(o)) Q.push(o);}}
     for (const c of o.children) w(c);})(scene);}
+  // 大贴图（12 万像素以上）：看得见的东西身上、还没传进显卡的，近的排前面
+  function scanTex(d) {const P = camera.position, L = [];
+    (function w(o) {if (!o.visible || o === G) return; if (o.material && o.geometry) {const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); sph.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); const dd = sph.distanceToPoint(P);
+      if (dd < d || o.userData.noFarCull) for (const m of mats(o)) for (const k of TEX) {const x = m[k]; if (x && x.image && !btSeen.has(x) && (x.image.width || 0) * (x.image.height || 0) >= 120000 && !upd(x)) {btSeen.add(x); L.push([dd, x]);}}}
+      for (const c of o.children) w(c);})(scene);
+    L.sort((a, b) => a[0] - b[0]); for (const [, x] of L) BT.push(x);}
   function scan(s) {if (s.near) return scanNear(s.near); for (const r of [].concat(s.get() || [])) if (r) r.traverse(o => {if (!o.geometry || !o.material || !(o.isMesh || o.isPoints) || known(o)) return; mark(o);
     if (s.once) {const k = kind(o) + mats(o).map(m => m.name + m.type + !!m.map + m.transparent).join() + Object.keys(o.geometry.attributes).sort(); if (s.got.has(k)) return; s.got.add(k);} Q.push(o);});}
   function compile(L) {const r0 = R.getRenderTarget(); tmp.clear(); for (const p of L) tmp.add(p); R.setRenderTarget(target()); try {R.compile(tmp, camera, scene);} finally {R.setRenderTarget(r0); tmp.clear();}}
@@ -42,27 +48,30 @@ export function makeWarm(ctx, {target = () => null} = {}) {
   // 挂在「画每一件」这一步上，只查主镜头真要画的东西，不另外走场景；m._备 记这种材质哪几类物件编过（256 = 贴图也传好了）。
   const BIT = {i: 2, s: 4, p: 8, l: 16, q: 32}, next = new Map(), P3 = new T.Vector3(); let room = 12, batch = null, feed = null, on = false;
   // 地编 12-18（总策划：warmup 偶尔一帧 30～120 毫秒）：慢在一次把四十件交给显卡编（每个新着色器要先拼好源码），改成每帧最多交 3 毫秒、几件一交，交齐了再一起等。?oldwarm 退回一次交完
-  const OLDWARM = /[?&]oldwarm\b/.test(location.search);
+  const OLDWARM = /[?&]oldwarm\b/.test(location.search), OLDWARM1 = OLDWARM || /[?&]oldwarm1\b/.test(location.search);   // ?oldwarm1：退回一次三件（12-18 第二批）
+  // 地编 12-18 第二批（总策划：第一次传大贴图最卡）：① 1500 米内看得见、还没传的大贴图排队，帧快的时候每 0.1 秒先传一张；② 镜头一下挪了 80 米以上（传送、上车），那一帧 12 米外的新贴图也排队，一帧只传一点。?oldtexwarm 退回
+  const OLDTEX = /[?&]oldtexwarm\b/.test(location.search), BT = [], btSeen = new WeakSet(), lastCam = new T.Vector3(1e9, 0, 0); let nearD = 40, btT = 0;
   const bit = o => o.isInstancedMesh ? (o.instanceColor ? 64 : 2) : o.isSkinnedMesh ? 4 : o.isMesh ? 1 : BIT[kind(o)[0]], pass = (m, b) => {if (changed(m)) m._备 = 0; m._备 = (m._备 || 0) | b;};
   // 材质后来换了着色写法、加了贴图或改成透明（SM 的地面和玻璃走近才换），就不是备过的那一种了，重新备
   const sig = m => (m.map ? 1 : 0) | (m.envMap ? 2 : 0) | (m.normalMap ? 4 : 0) | (m.transparent ? 8 : 0), changed = m => {const s = sig(m); if (m._备签 === s && m._备写 === m.onBeforeCompile) return false; m._备签 = s; m._备写 = m.onBeforeCompile; return true;};
-  const far = o => {const g = o.geometry; if (o.isInstancedMesh || !g.boundingSphere) return !!o.isInstancedMesh; sph.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); return sph.distanceToPoint(camera.position) > 40;};
+  const far = o => {const g = o.geometry; if (o.isInstancedMesh || !g.boundingSphere) return !!o.isInstancedMesh; sph.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); return sph.distanceToPoint(camera.position) > nearD;};
   const rb0 = R.renderBufferDirect; R.renderBufferDirect = function (c, sc, g, m, o, gr) {
     if (on && sc === scene && c === camera) {if (changed(m)) m._备 = 0; const f = m._备 || 0, b = bit(o);
       if (!(f & b)) {if (next.size < 40) {const k = b + m.uuid; if (!next.has(k)) next.set(k, o);} return;}
       if (!(f & 256)) {const n = cost(m);
         if (!n) m._备 = f | 256; else if (room <= 0 && far(o)) {st.晚传 = (st.晚传 || 0) + 1; return;} else room -= n;}}
     return rb0.call(this, c, sc, g, m, o, gr);};
-  (ctx.onFrame = ctx.onFrame || []).push(() => {room = 12;
+  (ctx.onFrame = ctx.onFrame || []).push(() => {room = 12; if (!OLDTEX) {const j = camera.position.distanceTo(lastCam) > 80; lastCam.copy(camera.position); nearD = j ? 12 : 40; if (j) room = 4;}
     if (batch && (performance.now() - batch.t > 4000 || ready(batch.L))) {let n = 2; while (batch.L.length && n-- > 0) {const p = batch.L.pop(); for (const m of mats(p)) pass(m, bit(p));} if (!batch.L.length) batch = null;}   // 头一回用还要十几毫秒，所以一帧两种
     if (!batch && !feed && next.size) {feed = {L: [...next.values()].map(stand), i: 0}; next.clear(); if (OLDWARM) {compile(feed.L); feed.i = feed.L.length;}}
-    if (feed) {const t0 = performance.now(); while (feed.i < feed.L.length && performance.now() - t0 < 3) {compile(feed.L.slice(feed.i, feed.i + 3)); feed.i += 3;}
+    if (feed) {const t0 = performance.now(), k = OLDWARM1 ? 3 : 1, lim = OLDWARM1 ? 3 : 1.5; while (feed.i < feed.L.length && performance.now() - t0 < lim) {compile(feed.L.slice(feed.i, feed.i + k)); feed.i += k;}   // 一次一件：重的那件自己占一帧
       if (feed.i >= feed.L.length) {st.晚露面 = (st.晚露面 || 0) + feed.L.length; batch = {L: feed.L, t: performance.now()}; feed = null;}}});
   // get：要备的东西；when：现在该不该备（比如走近了再备）；once：同名材质只备一件（只为编译，不把几十辆公交的贴图全传进显存）；每 3 秒回头看一次有没有新换上的（换车、换装）
   const add = (name, get, when = () => true, once = false) => {src.push({name, get, when, once, got: new Set()});}, addNear = (name, near) => {src.push({name, near, when: () => true});};
   let t = 3, gap = 0;
   (ctx.onFrame = ctx.onFrame || []).push(dt => {dt = Math.min(dt || 0, .1); if (G.children.length) G.clear();
-    if ((t -= dt) <= 0) {t = 3; for (const s of src) if (s.when()) scan(s);}
+    if ((t -= dt) <= 0) {t = 3; for (const s of src) if (s.when()) scan(s); if (!OLDTEX && !BT.length) scanTex(1500);}
+    if (!OLDTEX && (btT -= dt) <= 0 && dt < 1 / 40) {btT = .1; let t; while ((t = BT.shift()) && (upd(t) || !t.image)); if (t) {R.initTexture(t); st.先传大图 = (st.先传大图 || 0) + 1;}}
     if ((gap -= dt) > 0) return; gap = .05; {const l = ctx.terrainTex, i = l ? l.findIndex(t => t.image?.width && !upd(t)) : -1; if (i >= 0) {R.initTexture(l[i]); return;}} if (wait) poll(); if (D.length) show(4); else if (E.length) tail(); else if (!wait && Q.length) send(10);});
   const pause = () => new Promise(r => {const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0);});
   // 第一张画面（连同身后、四周，免得一转头又卡）要用的着色器先一起交给后台编：新电脑没有缓存，近两百个一个个当场编要二十多秒；这一步本来就省不掉，一起编快得多，有缓存时一下就过
