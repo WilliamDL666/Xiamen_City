@@ -1,5 +1,5 @@
-import {fittings,TAU} from './bay_fittings.js?v=988';
-import {kitchen} from './retail_food.js?v=988';
+import {fittings,TAU} from './bay_fittings.js?v=989';
+import {kitchen} from './retail_food.js?v=989';
 const {sin,cos}=Math;
 const snow='#fff8e8',gold='#e89950',ink='#2e435f',aqua='#43f2fd',rose='#ff759e',brass='#ffe497';
 const polar=(a,r,z)=>[cos(a)*r,sin(a)*r,z];

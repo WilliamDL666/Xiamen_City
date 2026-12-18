@@ -2,8 +2,8 @@
 // 参考黄厝海滨清晨和厦门潮间带资料，不照搬游客照片。
 // https://xm.fjsen.com/wap/2023-08/29/content_31396259_2.htm?page=pad
 // https://fj.people.com.cn/n2/2020/0805/c181466-34206454.html
-import {masonry} from './coast_batch.js?v=988';
-import {shores,coastPoint,flight,sandLevel} from './tide_plan.js?v=988';
+import {masonry} from './coast_batch.js?v=989';
+import {shores,coastPoint,flight,sandLevel} from './tide_plan.js?v=989';
 
 const {sin,cos,PI}=Math;
 function coastRig(ctx,root){

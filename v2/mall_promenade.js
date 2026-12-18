@@ -1,4 +1,4 @@
-import {wearWindow} from './retail_wear.js?v=988';
+import {wearWindow} from './retail_wear.js?v=989';
 
 // 三馆复用四套人台源模型。合批时翻转正面并按实际橱窗净深压缩 Z。
 const mannequins=new WeakMap();

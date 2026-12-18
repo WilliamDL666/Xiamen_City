@@ -3,12 +3,12 @@
 // 人物只有一份：位置、长相、头像都问 ctx.story（阿财伯是交易行掌柜、林阿姨和阿琴在 gifts.js，阿敏、周姐、老陈、海生伯、沈先生由 story.js 摆出来）
 // 开车、坐船、玩别的、看剧情时不响铃，先进消息，空下来提示一次
 // 对外：ctx.contacts = {core, offer(id), accept(id), drop(id), state()}；消息 contact_done {id, who, money, credit}、trade_contract {id}（主线「谈一份供货」认它）
-import {makeContacts, CR, left} from './contacts_core.js?v=988';
+import {makeContacts, CR, left} from './contacts_core.js?v=989';
 const KEY = 'xm.contacts', NEAR = 4;
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c])), yen = v => '¥' + Math.round(v).toLocaleString('en-US');
 
 export async function startContacts(ctx) {
-  let D; try {D = await (await fetch('./data/content/contacts.json?v=988', {cache: 'no-cache'})).json();} catch (e) {console.error('联系人没读到', e); return null;}
+  let D; try {D = await (await fetch('./data/content/contacts.json?v=989', {cache: 'no-cache'})).json();} catch (e) {console.error('联系人没读到', e); return null;}
   for (let n = 0; n < 200 && !(ctx.game?.clock && ctx.wallet && ctx.on && ctx.taskpoints?.ext && ctx.story && ctx.phonePages?.links && ctx.trade?.core); n++) await new Promise(r => setTimeout(r, 400));
   const G = ctx.game, TP = ctx.taskpoints?.ext, ST = ctx.story; if (!G?.clock || !TP || !ST) return null;
   let raw = null; try {raw = JSON.parse(localStorage.getItem(KEY) || 'null');} catch (e) {}

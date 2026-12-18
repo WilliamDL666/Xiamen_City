@@ -1,4 +1,4 @@
-import {roadStory} from './road_story.js?v=988';
+import {roadStory} from './road_story.js?v=989';
 import {launch,integrate} from './street_impacts.js';
 export {impactPose} from './street_impacts.js';
 // 只在玩家车辆实际产生位移时结算。探路、脱困、换车、相机检测都只问 touch，不产生冲量。

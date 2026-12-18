@@ -1,10 +1,10 @@
 // 多肉植物区。地图坐标取片区中心，顺原等高线错开两馆，海螺馆约 730㎡。
-import {streetscape,bollard} from './foreshore.js?v=988';
-import {palm} from './native_grove.js?v=988';
-import {winding} from './garden_trail.js?v=988';
-import {terrace} from './hillside.js?v=988';
-import {shell,glazing} from './succulent_house.js?v=988';
-import {cacti} from './cactus_bed.js?v=988';
+import {streetscape,bollard} from './foreshore.js?v=989';
+import {palm} from './native_grove.js?v=989';
+import {winding} from './garden_trail.js?v=989';
+import {terrace} from './hillside.js?v=989';
+import {shell,glazing} from './succulent_house.js?v=989';
+import {cacti} from './cactus_bed.js?v=989';
 
 const upper=134.55,lower=130.97;
 const {abs,cos,sin,PI,min,max}=Math;

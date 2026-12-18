@@ -1,8 +1,8 @@
-import {ruby} from './ruby_hall.js?v=988';
+import {ruby} from './ruby_hall.js?v=989';
 // 原模型在红楼横廊和一期前厅外侧只建了外立面。把门、通道和碰撞放在同一个地坪上。
-import {fitout} from './arcade_kit.js?v=988';
-import {kiosk} from './sm_kiosk.js?v=988';
-import {makeFolk} from './toyfolk.js?v=988';
+import {fitout} from './arcade_kit.js?v=989';
+import {kiosk} from './sm_kiosk.js?v=989';
+import {makeFolk} from './toyfolk.js?v=989';
 const tones=['#246960','#ab4649','#293d54','#ad592c','#50604d','#4078a0'];
 export function galleria(T,parent,base,red,east=false){
   const q=fitout(T,parent,red?'红宝石南廊':east?'一期东廊':'一期西廊',base),{box:b,sign,plant,bench}=q;

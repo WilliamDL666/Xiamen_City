@@ -1,5 +1,5 @@
-import {fitout} from './arcade_kit.js?v=988';
-import {makeFolk} from './toyfolk.js?v=988';
+import {fitout} from './arcade_kit.js?v=989';
+import {makeFolk} from './toyfolk.js?v=989';
 // 同屏六道按滑槽自己的弧长标架推进。变速档同时影响所有选手，玩家只靠起伏处压水提速。
 export function sprint(T,g){
   const {root,opponent}=g.d.model,duo=g.d.i===6,laneCount=duo?2:6;
