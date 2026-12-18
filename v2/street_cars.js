@@ -151,6 +151,8 @@ export function makeStreetCars(ctx, {ST, ground}) {
   }
   api.put = (c, x, y, z) => {if(put(c.t,x,y,z,c.yaw,0,c))plates.putNPC(c,x,y,z,c.yaw);};
   api.begin = () => {if(trafficShade)trafficShade.count=0;plates.beginNPC();for (const t of Object.values(T)) t.c[0] = t.c[1] = 0;};
+  // 地编 12-18（总策划：车流 flush 拆小）：每款车的实例缓冲按上限开，以前每帧整块重传；现在只传这一帧用到的前 n 个。?oldflush 退回
+  const OLDFLUSH = /[?&]oldflush\b/.test(location.search);
   api.flush = (dt, f) => {
     delta=Math.min(.1,Math.max(.002,dt||.016));
     brtUpdate(dt, f); bikesUpdate(f);for(const c of ctx.traffic?.cars||[])if(!api.has(c.t)&&!ctx.cityRace?.closed(c.x,c.z))plates.putNPC(c,c.x,ground(c.x,c.z),c.z,c.yaw);plates.flushNPC();
@@ -158,7 +160,7 @@ export function makeStreetCars(ctx, {ST, ground}) {
     uDrum.value = performance.now() * .0016 % (Math.PI * 2);      // 搅拌罐约 4 秒一圈
     {const ph = Math.floor(performance.now() / 160) % 4, on = .5 + night * 3; uSirR.value = ph < 2 ? on : .08; uSirB.value = ph < 2 ? .08 : on;}   // 警灯：红蓝交替闪（夜里更亮）
     for (const t of Object.values(T)) {
-      for (const [im, n] of [[t.hi, t.c[0]], [t.lo, t.c[1]], [t.ghi, t.c[0]]]) {if (!im) continue; im.count = n; im.visible = n > 0; if (n) {im.instanceMatrix.needsUpdate = true;if(im.geometry.attributes.aDrive)im.geometry.attributes.aDrive.needsUpdate=true;}}
+      for (const [im, n] of [[t.hi, t.c[0]], [t.lo, t.c[1]], [t.ghi, t.c[0]]]) {if (!im) continue; im.count = n; im.visible = n > 0; if (n) {const M = im.instanceMatrix, A = im.geometry.attributes.aDrive; if (!OLDFLUSH) {M.clearUpdateRanges(); M.addUpdateRange(0, n * 16); if (A) {A.clearUpdateRanges(); A.addUpdateRange(0, n * 4);}} M.needsUpdate = true; if (A) A.needsUpdate = true;}}
     }
   };
   // 路边停的车（street.js parked）：用远处那档（每块合成一个网格，面数省一点）
