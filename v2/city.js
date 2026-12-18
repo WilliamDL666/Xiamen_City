@@ -642,7 +642,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     return lot;
   }
   function buildBuildings(list, far = false, original = false, faces = null) {
-    const models=[];
+    const models=[], made = [];
     const buckets = new Map();     // 材质 → {pos, nrm, uv, tint}
     const B = mat => {let b = buckets.get(mat); if (!b) {b = {pos: [], nrm: [], uv: [], tint: [], col: [], bh: [], lay: []}; buckets.set(mat, b);} return b;};
     // 低 6 位是原纹理层，高位是所属街区，沿用近远景的同一浮点属性。
@@ -844,7 +844,17 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       }
       const mesh = gpuOnly(new THREE.Mesh(geo, mat));   // 地编 12-18（减内存）：楼块顶点传进显卡后内存不留；藏楼、换精度都是从 c.d 重建，不读这些顶点（?oldgpuonly 退回）
       mesh.castShadow = mesh.receiveShadow = true;
-      out.push(mesh);
+      out.push(mesh); made.push(mesh);
+    }
+    // 地编 12-18（总策划：明信片隔着楼也能拍成）：楼块只留显存以后射线没法查三角形，改成查这批楼的外框盒子（c.d 的轮廓 + 地面 + 楼高）。
+    // 只挂在这批的第一个网格上（同一批楼，查一次就够），找到最近的一个盒子就算挡住
+    if (made.length && made[0].raycast !== THREE.Mesh.prototype.raycast) {
+      const tv = new THREE.Vector3(), tv2 = new THREE.Vector3();
+      const boxes = list.map(bd => {const bx = new THREE.Box3(); for (const [x, z] of bd.p) {bx.expandByPoint(tv.set(x, bd.g || 0, z)); bx.expandByPoint(tv.set(x, (bd.g || 0) + (bd.h || 0), z));} return bx;}).filter(bx => !bx.isEmpty());
+      const all = new THREE.Box3(); for (const bx of boxes) all.union(bx);
+      made[0].raycast = function (rc, hits) {const r = rc.ray; if (!r.intersectsBox(all)) return; let best = null, bd = Infinity;
+        for (const bx of boxes) {const p = r.intersectBox(bx, tv2); if (p) {const d = p.distanceTo(r.origin); if (d < bd && d >= rc.near && d <= rc.far) {bd = d; best = p.clone();}}}
+        if (best) hits.push({distance: bd, point: best, object: this, face: null});};
     }
     return out;
   }
