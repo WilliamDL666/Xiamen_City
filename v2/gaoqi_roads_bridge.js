@@ -1,7 +1,7 @@
 // 五缘大桥。三跨提篮拱，主跨 208m，两端各 58m；拱肋沿 OSM 两幅桥面分别放样。
 // 参考 https://www.china-qiao.com/ql19/xmql/xmql022.htm 及百度百科“五缘大桥”设计参数。
 // 按游戏四车道压缩横向尺度，明暗沿用街道时间，不额外开点光源。
-import {fitout} from './arcade_kit.js?v=987';
+import {fitout} from './arcade_kit.js?v=988';
 
 export function basketArch(ctx,parent,frames){
   if(frames.length!==2)return;

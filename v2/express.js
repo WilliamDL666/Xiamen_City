@@ -1,5 +1,5 @@
-import { expressSkin, trainIcon } from './express_skin.js?v=987';
-import { expressView } from './express_view.js?v=987';
+import { expressSkin, trainIcon } from './express_skin.js?v=988';
+import { expressView } from './express_view.js?v=988';
 
 // 与城市共用车门状态、站台、检票口、钱包和声音。独立画面只在车上和北站站内使用。
 export function makeExpress(ctx, station, keys) {

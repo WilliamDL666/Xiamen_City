@@ -1,4 +1,4 @@
-import {itemArt} from './item_art.js?v=987';
+import {itemArt} from './item_art.js?v=988';
 // 世茂和校园食堂共用菜单，复用各自的 data-i 事件、快捷键和结算。
 const theme=`
 .xmenu.meal-card{width:min(670px,95vw);padding:14px 16px!important;border-radius:24px!important;

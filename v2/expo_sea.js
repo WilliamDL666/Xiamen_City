@@ -1,8 +1,8 @@
 // 环岛东路会展段。跑道中心取同一版 OSM 的 foot 折线，横向最靠陆的一排灯不越机动车道。
 // 厦门文旅环岛路航拍 https://xm.bendibao.com/tour/2022517/72007.shtm
 // 木坐台、休息设施为游戏化补充，沿原生沙坡放置，不改岸线和潮间带。
-import {streetscape} from './foreshore.js?v=987';
-import {palm} from './native_grove.js?v=987';
+import {streetscape} from './foreshore.js?v=988';
+import {palm} from './native_grove.js?v=988';
 
 const A=-198,N=165,L=2.4;
 const white='#fff5df',pine='#477339',ink='#175470';

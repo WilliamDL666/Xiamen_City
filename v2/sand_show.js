@@ -1,6 +1,6 @@
 // 观音山海滨的户外展区和运动场。以往届沙雕文化展的分区为参考，展品和布置为原创。
-import {masonry} from './coast_batch.js?v=987';
-import {bench,bollard,garden} from './foreshore.js?v=987';
+import {masonry} from './coast_batch.js?v=988';
+import {bench,bollard,garden} from './foreshore.js?v=988';
 const {PI,sin,cos,abs}=Math;
 const TAU=2*PI,sand='#dba35e',sun='#edc07a',milk='#ffda91',warm='#be7947',night='#e4a363',dark='#66402b',white='#fff5db';
 function showpiece(k,x,z,type){

@@ -2,7 +2,7 @@
 // https://www.chinaqw.com/qx/2018/10-03/203968.shtml
 // https://fj.cri.cn/20180705/e09ce52c-73ff-cf9a-b1ff-a8d4de1d5ae4.html
 import * as T from 'three';
-import {masonry} from './coast_batch.js?v=987';
+import {masonry} from './coast_batch.js?v=988';
 
 export const egretLanding=[-144.4,-3625.3];
 const top=9.13;

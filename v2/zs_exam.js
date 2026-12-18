@@ -1,8 +1,8 @@
 // 本部 3 号楼 4 层，参考院方 https://www.xmuzsh.cn/info/12862/1264513.htm。
 // 以下诊间顺序与体检流程只为游戏布置。
-import {makeToy} from './toy.js?v=987';
-import {compactFigure} from './street_twin.js?v=987';
-import {bounce} from './arcade_kit.js?v=987';
+import {makeToy} from './toy.js?v=988';
+import {compactFigure} from './street_twin.js?v=988';
+import {bounce} from './arcade_kit.js?v=988';
 
 export function buildExam(ctx,I,room){
   const {box:b,sign,beam,plant,panel,stop,person,turn,tube:t}=I,T=ctx.THREE;

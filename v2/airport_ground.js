@@ -1,9 +1,9 @@
 // 厦门高崎飞行区。官方口径为 3400 米跑道、两条平行滑行道。
 // https://www.xiamenairport.com.cn/gywm/gywm.aspx
 // OSM 跑道中心线比公布长度多约 58 米，完整保留轴线两端铺面，白色门槛线之间用公布长度。
-import {airportPlaza} from './airport_plaza.js?v=987';
-import {fitout} from './arcade_kit.js?v=987';
-import {aprons,taxiways,hangars} from './airport_layout.js?v=987';
+import {airportPlaza} from './airport_plaza.js?v=988';
+import {fitout} from './arcade_kit.js?v=988';
+import {aprons,taxiways,hangars} from './airport_layout.js?v=988';
 
 export function makeAirfield(ctx,AR,y0,hub){
   const T=ctx.THREE,{O,n}=AR.frame,root=new T.Group(),RW={r0:-1700,r1:1700,w:45};

@@ -1,5 +1,5 @@
 // 2 号楼内科病区。探视、休憩和床旁康复训练为游戏内的同层布局，非康复门诊导诊图。
-import {buildEmergency} from './zs_emergency.js?v=987';
+import {buildEmergency} from './zs_emergency.js?v=988';
 
 export function buildMedical(ctx,I,room='medical'){
   return buildEmergency(ctx,I,room,({flat,wall,shade,entry,header,staff,computer,bed,curtain,cart,windowBay,seats,point,basin})=>{
