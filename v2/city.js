@@ -1279,34 +1279,40 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   const tmpO = new THREE.Object3D();
   const treeKind = t => t[2] === 3 ? 3 : t[2] === 1 ? 1 : t[2] === 2 ? (Math.floor(hsh(t[0], t[1]) * 3)) : (hsh(t[0], t[1]) < .5 ? 0 : 2);
   const blossom=refinedStreet&&!/[?&]oldflowers\b/.test(location.search) ? installFlowerStreets(ctx,[leafMat,farLeafMat]) : null;
-  function buildTrees(d, near) {
+  function buildTrees(d, near) {const it = buildTreesGen(d, near); let r; while (!(r = it.next()).done); return r.value;}
+  // 地编 12-18：可以分几帧做的版本（远处树合块用），每处理 256 棵树停一下
+  function* buildTreesGen(d, near) {
     const batchFar = refinedStreet && !near;
     const out = [];
     const byT = [[], [], [], []];
+    let nY = 0;
     for (const t of d.t || []) {
+      if ((++nY & 255) === 0) yield;
       if (plazaTree(t[0],t[1]) || (ctx.noTree && ctx.noTree(t[0], t[1], t[3] * (t[2] === 0 ? 1.1 : 1)))) continue;   // 室内（商场里）、桥面投影外扩 3 米 + 树冠半径内不长树（第三个参数：树的缩放）
       // 类型：0 林地，1 行道树，2 公园，3 椰子
       const ty = treeKind(t);
       // 远景三类阔叶树共用同一套几何和材质，合批后仍按原种类缩放。
       byT[batchFar && ty !== 3 ? 0 : ty].push(t);
     }
-    byT.forEach((arr, ty) => {
-      if (!arr.length) return;
+    for (let ty = 0; ty < 4; ty++) {const arr = byT[ty];
+      if (!arr.length) continue;
       const V = near ? TREEV[ty] : (ty === 3 ? farPalm : farTree);
       const lm = ty === 3 ? (near?nearPalm:palmLeaf) : near ? leafMat : farLeafMat;
       const im1 = V.combined ? null : new THREE.InstancedMesh(V.bark, barkMat, arr.length);
       const im2 = new THREE.InstancedMesh(V.combined || V.leaf, lm, arr.length);
-      arr.forEach((t, k) => {
+      for (let k = 0; k < arr.length; k++) {const t = arr[k];
+        if ((++nY & 255) === 0) yield;
         tmpO.position.set(t[0], ground(t[0], t[1]) - .1, t[1]); tmpO.rotation.set(0, hsh(t[1], t[0]) * 6.28, 0); const s = t[3] * ((batchFar ? treeKind(t) : ty) === 0 ? 1.1 : 1); tmpO.scale.set(s, s, s); tmpO.updateMatrix();
         im1?.setMatrixAt(k, tmpO.matrix); im2.setMatrixAt(k, tmpO.matrix);
         const c = new THREE.Color().setHSL(.25 + hsh(t[0], 5) * .07, .35 + hsh(t[1], 3) * .2, .75 + hsh(t[0], t[1]) * .25);
         if(blossom&&ty!==3)c.b+=2*blossom(t,hsh(t[1]+43,t[0]));
         im2.setColorAt(k, c);
-      });
+      }
       if (im1) {im1.castShadow = im1.userData.tree = true; out.push(im1);}
       im2.castShadow = im2.receiveShadow = im2.userData.tree = true;
       out.push(im2);
-    });
+    }
+    yield;
     const LL = (d.l || []).filter(([x, z]) => !(ctx.deckOver && ctx.deckOver(x, z, 10)) && !(ctx.noProp && ctx.noProp(x, z)));   // noProp：大楼占地里（SM 等）不立路灯（生图建模 12-10）   // 头顶上的桥面离地不到 10 米：路灯（9.5 米高）会从桥面里穿出来，不画
     if (LL.length) {
       const a = new THREE.InstancedMesh(near ? lampNear : lampFar, streetLamp || lampMat, LL.length);
@@ -1560,7 +1566,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       if (c.treeMode !== twant && (budget > 0 || twant === 0)) {if (twant) {job('r' + ck, c, ug ? 0 : 2, () => {if (c.d) setTrees(c, twant);}); budget--;} else {JOBS.delete('r' + ck); setTrees(c, 0);}}
     }
     if (OLDBUILD || force) {updateBlocks(force ? 999 : refinedStreet ? 1 : 2); updateTreeBlocks(force ? 999 : 2);}
-    else if (BG !== BGdone) {BGdone = BG; const B = () => {if (updateBlocks(1)) job('B', null, 3, B);}, T = () => {if (updateTreeBlocks(1)) job('TB', null, 3, T);}; job('B', null, 3, B); job('TB', null, 3, T);}   // 远处合块一件一件做，排在最后
+    else if (BG !== BGdone) {BGdone = BG; const B = () => {if (updateBlocks(1)) job('B', null, 3, B);}, T = () => {if (updateTreeBlocks(1, OLDTREEM ? Infinity : 3)) job('TB', null, 3, T);}; job('B', null, 3, B); job('TB', null, 3, T);}   // 远处合块一件一件做，排在最后
     FORCE = false;
     {const t0 = performance.now(); RB.update(camPos); prof('RB', t0);}
     {const t0 = performance.now(); detail?.update(camPos,chunks,force); prof('detail', t0);}
@@ -1596,18 +1602,25 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   // 中距离的树：4×4 块合成一组（简模树 2 次、椰子 2 次、路灯 2 次绘制），不投影子（200 米外的树影本来就看不清）
   const treeBlocks = new Map();
   function disposeTB(b) {for (const m of b.meshes) {scene.remove(m); m.dispose();} for (const c of b.cs) c.inTB = false; b.meshes = []; b.cs = [];}
-  function updateTreeBlocks(budget) {
-    let more = false; const want = new Map();
+  // 地编 12-18（总策划：远处树合块一次最长 75 毫秒）：ms 有限时，新的一块在旁边分几帧建好（每次最多 ms 毫秒），建好那一下再把旧的换掉，中间旧树一直在，不会闪没。?oldtreemerge 退回一次建完
+  const OLDTREEM = /[?&]oldtreemerge\b/.test(location.search);
+  function updateTreeBlocks(budget, ms = Infinity) {
+    let more = false; const want = new Map(), t0 = performance.now();
     for (const c of chunks) if (c.d && c.ftree) {const k = Math.floor(c.i / BLK) + ',' + Math.floor(c.j / BLK); if (!want.has(k)) want.set(k, []); want.get(k).push(c);}
     for (const [k, b] of treeBlocks) if (!want.has(k)) {disposeTB(b); treeBlocks.delete(k);}
     for (const [k, cs] of want) {
       const sig = cs.map(c => c.i + '_' + c.j).sort().join('|');
       let b = treeBlocks.get(k);
-      if (b && b.sig === sig) {for (const c of cs) {c.inTB = true; if (c.treeMode) setTrees(c, 0);} continue;}   // 同上：出去又回来的块，自己的树收掉
-      if (budget-- <= 0) {more = true; continue;}
-      if (b) disposeTB(b); else {b = {meshes: [], cs: []}; treeBlocks.set(k, b);}
+      if (b && b.sig === sig) {b.pend = null; for (const c of cs) {c.inTB = true; if (c.treeMode) setTrees(c, 0);} continue;}   // 同上：出去又回来的块，自己的树收掉
+      if (budget <= 0 || performance.now() - t0 > ms) {more = true; continue;}
+      if (!b) {b = {meshes: [], cs: []}; treeBlocks.set(k, b);}
+      if (b.pend?.sig !== sig) b.pend = {sig, it: buildTreesGen({t: cs.flatMap(c => c.d.t || []), l: cs.flatMap(c => c.d.l || [])}, false)};   // 成员又变了就从头建
+      let r; while (!(r = b.pend.it.next()).done) if (performance.now() - t0 > ms) break;
+      if (!r.done) {more = true; continue;}
+      budget--; b.pend = null;
+      disposeTB(b);   // 新的建好了，同一下把旧的换掉
       b.sig = sig; b.cs = cs;
-      b.meshes = buildTrees({t: cs.flatMap(c => c.d.t || []), l: cs.flatMap(c => c.d.l || [])}, false);
+      b.meshes = r.value;
       for (const m of b.meshes) {m.castShadow = false; m.computeBoundingSphere(); scene.add(m);}
       for (const c of cs) {c.inTB = true; if (c.treeMode) setTrees(c, 0);}
     }
