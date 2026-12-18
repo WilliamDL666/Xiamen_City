@@ -11,6 +11,7 @@ import {deckLights} from './deck_lights.js?v=986';
 import {tapers, walls, grade} from './deck_ends.js?v=986';
 import {dropBikeway} from './bikeway_gone.js?v=986';
 import {leafMat, shrubGeo} from './path_kit.js?v=986';
+import {gpuOnly} from './perf.js?v=986';
 
 export async function buildViaducts(ctx, {farTiles, updaters}) {
   const {THREE, scene, W, ground, img, U} = ctx, Q = location.search;
@@ -128,12 +129,13 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
     const CL = [];
     for (const cell of cells.values()) {const grp = new THREE.Group();
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(cell.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cell.c, 3)); g.computeVertexNormals(); g.computeBoundingSphere();
-      const m = new THREE.Mesh(g, barM); m.castShadow = m.receiveShadow = true; grp.add(m);
-      if (cell.g.length) {const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(cell.g, 3)); gg.computeVertexNormals(); gg.computeBoundingSphere(); const mg = new THREE.Mesh(gg, glassM); mg.renderOrder = 2; grp.add(mg);}
+      const m = gpuOnly(new THREE.Mesh(g, barM)); m.castShadow = m.receiveShadow = true; grp.add(m);   // 地编 12-18：护栏传进显卡后内存里的顶点不留（perf.js gpuOnly，?oldgpuonly 退回）
+      if (cell.g.length) {const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(cell.g, 3)); gg.computeVertexNormals(); gg.computeBoundingSphere(); const mg = gpuOnly(new THREE.Mesh(gg, glassM)); mg.renderOrder = 2; grp.add(mg);}
       grp.userData.c = g.boundingSphere.center; scene.add(grp); CL.push(grp);}
     updaters.push((dt, cam) => {if (!cam) return; const cp = cam.position; for (const g of CL) {const c = g.userData.c; g.visible = (c.x - cp.x) ** 2 + (c.z - cp.z) ** 2 < 1500 * 1500;}});
     ctx._deckBar = {segs: BAR.length, cells: CL.length, rampCut: nRampCut}; ctx._deckBarCL = CL; ctx._deckBAR = BAR;
-    for (const cell of cells.values()) cell.p = cell.c = cell.g = null; cells.clear(); R.BC = null;}   // 地编 12-11：建完就清——cells 跟上面每帧的 updaters 在同一个作用域里，不清会被闭包一直攥着（约 150 MB 普通数组）
+    for (const cell of cells.values()) cell.p = cell.c = cell.g = null; cells.clear(); R.BC = null;
+    if (!/[?&]oldviamem\b/.test(location.search)) {LG.clear();}}   // 地编 12-18（减内存）：车道网格也是建完就不用，同理清掉。?oldviamem 退回   // 地编 12-11：建完就清——cells 跟上面每帧的 updaters 在同一个作用域里，不清会被闭包一直攥着（约 150 MB 普通数组）
   // 碰撞：护栏中线（离桥边 0.23 米）按 8 米网格分桶；只在桥面那个高度上挡
   {const BG = new Map();
     BAR.forEach((q, i) => {for (let a = Math.floor((Math.min(q[0], q[3]) - .5) / 8); a <= Math.floor((Math.max(q[0], q[3]) + .5) / 8); a++) for (let b = Math.floor((Math.min(q[1], q[4]) - .5) / 8); b <= Math.floor((Math.max(q[1], q[4]) + .5) / 8); b++) {const k = a + ',' + b; if (!BG.has(k)) BG.set(k, []); BG.get(k).push(i);}});

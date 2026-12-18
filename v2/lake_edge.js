@@ -143,6 +143,8 @@ export async function makeLakeEdge(ctx, lakeMat) {
     for (const g of [near, mid, far]) {g.userData.lakeEdge = true; scene.add(g);}
     groups.push({x: C.x, z: C.z, near, mid, far});
   }
+  // 地编 12-18（总策划：减内存）：拼网格用的普通数组和 lake_edge.json 读进来的数据，建完就清——下面每帧的 onFrame 跟它们在同一个作用域里，不清会被闭包一直攥着（约 80 MB）。?oldlakemem 退回
+  if (!/[?&]oldlakemem\b/.test(location.search)) {cells.clear(); for (const k of Object.keys(D)) D[k] = null;}
   // 夜里水比地暗一档：水面着色器（main.js waterMat）外面串一层，压暗漫反射和天光反射，灯光倒影不动
   const nightWater = m => {if (!m || m.userData.nightDark) return; m.userData.nightDark = true; const ob = m.onBeforeCompile;
     m.onBeforeCompile = (sh, r) => {ob.call(m, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectSpecular*=mix(1.,.78,uNight);reflectedLight.indirectDiffuse*=mix(1.,.5,uNight);reflectedLight.directDiffuse*=mix(1.,.5,uNight);');};
