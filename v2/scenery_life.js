@@ -73,6 +73,7 @@ ip=instanceMatrix[3].xyz;
       egrets.push({grp, birds, cx, cz});
     }
   } catch (e) {console.warn('筼筜湖白鹭', e);}
+  import('./lake_life.js?v=987').then(m => {m.rockSampans(ctx).catch(e => console.warn('沙坡尾舢板摇', e)); return m.makeLakeLife(ctx);}).catch(e => console.warn('筼筜湖天鹅和游船', e));   // 地编 12-18：筼筜湖天鹅和游船（?oldswan 不做）
 
   // ---------------- 每帧 ----------------
   const tmp = new THREE.Vector3(), tan = new THREE.Vector3();
