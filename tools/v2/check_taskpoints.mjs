@@ -105,7 +105,7 @@ function snap(x, z, maxR = 90) {
 }
 
 // ---------- 逐条检查 ----------
-const P = CT ? [...Object.entries(data.people).map(([id, o]) => ({id, n: o.n, at: o.at, steps: []})), ...data.jobs.map(j => ({id: j.id, n: j.t, steps: j.steps}))] : data.points || [];
+const P = CT ? [...Object.entries(data.people).map(([id, o]) => ({id, n: o.n, at: o.at, steps: []})), ...data.jobs.map(j => ({id: j.id, n: j.t, steps: j.steps})), ...(data.finds || []).map((f, i) => ({id: 'find' + i, n: f.n, at: f.at, steps: []}))] : data.points || [];
 const AREAS = {'思明老城': 15, '鼓浪屿': 10, '厦大和南普陀': 8, '环岛路': 10, '湖里商圈': 10, '机场和邮轮': 7};
 const TYPES = {deliver: '跑腿送货', guide: '指路', find: '找东西', photo: '打卡拍照', play: '借现有玩法'};
 const STEP_K = new Set(['go', 'back', 'find', 'photo', 'ev']);
