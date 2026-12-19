@@ -73,6 +73,7 @@ LU = []          # 用地：[多边形, 类型, 名字]
 OB = []          # OSM 楼：[多边形, 标签]
 SHOP = []        # 店：[点, 类型, 名字]
 WATER = []
+GREEN = []       # 公园、林地、山地：里面的零散矮楼不动
 PUB = []         # 学校、医院、体育馆、车站：不进 11 类，留着不动
 for e in els:
     t = e.get('tags', {})
@@ -96,6 +97,11 @@ for e in els:
 for x, z, n, k in json.load(open(os.path.join(ROOT, 'v2', 'data', 'poi.json'), encoding='utf-8')):
     if any(w in n for w in ('超市', '生鲜', '便利', '菜市', '永辉', '见福', '罗森', '美宜佳', '全家')): SHOP.append([Point(x, z), 'supermarket' if '超市' in n or '生鲜' in n else 'convenience', n])
     elif any(w in n for w in ('购物中心', '商场', '百货', '商业广场', '万达')): SHOP.append([Point(x, z), 'mall', n])
+for e in old + els:
+    t = e.get('tags', {})
+    if t.get('leisure') in ('park', 'garden', 'nature_reserve') or t.get('landuse') in ('forest', 'meadow', 'grass', 'cemetery') or t.get('natural') in ('wood', 'scrub', 'heath', 'bare_rock', 'grassland', 'cliff'):
+        g = geom(e)
+        if g is not None: GREEN.append(g)
 coast = []
 for e in old + els:
     if e.get('type') == 'way' and e.get('tags', {}).get('natural') == 'coastline' and e.get('geometry'):
@@ -122,7 +128,10 @@ YD = unary_union([w for w, n in WATER if '筼筜' in n]) if any('筼筜' in n fo
 Z_LUX = {'五缘湾': C(8300, -7300, 1000), '观音山': C(9930, -5850, 750), '环岛路': hd.buffer(320) if not hd.is_empty else C(0, 0, 1),
          '筼筜湖': YD.buffer(320), '会展中心': C(8800, -2500, 750)}
 ZL = unary_union(list(Z_LUX.values()))
-Z_IND = {'火炬': C(2900, -7850, 520)}
+# 工业区：照 OSM 街名手圈（12-20 总策划定）。圈里占地 600 ㎡以上、30 米以下的算工业，小楼照旧
+Z_IND = {'湖里老工业区': Polygon([(1230, -7590), (1790, -7625), (1800, -8540), (1230, -8545)]),                      # 华荣路（西）、华光路（东）、兴隆路（南）往北到长乐路
+         '火炬园': Polygon([(2400, -7420), (2638, -7535), (2932, -7705), (3351, -7858), (3450, -8450), (2400, -8150)]),   # 兴隆路以北，火炬路、火炬二三路，往北过火炬路
+         '东渡港后方': unary_union([LineString(wline(e)) for e in els if e['type'] == 'way' and e.get('tags', {}).get('name') == '东渡路' and min(p['lat'] for p in e['geometry']) > 24.488]).buffer(260)}   # 东渡路北段两边
 ZI = unary_union(list(Z_IND.values()))
 # 鼓浪屿：map.json 陆地里包着 world.gly 那一块
 _gc = Point(*json.load(open(os.path.join(ROOT, 'v2', 'data', 'world.json'), encoding='utf-8'))['gly'])
@@ -130,6 +139,14 @@ GLY = next((Polygon(pg[0]).buffer(40) for pg in json.load(open(os.path.join(ROOT
 zp = lambda g: shapely.prepared.prep(g)
 zOLD, zV, zL, zI, zG = zp(Z_OLD), zp(ZV), zp(ZL), zp(ZI), zp(GLY)
 zP = zp(unary_union(PUB)) if PUB else None
+import numpy as np
+_gw = json.load(open(os.path.join(ROOT, 'v2', 'data', 'world.json'), encoding='utf-8'))['grid']
+_GH = np.fromfile(os.path.join(ROOT, 'v2', 'data', _gw['bin']), dtype='<i2').reshape(_gw['nz'], _gw['nx']) / 10
+def elev(x, z):
+    i, j = int((z - _gw['z0']) / _gw['cell']), int((x - _gw['x0']) / _gw['cell'])
+    return float(_GH[min(max(i, 0), _gw['nz'] - 1), min(max(j, 0), _gw['nx'] - 1)])
+HILL = 45          # 地面高过这个（米）算山上
+zGR = zp(unary_union(GREEN).buffer(0)) if GREEN else None
 
 # ---------- 索引 ----------
 luT = STRtree([l[0] for l in LU]); obT = STRtree([o[0] for o in OB]); shT = STRtree([s[0] for s in SHOP]); cT = STRtree(cen)
@@ -149,6 +166,8 @@ def shop_near(pg, r=12):
     return [SHOP[k] for k in shT.query(pg.buffer(r)) if SHOP[k][0].distance(pg) <= r]
 def dense(i, r=40):         # 四周 r 米内的矮楼数
     return sum(1 for k in cT.query(cen[i].buffer(r)) if B[k][3] <= 24 and cen[k].distance(cen[i]) <= r)
+def alone(i, r=150, n=8):     # 山里：OSM 和地形都没标出岛中部那些山，用「150 米内连自己不到 8 栋楼」认
+    return sum(1 for k in cT.query(cen[i].buffer(r)) if cen[k].distance(cen[i]) <= r) < n
 dsea = [SEA.distance(c) for c in cen] if not SEA.is_empty else [1e9] * len(B)
 
 IND_W = ('厂', '工业', '物流', '仓储', '仓库', '工贸', '制造', '机械', '电子', '码头堆场')
@@ -177,7 +196,7 @@ for i, (ck, bi, pg, h, s, nm) in enumerate(B):
     # 工业
     if lut == 'industrial' or bt in ('industrial', 'manufacture', 'warehouse') or (any(k in nm2 for k in IND_W) and h < 40):
         put('factory', '标签或名字'); continue
-    if zI.contains(c) and h < 30 and A > 600: put('factory', '片区'); continue
+    if zI.contains(c) and h < 30 and A >= 600: put('factory', '手圈工业区'); continue
     # 商场
     mall = [x for x in sh if x[1] in ('mall', 'department_store')] or (A > 1500 and [x for x in sh if x[1] in ('supermarket', 'wholesale')])
     if mall and A > 1200: put('mall', '店点'); continue
@@ -207,6 +226,7 @@ for i, (ck, bi, pg, h, s, nm) in enumerate(B):
     if h >= 18 and zL.contains(c): put('lux', '片区'); continue
     # 改善、普通
     if h >= 45 or (h >= 30 and any(k in lun for k in NICE_W)): put('better', '高层'); continue
+    if h <= 12 and A < 400 and not zV.contains(c) and (elev(c.x, c.y) > HILL or (zGR is not None and zGR.contains(c)) or alone(i)): T.append(-1); why['不动·公园林地山里的小房子'] += 1; continue
     if h <= 12 and A < 400:          # 片区外的一到三层小楼：厦门岛上多是自建房，当城中村
         if dense(i) >= 5: put('village', '密集矮楼'); unsure['片区外的密集矮楼当城中村'] += 1; continue
         put('village', '零散矮楼'); unsure['片区外零散矮楼当城中村（有些是公园、山里的小房子）'] += 1; continue
@@ -258,7 +278,7 @@ def ring(g):
     return [[round(x, 1), round(z, 1)] for x, z in list(g.exterior.coords)[:-1]]
 byc = collections.defaultdict(list)
 for i, b in enumerate(B): byc[b[0]].append(T[i])
-out = {'note': '建筑分类 · 第一批（tools/v2/bld_types.py 生成）。b：块 i_j → 每栋楼的类下标（按块里 b 数组顺序，-1 = 不动：厦大、寺庙、鼓浪屿、学校医院车站体育馆）。z：小区、园区多边形。',
+out = {'note': '建筑分类 · 第一批（tools/v2/bld_types.py 生成）。b：块 i_j → 每栋楼的类下标（按块里 b 数组顺序，-1 = 不动：厦大、寺庙、鼓浪屿、学校医院车站体育馆、公园林地山里的小房子）。z：小区、园区多边形。',
        'types': TYPES, 'names': [CN[t] for t in TYPES], 'stats': ST,
        'zones_src': {'Z_OLD': '思明老城、厦禾路、莲坂、湖里老区', 'Z_VIL': list(Z_VIL), 'Z_LUX': list(Z_LUX), 'Z_IND': list(Z_IND)},
        'b': {k: v for k, v in sorted(byc.items())},
@@ -307,7 +327,7 @@ y = Hd + 14
 for k, t in enumerate(TYPES + ['keep']):
     xx = 20 + (k % 6) * 330; yy = y + (k // 6) * 48
     d.rectangle([xx, yy, xx + 32, yy + 32], fill=COL.get(t, (160, 160, 160)))
-    lab = (CN[t] + f' {ST[t]["n"]} 栋') if t != 'keep' else f'不动（厦大、寺庙、鼓浪屿、学校医院）{T.count(-1)} 栋'
+    lab = (CN[t] + f' {ST[t]["n"]} 栋') if t != 'keep' else f'不动（厦大、寺庙、鼓浪屿、学校医院、山里公园小房子）{T.count(-1)} 栋'
     d.text((xx + 42, yy), lab, fill=(240, 240, 240), font=F)
 os.makedirs(os.path.join(ROOT, 'docs', 'img', '建筑分类'), exist_ok=True)
 im.save(os.path.join(ROOT, 'docs', 'img', '建筑分类', '分类总览.png'))
