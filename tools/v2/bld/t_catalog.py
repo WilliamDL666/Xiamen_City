@@ -147,5 +147,7 @@ if __name__=='__main__':
             if '--list' not in sys.argv: sheet(kind,rows)
         if '--list' not in sys.argv:
             (OUT/(g+'.json')).write_text(json.dumps(tables,ensure_ascii=False,indent=2)+'\n','utf8')
-    if '--list' not in sys.argv and all((OUT/(k+'.jpg')).exists() for k in LABELS):
-        overview()
+    if '--list' not in sys.argv:
+        (OUT/'index.html').write_bytes((HERE/'t_catalog.html').read_bytes())
+        if all((OUT/(k+'.jpg')).exists() for k in LABELS):
+            overview()

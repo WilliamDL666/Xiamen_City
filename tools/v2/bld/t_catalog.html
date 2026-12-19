@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>厦门建筑图鉴 · 分类模型第二批</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f5;color:#193946;font:16px/1.7 "Microsoft YaHei",sans-serif}
+main{max-width:1450px;margin:auto;padding:32px 4% 80px}
+header{display:flex;align-items:center;gap:18px;flex-wrap:wrap;border-bottom:1px solid #b6cecd;padding:0 0 24px}
+h1{font-size:clamp(28px,3vw,46px);line-height:1.25;margin:6px 0}h2{margin:0;font-size:26px}
+.detail{color:#49636f;font-size:14px}.links{display:flex;gap:10px;flex-wrap:wrap}
+header .links{margin-left:auto}a,button{font:inherit;color:#006864;text-decoration:none;background:white;border:1px solid #cacfcf;padding:7px 15px;border-radius:9px;cursor:pointer}
+a:hover,button:hover{background:#def1eb}nav{display:flex;gap:6px;flex-wrap:wrap;padding:22px 0}
+nav button{font-size:14px}nav .active{background:#096b70;color:white;border-color:#096b70}
+section{padding:21px 24px;background:white;border:1px solid #dce3e1;border-radius:17px}
+section>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+#pic{display:block;padding:0;border:0;margin:8px auto 0;max-width:100%;cursor:zoom-in}
+img{width:100%;display:block}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+th{color:#526876;font-weight:400;font-size:13px}th,td{padding:12px 8px;border-bottom:1px solid #e3eded}
+th:first-child,td:first-child{text-align:left}td a{border:0;background:none;padding:6px 4px;text-decoration:underline;text-underline-offset:4px}
+footer{margin-top:20px}.k{color:#017569;font-weight:bold;letter-spacing:.08em}
+@media(max-width:800px){main{padding:16px 10px}section{padding:10px}header .links{margin:0}nav button{padding:5px 11px}nav{padding:14px 0}td{font-size:14px}}
+</style>
+<main>
+<header><div><div class="k">厦门 · 山海之间　 /　第二批模型</div><h1>厦门建筑图鉴</h1><div class="detail" id="caption"></div></div>
+<div class="links"><a id="all" href="overview.jpg" hidden>全部造型大图 ↗</a><a href="../分类总览_小.jpg">全城分类地图 ↗</a></div></header>
+<nav id="list"></nav>
+<section>
+<div><h2 id="heading">正在读取模型清单</h2><div class="detail" id="status"></div></div>
+<a href="" id="pic"><img id="image" alt=""></a>
+<div style="overflow-x:auto"><table><thead><tr><th>造型</th><th>宽 × 深 × 总高（米）</th><th>檐高（米）</th><th>精模</th><th>低模</th><th>远景</th></tr></thead><tbody></tbody></table></div>
+<p class="detail">点击上图放大。表中三档数字为实测三角面数，点击数字下载对应的 GLB。宽深包含外挑构件，檐高用于匹配地编楼高。</p>
+</section>
+<footer class="detail">模型按各自比例独立取景，共用相同的机位角度和日照。此页展示独立建筑，游戏接入和园区配套另行验收。<br>地图数据 © OpenStreetMap 贡献者 · 3D-GloBFP</footer>
+</main>
+<script type="module">
+const $=s=>document.querySelector(s), kinds={factory:'工业园区',village:'城中村',oldres:'老旧小区',res:'普通住宅',better:'改善住宅',lux:'豪华小区',seaview:'海景大平层',villa:'别墅区',office:'写字楼',mall:'大型商场',market:'社区超市'};
+const models={};
+for(const g of ['A','B','C']){
+  try{const r=await fetch(g+'.json'); if(r.ok)Object.assign(models,await r.json())}catch{}
+}
+const n=Object.values(models).flat().length;
+$('#caption').textContent=Object.keys(models).length+' 类建筑　 /　'+n+' 款独立造型　 /　'+n*3+' 个模型文件';
+$('#all').hidden=n!==34;
+function show(){
+  const c=Object.keys(models).find(k=>k===location.hash.slice(1))||Object.keys(models)[0];
+  if(!c){$('#heading').textContent='请通过项目本地服务器打开此页';return}
+  for(const b of document.querySelectorAll('nav button'))b.classList.toggle('active',b.dataset.kind===c);
+  $('#heading').textContent=kinds[c]; $('#status').textContent=models[c].length+' 款　 ·　正面与背面　 /　白天';
+  $('#image').src=$('#pic').href=c+'.jpg';$('#image').alt=kinds[c]+'各造型对照图';
+  const fmt=x=>x.toFixed(2);
+  $('tbody').innerHTML=models[c].map((m,i)=>'<tr><td>0'+(i+1)+'　'+m.title+'</td><td>'+m.width_depth_height[0].map(fmt).join(' × ')+'</td><td>'+fmt(m.eave)+'</td>'+m.tris.map((t,l)=>'<td><a download href="../../../../assets/bld/'+m.key+['','_lo','_lo2'][l]+'.glb">'+t.toLocaleString('zh-CN')+'</a></td>').join('')+'</tr>').join('');
+}
+for(const c of Object.keys(models)){
+ const b=document.createElement('button');b.dataset.kind=c;b.textContent=kinds[c];b.onclick=()=>location.hash=c;$('#list').append(b);
+}
+window.addEventListener('hashchange',show);show();
+</script>
+</html>
