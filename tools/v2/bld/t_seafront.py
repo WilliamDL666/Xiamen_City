@@ -123,6 +123,12 @@ def sea_home(style,w,d,l):
                 B(x,y-d*.4,z+.1,w*.456,.1,.98,rail)
                 B(x+s*w*.229,y-d*.253,z+.1,.1,d*.29,.98,rail)
                 B(x+s*w*.214,y+d*.13,z,.49,d*.46,3.39,bronze)
+                B(x-s*w*.229,y-d*.303,z+.1,.1,d*.19,.98,rail)
+                B(x+s*w*.222,y+d*.093,z+.39,.16,d*.259,2.47,sea)
+                if not l:
+                    for k in span(4,d*.25):
+                        B(x+s*w*.225,y+d*.093+k,z+.39,.16,.085,2.47,bronze)
+                    B(x+s*w*.225,y+d*.093,z+.32,.24,d*.276,.1,ivory)
                 if not l:
                     B(x,y-d*.4,z+1.07,w*.46,.14,.083,frame)
                     for t in span(6,w*.448): B(x+t,y-d*.401,z+.11,.058,.12,.96,frame)
@@ -131,6 +137,10 @@ def sea_home(style,w,d,l):
             pent(x,y+1,4.48+3.4*n+.31,w*.29,d*.42,l)
             B(x+s*w*.084,y+d*.29,0,.83,d*.24,4.48+3.4*n+.31,ivory)
         B(0,1.54-d*.36,4.1,1.02,.2,top-4.23,bronze)
+        B(0,1.64+d*.36,3.86,2.1,.16,top-3.94,sea)
+        if l==0:
+            for t in [-1,1]: B(t*1.11,1.75+d*.36,3.86,.1,.27,top-3.9,bronze)
+            for j in range(N): B(0,1.75+d*.36,4.31+3.4*j,2.25,.18,.21,ivory)
         return
     if style==1:
         # 连续圆角挑板，顶层缩回一整圈，东端阳台每三层穿插花槽。
@@ -163,6 +173,16 @@ def sea_home(style,w,d,l):
                 for s in [-1,1]:
                     B(x+s*(ww/2-.36),front+1.98,z+.13,.13,3.81,1,rail)
                     B(x+s*(ww/2-.4),inset/2+1.83,z,.48,a-4,3.4,stone)
+                    # 侧向采光窗在石材面外，左边让出楼梯井
+                    for k in ([.2,.53,.83] if s>0 else [.2]):
+                        yy=front+1+k*(a-3)
+                        xx=x+s*(ww/2-.12)
+                        sw=(a-3)*.213
+                        B(xx,yy,z+.47,.15,sw,2.38,sky)
+                        if not l:
+                            B(xx+s*.07,yy,z+.41,.23,sw+.23,.108,ivory)
+                            B(xx+s*.07,yy,z+.49,.08,.09,1.94,frame)
+                            B(xx+s*.07,yy,z+2.37,.09,sw,.08,frame)
                 B(x,front+.15,z+1.13,ww-.67,.15,.081,frame)
             if l==0:
                 for i in span(15,ww-.68): B(x+i,front+.14,z+.13,.067,.19,.99,frame)
