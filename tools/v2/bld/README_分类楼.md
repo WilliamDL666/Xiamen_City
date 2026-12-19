@@ -4,7 +4,7 @@
 
 ## 复现
 
-在仓库根目录用 Blender 5.3 运行。导出前关闭测试页面，留出至少 6 GiB 可用内存。只导出一个款式时可把分组名换成如 `factory_02`，也可对单个入口文件使用 `-P tools/v2/bld/b_t_factory_02.py`。入口的 WIDTH、DEPTH 等按米计。参数可调整，调整后需重核三角面数与包围盒。
+在仓库根目录用 Blender 5.3 运行。导出前关闭测试页面，默认留出至少 6 GiB 可用内存。本次经用户确认，低内存模式可用 `$env:XM_BLD_LOW_MEMORY = '1'` 显式开启，串行导出时每档开始前检查一次，低于 2 GiB 停止。只导出一个款式时可把分组名换成如 `factory_02`，也可对单个入口文件使用 `-P tools/v2/bld/b_t_factory_02.py`。入口的 WIDTH、DEPTH 等按米计。参数可调整，调整后需重核三角面数与包围盒。
 
 ```powershell
 $blender = 'C:/Program Files/Blender Foundation/Blender 5.3/blender.exe'

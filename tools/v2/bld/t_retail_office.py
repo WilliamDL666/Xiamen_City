@@ -120,7 +120,7 @@ def office(i,lod,w,d,n,step):
             box(s*(a-1.72),y,h+3.22,.66,2*b+.60,.51,p.stone)
         box(0,y,h+.74,w*.44,d*.28,2.10,p.cap)
         box(0,y,h+2.80,w*.47,d*.30,.24,p.white)
-        sign(p,'TAVEX',0,y-b,h+.65,1.44*a,2.66,p.ink)
+        sign(p,'TAVLYX',0,y-b,h+.65,1.44*a,2.66,p.ink)
         if lod<2:
             machinery(p,0,y+4.57,h+.74,3)
             for s in (-1,1):
@@ -151,7 +151,7 @@ def office(i,lod,w,d,n,step):
         slab(shape(-1.22),h+3.48,h+4,p.white)
         box(-a-.36,y,base,.78,4.08,h-base+4.56,p.bronze)
         box(-a-.79,y,base,.16,2.30,h-base+4.17,p.white)
-        sign(p,'SEVOR',0,y-b+1.53,h+.77,1.12*a,2.55,p.ink)
+        sign(p,'SEVXOR',0,y-b+1.53,h+.77,1.12*a,2.55,p.ink)
         if lod<2:
             machinery(p,0,y+1.04,h+4,4)
             if not lod:
@@ -177,12 +177,12 @@ def office(i,lod,w,d,n,step):
         box(x,y0,top,a*2+.42,b*2+.42,1.12,p.ink)
         box(x,y0+1,top+1.12,1.47*a,1.37*b,2.67,p.silver)
         box(x,y0+1,top+3.77,1.52*a,1.40*b,.31,p.white)
-        sign(p,'NUVEL' if side>0 else 'KVX',x,y0-b-.25,top+.12,1.63*a,2.82,p.ink)
+        sign(p,'NUXVEL' if side>0 else 'KVXYL',x,y0-b-.25,top+.12,1.63*a,2.82,p.ink)
         for s in (-1,1):
             box(x+s*(a-.31),y0,base,.67,b*2+1.14,m*step+3.15,p.white)
             if not lod:
                 box(x+s*(a+.10),y0,base,.27,1.4,m*step+3.11,p.bronze)
-                    for k in range(0,m,2):
+                for k in range(0,m,2):
                     box(x+s*(a-.31),y0-b-.612,base+k*step+.23,.48,.09,.75,p.lit)
         if lod<2:
             machinery(p,x,y0+1,top+4.08,3)
