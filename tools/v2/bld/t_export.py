@@ -1,10 +1,12 @@
 """分类模型共用导出。Blender -b -t 2 -P tools/v2/bld/t_export.py -- factory village oldres
 也可单独执行 b_t_*.py。三档共享同一个原点，材质复用 lib.py。"""
 from pathlib import Path
-import sys, re, importlib, ctypes, random
+import os, sys, re, importlib, ctypes, random
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lib as L
 from mathutils import Matrix
+
+MIN_GIB = 2 if os.getenv('XM_BLD_LOW_MEMORY') == '1' else 6
 
 def check_memory():
     if sys.platform=='win32':
@@ -12,8 +14,8 @@ def check_memory():
         data[0]=64
         if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(data)):
             raise OSError('GlobalMemoryStatusEx')
-        if data[2]<6*1024**3:
-            raise MemoryError('Free memory under 6 GiB, stopped before next model')
+        if data[2]<MIN_GIB*1024**3:
+            raise MemoryError(f'Free memory under {MIN_GIB} GiB, stopped before next model')
 
 def run(key, make):
     shift = None

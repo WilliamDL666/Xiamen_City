@@ -58,6 +58,7 @@ def ribbon(x,y,z,w,h,side,n,l,vertical=False,silver=False):
     build(0,.045,0,w,.12,h,glass2 if silver else glass1)
     if l==2: return
     for dz in [0,h]: build(0,.14,dz,w+.14,.23,.088,trim)
+    if l==1: n=max(1,n//3)
     for i in range(n+1):
         build((i/n-.5)*w,.14,0,.091,.12,h,steel if i%3==0 else alum)
     if l==0:
@@ -96,7 +97,7 @@ def shed(w,d,y,l,combo=False):
         for s in [-1,1]:
             # 山墙沿坡度分片，用实体构造门式钢架。
             Y=y+s*d*.5
-            count=[14,7,4][l]
+            count=[14,5,2][l]
             for u in range(count):
                 B(a+gap*(u+.5)/count,Y,H,gap/count+.002,.15,(p-H)*(1-(u+.5)/count),alum)
             bar((a,Y+.2*s,p),(b,Y+.2*s,H),.18,.25,blue)
@@ -126,6 +127,27 @@ def shed(w,d,y,l,combo=False):
             for Y in [-d/2+.4,d/2-.4]:
                 cyl(x+.26*s,y+Y,.03,.083,H-.06,alum,8)
                 for h in [1,4,7]: B(x+.18*s,y+Y,h,.38,.24,.075,steel)
+    if combo:
+        # 厂区后勤出口，门扇带高位视窗、导轨、消火栓箱和壁灯
+        rear = y+d/2
+        for i,X in enumerate(course(N,w)):
+            if i in (1,3):
+                B(X,rear+.09,0,4.65,.23,5.12,steel)
+                B(X,rear+.21,.08,4.19,.15,4.86,base)
+                B(X,rear+.79,5.13,5.37,1.76,.24,blue)
+                if not l:
+                    for j in range(1,23):
+                        if j not in [14,15,16]: B(X,rear+.295,j*.213,4.16,.048,.039,alum)
+                    B(X,rear+.307,3.04,4.05,.05,.47,glass1)
+                    for u in course(5,4.04):
+                        B(X+u,rear+.35,3.03,.065,.06,.52,alum)
+                    for t in [-1,1]:
+                        B(X+t*2.2,rear+.28,0,.26,.37,5,blue)
+                        bar((X+t*2.2,rear+.31,4),(X+t*2.2,rear+1.53,5.18),.11,.11,steel)
+                        B(X+t*2.65,rear+.14,3.9,.46,.34,.19,trim)
+            elif l<2:
+                ribbon(X,rear,2.1,gap*.73,2.18,1,5,l)
+                B(X+gap*.42,rear+.11,.55,.6,.35,.86,red)
     for s in [-1,1]:
         ribbon(0,y+s*d/2,H-2.34,w-.4,1.48,s,N*4,l,silver=True)
         B(0,y+s*(d/2+.13),H-.28,w+.5,.28,.31,blue)
@@ -227,7 +249,7 @@ def labs(w,d,l):
             ribbon((width/2-(0 if j else .5))*s,front+5.3,z+.46,9.76,3.44,s,6,l,True)
         B(0,front+5.3,z+4.12,width+.56,11.13,.37,trim)
     for x in course(9,width):
-        B(x,front+.06,0,.32,.76,h+.9,red if abs(x)<width*.2 else alum)
+        B(x,front+.06,0,.32,.76,h+.1,red if abs(x)<width*.2 else alum)
     B(0,front+5.3,h+.1,width+.71,11.29,.51,steel)
     B(0,front+6,h+.51,width*.34,5.5,2.88,base)
     for s in [-1,1]:
