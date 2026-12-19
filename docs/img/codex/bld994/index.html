@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f3f6f5">
+<title>厦门建筑图鉴 · 游戏实机对比</title>
+<style>
+:root {--ink:#173b47;--muted:#527078;--teal:#006f68;--line:#d1dfde;--accent:#ffab66;--paper:#f3f6f5}
+* {box-sizing:border-box}
+body {margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 "PingFang SC","Microsoft YaHei",sans-serif}
+button,a,select,input {font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
+button,select,a {cursor:pointer}
+button {border:none;padding:0;background:transparent}
+a {text-decoration:none;color:var(--teal)}
+a:hover {text-decoration:underline;text-underline-offset:4px}
+button:focus-visible,a:focus-visible,select:focus-visible {outline:3px solid #109191;outline-offset:2px}
+button:disabled {cursor:auto;opacity:.45}
+svg {width:1.3em;height:1.3em;flex:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none}
+[hidden] {display:none!important}
+.wrap {width:min(94%,max(1100px, min(1550px,calc(177.78svh - 185px))));margin:auto}
+header,.brand,.links,.control,.cluster,.tools,.caption,.time,.step,.row,.split,.topic,.loc,footer {display:flex;align-items:center}
+header,.control,.tools,.caption,footer {justify-content:space-between;gap:16px}
+header {border-bottom:1px solid var(--line);padding:15px 0}
+.brand {gap:12px}
+.emblem {color:var(--teal);width:47px;height:40px}
+h1,h2,p,figure {margin:0}
+h1 {font-size:22px;font-weight:740;letter-spacing:.04em}
+.brand span {padding-left:14px;border-left:1px solid #b9cfcc;color:var(--muted);font-size:14px}
+.links {gap:22px;text-wrap:nowrap;font-size:14px;font-weight:550}
+.links a,.tools button,.time button {display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.links svg {width:15px;height:15px}
+main {display:grid;grid-template-columns:clamp(168px,14.8vw,218px) minmax(0,1fr);gap:clamp(19px,2vw,34px);margin-top:17px}
+aside {border-right:1px solid var(--line);padding:0 clamp(12px,1.6vw,24px) 0 0;display:flex;flex-direction:column}
+.topic {justify-content:space-between;padding:0 10px;height:48px;letter-spacing:.09em;color:var(--muted);font-size:13px}
+#total {font-variant-numeric:tabular-nums}
+nav {display:grid;gap:3px;flex:1;grid-auto-rows:minmax(37px,57px);align-content:start}
+.row {width:100%;gap:clamp(9px,1vw,16px);padding:0 11px;border-radius:8px;font-weight:560;white-space:nowrap}
+.row svg {width:25px;height:25px;color:#537976;stroke-width:1.35}
+.row:hover {background:#e3edeb}
+.row[aria-pressed=true] {background:var(--ink);color:white}
+.row[aria-pressed=true] svg {color:#ffbd84}
+.row[aria-pressed=true]::after {content:"";width:6px;height:6px;border-radius:50%;background:var(--accent);margin-left:auto}
+.viewer {min-width:0}
+.control {min-height:52px;margin-bottom:12px}
+.heading {min-width:0}
+h2 {line-height:1.35;font-size:clamp(19px,1.56vw,25px);letter-spacing:.015em}
+h2,.loc {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.loc {color:var(--muted);font-size:13px;gap:5px;margin-top:3px}
+.loc span {overflow:hidden;text-overflow:ellipsis}
+.loc svg {width:15px;height:15px}
+.cluster {gap:15px;flex:none}
+.time,.step,.split {border:1px solid #ccdcd9;border-radius:10px;padding:3px;background:#fff;gap:3px;font-size:14px;font-weight:560}
+.time button,.step button,.split button {border-radius:7px;height:33px;padding:0 13px}
+.time button:hover,.split button:hover,.step button:hover {background:#e5f0ee}
+#day[aria-pressed=true] {background:#ffe3bd;color:#714013}
+#night[aria-pressed=true] {background:#243c61;color:#fff}
+.step button {display:grid;place-items:center;padding:0;width:33px}
+.step output {font:600 13px/1.1 system-ui;font-variant-numeric:tabular-nums;min-width:51px;text-align:center}
+#choose {display:none}
+figure {position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#dbe6e5;isolation:isolate;--x:42%;user-select:none}
+#pictures,#pictures img,.tag,.rail,.knob,#divider,#status {position:absolute;pointer-events:none}
+#pictures,#pictures img {inset:0;width:100%;height:100%;display:block}
+#pictures img:last-child {clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+.tag {top:15px;color:#fff;font-size:13px;font-weight:590;letter-spacing:.035em;border-radius:6px;background:#0c2439cb;padding:5px 11px;box-shadow:0 1px 5px #0002}
+#oldTag {left:15px}
+#newTag {right:15px;background:#07594edb}
+.rail {width:2px;left:var(--x);top:0;bottom:0;transform:translateX(-50%);background:white;box-shadow:0 0 6px #0007}
+.knob {top:50%;left:50%;display:grid;place-items:center;transform:translate(-50%,-50%);width:46px;height:46px;border-radius:50%;background:#fff;box-shadow:0 3px 15px #1132454a}
+.knob svg {width:26px;height:26px;stroke-width:2.1}
+#divider {inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;pointer-events:auto;touch-action:pan-y}
+figure:has(input:focus-visible) {outline:3px solid var(--teal);outline-offset:4px}
+#status {margin:0;bottom:17px;left:50%;transform:translateX(-50%);padding:6px 15px;color:white;background:#102f3ee6;border-radius:8px;white-space:nowrap;font-size:14px}
+#error {display:flex;align-items:center;gap:12px;justify-content:center;background:#fae8d4;color:#703c19;padding:11px;margin-top:9px;border-radius:8px}
+#error button {font-weight:700;text-decoration:underline;flex-shrink:0}
+.tools {padding-top:11px}
+.split {font-size:13px}
+.split button {height:28px;padding:0 12px}
+.split button[aria-pressed=true] {background:var(--ink);color:white}
+.tools .links {gap:17px;font-size:13px}
+.caption {align-items:baseline;margin-top:13px;padding-top:12px;border-top:1px solid var(--line);color:#365860;font-size:14px}
+.caption code {font:12px/1.6 Consolas,monospace;flex-shrink:0;color:var(--muted)}
+footer {font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding:14px 0 22px;margin-top:19px;align-items:baseline;flex-wrap:wrap;gap:8px}
+kbd {font:inherit;color:var(--ink);font-weight:650}
+@media(max-width:1040px){
+    .wrap {width:95%}
+    main {gap:16px;grid-template-columns:155px minmax(0,1fr)}
+    .row {padding:0 7px;font-size:14px}
+    .row svg {width:22px;height:22px}
+    .cluster {gap:8px}
+    .time button {padding:0 9px}
+    .caption {flex-wrap:wrap;gap:4px}
+}
+@media(max-width:820px){
+    header {padding:12px 0}
+    main {display:block;margin-top:12px}
+    aside,.brand span,.shortcuts {display:none}
+    h1 {font-size:19px}
+    .brand {gap:8px}
+    .emblem {width:35px;height:32px}
+    #choose {display:block;background:white;border:1px solid #ccdcd9;border-radius:9px;font-size:14px;padding:0 7px;height:40px;max-width:36%;text-overflow:ellipsis}
+    .control {display:grid;grid-template-columns:minmax(0,1fr);gap:11px}
+    .cluster {grid-row:1;justify-content:space-between}
+    .step {margin-left:auto}
+    .time {order:2}
+    .links {gap:14px;font-size:13px}
+    .knob {width:36px;height:36px}
+    .tag {font-size:12px;top:9px;padding:4px 8px}
+    #newTag {right:9px}
+    #oldTag {left:9px}
+    figure {border-radius:10px}
+    .tools {flex-wrap:wrap;gap:10px}
+}
+@media(max-width:520px){
+    .wrap {width:93%}
+    header {gap:4px}
+    .links {gap:11px;font-size:12px}
+    .links svg {width:12px;height:12px}
+    .links a {gap:2px}
+    .emblem {width:27px}
+    h1 {font-size:16px}
+    h2 {font-size:18px}
+    .control {margin-bottom:9px}
+    .step output {font-size:12px;min-width:41px}
+    .cluster {gap:5px}
+    .step button {width:28px}
+    .time span {display:none}
+    .time button {width:34px;padding:0}
+    .split button {font-size:12px;padding:0 8px;height:33px}
+    .tools .links {font-size:12px;gap:9px}
+    .tools {gap:5px}
+    .caption {font-size:13px}
+    figure {border-radius:8px}
+    .knob {width:32px;height:32px}
+    .knob svg {width:21px;height:21px}
+    #status {font-size:12px}
+    #choose {font-size:13px;padding:0 4px;max-width:38%;min-width:0}
+}
+@media(max-width:375px){
+    .brand {gap:4px}
+    .links svg {display:none}
+    .step output {display:none}
+    .step button {width:32px}
+    .tools .links {flex:1;justify-content:flex-end;min-width:123px}
+}
+@media(max-width:760px){.tools{flex-wrap:wrap}.tools .links{flex-wrap:wrap}header{flex-wrap:wrap}header .links{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+  <symbol id="external" viewBox="0 0 24 24"><path d="M13 5h6v6M19 5 9 15M10 5H5v14h14v-5"/></symbol>
+  <symbol id="prev" viewBox="0 0 24 24"><path d="m14.5 5-7 7 7 7"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="m9.5 5 7 7-7 7"/></symbol>
+</svg>
+<div class="wrap">
+<header>
+  <div class="brand">
+    <svg class="emblem" viewBox="0 0 48 40" aria-hidden="true">
+      <circle cx="33" cy="9" r="5" stroke="none" fill="#f79556"/>
+      <path d="M4 28v-8l6-5 6 5v8M16 20Q22 12 24 3q5 11 4 25m0-7 7-6 5 6v7M4 29q5-3 10 0t10 0 10 0 10 0M4 35q5-3 10 0t10 0 10 0 10 0" stroke-width="2.6"/>
+    </svg>
+    <h1>厦门建筑图鉴</h1><span>游戏实机对比</span>
+  </div>
+  <div class="links">
+    <a href="../../建筑分类/分类总览.png">分类地图</a>
+    <a href="../../建筑分类/第二批/index.html">模型总览<svg aria-hidden="true"><use href="#external"/></svg></a>
+    <a href="./audit.html">性能报告<svg aria-hidden="true"><use href="#external"/></svg></a>
+  </div>
+</header>
+<main>
+  <aside>
+    <div class="topic">建筑分类<span id="total"></span></div>
+    <nav aria-label="选择建筑分类"></nav>
+  </aside>
+  <section class="viewer" aria-label="同机位实机画面">
+    <div class="control">
+      <div class="heading" aria-live="polite" aria-atomic="true">
+        <h2 id="name">厦门街区</h2>
+        <div class="loc">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+          <span id="spot">同机位前后对比</span>
+        </div>
+      </div>
+      <div class="cluster">
+        <select id="choose" aria-label="选择建筑分类" disabled></select>
+        <div class="time" role="group" aria-label="光照时段">
+          <button id="day" aria-pressed="true" title="白天" aria-label="白天" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg><span>白天</span>
+          </button>
+          <button id="night" aria-pressed="false" title="夜晚" aria-label="夜晚" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 14A9 9 0 1 1 10 3.3 8 8 0 0 0 20.7 14Z"/><path d="m17 2 1.1 3L21 6l-2.9 1L17 10l-1-3-3-1 3-1Z"/></svg><span>夜晚</span>
+          </button>
+        </div>
+        <div class="step">
+          <button id="back" aria-label="上一类" title="上一类" disabled><svg aria-hidden="true"><use href="#prev"/></svg></button>
+          <output id="number"></output>
+          <button id="forward" aria-label="下一类" title="下一类" disabled><svg aria-hidden="true"><use href="#next"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <figure aria-label="左右拖动查看同一位置的改造前与改造后画面" aria-busy="true">
+      <div id="pictures"></div>
+      <span class="tag" id="oldTag" hidden>改造前</span>
+      <span class="tag" id="newTag" hidden>改造后</span>
+      <div class="rail" hidden><span class="knob"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5m8-10 5 5-5 5"/></svg></span></div>
+      <input id="divider" type="range" min="0" max="100" value="42" step="1" aria-label="改造前画面占比，向左拖动查看更多新版画面" disabled>
+      <div id="status" role="status">正在加载实机画面…</div>
+    </figure>
+    <div id="error" hidden role="alert"><span></span><button id="retry">重新加载</button></div>
+    <div class="tools">
+      <div class="split" role="group" aria-label="对比方式">
+        <button data-pos="100" disabled>改造前</button>
+        <button data-pos="50" aria-pressed="true" disabled>拖动对比</button>
+        <button data-pos="0" disabled>改造后</button>
+      </div>
+      <div class="links" id="originals" hidden>
+        <a id="alternate" hidden></a>
+        <a id="old" target="_blank" rel="noopener">旧版原图<svg aria-hidden="true"><use href="#external"/></svg></a>
+        <a id="new" target="_blank" rel="noopener">新版原图<svg aria-hidden="true"><use href="#external"/></svg></a>
+      </div>
+    </div>
+    <div class="caption"><p id="description"></p><code id="model"></code></div>
+  </section>
+</main>
+<footer>
+  <p>同一机位拍摄，左侧为改造前，右侧为改造后。人流、车流和植被加载状态可能略有不同。</p>
+  <p class="shortcuts"><kbd>← →</kbd> 切换分类　<kbd>D</kbd> 切换昼夜　<kbd>1 / 2 / 3</kbd> 切换对比方式</p>
+  <p>地图数据 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap 贡献者</a> · ODbL　建筑轮廓 3D-GloBFP · CC BY 4.0</p>
+</footer>
+</div>
+<script>
+'use strict';
+const $ = selector => document.querySelector(selector);
+const figure = $('figure'), divider = $('#divider'), picker = $('#choose'), nav = $('nav');
+const modes = [...document.querySelectorAll('[data-pos]')];
+const times = { day:'白天', night:'夜晚' };
+const iconPaths = {
+  oldres:'M2 22h20M4 22V6h16v16M7 6V3h4v3M7 10h2m3 0h2m3 0h.5M7 14h2m3 0h2m3 0h.5M10 22v-4h4v4',
+  res:'M2 22h20M4 22V4h10v18m0-13h6v13M7 8h4M7 12h4M7 16h4m5-3h1m-1 4h1',
+  better:'M1 22h22M3 22V7h7v15M9 7V3h10v19M2 12h8m-8 5h8m3-10h7m-7 4h7m-7 4h7m-7 4h7',
+  lux:'M2 22h20M6 17V5h3V2h6v3h3v12M3 22v-5h18v5M9 17V8m3 9V8m3 9V8m-5 14v-2h4v2',
+  seaview:'M3 17V4h14v4h2v4h2v5M3 8h16M3 12h18M3 16h18M2 21q2-2 5 0t5 0 5 0 5 0',
+  villa:'M1 12 10 4l9 8m-15-2v12m12-12v12M1 22h22m-7-9h5v9M7 22v-6h5v6M9 11h2',
+  village:'M1 22h22M3 22V8h7v14M10 4h10v18M6 12h1m-1 4h1M13 8h4m-4 4h4m-4 4h4m-2 6v-3h2v3',
+  office:'M3 22h18M5 22V6L18 2v20M9 8v11m5-12v12M6 11h11M6 15h11',
+  mall:'M2 22h20M3 22V8h18v14M3 13h18M6 8V5h12v3M6 16v3m12-3v3M10 22v-6h4v6',
+  market:'M2 10 4 5h16l2 5M2 10q0 5 5 1 3 4 5 0 3 4 5 0 5 4 5-1M4 13v9h16v-9M8 22v-6h4v6',
+  factory:'M1 22h22M3 22V10l6-4v4l6-4v5l6-4v15M4 9V2h3v5M6 15h2m3 0h2m3 0h2M10 22v-4h4v4'
+};
+let shots = [], rows = [], pending = 0, desired = 0, phase = 'day', visible = null, delay;
+const number = n => String(n).padStart(2,'0');
+function showError(message) {
+  $('#status').hidden = true;
+  $('#error span').textContent = message;
+  $('#error').hidden = false;
+  figure.setAttribute('aria-busy','false');
+}
+
+function drawDivider() {
+  const value = +divider.value;
+  const width = figure.clientWidth;
+  const split = value > 0 && value < 100;
+  figure.style.setProperty('--x', value+'%');
+  divider.setAttribute('aria-valuetext','改造前 '+value+'%，改造后 '+(100-value)+'%');
+  $('#oldTag').hidden = !visible || width * value / 100 < 85;
+  $('#newTag').hidden = !visible || width * (100-value) / 100 < 85;
+  $('.rail').hidden = !visible || !split;
+  modes.forEach(b => b.setAttribute('aria-pressed',
+    String(b.dataset.pos==='50' ? split : value===+b.dataset.pos)));
+}
+
+function moveTo(percent) {
+  divider.value = Math.max(0, Math.min(100, Math.round(percent)));
+  drawDivider();
+}
+
+function movePointer(e) {
+  const rect = figure.getBoundingClientRect();
+  moveTo(100*(e.clientX-rect.left)/rect.width);
+}
+
+divider.addEventListener('pointerdown',e => {
+  if (!e.isPrimary || e.button!==0 || divider.disabled) return;
+  e.preventDefault();
+  divider.focus({preventScroll:true});
+  divider.setPointerCapture(e.pointerId);
+  movePointer(e);
+});
+divider.addEventListener('pointermove',e => {
+  if (divider.hasPointerCapture(e.pointerId)) movePointer(e);
+});
+divider.addEventListener('pointerup',e => {
+  if (divider.hasPointerCapture(e.pointerId)) {
+    movePointer(e);
+    divider.releasePointerCapture(e.pointerId);
+  }
+});
+divider.addEventListener('input',drawDivider);
+window.addEventListener('resize',drawDivider);
+modes.forEach(b => b.onclick = () => moveTo(+b.dataset.pos));
+
+async function loadPhoto(item, time, side) {
+  const img = new Image();
+  img.alt = [item.title,item.name,times[time],side==='old'?'改造前':'改造后'].join(' · ');
+  img.src = item.kind+'_'+time+'_'+side+'.jpg';
+  await img.decode();
+  return img;
+}
+
+// 两张图一同解码后再替换，快速换类时丢弃上一次的结果。
+async function show(index, time) {
+  if (!shots.length) return;
+  const id = ++pending;
+  const i = (index+shots.length)%shots.length;
+  const first = shots[i];
+  const item = first.alt && location.hash.split('/')[0]==='#'+first.alt.kind ? first.alt : first;
+  desired = i;
+  phase = time;
+  clearTimeout(delay);
+  $('#error').hidden = true;
+  $('#status').hidden = !!visible;
+  figure.setAttribute('aria-busy','true');
+  delay = setTimeout(() => {
+    $('#status').textContent = '加载中 · '+item.title+' · '+times[time];
+    $('#status').hidden = false;
+  },180);
+  try {
+    const [before,after] = await Promise.all(['old','new'].map(side => loadPhoto(item,time,side)));
+    if (id!==pending) return;
+    visible = {i,time};
+    $('#pictures').replaceChildren(after,before);
+    $('#old').href = before.src;
+    $('#new').href = after.src;
+    $('#originals').hidden = false;
+    const alt = $('#alternate');
+    alt.hidden = !first.alt;
+    if (first.alt) {
+      const to = first===item ? first.alt : first;
+      alt.href = '#'+to.kind+'/'+time;
+      alt.textContent = '看'+to.name+' ↗';
+    }
+    $('#name').textContent = item.name || item.title;
+    $('#name').title = $('#name').textContent;
+    $('#spot').textContent = item.loc || item.title;
+    $('#spot').title = $('#spot').textContent;
+    $('#description').textContent = item.desc || '';
+    $('#model').textContent = item.model || '';
+    $('#model').title = '游戏坐标 X '+item.x+'  Z '+item.z;
+    $('#number').textContent = number(i+1)+' / '+number(shots.length);
+    picker.value = String(i);
+    rows.forEach((b,k) => b.setAttribute('aria-pressed',String(k===i)));
+    for (const key of Object.keys(times)) $('#'+key).setAttribute('aria-pressed',String(key===time));
+    divider.disabled = false;
+    modes.forEach(b => b.disabled = false);
+    drawDivider();
+    history.replaceState(null,'','#'+item.kind+'/'+time);
+  } catch {
+    if (id!==pending) return;
+    picker.value = String(visible?.i ?? i);
+    showError(item.title+'的'+times[time]+'画面暂时无法载入。');
+  } finally {
+    if (id===pending) {
+      clearTimeout(delay);
+      $('#status').hidden = true;
+      figure.setAttribute('aria-busy','false');
+    }
+  }
+}
+
+function fromHash() {
+  const [kind,time] = location.hash.slice(1).split('/');
+  const index = shots.findIndex(s => s.kind===kind || s.alt?.kind===kind);
+  show(Math.max(0,index),time==='night'?'night':'day');
+}
+
+async function start() {
+  try {
+    const response = location.protocol==='file:' ? new Response(JSON.stringify([{"kind":"mall","title":"大型商场","name":"帆贝广场","model":"t_mall_02","loc":"文兴东路 · 会展二路附近","desc":"住宅窗格换成了玻璃中庭和弧形入口。拖到屋顶，可以看到圆形采光顶和两侧的天窗。","x":9022,"z":-2628,"alt":{"kind":"mall5","title":"大型商场","name":"灯笼中庭 · 五层店","model":"t_mall_01_5f","x":-1251,"z":-1496,"loc":"中山路片区","desc":"在较窄的地块上增加两层，首层门店和雨棚保持原有尺度。两侧用铜色格栅和灯带分层。"}},{"kind":"market","title":"社区超市","name":"单层鲜铺","model":"t_market_01","loc":"吕岭路附近","desc":"沿街面增加了生鲜招牌、条纹遮阳篷和四组果蔬架，屋顶设置了通风机组。","x":7736,"z":-4833},{"kind":"factory","title":"工业园区","name":"双脊装卸仓","model":"t_factory_03","loc":"海沧隧道附近片区","desc":"双脊屋顶下排开五道卷帘门，雨棚、装卸平台和防撞柱沿门前布置。","x":-2503,"z":-7328},{"kind":"village","title":"城中村","name":"转角加建楼","model":"t_village_03","loc":"莲花北路附近","desc":"两间店铺各有自己的遮阳篷，楼上有外挂机、晾衣杆和屋顶水箱。","x":3434,"z":-4969},{"kind":"oldres","title":"老旧小区","name":"双单元条形楼","model":"t_oldres_01","loc":"环岛干道 · 云顶南路一带","desc":"两组楼梯间分开了立面，窗外加了防护栏、空调机和晾衣架。","x":5556,"z":-1091},{"kind":"res","title":"普通住宅","name":"双单元红瓦板楼","model":"t_res_01","loc":"后滨路 · 湖滨南路附近","desc":"看单元门上方的雨棚、红瓦屋檐和阳台。切到夜晚，可以看到每户灯光的差别。","x":289,"z":-3280},{"kind":"better","title":"改善型住宅","name":"切角弧形双阳台","model":"t_better_02","loc":"店上路附近","desc":"转角阳台沿两侧向外伸出，深色窗框和竖向分隔一直延续到楼顶。","x":8046,"z":-2729},{"kind":"lux","title":"豪华小区","name":"阶冠公寓","model":"t_lux_02","loc":"莲山路 · 金钟路一带","desc":"两翼逐层退台，中央门厅用金色雨棚标出，顶部以阶梯形屋冠收尾。","x":8941,"z":-6706},{"kind":"seaview","title":"海景大平层","name":"弧形环阳台","model":"t_seaview_01","loc":"环岛南路 · 龙虎山路附近","desc":"整层阳台绕过弧形转角，按地图岸线选择观景面。夜晚能看到不同房间的冷暖灯光。","x":2609,"z":1314},{"kind":"villa","title":"别墅区","name":"悬挑露台平顶宅","model":"t_villa_03","loc":"文兴西路 · 前埔西路一带","desc":"首层车库与庭院入口分开，上层有悬挑露台、细栏杆和屋顶遮阳架。","x":7002,"z":-3224},{"kind":"office","title":"写字楼","name":"错层双塔","model":"t_office_03","loc":"枋湖西四路 · 枋湖南路附近","desc":"两座塔楼在不同高度收顶，玻璃幕墙延伸至底部裙楼。入夜后可以看到亮灯的楼层。","x":4532,"z":-7772}])) : await fetch('shots.json');
+    if (!response.ok) throw new Error();
+    const data = await response.json();
+    if (!Array.isArray(data) || !data.length || !data.every(s=>s && typeof s.kind==='string' && /^[a-z0-9_]+$/.test(s.kind) && s.title)) {
+      throw new Error();
+    }
+    shots = data;
+  } catch {
+    showError('暂时无法读取实机画面列表。请从项目的本地服务器打开本页。');
+    return;
+  }
+  $('#total').textContent = shots.length+' 类';
+  rows = shots.map((s,i) => {
+    const b = document.createElement('button');
+    b.className = 'row';
+    const path = iconPaths[s.kind] || iconPaths.res;
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>';
+    b.append(s.title);
+    b.onclick = () => show(i,phase);
+    nav.append(b);
+    picker.add(new Option(s.title,String(i)));
+    return b;
+  });
+  document.querySelectorAll('.cluster button, #choose').forEach(b => b.disabled=false);
+  fromHash();
+}
+
+$('#day').onclick = () => show(desired,'day');
+$('#night').onclick = () => show(desired,'night');
+$('#back').onclick = () => show(desired-1,phase);
+$('#forward').onclick = () => show(desired+1,phase);
+picker.onchange = () => show(+picker.value,phase);
+$('#retry').onclick = () => shots.length ? show(desired,phase) : start();
+window.addEventListener('hashchange',fromHash);
+window.addEventListener('keydown',e => {
+  if (!shots.length || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.target===picker) return;
+  const key = e.key.toLowerCase();
+  if (key==='arrowleft' || key==='arrowright') {
+    if (e.target===divider) return;
+    e.preventDefault();
+    show(desired + (key==='arrowleft'?-1:1),phase);
+  } else if (key==='d' && !e.repeat) {
+    show(desired,phase==='day'?'night':'day');
+  } else if (/^[123]$/.test(key) && visible) {
+    moveTo([100,50,0][+key-1]);
+  }
+});
+start();
+</script>
+</body>
+</html>

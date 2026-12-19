@@ -1,8 +1,8 @@
-import {buffetRoom,bars,seats} from './kempinski_buffet.js?v=993';
+import {buffetRoom,bars,seats} from './kempinski_buffet.js?v=994';
 // 大堂、二楼开放式自助餐厅、康体中心及湖景套房。按镜头所在楼层显示。
-import {fitout} from './arcade_kit.js?v=993';
-import {applyFinishes} from './kempinski_finish.js?v=993';
-import {makeFolk} from './toyfolk.js?v=993';
+import {fitout} from './arcade_kit.js?v=994';
+import {applyFinishes} from './kempinski_finish.js?v=994';
+import {makeFolk} from './toyfolk.js?v=994';
 
 const bone='#ffeac7',stone='#ceb095',gold='#d49846',navy='#244353',cream='#fff4df',oak='#a36036',
   dark='#532a1a',ink='#221d22',teal='#287475',coral='#b44845',sage='#62865f',tau=Math.PI*2;

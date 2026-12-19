@@ -1,4 +1,4 @@
-import {swell,cabinKey,walkCabin} from './sea_fleet.js?v=993';
+import {swell,cabinKey,walkCabin} from './sea_fleet.js?v=994';
 // ---------- 租船、买船、自己开船（玩法设计 2026-12-06，用户反馈，总策划派 ③）----------
 // 入口：海上世界游艇码头栈桥口按 F → 海上体验菜单按 5（seafun.js）→ 这里的码头小菜单：
 //   1～4 选船（游艇、夜游小艇、帆船、海上摩托）→ R 租（先付第一个钟头，以后每开满一个游戏小时自动续一小时，钱不够就提醒并让你开回来）

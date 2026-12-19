@@ -1,7 +1,7 @@
 // 主城分块里同一座球场常被截成两块。拼好原始 OSM 边界后再按场地朝向放线，避免接缝。
 // 颜色、白线、草皮合并为一张小图集。四角的地形差太大时沿用本身草地。
-import {fitout} from './arcade_kit.js?v=993';
-import {stadium,basketballArea} from './yanwu_plan.js?v=993';
+import {fitout} from './arcade_kit.js?v=994';
+import {stadium,basketballArea} from './yanwu_plan.js?v=994';
 const kinds=['soccer','basketball','tennis','badminton','volleyball'];
 function sportsAtlas(T){
   const cv=document.createElement('canvas');
@@ -51,7 +51,7 @@ function sportsAtlas(T){
 
 export async function fieldLines(ctx){
   if(/oldfields/.test(location.search))return;
-  const {fields}=await fetch('data/field_lines.json?v=993').then(r=>r.json());
+  const {fields}=await fetch('data/field_lines.json?v=994').then(r=>r.json());
   const T=ctx.THREE,mat=new T.MeshLambertMaterial({map:sportsAtlas(T),side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-3});
   const batches=new Map(),views=[];
   for(const [type,x,z,A,l,w]of fields){

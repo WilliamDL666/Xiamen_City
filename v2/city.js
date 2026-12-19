@@ -1,31 +1,32 @@
-import {linkChunk} from './road_links.js?v=993';
-import {zhongClear} from './zhongpark_plan.js?v=993';
-import {clearXidi} from './xidi_plan.js?v=993';
-import {clearShuzhuang} from './shuzhuang.js?v=993';
-import {northClear} from './northview_plan.js?v=993';
-import {legacyQuay,recessBank} from './harbour_plan.js?v=993';
-import {tideHeight,tidalSand,rampSand} from './tide_plan.js?v=993';
-import {oldGround} from './yanwu_plan.js?v=993';
-import {clearPearl} from './pearl_plan.js?v=993';
-import {newSportsGround,plazaTree} from './xmu_grounds.js?v=993';
-import {classicHarbour,neighbourhood,quietHours,roadLight} from './harbour_lights.js?v=993';
-import {islandLot,recede,blockTint,cornice,roofCourt} from './island_blocks.js?v=993';
-import {profile,roofline} from './roof_profiles.js?v=993';
-import {installFlowerStreets,crownForks} from './island_bloom.js?v=993';
-import {districtCharacter} from './district_character.js?v=993';
-import {islandCanopy} from './island_canopy.js?v=993';
-import {keepRoadClear} from './curb_clear.js?v=993';
-import {streetDetail} from './street_detail.js?v=993';
-import {pix, freeArray, freePix} from './freepix.js?v=993';
-import {jianyeLot,addJianye} from './jianyelu.js?v=993';
-import {paintSurface, paintLevel} from './anime.js?v=993';
+import {linkChunk} from './road_links.js?v=994';
+import {zhongClear} from './zhongpark_plan.js?v=994';
+import {clearXidi} from './xidi_plan.js?v=994';
+import {clearShuzhuang} from './shuzhuang.js?v=994';
+import {northClear} from './northview_plan.js?v=994';
+import {legacyQuay,recessBank} from './harbour_plan.js?v=994';
+import {tideHeight,tidalSand,rampSand} from './tide_plan.js?v=994';
+import {oldGround} from './yanwu_plan.js?v=994';
+import {clearPearl} from './pearl_plan.js?v=994';
+import {newSportsGround,plazaTree} from './xmu_grounds.js?v=994';
+import {classicHarbour,neighbourhood,quietHours,roadLight} from './harbour_lights.js?v=994';
+import {islandLot,recede,blockTint,cornice,roofCourt} from './island_blocks.js?v=994';
+import {profile,roofline} from './roof_profiles.js?v=994';
+import {makeTypeShells} from './type_shells.js?v=994';
+import {installFlowerStreets,crownForks} from './island_bloom.js?v=994';
+import {districtCharacter} from './district_character.js?v=994';
+import {islandCanopy} from './island_canopy.js?v=994';
+import {keepRoadClear} from './curb_clear.js?v=994';
+import {streetDetail} from './street_detail.js?v=994';
+import {pix, freeArray, freePix} from './freepix.js?v=994';
+import {jianyeLot,addJianye} from './jianyelu.js?v=994';
+import {paintSurface, paintLevel} from './anime.js?v=994';
 // 城市：按 256 米一块读数据，造地形（路面/人行道/绿地画进地块贴图）、楼（自动立面）、标线、斑马线、树、路灯
-import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=993';
+import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=994';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeResBld} from './resbld.js?v=993';
-import {roadPaint} from './road_paint.js?v=993';
-import {fixBld, extraBld} from './city_hfix.js?v=993';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
-import {gpuOnly} from './perf.js?v=993';
+import {makeResBld} from './resbld.js?v=994';
+import {roadPaint} from './road_paint.js?v=994';
+import {fixBld, extraBld} from './city_hfix.js?v=994';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
+import {gpuOnly} from './perf.js?v=994';
 
 export async function makeCity(ctx) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL, TL, MAXANI} = ctx;
@@ -353,6 +354,7 @@ float SD=floor(vTint.a*997.+.5);
   // ---- 所有立面合成一张纹理数组：一块地的墙一次画完（每个顶点记着用第几层） ----
   const LAYERS = [...Object.values(MATS).flat(), ...SHOP];
   LAYERS.forEach((m, k) => m.userData.layer = k);
+  const shellOf = makeTypeShells(THREE,MATS,SHOP);
   const WALL = (() => {
     const NL = LAYERS.length, CS = 1024, MS = 512;
     let col = new Uint8Array(CS * CS * 4 * NL), msk = new Uint8Array(MS * MS * 4 * NL);
@@ -632,7 +634,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   const hsh = (x, z) => {const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s);};
   const tmpC = new THREE.Color();
   // 生图建模：近处的普通居民楼换成 Blender 模型（resbld.js）；鼓浪屿龙头路两边的店屋照实景另做，不换
-  const RB = makeResBld(ctx, {STY, ground, skip: bd => STY[bd.s] === 'villa' && nearLT(bd.p[0][0], bd.p[0][1])});
+  const RB = makeResBld(ctx, {STY, ground, skip: bd => (bd.__kind && jianyeLot(bd)) || STY[bd.s] === 'villa' && nearLT(bd.p[0][0], bd.p[0][1])});
   // 远处沿用同栋楼的立面图层，不做店面、线脚、女儿墙和散件。
   const hslB = {h: 0, s: 0, l: 0};
   // 样板楼保持原占地和碰撞。近景切换时仍可展示同一位置的旧楼，远景沿用城市场景批次。
@@ -681,23 +683,29 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       }
       const st = STY[bd.s], vs = MATS[st], ki = bd.k;
       zone=neighbourhood(bd.p[0][0],bd.p[0][1]);
-      // 远处：只分「写字楼玻璃」和「其它」两种立面，一块地最多 4 次绘制；鼓浪屿龙头路两边 70 米内用灰泥/花岗岩/底层小店那三套（照实景）
+      // 已分类楼在远块和未匹配模型时共用同款立面。地标、手工楼和旧开关沿用原路。
+      const shell = bd.__kind && !original && !bd.hl && !bd.rb && !bd.pr && (!bd.r || st==='villa') && st!=='xmu' && st!=='temple'
+        && !jianyeLot(bd) && !(st==='villa' && nearLT(bd.p[0][0],bd.p[0][1])) ? shellOf(bd) : null;
       const vsel = st === 'villa' ? (nearLT(bd.p[0][0], bd.p[0][1]) ? 3 + Math.floor(ki * 997) % 3 : Math.floor(ki * 997) % vs.length) : Math.floor(ki * 997) % vs.length;
-      const mat = far && classicHarbour ? (st === 'office' ? MATS.office[0] : st === 'villa' ? MATS.villa[nearLT(bd.p[0][0], bd.p[0][1]) ? 3 : 0] : st === 'xmu' ? MATS[st][0] : MATS.mid[0]) : bd.rb ? MATS.mn[ki * 13 % 1 < .5 ? 0 : 1] : vs[vsel], F = mat.userData.F;   // rb：闽南红砖墙（曾厝垵）
-      const pal = mat.userData.pal; tmpC.set(pal[Math.floor(ki * 7919) % pal.length]);
-      // 地编（2026-12-02）：不再给墙色提饱和度（原来 ×1.3 做糖果色）；用户要写实楼色
-      //   老城一片（中山路、思明南北路、大同路，约 x −2350~−900、z −2450~−950）：不管楼型，普通楼一半改用老城灰泥 / 红砖色（远看那批也一样）
-      if (st !== 'office' && st !== 'villa' && st !== 'xmu' && st !== 'temple' && !bd.rb) {const [bx, bz] = bd.p[0]; if (bx > -2350 && bx < -900 && bz > -2450 && bz < -950 && hsh(ki, 5.7) < .6) tmpC.set(PAL.old[Math.floor(hsh(ki, 8.3) * PAL.old.length)]);}
-      // 每栋楼颜色再抖一点
-      // 画面整体偏亮（曝光、天光、雾、画布滤镜），实景色直接用会洗成一片白：有颜色的（米黄、土黄、灰褐、砖红）补一点饱和、压一点亮度，白和灰不动
-      if (st !== 'office' && st !== 'xmu') {tmpC.getHSL(hslB); if (hslB.s > .06) tmpC.setHSL(hslB.h, Math.min(.72, hslB.s * (far ? 2.1 : 1.55) + .04), hslB.l * (far ? .82 : .9)); else if (far) tmpC.multiplyScalar(.9);}   // 远处合块再浓一点（隔着雾、贴图缩小后窗格的白会冲淡墙色）
+      const mat = shell ? shell.mat : far && classicHarbour ? (st === 'office' ? MATS.office[0] : st === 'villa' ? MATS.villa[nearLT(bd.p[0][0], bd.p[0][1]) ? 3 : 0] : st === 'xmu' ? MATS[st][0] : MATS.mid[0]) : bd.rb ? MATS.mn[ki * 13 % 1 < .5 ? 0 : 1] : vs[vsel];
+      const F = shell || mat.userData.F;
+      if (shell) tmpC.set(shell.color);
+      else {
+        const pal = mat.userData.pal; tmpC.set(pal[Math.floor(ki * 7919) % pal.length]);
+        // 地编（2026-12-02）：不再给墙色提饱和度（原来 ×1.3 做糖果色）；用户要写实楼色
+        //   老城一片（中山路、思明南北路、大同路，约 x −2350~−900、z −2450~−950）：不管楼型，普通楼一半改用老城灰泥 / 红砖色（远看那批也一样）
+        if (st !== 'office' && st !== 'villa' && st !== 'xmu' && st !== 'temple' && !bd.rb) {const [bx, bz] = bd.p[0]; if (bx > -2350 && bx < -900 && bz > -2450 && bz < -950 && hsh(ki, 5.7) < .6) tmpC.set(PAL.old[Math.floor(hsh(ki, 8.3) * PAL.old.length)]);}
+        // 每栋楼颜色再抖一点
+        // 画面整体偏亮（曝光、天光、雾、画布滤镜），实景色直接用会洗成一片白：有颜色的（米黄、土黄、灰褐、砖红）补一点饱和、压一点亮度，白和灰不动
+        if (st !== 'office' && st !== 'xmu') {tmpC.getHSL(hslB); if (hslB.s > .06) tmpC.setHSL(hslB.h, Math.min(.72, hslB.s * (far ? 2.1 : 1.55) + .04), hslB.l * (far ? .82 : .9)); else if (far) tmpC.multiplyScalar(.9);}   // 远处合块再浓一点（隔着雾、贴图缩小后窗格的白会冲淡墙色）
+      }
       const jit = .87 + hsh(ki, 3.1) * .17;   // 地编：相邻楼明暗拉开一点（原来 .94~1.04）
       const tint = [tmpC.r * jit, tmpC.g * jit, tmpC.b * jit, ki];
       // 玩具风：近处的楼墙角削成圆弧（积木感）；原来第几条边是临街店面，换成圆角后的边号
       const lot=terraces?design(bd):null;
-      if(lot)blockTint(lot,tint);
+      if(lot&&!shell)blockTint(lot,tint);
       const step=lot?.step||0;
-      const shape=classicHarbour||step?null:profile(bd,st,zone);
+      const shape=(classicHarbour||step||shell?.flat) ? null : profile(bd,st,zone);
       const radius=shape?[.33,.62,1.66,.52,2.25][shape.type]:1.4;
       const FP = far ? null : filletRing(bd.p,radius), p = FP ? FP.pts : bd.p, n = p.length, h = bd.h-step;
       // 坡地上：楼底（首层地坪）按占地里最高那处地面（最多抬 10 米），墙一直往下砌到最低处地面以下，楼不会半截埋进坡里
@@ -706,11 +714,13 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       const top = g + h;
       BH = [g, h];
       const fr = new Set((bd.f || []).map(k => FP ? FP.map[k] : k));
-      const shopOK = !far && (st === 'low' || st === 'mid' || st === 'old' || st === 'res' || (st === 'villa' && mat.userData.vi >= 3)) && h > 6.5;
-      const dressed=detail?.record(faces,p,g,h,st,fr,ki);
+      const shopOK = !far && (shell?.flat ? shell.storefront : (st === 'low' || st === 'mid' || st === 'old' || st === 'res' || (st === 'villa' && mat.userData.vi >= 3))) && h > 6.5;
+      const streetStyle=shell?.flat ? (shell.storefront||bd.__kind==='office'?'office':null) : st;
+      const dressed=(streetStyle && detail?.record(faces,p,g,h,streetStyle,fr,ki)) || shell?.flat;
       const shopMat = SHOP[Math.floor(ki * 131) % SHOP.length];
       let s = (ki * 37.7) % F.tw;   // 立面起点错开，相邻楼的窗不对齐
-      const vOff = 0;
+      // 超市整层店招仅出现一次。沿用远景的一面一四边形，不在合块里增加顶点。
+      const th = shell?.shop ? Math.max(1,h) : F.th;
       const b = B(WALL); LAY = mat.userData.layer;
       const canC = st === 'villa' ? [[.24, .45, .3], [.86, .68, .2], [.2, .4, .33], [.88, .74, .3]][Math.floor(ki * 53) % 4]   // 龙头路实景：黄、绿帆布遮阳篷
         : [[.22, .25, .28], [.55, .2, .16], [.18, .32, .45], [.78, .78, .76], [.25, .38, .27]][Math.floor(ki * 53) % 5];
@@ -725,14 +735,14 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
           LAY = shopMat.userData.layer; quad(b, ax, az, bx, bz, gLo - 1.5, g + 4.5, s / su.tw, (s + L) / su.tw, -(1.5 + dLo) / su.th, 1, nx, nz, tint);
           LAY = mat.userData.layer; quad(b, ax, az, bx, bz, g + 4.5, top, s / F.tw, (s + L) / F.tw, 0, (h - 4.5) / F.th, nx, nz, tint);
         } else {
-          quad(b, ax, az, bx, bz, gLo - 1.5, top, s / F.tw, (s + L) / F.tw, -(1.5 + dLo) / F.th + vOff, h / F.th + vOff, nx, nz, tint);
+          quad(b, ax, az, bx, bz, gLo - 1.5, top, s / F.tw, (s + L) / F.tw, -(1.5 + dLo) / th, h / th, nx, nz, tint);
         }
         s += L;
       }
       for (const hr of bd.hl || []) for (let k = 0; k < hr.length; k++) {
         const [ax, az] = hr[k], [bx, bz] = hr[(k + 1) % hr.length], dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz);
         if (L < .05) continue;
-        quad(b, ax, az, bx, bz, gLo - 1.5, top, s / F.tw, (s + L) / F.tw, -(1.5 + dLo) / F.th, h / F.th, dz / L, -dx / L, tint); s += L;
+        quad(b, ax, az, bx, bz, gLo - 1.5, top, s / F.tw, (s + L) / F.tw, -(1.5 + dLo) / th, h / th, dz / L, -dx / L, tint); s += L;
       }
       // ---- 立面细节（近处）：深一号的勒脚、住宅楼门厅雨棚 + 大门、楼梯间白色竖条、逐层阳台 ----
       if (!far && !dressed && h > 5 && !(bd.hl && bd.hl.length) && st !== 'temple' && st !== 'xmu') {
@@ -768,12 +778,12 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
           }
         }
       }
-      if(lot&&!far)cornice(B(clutterMat),lot,p,g,top);
+      if(lot&&!far&&!shell?.flat)cornice(B(clutterMat),lot,p,g,top);
       if(step){
         // 保留首层和原门面。顶层沿占地轮廓内退，单元灯色、近远两级屋顶共用同一形状。
         const ring=recede(p,lot),crownY=top+step;
-        const course=lot.office?MATS.office[0]:mat,fx=course.userData.F;
-        const tint2=lot.office?[.567,.69,.766,ki]:[.15+tint[0]*.81,.13+tint[1]*.81,.12+tint[2]*.81,ki];
+        const course=lot.office&&!shell?MATS.office[0]:mat,fx=shell||course.userData.F;
+        const tint2=lot.office&&!shell?[.567,.69,.766,ki]:[.15+tint[0]*.81,.13+tint[1]*.81,.12+tint[2]*.81,ki];
         LAY=course.userData.layer;BH=[g,bd.h];
         flatRoof(B(roofFlat),p,top,[.418,.416,.373]);
         let u=0;
@@ -782,7 +792,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
           if(len<.026)continue;
           quad(b,x,z,a,d,top-.031,crownY,u,(u+=len/fx.tw),0,step/fx.th,dz/len,-dx/len,tint2);
         }
-        flatRoof(B(roofFlat),ring,crownY,[.527,.534,.529]);
+        flatRoof(B(roofFlat),ring,crownY,shell?.roof||[.527,.534,.529]);
         roofCourt(B(roofFlat),lot,crownY);
         if(!far){
           const accent=lot.office?[.721,.832,.889]:[.813,.766,.668];
@@ -794,7 +804,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       }
       // 屋顶
       // 鼓浪屿：卫星图上八成是橙红瓦坡顶（龙头路两边的店屋也是），剩下两成是平顶女儿墙
-      const villaPitch = st === 'villa' && hsh(ki, 5.5) < .8;
+      const villaPitch = !shell?.flat && st === 'villa' && hsh(ki, 5.5) < .8;
       if(shape&&shape.type<2){
         roofline(B(roofFlat),p,top,shape,far);
         if(!far)band(B(clutterMat),p,top-.31,top,.224,[.89,.78,.641]);
@@ -807,7 +817,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       } else {
         // 地编（2026-12-02，楼色照现实第二版）：平屋顶原来是墙色浅一号（俯瞰一片白）；改成墙色和水泥灰各半、深浅不一，两成是深一点的旧水泥 / 防水层
         const c = (hsh(ki, 4.4) < .2 ? .68 : .8) + hsh(ki, 9.7) * .16;
-        flatRoof(B(roofFlat), p, top, [c * (tint[0] * .55 + .3), c * (tint[1] * .55 + .3), c * (tint[2] * .55 + .29)], bd.hl);
+        flatRoof(B(roofFlat), p, top, shell?.roof||[c * (tint[0] * .55 + .3), c * (tint[1] * .55 + .3), c * (tint[2] * .55 + .29)], bd.hl);
         if(shape)roofline(B(roofFlat),p,top,shape,far);
         // 女儿墙：屋顶外沿一圈 0.9 米高的矮墙（外面贴同一张立面，里面是水泥）
         const pc = [tint[0] * .92, tint[1] * .92, tint[2] * .92];
@@ -1346,7 +1356,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   // 湖：比海暗一点、偏绿，浪小，岸边按水深变浅
   const lakeMat = ctx.waterMat ? ctx.waterMat({lake: true, deep: [.02, .075, .085], shallow: [.07, .16, .13], amp: .12, foam: 0, graze: .5})   /* 生图建模 风景第 3 步：湖水从发暗的灰绿调成亮一些的蓝绿，平视倒影 0.28 → 0.5 */ : new THREE.MeshStandardMaterial({color: '#2c4f52', roughness: .05});
   // 同步海堤与桥口的裁切线，等三条栈桥定位后再铺压顶。
-  ctx.finishLakeEdge=()=>import('./lake_edge.js?v=993').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
+  ctx.finishLakeEdge=()=>import('./lake_edge.js?v=994').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
   function buildWater(d) {
     const geos = [];
     for (const [lvl, r] of d.water || []) {
@@ -1376,7 +1386,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   }
   WETT.at = wetAt;
   // 地编 12-18 新路铺全城：压着盲道的旧树、旧杂物挪到设施带（tools/v2/qa_tactile.mjs --fix 算的，v2/data/refine/moves.json 按地块分）；?oldpath 不挪
-  const MOVES = /[?&]oldpath\b/.test(location.search) ? Promise.resolve(null) : fetch('data/refine/moves.json?v=993').then(r => r.ok ? r.json() : null).catch(() => null);
+  const MOVES = /[?&]oldpath\b/.test(location.search) ? Promise.resolve(null) : fetch('data/refine/moves.json?v=994').then(r => r.ok ? r.json() : null).catch(() => null);
   const moveIn = (arr, l) => {if (!arr || !l) return 0; let n = 0; for (const [x0, z0, x1, z1] of l) for (const t of arr) if (Math.abs(t[0] - x0) < .06 && Math.abs(t[1] - z0) < .06) {t[0] = x1; t[1] = z1; n++; break;} return n;};
   let inflight = 0;
   async function fetchChunk(c) {
@@ -1385,6 +1395,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     inflight++;
     c.loading = (async () => {
       const d = await (await fetch(`data/c/${c.i}_${c.j}.json`, {cache: "no-cache"})).json();
+      await RB.classify(c, d);
       {const q = ctx.gnd && await ctx.gnd.load(c.i, c.j); if (q) {d.lawn = q.g; d.t = (d.t || []).concat(q.t); ctx.gnd.plant(c.i, c.j, d);}}   // 空地里该铺草的（ground_fill.js）
       ctx.alignRidge?.(d,c.i,c.j);
       if (!WETTREE_OFF && d.t && d.t.length) {const n0 = d.t.length; d.t = d.t.filter(t => !wetAt(t[0], t[1], d)); const k = n0 - d.t.length; if (k) {WETT.n += k; WETT.list.push([c.i, c.j, k]);}}   // 地编 12-18：根落在水里的树不种

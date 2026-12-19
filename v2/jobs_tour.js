@@ -1,4 +1,4 @@
-import {walkActor} from './shop_walk.js?v=993';
+import {walkActor} from './shop_walk.js?v=994';
 // ---------- 打工第二批：鼓浪屿导游（玩法设计 2026-12-04，总策划派；B 模式，在场景里玩）----------
 // 资料：docs/外包/夜市导游实景/资料.md 第二部分（真实半日游路线、讲解词、游客常问，带出处），压成 v2/data/tour.json。
 // 玩法：三丘田码头员工位按 F 接团 → 5~8 个 Q 版游客跟着你（右下角举着小旗）→ 按路线走，下一个讲解点有光柱、小地图有编号点，
@@ -9,7 +9,7 @@ import {walkActor} from './shop_walk.js?v=993';
 // 路线：老街建筑线 9 个点 · 约 1.4 公里（Lv1 起）；全岛经典线 12 个点 · 约 3.5 公里（Lv3 起，接团时按 1 / 2 选）。
 // 钱：底薪（jobs.js）+ 每个讲解点 ¥(2 + 这一段直线距离 / 18) + 答对一题 ¥3 + 全程没人跟丢 ¥10（全岛线 ¥15）。
 //   估算：实际走的路约是直线的 1.3 倍，平均每秒 3.5 米（走跑结合、等人），每个点讲 7.5 秒。老街线约 10 分钟、约 ¥124（每分钟约 ¥12）；全岛线约 24 分钟、约 ¥260（每分钟约 ¥11）。
-import {makeToy} from './toy.js?v=993';
+import {makeToy} from './toy.js?v=994';
 
 export function makeTour(ctx) {
   const W = ctx.work; if (!W || !W.B) return null;
@@ -18,8 +18,8 @@ export function makeTour(ctx) {
   const Y = (x, z) => ctx.ground(x, z);
   const SHIRTS = ['#e0463c', '#3f7faf', '#f2c14e', '#5fbf7f', '#c86fb0', '#ef8c3a', '#6b6bd6', '#2fa39a'];
   let DATA = null, CH = null;
-  fetch('./data/tour.json?v=993').then(r => r.json()).then(d => {DATA = d;}).catch(e => console.warn('导游路线', e));
-  fetch('./data/content/chatter.json?v=993').then(r => r.json()).then(d => {CH = d;}).catch(() => {});
+  fetch('./data/tour.json?v=994').then(r => r.json()).then(d => {DATA = d;}).catch(e => console.warn('导游路线', e));
+  fetch('./data/content/chatter.json?v=994').then(r => r.json()).then(d => {CH = d;}).catch(() => {});
 
   // 头顶气泡（打工客人 / 路人闲聊同一套样式）
   function bubble() {const W_ = 384, H_ = 96, [cv, q] = ctx.cv(W_, H_), tex = ctx.ctex(cv, false), m = new THREE.SpriteMaterial({map: tex, transparent: true, depthTest: false}); m.userData.toy = true;

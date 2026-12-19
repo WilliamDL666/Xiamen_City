@@ -3,7 +3,7 @@
 // 每个人两份实例数据：aPhase 步子走到哪（0～2π，右脚跟落地是 0，按走过的路程累加）；aGait = (走动程度 0 站～1 走，负数是坐下的程度；半步长；样子号 + 份量 × 0.9；每人不同的种子)，穿长裙的样子号加 8
 // 样子：0 平常 1 老人 2 小孩 3 看手机 4 挎包 5 / 6 边走边跟左 / 右边的人说话 7 赶时间；夸张程度 uFar：中档、远档把摆手和抬脚放大一点
 // ?oldwalk 退回原来的直腿摆动
-import {sharedFaces} from './street_twin.js?v=993';
+import {sharedFaces} from './street_twin.js?v=994';
 const Q = new URLSearchParams(globalThis.location?.search);
 export const newWalk = sharedFaces && !['oldwalk', 'oldpeople', 'oldavatar'].some(k => Q.has(k));
 export const DUTY = .57, STYLE = {plain: 0, elder: 1, kid: 2, phone: 3, bag: 4, talkL: 5, talkR: 6, hurry: 7};

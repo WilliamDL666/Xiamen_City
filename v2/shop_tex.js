@@ -1,7 +1,7 @@
 // 店内图（assets/mall/shop_interiors.jpg，8192×4608，4×4 格 16 种店）四家商场共用一份，分块传进显卡（地编 2026-12-17，流畅度 3b；?oldshop 退回各载各的）
 // 原来世茂、万象城、SM 一期、二期各载一份，每份解开约 200 MB；走近门口那一帧当场解码加整张上传，一下卡半秒多。
 // 现在：先垫一张 1024×576 的小图；哪家的店第一次要画了，后台线程才去解码、切成 32 块，一帧传一块，传完再把材质换成大图。像素和原图一样。
-const BIG = '../assets/mall/shop_interiors.jpg?v=993', SMALL = '../assets/mall/shop_interiors_s.jpg?v=993', W = 8192, H = 4608, PW = 2048, PH = 576;
+const BIG = '../assets/mall/shop_interiors.jpg?v=994', SMALL = '../assets/mall/shop_interiors_s.jpg?v=994', W = 8192, H = 4608, PW = 2048, PH = 576;
 const CODE = `let full = null; onmessage = async e => {try {
   if (e.data.url) {const b = await (await fetch(e.data.url)).blob(); full = await createImageBitmap(b, {imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none'}); postMessage({w: full.width, h: full.height}); return;}
   const {x, y, w, h} = e.data, p = await createImageBitmap(full, x, y, w, h); postMessage({p, x, y}, [p]);

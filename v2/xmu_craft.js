@@ -1,5 +1,5 @@
-import {plazaTree} from './xmu_grounds.js?v=993';
-import {furongGarden} from './furong_garden.js?v=993';
+import {plazaTree} from './xmu_grounds.js?v=994';
+import {furongGarden} from './furong_garden.js?v=994';
 // 思明校区。建南楼群与上弦场实景 https://news.xmu.edu.cn/info/1811/481661.htm
 // 原模型的窗洞、梁柱和台基为基准。新增饰面、红木窗棂和石檐，不重叠原来的碰撞墙。
 const legacy=new URLSearchParams(location.search).has('oldxmudetail');

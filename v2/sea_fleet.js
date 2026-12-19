@@ -1,7 +1,7 @@
 // 海上世界 · 船艏朝局部 +Z，水线 y=0。泊位、购船和体验共享几何。
-import {fitout} from './arcade_kit.js?v=993';
-import {kitchen} from './retail_food.js?v=993';
-import {teak,hull,fittings,cabinObstacles} from './wuyuan_yacht.js?v=993';
+import {fitout} from './arcade_kit.js?v=994';
+import {kitchen} from './retail_food.js?v=994';
+import {teak,hull,fittings,cabinObstacles} from './wuyuan_yacht.js?v=994';
 const white='#fff9ec',dark='#14334b',steel='#9ebcce',teal='#00a9ad',wood='#cb8953',gold='#ffb247',red='#ff5538';
 const cache=new WeakMap();
 const sides=[-1,1];

@@ -1,6 +1,6 @@
 // 在实际场地上加比赛层。几何、画布、球员和篮网仅在比赛期间存在。
-import { makeToy } from './toy.js?v=993';
-import { figureMaterial } from './street_twin.js?v=993';
+import { makeToy } from './toy.js?v=994';
+import { figureMaterial } from './street_twin.js?v=994';
 const { PI, sin, cos, hypot, min, max } = Math;
 export function stage(ctx, h, game, badminton = false) {
   const { THREE: T, camera, scene } = ctx,

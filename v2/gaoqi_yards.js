@@ -1,9 +1,9 @@
 // 岛北航空工业与港区仓储，位置取本版工业楼基长边卷帘门，见 tools/v2/gaoqi_yards.py。
-import {fitout} from './arcade_kit.js?v=993';
+import {fitout} from './arcade_kit.js?v=994';
 
 export async function yardKit(ctx,{b}){
   if(!b.length)return;
-  const res=await fetch('data/gaoqi_yards.json?v=993');
+  const res=await fetch('data/gaoqi_yards.json?v=994');
   if(!res.ok)throw new Error('装卸作业区数据不可用 '+res.status);
   const rows=await res.json(),cells=new Map(),step=310;
   for(const [i,[x,z,a]] of rows.entries()){

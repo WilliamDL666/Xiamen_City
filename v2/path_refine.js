@@ -3,9 +3,9 @@
 //   street：车道沥青 → 路缘石 → 设施带（绿带、树、灯、街具）→ 人行道加盲道 → 绿篱 / 楼前铺装 → 草；中间有分隔带就种三角梅
 //   sea：海堤压顶和栏杆 → 5 米石板带 → 绿带 → 步道（路缘石、大板）→ 草、树
 // 只换样子和地面高度：车道、车流、导航、楼和护栏的挡人位置不动。两头 3 米处横一条石条收口，外面是旧路。?oldpath 看原来的
-import * as PK from './path_kit.js?v=993';
-import {paintLevel} from './anime.js?v=993';
-import {groundFill} from './ground_fill.js?v=993';
+import * as PK from './path_kit.js?v=994';
+import {paintLevel} from './anime.js?v=994';
+import {groundFill} from './ground_fill.js?v=994';
 const FADE = 6, WALK_W = 4, FLAT = 6.3, SLOPE = .75;   // 人行道 4 米 + 绿篱 1.3 米 + 1 米过渡是平的，再往外山坡按 37° 草坡起
 const rng = s => () => (s = s * 16807 % 2147483647) / 2147483647, {min, max, abs, floor, round, sin, cos, hypot, PI} = Math;
 const mark = (P, a = 1, b = 1) => {const U = P[P.length - 1].u; for (const p of P) p.f = min(1, a ? p.u / FADE : 1, b ? (U - p.u) / FADE : 1); return P;};   // 两头收口；全城那批切成段的，段和段接着的那头不收
@@ -183,7 +183,7 @@ export const build = (E, L) => (L.type === 'sea' ? buildSea : buildStreet)(E, L)
 
 // ---------- 接进游戏：main.js 在建城之前调 install，各模块只问 ctx 上这几个口 ----------
 export async function install(ctx, GF) {
-  if (/[?&]oldpath\b/.test(location.search)) return null; const data = await fetch('data/refine_paths.json?v=993').then(r => r.ok ? r.json() : null).catch(() => null); if (!data) return null; ctx.gnd = await groundFill(ctx);
+  if (/[?&]oldpath\b/.test(location.search)) return null; const data = await fetch('data/refine_paths.json?v=994').then(r => r.ok ? r.json() : null).catch(() => null); if (!data) return null; ctx.gnd = await groundFill(ctx);
   const {THREE, scene, ground} = ctx, raw = (x, z) => ground(x, z), LS = data.map(D => layout(D, raw)), inB = (b, x, z) => x > b[0] && z > b[1] && x < b[2] && z < b[3], any = f => (x, z, a) => {for (const L of LS) if (inB(L.box, x, z) && f(L, x, z, a)) return true; return false;};
   const K = {on: {value: 1}, way: {value: 0}, win: {value: new THREE.Vector3(0, 0, 1)}, tex: {value: null}, hw: {value: 2.6}, area: {value: Array.from({length: 4}, (_, i) => new THREE.Vector3(...(LS[i]?.mid || [1e7, 1e7, 1]))) }}, h0 = (x, z) => {const f = GF.f; GF.f = null; const h = ground(x, z); GF.f = f; return h;};
   GF.f = (x, z, h) => {for (const L of LS) if (inB(L.box, x, z)) h = L.flat(x, z, h); return h;};
@@ -294,7 +294,7 @@ function stream(ctx, E) {
     const ms = performance.now() - t0; prof.ms = prof.ms * .95 + ms * .05; prof.sum = (prof.sum || 0) + ms; prof.max = max(prof.max * .995, ms); prof.steps += n; prof.jobs = jobs.length;};
   const tick = () => {const c = ctx.camera.position, x = c.x, z = c.z, lift = max(0, c.y - 60) * .5;
     for (const [k, t] of tiles) {const d = dist(t.b, x, z);
-      if (!t.st && d < RB + 150 && inflight < 3) {t.st = 1; inflight++; fetch(`data/refine/${k}.json?v=993`).then(r => r.ok ? r.json() : []).catch(() => []).then(l => {inflight--; t.st = 2; t.pcs = l.map(D => addPiece(D, t)).filter(Boolean);});}
+      if (!t.st && d < RB + 150 && inflight < 3) {t.st = 1; inflight++; fetch(`data/refine/${k}.json?v=994`).then(r => r.ok ? r.json() : []).catch(() => []).then(l => {inflight--; t.st = 2; t.pcs = l.map(D => addPiece(D, t)).filter(Boolean);});}
       else if (t.st === 2 && d > RB + 450) {for (const pc of t.pcs) {if (pc.lv === 2) unbuild(pc); if (pc.lv) close(pc); pc.gone = true; pc.want = 0;} t.st = 0; t.pcs = null;}}
     for (let i = live.length - 1; i >= 0; i--) if (live[i].gone) live.splice(i, 1);
     for (const pc of live) {if (pc.dead) continue; const d = dist(pc.b, x, z) + lift, w = d < RC ? 2 : d < RB ? 1 : 0; pc.d = d;
@@ -307,13 +307,13 @@ function stream(ctx, E) {
     if (benchQ.length && ctx.streetCrowd) {for (const b of benchQ) ctx.streetCrowd.bench(...b); benchQ = [];}
     prof.km = live.reduce((a, pc) => a + (pc.lv === 2 ? (pc.D.line || pc.D.path)?.length || 0 : 0), 0) * 2 / 1000;};
   (async () => {
-    const [idx, lanes] = await Promise.all(['data/refine/index.json', 'data/refine_lanes.json'].map(u => fetch(u + '?v=993').then(r => r.ok ? r.json() : null).catch(() => null)));
-    if (lanes?.length) {LMOD = await import('./path_refine_lanes.js?v=993').catch(e => {console.warn('新路铺全城：path_refine_lanes.js', e); return null;}); for (const D of lanes) addPiece(D, null);}
+    const [idx, lanes] = await Promise.all(['data/refine/index.json', 'data/refine_lanes.json'].map(u => fetch(u + '?v=994').then(r => r.ok ? r.json() : null).catch(() => null)));
+    if (lanes?.length) {LMOD = await import('./path_refine_lanes.js?v=994').catch(e => {console.warn('新路铺全城：path_refine_lanes.js', e); return null;}); for (const D of lanes) addPiece(D, null);}
     for (const [k, v] of Object.entries(idx?.tiles || {})) tiles.set(k, {b: v.slice(1), st: 0, pcs: null});
     S.index = idx;
     (ctx.onFrame ||= []).push(dt => {prof.fr = (prof.fr || 0) + 1; acc -= dt || .016; if (acc <= 0) {acc = .25; tick();} if (jobs.length || dirty.length || later.length) work();});
   })();
   // 路人的线路：refine_auto.mjs 量好的挪法（离路缘 1.5～2.75 米的点挪到 2.72 米）
-  if (ctx.streetData) {const pp = fetch('data/refine/peds.json?v=993').then(r => r.ok ? r.json() : null).catch(() => null);
+  if (ctx.streetData) {const pp = fetch('data/refine/peds.json?v=994').then(r => r.ok ? r.json() : null).catch(() => null);
     ctx.streetData = ctx.streetData.then(async d => {const P = await pp; if (P && d?.peds) for (const [i, l] of Object.entries(P)) {const ped = d.peds[i]; if (ped) for (const [k, dx, dz] of l) {const p = ped.p[k]; if (p) {p[0] += dx; p[1] += dz;}}} return d;});}
 }

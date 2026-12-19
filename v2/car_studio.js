@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {vehicleFinish} from './vehicle_finish.js?v=993';
+import {vehicleFinish} from './vehicle_finish.js?v=994';
 // 鹭江日落车坊。远景和地坪用程序画布烘成一张背景，车模跟随拖拽转动。
 function hangar(){
   const c=document.createElement('canvas');c.width=1536;c.height=1040;

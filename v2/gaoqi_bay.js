@@ -1,7 +1,7 @@
 // 五缘湾 · 泊位沿实测的浮桥线放置。木栈道和游艇共用分段距离判定。
-import {kitchen} from './retail_food.js?v=993';
+import {kitchen} from './retail_food.js?v=994';
 
-import {marina,teak,flooring} from './wuyuan_yacht.js?v=993';
+import {marina,teak,flooring} from './wuyuan_yacht.js?v=994';
 
 export function buildBay(ctx,north){
   north.labels=[[3756,-10387,'高崎机场 · T3',178],[5382,-11452,'高崎机场 · T4',178],

@@ -1,4 +1,4 @@
-import {invincible} from './protection.js?v=993';
+import {invincible} from './protection.js?v=994';
 // 单机游戏内虚构的科室、项目和费用，不作医疗指引。按实际执行的项目结算。
 const key='xm.zs.care1';
 const services={

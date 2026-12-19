@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f3f6f5">
+<title>厦门建筑图鉴 · 性能报告</title>
+<style>
+:root {--ink:#173b47;--muted:#527078;--teal:#006f68;--line:#d1dfde;--paper:#f3f6f5;--warn:#9f3c18;--tint:#ffede0}
+* {box-sizing:border-box}
+body {margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 "PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+.wrap {width:min(94%,1180px);margin:auto;padding-bottom:36px}
+header,.brand,.top,.links,.bottom,.split,.stat>div,.countRow,.notice {display:flex;align-items:center;gap:12px}
+header,.top,.bottom,.stat>div,.countRow {justify-content:space-between}
+header {padding:15px 0;border-bottom:1px solid var(--line)}
+h1,h2,h3,p {margin:0}
+h1 {font-size:22px;font-weight:740;letter-spacing:.04em}
+.brand span {padding-left:14px;border-left:1px solid #b9cfcc;color:var(--muted);font-size:14px}
+.emblem {color:var(--teal);width:47px;height:40px;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;fill:none}
+a {text-decoration:none;color:var(--teal)}
+a:hover {text-decoration:underline;text-underline-offset:4px}
+a:focus-visible,button:focus-visible,input:focus-visible,.scroller:focus-visible {outline:3px solid #109191;outline-offset:2px}
+.links {gap:22px;white-space:nowrap;font-size:14px;font-weight:550}
+button {font:inherit;cursor:pointer;padding:5px 13px;border:1px solid #b6cecd;background:white;color:var(--teal);border-radius:8px}
+[hidden] {display:none!important}
+.notice {margin-top:20px;flex-wrap:wrap;justify-content:center;color:var(--muted)}
+.top {align-items:baseline;flex-wrap:wrap;margin:23px 0 10px}
+h2 {font-size:21px}
+h3 {font-size:16px}
+p,.bottom {font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+#notes {margin:.55em 0 .15em;white-space:pre-wrap}
+.split {gap:6px;flex-wrap:wrap}
+.stats {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0 9px}
+.stat,.box,.scroller {background:white;border:1px solid var(--line);border-radius:12px}
+.stat {padding:15px 19px}
+.stat p {font-size:13px}
+.stat strong {display:block;margin:4px 0;font:650 clamp(22px,2.4vw,30px)/1.5 system-ui;color:var(--teal)}
+.stat strong small {font-size:15px}
+.stat .flag,td.flag {color:var(--warn)}
+td.flag {background:var(--tint)}
+td.delta {font-weight:650}
+.badge {display:inline-block;border-radius:6px;font-size:12px;padding:2px 8px;background:#e3f2ed;color:var(--teal);white-space:nowrap}
+.badge.flag {background:var(--tint);color:var(--warn)}
+.badge.unknown {color:var(--muted);background:var(--paper)}
+.summary {display:flex;gap:8px;flex-wrap:wrap;align-items:center;color:var(--ink)}
+.scroller {overflow:auto}
+table {width:100%;border-spacing:0;white-space:nowrap;font-size:14px;text-align:right}
+th,td {padding:8px 12px;border-bottom:1px solid #e3eceb}
+th {font-weight:560}
+thead th {background:#e9f0ef;font-size:13px}
+thead tr:first-child th {text-align:center;background:var(--ink);color:white;border-color:transparent}
+tbody tr:last-child>* {border-bottom:0}
+tbody tr:hover {background:#f1f8f6}
+tbody th,thead th:first-child[rowspan] {position:sticky;left:0;z-index:1;text-align:left}
+tbody th {background:white}
+td:nth-child(3n+2),thead tr:first-child th+th,thead tr:nth-child(2) th:nth-child(3n+1) {border-left:1px solid var(--line)}
+tbody tr:first-child th {border-top-left-radius:0}
+label {cursor:pointer;font-size:14px;color:var(--muted)}
+input[type=checkbox] {width:16px;height:16px;accent-color:var(--teal);vertical-align:middle}
+#empty {padding:14px;text-align:center}
+.hint {font-size:13px;margin-top:7px}
+.counts {margin-top:11px;display:grid;grid-template-columns:1fr 1fr;gap:6px 32px;padding:17px 22px}
+.countRow {font-size:14px;padding:4px 0}
+.countRow span {flex:0 0 80px}
+.countRow b {flex:0 0 60px;text-align:right;font-weight:600}
+.track {height:7px;border-radius:6px;flex:1;background:#e9f1ef;overflow:hidden}
+.track i {display:block;height:100%;border-radius:6px;background:#4a928b}
+.bottom {margin-top:24px;border-top:1px solid var(--line);padding-top:15px;flex-wrap:wrap;font-size:13px}
+.bottom a {font-weight:600}
+@media(max-width:800px){
+  .brand span {display:none}
+  .stats {gap:8px}
+  .stat {padding:12px}
+  .stat>div {display:block}
+  .counts {grid-template-columns:1fr}
+  .top {gap:6px}
+}
+@media(max-width:570px){
+  header,.brand,.links {gap:7px}
+  .emblem {width:28px;height:32px}
+  h1 {font-size:17px}
+  h2 {font-size:18px}
+  .links {font-size:13px}
+  .links a:last-child {display:none}
+  .stats {grid-template-columns:1fr;margin-top:9px}
+  .stat {display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:center}
+  .stat>div {display:flex;justify-content:flex-start;gap:8px}
+  .stat p {grid-column:1;grid-row:2;font-size:12px}
+  .stat strong {grid-column:2;grid-row:1/3;text-align:right;font-size:20px;margin:0}
+  .stat strong small {font-size:12px}
+  .counts {padding:12px}
+  table {font-size:13px}
+  th,td {padding:7px}
+  .top {margin-top:17px}
+}
+@media print{
+  .wrap {width:100%}
+  .scroller {overflow:visible}
+  th,td {padding:4px;font-size:10pt}
+  thead tr:first-child th {color:var(--ink)}
+  .links,label,.bottom {display:none}
+  .stats,.counts {break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand">
+    <svg class="emblem" viewBox="0 0 48 40" aria-hidden="true">
+      <circle cx="33" cy="9" r="5" stroke="none" fill="#f79556"/>
+      <path d="M4 28v-8l6-5 6 5v8M16 20Q22 12 24 3q5 11 4 25m0-7 7-6 5 6v7M4 29q5-3 10 0t10 0 10 0 10 0M4 35q5-3 10 0t10 0 10 0 10 0" stroke-width="2.6"/>
+    </svg>
+    <h1>厦门建筑图鉴</h1><span>性能报告</span>
+  </div>
+  <div class="links">
+    <a href="./index.html">← 返回实机对比</a>
+    <a href="../../建筑分类/第二批/index.html">模型总览 ↗</a>
+  </div>
+</header>
+<div class="notice" role="status" id="notice">
+  <span id="message">读取测量记录中…</span>
+  <button id="retry" hidden>重新读取</button>
+  <input id="local" type="file" accept=".json,application/json" aria-label="选择本地 audit.json" hidden>
+</div>
+<main hidden>
+  <section>
+    <div class="top"><h2>建筑换模性能报告</h2><p id="gpu"></p></div>
+    <p id="notes"></p>
+    <div id="stats" class="stats"></div>
+    <p id="summary" class="summary"></p>
+    <p class="hint">每个机位用新版数值减去旧版数值，再取各机位差值的中位数。负值代表用时、绘制次数或内存占用下降。</p>
+    <p class="hint">内存指标仅包括 JavaScript 堆。未测浏览器进程总内存与显存，无法据此判定整体内存是否达标。</p>
+  </section>
+  <section>
+    <div class="top">
+      <h2>逐机位实测</h2>
+      <div class="split">
+        <label><input id="showFlags" type="checkbox"> 仅看超限机位</label>
+        <a href="./audit.json" download>下载原始数据 ↓</a>
+      </div>
+    </div>
+    <div class="scroller" tabindex="0" role="region" aria-label="机位新旧数值，可左右滚动">
+      <table aria-label="建筑换模性能明细">
+        <thead>
+          <tr><th rowspan="2" scope="col">建筑分类</th><th colspan="3" scope="colgroup">帧时间（ms）</th><th colspan="3" scope="colgroup">绘制次数（次）</th><th colspan="3" scope="colgroup">JS 堆（MiB）</th></tr>
+          <tr><th scope="col">旧版</th><th scope="col">新版</th><th scope="col">变化</th><th scope="col">旧版</th><th scope="col">新版</th><th scope="col">变化</th><th scope="col">旧版</th><th scope="col">新版</th><th scope="col">变化</th></tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p id="empty" hidden>没有测得超限的机位。</p>
+    </div>
+    <p class="hint">点击分类查看对应实机画面。暖色单元格标出超过增量上限的样本。缺失值以“—”显示，不参与该指标统计。</p>
+  </section>
+  <section>
+    <div class="top"><h2>模型静态预选</h2><p id="total"></p></div>
+    <p>按建筑轮廓、尺度和坡度筛选的候选数量。此处尚未排除地标覆盖和运行时隐藏的楼栋，实际显示数量会随位置变化。</p>
+    <div class="counts box" id="counts"></div>
+    <p id="bytes" class="hint"></p>
+  </section>
+</main>
+<div class="bottom"><a href="./index.html">← 返回实机对比</a><a href="../../建筑分类/第二批/index.html">第二批模型总览 ↗</a></div>
+</div>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const names = new Map(Object.entries({
+  factory:'工业园区', village:'城中村', oldres:'老旧小区', res:'普通住宅',
+  better:'改善型住宅', lux:'豪华小区', seaview:'海景大平层', villa:'别墅区',
+  office:'写字楼', mall:'大型商场', market:'社区超市'
+}));
+const limits = [
+  {key:'ms',name:'帧时间',unit:'ms',max:1.5},
+  {key:'calls',name:'绘制次数',unit:'次',max:40},
+  {key:'heap',name:'JS 堆',unit:'MiB',max:80}
+];
+
+function add(parent,tag,text='',className='') {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  if (className) el.className = className;
+  parent.append(el);
+  return el;
+}
+function median(values) {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a,b) => a-b);
+  const i = Math.floor(sorted.length/2);
+  return sorted.length%2 ? sorted[i] : (sorted[i-1]+sorted[i])/2;
+}
+function number(n,sign=false) {
+  if (!Number.isFinite(n)) return '—';
+  const value = n.toLocaleString('zh-CN',{maximumFractionDigits:3});
+  return sign && n>0 ? '+'+value : value;
+}
+function tooMuch(value,limit) {
+  return Number.isFinite(value) && value-limit > 1e-9;
+}
+function filterRows() {
+  const only = $('#showFlags').checked;
+  let visible = 0;
+  for (const tr of $('#rows').rows) {
+    tr.hidden = only && tr.dataset.excess!=='true';
+    if (!tr.hidden) visible++;
+  }
+  $('#empty').hidden = visible>0;
+}
+
+function render(data) {
+  if (!Array.isArray(data?.samples) || !data.samples.every(s=>s && typeof s.kind==='string')) {
+    throw new Error('invalid samples');
+  }
+  const samples = data.samples;
+  const results = new Map(limits.map(m => [m.key,[]]));
+  $('#gpu').textContent = data.gpu || '显卡型号未记录';
+  $('#notes').textContent = data.notes || '';
+  for (const id of ['stats','summary','rows','counts']) $('#'+id).replaceChildren();
+  let exceeded = 0, incomplete = 0;
+  for (const s of samples) {
+    const tr = add($('#rows'),'tr');
+    const th = add(tr,'th');
+    th.scope = 'row';
+    const title = names.get(s.kind) || s.kind;
+    if (names.has(s.kind)) {
+      const link = add(th,'a',title);
+      link.href = './index.html#'+s.kind+'/day';
+      link.title = '查看'+title+'实机对比';
+    } else th.textContent = title;
+    let bad = false, missing = false;
+    for (const metric of limits) {
+      const a = s.old?.[metric.key], b = s.new?.[metric.key];
+      const valid = Number.isFinite(a) && Number.isFinite(b);
+      const diff = valid ? b-a : null;
+      if (valid) results.get(metric.key).push(diff);
+      else missing = true;
+      const over = tooMuch(diff,metric.max);
+      bad ||= over;
+      for (const v of [a,b]) {
+        const cell = add(tr,'td',number(v));
+        if (Number.isFinite(v)) cell.title = String(v);
+      }
+      const delta = add(tr,'td',number(diff,true),over?'delta flag':'delta');
+      delta.title = !valid ? '缺少测量值' : (over?'超限，':'')+'增量上限 +'+metric.max+' '+metric.unit;
+      if (over) delta.setAttribute('aria-label',metric.name+'增加 '+number(diff)+' '+metric.unit+'，超限');
+    }
+    if (bad) exceeded++;
+    if (missing) incomplete++;
+    tr.dataset.excess = String(bad);
+  }
+  for (const metric of limits) {
+    const values = results.get(metric.key);
+    const diff = median(values);
+    const over = tooMuch(diff,metric.max);
+    const count = values.filter(n=>tooMuch(n,metric.max)).length;
+    const card = add($('#stats'),'article','','stat');
+    const title = add(card,'div');
+    add(title,'h3',metric.name);
+    const status = diff===null ? '未测' : over ? '中位数超限' : '中位数在限内';
+    add(title,'span',status,'badge'+(diff===null?' unknown':over?' flag':''));
+    const value = add(card,'strong',number(diff,true),over?'flag':'');
+    add(value,'small',' '+metric.unit);
+    add(card,'p','上限 +'+metric.max+' '+metric.unit+' · '+count+' / '+values.length+' 处超限');
+  }
+  const summary = $('#summary');
+  if (!samples.length) {
+    add(summary,'span','暂无机位数据','badge unknown');
+  } else {
+    add(summary,'span','共测 '+samples.length+' 个机位');
+    add(summary,'span',exceeded+' 个机位有指标超限','badge'+(exceeded?' flag':''));
+    if (incomplete) add(summary,'span',incomplete+' 个机位数据不完整','badge unknown');
+  }
+  $('#showFlags').checked = false;
+  $('#showFlags').disabled = !samples.length;
+  $('#empty').textContent = samples.length ? '没有测得超限的机位。' : '暂无测量记录。';
+  filterRows();
+  const entries = Object.entries(data.counts || {})
+    .filter(([,count]) => Number.isInteger(count) && count>=0)
+    .sort((a,b) => b[1]-a[1]);
+  const total = entries.reduce((sum,[,n]) => sum+n,0);
+  $('#total').textContent = entries.length ? '候选合计 '+number(total)+' 栋' : '未提供预选数据';
+  $('#counts').hidden = entries.length===0;
+  const max = entries[0]?.[1] || 1;
+  for (const [key,count] of entries) {
+    const row = add($('#counts'),'div','','countRow');
+    add(row,'span',names.get(key) || key);
+    const track = add(row,'div','','track');
+    const bar = add(track,'i');
+    bar.style.width = count/max*100+'%';
+    if (count) bar.style.minWidth = '1px';
+    add(row,'b',number(count));
+  }
+  $('#bytes').textContent = Number.isFinite(data.bytes)
+    ? '模型几何数据解包后合计 '+number(data.bytes/1048576)+' MiB（'+number(data.bytes)+' 字节）。此项单独统计，不能与 JS 堆差值直接相加。'
+    : '未提供解包后的模型几何数据量。';
+  $('#notice').hidden = true;
+  $('main').hidden = false;
+}
+
+async function load(file) {
+  $('#notice').hidden = false;
+  $('#message').textContent = '读取测量记录中…';
+  $('#retry').hidden = $('#local').hidden = true;
+  try {
+    if (file) render(JSON.parse(await file.text()));
+    else if(location.protocol==='file:') render({"gpu":"NVIDIA GeForce GTX 1050 Ti · 1440 × 810","bytes":27251972,"counts":{"oldres":3884,"res":1107,"better":347,"lux":203,"seaview":38,"villa":97,"village":4271,"office":106,"mall":4,"market":37,"factory":52},"samples":[{"kind":"mall","old":{"ms":8.7,"calls":432,"heap":2638.1,"tris":1959044,"stats":{"inst":58,"tris":101458,"active":13},"loaded":222},"new":{"ms":9.5,"calls":426,"heap":2659.8,"tris":1968034,"stats":{"inst":37,"tris":79429,"active":13},"loaded":228}},{"kind":"market","old":{"ms":9.6,"calls":399,"heap":2719.1,"tris":1870500,"stats":{"inst":119,"tris":287262,"active":13},"loaded":289},"new":{"ms":9.1,"calls":381,"heap":2741.8,"tris":1796030,"stats":{"inst":75,"tris":155246,"active":13},"loaded":295}},{"kind":"factory","old":{"ms":5.7,"calls":190,"heap":2484.6,"tris":902229,"stats":{"inst":43,"tris":105577,"active":13},"loaded":165},"new":{"ms":6.9,"calls":185,"heap":2517.3,"tris":922381,"stats":{"inst":13,"tris":44834,"active":13},"loaded":168}},{"kind":"village","old":{"ms":11.9,"calls":736,"heap":2721.5,"tris":2541774,"stats":{"inst":205,"tris":360915,"active":12},"loaded":393},"new":{"ms":12.5,"calls":716,"heap":2741.2,"tris":2383782,"stats":{"inst":128,"tris":180058,"active":12},"loaded":399}},{"kind":"oldres","old":{"ms":9.8,"calls":560,"heap":2602.1,"tris":1808902,"stats":{"inst":8,"tris":19745,"active":13},"loaded":423},"new":{"ms":9.7,"calls":560,"heap":2629.9,"tris":1796250,"stats":{"inst":9,"tris":19350,"active":13},"loaded":429}},{"kind":"res","old":{"ms":10.5,"calls":517,"heap":2685.3,"tris":2034469,"stats":{"inst":126,"tris":284753,"active":13},"loaded":451},"new":{"ms":10.5,"calls":502,"heap":2709.7,"tris":1930513,"stats":{"inst":68,"tris":121776,"active":13},"loaded":457}},{"kind":"better","old":{"ms":10.6,"calls":654,"heap":2678.1,"tris":3157038,"stats":{"inst":326,"tris":624827,"active":15},"loaded":197},"new":{"ms":11,"calls":623,"heap":2708,"tris":2805874,"stats":{"inst":208,"tris":238056,"active":15},"loaded":203}},{"kind":"lux","old":{"ms":9,"calls":334,"heap":2708.7,"tris":1902960,"stats":{"inst":138,"tris":361295,"active":14},"loaded":323},"new":{"ms":9,"calls":289,"heap":2727.8,"tris":1785343,"stats":{"inst":87,"tris":205853,"active":14},"loaded":329}},{"kind":"seaview","old":{"ms":14.4,"calls":1023,"heap":2732.4,"tris":3148790,"stats":{"inst":278,"tris":448341,"active":12},"loaded":481},"new":{"ms":14.2,"calls":1010,"heap":2753.9,"tris":2974867,"stats":{"inst":239,"tris":172259,"active":12},"loaded":481}},{"kind":"villa","old":{"ms":12.2,"calls":1441,"heap":2709.5,"tris":2029216,"stats":{"inst":177,"tris":357343,"active":12},"loaded":255},"new":{"ms":13.4,"calls":1412,"heap":2725.6,"tris":1938406,"stats":{"inst":126,"tris":235253,"active":12},"loaded":261}},{"kind":"office","old":{"ms":9.8,"calls":761,"heap":2668.7,"tris":1981713,"stats":{"inst":103,"tris":212012,"active":15},"loaded":356},"new":{"ms":10.6,"calls":745,"heap":2687.5,"tris":1976831,"stats":{"inst":61,"tris":157925,"active":15},"loaded":362}}],"notes":"同一测试页切换新旧版，每类取一个白天机位。预热 18 帧后固定镜头，逐帧同步 GPU，取 95 帧渲染耗时中位数。JS 堆在回收后读取。后台分块加载数量有小幅差异。五层商场加拍一组，仅作画面对比。别墅与海景机位新旧两版均高于全场景 1,000 次绘制目标，新版分别减少 29 和 13 次。"});
+    else {
+      const response = await fetch('./audit.json',{cache:'no-store'});
+      if (!response.ok) throw new Error('unavailable');
+      render(await response.json());
+    }
+  } catch {
+    $('main').hidden = true;
+    $('#message').textContent = '暂时无法读取测量记录。可重试或选择本目录的 audit.json。';
+    $('#retry').hidden = $('#local').hidden = false;
+  }
+}
+$('#local').onchange = e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (file) load(file);
+};
+$('#showFlags').onchange = filterRows;
+$('#retry').onclick = () => load();
+load();
+</script>
+</body>
+</html>

@@ -2,8 +2,8 @@
 // https://www.hxnews.com/news/fj/mn/xm/202408/29/2173558.shtml
 // https://www.thepaper.cn/newsDetail_forward_31552793
 // https://www.xiamenairport.com.cn/lkzn/fwss-hjs.aspx
-import {deck} from './airport_departures.js?v=993';
-import {fitout} from './arcade_kit.js?v=993';
+import {deck} from './airport_departures.js?v=994';
+import {fitout} from './arcade_kit.js?v=994';
 export const wings={
   T3:[[-408,-114,234,259,11],[70,406,233,259,11]],
   T4:[[-36,84,232,340,16],[196,362,228,340,16],[-22,33,-91,232,13]]

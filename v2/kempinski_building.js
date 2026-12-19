@@ -1,6 +1,6 @@
 // 厦门源昌凯宾斯基。保留湖滨中路原址与朝向，裙楼正面朝本地 +z。
 // 公开资料 https://www.kempinski.com/cn/hotel-xiamen/overview/hotel-information/our-hotel
-import {fitout} from './arcade_kit.js?v=993';
+import {fitout} from './arcade_kit.js?v=994';
 
 const tau=Math.PI*2, bone='#f9e5bb',stone='#d3ac7b',gold='#c38a3c',blue='#17364b',glass='#527d90',dark='#523121';
 export function hotelShell(T,root){

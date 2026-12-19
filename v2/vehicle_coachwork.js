@@ -1,7 +1,7 @@
 // 玩家车在车库、驾驶、竞速和车梯共用同一份外形。沿原模型局部坐标建曲面，+Z 车头。
 // 图样参照 Aventador LP 700-4、Mercedes-Maybach S 级 Z223。保留原车门及驾驶舱节点。
 import * as T from 'three';
-import {illustrated} from './vehicle_ink.js?v=993';
+import {illustrated} from './vehicle_ink.js?v=994';
 
 const TAU=Math.PI*2;
 const mix=(p,q,t)=>p.map((v,i)=>v+(q[i]-v)*t);

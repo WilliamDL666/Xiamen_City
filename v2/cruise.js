@@ -1,16 +1,16 @@
-import {audioOut} from './sound_desk.js?v=993';
+import {audioOut} from './sound_desk.js?v=994';
 // ---------- 厦门国际邮轮中心（东渡，OSM 160424437「东渡码头」+ 1498777417 登船廊道）----------
 // 新航站楼：临街落客、白色横带和蓝绿玻璃体块，贴合游戏原占地。
-import {makeTerminalSkin} from './cruise_terminal.js?v=993';
-import {bounce} from './arcade_kit.js?v=993';
+import {makeTerminalSkin} from './cruise_terminal.js?v=994';
+import {bounce} from './arcade_kit.js?v=994';
 //   · 候船厅：白色格栅吊顶、方灯，一排排蓝色候船椅，值机柜台、安检；南头接二层玻璃登船廊道，廊桥搭到邮轮上
 // 游戏玩法：进门 → 值机（拿登船牌）→ 安检 → 南头登船口按 F 上邮轮顶层甲板；甲板上能拉汽笛、躺躺椅、下船。
 // 坐标：x 东、z 南；航站楼自己的坐标 s 沿长边（朝南为正）、t 横向（朝海为正）。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeFolk} from './toyfolk.js?v=993';
-import {CRUISE_ART} from './ui_art.js?v=993';
-import {ROUTES as LOCAL_ROUTES, hhmm} from './cruise_routes.js?v=993';
+import {makeFolk} from './toyfolk.js?v=994';
+import {CRUISE_ART} from './ui_art.js?v=994';
+import {ROUTES as LOCAL_ROUTES, hhmm} from './cruise_routes.js?v=994';
 
 export function makeCruiseTerminal(ctx, S, ship) {
   const {THREE, scene} = ctx;
@@ -245,8 +245,8 @@ export function makeCruiseTerminal(ctx, S, ship) {
   // 生图建模 12-03：换成 Blender 建的「鼓浪屿号」（cruise_ship.js：船身、10 层上层建筑、丽都甲板 44 米和这里 DECK 同高、能走的甲板和楼梯）；
   //   下面这层旧的程序甲板（玻璃栏杆、躺椅、泳池、汽笛台）只在网址带 ?oldship 时才建；登船 toDeck、下船、汽笛、泳池、躺椅这些交互（DIA）照旧
   const OLDSHIP = /oldship/.test(location.search);
-  if (ship && !OLDSHIP) import('./cruise_ship.js?v=993').then(m => {ctx.cruiseShip = m.makeCruiseShip(ctx, ship);}).catch(e => console.error('邮轮（新）', e));
-  if (ship && !OLDSHIP && !/nocruiseride/.test(location.search)) import('./cruise_ride.js?v=993').then(m => m.makeCruiseRide(ctx)).catch(e => console.error('坐邮轮', e));   // 玩法设计 12-03：买票、开船环鼓浪屿 / 鹭江夜游、广播、船上玩的（cruise_ride.js）
+  if (ship && !OLDSHIP) import('./cruise_ship.js?v=994').then(m => {ctx.cruiseShip = m.makeCruiseShip(ctx, ship);}).catch(e => console.error('邮轮（新）', e));
+  if (ship && !OLDSHIP && !/nocruiseride/.test(location.search)) import('./cruise_ride.js?v=994').then(m => m.makeCruiseRide(ctx)).catch(e => console.error('坐邮轮', e));   // 玩法设计 12-03：买票、开船环鼓浪屿 / 鹭江夜游、广播、船上玩的（cruise_ride.js）
   if (ship && OLDSHIP) {
     ctx.surfaces.push((x, z, yNow) => {if (yNow < DECK - 6) return null; const [a, b] = toShip(x, z); return a > dA0 && a < dA1 && Math.abs(b) < dB ? DECK : null;});
     (ctx.freeZones = ctx.freeZones || []).push((x, z, y) => {if (y < DECK - 6) return false; const [a, b] = toShip(x, z); return a > dA0 - 2 && a < dA1 + 2 && Math.abs(b) < dB + 2;});

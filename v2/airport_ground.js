@@ -1,11 +1,11 @@
-import {airfieldSurface,airfieldMarkings} from './airport_paving.js?v=993';
-import {wings} from './airport_wings.js?v=993';
+import {airfieldSurface,airfieldMarkings} from './airport_paving.js?v=994';
+import {wings} from './airport_wings.js?v=994';
 // 厦门高崎飞行区。官方口径为 3400 米跑道、两条平行滑行道。
 // https://www.xiamenairport.com.cn/gywm/gywm.aspx
 // OSM 跑道中心线比公布长度多约 58 米，完整保留轴线两端铺面，白色门槛线之间用公布长度。
-import {airportPlaza} from './airport_plaza.js?v=993';
-import {fitout} from './arcade_kit.js?v=993';
-import {aprons,taxiways,hangars} from './airport_layout.js?v=993';
+import {airportPlaza} from './airport_plaza.js?v=994';
+import {fitout} from './arcade_kit.js?v=994';
+import {aprons,taxiways,hangars} from './airport_layout.js?v=994';
 
 export function makeAirfield(ctx,AR,y0,hub){
   const T=ctx.THREE,{O,n}=AR.frame,root=new T.Group(),RW={r0:-1700,r1:1700,w:45};

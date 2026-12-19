@@ -1,8 +1,8 @@
 // 厦门凯宾斯基二楼咖啡厅。开放式厨房、闽南热档、黑森林蛋糕和粉彩甜品架参考酒店公开资料。
 // https://www.kempinski.com/en/hotel-xiamen/restaurants-bars/kaffee-on-2
 // 各餐台的可用范围与台面、软阴影共用一张表。烹调时间使用游戏时钟。
-import {plate,serveDish,brothPot,steam} from './dining_dishes.js?v=993';
-import {kitchen} from './retail_food.js?v=993';
+import {plate,serveDish,brothPot,steam} from './dining_dishes.js?v=994';
+import {kitchen} from './retail_food.js?v=994';
 const cream='#ffefd0',gold='#dfa552',coal='#242433',teal='#175056',steel='#aac2c9',ruby='#9d3b38',oak='#8b462b',mint='#9fc3aa',rose='#df929a',white='#fff8e5',tau=Math.PI*2;
 export const bars=[
   [-13.5,.2,7.4,'闽南汤档','NOODLES  /  SOUPS',teal,4,[['海鲜沙茶面',19,'noodle'],['手打鱼丸汤',13,'soup']]],

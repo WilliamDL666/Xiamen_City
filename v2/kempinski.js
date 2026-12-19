@@ -1,7 +1,7 @@
-import {buffetService} from './kempinski_buffet.js?v=993';
+import {buffetService} from './kempinski_buffet.js?v=994';
 // 湖滨中路原楼址。大堂由街上直接走入，楼上的空间与入口共用本地坐标。
-import {hotelShell} from './kempinski_building.js?v=993';
-import {floors,hotelFloor} from './kempinski_rooms.js?v=993';
+import {hotelShell} from './kempinski_building.js?v=994';
+import {floors,hotelFloor} from './kempinski_rooms.js?v=994';
 
 export function kempinski(ctx,site){
   const {THREE:T}=ctx,[X,Z]=site.c,A=site.face,S=Math.sin(A),C=Math.cos(A),Y=ctx.ground(X,Z);

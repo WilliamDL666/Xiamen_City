@@ -1,5 +1,5 @@
-import {audioOut} from './sound_desk.js?v=993';
-import {deckArt} from './scene_icons.js?v=993';
+import {audioOut} from './sound_desk.js?v=994';
+import {deckArt} from './scene_icons.js?v=994';
 // ---------- 坐邮轮「鼓浪屿号」（玩法设计 2026-12-03）----------
 // 方案：docs/会话笔记/玩法设计-邮轮玩法方案.md（总策划定：票价 ¥128 / ¥168、航程约 30 分钟可 Shift 快进、沙狐球做——沙狐球外包，见外包任务书 3）
 // 船：生图建模的 cruise_ship.js（甲板能走、41 个互动点 ia_*）。这里只管玩法：
@@ -13,8 +13,8 @@ import {deckArt} from './scene_icons.js?v=993';
 // 对外：ctx.cruiseRide = {buy, ckLabel, passText, boardPos, onBoard, sailing, state, R, dbg}
 // 网址带 ?nocruiseride 关掉（cruise.js 那边判断），回到原来「值机 → 登船 → 甲板」的流程
 
-import {ROUTES, prepareRoutes, posAt, hhmm, nextDeparture, validTicket, dayText} from './cruise_routes.js?v=993';
-import {makeCruiseBooking} from './cruise_booking.js?v=993';
+import {ROUTES, prepareRoutes, posAt, hhmm, nextDeparture, validTicket, dayText} from './cruise_routes.js?v=994';
+import {makeCruiseBooking} from './cruise_booking.js?v=994';
 const VMAX = 9, ACC = .25, STOP_S = 40, FF = 6, SEA = 1 / 60, SLOW_M = 25;   // 航速 9 米 / 秒，加减速 0.25 米 / 秒²，景点停 40 秒，Shift 快进 ×6
 const FALLBACK = {haicang: '海沧大桥', gly_west: '鼓浪屿西 · 日光岩', shuzhuang: '菽庄花园', zcg: '皓月园 · 郑成功像', lujiang: '鹭江', skyline: '鹭江道天际线', twin: '双子塔灯光秀', gly_night: '鼓浪屿夜景', yanwu: '演武大桥 · 沙坡尾', hulishan: '胡里山近海', jinxia: '金厦方向海面'};
 
@@ -305,7 +305,7 @@ export async function makeCruiseRide(ctx) {
     {k:'ia_club',r:3.15,label:()=>['海风娱乐厅','台球 · 飞镖 · 乒乓 · 高尔夫 · 街机 · 派对'],act:playClub},
     {k: 'ia_shuffle', r: 2.6, label: () => ['玩沙狐球', '¥10 一局 · 和电脑比三回合'], act: () => {
       if (shuffleOpen||club) return;
-      import('./shuffle.js?v=993').then(m => {if (!m.openShuffle) throw 0; if (!W() || !W().spend(10, '鼓浪屿号 · 沙狐球')) {no({msg: '钱不够：一局 ¥10'}); return;}
+      import('./shuffle.js?v=994').then(m => {if (!m.openShuffle) throw 0; if (!W() || !W().spend(10, '鼓浪屿号 · 沙狐球')) {no({msg: '钱不够：一局 ¥10'}); return;}
         // 再来一局也收 ¥10，钱不够就不开新局（shuffle.js 的 onAgain 钩子）
         // C 模式（玩法设计 12-03）：站到发球线、镜头顺着球道看，面板不盖黑遮罩、球道靠右；面板关掉（离开 / Esc）就放人
         {const a = D.ia.ia_shuffle; R.seat = {X: a[0], Y: a[1], Z: a[2], k: 'ia_shuffle', kind: 'game'}; if (window.xmUI && xmUI.hold) xmUI.hold('shuffle'); if (ctx.panelMode) ctx.panelMode('shuffle', true); const w = iaW('ia_shuffle'), P = P_(); P.yaw = w[3]; P.pitch = -.25;}

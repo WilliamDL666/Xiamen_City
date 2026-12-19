@@ -1,5 +1,5 @@
 // 椰风寨海景咖啡。+z 朝海。平台和咖啡屋沿同一条标高，避免坐下起身时陷入地板。
-import {kitchen} from './retail_food.js?v=993';
+import {kitchen} from './retail_food.js?v=994';
 
 export function makeIslandCafe(T){
   const root=new T.Group(), blocks=[];

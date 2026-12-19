@@ -1,5 +1,6 @@
-import {classicHarbour,quietHours} from './harbour_lights.js?v=993';
-import {paintSurface} from './anime.js?v=993';
+import {typedBlocks} from './typed_blocks.js?v=994';
+import {classicHarbour,quietHours} from './harbour_lights.js?v=994';
+import {paintSurface} from './anime.js?v=994';
 // ---------- 普通居民楼换成 Blender 模型（assets/bld/res_*.glb，tools/v2/bld/b_res_rXX.py 生成；规矩见 tools/v2/bld/README_居民楼.md）----------
 // 城里的普通楼原来是 city.js 按 OSM 占地拉出来的体块。这里给近处的楼挑一种居民楼模型套上去：
 //   · 按楼型（low / mid / res / old / villa）、占地长宽、高度挑最合适的模型和变体，缩放到占地大小（缩放超出范围的不套，还用原来的体块）
@@ -35,6 +36,7 @@ export function makeResBld(ctx, {STY, ground, skip}) {
   const eave = (v, H) => EAVE[v] ?? (v.startsWith('res_r04') ? H - 5.5 : v.startsWith('res_r05') ? H - 6 : H - 3);
   const GARDEN = /^(bush|bush2|flower|lawn|leaf|path|trunk)_r09/;     // 别墅的花园不要（城里的占地只有房子）
   const M = {}, ready = {v: false};
+  const typed = typedBlocks(THREE, M);
   const matO = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .62, metalness: 0});
   const matG = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .14, metalness: .22, envMapIntensity: .9, emissive: '#ffd9a0', emissiveIntensity: 0});
   const matL = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .7, emissive: '#ffd9a0', emissiveIntensity: 0});
@@ -44,7 +46,9 @@ export function makeResBld(ctx, {STY, ground, skip}) {
   matO.onBeforeCompile = sh => {
     sh.uniforms.uLitE = uLit; sh.uniforms.uLitC = {value: LITC};
     sh.vertexShader = 'attribute float aLit;\nvarying float vLit;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vLit = aLit;');
-    sh.fragmentShader = 'uniform float uLitE;\nuniform vec3 uLitC;\nvarying float vLit;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += uLitC * (uLitE * vLit);');
+    // 玻璃按分户灯光计算，门厅才叠加常亮暖光。旧开关沿用原着色。
+    const glow = typed && !classicHarbour ? 'step(.9, vLit)' : 'vLit';
+    sh.fragmentShader = 'uniform float uLitE;\nuniform vec3 uLitC;\nvarying float vLit;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += uLitC * (uLitE * ' + glow + ');');
   };
   matO.customProgramCacheKey = () => 'resbld-lit';
   ctx.onTod && ctx.onTod.push(t => {matG.emissiveIntensity = .3 * t.night; matL.emissiveIntensity = .9 * t.night; uLit.value = .9 * t.night;});
@@ -70,6 +74,15 @@ export function makeResBld(ctx, {STY, ground, skip}) {
       `);
       sh.fragmentShader='varying vec3 vFlatCell;uniform float uWindowNight,uWindowHour;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>',`
         #include <emissivemap_fragment>
+        ${typed && !glazing ? `
+        if(abs(vLit-.33333)<.005 && uWindowNight<.99) {
+          vec3 skyRay=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+          float horizon=smoothstep(-.45,.16,skyRay.y);
+          float band=.5+.5*cos(14.*skyRay.x+6.*skyRay.z+4.*skyRay.y);
+          float tint=fract(floor(vFlatCell.y*.31)*.618+vFlatCell.z);
+          totalEmissiveRadiance+=mix(vec3(.002,.009,.016),vec3(.07,.19,.25),horizon)
+            *(.42+.38*band+.2*tint)*(1.-uWindowNight);
+        }` : ''}
         if(uWindowNight>.01${glazing?'':'&&abs(vLit-.33333)<.005'}){
           vec2 suite=vFlatCell.xy/vec2(3.4,3.19);
           float home=vFlatCell.z;
@@ -115,14 +128,16 @@ export function makeResBld(ctx, {STY, ground, skip}) {
     for (const k of ['O', 'G', 'L']) out[k] = parts[k].length ? mergeGeometries(parts[k]) : null;
     return out;
   };
-  const load = n => GL.loadAsync(`../assets/bld/${n}.glb?v=993`).then(g => g.scene);
+  const load = n => GL.loadAsync(`../assets/bld/${n}.glb?v=994`).then(g => g.scene);
   (async () => {
+    const loading = typed?.load();
     await Promise.all(V.map(async v => {
       const [hi, lo, lo2] = await Promise.all([load(v), load(v + '_lo'), load(v + '_lo2')]);
       const H = bake(hi, v === 'res_r09'), Lw = bake(lo, v === 'res_r09'), Fw = bake(lo2, v === 'res_r09', true);
       const bb = new THREE.Box3(); for (const g of Object.values(H)) if (g) {g.computeBoundingBox(); bb.union(g.boundingBox);}
       M[v] = {hi: H, lo: Lw, far: Fw, W: (bb.max.x - bb.min.x) * .92, D: (bb.max.z - bb.min.z) * .92, H: bb.max.y, cx: (bb.min.x + bb.max.x) / 2, cz: (bb.min.z + bb.max.z) / 2};
-    }));
+    })).catch(e => console.warn('部分原住宅模型未加载，使用已有模型和立面', e));
+    await loading;
     ready.v = true; dirty = true;
     console.log('居民楼模型', Object.keys(M).length);
   })().catch(e => console.error('居民楼模型', e));
@@ -146,7 +161,8 @@ export function makeResBld(ctx, {STY, ground, skip}) {
     bd.__rb = null;
     if (!ready.v) {bd.__rb = undefined; return null;}
     const st = STY[bd.s], cand = CAND[st];
-    if (!cand || bd.hl || bd.rb || bd.pr || (bd.r && st !== 'villa') || (skip && skip(bd))) {bd.__why = 'type'; return null;}
+    const classified = bd.__kind && typed?.state.enabled;
+    if ((!classified && !cand) || st === 'temple' || st === 'xmu' || bd.hl || bd.rb || bd.pr || (bd.r && st !== 'villa') || (skip && skip(bd))) {bd.__why = 'type'; return null;}
     const R = obb(bd.p); if (!R || R.fill < .82) {bd.__why = 'shape'; return null;}
     let gHi = -1e9, gMn = 1e9; for (const [x, z] of bd.p) {const q = ground(x, z); gHi = Math.max(gHi, q); gMn = Math.min(gMn, q);}
     if (gHi - gMn > 1.6) {bd.__why = 'slope'; return null;}                                   // 坡太陡：还是体块（体块会往下砌墙）
@@ -158,6 +174,15 @@ export function makeResBld(ctx, {STY, ground, skip}) {
     const fw = alongU ? R.L : R.W, dp = alongU ? R.W : R.L;
     let nx = alongU ? -R.uz : R.ux, nz = alongU ? R.ux : R.uz;          // 垂直正面的轴
     if (((ax + bx) / 2 - R.cx) * nx + ((az + bz) / 2 - R.cz) * nz < 0) {nx = -nx; nz = -nz;}
+    if (classified) {
+      const o = typed.choose(bd, R, nx, nz, fw, dp);
+      if (!o) {bd.__why = 'size'; return null;}
+      const g = bd.g + Math.min(12, Math.max(0, gHi - bd.g - .05));
+      const mat = new THREE.Matrix4().compose(new THREE.Vector3(R.cx, g - .05, R.cz),
+        new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(o.nx, o.nz)),
+        new THREE.Vector3(o.sx, o.sy, o.sz));
+      return bd.__rb = {v: o.v, m: mat, x: R.cx, z: R.cz};
+    }
     const smin = st === 'villa' || st === 'old' ? .5 : .6;              // 鼓浪屿、老城的小洋楼很多只有 7–9 米见方，允许多缩一点
     let best = null; const opts = [];
     for (const [v, h0, h1] of cand) {
@@ -203,7 +228,7 @@ export function makeResBld(ctx, {STY, ground, skip}) {
   function rebuild(cx, cz, high = false) {   // high：视点在高处（楼上室内、飞行俯瞰），近处的楼也都用低模（生图建模 · 室内卡顿优化）
     const lists = new Map();
     for (const c of active) for (const bd of c.d.b) {
-      const r = bd.__rb; if (!r) continue;
+      const r = bd.__rb; if (!r || bd.__hd) continue;
       const d = Math.hypot(r.x - cx, r.z - cz), lod = d > FAR ? 'far' : !high && d < HIR ? 'hi' : 'lo', key = r.v + lod;
       let l = lists.get(key); if (!l) lists.set(key, l = {v: r.v, lod, a: []}); l.a.push(r.m);
     }
@@ -216,8 +241,11 @@ export function makeResBld(ctx, {STY, ground, skip}) {
   }
   return {
     get ready() {return ready.v;},
-    pick,
-    add(c) {if (!active.has(c)) {active.add(c); dirty = true;}},
+    pick, typed: typed?.state,
+    async classify(c,d) {
+      if (typed) {await typed.mapping; typed.bind(c.i + '_' + c.j, d.b);}
+    },
+    add(c) {active.add(c); dirty = true;},
     remove(c) {if (active.delete(c)) dirty = true;},
     update(cam) {
       if (!ready.v) return;
@@ -225,6 +253,6 @@ export function makeResBld(ctx, {STY, ground, skip}) {
       if (dirty || high !== lastHigh || Math.hypot(cam.x - lastX, cam.z - lastZ) > 25) {dirty = false; lastX = cam.x; lastZ = cam.z; lastHigh = high; rebuild(cam.x, cam.z, high);}
     },
     dims() {const o = {}; for (const [k, m] of Object.entries(M)) o[k] = [m.W, m.D, m.H].map(v => +v.toFixed(1)); return o;},
-    stats() {let n = 0, t = 0; for (const p of pools.values()) for (const m of p.meshes) {n += m.count; t += m.count * m.geometry.attributes.position.count / 3;} return {inst: n, tris: Math.round(t), active: active.size};},
+    stats() {let n = 0, t = 0; for (const p of pools.values()) for (const m of p.meshes) {if (!m.visible || m.userData.shadowOnly) continue; n += m.count; t += m.count * (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3;} return {inst: n, tris: Math.round(t), active: active.size};},
   };
 }

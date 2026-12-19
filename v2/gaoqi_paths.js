@@ -1,6 +1,6 @@
 // 岛北地面补层。道路比院落高，路肩与出入口交叠时仍是原车道路面。
 // 厂区车道只补外观，不纳入公交线路或导航；门前铺地为依照楼基设计的场景。
-import {kitchen} from './retail_food.js?v=993';
+import {kitchen} from './retail_food.js?v=994';
 
 export async function northPaths(ctx,data){
   if(!data)throw Error('岛北次路数据读取失败');

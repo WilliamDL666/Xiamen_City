@@ -1,6 +1,6 @@
 // 环岛沙滩。小物按真实地形三角面摆放，一批网格循环使用。记录本局找到的品种。
-import {kitchen} from './retail_food.js?v=993';
-import {coastPoint,sandLevel} from './tide_plan.js?v=993';
+import {kitchen} from './retail_food.js?v=994';
+import {coastPoint,sandLevel} from './tide_plan.js?v=994';
 const {sin,cos,abs,PI,hypot}=Math;
 function collectible(T,kind){
   const k=kitchen(T), star=kind===2;

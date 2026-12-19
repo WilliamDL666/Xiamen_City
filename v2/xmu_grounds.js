@@ -1,4 +1,4 @@
-import {basketballArea,stadium} from './yanwu_plan.js?v=993';
+import {basketballArea,stadium} from './yanwu_plan.js?v=994';
 // 厦大楼群轴线同 jg_songen.json。地面、植被留白和玩家脚下用同一套坐标。
 const c=Math.cos(.4014),s=Math.sin(.4014);
 const qs=new URLSearchParams(location.search);
@@ -14,7 +14,7 @@ export const newSportsGround=!qs.has('oldxmu')&&!qs.has('oldyanwufield');
 export const palmDrive=!qs.has('oldxmu')&&!qs.has('oldpalmwalk');
 export const newFurong=!qs.has('oldxmu')&&!qs.has('oldxmudetail')&&!qs.has('oldfurong');
 export const driveLine=x=>429.5+x*(x<0?.516:.495);
-import {onXianchang} from './curb_clear.js?v=993';
+import {onXianchang} from './curb_clear.js?v=994';
 export function plazaTree(x,z){
   if(newFurong&&x>354&&x<428&&z>345&&z<402&&z>346+.29*(x-380))return true;
   if(onXianchang(x,z))return true;

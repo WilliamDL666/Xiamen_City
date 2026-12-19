@@ -1,6 +1,6 @@
 // 曾厝垵 · 巷口餐车。参考 docs/外包/夜市导游实景 和 https://you.ctrip.com/sight/xiamen21/109999.html
-import {fitout} from './arcade_kit.js?v=993';
-import {serveDish,brothPot,steam} from './dining_dishes.js?v=993';
+import {fitout} from './arcade_kit.js?v=994';
+import {serveDish,brothPot,steam} from './dining_dishes.js?v=994';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 const gold='#f2b554',wood='#87442b',paper='#fff3ce',ink='#282433',red='#bc3527',teal='#185357',iron='#8098a4',steel='#cad9dc';
 const list=[

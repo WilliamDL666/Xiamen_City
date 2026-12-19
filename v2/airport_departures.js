@@ -2,7 +2,7 @@
 // https://www.xiamenairport.com.cn/lkzn/fwss-yys.aspx
 // https://news.xmnn.cn/xmxw/202509/t20250906_364021.html
 // https://www.investxiamen.org.cn/detail/9856.html
-import {fitout} from './arcade_kit.js?v=993';
+import {fitout} from './arcade_kit.js?v=994';
 export const boardY=5.2;
 const H=boardY,roof=13.05,pi=Math.PI,white='#f6f3e9',gold='#ffca58',sun='#fff1b5',silver='#a2baca',
   navy='#102942',sea='#177979',azure='#275e90',grey='#667f94',walnut='#985939',maple='#d69b61';

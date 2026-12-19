@@ -6,10 +6,10 @@
 // 航站楼本体在 cruise.js（中段已有值机岛、安检、蓝色候船椅、问询台、航班屏、两头免税店 / 咖啡）。原来两头各一百多米空着：
 //   北头做「通关区」（中国海关门架 → 黄色隔离带排队 → 一排边检查验台 + 快捷通道闸机），南头做「候船登船区」（成排深色连排椅 → 黄色隔离带 → 2 号 / 3 号登船口 + LED 检票屏），
 //   整个吊顶加黑色线性灯带网格；坐着、排队的 Q 版旅客。只往 cruise.js 的 BLc 里加挡人的盒子，不改 cruise.js。
-import {finishTerminal} from './cruise_lounge.js?v=993';
-import {bounce} from './arcade_kit.js?v=993';
+import {finishTerminal} from './cruise_lounge.js?v=994';
+import {bounce} from './arcade_kit.js?v=994';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=993';
+import {makeFolk} from './toyfolk.js?v=994';
 
 export async function makeCruiseHall(ctx) {
   for (let n = 0; n < 240 && !ctx.cruiseTerm; n++) await new Promise(r => setTimeout(r, 500));

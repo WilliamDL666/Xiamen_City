@@ -1,4 +1,4 @@
-import {invincible,setInvincible} from './protection.js?v=993';
+import {invincible,setInvincible} from './protection.js?v=994';
 // 手机界面（UI设计 · 2026-12-03，用户：「打开手机就是手机的界面，然后委托就是有任务系统啥的」）
 // 手机的开关、钱包 / 接单 / 印章这些页面的内容仍然在 game.js；任务数据和规则在 quest.js（玩法设计）。这里只管「长得像一部手机」：
 //   · 机身外壳：挖孔摄像头、状态栏（游戏时间、信号、5G、电量）、底部横条（点了回主屏）、打开滑入 / 收起滑出、背后变暗虚化（不暂停游戏）
@@ -7,10 +7,10 @@ import {invincible,setInvincible} from './protection.js?v=993';
 //   · 设置 App（ctx.phonePages.settings）：声音、无限体力、无限金钱、昼夜
 //   · 右侧追踪卡的「下一步」（xmUI.questNext）和折叠
 // 样式在 ui.css「手机」一节。
-import {NPC_ART, PHONE_ART, JOB_ART} from './ui_art.js?v=993';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
-import {workHTML, workClick, workReset} from './workui.js?v=993';   // 打工 App、上班提示、记分牌、下班结算（xmUI.workIn / workHud / workResult）
-import {sportsHTML, sportsClick, sportsReset} from './sportsui.js?v=993';
-import {LIFE_PAGES, lifeClick, lifeReset} from './lifeui.js?v=993';   // 第三期：网购、家居（摆放模式）、我的店（xmUI.placeMode），规则接 ctx.life   // 运动：计时牌、点球、投篮、节奏条、成绩弹窗（xmUI.sport*），手机「运动」App
+import {NPC_ART, PHONE_ART, JOB_ART} from './ui_art.js?v=994';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
+import {workHTML, workClick, workReset} from './workui.js?v=994';   // 打工 App、上班提示、记分牌、下班结算（xmUI.workIn / workHud / workResult）
+import {sportsHTML, sportsClick, sportsReset} from './sportsui.js?v=994';
+import {LIFE_PAGES, lifeClick, lifeReset} from './lifeui.js?v=994';   // 第三期：网购、家居（摆放模式）、我的店（xmUI.placeMode），规则接 ctx.life   // 运动：计时牌、点球、投篮、节奏条、成绩弹窗（xmUI.sport*），手机「运动」App
 const xmUI = window.xmUI = window.xmUI || {};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const IC = n => /^[a-z0-9_]+$/i.test(n) ? `<img src="../assets/ui/icons/${n}.png" alt="">` : `<span class="xp-em">${n}</span>`;   // 外包任务书 2：图标名是英文就用 png，传 emoji 就直接显示

@@ -1,11 +1,11 @@
 // 湖里公园。保留 127598701 水面及 167175113 跨水步径。双亭、游船、入口石参考
 // https://www.fjdaily.com/app/content/2023-05/02/content_1867078.html
 // https://www.sohu.com/a/425526484_411869
-import {streetscape,bench,garden,bollard} from './foreshore.js?v=993';
-import {CX,CZ,DECK as Y,shore,bank,alley,dist2,northTree} from './northview_plan.js?v=993';
-import {lakeBanks} from './northview_bank.js?v=993';
-import {lakeBoats} from './northview_boats.js?v=993';
-import {parkPavilions} from './northview_piers.js?v=993';
+import {streetscape,bench,garden,bollard} from './foreshore.js?v=994';
+import {CX,CZ,DECK as Y,shore,bank,alley,dist2,northTree} from './northview_plan.js?v=994';
+import {lakeBanks} from './northview_bank.js?v=994';
+import {lakeBoats} from './northview_boats.js?v=994';
+import {parkPavilions} from './northview_piers.js?v=994';
 
 const timber='#925336',stone='#c3b8a7',rail='#673e2d',cream='#ffedd5';
 const {hypot,PI}=Math;

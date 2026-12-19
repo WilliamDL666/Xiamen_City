@@ -1,4 +1,4 @@
-import {gauge,ribbon,classicKitchen} from './service_gauge.js?v=993';
+import {gauge,ribbon,classicKitchen} from './service_gauge.js?v=994';
 import {grip,wisps} from './kitchen_touch.js';
 // v2/tea.js
 // 帝景苑顶楼茶桌的「功夫茶」小游戏：独立 Canvas 2D 实现，只用浏览器自带能力，不 import 项目里任何文件。
@@ -75,7 +75,7 @@ const SCORE = {
 };
 // ===================== 界面 =====================
 let SEQ = 0;                                                    // 每次打开用独立 id / 样式名，多实例互不干扰
-import {offerPractice, canvasBox} from './tutorial_lessons.js?v=993';
+import {offerPractice, canvasBox} from './tutorial_lessons.js?v=994';
 export function openTea(opts = {}) {
   const lesson = opts.lesson;
   if (!('_native' in opts) && !/[?&]oldlesson\b/.test(location.search))
