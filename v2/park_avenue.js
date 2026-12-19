@@ -1,5 +1,5 @@
 // 低面数街景饰件随所处街区合批。主通道和各场馆的出入口保持畅通。
-import {refreshed} from './park_tide.js?v=992';
+import {refreshed} from './park_tide.js?v=993';
 const {sin,cos,PI}=Math,TAU=2*PI;
 const navy='#183a59',sky='#3bb6d5',jade='#1c6e73',ivory='#fff0ca',red='#c5392e',orange='#ed7634',gold='#ffbc4d',rose='#cb4580';
 function palm(q,x,z,H=8){

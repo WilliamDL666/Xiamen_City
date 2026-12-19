@@ -1,11 +1,10 @@
 // 岛北地面补层。道路比院落高，路肩与出入口交叠时仍是原车道路面。
 // 厂区车道只补外观，不纳入公交线路或导航；门前铺地为依照楼基设计的场景。
-import {kitchen} from './retail_food.js?v=992';
+import {kitchen} from './retail_food.js?v=993';
 
-export async function northPaths(ctx){
-  const response=await fetch('data/gaoqi_paths.json?v=992');
-  if(!response.ok)throw Error('岛北次路数据读取失败');
-  const {entries,paths,aisles}=await response.json(),T=ctx.THREE;
+export async function northPaths(ctx,data){
+  if(!data)throw Error('岛北次路数据读取失败');
+  const {entries,paths,aisles}=data,T=ctx.THREE;
   const groups=new Map();
   function district(x,z){
     const u=Math.floor(x/620),v=Math.floor(z/620),key=u*128+v;
@@ -47,7 +46,16 @@ export async function northPaths(ctx){
           row(2.05,L-.63,2.24,wide-.21,2.022,grass);
           // 矮花带与沿街小院共用本批次，中央与两端留出步行口。
           const [px,py,pz]=at(sign*(L+1.36)*.5,2.65,2.028);
-          kit.box(px,py,pz,L-2.83,.245,.68,'#509159',yaw);
+          // 石砌矮花槽，侧面退台，植物分成大小不同的叶团。
+          const span=L-2.83;
+          kit.box(px,py,pz,span,.22,.71,'#c8ac93',yaw);
+          const parts=Math.max(2,Math.ceil(span/1.44));
+          for(let i=0;i<parts;i++){
+            const d=((i+.5)/parts-.5)*span,off=.085*Math.sin(i*10+x);
+            const a=px+d*c+off*s,b=pz-d*s+off*c;
+            kit.oval(a,py+.265,b,.5+.14*Math.cos(i+z),.19+.067*Math.sin(i+x),.42,i%2?'#337c51':'#679646',4);
+            if(i%3===1)kit.oval(a,py+.44,b,.22,.102,.18,sign>0?'#efa873':'#f67e90',4);
+          }
           if(L>9){
             const [u,h,v]=at(sign*(L-.98),.5*(wide+2.4),2.03);
             kit.box(u,h,v,.54,.28,wide-2.7,'#387c60',yaw);

@@ -2,8 +2,9 @@
 // 参考黄厝海滨清晨和厦门潮间带资料，不照搬游客照片。
 // https://xm.fjsen.com/wap/2023-08/29/content_31396259_2.htm?page=pad
 // https://fj.people.com.cn/n2/2020/0805/c181466-34206454.html
-import {masonry} from './coast_batch.js?v=992';
-import {shores,coastPoint,flight,sandLevel} from './tide_plan.js?v=992';
+import {beachLife} from './beach_life.js?v=993';
+import {masonry} from './coast_batch.js?v=993';
+import {shores,coastPoint,flight,sandLevel} from './tide_plan.js?v=993';
 
 const {sin,cos,PI}=Math;
 function coastRig(ctx,root){
@@ -164,6 +165,7 @@ export function shoreline(ctx){
   const sites=shores.map((site,id)=>({site,id,birds:[],crabs:[],origin:null,visited:0,visible:false}));
   let rig,time=0,timer=0,near=[];
   ctx.intertidal={sites,state:idle};
+  const beach=beachLife(ctx,root);
   (ctx.onFrame||=[]).push(dt=>{
     const camera=ctx.camera.position;
     time+=Math.min(dt,.125);timer-=dt;
@@ -180,12 +182,13 @@ export function shoreline(ctx){
       if(near.length&&!rig)rig=coastRig(ctx,root);
     }
     if(!rig)return;
-    rig.begin();
+    rig.begin();beach.begin();
     idle.birds=idle.crabs=idle.flying=0;idle.active=near.length;
-    if(!near.length){rig.end();return;}
+    if(!near.length){rig.end();beach.end();return;}
     const p=ctx.getMode?.()==='walk'&&ctx.__P?ctx.__P:camera,rain=ctx.weather?.rawParams?.()?.rain||0,night=ctx.U.uNight.value;
     for(const shore of near){
       const [,X,Z,a]=shore.site,s=sin(a),c=cos(a);
+      beach.render(shore,p,time);
       const ux=(p.x-X)*c-(p.z-Z)*s,vz=(p.x-X)*s+(p.z-Z)*c;
       const fade=Math.max(0,Math.min(1,(117-Math.hypot(camera.x-X,camera.z-Z,camera.y))*.05));
       const calm=Math.max(0,Math.min(1,(.963-night)*4.6,(.87-rain)*3.7));
@@ -219,17 +222,18 @@ export function shoreline(ctx){
       }
       if(Math.hypot(camera.x-X,camera.z-Z)<56)for(const b of shore.crabs){
         const dist=Math.hypot(ux-b.u,vz-b.v);
-        const hide=dist<1.52||rain>.69||night>.72||ctx.swash.value>b.h+.064;
+        const hide=dist<.64||b.release>time||rain>.69||night>.72||ctx.swash.value>b.h+.064;
         b.alert+=((hide?1:0)-b.alert)*Math.min(1,dt*(hide?6.1:1.77));
-        const t=time*1.94+b.phase,u=sin(t)*Math.max(.05,cos(t*.51))*(1-b.alert)*.9;
+        const t=time*1.94+b.phase,u=(1-b.alert)*(dist<2.75?.86*Math.tanh((b.u-ux)*2)+.08*sin(t*6):sin(t)*Math.max(.05,cos(t*.51))*.9);
         const y=b.h+(u>0?b.right-b.h:b.left-b.h)*Math.abs(u);
         if(b.alert>.982)continue;
         const [x,z]=coastPoint(shore.site,b.u+u,b.v);
         rig.at(x,y,z,a);
+        beach.look(p,{x,y,z,time,kind:3,crab:b});
         rig.crab(0,.008-.148*b.alert,0,b.phase,.068*sin(t*11),0,b.s*(1-b.alert));
         idle.crabs++;
       }
     }
-    rig.end();
+    rig.end();beach.end();
   });
 }

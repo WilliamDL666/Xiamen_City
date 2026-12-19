@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>厦门 · 厦门漫游 · 山海与街巷</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1340px;padding:3vh 3vw;color:#193343;background:#fffbf3;font:15px/1.6 "Microsoft Yahei",sans-serif}header,footer,nav{display:flex;align-items:center;flex-wrap:wrap;gap:8px}header{justify-content:space-between}h1{font-size:clamp(20px,3vw,30px);margin:0}a,small{color:#176269}p{margin:.7em 0}button{font:inherit;color:inherit;border:1px solid #e6dfce;background:white;cursor:pointer;padding:5px 14px;border-radius:30px}button[aria-pressed=true]{background:#154456;border-color:#154456;color:white}button:hover{border-color:#ef7127}
+figure{margin:14px 0;position:relative;overflow:hidden;border-radius:16px;background:#f4eee2;aspect-ratio:16/9;--pos:38%}img,#before,input,#line{position:absolute;inset:0;width:100%;height:100%;margin:0}#before{clip-path:inset(0 calc(100% - var(--pos)) 0 0)}#line{left:var(--pos);width:3px;background:#fff;box-shadow:0 0 7px #2347}#line span{position:absolute;left:1px;top:50%;transform:translate(-50%,-50%);background:#ff7936;color:white;border:2px solid white;border-radius:50%;line-height:42px;width:46px;text-align:center;font-size:22px}b{position:absolute;top:12px;left:12px;color:white;background:#092439c9;border-radius:8px;padding:4px 10px}#new{left:auto;right:12px}input{opacity:0;cursor:ew-resize}figure:focus-within{outline:3px solid #fb8544}footer{font-size:13px;border-top:1px solid #dedacc;padding-top:12px;color:#5e6d70}#open{margin-left:auto}#now{display:flex;align-items:center;gap:10px}strong{font-size:17px}@media(max-width:700px){button{font-size:13px;padding:4px 9px}body{font-size:14px}#line span{line-height:30px;width:34px}b{top:6px;font-size:11px}header{gap:0}#now{flex-wrap:wrap}}
+input{touch-action:pan-y}#open{flex-shrink:0}nav{gap:6px}button{font-size:14px}@media(max-width:700px){nav{max-height:21vh;overflow:auto}button{font-size:13px}}
+</style>
+<header><h1>厦门漫游 · 山海与街巷</h1><small>厦门 · 山海之间　/　游戏实机画面</small></header>
+<p>共 29 个游戏视角，带 ↔ 的 19 组可拖动对比。左侧为改造前，右侧为新版。将滑块拉到最左可看完整新版。　<a href="roads.html">查看道路核查记录 ↗</a></p>
+<nav aria-label="选择场景"></nav>
+<figure><img id="after" alt=""><div id="compare"><img id="before" alt="改造前"><div id="line"><span>↔</span></div><b>改造前</b><b id="new">改造后</b><input type="range" min="0" max="100" value="38" aria-label="调整前后对比位置"></div></figure>
+<div id="now"><strong aria-live="polite"></strong><small></small><a id="open" target="_blank" rel="noopener">查看原图 ↗</a></div>
+<p>对比采用本次改造前后同机位游戏画面。天气、人流和植被加载状态可能有差异。餐厅、建筑外观和庭院结合公开资料与现有地块设计，未逐栋实测。</p>
+<footer>地理数据 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap 贡献者 · ODbL</a> · 3D-GloBFP (CC BY 4.0)　造型参考 <a href="https://xm.fjdsfzw.org.cn/2023-09-02/content_139384.html">南普陀</a> <a href="https://archt.xmu.edu.cn/info/1161/11813.htm">厦大</a> <a href="https://www.kempinski.com/en/hotel-xiamen/restaurants-bars/kaffee-on-2">凯宾斯基</a> <a href="https://you.ctrip.com/sight/xiamen21/109999.html">曾厝垵</a> <a href="https://azimutyachts.com/en/fly-series/fly-53/">游艇</a></footer>
+<script>
+const views=[["gate","南普陀 · 天王殿",true,"从山门看进中轴庭院。屋檐、龙柱、花窗、灯笼和台阶由几何构件重新搭建。"],["tem","山门近景",true,"近看牌匾、梁枋、瓦垄与格扇。旧版采用导入模型。"],["dabei","大悲殿",true,"八角平面，三重檐向上收分。"],["islet","厦大 · 芙蓉湖",true,"沿现有湖岸重新组织岛上环路、三块花圃、树池与休息区。"],["islet3","湖畔花园",true,"由栈桥望向岛内。铺装、花池与草地各自收边，打通中间的步道。"],["campus","上弦场",true,"移走穿过西弯道的校道、树、花带和座椅。保留跑道内的运动设施。"],["xsc","西弯道",true,"原来校园绿化带延伸到跑道上，现在绕开赛道、看台和球场。"],["kg","凯宾斯基 · 全景",true,"扩大二层餐厅，新增独立岛台、开放式热厨和错落的桌椅。先领取餐盘，再到各档口取餐。"],["soup","闽南汤档",false,"点海鲜沙茶面或手打鱼丸汤。等待现煮时可以先去其他档口。"],["hot","铁板烧",false,"牛排和三文鱼由厨师现煎，有制作时间和取餐提示。"],["pie","甜品工坊",false,"分层蛋糕、莓果塔、奶油点缀与甜品展示架。"],["kc","海鲜冰台",true,"中央自选区与靠墙的汤档、铁板分开。"],["zm2","曾厝垵 · 夜市",true,"把摊位向两侧退让，灯笼、棚布、灯箱和手推车沿街分布。"],["stall","五香卷摊",true,"近看档口的食材、器具、推车与价格牌。"],["wok","甜汤摊",true,"不同铺位配备对应的餐具、食物和陈列。"],["pier","海上世界 · 泊位",true,"八个泊位配上不同船型，保留第一人称和船外视角切换。"],["yacht","栈桥夕照",true,"在码头安排出海。游艇体验中按 E 进出客舱，按 V 切换视角。"],["crab4","白城 · 沙蟹",false,"小螃蟹会沿沙滩横移，靠近时会躲开。白城沙滩还有贝壳、海螺和海星。"],["st3","万石湖 · 游泳",false,"落水自动开始游泳，划水时波纹从落水点向外散开。按 R 可返岸。"],["avenue","沿街树冠",true,"近景增加树枝、层叠叶团和不同的冠形。等待近景加载时保留已有远树。"],["dd","邮轮中心站",true,"移除横跨马路的地下站台投影，保留地面道路和原有地铁功能。"],["ramp","东渡路 · 上匝道",true,"按地面路宽收窄接头，统一沥青和道路标线。"],["front","小区单元门",true,"信箱、包裹柜、铺装和矮花钵。室内透景为外观装饰。"],["garden","海景住宅",true,"挑檐、玻璃栏板、迎宾灯及分缝铺装。"],["district5","礼宾入口",false,"深色石框、铜色竖向格栅和暖光前厅。"],["district6","写字楼",false,"金属框、门厅前台和商务中心入口。"],["district7","商业橱窗",false,"陈列架和暖色灯箱沿着底层店面展开。"],["district3","街角超市",false,"果蔬陈列、分层货架和双色遮阳篷。"],["district4","庭院入口",false,"暖色瓦檐、拱门、木质门扇和红砖铺装。"]], q=s=>document.querySelector(s), range=q('input');
+range.oninput=()=>{q('figure').style.setProperty('--pos',range.value+'%');q('#new').hidden=range.value>92;q('#compare b').hidden=range.value<8;};
+function select(i){
+  const [key,name,pair]=views[i];
+  q('#after').src=q('#open').href=key+'.jpg';q('#after').alt=name;
+  q('#compare').hidden=!pair;
+  if(pair){q('#before').src=key+'-old.jpg';q('#before').alt=name+' · 改造前';range.value='38';range.oninput();}
+  q('strong').textContent=name;q('#new').hidden=range.value>92;
+  q('#now small').textContent=views[i][3];
+  document.querySelectorAll('button').forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
+}
+views.forEach(([,name,pair],i)=>{const b=document.createElement('button');b.textContent=(pair?'↔ ':'')+name;b.onclick=()=>select(i);q('nav').append(b)});select(0);
+</script></html>

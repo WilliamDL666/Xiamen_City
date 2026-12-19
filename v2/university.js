@@ -1,6 +1,6 @@
-import {palmDrive,plazaTree,fromSongen,newSquare} from './xmu_grounds.js?v=992';
+import {palmDrive,plazaTree,fromSongen,newSquare} from './xmu_grounds.js?v=993';
 // 思明校区。以现存 OSM 建筑和北向路网为锚点，地面逐点贴合 DEM。
-import {campusDetails} from './campus_yard.js?v=992';
+import {campusDetails} from './campus_yard.js?v=993';
 export function university(ctx){
   const A=ctx.atlas, land=ctx.grounds;
   const route=[
@@ -66,12 +66,14 @@ export function university(ctx){
             }else tree(x,z,5.8+1.3*Math.cos(x*8),i%90===20);
             if(i%30===0){
               const [u,v]=at(i+3.4,w*sd);
+              if(plazaTree(u+X,v+Z))continue;
               bench(u,y(u,v),v,2.45,rot-Math.PI/2);
               stop(u,v,Math.abs(ux*2)+.56,Math.abs(uz*2)+.56);
               person(u,v,Math.abs(Math.round(x))%4,rot+sd*Math.PI/2,true);
             }
             if(i%20===0){
               const [u,v]=at(i+5,w*sd*.71);
+              if(plazaTree(u+X,v+Z))continue;
               person(u,v,(i/10+(sd+1)*5)%6,rot+(sd<0?Math.PI:0));
               person(u+uz,v-ux,(i/10+3)%6,rot+.42);
             }
@@ -85,7 +87,7 @@ export function university(ctx){
         }
       }
       // 柱廊沿外侧步行带延伸，楼门前断开，低处留出无障碍通行宽度。
-      for(const [a,d,n] of ({'群贤校道':[[-126,391,5]],'嘉庚学园':[[143,249,8]],'芙蓉生活区':[[404,548,7],[459,502,8]],'上弦场':[[317,710,8]]})[name]||[]){
+      for(const [a,d,n] of ({'群贤校道':[[-126,391,5]],'嘉庚学园':[[143,249,8]],'芙蓉生活区':[[404,548,7],[459,502,8]],'上弦场':[[335,692,8]]})[name]||[]){
         const x=a-X,z=d-Z,h=y(x,z);
         for(let i=0;i<=n;i++){
           const u=x+i*3.6;
@@ -143,7 +145,7 @@ export function university(ctx){
     [[183,234,'图书馆','地方文献阅览室'],[313,351,'颂恩楼','嘉庚三   ·   阶梯教室',1.18],[251,408,'嘉庚三','阶梯教室',1.1]],[[307,327,'建筑学社  ·  嘉庚印象',1]]);
   district('芙蓉生活区',507,466,[[410,559,525,578,6.4],[533,309,558,487,6.3],[312,474,452,490,7],[501,614,609,592,5.8]],
     [[447,555,'芙蓉宿舍','南光餐厅  →',3.13],[491,607,'南光餐厅','餐厅   ·   生活服务'],[529,419,'芙蓉二','宿舍区',-1.58],[368,488,'芙蓉湖','湖畔散步   ·   看黑天鹅']],[[405,540,'社团招新  ·  湖畔研习会',2]]);
-  district('上弦场',289,733,[[131,766,242,709,6],[297,707,431,725,5.5],[146,810,412,839,6.2]],
-    [[274,716,'建南大会堂','演出   ·   上弦场'],[184,800,'上弦场','田径队   ·   校园跑']],[[224,720,'田径队  ·  上弦场',3]]);
+  district('上弦场',289,733,[[151,786,151,716,5],[176,679,343,692,4.5],[159,813,401,835,5.6]],
+    [[272,684,'建南大会堂','演出   ·   上弦场'],[184,800,'上弦场','田径队   ·   校园跑']],[[185,700,'田径队  ·  上弦场',3]]);
   district('白城校门',685,755,[[709,794,659,730,6.5],[634,722,540,742,6.2]],[[717,816,'白城校门','芙蓉隧道   ·   上弦场']],[]);
 }

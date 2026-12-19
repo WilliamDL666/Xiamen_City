@@ -1,9 +1,9 @@
 // 厦门市体育中心 · 800 米健身步道。外环与主场共用轴向，向体育馆侧避让舞台和网球围网。
-import {fitout} from './arcade_kit.js?v=992';
-import {kitchen} from './retail_food.js?v=992';
-import {makeAvatarParts} from './avatar_parts.js?v=992';
-import {playerLook} from './football_kit.js?v=992';
-import {figureMaterial} from './street_twin.js?v=992';
+import {fitout} from './arcade_kit.js?v=993';
+import {kitchen} from './retail_food.js?v=993';
+import {makeAvatarParts} from './avatar_parts.js?v=993';
+import {playerLook} from './football_kit.js?v=993';
+import {figureMaterial} from './street_twin.js?v=993';
 
 const {cos,sin,PI,hypot,atan2}=Math;
 export function outerLane(P,y){

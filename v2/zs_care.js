@@ -1,3 +1,4 @@
+import {invincible} from './protection.js?v=993';
 // 单机游戏内虚构的科室、项目和费用，不作医疗指引。按实际执行的项目结算。
 const key='xm.zs.care1';
 const services={
@@ -55,7 +56,18 @@ export function makeCare(ctx){
   }
   const clock=()=>ctx.game?.clock()||0;
   let exposure=0,sample=0;
+  let immune=invincible();
+  function protect(on){
+    immune=!!on;exposure=0;
+    if(immune&&(s.kind==='hurt'||s.kind==='cold')){
+      // 解除本人的限制，不中断护送或自愿体检，也不动历史账单。
+      Object.assign(s,{kind:'well',plan:'',step:'checkin',paid:0});save();
+    }
+  }
+  protect(immune);
+  globalThis.addEventListener?.('xm-protection',e=>protect(e.detail));
   function ill(kind,reason){
+    if(immune)return;
     if(s.kind==='hurt'||(kind==='cold'&&s.kind!=='well'))return;
     start(kind==='hurt'?(reason==='crash'?'crash':'fall'):'cold');exposure=0;
     if(ctx.game&&!ctx.infStamina?.on()){
@@ -65,6 +77,7 @@ export function makeCare(ctx){
     ctx.toast?.(labels[s.plan]+' · '+services[s.step][1],'点左侧就医卡，导航到中山医院');
   }
   function tick(dt){
+    if(immune)return;
     sample+=Math.min(dt,.2);if(sample<1)return;
     const t=sample;sample=0;
     if(s.kind!=='well'||s.cool>clock()||!ctx.game||ctx.getMode()!=='walk'||ctx.cutscene||ctx.indoor?.state().on||ctx.atlas.panel.open)return;

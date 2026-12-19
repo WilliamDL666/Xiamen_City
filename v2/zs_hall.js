@@ -1,9 +1,9 @@
 // 中山医院新门急诊综合楼。开放窗、智慧终端和综合服务中心参考
 // https://xm.fjsen.com/2025-02/19/content_31844746.htm 及院方就医指南。
 // 门诊层将多个楼层的诊间和采血压缩进同层，尺寸、分区供游戏步行，不作线下导览。
-import {makeToy} from './toy.js?v=992';
-import {compactFigure} from './street_twin.js?v=992';
-import {bounce} from './arcade_kit.js?v=992';
+import {makeToy} from './toy.js?v=993';
+import {compactFigure} from './street_twin.js?v=993';
+import {bounce} from './arcade_kit.js?v=993';
 
 export function buildHall(ctx, I, room) {
   const clinic=room==='clinic',T=ctx.THREE,points=[],pi=Math.PI;

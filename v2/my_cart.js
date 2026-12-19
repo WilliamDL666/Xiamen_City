@@ -1,7 +1,7 @@
 // 玩家自己的小摊位（地编 2026-12-17，主线后四章用）：在「我的店」盘下四果汤小摊后，中山路北侧摆一辆推车
 // 车身用 stalls.js 同一套，招牌写 ctx.life.biz('cart').name（改店名跟着变）；白天和晚上有个帮工看摊，22:30 到第二天 9:00 收摊没人
-import {makeStalls} from './stalls.js?v=992';
-import {makeToy} from './toy.js?v=992';
+import {makeStalls} from './stalls.js?v=993';
+import {makeToy} from './toy.js?v=993';
 const OPEN = [540, 1350];
 
 export function makeMyCart(ctx) {

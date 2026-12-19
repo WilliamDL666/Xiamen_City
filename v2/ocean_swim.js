@@ -1,5 +1,6 @@
-import {swimDocks,coastPad} from './ocean_docks.js?v=992';
-import {tidalLife} from './ocean_life.js?v=992';
+import {inlandSurface,lakeRipples} from './lake_swim.js?v=993';
+import {swimDocks,coastPad} from './ocean_docks.js?v=993';
+import {tidalLife} from './ocean_life.js?v=993';
 const {sin,cos,hypot,max,min,PI}=Math;
 const clamp=(v,a,b)=>max(a,min(b,v));
 const angle=a=>Math.atan2(sin(a),cos(a));
@@ -50,9 +51,10 @@ export function surfaceShader(shader,patch,stroke){
     }`);
 }
 
-export function makeOceanSwim(ctx,{floorAt,inHole,blocked,lakeAt,keys,sea,stroke,surfCenter}){
+export function makeOceanSwim(ctx,{floorAt,inHole,blocked,lakeAt,keys,sea,stroke,surfCenter,SHORE,SHC}){
   const {THREE:T,ground,scene}=ctx;
-  const state={active:false,depth:0,breath:1,phase:0,stroke:0,speed:0,heading:0,returning:false,wade:false};
+  const lake=inlandSurface(ctx,SHORE,SHC),ripples=lakeRipples(ctx);
+  const state={active:false,wl:0,inland:false,depth:0,breath:1,phase:0,stroke:0,speed:0,heading:0,returning:false,wade:false};
   const trail=[],access=swimDocks(ctx,floorAt,blocked),pad=coastPad(keys);
   let fromBoat=false;
   const occupied=()=>ctx.phoneUI?.open||ctx.ticketUI?.isOpen||ctx.express?.modal?.()||ctx.islandBeach?.seat?.();
@@ -75,28 +77,53 @@ export function makeOceanSwim(ctx,{floorAt,inHole,blocked,lakeAt,keys,sea,stroke
     return true;
   }
   let lastDry=null, previous=null,patch,life,panel,text,details,gauge,age=0,stall=0,autoUp=false;
-  const hidden=()=>ctx.getMode?.()!=='walk'||ctx._ferry?.ride||ctx.cutscene||ctx.sharedBike?.active||ctx.lagoonTrip?.active?.();
+  const hidden=()=>ctx.getMode?.()!=='walk'||ctx._ferry?.ride||ctx.cutscene||ctx.sharedBike?.active||ctx.lagoonTrip?.active?.()||ctx.myboat?.busy?.()||ctx.sea?.busy?.()||ctx.flight?.busy?.()||ctx.cruiseRide?.state?.()?.onboard;
   const isSea=(x,z)=>ground(x,z)<=.45&&!inHole(x,z)&&!lakeAt(x,z);
   const clear=(x,z,y)=>!blocked(x,z,y)&&!inHole(x,z);
+  // 平地、桥面、地下与水体分开。内湖按渲染高度判定，包括山里的独立水库。
+  function detect(p,x=p.x,z=p.z,f){
+    if(state.active||p.y< -1.55||p.y>230||hidden())return false;
+    const wl=lake(x,z),next=f!=null;
+    if(wl===null){
+      if(next||p.air||p.y>.08||!isSea(x,z)||floorAt(x,z,p.y)>-1e8)return false;
+      return splash(p);
+    }
+    if(p.y>wl+2.5||(p.air&&(p.vy>0||p.y>wl+.08)))return false;
+    const h=next?f:floorAt(x,z,Math.max(wl,p.y));
+    if(h>=wl-.09||ground(x,z)>=wl-.09||inHole(x,z))return false;
+    // 地下车道或隧道在湖下时保留其自身楼板。
+    if(p.y<wl-1.92&&(h>ground(x,z)+.05||p.y<ground(x,z)-.75))return false;
+    if(next){
+      remember(p);
+      p.x=x;p.z=z;
+      if(p.y>wl+.68){p.air=true;p.vy=0;p.jT=0;return true}
+    }
+    return splash(p,wl);
+  }
   function canEnter(p,x,z){
     // 只在没有桥面或其他可走面的海边接管，地下楼层、地铁、乘船与高架均不接管。
-    return !hidden()&&p.y>=-.45&&p.y<3.25&&!inHole(p.x,p.z)&&isSea(x,z);
+    if(hidden()||inHole(p.x,p.z))return false;
+    const wl=lake(x,z);
+    if(wl!==null)return p.y>=wl-.45&&p.y<wl+3.25;
+    return p.y>=-.45&&(p.air||p.y<3.25)&&isSea(x,z);
   }
   function remember(p){
-    if(p.y>=.45&&p.y<3.2&&!p.air&&clear(p.x,p.z,p.y))lastDry={x:p.x,z:p.z,y:p.y};
+    if(p.y<.45||p.y>230||p.air)return;
+    const wl=lake(p.x,p.z);
+    if((wl==null||p.y>wl+.08)&&clear(p.x,p.z,p.y))lastDry={x:p.x,z:p.z,y:p.y};
   }
   function emergency(p){
-    if(lastDry)return lastDry;
+    if(lastDry&&dist(p,lastDry)<12&&Math.abs(lastDry.y-state.wl)<6)return lastDry;
     // 直接从地图落在水里，没有上一次的岸边位置。按半径找最近的干燥落脚点。
     for(let r=1;r<1600;r+=max(1,r*.09))for(let i=0;i<32;i++){
       const x=p.x+r*cos(i*.19635),z=p.z+r*sin(i*.19635),y=ground(x,z);
-      if(y>.6&&y<5&&clear(x,z,y))return {x,y,z};
+      if(y>.6&&y<state.wl+8&&lake(x,z)===null&&clear(x,z,y))return {x,y,z};
     }
-    return {...pier,y:1.05};
+    return lastDry||{...pier,y:1.05};
   }
   function reset(){
     fromBoat=state.active=state.returning=state.wade=autoUp=false;
-    state.depth=state.speed=state.stroke=age=stall=0;
+    state.inland=false;state.wl=state.depth=state.speed=state.stroke=age=stall=0;
     state.breath=1;
     previous=lastDry=null;
     trail.length=0;
@@ -109,15 +136,16 @@ export function makeOceanSwim(ctx,{floorAt,inHole,blocked,lakeAt,keys,sea,stroke
     reset();
     if(message)ctx.toast?.(message);
   }
-  function splash(p){
-    if(hidden()||!isSea(p.x,p.z))return false;
+  function splash(p,wl=lake(p.x,p.z)){
+    if(hidden()||state.active||(wl===null&&!isSea(p.x,p.z)))return false;
+    state.inland=wl!==null;state.wl=wl??0;
     lastDry=emergency(p);
     state.active=true;
     document.body.classList.add('xmSwimming');
     state.heading=p.yaw;
-    state.wade=ground(p.x,p.z)>-1.04;
+    state.wade=!state.inland&&ground(p.x,p.z)>-1.04;
     p.air=false;p.jT=p.vy=p.land=0;
-    p.y=max(ground(p.x,p.z),-1.16);
+    p.y=state.inland?state.wl-1.16:max(ground(p.x,p.z),-1.16);
     previous={x:p.x,z:p.z};
     trail.push(previous);
     return true;
@@ -145,7 +173,7 @@ export function makeOceanSwim(ctx,{floorAt,inHole,blocked,lakeAt,keys,sea,stroke
     const title=state.returning?'正在返岸':state.wade?'浅滩涉水':autoUp?'正在上浮':dive?'潜水 '+state.depth.toFixed(1)+' m':'自由泳';
     const label=title+'　·　'+(dive?'氧气 '+Math.round(state.breath*100)+'%':'体力 '+Math.round(st));
     const tip=state.returning?'正在沿原路返回':climbable?(touch?'点攀梯登上':'空格 · 爬上')+best.name:
-      (touch?'左侧移动　拖动画面转向':dive?'X 下潜　空格 上浮　R 返岸':'Shift 加速　X 下潜　R 返岸')+
+      (touch?'左侧移动　拖动画面转向':dive?'X 下潜　空格 上浮　R 返岸':state.inland?'Shift 加速　靠岸爬出　R 返岸':'Shift 加速　X 下潜　R 返岸')+
       (dock<55?'　'+best.name+' '+Math.ceil(dock)+' m':'');
     if(text.textContent!==label)text.textContent=label;
     if(details.textContent!==tip)details.textContent=tip;
@@ -155,13 +183,13 @@ export function makeOceanSwim(ctx,{floorAt,inHole,blocked,lakeAt,keys,sea,stroke
   function update(p,dt,fx,fz){
     if(hidden()||!previous||dist(p,previous)>6){reset();return}
     const game=ctx.game?.S, unlimited=ctx.infStamina?.on?.(),st=game?.st??100;
-    const depth=max(0,-ground(p.x,p.z)-.93);
+    const depth=state.inland?.38:max(0,-ground(p.x,p.z)-.93);
     const wade=state.wade=depth<.12;
-    const storm=ctx.weather?.closed?.('sea');
+    const storm=!state.inland&&ctx.weather?.closed?.('sea');
     if((!unlimited&&st<=7)||storm||keys.KeyR)state.returning=true;
     const auto=state.returning;
     age+=dt;
-    const dock=access.nearest(p);
+    const dock=state.inland?{meters:Infinity}:access.nearest(p);
     if(!auto&&keys.Space&&dock.meters<3.5&&state.depth<.3&&climb(p,dock.best))return;
     if(state.breath<.13)autoUp=true;
     if(state.breath>.44&&state.depth<.02)autoUp=false;
@@ -190,6 +218,17 @@ export function makeOceanSwim(ctx,{floorAt,inHole,blocked,lakeAt,keys,sea,stroke
     state.stroke=clamp(state.speed/1.72,0,1);
     state.phase+=dt*(2.45+speed*1.48);
     function move(x,z){
+      if(state.inland){
+        const h=floorAt(x,z,state.wl+1.68),wl=lake(x,z);
+        if(wl===null||Math.abs(wl-state.wl)>.25||ground(x,z)>state.wl-.09||h>=state.wl-.09){
+          if(h>=state.wl-.22&&h<state.wl+2.35&&clear(x,z,h)){
+            shore(p,{x,z,y:h});return true;
+          }
+          if(wl===null||Math.abs(wl-state.wl)>.25||ground(x,z)>state.wl-.09)return false;
+        }
+        if(!clear(x,z,p.y))return false;
+        p.x=x;p.z=z;return true;
+      }
       const level=floorAt(x,z,1.65);
       if(level>.45&&ground(x,z)<-.4&&state.depth>.3)return false;
       if(!isSea(x,z)||level>.45){
@@ -217,7 +256,7 @@ export function makeOceanSwim(ctx,{floorAt,inHole,blocked,lakeAt,keys,sea,stroke
     previous={x:p.x,z:p.z};
     if(!auto&&dist(p,trail.at(-1))>.85)trail.push(previous);
     const surface=.75*wave(p.x,p.z,ctx.U.uTime.value);
-    p.y=max(ground(p.x,p.z),surface-1.16-state.depth);
+    p.y=state.inland?state.wl-1.16+.024*sin(2.22*age):max(ground(p.x,p.z),surface-1.16-state.depth);
     panelAt(p,game?.st??100,dock);
   }
   function pose(body,holder,p){
@@ -228,7 +267,7 @@ export function makeOceanSwim(ctx,{floorAt,inHole,blocked,lakeAt,keys,sea,stroke
     const pitch=.22+swim*1.10+(dive?.18:0);
     body.rotation.set(pitch,0,.21*sin(t)*swim,'ZXY');
     const h=1.28*body.scale.y;
-    body.position.set(0,1.125-h*cos(pitch)+.035*sin(t),-h*sin(pitch)*.72);
+    body.position.set(0,(dive?1.125:1.244)-h*cos(pitch)+.035*sin(t),-h*sin(pitch)*.72);
     if(!r)return true;
     u.pose('idle',t);
     r.head.rotation.x=-min(1.06,pitch*(dive?.55:.83));
@@ -253,7 +292,8 @@ export function makeOceanSwim(ctx,{floorAt,inHole,blocked,lakeAt,keys,sea,stroke
     const near=on&&p&&(state.active||(p.y<3.5&&p.y>=0&&
       (dock.meters<68||dist(p,pier)<74||access.beach(p))));
     pad(!occupied()&&(near||ctx.lagoonTrip?.active?.()),state.active,dock?.meters<3.5&&state.depth<.3);
-    if(!near){
+    ripples(p,state,age);
+    if(!near||state.inland){
       if(patch?.visible){patch.visible=false;surfCenter.value.z=0;life.hide()}
       return;
     }
@@ -273,5 +313,5 @@ export function makeOceanSwim(ctx,{floorAt,inHole,blocked,lakeAt,keys,sea,stroke
     stroke.value.set(p.x,p.z,state.active&&state.depth<.35?.46+.54*state.stroke:0,age);
     life.update(p,state,dt,age);
   });
-  return {state,get active(){return state.active},update,enter,splash,reset,canEnter,pose,enterFromBoat,access};
+  return {state,detect,lake,get active(){return state.active},update,enter,splash,reset,canEnter,pose,enterFromBoat,access};
 }

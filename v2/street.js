@@ -1,18 +1,18 @@
-import {freePix} from './freepix.js?v=992';
-import {linkTraffic} from './road_links.js?v=992';
-import {deckLanes, deckY, laneEndY} from './deck_traffic.js?v=992';
-import {streetRhythm} from './street_rhythm.js?v=992';
+import {freePix} from './freepix.js?v=993';
+import {linkTraffic} from './road_links.js?v=993';
+import {deckLanes, deckY, laneEndY} from './deck_traffic.js?v=993';
+import {streetRhythm} from './street_rhythm.js?v=993';
 // 街景：人行道抬高 + 路缘石、树池、街具、红绿灯、公交站（真实站名）、路边停车、车流、行人
-import {sharedFaces,crowdShader,distantWalker} from './street_twin.js?v=992';
-import {newWalk,walkShader,walkDepth,walkAttributes,addPhone} from './street_walk.js?v=992';   // 路人走路动作（生图建模 12-18），?oldwalk 看原来的
-import {makeCrowd} from './street_crowd.js?v=992';
-import {pedestrianImpacts} from './pedestrian_impact.js?v=992';
-import {streetPeople} from './street_people.js?v=992';
-import {refinedStreet,graniteCurb} from './street_finish.js?v=992';
+import {sharedFaces,crowdShader,distantWalker} from './street_twin.js?v=993';
+import {newWalk,walkShader,walkDepth,walkAttributes,addPhone} from './street_walk.js?v=993';   // 路人走路动作（生图建模 12-18），?oldwalk 看原来的
+import {makeCrowd} from './street_crowd.js?v=993';
+import {pedestrianImpacts} from './pedestrian_impact.js?v=993';
+import {streetPeople} from './street_people.js?v=993';
+import {refinedStreet,graniteCurb} from './street_finish.js?v=993';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=992';
-import {makeLooks} from './looks.js?v=992';
-import {ENTRANCES} from './entrances.js?v=992';
+import {makeToy} from './toy.js?v=993';
+import {makeLooks} from './looks.js?v=993';
+import {ENTRANCES} from './entrances.js?v=993';
 
 export async function makeStreet(ctx, onp) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL} = ctx;
@@ -202,7 +202,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   const CARG = {};
   for (const n of new Set(CARN)) {const [k, col] = CDEF[n]; const g = mergeGeometries(TOYS.bake(TOYS.vehicle(k, col))); CARG[n] = {g, mat: carMat};}
   // 生图建模（汽车第二批）：街上车流换成 assets/cars 的街车模型（street_cars.js：每款近 / 远两档实例化、BRT 高架、观光车、共享单车）；模型读好之前先用上面的玩具车
-  const SCAR = (await import('./street_cars.js?v=992')).makeStreetCars(ctx, {ST, ground});
+  const SCAR = (await import('./street_cars.js?v=993')).makeStreetCars(ctx, {ST, ground});
   Object.assign(CLEN, SCAR.CLEN);
   onp?.(.3);
   // 路边停车（每块近景）
@@ -520,6 +520,17 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
       if(crowd&&p.sit&&crowd.seated(p,dt,px,pz))p.y=y;
       else{
         if(crowd)[px,pz]=crowd.smooth(p,px,pz,dt,p.v);
+        // 台阶、栈道与普通铺地标高分开。明确指定的桥上/地下路径继续用各自的纵断面。
+        if(!p.p.ys&&p.p.y===undefined){
+          const step=ctx.egretFloor?.(px,pz);
+          if(step!=null)y=step;
+          else if((px-cam.x)**2+(pz-cam.z)**2<36*36&&ctx.pedFloor){
+            if(p.fx==null||(px-p.fx)**2+(pz-p.fz)**2>.04){
+              p.fx=px;p.fz=pz;p.fh=ctx.pedFloor(px,pz,y+.14);
+            }
+            if(p.fh>y&&p.fh<y+.86)y=p.fh;
+          }
+        }
         p.y=y=impacts.advance(p,dt,px,pz,y,oldS);
       }
       if(!crowd||p.impact)p.bearing=a+(p.dir<0?Math.PI:0);

@@ -1,6 +1,6 @@
 import * as T from 'three';
-import { valley } from './zhonggu_grove.js?v=992';
-import { studio } from './room_studio.js?v=992';
+import { valley } from './zhonggu_grove.js?v=993';
+import { studio } from './room_studio.js?v=993';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const pi = Math.PI,
   cream = '#faf5e6',

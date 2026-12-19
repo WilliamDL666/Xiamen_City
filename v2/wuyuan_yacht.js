@@ -1,6 +1,6 @@
 // 五缘湾帆船港。船首朝本地 +z；浮桥在右舷。舱底、后甲板和跳板共面，标高 2 米。
-import {fitout} from './arcade_kit.js?v=992';
-import {kitchen} from './retail_food.js?v=992';
+import {fitout} from './arcade_kit.js?v=993';
+import {kitchen} from './retail_food.js?v=993';
 
 const ivory='#fff9ed',trim='#c2d6df',chrome='#e8f5ff',ink='#193448',blue='#14516a',
   bronze='#c99252',oak='#b37544',walnut='#673621',canvas='#f9e7cf',lagoon='#1b989f';
@@ -50,7 +50,13 @@ export function flooring(T,map){
   return {rect,mesh};
 }
 
-function hull(T,style){
+export const cabinObstacles=[ // x1,x2,z1,z2
+    [-2.8,2.8,-9.6,-8.44],[-2.72,-.94,-5.8,-5.56],[.94,2.72,-5.8,-5.56],
+    [-2.22,-1.135,-4.53,-.81],[-.99,-.19,-3.48,-1.84],[1.33,2.27,-4.98,-.685],
+    [-.714,.706,-.02,.21],[-.704,-.553,.08,4.69],[-.5,1.364,1.47,4.33],
+    [-2.19,-.691,3.12,4.71],[1.406,2.2,3.85,4.68],[1.59,2.22,-6.52,-5.8],
+  ];
+export function hull(T,style,moving=false){
   const k=kitchen(T),b=k.box;
   const [coat,stripe]=[[ivory,'#1d485d'],['#265372','#d7a055'],['#e9f5fc','#28a4af']][style];
   for(let j=1;j<sections.length;j++)for(const s of [-1,1]){
@@ -65,7 +71,7 @@ function hull(T,style){
   }
   // 艉板和右舷登船板。舷窗让出中央入口。
   b(0,.55,-9.95,4.54,.22,1.08,ivory);b(0,.77,-9.95,4.4,.04,1.05,oak);
-  b(-3.04,1.84,-7.22,1.35,.16,1.46,trim);
+  if(!moving)b(-3.04,1.84,-7.22,1.35,.16,1.46,trim);
   b(0,2,-9.32,4.48,.42,.29,ivory);
   for(const s of [-1,1]){
     b(s*2.27,2,-.48,.16,.64,10.44,ivory);
@@ -129,10 +135,10 @@ function hull(T,style){
   return k.mesh(true);
 }
 
-function fittings(T,map){
+export function fittings(T,map,moving=false){
   const k=fitout(T,new T.Group(),'海湾会客厅'),{box:b,tube:t,oval:o,beam,sign}=k;
   const g=kitchen(T),lamp=kitchen(T),wood=flooring(T,map);
-  wood.rect(0,-2.02,5.26,13.5);wood.rect(0,-8.95,4.46,.95);wood.rect(-3.16,-7.22,1.08,1.42);
+  wood.rect(0,-2.02,5.26,13.5);wood.rect(0,-8.95,4.46,.95);if(!moving)wood.rect(-3.16,-7.22,1.08,1.42);
   // 不锈钢立柱、系泊缆、护舷球与船首日光浴床
   for(const s of [-1,1]){
     for(let j=2;j<sections.length;j++){
@@ -148,7 +154,7 @@ function fittings(T,map){
     }
     b(s*1.32,2.397,6.31,1.04,.174,2.47,canvas);
     o(s*1.32,2.6,5.31,.48,.16,.22,lagoon);
-    if(s<0)for(const z of [-6.42,-8.02]){
+    if(!moving&&s<0)for(const z of [-6.42,-8.02]){
       beam(-2.6,2.68,z,-3.62,2.68,z,.029,trim);
       for(const x of [-2.62,-3.55])t(x,1.94,z,.033,.74,trim,6);
     }
@@ -179,8 +185,8 @@ function fittings(T,map){
   beam(-2.29,2.85,4.74,-2.29,4.27,4.29,.082,ink);
   beam(2.29,2.85,4.74,2.29,4.27,4.29,.082,ink);
   b(0,2,-8.86,4.12,.37,.58,walnut);
-  sign(0,1.37,-9.61,2.4,.41,'W U Y U A N',ink,canvas,Math.PI);
-  sign(0,4,-5.76,1.99,.32,'五缘湾   •   海景客舱',ink,canvas,Math.PI);
+  if(!moving)sign(0,1.37,-9.61,2.4,.41,'W U Y U A N',ink,canvas,Math.PI);
+  sign(0,4,-5.76,1.99,.32,moving?'白鹭号   •   海景客舱':'五缘湾   •   海景客舱',ink,canvas,Math.PI);
   b(0,3.98,-5.69,2.14,.37,.12,oak);
   k.plant(1.92,2,-6.21,.95);
   for(let i=-4;i<=4;i++)b(.125*i,4.33,-.46,.112,.04,9.96,i%2?oak:'#cd914a');
@@ -256,7 +262,7 @@ function fittings(T,map){
   b(-1.47,2.031,3.78,1.39,1.024,.928,blue);
   b(-1.47,3.055,3.78,1.486,.079,1.004,oak);
   b(-1.47,3.134,3.949,1.394,.352,.14,ink);
-  sign(-1.47,3.162,3.87,1.28,.269,'00.0 kn       ⚓       WUYUAN',blue,'#6bfceb',Math.PI);
+  sign(-1.47,3.162,3.87,1.28,.269,moving?'EGRET     •     XIAMEN':'00.0 kn       ⚓       WUYUAN',blue,'#6bfceb',Math.PI);
   for(let i=0;i<12;i++){
     const f=i*Math.PI/6,a=f+Math.PI/6;
     const p=q=>[-1.47+.212*Math.sin(q),3.17+.212*Math.cos(q),3.21];
@@ -270,12 +276,12 @@ function fittings(T,map){
   for(const z of [1,1.13,1.26,1.39,1.52,1.65,3.92,4.05,4.18])b(-.703,2,z,.052,2.36,.056,oak);
   b(-.717,3.162,2.799,.072,.758,1.174,bronze);
   b(-.762,3.197,2.799,.042,.69,1.113,ink);
-  sign(-.792,3.308,2.799,1.066,.458,'X M N',blue,ivory,-Math.PI/2,'WUYUAN    /    MARINA');
+  sign(-.792,3.308,2.799,1.066,.458,'X M N',blue,ivory,-Math.PI/2,moving?'LUJIANG    /    EGRET':'WUYUAN    /    MARINA');
   b(-1.465,2.172,3.295,1.31,.362,.067,ink);
   for(let j=0;j<4;j++)b(-1.465,2.212+.068*j,3.252,1.202,.024,.035,trim);
   // 助航灯、右舷缆绳与系缆桩
   for(const s of [-1,1])lamp.box(s*2.472,4.481,3.782,.098,.132,.39,s>0?'#ec5734':'#17ce9c');
-  for(const z of [-4,3.55]){
+  if(!moving)for(const z of [-4,3.55]){
     const d=z<0?-1:1;
     beam(-2.741,2.457,z,-3.655,2.073,z+d*.89,.028,canvas,5);
     t(-3.663,2,z+d*.89,.075,.124,trim,6);
@@ -363,12 +369,7 @@ export function marina(ctx,group,north,segs,onPier,map){
       if((Math.abs(x)<2.95&&z>=-9.6&&z<=4.85)||(x>=-3.73&&x<0&&z>-8&&z< -6.44))return {q,x,z};
     }
   }
-  const rects=[ // x1,x2,z1,z2
-    [-2.8,2.8,-9.6,-8.44],[-2.72,-.94,-5.8,-5.56],[.94,2.72,-5.8,-5.56],
-    [-2.22,-1.135,-4.53,-.81],[-.99,-.19,-3.48,-1.84],[1.33,2.27,-4.98,-.685],
-    [-.714,.706,-.02,.21],[-.704,-.553,.08,4.69],[-.5,1.364,1.47,4.33],
-    [-2.19,-.691,3.12,4.71],[1.406,2.2,3.85,4.68],[1.59,2.22,-6.52,-5.8],
-  ];
+
   function blocked(X,Z,Y){
     if(Y<.9||Y>4.72)return false;
     const point=locate(X,Z);if(!point)return false;
@@ -376,7 +377,7 @@ export function marina(ctx,group,north,segs,onPier,map){
     if(Y>2.74&&z> -6.39)return true;
     if(z> -5.69&&(Math.abs(x)>2.125||z>4.53))return true;
     if(x>2.46||(x< -2.48&&(z< -7.95||z> -6.48)))return true;
-    for(const [x1,x2,z1,z2] of rects)if(x>x1&&x<x2&&z>z1&&z<z2)return true;
+    for(const [x1,x2,z1,z2] of cabinObstacles)if(x>x1&&x<x2&&z>z1&&z<z2)return true;
     return false;
   }
   function inside(p){

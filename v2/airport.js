@@ -1,12 +1,12 @@
-import {makeTerminal} from './airport_terminal.js?v=992';
+import {makeTerminal} from './airport_terminal.js?v=993';
 // 高崎机场 · 本岛双楼。航站楼保留独立局部坐标，停机位、廊桥与飞行共用跑道坐标。
-import {makeAirfield} from './airport_ground.js?v=992';
+import {makeAirfield} from './airport_ground.js?v=993';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=992';
-import {airportRoads} from './airport_road.js?v=992';
-import {makeJetBridges} from './jetbridge.js?v=992';
-import {buildGaoqi} from './airport_gaoqi.js?v=992';
-import {eastTerminal} from './airport_east.js?v=992';
+import {makeFolk} from './toyfolk.js?v=993';
+import {airportRoads} from './airport_road.js?v=993';
+import {makeJetBridges} from './jetbridge.js?v=993';
+import {buildGaoqi} from './airport_gaoqi.js?v=993';
+import {eastTerminal} from './airport_east.js?v=993';
 export async function makeAirport(ctx) {
   const {THREE, scene} = ctx, PI = Math.PI, y0 = 2;
   const AR=ctx.airportRoad || airportRoads(), {W,L:runwayLocal,T3,T4}=AR;

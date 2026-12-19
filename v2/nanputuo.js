@@ -1,6 +1,7 @@
 // 南普陀 · 桃红墙、青绿瓦、燕尾脊与两进回廊。局部坐标 x 为殿堂右手，-z 指向五老峰。
-import {fitout} from './arcade_kit.js?v=992';
-import {kitchen} from './retail_food.js?v=992';
+import {nanHalls} from './nan_halls.js?v=993';
+import {fitout} from './arcade_kit.js?v=993';
+import {kitchen} from './retail_food.js?v=993';
 
 const {sin,cos,PI,abs,max,min}=Math;
 const clamp=x=>max(0,min(1,x));
@@ -17,7 +18,7 @@ export function nanGrade(g,h){
   }
 }
 
-export function nanputuo(ctx,{at,face,HY}){
+export function nanputuo(ctx,{at,face,HY,oldNan}){
   const T=ctx.THREE,root=new T.Group(),k=fitout(T,root,'南普陀 · 回廊与配殿'),lit=kitchen(T);
   const [x,z]=at(0);
   root.name='南普陀 · 五老峰前';root.position.set(x,0,z);root.rotation.y=face;ctx.scene.add(root);
@@ -195,6 +196,12 @@ export function nanputuo(ctx,{at,face,HY}){
       k.turn(x,base,-front+depth,[[.38,0,stone],[.34,.17,white],[.24,.21,stone],[.23,.92,stone],[.32,.98,white],[.18,1.12,stone]],8);
       k.oval(x,base+1.28,-front+depth,.23,.25,.23,stone,7);
     }
+    if(!oldNan&&d===37){
+      for(let i=0;i<stairs;i++){
+        const dy=(i+1)*(top-base)/stairs;
+        k.box(0,base-.23,-d-h-(stairs-i-.5)*.37,half*2,.23+dy,.386,i%2?stone:'#b5ad9e');
+      }
+    }
     podiums.push({front,back:d+h,w,base,top,depth,half});
   }
   ctx.surfaces.push((X,Z)=>{
@@ -202,6 +209,7 @@ export function nanputuo(ctx,{at,face,HY}){
     const [u,d]=local(X,Z);
     if(abs(u)>82||d< -6||d>176)return null;
     if(abs(u)<18)for(const p of podiums){
+      if(!oldNan&&p===podiums[0]&&d>p.back&&d<=p.back+p.depth&&abs(u)<p.half)return max(groundD(d),p.top-(d-p.back)*(p.top-p.base)/p.depth);
       if(d>p.back||abs(u)>p.w)continue;
       if(d>=p.front)return p.top;
       if(d>=p.front-p.depth&&abs(u)<p.half)return p.top-(p.front-d)*(p.top-p.base)/p.depth;
@@ -386,15 +394,16 @@ export function nanputuo(ctx,{at,face,HY}){
     }
   }
   for(const s of [-1,1]){
-    for(const [u,d,r] of [[10.4,7,2.13],[45,10,3.14],[56,7,3.4],[66,12,3.2],[76,8,3.7],[18.3,21,2.37],[18,37,2.1],[12.2,55,2.71],[16,88,2.08],[17.8,119,2.44],[32,91,2.6],[49,93,3.21],[57,93,3.04],[64,95,3.96],[55,49,2.86],[38,49,3.14],[71,47,3.8],[68,75,3.72],[36,137,3.8],[56,136,3.1],[69,149,4.42]])garden(u*s,d,r);
+    for(const [u,d,r] of [[10.4,7,2.13],[45,10,3.14],[56,7,3.4],[66,12,3.2],[76,8,3.7],[18.3,21,2.37],[18,37,2.1],[12.2,55,2.71],[19.12,88,1.48],[17.8,119,2.44],[32,91,2.6],[49,93,3.21],[57,93,3.04],[64,95,3.96],[55,49,2.86],[38,49,3.14],[71,47,3.8],[68,75,3.72],[36,137,3.8],[56,136,3.1],[69,149,4.42]])garden(u*s,d,r);
     for(let i=0;i<13;i++)garden((76+rnd()*3.1)*s,20+11.15*i+rnd()*3,3.22);
-    for(const d of [-2,12,26,40,63,91,113,139,162]){
+    for(const d of (oldNan?[-2,12,26,40,63,91,113,139,162]:[-2,12,20,58,63,97,113,147])){
       const x=7.6*s,y=groundD(d),z=-d;
       k.turn(x,y,z,[[.43,0,stone],[.4,.17,white],[.24,.28,stone],[.19,1.4,stone],[.59,1.57,white]],6);
       lit.tube(x,y+1.53,z,.352,.68,'#ffe4a2',6);
       k.turn(x,y+2.17,z,[[.69,0,'#599080'],[.35,.21,patina],[.15,.41,jade],[.08,.57,gold],[0,.75,white]],6);
     }
   }
+  if(!oldNan)nanHalls(ctx,root,{at,solid,groundD,podiums});
   const detail=near.flush();
   const deco=k.flush(),lamps=lit.mesh(true);root.add(lamps);const decorMain=deco.children[0];
   (ctx.onFrame??=[]).push(()=>{

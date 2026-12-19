@@ -2629,6 +2629,9 @@ for w in ways:
         pg = Polygon(wline(w)).buffer(0).difference(_rl)
         for q in (pg.geoms if hasattr(pg, 'geoms') else [pg]):
             if q.geom_type == 'Polygon' and q.area > 60:
+                # 地下地铁站台不得作为地面铁路设施铺到道路上。
+                if _rl.is_empty or q.distance(_rl) > 6 or w["tags"].get("location") == "underground":
+                    continue
                 q = q.simplify(.15)
                 _plats.append([[round(x, 1), round(z, 1)] for x, z in q.exterior.coords])
 world = {

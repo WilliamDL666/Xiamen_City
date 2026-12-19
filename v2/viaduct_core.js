@@ -14,6 +14,44 @@
 //   ⑤ 标线一个函数画：落在主线（锁成同高时的「主」那条）路面里的不画；外面接着别的桥面的那条边线画成虚线
 //   ⑥ 碰撞（能开的面、护栏）用同一套桥面带
 // 这个文件不用 three.js，只出数据（顶点数组、护栏线、碰撞段），v2/viaduct.js 负责建网格；tools/v2/via_node.mjs 能在 node 里直接跑这一段调参
+import {rampProfiles} from './ramp_profiles.js?v=993';
+
+// 地面车行道边线离边界半米。桥上还要给防撞墙留半米，单车道匝道另有应急带。
+// 在生成桥面、外轮廓和碰撞之前统一渐变截面。桥与桥的公共节点、BRT 和步行桥不动。
+function fitApproaches(car, NW, ground, ST) {
+  ST.groundProfiles = ST.groundFallback = 0;
+  for (const w of car) {
+    if (!w.stdLanes || w.busDeck) continue;
+    for (const end of [0,1]) {
+      const e = w.pts.at(-end);
+      if (NW[e.n].size !== 1 || e.y-ground(e.x,e.z) > .45) continue;
+      const profile = rampProfiles[end ? -w.m.id : w.m.id];
+      const matched = profile && Math.hypot(profile[0]-e.x,profile[1]-e.z) < .55
+        && e.nx*profile[2]+e.nz*profile[3] > .84;
+      // 路口清空区没有连续边线，按原始道路宽度收口，不穿过停止线向外补画。
+      const fallback = w.stdEmg ? 3.5 : Math.min(e.hw,Math.max(3.5,(w.w0 || w.w-1)/2));
+      const [x,z,nx,nz,hw,lanes] = matched ? profile : [e.x,e.z,e.nx,e.nz,fallback,[]];
+      const dx=x-e.x, dz=z-e.z, dnx=nx-e.nx, dnz=nz-e.nz;
+      const span = Math.min(46,w.len*.5);
+      if (span < .5) continue;
+      if (matched) ST.groundProfiles++;
+      else ST.groundFallback++;
+      (w.aprons ??= [null,null])[end] = {hw,lanes,span};
+      for (const p of w.pts) {
+        const dist=end?w.len-p.s:p.s;
+        if (dist >= span || NW[p.n].size > 1) continue;
+        const t=1-dist/span, f=t*t*(3-2*t);
+        p.hw+=(hw-p.hw)*f;
+        p.x+=dx*f; p.z+=dz*f;
+        p.nx+=dnx*f; p.nz+=dnz*f;
+        const n=Math.hypot(p.nx,p.nz)||1;
+        p.nx/=n; p.nz/=n;
+        p.apron=f;
+      }
+    }
+  }
+}
+
 export function viaductCore({W, META, DESIGN, NOISE, ground, Q = '', SMOOTH = null}) {
   const G0 = (x, z) => Math.max(ground(x, z), 0);
   const ST = {};   // 统计
@@ -269,6 +307,7 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = '', SMOOTH = nu
       const cut = raw.map(R => smooth(R, p => p.hw - 1.9)), mv = rsh.map(R => smooth(R, () => 4));
       P.forEach((p, k) => {const c0 = cut[0][k], c1 = cut[1][k]; if (c0 + c1 + mv[0][k] + mv[1][k] < .01) return; const sh = (c1 - c0) / 2 - mv[0][k] + mv[1][k]; p.x += p.nx * sh; p.z += p.nz * sh; p.hw -= (c0 + c1) / 2; nCut++;});}
     ST.narrow = nCut;}
+  if (!/oldapron/.test(Q)) fitApproaches(car,NW,G0,ST);
 
   // ---------- 4. 人行天桥：高度照数据，跨车行桥面的地方让开（layer 高 / 本来在上面的抬到车行桥面 + 6 米，在下面的压到 − 5.9 米但不低于地面 + 5.5 米，两头按 25% 顺下）----------
   {const CG = new Map(); for (const w of car) for (let k = 0; k + 1 < w.pts.length; k++) {const a = w.pts[k], b = w.pts[k + 1]; gridAdd(CG, a.x, a.z, b.x, b.z, w.w / 2 + 1, [w, a, b]);}
@@ -467,7 +506,9 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = '', SMOOTH = nu
 
   // ---------- 9. 标线（和地面马路同一套规则：双向中间两道黄实线、车道间白虚线、两边白实线；线宽 0.15、虚线 3 画 6 空）----------
   //   落在「主」那条路面里的不画（匝道并进主线那截、同路两幅叠着的那截）；导流区里不画；外面接着别的同高桥面的那条边线画成虚线
-  const MK = new Map(), YL = [.92, .72, .2], WH = [.95, .95, .93];
+  // 诊断只在命令行核对时打开。区分主动避让与意外断线。
+  if(/auditEdges/.test(Q))ST.edgeSkips={};
+  const MK = new Map(), YL = [.95, .74, .22], WH = [.95, .95, .92];
   const hidden = (x, z, y, w) => !!surfAt(x, z, y, .6, w, .1, it => it.gore || (MASTER.has(w.i + '|' + it.w.i) ? MASTER.get(w.i + '|' + it.w.i) === it.w.i : score(it.w) > score(w)));
   for (const w of car) {const m = w.m, wd = w.busDeck?w.w-1.4:w.stdLanes ? w.stdLanes * 3.5 + (w.stdEmg || 0) : w.w - 1; if (!w.busDeck&&(/^(service|living_street)/.test(m.hw || '') || (!w.stdLanes && wd < 6))) continue;
     const one = w.stdLanes ? w.stdOne : m.one === 'yes' || m.one === '-1' || w.main, lanes = w.stdLanes || (one ? Math.max(1, Math.round(wd / 3.4)) : Math.max(2, 2 * Math.round(wd / 6.8))), LN = [];
@@ -477,23 +518,72 @@ export function viaductCore({W, META, DESIGN, NOISE, ground, Q = '', SMOOTH = nu
     if (w.stdLanes) for (const sd of [-1, 1]) LN.push([sd * wd / 2, 0, WH, sd]); else if (/^(trunk|primary|secondary)$/.test(m.hw || '') || w.main) for (const sd of [-1, 1]) LN.push([sd * (wd / 2 - .5), 0, WH, sd]);
     const P = w.pts;
     const tidy=!/oldpaint/.test(Q), ramp=tidy && (isLink(w)||!m.nm);
-    for (const [off, dash0, c, edge] of LN) for (let k = 0; k + 1 < P.length; k++) {const a = P[k], b = P[k + 1], len = b.s - a.s; if (len < .01) continue;
+    // 两端虚线的起画位置都从地面图块取得。方向相反的已在测量时反相。
+    const dividers=LN.filter(l=>l[1]).sort((a,b)=>a[0]-b[0]);
+    for (const [off, dash0, c, edge] of LN) {
+      const slot=dividers.findIndex(l=>l[0]===off);
+      const inner=slot>=0 || (w.stdEmg && !edge);
+      const entry=end=> {
+        const q=w.aprons?.[end];
+        if(!q || !inner) return null;
+        const lane=q.lanes[Math.max(0,slot)];
+        if(lane)return {off:lane[0],phase:lane[1]};
+        // 地面没有应急带或少一条车道时，新线从边线内侧逐渐分出。
+        const split=w.stdEmg || q.lanes.length>0;
+        return {off:split ? Math.sign(off)*(q.hw-.5) : off*q.hw*2/w.w, split};
+      };
+      const from=entry(0), to=entry(1);
+      const phase=from?.phase ?? (to?.phase != null ? to.phase-w.len : 0);
+      const correction=from?.phase!=null && to?.phase!=null && w.len>30 ? to.phase-phase-w.len : 0;
+      const rate=1+(correction-9*Math.round(correction/9))/w.len;
+      for (let k = 0; k + 1 < P.length; k++) {const a = P[k], b = P[k + 1], len = b.s - a.s; if (len < .01) continue;
       // 边线：外面接着别的同高桥面（匝道并进来那截）画成虚线
-      const dash = dash0 || (edge && !!surfAt((a.x + b.x) / 2 + (a.nx + b.nx) / 2 * edge * ((a.hw + b.hw) / 2 + .6), (a.z + b.z) / 2 + (a.nz + b.nz) / 2 * edge * ((a.hw + b.hw) / 2 + .6), (a.y + b.y) / 2, .5, w));
-      const pcs = []; if (!dash) pcs.push([a.s, b.s]); else {let s0 = a.s; while (s0 < b.s - .01) {const ph = ((s0 % 9) + 9) % 9; if (ph < 3) {const s1 = Math.min(b.s, s0 + 3 - ph); pcs.push([s0, s1]); s0 = s1 + .001;} else s0 += 9 - ph;}}
-      for (const [s0, s1] of pcs) {const f0 = (s0 - a.s) / len, f1 = (s1 - a.s) / len, at = f => {const nx = a.nx + (b.nx - a.nx) * f, nz = a.nz + (b.nz - a.nz) * f, l = Math.hypot(nx, nz) || 1, sc = (a.hw + (b.hw - a.hw) * f) / (w.w / 2), o = off * sc, e = o > 0 ? a.eL + (b.eL - a.eL) * f : a.eR + (b.eR - a.eR) * f; return [a.x + (b.x - a.x) * f + nx / l * o, a.y + (b.y - a.y) * f + .04 + e * Math.min(1, Math.abs(o) / (a.hw || 1)), a.z + (b.z - a.z) * f + nz / l * o];};
-        const A = at(f0), B = at(f1), fm = at((f0 + f1) / 2); if (hidden(fm[0], fm[2], fm[1] - .04, w)) continue;
+      // 在连接地面边线的入口先留出连续实线。真正与别的桥面重叠时仍由下面的优先级去重。
+      const mouth=(a.apron||0)>.97 || (b.apron||0)>.97;
+      const dash = dash0 || (edge && !mouth && !!surfAt((a.x + b.x) / 2 + (a.nx + b.nx) / 2 * edge * ((a.hw + b.hw) / 2 + .6), (a.z + b.z) / 2 + (a.nz + b.nz) / 2 * edge * ((a.hw + b.hw) / 2 + .6), (a.y + b.y) / 2, .5, w));
+      const pcs = [];
+      if (!dash) pcs.push([a.s,b.s]);
+      else {
+        let s0=a.s;
+        while(s0<b.s-.01){
+          const ph=(((s0*rate+phase)%9)+9)%9;
+          if(ph<3){
+            const s1=Math.min(b.s,s0+(3-ph)/rate);
+            if(s1-s0>.001)pcs.push([s0,s1]);
+            s0=s1+.001;
+          } else s0+=(9-ph)/rate+.00001;
+        }
+      }
+      for (const [s0, s1] of pcs) {
+        const f0=(s0-a.s)/len, f1=(s1-a.s)/len;
+        const joint=(s0+s1)<w.len?from:to;
+        if(joint?.split && (a.apron||0)>.94 && (b.apron||0)>.94)continue;
+        const at=f=>{
+          const nx=a.nx+(b.nx-a.nx)*f, nz=a.nz+(b.nz-a.nz)*f, l=Math.hypot(nx,nz)||1;
+          const hw=a.hw+(b.hw-a.hw)*f, blend=(a.apron||0)*(1-f)+(b.apron||0)*f;
+          const nominal=off*hw*2/w.w;
+          let o=nominal;
+          if(edge)o+=blend*(edge*(hw-.5)-nominal);
+          else if(joint)o+=blend*(joint.off-nominal);
+          else if(c===YL && blend)o+=blend*(off-nominal);
+          const e=o>0?a.eL+(b.eL-a.eL)*f:a.eR+(b.eR-a.eR)*f;
+          const x=a.x+(b.x-a.x)*f+nx/l*o, z=a.z+(b.z-a.z)*f+nz/l*o;
+          const y=a.y+(b.y-a.y)*f+.04+e*Math.min(1,Math.abs(o)/hw);
+          return [x,blend ? Math.max(y,G0(x,z)+.05) : y,z];
+        };
+        const A = at(f0), B = at(f1), fm = at((f0 + f1) / 2); const audit=ST.edgeSkips&&edge&&(s0<.001||s1>w.len-.001)?[w.m.id,+(s0>.001),edge].join(','):null;
+        if (hidden(fm[0], fm[2], fm[1] - .04, w)) {if(audit)ST.edgeSkips[audit]='主路或导流区覆盖';continue;}
         // 落地那一截（离地 0.96 米以内）原来一律不画，线到落地口就断；现在只有和别的匝道斜着交叠的地方才不画
-        if (ramp && fm[1] - G0(fm[0],fm[2]) < .96 && (/oldramppaint/.test(Q) || surfAt(fm[0], fm[2], fm[1], .9, w, -.3, it => it.w && Math.abs((it.bx - it.ax) * (b.z - a.z) - (it.bz - it.az) * (b.x - a.x)) > .17 * len * Math.hypot(it.bx - it.ax, it.bz - it.az)))) continue;
+        if (ramp && fm[1] - G0(fm[0],fm[2]) < .96 && (/oldramppaint/.test(Q) || surfAt(fm[0], fm[2], fm[1], .9, w, -.3, it => it.w && Math.abs((it.bx - it.ax) * (b.z - a.z) - (it.bz - it.az) * (b.x - a.x)) > .17 * len * Math.hypot(it.bx - it.ax, it.bz - it.az)))) {if(audit)ST.edgeSkips[audit]='落地交叉';continue;}
         // 演武路下桥处，三股匝道汇成两车道；汇合范围内只在外沿留边线。
         if (ramp && Math.hypot(fm[0]+404,fm[2]-739)<26) {
-          if(!edge || surfAt(fm[0],fm[2],fm[1],2.5,w,-1.5))continue;
+          if(!edge || surfAt(fm[0],fm[2],fm[1],2.5,w,-1.5)){if(audit)ST.edgeSkips[audit]='演武路合流';continue;}
         }
-        if (tidy && edge && surfAt(fm[0],fm[2],fm[1],.48,w,.16)) continue;
+        if (tidy && edge && surfAt(fm[0],fm[2],fm[1],.48,w,.16)) {if(audit)ST.edgeSkips[audit]='邻幅重叠';continue;}
         const dx = B[0] - A[0], dz = B[2] - A[2], l = Math.hypot(dx, dz) || 1, ox = -dz / l * .075, oz = dx / l * .075, ck = Math.floor(A[0] / 300) + ',' + Math.floor(A[2] / 300);
         if (!MK.has(ck)) MK.set(ck, {pos: [], col: []}); const {pos, col} = MK.get(ck);
         pos.push(A[0] - ox, A[1], A[2] - oz, B[0] + ox, B[1], B[2] + oz, B[0] - ox, B[1], B[2] - oz, A[0] - ox, A[1], A[2] - oz, A[0] + ox, A[1], A[2] + oz, B[0] + ox, B[1], B[2] + oz);
-        for (let q = 0; q < 6; q++) col.push(...c);}}}
+        for (let q = 0; q < 6; q++) col.push(...c);}}}}
 
   // ---------- 10. 人行天桥：桥面、桥身、两边矮墙 + 钢管（照原来的样子）----------
   // 演武立交下三条实测步行线。现有中心线保留，最外侧转弯向两边平缓展开。

@@ -2,7 +2,8 @@
 // 原来路、人行道、步道、绿地、水、楼都没盖到的地方画一层默认灰。现在离线分好类（tools/v2/ground_class.py）：
 //   草：data/g/块.json 里的多边形，画进地块贴图的绿地通道，一直铺到路缘脚下；没存的就是铺装：浅色石板，错缝
 // 不加网格、不加绘制次数，多读一个小文件。算过的地块才换，没算的照旧。?oldground 看原来的
-import {tuftGeo, tuftMat, shrubGeo, leafMat} from './path_kit.js?v=992';
+import {tuftGeo, tuftMat, shrubGeo, leafMat} from './path_kit.js?v=993';
+import {onXianchang} from './curb_clear.js?v=993';
 const BLK = 4, CH = 256;
 export async function groundFill(ctx) {
   if (/[?&]oldground\b/.test(location.search)) return null;
@@ -30,7 +31,7 @@ export async function groundFill(ctx) {
 // 分区小贴图（地编 12-18，用户定铺全图）：tools/v2/ground_zones.py 出的 data/g_zones.json。r = 0 普通铺装，0.5 城中村和老城的浅色水泥地，1 港口厂区工地军事铁路鼓浪屿不铺（保持原样）
 //   只给碰到分区的地块网格画一张（每 256 米 128 像素，最大 512，单通道），其余不绑；最多留 160 张，实测约 5 MB
 async function zones(ctx) {
-  const Z = await fetch('data/g_zones.json?v=992', {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null); if (!Z) return null;
+  const Z = await fetch('data/g_zones.json?v=993', {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null); if (!Z) return null;
   const {THREE} = ctx, L = [], cache = new Map();
   for (const [k, col] of [['c', '#808080'], ['x', '#ffffff']]) for (const p of Z[k] || []) {
     const r = p[0]; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
@@ -107,7 +108,7 @@ function scatter(ctx, P) {
       for(const ring of p)for(const [x,z] of ring){lo=Math.min(lo,z);hi=Math.max(hi,z);}
       L.push({p,lo,hi});
     }};
-    add(A, d.lawn); for (const g of ['park', 'grass']) add(A, d.green?.[g]); add(B, d.car); add(B, d.side); add(B, d.foot); add(B,d.green?.pitch); add(B,d.green?.track); add(B, (d.water || []).map(w => [w[1]])); add(B, (d.b || []).map(b => [b.p || b[0]]));
+    add(A, d.lawn); for (const g of ['park', 'grass']) add(A, d.green?.[g]); add(B, d.car); add(B, d.side); add(B, d.foot); add(B,d.green?.pitch); add(B,d.green?.track); add(B, (d.water || []).map(w => w[1])); add(B, (d.b || []).map(b => [b.p || b[0]]));
     for (const pl of ctx.plazas || []) if (pl.bb[2] > x0 && pl.bb[0] < x0 + CH && pl.bb[3] > z0 && pl.bb[1] < z0 + CH) add(B, [pl.rings]);   // 地标自己的广场、操场、码头上不长
     const xs = (L, z) => {const o = []; for (const r of L) for (let n = 0, m = r.length - 1; n < r.length; m = n++) {const a = r[m], b = r[n]; if ((a[1] > z) !== (b[1] > z)) o.push(a[0] + (z - a[1]) / (b[1] - a[1]) * (b[0] - a[0]));} return o;};
     const inside = (L, x, z) => {if(L===B)return B.some(a=>a.lo<=z&&z<a.hi&&inside(a.p,x,z));let k = 0; for (const v of xs(L, z)) if (v < x) k++; return k & 1;};
@@ -122,7 +123,7 @@ function scatter(ctx, P) {
       for (let n = 0; n + 1 < a.length; n += 2) for (let x = Math.max(a[n], x0) + R() * 1.1; x < Math.min(a[n + 1], x0 + CH); x += .8) {
         if(b.some(([lo,hi])=>lo<x&&x<hi))continue;
         const c = blob(x, z); if (R() > .06 + .7 * Math.max(0, c)) continue;
-        const X = x + (R() - .5) * .7, Z = z + (R() - .5) * .7; if (nearTree(X, Z, .5)) continue; out.push(X, Z, 1 + R() * .9, R() < .07 ? 1 : 0);}
+        const X = x + (R() - .5) * .7, Z = z + (R() - .5) * .7; if (inside(B,X,Z)||nearTree(X, Z, .5)) continue; out.push(X, Z, 1 + R() * .9, R() < .07 ? 1 : 0);}
       yield;}
     // 灌木：沿草地边往里 1.2 米，一丛一丛，中间空开
     for (const r of A) {let L = 0; for (let n = 0; n + 1 < r.length + 1; n++) {const a = r[n], b = r[(n + 1) % r.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .1) continue; const tx = (b[0] - a[0]) / l, tz = (b[1] - a[1]) / l;
@@ -136,7 +137,7 @@ function scatter(ctx, P) {
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {const k = i + '_' + j; if (!P.has(k)) continue; if (!SYNC && !cache.has(k)) {S.dirty = true; continue;} const v = pts(k);
       for (let q = 0; q < v.length; q += 4) {const x = v[q], z = v[q + 1], t = v[q + 3], d2 = (x - c.x) ** 2 + (z - c.z) ** 2;
         if (d2 > (t === 2 ? RS * RS : RT * RT) || n[t] >= N[t]) continue;
-        if(ctx.hospital?.clearGround(x,z)||ctx.sportsCenter?.clearGrass?.(x,z)||ctx.templeClearGrass?.(x,z))continue;
+        if(onXianchang(x,z)||ctx.egretFloor?.(x,z)!=null||ctx.onFrontPath?.(x,z)||ctx.hospital?.clearGround(x,z)||ctx.sportsCenter?.clearGrass?.(x,z)||ctx.templeClearGrass?.(x,z))continue;
         if(ctx.kempinski&&Math.abs(x-575)<85&&Math.abs(z+3561)<85){
           const [u,v]=ctx.kempinski.local(x,z);
           if(Math.abs(u)<65&&Math.abs(v)<35)continue;

@@ -1,28 +1,31 @@
-import {linkChunk} from './road_links.js?v=992';
-import {zhongClear} from './zhongpark_plan.js?v=992';
-import {clearXidi} from './xidi_plan.js?v=992';
-import {clearShuzhuang} from './shuzhuang.js?v=992';
-import {northClear} from './northview_plan.js?v=992';
-import {legacyQuay,recessBank} from './harbour_plan.js?v=992';
-import {tideHeight,tidalSand,rampSand} from './tide_plan.js?v=992';
-import {oldGround} from './yanwu_plan.js?v=992';
-import {clearPearl} from './pearl_plan.js?v=992';
-import {newSportsGround,plazaTree} from './xmu_grounds.js?v=992';
-import {classicHarbour,neighbourhood,quietHours,roadLight} from './harbour_lights.js?v=992';
-import {islandLot,recede,blockTint,cornice,roofCourt} from './island_blocks.js?v=992';
-import {profile,roofline} from './roof_profiles.js?v=992';
-import {installFlowerStreets,crownForks} from './island_bloom.js?v=992';
-import {streetDetail} from './street_detail.js?v=992';
-import {pix, freeArray, freePix} from './freepix.js?v=992';
-import {jianyeLot,addJianye} from './jianyelu.js?v=992';
-import {paintSurface, paintLevel} from './anime.js?v=992';
+import {linkChunk} from './road_links.js?v=993';
+import {zhongClear} from './zhongpark_plan.js?v=993';
+import {clearXidi} from './xidi_plan.js?v=993';
+import {clearShuzhuang} from './shuzhuang.js?v=993';
+import {northClear} from './northview_plan.js?v=993';
+import {legacyQuay,recessBank} from './harbour_plan.js?v=993';
+import {tideHeight,tidalSand,rampSand} from './tide_plan.js?v=993';
+import {oldGround} from './yanwu_plan.js?v=993';
+import {clearPearl} from './pearl_plan.js?v=993';
+import {newSportsGround,plazaTree} from './xmu_grounds.js?v=993';
+import {classicHarbour,neighbourhood,quietHours,roadLight} from './harbour_lights.js?v=993';
+import {islandLot,recede,blockTint,cornice,roofCourt} from './island_blocks.js?v=993';
+import {profile,roofline} from './roof_profiles.js?v=993';
+import {installFlowerStreets,crownForks} from './island_bloom.js?v=993';
+import {districtCharacter} from './district_character.js?v=993';
+import {islandCanopy} from './island_canopy.js?v=993';
+import {keepRoadClear} from './curb_clear.js?v=993';
+import {streetDetail} from './street_detail.js?v=993';
+import {pix, freeArray, freePix} from './freepix.js?v=993';
+import {jianyeLot,addJianye} from './jianyelu.js?v=993';
+import {paintSurface, paintLevel} from './anime.js?v=993';
 // 城市：按 256 米一块读数据，造地形（路面/人行道/绿地画进地块贴图）、楼（自动立面）、标线、斑马线、树、路灯
-import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=992';
+import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=993';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeResBld} from './resbld.js?v=992';
-import {roadPaint} from './road_paint.js?v=992';
-import {fixBld, extraBld} from './city_hfix.js?v=992';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
-import {gpuOnly} from './perf.js?v=992';
+import {makeResBld} from './resbld.js?v=993';
+import {roadPaint} from './road_paint.js?v=993';
+import {fixBld, extraBld} from './city_hfix.js?v=993';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
+import {gpuOnly} from './perf.js?v=993';
 
 export async function makeCity(ctx) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL, TL, MAXANI} = ctx;
@@ -488,8 +491,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
  float brush=smoothstep(.29,.72,.67*big+.33*n2(p*.48));
  green=mix(green,mix(vec3(.065,.266,.112),vec3(.249,.438,.087),brush)*mix(1.,.74,hill),.65*uTerrainPaint.x);
  green=mix(green,meadow*mix(1.,.72,hill),.55*summer);
- float court=smoothstep(.43,.58,big)*smoothstep(42.,123.,length(cameraPosition.xz-p));
- base=mix(base,mix(vec3(.39,.397,.44),meadow,court),.432*summer);
+ base=mix(base,vec3(.39,.397,.44),.432*summer);
  vec3 c=mix(base,green,max(hill,0.));
  ${tidalSand}
  c=mix(c,green*mix(.85,1.1,big),gr);
@@ -636,6 +638,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   // 样板楼保持原占地和碰撞。近景切换时仍可展示同一位置的旧楼，远景沿用城市场景批次。
   const replaceJianye=!new URLSearchParams(location.search).has('oldnight');
   const detail=streetDetail(ctx);
+  districtCharacter(ctx);
   const newBlocks=!classicHarbour&&!new URLSearchParams(location.search).has('oldblocks');
   const lotCache=new WeakMap();
   function design(bd){
@@ -1203,6 +1206,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     return m;
   }
   lineMat.side = THREE.DoubleSide;
+  ctx.roadLineMaterial = lineMat;
 
   // ================= 树、路灯 =================
   // 玩具风树（宣传图）：圆滚滚的树冠球 + 短粗树干。三种：大圆球、三球一簇、高椭圆
@@ -1223,6 +1227,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       cluster(1.12,-1.77,5.61,-.46),cluster(1.07,.48,4.79,1.61),cluster(.987,1.87,5.76,-.91)]);
   }
   if(refinedStreet)for(const v of TREEV)leafShade(THREE,v.leaf,3,5.1,.107);
+  if(refinedStreet&&!/[?&]oldcanopy\b/.test(location.search))islandCanopy(THREE,mergeGeometries,TREEV);
   const leafMat = new THREE.MeshStandardMaterial({roughness: refinedStreet ? .8 : .72,vertexColors:refinedStreet,color:refinedStreet?'#588349':'#3a962a'});   // 玩具风：哑光亮绿，没有树叶贴图
   const barkMat = new THREE.MeshStandardMaterial({color: '#6a5442', roughness: .85});
   // 椰子树（鹭江道、演武路）
@@ -1341,7 +1346,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   // 湖：比海暗一点、偏绿，浪小，岸边按水深变浅
   const lakeMat = ctx.waterMat ? ctx.waterMat({lake: true, deep: [.02, .075, .085], shallow: [.07, .16, .13], amp: .12, foam: 0, graze: .5})   /* 生图建模 风景第 3 步：湖水从发暗的灰绿调成亮一些的蓝绿，平视倒影 0.28 → 0.5 */ : new THREE.MeshStandardMaterial({color: '#2c4f52', roughness: .05});
   // 同步海堤与桥口的裁切线，等三条栈桥定位后再铺压顶。
-  ctx.finishLakeEdge=()=>import('./lake_edge.js?v=992').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
+  ctx.finishLakeEdge=()=>import('./lake_edge.js?v=993').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
   function buildWater(d) {
     const geos = [];
     for (const [lvl, r] of d.water || []) {
@@ -1371,7 +1376,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   }
   WETT.at = wetAt;
   // 地编 12-18 新路铺全城：压着盲道的旧树、旧杂物挪到设施带（tools/v2/qa_tactile.mjs --fix 算的，v2/data/refine/moves.json 按地块分）；?oldpath 不挪
-  const MOVES = /[?&]oldpath\b/.test(location.search) ? Promise.resolve(null) : fetch('data/refine/moves.json?v=992').then(r => r.ok ? r.json() : null).catch(() => null);
+  const MOVES = /[?&]oldpath\b/.test(location.search) ? Promise.resolve(null) : fetch('data/refine/moves.json?v=993').then(r => r.ok ? r.json() : null).catch(() => null);
   const moveIn = (arr, l) => {if (!arr || !l) return 0; let n = 0; for (const [x0, z0, x1, z1] of l) for (const t of arr) if (Math.abs(t[0] - x0) < .06 && Math.abs(t[1] - z0) < .06) {t[0] = x1; t[1] = z1; n++; break;} return n;};
   let inflight = 0;
   async function fetchChunk(c) {
@@ -1384,6 +1389,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       ctx.alignRidge?.(d,c.i,c.j);
       if (!WETTREE_OFF && d.t && d.t.length) {const n0 = d.t.length; d.t = d.t.filter(t => !wetAt(t[0], t[1], d)); const k = n0 - d.t.length; if (k) {WETT.n += k; WETT.list.push([c.i, c.j, k]);}}   // 地编 12-18：根落在水里的树不种
       {const mv = (await MOVES)?.[c.i + '_' + c.j]; if (mv) {moveIn(d.t, mv.t); moveIn(d.fu, mv.fu);}}
+      keepRoadClear(d);
       c.d = d;
       d.b.forEach((b, k) => fixBld(b, c.i + '_' + c.j, k));   // 地编 12-11：楼高纠正（city_hfix.js），要在碰撞、体块之前
       if (d.b.some(b => b._del)) d.b = d.b.filter(b => !b._del);
@@ -1513,7 +1519,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   // 新路铺全城（path_refine.js 边走边建）：新量好的一段压着已经建好的近景细节，扔掉让它照常排队重建，旧人行道、旧路缘石才会按新路让开
   function redetail(x0, z0, x1, z1) {let n = 0; for (const c of chunks) if (c.near && c.cx + CH / 2 > x0 && c.cx - CH / 2 < x1 && c.cz + CH / 2 > z0 && c.cz - CH / 2 < z1) {n++;
     // 排队重建，新的建好再换下旧的（不先拆，远处不会闪一下空地）
-    job('r' + c.i + '_' + c.j, c, 1, () => {if (!c.near || !c.d) return; const old = c.near; c.near = null; setDetail(c, true); for (const m of old) {scene.remove(m); if (m.isInstancedMesh) m.dispose(); else m.geometry.dispose();}});}
+    job('p' + c.i + '_' + c.j, c, 1, () => {if (!c.near || !c.d) return; const old = c.near; c.near = null; setDetail(c, true); for (const m of old) {scene.remove(m); if (m.isInstancedMesh) m.dispose(); else m.geometry.dispose();}});}
     return n;}
   function setTrees(c, mode) {   // 0 无，1 远处简模，2 近处细模
     if (c.treeMode === mode) return;
@@ -1521,6 +1527,8 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     c.trees = mode ? buildTrees(c.d, mode === 2) : null;
     if (c.trees) for (const m of c.trees) scene.add(m);
     c.treeMode = mode;
+    // 近景真的建好后再把这一块退出远景合批，帧预算紧时也有树。
+    if(mode===2&&c.ftree){c.ftree=false; BG++;}
   }
   let busyT = 0, pendingBlock = false;
   // 以高空相机到地面的高度切换近景树，升降阈值错开，避免高度边界反复重建。
@@ -1532,7 +1540,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   const OLDTERR = /[?&]oldterrain\b/.test(location.search);
   let FORCE = false, URG = [], BG = 0, BGdone = -1;   // BG：远处合块的成员有变动就加一，没变不重算合块（原来每次都整城对一遍签名，空跑约 5 毫秒）
   const job = (key, c, cls, fn) => {if (OLDBUILD || FORCE || cls === 0) {JOBS.delete(key); const t0 = performance.now(); fn(); prof(key[0] + '!', t0); return;} JOBS.set(key, {c, cls, fn});};
-  const dropJobs = c => {const k = c.i + '_' + c.j; for (const t of 'btdr') JOBS.delete(t + k);};
+  const dropJobs = c => {const k = c.i + '_' + c.j; for (const t of 'btdrp') JOBS.delete(t + k);};
   const urgent = c => {for (const q of URG) if (Math.abs(q[0] - c.cx) < CH / 2 + 30 && Math.abs(q[1] - c.cz) < CH / 2 + 30) return true; return false;};
   function drain() {
     if (!JOBS.size) return;
@@ -1601,9 +1609,9 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       {const on = !airborne && h < 350 && dd < 420 + h * .3; if (!on || OLDBUILD) {JOBS.delete('d' + ck); setDetail(c, on);} else if (!c.near) job('d' + ck, c, ug ? 0 : 1, () => {if (c.d) setDetail(c, true);});}
       const tm = !airborne && dd < 200 + Math.min(h, 150) * .4 ? 2 : dd < 1000 + Math.min(h, 1500) * .3 ? 1 : 0;   // 近处细模树很重（几千面一棵），高空时只在脚下一小圈
       // 地编 降绘制：中距离（简模）的树不再每块自己画（一块最多 10 次绘制），交给 4×4 合块的树（updateTreeBlocks）；合块建好之前先留着自己原来的
-      {const f0 = c.ftree; c.ftree = tm === 1 && !OLDC; if (f0 !== c.ftree) BG++;}
+      {const f0 = c.ftree; c.wantTree=tm; c.ftree = !OLDC && (tm===1 || (tm===2 && c.inTB && c.treeMode!==2)); if (f0 !== c.ftree) BG++;}
       const twant = tm === 2 ? 2 : tm === 1 ? (OLDC ? 1 : c.inTB ? 0 : c.treeMode) : 0;
-      if (c.treeMode !== twant && (budget > 0 || twant === 0)) {if (twant) {job('r' + ck, c, ug ? 0 : 2, () => {if (c.d) setTrees(c, twant);}); budget--;} else {JOBS.delete('r' + ck); setTrees(c, 0);}}
+      if (c.treeMode !== twant && (budget > 0 || twant === 0)) {if (twant) {job('r' + ck, c, ug ? 0 : 2, () => {if (c.d && c.wantTree===twant) setTrees(c, twant);}); budget--;} else {JOBS.delete('r' + ck); setTrees(c, 0);}}
     }
     if (OLDBUILD || force) {updateBlocks(force ? 999 : refinedStreet ? 1 : 2); updateTreeBlocks(force ? 999 : 2);}
     else if (BG !== BGdone) {BGdone = BG; const B = () => {if (updateBlocks(1)) job('B', null, 3, B);}, T = () => {if (updateTreeBlocks(1, OLDTREEM ? Infinity : 3)) job('TB', null, 3, T);}; job('B', null, 3, B); job('TB', null, 3, T);}   // 远处合块一件一件做，排在最后
@@ -1651,7 +1659,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     for (const [k, cs] of want) {
       const sig = cs.map(c => c.i + '_' + c.j).sort().join('|');
       let b = treeBlocks.get(k);
-      if (b && b.sig === sig) {b.pend = null; for (const c of cs) {c.inTB = true; if (c.treeMode) setTrees(c, 0);} continue;}   // 同上：出去又回来的块，自己的树收掉
+      if (b && b.sig === sig) {b.pend = null; for (const c of cs) {c.inTB = true; if (c.treeMode && c.wantTree!==2) setTrees(c, 0);} continue;}   // 同上：出去又回来的块，自己的树收掉
       if (budget <= 0 || performance.now() - t0 > ms) {more = true; continue;}
       if (!b) {b = {meshes: [], cs: []}; treeBlocks.set(k, b);}
       if (b.pend?.sig !== sig) b.pend = {sig, it: buildTreesGen({t: cs.flatMap(c => c.d.t || []), l: cs.flatMap(c => c.d.l || [])}, false)};   // 成员又变了就从头建
@@ -1662,7 +1670,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       b.sig = sig; b.cs = cs;
       b.meshes = r.value;
       for (const m of b.meshes) {m.castShadow = false; m.computeBoundingSphere(); scene.add(m);}
-      for (const c of cs) {c.inTB = true; if (c.treeMode) setTrees(c, 0);}
+      for (const c of cs) {c.inTB = true; if (c.treeMode && c.wantTree!==2) setTrees(c, 0);}
     }
     return more;
   }

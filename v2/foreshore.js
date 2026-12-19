@@ -1,9 +1,9 @@
 // 近人尺度的小景。按地点生成，仅在相机靠近时绘制。坐标为沿岸 u，向海 v，y 为实际标高。
 import * as T from 'three';
-import {masonry} from './coast_batch.js?v=992';
-import {prints} from './local_prints.js?v=992';
-import {sandLevel} from './tide_plan.js?v=992';
-import {palm} from './native_grove.js?v=992';
+import {masonry} from './coast_batch.js?v=993';
+import {prints} from './local_prints.js?v=993';
+import {sandLevel} from './tide_plan.js?v=993';
+import {palm} from './native_grove.js?v=993';
 
 // 地编 12-18（总策划：第一次靠近时一次建完要 200 多毫秒）：建的时候取地面高度的格点先记下来；构件的逐顶点活分到后面几帧，所有小景合用每帧 3 毫秒，
 // 做完才放进场景（远在 400 米外就开建，看不出晚几帧）；人已经在近景范围里（比如传送过来）就当帧做完。一帧最多开建一处。?oldshore 退回原来的一次建完

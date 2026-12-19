@@ -1,9 +1,8 @@
-// ---------- 海上的风景船：闽南渔船 + 码头边停的游艇（生图建模 2026-12-05，总策划：用户 Tripo 模型）----------
-// 模型：assets/tripo/out/veh_fishing_boat（10 米，蓝绿船身、红船舷、船眼睛）、veh_unknown_b7e12b67（游艇第二版，15 米；用户没起名，和 veh_yacht 几乎一样）
-//   · 海上世界游艇码头（ctx.places.seaworld.marina）：后面几个游艇泊位停一艘游艇当风景（前面的泊位留给海上体验出发用）
+import {fleetBoat} from './sea_fleet.js?v=993';
+// 海上世界泊位采用可驾驶船型，外海保留闽南渔船。
 //   · 码头外海面 3 艘渔船下锚；鹭江边（邮轮夜游航线外侧）2 艘下锚；1 艘在鹭江上慢慢来回开、1 艘在码头外兜圈
 //   船都随浪轻轻上下、左右晃；吃水按船长 4%（和 seafun.js 一样）
-import {loadVeh} from './tripo_veh.js?v=992';
+import {loadVeh} from './tripo_veh.js?v=993';
 
 export async function makeBoats(ctx) {
   const {THREE, scene} = ctx;
@@ -16,8 +15,15 @@ export async function makeBoats(ctx) {
     const g = new THREE.Group(); g.add(m); m.position.y = -len * .04; g.position.set(x, 0, z); g.rotation.y = yaw; root.add(g);
     const b = {g, ph: Math.random() * 6.28, yaw}; boats.push(b); return b;
   }
-  // 码头：泊位里的游艇（取最后一个游艇泊位，海上体验用的是第一个）
-  const yb = MA.berths.filter(b => b.kind === 'yacht'); if (yb.length > 1) {const b = yb[yb.length - 1]; await add('veh_unknown_b7e12b67', b.x, b.z, b.yaw, 15);}
+  // 相邻指廊两侧登记的泊位会重合。只在每对指廊之间放一艘，艉部避开主浮桥。
+  const occupied=[],choices=['yacht','jet','sail','night','night','sail','jet','yacht'];
+  for(const b of MA.berths){
+    if(occupied.some(q=>Math.hypot(b.x-q.x,b.z-q.z)<1))continue;
+    const i=occupied.length,kind=choices[i%choices.length],g=fleetBoat(ctx,kind,i===4,true);
+    const gap={yacht:1.89,night:.64,jet:-3.05,sail:-1.68}[kind];
+    occupied.push(b);g.position.set(b.x+Math.sin(b.yaw)*gap,0,b.z+Math.cos(b.yaw)*gap);
+    g.rotation.y=b.yaw;root.add(g);boats.push({g,yaw:b.yaw,ph:i*2.39});
+  }
   // 码头外：泊位中心再往外海 60～110 米
   let mx = 0, mz = 0; for (const b of MA.berths) {mx += b.x; mz += b.z;} mx /= MA.berths.length; mz /= MA.berths.length;
   const ox = mx - MA.pier.x, oz = mz - MA.pier.z, ol = Math.hypot(ox, oz) || 1, ux = ox / ol, uz = oz / ol, vx = -uz, vz = ux;   // u 往外海，v 顺着岸
@@ -39,6 +45,6 @@ export async function makeBoats(ctx) {
       b.g.position.y = Math.sin(t * 1.1 + b.ph) * .12; b.g.rotation.set(Math.sin(t * .8 + b.ph) * .025, b.yaw, Math.sin(t * 1.3 + b.ph * 2) * .035, 'YXZ');}
   });
   ctx.sceneryBoats = {boats, root};
-  import('./wildlife.js?v=992').then(m => m.makeWildlife(ctx)).catch(e => console.error('海上生物', e));   // 12-05：海豚、海鸥、白鹭（要用上面的风景船当落脚点）
+  import('./wildlife.js?v=993').then(m => m.makeWildlife(ctx)).catch(e => console.error('海上生物', e));   // 12-05：海豚、海鸥、白鹭（要用上面的风景船当落脚点）
   return ctx.sceneryBoats;
 }

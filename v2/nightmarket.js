@@ -1,3 +1,4 @@
+import {marketCarts,streetOrders} from './market_carts.js?v=993';
 // ---------- 曾厝垵夜市（地编 2026-12-04，总策划：第二批打工「夜市摊主」要用）----------
 // 依据：docs/外包/夜市导游实景/资料.md 第一部分「一、曾厝垵」+ 图/地图_曾厝垵_范围.jpg
 //   · 「五街十八巷」，主街从环岛南路往北进村；国办街路口有「曾厝垵」大牌坊（游戏里放在主巷南口，位置是推定的）
@@ -7,12 +8,11 @@
 //   · 烤串摊：炭火，沙茶里脊肉串刷沙茶酱，烤生蚝铺蒜蓉小米辣
 // 主巷：OSM way 1445419469（村子中间往南直通环岛南路，约 250 米）。摊位沿巷子两侧每 4.5 米试一个位置，压到楼（读地块数据的楼轮廓）就跳过，巷子中间 4.8 米留着走人。
 // 接口：ctx.workShops.nightmarket = {stations: {bbq}, cam, queue, counter, hours: [1020, 1320], open()}；ctx.work 在了就 setStation('stall', …)
-import {makeShopDetails,shopBoxGeometry} from './shop_details.js?v=992';
+import {makeShopDetails,shopBoxGeometry} from './shop_details.js?v=993';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=992';
+import {makeFolk} from './toyfolk.js?v=993';
 
 const LANE = [[3041.0, 1433.9], [3036.3, 1446.0], [3021.9, 1545.6], [3027.1, 1563.2], [3012.0, 1643.3], [2993.3, 1681.5]];
-const FOODS = ['沙茶面', '海蛎煎', '土笋冻', '烧仙草', '五香卷', '烤生蚝', '姜母鸭', '满煎糕', '四果汤', '花生汤', '手撕鸡', '铁板鱿鱼', '手工冰淇淋', '鱼丸汤', '芋包'];
 const OPEN = 17 * 60, CLOSE = 22 * 60 + 30;
 
 export async function makeNightMarket(ctx) {
@@ -120,27 +120,27 @@ export async function makeNightMarket(ctx) {
     blkR(s, G0, G1, Math.min(V(GV0), V(GV1)), Math.max(V(GV0), V(GV1)), 1.0); blkR(s, .6, 2.2, Math.min(V(GV0), V(GV1)), Math.max(V(GV0), V(GV1)), 1.2);
     for (const [ta, tv] of tables) blkR(s, ta - .5, ta + .5, Math.min(V(tv - .4), V(tv + .4)), Math.max(V(tv - .4), V(tv + .4)), .7);}
   OPENG.visible = false;
-  // ===== 3. 两侧摊位：推车 / 帐篷轮流，每 4.5 米一个 =====
-  const stalls = [], STALLC = ['#c8342a', '#2f6fb8', '#e8a33d', '#3f8f45', '#7a4a8a', '#d86f97'];
-  let fi = 0;
-  for (let s = 10; s < LEN - 6; s += 4.5) for (const sg of [1, -1]) {
-    if (bbq && Math.abs(s - bbq.s) < 5.6 && sg === bbq.sg) continue;   // 让开烧烤店
-    const v0 = sg * 2.5, v1 = sg * 4.0; if (!clear(s, -1.2, 1.2, Math.min(v0, v1), Math.max(v0, v1))) continue;
-    const V = v => sg * v, kind = (stalls.length + (sg > 0 ? 0 : 1)) % 2, c = STALLC[stalls.length % STALLC.length], food = FOODS[fi++ % FOODS.length];
-    if (kind === 0) {   // 推车：柜身、不锈钢台面、两个轮子、四根杆撑的小雨篷
-      box(s, -1.0, 1.0, V(2.7), V(3.5), .25, 1.0, c); box(s, -1.05, 1.05, V(2.65), V(3.55), 1.0, 1.04, '#d8dde0');
-      for (const a of [-.75, .75]) box(s, a - .05, a + .05, V(3.45), V(3.55), 0, .35, '#222');
-      for (const a of [-1, 1]) for (const v of [2.7, 3.5]) box(s, a - .03, a + .03, V(v) - .03, V(v) + .03, 1.04, 2.3, '#bfc4c8');
-      box(s, -1.15, 1.15, V(2.55), V(3.65), 2.3, 2.36, c);
-    } else {            // 帐篷：白顶四脚帐 + 折叠桌
-      for (const a of [-1.2, 1.2]) for (const v of [2.5, 4.0]) box(s, a - .03, a + .03, V(v) - .03, V(v) + .03, 0, 2.4, '#d0d4d7');
-      box(s, -1.3, 1.3, V(2.4), V(4.1), 2.4, 2.48, '#f4f2ec'); box(s, -1.3, 1.3, V(2.4), V(2.45), 2.2, 2.4, c);
-      box(s, -1.0, 1.0, V(2.7), V(3.4), .72, .76, '#f0ece4'); for (const a of [-.9, .9]) box(s, a - .03, a + .03, V(2.75), V(3.35), 0, .72, '#9aa1a8');
-    }
-    for (let k = 0; k < 4; k++) box(s, -.8 + k * .45, -.5 + k * .45, V(2.85), V(3.25), 1.04 - (kind ? .28 : 0), 1.12 - (kind ? .28 : 0), ['#e8c9a0', '#c0392b', '#f1e3c4', '#6b3a2a'][(k + stalls.length) % 4]);   // 台面上的吃食
-    signAt(G, s, 0, V(2.48), 1.85, yawAt(s, 0, -sg), food, c, '#fff8e0');
-    blkR(s, -1.15, 1.15, Math.min(V(2.55), V(3.6)), Math.max(V(2.55), V(3.6)), 1.2);
-    stalls.push({s, sg, food});}
+  // 两排错落开摊，客流沿中间直行。餐车按楼基后退，优先保证路面净宽。
+  const stalls = [];
+  for(const sg of [1,-1])for(let s=10+(sg===1?3:0);s<LEN-9;s+=6.3+.64*Math.sin(s)){
+    if(bbq&&Math.abs(s-bbq.s)<7&&sg===bbq.sg)continue;
+    const width=[4.71,4.18,3.71,3.21].find(d=>clear(s,-1.7,1.8,sg*d-.87,sg*d+1.43)&&clear(s,-1.7,1.8,sg*d-1.43,sg*d+.87));
+    if(!width)continue;
+    const [x,z]=W(s,width*sg),yaw=yawAt(s,0,-sg);
+    if(stalls.some(q=>Math.hypot(q.x-x,q.z-z)<5.15))continue;
+    const side=stalls.length%3===0&&clear(s,-3.02,3.02,sg*width-1.15,sg*width+1.35);
+    stalls.push({s,sg,x,z,y:ground(x,z),yaw,side,width});
+  }
+  stalls.sort((a,b)=>a.s-b.s);
+  marketCarts(ctx,G,stalls);
+  (ctx.blockers??=[]).push((x,z,y)=>{
+    if(z<1425||z>1692||x<2981||x>3058||!isOpen())return false;
+    return stalls.some(a=>{
+      if(Math.abs(a.y-y)>1.73||Math.abs(a.z-z)>3.5)return false;
+      const s=Math.sin(a.yaw),c=Math.cos(a.yaw),u=(x-a.x)*c-(z-a.z)*s,v=(x-a.x)*s+(z-a.z)*c;
+      return Math.abs(u)<1.54&&Math.abs(v)<.58||a.side&&u>1.68&&u<2.88&&Math.abs(v)<.99;
+    });
+  });
 
   // ===== 4. 串灯（总策划 12-04 验收意见：要画电线、下垂成弧，灯泡小、暖黄、光晕小）=====
   //   一根根电线横拉在摊棚檐下（顺着巷子，每 5 米一个挂点）和过巷子（每 10 米一根）；灯泡直径 7 厘米、间距 40 厘米、#FFC46B，
@@ -167,7 +167,15 @@ export async function makeNightMarket(ctx) {
 
   // ===== 6. 夜里的人：每个摊子前站一两个，巷子里零星几个 =====
   const FK = makeFolk(THREE), crowd = [];
-  stalls.forEach((st, i) => {const n = 1 + (i % 2); for (let k = 0; k < n; k++) {const [x, z] = W(st.s - .5 + k * .9, st.sg * 1.6); crowd.push({x, y: ground(x, z), z, ry: yawAt(st.s, 0, st.sg), v: i * 3 + k});}});
+  stalls.forEach((st,i)=>{
+    const {x,y,z,yaw:a}=st,s=Math.sin(a),c=Math.cos(a);
+    crowd.push({x:x-s*.938,y,z:z-c*.938,ry:a,v:i%16});
+    const n=i%5===1?2:i%3===1?0:1;
+    for(let j=0;j<n;j++){
+      const d=1.06+j*.32,u=j?.85:-.52,px=x+d*s+u*c,pz=z+d*c-u*s;
+      crowd.push({x:px,y:ground(px,pz),z:pz,ry:a+PI,v:i*3+j+4});
+    }
+  });
   if(ctx.streetRhythm?.old) for (let s = 15; s < LEN - 10; s += 7) {const [x, z] = W(s, ((s * 7) % 3 - 1) * .7); crowd.push({x, y: ground(x, z), z, ry: yawAt(s, (s % 2) ? 1 : -1, 0), v: 200 + s});}
   if (crowd.length) {const cg = new THREE.Group(); FK.crowd(cg, crowd, 'stand'); G.add(cg);}
 
@@ -187,7 +195,8 @@ export async function makeNightMarket(ctx) {
 
   {let tt = 0; (ctx.onFrame = ctx.onFrame || []).push(dt => {if (!OPENG.visible || !smoke.length) return; tt += dt || 0; for (const me of smoke) {const [x, y, z, ph] = me.userData.base, k = ((tt * .35 + ph) % 2.4) / 2.4; me.position.set(x + Math.sin(tt + ph) * .055, y + k * .7, z); me.scale.setScalar(.45 + k * .35); me.material.opacity = .10 * (1 - k);}});}
   // ===== 9. 给打工框架的点位（阿海烧烤）=====
-  let out = {name: '曾厝垵夜市', hours: [OPEN, CLOSE], stalls: stalls.length, bulbs: BULB.length, open: isOpen, group: G};
+  streetOrders(ctx,stalls,isOpen);
+  let out = {spots:stalls,name: '曾厝垵夜市', hours: [OPEN, CLOSE], stalls: stalls.length, bulbs: BULB.length, open: isOpen, group: G};
   if (bbq) {const {s, sg} = bbq, pt = (a, v, fu, fv) => {const [x, z] = W(s + a, v); return {x: +x.toFixed(2), z: +z.toFixed(2), y: +ground(x, z).toFixed(2), yaw: +yawAt(s, fu, fv).toFixed(3)};};
     const st = pt(-1.3, sg * 3.85, 0, -sg), [cpx, cpz] = W(s - 1.3, sg * 5.0), [clx, clz] = W(s - 1.0, -sg * 2.5);   // 员工位：烤炉后面朝街；镜头从炉后往外看
     out = Object.assign(out, {stations: {bbq: st}, cam: {pos: {x: +cpx.toFixed(2), y: +(ground(cpx, cpz) + 1.75).toFixed(2), z: +cpz.toFixed(2)}, look: {x: +clx.toFixed(2), y: +(ground(clx, clz) + 1.15).toFixed(2), z: +clz.toFixed(2)}},

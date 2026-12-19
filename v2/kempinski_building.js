@@ -1,6 +1,6 @@
 // 厦门源昌凯宾斯基。保留湖滨中路原址与朝向，裙楼正面朝本地 +z。
 // 公开资料 https://www.kempinski.com/cn/hotel-xiamen/overview/hotel-information/our-hotel
-import {fitout} from './arcade_kit.js?v=992';
+import {fitout} from './arcade_kit.js?v=993';
 
 const tau=Math.PI*2, bone='#f9e5bb',stone='#d3ac7b',gold='#c38a3c',blue='#17364b',glass='#527d90',dark='#523121';
 export function hotelShell(T,root){
@@ -55,7 +55,10 @@ export function hotelShell(T,root){
       for(let n=1;n<6;n++)b(s*62.78,5.1*n,z,.16,.51,4,stone);
     }
   }
-  b(0,0,-12.55,40,30,34.9,stone);
+  // 二楼向内扩十米，给明档和备餐间让出净空。
+  b(0,0,-12.55,40,8,34.9,stone);
+  b(0,8,-17.55,40,6,24.9,stone);
+  b(0,14,-12.55,40,16,34.9,stone);
   for(let i=0;i<22;i++)b(-58.8+i*5.6,2,-30.1,3.3,25,.2,glass);
   for(const y of [6,11,16,21,26,28.4]){
     b(0,y,-30.19,125.6,.39,.46,bone);

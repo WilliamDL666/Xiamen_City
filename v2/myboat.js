@@ -1,3 +1,4 @@
+import {swell,cabinKey,walkCabin} from './sea_fleet.js?v=993';
 // ---------- 租船、买船、自己开船（玩法设计 2026-12-06，用户反馈，总策划派 ③）----------
 // 入口：海上世界游艇码头栈桥口按 F → 海上体验菜单按 5（seafun.js）→ 这里的码头小菜单：
 //   1～4 选船（游艇、夜游小艇、帆船、海上摩托）→ R 租（先付第一个钟头，以后每开满一个游戏小时自动续一小时，钱不够就提醒并让你开回来）
@@ -56,12 +57,12 @@ export function makeMyBoat(ctx) {
     const sea = SEA(), b0 = sea && sea.berth ? sea.berth(kind) : null; if (!b0) {toast('码头还没准备好'); return;}
     // 从栈桥头外面 55 米出发（泊位夹在浮桥中间、旁边还停着风景游艇，从泊位出发一开就撞）
     const sx = b0.pier.x + Math.sin(b0.yaw) * 55, sz = b0.pier.z + Math.cos(b0.yaw) * 55;
-    const boat = sea.model(kind); boat.position.set(sx, 0, sz); boat.rotation.y = b0.yaw; boat.userData.noFarCull = true; scene.add(boat);
+    const boat = sea.model(kind,true); boat.position.set(sx, 0, sz); boat.rotation.y = b0.yaw; boat.userData.noFarCull = true; scene.add(boat);
     R = {wind: b0.yaw + PI * .6, kind, rent, boat, x: sx, z: sz, yaw: b0.yaw, v: 0, view: 'seat', zoom: 1, offY: 0, offP: 0, lastY: null, lastP: null, paidTo: clock() + 60, t: 0, hitT: 0};
     (ctx.onWalk = ctx.onWalk || []).push(hold); addEventListener('keydown', key, true); addEventListener('keyup', keyUp, true); addEventListener('wheel', wheel, {capture: true, passive: false});
     document.body.classList.add('xsea');
     toast(`${BOATS[kind].n} · ${rent ? '租的' : '自己的船'}`, 'W/S 油门 · A/D 转向 · V 船里船外 · 滚轮远近 · 靠码头按 F 下船');}
-  const key = e => {if (!R) return;
+  const key = e => {if (!R||cabinKey(e,R,keys)) return;
     if (e.code === 'KeyV') {R.view = R.view === 'seat' ? 'out' : 'seat'; R.offY = R.offP = 0; R.lastY = null;}
     else if (e.code === 'KeyF') {dock();}
     else if (e.code === 'Escape') {if (R.escT && performance.now() - R.escT < 3000) tow(); else {R.escT = performance.now(); toast('开到码头边按 F 下船', '3 秒内再按一次 Esc：叫拖船拖回海上世界游艇码头');}}
@@ -78,6 +79,7 @@ export function makeMyBoat(ctx) {
     dt = Math.min(dt || 0, .1); if (R.cy == null) R.cy = R.yaw; R.cy += wrapA(R.yaw - R.cy) * Math.min(1, dt * (R.view === 'seat' ? 14 : 4));
     if (R.lastY == null) {R.lastY = Pp.yaw; R.lastP = Pp.pitch;}
     R.offY += Pp.yaw - R.lastY; R.offP += Pp.pitch - R.lastP; R.offP = Math.max(-1, Math.min(1, R.offP));
+    if(R.view==='cabin'){walkCabin(R,keys,Pp,dt);return;}
     const L = ((R.view === 'seat' ? sea.seatLocal : sea.outLocal) || {})[R.kind] || [0, 3, -10], z = R.view === 'out' ? R.zoom : 1, lx = L[0] * z, lz = L[2] * z, c = Math.cos(R.cy), sn = Math.sin(R.cy);
     Pp.x = R.x + lx * c + lz * sn; Pp.z = R.z - lx * sn + lz * c; Pp.y = L[1] * z + (R.bob || 0) * .15 - 1.62; Pp.yaw = R.cy + R.offY; Pp.pitch = (R.view === 'out' ? -.2 : -.05) + R.offP; R.lastY = Pp.yaw; R.lastP = Pp.pitch;}
 
@@ -134,7 +136,7 @@ export function makeMyBoat(ctx) {
   function sim(dt) {
     dt = Math.min(dt || 0, .1); if (!R) return; R.t += dt;
     obsT -= dt; if (obsT <= 0) {obsT = 1; refreshObs();}
-    const B = BOATS[R.kind], thr = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), st = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
+    const B = BOATS[R.kind], thr = R.view==='cabin'?0:(keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), st = R.view==='cabin'?0:(keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
     const sail = R.kind === 'sail', vmax = sail ? 4 + 5 * Math.max(0, Math.cos(R.yaw - R.wind)) : B.vmax;   // 帆船：顺风（船头和风去的方向一致）最快 9 米/秒，横风 4，顶风只能慢慢漂（和体验课一样）
     if (sail && R.v > vmax) R.v = Math.max(vmax, R.v - 1.5 * dt);
     if (thr > 0) R.v = Math.min(vmax, R.v + B.acc * dt); else if (thr < 0) R.v = Math.max(-3, R.v - (R.v > 0 ? B.acc * 1.6 : 1.2) * dt); else R.v *= Math.exp(-.45 * dt);   // 不给油慢慢停
@@ -151,6 +153,7 @@ export function makeMyBoat(ctx) {
     const arrow = sail ? ['↓', '↙', '←', '↖', '↑', '↗', '→', '↘'][Math.round((((R.wind - R.yaw) % (2 * PI)) + 2 * PI) % (2 * PI) / (PI / 4)) % 8] : '';
     const d = nearDock();
     hud.style.display = 'block'; hud.textContent = `${B.ic} ${B.n} · ${Math.round(Math.abs(R.v) * 3.6)} km/h${R.v < -.1 ? ' 倒车' : ''}${sail ? ' · 风从 ' + arrow + ' 吹来' + (Math.cos(R.yaw - R.wind) > .5 ? '（顺风）' : Math.cos(R.yaw - R.wind) < -.3 ? '（顶风）' : '') : ''}${R.rent ? ` · 租到 ${String(Math.floor(((R.paidTo % 1440) + 1440) % 1440 / 60)).padStart(2, '0')}:${String(Math.round(((R.paidTo % 1440) + 1440) % 1440 % 60)).padStart(2, '0')}` : ''}${d ? ` · ${d.n} ${Math.round(d.dd)} 米 · 按 F 靠岸` : ''}`;
+    swell(R,hud);
   }
 
   // ---- 车库「船」一栏（接在 mycar.js 的 carmodUI.html 后面）----

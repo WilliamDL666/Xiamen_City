@@ -1,13 +1,14 @@
+import {buffetRoom,bars,seats} from './kempinski_buffet.js?v=993';
 // 大堂、二楼开放式自助餐厅、康体中心及湖景套房。按镜头所在楼层显示。
-import {fitout} from './arcade_kit.js?v=992';
-import {applyFinishes} from './kempinski_finish.js?v=992';
-import {makeFolk} from './toyfolk.js?v=992';
+import {fitout} from './arcade_kit.js?v=993';
+import {applyFinishes} from './kempinski_finish.js?v=993';
+import {makeFolk} from './toyfolk.js?v=993';
 
 const bone='#ffeac7',stone='#ceb095',gold='#d49846',navy='#244353',cream='#fff4df',oak='#a36036',
   dark='#532a1a',ink='#221d22',teal='#287475',coral='#b44845',sage='#62865f',tau=Math.PI*2;
 export const floors=[
   {level:'1F',name:'酒店大堂',y:0,w:19.62,a:5,d:30,h:7.8},
-  {level:'2F',name:'二楼咖啡厅 · 自助餐',y:8,w:19.62,a:5,d:30,h:6},
+  {level:'2F',name:'二楼咖啡厅 · 自助餐',y:8,w:19.62,a:-5,d:30,h:6},
   {level:'康体',name:'恒温泳池 · 健身房',y:24,w:19.62,a:5,d:30,h:5},
   {level:'湖景',name:'湖景套房',y:136,w:9.6,a:1,d:14,h:3.82},
 ];
@@ -47,7 +48,7 @@ function floorFinish(T,root,f,id,{glow,rosette}){
     g.restore();
   }
   const scale=w/(2*f.w);
-  const shade=(x,z,a,b,factor=.63)=>glow(g,w/2+x*scale,(z-f.a)*scale,a*scale,b*scale,'rgba(50,18,9,'+factor+')','rgba(50,18,9,0)');
+  const shade=(x,z,a,b,factor=.63)=>glow(g,w/2+x*scale,(z-f.a)*h/(f.d-f.a),a*scale,b*scale,'rgba(50,18,9,'+factor+')','rgba(50,18,9,0)');
   for(let j=0;j<45;j++)line(j,1.58,'rgba(57,24,9,'+(.72*(1-j/45))+')');
   for(let x=85;x<w;x+=126)glow(g,x,h,111,476,'rgba(255,249,202,.6)','rgba(255,247,222,0)');
   if(!id||id===1){
@@ -59,12 +60,14 @@ function floorFinish(T,root,f,id,{glow,rosette}){
       }
     }
     for(const a of [-1,1]){
-      shade(a*11.8,9.02,7.9,2.5);
+      if(!id)shade(a*11.8,9.02,7.9,2.5);
       if(!id)for(const z of [10.5,17.52,24.41])shade(a*6.45,z,1.6,1.43);
-      if(id)for(const z of [19.55,25.7])for(const x of [5.51,10.8,16])shade(x*a,z,2.9,1.64);
     }
     if(!id)shade(0,17.7,3.1,2.85,.92);
-    else for(const x of [-10.78,0,10.78])shade(x,13.1,5.2,2.51,.86);
+    else {
+      for(const [x,z,w] of bars)shade(x,z,w*.76,2.65,.86);
+      for(const [x,z] of seats)shade(x,z,2.9,2.35);
+    }
   }else if(id===2){
     for(const x of [-14,-9,-4,4,9,14])shade(x,27.36,1.66,2.26);
     for(const x of [-14,-11,-8,-5,5,8,11,14])shade(x,9.5,1.16,2.36);
@@ -248,76 +251,7 @@ export function hotelFloor(T,root,id){
     }
   }
 
-  if(id===1){
-    // 三座开放餐岛。留出中央通道，沿窗设双人位，靠后是明档厨房。
-    for(const x of [-12,12]){
-      cabinet(x,6.712,12.94,.959,1.119);
-      b(x,2.766,6.712,11.97,.612,1.625,'#acbac5');
-      b(x,3.374,6.712,10.28,h-3.37,.882,navy);
-      for(let j=-4;j<=4;j++){
-        const u=x+j*1.247;
-        b(u,.96,6.66,.947,.055,.843,ink);
-        t(u,1.022,6.66,.34,.288,'#a3b4ba');t(u,1.31,6.66,.38,.067,cream);
-        t(u,1.383,6.66,.076,.061,ink);
-        bright.box(u,2.727,6.74,.68,.045,.31,'#fffcd0');
-      }
-    }
-    for(const [j,name] of ['海鲜冷盘','手作点心','甜品咖啡'].entries()){
-      const x=(j-1)*10.78;
-      cabinet(x,13.1,6.39,1.065,2.197);
-      b(x,3.157,13.1,6.76,.112,2.477,oak);
-      b(x,3.25,13.1,6.85,.116,2.55,gold);
-      for(const s of [-1,1]){
-        t(x+s*2.82,1.08,13.1,.069,h-1.096,gold,8);
-        b(x,2.475,13.15+s*1.04,4.72,.72,.125,teal);
-        sign(x,2.524,13.15+s*1.122,4.51,.621,name,teal,cream,s===1?0:Math.PI);
-        bright.box(x,2.431,13.15+s*1.04,4.67,.043,.169,'#ffe28a');
-      }
-      sign(x,.22,14.236,3.36,.51,'自助餐    ¥ 118  / 人',dark,bone);
-      // 餐岛两侧的备餐盘、分餐夹和保温灯
-      for(const s of [-1,1]){
-        const vx=x+2.973*s;
-        for(let u=0;u<6;u++)t(vx,1.066+u*.031,13.782,.214,.026,cream,12);
-        t(vx,1.069,12.54,.141,.238,navy,10);
-        for(let u=0;u<5;u++)beam(vx,1.26,12.54,vx+(u-2)*.064,1.531,12.54+.059*(u%2),.014,gold,4);
-        for(let j=-2;j<=2;j++)bright.tube(x+j*1.14,3.075,13.1+s*.51,.154,.081,'#fff0a9',8);
-      }
-      for(const s of [-1,1])for(let m=-3;m<=3;m++){
-        const u=x+m*.78,z=13.1+.647*s;
-        b(u,1.066,z,.72,.04,.671,j===1?dark:navy);
-        b(u,1.104,z,.638,.025,.626,cream);
-        if(j===0)k.seafood(u,1.135,z);
-        else if(j===1)k.dim(u,1.131,z,.224);
-        else if(m%2)k.latte(u,1.131,z);
-        else k.pastry(u,1.131,z,true);
-      }
-      for(let i=-4;i<=4;i++){
-        const u=x+.47*i;
-        t(u,1.068,13.14,.172,.097,cream);o(u,1.229,13.14,.15,.121,.15,i%2?coral:sage);
-      }
-      stand.push({x:x+1.83,z:10.45,y:.034,v:j+2});
-    }
-    for(const x of [-16,-10.8,-5.51,5.51,10.8,16])for(const z of [19.55,25.7]){
-      table(x,z,1.04,.83);
-      for(const j of [-1,1]){
-        const X=x+j*1.45;
-        seat(X,z,-j*Math.PI/2,1.08,x>0?teal:coral);
-        t(x+j*.661,.861,z,.223,.026,cream,12);
-        b(x+j*.665,.892,z,.29,.036,.113,navy);
-        k.latte(x+j*.54,.861,z+.422);
-        if(j===1&&z>20&&x!==5.51)seated.push({x:X,y:.095,z,ry:-Math.PI/2,v:x>0?0:4});
-      }
-      for(const side of [-1,1]){
-        b(x+side*.636,.871,z-.278,.427,.014,.018,gold);b(x+side*.636,.871,z-.32,.427,.013,.021,ink);
-        t(x+side*.321,.858,z-.34,.083,.14,teal,8);
-      }
-      flowers(x,.862,z,.74);
-      t(x,3.457,z,.027,h-3.49,dark,6);bright.tube(x,2.957,z,.429,.51,'#ffde99');
-      t(x,3.434,z,.441,.054,gold);
-    }
-    for(const x of [-18.3,18.3])for(const z of [10.06,16.45,22.58,28.46])k.plant(x,.062,z,1.8);
-    walkers.push({x:-5.36,z:15,v:6},{x:5.36,z:20,v:2});
-  }
+  const mist=id===1?buffetRoom({T,room,k,bright,glass,stand,seated,walkers,wall,table,seat,light,flowers,rug}):null;
   if(id===2){
     // 25 米池长，泳道浮球、下水扶手和池边休憩区。
     b(0,.04,19.71,25.53,.1,9.19,navy);
@@ -437,12 +371,12 @@ export function hotelFloor(T,root,id){
   if(seated.length)folk.crowd(room,seated,'sit');
   const visitors=walkers.length?folk.crowd(room,walkers,'walk'):null;
   function tick(time){
+    mist?.(time);
     if(visitors)walkers.forEach(({x},i)=>{
       const u=(time*.11+i*.49)%2,forward=u<1;
+      if(id===1){visitors.set(i,x,.04,-1.6+19.41*(forward?u:2-u),forward?0:Math.PI,1);return;}
       const z=9.28+(forward?u:2-u)*16.67;
-      const side=id===1?Math.sign(x)*Math.max(2.31,Math.abs(x)-Math.max(0,z-14.14)):x;
-      const angle=id===1&&z>14.14&&z<17.19?-.79*Math.sign(x):0;
-      visitors.set(i,side,.04,z,angle+(forward?0:Math.PI),1,Math.sin(time*8.9+i));
+      visitors.set(i,x,.04,z,(forward?0:Math.PI),1,Math.sin(time*8.9+i));
     });
   }
   return {room,obstacles,tick};

@@ -4,23 +4,24 @@
 // 材质：桥面和地面马路同一套路面（city.js 地形着色器车行道那层：同一张沥青贴图、世界坐标 1/6 平铺、大块明暗、夜里吃城市灯光图），全城高架就这一个材质；
 //   顶面法线一律朝上（原来按三角形算，坡上、弯上的块和平的块亮度不一样，叠着的两块深浅不一）
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {paintLevel} from './anime.js?v=992';
-import {promenade} from './seaside_walk.js?v=992';
-import {viaductCore,makeWalkCut} from './viaduct_core.js?v=992';
-import {deckLights} from './deck_lights.js?v=992';
-import {tapers, walls, grade} from './deck_ends.js?v=992';
-import {dropBikeway} from './bikeway_gone.js?v=992';
-import {leafMat, shrubGeo} from './path_kit.js?v=992';
-import {gpuOnly} from './perf.js?v=992';
+import {paintLevel} from './anime.js?v=993';
+import {refinedStreet} from './street_finish.js?v=993';
+import {promenade} from './seaside_walk.js?v=993';
+import {viaductCore,makeWalkCut} from './viaduct_core.js?v=993';
+import {deckLights} from './deck_lights.js?v=993';
+import {tapers, walls, grade} from './deck_ends.js?v=993';
+import {dropBikeway} from './bikeway_gone.js?v=993';
+import {leafMat, shrubGeo} from './path_kit.js?v=993';
+import {gpuOnly} from './perf.js?v=993';
 
 export async function buildViaducts(ctx, {farTiles, updaters}) {
   const {THREE, scene, W, ground, img, U} = ctx, Q = location.search;
   const G0 = (x, z) => Math.max(ground(x, z), 0);
-  const META = await fetch('data/deck_meta.json?v=992').then(r => r.json()).catch(() => []);
+  const META = await fetch('data/deck_meta.json?v=993').then(r => r.json()).catch(() => []);
   dropBikeway(W, META, Q);
   const DESIGN = /olddesign/.test(Q) ? new Map() : new Map(((await fetch('data/viaduct_design.json', {cache: 'no-cache'}).then(r => r.json()).catch(() => ({}))).roads || []).map(r => [r.id, r]));
-  const NOISE = await fetch('data/deck_noise.json?v=992').then(r => r.json()).catch(() => ({}));
-  const SMOOTH = /oldsmooth/.test(Q) ? null : await fetch('data/deck_smooth.json?v=992').then(r => r.ok ? r.json() : null).catch(() => null);   // 路面竖曲线（离线算好的高度），?oldsmooth 看原来的
+  const NOISE = await fetch('data/deck_noise.json?v=993').then(r => r.json()).catch(() => ({}));
+  const SMOOTH = /oldsmooth/.test(Q) ? null : await fetch('data/deck_smooth.json?v=993').then(r => r.ok ? r.json() : null).catch(() => null);   // 路面竖曲线（离线算好的高度），?oldsmooth 看原来的
   const t0 = performance.now();
   const R = viaductCore({W, META, DESIGN, NOISE, ground, Q, SMOOTH});
   const {ways, segs} = R;
@@ -40,18 +41,31 @@ export async function buildViaducts(ctx, {farTiles, updaters}) {
   if (SMOOTH) ctx.deckGrade = grade(segs, ways, G0);   // 贴着地面的桥面：地面的人行道、路缘石、灯杆让开（street.js 用）
   // ---------- 材质 ----------
   const asph = img('asphalt_02'), deckMat = new THREE.MeshStandardMaterial({color: '#ffffff', roughness: .82, side: THREE.DoubleSide});
+  const terrainPaint=paintLevel(ctx);
+  deckMat.userData.sand=true;
   deckMat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, {tLight: U.tLight, uLB: U.uLB, uNight: U.uNight, uSand: U.uSand, t_asph: {value: asph}});
+    Object.assign(s.uniforms, {uTerrainPaint: terrainPaint, uDeckRefine: ctx.refine?.K.on || {value:0}, tLight: U.tLight, uLB: U.uLB, uNight: U.uNight, uSand: U.uSand, t_asph: {value: asph}});
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vW;uniform sampler2D tLight,t_asph;uniform vec4 uLB;uniform float uNight,uSand;float gRough;vec3 gGlow;
+varying vec3 vW;uniform sampler2D tLight,t_asph;uniform vec4 uLB,uTerrainPaint;uniform float uNight,uSand,uDeckRefine;float gRough;vec3 gGlow;
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(dot(i,vec2(127.1,311.7)))*43758.5),b=fract(sin(dot(i+vec2(1,0),vec2(127.1,311.7)))*43758.5),c=fract(sin(dot(i+vec2(0,1),vec2(127.1,311.7)))*43758.5),d=fract(sin(dot(i+vec2(1,1),vec2(127.1,311.7)))*43758.5);return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}`)
       .replace('#include <map_fragment>', `{vec2 p=vW.xz;float big=n2(p*.013)*.6+n2(p*.05)*.4;
- vec3 c=mix(texture2D(t_asph,p/6.).rgb*.55,vec3(.16,.16,.16),.25)*mix(.92,1.05,big)*mix(.9,1.06,big);
- gRough=.82-uNight*.3;
+ // 同 city.js 车行道全覆盖的分支，使用同一世界坐标、骨料色、粗糙度和夜间灯光响应。
+ vec3 aggregate=texture2D(t_asph,p/6.).rgb;
+ vec3 c=${refinedStreet?'mix(aggregate*vec3(.44,.47,.51),vec3(.124,.136,.149),.27)*mix(.86,1.12,big)':'mix(aggregate*.55,vec3(.16,.16,.16),.25)*mix(.92,1.05,big)'};
+ c*=mix(.9,1.06,big);
+ gRough=${refinedStreet?'clamp(.88-aggregate.g*.29,.66,.88)-uNight*.13':'.82-uNight*.3'};
  diffuseColor.rgb=mix(c,vec3(.93,.93,.91)*mix(.96,1.03,big),uSand);
- gGlow=c*uNight*(.14+texture2D(tLight,(vW.xz-uLB.xy)/uLB.zw).rgb*2.2);}`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=gRough;')
+ vec3 lamp=texture2D(tLight,(vW.xz-uLB.xy)/uLB.zw).rgb;
+ gGlow=c*uNight*(.128+lamp*2.13);
+ if(uTerrainPaint.w>.01){
+   vec3 blue=vec3(.091,.127,.297)*(.52+.46*big)*.4;
+   float pool=smoothstep(.01,.205,lamp.r);
+   vec3 lit=mix(lamp*vec3(.53,.236,.047)+pool*vec3(.09,.038,.013),lamp*c*1.1,uDeckRefine);
+   gGlow+=uTerrainPaint.w*(blue*c+lit);
+ }}`)
+      // scenery.js 会在 roughnessmap_fragment 后叠加湿润和积水。先给底材，避免冲掉雨天反射。
+      .replace('#include <roughnessmap_fragment>', '#define roughness gRough\n#include <roughnessmap_fragment>\n#undef roughness')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=gGlow;');
   };
   deckMat.customProgramCacheKey = () => 'deckRoad';
@@ -69,8 +83,11 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
   farTiles(mk(R.fpar, concrete), 1800); farTiles(mk(R.frail, railMat), 900);
   farTiles(mk(R.hatch, lineM, true), 700);
   // 标线：按 300 米分块，离镜头 700 米外整块不画
-  {const mm = new THREE.MeshStandardMaterial({color: '#f2f2ee', roughness: .7, vertexColors: true, side: THREE.DoubleSide}), MK = [];
+  {const mm = ctx.roadLineMaterial || new THREE.MeshStandardMaterial({color: '#eeede7', roughness: .86, vertexColors: true, side: THREE.DoubleSide}), MK = [];
     for (const {pos, col} of R.marks.values()) {upTris(pos); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      const uv=new Float32Array(pos.length/3*2);
+      for(let i=0,j=0;i<pos.length;i+=3,j+=2){uv[j]=pos[i]*.5;uv[j+1]=pos[i+2]*.5;}
+      g.setAttribute('uv',new THREE.BufferAttribute(uv,2));
       const nn = new Float32Array(pos.length); for (let k = 1; k < nn.length; k += 3) nn[k] = 1; g.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); g.computeBoundingSphere();
       const m = new THREE.Mesh(g, mm); m.receiveShadow = true; scene.add(m); MK.push(m);}
     updaters.push((dt, cam) => {if (!cam) return; const cp = cam.position; for (const m of MK) {const c = m.geometry.boundingSphere.center; m.visible = (c.x - cp.x) ** 2 + (c.z - cp.z) ** 2 < (700 + m.geometry.boundingSphere.radius) ** 2;}});}

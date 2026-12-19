@@ -1,4 +1,5 @@
-import {plazaTree} from './xmu_grounds.js?v=992';
+import {plazaTree} from './xmu_grounds.js?v=993';
+import {furongGarden} from './furong_garden.js?v=993';
 // 思明校区。建南楼群与上弦场实景 https://news.xmu.edu.cn/info/1811/481661.htm
 // 原模型的窗洞、梁柱和台基为基准。新增饰面、红木窗棂和石檐，不重叠原来的碰撞墙。
 const legacy=new URLSearchParams(location.search).has('oldxmudetail');
@@ -135,6 +136,7 @@ function facade(ctx,building,id) {
 function lakeGarden(ctx){
   const lake=ctx.xmuSwans;if(!lake)return;
   const {lake:ring,center:[cx,cz],level}=lake;
+  furongGarden(ctx,ring);
   const parent=new ctx.THREE.Group();parent.position.set(cx,0,cz);ctx.scene.add(parent);
   const {box,leaf,finish}=details(ctx,parent,'芙蓉湖 · 水岸花木',330);
   let walked=0,next=0;

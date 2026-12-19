@@ -13,7 +13,7 @@
 // 对外：ctx.life = {owned, onBuy, onPlace, onStow, biz, onBizBuy, onBizUpgrade, onBizHire, state, items}；变了发 ctx.emit('life')。
 export async function makeLife(ctx) {
   const {THREE, scene} = ctx, PI = Math.PI;
-  const DATA = await fetch('./data/content/shop_items.json?v=992').then(r => r.json()).catch(() => null);
+  const DATA = await fetch('./data/content/shop_items.json?v=993').then(r => r.json()).catch(() => null);
   if (!DATA) return null;
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
   const emit = () => {try {ctx.emit && ctx.emit('life');} catch (e) {}};
@@ -197,7 +197,7 @@ export async function makeLife(ctx) {
     st.staff.push(k); save(); emit(); toast(`雇了${p.n}`, `${p.effect} · 日薪 ¥${p.wage}（每天结账时扣）`); return true;}
   const BIZ_NAME = {milktea: '奶茶店', bbq: '烤串摊', noodle: '沙茶面店', cart: '四果汤小摊'};
   // 小摊位盘下后在中山路真的摆一辆（my_cart.js），没盘下就不载入
-  let cartOn = false; function cart3D() {if (cartOn || !S.biz.cart) return; cartOn = true; import('./my_cart.js?v=992').then(m => m.makeMyCart(ctx)).catch(e => console.error('小摊位', e));}
+  let cartOn = false; function cart3D() {if (cartOn || !S.biz.cart) return; cartOn = true; import('./my_cart.js?v=993').then(m => m.makeMyCart(ctx)).catch(e => console.error('小摊位', e));}
   // 每天 0 点结账
   function settle() {const d = day(); let tot = 0; const lines = [];
     for (const id in S.biz) {const st = S.biz[id], b = BZ[id]; if (st.last == null) st.last = d; let n = 0;

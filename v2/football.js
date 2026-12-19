@@ -1,9 +1,9 @@
-import {newKit} from './football_kit.js?v=992';
-import {scoreFlash} from './score_flash.js?v=992';
-import {matchAudio} from './football_audio.js?v=992';
-import {squads} from './football_players.js?v=992';
-import {venue} from './football_pitch.js?v=992';
-import { match } from './football_rules.js?v=992';
+import {newKit} from './football_kit.js?v=993';
+import {scoreFlash} from './score_flash.js?v=993';
+import {matchAudio} from './football_audio.js?v=993';
+import {squads} from './football_players.js?v=993';
+import {venue} from './football_pitch.js?v=993';
+import { match } from './football_rules.js?v=993';
 // 城市里的比赛只在开赛时建模，退出时销毁整组资源。
 function teamView(ctx, t, m) {
   const T = ctx.THREE,

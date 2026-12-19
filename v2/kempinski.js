@@ -1,6 +1,7 @@
+import {buffetService} from './kempinski_buffet.js?v=993';
 // 湖滨中路原楼址。大堂由街上直接走入，楼上的空间与入口共用本地坐标。
-import {hotelShell} from './kempinski_building.js?v=992';
-import {floors,hotelFloor} from './kempinski_rooms.js?v=992';
+import {hotelShell} from './kempinski_building.js?v=993';
+import {floors,hotelFloor} from './kempinski_rooms.js?v=993';
 
 export function kempinski(ctx,site){
   const {THREE:T}=ctx,[X,Z]=site.c,A=site.face,S=Math.sin(A),C=Math.cos(A),Y=ctx.ground(X,Z);
@@ -76,30 +77,14 @@ export function kempinski(ctx,site){
     menu('凯宾斯基 · 前台','欢迎来到筼筜湖畔。房卡在办理入住后 24 个游戏小时内有效。',[
       [guest()?'使用房卡返回套房':'入住湖景套房   ¥388',booking],
       ['参观湖景套房',()=>jump(3,0,3.34)],
-      ['前往二楼咖啡厅',()=>jump(1,0,7.42)],
+      ['前往二楼咖啡厅',()=>jump(1,0,-2.52)],
       ['健身中心与泳池',()=>jump(2,0,7.42)]]);
   }
   function elevator(i){
     menu('酒店客梯','当前楼层  ·  '+floors[i].name,floors.flatMap((f,j)=>i===j?[]:[
       [f.level+'   '+f.name+(j===3&&!guest()?'  ·  参观':''),()=>jump(j,0,f.a+2.48)]]));
   }
-  function buffetMenu(station){
-    const food=[['海鲜冷盘',23,'sea'],['手作点心',15,'dim'],['莓果芝士塔',11,'pie']][station];
-    const meal=AUI.state.kempTray;
-    if(!buffet()){
-      menu('二楼咖啡厅 · 自助餐','用餐时间为 120 个游戏分钟。购票后可在三座餐台取餐，带到窗边餐位享用。',[
-        ['开餐   ¥118',()=>{
-          if(!serve('二楼自助餐',118,0,0,0))return;
-          AUI.save('kempMeal',ctx.game.clock()+120);AUI.save('kempTray',[]);buffetMenu(station);
-        }]]);
-    }else{
-      const tray=meal||[],selected=tray.some(a=>a[0]===food[0]);
-      menu(food[0],'本次用餐还剩 '+Math.round(AUI.state.kempMeal-ctx.game.clock())+' 分钟。\n'+
-        (tray.length?'餐盘里有 '+tray.map(a=>a[0]).join('、'):'餐盘空着，可以在各餐台各选一份。'),
-        selected?[['从餐盘移除',()=>AUI.save('kempTray',tray.filter(a=>a[0]!==food[0]))]]:
-        [['取一份'+food[0],()=>{AUI.save('kempTray',[...tray,food]);toast('已取餐','可继续挑选，或到窗边餐桌用餐');}]]);
-    }
-  }
+  const dining=buffetService(ctx,rooms[1].room,menu,serve,toast);
   function eat(){
     const tray=AUI.state.kempTray;
     if(!buffet()||!tray?.length){toast('窗边餐位','请先去开放厨房前的自助餐台取餐');return;}
@@ -124,13 +109,7 @@ export function kempinski(ctx,site){
       if(dist(0,17.7)<4.43)return action('酒店导览',()=>menu('源昌凯宾斯基大酒店','面向客梯，左侧前台办理入住，右侧美食廊供应西点。客梯通往自助餐厅、泳池和湖景套房。',[
         ['前台服务',reception],['查看楼层',()=>elevator(0)]]));
     }
-    if(i===1){
-      const station=Math.round(x/10.78)+1;
-      if(station>=0&&station<=2&&Math.abs((station-1)*10.78-x)<4.83&&Math.abs(z-13.1)<3.65){
-        return action(['海鲜冷盘','手作点心','甜品咖啡'][station]+' · '+(buffet()?'取餐':'自助餐'),()=>buffetMenu(station));
-      }
-      if(z>16.94&&Math.abs(x)>3.18)return action('窗边餐位 · 用餐',eat);
-    }
+    if(i===1)return dining.local(x,z,eat);
     if(i===2){
       if(z<12.67&&Math.abs(x)>3.28)return action('健身房 · 训练',()=>menu('湖景健身房','跟随跑步机训练计划，消耗 6 点体力。',[
         ['慢跑 15 分钟',()=>{
@@ -162,6 +141,7 @@ export function kempinski(ctx,site){
     shell.windows.visible=n>.21;shell.detail.visible=shell.lights.visible=D<226**2;
     const observer=ctx.getMode?.()==='walk'&&inside(ctx.__P)?ctx.__P:c;
     const i=inside(observer)?level(observer.y):0;
+    dining.tick(i===1&&ctx.getMode?.()==='walk'&&inside(ctx.__P)&&level(ctx.__P.y)===1);
     shell.tower.visible=i!==3;
     if(!shell.tower.visible)shell.windows.visible=false;
     for(const m of shell.tower.children)m.material.color.setRGB(1-.84*n,1-.76*n,1-.59*n);

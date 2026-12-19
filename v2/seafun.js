@@ -1,3 +1,4 @@
+import {fleetBoat,swell,cabinKey,walkCabin} from './sea_fleet.js?v=993';
 // ---------- 海上体验：游艇出海、海上摩托、帆船体验课、夜游小艇（玩法设计 2026-12-05，总策划第三期第 3 批 ⑦）----------
 // 商品：shop_items.json 的 sea 4 项（价钱、游戏时长 mins 照它）。买票两种都行：
 //   · 海上世界游艇码头（ctx.places.seaworld.marina）栈桥口按 F，选 1～4 直接买；
@@ -9,12 +10,12 @@
 //   摩托 90 秒、帆船 150 秒（帆船顺风快、顶风慢，屏幕上有风向箭头）。到时间自动开回码头。
 // 模型：先用简单占位；用户 Tripo 的 veh_yacht / veh_jetski / veh_sailboat（生图建模导入到 assets/bld/）到了，把文件名加进 GLB_READY 就换上。
 // 事件：sea_trip（id，成就按不同项目计数）。对外 ctx.sea = {busy(), state(), addVoucher(id, n)}
-import {makeToy} from './toy.js?v=992';
-import {loadVeh} from './tripo_veh.js?v=992';
+import {makeToy} from './toy.js?v=993';
+import {loadVeh} from './tripo_veh.js?v=993';
 
 export async function makeSeaFun(ctx) {
   const {THREE, scene} = ctx, PI = Math.PI, TAU = PI * 2;
-  const DATA = await fetch('./data/content/shop_items.json?v=992').then(r => r.json()).catch(() => null);
+  const DATA = await fetch('./data/content/shop_items.json?v=993').then(r => r.json()).catch(() => null);
   const ITEMS = {}; for (const o of (DATA && DATA.sea) || []) ITEMS[o.id] = o;
   const ORDER = ['yacht_tour', 'jet_ski', 'sailing_lesson', 'night_boat'];
   const HOURS = {yacht_tour: [540, 1080], jet_ski: [540, 1080], sailing_lesson: [540, 1020], night_boat: [1140, 1380]};
@@ -65,12 +66,13 @@ export async function makeSeaFun(ctx) {
   // 船模型只载一份（地编 2026-12-17）：走 tripo_veh.js 的缓存，和岸边停的同款船共用网格和贴图；材质这边另抄一份，改颜色改材质不影响别处的船。每次出海只是克隆一艘，回来不能释放共用的网格和贴图。?oldsea 退回每次重新载
   const SHIP = {}, oldSea = /[?&]oldsea\b/.test(location.search);
   function ship(nm) {
-    if (oldSea) return ctx.GL.loadAsync(`../assets/tripo/out/${nm}.glb?v=992`).then(gl => gl.scene);
+    if (oldSea) return ctx.GL.loadAsync(`../assets/tripo/out/${nm}.glb?v=993`).then(gl => gl.scene);
     if (!SHIP[nm]) SHIP[nm] = loadVeh(ctx, nm).then(m => {const own = new Map(), mine = a => {if (!own.has(a)) {const b = a.clone(); delete b.userData.toy; delete b.userData.sand; own.set(a, b);} return own.get(a);};
       m.traverse(o => {if (o.isMesh) {o.receiveShadow = false; o.material = Array.isArray(o.material) ? o.material.map(mine) : mine(o.material);}}); return m;}).catch(e => {delete SHIP[nm]; throw e;});
     return SHIP[nm].then(m => m.clone(true));
   }
-  function model(kind) {
+  function model(kind,rental=false) {
+    if(!oldSea)return fleetBoat(ctx,kind,rental);
     const g = new THREE.Group(), nm = {yacht: 'veh_yacht', jet: 'veh_jetski', sail: 'veh_sailboat', night: 'veh_nightboat'}[kind];
     if (GLB_READY.has(nm) && ctx.GL) {const len = {yacht: 15, jet: 3.2, sail: 6, night: 12}[kind];   // 生图建模 12-05：夜游小艇照实物 12 米
       ship(nm).then(m => {if (g.userData.gone) return; const b = new THREE.Box3().setFromObject(m), sz = b.getSize(new THREE.Vector3()); m.scale.setScalar(len / Math.max(sz.x, sz.z)); const b2 = new THREE.Box3().setFromObject(m), c = b2.getCenter(new THREE.Vector3()); m.position.set(-c.x, -b2.min.y - len * .04, -c.z); m.traverse(o => {if (o.isMesh) o.castShadow = true;}); g.clear(); g.add(m); if (kind === 'night') m.add(g.userData.bulbs = nightBulbs());}).catch(() => {});}
@@ -101,10 +103,10 @@ export async function makeSeaFun(ctx) {
   // ---- 进行中 ----
   let R = null;   // {id, kind, boat, phase, ...}
   const busy = () => !!R;
-  function berth(kind) {const A = MA(); if (!A || !A.berths || !A.berths.length) return null; const want = kind === 'jet' ? 'jetski' : kind === 'sail' ? 'sail' : 'yacht';
-    const b = A.berths.find(q => q.kind === want) || A.berths[0];
+  function berth() {const A=MA();if(!A?.berths?.length)return null;
     let mx = 0, mz = 0; for (const q of A.berths) {mx += q.x; mz += q.z;} mx /= A.berths.length; mz /= A.berths.length;   // 外海方向：栈桥口 → 泊位中心（栈桥垂直海岸伸出去）
-    return {x: b.x, z: b.z, yaw: Math.atan2(mx - A.pier.x, mz - A.pier.z), pier: A.pier};}
+    const yaw=Math.atan2(mx-A.pier.x,mz-A.pier.z);
+    return {x:A.pier.x+58*Math.sin(yaw),z:A.pier.z+58*Math.cos(yaw),yaw,pier:A.pier};}
   function start(id) {
     const it = ITEMS[id], kind = {yacht_tour: 'yacht', jet_ski: 'jet', sailing_lesson: 'sail', night_boat: 'night'}[id], b0 = berth(kind), A = MA(); if (!it || !b0) return;
     const boat = model(kind); boat.position.set(b0.x, WATER, b0.z); boat.rotation.y = b0.yaw; scene.add(boat);
@@ -117,7 +119,7 @@ export async function makeSeaFun(ctx) {
     say(`${it.n} · 出发`, kind === 'jet' ? 'W/S 油门 · A/D 转向 · 别出了浮标圈 · Esc 回码头' : kind === 'sail' ? 'W/S 收帆放帆 · A/D 转舵 · 顺风跑得快 · Esc 回码头' : '鼠标转头看风景 · V 切船外视角 · Esc 直接回码头', 7);
   }
   const keys = {};
-  const key = e => {if (!R) return; if (e.code === 'Escape') {e.stopImmediatePropagation(); e.preventDefault(); finish(true); return;}
+  const key = e => {if (!R||cabinKey(e,R,keys)) return; if (e.code === 'Escape') {e.stopImmediatePropagation(); e.preventDefault(); finish(true); return;}
     if (e.code === 'KeyV') {e.stopImmediatePropagation(); e.preventDefault(); R.view = R.view === 'seat' ? 'out' : 'seat'; R.offY = R.offP = 0; R.lastY = null; return;}
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyF', 'KeyE', 'ShiftLeft'].includes(e.code)) {keys[e.code] = true; e.stopImmediatePropagation(); e.preventDefault();}};
   const keyUp = e => {keys[e.code] = false;};
@@ -130,6 +132,7 @@ export async function makeSeaFun(ctx) {
     dt = Math.min(dt || 0, .1); if (R.cy == null) R.cy = R.yaw; R.cy += wrapA(R.yaw - R.cy) * Math.min(1, dt * (R.view === 'seat' ? 14 : 4));
     if (R.lastY == null) {R.lastY = Pp.yaw; R.lastP = Pp.pitch;}
     R.offY += Pp.yaw - R.lastY; R.offP += Pp.pitch - R.lastP; R.offP = Math.max(-1, Math.min(1, R.offP));
+    if(R.view==='cabin'){walkCabin(R,keys,Pp,dt);return;}
     const L = (R.view === 'seat' ? seatLocal : outLocal)[R.kind], c = Math.cos(R.cy), sn = Math.sin(R.cy);
     Pp.x = R.x + L[0] * c + L[2] * sn; Pp.z = R.z - L[0] * sn + L[2] * c; Pp.y = WATER + L[1] + (R.bob || 0) * .15 - 1.62; Pp.yaw = R.cy + R.offY; Pp.pitch = (R.view === 'out' ? -.18 : -.05) + R.offP; R.lastY = Pp.yaw; R.lastP = Pp.pitch;}
   function finish(early) {const r = R; if (!r) return; R = null;
@@ -174,6 +177,7 @@ export async function makeSeaFun(ctx) {
     }
     const bob = Math.sin(R.t * 1.7) * (R.kind === 'yacht' ? .06 : .12), roll = Math.sin(R.t * 1.3) * (R.kind === 'jet' ? .05 : .03);
     R.bob = bob; b.position.set(R.x, WATER + bob, R.z); b.rotation.set(R.kind === 'jet' ? -Math.min(.12, R.v / 160) : 0, R.yaw, roll, 'YXZ');
+    swell(R,hud);
   }
 
   // ---- 码头买票 ----
@@ -203,6 +207,6 @@ export async function makeSeaFun(ctx) {
     else show();});
   setTimeout(() => {const A = MA(); if (A && ctx.spots && !ctx.spots.some(s => s.name === '海上世界 · 游艇码头')) ctx.spots.push({name: '海上世界 · 游艇码头', sub: '海上体验：游艇、海上摩托、帆船、夜游小艇', x: A.pier.x, z: A.pier.z, yaw: A.pier.yaw});}, 5000);
   const addVoucher = (id, n = 1) => {if (!ITEMS[id]) return false; S.vouchers[id] = (S.vouchers[id] || 0) + n; save(); return true;};
-  import('./boats.js?v=992').then(m => m.makeBoats(ctx)).catch(e => console.error('风景船', e));   // 生图建模 12-05：码头外、鹭江边的渔船和码头里停的游艇
+  import('./boats.js?v=993').then(m => m.makeBoats(ctx)).catch(e => console.error('风景船', e));   // 生图建模 12-05：码头外、鹭江边的渔船和码头里停的游艇
   return ctx.sea = {busy, addVoucher, state: () => JSON.parse(JSON.stringify(S)), start, model, berth, MA, seatLocal, outLocal};   // model / berth 给 myboat.js（租船、买船）用
 }
