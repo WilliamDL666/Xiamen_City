@@ -87,7 +87,7 @@ export function layout(D, opt = {}) {
       if (o.kind === 'svc') {o.name = o.label || '服务'; continue;}
       if (o.shop) {o.name = shopName(D.id, o.shop.key) || o.shop.key; o.type = shopKind(D.id, o.shop.key); o.big = !!o.shop.big; o.enter = !!(o.shop.in || o.shop.big); o.real = true;}
       else {const f = D.fill[k] || D.fill[0]; o.type = f[fillI++ % f.length]; o.real = false;}
-      o.cat = catOf(o.type); o.open = !!(o.shop && (D.ready || []).includes(o.shop.key));}
+      o.cat = catOf(o.type); o.open = !!(o.shop && (D.ready || []).includes(o.shop.key)) || (D.openLv || []).includes(D.levels[k].n);}
     for (const o of lv.plots) if (o.kind !== 'svc' && !o.real) o.name = inventName(D.id + o.lk, o.cat, used);
     // 门头边：每个部分多边形里落在 front 上的边
     const onFront = (f, a, b) => {const m = (fn, v) => Math.abs(fn(a) - v) < .08 && Math.abs(fn(b) - v) < .08;
@@ -177,18 +177,35 @@ function* rasterGen(L) {
 }
 
 // ================= 游戏里：按需搭、拆 =================
+// 一家店的朝向：门头中点为原点，t 沿店面，n 朝外（V 坐标里 +v 进店）；hw 半宽、Dd 进深（搭建和店内互动共用）
+export function shopFrame(o) {
+    const fl = o.fronts.map(s => Math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1])), tot = fl.reduce((a, b) => a + b, 0); let mid = null;
+    // 门头中点：各段中点按长度平均，再找门头上离它最近的点（合并铺位的门头边顺序不一定连着）
+    let ax = 0, az = 0; o.fronts.forEach(([a, b], i) => {ax += (a[0] + b[0]) / 2 * fl[i]; az += (a[1] + b[1]) / 2 * fl[i];}); ax /= tot; az /= tot; let best = 1e9;
+    o.fronts.forEach(([a, b], i) => {const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((ax - a[0]) * dx + (az - a[1]) * dz) / (fl[i] * fl[i]))), x = a[0] + t * dx, z = a[1] + t * dz, d = Math.hypot(x - ax, z - az);
+      if (d < best) {best = d; mid = {x, z, tx: dx / fl[i], tz: dz / fl[i]};}});
+    const inP = (x, z) => o.parts.some(q => pip(q.poly, x, z));
+    let nx = -mid.tz, nz = mid.tx; if (inP(mid.x + nx * .5, mid.z + nz * .5)) {nx = -nx; nz = -nz;}
+    const w = {mx: mid.x, mz: mid.z, tx: mid.tx, tz: mid.tz, nx, nz}, P = (u, v) => [w.mx + w.tx * u - w.nx * v, w.mz + w.tz * u - w.nz * v];
+    let Dd = .5; while (Dd < 30 && inP(...P(0, Dd + .1))) Dd += .1; Dd -= .15;
+    // 店不一定方：在不同进深下各求能放下的半宽，取面积最大的那组（进深至少 3 米）
+    const hwAt = d => {let h = tot / 2; while (h > .8 && ![1.0, d / 2, d - .4, (d + 1) / 4, d * .75].every(v => inP(...P(h + .3, v)) && inP(...P(-h - .3, v)))) h -= .1; return h;};
+    let hw = hwAt(Dd), best2 = hw * Dd; for (let d = Dd - .5; d >= Math.min(3, Dd); d -= .5) {const h = hwAt(d); if (h * d > best2 * 1.15) {best2 = h * d; hw = h; Dd = d;}}
+    return {w, hw, Dd, nx, nz};
+}
 export async function mountMall(ctx, id, P) {
   if (/[?&]oldmalls4\b/.test(location.search)) return null;
   const mod = await import(`./mall_${id}.js?v=1012`), D = mod.DEF, L = layout(D, {raster: false}), LV = L.LV, T = ctx.THREE;   // 栅格在 build 里分帧算
   const cf = Math.cos(P.face || 0), sf = Math.sin(P.face || 0), Y0 = P.y;
   const toW = (lx, lz) => [P.x + lx * cf + lz * sf, P.z - lx * sf + lz * cf], toL = (x, z) => {const dx = x - P.x, dz = z - P.z; return [dx * cf - dz * sf, dx * sf + dz * cf];};
   const BASE = new T.Matrix4().makeRotationY(P.face || 0).setPosition(P.x, Y0, P.z);
+  const PM = new T.Matrix4(), FR = new T.Frustum();
   const M = {id, D, L, P, toW, toL, Y0, BASE, state: 'idle', built: null, ms: 0, top: {ms: 0}, lab: '', tris: 0, calls: 0}; let R = null;
+  const B = D.bbox, inBox = (lx, lz, m = 0) => lx > B.x0 - m && lx < B.x1 + m && lz > B.z0 - m && lz < B.z1 + m;
+  const inGarden = (lx, lz) => !!L.garden && pip(L.garden.poly, lx, lz);
   // 城市草丛、树丛别长进商场里：给 ground_fill.js / anime_foliage.js 用（外壳占地、下沉花园里返回 true）
   {const SP = L.G.shellPoly, prev = ctx.mall4Clear; ctx.mall4Clear = (x, z) => {if (prev && prev(x, z)) return true; const [lx, lz] = toL(x, z); return (lx > D.bbox.x0 && lx < D.bbox.x1 && lz > D.bbox.z0 && lz < D.bbox.z1 && pip(SP, lx, lz)) || inGarden(lx, lz);};}
   (ctx.malls4 = ctx.malls4 || {})[id] = M;
-  const B = D.bbox, inBox = (lx, lz, m = 0) => lx > B.x0 - m && lx < B.x1 + m && lz > B.z0 - m && lz < B.z1 + m;
-  const inGarden = (lx, lz) => !!L.garden && pip(L.garden.poly, lx, lz);
   // ---- 扶梯、台阶（斜面）：在脚印里时按斜面算 ----
   const RAMPS = [...L.esc.map(e => ({e, kind: 'esc'})), ...(L.garden ? L.garden.stairs.map(s => ({s, kind: 'stair'})) : [])];
   const stairY = (s, lx, lz) => {const [x0, x1, z0, z1] = s.rect, g = LV[L.garden.k], top = LV[D.ground]; const t = s.dir === 'x+' ? (lx - x0) / (x1 - x0) : s.dir === 'x-' ? (x1 - lx) / (x1 - x0) : s.dir === 'z+' ? (lz - z0) / (z1 - z0) : (z1 - lz) / (z1 - z0);
@@ -225,16 +242,28 @@ export async function mountMall(ctx, id, P) {
   // ---- 按需：250 米内分帧搭，400 米外拆 ----
   const [CX, CZ] = toW(0, 0); let job = null, chk = 0;
   (ctx.onFrame = ctx.onFrame || []).push(dt => {const c = ctx.camera && ctx.camera.position; if (!c) return;
-    if (job) {const t0 = performance.now(); let r; do {const t1 = performance.now(); r = job.next(); const dt1 = performance.now() - t1; if (dt1 > M.top.ms) M.top = {ms: +dt1.toFixed(1), lab: M.lab}; if (dt1 > 6) (M.slow = M.slow || []).push(M.lab + ' ' + dt1.toFixed(1));} while (!r.done && performance.now() - t0 < 4); M.ms = Math.max(M.ms, performance.now() - t0); if (r.done) {job = null; R = L.raster; M.state = 'built'; console.log(`${D.name}室内：搭好了，${Math.round(M.tris / 1000)}k 面，${M.calls} 次绘制`);} return;}
+    if (job) {const t0 = performance.now(); let r; do {const t1 = performance.now(); r = stepJob(); if (r.failed) return; const dt1 = performance.now() - t1; if (dt1 > M.top.ms) M.top = {ms: +dt1.toFixed(1), lab: M.lab}; if (dt1 > 6) (M.slow = M.slow || []).push(M.lab + ' ' + dt1.toFixed(1));} while (!r.done && performance.now() - t0 < 4); M.ms = Math.max(M.ms, performance.now() - t0); if (r.done) {job = null; R = L.raster; M.state = 'built'; console.log(`${D.name}室内：搭好了，${Math.round(M.tris / 1000)}k 面，${M.calls} 次绘制`);} return;}
     if ((chk -= dt || 0) > 0 && M.state !== 'built') return; chk = .5;
     const d = Math.hypot(c.x - CX, c.z - CZ);
     if (M.state === 'idle' && d < 250) {M.state = 'building'; job = build(ctx, M);}
     else if (M.state === 'built' && d > 400) {teardown(ctx, M); R = null;}
     else if (M.state === 'built') {const [lx, lz] = toL(c.x, c.z), show = inBox(lx, lz, 18) || inGarden(lx, lz) || (L.garden && pip(L.garden.poly, lx - 8, lz)); if (show !== M.built.root.visible) {M.built.root.visible = show; for (const Lf of M.built.lifts) Lf.root.visible = show;}
+      if (show) {const cam = ctx.camera, yr = c.y - Y0; let k = 0; for (let i = 0; i < LV.length; i++) if (yr >= LV[i] - .4) k = i;
+        cam.updateMatrixWorld(); PM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); FR.setFromProjectionMatrix(PM); const see = M.built.open.some(b => FR.intersectsBox(b));
+        for (const m of M.built.lvMesh) m.visible = see || m.userData.lv === k;
+        M.built.liftCull?.(k, see); M.seeAll = see;}
       if (show) for (const s of M.built.shops) s.me.visible = Math.hypot(lx - s.x, lz - s.z) < 28 && Math.abs(c.y - Y0 - s.y - 1.6) < 3.5;}});
   // 直接传送进来（打车、地图）：立刻搭完（不分帧）
   M.drop = () => {job = null; teardown(ctx, M); R = null;};   // 测试用：立刻拆
-  M.now = () => {if (M.state === 'built') return; if (!job) {M.state = 'building'; job = build(ctx, M);} let r; do {r = job.next();} while (!r.done); job = null; R = L.raster; M.state = 'built';};
+  M.now = () => {if (M.state === 'built' || M.state === 'failed') return; if (!job) {M.state = 'building'; job = build(ctx, M);} let r; do {r = stepJob();} while (!r.done); if (r.failed) return; job = null; R = L.raster; M.state = 'built';};
+  // 搭建中途出错：把搭了一半的拆干净，状态记 failed（不再重搭，ready() 一直是 false，地面、碰撞都不接管）
+  function stepJob() {try {return job.next();} catch (e) {console.error(D.name + '室内搭建出错（' + M.lab + '）', e); job = null; if (!M.built) M.built = M.partial || null; teardown(ctx, M); M.state = 'failed'; M.err = String(e); return {done: true, failed: true};}}
+  // 店内互动（mall_act.js 的 makeMallAct）：开着的店各一块「按 E」区域（整家店 + 门外 1.2 米），菜单按业态（mall_menus.js）。
+  // spot 是纯数据，人不在里面就空转，所以只挂一次、不跟着搭拆；不传 host（不让它往店里加别的陈列）
+  try {const [{makeMallAct, sharedUI}, {PJ_KIND}] = await Promise.all([import('./mall_act.js?v=1012'), import('./mall_menus.js?v=1012')]); sharedUI(ctx);
+    const spots = []; for (const lv of L.levels) for (const o of lv.plots) if (o.open && o.kind !== 'svc' && o.fronts.length) {const {w, hw, Dd} = shopFrame(o), K = PJ_KIND[o.cat] || ['shop', 'pj_home', '🛍'];
+      spots.push({shop: {id: id + ':' + o.lk, name: o.name, kind: o.cat}, F: {ox: w.mx, oz: w.mz, tx: w.tx, tz: w.tz, nx: -w.nx, nz: -w.nz}, y: LV[o.k], u0: -hw, u1: hw, v0: -1.2, v1: Dd, act: K[0], menu: K[1], icon: K[2], hintSub: o.type});}
+    M.act = makeMallAct(ctx, {id: 'mall4_' + id, name: D.name, toW, toL, Y0, spots}); M.spots = spots.length;} catch (e) {console.warn('mall4 店内互动', e);}
   return M;
 }
 
@@ -244,7 +273,7 @@ function* build(ctx, M) {
   M.props = 0; M.shopTris = 0; M.slow = []; M.top = {ms: 0};
   const T = ctx.THREE, {D, L, BASE, toW, toL, Y0} = M, LV = L.LV, ST = D.style || {};
   const root = new T.Group(); root.name = 'mall4:' + D.id; root.matrixAutoUpdate = false; root.matrix.copy(BASE); root.matrixWorldNeedsUpdate = true;
-  const own = {geo: [], mat: [], tex: []}, B = {root, lifts: [], own, holes: [], gholes: [], hooks: [], dom: [], steps: [], shops: []};
+  const own = {geo: [], mat: [], tex: []}, B = {root, lifts: [], own, holes: [], gholes: [], hooks: [], dom: [], steps: [], shops: [], lvMesh: []}; M.partial = B;
   const tex = t => {own.tex.push(t); return t;};
   // 室内灯光不跟外面天色走（总策划 12-23）：主要靠自发光（emissiveMap = 贴图本身），底色压低，外面太阳、天光只占一小份；
   // 反光用商场自己的暖色环境图（一个小暖色房间 + 几排灯，PMREM 一次），不用天空的环境图
@@ -315,6 +344,10 @@ function* build(ctx, M) {
   const vcM = new T.MeshBasicMaterial({vertexColors: true, side: T.DoubleSide, toneMapped: true}); vcM.userData.toy = true; own.mat.push(vcM);
   const V = vkit(T), VB = vkit(T);   // VB：光束（加色透明）
   const beamM = new T.MeshBasicMaterial({vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false}); beamM.userData.toy = true; own.mat.push(beamM);
+  // 光束离人近就淡掉（1.5 米内看不见，5 米外全亮），免得从店里往外看糊成一片
+  beamM.onBeforeCompile = sh => {sh.vertexShader = 'varying float vBeamD;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vBeamD = -mvPosition.z;');
+    sh.fragmentShader = 'varying float vBeamD;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.rgb *= smoothstep(1.5, 5.0, vBeamD);');};
+  beamM.customProgramCacheKey = () => 'mall4beam';
   // 招牌字：一张大图集，每块 512×96
   M.lab = '招牌图集';
   const sign = (() => {const N = 128, S = 2048, [c, g] = ctx.cv(S, S), cw = 512, ch = 96; let n = 0; g.fillStyle = C.sign; g.fillRect(0, 0, S, S); const t = tex(ctx.ctex(c)); t.anisotropy = 8;
@@ -325,7 +358,13 @@ function* build(ctx, M) {
       return [x / S, 1 - (y + ch) / S, (x + cw) / S, 1 - y / S];}};})();
   // ---- 几何收集：每个材质一批，最后按楼层合并 ----
   const BK = new Map(); let curLv = 0;
-  const put = (m, g) => {const key = m.uuid + '|' + curLv; let a = BK.get(key); if (!a) {BK.set(key, a = {m, list: []}); a.list.lv = curLv;} a.list.push(g);};
+  // 没贴图的纯色材质（金线、灯槽、门头深色带、不锈钢…）：合并前烤成顶点色，并进每层那一批顶点色（省绘制次数）
+  const BAKE = new Map([[M_.gold, null], [M_.cove, '#fff3dc'], [M_.fascia, null], [M_.steel, null], [M_.dark, null], [M_.pave, null], [M_.lawn, null], [M_.shopIn, null]]);
+  const bake = (m, g) => {if (g.index) g = g.toNonIndexed(); if (!g.attributes.normal) g.computeVertexNormals(); const c = BAKE.get(m) ? new T.Color(BAKE.get(m)) : m.color.clone().multiplyScalar(.6).add(m.emissive.clone().multiplyScalar(m.emissiveIntensity));
+    const nA = g.attributes.normal.array, n = g.attributes.position.count, col = new Uint16Array(n * 3); for (let i = 0; i < n; i++) {const l = Math.min(1.15, .82 + .18 * Math.abs(nA[i * 3 + 1])); col[i * 3] = Math.min(1, c.r * l) * 65535; col[i * 3 + 1] = Math.min(1, c.g * l) * 65535; col[i * 3 + 2] = Math.min(1, c.b * l) * 65535;}
+    const o = new T.BufferGeometry(); o.setAttribute('position', g.attributes.position); o.setAttribute('color', new T.BufferAttribute(col, 3, true)); return o;};
+  const put = (m, g) => {if (BAKE.has(m)) {g = bake(m, g); m = vcM;} const key = m === vcM ? m.uuid + '|' + curLv : m.uuid;   // 顶点色大批按层分（能按层藏），别的材质跨层并成一批（省绘制次数）
+    let a = BK.get(key); if (!a) {BK.set(key, a = {m, list: []}); a.list.lv = curLv;} a.list.push(g);};
   const box = (m, x, y, z, w, h, d, ry = 0) => {const g = new T.BoxGeometry(w, h, d); if (ry) g.rotateY(ry); g.translate(x, y + h / 2, z); put(m, g);};
   // 竖墙片：线段 a→b，从 y0 到 y1，厚 t
   const wall = (m, a, b, y0, y1, t = .2) => {const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz); if (len < .05 || y1 - y0 < .02) return; const g = new T.BoxGeometry(len, y1 - y0, t); g.rotateY(-Math.atan2(dz, dx)); g.translate((a[0] + b[0]) / 2, (y0 + y1) / 2, (a[1] + b[1]) / 2);
@@ -374,19 +413,10 @@ function* build(ctx, M) {
   const blkUV = (k, u, v, wu, dv, m = .25) => {const c = [[u - wu / 2 - m, v - dv / 2 - m], [u + wu / 2 + m, v - dv / 2 - m], [u + wu / 2 + m, v + dv / 2 + m], [u - wu / 2 - m, v + dv / 2 + m]]; markBlk(k, c.map(([a, b]) => {const p = V.W(a, 0, b); return [p[0], p[2]];}));};
   // 做完的店：门头中点为原点，u 沿门头、v 往店里；hw、深度按铺位实际形状收（弧形门头、斜隔墙）
   const fitOut = function* (o, fn, y, Hc, k) {
-    const fl = o.fronts.map(s => Math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1])), tot = fl.reduce((a, b) => a + b, 0); let mid = null;
-    // 门头中点：各段中点按长度平均，再找门头上离它最近的点（合并铺位的门头边顺序不一定连着）
-    let ax = 0, az = 0; o.fronts.forEach(([a, b], i) => {ax += (a[0] + b[0]) / 2 * fl[i]; az += (a[1] + b[1]) / 2 * fl[i];}); ax /= tot; az /= tot; let best = 1e9;
-    o.fronts.forEach(([a, b], i) => {const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((ax - a[0]) * dx + (az - a[1]) * dz) / (fl[i] * fl[i]))), x = a[0] + t * dx, z = a[1] + t * dz, d = Math.hypot(x - ax, z - az);
-      if (d < best) {best = d; mid = {x, z, tx: dx / fl[i], tz: dz / fl[i]};}});
-    const inP = (x, z) => o.parts.some(q => pip(q.poly, x, z));
-    let nx = -mid.tz, nz = mid.tx; if (inP(mid.x + nx * .5, mid.z + nz * .5)) {nx = -nx; nz = -nz;}
-    const w = {mx: mid.x, mz: mid.z, tx: mid.tx, tz: mid.tz, nx, nz}, P = (u, v) => [w.mx + w.tx * u - w.nx * v, w.mz + w.tz * u - w.nz * v];
-    let Dd = .5; while (Dd < 30 && inP(...P(0, Dd + .1))) Dd += .1; Dd -= .15;
-    let hw = tot / 2; while (hw > 1 && ![1.0, Dd / 2, Dd - .4].every(v => inP(...P(hw + .3, v)) && inP(...P(-hw - .3, v)))) hw -= .1;
+    const {w, hw, Dd, nx, nz} = shopFrame(o);
     {const g = V.geometry(); if (g) put(vcM, g);}   // 门面那些先并进整层
     V.frame(Object.assign({y0: y}, w));
-    const O = {V, w, y0: y, hw, D: Dd, Hc, name: o.name, r: rnd, staff: [], guest: [],
+    const O = {V, w, y0: y, hw, D: Dd, Hc, name: o.name, cat: o.cat, type: o.type, r: rnd, staff: [], guest: [],
       blk: (u, v, wu, dv) => blkUV(k, u, v, wu, dv),
       neon: (text, u, yy, v, ww) => {const p = V.W(u, yy, v - .03); card(sign.m, p[0], p[1], p[2], nx, nz, ww, ww * 96 / 512, sign.put(text, ''));},
       menu: (i, u, yy, v, ww, hh) => {const p = V.W(u, yy, v); card(PA.m, p[0], p[1], p[2], nx, nz, ww, hh, PA.uv(4 + ((i + 1) % 3)));},
@@ -452,14 +482,14 @@ function* build(ctx, M) {
     {const g = V.geometry(); if (g) put(vcM, g);} yield;
     // 地面：中庭四周一圈深色石材镶边 + 一道细金线
     for (const vd of lv.vdefs) {const [r0, r1, a0, a1] = vd.sec, rm = (r0 + r1) / 2, ring = m => L.G.shape({sec: [r0 - m, r1 + m, a0 - m / rm / D2R, a1 + m / rm / D2R], cap: vd.cap});
-      slab(M_.inlay, ring(1.4), [ring(0)], y + .026); slab(M_.gold, ring(1.55), [ring(1.4)], y + .026);}
+      slab(M_.inlay, ring(1.4), [ring(0)], y + .03); slab(M_.gold, ring(1.55), [ring(1.4)], y + .03);}
     M.lab = '中庭边、外墙 ' + k;
     // 走廊装饰（DEF.public 的 deco）：地面中线深色拼花带 + 两道金线、交口圆形拼花、吊顶两条灯槽
     for (const p of D.public) if (p.deco && p.sec && (!p.k || p.k.includes(k))) {const [r0, r1, a0, a1] = p.sec, rm = (r0 + r1) / 2, dc = p.deco, ea = 1.2 / rm / D2R, S = (ra, rb, aa = a0 + ea, ab = a1 - ea) => L.G.shape({sec: [ra, rb, aa, ab]});
-      if (dc.band) {const h = dc.band / 2; slab(M_.inlay, S(rm - h, rm + h), [], y + .028); for (const e of [-1, 1]) slab(M_.gold, S(rm + e * (h + .12) - .025, rm + e * (h + .12) + .025), [], y + .028);}
+      if (dc.band) {const h = dc.band / 2; slab(M_.inlay, S(rm - h, rm + h), [], y + .036); for (const e of [-1, 1]) slab(M_.gold, S(rm + e * (h + .12) - .025, rm + e * (h + .12) + .025), [], y + .036);}
       for (const am of dc.medal || []) {const [cx, cz] = L.G.polar(rm, am), circ = (R, n = 40) => Array.from({length: n}, (_, i) => [cx + R * Math.cos(i / n * 6.2832), cz + R * Math.sin(i / n * 6.2832)]);
-        slab(M_.gold, circ(1.75), [circ(1.68)], y + .03); slab(M_.inlay, circ(1.68), [circ(1.1)], y + .03); slab(M_.gold, circ(1.1), [circ(1.04)], y + .03); slab(M_.floor, circ(1.04), [], y + .03);
-        const st = Array.from({length: 16}, (_, i) => {const a = i / 16 * 6.2832, R = i % 2 ? .45 : 1.0; return [cx + R * Math.cos(a), cz + R * Math.sin(a)];}); slab(M_.gold, st, [], y + .032);}
+        slab(M_.gold, circ(1.75), [circ(1.68)], y + .044); slab(M_.inlay, circ(1.68), [circ(1.1)], y + .044); slab(M_.gold, circ(1.1), [circ(1.04)], y + .044); slab(M_.floor, circ(1.04), [], y + .044);
+        const st = Array.from({length: 16}, (_, i) => {const a = i / 16 * 6.2832, R = i % 2 ? .45 : 1.0; return [cx + R * Math.cos(a), cz + R * Math.sin(a)];}); slab(M_.gold, st, [], y + .048);}
       if (dc.cove) for (const e of [-1, 1]) {const rc = rm + e * (r1 - r0) / 2 * .62; slab(M_.cove, S(rc - .07, rc + .07), [], yUp - .03, true); slab(M_.gold, S(rc - .14, rc - .07), [], yUp - .028, true); slab(M_.gold, S(rc + .07, rc + .14), [], yUp - .028, true);}}
     {const g = V.geometry(); if (g) put(vcM, g);} yield;
     // 外墙内侧（整层高），门的地方留口，门洞上面补门楣
@@ -506,7 +536,7 @@ function* build(ctx, M) {
         const g = new T.PlaneGeometry(w, h); const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) ? uv[2] : uv[0], u.getY(i) ? uv[3] : uv[1]);
         g.rotateY(Math.atan2(nx, nz)); g.translate(d.x + nx * .1, cy, d.z + nz * .1); put(sign.m, g);}
       // 做完的店：店里（mall_kit2.js 的 SHOP2）
-      if (o.open && o.shop && o.doors.length) {const fn = SHOP2[{watch: 'watch', heytea: 'tea', coach: 'bag'}[o.shop.key]]; if (fn) {M.lab = '铺位 ' + o.lk + ' 门面'; yield; V.lod = 16; yield* fitOut(o, fn, y, yUp - y, lv.k); V.lod = 8; yield;}}
+      if (o.open && o.doors.length) {const fn = SHOP2[(o.shop && {watch: 'watch', heytea: 'tea', coach: 'bag'}[o.shop.key]) || (o.cat === 'bag' ? 'bag' : o.cat === 'drink' ? 'tea' : 'gen')]; if (fn) {M.lab = '铺位 ' + o.lk + ' 门面'; yield; V.lod = 16; yield* fitOut(o, fn, y, yUp - y, lv.k); V.lod = 8; yield;}}
       {const g = V.geometry(); if (g) put(vcM, g); const gb = VB.geometry(); if (gb) put(beamM, gb);}
       yield;
     }
@@ -537,7 +567,7 @@ function* build(ctx, M) {
       for (let i = 0; i < 14; i++) {const a = -.7 + rnd() * 1.4; V.ball(Math.cos(a) * (1.6 + rnd() * .3), .5, Math.sin(a) * (1.6 + rnd() * .3), .08 + rnd() * .06, '#f4fbfc', .5);}
       {const circ = (R, n = 72) => Array.from({length: n}, (_, i) => [cx + R * Math.cos(i / n * 6.2832), cz + R * Math.sin(i / n * 6.2832)]), cl = curLv; curLv = 0;   // 地面同心圆拼花
         for (const [r0, r1, m] of [[4.3, 4.36, M_.gold], [5.6, 6.0, M_.inlay], [6.0, 6.06, M_.gold], [7.5, 7.56, M_.gold], [7.56, 8.1, M_.inlay], [8.1, 8.16, M_.gold]]) slab(m, circ(r1), [circ(r0)], yb + .03);
-        for (let i = 0; i < 24; i++) {const a = i / 24 * 6.2832, c = Math.cos(a), sn = Math.sin(a), w = i % 2 ? .04 : .09, R0 = 6.2, R1 = i % 2 ? 6.9 : 7.35; slab(M_.gold, [[cx + c * R0 - sn * w, cz + sn * R0 + c * w], [cx + c * R1 - sn * w, cz + sn * R1 + c * w], [cx + c * R1 + sn * w, cz + sn * R1 - c * w], [cx + c * R0 + sn * w, cz + sn * R0 - c * w]], [], yb + .032);}
+        for (let i = 0; i < 24; i++) {const a = i / 24 * 6.2832, c = Math.cos(a), sn = Math.sin(a), w = i % 2 ? .04 : .09, R0 = 6.2, R1 = i % 2 ? 6.9 : 7.35; slab(M_.gold, [[cx + c * R0 - sn * w, cz + sn * R0 + c * w], [cx + c * R1 - sn * w, cz + sn * R1 + c * w], [cx + c * R1 + sn * w, cz + sn * R1 - c * w], [cx + c * R0 + sn * w, cz + sn * R0 - c * w]], [], yb + .04);}
         curLv = cl;}
       V.lod = 24; V.frame({mx: cx, mz: cz, tx: 1, tz: 0, nx: 0, nz: -1, y0: 0}); blkUV(k0, 0, 0, 7.2, 7.2, .1);
       // 池边四张弧形石凳
@@ -582,7 +612,10 @@ function* build(ctx, M) {
   const {makeLifts} = await_(yield* importLift());
   for (const lf of D.lifts || []) {const [hx, hz] = L.G.polar(lf.r, lf.a), nx = Math.sin(lf.a * D2R), nz = Math.cos(lf.a * D2R), tx = Math.cos(lf.a * D2R), tz = -Math.sin(lf.a * D2R);
     const cap = capture(ctx, () => makeLifts(ctx, {base: BASE, toW, toL, Y0, levels: LV.map((y, k) => ({y, yc: (k + 1 < L.NL ? LV[k + 1] - D.slab : D.top) - .4, name: D.levels[k].n, sub: D.levels[k].sub || ''})), halls: [{x: hx, z: hz, tx, tz, nx, nz, hw: lf.hw, cars: lf.cars}], start: D.ground, title: lf.title, note: lf.note}));
-    B.lifts.push(cap.value); B.hooks.push(...cap.hooks); B.dom.push(...cap.dom); yield;}
+    B.lifts.push(cap.value);
+    // 电梯（lift.js，不是我的文件，只在这边藏）：轿厢里的东西只在人靠近、同一高度时画；别的楼层的厅门，看不穿楼层时不画
+    B.liftCull = (k, see) => {const cp = ctx.camera.position, [lx, lz] = toL(cp.x, cp.z), yr = cp.y - Y0; for (const Lf of B.lifts) for (const C of Lf.cars || []) {const e = C.M.elements, d = Math.hypot(lx - e[12], lz - e[14]);
+      C.car.visible = d < 18 && Math.abs(yr - C.y - 1.2) < 3.5; C.ld.forEach((pr, j) => {const v = j === k || (see && d < 45); for (const m of pr) m.visible = v;});}}; B.hooks.push(...cap.hooks); B.dom.push(...cap.dom); yield;}
   // ================= 下沉花园 =================
   M.lab = '花园';
   if (L.garden) {const g = L.garden, y = LV[g.k], top = LV[D.ground]; curLv = g.k;
@@ -605,13 +638,13 @@ function* build(ctx, M) {
   let tris = 0, calls = 0;
   for (const {m, list} of BK.values()) {
     if (m === vcM) {// 顶点色批：一层一个网格，先开好整块数组，分帧拷（每帧不超过 6 万顶点）
-      const n = list.reduce((a, g) => a + g.attributes.position.count, 0); if (!n) continue; const P = new Float32Array(n * 3), Cc = new Float32Array(n * 3); let o = 0, since = 0;
-      for (const g of list) {const c = g.attributes.position.count; P.set(g.attributes.position.array, o * 3); Cc.set(g.attributes.color.array, o * 3); o += c; since += c; g.dispose(); if (since > 60000) {since = 0; yield;}}
-      const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('color', new T.BufferAttribute(Cc, 3)); own.geo.push(g);
+      const n = list.reduce((a, g) => a + g.attributes.position.count, 0); if (!n) continue; const P = new Float32Array(n * 3), Cc = new Uint16Array(n * 3); let o = 0, since = 0;
+      for (const g of list) {const c = g.attributes.position.count; P.set(g.attributes.position.array, o * 3); Cc.set(c16(g.attributes.color.array), o * 3); o += c; since += c; g.dispose(); if (since > 60000) {since = 0; yield;}}
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('color', new T.BufferAttribute(Cc, 3, true)); own.geo.push(g);
       {const b = D.bbox; g.boundingSphere = new T.Sphere(new T.Vector3((b.x0 + b.x1) / 2, LV[list.lv] + 3, (b.z0 + b.z1) / 2), Math.hypot(b.x1 - b.x0, b.z1 - b.z0) / 2 + 6);}   // 不逐点算（19 万点要 9 毫秒）
-      const me = new T.Mesh(g, m); me.matrixAutoUpdate = false; root.add(me); tris += n / 3; calls++; yield; continue;}
+      const me = new T.Mesh(g, m); me.matrixAutoUpdate = false; me.userData.lv = list.lv; B.lvMesh.push(me); root.add(me); tris += n / 3; calls++; yield; continue;}
     const chunks = []; {let cur = [], nv = 0; for (const g of list) {const c = g.attributes.position.count * (g.index ? 2 : 1); if (cur.length && (cur.length >= 120 || nv + c > 60000)) {chunks.push(cur); cur = []; nv = 0;} cur.push(g); nv += c;} if (cur.length) chunks.push(cur);}
-    for (const ch of chunks) {const g = mergeGeoms(T, ch); for (const q of ch) q.dispose(); if (!g) continue; own.geo.push(g); const o = new T.Mesh(g, m); o.matrixAutoUpdate = false; if (m.transparent) o.renderOrder = 2; root.add(o); tris += (g.index ? g.index.count : g.attributes.position.count) / 3; calls++; yield;}}
+    for (const ch of chunks) {const g = mergeGeoms(T, ch); for (const q of ch) q.dispose(); if (!g) continue; own.geo.push(g); const o = new T.Mesh(g, m); o.matrixAutoUpdate = false; o.userData.lv = -1; if (m.transparent) o.renderOrder = 2; root.add(o); tris += (g.index ? g.index.count : g.attributes.position.count) / 3; calls++; yield;}}
   // 外壳自己的底面（y≈0）会把中庭、扶梯洞盖住：把外壳占地里 y < 0.3 的三角形删掉（只动内存里的几何；外面看不见底面）
   M.lab = '外壳底面';
   {const sh = ctx.scene.getObjectByName('tripo:' + D.id), v3 = new T.Vector3(), S0 = D.shell, ms = [];
@@ -639,7 +672,10 @@ function* build(ctx, M) {
   // 动画：扶梯台阶
   const anim = () => {const t = performance.now() / 1000; for (const m of B.steps) {const q = m.userData.lane, dir = q.l.up ? 1 : -1, ph = ((t * .5 / .4 * dir) % 1 + 1) % 1 - .5; m.position.set(q.sx * ph, q.sy * ph, q.sz * ph);}};
   B.anim = anim; (ctx.onFrame = ctx.onFrame || []).push(B.animHook = () => {if (M.state === 'built' && root.visible) anim();});
-  M.tris = tris + B.lifts.reduce((s, l) => s + (l.tris || 0), 0); M.calls = calls + B.steps.length; M.built = B; root.visible = false;
+  M.tris = tris + B.lifts.reduce((s, l) => s + (l.tris || 0), 0); M.calls = calls + B.steps.length; M.built = B; M.partial = null; root.visible = false;
+  // 能看穿楼层的地方（中庭洞口、扶梯井、下沉花园）：世界坐标的包围盒；帧里视锥碰不到这些，就只画人所在那一层
+  {const bx = poly => {const b = new T.Box3(); for (const [x, z] of poly) {b.expandByPoint(new T.Vector3(x, LV[0] - 1, z)); b.expandByPoint(new T.Vector3(x, D.top + 1, z));} b.expandByScalar(1.5); return b.applyMatrix4(BASE);};
+    B.open = [...L.levels.flatMap(lv => lv.voids || []).map(bx), ...L.esc.map(e => bx(e.well)), ...(L.garden ? [bx(L.garden.poly)] : [])];}
 }
 const await_ = v => v;
 function* importMod(path) {let mod = null, err = null; import(path).then(m => {mod = m;}, e => {err = e;}); while (!mod && !err) yield; if (err) throw err; return mod;}
@@ -651,10 +687,12 @@ function wallSlope(put, T, m, a, b, yA0, yB0, yA1, yB1, t) {const dx = b[0] - a[
   for (const f of F) {const [p, q, r, s] = f.map(i => v[i]); pos.push(...p, ...q, ...r, ...p, ...r, ...s); uv.push(0, 0, len, 0, len, 1, 0, 0, len, 1, 0, 1);}
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); put(m, g);}
 // 合并（不依赖 addons）：都转成非索引、只留 position / normal / uv
+// 顶点色统一成 16 位归一化（vkit 已经是；别处来的浮点色在这里换）
+const c16 = a => {if (a instanceof Uint16Array) return a; const o = new Uint16Array(a.length); for (let i = 0; i < a.length; i++) o[i] = Math.min(65535, Math.max(0, a[i] * 65535 + .5) | 0); return o;};
 function mergeGeoms(T, list) {let n = 0; const ok = []; for (let g of list) {if (g.index) g = g.toNonIndexed(); if (!g.attributes.normal && !g.attributes.color) g.computeVertexNormals(); ok.push(g); n += g.attributes.position.count;} if (!n) return null;
   const vc = ok.every(g => g.attributes.color);   // 顶点色批（mall_kit2.js）：只要位置 + 颜色
-  if (vc) {const P = new Float32Array(n * 3), Cc = new Float32Array(n * 3); let o = 0; for (const g of ok) {P.set(g.attributes.position.array, o * 3); Cc.set(g.attributes.color.array, o * 3); o += g.attributes.position.count;}
-    const out = new T.BufferGeometry(); out.setAttribute('position', new T.BufferAttribute(P, 3)); out.setAttribute('color', new T.BufferAttribute(Cc, 3)); out.computeBoundingSphere(); return out;}
+  if (vc) {const P = new Float32Array(n * 3), Cc = new Uint16Array(n * 3); let o = 0; for (const g of ok) {P.set(g.attributes.position.array, o * 3); Cc.set(c16(g.attributes.color.array), o * 3); o += g.attributes.position.count;}
+    const out = new T.BufferGeometry(); out.setAttribute('position', new T.BufferAttribute(P, 3)); out.setAttribute('color', new T.BufferAttribute(Cc, 3, true)); out.computeBoundingSphere(); return out;}
   const P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2); let o = 0;
   for (const g of ok) {const c = g.attributes.position.count; P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); if (g.attributes.uv) U.set(g.attributes.uv.array, o * 2); o += c;}
   const out = new T.BufferGeometry(); out.setAttribute('position', new T.BufferAttribute(P, 3)); out.setAttribute('normal', new T.BufferAttribute(N, 3)); out.setAttribute('uv', new T.BufferAttribute(U, 2)); out.computeBoundingSphere(); return out;}
