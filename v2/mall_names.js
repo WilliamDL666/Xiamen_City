@@ -33,3 +33,19 @@ export const NAMES = {
 export const PLAIN = typeof location !== 'undefined' && /[?&]plainnames\b/.test(location.search);
 export function shopName(mall, key) {const r = NAMES[mall]?.[key]; return r ? (PLAIN ? r[1] : r[0]) : null;}
 export function shopKind(mall, key) {return NAMES[mall]?.[key]?.[2] || '';}
+
+// 没在表里的铺位：自拟店名（字号 + 业态词），全商场不重名；招牌小字写业态（总策划 12-23：灰铺位不要直接写「女装」「内衣」）
+const WORD = ('青屿 栖木 澜庭 素白 云裳 鹭影 朝露 星屿 闲庭 南风 晴川 鹿鸣 一隅 拾贝 野径 微澜 初见 浮光 清和 叶语 小满 春山 秋水 观澜 栖霞 汀兰 海盐 月白 竹里 檐下 '
+  + '墨方 方寸 素履 锦时 繁花 拾味 麦田 白鹭 渔光 暖阳 鼓浪 沙坡 厝边 凤凰木 榕荫 红砖 燕尾 海风 潮汐 灯塔 渡口 石板 茶山 莲花 五缘 环岛 演武 钟鼓 溪岸 木棉 '
+  + '鹭江 万石 云顶 山海 日光 柚子 荔枝 芒果 杨桃 龙眼 乌龙 琴岛 书院 风铃 纸鸢 船帆 珍珠 贝壳 浪花 海湾 南山 北辰 东篱 西窗 半夏 初雪 听雨 观云 行舟 归帆 '
+  + '花间 林间 云间 水岸 石间 拾光 晨光 余晖 星河 月影 松风 竹影 兰亭 梧桐 银杏 枫林 橘颂 桃溪 杏坛 梨花 雪松 青柠 薄荷 海棠 栀子 茉莉 丁香 鸢尾 芦苇 蒲草').split(' ');
+const NOUN = {wear: ['衣舍', '服饰', '衣橱', '制衣'], bag: ['皮具', '包铺', '鞋履'], jewel: ['珠宝', '金饰'], glasses: ['眼镜', '视界'], beauty: ['香氛', '美妆', '护肤'],
+  cake: ['烘焙', '甜品', '饼屋'], drink: ['茶饮', '果茶', '咖啡'], dine: ['小馆', '食堂', '餐室', '面馆'], flower: ['花房', '花艺'], home: ['家居', '生活馆', '器物'],
+  book: ['书房', '文具'], toy: ['玩具', '潮玩'], tech: ['数码'], music: ['琴行'], market: ['市集']};
+export function inventName(key, cat, used) {
+  let h = 2166136261; for (const ch of key) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  const nouns = NOUN[cat] || NOUN.home;
+  for (let i = 0; i < WORD.length * nouns.length; i++) {const w = WORD[(h + i * 7) % WORD.length], n = nouns[((h >>> 8) + used.size) % nouns.length], name = w + n;
+    if (!used.has(name) && ![...used].some(u => u.startsWith(w))) {used.add(name); return name;}}
+  for (let i = 2; ; i++) {const name = WORD[h % WORD.length] + nouns[0] + i; if (!used.has(name)) {used.add(name); return name;}}
+}

@@ -24,7 +24,7 @@ export const DEF = {
   skylight: {sec: [83, 101, -14, 14]},
   // 公共走道（能走的地方）
   public: [
-    {id: 'prom', sec: [112, 120.5, -31, 31], k: ALL, name: '弧形长廊'},
+    {id: 'prom', sec: [112, 120.5, -31, 31], k: ALL, name: '弧形长廊', deco: {band: .7, medal: [0, -19.5, 19.5], cove: 1.6}},   // 地面中线拼花带、和横廊交口的圆形拼花、吊顶两条灯槽
     {id: 'gal', sec: [79, 105, -21, 22], k: ALL, name: '中庭回廊'},
     {id: 'back', sec: [71, 79, -36, 24], k: ALL, name: '后廊', clip: [{x1: 29.6}]},
     {id: 'cC', sec: [104, 113, -3, 3], k: ALL},
@@ -56,15 +56,18 @@ export const DEF = {
   // 铺位 → 店（mall_names.js 的键）；没写的按 fill 给业态名。big：大店；in：能进的店；其余只做门头和橱窗
   shops: {
     'B1:BW': {key: 'market', big: 1, merge: ['BM']}, 'B1:BN': {key: 'tims', in: 1}, 'B1:I1': {key: 'basao'}, 'B1:I2': {key: 'chali'}, 'B1:F4': {key: 'juicy'},
-    'L1:BW': {key: 'watch', big: 1, merge: ['BM']}, 'L1:I1': {key: 'heytea', in: 1}, 'L1:F3': {key: 'coach', in: 1}, 'L1:F5': {key: 'mk'}, 'L1:F6': {key: 'tb'}, 'L1:F2': {key: 'ea'},
+    // 第二次交的样板段（L1 中庭南边那条主走廊）：腕表珠宝（I0+I1）、喜茶（I2）、Coach（F3），三家能走进去
+    'L1:I0': {key: 'watch', big: 1, merge: ['I1']}, 'L1:I2': {key: 'heytea', in: 1}, 'L1:F3': {key: 'coach', in: 1},
+    'L1:BW': {key: 'ea', big: 1, merge: ['BM']}, 'L1:F5': {key: 'mk'}, 'L1:F6': {key: 'tb'},
     'L2:BN': {key: 'cos', in: 1, merge: ['BE']}, 'L2:I1': {key: 'youni', in: 1}, 'L2:I2': {key: 'qiwu', in: 1},
     'L3:BW': {key: 'books', big: 1, merge: ['BM']}, 'L3:WI0': {key: 'maolu', in: 1}, 'L3:EI0': {key: 'coco', in: 1}, 'L3:I2': {key: 'qinchao', in: 1}, 'L3:WI1': {key: 'dqxy'},
     'L4:BW': {key: 'cinema', big: 1, merge: ['BM', 'BN', 'BE']}, 'L4:WI0': {key: 'xlb', in: 1}, 'L4:EI0': {key: 'gml', in: 1}, 'L4:WI1': {key: 'xinye'},
   },
+  ready: ['watch', 'heytea', 'coach'],   // 店里做完、能走进去的店（mall_kit2.js 的 SHOP2）
   fill: [   // 其余铺位按楼层轮流给的业态名
-    ['烘焙', '甜品', '花店', '鲜果', '轻食', '香氛', '眼镜', '面包'],
+    ['烘焙', '甜品', '花店', '鲜果', '轻食', '香氛', '眼镜', '文具'],
     ['女装', '珠宝', '香水', '男装', '鞋履', '眼镜', '美妆', '配饰'],
-    ['女装', '男装', '运动', '内衣', '鞋履', '童装', '设计师', '家居'],
+    ['女装', '男装', '运动', '配饰', '鞋履', '童装', '设计师', '家居'],
     ['家居', '数码', '童装', '玩具', '文具', '茶具', '轻食', '甜品'],
     ['甜品', '茶馆', '轻食', '日料', '西餐', '酒吧', '咖啡', '面馆'],
   ],
