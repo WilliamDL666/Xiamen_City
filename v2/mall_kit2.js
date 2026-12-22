@@ -10,8 +10,9 @@ export function vkit(T) {
   const cylC = {}, coneC = {};
   let F = {mx: 0, mz: 0, tx: 1, tz: 0, nx: 0, nz: -1, y0: 0};
   // 本地点 (u, y, v) → 商场本地 (x, y, z)
-  const W = (u, y, v) => [F.mx + F.tx * u - F.nx * v, F.y0 + y, F.mz + F.tz * u - F.nz * v];
-  const add = (g, c, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0, lit = true) => {
+  let PV = null;   // 放大：绕 [u, y, v] 按 s 倍（橱窗里的东西放大）
+  const W = (u, y, v) => {if (PV) {u = PV[0] + (u - PV[0]) * PV[3]; y = PV[1] + (y - PV[1]) * PV[3]; v = PV[2] + (v - PV[2]) * PV[3];} return [F.mx + F.tx * u - F.nx * v, F.y0 + y, F.mz + F.tz * u - F.nz * v];};
+  const add = (g, c, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0, lit = true, fade = 0) => {
     const p = g.attributes.position.array, n = g.attributes.normal.array; col.set(c);
     const cy = Math.cos(ry), sy_ = Math.sin(ry), cx = Math.cos(rx), sx_ = Math.sin(rx), cz = Math.cos(rz), sz_ = Math.sin(rz);
     for (let i = 0; i < p.length; i += 3) {
@@ -20,9 +21,14 @@ export function vkit(T) {
       if (rx) {[b, d] = [b * cx - d * sx_, b * sx_ + d * cx]; [nb, nd] = [nb * cx - nd * sx_, nb * sx_ + nd * cx];}
       if (ry) {[a, d] = [a * cy + d * sy_, -a * sy_ + d * cy]; [na, nd] = [na * cy + nd * sy_, -na * sy_ + nd * cy];}
       P.push(...W(x + a, y + b, z + d));
-      const l = lit ? .78 + .2 * nb - .07 * nd + .05 * na : 1; C.push(col.r * l, col.g * l, col.b * l);}};
+      const l = fade ? Math.pow(Math.max(0, p[i + 1] + .5), fade) : lit ? .78 + .2 * nb - .07 * nd + .05 * na : 1; C.push(col.r * l, col.g * l, col.b * l);}};
   const V = {
-    frame(f) {F = Object.assign({y0: F.y0}, f); return V;}, W,
+    frame(f) {F = Object.assign({y0: F.y0}, f); return V;}, W, pivot(p) {PV = p;},
+    // 天然石块：二十面体每个顶点按位置抖一下（同一点抖法一样，面不裂），平面着色
+    rock(u, y, v, r, sy, c, seed = 1, ry = 0) {const g = new T.IcosahedronGeometry(1, 1), p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {const x = p.getX(i), yy = p.getY(i), z = p.getZ(i), h = Math.sin(x * 12.9898 + yy * 78.233 + z * 37.719 + seed * 4.1) * 43758.5453, k = .78 + .34 * (h - Math.floor(h)); p.setXYZ(i, x * k, yy * k * (yy < 0 ? .7 : 1), z * k);}
+      g.computeVertexNormals(); add(g, c, u, y + r * sy * .75, v, r * 2 * .5, r * 2 * sy * .5, r * 2 * .5 * .9, ry); g.dispose();},
+    beam: (u, y, v, r, h, c) => {if (!coneC.b) coneC.b = U.cone(12); add(coneC.b, c, u, y - h / 2, v, r * 2, h, r * 2, 0, 0, 0, false, 3);},   // 光束：尖朝上的锥，不受光（配加色透明材质）
     box: (u, y, v, w, h, d, c, ry = 0, lit = true) => add(U.box, c, u, y + h / 2, v, w, h, d, ry, 0, 0, lit),
     boxR: (u, y, v, w, h, d, c, ry, rx, rz) => add(U.box, c, u, y, v, w, h, d, ry, rx, rz),   // 中心点、任意转
     lod: 8,   // 橱窗里圆柱最多几段（店里调高）
@@ -35,7 +41,10 @@ export function vkit(T) {
     glowV: (u0, u1, y0, y1, v, c) => add(U.box, c, (u0 + u1) / 2, (y0 + y1) / 2, v, Math.abs(u1 - u0), y1 - y0, .02, 0, 0, 0, false),
     glowH: (u0, u1, v0, v1, y, c) => add(U.box, c, (u0 + u1) / 2, y, (v0 + v1) / 2, Math.abs(u1 - u0), .02, v1 - v0, 0, 0, 0, false),
     count: () => P.length / 3,
-    geometry() {if (!P.length) return null; const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); g.computeBoundingSphere(); P.length = 0; C.length = 0; return g;},
+    geometry() {if (!P.length) return null; const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3));
+      // 包围球：扫一遍包围盒，用盒的外接球（比 computeBoundingSphere 的两遍快，略大一点不碍事）
+      let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity; for (let i = 0; i < P.length; i += 3) {const x = P[i], y = P[i + 1], z = P[i + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;}
+      g.boundingSphere = new T.Sphere(new T.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2); P.length = 0; C.length = 0; return g;},
     dispose() {U.box.dispose(); U.ball.dispose(); U.ball1.dispose(); for (const g of [...Object.values(cylC), ...Object.values(coneC)]) g.dispose();},
   };
   return V;
@@ -50,7 +59,7 @@ const CAT = [
 export const catOf = type => {for (const [re, c] of CAT) if (re.test(type || '')) return c; return 'home';};
 // 背板（店里透出来的那面墙）、台面、点缀
 export const PAL = {
-  wear: ['#efe6d8', '#d9c9b0', '#b8875a'], bag: ['#e9dccb', '#7a5236', '#c9a35a'], jewel: ['#2b2428', '#3a2a30', '#d8b26a'], glasses: ['#eef0ee', '#c9ccc8', '#2a2b2f'],
+  wear: ['#efe6d8', '#d9c9b0', '#b8875a'], bag: ['#f3e9da', '#cbb59b', '#8a5a3a'], jewel: ['#2b2428', '#3a2a30', '#d8b26a'], glasses: ['#eef0ee', '#c9ccc8', '#2a2b2f'],
   beauty: ['#f7e7e6', '#f1d2d4', '#c27a8a'], cake: ['#fbeee0', '#f3d9c0', '#d98a6a'], drink: ['#f4f1ea', '#dfe9e0', '#5e8f6c'], dine: ['#e8d6bc', '#8a5a3a', '#b5482d'],
   flower: ['#eef3e8', '#cfe0c2', '#d16b86'], home: ['#efe9df', '#c8b8a0', '#6f8a7a'], book: ['#efe4d0', '#8a6a48', '#2f4a3a'], toy: ['#fff3dc', '#ffd27a', '#4da6ff'],
   tech: ['#eceff3', '#cfd6de', '#2b6cff'], music: ['#2d2a28', '#6b4a32', '#d9b26a'], market: ['#eef2ea', '#d8e6cf', '#2f7a4a'], cinema: ['#2a2238', '#3a2a4a', '#e8c46a'],
@@ -106,11 +115,11 @@ export function windowBay(V, seg, n, y0, h, cat, r) {
   for (let i = 0; i < nI; i++) {const u = -hw + .35 + i * (hw * 2 - .7) / Math.max(1, nI - 1), it = its[i % its.length];
     // 不穿衣服的东西放在高低不一的小展台上
     const rh = wear && it === 'mann' ? 0 : [.12, .38, .24, .5][i % 4]; if (rh) V.box(u, .34, .62, .42, rh, .42, i % 2 ? '#f4efe6' : pal[1]);
-    ITEM[it](V, u, .34 + rh, .62 + (rh ? 0 : (i % 2) * .12), r);}
+    const sc = it === 'mann' ? 1.05 : it === 'bag' || it === 'shoe' ? 1.7 : 1.45, vv = .62 + (rh ? 0 : (i % 2) * .12); V.pivot([u, .34 + rh, vv, sc]); ITEM[it](V, u, .34 + rh, vv, r); V.pivot(null);}
   // 吊灯：几颗暖光小球
   for (let i = 0; i < Math.max(2, Math.round(len / 1.4)); i++) {const u = -hw + .5 + i * (hw * 2 - 1) / Math.max(1, Math.round(len / 1.4) - 1), yb = 2.35 + (i % 2) * .25; V.cyl(u, yb, .55, .006, top - yb, '#2a2b2f', 4); V.ball(u, yb, .55, .07, '#fff2cc');}
   // 背板上一两块小陈列架
-  if (len > 3 && !wear) for (const s of [-1, 1]) {const u = s * hw * .62; V.box(u, 1.55, back - .18, .9, .03, .3, '#f4efe6'); ITEM[its[0]](V, u - .2, 1.58, back - .2, r); ITEM[its[its.length - 1]](V, u + .22, 1.58, back - .2, r);}
+  if (len > 3 && !wear) for (const s of [-1, 1]) {const u = s * hw * .62; V.box(u, 1.55, back - .18, .9, .03, .3, '#f4efe6'); V.pivot([u, 1.58, back - .2, 1.3]); ITEM[its[0]](V, u - .2, 1.58, back - .2, r); ITEM[its[its.length - 1]](V, u + .22, 1.58, back - .2, r); V.pivot(null);}
 }
 
 // ================= 门：关着的玻璃门 + 金色门框 + 拉手 =================
@@ -139,6 +148,11 @@ export function wallProp(V, kind, s, y0, r) {
   if (kind === 'kiosk') {
     V.box(0, 0, -.5, .9, .1, .5, '#2a2826'); V.box(0, .1, -.5, .12, .9, .12, '#2a2826'); V.boxR(0, 1.45, -.52, 1.0, 1.7, .12, '#2a2826', 0, 0, 0); V.box(0, .55, -.5, 1.04, .03, .16, '#d2ab5e');
     return {screen: [0, 1.45, -.59, .9, 1.55], blk: [0, -.5, 1.1, .6]};}
+  if (kind === 'panel') {   // 墙上壁龛：石材框、背后透光、台上一件器物，两边金线
+    V.box(-.8, 0, -.15, .2, 3.3, .3, '#cfc5b6'); V.box(.8, 0, -.15, .2, 3.3, .3, '#cfc5b6'); V.box(0, 3.1, -.15, 1.8, .2, .3, '#cfc5b6'); V.box(0, 0, -.15, 1.8, .9, .3, '#cfc5b6');
+    V.glowV(-.7, .7, .9, 3.1, -.02, '#fbe9c8'); V.box(0, .9, -.15, 1.4, .03, .3, '#d2ab5e'); for (const s of [-.92, .92]) V.box(s, .2, -.31, .02, 2.9, .02, '#d2ab5e');
+    V.pivot([0, .93, -.15, 2.2]); ITEM[pick(r, ['vase', 'teaset', 'flower', 'lamp'])](V, 0, .93, -.15, r); V.pivot(null);
+    return {};}
   if (kind === 'plant') {
     V.box(0, 0, -.5, 1.4, .55, .9, '#8f877d'); V.box(0, .55, -.5, 1.3, .06, .8, '#4a3c30'); V.box(0, .55, -.5, 1.44, .03, .94, '#d2ab5e');
     V.cyl(0, .6, -.5, .06, 1.4, '#6b4a32', 6); for (let i = 0; i < 7; i++) V.ball((r() - .5) * .7, 1.8 + r() * .7, -.5 + (r() - .5) * .5, .32 + r() * .15, pick(r, ['#4f8a42', '#3f7a3a', '#5a9a48']));
@@ -157,13 +171,13 @@ export const SHOP2 = {
     for (let u = -hw + 1; u <= hw - 1; u += 2.4) V.glowH(u - .8, u + .8, D * .25, D * .75, Hc - .08, '#fff1d6');   // 吊顶灯带
     yield; V.frame(Object.assign({y0: o.y0}, o.w));
     // 后墙：开放式壁龛，背后发光，表和首饰放在前面
-    const cw = 1.3; for (let u = -hw + .9; u <= hw - .9; u += cw + .15) {V.box(u, 0, D - .25, cw + .15, .9, .4, DK); V.box(u, .9, D - .25, cw + .15, .03, .42, '#d2ab5e');
+    const cw = 1.3; for (let u = -hw + .9, ni = 0; u <= hw - .9; u += cw + .15, ni++) {if (ni && ni % 3 === 0) {yield; V.frame(Object.assign({y0: o.y0}, o.w));}V.box(u, 0, D - .25, cw + .15, .9, .4, DK); V.box(u, .9, D - .25, cw + .15, .03, .42, '#d2ab5e');
       for (let k = 0; k < 3; k++) {const y = 1.05 + k * .62; V.glowV(u - cw / 2, u + cw / 2, y, y + .55, D - .1, GLW); V.box(u, y, D - .27, cw, .025, .36, CH); (k === 1 ? ITEM.bust : ITEM.watch)(V, u, y + .025, D - .3, r);}
       for (const s of [-1, 1]) V.box(u + s * (cw / 2 + .04), .9, D - .25, .07, 1.95, .4, CH); V.box(u, 2.85, D - .25, cw + .15, .08, .42, CH);}
     V.box(0, 2.93, D - .25, hw * 2 - .2, .05, .44, '#d2ab5e');
     yield; V.frame(Object.assign({y0: o.y0}, o.w));
     // 玻璃柜台：深色柜身 + 金边 + 柜里灯，台面上摆表（细框代表玻璃罩）
-    for (const v of [2.3, 4.2]) for (const u of [-hw * .55, 0, hw * .55]) {if (Math.abs(u) > hw - 1.4 || v > D - 1.6) continue;
+    for (const v of [2.3, 4.2]) for (const u of [-hw * .55, 0, hw * .55]) {if (u === 0) {yield; V.frame(Object.assign({y0: o.y0}, o.w));}if (Math.abs(u) > hw - 1.4 || v > D - 1.6) continue;
       V.box(u, 0, v, 2.0, .86, .62, DK); V.box(u, .86, v, 2.06, .04, .68, '#d2ab5e'); V.glowH(u - .95, u + .95, v - .28, v + .28, .905, '#fff6e6');
       for (let i = 0; i < 5; i++) ITEM.watch(V, u - .76 + i * .38, .91, v, r);
       for (const [du, dv] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) V.box(u + du * .99, .9, v + dv * .3, .02, .3, .02, '#e0c27a'); V.box(u, 1.2, v, 2.0, .015, .62, '#e8eef0');
@@ -172,16 +186,20 @@ export const SHOP2 = {
     // 门口两侧：发光立柜
     for (const s of [-1, 1]) {const u = s * (hw - .6); V.box(u, 0, 1.4, .7, .5, .5, DK); V.box(u, 2.2, 1.4, .7, .1, .5, CH); for (const e of [-1, 1]) V.box(u + e * .33, .5, 1.4, .04, 1.7, .5, CH);
       for (let k = 0; k < 3; k++) {V.glowV(u - .3, u + .3, .55 + k * .55, 1.0 + k * .55, 1.62, GLW); V.box(u, .52 + k * .55, 1.4, .62, .02, .44, CH); ITEM.watch(V, u, .54 + k * .55, 1.35, r);} o.blk(u, 1.4, .7, .5);}
+    yield; V.frame(Object.assign({y0: o.y0}, o.w)); 
     // 贵宾区：两张沙发 + 茶几；吊灯（一圈小灯球）
     if (hw > 6) for (const s of [-1, 1]) {const u = s * (hw - 2.2); V.box(u, 0, D - 1.6, 1.8, .42, .8, '#e6d8c2'); V.box(u, .42, D - 1.25, 1.8, .42, .16, '#e6d8c2'); V.cyl(u - s * 1.4, 0, D - 1.6, .32, .45, '#d2ab5e', 14); o.blk(u, D - 1.6, 1.9, .9);}
     for (const u of [-hw * .5, hw * .5]) {V.cyl(u, Hc - .5, D * .5, .005, .45, '#d2ab5e', 4); V.torus(u, Hc - .55, D * .5, .45, .02, '#d2ab5e', Math.PI / 2); for (let i = 0; i < 10; i++) {const a = i / 10 * 6.283; V.ball(u + Math.cos(a) * .45, Hc - .62, D * .5 + Math.sin(a) * .45, .05, '#fff4d6');}}
-    o.neon(o.name, 0, 3.25, D - .44, Math.min(3.2, hw), '#ffd99a');
+    yield; V.frame(Object.assign({y0: o.y0}, o.w)); o.neon(o.name, 0, 3.25, D - .44, Math.min(3.2, hw), '#ffd99a');
     o.staff.push([hw * .55, 2.9], [-hw * .55, 2.9]); o.guest.push([0, 1.5], [-hw * .4, 1.6]);},
   // 喜茶：黑白灰极简，长吧台在后面，背墙三块亮菜单，取茶架，靠窗高桌，中间圆桌
   *tea(o) {const {V, hw, D, Hc, r} = o; V.frame(Object.assign({y0: o.y0}, o.w));
     V.box(0, 0, D / 2, hw * 2 - .1, .02, D - .1, '#d9d7d2'); for (let i = 0; i < 60; i++) V.box((r() - .5) * (hw * 2 - .4), .021, .3 + r() * (D - .6), .05, .002, .05, r() < .5 ? '#bdbab4' : '#efede8');   // 水磨石
     // 背墙：白墙 + 三块亮菜单 + 店名；吧台上方一条长灯箱
-    V.box(0, 0, D - .1, hw * 2 - .1, Hc - .1, .06, '#f4f4f2');
+    V.box(0, 0, D - .1, hw * 2 - .1, Hc - .1, .06, '#ebe8e2');
+    // 操作台后面一整面深灰小方砖（白缝），菜单下面一条木饰面，顶上一圈灯带
+    {const bw = hw * 2 - .3; V.box(0, .9, D - .17, bw, 1.08, .03, '#34373a'); for (let u = -bw / 2 + .15; u < bw / 2; u += .15) V.box(u, .9, D - .19, .008, 1.08, .01, '#8d9195'); for (let y = 1.0; y < 1.98; y += .075) V.box(0, y, D - .19, bw, .006, .01, '#8d9195');
+      V.box(0, 1.98, D - .17, bw, .04, .05, '#c9a35a'); V.box(0, 2.95, D - .15, bw, .1, .08, '#b08a62'); V.glowV(-bw / 2, bw / 2, Hc - .25, Hc - .2, D - .2, '#fff3d6');}
     const mw = Math.min(1.6, (hw * 2 - 1) / 3.4); for (let i = -1; i <= 1; i++) {V.box(i * mw * 1.15, 2.0, D - .16, mw, .9, .04, '#1d1d1f'); o.menu(i, i * mw * 1.15, 2.45, D - .19, mw - .1, .8);}
     V.glowH(-hw + .8, hw - .8, D - 1.6, D - 1.0, Hc - .35, '#ffffff'); V.box(0, Hc - .35, D - 1.3, hw * 2 - 1.5, .3, .64, '#1d1d1f');
     yield; V.frame(Object.assign({y0: o.y0}, o.w));
@@ -204,20 +222,46 @@ export const SHOP2 = {
     // 靠窗高桌
     V.box(0, 1.0, .45, hw * 1.2, .04, .4, '#1d1d1f'); V.box(0, 0, .45, .06, 1.0, .06, '#2a2b2f');
     for (let i = 0; i < 4; i++) V.cyl(-hw * .5 + i * hw * .33, 0, .95, .16, .72, '#bdbdb8', 10); o.blk(0, .55, hw * 1.2, .5);
-    o.plant(-hw + .6, D - 2.4); o.plant(hw - .5, D - 2.4); o.neon(o.name, 0, Math.min(3.3, Hc - .4), D - .14, 1.8, '#ffffff');
+    yield; V.frame(Object.assign({y0: o.y0}, o.w));
+    // 后墙操作台：不锈钢台面，上面泡茶机、制冰机、果料桶、茶叶罐；台下冷柜（玻璃门透光）
+    const wl = hw * 2 - .8; V.box(0, 0, D - .45, wl, .88, .55, '#d9dcde'); V.box(0, .88, D - .45, wl + .04, .04, .58, '#b8bcc0');
+    for (let u = -wl / 2 + .45; u < wl / 2 - .3; u += .9) {V.box(u, .12, D - .73, .8, .62, .01, '#3a3d40'); V.glowV(u - .36, u + .36, .16, .7, D - .74, '#dff3ff');}
+    for (let i = 0; i < Math.floor(wl / .62); i++) {const u = -wl / 2 + .35 + i * .62, k = i % 5;
+      if (k === 0) {V.box(u, .92, D - .45, .5, .62, .44, '#c9ccd0'); V.box(u, 1.2, D - .68, .3, .14, .01, '#1d1d1f'); V.glowV(u - .12, u + .12, 1.22, 1.32, D - .69, '#7fd3ff'); for (const e of [-.1, .1]) V.cyl(u + e, 1.0, D - .7, .02, .12, '#8a8e92', 6);}   // 泡茶机
+      else if (k === 1) for (let j = 0; j < 3; j++) {V.cyl(u - .18 + j * .18, .92, D - .45, .08, .32, '#f4f4f2', 12); V.cyl(u - .18 + j * .18, 1.24, D - .45, .085, .03, ['#ff8a3d', '#8e5cc4', '#e94b3c'][j], 12);}   // 果料桶
+      else if (k === 2) {V.box(u, .92, D - .45, .54, .7, .46, '#e8eaec'); V.box(u, 1.36, D - .69, .4, .18, .01, '#3a3d40');}   // 制冰机
+      else if (k === 3) for (let j = 0; j < 4; j++) {V.box(u - .21 + j * .14, .92, D - .48, .12, .2, .3, ['#ffb347', '#7cc242', '#e94b3c', '#8e5cc4'][j]); V.box(u - .21 + j * .14, 1.12, D - .48, .12, .02, .3, '#ffffff');}   // 切好的水果盒
+      else for (let j = 0; j < 3; j++) V.cyl(u - .16 + j * .16, .92, D - .4, .065, .26, '#1d1d1f', 10);}   // 茶叶罐
+    yield; V.frame(Object.assign({y0: o.y0}, o.w));
+    // 菜单上面一条层板：成排茶叶罐 + 一块灯箱
+    V.box(0, 3.05, D - .2, wl, .04, .26, '#1d1d1f'); for (let u = -wl / 2 + .2; u < wl / 2; u += .28) V.cyl(u, 3.09, D - .2, .08, .24, r() < .5 ? '#f4f4f2' : '#2a2b2f', 10);
+    // 右侧墙：整面杯架（白杯、杯盖、纸袋），背后透光
+    {const su = hw - .2; V.box(su, 0, D * .55, .3, .9, 2.2, '#1d1d1f'); for (let k = 0; k < 4; k++) {const y = 1.05 + k * .42; V.box(su, y, D * .55, .32, .025, 2.2, '#f4f4f2');
+        for (let j = 0; j < 7; j++) {const v = D * .55 - .95 + j * .32; V.cyl(su, y + .025, v, .045, .14, '#ffffff', 10, .036); V.cyl(su, y + .165, v, .048, .02, k % 2 ? '#1d1d1f' : '#d6d9dc', 10);}}
+      V.boxR(su + .14, 1.9, D * .55, .02, 1.8, 2.24, '#f7f7f5', 0, 0, 0); o.blk(su, D * .55, .4, 2.2);}
+    yield; V.frame(Object.assign({y0: o.y0}, o.w));
+    // 点心柜：门口右边，玻璃柜里亮灯，三层小蛋糕、蛋挞
+    {const cu = hw - 1.25, cv = 3.35; V.box(cu, 0, cv, .7, .85, 1.5, '#1d1d1f'); V.glowH(cu - .3, cu + .3, cv - .7, cv + .7, .86, '#fff6e6');
+      for (let k = 0; k < 3; k++) {const y = .88 + k * .26; V.box(cu, y, cv, .66, .015, 1.46, '#e8eef0'); for (let j = 0; j < 5; j++) ITEM.cake(V, cu + (k % 2 ? .1 : -.1), y + .015, cv - .56 + j * .28, r);}
+      for (const [du, dv] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) V.box(cu + du * .34, .85, cv + dv * .74, .02, .8, .02, '#d6d9dc'); V.box(cu, 1.65, cv, .7, .02, 1.5, '#e8eef0'); o.blk(cu, cv, .7, 1.5);}
+    // 吧台上：收银机、杯盖、吸管筒、外卖袋
+    {const bv = D - 1.3; V.box(-bl / 2 + .5, 1.09, bv, .34, .26, .3, '#1d1d1f'); V.boxR(-bl / 2 + .5, 1.42, bv - .05, .3, .22, .02, '#2a2b2f', 0, -.3, 0); V.glowV(-bl / 2 + .38, -bl / 2 + .62, 1.33, 1.5, bv - .07, '#9fd8ff');
+      for (let j = 0; j < 4; j++) V.cyl(-bl / 2 + 1.1 + j * .12, 1.09, bv + .1, .045, .3 + j * .05, '#ffffff', 10); V.cyl(-bl / 2 + 1.7, 1.09, bv, .06, .22, '#1d1d1f', 10);
+      for (let j = 0; j < 3; j++) V.box(bl / 2 - .5 - j * .32, 1.09, bv + .15, .26, .34, .14, '#f4f1ea');}
+    yield; V.frame(Object.assign({y0: o.y0}, o.w)); o.plant(-hw + .6, D - 2.4); o.plant(hw - .5, D - 2.4); o.neon(o.name, 0, Math.min(3.3, Hc - .4), D - .14, 1.8, '#ffffff');
     o.staff.push([-bl / 4, D - 1.95], [bl / 4, D - 1.95]); o.guest.push([-.2, 2.0], [-.2, 2.8], [hw * .3 + .6, 3.4], [-hw + 1.6, 2.75]);},
   // Coach：暖木地板、奶油色墙，背墙 4×3 发光格子摆包，两侧层架，中间两张展台、一个圆台主推款，沙发和镜子
   *bag(o) {const {V, hw, D, Hc, r} = o; V.frame(Object.assign({y0: o.y0}, o.w));
     V.box(0, 0, D / 2, hw * 2 - .1, .025, D - .1, '#b8865a'); for (let u = -hw + .4; u < hw; u += .4) V.box(u, .025, D / 2, .01, .002, D - .1, '#8a5f3c');
     for (let u = -hw + 1; u <= hw - 1; u += 2) V.glowH(u - .6, u + .6, 1, D - 1, Hc - .08, '#fff3dc');
     V.box(0, 0, D - .12, hw * 2 - .1, Hc - .1, .06, '#efe4d2');
-    for (let c = 0; c < 4; c++) for (let k = 0; k < 3; k++) {const u = (c - 1.5) * Math.min(1.3, (hw * 2 - 1) / 4), y = .7 + k * .78; V.box(u, y - .05, D - .32, 1.1, .7, .4, '#7a5236'); V.glowV(u - .5, u + .5, y, y + .6, D - .5, '#fff0d4'); ITEM.bag(V, u, y + .02, D - .38, r);}
+    for (let c = 0; c < 4; c++) for (let k = 0; k < 3; k++) {const u = (c - 1.5) * Math.min(1.3, (hw * 2 - 1) / 4), y = .7 + k * .78; V.box(u, y - .05, D - .3, 1.12, .05, .4, '#7a5236'); V.box(u, y + .62, D - .3, 1.12, .05, .4, '#7a5236'); for (const e of [-.54, .54]) V.box(u + e, y - .05, D - .3, .04, .72, .4, '#7a5236'); V.glowV(u - .52, u + .52, y, y + .62, D - .16, '#fff0d4'); V.pivot([u, y, D - .32, 1.5]); ITEM.bag(V, u, y, D - .32, r); V.pivot(null);}
     yield; V.frame(Object.assign({y0: o.y0}, o.w));
-    for (const s of [-1, 1]) {const u = s * (hw - .35); V.box(u, 0, D / 2, .5, 2.6, D - 2.2, '#efe4d2'); for (let k = 0; k < 3; k++) {V.box(u, .6 + k * .7, D / 2, .52, .03, D - 2.3, '#7a5236'); for (let v = 1.6; v < D - 1.4; v += .55) (k === 0 ? ITEM.shoe : ITEM.bag)(V, u - s * .02, .63 + k * .7, v, r);} o.blk(u, D / 2, .5, D - 2.2);}
-    for (const u of [-hw * .35, hw * .35]) {V.box(u, 0, D * .45, 1.6, .78, .8, '#7a5236'); V.box(u, .78, D * .45, 1.64, .03, .84, '#efe4d2'); for (let i = 0; i < 3; i++) ITEM.bag(V, u - .5 + i * .5, .81, D * .45, r); o.blk(u, D * .45, 1.6, .8);}
-    V.cyl(0, 0, D * .7, .6, .55, '#efe4d2', 24); V.cyl(0, .55, D * .7, .62, .03, '#c9a35a', 24); ITEM.bag(V, 0, .58, D * .7, r); o.blk(0, D * .7, 1.3, 1.3);
+    for (const s of [-1, 1]) {const u = s * (hw - .35); V.box(u + s * .22, 0, D / 2, .06, 2.6, D - 2.2, '#efe4d2'); V.box(u, 0, D / 2, .5, .4, D - 2.2, '#7a5236'); for (let k = 0; k < 3; k++) {V.box(u, .9 + k * .62, D / 2, .5, .03, D - 2.3, '#7a5236'); for (let v = 1.6; v < D - 1.4; v += .5) {const y = k === 0 ? .4 : .3 + k * .62 + .03; V.pivot([u - s * .02, y, v, 1.3]); (k === 0 ? ITEM.shoe : ITEM.bag)(V, u - s * .02, y, v, r); V.pivot(null);}} o.blk(u, D / 2, .5, D - 2.2);}
+    for (const u of [-hw * .35, hw * .35]) {V.box(u, 0, D * .45, 1.6, .78, .8, '#7a5236'); V.box(u, .78, D * .45, 1.64, .03, .84, '#efe4d2'); for (let i = 0; i < 3; i++) {V.pivot([u - .5 + i * .5, .81, D * .45, 1.4]); ITEM.bag(V, u - .5 + i * .5, .81, D * .45, r); V.pivot(null);} o.blk(u, D * .45, 1.6, .8);}
+    V.cyl(0, 0, D * .7, .6, .55, '#efe4d2', 24); V.cyl(0, .55, D * .7, .62, .03, '#c9a35a', 24); V.pivot([0, .58, D * .7, 1.8]); ITEM.bag(V, 0, .58, D * .7, r); V.pivot(null); o.blk(0, D * .7, 1.3, 1.3);
     V.box(-hw + 1.4, 0, 1.2, 1.6, .42, .7, '#c9b8a0'); V.box(-hw + 1.4, .42, 1.5, 1.6, .38, .14, '#c9b8a0'); o.blk(-hw + 1.4, 1.2, 1.7, .8);
     V.box(hw - 1.2, 0, 1.0, .9, 1.0, .5, '#2a2b2f'); V.box(hw - 1.2, 1.0, 1.0, .94, .03, .54, '#efe4d2'); V.box(hw - 1.4, 1.03, 1.0, .26, .16, .2, '#1d1d1f'); o.blk(hw - 1.2, 1.0, .9, .5);
-    o.plant(hw - .7, D - 1.2); o.neon(o.name, 0, Math.min(3.1, Hc - .45), D - .18, 2.0, '#fff2dc');
+    yield; V.frame(Object.assign({y0: o.y0}, o.w)); o.plant(hw - .7, D - 1.2); o.neon(o.name, 0, Math.min(3.1, Hc - .45), D - .18, 2.0, '#fff2dc');
     o.staff.push([hw - 1.2, 1.6], [0, D * .7 - 1.0]); o.guest.push([-hw * .35, D * .45 - .8], [hw * .35 + .3, D * .45 - .8]);},
 };
