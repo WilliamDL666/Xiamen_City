@@ -32,8 +32,9 @@ def front_pt(sh, d=0):
     q = far.intersection(sh['all'].exterior); q = q if q.geom_type == 'Point' else min(q.geoms, key=lambda g: g.distance(Point(sh['x'], sh['z'])))
     return Point(q.x + fx * d, q.y + fz * d)
 
-def stalls_in(R, reach, W=2.5, D=5.3, AIS=6.0):
-    """R：能停的面；reach：车能开到的面（含 R）。每个连通块按最小外接矩形的长边排，一排一排贪心放"""
+def stalls_in(R, reach, W=2.5, D=5.3, AIS=6.0, MINROW=5):
+    """R：能停的面；reach：车能开到的面（含 R）。每个连通块按最小外接矩形的长边排，一排一排贪心放；每排至少 MINROW 个、要连成一排不断开。
+    返回排的列表：{'s': [(x, z, 角)], 'g': 这一排车位的面, 'ai': 这一排前面 6 米行车道的面}"""
     out = []; taken = []
     for comp in (R.geoms if hasattr(R, 'geoms') else [R]):
         if comp.area < W * D * 3: continue
@@ -46,18 +47,23 @@ def stalls_in(R, reach, W=2.5, D=5.3, AIS=6.0):
         while y + D <= y1 + .01:
             best = []
             for side in (1, -1):                                     # 车头朝哪边：前面那条 6 米要能开
-                row = []
-                xs = x0
+                run = []; xs = x0                                   # 只认连续的一段（中间断开就另起一段），取最长的
                 while xs + W <= x1 + .01:
                     st = box(xs, y, xs + W, y + D); ai = box(xs, y + D, xs + W, y + D + AIS) if side == 1 else box(xs, y - AIS, xs + W, y)
-                    if loc.contains(st) and reachL.buffer(.3).contains(ai) and not any(st.intersects(t) for t in taken): row.append((st, side))
+                    if loc.contains(st) and reachL.buffer(.3).contains(ai) and not any(st.intersects(t) for t in taken): run.append((st, side, ai))
+                    else:
+                        if len(run) > len(best): best = run
+                        run = []
                     xs += W
-                if len(row) > len(best): best = row
-            if len(best) >= 3:
-                for st, side in best:
+                if len(run) > len(best): best = run
+            if len(best) >= MINROW:
+                rot = lambda g: affinity.rotate(g, ang, origin=(0, 0), use_radians=True)
+                S = []
+                for st, side, ai in best:
                     taken.append(st.buffer(-.05)); cx, cy = st.centroid.x, st.centroid.y
                     wx, wz = cx * ca - cy * sa, cx * sa + cy * ca
-                    out.append((round(wx, 2), round(wz, 2), round(ang + math.pi / 2 * side, 3)))
+                    S.append((round(wx, 2), round(wz, 2), round(ang + math.pi / 2 * side, 3)))
+                out.append({'s': S, 'g': rot(unary_union([b[0] for b in best])), 'ai': rot(unary_union([b[2] for b in best]).buffer(.01))})
                 y += D + (AIS if best[0][1] == 1 else 0) + .01
             else: y += .5
     return out
@@ -88,7 +94,7 @@ def garages(sh, car, roads, door, avoid, n=2):
 
 RES = {}
 CAP = {'paji': 40, 'zhonghua': 30, 'powerlong': 60, 'wanda': 120}     # 地面车位封顶：大头在地库
-def run(key, name, sh, plot, doors, plaza=None, fn=None):
+def run(key, name, sh, plot, doors, plaza=None, fn=None, region=None, nogo=None):
     bb = bbx(plot.union(sh['all']), 40)
     B, car, side, foot, pk = city(bb); o, rd, st = osm_near(bb, 40); ln = lanes_in(bb)
     door_pts = [Point(*d) for d in doors]
@@ -96,24 +102,81 @@ def run(key, name, sh, plot, doors, plaza=None, fn=None):
     keepB = unary_union([b['g'].buffer(3) for b in B if not any(math.hypot(b['c'][0] - x, b['c'][1] - z) < r for x, z, r in hid) and not b['g'].intersects(sh['all'])])
     trees = unary_union([t.buffer(1.6) for t in trees_in(bb)]) if trees_in(bb) else Polygon()
     avoid = unary_union([ln.buffer(3.5) if not ln.is_empty else Polygon(), side, foot, keepB, trees, sh['all'].buffer(4), *[d.buffer(12) for d in door_pts]] + ([plaza] if plaza is not None else []))
-    # 先用现成车道面；不够就用地块里的空地（要新铺沥青）
-    carR = car.intersection(plot).difference(avoid)
-    openR = plot.intersection(sh['all'].buffer(45)).difference(car).difference(avoid)
-    # 只留连得上路的空地块（离车流车道 25 米内：隔着人行道和一小段要新修的进出车道）
-    if not ln.is_empty: openR = unary_union([q for q in (openR.geoms if hasattr(openR, 'geoms') else [openR]) if q.distance(ln) < 25])
-    reach = car.union(openR).intersection(plot.buffer(15)).difference(sh['all'].buffer(1))
-    S1 = stalls_in(carR.buffer(-.05).buffer(.05), reach) if carR.area > 40 else []
-    S2 = stalls_in(openR.difference(unary_union([Point(x, z).buffer(3.2) for x, z, a in S1]) if S1 else Polygon()).buffer(-.05).buffer(.05), reach)
-    S = S1 + S2; R = carR.union(openR)
+    # 只在楼这一侧：地块去掉车道面、车流车道、人行道以后，和外壳连着的那一块（不过街）
+    if region is not None: plot = plot.intersection(region)
+    blk = plot.difference(unary_union([car, ln.buffer(3.5) if not ln.is_empty else Polygon(), side]))
+    blk = unary_union([q for q in (blk.geoms if hasattr(blk, 'geoms') else [blk]) if q.distance(sh['all']) < 6])
+    openR = blk.intersection(sh['all'].buffer(45)).difference(avoid)
+    if nogo is not None: openR = openR.difference(nogo)
+    carR = Polygon()                                                         # 地块里的车道面都是过路车道，不停车（第一轮查过）
+    reach = openR.buffer(.01)
+    rows = stalls_in(openR.buffer(-.05).buffer(.05), reach)
+    # 成片：相邻的排（车位面 + 行车道面挨着）并成一片；一片不到 10 个的不要
+    pieces = []
+    for r in rows:
+        g = r['g'].union(r['ai']).buffer(.6); hit = [pc for pc in pieces if pc['g'].intersects(g)]
+        for pc in hit: pieces.remove(pc)
+        pieces.append({'g': unary_union([g] + [pc['g'] for pc in hit]), 'rows': [r] + [x for pc in hit for x in pc['rows']]})
+    pieces = [pc for pc in pieces if sum(len(r['s']) for r in pc['rows']) >= 10]
+    # 每片接一段 6 米宽进出车道到最近的车道面：从这片行车道的边上找起点，不穿楼、树、外壳、广场和别的车位；过人行道的那段放低路缘
+    hard = unary_union([keepB, trees, sh['all'].buffer(1)] + ([plaza] if plaza is not None else []))
+    road = car.difference(plot.buffer(-.5)) if not car.is_empty else car
+    allst = unary_union([r['g'] for pc in pieces for r in pc['rows']])
+    for pc in pieces:
+        ai = unary_union([r['ai'] for r in pc['rows']]); best = None
+        bd = ai.boundary; n = int(bd.length / 2)
+        for i in range(n):
+            a0 = bd.interpolate(i * 2); from shapely.ops import nearest_points
+            b0 = nearest_points(a0, road)[1]; Lg = LineString([a0, b0])
+            if Lg.length > 60 or Lg.length < .5: continue
+            band = Lg.buffer(3, cap_style=2)
+            if band.intersects(hard): continue
+            other = unary_union([r['g'] for q in pieces if q is not pc for r in q['rows']])
+            if not other.is_empty and band.intersects(other.buffer(-.1)): continue
+            cut = [st for r in pc['rows'] for st in r['s'] if band.contains(Point(st[0], st[1])) or band.distance(Point(st[0], st[1])) < 1.2]   # 进出车道穿过自己这片：让出那几个车位
+            sc = Lg.length + 8 * len(cut)
+            if best is None or sc < best[0]: best = (sc, Lg, cut)
+        pc['drive'] = best[1] if best else None
+        if best and best[2]:                                                 # 去掉让出来的车位；断开的排，不到 5 个的那段不要
+            cut = set(best[2])
+            for r in pc['rows']:
+                runs, cur = [], []
+                for sl in r['s']:
+                    if sl in cut:
+                        runs.append(cur); cur = []
+                    else: cur.append(sl)
+                runs.append(cur); r['s'] = [x for run in runs if len(run) >= 5 for x in run]
+            pc['rows'] = [r for r in pc['rows'] if r['s']]
+    pieces = [pc for pc in pieces if pc['drive'] is not None]
+    # 封顶：先要大片、离支路近的；整片要或不要，不拆
     sideR = unary_union([l for l, nm, k in rd if k not in MAIN]) if any(k not in MAIN for _, _, k in rd) else ln
-    S = sorted(S, key=lambda p: (0 if (p in S1) else 1, sideR.distance(Point(p[0], p[1]))))[:CAP[key]]; S1 = [p for p in S if p in S1]; S2 = [p for p in S if p not in S1]
+    pieces.sort(key=lambda pc: (-sum(len(r['s']) for r in pc['rows']), sideR.distance(pc['g'])))
+    keep, tot = [], 0
+    for pc in pieces:                                                        # 一片就超了封顶：从离进出车道远的排开始去掉，剩下的还连着
+        if not keep and sum(len(r['s']) for r in pc['rows']) > CAP[key]:
+            o0 = Point(pc['drive'].coords[0]); pc['rows'].sort(key=lambda r: r['g'].distance(o0)); rs = []
+            for r in pc['rows']:
+                if sum(len(x['s']) for x in rs) + len(r['s']) <= CAP[key]: rs.append(r)
+            pc['rows'] = rs
+        k = sum(len(r['s']) for r in pc['rows'])
+        if tot and tot + k > CAP[key]: continue
+        keep.append(pc); tot += k
+    pieces = keep
+    S1 = []; S2 = [x for pc in pieces for r in pc['rows'] for x in r['s']]; S = S2; R = openR
+    drives = [[[round(c, 1) for c in pc['drive'].coords[0]], [round(c, 1) for c in pc['drive'].coords[-1]]] for pc in pieces]
+    curbs = []
+    for pc in pieces:
+        x = pc['drive'].intersection(side)
+        for g in (x.geoms if hasattr(x, 'geoms') else [x]):
+            if not g.is_empty and g.length > .3: curbs.append([[round(c, 1) for c in g.coords[0]], [round(c, 1) for c in g.coords[-1]]])
     gar = garages(sh, car.union(openR).union(plot.difference(keepB)), rd, door_pts[0], unary_union([side] + ([plaza] if plaza is not None else [])))
-    RES[key] = {'名称': name, '停车位': len(S), '其中现成车道面上': len(S1), '要新铺的': len(S2), '可停面㎡': round(R.area), '地库口': gar, 'stalls': S,
-                '说明': '停车位只放在地块里现成的车道面上；地库口 [x, z, 朝外角, 宽 7 米]，第一个当入口、第二个当出口'}
+    RES[key] = {'名称': name, '停车位': len(S), '片数': len(pieces), '每片': [sum(len(r['s']) for r in pc['rows']) for pc in pieces], '地库口': gar, 'stalls': S,
+                'drive': drives, 'curb': curbs,
+                '说明': '车位成片摆（每排 ≥ 5 个、每片 ≥ 10 个、行车道 6 米），地块空地上新铺；drive = 每片接到路上的进出车道 [起点, 终点]，宽 6 米；curb = 进出车道过人行道的那段，放低路缘、人行道和盲道不断；地库口 [x, z, 朝外角, 宽 7 米]，第一个当入口、第二个当出口；不改城市车流车道数据'}
     # 图：城市底图 + 外壳 + 停车位（白框）+ 地库口（红箭头）+ 可停面（浅绿）
     hidB = [b for b in B if any(math.hypot(b['c'][0] - x, b['c'][1] - z) < r for x, z, r in hid)]
     L = (B, car, side, foot, [(x, z, a) for x, z, a in S], hidB, [])
-    notes = [f'{name}：停车位 {len(S)} 个（白框），地库口 {len(gar)} 个（红箭头），浅绿 = 地块里能停的车道面 {R.area:.0f}㎡；门 12 米内、外墙 4 米内、人行道、车流车道两边 3.5 米不停']
+    notes = [f'{name}：停车位 {len(S)} 个、{len(pieces)} 片（白框），橙线 = 进出车道，黄 = 过人行道放低路缘，红箭头 = 地库口；浅绿 = 能停的空地']
     draw(fn, bb, name + ' · 停车和地库口', {'city': L, 'osm': [(plot, '地块', '')], 'roads': rd, 'stops': st, 'doors': [(x, z, '门') for x, z in doors]}, sh, notes=notes)
     from PIL import Image, ImageDraw
     im = Image.open(os.path.join(OUT, fn)); d = ImageDraw.Draw(im, 'RGBA'); SC = 1100 / max(bb[2] - bb[0], bb[3] - bb[1]); T = lambda x, z: ((x - bb[0]) * SC, (z - bb[1]) * SC)
@@ -121,15 +184,21 @@ def run(key, name, sh, plot, doors, plaza=None, fn=None):
         if q.geom_type == 'Polygon' and not q.is_empty: d.polygon([T(*p) for p in q.exterior.coords], fill=(140, 255, 160, 70))
     if plaza is not None:
         for q in (plaza.geoms if hasattr(plaza, 'geoms') else [plaza]): d.polygon([T(*p) for p in q.exterior.coords], outline=(80, 200, 255, 255))
+    for pc in pieces:
+        q = pc['drive'].buffer(3, cap_style=2); d.polygon([T(*p) for p in q.exterior.coords], fill=(255, 150, 40, 200))
+        for r in pc['rows']:
+            for g in (r['ai'].geoms if hasattr(r['ai'], 'geoms') else [r['ai']]): d.polygon([T(*p) for p in g.exterior.coords], fill=(60, 60, 64, 150))
+    for c0, c1 in curbs: d.line([T(*c0), T(*c1)], fill=(255, 230, 40, 255), width=int(6 * SC))
     for x, z, a, w in gar:
         fx, fz = math.sin(a), math.cos(a); p0 = T(x, z); p1 = T(x + fx * 16, z + fz * 16)
         d.line([p0, p1], fill=(255, 40, 40, 255), width=6); d.ellipse([p0[0] - 6, p0[1] - 6, p0[0] + 6, p0[1] + 6], fill=(255, 40, 40))
     im.save(os.path.join(OUT, fn))
-    print(name, '停车位', len(S), '现成车道面上', len(S1), '新铺', len(S2), '可停面', round(R.area), '地库口', gar)
+    print(name, '停车位', len(S), '片', [sum(len(r['s']) for r in pc['rows']) for pc in pieces], '路缘', len(curbs), '地库口', len(gar))
 
 # 磐基：外壳四周 70 米（没有 OSM 地块）
 sh = shell_tripo('paji'); fp = front_pt(sh)
-run('paji', '磐基中心', sh, sh['all'].buffer(70), [(fp.x, fp.y)], fn='停车_磐基.png')
+x0_, z0_, x1_, z1_ = sh['all'].bounds                                       # 磐基：只放西侧那片（正门前西南、正南不放；东侧门往希尔顿的步道、下沉花园不放）
+run('paji', '磐基中心', sh, sh['all'].buffer(70), [(fp.x, fp.y)], fn='停车_磐基.png', region=box(x0_ - 80, z0_ - 20, x0_ + 25, z1_ - 15))
 # 中华城：OSM「中华城-北区」商业用地 + 楼四周 40 米
 sh = shell_zhonghua()
 lu = [g for g, n, k in osm_near([-1450, -1600, -1050, -1150], 0)[0] if n.startswith('中华城')]
@@ -140,14 +209,15 @@ fp = front_pt(sh); fx, fz = math.sin(sh['f']), math.cos(sh['f'])
 plaza = Polygon([(fp.x - fz * 45, fp.y + fx * 45), (fp.x + fz * 45, fp.y - fx * 45), (fp.x + fz * 45 + fx * 60, fp.y - fx * 45 + fz * 60), (fp.x - fz * 45 + fx * 60, fp.y + fx * 45 + fz * 60)]).intersection(SITE)
 run('powerlong', '宝龙一城', sh, SITE, [(fp.x, fp.y)], plaza=plaza, fn='停车_宝龙一城.png')
 # 湖里万达：OSM「万达广场」地块；三个门（北正门、西次门、南门对金街）；南门外 40 米留给金街
-sh = shell_tripo('wanda'); WL = next(g for g, n, k in osm_near([8150, -7350, 8550, -6880], 0)[0] if n == '万达广场')
-W = G['place'](sh['x'], sh['z'], sh['f'])
-# 门的位置（脚本局部 Blender 坐标 → 游戏局部 (bx, -by)，再减去导入时的原点偏移 (1.0, 2.8)）
-LB = lambda bx, by: W(bx - 1.0, -by - 2.8)
-dN = LB(-5.7, -122.3); dW = LB(72.5, -50.8); dS = LB(-6.0, 124.5)
-fs = (math.sin(sh['f']), math.cos(sh['f']))
-gold = Polygon([LB(-40, 125), LB(30, 125), LB(30, 170), LB(-40, 170)]).intersection(WL)
-run('wanda', '湖里万达广场', sh, WL, [dN, dW, dS], plaza=gold, fn='停车_湖里万达.png')
+sh = shell_tripo('wanda')
+_Wc = G['place'](CFG['wanda']['x'], CFG['wanda']['z'], CFG['wanda']['face'])         # 外壳按楼身碰撞轮廓算（模型外框把金街也包进去了，会压到南边 59 米那栋）
+sh['all'] = sh['fp'] = Polygon([_Wc(a_, d_) for a_, d_ in CFG['wanda']['coll'][0]])
+WL = next(g for g, n, k in osm_near([8150, -7350, 8550, -6880], 0)[0] if n == '万达广场')
+# 门的位置：外壳脚本的 Blender 坐标 (bx, by) → 世界（Blender 原点钉在 mall_wanda_place.py 里的 O0，和外框怎么变无关）
+_W0 = G['place'](8363.9, -7118.9, -2.77); O0 = _W0(-1.0, -2.8); LB = lambda bx, by: G['place'](O0[0], O0[1], -2.77)(bx, -by)
+dN = LB(-5.7, -122.3); dW = LB(72.5, -50.8); dS = LB(-22.0, 124.7)
+gold = Polygon([LB(-49, 125), LB(-1, 125), LB(-1, 175), LB(-49, 175)])
+run('wanda', '湖里万达广场', sh, WL, [dN, dW, dS], plaza=gold.buffer(4), nogo=Point(*dN).buffer(50), fn='停车_湖里万达.png')
 
 json.dump(RES, open(os.path.join(OUT, '停车.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 print('写出 docs/img/四座商场/停车.json')
