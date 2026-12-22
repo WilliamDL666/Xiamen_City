@@ -33,7 +33,7 @@ for (const id of ids) {
     if (!reach(lv.k, d.x + px * s * .7, d.z + pz * s * .7)) miss.push(`${lv.name} ${o.id} ${o.name} 的店门`);}
   for (const x of linkAt) {if (!x.a || !reach(...x.l.a)) miss.push(`${x.l.name} 下口`); if (!x.b || !reach(...x.l.b)) miss.push(`${x.l.name} 上口`);}
   for (const d of L.doors) {const m = [(d.seg[0][0] + d.seg[1][0]) / 2, (d.seg[0][1] + d.seg[1][1]) / 2], c = [m[0] * .985 + L.G.polar(100, 0)[0] * .015, m[1] * .985 + L.G.polar(100, 0)[1] * .015];
-    const inside = d.to === 'hotel' ? [m[0] - .8, m[1]] : d.to === 'garden' ? [m[0] - .8, m[1]] : c;
+    const inside = d.to === 'garden' ? [m[0] - .8, m[1]] : c;
     if (!reach(d.k, ...inside)) miss.push(`${DEF.levels[d.k].n} ${d.name}（里面）`);
     if (d.to === 'garden' && !reach(d.k, m[0] + .8, m[1])) miss.push(`${d.name}（门外花园）`);}
   if (L.garden) for (const s of L.garden.stairs) {const [x0, , z0, z1] = s.rect; if (!reach(L.garden.k, x0 - .8, (z0 + z1) / 2)) miss.push(`花园${s.name}底`);}

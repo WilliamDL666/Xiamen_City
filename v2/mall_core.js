@@ -73,7 +73,7 @@ export function layout(D, opt = {}) {
   for (let k = 0; k < NL; k++) {
     const lv = {k, y: LV[k], name: D.levels[k].n, public: [], plots: [], voids: [], cores: [], walls: []};
     for (const p of D.public) if (has(p, k)) {const poly = G.clipped(p); if (poly) lv.public.push({id: p.id, name: p.name, poly});}
-    for (const v of D.voids || []) if (has(v, k)) lv.voids.push(G.shape(v));
+    lv.vdefs = []; for (const v of D.voids || []) if (has(v, k)) {lv.voids.push(G.shape(v)); lv.vdefs.push(v);}
     for (const c of D.core || []) if (has(c, k)) lv.cores.push({name: c.name, poly: G.shape(c)});
     // 铺位
     const byId = {};
@@ -243,7 +243,7 @@ function* build(ctx, M) {
   const MS = (o, env = .4) => {const m = new T.MeshStandardMaterial(Object.assign({side: T.DoubleSide}, o)); m.userData.toy = true; m.envMapIntensity = env; own.mat.push(m); return m;};
   const rnd = (() => {let s = 1234567; return () => ((s = (s * 16807) % 2147483647) / 2147483647);})();
   // ---- 材质：深灰、暖灰石材 + 细金线（磐基）；别的商场换 DEF.style ----
-  const C = Object.assign({floor: '#6e6862', vein: '#a39a90', wall: '#a59b90', wall2: '#80796f', ceil: '#4b4845', gold: '#d2ab5e', glass: '#c9dade', fascia: '#33302d', sign: '#2a2724'}, ST);
+  const C = Object.assign({floor: '#7a736b', vein: '#a39a90', wall: '#a59b90', wall2: '#80796f', ceil: '#4b4845', gold: '#d2ab5e', glass: '#c9dade', fascia: '#33302d', sign: '#2a2724'}, ST);
   const stoneTex = (base, vein, S = 512) => {const [c, g] = ctx.cv(S, S); g.fillStyle = base; g.fillRect(0, 0, S, S);
     for (let i = 0; i < 1600; i++) {g.fillStyle = rnd() < .5 ? 'rgba(0,0,0,.05)' : 'rgba(255,255,255,.05)'; g.fillRect(rnd() * S, rnd() * S, 2 + rnd() * 3, 2);}
     g.strokeStyle = vein; g.globalAlpha = .45; g.lineWidth = 1.2; for (let i = 0; i < 7; i++) {g.beginPath(); let x = rnd() * S, y = 0; g.moveTo(x, y); while (y < S) {x += (rnd() - .5) * 40; y += 20 + rnd() * 30; g.lineTo(x, y);} g.stroke();} g.globalAlpha = 1;
@@ -257,10 +257,15 @@ function* build(ctx, M) {
     for (const [x, y] of [[64, 64], [192, 64], [64, 192], [192, 192]]) {const gr = g.createRadialGradient(x, y, 0, x, y, 14); gr.addColorStop(0, '#fffaf0'); gr.addColorStop(.45, '#f3e5c8'); gr.addColorStop(1, 'rgba(255,240,210,0)'); g.fillStyle = gr; g.fillRect(x - 14, y - 14, 28, 28);}
     const t = tex(ctx.ctex(c)); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / 6, 1 / 6); return t;})();
   const wallT = stoneTex(C.wall, '#9a928a', 256); wallT.repeat.set(1 / 3, 1 / 3);
+  const hoardT = (() => {const S = 256, [c, g] = ctx.cv(S, S); g.fillStyle = '#e6dccb'; g.fillRect(0, 0, S, S); g.fillStyle = 'rgba(120,100,70,.18)'; for (let x = 0; x < S; x += 64) g.fillRect(x, 0, 2, S);
+    g.fillStyle = C.gold; g.fillRect(0, 22, S, 3); g.fillRect(0, S - 30, S, 3); g.fillStyle = 'rgba(210,171,94,.35)'; for (let x = 32; x < S; x += 64) {g.beginPath(); g.arc(x, S / 2, 10, 0, 7); g.fill();}
+    const t = tex(ctx.ctex(c)); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / 2.4, 1 / 4.2); return t;})();
   const skyT = (() => {const S = 128, [c, g] = ctx.cv(S, S); const gr = g.createLinearGradient(0, 0, S, S); gr.addColorStop(0, '#eef4f8'); gr.addColorStop(1, '#dfe9ef'); g.fillStyle = gr; g.fillRect(0, 0, S, S); g.fillStyle = '#5a5650'; g.fillRect(0, 0, S, 5); g.fillRect(0, 0, 5, S);
     const t = tex(ctx.ctex(c)); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / 3, 1 / 3); return t;})();
   const M_ = {
-    floor: MS({map: floorT, color: '#ffffff', roughness: .14, metalness: .06, emissive: '#56504a', emissiveIntensity: .5}, 1.1),
+    floor: MS({map: floorT, color: '#ffffff', roughness: .14, metalness: .06, emissive: '#6a5f52', emissiveIntensity: .62}, 1.1),
+    inlay: MS({color: '#3a3633', roughness: .12, metalness: .08, emissive: '#1c1a18', emissiveIntensity: .4}, 1.1),   // 中庭四周深色石材镶边
+    hoard: MS({map: hoardT, color: '#ffffff', emissive: '#ffffff', emissiveMap: hoardT, emissiveIntensity: .55, roughness: .5}),   // 还没开的店：暖色围挡
     ceil: MS({map: ceilT, color: '#ffffff', roughness: .8, emissive: '#fff1dc', emissiveMap: ceilT, emissiveIntensity: .95}),
     cove: MS({color: '#ffffff', emissive: '#ffe4b8', emissiveIntensity: 2.1}),   // 暖白灯带
     sky: MS({map: skyT, color: '#ffffff', emissive: '#ffffff', emissiveMap: skyT, emissiveIntensity: 1.05, roughness: .3}),
@@ -313,8 +318,11 @@ function* build(ctx, M) {
     else {slab(M_.ceil, SP, D.skylight ? [L.G.shape(D.skylight)] : [], TOPY - .2, true); if (D.skylight) slab(M_.sky, L.G.shape(D.skylight), [], TOPY - .05, true);}   // 天窗：发光的磨砂玻璃顶（外壳屋面不开洞）
     // 中庭洞边：楼板厚度 + 金线 + 玻璃栏板 + 扶手
     for (const v of lv.voids) for (let i = 0; i < v.length; i++) {const a = v[i], b = v[(i + 1) % v.length];
-      wall(M_.fascia, a, b, y - D.slab - .55, y - .04, .08); wall(M_.gold, a, b, y - D.slab - .62, y - D.slab - .55, .1); wall(M_.cove, a, b, y - D.slab - .7, y - D.slab - .62, .06);
-      wall(M_.glass, a, b, y + .05, y + 1.1, .04); wall(M_.steel, a, b, y + 1.08, y + 1.16, .08);}
+      wall(M_.wall, a, b, y - D.slab - .6, y - .02, .3); wall(M_.gold, a, b, y - D.slab - .66, y - D.slab - .6, .32); wall(M_.cove, a, b, y - D.slab - .74, y - D.slab - .66, .12);   // 楼板边：暖灰石材厚挡板 + 金线 + 灯带
+      wall(M_.inlay, a, b, y, y + .14, .3); wall(M_.glass, a, b, y + .14, y + 1.08, .04); wall(M_.gold, a, b, y + 1.06, y + 1.14, .09);}   // 石材压顶 + 玻璃栏板 + 金色扶手
+    // 地面：中庭四周一圈深色石材镶边 + 一道细金线
+    for (const vd of lv.vdefs) {const [r0, r1, a0, a1] = vd.sec, rm = (r0 + r1) / 2, ring = m => L.G.shape({sec: [r0 - m, r1 + m, a0 - m / rm / D2R, a1 + m / rm / D2R], cap: vd.cap});
+      slab(M_.inlay, ring(1.4), [ring(0)], y + .026); slab(M_.gold, ring(1.55), [ring(1.4)], y + .026);}
     // 外墙内侧（整层高），门的地方留口，门洞上面补门楣
     for (const s of lv.shellWalls) {const [a, b] = inset(s, .17), arcSeg = [a, b].every(p => Math.abs(L.G.rOf(p[0], p[1]) - D.shell.arcR) < .5);
       if (arcSeg && k === D.ground) {wall(M_.glass, a, b, y, y + 4.6, .05); wall(M_.fascia, a, b, y + 4.6, yUp, .3); box(M_.dark, a[0], y, a[1], .09, 4.6, .09);}
@@ -328,12 +336,12 @@ function* build(ctx, M) {
     for (const o of lv.plots) {
       for (const s of o.sides) wall(M_.wall2, s[0], s[1], y, yUp, .2);
       const hd = Math.min(yUp - y - .2, 4.2);                     // 门头玻璃高度，上面是招牌带
-      for (const s of o.glass) {wall(M_.glass, s[0], s[1], y + .02, y + hd, .04); wall(M_.fascia, s[0], s[1], y, y + .12, .12);   // 踢脚
+      for (const s of o.glass) {wall(o.open || o.kind === 'svc' ? M_.glass : M_.hoard, s[0], s[1], y + .02, y + hd, .06); wall(M_.fascia, s[0], s[1], y, y + .12, .12);   // 踢脚
         const len = Math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1]), n = Math.max(1, Math.round(len / 2.2)); for (let i = 0; i <= n; i++) {const t = i / n, x = s[0][0] + (s[1][0] - s[0][0]) * t, z = s[0][1] + (s[1][1] - s[0][1]) * t; box(M_.dark, x, y, z, .07, hd, .07);}}
       // 门：门框（金色细框）；第一次交店还没开，门口一块「即将开业」的围挡
       for (const d of o.doors) {const sg = o.fronts[d.seg], ux = (sg[1][0] - sg[0][0]), uz = (sg[1][1] - sg[0][1]), ul = Math.hypot(ux, uz), tx = ux / ul, tz = uz / ul, a = [d.x - tx * d.w / 2, d.z - tz * d.w / 2], b = [d.x + tx * d.w / 2, d.z + tz * d.w / 2];
         box(M_.gold, a[0], y, a[1], .1, hd, .1); box(M_.gold, b[0], y, b[1], .1, hd, .1); wall(M_.gold, a, b, y + hd - .1, y + hd, .1);
-        if (!o.open) wall(o.kind === 'svc' ? M_.wall2 : M_.glass, a, b, y + .02, y + hd - .1, .05);}
+        if (!o.open) wall(o.kind === 'svc' ? M_.wall2 : M_.hoard, a, b, y + .02, y + hd - .1, .06);}
       // 店里先铺一层深色（门关着，从玻璃看进去不是空的灰板）
       if (!o.open) for (const part of o.parts) slab(M_.shopIn, part.poly, [], y + .04);
       // 招牌带：门头边上方，整段深色 + 中间一块字

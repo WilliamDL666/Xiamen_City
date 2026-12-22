@@ -49,7 +49,7 @@ def panel(lv, ox, oy):
     for p in lv['public']: d.polygon([P(q) for q in p], fill='#ffffff')
     for c in lv['cores']: d.polygon([P(q) for q in c], fill='#5b5853');
     if lv['cores']:
-        c = lv['cores'][0]; cx = sum(p[0] for p in c) / len(c); cz = sum(p[1] for p in c) / len(c); d.text(P((cx - 10, cz - 2)), '希尔顿塔楼', font=F(16), fill='#ffffff')
+        c = lv['cores'][0]; cx = sum(p[0] for p in c) / len(c); cz = sum(p[1] for p in c) / len(c); d.text(P((cx - 10, cz - 2)), J['coreNames'][0], font=F(16), fill='#ffffff')
     for pl in lv['plots']:
         k = 'svc' if pl['svc'] else 'big' if pl['big'] else 'enter' if pl['enter'] else 'win' if pl['real'] else 'fill'
         for part in pl['parts']: d.polygon([P(q) for q in part], fill=COL[k])
@@ -72,7 +72,7 @@ def panel(lv, ox, oy):
         x, y = P(lf['p']); d.rectangle([x - lf['hw'] * S, y - 2.6 * S, x + lf['hw'] * S, y], fill='#4a4744'); d.text((x - 16, y - 2.2 * S), '直梯', font=F(14), fill='#ffffff')
     for dr in J['doors']:
         if dr['k'] == lv['k']: d.line([P(dr['seg'][0]), P(dr['seg'][1])], fill='#c0392b', width=5)
-        if dr['k'] == lv['k'] and dr['to'] == 'hotel': d.text(P((dr['seg'][0][0] - 18, dr['seg'][0][1] - 3)), '往希尔顿→', font=F(14), fill='#c0392b')
+        if dr['k'] == lv['k'] and dr['to'] == 'hotel': d.text(P((dr['seg'][1][0] - 4, dr['seg'][1][1] + 2)), '往磐基希尔顿（南偏东约 60 米）↘', font=F(14), fill='#c0392b')
     # 店名
     for pl in lv['plots']:
         cx, cz = pl['c']

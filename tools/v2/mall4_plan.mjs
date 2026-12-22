@@ -5,7 +5,7 @@ const id = process.argv[2] || 'paji', out = process.argv[3];
 const {DEF} = await import(`../../v2/mall_${id}.js`);
 const L = layout(DEF), R = L.raster;
 const area = p => {let s = 0; for (let i = 0; i < p.length; i++) {const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1];} return Math.abs(s / 2);};
-const J = {id, name: DEF.name, shell: L.G.shellPoly, bbox: DEF.bbox, garden: L.garden && {poly: L.garden.poly, stairs: L.garden.stairs.map(s => s.poly)}, levels: [], esc: L.esc.map(e => ({k: e.k, poly: e.poly, a: e.a, lanes: e.lanes, ux: e.ux, uz: e.uz, bx: e.bx, bz: e.bz, len: e.len})), doors: L.doors.map(d => ({k: d.k, seg: d.seg, name: d.name, to: d.to})), lifts: (DEF.lifts || []).map(l => ({p: L.G.polar(l.r, l.a), a: l.a, hw: l.hw}))};
+const J = {id, name: DEF.name, shell: L.G.shellPoly, bbox: DEF.bbox, garden: L.garden && {poly: L.garden.poly, stairs: L.garden.stairs.map(s => s.poly)}, levels: [], esc: L.esc.map(e => ({k: e.k, poly: e.poly, a: e.a, lanes: e.lanes, ux: e.ux, uz: e.uz, bx: e.bx, bz: e.bz, len: e.len})), doors: L.doors.map(d => ({k: d.k, seg: d.seg, name: d.name, to: d.to})), coreNames: (DEF.core || []).map(c => c.name), lifts: (DEF.lifts || []).map(l => ({p: L.G.polar(l.r, l.a), a: l.a, hw: l.hw}))};
 for (const lv of L.levels) {
   const plots = lv.plots.map(o => ({id: o.id, name: o.name, big: !!o.big, enter: !!o.enter, real: !!o.real, svc: o.kind === 'svc', parts: o.parts.map(p => p.poly), doors: o.doors, c: o.c, area: Math.round(o.parts.reduce((s, p) => s + area(p.poly), 0))}));
   J.levels.push({k: lv.k, name: lv.name, y: lv.y, public: lv.public.map(p => p.poly), voids: lv.voids, cores: lv.cores.map(c => c.poly), plots});
