@@ -17,6 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 _src = open(os.path.join(HERE, 'mall_sites.py'), encoding='utf-8').read().split('# 1 磐基')[0]
 G = {'__file__': os.path.join(HERE, 'mall_sites.py')}; exec(_src, G)
 J, CFG, osm_near, city, bbx, shell_tripo, shell_zhonghua, draw, OUT = G['J'], G['CFG'], G['osm_near'], G['city'], G['bbx'], G['shell_tripo'], G['shell_zhonghua'], G['draw'], G['OUT']
+PORTALS = json.load(open(J('v2', 'data', 'world.json'), encoding='utf-8')).get('portals', [])
 LANES = json.load(open(J('v2', 'data', 'street.json'), encoding='utf-8'))['lanes']
 MAIN = ('motorway', 'trunk', 'primary', 'secondary', 'motorway_link', 'trunk_link', 'primary_link', 'secondary_link')
 
@@ -90,9 +91,16 @@ def garages(sh, car, roads, door, avoid, n=2):
     for c in cands:
         if all(c[1].distance(q[1]) >= 30 for q in pick): pick.append(c)
         if len(pick) == n: break
-    return [(round(p.x, 1), round(p.y, 1), round(a, 3), 7.0) for _, p, a in pick]
+    out = [(round(p.x, 1), round(p.y, 1), round(a, 3), 7.0) for _, p, a in pick]
+    # 12-23：离城市隧道洞口（world.json portals，OSM 的地库坡道）15 米内的，就用那个洞口当地库口：位置、宽照洞口，朝外取和原来朝向近的那一头
+    for i, (x, z, a, w) in enumerate(out):
+        for px, pz, pa, pw in PORTALS:
+            if math.hypot(px - x, pz - z) < 15:
+                yo = min((pa, pa + math.pi), key=lambda y: abs((y - a + math.pi) % (2 * math.pi) - math.pi))
+                out[i] = (round(px, 1), round(pz, 1), round((yo + math.pi) % (2 * math.pi) - math.pi, 3), round(pw, 1), 'portal'); break
+    return [g if len(g) == 5 else g + ('',) for g in out]
 
-RES = {}; CHECK = {}
+RES = {}; CHECK = {}; GAME = {}
 def stall_rect(x, z, a, W=2.5, D=5.3):                                       # 车位：中心 (x, z)，车身方向角 a（atan2 定义，和 stalls_in 一致），长 5.3、宽 2.5
     c, s_ = math.cos(a), math.sin(a)
     return Polygon([(x + u * c - v * s_, z + u * s_ + v * c) for u, v in ((-D / 2, -W / 2), (D / 2, -W / 2), (D / 2, W / 2), (-D / 2, W / 2))])
@@ -108,7 +116,7 @@ def run(key, name, sh, plot, doors, plaza=None, fn=None, region=None, nogo=None)
     keepB = unary_union([b['g'].buffer(3) for b in B if not any(math.hypot(b['c'][0] - x, b['c'][1] - z) < r for x, z, r in hid)])                       # 12-23 修：和外壳挨着、但没藏的楼也要让开（以前漏了，宝龙压了 30_-20#9）
     trees = unary_union([t.buffer(1.6) for t in trees_in(bb)]) if trees_in(bb) else Polygon()
     gar = garages(sh, car.union(plot.difference(keepB)), rd, door_pts[0], unary_union([side] + ([plaza] if plaza is not None else [])))
-    gzone = [garage_zone(g_) for g_ in gar]                                  # 地库口外 7 米宽、18 米长留空
+    gzone = [garage_zone(g_[:4]) for g_ in gar]                                  # 地库口外 7 米宽、18 米长留空
     avoid = unary_union(gzone + [ln.buffer(3.5) if not ln.is_empty else Polygon(), side, foot, keepB, trees, sh['all'].buffer(4), *[d.buffer(12) for d in door_pts]] + ([plaza] if plaza is not None else []))
     # 只在楼这一侧：地块去掉车道面、车流车道、人行道以后，和外壳连着的那一块（不过街）
     if region is not None: plot = plot.intersection(region)
@@ -180,6 +188,7 @@ def run(key, name, sh, plot, doors, plaza=None, fn=None, region=None, nogo=None)
     # 地库口留空区的外头要连到路面或行车道上；连不上就接一段进出车道
     gdrive = []
     for gz, g_ in zip(gzone, gar):
+        if g_[4] == 'portal': continue                                     # 城市隧道洞口：外面本来就是路
         far = Point(g_[0] + math.sin(g_[2]) * 18, g_[1] + math.cos(g_[2]) * 18)
         aisles = unary_union([r['ai'] for pc in pieces for r in pc['rows']] + [pc['drive'].buffer(3, cap_style=2) for pc in pieces])
         if gz.intersection(car).area > 10 or (not aisles.is_empty and gz.intersection(aisles).area > 10): continue      # 口外留空区本身就搭在路面或行车道上
@@ -197,6 +206,22 @@ def run(key, name, sh, plot, doors, plaza=None, fn=None, region=None, nogo=None)
     bad_g = sum(1 for r_ in SR if any(r_.intersects(z_) for z_ in gzone))
     bad_s = sum(1 for r_ in SR if r_.intersection(side).area > .5)
     CHECK[name] = {'车位压没藏的楼': bad_b, '挡地库口': bad_g, '压人行道': bad_s}
+    # 游戏数据（v2/data/mall_park.json，v2/mall_park.js 用）：铺地面、车位（[x, z, yaw]，和城市 pk 一样：yaw = rotation.y，车头 (sin, cos)）、过人行道的低路缘、地库口、收费范围
+    def rings(g):
+        out = []
+        for q in (g.geoms if hasattr(g, 'geoms') else [g]):
+            if q.geom_type == 'Polygon' and q.area > 2: out.append([[round(c, 2) for c in pt] for pt in q.simplify(.05).exterior.coords[:-1]])
+        return out
+    lotG = unary_union([stall_rect(*t) for t in S] + [r['ai'] for pc in pieces for r in pc['rows']] + [pc['drive'].buffer(3, cap_style=2) for pc in pieces]
+                       + gzone + [l.buffer(3, cap_style=2) for l in gdrive]).difference(unary_union([side, car, sh['all']])).buffer(-.02).buffer(.02)
+    cu = []
+    for l in [pc['drive'] for pc in pieces] + gdrive:
+        x = l.intersection(side)
+        for g in (x.geoms if hasattr(x, 'geoms') else [x]):
+            if not g.is_empty and g.length > .3: cu.append({'a': [round(c, 2) for c in g.coords[0]], 'b': [round(c, 2) for c in g.coords[-1]], 'w': 6})   # a 在停车场一侧，b 在路这一侧
+    c0 = sh['all'].centroid; rr = max(Point(c).distance(c0) for c in sh['all'].exterior.coords) + 60
+    GAME[key] = {'name': name, 'lots': rings(lotG), 'stalls': [[x, z, round(math.pi / 2 - a, 3)] for x, z, a in S], 'curbs': cu,
+                 'garages': [[x, z, a, w] + ([1] if k == 'portal' else []) for x, z, a, w, k in gar], 'fee': [round(c0.x, 1), round(c0.y, 1), round(rr)], 'door': [round(doors[0][0], 1), round(doors[0][1], 1)]}
     RES[key] = {'名称': name, '停车位': len(S), '片数': len(pieces), '每片': [sum(len(r['s']) for r in pc['rows']) for pc in pieces], '地库口': gar, 'stalls': S,
                 'drive': drives, 'curb': curbs,
                 '说明': '车位成片摆（每排 ≥ 5 个、每片 ≥ 10 个、行车道 6 米），地块空地上新铺；drive = 每片接到路上的进出车道 [起点, 终点]，宽 6 米；curb = 进出车道过人行道的那段，放低路缘、人行道和盲道不断；地库口 [x, z, 朝外角, 宽 7 米]，第一个当入口、第二个当出口；不改城市车流车道数据'}
@@ -218,7 +243,7 @@ def run(key, name, sh, plot, doors, plaza=None, fn=None, region=None, nogo=None)
     for c0, c1 in curbs: d.line([T(*c0), T(*c1)], fill=(255, 230, 40, 255), width=int(6 * SC))
     for gz in gzone: d.polygon([T(*p) for p in gz.exterior.coords], outline=(255, 40, 40, 255))
     for l in gdrive: q = l.buffer(3, cap_style=2); d.polygon([T(*p) for p in q.exterior.coords], fill=(255, 150, 40, 200))
-    for x, z, a, w in gar:
+    for x, z, a, w, _k in gar:
         fx, fz = math.sin(a), math.cos(a); p0 = T(x, z); p1 = T(x + fx * 16, z + fz * 16)
         d.line([p0, p1], fill=(255, 40, 40, 255), width=6); d.ellipse([p0[0] - 6, p0[1] - 6, p0[0] + 6, p0[1] + 6], fill=(255, 40, 40))
     im.save(os.path.join(OUT, fn))
@@ -249,5 +274,7 @@ gold = Polygon([LB(-49, 125), LB(-1, 125), LB(-1, 175), LB(-49, 175)])
 run('wanda', '湖里万达广场', sh, WL, [dN, dW, dS], plaza=gold.buffer(4), nogo=Point(*dN).buffer(50), fn='停车_湖里万达.png')
 
 json.dump(RES, open(os.path.join(OUT, '停车.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+json.dump(GAME, open(J('v2', 'data', 'mall_park.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+print('写出 v2/data/mall_park.json', os.path.getsize(J('v2', 'data', 'mall_park.json')) // 1024, 'KB')
 print('写出 docs/img/四座商场/停车.json')
 for k, v in CHECK.items(): print('自查', k, v)
