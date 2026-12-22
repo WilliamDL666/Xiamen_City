@@ -92,16 +92,24 @@ def garages(sh, car, roads, door, avoid, n=2):
         if len(pick) == n: break
     return [(round(p.x, 1), round(p.y, 1), round(a, 3), 7.0) for _, p, a in pick]
 
-RES = {}
+RES = {}; CHECK = {}
+def stall_rect(x, z, a, W=2.5, D=5.3):                                       # 车位：中心 (x, z)，车身方向角 a（atan2 定义，和 stalls_in 一致），长 5.3、宽 2.5
+    c, s_ = math.cos(a), math.sin(a)
+    return Polygon([(x + u * c - v * s_, z + u * s_ + v * c) for u, v in ((-D / 2, -W / 2), (D / 2, -W / 2), (D / 2, W / 2), (-D / 2, W / 2))])
+def garage_zone(g_):                                                          # 地库口 [x, z, 朝外角（sin, cos 定义）, 宽]：口外 18 米长、7 米宽
+    x, z, a, w = g_; fx, fz = math.sin(a), math.cos(a); px, pz = fz, -fx
+    return Polygon([(x + px * w / 2 - fx * 1, z + pz * w / 2 - fz * 1), (x - px * w / 2 - fx * 1, z - pz * w / 2 - fz * 1), (x - px * w / 2 + fx * 18, z - pz * w / 2 + fz * 18), (x + px * w / 2 + fx * 18, z + pz * w / 2 + fz * 18)])
 CAP = {'paji': 40, 'zhonghua': 30, 'powerlong': 60, 'wanda': 120}     # 地面车位封顶：大头在地库
 def run(key, name, sh, plot, doors, plaza=None, fn=None, region=None, nogo=None):
     bb = bbx(plot.union(sh['all']), 40)
     B, car, side, foot, pk = city(bb); o, rd, st = osm_near(bb, 40); ln = lanes_in(bb)
     door_pts = [Point(*d) for d in doors]
     hid = [(h['x'], h['z'], h['r']) for h in CFG.get(key, {}).get('cityHide', [])] if key in CFG else []
-    keepB = unary_union([b['g'].buffer(3) for b in B if not any(math.hypot(b['c'][0] - x, b['c'][1] - z) < r for x, z, r in hid) and not b['g'].intersects(sh['all'])])
+    keepB = unary_union([b['g'].buffer(3) for b in B if not any(math.hypot(b['c'][0] - x, b['c'][1] - z) < r for x, z, r in hid)])                       # 12-23 修：和外壳挨着、但没藏的楼也要让开（以前漏了，宝龙压了 30_-20#9）
     trees = unary_union([t.buffer(1.6) for t in trees_in(bb)]) if trees_in(bb) else Polygon()
-    avoid = unary_union([ln.buffer(3.5) if not ln.is_empty else Polygon(), side, foot, keepB, trees, sh['all'].buffer(4), *[d.buffer(12) for d in door_pts]] + ([plaza] if plaza is not None else []))
+    gar = garages(sh, car.union(plot.difference(keepB)), rd, door_pts[0], unary_union([side] + ([plaza] if plaza is not None else [])))
+    gzone = [garage_zone(g_) for g_ in gar]                                  # 地库口外 7 米宽、18 米长留空
+    avoid = unary_union(gzone + [ln.buffer(3.5) if not ln.is_empty else Polygon(), side, foot, keepB, trees, sh['all'].buffer(4), *[d.buffer(12) for d in door_pts]] + ([plaza] if plaza is not None else []))
     # 只在楼这一侧：地块去掉车道面、车流车道、人行道以后，和外壳连着的那一块（不过街）
     if region is not None: plot = plot.intersection(region)
     blk = plot.difference(unary_union([car, ln.buffer(3.5) if not ln.is_empty else Polygon(), side]))
@@ -169,7 +177,26 @@ def run(key, name, sh, plot, doors, plaza=None, fn=None, region=None, nogo=None)
         x = pc['drive'].intersection(side)
         for g in (x.geoms if hasattr(x, 'geoms') else [x]):
             if not g.is_empty and g.length > .3: curbs.append([[round(c, 1) for c in g.coords[0]], [round(c, 1) for c in g.coords[-1]]])
-    gar = garages(sh, car.union(openR).union(plot.difference(keepB)), rd, door_pts[0], unary_union([side] + ([plaza] if plaza is not None else [])))
+    # 地库口留空区的外头要连到路面或行车道上；连不上就接一段进出车道
+    gdrive = []
+    for gz, g_ in zip(gzone, gar):
+        far = Point(g_[0] + math.sin(g_[2]) * 18, g_[1] + math.cos(g_[2]) * 18)
+        aisles = unary_union([r['ai'] for pc in pieces for r in pc['rows']] + [pc['drive'].buffer(3, cap_style=2) for pc in pieces])
+        if gz.intersection(car).area > 10 or (not aisles.is_empty and gz.intersection(aisles).area > 10): continue      # 口外留空区本身就搭在路面或行车道上
+        from shapely.ops import nearest_points
+        tgt = min([nearest_points(far, road)[1]] + ([nearest_points(far, aisles)[1]] if not aisles.is_empty else []), key=far.distance)
+        gdrive.append(LineString([far, tgt]))
+    drives += [[[round(c, 1) for c in l.coords[0]], [round(c, 1) for c in l.coords[-1]]] for l in gdrive]
+    for l in gdrive:
+        x = l.intersection(side)
+        for g in (x.geoms if hasattr(x, 'geoms') else [x]):
+            if not g.is_empty and g.length > .3: curbs.append([[round(c, 1) for c in g.coords[0]], [round(c, 1) for c in g.coords[-1]]])
+    # 自查：车位压没藏的楼、挡地库口、压人行道
+    SR = [stall_rect(*t) for t in S]
+    bad_b = sum(1 for r_ in SR if r_.intersects(keepB.buffer(-2.9)))
+    bad_g = sum(1 for r_ in SR if any(r_.intersects(z_) for z_ in gzone))
+    bad_s = sum(1 for r_ in SR if r_.intersection(side).area > .5)
+    CHECK[name] = {'车位压没藏的楼': bad_b, '挡地库口': bad_g, '压人行道': bad_s}
     RES[key] = {'名称': name, '停车位': len(S), '片数': len(pieces), '每片': [sum(len(r['s']) for r in pc['rows']) for pc in pieces], '地库口': gar, 'stalls': S,
                 'drive': drives, 'curb': curbs,
                 '说明': '车位成片摆（每排 ≥ 5 个、每片 ≥ 10 个、行车道 6 米），地块空地上新铺；drive = 每片接到路上的进出车道 [起点, 终点]，宽 6 米；curb = 进出车道过人行道的那段，放低路缘、人行道和盲道不断；地库口 [x, z, 朝外角, 宽 7 米]，第一个当入口、第二个当出口；不改城市车流车道数据'}
@@ -189,6 +216,8 @@ def run(key, name, sh, plot, doors, plaza=None, fn=None, region=None, nogo=None)
         for r in pc['rows']:
             for g in (r['ai'].geoms if hasattr(r['ai'], 'geoms') else [r['ai']]): d.polygon([T(*p) for p in g.exterior.coords], fill=(60, 60, 64, 150))
     for c0, c1 in curbs: d.line([T(*c0), T(*c1)], fill=(255, 230, 40, 255), width=int(6 * SC))
+    for gz in gzone: d.polygon([T(*p) for p in gz.exterior.coords], outline=(255, 40, 40, 255))
+    for l in gdrive: q = l.buffer(3, cap_style=2); d.polygon([T(*p) for p in q.exterior.coords], fill=(255, 150, 40, 200))
     for x, z, a, w in gar:
         fx, fz = math.sin(a), math.cos(a); p0 = T(x, z); p1 = T(x + fx * 16, z + fz * 16)
         d.line([p0, p1], fill=(255, 40, 40, 255), width=6); d.ellipse([p0[0] - 6, p0[1] - 6, p0[0] + 6, p0[1] + 6], fill=(255, 40, 40))
@@ -221,3 +250,4 @@ run('wanda', '湖里万达广场', sh, WL, [dN, dW, dS], plaza=gold.buffer(4), n
 
 json.dump(RES, open(os.path.join(OUT, '停车.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 print('写出 docs/img/四座商场/停车.json')
+for k, v in CHECK.items(): print('自查', k, v)
