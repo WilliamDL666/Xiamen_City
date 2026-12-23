@@ -7,7 +7,7 @@ const OFF = -3.1425, SIDE = .3;      // SIDE：侧门玻璃比室内门洞每边
 export const originOf = (x, z, face) => [x + OFF * Math.sin(face), z + OFF * Math.cos(face)];
 
 export async function mountPowerlong(ctx, lod) {
-  const [{mountMall}, {DEF, STREET, STREET_SEG}, {makeShell}, {shopBack}, {vkit, windowBay}] = await Promise.all([import('./mall_core.js?v=1012'), import('./mall_powerlong.js?v=1012'), import('./mall_shell.js?v=1012'), import('./mall_back.js?v=1012'), import('./mall_kit2.js?v=1012')]);
+  const [{mountMall}, {DEF, STREET, STREET_SEG}, {makeShell}, {shopBack}, {vkit, windowBay}, {dressHall, HALL_FURN}] = await Promise.all([import('./mall_core.js?v=1012'), import('./mall_powerlong.js?v=1012'), import('./mall_shell.js?v=1012'), import('./mall_back.js?v=1012'), import('./mall_kit2.js?v=1012'), import('./mall_powerlong_hall.js?v=1012')]);
   const face = DEF.frame.face, Y0 = lod.position.y, C0 = originOf(lod.position.x, lod.position.z, face);
   const M = await mountMall(ctx, 'powerlong', {x: C0[0], z: C0[1], face, y: Y0, shell: lod}) || ctx.malls4?.powerlong;
   if (!M) return null;
@@ -19,7 +19,7 @@ export async function mountPowerlong(ctx, lod) {
   const SP = DEF.shell.poly, inside = (x, z) => {let c = false; for (let i = 0, j = SP.length - 1; i < SP.length; j = i++) if ((SP[i][1] > z) !== (SP[j][1] > z) && x < (SP[j][0] - SP[i][0]) * (z - SP[i][1]) / (SP[j][1] - SP[i][1]) + SP[i][0]) c = !c; return c;};
   const wins = STREET.map(id => {const [a, b] = STREET_SEG[id]; return {lk: 'L1:' + id, x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, nx: 0, nz: 1, w: b[0] - a[0]};});
   // 沿街店靠南走道那一面的立体橱窗（z 31.3～32.7）、南门厅两侧墙
-  const back = B => shopBack(ctx, M, B, {wins, Z: 31.3, H: 3.9, top: 5.1, sub: '店门在广场一侧', lv: DEF.ground, vkit, windowBay, pal: {main: '#1c4d66', gold: '#e2a84c', cream: '#fbf0d8', foot: '#4a5a62'},
-    hall: {x0: -7.4, x1: 7.4, z0: 32.9, z1: 40.3, top: 5.1, band: '#2a7f98', lamps: [34, 36.6, 39.2], lampU: 3.6, lampY: 3.9, petals: ['#2a7f98', '#3aa7c0', '#e2a84c'], petal2: '#1c4d66'}});
-  return makeShell(ctx, {id: 'powerlong', M, lod, C0, face, Y0, doors, wins, inside, top: DEF.top, roof: false, bbox: DEF.bbox, frame: '#1f7f9e', built: back, first: (R, furn) => furn(R, flank, .05)});
+  const back = B => {dressHall(ctx, M, B, vkit, DEF.ground); shopBack(ctx, M, B, {wins, Z: 31.3, H: 3.9, top: 5.1, sub: '店门在广场一侧', lv: DEF.ground, vkit, windowBay, pal: {main: '#1c4d66', gold: '#e2a84c', cream: '#fbf0d8', foot: '#4a5a62'},
+    hall: {x0: -7.4, x1: 7.4, z0: 32.9, z1: 40.3, top: 5.1, band: '#2a7f98', lamps: [], lampY: 3.9, petals: ['#2a7f98', '#3aa7c0', '#e2a84c'], petal2: '#1c4d66'}});};      // 门厅顶上、花盆、引路纹在 mall_powerlong_hall.js
+  return makeShell(ctx, {id: 'powerlong', M, lod, C0, face, Y0, doors, wins, inside, top: DEF.top, roof: false, bbox: DEF.bbox, frame: '#1f7f9e', built: back, first: (R, furn) => {furn(R, flank, .05); furn(R, HALL_FURN, .1);}});
 }
