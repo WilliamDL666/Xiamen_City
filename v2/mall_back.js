@@ -3,8 +3,9 @@
 //   o.wins 沿街店 [{lk, x, w}]（店门朝 +z 街面）；o.Z 背面玻璃在哪（朝 −z 的走廊）；o.H 玻璃高；o.top 两边墙垛多高（别顶穿二层楼板）；o.sub 店名下面的小字；o.lv 首层编号；o.pal 颜色 {main 主色, gold, cream, foot 柱脚}
 //     每间：1.4 米深的立体橱窗（和室内别的橱窗同一套陈列），上面店名。挡人不用另标（这一条不是走道）
 //   o.hall 大门门厅 {x0, x1, z0, z1, top 墙顶, band 顶上一条的颜色, lamps: [z…], lampY, petals: [三块花砖的主色], petal2}：两侧墙做花砖墙裙、金线、奶油竖格，顶上两排挂灯（街对面望进来先看到这里）
-export function shopBack(ctx, M, B, {wins, Z, H = 4.2, top: HT = 5.6, sub, lv, pal, hall, vkit, windowBay}) {
-  const T = ctx.THREE, V = vkit(T), {main, gold, cream, foot} = pal, line = pal.line || '#d2ab5e', r = (() => {let q = 11; return () => (q = q * 16807 % 2147483647) / 2147483647;})(), cv = document.createElement('canvas'), own = B.own; cv.width = 1024; cv.height = 128 * wins.length; const g = cv.getContext('2d'), GL = [], SG = [], TI = [];
+export function shopBack(ctx, M, B, {wins: all, Z, H = 4.2, top: HT = 5.6, sub, lv, pal, hall, vkit, windowBay}) {
+  const wins = all.filter(w => !(M.L.levels[lv].plots.find(q => q.lk === w.lk)?.doors || []).some(q => Math.abs(q.z - Z) < .6));      // 两头开门的店（室内那条线上有门）不做背面橱窗
+  const T = ctx.THREE, V = vkit(T), {main, gold, cream, foot} = pal, line = pal.line || '#d2ab5e', r = (() => {let q = 11; return () => (q = q * 16807 % 2147483647) / 2147483647;})(), cv = document.createElement('canvas'), own = B.own; cv.width = 1024; cv.height = 128 * (wins.length || 1); const g = cv.getContext('2d'), GL = [], SG = [], TI = [];
   wins.forEach((w, i) => {const o = M.L.levels[lv].plots.find(q => q.lk === w.lk), x0 = w.x - w.w / 2, x1 = w.x + w.w / 2, F = {mx: w.x, mz: Z, tx: 1, tz: 0, nx: 0, nz: -1, y0: 0};
     for (let k = 0; k < 3; k++) windowBay(V, [[x0 + .3 + (w.w - .6) * k / 3, Z], [x0 + .3 + (w.w - .6) * (k + 1) / 3, Z]], [0, -1], 0, H, o?.cat || 'home', r);
     V.frame(F); const h = w.w / 2; V.box(0, H, .02, w.w, 1.4, .16, main); V.box(0, H, -.08, w.w, .05, .05, line); V.box(0, 0, 0, w.w, .12, .12, main); for (let k = 0; k <= 4; k++) V.box(-h + .3 + (w.w - .6) * k / 4, 0, 0, .04, H, .04, line);
