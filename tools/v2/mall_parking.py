@@ -231,10 +231,12 @@ def run(key, name, sh, plot, doors, plaza=None, fn=None, region=None, nogo=None,
     # 12-23 总策划：宝龙新址地面整片灰蓝没铺装 → 地块里（去掉车道、人行道、步道、停车场、没藏的楼）铺石材，水幕广场铺广场地面
     PV = {}
     if pave:
-        cut = unary_union([car, side.buffer(.3), foot.buffer(.3) if not foot.is_empty else Polygon(), lotG, keepB, sh['all'].buffer(-1)])
+        # 12-23 第四轮（总策划：铺装边上一圈绿色细线）：原来铺装、广场砖各往里缩 5 厘米、离人行道 0.3 米，中间露出草地。
+        #   现在铺装压进人行道、停车位边 0.1 米（铺装抬 0.10，停车位 0.05，压得住），广场砖整块盖在铺装上面（抬 0.13），中间不留缝
+        cut = unary_union([car, side.buffer(-.1), foot.buffer(-.1) if not foot.is_empty else Polygon(), lotG.buffer(-.1), keepB, sh['all'].buffer(-1)])
         pp = pave_plaza if pave_plaza is not None else plaza
         pz = pp.intersection(plot).difference(cut) if pp is not None else Polygon()
-        PV = {'pave': polys(plot.difference(cut).difference(pz).buffer(-.05)), 'plaza': polys(pz.buffer(-.05))}
+        PV = {'pave': polys(plot.difference(cut)), 'plaza': polys(pz)}
     c0 = sh['all'].centroid; rr = max(Point(c).distance(c0) for c in sh['all'].exterior.coords) + 60
     GAME[key] = {'name': name, 'lots': rings(lotG), 'stalls': [[x, z, round(math.pi / 2 - a, 3)] for x, z, a in S], 'curbs': cu,
                  'garages': [[x, z, a, w] + ([1] if k == 'portal' else []) for x, z, a, w, k in gar], 'fee': [round(c0.x, 1), round(c0.y, 1), round(rr)], 'door': [round(doors[0][0], 1), round(doors[0][1], 1)], **PV}
@@ -290,6 +292,22 @@ gold = Polygon([LB(-49, 125), LB(-1, 125), LB(-1, 175), LB(-49, 175)])
 run('wanda', '湖里万达广场', sh, WL, [dN, dW, dS], plaza=gold.buffer(4), nogo=Point(*dN).buffer(50), fn='停车_湖里万达.png',
     pave=True, pave_plaza=unary_union([Point(*dN).buffer(42), Point(*dW).buffer(22), Point(*dS).buffer(16), gold]))   # 12-23：正门前原来是一整片草地，地块铺石材，三个门前和金街铺广场砖
 
+# 12-23 第四轮（总策划：金街门口横着一整条马路护栏）：牌坊正对的马路开过街口——斑马线 + 护栏让开（护栏照下面的办法写进 med_fix.json 的 mall_rails）
+_xa, _xb = LB(-22, 171), LB(-22, 260); _xl = LineString([_xa, _xb]); _xd = ((_xb[0] - _xa[0]) / _xl.length, (_xb[1] - _xa[1]) / _xl.length)
+_xbb = [min(_xa[0], _xb[0]) - 30, min(_xa[1], _xb[1]) - 30, max(_xa[0], _xb[0]) + 30, max(_xa[1], _xb[1]) + 30]
+_xcar = city(_xbb)[1]; _hit = _xl.intersection(_xcar)
+_ds = sorted(_xl.project(Point(q)) for g_ in getattr(_hit, 'geoms', [_hit]) for q in getattr(g_, 'coords', []))
+_ds = [d_ for d_ in _ds if d_ < 70]                                                   # 只要牌坊前面第一条路（70 米内）
+if _ds:
+    d0, d1 = _ds[0], _ds[-1]; tx_, tz_ = -_xd[1], _xd[0]; ZB = []
+    for k_ in range(int((d1 - d0 - .6) / 1.0) + 1):                                   # 斑马线：顺着车流方向的白条，宽 0.45、间距 1 米、长 5 米
+        u0 = d0 + .4 + k_ * 1.0; u1 = min(u0 + .45, d1 - .3)
+        if u1 - u0 < .2: continue
+        P_ = [(_xa[0] + _xd[0] * u + tx_ * v, _xa[1] + _xd[1] * u + tz_ * v) for u, v in ((u0, -2.5), (u1, -2.5), (u1, 2.5), (u0, 2.5))]
+        ZB.append([[[round(x, 2), round(z, 2)] for x, z in P_]])
+    GAME['wanda']['zebra'] = ZB
+    DRIVES.append(LineString([(_xa[0] + _xd[0] * (d0 - 6), _xa[1] + _xd[1] * (d0 - 6)), (_xa[0] + _xd[0] * (d1 + 6), _xa[1] + _xd[1] * (d1 + 6))]))
+    print('金街过街口：马路宽', round(d1 - d0, 1), '米，斑马线', len(ZB), '条')
 json.dump(RES, open(os.path.join(OUT, '停车.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 json.dump(GAME, open(J('v2', 'data', 'mall_park.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 # 12-23（磐基地库口人眼截图：人行道护栏一整条横在进出车道上，车进不去）：横穿进出车道 / 地库口外 10 米的街道护栏小段，加进 med_fix.json 的 rails（street.js 不画、不挡）

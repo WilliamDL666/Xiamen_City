@@ -51,10 +51,25 @@ export async function makeMallPark(ctx) {
       if (L[k] <= 3) {put(a, b, c, 99); return;}
       const [p, q, r] = k === 0 ? [a, b, c] : k === 1 ? [b, c, a] : [c, a, b], m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
       put(p, m, r, d + 1); put(m, q, r, d + 1);};
+    // 12-23 第四轮：原来每个三角形各自对半切，相邻两块在公共边上一个切了一个没切，坡地上公共边两边高度对不上，斜着看是一道道细缝（露出底下的地）。
+    //   改成按边切：所有长于 3 米的边在两边三角形里一起切，切完再贴地形，公共边上的点两边一样
+    const conform = tris => {const K = p => p[0].toFixed(3) + ',' + p[1].toFixed(3), E = (a, b) => {const x = K(a), y = K(b); return x < y ? x + '|' + y : y + '|' + x;};
+      for (let pass = 0; pass < 14; pass++) {const mids = new Map();
+        for (const t of tris) for (let e = 0; e < 3; e++) {const a = t[e], b = t[(e + 1) % 3]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 3) {const k = E(a, b); if (!mids.has(k)) mids.set(k, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);}}
+        if (!mids.size) break;
+        const out = [];
+        for (const t of tris) {const m = [0, 1, 2].map(e => mids.get(E(t[e], t[(e + 1) % 3]))), n = m.filter(Boolean).length;
+          if (!n) out.push(t);
+          else if (n === 3) out.push([t[0], m[0], m[2]], [m[0], t[1], m[1]], [m[2], m[1], t[2]], [m[0], m[1], m[2]]);
+          else if (n === 1) {const e = m.findIndex(Boolean), a = t[e], b = t[(e + 1) % 3], c = t[(e + 2) % 3]; out.push([a, m[e], c], [m[e], b, c]);}
+          else {const e = m.findIndex(x => !x), a = t[e], b = t[(e + 1) % 3], c = t[(e + 2) % 3], mbc = m[(e + 1) % 3], mca = m[(e + 2) % 3]; out.push([mca, mbc, c], [a, b, mbc], [a, mbc, mca]);}}
+        tris = out;}
+      return tris;};
     const mesh = (polys, mat, name) => {pos.length = uv.length = 0;
       for (const rs of polys) {const V = rs[0].map(([x, z]) => new T.Vector2(x, z)), H = rs.slice(1).map(h => h.map(([x, z]) => new T.Vector2(x, z)));
         if (T.ShapeUtils.isClockWise(V)) V.reverse(); for (const h of H) if (!T.ShapeUtils.isClockWise(h)) h.reverse(); const A = V.concat(...H);
-        for (const [i, j, k] of T.ShapeUtils.triangulateShape(V, H)) put([A[i].x, A[i].y], [A[k].x, A[k].y], [A[j].x, A[j].y], 0);}   // x-z 平面里逆时针 → 法线朝上要倒过来
+        const tris = T.ShapeUtils.triangulateShape(V, H).map(([i, j, k]) => [[A[i].x, A[i].y], [A[k].x, A[k].y], [A[j].x, A[j].y]]);   // x-z 平面里逆时针 → 法线朝上要倒过来
+        for (const [a, b, c] of conform(tris)) put(a, b, c, 99);}
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
       const m = new T.Mesh(g, mat); m.receiveShadow = true; m.name = name; group.add(m); return m;};
     mesh(LOTS.filter(l => !l.pl).map(l => [l.P]), asphalt, 'mall_park_lots');
@@ -67,7 +82,8 @@ export async function makeMallPark(ctx) {
     lift = .1;
     for (const id of IDS) {
       if (D[id].pave) mesh(D[id].pave, MS({map: tile('#c9c3b8', '#a9a397', 7), roughness: .9, ...off(-2)}), 'mall_park_pave_' + id);
-      if (D[id].plaza) mesh(D[id].plaza, MS({map: tile('#dcd7cd', '#b9b2a5', 4, '#8f8a82'), roughness: .85, ...off(-2)}), 'mall_park_plaza_' + id);}
+      if (D[id].plaza) {lift = .13; mesh(D[id].plaza, MS({map: tile('#dcd7cd', '#b9b2a5', 4, '#8f8a82'), roughness: .85, ...off(-2)}), 'mall_park_plaza_' + id); lift = .1;}   // 广场砖整块盖在铺装上（12-23 第四轮：两块之间原来留缝露草）
+      if (D[id].zebra) {lift = .06; mesh(D[id].zebra, paint, 'mall_park_zebra_' + id); lift = .1;}}   // 金街牌坊前的过街斑马线
     for (const c of group.children) if (/pave|plaza/.test(c.name)) c.receiveShadow = false;}   // 城市地面不接影子，铺装也不接（不然云、树的影子在浅色铺装上一块块很显眼）
 
   // ---- 3. 画线：每个车位两条边线 + 一条底线（白，12 厘米宽），贴地 +6 厘米 ----

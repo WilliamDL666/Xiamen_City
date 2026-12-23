@@ -232,12 +232,13 @@ for x, hh in PIL:
     qbox('granite', x, AY, 0, .8, .8, hh); qbox('granite', x, AY, 0, 1.3, 1.3, .5); COLL.append(rect_at(x, AY, 1.3, 1.3, 0))
     for sy in (-1, 1): qcyl('granite', x, AY + sy * .95, 0, .45, 1.1, 10, r2=.3)     # 抱鼓石（简化成矮鼓墩）
 # 额枋：中间两道（4.9、6.4 米），两边各一道（4.2 米）
-for z_ in (4.9, 6.4): qbox('granite', GX, AY, z_, 8.6, .55, .5)
+for z_ in (4.9, 6.4): qbox('granite', GX, AY, z_, 8.6, .45, .5)
 for sd in (-1, 1): qbox('granite', GX + sd * 7.1, AY, 4.2, 7.9, .5, .45)
 # 匾额：中间两道额枋之间，两面都有字
-qbox('sign_dark', GX, AY, 5.4, 4.6, .42, 1.0); qbox('gold', GX, AY, 5.32, 4.9, .38, .08); qbox('gold', GX, AY, 6.38, 4.9, .38, .08)
-text('gold', '金街', GX, AY + .23, 5.5, .8, rot=math.pi, depth=.08)
-text('gold', '金街', GX, AY - .23, 5.5, .8, rot=0.0, depth=.08)
+# 12-23 第四轮（总策划：从街上看匾额被下面的横梁挡掉半截）：匾额加厚到 0.9 米、两面各凸出横梁 0.2 米，往下挪进横梁前面，字整块露出来
+qbox('sign_dark', GX, AY, 5.2, 4.8, .9, 1.25); qbox('gold', GX, AY, 5.12, 5.1, .94, .09); qbox('gold', GX, AY, 6.43, 5.1, .94, .09)
+text('gold', '金街', GX, AY + .46, 5.38, .9, rot=math.pi, depth=.06)
+text('gold', '金街', GX, AY - .46, 5.38, .9, rot=0.0, depth=.06)
 # 屋面：中间一段高、两边低；灰瓦 + 燕尾脊
 qbox('granite', GX, AY, 6.9, 8.8, 1.3, .3); qroof('tile', GX, AY, 7.2, 9.8, 2.8, 1.25); swallow(GX, 8.45, 4.3)
 for sd in (-1, 1):
