@@ -2,7 +2,7 @@
 // 在 mall_core.js 的栅格上从正门开始逐格走（扶梯、直梯当成楼层之间的连线），查：
 //   每家店的店门、每部扶梯上下口、每层电梯厅、所有出入口（正门、侧门、往酒店、往下沉花园）、花园台阶底 都走得到
 // 不开浏览器，几秒跑完；任何一处走不到就列出来，退出码 1
-import {layout} from '../../v2/mall_core.js';
+import {layout, pip} from '../../v2/mall_core.js';
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : ['paji'];
 let bad = 0;
 for (const id of ids) {
@@ -14,11 +14,14 @@ for (const id of ids) {
   // 楼层之间的连线
   const links = [];
   for (const e of L.esc) {const a = e.pt(-.8, 0), b = e.pt(e.len + .8, 0); links.push({name: `扶梯 ${DEF.levels[e.k].n}↔${DEF.levels[e.k + 1].n}`, a: [e.k, ...a], b: [e.k + 1, ...b]});}
-  for (const lf of DEF.lifts || []) {const p = L.G.polar(lf.r + 1.2, lf.a); for (let k = 0; k + 1 < L.NL; k++) links.push({name: `直梯 ${DEF.levels[k].n}↔${DEF.levels[k + 1].n}`, a: [k, ...p], b: [k + 1, ...p]});}
+  for (const lf of L.lifts) {const p = [lf.hx + lf.nx * 1.2, lf.hz + lf.nz * 1.2]; for (let k = 0; k + 1 < L.NL; k++) links.push({name: `直梯 ${DEF.levels[k].n}↔${DEF.levels[k + 1].n}`, a: [k, ...p], b: [k + 1, ...p]});}
   // 逐格走
   const seen = L.levels.map(() => new Uint8Array(W * H)), Q = [];
   const push = c => {if (!c) return; const [k, i, j] = c; if (seen[k][j * W + i]) return; seen[k][j * W + i] = 1; Q.push(c);};
-  const start = near(DEF.ground, ...L.G.polar(131, 0)) || near(DEF.ground, ...L.G.polar(126, 0));
+  // 门线朝外的法向（外墙多边形外面那一侧）
+  const SP = L.G.shellPoly, outN = d => {const m = [(d.seg[0][0] + d.seg[1][0]) / 2, (d.seg[0][1] + d.seg[1][1]) / 2], tx = d.seg[1][0] - d.seg[0][0], tz = d.seg[1][1] - d.seg[0][1], tl = Math.hypot(tx, tz); let nx = tz / tl, nz = -tx / tl; if (pip(SP, m[0] + nx * .5, m[1] + nz * .5)) {nx = -nx; nz = -nz;} return [m, nx, nz];};
+  const d0 = L.doors.find(d => d.to === 'out' && d.k === DEF.ground), [m0, n0x, n0z] = d0 ? outN(d0) : [[0, 0], 0, 0];
+  const start = DEF.shell.arcR ? near(DEF.ground, ...L.G.polar(131, 0)) || near(DEF.ground, ...L.G.polar(126, 0)) : near(DEF.ground, m0[0] + n0x * 1.5, m0[1] + n0z * 1.5) || near(DEF.ground, m0[0] - n0x * 1.5, m0[1] - n0z * 1.5);   // 磐基照旧从前弧外站起
   if (!start) {console.log(`${DEF.name}：正门口站不住`); bad++; continue;}
   push(start);
   const linkAt = links.map(l => ({l, a: near(...l.a), b: near(...l.b)}));
@@ -32,7 +35,7 @@ for (const id of ids) {
   for (const lv of L.levels) for (const o of lv.plots) for (const d of o.doors) {nd++; let nx = d.x - o.c[0], nz = d.z - o.c[1]; const sg = o.fronts[d.seg], tx = sg[1][0] - sg[0][0], tz = sg[1][1] - sg[0][1], tl = Math.hypot(tx, tz), px = -tz / tl, pz = tx / tl, s = px * nx + pz * nz >= 0 ? 1 : -1;
     if (!reach(lv.k, d.x + px * s * .7, d.z + pz * s * .7)) miss.push(`${lv.name} ${o.id} ${o.name} 的店门`);}
   for (const x of linkAt) {if (!x.a || !reach(...x.l.a)) miss.push(`${x.l.name} 下口`); if (!x.b || !reach(...x.l.b)) miss.push(`${x.l.name} 上口`);}
-  for (const d of L.doors) {const m = [(d.seg[0][0] + d.seg[1][0]) / 2, (d.seg[0][1] + d.seg[1][1]) / 2], c = [m[0] * .985 + L.G.polar(100, 0)[0] * .015, m[1] * .985 + L.G.polar(100, 0)[1] * .015];
+  for (const d of L.doors) {const m = [(d.seg[0][0] + d.seg[1][0]) / 2, (d.seg[0][1] + d.seg[1][1]) / 2], [, onx, onz] = outN(d), c = DEF.shell.arcR ? [m[0] * .985 + L.G.polar(100, 0)[0] * .015, m[1] * .985 + L.G.polar(100, 0)[1] * .015] : [m[0] - onx * .9, m[1] - onz * .9];
     const inside = d.to === 'garden' ? [m[0] - .8, m[1]] : c;
     if (!reach(d.k, ...inside)) miss.push(`${DEF.levels[d.k].n} ${d.name}（里面）`);
     if (d.to === 'garden' && !reach(d.k, m[0] + .8, m[1])) miss.push(`${d.name}（门外花园）`);}
