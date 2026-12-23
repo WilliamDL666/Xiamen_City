@@ -10,6 +10,12 @@ window.LB = (bx, by) => pl(O0[0], O0[1])(bx, -by);
 // 宝龙一城南门坐标系：u 沿门面，v 往门外
 const PD = [7960.1, -4989.3], PC = [7953, -5034], n = Math.hypot(PD[0] - PC[0], PD[1] - PC[1]), PF = [(PD[0] - PC[0]) / n, (PD[1] - PC[1]) / n], PT = [-PF[1], PF[0]];
 window.PLM = (u, w) => [PD[0] + PT[0] * u + PF[0] * w, PD[1] + PT[1] * u + PF[1] * w];
+// 中华城外壳的 Blender 局部坐标 → 世界（xmmarks.js 的 zhonghua：中心 (-1195.6, -1310.3)，face −0.8488）
+{const f = -0.8488, c = Math.cos(f), s = Math.sin(f); window.ZB = (bx, by) => [-1195.6 + bx * c + (-by) * s, -1310.3 - bx * s + (-by) * c];}
+// 高处看：相机放在 p（世界 x, z）高 h，看 t（世界 x, z）高 th
+window.__hi = async (p, h, t, th = 0, w = 2500) => {window.__eyeOn = false; v.setMode?.('fly'); await new Promise(r => setTimeout(r, 400));
+  const k = () => {v.camera.position.set(p[0], h, p[1]); v.camera.lookAt(t[0], th, t[1]);}; window.__hiK = k; if (!window.__hiHook) {window.__hiHook = 1; v.ctx.onFrame.push(() => window.__hiK && !window.__eyeOn && window.__hiK());}
+  await new Promise(r => setTimeout(r, w)); return 'ok';};
 window.__hideMe = () => {v.ctx.scene.getObjectByName('playerAvatar')?.traverse(o => o.layers.mask = 0);};
 window.__eyeOn = true; window.__pitch = 0;
 if (!window.__eyeHook) {window.__eyeHook = () => {if (!window.__eyeOn) return; const a = v.ctx.scene.getObjectByName('playerAvatar'); if (!a) return;
