@@ -40,17 +40,24 @@ try {
   await send('Runtime.enable'); await send('Page.enable');
   // mall_folk.js 第 97 行：先把 o.wp 置空再调 onArrive，onArrive 里读 o.wp[0] 报错，报错打断主循环（画面冻住）。生图建模的文件，这里只在测量页面的网络响应里补一下，不改磁盘
   await send('Fetch.enable', {patterns: [{urlPattern: '*mall_folk.js*', requestStage: 'Response'}]});
-  await send('Page.navigate', {url: `http://qa61.localhost:${PORT}/v2/index.html?notitle`});
-  const t0 = Date.now(); while (Date.now() - t0 < 300000) {await sleep(3000); try {if (await ev('!!(window.__v2&&__v2.ctx&&__v2.ctx.traffic)')) break;} catch (e) {}}
-  console.log('页面好了', Math.round((Date.now() - t0) / 1000), '秒'); await sleep(15000); await ev(SAMPLER);
-  const out = [];
-  // 1. 从开局位置传送到磐基正门（步行）
-  await ev(`__v2.setMode('walk'); __v2.walkAt(2577.3, -4622.4, 2.967); 1`); out.push(sum('传送到磐基', await ev('__RL(40, 150)'))); console.log(await ev(DUMP));
-  // 2. 再传送一次到宝龙（城东，另一片没加载过的地方）
-  await ev(`__v2.walkAt(7960.7, -4985.3, -2.984); 1`); out.push(sum('传送到宝龙', await ev('__RL(40, 150)')));
-  // 3. 开车 60 码（16.7 米/秒）沿仙岳路开 60 秒、约 1 公里，进没加载过的地块
-  await ev('window.__RLcar = true; 1'); const R = ev('__RL(64, 150)');
-  await ev(`(async()=>{const L=await import('/tools/v2/qa_logic.js');try{return await L.drive('仙岳路',60,16.7);}catch(e){console.log('仙岳路找不到，改东渡路');return L.drive('东渡路',60,16.7);}})()`); out.push(sum('仙岳路开车 60 码', await R));
+  await send('Network.enable');
+  const all = [];
+  for (const pass of ['清缓存', '有缓存']) {
+    if (pass === '清缓存') await send('Network.clearBrowserCache'); else await send('Page.navigate', {url: 'about:blank'});
+    await send('Page.navigate', {url: `http://qa61.localhost:${PORT}/v2/index.html?notitle&r=${Date.now()}`});
+    const t0 = Date.now(); while (Date.now() - t0 < 300000) {await sleep(3000); try {if (await ev('!!(window.__v2&&__v2.ctx&&__v2.ctx.traffic)')) break;} catch (e) {}}
+    console.log(pass, '页面好了', Math.round((Date.now() - t0) / 1000), '秒');
+    // 确认用的是显卡（不是 SwiftShader 软件渲染）
+    console.log('显卡', await ev(`(()=>{const g=__v2.ctx.renderer.getContext(),e=g.getExtension('WEBGL_debug_renderer_info');return e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):g.getParameter(g.RENDERER)})()`));
+    await sleep(15000); await ev(SAMPLER);
+    const out = [];
+    await ev(`__v2.setMode('walk'); __v2.walkAt(2577.3, -4622.4, 2.967); 1`); out.push(sum(pass + '·传送到磐基', await ev('__RL(40, 150)')));
+    await ev(`__v2.walkAt(7960.7, -4985.3, -2.984); 1`); out.push(sum(pass + '·传送到宝龙', await ev('__RL(40, 150)')));
+    await ev('window.__RLcar = true; 1'); const R = ev('__RL(64, 150)');
+    await ev(`(async()=>{const L=await import('/tools/v2/qa_logic.js');try{return await L.drive('仙岳路',60,16.7);}catch(e){console.log('仙岳路找不到，改东渡路');return L.drive('东渡路',60,16.7);}})()`); out.push(sum(pass + '·仙岳路开车 60 码', await R));
+    all.push(...out);
+  }
+  const out = all;
   fs.writeFileSync(path.join(os.tmpdir(), 'qa_roadload.json'), JSON.stringify(out, null, 1));
 } catch (e) {console.error('出错', e.message);}
 finally {try {await send('Browser.close');} catch (e) {} br.kill(); await sleep(1500); try {fs.rmSync(prof, {recursive: true, force: true});} catch (e) {} process.exit(0);}

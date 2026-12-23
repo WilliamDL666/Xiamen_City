@@ -46,16 +46,34 @@ export async function makeMallPark(ctx) {
 
   // ---- 2. 铺地：多边形三角化，再把长边对半切到 ≤ 3 米，每个点贴地 +5 厘米 ----
   {const pos = [], uv = []; let lift = .05;   // 铺装（大片、地形起伏）抬到 +0.10，不然顶点之间的地形会鼓出来一块块
-    const put = (a, b, c, d) => {if (d > 7) {pos.push(...[a, b, c].flatMap(([x, z]) => [x, ground(x, z) + lift, z])); uv.push(...[a, b, c].flatMap(([x, z]) => [x / 4, z / 4])); return;}
+    const put = (a, b, c, d) => {if (d > 7) {pos.push(...[a, b, c].flatMap(([x, z]) => [x, surf(x, z) + lift, z])); uv.push(...[a, b, c].flatMap(([x, z]) => [x / 4, z / 4])); return;}
       const L = [[a, b], [b, c], [c, a]].map(([p, q]) => Math.hypot(p[0] - q[0], p[1] - q[1])), k = L.indexOf(Math.max(...L));
       if (L[k] <= 3) {put(a, b, c, 99); return;}
       const [p, q, r] = k === 0 ? [a, b, c] : k === 1 ? [b, c, a] : [c, a, b], m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
       put(p, m, r, d + 1); put(m, q, r, d + 1);};
     // 12-23 第四轮：原来每个三角形各自对半切，相邻两块在公共边上一个切了一个没切，坡地上公共边两边高度对不上，斜着看是一道道细缝（露出底下的地）。
     //   改成按边切：所有长于 3 米的边在两边三角形里一起切，切完再贴地形，公共边上的点两边一样
+    // 12-23 第四轮减面（总策划：四座共 23 万三角形太多）：不再一律切到 3 米，按地形切——三角形里每 1 米取一个点（2 米会漏掉坡顶的折线，地面从坡顶冒出来一道黑线），地形和三角面高差超过 3 厘米才切它的最长边；
+    //   地形是 10 米一格的双线性插值，平地上几十米一块就够。公共边照旧两边一起切（不回细缝）。?oldpave 用原来的一律 3 米
+    const OLDPAVE = /[?&]oldpave/.test(location.search), HK = new Map(), GV = new Map();
+    // 地形网格面（city.js terrainGeoGen：近处 4 米一格，细化区 2 米；每格对角线从 (x0, z0+s) 连到 (x0+s, z0)）在坡顶折线上比 ground() 高，最多 0.3 米，
+    //   铺装只贴 ground() 会被地形面从坡顶顶穿（斜看一道黑线）。铺装改贴两者里高的那个
+    const gv = (x, z) => {const k = x + ',' + z; let h = GV.get(k); if (h === undefined) {h = ground(x, z); GV.set(k, h);} return h;};
+    const meshH = (x, z, s) => {const x0 = Math.floor(x / s) * s, z0 = Math.floor(z / s) * s, fx = (x - x0) / s, fz = (z - z0) / s;
+      if (fx + fz <= 1) {const h00 = gv(x0, z0); return h00 + (gv(x0 + s, z0) - h00) * fx + (gv(x0, z0 + s) - h00) * fz;}
+      const h11 = gv(x0 + s, z0 + s); return h11 + (gv(x0, z0 + s) - h11) * (1 - fx) + (gv(x0 + s, z0) - h11) * (1 - fz);};
+    const surf = OLDPAVE ? ground : (x, z) => Math.max(ground(x, z), meshH(x, z, 4), meshH(x, z, 2));
+    const gh = p => {const k = p[0].toFixed(3) + ',' + p[1].toFixed(3); let h = HK.get(k); if (h === undefined) {h = surf(p[0], p[1]); HK.set(k, h);} return h;};
+    const bad = t => {const [a, b, c] = t, L = Math.max(Math.hypot(a[0] - b[0], a[1] - b[1]), Math.hypot(b[0] - c[0], b[1] - c[1]), Math.hypot(c[0] - a[0], c[1] - a[1]));
+      if (L > 60) return true; const n = Math.min(60, Math.ceil(L)), ha = gh(a), hb = gh(b), hc = gh(c);
+      for (let i = 0; i <= n; i++) for (let j = 0; i + j <= n; j++) {const u = i / n, w = j / n, x = a[0] + (b[0] - a[0]) * u + (c[0] - a[0]) * w, z = a[1] + (b[1] - a[1]) * u + (c[1] - a[1]) * w;
+        const e = surf(x, z) - (ha + (hb - ha) * u + (hc - ha) * w); if (e > .03 || e < -.08) return true;}   // 地面高出三角面 3 厘米（会从铺装里冒出来）才切；低于三角面只是铺装浮一点（上面看不出），放宽到 8 厘米
+      return false;};
     const conform = tris => {const K = p => p[0].toFixed(3) + ',' + p[1].toFixed(3), E = (a, b) => {const x = K(a), y = K(b); return x < y ? x + '|' + y : y + '|' + x;};
-      for (let pass = 0; pass < 14; pass++) {const mids = new Map();
-        for (const t of tris) for (let e = 0; e < 3; e++) {const a = t[e], b = t[(e + 1) % 3]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 3) {const k = E(a, b); if (!mids.has(k)) mids.set(k, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);}}
+      for (let pass = 0; pass < 24; pass++) {const mids = new Map(), mark = (a, b) => {const k = E(a, b); if (!mids.has(k)) mids.set(k, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);};
+        if (OLDPAVE) {for (const t of tris) for (let e = 0; e < 3; e++) {const a = t[e], b = t[(e + 1) % 3]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 3) mark(a, b);}}
+        else for (const t of tris) {if (Math.max(...t.map((p, e) => Math.hypot(p[0] - t[(e + 1) % 3][0], p[1] - t[(e + 1) % 3][1]))) <= .8 || !bad(t)) continue;
+          let k = 0, best = -1; for (let e = 0; e < 3; e++) {const a = t[e], b = t[(e + 1) % 3], l = Math.hypot(a[0] - b[0], a[1] - b[1]); if (l > best) {best = l; k = e;}} mark(t[k], t[(k + 1) % 3]);}
         if (!mids.size) break;
         const out = [];
         for (const t of tris) {const m = [0, 1, 2].map(e => mids.get(E(t[e], t[(e + 1) % 3]))), n = m.filter(Boolean).length;

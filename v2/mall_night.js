@@ -6,6 +6,8 @@ const IDS = ['wanda', 'powerlong', 'paji'];
 // [匹配材质名, 夜里亮度, 方式]：map = 用原贴图发光；inv = 贴图反相发光（暖色）；flat = 纯色发光
 const RULES = [
   [/^(led|led_b|gold|sign_gold|sign_w|sign_blue)$/, 1.5, 'map'],
+  // 第 6 项 = 白天也保留的发光（第四轮，总策划：金街匾额的字白天太暗；匾额在牌坊瓦檐的阴影里）
+  [/^gold_hi$/, 1.6, 'map', null, null, .55],
   [/^sign_red$/, 1.0, 'map'],
   [/^red$/, .4, 'map'],   // 宝龙的红色竖板：只微微透光，全亮像霓虹灯
   [/^sp\d$/, 1.2, 'map'],
@@ -56,15 +58,15 @@ export function makeMallNight(ctx) {
     root.traverse(o => {if (!o.isMesh) return;
       for (const m of [].concat(o.material)) {if (!m || m.userData.__night) continue; m.userData.__night = 1;
         const nm = (m.name || '').replace(/\.\d+$/, ''), r = RULES.find(R => R[0].test(nm)); if (!r) continue;
-        const [, k, how, col, cell] = r;
+        const [, k, how, col, cell, day] = r;
         if (how === 'flat') {m.emissive = new T.Color(col); m.emissiveMap = null;}
         else if (how === 'inv') {const t = m.map && invTex(m.map, col); if (!t) continue; m.emissive = new T.Color('#ffffff'); m.emissiveMap = t;}
         else {if (!m.map) continue; m.emissive = new T.Color('#ffffff'); m.emissiveMap = m.map;}
         if (cell) rand(m, cell);
-        m.needsUpdate = true; lit.push([m, k]);}});
+        m.needsUpdate = true; lit.push([m, k, day || 0]);}});
   };
   let night = (ctx.look?.TOD?.[ctx.getTod?.()] || {night: 0}).night || 0;
-  const apply = () => {for (const [m, k] of lit) m.emissiveIntensity = k * night;};
+  const apply = () => {for (const [m, k, day] of lit) m.emissiveIntensity = Math.max(k * night, day);};
   ctx.onTod.push(t => {night = t.night || 0; queueMicrotask(apply);});   // 等这一轮 onTod 全跑完（tripo_lm 的在后面也会改）再设
   // 外壳是异步加载的：每秒找一次，三座都找到就停
   const left = new Set(IDS);

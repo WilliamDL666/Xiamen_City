@@ -311,6 +311,13 @@ if _ds:
 json.dump(RES, open(os.path.join(OUT, '停车.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 json.dump(GAME, open(J('v2', 'data', 'mall_park.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 # 12-23（磐基地库口人眼截图：人行道护栏一整条横在进出车道上，车进不去）：横穿进出车道 / 地库口外 10 米的街道护栏小段，加进 med_fix.json 的 rails（street.js 不画、不挡）
+# 12-23 第五批（总策划：打车实坐，人下来要能走到门口）：打车下车点 → 门口落脚点（v2/entrances.js 的 gate_*）连一条线，前 30 米里横着的街道护栏也让开。
+#   下车点是游戏里实坐四趟量的（tools/v2/qa_taxi.js）；宝龙一城、中华城下车后正对一段护栏，人得沿着护栏绕
+TAXI_WALK = {'powerlong': ((7930.9, -4885.5), (7960.7, -4985.3)), 'zhonghua': ((-1271.4, -1300.2), (-1238.1, -1322.9)),
+             'paji': ((2560.2, -4599.1), (2577.3, -4622.4)), 'wanda': ((8293.7, -7293.8), (8318.1, -7254.8))}
+for _k, (_a, _b) in TAXI_WALK.items():
+    _L = math.hypot(_b[0] - _a[0], _b[1] - _a[1]); _t = min(1, 30 / _L)
+    DRIVES.append(LineString([_a, (_a[0] + (_b[0] - _a[0]) * _t, _a[1] + (_b[1] - _a[1]) * _t)]))
 _ST = json.load(open(J('v2', 'data', 'street.json'), encoding='utf-8'))['rails']; _DU = unary_union([d.buffer(3.6) for d in DRIVES])
 _cut = [[ri, si] for ri, r in enumerate(_ST) for si, (a, b) in enumerate(zip(r['p'], r['p'][1:])) if LineString([a, b]).intersects(_DU)]
 # 商场这边加的单独记在 mall_rails 里：重跑时先把上次加的拿掉再加这次的（别的工具加的不动）

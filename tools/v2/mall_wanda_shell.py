@@ -18,7 +18,7 @@ T_glass('glass_light', base='#9cc0d4', frame='#eef2f5', cw=2, fh=2, spandrel=0)
 T_glass('gj_shop', base='#5a6b78', frame='#7a4b2e', cw=2.2, fh=4, spandrel=0)             # 金街小店：木框玻璃
 T_stone('wd_stone', base='#cfcac0', joint='#b8b2a7', pw=1.2, ph=1.2)
 T_stone('gj_wall', base='#d9c7a8', joint='#bfa985', pw=.6, ph=.3)                          # 金街：暖色面砖
-T_flat('roof', '#a9a59e'); T_flat('screen', '#20324a'); T_flat('gold', '#d4a640'); T_flat('equip', '#8f8f8d'); T_flat('frame', '#e3e0da')
+T_flat('roof', '#a9a59e'); T_flat('screen', '#20324a'); T_flat('gold', '#d4a640'); T_flat('gold_hi', '#ffd257');   # 第四轮：金街匾额的字和金边（总策划：白天太暗），比 gold 亮，mall_night.js 里白天也微微发光 T_flat('equip', '#8f8f8d'); T_flat('frame', '#e3e0da')
 T_flat('granite', '#b9b5ad'); T_flat('tile', '#55595e'); T_flat('ridge', '#3f4246'); T_flat('walk', '#6f7377'); T_flat('cool', '#b9c3c9'); T_flat('led', '#ffd27a'); T_flat('led_b', '#7fc4ff')
 FP = [(-54.6, -124.9), (43.6, -119.6), (75.4, -72.6), (53.4, 92.0), (40.0, 124.2), (-51.7, 124.9), (-69.5, 105.2), (-75.4, -105.4)]
 H1, H = 6.0, 28.0
@@ -236,9 +236,9 @@ for z_ in (4.9, 6.4): qbox('granite', GX, AY, z_, 8.6, .45, .5)
 for sd in (-1, 1): qbox('granite', GX + sd * 7.1, AY, 4.2, 7.9, .5, .45)
 # 匾额：中间两道额枋之间，两面都有字
 # 12-23 第四轮（总策划：从街上看匾额被下面的横梁挡掉半截）：匾额加厚到 0.9 米、两面各凸出横梁 0.2 米，往下挪进横梁前面，字整块露出来
-qbox('sign_dark', GX, AY, 5.2, 4.8, .9, 1.25); qbox('gold', GX, AY, 5.12, 5.1, .94, .09); qbox('gold', GX, AY, 6.43, 5.1, .94, .09)
-text('gold', '金街', GX, AY + .46, 5.38, .9, rot=math.pi, depth=.06)
-text('gold', '金街', GX, AY - .46, 5.38, .9, rot=0.0, depth=.06)
+qbox('sign_dark', GX, AY, 5.2, 4.8, .9, 1.25); qbox('gold_hi', GX, AY, 5.12, 5.1, .94, .09); qbox('gold_hi', GX, AY, 6.43, 5.1, .94, .09)
+text('gold_hi', '金街', GX, AY + .46, 5.38, .9, rot=math.pi, depth=.06)
+text('gold_hi', '金街', GX, AY - .46, 5.38, .9, rot=0.0, depth=.06)
 # 屋面：中间一段高、两边低；灰瓦 + 燕尾脊
 qbox('granite', GX, AY, 6.9, 8.8, 1.3, .3); qroof('tile', GX, AY, 7.2, 9.8, 2.8, 1.25); swallow(GX, 8.45, 4.3)
 for sd in (-1, 1):

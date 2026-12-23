@@ -34,6 +34,38 @@ for sd, y0 in ((1, -W/2), (-1, W/2)):
     shop_signs(pa, pb, 6.6, SHOPC, w=6, skip=(lambda u: 5 < u < 30) if sd == 1 else None, off=.8)
 shop_signs((L/2, -W/2 + 26), (L/2, W/2 - 26), 6.6, SHOPC[2:] + SHOPC[:2], w=6, off=.8)
 shop_signs((-L/2, W/2 - 26), (-L/2, -W/2 + 26), 6.6, SHOPC[4:] + SHOPC[:4], w=6, off=.8)
+# 第四轮（总策划：店招是空白色板）：每块灯箱写上店名（任务书 docs/任务书_1223_新增四座商场.md 宝龙一城那几家，只用中文店名、自己的字体排，不画商标）。
+#   位置照 detail.py 的 shop_signs 重算一遍（那个文件几座商场共用，不动它）；浅色板配深字，深色板配白字
+NAMES = ['优衣库', '周大福', '六福珠宝', '莲香楼', '七欣天', '喜茶', '瑞幸咖啡', '吃茶三千', '鲜芋仙', '遇见小面', '煲仔皇', '陶乡涮涮锅', '精品超市', '宝龙艺术中心']
+_ni = [0]
+def flat_text(m, s_, cx, cy, cz, hgt, rot):
+    # 只有正面的平字（detail.py 的 text 是挤出的立体字，四面都有，一块店招的字就上千三角形；灯箱上的字贴着板，侧面看不见）
+    ft = bpy.data.fonts.load(FONT, check_existing=True)
+    cu = bpy.data.curves.new('tx', 'FONT'); cu.font = ft; cu.body = s_; cu.align_x = 'CENTER'; cu.align_y = 'CENTER'; cu.extrude = 0; cu.resolution_u = 1; cu.fill_mode = 'FRONT'
+    ob = bpy.data.objects.new('tx', cu); bpy.context.scene.collection.objects.link(ob)
+    dg = bpy.context.evaluated_depsgraph_get(); ev = ob.evaluated_get(dg); me = ev.to_mesh()
+    bm = bmesh.new(); bm.from_mesh(me); vs = list(bm.verts); ev.to_mesh_clear(); bpy.data.objects.remove(ob); bpy.data.curves.remove(cu)
+    xs = [v.co.x for v in vs]; ys = [v.co.y for v in vs]
+    sc = hgt / max(.01, max(ys) - min(ys)); bmesh.ops.translate(bm, vec=(-(max(xs) + min(xs)) / 2, -(max(ys) + min(ys)) / 2, 0), verts=vs)
+    bmesh.ops.scale(bm, vec=(sc, sc, 1), verts=vs)
+    bmesh.ops.rotate(bm, verts=vs, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi / 2, 3, 'X'))   # 字面朝 -y（和 text 一样）
+    if rot: bmesh.ops.rotate(bm, verts=vs, cent=(0, 0, 0), matrix=Matrix.Rotation(rot, 3, 'Z'))
+    bmesh.ops.translate(bm, vec=(cx, cy, cz), verts=vs)
+    tm = bpy.data.meshes.new('tmp'); bm.to_mesh(tm); bm.free(); _bm(m).from_mesh(tm); bpy.data.meshes.remove(tm)
+def shop_names(p0, p1, z, cols, w=6, gap=1.5, hgt=1.3, skip=None, off=.8):
+    L_, t, n, a = edge(p0, p1); k = int(L_ / (w + gap))
+    for i in range(k):
+        u = (L_ - k * (w + gap)) / 2 + gap / 2 + i * (w + gap) + w / 2
+        if skip and skip(u): continue
+        nm = NAMES[_ni[0] % len(NAMES)]; _ni[0] += 1; c = cols[i % len(cols)]
+        th = min(.78, (w - .9) / max(1, len(nm)) * 1.05)
+        d = off + .35 / 2 + .03
+        flat_text('sign_dark' if c in ('sp1', 'sp4', 'sp5') else 'sign_w', nm, p0[0] + t[0] * u + n[0] * d, p0[1] + t[1] * u + n[1] * d, z + hgt / 2, th, a)
+for sd, y0 in ((1, -W/2), (-1, W/2)):
+    pa, pb = ((-L/2 + 26, y0), (L/2 - 26, y0)) if sd == 1 else ((L/2 - 26, y0), (-L/2 + 26, y0))
+    shop_names(pa, pb, 6.6, SHOPC, skip=(lambda u: 5 < u < 30) if sd == 1 else None)
+shop_names((L/2, -W/2 + 26), (L/2, W/2 - 26), 6.6, SHOPC[2:] + SHOPC[:2])
+shop_names((-L/2, W/2 - 26), (-L/2, -W/2 + 26), 6.6, SHOPC[4:] + SHOPC[:4])
 trees_line((-L/2 + 26, -W/2), (L/2 - 26, -W/2), 6, 8, 1.0, skip=lambda u: 5 < u < 32)
 for x in (-16, -4): qcyl('metal', x, -W/2 - 4, 0, .3, 9, 10)
 canopy((-L/2, -W/2), (L/2, -W/2), 92, 5.8, 14, 4, glass='glass_light')
