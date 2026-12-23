@@ -235,7 +235,8 @@ def run(key, name, sh, plot, doors, plaza=None, fn=None, region=None, nogo=None,
         #   现在铺装压进人行道、停车位边 0.1 米（铺装抬 0.10，停车位 0.05，压得住），广场砖整块盖在铺装上面（抬 0.13），中间不留缝
         cut = unary_union([car, side.buffer(-.1), foot.buffer(-.1) if not foot.is_empty else Polygon(), lotG.buffer(-.1), keepB, sh['all'].buffer(-1)])
         pp = pave_plaza if pave_plaza is not None else plaza
-        pz = pp.intersection(plot).difference(cut) if pp is not None else Polygon()
+        cu2 = unary_union([car, side.buffer(-.1), lotG.buffer(-.1), keepB, sh['all'].buffer(-1)])   # 门前广场砖连旧步道一起盖住（12-24 地编：万达北门店面前露出一条旧步道）
+        pz = pp.intersection(plot.union(foot) if not foot.is_empty else plot).difference(cu2) if pp is not None else Polygon()
         PV = {'pave': polys(plot.difference(cut)), 'plaza': polys(pz)}
     c0 = sh['all'].centroid; rr = max(Point(c).distance(c0) for c in sh['all'].exterior.coords) + 60
     GAME[key] = {'name': name, 'lots': rings(lotG), 'stalls': [[x, z, round(math.pi / 2 - a, 3)] for x, z, a in S], 'curbs': cu,

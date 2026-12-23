@@ -7,10 +7,11 @@
 ROOT = 'F:/ZUOPINJI/XiamenToyCity/'
 exec(open(ROOT + 'raw/mall_build/mk.py', encoding='utf-8').read())
 import sys, json, re; sys.path.insert(0, ROOT + 'tools/v2'); sys.dont_write_bytecode = True
-import mall_front_tex as FT
+import mall_front_tex as FT, mall_tex_wanda as WT
 reset()
 exec(open(OUT + 'detail.py', encoding='utf-8').read()); kit_mats()
 for k in range(4): tex(f'bl_win{k}', 384, 252, FT.f_win(k))
+tex('bl_win6', 384, 252, lambda a: WT.f_hall(a, '#1f6f8b'))      # 酒楼
 for k in (0, 2, 3, 4, 5): tex(f'bl_wind{k}', 320, 210, FT.f_win(k, deep=True))
 _ps = np.load(OUT + 'mall_posters.npy'); tex('bl_poster', _ps.shape[1], _ps.shape[0], lambda a: a.__setitem__((Ellipsis, slice(0, 3)), _ps / 255.0))
 tex('bl_door', 128, 296, FT.f_door); tex('bl_wave', 384, 128, FT.f_wave); tex('bl_stripe', 32, 32, FT.f_stripe()); tex('bl_glass', 64, 140, FT.f_glass())
@@ -24,7 +25,7 @@ def _flat_fix():                     # T_flat 会把颜色压深（lin），这�
         im = bpy.data.images[k]; r, g, b = FT.Cl(c); im.pixels = [float(r), float(g), float(b), 1.0] * (im.size[0] * im.size[1]); im.pack()
 _flat_fix()
 NAMES = FT.MALLS['powerlong'][0]
-KIND = {'优衣库': 0, '宝龙艺术中心': 4, '精品超市': 5, '周大福': 3, '六福珠宝': 3}      # 其余都是吃喝（2）
+KIND = {'优衣库': 0, '宝龙艺术中心': 4, '精品超市': 5, '周大福': 3, '六福珠宝': 3, '莲香楼': 6, '七欣天': 6, '煲仔皇': 6, '陶乡涮涮锅': 6}      # 其余都是吃喝（2）
 _sg = np.load(OUT + 'powerlong_signs.npy'); SUV = json.load(open(OUT + 'powerlong_signs.json', encoding='utf-8')); tex('bl_sign', _sg.shape[1], _sg.shape[0], lambda a: a.__setitem__((Ellipsis, slice(0, 3)), _sg / 255.0))
 # ---- 显式 UV 的面 ----
 EB = {}
@@ -57,17 +58,32 @@ def shop(p0, p1, c, w, off, name, deep=False, awn=False):
         a, b = c - w / 2 + .1, c + w / 2 - .1; r = round(w / 1.2); z0, z1, d = 4.3, 3.72, off + 1.35
         P = [(*at(p0, p1, a, d), z1), (*at(p0, p1, b, d), z1), (*at(p0, p1, b, off), z0), (*at(p0, p1, a, off), z0)]; face('bl_stripe', P, [(0, .3), (r, .3), (r, 1), (0, 1)], True)
         face('bl_stripe', [(*at(p0, p1, a, d), z1 - .32), (*at(p0, p1, b, d), z1 - .32), (*at(p0, p1, b, d), z1), (*at(p0, p1, a, d), z1)], [(0, 0), (r, 0), (r, .5), (0, .5)], True)
+GATES = []
+def side_gate(p0, p1, c, bw):
+    # 东、西、北门：两根海浪柱、深蓝门头、金字、小雨棚，上面一块海浪竖板一直到屋顶；比南门小一号。最多凸 1.7 米（北面外框不能超过 42.8）
+    h = bw / 2 - .25; g = h - 1.05; n = max(2, round(2 * g / 1.75)); w = 2 * g / n
+    for s in (-1, 1): bar('bl_deep', p0, p1, c + s * (h - .5) - .56, c + s * (h - .5) + .56, 0, 1.5, 0, .7); bar('bl_scale', p0, p1, c + s * (h - .5) - .5, c + s * (h - .5) + .5, 0, 1.4, .7, 8.6); bar('bl_gold', p0, p1, c + s * (h - .5) - .58, c + s * (h - .5) + .58, 0, 1.52, 8.6, 8.85); bar('bl_gold', p0, p1, c + s * (h - .5) - .54, c + s * (h - .5) + .54, 0, 1.46, .7, .8)
+    for k in range(n): quad('bl_door', p0, p1, c - g + k * w, c - g + (k + 1) * w - .02, .02, 4.3, .5)
+    bar('bl_gold', p0, p1, c - g, c + g, .4, .7, 4.3, 4.44); quad('bl_glass', p0, p1, c - g, c + g, 4.44, 5.3, .5, (0, .3, n, .9)); bar('bl_blue', p0, p1, c - h - .2, c + h + .2, 0, 1.6, 5.3, 5.54); bar('bl_gold', p0, p1, c - h - .26, c + h + .26, 0, 1.68, 5.54, 5.62)
+    bar('bl_gold', p0, p1, c - g - .1, c + g + .1, 0, 1.18, 5.9, 8.3); bar('bl_deep', p0, p1, c - g + .05, c + g - .05, 0, 1.24, 6.05, 8.15); sign('宝龙一城', p0, p1, c, 7.1, min(1.05, 2 * g / 4.5), mt='bl_lit', off=1.22)
+    bar('bl_scale', p0, p1, c - 1.5, c + 1.5, 0, 1.0, 8.85, H + 2.2); bar('bl_gold', p0, p1, c - 1.66, c + 1.66, 0, 1.14, H + 2.2, H + 2.45)
+    for s in (-1, 1): bar('bl_gold', p0, p1, c + s * 1.5 - .1, c + s * 1.5 + .1, 0, 1.12, 8.85, H + 2.2)
+    GATES.append([at(p0, p1, c + a, d) for a, d in ((-h, 0), (-h, 1.5), (h, 1.5), (h, 0))][::-1])
 for i in range(len(PO)):
     p0, p1 = PO[i], PO[(i + 1) % len(PO)]; Ln = edge(p0, p1)[0]
     if Ln < 1: continue
-    fr = i == FRONT; off = 1.6 if fr else .45; nb = max(1, round(Ln / 7.5)); bw = Ln / nb; ex = 0 if nb > 1 else off * .13   # 圆角处各段往外挪，中间补一点宽度
+    fr = i == FRONT; off = 1.6 if fr else .45; nb = max(1, round(Ln / 7.5)); mid = None
+    if not fr and Ln > 25: nb = 5 if Ln < 45 else 9; mid = 1 if nb == 5 else nb // 2          # 东、西、北三面：格数取单，正中一格开门；东面正中外头是地库坡道口（y 1～8），门往南挪一格；西面正中外头是城市里一栋楼的墙角（离墙 3.5 米），门往北挪一格
+    bw = Ln / nb; ex = 0 if nb > 1 else off * .13   # 圆角处各段往外挪，中间补一点宽度
     for q in range(nb):
         c = (q + .5) * bw
         if fr and q in (3, 4): continue
-        if (q in (1, 2, 5, 6)) if fr else (i + q) % 2 == 0: bar('bl_ink', p0, p1, c - 2.36, c + 2.36, 0, .16, 7.2, 11.42); pk = (q + i) % 4; quad('bl_poster', p0, p1, c - 2.3, c + 2.3, 7.26, 11.36, .2, (pk / 4, 0, (pk + 1) / 4, 1))   # 楼身海报
+        if q == mid: side_gate(p0, p1, c, bw); continue
+        if (q in (1, 2, 5, 6)) if fr else (i + q) % 2 == 0: bar('bl_ink', p0, p1, c - 2.36, c + 2.36, 0, .16, 7.2, 11.42); pk = _n[0] // 2 % 4 if not fr else (q + i) % 4; quad('bl_poster', p0, p1, c - 2.3, c + 2.3, 7.26, 11.36, .2, (pk / 4, 0, (pk + 1) / 4, 1))   # 楼身海报
         nm = NAMES[[0, 1, 2, 0, 0, 3, 4, 5][q]] if fr else NAMES[6 + _n[0] % 8]; _n[0] += not fr
         shop(p0, p1, c, bw - 1.1, off, nm, deep=fr, awn=(q % 2 == 0) if fr else _n[0] % 2 == 0)
     ed = ([(0, 3 * bw - .4), (5 * bw + .4, Ln)] if fr else [(-ex, Ln + ex)])
+    if mid is not None: ed = [(-ex, mid * bw + .3), ((mid + 1) * bw - .3, Ln + ex)]
     for a, b in ed:                                                          # 店招带、金线、檐口、勒脚
         bar('bl_blue', p0, p1, a, b, 0, off, 4.2, 6.1); bar('bl_gold', p0, p1, a, b, 0, off + .1, 4.2, 4.32); bar('bl_cream', p0, p1, a, b, 0, off + .35, 6.1, 6.4); bar('bl_gold', p0, p1, a, b, 0, off + .22, 6.02, 6.1)
     for q in range(nb + 1):                                                  # 店与店之间的柱子
@@ -114,7 +130,7 @@ qbox('bl_cream', 0, YB - .3, 0, 60, .6, .05)
 flush(); eflush(); do_export('lm_powerlong.glb')
 # ---- 碰撞：按楼身轮廓（原来没有，按整个外框挡，人走不到店面跟前） ----
 cy = (YF + YB) / 2; R = lambda x0, x1, y0, y1: [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
-COLL = [round_rect(L + 1, W + 1, 26.5, n=3), R(-30.4, 30.4, Y - 1.75, Y + 2), R(-8.35, -6.05, Y - 4, Y), R(6.05, 8.35, Y - 4, Y)]
+COLL = [round_rect(L + 1, W + 1, 26.5, n=3), R(-30.4, 30.4, Y - 1.75, Y + 2), R(-8.35, -6.05, Y - 4, Y), R(6.05, 8.35, Y - 4, Y)] + GATES
 f = ROOT + 'v2/data/tripo_landmarks.json'; s = open(f, encoding='utf-8').read(); js = json.dumps([[[round(x, 2), round(-(y - cy), 2)] for x, y in p] for p in COLL])
-s0 = s; a = s.index('"powerlong"'); b = s.index('"来源"', a); seg = s[a:b]; seg = re.sub(r'"coll": \[\[\[.*?\]\]\],\s*', '', seg, flags=re.S); s = s[:a] + seg + '"coll": ' + js + ',\n   ' + s[b:]; json.loads(s)
+s0 = s; a = s.index('"powerlong"'); b = s.index('"来源"', a); seg = s[a:b]; seg = re.sub(r'"coll": \[\s*\[\s*\[.*?\]\s*\]\s*\],\s*', '', seg, flags=re.S); s = s[:a] + seg + '"coll": ' + js + ',\n   ' + s[b:]; json.loads(s)
 if json.loads(s) != json.loads(s0): open(f, 'w', encoding='utf-8', newline='\n').write(s)      # 没变就不写（文件可能正被别的程序读着）

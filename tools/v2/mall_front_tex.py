@@ -83,11 +83,11 @@ def f_win(kind, frame='#1f6f8b', deep=False):      # deep：只画店里的背�
         for q in (.0, .323, .667, .985): bx(q, 0, q + .013, .93, frame); bx(q + .013, .05, q + .016, .92, GOLD)
         bx(0, .92, 1, .935, GOLD); bx(0, .935, 1, 1, INK); bx(0, 0, 1, .04, frame); bx(0, .04, 1, .05, GOLD)
     return f
-def f_door(a):                       # 一扇门 1.9 × 4.4 米：里面是暖色门厅，金框、立式拉手、防撞条
+def f_door(a, side='#3aa0b8', bar='#1f6f8b'):                       # 一扇门 1.9 × 4.4 米：里面是暖色门厅，金框、立式拉手、防撞条
     p = Pen(a); bx = p.bx; bx(0, 0, 1, 1, GOLD); p.grad(.05, .02, .95, .72, '#fff3cf', '#ffd793'); p.grad(.05, .72, .95, .98, '#e9b06c', '#f7d39a')
-    bx(.05, .3, .3, .72, '#3aa0b8'); bx(.7, .3, .95, .72, '#3aa0b8'); bx(.05, .3, .3, .34, CREAM); bx(.7, .3, .95, .34, CREAM); bx(.42, .4, .58, .72, '#f3a86a')
+    bx(.05, .3, .3, .72, side); bx(.7, .3, .95, .72, side); bx(.05, .3, .3, .34, CREAM); bx(.7, .3, .95, .34, CREAM); bx(.42, .4, .58, .72, '#f3a86a')
     for x in (.2, .5, .8): p.el(x, .09, .07, .018, '#fffef4')
-    p.sheen(.05, .02, .95, .98, .28); bx(.0, .2, 1, .222, GOLD); bx(.05, .6, .95, .612, CREAM); bx(.05, .625, .95, .632, CREAM); bx(.8, .46, .87, .78, '#1f6f8b'); bx(.82, .47, .85, .77, GOLD); bx(0, .965, 1, 1, INK)
+    p.sheen(.05, .02, .95, .98, .28); bx(.0, .2, 1, .222, GOLD); bx(.05, .6, .95, .612, CREAM); bx(.05, .625, .95, .632, CREAM); bx(.8, .46, .87, .78, bar); bx(.82, .47, .85, .77, GOLD); bx(0, .965, 1, 1, INK)
 def f_scale(base='#1f7f9e', c2='#2b98b4', edge=GOLD, light='#bfe9ea'):   # 海浪鳞纹：一格 2 × 1 个浪，重复无缝；和 SM、万象城店里地毯那种花纹一个意思
     def f(a):
         H, W = a.shape[:2]; yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); x = xx / W * 2; y = (H - 1 - yy) / H * 2; a[..., :3] = Cl(base); done = np.zeros((H, W), bool)
@@ -148,11 +148,11 @@ def posters():                       # 楼身海报四张（一行，每张 256 
 def signs(names, cols, W=1024, cw=512, ch=112, en=None):
     # 店招图集：底板描深边、里面一圈金线、店名加英文小字。返回 (数组, {名: uv 盒（v 从下往上）})
     from PIL import Image, ImageDraw, ImageFont
-    nc = W // cw; rows = -(-len(names) // nc); H = 2 ** math.ceil(math.log2(rows * ch)); im = Image.new('RGB', (W, H), INK); d = ImageDraw.Draw(im); uv = {}
+    nc = W // cw; rows = -(-len(names) // nc); H = 2 ** math.ceil(math.log2(rows * ch)); z = ch / 112; im = Image.new('RGB', (W, H), INK); d = ImageDraw.Draw(im); uv = {}
     for k, nm in enumerate(names):
         x, y = k % nc * cw, k // nc * ch; bg, fg = cols[k % len(cols)]; e = (en or {}).get(nm, '')
-        d.rectangle([x, y, x + cw - 1, y + ch - 1], fill=INK); d.rectangle([x + 5, y + 5, x + cw - 6, y + ch - 6], fill=bg); d.rectangle([x + 12, y + 12, x + cw - 13, y + ch - 13], outline=GOLD, width=4)
-        s = min(58, int((cw - 70) / max(1, len(nm)))); s = 50 if e and s > 50 else s; f = ImageFont.truetype('C:/Windows/Fonts/msyhbd.ttc', s); d.text((x + cw / 2, y + ch * (.42 if e else .5)), nm, font=f, fill=fg, anchor='mm')
+        d.rectangle([x, y, x + cw - 1, y + ch - 1], fill=INK); g = lambda q: round(q * z); d.rectangle([x + g(5), y + g(5), x + cw - g(6), y + ch - g(6)], fill=bg); d.rectangle([x + g(12), y + g(12), x + cw - g(13), y + ch - g(13)], outline=GOLD, width=max(2, g(4)))
+        s = min(g(58), int((cw - g(70)) / max(1, len(nm)))); s = 50 if e and s > 50 else s; f = ImageFont.truetype('C:/Windows/Fonts/msyhbd.ttc', s); d.text((x + cw / 2, y + ch * (.42 if e else .5)), nm, font=f, fill=fg, anchor='mm')
         if e: d.text((x + cw / 2, y + ch * .8), ' '.join(e), font=ImageFont.truetype('C:/Windows/Fonts/arialbd.ttf', 15), fill=fg, anchor='mm')
         uv[nm] = (x / W, 1 - (y + ch) / H, (x + cw) / W, 1 - y / H)
     return np.asarray(im, np.float32) / 255, uv

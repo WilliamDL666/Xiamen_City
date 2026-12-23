@@ -5,14 +5,16 @@ import {carve} from './finish_carve.js?v=1012';
 import {mallLounge, mallDirectory} from './finish_gallery.js?v=1012';
 import {jewelStand, saleBag} from './finish_boutique.js?v=1012';
 import {posy} from './finish_objects.js?v=1012';
-const {sin, cos, PI, min, max, hypot} = Math, GOLD = '#dfa44c', CREAM = '#fff0d2', INK = '#1c3140', SOIL = '#6b3a26';
-export const THEME = {powerlong: {name: '宝龙一城', main: '#1f7f9e', deep: '#1c4d66', soft: '#3aa7c0', pale: '#bfe9ea', petal: ['#ff9a86', '#fff0d2', '#ffc84f', '#f7a7b8']}};
+const {sin, cos, PI, min, max, hypot} = Math, YE = '#ffc84f', GOLD = '#dfa44c', CREAM = '#fff0d2', INK = '#1c3140', SOIL = '#6b3a26';
+export const THEME = {powerlong: {name: '宝龙一城', main: '#1f7f9e', deep: '#1c4d66', soft: '#3aa7c0', pale: '#bfe9ea', petal: ['#ff9a86', '#fff0d2', '#ffc84f', '#f7a7b8']},
+  wanda: {name: '湖里万达', main: '#d8392f', deep: '#96241f', soft: '#f08a35', pale: '#ffd98f', petal: ['#ffc84f', '#fff0d2', '#ff8f6b', '#f7a7b8'], trough: 'fret'}};
 
 export function makeFront(ctx, {id, MAP, ANG, lift = .13, center = [0, 20], see = 420}) {
   const T = ctx.THREE, Q = THEME[id], ground = ctx.ground, [ox, oz] = MAP(...center), Y0 = ground(ox, oz) + lift;
   const root = new T.Group(); root.name = 'mall_front_' + id; ctx.scene.add(root);
   const G = new T.Group(); G.position.set(ox, Y0, oz); G.rotation.y = ANG; root.add(G);               // 局部坐标：x = u - u0，z = -(v - v0)
   const X = u => u - center[0], Z = v => -(v - center[1]), H = (u, v) => {const [x, z] = MAP(u, v); return ground(x, z) + lift - Y0;};
+  const HS = (u, v) => {const [x, z] = MAP(u, v); return (ctx.mallSurf || ground)(x, z) + lift - Y0;};   // 铺装贴地形网格和 ground() 里高的那个，坡上不被顶穿
   const jobs = [], tick = [], night = [];
   const block = (u, v, w, d, h, y0 = 0) => {const p = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([a, b]) => MAP(u + a, v + b)), y = Y0 + H(u, v) + y0;
     const o = {p, bb: [min(...p.map(q => q[0])), min(...p.map(q => q[1])), max(...p.map(q => q[0])), max(...p.map(q => q[1]))], y0: y - 1, y1: y + h}; if (ctx.addColl) ctx.addColl(o); else ctx.colliders?.push(o);};
@@ -26,7 +28,8 @@ export function makeFront(ctx, {id, MAP, ANG, lift = .13, center = [0, 20], see 
   function trough(k, w, d, h, tree) {
     k.shade(0, .01, 0, w * .62, d * .66, .32); k.box(Q.deep, 0, .06, 0, w + .1, .12, d + .1, .06); k.box(Q.main, 0, h / 2 + .04, 0, w, h, d, .09); k.box(GOLD, 0, h + .06, 0, w + .1, .07, d + .1, .08); k.box(CREAM, 0, h + .11, 0, w + .02, .05, d + .02, .07);
     k.box(SOIL, 0, h + .13, 0, w - .2, .05, d - .2, .05); k.box(GOLD, 0, .16, 0, w + .03, .04, d + .03, .08);
-    for (const s of [-1, 1]) {for (let j = 0, n = Math.round(w / .16); j < n; j++) k.box(Q.soft, (j - (n - 1) / 2) * .16, h / 2 + .06, s * (d / 2 + .005), .055, h * .62, .03); for (let j = 0, n = Math.round(d / .16); j < n; j++) k.box(Q.soft, s * (w / 2 + .005), h / 2 + .06, (j - (n - 1) / 2) * .16, .03, h * .62, .055);}
+    if (Q.trough === 'fret') {for (const [len, off, yaw] of [[w, d, 0], [d, w, PI / 2]]) for (const s of [-1, 1]) k.at(0, 0, 0, yaw, 1, () => {const n = max(1, Math.round(len / .6)), c = len / n; for (let j = 0; j < n; j++) {const x = (j - (n - 1) / 2) * c, z = s * (off / 2 + .012), y = h / 2 + .06, a = c * .36, b = h * .3; k.box(GOLD, x, y, z, c * .86, h * .7, .03); k.box(Q.deep, x, y, z + s * .008, c * .76, h * .58, .03); k.line(GOLD, [[x, y + b, z + s * .03], [x + a, y, z + s * .03], [x, y - b, z + s * .03], [x - a, y, z + s * .03]], .016, 4, 0, true); k.ball(Q.soft, x, y, z + s * .025, .06, .06, .02, 6);}});}   // 灯笼格花箱
+    else for (const s of [-1, 1]) {for (let j = 0, n = Math.round(w / .16); j < n; j++) k.box(Q.soft, (j - (n - 1) / 2) * .16, h / 2 + .06, s * (d / 2 + .005), .055, h * .62, .03); for (let j = 0, n = Math.round(d / .16); j < n; j++) k.box(Q.soft, s * (w / 2 + .005), h / 2 + .06, (j - (n - 1) / 2) * .16, .03, h * .62, .055);}
     const n = Math.round(w * d * (tree ? 4.2 : 5.5)), y = h + .14;
     for (let i = 0; i < n; i++) {
       let x, z; if (tree) {const a = i * 2.39996, r = .55 + .36 * ((i * 7) % 5) / 5; x = cos(a) * r * w / 2 * .92; z = sin(a) * r * d / 2 * .92;} else {x = ((i + .5) / n - .5) * (w - .4); z = ((i * 5) % 7 / 6 - .5) * (d - .45);}
@@ -113,15 +116,15 @@ export function makeFront(ctx, {id, MAP, ANG, lift = .13, center = [0, 20], see 
     block(u, v, W + .7, D + .7, .9); block(u, v - bz, W, 1, 5);
   }
   // ---- 铺装 ----：中间一条迎宾道，两边湖蓝压边、金线，正中海浪团花
-  function path(u0, u1, v0, v1) {
-    const w = u1 - u0, n = Math.ceil((v1 - v0) / 2), g = new T.PlaneGeometry(1, 1, 4, n), p = g.attributes.position, q = g.attributes.uv;
-    for (let i = 0; i < p.count; i++) {const s = p.getX(i) + .5, t = .5 - p.getY(i), u = u0 + s * w, v = v1 + (v0 - v1) * t; p.setXYZ(i, X(u), H(u, v) + .035, Z(v)); q.setXY(i, s, t * (v1 - v0) / w);}
+  function path(u0, u1, v0, v1, draw = null) {
+    const w = u1 - u0, n = Math.ceil((v1 - v0) / 1.5), g = new T.PlaneGeometry(1, 1, Math.max(4, Math.ceil(w / 2)), n), p = g.attributes.position, q = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) {const s = p.getX(i) + .5, t = .5 - p.getY(i), u = u0 + s * w, v = v1 + (v0 - v1) * t; p.setXYZ(i, X(u), HS(u, v) + .035, Z(v)); q.setXY(i, s, t * (v1 - v0) / w);}
     const idx = g.index.array; for (let i = 0; i < idx.length; i += 3) {const a = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = a;} g.computeVertexNormals(); if (g.attributes.normal.getY(0) < 0) {for (let i = 0; i < idx.length; i += 3) {const a = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = a;} g.computeVertexNormals();}
-    const t = canvas(512, 512, (c, W, H2) => {const m = 512; c.fillStyle = '#dcb676'; c.fillRect(0, 0, m, m); for (let i = 0; i < 10; i++) for (let j = 0; j < 10; j++) {c.fillStyle = ['#fbe9c2', '#f6dfb0', '#fdf0d2'][(i * 2 + j * 5) % 3]; c.fillRect(i * m / 10 + 1, j * m / 10 + 1, m / 10 - 2, m / 10 - 2);}
+    const t = canvas(512, 512, draw || ((c, W, H2) => {const m = 512; c.fillStyle = '#dcb676'; c.fillRect(0, 0, m, m); for (let i = 0; i < 10; i++) for (let j = 0; j < 10; j++) {c.fillStyle = ['#fbe9c2', '#f6dfb0', '#fdf0d2'][(i * 2 + j * 5) % 3]; c.fillRect(i * m / 10 + 1, j * m / 10 + 1, m / 10 - 2, m / 10 - 2);}
       for (const x of [0, m - 46]) {c.fillStyle = Q.main; c.fillRect(x, 0, 46, m); c.fillStyle = GOLD; c.fillRect(x ? x - 6 : 46, 0, 6, m); for (let j = 0; j < 10; j++) for (const [r, col] of [[24, GOLD], [20, Q.soft], [11, Q.pale]]) {c.fillStyle = col; c.beginPath(); c.arc(x + 23, j * 51.2 + 42, r, PI, 2 * PI); c.fill();}}
       c.save(); c.translate(256, 256); for (const [r, col] of [[128, GOLD], [122, Q.deep], [108, GOLD], [103, CREAM]]) {c.fillStyle = col; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill();} c.beginPath(); c.arc(0, 0, 103, 0, 7); c.clip();
       [['#8fd6d8', -14, 0], [Q.soft, 18, 40], [Q.main, 52, 10]].forEach(([col, y, o]) => {for (const [d, cc] of [[0, '#ffffff'], [9, col], [15, GOLD], [19, col]]) {c.fillStyle = cc; c.beginPath(); c.moveTo(-130, 130); for (let x = -130; x <= 130; x += 4) c.lineTo(x, y + d - 20 * Math.abs(sin((x + o) / 80 * PI)) ** 1.3); c.lineTo(130, 130); c.fill();}});
-      c.fillStyle = '#ffc84f'; c.beginPath(); c.arc(34, -52, 20, 0, 7); c.fill(); c.restore();});
+      c.fillStyle = '#ffc84f'; c.beginPath(); c.arc(34, -52, 20, 0, 7); c.fill(); c.restore();}));
     t.anisotropy = 8; const m = new T.Mesh(g, mat({map: t, roughness: .85, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3})); m.name = 'mall_front_path'; G.add(m);
   }
   // ---- 公共区那套：导览牌、长椅花箱 ----
@@ -161,13 +164,29 @@ export function makeFront(ctx, {id, MAP, ANG, lift = .13, center = [0, 20], see 
     const gm = new T.MeshBasicMaterial({map: gt, transparent: true, depthWrite: false}), L = []; for (const [u, w] of bays) {const p = new T.PlaneGeometry(w, h - .1); p.rotateY(PI); p.translate(X(u), H(u, v) - lift + y + h / 2, Z(v) - .01); L.push(p);} const gl = new T.Mesh(merge(L), gm); gl.renderOrder = 2; shopG.add(gl); G.add(shopG);
     carve(shopG, '橱窗框', k => {for (const [u, w] of bays) {const yy = H(u, v) - lift + y; for (const q of [-1, -.34, .34, 1]) k.box(Math.abs(q) === 1 ? Q.main : GOLD, X(u) + q * (w / 2 - .04), yy + h / 2, Z(v) - .02, Math.abs(q) === 1 ? .12 : .06, h, .12, .01); k.box(GOLD, X(u), yy + .04, Z(v) - .03, w, .08, .14, .01); k.box(Q.main, X(u), yy + h - .06, Z(v) - .03, w, .14, .14, .01);}});
   }
+  // ---- 灯笼串 ----：LAN 里每盏一条 [u, v, 高, 大小]，一次画完；span 拉一根线，线上隔 step 米挂一盏
+  const LAN = [], lan = (u, v, y, s = 1) => LAN.push([u, v, y, s]);
+  function span(u0, v0, u1, v1, y0 = 7.2, sag = 1, step = 1.9, y1 = y0) {const L = hypot(u1 - u0, v1 - v0), n = max(2, Math.round(L / step)), P = t => [u0 + (u1 - u0) * t, v0 + (v1 - v0) * t, y0 + (y1 - y0) * t - sag * 4 * t * (1 - t)];
+    jobs.push(k => k.line(INK, Array.from({length: 13}, (_, i) => {const [u, v, y] = P(i / 12); return [X(u), H(u0, v0) + (H(u1, v1) - H(u0, v0)) * i / 12 + y, Z(v)];}), .022, 4));
+    for (let i = 1; i < n; i++) {const [u, v, y] = P(i / n); LAN.push([u, v, y - .1, i % 2 ? 1 : .78, H(u0, v0) + (H(u1, v1) - H(u0, v0)) * i / n]);}}
+  function lanterns() {
+    const P = [], C = [], I = [], c = new T.Color(), ring = (y, r, col) => {c.set(col); for (let i = 0; i < 10; i++) {const a = i * PI / 5, q = 1 + .08 * (i % 2); P.push(cos(a) * r * q, y, sin(a) * r * q); C.push(c.r, c.g, c.b);}};
+    const R = [[-.02, .02, GOLD], [-.06, .13, GOLD], [-.12, .14, GOLD], [-.12, .15, '#c22f26'], [-.24, .29, '#e0453a'], [-.36, .33, '#ff6a3c'], [-.48, .29, '#e0453a'], [-.6, .15, '#c22f26'], [-.6, .14, GOLD], [-.66, .12, GOLD], [-.67, .035, YE], [-1.0, .05, YE], [-1.01, .01, YE]]; for (const q of R) ring(...q);
+    for (let j = 0; j < R.length - 1; j++) for (let i = 0; i < 10; i++) {const a = j * 10 + i, b = j * 10 + (i + 1) % 10; I.push(a, b, a + 10, b, b + 10, a + 10);}
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals();
+    const m = mat({vertexColors: true, roughness: .7, emissive: '#ff4a1c', emissiveIntensity: .12}), q = new T.InstancedMesh(g, m, LAN.length), o = new T.Object3D(); night.push([m, .12, .95]);
+    LAN.forEach(([u, v, y, s, h], i) => {o.position.set(X(u), (h ?? H(u, v)) + y, Z(v)); o.rotation.y = i * .7; o.scale.setScalar(s); o.updateMatrix(); q.setMatrixAt(i, o.matrix);}); q.name = 'mall_front_lanterns'; q.computeBoundingSphere(); G.add(q);
+  }
+  // 贴地的圆图案（舞台面、团花）
+  function decal(u, v, r, y, draw, n = 40) {const g = new T.CircleGeometry(r, n); g.rotateX(-PI / 2); const t = canvas(512, 512, draw, false); t.anisotropy = 8; const m = new T.Mesh(g, mat({map: t, roughness: .85, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3})); m.position.set(X(u), H(u, v) + y, Z(v)); m.rotation.y = PI; m.receiveShadow = true; G.add(m); return m;}
   // ---- 收尾：摆件合成一块；树、路灯借城里的 ----
   function finish() {
     carve(G, '商场门前', k => {for (const f of jobs) f(k);});
-    const P = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), mat({color: '#ffffff', emissive: '#d8f4ff', emissiveIntensity: .3}), DROPS.length * 4); P.name = 'mall_front_drops'; P.frustumCulled = false; G.add(P); let clock = 0; const o = new T.Object3D();
+    if (LAN.length) lanterns();
+    const P = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), mat({color: '#ffffff', emissive: '#d8f4ff', emissiveIntensity: .3}), DROPS.length * 4 || 1); P.visible = DROPS.length > 0; P.name = 'mall_front_drops'; P.frustumCulled = false; G.add(P); let clock = 0; const o = new T.Object3D();
     const drops = dt => {clock += dt; DROPS.forEach(([u, v, A], i) => {for (let q = 0; q < 4; q++) {const t = (clock * .8 + q / 4 + i * .13) % 1, a = t * 6, j = min(5, a | 0), f = a - j, w = .05 * sin(i * 3 + q * 5); o.position.set(X(u) + A[j][0] + (A[j + 1][0] - A[j][0]) * f + w, H(u, v) + A[j][1] + (A[j + 1][1] - A[j][1]) * f + .14 + .1 * sin(q * 7 + i), Z(v) + A[j][2] + (A[j + 1][2] - A[j][2]) * f - w); o.scale.setScalar(.035 + .03 * ((q + i) % 3) / 2); o.updateMatrix(); P.setMatrixAt(i * 4 + q, o.matrix);}}); P.instanceMatrix.needsUpdate = true;}; drops(0);
     if (POOLS.length) {const t = canvas(64, 64, (g, w) => {const a = g.createRadialGradient(32, 32, 2, 32, 32, 31); a.addColorStop(0, 'rgba(255,205,120,1)'); a.addColorStop(.45, 'rgba(255,180,90,.45)'); a.addColorStop(1, 'rgba(255,170,80,0)'); g.fillStyle = a; g.fillRect(0, 0, w, w);}, false);
-      const m = new T.MeshBasicMaterial({map: t, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -6}), q = new T.Mesh(merge(POOLS.map(([u, v, r]) => {const p = new T.PlaneGeometry(r * 2, r * 2); p.rotateX(-PI / 2); return p.translate(X(u), H(u, v) + .09, Z(v));})), m); m.userData.toy = true; m.toneMapped = false; m.vertexColors = true; q.geometry.setAttribute('color', new T.Float32BufferAttribute(POOLS.flatMap(([, , , k = 1]) => Array(12).fill(k)), 3)); q.name = 'mall_front_glow'; q.renderOrder = 1; q.visible = false; G.add(q);
+      const m = new T.MeshBasicMaterial({map: t, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -6}), q = new T.Mesh(merge(POOLS.map(([u, v, r]) => {const p = new T.PlaneGeometry(r * 2, r * 2, 6, 6); p.rotateX(-PI / 2); const c = p.attributes.position; for (let i = 0; i < c.count; i++) {const a = c.getX(i), b = c.getZ(i); c.setXYZ(i, X(u) + a, HS(u + a, v - b) + .09, Z(v) + b);} return p;})), m); m.userData.toy = true; m.toneMapped = false; m.vertexColors = true; q.geometry.setAttribute('color', new T.Float32BufferAttribute(POOLS.flatMap(([, , , k = 1]) => Array(147).fill(k)), 3)); q.name = 'mall_front_glow'; q.renderOrder = 1; q.visible = false; G.add(q);
       ctx.onTod = ctx.onTod || []; ctx.onTod.push(t => {m.opacity = .85 * (t.night || 0); q.visible = m.opacity > .01;});}
     if (BULBS.length) {const m = mat({color: '#fff1bd', emissive: '#ffd27a', emissiveIntensity: .1}), q = new T.Mesh(merge(BULBS.map(([u, v]) => {const p = new T.CylinderGeometry(.262, .205, .4, 8); return p.translate(X(u), H(u, v) + 2.03, Z(v));})), m); q.name = 'mall_front_bulbs'; G.add(q); night.push([m, .1, 1.5]);}
     let trees = null, lamps = null, next = 0;
@@ -181,5 +200,5 @@ export function makeFront(ctx, {id, MAP, ANG, lift = .13, center = [0, 20], see 
     ctx.onTod = ctx.onTod || []; ctx.onTod.push(t => {const n = t.night || 0; for (const [m, a, b] of night) m.emissiveIntensity = a + (b - a) * n;});
     return {root, G, get trees() {return trees;}, get lamps() {return lamps;}};
   }
-  return {planter, tree, glow, lamp, lantern, fountain, curtain, path, rest, kiosk, windows, finish};
+  return {planter, tree, glow, lamp, lantern, fountain, curtain, path, rest, kiosk, windows, finish, at, block, blockR, lan, span, decal, stand, GOODS, G, night, mat, canvas, X, Z, H, lift};
 }

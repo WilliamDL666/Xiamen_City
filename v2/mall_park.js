@@ -63,6 +63,7 @@ export async function makeMallPark(ctx) {
       if (fx + fz <= 1) {const h00 = gv(x0, z0); return h00 + (gv(x0 + s, z0) - h00) * fx + (gv(x0, z0 + s) - h00) * fz;}
       const h11 = gv(x0 + s, z0 + s); return h11 + (gv(x0, z0 + s) - h11) * (1 - fx) + (gv(x0 + s, z0) - h11) * (1 - fz);};
     const surf = OLDPAVE ? ground : (x, z) => Math.max(ground(x, z), meshH(x, z, 4), meshH(x, z, 2));
+    ctx.mallSurf = surf;   // 门前小品的铺装也贴这个面（mall_front.js）
     const gh = p => {const k = p[0].toFixed(3) + ',' + p[1].toFixed(3); let h = HK.get(k); if (h === undefined) {h = surf(p[0], p[1]); HK.set(k, h);} return h;};
     const bad = t => {const [a, b, c] = t, L = Math.max(Math.hypot(a[0] - b[0], a[1] - b[1]), Math.hypot(b[0] - c[0], b[1] - c[1]), Math.hypot(c[0] - a[0], c[1] - a[1]));
       if (L > 60) return true; const n = Math.min(60, Math.ceil(L)), ha = gh(a), hb = gh(b), hc = gh(c);
@@ -99,8 +100,8 @@ export async function makeMallPark(ctx) {
       const t = ctx.ctex(c, true); t.wrapS = t.wrapT = T.RepeatWrapping; return t;};
     lift = .1;
     for (const id of IDS) {
-      if (D[id].pave) mesh(D[id].pave, MS({map: tile('#c9c3b8', '#a9a397', 7), roughness: .9, ...off(-2)}), 'mall_park_pave_' + id);
-      if (D[id].plaza) {lift = .13; mesh(D[id].plaza, MS({map: id === 'powerlong' ? tile('#f7e4bd', '#e2c592', 4, '#3a9db8') : tile('#dcd7cd', '#b9b2a5', 4, '#8f8a82'), roughness: .85, ...off(-2)}), 'mall_park_plaza_' + id); lift = .1;}   // 广场砖整块盖在铺装上（12-23 第四轮：两块之间原来留缝露草）
+      if (D[id].pave) mesh(D[id].pave, MS({map: /wanda|powerlong/.test(id) ? tile('#ecd8b0', '#d6bd8c', 7) : tile('#c9c3b8', '#a9a397', 7), roughness: .9, ...off(-2)}), 'mall_park_pave_' + id);
+      if (D[id].plaza) {lift = .13; mesh(D[id].plaza, MS({map: id === 'powerlong' ? tile('#f7e4bd', '#e2c592', 4, '#3a9db8') : id === 'wanda' ? tile('#f8e1b6', '#e4c48e', 4, '#ea8b48') : tile('#dcd7cd', '#b9b2a5', 4, '#8f8a82'), roughness: .85, ...off(-2)}), 'mall_park_plaza_' + id); lift = .1;}   // 广场砖整块盖在铺装上（12-23 第四轮：两块之间原来留缝露草）
       if (D[id].zebra) {lift = .06; mesh(D[id].zebra, paint, 'mall_park_zebra_' + id); lift = .1;}}   // 金街牌坊前的过街斑马线
     for (const c of group.children) if (/pave|plaza/.test(c.name)) c.receiveShadow = false;}   // 城市地面不接影子，铺装也不接（不然云、树的影子在浅色铺装上一块块很显眼）
 

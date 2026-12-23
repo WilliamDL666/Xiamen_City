@@ -19,8 +19,10 @@ coll = [[[round(bx - cx, 2), round(-(by - cy), 2)] for bx, by in p] for p in cj[
 p = os.path.join(ROOT, 'v2', 'data', 'tripo_landmarks.json'); raw = open(p, encoding='utf-8').read()
 d = json.loads(raw, object_pairs_hook=collections.OrderedDict); it = d['items']['wanda']
 it['x'], it['z'], it['h'] = round(x, 2), round(z, 2), round(cj['height'], 2)
-it['coll'] = '@@COLL@@'                                                           # 碰撞多边形一个一行，别把配置撑成几百行
-out = json.dumps(d, ensure_ascii=False, indent=1).replace('"@@COLL@@"', '[\n  ' + ',\n  '.join(json.dumps(q, separators=(',', ':')) for q in coll) + '\n ]')
+it['coll'] = coll; own = [q for q in d['items'].values() if 'coll' in q]; CO = [q['coll'] for q in own]
+for n, q in enumerate(own): q['coll'] = f'@@COLL{n}@@'       # 每座的碰撞多边形都是一个一行，别把配置撑成几百行
+out = json.dumps(d, ensure_ascii=False, indent=1)
+for n, c in enumerate(CO): out = out.replace(f'"@@COLL{n}@@"', '[\n  ' + ',\n  '.join(json.dumps(q, separators=(',', ':')) for q in c) + '\n ]')
 open(p, 'w', encoding='utf-8', newline='\n').write(out + ('\n' if raw.endswith('\n') else ''))
 print('wanda', it['x'], it['z'], 'h', it['h'], '碰撞多边形', len(coll))
 # 大屏（第三轮）：换成模型局部坐标写进 v2/data/mall_screens.json（mall_screens.js 挂广告轮播）
