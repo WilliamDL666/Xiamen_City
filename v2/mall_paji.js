@@ -63,7 +63,10 @@ export const DEF = {
     'L3:BW': {key: 'books', big: 1, merge: ['BM']}, 'L3:WI0': {key: 'maolu', in: 1}, 'L3:EI0': {key: 'coco', in: 1}, 'L3:I2': {key: 'qinchao', in: 1}, 'L3:WI1': {key: 'dqxy'},
     'L4:BW': {key: 'cinema', big: 1, merge: ['BM', 'BN', 'BE']}, 'L4:WI0': {key: 'xlb', in: 1}, 'L4:EI0': {key: 'gml', in: 1}, 'L4:WI1': {key: 'xinye'},
   },
-  ready: ['watch', 'heytea', 'coach'], openLv: ['L1', 'B1'],   // openLv：这些楼层的店全部开门（按楼层铺店）   // 店里做完、能走进去的店（mall_kit2.js 的 SHOP2）
+  ready: ['watch', 'heytea', 'coach'], theme: {key: 'paji', levels: [1], main: '#7a1f38', deep: '#4b1424', cream: '#fbe7c6', gold: '#e2a84c'},   // theme：走廊按 SM / 万象城样板（导览牌、长椅花箱、金柱、店招底板）
+  style: {floor: '#f9e4bd', vein: '#fff4da', vein2: '#ebd0a2', joint: '#e3bf88', wall: '#f7e8c9', wall2: '#e9d0a4', ceil: '#fbebcc', gold: '#e0a94f', sign: '#5a1830', inlay: '#7a2a3e', inlayVein: '#a4505f', inlayJoint: '#d8a65a', fascia: '#5a1c30', lampRing: '#d99c46', lift: 1.14},
+  styled: {'喜茶': 'tea', 'Coach': 'bag', '银杏服饰': 'wear'},   // styled：按 SM / 万象城样板重做的店（mall_style.js）
+  openLv: ['L1', 'B1'],   // openLv：这些楼层的店全部开门（按楼层铺店）   // 店里做完、能走进去的店（mall_kit2.js 的 SHOP2）
   fill: [   // 其余铺位按楼层轮流给的业态名
     ['烘焙', '甜品', '花店', '鲜果', '轻食', '香氛', '眼镜', '文具'],
     ['女装', '珠宝', '香水', '男装', '鞋履', '眼镜', '美妆', '配饰'],

@@ -1,9 +1,12 @@
-// 新增四座商场：自动走一遍（生图建模 12-23）。node tools/v2/check_mall4.mjs [paji …]
+// 新增四座商场：自动走一遍（生图建模 12-23）。node tools/v2/check_mall4.mjs [paji zhonghua …]（不带参数查全部做好的）
 // 在 mall_core.js 的栅格上从正门开始逐格走（扶梯、直梯当成楼层之间的连线），查：
 //   每家店的店门、每部扶梯上下口、每层电梯厅、所有出入口（正门、侧门、往酒店、往下沉花园）、花园台阶底 都走得到
 // 不开浏览器，几秒跑完；任何一处走不到就列出来，退出码 1
 import {layout, pip} from '../../v2/mall_core.js';
-const ids = process.argv.slice(2).length ? process.argv.slice(2) : ['paji'];
+import {readdirSync, readFileSync} from 'node:fs';
+// 不带参数：查全部做好的商场（v2/mall_<id>.js 里有 export const DEF 的）
+const V2 = new URL('../../v2/', import.meta.url), ids = process.argv.slice(2).length ? process.argv.slice(2)
+  : readdirSync(V2).filter(f => /^mall_\w+\.js$/.test(f) && /export const DEF\b/.test(readFileSync(new URL(f, V2), 'utf8'))).map(f => f.slice(5, -3)).sort((a, b) => (a !== 'paji') - (b !== 'paji') || a.localeCompare(b));
 let bad = 0;
 for (const id of ids) {
   const t0 = Date.now(), {DEF} = await import(`../../v2/mall_${id}.js`), L = layout(DEF), R = L.raster, {W, H} = R, D2R = Math.PI / 180;
@@ -40,10 +43,11 @@ for (const id of ids) {
     if (!reach(d.k, ...inside)) miss.push(`${DEF.levels[d.k].n} ${d.name}（里面）`);
     if (d.to === 'garden' && !reach(d.k, m[0] + .8, m[1])) miss.push(`${d.name}（门外花园）`);}
   if (L.garden) for (const s of L.garden.stairs) {const [x0, , z0, z1] = s.rect; if (!reach(L.garden.k, x0 - .8, (z0 + z1) / 2)) miss.push(`花园${s.name}底`);}
-  let walk = 0, got = 0; for (let k = 0; k < L.NL; k++) for (let q = 0; q < W * H; q++) if ((R.lv[k][q] & 3) === 1) {walk++; if (seen[k][q]) got++;}
+  const count = v => (v & 3) === 1 && (!DEF.shell.poly || v & 4);   // 斜外壳（中华城）只统计室内格子：外墙外 0.6 米那圈归城市
+  let walk = 0, got = 0; for (let k = 0; k < L.NL; k++) for (let q = 0; q < W * H; q++) if (count(R.lv[k][q])) {walk++; if (seen[k][q]) got++;}
   console.log(`${DEF.name}：${L.NL} 层，店门 ${nd} 个，扶梯 ${L.esc.length} 部，直梯 ${(DEF.lifts || []).length} 组，能站的地方 ${Math.round(walk / 16)} ㎡，走到 ${Math.round(got / 16)} ㎡（${(got / walk * 100).toFixed(1)}%），${((Date.now() - t0) / 1000).toFixed(1)} 秒`);
   if (miss.length) {bad++; console.log('  走不到：' + miss.slice(0, 30).join('；') + (miss.length > 30 ? ` …共 ${miss.length} 处` : ''));}
   // 走不到的能站区域（孤岛）
-  if (got < walk) {const isl = []; for (let k = 0; k < L.NL; k++) {let n = 0, ex = null; for (let q = 0; q < W * H; q++) if ((R.lv[k][q] & 3) === 1 && !seen[k][q]) {n++; if (!ex) ex = [R.x0 + (q % W) * .25, R.z0 + Math.floor(q / W) * .25];} if (n > 16) isl.push(`${DEF.levels[k].n} ${Math.round(n / 16)} ㎡（如 ${ex.map(v => v.toFixed(1)).join(', ')}）`);} if (isl.length) console.log('  孤岛：' + isl.join('；'));}
+  if (got < walk) {const isl = []; for (let k = 0; k < L.NL; k++) {let n = 0, ex = null; for (let q = 0; q < W * H; q++) if (count(R.lv[k][q]) && !seen[k][q]) {n++; if (!ex) ex = [R.x0 + (q % W) * .25, R.z0 + Math.floor(q / W) * .25];} if (n > 16) isl.push(`${DEF.levels[k].n} ${Math.round(n / 16)} ㎡（如 ${ex.map(v => v.toFixed(1)).join(', ')}）`);} if (isl.length) console.log('  孤岛：' + isl.join('；'));}
 }
 process.exit(bad ? 1 : 0);
