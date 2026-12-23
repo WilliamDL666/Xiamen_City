@@ -1,19 +1,19 @@
 {
  "id": "powerlong",
  "src": "lm_powerlong.glb",
- "src_hash": "f1dd7203b64e",
+ "src_hash": "d9cffe91cded",
  "in_cfg": true,
  "prop": false,
- "tris_src": 15424,
- "tris": 15424,
- "tris_lo": 2940,
+ "tris_src": 15516,
+ "tris": 15516,
+ "tris_lo": 2965,
  "scale": 1.0,
  "size": [
   115.6,
   91.88,
   140.0
  ],
- "kb": 1627,
- "kb_lo": 494,
- "time": "2026-12-24 01:06"
+ "kb": 1400,
+ "kb_lo": 456,
+ "time": "2026-12-24 05:02"
 }

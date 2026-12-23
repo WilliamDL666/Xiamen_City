@@ -22,7 +22,7 @@
 #   照样转正、缩放到 h、按 tris 减面（远景版 = 1/4），输出 out/prop_*.glb 给地编按需摆；index.json 里标 prop，tripo_lm.js 不会自动摆
 # 新邮轮航站楼 lm_cruise_new.glb → 配置 id cruise_new（先登记名字，位置等地编的新航站楼方案）
 # 船和车（12-05，文件名 veh_*.glb）：配置表里「类」= 道具、L = 真实长度（米，水平最长边），不给 h；导出后由各模块按需摆（seafun.js、airliner.js、boats.js）
-import bpy, bmesh, json, math, os, sys, hashlib, time
+import bpy, bmesh, json, math, os, re, sys, hashlib, time
 from mathutils import Vector, Matrix
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
@@ -155,6 +155,24 @@ def decimate(ob, target, weld=0.0):
         bpy.ops.object.modifier_apply(modifier=md.name)
         n = tri_count(ob)
     return n
+
+
+def split_far(ob):
+    """把材质名是 zf_ / pf_ / bf_ 开头的面拆成单独一个物体；没有就返回 None"""
+    ids = {i for i, q in enumerate(ob.material_slots) if q.material and re.match(r'[zpb]f_', q.material.name)}
+    if not any(f.material_index in ids for f in ob.data.polygons):
+        return None
+    k = ob.copy(); k.data = ob.data.copy(); bpy.context.scene.collection.objects.link(k)
+    for o, drop in ((ob, True), (k, False)):
+        bm = bmesh.new(); bm.from_mesh(o.data)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if (f.material_index in ids) == drop], context='FACES'); bm.to_mesh(o.data); bm.free()
+    return k
+
+
+def rejoin(ob, k):
+    bpy.ops.object.select_all(action='DESELECT'); k.select_set(True); ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob; bpy.ops.object.join(); ob.select_set(False)
+    return ob
 
 
 # ------------------------------------------------------------------ 材质
@@ -351,7 +369,9 @@ def process(path, items, force, norender):
     matte(ob)
     matte(lo, lo=True)
     prop = cid.startswith('prop_') or bool(it and it.get('类') == '道具')   # 12-04 道具（总策划第三批）：不摆固定位置，导出给地编按需摆；远景版只要高模的 1/4
+    keep = split_far(lo)   # 12-24：盖在商场门洞、橱窗洞口上的远处贴图（zf_/pf_/bf_）不参加减面，不然洞就露出来了
     n2 = decimate(lo, max(300, target // 4) if prop else LO_TRIS, weld=max(dims) * .004)
+    if keep: n2 += tri_count(keep); lo = rejoin(lo, keep)
     for o in (ob, lo):
         bpy.context.view_layer.objects.active = o
         o.select_set(True)
