@@ -10,7 +10,8 @@
 // 坐标：外壳本地（米），原点 = 外壳底面中心，正门朝 +z；P = {x, z, face, y} 是外壳在世界里的位置（和 tripo_lm.js 的 lod 一样）
 // 开关：?oldmalls4 四座全部退回原来的样子（不搭室内）
 import {NAMES, shopName, shopKind, inventName} from './mall_names.js?v=1012';
-import {catOf, vkit, windowBay, closedDoor, wallProp, SHOP2, PAL} from './mall_kit2.js?v=1012';
+import {catOf, vkit, windowBay, closedDoor, wallProp, SHOP2, PAL, SIG_OF} from './mall_kit2.js?v=1012';
+const SIG_LAY = {mk: 1, tb: 2, ea: 0};
 
 const D2R = Math.PI / 180, CELL = .25, R_P = .25;   // 栅格边长；人的半径（墙按这个加厚）
 
@@ -110,6 +111,15 @@ export function layout(D, opt = {}) {
       const c = o.parts[0].poly.reduce((s, q) => [s[0] + q[0], s[1] + q[1]], [0, 0]); o.c = [c[0] / o.parts[0].poly.length, c[1] / o.parts[0].poly.length];}
     L.levels.push(lv);
   }
+  // 通用店内的样子（mall_kit2.js 的 gen）：同层同业态的店按绕中庭的角度排，第 i 家用布局 i%3、配色 (i+i/3)%3，挨着的两家布局、配色都不一样；三家招牌店单独一套
+  for (const lv of L.levels) {const ps = lv.plots.filter(o => o.c && o.kind !== 'svc'); if (!ps.length) continue; const cx = ps.reduce((s, o) => s + o.c[0], 0) / ps.length, cz = ps.reduce((s, o) => s + o.c[1], 0) / ps.length, by = {};
+    for (const o of ps) (by[o.cat] = by[o.cat] || []).push(o);
+    for (const k in by) {const arr = by[k].sort((a, b) => Math.atan2(a.c[1] - cz, a.c[0] - cx) - Math.atan2(b.c[1] - cz, b.c[0] - cx)); let prev = -1, last = -1, n = 0; const used = [0, 0, 0];
+      for (const o of arr) if (SIG_OF[o.name]) used[SIG_LAY[SIG_OF[o.name]]]++;   // 招牌店占的布局先记上，普通店尽量用别的
+      arr.forEach((o, i) => {const sg = SIG_OF[o.name]; if (sg) {o.look = {sig: sg, lay: SIG_LAY[sg], pal: 0}; prev = SIG_LAY[sg]; return;}
+        const nx = arr[i + 1] && SIG_OF[arr[i + 1].name], nl = nx ? SIG_LAY[nx] : -1, st = n % 3;
+        const lay = [st, (st + 1) % 3, (st + 2) % 3].filter(l => l !== prev && l !== nl).sort((a, b) => used[a] - used[b] || (a === last) - (b === last))[0] ?? st;   // 用得最少的布局，且和两边挨着的不同
+        o.look = {lay, pal: (n + Math.floor(n / 3)) % 3}; used[lay]++; prev = last = lay; n++;});}}
   // 外墙段（每层）：外墙内侧多边形的边，门的地方留口（门是外墙上的一段）
   const SP = G.shellPoly;
   for (const lv of L.levels) {lv.shellWalls = [];
@@ -204,7 +214,11 @@ export async function mountMall(ctx, id, P) {
   const B = D.bbox, inBox = (lx, lz, m = 0) => lx > B.x0 - m && lx < B.x1 + m && lz > B.z0 - m && lz < B.z1 + m;
   const inGarden = (lx, lz) => !!L.garden && pip(L.garden.poly, lx, lz);
   // 城市草丛、树丛别长进商场里：给 ground_fill.js / anime_foliage.js 用（外壳占地、下沉花园里返回 true）
-  {const SP = L.G.shellPoly, prev = ctx.mall4Clear; ctx.mall4Clear = (x, z) => {if (prev && prev(x, z)) return true; const [lx, lz] = toL(x, z); return (lx > D.bbox.x0 && lx < D.bbox.x1 && lz > D.bbox.z0 && lz < D.bbox.z1 && pip(SP, lx, lz)) || inGarden(lx, lz);};}
+  {const SP = L.G.shellPoly, prev = ctx.mall4Clear; ctx.mall4Clear = (x, z) => {if (prev && prev(x, z)) return true; const [lx, lz] = toL(x, z); return (lx > D.bbox.x0 && lx < D.bbox.x1 && lz > D.bbox.z0 && lz < D.bbox.z1 && pip(SP, lx, lz)) || inGarden(lx, lz);};
+    // 城市行道树（city.js 的实例化树）也别长在外壳里（磐基松风美妆门口原来站着一棵，树干挡店、树冠穿进隔壁天花）：以后加载的走 noTree，已经种下的缩成 0
+    const inShell = (x, z) => {const [lx, lz] = toL(x, z); return lx > D.bbox.x0 && lx < D.bbox.x1 && lz > D.bbox.z0 && lz < D.bbox.z1 && pip(SP, lx, lz);}, nearShell = (x, z, r = 4.5) => inShell(x, z) || [[r, 0], [-r, 0], [0, r], [0, -r], [r * .7, r * .7], [-r * .7, r * .7], [r * .7, -r * .7], [-r * .7, -r * .7]].some(([a, b]) => inShell(x + a, z + b)), prevT = ctx.noTree; ctx.noTree = (x, z, r) => nearShell(x, z, Math.max(4.5, r || 0)) || !!(prevT && prevT(x, z, r));   // 树冠也别伸进来
+    const m4 = new T.Matrix4(), zero = new T.Matrix4().makeScale(0, 0, 0), p = new T.Vector3();
+    ctx.scene.traverse(o => {if (!o.isInstancedMesh || !o.userData.tree) return; let ch = false; for (let i = 0; i < o.count; i++) {o.getMatrixAt(i, m4); p.setFromMatrixPosition(m4); if (nearShell(p.x, p.z)) {o.setMatrixAt(i, zero); ch = true;}} if (ch) o.instanceMatrix.needsUpdate = true;});}
   (ctx.malls4 = ctx.malls4 || {})[id] = M;
   // ---- 扶梯、台阶（斜面）：在脚印里时按斜面算 ----
   const RAMPS = [...L.esc.map(e => ({e, kind: 'esc'})), ...(L.garden ? L.garden.stairs.map(s => ({s, kind: 'stair'})) : [])];
@@ -260,9 +274,14 @@ export async function mountMall(ctx, id, P) {
   function stepJob() {try {return job.next();} catch (e) {console.error(D.name + '室内搭建出错（' + M.lab + '）', e); job = null; if (!M.built) M.built = M.partial || null; teardown(ctx, M); M.state = 'failed'; M.err = String(e); return {done: true, failed: true};}}
   // 店内互动（mall_act.js 的 makeMallAct）：开着的店各一块「按 E」区域（整家店 + 门外 1.2 米），菜单按业态（mall_menus.js）。
   // spot 是纯数据，人不在里面就空转，所以只挂一次、不跟着搭拆；不传 host（不让它往店里加别的陈列）
-  try {const [{makeMallAct, sharedUI}, {PJ_KIND}] = await Promise.all([import('./mall_act.js?v=1012'), import('./mall_menus.js?v=1012')]); sharedUI(ctx);
-    const spots = []; for (const lv of L.levels) for (const o of lv.plots) if (o.open && o.kind !== 'svc' && o.fronts.length) {const {w, hw, Dd} = shopFrame(o), K = PJ_KIND[o.cat] || ['shop', 'pj_home', '🛍'];
-      spots.push({shop: {id: id + ':' + o.lk, name: o.name, kind: o.cat}, F: {ox: w.mx, oz: w.mz, tx: w.tx, tz: w.tz, nx: -w.nx, nz: -w.nz}, y: LV[o.k], u0: -hw, u1: hw, v0: -1.2, v1: Dd, act: K[0], menu: K[1], icon: K[2], hintSub: o.type});}
+  // 每家店一张自己的菜单（mall_menus.js），最前面一行是动手互动（mall_play.js：试衣间、试背、配镜、调香、刻字、试戴、倒蜡烛、配茶）
+  try {const [{makeMallAct, sharedUI}, {PJ_KIND, shopMenu, goodsOf}, {makePlay, playKind, PLAY_ENTRY}] = await Promise.all([import('./mall_act.js?v=1012'), import('./mall_menus.js?v=1012'), import('./mall_play.js?v=1012')]); sharedUI(ctx);
+    M.play = makePlay(ctx, {toW, Y0});
+    const spots = []; for (const lv of L.levels) for (const o of lv.plots) if (o.open && o.kind !== 'svc' && o.fronts.length) {const {w, hw, Dd} = shopFrame(o), K = PJ_KIND[o.cat] || ['shop', '店里', '🛍'];
+      const goods = goodsOf(o.name), pk = goods && playKind(o), info = {name: o.name, cat: o.cat, key: o.lk, y: LV[o.k], fit: {w, hw, D: Dd}, goods, get room() {return o.fit && o.fit.room;}}; o.goods = goods;
+      const E = pk && PLAY_ENTRY[pk], menu = goods ? shopMenu(o, K[1], E && {n: E.n, sub: E.sub, d: '动手', m: {t: 'play', g: E.g, c: E.c}, act: () => M.play.start(pk, info)}, o.cat === 'drink' ? it => () => M.play.serve(info, it) : null) : null;
+      if (!menu) continue;
+      spots.push({shop: {id: id + ':' + o.lk, name: o.name, kind: o.cat}, F: {ox: w.mx, oz: w.mz, tx: w.tx, tz: w.tz, nx: -w.nx, nz: -w.nz}, y: LV[o.k], u0: -hw, u1: hw, v0: -1.2, v1: Dd, act: K[0], menu, icon: K[2], hintSub: o.type});}
     M.act = makeMallAct(ctx, {id: 'mall4_' + id, name: D.name, toW, toL, Y0, spots}); M.spots = spots.length;} catch (e) {console.warn('mall4 店内互动', e);}
   return M;
 }
@@ -416,7 +435,7 @@ function* build(ctx, M) {
     const {w, hw, Dd, nx, nz} = shopFrame(o);
     {const g = V.geometry(); if (g) put(vcM, g);}   // 门面那些先并进整层
     V.frame(Object.assign({y0: y}, w));
-    const O = {V, w, y0: y, hw, D: Dd, Hc, name: o.name, cat: o.cat, type: o.type, r: rnd, staff: [], guest: [],
+    const O = {V, w, y0: y, hw, D: Dd, Hc, name: o.name, cat: o.cat, type: o.type, r: rnd, staff: [], guest: [], look: o.look, goods: o.goods,
       blk: (u, v, wu, dv) => blkUV(k, u, v, wu, dv),
       neon: (text, u, yy, v, ww) => {const p = V.W(u, yy, v - .03); card(sign.m, p[0], p[1], p[2], nx, nz, ww, ww * 96 / 512, sign.put(text, ''));},
       menu: (i, u, yy, v, ww, hh) => {const p = V.W(u, yy, v); card(PA.m, p[0], p[1], p[2], nx, nz, ww, hh, PA.uv(4 + ((i + 1) % 3)));},
@@ -426,7 +445,7 @@ function* build(ctx, M) {
     {const g = V.geometry(); if (g) {own.geo.push(g); const me = new T.Mesh(g, vcM); me.matrixAutoUpdate = false; me.visible = false; me.name = '店里:' + o.name; root.add(me);
       const [sx, sz] = [w.mx - w.nx * Dd / 2, w.mz - w.nz * Dd / 2]; B.shops.push({me, x: sx, z: sz, y}); M.shopTris = (M.shopTris || 0) + g.attributes.position.count / 3;}}
     // 后排：天花灯带、侧墙护墙板在 SHOP2 里；这里补店里的地面、两侧墙面板（浅色），让门口看进去是满的
-    o.fit = {w, hw, D: Dd, staff: O.staff, guest: O.guest};};
+    o.fit = {w, hw, D: Dd, staff: O.staff, guest: O.guest, room: O.room, mirror: O.mirror};};
   // 公共区长墙：每 8.5 米看一处，离墙 0.8～3.6 米都是走道、离门和扶梯口 3.5 米以外，才摆东西（轮流：灯箱、长椅花槽、导览屏、灯箱、绿植）
   const KINDS = ['light', 'bench', 'panel', 'kiosk', 'light', 'plant', 'panel'];
   function* dressWalls(lv, y, yUp) {M.lab = '公共区摆设'; const k = lv.k, R = L.raster, walk = (x, z) => {const a = R.at(k, x, z); return (a & 1) && !(a & 2) && lv.public.some(p => pip(p.poly, x, z));};
@@ -438,13 +457,15 @@ function* build(ctx, M) {
       if (l && Math.hypot(l[1][0] - s[0][0], l[1][1] - s[0][1]) < .05) {const a1 = Math.atan2(l[1][1] - l[0][1], l[1][0] - l[0][0]), a2 = Math.atan2(s[1][1] - s[0][1], s[1][0] - s[0][0]); let da = Math.abs(a1 - a2); if (da > Math.PI) da = 2 * Math.PI - da;
         if (da < .21 && Math.hypot(s[1][0] - l[0][0], s[1][1] - l[0][1]) < 12) {segs2[segs2.length - 1] = [l[0], s[1]]; continue;}}
       segs2.push(s);}
-    let n = k * 2, placed = 0, segN = 0;
+    let n = k * 2, placed = 0, segN = 0; const fronts = lv.plots.flatMap(o => o.fronts);
     for (const s of segs2) {const dx = s[1][0] - s[0][0], dz = s[1][1] - s[0][1], len = Math.hypot(dx, dz); if (len < 3.5) continue; const tx = dx / len, tz = dz / len;
       for (const t of len < 8 ? [len / 2] : Array.from({length: Math.floor((len - 6) / 6) + 1}, (_, i) => 3 + i * 6)) {const px = s[0][0] + tx * t, pz = s[0][1] + tz * t;
         for (const sg of [1, -1]) {const nx = -tz * sg, nz = tx * sg, at = (d, l = 0) => walk(px + nx * d + tx * l, pz + nz * d + tz * l);
           if (!at(.8)) continue; if (keep.some(([x, z]) => Math.hypot(x - px, z - pz) < 2.6)) break;
           let kind = KINDS[n % KINDS.length]; const roomy = [.8, 1.6, 2.4, 3.6].every(d => at(d)) && [-2.8, 2.8].every(l => at(.8, l) && at(1.6, l));
-          if ((kind === 'bench' || kind === 'plant' || kind === 'kiosk') && !roomy) kind = 'light'; if ((kind === 'light' || kind === 'panel') && ![-1.4, 1.4].every(l => at(.8, l))) break;
+          if ((kind === 'bench' || kind === 'plant' || kind === 'kiosk') && !roomy) kind = 'light';
+          // 树、花槽、小亭子高，别站在店门面前 2.4 米内（挡招牌）：这一处跳过，留给下一处
+          if ((kind === 'bench' || kind === 'plant' || kind === 'kiosk') && fronts.some(([fa, fb]) => segD2(px + nx * 1.2, pz + nz * 1.2, fa, fb) < 2.4 * 2.4)) continue; if ((kind === 'light' || kind === 'panel') && ![-1.4, 1.4].every(l => at(.8, l))) break;
           const f = {x: px + nx * .16, z: pz + nz * .16, nx, nz}, res = wallProp(V, kind, f, y, rnd); n++; placed++;
           for (const g of res.glow || []) {const p = V.W(g[0], g[1] + g[3] / 2, g[4]); card(PA.m, p[0], p[1], p[2], nx, nz, g[2], g[3], PA.uv(1 + ((n + (g[0] > 0)) % 3)));}
           if (res.screen) {const [u, yy, v, w, h] = res.screen, p = V.W(u, yy, v); card(PA.m, p[0], p[1], p[2], nx, nz, w, h, PA.uv(0));}
@@ -536,7 +557,7 @@ function* build(ctx, M) {
         const g = new T.PlaneGeometry(w, h); const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) ? uv[2] : uv[0], u.getY(i) ? uv[3] : uv[1]);
         g.rotateY(Math.atan2(nx, nz)); g.translate(d.x + nx * .1, cy, d.z + nz * .1); put(sign.m, g);}
       // 做完的店：店里（mall_kit2.js 的 SHOP2）
-      if (o.open && o.doors.length) {const fn = SHOP2[(o.shop && {watch: 'watch', heytea: 'tea', coach: 'bag'}[o.shop.key]) || (o.cat === 'bag' ? 'bag' : o.cat === 'drink' ? 'tea' : 'gen')]; if (fn) {M.lab = '铺位 ' + o.lk + ' 门面'; yield; V.lod = 16; yield* fitOut(o, fn, y, yUp - y, lv.k); V.lod = 8; yield;}}
+      if (o.open && o.doors.length) {const fn = SHOP2[(o.shop && {watch: 'watch', heytea: 'tea', coach: 'bag'}[o.shop.key]) || (o.cat === 'drink' ? 'tea' : 'gen')]; if (fn) {M.lab = '铺位 ' + o.lk + ' 门面'; yield; V.lod = 16; yield* fitOut(o, fn, y, yUp - y, lv.k); V.lod = 8; yield;}}
       {const g = V.geometry(); if (g) put(vcM, g); const gb = VB.geometry(); if (gb) put(beamM, gb);}
       yield;
     }
