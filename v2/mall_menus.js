@@ -15,6 +15,12 @@ const bust = (n, p, d, id, k, c, gem) => G(n, p, d, id, {t: 'bust', k, c, gem});
 const btl = (n, p, d, id, k, c, cap) => G(n, p, d, id, {t: 'bottle', k, c, cap});
 const gl = (n, p, k, c, wk) => W(n, p, {glasses: wk}, {t: 'glasses', k, c});
 const glG = (n, p, d, id, k, c) => G(n, p, d, id, {t: 'glasses', k, c});
+// 吃喝（当场端上来，mall_play.js 的 serve 照 m 画）：dish = 端上来的样子 cake 甜品 / bread 面包 / drink 饮料 / meal 正餐
+const E = (n, p, st, id, m, dish) => ({n, p, st, dish, kind: 'food', id: 'pj_' + id, m});
+const ck = (n, p, id, k, c, top) => E(n, p, 8, id, {t: 'cake', k, c, top}, 'cake'), br = (n, p, id, k) => E(n, p, 10, id, {t: 'bread', k}, 'bread');
+const dr = (n, p, id, k, c) => E(n, p, 8, id, {t: 'drink', k, c}, 'drink'), ds = (n, p, id, k, c, top) => E(n, p, 25, id, {t: 'dish', k, c, top}, 'meal');
+const fl = (n, p, d, id, k, c) => G(n, p, d, id, {t: 'flower', k, c}), bk = (n, p, d, id, k, c) => G(n, p, d, id, {t: 'books', k, c});
+const nt = (n, p, d, id, k, c) => G(n, p, d, id, {t: 'note', k, c}), gr = (n, p, d, id, k, c) => G(n, p, d, id, {t: 'groc', k, c});
 
 // 店名 → 六样商品（每家都不重样）
 export const PJ_SHOPS = {
@@ -72,9 +78,126 @@ export const PJ_SHOPS = {
   // ---------- 茶饮 ----------
   '喜茶': [T('芝芝金凤波波茶', 23, 10, 'tea_cheese', {t: 'cup', c: '#d58e43'}), T('多肉葡萄', 29, 12, 'tea_grape', {t: 'cup', c: '#a05bb7'}), T('烤黑糖波波牛乳', 19, 12, 'tea_boba', {t: 'cup', c: '#8a5a3a'}),
     T('满杯红柚特调', 25, 10, 'tea_grapefruit', {t: 'cup', c: '#e8684a'}), T('清爽青柠果茶', 13, 8, 'tea_lime', {t: 'cup', c: '#8ec952'}), T('芝芝莓莓', 27, 11, 'tea_berry', {t: 'cup', c: '#ec8594'})],
+  // ======== B1（生图建模 12-23）：甜品烘焙、咖啡果汁茶、餐厅、花艺、书和文具、超市、下沉花园露营烧烤 ========
+  // 吃喝的 m：cake {k 0 两层蛋糕 1 切块 2 杯子蛋糕 3 马卡龙塔, c 蛋糕体, top 奶油}、bread {k 0 圆面包 1 法棍 2 可颂 3 吐司}、drink {k 0 带盖杯 1 玻璃瓶 2 马克杯 3 水果杯 4 玻璃杯冰饮, c}、
+  //   dish {k 0 一盘 1 汤面 2 盖饭 3 串, c 主料, top 浇头}；端上桌的画法（mall_menus.js 的 foodArt）和菜单图标是同一幅
+  '澜庭甜品': [ck('草莓奶油两层蛋糕', 268, 'lt_berry', 0, '#fff3e0', '#ffffff'), ck('提拉米苏（切块）', 42, 'lt_tira', 1, '#8a5a3a', '#f4e6d0'), ck('抹茶千层（切块）', 38, 'lt_matcha', 1, '#c9e2c4', '#f4f1ea'),
+    ck('伯爵茶杯子蛋糕', 22, 'lt_cup', 2, '#e8c4a0', '#f6d6dc'), ck('玫瑰马卡龙塔', 128, 'lt_mac', 3, '#f6c6d2', '#ffffff'), dr('热可可', 28, 'lt_cocoa', 2, '#6b3a24')],
+  '万石饼屋': [br('老面红豆包', 9, 'ws_bun', 0), br('黄油可颂', 14, 'ws_cro', 2), br('全麦法棍', 18, 'ws_bag', 1), br('北海道吐司', 26, 'ws_toast', 3),
+    ck('肉松小贝（切块）', 12, 'ws_rs', 1, '#f6d06a', '#e8c890'), dr('鲜牛奶', 12, 'ws_milk', 1, '#f8f6f0')],
+  '龙眼烘焙': [br('龙眼干欧包', 22, 'ly_ou', 0), br('桂圆核桃吐司', 28, 'ly_toast', 3), br('海盐可颂', 15, 'ly_cro', 2), ck('龙眼芝士挞（切块）', 26, 'ly_tart', 1, '#f2d24a', '#fff3d6'),
+    ck('桂圆红枣杯子蛋糕', 16, 'ly_cup', 2, '#a8683a', '#f4e6d0'), dr('桂圆红枣茶', 16, 'ly_tea', 4, '#a8502a')],
+  '梧桐甜品': [ck('芒果班戟（切块）', 32, 'wt_mango', 1, '#ffd24a', '#ffffff'), ck('杨枝甘露蛋糕', 228, 'wt_yz', 0, '#ffe0a0', '#ffb347'), ck('椰子冻杯子蛋糕', 20, 'wt_coco', 2, '#f4f1ea', '#ffffff'),
+    ck('彩虹马卡龙塔', 118, 'wt_mac', 3, '#a8d0f0', '#ffffff'), ck('黑森林（切块）', 36, 'wt_bf', 1, '#3a1e14', '#f4f1ea'), dr('杨枝甘露', 26, 'wt_drink', 3, '#ffb347')],
+  '桃溪饼屋': [br('奶酥菠萝包', 10, 'tx_bun', 0), br('蒜香法棍', 16, 'tx_bag', 1), br('巧克力可颂', 16, 'tx_cro', 2), br('蜂蜜厚切吐司', 24, 'tx_toast', 3),
+    ck('蜜桃乳酪（切块）', 30, 'tx_peach', 1, '#f8c4a8', '#fff3e0'), dr('冰美式', 18, 'tx_cof', 4, '#3a2418')],
+  '潮汐甜品': [ck('海盐芝士两层蛋糕', 238, 'cx_cake', 0, '#cfe6ee', '#ffffff'), ck('蓝莓芝士（切块）', 34, 'cx_blue', 1, '#7a6ab8', '#f4f1ea'), ck('海盐焦糖杯子蛋糕', 22, 'cx_cup', 2, '#d9a66a', '#cfe6ee'),
+    ck('薄荷马卡龙塔', 108, 'cx_mac', 3, '#9fd8c0', '#ffffff'), ck('椰奶冻（切块）', 24, 'cx_coco', 1, '#f8f6f0', '#cfe6ee'), dr('海盐柠檬水', 16, 'cx_lemon', 4, '#e8f0a0')],
+  '山海咖啡': [dr('鲜果美式（橙）', 26, 'sh_orange', 4, '#e8843a'), dr('生椰拿铁', 28, 'sh_coco', 0, '#e8d8c0'), dr('澳白', 26, 'sh_flat', 2, '#c89a6a'),
+    dr('冰滴咖啡', 32, 'sh_drip', 4, '#3a2418'), dr('百香果气泡美式', 28, 'sh_pf', 3, '#f2b134'), ck('咖啡核桃（切块）', 26, 'sh_cake', 1, '#8a5a3a', '#f4e6d0')],
+  'Juicy Supply': [dr('鲜榨橙汁', 22, 'js_orange', 1, '#ff9a2a'), dr('西瓜椰子水', 24, 'js_melon', 1, '#f2687a'), dr('羽衣甘蓝苹果汁', 28, 'js_green', 1, '#7cc242'),
+    dr('芒果奶昔', 26, 'js_mango', 3, '#ffd24a'), dr('莓果酸奶杯', 28, 'js_berry', 3, '#c84a7a'), dr('胡萝卜姜汁', 22, 'js_carrot', 4, '#f07a2a')],
+  'BASAO': [dr('冷泡单丛（瓶）', 32, 'bs_dc', 1, '#c89a5a'), dr('冷泡白茶（瓶）', 32, 'bs_white', 1, '#e8d890'), dr('茉莉气泡茶', 26, 'bs_jasmine', 4, '#f0ecb0'),
+    dr('热岩茶（杯）', 28, 'bs_rock', 2, '#8a4a2a'), dr('柚子冷泡乌龙', 28, 'bs_yuzu', 4, '#f2c64a'), ck('茶香磅蛋糕（切块）', 22, 'bs_cake', 1, '#d9b870', '#f4f1ea')],
+  '茶理宜世': [dr('桂花乌龙鲜奶茶', 22, 'cl_osm', 0, '#d9a060'), dr('山茶花鲜奶茶', 22, 'cl_cam', 0, '#e8c8b0'), dr('伯牙绝弦', 19, 'cl_by', 0, '#c88a4a'),
+    dr('声声乌龙', 21, 'cl_ss', 3, '#e8b46a'), dr('柠檬绿妍', 16, 'cl_lemon', 4, '#d8e070'), dr('热红茶拿铁', 20, 'cl_hot', 2, '#a86a40')],
+  '云间茶饮': [dr('云雾绿茶（热）', 18, 'yj_green', 2, '#b8c870'), dr('白桃乌龙', 24, 'yj_peach', 3, '#f8c4a8'), dr('芋泥波波', 22, 'yj_taro', 0, '#b8a0d8'),
+    dr('黑糖珍珠鲜奶', 20, 'yj_brown', 0, '#8a5a3a'), dr('青提茉莉', 24, 'yj_grape', 3, '#a8d070'), dr('冻柠茶', 16, 'yj_lemon', 4, '#d8a040')],
+  '燕尾咖啡': [dr('燕尾拿铁', 26, 'yw_latte', 2, '#c89a6a'), dr('冰燕麦拿铁', 28, 'yw_oat', 4, '#d9c0a0'), dr('手冲耶加雪菲', 38, 'yw_pour', 2, '#5a2a18'),
+    dr('脏脏咖啡', 30, 'yw_dirty', 4, '#4a2a1a'), br('杏仁可颂', 18, 'yw_cro', 2), ck('巴斯克芝士（切块）', 32, 'yw_basque', 1, '#6b3a24', '#f6d06a')],
+  'TIMS 咖啡': [dr('经典拿铁', 22, 'tm_latte', 2, '#c89a6a'), dr('冰摇美式', 20, 'tm_ice', 4, '#3a2418'), dr('枫糖燕麦拿铁', 26, 'tm_maple', 0, '#d9a66a'),
+    dr('抹茶拿铁', 24, 'tm_matcha', 0, '#9ac070'), br('贝果（芝麻）', 16, 'tm_bagel', 2), ck('甜甜圈杯子蛋糕', 14, 'tm_donut', 2, '#e8a060', '#f6c6d2')],
+  '柚子餐室': [ds('柚子鸡排饭', 42, 'yz_chicken', 2, '#f3d0a0', '#e8a040'), ds('番茄牛腩饭', 48, 'yz_beef', 2, '#c84a3a', '#8a3a2a'), ds('奶油蘑菇意面', 46, 'yz_pasta', 0, '#f4e6c0', '#a8865a'),
+    ds('照烧三文鱼', 58, 'yz_salmon', 0, '#f08a5a', '#6b3a24'), ds('柚香凯撒沙拉', 36, 'yz_salad', 0, '#8ac06a', '#f4f1ea'), dr('柚子蜂蜜茶', 18, 'yz_tea', 4, '#f2c64a')],
+  '行舟小馆': [ds('沙茶面', 28, 'xz_sacha', 1, '#c8643c', '#e8c46a'), ds('海蛎煎', 38, 'xz_oyster', 0, '#e8d0a0', '#8ac06a'), ds('姜母鸭饭', 52, 'xz_duck', 2, '#8a4a2a', '#c98d5e'),
+    ds('土笋冻（一盘）', 26, 'xz_jelly', 0, '#d8d0c0', '#c8643c'), ds('烤五香卷（串）', 22, 'xz_roll', 3, '#c98d5e', '#a8683a'), dr('四果汤', 16, 'xz_soup', 3, '#f4efe6')],
+  '雪松面馆': [ds('红烧牛肉面', 38, 'xs_beef', 1, '#b5482d', '#8a3a2a'), ds('葱油拌面', 22, 'xs_scallion', 1, '#e8c890', '#4a8a3a'), ds('番茄鸡蛋面', 26, 'xs_tomato', 1, '#e8643c', '#f6d06a'),
+    ds('酸菜鱼面', 36, 'xs_fish', 1, '#f2e8a0', '#f4f1ea'), ds('卤肉饭', 24, 'xs_lu', 2, '#8a4a2a', '#f2d24a'), dr('酸梅汤', 10, 'xs_plum', 4, '#7a2a2a')],
+  '云裳花艺': [fl('粉玫瑰一束', 199, '十一枝 · 牛皮纸包', 'ys_rose', 0, '#f4a0b4'), fl('白郁金香', 168, '九枝', 'ys_tulip', 1, '#ffffff'), fl('洋桔梗手捧', 158, '奶白紫边', 'ys_lisi', 0, '#d8c0e8'),
+    fl('尤加利枝', 68, '一把', 'ys_euc', 2, '#9ab8a0'), fl('多肉小盆', 39, '陶盆', 'ys_succ', 3, '#8ab07a'), G('玻璃花瓶', 88, '直筒', 'ys_vase', {t: 'vase', k: 0, c: '#d8e6ec'})],
+  '檐下花艺': [fl('向日葵一束', 129, '五枝', 'yx_sun', 0, '#f6d06a'), fl('黄郁金香', 158, '九枝', 'yx_tulip', 1, '#f2c64a'), fl('龙眼枝干花', 78, '一把', 'yx_dry', 2, '#c98d5e'),
+    fl('三角梅一盆', 88, '闽南人家门口的那种', 'yx_bgv', 3, '#d8407a'), fl('橙色非洲菊', 99, '十枝', 'yx_gerb', 0, '#ff8a5a'), G('陶土花器', 128, '粗陶', 'yx_pot', {t: 'vase', k: 1, c: '#c98d5e'})],
+  '枫林花房': [fl('红枫枝', 98, '两枝', 'fl_maple', 2, '#c8402a'), fl('紫色绣球', 148, '三朵', 'fl_hyd', 0, '#a890d8'), fl('香槟玫瑰', 219, '十一枝', 'fl_rose', 0, '#f4d8b8'),
+    fl('白色铃兰', 168, '一小束', 'fl_lily', 1, '#f8f8f0'), fl('文竹小盆', 45, '瓷盆', 'fl_fern', 3, '#6f9a5a'), G('细颈花瓶', 98, '雾灰', 'fl_vase', {t: 'vase', k: 2, c: '#9aa0a8'})],
+  '晴川文具': [nt('方格手账本', 45, 'A5 · 布面', 'qc_note', 0, '#c8643c'), nt('针管笔六支', 58, '0.05～0.8', 'qc_pen', 1, '#2a2b2f'), nt('木头印章（帆船）', 32, '配印泥', 'qc_stamp', 2, '#c98d5e'),
+    nt('和纸胶带三卷', 36, '海浪、花、格子', 'qc_tape', 3, '#9fc8e0'), nt('牛皮纸信封', 18, '十个', 'qc_env', 4, '#c9a37a'), bk('城市速写本', 39, '空白内页', 'qc_sketch', 3, '#2f4a6b')],
+  '初雪书房': [bk('厦门老街散步', 68, '城市随笔', 'cx_walk', 0, '#8c2f2f'), bk('海边的植物图鉴', 88, '彩色手绘', 'cx_plant', 1, '#3c6b4a'), bk('闽南小吃手记', 58, '一本菜谱', 'cx_food', 3, '#c8643c'),
+    bk('给孩子的星空书', 49, '立体书', 'cx_star', 2, '#2f4a6b'), bk('诗集（布面精装）', 72, '', 'cx_poem', 3, '#e8e1d2'), nt('藏书票一套', 28, '六张', 'cx_plate', 4, '#d9b26a')],
+  '闲庭香氛': [btl('庭院白茶香薰', 280, '200 毫升 · 藤条', 'xt_reed', 1, '#e8e4d0', '#2a2b2f'), btl('桂花淡香水', 680, '50 毫升', 'xt_osm', 3, '#f6d06a', '#d8b26a'), btl('雪松护手霜', 120, '50 毫升', 'xt_hand', 0, '#d9b8a0', '#e8ecf0'),
+    G('香薰蜡烛（檀木）', 198, '玻璃罐', 'xt_candle', {t: 'candle', k: 0, c: '#d9b8a0'}), btl('枕边喷雾', 160, '薰衣草', 'xt_spray', 0, '#c8b8e0', '#e8ecf0'), btl('茶香身体乳', 220, '250 毫升', 'xt_body', 1, '#c9d6b0', '#d8b26a')],
+  '月白美妆': [btl('月白粉底液', 320, '自然色', 'yb_found', 0, '#f2dcc8', '#2a2b2f'), btl('珠光腮红', 220, '蜜桃色', 'yb_blush', 2, '#f4b0a8', '#d8b26a'), btl('唇膏三支装', 360, '豆沙、枫叶、正红', 'yb_lip', 4, '#c8102e', '#2a2b2f'),
+    btl('卸妆油', 180, '200 毫升', 'yb_oil', 3, '#f6e6a0', '#e8ecf0'), btl('眉笔', 90, '灰棕', 'yb_brow', 3, '#8a6a48', '#2a2b2f'), btl('定妆喷雾', 150, '100 毫升', 'yb_set', 0, '#e8f0f4', '#e8ecf0')],
+  '水岸香氛': [btl('海岸淡香水', 760, '海盐、无花果', 'sa_edt', 3, '#cfe6ee', '#d8b26a'), btl('雨后香薰', 260, '藤条', 'sa_reed', 1, '#c8e0d0', '#2a2b2f'), G('浮木香薰蜡烛', 220, '铁盒', 'sa_candle', {t: 'candle', k: 3, c: '#9aa8a0'}),
+    btl('海藻沐浴露', 140, '400 毫升', 'sa_wash', 0, '#8ab8b0', '#e8ecf0'), btl('车载香片', 80, '两片', 'sa_car', 2, '#d8e6ec', '#2a2b2f'), btl('晨雾身体喷雾', 180, '', 'sa_mist', 0, '#e8eef4', '#d8b26a')],
+  '芒果眼镜': [gl('琥珀色圆框（配好度数）', 520, 0, '#c98d3a', 'frame'), gl('芒果黄墨镜', 680, 3, '#f2b134', 'sun'), glG('细金属框', 760, '钛 · 超轻', 'mg_ti', 2, '#d8b26a'),
+    gl('黑框猫眼（配好度数）', 620, 2, '#2a2b2f', 'frame'), glG('防蓝光平光镜', 280, '看手机不累', 'mg_blue', 1, '#8a9aa8'), glG('儿童运动镜', 360, '硅胶鼻托', 'mg_kid', 1, '#4da6ff')],
+  '海盐视界': [gl('雾蓝方框（配好度数）', 580, 1, '#7a9ab8', 'frame'), gl('偏光墨镜（海钓）', 980, 3, '#2a3a4a', 'sun'), glG('透明 TR 框', 420, '韧、轻', 'hy_tr', 0, '#e8ecf0'),
+    gl('玳瑁圆框（配好度数）', 640, 0, '#8a5a3a', 'frame'), glG('泳镜（近视度数）', 260, '防雾', 'hy_swim', 3, '#4a8ab8'), glG('老花镜（折叠）', 220, '带小盒', 'hy_read', 1, '#c9a35a')],
+  '精品超市': [gr('一盒芒果', 39, '四个 · 熟了', 'mk_mango', 0, '#ffb030'), gr('鲜牛奶 950 毫升', 22, '冷藏', 'mk_milk', 1, '#f8f8f4'), gr('海苔脆片', 16, '原味', 'mk_nori', 2, '#2f4a3a'),
+    gr('一把青菜', 6, '上海青', 'mk_veg', 3, '#5a9a48'), gr('矿泉水六瓶', 15, '550 毫升', 'mk_water', 4, '#9fd8ff'), gr('一袋花生酥', 18, '闽南特产', 'mk_peanut', 2, '#e8c46a')],
+  '下沉花园露营烧烤': [ds('烤羊肉串（五串）', 30, 'bbq_lamb', 3, '#a8502a', '#c98d5e'), ds('烤鱿鱼（一串）', 18, 'bbq_squid', 3, '#f4e6c0', '#c8643c'), ds('烤玉米', 10, 'bbq_corn', 3, '#f2d24a', '#c98d5e'),
+    ds('烤鸡翅（两只）', 16, 'bbq_wing', 3, '#c98d3a', '#8a4a2a'), ds('锡纸金针菇', 12, 'bbq_mush', 0, '#f4e6c0', '#c0c4c8'), dr('冰镇汽水', 6, 'bbq_soda', 1, '#e8f4ff')],
 };
 
 // ---------- 菜单图标：按商品的样子画（96 像素，扁平画法，和店里摆的颜色一致） ----------
+// ---------- B1 的吃喝和杂货：96×96 里画一样东西。菜单图标、端上桌的那一幅（mall_play.js serve 放大三倍）都用它 ----------
+export function foodArt(g, m) {const c = m.c || '#c98d5e', top = m.top || '#ffffff', k = m.k || 0;
+  g.lineJoin = g.lineCap = 'round'; const R = (x, y, w, h, r, f) => {g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = f; g.fill();}, C = (x, y, r, f, sy = 1) => {g.beginPath(); g.ellipse(x, y, r, r * sy, 0, 0, 7); g.fillStyle = f; g.fill();};
+  const poly = (pts, f) => {g.beginPath(); g.moveTo(...pts[0]); for (const p of pts.slice(1)) g.lineTo(...p); g.closePath(); g.fillStyle = f; g.fill();}, ln = (pts, w, s) => {g.beginPath(); g.moveTo(...pts[0]); for (const p of pts.slice(1)) g.lineTo(...p); g.lineWidth = w; g.strokeStyle = s; g.stroke();};
+  const plate = (y = 78, w = 40) => {C(48, y, w, '#e8e4dc', .28); C(48, y - 2, w - 6, '#f8f6f2', .24);};
+  if (m.t === 'cake') {plate(84, 38);
+    if (k === 0) {R(20, 50, 56, 32, 4, c); R(20, 50, 56, 7, 3, top); R(28, 26, 40, 26, 4, c); R(28, 26, 40, 7, 3, top); for (let i = 0; i < 5; i++) C(32 + i * 8, 25, 3.4, '#c8102e'); C(48, 16, 5, '#c8102e'); ln([[48, 12], [50, 6]], 2, '#4a7a3a');}
+    else if (k === 1) {poly([[16, 76], [80, 64], [80, 44], [16, 54]], c); poly([[16, 54], [80, 44], [60, 36], [16, 46]], top); poly([[16, 66], [80, 56], [80, 58], [16, 68]], top); C(52, 40, 5, '#c8102e'); poly([[16, 46], [16, 76], [10, 72], [10, 44]], shade(c, -.15));}
+    else if (k === 2) {for (const x of [30, 66]) {poly([[x - 14, 56], [x + 14, 56], [x + 10, 82], [x - 10, 82]], '#e8c4a0'); for (let i = 0; i < 4; i++) ln([[x - 9 + i * 6, 58], [x - 7 + i * 5, 80]], 1.5, 'rgba(0,0,0,.15)');
+      C(x, 50, 16, top, .6); C(x, 42, 11, top, .7); C(x, 34, 6, top); C(x, 28, 3.5, '#c8102e');} C(48, 62, 0, c);}
+    else for (let i = 0; i < 5; i++) {const w = 30 - i * 5, y = 80 - i * 14; R(48 - w, y - 8, w * 2, 8, 4, c); R(48 - w + 2, y - 11, w * 2 - 4, 4, 2, top); R(48 - w, y - 15, w * 2, 6, 3, shade(c, .2));}}
+  else if (m.t === 'bread') {R(12, 72, 72, 10, 4, '#b07a4a'); const cs = ['#c98d5e', '#d9a66a', '#a8683a'];
+    if (k === 0) for (let i = 0; i < 3; i++) {C(26 + i * 22, 62, 13, cs[i % 3], .8); ln([[20 + i * 22, 58], [32 + i * 22, 56]], 2, 'rgba(255,240,210,.7)');}
+    else if (k === 1) for (let i = 0; i < 2; i++) {g.save(); g.translate(48, 52 + i * 12); g.rotate(-.35); R(-38, -7, 76, 14, 7, cs[i]); for (let j = 0; j < 4; j++) ln([[-24 + j * 16, -4], [-16 + j * 16, 4]], 2.5, '#f4e0b0'); g.restore();}
+    else if (k === 2) {for (let i = 0; i < 5; i++) {const t = (i - 2) / 2; C(48 + t * 26, 58 - Math.abs(t) * 2, 12 - Math.abs(t) * 3, i % 2 ? cs[0] : cs[1], .9);} ln([[30, 52], [66, 52]], 1.5, 'rgba(255,240,210,.6)');}
+    else {R(22, 44, 52, 30, 4, '#e8c890'); C(48, 44, 26, '#c98d5e', .5); R(26, 48, 44, 4, 2, 'rgba(255,255,255,.3)');}}
+  else if (m.t === 'drink') {
+    if (k === 0) {poly([[28, 24], [68, 24], [62, 88], [34, 88]], '#f4f2ec'); poly([[29, 36], [67, 36], [63, 86], [33, 86]], c); R(24, 18, 48, 8, 3, '#f4f2ec'); ln([[52, 18], [58, 2]], 4, '#2a2b2f'); R(36, 54, 24, 14, 2, 'rgba(255,255,255,.75)');}
+    else if (k === 1) {R(34, 30, 28, 58, 7, c); R(40, 16, 16, 16, 3, c); R(39, 8, 18, 9, 2, '#2a2b2f'); R(34, 30, 28, 58, 7, 'rgba(255,255,255,.18)'); R(36, 50, 24, 20, 2, '#f8f6f0'); ln([[40, 34], [40, 82]], 3, 'rgba(255,255,255,.5)');}
+    else if (k === 2) {R(20, 34, 48, 48, 8, '#f8f6f2'); g.lineWidth = 6; g.strokeStyle = '#f8f6f2'; g.beginPath(); g.arc(70, 56, 12, -1.3, 1.3); g.stroke(); C(44, 36, 22, c, .3); C(44, 36, 9, '#f8f0e0', .28); C(44, 36, 4, c, .3);
+      C(44, 86, 34, '#e8e4dc', .14); for (let i = 0; i < 3; i++) ln([[34 + i * 10, 22], [37 + i * 10, 12], [34 + i * 10, 4]], 2, 'rgba(160,160,160,.5)');}
+    else if (k === 3) {poly([[24, 30], [72, 30], [64, 88], [32, 88]], 'rgba(220,235,240,.6)'); poly([[26, 40], [70, 40], [64, 86], [32, 86]], c); for (let i = 0; i < 6; i++) C(34 + (i % 3) * 14, 50 + Math.floor(i / 3) * 18, 5, shade(c, .4)); C(66, 30, 12, '#ffe14d'); C(66, 30, 8, '#fff6a0'); ln([[44, 30], [52, 6]], 4, '#2a9a5a');}
+    else {poly([[26, 22], [70, 22], [66, 88], [30, 88]], 'rgba(220,235,240,.55)'); poly([[28, 34], [68, 34], [65, 86], [31, 86]], c); for (let i = 0; i < 4; i++) R(32 + (i % 2) * 16, 38 + Math.floor(i / 2) * 16, 13, 13, 3, 'rgba(255,255,255,.55)'); ln([[50, 22], [58, 4]], 4, '#f4f2ec');}}
+  else if (m.t === 'dish') {
+    if (k === 0) {plate(66, 42); C(48, 58, 24, c, .5); C(42, 54, 9, top, .5); C(56, 56, 7, top, .5); for (let i = 0; i < 4; i++) C(30 + i * 12, 64 - (i % 2) * 4, 3, '#4a8a3a');}
+    else if (k === 1) {poly([[12, 46], [84, 46], [70, 82], [26, 82]], '#f4f1ea'); R(12, 44, 72, 6, 3, '#c8643c'); C(48, 46, 34, '#f2d8a0', .22); for (let i = 0; i < 7; i++) ln([[22 + i * 8, 44], [26 + i * 8, 48]], 2, '#e8c070');
+      C(48, 44, 30, c, .16); C(36, 42, 7, top, .5); C(58, 42, 6, top, .5); for (let i = 0; i < 6; i++) C(30 + i * 7, 46 - (i % 2) * 3, 2, '#4a9a3a'); ln([[56, 40], [86, 8]], 3, '#8a5a3a'); ln([[62, 42], [90, 14]], 3, '#8a5a3a');}
+    else if (k === 2) {poly([[14, 50], [82, 50], [70, 84], [26, 84]], '#f4f1ea'); R(14, 48, 68, 5, 2, '#2f4a6b'); C(48, 50, 33, '#fbf8f0', .25); for (let i = 0; i < 12; i++) C(22 + (i % 6) * 10, 48 + Math.floor(i / 6) * 4, 3, '#ffffff');
+      C(48, 46, 22, c, .3); C(40, 42, 8, top, .4); C(60, 46, 5, '#4a8a3a', .6);}
+    else {R(10, 70, 76, 10, 4, '#e8e4dc'); for (let i = 0; i < 3; i++) {const x = 26 + i * 22; ln([[x - 10, 76], [x + 10, 12]], 3, '#c9a35a'); for (let j = 0; j < 3; j++) C(x - 4 + j * 4.5, 56 - j * 14, 7, j === 1 ? top : c, .85);}}}
+  else if (m.t === 'flower') {const leaf = '#4a8a3a';
+    if (k === 3) {poly([[30, 62], [66, 62], [60, 88], [36, 88]], '#c98d5e'); for (let i = 0; i < 7; i++) {const a = -1.4 + i * .47; poly([[48, 62], [48 + Math.cos(a - .2) * 26, 62 - Math.abs(Math.sin(a)) * 30 - 6], [48 + Math.cos(a + .2) * 24, 62 - Math.abs(Math.sin(a)) * 26]], i % 2 ? c : shade(c, .2));}}
+    else {poly([[30, 52], [66, 52], [56, 90], [40, 90]], k === 0 ? '#c9a37a' : '#e8e4dc'); for (let i = 0; i < 5; i++) ln([[48, 76], [26 + i * 11, k === 2 ? 10 + (i % 2) * 8 : 32]], 2.5, leaf);
+      for (let i = 0; i < 5; i++) {const x = 26 + i * 11;
+        if (k === 0) {C(x, 30 - (i % 2) * 6, 10, c); C(x, 30 - (i % 2) * 6, 5, shade(c, -.15));}
+        else if (k === 1) poly([[x - 7, 34], [x - 7, 22], [x - 3, 26], [x, 18], [x + 3, 26], [x + 7, 22], [x + 7, 34]], c);
+        else for (let j = 0; j < 4; j++) C(x + (j % 2) * 4 - 2, 12 + (i % 2) * 8 + j * 9, 4.5, c);}
+      poly([[30, 52], [48, 66], [66, 52], [60, 60], [48, 72], [36, 60]], k === 0 ? '#a8865a' : '#d8d2c8');}}
+  else if (m.t === 'books') {const cs = [c, '#e8e1d2', shade(c, .35), '#2a2b2f'];
+    if (k === 0) for (let i = 0; i < 4; i++) {R(18 + (i % 2) * 4, 70 - i * 15, 60, 13, 2, cs[i]); R(70 + (i % 2) * 4, 72 - i * 15, 4, 9, 1, '#f4f1ea');}
+    else if (k === 1) {R(18, 14, 60, 74, 4, c); C(48, 40, 14, '#f4f1ea'); for (let i = 0; i < 3; i++) poly([[36 + i * 9, 72], [40 + i * 9, 54], [44 + i * 9, 72]], '#7cc242'); R(22, 80, 52, 4, 2, '#f4f1ea');}
+    else if (k === 2) {poly([[48, 30], [12, 22], [12, 78], [48, 86]], '#f8f6f0'); poly([[48, 30], [84, 22], [84, 78], [48, 86]], '#f4f1ea'); for (let i = 0; i < 6; i++) C(58 + (i % 3) * 9, 36 + Math.floor(i / 3) * 18, 2.5, '#f6d06a'); poly([[24, 70], [36, 44], [42, 70]], c);}
+    else {R(20, 12, 56, 76, 4, c); R(26, 12, 4, 76, 1, 'rgba(0,0,0,.2)'); R(36, 28, 32, 10, 2, '#f4f1ea'); R(36, 44, 24, 4, 2, 'rgba(255,255,255,.6)');}}
+  else if (m.t === 'note') {
+    if (k === 0) {R(20, 12, 56, 76, 4, c); for (let i = 0; i < 7; i++) C(20, 20 + i * 10, 3, '#c9ccd0'); R(32, 24, 34, 18, 2, '#f4f1ea'); ln([[60, 60], [70, 86]], 4, '#2a2b2f');}
+    else if (k === 1) for (let i = 0; i < 6; i++) {R(18 + i * 11, 14, 8, 64, 3, ['#2a2b2f', '#c8102e', '#2f4a6b', '#3c6b4a', '#8a6a48', '#5a3b6b'][i]); poly([[18 + i * 11, 78], [26 + i * 11, 78], [22 + i * 11, 88]], '#c9ccd0');}
+    else if (k === 2) {R(34, 16, 28, 40, 8, c); R(28, 54, 40, 12, 3, shade(c, -.2)); R(24, 66, 48, 16, 3, '#8a2f2f'); poly([[38, 80], [48, 70], [58, 80]], '#f4f1ea');}
+    else if (k === 3) for (let i = 0; i < 3; i++) {const x = 26 + i * 22, y = 40 + (i % 2) * 22; C(x, y, 18, [c, '#f4a0b4', '#f6d06a'][i]); C(x, y, 8, '#f8f6f0');}
+    else for (let i = 0; i < 3; i++) {R(14 + i * 6, 26 + i * 8, 60, 40, 3, shade(c, i * .12)); poly([[14 + i * 6, 26 + i * 8], [44 + i * 6, 46 + i * 8], [74 + i * 6, 26 + i * 8]], shade(c, i * .12 - .1));}}
+  else if (m.t === 'groc') {
+    if (k === 0) {R(14, 54, 68, 30, 4, '#c9a37a'); for (let i = 0; i < 4; i++) C(26 + i * 15, 50, 11, c, .85); ln([[14, 64], [82, 64]], 2, '#a07a52');}
+    else if (k === 1) {poly([[30, 30], [66, 30], [66, 88], [30, 88]], c); poly([[30, 30], [48, 14], [66, 30]], shade(c, -.08)); R(44, 8, 8, 8, 2, '#2f6bc8'); R(34, 50, 28, 20, 3, '#2f6bc8'); C(48, 60, 6, '#f8f8f4');}
+    else if (k === 2) {poly([[22, 20], [74, 20], [78, 86], [18, 86]], c); R(22, 16, 52, 8, 2, shade(c, .2)); C(48, 52, 14, '#f6d06a'); R(30, 72, 36, 6, 2, 'rgba(255,255,255,.5)');}
+    else if (k === 3) {for (let i = 0; i < 5; i++) {C(30 + i * 9, 34, 11, i % 2 ? c : shade(c, .15), 1.4);} R(28, 52, 40, 34, 4, '#f4f1ea'); R(28, 60, 40, 6, 2, '#c8643c');}
+    else for (let i = 0; i < 3; i++) {R(18 + i * 22, 26, 18, 60, 6, c); R(22 + i * 22, 16, 10, 12, 2, '#2f6bc8'); R(18 + i * 22, 48, 18, 14, 1, '#f8f8f4');}}
+  else return false;
+  return true;}
+const shade = (h, k) => {const n = parseInt(h.slice(1, 7), 16), f = x => Math.max(0, Math.min(255, Math.round(k < 0 ? x * (1 + k) : x + (255 - x) * k))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;};
 const ICON = new Map();
 function icon(m) {if (!m) return ''; const key = JSON.stringify(m); if (ICON.has(key)) return ICON.get(key);
   const cv = document.createElement('canvas'); cv.width = cv.height = 96; const g = cv.getContext('2d'), c = m.c || '#c9a37a';
@@ -82,7 +205,8 @@ function icon(m) {if (!m) return ''; const key = JSON.stringify(m); if (ICON.has
   const ln = (pts, w, s) => {g.beginPath(); g.moveTo(...pts[0]); for (const p of pts.slice(1)) g.lineTo(...p); g.lineWidth = w; g.strokeStyle = s; g.stroke();};
   const poly = (pts, f) => {g.beginPath(); g.moveTo(...pts[0]); for (const p of pts.slice(1)) g.lineTo(...p); g.closePath(); g.fillStyle = f; g.fill();};
   const dk = 'rgba(0,0,0,.25)', GD = '#d8b26a';
-  if (m.t === 'garment') {const k = m.k; ln([[48, 8], [48, 14]], 3, '#999'); ln([[24, 22], [48, 14], [72, 22]], 3, '#8a6a48');
+  if (foodArt(g, m)) {}
+  else if (m.t === 'garment') {const k = m.k; ln([[48, 8], [48, 14]], 3, '#999'); ln([[24, 22], [48, 14], [72, 22]], 3, '#8a6a48');
     if (k === 'pants' || k === 'shorts') {const L = k === 'pants' ? 70 : 34; poly([[28, 20], [68, 20], [70, 20 + L], [52, 20 + L], [48, 34], [44, 20 + L], [26, 20 + L]], c);}
     else if (k === 'skirt') poly([[32, 22], [64, 22], [78, 80], [18, 80]], c);
     else {const L = k === 'dress' ? 82 : 66, sl = k === 'tee' || k === 'polo' ? 1 : k === 'tank' || k === 'dress' ? 0 : 2;
@@ -140,5 +264,6 @@ export const goodsOf = name => PJ_SHOPS[name] || null;
 export {icon as goodsIcon};
 
 // 业态（mall_kit2.js 的 catOf）→ [act, 菜单标题, 图标]
-export const PJ_KIND = {drink: ['menu', '茶饮 · 点单', '🧋'], wear: ['shop', '服装', '👕'], bag: ['shop', '皮具鞋履', '👜'], jewel: ['shop', '珠宝腕表', '💍'],
+export const PJ_KIND = {cake: ['menu', '甜品烘焙 · 点单', '🍰'], dine: ['menu', '餐厅 · 点菜', '🍜'], flower: ['shop', '花艺', '💐'], book: ['shop', '书 · 文具', '📚'], market: ['shop', '超市', '🛒'], bbq: ['menu', '露营烧烤 · 点单', '🍢'],
+  drink: ['menu', '饮品 · 点单', '🧋'], wear: ['shop', '服装', '👕'], bag: ['shop', '皮具鞋履', '👜'], jewel: ['shop', '珠宝腕表', '💍'],
   beauty: ['shop', '美妆香水', '💄'], glasses: ['shop', '眼镜 · 验光配镜', '👓'], home: ['shop', '生活配饰', '🕯']};
