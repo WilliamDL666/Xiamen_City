@@ -44,13 +44,13 @@ export function makeShell(ctx, o) {
     else {const P = f.slice(1); area(R, ...box(P), (u, v) => {let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > v) !== (P[j][1] > v) && u < (P[j][0] - P[i][0]) * (v - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c || P.some((p, i) => seg(u, v, p, P[(i + 1) % P.length]) < r);});}}};
 
   // ---- 站在外面：从门和橱窗看得见的画，看不见的楼层和店铺不画（用户 12-24）----
-  //   0 = 街上，镜头前面没有洞口：整套不画；1 = 看得见洞口：画首层、沿街店，别的店 22 米内才画；2 = 人或镜头在里面、门前 3 米内：全交给 mall_core 自己裁；3 = 从上往下看：只画各层洞口边一圈
+  //   0 = 街上，镜头前面没有洞口：整套不画；1 = 看得见洞口：画首层、沿街店，别的店 22 米内才画；2 = 人或镜头在里面、门前 1.2 米内：全交给 mall_core 自己裁；3 = 从上往下看：只画各层洞口边一圈
   const HOLES = [...D, ...wins], FR = new T.Frustum(), PM = new T.Matrix4(), SPH = new T.Sphere(); for (const E of HOLES) E.c = new T.Vector3(C0[0] + E.x * cf + E.z * sf, Y0 + 1.8, C0[1] - E.x * sf + E.z * cf);
   const seen = (E, c) => {if (c[2] > 30 || (c[0] - E.x) * E.nx + (c[1] - E.z) * E.nz < -.5 || E.c.distanceTo(ctx.camera.position) > FAR1 + E.w / 2) return false; SPH.center.copy(E.c); SPH.radius = E.w / 2 + 1.5; return FR.intersectsSphere(SPH);};
   const near = c => c[0] > bbox.x0 - 18 && c[0] < bbox.x1 + 18 && c[1] > bbox.z0 - 18 && c[1] < bbox.z1 + 18;
   const seeMode = () => {const c = local(ctx.camera.position), P = local(ctx.__P || ctx.camera.position), in18 = near(c); if (o.open?.(c) || o.open?.(P)) return 2;
     if (in18 && (o.inside(c[0], c[1]) || o.inside(P[0], P[1])) && Math.min(c[2], P[2]) < top - 1) return 2;
-    if (in18 && c[2] < 5 && HOLES.some(E => Math.hypot(c[0] - E.x, c[1] - E.z) < E.w / 2 + 3 && (c[0] - E.x) * E.nx + (c[1] - E.z) * E.nz < 3)) return 2;
+    if (in18 && c[2] < 5 && HOLES.some(E => Math.hypot(c[0] - E.x, c[1] - E.z) < E.w / 2 + 1.2 && (c[0] - E.x) * E.nx + (c[1] - E.z) * E.nz < 1.2)) return 2;
     if (in18 && c[2] > top - 1) return 3;
     const cam = ctx.camera; cam.updateMatrixWorld(); PM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); FR.setFromProjectionMatrix(PM);
     let v = 0; for (const E of HOLES) {E.see = seen(E, c); if (E.see) v = 1;} return v;};
@@ -64,12 +64,23 @@ export function makeShell(ctx, o) {
       let q = m; while (q && q !== B.root) {if (!keep.some(k => k[0] === q)) keep.push([q, q.visible, q.frustumCulled]); q.visible = true; q = q.parent;} m.frustumCulled = false;}
     return true;};
 
+  // 人（mall_folk.js 每次重排都读 D.tier）：站在外面看，近处原模型最多 2 个站着的、中档只到 14 米；进去以后一米一米放回原来的，免得一起换模型
+  const TIN = {near: 12, nearMax: 8, mid: 28, far: 45, ...M.D.tier}, TOUT = {near: 9, nearMax: 2, mid: 14, far: 45}, tier = M.D.tier = {...M.D.tier, ...TOUT}; let tT = 0;
+  const people = (d, inn) => {if (!inn) {let q = 45; for (const E of D) if (E.see) q = Math.min(q, E.c.distanceTo(ctx.camera.position) + (E.deep ? 14 : 28)); TOUT.far = Math.max(28, q);     // 剪影只画到门里 28 米（对着内院的门 14 米），再往里被墙挡着
+      for (const k in TOUT) tier[k] = Math.min(TIN[k], TOUT[k]); return;} if ((tT -= d) > 0) return; tT = .25; for (const k in TOUT) if (tier[k] < TIN[k]) tier[k]++;};
+  // 传送、打车一下子到门口（一帧挪了 40 米以上）：室内还没搭好时每帧多搭一会儿（M.burst 毫秒，mall_core.js 平时是 4）。走路开车过来有 250 米提前量，用不着
+  const lastC = new T.Vector3(1e9, 0, 0); let jumped = false; const nearDoor = () => HOLES.some(E => E.c.distanceTo(ctx.camera.position) < 60);
+  // 镜头 24 米内的店和沿街店都搭好了就算能看（更远的店在街上本来就不画），不用等整层
+  const nearReady = B => {const L = B.lvd?.[1]; if (!L) return false; if (L.ready) return true; const td = B.todo?.[1]; if (!td) return false; const ok = new Set(L.shops.map(e => e.o)), [x, z] = local(ctx.camera.position);
+    return td.every(({o: q}) => ok.has(q) || !(winOf.has(q.lk) || Math.hypot((q.c || [1e9])[0] - x, (q.c || [0, 1e9])[1] - z) < 24));};
+
   let done = null, made = null, was = -1, wasIn = null; const API = {M, doors: D, wins, group: G, mode: -1, furn, fades, uIn, get left() {return warm?.length ?? -1;}}, winOf = new Map(wins.map(w => [w.lk, w]));
   (ctx.onFrame = ctx.onFrame || []).push(d => {const rt = (M.partial || M.built)?.root; if (rt) rt.userData.noFarCull = true;     // 室内自己管显隐，不进远景裁剪：它第一次给整座室内算外框要卡 75～225 毫秒（12-24 实测，进门那一下最长的一帧）
     const B = M.built, ok = M.state === 'built' && !!B;
     if (ok && M.L.raster && done !== M.L.raster) {const R = done = M.L.raster; for (const E of D) for (const [p, q] of E.fixed) area(R, ...box([p, q]), (u, v) => seg(u, v, p, q) < .2); o.first?.(R, furn);}
     if (ok && made !== B) {made = B; o.built?.(B);}
-    const full = ok && (!B.lvBuild || B.lvd[1]?.ready); uIn.value = full ? Math.min(1, uIn.value + Math.min(.1, d || .016) / .8) : ok ? uIn.value : 0;   // 首层的店都搭好了，贴图才化开
+    const c0 = ctx.camera.position; if (c0.distanceTo(lastC) > 40) jumped = true; lastC.copy(c0); const full = ok && (!B.lvBuild || uIn.value >= 1 || nearReady(B)); if (full) jumped = false; M.burst = jumped && nearDoor() ? 24 : 0;
+     uIn.value = full ? Math.min(1, uIn.value + Math.min(.1, d || .016) / .8) : ok ? uIn.value : 0;   // 附近的店都搭好了，贴图才化开
     if (keep.length) restore();
     const mode = API.mode = ok ? seeMode() : -1; G.visible = ok;
     if (ok) {const lift = v => {for (const Lf of B.lifts) Lf.root.visible = v;}, levels = f => {for (const L of [B.lvMesh, B.far]) for (const m of L) m.visible = f(m.userData);};
@@ -79,6 +90,7 @@ export function makeShell(ctx, o) {
         for (const s of B.shops) {const w = s.o && winOf.get(s.o.lk); s.me.visible = w ? w.see : gate && Math.abs(s.y) < 1 && Math.hypot(x - s.x, z - s.z) < 22;}}
       else {B.root.visible = true; if (mode === 2) {if (was !== 2) {lift(true); levels(u => u.lv === 1 || !!u.ring);}} else {lift(false); levels(u => !!(u.ring || u.gdn));}}}
     was = mode; const real = ok && mode > 0; if (real !== wasIn) {wasIn = real; for (const q of mock) q.visible = !real;}   // 室内没画时，外壳里那套看个样子的内院放回来
+    people(d || .016, mode === 2);
     if (ok) slide(d);});
   return API;
 }

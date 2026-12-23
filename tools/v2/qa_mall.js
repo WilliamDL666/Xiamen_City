@@ -1,5 +1,5 @@
 // 商场外面拍图、按键走路的小工具（地编 2026-12-23，接在 qa_eye.js 后面用）：await import('/tools/v2/qa_mall.js?c=' + Date.now())
-await import('/tools/v2/qa_eye.js?c=' + Date.now()); const v = window.__v2, sl = t => new Promise(r => setTimeout(r, t)); v.renderer = v.ctx.renderer; window.__ui(0); v.setMode('walk');
+import('/tools/v2/qa_guard.js'); await import('/tools/v2/qa_eye.js?c=' + Date.now()); const v = window.__v2, sl = t => new Promise(r => setTimeout(r, t)); v.renderer = v.ctx.renderer; window.__ui(0); v.setMode('walk');
 window.__shot = async (n, q = .85) => {v.draw(); const c = v.renderer.domElement, k = document.createElement('canvas'); k.width = 1280; k.height = 720; const g = k.getContext('2d'), b = 16 / 9; let w = c.width, h = c.height; if (w / h > b) w = h * b; else h = w / b;
   g.drawImage(c, (c.width - w) / 2, (c.height - h) / 2, w, h, 0, 0, 1280, 720); await fetch('http://127.0.0.1:8768/' + n + '.jpg', {method: 'POST', body: k.toDataURL('image/jpeg', q)}); return n;};
 window.__go = async (c, t, p = 0, w = 2500) => {window.__eyeOn = true; window.__pitch = p; v.walkAt(c[0], c[1], Math.atan2(t[0] - c[0], t[1] - c[1])); for (let i = 0; i < w / 100; i++) {v.step(.05, 1); await sl(60);} window.__hideMe(); v.step(.05, 2);};
