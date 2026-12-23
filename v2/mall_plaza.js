@@ -53,11 +53,11 @@ export function makeMallPlaza(ctx) {
   const PA = Math.atan2(-PT[1], PT[0]), FR = makeFront(ctx, {id: 'powerlong', MAP: PLM, ANG: PA});
   FR.path(-5, 5, 0, 44);
   FR.curtain(22.5, 20.5, 20, 9.5, '宝龙一城 · 水幕广场'); FR.fountain(-20, 21);
-  for (const s of [-1, 1]) {for (const v of [15.5, 23.5, 31.5]) FR.tree(s * 7.6, v, .68); for (const v of [19.5, 27.5, 35.5]) FR.planter(s * 7.6, v, 1.3, 4); for (const v of [11.5, 41.8]) FR.lamp(s * 6.2, v, -s);
+  for (const s of [-1, 1]) {for (const v of [25.2, 33]) FR.tree(s * 10.5, v, .42, true); for (const v of [19.5, 27.5, 35.5]) FR.planter(s * 7.6, v, 1.3, 4); for (const v of [11.5, 41.8]) FR.lamp(s * 6.2, v, -s);
     FR.kiosk(s * 9.6, -2.6, [0, 1, 2, 3, 4], [['B1', '精品超市 · 美食集市 · 停车场'], ['1F', '喜茶 · 周大福 · 优衣库 · 鲜芋仙'], ['2F', '六福珠宝 · 瑞幸咖啡 · 时装 · 童装'], ['3F', '莲香楼 · 七欣天 · 遇见小面 · 煲仔皇'], ['4F', '影城 · 宝龙艺术中心 · 陶乡涮涮锅']]);
     FR.planter(s * 15, -4.4, 3.2, 1.1); FR.planter(s * 26, -4.4, 3.2, 1.1); FR.lantern(s * 12, 10.5); FR.lantern(s * 26, 10.5);}
   [[16.5, 28.6, 0], [28.5, 28.6, 1], [-14.5, 29, 2], [-22, 29, 6], [18, 11.6, 3], [-18, 11.6, 4]].forEach(([u, v, i]) => FR.rest(u, v, i));
-  FR.tree(37.5, 11.5, .9); FR.tree(-31, 13, .9); FR.lantern(11, 27.5); FR.lantern(-27, 27);
+  FR.tree(37.5, 11.5, .75); FR.tree(-31, 13, .75); for (const v of [8, 19, 28]) FR.glow(0, v, 8, .55); FR.lantern(11, 27.5); FR.lantern(-27, 27);
   FR.windows([[26.25, 6.2, 'drink'], [18.75, 6.2, 'jewel'], [11.6, 5.6, 'wear'], [-11.6, 5.6, 'cake'], [-18.75, 6.2, 'book'], [-26.25, 6.2, 'market']], -5.82, 3.7, .5);
   FR.finish();
   const MAT = {
