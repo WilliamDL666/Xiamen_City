@@ -108,7 +108,8 @@ export function makePlay(ctx, {toW, Y0}) {
         {dist: ms.dist, ArrowUp: () => {ci = (ci + 1) % alts.length; const y = doll.rotation.y; setDoll(patch(), ms.pos, y);}, ArrowDown: () => {ci = (ci + alts.length - 1) % alts.length; const y = doll.rotation.y; setDoll(patch(), ms.pos, y);},
           Digit1: () => {const n = ci ? `${it.n.replace(/（.*）/, '')}（${cname(alts[ci])}）` : it.n; if (sell(o, Object.assign({}, it, {id: it.id ? it.id + '_' + ci : undefined}), patch(), n)) stop();}, Digit2: () => {mirror(false); dropDoll(); bagTry(o);}});});}
   // =============== 画布小游戏的壳 ===============
-  function canvasGame(title, icon, W, H, draw, key, foot) {const cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.style.cssText = 'display:block;margin:8px auto 0;border-radius:12px;max-width:100%';
+  function canvasGame(title, icon, W, H, draw, key, foot) {if (curO && curO.fit) aim(at(curO, 0, .6, 1.7), at(curO, 0, curO.fit.D * .8, 1.15));   // 面板后面是店里（原来停在玩家镜头，朝外时会看到商场外面）
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.style.cssText = 'display:block;margin:8px auto 0;border-radius:12px;max-width:100%';
     const p = panel(title, icon, '', true); p.appendChild(cv); const ft = document.createElement('div'); ft.style.cssText = 'font-size:13px;font-weight:700;text-align:center;margin-top:8px;opacity:.85'; p.appendChild(ft);
     const g = cv.getContext('2d'); let t = 0; frameFn = dt => {t += dt; draw(g, t, dt); ft.innerHTML = foot();}; keyFn = key; draw(g, 0, 0); ft.innerHTML = foot(); return {cv, p, ft};}
   const askName = (p, def, ok) => {const box = document.createElement('div'); box.style.cssText = 'display:flex;gap:8px;justify-content:center;margin-top:8px';

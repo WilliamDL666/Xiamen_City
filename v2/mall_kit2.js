@@ -545,7 +545,8 @@ export const SHOP2 = {
       for (let j = 0; j < 4; j++) V.cyl(-bl / 2 + 1.1 + j * .12, 1.09, bv + .1, .045, .3 + j * .05, '#ffffff', 10); V.cyl(-bl / 2 + 1.7, 1.09, bv, .06, .22, '#1d1d1f', 10);
       for (let j = 0; j < 3; j++) V.box(bl / 2 - .5 - j * .32, 1.09, bv + .15, .26, .34, .14, '#f4f1ea');}
     yield; V.frame(Object.assign({y0: o.y0}, o.w)); o.plant(-hw + .6, D - 2.4); o.plant(hw - .5, D - 2.4); o.neon(o.name, 0, Math.min(3.3, Hc - .4), D - .14, 1.8, '#ffffff');
-    o.staff.push([-bl / 4, D - 1.95], [bl / 4, D - 1.95]); o.guest.push([-.2, 2.0], [-.2, 2.8], [hw * .3 + .6, 3.4], [-hw + 1.6, 2.75]);},
+    o.staff.push([-bl / 4, D - 1.95], [bl / 4, D - 1.95]); o.guest.push([hw * .3 + .6, 3.4], [-hw + 1.6, 2.75]);
+    o.queue = []; for (let j = 0; j < 5; j++) {const v = D - 2.75 - j * .7; if (v > 1.2) o.queue.push([-bl / 4 + (j % 2 ? .08 : -.06), v]);}},   // 收银台前排队
   // Coach：暖木地板、奶油色墙，背墙 4×3 发光格子摆包，两侧层架，中间两张展台、一个圆台主推款，沙发和镜子
   *bag(o) {const {V, hw, D, Hc, r} = o; V.frame(Object.assign({y0: o.y0}, o.w));
     V.box(0, 0, D / 2, hw * 2 - .1, .035, D - .1, '#b8865a'); for (let u = -hw + .4; u < hw; u += .4) V.box(u, .035, D / 2, .01, .004, D - .1, '#8a5f3c');
