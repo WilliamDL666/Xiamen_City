@@ -1,8 +1,8 @@
-// 地编 12-23：湖里万达、宝龙一城、磐基中心三座外壳夜里亮起来（总策划：参照万象城、SM 外壳夜里的样子）
+// 地编 12-23：湖里万达、宝龙一城、磐基中心、中华城四座外壳夜里亮起来（总策划：参照万象城、SM 外壳夜里的样子）
 // 外壳是 tripo_lm.js 摆的 glb（raw/mall_build 那套材质名）。tripo_lm 只给贴图 0.25 倍的夜光，玻璃是深色贴图，几乎不亮。
 // 这里按材质名重新给夜光：灯箱、金字、LED、大屏按自己的颜色亮；玻璃把贴图反过来当夜光（玻璃格子亮、窗框暗），像里面开着灯。
 // 只改这三座的材质，onTod 排在 tripo_lm 后面，覆盖它设的 emissiveIntensity。
-const IDS = ['wanda', 'powerlong', 'paji'];
+const IDS = ['wanda', 'powerlong', 'paji', 'zhonghua'];
 // [匹配材质名, 夜里亮度, 方式]：map = 用原贴图发光；inv = 贴图反相发光（暖色）；flat = 纯色发光
 const RULES = [
   [/^(led|led_b|gold|sign_gold|sign_w|sign_blue)$/, 1.5, 'map'],
@@ -18,6 +18,15 @@ const RULES = [
   [/^wd_glass$/, .9, 'inv', '#ffdcae', [3, 5.5, .5]],
   [/^(glass_pl|glass_pj)$/, .9, 'inv', '#f6ead6', [3, 4, .55]],   // 塔楼写字楼：偏白，一半多的格关灯
   [/^punch_pj$/, .9, 'inv', '#ffd49a', [3, 4, .5]],
+  // 中华城（12-23 新外壳）：店面、玻璃门、窗按格亮；采光顶淡淡一层；石材几乎不亮
+  [/^zh_shop\d?$/, 1.0, 'map', null, [6.4, 4, .15], .5],   // 店面贴图画的就是亮着灯的店里：直接拿贴图发光；白天也留一半（骑楼廊下背光）
+  [/^zh_door$/, 1.3, 'inv', '#ffe2b4', null, .35],
+  [/^zh_win2$/, .9, 'inv', '#ffdcae', [3.2, 3.7, .45]],
+  [/^zh_win3$/, .9, 'inv', '#ffdcae', [3.2, 4.25, .5]],
+  [/^zh_lens$/, .45, 'inv', '#ffe8c8'],
+  [/^zh_back$/, .7, 'inv', '#ffd49a', [6.4, 7, .35]],
+  [/^zh_water$/, .25, 'map'],
+  [/^(zh_stone|zh_stone2|zh_roof|zh_pave|zh_ceil|zh_balu|zh_yard|zh_sky|zh_hema)$/, .06, 'map'],
   [/^(wd_panel|wd_stone|stone_pl|stone_pj|gj_wall|granite|tile|ridge)$/, .06, 'map'],
 ];
 

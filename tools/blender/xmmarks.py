@@ -1381,81 +1381,6 @@ def _holes(F, x0, x1, z0, z1, holes, wall, glass, rev=None, depth=.25):
     F.poly([(xs, 0, z0), (x1, 0, z0), (x1, 0, z1), (xs, 0, z1)], wall)
 
 
-ZH_EXTRA = {}            # 中华城另外导出的物件：'yard'（内院一圈立面和院子，游戏里室内搭好后藏掉）
-
-
-def _zh_inward(ax, ay, bx, by, O):
-    """一段墙 a→b 的 Frame 角度：让 +y 朝楼里（O 的形心那边）、-y 朝外。"""
-    cx = sum(p[0] for p in O) / len(O); cy = sum(p[1] for p in O) / len(O)
-    ang = math.degrees(math.atan2(by - ay, bx - ax)); a = math.radians(ang)
-    ux, uy = math.cos(a), math.sin(a); mx, my = (ax + bx) / 2, (ay + by) / 2
-    if (-uy) * (cx - mx) + ux * (cy - my) < 0:
-        return bx, by, ax, ay, ang + 180
-    return ax, ay, bx, by, ang
-
-
-def _zh_door(b, ax, ay, bx, by, O, ST, ST2, ST3):
-    """骑楼店面线上的一个大门：两边石门套、门楣 + 拱心石、深色雨棚、四扇暖色玻璃门、门口地垫。"""
-    ax, ay, bx, by, ang = _zh_inward(ax, ay, bx, by, O)
-    Lg = math.hypot(bx - ax, by - ay); F = J.Frame(b, ax, ay, ang)
-    BR, WARM, MAT = mc('#4a3b2c', Q.CONC), mc('#e6cf98', Q.GLASS), mc('#5b3a2c', Q.CONC)
-    F.box(-.55, 0, -.45, .05, 0, 4.0, ST2, skip=('back',)); F.box(Lg, Lg + .55, -.45, .05, 0, 4.0, ST2, skip=('back',))     # 门套
-    F.box(-.7, Lg + .7, -.55, .05, 3.6, 4.4, ST, skip=('back',))                                                       # 门楣
-    F.box(Lg / 2 - .45, Lg / 2 + .45, -.62, .05, 3.5, 4.5, ST3, skip=('back',))                                        # 拱心石
-    F.box(-.4, Lg + .4, -1.6, -.45, 3.3, 3.45, BR)                                                                    # 雨棚
-    F.poly([(0, -.06, 0), (Lg, -.06, 0), (Lg, -.06, 3.4), (0, -.06, 3.4)], WARM)                                     # 玻璃门（夜里亮）
-    for k in range(5):
-        x = Lg * k / 4; F.box(x - .06, x + .06, -.12, -.05, 0, 3.4, BR)
-    F.box(0, Lg, -.12, -.05, 2.55, 2.67, BR)                                                                          # 门上横档
-    F.box(.2, Lg - .2, -2.2, -.15, 0, .03, MAT)                                                                       # 地垫
-
-
-def _zh_yard(b, fp, tree, HT, ST, ST2, ST3, GW, CEIL, SHOP, PB):
-    """露天内院：屋面洞口一圈女儿墙（算在外壳里）；院子一圈立面单独一个物件——L1 拱券廊、L2～L4 楼板边 + 宝瓶栏杆、
-    往里 4 米是回廊顶和店面玻璃，院子地面红砖花砖、花坛、喷泉、长椅、几棵树。"""
-    YB = [tuple(p) for p in fp['yard']]; GB = [tuple(p) for p in fp['gal']]
-    LVL = [0, 6.0, 10.6, 15.5]                                                                # 室内楼层（v2/mall_zhonghua.js）
-    for q in range(len(YB)):                                                                  # 洞口女儿墙 + 栏杆（在外壳里，室内搭好也留着）
-        (xa, ya), (xb, yb) = YB[q], YB[(q + 1) % len(YB)]
-        J.both(b, [(xa, ya, HT - .6), (xb, yb, HT - .6), (xb, yb, HT + .5), (xa, ya, HT + .5)], ST2)
-    Y = Q.Builder(); ZH_EXTRA['yard'] = Y
-    BRICK, TILE, TILE2 = mc('#b25a43', Q.BRICK), mc('#e3d3b3', Q.TILE), mc('#5f8a86', Q.TILE)
-    WOOD, WATER, GN = mc('#8a5a3a', Q.CONC), mc('#6fa3b5', Q.GLASS), mc('#5d8a45', Q.CONC)
-    up = YB if sum(YB[i][0] * YB[(i + 1) % 4][1] - YB[(i + 1) % 4][0] * YB[i][1] for i in range(4)) > 0 else YB[::-1]   # 逆时针 = 面朝上
-    cx = sum(p[0] for p in YB) / 4; cy = sum(p[1] for p in YB) / 4
-    Y.poly([(x, y, .02) for x, y in up], BRICK)
-    Y.poly([(cx + (p[0] - cx) * .55, cy + (p[1] - cy) * .55, .04) for p in up], TILE)        # 院心一圈花砖（菱形套菱形）
-    Y.poly([(cx + (p[0] - cx) * .3, cy + (p[1] - cy) * .3, .06) for p in up], TILE2)
-    Y.cyl(cx, cy, .06, 2.4, .55, ST2, n=16); Y.cyl(cx, cy, .5, 2.1, .08, WATER, n=16); Y.cyl(cx, cy, .06, .35, 1.9, ST, n=8)   # 小喷泉
-    for q in range(4):
-        (xa, ya), (xb, yb) = YB[q], YB[(q + 1) % 4]
-        ang = math.degrees(math.atan2(yb - ya, xb - xa)); ax, ay = xa, ya
-        u = (math.cos(math.radians(ang)), math.sin(math.radians(ang)))
-        if (-u[1]) * (cx - (xa + xb) / 2) + u[0] * (cy - (ya + yb) / 2) > 0:                 # 要 -y 朝院心
-            ax, ay, ang = xb, yb, ang + 180
-        Lg = math.hypot(xb - xa, yb - ya); F = J.Frame(Y, ax, ay, ang)
-        dep = 4.0                                                                              # 回廊进深（到店面）
-        nb = max(3, int(Lg / 4.5)); bw = Lg / nb
-        for k in range(nb):                                                                    # L1 拱券廊
-            F.arch_panel(k * bw + .35, (k + 1) * bw - .35, 5.0, -.25, .35, ST, ST2)
-        for k in range(nb + 1):
-            F.box(k * bw - .35, k * bw + .35, -.3, .4, 0, 5.0, ST, skip=('back',)); F.box(k * bw - .45, k * bw + .45, -.4, .5, 0, .45, ST3)
-        F.box(0, Lg, -.3, .4, 5.0, LVL[1] + .15, ST2)
-        for L0, L1_ in zip(LVL[1:], LVL[2:] + [HT]):                                           # L2～L4：楼板边、栏杆、回廊顶、店面
-            F.box(0, Lg, -.3, .3, L0 - .45, L0 + .15, ST2, skip=('back',))
-            Q.balustrade(F, 0, Lg, -.05, L0 + .15, .95, PB)
-            F.poly([(0, dep, L1_ - .5), (Lg, dep, L1_ - .5), (Lg, 0, L1_ - .5), (0, 0, L1_ - .5)], CEIL)
-            F.poly([(0, dep + .3, L0 + .15), (Lg, dep + .3, L0 + .15), (Lg, dep + .3, L1_ - .5), (0, dep + .3, L1_ - .5)], SHOP)
-            F.poly([(0, 0, L0 + .15), (Lg, 0, L0 + .15), (Lg, dep, L0 + .15), (0, dep, L0 + .15)][::-1], TILE)
-        F.poly([(0, dep, LVL[1] - .5), (Lg, dep, LVL[1] - .5), (Lg, 0, LVL[1] - .5), (0, 0, LVL[1] - .5)], CEIL)   # L1 廊顶
-        F.poly([(0, dep + .3, 0), (Lg, dep + .3, 0), (Lg, dep + .3, LVL[1] - .5), (0, dep + .3, LVL[1] - .5)], SHOP)
-        F.poly([(0, 0, .03), (Lg, 0, .03), (Lg, dep, .03), (0, dep, .03)][::-1], BRICK)
-        for t in (.25, .75):                                                                    # 花坛 + 长椅（院子里贴着廊柱外）
-            x = Lg * t; F.box(x - 1.6, x + 1.6, -2.6, -1.4, 0, .55, ST2); F.box(x - 1.45, x + 1.45, -2.45, -1.55, .55, .75, GN)
-            F.box(x - 1.0, x + 1.0, -3.4, -3.0, .42, .5, WOOD); F.box(x - 1.0, x + 1.0, -3.0, -2.9, .5, .95, WOOD)
-    # 院子里的 6 棵树在 xmmarks.js 里画（这里的树形在游戏里发白）
-
-
 def zhonghua():
     import json, random as _r
     fp = json.load(open(os.path.join(HERE, 'zhonghua_fp.json'), encoding='utf-8'))
@@ -1522,16 +1447,8 @@ def zhonghua():
         F.box(-.3, Lg + .3, -.9, 0, HT - 1.0, HT, ST, skip=('back',))                       # 檐口
         F.box(-.4, Lg + .4, -1.05, 0, HT - .3, HT, ST2, skip=('back',))
         Q.balustrade(F, 0, Lg, -.45, HT, 1.0, PB)
-    # 屋面：南区内院那块开口（地编 12-23：中华城室内的露天内院，fp['yard']）。外圈 + 内院洞口连成一个「钥匙孔」多边形
-    YB = [tuple(p) for p in fp.get('yard', [])]
-    if YB:
-        sg = lambda P: sum(P[i][0] * P[(i + 1) % len(P)][1] - P[(i + 1) % len(P)][0] * P[i][1] for i in range(len(P)))
-        hole = YB[::-1] if (sg(YB) > 0) == (sg(O) > 0) else YB[:]                       # 洞口和外圈反着绕
-        i0, j0 = min(((i, j) for i in range(n) for j in range(len(hole))), key=lambda t: math.hypot(O[t[0]][0] - hole[t[1]][0], O[t[0]][1] - hole[t[1]][1]))
-        ring = O[:i0 + 1] + hole[j0:] + hole[:j0 + 1] + O[i0:]
-        b.poly([(x, y, HT) for x, y in ring], RF)
-    else:
-        b.poly([(x, y, HT) for x, y in O], RF)
+    # 屋面
+    b.poly([(x, y, HT) for x, y in O], RF)
     # 北区西南半边：白色平屋面上一道道深色采光带
     sx, sy, sL, sW, sa = fp['skylit']
     F = J.Frame(b, sx, sy, math.degrees(sa))
@@ -1569,27 +1486,21 @@ def zhonghua():
                 J.both(b, [(p0[0], p0[1], HT), (p1[0], p1[1], HT), (p1[0], p1[1], p1[2]), (p0[0], p0[1], p0[2])], ST)
     for cx, cy, Lh, Wh, a in fp['glass']:
         lens(cx, cy, Lh, Wh, a, HT + 1.2, 4.5)
+    # 南区内院：灰色平台 + 一圈矮墙 + 几棵树
+    C = [tuple(p) for p in fp['court']]
+    b.poly([(x, y, HT + .05) for x, y in C], RF2)
+    for q in range(len(C)):
+        (xa, ya), (xb, yb) = C[q], C[(q + 1) % len(C)]
+        J.both(b, [(xa, ya, HT), (xb, yb, HT), (xb, yb, HT + 1.1), (xa, ya, HT + 1.1)], ST2)
     rg = _r.Random(5)
-    def tree(x, y, z, s=1.0, B=None):
-        B = B or b
-        B.cyl(x, y, z, .3 * s, 2.4 * s, TK, n=6)
+    def tree(x, y, z, s=1.0):
+        b.cyl(x, y, z, .3 * s, 2.4 * s, TK, n=6)
         c = TR if rg.random() < .5 else TR2
-        eband(B, x, y, (.3, .3, z + 1.8 * s), (2.6 * s, 2.6 * s, z + 3.6 * s), 9, c)
-        eband(B, x, y, (2.6 * s, 2.6 * s, z + 3.6 * s), (.3, .3, z + 6.4 * s), 9, c)
-    if YB:
-        _zh_yard(b, fp, tree, HT, ST, ST2, ST3, GW, CEIL, SHOP, PB)
-    else:                                                                                  # 旧样子：屋面上一块灰色平台
-        C = [tuple(p) for p in fp['court']]
-        b.poly([(x, y, HT + .05) for x, y in C], RF2)
-        for q in range(len(C)):
-            (xa, ya), (xb, yb) = C[q], C[(q + 1) % len(C)]
-            J.both(b, [(xa, ya, HT), (xb, yb, HT), (xb, yb, HT + 1.1), (xa, ya, HT + 1.1)], ST2)
-        cx_ = sum(p[0] for p in C) / len(C); cy_ = sum(p[1] for p in C) / len(C)
-        for k in range(7):
-            tree(cx_ + rg.uniform(-12, 12), cy_ + rg.uniform(-14, 14), HT + .05, rg.uniform(.6, .9))
-    # 大门（地编 12-23）：骑楼店面线上 5 个门，门套、门楣、雨棚、玻璃门，一眼看得出是门（fp['doors']，门名字在游戏里挂）
-    for ax, ay, bx, by, dn in fp.get('doors', []):
-        _zh_door(b, ax, ay, bx, by, O, ST, ST2, ST3)
+        eband(b, x, y, (.3, .3, z + 1.8 * s), (2.6 * s, 2.6 * s, z + 3.6 * s), 9, c)
+        eband(b, x, y, (2.6 * s, 2.6 * s, z + 3.6 * s), (.3, .3, z + 6.4 * s), 9, c)
+    cx_ = sum(p[0] for p in C) / len(C); cy_ = sum(p[1] for p in C) / len(C)
+    for k in range(7):
+        tree(cx_ + rg.uniform(-12, 12), cy_ + rg.uniform(-14, 14), HT + .05, rg.uniform(.6, .9))
     # 靠石顶街那边屋顶上的绿化（卫星图上一溜树）
     for i in range(n):
         if fp['arc'][i]: continue
@@ -2277,16 +2188,11 @@ if __name__ == '__main__':
             continue
         for ob in list(bpy.data.objects):
             bpy.data.objects.remove(ob)
-        ZH_EXTRA.clear()
         b = fn()
         body = b.finish('body')
         Q.bake_body(body, 4096, dirt=.35)
-        extra = []
-        for en, eb in ZH_EXTRA.items():                                                     # 中华城：内院立面单独一个物件
-            eo = eb.finish(en); Q.bake_body(eo, 2048, dirt=.35); extra.append(eo)
         bpy.ops.object.select_all(action='DESELECT')
         body.select_set(True)
-        for eo in extra: eo.select_set(True)
         path = os.path.join(OUT, name + '.glb')
         bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_image_format='JPEG', export_yup=True)
         print('导出', name, round(os.path.getsize(path) / 1e6, 2), 'MB')
