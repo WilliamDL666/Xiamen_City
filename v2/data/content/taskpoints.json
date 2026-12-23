@@ -29,7 +29,7 @@
    "reward": {"money": 30, "credit": 2}},
   {"id": "sm06", "n": "阿嬷去妈祖宫", "area": "思明老城", "type": "guide",
    "npc": {"n": "阿嬷", "role": "来烧香的阿嬷", "say": "囝仔，阿嬷要去妈祖宫烧香，这几年路都变了，我认不得了。你陪阿嬷走一段好否？", "done": "就是这间！乖囝仔，妈祖会保佑你出入平安。", "look": {"shirt": "#7a5a8a", "pants": "#2f2a24", "hairStyle": "elder", "hair": "#d8d8d8", "age": "elder"}},
-   "at": [-1238.1, -1322.9],
+   "at": [-1244.7, -1319.9],
    "steps": [{"k": "go", "t": "陪阿嬷走到妈祖宫", "at": [-1508, -1289], "follow": true}],
    "reward": {"money": 25, "credit": 2}},
   {"id": "sm07", "n": "去八市看海鲜", "area": "思明老城", "type": "guide",

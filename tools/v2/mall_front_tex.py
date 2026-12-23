@@ -152,18 +152,19 @@ def signs(names, cols, W=1024, cw=512, ch=112, en=None):
     for k, nm in enumerate(names):
         x, y = k % nc * cw, k // nc * ch; bg, fg = cols[k % len(cols)]; e = (en or {}).get(nm, '')
         d.rectangle([x, y, x + cw - 1, y + ch - 1], fill=INK); g = lambda q: round(q * z); d.rectangle([x + g(5), y + g(5), x + cw - g(6), y + ch - g(6)], fill=bg); d.rectangle([x + g(12), y + g(12), x + cw - g(13), y + ch - g(13)], outline=GOLD, width=max(2, g(4)))
-        s = min(g(58), int((cw - g(70)) / max(1, len(nm)))); s = 50 if e and s > 50 else s; f = ImageFont.truetype('C:/Windows/Fonts/msyhbd.ttc', s); d.text((x + cw / 2, y + ch * (.42 if e else .5)), nm, font=f, fill=fg, anchor='mm')
-        if e: d.text((x + cw / 2, y + ch * .8), ' '.join(e), font=ImageFont.truetype('C:/Windows/Fonts/arialbd.ttf', 15), fill=fg, anchor='mm')
+        s = min(g(58), int((cw - g(70)) / max(1, len(nm)))); s = min(s, g(48)) if e else s; f = ImageFont.truetype('C:/Windows/Fonts/msyhbd.ttc', s); d.text((x + cw / 2, y + ch * (.42 if e else .5)), nm, font=f, fill=fg, anchor='mm')
+        if e: d.text((x + cw / 2, y + ch * .8), ' '.join(e), font=ImageFont.truetype('C:/Windows/Fonts/arialbd.ttf', max(10, g(15))), fill=fg, anchor='mm')
         uv[nm] = (x / W, 1 - (y + ch) / H, (x + cw) / W, 1 - y / H)
     return np.asarray(im, np.float32) / 255, uv
 # 各商场外面的店招：店名、配色、英文小字
-MALLS = {'powerlong': (['喜茶', '周大福', '优衣库', '鲜芋仙', '宝龙艺术中心', '精品超市', '六福珠宝', '莲香楼', '七欣天', '瑞幸咖啡', '吃茶三千', '遇见小面', '煲仔皇', '陶乡涮涮锅'],
+MALLS = {'powerlong': (['喜茶', '周大福', '优衣库', '鲜芋仙', '宝龙艺术中心', '精品超市', '瑞幸咖啡', '海边书屋', '遇见小面', '花间小铺', '煲仔皇', '童乐玩具', '六福珠宝', '闽南茶庄', '冰淇淋小站', '运动户外', '莲香楼', '明视眼镜',   # 前 6 个是南门两侧，后 24 个沿西、北、东三面排，走一圈大半不重样
+    '鞋包工坊', '吃茶三千', '亲子画室', '七欣天', '绿植花房', '沙茶面馆', '美妆集合', '城市书店', '陶乡涮涮锅', '积木乐园', '甜品时光', '鲜果超市'],
     [('#1f7f9e', CREAM), ('#8c2f45', '#ffe2a6'), ('#c5503c', CREAM), ('#fff0d2', '#1c4d66'), ('#1c4d66', '#ffe2a6'), ('#2f8f7c', CREAM)],
     {'喜茶': 'TEA', '周大福': 'JEWELLERY', '优衣库': 'FASHION', '鲜芋仙': 'DESSERT', '宝龙艺术中心': 'ART CENTER', '精品超市': 'MARKET', '六福珠宝': 'JEWELLERY', '瑞幸咖啡': 'COFFEE'})}
 if __name__ == '__main__':
     import sys, json
     if sys.argv[1] == 'signs':
-        id, OUT = sys.argv[2], 'F:/ZUOPINJI/XiamenToyCity/raw/mall_build/'; n, c, e = MALLS[id]; a, uv = signs(n, c, en=e)
+        id, OUT = sys.argv[2], 'F:/ZUOPINJI/XiamenToyCity/raw/mall_build/'; n, c, e = MALLS[id]; a, uv = signs(n, c, 1024, 341, 75, en=e) if len(n) > 18 else signs(n, c, en=e)
         np.save(OUT + id + '_signs.npy', (a * 255 + .5).astype(np.uint8)); json.dump(uv, open(OUT + id + '_signs.json', 'w', encoding='utf-8'), ensure_ascii=False); np.save(OUT + 'mall_posters.npy', posters()); print('店招', len(n), '格'); sys.exit()
     from PIL import Image
     T = [(384, 252, f_win(k)) for k in range(4)] + [(128, 296, f_door), (128, 128, f_scale()), (384, 128, f_wave), (64, 64, f_stripe()), (64, 170, f_glass()), (128, 128, f_stone()), (256, 256, f_floor)]

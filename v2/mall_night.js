@@ -12,6 +12,7 @@ const RULES = [
   [/^red$/, .4, 'map'],   // 宝龙的红色竖板：只微微透光，全亮像霓虹灯
   [/^sp\d$/, 1.2, 'map'],
   [/^screen$/, .15, 'flat', '#1b2a44'],                 // 屏幕外框暗着，画面由 mall_screens.js 的广告轮播贴上去
+  // 第 5 项写成 [每格贴图横着分几格, 竖着分几格, 关灯比例, 'uv'] = 按窗自己的贴图格子随机（12-24）：亮块和窗框、店面正好对齐；0 = 一整块面一起亮暗
   // 第 5 项 = 随机亮灯的格子大小 [横, 高]（米，按世界坐标分格：有的格全亮、有的半亮、有的关灯，和城里楼的窗一样；贴图只是一格窗，没法在贴图里随机）
   [/^(glass_shop|gj_shop)$/, 1.25, 'inv', '#ffcf8f', [6, 6, .25]],
   [/^glass_light$/, 1.0, 'inv', '#ffe6bd'],
@@ -19,36 +20,31 @@ const RULES = [
   [/^(glass_pl|glass_pj)$/, .9, 'inv', '#f6ead6', [3, 4, .55]],   // 塔楼写字楼：偏白，一半多的格关灯
   [/^punch_pj$/, .9, 'inv', '#ffd49a', [3, 4, .5]],
   // 宝龙一城（12-23 第五轮，湖蓝加金）
-  [/^bl_wind?\d$/, .95, 'map', null, [7.5, 4.4, .08], .3], [/^bl_sign$/, .95, 'map', null, null, .25], [/^bl_door$/, 1.05, 'map', null, null, .3],
-  [/^bl_glass$/, .75, 'inv', '#ffe0a8', [2.3, 4.4, .35]], [/^bl_tower$/, .7, 'inv', '#ffe9c4', [3.25, 4, .55]], [/^bl_lit$/, 1.4, 'map', null, null, .4],
+  [/^bl_win(d?\d|_\w+)$/, .95, 'map', null, null, .3], [/^bl_sign$/, .95, 'map', null, null, .25], [/^bl_door$/, 1.05, 'map', null, null, .3],
+  [/^bl_glass$/, .75, 'inv', '#ffe0a8', [1, 1, .35, 'uv']], [/^bl_tower$/, .7, 'inv', '#ffe9c4', [1, 1, .55, 'uv']], [/^bl_lit$/, 1.4, 'map', null, null, .4],
   [/^bl_poster$/, .7, 'map', null, null, .2], [/^bl_(scale|wave|gold|stripe)$/, .3, 'map', null, null, .12], [/^bl_(stone|cream|floor)$/, .12, 'map', null, null, .2], [/^bl_(blue|deep|roof|ink)$/, .1, 'map', null, null, .06],
   // 湖里万达（12-23 第五轮，正红加橙）
-  [/^wf_win[dgh]?\d?$/, .95, 'map', null, [7.5, 4.4, .06], .3], [/^wf_stall\d$/, 1.1, 'map', null, null, .3], [/^wf_house\d$/, .35, 'map', null, null, .22], [/^wf_sign$/, .95, 'map', null, null, .25], [/^wf_door$/, 1.05, 'map', null, null, .3],
-  [/^wf_glass$/, .8, 'inv', '#ffd9a0', [2.3, 4.1, .3]], [/^wf_(lit|hi)$/, 1.4, 'map', null, null, .45], [/^wf_lat$/, .62, 'map', null, null, .16], [/^wf_rib$/, .6, 'map', null, null, .16], [/^wf_poster$/, .7, 'map', null, null, .2],
+  [/^wf_win[dgh]?\d?$/, .95, 'map', null, null, .3], [/^wf_stall\d$/, 1.1, 'map', null, null, .3], [/^wf_house\d$/, .35, 'map', null, null, .22], [/^wf_sign$/, .95, 'map', null, null, .25], [/^wf_door$/, 1.05, 'map', null, null, .3],
+  [/^wf_glass$/, .8, 'inv', '#ffd9a0', [1, 1, .3, 'uv']], [/^wf_(lit|hi)$/, 1.4, 'map', null, null, .45], [/^wf_lat$/, .62, 'map', null, null, .16], [/^wf_rib$/, .6, 'map', null, null, .16], [/^wf_poster$/, .7, 'map', null, null, .2],
   [/^wf_(gold|strip[eo]|paint)$/, .3, 'map', null, null, .12], [/^wf_(stone|cream|cool)$/, .12, 'map', null, null, .2], [/^wf_/, .12, 'map', null, null, .08],
-  // 中华城（12-23 新外壳）：店面、玻璃门、窗按格亮；采光顶淡淡一层；石材几乎不亮
-  [/^z[hy]_shop\d?$/, 1.0, 'map', null, [6.4, 4, .15], .5],   // 店面贴图画的就是亮着灯的店里：直接拿贴图发光；白天也留一半（骑楼廊下背光）
-  [/^zh_sign$/, .95, 'map', null, null, .25],   // 廊下店招灯箱（店名图集）
-  [/^zy_sp2?$/, .8, 'map'],
-  [/^zh_door$/, 1.3, 'inv', '#ffe2b4', null, .35],
-  [/^zh_win2$/, .9, 'inv', '#ffdcae', [3.2, 3.7, .45]],
-  [/^zh_win3$/, .9, 'inv', '#ffdcae', [3.2, 4.25, .5]],
-  [/^zh_lens$/, .45, 'inv', '#ffe8c8'],
-  [/^zh_back$/, .7, 'inv', '#ffd49a', [6.4, 7, .35]],
-  [/^zh_water$/, .25, 'map'],
-  [/^(z[hy]_(stone2?|roof|pave|ceil|balu|yard|sky|hema|sig|brick|tile))$/, .06, 'map'],
+  // 中华城（12-24 第四轮，红砖加花砖）：橱窗贴图画的就是亮着灯的店里，直接发光；楼上的窗用 glass：只有玻璃那几块亮，红砖、窗套、百叶不沾光
+  [/^z[hy]_w_\w+$/, .95, 'map', null, null, .3], [/^z[hy]_sign$/, .95, 'map', null, null, .25], [/^zh_door$/, 1.05, 'map', null, null, .3], [/^zh_(hi|lamp)$/, 1.4, 'map', null, null, .45], [/^zh_name$/, 1.15, 'map', null, null, .4],
+  [/^zh_win2$/, 1.0, 'glass', '#ffd9a0', [1, 1, .4, 'uv']], [/^zh_win3$/, 1.0, 'glass', '#ffd9a0', [1, 2, .4, 'uv']], [/^zh_lens$/, .4, 'glass', '#ffe8c8'],
+  [/^z[hy]_(tiles|gold)$/, .32, 'map', null, null, .14], [/^zh_(gable|stripe|stripr|tile|hema)$/, .3, 'map', null, null, .12], [/^z[hy]_(pal|balu|pave|brick|yard|cream_|green_|sky)$/, .13, 'map', null, null, .16],
   [/^(wd_panel|wd_stone|stone_pl|stone_pj|gj_wall|granite|tile|ridge)$/, .06, 'map'],
 ];
 
 export function makeMallNight(ctx) {
   const T = ctx.THREE, cache = new Map();
   // 贴图反相：亮度低（玻璃）的地方发光，亮的（窗框、窗间墙）不发光；乘上暖色
-  const invTex = (map, col) => {
-    const key = map.uuid + col; if (cache.has(key)) return cache.get(key);
+  const pack = (c, map, key) => {const t = new T.CanvasTexture(c); t.colorSpace = map.colorSpace; t.wrapS = map.wrapS; t.wrapT = map.wrapT; t.repeat.copy(map.repeat); t.offset.copy(map.offset); t.flipY = map.flipY; t.anisotropy = 4; t.needsUpdate = true; cache.set(key, t); return t;};
+  const invTex = (map, col, glass) => {
+    const key = map.uuid + col + (glass ? 'g' : ''); if (cache.has(key)) return cache.get(key);
     const img = map.image; if (!img || !img.width) return null;
     const s = Math.min(1, 512 / Math.max(img.width, img.height)), w = Math.max(4, img.width * s | 0), h = Math.max(4, img.height * s | 0);
     const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(img, 0, 0, w, h);
     const d = g.getImageData(0, 0, w, h), p = d.data; let lo = 255, hi = 0;
+    if (glass) {const C = new T.Color(col); for (let i = 0; i < p.length; i += 4) {const v = p[i + 2] > p[i] + 24 && p[i + 1] > p[i + 2] * .84 && p[i + 2] > p[i + 1] * .97 ? .72 + .28 * p[i + 1] / 255 : 0; p[i] = C.r * 255 * v; p[i + 1] = C.g * 255 * v; p[i + 2] = C.b * 255 * v;} g.putImageData(d, 0, 0); return pack(c, map, key);}   // 只认玻璃的青蓝色
     for (let i = 0; i < p.length; i += 4) {const l = .3 * p[i] + .59 * p[i + 1] + .11 * p[i + 2]; if (l < lo) lo = l; if (l > hi) hi = l;}
     const C = new T.Color(col), span = Math.max(20, hi - lo), L = (i) => .3 * p[i] + .59 * p[i + 1] + .11 * p[i + 2];
     // 找窗框：整列 / 整行偏亮的是框，框之间是一格窗；每格随机亮暗（有的全亮、有的半亮、有的关灯），和城里楼的窗一样
@@ -60,26 +56,38 @@ export function makeMallNight(ctx) {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {const i = (y * w + x) * 4, v = Math.min(1, Math.max(0, (hi - L(i)) / span)) ** 1.4 * cell[cy[y] * nx + cx[x]];
       p[i] = C.r * 255 * v; p[i + 1] = C.g * 255 * v; p[i + 2] = C.b * 255 * v;}
     g.putImageData(d, 0, 0);
-    const t = new T.CanvasTexture(c); t.colorSpace = map.colorSpace; t.wrapS = map.wrapS; t.wrapT = map.wrapT; t.repeat.copy(map.repeat); t.offset.copy(map.offset);
-    t.flipY = map.flipY; t.anisotropy = 4; t.needsUpdate = true; cache.set(key, t); return t;
+    return pack(c, map, key);
   };
   const lit = [];   // [材质, 夜里亮度]
+  // 每块面（连在一起的三角形）一个随机数，存成顶点属性 aMn = [贴图格 u, 贴图格 v, 随机数]；u、v 往面的中间收一点点，边上不会算到隔壁格
+  const cells = (o, su, sv) => {const g = o.geometry, uv = g.attributes.uv, p = g.attributes.position, map = [].concat(o.material)[0].map; if (g.attributes.aMn || !uv || !g.index) return; const n = uv.count, F = new Int32Array(n), I = g.index.array;
+    for (let i = 0; i < n; i++) F[i] = i; const top = i => {while (F[i] !== i) i = F[i] = F[F[i]]; return i;};
+    for (let i = 0; i < I.length; i += 3) {const a = top(I[i]); F[top(I[i + 1])] = a; F[top(I[i + 2])] = a;}
+    const U = new Float32Array(n * 3), v2 = new T.Vector2(), S = new Map(); if (map) map.updateMatrix();
+    for (let i = 0; i < n; i++) {v2.fromBufferAttribute(uv, i); if (map) v2.applyMatrix3(map.matrix); U[i * 3] = v2.x * su; U[i * 3 + 1] = v2.y * sv; const r = top(i), s = S.get(r) || S.set(r, [0, 0, 0, 0, 0, 0]).get(r); s[0]++; s[1] += U[i * 3]; s[2] += U[i * 3 + 1]; s[3] += p.getX(i); s[4] += p.getY(i); s[5] += p.getZ(i);}
+    for (let i = 0; i < n; i++) {const s = S.get(top(i)), k = s[0], h = Math.sin(s[3] / k * 12.99 + s[4] / k * 78.23 + s[5] / k * 37.72) * 43758.5453; U[i * 3] += (s[1] / k - U[i * 3]) * .002; U[i * 3 + 1] += (s[2] / k - U[i * 3 + 1]) * .002; U[i * 3 + 2] = h - Math.floor(h);}
+    g.setAttribute('aMn', new T.BufferAttribute(U, 3));};
   // 按世界坐标分格随机亮暗：cell = [横, 高, 关灯比例]
-  const rand = (m, [cw, ch, off]) => {const ob = m.onBeforeCompile, ok = m.customProgramCacheKey;
+  const rand = (m, [cw, ch, off, way]) => {const ob = m.onBeforeCompile, ok = m.customProgramCacheKey;
     m.onBeforeCompile = (sh, r) => {if (ob) ob.call(m, sh, r);
+      const pick = `totalEmissiveRadiance *= mh < ${off.toFixed(2)} ? .04 + .1 * mh : (mh < ${(off + (1 - off) * .3).toFixed(2)} ? .45 : 1.);`;
+      if (way === 'uv') {sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aMn; varying vec3 vMn;').replace('#include <project_vertex>', '#include <project_vertex>\nvMn = aMn;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMn;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        {float mh = fract(sin(dot(vec3(floor(vMn.xy), floor(vMn.z * 251.0 + .5)), vec3(12.9898, 78.233, 37.719))) * 43758.5453); ${pick}}`); return;}
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMnW;').replace('#include <project_vertex>', '#include <project_vertex>\nvMnW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMnW;')
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         {vec3 mc = floor(vMnW / vec3(${cw.toFixed(2)}, ${ch.toFixed(2)}, ${cw.toFixed(2)}) + .001); float mh = fract(sin(dot(mc, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
          totalEmissiveRadiance *= mh < ${off.toFixed(2)} ? .04 + .1 * mh : (mh < ${(off + (1 - off) * .3).toFixed(2)} ? .45 : 1.);}`);};
-    m.customProgramCacheKey = () => (ok ? ok.call(m) : '') + `|mn${cw},${ch},${off}`;};
+    m.customProgramCacheKey = () => (ok ? ok.call(m) : '') + `|mn${cw},${ch},${off},${way || ''}`;};
   const fit = (root) => {
     root.traverse(o => {if (!o.isMesh) return;
-      for (const m of [].concat(o.material)) {if (!m || m.userData.__night) continue; m.userData.__night = 1;
+      for (const m of [].concat(o.material)) {if (!m) continue; const R0 = RULES.find(R => R[0].test((m.name || '').replace(/\.\d+$/, ''))); if (R0 && R0[4] && R0[4][3]) cells(o, R0[4][0], R0[4][1]);
+        if (m.userData.__night) continue; m.userData.__night = 1;
         const nm = (m.name || '').replace(/\.\d+$/, ''), r = RULES.find(R => R[0].test(nm)); if (!r) continue;
         const [, k, how, col, cell, day] = r;
         if (how === 'flat') {m.emissive = new T.Color(col); m.emissiveMap = null;}
-        else if (how === 'inv') {const t = m.map && invTex(m.map, col); if (!t) continue; m.emissive = new T.Color('#ffffff'); m.emissiveMap = t;}
+        else if (how === 'inv' || how === 'glass') {const t = m.map && invTex(m.map, col, how === 'glass'); if (!t) continue; m.emissive = new T.Color('#ffffff'); m.emissiveMap = t;}
         else {if (!m.map) continue; m.emissive = new T.Color('#ffffff'); m.emissiveMap = m.map;}
         if (cell) rand(m, cell);
         m.needsUpdate = true; lit.push([m, k, day || 0]);}});

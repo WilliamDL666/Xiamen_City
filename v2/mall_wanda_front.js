@@ -81,7 +81,8 @@ export function wandaFront(ctx) {
     // 灯笼串：六根灯杆来回拉
     const M = [[10.4, 13.5], [10.4, 26], [10.4, 38], [-10.4, 13.5], [-10.4, 26], [-10.4, 38], [38.5, 15], [36, 32], [-19.4, 20]];
     for (const [u, v] of M) {FR.at(u, v, k => {k.shade(0, .01, 0, .5, .5, .3); k.pot(DEEP, 0, 0, 0, [[0, .34, .8], [.3, .34], [.3, .26, 1, GOLD], [.4, .26, 1, GOLD], [.4, .12, 1, RED], [7.4, .075, 1, RED], [7.4, .16, 1, GOLD], [7.5, .16, 1, GOLD]], 10); k.ball(GOLD, 0, 7.6, 0, .15, .18, .15, 8); for (const y of [2.6, 5]) k.pot(GOLD, 0, y, 0, [[0, .13], [.09, .13]], 8);}); FR.blockR(u, v, .35, 3);}
-    for (const [a, b, s = 1] of [[0, 3], [1, 4], [2, 5], [0, 6, 1.3], [1, 7, 1.3], [2, 7, 1.3], [3, 8, .8], [4, 8, .8], [5, 8, .9]]) FR.span(...M[a], ...M[b], 7.3, s);
+    // 12-24：横跨正中的只留最靠门那一根（离门 13.5 米，站在二十米外看，它落在「万达广场」下面的玻璃上）；其余顺着通道两边走，不从字前面过
+    for (const [a, b, s = 1] of [[0, 3], [0, 1, .9], [1, 2, .9], [3, 4, .9], [4, 5, .9], [0, 6, 1.3], [1, 7, 1.3], [2, 7, 1.3], [3, 8, .8], [4, 8, .8], [5, 8, .9]]) FR.span(...M[a], ...M[b], 7.3, s);
     for (const s of [-1, 1]) {for (const v of [18.5, 32]) post(FR, s * 8, v); for (const v of [15.2, 22.4, 28.2, 35.6]) FR.planter(s * 8.2, v, 1.3, 3.6); FR.tree(s * 13.2, 38.5, .45, true); FR.kiosk(s * 8.6, 11.8, [0, 1, 2, 3, 4], FLOORS); FR.glow(0, s < 0 ? 14 : 30, 9, .6);}
     FR.tree(13.6, 13.6, .42, true); FR.tree(-13.4, 13.6, .42, true); FR.tree(41.5, 22, .8); FR.tree(34, 38, .75);
     const UM = [[-14, 19, 0], [-17.4, 25, 1], [-13.6, 30.5, 2], [-18, 34, 3]]; tops(ctx, FR, UM); UM.forEach(([u, v], i) => {FR.at(u, v, k => umbrella(k, i), i * .4); FR.blockR(u, v, 1.05, 1.1); FR.glow(u, v, 3.6, .6);});
@@ -96,7 +97,9 @@ export function wandaFront(ctx) {
   {const FR = out.west = makeFront(ctx, {id: 'wanda', ...wall(W0, W1, 22), center: [0, 9], see: 260});
     FR.path(-5, 5, 4.4, 16, lane(false));
     FR.glow(-3.6, 6.5, 6.5, .8); FR.glow(3.6, 6.5, 6.5, .8);
-    for (const s of [-1, 1]) {post(FR, s * 7.4, 14.6); FR.planter(s * 11.4, 14.2, 4.4, 1.2); FR.kiosk(s * 9, 6.4, [0, 1, 2, 3, 4], FLOORS);}
+    // 面朝楼的右边（u < 0）被城市里一栋楼挡住：灯、灯笼串、花箱、楼层牌都排在露出来的左边（u > 0，12-24）
+    for (const u of [6.2, 12, 17.8]) {post(FR, u, 14.6); FR.glow(u, 13.4, 4.6, .8);}
+    FR.planter(9.1, 14.4, 3.6, 1.2); FR.planter(14.9, 14.4, 3.6, 1.2); FR.kiosk(9, 6.4, [0, 1, 2, 3, 4], FLOORS); FR.span(6.2, 14.6, 17.8, 14.6, 4.9, .5, 1.45); FR.rest(15, 8.6, 0);
     FR.finish();}
   // ---- 金街 ----：原点在街中线、南门外；u 往西（+bx）、v 往南
   {const GX = -23.5, M = (u, v) => LB(GX + u, 128 + v), a = M(0, 0), b = M(1, 0), FS = out.street = makeFront(ctx, {id: 'wanda', MAP: M, ANG: atan2(a[1] - b[1], b[0] - a[0]), center: [0, 20], see: 260});

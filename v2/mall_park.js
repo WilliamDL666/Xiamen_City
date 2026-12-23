@@ -132,6 +132,12 @@ export async function makeMallPark(ctx) {
   const stripe = (() => {const [c, g] = ctx.cv(256, 32); for (let i = 0; i < 16; i++) {g.fillStyle = i % 2 ? '#111' : '#f2c21b'; g.beginPath(); g.moveTo(i * 16, 32); g.lineTo(i * 16 + 16, 32); g.lineTo(i * 16 + 32, 0); g.lineTo(i * 16 + 16, 0); g.fill();} return MS({map: ctx.ctex(c), roughness: .6});})();
   const arm = (() => {const [c, g] = ctx.cv(256, 16); for (let i = 0; i < 8; i++) {g.fillStyle = i % 2 ? '#fff' : '#d62b2b'; g.fillRect(i * 32, 0, 32, 16);} return MS({map: ctx.ctex(c), roughness: .6});})();
   const box = (mat, w, h, d) => new T.Mesh(new T.BoxGeometry(w, h, d), mat);
+  // 各座自己的颜色（12-24）：墩子、门楣、矮墙；没写的还是水泥。洞里画一条往下的坡道和两排灯
+  const STY = {powerlong: ['#1f7f9e', '#1c4d66', '#fff0d2'], wanda: ['#d8392f', '#96241f', '#fff0d2'], zhonghua: ['#c8593a', '#2f6b58', '#fff0d2']}, gold = MS({color: '#e0a24a', roughness: .5});
+  const tunnel = (() => {const [c, g] = ctx.cv(256, 160), q = (P, f) => {g.fillStyle = f; g.beginPath(); P.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.fill();}, a = [96, 74, 160, 118];
+    q([[0, 0], [256, 0], [a[2], a[1]], [a[0], a[1]]], '#4a5661'); q([[0, 0], [a[0], a[1]], [a[0], a[3]], [0, 160]], '#c98d5c'); q([[256, 0], [a[2], a[1]], [a[2], a[3]], [256, 160]], '#e0a56c'); q([[0, 160], [a[0], a[3]], [a[2], a[3]], [256, 160]], '#6a6f76'); q([[a[0], a[1]], [a[2], a[1]], [a[2], a[3]], [a[0], a[3]]], '#2c3a46');
+    q([[122, a[3]], [134, a[3]], [150, 160], [106, 160]], '#ffc84f'); for (const [t, w] of [[.12, 40], [.42, 24], [.68, 14]]) for (const s of [-1, 1]) {const y = 74 * t + 6, x = 128 + s * (70 - 48 * t); q([[x - w / 2, y], [x + w / 2, y], [x + w * .4, y + w * .14], [x - w * .4, y + w * .14]], '#fff6d8');}
+    const t = ctx.ctex(c); return MS({map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .45, roughness: 1});})();
   const GATES = [], screens = [];
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (const id of IDS) D[id].garages.forEach((g, gi) => {
@@ -139,16 +145,22 @@ export async function makeMallPark(ctx) {
     const root = new T.Group(); root.name = `mall_park_gate_${id}_${gi}`; group.add(root);
     const place = (o, f, l, dy = 0) => {const [px, pz] = at(f, l); o.position.set(px, ground(px, pz) + dy, pz); o.rotation.y = yaw; root.add(o); return o;};
     // 口部：两根墩子 + 门楣（黄黑斜纹）+ 里面黑洞（看着往下走）。portal = 城市本来就有隧道洞口（OSM 地库坡道，landmarks2.js 画的）：不再画口部、坡道、矮墙，道闸那些往外挪 6 米
-    if (!portal) {for (const s of [-1, 1]) {const p = box(concrete, .9, 4.6, 1.6); place(p, .6, s * (w / 2 + .45), 2.3);}
+    const sty = STY[id], wallM = sty ? MS({color: sty[2], roughness: .85}) : concrete;
+    if (!portal && sty) {const main = MS({color: sty[0], roughness: .75}), deep = MS({color: sty[1], roughness: .7});      // 收成 4 米高、贴墙 1 米深：不压楼上的店招
+      for (const s of [-1, 1]) {const l = s * (w / 2 + .2); place(box(deep, .56, .5, 1.12), .55, l, .25); place(box(main, .46, 3.4, 1), .5, l, 1.7); for (const y of [.54, 3.1]) place(box(gold, .54, .08, 1.08), .54, l, y); ctx.addObs && ctx.addObs(...at(.5, l), .5, 3);}
+      place(box(deep, w + .9, .84, 1.02), .52, 0, 3.58); place(box(gold, w + 1.0, .09, 1.12), .56, 0, 4.04); place(box(gold, w + 1.0, .07, 1.1), .55, 0, 3.17); place(box(stripe, w, .16, .05), 1.02, 0, 3.05);
+      const tt = label('P  地库入口', 3.6, .62, '#fff3c4', sty[1], 128), sg = new T.Mesh(new T.PlaneGeometry(3.6, .62), MS({map: tt.t, emissive: '#ffffff', emissiveMap: tt.t, emissiveIntensity: .6})); place(sg, 1.06, 0, 3.6);
+      const hole = new T.Mesh(new T.PlaneGeometry(w, 3.1), tunnel); place(hole, .1, 0, 1.55);}
+    if (!portal) {if (!sty) {for (const s of [-1, 1]) {const p = box(concrete, .9, 4.6, 1.6); place(p, .6, s * (w / 2 + .45), 2.3);}
     place(box(concrete, w + 1.8, 1.0, 1.6), .6, 0, 4.1); place(box(stripe, w + 1.8, .35, .05), 1.42, 0, 3.75);
-    const hole = new T.Mesh(new T.PlaneGeometry(w, 3.6), black); hole.rotation.y = yaw; place(hole, .05, 0, 1.8); hole.rotation.y = yaw;
+    const hole = new T.Mesh(new T.PlaneGeometry(w, 3.6), black); hole.rotation.y = yaw; place(hole, .05, 0, 1.8); hole.rotation.y = yaw;}
     // 坡道：深色路面（往口里压低 0.3 米的错觉：近口那头低 3 厘米）+ 两条黄色导向线 + 两侧矮墙
     quad(quads.yellow = [], ...at(7, 0), fx, fz, 14, w - .2, .065);
     const rampG = new T.BufferGeometry(); rampG.setAttribute('position', new T.Float32BufferAttribute(quads.yellow.flat(), 3)); rampG.computeVertexNormals();
     root.add(new T.Mesh(rampG, MS({color: '#33363a', roughness: .9, ...off(-3)})));
     const yl = []; for (const s of [-1, 1]) quad(yl, ...at(7, s * (w / 2 - .45)), fx, fz, 14, .15, .07);
     const ylG = new T.BufferGeometry(); ylG.setAttribute('position', new T.Float32BufferAttribute(yl.flat(), 3)); ylG.computeVertexNormals(); root.add(new T.Mesh(ylG, yellow));
-    for (const s of [-1, 1]) {const wl = box(concrete, .3, .9, 11); place(wl, 6.5, s * (w / 2 + .15), .45);
+    for (const s of [-1, 1]) {const wl = box(wallM, .3, .9, 11); place(wl, 6.5, s * (w / 2 + .15), .45); if (sty) place(box(gold, .38, .07, 11.08), 6.5, s * (w / 2 + .15), .93);
       const [ox, oz] = at(6.5, s * (w / 2 + .15)); ctx.addObs && ctx.addObs(ox, oz, .4, .9);}}
     // 限高架（口外 13 米）：两根立柱 + 黄黑横杆 2.2 米 + 牌子
     for (const s of [-1, 1]) place(box(dark, .25, 3.2, .25), 13 + K, s * (w / 2 + .6), 1.6);

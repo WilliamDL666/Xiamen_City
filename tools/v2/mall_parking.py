@@ -116,6 +116,7 @@ def run(key, name, sh, plot, doors, plaza=None, fn=None, region=None, nogo=None,
     keepB = unary_union([b['g'].buffer(3) for b in B if not any(math.hypot(b['c'][0] - x, b['c'][1] - z) < r for x, z, r in hid)])                       # 12-23 修：和外壳挨着、但没藏的楼也要让开（以前漏了，宝龙压了 30_-20#9）
     trees = unary_union([t.buffer(1.6) for t in trees_in(bb)]) if trees_in(bb) else Polygon()
     gar = garages(sh, car.union(plot.difference(keepB)), rd, door_pts[0], unary_union([side] + ([plaza] if plaza is not None else [])))
+    if key == 'powerlong': gar = [(8008.0, -5052.0, *gar[0][2:3], 5.2, *gar[0][4:])] + list(gar[1:])      # 12-24：收窄、挪 1.3 米，正好落在东面不开店的那一格，不压旁边的店招
     gzone = [garage_zone(g_[:4]) for g_ in gar]                                  # 地库口外 7 米宽、18 米长留空
     avoid = unary_union(gzone + [ln.buffer(3.5) if not ln.is_empty else Polygon(), side, foot, keepB, trees, sh['all'].buffer(4), *[d.buffer(12) for d in door_pts]] + ([plaza] if plaza is not None else []))
     # 只在楼这一侧：地块去掉车道面、车流车道、人行道以后，和外壳连着的那一块（不过街）

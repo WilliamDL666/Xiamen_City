@@ -262,7 +262,8 @@ def export(ob, path):
     bpy.context.view_layer.objects.active = ob
     kw = dict(filepath=path, export_format='GLB', use_selection=True, export_apply=True, export_yup=True,
               export_extras=True, export_animations=False, export_cameras=False, export_lights=False)
-    for extra in ({'export_image_format': 'JPEG', 'export_image_quality': 85},
+    for extra in (*(({'export_image_format': 'AUTO'},) if '--png' in sys.argv else ()),      # --png：贴图保持原格式。色块贴图存 PNG 比 JPEG 小一半，边也干净（中华城外壳用）
+                  {'export_image_format': 'JPEG', 'export_image_quality': 85},
                   {'export_image_format': 'JPEG', 'export_jpeg_quality': 85},
                   {'export_image_format': 'JPEG'}, {}):
         try:

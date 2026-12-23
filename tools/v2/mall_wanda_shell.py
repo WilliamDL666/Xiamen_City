@@ -109,7 +109,7 @@ def poster(p0, p1, c, k):
 def screen(p0, p1, c, z, w, h):                             # 大屏：红框、金边，框角四只小灯笼格
     n, a = edge(p0, p1)[2:]; x, y = at(p0, p1, c, .9); bar('wf_red', p0, p1, c - w / 2 - .9, c + w / 2 + .9, 0, .75, z - .9, z + h + .9); bar('wf_gold', p0, p1, c - w / 2 - 1.05, c + w / 2 + 1.05, 0, .6, z - 1.05, z + h + 1.05); bar('wf_gold', p0, p1, c - w / 2 - .12, c + w / 2 + .12, .7, .82, z - .12, z + h + .12)
     qbox('screen', x, y, z, w, .3, h, a); q = at(p0, p1, c, 1.07); SCREENS.append([round(q[0], 3), round(q[1], 3), z, w, h, round(n[0], 4), round(n[1], 4)])
-def gate(i, c, w, pw, d, title, hs, zt, doors, peak=33.6, shoulder=7, canopy=7.0, cz=6.2):
+def gate(i, c, w, pw, d, title, hs, zt, doors, peak=33.6, shoulder=7, canopy=7.0, cz=6.2, tu=0):      # tu：门头字往一边挪多少
     # 大门：红橙灯笼格门柱、玻璃中庭、深红门头金字、悬挑雨棚（净高 ≥ 4.5 米不落柱）；顶上折起来的彩带。zt = 玻璃顶
     p0, p1 = E(i); a = edge(p0, p1)[3]; h = w / 2; u0, u1 = c - h, c + h
     slab('wf_stone', p0, p1, [(u0, 0), (u1, 0), (u1, RZ + RW + .5), (u1 - shoulder, peak), (u0 + shoulder, peak), (u0, RZ + RW + .5)], -.4, d, 'wf_stone'); COLL.append(rect_at(*at(p0, p1, c, d / 2), w, d + .4, a))
@@ -121,7 +121,7 @@ def gate(i, c, w, pw, d, title, hs, zt, doors, peak=33.6, shoulder=7, canopy=7.0
     dw = 2.03; m = min(doors, int(2 * g / dw)); b = m * dw / 2
     for k in range(m): quad('wf_door', p0, p1, c - b + k * dw, c - b + (k + 1) * dw - .02, .02, 4.4, d + .2)
     if g - b > .3: [quad('wf_glass', p0, p1, *((c - g, c - b) if s < 0 else (c + b, c + g)), 0, 4.4, d + .14, (0, 0, max(1, round((g - b) / 2)), 1)) for s in (-1, 1)]
-    ht = hs + 2.2; z0 = zt + .5; bar('wf_gold', p0, p1, c - g - .6, c + g + .6, d, d + .75, z0, z0 + ht); bar('wf_deep', p0, p1, c - g - .4, c + g + .4, d, d + .9, z0 + .2, z0 + ht - .2); sign(title, p0, p1, c, z0 + ht / 2, hs, mt='wf_hi', mp=None, off=d + .95)
+    ht = hs + 2.2; z0 = zt + .5; bar('wf_gold', p0, p1, c - g - .6, c + g + .6, d, d + .75, z0, z0 + ht); bar('wf_deep', p0, p1, c - g - .4, c + g + .4, d, d + .9, z0 + .2, z0 + ht - .2); sign(title, p0, p1, c + tu, z0 + ht / 2, hs, mt='wf_hi', mp=None, off=d + .95)
     top = peak - RW - .35; R = [(u0, RZ), (u0 + shoulder, top), (u1 - shoulder, top), (u1, RZ)]; ribbon(p0, p1, R, d + .02, .5)
     for s in (-1, 1): ribbon_side(p0, p1, u0 if s < 0 else u1, RZ, .5, d + .52, s)
     cw = 2 * g + 1.4; bar('wf_red', p0, p1, c - cw / 2, c + cw / 2, d, d + canopy, cz, cz + .34); bar('wf_gold', p0, p1, c - cw / 2 - .1, c + cw / 2 + .1, d, d + canopy + .1, cz + .34, cz + .44); bar('wf_gold', p0, p1, c - cw / 2 - .06, c + cw / 2 + .06, d, d + canopy + .06, cz - .08, cz); bar('wf_cream', p0, p1, c - cw / 2 + .4, c + cw / 2 - .4, d, d + canopy - .4, cz - .14, cz - .08)
@@ -165,7 +165,10 @@ peak(*E(1), 5.6, LN[1] - 5.6, 33.2, 6.2)
 screen(*E(0), 16, 8.4, 22, 12); screen(*E(1), LN[1] / 2, 8.2, 26, 15)
 p0, p1 = E(7); pylon(p0, p1, 23.4, 5.2, 0, .8, 6.8, 20.9); quad('wf_glass', p0, p1, 1.6, 6.2, 14, 22.2, .12, (0, 0, 2, 2))
 gate(0, 49.0, 36.0, 5.2, 4.6, '万达广场', 4.2, 20.6, 12)
-gate(2, 22.0, 31.0, 5.2, 4.2, '万达广场', 3.2, 19.6, 8, canopy=8.0, cz=5.6)
+gate(2, 22.0, 31.0, 5.2, 4.2, '万达广场', 3.2, 19.6, 8, canopy=8.0, cz=5.6, tu=-3.0)
+# 西门右边被城市里一栋楼挡住：字往露出来的一侧挪 3 米，那一侧门柱上再竖一块灯箱（12-24）
+p0, p1 = E(2); _u = 22.0 - 15.5 + 5.2 / 2 + .3; bar('wf_gold', p0, p1, _u - 1.36, _u + 1.36, 4.9, 5.2, 7.7, 17.5); bar('wf_deep', p0, p1, _u - 1.2, _u + 1.2, 5.2, 5.34, 7.86, 17.34)
+for k, ch in enumerate('万达广场'): sign(ch, p0, p1, _u, 16.1 - k * 2.3, 1.75, mt='wf_hi', mp=None, off=5.38)
 gate(4, 62.0, 27.0, 2.6, 3.4, '金街', 3.0, 14.6, 8, canopy=5.0, cz=5.4)
 # ---- 屋顶：步行街采光带、三个圆中庭穹顶、影城、设备 ----
 qbox('wf_glass', -8, -20, H, 12, 150, .8)

@@ -1,174 +1,66 @@
-# 中华城外壳（地编 12-23，总策划第二轮：照万达的办法新做，不烘焙贴图，走 tripo 地标那条路摆放；旧的 xmmarks 烘焙模型只在 ?oldmalls4 时用）
-# 轮廓、骑楼、两片橄榄形玻璃顶、内院开口、位置朝向都照 tools/blender/zhonghua_fp.json（和旧模型同一套 Blender 坐标：x 右、y 进深、正面朝 -y 对思明南路）。
-# 干净材质：每种材质一张小贴图（窗、店面、玻璃门、宝瓶栏杆、花砖都画在贴图里），墙面按开间铺 UV，柱子、拱券、线脚、招牌才做体块。
-# 面数：tripo_import 普通地标上限 3 万面（超了会减面），文件 ≤ 1.5 MB 约合 2 万面，这里控制在 1.6 万以内。
-# 夜里：mall_night.js 按材质名给夜光（zh_shop / zh_win / zh_door 贴图反相、按格随机亮暗；led、sp*、sign_* 按自己的颜色亮）。
-# 用法：blender -b -P tools/v2/mall_zhonghua_shell.py
-#   导出 raw/mall_build/lm_zhonghua.glb + lm_zhonghua_coll.json，并改 v2/data/tripo_landmarks.json 的 zhonghua 一项（x、z、h、coll）；
-#   然后拷到 assets/tripo/lm_zhonghua.glb，跑 tools/v2/tripo_import.py -- --only zhonghua
-exec(open('F:/ZUOPINJI/XiamenToyCity/raw/mall_build/mk.py', encoding='utf-8').read())
-import json, random, collections
-from mathutils import geometry as _geo
+# 中华城外壳（地编 12-24 风格统一，第四轮）：老厦门骑楼。红砖席纹墙、奶白窗套、墨绿木窗、花砖腰线、弧形山花、宝瓶栏杆；廊下圆拱、吊灯、横店招和竖挂的老招牌
+# 轮廓、骑楼、两片橄榄形玻璃顶、内院开口、位置朝向都照 tools/blender/zhonghua_fp.json（Blender 坐标：x 右、y 进深、正面朝 -y 对思明南路），和以前一样，室内按它接的，不能动
+# 贴图在 tools/v2/mall_tex_zhonghua.py（墙、砖、栏杆）、mall_tex_shop.py 和 mall_front_tex.py（橱窗）、mall_zhonghua_signs.py（店招，店名取室内 L1 铺位）
+# 材质名：zh_* 一直显示；zy_* 是内院的楼板、回廊、平面店面，室内搭好后 v2/mall_zhonghua_mount.js 按名字藏掉；zh_door 室内搭好后换成自动门。夜里 mall_night.js 按材质名亮
+# 门口和内院的摆件（喷泉、树、灯、灯串、花盆、长椅）在 v2/mall_zhonghua_front.js，不在这里
+# 限制：≤ 3 万面、glb ≤ 1.5 MB。盒子不画背面，纯色合成一张色板
+# 用法：python tools/v2/mall_zhonghua_signs.py → blender -b -P tools/v2/mall_zhonghua_shell.py（导出 raw/mall_build/lm_zhonghua.glb，并改 v2/data/tripo_landmarks.json 的 zhonghua 一项）→ 拷到 assets/tripo/ → tripo_import.py -- --only zhonghua --force
 ROOT = 'F:/ZUOPINJI/XiamenToyCity/'
+exec(open(ROOT + 'raw/mall_build/mk.py', encoding='utf-8').read())
+import sys, json, math, collections; sys.path.insert(0, ROOT + 'tools/v2'); sys.dont_write_bytecode = True
+from mathutils import geometry as _geo
+import mall_front_tex as FT, mall_tex_shop as ST, mall_tex_zhonghua as ZT
 fp = json.load(open(ROOT + 'tools/blender/zhonghua_fp.json', encoding='utf-8'))
 reset()
 exec(open(OUT + 'detail.py', encoding='utf-8').read()); kit_mats()
-rng = np.random.default_rng(11)
-def Cl(h): return np.array(col(h), np.float32) ** 1.25   # 自己画的贴图：mk.tex 存进去当 sRGB 用，lin() 会把深色压成黑（玻璃一片黑）；这里只压一点
-def grad(a, y0, y1, x0, x1, top, bot):
-    n = max(1, y1 - y0); g = np.linspace(0, 1, n)[:, None, None]
-    a[y0:y1, x0:x1, :3] = Cl(top) * (1 - g) + Cl(bot) * g
-def sheen(a, y0, y1, x0, x1, k=.18, w=.18, s=.7):          # 玻璃上的一道斜反光
-    H, W = y1 - y0, x1 - x0
-    yy, xx = np.mgrid[0:H, 0:W]; d = (xx / max(1, W) + yy / max(1, H) * s) % 1.0
-    m = np.clip(1 - np.abs(d - .45) / w, 0, 1)[..., None] * k
-    a[y0:y1, x0:x1, :3] = a[y0:y1, x0:x1, :3] * (1 - m) + m
-def stone_bg(a, base, noise=.05):
-    H, W = a.shape[:2]; a[..., :3] = Cl(base) * (1 - noise + noise * rng.random((H, W, 1)))
-# ---------------- 贴图（row 0 在上） ----------------
-def f_win2(a):                       # 二楼：一格 = 半个开间（约 3.2 米）× 3.7 米；石墙、窗楣（带拱心石）、窗台、十字窗框
-    H, W = a.shape[:2]; stone_bg(a, '#e6dece')
-    x0, x1, y0, y1 = int(W * .2), int(W * .8), int(H * .3), int(H * .84)
-    a[y0 - 17:y0 - 7, x0 - 9:x1 + 9, :3] = Cl('#f3eee3'); a[y0 - 7:y0 - 4, x0 - 9:x1 + 9, :3] = Cl('#9b9080')
-    a[y0 - 20:y0 - 2, W // 2 - 6:W // 2 + 6, :3] = Cl('#f6f2ea'); a[y0 - 2:y0, W // 2 - 6:W // 2 + 6, :3] = Cl('#a0968a')
-    a[y0:y1, x0:x1, :3] = Cl('#b1a590')
-    grad(a, y0 + 3, y1 - 2, x0 + 4, x1 - 2, '#a5bcc8', '#33464f'); sheen(a, y0 + 3, y1 - 2, x0 + 4, x1 - 2)
-    fr = Cl('#f4f2ec'); a[y0 + 3:y1 - 2, W // 2 - 2:W // 2 + 2, :3] = fr; t = y0 + int((y1 - y0) * .3); a[t - 2:t + 2, x0 + 4:x1 - 2, :3] = fr
-    a[y0 + 3:y1 - 2, x0 + 4:x0 + 7, :3] = fr; a[y0 + 3:y1 - 2, x1 - 5:x1 - 2, :3] = fr; a[y0 + 3:y0 + 6, x0 + 4:x1 - 2, :3] = fr; a[y1 - 5:y1 - 2, x0 + 4:x1 - 2, :3] = fr
-    a[y1:y1 + 6, x0 - 7:x1 + 7, :3] = Cl('#f0e9db'); a[y1 + 6:y1 + 9, x0 - 7:x1 + 7, :3] = Cl('#a39885')
-def f_win3(a):                       # 三、四楼：一格 = 半个开间 × 8.5 米，上下两扇高窗，中间一块凹进去的窗间板，上面一扇拱顶
-    H, W = a.shape[:2]; stone_bg(a, '#e6dece')
-    x0, x1 = int(W * .17), int(W * .83)
-    for (y0, y1, arch) in ((int(H * .08), int(H * .45), False), (int(H * .58), int(H * .94), True)):
-        a[y0:y1, x0:x1, :3] = Cl('#b1a590')
-        grad(a, y0 + 3, y1 - 2, x0 + 4, x1 - 2, '#a9c0cb', '#30434c'); sheen(a, y0 + 3, y1 - 2, x0 + 4, x1 - 2, s=.35)
-        fr = Cl('#f4f2ec')
-        for xx in (x0 + 4, (x0 + x1) // 2 - 1, x1 - 5): a[y0 + 3:y1 - 2, xx:xx + 3, :3] = fr
-        for yy in (y0 + 3, y0 + int((y1 - y0) * .25), y1 - 5): a[yy:yy + 3, x0 + 4:x1 - 2, :3] = fr
-        if arch:                     # 拱顶：上面一段画成半圆，外面一圈石券
-            r = (x1 - x0) / 2; cx = (x0 + x1) / 2; yy, xx = np.mgrid[y0 - int(r):y0, x0 - 6:x1 + 6]
-            d = np.hypot(xx - cx, yy - y0)
-            band = (d > r + 1) & (d < r + 7); inner = d <= r - 3
-            sl = a[y0 - int(r):y0, x0 - 6:x1 + 6, :3]; sl[band] = Cl('#f3eee3'); sl[inner] = Cl('#8aa4b1'); sl[(d > r - 3) & (d <= r + 1)] = Cl('#f4f2ec')
-        a[y1:y1 + 5, x0 - 6:x1 + 6, :3] = Cl('#efe8da'); a[y1 + 5:y1 + 8, x0 - 6:x1 + 6, :3] = Cl('#a39885')
-    p0, p1 = int(H * .47), int(H * .55)
-    a[p0:p1, x0:x1, :3] = Cl('#d3c9b5'); a[p0:p0 + 2, x0:x1, :3] = Cl('#a79c88')
-def mk_shop(seed):
-    def f(a):                        # 店面橱窗：一格 = 半个开间 × 3.7 米；浅色铝框、石材勒脚、上面一道横档、玻璃里看得到陈列
-        H, W = a.shape[:2]; r = np.random.default_rng(seed); a[..., :3] = Cl('#dcd8cf')
-        a[int(H * .9):, :, :3] = Cl('#cfc6b4'); a[int(H * .9):int(H * .9) + 2, :, :3] = Cl('#a99f8b')
-        gx0, gx1, gy0, gy1 = 4, W - 4, 5, int(H * .9) - 3
-        grad(a, gy0, gy1, gx0, gx1, '#a7a397', '#6c675d')                                      # 店里亮着灯：暖灰的墙面
-        fl = int(H * .78); a[fl:gy1, gx0:gx1, :3] = Cl('#b9ab95')                        # 店里的地面
-        pal = ['#c98b5a', '#e8d9b8', '#7b9cb0', '#b75b52', '#8fae7c', '#e6c36a', '#f2efe8', '#5d6f8f']
-        for k in range(r.integers(3, 6)):                                                     # 陈列：台子、衣架、货品
-            w = r.integers(8, 26); h = r.integers(10, 40); x = r.integers(gx0 + 2, gx1 - w - 2); y = fl - h
-            a[y:fl, x:x + w, :3] = Cl(pal[r.integers(len(pal))]); a[y:y + 2, x:x + w, :3] *= 1.15
-        for k in range(r.integers(2, 4)):                                                     # 吊灯点
-            x = r.integers(gx0 + 6, gx1 - 6); a[gy0 + 30:gy0 + 34, x - 3:x + 3, :3] = Cl('#f6e6c4')
-        a[gy0:gy1, gx0:gx1, :3] *= .82; sheen(a, gy0, gy1, gx0, gx1, k=.28, w=.12, s=.9)   # 玻璃压一点暗、一道斜反光
-        t = int(H * .26); a[t - 2:t + 2, :, :3] = Cl('#dcd8cf'); a[:, W // 2 - 2:W // 2 + 2, :3] = Cl('#dcd8cf')
-    return f
-def f_door(a):                       # 玻璃门：一格 = 一扇门 1.6 × 4.6 米；不锈钢框、推杆、上亮子
-    H, W = a.shape[:2]; a[..., :3] = Cl('#d9d6d0')
-    grad(a, 4, H - 4, 4, W - 4, '#536873', '#26323a'); sheen(a, 4, H - 4, 4, W - 4, k=.22, w=.15)
-    t = int(H * .2); a[t - 3:t + 3, :, :3] = Cl('#d9d6d0')
-    b = int(H * .58); a[b - 2:b + 2, 10:W - 10, :3] = Cl('#efece6'); a[int(H * .97):, :, :3] = Cl('#b9b4aa')
-def f_back(a):                       # 石顶街一面的一楼：一格 = 半个开间 × 6.7 米；石墙分缝、一扇店窗、窗上一道小雨棚影子
-    H, W = a.shape[:2]; stone_bg(a, '#dccdb2')
-    for y in range(0, int(H * .42), 12): a[y:y + 2, :, :3] = Cl('#c2b293')
-    x0, x1, y0, y1 = int(W * .12), int(W * .88), int(H * .45), int(H * .95)
-    a[y0 - 8:y0 - 2, x0 - 6:x1 + 6, :3] = Cl('#6b6157'); a[y0 - 2:y0, x0 - 6:x1 + 6, :3] = Cl('#4c443c')
-    a[y0:y1, x0:x1, :3] = Cl('#d9d6d0'); mk_shop(7)(a[y0 + 3:y1, x0 + 3:x1 - 3])
-def f_balu(a):                       # 宝瓶栏杆：一格 0.9 米宽 × 0.95 米高，两只瓶柱
-    H, W = a.shape[:2]; a[..., :3] = Cl('#5c554b')
-    a[:int(H * .12), :, :3] = Cl('#ece5d6'); a[int(H * .12):int(H * .15), :, :3] = Cl('#a49a88')
-    a[int(H * .88):, :, :3] = Cl('#e2dac9')
-    for c in (W * .25, W * .75):
-        for y in range(int(H * .15), int(H * .88)):
-            t = (y - H * .15) / (H * .73); r = W * (.07 + .09 * abs(np.sin(np.pi * min(1, t * 1.25))) ** 1.5 if t < .8 else .07 + .02)
-            x0, x1 = int(c - r), int(c + r) + 1; xs = np.linspace(0, 1, max(1, x1 - x0))[:, None]
-            a[y, x0:x1, :3] = Cl('#efe9dc') * (1.05 - .3 * xs)
-def f_lens(a):                       # 采光顶的一块玻璃（一格一块）：白框、偏青的玻璃、上亮下暗
-    H, W = a.shape[:2]; a[..., :3] = Cl('#eef0ef'); grad(a, 3, H - 3, 3, W - 3, '#a9c7d3', '#6f93a5'); sheen(a, 3, H - 3, 3, W - 3, k=.25, w=.2)
-def f_yard(a):                       # 内院地面一整张：红砖错缝铺满，一圈花砖镶边，中间一圈八角星花砖拼花（喷泉在正中）
-    H, W = a.shape[:2]; a[..., :3] = Cl('#d9cbb2')
-    bc = [Cl('#a5473a'), Cl('#b4553f'), Cl('#963f30'), Cl('#ad4e3c')]
-    bh, bw = 6, 13
-    for r_ in range(0, H, bh):
-        off = (r_ // bh) % 2 * (bw // 2)
-        for c_ in range(-bw, W, bw):
-            x0, x1 = max(0, c_ + off), min(W, c_ + off + bw - 1)
-            if x1 > x0: a[r_:r_ + bh - 1, x0:x1, :3] = bc[(r_ * 7 + c_ * 3) // 13 % 4]
-    yy, xx = np.mgrid[0:H, 0:W]; u = xx / W - .5; v = yy / H - .5
-    B = .07; edge = (np.abs(u) > .5 - B) | (np.abs(v) > .5 - B)                              # 花砖镶边：米白底、蓝色菱形、赭色小方
-    a[edge, :3] = Cl('#efe3c8'); k = 18
-    dm = edge & ((np.abs((xx % k) - k / 2) + np.abs((yy % k) - k / 2)) < k * .32); a[dm, :3] = Cl('#3f6f99')
-    a[edge & ((np.abs((xx % k) - k / 2) + np.abs((yy % k) - k / 2)) < k * .12), :3] = Cl('#c46a3c')
-    R = np.hypot(u, v); ang = np.arctan2(v, u)
-    star = .17 + .06 * np.abs(np.cos(4 * ang))                                                  # 八角星
-    a[(R < .3) & (R > .28), :3] = Cl('#efe3c8')
-    a[(R < .28) & (R > star), :3] = Cl('#efe3c8')
-    a[(R < .28) & (R > star) & ((np.floor(ang / (np.pi / 8)) % 2) == 0), :3] = Cl('#5a8a63')
-    a[(R <= star) & (R > .13), :3] = Cl('#3f6f99'); a[(R <= .13), :3] = Cl('#efe3c8')
-    a[(np.abs(R - .3) < .004) | (np.abs(R - star) < .004), :3] = Cl('#8a5a3a')
-    for qx, qy in ((-.3, -.3), (.3, -.3), (.3, .3), (-.3, .3)):                                 # 四角各一块小菱形花砖
-        d = np.abs(u - qx) + np.abs(v - qy); a[d < .07, :3] = Cl('#efe3c8'); a[d < .045, :3] = Cl('#c46a3c'); a[d < .02, :3] = Cl('#3f6f99')
-TEXW = {'zh_win2': (128, 148, f_win2), 'zh_win3': (128, 340, f_win3), 'zh_shop': (128, 148, mk_shop(1)), 'zh_shop2': (128, 148, mk_shop(2)),
-        'zh_shop3': (128, 148, mk_shop(3)), 'zh_door': (64, 184, f_door), 'zh_back': (128, 268, f_back), 'zh_balu': (64, 68, f_balu),
-        'zh_lens': (64, 64, f_lens), 'zh_yard': (512, 512, f_yard)}
-for k, (w, h, f) in TEXW.items(): tex(k, w, h, f)
-T_stone('zh_stone', base='#e4dccb', joint='#cdc2ac', pw=1.6, ph=.8)
-T_stone('zh_stone2', base='#d8cfbb', joint='#c1b59d', pw=1.2, ph=.6)
-T_stone('zh_pave', base='#d2c4aa', joint='#a99a7f', pw=.6, ph=.6)
-T_stone('zh_roof', base='#c9c5bd', joint='#b2ada3', pw=3, ph=3)
-T_glass('zh_sky', base='#4c6370', frame='#d3d8da', cw=1.2, fh=1.2, spandrel=0)
-for k, c in (('gold', '#d4a640'), ('led', '#ffd78f'), ('zh_hema', '#0c5aa6'), ('zh_water', '#4f93b8'), ('zh_jet', '#e6f4fa'), ('zh_ceil', '#ebe4d5'), ('zh_mat', '#4a3c32')):
-    T_flat(k, c)
-# ---------------- 显式 UV 的面（墙、店面、门、栏杆、玻璃顶、地面） ----------------
+G = ZT.GREEN
+WIN = {'wear': FT.f_win(0, G), 'bag': FT.f_win(1, G), 'cafe': FT.f_win(2, G), 'gem': FT.f_win(3, G), 'market': FT.f_win(5, G), 'tech': ZT.f_tech(G), **{k: f(G) for k, f in ST.KINDS.items()}}
+for k, f in WIN.items(): tex('zh_w_' + k, 304, 200, f)
+for n, w, h, f, m in (('zh_win2', 160, 184, ZT.f_win2, (3.2, 3.7)), ('zh_win3', 160, 424, ZT.f_win3, (3.2, 8.5)), ('zh_tiles', 256, 64, ZT.f_tiles, (3, .75)), ('zh_tile', 64, 64, ZT.f_tile, (.6, .6)), ('zh_balu', 64, 68, ZT.f_balu, (.9, .95)),
+                      ('zh_pave', 128, 128, ZT.f_pave, (1.7, 1.7)), ('zy_brick', 144, 144, ZT.f_brick, (2.4, 2.4)), ('zh_yard', 384, 384, ZT.f_yard, (1, 1)), ('zh_lens', 64, 64, ZT.f_lens, (1, 1)), ('zh_gable', 160, 160, ZT.f_gable, (1, 1)),
+                      ('zh_door', 128, 296, lambda a: FT.f_door(a, '#4f9a80', ZT.BR), (1.6, 4.6)), ('zh_stripe', 32, 32, FT.f_stripe(G), (1.2, 1)), ('zh_stripr', 32, 32, FT.f_stripe(ZT.BR), (1.2, 1))):
+    tex(n, w, h, f); TEXM[n] = m
+SG = json.load(open(OUT + 'zh_signs.json', encoding='utf-8')); _sg = np.load(OUT + 'zh_signs.npy'); tex('zh_sign', _sg.shape[1], _sg.shape[0], lambda a: a.__setitem__((Ellipsis, slice(0, 3)), _sg / 255.0))
+NM = json.load(open(OUT + 'zh_names.json', encoding='utf-8')); _nm = np.load(OUT + 'zh_names.npy'); tex('zh_name', _nm.shape[1], _nm.shape[0], lambda a: a.__setitem__((Ellipsis, slice(0, 3)), _nm / 255.0))
+FLAT = dict(cream=FT.CREAM, cream2='#f6dfb2', green=G, dgreen=ZT.DG, brick=ZT.BR, roof='#e8c79a', ink=FT.INK, ceil='#fff6e2', wood='#8c5230', leaf='#5fa357', gold=FT.GOLD, hi='#ffd257', lamp='#ffe9a8')
+def flat_tex(n, c): tex(n, 8, 8, lambda a: a.__setitem__((Ellipsis, slice(0, 3)), FT.Cl(c))); TEXM[n] = (4, 4)
+for k in ('gold', 'lamp'): flat_tex('zh_' + k, FLAT[k])
+PAL = ['cream', 'cream2', 'green', 'dgreen', 'brick', 'roof', 'ink', 'ceil', 'wood', 'leaf']
+def _pal(a):
+    for i, k in enumerate(PAL): a[:, i * 8:i * 8 + 8, :3] = FT.Cl(FLAT[k])
+tex('zh_pal', 80, 8, _pal); PUV = {}
+for i, k in enumerate(PAL): PUV['zh_' + k] = ('zh_pal', ((i + .5) / 10, .5)); PUV['zy_' + k] = ('zy_pal', ((i + .5) / 10, .5))
+def share(z, h): mat(z, bpy.data.images[h]); TEXM[z] = TEXM.get(h, (4, 4))
+for k in ('pal', 'balu', 'pave', 'tiles', 'gold', 'sign', *['w_' + w for w in WIN]): share('zy_' + k, 'zh_' + k)
+# ---- 显式 UV 的面、贴墙的盒子 ----（bar：默认不画背面；F 里 f 前 k 后 l 左 r 右 t 上 b 下）
 EB = {}
-def _eb(m):
-    if m not in EB: bm = bmesh.new(); EB[m] = (bm, bm.loops.layers.uv.new('UVMap'))
-    return EB[m]
 def face(m, pts, uvs, both=False):
-    bm, uv = _eb(m)
+    if m in PUV: m, q = PUV[m]; uvs = [q] * len(pts)
+    if m not in EB: bm = bmesh.new(); EB[m] = (bm, bm.loops.layers.uv.new('UVMap'))
+    bm, uv = EB[m]
     for P, U in ((pts, uvs),) + (((pts[::-1], uvs[::-1]),) if both else ()):
         f = bm.faces.new([bm.verts.new(p) for p in P])
-        for l, (u, v) in zip(f.loops, U): l[uv].uv = (u, v)
-def wall(m, p0, p1, z0, z1, u0, u1, v0=0., v1=1., off=0., both=False):
-    # 竖直面：p0→p1 沿墙，朝外法线 n（逆时针多边形的边：n = (t.y, -t.x)），往外挪 off 米；从外面看 u 从左往右
-    L, t, n, a = edge(p0, p1); ox, oy = n[0] * off, n[1] * off
-    face(m, [(p0[0] + ox, p0[1] + oy, z0), (p1[0] + ox, p1[1] + oy, z0), (p1[0] + ox, p1[1] + oy, z1), (p0[0] + ox, p0[1] + oy, z1)],
-         [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], both)
-def flat(m, pts, z, uvf, down=False):
-    q = [(x, y, z) for x, y in pts]
-    if down: q = q[::-1]
-    face(m, q, [uvf(p[0], p[1]) for p in q])
+        for l, q in zip(f.loops, U): l[uv].uv = q
+def at(p0, p1, u, d): L_, t, n, a = edge(p0, p1); return (p0[0] + t[0] * u + n[0] * d, p0[1] + t[1] * u + n[1] * d)
+def quad(m, p0, p1, u0, u1, z0, z1, d, uv=(0, 0, 1, 1), both=False):
+    a, b = at(p0, p1, u0, d), at(p0, p1, u1, d); face(m, [(*a, z0), (*b, z0), (*b, z1), (*a, z1)], [(uv[0], uv[1]), (uv[2], uv[1]), (uv[2], uv[3]), (uv[0], uv[3])], both)
+def bar(m, p0, p1, u0, u1, d0, d1, z0, z1, F='flrtb'):
+    c, h = TEXM.get(m, (4, 4)); a, b, A, B = at(p0, p1, u0, d1), at(p0, p1, u1, d1), at(p0, p1, u0, d0), at(p0, p1, u1, d0); w, L = (d1 - d0) / c, (u1 - u0) / c; H = (z1 - z0) / h
+    if 'f' in F: face(m, [(*a, z0), (*b, z0), (*b, z1), (*a, z1)], [(0, 0), (L, 0), (L, H), (0, H)])
+    if 'k' in F: face(m, [(*B, z0), (*A, z0), (*A, z1), (*B, z1)], [(0, 0), (L, 0), (L, H), (0, H)])
+    if 'l' in F: face(m, [(*A, z0), (*a, z0), (*a, z1), (*A, z1)], [(0, 0), (w, 0), (w, H), (0, H)])
+    if 'r' in F: face(m, [(*b, z0), (*B, z0), (*B, z1), (*b, z1)], [(0, 0), (w, 0), (w, H), (0, H)])
+    if 't' in F: face(m, [(*a, z1), (*b, z1), (*B, z1), (*A, z1)], [(0, 0), (L, 0), (L, w), (0, w)])
+    if 'b' in F: face(m, [(*A, z0), (*B, z0), (*b, z0), (*a, z0)], [(0, 0), (L, 0), (L, w), (0, w)])
+def slab(m, p0, p1, P, d0, d1, side=None):                  # (u, z) 多边形往外挤出：山花（P 从左下起逆时针）
+    F = [(*at(p0, p1, u, d1), z) for u, z in P]; B = [(*at(p0, p1, u, d0), z) for u, z in P]; n = len(P); face(m, F, [(0, 0)] * n); face(m, B[::-1], [(0, 0)] * n)
+    for i in range(n): j = (i + 1) % n; face(side or m, [B[i], B[j], F[j], F[i]], [(0, 0)] * 4)
+def flat(m, pts, z, down=False):
+    c, h = TEXM.get(m, (4, 4)); q = [(x, y, z) for x, y in pts]; q = q[::-1] if down else q; face(m, q, [(p[0] / c, p[1] / h) for p in q])
 def eflush():
     for m, (bm, uv) in EB.items():
-        me = bpy.data.meshes.new('e_' + m); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new('e_' + m, me)
-        bpy.context.scene.collection.objects.link(o); o.data.materials.append(mat(m))
+        bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=.0005); me = bpy.data.meshes.new('e_' + m); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new('e_' + m, me); bpy.context.scene.collection.objects.link(o); o.data.materials.append(mat(m))
     EB.clear()
-def ftext(m, s, cx, cy, cz, hgt, rot=0.0):
-    # 平面字（不挤出，省面）：rot=0 朝 -y；rot = 墙的方向角时朝墙外
-    ft = bpy.data.fonts.load(FONT, check_existing=True)
-    cu = bpy.data.curves.new('tx', 'FONT'); cu.font = ft; cu.body = s; cu.align_x = 'CENTER'; cu.align_y = 'CENTER'
-    cu.extrude = 0; cu.resolution_u = 1; cu.fill_mode = 'FRONT'
-    ob = bpy.data.objects.new('tx', cu); bpy.context.scene.collection.objects.link(ob)
-    dg = bpy.context.evaluated_depsgraph_get(); ev = ob.evaluated_get(dg); me = ev.to_mesh()
-    bm = bmesh.new(); bm.from_mesh(me); vs = list(bm.verts); ev.to_mesh_clear(); bpy.data.objects.remove(ob); bpy.data.curves.remove(cu)
-    ys = [v.co.y for v in vs]; xs = [v.co.x for v in vs]
-    sc = hgt / max(.01, max(ys) - min(ys)); cx0 = (max(xs) + min(xs)) / 2; cy0 = (max(ys) + min(ys)) / 2
-    bmesh.ops.translate(bm, vec=(-cx0, -cy0, 0), verts=vs); bmesh.ops.scale(bm, vec=(sc, sc, 1), verts=vs)
-    bmesh.ops.rotate(bm, verts=vs, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi / 2, 3, 'X'))
-    if rot: bmesh.ops.rotate(bm, verts=vs, cent=(0, 0, 0), matrix=Matrix.Rotation(rot, 3, 'Z'))
-    bmesh.ops.translate(bm, vec=(cx, cy, cz), verts=vs)
-    tm = bpy.data.meshes.new('tmp'); bm.to_mesh(tm); bm.free(); _bm(m).from_mesh(tm); bpy.data.meshes.remove(tm)
-    return (max(xs) - min(xs)) * sc
-def at(p0, p1, u, d):                # 沿墙 u 米、往外 d 米的点
-    L, t, n, a = edge(p0, p1); return (p0[0] + t[0] * u + n[0] * d, p0[1] + t[1] * u + n[1] * d)
-def box_on(m, p0, p1, u0, u1, d0, d1, z0, z1):     # 贴墙的方块：沿墙 u0..u1，离墙 d0..d1（往外为正）
-    L, t, n, a = edge(p0, p1); c = at(p0, p1, (u0 + u1) / 2, (d0 + d1) / 2); qbox(m, c[0], c[1], z0, u1 - u0, d1 - d0, z1 - z0, a)
 def _inset(poly, d):
     n_, out = len(poly), []
     for i in range(n_):
@@ -209,110 +101,127 @@ def columns(L, doors):                       # 柱子位置：门那一跨宽 DB
     for c in cs[1:]:
         if c - out[-1] > 1.6: out.append(c)
     return out, dbays
-SH = ['zh_shop', 'zh_shop2', 'zh_shop3']; SP = ['sp1', 'sp5', 'sp2', 'sp3', 'sp6', 'sp4']
 COLL = [[list(p) for p in fp['inner']]]
-def arch(m, p0, p1, ua, ub, off, top=CT, spr=SPR, rise=RISE, n=7):   # 一跨拱券（两面），ua..ub 是两根柱子之间的净跨
-    L, t, nn, a = edge(p0, p1); um, hw = (ua + ub) / 2, (ub - ua) / 2
-    zs = [spr + rise * math.sqrt(max(0, 1 - ((ua + (ub - ua) * k / n - um) / hw) ** 2)) for k in range(n + 1)]
-    for k in range(n):
-        u0, u1 = ua + (ub - ua) * k / n, ua + (ub - ua) * (k + 1) / n; q0, q1 = at(p0, p1, u0, off), at(p0, p1, u1, off)
-        face(m, [(q0[0], q0[1], zs[k]), (q1[0], q1[1], zs[k + 1]), (q1[0], q1[1], top), (q0[0], q0[1], top)],
-             [(u0 / 1.6, zs[k] / .8), (u1 / 1.6, zs[k + 1] / .8), (u1 / 1.6, top / .8), (u0 / 1.6, top / .8)], both=True)
+AL = math.radians(-6.0275)                     # 室内本地坐标相对模型转的角（mall_zhonghua.js 的 frame.alpha）
+def inl(x, y): return (x * math.cos(AL) - y * math.sin(AL), -x * math.sin(AL) - y * math.cos(AL))
+def pinp(q, x, z):
+    c = False
+    for i in range(len(q)):
+        (xi, zi), (xj, zj) = q[i], q[i - 1]
+        if (zi > z) != (zj > z) and x < (xj - xi) * (z - zi) / (zj - zi) + xi: c = not c
+    return c
+def shop_at(p):                                # 这个点（店面线往里 2 米）属于室内哪家店；不在店里（楼梯、机房）写最近的店
+    x, z = inl(*p)
+    k = next((k for k, o in enumerate(SG) if k and any(pinp(q, x, z) for q in o['poly'])), 0)
+    if not k:                                  # 楼梯、机房外面那几跨：写最近的店，和旁边几块不重
+        near = sorted(range(1, len(SG)), key=lambda i: min([math.hypot(a - x, b - z) for q in SG[i]['poly'] for a, b in q] or [999])); k = next(i for i in near if i not in shop_at.last)
+    shop_at.last = (shop_at.last + [k])[-3:]; return k
+shop_at.last = []
+def vsign(p0, p1, u, d0, d1, z0, z1, k):                    # 竖挂的老招牌：两面都是店名，外边一条金边
+    b = SG[k]['vuv']; e = .002; U = (b[0] + e, 1 - b[3] + e, b[2] - e, 1 - b[1] - e); y = .09
+    a0, a1, c0, c1 = at(p0, p1, u - y, d0), at(p0, p1, u - y, d1), at(p0, p1, u + y, d0), at(p0, p1, u + y, d1); Q = [(U[0], U[1]), (U[2], U[1]), (U[2], U[3]), (U[0], U[3])]
+    face('zh_sign', [(*a0, z0), (*a1, z0), (*a1, z1), (*a0, z1)], Q); face('zh_sign', [(*c1, z0), (*c0, z0), (*c0, z1), (*c1, z1)], Q)
+    bar('zh_gold', p0, p1, u - y - .02, u + y + .02, d1, d1 + .05, z0 - .05, z1 + .05, 'flr'); bar('zh_gold', p0, p1, u - y, u + y, d0, d1, z0, z1, 'tb')
+SW = .3                             # 橱窗离店面线多远：室内搭起来以后，外墙面比店面线最多凸出 .25 米，贴墙放会被盖住（12-24 实测）
+def shopwin(k, p0, p1, c, w, d, z1):
+    quad('zh_w_' + shop_kind(k), p0, p1, c - w / 2, c + w / 2, 0, z1, d + SW, (0, 0, 1, 1) if w > 4 else (.32, 0, .68, 1)); bar('zh_dgreen', p0, p1, c - w / 2, c + w / 2, d, d + SW, 0, z1, 'lrt')
+def hsign(m, p0, p1, c, w, d, z0, k):                        # 横店招：底板、金边、图集
+    h = w * 75 / 341; b = SG[k]['uv']; bar('zh_ink', p0, p1, c - w / 2 - .06, c + w / 2 + .06, d, d + .2, z0 - .06, z0 + h + .06, 'fb'); quad(m, p0, p1, c - w / 2, c + w / 2, z0, z0 + h, d + .22, (b[0] + .002, 1 - b[3] + .002, b[2] - .002, 1 - b[1] - .002)); return h
+_n = [0]
+def shop_kind(k):                                           # 橱窗跟着业态走；同一家连着几跨的，隔一跨换一种陈列
+    w = SG[k]['win']; _n[0] += 1; alt = {'wear': 'bag', 'bag': 'wear', 'gem': 'optic', 'optic': 'gem', 'market': 'gem', 'cafe': 'sweet', 'sweet': 'cafe', 'flower': 'tea', 'tech': 'toy', 'toy': 'flower', 'book': 'tea'}
+    if w == shop_kind.last: w = alt.get(w, 'book')
+    shop_kind.last = w; return w
+shop_kind.last = ''
+def arch(m, p0, p1, ua, ub, off, top, spr, rise, n=10, deep=.5):       # 半圆拱券：外面、里面、拱底三层
+    um, hw = (ua + ub) / 2, (ub - ua) / 2; V = [(um - hw * math.cos(math.pi * k / n), spr + rise * math.sin(math.pi * k / n)) for k in range(n + 1)]; P = lambda u, d, z: (*at(p0, p1, u, d), z); Z = [(0, 0)] * 4; g = 'zh_gold' if m[:2] == 'zh' else 'zy_gold'
+    for (u0, z0), (u1, z1) in zip(V, V[1:]):
+        face(m, [P(u0, off, z0), P(u1, off, z1), P(u1, off, top), P(u0, off, top)], Z); face(m, [P(u1, off - deep, z1), P(u0, off - deep, z0), P(u0, off - deep, top), P(u1, off - deep, top)], Z); face(m.replace('cream', 'cream2'), [P(u0, off - deep, z0), P(u1, off - deep, z1), P(u1, off, z1), P(u0, off, z0)], Z)
+    E = [(um + (u - um) * 1.045, spr + (z - spr) * 1.085) for u, z in V]                      # 拱边一圈金线
+    for a, b, c, d in zip(V, V[1:], E[1:], E): face(g, [P(*(a[0], off + .03, a[1])), P(b[0], off + .03, b[1]), P(c[0], off + .03, c[1]), P(d[0], off + .03, d[1])], Z)
+def pillar(q, p0, p1, c, w, d0, d1, z1, F='fklr', tile=True):   # 骑楼柱：奶白柱身，柱脚一圈花砖，柱头金线
+    P = lambda m: q + m; bar(P('green'), p0, p1, c - w / 2 - .1, c + w / 2 + .1, d0 - .1, d1 + .1, 0, .22, F)
+    if tile: k = 'zh_tile'; n = max(1, round((w + .08) / .6)); TEXM[k] = ((w + .08) / n, .6); bar(k, p0, p1, c - w / 2 - .04, c + w / 2 + .04, d0 - .04, d1 + .04, .22, .82, F); bar(P('gold'), p0, p1, c - w / 2 - .06, c + w / 2 + .06, d0 - .06, d1 + .06, .82, .9, F)
+    bar(P('cream'), p0, p1, c - w / 2, c + w / 2, d0, d1, .22 if not tile else .9, z1 - .3, F); bar(P('gold'), p0, p1, c - w / 2 - .05, c + w / 2 + .05, d0 - .05, d1 + .05, z1 - .4, z1 - .3, F); bar(P('cream'), p0, p1, c - w / 2 - .12, c + w / 2 + .12, d0 - .12, d1 + .12, z1 - .3, z1, F + 'b')
+def cone(m, x, y, z0, r0, z1, r1, bot=False, n=5):
+    P = lambda r, k, z: (x + r * math.cos(k * 2 * math.pi / n), y + r * math.sin(k * 2 * math.pi / n), z); [face(m, [P(r0, k, z0), P(r0, k + 1, z0), P(r1, k + 1, z1), P(r1, k, z1)], [(0, 0)] * 4) for k in range(n)]
+    if bot: face(m, [P(r0, k, z0) for k in range(n)][::-1], [(0, 0)] * n)
+def lantern(p0, p1, u, d, z):                                # 廊下吊灯
+    x, y = at(p0, p1, u, d); quad('zh_dgreen', p0, p1, u - .025, u + .025, z - .6, z, d, both=True); cone('zh_dgreen', x, y, z - .76, .36, z - .56, .05); cone('zh_lamp', x, y, z - 1.08, .14, z - .74, .24, True)
+for k in ('green', 'cream'): flat_tex('zh_' + k + '_', FLAT[k])
+def door(p0, p1, du, dw, d, nm, arc):                        # 门：奶白门套、花砖门楣、墨绿牌金字
+    d0, d1 = du - dw / 2, du + dw / 2; quad('zh_door', p0, p1, d0, d1, 0, 4.6, d + .02, (0, 0, round(dw / 1.6), 1))
+    for x in (d0 - .34, d1 + .34): pillar('zh_', p0, p1, x, .66, d - .05, d + .42, 4.9, 'flr')
+    bar('zh_cream', p0, p1, d0 - .8, d1 + .8, d - .05, d + .5, 4.6, 5.1, 'flrb'); bar('zh_brick', p0, p1, d0 + .1, d1 - .1, d + .1, d + 2.1, .05, .08, 'flrt')
+def hole(p0, p1, ua, ub, du, dw, top, d):                   # 门那一跨的墙：中间留门洞（室内搭好后假门藏掉，人从洞里走进去）
+    quad('zh_cream', p0, p1, ua, du - dw / 2, 0, top, d); quad('zh_cream', p0, p1, du + dw / 2, ub, 0, top, d); quad('zh_cream', p0, p1, du - dw / 2, du + dw / 2, 4.6, top, d)
 # ---------------- 外墙 ----------------
 for i in range(N):
-    p0, p1 = O[i], O[(i + 1) % N]; L, t, n, a = edge(p0, p1)
-    dl = [(u, w, nm) for e, u, w, nm in DOORS if e == i]
-    cols, dbays = columns(L, [u for u, w, nm in dl])
-    isd = lambda ua, ub: any(abs((ua + ub) / 2 - (a_ + b_) / 2) < .1 for a_, b_ in dbays)
+    p0, p1 = O[i], O[(i + 1) % N]; L, t, n, a = edge(p0, p1); dl = [(u, w, nm) for e, u, w, nm in DOORS if e == i]; cols, dbays = columns(L, [u for u, w, nm in dl])
+    isd = lambda ua, ub: any(abs((ua + ub) / 2 - (a_ + b_) / 2) < .1 for a_, b_ in dbays); dr = lambda ua, ub: next((u, w, nm) for u, w, nm in dl if ua - .1 <= u <= ub + .1)
     if ARC[i]:
-        # 骑楼：方石柱（柱础、柱头）、拱券、廊顶、廊上横梁和挑檐
-        for c in cols:
-            box_on('zh_stone', p0, p1, c - .5, c + .5, -1.0, 0, 0, SPR - .25)
-            box_on('zh_stone2', p0, p1, c - .62, c + .62, -1.12, .12, 0, .45)
-            box_on('zh_stone2', p0, p1, c - .66, c + .66, -1.16, .16, SPR - .3, SPR)
-        for ua, ub in zip(cols, cols[1:]): arch('zh_stone', p0, p1, ua + .5, ub - .5, -.35)
-        box_on('zh_stone', p0, p1, -.3, L + .3, -.7, 0, CT, BEAM)
-        box_on('zh_stone2', p0, p1, -.4, L + .4, -.9, .3, BEAM, BEAM + .3)
-        (ix, iy), (jx, jy) = I[i], I[(i + 1) % N]
-        flat('zh_ceil', [p0, p1, (jx, jy), (ix, iy)], CT, lambda x, y: (x / 4, y / 4), down=True)
-        flat('zh_pave', [p0, p1, (jx, jy), (ix, iy)], .04, lambda x, y: (x / .6, y / .6))
-        # 廊里：店面（每跨两格橱窗）、店招灯箱、店面上一段石墙、廊顶吸顶灯；门那一跨是玻璃门 + 石门套
+        for c in cols: pillar('zh_', p0, p1, c, 1.0, -1.0, 0, SPR)
+        for ua, ub in zip(cols, cols[1:]): arch('zh_cream', p0, p1, ua + .5, ub - .5, -.12, CT + .02, SPR, RISE)
+        bar('zh_cream', p0, p1, -.3, L + .3, -.75, 0, CT, BEAM, 'fkb'); nt = round(L / 3); quad('zh_tiles', p0, p1, 0, L, 5.36, 6.11, .03, (0, 0, nt, 1)); bar('zh_cream', p0, p1, -.4, L + .4, -.2, .34, BEAM, BEAM + .3, 'ftb')      # 廊上横梁：一条花砖腰线
+        (ix, iy), (jx, jy) = I[i], I[(i + 1) % N]; flat('zh_ceil', [p0, p1, (jx, jy), (ix, iy)], CT, down=True); flat('zh_pave', [p0, p1, (jx, jy), (ix, iy)], .04)
         ui0 = (ix - p0[0]) * t[0] + (iy - p0[1]) * t[1]; ui1 = (jx - p0[0]) * t[0] + (jy - p0[1]) * t[1]
-        for k, (ua, ub) in enumerate(zip(cols, cols[1:])):
+        for q, (ua, ub) in enumerate(zip(cols, cols[1:])):
             sa, sb = max(ua, ui0), min(ub, ui1)
             if sb - sa < .5: continue
-            q0, q1 = at(p0, p1, sa, -AD), at(p0, p1, sb, -AD)
             if isd(ua, ub):
-                du, dw, dn = next((u, w, nm) for u, w, nm in dl if ua - .1 <= u <= ub + .1); dw = min(dw, DB - 1.6)
-                d0, d1 = du - dw / 2, du + dw / 2
-                wall('zh_door', at(p0, p1, d0, -AD), at(p0, p1, d1, -AD), 0, 4.6, 0, round(dw / 1.6), off=.02)
-                for x0_, x1_ in ((sa, d0 - .6), (d1 + .6, sb)):
-                    if x1_ - x0_ > .3: wall('zh_shop', at(p0, p1, x0_, -AD), at(p0, p1, x1_, -AD), 0, 3.7, 0, (x1_ - x0_) / 3.2)
-                for x_ in (d0 - .3, d1 + .3): box_on('zh_stone2', p0, p1, x_ - .3, x_ + .3, -AD - .1, -AD + .45, 0, 4.9)
-                box_on('zh_stone2', p0, p1, d0 - .6, d1 + .6, -AD - .1, -AD + .5, 4.6, 5.1)
-                box_on('zh_mat', p0, p1, d0, d1, -AD + .05, -AD + 2.2, .04, .07)
-                wall('zh_stone', at(p0, p1, sa, -AD), at(p0, p1, sb, -AD), 4.6, CT, sa / 1.6, sb / 1.6, 4.6 / .8, CT / .8)
-                # 门头牌：廊上横梁正面一块深色牌、金字门名（正门那块写中华城）
-                box_on('sign_dark', p0, p1, du - 3.6, du + 3.6, 0, .12, CT + .2, BEAM - .2)
-                c_ = at(p0, p1, du, .14); ftext('gold', '中华城 · ' + dn.split(' ')[0] if dn != '正门' else 'C-CITY 中华城', c_[0], c_[1], (CT + BEAM) / 2, .72, a)
+                du, dw, dn = dr(ua, ub); dw = min(dw, DB - 1.6); door(p0, p1, du, dw, -AD, dn, True); hole(p0, p1, sa, sb, du, dw, CT, -AD); w_ = 6.6; z_ = 5.22
+                bar('zh_gold', p0, p1, du - w_ / 2 - .08, du + w_ / 2 + .08, 0, .14, z_ - .08, 6.34, 'flrtb'); quad('zh_name', p0, p1, du - w_ / 2, du + w_ / 2, z_, 6.26, .16, NM[dn.split(' ')[0]])
             else:
-                wall(SH[k % 3], q0, q1, 0, 3.7, 0, round((sb - sa) / 3.2) or 1)
-                wall('zh_stone', q0, q1, 3.7, CT, sa / 1.6, sb / 1.6, 3.7 / .8, CT / .8)
-                box_on(SP[(k + i) % len(SP)], p0, p1, sa + .5, sb - .5, -AD, -AD + .28, 3.85, 4.5)
-            c_ = at(p0, p1, (ua + ub) / 2, -2.1); qbox('led', c_[0], c_[1], CT - .07, .7, .7, .06, a)
-    else:
-        # 石顶街那几面：一楼石墙开店窗，门是石门套 + 雨棚 + 玻璃门
-        for k, (ua, ub) in enumerate(zip(cols, cols[1:])):
-            if isd(ua, ub):
-                du, dw, dn = next((u, w, nm) for u, w, nm in dl if ua - .1 <= u <= ub + .1); d0, d1 = du - dw / 2, du + dw / 2
-                wall('zh_door', at(p0, p1, d0, 0), at(p0, p1, d1, 0), 0, 4.6, 0, round(dw / 1.6), off=.03)
-                for x0_, x1_ in ((ua, d0), (d1, ub)): wall('zh_stone', at(p0, p1, x0_, 0), at(p0, p1, x1_, 0), 0, 4.6, x0_ / 1.6, x1_ / 1.6, 0, 4.6 / .8)
-                wall('zh_stone', at(p0, p1, ua, 0), at(p0, p1, ub, 0), 4.6, H0 + .7, ua / 1.6, ub / 1.6, 4.6 / .8, (H0 + .7) / .8)
-                for x_ in (d0 - .35, d1 + .35): box_on('zh_stone2', p0, p1, x_ - .35, x_ + .35, 0, .5, 0, 5.0)
-                box_on('zh_stone2', p0, p1, d0 - .7, d1 + .7, 0, .55, 4.6, 5.0)
-                box_on('dark', p0, p1, d0 - 1.2, d1 + 1.2, 0, 2.6, 5.0, 5.3); box_on('sign_dark', p0, p1, d0 - .4, d1 + .4, 2.5, 2.65, 5.0, 5.75)
-                c_ = at(p0, p1, du, 2.67); ftext('gold', '中华城 · 石顶街', c_[0], c_[1], 5.37, .5, a)
-                box_on('zh_mat', p0, p1, d0, d1, 0, 2.0, .02, .06)
+                k = shop_at(at(p0, p1, (sa + sb) / 2, -AD - 2)); quad('zh_cream', p0, p1, sa, sb, 0, CT, -AD); c = (sa + sb) / 2; w = min(sb - sa - .5, 6.0)
+                if w > 1.2:
+                    shopwin(k, p0, p1, c, w, -AD, 3.75); hsign('zh_sign', p0, p1, c, min(4.4, w - .3), -AD + SW, 3.95, k)
+                    if sb - sa > 4: bar('zh_gold', p0, p1, c - w / 2 - .08, c + w / 2 + .08, -AD, -AD + .1, 3.75, 3.84, 'fb')
+                if q % 2 == 0 and ub - ua > 4 and c > 2: vsign(p0, p1, ua, 1.0, 1.84, 6.95, 6.95 + .84 * 300 / 78, k)      # 街上看到的竖招牌：隔一跨一块，伸出阳台外
+                if q % 2 == 1 and not isd(cols[max(0, q - 1)], ua): vsign(p0, p1, ua, -2.42, -1.82, 2.74, 5.05, k)         # 廊下的竖招牌
+            if ub - ua > 3: lantern(p0, p1, (ua + ub) / 2, -2.1, CT)
+    else:                            # 石顶街几面：红砖底、奶白壁柱，一跨一间店，条纹雨棚
+        for q, (ua, ub) in enumerate(zip(cols, cols[1:])):
+            c, w = (ua + ub) / 2, ub - ua - 1.2
+            if not isd(ua, ub): quad('zh_cream', p0, p1, ua, ub, 0, H0 + .7, 0)
             else:
-                wall('zh_back', at(p0, p1, ua, 0), at(p0, p1, ub, 0), 0, H0 + .7, 0, round((ub - ua) / 3.2) or 1)
-    # 二楼：每跨两扇窗（窗楣、窗台画在贴图里）；骑楼几面前面一道挑出的宝瓶栏杆阳台
+                du, dw, dn = dr(ua, ub); hole(p0, p1, ua, ub, du, dw, H0 + .7, 0); door(p0, p1, du, dw, 0, dn, False); bar('zh_green', p0, p1, du - dw / 2 - 1.1, du + dw / 2 + 1.1, 0, 2.6, 5.1, 5.34); bar('zh_gold', p0, p1, du - dw / 2 - 1.16, du + dw / 2 + 1.16, 0, 2.66, 5.34, 5.42)
+                bar('zh_dgreen', p0, p1, du - 3.3, du + 3.3, 2.3, 2.5, 5.42, 6.45); quad('zh_name', p0, p1, du - 3.3, du + 3.3, 5.42, 6.45, 2.52, NM['后门'])
+            if not isd(ua, ub) and w > 1.5:
+                k = shop_at(at(p0, p1, c, -2)); shopwin(k, p0, p1, c, w, 0, 3.95); hsign('zh_sign', p0, p1, c, min(4.4, w - .2), SW, 4.42, k)
+                m_ = 'zh_stripe' if q % 2 else 'zh_stripr'; r = round(w / 1.2); A_, B_ = c - w / 2, c + w / 2; face(m_, [(*at(p0, p1, A_, 1.4), 3.6), (*at(p0, p1, B_, 1.4), 3.6), (*at(p0, p1, B_, .1), 4.22), (*at(p0, p1, A_, .1), 4.22)], [(0, .3), (r, .3), (r, 1), (0, 1)], True); quad(m_, p0, p1, A_, B_, 3.3, 3.6, 1.4, (0, 0, r, .5), True)
+        for c in cols: pillar('zh_', p0, p1, c, .9, 0, .3, 5.7, 'flr')
+        quad('zh_tiles', p0, p1, 0, L, 5.78, 6.53, .1, (0, 0, round(L / 3), 1)); bar('zh_cream', p0, p1, -.2, L + .2, 0, .42, 6.53, 6.75, 'ftb')
+    # 二楼以上：一跨两扇窗；骑楼几面二楼挑出宝瓶栏杆阳台
     for ua, ub in zip(cols, cols[1:]):
-        m_ = max(1, round((ub - ua) / 3.2))
-        wall('zh_win2', at(p0, p1, ua, 0), at(p0, p1, ub, 0), H0 + .7, H1 - .2, 0, m_)
-        wall('zh_win3', at(p0, p1, ua, 0), at(p0, p1, ub, 0), H1 + .3, HT - 1.0, 0, m_)
+        m_ = max(1, round((ub - ua) / 3.2)); quad('zh_win2', p0, p1, ua, ub, H0 + .7, H1 - .2, 0, (0, 0, m_, 1)); quad('zh_win3', p0, p1, ua, ub, H1 + .3, HT - 1.0, 0, (0, 0, m_, 1))
     if ARC[i]:
-        box_on('zh_stone2', p0, p1, -.2, L + .2, -.2, .9, H0 + .7, H0 + .95)
-        wall('zh_balu', at(p0, p1, 0, .78), at(p0, p1, L, .78), H0 + .95, H0 + 1.85, 0, L / .9, both=True)
-        box_on('zh_stone', p0, p1, -.2, L + .2, .66, .92, H0 + 1.85, H0 + 2.0)
-        for c in cols: box_on('zh_stone', p0, p1, c - .22, c + .22, .56, 1.0, H0 + .95, H0 + 2.05)
-    box_on('zh_stone2', p0, p1, -.15, L + .15, -.1, .35, H1 - .2, H1 + .3)                     # 二三楼之间一道线脚
-    for c in cols:                                                                                 # 三四楼巨柱和柱头
-        box_on('zh_stone', p0, p1, c - .7, c + .7, -.05, .45, H1 + .3, HT - 1.6)
-        box_on('zh_stone2', p0, p1, c - .85, c + .85, -.05, .62, HT - 1.6, HT - 1.0)
-    box_on('zh_stone', p0, p1, -.3, L + .3, -.1, .85, HT - 1.0, HT - .25)                         # 檐口两道
-    box_on('zh_stone2', p0, p1, -.4, L + .4, -.1, 1.05, HT - .25, HT)
-    wall('zh_balu', at(p0, p1, 0, -.3), at(p0, p1, L, -.3), HT, HT + .9, 0, L / .9, both=True)    # 女儿墙：宝瓶栏杆
-    box_on('zh_stone', p0, p1, -.1, L + .1, -.45, -.12, HT + .9, HT + 1.05)
-    for c in cols[::2]: box_on('zh_stone', p0, p1, c - .3, c + .3, -.6, 0, HT, HT + 1.15)
-# 骑楼两头的端墙（骑楼几面和石顶街几面接头的地方）
-for i in range(N):
+        bar('zh_cream', p0, p1, -.2, L + .2, 0, .95, H0 + .7, H0 + .95, 'ftb'); quad('zh_balu', p0, p1, 0, L, H0 + .95, H0 + 1.85, .8, (0, 0, round(L / .9), 1), True); bar('zh_cream', p0, p1, -.1, L + .1, .68, .92, H0 + 1.85, H0 + 2.0, 'fktb')
+        for c in cols: bar('zh_cream', p0, p1, c - .22, c + .22, .6, .98, H0 + .95, H0 + 2.12, 'flr')
+    bar('zh_cream', p0, p1, -.12, L + .12, 0, .32, H1 - .32, H1 + .4, 'ftb'); quad('zh_tiles', p0, p1, 0, L, H1 - .2, H1 + .28, .35, (0, 0, round(L / 1.92), 1))      # 二三楼之间一道花砖
+    for c in cols: bar('zh_cream', p0, p1, c - .42, c + .42, 0, .34, H1 + .4, HT - 1.5, 'flr'); bar('zh_gold', p0, p1, c - .5, c + .5, 0, .42, HT - 1.62, HT - 1.5, 'f'); bar('zh_cream', p0, p1, c - .56, c + .56, 0, .5, HT - 1.5, HT - 1.0, 'flrb')
+    bar('zh_cream', p0, p1, -.3, L + .3, 0, .85, HT - 1.0, HT - .25, 'fb'); bar('zh_gold', p0, p1, -.34, L + .34, 0, .92, HT - .36, HT - .25, 'fb'); bar('zh_cream', p0, p1, -.4, L + .4, -.6, 1.05, HT - .25, HT, 'ftb')
+    quad('zh_balu', p0, p1, 0, L, HT, HT + .95, -.25, (0, 0, round(L / .9), 1), True); bar('zh_cream', p0, p1, -.1, L + .1, -.42, -.1, HT + .95, HT + 1.12, 'fktb')
+    for c in cols[::2]: bar('zh_cream', p0, p1, c - .3, c + .3, -.55, .02, HT, HT + 1.3, 'fklrt'); x_, y_ = at(p0, p1, c, -.26); cone('zh_gold', x_, y_, HT + 1.3, .24, HT + 1.72, .02, n=4)
+for i in range(N):                   # 骑楼两头的端墙
     j = (i + 1) % N
-    if ARC[i] != ARC[j]:
-        P = O[j]; Q = I[j]
-        face('zh_stone', [(P[0], P[1], 0), (Q[0], Q[1], 0), (Q[0], Q[1], CT), (P[0], P[1], CT)], [(0, 0), (AD / 1.6, 0), (AD / 1.6, CT / .8), (0, CT / .8)], both=True)
-# ---------------- 正门上方：檐口上一块石头山花，红底白字「中华城」；盒马招牌 ----------------
-e, du, dw, dn = next(d for d in DOORS if d[3] == '正门'); p0, p1 = O[e], O[(e + 1) % N]; L, t, n, a = edge(p0, p1)
-box_on('zh_stone', p0, p1, du - 9, du + 9, -.6, .9, HT - 1.0, HT + 3.6)
-box_on('zh_stone2', p0, p1, du - 9.3, du + 9.3, -.6, 1.05, HT + 3.6, HT + 3.95)
-box_on('sign_red', p0, p1, du - 6.5, du + 6.5, .9, 1.1, HT - .2, HT + 3.0)
-c_ = at(p0, p1, du, 1.12); ftext('sign_w', '中华城', c_[0], c_[1], HT + 1.55, 2.0, a)
-c_ = at(p0, p1, du, 1.07); ftext('gold', 'C-CITY', c_[0], c_[1], HT - .62, .5, a)
-sx, sy, sa, stxt = fp['signs'][0]                                                                  # 盒马：骑楼横梁正面，深蓝底白字
+    if ARC[i] != ARC[j]: P = O[j]; Q = I[j]; face('zh_cream', [(P[0], P[1], 0), (Q[0], Q[1], 0), (Q[0], Q[1], CT), (P[0], P[1], CT)], [(0, 0)] * 4, both=True)
+# ---------------- 弧形山花 ----------------
+def gable(p0, p1, c, w, h, title=None):
+    def prof(k, g): hw, hh = w / 2 * k, h * k; arc_ = [(math.cos(math.pi * q / 12) * hw * .52, hh * .46 + math.sin(math.pi * q / 12) * hh * .54) for q in range(13)]; sh = [(hw, 0), (hw, hh * .2), (hw * .9, hh * .3), (hw * .74, hh * .34), (hw * .62, hh * .42)]; return [(c - hw, HT - .1 - g)] and [(c - x, HT - .1 + z) for x, z in sh][:1] + [(c + x, HT - .1 + z) for x, z in sh] + [(c + x, HT - .1 + z) for x, z in arc_] + [(c - x, HT - .1 + z) for x, z in sh[::-1][:-1]]
+    slab('zh_gold', p0, p1, prof(1.05, 0), -.3, .5); slab('zh_cream', p0, p1, prof(1, 0), -.45, .62)
+    r = h * .3; z = HT + h * (.62 if not title else .73); r = r if not title else h * .2; quad('zh_gable', p0, p1, c - r, c + r, z - r, z + r, .66); bar('zh_gold', p0, p1, c - r - .1, c + r + .1, .6, .64, z - r - .1, z + r + .1, 'f')
+    for s in (-1, 1): x, y = at(p0, p1, c + s * w * .46, .1); cone('zh_gold', x, y, HT + h * .2, .34, HT + h * .2 + .8, .04)
+    x, y = at(p0, p1, c, .08); cone('zh_gold', x, y, HT + h - .1, .44, HT + h + .95, .04)
+    if title: bh = h * .33; bw = bh * 3; zz = HT + h * .3; bar('zh_gold', p0, p1, c - bw / 2 - .15, c + bw / 2 + .15, .6, .9, zz - bh / 2 - .15, zz + bh / 2 + .15); quad('zh_name', p0, p1, c - bw / 2, c + bw / 2, zz - bh / 2, zz + bh / 2, .92, NM['title'])
+for e, du, dw, dn in DOORS:
+    p0, p1 = O[e], O[(e + 1) % N]
+    if dn == '正门': gable(p0, p1, du, 23, 9.6, '中华城'); [gable(p0, p1, du + s, 12, 5.4) for s in (-51.2, 51.2)]
+    elif dn in ('南区正门', '后门 · 石顶街'): gable(p0, p1, du, 15, 6.6, '中华城')
+sx, sy, sa, stxt = fp['signs'][0]                              # 盒马：骑楼横梁正面，花砖蓝底白字
 best = min(range(N), key=lambda i: abs((sx - O[i][0]) * edge(O[i], O[(i + 1) % N])[2][0] + (sy - O[i][1]) * edge(O[i], O[(i + 1) % N])[2][1]) if ARC[i] else 1e9)
-p0, p1 = O[best], O[(best + 1) % N]; L, t, n, a = edge(p0, p1); u = (sx - p0[0]) * t[0] + (sy - p0[1]) * t[1]
-box_on('zh_hema', p0, p1, u - 6.5, u + 6.5, 0, .14, CT + .15, BEAM - .15)
-c_ = at(p0, p1, u, .16); ftext('sign_w', '盒马鲜生  B1', c_[0], c_[1], (CT + BEAM) / 2, .78, a)
-# ---------------- 屋面（内院开洞）、采光带、两片橄榄形玻璃顶、几台空调机组 ----------------
+p0, p1 = O[best], O[(best + 1) % N]; L, t, n, a = edge(p0, p1); u = (sx - p0[0]) * t[0] + (sy - p0[1]) * t[1]; 
+bar('zh_gold', p0, p1, u - 3.4, u + 3.4, 0, .14, 5.14, 6.34); quad('zh_name', p0, p1, u - 3.32, u + 3.32, 5.22, 6.26, .16, NM['盒马'])
+# ---------------- 屋面（内院开洞）、采光带、两片橄榄形玻璃顶、空调机组 ----------------
 YB = [tuple(p) for p in fp['yard']]
 def tess(outer, holes, z, m, uvf, down=False):
     rings = [[Vector((x, y, z)) for x, y in outer]] + [[Vector((x, y, z)) for x, y in h] for h in holes]
@@ -322,10 +231,9 @@ def tess(outer, holes, z, m, uvf, down=False):
         nz = (q[1] - q[0]).cross(q[2] - q[0]).z
         if (nz < 0) != down: q = q[::-1]
         face(m, [tuple(p) for p in q], [uvf(p.x, p.y) for p in q])
-tess(O, [YB], HT, 'zh_roof', lambda x, y: (x / 3, y / 3))
-sx, sy, sL, sW, sa = fp['skylit']; ux, uy = math.cos(sa), math.sin(sa)
-for k in range(9):
-    v = -sW / 2 + (k + .5) * sW / 9; qbox('zh_sky', sx - uy * v, sy + ux * v, HT, sL, .9, .45, sa)
+tess(O, [YB], HT, 'zh_roof', lambda x, y: (0, 0))
+sx, sy, sL, sW, sa = fp['skylit']; ux, uy = math.cos(sa), math.sin(sa); flat_tex('zh_sky', '#9fd9e4')
+for k in range(9): v = -sW / 2 + (k + .5) * sW / 9; qbox('zh_sky', sx - uy * v, sy + ux * v, HT, sL, .9, .45, sa)
 def lens(cx, cy, Lh, Wh, a, z0, hr, NT=14, NS=6):
     ux, uy = math.cos(a), math.sin(a); nx, ny = -uy, ux
     def P(t, s):
@@ -342,97 +250,63 @@ def lens(cx, cy, Lh, Wh, a, z0, hr, NT=14, NS=6):
     for s in (-1, 1):
         for i in range(NT):
             p0_, p1_ = P(i / NT, s), P((i + 1) / NT, s)
-            face('zh_stone', [(p0_[0], p0_[1], HT), (p1_[0], p1_[1], HT), (p1_[0], p1_[1], p1_[2]), (p0_[0], p0_[1], p0_[2])], [(0, 0), (1, 0), (1, 1), (0, 1)], both=True)
+            face('zh_cream', [(p0_[0], p0_[1], HT), (p1_[0], p1_[1], HT), (p1_[0], p1_[1], p1_[2]), (p0_[0], p0_[1], p0_[2])], [(0, 0), (1, 0), (1, 1), (0, 1)])
 for cx, cy, Lh, Wh, a in fp['glass']: lens(cx, cy, Lh, Wh, a, HT + 1.2, 4.5)
-for (i, u) in ((7, 14), (7, 44), (5, 22), (6, 30)):                                              # 空调机组：靠石顶街一侧，离边 9 米
-    p0, p1 = O[i], O[(i + 1) % N]; c_ = at(p0, p1, u, -9); L, t, n, a = edge(p0, p1)
-    qbox('equip', c_[0], c_[1], HT, 6, 3.6, 2.0, a)
-    for k in (-1.6, 1.6): qcyl('dark', c_[0] + t[0] * k, c_[1] + t[1] * k, HT + 2.0, .8, .2, 8)
+for (i, u) in ((7, 14), (7, 44), (5, 22), (6, 30)):                                              # 靠石顶街一侧，离边 9 米
+    p0, p1 = O[i], O[(i + 1) % N]; c_ = at(p0, p1, u, -9); L, t, n, a = edge(p0, p1); qbox('zh_cream_', c_[0], c_[1], HT, 6, 3.6, 2.0, a)
+    for k in (-1.6, 1.6): qcyl('zh_green_', c_[0] + t[0] * k, c_[1] + t[1] * k, HT + 2.0, .8, .2, 8)
 # ---------------- 北角圆塔、南头小圆塔 ----------------
 ox, oy, Rt = fp['tower']; NS_ = 24
 rp = lambda r, k, z: (ox + r * math.cos(2 * math.pi * k / NS_), oy + r * math.sin(2 * math.pi * k / NS_), z)
 seg = 2 * math.pi * Rt / NS_
-def ring(m, r, z0, z1, u_per, v0=0., v1=1., both=False):
+def ring(m, r, z0, z1, u_per, v0=0., v1=1., both=False, r1=None):
     for k in range(NS_):
-        a_, b_ = rp(r, k, z0), rp(r, k + 1, z0)
-        face(m, [a_, b_, (b_[0], b_[1], z1), (a_[0], a_[1], z0 + (z1 - z0))], [(k * u_per, v0), ((k + 1) * u_per, v0), ((k + 1) * u_per, v1), (k * u_per, v1)], both)
-for k in range(0, NS_, 3):
-    x_, y_, _ = rp(Rt - .5, k + 1.5, 0); qbox('zh_stone', x_, y_, 0, 1.0, 1.0, SPR, 2 * math.pi * (k + 1.5) / NS_)
-ring(SH[0], Rt - 2.6, 0, 3.7, seg * (Rt - 2.6) / Rt / 3.2); ring('zh_stone', Rt - 2.6, 3.7, CT, seg / 1.6, 3.7 / .8, CT / .8)
-for k in range(NS_):
-    face('zh_ceil', [rp(Rt, k + 1, CT), rp(Rt, k, CT), rp(Rt - 2.6, k, CT), rp(Rt - 2.6, k + 1, CT)], [(0, 0), (1, 0), (1, 1), (0, 1)])
-ring('zh_stone', Rt, CT, H0 + .7, seg / 1.6, 0, 1.6 / .8)
-ring('zh_win2', Rt, H0 + .7, H1 - .2, seg / 3.2); ring('zh_win3', Rt, H1 + .3, HT - 1.0, seg / 3.2)
-for z0, z1 in ((H1 - .2, H1 + .3), (HT - 1.0, HT)): ring('zh_stone2', Rt + .25, z0, z1, seg / 1.2, 0, (z1 - z0) / .6)
-ring('zh_lens', Rt - .4, HT, HT + 4.0, 1)
-ring('zh_stone2', Rt + .2, HT + 4.0, HT + 4.6, seg / 1.2)
-for k in range(NS_):
-    face('zh_lens', [rp(Rt + .2, k, HT + 4.6), rp(Rt + .2, k + 1, HT + 4.6), rp(Rt * .55, k + 1, HT + 6.2), rp(Rt * .55, k, HT + 6.2)], [(0, 0), (1, 0), (1, 1), (0, 1)])
-face('zh_lens', [rp(Rt * .55, k, HT + 6.2) for k in range(NS_)], [(.5 + .5 * math.cos(2 * math.pi * k / NS_), .5 + .5 * math.sin(2 * math.pi * k / NS_)) for k in range(NS_)])
+        a_, b_, c_, d_ = rp(r, k, z0), rp(r, k + 1, z0), rp(r1 or r, k + 1, z1), rp(r1 or r, k, z1); face(m, [a_, b_, c_, d_], [(k * u_per, v0), ((k + 1) * u_per, v0), ((k + 1) * u_per, v1), (k * u_per, v1)], both)
+def ledge_(z0, z1, d, m='zh_cream'):
+    ring(m, Rt + d, z0, z1, 1)
+    for k in range(NS_): face(m, [rp(Rt + d, k, z1), rp(Rt + d, k + 1, z1), rp(Rt, k + 1, z1), rp(Rt, k, z1)], [(0, 0)] * 4); face(m, [rp(Rt, k, z0), rp(Rt, k + 1, z0), rp(Rt + d, k + 1, z0), rp(Rt + d, k, z0)], [(0, 0)] * 4)
+for k in range(0, NS_, 3): x_, y_, _ = rp(Rt - .5, k + 1.5, 0); r_ = 2 * math.pi * (k + 1.5) / NS_; qbox('zh_cream_', x_, y_, 0, 1.0, 1.0, CT, r_); qbox('zh_green_', x_, y_, 0, 1.2, 1.2, .3, r_)
+KT = ['cafe', 'book', 'toy', 'flower', 'gem', 'tea']
+for q in range(8):                   # 塔底一圈店面：三段墙一间
+    for k in range(q * 3, q * 3 + 3): a_, b_ = rp(Rt - 2.6, k, 0), rp(Rt - 2.6, k + 1, 0); u0, u1 = (k % 3) / 3, (k % 3 + 1) / 3; face('zh_w_' + KT[q % 6], [a_, b_, (b_[0], b_[1], 3.75), (a_[0], a_[1], 3.75)], [(u0, 0), (u1, 0), (u1, 1), (u0, 1)])
+ring('zh_cream', Rt - 2.6, 3.75, CT, 1); ring('zh_gold', Rt - 2.5, 3.75, 3.86, 1)
+for k in range(NS_): face('zh_ceil', [rp(Rt, k + 1, CT), rp(Rt, k, CT), rp(Rt - 2.6, k, CT), rp(Rt - 2.6, k + 1, CT)], [(0, 0)] * 4); face('zh_pave', [rp(Rt, k, .05), rp(Rt, k + 1, .05), rp(Rt - 2.6, k + 1, .05), rp(Rt - 2.6, k, .05)], [(p[0] / 1.7, p[1] / 1.7) for p in (rp(Rt, k, 0), rp(Rt, k + 1, 0), rp(Rt - 2.6, k + 1, 0), rp(Rt - 2.6, k, 0))])
+ring('zh_cream', Rt, CT, H0 + .7, 1); ring('zh_tiles', Rt + .03, 5.36, 6.11, 18 / NS_); ring('zh_win2', Rt, H0 + .7, H1 - .2, 16 / NS_); ring('zh_win3', Rt, H1 + .3, HT - 1.0, 16 / NS_)
+ledge_(H0 + .45, H0 + .75, .3); ledge_(H1 - .32, H1 + .4, .32); ring('zh_tiles', Rt + .35, H1 - .2, H1 + .28, 28 / NS_); ledge_(HT - 1.0, HT, .7); ring('zh_gold', Rt + .74, HT - .36, HT - .25, 1)
+ring('zh_lens', Rt - .4, HT, HT + 3.6, 1); ledge_(HT + 3.6, HT + 4.1, .3); ring('zh_gold', Rt + .34, HT + 3.75, HT + 3.88, 1)
+for k in range(NS_): face('zh_green', [rp(Rt + .2, k, HT + 4.1), rp(Rt + .2, k + 1, HT + 4.1), rp(Rt * .62, k + 1, HT + 6.3), rp(Rt * .62, k, HT + 6.3)], [(0, 0)] * 4); face('zh_green', [rp(Rt * .62, k, HT + 6.3), rp(Rt * .62, k + 1, HT + 6.3), rp(.5, k + 1, HT + 7.4), rp(.5, k, HT + 7.4)], [(0, 0)] * 4)
+qcyl('zh_gold', ox, oy, HT + 7.3, .7, 1.8, 8, r2=.1)
 q = [[round(c, 2) for c in rp(Rt - 2.6, k * 2, 0)[:2]] for k in range(12)]; COLL.append(q)
-tx, ty = fp['turret']
-qcyl('zh_stone', tx, ty, H0 + .7, 4.6, HT + 3.0 - H0 - .7, 16)
-for zz in (H1, HT - 1.0, HT + 2.4): qcyl('zh_stone2', tx, ty, zz - .3, 4.9, .6, 16)
+tx, ty = fp['turret']; ox, oy, Rt, NS_ = tx, ty, 4.6, 16
+ring('zh_win2', Rt, H0 + .7, H1 - .2, .5); ring('zh_win3', Rt, H1 + .3, HT - 1.0, .5); ledge_(H0 + .45, H0 + .75, .3); ledge_(H1 - .32, H1 + .4, .3); ledge_(HT - 1.0, HT, .5); ring('zh_cream', Rt, HT, HT + 2.6, 1); ring('zh_tiles', Rt + .03, HT + .9, HT + 1.65, .5); ledge_(HT + 2.6, HT + 3.0, .4)
 for k in range(5):
-    z0, z1 = HT + 3.0 + 2.6 * math.sin(math.pi / 2 * k / 5), HT + 3.0 + 2.6 * math.sin(math.pi / 2 * (k + 1) / 5)
-    r0, r1 = 4.6 * math.cos(math.pi / 2 * k / 5), max(.25, 4.6 * math.cos(math.pi / 2 * (k + 1) / 5)); qcyl('zh_stone', tx, ty, z0, r0, z1 - z0, 16, r1)
-# ---------------- 南区内院：L1 拱廊、楼上回廊（楼板边、宝瓶栏杆、回廊顶、后面一圈店面）、红砖花砖地面、喷泉、树、花坛、长椅 ----------------
+    z0, z1 = HT + 3.0 + 3.0 * math.sin(math.pi / 2 * k / 5), HT + 3.0 + 3.0 * math.sin(math.pi / 2 * (k + 1) / 5); ring('zh_green', 4.6 * math.cos(math.pi / 2 * k / 5), z0, z1, 1, r1=max(.25, 4.6 * math.cos(math.pi / 2 * (k + 1) / 5)))
+qcyl('zh_gold', tx, ty, HT + 5.9, .4, 1.5, 8, r2=.08)
+# ---------------- 南区内院：L1 拱廊、楼上回廊（楼板边、宝瓶栏杆）、后面一圈店面、红砖花砖地面 ----------------
 GB = [tuple(p) for p in fp['gal']]
 ycx, ycy = sum(p[0] for p in YB) / 4, sum(p[1] for p in YB) / 4
 LV = [0.0, 6.0, 10.6, 15.5]; TOPS = [CT, 10.1, 15.0, HT - .5]
 e0 = Vector((YB[1][0] - YB[0][0], YB[1][1] - YB[0][1], 0)).normalized(); e1 = Vector((-e0.y, e0.x, 0))
-us = [(Vector((x - YB[0][0], y - YB[0][1], 0))).dot(e0) for x, y in YB]; vs_ = [(Vector((x - YB[0][0], y - YB[0][1], 0))).dot(e1) for x, y in YB]
-yuv = lambda x, y: ((Vector((x - YB[0][0], y - YB[0][1], 0)).dot(e0) - min(us)) / (max(us) - min(us)), (Vector((x - YB[0][0], y - YB[0][1], 0)).dot(e1) - min(vs_)) / (max(vs_) - min(vs_)))
-tess(YB, [], .06, 'zh_yard', yuv)
+tess(YB, [], .03, 'zy_brick', lambda x, y: (((x - ycx) * e0.x + (y - ycy) * e0.y) / 2.4, ((x - ycx) * e1.x + (y - ycy) * e1.y) / 2.4))
+YR = 5.8; face('zh_yard', [(ycx + YR * math.cos(math.pi * k / 16), ycy + YR * math.sin(math.pi * k / 16), .05) for k in range(32)], [(.5 + .5 * math.cos(math.pi * k / 16), .5 + .5 * math.sin(math.pi * k / 16)) for k in range(32)])
+KY = ['book', 'flower', 'cafe', 'wear', 'toy', 'gem', 'tea', 'sweet', 'bag', 'optic']
 for i in range(4):
-    # 院子的一条边：面朝院子（edge() 的 n 朝外，院子在左手边时要反过来走）
-    A, B = YB[i], YB[(i + 1) % 4]; GA, GBp = GB[i], GB[(i + 1) % 4]
-    L, t, n, a = edge(A, B)
-    inward = (ycx - (A[0] + B[0]) / 2) * n[0] + (ycy - (A[1] + B[1]) / 2) * n[1] > 0
-    if not inward: A, B, GA, GBp = B, A, GBp, GA; L, t, n, a = edge(A, B)
-    dep = abs((GA[0] - A[0]) * n[0] + (GA[1] - A[1]) * n[1])
+    A, B = YB[i], YB[(i + 1) % 4]; GA, GBp = GB[i], GB[(i + 1) % 4]; L, t, n, a = edge(A, B)
+    if (ycx - (A[0] + B[0]) / 2) * n[0] + (ycy - (A[1] + B[1]) / 2) * n[1] <= 0: A, B, GA, GBp = B, A, GBp, GA; L, t, n, a = edge(A, B)
     nb = max(3, round(L / 4.8)); cs = [L * k / nb for k in range(nb + 1)]
-    for c in cs:
-        box_on('zh_stone', A, B, c - .4, c + .4, -.8, 0, 0, SPR - .25); box_on('zh_stone2', A, B, c - .52, c + .52, -.92, .12, 0, .4)
-        box_on('zh_stone2', A, B, c - .55, c + .55, -.95, .15, SPR - .3, SPR)
-    for ua, ub in zip(cs, cs[1:]): arch('zh_stone', A, B, ua + .4, ub - .4, -.3, rise=1.1)
-    flat('zh_pave', [A, B, GBp, GA], .05, lambda x, y: (x / .6, y / .6))
+    for c in cs: pillar('zy_', A, B, c, .8, -.8, 0, SPR, tile=False)
+    for ua, ub in zip(cs, cs[1:]): arch('zy_cream', A, B, ua + .4, ub - .4, -.1, 5.5, SPR, 1.2, n=8)
+    face('zy_pave', [(*A, .05), (*B, .05), (*GBp, .05), (*GA, .05)], [(p[0] / 1.7, p[1] / 1.7) for p in (A, B, GBp, GA)])
     for lv, (z0, zt) in enumerate(zip(LV, TOPS)):
-        face('zh_ceil', [(GA[0], GA[1], zt), (GBp[0], GBp[1], zt), (B[0], B[1], zt), (A[0], A[1], zt)], [(0, 0), (1, 0), (1, 1), (0, 1)])
-        Lg = math.hypot(GBp[0] - GA[0], GBp[1] - GA[1]); m_ = max(1, round(Lg / 3.2))
+        face('zy_ceil', [(*GA, zt), (*GBp, zt), (*B, zt), (*A, zt)], [(0, 0)] * 4); Lg = math.hypot(GBp[0] - GA[0], GBp[1] - GA[1]); m_ = max(1, round(Lg / 6.0)); quad('zy_cream', GA, GBp, 0, Lg, z0, zt, 0)
         for k in range(m_):
-            q0 = (GA[0] + (GBp[0] - GA[0]) * k / m_, GA[1] + (GBp[1] - GA[1]) * k / m_); q1 = (GA[0] + (GBp[0] - GA[0]) * (k + 1) / m_, GA[1] + (GBp[1] - GA[1]) * (k + 1) / m_)
-            wall(SH[(k + lv + i) % 3], q0, q1, z0, z0 + 3.6, 0, 1)
-            if k % 2 == 0: box_on(SP[(k + lv * 2 + i) % len(SP)], q0, q1, .3, Lg / m_ - .3, 0, .25, z0 + 3.75, z0 + 4.3)
-        wall('zh_stone', GA, GBp, z0 + 3.6, zt, 0, Lg / 1.6, 0, (zt - z0 - 3.6) / .8)
+            c, w = Lg * (k + .5) / m_, Lg / m_ - .8; w = min(w, 6); quad('zy_w_' + KY[(k + lv * 3 + i * 2) % 10], GA, GBp, c - w / 2, c + w / 2, z0, z0 + 3.6, .05); sk = 1 + (k * 5 + lv * 7 + i * 11) % (len(SG) - 1); b = SG[sk]['uv']; h_ = .82; w_ = h_ * 341 / 75; quad('zy_sign', GA, GBp, c - w_ / 2, c + w_ / 2, z0 + 3.68, z0 + 3.68 + h_, .12, (b[0] + .002, 1 - b[3] + .002, b[2] - .002, 1 - b[1] - .002))
         if lv:
-            box_on('zh_stone2', A, B, -.2, L + .2, -.6, .15, z0 - .5, z0)                              # 楼板边
-            wall('zh_balu', at(A, B, 0, -.25), at(A, B, L, -.25), z0, z0 + .95, 0, L / .9, both=True)  # 宝瓶栏杆
-            box_on('zh_stone', A, B, -.1, L + .1, -.38, -.1, z0 + .95, z0 + 1.08)
-            for c in cs: box_on('zh_stone', A, B, c - .26, c + .26, -.6, -.08, z0, zt)                 # 回廊细柱
-    c_ = at(A, B, L / 2, 1.6)                                                                           # 每边院里一个花坛 + 一张长椅
-    box_on('planter', A, B, L / 2 - 3.6, L / 2 - 1.2, 1.0, 2.2, 0, .55); box_on('leaf', A, B, L / 2 - 3.45, L / 2 - 1.35, 1.15, 2.05, .55, .85)
-    box_on('bark', A, B, L / 2 + 1.0, L / 2 + 3.0, 1.2, 1.7, .4, .48); box_on('bark', A, B, L / 2 + 1.0, L / 2 + 3.0, 1.15, 1.25, .48, .95)
-    for x_ in (L / 2 + 1.2, L / 2 + 2.8): box_on('zh_stone2', A, B, x_ - .08, x_ + .08, 1.25, 1.65, 0, .4)
-for i in range(4): wall('zh_balu', YB[(i + 1) % 4], YB[i], HT, HT + 1.0, 0, math.hypot(YB[i][0] - YB[(i + 1) % 4][0], YB[i][1] - YB[(i + 1) % 4][1]) / .9, both=True)
-# 喷泉：一圈石池（水面）、中间石柱托一只水盘、盘里冒三股水柱，水从盘边落下一圈水帘
-qcyl('zh_stone2', ycx, ycy, 0, 3.3, .6, 20); qcyl('zh_water', ycx, ycy, .6, 3.0, .02, 20)
-qcyl('zh_stone', ycx, ycy, .6, .38, 1.3, 8); qcyl('zh_stone2', ycx, ycy, 1.9, .5, .3, 12, 1.45); qcyl('zh_water', ycx, ycy, 2.2, 1.3, .02, 12)
-for k in range(3):
-    ang = 2 * math.pi * k / 3; qcyl('zh_jet', ycx + .35 * math.cos(ang), ycy + .35 * math.sin(ang), 2.2, .1, 1.6 + .4 * k, 6, .03)
-qcyl('zh_jet', ycx, ycy, 2.6, .14, 1.8, 6, .04)
-for k in range(10):                                                                                   # 水从盘边落进池子：十股细水
-    ang = 2 * math.pi * k / 10; ca, sa_ = math.cos(ang), math.sin(ang); tx_, ty_ = -sa_ * .09, ca * .09
-    top = (ycx + 1.42 * ca, ycy + 1.42 * sa_, 2.18); bot = (ycx + 1.85 * ca, ycy + 1.85 * sa_, .62)
-    face('zh_jet', [(bot[0] - tx_, bot[1] - ty_, bot[2]), (bot[0] + tx_, bot[1] + ty_, bot[2]), (top[0] + tx_, top[1] + ty_, top[2]), (top[0] - tx_, top[1] - ty_, top[2])], [(0, 0), (1, 0), (1, 1), (0, 1)], both=True)
-for t_ in (.25, .75):                                                                                  # 四棵树（和城里商场门口同一种：圆树冠 + 树干），树池
-    for q in (0, 2):
-        (xa, ya), (xb, yb) = YB[q], YB[(q + 1) % 4]; px, py = xa + (xb - xa) * t_, ya + (yb - ya) * t_
-        x_, y_ = ycx + (px - ycx) * .6, ycy + (py - ycy) * .6
-        qbox('planter', x_, y_, 0, 1.8, 1.8, .45); tree(x_, y_, .45, 1.15)
+            bar('zy_cream', A, B, -.2, L + .2, -.6, .15, z0 - .5, z0, 'fktb'); quad('zy_tiles', A, B, 0, L, z0 - .48, z0 - .04, .17, (0, 0, round(L / 1.76), 1)); quad('zy_balu', A, B, 0, L, z0, z0 + .95, -.25, (0, 0, round(L / .9), 1), True); bar('zy_cream', A, B, -.1, L + .1, -.38, -.1, z0 + .95, z0 + 1.08, 'fktb')
+            for c in cs: bar('zy_cream', A, B, c - .24, c + .24, -.58, -.08, z0, zt, 'fklr')
+for i in range(4): quad('zh_balu', YB[(i + 1) % 4], YB[i], 0, math.dist(YB[i], YB[(i + 1) % 4]), HT, HT + 1.0, 0, (0, 0, round(math.dist(YB[i], YB[(i + 1) % 4]) / .9), 1), True)
 # ---------------- 导出 ----------------
-flush('dt_'); eflush()
-do_export('lm_zhonghua.glb')
+flush('dt_'); eflush(); do_export('lm_zhonghua.glb')
 sel = [o for o in bpy.context.scene.objects if o.type == 'MESH']
 vsw = [o.matrix_world @ v.co for o in sel for v in o.data.vertices]
 cx = (min(v[0] for v in vsw) + max(v[0] for v in vsw)) / 2; cy = (min(v[1] for v in vsw) + max(v[1] for v in vsw)) / 2; hz = max(v[2] for v in vsw)
@@ -447,7 +321,7 @@ coll = [[[round(bx - cx, 2), round(-(by - cy), 2)] for bx, by in p] for p in COL
 p = ROOT + 'v2/data/tripo_landmarks.json'; raw = open(p, encoding='utf-8').read()
 d = json.loads(raw, object_pairs_hook=collections.OrderedDict); it = d['items']['zhonghua']
 it['x'], it['z'], it['face'], it['h'], it['replace'] = round(x, 2), round(z, 2), F, round(hz, 2), None
-it['来源'] = '地编 12-23 用 tools/v2/mall_zhonghua_shell.py（raw/mall_build 体块工具，干净材质、不烘焙）重做：轮廓、骑楼、两片橄榄形玻璃顶、内院开口照 tools/blender/zhonghua_fp.json；旧的 xmmarks 烘焙模型只在 ?oldmalls4 时用'
+it['来源'] = '地编 12-24 用 tools/v2/mall_zhonghua_shell.py 重做（老厦门骑楼，红砖席纹加花砖）：轮廓、骑楼、两片橄榄形玻璃顶、内院开口照 tools/blender/zhonghua_fp.json；旧的 xmmarks 烘焙模型只在 ?oldmalls4 时用'
 it.pop('len', None); it.pop('wid', None)
 it['coll'] = coll
 keep = {}                                                                                           # 各项的碰撞多边形一个一行（别的项也照原样，别把配置撑成几百行）

@@ -7,7 +7,8 @@ import {jewelStand, saleBag} from './finish_boutique.js?v=1012';
 import {posy} from './finish_objects.js?v=1012';
 const {sin, cos, PI, min, max, hypot} = Math, YE = '#ffc84f', GOLD = '#dfa44c', CREAM = '#fff0d2', INK = '#1c3140', SOIL = '#6b3a26';
 export const THEME = {powerlong: {name: '宝龙一城', main: '#1f7f9e', deep: '#1c4d66', soft: '#3aa7c0', pale: '#bfe9ea', petal: ['#ff9a86', '#fff0d2', '#ffc84f', '#f7a7b8']},
-  wanda: {name: '湖里万达', main: '#d8392f', deep: '#96241f', soft: '#f08a35', pale: '#ffd98f', petal: ['#ffc84f', '#fff0d2', '#ff8f6b', '#f7a7b8'], trough: 'fret'}};
+  wanda: {name: '湖里万达', main: '#d8392f', deep: '#96241f', soft: '#f08a35', pale: '#ffd98f', petal: ['#ffc84f', '#fff0d2', '#ff8f6b', '#f7a7b8'], trough: 'fret'},
+  zhonghua: {name: '中华城', main: '#c8593a', deep: '#2f6b58', soft: '#e8873f', pale: '#fff0d2', petal: ['#e0608a', '#ff8fb0', '#ffc84f', '#fff0d2'], trough: 'tile'}};
 
 export function makeFront(ctx, {id, MAP, ANG, lift = .13, center = [0, 20], see = 420}) {
   const T = ctx.THREE, Q = THEME[id], ground = ctx.ground, [ox, oz] = MAP(...center), Y0 = ground(ox, oz) + lift;
@@ -29,6 +30,7 @@ export function makeFront(ctx, {id, MAP, ANG, lift = .13, center = [0, 20], see 
     k.shade(0, .01, 0, w * .62, d * .66, .32); k.box(Q.deep, 0, .06, 0, w + .1, .12, d + .1, .06); k.box(Q.main, 0, h / 2 + .04, 0, w, h, d, .09); k.box(GOLD, 0, h + .06, 0, w + .1, .07, d + .1, .08); k.box(CREAM, 0, h + .11, 0, w + .02, .05, d + .02, .07);
     k.box(SOIL, 0, h + .13, 0, w - .2, .05, d - .2, .05); k.box(GOLD, 0, .16, 0, w + .03, .04, d + .03, .08);
     if (Q.trough === 'fret') {for (const [len, off, yaw] of [[w, d, 0], [d, w, PI / 2]]) for (const s of [-1, 1]) k.at(0, 0, 0, yaw, 1, () => {const n = max(1, Math.round(len / .6)), c = len / n; for (let j = 0; j < n; j++) {const x = (j - (n - 1) / 2) * c, z = s * (off / 2 + .012), y = h / 2 + .06, a = c * .36, b = h * .3; k.box(GOLD, x, y, z, c * .86, h * .7, .03); k.box(Q.deep, x, y, z + s * .008, c * .76, h * .58, .03); k.line(GOLD, [[x, y + b, z + s * .03], [x + a, y, z + s * .03], [x, y - b, z + s * .03], [x - a, y, z + s * .03]], .016, 4, 0, true); k.ball(Q.soft, x, y, z + s * .025, .06, .06, .02, 6);}});}   // 灯笼格花箱
+    else if (Q.trough === 'tile') {for (const [len, off, yaw] of [[w, d, 0], [d, w, PI / 2]]) for (const s of [-1, 1]) k.at(0, 0, 0, yaw, 1, () => {const n = max(1, Math.round(len / .5)), c = len / n; for (let j = 0; j < n; j++) {const x = (j - (n - 1) / 2) * c, z = s * (off / 2 + .012), y = h / 2 + .06, col = ['#3f7fa6', '#2f6b58', '#e8873f'][j % 3]; k.box(CREAM, x, y, z, c * .9, h * .66, .03); for (let q = 0; q < 4; q++) k.ball(col, x + cos(q * PI / 2 + .785) * .09, y + sin(q * PI / 2 + .785) * .09, z + s * .018, .075, .075, .012, 6); k.ball('#ffc84f', x, y, z + s * .028, .045, .045, .015, 6);}});}   // 花砖花箱
     else for (const s of [-1, 1]) {for (let j = 0, n = Math.round(w / .16); j < n; j++) k.box(Q.soft, (j - (n - 1) / 2) * .16, h / 2 + .06, s * (d / 2 + .005), .055, h * .62, .03); for (let j = 0, n = Math.round(d / .16); j < n; j++) k.box(Q.soft, s * (w / 2 + .005), h / 2 + .06, (j - (n - 1) / 2) * .16, .03, h * .62, .055);}
     const n = Math.round(w * d * (tree ? 4.2 : 5.5)), y = h + .14;
     for (let i = 0; i < n; i++) {
@@ -200,5 +202,5 @@ export function makeFront(ctx, {id, MAP, ANG, lift = .13, center = [0, 20], see 
     ctx.onTod = ctx.onTod || []; ctx.onTod.push(t => {const n = t.night || 0; for (const [m, a, b] of night) m.emissiveIntensity = a + (b - a) * n;});
     return {root, G, get trees() {return trees;}, get lamps() {return lamps;}};
   }
-  return {planter, tree, glow, lamp, lantern, fountain, curtain, path, rest, kiosk, windows, finish, at, block, blockR, lan, span, decal, stand, GOODS, G, night, mat, canvas, X, Z, H, lift};
+  return {planter, tree, glow, lamp, lantern, fountain, curtain, path, rest, kiosk, windows, finish, at, block, blockR, lan, span, decal, stand, GOODS, G, night, tick, mat, canvas, merge, foam, water, waterM, poolM, X, Z, H, lift};
 }

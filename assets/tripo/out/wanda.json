@@ -1,11 +1,11 @@
 {
  "id": "wanda",
  "src": "lm_wanda.glb",
- "src_hash": "ea1c9710ae32",
+ "src_hash": "6bbcb51a9a25",
  "in_cfg": true,
  "prop": false,
- "tris_src": 14328,
- "tris": 14328,
+ "tris_src": 15000,
+ "tris": 15000,
  "tris_lo": 2940,
  "scale": 1.0,
  "size": [
@@ -13,7 +13,7 @@
   306.09,
   37.1
  ],
- "kb": 1532,
- "kb_lo": 638,
- "time": "2026-12-23 23:37"
+ "kb": 1330,
+ "kb_lo": 458,
+ "time": "2026-12-24 01:21"
 }

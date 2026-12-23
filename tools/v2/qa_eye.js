@@ -20,7 +20,7 @@ window.__hideMe = () => {v.ctx.scene.getObjectByName('playerAvatar')?.traverse(o
 window.__eyeOn = true; window.__pitch = 0;
 if (!window.__eyeHook) {window.__eyeHook = () => {if (!window.__eyeOn) return; const a = v.ctx.scene.getObjectByName('playerAvatar'); if (!a) return;
   const d = v.camera.getWorldDirection(new T.Vector3()); d.y = 0; d.normalize();
-  v.camera.position.set(a.position.x, a.position.y + 1.65, a.position.z); v.camera.lookAt(a.position.x + d.x * 10, a.position.y + 1.65 + window.__pitch * 10, a.position.z + d.z * 10);};
+  const P = v.P; d.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); v.camera.position.set(P.x, P.y + 1.65, P.z); v.camera.lookAt(P.x + d.x * 10, P.y + 1.65 + window.__pitch * 10, P.z + d.z * 10);}   // 室内是第一人称，小人不跟着走，所以认玩家坐标和朝向;
   v.ctx.onFrame.push(window.__eyeHook);}
 window.__e2 = async (c, t, w = 3000, pitch = 0) => {window.__eyeOn = true; window.__pitch = pitch; v.walkAt(c[0], c[1], Math.atan2(t[0] - c[0], t[1] - c[1]));
   await new Promise(r => setTimeout(r, w)); window.__hideMe(); v.camera.position.x += .0001; await new Promise(r => setTimeout(r, 800)); return 'ok';};

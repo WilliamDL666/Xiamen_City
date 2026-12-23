@@ -7,10 +7,10 @@
 ROOT = 'F:/ZUOPINJI/XiamenToyCity/'
 exec(open(ROOT + 'raw/mall_build/mk.py', encoding='utf-8').read())
 import sys, json, re; sys.path.insert(0, ROOT + 'tools/v2'); sys.dont_write_bytecode = True
-import mall_front_tex as FT, mall_tex_wanda as WT
+import mall_front_tex as FT, mall_tex_wanda as WT, mall_tex_shop as ST
 reset()
 exec(open(OUT + 'detail.py', encoding='utf-8').read()); kit_mats()
-for k in range(4): tex(f'bl_win{k}', 384, 252, FT.f_win(k))
+for k in range(6): tex(f'bl_win{k}', 384, 252, FT.f_win(k))
 tex('bl_win6', 384, 252, lambda a: WT.f_hall(a, '#1f6f8b'))      # 酒楼
 for k in (0, 2, 3, 4, 5): tex(f'bl_wind{k}', 320, 210, FT.f_win(k, deep=True))
 _ps = np.load(OUT + 'mall_posters.npy'); tex('bl_poster', _ps.shape[1], _ps.shape[0], lambda a: a.__setitem__((Ellipsis, slice(0, 3)), _ps / 255.0))
@@ -24,8 +24,10 @@ def _flat_fix():                     # T_flat 会把颜色压深（lin），这�
     for k, c in (('bl_blue', '#1f7f9e'), ('bl_deep', '#1c4d66'), ('bl_gold', FT.GOLD), ('bl_cream', FT.CREAM), ('bl_ink', FT.INK), ('bl_roof', '#e8d6b4'), ('bl_lit', '#fff3c4')):
         im = bpy.data.images[k]; r, g, b = FT.Cl(c); im.pixels = [float(r), float(g), float(b), 1.0] * (im.size[0] * im.size[1]); im.pack()
 _flat_fix()
+for k, f in ST.KINDS.items(): tex(f'bl_win_{k}', 384, 252, f('#1f6f8b'))      # 书店、花店、玩具、茶庄、甜品、眼镜
 NAMES = FT.MALLS['powerlong'][0]
-KIND = {'优衣库': 0, '宝龙艺术中心': 4, '精品超市': 5, '周大福': 3, '六福珠宝': 3, '莲香楼': 6, '七欣天': 6, '煲仔皇': 6, '陶乡涮涮锅': 6}      # 其余都是吃喝（2）
+KIND = {'优衣库': 0, '宝龙艺术中心': 4, '精品超市': 5, '周大福': 3, '六福珠宝': 3, '莲香楼': 6, '七欣天': 6, '煲仔皇': 6, '陶乡涮涮锅': 6, '海边书屋': '_book', '城市书店': '_book', '花间小铺': '_flower', '绿植花房': '_flower', '童乐玩具': '_toy', '积木乐园': '_toy', '闽南茶庄': '_tea', '冰淇淋小站': '_sweet', '甜品时光': '_sweet',
+        '明视眼镜': '_optic', '运动户外': 0, '鞋包工坊': 1, '亲子画室': 4, '美妆集合': 3, '鲜果超市': 5}      # 其余都是吃喝（2）
 _sg = np.load(OUT + 'powerlong_signs.npy'); SUV = json.load(open(OUT + 'powerlong_signs.json', encoding='utf-8')); tex('bl_sign', _sg.shape[1], _sg.shape[0], lambda a: a.__setitem__((Ellipsis, slice(0, 3)), _sg / 255.0))
 # ---- 显式 UV 的面 ----
 EB = {}
@@ -79,8 +81,9 @@ for i in range(len(PO)):
         c = (q + .5) * bw
         if fr and q in (3, 4): continue
         if q == mid: side_gate(p0, p1, c, bw); continue
+        if i == 6 and q == 3: continue                      # 东面这一格是地库口（y = 6，门框和坡道在 v2/mall_park.js）：不开店
         if (q in (1, 2, 5, 6)) if fr else (i + q) % 2 == 0: bar('bl_ink', p0, p1, c - 2.36, c + 2.36, 0, .16, 7.2, 11.42); pk = _n[0] // 2 % 4 if not fr else (q + i) % 4; quad('bl_poster', p0, p1, c - 2.3, c + 2.3, 7.26, 11.36, .2, (pk / 4, 0, (pk + 1) / 4, 1))   # 楼身海报
-        nm = NAMES[[0, 1, 2, 0, 0, 3, 4, 5][q]] if fr else NAMES[6 + _n[0] % 8]; _n[0] += not fr
+        nm = NAMES[[0, 1, 2, 0, 0, 3, 4, 5][q]] if fr else NAMES[6 + _n[0] % 24]; _n[0] += not fr
         shop(p0, p1, c, bw - 1.1, off, nm, deep=fr, awn=(q % 2 == 0) if fr else _n[0] % 2 == 0)
     ed = ([(0, 3 * bw - .4), (5 * bw + .4, Ln)] if fr else [(-ex, Ln + ex)])
     if mid is not None: ed = [(-ex, mid * bw + .3), ((mid + 1) * bw - .3, Ln + ex)]
