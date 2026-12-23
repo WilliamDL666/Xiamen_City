@@ -32,6 +32,7 @@ tex('zh_pal', 80, 8, _pal); PUV = {}
 for i, k in enumerate(PAL): PUV['zh_' + k] = ('zh_pal', ((i + .5) / 10, .5)); PUV['zy_' + k] = ('zy_pal', ((i + .5) / 10, .5))
 def share(z, h): mat(z, bpy.data.images[h]); TEXM[z] = TEXM.get(h, (4, 4))
 for k in ('pal', 'balu', 'pave', 'tiles', 'gold', 'sign', *['w_' + w for w in WIN]): share('zy_' + k, 'zh_' + k)
+for k in ('door', *['w_' + w for w in WIN]): share('zf_' + k, 'zh_' + k)     # zf_* = 盖在敞开的门洞、店面上的远处贴图，走近由 v2/mall_shell.js 化开
 # ---- 显式 UV 的面、贴墙的盒子 ----（bar：默认不画背面；F 里 f 前 k 后 l 左 r 右 t 上 b 下）
 EB = {}
 def face(m, pts, uvs, both=False):
@@ -117,6 +118,27 @@ def shop_at(p):                                # 这个点（店面线往里 2 �
         near = sorted(range(1, len(SG)), key=lambda i: min([math.hypot(a - x, b - z) for q in SG[i]['poly'] for a, b in q] or [999])); k = next(i for i in near if i not in shop_at.last)
     shop_at.last = (shop_at.last + [k])[-3:]; return k
 shop_at.last = []
+import subprocess                              # 朝街敞开的店（v2/mall_zhonghua.js 的 STREET）：室内本地坐标的门头线段
+_js = "import('file:///" + ROOT + "v2/mall_zhonghua.js').then(m => process.stdout.write(JSON.stringify(m.STREET_SEG)))"
+STREET = json.loads(subprocess.run(['node', '--input-type=module', '-e', _js], capture_output=True, check=True).stdout.decode('utf-8'))
+def outl(x, z): return (x * math.cos(AL) - z * math.sin(AL), -(x * math.sin(AL) + z * math.cos(AL)))      # inl 的反算
+def spans(p0, p1):                             # 这条边上敞开的店：[(u0, u1, 店招号)]
+    L, t, n, a = edge(p0, p1); R = []
+    for id_, (A, B) in STREET.items():
+        q = [outl(*A), outl(*B)]; U = [(x - p0[0]) * t[0] + (y - p0[1]) * t[1] for x, y in q]; D = [(x - p0[0]) * n[0] + (y - p0[1]) * n[1] for x, y in q]
+        if all(abs(d + AD) < .7 for d in D) and -1 < min(U) and max(U) < L + 1: R.append((min(U), max(U), next(k for k, o in enumerate(SG) if o['id'] == id_)))
+    return sorted(R)
+def minus(a, b, S):                            # 一跨里去掉敞开的店，剩下的几段
+    P = [(a, b)]
+    for u0, u1, _ in S: P = [q for x, y in P for q in ((x, min(y, u0)), (max(x, u1), y)) if q[1] - q[0] > .06]
+    return P
+OH = 3.42                                      # 敞开的店面洞口高（室内门头上面的墙从 3.4 米起）
+def openshop(p0, p1, u0, u1, k):               # 一间敞开的店：洞口、金边、横店招、远处贴图、门槛地面
+    a, b, d = u0 + .42, u1 - .42, -AD; quad('zh_cream', p0, p1, u0, u1, OH, CT, d); quad('zh_cream', p0, p1, u0, a, 0, OH, d); quad('zh_cream', p0, p1, b, u1, 0, OH, d)
+    bar('zh_cream2', p0, p1, u0, a, d - .34, d, 0, OH, 'r'); bar('zh_cream2', p0, p1, b, u1, d - .34, d, 0, OH, 'l'); bar('zh_cream2', p0, p1, a, b, d - .34, d, OH, OH + .1, 'b')
+    bar('zh_gold', p0, p1, a - .08, b + .08, d, d + .1, OH, OH + .1, 'fb'); bar('zh_gold', p0, p1, a - .08, a, d, d + .1, 0, OH, 'flr'); bar('zh_gold', p0, p1, b, b + .08, d, d + .1, 0, OH, 'flr')
+    hsign('zh_sign', p0, p1, (u0 + u1) / 2, 5.0, d + .04, 3.78, k); w = SG[k]['win']; m = (a + b) / 2; quad('zf_w_' + w, p0, p1, a, m, 0, OH, d + .06, (.1, 0, .9, 1)); quad('zf_w_' + w, p0, p1, m, b, 0, OH, d + .06, (.1, 0, .9, 1))
+    flat('zh_pave', [at(p0, p1, u0, d - .5), at(p0, p1, u1, d - .5), at(p0, p1, u1, d), at(p0, p1, u0, d)], .04)
 def vsign(p0, p1, u, d0, d1, z0, z1, k):                    # 竖挂的老招牌：两面都是店名，外边一条金边
     b = SG[k]['vuv']; e = .002; U = (b[0] + e, 1 - b[3] + e, b[2] - e, 1 - b[1] - e); y = .09
     a0, a1, c0, c1 = at(p0, p1, u - y, d0), at(p0, p1, u - y, d1), at(p0, p1, u + y, d0), at(p0, p1, u + y, d1); Q = [(U[0], U[1]), (U[2], U[1]), (U[2], U[3]), (U[0], U[3])]
@@ -150,7 +172,7 @@ def lantern(p0, p1, u, d, z):                                # 廊下吊灯
     x, y = at(p0, p1, u, d); quad('zh_dgreen', p0, p1, u - .025, u + .025, z - .6, z, d, both=True); cone('zh_dgreen', x, y, z - .76, .36, z - .56, .05); cone('zh_lamp', x, y, z - 1.08, .14, z - .74, .24, True)
 for k in ('green', 'cream'): flat_tex('zh_' + k + '_', FLAT[k])
 def door(p0, p1, du, dw, d, nm, arc):                        # 门：奶白门套、花砖门楣、墨绿牌金字
-    d0, d1 = du - dw / 2, du + dw / 2; quad('zh_door', p0, p1, d0, d1, 0, 4.6, d + .02, (0, 0, round(dw / 1.6), 1))
+    d0, d1 = du - dw / 2, du + dw / 2; quad('zf_door', p0, p1, d0, d1, 0, 4.6, d + .34, (0, 0, round(dw / 1.6), 1))
     for x in (d0 - .34, d1 + .34): pillar('zh_', p0, p1, x, .66, d - .05, d + .42, 4.9, 'flr')
     bar('zh_cream', p0, p1, d0 - .8, d1 + .8, d - .05, d + .5, 4.6, 5.1, 'flrb'); bar('zh_brick', p0, p1, d0 + .1, d1 - .1, d + .1, d + 2.1, .05, .08, 'flrt')
 def hole(p0, p1, ua, ub, du, dw, top, d):                   # 门那一跨的墙：中间留门洞（室内搭好后假门藏掉，人从洞里走进去）
@@ -165,6 +187,12 @@ for i in range(N):
         bar('zh_cream', p0, p1, -.3, L + .3, -.75, 0, CT, BEAM, 'fkb'); nt = round(L / 3); quad('zh_tiles', p0, p1, 0, L, 5.36, 6.11, .03, (0, 0, nt, 1)); bar('zh_cream', p0, p1, -.4, L + .4, -.2, .34, BEAM, BEAM + .3, 'ftb')      # 廊上横梁：一条花砖腰线
         (ix, iy), (jx, jy) = I[i], I[(i + 1) % N]; flat('zh_ceil', [p0, p1, (jx, jy), (ix, iy)], CT, down=True); flat('zh_pave', [p0, p1, (jx, jy), (ix, iy)], .04)
         ui0 = (ix - p0[0]) * t[0] + (iy - p0[1]) * t[1]; ui1 = (jx - p0[0]) * t[0] + (jy - p0[1]) * t[1]
+        OS = spans(p0, p1); E_ = []; k = 1
+        for a_, b_, k_ in OS:
+            openshop(p0, p1, a_, b_, k_)
+            for c_ in (a_, b_):
+                if all(abs(c_ - e_) > .3 for e_ in E_): E_.append(c_); pillar('zh_', p0, p1, c_, .7, -AD - .02, -AD + .18, CT, 'flr')
+        if OS: print('敞开的店', [(round(a_, 1), round(b_, 1), SG[k_]['name']) for a_, b_, k_ in OS])
         for q, (ua, ub) in enumerate(zip(cols, cols[1:])):
             sa, sb = max(ua, ui0), min(ub, ui1)
             if sb - sa < .5: continue
@@ -172,10 +200,13 @@ for i in range(N):
                 du, dw, dn = dr(ua, ub); dw = min(dw, DB - 1.6); door(p0, p1, du, dw, -AD, dn, True); hole(p0, p1, sa, sb, du, dw, CT, -AD); w_ = 6.6; z_ = 5.22
                 bar('zh_gold', p0, p1, du - w_ / 2 - .08, du + w_ / 2 + .08, 0, .14, z_ - .08, 6.34, 'flrtb'); quad('zh_name', p0, p1, du - w_ / 2, du + w_ / 2, z_, 6.26, .16, NM[dn.split(' ')[0]])
             else:
-                k = shop_at(at(p0, p1, (sa + sb) / 2, -AD - 2)); quad('zh_cream', p0, p1, sa, sb, 0, CT, -AD); c = (sa + sb) / 2; w = min(sb - sa - .5, 6.0)
-                if w > 1.2:
-                    shopwin(k, p0, p1, c, w, -AD, 3.75); hsign('zh_sign', p0, p1, c, min(4.4, w - .3), -AD + SW, 3.95, k)
-                    if sb - sa > 4: bar('zh_gold', p0, p1, c - w / 2 - .08, c + w / 2 + .08, -AD, -AD + .1, 3.75, 3.84, 'fb')
+                c = (sa + sb) / 2; on = lambda u: next((k_ for a_, b_, k_ in OS if a_ - .1 <= u <= b_ + .1), None)
+                for ga, gb in minus(sa, sb, OS):
+                    k = shop_at(at(p0, p1, (ga + gb) / 2, -AD - 2)); quad('zh_cream', p0, p1, ga, gb, 0, CT, -AD); g_ = (ga + gb) / 2; w = min(gb - ga - .5, 6.0)
+                    if w > 1.2:
+                        shopwin(k, p0, p1, g_, w, -AD, 3.75); hsign('zh_sign', p0, p1, g_, min(4.4, w - .3), -AD + SW, 3.95, k)
+                        if gb - ga > 4: bar('zh_gold', p0, p1, g_ - w / 2 - .08, g_ + w / 2 + .08, -AD, -AD + .1, 3.75, 3.84, 'fb')
+                k = on(ua) or k
                 if q % 2 == 0 and ub - ua > 4 and c > 2: vsign(p0, p1, ua, 1.0, 1.84, 6.95, 6.95 + .84 * 300 / 78, k)      # 街上看到的竖招牌：隔一跨一块，伸出阳台外
                 if q % 2 == 1 and not isd(cols[max(0, q - 1)], ua): vsign(p0, p1, ua, -2.42, -1.82, 2.74, 5.05, k)         # 廊下的竖招牌
             if ub - ua > 3: lantern(p0, p1, (ua + ub) / 2, -2.1, CT)

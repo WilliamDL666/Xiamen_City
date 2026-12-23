@@ -1,6 +1,7 @@
 // 商场门前广场（地编 12-23）：宝龙一城南门水幕广场在这里；湖里万达在 mall_wanda_front.js。都留消防车道和门口直路；门口坐标系：u 沿楼面、v 往外
 import {makeFront} from './mall_front.js?v=1012';
 import {wandaFront} from './mall_wanda_front.js?v=1012';
+import {pajiFront} from './mall_paji_front.js?v=1012';
 // 宝龙一城南门：门口坐标（v2/data/mall_park.json 的 door）、楼心（tripo_landmarks.json），f 朝外，t 沿楼面
 const PD = [7960.1, -4989.3], PC = [7953, -5034], PF = (() => {const x = PD[0] - PC[0], z = PD[1] - PC[1], n = Math.hypot(x, z); return [x / n, z / n];})(), PT = [-PF[1], PF[0]];
 const PLM = (u, v) => [PD[0] + PT[0] * u + PF[0] * v, PD[1] + PT[1] * u + PF[1] * v];
@@ -20,6 +21,7 @@ export function makeMallPlaza(ctx) {
     if (gu < 0 && s < 0) {FR.lantern(...q(3.4, .5)); continue;}
     FR.planter(...q(5.6, .35), ax ? 1.1 : 3, ax ? 3 : 1.1); FR.lantern(...q(3.5, 1.4));}
   FR.finish();
+  try {pajiFront(ctx);} catch (e) {console.error('磐基门前', e);}          // 磐基：弧形台阶花园、雕塑、自动门（等外壳摆好再做）
   const wanda = wandaFront(ctx);                                          // 湖里万达：北广场、西门、金街
   return {powerlong: FR, wanda};
 }

@@ -1,19 +1,19 @@
 {
  "id": "zhonghua",
  "src": "lm_zhonghua.glb",
- "src_hash": "77f8a83d62c3",
+ "src_hash": "88e4a4c7c49a",
  "in_cfg": true,
  "prop": false,
- "tris_src": 22459,
- "tris": 22459,
- "tris_lo": 2939,
+ "tris_src": 22729,
+ "tris": 22729,
+ "tris_lo": 2940,
  "scale": 1.0,
  "size": [
   237.12,
   69.58,
   30.95
  ],
- "kb": 1849,
- "kb_lo": 730,
- "time": "2026-12-24 01:21"
+ "kb": 1869,
+ "kb_lo": 749,
+ "time": "2026-12-24 02:19"
 }

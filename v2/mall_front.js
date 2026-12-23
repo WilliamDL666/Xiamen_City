@@ -8,7 +8,8 @@ import {posy} from './finish_objects.js?v=1012';
 const {sin, cos, PI, min, max, hypot} = Math, YE = '#ffc84f', GOLD = '#dfa44c', CREAM = '#fff0d2', INK = '#1c3140', SOIL = '#6b3a26';
 export const THEME = {powerlong: {name: '宝龙一城', main: '#1f7f9e', deep: '#1c4d66', soft: '#3aa7c0', pale: '#bfe9ea', petal: ['#ff9a86', '#fff0d2', '#ffc84f', '#f7a7b8']},
   wanda: {name: '湖里万达', main: '#d8392f', deep: '#96241f', soft: '#f08a35', pale: '#ffd98f', petal: ['#ffc84f', '#fff0d2', '#ff8f6b', '#f7a7b8'], trough: 'fret'},
-  zhonghua: {name: '中华城', main: '#c8593a', deep: '#2f6b58', soft: '#e8873f', pale: '#fff0d2', petal: ['#e0608a', '#ff8fb0', '#ffc84f', '#fff0d2'], trough: 'tile'}};
+  zhonghua: {name: '中华城', main: '#c8593a', deep: '#2f6b58', soft: '#e8873f', pale: '#fff0d2', petal: ['#e0608a', '#ff8fb0', '#ffc84f', '#fff0d2'], trough: 'tile'},
+  paji: {name: '磐基中心', main: '#9a2f48', deep: '#5d1a2e', soft: '#e2a84c', pale: '#ffeac6', petal: ['#9a2f48', '#c4566e', '#fff0d2', '#e8788e']}};
 
 export function makeFront(ctx, {id, MAP, ANG, lift = .13, center = [0, 20], see = 420}) {
   const T = ctx.THREE, Q = THEME[id], ground = ctx.ground, [ox, oz] = MAP(...center), Y0 = ground(ox, oz) + lift;
