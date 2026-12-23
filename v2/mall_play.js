@@ -13,6 +13,7 @@ import {sharedUI} from './mall_act.js?v=1012';
 import {makeAvatarParts, normLook} from './avatar_parts.js?v=1012';
 import {goodsIcon, foodArt} from './mall_menus.js?v=1012';
 import {menuPicture} from './product_cards.js?v=1012';
+import {milkGlass} from './milk_glass.js?v=1012';
 
 const FONT = '"Microsoft YaHei","PingFang SC","SimHei",sans-serif';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -87,7 +88,7 @@ export function makePlay(ctx, {toW, Y0}) {
   const aim = (p, t, snap = false) => {cam.P.copy(p); cam.Tt.copy(t); if (snap) {cam.p.copy(p); cam.t.copy(t); cam.snap = true;}};
   // ---------- 开始 / 结束 ----------
   function begin() {stop(); sharedUI(ctx).close(); cur = {}; ctx.cutscene = tick; const c = ctx.camera; cam.p.copy(c.position); cam.P.copy(c.position); const d = new T.Vector3(); c.getWorldDirection(d); cam.t.copy(c.position).add(d); cam.Tt.copy(cam.t);}
-  function stop() {if (!cur) return; cur = null; keyFn = frameFn = null; if (pan) {pan.remove(); pan = null;} mirror(false); dropDoll(); if (ctx.cutscene === tick) ctx.cutscene = null;}
+  function stop() {if (!cur) return; cur = null; keyFn = frameFn = null; drop(); if (pan) {pan.remove(); pan = null;} mirror(false); dropDoll(); if (ctx.cutscene === tick) ctx.cutscene = null;}
   // 小人走一段：from → to，走完调 done
   function walk(from, to, sec, done) {const d = doll; d.position.copy(from); d.rotation.y = yawTo(from, to); let t = 0;
     frameFn = dt => {t += dt; const k = Math.min(1, t / sec); d.position.lerpVectors(from, to, k); d.position.y = from.y + Math.abs(Math.sin(t * 9)) * .03;
@@ -220,6 +221,7 @@ export function makePlay(ctx, {toW, Y0}) {
       else if (st === 3 && c === 'Space') {if (down) pouring = true; else if (pouring) {pouring = false; const e = Math.abs(lvl - LINE); res = e < .05 ? '刚刚好！' : lvl > 1 ? '倒溢了一点，擦擦就好' : e < .12 ? (lvl < LINE ? '少了一点点' : '多了一点点') : lvl < LINE ? '有点少，矮矮的一支' : '倒多了'; st = 4;
         askName(G.p, `${SCENT[sc][0]}小烛`, nm => {named = nm; keyFn = c2 => {if (c2 === 'Digit1' && buy(o, {n: `手作蜡烛「${nm}」`, p: 128, kind: 'bag', id: 'pj_candle_' + nm, d: `${o.name} · ${MOLD[mo]} · ${SCENT[sc][0]}味`})) {say(`做好了「${nm}」`, '放进背包了'); stop();}};});}}},
       () => st < 3 ? '按数字键选' : st === 3 ? '按住 <kbd>空格</kbd> 倒，到红线松手' : named ? '<kbd>1</kbd> 带走 ¥128 · <kbd>Esc</kbd> 算了' : '起好名字按回车');}
+  let glass = null; const drop = () => {if (glass) {try {glass.dispose();} catch (e) {} glass = null;}};   // 立体杯（单独的小渲染器），关面板就释放
   // ---- 画布里的选项卡：和 SM 面板一样的奶油圆角卡片、橙色序号 ----
   const CARD = (g, x, y, w, h, n, on) => {g.fillStyle = '#e8d2ac'; g.beginPath(); g.roundRect(x, y + 3, w, h, 10); g.fill(); g.fillStyle = on ? '#ffe3a6' : '#fffaf0'; g.beginPath(); g.roundRect(x, y, w, h, 10); g.fill();
     g.strokeStyle = on ? '#f08a2c' : '#f0ddba'; g.lineWidth = 2; g.stroke(); g.fillStyle = '#f08a2c'; g.beginPath(); g.arc(x + 18, y + h / 2, 10, 0, 7); g.fill(); g.fillStyle = '#ffffff'; g.font = `800 13px ${FONT}`; g.textAlign = 'center'; g.fillText(String(n), x + 18, y + h / 2 + 5); g.textAlign = 'left';};
@@ -227,14 +229,22 @@ export function makePlay(ctx, {toW, Y0}) {
   // =============== 茶饮：自己配一杯 ===============
   function teaDIY(o) {const BASE = [['乌龙奶茶', '#c88a4a'], ['茉莉绿茶', '#d8d890'], ['葡萄果茶', '#a05bb7'], ['黑糖牛乳', '#8a5a3a']], TOP = ['波波', '芝士奶盖', '鲜果粒', '不加'], SUG = ['三分糖', '五分糖', '七分糖'], ICE = ['少冰', '正常冰', '去冰'], ART = ['tea2', 'heytea_tea', 'heytea_grape', 'heytea_boba'];
     let st = 0, b = 0, tp = 0, su = 1, ic = 1, shake = 0;
+    // 右边的立体杯：城里奶茶店同一只（milk_glass.js），茶底、小料、糖、冰一步步加进去；没有 WebGL2 就退回下面的画法
+    const RC = [{light: '#e3ab68', deep: '#a5662c'}, {light: '#e4ee9c', deep: '#a9bd4a'}, {light: '#d684de', deep: '#7c2f92'}, {light: '#e9cda2', deep: '#b07f4c', smearColor: '#4e2106'}];
+    const EX = [{color: '#2a140c', kind: 0}, {color: '#e8503c', kind: 1}, {color: '#8cc63f', kind: 1}], cup = {px: 420, py: 178, tea: 0, fill: 0, sealed: false, sugar: 0, shake: 0, smear: 0, ice: 0, top: [], cream: false};
+    drop(); try {glass = milkGlass(T, RC, EX);} catch (e) {console.warn('配茶杯改用平面画法', e);}
+    const draw3d = (g, t, dt) => {if (shake > 0) shake -= dt; cup.tea = b; cup.fill = st >= 1 ? .84 : 0; cup.top = st >= 2 ? [[0], [], [1, 2], []][tp] : []; cup.cream = st >= 2 && tp === 1; cup.sugar = st >= 3 ? [.6, 1.2, 2][su] : 0; cup.ice = st >= 4 ? [1, 2, 0][ic] : 0;
+      cup.smear = st >= 1 && b === 3 ? 1 : 0; cup.sealed = st >= 5; cup.shake = st >= 5 ? 1 : shake > 0 ? Math.min(1, 1 - shake / .9) : 0; cup.px = 420 + (shake > 0 ? Math.sin(t * 34) * 13 : 0);
+      return glass.draw(g, {cup, t, drag: false, pourJar: -1, sealT: 0, sealDur: .5}, {u: 1, mat: {cx: -999}}, null, {h: 200, guide: false, label: o.name});};
     const draw = (g, t, dt) => {g.fillStyle = '#fbf3ea'; g.fillRect(0, 0, 560, 340); const cx = 400, top = 60, bot = 290, wT = 110, wB = 84, hgt = bot - top;
       const yAt = k => bot - k * hgt, wAt = y => wB + (wT - wB) * (bot - y) / hgt; const layer = (k0, k1, c) => {const y0 = yAt(k1), y1 = yAt(k0); g.fillStyle = c; g.beginPath(); g.moveTo(cx - wAt(y0) / 2 + 3, y0); g.lineTo(cx + wAt(y0) / 2 - 3, y0); g.lineTo(cx + wAt(y1) / 2 - 3, y1); g.lineTo(cx - wAt(y1) / 2 + 3, y1); g.fill();};
-      const jig = shake > 0 ? Math.sin(t * 50) * 4 : 0; if (shake > 0) shake -= dt; g.save(); g.translate(jig, 0);
+      let solid = false; if (glass) try {solid = draw3d(g, t, dt);} catch (e) {console.warn('配茶杯改用平面画法', e); drop();}
+      if (!solid) {const jig = shake > 0 ? Math.sin(t * 50) * 4 : 0; if (shake > 0) shake -= dt; g.save(); g.translate(jig, 0);
       if (st >= 1) layer(0, .82, BASE[b][1]); if (st >= 2 && tp === 0) for (let i = 0; i < 14; i++) {g.fillStyle = '#3a1a10'; g.beginPath(); g.arc(cx - 34 + (i % 7) * 11, bot - 10 - Math.floor(i / 7) * 10, 5, 0, 7); g.fill();}
       if (st >= 2 && tp === 1) layer(.82, .95, '#fff6dc'); if (st >= 2 && tp === 2) for (let i = 0; i < 8; i++) {g.fillStyle = ['#e94b3c', '#f2b134', '#7cc242'][i % 3]; g.fillRect(cx - 36 + (i % 4) * 20, bot - 70 - Math.floor(i / 4) * 60, 12, 12);}
       if (st >= 4 && ic < 2) for (let i = 0; i < (ic ? 6 : 3); i++) {g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(cx - 30 + (i % 3) * 22, top + 40 + Math.floor(i / 3) * 24, 16, 16);}
       g.strokeStyle = 'rgba(180,190,200,.9)'; g.lineWidth = 3; g.beginPath(); g.moveTo(cx - wT / 2, top); g.lineTo(cx - wB / 2, bot); g.lineTo(cx + wB / 2, bot); g.lineTo(cx + wT / 2, top); g.stroke();
-      if (st >= 5) {g.fillStyle = '#f4f2ec'; g.fillRect(cx - wT / 2 - 6, top - 12, wT + 12, 14); g.strokeStyle = '#c23728'; g.lineWidth = 7; g.beginPath(); g.moveTo(cx + 10, top - 10); g.lineTo(cx + 26, top - 70); g.stroke();} g.restore();
+      if (st >= 5) {g.fillStyle = '#f4f2ec'; g.fillRect(cx - wT / 2 - 6, top - 12, wT + 12, 14); g.strokeStyle = '#c23728'; g.lineWidth = 7; g.beginPath(); g.moveTo(cx + 10, top - 10); g.lineTo(cx + 26, top - 70); g.stroke();} g.restore();}
       g.fillStyle = '#1d1d1f'; g.font = `800 18px ${FONT}`; g.fillText(['① 选茶底', '② 加小料', '③ 甜度', '④ 冰量', '⑤ 按 空格 摇一摇', '做好了'][st], 20, 36); g.font = `700 15px ${FONT}`;
       const opts = [BASE.map(x => x[0]), TOP, SUG, ICE][st] || []; opts.forEach((n, i) => {const h = st === 0 ? 50 : 40, y = 56 + i * (h + 9), m = st === 0 && pic(ART[i]); CARD(g, 20, y, 250, h, i + 1, false); g.fillStyle = '#3a2c22'; g.font = `800 16px ${FONT}`; g.fillText(n, 58, y + h / 2 + 6);
         if (m) {g.save(); g.beginPath(); g.roundRect(218, y + 4, 42, 42, 9); g.clip(); g.drawImage(m, 218, y + 4, 42, 42); g.restore();}});

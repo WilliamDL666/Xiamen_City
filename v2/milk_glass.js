@@ -79,6 +79,8 @@ export function milkGlass(T,recipes,extras) {
   ice.forEach(o=>o.renderOrder=7);
   const bubbles=Array.from({length:28},()=>mesh(ball,lip));
   bubbles.forEach(o=>o.renderOrder=8);
+  // 奶盖：c.cream 为真时液面上一层奶油（配茶面板用，奶茶店不传）
+  const cream=mesh(new T.CylinderGeometry(1,.97,1,48),phong(0xfff3d2));cream.visible=false;cream.renderOrder=5;
   let next=0,lastX,tilt=0,prev;
   function draw(ctx,S,L,o,d){
     if(gl.isContextLost())return false;
@@ -110,6 +112,7 @@ export function milkGlass(T,recipes,extras) {
       pos.needsUpdate=true;
       surface.scale.set(rad,1,rad);surface.position.y=froth.position.y=-.77+level;
       surface.rotation.z=slosh*level;surface.material.color.set(t.light);
+      cream.visible=!!c.cream&&f>.004;cream.position.y=surface.position.y+.075;cream.scale.set(rad*.99,.15,rad*.99);cream.rotation.z=slosh*level;
       froth.rotation.set(Math.PI/2,slosh*level,0);froth.scale.setScalar(rad*.965);
       pearls.forEach((m,i)=>{
         m.visible=i<c.top.length*12;
@@ -162,9 +165,9 @@ export function milkGlass(T,recipes,extras) {
     if(c.sealed){
       const my=cy+h*.065;
       ctx.fillStyle='#214947ed';ctx.beginPath();ctx.roundRect(cx-w*.2,my-12,w*.4,24,8);ctx.fill();
-      ctx.fillStyle='#fff8da';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='800 12px Microsoft YaHei';ctx.fillText('鹭 茶',cx,my,w*.34);
+      ctx.fillStyle='#fff8da';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='800 12px Microsoft YaHei';ctx.fillText(d.label||'鹭 茶',cx,my,w*.34);
     }
-    if(!c.sealed){
+    if(!c.sealed&&d.guide!==false){
       const line=o?.line||.7,ty=b-h*.675*line;
       ctx.strokeStyle='#644230';ctx.lineWidth=1.7;ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(cx-w*.29,ty);ctx.lineTo(cx+w*.325,ty);ctx.stroke();
       ctx.font='800 '+Math.max(11,11*L.u)+'px Microsoft YaHei';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillStyle='#68371f';ctx.fillText(Math.round(line*100)+'%',cx+w*.35,ty);
