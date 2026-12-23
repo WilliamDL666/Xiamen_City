@@ -3,6 +3,7 @@
 // 坐标用万达外壳脚本的 Blender 坐标（bx 右、by 进深，北面朝 -by），和 tools/v2/mall_parking.py 的 LB() 一样换成游戏坐标；高度按地面放。
 // 留空：贴着楼的 7 米消防车道（by -133 ～ -124）；门口直路（bx -12 ～ +0.6，对着北门 bx = -5.7）。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {makeFront} from './mall_front.js?v=1012';
 const F = -2.77, C = Math.cos(F), S = Math.sin(F);
 const pl = (x, z) => (a, d) => [x + a * C + d * S, z - a * S + d * C];
 const O0 = pl(8363.9, -7118.9)(-1.0, -2.8), LB = (bx, by) => pl(O0[0], O0[1])(bx, -by);
@@ -13,7 +14,7 @@ const PLM = (u, v) => [PD[0] + PT[0] * u + PF[0] * v, PD[1] + PT[1] * u + PF[1] 
 export function makeMallPlaza(ctx) {
   const T = ctx.THREE, ground = ctx.ground, G = {}, glow = [];
   const add = (m, geo) => (G[m] = G[m] || []).push(geo);
-  let MAP = LB, ANG = F;                                                  // 当前这块广场的坐标换算和朝向
+  const MAP = LB, ANG = F;                                                // 当前这块广场的坐标换算和朝向
   // 以 Blender 坐标 (bx, by) 为中心放一个盒子：w 沿 bx、d 沿 by、高 h，底在地面 + z0
   const box = (m, bx, by, w, d, h, z0 = 0, coll = false) => {
     const [x, z] = MAP(bx, by), y = ground(x, z) + z0, g = new T.BoxGeometry(w, h, d);
@@ -48,28 +49,17 @@ export function makeMallPlaza(ctx) {
     const [x, z] = MAP(cx, cy), y = ground(x, z); const o = {p, bb: [Math.min(...p.map(q => q[0])), Math.min(...p.map(q => q[1])), Math.max(...p.map(q => q[0])), Math.max(...p.map(q => q[1]))], y0: y - 1, y1: y + .5};
     if (ctx.addColl) ctx.addColl(o); else ctx.colliders?.push(o);};
   roundColl(-36, -154, 4.6);
-  // ---- 宝龙一城南门水幕广场（12-23 第四轮）：门口直路 u -5～5、贴楼 8 米消防车道（v 0～8）留空 ----
-  MAP = PLM; ANG = Math.atan2(-PT[1], PT[0]);
-  // 水幕池：东侧 u 10～32、v 15～25；池子后沿（靠楼一侧）立一道 18 米宽、4 米高的水幕（mall_plaza 的 curtain，会流动），前沿一排 9 个喷泉
-  box('granite', 21, 20, 22, 10, .5, 0, true); box('water', 21, 20, 21.2, 9.2, .06, .44);
-  for (const s of [-1, 1]) box('metal', 21 + s * 9.3, 16.2, .5, .5, 4.8, .4);          // 水幕两边立柱
-  box('metal', 21, 16.2, 19.1, .7, .35, 4.9);                                            // 顶上出水槽
-  for (let i = 0; i < 9; i++) cyl('jet', 12.5 + i * 2.1, 23.2, .07, 1.4 + (i % 3) * .4, .5, 6, .02);
-  const CUR = {u: 21, v: 16.2, w: 18.2, h: 4.4, z0: .5};
-  // 圆形喷泉池：西侧
-  cyl('granite', -21, 21, 4.4, .5, 0, 28); cyl('water', -21, 21, 4.0, .06, .44, 28); cyl('granite', -21, 21, .7, .9, 0, 12);
-  for (let i = 0; i < 8; i++) {const a = i / 8 * Math.PI * 2; cyl('jet', -21 + Math.cos(a) * 2.3, 21 + Math.sin(a) * 2.3, .06, 1.1, .5, 6, .02);}
-  cyl('jet', -21, 21, .08, 1.8, .9, 6, .03); roundColl(-21, 21, 4.4);
-  // 座椅：两个池子朝街一侧各一排，人朝水坐（靠背在外侧）
-  for (const [u0, n] of [[14, 4], [-25, 3]]) for (let k = 0; k < n; k++) {const u = u0 + k * 4.2, v = 29;
-    box('wood', u, v, 2.0, .5, .08, .45); box('wood', u, v + .24, 2.0, .06, .45, .5); for (const s of [-.8, .8]) box('metal', u + s, v, .08, .45, .45, 0);}
-  bed(-36, 20, 7, 5); bed(38, 34, 7, 5);
-  // 景观灯：直路两侧 v 12、22、32、42 各一对；池边再四盏矮灯
-  for (const v of [12, 22, 32, 42]) for (const s of [-1, 1]) {const u = s * 7;
-    cyl('metal', u, v, .12, 4.2, 0, 8, .08); cyl('granite', u, v, .3, .4, 0, 8); box('lamp', u, v, .55, .55, .45, 4.2); box('metal', u, v, .7, .7, .08, 4.65);}
-  for (const [u, v] of [[9, 27], [33, 27], [-27, 27], [-15, 27]]) {cyl('metal', u, v, .1, 3.4, 0, 8, .07); box('lamp', u, v, .45, .45, .4, 3.4);}
-  const curMap = MAP, curAng = ANG;
-  MAP = LB; ANG = F;
+  // ---- 宝龙一城南门水幕广场（12-23 第五轮，风格统一到 SM、万象城）：都在 mall_front.js；门口直路 u -5～5、贴楼 8 米消防车道（v 0～8）留空 ----
+  const PA = Math.atan2(-PT[1], PT[0]), FR = makeFront(ctx, {id: 'powerlong', MAP: PLM, ANG: PA});
+  FR.path(-5, 5, 0, 44);
+  FR.curtain(22.5, 20.5, 20, 9.5, '宝龙一城 · 水幕广场'); FR.fountain(-20, 21);
+  for (const s of [-1, 1]) {for (const v of [15.5, 23.5, 31.5]) FR.tree(s * 7.6, v, .68); for (const v of [19.5, 27.5, 35.5]) FR.planter(s * 7.6, v, 1.3, 4); for (const v of [11.5, 41.8]) FR.lamp(s * 6.2, v, -s);
+    FR.kiosk(s * 9.6, -2.6, [0, 1, 2, 3, 4], [['B1', '精品超市 · 美食集市 · 停车场'], ['1F', '喜茶 · 周大福 · 优衣库 · 鲜芋仙'], ['2F', '六福珠宝 · 瑞幸咖啡 · 时装 · 童装'], ['3F', '莲香楼 · 七欣天 · 遇见小面 · 煲仔皇'], ['4F', '影城 · 宝龙艺术中心 · 陶乡涮涮锅']]);
+    FR.planter(s * 15, -4.4, 3.2, 1.1); FR.planter(s * 26, -4.4, 3.2, 1.1); FR.lantern(s * 12, 10.5); FR.lantern(s * 26, 10.5);}
+  [[16.5, 28.6, 0], [28.5, 28.6, 1], [-14.5, 29, 2], [-22, 29, 6], [18, 11.6, 3], [-18, 11.6, 4]].forEach(([u, v, i]) => FR.rest(u, v, i));
+  FR.tree(37.5, 11.5, .9); FR.tree(-31, 13, .9); FR.lantern(11, 27.5); FR.lantern(-27, 27);
+  FR.windows([[26.25, 6.2, 'drink'], [18.75, 6.2, 'jewel'], [11.6, 5.6, 'wear'], [-11.6, 5.6, 'cake'], [-18.75, 6.2, 'book'], [-26.25, 6.2, 'market']], -5.82, 3.7, .5);
+  FR.finish();
   const MAT = {
     granite: {color: '#b8b3aa', roughness: .85}, lawn: {color: '#5f9a3e', roughness: .95}, shrub: {color: '#3f7a35', roughness: .9},
     flowerR: {color: '#d9465a', roughness: .8}, flowerY: {color: '#f2c84b', roughness: .8}, wood: {color: '#a06a3c', roughness: .8},
@@ -83,14 +73,6 @@ export function makeMallPlaza(ctx) {
     const mesh = new T.Mesh(mergeGeometries(gs.map(g => g.index ? g.toNonIndexed() : g)), mat); mesh.castShadow = !/water|jet|lawn/.test(m); mesh.receiveShadow = true; grp.add(mesh);
     if (m === 'lamp') glow.push([mat, 1.6]); if (m === 'jet') glow.push([mat, .5]); gs.forEach(g => g.dispose());
   }
-  // 水幕：一片半透明竖条纹，贴图往下流；夜里自己发蓝白光
-  {const [c, g] = ctx.cv(64, 256); g.fillStyle = 'rgba(200,235,255,.35)'; g.fillRect(0, 0, 64, 256);
-    for (let i = 0; i < 90; i++) {const x = Math.random() * 64, y = Math.random() * 256; g.fillStyle = `rgba(255,255,255,${.25 + Math.random() * .5})`; g.fillRect(x, y, 1 + Math.random() * 1.5, 18 + Math.random() * 40);}
-    const tx = ctx.ctex(c, true); tx.wrapS = tx.wrapT = T.RepeatWrapping; tx.repeat.set(CUR.w / 1.5, 1);
-    const cm = new T.MeshStandardMaterial({map: tx, transparent: true, opacity: .85, depthWrite: false, side: T.DoubleSide, roughness: .2, emissive: '#bfe6ff', emissiveMap: tx, emissiveIntensity: 0}); cm.userData.toy = true;
-    const [x, z] = curMap(CUR.u, CUR.v), m = new T.Mesh(new T.PlaneGeometry(CUR.w, CUR.h), cm);
-    m.position.set(x, ground(x, z) + CUR.z0 + CUR.h / 2, z); m.rotation.y = curAng; m.name = 'mall_curtain'; grp.add(m); glow.push([cm, .9]);
-    (ctx.onFrame = ctx.onFrame || []).push(dt => {tx.offset.y += (dt || .016) * .9;});}
   ctx.scene.add(grp);
   ctx.onTod = ctx.onTod || []; ctx.onTod.push(t => {const n = t.night || 0; for (const [m, k] of glow) m.emissiveIntensity = k * n;});
   return {grp};

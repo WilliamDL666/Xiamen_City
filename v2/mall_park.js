@@ -100,7 +100,7 @@ export async function makeMallPark(ctx) {
     lift = .1;
     for (const id of IDS) {
       if (D[id].pave) mesh(D[id].pave, MS({map: tile('#c9c3b8', '#a9a397', 7), roughness: .9, ...off(-2)}), 'mall_park_pave_' + id);
-      if (D[id].plaza) {lift = .13; mesh(D[id].plaza, MS({map: tile('#dcd7cd', '#b9b2a5', 4, '#8f8a82'), roughness: .85, ...off(-2)}), 'mall_park_plaza_' + id); lift = .1;}   // 广场砖整块盖在铺装上（12-23 第四轮：两块之间原来留缝露草）
+      if (D[id].plaza) {lift = .13; mesh(D[id].plaza, MS({map: id === 'powerlong' ? tile('#f7e4bd', '#e2c592', 4, '#3a9db8') : tile('#dcd7cd', '#b9b2a5', 4, '#8f8a82'), roughness: .85, ...off(-2)}), 'mall_park_plaza_' + id); lift = .1;}   // 广场砖整块盖在铺装上（12-23 第四轮：两块之间原来留缝露草）
       if (D[id].zebra) {lift = .06; mesh(D[id].zebra, paint, 'mall_park_zebra_' + id); lift = .1;}}   // 金街牌坊前的过街斑马线
     for (const c of group.children) if (/pave|plaza/.test(c.name)) c.receiveShadow = false;}   // 城市地面不接影子，铺装也不接（不然云、树的影子在浅色铺装上一块块很显眼）
 

@@ -18,15 +18,21 @@ const RULES = [
   [/^wd_glass$/, .9, 'inv', '#ffdcae', [3, 5.5, .5]],
   [/^(glass_pl|glass_pj)$/, .9, 'inv', '#f6ead6', [3, 4, .55]],   // 塔楼写字楼：偏白，一半多的格关灯
   [/^punch_pj$/, .9, 'inv', '#ffd49a', [3, 4, .5]],
+  // 宝龙一城（12-23 第五轮，湖蓝加金）
+  [/^bl_wind?\d$/, .95, 'map', null, [7.5, 4.4, .08], .3], [/^bl_sign$/, .95, 'map', null, null, .25], [/^bl_door$/, 1.05, 'map', null, null, .3],
+  [/^bl_glass$/, .75, 'inv', '#ffe0a8', [2.3, 4.4, .35]], [/^bl_tower$/, .7, 'inv', '#ffe9c4', [3.25, 4, .55]], [/^bl_lit$/, 1.4, 'map', null, null, .4],
+  [/^bl_poster$/, .7, 'map', null, null, .2], [/^bl_(scale|wave|gold|stripe)$/, .3, 'map', null, null, .12], [/^bl_(stone|cream|floor)$/, .12, 'map', null, null, .2], [/^bl_(blue|deep|roof|ink)$/, .1, 'map', null, null, .06],
   // 中华城（12-23 新外壳）：店面、玻璃门、窗按格亮；采光顶淡淡一层；石材几乎不亮
-  [/^zh_shop\d?$/, 1.0, 'map', null, [6.4, 4, .15], .5],   // 店面贴图画的就是亮着灯的店里：直接拿贴图发光；白天也留一半（骑楼廊下背光）
+  [/^z[hy]_shop\d?$/, 1.0, 'map', null, [6.4, 4, .15], .5],   // 店面贴图画的就是亮着灯的店里：直接拿贴图发光；白天也留一半（骑楼廊下背光）
+  [/^zh_sign$/, .95, 'map', null, null, .25],   // 廊下店招灯箱（店名图集）
+  [/^zy_sp2?$/, .8, 'map'],
   [/^zh_door$/, 1.3, 'inv', '#ffe2b4', null, .35],
   [/^zh_win2$/, .9, 'inv', '#ffdcae', [3.2, 3.7, .45]],
   [/^zh_win3$/, .9, 'inv', '#ffdcae', [3.2, 4.25, .5]],
   [/^zh_lens$/, .45, 'inv', '#ffe8c8'],
   [/^zh_back$/, .7, 'inv', '#ffd49a', [6.4, 7, .35]],
   [/^zh_water$/, .25, 'map'],
-  [/^(zh_stone|zh_stone2|zh_roof|zh_pave|zh_ceil|zh_balu|zh_yard|zh_sky|zh_hema)$/, .06, 'map'],
+  [/^(z[hy]_(stone2?|roof|pave|ceil|balu|yard|sky|hema|sig|brick|tile))$/, .06, 'map'],
   [/^(wd_panel|wd_stone|stone_pl|stone_pj|gj_wall|granite|tile|ridge)$/, .06, 'map'],
 ];
 
