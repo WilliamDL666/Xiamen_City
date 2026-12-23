@@ -75,7 +75,7 @@ if '--fix' in sys.argv:
                     ii = [[[round(x, 2), round(z, 2)] for x, z in t.exterior.coords[:-1]] for t in inner if p.contains(t.representative_point())]
                     out.append({'o': [[round(x, 2), round(z, 2)] for x, z in p.exterior.coords[:-1]], 'i': ii, 'k': q.get('k')})
         cut[str(k)] = out
-    cut['rails'] = badR   # 护栏小段 [第几条, 第几段]：street.js 不画、不挡
+    cut['rails'] = [list(x) for x in sorted({tuple(x) for x in badR} | SKIP)]   # 护栏小段 [第几条, 第几段]：street.js 不画、不挡（12-23：原来的也留着，mall_parking.py 加的商场进出车道那些不丢）
     json.dump(cut, open(fp, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     print('写出', fp, '：改了', len(cut), '块')
 

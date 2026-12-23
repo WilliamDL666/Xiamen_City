@@ -100,7 +100,7 @@ def garages(sh, car, roads, door, avoid, n=2):
                 out[i] = (round(px, 1), round(pz, 1), round((yo + math.pi) % (2 * math.pi) - math.pi, 3), round(pw, 1), 'portal'); break
     return [g if len(g) == 5 else g + ('',) for g in out]
 
-RES = {}; CHECK = {}; GAME = {}
+RES = {}; CHECK = {}; GAME = {}; DRIVES = []   # DRIVES：所有进出车道（找横在上面的街道护栏）
 def stall_rect(x, z, a, W=2.5, D=5.3):                                       # 车位：中心 (x, z)，车身方向角 a（atan2 定义，和 stalls_in 一致），长 5.3、宽 2.5
     c, s_ = math.cos(a), math.sin(a)
     return Polygon([(x + u * c - v * s_, z + u * s_ + v * c) for u, v in ((-D / 2, -W / 2), (D / 2, -W / 2), (D / 2, W / 2), (-D / 2, W / 2))])
@@ -108,7 +108,7 @@ def garage_zone(g_):                                                          # 
     x, z, a, w = g_; fx, fz = math.sin(a), math.cos(a); px, pz = fz, -fx
     return Polygon([(x + px * w / 2 - fx * 1, z + pz * w / 2 - fz * 1), (x - px * w / 2 - fx * 1, z - pz * w / 2 - fz * 1), (x - px * w / 2 + fx * 18, z - pz * w / 2 + fz * 18), (x + px * w / 2 + fx * 18, z + pz * w / 2 + fz * 18)])
 CAP = {'paji': 40, 'zhonghua': 30, 'powerlong': 60, 'wanda': 120}     # 地面车位封顶：大头在地库
-def run(key, name, sh, plot, doors, plaza=None, fn=None, region=None, nogo=None):
+def run(key, name, sh, plot, doors, plaza=None, fn=None, region=None, nogo=None, pave=False, pave_plaza=None):
     bb = bbx(plot.union(sh['all']), 40)
     B, car, side, foot, pk = city(bb); o, rd, st = osm_near(bb, 40); ln = lanes_in(bb)
     door_pts = [Point(*d) for d in doors]
@@ -212,16 +212,32 @@ def run(key, name, sh, plot, doors, plaza=None, fn=None, region=None, nogo=None)
         for q in (g.geoms if hasattr(g, 'geoms') else [g]):
             if q.geom_type == 'Polygon' and q.area > 2: out.append([[round(c, 2) for c in pt] for pt in q.simplify(.05).exterior.coords[:-1]])
         return out
-    lotG = unary_union([stall_rect(*t) for t in S] + [r['ai'] for pc in pieces for r in pc['rows']] + [pc['drive'].buffer(3, cap_style=2) for pc in pieces]
-                       + gzone + [l.buffer(3, cap_style=2) for l in gdrive]).difference(unary_union([side, car, sh['all']])).buffer(-.02).buffer(.02)
+    def polys(g):   # 带洞：[[外圈], [洞], …]
+        out = []
+        for q in (g.geoms if hasattr(g, 'geoms') else [g]):
+            if q.geom_type != 'Polygon' or q.area < 2: continue
+            q = q.simplify(.05); out.append([[[round(c, 2) for c in pt] for pt in r.coords[:-1]] for r in [q.exterior] + [i for i in q.interiors if Polygon(i).area > 1]])
+        return out
+    lotG = unary_union([unary_union([stall_rect(*t) for t in S] + [r['ai'] for pc in pieces for r in pc['rows']] + [pc['drive'].buffer(3, cap_style=2) for pc in pieces]).difference(sh['all']),
+                        unary_union(gzone + [l.buffer(3, cap_style=2) for l in gdrive]).difference(sh['fp'].buffer(-.5))]   # 地库口外 18 米只扣楼身，不扣外壳外框（磐基外框把口外那段整个包进去了，铺地没了、成了草地）
+                       ).difference(unary_union([side, car])).buffer(-.02).buffer(.02)
     cu = []
-    for l in [pc['drive'] for pc in pieces] + gdrive:
+    DRIVES.extend([pc['drive'] for pc in pieces] + gdrive + [LineString([(g_[0] + math.sin(g_[2]) * 8, g_[1] + math.cos(g_[2]) * 8), (g_[0] + math.sin(g_[2]) * 21, g_[1] + math.cos(g_[2]) * 21)]) for g_ in gar])   # 地库口外 8～21 米（口外 18 米留空，再到路边护栏）
+    gax = [LineString([(g_[0] + math.sin(g_[2]) * 2, g_[1] + math.cos(g_[2]) * 2), (g_[0] + math.sin(g_[2]) * 24, g_[1] + math.cos(g_[2]) * 24)]) for g_ in gar if g_[4] != 'portal']   # 地库口直对着路的（没有另接车道）：口外过人行道也要低路缘
+    for l in [pc['drive'] for pc in pieces] + gdrive + gax:
         x = l.intersection(side)
         for g in (x.geoms if hasattr(x, 'geoms') else [x]):
             if not g.is_empty and g.length > .3: cu.append({'a': [round(c, 2) for c in g.coords[0]], 'b': [round(c, 2) for c in g.coords[-1]], 'w': 6})   # a 在停车场一侧，b 在路这一侧
+    # 12-23 总策划：宝龙新址地面整片灰蓝没铺装 → 地块里（去掉车道、人行道、步道、停车场、没藏的楼）铺石材，水幕广场铺广场地面
+    PV = {}
+    if pave:
+        cut = unary_union([car, side.buffer(.3), foot.buffer(.3) if not foot.is_empty else Polygon(), lotG, keepB, sh['all'].buffer(-1)])
+        pp = pave_plaza if pave_plaza is not None else plaza
+        pz = pp.intersection(plot).difference(cut) if pp is not None else Polygon()
+        PV = {'pave': polys(plot.difference(cut).difference(pz).buffer(-.05)), 'plaza': polys(pz.buffer(-.05))}
     c0 = sh['all'].centroid; rr = max(Point(c).distance(c0) for c in sh['all'].exterior.coords) + 60
     GAME[key] = {'name': name, 'lots': rings(lotG), 'stalls': [[x, z, round(math.pi / 2 - a, 3)] for x, z, a in S], 'curbs': cu,
-                 'garages': [[x, z, a, w] + ([1] if k == 'portal' else []) for x, z, a, w, k in gar], 'fee': [round(c0.x, 1), round(c0.y, 1), round(rr)], 'door': [round(doors[0][0], 1), round(doors[0][1], 1)]}
+                 'garages': [[x, z, a, w] + ([1] if k == 'portal' else []) for x, z, a, w, k in gar], 'fee': [round(c0.x, 1), round(c0.y, 1), round(rr)], 'door': [round(doors[0][0], 1), round(doors[0][1], 1)], **PV}
     RES[key] = {'名称': name, '停车位': len(S), '片数': len(pieces), '每片': [sum(len(r['s']) for r in pc['rows']) for pc in pieces], '地库口': gar, 'stalls': S,
                 'drive': drives, 'curb': curbs,
                 '说明': '车位成片摆（每排 ≥ 5 个、每片 ≥ 10 个、行车道 6 米），地块空地上新铺；drive = 每片接到路上的进出车道 [起点, 终点]，宽 6 米；curb = 进出车道过人行道的那段，放低路缘、人行道和盲道不断；地库口 [x, z, 朝外角, 宽 7 米]，第一个当入口、第二个当出口；不改城市车流车道数据'}
@@ -261,7 +277,7 @@ run('zhonghua', '中华城', sh, unary_union(lu + [sh['all'].buffer(40)]), [(-12
 sh = shell_tripo('powerlong'); SITE = next(g for g, n, k in osm_near([7700, -5250, 8150, -4850], 0)[0] if n == '宝龙一城')
 fp = front_pt(sh); fx, fz = math.sin(sh['f']), math.cos(sh['f'])
 plaza = Polygon([(fp.x - fz * 45, fp.y + fx * 45), (fp.x + fz * 45, fp.y - fx * 45), (fp.x + fz * 45 + fx * 60, fp.y - fx * 45 + fz * 60), (fp.x - fz * 45 + fx * 60, fp.y + fx * 45 + fz * 60)]).intersection(SITE)
-run('powerlong', '宝龙一城', sh, SITE, [(fp.x, fp.y)], plaza=plaza, fn='停车_宝龙一城.png')
+run('powerlong', '宝龙一城', sh, SITE, [(fp.x, fp.y)], plaza=plaza, fn='停车_宝龙一城.png', pave=True)
 # 湖里万达：OSM「万达广场」地块；三个门（北正门、西次门、南门对金街）；南门外 40 米留给金街
 sh = shell_tripo('wanda')
 _Wc = G['place'](CFG['wanda']['x'], CFG['wanda']['z'], CFG['wanda']['face'])         # 外壳按楼身碰撞轮廓算（模型外框把金街也包进去了，会压到南边 59 米那栋）
@@ -271,10 +287,20 @@ WL = next(g for g, n, k in osm_near([8150, -7350, 8550, -6880], 0)[0] if n == '�
 _W0 = G['place'](8363.9, -7118.9, -2.77); O0 = _W0(-1.0, -2.8); LB = lambda bx, by: G['place'](O0[0], O0[1], -2.77)(bx, -by)
 dN = LB(-5.7, -122.3); dW = LB(72.5, -50.8); dS = LB(-22.0, 124.7)
 gold = Polygon([LB(-49, 125), LB(-1, 125), LB(-1, 175), LB(-49, 175)])
-run('wanda', '湖里万达广场', sh, WL, [dN, dW, dS], plaza=gold.buffer(4), nogo=Point(*dN).buffer(50), fn='停车_湖里万达.png')
+run('wanda', '湖里万达广场', sh, WL, [dN, dW, dS], plaza=gold.buffer(4), nogo=Point(*dN).buffer(50), fn='停车_湖里万达.png',
+    pave=True, pave_plaza=unary_union([Point(*dN).buffer(42), Point(*dW).buffer(22), Point(*dS).buffer(16), gold]))   # 12-23：正门前原来是一整片草地，地块铺石材，三个门前和金街铺广场砖
 
 json.dump(RES, open(os.path.join(OUT, '停车.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 json.dump(GAME, open(J('v2', 'data', 'mall_park.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+# 12-23（磐基地库口人眼截图：人行道护栏一整条横在进出车道上，车进不去）：横穿进出车道 / 地库口外 10 米的街道护栏小段，加进 med_fix.json 的 rails（street.js 不画、不挡）
+_ST = json.load(open(J('v2', 'data', 'street.json'), encoding='utf-8'))['rails']; _DU = unary_union([d.buffer(3.6) for d in DRIVES])
+_cut = [[ri, si] for ri, r in enumerate(_ST) for si, (a, b) in enumerate(zip(r['p'], r['p'][1:])) if LineString([a, b]).intersects(_DU)]
+# 商场这边加的单独记在 mall_rails 里：重跑时先把上次加的拿掉再加这次的（别的工具加的不动）
+_fp = J('v2', 'data', 'med_fix.json'); _MF = json.load(open(_fp, encoding='utf-8')); _mine = {tuple(x) for x in _MF.get('mall_rails', [])}
+_keep = [x for x in _MF.get('rails', []) if tuple(x) not in _mine]; _ks = {tuple(x) for x in _keep}
+_MF['rails'] = _keep + [c for c in _cut if tuple(c) not in _ks]; _MF['mall_rails'] = [c for c in _cut if tuple(c) not in _ks]
+json.dump(_MF, open(_fp, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+print('进出车道上的街道护栏小段', len(_cut), '（med_fix.json 里 mall_rails 记着是商场加的）')
 print('写出 v2/data/mall_park.json', os.path.getsize(J('v2', 'data', 'mall_park.json')) // 1024, 'KB')
 print('写出 docs/img/四座商场/停车.json')
 for k, v in CHECK.items(): print('自查', k, v)

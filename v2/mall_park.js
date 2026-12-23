@@ -14,19 +14,19 @@ export async function makeMallPark(ctx) {
   const IDS = Object.keys(D);
   const pip = (x, z, P) => {let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) {const a = P[i], b = P[j]; if ((a[1] > z) !== (b[1] > z) && x < a[0] + (z - a[1]) * (b[0] - a[0]) / (b[1] - a[1])) c = !c;} return c;};
   const segd = (x, z, a, b) => {const dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L)); return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz);};
-  const LOTS = []; for (const id of IDS) for (const P of D[id].lots) {let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of P) {x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);} LOTS.push({P, b: [x0, x1, z0, z1]});}
-  const inLot = (x, z, m = 0) => LOTS.some(({P, b}) => {if (x < b[0] - m || x > b[1] + m || z < b[2] - m || z > b[3] + m) return false;
+  const LOTS = []; for (const id of IDS) for (const P of [...D[id].lots, ...(D[id].plaza || []).map(q => Object.assign(q[0], {pl: 1})), ...(D[id].pave || []).map(q => Object.assign(q[0], {pl: 2}))]) {let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of P) {x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);} LOTS.push({P, b: [x0, x1, z0, z1], pl: P.pl});}   // pl：1 = 门前广场（不长树、不铺沥青）；2 = 地块铺装（只不长草丛，树和路灯照旧）
+  const inLot = (x, z, m = 0, pave = false) => LOTS.some(({P, b, pl}) => {if (pl === 2 && !pave) return false; if (x < b[0] - m || x > b[1] + m || z < b[2] - m || z > b[3] + m) return false;
     if (pip(x, z, P)) return true; if (m <= 0) return false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if (segd(x, z, P[j], P[i]) < m) return true; return false;});
 
   // ---- 1. 占地里不长树、草丛，不立路灯街具；已经画好的收掉（照 sm_site.js） ----
   {const pT = ctx.noTree; ctx.noTree = (x, z, sc = 1) => inLot(x, z, 1 + 2.6 * sc) || !!(pT && pT(x, z, sc));
     const pP = ctx.noProp; ctx.noProp = (x, z) => inLot(x, z, .8) || !!(pP && pP(x, z));
-    const pM = ctx.mall4Clear; ctx.mall4Clear = (x, z) => inLot(x, z, 1) || !!(pM && pM(x, z));
+    const pM = ctx.mall4Clear; ctx.mall4Clear = (x, z) => inLot(x, z, 1, true) || !!(pM && pM(x, z));
     const m4 = new T.Matrix4(), zero = new T.Matrix4().makeScale(0, 0, 0), p = new T.Vector3(); let n = 0;
     scene.traverse(o => {if (!o.isInstancedMesh || !(o.userData.tree || o.userData.lamp)) return; let ch = false;
       for (let i = 0; i < o.count; i++) {o.getMatrixAt(i, m4); p.setFromMatrixPosition(m4); if (inLot(p.x, p.z, o.userData.tree ? 3.5 : .8)) {o.setMatrixAt(i, zero); ch = true; n++;}}
       if (ch) {o.instanceMatrix.needsUpdate = true; o.computeBoundingSphere && o.computeBoundingSphere();}});
-    const all = LOTS.map(l => l.b);
+    const all = LOTS.filter(l => l.pl !== 2).map(l => l.b);
     for (const c of (ctx.city && ctx.city.chunks) || []) if (c.near && all.some(b => c.cx > b[0] - 300 && c.cx < b[1] + 300 && c.cz > b[2] - 300 && c.cz < b[3] + 300)) {
       for (const m of c.near) {scene.remove(m); if (m.isInstancedMesh) m.dispose(); else m.geometry.dispose();} c.near = null;}
     if (n) console.log(`商场停车场：占地里藏掉城市树 / 路灯 ${n} 棵（根）`);}
@@ -44,16 +44,30 @@ export async function makeMallPark(ctx) {
   const tac = MS({color: '#d9a92a', roughness: .85, ...off(-4)});
 
   // ---- 2. 铺地：多边形三角化，再把长边对半切到 ≤ 3 米，每个点贴地 +5 厘米 ----
-  {const pos = [], uv = [];
-    const put = (a, b, c, d) => {if (d > 7) {pos.push(...[a, b, c].flatMap(([x, z]) => [x, ground(x, z) + .05, z])); uv.push(...[a, b, c].flatMap(([x, z]) => [x / 4, z / 4])); return;}
+  {const pos = [], uv = []; let lift = .05;   // 铺装（大片、地形起伏）抬到 +0.10，不然顶点之间的地形会鼓出来一块块
+    const put = (a, b, c, d) => {if (d > 7) {pos.push(...[a, b, c].flatMap(([x, z]) => [x, ground(x, z) + lift, z])); uv.push(...[a, b, c].flatMap(([x, z]) => [x / 4, z / 4])); return;}
       const L = [[a, b], [b, c], [c, a]].map(([p, q]) => Math.hypot(p[0] - q[0], p[1] - q[1])), k = L.indexOf(Math.max(...L));
       if (L[k] <= 3) {put(a, b, c, 99); return;}
       const [p, q, r] = k === 0 ? [a, b, c] : k === 1 ? [b, c, a] : [c, a, b], m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
       put(p, m, r, d + 1); put(m, q, r, d + 1);};
-    for (const {P} of LOTS) {const V = P.map(([x, z]) => new T.Vector2(x, z)); if (T.ShapeUtils.isClockWise(V)) V.reverse();
-      for (const [i, j, k] of T.ShapeUtils.triangulateShape(V, [])) put([V[i].x, V[i].y], [V[k].x, V[k].y], [V[j].x, V[j].y], 0);}   // x-z 平面里逆时针 → 法线朝上要倒过来
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
-    const m = new T.Mesh(g, asphalt); m.receiveShadow = true; m.name = 'mall_park_lots'; group.add(m);}
+    const mesh = (polys, mat, name) => {pos.length = uv.length = 0;
+      for (const rs of polys) {const V = rs[0].map(([x, z]) => new T.Vector2(x, z)), H = rs.slice(1).map(h => h.map(([x, z]) => new T.Vector2(x, z)));
+        if (T.ShapeUtils.isClockWise(V)) V.reverse(); for (const h of H) if (!T.ShapeUtils.isClockWise(h)) h.reverse(); const A = V.concat(...H);
+        for (const [i, j, k] of T.ShapeUtils.triangulateShape(V, H)) put([A[i].x, A[i].y], [A[k].x, A[k].y], [A[j].x, A[j].y], 0);}   // x-z 平面里逆时针 → 法线朝上要倒过来
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
+      const m = new T.Mesh(g, mat); m.receiveShadow = true; m.name = name; group.add(m); return m;};
+    mesh(LOTS.filter(l => !l.pl).map(l => [l.P]), asphalt, 'mall_park_lots');
+    // 12-23 总策划：宝龙新址地面整片灰蓝没铺装 → 地块铺浅色石材（0.6 米方砖），正门外水幕广场铺大块浅色花岗岩 + 深色分格带
+    const tile = (bg, jt, n, band) => {const [c, g] = ctx.cv(256, 256); g.fillStyle = bg; g.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 2500; i++) {const v = Math.random() * 18 - 9 | 0; g.fillStyle = `rgba(${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${Math.abs(v) / 120})`; g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);}
+      g.strokeStyle = jt; g.lineWidth = 2; const s = 256 / n; for (let i = 0; i <= n; i++) {g.beginPath(); g.moveTo(i * s, 0); g.lineTo(i * s, 256); g.moveTo(0, i * s); g.lineTo(256, i * s); g.stroke();}
+      if (band) {g.fillStyle = band; g.fillRect(0, 0, 256, 10); g.fillRect(0, 0, 10, 256);}
+      const t = ctx.ctex(c, true); t.wrapS = t.wrapT = T.RepeatWrapping; return t;};
+    lift = .1;
+    for (const id of IDS) {
+      if (D[id].pave) mesh(D[id].pave, MS({map: tile('#c9c3b8', '#a9a397', 7), roughness: .9, ...off(-2)}), 'mall_park_pave_' + id);
+      if (D[id].plaza) mesh(D[id].plaza, MS({map: tile('#dcd7cd', '#b9b2a5', 4, '#8f8a82'), roughness: .85, ...off(-2)}), 'mall_park_plaza_' + id);}
+    for (const c of group.children) if (/pave|plaza/.test(c.name)) c.receiveShadow = false;}   // 城市地面不接影子，铺装也不接（不然云、树的影子在浅色铺装上一块块很显眼）
 
   // ---- 3. 画线：每个车位两条边线 + 一条底线（白，12 厘米宽），贴地 +6 厘米 ----
   const quads = {white: [], yellow: [], tac: []};
@@ -103,8 +117,8 @@ export async function makeMallPark(ctx) {
     // 限高架（口外 13 米）：两根立柱 + 黄黑横杆 2.2 米 + 牌子
     for (const s of [-1, 1]) place(box(dark, .25, 3.2, .25), 13 + K, s * (w / 2 + .6), 1.6);
     place(box(stripe, w + 1.4, .3, .2), 13 + K, 0, 2.35);
-    const lim = label('限高 2.2m', 3.2, .7, '#111', '#f2c21b'); place(new T.Mesh(new T.PlaneGeometry(3.2, .7), MS({map: lim.t})), 13.11 + K, 0, 2.95).rotation.y = yaw;
-    const lim2 = new T.Mesh(new T.PlaneGeometry(3.2, .7), MS({map: lim.t})); place(lim2, 12.89 + K, 0, 2.95); lim2.rotation.y = yaw + Math.PI;
+    const lim = label('限高 2.2m', 3.2, .7, '#111', '#f2c21b'); const limM = MS({map: lim.t, emissive: '#ffffff', emissiveMap: lim.t, emissiveIntensity: .45}); place(new T.Mesh(new T.PlaneGeometry(3.2, .7), limM), 13.11 + K, 0, 2.95).rotation.y = yaw;   // 微微自发光：夜里也看得清（真的限高牌是灯箱 / 反光膜）
+    const lim2 = new T.Mesh(new T.PlaneGeometry(3.2, .7), limM); place(lim2, 12.89 + K, 0, 2.95); lim2.rotation.y = yaw + Math.PI;
     // 道闸（口外 9 米，岗亭一侧）：闸机 + 红白闸杆（车开过来抬起）
     const side = 1, base = box(MS({color: '#d8d6d0', roughness: .5}), .5, 1.1, .5); place(base, 9 + K, side * (w / 2 - .25), .55);
     const pivot = new T.Group(); place(pivot, 9 + K, side * (w / 2 - .25), 1.0);
@@ -196,5 +210,6 @@ export async function makeMallPark(ctx) {
     refresh();
   }, true);
   console.log(`商场停车场：${IDS.length} 座，车位 ${ALL.length} 个，地库口 ${GATES.length} 个`);
+  import('./mall_night.js?v=1012').then(m => {ctx.mallNight = m.makeMallNight(ctx);}).catch(e => console.error('商场外壳夜光', e));   // 外壳夜里亮（跟着停车场一起加载，不另动 main.js）
   return ctx.mallPark = {stalls: ALL, gates: GATES, inLot, get stored() {return stored;}, data: D};
 }
