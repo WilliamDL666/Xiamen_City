@@ -20,7 +20,7 @@ const RULES = [
   [/^(glass_pl|glass_pj)$/, .9, 'inv', '#f6ead6', [3, 4, .55]],   // 塔楼写字楼：偏白，一半多的格关灯
   [/^punch_pj$/, .9, 'inv', '#ffd49a', [3, 4, .5]],
   // 宝龙一城（12-23 第五轮，湖蓝加金）
-  [/^bl_win(d?\d|_\w+)$/, .95, 'map', null, null, .3], [/^bl_sign$/, .95, 'map', null, null, .25], [/^bl_door$/, 1.05, 'map', null, null, .3],
+  [/^b[lf]_win(d?\d|_\w+)$/, .95, 'map', null, null, .3], [/^bl_sign$/, .95, 'map', null, null, .25], [/^b[lf]_door$/, 1.05, 'map', null, null, .3],
   [/^bl_glass$/, .75, 'inv', '#ffe0a8', [1, 1, .35, 'uv']], [/^bl_tower$/, .7, 'inv', '#ffe9c4', [1, 1, .55, 'uv']], [/^bl_lit$/, 1.4, 'map', null, null, .4],
   [/^bl_poster$/, .7, 'map', null, null, .2], [/^bl_(scale|wave|gold|stripe)$/, .3, 'map', null, null, .12], [/^bl_(stone|cream|floor)$/, .12, 'map', null, null, .2], [/^bl_(blue|deep|roof|ink)$/, .1, 'map', null, null, .06],
   // 湖里万达（12-23 第五轮，正红加橙）
