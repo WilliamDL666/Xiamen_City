@@ -63,7 +63,7 @@ export const DEF = {
     'L3:BW': {key: 'books', big: 1, merge: ['BM']}, 'L3:WI0': {key: 'maolu', in: 1}, 'L3:EI0': {key: 'coco', in: 1}, 'L3:I2': {key: 'qinchao', in: 1}, 'L3:WI1': {key: 'dqxy'},
     'L4:BW': {key: 'cinema', big: 1, merge: ['BM', 'BN', 'BE']}, 'L4:WI0': {key: 'xlb', in: 1}, 'L4:EI0': {key: 'gml', in: 1}, 'L4:WI1': {key: 'xinye'},
   },
-  ready: ['watch', 'heytea', 'coach'], midDoor: ['COS'], tier: {nearMax: 5, other: 12}, plus: 'mall_style_b1', theme: {key: 'paji', levels: [0, 1, 2], main: '#7a1f38', deep: '#4b1424', cream: '#fbe7c6', gold: '#e2a84c', ceil: '#f3d9a8'},   // theme：走廊按 SM / 万象城样板（导览牌、长椅花箱、金柱、店招底板）
+  ready: ['watch', 'heytea', 'coach'], midDoor: ['COS'], tier: {nearMax: 5, other: 12}, plus: 'mall_style_b1', theme: {key: 'paji', levels: [0, 1, 2, 3], main: '#7a1f38', deep: '#4b1424', cream: '#fbe7c6', gold: '#e2a84c', ceil: '#f3d9a8'},   // theme：走廊按 SM / 万象城样板（导览牌、长椅花箱、金柱、店招底板）
   style: {floor: '#f9e4bd', vein: '#fff4da', vein2: '#ebd0a2', joint: '#e3bf88', wall: '#f7e8c9', wall2: '#e9d0a4', ceil: '#fbebcc', gold: '#e0a94f', sign: '#5a1830', inlay: '#7a2a3e', inlayVein: '#a4505f', inlayJoint: '#d8a65a', fascia: '#5a1c30', lampRing: '#d99c46', lift: 1.14},
   styled: {'喜茶': 'tea', 'Coach': 'bag', '银杏服饰': 'wear',
     // L1 其余的店：t 业态、c 主色、c2 地毯色、b 后墙式样、m 中间摆法（mall_style.js）
@@ -77,7 +77,7 @@ export const DEF = {
     '书院包铺': {t: 'shoe', c: '#8a3a30', c2: '#5a2a22', b: 2, m: 0, en: 'ACADEMY SHOES', nv: 2}, 'Tory Burch': {t: 'cloth', c: '#c8482a', c2: '#1f2a4a', b: 1, m: 0, en: 'NEW YORK'},
     '石间衣橱': {t: 'cloth', c: '#2f78a8', c2: '#1f4a70', b: 2, m: 2, en: 'STONE MENSWEAR', men: 1}, '杨桃衣橱': {t: 'cloth', c: '#5f8a2e', c2: '#3f5e22', b: 0, m: 1, en: 'CARAMBOLA'},
     '鹿鸣衣舍': {t: 'cloth', c: '#2a4a3a', c2: '#6a4a2a', b: 2, m: 0, en: 'DEERSONG'}, 'Emporio Armani': {t: 'cloth', c: '#4a5890', c2: '#8a6a9a', b: 0, m: 2, en: 'MILANO'}},   // styled：按 SM / 万象城样板重做的店（mall_style.js）
-  openLv: ['L1', 'B1', 'L2'],   // openLv：这些楼层的店全部开门（按楼层铺店）   // 店里做完、能走进去的店（mall_kit2.js 的 SHOP2）
+  openLv: ['L1', 'B1', 'L2', 'L3'],   // openLv：这些楼层的店全部开门（按楼层铺店）   // 店里做完、能走进去的店（mall_kit2.js 的 SHOP2）
   fill: [   // 其余铺位按楼层轮流给的业态名
     ['烘焙', '甜品', '花店', '鲜果', '轻食', '香氛', '眼镜', '文具'],
     ['女装', '珠宝', '香水', '男装', '鞋履', '眼镜', '美妆', '配饰'],

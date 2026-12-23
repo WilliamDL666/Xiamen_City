@@ -45,7 +45,7 @@ export const DEF = {
     {id: 'north', rect: [-3.5, 3.5, -40.7, -14], k: [0], name: '北门通道'}, {id: 'silln', rect: [-2.34, 2.34, -41.4, -40], k: [0]},
   ],
   plots: [
-    ...SOUTH.map(([id, x0, x1]) => box(id, x0, x1, 32.7, 40.7, {z: 40.7}, {k: [0]})),
+    ...SOUTH.map(([id, x0, x1]) => STREET.includes(id) ? box(id, x0, x1, 31.3, 40.7, {z: 40.7, also: {z: 31.3}}, {k: [0]}) : box(id, x0, x1, 32.7, 40.7, {z: 40.7}, {k: [0]})),   // 样板店两头开门：街上、中庭回廊
     box('N0', -26, -12, -26, -14, {z: -14}), box('BS', -12, -3.5, -26, -14, {z: -14}, {kind: 'svc', label: '电梯 · 洗手间'}),
     box('N1', 3.5, 15, -26, -14, {z: -14}), box('N2', 15, 26, -26, -14, {z: -14}),
     box('W0', -40, -26, -2.75, 12, {x: -26}), box('W1', -40, -26, 12, 26, {x: -26}),
@@ -53,8 +53,8 @@ export const DEF = {
   ],
   shops: {'L1:S43': {key: 'meetfresh', in: 1}},
   ready: ['meetfresh'],
-  tier: {nearMax: 5, other: 10}, plus: 'mall_style_b1',
-  styled: {'鲜芋仙': {t: 'cafe', k: 'dessert', c: '#6a4a8a', c2: '#3a2a5a', b: 1, m: 1, en: 'TARO DESSERT', label: '芋 圆 甜 品', sub2: 'DESSERT'}},
+  tier: {nearMax: 5, other: 10}, plus: 'mall_style_bl',
+  styled: {'鲜芋仙': {t: 'taro', k: 'dessert', c: '#6a4a8a', c2: '#3a2a5a', b: 1, m: 1, en: 'TARO DESSERT', label: '芋 圆 甜 品', sub2: 'DESSERT'}},
   openLv: [],
   fill: [
     ['女装', '男装', '鞋履', '配饰', '美妆', '眼镜'],

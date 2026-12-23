@@ -22,6 +22,9 @@ let parts = null;
 
 // 业态 → 动手互动在菜单里的那一行
 export const PLAY_ENTRY = {
+  piano: {n: '动手 · 弹一段曲子', sub: '挑一首，跟着亮的键弹', g: '🎹', c: '#6a2a3a'},
+  pcbuild: {n: '动手 · 装一台电脑', sub: '按顺序装零件，点亮灯效', g: '🖥', c: '#1f6a72'},
+  bookmark: {n: '动手 · 做一张书签', sub: '选纸、贴压花、系绳、写一句', g: '🔖', c: '#2f6a9a'},
   wear: {n: '动手 · 进试衣间', sub: '挑一件，换上，镜子前转一圈', g: '👕', c: '#c97a4a'},
   bag: {n: '动手 · 拿下来试背', sub: '背上 / 穿上照镜子，可换颜色', g: '👜', c: '#a0622e'},
   glasses: {n: '动手 · 测视力配镜', sub: '视力表小测，测完挑镜框', g: '👓', c: '#3d6a8a'},
@@ -47,6 +50,7 @@ export const PLAY_ENTRY = {
   blind: {n: '动手 · 拆盲盒', sub: '九个盒子挑一个，撕开看抽到谁', g: '🎁', c: '#8a6ab0'},
 };
 export const playKind = o => {const n = o.name + ' ' + (o.type || ''); if (o.name === '腕表珠宝') return 'watch';
+  if (o.cat === 'music') return 'piano'; if (o.cat === 'tech') return 'pcbuild'; if (o.cat === 'book' && o.k === 3) return 'bookmark';   // L3（12-24）
   if (o.cat === 'cake') return /饼|烘焙|面包/.test(n) ? 'bake' : 'cake'; if (o.cat === 'dine') return 'bowl'; if (o.cat === 'flower') return 'bouquet'; if (o.cat === 'book') return 'journal'; if (o.cat === 'market') return 'shoplist';
   if (o.cat === 'drink' && !/喜茶/.test(o.name)) return /咖啡|TIMS/i.test(n) ? 'latte' : /果汁|Juicy|鲜果/i.test(n) ? 'juice' : 'gongfu';
   if (o.cat === 'toy') return 'blind'; if (o.cat === 'wear' && /运动/.test(o.type || '')) return 'hoop'; if (o.cat === 'wear' && /设计师/.test(o.type || '')) return 'tee';   // L2（12-23）
@@ -555,6 +559,69 @@ export function makePlay(ctx, {toW, Y0}) {
       else if (st === 1 && c === 'Space') {tear++; shake = 1; if (tear >= 8) {const f = Math.random() < 1 / 12 ? GOLD : SER[Math.floor(Math.random() * SER.length)]; got = {f, t0: performance.now() / 1000}; BLIND_GOT.add(f[0]); st = 2; say(`抽到「${f[0]}」`, f === GOLD ? '隐藏款！' : `收集了 ${BLIND_GOT.size} / 7`);}}
       else if (st === 2 && c === 'Digit1') {st = 0;}},
       () => st === 0 ? '<kbd>1</kbd>～<kbd>9</kbd> 挑盒子 · <kbd>空格</kbd> 买下拆开 ¥59' : st === 1 ? '<kbd>空格</kbd> 连按撕开' : '<kbd>1</kbd> 再拆一个 · <kbd>Esc</kbd> 不拆了');}
-  const RUN = {wear, bag: bagTry, glasses: eyes, beauty: perfume, jewel: ring, watch: watchTry, home: candle, drink: teaDIY, cake: cakeDeco, bake, latte, juice, gongfu, bowl, bouquet, journal, shoplist: shopList, bbq, hoop, tee: teePrint, blind: blindBox};
+  // ---- L3（12-24）琴行：跟着亮起的键弹一段（三首公版小曲，现合成琴音） ----
+  let AC = null; const tone = f => {try {if (document.documentElement.dataset.citySound === 'off') return; AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume();
+    const t = AC.currentTime, o = AC.createOscillator(), v = AC.createGain(); o.type = 'triangle'; o.frequency.value = f; v.gain.setValueAtTime(.001, t); v.gain.exponentialRampToValueAtTime(.22, t + .015); v.gain.exponentialRampToValueAtTime(.001, t + .7); o.connect(v); v.connect(AC.destination); o.start(t); o.stop(t + .75);} catch (e) {}};
+  function piano(o) {const HZ = [262, 294, 330, 349, 392, 440, 494, 523], KN = ['do', 're', 'mi', 'fa', 'sol', 'la', 'si', 'do\u0307'];
+    const SONG = [['小星星', '11556654433221'], ['两只老虎', '12311231345345'], ['欢乐颂', '334554321123322']];
+    let st = 0, s = 0, i = 0, miss = 0, lit = -1, litT = -9, now = 0, flash = -9;
+    const draw = (g, t) => {now = t; HEAD(g, '#f8ecec', ['① 挑一首', '② 照着亮的键弹', '弹完了'][st]);
+      if (st === 0) OPT(g, SONG.map(x => x[0]), [s], 170, 80, 220);
+      else {const q = SONG[s][1]; for (let j = 0; j < q.length; j++) {g.fillStyle = j < i ? '#c96a7a' : j === i && st === 1 ? '#f2b134' : '#e0d4c8'; g.beginPath(); g.arc(40 + j * 34, 74 + Math.sin(j * .9) * 6, 12, 0, 7); g.fill(); g.fillStyle = j <= i ? '#fff' : '#6a5a4a'; g.font = `800 13px ${FONT}`; g.fillText(q[j], 36 + j * 34, 79 + Math.sin(j * .9) * 6);}
+        const want = st === 1 ? +q[i] - 1 : -1; for (let k = 0; k < 8; k++) {const x = 40 + k * 60, on = k === lit && now - litT < .25; g.fillStyle = on ? '#f6b8c4' : k === want ? '#ffe39a' : '#fffdf8'; g.fillRect(x, 120, 56, 180); g.strokeStyle = '#3a2c22'; g.lineWidth = 2; g.strokeRect(x, 120, 56, 180);
+          g.fillStyle = '#3a2c22'; g.font = `800 16px ${FONT}`; g.fillText(KN[k], x + 16, 270); g.font = `700 13px ${FONT}`; g.fillText(k + 1, x + 24, 292);}
+        for (const k of [0, 1, 3, 4, 5]) {g.fillStyle = '#2a1a14'; g.fillRect(40 + k * 60 + 40, 120, 32, 104);}
+        if (now - flash < .3) {g.fillStyle = 'rgba(220,80,80,.18)'; g.fillRect(0, 0, 560, 340);}
+        if (st === 2) {g.fillStyle = 'rgba(255,255,255,.93)'; g.fillRect(100, 120, 360, 110); g.fillStyle = '#1d1d1f'; g.font = `800 22px ${FONT}`; g.fillText(`《${SONG[s][0]}》 ${'★'.repeat(miss === 0 ? 3 : miss < 4 ? 2 : 1)}`, 140, 165); g.font = `700 15px ${FONT}`; tx(g, miss ? `错了 ${miss} 个键` : '一个没错，店员都鼓掌了', 140, 200);}}};
+    canvasGame('弹一段曲子', '🎹', 560, 340, draw, (c, down) => {if (!down) return; const n = NUM(c);
+      if (st === 0) {if (n >= 0 && n < 3) {s = n; st = 1; i = 0; miss = 0;} return;}
+      if (st === 1 && n >= 0 && n < 8) {tone(HZ[n]); lit = n; litT = now; if (n === +SONG[s][1][i] - 1) {i++; if (i >= SONG[s][1].length) st = 2;} else {miss++; flash = now;} return;}
+      if (st === 2 && c === 'Digit1') {st = 0; lit = -1;}},
+      () => st === 0 ? '<kbd>1</kbd>～<kbd>3</kbd> 挑一首' : st === 1 ? '<kbd>1</kbd>～<kbd>8</kbd> 按亮着的键' : '<kbd>1</kbd> 再弹一首 · <kbd>Esc</kbd> 放下');}
+  // ---- 数码店：装一台电脑（零件要按顺序装），点亮灯效 ----
+  function pcBuild(o) {const N = {}, CASE = [['曜石黑', '#2a2b2f'], ['珍珠白', '#f4f4f2'], ['海盐蓝', '#5a9ac8']], GLOW = [['鹭岛青', '#2fd0c0'], ['凤凰红', '#ff5a5a'], ['晚霞紫', '#b07aff'], ['柠檬黄', '#ffd84a']];
+    const PART = [['显卡', 3], ['处理器', 0], ['内存条', 2], ['散热器', 1]], ORDER = ['处理器', '散热器', '内存条', '显卡'];
+    let st = 0, cs = 0, gw = 0, done = 0, bad = -9, now = 0, spin = 0;
+    const draw = (g, t, dt) => {now = t; spin += dt * (st >= 3 ? 9 : 0); HEAD(g, '#e9f2f4', ['① 选机箱', `② 按顺序装零件（下一个装什么？已装 ${done}/4）`, '③ 选灯效颜色', N.named ? '开机成功' : '④ 开机了，给它起个名字'][st]);
+      const col = st >= 2 ? GLOW[gw][1] : '#9aa4ac'; g.fillStyle = CASE[cs][1]; g.beginPath(); g.roundRect(290, 58, 240, 260, 12); g.fill(); g.fillStyle = '#161a20'; g.fillRect(304, 72, 212, 232);
+      g.fillStyle = '#245a46'; g.fillRect(320, 86, 150, 190); for (let k = 0; k < 9; k++) {g.fillStyle = '#c8a23a'; g.fillRect(328 + k * 15, 92 + (k * 53) % 170, 5, 3);}
+      if (done > 0) {g.fillStyle = '#c9ccd0'; g.fillRect(352, 108, 54, 54); g.fillStyle = '#6a6e74'; g.fillRect(362, 118, 34, 34);}
+      if (done > 1) {g.strokeStyle = col; g.lineWidth = 5; g.beginPath(); g.arc(379, 135, 34, 0, 7); g.stroke(); g.fillStyle = '#2a2e36'; for (let k = 0; k < 5; k++) {g.beginPath(); g.ellipse(379 + Math.cos(spin + k * 1.257) * 15, 135 + Math.sin(spin + k * 1.257) * 15, 13, 6, spin + k * 1.257, 0, 7); g.fill();}}
+      if (done > 2) for (let k = 0; k < 2; k++) {g.fillStyle = '#2a2e36'; g.fillRect(422 + k * 16, 100, 11, 92); g.fillStyle = col; g.fillRect(422 + k * 16, 100, 11, 7);}
+      if (done > 3) {g.fillStyle = '#3a404a'; g.fillRect(326, 206, 178, 34); g.fillStyle = col; g.fillRect(326, 206, 178, 5); for (const x of [356, 410]) {g.strokeStyle = '#c9ccd0'; g.lineWidth = 2; g.beginPath(); g.arc(x, 226, 11, 0, 7); g.stroke(); g.beginPath(); g.moveTo(x, 226); g.lineTo(x + Math.cos(spin) * 11, 226 + Math.sin(spin) * 11); g.stroke();}}
+      if (st >= 3) {g.globalAlpha = .18 + .06 * Math.sin(t * 3); g.fillStyle = col; g.fillRect(304, 72, 212, 232); g.globalAlpha = 1;}
+      if (now - bad < .9) {g.fillStyle = '#c8301a'; g.font = `800 15px ${FONT}`; g.fillText('装不上，先装别的', 40, 250);}
+      if (st === 0) OPT(g, CASE.map(x => x[0]), [cs], 30, 70, 210, CASE.map(x => x[1]));
+      if (st === 1) OPT(g, PART.map(x => x[0]), PART.map((x, j) => ORDER.indexOf(x[0]) < done ? j : -1), 30, 70, 210);
+      if (st === 2) OPT(g, GLOW.map(x => x[0]), [gw], 30, 70, 210, GLOW.map(x => x[1]));
+      if (N.named) {g.font = `800 20px ${FONT}`; tx(g, `「${N.named}」`, 40, 130); g.font = `700 14px ${FONT}`; tx(g, `${CASE[cs][0]}机箱 · ${GLOW[gw][0]}灯`, 40, 164); tx(g, '做成摆件带走 ¥199', 40, 194);}};
+    const G = canvasGame('装一台电脑', '🖥', 560, 340, draw, (c, down) => {if (!down) return; const n = NUM(c);
+      if (st === 0) {if (n >= 0 && n < 3) cs = n; else if (c === 'Enter') st = 1;}
+      else if (st === 1) {if (n >= 0 && n < 4) {if (PART[n][0] === ORDER[done]) {done++; if (done === 4) st = 2;} else if (ORDER.indexOf(PART[n][0]) > done) bad = now;}}
+      else if (st === 2) {if (n >= 0 && n < 4) gw = n; else if (c === 'Enter') {st = 3; finish(G, N, '我的第一台', nm => ({n: `自装主机摆件（${nm}）`, p: 199, kind: 'bag', id: 'pj_pc_' + Date.now(), d: `${CASE[cs][0]} · ${GLOW[gw][0]}灯`}), nm => `「${nm}」打包好了`);}}},
+      () => st === 0 ? '<kbd>1</kbd>～<kbd>3</kbd> 选颜色 · <kbd>回车</kbd> 开始装' : st === 1 ? '<kbd>1</kbd>～<kbd>4</kbd> 装零件（想想先后）' : st === 2 ? '<kbd>1</kbd>～<kbd>4</kbd> 选灯色 · <kbd>回车</kbd> 开机' : N.named ? '<kbd>1</kbd> 买下摆件 · <kbd>Esc</kbd> 不要了' : '起个名字');}
+  // ---- 书店：做一张书签 ----
+  function bookmark(o) {const N = {}, PAPER = [['米白宣纸', '#f6f0dc'], ['天青', '#bcdce8'], ['藕粉', '#f4d4da'], ['竹纸黄', '#e8d8a0']], FL = [['凤凰花', '#e8502a'], ['三角梅', '#d8388a'], ['银杏叶', '#e8c02a'], ['蕨叶', '#4f8a44']], CORD = [['朱红', '#c8301a'], ['靛蓝', '#2f4a8a'], ['墨绿', '#2f5a3a']];
+    let st = 0, pa = 0, fl = 0, cd = 0, x = 280, y = 120; const stuck = [];
+    const leaf = (g, k, px, py, r) => {g.save(); g.translate(px, py); g.rotate(r); g.fillStyle = FL[k][1]; g.strokeStyle = FL[k][1]; g.lineWidth = 2;
+      if (k < 2) for (let j = 0; j < (k ? 3 : 5); j++) {g.rotate(6.283 / (k ? 3 : 5)); g.beginPath(); g.ellipse(0, -10, k ? 9 : 6, 11, 0, 0, 7); g.fill();}
+      else if (k === 2) {g.beginPath(); g.moveTo(0, 12); g.quadraticCurveTo(-22, -4, -14, -14); g.quadraticCurveTo(-4, -8, 0, -12); g.quadraticCurveTo(4, -8, 14, -14); g.quadraticCurveTo(22, -4, 0, 12); g.fill(); g.fillRect(-1, 10, 2, 9);}
+      else {g.beginPath(); g.moveTo(0, 20); g.lineTo(0, -20); g.stroke(); for (let j = -14; j < 16; j += 7) for (const e of [-1, 1]) {g.beginPath(); g.ellipse(e * 7, j, 7, 2.6, e * -.6, 0, 7); g.fill();}}
+      if (k < 2) {g.fillStyle = '#ffe39a'; g.beginPath(); g.arc(0, 0, 3.5, 0, 7); g.fill();} g.restore();};
+    const draw = g => {HEAD(g, '#f0ece2', ['① 选一张纸', `② 贴压花（${stuck.length}/5）`, '③ 选挂绳', N.named ? '做好了' : '④ 写一句话'][st]);
+      g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(226, 58, 120, 264); g.fillStyle = PAPER[pa][1]; g.fillRect(220, 52, 120, 264); g.fillStyle = '#8a7a6a'; g.beginPath(); g.arc(280, 66, 5, 0, 7); g.fill();
+      if (st >= 2) {g.strokeStyle = CORD[cd][1]; g.lineWidth = 4; g.beginPath(); g.moveTo(280, 66); g.bezierCurveTo(250, 40, 320, 30, 300, 20); g.moveTo(280, 66); g.bezierCurveTo(310, 46, 360, 56, 372, 90); g.stroke(); g.fillStyle = CORD[cd][1]; g.fillRect(366, 88, 12, 26);}
+      for (const q of stuck) leaf(g, q.k, q.x, q.y, q.r);
+      if (st === 1) {g.globalAlpha = .55; leaf(g, fl, x, y, 0); g.globalAlpha = 1; g.strokeStyle = '#c8301a'; g.setLineDash([4, 4]); g.strokeRect(x - 22, y - 22, 44, 44); g.setLineDash([]); OPT(g, FL.map(v => v[0]), [fl], 20, 70, 170, FL.map(v => v[1]));}
+      if (st === 0) OPT(g, PAPER.map(v => v[0]), [pa], 20, 70, 170, PAPER.map(v => v[1]));
+      if (st === 2) OPT(g, CORD.map(v => v[0]), [cd], 20, 70, 170, CORD.map(v => v[1]));
+      if (N.named) {g.fillStyle = '#3a2c22'; g.font = `700 17px ${FONT}`; [...N.named].forEach((ch, j) => g.fillText(ch, 310, 96 + j * 21)); g.font = `700 14px ${FONT}`; tx(g, '¥12 带走', 390, 290);}};
+    const G = canvasGame('做一张书签', '🔖', 560, 340, draw, (c, down) => {if (!down) return; const n = NUM(c);
+      if (st === 0) {if (n >= 0 && n < 4) pa = n; else if (c === 'Enter') st = 1;}
+      else if (st === 1) {if (n >= 0 && n < 4) fl = n; else if (c === 'ArrowLeft') x = Math.max(242, x - 14); else if (c === 'ArrowRight') x = Math.min(318, x + 14); else if (c === 'ArrowUp') y = Math.max(94, y - 14); else if (c === 'ArrowDown') y = Math.min(290, y + 14);
+        else if (c === 'Space') {stuck.push({k: fl, x, y, r: (stuck.length * 2.4) % 6.28}); y = 94 + (y - 94 + 56) % 196; if (stuck.length >= 5) st = 2;} else if (c === 'Enter' && stuck.length) st = 2;}
+      else if (st === 2) {if (n >= 0 && n < 3) cd = n; else if (c === 'Enter') {st = 3; finish(G, N, '慢慢读', nm => ({n: `手作书签（${nm}）`, p: 12, kind: 'bag', id: 'pj_bm_' + Date.now(), d: `${PAPER[pa][0]} · ${CORD[cd][0]}绳`}), () => '书签夹进书里了');}}},
+      () => st === 0 ? '<kbd>1</kbd>～<kbd>4</kbd> 选纸 · <kbd>回车</kbd> 下一步' : st === 1 ? '<kbd>1</kbd>～<kbd>4</kbd> 换花 · <kbd>↑↓←→</kbd> 挪 · <kbd>空格</kbd> 贴 · <kbd>回车</kbd> 贴好了' : st === 2 ? '<kbd>1</kbd>～<kbd>3</kbd> 选绳 · <kbd>回车</kbd> 写字' : N.named ? '<kbd>1</kbd> 买下 · <kbd>Esc</kbd> 不要了' : '写一句');}
+  const RUN = {piano, pcbuild: pcBuild, bookmark, wear, bag: bagTry, glasses: eyes, beauty: perfume, jewel: ring, watch: watchTry, home: candle, drink: teaDIY, cake: cakeDeco, bake, latte, juice, gongfu, bowl, bouquet, journal, shoplist: shopList, bbq, hoop, tee: teePrint, blind: blindBox};
   return {serve(o, it) {try {if (it.m && it.m.t !== 'cup') serveFood(o, it); else serve(o, it);} catch (e) {console.error('茶饮点单', e); stop();}}, start(kind, o) {if (!RUN[kind]) return false; begin(); curO = o; try {RUN[kind](o);} catch (e) {console.error('动手互动', e); stop();} return true;}, stop, get active() {return !!cur;}};
 }

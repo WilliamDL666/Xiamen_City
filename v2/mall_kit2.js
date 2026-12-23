@@ -192,13 +192,13 @@ const ITEM = {
     else if (k === 2) {let h = y; for (let i = 0; i < 5; i++) {V.box(u + (i % 2 ? .03 : -.03), h, v, .1, .08, .1, pick(r, ['#ff5a5a', '#ffe14d', '#4da6ff', '#5ad16b'])); h += .08;}}
     else {V.box(u, y, v, .14, .16, .1, c); V.box(u, y + .16, v, .1, .1, .09, '#d9dde2'); V.glowV(u - .03, u + .03, y + .19, y + .22, v - .046, '#7fd3ff'); V.cyl(u, y + .26, v, .005, .06, '#2a2b2f', 4); V.ball(u, y + .33, v, .015, '#ff5a5a');}},
   // 数码：手机、笔记本、耳机、手表盒
-  tech(V, u, y, v, r) {const k = Math.floor(r() * 4), sc = pick(r, ['#5a8cff', '#7a5cff', '#2fc2ff', '#ff7a5a']);
+  tech(V, u, y, v, r, S = {}) {const rk = Math.floor(r() * 4), k = S.k ?? rk, sc = pick(r, ['#5a8cff', '#7a5cff', '#2fc2ff', '#ff7a5a']);
     if (k === 0) {V.box(u, y, v, .2, .03, .14, '#d9dde2'); V.boxR(u, y + .14, v, .18, .26, .012, '#1f2328', 0, -.25, 0); V.glowV(u - .08, u + .08, y + .04, y + .25, v - .03, sc);}
     else if (k === 1) {V.box(u, y, v, .34, .015, .24, '#c9ccd0'); V.boxR(u, y + .11, v + .12, .34, .22, .01, '#c9ccd0', 0, .25, 0); V.glowV(u - .15, u + .15, y + .03, y + .2, v + .09, sc);}
     else if (k === 2) {V.torus(u, y + .14, v, .1, .015, pick(r, ['#2a2b2f', '#f4f4f2', '#c9a37a'])); for (const s of [-1, 1]) V.cylR(u + s * .1, y + .07, v, .045, .04, '#2a2b2f', 0, Math.PI / 2, 0, 12);}
     else {V.box(u, y, v, .16, .1, .16, '#1f2328'); V.box(u, y + .1, v, .16, .02, .16, '#f4f4f2'); V.box(u, y + .12, v, .06, .07, .015, '#2a2b2f'); V.glowV(u - .025, u + .025, y + .13, y + .18, v - .009, sc);}},
   // 乐器：吉他、电子琴、小鼓、黑胶
-  music(V, u, y, v, r) {const c = pick(r, ['#b5703a', '#2a2b2f', '#e8c48a', '#a83a4a']), k = Math.floor(r() * 4);
+  music(V, u, y, v, r, S = {}) {const rc = pick(r, ['#b5703a', '#2a2b2f', '#e8c48a', '#a83a4a']), c = S.c || rc, rk = Math.floor(r() * 4), k = S.k ?? rk;
     if (k === 0) {V.box(u, y, v, .05, .5, .05, '#2a2b2f'); V.boxR(u, y + .3, v - .02, .34, .3, .08, c, 0, 0, .15); V.boxR(u - .05, y + .62, v - .02, .05, .4, .03, '#3a2618', 0, 0, .15);}
     else if (k === 1) {V.box(u, y, v, .5, .06, .16, '#1d1d1f'); for (let i = 0; i < 10; i++) V.box(u - .225 + i * .05, y + .06, v - .03, .045, .01, .09, '#f4f4f2'); for (let i = 0; i < 7; i++) V.box(u - .2 + i * .065, y + .07, v, .025, .01, .05, '#1d1d1f');}
     else if (k === 2) {V.cyl(u, y, v, .14, .16, c, 16); V.cyl(u, y + .16, v, .14, .01, '#f4f1ea', 16); for (const s of [-1, 1]) V.cylR(u + s * .05, y + .24, v, .006, .18, '#e8c48a', 0, s * .5, 0, 4);}
