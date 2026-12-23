@@ -9,14 +9,14 @@ const RULES = [
   [/^sign_red$/, 1.0, 'map'],
   [/^red$/, .4, 'map'],   // 宝龙的红色竖板：只微微透光，全亮像霓虹灯
   [/^sp\d$/, 1.2, 'map'],
-  [/^screen$/, 1.3, 'flat', '#3d7fe0'],
+  [/^screen$/, .15, 'flat', '#1b2a44'],                 // 屏幕外框暗着，画面由 mall_screens.js 的广告轮播贴上去
   // 第 5 项 = 随机亮灯的格子大小 [横, 高]（米，按世界坐标分格：有的格全亮、有的半亮、有的关灯，和城里楼的窗一样；贴图只是一格窗，没法在贴图里随机）
   [/^(glass_shop|gj_shop)$/, 1.25, 'inv', '#ffcf8f', [6, 6, .25]],
   [/^glass_light$/, 1.0, 'inv', '#ffe6bd'],
   [/^wd_glass$/, .9, 'inv', '#ffdcae', [3, 5.5, .5]],
   [/^(glass_pl|glass_pj)$/, .9, 'inv', '#f6ead6', [3, 4, .55]],   // 塔楼写字楼：偏白，一半多的格关灯
   [/^punch_pj$/, .9, 'inv', '#ffd49a', [3, 4, .5]],
-  [/^(wd_panel|wd_stone|stone_pl|stone_pj|gj_wall)$/, .06, 'map'],
+  [/^(wd_panel|wd_stone|stone_pl|stone_pj|gj_wall|granite|tile|ridge)$/, .06, 'map'],
 ];
 
 export function makeMallNight(ctx) {

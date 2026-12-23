@@ -23,3 +23,8 @@ it['coll'] = '@@COLL@@'                                                         
 out = json.dumps(d, ensure_ascii=False, indent=1).replace('"@@COLL@@"', '[\n  ' + ',\n  '.join(json.dumps(q, separators=(',', ':')) for q in coll) + '\n ]')
 open(p, 'w', encoding='utf-8', newline='\n').write(out + ('\n' if raw.endswith('\n') else ''))
 print('wanda', it['x'], it['z'], 'h', it['h'], '碰撞多边形', len(coll))
+# 大屏（第三轮）：换成模型局部坐标写进 v2/data/mall_screens.json（mall_screens.js 挂广告轮播）
+sp = os.path.join(ROOT, 'v2', 'data', 'mall_screens.json'); sd = json.load(open(sp, encoding='utf-8')) if os.path.exists(sp) else {}
+sd['wanda'] = [[round(x - cx, 3), round(-(y - cy), 3), z, w, h, nx, round(-ny, 4)] for x, y, z, w, h, nx, ny in cj.get('screens', [])]
+open(sp, 'w', encoding='utf-8').write(json.dumps(sd, ensure_ascii=False, separators=(',', ':')))
+print('大屏', len(sd['wanda']))

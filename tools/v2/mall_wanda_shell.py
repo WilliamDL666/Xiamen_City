@@ -19,7 +19,7 @@ T_glass('gj_shop', base='#5a6b78', frame='#7a4b2e', cw=2.2, fh=4, spandrel=0)   
 T_stone('wd_stone', base='#cfcac0', joint='#b8b2a7', pw=1.2, ph=1.2)
 T_stone('gj_wall', base='#d9c7a8', joint='#bfa985', pw=.6, ph=.3)                          # 金街：暖色面砖
 T_flat('roof', '#a9a59e'); T_flat('screen', '#20324a'); T_flat('gold', '#d4a640'); T_flat('equip', '#8f8f8d'); T_flat('frame', '#e3e0da')
-T_flat('walk', '#6f7377'); T_flat('cool', '#b9c3c9'); T_flat('led', '#ffd27a'); T_flat('led_b', '#7fc4ff')
+T_flat('granite', '#b9b5ad'); T_flat('tile', '#55595e'); T_flat('ridge', '#3f4246'); T_flat('walk', '#6f7377'); T_flat('cool', '#b9c3c9'); T_flat('led', '#ffd27a'); T_flat('led_b', '#7fc4ff')
 FP = [(-54.6, -124.9), (43.6, -119.6), (75.4, -72.6), (53.4, 92.0), (40.0, 124.2), (-51.7, 124.9), (-69.5, 105.2), (-75.4, -105.4)]
 H1, H = 6.0, 28.0
 prism('podium', FP, 0, H, side='wd_panel', top='roof', bevel=.4)
@@ -39,6 +39,9 @@ prism('shop', SHOP, 0, H1, side='glass_shop', top='roof', bevel=0)
 # ---- 细节 ----
 exec(open(OUT + 'detail.py', encoding='utf-8').read()); kit_mats()
 COLL = [[list(p) for p in SHOP]]                                            # 碰撞多边形（Blender 坐标）
+SCREENS = []                                                                # 大屏正面（Blender 坐标）：[中心 x, y, 底 z, 宽, 高, 法向 nx, ny]，游戏里 mall_screens.js 贴轮播广告
+def screen(cx, cy, z, w, h, a, n, d=.6):
+    qbox('screen', cx, cy, z, w, d, h, a); SCREENS.append([round(cx + n[0] * (d / 2 + .02), 3), round(cy + n[1] * (d / 2 + .02), 3), z, w, h, round(n[0], 4), round(n[1], 4)])
 def rect_at(cx, cy, w, d, a):                                               # 以 (cx, cy) 为中心、沿 a 方向长 w、法向深 d 的矩形（逆时针）
     c, s = math.cos(a), math.sin(a)
     return [[cx + u * c - v * s, cy + u * s + v * c] for u, v in ((-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2))]
@@ -76,7 +79,7 @@ qbox('wd_glass', px + n[0] * 4.4, py + n[1] * 4.4, 0, 32, .5, 21.6, a)
 sign('万达广场', N0, N1, 49, 25.6, 4.2, mt='gold', mp=None, off=4.6)
 hung_canopy(N0, N1, 49, 6.2, 30, 7)
 (qx, qy), n, a, _ = on(N0, N1, 16)
-qbox('screen', qx + n[0] * .5, qy + n[1] * .5, 9, 22, .6, 13, a); qbox('frame', qx + n[0] * .3, qy + n[1] * .3, 8.4, 23.4, .4, 14.2, a)
+screen(qx + n[0] * .5, qy + n[1] * .5, 9, 22, 13, a, n); qbox('frame', qx + n[0] * .3, qy + n[1] * .3, 8.4, 23.4, .4, 14.2, a)
 fins('metal', N0, N1, H1 + .5, H - 1.5, step=2.4, d=.45, w=.3, skip=lambda v: 4 < v < 28 or 30 < v < 68)
 # ---- 长边分段：石材壁柱（高出屋面 2.5 米）、相间的凸出玻璃窗和竖向灯槽、竖向广告位、一楼通长雨棚 ----
 ADS = ['sp2', 'sp6', 'sp1', 'sign_red', 'sp4', 'sign_blue']
@@ -107,7 +110,15 @@ def facade(p0, p1, doors, step, lo=0.0, hi=None, k0=0):
 WD = 22
 (wx, wy), n, a, L = on(E0, E1, WD)
 solid('wd_glass', wx + n[0] * 2, wy + n[1] * 2, 0, 22, 4.0, 19, a)
-qbox('frame', wx + n[0] * 4.1, wy + n[1] * 4.1, 0, 23, .5, 19.6, a)
+_tx, _ty = (E1[0] - E0[0]) / L, (E1[1] - E0[1]) / L
+for sd in (-1, 1): qbox('frame', wx + n[0] * 4.1 + _tx * sd * 11.1, wy + n[1] * 4.1 + _ty * sd * 11.1, 0, .8, .6, 19.6, a)   # 两边立框
+qbox('frame', wx + n[0] * 4.1, wy + n[1] * 4.1, 18.8, 23, .6, .8, a)                                                       # 顶框
+qbox('wd_glass', wx + n[0] * 4.2, wy + n[1] * 4.2, 4.6, 21.4, .3, 14.2, a)                                                 # 玻璃幕墙（门以上）
+qbox('frame', wx + n[0] * 4.3, wy + n[1] * 4.3, 4.3, 21.4, .4, .3, a)                                                      # 门头横梁
+for k in range(6):                                                                                                         # 六樘玻璃门（店面玻璃，夜里亮）+ 门框
+    u_ = (k - 2.5) * 3.4; qbox('glass_shop', wx + n[0] * 4.25 + _tx * u_, wy + n[1] * 4.25 + _ty * u_, 0, 3.0, .2, 4.3, a)
+    qbox('metal', wx + n[0] * 4.4 + _tx * (u_ - 1.6), wy + n[1] * 4.4 + _ty * (u_ - 1.6), 0, .16, .3, 4.3, a)
+qbox('metal', wx + n[0] * 4.4 + _tx * 8.6, wy + n[1] * 4.4 + _ty * 8.6, 0, .16, .3, 4.3, a)
 for sd in (-1, 1):
     tx, ty = wx + (E1[0] - E0[0]) / L * sd * 14.5, wy + (E1[1] - E0[1]) / L * sd * 14.5
     solid('wd_stone', tx + n[0] * 2.2, ty + n[1] * 2.2, 0, 5, 4.4, H + 5, a)
@@ -122,7 +133,7 @@ facade(W0, W1, [], 30.0, lo=38, k0=1)                                       # u 
 shop_signs(W0, W1, 6.7, SHOPC[3:] + SHOPC[:3], w=6.5, off=.9)
 # 两个斜角：大屏 + 壁柱
 (cx_, cy_), n, a, L = on(FP[1], FP[2], 28)
-qbox('screen', cx_ + n[0] * .5, cy_ + n[1] * .5, 8, 26, .6, 15, a); qbox('frame', cx_ + n[0] * .3, cy_ + n[1] * .3, 7.4, 27.4, .4, 16.2, a)
+screen(cx_ + n[0] * .5, cy_ + n[1] * .5, 8, 26, 15, a, n); qbox('frame', cx_ + n[0] * .3, cy_ + n[1] * .3, 7.4, 27.4, .4, 16.2, a)
 (cx_, cy_), n, a, L = on(FP[7], FP[0], 14)
 qbox('sp2', cx_ + n[0] * .5, cy_ + n[1] * .5, 8, 3, .5, 17, a); qbox('sp6', cx_ + n[0] * .5 + (FP[0][0] - FP[7][0]) / L * 6, cy_ + n[1] * .5 + (FP[0][1] - FP[7][1]) / L * 6, 8, 3, .5, 17, a)
 # ---- 南门：金街一侧（门挪到 u = 62，对着金街中线 x = -22） ----
@@ -196,23 +207,53 @@ for k in range(7):
     for i in range(1, 6):
         f = i / 6; x = -35 + 23 * f; z = za + (zb - za) * (1 - abs(2 * f - 1)) - .25
         qbox('led', x, y + .3 * (1 - abs(2 * f - 1)), z, .22, .22, .22, 0)
-# 牌坊式入口（y = 170，正面朝南、对着路）：四根红柱、两道横梁、黑瓦顶、金字「金街」两面都有
+# 牌坊（y = 170，正面朝南对着路）：12-23 第三轮（总策划：原来像日本鸟居）改成闽南石牌坊——四柱三间，花岗岩方柱和抱鼓石，
+#   两道额枋，中间匾额「金街」（两面），三段灰瓦屋面（中间高），屋脊两头燕尾翘起分叉，檐下两面各挂一排红灯笼
 AY = 170.0
-for x, hh in ((GX - 11.5, 6.6), (GX - 4.8, 8.2), (GX + 4.8, 8.2), (GX + 11.5, 6.6)):
-    qbox('sign_red', x, AY, 0, .9, .9, hh); qbox('wd_stone', x, AY, 0, 1.5, 1.5, .8); COLL.append(rect_at(x, AY, 1.5, 1.5, 0))
-qbox('sign_red', GX, AY, 7.4, 10.8, .7, .8); qbox('dark', GX, AY, 8.2, 13.0, 2.4, .45); qbox('dark', GX, AY, 8.65, 9.0, 1.4, .5)
+def qpoly(m, pts, y0, y1):                                                  # x-z 平面里的多边形，沿 y 挤出（燕尾脊翘角用）
+    bm = _bm(m); n0 = len(bm.verts)
+    vs = [bm.verts.new((x, y0, z)) for x, z in pts] + [bm.verts.new((x, y1, z)) for x, z in pts]; k = len(pts)
+    bm.faces.new(vs[:k][::-1]); bm.faces.new(vs[k:])
+    for i in range(k): bm.faces.new((vs[i], vs[(i + 1) % k], vs[k + (i + 1) % k], vs[k + i]))
+def qroof(m, cx, cy, z, w, d, h):                                           # 两坡屋面（屋脊沿 x），檐口厚 0.15
+    bm = _bm(m)
+    P = [(cx - w / 2, cy - d / 2, z), (cx + w / 2, cy - d / 2, z), (cx + w / 2, cy + d / 2, z), (cx - w / 2, cy + d / 2, z),
+         (cx - w / 2 + .3, cy, z + h), (cx + w / 2 - .3, cy, z + h)]
+    v = [bm.verts.new(p) for p in P]
+    for f in ((v[0], v[1], v[5], v[4]), (v[2], v[3], v[4], v[5]), (v[1], v[2], v[5]), (v[3], v[0], v[4]), (v[3], v[2], v[1], v[0])): bm.faces.new(f)
+def swallow(cx, z, half):                                                   # 屋脊 + 两头燕尾（翘起、分两叉）
+    qbox('ridge', cx, AY, z - .05, 2 * half, .3, .35, 0)
+    for sd in (-1, 1):
+        x0 = cx + sd * half
+        H = [(0, 0), (.9, .12), (1.6, .55), (2.0, 1.15), (1.82, 1.22), (1.35, .72), (.7, .4), (0, .35)]
+        for fy in (-.14, .14): qpoly('ridge', [(x0 + sd * a_, z - .05 + b_) for a_, b_ in (H if sd > 0 else H[::-1])], AY + fy - .07, AY + fy + .07)
+PIL = ((GX - 10.6, 5.4), (GX - 3.6, 6.9), (GX + 3.6, 6.9), (GX + 10.6, 5.4))
+for x, hh in PIL:
+    qbox('granite', x, AY, 0, .8, .8, hh); qbox('granite', x, AY, 0, 1.3, 1.3, .5); COLL.append(rect_at(x, AY, 1.3, 1.3, 0))
+    for sy in (-1, 1): qcyl('granite', x, AY + sy * .95, 0, .45, 1.1, 10, r2=.3)     # 抱鼓石（简化成矮鼓墩）
+# 额枋：中间两道（4.9、6.4 米），两边各一道（4.2 米）
+for z_ in (4.9, 6.4): qbox('granite', GX, AY, z_, 8.6, .55, .5)
+for sd in (-1, 1): qbox('granite', GX + sd * 7.1, AY, 4.2, 7.9, .5, .45)
+# 匾额：中间两道额枋之间，两面都有字
+qbox('sign_dark', GX, AY, 5.4, 4.6, .42, 1.0); qbox('gold', GX, AY, 5.32, 4.9, .38, .08); qbox('gold', GX, AY, 6.38, 4.9, .38, .08)
+text('gold', '金街', GX, AY + .23, 5.5, .8, rot=math.pi, depth=.08)
+text('gold', '金街', GX, AY - .23, 5.5, .8, rot=0.0, depth=.08)
+# 屋面：中间一段高、两边低；灰瓦 + 燕尾脊
+qbox('granite', GX, AY, 6.9, 8.8, 1.3, .3); qroof('tile', GX, AY, 7.2, 9.8, 2.8, 1.25); swallow(GX, 8.45, 4.3)
 for sd in (-1, 1):
-    qbox('sign_red', GX + sd * 8.15, AY, 5.6, 7.6, .6, .7); qbox('dark', GX + sd * 8.15, AY, 6.3, 8.6, 2.0, .4)
-qbox('sign_dark', GX, AY, 5.4, 6.4, .5, 1.9)
-text('gold', '金街', GX, AY + .32, 6.35, 1.4, rot=math.pi, depth=.15)
-text('gold', '金街', GX, AY - .32, 6.35, 1.4, rot=0.0, depth=.15)
+    qbox('granite', GX + sd * 7.1, AY, 5.4, 7.9, 1.1, .25); qroof('tile', GX + sd * 7.4, AY, 5.65, 7.4, 2.3, .95); swallow(GX + sd * 7.4, 6.6, 3.0)
+# 灯笼：两面各一排（中间两盏、两边各两盏），细杆吊在额枋下
+for fy in (-1, 1):
+    for x_, zt in ((GX - 1.6, 4.9), (GX + 1.6, 4.9), (GX - 8.6, 4.2), (GX - 5.6, 4.2), (GX + 5.6, 4.2), (GX + 8.6, 4.2)):
+        y_ = AY + fy * .45; qbox('dark', x_, y_, zt - .5, .03, .03, .5)
+        qball('sign_red', x_, y_, zt - .95, .32, 1.25); qcyl('gold', x_, y_, zt - .6, .16, .08, 8); qcyl('gold', x_, y_, zt - 1.37, .14, .08, 8)
 flush()
 do_export('lm_wanda.glb')
 # 碰撞（Blender 坐标），和导出时的外框中心一起写出，摆位脚本据此换成游戏坐标
 sel = [o for o in bpy.context.scene.objects if o.type == 'MESH']
 vs = [o.matrix_world @ v.co for o in sel for v in o.data.vertices]
 cx = (min(v[0] for v in vs) + max(v[0] for v in vs)) / 2; cy = (min(v[1] for v in vs) + max(v[1] for v in vs)) / 2
-json.dump({'center': [round(cx, 3), round(cy, 3)], 'height': round(max(v[2] for v in vs), 2), 'coll': [[[round(x, 2), round(y, 2)] for x, y in p] for p in COLL]},
+json.dump({'center': [round(cx, 3), round(cy, 3)], 'height': round(max(v[2] for v in vs), 2), 'coll': [[[round(x, 2), round(y, 2)] for x, y in p] for p in COLL], 'screens': SCREENS},
           open(OUT + 'lm_wanda_coll.json', 'w', encoding='utf-8'))
 print('碰撞多边形', len(COLL))
 TR = {}

@@ -33,7 +33,8 @@ export async function makeMallPark(ctx) {
 
   const group = new T.Group(); group.name = 'mall_park'; scene.add(group);
   const MS = p => {const m = new T.MeshStandardMaterial(p); m.userData.toy = true; return m;};
-  const off = k => ({polygonOffset: true, polygonOffsetFactor: k, polygonOffsetUnits: k});
+  // 地面贴片往前挪：只用固定量（units），不按斜率（factor）——按斜率挪，人眼高度斜着看时整片铺装会盖住 0.5 米高的花坛、座椅（12-23 第三轮查出来的）
+  const off = k => ({polygonOffset: true, polygonOffsetFactor: k <= -3 ? -1 : 0, polygonOffsetUnits: k * 2});
   // 沥青贴图：深灰带细颗粒，4 米一张
   const [ca, ga] = ctx.cv(256, 256); ga.fillStyle = '#4b4e52'; ga.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 5000; i++) {const v = 60 + Math.random() * 40 | 0; ga.fillStyle = `rgb(${v},${v + 2},${v + 5})`; ga.fillRect(Math.random() * 256, Math.random() * 256, 1.6, 1.6);}
@@ -211,5 +212,7 @@ export async function makeMallPark(ctx) {
   }, true);
   console.log(`商场停车场：${IDS.length} 座，车位 ${ALL.length} 个，地库口 ${GATES.length} 个`);
   import('./mall_night.js?v=1012').then(m => {ctx.mallNight = m.makeMallNight(ctx);}).catch(e => console.error('商场外壳夜光', e));   // 外壳夜里亮（跟着停车场一起加载，不另动 main.js）
+  import('./mall_screens.js?v=1012').then(m => {ctx.mallScreens = m.makeMallScreens(ctx);}).catch(e => console.warn('mall_screens', e));   // 外墙大屏广告轮播
+  import('./mall_plaza.js?v=1012').then(m => {ctx.mallPlaza = m.makeMallPlaza(ctx);}).catch(e => console.warn('mall_plaza', e));       // 万达北门前广场小品
   return ctx.mallPark = {stalls: ALL, gates: GATES, inLot, get stored() {return stored;}, data: D};
 }
