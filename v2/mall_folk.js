@@ -67,25 +67,27 @@ export function* mallFolk(THREE, folk, parent, items, opt = {}) {   // 生成器
   bounce(mat, .7);
   // 2) 人
   const by = new Map(used.map(v => [v, []]));
-  items.forEach((o, idx) => {const v = (o.v ?? 0) % NV, lk = folk.PAL[v] || {}, s = o.s ?? 1, ag = lk.age === 'kid' ? .72 : lk.age === 'elder' ? .96 : 1;
-    by.get(v).push({...o, v, sx: s * (lk.w || 1), sy: s * (lk.k || 1), tier: -1, ag, seedW: 1 + (idx * 3) % 7 + ag * .5, style: lk.age === 'elder' ? 1 : lk.age === 'kid' ? 2 : 0,
-      idle: o.idle || (idx % 3 === 0 ? 'phone' : 'look'), phase: (idx * 2.39996) % TAU, amount: 0});});
+  let nIdx = 0; const person = (o, idx) => {const v = (o.v ?? 0) % NV, lk = folk.PAL[v] || {}, s = o.s ?? 1, ag = lk.age === 'kid' ? .72 : lk.age === 'elder' ? .96 : 1;
+    return ({...o, v, sx: s * (lk.w || 1), sy: s * (lk.k || 1), tier: -1, ag, seedW: 1 + (idx * 3) % 7 + ag * .5, style: lk.age === 'elder' ? 1 : lk.age === 'kid' ? 2 : 0,
+      idle: o.idle || (idx % 3 === 0 ? 'phone' : 'look'), phase: (idx * 2.39996) % TAU, amount: 0});};
+  items.forEach(o => {const r = person(o, nIdx++); by.get(r.v).push(r);});
   const all = [...by.values()].flat(); all.forEach((o, i) => o.i = i);
   const ims = [], slots = [], slotOf = new Map();
-  for (const v of used) {const arr = by.get(v), cap = Math.max(1, arr.length);
+  for (const v of used) {const arr = by.get(v), cap = Math.max(1, arr.length + Math.ceil((opt.extra || 0) / used.length) + 6);
     for (let t = 0; t < 3; t++) {const g = mk(prep(SRC.get(v)[t], t < 2), cap), im = new THREE.InstancedMesh(g, mat, cap);
       im.count = 0; im.visible = false; im.frustumCulled = true; im.userData.folkTier = t; im.name = 'folk' + v + '_' + t; parent.add(im); ims.push(im);
-      const s = {v, t, im, g, n: 0, nStand: 0, bs: null, sph: new THREE.Sphere()}; slots.push(s); slotOf.set(v * 3 + t, s);}}
+      const s = {v, t, im, g, cap, n: 0, nStand: 0, bs: null, sph: new THREE.Sphere()}; slots.push(s); slotOf.set(v * 3 + t, s);}}
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3();
-  const mats = all.map(o => m4.compose(P.set(o.x, o.y, o.z), q.setFromAxisAngle(Y, o.ry || 0), S.set(o.sx, o.sy, o.sx)).clone());
+  for (const o of all) o.mtx = m4.compose(P.set(o.x, o.y, o.z), q.setFromAxisAngle(Y, o.ry || 0), S.set(o.sx, o.sy, o.sx)).clone();
   // 走的人：path 两头来回；排队的人：queues 里按 idx 排
   const rnd = (() => {let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647;})();
   const dyn = all.filter(o => o.path || o.queue);
-  for (const o of dyn) if (o.path) {const {a, b} = o.path, t = rnd(); o.x = a[0] + (b[0] - a[0]) * t; o.z = a[1] + (b[1] - a[1]) * t; const fw = rnd() < .5;
+  const initWalk = o => {const {a, b} = o.path, t = rnd(); o.x = a[0] + (b[0] - a[0]) * t; o.z = a[1] + (b[1] - a[1]) * t; const fw = rnd() < .5;
     o.speed = .95 + rnd() * .35; o.dest = fw ? b : a; o.wp = [o.dest]; o.wi = 0; o.ry = Math.atan2(o.wp[0][0] - o.x, o.wp[0][1] - o.z); if (rnd() < .2) o.style = 3;   // 五个里一个边走边看手机
-    o.onArrive = o => {o.dest = o.dest === o.path.a ? o.path.b : o.path.a; o.wp = [o.dest]; o.wi = 0;};}   // 到头掉头（不读 o.wp：move 里到站时已置空，地编 12-23 报的冻屏）
-  const queues = (opt.queues || []).map(Q => ({...Q, members: dyn.filter(o => o.queue && o.queue.id === Q.id).sort((a, b) => a.queue.idx - b.queue.idx), timer: 5 + rnd() * 4}));
-  for (const Q of queues) Q.members.forEach((o, j) => {o.slot = j; o.face = Q.ry; o.ry = Q.ry; o.speed = .8;});
+    o.onArrive = o => {o.dest = o.dest === o.path.a ? o.path.b : o.path.a; o.wp = [o.dest]; o.wi = 0;};};
+  for (const o of dyn) if (o.path) initWalk(o);   // 到头掉头（不读 o.wp：move 里到站时已置空，地编 12-23 报的冻屏）
+  const mkQ = (Q, pool) => {const R = {...Q, members: pool.filter(o => o.queue && o.queue.id === Q.id).sort((a, b) => a.queue.idx - b.queue.idx), timer: 5 + rnd() * 4}; R.members.forEach((o, j) => {o.slot = j; o.face = Q.ry; o.ry = Q.ry; o.speed = .8;}); return R;};
+  const queues = (opt.queues || []).map(Q => mkQ(Q, dyn));
   const tri = g => (g.index ? g.index.count : g.attributes.position.count) / 3;
   const st = {near: 0, mid: 0, far: 0, tris: 0, walking: 0, ms: 0, geoTris: used.map(v => slots.filter(s => s.v === v).map(s => Math.round(tri(s.g))))};
   // ---- 动：朝下一个路点走；角度差大就放慢、原地小步转身 ----
@@ -99,14 +101,15 @@ export function* mallFolk(THREE, folk, parent, items, opt = {}) {   // 生成器
     const sp = o.speed * (Math.abs(da) > .9 ? .12 : .3 + .7 * Math.max(0, Math.cos(da))), step = Math.min(d, sp * dt);
     o.x += Math.sin(o.ry) * step; o.z += Math.cos(o.ry) * step;
     o.phase = (o.phase + step / (RIG_GAIT * o.ag * o.sx)) % TAU; o.amount = Math.min(1, o.amount + dt * 5);};
-  const tickQueue = (Q, dt) => {if (!Q.members.some(o => o.tier >= 0)) return; if ((Q.timer -= dt) > 0) return; Q.timer = 8 + rnd() * 4;
-    const front = Q.members.find(o => o.slot === 0 && !o.wp && !o.hidden); if (!front || Q.members.some(o => o.wp || o.hidden)) return;
+  const tickQueue = (Q, dt) => {if (Q.pend > 0 && (Q.pend -= dt) <= 0) {for (const o of Q.members) if (o.slot > 0 && o.slot < Q.pts.length && !o.hidden && o.shift) {o.shift = false; o.slot--; o.wp = [Q.pts[o.slot]]; o.wi = 0; o.face = Q.ry; o.onArrive = null;}}   // 排头走开一秒半后面的才往前挪（不贴着走）
+    if (!Q.members.some(o => o.tier >= 0)) return; if ((Q.timer -= dt) > 0) return; Q.timer = 8 + rnd() * 4;
+    const front = Q.members.find(o => o.slot === 0 && !o.wp && !o.hidden); if (!front || Q.pend > 0 || Q.members.some(o => o.wp || o.hidden)) return;
     const back = Q.pts.length - 1, toSlot = o => {o.wp = [Q.pts[o.slot]]; o.wi = 0; o.face = Q.ry; o.onArrive = null;};
-    for (const o of Q.members) if (o !== front && o.slot > 0) {o.slot--; toSlot(o);}   // 后面的人往前挪一个位置
-    front.slot = -1; front.face = undefined; front.wp = [...Q.lane, Q.inside, Q.exit]; front.wi = 0;   // 买完从侧边走出店门
-    front.onArrive = o => {o.hidden = true; o.hideT = 3 + rnd() * 3; o.onShow = o => {o.slot = back; o.wp = [Q.inside, Q.pts[back]]; o.wi = 0; o.face = Q.ry; o.onArrive = null;};};};
+    for (const o of Q.members) if (o !== front && o.slot > 0) o.shift = true; Q.pend = 1.5;   // 后面的人往前挪一个位置（等排头走开）
+    front.slot = -1; front.face = undefined; front.wp = Q.outPath ? Q.outPath.slice() : [...Q.lane, Q.inside, Q.exit]; front.wi = 0;   // 买完从侧边走出店门
+    front.onArrive = o => {o.hidden = true; o.hideT = 3 + rnd() * 3; o.onShow = o => {o.slot = back; o.wp = Q.backPath ? Q.backPath.slice() : [Q.inside, Q.pts[back]]; o.wi = 0; o.face = Q.ry; o.onArrive = null;};};};
   // ---- 往槽里放一个人 ----
-  const put = (s, o, mtx, gx, style) => {const n = s.n++; s.im.setMatrixAt(n, mtx); s.g.attributes.aPhase.array[n] = o.phase; const a = s.g.attributes.aGait.array, j = n * 4;
+  const put = (s, o, mtx, gx, style) => {if (!s || s.n >= s.cap) return; const n = s.n++; s.im.setMatrixAt(n, mtx); s.g.attributes.aPhase.array[n] = o.phase; const a = s.g.attributes.aGait.array, j = n * 4;
     a[j] = gx; a[j + 1] = HALF; a[j + 2] = style + .89; a[j + 3] = o.seedW;};
   let last = null, tPrev = 0, rebuilt = false;
   function rebuild(lx, ly, lz, k, see) {
@@ -120,7 +123,7 @@ export function* mallFolk(THREE, folk, parent, items, opt = {}) {   // 生成器
       o.tier = t; o.d = d; if (t === 0) near.push(o);}
     if (near.length > T.nearMax) {near.sort((a, b) => a.d - b.d); for (let i = T.nearMax; i < near.length; i++) near[i].tier = 1;}   // 原模型最多这么多人，按远近排，多的降中档
     for (const o of all) {const t = o.tier; if (t < 0 || o.path || o.queue) continue; const s = slotOf.get(o.v * 3 + t);
-      if (t === 0) put(s, o, mats[o.i], .02, o.idle === 'phone' ? 3 : 0); else put(s, o, mats[o.i], 0, 0);   // 近处：小动作（看手机 / 转头张望、身子轻晃）
+      if (t === 0) put(s, o, o.mtx, .02, o.idle === 'phone' ? 3 : 0); else put(s, o, o.mtx, 0, 0);   // 近处：小动作（看手机 / 转头张望、身子轻晃）
       st[['near', 'mid', 'far'][t]]++;}
     for (const s of slots) {s.nStand = s.n; if (s.n) {s.im.count = s.n; s.im.computeBoundingSphere(); s.bs = s.im.boundingSphere.clone();} else s.bs = null;}
     st.nearStand = Math.min(near.length, T.nearMax); rebuilt = true;}
@@ -150,5 +153,16 @@ export function* mallFolk(THREE, folk, parent, items, opt = {}) {   // 生成器
       if (s.n) st.tris += s.n * tri(s.g);}
     rebuilt = false; st.tris = Math.round(st.tris); st.dn = dn.join('+');
     st.ms = st.ms * .9 + (performance.now() - t0) * .1;}
-  return {ims, update, stats: st, count: all.length, all, dyn, queues, time, dispose() {for (const g of own) g.dispose(); mat.dispose();}};
+  // 走动出错时（mall_core 帧钩子里 catch 到）：所有走的、排队的人原地站住，变回普通站人，商场照常能逛
+  function freeze() {for (const o of dyn) {o.hidden = false; o.wp = null; o.onArrive = o.onShow = null; o.path = o.queue = null; o.amount = 0; o.mtx = m4.compose(P.set(o.x, o.y, o.z), q.setFromAxisAngle(Y, o.ry || 0), S.set(o.sx, o.sy, o.sx)).clone();}
+    dyn.length = 0; queues.length = 0; last = null; st.frozen = true;}
+  // 分层搭进来的店里的人（mall_core lvBuild）：加进现成的批次（容量建时留好），拆层时整批拿掉
+  const used1 = new Set(used), keyOf = new Set();
+  function add(list, qs = []) {const objs = list.map(o => {let v = (o.v ?? 0) % NV; if (!ok[v] || !used1.has(v)) v = used[(o.v ?? 0) % used.length]; const r = person({...o, v}, nIdx++); r.v = v;
+      r.mtx = m4.compose(P.set(r.x, r.y, r.z), q.setFromAxisAngle(Y, r.ry || 0), S.set(r.sx, r.sy, r.sx)).clone(); return r;});
+    all.push(...objs); const d = objs.filter(o => o.path || o.queue); dyn.push(...d); for (const o of d) if (o.path) initWalk(o);
+    const Qs = st.frozen ? [] : qs.map(Q => mkQ(Q, d)); if (st.frozen) for (const o of d) {o.path = o.queue = null;} queues.push(...Qs); last = null; return {objs, Qs};}
+  const prune = (a, set) => {let j = 0; for (let i = 0; i < a.length; i++) if (!set.has(a[i])) a[j++] = a[i]; a.length = j;};
+  function remove(h) {if (!h) return; const set = new Set(h.objs); prune(all, set); prune(dyn, set); prune(queues, new Set(h.Qs)); last = null;}
+  return {ims, update, freeze, add, remove, stats: st, count: all.length, all, dyn, queues, time, dispose() {for (const g of own) g.dispose(); mat.dispose();}};
 }
