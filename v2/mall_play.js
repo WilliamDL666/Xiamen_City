@@ -7,6 +7,7 @@
 //   生活馆：自己倒一支蜡烛（选模具、香味、颜色，按住空格倒蜡到线）
 //   茶饮：自己配一杯（茶底、小料、甜度、冰量），带盖吸管分层杯
 //   B1（12-23）：甜品裱蛋糕、烘焙烤面包、咖啡拉拿铁、果汁榨一杯、茶冲工夫茶、面馆餐室配一碗、花店包花、文具书店盖手账、超市照单买菜 + 自助结账、下沉花园露营烤串
+//   L2（12-23）：运动店投篮机、设计师店印 T 恤（买下当场穿上）、潮玩店拆盲盒（七只收集，一只隐藏款）
 //   吃喝点单（serveFood）：端上来的画面就是菜单图标那一幅（mall_menus.js 的 foodArt）放大
 // 镜头：ctx.cutscene 接管（人站住、键盘不走路）；3D 段放一个照着玩家外观捏的小人（avatar_parts.js 的 build），玩家本人这时候是藏着的
 import {sharedUI} from './mall_act.js?v=1012';
@@ -40,10 +41,15 @@ export const PLAY_ENTRY = {
   journal: {n: '动手 · 盖一页手账', sub: '选图案盖章、贴胶带、写标题', g: '📒', c: '#2f4a6b'},
   shoplist: {n: '动手 · 照单买菜', sub: '推车找齐购物单，自助结账扫码', g: '🛒', c: '#2f7a4a'},
   bbq: {n: '动手 · 露营烤串', sub: '四串轮流翻面，两面金黄就好', g: '🍢', c: '#c8402a'},
+  // L2（12-23）
+  hoop: {n: '动手 · 投篮机', sub: '定角度、定力度，五投三中送护腕', g: '🏀', c: '#e8743a'},
+  tee: {n: '动手 · 印一件 T 恤', sub: '选底色、印图案、写一句，买下就穿上', g: '👕', c: '#2f4a6b'},
+  blind: {n: '动手 · 拆盲盒', sub: '九个盒子挑一个，撕开看抽到谁', g: '🎁', c: '#8a6ab0'},
 };
 export const playKind = o => {const n = o.name + ' ' + (o.type || ''); if (o.name === '腕表珠宝') return 'watch';
   if (o.cat === 'cake') return /饼|烘焙|面包/.test(n) ? 'bake' : 'cake'; if (o.cat === 'dine') return 'bowl'; if (o.cat === 'flower') return 'bouquet'; if (o.cat === 'book') return 'journal'; if (o.cat === 'market') return 'shoplist';
   if (o.cat === 'drink' && !/喜茶/.test(o.name)) return /咖啡|TIMS/i.test(n) ? 'latte' : /果汁|Juicy|鲜果/i.test(n) ? 'juice' : 'gongfu';
+  if (o.cat === 'toy') return 'blind'; if (o.cat === 'wear' && /运动/.test(o.type || '')) return 'hoop'; if (o.cat === 'wear' && /设计师/.test(o.type || '')) return 'tee';   // L2（12-23）
   return PLAY_ENTRY[o.cat] ? o.cat : null;};
 
 export function makePlay(ctx, {toW, Y0}) {
@@ -475,6 +481,80 @@ export function makePlay(ctx, {toW, Y0}) {
     begin(); curO = o; canvasGame(it.n, {meal: '🍽', cake: '🍰', bread: '🥐', drink: '🥤'}[dish] || '🍽', 560, 340, draw, (c, down) => {if (!down) return; if (c === 'Digit1') {if (buy(o, {n: it.n, p: it.p, st: it.st, kind: 'food', id: it.id, d: o.name + ' · ' + it.n, mins})) {say(`「${it.n}」`, `体力 +${it.st || 10}`); stop();}}},
       () => '<kbd>1</kbd> 付款 · <kbd>Esc</kbd> 不要了');}
   // ---------- 入口 ----------
-  const RUN = {wear, bag: bagTry, glasses: eyes, beauty: perfume, jewel: ring, watch: watchTry, home: candle, drink: teaDIY, cake: cakeDeco, bake, latte, juice, gongfu, bowl, bouquet, journal, shoplist: shopList, bbq};
+  // ======== L2（生图建模 12-23）：运动店投篮、设计师店印 T 恤、潮玩店拆盲盒 ========
+  // ---- 运动：投篮机（先按空格定出手角度，再按空格定力度；力度条上亮的那段是这个角度能进的力度；五个球） ----
+  function hoop(o) {const G0 = 600, X0 = 90, Y0 = 268, RX = 468, RY = 128, RW = 20; let st = 0, ph = 0, ang = 50, pw = 0, ball = null, n = 0, score = 0, msg = '', done = false;
+    const vOf = p => 380 + p * 320, need = a => {const r = a * Math.PI / 180, dx = RX - X0, dy = Y0 - RY, k = dx * Math.tan(r) - dy; return k > 0 ? Math.sqrt(G0 * dx * dx / (2 * k * Math.cos(r) ** 2)) : 1e9;};
+    const zone = () => {const p = (need(ang) - 380) / 320; return [p - .045, p + .045];};
+    const draw = (g, t, dt) => {HEAD(g, '#eef1f4', done ? `投完了：五个进 ${score} 个` : `投篮机 · 第 ${Math.min(n + 1, 5)} 个球 · 进了 ${score}`);
+      g.fillStyle = '#c98d5e'; g.fillRect(0, 300, 560, 40); g.strokeStyle = '#f4efe6'; g.lineWidth = 3; g.beginPath(); g.arc(X0 + 40, 300, 60, Math.PI, 0); g.stroke();
+      g.fillStyle = '#2a2b2f'; g.fillRect(RX + 34, 60, 8, 240); g.fillStyle = '#f8f8f4'; g.fillRect(RX + 10, 76, 30, 70); g.strokeStyle = '#c8402a'; g.lineWidth = 2; g.strokeRect(RX + 14, 100, 20, 24);
+      g.strokeStyle = '#e8603a'; g.lineWidth = 4; g.beginPath(); g.moveTo(RX - RW, RY); g.lineTo(RX + RW, RY); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.5; for (let i = 0; i < 5; i++) {g.beginPath(); g.moveTo(RX - RW + i * 10, RY); g.lineTo(RX - RW * .6 + i * 6, RY + 30); g.stroke();}
+      if (st === 0) {ph += dt * 1.4; ang = 42 + 23 * (Math.sin(ph) + 1) / 2;} else if (st === 1) {ph += dt * 1.3; pw = (Math.sin(ph) + 1) / 2;}
+      const r = ang * Math.PI / 180; if (st <= 1) {g.strokeStyle = '#8a8e92'; g.setLineDash([5, 5]); g.beginPath(); g.moveTo(X0, Y0); g.lineTo(X0 + Math.cos(r) * 90, Y0 - Math.sin(r) * 90); g.stroke(); g.setLineDash([]);}
+      if (st === 1 || st === 2) {const [z0, z1] = zone(); g.fillStyle = '#1d1d1f'; g.fillRect(30, 110, 18, 160); g.fillStyle = '#5ab04a'; g.fillRect(30, 270 - 160 * Math.min(1, z1), 18, 160 * (Math.min(1, z1) - Math.max(0, z0))); g.fillStyle = '#ffd23a'; g.fillRect(26, 268 - 160 * pw, 26, 4);}
+      if (ball) {ball.t += dt; const v = vOf(ball.p), x = X0 + v * Math.cos(ball.a) * ball.t, y = Y0 - v * Math.sin(ball.a) * ball.t + G0 * ball.t * ball.t / 2;
+        if (!ball.res && y >= RY && ball.prevY < RY) {const d = Math.abs(x - RX); ball.res = d < RW - 6 ? 'in' : d < RW + 8 ? 'rim' : 'out';}
+        ball.prevY = y; g.fillStyle = '#e8743a'; g.beginPath(); g.arc(x, y, 10, 0, 7); g.fill(); g.strokeStyle = '#5a2a1a'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 10, 0, 7); g.moveTo(x - 10, y); g.lineTo(x + 10, y); g.stroke();
+        if (y > 330 || x > 580) {n++; if (ball.res === 'in') {score++; msg = '进了！';} else msg = ball.res === 'rim' ? '打框弹出来了' : '没进'; ball = null; if (n >= 5) {done = true; st = 3;} else {st = 0; ph = Math.random() * 6;}}}
+      else if (st <= 1) {g.fillStyle = '#e8743a'; g.beginPath(); g.arc(X0, Y0, 10, 0, 7); g.fill();}
+      g.font = `700 15px ${FONT}`; tx(g, msg, 200, 70); if (done) {g.font = `800 20px ${FONT}`; tx(g, score >= 3 ? `进了 ${score} 个，店员送你一副运动护腕` : `进了 ${score} 个，进三个以上有小礼物`, 120, 200);}};
+    const G = canvasGame('投篮机', '🏀', 560, 340, draw, (c, down) => {if (!down) return;
+      if (c === 'Space' && st === 0) {st = 1; ph = -Math.PI / 2;} else if (c === 'Space' && st === 1) {st = 2; ball = {t: 0, a: ang * Math.PI / 180, p: pw, prevY: Y0}; msg = '';}
+      else if (done && c === 'Digit1') {if (score >= 3 && buy(o, {n: '运动护腕（投篮赢的）', p: 0, kind: 'bag', id: 'pj_hoop_band', d: `${o.name} · 五投 ${score} 中`})) say('护腕放进背包了', `五投 ${score} 中`); n = 0; score = 0; done = false; st = 0; msg = '';}},
+      () => st === 0 ? '<kbd>空格</kbd> 定出手角度' : st === 1 ? '<kbd>空格</kbd> 在绿段里定力度' : st === 2 ? '看球……' : `<kbd>1</kbd> ${score >= 3 ? '领护腕，' : ''}再来五个 · <kbd>Esc</kbd> 不玩了`);}
+  // ---- 设计师店：印一件 T 恤（选底色 → 选图案、方向键挪位置、空格印，最多三个 → 回车起名 → 买下当场穿上） ----
+  function teePrint(o) {const COL = [['白', '#f6f4ee'], ['墨黑', '#2a2b2f'], ['雾蓝', '#9ab0c8'], ['砖红', '#b5482d'], ['燕麦', '#d8c8a8']], MOT = ['白鹭', '三角梅', '帆船', '骑楼'], INK = ['#2f4a6b', '#c8402a', '#3c6b4a', '#c9a35a'];
+    let st = 0, ci = 0, mo = 0, x = 380, y = 170; const marks = [], keys = new Set(), N = {};
+    const motif = (g, k, x0, y0, c) => {g.save(); g.translate(x0, y0); g.fillStyle = c; g.strokeStyle = c; g.lineWidth = 3;
+      if (k === 0) {g.beginPath(); g.ellipse(0, 0, 18, 9, -.3, 0, 7); g.fill(); g.beginPath(); g.moveTo(10, -6); g.quadraticCurveTo(16, -26, 26, -24); g.stroke(); g.beginPath(); g.moveTo(-6, 0); g.lineTo(-30, -14); g.lineTo(-10, 6); g.fill(); g.beginPath(); g.moveTo(0, 8); g.lineTo(-2, 24); g.moveTo(6, 8); g.lineTo(8, 24); g.stroke();}
+      else if (k === 1) for (let i = 0; i < 3; i++) {const a = i * 2.094; g.beginPath(); g.ellipse(Math.cos(a) * 11, Math.sin(a) * 11, 13, 9, a, 0, 7); g.fill();}
+      else if (k === 2) {g.beginPath(); g.moveTo(-24, 12); g.lineTo(24, 12); g.lineTo(16, 24); g.lineTo(-16, 24); g.fill(); g.beginPath(); g.moveTo(2, 8); g.lineTo(2, -28); g.lineTo(22, 6); g.fill(); g.beginPath(); g.moveTo(-2, -22); g.lineTo(-18, 6); g.lineTo(-2, 6); g.fill();}
+      else {g.fillRect(-24, -6, 48, 30); g.clearRect && 0; g.fillStyle = 'rgba(255,255,255,.55)'; for (let i = 0; i < 3; i++) {g.beginPath(); g.arc(-15 + i * 15, 24, 6, Math.PI, 0); g.fill();} g.fillStyle = c; g.beginPath(); g.moveTo(-28, -6); g.lineTo(0, -24); g.lineTo(28, -6); g.fill();}
+      g.restore();};
+    const shirt = g => {const c = COL[ci][1]; g.fillStyle = c; g.beginPath(); g.moveTo(300, 70); g.lineTo(340, 56); g.quadraticCurveTo(380, 76, 420, 56); g.lineTo(460, 70); g.lineTo(490, 120); g.lineTo(458, 136); g.lineTo(448, 118); g.lineTo(448, 300); g.lineTo(312, 300); g.lineTo(312, 118); g.lineTo(302, 136); g.lineTo(270, 120); g.closePath(); g.fill(); g.lineWidth = 3; g.strokeStyle = '#6a5e52'; g.stroke();
+      g.strokeStyle = 'rgba(0,0,0,.18)'; g.beginPath(); g.moveTo(352, 60); g.quadraticCurveTo(380, 84, 408, 60); g.stroke();};
+    const draw = (g, t, dt) => {const sp = 150 * dt; if (st === 1) {if (keys.has('ArrowLeft')) x -= sp; if (keys.has('ArrowRight')) x += sp; if (keys.has('ArrowUp')) y -= sp; if (keys.has('ArrowDown')) y += sp;} x = Math.max(335, Math.min(425, x)); y = Math.max(110, Math.min(270, y));
+      HEAD(g, '#f2eee6', ['① 选 T 恤底色', '② 选图案、挪位置，空格印（最多三个，回车下一步）', '③ 起个名字', '印好了'][st]); shirt(g);
+      for (const m of marks) motif(g, m.k, m.x, m.y, ci === 1 && m.k === 0 ? '#f6f4ee' : INK[m.k]);
+      if (N.named) {g.fillStyle = ci === 1 ? '#f6f4ee' : '#2a2b2f'; g.font = `800 15px ${FONT}`; g.textAlign = 'center'; g.fillText(N.named, 380, 285); g.textAlign = 'left';}
+      if (st === 1 && marks.length < 3) {g.globalAlpha = .4; motif(g, mo, x, y, INK[mo]); g.globalAlpha = 1; g.strokeStyle = '#8a6a48'; g.setLineDash([4, 4]); g.strokeRect(x - 34, y - 32, 68, 64); g.setLineDash([]);}
+      if (st === 0) OPT(g, COL.map(c => c[0]), [ci], 20, 60, 200, COL.map(c => c[1])); else OPT(g, MOT, [mo], 20, 60, 200, INK);
+      g.fillStyle = '#1d1d1f'; g.font = `700 14px ${FONT}`; tx(g, `印了 ${marks.length} / 3 个`, 20, 240); tx(g, '¥199 · 买下当场穿上', 20, 266);};
+    const G = canvasGame('印一件 T 恤', '👕', 560, 340, draw, (c, down) => {if (c.startsWith('Arrow')) {if (down) keys.add(c); else keys.delete(c); return;} if (!down) return; const i = NUM(c);
+      if (st === 0 && i >= 0 && i < COL.length) {ci = i; st = 1;} else if (st === 1 && i >= 0 && i < 4) mo = i; else if (st === 1 && c === 'Space' && marks.length < 3) marks.push({k: mo, x, y});
+      else if (st === 1 && c === 'Enter' && marks.length) {st = 2; askName(G.p, '我的厦门', nm => {N.named = nm; st = 3; keyFn = c2 => {if (c2 === 'Digit1' && sell(o, {n: `自印 T 恤「${nm}」`, p: 199, id: 'pj_tee_' + ci + '_' + nm, wear: true}, {top: 'tee', topColor: COL[ci][1]})) stop();};});}},
+      () => st === 0 ? '按数字键选底色' : st === 1 ? '<kbd>1</kbd>～<kbd>4</kbd> 换图案 · 方向键挪 · <kbd>空格</kbd> 印 · <kbd>回车</kbd> 下一步' : st === 2 ? '在下面写一句（十个字以内）' : '<kbd>1</kbd> 买下 ¥199 当场穿上 · <kbd>Esc</kbd> 算了');}
+  // ---- 潮玩：拆盲盒（九个盒子挑一个 → 连按空格撕开 → 看抽到哪一只；藏着一只金色白鹭，十二分之一） ----
+  const BLIND_GOT = new Set();
+  function blindBox(o) {const SER = [['白鹭', '#f6f4ee', '#e8a84a'], ['海龟', '#5a9a6a', '#3a6a4a'], ['橘猫', '#f0a050', '#f6f4ee'], ['小章鱼', '#e87a8a', '#c85a6a'], ['海豚', '#7aa8d8', '#e8eef4'], ['招潮蟹', '#d8503a', '#f6d0a0']], GOLD = ['金色白鹭（隐藏款）', '#e8c050', '#fff2c0'];
+    let st = 0, pick = 4, tear = 0, got = null, shake = 0;
+    const fig = (g, f, x, y, s) => {g.save(); g.translate(x, y); g.scale(s, s); g.fillStyle = '#2a2b2f'; g.globalAlpha = .15; g.beginPath(); g.ellipse(0, 52, 40, 8, 0, 0, 7); g.fill(); g.globalAlpha = 1;
+      g.fillStyle = f[1]; g.beginPath(); g.ellipse(0, 18, 34, 34, 0, 0, 7); g.fill(); g.beginPath(); g.arc(0, -26, 26, 0, 7); g.fill(); g.lineWidth = 3; g.strokeStyle = '#5a4a3a'; g.stroke();
+      g.fillStyle = f[2]; g.beginPath(); g.ellipse(0, 26, 18, 16, 0, 0, 7); g.fill(); g.fillStyle = '#1d1d1f'; g.beginPath(); g.arc(-9, -28, 3.5, 0, 7); g.arc(9, -28, 3.5, 0, 7); g.fill();
+      g.fillStyle = '#f0907a'; g.globalAlpha = .6; g.beginPath(); g.arc(-15, -18, 4, 0, 7); g.arc(15, -18, 4, 0, 7); g.fill(); g.globalAlpha = 1;
+      const n = f[0]; g.fillStyle = f[2];
+      if (/白鹭/.test(n)) {g.fillStyle = '#e8a84a'; g.beginPath(); g.moveTo(-4, -20); g.lineTo(4, -20); g.lineTo(0, -8); g.fill(); g.strokeStyle = f[1]; g.lineWidth = 4; g.beginPath(); g.moveTo(0, -50); g.quadraticCurveTo(10, -66, 18, -60); g.stroke();}
+      else if (/猫/.test(n)) {g.fillStyle = f[1]; for (const e of [-1, 1]) {g.beginPath(); g.moveTo(e * 22, -38); g.lineTo(e * 14, -58); g.lineTo(e * 4, -46); g.fill();}}
+      else if (/章鱼/.test(n)) for (let i = 0; i < 5; i++) {g.fillStyle = f[1]; g.beginPath(); g.ellipse(-24 + i * 12, 50, 6, 12, 0, 0, 7); g.fill();}
+      else if (/海龟/.test(n)) {g.fillStyle = f[2]; for (let i = 0; i < 3; i++) {g.beginPath(); g.arc(-12 + i * 12, 14, 6, 0, 7); g.fill();}}
+      else if (/海豚/.test(n)) {g.fillStyle = f[1]; g.beginPath(); g.moveTo(-6, -50); g.lineTo(10, -66); g.lineTo(10, -48); g.fill();}
+      else if (/蟹/.test(n)) {g.fillStyle = f[1]; for (const e of [-1, 1]) {g.beginPath(); g.arc(e * 42, -4, 12, 0, 7); g.fill();}}
+      if (f === GOLD) {g.strokeStyle = '#fff2c0'; g.lineWidth = 2; for (let i = 0; i < 8; i++) {const a = i * .785; g.beginPath(); g.moveTo(Math.cos(a) * 62, Math.sin(a) * 62 - 6); g.lineTo(Math.cos(a) * 76, Math.sin(a) * 76 - 6); g.stroke();}}
+      g.restore();};
+    const draw = (g, t, dt) => {HEAD(g, '#f4eef6', ['① 挑一个盒子（1～9）', '② 连按空格撕开包装', '抽到了！'][st]);
+      if (st === 0) for (let i = 0; i < 9; i++) {const x = 250 + (i % 3) * 90, y = 70 + Math.floor(i / 3) * 86; g.fillStyle = i === pick ? '#ffe9b8' : '#fff'; g.fillRect(x - 4, y - 4, 78, 78); g.fillStyle = ['#8a6ab0', '#e87a8a', '#5a9ad8'][i % 3]; g.fillRect(x, y, 70, 70); g.fillStyle = '#fff'; g.font = `800 26px ${FONT}`; g.fillText('?', x + 27, y + 46); g.font = `700 12px ${FONT}`; g.fillText(String(i + 1), x + 4, y + 14);}
+      if (st === 1) {shake = Math.max(0, shake - dt * 4); const dx = Math.sin(t * 40) * 6 * shake; g.save(); g.translate(390 + dx, 180); g.fillStyle = ['#8a6ab0', '#e87a8a', '#5a9ad8'][pick % 3]; g.fillRect(-70, -70, 140, 140); g.fillStyle = '#fff'; g.font = `800 50px ${FONT}`; g.fillText('?', -14, 18);
+        g.fillStyle = '#f2eee6'; for (let i = 0; i < tear; i++) {g.beginPath(); g.moveTo(-70 + i * 18, -70); g.lineTo(-58 + i * 18, -40 - (i % 2) * 14); g.lineTo(-46 + i * 18, -70); g.fill();} g.restore();
+        g.fillStyle = '#1d1d1f'; g.fillRect(310, 290, 160, 12); g.fillStyle = '#c8402a'; g.fillRect(310, 290, 160 * tear / 8, 12);}
+      if (st === 2) {const s = Math.min(1.6, .2 + (t - got.t0) * 2.4); g.fillStyle = got.f === GOLD ? '#fff4d0' : '#fff'; g.beginPath(); g.arc(390, 175, 110, 0, 7); g.fill(); fig(g, got.f, 390, 180, s);
+        g.font = `800 20px ${FONT}`; tx(g, got.f[0] + (got.f === GOLD ? '！！' : ''), 300, 318);}
+      g.font = `700 14px ${FONT}`; tx(g, '海岛动物系列 · ¥59 一个', 20, 70); tx(g, `收集了 ${BLIND_GOT.size} / 7`, 20, 96); let yy = 126; for (const f of [...SER, GOLD]) {g.fillStyle = BLIND_GOT.has(f[0]) ? f[1] : '#d8d4cc'; g.beginPath(); g.arc(30, yy - 5, 7, 0, 7); g.fill(); g.font = `600 13px ${FONT}`; tx(g, BLIND_GOT.has(f[0]) || f !== GOLD ? f[0] : '？？？', 44, yy); yy += 22;}};
+    const G = canvasGame('拆盲盒', '🎁', 560, 340, draw, (c, down) => {if (!down) return; const i = NUM(c);
+      if (st === 0 && i >= 0 && i < 9) pick = i; else if (st === 0 && (c === 'Enter' || c === 'Space')) {if (!buy(o, {n: '盲盒 · 海岛动物系列', p: 59, kind: 'bag', id: 'pj_blind_' + Date.now(), d: o.name + ' · 还没拆'})) return; st = 1; tear = 0;}
+      else if (st === 1 && c === 'Space') {tear++; shake = 1; if (tear >= 8) {const f = Math.random() < 1 / 12 ? GOLD : SER[Math.floor(Math.random() * SER.length)]; got = {f, t0: performance.now() / 1000}; BLIND_GOT.add(f[0]); st = 2; say(`抽到「${f[0]}」`, f === GOLD ? '隐藏款！' : `收集了 ${BLIND_GOT.size} / 7`);}}
+      else if (st === 2 && c === 'Digit1') {st = 0;}},
+      () => st === 0 ? '<kbd>1</kbd>～<kbd>9</kbd> 挑盒子 · <kbd>空格</kbd> 买下拆开 ¥59' : st === 1 ? '<kbd>空格</kbd> 连按撕开' : '<kbd>1</kbd> 再拆一个 · <kbd>Esc</kbd> 不拆了');}
+  const RUN = {wear, bag: bagTry, glasses: eyes, beauty: perfume, jewel: ring, watch: watchTry, home: candle, drink: teaDIY, cake: cakeDeco, bake, latte, juice, gongfu, bowl, bouquet, journal, shoplist: shopList, bbq, hoop, tee: teePrint, blind: blindBox};
   return {serve(o, it) {try {if (it.m && it.m.t !== 'cup') serveFood(o, it); else serve(o, it);} catch (e) {console.error('茶饮点单', e); stop();}}, start(kind, o) {if (!RUN[kind]) return false; begin(); curO = o; try {RUN[kind](o);} catch (e) {console.error('动手互动', e); stop();} return true;}, stop, get active() {return !!cur;}};
 }

@@ -24,6 +24,71 @@ const nt = (n, p, d, id, k, c) => G(n, p, d, id, {t: 'note', k, c}), gr = (n, p,
 
 // 店名 → 六样商品（每家都不重样）
 export const PJ_SHOPS = {
+  // ========== L2（12-23）服装 · 好物：女装、男装、运动、童装、设计师各三家，配饰、家居、鞋履、文创、潮玩 ==========
+  // 女装
+  '日光衣舍': [top('日光黄雪纺衫', 259, 'shirt', '#f2c84a'), bot('奶白缎面半裙', 329, 'skirt', '#f2ece0'), W('碎花连衣裙', 459, {top: 'tank', topColor: '#d98a8a', bottom: 'skirt', bottomColor: '#d98a8a'}, {t: 'garment', k: 'dress', c: '#d98a8a'}),
+    top('浅蓝条纹衬衫', 239, 'shirt', '#a8c4de'), bot('米色直筒裤', 299, 'pants', '#e0d2b8'), top('粉橘短袖针织', 189, 'tee', '#f0a888')],
+  '演武服饰': [W('海风蓝长裙', 489, {top: 'tank', topColor: '#3d6a9a', bottom: 'skirt', bottomColor: '#3d6a9a'}, {t: 'garment', k: 'dress', c: '#3d6a9a'}), top('白色泡泡袖衬衫', 279, 'shirt', '#f8f6f0'), bot('牛仔 A 字裙', 269, 'skirt', '#5a7aa0'),
+    top('珊瑚红背心', 129, 'tank', '#e8604a'), bot('灰粉阔腿裤', 319, 'pants', '#d8b4b0'), W('燕麦风衣', 689, {top: 'coat', topColor: '#cdb894'}, {t: 'garment', k: 'coat', c: '#cdb894'})],
+  '清和衣橱': [top('青瓷绿真丝衫', 399, 'shirt', '#9ac4b0'), bot('墨黑百褶裙', 349, 'skirt', '#2a2b2f'), W('格纹西装外套', 599, {top: 'coat', topColor: '#8a7a6a'}, {t: 'garment', k: 'coat', c: '#8a7a6a'}),
+    top('奶咖针织背心', 169, 'tank', '#c8a888'), bot('雾紫烟管裤', 289, 'pants', '#9a8ab0'), W('黑色小礼服', 529, {top: 'tank', topColor: '#1d1d1f', bottom: 'skirt', bottomColor: '#1d1d1f'}, {t: 'garment', k: 'dress', c: '#1d1d1f'})],
+  // 男装
+  '栖木衣橱': [W('深灰羊毛西装', 1290, {top: 'coat', topColor: '#4a4d52'}, {t: 'garment', k: 'coat', c: '#4a4d52'}), top('白色牛津衬衫', 299, 'shirt', '#f4f4f0'), bot('藏青西裤', 459, 'pants', '#26304a'),
+    top('浅蓝细条纹衬衫', 329, 'shirt', '#b0c8e0'), top('驼色针织 POLO', 389, 'polo', '#b8946a'), G('真丝领带（酒红）', 199, '斜纹', 'qm_tie', {t: 'scarf', c: '#7a2a32'})],
+  '贝壳衣舍': [top('海军蓝 POLO', 229, 'polo', '#26304a'), bot('卡其休闲裤', 289, 'pants', '#b89a6e'), top('亚麻白衬衫', 269, 'shirt', '#ece4d4'),
+    W('工装夹克（军绿）', 499, {top: 'coat', topColor: '#5a6a48'}, {t: 'garment', k: 'coat', c: '#5a6a48'}), bot('沙色短裤', 179, 'shorts', '#d8c4a0'), top('灰色圆领 T 恤', 99, 'tee', '#9a9ea4')],
+  '莲花服饰': [W('黑色立领夹克', 659, {top: 'coat', topColor: '#1d1d1f'}, {t: 'garment', k: 'coat', c: '#1d1d1f'}), top('藏蓝中式盘扣衫', 389, 'shirt', '#2a3a5a'), bot('炭灰九分裤', 329, 'pants', '#3a3d42'),
+    top('米白棉麻衬衫', 279, 'shirt', '#ece6d8'), top('墨绿卫衣', 299, 'hoodie', '#2f4a3a'), bot('深棕灯芯绒裤', 349, 'pants', '#5a3a28')],
+  // 运动
+  '云顶服饰': [top('速干跑步 T 恤（荧光绿）', 159, 'tee', '#b8e04a'), bot('跑步短裤（黑）', 139, 'shorts', '#1d1d1f'), shoeW('缓震跑鞋（白橙）', 699, 0, 'sneaker', '#e8762a'),
+    top('连帽训练卫衣（灰）', 329, 'hoodie', '#8a8e92'), G('篮球（7 号）', 189, '室内外通用', 'yd_ball', {t: 'ball'}), bot('束脚运动裤（藏青）', 259, 'pants', '#26304a')],
+  '橘颂衣舍': [top('网球 POLO（白）', 199, 'polo', '#f8f8f4'), bot('网球裙（橘）', 179, 'skirt', '#f08a3a'), shoeW('网球鞋（白绿）', 599, 0, 'sneaker', '#eef4ea'),
+    top('骑行背心（橘）', 149, 'tank', '#f08a3a'), G('运动水壶', 89, '一升', 'jq_bottle', {t: 'bottle', k: 1, c: '#f08a3a', cap: '#2a2b2f'}), top('防风外套（雾蓝）', 459, 'hoodie', '#8aa8c8')],
+  '小满衣舍': [top('瑜伽背心（雾粉）', 159, 'tank', '#e8b8c0'), bot('瑜伽裤（黑）', 229, 'pants', '#2a2b2f'), shoeW('训练鞋（灰）', 529, 0, 'sneaker', '#c9ccd0'),
+    top('拉链运动外套（薄荷）', 359, 'hoodie', '#9fd8c0'), G('瑜伽垫（紫）', 199, '6 毫米', 'xm_mat', {t: 'cushion', c: '#8a6ab0'}), bot('运动短裤（雾蓝）', 129, 'shorts', '#9ab0c8')],
+  // 童装
+  '鸢尾衣舍': [top('小黄鸭 T 恤', 89, 'tee', '#f6d64a'), bot('背带短裤（牛仔）', 129, 'shorts', '#6a8ab0'), W('公主纱裙（粉）', 199, {top: 'tank', topColor: '#f4b8c8', bottom: 'skirt', bottomColor: '#f4b8c8'}, {t: 'garment', k: 'dress', c: '#f4b8c8'}),
+    top('条纹海魂衫', 99, 'tee', '#f4f4f0'), shoeW('魔术贴小童鞋', 159, 0, 'sneaker', '#ff8a6a'), G('小熊玩偶', 69, '可以抱着睡', 'yw_bear', {t: 'toy'})],
+  '丁香服饰': [top('恐龙卫衣（绿）', 139, 'hoodie', '#7cc242'), bot('松紧运动裤（灰）', 99, 'pants', '#9a9ea4'), W('小雨衣（黄）', 119, {top: 'coat', topColor: '#ffd23a'}, {t: 'garment', k: 'coat', c: '#ffd23a'}),
+    top('格子小衬衫', 109, 'shirt', '#c86a5a'), shoeW('小雨靴（蓝）', 89, 2, 'canvas', '#4a8ad8'), G('恐龙书包', 129, '背着上幼儿园', 'dx_bag', {t: 'bag', k: 4, c: '#5ab04a'})],
+  '白鹭衣舍': [top('白鹭印花 T 恤', 89, 'tee', '#f4f6f4'), W('背心连衣裙（薄荷）', 159, {top: 'tank', topColor: '#a8dcc8', bottom: 'skirt', bottomColor: '#a8dcc8'}, {t: 'garment', k: 'dress', c: '#a8dcc8'}), bot('灯芯绒小裤（驼）', 119, 'pants', '#c8a070'),
+    top('小开衫（米）', 149, 'shirt', '#efe2c8'), G('遮阳渔夫帽', 59, '可折叠', 'bl_hat', {t: 'scarf', c: '#f2d07a'}), shoeW('学步鞋（白）', 139, 0, 'sneaker', '#f6f4f0')],
+  // 设计师
+  '溪岸衣舍': [W('解构白衬衫裙', 890, {top: 'tank', topColor: '#f6f4ee', bottom: 'skirt', bottomColor: '#f6f4ee'}, {t: 'garment', k: 'dress', c: '#f6f4ee'}), top('不对称黑衬衫', 690, 'shirt', '#1d1d1f'), bot('宽摆羊毛裤', 790, 'pants', '#5a5650'),
+    W('茧形大衣（灰）', 1690, {top: 'coat', topColor: '#8a8680'}, {t: 'garment', k: 'coat', c: '#8a8680'}), top('手绘 T 恤', 390, 'tee', '#e8e2d4'), bot('褶皱长裙', 860, 'skirt', '#3d4a5a')],
+  '归帆服饰': [top('扎染靛蓝衫', 590, 'shirt', '#3a5a8a'), bot('靛蓝阔裤', 690, 'pants', '#2a3a6a'), W('帆布工装外套', 1190, {top: 'coat', topColor: '#c8b48a'}, {t: 'garment', k: 'coat', c: '#c8b48a'}),
+    top('手织背心（燕麦）', 490, 'tank', '#d8c8a8'), W('亚麻长袍（白）', 980, {top: 'tank', topColor: '#ece6d8', bottom: 'skirt', bottomColor: '#ece6d8'}, {t: 'garment', k: 'dress', c: '#ece6d8'}), G('靛染方巾', 260, '手工扎染', 'gf_scarf', {t: 'scarf', c: '#2f4a7a'})],
+  '半夏服饰': [W('印花丝绒裙（墨绿）', 1290, {top: 'tank', topColor: '#2f4a3a', bottom: 'skirt', bottomColor: '#2f4a3a'}, {t: 'garment', k: 'dress', c: '#2f4a3a'}), top('立体剪裁 T 恤', 420, 'tee', '#c8643c'), bot('高腰裁片裙', 760, 'skirt', '#8a2f3a'),
+    W('拼接西装（米灰）', 1580, {top: 'coat', topColor: '#bdb4a6'}, {t: 'garment', k: 'coat', c: '#bdb4a6'}), top('镂空针织衫', 680, 'shirt', '#e8d8b8'), bot('褶裥短裤', 520, 'shorts', '#3a3d42')],
+  'COS': [top('廓形白衬衫', 650, 'shirt', '#f6f6f2'), bot('羊毛直筒裤（炭灰）', 890, 'pants', '#3a3d42'), W('极简羊绒大衣（驼）', 2290, {top: 'coat', topColor: '#b8946a'}, {t: 'garment', k: 'coat', c: '#b8946a'}),
+    top('圆领针织衫（雾蓝）', 590, 'tee', '#9ab0c8'), W('无袖长裙（黑）', 990, {top: 'tank', topColor: '#1d1d1f', bottom: 'skirt', bottomColor: '#1d1d1f'}, {t: 'garment', k: 'dress', c: '#1d1d1f'}), bot('褶皱半裙（燕麦）', 690, 'skirt', '#d8c8a8')],
+  // 鞋履
+  '鹭江皮具': [shoeW('手工皮鞋（棕）', 899, 3, 'canvas', '#6a3a22'), G('切尔西靴（黑）', 1090, '侧松紧', 'lj_boot', {t: 'shoe', k: 2, c: '#1d1d1f'}), bagW('皮质公文包', 1290, 1, 'tote', '#4a2a1a'),
+    G('乐福鞋（酒红）', 790, '流苏', 'lj_loafer', {t: 'shoe', k: 3, c: '#7a2a32'}), shoeW('德训鞋（米白）', 599, 0, 'sneaker', '#efe6d4'), G('牛皮腰带', 299, '针扣', 'lj_belt', {t: 'scarf', c: '#5a3a22'})],
+  '环岛包铺': [bagW('沙滩草编包', 259, 0, 'tote', '#d8b878'), shoeW('人字拖（海蓝）', 79, 0, 'canvas', '#3a8ac8'), G('凉鞋（驼）', 329, '一字带', 'hd_sandal', {t: 'shoe', k: 1, c: '#c8a070'}),
+    bagW('防水双肩包（橘）', 389, 4, 'backpack', '#f08a3a'), G('帆布腰包', 159, '斜挎', 'hd_waist', {t: 'bag', k: 5, c: '#3d5a7a'}), shoeW('洞洞鞋（薄荷）', 199, 0, 'sneaker', '#9fd8c0')],
+  '凤凰木鞋履': [G('红底高跟鞋', 690, '8 厘米', 'fh_heel', {t: 'shoe', k: 1, c: '#c8102e'}), shoeW('玛丽珍鞋（黑）', 459, 3, 'canvas', '#1d1d1f'), G('芭蕾平底鞋（粉）', 399, '软底', 'fh_flat', {t: 'shoe', k: 3, c: '#e8b8c0'}),
+    shoeW('厚底板鞋（白）', 429, 0, 'sneaker', '#f6f4f0'), G('短靴（凤凰红）', 789, '粗跟', 'fh_boot', {t: 'shoe', k: 2, c: '#c8402a'}), bagW('小方包（红）', 499, 1, 'tote', '#c8402a')],
+  // 配饰（帽子、围巾、腰带、首饰盒、墨镜都用现成的样子摆）
+  '朝露器物': [G('真丝方巾（朝露）', 329, '手卷边', 'cl_scarf', {t: 'scarf', c: '#9ac4d8'}), glG('猫眼墨镜', 399, '防晒', 'cl_sun', 2, '#2a2b2f'), G('珍珠发夹', 89, '一对', 'cl_clip', {t: 'bust', k: 1, c: '#f4efe6', gem: '#f6f2ea'}),
+    G('羊毛贝雷帽（红）', 199, '可折叠', 'cl_beret', {t: 'scarf', c: '#a83a3a'}), G('细皮腰带（白）', 159, '金扣', 'cl_belt', {t: 'scarf', c: '#f2ede2'}), G('首饰收纳盒', 239, '绒面', 'cl_box', {t: 'vase', k: 3, c: '#3d4a5a'})],
+  '麦田器物': [G('麦穗编织帽', 169, '透气', 'mt_hat', {t: 'scarf', c: '#d8b878'}), G('格纹羊绒围巾', 459, '暖和', 'mt_wool', {t: 'scarf', c: '#8a6a48'}), glG('复古圆墨镜', 329, '茶色片', 'mt_sun', 0, '#8a6a48'),
+    G('木珠手串', 129, '檀木', 'mt_bead', {t: 'bust', k: 2, c: '#8a5a3a', gem: '#5a3a22'}), G('帆布腰带（军绿）', 99, '扣环', 'mt_belt', {t: 'scarf', c: '#5a6a48'}), G('皮质钥匙扣', 79, '刻字免费', 'mt_key', {t: 'scarf', c: '#a0622e'})],
+  '海湾家居': [G('海浪纹围巾', 269, '薄款', 'hw_scarf', {t: 'scarf', c: '#3a7aa8'}), G('贝壳耳环', 149, '一对', 'hw_ear', {t: 'bust', k: 0, c: '#f4efe6', gem: '#f2e4d8'}), glG('偏光墨镜（海蓝）', 459, '开车用', 'hw_sun', 1, '#2a4a6a'),
+    G('草编遮阳帽', 189, '宽檐', 'hw_hat', {t: 'scarf', c: '#e0c890'}), G('帆布零钱包', 69, '印海鸥', 'hw_coin', {t: 'bag', k: 3, c: '#e8e2d4'}), G('贝壳相框', 119, '六寸', 'hw_frame', {t: 'vase', k: 1, c: '#e8e4dc'})],
+  // 家居
+  '素白家居': [G('白瓷餐盘套装', 299, '四只', 'sb_plate', {t: 'teaset', k: 0, c: '#f4f1ea'}), G('亚麻桌布', 189, '米白', 'sb_cloth', {t: 'cushion', c: '#ece4d4'}), G('白陶花瓶', 159, '高 30 厘米', 'sb_vase', {t: 'vase', k: 1, c: '#f2efe8'}),
+    G('无香白蜡烛', 59, '三支', 'sb_candle', {t: 'candle', k: 1, c: '#f8f6f0'}), G('纸灯笼吊灯', 259, '直径 45 厘米', 'sb_lamp', {t: 'lamp', k: 1, c: '#f6f2e8'}), G('棉麻抱枕', 119, '奶白', 'sb_cushion', {t: 'cushion', c: '#f0e8da'})],
+  '茉莉生活馆': [G('茉莉香薰蜡烛', 158, '玻璃罐', 'ml_candle', {t: 'candle', k: 0, c: '#f2f4ea'}), G('茉莉花茶礼盒', 128, '福州茉莉', 'ml_tea', {t: 'teaset', k: 1, c: '#c9d6d0'}), G('香薰扩香石', 89, '白陶', 'ml_stone', {t: 'vase', k: 0, c: '#efe9df'}),
+    G('碎花靠垫', 139, '小茉莉', 'ml_cushion', {t: 'cushion', c: '#e8eedc'}), G('绿釉花器', 239, '手作', 'ml_vase', {t: 'vase', k: 2, c: '#6f9a7a'}), G('藤编台灯', 359, '暖光', 'ml_lamp', {t: 'lamp', k: 3, c: '#d8b878'})],
+  '墨方家居': [G('黑陶茶具', 498, '一壶四杯', 'mf_tea', {t: 'teaset', k: 2, c: '#2a2b2f'}), G('胡桃木托盘', 229, '整木', 'mf_tray', {t: 'cushion', c: '#6a4a32'}), G('铁艺烛台', 189, '三头', 'mf_holder', {t: 'candle', k: 2, c: '#3a3d40'}),
+    G('水墨挂画', 399, '六十厘米', 'mf_art', {t: 'vase', k: 3, c: '#3d4a5a'}), G('黄铜台灯', 689, '可调光', 'mf_lamp', {t: 'lamp', k: 2, c: '#c9a35a'}), G('黑色羊毛毯', 459, '一米五', 'mf_throw', {t: 'cushion', c: '#2a2b2f'})],
+  // 文创（书和文具 → 书店那套样子）
+  '有你好物': [nt('厦门插画明信片', 39, '十二张', 'yn_post', 0, '#5a8ab0'), nt('鼓浪屿手账本', 49, '点阵内页', 'yn_note', 1, '#c8643c'), bk('厦门老街图册', 98, '手绘', 'yn_book', 0, '#2f4a6b'),
+    G('凤凰花帆布袋', 69, '加厚', 'yn_tote', {t: 'bag', k: 0, c: '#c8402a'}), nt('印章套装', 88, '六枚', 'yn_stamp', 2, '#3c6b4a'), G('城市冰箱贴', 29, '骑楼', 'yn_mag', {t: 'vase', k: 0, c: '#e8a84a'})],
+  // 潮玩（拆盲盒）
+  '奇物+': [G('盲盒 · 海岛动物系列', 59, '随机一只', 'qw_blind1', {t: 'toy'}), G('盲盒 · 骑楼小人', 69, '随机一款', 'qw_blind2', {t: 'toy'}), G('大号公仔（白鹭）', 399, '三十厘米', 'qw_big', {t: 'toy'}),
+    G('积木（钟楼）', 259, '六百片', 'qw_brick', {t: 'toy'}), G('徽章套装', 49, '五枚', 'qw_pin', {t: 'toy'}), G('展示盒', 89, '亚克力', 'qw_case', {t: 'vase', k: 3, c: '#dfe8ee'})],
   // ---------- 服装 ----------
   '银杏服饰': [top('银杏黄针织背心', 269, 'tank', '#d9a93a'), top('奶白法式衬衫', 329, 'shirt', '#f2ede2'), bot('碎花半身裙', 359, 'skirt', '#c97a6a'),
     bot('卡其阔腿裤', 389, 'pants', '#b89a6e'), top('浅杏 T 恤', 149, 'tee', '#efd2b8'), bot('高腰牛仔短裤', 229, 'shorts', '#5a7aa0')],
@@ -266,4 +331,4 @@ export {icon as goodsIcon};
 // 业态（mall_kit2.js 的 catOf）→ [act, 菜单标题, 图标]
 export const PJ_KIND = {cake: ['menu', '甜品烘焙 · 点单', '🍰'], dine: ['menu', '餐厅 · 点菜', '🍜'], flower: ['shop', '花艺', '💐'], book: ['shop', '书 · 文具', '📚'], market: ['shop', '超市', '🛒'], bbq: ['menu', '露营烧烤 · 点单', '🍢'],
   drink: ['menu', '饮品 · 点单', '🧋'], wear: ['shop', '服装', '👕'], bag: ['shop', '皮具鞋履', '👜'], jewel: ['shop', '珠宝腕表', '💍'],
-  beauty: ['shop', '美妆香水', '💄'], glasses: ['shop', '眼镜 · 验光配镜', '👓'], home: ['shop', '生活配饰', '🕯']};
+  beauty: ['shop', '美妆香水', '💄'], glasses: ['shop', '眼镜 · 验光配镜', '👓'], home: ['shop', '生活配饰', '🕯'], toy: ['shop', '潮玩 · 盲盒', '🧸']};

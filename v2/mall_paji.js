@@ -63,21 +63,21 @@ export const DEF = {
     'L3:BW': {key: 'books', big: 1, merge: ['BM']}, 'L3:WI0': {key: 'maolu', in: 1}, 'L3:EI0': {key: 'coco', in: 1}, 'L3:I2': {key: 'qinchao', in: 1}, 'L3:WI1': {key: 'dqxy'},
     'L4:BW': {key: 'cinema', big: 1, merge: ['BM', 'BN', 'BE']}, 'L4:WI0': {key: 'xlb', in: 1}, 'L4:EI0': {key: 'gml', in: 1}, 'L4:WI1': {key: 'xinye'},
   },
-  ready: ['watch', 'heytea', 'coach'], plus: 'mall_style_b1', theme: {key: 'paji', levels: [0, 1], main: '#7a1f38', deep: '#4b1424', cream: '#fbe7c6', gold: '#e2a84c', ceil: '#f3d9a8'},   // theme：走廊按 SM / 万象城样板（导览牌、长椅花箱、金柱、店招底板）
+  ready: ['watch', 'heytea', 'coach'], midDoor: ['COS'], tier: {nearMax: 5, other: 12}, plus: 'mall_style_b1', theme: {key: 'paji', levels: [0, 1, 2], main: '#7a1f38', deep: '#4b1424', cream: '#fbe7c6', gold: '#e2a84c', ceil: '#f3d9a8'},   // theme：走廊按 SM / 万象城样板（导览牌、长椅花箱、金柱、店招底板）
   style: {floor: '#f9e4bd', vein: '#fff4da', vein2: '#ebd0a2', joint: '#e3bf88', wall: '#f7e8c9', wall2: '#e9d0a4', ceil: '#fbebcc', gold: '#e0a94f', sign: '#5a1830', inlay: '#7a2a3e', inlayVein: '#a4505f', inlayJoint: '#d8a65a', fascia: '#5a1c30', lampRing: '#d99c46', lift: 1.14},
   styled: {'喜茶': 'tea', 'Coach': 'bag', '银杏服饰': 'wear',
     // L1 其余的店：t 业态、c 主色、c2 地毯色、b 后墙式样、m 中间摆法（mall_style.js）
-    '松风美妆': {t: 'beauty', c: '#2f6a5a', c2: '#1f4a40', b: 2, m: 0, en: 'PINE BEAUTY'}, '海风护肤': {t: 'beauty', c: '#2b6a8a', c2: '#254866', b: 0, m: 0, en: 'SEA BREEZE'},
+    '松风美妆': {t: 'beauty', c: '#2f6a5a', c2: '#1f4a40', b: 2, m: 0, en: 'PINE BEAUTY'}, '海风护肤': {t: 'beauty', c: '#2b6a8a', c2: '#254866', b: 0, m: 0, en: 'SEA BREEZE', nv: 1},
     '月影美妆': {t: 'beauty', c: '#8250b0', c2: '#b03a70', b: 1, m: 1, en: 'MOONLIGHT'}, '乌龙美妆': {t: 'beauty', c: '#8a5a22', c2: '#5a3a2a', b: 0, m: 2, en: 'OOLONG PARFUM'},
-    '蒲草护肤': {t: 'beauty', c: '#5d7a3a', c2: '#37522a', b: 2, m: 0, en: 'CATTAIL CARE'}, '星河生活馆': {t: 'home', c: '#223a6a', c2: '#2f7d73', b: 0, m: 1, en: 'GALAXY LIVING'},
+    '蒲草护肤': {t: 'beauty', c: '#5d7a3a', c2: '#37522a', b: 2, m: 0, en: 'CATTAIL CARE', nv: 1}, '星河生活馆': {t: 'home', c: '#223a6a', c2: '#2f7d73', b: 0, m: 1, en: 'GALAXY LIVING'},
     '方寸生活馆': {t: 'home', c: '#b4562e', c2: '#6a3a2a', b: 2, m: 2, en: 'SQUARE LIVING'}, '沙坡珠宝': {t: 'jewel', c: '#8a2440', c2: '#4a1a28', b: 1, m: 0, en: 'SHAPO JEWELRY', lift: .07},
     '腕表珠宝': {t: 'jewel', c: '#2a5a9a', c2: '#1f4578', b: 0, m: 0, en: 'WATCH & JEWEL', watch: 1}, '南风珠宝': {t: 'jewel', c: '#1f5a52', c2: '#123c36', b: 2, m: 1, en: 'SOUTH WIND'},
     '北辰视界': {t: 'glasses', c: '#2a3a7a', c2: '#1f2a55', b: 0, m: 0, en: 'POLARIS OPTIC'}, '渡口眼镜': {t: 'glasses', c: '#2f6a7a', c2: '#5a3a2a', b: 2, m: 2, en: 'FERRY OPTIC'},
     'Michael Kors': {t: 'bag', c: '#b8935a', c2: '#3a2a22', b: 1, m: 1, en: 'NEW YORK'}, '秋水包铺': {t: 'shoe', c: '#7a4a2a', c2: '#4a3020', b: 0, m: 0, en: 'AUTUMN SHOES'},
-    '书院包铺': {t: 'shoe', c: '#8a3a30', c2: '#5a2a22', b: 2, m: 0, en: 'ACADEMY SHOES'}, 'Tory Burch': {t: 'cloth', c: '#c8482a', c2: '#1f2a4a', b: 1, m: 0, en: 'NEW YORK'},
+    '书院包铺': {t: 'shoe', c: '#8a3a30', c2: '#5a2a22', b: 2, m: 0, en: 'ACADEMY SHOES', nv: 2}, 'Tory Burch': {t: 'cloth', c: '#c8482a', c2: '#1f2a4a', b: 1, m: 0, en: 'NEW YORK'},
     '石间衣橱': {t: 'cloth', c: '#2f78a8', c2: '#1f4a70', b: 2, m: 2, en: 'STONE MENSWEAR', men: 1}, '杨桃衣橱': {t: 'cloth', c: '#5f8a2e', c2: '#3f5e22', b: 0, m: 1, en: 'CARAMBOLA'},
     '鹿鸣衣舍': {t: 'cloth', c: '#2a4a3a', c2: '#6a4a2a', b: 2, m: 0, en: 'DEERSONG'}, 'Emporio Armani': {t: 'cloth', c: '#4a5890', c2: '#8a6a9a', b: 0, m: 2, en: 'MILANO'}},   // styled：按 SM / 万象城样板重做的店（mall_style.js）
-  openLv: ['L1', 'B1'],   // openLv：这些楼层的店全部开门（按楼层铺店）   // 店里做完、能走进去的店（mall_kit2.js 的 SHOP2）
+  openLv: ['L1', 'B1', 'L2'],   // openLv：这些楼层的店全部开门（按楼层铺店）   // 店里做完、能走进去的店（mall_kit2.js 的 SHOP2）
   fill: [   // 其余铺位按楼层轮流给的业态名
     ['烘焙', '甜品', '花店', '鲜果', '轻食', '香氛', '眼镜', '文具'],
     ['女装', '珠宝', '香水', '男装', '鞋履', '眼镜', '美妆', '配饰'],

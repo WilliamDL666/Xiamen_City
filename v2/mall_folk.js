@@ -113,7 +113,7 @@ export function* mallFolk(THREE, folk, parent, items, opt = {}) {   // 生成器
     a[j] = gx; a[j + 1] = HALF; a[j + 2] = style + .89; a[j + 3] = o.seedW;};
   let last = null, tPrev = 0, rebuilt = false;
   function rebuild(lx, ly, lz, k, see) {
-    const T = FOLK_TIER; st.near = st.mid = st.far = 0;
+    const T = {...FOLK_TIER, ...opt.tier}; st.near = st.mid = st.far = 0;
     for (const s of slots) s.n = 0;
     const near = [];
     for (const o of all) {if (o.path || o.queue) continue; const d = Math.hypot(o.x - lx, o.y + 1 - ly, o.z - lz), m = o.tier >= 0 ? 1 : 0;   // 已经在某档的多给 1 米，免得来回跳
@@ -132,7 +132,7 @@ export function* mallFolk(THREE, folk, parent, items, opt = {}) {   // 生成器
     const t0 = performance.now(); if (dt === undefined) dt = tPrev ? Math.min(.1, (t0 - tPrev) / 1000) : 0; tPrev = t0; time.value += dt;
     if (force || !last || last.k !== k || last.see !== see || (lx - last.x) ** 2 + (ly - last.y) ** 2 + (lz - last.z) ** 2 > .25) {last = {x: lx, y: ly, z: lz, k, see}; rebuild(lx, ly, lz, k, see);}
     for (const s of slots) s.n = s.nStand;
-    const T = FOLK_TIER; let nearN = st.nearStand || 0; st.walking = 0; const dn = [0, 0, 0];
+    const T = {...FOLK_TIER, ...opt.tier}; let nearN = st.nearStand || 0; st.walking = 0; const dn = [0, 0, 0];
     for (const o of dyn) {
       if (o.hidden) {move(o, dt); o.tier = -1; continue;}
       const d = Math.hypot(o.x - lx, o.y + 1 - ly, o.z - lz), m = o.tier >= 0 ? 1 : 0; let t = -1;

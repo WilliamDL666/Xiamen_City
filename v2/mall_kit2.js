@@ -71,6 +71,7 @@ const shadeC = (h, k) => {const n = parseInt(h.slice(1), 16), f = x => Math.max(
 
 // ================= 橱窗里的东西（台面上，u 是中心，y 台面高） =================
 const ITEM = {
+  ball(V, u, y, v, r, S = {}) {const c = S.c || '#e8762a'; V.ball(u, y + .16, v, .16, c); for (const a of [0, Math.PI / 2]) V.torus(u, y + .16, v, .158, .008, '#2a2b2f', a, 0); V.torus(u, y + .16, v, .158, .008, '#2a2b2f', 0, Math.PI / 2);},
   // 包：托特、翻盖链条包、水桶包、手拿包、双肩包、相机包（-v 朝外）
   bag(V, u, y, v, r, S = {}) {const c = S.c || pick(r, ['#7a4a2a', '#2a2b2f', '#c9a37a', '#8a2f3a', '#e8dcc8', '#3d4a5a', '#5a6b4a', '#d9b8a0']), k = S.k ?? Math.floor(r() * 6), G = '#d8b26a';
     if (k === 0) {V.cyl(u, y, v, .2, .3, c, 4, .23); for (const s of [-1, 1]) V.torus(u + s * .09, y + .3, v, .07, .012, c);}
@@ -426,12 +427,43 @@ const SIG = {
   ea: {floor: '#3a3a3c', fl2: '#2a2a2c', wall: '#8e8e8a', shelf: '#1d1d1f', trim: '#1d1d1f', counter: '#1d1d1f', glow: '#f0f0f0', fp: 1, lay: 0},   // 清水混凝土灰 + 黑钢
 };
 export const SIG_OF = {'Michael Kors': 'mk', 'Tory Burch': 'tb', 'Emporio Armani': 'ea'};
+// 服装店分主题（12-23）：女装、男装、运动、童装、设计师，各三套配色 + 自己的一套陈设（陈设只放在地面、墙上高处、吊顶，不占通道）
+const WT = {
+  '女装': [{floor: '#e8d8cc', fl2: '#d2bcae', wall: '#f6e6e4', shelf: '#f4ece6', trim: '#c9909a', counter: '#f4ece6', glow: '#fff1ea'}, {floor: '#c9a77e', fl2: '#a88660', wall: '#f3ede0', shelf: '#e8dcc8', trim: '#c9a35a', counter: '#f4efe6', glow: '#fff3dc'}, {floor: '#e6e2ea', fl2: '#cac4d2', wall: '#e8e0f0', shelf: '#f2eff6', trim: '#9a80b0', counter: '#f2eff6', glow: '#f6f0ff'}],
+  '男装': [{floor: '#6a5040', fl2: '#54402f', wall: '#3a4152', shelf: '#4a3424', trim: '#c9a35a', counter: '#2a2b2f', glow: '#ffe8c4'}, {floor: '#3e4044', fl2: '#303236', wall: '#d8d4cc', shelf: '#2a2b2f', trim: '#8a6a48', counter: '#2a2b2f', glow: '#fff1d6'}, {floor: '#8a6a4a', fl2: '#6e5238', wall: '#40503e', shelf: '#3a2a1e', trim: '#d8b26a', counter: '#3a2a1e', glow: '#ffeccc'}],
+  '运动': [{floor: '#4a4e56', fl2: '#3a3d44', wall: '#eef0f2', shelf: '#2a2b2f', trim: '#e8743a', counter: '#2a2b2f', glow: '#f4f8ff'}, {floor: '#c98d5e', fl2: '#a8744a', wall: '#26304a', shelf: '#f4f4f0', trim: '#b8e04a', counter: '#f4f4f0', glow: '#f4f8ff'}, {floor: '#d8dce0', fl2: '#c0c4c8', wall: '#eaf2f6', shelf: '#4a6a8a', trim: '#2a9ac8', counter: '#2a2b2f', glow: '#f0f8ff'}],
+  '童装': [{floor: '#f4ecd8', fl2: '#e8dcc0', wall: '#cdebf2', shelf: '#ffffff', trim: '#f0806a', counter: '#f6d06a', glow: '#fff6e6'}, {floor: '#e8f0dc', fl2: '#d4e0c4', wall: '#fde0d0', shelf: '#ffffff', trim: '#5ab0a0', counter: '#9fd8c0', glow: '#fff6e6'}, {floor: '#f2e4ee', fl2: '#e2ccdc', wall: '#fff2b8', shelf: '#ffffff', trim: '#8a80d0', counter: '#c8b8ee', glow: '#fff6e6'}],
+  '设计师': [{floor: '#b8b4ac', fl2: '#a09c94', wall: '#d6d2ca', shelf: '#1d1d1f', trim: '#1d1d1f', counter: '#1d1d1f', glow: '#f4f2ec'}, {floor: '#2e2c2a', fl2: '#201f1d', wall: '#b0aca4', shelf: '#8a6a48', trim: '#b5482d', counter: '#8a6a48', glow: '#fff0d8'}, {floor: '#e4e2dc', fl2: '#cfccc4', wall: '#f0eee8', shelf: '#6a6e6a', trim: '#2f5a48', counter: '#2f5a48', glow: '#f8f8f2'}],
+};
+const TOY_PAL = [{floor: '#2a2438', fl2: '#40365a', wall: '#4a3a6a', shelf: '#f4f0fa', trim: '#ffd23a', counter: '#f4f0fa', glow: '#fff0c8'}, {floor: '#f2eef6', fl2: '#ded6ea', wall: '#e8dcf4', shelf: '#ffffff', trim: '#e86aa0', counter: '#8a6ab0', glow: '#fff2fa'}, {floor: '#dce8f0', fl2: '#c4d6e2', wall: '#c8e4f4', shelf: '#ffffff', trim: '#2a78c8', counter: '#2a78c8', glow: '#f0f8ff'}];
+function themeDeco(V, o, Q, kind) {const {hw, D, Hc, r} = o, side = (fn) => {for (const s of [-1, 1]) fn(s, s * (hw - .13));}, y0 = Math.min(2.55, Hc - 1.4), v1 = D - 1.1, n = Math.max(2, Math.floor((v1 - 1.8) / 1.5)), at = i => 1.8 + (i + .5) * (v1 - 1.8) / n;
+  const hang = (u, v, drop) => V.cyl(u, Hc - drop, v, .006, drop, '#8a8e92', 3);
+  if (kind === '女装') {V.cyl(0, .036, D * .4, Math.min(1.3, hw * .55), .006, Q.trim, 28); V.cyl(0, .037, D * .4, Math.min(1.3, hw * .55) - .14, .006, Q.wall, 28);
+    side((s, u) => {for (let i = 0; i < n; i++) {const v = at(i); V.box(u, y0 - .1, v, .03, .5, .5, Q.shelf); V.cylR(u - s * .012, y0 + .4, v, .25, .03, Q.shelf, 0, Math.PI / 2, 0, 16); V.box(u - s * .02, y0 - .05, v, .006, .44, .4, '#dfeaf0'); V.cylR(u - s * .022, y0 + .39, v, .2, .006, '#dfeaf0', 0, Math.PI / 2, 0, 16);}});
+    for (const [u, v] of [[-hw * .35, D * .3], [hw * .35, D * .55]]) {hang(u, v, .9); V.torus(u, Hc - .95, v, .28, .012, Q.trim, Math.PI / 2); V.ball(u, Hc - 1.0, v, .13, Q.glow, 1);}}
+  else if (kind === '男装') {V.box(0, .036, D * .45, Math.min(hw * 1.3, 3.6), .006, D * .42, '#26304a'); V.box(0, .037, D * .45, Math.min(hw * 1.3, 3.6) - .22, .006, D * .42 - .22, '#323a56');
+    side((s, u) => {for (let v = 1.9; v < v1; v += .22) V.box(u, y0 - .15, v, .025, Math.min(1.1, Hc - y0 - .15), .08, Q.shelf); for (let i = 0; i < n; i++) {const v = at(i); V.box(u - s * .03, y0, v, .02, .62, .46, Q.trim); V.box(u - s * .045, y0 + .03, v, .008, .56, .4, '#efe9df'); V.box(u - s * .052, y0 + .08, v, .004, .3, .26, '#3a3d46'); V.ball(u - s * .056, y0 + .45, v, .055, '#3a3d46', 1);}});
+    for (const v of [D * .3, D * .62]) {hang(-.5, v, .7); hang(.5, v, .7); V.box(0, Hc - .76, v, 1.3, .06, .14, '#1d1d1f'); V.glowH(-.6, .6, v - .05, v + .05, Hc - .77, '#ffd9a0');}}
+  else if (kind === '运动') {for (const u of [-.55, .55]) {V.box(u, .036, D * .5, .5, .006, D - 1.2, '#b8483a'); for (const e of [-.26, .26]) V.box(u + e, .037, D * .5, .03, .006, D - 1.2, '#f4f4f0');}
+    side((s, u) => {for (let i = 0; i < n; i++) {const v = at(i); for (let j = 0; j < 3; j++) {V.boxR(u - s * .01 * j, y0 + .18, v - .16 + j * .18, .02, .62, .08, j === 1 ? '#f4f4f0' : Q.trim, 0, .5, 0);}}});
+    {const s = -1, u = s * (hw - .2); V.box(u, y0 - .05, D * .4, .04, .7, 1.0, '#f8f8f4'); V.box(u + .03, y0 + .08, D * .4, .01, .28, .36, '#c8402a'); V.torus(u + .24, y0 + .1, D * .4, .2, .018, '#e8603a', Math.PI / 2);}
+    for (const [u, v, c] of [[-hw * .4, D * .35, '#e8743a'], [hw * .4, D * .5, '#f4f4f0'], [0, D * .66, '#b8e04a']]) {hang(u, v, .7); V.ball(u, Hc - .84, v, .15, c, 1); V.torus(u, Hc - .84, v, .152, .006, '#2a2b2f', Math.PI / 2);}}
+  else if (kind === '童装') {const DOT = ['#f0806a', '#f6c23a', '#5ab0a0', '#6aa8e8', '#c890e0']; for (let i = 0; i < 6; i++) V.cyl((i % 2 ? .28 : -.28), .036 + i * .0004, 1.5 + i * .5, .24, .006, DOT[i % 5], 18);
+    side((s, u) => {for (let i = 0; i < n * 2; i++) V.cylR(u, y0 + .1 + (i % 3) * .24, 1.9 + i * (v1 - 2) / (n * 2), .1 + (i % 2) * .07, .02, DOT[(i + (s > 0 ? 2 : 0)) % 5], 0, Math.PI / 2, 0, 16);});
+    for (const [u, v] of [[-hw * .45, D * .3], [hw * .45, D * .45], [0, D * .66]]) {for (let j = 0; j < 3; j++) {const du = (j - 1) * .16, c = DOT[(j + Math.round(v)) % 5]; V.ball(u + du, Hc - .62 - (j === 1 ? -.12 : .05), v, .15, c, 1.2); V.cyl(u + du * .5, Hc - 1.3, v, .003, .55, '#8a8e92', 3);}}
+    for (let i = 0; i < 4; i++) V.torus(hw * .5, y0 + .55, D - .2, .34 + i * .08, .035, DOT[i], 0);}
+  else if (kind === '设计师') {V.box(0, .036, D * .5, .12, .006, D - 1.2, '#1d1d1f');
+    side((s, u) => {for (let v = 1.8, i = 0; v < v1; v += .9, i++) V.box(u, .05, v, .012, Hc - .35, .018, Q.fl2);});
+    for (let i = 0; i < 7; i++) {const u = -hw + .5 + i * (hw * 2 - 1) / 6; if (Math.abs(u) < .7) continue; const len = .9 + (i % 3) * .35; V.box(u, Hc - .15 - len, D - .7 - (i % 2) * .15, .24, len, .012, i % 2 ? '#1d1d1f' : '#efe9df');}
+    hang(0, D * .45, .55); V.torus(0, Hc - 1.05, D * .45, .5, .025, Q.trim, 1.15); V.torus(0, Hc - 1.05, D * .45, .36, .02, '#d8d4cc', -.7);}
+  else if (kind === '潮玩') {const C = ['#8a6ab0', '#e87a8a', '#5a9ad8', '#f6c23a']; side((s, u) => {for (let i = 0; i < n * 3; i++) {const v = 1.85 + i * (v1 - 2) / (n * 3), j = (i + (s > 0 ? 1 : 0)) % 4; V.box(u - s * .06, y0 + (i % 2) * .34, v, .18, .28, .28, C[j]); V.box(u - s * .16, y0 + (i % 2) * .34 + .1, v, .006, .1, .1, '#ffffff');}});
+    for (const [u, v] of [[-hw * .4, D * .35], [hw * .4, D * .55]]) {hang(u, v, .6); V.ball(u, Hc - .88, v, .28, '#f4f0fa', 1); V.ball(u, Hc - .58, v, .17, '#f4f0fa', 1); for (const e of [-1, 1]) {V.ball(u + e * .13, Hc - .45, v, .07, '#f4f0fa', 1); V.ball(u + e * .08, Hc - .56, v - .15, .025, '#2a2b2f', 1);}}}}
 export const SHOP2 = {
   // 通用：按业态摆店（服装、皮具、美妆、珠宝、眼镜、生活馆）。o.look = {lay 布局 0~2, pal 配色 0~2}（mall_core.js 排，同业态相邻不重样）；
   // o.goods = 这家店菜单上的商品（mall_menus.js），店里摆的就是它们（款式、颜色对得上）。o.room / o.mirror 回传试衣间、镜子的位置给 mall_play.js
   *gen(o) {const {V, hw, D, Hc, r} = o, cat = o.cat, F = () => V.frame(Object.assign({y0: o.y0}, o.w)); F();
     const ISL = Math.max(o.hw * .4, 1.75);   // 中岛两张台子之间至少留 1.3 米给门进来（窄店原来两张台子连成一排把门堵了）
-    const sig = o.look && o.look.sig, lay = o.look ? o.look.lay : 0, Q = sig ? SIG[sig] : (PAL3[cat] || PAL3.home)[o.look ? o.look.pal : 0], isW = cat === 'wear';
+    const sig = o.look && o.look.sig, lay = o.look ? o.look.lay : 0, pl = o.look ? o.look.pal : 0, isW = cat === 'wear', TK = sig ? null : isW && WT[o.type] ? o.type : cat === 'toy' ? '潮玩' : null, Q = sig ? SIG[sig] : TK === '潮玩' ? TOY_PAL[pl] : TK ? WT[TK][pl] : (PAL3[cat] || PAL3.home)[pl], MS = o.type === '童装' ? .68 : 1;
     const GM = (o.goods || []).map(g => g.m).filter(m => m && ITEM[m.t]), its = ITEMS_OF[cat] || ['vase'], md = (i, n) => ((Math.floor(i) % n) + n) % n;
     const gar = GM.filter(m => m.t === 'garment'), gm = i => gar.length ? gar[md(i, gar.length)] : {t: 'garment', k: 'shirt', c: '#d9c4a8'};
     const sm = GM.filter(m => m.t !== 'garment'), it = i => sm.length ? ((V2, u, y, v, rr) => {const m = sm[md(i, sm.length)]; ITEM[m.t](V2, u, y, v, rr, m);}) : ITEM[its[md(i, its.length)]];
@@ -457,7 +489,7 @@ export const SHOP2 = {
     if (lay === 0) {
       if (isW) {for (const s of [-1, 1]) {const cu = s * (bw / 4 + .3), rl = bw / 2 - .8; if (rl < .5) continue; V.cylR(cu, 1.75, BV, .015, rl, Q.trim, 0, Math.PI / 2, 0, 6); for (const e of [-1, 1]) V.box(cu + e * rl / 2, .02, BV, .03, 1.75, .03, Q.trim);
           for (let x = -rl / 2 + .12, i = 0; x < rl / 2 - .05; x += .16, i++) {if (i && i % 18 === 0) {yield; F();} hang(cu + x, 1.78, BV, i + (s > 0 ? 3 : 0), true);}}
-        V.glowV(-.5, .5, .5, 2.6, D - .2, Q.glow); V.pivot([0, .02, D - .7, 1]); ITEM.mann(V, 0, .02, D - .7, r); V.pivot(null); o.blk(0, BV, bw, .8);}
+        V.glowV(-.5, .5, .5, 2.6, D - .2, Q.glow); V.pivot([0, .02, D - .7, MS]); ITEM.mann(V, 0, .02, D - .7, r); V.pivot(null); o.blk(0, BV, bw, .8);}
       else if (cat === 'jewel') {const cw = 1.2; for (let u = -hw + .9, ni = 0; u <= hw - .9; u += cw + .15, ni++) {if (ni) {yield; F();} V.box(u, 0, D - .25, cw + .15, .9, .4, Q.shelf);
           for (let k = 0; k < 3; k++) {const y = 1.05 + k * .6; V.glowV(u - cw / 2, u + cw / 2, y, y + .52, D - .1, Q.glow); V.box(u, y - .03, D - .25, cw, .03, .36, Q.trim); put(ni * 3 + k, u, y, D - .3, 1);}
           for (const s of [-1, 1]) V.box(u + s * (cw / 2 + .04), .9, D - .25, .07, 1.9, .4, Q.shelf);}
@@ -514,7 +546,7 @@ export const SHOP2 = {
       V.box(0, 0, vm, tw, th, L2, cat === 'jewel' ? Q.counter : Q.shelf); V.box(0, th, vm, tw + .06, .03, L2 + .06, Q.trim); if (cat === 'jewel') V.glowH(-tw / 2 + .05, tw / 2 - .05, v0 + .1, v1 - .1, th - .02, Q.glow);
       for (let v = v0 + .35, i = 0; v < v1 - .2; v += isW ? .6 : .45, i++) {if (isW) fold(-.22 + (i % 2) * .44, th + .03, v, gm(i).c); else put(i, (i % 2 ? .2 : -.2), th + .03, v);}
       if (cat === 'jewel' || cat === 'beauty') for (const s of [-1, 1]) for (let v = v0 + .5; v < v1; v += 1.3) V.cyl(s * (tw / 2 + .45), 0, v, .18, .5, Q.trim, 12);
-      if (isW) for (const s of [-1, 1]) {V.pivot([s * 1.0, 0, v0 - .4, 1]); ITEM.mann(V, s * 1.0, 0, v0 - .4, r); V.pivot(null); o.blk(s * 1.0, v0 - .4, .5, .5);}
+      if (isW) for (const s of [-1, 1]) {V.pivot([s * 1.0, 0, v0 - .4, MS]); ITEM.mann(V, s * 1.0, 0, v0 - .4, r); V.pivot(null); o.blk(s * 1.0, v0 - .4, .5, .5);}
       o.blk(0, vm, tw + .2, L2 + .2);}
     else if (lay === 2 && hw > 1.8) {   // 圆台：服装是圆形挂衣架，别的业态高低几个圆展台
       const spots = hw > 3.5 ? [[-hw * .42, tv], [hw * .42, tv]] : [[0, tv]]; if (D > 8 && hw > 2.5) spots.push([0, D * .72]);
@@ -527,7 +559,7 @@ export const SHOP2 = {
         yield; F();}}
     else if (isW) {for (const u of [-ISL, ISL]) if (Math.abs(u) > .8 && ISL + .85 < hw) {V.box(u, 0, tv, 1.5, .78, .8, Q.shelf); V.box(u, .78, tv, 1.54, .03, .84, '#efe6d8');
         for (let i = 0; i < 4; i++) fold(u - .54 + i * .36, .81, tv, gm(i + (u > 0 ? 2 : 0)).c); o.blk(u, tv, 1.6, .9);}
-      for (const s of [-1, 1]) {const u = s * (hw - .8); if (hw > 2.5) {V.pivot([u, 0, 1.4, 1]); ITEM.mann(V, u, 0, 1.4, r); V.pivot(null); o.blk(u, 1.4, .5, .5);}}}
+      for (const s of [-1, 1]) {const u = s * (hw - .8); if (hw > 2.5) {V.pivot([u, 0, 1.4, MS]); ITEM.mann(V, u, 0, 1.4, r); V.pivot(null); o.blk(u, 1.4, .5, .5);}}}
     else if (cat === 'beauty') {for (const u of [-ISL, ISL]) if (Math.abs(u) > .8 && ISL + .85 < hw) {V.box(u, 0, tv, 1.6, .9, .9, Q.counter); V.box(u, .9, tv, 1.64, .03, .94, Q.trim); V.glowV(u - .7, u + .7, .2, .85, tv - .46, Q.glow);
         for (let i = 0; i < 5; i++) put(i + (u > 0 ? 2 : 0), u - .6 + i * .3, .93, tv, 1.2);
         for (const s of [-1, 1]) {V.box(u + s * .5, .93, tv + .2, .3, .4, .02, '#e8eef0'); V.cyl(u + s * .5, 0, tv - .75, .17, .62, Q.trim, 12);} o.blk(u, tv, 1.7, 1.0);}}
@@ -555,6 +587,7 @@ export const SHOP2 = {
     if (sig === 'ea' && hw > 2.4 && D > 5) {const v0 = 1.9, v1 = D - 1.6; V.box(0, 0, (v0 + v1) / 2, .9, .18, v1 - v0, '#1d1d1f'); V.glowH(-.42, .42, v0 + .1, v1 - .1, .185, '#3a3a3c');
       for (let i = 0; i < 3; i++) {const v = v0 + .6 + i * (v1 - v0 - 1.2) / 2; V.pivot([0, .18, v, 1]); ITEM.mann(V, 0, .18, v, r); V.pivot(null);} o.blk(0, (v0 + v1) / 2, 1.0, v1 - v0);}
     yield; F();
+    if (TK) {themeDeco(V, o, Q, TK); yield; F();}
     // ---- 收银台 + 招牌字 + 绿植 ----
     const cu = lay === 1 ? -hw + 1.1 : hw - 1.1; V.box(cu, 0, 1.1, 1.2, 1.0, .5, Q.counter); V.box(cu, 1.0, 1.1, 1.24, .03, .54, Q.trim); V.box(cu - .3, 1.03, 1.1, .26, .16, .2, '#2a2b2f');
     if (hw > 2.4) o.plant(-Math.sign(cu) * (hw - .5), 1.0);

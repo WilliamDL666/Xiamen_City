@@ -172,12 +172,13 @@ export function layout(D, opt = {}) {
       const at = t => {let acc = 0; for (let i = 0; i < o.fronts.length; i++) {if (acc + fl[i] >= t) {const [a, b] = o.fronts[i], u = (t - acc) / fl[i]; return {x: a[0] + u * (b[0] - a[0]), z: a[1] + u * (b[1] - a[1]), seg: i};} acc += fl[i];} return null;};
       if (tot > 1.5 && !SVC(o)) {const w = o.big ? 4 : tot < 6 ? 1.8 : 2.4; for (const t of o.big && tot > 16 ? [tot * .3, tot * .7] : [tot / 2]) {const d = at(t); if (d) o.doors.push({...d, w});}}
       if (SVC(o) && tot > 1.5) {const d = at(tot / 2); if (d) o.doors.push({...d, w: o.kind === 'stair' ? Math.min(tot - .6, 1.6) : Math.min(tot - .6, 6.2)});}
+      if (D.midDoor && D.midDoor.includes(o.name) && o.doors.length) {const {w} = shopFrame(o); o.doors = [{...o.doors[0], x: w.mx, z: w.mz}];}   // 门头线段不按顺序连着的铺位：门开在正中
       const c = o.parts[0].poly.reduce((s, q) => [s[0] + q[0], s[1] + q[1]], [0, 0]); o.c = [c[0] / o.parts[0].poly.length, c[1] / o.parts[0].poly.length];}
     L.levels.push(lv);
   }
   // 通用店内的样子（mall_kit2.js 的 gen）：同层同业态的店按绕中庭的角度排，第 i 家用布局 i%3、配色 (i+i/3)%3，挨着的两家布局、配色都不一样；三家招牌店单独一套
   for (const lv of L.levels) {const ps = lv.plots.filter(o => o.c && !SVC(o)); if (!ps.length) continue; const cx = ps.reduce((s, o) => s + o.c[0], 0) / ps.length, cz = ps.reduce((s, o) => s + o.c[1], 0) / ps.length, by = {};
-    for (const o of ps) (by[o.cat] = by[o.cat] || []).push(o);
+    for (const o of ps) {const g = o.cat === 'wear' ? 'wear:' + o.type : o.cat; (by[g] = by[g] || []).push(o);}   // 服装按女装、男装……分开排，同类几家布局、配色各不同
     for (const k in by) {const arr = by[k].sort((a, b) => Math.atan2(a.c[1] - cz, a.c[0] - cx) - Math.atan2(b.c[1] - cz, b.c[0] - cx)); let prev = -1, last = -1, n = 0; const used = [0, 0, 0];
       for (const o of arr) if (SIG_OF[o.name]) used[SIG_LAY[SIG_OF[o.name]]]++;   // 招牌店占的布局先记上，普通店尽量用别的
       arr.forEach((o, i) => {const sg = SIG_OF[o.name]; if (sg) {o.look = {sig: sg, lay: SIG_LAY[sg], pal: 0}; prev = SIG_LAY[sg]; return;}
@@ -589,6 +590,7 @@ function* build(ctx, M) {
   let blkLog = null;   // 分层搭的店：记下这家店新标的挡人格，拆的时候还原
   const blkUV = (k, u, v, wu, dv, m = .25, VV = V) => {const c = [[u - wu / 2 - m, v - dv / 2 - m], [u + wu / 2 + m, v - dv / 2 - m], [u + wu / 2 + m, v + dv / 2 + m], [u - wu / 2 - m, v + dv / 2 + m]]; markBlk(k, c.map(([a, b]) => {const p = VV.W(a, 0, b); return [p[0], p[2]];}));};
   // 做完的店：门头中点为原点，u 沿门头、v 往店里；hw、深度按铺位实际形状收（弧形门头、斜隔墙）
+  const STAFF_CHEST = 1.0, STAFF_SHOW = .12;   // 店员胸口离脚多高（toyfolk 量的）、胸口要高出台面多少
   const fitOut = function* (o, fn, y, Hc, k, V, sink) {
     const {w, hw, Dd, nx, nz} = shopFrame(o); let ent = null;
     V.frame(Object.assign({y0: y}, w));
@@ -598,7 +600,7 @@ function* build(ctx, M) {
       neon: (text, u, yy, v, ww) => {const p = V.W(u, yy, v - .03), r = sign.put(text, ''); sink(r.m, cardG(p[0], p[1], p[2], nx, nz, ww, ww * 96 / 512, r));},
       menu: (i, u, yy, v, ww, hh) => {const p = V.W(u, yy, v); sink(PA.m, cardG(p[0], p[1], p[2], nx, nz, ww, hh, PA.uv(4 + ((i + 1) % 3))));},
       plant: (u, v) => {V.cyl(u, 0, v, .32, .6, '#2a2b2f', 14); V.cyl(u, .6, v, .3, .02, '#4a3c30', 14); for (let i = 0; i < 6; i++) V.cone(u + (rnd() - .5) * .3, .6, v + (rnd() - .5) * .3, .22, 1.1 + rnd() * .7, ['#3f7a3a', '#5a9a48', '#2f6a3a'][i % 3], 6); blkUV(k, u, v, .7, .7, .25, V);}};
-    const sv = D.styled && D.styled[o.name], st = M.STYLES && sv && M.STYLES[!sv.t ? sv : /^(beauty|home|jewel|glasses|bag|shoe)$/.test(sv.t) ? 'shop' : sv.t]; if (sv && sv.t) O.cfg = sv; if (st) O.D = Dd - .14; /* 有几家背后的商场墙向店内凸出约 17 厘米，后墙往前收 */ const S = st ? yield* st(O, T) : null;   // 样板店：整套换成 mall_style.js（站位、挡人、试衣间一样回传）
+    const sv = D.styled && D.styled[o.name], st = M.STYLES && sv && M.STYLES[!sv.t ? sv : /^(beauty|home|jewel|glasses|bag|shoe|acc)$/.test(sv.t) ? 'shop' : sv.t]; if (sv && sv.t) O.cfg = sv; if (st) O.D = Dd - .14; /* 有几家背后的商场墙向店内凸出约 17 厘米，后墙往前收 */ const S = st ? yield* st(O, T) : null;   // 样板店：整套换成 mall_style.js（站位、挡人、试衣间一样回传）
     // 记下店里画的台面（落地、高 0.7～1.3 米的盒子，在店的坐标框里），画完给店员垫站台
     const ctr = [], box0 = V.box, fr0 = V.frame; let inShop = true;
     V.frame = f => {inShop = !!f && Math.abs(f.mx - w.mx) < 1e-6 && Math.abs(f.mz - w.mz) < 1e-6 && Math.abs(f.tx - w.tx) < 1e-6 && Math.abs(f.tz - w.tz) < 1e-6; return fr0(f);};
@@ -1080,7 +1082,7 @@ function* build(ctx, M) {
         yield;}}
     const before = new Set(root.children);
     // 生图建模 12-23：按所在层、离镜头远近分档（mall_folk.js），不再用 toyfolk 一批跨几层的 crowd
-    try {B.crowd = yield* mallFolk(T, makeFolk(T), root, items.map((o, i) => {const v = (i * 5 + 3) % 8; return {...o, s: 1, v: D.theme && o.staff && v === 6 ? 1 : v};})   /* 6 号是小孩（looks.js），不当店员 */, {queues, extra: 480});} catch (e) {console.warn('商场的人', e);}
+    try {B.crowd = yield* mallFolk(T, makeFolk(T), root, items.map((o, i) => {const v = (i * 5 + 3) % 8; return {...o, s: 1, v: D.theme && o.staff && v === 6 ? 1 : v};})   /* 6 号是小孩（looks.js），不当店员 */, {queues, extra: 480, tier: D.tier});} catch (e) {console.warn('商场的人', e);}
     B.folk = root.children.filter(c => !before.has(c)); M.people = items.length; yield;}
   // ================= 扶梯 =================
   const stepM = M_.step;
