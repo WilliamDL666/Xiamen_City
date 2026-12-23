@@ -27,6 +27,11 @@ export function makeLifts(ctx, o) {
   // ---- 每部梯：轿厢框架（门线中点、沿门线 t、往里 i）----
   const cars = [], STAT = new Map(), put = (m, g) => {(STAT.get(m) || STAT.set(m, []).get(m)).push(g.index ? g.toNonIndexed() : g);};
   const up = new T.Vector3(0, 1, 0);
+  // 楼层显示屏：所有电梯合用一张图集（每部一格 128 × 64，4 格一行），厅门上的合成一块、轿厢里的合成一块（跟着轿厢上下），一共两次绘制（地编 12-23，原来每部梯两次）
+  const NC = o.halls.reduce((n, h) => n + h.cars.length, 0), AC = Math.min(4, NC), AR = Math.ceil(NC / AC), pot2 = n => 2 ** Math.ceil(Math.log2(n)), AW = pot2(AC) * 128, AH = pot2(AR) * 64;
+  const [dcv, dg] = ctx.cv(AW, AH), dtex = ctx.ctex(dcv, false), dispM = MS({map: dtex, emissive: '#ffffff', emissiveMap: dtex, emissiveIntensity: 1.1, color: '#000000'}, 0), CARD = [];
+  dg.fillStyle = '#05070a'; dg.fillRect(0, 0, AW, AH);
+  const cellUV = (g, k) => {const u = g.attributes.uv, x = k % AC * 128, y = (k / AC | 0) * 64; for (let i = 0; i < u.count; i++) u.setXY(i, (x + u.getX(i) * 128) / AW, 1 - (y + (1 - u.getY(i)) * 64) / AH); return g;};
   for (const h of o.halls) {const t = new T.Vector3(h.tx, 0, h.tz), i = new T.Vector3(-h.nx, 0, -h.nz); if (new T.Vector3().crossVectors(t, up).dot(i) < 0) t.negate();   // 右手系
     const HB = new T.Matrix4().makeBasis(t, up, i).setPosition(h.x, 0, h.z), hall = {h, t, i, M: HB, cars: []};
     // 电梯厅墙（每层）：门洞之外的墙面 + 门套 + 显示屏 + 召唤按钮
@@ -41,9 +46,9 @@ export function makeLifts(ctx, o) {
     for (const off of h.cars) {const C = {hall, off, y: LV[o.start ?? 1].y, cur: o.start ?? 1, tgt: -1, v: 0, door: 0, st: 'idle', tm: 0, name: ''};
       const CM = new T.Matrix4().makeTranslation(off, 0, 0).premultiply(HB); C.M = CM;
       const F = new T.Group(); F.matrixAutoUpdate = false; F.matrix.copy(CM); root.add(F); C.F = F;
-      // 显示屏（每部梯一张图，所有层的厅门上、轿厢里共用）
-      const [cv, g2] = ctx.cv(128, 64), tex = ctx.ctex(cv, false); C.cv = cv; C.g = g2; C.tex = tex; C.dispM = MS({map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 1.1, color: '#000000'}, 0);
-      for (const L of LV) {const g = new T.PlaneGeometry(.5, .22); g.rotateY(Math.PI); g.translate(0, L.y + DH + .33, -.04); g.applyMatrix4(CM); put(C.dispM, g);}
+      // 显示屏（所有层的厅门上、轿厢里共用这部梯的那一格）
+      C.k = cars.length;
+      for (const L of LV) {const g = new T.PlaneGeometry(.5, .22); g.rotateY(Math.PI); g.translate(0, L.y + DH + .33, -.04); g.applyMatrix4(CM); put(dispM, cellUV(g, C.k));}
       // 厅门：每层两扇
       C.ld = LV.map(L => [-1, 1].map(s => {const m = new T.Mesh(new T.BoxGeometry(DW / 2 + .01, DH, .04), doorM); m.position.set(s * DW / 4, L.y + DH / 2, .06); F.add(m); return m;}));
       // 轿厢
@@ -54,19 +59,22 @@ export function makeLifts(ctx, o) {
       for (const s of [-1, 1]) cb(carM, s * (DW / 2 + (W - DW) / 4), 0, B0 + .02, (W - DW) / 2, H, .04); cb(carM, 0, DH, B0 + .02, DW, H - DH, .04);   // 轿厢前壁
       cb(railM, 0, .9, B0 + D - .06, W - .4, .05, .06);                                                                                                 // 扶手
       cb(darkM, W / 2 - .04, 1.0, B0 + .45, .02, .5, .22); for (let k = 0; k < LV.length; k++) cb(btnM, W / 2 - .06, 1.06 + k * .1, B0 + .45, .02, .06, .06);   // 楼层按钮板
-      {const m = new T.Mesh(new T.PlaneGeometry(.36, .16), C.dispM); m.position.set(0, DH + .15, B0 + .05); car.add(m);}             // 门内显示屏
+      {const g = new T.PlaneGeometry(.36, .16); g.translate(0, DH + .15, B0 + .05); g.applyMatrix4(CM); CARD.push(cellUV(g, C.k).toNonIndexed());}             // 门内显示屏（下面合成一块）
       C.cd = [-1, 1].map(s => cb(doorM, s * DW / 4, 0, .1, DW / 2 + .01, DH, .03));
       hall.cars.push(C); cars.push(C);}
   }
   for (const [m, arr] of STAT) {const g = mergeGeo(T, arr); g.applyMatrix4(new T.Matrix4()); root.add(new T.Mesh(g, m));}
+  const cardM = CARD.length ? new T.Mesh(mergeGeo(T, CARD), dispM) : null, cardY = cardM && cars.map(C => Array.from({length: 6}, (_, i) => cardM.geometry.attributes.position.getY(C.k * 6 + i)));
+  if (cardM) {cardM.name = '电梯轿厢显示屏'; cardM.frustumCulled = false; cardM.geometry.attributes.position.setUsage(T.DynamicDrawUsage); const b = cardM.geometry.boundingSphere, lo = Math.min(...LV.map(L => L.y)), hi = Math.max(...LV.map(L => L.y)); b.center.y += (lo + hi) / 2; b.radius += (hi - lo) / 2 + .1; root.add(cardM);}
+  const cardAt = C => {if (C.dy === C.y) return; C.dy = C.y; const p = cardM.geometry.attributes.position; for (let i = 0; i < 6; i++) p.setY(C.k * 6 + i, cardY[C.k][i] + C.y); p.needsUpdate = true;};
 
   // ---- 状态 ----
   const near = (C, yr) => LV.reduce((b, L, k) => Math.abs(L.y - yr) < Math.abs(LV[b].y - yr) ? k : b, 0);
   const local = (C, lx, lz) => {const e = C.M.elements, dx = lx - e[12], dz = lz - e[14]; return [dx * e[0] + dz * e[2], dx * e[8] + dz * e[10]];};   // → [a 沿门线, b 往里]
   const drawDisp = C => {const k = C.st === 'move' ? near(C, C.y) : C.cur, dir = C.st === 'move' ? Math.sign(LV[C.tgt].y - C.y) : 0, key = k + ':' + dir; if (key === C.name) return; C.name = key;
-    const g = C.g; g.fillStyle = '#05070a'; g.fillRect(0, 0, 128, 64); g.fillStyle = '#ff9b2f'; g.font = `bold 40px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(LV[k].name, 76, 34);
+    const g = dg; g.save(); g.translate(C.k % AC * 128, (C.k / AC | 0) * 64); g.beginPath(); g.rect(0, 0, 128, 64); g.clip(); g.fillStyle = '#05070a'; g.fillRect(0, 0, 128, 64); g.fillStyle = '#ff9b2f'; g.font = `bold 40px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(LV[k].name, 76, 34);
     if (dir) {g.beginPath(); if (dir > 0) {g.moveTo(24, 14); g.lineTo(12, 34); g.lineTo(36, 34);} else {g.moveTo(24, 50); g.lineTo(12, 30); g.lineTo(36, 30);} g.fill();}
-    C.tex.needsUpdate = true;};
+    g.restore(); dtex.needsUpdate = true;};
   const P = () => ctx.__P, inCar = (C, p = P()) => {if (!p) return false; const [lx, lz] = toL(p.x, p.z), [a, b] = local(C, lx, lz); return Math.abs(a) < W / 2 && b > B0 && b < B0 + D && Math.abs(p.y - Y0 - C.y) < 1.3;};
   const inDoor = (C, p = P()) => {if (!p) return false; const [lx, lz] = toL(p.x, p.z), [a, b] = local(C, lx, lz); return Math.abs(a) < DW / 2 && b > -.6 && b < B0 + .3 && Math.abs(p.y - Y0 - LV[C.cur].y) < 1.3;};
   const call = (hall, k) => {let best = null, bd = 1e9; for (const C of hall.cars) {const d = (C.st === 'move' ? 50 : 0) + Math.abs(C.y - LV[k].y) + (C.tgt >= 0 && C.tgt !== k ? 30 : 0); if (d < bd) {bd = d; best = C;}}
@@ -83,7 +91,7 @@ export function makeLifts(ctx, o) {
       else if (C.st === 'move') {const ty = LV[C.tgt].y, d = ty - C.y, acc = 1.4, vmax = 2.6; C.v = Math.min(vmax, C.v + acc * dt, Math.sqrt(2 * acc * Math.abs(d)) + .05);
         const step = Math.sign(d) * Math.min(Math.abs(d), C.v * dt); C.y += step; if (pin) {const p = P(); p.y = Y0 + C.y; p.vy = 0;}
         if (Math.abs(ty - C.y) < .002) {C.y = ty; C.cur = C.tgt; C.tgt = -1; C.st = 'opening'; C.v = 0; if (pin && o.onArrive) o.onArrive(LV[C.cur]);}}
-      C.car.position.y = C.y; const op = C.door * C.door * (3 - 2 * C.door);
+      C.car.position.y = C.y; cardAt(C); const op = C.door * C.door * (3 - 2 * C.door);
       C.cd.forEach((m, j) => {m.position.x = (j ? 1 : -1) * (DW / 4 + op * DW / 2 * .98);});
       C.ld.forEach((pr, k) => pr.forEach((m, j) => {const o2 = k === C.cur && C.st !== 'move' ? op : 0; m.position.x = (j ? 1 : -1) * (DW / 4 + o2 * DW / 2 * .98);}));
       drawDisp(C);}
