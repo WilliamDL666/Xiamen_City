@@ -47,6 +47,42 @@ const D2R = Math.PI / 180, CELL = .25, R_P = .25;   // 栅格边长；人的半�
 const area = p => {let s = 0; for (let i = 0; i < p.length; i++) {const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1];} return s / 2;};   // 标准鞋带公式（x、z 当平面坐标）
 const ccw = p => (area(p) < 0 ? p.slice().reverse() : p);
 export function pip(p, x, z) {let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) {const [xi, zi] = p[i], [xj, zj] = p[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c;} return c;}
+// 楼板的洞：相交或一个套一个的先并成一个（ShapeGeometry 遇到互相压着的洞会切乱，整个洞被盖住）。不相交的原样返回。
+// 返回 {holes, islands}；islands = 并完以后洞圈里还剩的实心块（要另外补一片楼板）
+export function mergeHoles(list) {
+  const area = p => p.reduce((s, a, i) => {const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1];}, 0) / 2;
+  const segD = (x, z, a, b) => {const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t);};
+  const deep = (p, x, z) => pip(p, x, z) && p.every((a, i) => segD(x, z, a, p[(i + 1) % p.length]) > 1e-3);
+  const side = (a, b, q) => {const d = (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]); return Math.abs(d) < 1e-6 ? 0 : Math.sign(d);};
+  const box = list.map(p => [Math.min(...p.map(q => q[0])), Math.min(...p.map(q => q[1])), Math.max(...p.map(q => q[0])), Math.max(...p.map(q => q[1]))]);
+  const mid = list.map(p => [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length]);
+  const hit = (i, j) => {const A = list[i], B = list[j], a = box[i], b = box[j]; if (a[0] > b[2] || b[0] > a[2] || a[1] > b[3] || b[1] > a[3]) return false;
+    if (A.some(q => deep(B, q[0], q[1])) || B.some(q => deep(A, q[0], q[1]))) return true;
+    if (deep(A, mid[i][0], mid[i][1]) && deep(B, mid[i][0], mid[i][1])) return true;
+    return A.some((p0, k) => {const p1 = A[(k + 1) % A.length]; return B.some((q0, m) => {const q1 = B[(m + 1) % B.length]; return side(p0, p1, q0) * side(p0, p1, q1) < 0 && side(q0, q1, p0) * side(q0, q1, p1) < 0;});});};
+  const g = list.map((_, i) => i), root = i => g[i] === i ? i : (g[i] = root(g[i]));
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (root(i) !== root(j) && hit(i, j)) g[root(j)] = root(i);
+  const groups = new Map(); list.forEach((p, i) => {const r = root(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(p);});
+  const holes = [], islands = [];
+  for (const ps of groups.values()) {
+    if (ps.length === 1) {holes.push(ps[0]); continue;}
+    // 并集的边界：每条边在所有交点处切开，外侧不落在任何洞里的那些段首尾相接
+    const P = [], id = (x, z) => {let i = P.findIndex(q => Math.abs(q[0] - x) < 2e-4 && Math.abs(q[1] - z) < 2e-4); if (i < 0) i = P.push([x, z]) - 1; return i;}, E = new Map();
+    for (const A of ps) {const ccw = area(A) > 0;
+      A.forEach((a, k) => {const b = A[(k + 1) % A.length], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz); if (len < 1e-4) return; const ts = [0, 1];
+        for (const B of ps) if (B !== A) B.forEach((c, m) => {const d = B[(m + 1) % B.length], ex = d[0] - c[0], ez = d[1] - c[1], den = dx * ez - dz * ex;
+          if (Math.abs(den) > 1e-9) {const t = ((c[0] - a[0]) * ez - (c[1] - a[1]) * ex) / den, u = ((c[0] - a[0]) * dz - (c[1] - a[1]) * dx) / den; if (t > 0 && t < 1 && u > -1e-6 && u < 1 + 1e-6) ts.push(t);}
+          else if (Math.abs((c[0] - a[0]) * dz - (c[1] - a[1]) * dx) / len < 1e-4) for (const q of [c, d]) {const t = ((q[0] - a[0]) * dx + (q[1] - a[1]) * dz) / (len * len); if (t > 0 && t < 1) ts.push(t);}});
+        ts.sort((x, y) => x - y);
+        for (let n = 0; n + 1 < ts.length; n++) {const t0 = ts[n], t1 = ts[n + 1]; if ((t1 - t0) * len < 2e-4) continue; const tm = (t0 + t1) / 2, o = (ccw ? 1 : -1) * 5e-4 / len, x = a[0] + dx * tm + dz * o, z = a[1] + dz * tm - dx * o;
+          if (ps.some(B => pip(B, x, z))) continue;
+          let i = id(a[0] + dx * t0, a[1] + dz * t0), j = id(a[0] + dx * t1, a[1] + dz * t1); if (!ccw) [i, j] = [j, i]; if (i !== j) E.set(i + '>' + j, [i, j]);}});}
+    const from = new Map(); for (const [i, j] of E.values()) {if (!from.has(i)) from.set(i, []); from.get(i).push(j);}
+    for (const [s0, outs] of from) while (outs.length) {const loop = [s0]; let at = outs.pop();
+      while (at !== s0 && from.get(at) && from.get(at).length) {loop.push(at); at = from.get(at).pop();}
+      if (at !== s0 || loop.length < 3) continue; const poly = loop.map(i => P[i]); (area(poly) > 0 ? holes : islands).push(poly);}}
+  return {holes, islands};
+}
 const segD2 = (x, z, a, b) => {const dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L)), ex = a[0] + t * dx - x, ez = a[1] + t * dz - z; return ex * ex + ez * ez;};
 // 半平面裁剪：保留 f(p) >= 0（f 线性）
 function clipHalf(poly, f) {const out = []; for (let i = 0; i < poly.length; i++) {const a = poly[i], b = poly[(i + 1) % poly.length], fa = f(a), fb = f(b);
@@ -549,6 +585,7 @@ function* build(ctx, M) {
     const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * len, uv.getY(i) * (y1 - y0)); put(m, g);};
   // 水平多边形（带洞），y 高，朝上 / 朝下
   const slab = (m, poly, holes, y, down = false) => {const sh = new T.Shape(poly.map(([x, z]) => new T.Vector2(x, -z)));
+    if (holes.length > 1) {const u = mergeHoles(holes); holes = u.holes; for (const p of u.islands) slab(m, [...p].reverse(), [], y, down);}
     for (const h of holes) sh.holes.push(new T.Path(h.map(([x, z]) => new T.Vector2(x, -z))));
     const g = new T.ShapeGeometry(sh, 4); g.rotateX(-Math.PI / 2); g.translate(0, y, 0);
     if (down) {const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) {const a = ix[i]; ix[i] = ix[i + 2]; ix[i + 2] = a;} const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setY(i, -n.getY(i));}
