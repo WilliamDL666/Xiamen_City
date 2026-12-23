@@ -87,7 +87,8 @@ export function makeShell(ctx, o) {
       if (mode === 0) {B.root.visible = warmStep(B); lift(false);}
       else if (mode === 1) {B.root.visible = true; lift(false); const up = D.some(E => E.deep && E.see); levels(u => u.lv === GL || (up && !!u.ring && u.lv === GL + 1));     // 二层洞口边只有对着内院的门才看得见
         const [x, z] = local(ctx.camera.position), gate = D.some(E => E.see);   // 沿街店：自己的橱窗在镜头里就画；里面的店：有门在镜头里、22 米内
-        for (const s of B.shops) {const w = s.o && winOf.get(s.o.lk); s.me.visible = w ? w.see : gate && Math.abs(s.y) < 1 && Math.hypot(x - s.x, z - s.z) < 22;}}
+        for (const s of B.shops) {const w = s.o && winOf.get(s.o.lk); s.me.visible = w ? w.see : gate && Math.abs(s.y) < 1 && Math.hypot(x - s.x, z - s.z) < 22;
+          if (s.me.visible && s.o?.farMe) s.o.farMe.visible = false;}}      // 真店面画着的时候，远看用的那幅画收起来（levels 刚把它一起打开了）
       else {B.root.visible = true; if (mode === 2) {if (was !== 2) {lift(true); levels(u => u.lv === GL || !!u.ring);}} else {lift(false); levels(u => !!(u.ring || u.gdn));}}}
     was = mode; const real = ok && mode > 0; if (real !== wasIn) {wasIn = real; for (const q of mock) q.visible = !real;}   // 室内没画时，外壳里那套看个样子的内院放回来
     people(d || .016, mode === 2);
