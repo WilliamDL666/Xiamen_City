@@ -118,7 +118,7 @@ function* teaShop(O, T) {
     for (let i = 0; i < 3; i++) kt.pastry(-cw / 2 + .36 + i * .34, 1.12, cv - .05, i % 2 === 0);
     R.mesh(kt.mesh(true));
     stand(R, O, -cw / 4, cv + .68, .34); stand(R, O, cw / 4, cv + .68, .34);
-  }, .2);
+  }, .27);
   for (const [u, v] of tables) O.blk(u, v, 1.7, .8);
   O.blk(0, cv, cw, .75);
   O.guest.push([hw - 1.9, cv - .32], [-hw + 2.9, 2.7]);
@@ -221,21 +221,37 @@ export function blocker(O) {const list = []; return {
 export function bunch(R, u, y, v, col, i = 0, s = 1) {const {B, k, f} = R;
   for (let j = 0; j < 7; j++) {const a = j * 2.4 + i, r = j ? .052 * s : 0, x = u + Math.cos(a) * r, z = v + Math.sin(a) * r, h = y + (.15 + (j % 3) * .022) * s; B('#4f8a42', x, y, z, .007, h - y, .007); k.ball(j % 4 === 3 ? '#fff3d6' : col, f * x, h + .018 * s, -z, .034 * s, .03 * s, .034 * s, 6);}
   for (let j = 0; j < 3; j++) B('#5a9a48', u + Math.cos(j * 2.1) * .05 * s, y + .05 * s, v + Math.sin(j * 2.1) * .05 * s, .07 * s, .012, .03 * s);}
-function jewelPiece(R, u, y, v, col, i, s = 1) {const {B, k, f} = R, j = i % 3;
-  R.pot(col, u, y, v, [[0, .07 * s], [.025 * s, .075 * s], [.028 * s, .06 * s, 1, gold], [.11 * s, .045 * s], [.13 * s, .012]], 8);
-  if (j === 0) {for (let a = 0; a < 6; a++) B(gold, u + Math.cos(a * PI / 3) * .03 * s, y + .175 * s + Math.sin(a * PI / 3) * .03 * s, v, .018 * s, .018 * s, .012); k.ball('#dff3ff', f * u, y + .22 * s, -v, .016 * s, .016 * s, .016 * s, 6);}
-  else if (j === 1) {for (let a = -3; a <= 3; a++) B(a ? gold : '#8fd8e8', u + a * .014 * s, y + (.075 + a * a * .0042) * s, v + .052 * s, (a ? .012 : .022) * s, (a ? .012 : .024) * s, .01);}
-  else for (const e of [-1, 1]) {B(gold, u + e * .026 * s, y + .14 * s, v, .006, .05 * s, .006); k.ball('#e8708a', f * (u + e * .026 * s), y + .135 * s, -v, .014 * s, .019 * s, .014 * s, 6);}}
+// 首饰四样（照万象城珠宝店）：项链托、戒指盒、耳环架、手镯台；腕表店隔一件换成手表。丝绒底配金，一眼认得出
+const VEL = ['#9c2f4e', '#1d4f8c', '#3a2448'], GEM = ['#e8485a', '#2f8fe0', '#2fb487', '#f4f8ff'];
+function hoop(R, u, y, v, r, col = gold, th = .008, n = 10) {R.k.line(col, Array.from({length: n}, (_, i) => [R.f * (u + Math.cos(i * 2 * PI / n) * r), y + Math.sin(i * 2 * PI / n) * r, -v]), th, 4, 0, true);}
+function jewelPiece(R, u, y, v, i, s = 1, watch = false) {const {B, k, f} = R, j = i % 4, vel = VEL[(i + (i >> 2)) % 3], gem = GEM[i % 4];
+  const bit = (col, du, dy, dv, r, lit = 0) => k.ball(col, f * (u + du * s), y + dy * s, -(v + dv * s), r * s, r * s, r * s, 6, 0, lit);
+  if (watch && j % 2 === 0) {B(vel, u, y, v, .13 * s, .045 * s, .1 * s); B('#2a2230', u, y + .045 * s, v, .05 * s, .19 * s, .022 * s, .006);
+    k.ball(gold, f * u, y + .14 * s, -(v - .016 * s), .056 * s, .056 * s, .012 * s, 12); k.ball('#f8f4ea', f * u, y + .14 * s, -(v - .026 * s), .044 * s, .044 * s, .006 * s, 12, 0, .25);
+    B(ink, u, y + .14 * s, v - .034 * s, .006 * s, .032 * s, .002); B(ink, u + .012 * s, y + .137 * s, v - .034 * s, .026 * s, .006 * s, .002); B(gold, u + .06 * s, y + .134 * s, v - .012 * s, .012 * s, .014 * s, .01);}
+  else if (j === 0) {   // 项链托：丝绒颈肩托上挂一条金链和吊坠
+    B(vel, u, y, v, .21 * s, .04 * s, .09 * s); B(vel, u, y + .04 * s, v, .16 * s, .065 * s, .065 * s); B(vel, u, y + .105 * s, v, .082 * s, .09 * s, .055 * s);
+    k.line(gold, [[-.046, .19], [-.044, .14], [-.028, .098], [0, .078], [.028, .098], [.044, .14], [.046, .19]].map(([du, dy]) => [f * (u + du * s), y + dy * s, -(v - .046 * s)]), .006 * s, 5);
+    bit(gem, 0, .062, -.05, .02, .2);}
+  else if (j === 1) {   // 戒指盒：掀开的盖子、奶白衬里、竖着的钻戒
+    B(vel, u, y, v, .14 * s, .06 * s, .12 * s); B(cream, u, y + .06 * s, v, .118 * s, .008 * s, .1 * s); B(vel, u, y + .06 * s, v + .058 * s, .14 * s, .125 * s, .022 * s); B(cream, u, y + .078 * s, v + .045 * s, .11 * s, .09 * s, .006);
+    hoop(R, u, y + .11 * s, v, .042 * s, gold, .009 * s); bit('#e8f8ff', 0, .162, 0, .024, .35); B(gold, u, y + .14 * s, v, .02 * s, .012 * s, .016);}
+  else if (j === 2) {   // 耳环架：金色小横杆挂三对耳坠
+    B(vel, u, y, v, .23 * s, .025 * s, .08 * s); for (const e of [-.105, .105]) B(gold, u + e * s, y + .025 * s, v, .012 * s, .2 * s, .012 * s); B(gold, u, y + .22 * s, v, .23 * s, .012 * s, .014 * s);
+    for (const [q, e] of [-.064, 0, .064].entries()) {B(gold, u + e * s, y + .17 * s, v - .008 * s, .005, .05 * s, .005); hoop(R, u + e * s, y + .155 * s, v - .008 * s, .017 * s, gold, .0045 * s, 8); bit(GEM[(i + q) % 4], e, .118, -.008, .022, .15);}}
+  else {   // 手镯台：两级丝绒台，竖着三只金镯
+    B(vel, u, y, v, .23 * s, .045 * s, .11 * s); B(vel, u, y + .045 * s, v + .03 * s, .23 * s, .05 * s, .05 * s);
+    for (const e of [-.055, .055]) {hoop(R, u + e * s, y + .1 * s, v - .026 * s, .052 * s, gold, .01 * s); bit(gem, e, .155, -.026, .014, .2);} hoop(R, u, y + .15 * s, v + .03 * s, .05 * s, '#e8eef4', .009 * s);}}
 function pot_(R, u, y, v, col, s = 1) {R.pot(col, u, y, v, [[0, .07 * s], [.03 * s, .1 * s], [.12 * s, .095 * s], [.15 * s, .05 * s, 1, gold], [.175 * s, .02 * s, 1, gold]], 10);
   R.B(col, u + .12 * s, y + .08 * s, v, .07 * s, .022 * s, .022 * s); R.B(col, u - .115 * s, y + .05 * s, v, .022 * s, .09 * s, .022 * s);}
 // 一件商品：台面 (u, y, v)，第 i 件
 function item(R, t, i, u, y, v, col, big = 1) {
-  const {B, k, f} = R, s = big * (t === 'jewel' ? 1.55 : t === 'beauty' ? 1.3 : 1);
+  const {B, k, f} = R, s = big * (t === 'jewel' ? 1.45 : t === 'beauty' ? 1.3 : 1);
   if (t === 'beauty') {const j = i % 3;
     if (j === 0) {R.pot(col, u, y, v, [[0, .05 * s], [.14 * s, .05 * s], [.16 * s, .024 * s], [.2 * s, .024 * s, 1, gold], [.23 * s, .02 * s, 1, gold]], 10);}
     else if (j === 1) {R.pot(col, u, y, v, [[0, .085 * s], [.07 * s, .09 * s], [.075 * s, .09 * s, 1, gold], [.1 * s, .084 * s, 1, gold]], 12);}
     else {B(gold, u, y, v, .045 * s, .08 * s, .045 * s, .008); B(col, u, y + .08 * s, v, .032 * s, .075 * s, .032 * s, .012);}
-  } else if (t === 'jewel') {jewelPiece(R, u, y, v, i % 2 ? '#3a2448' : '#9c2f4e', i, s);
+  } else if (t === 'jewel') {jewelPiece(R, u, y, v, i, s, R.watch);
   } else if (t === 'glasses') {for (const q of [-.075, .075]) {B(col, u + q * s, y + .06 * s, v, .12 * s, .014 * s, .016); B(col, u + q * s, y, v, .12 * s, .014 * s, .016); for (const e of [-.053, .053]) B(col, u + (q + e) * s, y, v, .014 * s, .074 * s, .016); B('#a9cfe0', u + q * s, y + .012 * s, v + .004, .096 * s, .05 * s, .006, 0, .12);}
     B(col, u, y + .05 * s, v, .04 * s, .012, .014); for (const e of [-.14, .14]) B(col, u + e * s, y + .05 * s, v + .06, .012, .012, .13);
   } else if (t === 'home') {const j = i % 4;
@@ -263,7 +279,7 @@ function rearWall(R, O, t, cfg, cols) {
     for (let i = 0; i < n; i++) {const u = -span / 2 + (i + .5) * wu, aw = Math.min(1.05, wu - .24), r = aw / 2, cy = top - r - .05;
       B(cream, u, .55, D - .14, aw, cy - .55, .03); for (let j = 0; j < 8; j++) {const a = j / 8, hh = r / 8, ww = 2 * r * Math.sqrt(1 - a * a); B(cream, u, cy + a * r, D - .14, ww, hh + .004, .03);}
       for (const e of [-1, 1]) B(gold, u + e * (r + .02), .55, D - .17, .04, cy - .55, .04); B(gold, u, .52, D - .24, aw + .14, .06, .22, .012); B(light, u, cy + r * .45, D - .18, r * .9, .03, .03, 0, 1.4);
-      B(main, u, .58, D - .28, aw * .5, .34, .2, .02); B(gold, u, .92, D - .28, aw * .54, .025, .23, .006); item(R, t, i, u, .945, D - .28, cols[i % cols.length], t === 'jewel' ? 1.0 : 1.5);
+      B(main, u, .58, D - .28, aw * .5, .34, .2, .02); B(gold, u, .92, D - .28, aw * .54, .025, .23, .006); item(R, t, i, u, .945, D - .28, cols[i % cols.length], t === 'jewel' ? 1.25 : 1.5);
       item(R, t, i + 1, u, 1.55, D - .24, cols[(i + 2) % cols.length], 1.1); B(oak, u, 1.51, D - .22, aw * .7, .035, .18, .006);}
   } else {   // 木格栅 + 画框 + 矮柜
     for (const e of [-1, 1]) {const c = e * span * .33, wu = Math.min(2.4, span * .3); B(tea, c, .95, D - .14, wu, top - 1.0, .03); for (let x = -wu / 2 + .06; x < wu / 2; x += .17) B(woodL, c + x, .95, D - .18, .06, top - 1.0, .05, .012); for (const h of [.93, top - .06]) B(gold, c, h, D - .2, wu + .06, .04, .05);}
@@ -277,13 +293,13 @@ function plinth(R, t, u, v, wu, dv, col, cols, i0, label) {
   const {B} = R, th = t === 'jewel' ? .92 : t === 'shoe' || t === 'bag' ? .72 : .82;
   B(col, u, .06, v, wu, th - .1, dv, .05); B(gold, u, .02, v, wu - .08, .05, dv - .06, .012); B(gold, u, th - .05, v, wu + .03, .03, dv + .03, .008); B(shell, u, th - .02, v, wu + .08, .045, dv + .08, .016);
   if (label) R.sign(u, th * .3, v - dv / 2 - .02, Math.min(1.1, wu * .7), th * .34, label, '', col, lum(col) > .62 ? ink : cream);
-  const n = Math.max(2, Math.floor(wu / .4));
-  for (let j = 0; j < n; j++) item(R, t, i0 + j, u - wu / 2 + (j + .5) * wu / n, th + .025, v + (j % 2 ? .12 : -.1), cols[(i0 + j) % cols.length]);
-  if (t === 'jewel') {for (const e of [-1, 1]) for (const g of [-1, 1]) B(gold, u + e * (wu / 2 - .03), th + .02, v + g * (dv / 2 - .03), .018, .44, .018); B(gold, u, th + .46, v, wu, .018, dv);}
+  const n = Math.max(2, Math.floor(wu / (t === 'jewel' ? .5 : .4)));
+  for (let j = 0; j < n; j++) item(R, t, i0 + j, u - wu / 2 + (j + .5) * wu / n, th + .025, v + (j % 2 ? .12 : -.1), cols[(i0 + j) % cols.length], t === 'jewel' ? 1.3 : 1);
+  if (t === 'jewel') {for (const e of [-1, 1]) for (const g of [-1, 1]) B(gold, u + e * (wu / 2 - .03), th + .02, v + g * (dv / 2 - .03), .018, .44, .018); for (const g of [-1, 1]) {B(gold, u, th + .46, v + g * (dv / 2 - .03), wu - .04, .018, .02); B(gold, u + g * (wu / 2 - .03), th + .46, v, .02, .018, dv - .04);}}
   R.shade(u, v, wu * .8, dv * 1.2, .3);
 }
 function* boutiqueShop(O, T) {
-  const {hw, D} = O, cfg = O.cfg, t = cfg.t, cols = goodsColors(O), W = hw * 2;
+  const {hw, D} = O, cfg = O.cfg, t = cfg.t, lift = cfg.lift || 0, cols = goodsColors(O), W = hw * 2;
   const narrow = hw < 2.3, shallow = D < 4.5, cu = (cfg.b === 1 ? -1 : 1) * (hw - (narrow ? .72 : 1.25)), cwu = narrow ? 1.05 : 1.4, words = WORD[t];
   const Z = blocker(O), spots = [];   // 中间的展台 [u, v, wu, dv, 标签]
   if (!shallow) {
@@ -294,7 +310,7 @@ function* boutiqueShop(O, T) {
       if (n % 2) spots.push([0, Math.min(v1, D * .55), cfg.m === 2 ? .9 : 1.3, cfg.m === 2 ? Math.min(2.6, D - 4) : 1.3, '']);}
   }
   const res = room(O, T, O.name, R => {
-    const {k, B, H, f} = R;
+    const {k, B, H, f} = R; R.watch = !!cfg.watch;
     floorCeil(R, {plank: cfg.b === 2 ? '#ffd597' : '#ffe6bc', seam: cfg.b === 2 ? {wood: true, c: '#e8ac66'} : {c: '#efcf98'}, rug: cfg.c2, rugW: Math.min(2.2, W * .4), rugTo: Math.max(1.8, D - 2.0)});
     rearWall(R, O, t, cfg, cols);
     // 侧墙：一边护墙板画框，另一边一组发光层架（窄店两边都挂画）
@@ -322,7 +338,7 @@ function* boutiqueShop(O, T) {
     stand(R, O, cu, 1.78, .3);
     for (const [u, v] of spots.slice(0, 3)) pendant(R, u, v, cfg.b === 1 ? '#c2547a' : amber, 2.75);
     if (!spots.length || shallow) for (const u of [-hw * .5, hw * .5]) pendant(R, u, Math.min(1.8, D * .5), amber, 2.75);
-  });
+  }, .05 + lift);
   for (const [u, v, wu, dv] of spots) Z.blk(u, v, cfg.m === 1 && wu === 1.3 ? 1.25 : wu + .1, cfg.m === 1 && dv === 1.3 ? 1.25 : dv + .1);
   Z.blk(cu, 1.15, cwu + .05, .58); Z.blk(0, D - .28, W - .2, .5);
   if (!narrow && D - .9 > 2.7) Z.blk(-Math.sign(cu) * (hw - .3), (1.7 + D - .9) / 2, .55, D - 2.6);
@@ -333,6 +349,14 @@ function* boutiqueShop(O, T) {
   return res;
 }
 // 服装店：挂衣架 + 人台 + 叠衣台 + 试衣间；m 决定中间摆法，b 决定后墙
+// 男装模特：长裤、板鞋，毛衣 / 运动衫 / 衬衫打领带，不背女包（retail_wear.js 的模特带裙子和挎包）
+const MAN = ['#2f3f66', '#5a6b3a', '#d8d2c4', '#b88a52', '#3f6f9a', '#8a3a2a', '#4a4a56', '#2f6a5a'], PANT = ['#23283a', '#5a5040', '#2f4a6a', '#55555e'];
+function manMannequin(S, x, y, z, a, sc, id) {S.local(x, y, z, a, sc, () => {const c = MAN[id % 8], pant = PANT[(id + 1) % 4], bone = '#efe6da', kind = [0, 2, 3, 2][id % 4];
+  for (const e of [-1, 1]) {const w = e * .04; S.form(pant, [[.1, .074, .078, e * .108, w], [.52, .082, .09, e * .098, w], [.94, .106, .104, e * .092]], 10);
+    S.local(e * .114, 0, w - .022, PI * .5 + e * .17, .9, () => S.runner(id % 2 ? '#3a2a24' : '#e8e4dc', c, true));
+    S.form(bone, [[.741, .03, .034, e * .3, -.073], [.863, .046, .04, e * .312, -.05], [1.025, .045, .048, e * .297, .005], [1.288, .06, .068, e * .246, 0]], 7);}
+  S.shirt(c, kind); S.disc(0, .93, 0, .205, .06, '#3a2a24'); S.disc(0, 1.456, 0, .06, .124, bone); S.oval(0, 1.661, -.014, .113, .148, .116, bone, 12);
+  if (kind === 2) S.box(0, .99, -.162, .042, .42, .008, id % 3 ? '#a83040' : '#24406a');});}
 function* apparelShop(O, T) {
   const {hw, D} = O, cfg = O.cfg, PAL = goodsColors(O).concat(PALG).slice(0, 8), main = cfg.c, W = hw * 2;
   const room_ = hw > 2.6 && D > 4.5, RS = cfg.b === 1 ? -1 : 1, fu = RS * (hw - 1.15), fv = D - 2.45, cu = -RS * (hw - 1.3);
@@ -341,7 +365,7 @@ function* apparelShop(O, T) {
     for (let i = 0; i < n; i++) {const u = (i - (n - 1) / 2) * (usable / n); tables.push([u, tv + (D > 8.5 && i % 2 ? 1.4 : 0)]);}}
   const Z = blocker(O), racks = [];
   const res = room(O, T, O.name, R => {
-    const {k, B, H, f} = R, S = studio(T), M = (u, v, y, a, sc, id) => S.mannequin(u, y, v, a, sc, id, PAL), inkC = lum(main) > .62 ? ink : light;
+    const {k, B, H, f} = R, S = studio(T), M = (u, v, y, a, sc, id) => cfg.men ? manMannequin(S, u, y, v, a, sc, id) : S.mannequin(u, y, v, a, sc, id, PAL), inkC = lum(main) > .62 ? ink : light;
     floorCeil(R, {plank: cfg.b === 2 ? '#ffd597' : '#ffe6bc', seam: cfg.b === 2 ? {wood: true, c: '#e8ac66'} : {c: '#efcf98'}, rug: cfg.c2, rugW: Math.min(2.2, W * .4), rugTo: Math.max(1.8, D - 2.3)});
     sideWalls(R, {skip: (s, v) => v > 1.6 && v < D - 2.6, trim: cfg.b === 1 ? '#a85c34' : wood, from: -.5});
     if (hw > 1.6) for (const s of [-1, 1]) {const a = 2.0, b = s === RS && room_ ? fv - .25 : D - 1.6, m = (a + b) / 2, L = b - a, u = s * (hw - .42); if (L < 1) continue; racks.push([u, m, L]);
@@ -366,13 +390,11 @@ function* apparelShop(O, T) {
       else {counter(R, u, v, 1.45, .8, .9, main, j % 2 ? '基 础 款' : '本 季 新 品', j % 2 ? 'BASIC' : 'NEW IN');
         for (let i = 0; i < 3; i++) for (let q = 0; q < 2; q++) for (let n = 0; n < 3 - ((i + q) % 2); n++) B(PAL[(i * 2 + q * 3 + n + j) % 8], u - .44 + i * .44, .8 + n * .065, v - .2 + q * .4, .35, .06, .3, .02);}
       pendant(R, u, v, amber, 2.75);}
-    // 长桌中间一条 T 台（m = 2 的大店）
-    if (cfg.m === 2 && W > 8 && D > 6 && !tables.some(([u]) => Math.abs(u) < 1)) {B(ebony, 0, .03, D * .48, 1.0, .18, D * .36, .03); B(gold, 0, .19, D * .48, 1.04, .02, D * .36 + .03); for (let i = 0; i < 3; i++) M(0, D * .34 + i * D * .14, .21, 0, .95, i + 2); Z.blk(0, D * .48, 1.1, D * .36);}
     if (W > 4.4) for (const s of [-1, 1]) {const u = s * (hw - 1.55); if (s === -RS) continue; B(cream, u, .03, .85, .8, .14, .6, .06); B(gold, u, .1, .55, .8, .025, .015); M(u, .85, .17, s * .28, .95, s > 0 ? 3 : 5); Z.blk(u, .85, .85, .65);}
     counter(R, cu, 2.45, Math.min(1.4, W * .34), 1.02, .54, main, W > 4.4 ? '收 银 台' : '', 'CASHIER'); B(ink, cu - .24, 1.02, 2.5, .24, .19, .03, .008); saleBag(k, f * (cu + .3), 1.02, -2.42, cream, .75, .15, '鹭岛');
     stand(R, O, cu, 3.08, .3);
     R.mesh(S.finish());
-  });
+  }, .08 + (cfg.lift || 0));
   for (const [u, m, L] of racks) Z.blk(u, m, .65, L);
   for (const [u, v] of tables) Z.blk(u, v, cfg.m === 1 ? 1.25 : 1.55, cfg.m === 1 ? 1.25 : 1.0);
   Z.blk(0, D - .95, Math.min(W - 1.0, 9), .9); Z.blk(cu, 2.45, Math.min(1.4, W * .34) + .05, .6);

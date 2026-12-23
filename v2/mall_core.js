@@ -366,7 +366,7 @@ export async function mountMall(ctx, id, P) {
     else if (M.state === 'built') {const [lx, lz] = toL(c.x, c.z), show = inBox(lx, lz, 18) || inGarden(lx, lz) || (L.garden && pip(L.garden.poly, lx - 8, lz)); if (show !== M.built.root.visible) {M.built.root.visible = show; for (const Lf of M.built.lifts) Lf.root.visible = show;}
       if (show) {const cam = ctx.camera, yr = c.y - Y0; let k = 0; for (let i = 0; i < LV.length; i++) if (yr >= LV[i] - .4) k = i;
         cam.updateMatrixWorld(); PM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); FR.setFromProjectionMatrix(PM); const see = M.built.open.some(b => FR.intersectsBox(b));
-        for (const m of M.built.lvMesh) m.visible = m.userData.lv === k || (see && m.userData.ring); for (const m of M.built.far) m.visible = m.userData.lv === k || (see && m.userData.ring); M.camK = k;   // 别层只画中庭边一圈
+        const deep = k > 0 && lx < 50 && inBox(lx, lz, 0); for (const m of M.built.lvMesh) m.visible = (m.userData.lv === k || (see && m.userData.ring)) && !(deep && m.userData.gdn); for (const m of M.built.far) m.visible = m.userData.lv === k || (see && m.userData.ring); M.camK = k;   // 别层只画中庭边一圈
         M.built.liftCull?.(k, see); M.seeAll = see;}
       if (show) for (const s of M.built.shops) s.me.visible = Math.hypot(lx - s.x, lz - s.z) < 22 &&   /* 店内 22 米内才画（原 28，压三角形） */ Math.abs(c.y - Y0 - s.y - 1.6) < 3.5;
       if (show) for (const s of M.built.shops) if (s.me.visible && s.o && s.o.farMe) s.o.farMe.visible = false;}
@@ -529,7 +529,7 @@ function* build(ctx, M) {
       const r = Object.assign([x / S, 1 - (y + ch) / H, (x + cw) / S, 1 - y / H], {m: pg.m}); memo.set(mk, r); return r;}, get used() {return pages.map(p => p.n);}};})();
   M.signUsed = () => sign.used;   // 调试：每张招牌图用了几块
   // ---- 几何收集：每个材质一批，最后按楼层合并 ----
-  const BK = new Map(); let curLv = 0;
+  const BK = new Map(); let curLv = 0, inGdn = false;
   // 没贴图的纯色材质（金线、灯槽、门头深色带、不锈钢…）：合并前烤成顶点色，并进每层那一批顶点色（省绘制次数）
   const BAKE = new Map([[M_.gold, null], [M_.cove, '#fff3dc'], [M_.fascia, null], [M_.steel, null], [M_.dark, null], [M_.pave, null], [M_.lawn, null], [M_.shopIn, null]]);
   const bake = (m, g) => {if (g.index) g = g.toNonIndexed(); if (!g.attributes.normal) g.computeVertexNormals(); const c = BAKE.get(m) ? new T.Color(BAKE.get(m)) : m.color.clone().multiplyScalar(.6).add(m.emissive.clone().multiplyScalar(m.emissiveIntensity));
@@ -539,8 +539,8 @@ function* build(ctx, M) {
   const OPN = [...L.levels.flatMap(lv => lv.voids || []), ...L.esc.map(e => e.well), ...(L.garden ? [L.garden.poly] : [])].map(p => {const xs = p.map(q => q[0]), zs = p.map(q => q[1]); return {p, x0: Math.min(...xs) - 10, x1: Math.max(...xs) + 10, z0: Math.min(...zs) - 10, z1: Math.max(...zs) + 10};});   // 和 see 判断用的开口一致：中庭、扶梯洞、下沉花园
   const nearVoid = g => {const p = g.attributes.position.array, n = p.length / 3, st = Math.max(1, n >> 3); let x = 0, z = 0, k = 0; for (let i = 0; i < n; i += st) {x += p[i * 3]; z += p[i * 3 + 2]; k++;} x /= k; z /= k;
     return OPN.some(o => x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1 && (pip(o.p, x, z) || o.p.some((a, i) => segD2(x, z, a, o.p[(i + 1) % o.p.length]) < 100)));};
-  const put = (m, g) => {if (BAKE.has(m)) {g = bake(m, g); m = vcM;} const ring = m === vcM && nearVoid(g), key = m === vcM ? m.uuid + '|' + curLv + (ring ? '|r' : '') : m.uuid;   // 顶点色大批按层分（能按层藏），别的材质跨层并成一批（省绘制次数）
-    let a = BK.get(key); if (!a) {BK.set(key, a = {m, list: []}); a.list.lv = curLv; a.list.ring = ring;} a.list.push(g);};
+  const put = (m, g) => {if (BAKE.has(m)) {g = bake(m, g); m = vcM;} const ring = m === vcM && nearVoid(g), key = m === vcM ? m.uuid + '|' + curLv + (ring ? '|r' : '') + (inGdn ? '|g' : '') : m.uuid;   // 顶点色大批按层分（能按层藏），别的材质跨层并成一批（省绘制次数）
+    let a = BK.get(key); if (!a) {BK.set(key, a = {m, list: []}); a.list.lv = curLv; a.list.ring = ring; a.list.gdn = inGdn;} a.list.push(g);};
   const box = (m, x, y, z, w, h, d, ry = 0) => {const g = new T.BoxGeometry(w, h, d); if (ry) g.rotateY(ry); g.translate(x, y + h / 2, z); put(m, g);};
   // 竖墙片：线段 a→b，从 y0 到 y1，厚 t
   const wall = (m, a, b, y0, y1, t = .2) => {const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz); if (len < .05 || y1 - y0 < .02) return; const g = new T.BoxGeometry(len, y1 - y0, t); g.rotateY(-Math.atan2(dz, dx)); g.translate((a[0] + b[0]) / 2, (y0 + y1) / 2, (a[1] + b[1]) / 2);
@@ -755,6 +755,26 @@ function* build(ctx, M) {
       if (done.some(([x, z]) => Math.hypot(x - cx, z - cz) < 11) || keep.some(([x, z]) => Math.hypot(x - cx, z - cz) < 4) || fronts.some(([fa, fb]) => segD2(cx, cz, fa, fb) < 3 * 3)) continue;
       if (themed(n % 3 === 2 ? 'kiosk' : 'bench', ex + nx * 1.0, ez + nz * 1.0, nx, nz, y, k)) {done.push([cx, cz]); n++;}}
     M.atrium = (M.atrium || 0) + n;}
+  // ---- 样板层中庭地面拼花 + 吊顶大灯环 ----
+  function themeFloor(lv, y, k, slab) {const PI = Math.PI, R = L.raster, walk = (x, z) => {const a = R.at(k, x, z); return (a & 1) && !(a & 2) && lv.public.some(p => pip(p.poly, x, z));};
+    const dia = (x, z, tx, tz, a, b, m) => slab(m, [[x + tx * a, z + tz * a], [x - tz * b, z + tx * b], [x - tx * a, z - tz * a], [x + tz * b, z - tx * b]], [], y + .038);
+    for (const poly of lv.voids) {let acc = .7; for (let i = 0; i < poly.length; i++) {const a = poly[i], b = poly[(i + 1) % poly.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!len) continue; const tx = (b[0] - a[0]) / len, tz = (b[1] - a[1]) / len;
+        for (; acc < len; acc += 1.5) {const ex = a[0] + tx * acc, ez = a[1] + tz * acc, sg = pip(poly, ex - tz * .4, ez + tx * .4) ? -1 : 1, x = ex - tz * sg * 2.5, z = ez + tx * sg * 2.5; if (!walk(x, z) || pip(poly, x, z)) continue;
+          dia(x, z, tx, tz, .5, .34, M_.inlay); dia(x, z, tx, tz, .22, .15, M_.gold); dia(x + tx * .75, z + tz * .75, tx, tz, .13, .13, M_.gold);} acc -= len;}}
+    for (const m of [1.95, 3.1]) for (const [vi, vd] of lv.vdefs.entries()) if (vd.sec) {const [r0, r1, a0, a1] = vd.sec, rm = (r0 + r1) / 2, ring = w => L.G.shape({sec: [r0 - w, r1 + w, a0 - w / rm / D2R, a1 + w / rm / D2R], cap: vd.cap}); slab(M_.gold, ring(m + .09), [ring(m)], y + .034);}
+    // 开阔处的圆拼花（半径 3.4 米整圈能走才放，相隔 16 米以上）
+    const cs = lv.public.flatMap(p => p.poly), xs = cs.map(q => q[0]), zs = cs.map(q => q[1]), done = [];
+    for (let x = Math.min(...xs); x <= Math.max(...xs) && done.length < 3; x += 2) for (let z = Math.min(...zs); z <= Math.max(...zs) && done.length < 3; z += 2) {
+      if (done.some(([a, b]) => Math.hypot(a - x, b - z) < 16) || ![0, 1.8, 3.6].every(r => Array.from({length: 12}, (_, i) => i * PI / 6).every(t => walk(x + Math.cos(t) * r, z + Math.sin(t) * r))) || lv.voids.some(v => v.some((q, i) => segD2(x, z, q, v[(i + 1) % v.length]) < 5 * 5))) continue;
+      done.push([x, z]); const circ = r => Array.from({length: 48}, (_, i) => [x + r * Math.cos(i * PI / 24), z + r * Math.sin(i * PI / 24)]);
+      for (const [r0, r1, m, dy] of [[3.3, 3.45, M_.gold, .036], [2.6, 3.3, M_.inlay, .034], [2.45, 2.6, M_.gold, .036], [.7, .85, M_.gold, .036], [0, .7, M_.inlay, .034]]) slab(m, circ(r1), r0 ? [circ(r0)] : [], y + dy);
+      for (let i = 0; i < 16; i++) {const t = i * PI / 8, c = Math.cos(t), sn = Math.sin(t), R1 = i % 2 ? 1.6 : 2.3, w = i % 2 ? .12 : .2; slab(i % 2 ? M_.inlay : M_.gold, [[x + c * .85 - sn * w, z + sn * .85 + c * w], [x + c * R1, z + sn * R1], [x + c * .85 + sn * w, z + sn * .85 - c * w]], [], y + .038);}
+      // 灯环吊在吊顶下 0.7 米
+      const top = y + (k + 1 < L.NL ? LV[k + 1] - LV[k] : 5) - .7; V.lod = 16; V.frame({mx: x, mz: z, tx: 1, tz: 0, nx: 0, nz: -1, y0: 0});
+      for (const [r, dy] of [[2.3, 0], [1.5, -.28], [.75, -.55]]) {V.torus(0, top + dy, 0, r, .07, '#d8b26a', PI / 2); V.torus(0, top + dy - .075, 0, r, .032, '#fff4d8', PI / 2); for (let i = 0; i < 4; i++) {const t = i * PI / 2 + r; V.cyl(r * Math.cos(t), top + dy, r * Math.sin(t), .008, .75 - dy, '#8a6a30', 4);}}
+      for (let i = 0; i < 12; i++) {const t = i * PI / 6; V.ball(1.5 * Math.cos(t), top - .55, 1.5 * Math.sin(t), .085, i % 2 ? '#8a2440' : '#f4d9a0', 1.5); V.cyl(1.5 * Math.cos(t), top - .46, 1.5 * Math.sin(t), .004, .18, '#c9a35a', 3);}}
+    M.medals = done.length;
+    const g = V.geometry(); if (g) put(vcM, g);}
   // ================= 柱子、拱券、导览屏、跨层大厅（layout 算好的 lv.posts / lv.arches / o.hall，中华城） =================
   function* drawPosts(lv, y, yUp) {if (!lv.posts.length && !lv.plots.some(o => o.hall)) return; M.lab = '柱子拱券 ' + lv.k; const H = yUp - y, k = lv.k; let n = 0; V.lod = 12;
     const ST1 = '#e6dccb', ST2 = '#d4c8b4', ST3 = '#c2b49e';
@@ -822,7 +842,7 @@ function* build(ctx, M) {
     if (k > 0) for (const [vi, v] of lv.voids.entries()) {if (lv.vdefs[vi].rail || (!lv.vdefs[vi].sec && ST.rail) || lv.vdefs[vi].court) continue; let acc = 3;   /* 栏杆上的花槽：只有默认玻璃栏杆有 */ for (let i = 0; i < v.length; i++) {const a = v[i], b = v[(i + 1) % v.length], dx = b[0] - a[0], dz = b[1] - a[1], ln = Math.hypot(dx, dz);
       for (let t = acc; t < ln; t += 4) {const cx = a[0] + dx / ln * t, cz = a[1] + dz / ln * t;
         V.frame({mx: cx, mz: cz, tx: dx / ln, tz: dz / ln, nx: dz / ln, nz: -dx / ln, y0: y}); V.box(0, 1.14, 0, 1.8, .26, .36, '#cfc5b6'); V.box(0, 1.39, 0, 1.84, .02, .4, '#d2ab5e');
-        for (let j = 0; j < 7; j++) V.ball(-.75 + j * .25, 1.45, (rnd() - .5) * .16, .13, ['#4f8a42', '#3f7a3a', '#5a9a48'][j % 3], .8); for (let j = 0; j < 5; j++) V.ball(-.7 + rnd() * 1.4, 1.55, (rnd() - .5) * .2, .045, ['#f4a0b4', '#ffffff', '#f6d06a'][j % 3]);}
+        const pl = V.lod; V.lod = 8; for (let j = 0; j < 7; j++) V.ball(-.75 + j * .25, 1.45, (rnd() - .5) * .16, .13, ['#4f8a42', '#3f7a3a', '#5a9a48'][j % 3], .8); for (let j = 0; j < 5; j++) V.ball(-.7 + rnd() * 1.4, 1.55, (rnd() - .5) * .2, .045, ['#f4a0b4', '#ffffff', '#f6d06a'][j % 3]); V.lod = pl;}
       acc = ((acc - ln) % 4 + 4) % 4; if (acc === 0) acc = 4;}}
     // 楼层吊牌：洞口两侧各一块，朝中庭（深底金字「L2 · 业态」）
     if (k > 0) for (const [vi, vd] of lv.vdefs.entries()) {const vp = lv.voids[vi], ax = vd.sec ? null : voidAxis(vp);
@@ -839,6 +859,7 @@ function* build(ctx, M) {
     // 地面：中庭四周一圈深色石材镶边 + 一道细金线
     for (const [vi, vd] of lv.vdefs.entries()) {const ring = vd.sec ? (() => {const [r0, r1, a0, a1] = vd.sec, rm = (r0 + r1) / 2; return m => L.G.shape({sec: [r0 - m, r1 + m, a0 - m / rm / D2R, a1 + m / rm / D2R], cap: vd.cap});})() : m => m ? offsetPoly(lv.voids[vi], m) : ccw(lv.voids[vi]);   // 多边形洞：往外平移
       slab(M_.inlay, ring(1.4), [ring(0)], y + .03); slab(M_.gold, ring(1.55), [ring(1.4)], y + .03);}
+    if (D.theme && D.theme.levels.includes(k)) themeFloor(lv, y, k, slab);
     M.lab = '中庭边、外墙 ' + k;
     // 走廊装饰（DEF.public 的 deco）：地面中线深色拼花带 + 两道金线、交口圆形拼花、吊顶两条灯槽
     for (const p of D.public) if (p.deco && p.sec && (!p.k || p.k.includes(k))) {const [r0, r1, a0, a1] = p.sec, rm = (r0 + r1) / 2, dc = p.deco, ea = 1.2 / rm / D2R, S = (ra, rb, aa = a0 + ea, ab = a1 - ea) => L.G.shape({sec: [ra, rb, aa, ab]});
@@ -932,6 +953,21 @@ function* build(ctx, M) {
       for (const R of [1.5, 2.1, 2.7]) V.torus(0, .485, 0, R, .012, '#7fa8ae', Math.PI / 2);
       for (let i = 0; i < 28; i++) {const a = i / 28 * 6.283; V.ball(Math.cos(a) * 3.85, .25, Math.sin(a) * 3.85, .28, ['#4f8a42', '#3f7a3a', '#5a9a48'][i % 3], .7);}
       {const g = V.geometry(); if (g) put(vcM, g);} yield; 
+      if (D.theme) {   // 样板商场：酒红台座上两层金边，十二条金红缎带盘旋升到二层高，顶上金球花冠；四周吊酒红、香槟色花球
+        const PI = Math.PI, WN = '#8a2440', GD = '#d8ac52', CR = '#fbe7c6';
+        V.cyl(0, .44, 0, 2.3, .7, WN, 36); V.torus(0, 1.16, 0, 2.3, .09, GD, PI / 2); V.cyl(0, 1.14, 0, 1.7, .55, CR, 32); V.cyl(0, 1.69, 0, 1.2, .5, WN, 28); V.torus(0, 2.2, 0, 1.2, .07, GD, PI / 2);
+        for (let i = 0; i < 24; i++) {const a = i * PI / 12; V.ball(2.34 * Math.cos(a), .8, 2.34 * Math.sin(a), .1, GD);}
+        const H0 = 2.2, H1 = 10.4, rad = t => .95 + .9 * Math.sin(t * Math.PI) - .5 * t;
+        for (let i = 0; i < 12; i++) {const col = i % 3 === 0 ? GD : i % 3 === 1 ? WN : '#b23a58'; let p = null;
+          for (let j = 0; j <= 16; j++) {const t = j / 16, a = i * PI / 6 + t * 3.4 * (i % 2 ? 1 : -1), r = rad(t), q = [r * Math.cos(a), H0 + (H1 - H0) * t * (.86 + (i % 4) * .046), r * Math.sin(a)];
+            if (p) {const dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2], flat = Math.hypot(dx, dz), len = Math.hypot(flat, dy);
+              V.boxR((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2, .05, len * 1.08, .3 * (1 - t * .6), col, -Math.atan2(dz, dx), 0, -Math.atan2(flat, dy));}
+            p = q;}
+          V.ball(p[0], p[1], p[2], .17, i % 2 ? GD : '#fff1cf', 1.3);}
+        V.cyl(0, 2.2, 0, .09, 8.4, GD, 8); V.ball(0, 10.8, 0, .55, GD, 1); V.torus(0, 10.8, 0, 1.0, .05, GD, PI / 2); V.torus(0, 10.8, 0, .8, .03, '#fff0c8', PI / 2);
+        for (let i = 0; i < 22; i++) {const a = i * 2.4, r = 2.8 + (i % 4) * .55, yy = 4.6 + ((i * 7) % 11) * .62, x = r * Math.cos(a), z = r * Math.sin(a), col = i % 3 === 0 ? '#f4d9a0' : i % 3 === 1 ? WN : '#c2486a';
+          V.cyl(x, yy, z, .006, top - yb - yy, '#c9a35a', 3); V.ball(x, yy, z, .3, col); V.torus(x, yy + .02, z, .31, .022, GD, PI / 2); V.cone(x, yy - .62, z, .09, .34, GD, 6);}
+      } else {
       // 叠石：四块天然石头错开叠起来，最上面一块边上有水流下来（几道亮白水帘 + 池里一圈水花）
       let h = .3; [[1.55, .5, '#8c8378', 0, 0], [1.15, .6, '#a0968a', .35, .2], [.85, .62, '#7a7065', -.2, -.15], [.55, .7, '#b3a99c', .12, .1]].forEach(([R, sy, c, du, dv], i) => {V.rock(du, h, dv, R, sy, c, i + 3, i * 1.3); h += R * sy * 1.25;});
       // 水顺着石头往下流：每股三段斜条（顶上一块边上 → 中间两块外沿 → 池面），白里带青
@@ -939,6 +975,7 @@ function* build(ctx, M) {
         for (let j = 0; j < 3; j++) {const [r0, y0] = pts[j], [r1, y1] = pts[j + 1], rm = (r0 + r1) / 2, L = Math.hypot(r1 - r0, y0 - y1), th = Math.atan2(r1 - r0, y0 - y1);
           V.boxR(ca * rm, (y0 + y1) / 2, sa * rm, .025, L + .04, w, j % 2 ? '#e3f4f7' : '#f4fbfc', -a, 0, th);}}
       for (let i = 0; i < 14; i++) {const a = -.7 + rnd() * 1.4; V.ball(Math.cos(a) * (1.6 + rnd() * .3), .5, Math.sin(a) * (1.6 + rnd() * .3), .08 + rnd() * .06, '#f4fbfc', .5);}
+      }
       {const circ = (R, n = 72) => Array.from({length: n}, (_, i) => [cx + R * Math.cos(i / n * 6.2832), cz + R * Math.sin(i / n * 6.2832)]), cl = curLv; curLv = 0;   // 地面同心圆拼花
         for (const [r0, r1, m] of [[4.3, 4.36, M_.gold], [5.6, 6.0, M_.inlay], [6.0, 6.06, M_.gold], [7.5, 7.56, M_.gold], [7.56, 8.1, M_.inlay], [8.1, 8.16, M_.gold]]) slab(m, circ(r1), [circ(r0)], yb + .03);
         for (let i = 0; i < 24; i++) {const a = i / 24 * 6.2832, c = Math.cos(a), sn = Math.sin(a), w = i % 2 ? .04 : .09, R0 = 6.2, R1 = i % 2 ? 6.9 : 7.35; slab(M_.gold, [[cx + c * R0 - sn * w, cz + sn * R0 + c * w], [cx + c * R1 - sn * w, cz + sn * R1 + c * w], [cx + c * R1 + sn * w, cz + sn * R1 - c * w], [cx + c * R0 + sn * w, cz + sn * R0 - c * w]], [], yb + .04);}
@@ -965,12 +1002,15 @@ function* build(ctx, M) {
       for (const vd of vs) {const xs = vd.map(p => p[0]), zs = vd.map(p => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2, ex = (Math.max(...xs) - Math.min(...xs)) / 2, ez = (Math.max(...zs) - Math.min(...zs)) / 2;
         // 洞口包围盒里每 2 米试一个点，离洞口中心由近到远；摊位之间至少 5 米
         const cand = []; for (let x = cx - ex; x <= cx + ex; x += 2) for (let z = cz - ez; z <= cz + ez; z += 2) cand.push([x, z]); cand.sort((p, q) => Math.hypot((p[0] - cx) / ex, (p[1] - cz) / ez) - Math.hypot((q[0] - cx) / ex, (q[1] - cz) / ez)); const got = [];
-        for (const [x, z] of cand) {if (n >= 8 || !pip(vd, x, z) || !free(x, z, 1.6, 1.4) || got.some(([a, b]) => Math.hypot(a - x, b - z) < 5)) continue; got.push([x, z]); const [c1, c2] = CAN[n % CAN.length], go = GO[n % GO.length], ry = (n % 2 ? .3 : -.3);
+        for (const [x, z] of cand) {if (n >= 8 || !pip(vd, x, z) || !free(x, z, 1.6, 1.4) || got.some(([a, b]) => Math.hypot(a - x, b - z) < 5)) continue; got.push([x, z]); const [c1, c2] = D.theme ? [['#8a2440', '#fbe7c6'], ['#d8ac52', '#fff4dc'], ['#2f7d73', '#fbe7c6'], ['#b23a58', '#fbe7c6']][n % 4] : CAN[n % CAN.length], go = GO[n % GO.length], ry = (n % 2 ? .3 : -.3);
           V.box(x, .35, z, 1.8, .55, .8, '#a07a52'); V.box(x, .9, z, 1.9, .04, .9, '#c9a77e'); for (const s of [-1, 1]) {V.cyl(x + s * .8, 0, z + .4, .18, .04, '#2a2b2f', 10); V.cylR(x + s * .8, .18, z + .4, .18, .06, '#2a2b2f', 0, Math.PI / 2, Math.PI / 2, 10);}
           for (const [du, dv] of [[-.9, -.42], [.9, -.42], [-.9, .42], [.9, .42]]) V.box(x + du, .9, z + dv, .05, 1.3, .05, '#6b4a32');
           for (let i = 0; i < 6; i++) V.boxR(x - .85 + i * .34, 2.28, z, .34, .04, 1.1, i % 2 ? c2 : c1, 0, .18, 0);
           for (let i = 0; i < 6; i++) V.box(x - .85 + i * .34, 2.08, z - .56, .34, .16, .02, i % 2 ? c2 : c1);
           for (let i = 0; i < 4; i++) {const m = go[i % 2]; V.pivot([x - .6 + i * .4, .94, z - .1, 1.3]); ITEM_(m.t)(V, x - .6 + i * .4, .94, z - .1, rnd, m); V.pivot(null);}
+          if (D.theme) {V.cyl(x, .025, z, 1.55, .012, c1, 28); V.cyl(x, .037, z, 1.3, .008, '#fbe7c6', 28); V.cyl(x, .045, z, 1.05, .006, c1, 28);
+            for (const du of [-.95, .95]) {V.cyl(x + du, 1.95, z - .56, .004, .2, '#8a6a30', 4); V.ball(x + du, 1.86, z - .56, .11, '#d8342c', 1.15); V.cyl(x + du, 1.93, z - .56, .05, .035, '#d8ac52', 8); V.cyl(x + du, 1.71, z - .56, .03, .06, '#d8ac52', 8);}
+            for (let i = 0; i < 9; i++) V.ball(x - .85 + i * .2125, 2.0 - Math.sin(i / 8 * Math.PI) * .06, z - .58, .028, '#ffe2a0', 1);}
           V.box(x, 1.55, z - .46, .9, .32, .03, '#2a2b2f'); V.box(x, 1.58, z - .48, .8, .24, .01, c1, 0, false);
           blkUV(k, x, z, 2.0, 1.0); campFolk.push({x, y, z: z + .9, ry: Math.PI, k}, {x: x + 1.0, y, z: z - 1.2, ry: .4, k}); if (n % 2) campFolk.push({x: x - .9, y, z: z - 1.3, ry: -.3, k}); n++;}
         // 洞口正下方再站一些逛的人（从一楼往下看不空）
@@ -996,6 +1036,12 @@ function* build(ctx, M) {
       {const P4 = C.poles; for (const [x, z] of P4) {V.cyl(x, 0, z, .04, 3.2, '#2a2b2f', 6); blkUV(k, x, z, .2, .2, .1);}
         for (let i = 0; i < P4.length; i++) {const a = P4[i], b = P4[(i + 1) % P4.length], L2 = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.floor(L2 / .8);
           for (let j = 1; j < n; j++) {const t = j / n, sag = Math.sin(t * Math.PI) * .45; V.ball(a[0] + (b[0] - a[0]) * t, 3.1 - sag, a[1] + (b[1] - a[1]) * t, .06, '#ffd890'); V.cyl(a[0] + (b[0] - a[0]) * t, 3.1 - sag + .04, a[1] + (b[1] - a[1]) * t, .004, .1, '#2a2b2f', 3);}}}
+      if (D.theme) {const P4 = C.poles, FL = ['#8a2440', '#d8ac52', '#2f7d73', '#f4a0b4', '#fbe7c6'];
+        for (let i = 0; i < P4.length; i++) {const a = P4[i], b = P4[(i + 1) % P4.length], L2 = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.floor(L2 / .55), yaw = -Math.atan2(b[1] - a[1], b[0] - a[0]);
+          for (let j = 1; j < n; j++) {const t = j / n, sag = Math.sin(t * Math.PI) * .3, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t; V.boxR(x, 2.62 - sag, z, .22, .2, .012, FL[(j + i) % 5], yaw, 0, 0); V.boxR(x, 2.5 - sag, z, .11, .08, .012, FL[(j + i) % 5], yaw, 0, 0);}
+          V.box(a[0], 0, a[1], .46, .34, .46, '#8a4a26'); V.box(a[0], .34, a[1], .5, .05, .5, '#d8ac52'); for (let j = 0; j < 6; j++) {const q = j * 1.05; V.ball(a[0] + Math.cos(q) * .13, .48 + (j % 2) * .06, a[1] + Math.sin(q) * .13, .09, j % 3 ? '#4f8a42' : FL[(i + j) % 4], 1);}}
+        {const [x, z] = C.fire; for (let i = 0; i < 3; i++) {const q = i * 2.09 + 1.35, bx = x + Math.cos(q) * 2.9, bz = z + Math.sin(q) * 2.9, m = i === 1 ? '#2f7d73' : '#8a2440';
+          V.box(bx, .02, bz, 1.5, .012, 1.1, '#fbe7c6', -q); for (let j = -2; j <= 2; j += 2) V.box(bx + Math.cos(q) * j * .28, .032, bz + Math.sin(q) * j * .28, .22, .006, 1.1, m, -q); V.box(bx, .032, bz, .36, .14, .28, '#d8ac52', -q + .4);}}}
       // 烧烤摊：木棚 + 招牌 + 炉台 + 冰柜（点单在这里，mall_play.js 的「烤串」）
       {const {x, z} = C.kiosk; V.box(x - .8, 0, z, 1.0, 1.0, 3.0, '#8a6a48'); V.box(x - .8, 1.0, z, 1.1, .05, 3.1, '#c9a77e'); for (const dz of [-1.5, 1.5]) for (const dx of [-1.6, 0]) V.box(x - .8 + dx * .5, 0, z + dz, .08, 2.6, .08, '#6b4a32');
         for (let i = 0; i < 6; i++) V.boxR(x - 1.2, 2.62, z - 1.5 + i * .6, 1.9, .04, .6, i % 2 ? '#f4f1ea' : '#c8643c', 0, 0, .2);
@@ -1003,7 +1049,7 @@ function* build(ctx, M) {
         V.box(x - 1.0, 1.05, z - .8, .8, .18, .9, '#2a2b2f'); V.box(x - 1.0, 1.2, z - .8, .74, .02, .82, '#ff6a2a', 0, false); for (let i = 0; i < 6; i++) V.cylR(x - .85, 1.26, z - 1.15 + i * .14, .006, .5, '#c9a35a', 0, Math.PI / 2, 0, 3);
         V.box(x - 1.0, 1.05, z + .9, .7, .6, .8, '#e8eef0'); V.glowV(z + .6, z + 1.2, 1.1, 1.6, x - .64, '#dff3ff'); blkUV(k, x - .9, z, 1.3, 3.2, .1); campFolk.push({x: x - 1.7, y, z: z - .3, ry: Math.PI / 2, k});}
       M.camp = C;}
-    {const g = V.geometry(); if (g) put(vcM, g);} V.lod = 8; curLv = keepLv; yield;}
+    {const g = V.geometry(); inGdn = true; if (g) put(vcM, g); inGdn = false;} V.lod = 8; curLv = keepLv; yield;}
   // ================= 人：店员、店里的客人、走廊里逛的人（toyfolk.js，按穿着分批实例化） =================
   M.lab = '人';
   {const {makeFolk} = await_(yield* importMod('./toyfolk.js?v=1012')), {mallFolk, planWalks} = await_(yield* importMod('./mall_folk.js?v=1012')), items = [], queues = [];
@@ -1128,7 +1174,7 @@ function* build(ctx, M) {
       for (const g of list) {const c = g.attributes.position.count; P.set(g.attributes.position.array, o * 3); Cc.set(c16(g.attributes.color.array), o * 3); o += c; since += c; g.dispose(); if (since > 60000) {since = 0; yield;}}
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('color', new T.BufferAttribute(Cc, 3, true)); own.geo.push(g);
       {const b = D.bbox; g.boundingSphere = new T.Sphere(new T.Vector3((b.x0 + b.x1) / 2, LV[list.lv] + 3, (b.z0 + b.z1) / 2), Math.hypot(b.x1 - b.x0, b.z1 - b.z0) / 2 + 6);}   // 不逐点算（19 万点要 9 毫秒）
-      const me = new T.Mesh(g, m); me.matrixAutoUpdate = false; me.userData.lv = list.lv; me.userData.ring = list.ring; B.lvMesh.push(me); root.add(me); tris += n / 3; calls++; yield; continue;}
+      const me = new T.Mesh(g, m); me.matrixAutoUpdate = false; me.userData.lv = list.lv; me.userData.ring = list.ring; me.userData.gdn = list.gdn; B.lvMesh.push(me); root.add(me); tris += n / 3; calls++; yield; continue;}
     const chunks = []; {let cur = [], nv = 0; for (const g of list) {const c = g.attributes.position.count * (g.index ? 2 : 1); if (cur.length && (cur.length >= 120 || nv + c > 60000)) {chunks.push(cur); cur = []; nv = 0;} cur.push(g); nv += c;} if (cur.length) chunks.push(cur);}
     for (const ch of chunks) {const g = mergeGeoms(T, ch); for (const q of ch) q.dispose(); if (!g) continue; own.geo.push(g); const o = new T.Mesh(g, m); o.matrixAutoUpdate = false; o.userData.lv = -1; if (m.transparent) o.renderOrder = 2; root.add(o); tris += (g.index ? g.index.count : g.attributes.position.count) / 3; calls++; yield;}}
   // 外壳自己的底面（y≈0）会把中庭、扶梯洞盖住：把外壳占地里 y < 0.3 的三角形删掉（只动内存里的几何；外面看不见底面）
