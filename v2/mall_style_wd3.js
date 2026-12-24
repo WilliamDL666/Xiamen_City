@@ -257,11 +257,13 @@ function* wdKtv(O, T) {
       R.sign(c, 2.5, rv - .09, Math.min(1.8, bw - 1.2), .34, '包厢 ' + (i + 1) + ' · ' + NAMES[i], '', '#2a1a4a', AM);
       B(INK, c, .9, D - .16, sw + .2, 1.6, .08, .02); B(['#3a6ad0', '#d04a8a', '#2a9a8a'][i % 3], c, .98, D - .21, sw, 1.44, .012, 0, .8); R.sign(c, 1.55, D - .23, sw * .72, .34, '♪ ' + SONG[i], '', '#2a2a7a', '#ffffff');
       // U 形沙发和茶几
-      const sv = D - 2.8, x = bw / 2 - .55, col = ['#c02a5a', '#6a3ab0', '#2a7a9a'][i % 3];
+      const sv = D - 2.8, x = 1.42, col = ['#c02a5a', '#6a3ab0', '#2a7a9a'][i % 3];
       B(col, c, .03, sv - 1.0, Math.min(2.4, bw - 1.2), .42, .55, .1); B(col, c, .45, sv - 1.23, Math.min(2.4, bw - 1.2), .48, .16, .07);
       for (const e of [-1, 1]) {B(col, c + e * x, .03, sv, .5, .42, 1.5, .1); B(col, c + e * (x + .2), .45, sv, .14, .48, 1.5, .06); blk(c + e * x, sv, .55, 1.5);}
       B(INK, c, .03, sv + .1, 1.1, .42, .64, .06); B(NEON[2], c, .452, sv + .1, 1.0, .006, .55, 0, .6); for (const [du, cc] of [[-.33, NEON[1]], [0, AM], [.33, NEON[0]]]) R.pot(cc, c + du, .46, sv + .1, [[0, .03], [.16, .045]], 8); plate(R, c + .2, .46, sv + .3, '#ff6a5a', .11);
       for (const e of [-.14, .14]) {B(INK, c + e, .46, sv - .14, .035, .035, .2); R.ball(SILVER, c + e, .49, sv - .26, .035);}
+      // 点歌台：宽 .55、深 .45、高 1.15
+      {const u = c + 1.75, v = D - 1.1; B(INK, u, .02, v, .55, .06, .45, .02); B('#3a3050', u, .08, v, .3, .84, .24, .04); B(INK, u, .92, v, .55, .23, .1, .02); B('#3ad0e0', u, .945, v - .055, .47, .18, .006, 0, 1.1); blk(u, v, .6, .5);}
       B(INK, c, H - .5, D - 2.5, .012, .46, .012); R.ball(SILVER, c, H - .66, D - 2.5, .18, .6); for (let k = 0; k < 8; k++) B(NEON[k % 4], c - bw * .35 + (k * .83) % (bw * .7), H - .08, rv + .6 + (k * 1.31) % (D - rv - 1.2), .18, .03, .18, 0, 1.3);
       blk(c, sv - 1.05, Math.min(2.4, bw - 1.2), .6); blk(c, sv + .1, 1.1, .64);}
     // 大厅：左边前台，右边零食饮料架，两边等候沙发，中间小舞台立麦
@@ -283,6 +285,7 @@ export const STYLES = {...S2, wddine: wdDine, wdsweet: wdSweet, wdbanquet: wdBan
 const st = (t, en, c = RED, more = {}) => ({t, c, c2: OR, en, ...more});
 const EN = {hotpot: 'HOT POT', minnan: 'MINNAN CUISINE', japan: 'JAPANESE', bbq: 'BARBECUE', noodle: 'NOODLES', tea: 'TEA HOUSE', snack: 'XIAMEN SNACKS', sweet: 'DESSERT & DRINKS'};
 export const STYLED = {...D2,
+  '奶芙甜品屋': st('wdsweet', 'DESSERT HOUSE', OR),
   '国惠大酒楼': st('wdbanquet', 'GUOHUI RESTAURANT'), '惠和酒楼': st('wdbanquet', 'HUIHE RESTAURANT'),
   '丙州煎蟹': st('wdcrab', 'BINGZHOU PAN-FRIED CRAB'), '海味煎蟹': st('wdcrab', 'PAN-FRIED CRAB'),
   '鑫客家府第': st('wdhakka', 'HAKKA CUISINE'), '客家府第': st('wdhakka', 'HAKKA CUISINE'),

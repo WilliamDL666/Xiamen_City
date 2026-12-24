@@ -182,6 +182,8 @@ export function setupWanda(ctx, M) {
     }
     // 电玩城和 KTV 的业态没有现成玩法，去掉按业态硬配的“动手”项，换上自己的
     if (/大玩家|开心电玩城|大歌星|星声/.test(o.name)) {menu.items = menu.items.filter(it => it.m?.t !== 'play'); const k = /大歌星|星声/.test(o.name); menu.title = k ? 'KTV · 开房' : '电玩城'; sp.icon = k ? '🎤' : '🎮'; sp.prompt = k ? '开房唱歌' : '玩一会儿';}
+    // 摄影、积木桌、小电器、宠物店：业态归在“生活”里，现成的做蜡烛之类对不上，去掉
+    if (/影像馆|积木桌|小电器|宠物屋/.test(o.name)) {menu.items = menu.items.filter(it => it.m?.t !== 'play'); menu.title = o.type; sp.icon = /影像/.test(o.name) ? '📷' : /积木/.test(o.name) ? '🧱' : /宠物/.test(o.name) ? '🐾' : '🔌';}
     if (/大玩家|开心电玩城/.test(o.name)) menu.items = [act('抓娃娃', 10, '¥10 一次', {t: 'toy', k: 0, c: '#f08ab0'}, claw), act('节奏鼓', 5, '¥5 一局', {t: 'play', g: '🥁', c: '#d8392f'}, drum),
       act('投篮机', 5, '¥5 一局', {t: 'play', g: '🏀', c: '#f08a35'}, () => {if (poor(5) || !buy({n: '投篮机投币', p: 5, kind: 'fun', id: 'wd_hoop_coin'})) return; M.play?.start('hoop', info);}), act('兑奖柜台', 0, '彩票换礼物', {t: 'play', g: '🎁', c: '#e2a84c'}, prize), ...menu.items];
     else if (/大歌星|星声/.test(o.name)) menu.items = [act('开房唱歌', 68, '¥68 唱三首', {t: 'play', g: '🎤', c: '#8a3ab0'}, ktv), ...menu.items];

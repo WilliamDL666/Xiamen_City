@@ -6,7 +6,7 @@ import {gold, shell} from './finish_objects.js?v=1012';
 import {studio} from './retail_wear.js?v=1012';
 import {STYLES as S1, STYLED as D1, base, caseBox, stool, table, register} from './mall_style_wd.js?v=1012';
 
-const RED = '#d8392f', DEEP = '#96241f', OR = '#f08a35', AM = '#ffc84f', CREAM = '#fff0d2', WHITE = '#fff8ec', WOOD = '#a8603a', WOODL = '#d59a5c', INK = '#2a2b2f', LIGHT = '#fff3cf', SILVER = '#c9ced4', BLUE = '#5ab0d8', GREEN = '#6ab86a', PINK = '#ff9fb0', PI = Math.PI;
+const RED = '#d8392f', DEEP = '#96241f', OR = '#f08a35', AM = '#ffc84f', CREAM = '#fff0d2', WHITE = '#fff8ec', WOOD = '#a8603a', WOODL = '#d59a5c', INK = '#2a2b2f', WOODD = '#6a3a24', LIGHT = '#fff3cf', SILVER = '#c9ced4', BLUE = '#5ab0d8', GREEN = '#6ab86a', PINK = '#ff9fb0', PI = Math.PI;
 
 // 竖着的圆片（面向 ±u 或 ±v）：几条横条叠出来，省面
 export function vdisk(R, u, y, v, r, col, axis = 'u', th = .02) {const n = 5, h = 2 * r / n;
@@ -120,11 +120,17 @@ function* wdKids(O, T) {
     B(RED, -5.3, .03, 7.6, .9, .9, .5, .06); for (let i = 0; i < 6; i++) B(AM, -5.3, .86 - i * .15, 7.32 - i * .2, .6, .07, .24, .02); for (const e of [-.34, .34]) for (let i = 0; i < 6; i++) B(OR, -5.3 + e, .86 - i * .15, 7.32 - i * .2, .07, .18, .24, .02);
     B(BLUE, -3.5, .03, 7.2, 1.5, .34, 1.4, .1); for (let i = 0; i < 36; i++) R.ball(TOY[i % 6], -4.1 + (i % 6) * .23, .38 + (i % 2) * .04, 6.65 + Math.floor(i / 6) * .22, .11);
     blk(-4.3, 7.2, 3.4, 2.1);
-    bear(R, 0, .03, 7.6, 2.4); B(RED, 0, .72, 7.26, .5, .1, .12, .03); blk(0, 7.6, 1.2, 1.0);
+    bear(R, 0, .03, 10.4, 2.4); B(RED, 0, .72, 10.06, .5, .1, .12, .03); blk(0, 10.4, 1.2, 1.0);
     // 门口：小火车展台
     B(WOODL, 0, .03, 1.35, 2.2, .5, .8, .05); B(GREEN, 0, .53, 1.35, 2.14, .02, .74); for (const b of [-.17, .17]) B(INK, 0, .555, 1.35 + b, 1.9, .012, .025);
     for (const [i, c] of [RED, BLUE, AM].entries()) {const x = -.6 + i * .6; B(c, x, .6, 1.35, .48, .2, .3, .04); if (!i) {B(c, x - .1, .8, 1.35, .2, .16, .26, .03); R.pot(INK, x + .12, .8, 1.35, [[0, .05], [.14, .06]], 8);} for (const e of [-.15, .15]) for (const b of [-.17, .17]) wheel(R, x + e, .61, 1.35 + b, .05, INK, 'v');}
     blk(0, 1.35, 2.2, .85);
+    // 中后部试玩区：拼图地垫上一张积木试玩桌，两个矮展台（小汽车、机器人），走道在两侧
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) B([AM, BLUE, GREEN, PINK][(i + j) % 4], -1.75 + i * .5, .031, 7.25 + j * .5, .48, .012, .48);
+    playTable(R, 0, 8.0, 2.0, .9, '#4a9ad0'); blk(0, 8.0, 2.7, 1.4); hang(R, 0, 7.2, '积 木 试 玩 区', 'TRY & PLAY', OR);
+    B(WOODL, 3.6, .02, 8.3, 1.8, .34, .95, .05); for (const [i, c] of [RED, BLUE, AM].entries()) {const x = 3.0 + i * .6; if (i === 1) {B(c, x, .36, 8.3, .26, .3, .18, .03); B(SILVER, x, .66, 8.3, .2, .18, .16, .03); for (const e of [-.05, .05]) R.ball(INK, x + e, .77, 8.21, .022); for (const e of [-.18, .18]) B(SILVER, x + e, .4, 8.3, .06, .22, .06);}
+      else {B(c, x, .42, 8.3, .42, .12, .24, .05); B(c, x - .03, .54, 8.3, .22, .11, .2, .04); for (const e of [-.14, .14]) for (const b of [-.13, .13]) wheel(R, x + e, .42, 8.3 + b, .065, INK, 'v');}} blk(3.6, 8.3, 1.85, 1.0);
+    B(WOODL, -1.7, .02, 5.5, 1.2, .22, .8, .05); for (const [i, c] of [RED, GREEN].entries()) {const x = -2.0 + i * .6; B(c, x, .34, 5.5, .28, .18, .6, .1); B(c, x, .5, 5.65, .24, .16, .2, .06); B(INK, x, .56, 5.36, .2, .035, .035); B(INK, x, .48, 5.36, .03, .1, .03); for (const e of [-.15, .15]) for (const b of [-.2, .2]) wheel(R, x + e, .32, 5.5 + b, .08, INK);} blk(-1.7, 5.5, 1.25, .85);
     // 收银台（右后）
     const cu = hw - 3.0, cv = D - 2.3; B(OR, cu, .03, cv, 2.6, .98, .6, .08); B(shell, cu, 1.01, cv, 2.7, .05, .72); R.sign(cu, .42, cv - .32, 1.1, .34, '收 银 台', 'CASHIER', OR, WHITE);
     for (const e of [-1, 1]) {register(R, cu + e * .7, cv, 1.06); stand(R, O, cu + e * .6, cv + .66, .3);} blk(cu, cv + .3, 2.7, 1.3);
@@ -164,8 +170,115 @@ function* wdHair(O, T) {
   return res;
 }
 
-export const STYLES = {...S1, wdelec: wdElec, wdkids: wdKids, wdhair: wdHair};
+// ================= 儿童摄影：三面布景、相机和柔光灯、相框墙 =================
+function frameShot(R, u, y, v, w, h, c, axis) {const {B} = R; if (axis === 'u') {B(gold, u, y, v, .025, h, w); B(c, u + (u < 0 ? .016 : -.016), y + .04, v, .006, h - .08, w - .08); vdisk(R, u + (u < 0 ? .022 : -.022), y + h * .55, v, h * .16, '#f4d0b0', 'u', .006);}}
+function softbox(R, u, v) {const {B} = R; B(INK, u, .02, v, .5, .03, .5); B(INK, u, .02, v, .035, 1.7, .035); B('#3a3d44', u, 1.55, v, .62, .62, .16, .03); B(LIGHT, u, 1.6, v - .085, .54, .52, .006, 0, 1.3);}
+function* wdPhoto(O, T) {
+  const {hw, D} = O, Z = blocker(O), blks = [];
+  const res = room(O, T, O.name, R => {
+    const {B, H} = R, blk = (u, v, wu, dv) => blks.push([u, v, wu, dv]); base(R, {floor: '#f2e2c8', wall: '#fff2ea', lane: 0});
+    for (const [i, c] of ['#8ad0f0', '#ffb8c8', '#a8d8a0'].entries()) {const u = (i - 1) * (2 * hw - .3) / 3; B(c, u, 0, D - .07, (2 * hw - .3) / 3 - .06, H - .02, .06); B(c, u, .03, D - .75, (2 * hw - .3) / 3 - .3, .012, 1.3); B(SILVER, u, H - .1, D - .13, (2 * hw - .3) / 3 - .1, .06, .05);}
+    headSign(R, O.name, O.cfg.en, '#c2507a');
+    // 布景里的道具：小椅子、大熊、气球、小木马
+    const sv = D - 1.3; B(WOODL, -.1, .34, sv, .46, .05, .42); B(WOODL, -.1, .39, sv + .19, .46, .5, .05); for (const a of [-.19, .19]) for (const b of [-.17, .17]) B(WOODL, -.1 + a, .02, sv + b, .045, .34, .045);
+    bear(R, .75, .03, sv, 1.1); for (const [i, c] of [RED, AM, BLUE].entries()) {const u = -1.0 - i * .24; R.ball(c, u, 1.5 + i * .25, sv + .2, .18); B(SILVER, u, .4, sv + .2, .006, 1.1 + i * .25, .006);}
+    B(RED, 2.6, .35, sv, .2, .3, .7, .08); R.ball(RED, 2.6, .85, sv - .34, .14); for (const e of [-.14, .14]) B(WOODD, 2.6 + e, .02, sv, .05, .06, .9); B(AM, 2.6, .12, sv - .2, .08, .25, .06); B(AM, 2.6, .12, sv + .2, .08, .25, .06);
+    B(WHITE, -2.6, .03, sv, 1.0, .5, .5, .1); R.ball(PINK, -2.8, .66, sv, .14); R.ball(AM, -2.45, .66, sv, .12); blk(0, sv, 2 * hw - 1.2, 1.1);
+    // 相机三脚架和两盏柔光灯
+    const cv = D - 3.9; for (const [du, dv] of [[-.3, -.2], [.3, -.2], [0, .3]]) B(INK, du * .7, .02, cv + dv * .7, .035, 1.15, .035); B(INK, 0, 1.17, cv, .34, .22, .2, .04); R.ball('#3a4a60', 0, 1.28, cv + .12, .08); B(RED, .11, 1.39, cv, .06, .025, .06); blk(0, cv, .7, .7);
+    for (const u of [-1.9, 1.9]) {softbox(R, u, D - 2.9); blk(u, D - 2.9, .6, .5);}
+    // 两面相框墙
+    for (const s of [-1, 1]) for (let j = 0; j < 2; j++) for (let i = 0, v = 1.5; v < D - 3.6; v += .95, i++) frameShot(R, s * (hw - .09), .95 + j * .75, v + (j % 2) * .2, .7, .56, ['#8ad0f0', '#ffd27a', '#ffb8c8', '#a8d8a0'][(i + j * 2) % 4], 'u');
+    // 左前等候长凳和小服装架、右前前台
+    B('#c2507a', -hw + .45, .03, 2.3, .55, .4, 1.8, .1); B(PINK, -hw + .24, .43, 2.3, .14, .42, 1.8, .06); blk(-hw + .45, 2.3, .6, 1.8);
+    const fu = hw - 1.25; B('#c2507a', fu, .03, 2.6, 1.5, .98, .56, .08); B(shell, fu, 1.01, 2.6, 1.6, .05, .66); register(R, fu - .3, 2.6, 1.06); stand(R, O, fu + .25, 3.18, .3); blk(fu, 2.9, 1.6, 1.2);
+    R.sign(0, H - .5, 2.2, 2.6, .34, '满月照 · 亲子照 · 证件照', '', '#c2507a', WHITE);
+  }, .05 + (O.cfg.lift || 0));
+  for (const q of blks) Z.blk(...q);
+  Z.guest(0, 2.0); Z.guest(0, 4.6); Z.guest(-1.6, 5.2);
+  return res;
+}
+
+// ================= 积木桌：矮桌、小凳、分色积木箱墙、大模型 =================
+function brick(R, u, y, v, w, d, c) {R.B(c, u, y, v, w, .07, d); for (let x = u - w / 2 + .05; x < u + w / 2 - .03; x += .1) R.B(c, x, y + .07, v, .045, .025, .045);}
+function playTable(R, u, v, w, d, col) {const {B} = R, C = [RED, AM, BLUE, GREEN, WHITE, OR]; B(col, u, .44, v, w, .07, d, .03); for (const a of [-1, 1]) for (const b of [-1, 1]) B(WOODL, u + a * (w / 2 - .08), .02, v + b * (d / 2 - .08), .07, .42, .07);
+  for (let i = 0; i < 9; i++) {const x = u - w / 2 + .2 + (i * .43) % (w - .4), z = v - d / 2 + .16 + (i * .29) % (d - .32); for (let k = 0; k <= i % 3; k++) brick(R, x, .51 + k * .07, z, .2, .1, C[(i + k) % 6]);}
+  for (const [du, dv] of [[-w / 2 - .22, 0], [w / 2 + .22, 0], [-w * .2, -d / 2 - .22], [w * .2, d / 2 + .22]]) {R.disk(C[Math.floor(Math.abs(du * 7 + dv * 5)) % 6], u + du, .02, v + dv, .15, .28, 10);}}
+function* wdBlock(O, T) {
+  const {hw, D} = O, Z = blocker(O), blks = [], C = [RED, AM, BLUE, GREEN, WHITE, OR];
+  const res = room(O, T, O.name, R => {
+    const {B, H, f} = R, blk = (u, v, wu, dv) => blks.push([u, v, wu, dv]); base(R, {floor: '#f6e8c8', wall: '#fff6e4', lane: 0});
+    B('#ffd860', 0, 0, D - .07, 2 * hw - .12, H - .02, .06); headSign(R, O.name, O.cfg.en, OR);
+    // 两面分色积木箱墙
+    for (const s of [-1, 1]) {const u = s * (hw - .32); for (let j = 0; j < 3; j++) {const y = .3 + j * .55; B(WOODL, u, y - .04, D / 2 + .2, .46, .04, D - 3.4); for (let v = 1.95, i = j; v < D - 1.5; v += .55, i++) {B(C[i % 6], u, y, v, .38, .34, .46, .05); B(INK, u - s * .195, y + .2, v, .008, .08, .24); brick(R, u - s * .03, y + .34, v, .16, .1, C[(i + 2) % 6]);}}
+      blk(u, D / 2 + .2, .5, D - 3.4); R.sign(s * (hw - .1), 2.4, D / 2, 2.2, .42, '按颜色取积木', '', OR, WHITE, -s * f * PI / 2);}
+    // 后墙展台：灯塔、大桥、小房子
+    B(WOOD, 0, .02, D - .5, 2 * hw - 1.6, .6, .6, .03); for (let k = 0; k < 7; k++) B(k % 2 ? RED : WHITE, -2.2, .62 + k * .15, D - .5, .42 - k * .03, .15, .42 - k * .03); B(AM, -2.2, 1.67, D - .5, .2, .14, .2, 0, 1.2);
+    for (const e of [-.7, .7]) B(OR, e, .62, D - .5, .14, .9, .2); B(RED, 0, 1.0, D - .5, 2.3, .08, .24); for (let x = -1.05; x <= 1.1; x += .15) B(SILVER, x, 1.08, D - .5, .018, .34 - Math.min(.3, Math.abs(Math.abs(x) - .7) * .5), .018);
+    B(BLUE, 2.2, .62, D - .5, .8, .5, .45); for (let k = 0; k < 4; k++) B(RED, 2.2, 1.12 + k * .08, D - .5, .9 - k * .22, .08, .52); B(AM, 2.2, .72, D - .735, .18, .26, .012); blk(0, D - .5, 2 * hw - 1.6, .7);
+    // 三张矮桌
+    for (const [u, v, c] of [[-1.3, 3.4, '#4a9ad0'], [1.3, 5.6, '#6ab86a'], [-1.3, 7.6, '#f0a040']]) {playTable(R, u, v, 1.3, .9, c); blk(u, v, 1.9, 1.4);}
+    const fu = hw - 1.3; B(OR, fu, .03, 2.0, 1.2, .98, .5, .08); B(shell, fu, 1.01, 2.0, 1.3, .05, .6); register(R, fu - .2, 2.0, 1.06); stand(R, O, fu + .22, 2.52, .3); blk(fu, 2.25, 1.3, 1.1);
+    R.sign(0, H - .5, 2.2, 2.4, .34, '积木畅玩 ¥39 一小时', '', RED, WHITE);
+  }, .05 + (O.cfg.lift || 0));
+  for (const q of blks) Z.blk(...q);
+  Z.guest(0, 1.8); Z.guest(1.2, 3.6); Z.guest(-.2, 5.4); Z.guest(1.2, 7.8);
+  return res;
+}
+
+// ================= 家居小电器：水壶、电饭煲、风扇、吹风机 =================
+function kettle(R, u, y, v, c) {R.disk(INK, u, y, v, .1, .025, 10); R.pot(c, u, y + .025, v, [[0, .1], [.14, .095], [.21, .06], [.23, .02]], 10); R.B(INK, u, y + .1, v + .12, .025, .14, .03);}
+function cooker(R, u, y, v, c) {R.pot(c, u, y, v, [[0, .13], [.16, .15], [.2, .11], [.22, .03]], 12); R.B(INK, u, y + .06, v - .15, .1, .06, .012); R.B(GREEN, u, y + .085, v - .158, .03, .015, .004, 0, 1.4);}
+function fan(R, u, y, v, c) {R.disk(c, u, y, v, .11, .025, 10); R.B(SILVER, u, y + .02, v, .025, .22, .025); vdisk(R, u, y + .38, v, .16, c, 'v', .05); vdisk(R, u, y + .38, v - .032, .12, '#e8f0f4', 'v', .008); R.ball(c, u, y + .38, v - .045, .03);}
+function dryer(R, u, y, v, c) {R.B(c, u, y + .14, v, .12, .11, .22, .05); R.B(INK, u, y + .15, v - .14, .08, .08, .06, .02); R.B(c, u, y + .02, v + .03, .05, .13, .06);}
+function* wdAppl(O, T) {
+  const {hw, D} = O, Z = blocker(O), blks = [], C = [WHITE, RED, SILVER, '#3a3d44', '#8ac8b0'], K = [kettle, cooker, fan, dryer];
+  const res = room(O, T, O.name, R => {
+    const {B, H, f} = R, blk = (u, v, wu, dv) => blks.push([u, v, wu, dv]); base(R, {floor: '#f4ecdc', lane: 0, ribbons: false});
+    for (const u of [-hw * .45, hw * .45]) {B(RED, u, H - .12, D / 2, .14, .1, D - .8); B(LIGHT, u, H - .135, D / 2, .08, .014, D - 1.0, 0, 1.3);}
+    B('#e8e4da', 0, 0, D - .07, 2 * hw - .12, H - .02, .06); headSign(R, O.name, O.cfg.en);
+    for (const s of [-1, 1]) {const u = s * (hw - .34); for (let j = 0; j < 3; j++) {const y = .42 + j * .6; B(WOODL, u, y - .04, D / 2 + .2, .48, .04, D - 2.8); B(LIGHT, u - s * .22, y - .05, D / 2 + .2, .02, .012, D - 3.0, 0, 1.3);
+          for (let v = 1.75, i = j + (s > 0 ? 2 : 0); v < D - 1.2; v += .46, i++) K[j === 2 ? (i % 2 ? 2 : 3) : (i + j) % 2](R, u, y, v, C[i % 5]);}
+      blk(u, D / 2 + .2, .52, D - 2.8); R.sign(s * (hw - .1), 2.45, D / 2, 2.4, .42, s < 0 ? '厨 房 小 电' : '生 活 小 电', '', RED, LIGHT, -s * f * PI / 2);}
+    for (let u = -2.4; u < 2.5; u += .8) fan(R, u, .5, D - .55, C[Math.abs(Math.round(u * 2)) % 5]); B(WOODL, 0, .02, D - .55, 5.6, .48, .6, .03); blk(0, D - .55, 5.6, .7);
+    for (const v of [3.4, 6.4]) {B(WHITE, 0, .03, v, 2.0, .72, .95, .05); B(RED, 0, .03, v - .48, 1.8, .1, .012); B(shell, 0, .75, v, 2.06, .04, 1.0); cooker(R, -.6, .79, v, RED); kettle(R, 0, .79, v, SILVER); fan(R, .55, .79, v + .15, WHITE); dryer(R, .7, .79, v - .25, '#8ac8b0'); blk(0, v, 2.1, 1.05);}
+    const fu = hw - 1.6; B(RED, fu, .03, D - 1.9, 1.4, .98, .5, .05); B(shell, fu, 1.01, D - 1.9, 1.5, .05, .6); register(R, fu - .25, D - 1.9, 1.06); stand(R, O, fu + .25, D - 1.38, .3); blk(fu, D - 1.65, 1.5, 1.1);
+  }, .06 + (O.cfg.lift || 0));
+  for (const q of blks) Z.blk(...q);
+  Z.guest(-1.6, 2.2); Z.guest(1.6, 4.8); Z.guest(-1.6, 7.6);
+  return res;
+}
+
+// ================= 宠物用品：宠粮墙、猫爬架、小猫小狗、鱼缸 =================
+function cat(R, u, y, v, c) {R.B(c, u, y, v, .18, .15, .28, .07); R.ball(c, u, y + .2, v - .13, .1); for (const e of [-.055, .055]) {R.B(c, u + e, y + .27, v - .13, .04, .06, .03); R.ball(INK, u + e * .7, y + .22, v - .22, .014);} R.B(c, u, y + .1, v + .16, .045, .2, .045, .02);}
+function dog(R, u, y, v, c) {R.B(c, u, y + .08, v, .22, .2, .36, .08); R.ball(c, u, y + .38, v - .18, .13); R.B(CREAM, u, y + .3, v - .31, .1, .08, .08, .03); R.ball(INK, u, y + .37, v - .36, .025); for (const e of [-.12, .12]) {R.B(WOODD, u + e, y + .28, v - .17, .05, .17, .09, .02); R.ball(INK, u + e * .45, y + .43, v - .29, .016);} for (const a of [-.07, .07]) for (const b of [-.12, .12]) R.B(c, u + a, y, v + b, .055, .1, .055);}
+function* wdPet(O, T) {
+  const {hw, D} = O, Z = blocker(O), blks = [], C = [OR, '#6ab86a', BLUE, RED, AM];
+  const res = room(O, T, O.name, R => {
+    const {B, H, f} = R, blk = (u, v, wu, dv) => blks.push([u, v, wu, dv]); base(R, {floor: '#eee0c4', wall: '#f4f6e4', foot: GREEN, lane: 0, ribbons: false});
+    for (let v = 1.2; v < D - .8; v += 1.8) for (const u of [-hw * .45, hw * .45]) {R.disk(INK, u, H - .1, v, .09, .1, 8); R.disk('#fff7dc', u, H - .112, v, .07, .012, 8, 1.4);}
+    B('#a8d8b0', 0, 0, D - .07, 2 * hw - .12, H - .02, .06); headSign(R, O.name, O.cfg.en, '#3f8a5a');
+    // 左墙：宠粮袋和罐头
+    {const u = -hw + .34; for (let j = 0; j < 3; j++) {const y = .14 + j * .62; B(WOODL, u, y - .03, D / 2 + .2, .48, .035, D - 3); for (let v = 1.8, i = j; v < D - 1.3; v += .42, i++) if (j < 2) {B(C[i % 5], u, y, v, .26, .46, .34, .06); B(WHITE, u + .135, y + .14, v, .006, .18, .2);} else {R.pot(SILVER, u, y, v, [[0, .09], [.13, .09], [.14, .075]], 8); R.disk(C[i % 5], u, y + .04, v, .093, .06, 8);}}
+      blk(u, D / 2 + .2, .52, D - 3); R.sign(-hw + .1, 2.4, D / 2, 2.0, .42, '猫 粮 · 狗 粮', '', '#3f8a5a', WHITE, f * PI / 2);}
+    // 右墙：猫爬架和两层小窝
+    {const u = hw - .55; for (const [v, hs] of [[2.6, [.5, 1.05, 1.6]], [4.0, [.8, 1.35]]]) {B(INK, u, .02, v, .7, .06, .7); for (const [i, h] of hs.entries()) {B('#c8a070', u + (i % 2 ? .14 : -.14), .08, v, .09, h, .09); B('#e8d4b0', u + (i % 2 ? .08 : -.1), h + .06, v, .46, .08, .46, .04);} cat(R, u + (hs.length % 2 ? -.1 : .08), hs[hs.length - 1] + .14, v, hs.length % 2 ? '#f08a35' : '#e8e4da'); blk(u, v, .75, .75);}
+      for (let i = 0; i < 4; i++) {const v = 5.4 + i * .95; B(WHITE, u, .02, v, .72, .62, .82, .04); B('#cfe6ee', u - .37, .1, v, .012, .46, .66, 0, .3); (i % 2 ? dog : cat)(R, u - .1, .06, v, ['#d8a060', '#8a8a92', '#f4efe6', '#3a3230'][i]); B(C[i % 5], u, .66, v, .5, .12, .6, .05);} blk(u, 6.8, .8, 4.0);
+      R.sign(hw - .1, 2.4, 6.6, 2.0, .42, '寄 养 · 洗 护', '', '#3f8a5a', WHITE, -f * PI / 2);}
+    // 中间：小狗展台、窝垫、玩具筐；后墙鱼缸
+    B(WOODL, -.3, .02, 3.6, 1.5, .34, 1.0, .06); dog(R, -.6, .36, 3.6, '#e8c890'); cat(R, .15, .36, 3.55, '#8a8a92'); blk(-.3, 3.6, 1.55, 1.05);
+    for (const [i, c] of [PINK, BLUE, AM].entries()) {const u = -1.1 + i * .9; R.disk(c, u, .02, 6.2, .34, .14, 14); R.disk(CREAM, u, .16, 6.2, .24, .04, 14);} blk(-.2, 6.2, 2.6, .75);
+    B(WOOD, -.6, .02, D - .5, 3.0, .7, .6, .03); B('#7fd0e0', -.6, .72, D - .5, 2.9, .75, .5, 0, .5); B(INK, -.6, 1.47, D - .5, 3.0, .08, .6); for (let i = 0; i < 9; i++) {const x = -1.9 + i * .33, y = .88 + (i % 3) * .18; B([OR, RED, AM][i % 3], x, y, D - .77, .11, .06, .012); B([OR, RED, AM][i % 3], x + .075, y - .005, D - .77, .04, .07, .012);} for (let i = 0; i < 6; i++) B(GREEN, -1.8 + i * .5, .73, D - .755, .05, .2 + (i % 3) * .1, .012); blk(-.6, D - .5, 3.1, .7);
+    const fu = hw - 1.5; B('#3f8a5a', fu, .03, D - 1.7, 1.4, .98, .5, .08); B(shell, fu, 1.01, D - 1.7, 1.5, .05, .6); register(R, fu - .25, D - 1.7, 1.06); stand(R, O, fu + .25, D - 1.18, .3); blk(fu, D - 1.45, 1.5, 1.1);
+  }, .05 + (O.cfg.lift || 0));
+  for (const q of blks) Z.blk(...q);
+  Z.guest(.8, 2.2); Z.guest(-1.4, 5.0); Z.guest(.8, 7.6);
+  return res;
+}
+
+export const STYLES = {...S1, wdelec: wdElec, wdkids: wdKids, wdhair: wdHair, wdphoto: wdPhoto, wdblock: wdBlock, wdappl: wdAppl, wdpet: wdPet};
 const st = (t, en, c = RED) => ({t, c, c2: OR, en});
 export const STYLED = {...D1,
   '国美电器': st('wdelec', 'HOME APPLIANCES'), '鹭岛电器': st('wdelec', 'HOME APPLIANCES'), '儿童城': st('wdkids', 'KIDS CITY', OR), '童趣城': st('wdkids', 'KIDS CITY', OR), '小剪刀理发': st('wdhair', 'KIDS HAIRCUT', OR),
+  '小脚印影像馆': st('wdphoto', 'KIDS PHOTO'), '搭搭积木桌': st('wdblock', 'BRICK TABLES', OR), '清风小电器': st('wdappl', 'HOME APPLIANCES'), '毛球宠物屋': st('wdpet', 'PET SUPPLIES'),
 };
