@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>商场小测试页</title>
+<!--
+  只装一座商场、不载城市（生图建模 12-24，整机内存凑不够时看配色和地面用）。
+  网址参数：mall=paji|powerlong|zhonghua|wanda  lv=楼层名或序号  tod=day|night  src=repo|copy|names（后两种要测试服提供 /copy/v2/、/names/v2/）
+           t=游戏钟点（分钟，默认 490 = 新存档早上 8:10）  view=拍摄口令（见 VIEWS）
+  灯光、曝光、色调映射、环境光不在本页另写数值：直接从 main.js 的 TOD、scenery.js 的 LOOK 和 lookChunks 读。
+  看不了的：从街上往里看（没有外壳和门前）、最长一帧、M.burst。
+-->
+<style>html,body{margin:0;overflow:hidden;background:#000}canvas{display:block}#toast,#info{position:fixed;left:8px;font:12px sans-serif;color:#fff;text-shadow:0 0 3px #000}#info{top:8px}#toast{bottom:8px}</style>
+<script type="importmap">{"imports":{"three":"../assets/vendor/three-0.160.0/build/three.module.js","three/addons/":"../assets/vendor/three-0.160.0/examples/jsm/"}}</script>
+<div id="info">载入中</div><div id="toast"></div>
+<script type="module">
+import * as THREE from 'three';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+
+const Q = new URLSearchParams(location.search);
+const MALL = Q.get('mall') || 'paji', TODK = Q.get('tod') === 'night' ? 'night' : 'day', SRC = ['copy', 'names'].includes(Q.get('src')) ? Q.get('src') : 'repo';
+const BASE = (SRC === 'repo' ? '' : '/' + SRC) + '/v2/', V = '?v=1012';
+const info = s => {document.querySelector('#info').textContent = s; document.title = s;};
+window.__errs = [];
+addEventListener('error', e => window.__errs.push(String(e.message)));
+addEventListener('unhandledrejection', e => window.__errs.push(String(e.reason && e.reason.stack || e.reason).slice(0, 200)));
+
+try {
+  await import('/tools/v2/qa_guard.js');
+  const {lookChunks} = await import(BASE + 'scenery.js' + V);
+  const {skyAt} = await import(BASE + 'sky_cycle.js' + V);
+  const source = async f => {const r = await fetch(BASE + f); if (!r.ok) throw new Error('读不到 ' + f); return (await r.text()).replace(/\r\n/g, '\n');};
+  const table = (text, head, tail) => {const i = text.indexOf(head); if (i < 0) throw new Error('源码里找不到 ' + head); const j = text.indexOf(tail, i); return new Function('return ' + text.slice(i + head.length - 1, j + tail.length - 1))();};
+  const TOD = table(await source('main.js'), 'const TOD = {', '\n};'), LOOK = table(await source('scenery.js'), '  const LOOK = {', '\n  };');
+
+  // ---- 渲染器、相机、灯光（和 main.js 一样的写法）----
+  const renderer = new THREE.WebGLRenderer({antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25)); renderer.setSize(innerWidth, innerHeight);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+  lookChunks(THREE, renderer);
+  document.body.appendChild(renderer.domElement);
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, .3, 16000);
+  const sun = new THREE.DirectionalLight('#fff4e0', 3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, {left: -120, right: 120, top: 120, bottom: -120, near: 10, far: 2400}); sun.shadow.bias = -.0004; sun.shadow.normalBias = .277;
+  scene.add(sun, sun.target);
+  const hemi = new THREE.HemisphereLight('#cfe3ff', '#8a7f6e', .7); scene.add(hemi);
+  scene.fog = new THREE.Fog('#c9d6e0', 900, 7000);
+  const U = {uSand: {value: 0}, uNight: {value: 0}, uTime: {value: 0}, tLight: {value: null}, uLB: {value: new THREE.Vector4(0, 0, 1, 1)}};
+  const sunDir = new THREE.Vector3(), moon = new THREE.Vector3().setFromSphericalCoords(1, 40 * Math.PI / 180, 200 * Math.PI / 180);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 16), new THREE.ShaderMaterial({side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: {top: {value: new THREE.Color()}, mid: {value: new THREE.Color()}, hor: {value: new THREE.Color()}},
+    vertexShader: 'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: 'uniform vec3 top,mid,hor;varying vec3 vP;void main(){float h=normalize(vP).y;vec3 c=h<.0?hor:h<.12?mix(hor,mid,h/.12):mix(mid,top,clamp((h-.12)/.5,0.,1.));gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}'}));
+  sky.renderOrder = -2; sky.frustumCulled = false; scene.add(sky);
+  let tod = TODK, envRT = null, nightFX = null, sunQ;
+  // 太阳 / 月亮方向照 sky_cycle.js 按游戏钟点算，强度颜色照 main.js setTod + scenery.js
+  function applyTod(k) {
+    tod = k === 'night' ? 'night' : 'day';
+    const t = TOD[tod], look = LOOK[tod], night = t.night >= 1;
+    const q = sunQ = skyAt(night ? 1260 : +(Q.get('t') || 490), tod);
+    sunDir.setFromSphericalCoords(1, (90 - q.altitude) * Math.PI / 180, q.azimuth * Math.PI / 180).lerp(moon, q.moon).normalize();
+    sun.color.set(t.sunC); sun.intensity = night ? .6 : t.sun * (look.sunK || 1);
+    hemi.intensity = t.hemi; hemi.color.set(t.hemiC); hemi.groundColor.set(t.hemiG);
+    renderer.toneMappingExposure = t.exp * look.expK;
+    scene.fog.color.set(look.fog); scene.fog.near = look.fogN; scene.fog.far = look.fogF;
+    U.uNight.value = t.night;
+    ['top', 'mid', 'hor'].forEach((n, i) => sky.material.uniforms[n].value.set(t.sky[i]));
+    const pmrem = new THREE.PMREMGenerator(renderer), s = new THREE.Scene();
+    if (night) s.background = new THREE.Color('#1c2546');
+    else {const g = new THREE.SphereGeometry(10, 16, 8), P = g.attributes.position, C = new Float32Array(P.count * 3), a = new THREE.Color(t.envTop), b = new THREE.Color(t.envBot), c = new THREE.Color();
+      for (let i = 0; i < P.count; i++) {c.copy(b).lerp(a, Math.max(0, P.getY(i) / 10)); C.set([c.r, c.g, c.b], i * 3);}
+      g.setAttribute('color', new THREE.BufferAttribute(C, 3)); s.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({vertexColors: true, side: THREE.BackSide})));}
+    if (envRT) envRT.dispose(); envRT = pmrem.fromScene(s); scene.environment = envRT.texture; pmrem.dispose();
+    if (night && !nightFX) {nightFX = new EffectComposer(renderer); nightFX.addPass(new RenderPass(scene, camera)); nightFX.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 1.1, .6, .42)); nightFX.addPass(new OutputPass());}
+  }
+  applyTod(TODK);
+
+  // ---- ctx 的最小替身 ----
+  const MAXANI = renderer.capabilities.getMaxAnisotropy();
+  const cv = (w, h) => {const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')];};
+  const ctex = (c, rep = true, srgb = true) => {const x = new THREE.CanvasTexture(c); if (srgb) x.colorSpace = THREE.SRGBColorSpace; if (rep) x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = MAXANI; return x;};
+  let clock = +(Q.get('t') || 490);
+  const ctx = {THREE, scene, renderer, camera, cv, ctex, U, MAXANI, onTod: [], onFrame: [], onWalk: [], surfaces: [], blockers: [], freeZones: [], groundHoles: [],
+    __P: {x: 0, y: 0, z: 0, yaw: 0}, cutscene: null, getTod: () => tod, teleport: (x, z, yaw = 0) => {Object.assign(ctx.__P, {x, z, yaw});}, getMode: () => 'walk',
+    toast: s => {document.querySelector('#toast').textContent = s;}, game: {clock: () => clock, save() {}, advance() {}}};
+
+  // ---- 画风：和游戏一样走 style.js（默认晴空动画，?style=none 可关）----
+  // 只接描边和调色；anime.js 的 setupPaint（天空贴图、海面、树影）室内用不上，这里给空壳。
+  // 调色参数照 anime.js 的 p.update：(开, 白天, 暖色, 夜)，按晴天无云算
+  const {paintLevel, cityPaint} = await import(BASE + 'anime.js' + V);
+  const {makeStyle} = await import(BASE + 'style.js' + V);
+  ctx.look = {sunDir};
+  const ink = paintLevel(ctx), paint = cityPaint(scene);
+  paint.uniforms = {uInk: ink}; paint.set = () => {};
+  paint.update = () => {const w = sunQ.moon; ink.value.set(1, (U.uNight.value < 1 ? 1 : 0) * (1 - w), sunQ.gold * (1 - w), w);};
+  const STY = makeStyle(THREE, renderer, scene, camera, ctx);
+  renderer.info.autoReset = false;
+
+  // ---- 挂商场 ----
+  info(`挂 ${MALL}（${SRC}，${TODK}）`);
+  const {mountMall} = await import(BASE + 'mall_core.js' + V);
+  const {DEF} = await import(BASE + 'mall_' + MALL + '.js' + V);
+  // 世界原点放在占地中间：颜色和灯光只和朝向有关，位置不用照城市里的
+  // 朝向照城里的（数据里有就用数据的，没有的读地标配置表），太阳打在哪面墙上才对得上
+  const face = DEF.frame?.face ?? JSON.parse(await source('data/tripo_landmarks.json')).items[MALL]?.face ?? 0;
+  const M = await mountMall(ctx, MALL, {x: 0, z: 0, face, y: 0});
+  const LV = M.L.LV, names = M.L.levels.map(l => l.name);
+  // 游戏里外壳和屋顶挡着太阳，这里没有外壳：加一块看不见、只投影的顶（?roof=0 关掉）
+  if (Q.get('roof') !== '0') {const roof = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshBasicMaterial({colorWrite: false, depthWrite: false, side: THREE.DoubleSide}));
+    roof.rotation.x = -Math.PI / 2; roof.position.y = M.Y0 + LV[LV.length - 1] + 14; roof.castShadow = true; scene.add(roof);}
+  const lvOf = s => {if (s === null || s === undefined) return M.D.ground || 0; const i = names.indexOf(s); if (i >= 0) return i; if (/^\d+$/.test(s)) return +s; throw new Error('没有这层 ' + s + '，有：' + names.join(' '));};
+  let k = lvOf(Q.get('lv'));
+
+  // 一帧：和 main.js 一样，先跑镜头接管（以前实拍脚本用它摆机位），阴影和太阳跟着人，再跑各模块的每帧回调
+  const step = dt => {U.uTime.value += dt; ctx.cutscene?.(dt);
+    sun.target.position.set(ctx.__P.x, ctx.__P.y, ctx.__P.z); sun.position.set(ctx.__P.x + sunDir.x * 1200, ctx.__P.y + Math.max(.15, sunDir.y) * 1200, ctx.__P.z + sunDir.z * 1200);
+    for (const f of ctx.onFrame.slice()) {try {f(dt);} catch (e) {if (window.__errs.length < 20) window.__errs.push('每帧：' + e.message);}}};
+  const render = () => {renderer.info.reset(); sky.position.copy(camera.position); if (STY.render()) return; if (tod === 'night' && nightFX) nightFX.render(); else renderer.render(scene, camera);};
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const world = (lx, lz, h) => {const [x, z] = M.toW(lx, lz); return [x, M.Y0 + LV[k] + h, z];};
+  function place(p) {Object.assign(ctx.__P, {x: p[0], y: M.Y0 + LV[k], z: p[2]}); camera.position.set(...p);}
+
+  // 万达的中庭摆设平时由挂载脚本调，挂载还没做，这里自己摆一次
+  let dress = null;
+  if (MALL === 'wanda') {const {dressWanda} = await import(BASE + 'mall_wanda_hall.js' + V), {vkit} = await import(BASE + 'mall_kit2.js' + V); dress = () => {dress = null; dressWanda(ctx, M, M.built, vkit, M.D.ground || 0);};}
+
+  // 搭到所在楼层的店里都好为止
+  async function settle(limit = 600) {
+    for (let i = 0; i < limit; i++) {
+      step(1 / 30);
+      if (M.state === 'failed') throw new Error('室内搭建失败：' + M.err);
+      if (M.state === 'built') dress?.();
+      if (M.state === 'built' && M.built.lvd?.[k]?.ready) return true;
+      if (i % 4 === 3) await sleep(0);
+      if (M.state !== 'built') await sleep(20);
+    }
+    return false;
+  }
+  async function view(p, tg, fov = 62, level) {
+    if (level !== undefined) k = lvOf(String(level));
+    place(p); camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(...tg);
+    const ok = await settle();
+    for (let i = 0; i < 40; i++) {step(1 / 30); camera.position.set(...p); camera.lookAt(...tg); if (i % 8 === 7) await sleep(0);}
+    render(); return ok;
+  }
+  const shop = name => {for (const lv of M.L.levels) for (const o of lv.plots) if (o.name === name && o.fit) return o; return null;};
+  const plot = name => {for (const lv of M.L.levels) for (const o of lv.plots) if (o.name === name) return o; return null;};
+  // 店里机位（和以前实拍用的 __look 同一套默认数）：u 沿门面、v 往里（负 = 门外）
+  async function look_(name, {u = 0, v = -.9, h = 2.3, tu = 0, tv = .62, th = 1.15, fov = 72} = {}) {
+    const o0 = plot(name); if (!o0) throw new Error('没有这家店 ' + name);
+    k = o0.k; const B = M.D.bbox; place(world((B.x0 + B.x1) / 2, (B.z0 + B.z1) / 2, 2)); await settle();
+    for (let i = 0; i < 200 && !shop(name); i++) {step(1 / 30); await sleep(10);}
+    const o = shop(name); if (!o) throw new Error('这家店没搭出来 ' + name);
+    const {w, D} = o.fit;
+    const P = (a, b, c) => world(w.mx + w.tx * a - w.nx * b, w.mz + w.tz * a - w.nz * b, c);
+    return view(P(u, v, h), P(tu, D * tv, th), fov);
+  }
+  const local = (a, b, fov, level) => {if (level !== undefined) k = lvOf(String(level)); return view(world(...a), world(...b), fov);};
+  async function save(tag) {
+    render(); const c = document.createElement('canvas'); c.width = 1280; c.height = Math.round(1280 * renderer.domElement.height / renderer.domElement.width);
+    c.getContext('2d').drawImage(renderer.domElement, 0, 0, c.width, c.height);
+    return (await fetch('http://127.0.0.1:8768/' + tag + '.jpg', {method: 'POST', body: c.toDataURL('image/jpeg', .9)})).status;
+  }
+  const VIEWS = {   // view= 口令：本层坐标 [x, z, 离地高]
+    paji: {atrium: [[2, 22, 3], [0, 0, 2.6], 74]},
+    powerlong: {out: [[0, 49, 1.75], [0, 4, 2.6], 62], door: [[0, 39.4, 2.2], [0, 4, 2.2], 72], gal: [[8, 24, 3], [0, 4, 3], 74], side: [[-13, 14.5, 3.4], [1, 3, 3.6], 76], up: [[0, 13.5, 1.8], [0, 4, 4.6], 80], floor: [[2, 30, 6.5], [0, 4, .5], 70]},
+    zhonghua: {},
+  };
+  window.__t = {ctx, M, THREE, renderer, scene, camera, sun, hemi, names, view, local, look: look_, save, world, step, render, VIEWS, plot,
+    state: () => ({状态: M.state, 层: names[k], 三角形: renderer.info.render.triangles, 绘制: renderer.info.render.calls, 贴图: renderer.info.memory.textures, 几何: renderer.info.memory.geometries, 报错: window.__errs.slice(-4), 空闲: window.__guard?.free, 显卡: renderer.getContext().getParameter(renderer.getContext().getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL || 0x1F01)})};
+
+  // 给以前整机里用的实拍脚本（shoot.js 那套 __view / __look / __corr）当替身，机位就和整机里一模一样
+  window.__v2 = {ctx, step: (dt, n = 1) => {for (let i = 0; i < n; i++) step(dt);}, draw: render, setTod: applyTod, setMode() {}};
+
+  const want = Q.get('view'), preset = VIEWS[MALL]?.[want];
+  if (preset) await local(...preset);
+  else await local([0, 0, 30], [0, 0, 0], 70);
+  window.__ready = true; info(`${MALL} ${names[k]} ${tod} ${SRC} 好了`);
+} catch (e) {window.__errs.push(String(e.stack || e)); info('出错：' + e.message); console.error(e);}
+</script>
