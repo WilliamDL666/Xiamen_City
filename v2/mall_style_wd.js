@@ -6,10 +6,10 @@ import {room, blocker, stand, item, goodsColors, PALG} from './mall_style.js?v=1
 import {gold, shell} from './finish_objects.js?v=1012';
 import {studio} from './retail_wear.js?v=1012';
 
-const RED = '#d8392f', DEEP = '#96241f', OR = '#f08a35', AMBER = '#ffc84f', CREAM = '#fff0d2', WHITE = '#fff8ec', FLOOR = '#f7e6c8', WOOD = '#a8603a', WOODL = '#d59a5c', INK = '#2a2b2f', LIGHT = '#fff3cf', GLASS = '#cfe6ee', PI = Math.PI;
+export const RED = '#d8392f', DEEP = '#96241f', OR = '#f08a35', AMBER = '#ffc84f', CREAM = '#fff0d2', WHITE = '#fff8ec', FLOOR = '#f7e6c8', WOOD = '#a8603a', WOODL = '#d59a5c', INK = '#2a2b2f', LIGHT = '#fff3cf', GLASS = '#cfe6ee', PI = Math.PI;
 
 // ---- 共用底子：米色地面加正红边、橙色引线；奶白墙加红墙裙、橙腰线；顶上红橙相间的飘带灯 ----
-function base(R, {floor = FLOOR, wall = WHITE, foot = RED, band = OR, ribbons = true, lane = 2.5} = {}) {
+export function base(R, {floor = FLOOR, wall = WHITE, foot = RED, band = OR, ribbons = true, lane = 2.5} = {}) {
   const {B, hw, D, H} = R;
   B(floor, 0, .012, D / 2, 2 * hw - .06, .02, D - .06);
   for (const s of [-1, 1]) {B(RED, s * (hw - .2), .03, D / 2, .14, .004, D - .2); if (lane) B(OR, s * lane / 2, .03, D / 2, .07, .004, D - .2);}
@@ -21,16 +21,16 @@ function base(R, {floor = FLOOR, wall = WHITE, foot = RED, band = OR, ribbons = 
   else for (const u of [-hw * .55, 0, hw * .55]) for (let v = 1.6; v < D - .8; v += 2.4) {R.disk(INK, u, H - .1, v, .09, .1, 8); R.disk('#fff7dc', u, H - .112, v, .07, .012, 8, 1.4);}
 }
 // 玻璃柜：红底座、金腰线、玻璃罩（四根细框 + 顶框，看得见里面）、里面红绒垫
-function caseBox(R, u, v, wu, d, h = .78, col = RED) {
+export function caseBox(R, u, v, wu, d, h = .78, col = RED) {
   const {B} = R; B(col, u, .03, v, wu, h - .03, d, .03); B(gold, u, h - .06, v, wu + .02, .025, d + .02); B('#7a1f26', u, h, v, wu - .06, .03, d - .06);
   for (const a of [-1, 1]) for (const b of [-1, 1]) B(gold, u + a * (wu / 2 - .015), h, v + b * (d / 2 - .015), .02, .34, .02);
   for (const b of [-1, 1]) {B(gold, u, h + .34, v + b * (d / 2 - .015), wu, .018, .02); B(gold, u + b * (wu / 2 - .015), h + .34, v, .02, .018, d);}
   B(GLASS, u, h + .352, v, wu - .05, .006, d - .05, 0, .35);
 }
-function cup(R, u, y, v, col = CREAM) {R.pot(col, u, y, v, [[0, .032], [.07, .044], [.075, .046]], 8); R.disk('#6a3a22', u, y + .068, v, .038, .006, 8);}
-function stool(R, u, v, col = RED) {R.disk(col, u, .44, v, .19, .08, 12); R.disk(gold, u, .02, v, .15, .025, 12); R.B(gold, u, .02, v, .045, .42, .045);}
-function table(R, u, v, r = .33) {R.disk(WOODL, u, .72, v, r, .04, 16); R.disk(gold, u, .715, v, r + .012, .012, 16); R.B(INK, u, .02, v, .055, .7, .055); R.disk(INK, u, .02, v, .22, .025, 12);}
-function register(R, u, v, y) {const {B} = R; B(INK, u, y, v, .26, .03, .2, .006); B(INK, u, y + .03, v + .04, .045, .12, .03); B('#3a4a60', u, y + .15, v + .04, .24, .17, .025, .006, .4);}
+export function cup(R, u, y, v, col = CREAM) {R.pot(col, u, y, v, [[0, .032], [.07, .044], [.075, .046]], 8); R.disk('#6a3a22', u, y + .068, v, .038, .006, 8);}
+export function stool(R, u, v, col = RED) {R.disk(col, u, .44, v, .19, .08, 12); R.disk(gold, u, .02, v, .15, .025, 12); R.B(gold, u, .02, v, .045, .42, .045);}
+export function table(R, u, v, r = .33) {R.disk(WOODL, u, .72, v, r, .04, 16); R.disk(gold, u, .715, v, r + .012, .012, 16); R.B(INK, u, .02, v, .055, .7, .055); R.disk(INK, u, .02, v, .22, .025, 12);}
+export function register(R, u, v, y) {const {B} = R; B(INK, u, y, v, .26, .03, .2, .006); B(INK, u, y + .03, v + .04, .045, .12, .03); B('#3a4a60', u, y + .15, v + .04, .24, .17, .025, .006, .4);}
 
 // ================= 沿街四间 =================
 function* wdStreet(O, T) {
