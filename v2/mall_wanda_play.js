@@ -6,13 +6,13 @@
 import {MENUS, sharedUI} from './mall_act.js?v=1012';
 import {mallTable} from './mall_tables.js?v=1012';
 import {chair} from './meal_seats.js?v=1012';
-import {STYLED, dineTables, chairsOf, backOf} from './mall_style_wd3.js?v=1012';
+import {STYLED, dineTables, chairsOf, backOf, layoutOf} from './mall_style_wd3.js?v=1012';
 
 const FONT = '"Microsoft YaHei", sans-serif';
 
 // 一张店里所有座位：桌位和椅子摆法跟样式画的同一套（mall_style_wd3.js 的 dineTables / chairsOf），位置对得上
 function seatsFor(kind, hw, D) {
-  return dineTables(hw, D, backOf(kind), kind).flatMap(t => chairsOf(t).map(([dx, dz]) => ({...chair(t.u + dx, t.v + dz, Math.atan2(-dx, t.long ? 0 : -dz), .45, .76, .5), cx: t.u, cz: t.v})));
+  return dineTables(hw, D, backOf(kind), kind).flatMap(t => chairsOf(t).map(([dx, dz]) => ({...chair(t.u + dx, t.v + dz, Math.atan2(-dx, t.long ? 0 : -dz), t.sit?.[0] ?? .45, t.sit?.[1] ?? .76, .5), cx: t.u, cz: t.v})));
 }
 
 // ================= 通用小面板 =================
@@ -176,7 +176,7 @@ export function setupWanda(ctx, M) {
     if (sp.shop.kind === 'dine' || sp.shop.kind === 'cake' || sp.shop.kind === 'drink') {
       // 座位：样式画的桌子在哪，这里就登记在哪
       const at = (x, z, y = 0) => {const lx = w.mx + f * x * w.nz - z * w.nx, lz = w.mz - f * x * w.nx - z * w.nz, [X, Z] = M.toW(lx, lz); return [X, M.Y0 + sp.y + y, Z];};
-      const kind = STYLED[o.name]?.t || (sp.shop.kind === 'dine' ? 'wddine' : 'wdsweet');
+      const st = STYLED[o.name]?.t || (sp.shop.kind === 'dine' ? 'wddine' : 'wdsweet'), kind = st === 'wddine' ? 'wddine:' + layoutOf(STYLED[o.name]?.v || 'snack') : st;
       (ctx.retailDining ??= {})[sp.shop.id] = {at, hw, D, seats: seatsFor(kind, hw, D)};
       menu.items = menu.items.map(it => it.kind === 'food' ? {...it, d: '入座享用', act: () => dine(sp, it, info)} : it);
     }

@@ -11,13 +11,26 @@ import {L3_EATS} from './mall_wanda_eats.js?v=1012';
 const RED = '#d8392f', DEEP = '#96241f', OR = '#f08a35', AM = '#ffc84f', CREAM = '#fff0d2', WHITE = '#fff8ec', WOOD = '#a8603a', WOODD = '#6a3a24', WOODL = '#d59a5c', INK = '#2a2b2f', LIGHT = '#fff3cf', SILVER = '#c9ced4', BLUE = '#2f7aa8', AQUA = '#7fd0e0', GREEN = '#4a8a4a', PINK = '#ff9fb0', PI = Math.PI;
 
 // ================= 桌位 =================
-// 返回 [{u, v, long}]：u 沿门头、v 往店里；long = 卡座长桌（左右各两座），否则圆桌四座
+// 返回 [{u, v, long}]：u 沿门头、v 往店里；long = 长桌（左右各两座），否则圆桌四座
+// 通用餐馆按业态分摆法（kind 写成 'wddine:摆法'）：booth 卡座、round 圆桌、bar 靠墙吧台高凳、tea 茶席、queue 明档排队 + 两人小桌
+export const layoutOf = v => ({hotpot: 'booth', bbq: 'booth', minnan: 'round', japan: 'bar', noodle: 'bar', tea: 'tea', snack: 'queue'})[v] || 'queue';
 export function dineTables(hw, D, back = 3.6, kind = '') {
-  const out = [], cols = hw >= 6 ? [-hw + 1.7, -hw + 4.4, hw - 4.4, hw - 1.7] : [-hw + 1.6, hw - 1.6];
-  for (let j = 0; j < 4; j++) {const v = 1.9 + j * 2.3; if (v > D - back) break; for (const [i, u] of cols.entries()) out.push({u, v, long: kind !== 'wdbanquet' && (i === 0 || i === cols.length - 1)});}
+  const lay = kind.split(':')[1], out = [], cols = hw >= 6 ? [-hw + 1.7, -hw + 4.4, hw - 4.4, hw - 1.7] : [-hw + 1.6, hw - 1.6], rows = [];
+  for (let j = 0; j < 4; j++) {const v = 1.9 + j * 2.3; if (v > D - back) break; rows.push(v);}
+  if (lay === 'bar') {   // 一个高凳记一条：u 是台面中线，sit = [座面高, 台面高]
+    for (const s of [-1, 1]) for (let v = 1.5; v <= D - 3.5; v += .85) out.push({u: s * (hw - .38), v, long: true, bar: s, chairs: [[-s * .57, 0]], sit: [.74, 1.05]});
+    if (hw >= 6) for (const v of rows) for (const u of [-hw + 4.4, hw - 4.4]) out.push({u, v, long: false});
+    return out;
+  }
+  for (const v of rows) for (const [i, u] of cols.entries()) {
+    const edge = i === 0 || i === cols.length - 1;
+    if (lay === 'queue') {if (edge) out.push({u, v, long: false, chairs: [[0, -.66], [0, .66]]});}
+    else if (lay === 'tea') out.push({u, v, long: true, tea: true});
+    else out.push({u, v, long: lay !== 'round' && kind !== 'wdbanquet' && edge});
+  }
   return out;
 }
-export const chairsOf = t => t.long ? [[-.62, -.3], [-.62, .3], [.62, -.3], [.62, .3]] : [[0, -.66], [0, .66], [-.66, 0], [.66, 0]];
+export const chairsOf = t => t.chairs ? t.chairs : t.long ? [[-.62, -.3], [-.62, .3], [.62, -.3], [.62, .3]] : [[0, -.66], [0, .66], [-.66, 0], [.66, 0]];
 const BACK = {wdbanquet: 3.8, wdcrab: 4.0, wdhakka: 3.8, wddine: 3.6, wdsweet: 3.9};
 export const backOf = kind => BACK[kind] || 3.6;
 
@@ -33,12 +46,17 @@ function backWall(R, title, en, col, items = []) {const {B, H, D, hw, f} = R; B(
 // 桌椅
 function setTables(R, list, deco, {cloth, seat = RED} = {}) {const {B} = R;
   list.forEach((t, i) => {const {u, v} = t;
-    if (t.long) {B(WOODL, u, .72, v, .72, .04, 1.15, .012); B(INK, u, .02, v, .09, .7, .09); R.disk(INK, u, .02, v, .26, .025, 10);
+    if (t.bar) {const s = t.bar, x = u - s * .57;   // 靠墙吧台 + 高脚凳
+      B(WOODL, u, 1.0, v, .56, .05, .86); B(WOODD, u + s * .16, .03, v, .16, .97, .86); B(gold, u - s * .27, .96, v, .025, .04, .86);
+      R.disk(seat, x, .68, v, .17, .07, 12); B(INK, x, .02, v, .045, .66, .045); R.disk(INK, x, .02, v, .17, .025, 12); R.disk(SILVER, x, .28, v, .12, .015, 12);}
+    else if (t.tea) {B(WOODD, u, .70, v, .72, .06, 1.2, .012); B('#c8b070', u, .761, v, .3, .004, 1.1); for (const [e, f] of [[-.28, -.5], [.28, -.5], [-.28, .5], [.28, .5]]) B(WOODD, u + e, .02, v + f, .07, .68, .07);
+      for (const [dx, dz] of chairsOf(t)) {B(seat, u + dx, .41, v + dz, .42, .06, .42, .02); B(WOODD, u + dx, .02, v + dz, .34, .39, .34); B(WOODD, u + dx * 1.34, .45, v + dz, .06, .55, .42, .02);}}
+    else if (t.long) {B(WOODL, u, .72, v, .72, .04, 1.15, .012); B(INK, u, .02, v, .09, .7, .09); R.disk(INK, u, .02, v, .26, .025, 10);
       for (const e of [-1, 1]) {B(seat, u + e * .66, .36, v, .38, .09, 1.15, .03); B(WOODD, u + e * .66, .02, v, .3, .34, 1.05); B(seat, u + e * .87, .42, v, .09, .66, 1.15, .03); B(gold, u + e * .87, 1.08, v, .11, .03, 1.17);}}
     else {if (cloth) {R.disk(cloth, u, .5, v, .44, .24, 16); R.disk(CREAM, u, .74, v, .46, .022, 16); B(INK, u, .02, v, .09, .5, .09);} else table(R, u, v, .36);
       for (const [dx, dz] of chairsOf(t)) {stool(R, u + dx, v + dz, seat);}}
-    deco?.(u, v, i);});}
-function blockTables(blk, list) {for (const t of list) t.long ? blk(t.u, t.v, 2.0, 1.2) : blk(t.u, t.v, 1.6, 1.6);}
+    deco?.(u, v, i, t);});}
+function blockTables(blk, list) {for (const t of list) t.bar ? blk(t.u - t.bar * .3, t.v, 1.0, .86) : t.long ? blk(t.u, t.v, 2.0, 1.2) : blk(t.u, t.v, 1.6, 1.6);}
 // 收银台
 function cashier(R, O, blk, u, v, col = RED) {const {B} = R; B(col, u, .03, v, 1.5, .98, .56, .06); B(shell, u, 1.01, v, 1.6, .05, .66); register(R, u - .3, v, 1.06); stand(R, O, u + .25, v + .58, .3); blk(u, v + .28, 1.6, 1.2);}
 const openShop = (O, T, draw, lift = .05) => {const Z = blocker(O), blks = []; const res = room(O, T, O.name, R => draw(R, (u, v, wu, dv) => blks.push([u, v, wu, dv])), lift + (O.cfg.lift || 0)); for (const q of blks) Z.blk(...q); return {res, Z};};
@@ -54,17 +72,17 @@ const V = {
   snack: {floor: '#ead4ac', wall: '#fff0d2', back: '#a8271f', seat: AM, menu: [['土笋冻', '¥15'], ['烧肉粽', '¥14'], ['薄饼', '¥18']], food: ['#cfe0d0', '#b8783a', '#f4e4b8', '#e8552a']},
 };
 function* wdDine(O, T) {
-  const {hw, D} = O, k = O.cfg.v || 'snack', c = V[k] || V.snack, list = dineTables(hw, D, backOf('wddine'), 'wddine');
+  const {hw, D} = O, k = O.cfg.v || 'snack', c = V[k] || V.snack, lay = layoutOf(k), list = dineTables(hw, D, backOf('wddine'), 'wddine:' + lay);
   const {res, Z} = openShop(O, T, (R, blk) => {
     const {B, H} = R, cv = D - 2.15; base(R, {floor: c.floor, wall: c.wall, lane: 0, ribbons: false});
     for (let u = -hw + 1.2; u < hw - .8; u += 2.4) {B(c.back, u, H - .1, D / 2, .14, .08, D - .8); B(LIGHT, u, H - .115, D / 2, .06, .012, D - 1.2, 0, 1.3);}
     backWall(R, O.name, O.cfg.en, c.back, c.menu);
     // 桌子和桌上的东西
-    setTables(R, list, (u, v, i) => {
+    setTables(R, list, (u, v, i, t) => {const y = t.bar ? 1.05 : .765;
       if (k === 'hotpot') {R.disk(INK, u, .765, v, .15, .03, 12); R.pot(RED, u, .79, v, [[0, .12], [.07, .14]], 12); R.disk('#e8802a', u, .852, v, .125, .006, 12); B(SILVER, u, .852, v, .25, .012, .012);}
       else if (k === 'bbq') {R.disk('#3a3a3e', u, .765, v, .17, .04, 12); for (let q = -2; q <= 2; q++) B(SILVER, u + q * .055, .81, v, .012, .008, .28); for (const [e, f] of [[-.06, -.04], [.05, .05], [.02, -.08]]) B(c.food[0], u + e, .82, v + f, .09, .018, .05, .008);}
       else if (k === 'tea') {teapot(R, u - .08, .765, v); for (let q = 0; q < 2; q++) {R.pot('#c8a05a', u + .12, .765 + q * .05, v, [[0, .085], [.045, .09]], 10);} cup(R, u, .765, v + .14);}
-      else {plate(R, u - .09, .765, v, c.food[i % 4], .085); R.pot(WHITE, u + .1, .765, v + .06, [[0, .04], [.05, .07]], 10); R.disk(c.food[(i + 1) % 4], u + .1, .808, v + .06, .058, .008, 8); B(DEEP, u + .04, .765, v - .13, .035, .11, .035);}
+      else {plate(R, u - .09, y, v, c.food[i % 4], .085); R.pot(WHITE, u + .1, y, v + .06, [[0, .04], [.05, .07]], 10); R.disk(c.food[(i + 1) % 4], u + .1, y + .043, v + .06, .058, .008, 8); B(DEEP, u + .04, y, v - .13, .035, .11, .035);}
     }, {seat: c.seat});
     blockTables(blk, list);
     // 明档：长灶台、锅和蒸笼、抽油烟机、玻璃后面的菜品模型
@@ -80,7 +98,15 @@ function* wdDine(O, T) {
     blk(-.6, cv + .25, w + .1, 1.3);
     cashier(R, O, blk, hw - 1.25, D - 2.6, c.back);
     for (const u of [-hw * .5, hw * .5]) lantern(R, u, 1.2, c.seat === RED ? RED : OR);
-    for (const s of [-1, 1]) for (let v = 2.2; v < D - 2.6; v += 2.4) {B(gold, s * (hw - .09), 1.35, v, .02, .72, .96); B(WHITE, s * (hw - .11), 1.4, v, .012, .62, .86); plate(R, s * (hw - .13), 1.7, v, c.food[Math.floor(v) % 4], .04);}
+    // 两侧墙：菜单牌和菜品画框交替
+    for (const s of [-1, 1]) for (let v = 1.7, i = 0; v < D - 3.0; v += 2.0, i++) {
+      if ((i + (s > 0 ? 1 : 0)) % 2) R.sign(s * (hw - .1), 1.5, v, 1.4, .9, c.menu[i % 3][0], c.menu[i % 3][1], c.back, LIGHT, -s * R.f * PI / 2);
+      else {const x = s * (hw - .125); B(gold, s * (hw - .085), 1.42, v, .03, 1.06, 1.3); B(WHITE, s * (hw - .108), 1.48, v, .012, .94, 1.18); B(SILVER, x, 1.62, v, .012, .06, .86);
+        B(c.food[i % 4], x, 1.68, v, .014, .34, .66, .006); R.ball(c.food[(i + 1) % 4], x, 2.04, v - .14, .13); R.ball(c.food[(i + 2) % 4], x, 2.0, v + .17, .1); B(GREEN, x, 2.14, v + .02, .014, .05, .16);}
+    }
+    // 明档排队的栏杆
+    if (lay === 'queue') {const qv = cv - 1.2; for (let q = 0; q < 4; q++) {const u = -2.4 + q * 1.2; B(gold, u, .02, qv, .05, .95, .05); R.disk(INK, u, .02, qv, .14, .025, 10); if (q < 3) B(RED, u + .6, .86, qv, 1.2, .035, .035); R.disk(AM, u + .3, .034, qv + .42, .11, .006, 12);}
+      R.sign(1.75, .98, qv, .8, .3, '排队取餐', '', DEEP, LIGHT);}
   });
   Z.guest(0, 2.0); Z.guest(0, 4.4); Z.guest(0, D - 3.3);
   return res;
