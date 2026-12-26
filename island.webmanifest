@@ -1,0 +1,15 @@
+{
+  "name": "厦门 Online · 漫游鹭岛",
+  "short_name": "厦门 Online",
+  "lang": "zh-CN",
+  "id": "./",
+  "start_url": "./?app=1",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#91d3ee",
+  "theme_color": "#196fa7",
+  "icons": [
+    { "src": "./assets/ui/icons/fly.png", "sizes": "256x256", "type": "image/png", "purpose": "any" }
+  ]
+}

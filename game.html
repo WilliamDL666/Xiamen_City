@@ -7,7 +7,7 @@
 <meta property="og:description" content="在街巷吃一碗沙茶面，坐海上地铁看日落。打开浏览器，开始你的厦门生活。">
 <meta property="og:image" content="./cover.jpg">
 
-<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline' blob:;style-src 'unsafe-inline' blob:;img-src 'self' data: blob:;media-src 'self' blob: data:;connect-src 'self' blob: data:;font-src blob: data:;worker-src blob:;frame-src 'self';object-src 'none';form-action 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline' blob:;style-src 'unsafe-inline' blob:;img-src 'self' data: blob:;media-src 'self' blob: data:;connect-src 'self' blob: data:;font-src blob: data:;worker-src 'self' blob:;manifest-src 'self';frame-src 'self';object-src 'none';form-action 'none';">
 <base href="./v2/">
 <link rel="icon" href="../icon.webp">
 <style id="splashCss">
@@ -23,7 +23,10 @@ html,body{margin:0;overflow:hidden;height:100%;background:#96d4ed}
 #xmAgain{border:1px solid #ffb953;background:#ff7744;border-radius:24px;font:inherit;color:white;padding:.45em 1.6em;cursor:pointer;margin:16px auto 0;display:block}
 #xmAgain[hidden]{display:none}
 @media(max-aspect-ratio:1/1){#xmSplash img{left:50%;top:28%;width:min(90vw,54vh)}}
-</style></head><body><script>
+</style><link rel="manifest" href="../island.webmanifest">
+<link rel="apple-touch-icon" href="../assets/ui/icons/fly.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="厦门 Online"></head><body><script>
 window.xmSiteRoot=new URL('./',location.href).href;
 </script>
 <div id="xmSplash" role="status"><img src="../icon.webp" alt="厦门online"><section><div id="xmStatus"><span id="xmLabel">正在打开厦门</span><span id="xmPercent">0%</span></div><div id="xmTrack"><div id="xmFill"></div></div><div id="xmHint">首次加载请稍候，手机可横屏游玩</div><button id="xmAgain" hidden onclick="location.reload()">重新打开</button></section></div>

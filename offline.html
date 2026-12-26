@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#196fa7">
+<title>把厦门装进手机 · 厦门 Online</title>
+<link rel="manifest" href="./island.webmanifest">
+<link rel="apple-touch-icon" href="./assets/ui/icons/fly.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="厦门 Online">
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#303443;background:#96d3f0 url(./assets/ui/img/bg_title_clean.jpg) center/cover fixed;
+font:16px/1.55 system-ui,sans-serif;min-height:100vh;min-height:100dvh;display:grid;place-items:center;
+padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+main{max-width:410px;background:#fffbf2;padding:22px;border:3px solid white;box-shadow:0 5px #e9b482,0 12px 40px #31426440;border-radius:28px}
+header{display:flex;align-items:center;gap:13px}
+img{width:70px;height:70px} h1{font-size:23px;margin:0}small{letter-spacing:1px;color:#a34e21;font-weight:800}
+p{margin:12px 0;font-size:15px}#status{font-weight:700;color:#176463;margin-bottom:6px}
+progress{display:block;width:100%;accent-color:#148878;height:12px}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:15px 0}
+a,button{display:flex;align-items:center;justify-content:center;color:#773e22;font:700 16px system-ui;min-height:47px;
+border:1px solid #e6b78b;background:#ffefd7;border-radius:18px;box-shadow:0 3px #eac195;cursor:pointer;text-decoration:none}
+button,[data-state=ready] a{background:#db5418;color:#fff;border-color:#c2440c;box-shadow:0 3px #a83f14}
+button:disabled{opacity:.65;cursor:default}
+[data-state=ready] button{display:none}[data-state=ready] nav{grid-template-columns:1fr}
+aside{border-top:1px dashed #d6bda4;padding-top:12px;color:#6b5a4d;font-size:14px}b{color:#64432e}
+@media(orientation:landscape) and (max-height:530px){
+main{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:0 25px;max-width:760px;padding:16px 22px}
+header,.intro,aside{grid-column:1}aside{grid-row:3/6}
+#status,progress,nav{grid-column:2}#status{grid-row:1}progress{grid-row:2}
+nav{grid-row:3/6;margin:0}p{font-size:14px}img{width:55px;height:55px}h1{font-size:20px}
+}
+</style>
+</head>
+<body>
+<main>
+<header><img src="./assets/ui/icons/fly.png" alt=""><div><small>厦门 Online</small><h1>把厦门装进手机</h1></div></header>
+<p class="intro">有网就能直接玩。想在路上离线漫游，可以先下载约 <b>333 MB</b> 的城市和玩法资源。电影、电台和反馈仍需联网。</p>
+<p id="status" role="status">建议连 Wi-Fi 下载，期间保持页面打开。</p>
+<progress value="0" max="100" aria-label="离线资源下载进度"></progress>
+<nav><a id="play" href="./">直接玩</a><button id="download" type="button">离线下载</button></nav>
+<aside><b>iPhone 加到主屏幕</b><br>先在 Safari 点「分享 → 添加到主屏幕」。从新图标打开游戏，在开始页点「玩法手册 → 离线下载」。请在同一入口游玩，清除网站数据会删除下载和存档。</aside>
+</main>
+<script>
+'use strict';
+const root=new URL('./',location.href), shelf='xm-shelf:'+root.pathname;
+const marker=new URL('island-installed',root).href;
+const btn=document.getElementById('download'),msg=document.getElementById('status');
+const bar=document.querySelector('progress'),game=document.getElementById('play');
+const active=new Set();
+let running=false,paused=false,completed=0,total=0;
+function show(state,label,text){
+  document.body.dataset.state=state;
+  btn.textContent=label;msg.textContent=text;btn.disabled=false;
+}
+function ready(){
+  bar.value=100;game.href='./?offline=1';game.textContent='进入厦门';
+  show('ready','','已下载，可以离线游玩。');
+}
+function pause(){
+  paused=true;btn.disabled=true;
+  for(const controller of active)controller.abort();
+}
+async function receive(url){
+  const controller=new AbortController();
+  active.add(controller);
+  const timer=setTimeout(()=>controller.abort(),60000);
+  try{
+    const res=await fetch(url,{cache:'no-cache',headers:{'X-XM-Download':'1'},signal:controller.signal,redirect:'error'});
+    if(res.status!==200)throw Error('HTTP '+res.status);
+    return [await res.blob(),res.headers.get('Content-Type')];
+  }finally{clearTimeout(timer);active.delete(controller)}
+}
+async function valid(b,size,hash){
+  if(b.size!==size)return false;
+  const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',await b.arrayBuffer()));
+  return [...digest.slice(0,10)].map(v=>v.toString(16).padStart(2,'0')).join('')===hash;
+}
+async function save(row,cache){
+  const [path,size,hash]=row;
+  const url=new URL(path,root).href;
+  const old=await cache.match(url,{ignoreVary:true});
+  if(old && await valid(await old.blob(),size,hash))return;
+  for(let pass=1;pass<=3&&!paused;pass++){
+    try{
+      const [data,mime]=await receive(url);
+      if(!(await valid(data,size,hash)))throw Error('数据不完整');
+      const headers={'Content-Type':mime||'application/octet-stream','Content-Length':String(size)};
+      await cache.put(url,new Response(data,{headers}));
+      return;
+    }catch(e){
+      if(paused)return;
+      if(pass===3||e.name==='QuotaExceededError')throw e;
+      await new Promise(resolve=>setTimeout(resolve,pass*900));
+    }
+  }
+}
+async function start(){
+  if(running){pause();return}
+  running=true;paused=false;completed=0;bar.value=0;
+  show('busy','暂停','正在检查已有资源…');
+  try{
+    const reg=await navigator.serviceWorker.register('./island-sw.js',{scope:'./'});
+    await navigator.serviceWorker.ready;
+    if(reg.scope!==root.href)throw Error('路径不匹配');
+    const [list]=await receive(new URL('island.files.json',root));
+    const {version,files}=JSON.parse(await list.text());
+    const name=shelf+':'+version;
+    const [images,packs,meta]=await Promise.all([caches.open(name),caches.open('xm-online-1'),caches.open(shelf)]);
+    total=files.reduce((sum,row)=>sum+row[1],0);
+    let trouble;
+    async function consume(queue){
+      while(!paused && !trouble && queue.length){
+        const row=queue.pop();
+        try{
+          await save(row,row[0].startsWith('res/')?packs:images);
+          if(paused)break;
+          completed+=row[1];
+          const pct=Math.min(99,Math.floor(100*completed/total));
+          if(pct!==bar.value||completed===row[1]){
+            bar.value=pct;msg.textContent='已准备 '+Math.floor(completed/1e6)+' / '+Math.ceil(total/1e6)+' MB · '+pct+'%';
+          }
+        }catch(e){trouble=e;console.warn('资源暂未保存',row[0],e.message)}
+      }
+    }
+    const large=files.filter(row=>row[1]>=500000),small=files.filter(row=>row[1]<500000);
+    await Promise.all([consume(large),consume(large),consume(small),consume(small),consume(small),consume(small)]);
+    if(trouble)throw trouble;
+    if(paused){show('paused','继续下载','已暂停。已保存的资源会保留。');return}
+    if(completed!==total)throw Error('下载未完成');
+    await meta.put(marker,new Response(name));
+    ready();
+  }catch(e){
+    const hint=e.name==='QuotaExceededError'?'可用空间不足，腾出空间后再继续。':
+      paused?'已暂停。已保存的资源会保留。':'下载中断，请检查网络或手机空间。已保存的资源会保留。';
+    show(paused?'paused':'error','继续下载',hint);
+  }finally{running=false}
+}
+if(window.isSecureContext && 'serviceWorker' in navigator && 'caches' in window && crypto.subtle){
+  btn.onclick=start;
+  caches.match(marker,{cacheName:shelf}).then(async item=>{
+    if(!item||running)return;
+    const key=await item.text();
+    if(!await caches.match(new URL('index.html',root),{cacheName:key})||running)return;
+    if(!navigator.onLine)return ready();
+    game.href='./?offline=1';game.textContent='进入厦门';bar.value=100;
+    show('installed','检查更新','本机已有离线版。可联网检查更新或补齐资源。');
+  }).catch(()=>{});
+}
+else{btn.disabled=true;msg.textContent='此浏览器不支持离线下载，仍可在线游玩。'}
+</script></body></html>
