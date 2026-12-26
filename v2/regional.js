@@ -1,7 +1,9 @@
 // 观光布局为 2+2，机身、门槛、舷窗和廊桥使用原坐标。
 // 只保留旧金属件中的前后隔间，座椅和行李架附件另作合批。
+import {flightService} from './finish_flight.js?v=1012';
+import {crafted} from './finish_carve.js?v=1012';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {fitout,bounce} from './arcade_kit.js?v=994';
+import {fitout,bounce} from './arcade_kit.js?v=1012';
 export function regional(T,cabin,L){
   cabin.traverse(o=>{
     if(!o.isMesh)return;
@@ -45,8 +47,8 @@ export function regional(T,cabin,L){
       b(x,a+.63,z-.398,.46,.32,.045,metal);
       b(x,a+.654,z-.43,.43,.269,.018,'#d4e2e5');
       b(x,a+.892,z-.449,.091,.042,.017,deep);
-      b(x,a+1.044,z-.414,.315,.18,.024,white);
-      sign(x,a+1.067,z-.432,.294,.121,'鹭岛  ✈',deep,white,Math.PI);
+      if(!crafted){b(x,a+1.044,z-.414,.315,.18,.024,white);
+      sign(x,a+1.067,z-.432,.294,.121,'鹭岛  ✈',deep,white,Math.PI);}
       for(const s of [-1,1])b(x+s*.264,a+.29,z-.047,.032,.32,.057,deep);
     }
     for(const s of [-1,1]){
@@ -74,4 +76,5 @@ export function regional(T,cabin,L){
   b(0,4.64,17.2,1.84,.36,.08,deep);sign(0,4.67,17.15,1.73,.28,'欢迎乘坐鹭岛观光航班',deep,white,Math.PI);
   for(let i=-5;i<=5;i++)for(let j=0;j<64;j++)b(i*.05,2.807,-4+j*.31,.023,.004,.041,(i+j)%2?'#6c889b':'#456784',.48);
   q.flush();
+  flightService(cabin,L);
 }

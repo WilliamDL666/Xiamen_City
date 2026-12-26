@@ -1,14 +1,14 @@
-import {book} from './style_book.js?v=994';
-import {wearIcon} from './wardrobe_art.js?v=994';
+import {book} from './style_book.js?v=1012';
+import {wearIcon} from './wardrobe_art.js?v=1012';
 // ---------- 捏脸换装界面（单机一期）：全屏，左边转圈的小人实时预览，右边分类选项 ----------
 // openCharCreate(ctx, {first}) —— first: true 是新玩家开局流程：捏脸换装 → 起名字（2～8 个字）→ 保存
 // 入口：新玩家开局自动弹（avatar.js）、帝景苑衣帽间（wear.js 的 dress()）、手机「形象」App（phone_ui.js）
 // 预览单独开一个小画布（avatar_parts.js 的 makeStage），关掉界面就释放；保存走 ctx.avatar.set(look) / ctx.avatar.setName(name)
-import {faceStamp} from './figure_profiles.js?v=994';
-import {FACE, HAIR_COLORS10, SKINS6, WEAR, SLOT_COLOR, AV_DEFAULT, normLook, randomLook, makeStage} from './avatar_parts.js?v=994';
+import {faceStamp} from './figure_profiles.js?v=1012';
+import {FACE, HAIR_COLORS10, SKINS6, WEAR, SLOT_COLOR, AV_DEFAULT, normLook, randomLook, makeStage} from './avatar_parts.js?v=1012';
 
 const CATS = {
-  face: [['face', '脸型', '🙂'], ['eyes', '眼睛', '👀'], ['brows', '眉毛', '〰️'], ['mouth', '嘴巴', '👄'], ['hairStyle', '发型', '💇'], ['hairColor', '发色', '🎨'], ['skin', '肤色', '✋'], ['body', '身材', '📏']],
+  face: [['face', '脸型', '🙂'], ['sculpt','精调',''], ['eyes', '眼睛', '👀'], ['brows', '眉毛', '〰️'], ['mouth', '嘴巴', '👄'], ['hairStyle', '发型', '💇'], ['hairColor', '发色', '🎨'], ['skin', '肤色', '✋'], ['body', '身材', '📏']],
   wear: [['styles','造型',''],['top', '上衣', '👕'], ['bottom', '下装', '👖'], ['shoe', '鞋子', '👟'], ['hat', '帽子', '🧢'], ['glasses', '眼镜', '👓'], ['bag', '包包', '🎒'], ['acc', '配饰', '🧣']],
 };
 const NAMES = ['阿鹭', '小白鹭', '鼓浪仔', '凤凰木', '沙茶面', '海蛎煎', '花生汤', '三角梅', '曾厝垵', '小渡轮', '骑楼下', '鹭岛人', '阿嬷的猫', '海风', '椰子冻', '土笋冻'];
@@ -154,13 +154,21 @@ ${first ? '<span class="cc-steps"><i class="s1 on">① 捏脸换装</i><i class=
     const icon = `<img src="../assets/ui/cc/${cat}.png" alt="" width="36" height="36" style="object-fit:contain">`;
     if (cat === 'hairColor' || cat === 'skin') {const L = cat === 'skin' ? SKINS6 : HAIR_COLORS10;
       return `<div class="cc-sw">${L.map(([n, c]) => `<button class="${look[cat] === c ? 'on' : ''}" data-cc="val" data-k="${c}"><span style="background:${c}"></span>${n}</button>`).join('')}</div>`;}
+    if(cat==='sculpt'){
+      const marks={jaw:'下颌宽度',chin:'下巴长度',eyeSize:'眼睛大小',eyeGap:'双眼间距',eyeTilt:'眼尾角度',browY:'眉毛高度',smile:'嘴角弧度'};
+      const palette=[['原色',''],['暖栗','#ac5535'],['琥珀','#c78f32'],['翡翠','#159e91'],['深海','#316bb4'],['紫藤','#7659a5']];
+      return '<div class="cc-store"><strong>轮廓与五官</strong><button data-cc="neutral">重置精调</button></div>'+
+        Object.entries(marks).map(([k,n])=>`<label class="cc-row"><b>${n}</b><input type="range" aria-label="${n}" min="-1" max="1" step=".02" value="${look[k]}" data-cc="rng" data-k="${k}"><em style="min-width:3em;text-align:right">${Math.round(look[k]*50)}</em></label>`).join('')+
+        '<div class="cc-sub">虹膜颜色</div><div class="cc-sw">'+palette.map(([n,h])=>`<button data-cc="iris" class="${(look.iris||'')===h?'on':''}" data-k="${h}"><span style="background:radial-gradient(circle at 35% 28%,white 5%,transparent 11%),radial-gradient(#231933 25%,${h||'#6a3324'} 40%,#362236 75%)"></span>${n}</button>`).join('')+'</div>';
+    }
     if (cat === 'body') {const row = (k, n, a, b, lo, hi) => `<div class="cc-row"><b>${n}</b><input type="range" min="${a}" max="${b}" step=".01" value="${look[k]}" data-cc="rng" data-k="${k}"><em>${look[k] < (a + b) / 2 - .02 ? lo : look[k] > (a + b) / 2 + .02 ? hi : '适中'}</em></div>`;
       return row('k', '身高', .9, 1.1, '矮一点', '高一点') + row('w', '胖瘦', .88, 1.15, '瘦一点', '胖一点') + `<div class="card-tip" style="color:#9a8a72;font-size:13px;margin-top:6px">拖滑条调身材；街上的车门、座位都按标准身材摆，差别不会太夸张</div>`;}
     if (CATS.wear.some(x => x[0] === cat)) {
       if (look.top==='wander' && ['shoe','bottom','bag','acc'].includes(cat))
         return '<div class="cc-store"><strong>旅行套装含背包、围巾、短裤和靴子</strong><button data-cc="split">换回单品搭配</button></div>';
+      const extras=cat==='acc'?'<div class="cc-sub">可叠戴</div><div class="cc-tg">'+[['watch','腕表'],['chain','吊坠项链'],['phones','耳机']].map(([k,n])=>`<button class="${look[k]?'on':''}" data-cc="tog" data-k="${k}">${n}<em>${look[k]?'开':'关'}</em></button>`).join('')+'</div><div class="cc-sub">单品</div>':'';
       const items = Object.entries(WEAR[cat]);
-      return `<div class="cc-grid">${items.map(([k, o]) => {const on = (look[cat] || 'none') === k;
+      return extras+`<div class="cc-grid">${items.map(([k, o]) => {const on = (look[cat] || 'none') === k;
         return `<div class="cc-it${on ? ' on' : ''}"><button class="cc-choice" data-cc="val" data-k="${k}" aria-pressed="${on}"><i>${k === 'none' ? '—' : wearIcon(cat, k, icon)}</i><b>${esc(o.n)}</b></button>${o.c ? dots(cat, k, o.c) : ''}</div>`;}).join('')}</div>`;
     }
     const items = Object.entries(FACE[cat] || {});
@@ -181,7 +189,7 @@ ${first ? '<span class="cc-steps"><i class="s1 on">① 捏脸换装</i><i class=
       setTimeout(() => {try {inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);} catch (e) {}}, 30);
     } else {
       main.innerHTML = `<div class="cc-grp"><button class="${grp === 'face' ? 'on' : ''}" data-cc="grp" data-k="face">捏脸</button><button class="${grp === 'wear' ? 'on' : ''}" data-cc="grp" data-k="wear">换装</button>${first ? '' : '<button data-cc="grp" data-k="name">名字</button>'}</div>
-<div class="cc-cats">${CATS[grp].map(([k, n, ic]) => `<button class="${cat === k ? 'on' : ''}" data-cc="cat" data-k="${k}"><img src="../assets/ui/cc/${k}.png" width="22" height="22" style="vertical-align:middle;object-fit:contain;pointer-events:none" alt=""> ${n}</button>`).join('')}</div><div class="cc-body">${bodyHTML()}</div>`;
+<div class="cc-cats">${CATS[grp].map(([k, n, ic]) => `<button class="${cat === k ? 'on' : ''}" data-cc="cat" data-k="${k}"><img src="../assets/ui/cc/${k==='sculpt'?'face':k}.png" width="22" height="22" style="vertical-align:middle;object-fit:contain;pointer-events:none" alt=""> ${n}</button>`).join('')}</div><div class="cc-body">${bodyHTML()}</div>`;
     }
     aimK = step === 2 || cat === 'name' ? 'full' : grp === 'face' && !['hairStyle', 'body'].includes(cat) ? 'face' : 'full';
     footer();
@@ -196,6 +204,11 @@ ${first ? '<span class="cc-steps"><i class="s1 on">① 捏脸换装</i><i class=
     const b = e.target.closest('[data-cc]'); if (!b) return; e.stopPropagation();
     const a = b.dataset.cc, k = b.dataset.k;
     if(wardrobe.click(a,k))return;
+    if(a==='iris'||a==='neutral'){
+      if(a==='neutral')for(const field of ['jaw','chin','eyeGap','eyeSize','eyeTilt','browY','smile','iris']) look[field]=AV_DEFAULT[field];
+      else look.iris=k||null;
+      wardrobe.reset();keepScroll(render);refresh();return;
+    }
     if(a==='split'){look.top='tee';look.topColor='#fff0d9';wardrobe.reset();render();refresh();return;}
     if(['undo','rand','val','col','tog'].includes(a))wardrobe.reset();
     if (a === 'grp') {if (k === 'name') {cat = 'name';} else {grp = k; cat = CATS[k][0][0];} render();}
@@ -218,7 +231,7 @@ ${first ? '<span class="cc-steps"><i class="s1 on">① 捏脸换装</i><i class=
     else if (a === 'save') save();
     else if (a === 'close') close(false);
   });
-  el.addEventListener('input', e => {const r = e.target.closest('[data-cc="rng"]'); if (!r) return; look[r.dataset.k] = +r.value; refresh();});
+  el.addEventListener('input', e => {const r = e.target.closest('[data-cc="rng"]'); if (!r) return; look[r.dataset.k] = +r.value;if(cat==='sculpt'){r.nextElementSibling.textContent=Math.round(r.value*50);auto=false;rotY=0} refresh();});
   el.addEventListener('change', e => {if (e.target.closest('[data-cc="rng"]')) keepScroll(render);});
   function keepScroll(f) {const bd = main.querySelector('.cc-body'), y = bd ? bd.scrollTop : 0; f(); const nb = main.querySelector('.cc-body'); if (nb) nb.scrollTop = y;}
 

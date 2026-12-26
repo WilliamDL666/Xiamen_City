@@ -228,9 +228,7 @@ export function makeTerminal(ctx,{A,P,pt,y0,solid,staff,GATES,SEC}){
     for(const s of [-1,1]){
       box(r+s*1.18,n,.13,.67,.73,.33,'#325f67');
       box(r+s*1.47,n,.41,.086,.73,.53,'#325f67');
-      column(r+s*.44,n,.83,.19,.26,white);
     }
-    column(r,n,.83,.36,.084,white);column(r,n,.91,.32,.046,'#ce8e48');
   }
   // 国际出发在东侧。走到问询台可了解手续，观光机票只走国内通道。
   box(58.3,318,.02,21.7,.48,5.68,'#e8e1d5');

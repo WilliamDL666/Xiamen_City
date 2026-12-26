@@ -1,4 +1,4 @@
-import {invincible} from './protection.js?v=994';
+import {invincible} from './protection.js?v=1012';
 // 单机游戏内虚构的科室、项目和费用，不作医疗指引。按实际执行的项目结算。
 const key='xm.zs.care1';
 const services={
@@ -129,7 +129,7 @@ export function makeCare(ctx){
         start(plan);s.step=plans[plan][1];save();ctx.toast('登记完成','下一站 · '+next);
       }]]);
     }
-    if(!s.plan)return show('院内服务','目前健康。可在 3 号楼做体检，或到 1 号楼休息。'+(s.lastBill?'\n上次结算　'+s.lastBill:''));
+    if(!s.plan)return show('院内服务',(ctx.hospital?.inside()?.branch?'目前健康，可到体检接待登记或去住院区休息。':'目前健康。可在 3 号楼做体检，或到 1 号楼休息。')+(s.lastBill?'\n上次结算　'+s.lastBill:''));
     const {step,plan}=s,order=plans[plan],i=order.indexOf(step),next=order[i+1];
     const [,place,action,,message]=services[step];
     if(id!==step)return show(labels[plan],'请前往'+place+'。\n'+bill());
@@ -137,14 +137,14 @@ export function makeCare(ctx){
     const valid=()=>!s.escort&&s.plan===plan&&s.step===step;
     if(next){
       const to=services[next][1];
-      return show(place,message+'\n\n本次项目　'+bill(),[[action+' · 下一站 '+to,()=>{
+      return show(place,(ctx.hospital?.inside()?.branch&&id==='triage'?'去左侧影像检查室拍片，再到旁边的输液区。':message)+'\n\n本次项目　'+bill(),[[action+' · 下一站 '+to,()=>{
         if(!valid())return;
         s.step=next;save();ctx.toast(action+'完成','按医嘱前往'+to);
       }]]);
     }
     function finish(aid=false){
       if(!valid())return;
-      if(!aid&&amount&&!ctx.wallet.spend(amount,'中山医院 · '+labels[plan])){
+      if(!aid&&amount&&!ctx.wallet.spend(amount,(ctx.hospital?.inside()?.branch?.short||'中山医院')+' · '+labels[plan])){
         show('余额不足','还差 '+(amount-ctx.wallet.money)+' 元。可稍后结算或申请游戏援助。',[
           ['申请援助 · 免付本次余额',()=>finish(true)]
         ]);return;

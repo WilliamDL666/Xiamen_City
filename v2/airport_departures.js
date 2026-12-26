@@ -2,7 +2,8 @@
 // https://www.xiamenairport.com.cn/lkzn/fwss-yys.aspx
 // https://news.xmnn.cn/xmxw/202509/t20250906_364021.html
 // https://www.investxiamen.org.cn/detail/9856.html
-import {fitout} from './arcade_kit.js?v=994';
+import {departuresDetail,concourseSeats} from './finish_transit.js?v=1012';
+import {fitout} from './arcade_kit.js?v=1012';
 export const boardY=5.2;
 const H=boardY,roof=13.05,pi=Math.PI,white='#f6f3e9',gold='#ffca58',sun='#fff1b5',silver='#a2baca',
   navy='#102942',sea='#177979',azure='#275e90',grey='#667f94',walnut='#985939',maple='#d69b61';
@@ -84,6 +85,7 @@ export function departures({T,d,q,clear,person,bag,shop,service,blk,plaque,tree,
     const step=d.stairs[idx],sx=step.x;
     g.arrivals=pos(sx,step.start-.75,H,1);g.landing=pos(sx,step.end+1,0,1);
     canopy(x);
+    departuresDetail(k.root,x,f,H,no);
     // 门楣、验证闸机与轮椅宽通道。保留中间直通活动廊桥的行走净宽。
     b(x,H+2.76,f,4.26,roof-H-2.76,.32,white);
     for(const s of [-1,1]){
@@ -162,6 +164,7 @@ export function departures({T,d,q,clear,person,bag,shop,service,blk,plaque,tree,
 
   // 朝向机坪的成组座椅，板凳下共用钢梁和电源盒，边桌放随身小件。
   function seats(x,z,n,j,k,h){
+    concourseSeats(k.root,x,z,n,h,j);
     const w=.81*n,B=k.box,base=j%2?'#205579':'#256964';
     B(x,h+.018,z,w,.012,.9,'#989895');B(x,h+.28,z,w,.132,.22,grey);
     for(const s of [-1,1])B(x+s*w*.34,h,z,.13,.335,.58,navy);

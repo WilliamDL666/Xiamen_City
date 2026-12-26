@@ -1,4 +1,4 @@
-import { collectible } from './figure_portrait.js?v=994';
+import { collectible } from './figure_portrait.js?v=1012';
 // 绑定时统一变换身体、衣物和骨骼。脚踝以下保留原鞋底，头部以颈骨为支点。
 export const softFigure = !new URLSearchParams(globalThis.location?.search).has('figure803');
 export const stretch = softFigure ? 1.128 : 1;
@@ -26,7 +26,7 @@ export function locks(T, head, style, hair, cy, cap, add, oval, tint) {
             0.8 +
             0.35 * Math.sin(t * Math.PI) +
             0.24 * Math.cos((k * Math.PI) / 2 + t) +
-            0.32 * Math.exp(-(((t - 0.43) / 0.125) ** 2));
+            0.53 * Math.exp(-(((t - .43+.037*Math.cos(k*.9)) / .092) ** 2))+.19*Math.exp(-(((t-.57)/.032)**2));
           colors.push(shade.r * light + 0.008, shade.g * light + 0.006, shade.b * light + 0.005);
         }
         p.setXYZ(
@@ -68,6 +68,19 @@ export function locks(T, head, style, hair, cy, cap, add, oval, tint) {
       return [x+r*p*v.x,y+r*p*v.y,z+d*p*v.z];
     });
     curl(ridge,.0032,.0037,k*2.1);
+  }
+  // 轮廓碎发和两道顺发高光，避开帽沿和眼睛。
+  if(!cap&&!['buzz','elder','slick'].includes(style)){
+    for(const s of [-1,1]){
+      const end=bob?-.156:-.063;
+      curl([[.096*s,.184,.078],[.151*s,.119,.142],[.166*s,.048,.137],[.154*s,-.01,.134],[.172*s,end,.116]],.010,.008,1.52);
+      curl([[.137*s,.164,.073],[.196*s,.068,.082],[.224*s,.005,.043],[.238*s,-.003,.008]],.006,.005,1.9);
+      curl([[.013,.208,.09],[.095*s,.192,.142],[.146*s,.121,.17],[.188*s,.07,.128]],.005,.005,2.36);
+    }
+    if(style==='wave'||bob||style==='short'){
+      curl([[.028,.187,.122],[-.014,.147,.193],[-.026,.087,.212],[-.059,.054,.183]],.012,.01,1.84);
+      curl([[.067,.22,.073],[.046,.244,.018],[-.008,.26,-.012],[-.077,.238,-.027],[-.1,.216,-.025]],.006,.005,1.68);
+    }
   }
   if(!cap&&long) {
     for(let i=-5;i<=5;i++){

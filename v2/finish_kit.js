@@ -1,5 +1,5 @@
 // 静态建筑细部按表面合批。尺寸单位为米，box 以中心定位，标牌朝向局部 +Z。
-import {freePix} from './freepix.js?v=994';
+import {freePix} from './freepix.js?v=1012';
 export function finishKit(T, parent, name, base) {
   const group = new T.Group();
   group.name = name;

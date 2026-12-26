@@ -14,6 +14,11 @@ const formation = [
   [-0.6, 0],
   [-5, 24],
 ];
+export function footballResult(m,where){
+  if(!m.end)return;
+  const [a,b]=m.goals;
+  return {id:'football',where,score:m.goals,scores:[a,b],win:a===b?null:a>b};
+}
 export function match() {
   const players = [],
     ball = { x: 0, z: 0, h: 0, vx: 0, vz: 0, vy: 0 };
@@ -23,7 +28,7 @@ export function match() {
     time: 0,
     half: 1,
     goals: [0, 0],
-    shots: [0, 0],
+    shots: [0, 0],bend:0,fastest:0,benders:0,
     cards: [0, 0],
     reds: [0, 0],
     owner: null,
@@ -79,7 +84,7 @@ export function match() {
     m.until = m.time + s;
   };
   function possess(p) {
-    m.owner = last = p;
+    m.owner = last = p;ball.spin=0;
     m.lastTeam=p.team;
     immune = 0.45;
     flight = 0;
@@ -275,9 +280,15 @@ export function match() {
       ? []
       : active(t).filter((q) => q !== p && q.x * d > line + 0.03);
     const l = Math.hypot(ax, az) || 1;
+    // 瞄准点仍指向门框；出脚时做反向预偏，飞行中受横向旋转加速度影响。
+    const spin=shoot&&t===0&&kind!=='点球'?m.bend*10*(.6+.4*power):0;
+    if(spin)m.benders++;
+    if(shoot&&!t)m.fastest=Math.max(m.fastest,Math.round(speed*3.6));
+    m.contact={t:m.time,x:ball.x,y:.23+ball.h,z:ball.z,shoot,speed:Math.round(speed*3.6),spin};
     Object.assign(ball, {
+      spin,
       vx: (speed * ax) / l,
-      vz: (speed * az) / l,
+      vz: (speed * az) / l - spin*Math.min(1.05,l/speed)*.5,
       vy: shoot ? 1.3 + power * 5.4 : through ? 4 : kind === '界外球' ? 2 : 0,
       h: kind === '界外球' ? 1.8 : 0,
     });
@@ -525,6 +536,11 @@ export function match() {
       const oldX = ball.x,
         oldZ = ball.z,
         oldH = ball.h;
+      if(ball.spin){
+        ball.vz+=ball.spin*dt;
+        ball.spin*=Math.exp(-dt*(ball.h>.03?.54:7));
+        if(Math.abs(ball.spin)<.1)ball.spin=0;
+      }
       ball.x += ball.vx * dt;
       ball.z += ball.vz * dt;
       ball.h += ball.vy * dt;
@@ -538,7 +554,7 @@ export function match() {
         const bar = Math.abs(hHit - 2.44) <= 0.166 && zHit < 3.79;
         if (bar || (Math.abs(zHit - 3.66) <= 0.166 && hHit < 2.6)) {
           ball.x = 52.29 * sign;
-          ball.vx *= -0.56;
+          ball.vx *= -0.56;ball.spin=0;
           if (bar) ball.vy = -Math.abs(ball.vy) - 1;
           else ball.vz += Math.sign(ball.z) * (zHit < 3.66 ? -3 : 3);
           say(bar ? '击中横梁' : '击中门柱');

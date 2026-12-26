@@ -1,18 +1,20 @@
-import {freePix} from './freepix.js?v=994';
-import {linkTraffic} from './road_links.js?v=994';
-import {deckLanes, deckY, laneEndY} from './deck_traffic.js?v=994';
-import {streetRhythm} from './street_rhythm.js?v=994';
+import {streetObjects,lightBox,panelUV} from './finish_curbs.js?v=1012';
+import {crafted} from './finish_carve.js?v=1012';
+import {freePix} from './freepix.js?v=1012';
+import {linkTraffic} from './road_links.js?v=1012';
+import {deckLanes, deckY, laneEndY} from './deck_traffic.js?v=1012';
+import {streetRhythm} from './street_rhythm.js?v=1012';
 // 街景：人行道抬高 + 路缘石、树池、街具、红绿灯、公交站（真实站名）、路边停车、车流、行人
-import {sharedFaces,crowdShader,distantWalker} from './street_twin.js?v=994';
-import {newWalk,walkShader,walkDepth,walkAttributes,addPhone} from './street_walk.js?v=994';   // 路人走路动作（生图建模 12-18），?oldwalk 看原来的
-import {makeCrowd} from './street_crowd.js?v=994';
-import {pedestrianImpacts} from './pedestrian_impact.js?v=994';
-import {streetPeople} from './street_people.js?v=994';
-import {refinedStreet,graniteCurb} from './street_finish.js?v=994';
+import {sharedFaces,crowdShader,distantWalker} from './street_twin.js?v=1012';
+import {newWalk,walkShader,walkDepth,walkAttributes,addPhone} from './street_walk.js?v=1012';   // 路人走路动作（生图建模 12-18），?oldwalk 看原来的
+import {makeCrowd} from './street_crowd.js?v=1012';
+import {pedestrianImpacts} from './pedestrian_impact.js?v=1012';
+import {streetPeople} from './street_people.js?v=1012';
+import {refinedStreet,graniteCurb} from './street_finish.js?v=1012';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=994';
-import {makeLooks} from './looks.js?v=994';
-import {ENTRANCES} from './entrances.js?v=994';
+import {makeToy} from './toy.js?v=1012';
+import {makeLooks} from './looks.js?v=1012';
+import {ENTRANCES} from './entrances.js?v=1012';
 
 export async function makeStreet(ctx, onp) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL} = ctx;
@@ -44,10 +46,11 @@ export async function makeStreet(ctx, onp) {
   const box = (w, h, d, x, y, z, c) => col(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c);
   const cyl = (r0, r1, h, x, y, z, c, n = 10) => col(new THREE.CylinderGeometry(r0, r1, h, n).translate(x, y, z), c);
   const M = (...gs) => mergeGeometries(gs.map(g => {const q = g.clone(); for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'color'].includes(k)) q.deleteAttribute(k); return q;}));
+  const remember=streetObjects(ctx,ST.bus);
   const FURN = {
     bin: M(box(.48, .95, .48, -.27, .475, 0, '#2a6aa8'), box(.48, .95, .48, .27, .475, 0, '#5c6166'), box(.5, .05, .5, -.27, .97, 0, '#1f4f80'), box(.5, .05, .5, .27, .97, 0, '#3e4246')),
     bollard: M(cyl(.09, .11, .8, -1.2, .4, 0, '#8d9296'), cyl(.09, .11, .8, 0, .4, 0, '#8d9296'), cyl(.09, .11, .8, 1.2, .4, 0, '#8d9296'), cyl(.1, .1, .08, 0, .78, 0, '#e8b030')),
-    hydrant: M(cyl(.14, .16, .62, 0, .31, 0, '#c4261d'), cyl(.17, .17, .06, 0, .64, 0, '#a51e17'), cyl(.06, .06, .3, 0, .45, 0, '#d6d6d6').rotateZ(Math.PI / 2)),
+    hydrant: M(cyl(.14, .16, .62, 0, .31, 0, '#c4261d'), cyl(.17, .17, .06, 0, .64, 0, '#a51e17'), crafted ? cyl(.06,.06,.386,0,0,0,'#d6d6d6').rotateZ(Math.PI/2).translate(0,.449,0) : cyl(.06, .06, .3, 0, .45, 0, '#d6d6d6').rotateZ(Math.PI / 2)),
     bench: M(box(1.7, .07, .46, 0, .46, 0, '#8a5a35'), box(1.7, .4, .06, 0, .74, -.21, '#8a5a35'), box(.06, .46, .44, -.75, .23, 0, '#3a3c3e'), box(.06, .46, .44, .75, .23, 0, '#3a3c3e')),
     sign: M(cyl(.04, .04, 2.9, 0, 1.45, 0, '#9aa0a5'), col(new THREE.CylinderGeometry(.33, .33, .04, 20).rotateX(Math.PI / 2).translate(0, 2.55, .04), '#2457a6'), col(new THREE.CylinderGeometry(.27, .27, .045, 20).rotateX(Math.PI / 2).translate(0, 2.55, .045), '#f4f4f4')),
     grate: M(box(1.4, .05, 1.4, 0, .17, 0, '#3a3a36'), box(1.5, .17, .08, 0, .085, .71, '#bdbab2'), box(1.5, .17, .08, 0, .085, -.71, '#bdbab2'), box(.08, .17, 1.5, .71, .085, 0, '#bdbab2'), box(.08, .17, 1.5, -.71, .085, 0, '#bdbab2')),
@@ -150,12 +153,15 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
     const out = [];
     const by = {};
     for (const f of c.d.fu || []) (by[f[2]] = by[f[2]] || []).push(f);
-    const BK = [];
-    const padAt = (x, z) => !!ctx.refine?.ours(x, z) || !!ctx.deckGrade?.on(x, z) || !!(ctx.metroPadAt && ctx.metroPadAt(x, z)) || !!(ctx.noProp && ctx.noProp(x, z)) || (ctx.groundHoles || []).some(h => {const dx = x - h.x, dz = z - h.z; return Math.abs(dx * h.s + dz * h.c) < h.hl + 1.2 && Math.abs(dx * h.c - dz * h.s) < h.hw + 1.2;});   // 地台被车道切掉的地方：楼梯口挖洞范围外扩 1.2 米也算   // 生图建模 2026-12-01：地铁口铺装地台里不摆街具、树池（口挪到人行道上以后，树池压在楼梯口上，从雨棚下往下看像一块斜插的板；树本来就被 metro.js 的 noTree 跳过了）
-    for (const [tp, arr] of Object.entries(by)) for (const [x, z, , a] of arr) if (!padAt(x, z)) BK.push([FURN[tp], mat4(x, ground(x, z) + .15, z, a + (tp === 'bench' ? Math.PI : 0))]);
-    for (const [x, z, , a] of by.bench || []) if (newWalk && !padAt(x, z)) benchQ.push([x, z, a + Math.PI, ground(x, z) + .15]);   // 路人会去坐（street_crowd.js）
+    const BK = [], parts=[];
+    const padAt = (x, z, kind) => ctx.nearStopPole?.(x,z,kind) || !!ctx.refine?.ours(x, z) || !!ctx.deckGrade?.on(x, z) || !!(ctx.metroPadAt && ctx.metroPadAt(x, z)) || !!(ctx.noProp && ctx.noProp(x, z)) || (ctx.groundHoles || []).some(h => {const dx = x - h.x, dz = z - h.z; return Math.abs(dx * h.s + dz * h.c) < h.hl + 1.2 && Math.abs(dx * h.c - dz * h.s) < h.hw + 1.2;});   // 地台被车道切掉的地方：楼梯口挖洞范围外扩 1.2 米也算   // 生图建模 2026-12-01：地铁口铺装地台里不摆街具、树池（口挪到人行道上以后，树池压在楼梯口上，从雨棚下往下看像一块斜插的板；树本来就被 metro.js 的 noTree 跳过了）
+    for (const [tp, arr] of Object.entries(by)) for (const [x, z, , a] of arr) if (!padAt(x, z, tp)) {
+      const m=mat4(x,ground(x,z)+.15,z,a+(tp==='bench'?Math.PI:0));
+      BK.push([FURN[tp],m]);if(remember)parts.push([tp,m]);
+    }
+    for (const [x, z, , a] of by.bench || []) if (newWalk && !padAt(x, z, 'bench')) benchQ.push([x, z, a + Math.PI, ground(x, z) + .15]);   // 路人会去坐（street_crowd.js）
     // 树池：行道树脚下
-    for (const [x, z, ty] of c.d.t || []) if ((ty === 1 || ty === 3) && !padAt(x, z)) {const gs = [ground(x, z), ground(x - .75, z - .75), ground(x + .75, z - .75), ground(x - .75, z + .75), ground(x + .75, z + .75)], lo = Math.min(...gs), hi = Math.max(...gs); BK.push([FURN.grate, mat4(x, lo, z, 0, 1, (hi - lo + .17) / .17, 1)]);}   // 地编 12-13：坡上的树池按最低角落地、石框往上砌到最高角（原来按中心放，一边悬空一边埋进地里）
+    for (const [x, z, ty] of c.d.t || []) if ((ty === 1 || ty === 3) && !padAt(x, z) && (!crafted || !ctx.noTree?.(x,z,1))) {const gs = [ground(x, z), ground(x - .75, z - .75), ground(x + .75, z - .75), ground(x - .75, z + .75), ground(x + .75, z + .75)], lo = Math.min(...gs), hi = Math.max(...gs); {const m=mat4(x, lo, z, 0, 1, (hi - lo + .17) / .17, 1);BK.push([FURN.grate,m]);if(remember)parts.push(['grate',m]);}}   // 地编 12-13：坡上的树池按最低角落地、石框往上砌到最高角（原来按中心放，一边悬空一边埋进地里）
     // 红绿灯：每道斑马线一根，立在来车方向的右手边，横臂伸到路上
     const zs = c.d.z || [];
     if (zs.length) {
@@ -186,6 +192,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
         }
       }
     }
+    remember?.(c,parts);
     const bm = bake(BK); if (bm) out.push(bm);
     return out.filter(Boolean);
   }
@@ -202,7 +209,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   const CARG = {};
   for (const n of new Set(CARN)) {const [k, col] = CDEF[n]; const g = mergeGeometries(TOYS.bake(TOYS.vehicle(k, col))); CARG[n] = {g, mat: carMat};}
   // 生图建模（汽车第二批）：街上车流换成 assets/cars 的街车模型（street_cars.js：每款近 / 远两档实例化、BRT 高架、观光车、共享单车）；模型读好之前先用上面的玩具车
-  const SCAR = (await import('./street_cars.js?v=994')).makeStreetCars(ctx, {ST, ground});
+  const SCAR = (await import('./street_cars.js?v=1012')).makeStreetCars(ctx, {ST, ground});
   Object.assign(CLEN, SCAR.CLEN);
   onp?.(.3);
   // 路边停车（每块近景）
@@ -576,7 +583,7 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
     const glassM = new THREE.MeshStandardMaterial({color: '#bcd3dc', transparent: true, opacity: .35, roughness: .05, metalness: .2});
     const frameM = new THREE.MeshStandardMaterial({color: '#cfd4d8', metalness: .6, roughness: .35});
     const adM = new THREE.MeshStandardMaterial({color: '#ffffff', emissive: '#ffffff', emissiveIntensity: .3});
-    {const [c, g] = cv(256, 512); const gr = ['#1f6fb2', '#e05a2a', '#2a9a6a', '#8a2aa6']; g.fillStyle = pick(gr); g.fillRect(0, 0, 256, 512); g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(128, 200, 80, 0, 7); g.fill(); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(20, 380, 216, 20); g.fillRect(20, 420, 160, 14); adM.map = ctex(c, false); adM.emissiveMap = adM.map;}
+    {const [c, g] = cv(256, 512); const gr = ['#1f6fb2', '#e05a2a', '#2a9a6a', '#8a2aa6']; g.fillStyle = pick(gr); g.fillRect(0, 0, 256, 512); g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(128, 200, 80, 0, 7); g.fill(); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(20, 380, 216, 20); g.fillRect(20, 420, 160, 14); if(crafted)lightBox(g); adM.map = ctex(c, false); adM.emissiveMap = adM.map;}
     ctx.onTod.push(t => {adM.emissiveIntensity = .3 + t.night * 1.2;});
     // 所有站台合并成四个网格：钢架、玻璃、灯箱、站名（站名都画进一张图集）
     const frameG = [], glassG = [], adG = [], nameG = [];
@@ -591,14 +598,15 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
       part(frameG, new THREE.BoxGeometry(5, .08, .45), m, -.9, .48, -.55);
       part(frameG, new THREE.BoxGeometry(3.2, .8, .06), m, -.9, 2.95, .95);
       part(glassG, new THREE.BoxGeometry(5, 2.1, .04), m, -.9, 1.35, -.82);
-      part(adG, new THREE.BoxGeometry(1.5, 2.1, .2), m, 2.6, 1.3, -.82);
+      const panel=new THREE.BoxGeometry(1.5,2.1,.2);
+      part(adG, crafted?panelUV(panel,k):panel, m, 2.6, 1.3, -.82);
       // 站名：图集里第 k 格
       const cx = (k % COLS) * CW, cy = Math.floor(k / COLS) * CHh;
       ng.fillStyle = '#1b4f9c'; ng.fillRect(cx, cy, CW, CHh); ng.fillStyle = '#fff'; ng.font = 'bold 34px "Microsoft YaHei","SimHei",sans-serif'; ng.textAlign = 'center'; ng.textBaseline = 'middle';
       const t = (name || '公交站').replace(/公交站$/, ''); const sx = Math.min(1, (CW - 16) / ng.measureText(t).width); ng.save(); ng.translate(cx + CW / 2, cy + CHh / 2 + 2); ng.scale(sx, 1); ng.fillText(t, 0, 0); ng.restore();
       for (const [dz, ry] of [[.99, 0], [.91, Math.PI]]) {
         const pg = new THREE.PlaneGeometry(3.1, .74); pg.rotateY(ry); pg.translate(-.9, 2.95, dz);
-        const uv = pg.attributes.uv; for (let q = 0; q < uv.count; q++) {let u = uv.getX(q); if (ry) u = 1 - u; uv.setXY(q, (cx + u * CW) / (CW * COLS), 1 - (cy + (1 - uv.getY(q)) * CHh) / (CHh * rows));}
+        const uv = pg.attributes.uv; for (let q = 0; q < uv.count; q++) {let u = uv.getX(q); if (!crafted && ry) u = 1 - u; uv.setXY(q, (cx + u * CW) / (CW * COLS), 1 - (cy + (1 - uv.getY(q)) * CHh) / (CHh * rows));}
         pg.applyMatrix4(m); nameG.push(pg);
       }
     });
@@ -740,9 +748,17 @@ const out = []; for (let k = 0; k < ring.length; k++) {const a = ring[k], b = ri
   // 车道（掉头口、匝道、路口转弯道）从护栏上穿过去的地方：护栏断开——那几节和前后 3 米内的都拿掉，正常沿车道开不会撞
   {
     const dead = new Set();
+    const cells=new Set();
+    for(const cell of RC.keys()){
+      const [u,v]=cell.split(',').map(Number);
+      for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)cells.add((u+a)*65536+v+b)
+    }
     for (const l of ST.lanes || []) if(!l.tunnel) for (let k = 0; k + 1 < l.p.length; k++) {
-      const [x, z] = l.p[k], [x2, z2] = l.p[k + 1], s = Math.atan2(x2 - x, z2 - z), sn = Math.sin(s), cs = Math.cos(s), y = ground(x, z) + .3;
+      const [x, z] = l.p[k], [x2, z2] = l.p[k + 1], dx=x2-x, dz=z2-z;
+      let sn,cs,y;
       for (let t = 0; t < 1; t += .5) {const px = x + (x2 - x) * t, pz = z + (z2 - z) * t;
+        if(!cells.has(Math.floor(px/8)*65536+Math.floor(pz/8)))continue;
+        if(y===undefined){const s=Math.atan2(dx,dz);sn=Math.sin(s);cs=Math.cos(s);y=ground(x,z)+.3}
         railBox([[2.3, 1.05], [2.3, -1.05], [-2.3, -1.05], [-2.3, 1.05]].map(([f, r]) => [px + sn * f + cs * r, pz + cs * f - sn * r]), y, dead);}
     }
     const kill = new Set(dead);

@@ -1,11 +1,11 @@
-import {itemArt} from './item_art.js?v=994';
-import {makeBeachCamp} from './island_camp.js?v=994';
-import {makeToy} from './toy.js?v=994';
+import {itemArt} from './item_art.js?v=1012';
+import {makeBeachCamp} from './island_camp.js?v=1012';
+import {makeToy} from './toy.js?v=1012';
 // 椰风寨。沿岸坐标 s、离岸坐标 t，与游艇模型、海边骑行和导览共用。
-import {makeIslandCafe} from './island_cafe.js?v=994';
-import {kitchen} from './retail_food.js?v=994';
-import {makeIslandRental} from './island_rental.js?v=994';
-import {makeLagoonTrip} from './lagoon_trip.js?v=994';
+import {makeIslandCafe} from './island_cafe.js?v=1012';
+import {kitchen} from './retail_food.js?v=1012';
+import {makeIslandRental} from './island_rental.js?v=1012';
+import {makeLagoonTrip} from './lagoon_trip.js?v=1012';
 
 export function makeIslandBeach(ctx){
   if(ctx.islandBeach)return ctx.islandBeach;
@@ -154,7 +154,8 @@ export function makeIslandBeach(ctx){
     const [s,t]=local(p.x,p.z);
     if(camp&&Math.abs(s-camp.cart[0])<2.1&&t>48.21&&t<50.75)return 'drink';
     if(sit&&Math.hypot(s-sit[0],t-sit[1])<1.45)return 'sit';
-    if(Math.abs(s-4)<2.93&&t>44.75&&t<47.6)return 'bar';
+    if(Math.abs(Math.abs(s-4)-3.969)<1.315&&Math.abs(t-49.231)<2.07)return 'terrace';
+   if(Math.abs(s-4)<2.93&&t>44.75&&t<47.6)return 'bar';
     if(Math.abs(s-4)<1.92&&Math.abs(t-50.24)<1.55)return 'chair';
     return '';
   };
@@ -178,19 +179,25 @@ export function makeIslandBeach(ctx){
         b.prepend(pic);
         b.onclick=e=>{e.stopPropagation();buy(i)};prompt.appendChild(b);
       }
-    }else if(id)prompt.innerHTML='<kbd>F</kbd><div><span>'+({drink:'椰林冰饮 · 冰椰青 ¥12',bar:'潮汐咖啡 · 看菜单',chair:'坐下看海',sit:'从观海座起身'})[id]+'</span><small>椰风寨 · 海景露台</small></div>';
+    }else if(id)prompt.innerHTML='<kbd>F</kbd><div><span>'+({terrace:'伞座 · 坐下点餐',drink:'椰林冰饮 · 冰椰青 ¥12',bar:'潮汐咖啡 · 看菜单',chair:'坐下看海',sit:'从观海座起身'})[id]+'</span><small>椰风寨 · 海景露台</small></div>';
   }
   function buy(i){
     if(mode!=='order'||get()!=='bar')return;
-    const [n,p,st]=menu[i],r=ctx.game.consume({n,p,st,id:'tide_'+i,cd:2,kind:'food',where:'椰风寨 · 潮汐咖啡'});
+    const [n,p,st]=menu[i];
     mode='';display();
-    ctx.toast(r?.ok?n+' · ¥'+p:'暂未购买',r?.ok?'体力 +'+r.gain:r?.msg||'请稍后再试');
+    ctx.tablePlay.eat({n,p,st,id:'tide_'+i,cd:2,kind:'food',where:'椰风寨 · 潮汐咖啡'});
   }
   function act(){
     const p=ctx.__P,cur=get();
     if(cur==='drink'){
-      const r=ctx.game.consume({n:'冰椰青',p:12,st:16,id:'island_coconut',cd:2,kind:'food',where:'椰风寨 · 椰林冰饮'});
-      ctx.toast(r?.ok?'冰椰青 · ¥12':'暂未购买',r?.ok?'体力 +'+r.gain:r?.msg||'请稍后再试');return;
+      ctx.tablePlay.eat({n:'冰椰青',p:12,st:16,id:'island_coconut',cd:2,kind:'food',where:'椰风寨 · 椰林冰饮'});return;
+    }
+    if(cur==='terrace'){
+      const [s,t]=local(p.x,p.z),side=t>49.231?1:-1;
+      const [x,z]=world(4+(s<4?-3.969:3.969),49.231+.995*side);
+      ctx.tablePlay.menu('椰风寨 · 潮汐咖啡',menu,{id:'tide',seat:{
+        x,z,y:floor+.712,a:a+(side>0?Math.PI:0),top:.241,reach:.583,side
+      }});return
     }
     if(cur==='bar'){if(mode){buy(selection);return;}selection=0;mode='order';}
     if(cur==='chair'){

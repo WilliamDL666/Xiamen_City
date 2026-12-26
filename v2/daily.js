@@ -104,7 +104,7 @@ export function makeDaily(ctx, api) {
   ctx.on('eat', id => {if (id === 'hotel_coffee') progress('skycafe');});
   for (const ev of ['eat', 'buy']) ctx.on(ev, id => {for (const m of MALLSHOP) if (m.ev === ev && m.re.test(id)) progress(m.k);});
   ctx.on('gift', o => progress('gift', o && o.npc));
-  ctx.on('job_shift', o => {if (!o) return; progress('job', o.id); if (o.id === 'milktea' && o.stars >= 3) progress('job3');});
+  ctx.on('job_shift', o => {if (!o||o.quit||o.training||o.practice) return; progress('job', o.id); if (o.id === 'milktea' && o.stars >= 3) progress('job3');});
   ctx.on('sport', o => {if (!o) return; if (o.id === 'run' && o.dist === 400 && o.time <= 120) progress('run2min'); if (o.id === 'pk' && o.goals >= 3) progress('pk3'); if (o.id === 'hoop' && o.makes >= 10) progress('hoop10'); if (o.id === 'swim' && o.dist === 50) progress('swim50'); if (o.id === 'dance') progress('dance1');});
   ctx.on('cruise', a => {if (a === 'board') progress('cruise'); else if (a === 'voyage') progress('cruise_trip'); else if (a === 'photo') progress('cruise_photo');}); ctx.on('home', id => {if (id === 'bobing') progress('bobing');});
   ctx.on('pcscore', o => {if (o && PC_GOAL[o.id] && o.sc >= PC_GOAL[o.id]) progress('pcscore');});

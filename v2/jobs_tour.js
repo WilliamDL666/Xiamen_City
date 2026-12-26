@@ -1,4 +1,4 @@
-import {walkActor} from './shop_walk.js?v=994';
+import {walkActor} from './shop_walk.js?v=1012';
 // ---------- 打工第二批：鼓浪屿导游（玩法设计 2026-12-04，总策划派；B 模式，在场景里玩）----------
 // 资料：docs/外包/夜市导游实景/资料.md 第二部分（真实半日游路线、讲解词、游客常问，带出处），压成 v2/data/tour.json。
 // 玩法：三丘田码头员工位按 F 接团 → 5~8 个 Q 版游客跟着你（右下角举着小旗）→ 按路线走，下一个讲解点有光柱、小地图有编号点，
@@ -9,8 +9,9 @@ import {walkActor} from './shop_walk.js?v=994';
 // 路线：老街建筑线 9 个点 · 约 1.4 公里（Lv1 起）；全岛经典线 12 个点 · 约 3.5 公里（Lv3 起，接团时按 1 / 2 选）。
 // 钱：底薪（jobs.js）+ 每个讲解点 ¥(2 + 这一段直线距离 / 18) + 答对一题 ¥3 + 全程没人跟丢 ¥10（全岛线 ¥15）。
 //   估算：实际走的路约是直线的 1.3 倍，平均每秒 3.5 米（走跑结合、等人），每个点讲 7.5 秒。老街线约 10 分钟、约 ¥124（每分钟约 ¥12）；全岛线约 24 分钟、约 ¥260（每分钟约 ¥11）。
-import {makeToy} from './toy.js?v=994';
+import {makeToy} from './toy.js?v=1012';
 
+import {walkBook} from './shift_routes.js?v=1012';
 export function makeTour(ctx) {
   const W = ctx.work; if (!W || !W.B) return null;
   const {THREE, scene} = ctx, PI = Math.PI, TOY = makeToy(THREE);
@@ -18,8 +19,8 @@ export function makeTour(ctx) {
   const Y = (x, z) => ctx.ground(x, z);
   const SHIRTS = ['#e0463c', '#3f7faf', '#f2c14e', '#5fbf7f', '#c86fb0', '#ef8c3a', '#6b6bd6', '#2fa39a'];
   let DATA = null, CH = null;
-  fetch('./data/tour.json?v=994').then(r => r.json()).then(d => {DATA = d;}).catch(e => console.warn('导游路线', e));
-  fetch('./data/content/chatter.json?v=994').then(r => r.json()).then(d => {CH = d;}).catch(() => {});
+  fetch('./data/tour.json?v=1012').then(r => r.json()).then(d => {DATA = d;}).catch(e => console.warn('导游路线', e));
+  fetch('./data/content/chatter.json?v=1012').then(r => r.json()).then(d => {CH = d;}).catch(() => {});
 
   // 头顶气泡（打工客人 / 路人闲聊同一套样式）
   function bubble() {const W_ = 384, H_ = 96, [cv, q] = ctx.cv(W_, H_), tex = ctx.ctex(cv, false), m = new THREE.SpriteMaterial({map: tex, transparent: true, depthTest: false}); m.userData.toy = true;
@@ -40,8 +41,9 @@ export function makeTour(ctx) {
   const panelCss = 'position:fixed;left:50%;bottom:104px;transform:translateX(-50%);z-index:30;width:min(600px,94vw);padding:14px 18px;border-radius:18px;background:rgba(255,250,240,.94);font:14px "Microsoft YaHei",sans-serif;color:#3a2a20;box-shadow:0 10px 30px rgba(0,0,0,.25);line-height:1.6';
 
   W.B.tour = (j, lv, done) => {
-    const lesson = j.lesson;
-    if (!DATA) {toast('导游服务站还没开门', '路线资料还没加载好，过一会儿再来'); done({served: 0, stars: 1, quit: true}); return;}
+    const lesson = j.lesson, book=j.role?walkBook(j):DATA;
+    const floor=(x,z)=>j.park?j.st0.y:j.id==='tour_t'?Math.max(ctx.ground(x,z),ctx.pedFloor(x,z,ctx.__P.y+.12)):ctx.ground(x,z);
+    if (!book) {toast('导游服务站还没开门', '路线资料还没加载好，过一会儿再来'); done({served: 0, stars: 1, quit: true}); return;}
     const root = new THREE.Group(); root.name = 'tour'; scene.add(root);
     const panel = document.createElement('div'); panel.className = 'panel'; panel.style.cssText = panelCss; panel.style.display = 'none'; document.body.appendChild(panel);
     const pr = document.createElement('div'); pr.className = 'panel xprompt'; pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>'; pr.style.display = 'none'; document.body.appendChild(pr);
@@ -57,25 +59,25 @@ export function makeTour(ctx) {
 
     // ---- 选路线 ----
     function pickRoute(k) {
-      const R = DATA.routes[k]; route = R;
-      stops = R.stops.map(id => {const s = DATA.stops[id], sp = s.spot && (ctx.spots || []).find(o => o.name === s.spot); return {id, n: s.n, talk: s.talk, x: sp ? sp.x : s.xz[0], z: sp ? sp.z : s.xz[1]};});
+      const R = book.routes[k]; route = R;
+      stops = R.stops.map(id => {const s = book.stops[id], sp = s.spot && (ctx.spots || []).find(o => o.name === s.spot); return {id, y:s.y, n: s.n, talk: s.talk, x: sp ? sp.x : s.xz[0], z: sp ? sp.z : s.xz[1]};});
       stops[0].x = P.x; stops[0].z = P.z;   // 起点就是接团的地方（三丘田码头员工位）
-      stops.forEach((s, i) => {const d = i ? Math.hypot(s.x - stops[i - 1].x, s.z - stops[i - 1].z) : 0; s.pay = Math.round(2 + d / 18);});
+      stops.forEach((s, i) => {const d = i ? Math.hypot(s.x - stops[i - 1].x, s.z - stops[i - 1].z) : 0; s.pay = j.role?Math.min(24,Math.round(3+d/19)):Math.round(2+d/18);});
       const n = Math.min(8, 5 + Math.floor((lv - 1) / 1.5) + (Math.random() < .5 ? 1 : 0));
       for (let i = 0; i < n; i++) {const av = TOY.chibi({shirt: SHIRTS[(i * 3 + 1) % SHIRTS.length], pants: ['#3a4a6a', '#5a6f8f', '#f4f2ea'][i % 3], hair: ['#2a2220', '#5a3a22', '#1d1a18'][i % 3]}); av.traverse(o => {if (o.isMesh) o.castShadow = true;});
-        const a = PI * (.3 + 1.4 * i / Math.max(1, n - 1)) + P.yaw, x = P.x + Math.sin(a) * 2.6, z = P.z + Math.cos(a) * 2.6; av.position.set(x, Y(x, z), z); root.add(av);
+        const a = PI * (.3 + 1.4 * i / Math.max(1, n - 1)) + P.yaw, x = P.x + Math.sin(a) * 2.6, z = P.z + Math.cos(a) * 2.6; av.position.set(x, floor(x, z), z); root.add(av);
         const b = bubble(); av.add(b); ppl.push({av, b, bT: 0, lagT: 0, farT: 0, lag: false, gone: false});}
       phase = 'walk'; si = 0; legBest = 1e9; panel.style.display = 'none';
-      hud = !lesson && window.xmUI && xmUI.workHud ? xmUI.workHud({job: W.jobs().find(o => o.id === 'tour'), rows: rows()}) : null;
-      toast(`接到团了 · ${R.n}`, `${n} 位游客跟着你的小旗 · 先在码头给大家讲两句（F）· 走太快会有人跟丢 · Esc 提前收团`);
+      hud = !lesson && window.xmUI && xmUI.workHud ? xmUI.workHud({job: W.jobs().find(o => o.id === j.id), rows: rows()}) : null;
+      toast(`接到团了 · ${R.n}`, `${n} 位游客跟着你的小旗 · 先在集合点给大家讲两句（F）· 走太快会有人跟丢 · Esc 提前收团`);
       mark();
     }
     const rows = () => [['讲解', `${served} / ${stops.length}`], ['游客', `${ppl.filter(p => !p.gone).length} 人`], ['小费', `¥${tips}`]];
-    function mark() {const s = stops[si]; if (!s) {beam.visible = false; ctx.mapMarks = []; return;} beam.visible = true; beam.position.set(s.x, Y(s.x, s.z) + 45, s.z);
+    function mark() {const s = stops[si]; if (!s) {beam.visible = false; ctx.mapMarks = []; return;} beam.visible = true; beam.position.set(s.x, (s.y??floor(s.x,s.z)) + 45, s.z);
       ctx.mapMarks = [{x: s.x, z: s.z, label: String(si + 1), color: '#e0702a'}];}
     if (lv >= 3) {
       panel.style.display = 'block';
-      panel.innerHTML = `<b>三丘田码头 · 今天带哪条线？</b><div style="margin:8px 0"><kbd>1</kbd> ${DATA.routes.short.n}（${DATA.routes.short.d}）</div><div><kbd>2</kbd> ${DATA.routes.full.n}（${DATA.routes.full.d}）</div><small>Esc 不接了</small>`;
+      panel.innerHTML = `<b>${j.shop} · 今天带哪条线？</b><div style="margin:8px 0"><kbd>1</kbd> ${book.routes.short.n}（${book.routes.short.d}）</div><div><kbd>2</kbd> ${book.routes.full.n}（${book.routes.full.d}）</div><small>Esc 不接了</small>`;
     } else pickRoute('short');
 
     // ---- 讲解 ----
@@ -90,7 +92,7 @@ export function makeTour(ctx) {
       toast(`讲完了 · ${s.n}（+¥${s.pay}）`, `下一站：${stops[si].n} · 跟着光柱走，${si + 1} / ${stops.length}`); mark();}
 
     // ---- 提问 ----
-    function ask() {const k = ppl.filter(p => !p.gone); if (!k.length) return; const p = k[Math.floor(Math.random() * k.length)], qa = DATA.qa[Math.floor(Math.random() * DATA.qa.length)];
+    function ask() {const k = ppl.filter(p => !p.gone); if (!k.length) return; const p = k[Math.floor(Math.random() * k.length)], qa = book.qa[Math.floor(Math.random() * book.qa.length)];
       const ord = [0, 1, 2].sort(() => Math.random() - .5); q = {p, qa, ord, t: 15}; asked++; say(p, '导游，' + qa.q, 15); drawQ();}
     function drawQ() {panel.style.display = 'block'; panel.innerHTML = `<b>游客提问：</b>${q.qa.q}${q.ord.map((o, i) => `<div style="margin-top:6px"><kbd>${i + 1}</kbd> ${q.qa.opts[o]}</div>`).join('')}<small style="color:#8a7a6a">按 1~3 回答 · ${lesson ? '不限时' : '还剩 ' + Math.ceil(q.t) + ' 秒'}</small>`;}
     function answer(i) {const ok = i >= 0 && q.ord[i] === q.qa.a, p = q.p;
@@ -115,7 +117,7 @@ export function makeTour(ctx) {
       }
     };
     addEventListener('keydown', key, true);
-    const near = () => {const s = stops[si]; return s && Math.hypot(P.x - s.x, P.z - s.z) < 10;};
+    const near = () => {const s = stops[si]; return s && Math.hypot(P.x - s.x, P.z - s.z) < 10 && (s.y==null||Math.abs(P.y-s.y)<2.9);};
 
     // 沿你走过的路往回量 d 米的那个点（游客就追这个点，所以跟着你绕巷子，不穿墙）
     function backAt(d) {let acc = Math.hypot(P.x - trail[trail.length - 1].x, P.z - trail[trail.length - 1].z), px = trail[trail.length - 1].x, pz = trail[trail.length - 1].z;
@@ -142,7 +144,7 @@ export function makeTour(ctx) {
         if (d > .25) {const sp = Math.min(4.6, Math.max(1.6, d * 1.4)), s = Math.min(d, sp * dt); a.x += dx / d * s; a.z += dz / d * s; p.av.rotation.y = Math.atan2(dx, dz);
           walkActor(p.av,s,dt);}
         else {if (phase === 'talk') p.av.rotation.y = Math.atan2(P.x - a.x, P.z - a.z); walkActor(p.av,0,dt);}
-        a.y = Y(a.x, a.z);
+        a.y = floor(a.x,a.z);
         // 掉队、跟丢
         const lag = d > 10; if (lag && !p.lag) say(p, '等等我！', 2.5); p.lag = lag;
         const far = Math.hypot(P.x - a.x, P.z - a.z) > 45; p.farT = far ? p.farT + dt : 0;
@@ -156,8 +158,8 @@ export function makeTour(ctx) {
       else if (near()) {const s = stops[si]; show(`讲解 · ${s.n}`, `${si + 1} / ${stops.length} · +¥${s.pay}${live.some(p => p.lag) ? ' · 还有人没跟上' : ''}`);}
       else show();
       // 路上提问、闲聊
-      if (phase === 'walk' && !q && si > 0) {qT -= dt; if (qT <= 0 && asked < (route === DATA.routes.full ? 5 : 3)) ask();}
-      if (phase === 'walk' && CH && (chatT -= dt) <= 0) {chatT = 14 + Math.random() * 10; const k = live.filter(p => p.bT <= 0); if (k.length) say(k[Math.floor(Math.random() * k.length)], (Math.random() < .7 ? CH.gulangyu : CH.any)[Math.floor(Math.random() * (Math.random() < .7 ? CH.gulangyu : CH.any).length)] || '', 3);}
+      if (phase === 'walk' && !q && si > 0) {qT -= dt; if (qT <= 0 && asked < (route === book.routes.full ? 5 : 3)) ask();}
+      if (!j.role && phase === 'walk' && CH && (chatT -= dt) <= 0) {chatT = 14 + Math.random() * 10; const k = live.filter(p => p.bT <= 0); if (k.length) say(k[Math.floor(Math.random() * k.length)], (Math.random() < .7 ? CH.gulangyu : CH.any)[Math.floor(Math.random() * (Math.random() < .7 ? CH.gulangyu : CH.any).length)] || '', 3);}
       if (lesson) {
         const n = q && q.ord.indexOf(q.qa.a);
         if (q) lesson.hint('按 ' + (n+1) + ' 回答游客：' + q.qa.opts[q.qa.a],panel.querySelectorAll('kbd')[n],'ask');
@@ -172,9 +174,9 @@ export function makeTour(ctx) {
     function end(quit) {if (ended) return; ended = true;
       ctx.onFrame = (ctx.onFrame || []).filter(f => f !== frame); removeEventListener('keydown', key, true); panel.remove(); pr.remove(); if (hud) hud.close(); scene.remove(root); scene.remove(flag); ctx.mapMarks = [];
       if (lesson) return;
-      const full = route === DATA.routes.full, all = !!route && served >= stops.length, bonus = all && !lost ? (full ? 15 : 10) : 0;
+      const full = route === book.routes.full, all = !!route && served >= stops.length, bonus = all && !lost ? (full ? 15 : 10) : 0;
       const stars = !route ? 1 : all && !lost && wrong === 0 && right >= asked - 1 ? 3 : all && lost <= 1 && wrong <= 2 ? 2 : 1;
-      if (all) ctx.emit && ctx.emit('job_tour_done', full ? 'full' : 'short');
+      if (all&&!j.role) ctx.emit && ctx.emit('job_tour_done', full ? 'full' : 'short');
       done({served, perAmt: earned, tips, bonus, stars, quit: quit || !all});}
   };
   return W.B.tour;

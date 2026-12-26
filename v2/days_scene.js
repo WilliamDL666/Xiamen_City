@@ -1,4 +1,4 @@
-import {games} from './days_games.js';
+import {games} from './days_games.js?v=1012';
 import {blip} from './pccommon.js';
 
 const styles=`

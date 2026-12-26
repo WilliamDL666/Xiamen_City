@@ -1,9 +1,11 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
+<script src="living_slot.js?v=1012"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>厦门 · 1:1 玩具城市</title>
+<title>厦门 Online · 漫游鹭岛</title>
+<link rel="icon" href="../assets/ui/img/xmonline.webp">
 <style>
 :root{--ink:#f4efe6;--dim:rgba(244,239,230,.65);--glass:rgba(10,16,28,.5);--line:rgba(255,255,255,.16)}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -32,10 +34,14 @@ html,body{height:100%;overflow:hidden;background:#9fb7cc;color:var(--ink);font-f
 
 @media (max-width:700px){#help{display:none}#brand{display:none}}
 </style>
-<link rel="stylesheet" href="ui.css?v=994">
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<link rel="stylesheet" href="ui.css?v=1012">
+<link rel="stylesheet" href="summer.css?v=1012">
+<link rel="stylesheet" href="shift.css?v=1012">
+<script type="importmap">{"imports":{"three":"../assets/vendor/three-0.160.0/build/three.module.js","three/addons/":"../assets/vendor/three-0.160.0/examples/jsm/"}}</script>
+<link rel="stylesheet" href="island_action.css?v=1012">
 </head>
 <body>
+<script src="island_saves.js?v=1225b"></script>
 <div id="app"></div>
 <div id="load"><div class="lw"><div class="tip"><i></i><span>小知识：鼓浪屿上不能开车，只能走路。</span></div><div class="p"><i></i><b>0%</b></div><div class="lt">正在搭建厦门……</div><div class="t"></div></div></div>
 <script>
@@ -59,22 +65,22 @@ html,body{height:100%;overflow:hidden;background:#9fb7cc;color:var(--ink);font-f
 <div id="where" class="panel">—</div>
 <div id="bar" class="panel">
  <div class="grp">
- <button data-m="fly" class="on"><img src="../assets/ui/icons/fly.png" alt="">俯瞰<kbd>1</kbd></button>
- <button data-m="walk"><img src="../assets/ui/icons/walk.png" alt="">步行<kbd>2</kbd></button>
- <button data-m="drive"><img src="../assets/ui/icons/car.png" alt="">开车<kbd>3</kbd></button>
- <button data-m="bike"><img src="../assets/ui/icons/scooter.png" alt="">骑车<kbd>4</kbd></button>
+ <button data-m="fly" class="on"><img class="isle-icon" src="../assets/ui/studio8/i1.jpg?v=1012" alt="">俯瞰<kbd>1</kbd></button>
+ <button data-m="walk"><img class="isle-icon" src="../assets/ui/studio8/i2.jpg?v=1012" alt="">步行<kbd>2</kbd></button>
+ <button data-m="drive"><img class="isle-icon" src="../assets/ui/studio8/i3.jpg?v=1012" alt="">开车<kbd>3</kbd></button>
+ <button data-m="bike"><img class="isle-icon" src="../assets/ui/studio8/i4.jpg?v=1012" alt="">骑车<kbd>4</kbd></button>
  </div><span class="sep"></span><div class="grp">
- <button data-gar="1"><img src="../assets/ui/icons/garage.png" alt="">车库<kbd>C</kbd></button>
- <button data-qs="1"><img src="../assets/ui/icons/task.png" alt="">任务<kbd>J</kbd></button>
- <button data-ph="1"><img src="../assets/ui/icons/phone.png" alt="">手机<kbd>Tab</kbd></button>
- <button data-map="1"><img src="../assets/ui/icons/map.png" alt="">地图<kbd>M</kbd></button>
- <button data-go="1"><img src="../assets/ui/icons/compass.png" alt="">导览<kbd>G</kbd></button>
+ <button data-gar="1"><img class="isle-icon" src="../assets/ui/studio8/h8.jpg?v=1012" alt="">车库<kbd>C</kbd></button>
+ <button data-qs="1"><img class="isle-icon" src="../assets/ui/studio8/h3.jpg?v=1012" alt="">任务<kbd>J</kbd></button>
+ <button data-ph="1"><img class="isle-icon" src="../assets/ui/studio8/i5.jpg?v=1012" alt="">手机<kbd>Tab</kbd></button>
+ <button data-map="1"><img class="isle-icon" src="../assets/ui/studio8/h5.jpg?v=1012" alt="">地图<kbd>M</kbd></button>
+ <button data-go="1"><img class="isle-icon" src="../assets/ui/studio8/i13.jpg?v=1012" alt="">导览<kbd>G</kbd></button>
  </div><span class="sep"></span><div class="grp tod">
- <button data-t="day"><img src="../assets/ui/icons/day.png" alt="">白天</button>
- <button data-t="dusk"><img src="../assets/ui/icons/dusk.png" alt="">黄昏</button>
- <button data-t="night"><img src="../assets/ui/icons/night.png" alt="">夜晚</button>
- <button data-t="sand"><img src="../assets/ui/icons/sandbox.png" alt="">沙盘<kbd>B</kbd></button>
- <button id="snd" title="厦门站里的提示音、鸣笛、列车声"><img src="../assets/ui/icons/sound.png" alt="">声音</button>
+ <button data-t="day"><img class="isle-icon" src="../assets/ui/studio8/i7.jpg?v=1012" alt="">白天</button>
+ <button data-t="dusk"><img class="isle-icon" src="../assets/ui/studio8/i8.jpg?v=1012" alt="">黄昏</button>
+ <button data-t="night"><img class="isle-icon" src="../assets/ui/studio8/i9.jpg?v=1012" alt="">夜晚</button>
+ <button data-t="sand"><img class="isle-icon" src="../assets/ui/studio8/i10.jpg?v=1012" alt="">沙盘<kbd>B</kbd></button>
+ <button id="snd" title="厦门站里的提示音、鸣笛、列车声"><img class="isle-icon" src="../assets/ui/studio8/i11.jpg?v=1012" alt="">声音</button>
  </div>
 </div>
 <div id="help" class="panel">俯瞰：左键拖动平移 · 右键旋转 · 滚轮缩放<br>步行：点画面锁定鼠标或按住拖动转头 · WASD 走 · Shift 跑 · 空格跳 · F 互动<br>导览：G 打开景点列表 · T 下一个景点<br>开车：步行时按 3 叫车、4 骑电动车，走到车边按 F 上车 · 停稳按 F 下车 · V 切视角 · C 车库换车 · 撞墙卡住会自动挪开，还不行按 R 回到最近的车道<br>住处：H 房产（买房、设为家、回家），在家睡觉体力回满<br>任务：J 任务列表，左上角是正在追踪的任务 · 网约车：Tab 上线 · E 接单 · F 上下客<br>体力：体力条旁的 ∞ 是无限体力开关，点一下切换（开始界面「设置」里也能改）</div>
@@ -82,7 +88,7 @@ html,body{height:100%;overflow:hidden;background:#9fb7cc;color:var(--ink);font-f
 <div id="cross"></div>
 <div id="speed"><i class="g"></i><span class="v">0</span><span class="u">km/h</span></div>
 <div id="credit">楼：3D-GloBFP (CC BY 4.0) · 地图：© OpenStreetMap contributors · 高程：AWS Terrain Tiles · 贴图：Poly Haven · 车模型：Kenney Car Kit (CC0)</div>
-<script type="module" src="main.js?v=994"></script>
-<script type="module" src="ui.js?v=994"></script>
+<script type="module" src="dock_start.js?v=1225b"></script>
+
 </body>
 </html>

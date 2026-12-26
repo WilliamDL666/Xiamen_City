@@ -91,5 +91,10 @@ export const harbourWall=`
     ink=stone*plaster*(.64+.23*seed+.22*top)+crown*(.142*stem+.07*trim*row+rim+colonnade);
     ink=mix(ink,panorama+occupied,gM.g);
     ink+=crown*(.024+.043*stem)*mix(baseChance,lit,resolve)*(1.-gM.g);
+    // 商业底层用双色檐灯，公寓按户分配蜜色灯火，写字楼保持冷白格栅。
+    vec3 marquee=mix(vec3(.11,.81,1.13),vec3(1.19,.18,.419),step(.54,family));
+    float band=1.-smoothstep(.05,.22+spread,abs(height-4.06));
+    ink+=shop*marquee*(.052*stem+band*.41);
+    ink*=mix(vec3(1.),vec3(1.185,.957,.785),(1.-shop)*(1.-office)*gM.g);
     ink+=totalEmissiveRadiance*(.047*resolve+.41*stem*(1.-gM.g));
 `;

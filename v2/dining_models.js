@@ -120,7 +120,7 @@ export function portion(T,type,name,done=false){
     wheel(0,.117,0,.212,.226,0xe5a34a,.146);
     for(let i=0;i<3;i++)oval(i===0?0:i===1?.095:-.095,i===0?.454:.296,0,.139,.136,.142,[0xffc34b,0xdff9bc,0xff817e][i]);
     sesame(0,.589,0,.05,5);
-  }else if(/可颂|牛角包|酥|蛋挞|曲奇/.test(name)){
+  }else if(type!=='burger'&&/可颂|牛角包|酥|蛋挞|曲奇/.test(name)){
     for(let i=-3;i<=3;i++)oval(i*.08,.09,i*i*.016,.08,.142-.019*Math.abs(i),.154-.02*Math.abs(i),i%2?0xec9431:0xffb24c,i*.239);
   }else if(type==='cake'){
     for(let i=0;i<5;i++)box(0,.032+i*.061,0,.46,.064,.36,i%2?china:0xe8a94c,.024);

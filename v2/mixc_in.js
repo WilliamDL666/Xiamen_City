@@ -1,7 +1,7 @@
-import {buildGallery, shopCorner} from './mix_gallery.js?v=994';
-import {promenade} from './mall_promenade.js?v=994';
-import {mallSpace, renew} from './mall_space.js?v=994';
-import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal, evergreen, parcel, leaves} from './mall_refine.js?v=994';
+import {buildGallery, shopCorner} from './mix_gallery.js?v=1012';
+import {promenade} from './mall_promenade.js?v=1012';
+import {mallSpace, renew} from './mall_space.js?v=1012';
+import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal, evergreen, parcel, leaves} from './mall_refine.js?v=1012';
 // ---------- 厦门万象城（mixc）里面：能走进去逛（2026-12-08；同日按「照实景、要豪华」返修）----------
 // 外壳是 Tripo 地标 GLB（tripo_lm.js 按 data/tripo_landmarks.json 的 items.mixc 摆；inside:'mixc' 时不加包围盒碰撞，摆好后调这里）
 // 做法照 mall.js（世茂）：商场本地坐标 toW / toL（和外壳模型同一套：原点底面中心、正面朝本地 +z）；LV 三层能走，上面两层只从中庭看得见，TOP 吊顶；
@@ -13,12 +13,12 @@ import {mallDetail, surfaces as refineSurfaces, entry as refineEntry, reveal, ev
 // 平面（本地米）：外壳裙楼 x -93~93、z -68~60，屋顶 34；室内墙退 2 米（x ±91、z -66~58），左前角圆弧（圆心 -67, 34）；正门门洞 x 15~29（门斗中心 x 22）
 // 性能：几何按材质合并（二十来次绘制），离商场 300 米外整组不画
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeMallAct, walkSpots} from './mall_act.js?v=994';   // 12-10 店里能交互（点餐、买票、逛店）
-import {retailAccents} from './retail_accents.js?v=994';
-import {wearStore} from './retail_wear.js?v=994';
-import {SHOPKIT} from './sm_shopkit.js?v=994';   // 地编 12-12 万象城第 ②③ 批（生图建模同意）：新三家的店内摆法 + 原 6 家补满
-import {makeLifts} from './lift.js?v=994';   // 直达电梯（生图建模 12-10，用户「万象城也加上直达电梯」）
-import {shopPic} from './shop_tex.js?v=994';
+import {makeMallAct, walkSpots} from './mall_act.js?v=1012';   // 12-10 店里能交互（点餐、买票、逛店）
+import {retailAccents} from './retail_accents.js?v=1012';
+import {wearStore} from './retail_wear.js?v=1012';
+import {SHOPKIT} from './sm_shopkit.js?v=1012';   // 地编 12-12 万象城第 ②③ 批（生图建模同意）：新三家的店内摆法 + 原 6 家补满
+import {makeLifts} from './lift.js?v=1012';   // 直达电梯（生图建模 12-10，用户「万象城也加上直达电梯」）
+import {shopPic} from './shop_tex.js?v=1012';
 
 // 能走进去的店：每家挑「同一层、外圈直的那段、离 (x, z) 最近」的 n 间铺位（8 米一间）；品类按厦门万象城常见业态，店名不用真品牌（Ole' 是华润万象城自带的超市）
 export const MIXC_SHOPS = [
@@ -528,5 +528,5 @@ for (const [m, arr] of BK) {const g = mergeGeometries(arr); if (!g) {console.war
     else if (isIn) {isIn = false; for (const o of hidI) o.visible = true; hidI.clear();}});
   console.log(`万象城室内：${WALK.length} 家能进的店（${WALK.map(w => w.spec.name).join('、')}），${units.length} 间铺位，约 ${Math.round(tris / 1000)}k 面`);
   const act = makeMallAct(ctx, {id: 'mixc', name: '万象城', toW, toL, Y0, spots: walkSpots(WALK, LV), host: inner});
-  return {act, inner, space, display, surfaces, surface, blocker, escAt, toW, toL, Y0, LV, E, WALK, tris: tris + lift.tris, lift};
+  return {insideFootprint:(x,z)=>{const [u,v]=toL(x,z);return inShell(u,v)||inDH(u,v)},act, inner, space, display, surfaces, surface, blocker, escAt, toW, toL, Y0, LV, E, WALK, tris: tris + lift.tris, lift};
 }

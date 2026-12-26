@@ -1,6 +1,6 @@
-import { courtMotion, setBase, speedTrail } from './court_motion.js?v=994';
-import { stage } from './court_stage.js?v=994';
-import { basketball } from './court_basket_rules.js?v=994';
+import { courtMotion, setBase, speedTrail } from './court_motion.js?v=1012';
+import { stage } from './court_stage.js?v=1012';
+import { basketball } from './court_basket_rules.js?v=1012';
 
 const { PI, sin, cos, hypot, min, max } = Math;
 function deck(q, w, h) {
@@ -135,10 +135,12 @@ function basketNet(T, s) {
     },
   };
 }
+import {courtside,shotLine} from './bay_sport.js?v=1012';
 export function makeBasket(ctx, h, mode) {
   const T = ctx.THREE,
     m = basketball(mode),
     s = stage(ctx, h, m);
+  const bench=courtside(T,s,m),guide=shotLine(T,s);
   const court = s.panel(16, 15, 0, 0, 5.425, s.texture(1536, 1440, deck));
   court.rotation.x = -PI / 2;
   court.material.transparent = false;
@@ -270,6 +272,7 @@ export function makeBasket(ctx, h, mode) {
     }
     ribbon.update(dt, ball.position, f && f.time > (f.release || 0) && !f.scored ? f : null);
     net.update(f);
+    bench.update(dt,null,ball.position);guide.update(m);
     ball.rotation.x -= dt * (m.flight ? 12 : 4);
     const k = 1 - Math.exp(-dt * 5);
     const focus = m.holder || m.selected;
@@ -299,6 +302,7 @@ export function makeBasket(ctx, h, mode) {
     m,
     draw,
     close() {
+      bench.close();guide.close();
       ribbon.close();
       net.close();
       s.close();
@@ -328,7 +332,7 @@ export function makeBasket(ctx, h, mode) {
                 ? 'J 传切　K 蓄力跳投　L 变向　I 扣篮'
                 : 'J 抢断　K 盖帽 / 抢板　Q 换人',
         summary:
-          '命中 ' + m.made + ' / ' + m.shots + '　扣篮 ' + m.dunks + '　篮板 ' + m.boards + '　抢断 ' + m.steals,
+          '完美出手 '+m.perfect+'　最长连中 '+m.bestChain+'　命中 ' + m.made + ' / ' + m.shots + '　扣篮 ' + m.dunks + '　篮板 ' + m.boards + '　抢断 ' + m.steals,
         keys: arc
           ? ['', '', '跳投', '', '', '']
           : free

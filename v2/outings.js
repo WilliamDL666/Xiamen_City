@@ -1,4 +1,7 @@
+import {iconURL} from './ui_icons.js?v=1012';
 // 城市地图只标真实可达的入口。独立校园和三园的地图在各自的步行场景内绘制。
+import {HOTEL_SITES} from './kempinski_sites.js?v=1012';
+import {workDestinations} from './work_lounges.js?v=1012';
 export function outings(ctx,walkAt){
   const school=ctx.atlas?.sites.find(s=>s.id==='one'),parks=ctx.parks;
   const station=ctx.metro?.stations.find(s=>s.name==='镇海路')||ctx.metro?.stations[0];
@@ -9,8 +12,19 @@ export function outings(ctx,walkAt){
     choices.push({id:'hospital',name:'厦门大学附属中山医院',short:'中山医院',tag:'医',cat:'医疗',color:'#097874',
       x,z,landing:{x,z,yaw},art:'zs_hospital',action:'前往医院正门',via:'中山医院',
       aliases:['厦门中山医院','厦大附属中山医院','门诊','医院','急诊','生病','看病','受伤','住院','感冒','挂号','湖滨南路209号'],
-      info:'湖滨南路 209 号。靠近门口按 F 进入。感冒看内科，摔伤看骨科，撞伤去急诊外科。完成最后一个项目时统一结算。',
-      hint:'到楼前按 F 进入，查看导诊。'});
+      info:'湖滨南路 209 号。沿地面引导走进门诊大厅。感冒看内科，摔伤看骨科，撞伤去急诊外科。完成最后一个项目时统一结算。',
+      hint:'沿指引直接走入门诊大厅，查看导诊。'});
+    for(const d of ctx.hospital.destinations||[])choices.push({...d,art:'venue999_'+d.id});
+  }
+  const venues=[...HOTEL_SITES,...workDestinations(),
+    {id:'conrad',name:'厦门康莱德酒店',short:'康莱德',x:-693.35,z:535.35,yaw:2.356,
+     aliases:['康莱德','双子塔酒店','康莱德大堂','A塔'],info:'向前走到 A 塔 3 号入口，选 37F 到空中大堂。客梯可直达 38 号码头及海景泳池，办理入住后可上 45F 海景套房。'}];
+  for(const s of venues){
+    const net=s.id==='island_net',office=s.id==='hai_office';
+    const [cat,tag,color]=net?['网咖','玩','#7651ae']:office?['办公','办','#236492']:['酒店','宿','#975427'];
+    const {id,x,z,yaw}=s;
+    const hint=(net||office)?s.info:s.info+(id==='conrad'?' 37F 礼宾处可去行政层。':' 前台或客梯可去行政层。');
+    choices.push({...s,info:cat==='酒店'?hint+'\n行政层可调制饮品、制作城市礼物和集章。':hint,cat,tag,color,walkIn:true,landing:{x,z,yaw},art:(office?'venue998_':'venue999_')+id,action:'前往正门',via:s.short,hint});
   }
   if(ctx.north)for(const [hub,x,z] of [['T3',3756,-10387.3],['T4',5381.9,-11452]]){
     choices.push({id:'gaoqi'+hub,hub,name:'厦门高崎国际机场 · '+hub+' 航站楼',short:'高崎'+hub,tag:'机',cat:'交通',color:'#17638b',
@@ -59,7 +73,7 @@ export function outings(ctx,walkAt){
     if(o.id==='school'){
 
       ctx.toast('厦门一中 · 思明校区','从校门直接走进校园，按 M 查看校内地图');
-    }else if(o.id==='hospital')ctx.toast('中山医院',o.hint);
+    }else if(o.cat==='医疗'||o.walkIn)ctx.toast(o.short,o.hint);
     else if(o.hub||o.waterfront)ctx.toast(o.via,o.hint);
     else parks.depart(false,station,k);
     return true;
@@ -90,7 +104,7 @@ export function drawOutings(g,choices,proj,dpr,width,height,big,selected){
     const w=g.measureText(label).width+(big?37:17)*dpr,h=(big?32:21)*dpr;
     const cx=Math.max(w*.5+3*dpr,Math.min(width-w*.5-3*dpr,x));
     let cy=y+(y>h+36*dpr?-1:1)*(h*.5+(big?32:22)*dpr);
-    if(o.waterfront&&hits.some(b=>b.x0<cx+w*.5&&b.x1>cx-w*.5&&b.y0<cy+h*.5&&b.y1>cy-h*.5)){
+    if(hits.some(b=>b.x0<cx+w*.5&&b.x1>cx-w*.5&&b.y0<cy+h*.5&&b.y1>cy-h*.5)){
       cy=y+(y>cy?1:-1)*(h*.5+(big?32:22)*dpr);
     }
     g.lineWidth=2*dpr;g.strokeStyle=o.color;g.fillStyle=o.color;
@@ -117,9 +131,13 @@ export function drawOutings(g,choices,proj,dpr,width,height,big,selected){
 export function shortcuts(parent,choices,choose){
   const holder=document.createElement('div');
   holder.className='outingLinks';
+  const badges={医:'med',宿:'hotel',玩:'net',办:'office',机:'flight',湿:'lotus',湖:'swan',艇:'yacht',中:'edu',园:'ferris'};
   for(const o of choices){
     const b=document.createElement('button'),i=document.createElement('i');
     b.type='button';b.dataset.outing=o.id;i.style.background=o.color;i.textContent=o.tag;
+    if(badges[o.tag]!=null){
+      const m=new Image();m.alt='';m.src=iconURL(badges[o.tag]);i.replaceChildren(m);
+    }
     b.append(i,o.short);b.onclick=()=>choose(o);holder.append(b);
   }
   if(choices.length)parent.append(holder);
@@ -130,10 +148,14 @@ export const outingStyle=`
 #guide .hd .outingLinks button{font-size:12px;padding-inline:4px;gap:3px}
 #guide .hd .outingLinks i{width:19px;line-height:19px}
 .outingLinks button,#bigmap .card .lead{background:var(--ui-hi,#fff8e8);border:2px solid var(--ui-rim,#f8daab);color:var(--ui-ink,#523826);box-shadow:0 2px 0 var(--ui-rim2,#cfac89);font:900 14px var(--ui-font,sans-serif);border-radius:24px;display:inline-flex;align-items:center;justify-content:center;padding:4px 12px 4px 6px;min-height:38px;gap:5px;cursor:pointer;white-space:nowrap}
+.outingLinks i:has(img){background:none!important}
 .outingLinks i{color:white;font:900 13px/23px var(--ui-font,sans-serif);width:23px;border-radius:50%}
+.outingLinks i img{display:block;width:100%;aspect-ratio:1;border-radius:24%}
 .outingLinks button:hover,#bigmap .card .lead:hover{border-color:var(--ui-orange,#ff814e)}
 .outingLinks button:active{transform:translateY(2px);box-shadow:none}
-#guide .hd .outingLinks{justify-content:center}
+#guide .hd .outingLinks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;max-height:145px;overflow-y:auto;scrollbar-width:thin;padding:0 2px 3px;scroll-snap-type:y proximity}
+#guide .hd .outingLinks button[data-outing]{min-height:32px;justify-content:flex-start;padding:3px 5px;scroll-snap-align:start;font-size:12px;letter-spacing:0}
+@media(max-height:710px){#guide .hd .outingLinks{max-height:108px}}
 #guide .hd .outingLinks button{font-size:13px;padding-right:8px}
 #bigmap .card .lead{padding:4px 12px;margin-left:7px;font-size:13px}
 #bigmap .card .lead[hidden],#bigmap .card img[hidden]{display:none}

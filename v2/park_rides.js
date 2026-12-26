@@ -1,14 +1,14 @@
-import {sprint} from './park_sprint.js?v=994';
-import {refreshed} from './park_tide.js?v=994';
+import {sprint} from './park_sprint.js?v=1012';
+import {refreshed} from './park_tide.js?v=1012';
 // 模型与乘员共享轨迹。只驱动玩家所在设备，不创建第二个渲染循环。
-import {backstage} from './park_details.js?v=994';
-import {fitout} from './arcade_kit.js?v=994';
-import {spire,pagoda} from './park.js?v=994';
-import {parkLand} from './park_land.js?v=994';
-import {ease,trackMotion} from './park_motion.js?v=994';
-import {storyOf,performance as indoorRide} from './park_stories.js?v=994';
+import {backstage} from './park_details.js?v=1012';
+import {fitout} from './arcade_kit.js?v=1012';
+import {spire,pagoda} from './park.js?v=1012';
+import {parkLand} from './park_land.js?v=1012';
+import {ease,trackMotion} from './park_motion.js?v=1012';
+import {storyOf,performance as indoorRide} from './park_stories.js?v=1012';
 export {parkLand};
-export {chute} from './park_motion.js?v=994';
+export {chute} from './park_motion.js?v=1012';
 const pi=Math.PI,TAU=pi*2,{sin,cos}=Math;
 const ink='#254258',ivory='#fff6dc',gold='#ffb837',red='#d44640',aqua='#1eafc2';
 const colors=[red,'#278aca',gold,'#913d75','#29826e','#ee7237'];
@@ -306,15 +306,32 @@ export function activities(ctx){
       });
       g.paceButton=fast;
     }
+    if(ctx.bay){
+      g.moments=new Set();
+      g.shutter=button('抓拍 · C',()=>shoot(g));
+    }
     $('em').textContent='';$('output').textContent='';$('i b').style.transform='scaleX(0)';
     ctx.fieldAudio?.shot('click',.17);
     update(g,0);
+  }
+  const photoWindow=u=>[.21,.49,.77].findIndex(w=>Math.abs(w-u)<.061);
+  function shoot(g){
+    const i=photoWindow(g.u);
+    if(g.done||i<0||g.moments.has(i))return;
+    g.moments.add(i);
+    ctx.bay.snap(g.d.name+' · 第 '+(i+1)+' 帧');
+    ctx.fieldAudio?.shot('click',.22);
   }
   function result(g){
     g.done=true;quiet(g);
     A.save(g.d.key+'_played');
     $('output').textContent=g.race?g.race.result():refreshed&&g.d.name==='飓风湾'?'跃浪 '+g.score+'/6':'体验完成';$('em').textContent='';
-    $('footer').replaceChildren();button('返回入口',finish);button('再来一次',()=>{finish();play(g.d);});
+    if(g.moments){
+      ctx.bay.park(g.d,g.moments.size);
+      $('output').textContent+='　抓拍 '+g.moments.size+'/3';
+    }
+    $('footer').replaceChildren();button('返回入口',finish);
+    if(ctx.bay)button('下一站',()=>{finish();ctx.bay.open('park')});button('再来一次',()=>{finish();play(g.d);});
   }
   let drag=null;
   function finish(){
@@ -345,6 +362,7 @@ export function activities(ctx){
     const g=p.game;if(!g||e.ctrlKey||e.metaKey||e.altKey)return;
     const k=e.code;
     if(['Escape','KeyF'].includes(k)){if(!e.repeat)finish();}
+    else if(k==='KeyC'&&g.moments){if(!e.repeat)shoot(g);}
     else if(k==='Space'){if(!e.repeat)press(0);}
     else if(k==='KeyV'){if(!e.repeat)toggleComfort();}
     else if(k==='KeyR'){g.pitch=g.yaw=0;}
@@ -375,6 +393,15 @@ export function activities(ctx){
     cam.updateMatrixWorld();
     g.splash?.animate(g);
     if(g.done)return; // 拍照时保持最后一帧。
+    if(g.shutter){
+      const i=photoWindow(u),ok=i>=0&&!g.moments.has(i);
+      const next=[.149,.429,.709].find(t=>t>u);
+      const hint=ok?'现在抓拍 · C':(next?'抓拍倒计时 '+Math.ceil((next-u)*g.duration/g.pace)+'s':'已拍 '+g.moments.size+'/3');
+      if(g.shutter.textContent!==hint){
+        g.shutter.textContent=hint;g.shutter.disabled=!ok;
+        g.shutter.style.background=ok?'#00897c':'#415672';
+      }
+    }
     ambience(ctx,g);
     if(g.source){
       g.gain.gain.setTargetAtTime(ctx.fieldAudio.live()?.066+.056*speed:0,g.ac.currentTime,.075);

@@ -2,7 +2,7 @@
 // 位置全部取自 v2/entrances.js（和 UI 的入口标签对齐）；招牌高度按各门实测的门洞 / 门头 / 雨棚高度定（下面 CFG），不挡门、不穿雨棚
 // 玩具风：圆角灯箱、糖果色边框、地面是一条柔光的圆角引导带（箭头一闪一闪往门里走），不做科幻光效
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {ENTRANCES} from './entrances.js?v=994';
+import {ENTRANCES} from './entrances.js?v=1012';
 
 export function makeEntranceSigns(ctx) {
   const {THREE, scene} = ctx, V3 = THREE.Vector3, PI = Math.PI;
@@ -43,6 +43,7 @@ export function makeEntranceSigns(ctx) {
   for (const e of ENTRANCES) {
     // 邮轮中心三扇自动门已有嵌入门楣的双语标识。
     const cfg = CFG[e.id]; if (!cfg || e.kind === 'board' || e.scene==='cruise') continue;
+    if(e.id==='towerA_ground'&&ctx.conradGate){made.push(e.id);continue;}
     const [dx, dz] = e.door, [sx, sz] = e.stand; let ux = dx - sx, uz = dz - sz; const L = Math.hypot(ux, uz) || 1; ux /= L; uz /= L;   // u：从门外朝门里
     const g = ctx.ground(dx, dz), col = PAL[e.scene] || '#ff7a59', yaw = Math.atan2(-ux, -uz);   // 招牌朝外
     const G = new THREE.Group(); G.position.set(dx - ux * (cfg.out || 0), g, dz - uz * (cfg.out || 0)); G.rotation.y = yaw; root.add(G);
@@ -98,7 +99,7 @@ export function makeEntranceSigns(ctx) {
 
   // ---- A 塔 3号入口：朝海那面一个带雨棚的玻璃门（门进去按 F 坐 A 塔电梯）----
   const ga = ENTRANCES.find(q => q.id === 'towerA_ground');
-  if (ga && ctx.towerA && MA) {
+  if (ga && ctx.towerA && MA && !ctx.conradGate) {
     const [lx, lz] = MA.toL(...ga.door), g = ctx.ground(...ga.door), G = new THREE.Group(), yawOut = MA.TH;   // 门朝商场本地 +z（朝海）
     G.position.set(ga.door[0], g, ga.door[1]); G.rotation.y = yawOut; root.add(G);
     const glass = new THREE.MeshStandardMaterial({color: '#bfe3f2', transparent: true, opacity: .45, roughness: .1, metalness: .2, depthWrite: false}); glass.userData.toy = true;

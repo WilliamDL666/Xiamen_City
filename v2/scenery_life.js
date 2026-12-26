@@ -1,4 +1,4 @@
-import {shoreline} from './tide_bank.js?v=994';
+import {shoreline} from './tide_bank.js?v=1012';
 // ---------- 景色第 6 项（地编 2026-12-11）：帆船、渔船补点、筼筜湖白鹭、树随风摇 ----------
 // 已经有的不重复做：海上世界 / 鹭江的渔船和游艇（boats.js）、三处海面的海鸥白鹭和海豚（wildlife.js），都是生图建模 12-05 做的。
 // 这里补：
@@ -9,8 +9,9 @@ import {shoreline} from './tide_bank.js?v=994';
 //   · 树随风摇：城市里的树冠（city.js 的 leafMat / farLeafMat / palmLeaf，按颜色认）在顶点着色器里按高度摆动，越高摆得越多；
 //     风力跟天气走：晴 0.35、多云 0.5、阴 0.65、小雨 0.9、暴雨 2.2。只动树冠顶点（影子不跟着摇，看不出来）。
 // 对外：ctx.sceneryLife = {sails, fishers, egrets, wind()}
-import {loadVeh} from './tripo_veh.js?v=994';
+import {loadVeh} from './tripo_veh.js?v=1012';
 
+import {streetBreeze} from './tide_breeze.js?v=1012';
 export async function makeSceneryLife(ctx) {
   shoreline(ctx);
   const {THREE, scene} = ctx;
@@ -18,12 +19,13 @@ export async function makeSceneryLife(ctx) {
   const isSea = (x, z) => {try {return ctx.ground(x, z) < -2;} catch (e) {return false;}};
   let night = false; (ctx.onTod = ctx.onTod || []).push(t => {night = (t.night || 0) > .5;});
   const wx = () => ctx.weather ? ctx.weather.rawParams() : {rain: 0, cover: 0};
+  const drift=streetBreeze(ctx);
   const U = {wind: {value: .35}, t: {value: 0}};
 
   // ---------------- 树随风摇 ----------------
   const LEAF_C = new Set(['3a962a', '4fae32']);
   function sway(m) {
-    if (m.userData.sway || !m.isMeshStandardMaterial || m.map) return; m.userData.sway = true;
+    if (m.userData.sway || !m.isMeshStandardMaterial || (m.map&&!m.userData.liveLeaf)) return; m.userData.sway = true;
     const ob = m.onBeforeCompile, k0 = m.customProgramCacheKey;
     m.onBeforeCompile = function (s, r) {ob && ob.call(this, s, r);
       if (!s.vertexShader.includes('#include <begin_vertex>')) return;
@@ -35,11 +37,13 @@ export async function makeSceneryLife(ctx) {
 ip=instanceMatrix[3].xyz;
 #endif
  float hh=max(transformed.y-2.5,0.),ph=uSwT*1.6+ip.x*.071+ip.z*.053;   /* 地编 景色第 6 项：树冠随风摆，越高摆得越多，每棵相位不同 */
- vec2 sw=vec2(sin(ph)*.65+sin(ph*2.3+1.3)*.25+.4,cos(ph*.8+.7)*.35)*hh*hh*.0045*uSwW;transformed.xz+=sw;}`);};
+ vec2 sw=vec2(sin(ph)*.65+sin(ph*2.3+1.3)*.25+.4,cos(ph*.8+.7)*.35)*min(hh*hh,24.)*.013*uSwW;
+ float leaf=sin(ph*3.7+position.x*2.+position.z*1.2)*.045*min(1.,hh)*uSwW;
+ transformed.xz+=sw+vec2(leaf,leaf*.6);transformed.y+=leaf*.72;}`);};
     m.customProgramCacheKey = function () {return (k0 ? k0.call(this) : '') + '_sway';};
     m.needsUpdate = true;
   }
-  const swayScan = () => scene.traverse(o => {if (o.isInstancedMesh && o.material && !Array.isArray(o.material) && o.material.color && LEAF_C.has(o.material.color.getHexString())) sway(o.material);});
+  const swayScan = () => scene.traverse(o => {if (o.isInstancedMesh && o.material && !Array.isArray(o.material) && o.material.color && (o.material.userData.liveLeaf||LEAF_C.has(o.material.color.getHexString()))) sway(o.material);});
   let scanT = 0, scanN = 0;
 
   // ---------------- 船 ----------------
@@ -62,7 +66,7 @@ ip=instanceMatrix[3].xyz;
   // ---------------- 筼筜湖白鹭 ----------------
   const egrets = [];
   try {
-    const gl = await ctx.GL.loadAsync('../assets/bld/wildlife.glb?v=994'), src = gl.scene.getObjectByName('egret');
+    const gl = await ctx.GL.loadAsync('../assets/bld/wildlife.glb?v=1012'), src = gl.scene.getObjectByName('egret');
     if (src) for (const [cx, cz, n] of [[906, -4620, 7], [266, -3977, 5]]) {
       const grp = new THREE.Group(); root.add(grp); const birds = [];
       let gy = 0; try {gy = Math.max(ctx.ground(cx, cz), 0);} catch (e) {}
@@ -73,7 +77,7 @@ ip=instanceMatrix[3].xyz;
       egrets.push({grp, birds, cx, cz});
     }
   } catch (e) {console.warn('筼筜湖白鹭', e);}
-  import('./lake_life.js?v=994').then(m => {m.rockSampans(ctx).catch(e => console.warn('沙坡尾舢板摇', e)); return m.makeLakeLife(ctx);}).catch(e => console.warn('筼筜湖天鹅和游船', e));   // 地编 12-18：筼筜湖天鹅和游船（?oldswan 不做）
+  import('./lake_life.js?v=1012').then(m => {m.rockSampans(ctx).catch(e => console.warn('沙坡尾舢板摇', e)); return m.makeLakeLife(ctx);}).catch(e => console.warn('筼筜湖天鹅和游船', e));   // 地编 12-18：筼筜湖天鹅和游船（?oldswan 不做）
 
   // ---------------- 每帧 ----------------
   const tmp = new THREE.Vector3(), tan = new THREE.Vector3();
@@ -84,6 +88,7 @@ ip=instanceMatrix[3].xyz;
     U.wind.value += (wt - U.wind.value) * Math.min(1, dt * .5);
     if ((scanT += dt) > ([2, 10, 30, 60][scanN] ?? 90)) {scanT = 0; scanN++; try {swayScan();} catch (e) {}}
     const cam = ctx.camera.position, t = U.t.value, wk = U.wind.value;
+    drift(dt,t,wk,night,storm);
     for (const S of sails) {
       S.g.visible = !night && !storm; if (!S.g.visible) continue;
       S.s = (S.s + S.v * dt / S.L) % 1; S.c.getPointAt(S.s, tmp); S.c.getTangentAt(S.s, tan);

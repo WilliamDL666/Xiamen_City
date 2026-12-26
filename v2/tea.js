@@ -1,4 +1,4 @@
-import {gauge,ribbon,classicKitchen} from './service_gauge.js?v=994';
+import {gauge,ribbon,classicKitchen} from './service_gauge.js?v=1012';
 import {grip,wisps} from './kitchen_touch.js';
 // v2/tea.js
 // 帝景苑顶楼茶桌的「功夫茶」小游戏：独立 Canvas 2D 实现，只用浏览器自带能力，不 import 项目里任何文件。
@@ -9,6 +9,7 @@ import {grip,wisps} from './kitchen_touch.js';
 // 清理：遮罩、<style>、AbortController 监听、requestAnimationFrame 全在关闭时清掉，不留定时器。
 // 界面文字全部是简体中文。
 // 外包任务书 31：画面手感（音效、完美星光、飞金币、连击）走公用的 v2/kitchen_fx.js。
+import {miniResult, miniBill} from './mini_results.js?v=1012';
 import {makeKitchenFx} from './kitchen_fx.js';
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -75,7 +76,7 @@ const SCORE = {
 };
 // ===================== 界面 =====================
 let SEQ = 0;                                                    // 每次打开用独立 id / 样式名，多实例互不干扰
-import {offerPractice, canvasBox} from './tutorial_lessons.js?v=994';
+import {offerPractice, canvasBox} from './tutorial_lessons.js?v=1012';
 export function openTea(opts = {}) {
   const lesson = opts.lesson;
   if (!('_native' in opts) && !/[?&]oldlesson\b/.test(location.search))
@@ -241,11 +242,12 @@ ${SC ? `#${uid} .head{display:none} #${uid} .main{pointer-events:auto;transform:
     // 第三阶段：熟人客人最后评价这一壶
     guestComment = guest ? (total >= 85 ? '好茶！有功夫。' : total >= 60 ? '不错，下次再来泡。' : '茶还生，再练练。') : '';
     u.list.innerHTML = STEPS.map((s, i) => `<div><span>${i + 1} · ${s.name}</span><b>${S.scores[i]} 分</b></div>`).join('') +
-      (guest ? `<div><span>${guest.name}</span><b>${guestComment}</b></div>` : '');
+      (guest ? `<div><span>${guest.name}</span><b>${guestComment}</b></div>` : '') + `<div>${miniBill(miniResult('tea', total))}</div><div>体力+6～20，每天3次</div>`;
     u.end.hidden = false; syncHint(); syncHud(); setCursor();
     if (guest) { guestMsg = guestComment; guestBounce = 1; guestMsgT = 4; }
     kfx.sfx('bell', .9);
     if (toast) { try { toast('一壶好茶！', `功夫茶 · ${teaName} · ${total} 分 · ${gradeOf(total)}`); } catch (e) {} }
+    resultSent = true; // 结算完成后再离开，不重复回调成中途退出。
     if (onEnd) { try { onEnd({score: total, grade: gradeOf(total), quit: false, tea: KIND.name, temp: KIND.temp, guest: guest ? guest.name : '', guestComment: guestComment}); } catch (e) {} }
   }
   // ---- 五步各自的交互 ----

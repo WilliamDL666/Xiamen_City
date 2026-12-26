@@ -1,7 +1,7 @@
 // 玩家车在车库、驾驶、竞速和车梯共用同一份外形。沿原模型局部坐标建曲面，+Z 车头。
 // 图样参照 Aventador LP 700-4、Mercedes-Maybach S 级 Z223。保留原车门及驾驶舱节点。
 import * as T from 'three';
-import {illustrated} from './vehicle_ink.js?v=994';
+import {illustrated} from './vehicle_ink.js?v=1012';
 
 const TAU=Math.PI*2;
 const mix=(p,q,t)=>p.map((v,i)=>v+(q[i]-v)*t);
@@ -65,7 +65,7 @@ function surfaces(){
   return {face,strip,line,pipe,geometry,install};
 }
 
-function forgedRim(o,sport){
+function forgedRim(o,sport,blades=5){
   const q=surfaces(),g=o.geometry;
   if(!g.boundingBox)g.computeBoundingBox();
   const {min,max}=g.boundingBox,r=max.y,sign=Math.sign(max.x+min.x),x=sign>0?max.x:min.x;
@@ -77,9 +77,9 @@ function forgedRim(o,sport){
   bevel(ink,.917,.001,.902,-.017);
   if(sport){
     // 五组分叉锻造轮辐，保留刹车盘和卡钳的可见间隙。
-    for(let i=0;i<5;i++)for(const s of [-1,1]){
-      const a=i*TAU/5;
-      const bar=(off,d)=>[pt(a+s*(.13+off*.133),.18,d-.003),pt(a+s*(.125+off*.072),.52,d+.009),pt(a+s*(.355+off*.049),.955,d+.001)];
+    for(let i=0;i<blades;i++)for(const s of [-1,1]){
+      const a=i*TAU/blades,b=s*5/blades;
+      const bar=(off,d)=>[pt(a+b*(.13+off*.133),.18,d-.003),pt(a+b*(.125+off*.072),.52,d+.009),pt(a+b*(.355+off*.049),.955,d+.001)];
       q.strip(ink,bar(-1,-.026),bar(-1,0));q.strip(ink,bar(1,-.026),bar(1,0));
       q.strip(steel,bar(-1,0),bar(.54,.007));q.strip(silver,bar(.54,.007),bar(1,0));
     }
@@ -101,6 +101,21 @@ function forgedRim(o,sport){
   o.material.map=null;o.material.needsUpdate=true;
 }
 
+// 原厂固定尾翼与旧款装饰件共用黑色网格。只截取翼面、端板和支架，避免改动缓存模型。
+function keepFactoryWing(o) {
+  const g=o.geometry,p=g.getAttribute('position'),indices=g.index?.array,selected=[];
+  const inWing=i=>{
+    const x=Math.abs(p.getX(i)),y=p.getY(i),z=-p.getZ(i);
+    return z>1.90&&z<2.24&&(y>.89||(x>.479&&x<.521&&z>2&&z<2.12&&y>.78));
+  };
+  for(let i=0;i<(indices?.length??p.count);i+=3){
+    const a=indices?.[i]??i,b=indices?.[i+1]??(i+1),c=indices?.[i+2]??(i+2);
+    if(inWing(a)&&inWing(b)&&inWing(c))selected.push(a,b,c);
+  }
+  if(!selected.length)return false;
+  const wing=g.clone();wing.setIndex(selected);o.geometry=wing;o.name='factory_wing';
+  return true;
+}
 function adapt(m,sport){
   const root=m.group,scene=root.children[0],mats={},drop=[];
   root.traverse(o=>{
@@ -110,6 +125,7 @@ function adapt(m,sport){
     if(n==='c_rim')forgedRim(o,sport);
     if(sport){
       // 旧饰件叠在笼子外表，拆掉独立件。笼子本身的尾灯面保留作为灯底，避免开洞。
+      if(o.name==='body__c_black'&&keepFactoryWing(o))return;
       if(/^body__c_(black|grille|taillight|headlight|lamphouse|trim2?)$/.test(o.name))drop.push(o);
       else if(n==='c_taillight'||n==='c_tailframe')o.material=mats.c_black;
       if(n===paint)o.material.side=T.DoubleSide;
@@ -143,8 +159,31 @@ function adapt(m,sport){
 }
 
 export function coachwork(m,c){
+  if(c.glb==='car_gulf_gt'&&m.src==='cars:car_gulf_gt'){
+    // 专用曲面车身已包含轮圈、中网、前铲与四出排气，保留原件避免重复套件。
+    m.axleSpan=2.71;
+    m.plateMounts=[false,[.45,-2.241]]; // 贯通进气口，银湾 GT 仅保留后牌。
+    m.exhaust={x:.135,y:.226,z:-2.305};
+    return;
+  }
   const sport=c.id==='lambo';
-  if(!illustrated||(!sport&&c.id!=='benz_s'&&c.id!=='mint')||m.src!=='cars:'+c.glb||new URLSearchParams(location.search).has('oldcars'))return;
+  if(!illustrated||m.src!=='cars:'+c.glb||new URLSearchParams(location.search).has('oldcars'))return;
+  if(!c.moto&&!sport&&c.id!=='benz_s'&&!new URLSearchParams(location.search).has('oldtouring')){
+    const blades=/sport|hothatch|convert|wedge/.test(c.id)?5:/taxi|wagon|sedan|ev/.test(c.id)?8:/exec|mpv/.test(c.id)?10:6;
+    const mats={};
+    m.group.traverse(o=>{
+      if(!o.isMesh||!o.material)return;
+      const n=o.material.name;
+      if(n==='c_rim'){
+        const g=o.geometry;g.computeBoundingBox();
+        if(g.boundingBox.max.y>.13&&Math.abs(g.boundingBox.min.x+g.boundingBox.max.x)>.01)forgedRim(o,true,blades);
+      }
+      if(c.id==='sport'&&n==='c_grille')o.visible=false;
+      mats[n]??=o.material;
+    });
+    if(c.id==='sport'&&mats[paint]){const q=surfaces();coastGt(q);q.install(m.group,mats);}
+  }
+  if(!sport&&c.id!=='benz_s'&&c.id!=='mint')return;
   if(c.id==='mint'){mintLights(m);return}
   const mats=adapt(m,sport),q=surfaces();
   if(sport)aventador(q);else maybach(q);
@@ -152,6 +191,53 @@ export function coachwork(m,c){
   m.axleSpan=sport?2.70:3.396;
   m.plateMounts=sport?[[.29,2.396],[.429,-2.386]]:[[.458,2.772],[.687,-2.744]];
   m.exhaust=sport?{x:.09,y:.217,z:-2.39}:{x:.61,y:.30,z:-2.68};
+}
+
+
+// 鹭岛 GT 车头进气双层网格、引擎散热片、前轮导流口、侧裙、车尾扩散器与四出尾喉。
+// 接口固定于原车车架，保留双车门可动范围、升降玻璃和用户装配的尾翼。
+function coastGt({face,strip,line,pipe}){
+  const bow=[[0,2.236],[.32,2.196],[.56,2.126],[.78,2.015],[.861,1.824],[.878,1.704]];
+  for(const s of [-1,1]){
+    const hull=(h,d=0)=>bow.map(([x,z])=>[s*x,h,z+d]);
+    strip(ink,hull(.205),hull(.246));strip(smoke,hull(.246),hull(.268,-.082));
+    strip(paint,hull(.268,-.082),hull(.326,-.13));line(steel,hull(.242,.002),.005);
+    // 沿车鼻弧度排列格栅
+    const grille=(x,y,d=0)=>[s*x,y,2.217-.375*x*x+d];
+    const row=(y,l,r,d=0)=>range(9,i=>grille(l+(r-l)*i/8,y,d));
+    strip(ink,row(.256,0,.552),row(.52,0,.463));pipe(smoke,row(.519,0,.463,.003),.009);
+    for(let j=0;j<5;j++)line(smoke,row(.27+j*.048,0,.54-j*.016,.002),.011);
+    for(let j=0;j<16;j++)pipe('#364451',[grille(.034*j,.268,.004),grille(.029*j,.514,.004)],.003,3);
+    const duct=[[.563,.274,2.108],[.773,.288,1.979],[.821,.485,1.875],[.676,.516,2.026],[.532,.461,2.117]].map(([x,y,z])=>[x*s,y,z]);
+    face(ink,duct);pipe(smoke,[...duct,duct[0]],.012);
+    for(let i=1;i<=3;i++){
+      const a=mix(duct[0],duct[4],i/4),b=mix(duct[1],duct[2],i/4);
+      line(steel,[shift(a,0,0,.014),shift(b,0,0,.04)],.009);
+    }
+    const lower=[[.90,.222,.96],[.919,.195,.32],[.926,.188,-.445],[.933,.202,-.87],[.919,.292,-.99]].map(([x,y,z])=>[s*x,y,z]);
+    const upper=lower.map((p,i)=>[s*.89,.314+Math.max(i-2,0)*.031,p[2]]);
+    strip(smoke,lower,upper);strip(ink,lower,lower.map(p=>shift(p,0,-.023,0)));
+    strip(paint,upper,upper.map(p=>shift(p,-s*.087,.043,0)));
+    line(silver,lower.map(p=>shift(p,.002*s,.004,0)),.008);
+    const gill=[[.913,.7,.904],[.918,.693,.604],[.916,.613,.659],[.918,.38,.871],[.913,.401,.922]].map(([x,y,z])=>[s*x,y,z]);
+    face(ink,gill);pipe(smoke,[...gill,gill[0]],.011);line(steel,[gill[1],gill[0]],.008);
+    for(let i=0;i<4;i++)pipe(steel,[[s*.923,.667-i*.066,.686+i*.051],[s*.924,.667-i*.066,.889]],.006);
+    const diffuser=(y,d)=>[[0,y,-2.19+d],[.49*s,y,-2.13+d],[.738*s,y,-2.036+d]];
+    strip(ink,diffuser(.207,0),diffuser(.36,-.01));strip(smoke,diffuser(.207,0),diffuser(.162,.116));
+    line(steel,diffuser(.354,-.013),.01);
+    for(let i=0;i<3;i++){
+      const x=.071+i*.126;
+      face(ink,[[s*x,.212,-2.201+x*.13],[s*x,.13,-2.172+x*.13],[s*x,.162,-1.943],[s*x,.223,-1.939]]);
+    }
+    for(const t of [.459,.604]){
+      const lip=(r,d)=>range(24,i=>[s*(t+Math.cos(i*TAU/24)*r*1.21),.263+Math.sin(i*TAU/24)*r,-2.21+t*.099+d]);
+      strip(steel,lip(.055,.115),lip(.051,0),true);strip(silver,lip(.051,0),lip(.044,0),true);face(ink,lip(.044,.001));
+    }
+  }
+  const vent=(t,d=0)=>[-1,1].map(s=>[s*(.22+.056*t),.817-.059*t+d,1.45+.317*t]);
+  strip(ink,vent(0),vent(1));strip(smoke,vent(0),vent(0,-.058));strip(ink,vent(1),vent(1,-.05));
+  for(const s of [0,1])strip(smoke,[vent(0)[s],vent(1)[s]],[vent(0,-.05)[s],vent(1,-.05)[s]]);
+  for(let i=0;i<5;i++)strip(smoke,vent(i/5+.02,.01),vent(i/5+.11,.002));
 }
 
 function aventador({strip,face,pipe,line}){

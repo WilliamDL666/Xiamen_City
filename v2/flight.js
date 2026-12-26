@@ -8,9 +8,9 @@
 // 镜头取自 seat() 的座位眼睛位置，并继承机身俯仰、转弯侧倾；没有屏幕假窗框。
 // 事件：flight_tour（坐完一班）、flight_night（夜里坐完）→ achv.js。对外 ctx.flight = {busy(), state()}
 export async function makeFlight(ctx) {
-  if (/[?&]oldflight(?:&|$)/.test(location.search)) return (await import('./flight_legacy.js?v=994')).makeFlight(ctx);
+  if (/[?&]oldflight(?:&|$)/.test(location.search)) return (await import('./flight_legacy.js?v=1012')).makeFlight(ctx);
   const {THREE} = ctx, PI = Math.PI, TAU = PI * 2;
-  const TX = await fetch('./data/content/shows.json?v=994').then(r => r.json()).then(j => j.flight).catch(() => null) || {};
+  const TX = await fetch('./data/content/shows.json?v=1012').then(r => r.json()).then(j => j.flight).catch(() => null) || {};
   const pick = a => {a = (a || []).filter(s => !/六百八/.test(s)); return a.length ? a[Math.floor(Math.random() * a.length)] : '';};   // 外包写的「六百八」和定价对不上，不用那句
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
   const emit = (e, v) => {try {ctx.emit && ctx.emit(e, v);} catch (err) {}};
@@ -169,6 +169,11 @@ export async function makeFlight(ctx) {
     e.stopImmediatePropagation(); e.preventDefault(); const A = AP(), m = mday();
     if(near.k==='service'){
       const {key,hub:id}=near.point,d=A.hubs?.[id];
+      if(key==='dining'){
+        const choices=[['沙茶面',25,35,'scm'],['花生汤',8,14,'gaoqi4_1'],['奶茶',15,12,'tea'],['手冲咖啡',16,10,'gaoqi4_2']];
+        return ctx.tablePlay.menu('高崎 '+id+' · 候机餐桌',
+          choices.map(([n,p,st,id])=>({n,p,st,id,cd:3,mins:5})),{seat:near.point.seat})
+      }
       if(key==='water'){
         const result=ctx.game?.consume?.({n:'机场饮用水',st:4,cd:10,where:'高崎 '+id});
         say('自助饮水',result?.ok?'已接一杯水 · 体力 +'+result.gain:result?.msg||'请稍后再来');return;
@@ -217,6 +222,7 @@ export async function makeFlight(ctx) {
         }]));
       }else if(d&&ctx.atlas?.menu&&(key==='tea'||key==='scm')){
         const menu=key==='scm'?[['沙茶面',25,35,'scm'],['花生汤',8,14,'gaoqi4_1']]:[['奶茶',15,12,'tea'],['手冲咖啡',16,10,'gaoqi4_2']];
+        if(ctx.tablePlay)return ctx.tablePlay.menu(near.point.action,menu.map(([n,p,st,id])=>({n,p,st,id,cd:3})),{desc:'高崎机场 · '+id});
         ctx.atlas.menu(near.point.action,'高崎机场 · '+id,menu.map(([n,p,st,foodID])=>[n+'  ¥'+p,()=>{
           const result=ctx.game?.consume?.({n,p,st,id:foodID,kind:'food',where:'高崎 '+id,cd:3});
           toast(n,result?.ok?'用餐完成 · 体力 +'+result.gain:result?.msg||'暂未购买');
@@ -231,6 +237,7 @@ export async function makeFlight(ctx) {
         say(key==='declare'?'海关申报咨询':'国际出发问询','海关 → 国际值机 → 边检 → 安检。环岛观光请走国内通道。');
       }else{
         const food=key==='scm'?{id:key,n:'沙茶面',st:35,p:25}:{id:key,n:'奶茶',st:12,p:15};
+        if(ctx.tablePlay)return ctx.tablePlay.eat({...food,where:'高崎 '+(id||'T3'),cd:3});
         const result=ctx.game?.consume?.({...food,kind:'food',where:'高崎 '+(id||'T3'),cd:3});
         if(result?.ok)say(food.n+'  ·  ¥'+food.p,'已用餐  ·  体力 +'+result.gain);
         else toast('暂未购买',result?.msg||'请稍后再试');

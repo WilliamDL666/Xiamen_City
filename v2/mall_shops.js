@@ -6,8 +6,8 @@
 //   原来走廊里的玩法搬进店里的部分（泡泡玛特盲盒机、城市书摊、闽南小吃档口）还在 mall_more.js 原来那几段，用 SHOPF 换了摆放位置
 // 店内坐标：每家店自己的小坐标系 F（mall_more 的 at）——原点在店面线中点，+v 往店里（0 = 店面线，D = 后墙），u 沿店面（-hw ~ hw），高度从本层地面算
 // 店名依据：百度地图「海峡世茂广场 / 世茂Emall」店铺列表（2026-11-30 查）；核不到的用业态名
-import {retailAccents} from './retail_accents.js?v=994';
-import {wearStore} from './retail_wear.js?v=994';
+import {retailAccents} from './retail_accents.js?v=1012';
+import {wearStore} from './retail_wear.js?v=1012';
 export const SHOPS = [
   {id: 'popmart', name: '泡泡玛特', en: 'POP MART', k: 0, x: -48, z: -41.2, kind: 'toy', biz: '潮玩盲盒', col: ['#1b1b1b', '#ffffff'],
     basis: '百度地图：泡泡玛特POPMART(世茂Emall店)，厦门海峡世茂广场 F1；原来西边核心筒南面那两台机器人商店（盲盒机）搬进店里', check: true},
@@ -38,6 +38,8 @@ export const SHOPS = [
 if (typeof location !== 'undefined' && /[?&]oldfood\b/.test(location.search)) for (let i = SHOPS.length - 1; i >= 0; i--) if (['yakiniku', 'hotpot', 'chuanr', 'teadiy', 'shacha'].includes(SHOPS[i].kind)) SHOPS.splice(i, 1);
 export const shopById = id => SHOPS.find(s => s.id === id);
 
+import {shopFinish} from './finish_street.js?v=1012';
+import {crafted} from './finish_carve.js?v=1012';
 export function buildShops(H, SHOPF) {
   const {THREE, texM, signC, cvs, fit, FONT, blk, blkC, ia, standP, sitP, say, PI, rr, rn, LV, mats} = H;
   // 店里的材质一律自己建、标 toy（不让 toyfy 再往亮里提，不然白墙白柜糊成一片），自发光压低，靠颜色分层次
@@ -55,6 +57,7 @@ export function buildShops(H, SHOPF) {
     const P = (u, v, w_, h, d, y0, m, ry) => F.b(u, v, w_, h, d, y0, m, ry);
     const blkL = (u, v, wu, dv) => blk(k, ...F.p(u, v), wu, dv, F.r);     // 店里的家具挡人（u 宽、v 深）
     retailAccents({H,S,F,w,hw,D,Hc,dh,k});
+    shopFinish(F,S,hw,D);
     const pal = {toy: ['#f7f4ef', '#fdfbf8'], tea: ['#c9c6bf', '#e3e0d9'], book: ['#b98a5e', '#f3ead8'], cloth: ['#c9ad85', '#efe4d4'], cvs: ['#e6e8ea', '#f7f8f9'], food: ['#c98d5e', '#f4e9d8'], yakiniku: ['#4a3022', '#e9dcc6'], hotpot: ['#5a1a14', '#efe2cc'], chuanr: ['#2e2a28', '#3a2620'], teadiy: ['#d8c4a0', '#f7f5f0'], shacha: ['#9a4a34', '#f4f1ea']}[S.kind];
     const feat = {toy: '#f9dbe6', tea: '#4a4a4c', book: '#6b4a32', cloth: '#d9c4a8', cvs: '#2a6fbf', food: '#b8332a', yakiniku: '#3a2418', hotpot: '#7a1410', chuanr: '#3a2620', teadiy: '#2f8f8a', shacha: '#8a1c14'}[S.kind];   // 后墙主题色
     const floorM = M(pal[0], {roughness: .5, emissiveIntensity: .1}), wallM = M(pal[1], {roughness: .7, emissiveIntensity: .12}), featM = M(feat, {roughness: .7, emissiveIntensity: .12});
@@ -102,7 +105,7 @@ export function buildShops(H, SHOPF) {
       P(0, D - .95, 2 * hw - 1.0, 1.05, .8, 0, ctrM); P(0, D - 1.36, 2 * hw - 1.0, .9, .02, .08, M('#b88a5a', {roughness: .6}));   // 吧台正面一溜木饰面
       for (const sg of [-1, 1]) {const u = sg * (hw - .6); F.c(u, D - 2.2, .28, .22, 0, .55, M('#2b2b2b'), 14); F.s(u, 1.05, D - 2.2, .5, M('#4f8f45', {roughness: .9, flatShading: true}), 1, 1.3, 1); blkC(k, ...F.p(u, D - 2.2), .4);} P(0, D - .95, 2 * hw - .9, .05, .9, 1.05, M('#2b2b2b', {roughness: .3}));
       for (const u of [-2.2, -1.5]) {P(u, D - 1.05, .45, .55, .45, 1.1, steelM); P(u, D - 1.3, .3, .06, .1, 1.45, darkM);}
-      for (let i = 0; i < 6; i++) {const u = .2 + i * .36; F.c(u, D - 1.2, .07, .055, 1.1, 1.32, M('#f7f7f5', {transparent: true, opacity: .55, roughness: .1})); F.c(u, D - 1.2, .062, .05, 1.1, 1.26, M(cupT[i % 4], {roughness: .6}));}
+      if(!crafted)for (let i = 0; i < 6; i++) {const u = .2 + i * .36; F.c(u, D - 1.2, .07, .055, 1.1, 1.32, M('#f7f7f5', {transparent: true, opacity: .55, roughness: .1})); F.c(u, D - 1.2, .062, .05, 1.1, 1.26, M(cupT[i % 4], {roughness: .6}));}
       P(0, D - .25, 2 * hw - 1.2, .04, .3, 1.75, ctrM); for (let i = 0; i < 18; i++) F.c(-3 + i * .35, D - .25, .06, .05, 1.79, 1.95, M('#ffffff', {roughness: .3}));   // 后墙杯架
       const menu = cvs(1024, 256, q => {q.fillStyle = '#2b2b2b'; q.fillRect(0, 0, 1024, 256); q.fillStyle = '#ffffff'; q.textAlign = 'center'; q.textBaseline = 'middle';
         [['多肉葡萄', '¥19'], ['芝芝莓莓', '¥19'], ['烤黑糖波波', '¥16'], ['纯绿妍茶后', '¥9']].forEach(([n, p], i) => {const x = 128 + i * 256; fit(q, n, 220, 40, x, 100); q.globalAlpha = .7; fit(q, p, 200, 34, x, 170, ''); q.globalAlpha = 1;});});
@@ -154,7 +157,7 @@ export function buildShops(H, SHOPF) {
       blkL(0, D - .45, 2 * hw - .4, .95);
       for (const u of [-1.35, 1.35]) {P(u, 4.0, .08, 1.45, 3.0, 0, whiteM); P(u, 4.0, .9, .12, 3.0, 0, blue); P(u, 4.0, .9, .03, 3.0, 1.42, whiteM);
         for (let row = 0; row < 3; row++) P(u, 4.0, .86, .025, 3.0, .14 + row * .44, whiteM);
-        for (const side of [-1, 1]) for (let row = 0; row < 3; row++) for (let i = 0; i < 9; i++) P(u + side * .25, 2.65 + i * .33, .2, .24, .24, .165 + row * .44, M(PC[(i * 3 + row + (side > 0 ? 1 : 0)) % PC.length], {roughness: .6}));
+        if(!crafted)for (const side of [-1, 1]) for (let row = 0; row < 3; row++) for (let i = 0; i < 9; i++) P(u + side * .25, 2.65 + i * .33, .2, .24, .24, .165 + row * .44, M(PC[(i * 3 + row + (side > 0 ? 1 : 0)) % PC.length], {roughness: .6}));
         blkL(u, 4.0, 1.1, 3.2);}
       cashier(-(hw - 1.1), 1.6, whiteM, blue);
       const su = -(hw - 1.1); P(su, 0.85, 1.4, 1.0, .6, 0, whiteM); P(su, 0.85, 1.5, .05, .66, 1.0, blue); blkL(su, 0.85, 1.6, .8);   // 收银台靠门口那头接一段副台：关东煮 + 咖啡机

@@ -1,4 +1,5 @@
-import {soundPanel,audioDesk,groupFor} from './sound_desk.js?v=994';
+import {iconURL} from './ui_icons.js?v=1012';
+import {soundPanel,audioDesk,groupFor} from './sound_desk.js?v=1012';
 // 城市声场。单个音频上下文，各场景按需加载实录。来源见 assets/media/field/来源.md。
 export function makeVehicleAudio(ctx, drive) {
   return (ctx.vehicleAudio ||= {
@@ -29,6 +30,8 @@ export function installFieldAudio(ctx) {
   const live = () => on && !document.hidden;
   function display() {
     button.classList.toggle('on', on);
+    const speaker=button.querySelector('img');
+    if(speaker)speaker.src=iconURL(on?'sound':'mute');
     button.setAttribute('aria-pressed', String(on));
     button.title = on ? '城市实录已开启 · 点击静音' : '点击开启街道、脚步和交通实录';
     button.title+=' · 右键分项调音';

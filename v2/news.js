@@ -3,16 +3,16 @@
 // 接到别处：行情 ctx.trade.core.setNews；车费、外卖费包一层 ctx.fareMul / foodMul；双子塔大屏广告放头条；拍照收稿 ctx.playLinks.press（稿费早上 7 点随报纸给）
 // 台风：谁定了日子就写 ctx.typhoonDay = 第几天（主线第六章），早报提前一天登；没定就不登
 // 对外：ctx.news = {core, today(), task(), go(id), open()}；消息 news_out {d, main}、news_flash {id}、news_task_done {id, money}
-import {makeNews} from './news_core.js?v=994';
-import {makeToy} from './toy.js?v=994';
-import {makeTradeProps} from './trade_props.js?v=994';
+import {makeNews} from './news_core.js?v=1012';
+import {makeToy} from './toy.js?v=1012';
+import {makeTradeProps} from './trade_props.js?v=1012';
 const KEY = 'xm.news', SHOW = 150;
 // 地编 12-18：早报配图（生图建模拍的 16 张，assets/ui/news/<新闻id>.jpg，960×540）；突发快讯没有图。整宽 16:9，手机竖屏也够大；滑到才加载
 const PICS = new Set(['typhoon', 'harvest', 'cruise', 'music', 'flower', 'marathon', 'foodfest', 'phone', 'kids', 'tea', 'records', 'match', 'delay', 'egret', 'flood', 'cat']);
-const picOf = x => !x || !PICS.has(x.id) ? '' : `<img class="np" src="../assets/ui/news/${x.id}.jpg?v=994" alt="" loading="lazy" decoding="async" onerror="this.remove()">`;
+const picOf = x => !x || !PICS.has(x.id) ? '' : `<img class="np" src="../assets/ui/news/${x.id}.jpg?v=1012" alt="" loading="lazy" decoding="async" onerror="this.remove()">`;
 
 export async function startNews(ctx) {
-  let items = null; try {items = (await (await fetch('./data/content/news.json?v=994', {cache: 'no-cache'})).json()).items;} catch (e) {console.error('早报没读到', e); return null;}
+  let items = null; try {items = (await (await fetch('./data/content/news.json?v=1012', {cache: 'no-cache'})).json()).items;} catch (e) {console.error('早报没读到', e); return null;}
   for (let n = 0; n < 160 && !(ctx.game?.clock && ctx.on && ctx.wallet && ctx.weather && ctx.trade?.core && ctx.playLinks); n++) await new Promise(r => setTimeout(r, 400));
   const G = ctx.game, {THREE, scene} = ctx, PI = Math.PI; if (!G?.clock || !ctx.weather) return null; const TOY = makeToy(THREE);
   for (const x of items) for (const s of x.steps || []) if (s.k === 'photo' && !s.at) s.at = x.at;
@@ -105,7 +105,7 @@ export async function startNews(ctx) {
     let h = `<div class="xn"><div class="hd"><b>鹭岛早报</b><small>${esc(date)}</small></div>`; if (!q) h += '<div class="it">今天的报纸早上 7 点出，等一下再来看。</div>';
     else {for (const f of q.flash.filter(f => f.out).reverse()) h += it(C.by.get(f.id), f); for (const id of q.main) h += it(C.by.get(id)); if (q.brief) h += `<div class="it">${q.brief.k === 'pic' ? `<img alt="你拍的照片" data-pic="${esc(q.brief.id)}" hidden>` : ''}<b class="t"><i>${{wx: '天气', pic: '来图', market: '行情'}[q.brief.k] || '短讯'}</i>${esc(q.brief.t)}</b>${esc(q.brief.b)}</div>`;}
     const o = ctx.playLinks?.press.today(), sent = ctx.playLinks?.press.list().find(p => p.d === d); if (o) h += `<div class="it"><b class="t"><i>收稿</i>今天想要：${esc(o.n)}</b>${sent ? `已经投了，明天给 ${yen(sent.pay)}。拍得更好可以换。` : `${o.dusk ? '傍晚' : '白天'}拍最值钱，¥40～¥80，明早登报给钱。`}<div class="bs">${b('带路', () => nav(o.x, o.z, o.n, '对着它按 K 拍一张', 8))}</div></div>`;
-    setTimeout(pic, 0); return h + '</div>';}
+    setTimeout(pic, 0); return h + (ctx.egret?.press()||'') + '</div>';}
   async function pic() {const e = document.querySelector('#gphone [data-pic]'); if (!e || e.src) return; try {const r = await ctx.photo?.get?.(+e.dataset.pic); const u = r && (typeof r === 'string' ? r : r.thumb || r.data || r.url); if (u) {e.src = u; e.hidden = false;}} catch (er) {}}
   ctx.phonePages = Object.assign(ctx.phonePages || {}, {news: {title: '早报', html: phoneHTML}});
   document.getElementById('gphone')?.addEventListener('click', e => {const b = e.target.closest('[data-xnp]'); if (!b) return; e.stopPropagation(); acts[+b.dataset.xnp]?.();});

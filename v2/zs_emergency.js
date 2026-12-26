@@ -1,7 +1,19 @@
 // 湖滨南路院区。急诊科官网可核对分区，室内按病床通行宽度重建，非测绘图。
 // 墙、器材、灯带、织物与地坪均进入 fitout 的顶点色合批，只有监护点及角色需要更新。
-import {bounce} from './arcade_kit.js?v=994';
-import {makeToy} from './toy.js?v=994';
+import {bounce} from './arcade_kit.js?v=1012';
+import {makeToy} from './toy.js?v=1012';
+
+// 各院共用 CT 状态环。非检查时显示顶部待机灯，检查时沿内孔旋转。
+export function scanIndicator(I,x,y,z,r){
+  const T=I.ctx.THREE;
+  const mark=new T.Mesh(new T.RingGeometry(r-.031,r+.031,12,1,1.32,.5),new T.MeshBasicMaterial({color:'#ecfbff'}));
+  mark.position.set(x,y,z);mark.name='CT · 运行指示';I.root.add(mark);
+  I.tick((dt,time)=>{
+    const active=performance.now()<(I.ctx.hospital.scanUntil||0);
+    mark.rotation.z=active?-time*2.873:0;
+    mark.material.color.set(active?'#fff6bd':'#ecfbff');
+  });
+}
 
 export function buildEmergency(ctx,I,room,customLayout){
   const ward=room==='ward'||room==='medical',points=[],H=3.6,pi=Math.PI,T=ctx.THREE;
@@ -9,6 +21,9 @@ export function buildEmergency(ctx,I,room,customLayout){
   const white='#fffdf7',pearl='#e6ecee',steel='#a1b8c4',dark='#243e52',teal='#087d84',
     mint='#8ad5cd',red='#c73a44',amber='#f6af53',wood='#dda873',tile=ward?'#ede4d5':'#e0e9e9';
   const accent=ward?teal:red,side=[-1,1];
+  const monitors=[],pulse=[0,.009,.01,0,.016,-.035,.061,-.015,0,.015,0,0,0];
+  // 其它院区复用床、检查设备和医用家具。只请求组件时不创建总院的墙体和门。
+  if(room==='equipment')return {flat,shade,picture,computer,bottle,curtain,iv,monitor,bed,cart,seats,basin,finish};
   const point=(id,x,z,label,r=1.5)=>points.push({id,x,z,label,r});
   function flat(x,h,z,w,d,c,gain=1){
     panel([[x-w/2,h,z-d/2],[x+w/2,h,z-d/2],[x+w/2,h,z+d/2],[x-w/2,h,z+d/2]],c,gain);
@@ -221,7 +236,6 @@ export function buildEmergency(ctx,I,room,customLayout){
     for(let i=-1;i<=1;i++)b(x+.044*i,1.054,z+.07,.028,.027,.007,i?teal:amber);
     stop(x,z,.16,.16);
   }
-  const monitors=[],pulse=[0,.009,.01,0,.016,-.035,.061,-.015,0,.015,0,0,0];
   function monitor(x,y,z){
     b(x,y,z,.58,.39,.15,pearl);b(x,y+.019,z+.08,.55,.35,.026,'#12283a');
 
@@ -362,11 +376,28 @@ export function buildEmergency(ctx,I,room,customLayout){
       b(s*.975,1.202,z+.418,.28,.297,.06,dark);b(s*.975,1.301,z+.453,.233,.161,.01,'#81c8ce');
       for(let i=-1;i<=1;i++)o(s*.97+i*.075,1.251,z+.46,.022,.022,.019,i?mint:red);
     }
+    scanIndicator(I,0,cy,z+.453,.71);
     sign(0,2.25,z+.438,.813,.177,'CT  ·  01',white,teal);
     b(-2.82,.748,-8.82,1.26,.077,.6,wood);
     for(const s of side)b(-2.82+s*.59,0,-8.82,.08,.75,.59,pearl);
     computer(-2.82,.825,-8.82);stop(-2.82,-8.82,1.32,.58);
     cart(2.79,-9.68);
+    // 侧壁阅片灯箱、双联检查屏和报告架。
+    b(2.49,1.38,-10.77,2.21,1.23,.214,dark);
+    for(const side of [-1,1]){
+      const x=2.49+side*.521;
+      b(x,1.435,-10.653,.976,1.127,.036,'#87bcd2');
+      for(let k=0;k<7;k++)for(const a of [-1,1]){
+        const y=1.79+k*.083;
+        beam(x,y,-10.608,x+a*(.242-.008*k),y+.073,-10.608,.013,'#e0f3ff',5);
+      }
+      b(x,1.733,-10.6,.056,.684,.037,white);b(x,1.515,-10.6,.841,.124,.028,teal);
+    }
+    sign(2.49,2.652,-10.7,2.37,.292,'影像阅片   /   01',teal,white);
+    for(const s of [-1,1]){
+      t(s*1.884,.064,-8.45,.057,2.34,steel,9);
+      b(s*1.884,1.48,-8.45,.28,.829,.24,pearl);b(s*1.884,1.59,-8.31,.231,.458,.044,teal);
+    }
     point('scan',0,-4.26,'影像检查');
   }
   function basin(x,z){
@@ -514,7 +545,9 @@ export function buildEmergency(ctx,I,room,customLayout){
   }
   if(customLayout)customLayout({flat,wall,shade,entry,header,staff,computer,bed,curtain,cart,windowBay,seats,point,basin});
   else if(ward)inpatient();else emergency();
-  if(monitors.length){
+  finish();
+  function finish(){
+    if(!monitors.length)return;
     const marker=new T.InstancedMesh(new T.SphereGeometry(.011,5,4),new T.MeshBasicMaterial({color:0x99ffbd}),monitors.length);
     marker.frustumCulled=false;I.root.add(marker);
     const matrix=new T.Matrix4();

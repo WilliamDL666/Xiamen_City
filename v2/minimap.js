@@ -1,14 +1,17 @@
-import {linkMap} from './road_links.js?v=994';
-import {here,localPlan,stops} from './venue_map.js?v=994';
-import {matches,shortcuts,drawOutings,outingStyle} from './outings.js?v=994';
-import {mapArt} from './task_map.js?v=994';
-import {drawBusMap} from './bus_map.js?v=994';
-import {mapTasks,drawTaskMarks} from './task_map.js?v=994';
+import {iconURL,marketCover} from './ui_icons.js?v=1012';
+import {siteArt} from './wave_art.js?v=1012';
+import {linkMap} from './road_links.js?v=1012';
+import {here,localPlan,stops} from './venue_map.js?v=1012';
+import {destinationUI,siteHint,directoryStyle,drawCourtPlans} from './city_destinations.js?v=1012';
+import {matches,shortcuts,drawOutings,outingStyle} from './outings.js?v=1012';
+import {mapArt,mapSymbol} from './task_map.js?v=1012';
+import {drawBusMap} from './bus_map.js?v=1012';
+import {mapTasks,drawTaskMarks} from './task_map.js?v=1012';
 // 地图：右上角小地图 + 按 M（或点小地图）打开的大地图，样子照着高德的二维地图
 // 小地图：步行/开车时车头朝上跟着转，俯瞰时上北下南，只标大地名和路名
 // 大地图：拖动平移、滚轮/双击/双指缩放；地名按缩放分级出现（区 → 街道、山、湖 → 社区、景点、学校 → 商店、餐馆、公交站），
 //         路名顺着路写；点一下弹出地点卡片，可以"去这里"；左上角能搜地名和路名
-import {ENTRANCES} from './entrances.js?v=994';
+import {ENTRANCES} from './entrances.js?v=1012';
 // 入口图标（UI设计 U6）：门 = 橙色、轮渡 = 蓝色、缆车 = 青色；A 塔电梯在商场里面，并到商场正门那个图标上
 const ENT_IC = {door: ['#ff7a45', '门'], ferry: ['#2f8fe0', '船'], cable: ['#16a6a0', '缆']};
 const ENT_SHOW = ENTRANCES.filter(e => e.kind !== 'lift').map(e => {
@@ -38,6 +41,10 @@ export async function makeMinimap(ctx) {
 #bigmap .res{margin-top:4px;background:#fff;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.22);overflow:hidden;display:none}
 #bigmap .res div{padding:8px 14px;font-size:13px;cursor:pointer;display:flex;justify-content:space-between;gap:10px;color:#333}
 #bigmap .search input{color:#222}
+#bigmap .res div.illustrated{align-items:center;gap:7px}
+#bigmap .res .illustrated img{width:40px;height:34px;flex:none;border-radius:7px;object-fit:cover}
+#bigmap .res .illustrated i{margin-left:auto;max-width:42%;text-overflow:ellipsis;overflow:hidden}
+#bigmap .res .illustrated img.categoryGlyph{object-fit:contain;padding:1px 3px;box-sizing:border-box}
 #bigmap .res div:hover{background:#f0f5ff}
 #bigmap .res i{font-style:normal;color:#999;font-size:12px;white-space:nowrap}
 #bigmap .btns{position:absolute;right:14px;bottom:44px;display:flex;flex-direction:column;gap:8px}
@@ -55,7 +62,7 @@ export async function makeMinimap(ctx) {
 #bigmap .card .go:hover{background:#1f6fee}
 #bigmap .card .x{position:absolute;right:8px;top:6px;border:none;background:none;color:#aaa;font-size:16px;cursor:pointer}
 @media (max-width:700px){#mini{width:150px;height:150px}#bigmap .frame{left:0;top:0;right:0;bottom:0;border-radius:0}#bigmap .search{width:calc(100% - 80px)}}`;
-  st.textContent+=outingStyle;
+  st.textContent+=outingStyle+directoryStyle;
   document.head.appendChild(st);
 
   // 小地图
@@ -130,6 +137,7 @@ export async function makeMinimap(ctx) {
   for(const s of ctx.trail?.stops || []) LABS.push({t:'lab',x:s.x,z:s.z,n:s.title,cat:'sight',rk:2,k:LABS.length});
   for(const [x,z,n] of ctx.north.labels)LABS.push({t:'lab',x,z,n,cat:'sight',rk:2,k:LABS.length});
   for (const o of LABS) {
+    if(choices.some(d=>(d.walkIn||d.cat==='医疗')&&Math.hypot(d.x-o.x,d.z-o.z)<220&&(o.n===d.name||o.n===d.short||d.id==='first_hospital'&&/第一医院/.test(o.n)||d.id==='tcm_hospital'&&/中医院/.test(o.n))))continue;
     if(ctx.hospital&&o.n.includes('中山医院')&&Math.hypot(o.x-240,o.z+3430)<210)continue;
     // 一中的全名点与可进入的校门相距几米，用校门替代，保留其它学校和操场。
     if(o.n==='福建省厦门第一中学'&&choices.some(d=>d.id==='school'))continue;
@@ -210,6 +218,7 @@ export async function makeMinimap(ctx) {
       g.setLineDash(it.branch?[3*dpr*mpp,2*dpr*mpp]:[]);g.stroke();
     }
     g.setLineDash([]);
+    drawCourtPlans(ctx,g,cx,cz,mpp,mcss);
     // 导航路线（网约车）：橙色粗线，终点一个红点
     const nav = ctx.nav;
     if (nav && nav.route && nav.route.length > 1) {
@@ -288,6 +297,7 @@ export async function makeMinimap(ctx) {
       }
     }
     for (const it of labs) if (it.rk > 1) drawLab(it);
+    if(!o.big||!directory.focused){
     // 入口（U6）：圆角方块 + 字；大地图在旁边写名字，A 塔电梯写在商场正门下面
     for (const q of ENT_SHOW) {
       const [ex, ey] = proj(q.x, q.z), s = o.big ? 11 * dpr : 8.5 * dpr;
@@ -310,7 +320,10 @@ export async function makeMinimap(ctx) {
       if (o.big && mcss < 6) {g.font = `bold ${12*dpr}px "Microsoft YaHei"`;g.textAlign='left';g.strokeStyle='#fff';g.fillStyle=S.c;halo(q.name,x+r+4*dpr,y);}
     }
     const taskHits=drawTaskMarks(g,{proj,dpr,w:Wc,h:Hc,me:o.me?proj(o.me.x,o.me.z):null},mapTasks(ctx));const busHits=drawBusMap(ctx,g,{proj,dpr,w:Wc,h:Hc,big:o.big});placed.push(...busHits,...taskHits);if(!o.big)miniTasks=[...taskHits,...busHits];
-    const places=drawOutings(g,choices,proj,dpr,Wc,Hc,o.big,o.pin?.outing);
+    }
+    const visibleOutings=o.big&&directory.focused?(directory.tab==='hotels'?choices.filter(s=>s.cat==='酒店'):[]):choices;
+    const places=drawOutings(g,visibleOutings,proj,dpr,Wc,Hc,o.big,o.pin?.outing);
+    places.unshift(...directory.paint(g,proj,dpr,Wc,Hc,o.big,mcss));
     placed.unshift(...places);
     if(!o.big)miniTasks.unshift(...places);
     return overlay(placed);
@@ -340,7 +353,7 @@ export async function makeMinimap(ctx) {
   // ---------------- 小地图 ----------------
   let miniTasks=[];
   let dpr = 1, t = 0, me = {x: 0, z: 0, h: 0}, lastMode = 'fly';
-  wrap.addEventListener('click', e => {const rect=cvs.getBoundingClientRect(),x=(e.clientX-rect.left)*cvs.width/rect.width,y=(e.clientY-rect.top)*cvs.height/rect.height;const hit=miniTasks.find(q=>x>=q.x0&&x<=q.x1&&y>=q.y0&&y<=q.y1);openBig();if(hit){if(hit.it.outing)showOuting(hit.it.outing);else if(hit.it.cat==='inside')showInside(hit.it);else if(hit.it.cat==='bus')ctx.cityBus?.open(hit.it.id);else showTask(hit.it);}});
+  wrap.addEventListener('click', e => {const rect=cvs.getBoundingClientRect(),x=(e.clientX-rect.left)*cvs.width/rect.width,y=(e.clientY-rect.top)*cvs.height/rect.height;const hit=miniTasks.find(q=>x>=q.x0&&x<=q.x1&&y>=q.y0&&y<=q.y1);openBig();if(hit){if(hit.it.site)showSite(hit.it.site);else if(hit.it.outing)showOuting(hit.it.outing);else if(hit.it.cat==='inside')showInside(hit.it);else if(hit.it.cat==='bus')ctx.cityBus?.open(hit.it.id);else showTask(hit.it);}});
   ctx._old4 ??= /[?&]old4\b/.test(location.search); let still = '', stillT = 0;
   function drawSmall(x, z, heading, mode, speed = 0, height = 0) {
     dpr = Math.min(2, devicePixelRatio || 1);
@@ -368,6 +381,37 @@ export async function makeMinimap(ctx) {
   // ---------------- 大地图 ----------------
   const B = {on: false, cx: 0, cz: 0, mpp: 2.2, pin: null, dirty: true, placed: []};
   const MPPMIN = .18, MPPMAX = 30;
+  const matchNow=document.createElement('button');matchNow.type='button';matchNow.className='matchNow';matchNow.hidden=true;card.append(matchNow);
+  const resetPoint=()=>{B.pin=null;B.dirty=true;card.style.display='none';resEl.style.display='none';inp.value=''};
+  const directory=destinationUI(ctx,{box:frame.querySelector('.search'),frame,me,B,outing:o=>{showOuting(o);directory.highlight(o)},select:showSite,reset:resetPoint,
+    fit(rows){
+      const xs=rows.map(o=>o.x),zs=rows.map(o=>o.z),w=frame.clientWidth,h=frame.clientHeight;
+      const margin=w>785?310:0;
+      B.mpp=Math.min(MPPMAX,Math.max(2,(Math.max(...xs)-Math.min(...xs))/Math.max(200,w-margin-218),(Math.max(...zs)-Math.min(...zs))/Math.max(125,h-176)));
+      B.cx=(Math.max(...xs)+Math.min(...xs)-margin*B.mpp)/2;B.cz=(Math.max(...zs)+Math.min(...zs))/2;
+    }
+  });
+  function showSite(o){
+    if(B.district)mapScope(null);
+    inp.blur();resEl.style.display='none';
+    if(directory.tab!==(o.trip?'journey':'sports')||!frame.querySelector('.fieldRows [data-point="'+o.id+'"]'))directory.page(o.trip?'journey':'sports',o.kind,false);
+    B.mpp=o.trip?1.2:o.kind===1?.54:.205;B.cx=o.x-(frame.clientWidth>785?125:0)*B.mpp;B.cz=o.z-65*B.mpp;
+    showCard(o.x,o.z,o.n,siteHint(o)+' · '+dist(o.x,o.z),siteArt(o));
+    B.pin.site=o;directory.highlight(o);
+    lead.hidden=false;lead.textContent=ctx.quests?.nav?.n===o.n?'结束导航':'导航';
+    card.querySelector('.go').textContent=o.trip?'去集合点':'去球场';
+    matchNow.hidden=false;matchNow.textContent=o.trip?'体验':'开赛';
+    placeCard();
+  }
+  const startTrip=o=>ctx.bay?.choose(o.trip);
+  matchNow.onclick=async()=>{
+    const a=B.pin?.site;if(!a)return;
+    if(here(ctx))return ctx.toast('请先回到市区');
+    closeBig();
+    if(a.trip)return startTrip(a);
+    if(!await ctx.sport?.quick(a.kind,a.id))ctx.toast('请先结束当前行程，再去球场');
+  };
+  ctx.destinationMap={focus(a){openBig();if(a)showSite(a);else directory.page('sports')},filter(kind){openBig();directory.page('sports',kind)},show(tab){openBig();directory.page(tab)},hotel(o){openBig();directory.page('hotels');showOuting(o);directory.highlight(o)}};
   function mapScope(site){
     B.district=site;
     const current=here(ctx);
@@ -388,7 +432,7 @@ export async function makeMinimap(ctx) {
   function openBig() {
     B.on = true; B.cx = me.x; B.cz = me.z; B.mpp = 2.2; B.pin = null; B.dirty = true;
     big.classList.add('on');inp.value='';resEl.style.display='none';
-    mapScope(here(ctx));
+    directory.page('main',0,false);mapScope(here(ctx));
     document.exitPointerLock?.();
   }
   function closeBig() {B.on = false; big.classList.remove('on'); resEl.style.display = 'none'; inp.blur();}
@@ -450,8 +494,9 @@ export async function makeMinimap(ctx) {
   function clickAt(px, py) {
     const dprB = Math.min(2, devicePixelRatio || 1), X = px * dprB, Y = py * dprB;
     let hit = null, bd = 1e9;
-    for (const q of [...B.placed].sort((a,b)=>(b.it.cat==='task')-(a.it.cat==='task'))) {const cxp = Math.max(q.x0, Math.min(X, q.x1)), cyp = Math.max(q.y0, Math.min(Y, q.y1)), d = Math.hypot(cxp - X, cyp - Y); if (d < 14 * dprB && d < bd) {bd = d; hit = q.it;}}
+    for (const q of [...B.placed].sort((a,b)=>2*(!!b.it.site-!!a.it.site)+(b.it.cat==='task')-(a.it.cat==='task'))) {const cxp = Math.max(q.x0, Math.min(X, q.x1)), cyp = Math.max(q.y0, Math.min(Y, q.y1)), d = Math.hypot(cxp - X, cyp - Y); if (d < 14 * dprB && d < bd) {bd = d; hit = q.it;}}
     const [wx, wz] = toWorld(px, py);
+    if(hit?.site){showSite(hit.site);return;}
     if(hit?.outing){showOuting(hit.outing);return;}
     if(B.district){
       if(hit?.cat==='inside')showInside(hit);
@@ -484,14 +529,22 @@ export async function makeMinimap(ctx) {
     showCard(o.x,o.z,title,o.info);
     Object.assign(B.pin,{outing:o,park});
     card.classList.add('feature');cover.hidden=false;
-    cover.src='../assets/ui/spot/'+o.art+'.jpg';
+    cover.src=siteArt(o);
     card.querySelector('.go').textContent=ctx.outings.action(o,park);
-    lead.hidden=!!here(ctx);lead.textContent=o.waterfront?'开始导航':o.hub?'导航到航站楼':o.id==='hospital'?'导航到医院':o.id==='park'?'导航到车站':'导航到校门';
+    lead.hidden=!!here(ctx);lead.textContent=o.waterfront?'开始导航':o.hub?'导航到航站楼':o.cat==='医疗'?'导航到医院':o.walkIn?'导航到正门':o.id==='park'?'导航到车站':'导航到校门';
     // 让卡片与地图钉同时出现在画面里，横屏手机给搜索栏留位。
     B.cz=o.z-Math.min(frame.clientHeight*.5-23,card.offsetHeight*.5+45)*B.mpp;
     placeCard();
   }
   lead.onclick=()=>{
+    if(B.pin?.site){
+      const a=B.pin.site;
+      if(here(ctx))return ctx.toast('请先回到市区再导航');
+      const cancel=ctx.quests?.nav?.n===a.n;
+      ctx.quests?.navTo(cancel?null:{x:a.x,z:a.z,n:a.n,d:siteHint(a),r:a.trip?10:4});closeBig();
+      ctx.toast(cancel?'结束导航':'导航到'+a.n,cancel?'':a.trip?a.hint:'到球场按 F 开始');
+      return;
+    }
     if(B.pin?.car&&!B.pin.outing){
       const {x,z,car}=B.pin;
       const nav=ctx.quests.nav;
@@ -504,8 +557,10 @@ export async function makeMinimap(ctx) {
     ctx.quests?.navTo({x:o.x,z:o.z,n:o.via,d:o.hint,r:5});
     closeBig();ctx.toast('导航到'+o.via,o.hint);
   };
-  function showCard(x, z, title, sub) {
-    card.classList.remove('feature');cover.hidden=true;lead.hidden=true;
+  function showCard(x, z, title, sub, art=ctx.guidePic?.(title)) {
+    directory.highlight(null);matchNow.hidden=true;
+    card.classList.toggle('feature',!!art);cover.hidden=!art;lead.hidden=true;
+    if(art)cover.src=art;else cover.removeAttribute('src');
     const trail=ctx.trail?.stops.find(s=>s.x===x&&s.z===z);
     B.pin = {x, z, trail};
     if(!here(ctx)&&ctx.drive?.S.on&&ctx.drive.vehicle==='car'&&!new URLSearchParams(location.search).has('oldcabin')){
@@ -516,12 +571,26 @@ export async function makeMinimap(ctx) {
     card.style.display = 'block'; placeCard();
   }
   function showTask(task){showCard(task.x,task.z,task.n,task.d+'\n'+task.reward+' · '+dist(task.x,task.z));B.pin.task=task.id;card.querySelector('.go').textContent='带我去';placeCard();}
-  function placeCard() {if (!B.pin || card.style.display === 'none') return; let [sx, sy] = toScreen(B.pin.x, B.pin.z);if(B.pin.outing||B.pin.inside||B.pin.car){
+  function placeCard() {if (!B.pin || card.style.display === 'none') return; let [sx, sy] = toScreen(B.pin.x, B.pin.z);if(!cover.hidden||B.pin.outing||B.pin.inside||B.pin.car||B.pin.site){
     sx=Math.max(card.offsetWidth/2+3,Math.min(frame.clientWidth-card.offsetWidth/2-3,sx));
     sy=Math.max(card.offsetHeight+42,Math.min(frame.clientHeight-14,sy));
   }else if(B.pin.task){sx=Math.max(155,Math.min(frame.clientWidth-155,sx));sy=Math.max(card.offsetHeight+45,Math.min(frame.clientHeight-20,sy));}card.style.left = sx + 'px'; card.style.top = sy + 'px';}
-  card.querySelector('.x').addEventListener('click', () => {card.style.display = 'none'; B.pin = null; B.dirty = true;});
+  card.querySelector('.x').addEventListener('click', () => {directory.highlight(null);card.style.display = 'none'; B.pin = null; B.dirty = true;});
   card.querySelector('.go').addEventListener('click', () => {if (B.pin) {
+    if(B.pin.site){
+      const a=B.pin.site;
+      if(here(ctx))return ctx.toast('请先回到市区');
+      if(a.trip){
+        if(ctx.sport?.busy()||ctx.cutscene||ctx.taxi?.riding||ctx.metroRide?.R.trip||ctx.work?.cur?.()||ctx.trade?.busy?.())return ctx.toast('请先结束当前行程');
+        if(ctx.getMode()!=='walk')ctx.setMode('walk');
+        if(ctx.getMode()!=='walk')return;
+        ctx.teleport(a.x,a.z,a.trip==='rail'?Math.PI:undefined);closeBig();
+        ctx.toast(a.n,'到达集合点 · 点击附近的体验按钮');return;
+      }
+      if(ctx.sport?.arrive(a))closeBig();
+      else ctx.toast('请先结束当前行程，再去球场');
+      return;
+    }
     if(B.pin.trail){
       const stop=B.pin.trail; B.pin=null;closeBig();ctx.trail.visit(stop);return;
     }
@@ -541,9 +610,14 @@ export async function makeMinimap(ctx) {
   inp.addEventListener('keyup', e => e.stopPropagation());
   inp.addEventListener('input', () => {
     const q = inp.value.trim(); resEl.innerHTML = '';
+    if(q){B.pin=null;B.dirty=true;directory.highlight(null);card.style.display='none'}
     if (!q) {resEl.style.display = 'none'; return;}
     const energySearch = (ctx.vehicleEnergy?.stations || []).filter(s => s.ready).map(s => ({n:s.name,x:s.x,z:s.z,t:s.type === 'fuel' ? '加油站' : '充电站',rk:1}));
     const taskSearch=mapTasks(ctx).map(t=>({...t,t:'任务',rk:0,task:t}));
+    for(const s of ctx.hypermarket?.stores||[]) {
+      const n=s.name+' · 大型商超'+(s.id==='huli'?' 超市':'');
+      if(n.includes(q))taskSearch.push({n,x:s.x,z:s.z,t:s.sub,rk:-1,hyper:s.id});
+    }
     const featured=[];
     for(const o of choices){
       if(matches(o,q))featured.push({n:o.name,t:o.cat,outing:o});
@@ -557,12 +631,22 @@ export async function makeMinimap(ctx) {
       });
     }
     const local=stops(B.district).filter(d=>d.n.includes(q)).map(d=>({...d,t:B.district===ctx.firstSchool?'校内':'园内'}));
-    const r = local.concat(featured,SEARCH.concat(energySearch,taskSearch).filter(o => o.n.includes(q)).sort((a, b) => (a.n.startsWith(q) ? 0 : 1) - (b.n.startsWith(q) ? 0 : 1) || a.rk - b.rk || a.n.length - b.n.length)).slice(0, 8);
+    const r = local.concat(directory.search(q),featured,SEARCH.concat(energySearch,taskSearch).filter(o => o.n.includes(q)).sort((a, b) => (a.n.startsWith(q) ? 0 : 1) - (b.n.startsWith(q) ? 0 : 1) || a.rk - b.rk || a.n.length - b.n.length)).slice(0, /球场|运动|体育场/.test(q)?22:10);
     if (!r.length) {resEl.innerHTML = '<div><span>没有找到</span></div>'; resEl.style.display = 'block'; return;}
     for (const o of r) {
       const d = document.createElement('div'); d.innerHTML = `<span></span><i></i>`; d.querySelector('span').textContent = o.n; d.querySelector('i').textContent = o.t;
+      const art=o.hyper?marketCover(o.hyper):o.site?siteArt(o.site):o.outing?siteArt(o.outing):ctx.guidePic?.(o.n);
+      if(art){const im=new Image();im.src=art;im.alt='';d.prepend(im);d.classList.add('illustrated')}
+      else {
+        const im=new Image();im.alt='';im.className='categoryGlyph';
+        const kind=Object.keys(CAT).find(key=>CAT[key].t===o.t);
+        im.src=mapSymbol(kind)||iconURL(o.task?'task':'map');
+        d.prepend(im);d.classList.add('illustrated')
+      }
       d.addEventListener('click', () => {
         resEl.style.display='none';inp.blur();
+        if(o.site){showSite(o.site);return;}
+        if(o.hyper){closeBig();ctx.hypermarket.open(o.hyper);return;}
         if(o.cat==='inside'){showInside(o);return;}
         if(o.outing){showOuting(o.outing,o.park);return;}
         if(B.district)mapScope(null);
@@ -591,7 +675,7 @@ export async function makeMinimap(ctx) {
   }
 
   return {
-    get big() {return B.on;},
+    search: SEARCH, get big() {return B.on;},
     open: openBig, close: closeBig, B,
     update(dt, x, z, heading, mode, speed, height) {
       me.x = x; me.z = z; me.h = heading; lastMode = mode;

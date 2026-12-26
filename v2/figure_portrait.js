@@ -1,19 +1,24 @@
+import {trimFigures} from './figure_atelier.js?v=1012';
 // 搪胶头像。把肤色渐变、眼睛反光和发束的颜色烘入顶点，无独立透明贴片。
-import {faceProfile} from './figure_profiles.js?v=994';
+import {faceProfile} from './figure_profiles.js?v=1012';
 export const collectible = !/[?&](figure803|figure812)\b/.test(globalThis.location?.search || '');
 const { sin, cos, PI, exp, sqrt, abs } = Math;
-export function portrait(T, head, L, skin, hair, cy, fw, add, oval, tube, tint, eyeBand = () => {}) {
+export function portrait(T, head, L, skin, hair, cy, fw, add, oval, tube, tint, eyeBand = () => {},lipBand = () => {}) {
   const ink = '#30212a',
     lip = '#963c36',
     black = '#231821',
     blush = new T.Color('#ff7d75');
-  const {radii,height,spacing,width}=faceProfile(L.face);
+  const profile=faceProfile(L.face),{spacing,width}=profile,height=profile.height+.02*(L.chin||0);
+  function radii(v){
+    const r=profile.radii(v),q=Math.max(0,-sin(v));
+    r[0]*=1+(.15*(L.jaw||0)-.046)*q*q;return r;
+  }
   fw=width;
   const isle=L.face==='isle';
   const role=['isle','worker','leader','dancer','gallery'].includes(L.jewel)?L.jewel:null;
   const artist=role==='gallery',worker=role==='worker',man=role&&!isle&&!artist;
   function nose(x,y){
-    if(!role)return 0;
+
     const tip=exp(-((x/(man?.024:.019))**2+((y+.077)/.017)**2));
     const bridge=exp(-((x/.016)**2+((y+.044)/.053)**2));
     const brow=exp(-(((abs(x)-.066)/.051)**2+((y-.022)/.018)**2));
@@ -29,8 +34,8 @@ export function portrait(T, head, L, skin, hair, cy, fw, add, oval, tube, tint, 
     xyz = [],
     rgb = [],
     idx = [],
-    N = role?64:36,
-    rows = role?36:24;
+    N = role?64:44,
+    rows = role?36:28;
   const warmth=new T.Color('#ffb47d'),flush=new T.Color('#ff7161'),noseTone=new T.Color('#cd7857');
   const color = new T.Color(), whiskers=new T.Color(hair);
   for (let i = 0; i <= rows; i++) {
@@ -52,7 +57,20 @@ export function portrait(T, head, L, skin, hair, cy, fw, add, oval, tube, tint, 
           const wings=exp(-(((abs(x)-.019)/.012)**2+((y+.081)/.019)**2));
           color.lerp(noseTone,wings*(man?.23:.094));
         }
-      }else color.lerp(blush, L.blush ? 0.74 * cheek : 0);
+      }else if(cos(u)>0){
+        const soft=exp(-(((abs(x)-.103)/.052)**2+((y+.075)/.034)**2));
+        color.lerp(blush,L.blush?.35*soft+.36*cheek:0);
+        color.lerp(noseTone,.17*exp(-((x/.019)**2+((y+.077)/.016)**2)));
+      }
+      if(trimFigures&&cos(u)>0){
+        const light=exp(-((x/.081)**2+((y+.036)/.106)**2));
+        const eyelid=exp(-(((abs(x)-.077)/.039)**2+((y-.008)/.024)**2));
+        const tip=exp(-((x/.016)**2+((y+.066)/.013)**2));
+        const shadow=exp(-((x/.016)**2+((y+.078)/.006)**2));
+        color.multiplyScalar(1+.087*light-.17*eyelid-.13*shadow);
+        color.r+=.068*tip;color.g+=.032*tip;
+        color.b+=.014*light;
+      }
       if(L.stubble&&z>-.035){
         const boundary=.145-.123*Math.pow(Math.min(1,Math.abs(x)/.19),3)+.011*Math.cos(27*x);
         const beard=T.MathUtils.smoothstep(-y-boundary,-.013,.015);
@@ -88,14 +106,15 @@ export function portrait(T, head, L, skin, hair, cy, fw, add, oval, tube, tint, 
     g.computeVertexNormals();
     add(g, c, head);
   };
-  if(role){
+  if(role&&!L.iris&&!L.eyeGap&&!L.eyeSize&&!L.eyeTilt&&!L.browY&&!L.smile){
     jewelFace(T,head,cy,front,add,oval,line,eyeBand,skin,role);
     return;
   }
   const eye = L.eyes,
     br = L.brows;
   for (const s of [-1, 1]) {
-    const x = s * 0.075 * spacing,
+    const factor=1+(L.eyeSize||0)*.188;
+    const x = s * (0.073 * spacing+.011*(L.eyeGap||0)),
       y = -0.024,
       z = front(x, y),
       yaw = s * 0.375;
@@ -121,29 +140,50 @@ export function portrait(T, head, L, skin, hair, cy, fw, add, oval, tube, tint, 
     } else {
       const big = ['round', 'big'].includes(eye),
         lash = eye === 'lash',
-        rx = eye==='calm'?.035:big ? 0.034 : lash ? 0.031 : 0.029,
-        ry = eye==='calm'?.019:big ? 0.037 : lash ? 0.033 : eye==='cat'?.026:.031;
-      const roll = eye==='calm'?.03*s:eye === 'cat' ? 0.18 * s : eye === 'droop' ? -0.27 * s : 0;
+        rx = factor*(eye==='calm'?.037:big ? 0.036 : lash ? 0.034 : 0.0325),
+        ry = factor*(eye==='calm'?.021:big ? 0.037 : lash ? 0.033 : eye==='cat'?.026:.0305);
+      const roll = (L.eyeTilt||0)*.26*s+(eye==='calm'?.03*s:eye === 'cat' ? 0.18 * s : eye === 'droop' ? -0.27 * s : 0);
       // 虹膜分层贴在弧形眼白上，外眼角和发梢一样收尖，避开突出的球状眼球。
       const shape = new T.BufferGeometry(), pos=[], rgb=[], faces=[];
-      const bands=[[.0,'#261627'],[.50,'#231729'],[.55,'#4d2630'],[.79,'#83452a'],[.87,'#37212d'],[.92,'#30202b'],[.94,'#fff0da'],[1,'#fffaf4']];
-      const rimTone=new T.Color(eye==='calm'?'#ce755e':'#f49b4c');
+      const bands=trimFigures?[[0,'#1f1726'],[.43,'#271727'],[.465,'#4d2630'],[.73,'#83452a'],[.792,'#37212d'],[.831,'#30202b'],[.862,'#efded9'],[1,'#fffcf7']]:[[.0,'#261627'],[.54,'#231729'],[.55,'#4d2630'],[.79,'#83452a'],[.87,'#37212d'],[.92,'#30202b'],[.94,'#fff0da'],[1,'#fffaf4']];
+      const rimTone=new T.Color(L.iris||(eye==='calm'?'#cf6746':'#c97132'));
+      const light=rimTone.clone().lerp(new T.Color('#fff1ba'),.24);
       for (let row=0;row<bands.length;row++){
         const [r,hex]=bands[row];
         for(let j=0;j<24;j++){
           const a=j*PI/12, u=cos(a)*r, v=sin(a)*r;
           const px=x+u*rx*1.14, py=y+v*ry+roll*u*.028+0.004*u*s;
           const cl=new T.Color(hex);
-          if(row===2||row===3)cl.lerp(rimTone,Math.max(0,-v)*.82);
+          if(row===2||row===3){
+             cl.copy(rimTone).multiplyScalar((row===2?.24:.58)+.3*Math.cos(a*13.)**2*.44);
+             cl.lerp(new T.Color('#28192b'),Math.max(0,v)*.89);
+             cl.lerp(light,Math.max(0,-v)*.88);
+           }
+           if(row===4)cl.lerp(rimTone,.22);
+           if(trimFigures){
+             if(row===2||row===3){
+               const fiber=Math.pow(cos(a*9),2);
+               cl.lerp(rimTone,.33+.23*fiber).multiplyScalar(.89-.62*v+.28*fiber);
+             }
+             if(row===3&&v<0)cl.lerp(light,-v*.44);
+             if(row>=6)cl.lerp(new T.Color('#bd9ca0'),Math.max(0,v)*.76);
+           }
           pos.push(px,cy+py,front(px,py)+.005+.007*(1-r*r));rgb.push(cl.r,cl.g,cl.b);
           if(row){const k=row*24+j,b=row*24+(j+1)%24;faces.push(k-24,k,b,b,b-24,k-24)}
         }
       }
       shape.setAttribute('position',new T.Float32BufferAttribute(pos,3));shape.setAttribute('color',new T.Float32BufferAttribute(rgb,3));shape.setIndex(faces);shape.computeVertexNormals();add(shape,ink,head);
-      for(const [u,h,r] of [[-.012,.014,.008],[.012,-.012,.0035],[.002,.02,.003]]){
+      for(const [u,h,r] of (trimFigures?[[ -.011,.013,.0095],[.012,-.01,.0038],[.002,.019,.0031]]:[[-.012,.014,.008],[.012,-.012,.0035],[.002,.02,.003]])){
         oval(head,'#fffef5',x+u,cy+y+h*.81,front(x+u,y+h*.81)+.013,r*.83,r*.79,.003,0,yaw);
       }
+      if(trimFigures){
+        const e=rx*.23;
+        line(light,[-.46,-.24,.08,.35].map(k=>[x+rx*k,y-ry*(.66-.7*k*k)+roll*k*.024,.011]),.00175);
+        if(eye!=='calm')line(ink,[[x+s*rx*.87,y+ry*.61,.01],[x+s*(rx+e),y+ry*.86,.008],[x+s*(rx+1.27*e),y+ry*1.04,.004]],.0024);
+      }
       line(ink,[-1,-.82,-.52,0,.5,.86,1.19].map(t=>[x+rx*t*s*1.12,y+ry*sqrt(Math.max(0,1-.91*t*t))+.004*t+roll*t*s*.026+(t>1?.016:0),.005]),lash?.006:.0045);
+      line(tint(ink,1.3),[.36,.62,.8,.92,1.02].map(t=>[x+rx*t*s*1.12,y-ry*sqrt(Math.max(0,1-.95*t*t))+.004*t+roll*t*s*.026,.005]),.002);
+      line(ink,[[x+s*rx*.84,y+ry*.72+roll*.018*s,.006],[x+s*rx*1.08,y+ry*.65+roll*.023*s,.006],[x+s*rx*1.34,y+ry*.78+roll*.027*s,.002]],.0031);
       if (lash || eye === 'cat') {
         line(ink, curve(y + 0.014, rx + 0.006, 0.013, 0.004, 0.006), 0.0047);
         line(
@@ -163,7 +203,7 @@ export function portrait(T, head, L, skin, hair, cy, fw, add, oval, tube, tint, 
       line(
         tone,
         curve(
-          0.032,
+          0.035+(L.browY||0)*.012,
           br === 'short' ? 0.027 : 0.035,
           br === 'arch' ? 0.012 : 0.007,
           br === 'sharp' ? 0.012 : br === 'worried' ? -0.011 : -0.003,
@@ -192,6 +232,7 @@ export function portrait(T, head, L, skin, hair, cy, fw, add, oval, tube, tint, 
     0.009,
     0.007,
   );
+  lipBand(true);
   const m = L.mouth;
   if (['grin', 'tongue', 'o'].includes(m)) {
     const z = front(0, -0.096);
@@ -203,11 +244,13 @@ export function portrait(T, head, L, skin, hair, cy, fw, add, oval, tube, tint, 
       lip,
       [-1, -0.5, 0, 0.5, 1].map((t) => [
         t * 0.036,
-        -0.097 + (m === 'flat' ? 0 : m === 'cat' ? -sin(PI * abs(t)) * 0.009 : 0.013 * t * t),
+        -0.097 + ((L.smile||0)*.021*t*t+(m === 'flat' ? 0 : m === 'cat' ? -sin(PI * abs(t)) * 0.009 : 0.011 * t * t)),
       ]),
-      0.0042,
+      0.0037,
     );
+    line(tint(skin,1.15),[[-.015,-.106,.003],[0,-.108,.004],[.014,-.106,.003]],.0021);
   }
+  lipBand(false);
 }
 
 function jewelFace(T,head,cy,front,add,oval,line,eyeBand,skin,role){

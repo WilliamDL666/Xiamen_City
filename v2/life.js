@@ -10,10 +10,10 @@
 //   模型：Tripo 家具（furn_*.glb，生图建模导入到 assets/bld/）到了把文件名加进 GLB_READY；没到之前按 size 画简单占位（每类一个样子）。
 // 收：onStow(id) 收回「已买」。存档 xm.life：每件 {uid, id, placed, home, c, r, rot, w, d, x, z, y, yaw}；开局等格子准备好再摆回去。
 // 我的店：biz(id)、onBizBuy / onBizUpgrade / onBizHire（数值见下面「我的店」一节）。
-// 对外：ctx.life = {owned, onBuy, onPlace, onStow, biz, onBizBuy, onBizUpgrade, onBizHire, state, items}；变了发 ctx.emit('life')。
+// 对外：ctx.life = {owned, onBuy, deliver, onPlace, onStow, biz, onBizBuy, onBizUpgrade, onBizHire, state, items}；变了发 ctx.emit('life')。
 export async function makeLife(ctx) {
   const {THREE, scene} = ctx, PI = Math.PI;
-  const DATA = await fetch('./data/content/shop_items.json?v=994').then(r => r.json()).catch(() => null);
+  const DATA = await fetch('./data/content/shop_items.json?v=1012').then(r => r.json()).catch(() => null);
   if (!DATA) return null;
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
   const emit = () => {try {ctx.emit && ctx.emit('life');} catch (e) {}};
@@ -114,16 +114,16 @@ export async function makeLife(ctx) {
   }
 
   // ---- 买 ----
-  function onBuy(item) {
+  function onBuy(item, fulfilled=false) {
     const o = ALL[item.id] || item, qty = Math.max(1, item.qty | 0 || 1), cost = (o.p || 0) * qty;
-    if(o.kind==='car'){
+    if(!fulfilled && o.kind==='car'){
       const reason=ctx.carmodUI?.can(ctx.garage?.G.cur,o.id);
       if(reason)return reason+'，请先在车库换车';
     }
-    const W = ctx.wallet; if (!W || !W.spend(cost, `网购 · ${o.n}${qty > 1 ? ' × ' + qty : ''}`)) return `钱不够：${o.n} 要 ¥${cost}，手里只有 ¥${W ? W.money : 0}`;
-    if (o.kind === 'sea') {const SE = ctx.sea; if (!SE) {W.add(cost); return '码头还没准备好，钱退回了';} SE.addVoucher(o.id, qty); emit();
+    const W = ctx.wallet; if (!fulfilled && (!W || !W.spend(cost, `网购 · ${o.n}${qty > 1 ? ' × ' + qty : ''}`))) return `钱不够：${o.n} 要 ¥${cost}，手里只有 ¥${W ? W.money : 0}`;
+    if (o.kind === 'sea') {const SE = ctx.sea; if (!SE) {if(!fulfilled)W.add(cost); return '码头还没准备好，钱退回了';} SE.addVoucher(o.id, qty); emit();
       toast('海上体验券到手', `${o.n}${qty > 1 ? ' × ' + qty : ''} · 去海上世界游艇码头栈桥口按 F 用券`); return true;}
-    if (o.kind === 'car') {const CM = ctx.carmodUI; if (!CM) {W.add(cost); return '车库还没准备好，钱退回了';} CM.addPart(o.id, qty); emit();
+    if (o.kind === 'car') {const CM = ctx.carmodUI; if (!CM) {if(!fulfilled)W.add(cost); return '车库还没准备好，钱退回了';} CM.addPart(o.id, qty); emit();
       toast('改装件送到车库了', `${o.n}${qty > 1 ? ' × ' + qty : ''} · 按 C 打开车库，在最下面「改装件」装上`); return true;}
     if (isHomeThing(o)) {const where = [];
       for (let k = 0; k < qty; k++) {const u = {uid: S.uid++, id: o.id, placed: false}; S.own.push(u); if (o.to === 'home') {const at = autoPlace(u); if (at) where.push(at);}}
@@ -131,7 +131,8 @@ export async function makeLife(ctx) {
       if (o.to === 'home') toast('送到家了', where.length ? `${o.n} 摆在${where[0]}，「家居」里可以挪` : `${o.n} · 家里没地方了，在「家居」里摆`);
       else toast('家具送到了', `${o.n} · 打开「家居」App 点「摆放」`);
       return true;}
-    // 快递：30～60 分钟（游戏时间）到，进背包
+    if(fulfilled){ctx.game.addItem(o.id,qty);emit();return true;}
+    // 旧版入口仍兼容在途订单
     S.ship.push({id: o.id, n: o.n, d: o.d || '', qty, due: clock() + 30 + Math.floor(Math.random() * 31)}); save(); emit();
     return true;
   }
@@ -197,7 +198,7 @@ export async function makeLife(ctx) {
     st.staff.push(k); save(); emit(); toast(`雇了${p.n}`, `${p.effect} · 日薪 ¥${p.wage}（每天结账时扣）`); return true;}
   const BIZ_NAME = {milktea: '奶茶店', bbq: '烤串摊', noodle: '沙茶面店', cart: '四果汤小摊'};
   // 小摊位盘下后在中山路真的摆一辆（my_cart.js），没盘下就不载入
-  let cartOn = false; function cart3D() {if (cartOn || !S.biz.cart) return; cartOn = true; import('./my_cart.js?v=994').then(m => m.makeMyCart(ctx)).catch(e => console.error('小摊位', e));}
+  let cartOn = false; function cart3D() {if (cartOn || !S.biz.cart) return; cartOn = true; import('./my_cart.js?v=1012').then(m => m.makeMyCart(ctx)).catch(e => console.error('小摊位', e));}
   // 每天 0 点结账
   function settle() {const d = day(); let tot = 0; const lines = [];
     for (const id in S.biz) {const st = S.biz[id], b = BZ[id]; if (st.last == null) st.last = d; let n = 0;
@@ -217,5 +218,5 @@ export async function makeLife(ctx) {
       if (e.key === 'Enter' && /^xl-bname-/.test(t.id)) {const b = ph.querySelector(`[data-xl="bname:${t.id.slice(9)}"]`); if (b) b.click();}});
     ph.addEventListener('keyup', e => {if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) e.stopPropagation();});})();
   const owned = () => S.own.map(u => ({id: u.id, placed: !!u.placed, home: u.home || null}));
-  return ctx.life = Object.assign(ctx.life || {}, {owned, onBuy, onPlace, onStow, biz, onBizBuy, onBizUpgrade, onBizHire, onBizRename, settle, items: () => ALL, state: () => JSON.parse(JSON.stringify(S))});
+  return ctx.life = Object.assign(ctx.life || {}, {owned, onBuy, deliver:(id,qty)=>!!ALL[id]&&onBuy({...ALL[id],qty},true), onPlace, onStow, biz, onBizBuy, onBizUpgrade, onBizHire, onBizRename, settle, items: () => ALL, state: () => JSON.parse(JSON.stringify(S))});
 }

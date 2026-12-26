@@ -1,6 +1,8 @@
 // 远航路新航站楼，参照 docs/外包/邮轮中心实景/13～17。
 // 端厅和出发大厅共用原来的 s、t 轴。建筑静态细节与文字各一批，地面反光不重画全城。
-import {fitout} from './arcade_kit.js?v=994';
+import {seaGates} from './finish_ocean.js?v=1012';
+import {crafted} from './finish_carve.js?v=1012';
+import {fitout} from './arcade_kit.js?v=1012';
 
 export function finishTerminal(ctx,term,{scene,booths,xray,gates,BS,LED_S,gateT0,gateT1,shops,busy,blk,stand,face}){
   const T=ctx.THREE,{toW,tR,smid,s0,s1,g}=term;
@@ -236,7 +238,9 @@ export function finishTerminal(ctx,term,{scene,booths,xray,gates,BS,LED_S,gateT0
       blk(s+a*3.415-1.072,s+a*3.415+1.072,t-2.516,t-1.393);
       shadow(s+a*3.415,t-1.94,2,.995);
       if(a>0)staff(s+3.26,t-2.798,11,0,1);
+      if(crafted&&j===0)continue;
       if(j===2){
+        if(crafted)continue;
         K.pastry(s+a*3.737,1.114,t-1.974);
         K.latte(s+a*3.177,1.114,t-1.974);
       }else{
@@ -258,8 +262,7 @@ export function finishTerminal(ctx,term,{scene,booths,xray,gates,BS,LED_S,gateT0
     const where=['便利店','厦门伴手礼','简餐 · 饮品'][j];
     term.IA.push({s:s+3.11,t:t-.877,r:1.63,label:()=>['买'+n,where+' · ¥'+p+' · 体力 +'+st],
       act:()=>{
-        const r=ctx.game?.consume?.({n,p,st,kind:'food',id:'terminal_snack_'+j,where});
-        ctx.toast?.(r?.ok?'买了'+n:r?.msg||'暂时无法购买',where);
+        ctx.tablePlay.eat({n,p,st,kind:'food',id:'terminal_snack_'+j,where});
       }});
   }
   // 北侧咖啡吧与南侧免税店，原收银和交互落点不动。
@@ -286,5 +289,6 @@ export function finishTerminal(ctx,term,{scene,booths,xray,gates,BS,LED_S,gateT0
     }
   }
   K.flush();
+  seaGates(root,m,shops,at);
   return {stairs};
 }

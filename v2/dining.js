@@ -1,5 +1,6 @@
+import {cartOrder,cartTable} from './cart_table.js?v=1012';
 // 同一道菜保留商场的价格、体力、任务编号和冷却。最后一口才走原结算。
-import {setTable} from './dining_table.js?v=994';
+import {setTable} from './dining_table.js?v=1012';
 export const diningOn=!new URLSearchParams(location.search).has('olddining');
 export function dinnerType(menu,it,kind){
   const n=it.n;
@@ -63,7 +64,8 @@ footer{bottom:12px;gap:6px}.actions{padding:6px 9px 9px;gap:8px}.head{min-width:
 `;
 export function dine(ctx,shop,menu,it,pay,{prepaid=false,cancel}={}){
   if(ctx.cutscene||!diningOn)return false;
-  const type=dinnerType(menu,it,shop.kind),recipe=steps(type,it.n),table=setTable(ctx.THREE,type,it.n);
+  const cart=cartOrder(it),type=cart?'cart':dinnerType(menu,it,shop.kind);
+  const recipe=cart?.steps||steps(type,it.n),table=cart?cartTable(ctx.THREE,cart):setTable(ctx.THREE,type,it.n);
   const host=document.createElement('section');host.id='xmDinner';
   host.setAttribute('aria-label','桌边用餐');host.setAttribute('role','dialog');
   const root=host.attachShadow({mode:'open'}),abort=new AbortController();
@@ -81,7 +83,12 @@ export function dine(ctx,shop,menu,it,pay,{prepaid=false,cancel}={}){
   hide.textContent='body > :not(#app):not(#xmDinner):not(style):not(script){visibility:hidden!important}#app> :not(canvas){visibility:hidden!important}#app canvas{filter:none!important}';
   document.body.append(host);document.head.append(hide);document.exitPointerLock?.();
   $('.ticket span').textContent=shop.name;$('.ticket b').textContent=it.n;
-  $('.ticket strong').textContent=prepaid?'已付':'¥'+it.p;
+  $('.ticket strong').textContent=prepaid?'已付':cart?.coupon?'凭券免费':'¥'+it.p;
+  if(cart){
+    const skip=document.createElement('button');skip.className='cartSkip';skip.type='button';skip.textContent='直接享用';skip.title='跳过制作，立即结算';
+    skip.onclick=()=>{if(!m.closed&&!m.done){m.move=null;m.index=recipe.length;finish();table.tick(m);}};
+    $('.tools').prepend(skip);$('.guest').hidden=true;
+  }
   const m={type,index:0,time:0,start:0,flash:-2,base:menu==='hotpot2'?1:0,sauce:0,side:0,heat:0,flavor:0,
     pos:['grill','pot'].includes(type)?'left':'center',done:false,next:recipe[0],move:null};
   const friends=ctx.streetPeople?.tablemates?.()||[];
@@ -101,13 +108,14 @@ export function dine(ctx,shop,menu,it,pay,{prepaid=false,cancel}={}){
     if(!m.settled)cancel?.()
   }
   function finish(){
-    if(m.done)return;
+    if(m.done||m.closed)return;
     m.done=true;
+    if(cart)$('.cartSkip').hidden=true;
     const result=pay();
     m.settled=!!result?.ok;
     $('footer').hidden=true;$('.summary').hidden=false;
     $('.summary b').textContent=!m.settled?'未结账':m.over?'火候略过':m.guest?'分享美味':'好味道！';
-    $('.summary strong').textContent=m.settled?(prepaid?'已取餐':'消费 ¥'+it.p)+'　体力 +'+(result.gain||0):result?.msg||'余额不足';
+    $('.summary strong').textContent=m.settled?(prepaid?'已取餐':cart?.coupon?'已核销一张冰淇淋券':'消费 ¥'+it.p)+'　体力 +'+(result.gain||0):result?.msg||'余额不足';
     $('.summary span').textContent=m.settled?(m.guest?guest.name+' 和你分着吃完了这份':'享用了 ')+it.n:'这份餐点没有扣款。';
     $('.summary button').textContent=m.settled?'吃好了':'返回';
     $('.summary button').onclick=close;$('.guest').hidden=true;
@@ -120,7 +128,7 @@ export function dine(ctx,shop,menu,it,pay,{prepaid=false,cancel}={}){
     $('.count').textContent='第 '+(m.index+1)+' / '+recipe.length+' 步';
     $('.tracks').innerHTML=recipe.map((_,i)=>'<i class="'+(i<m.index?'on':i===m.index?'now':'')+'"></i>').join('');
     $('.head b').textContent=s.title;
-    $('.hint').textContent=s.opts?'点选口味或按数字键':s.wait?'指针进入绿色时操作，掌握最佳火候':s.anim==='carry'?'拖动金圈里的食物，或按空格夹取':'点金圈或按空格操作';
+    $('.hint').textContent=cart?(m.index<3?'点金圈或按空格制作，最后一口结账':'点金圈或按空格品尝，剩 '+(6-m.index)+' 口'):s.opts?'点选口味或按数字键':s.wait?'指针进入绿色时操作，掌握最佳火候':s.anim==='carry'?'拖动金圈里的食物，或按空格夹取':'点金圈或按空格操作';
     $('.heat').hidden=!s.wait;
     const opts=s.key==='side'?(m.base?['左侧清汤','右侧清汤']:['红油锅','清汤锅']):s.opts;
     $('.act').replaceChildren();
@@ -147,7 +155,7 @@ export function dine(ctx,shop,menu,it,pay,{prepaid=false,cancel}={}){
     dt=Math.max(0,Math.min(dt,.1));m.time+=dt;
     if(m.move){
       const a=m.move;
-      m.travel=Math.min(1,m.travel+dt/(['stir','pour'].includes(a.anim)?1.1:.62));
+      m.travel=Math.min(1,m.travel+dt/(cart?(a.anim==='taste'?.59:.98):['stir','pour'].includes(a.anim)?1.1:.62));
       if(m.travel>=1){
         m.pos=a.to;
         if(a.anim==='turn')m.flipped=true;

@@ -1,6 +1,7 @@
 // 五缘湾帆船港。船首朝本地 +z；浮桥在右舷。舱底、后甲板和跳板共面，标高 2 米。
-import {fitout} from './arcade_kit.js?v=994';
-import {kitchen} from './retail_food.js?v=994';
+import {yachtCabin} from './finish_ocean.js?v=1012';
+import {fitout} from './arcade_kit.js?v=1012';
+import {kitchen} from './retail_food.js?v=1012';
 
 const ivory='#fff9ed',trim='#c2d6df',chrome='#e8f5ff',ink='#193448',blue='#14516a',
   bronze='#c99252',oak='#b37544',walnut='#673621',canvas='#f9e7cf',lagoon='#1b989f';
@@ -292,7 +293,8 @@ export function fittings(T,map,moving=false){
   const curtain=kitchen(T);
   for(let i=0;i<22;i++)curtain.box(2.047,2.739,.617+i*.175,.041,1.512,.178,i%2?canvas:'#c59f79');
   for(let i=0;i<16;i++)curtain.box(-.5+.167*i,2.888,4.303,.171,1.36,.044,i%2?canvas:'#c59f79');
-  return {detail:k.flush().children,glass,lamps:lamp.mesh(true),deck:wood.mesh(),curtain:curtain.mesh(true)};
+  const close=yachtCabin();
+  return {detail:[...k.flush().children,...(moving?close:[])],close,glass,lamps:lamp.mesh(true),deck:wood.mesh(),curtain:curtain.mesh(true)};
 }
 
 // 矩形分离轴检测，船体彼此留出护舷空间。只在相连的主港浮桥停船。
@@ -336,6 +338,7 @@ export function marina(ctx,group,north,segs,onPier,map){
   }
   for(let i=0;i<3;i++)batch(hull(T,i),boats.filter(q=>q.style===i));
   for(const m of detail.detail)batch(m,boats,63);
+  for(const m of detail.close)batch(m,boats,23);
   batch(detail.glass,boats,186);batch(detail.deck,boats,92);
   batch(detail.curtain,boats,62,q=>q.closed);
   const lamps=batch(detail.lamps,boats,87);
@@ -389,7 +392,8 @@ export function marina(ctx,group,north,segs,onPier,map){
     const point=locate(p.x,p.z);if(!point)return;
     const {x,z,q}=point;
     const serve=(n,price,st,mins,cd,id)=>{
-      const r=ctx.game.consume({n,p:price,where:'五缘湾游艇',st,mins,cd,id,kind:id?'food':'rest'});
+      if(id)return ctx.tablePlay.eat({n,p:price,where:'五缘湾游艇',st,mins,cd,id});
+      const r=ctx.game.consume({n,p:price,where:'五缘湾游艇',st,mins,cd,kind:'rest'});
       ctx.toast?.(n,r.ok?'经过 '+mins+' 分钟，体力 +'+r.gain:r.msg);
     };
     if(z>1&&x<-.64){
@@ -401,8 +405,8 @@ export function marina(ctx,group,north,segs,onPier,map){
       ['小憩 45 分钟',()=>serve('海景小憩',0,25,45,60)],
       [q.closed?'打开遮阳帘':'合上遮阳帘',()=>{q.closed=!q.closed;lastX=Infinity;}]])};
     if(z<-.37&&z> -5.48)return {label:'海景吧台 · 点餐',f:()=>ctx.atlas.menu('海景吧台','享用一份港湾下午茶。',[
-      ['冰柠红茶 · 体力 +8   ¥12',()=>serve('冰柠红茶',12,8,8,15,'wy_tea')],
-      ['鲜果拼盘 · 体力 +16   ¥24',()=>serve('鲜果拼盘',24,16,15,20,'wy_fruit')]])};
+      ['冰柠红茶 · 体力 +8   ¥12',()=>serve('冰柠红茶',12,8,8,15,'wy_tea'),{n:'冰柠红茶'}],
+      ['鲜果拼盘 · 体力 +16   ¥24',()=>serve('鲜果拼盘',24,16,15,20,'wy_fruit'),{n:'鲜果拼盘'}]])};
     if(z< -6.05&&x> -1.67)return {label:'后甲板 · 吹海风',f:()=>{p.yaw=q.yaw+Math.PI;p.pitch=.035;serve('甲板看海',0,5,10,20);}};
   }
   ctx.surfaces.push((x,z)=>locate(x,z)?2:null);

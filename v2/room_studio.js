@@ -1,7 +1,9 @@
+import {crafted} from './finish_carve.js?v=1012';
+import {sleepTrim,sofaTrim} from './finish_home.js?v=1012';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { coast } from './residence_finish.js?v=994';
+import { coast } from './residence_finish.js?v=1012';
 export const renewed = !new URLSearchParams(location.search).has('oldrooms');
 const gold = '#d7a76b',
   light = '#ffe0a1',
@@ -125,7 +127,8 @@ export function bedroom(
   b(0, 0.69, 0.106, width, 1.29, 0.16, head, 0.055);
   b(0, 1.329, 0.115, width, 0.025, 0.145, gold);
   for (let i = 0; i < 8; i++) b(((i - 3.5) * w) / 8, 0.865, 0.17, w / 8 - 0.009, 0.84, 0.135, head, 0.055);
-  for (const s of w < 1.3 ? [0] : [-1, 1]) {
+  if (crafted) sleepTrim(root,w,l,h,head,sheet,turn);
+  else for (const s of w < 1.3 ? [0] : [-1, 1]) {
     const px = s * w * 0.241,
       pw = s ? w * 0.48 : w * 0.74;
     b(px, h + 0.24, 0.33, pw, 0.5, 0.22, cream, 0.108, 0, -0.26, 0.032 * s);
@@ -163,7 +166,8 @@ export function bedroom(
   return finish();
 }
 export function lounge(parent, x, y, z, ry, w, d, c, pil) {
-  const { box: b, finish } = studio(parent, x, y, z, ry);
+  const { box: b, root, finish } = studio(parent, x, y, z, ry);
+  if(crafted) sofaTrim(root,w,d,c,pil);
   b(0, 0.11, d / 2, w - 0.17, 0.15, d - 0.11, oak, 0.049);
   b(0, 0.213, d / 2, w, 0.18, d, c, 0.077);
   b(0, 0.52, 0.12, w, 0.63, 0.225, c, 0.11);
@@ -176,7 +180,7 @@ export function lounge(parent, x, y, z, ry, w, d, c, pil) {
   }
   for (let s of [-1, 1]) {
     b(s * (w / 2 - 0.081), 0.422, d / 2, 0.17, 0.46, d, c, 0.08);
-    if (w > 1 || s === 1)
+    if (!crafted && (w > 1 || s === 1))
       b(s * (w / 2 - 0.347), 0.63, 0.461, 0.387, 0.385, 0.159, pil[s > 0 ? 0 : 1], 0.077, 0, -0.27, -s * 0.24);
   }
   return finish();

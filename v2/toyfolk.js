@@ -1,12 +1,12 @@
 // 与捏脸共用骨骼和服装。站姿、坐姿分别烘焙，远景沿用相同关节和轮廓。
-import {compactFigure} from './street_twin.js?v=994';
+import {compactFigure} from './street_twin.js?v=1012';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=994';
-import {makeLooks} from './looks.js?v=994';
+import {makeToy} from './toy.js?v=1012';
+import {makeLooks} from './looks.js?v=1012';
 
-import {bounce} from './arcade_kit.js?v=994';
-import {walkAttributes} from './street_walk.js?v=994';
-import {currentCrowd, visitor, strideMaterial, advanceStride} from './shop_walk.js?v=994';
+import {bounce} from './arcade_kit.js?v=1012';
+import {walkAttributes} from './street_walk.js?v=1012';
+import {currentCrowd, visitor, strideMaterial, advanceStride} from './shop_walk.js?v=1012';
 let CACHE = null;
 export function makeFolk(THREE) {
   if (CACHE) return CACHE;
@@ -16,12 +16,15 @@ export function makeFolk(THREE) {
   const library=PAL.map((o,i)=>T.chibi(visitor(o,i)));
   // 旧场景会把静态人物与座椅合并。动画专属的属性只挂在行走几何上。
   const strides=new WeakMap();
-  function bakeOne(i,seated,lod=0){
+  function bakeOne(i,seated,lod=0,tweak=null){
     const ch=library[i],m=ch.userData.inner;
     if(!m.isSkinnedMesh)return mergeGeometries(T.bake(T.chibi({...PAL[i],sit:seated})));
-    ch.userData.pose(seated?'sit':'idle',0);ch.updateMatrixWorld(true);
-    const g=compactFigure(THREE,m,true,lod);
+    ch.userData.pose(seated?'sit':'idle',0);
     const s=seated?1:PAL[i].age==='kid'?.72:PAL[i].age==='elder'?.96:1;
+    if(tweak)tweak(ch.userData.rig,s);
+    ch.updateMatrixWorld(true);
+    const g=compactFigure(THREE,m,true,lod);
+    if(tweak)ch.userData.pose(seated?'sit':'idle',0);
     g.scale(s,s,s);
     if (!seated&&currentCrowd) strides.set(g,g.attributes.aPart);
     g.deleteAttribute('aPart');g.computeBoundingSphere();return g;
@@ -128,5 +131,5 @@ export function makeFolk(THREE) {
       const bs = im.boundingSphere; if (bs) {const d = V.distanceTo(bs.center); if (d > bs.radius - 1) bs.radius = d + 1.5;}};
     return {ims: ims.filter(Boolean), set, motionAt:i=>motion[i]};
   }
-  return CACHE = {crowd, stand, sit, mat, PAL};
+  return CACHE = {crowd, stand, sit, mat, PAL, custom:(i,seated,fn)=>bakeOne(i,seated,0,fn)};
 }

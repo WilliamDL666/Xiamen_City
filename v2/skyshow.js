@@ -1,5 +1,5 @@
-import {colors,makeStreamers,petals,petalStyles} from './sky_petals.js?v=994';
-import {audioOut} from './sound_desk.js?v=994';
+import {colors,makeStreamers,petals,petalStyles} from './sky_petals.js?v=1012';
+import {audioOut} from './sound_desk.js?v=1012';
 // v2/skyshow.js · 夜空表演：烟花 + 无人机灯光秀
 // -----------------------------------------------------------------------------
 // 用法（游戏里由「玩法设计」接排期）：
@@ -20,8 +20,8 @@ import {audioOut} from './sound_desk.js?v=994';
 // 性能：烟花全部粒子放在一个 THREE.Points（同屏上限 6000），动画在顶点着色器里算；
 //   无人机 1000 架也是一个 THREE.Points，每帧只改 position（1000 个点）。
 // 只依赖 three（由调用方传入）和本模块旁边的 skyshow_shapes.js（无人机图案点阵）。
-import {SHAPES, sampleShape} from './skyshow_shapes.js?v=994';
-import {animalPose} from './skyshow_animals.js?v=994';
+import {SHAPES, sampleShape} from './skyshow_shapes.js?v=1012';
+import {animalPose} from './skyshow_animals.js?v=1012';
 
 const MAX_PARTICLES = 6000;
 const MAX_DRONES = 1600;   // 玩法设计 12-05：1000 → 1600（光点缩小以后亮度靠数量撑，「厦」这种笔画多的字也要点够）
@@ -111,7 +111,7 @@ void main() {
   vTw = aTwinkle * (0.45 + 0.55 * sin(age * 46.0 + aTwinkle * 9.0));
   float m = 1.0 + aParam.w * 1.65;
   float px = aParam.z * uPixelRatio * (700.0 / max(1.0, -mv.z));
-  gl_PointSize = clamp(px * m, 1.0, 220.0);
+  gl_PointSize = clamp(px * m * 1.24, 1.24, 220.0);
   vTrail = aParam.w;
   vec3 tangent=aVel*e;
   tangent.y+=uGravity*aPhys.y*age*(.5+.5*e);
@@ -157,7 +157,7 @@ void main() {
   float tw = 0.78 + 0.22 * sin(uTime * 2.1 + aPhase * 6.2832);
   vColor = aColor * uLight * aAlpha * tw;
   float vary = 0.9 + 0.2 * fract(aPhase * 7.3);
-  gl_PointSize = clamp(uSize * vary * uPixelRatio * (680.0 / max(1.0, -mv.z)), 1.4, 9.0);   // 字形沿用小光点，动物轮廓适度加亮，保留点与点之间的间隙
+  gl_PointSize = clamp(uSize * vary * uPixelRatio * (870.0 / max(1.0, -mv.z)), 1.8, 10.0);   // 字形沿用小光点，动物轮廓适度加亮，保留点与点之间的间隙
 }`;
 
 const DR_FS = `
@@ -167,7 +167,7 @@ void main() {
   float d2 = dot(c, c) * 4.0;
   float halo = exp(-d2 * 3.0);
   float core = exp(-d2 * 18.0);
-  gl_FragColor = vec4(vColor * (halo * 0.3 + core * 1.6), 1.0);   // 光晕调弱（原 0.65 / 1.35），邻居不糊成一片
+  gl_FragColor = vec4(vColor * (halo * 0.44 + core * 1.86), 1.0);   // 光晕调弱（原 0.65 / 1.35），邻居不糊成一片
 }`;
 // 海面反光贴片：炸开时在海面上亮一下
 const GLOW_VS = `

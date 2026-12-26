@@ -1,6 +1,6 @@
 // 直接复用当前地块的湖泊多边形，保留湖心岛、亲水平台和穿湖桥面。
 // 山地水面来自 ridge.js 修正过的分块数据，城区另有未加载分块时的岸线后备。
-import {swanLake,lilyPond} from './wuyuan_wetland_data.js?v=994';
+import {swanLake,lilyPond} from './wuyuan_wetland_data.js?v=1012';
 export function inlandSurface(ctx,shore=ctx.shore,index){
   if(new URLSearchParams(location.search).has('oldswim'))return ()=>null;
   const size=ctx.W.chunk,cache=new WeakMap();

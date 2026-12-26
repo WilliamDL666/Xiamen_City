@@ -1,8 +1,8 @@
-import {newKit,playerLook,kitDetails} from './football_kit.js?v=994';
-import {makeAvatarParts} from './avatar_parts.js?v=994';
-import {figureMaterial} from './street_twin.js?v=994';
+import {newKit,playerLook,kitDetails} from './football_kit.js?v=1012';
+import {makeAvatarParts} from './avatar_parts.js?v=1012';
+import {figureMaterial} from './street_twin.js?v=1012';
 
-import {courtMotion,setBase} from './court_motion.js?v=994';
+import {courtMotion,setBase} from './court_motion.js?v=1012';
 
 const {PI,abs,sin,cos,min,max,hypot}=Math;
 // 简化远景时只合并同一骨骼、相近颜色的顶点。保留完整的双骨权重和原法线。

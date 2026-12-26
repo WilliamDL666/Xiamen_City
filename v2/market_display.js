@@ -1,8 +1,9 @@
 // 开禾路、营平路、古营路的路边摊。摊头均朝街，矩阵只旋转、不镜像。
 import * as T from 'three';
-import {masonry} from './coast_batch.js?v=994';
-import {prints} from './local_prints.js?v=994';
-import {stock} from './market_stock.js?v=994';
+import {marketBoards} from './finish_bazaar.js?v=1012';
+import {masonry} from './coast_batch.js?v=1012';
+import {prints} from './local_prints.js?v=1012';
+import {stock} from './market_stock.js?v=1012';
 
 const white='#fff1d8',iron='#364654',al='#c0c8bf',wood='#b46b3a';
 const plan={
@@ -155,6 +156,7 @@ export function marketDisplay(ctx,slots,streets,open){
     groups.push({im,pos,k,action,max:range*range});
   }
   for(const k of Object.keys(plan)){
+    marketBoards(T,root,groups,layout,k,plan[k]);
     kit(k,'摊架',538,0,-1,q=>stall(q,k));
     kit(k,'帆布',223,-1,-1,q=>tarps(q,k));
     for(let v=0;v<2;v++){

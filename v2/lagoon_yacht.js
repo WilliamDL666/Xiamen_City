@@ -1,6 +1,7 @@
-import {makeReef} from './lagoon_reef.js?v=994';
+import {makeReef} from './lagoon_reef.js?v=1012';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 // 双层游艇，局部坐标以水线为原点，+Z 指向船首。所有静态构件按材质合批。
+import {lagoonCabin} from './finish_ocean.js?v=1012';
 export function makeLagoonYacht(T, night) {
   const modern=!new URLSearchParams(globalThis.location?.search).has('oldbeach917');
   const root=new T.Group();root.name='Lagoon 17';
@@ -471,5 +472,6 @@ export function makeLagoonYacht(T, night) {
     for(const batch of [body,tail,eyes])batch.instanceMatrix.needsUpdate=true;
   }
   reef.visible=false;
+  lagoonCabin(root);
   return {root,life,reef,stat,deck:1.05,floor:-1.65,helm:{x:.87,z:1.04},stairs:{z0:-5.4,z1:-1.2,half:.74}};
 }

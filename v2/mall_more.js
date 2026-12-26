@@ -1,8 +1,10 @@
-import {serviceBar} from './dining_meter.js?v=994';
-import {dine,diningOn} from './dining.js?v=994';
-import {audioOut} from './sound_desk.js?v=994';
-import {showFoodMenu} from './food_cards.js?v=994';
-import {itemPic} from './item_art.js?v=994';
+import {clearCover} from './mall_tables.js?v=1012';
+import {iceCheckout} from './cart_table.js?v=1012';
+import {serviceBar} from './dining_meter.js?v=1012';
+import {dine,diningOn} from './dining.js?v=1012';
+import {audioOut} from './sound_desk.js?v=1012';
+import {showFoodMenu} from './food_cards.js?v=1012';
+import {itemPic} from './item_art.js?v=1012';
 // ---------- 世茂商场里面：走廊里加的能玩的东西（全部自己建模） ----------
 // 1F：服务台、幸运大转盘、新车静态展（能坐进去）、欢乐小火车（能坐一圈）、抓娃娃机、泡泡玛特机器人商店（盲盒）、许愿池、共享按摩椅、饮料机
 // 2F：打地鼠、投篮机、奖品兑换柜、儿童海洋球池 + 滑梯、城市书摊、冰淇淋车、文创市集
@@ -11,12 +13,14 @@ import {itemPic} from './item_art.js?v=994';
 // 能走进去的 6 家店（地编 S1，mall_shops.js）：1F 泡泡玛特（盲盒机搬进店里）、喜茶、两两书吧（城市书摊搬进店里）；2F LWINSEA 为系、罗森；3F 闽南小吃（档口搬进店里）
 // 商场里能查到的真店名才写真名（泡泡玛特、万达影城），其它摊位用业态名；短片、盲盒系列、书名都是游戏里编的
 // 坐标：商场本地 (lx, lz)（原点两塔中点、x 沿两塔连线），y 是相对商场地坪 Y0 的高度；整体挂在 MALL.inner 下面、跟着商场一起显示/隐藏
+import {crafted} from './finish_carve.js?v=1012';
+import {finishPlay,prizeToy} from './finish_mezzanine.js?v=1012';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeFolk} from './toyfolk.js?v=994';
-import {buildShops} from './mall_shops.js?v=994';
-import {makeMallFood} from './mall_food.js?v=994';
-import {makePlayer, filmList} from './media.js?v=994';   // 影城放真片（玩法设计）
+import {makeFolk} from './toyfolk.js?v=1012';
+import {buildShops} from './mall_shops.js?v=1012';
+import {makeMallFood} from './mall_food.js?v=1012';
+import {makePlayer, filmList} from './media.js?v=1012';   // 影城放真片（玩法设计）
 
 export function makeMallMore(ctx, MALL) {
   const {THREE} = ctx, PI = Math.PI, DS = THREE.DoubleSide, V3 = THREE.Vector3;
@@ -218,7 +222,7 @@ export function makeMallMore(ctx, MALL) {
         mk(g, new THREE.BoxGeometry(.6, .32, .02), glassM, 0, 1.08, -.14); mk(g, new THREE.SphereGeometry(.08, 10, 8), M('#fff6d0', {emissive: '#ffe9a0', emissiveIntensity: 2}), 0, .8, .7); mk(g, new THREE.ConeGeometry(.35, .3, 4).rotateX(PI / 2), redM, 0, .3, .82);}
       else {mk(g, new THREE.BoxGeometry(.9, .3, 1.15), tBody[i], 0, .38, 0); for (const x of [-.43, .43]) mk(g, new THREE.BoxGeometry(.04, .28, 1.15), tBody[i], x, .66, 0); mk(g, new THREE.BoxGeometry(.9, .28, .04), tBody[i], 0, .66, .56); mk(g, new THREE.BoxGeometry(.9, .45, .06), tBody[i], 0, .76, -.54);
         mk(g, new THREE.BoxGeometry(.8, .1, .4), M('#c0392b'), 0, .58, -.2); for (const [x, z] of [[-.42, .54], [.42, .54], [-.42, -.54], [.42, -.54]]) mk(g, new THREE.CylinderGeometry(.025, .025, .85, 6), steelM, x, 1.1, z); mk(g, new THREE.BoxGeometry(1.0, .06, 1.25), roofM[i - 1], 0, 1.53, 0);
-        if (i > 1) {mk(g, new THREE.CylinderGeometry(.13, .15, .38, 10), M(COLS[i * 3]), 0, .84, -.15); mk(g, new THREE.SphereGeometry(.12, 12, 10), M('#e8c4a0'), 0, 1.13, -.15); mk(g, new THREE.SphereGeometry(.125, 12, 8, 0, PI * 2, 0, PI * .55), M('#1d1a18'), 0, 1.15, -.15);}}
+        if (!crafted && i > 1) {mk(g, new THREE.CylinderGeometry(.13, .15, .38, 10), M(COLS[i * 3]), 0, .84, -.15); mk(g, new THREE.SphereGeometry(.12, 12, 10), M('#e8c4a0'), 0, 1.13, -.15); mk(g, new THREE.SphereGeometry(.125, 12, 8, 0, PI * 2, 0, PI * .55), M('#1d1a18'), 0, 1.15, -.15);}}
     }
     for (let k = 0; k < 5; k++) {const m = new THREE.MeshBasicMaterial({color: '#f4f4f4', transparent: true, opacity: 0, depthWrite: false}), me = mesh(new THREE.SphereGeometry(.16, 10, 8), m); TR.puffs.push({me, m, t: k * .5});}
     TR.speedAt = a => Math.hypot(rx * Math.sin(a), rz * Math.cos(a));
@@ -251,15 +255,16 @@ export function makeMallMore(ctx, MALL) {
       F.b(0, 0, 1.08, 1.0, .94, .95, glassM); for (const su of [-1, 1]) for (const sv of [-1, 1]) F.b(su * .55, sv * .47, .05, 1.02, .05, .95, body);
       F.b(0, 0, 1.15, .4, 1.0, 1.95, body); F.pl(0, .505, 1.04, .32, 2.15, sign); F.b(0, .51, 1.12, .04, .02, 1.94, ledM);
       F.b(0, 0, 1.06, .03, .92, .95, M('#ffffff')); F.b(.28, .28, .32, .3, .02, .98, glassM); F.b(.12, .28, .02, .3, .32, .98, glassM);
-      for (let k = 0; k < 18; k++) {const u = rr(-.45, .05), v = rr(-.4, .3), c = pc[(k + i) % 4][k % 2]; F.s(u, 1.06 + rn() * .12, v, rr(.08, .12), M(c, {roughness: .9}), 1, .85, 1);}
+      for (let k = 0; k < 18; k++) {const u = rr(-.45, .05), v = rr(-.4, .3), c = pc[(k + i) % 4][k % 2]; if(!crafted)F.s(u, 1.06 + rn() * .12, v, rr(.08, .12), M(c, {roughness: .9}), 1, .85, 1);}
       // 爪子
       const claw = new THREE.Group(); root.add(claw); const cab = mesh(new THREE.CylinderGeometry(.008, .008, 1, 4), steelM, root), hub = mesh(new THREE.CylinderGeometry(.05, .06, .07, 12), goldM, claw), prongs = [];
       for (let q = 0; q < 3; q++) {const pv = new THREE.Group(); pv.rotation.y = q * PI * 2 / 3; claw.add(pv); const arm = new THREE.Group(); arm.position.set(0, -.03, .045); pv.add(arm); mesh(new THREE.BoxGeometry(.015, .14, .015).translate(0, -.07, 0), steelM, arm); prongs.push(arm);}
       // 最上面那只（会被抓起来的）
-      const prize = new THREE.Group(); root.add(prize); mesh(new THREE.SphereGeometry(.11, 14, 10).scale(1, .9, 1), M(pc[i][0], {roughness: .9}), prize); for (const x of [-.06, .06]) mesh(new THREE.SphereGeometry(.035, 8, 6), M(pc[i][1]), prize).position.set(x, .09, 0);
-      for (const x of [-.04, .04]) mesh(new THREE.SphereGeometry(.014, 6, 4), blackM, prize).position.set(x, .02, .1);
-      const C = {F, claw, cab, hub, prongs, prize, name: names[i], home: [.3, .28], game: null, spots: [[-.3, -.25], [-.1, .1], [-.35, .15], [0, -.2]]};
-      C.place = () => {C.ps = pick(C.spots); const [x, z] = F.p(...C.ps); prize.position.set(x, L0 + 1.22, z); prize.visible = true;};
+      const prize = new THREE.Group(); root.add(prize); if(crafted)prizeToy(prize,i,F.r);else{ mesh(new THREE.SphereGeometry(.11, 14, 10).scale(1, .9, 1), M(pc[i][0], {roughness: .9}), prize); for (const x of [-.06, .06]) mesh(new THREE.SphereGeometry(.035, 8, 6), M(pc[i][1]), prize).position.set(x, .09, 0);
+      for (const x of [-.04, .04]) mesh(new THREE.SphereGeometry(.014, 6, 4), blackM, prize).position.set(x, .02, .1);}
+      const C = {F, claw, cab, hub, prongs, prize, name: names[i], home: [.3, .28], game: null, spots: crafted ? [[-.188, -.021], [.054, .05], [-.18, -.074], [.013, -.068]] : [[-.3, -.25], [-.1, .1], [-.35, .15], [0, -.2]]};
+      C.restY = L0 + (crafted ? 1.097 : 1.22);
+      C.place = () => {C.ps = pick(C.spots); const [x, z] = F.p(...C.ps); prize.position.set(x, C.restY, z); prize.visible = true;};
       C.setClaw = (u, v, y, close) => {const [x, z] = F.p(u, v); claw.position.set(x, L0 + y, z); const top = L0 + 1.94, L = top - (L0 + y); cab.position.set(x, L0 + y + L / 2, z); cab.scale.y = Math.max(.01, L); for (const p of prongs) p.rotation.x = close ? .12 : -.5;};
       C.place(); C.setClaw(...C.home, 1.85, false); CLAW.push(C);
       blk(0, ...F.p(0, .05), 1.2, 1.15, F.r);
@@ -279,8 +284,8 @@ export function makeMallMore(ctx, MALL) {
     else {close = t < 5.5;}
     if (g.out === 'slip' && g.carry && t > 3.4) {g.carry = false; g.fall = {t: 0, x: C.claw.position.x, y: C.claw.position.y - .14, z: C.claw.position.z};}
     C.setClaw(u, v, y, close);
-    if (g.carry) C.prize.position.set(C.claw.position.x, C.claw.position.y - .16, C.claw.position.z);
-    if (g.fall) {g.fall.t += dt; const k = Math.min(1, g.fall.t / .45), [x, z] = C.F.p(...C.ps); C.prize.position.set(g.fall.x + (x - g.fall.x) * k, g.fall.y + (L0 + 1.22 - g.fall.y) * k * k, g.fall.z + (z - g.fall.z) * k);}
+    if (g.carry) C.prize.position.set(C.claw.position.x, C.claw.position.y - (crafted ? .153 : .16), C.claw.position.z);
+    if (g.fall) {g.fall.t += dt; const k = Math.min(1, g.fall.t / .45), [x, z] = C.F.p(...C.ps); C.prize.position.set(g.fall.x + (x - g.fall.x) * k, g.fall.y + (C.restY - g.fall.y) * k * k, g.fall.z + (z - g.fall.z) * k);}
     if (g.out === 'win' && t > 5.2 && g.carry) {g.carry = false; g.drop = 0;}
     if (g.drop !== undefined) {g.drop += dt; C.prize.position.y -= dt * 2.4; if (C.prize.position.y < L0 + .5) C.prize.visible = false;}
     if (t > 6 && !g.done) {g.done = true; C.game = null; game = null; getUp();
@@ -324,8 +329,8 @@ export function makeMallMore(ctx, MALL) {
 
   // ---------- 许愿池（西头） ----------
   const FOUNT = {jets: [], rings: [], coin: null};
-  {const F = at(-79, 0, PI / 2, L0), wm = M('#7fc8dc', {transparent: true, opacity: .62, roughness: .05, emissive: '#2a7f9a', emissiveIntensity: .5, depthWrite: false}), stone = M('#e2d8c6', {roughness: .5, emissiveIntensity: .08});
-    F.c(0, 0, 2.35, 2.45, 0, .45, stone, 40); add(new THREE.TorusGeometry(2.35, .14, 8, 48).rotateX(PI / 2).translate(...(([x, z]) => [x, L0 + .46, z])(F.p(0, 0))), stone);
+  {const F = at(-79, 0, PI / 2, L0), wm = M('#7fc8dc', {transparent: true, opacity: crafted?.43:.62, roughness: .05, emissive: '#2a7f9a', emissiveIntensity: .5, depthWrite: false}), stone = M('#e2d8c6', {roughness: .5, emissiveIntensity: .08});
+    F.c(0, 0, 2.35, 2.45, 0, crafted?.1:.45, stone, 40); add(new THREE.TorusGeometry(2.35, .14, 8, 48).rotateX(PI / 2).translate(...(([x, z]) => [x, L0 + .46, z])(F.p(0, 0))), stone);
     F.c(0, 0, 2.2, 2.2, .1, .12, M('#3b6f80', {emissiveIntensity: .4}), 40);
     for (let k = 0; k < 26; k++) {const a = rn() * PI * 2, r = rr(.6, 2); F.c(Math.cos(a) * r, Math.sin(a) * r, .04, .04, .12, .135, goldM, 10);}
     add(new THREE.CircleGeometry(2.22, 40).rotateX(-PI / 2).translate(...(([x, z]) => [x, L0 + .38, z])(F.p(0, 0))), wm);
@@ -368,12 +373,13 @@ export function makeMallMore(ctx, MALL) {
   // ---------- 饮料机 + 共享充电宝柜（北边走廊） ----------
   {const F = at(-12, 27.6, PI, L0);
     F.b(0, 0, 1.1, 1.95, .8, 0, M('#2f6fc0', {roughness: .3})); F.pl(-.1, .401, .78, 1.2, 1.25, M('#e8f2f8', {emissive: '#ffffff', emissiveIntensity: .6}));
-    for (let rw = 0; rw < 4; rw++) for (let cl = 0; cl < 6; cl++) F.c(-.42 + cl * .128, .3, .035, .035, .75 + rw * .3, .93 + rw * .3, M(['#d2382f', '#f6cf5a', '#3f8f45', '#ffffff', '#7a4a2a', '#4a9fd8'][(cl + rw * 2) % 6]), 8);
+    if(!crafted) for (let rw = 0; rw < 4; rw++) for (let cl = 0; cl < 6; cl++) F.c(-.42 + cl * .128, .3, .035, .035, .75 + rw * .3, .93 + rw * .3, M(['#d2382f', '#f6cf5a', '#3f8f45', '#ffffff', '#7a4a2a', '#4a9fd8'][(cl + rw * 2) % 6]), 8);
     F.pl(-.1, .402, .78, 1.2, 1.25, glassM); F.b(.4, .41, .14, .5, .02, 1.0, darkM); F.pl(-.1, .402, .6, .16, .3, blackM); F.pl(0, .402, 1.0, .2, 1.82, signM('饮料', null, '#2f6fc0', '#ffffff', 256, 52));
     blk(0, ...F.p(0, 0), 1.2, .9, F.r);
     ia(0, F, 0, 1.1, 1.6, () => ['买瓶饮料', '¥5 · 体力 +8'], () => {const [d, id] = pick([['冰红茶', 'tea'], ['矿泉水', 'water'], ['椰子水', 'coco'], ['冰咖啡', 'coffee'], ['橙汁', 'orange']]);
-      const r = buy({n: d, p: 5, st: 8, kind: 'food', id: 'mall_drink_' + id, d: '世茂商场 1F 饮料机里掉出来的一瓶', where: '世茂商场 · 饮料机'}); if (!r.ok) return;
-      blip(300, .2, 'square', .03); setTimeout(() => blip(180, .25, 'square', .03), 250); say('「咚」 掉出来一瓶' + d, '体力 +' + r.gain);});
+      const bottle={n:d,p:5,st:8,kind:'food',id:'mall_drink_'+id,d:'世茂商场 1F 饮料机里掉出来的一瓶',where:'世茂商场 · 饮料机'};
+      if(!ctx.tablePlay.eat(bottle))return;
+      blip(300,.2,'square',.03);setTimeout(()=>blip(180,.25,'square',.03),250)});
     const G = at(-10.6, 27.75, PI, L0); G.b(0, 0, .55, 1.65, .4, 0, whiteM); for (let k = 0; k < 6; k++) G.b(0, .2, .4, .12, .02, .3 + k * .16, M(['#3f8f45', '#3f8f45', '#3f8f45', '#ccc', '#3f8f45', '#3f8f45'][k], {emissiveIntensity: .6}));
     G.pl(0, .202, .45, .25, 1.45, screenM); G.pl(0, .202, .5, .14, 1.73, signM('共享充电宝', null, '#3f8f45', '#ffffff', 256, 70)); blk(0, ...G.p(0, 0), .6, .5, G.r);
     ia(0, G, 0, 1.0, 1.3, () => ['借一个充电宝', '扫码借'], () => say('「嘀」借到一个充电宝', '其实游戏里手机不会没电'));
@@ -392,6 +398,7 @@ export function makeMallMore(ctx, MALL) {
     for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {const u = (c - 1) * .38, v = (r - 1) * .32; F.c(u, v, .13, .13, .87, .885, blackM, 20);
       const g = new THREE.Group(), [x, z] = F.p(u, v); g.position.set(x, L1 + .65, z); g.rotation.y = F.r; root.add(g);
       mesh(new THREE.CylinderGeometry(.09, .1, .22, 14).translate(0, .11, 0), brown, g); mesh(new THREE.SphereGeometry(.09, 14, 10).translate(0, .22, 0), brown, g); mesh(new THREE.SphereGeometry(.025, 8, 6).translate(0, .23, .085), nose, g);
+    if(crafted)for(const ex of [-.061,.061])mesh(new THREE.SphereGeometry(.029,8,6).translate(ex,.279,.003),brown,g);
       for (const ex of [-.035, .035]) mesh(new THREE.SphereGeometry(.014, 6, 4).translate(ex, .27, .075), blackM, g);
       MOLE.moles.push({g, up: 0, want: 0, t: 0, x, z, key: [7, 8, 9, 4, 5, 6, 1, 2, 3][r * 3 + c]});}
     const mal = new THREE.Group(); root.add(mal); mesh(new THREE.CylinderGeometry(.025, .025, .4, 8).translate(0, .2, 0), woodM, mal); mesh(new THREE.CylinderGeometry(.08, .08, .2, 14).rotateZ(PI / 2).translate(0, .42, 0), redM, mal);
@@ -451,8 +458,8 @@ export function makeMallMore(ctx, MALL) {
   // ---------- 奖品兑换柜 ----------
   {const F = at(-23.6, 26.6, PI, L1);
     F.b(0, 0, 2.4, .9, .8, 0, whiteM); F.b(0, 0, 2.4, 1.3, .8, .9, glassM); F.b(0, 0, 2.4, .06, .8, 2.2, whiteM); F.b(0, 0, 2.4, .04, .76, 1.5, glassM); F.b(0, .41, 2.4, .05, .02, .88, ledM);
-    for (let k = 0; k < 8; k++) F.s(-1 + k * .28, 1.08, .05, .12, M(['#ffffff', '#f4c27a', '#e0a050', '#6fbf73', '#f29bb8', '#7cc3f0'][k % 6], {roughness: .9}));
-    for (let k = 0; k < 6; k++) F.b(-.9 + k * .36, .05, .18, .12, .02, 1.6, M(['#d2382f', '#2f6fc0', '#f6cf5a'][k % 3]));
+    if(!crafted) for (let k = 0; k < 8; k++) F.s(-1 + k * .28, 1.08, .05, .12, M(['#ffffff', '#f4c27a', '#e0a050', '#6fbf73', '#f29bb8', '#7cc3f0'][k % 6], {roughness: .9}));
+    if(!crafted) for (let k = 0; k < 6; k++) F.b(-.9 + k * .36, .05, .18, .12, .02, 1.6, M(['#d2382f', '#2f6fc0', '#f6cf5a'][k % 3]));
     F.b(0, -.3, 2.6, .6, .1, 2.3, M('#7e1d17')); F.pl(0, -.245, 2.4, .5, 2.6, signM('奖品兑换', '彩票换奖品', '#7e1d17', '#f6dc8f', 512, 100));
     blk(1, ...F.p(0, 0), 2.6, 1.0, F.r);
     const PR = [['小白鹭钥匙扣', 15], ['鼓浪屿冰箱贴', 30], ['钢琴码头小八音盒', 60], ['大号白鹭玩偶', 120]];
@@ -504,24 +511,21 @@ export function makeMallMore(ctx, MALL) {
   {const F = at(9.6, 25.3, PI, L1);
     F.b(0, 0, 1.8, .9, .85, .18, mintM); F.b(0, .43, 1.8, .2, .02, .55, M('#ffffff')); for (const u of [-.6, .6]) add(new THREE.CylinderGeometry(.18, .18, .08, 16).rotateZ(PI / 2).rotateY(F.r).translate(...(([x, z]) => [x, L1 + .18, z])(F.p(u, .45))), blackM);
     F.b(0, 0, 1.7, .32, .7, 1.08, glassM); const fl = ['#f6cf5a', '#8fbf5a', '#f4f1ea', '#f29bb8', '#7a4a2a', '#8fdcc0'];
-    for (let k = 0; k < 6; k++) F.c(-.65 + k * .26, .05, .1, .1, 1.08, 1.22, M(fl[k], {roughness: .9}), 14);
+    if(!crafted) for (let k = 0; k < 6; k++) F.c(-.65 + k * .26, .05, .1, .1, 1.08, 1.22, M(fl[k], {roughness: .9}), 14);
     F.c(.75, -.3, .03, .03, 1.08, 2.4, steelM, 8); add(new THREE.ConeGeometry(1.3, .45, 12, 1, true).translate(...(([x, z]) => [x, L1 + 2.55, z])(F.p(.75, -.3))), M('#f29bb8', {side: DS}));
-    for (let k = 0; k < 5; k++) F.c(-.75 + k * .07, .3, .025, .005, 1.08, 1.25, M('#d9a441'), 6);
+    if(!crafted) for (let k = 0; k < 5; k++) F.c(-.75 + k * .07, .3, .025, .005, 1.08, 1.25, M('#d9a441'), 6);
     F.pl(0, .432, 1.2, .26, .62, signM('冰淇淋 ¥15', '芒果 · 抹茶 · 海盐', '#ffffff', '#e0463c', 384, 84));
     standP(1, F, 0, -.85, 0); blk(1, ...F.p(0, -.25), 2.0, 1.8, F.r);
     const FL = [['芒果', 10, 'mango'], ['抹茶', 10, 'matcha'], ['海盐椰子', 10, 'coco'], ['花生（厦门风味）', 12, 'peanut']];
     // 玩法设计 12-03：背包里有「冰淇淋券」就免费换一个（每次用一张）
     const ICN = '冰淇淋券', icN = () => ctx.game && ctx.game.countItem ? ctx.game.countItem(ICN) : 0;
     ia(1, F, 0, 1.1, 1.8, () => ['买个冰淇淋', icN() ? `有 ${icN()} 张冰淇淋券 · 免费换一个` : '¥15 · 体力 +10'], () => {const nc = icN(); openMenu(nc ? `冰淇淋车 · 用券免费（还有 ${nc} 张）` : '冰淇淋车 · ¥15 一个', FL.map(([n, st, id]) => ({n, id:'mall_icecream_'+id, sub: (nc ? '用券免费 · ' : '') + '体力 +' + st, act: () => {
-      const free=icN()>0;
+      const free=nc>0;
+      if(free&&!icN()){say('冰淇淋券已用完','请重新选择口味');return}
+      if(!free&&(ctx.wallet?.money??Infinity)<15){say('余额不足','冰淇淋需要 ¥15');return;}
       const ice={n:n+'冰淇淋',p:free?0:15,st,kind:'food',id:'mall_icecream_'+id,d:'世茂商场 2F 冰淇淋车 · '+n+'口味',where:'世茂商场 · 冰淇淋车'};
-      const pay=()=>{
-        if(free&&!icN())return {ok:false,msg:'冰淇淋券已用完'};
-        const rr=buy(ice);
-        if(rr.ok&&free)ctx.game.useItem(ICN);
-        return rr
-      };
-      if(diningOn){dine(ctx,{name:ice.where},'cake',ice,pay);return}
+      const pay=iceCheckout(ctx.game,ice,buy);
+      if(diningOn){if(!dine(ctx,{name:ice.where},'cart',ice,pay))say('请稍候','当前互动结束后再来');return}
       const r=pay();if(!r.ok)return; say(n + '冰淇淋，好凉！', (free ? '用了一张冰淇淋券 · ' : '') + '体力 +' + r.gain);}})));});
   }
 
@@ -530,9 +534,9 @@ export function makeMallMore(ctx, MALL) {
     ST.forEach(([nm, c, goods], i) => {const F = at(-9 + i * 9, -31, 0, L1), cm = M(c);
       F.b(0, 0, 2.0, .85, .9, 0, woodM); F.b(0, .46, 2.0, .7, .02, .1, cm); for (const [u, v] of [[-1, -.5], [1, -.5], [-1, .55], [1, .55]]) F.c(u, v, .03, .03, 0, v > 0 ? 2.25 : 2.45, steelM, 6);
       F.b(0, 0, 2.3, .06, 1.4, 2.35, cm, 0, .12); F.pl(0, .7, 1.6, .3, 2.05, signM(nm, null, c, '#ffffff', 384, 72));
-      if (i === 0) for (let k = 0; k < 8; k++) F.b(-.8 + k * .23, rr(-.2, .2), .16, .01, .11, .86, M(['#f6cf5a', '#7cc3f0', '#f29bb8', '#ffffff'][k % 4]), rr(-.4, .4));
-      if (i === 1) {for (let k = 0; k < 5; k++) {const u = -.8 + k * .4; F.c(u, .35, .004, .004, 1.45, 2.3, steelM, 4); for (let q = 0; q < 4; q++) F.c(u - .06 + q * .04, .35, .012, .012, 1.25 + (q % 2) * .1, 1.5, M('#efe9de', {metalness: .3}), 6);} F.s(.5, .95, -.1, .12, M('#f4d8c0'), 1.4, .5, 1);}
-      if (i === 2) {for (let k = 0; k < 4; k++) F.pl(-.75 + k * .5, -.43, .4, .4, 1.6, M('#d2382f', {side: DS}), PI); for (let k = 0; k < 5; k++) F.b(-.8 + k * .4, 0, .3, .01, .3, .86, M('#d2382f'));}
+      if (i === 0) for (let k = 0; k < 8; k++) if(!crafted)F.b(-.8 + k * .23, rr(-.2, .2), .16, .01, .11, .86, M(['#f6cf5a', '#7cc3f0', '#f29bb8', '#ffffff'][k % 4]), rr(-.4, .4));
+      if (!crafted && i === 1) {for (let k = 0; k < 5; k++) {const u = -.8 + k * .4; F.c(u, .35, .004, .004, 1.45, 2.3, steelM, 4); for (let q = 0; q < 4; q++) F.c(u - .06 + q * .04, .35, .012, .012, 1.25 + (q % 2) * .1, 1.5, M('#efe9de', {metalness: .3}), 6);} F.s(.5, .95, -.1, .12, M('#f4d8c0'), 1.4, .5, 1);}
+      if (!crafted && i === 2) {for (let k = 0; k < 4; k++) F.pl(-.75 + k * .5, -.43, .4, .4, 1.6, M('#d2382f', {side: DS}), PI); for (let k = 0; k < 5; k++) F.b(-.8 + k * .4, 0, .3, .01, .3, .86, M('#d2382f'));}
       standP(1, F, 0, -.85, 0); blk(1, ...F.p(0, -.2), 2.4, 1.8, 0);
       ia(1, F, 0, 1.1, 1.8, () => [nm, '鹭岛文创市集 · 买点小东西'], () => openMenu('鹭岛文创市集 · ' + nm, goods.map(([n, p]) => ({n, sub: '¥' + p, act: () => {const k = toBag(n, p, '世茂商场 · 文创市集'); if (!k) return; say('买到「' + n + '」', `放进背包了（共 ${k} 个）`);}}))));});
     const S2 = at(0, -28.6, 0, L1); S2.b(-4.5, 0, .1, 3.0, .1, 0, goldM); S2.b(4.5, 0, .1, 3.0, .1, 0, goldM); S2.b(0, 0, 9.2, .5, .08, 2.9, M('#7e1d17')); S2.pl(0, .05, 9, .42, 3.15, signM('鹭岛文创市集 · 周末限定', null, '#7e1d17', '#f6dc8f', 1024, 48));
@@ -545,6 +549,15 @@ export function makeMallMore(ctx, MALL) {
   // [名称, 价格, 体力, 描述, 图鉴 id]：都是街边同款，id、价格、体力跟 game.js 的街边小吃一致（吃了算进美食图鉴，「尝一尝××」委托也认）
   const DISH = [['沙茶面', 25, 35, '汤头浓得发红，加了大肠和鱿鱼', 'scm'], ['海蛎煎', 20, 25, '外脆里嫩，蘸一点甜辣酱', 'hlj'], ['土笋冻', 10, 10, '看着吓人，吃着 Q 弹，配芥末和蒜蓉', 'tsd'], ['花生汤', 8, 15, '花生炖得一抿就化，甜甜的', 'hst'], ['烧肉粽', 15, 30, '香菇、卤肉、栗子，一口下去全是料', 'rz']];
   // ---------- 闽南小吃档口 + 美食广场 ----------
+  function atDiningSeat(k,pos,a,level,top,reach,side=1){
+    const [x,z]=toW(...pos);
+    return {x,z,y:Y0+LV[k]+level,a:TH+a,top:top-level,reach,side}
+  }
+  function dineAtSpot(o,s,where,after,prepare){
+    // 预付订单离席可继续取餐，吃完这份才清掉叫号或实体杯。
+    const food={n:o.n,st:o.st,p:0,kind:'food',id:o.id,d:o.d,where};
+    return ctx.tablePlay.eat(food,{seat:s,prepaid:true,prepare,after,pay:()=>buy(food)})
+  }
   const FOOD = {order: null, num: 21 + Math.floor(Math.random() * 30)};
   {const SF = SHOPF.minnan, F = SF ? shopAt('minnan', 0, SF.w.D - 1.3, PI) : at(45, -34.2, 0, L2);   // 档口搬进 3F 闽南小吃店：靠后墙、朝门口；美食广场桌椅大部分留在店门口走廊，店里加两张
     F.b(0, -1.05, 7.4, 3.5, .15, 0, woodD);
@@ -558,7 +571,7 @@ export function makeMallMore(ctx, MALL) {
     FOOD.steam = []; for (let k = 0; k < 6; k++) {const m = new THREE.MeshBasicMaterial({color: '#ffffff', transparent: true, opacity: 0, depthWrite: false}), me = mesh(new THREE.SphereGeometry(.12, 8, 6), m); FOOD.steam.push({me, m, t: k * .4, u: k % 2 ? -2.6 : -1.7});} FOOD.F = F;
     standP(2, F, -2.1, -.6, 0, 1, '#ffffff'); standP(2, F, 1.2, -.6, 0, 1, '#ffffff'); standP(2, F, -1.2, 1.1, PI); standP(2, F, -1.2, 1.8, PI);
     blk(2, ...F.p(0, -.45), 7.6, 2.2, F.r);
-    ia(2, F, .8, 1.15, 2.2, () => FOOD.order ? [FOOD.order.called && diningOn?'取餐入座':'等叫号…', `你的号是 ${qn(FOOD.order.num)}`] : ['点一份闽南小吃', '沙茶面 · 海蛎煎 · 土笋冻……'], () => {if (FOOD.order?.called && diningOn) {
+    const stand=ia(2, F, .8, 1.15, 2.2, () => FOOD.order ? [FOOD.order.called && diningOn?'取餐入座':'等叫号…', `你的号是 ${qn(FOOD.order.num)}`] : ['点一份闽南小吃', '沙茶面 · 海蛎煎 · 土笋冻……'], () => {if (FOOD.order?.called && diningOn) {
         const o=FOOD.order;
         dine(ctx,{name:'世茂 · 闽南小吃'},'food',o,()=>{
           FOOD.order=null;
@@ -577,11 +590,23 @@ export function makeMallMore(ctx, MALL) {
         const busy = ((n * 7 + seats.length * 3) % 10) < 4; if (busy) {sitP(2, C, 0, .02); const [bx, bz] = T3.p(u * .55, v * .55); (ctx.foodDecor = ctx.foodDecor || []).push({parent: root, x: bx, y: L2 + .765, z: bz, ry: rr_, id: DISH[(n + seats.length) % DISH.length][4]});}   // 生图建模 12-03：桌上摆真的闽南小吃模型（food3d.js 合并成 1 次绘制），原来是圆柱占位碗
         seats.push({C, busy});}
       n++; blkC(2, x, z, 1.25);
-      ia(2, T3, 0, 0, 2.1, () => ['找个位子坐', FOOD.order ? '等叫号' : '美食广场'], () => {const P = ctx.__P, [lx, lz] = toL(P.x, P.z); let best = null, bd = 1e9; for (const s of seats) if (!s.busy) {const [x2, z2] = s.C.p(0, 0), d = Math.hypot(x2 - lx, z2 - lz); if (d < bd) {bd = d; best = s;}}
-        if (!best) {say('这桌坐满了', '换一桌吧'); return;} seat(2, ...best.C.p(0, .02), -.5, [Math.sin(best.C.r), Math.cos(best.C.r)], best.C.p(0, .95)); say('坐下了', FOOD.order ? '等叫号 · F 起身' : 'F 起身');});}
+      const idx=n-1;
+      ia(2, T3, 0, 0, 2.1, () => FOOD.order?.called&&diningOn?['入座取餐',FOOD.order.n]:['找个位子坐', FOOD.order ? '等叫号' : '闽南小吃 · 点单或入座'], () => {const P = ctx.__P, [lx, lz] = toL(P.x, P.z); let best = null, bd = 1e9; for (const s of seats) if (!s.busy) {const [x2, z2] = s.C.p(0, 0), d = Math.hypot(x2 - lx, z2 - lz); if (d < bd) {bd = d; best = s;}}
+        if(!best){say('这桌坐满了','换一桌吧');return}
+        const o=FOOD.order,C=best.C,place=C.p(0,.02);
+        if(o?.called&&diningOn){
+          const s=atDiningSeat(2,place,C.r,.487,.789,.515,idx%2?1:-1);
+          return dineAtSpot(o,s,'世茂商场 · 闽南小吃',()=>{if(FOOD.order===o)FOOD.order=null},
+            idx<6?undefined:()=>clearCover(ctx.retailDining?.minnan,idx===6?-1.9:1.9,2.4))
+        }
+        const sit=()=>{seat(2,...place,-.5,[Math.sin(C.r),Math.cos(C.r)],C.p(0,.95));say('坐下了',o?'等叫号 · F 起身':'F 起身')};
+        if(o||!diningOn)return sit();
+        openMenu('闽南小吃 · 美食广场',[{n:'餐桌点单',sub:'听到叫号在这里取餐',act:stand.act},{n:'坐下休息',sub:'F 起身',act:sit}])
+      });
+    }
   }
   const foodTick = (dt, vis) => {if (vis) for (const s of FOOD.steam) {s.t += dt; if (s.t > 2.4) s.t = 0; const k = s.t / 2.4, [x, z] = FOOD.F.p(s.u + Math.sin(s.t * 2) * .05, -.15); s.me.position.set(x, L2 + 1.5 + k * .9, z); s.me.scale.setScalar(.5 + k * 1.6); s.m.opacity = .35 * (1 - k) * Math.min(1, k * 5);}
-    const o = FOOD.order; if (!o) return; o.t += dt; if (o.t > 6 && !o.called) {o.called = true; FOOD.draw(qn(o.num)); ding(); say(`📢「请 ${qn(o.num)} 号顾客取餐」`, `${o.n}好了 · 回柜台取餐`);}
+    const o = FOOD.order; if (!o) return; o.t += dt; if (o.t > 6 && !o.called) {o.called = true; FOOD.draw(qn(o.num)); ding(); say(`📢「请 ${qn(o.num)} 号顾客取餐」`, `${o.n}好了 · 柜台或餐桌取餐`);}
     if (!diningOn && o.t > 9) {
       const eat=()=>buy({n:o.n,st:o.st,kind:'food',id:o.id,d:o.d,where:'世茂商场 · 闽南小吃'});
       FOOD.order = null; const r = eat(); say(`${o.n}，好吃！`, `${o.d} · 体力 +${r.gain || 0}`);}};
@@ -609,7 +634,9 @@ export function makeMallMore(ctx, MALL) {
     F.c(0, 0, .14, .12, 1.55, 1.75, steelM, 14); F.b(0, 0, 1.5, .14, .9, 1.8, red); F.pl(0, .456, 1.3, .16, 1.87, signM('爆米花 ¥18', null, '#d2382f', '#ffffff', 384, 48));
     for (const u of [-.5, .5]) add(new THREE.CylinderGeometry(.15, .15, .08, 14).rotateZ(PI / 2).rotateY(F.r).translate(...(([x, z]) => [x, L2 + .15, z])(F.p(u, .42))), blackM);
     standP(2, F, 0, -.8, 0, 1, '#c0392b'); blk(2, ...F.p(0, -.2), 1.6, 1.6, F.r);
-    ia(2, F, 0, 1.0, 1.7, () => ['买一桶爆米花', '¥18 · 体力 +8 · 看电影更香'], () => {const r = buy({n: '焦糖爆米花', p: 18, st: 8, kind: 'food', id: 'mall_popcorn', d: '万达影城门口的一大桶焦糖爆米花', where: '世茂商场 · 万达影城'}); if (!r.ok) return; CIN.popcorn = true; say('一大桶焦糖爆米花', '体力 +' + r.gain + ' · 留一半进场吃');});
+    ia(2,F,0,1,1.7,()=>['买一桶爆米花','¥18 · 体力 +8 · 看电影更香'],()=>{
+      ctx.tablePlay.eat({n:'焦糖爆米花',p:18,st:8,kind:'food',id:'mall_popcorn',d:'万达影城门口的一大桶焦糖爆米花',where:'世茂商场 · 万达影城'},{after:()=>{CIN.popcorn=true}})
+    });
     // 海报灯箱
     FILMS.forEach(([n, sub], i) => {const P2 = at(45.6 + i * 2.6, 28.6, PI, L2); P2.b(0, 0, 1.45, 2.4, .16, .1, darkM); P2.pl(0, .085, 1.3, 2.15, 1.3, texM(poster(i), .8)); P2.b(0, .09, 1.45, .04, .02, 2.46, ledM); blk(2, ...P2.p(0, 0), 1.5, .3, P2.r);
       ia(2, P2, 0, .9, 1.4, () => ['看看海报', `《${n}》· ${sub}`], () => {const m = FILMS[i][3]; say(`《${n}》${m.en ? '（' + m.en + '）' : ''}`, `${sub} · ${m.author || ''} 出品 · ${m.license || ''}`);});});
@@ -654,7 +681,8 @@ export function makeMallMore(ctx, MALL) {
   // =================================================================================
   // =========================== 每层：花池长椅、灯箱、条幅、导览 ======================
   // =================================================================================
-  function island(k, x, z, r = 0) {const F = at(x, z, r, LV[k]);
+  const bench=[];
+  function island(k, x, z, r = 0) {bench.push([k,x,z,r]);const F = at(x, z, r, LV[k]);
     F.b(0, 0, 3.2, .55, 1.0, 0, whiteM); F.b(0, 0, 3.0, .03, .8, .53, soilM);
     F.c(0, 0, .09, .12, .55, 2.1, trunkM, 8); F.s(0, 2.5, 0, .75, greenM, 1.1, 1, 1.1); F.s(.4, 2.2, .2, .5, greenM); F.s(-.45, 2.25, -.1, .55, greenM);
     for (const u of [-1.1, 1.1]) F.s(u, .75, 0, .32, greenM, 1.2, .8, 1);
@@ -664,6 +692,7 @@ export function makeMallMore(ctx, MALL) {
   for (const [k, x, z, r] of [[0, -30, 26.5, 0], [0, 30, 26.5, 0], [0, -56, 27, 0], [0, 56, 27, 0], [0, -25, -31.5, 0], [0, 66, -31.5, 0], [0, 78.5, -16, PI / 2], [0, -78.5, 16, PI / 2],
     [1, -56, 26.5, 0], [1, 56, 26.5, 0], [1, -45, -31, 0], [1, 45, -31, 0], [1, -78.5, -14, PI / 2], [1, 78.5, -12, PI / 2],
     [2, -56, 26.5, 0], [2, -45, -31, 0], [2, -22, -31, 0], [2, 66, -31, 0], [2, 78.5, 0, PI / 2], [2, -78.5, 0, PI / 2]]) island(k, x, z, r);
+  // 小火车的乘客跟随车厢，在纯色组件合并后装入，保留顶点色。
 
   // 广告灯箱（两面）
   const ADS = [['冬季上新', '全场服饰 5 折起', '#c0392b'], ['周末亲子 DIY', '2F 儿童乐园旁', '#2f6fc0'], ['会员日', '积分双倍 · 停车免费 3 小时', '#5a4a8a'], ['美食节', '3F 闽南小吃 · 满 50 减 10', '#e8a33d']];
@@ -745,7 +774,7 @@ export function makeMallMore(ctx, MALL) {
     const cup = mesh(new THREE.CylinderGeometry(.075, .058, .24, 14), M('#e8a6b6', {roughness: .5})); cup.visible = false;
     const lid = mesh(new THREE.CylinderGeometry(.08, .08, .02, 14), M('#ffffff', {roughness: .3}), cup); lid.position.y = .13;
     {const [x, z] = F.p(1.1, D - 1.32); cup.position.set(x, LV[k] + 1.22, z);} HEYTEA.cup = cup;
-    ia(k, F, -1.4, D - 2.1, 1.7, () => HEYTEA.order ? (HEYTEA.order.ready ? ['奶茶好了', '去右边出杯口取'] : ['正在做…', HEYTEA.order.n + ' · 稍等一下']) : ['点一杯喜茶', '多肉葡萄 · 芝芝莓莓 · 波波牛乳……'], () => {
+    const teaOrder=ia(k, F, -1.4, D - 2.1, 1.7, () => HEYTEA.order ? (HEYTEA.order.ready ? ['奶茶好了', '去右边出杯口取'] : ['正在做…', HEYTEA.order.n + ' · 稍等一下']) : ['点一杯喜茶', '多肉葡萄 · 芝芝莓莓 · 波波牛乳……'], () => {
       if (HEYTEA.order) {say(HEYTEA.order.ready ? '你的' + HEYTEA.order.n + '好了' : '还在做', HEYTEA.order.ready ? '到右边出杯口拿' : '店员在摇，马上好'); return;}
       // 玩法设计 12-03：背包里有「喜茶 5 元券」（大转盘转到的）就自动用一张，每杯减 ¥5
       const G_ = ctx.game, CPN = '喜茶 5 元券', nc = G_ && G_.countItem ? G_.countItem(CPN) : 0;
@@ -758,11 +787,25 @@ export function makeMallMore(ctx, MALL) {
       if(diningOn){dine(ctx,{name:W},'drink',o,drink,{prepaid:true});return}
       ate(drink(),o.n,o.d);});
     // 门口两张高桌：左边两个高脚凳、右边靠门那个（另一个站着客人）
-    for (const [tu, vs] of [[-(3.98 - 1.1), [.9, 2.3]], [3.98 - 1.1, [.9]]]) ia(k, F, tu, 1.6, 1.7, () => ['坐高脚凳', '喜茶 · 窗边高桌'], () => {
+    for (const [tu, vs] of [[-(3.98 - 1.1), [.9, 2.3]], [3.98 - 1.1, [.9]]]) ia(k, F, tu, 1.6, 1.7, () => HEYTEA.order?.ready&&diningOn?['入座取茶',HEYTEA.order.n]:['坐高脚凳', '喜茶 · 窗边高桌'], () => {
       const P = ctx.__P, [lx, lz] = toL(P.x, P.z); let bv = vs[0], bd = 1e9; for (const v of vs) {const [x, z] = F.p(tu, v), d = Math.hypot(x - lx, z - lz); if (d < bd) {bd = d; bv = v;}}
-      seat(k, ...F.p(tu, bv), -.15, dirL(F, tu, bv, tu, 1.6), F.p(tu - Math.sign(tu) * 1.0, bv)); say('坐下了', HEYTEA.order ? '奶茶好了会叫你 · F 起身' : '看看窗外 · F 起身');});
+        const o=HEYTEA.order,place=F.p(tu,bv),dir=dirL(F,tu,bv,tu,1.6);
+        if(o?.ready&&diningOn){
+          const s=atDiningSeat(k,place,Math.atan2(...dir),.776,1.078,.615,-Math.sign(tu)*Math.sign(1.6-bv));
+          cup.visible=false;
+          const ok=dineAtSpot(o,s,W,()=>{if(HEYTEA.order===o){HEYTEA.order=null;cup.visible=false}},()=>{
+            const restore=clearCover(ctx.retailDining?.heytea,tu,1.6);
+            return ()=>{restore?.();cup.visible=!!HEYTEA.order?.ready}
+          });
+          if(!ok)cup.visible=true;
+          return
+        }
+        const sit=()=>{seat(k,...place,-.15,dir,F.p(tu-Math.sign(tu),bv));say('坐下了',o?'奶茶好了会叫你 · F 起身':'看看窗外 · F 起身')};
+        if(o||!diningOn)return sit();
+        openMenu('喜茶 · 窗边高桌',[{n:'来一杯',sub:'出杯后在此取茶',act:teaOrder.act},{n:'坐高脚凳',sub:'F 起身',act:sit}])
+      });
   }}
-  const heyteaTick = dt => {const o = HEYTEA.order; if (!o || o.ready) return; o.t += dt; if (o.t > 10) {o.ready = true; HEYTEA.cup.visible = true; ding(); say(`📢「${o.n}好了」`, '喜茶出杯口取茶');}};
+  const heyteaTick = dt => {const o = HEYTEA.order; if (!o || o.ready) return; o.t += dt; if (o.t > 10) {o.ready = true; HEYTEA.cup.visible = true; ding(); say(`📢「${o.n}好了」`, '出杯口或窗边高桌取茶');}};
 
   // ---------- 2F 为系 LWINSEA：叠衣台挑衣服、试衣间换上、落地镜照一照 ----------
   // [名称, 价格, 颜色, 描述]：买了进背包（id「为系·名称」），在试衣间换上；换上的衣服记在 xm.mall.outfit，ctx.outfit 给别的场景用（比如车库里出来那个小人）
@@ -808,9 +851,9 @@ export function makeMallMore(ctx, MALL) {
     const fridge = () => openMenu('罗森 · 冷柜', FR.map(([n, p, st, d, id]) => ({n, id, sub: `¥${p} · 体力 +${st}` + (/^lawson_/.test(id) ? '' : ' · 街边同价'), act: () => ate(buy(eatO(n, p, st, id, d, W)), n, d)})));
     for (const u of [-2.0, 2.0]) ia(k, F, u, D - .45, 2.0, () => ['开冷柜', '矿泉水 ¥3 · 饭团 ¥8 · 便当 ¥22……'], fridge);
     ia(k, F, su, .85, 1.7, () => ['关东煮 · 咖啡', '罗森 · 收银台边上'], () => openMenu('罗森 · 关东煮和咖啡', [
-      {n: '关东煮一杯', sub: '¥12 · 体力 +15 · 萝卜、鱼豆腐、魔芋丝', act: () => ate(buy(eatO('关东煮', 12, 15, 'lawson_oden', '萝卜、鱼豆腐、魔芋丝，汤是昆布熬的', W)), '关东煮', '汤热乎乎的')},
-      {n: '美式咖啡', sub: '¥12 · 体力 +6 · 现磨', act: () => ate(buy(eatO('罗森美式', 12, 6, 'lawson_coffee', '现磨美式，不加糖', W)), '美式咖啡', '提神')}]));
-    ia(k, F, su, 1.6, 1.6, () => ['收银台', '罗森 · 热包子 ¥6'], () => openMenu('罗森 · 收银台', [{n: '包子', id:'bun', sub: '¥6 · 体力 +18 · 两个肉包（街边同价）', act: () => ate(buy(eatO('包子', 6, 18, 'bun', '两个肉包', W)), '包子')}]));
+      {n: '关东煮一杯', sub: '¥12 · 体力 +15 · 萝卜、鱼豆腐、魔芋丝', act: () => ctx.tablePlay.eat(eatO('关东煮', 12, 15, 'lawson_oden', '萝卜、鱼豆腐、魔芋丝，汤是昆布熬的', W))},
+      {n: '美式咖啡', sub: '¥12 · 体力 +6 · 现磨', act: () => ctx.tablePlay.eat(eatO('罗森美式', 12, 6, 'lawson_coffee', '现磨美式，不加糖', W))}]));
+    ia(k, F, su, 1.6, 1.6, () => ['收银台', '罗森 · 热包子 ¥6'], () => openMenu('罗森 · 收银台', [{n: '包子', id:'bun', sub: '¥6 · 体力 +18 · 两个肉包（街边同价）', act: () => ctx.tablePlay.eat(eatO('包子', 6, 18, 'bun', '两个肉包', W))}]));
   }}
 
   (ctx.onFrame = ctx.onFrame || []).push(dt => {heyteaTick(dt);});
@@ -939,7 +982,7 @@ export function makeMallMore(ctx, MALL) {
     if (sitK && sitK.track) {const [lx, lz] = sitK.track(), [x, z] = toW(lx, lz); hold.x = x; hold.z = z; const P = P_(); if (P && sitK.yawRef) {const a = sitK.yawRef(); let d = a - sitK.yaw0; d = Math.atan2(Math.sin(d), Math.cos(d)); P.yaw += d; sitK.yaw0 = a;}}
     cur = null; const P = P_();
     if (!P || !(ctx.getMode && ctx.getMode() === 'walk')) {if (sitK) {if (game) {game = null; hud();} getUp();} if (menu) closeMenu(); show(); return;}
-    if (menu || game || cardOpen) {show(); return;}
+    if (menu || game || cardOpen || ctx.dining) {show(); return;}
     if (sitK) {const [a, b] = sitLabel(); show(a, b); return;}
     if (!vis) {show(); return;}
     const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); let bd = 1e9;
@@ -951,5 +994,6 @@ export function makeMallMore(ctx, MALL) {
     let a = by.get(ch.material); if (!a) by.set(ch.material, a = []); a.push(geo); g.remove(ch);} for (const [m, arr] of by) {const me = new THREE.Mesh(arr.length > 1 ? mergeGeometries(arr) : arr[0], m); g.add(me);}}
   mergeGroup(CAR.G); TR.groups.forEach(mergeGroup); MOLE.moles.forEach(q => mergeGroup(q.g)); mergeGroup(MOLE.mal); CLAW.forEach(C => {mergeGroup(C.prize); mergeGroup(C.claw);}); (BLIND.m || []).forEach(B => mergeGroup(B.arm));
 
+  finishPlay(root,LV,TR.groups,bench);
   return {MALL, IA, BL, root, state: () => ({sit: sitK && sitK.kind, menu: !!menu, game: game && game.kind, film: film && film.i, tickets, train: TR.state, order: !!FOOD.order}), TR, CLAW, HOOP, MOLE, FOOD, CIN, WHEEL, BLIND, getUp, closeMenu, endFilm, menuPick: i => {if (menu && menu.items[i]) {const it = menu.items[i]; closeMenu(); it.act();}}, key: code => {const e = new KeyboardEvent('keydown', {code}); dispatchEvent(e);}};
 }

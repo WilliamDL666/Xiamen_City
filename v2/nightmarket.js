@@ -1,4 +1,4 @@
-import {marketCarts,streetOrders} from './market_carts.js?v=994';
+import {marketCarts,streetOrders} from './market_carts.js?v=1012';
 // ---------- 曾厝垵夜市（地编 2026-12-04，总策划：第二批打工「夜市摊主」要用）----------
 // 依据：docs/外包/夜市导游实景/资料.md 第一部分「一、曾厝垵」+ 图/地图_曾厝垵_范围.jpg
 //   · 「五街十八巷」，主街从环岛南路往北进村；国办街路口有「曾厝垵」大牌坊（游戏里放在主巷南口，位置是推定的）
@@ -8,9 +8,9 @@ import {marketCarts,streetOrders} from './market_carts.js?v=994';
 //   · 烤串摊：炭火，沙茶里脊肉串刷沙茶酱，烤生蚝铺蒜蓉小米辣
 // 主巷：OSM way 1445419469（村子中间往南直通环岛南路，约 250 米）。摊位沿巷子两侧每 4.5 米试一个位置，压到楼（读地块数据的楼轮廓）就跳过，巷子中间 4.8 米留着走人。
 // 接口：ctx.workShops.nightmarket = {stations: {bbq}, cam, queue, counter, hours: [1020, 1320], open()}；ctx.work 在了就 setStation('stall', …)
-import {makeShopDetails,shopBoxGeometry} from './shop_details.js?v=994';
+import {makeShopDetails,shopBoxGeometry} from './shop_details.js?v=1012';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=994';
+import {makeFolk} from './toyfolk.js?v=1012';
 
 const LANE = [[3041.0, 1433.9], [3036.3, 1446.0], [3021.9, 1545.6], [3027.1, 1563.2], [3012.0, 1643.3], [2993.3, 1681.5]];
 const OPEN = 17 * 60, CLOSE = 22 * 60 + 30;

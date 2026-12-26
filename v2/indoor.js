@@ -8,7 +8,7 @@
 //   · 在双子塔里（康莱德精修 2026-11-30，窗户能看到外面以后）：从 200 多米高往外看，远处小到只剩几个像素的东西（街具、小房子、车……按「包围盒尺寸 / 距离」< 0.012，约 0.7°）不画，每 3 秒按位置重算
 //   · 帝景苑大平层的室内（penthouse.js，一组 400 多次绘制）只在玩家离它 250 米以内才画——别处根本看不见（包在楼里），以前在双子塔里、街上都在白画
 // 走出去自动恢复。__v2.ctx.indoor.state() 可以看现在是不是室内模式
-import {makeInteriorLight} from './interior_light.js?v=994';
+import {makeInteriorLight} from './interior_light.js?v=1012';
 export function makeIndoor(ctx) {
   const {scene, renderer} = ctx;
   let on = null, hid = [], far = [], shT = 0, scanT = 0, farT = 0; const T3 = ctx.THREE, BOX = new WeakMap();
@@ -17,6 +17,8 @@ export function makeIndoor(ctx) {
   const where = P => {
     if (!P) return null;
     if(ctx.yachtBay?.inside(P))return 'yacht';
+    if(ctx.workLounges?.active)return 'workplace';
+    if(ctx.hotelFloors?.inside(P)||ctx.hotelClub?.inside(P)||ctx.hotelVenues?.inside(P))return 'kempinski';
     if(ctx.kempinski?.inside(P))return 'kempinski';
     if (ctx.hospital?.inside()) return 'hospital';
     const ph = ctx.penthouse; if (ph) {const [cx, cz] = ph.L2W(0, 0); if (near(P.x, P.z, cx, cz, 30) && P.y > ph.Yf - 1 && P.y < ph.Yf + ph.U0 + 4.5) return 'penthouse';}

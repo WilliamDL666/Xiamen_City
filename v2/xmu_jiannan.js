@@ -7,10 +7,11 @@
 // 走近 150 米才搭（分帧不必：全是几十个合并网格 + 实例化座椅），离开 250 米交给 geo_sleep 压缩释放（同商场室内那套）
 // 演出：08:00～22:00 开放，四个节目轮着演（合唱、民族舞、南音、管弦乐），每个约 100 秒：开幕 → 演出 → 落幕 → 幕间
 // 玩法：在纵走道上按 F 坐到这一排最好的空位（中间那块挑最靠中间的），坐着回体力、屏幕上方显示正在演的节目；再按 F 起身回走道
-import {dressLobby} from './xmu_craft.js?v=994';
+import {hallSeat,finishTheatre} from './finish_theatre.js?v=1012';
+import {dressLobby} from './xmu_craft.js?v=1012';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=994';
-import {makeShowMusic} from './xmu_music.js?v=994';
+import {makeFolk} from './toyfolk.js?v=1012';
+import {makeShowMusic} from './xmu_music.js?v=1012';
 
 export function makeJiannanHall(ctx, H) {
   if (!H) return;
@@ -166,7 +167,8 @@ export function makeJiannanHall(ctx, H) {
       const m = new THREE.MeshBasicMaterial({color: '#ffd69a', transparent: true, opacity: .1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide});
       const c = new THREE.Mesh(g, m); c.position.set(-6 + i * 4, 10, -19.2); c.rotation.x = -.18; inner.add(c); cones.push(c);}
     // 座椅（实例化）：池座 26 排 × 58 座、楼座 6 排
-    const seatG = (() => {const parts = [], add = (w, h, d, x, y, z, col, rx = 0) => {const g = new THREE.BoxGeometry(w, h, d); if (rx) g.rotateX(rx); g.translate(x, y, z); g.deleteAttribute('uv'); C.set(col);
+    const fitted=hallSeat();
+    const seatG = fitted || (() => {const parts = [], add = (w, h, d, x, y, z, col, rx = 0) => {const g = new THREE.BoxGeometry(w, h, d); if (rx) g.rotateX(rx); g.translate(x, y, z); g.deleteAttribute('uv'); C.set(col);
         const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) {a[i * 3] = C.r; a[i * 3 + 1] = C.g; a[i * 3 + 2] = C.b;} g.setAttribute('color', new THREE.BufferAttribute(a, 3)); parts.push(g);};
       add(.5, .1, .46, 0, .4, -.02, '#a3262c'); add(.5, .62, .08, 0, .72, .25, '#a3262c', -.12); add(.1, .4, .36, 0, .2, .02, '#3a2a22'); return mergeGeometries(parts);})();
     const seatPos = [];
@@ -175,16 +177,17 @@ export function makeJiannanHall(ctx, H) {
       for (const sx of [-1, 1]) for (let i = 0; i < 9; i++) {const x = sx * (14.6 + i * .58); SEATS.push({x, z, y, r, blk: sx}); seatPos.push([x, y, z]);}}
     const BAL = [];
     for (let k = 0; k < 6; k++) {const z = 7.0 + 1.55 * k + .9, y = 7.0 + .55 * k; for (let x = -19.6; x <= 19.6; x += .58) if (Math.abs(Math.abs(x) - 13) > 1.2) {BAL.push([x, y, z]); seatPos.push([x, y, z]);}}
-    const sim = new THREE.InstancedMesh(seatG, new THREE.MeshStandardMaterial({vertexColors: true, roughness: .85}), seatPos.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
+    const sim = new THREE.InstancedMesh(seatG, new THREE.MeshStandardMaterial({vertexColors: true, roughness: .85}), seatPos.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), fitted?0:Math.PI);
     seatPos.forEach(([x, y, z], i) => sim.setMatrixAt(i, m4.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(1, 1, 1))));
     sim.material.userData.toy = true; sim.computeBoundingSphere(); inner.add(sim);
+    finishTheatre(inner,rake);
     // 观众：池座前排多、后排少，楼座零星
     const folk = makeFolk(THREE), aud = [];
     SEATS.forEach((s, i) => {const p = .42 - s.r * .012 + (s.blk ? -.12 : 0); if (((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1 < p) {aud.push({x: s.x, y: s.y, z: s.z, ry: Math.PI, v: i}); taken.add(i);}});
     BAL.forEach(([x, y, z], i) => {if (((Math.sin(i * 7.31) * 9137.7) % 1 + 1) % 1 < .18) aud.push({x, y, z, ry: Math.PI, v: i + 3});});
     AUD = folk.crowd(inner, aud, 'sit');
     PERF = folk.crowd(inner, Array.from({length: 26}, (_, i) => ({x: 0, y: -50, z: -21, ry: 0, v: i * 5 + 1})), 'stand');
-    import('./geo_sleep.js?v=994').then(g => g.makeGeoSleep(ctx, {name: '建南大会堂室内', group: inner, x: cx, z: cz, far: 250, near: 150})).catch(() => {});
+    import('./geo_sleep.js?v=1012').then(g => g.makeGeoSleep(ctx, {name: '建南大会堂室内', group: inner, x: cx, z: cz, far: 250, near: 150})).catch(() => {});
   }
 
   // ---------------- 演出时间表
@@ -225,16 +228,24 @@ export function makeJiannanHall(ctx, H) {
   addEventListener('keydown', e => {
     if (e.code !== 'KeyF' || e.repeat || !walkMode()) return;
     const P = ctx.__P; if (!P) return;
-    if (seated) {e.stopImmediatePropagation(); e.preventDefault(); const s = SEATS[seated.i], ax = s.blk ? (Math.abs(s.x) > 17 ? 20.2 : 13) : 13, x = s.blk ? Math.sign(s.x) * ax : (s.x < 0 ? -13 : 13);
-      const [wx, wz] = toW(x, s.z); taken.delete(seated.i); seated = null; P.x = wx; P.z = wz; P.y = Y0 + rake(s.z); P.vy = 0; show(''); return;}
+    if (seated) {e.stopImmediatePropagation(); e.preventDefault(); const s = SEATS[seated.i], x = seated.aisle;
+      const [wx, wz] = toW(x, s.z); taken.delete(seated.i); seated = null; near=null; P.x = wx; P.z = wz; P.y = Y0 + rake(s.z); P.vy = 0; show(''); return;}
     if (near === null) return;
     e.stopImmediatePropagation(); e.preventDefault();
-    const s = SEATS[near]; seated = {i: near}; taken.add(near); P.yaw = F + Math.PI; P.pitch = -.05;
+    const s = SEATS[near], [lx]=toL(P.x,P.z),[wx,wz]=toW(s.x,s.z);
+    const aisle=Math.sign(lx)*(Math.abs(lx)>17?20.1:13);
+    seated={i:near,aisle,yaw:F+Math.PI,x:wx,z:wz}; taken.add(near);
+    Object.assign(P,{x:wx,z:wz,y:Y0+s.y,yaw:seated.yaw,pitch:.051,air:false,vy:0,jT:0});
     const st = showState(); ctx.toast && ctx.toast(`入座：第 ${s.r + 1} 排`, st.open ? '坐着能回体力 · F 起身' : '今天的演出已经结束（08:00～22:00）· F 起身');
   });
 
   (ctx.onFrame = ctx.onFrame || []).push(dt => {
     const cam = ctx.camera && ctx.camera.position, P = ctx.__P; if (!cam) return;
+    // 传送、离开步行模式或离开礼堂时归还座位，避免下次到访被拉回旧座位。
+    if(seated&&(!P||Math.hypot(P.x-seated.x,P.z-seated.z)>2.6||Math.abs(P.y-Y0-SEATS[seated.i].y)>3||
+       (ctx.getMode&&ctx.getMode()!=='walk'))){
+      taken.delete(seated.i);seated=null;near=null;show('');
+    }
     const dc = Math.hypot(cam.x - cx, cam.z - cz);
     if (!inner) {if (dc < 150) build(); else return;}
     {let mv = 0, muf = false;                      // 演出的声音：观众厅里全音量，门厅隔墙闷一点，出了礼堂就停
@@ -252,7 +263,7 @@ export function makeJiannanHall(ctx, H) {
     for (const im of AUD.ims) im.visible = st.open;
     if (!P) return;
     // 坐着：钉在座位上，回体力
-    if (seated) {const sv = SEATS[seated.i], [wx, wz] = toW(sv.x, sv.z); P.x = wx; P.z = wz; P.y = Y0 + sv.y; P.vy = 0; if (ctx.game && ctx.game.rest) ctx.game.rest(dt, 1.5);}
+    if (seated) {const sv = SEATS[seated.i], [wx, wz] = toW(sv.x, sv.z); P.x = wx; P.z = wz; P.y = Y0 + sv.y; P.vy = 0; P.air=false; P.jT=0; if (ctx.game && ctx.game.rest) ctx.game.rest(dt, 1.5);}
     uiT -= dt; if (uiT > 0) return; uiT = .15;
     const [lx, lz] = toL(P.x, P.z), here = insideL(lx, lz) && P.y < Y0 + 15, hall = here && lz < 16.3;
     if (here && !welcomed) {welcomed = true; ctx.toast && ctx.toast('建南大会堂', '1954 年落成，陈嘉庚先生主持兴建 · 国内高校里座位最多的大礼堂之一 · 在走道上按 F 入座看演出');}

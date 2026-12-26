@@ -1,0 +1,66 @@
+/* 局部样式只作用于手机版岗位列表和班中操作条，保留游戏原有昼夜主题。 */
+#gphone .shift-board,.shift-task{--sh-ink:#25374c;--sh-quiet:#556778;--sh-sea:#12695f;--sh-gold:#f9b05c;--sh-paper:#fffaf0;--sh-mint:#d9f4e8;--sh-line:#edddc9;color:var(--sh-ink);font:600 13px/1.5 "Microsoft YaHei",system-ui,sans-serif}
+#gphone .shift-board{flex:none;display:grid;grid-template-columns:minmax(0,1fr);gap:9px;margin-bottom:7px}
+#gphone .shift-board header{position:relative;overflow:hidden;isolation:isolate;display:grid;justify-items:start;gap:2px;padding:12px 14px;border-radius:19px;background:linear-gradient(105deg,#125550 15%,#197470 62%,#299c96);color:#fff8e6;box-shadow:inset 0 -3px #104e4c42}
+#gphone .shift-board header:after{content:"";position:absolute;inset:0 0 0 56%;background:linear-gradient(90deg,#186e69 0%,transparent 51%),url("../assets/ui/job/job_tour.webp") center/cover;z-index:-1}
+#gphone .shift-board header span{font-size:11px;color:#ffdf99;letter-spacing:.6px}
+#gphone .shift-board header strong{font-size:19px;letter-spacing:.24px;line-height:1.4;text-shadow:0 1px 2px #0f4a4d}
+#gphone .shift-board header small{font-size:11px;font-weight:600;color:#e5f9f3}
+#gphone .shift-board button,.shift-task button{position:relative;font:inherit;cursor:pointer;transition:transform .13s,box-shadow .13s;outline-offset:2px;border:0;min-width:0;color:inherit;padding:0;background:transparent}
+#gphone .shift-board button:focus-visible,.shift-task button:focus-visible{outline:3px solid #eb8728}
+#gphone .sh-tabs,#gphone .sh-filters{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+#gphone .sh-tabs{padding:4px;border:1px solid var(--sh-line);background:#f9edde;border-radius:14px}
+#gphone .sh-tabs button{font-size:13px;font-weight:800;border-radius:10px;min-height:33px;padding:5px 0 6px;color:#665649}
+#gphone .sh-tabs button[aria-pressed=true]{background:#fffdf6;box-shadow:0 2px 4px #79321729;color:#b94715}
+#gphone .sh-filters button,#gphone .sh-sort button{border:1px solid var(--sh-line);font-size:12px;color:var(--sh-quiet);background:#fffcf5;border-radius:18px;padding:5px 7px}
+#gphone .sh-filters button[aria-pressed=true]{background:var(--sh-sea);color:white;border-color:#0d5a53}
+#gphone .sh-sort{display:flex;align-items:center;justify-content:space-between;color:var(--ui-dim,#73695f);font-size:12px;margin:0 3px}
+#gphone .sh-sort button{border:0;padding:3px 9px;color:var(--sh-sea);background:var(--sh-mint)}
+#gphone .sh-listing,#gphone .sh-contract{display:flex;align-items:center;gap:10px;box-sizing:border-box;text-align:left;min-height:90px;background:linear-gradient(105deg,#fffefa,#fff8ee);padding:8px 10px 8px 8px;border:1px solid var(--sh-line);border-radius:17px;box-shadow:0 3px #d7b98866;margin-bottom:2px}
+#gphone .sh-listing:hover,#gphone .sh-contract:hover{border-color:#f0ac69;transform:translateY(-1px)}
+#gphone .shift-board button:active,.shift-task button:active{transform:translateY(3px);box-shadow:none}
+.shift-art{display:inline-block;background-image:url("../assets/ui/job/island_shift_12.png");background-size:400% 300%;background-position:var(--x) var(--y);background-repeat:no-repeat;aspect-ratio:1;flex:none}
+#gphone .shift-board .shift-art{object-fit:cover;width:70px;height:70px;border-radius:12px;box-shadow:inset 0 0 0 1px #695d4019}
+#gphone .sh-listing.closed .shift-art{filter:saturate(.46)}
+#gphone .sh-label,#gphone .sh-contract>span:last-child{display:grid;gap:4px;flex:1;min-width:0}
+#gphone .sh-listing b,#gphone .sh-contract b{font-size:14px;font-weight:900;color:var(--sh-ink)}
+#gphone .sh-listing b,#gphone .sh-rate{display:flex;align-items:center;justify-content:space-between;gap:3px}
+#gphone .sh-listing i{font-size:10px;font-weight:700;font-style:normal;color:var(--sh-sea);border-radius:8px;padding:3px 6px;white-space:nowrap;background:var(--sh-mint)}
+#gphone .sh-listing.closed i{color:#78573b;background:#efe6d9}
+#gphone .sh-label small,#gphone .sh-contract small,#gphone .sh-receipt small{font-size:11px;color:var(--sh-quiet);line-height:1.4}
+#gphone .sh-rate,#gphone .sh-contract em,#gphone .sh-receipt strong{font-size:13px;color:#ba4811;font-weight:850;font-style:normal}
+#gphone .sh-rate small{font-size:10px;color:#825e38}
+#gphone .sh-more{color:var(--sh-sea);background:var(--sh-mint);min-height:39px;border-radius:15px}
+#gphone .sh-stats{display:grid;grid-template-columns:repeat(3,1fr);font-size:11px;color:var(--sh-quiet);padding:12px 6px;background:var(--sh-paper);border:1px solid var(--sh-line);border-radius:14px;text-align:center}
+#gphone .sh-stats b{display:block;font-size:16px;color:var(--sh-sea)}
+#gphone .sh-receipt{background:var(--sh-paper);border:1px solid var(--sh-line);border-radius:13px;padding:10px;display:flex;align-items:center;justify-content:space-between}
+#gphone .sh-receipt small{display:block;margin-top:3px}
+#gphone .shift-board h4,#gphone .shift-board p{color:var(--ui-dim);margin:6px 3px;font-size:12px}
+.xwb.sh-cover{background:radial-gradient(ellipse at top,#ffebc7,#db854d)}
+.xwb.sh-cover:not(.res){overflow:hidden}
+body:has(.shift-task:not(.hauling)) .xprompt{visibility:hidden}
+body:has(.shift-task) #gprompt{visibility:hidden}
+.sh-cover .shift-art{width:auto;height:100%;border-radius:14px;box-shadow:0 1px 20px #62302442}
+.sh-cover:before,.sh-cover:after{content:"";position:absolute;width:38px;height:38px;border:8px solid #fffbeb44;border-radius:50%;left:14px;top:56%}
+.sh-cover:after{left:auto;right:5px;top:11px}
+.shift-task{position:fixed;bottom:110px;left:50%;transform:translateX(-50%);width:min(448px,90vw);padding:13px 16px 15px;border:2px solid #ffe7b9;box-shadow:0 6px 0 #925e402b,0 8px 35px #15152138;background:#fffaf1fa;border-radius:20px;z-index:31;box-sizing:border-box;pointer-events:auto}
+body .shift-task{bottom:auto;top:88px}
+.shift-task.taking,.xsea .shift-task,.shift-task.fishing{top:78px}
+.shift-task.taking .sh-row,.shift-task.taking .sh-bar{display:none}
+.shift-task .sh-row{display:flex;align-items:center;gap:9px}
+.shift-task strong{flex:1;font-size:15px}
+.shift-task small{font-size:12px;color:#14665a}
+.shift-task .sh-row button{padding:4px 10px;background:#efe4d6;color:#674d43;font-size:12px;border-radius:10px}
+.shift-task .sh-bar{height:6px;background:#eedfca;border-radius:10px;overflow:hidden;margin:9px 0}
+.shift-task .sh-bar i{display:block;background:#22a389;height:100%;border-radius:10px}
+.sh-text{font-weight:700;font-size:14px;line-height:1.6}
+.sh-act{display:flex;gap:7px;justify-content:center}
+.sh-act:empty,.sh-act[hidden]{display:none}
+.shift-task .sh-act button{flex:1;min-height:39px;border-radius:11px;background:var(--sh-sea);color:white;font-weight:800;box-shadow:0 3px #084d46;padding:6px 9px;margin-top:9px}
+.shift-task .sh-act button.hit{background:#d3521b;box-shadow:0 3px #9f340c}
+.shift-task button:disabled{opacity:.53;cursor:auto}
+.shift-task kbd{background:#ffedc9;color:#70412c;border-radius:5px;padding:2px 5px;margin-right:6px;font:800 12px system-ui}
+.sh-meter{height:14px;margin-top:14px;margin-bottom:3px;background:#c9e4dc;border-radius:10px;position:relative}
+.sh-meter span{background:#ffa448;position:absolute;inset:0 36.5%;border-radius:4px}
+.sh-meter i{position:absolute;top:-5px;height:24px;width:5px;border-radius:10px;transform:translateX(-50%);background:#282c4c}
+@media(max-height:600px){body .shift-task{bottom:auto;top:65px;padding:7px 10px}.shift-task.taking,.xsea .shift-task,.shift-task.fishing{top:22px}}

@@ -2,6 +2,7 @@
 // 坐标：u 沿门头、v 从街面（0）到室内门（D）。中间 2.5 米通道直穿；高柜只贴两侧墙；收银台在右侧墙中段，上面是发光店名；
 // 两头靠门两侧只放 1.1 米以下的矮展台。数据里写 styled: {}, plus: 'mall_style_zh' 就生效（mall_core.js 会把 STYLED 并进去）。
 // 面数：每间要在 4.5 万以内（总策划），小货品全用低面数画法，不用球。
+import {pastry} from './mall_showcase.js?v=1012';
 import {room, blocker, stand, goodsColors} from './mall_style.js?v=1012';
 import {gold, shell} from './finish_objects.js?v=1012';
 
@@ -13,6 +14,7 @@ function ware(R, kind, i, u, y, v, col, strap) {
   if (kind === 'jewel') {R.pot(k === 1 ? '#7a2438' : '#3a4a5a', u, y, v, [[0, .06], [.035, .028], [.13, .075], [.18, .024]], 8);
     B(gold, u, y + .125, v - .076, .085, .008, .006); B(col, u, y + .095, v - .08, .03, .03, .012); for (const e of [-1, 1]) B(gold, u + e * .042, y + .133, v - .068, .008, .045, .006);}
   else if (kind === 'watch') {B('#f2e2c4', u, y, v, .1, .065, .09); B(strap || INK, u, y + .065, v, .04, .014, .15); R.disk(k ? gold : '#d8dce0', u, y + .079, v, .045, .012, 8); R.disk('#fdf8ec', u, y + .091, v, .033, .003, 8);}
+  else if (kind === 'bakery' && Math.abs(u)<R.hw-.45)pastry(R,i,u,y,v);
   else if (kind === 'bakery') {
     if (k === 0) {B('#b8742e', u, y, v, .2, .07, .12); B('#e2a452', u, y + .07, v, .16, .045, .095);}
     else if (k === 1) {for (const e of [-.055, .055]) R.pot('#d8944a', u + e, y, v, [[0, .045], [.03, .062], [.07, .042], [.085, .008]], 8);}

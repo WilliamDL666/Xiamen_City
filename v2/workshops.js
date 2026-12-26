@@ -6,7 +6,9 @@
 //   游戏里：店址在镇邦路西侧（升平路口往南约 40 米，游戏里那块正好是空地），店门口那块空地铺水泥摆 6 张折叠桌（服务员玩法的堂食区）。
 // 接口：ctx.workShops.yuehua = {stations: {cook, waiter}, tables: [{id, x, z, y, yaw, inside, seats: [{x, z, y, yaw}]}], pass（出菜口台面）, cashier（收银）, counter（配料柜前客人点单处）, door（进门点）, cookCam: {pos, look}}
 //   ctx.work 在了就 setStation('cook' | 'waiter', {x, z, y, yaw})。坐标都是世界坐标，yaw = atan2(朝向 x, 朝向 z)
-import {makeShopDetails,shopBoxGeometry,oldShops} from './shop_details.js?v=994';
+import {crafted} from './finish_carve.js?v=1012';
+import {parcels,streetTea,streetNoodles} from './finish_street.js?v=1012';
+import {makeShopDetails,shopBoxGeometry,oldShops} from './shop_details.js?v=1012';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 export function makeWorkShops(ctx) {
@@ -16,24 +18,24 @@ export function makeWorkShops(ctx) {
   out.milktea = milktea(ctx, THREE, scene, ground);
   out.courier = courier(ctx, THREE, scene, ground);
   // 邮轮中心候船厅补满（cruise_hall.js，等 cruise.js 的航站楼起来）
-  import('./cruise_hall.js?v=994').then(m => m.makeCruiseHall(ctx)).catch(e => console.error('候船厅补满', e));
+  import('./cruise_hall.js?v=1012').then(m => m.makeCruiseHall(ctx)).catch(e => console.error('候船厅补满', e));
   // 曾厝垵夜市（nightmarket.js，第二批打工「夜市摊主」）
-  import('./nightmarket.js?v=994').then(m => m.makeNightMarket(ctx)).catch(e => console.error('曾厝垵夜市', e));
+  import('./nightmarket.js?v=1012').then(m => m.makeNightMarket(ctx)).catch(e => console.error('曾厝垵夜市', e));
   // 沙坡尾民宿小屋没有室内（homes.js：门口按 F 进屋睡觉），做饭、冰箱的点位先放在门口，virtual 表示没有实物灶台（玩法设计用门口菜单）
   {const BNB = {x: -692.7, z: 261.3, nx: -.878, nz: -.479}, x = BNB.x + BNB.nx * 1.6, z = BNB.z + BNB.nz * 1.6, p = {x, z, y: ctx.ground(x, z), yaw: Math.atan2(-BNB.nx, -BNB.nz), virtual: true};
     (ctx.homeKitchens = ctx.homeKitchens || {}).bnb = {n: '沙坡尾民宿小屋', stove: p, fridge: p, virtual: true};}
   // 八市（bashi.js，买菜：grocery.js 读 ctx.market.stalls）
-  import('./bashi.js?v=994').then(m => m.makeBashi(ctx)).catch(e => console.error('八市', e));
+  import('./bashi.js?v=1012').then(m => m.makeBashi(ctx)).catch(e => console.error('八市', e));
   // 海上世界（seaworld.js，第三期：海边街区 + 摩天轮底座；点位 ctx.places.seaworld）
-  import('./seaworld.js?v=994').then(m => m.makeSeaWorld(ctx)).then(() => import('./ferris.js?v=994')).then(m => m.makeFerris(ctx)).catch(e => console.error('海上世界', e));   // 生图建模 12-05：底座摆好以后接着装摩天轮转盘 + 吊舱（ferris.js）
+  import('./seaworld.js?v=1012').then(m => m.makeSeaWorld(ctx)).then(() => import('./ferris.js?v=1012')).then(m => m.makeFerris(ctx)).catch(e => console.error('海上世界', e));   // 生图建模 12-05：底座摆好以后接着装摩天轮转盘 + 吊舱（ferris.js）
   // 高崎机场（airport.js，厦门岛北部双航站楼；点位 ctx.places.airport）
-  import('./airport.js?v=994').then(m => m.makeAirport(ctx)).then(() => import('./airliner.js?v=994')).then(m => m.makeAirliner(ctx)).catch(e => console.error('高崎机场', e));   // 生图建模 12-05：场地摆好以后接着放客机（airliner.js：停机位 / 滑行 / 起降）
+  import('./airport.js?v=1012').then(m => m.makeAirport(ctx)).then(() => import('./airliner.js?v=1012')).then(m => m.makeAirliner(ctx)).catch(e => console.error('高崎机场', e));   // 生图建模 12-05：场地摆好以后接着放客机（airliner.js：停机位 / 滑行 / 起降）
   // 地图北边界外远处的对岸和山、两处断头收尾（farshore.js）
-  import('./farshore.js?v=994').then(m => m.makeFarShore(ctx)).catch(e => console.error('远处对岸', e));
+  import('./farshore.js?v=1012').then(m => m.makeFarShore(ctx)).catch(e => console.error('远处对岸', e));
   // 夜空表演观赏点（showspots.js：海上世界看烟花、鹭江边看无人机秀；ctx.places.showSpots）
-  import('./showspots.js?v=994').then(m => m.makeShowSpots(ctx)).catch(e => console.error('观赏点', e));
+  import('./showspots.js?v=1012').then(m => m.makeShowSpots(ctx)).catch(e => console.error('观赏点', e));
   // 家里摆家具的格子（homegrid.js：ctx.homeGrid[帝景苑 / 康莱德 / 民宿]）
-  import('./homegrid.js?v=994').then(m => m.makeHomeGrid(ctx)).catch(e => console.error('摆家具格子', e));
+  import('./homegrid.js?v=1012').then(m => m.makeHomeGrid(ctx)).catch(e => console.error('摆家具格子', e));
   // 员工位交给打工框架（jobs.js 晚一点才起来，等它）
   (async () => {for (let n = 0; n < 240 && !(ctx.work && ctx.work.setStation); n++) await new Promise(r => setTimeout(r, 500));
     if (!ctx.work || !ctx.work.setStation) return;
@@ -192,7 +194,7 @@ function yuehua(ctx, THREE, scene, ground) {
   G.traverse(o => {if (o.isMesh && o.castShadow === false) o.receiveShadow = true;});
   // 店里一盏日光灯的光（暖白，8 米内），镜头 60 米外关掉
   const LT = new THREE.PointLight('#fff4e0', 6, 9, 1.6); LT.position.set((U0 + U1) / 2, 3.1, V0 + 2.5); G.add(LT);
-  makeShopDetails(ctx,'noodle',G);
+  makeShopDetails(ctx,'noodle',G);streetNoodles(G);
   scene.add(G);
   // 远了不画（800 米外）
   {const [cx, cz] = W(0, 12), C = new THREE.Vector3(cx, y0, cz); let t = 0; (ctx.onFrame = ctx.onFrame || []).push(dt => {t -= dt || 0; if (t > 0) return; t = .5; const P = ctx.camera && ctx.camera.position; if (P) {const d = P.distanceTo(C); G.visible = d < 800; LT.visible = d < 60;}});}
@@ -262,7 +264,7 @@ function milktea(ctx, THREE, scene, ground) {
     const m = new THREE.MeshStandardMaterial({map: tex(c), roughness: .6}); m.userData.noToy = true; quad(m, 1.5, .56, (U0 + CG) / 2, .45, CV0 - .012, FRONT).name='milk_front_menu_legacy';}
   // 台面上：收银机、一排展示杯（三种颜色的饮品）、取餐提示牌
   box(U0 + .15, U0 + .55, CH + .05, CH + .1, CV0 + .1, CV0 + .4, '#2c2f33'); box(U0 + .2, U0 + .5, CH + .1, CH + .32, CV0 + .3, CV0 + .34, '#1d2024');
-  [['#e8dcc6', '#3b2a22'], ['#f0c44a', '#f8f2e0'], ['#f29a6a', '#fff2e4']].forEach(([a, b], i) => {const u = U0 + .9 + i * .28; cyl(.045, .04, .16, a, u, CH + .05, CV0 + .2, 12); cyl(.046, .046, .015, b, u, CH + .21, CV0 + .2, 12); box(u - .004, u + .004, CH + .21, CH + .33, CV0 + .2, CV0 + .208, '#e65a4a');});
+  if(!crafted)[['#e8dcc6', '#3b2a22'], ['#f0c44a', '#f8f2e0'], ['#f29a6a', '#fff2e4']].forEach(([a, b], i) => {const u = U0 + .9 + i * .28; cyl(.045, .04, .16, a, u, CH + .05, CV0 + .2, 12); cyl(.046, .046, .015, b, u, CH + .21, CV0 + .2, 12); box(u - .004, u + .004, CH + .21, CH + .33, CV0 + .2, CV0 + .208, '#e65a4a');});
   {const [c, g] = cv(128, 96); g.fillStyle = GREEN; g.fillRect(0, 0, 128, 96); g.fillStyle = '#fff'; g.font = `bold 30px ${HEI}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('取餐', 64, 50);
     const m = new THREE.MeshStandardMaterial({map: tex(c), roughness: .6}); m.userData.noToy = true; quad(m, .26, .195, CG - .3, CH + .17, CV0 + .02, FRONT); box(CG - .43, CG - .17, CH + .05, CH + .07, CV0 + .01, CV0 + .1, '#e0e0dc');}
   // ===== 后柜：不锈钢操作台 + 机器 =====
@@ -287,7 +289,7 @@ function milktea(ctx, THREE, scene, ground) {
   // 合并
   {const g = mergeGeometries(parts); g.computeVertexNormals(); const m = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .55}); m.userData.noToy = true; const me = new THREE.Mesh(g, m); me.castShadow = true; me.receiveShadow = true; G.add(me);}
   const LT = new THREE.PointLight('#fff6e8', 5, 7, 1.6); LT.position.set((U0 + U1) / 2, 3.1, (F + B) / 2); G.add(LT);
-  makeShopDetails(ctx,'milktea',G);
+  makeShopDetails(ctx,'milktea',G);streetTea(G);
   scene.add(G);
   {const [cx, cz] = W(-1.25, 13), C = new THREE.Vector3(cx, y0, cz); let t = 0; (ctx.onFrame = ctx.onFrame || []).push(dt => {t -= dt || 0; if (t > 0) return; t = .5; const P = ctx.camera && ctx.camera.position; if (P) {const d = P.distanceTo(C); G.visible = d < 600; LT.visible = d < 50;}});}
   // ===== 走动：小间里放行（盖过骑楼楼块的碰撞），墙、柜台、后柜、冷柜挡人 =====
@@ -367,7 +369,7 @@ function courier(ctx, THREE, scene, ground) {
     for (const [a, b] of [[0, -1.2], [-.5, .9], [.5, .9]]) cyl(.24, .24, .1, '#1e2023', u + a, .24, v + b, 14, Math.PI / 2);}
   {const g = mergeGeometries(parts); g.computeVertexNormals(); const m = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .6}); m.userData.noToy = true; const me = new THREE.Mesh(g, m); me.castShadow = true; me.receiveShadow = true; G.add(me);}
   const LT = new THREE.PointLight('#f4f8ff', 4, 8, 1.6); LT.position.set(0, 3.0, (V0 + V1) / 2); G.add(LT);
-  scene.add(G);
+  parcels(G);scene.add(G);
   // 碰撞
   const poly = (u0, u1, v0, v1) => [W(u0, v0), W(u1, v0), W(u1, v1), W(u0, v1)];
   const coll = (u0, u1, v0, v1, y1 = y0 + 3.6) => {const p = poly(u0, u1, v0, v1), xs = p.map(q => q[0]), zs = p.map(q => q[1]); const o = {p, bb: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], y0: y0 - 1, y1}; if (ctx.addColl) ctx.addColl(o); else (ctx.colliders = ctx.colliders || []).push(o);};

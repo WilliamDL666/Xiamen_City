@@ -1,3 +1,4 @@
+import {appIcon} from './ui_icons.js?v=1012';
 // ---------- 时间自己调（玩法设计 2026-12-06，用户反馈，总策划派 ②）----------
 // 手机「时间」App（主屏图标在 phone_ui.js 的 APPS 里，页面 ctx.phonePages.clock）：
 //   · 跳到某个时刻：早上 07:00、中午 12:00、黄昏 17:30、夜里 20:00，或者拨到具体几点（半小时一格）再「跳过去」。
@@ -44,12 +45,12 @@ export function makeTimeCtl(ctx) {
     return `<div style="padding:6px 4px;font:14px 'Microsoft YaHei',sans-serif;color:var(--cink,#4a3426)">
 <div class="card" style="text-align:center;padding:14px"><div style="font-size:40px;font-weight:900;letter-spacing:1px">${hm(mday())}</div><div style="opacity:.75">${C ? C.text() : ''}</div>
 <div style="margin-top:4px;font-size:12px;opacity:.7">${RATES.find(r => r[0] === rate)[2]}${subtitle}</div></div>
-<div class="lb" style="margin:12px 4px 4px;font-weight:900">跳到</div><div>${[[420, '🌅 早上 07:00'], [720, '☀️ 中午 12:00'], [1050, '🌇 黄昏 17:30'], [1200, '🌙 夜里 20:00']].map(([m, t]) => btn('jump', m, t, false)).join('')}</div>
+<div class="lb" style="margin:12px 4px 4px;font-weight:900">跳到</div><div>${[[420,'dawn','早上 07:00'],[720,'day','中午 12:00'],[1050,'dusk','黄昏 17:30'],[1200,'night','夜里 20:00']].map(([m,ic,t])=>btn('jump',m,appIcon(ic)+' '+t,false)).join('')}</div>
 <div style="display:flex;align-items:center;gap:6px;margin:6px 4px">${btn('dial', -30, '−', false)}<b style="font-size:22px;min-width:70px;text-align:center">${hm(dial)}</b>${btn('dial', 30, '＋', false)}${btn('jump', dial, '跳过去', true)}</div>
 <div style="font-size:12px;opacity:.7;margin:0 4px">只往后跳：选的钟点今天已经过了就是明天的。跳过的烟花、无人机场次不补放。</div>
-<div class="lb" style="margin:12px 4px 4px;font-weight:900">时间流速</div><div>${RATES.map(([k, ic, t]) => btn('rate', k, `${ic} ${t}`, k === rate)).join('')}</div>
+<div class="lb" style="margin:12px 4px 4px;font-weight:900">时间流速</div><div>${RATES.map(([k,,t]) => btn('rate',k,appIcon(k==='normal'?'resume':k)+' '+t,k===rate)).join('')}</div>
 ${nf || nd ? `<div style="font-size:12px;line-height:1.8;opacity:.82;margin:10px 4px">
-${[nf,nd].filter(Boolean).map(s=>`<div>${s.kind==='fireworks'?'🎆':'✨'} ${where(s)} · ${s.p.n}　${live?.kind===s.kind?'演出中':T.whenText(s)}</div>`).join('')}
+${[nf,nd].filter(Boolean).map(s=>`<div>${appIcon(s.kind==='fireworks'?'fireworks':'drones')} ${where(s)} · ${s.p.n}　${live?.kind===s.kind?'演出中':T.whenText(s)}</div>`).join('')}
 ${nf&&!live&&nf.t-clock()>2&&nf.t-clock()<1440?btn('jump',nf.start-1,'到烟花开场前 1 分钟',false):''}
 </div>` : ''}</div>`;
 

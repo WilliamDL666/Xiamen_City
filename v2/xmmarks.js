@@ -1,32 +1,32 @@
-import {kempinski} from './kempinski.js?v=994';
-import {nanputuo} from './nanputuo.js?v=994';
-import {northView} from './northview.js?v=994';
-import {kaihe} from './kaihe.js?v=994';
-import {pigeonLawn} from './pigeon_lawn.js?v=994';
-import {pearlTower} from './pearl_tower.js?v=994';
-import {huliMemorial} from './huli_memorial.js?v=994';
-import {artWorks} from './port_works.js?v=994';
-import {guanyin} from './guanyin.js?v=994';
-import {huangcuo} from './huangcuo.js?v=994';
-import {zhongPark} from './zhongpark.js?v=994';
-import {xidi} from './xidi.js?v=994';
-import {shuzhuang} from './shuzhuang.js?v=994';
-import {makeExpo} from './expo_coast.js?v=994';
-import {baguaHall} from './bagua_hall.js?v=994';
-import {morningEgret,basinEdge,pierHeight,egretLanding} from './egret_quay.js?v=994';
-import {waterfront} from './quay_block.js?v=994';
-import {moor} from './sampans.js?v=994';
-import {gardenWalk} from './garden_walk.js?v=994';
-import {stop as buildCableStop} from './zhonggu_stop.js?v=994';
-import {makeBaskets,stationDetail,support,towers,hillside} from './zhonggu_detail.js?v=994';
-import {makePassenger} from './ferry_walk.js?v=994';
+import {kempinski} from './kempinski.js?v=1012';
+import {nanputuo} from './nanputuo.js?v=1012';
+import {northView} from './northview.js?v=1012';
+import {kaihe} from './kaihe.js?v=1012';
+import {pigeonLawn} from './pigeon_lawn.js?v=1012';
+import {pearlTower} from './pearl_tower.js?v=1012';
+import {huliMemorial} from './huli_memorial.js?v=1012';
+import {artWorks} from './port_works.js?v=1012';
+import {guanyin} from './guanyin.js?v=1012';
+import {huangcuo} from './huangcuo.js?v=1012';
+import {zhongPark} from './zhongpark.js?v=1012';
+import {xidi} from './xidi.js?v=1012';
+import {shuzhuang} from './shuzhuang.js?v=1012';
+import {makeExpo} from './expo_coast.js?v=1012';
+import {baguaHall} from './bagua_hall.js?v=1012';
+import {morningEgret,basinEdge,pierHeight,egretLanding} from './egret_quay.js?v=1012';
+import {waterfront} from './quay_block.js?v=1012';
+import {moor} from './sampans.js?v=1012';
+import {gardenWalk} from './garden_walk.js?v=1012';
+import {stop as buildCableStop} from './zhonggu_stop.js?v=1012';
+import {makeBaskets,stationDetail,support,towers,hillside} from './zhonggu_detail.js?v=1012';
+import {makePassenger} from './ferry_walk.js?v=1012';
 // 照实景复刻的几处地标（Blender 模型在 assets/xmmarks/）：南普陀寺、胡里山炮台、华侨博物院、厦门轮渡码头。
 // 摆放数据（中心、朝向）由数据管线按 OSM 算好放在 W.lmk 里；原来这些位置上的数据楼块已经去掉。
 // 模型的正面朝自己的 +Z；放到世界里 rotation.y = 朝向角（正面朝 (sin, cos)）。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=994';
-import {makePenthouse} from './penthouse.js?v=994';
-import {addWarmWindows} from './interior_light.js?v=994';
+import {makeToy} from './toy.js?v=1012';
+import {makePenthouse} from './penthouse.js?v=1012';
+import {addWarmWindows} from './interior_light.js?v=1012';
 
 export async function makeXmMarks(ctx) {
   const {THREE, scene, W, ground, GL} = ctx;
@@ -84,18 +84,18 @@ export async function makeXmMarks(ctx) {
     for (const o of FARL) {if (!o.parent) continue; const far = o.position.distanceTo(P) > FAR_D; if (o.userData.__far === far) continue;
       if (far && !o.userData.__farG) {if (built++ >= (OLDXF ? 2 : 1)) {if (!OLDXF) farT = .05; continue;} for (const c of o.children) {c.userData.__det = true; c.userData.__vis0 = c.visible;} const g = farOf(o); o.add(g); o.userData.__farG = g;}   // 一次最多现做两栋；__vis0 记下原来藏没藏（生图建模 12-03：帝景苑最高那栋的 dj_ph_* 是故意藏掉的，回到近处不能再打开，不然大平层窗外被模型玻璃挡住）
       o.userData.__far = far; for (const c of o.children) {if (c === o.userData.__farG) c.visible = far; else if (c.userData.__det) c.visible = !far && c.userData.__vis0 !== false;}}});
-  const loadBld = n => cache['bld:' + n] || (cache['bld:' + n] = GL.loadAsync(`../assets/bld/${n}.glb?v=994`).then(g => {prepBld(g.scene); return g.scene;}));
-  const bldJson = n => fetch(`../assets/bld/${n}.json?v=994`).then(r => r.json());
+  const loadBld = n => cache['bld:' + n] || (cache['bld:' + n] = GL.loadAsync(`../assets/bld/${n}.glb?v=1012`).then(g => {prepBld(g.scene); return g.scene;}));
+  const bldJson = n => fetch(`../assets/bld/${n}.json?v=1012`).then(r => r.json());
   // 按 assets/bld/<n>.json 的 c / face 摆，y 给定（缺省用 json 的 g）；返回 {m, y, P}，P(lx, lz) = 模型局部 → 世界 xz
   const bldPlace = async (n, y) => {
     const j = await bldJson(n), m = (await loadBld(n)).clone(), yy = y ?? j.g, c = Math.cos(j.face), s = Math.sin(j.face);
     m.position.set(j.c[0], yy, j.c[1]); m.rotation.y = j.face; scene.add(m); farReg(m);
     return {m, y: yy, j, P: (lx, lz) => [j.c[0] + lx * c + lz * s, j.c[1] - lx * s + lz * c]};
   };
-  const load = n => n.startsWith('bld:') ? loadBld(n.slice(4)) : cache[n] || (cache[n] = GL.loadAsync(`../assets/xmmarks/${n}.glb?v=994`).then(g => {g.scene.traverse(o => {if (o.isMesh) {o.castShadow = o.receiveShadow = true; o.material.roughness = .7; if (!TEMPLE.has(n)) o.material.userData.toyWin = true;}}); return g.scene;}));
+  const load = n => n.startsWith('bld:') ? loadBld(n.slice(4)) : cache[n] || (cache[n] = GL.loadAsync(`../assets/xmmarks/${n}.glb?v=1012`).then(g => {g.scene.traverse(o => {if (o.isMesh) {o.castShadow = o.receiveShadow = true; o.material.roughness = .7; if (!TEMPLE.has(n)) o.material.userData.toyWin = true;}}); return g.scene;}));
   // 加载提速（生图建模）：下面是一个个 await 往下摆的，40 个模型排队读要 6 秒左右；这里先把要用的一起发出去（load 按名字缓存，后面原样取用，结果不变）
   for (const n of ['tianwang', 'zhonglou', 'daxiong', 'dabei', 'cangjing', 'hulishan', 'qiaobo', 'lundu', 'bld:huizhan', 'bld:gangqin', 'pavilion', 'zsgate', 'zcagate', 'xmgate', 'zwgate', 'dawn_egret', 'xiehe', 'huangry', 'haitian', 'catholic', 'jpcons',
-    'westin', 'zhonghua', 'cruise', 'ferry', 'bld:lujiang', 'customs', 'bld:fortune', 'bld:ccb', 'bld:dijing', 'bld:coast', 'bld:laiya', 'bld:dyterm', 'bld:lvfa', 'theatre', 'shuyuan', 'riguang', 'koxinga']) if(oldNan||!TEMPLE.has(n))load(n).catch(() => {});
+    'westin', 'zhonghua', 'cruise', 'ferry', 'bld:lujiang', 'customs', 'bld:fortune', 'bld:ccb', 'bld:dijing', 'bld:coast', 'bld:laiya', 'bld:dyterm', 'bld:lvfa', 'theatre', 'shuyuan', 'riguang', 'koxinga']) if((oldNan||!TEMPLE.has(n))&&(n!=='zhonghua'||/[?&]oldmalls4\b/.test(location.search)))load(n).catch(() => {});   // 中华城旧模型只在 ?oldmalls4 时用
   ctx.dropMark = n => {delete cache[n];};   // 旧楼释放后把这里存的原件也丢掉（地编 2026-12-17）
   const stone = new THREE.MeshStandardMaterial({color: '#9a9387', roughness: .9});
   const terr = [];
@@ -153,7 +153,7 @@ export async function makeXmMarks(ctx) {
 
   // ---------------- 厦门轮渡码头：岸边候船楼 + 有盖栈桥 + 两座趸船（位置全按 OSM，外观按卫星图和百度街景）----------------
   if (L.lundu) {
-    const fp = await fetch('../assets/xmmarks/lundu_fp.json?v=994').then(r => r.json()), g = L.lundu;
+    const fp = await fetch('../assets/xmmarks/lundu_fp.json?v=1012').then(r => r.json()), g = L.lundu;
     const m = (await load('lundu')).clone(); m.position.set(g.c[0], 0, g.c[1]); m.rotation.y = g.face; scene.add(m); farReg(m);
     const c = Math.cos(g.face), s = Math.sin(g.face), W = ([bx, by]) => [g.c[0] + bx * c - by * s, g.c[1] - bx * s - by * c];
     const [dx, dz] = W(fp.dock); ctx._lunduPt = [dx, dz, g.face];                                    // 轮渡靠在「环鼓轮渡」趸船外侧
@@ -425,35 +425,42 @@ export async function makeXmMarks(ctx) {
     if (!L[k]) continue;
     const g = L[k], r = await put(k, g.c[0], g.c[1], g.face, hw, hd, 0);
     r.coll(-hw, hw, -hd, hd);
+    ctx.kempinski?.inns?.cut(k,r.m);
     glowNight(r.m, glow);
     const [sx, sz] = r.P(0, sd);
     spotSet(name, sub, sx, sz, g.c[0], g.c[1]);
   }
   // 中华城：OSM 占地 + 卫星图（GCJ 偏移改正后）的屋顶 + 百度街景的立面；碰撞按骑楼廊后面的店面线，廊下能走
   if (L.zhonghua) {
-    const g = L.zhonghua, fp = await fetch('../assets/xmmarks/zhonghua_fp.json?v=994').then(r => r.json());
-    const r = await put('zhonghua', g.c[0], g.c[1], g.face, 1, 1, 0, false);           // 地面已按占地压平，取中心高度
+    const g = L.zhonghua, fp = await fetch('../assets/xmmarks/zhonghua_fp.json?v=1012').then(r => r.json());
+    const OLD4 = /[?&]oldmalls4\b/.test(location.search);   // 地编 12-23：新外壳走 tripo 地标（tools/v2/mall_zhonghua_shell.py，碰撞在配置的 coll 里），这里的旧烘焙模型只在 ?oldmalls4 时摆
+    const fc = Math.cos(g.face), fs = Math.sin(g.face);
+    const r = OLD4 ? await put('zhonghua', g.c[0], g.c[1], g.face, 1, 1, 0, false) : {P: (lx, lz) => [g.c[0] + lx * fc + lz * fs, g.c[1] - lx * fs + lz * fc]};   // 地面已按占地压平，取中心高度
     const W = ([bx, by]) => r.P(bx, -by);                                  // Blender 局部（x，y）→ 世界
+    if (OLD4) {
     const p = fp.inner.map(W);
     ctx.colliders.push({p, bb: [Math.min(...p.map(q => q[0])), Math.min(...p.map(q => q[1])), Math.max(...p.map(q => q[0])), Math.max(...p.map(q => q[1]))]});
     glowNight(r.m, .15);
     if (fp.tower) {const [ox, oy, Rt] = fp.tower, q = Array.from({length: 12}, (_, k) => W([ox + (Rt - 2.6) * Math.cos(k * Math.PI / 6), oy + (Rt - 2.6) * Math.sin(k * Math.PI / 6)]));   // 北角圆塔：柱廊后面的玻璃墙
       ctx.colliders.push({p: q, bb: [Math.min(...q.map(v => v[0])), Math.min(...q.map(v => v[1])), Math.max(...q.map(v => v[0])), Math.max(...q.map(v => v[1]))]});}
+    }
     const O = fp.outer, n = O.length;                                      // 骑楼廊外直接是人行道（实景没有草地隔着）：沿骑楼那几面外墙往外铺到马路边
     for (let i = 0; i < n; i++) {
-      if (!fp.arc[i]) continue;
-      const [ax, ay] = O[i], [bx, by] = O[(i + 1) % n], Lg = Math.hypot(bx - ax, by - ay), nx = (by - ay) / Lg, ny = -(bx - ax) / Lg;
-      const ring = [[ax - nx * .3, ay - ny * .3], [bx - nx * .3, by - ny * .3], [bx + nx * 22, by + ny * 22], [ax + nx * 22, ay + ny * 22]].map(W);
+      if (!fp.arc[i] && OLD4) continue;
+      const [ax, ay] = O[i], [bx, by] = O[(i + 1) % n], Lg = Math.hypot(bx - ax, by - ay), nx = (by - ay) / Lg, ny = -(bx - ax) / Lg, d0 = fp.arc[i] ? 4.3 : .3, d1 = fp.arc[i] ? 22 : 9;
+      const ring = [[ax - nx * d0, ay - ny * d0], [bx - nx * d0, by - ny * d0], [bx + nx * d1, by + ny * d1], [ax + nx * d1, ay + ny * d1]].map(W);   // 骑楼：从店面线铺起，廊下不长草；石顶街几面：门外铺 9 米人行道
       ctx.plazas.push({rings: [ring], ch: 'foot', clear: true, bb: [Math.min(...ring.map(q => q[0])), Math.min(...ring.map(q => q[1])), Math.max(...ring.map(q => q[0])), Math.max(...ring.map(q => q[1]))]});
     }
-    for (const [mx, my, sa, txt] of fp.signs) {                             // 入口上方的招牌（街景里的真招牌：家乐福、C-CITY 中华城）
+    if (fp.yard) {const ring = fp.yard.map(W);                              // 内院：铺装区，地上不长草
+      ctx.plazas.push({rings: [ring], ch: 'foot', clear: true, bb: [Math.min(...ring.map(q => q[0])), Math.min(...ring.map(q => q[1])), Math.max(...ring.map(q => q[0])), Math.max(...ring.map(q => q[1]))]});}
+    if (OLD4) for (const [mx, my, sa, txt] of fp.signs) {                   // 入口上方的招牌（新外壳的招牌做在模型里）
       const nx = Math.cos(sa), ny = Math.sin(sa), sg = new THREE.Group();
       sg.position.set(mx + nx * .68, 5.65, -(my + ny * .68)); sg.rotation.y = Math.atan2(nx, -ny); r.m.add(sg);
       textOn({m: sg}, txt, 0, 0, 0, 11, 1.1, txt.startsWith('C-CITY') ? '#f2f2ee' : '#1d4fa0', 'bold 200px "Microsoft YaHei","SimHei",sans-serif');
     }
     const [mx, my, sa] = fp.signs[1], nx = Math.cos(sa), ny = Math.sin(sa);   // 落脚点：C-CITY 入口外 30 米的思明南路上
     const [sx, sz] = W([mx + nx * 30, my + ny * 30]);
-    spotSet('中华城', '思明南路 · 米白石材骑楼 · 家乐福', sx, sz, ...W([mx, my]));
+    spotSet('中华城', '思明南路 · 米白石材骑楼 · 盒马', sx, sz, ...W([mx, my]));
   }
   if (L.cruise) {                                                       // 东渡邮轮中心：一艘大邮轮靠在码头边
     const m = (await load('cruise')).clone();
@@ -466,9 +473,9 @@ export async function makeXmMarks(ctx) {
   }
   if (L.cterm) {
     try {
-      const {makeCruiseTerminal}=await import('./cruise.js?v=994');
+      const {makeCruiseTerminal}=await import('./cruise.js?v=1012');
       ctx.cruiseTerm=makeCruiseTerminal(ctx,L.cterm,L.cruise);
-      const [{makeCruisePlaza},{quayside}]=await Promise.all([import('./cruise_plaza.js?v=994'),import('./cruise_quay.js?v=994')]);
+      const [{makeCruisePlaza},{quayside}]=await Promise.all([import('./cruise_plaza.js?v=1012'),import('./cruise_quay.js?v=1012')]);
       quayside(ctx,ctx.cruiseTerm,L.cterm.corr);
       makeCruisePlaza(ctx,ctx.cruiseTerm);
     } catch (e) {console.error('邮轮中心', e);}
@@ -482,7 +489,7 @@ export async function makeXmMarks(ctx) {
     const DOCK = 40, RUN = D * 1.05 / 5, CY = 2 * (DOCK + RUN), boats = [];
     const classic = new URLSearchParams(location.search).has('oldharbour');
     const hull = await load('ferry');
-    const cabin = classic ? null : await GL.loadAsync('../assets/bld/harbour_ferry.glb?v=994').then(g => g.scene).catch(e => {console.warn('轮渡沿用原船', e); return null;});
+    const cabin = classic ? null : await GL.loadAsync('../assets/bld/harbour_ferry.glb?v=1012').then(g => g.scene).catch(e => {console.warn('轮渡沿用原船', e); return null;});
     for (const ph of [0, CY / 2]) {
       const m = new THREE.Group(), far = hull.clone(), close = cabin?.clone();
       m.add(far); glowNight(far, .25); if (close) m.add(close);
@@ -588,8 +595,9 @@ export async function makeXmMarks(ctx) {
   // ======== 第六批：鹭江道的鹭江宾馆、海关大楼（照维基共享资源实景照片）========
   // 鹭江宾馆：OSM 的 C 形占地（临海直墙 + 大圆弧）+ 百度街景的立面（红砖、白栏杆阳台、琉璃瓦檐、石柱瓦顶门廊）
   if (L.lujiang) {
-    const g = L.lujiang, fp = await fetch('../assets/xmmarks/lujiang_fp.json?v=994').then(r => r.json());
+    const g = L.lujiang, fp = await fetch('../assets/xmmarks/lujiang_fp.json?v=1012').then(r => r.json());
     const r = await put('bld:lujiang', g.c[0], g.c[1], g.face, 44, 26, 0, false, true);   // 新模型（tools/v2/bld/b_lujiang.py），坐标同旧 lujiang.glb
+    ctx.kempinski?.inns?.cut('lujianghotel',r.m);
     const W = ([bx, by]) => r.P(bx, -by), p = fp.outer.map(W);
     ctx.colliders.push({p, bb: [Math.min(...p.map(q => q[0])), Math.min(...p.map(q => q[1])), Math.max(...p.map(q => q[0])), Math.max(...p.map(q => q[1]))]});
     /* 夜景：新模型里大堂、灯笼是 lit 材质，自己会亮 */
@@ -598,7 +606,7 @@ export async function makeXmMarks(ctx) {
      ctx.plazas.push({rings: [ring], ch: 'foot', clear: true, bb: [Math.min(...ring.map(q => q[0])), Math.min(...ring.map(q => q[1])), Math.max(...ring.map(q => q[0])), Math.max(...ring.map(q => q[1]))]});}
     sg.position.set(mx + nx * 6.9, 8.9, -(my + ny * 6.9)); sg.rotation.y = Math.atan2(nx, -ny); r.m.add(sg);
     textOn({m: sg}, '鹭江宾馆', 0, 0, 0, 4.4, .75, '#e8c15a', 'bold 200px "Microsoft YaHei","SimHei",sans-serif');
-    const [sx, sz] = W([mx + nx * 32, my + ny * 32]);
+    const [sx, sz] = W([mx + nx * 9, my + ny * 9]);
     spotSet('鹭江宾馆', '鹭江道 · 红砖楼、琉璃瓦檐、圆弧转角', sx, sz, ...W([mx, my]));
   }
   for (const [k, name, sub, hw, hd, sd] of [['customs', '厦门海关大楼', '鹭江道老海关钟楼 · 蓝玻璃塔身', 11.85, 36, 62]]) {
@@ -749,7 +757,7 @@ export async function makeXmMarks(ctx) {
       }
       {const t = tallest, [px, pz] = t.F.P(t.um, t.wm);   // 加载提速（生图建模）：大平层挪到开场后的后台任务；玩家开局就在楼边时 main.js 会先建好
         (ctx.deferBuild = ctx.deferBuild || []).push({name: '帝景苑大平层', x: px, z: pz, r: 260, run: () => {try {ctx.penthouse = makePenthouse(ctx, {F: t.F, um: t.um, wm: t.wm, hu: t.hu, hw: t.hw, R: Math.min(t.hu, t.hw) * .42, g: t.g, Yf: t.Yf, Yc: t.Yc, Yt: t.Yt});} catch (e) {console.error('大平层', e);}}});
-        import('./geo_sleep.js?v=994').then(m => m.makeGeoSleep(ctx, {name: '帝景苑大平层', get: () => ctx.penthouse && ctx.scene.children.find(o => o.isGroup && o.position.y === ctx.penthouse.Yf), x: px, z: pz})).catch(e => console.error('大平层睡眠', e));   // 地编 12-11：离开 700 米、看不见时压缩释放，走近分帧还原
+        import('./geo_sleep.js?v=1012').then(m => m.makeGeoSleep(ctx, {name: '帝景苑大平层', get: () => ctx.penthouse && ctx.scene.children.find(o => o.isGroup && o.position.y === ctx.penthouse.Yf), x: px, z: pz})).catch(e => console.error('大平层睡眠', e));   // 地编 12-11：离开 700 米、看不见时压缩释放，走近分帧还原
       }
     }
     // ---- 海岸国际酒店（鹭江道 96 号钻石海岸，现外滩美居酒店；百度街景 鹭江道开元路口）----

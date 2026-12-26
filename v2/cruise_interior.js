@@ -1,10 +1,12 @@
-import {fitGallery} from './liner_gallery.js?v=994';
-import {retrofit,windows,fitLiner} from './liner_studio.js?v=994';
+import {seafrontLounge,oceanSuite,oceanDinner,oceanStage} from './finish_ocean.js?v=1012';
+import {crafted} from './finish_carve.js?v=1012';
+import {fitGallery} from './liner_gallery.js?v=1012';
+import {retrofit,windows,fitLiner} from './liner_studio.js?v=1012';
 // 鼓浪屿号可游览船内：沿用现有 Oriana 级船体与玩具风，内部是游戏适配布局，不冒充原船平面图。
 // 参考：Michael Byard 的 Oriana 实拍（Tiffany Court、中庭、餐厅、Theatre Royal），出处见本次验收文档。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=994';
-import {makeCruiseDecor} from './cruise_decor.js?v=994';
+import {makeFolk} from './toyfolk.js?v=1012';
+import {makeCruiseDecor} from './cruise_decor.js?v=1012';
 
 // 从旧的实心楼块中切出房间、楼梯井、门窗；保留各属性，加载时一次处理。
 function cutBoxes(T, geo, boxes) {
@@ -157,11 +159,11 @@ export function makeCruiseInterior(ctx, CS, model, D) {
   const dw = GEO.get(current).get(M.wall); for (let i = 0; i < dw.length; i++) dw[i] = cutBoxes(T, dw[i], diningWindows);
   if(!retrofit)for (const x of [0, 12, 44]) for (const s of [-1, 1]) {const y = s * 12.78; for (const xx of [x - 1.6, x + 1.6]) B(M.gold, xx - .07, xx + .07, y - .1, y + .1, dz + .95, dz + 2.8); for (const zz of [dz + .98, dz + 2.72]) B(M.gold, x - 1.6, x + 1.6, y - .1, y + .1, zz, zz + .08); B(glass, x - 1.5, x + 1.5, y - .015, y + .015, dz + 1.08, dz + 2.7);}
   B(M.wood, 28, 32, -9.7, 9.7, dz, dz + .95); B(M.metal, 27.8, 32.2, -10, 10, dz + .95, dz + 1.04); block(27.8, 32.2, -10, 10, dz, dz + 1.1);
-  for (let i = 0; i < 8; i++) {const y = -8.6 + i * 2.45; B(M.metal, 28.2, 31.6, y - .85, y + .85, dz + 1.05, dz + 1.12); B(i % 2 ? M.orange : M.green, 28.4, 31.4, y - .7, y + .7, dz + 1.13, dz + 1.23); C(M.metal, 30, y, dz + 1.3, .2, .1);}
+  for (let i = 0; i < 8; i++) {const y = -8.6 + i * 2.45; B(M.metal, 28.2, 31.6, y - .85, y + .85, dz + 1.05, dz + 1.12); if (retrofit && crafted)continue; B(i % 2 ? M.orange : M.green, 28.4, 31.4, y - .7, y + .7, dz + 1.13, dz + 1.23); C(M.metal, 30, y, dz + 1.3, .2, .1);}
   B(M.white, 24.5, 27, -11.6, -10.1, dz, dz + .9); for (let i = 0; i < 6; i++) C(M.white, 25.8, -10.8, dz + .92 + i * .035, .32, .025); sign('海景自助餐 · F 取餐', retrofit?26.95:33, 0, dz + (retrofit?3.58:2.8), retrofit?5.1:8, retrofit?.49:.9, Math.PI);
   const diners = []; for (const x of [-7, 5, 17, 43]) for (const y of [-7.5, 7.5]) {C(M.gold, x, y, dz, .22, .75); C(M.white, x, y, dz + .75, 1.55, .08, 20); block(x - 1.3, x + 1.3, y - 1.3, y + 1.3, dz, dz + .9);
     C(M.metal, x, y, dz + 3.5, .035, 2); const shade = new T.ConeGeometry(.85, .38, 12, 1, true); shade.translate(x, dz + 3.4, -y); put(M.gold, shade); C(M.light, x, y, dz + 3.18, .45, .08);
-    for (const s of [-1, 1]) {chair(x, y + s * 2.1, dz, s > 0 ? 0 : Math.PI); C(M.white, x + .4, y, dz + .84, .3, .025); if (x !== 17) diners.push({x, y: dz, z: -(y + s * 2.1), ry: s > 0 ? 0 : Math.PI, v: diners.length % 8});}}
+    for (const s of [-1, 1]) {chair(x, y + s * 2.1, dz, s > 0 ? 0 : Math.PI); C(M.white, x + .4, y, dz + .84, .3, .025); if (x !== 17 && s*y>0) diners.push({x, y: dz, z: -(y + s * 2.1), ry: s > 0 ? 0 : Math.PI, v: diners.length % 8});}}
   folk.crowd(current, diners, 'sit'); plant(50, -10, dz); plant(50, 10, dz); D.ia.ia_dining = [24, 0, dz, 0];
 
   // 11层：两侧座椅和中央过道，舞台、红帷幕、演员与发光装饰。
@@ -221,8 +223,12 @@ export function makeCruiseInterior(ctx, CS, model, D) {
   if(retrofit)fitLiner(groups,block);
   const gallery=renew?fitGallery(groups,floors,ramps,block):null;
   const poolSurface=retrofit&&groups.get('甲板伞具与游客').getObjectByName('池面');
+  if(retrofit&&crafted){
+    seafrontLounge(groups.get('中庭大堂'));oceanSuite(groups.get('客房走廊与705海景房'));
+    oceanDinner(groups.get('海景自助餐厅'));oceanStage(groups.get('星海剧场'));
+  }
   const decor = makeCruiseDecor(ctx, groups, obstacles);
-  const detailReady = Promise.all([ctx.GL.loadAsync('../assets/bld/cruise_interior_detail.glb?v=994'), fetch('../assets/bld/cruise_interior_detail.json?v=994').then(r => {if (!r.ok) throw Error('邮轮精修碰撞数据加载失败'); return r.json();}), decor.ready]).then(([gl, data]) => {
+  const detailReady = Promise.all([ctx.GL.loadAsync('../assets/bld/cruise_interior_detail.glb?v=1012'), fetch('../assets/bld/cruise_interior_detail.json?v=1012').then(r => {if (!r.ok) throw Error('邮轮精修碰撞数据加载失败'); return r.json();}), decor.ready]).then(([gl, data]) => {
     const links = {'cruise_lobby_detail': '中庭大堂', 'cruise_cabin_detail': '客房走廊与705海景房', 'cruise_dining_detail': '海景自助餐厅', 'cruise_theatre_detail': '星海剧场'};
     for (const [key, name] of Object.entries(links)) {const g = gl.scene.getObjectByName(key); if (!g) throw Error('邮轮精修缺少区域：' + key); g.traverse(o => {if (!o.isMesh) return; if(retrofit&&key==='cruise_cabin_detail'){
           o.geometry=cutBoxes(T,o.geometry,[[16.72,20.17,6.91,19.55,21.62,10.15],[15.18,20.18,8.56,16.42,22.23,9.72],[19.84,20.18,8.56,21.16,22.23,9.72]]);

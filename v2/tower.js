@@ -1,25 +1,30 @@
-import {audioOut} from './sound_desk.js?v=994';
-import {itemPic} from './item_art.js?v=994';
-import {fitted, fit, seal} from './interior_fit.js?v=994';
-import {upperStudio} from './tower_studios.js?v=994';
-import {skyJump} from './tower_jump.js?v=994';
-import {skyDepth,overDeck,makeSkywalk} from './skywalk.js?v=994';
-import {presidential} from './conrad_suite.js?v=994';
-import {renewed,bedroom} from './room_studio.js?v=994';
-import {finish} from './home_craft.js?v=994';
-import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=994';
+import {lobbyBar} from './finish_tower.js?v=1012';
+import {towerGallery} from './hotel_gallery.js?v=1012';
+import {seaSuite} from './hotel_suite_craft.js?v=1012';
+import {audioOut} from './sound_desk.js?v=1012';
+import {itemPic} from './item_art.js?v=1012';
+import {fitted, fit, seal} from './interior_fit.js?v=1012';
+import {upperStudio} from './tower_studios.js?v=1012';
+import {skyJump} from './tower_jump.js?v=1012';
+import {skyDepth,overDeck,makeSkywalk} from './skywalk.js?v=1012';
+import {conradGate} from './conrad_gate.js?v=1012';
+import {skyDesk} from './stay_arrival.js?v=1012';
+import {presidential} from './conrad_suite.js?v=1012';
+import {renewed,bedroom} from './room_studio.js?v=1012';
+import {finish} from './home_craft.js?v=1012';
+import {refinedHome, stone, oak, coast, crown, linen, weave} from './residence_finish.js?v=1012';
 // ---------- 世茂海峡大厦 A 塔（300 米那栋）里面：从商场坐电梯上楼 ----------
 // 楼层按公开资料：康莱德酒店 37~54 层（37F 空中大堂、往上是客房），55 层「云上厦门」观光厅（360° 看海，有咖啡座、纪念品），58 层户外体验（高空项目）。
 // 室内是按「豪华酒店 / 观光厅」的常见样子做的，不是照着照片一比一；楼板轮廓直接取塔楼模型在那个高度的截面。
 // A7 精修依据（生图建模 2026-11-30）：康莱德厦门官网和酒店设计报道——37~54 层，落地窗、浅色木饰面、柔和米色调、偏禅意；
 //   云上厦门 55F——360° 观景、咖啡和文创店、室内拍照点、多媒体互动。没找到大堂实拍细节的地方按同类空中大堂常见做法补。
 // 坐标：塔楼本地 (lx, lz) 和 landmarks.js / mall.js 一样（原点两塔中点、x 沿两塔连线）；y 是世界高度。
-import {well,landing} from './tower_well.js?v=994';
-import {skyLifts} from './sky_lifts.js?v=994';
-import {homeMirror} from './home_mirror.js?v=994';
+import {well,landing} from './tower_well.js?v=1012';
+import {skyLifts} from './sky_lifts.js?v=1012';
+import {homeMirror} from './home_mirror.js?v=1012';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeToy} from './toy.js?v=994';
+import {makeToy} from './toy.js?v=1012';
 
 export function makeTowerInterior(ctx, o) {
   // 定时建设与传送时优先建设复用同一项异步任务，防止重复楼层和按键监听。
@@ -116,7 +121,7 @@ async function buildTower(ctx, o) {
   const NOP = [], nop = (fl, x0, x1, z0, z1) => NOP.push([fl, Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1)]);
   // Blender 大件套件 assets/bld/conrad_kit.glb（tools/v2/bld/b_conrad_kit.py）：每件一个空物体，子网格按材质分；按名字取件、按材质并进下面的合并批次（一种材质一次绘制）
   const KP = {}, KM = new Map(), KB = {};
-  try {const g = await ctx.GL.loadAsync('../assets/bld/conrad_kit.glb?v=994'); g.scene.updateMatrixWorld(true); g.scene.traverse(o => {if (o.isMesh && o.parent) (KP[o.parent.name] = KP[o.parent.name] || []).push(o);});} catch (e) {console.warn('conrad_kit', e);}
+  try {const g = await ctx.GL.loadAsync('../assets/bld/conrad_kit.glb?v=1012'); g.scene.updateMatrixWorld(true); g.scene.traverse(o => {if (o.isMesh && o.parent) (KP[o.parent.name] = KP[o.parent.name] || []).push(o);});} catch (e) {console.warn('conrad_kit', e);}
   const kmat = m0 => {let m = KM.get(m0.name); if (m) return m; const u = m0.userData || {};
     m = m0.name === 'k_mirror' ? M({color: '#d3e2e8', roughness: .08, metalness: .15, emissive: '#7f97a3', emissiveIntensity: .45}, false) : u.glass ? M({color: '#cfe6f0', transparent: true, opacity: .2, roughness: .05, metalness: .3, depthWrite: false}, false)
       : M({color: m0.color.clone(), roughness: m0.roughness, metalness: m0.metalness, emissive: u.lit ? m0.emissive.clone() : m0.color.clone(), emissiveIntensity: u.lit ? 1.25 : .07}, !u.lit);
@@ -168,14 +173,18 @@ async function buildTower(ctx, o) {
   await yieldT();
   // ---- 37F 康莱德空中大堂：前台、大堂吧、两组沙发、花艺、地毯 ----
   {const f = F('lobby'), y = f.y, [cx, cz] = f.c, [x0, x1, z0, z1] = f.bx;
-    // 康莱德精修：前台挪到电梯一出来正对的那面（+z），弧形接待台 + 「CONRAD 康莱德酒店」发光字背景墙（Blender 套件）；旧的直台子贴着窗、一头还伸出了楼板，拆掉
+    for(const floor of [f,F('room')]){
+      const art=towerGallery(THREE,scene,TH,TW,floor);
+      ctx.onFrame.push(()=>{art.visible=Math.abs(ctx.camera.position.y-floor.y)<13;});
+    }
+    // 弧台后方保留采光，正面与电梯对望。
     const DX = cx, DZ = cz + 14.5, DZB = DZ + 2.4;
-    kit(f, 'backdrop', DX, DZB, PI); kit(f, 'desk', DX, DZ, PI); for (const dx of [-2.2, 2.2]) staff(f, DX + dx, DZ + 1.25, PI);
+    skyDesk(ctx,f,TH,TW); lobbyBar(scene,f,L2W,TH); for (const dx of [-2.2, 2.2]) staff(f, DX + dx, DZ + 1.25, PI);
     blk(f, DX - 5.1, DX + 5.1, DZ - .45, DZB + .2); nop(f, DX - 4.6, DX + 4.6, DZ - 3.4, DZ - .45);
     // 礼宾台 + 黄铜行李车：前台左手边
     kit(f, 'podium', DX - 6.9, DZ + .3, PI); staff(f, DX - 6.9, DZ + .95, PI, {shirt: '#3a2a1e'}); blk(f, DX - 7.8, DX - 6.0, DZ - .1, DZ + 1.3);
     kit(f, 'cart', DX - 8.7, DZ + .2, PI - .3); blk(f, DX - 9.35, DX - 8.05, DZ - .3, DZ + .7);
-    IA.push({f, x: DX - 6.9, z: DZ - 1.1, r: 1.7, label: () => ['问礼宾', '想去哪儿玩？'], act: () => say('礼宾员推荐：', pick(['傍晚去环岛路骑车看日落', '坐轮渡去鼓浪屿，早点去人少', '晚上去中山路吃沙茶面、海蛎煎', '去厦大看凤凰木，记得提前预约']))});
+    IA.push({f, x: DX - 6.9, z: DZ - 1.1, r: 1.7, label: () => ['礼宾 · 餐厅、泳池与行政层', '调饮、城市礼物、台球与周边推荐'], act: () => ctx.atlas.menu('康莱德 · 礼宾服务','欢迎光临。',[...ctx.hotelVenues.links('conrad'),['行政层 · 饮品工坊 / 城市礼物 / 套房',()=>ctx.hotelFloors.visit('conrad')],['前往娱乐会所',()=>ctx.hotelClub.visit('conrad')],['周边推荐',()=>say('礼宾员推荐：', pick(['傍晚去环岛路骑车看日落', '坐轮渡去鼓浪屿，早点去人少', '晚上去中山路吃沙茶面、海蛎煎', '去厦大看凤凰木，记得提前预约']))]])});
     IA.push({f, x: DX - 8.7, z: DZ - 1.0, r: 1.4, label: () => ['推一下行李车', '黄铜「鸟笼」行李车'], act: () => say('行李员：「放着我来！」', '行李会送到你的房间')});
     IA.push({f, x: DX, z: DZ - 1.6, r: 2.6, label: () => [key ? '已经办好入住' : '办理入住', '康莱德前台 · 拿房卡'], act: () => {if (key) {say('房卡在你这儿', key); return;} key = `4${5}${String(10 + Math.floor(rn() * 40)).padStart(2, '0')} 海景套房`; saveT(); say('入住办好了', `房卡：${key} · 坐电梯到 45F`); blip();}});
     // 大堂吧：弧形吧台 + 酒柜 + 高脚凳
@@ -183,7 +192,7 @@ async function buildTower(ctx, o) {
       add(new THREE.BoxGeometry(.6, 1.05, .9).rotateY(TH - am).translate(x, y + .525, z), woodM); add(new THREE.BoxGeometry(.66, .06, 1.0).rotateY(TH - am).translate(x, y + 1.08, z), marbleM);
       if (k % 2) {const sx = bxc + Math.cos(am) * 4.2, sz = bzc + Math.sin(am) * 4.2; cy(sx, sz, .2, .2, y + .72, y + .78, camelM, 16); cy(sx, sz, .025, .025, y, y + .72, brassM, 6);}}
     blk(f, bxc - 3.9, bxc, bzc - 3.9, bzc); bx(bxc - .2, bxc + 2.5, y, y + 3.2, bzc + 2.2, bzc + 2.6, woodM); for (let k = 0; k < 18; k++) cy(bxc + (k % 6) * .4, bzc + 2.1, .035, .035, y + 1.2 + Math.floor(k / 6) * .6, y + 1.5 + Math.floor(k / 6) * .6, k % 3 ? redM : greenM, 8);
-    IA.push({f, x: bxc - 3.6, z: bzc - 3.6, r: 2.4, label: () => ['大堂吧点一杯', '看着海喝 · ¥35 · 体力 +12'], act: () => {const r = use({n: '大堂吧饮品', p: 35, st: 12, kind: 'food', id: 'hotel_bar', d: '康莱德 37F 大堂吧：鲜榨芭乐汁、冰滴咖啡、桂花乌龙或热带水果茶，看着海喝'}); if (!r.ok) return; say(`来了一杯${pick(['鲜榨芭乐汁', '冰滴咖啡', '桂花乌龙', '热带水果茶'])}`, `¥35 · 体力 +${r.gain}`);}});
+    IA.push({f, x: bxc - 3.6, z: bzc - 3.6, r: 2.4, label: () => ['大堂吧点一杯', '看着海喝 · ¥35 · 体力 +12'], act: () => {ctx.tablePlay.eat({where:'康莱德',cd:0,n: '大堂吧饮品', p: 35, st: 12, kind: 'food', id: 'hotel_bar', d: '康莱德 37F 大堂吧：鲜榨芭乐汁、冰滴咖啡、桂花乌龙或热带水果茶，看着海喝'},{names:[pick(['鲜榨芭乐汁','冰滴咖啡','桂花乌龙','热带水果茶'])]})}});
     // 两组沙发（朝窗外）+ 圆茶几 + 地毯
     for (const [lx, lz] of [[x0 + 8, cz - 7], [x0 + 8, cz + 7]]) {if (!inPoly(f.walk, lx, lz)) continue; flo([[lx - 4, lz - 3.5], [lx + 4, lz - 3.5], [lx + 4, lz + 3.5], [lx - 4, lz + 3.5]], y + .01, carpetM);
       kit(f, 'sofa3', lx + .85, lz - 1.18, -PI / 2); kit(f, 'sofa3', lx + .85, lz + 1.18, -PI / 2); kit(f, 'ctable', lx - 1.2, lz, -PI / 2);   // 康莱德精修：两张三人沙发拼一长排 + 椭圆茶几（Blender 套件）
@@ -205,6 +214,11 @@ async function buildTower(ctx, o) {
     const bdx=signature?cx-13.04:x0+6.5,bdz=signature?cz-6.45:cz-8;
     if(signature){
       presidential(ctx,f,L2W,TH,blk,suiteMeshes);
+      const extras=new THREE.Group();extras.position.set(TW.x,y,TW.z);extras.rotation.y=TH;scene.add(extras);
+      const [xx,zz]=seaSuite(THREE,extras,cx,cz);
+      blk(f,xx-.61,xx+.61,zz-.41,zz+.41);
+      IA.push({f,x:xx+.28,z:zz-.52,r:1.65,label:()=>['海景茶车','茶饮与咖啡'],act:()=>ctx.hotelClub.drinks('conrad')});
+      ctx.onFrame.push(()=>{extras.visible=Math.abs(ctx.camera.position.y-y)<12;});
       nop(f,cx-17.6,cx-10.4,cz-10,cz-2.6);
       nop(f,cx+8.1,cx+16,cz-8.4,cz+9.08);
       nop(f,cx-3,cx+3,cz+8,cz+14);
@@ -270,7 +284,7 @@ async function buildTower(ctx, o) {
     {const dx_ = cx + 4, dz_ = z0 + 4; if (inPoly(f.walk, dx_, dz_)) {bx(dx_ - 1.1, dx_ + 1.1, y + .72, y + .76, dz_ - .4, dz_ + .4, woodM); for (const s of [-1, 1]) bx(dx_ + s * 1 - .04, dx_ + s * 1 + .04, y, y + .72, dz_ - .35, dz_ + .35, brassM); cy(dx_ + .6, dz_, .12, .16, y + .76, y + 1.1, linenM, 14); blk(f, dx_ - 1.2, dx_ + 1.2, dz_ - .5, dz_ + .5);
       IA.push({f, x: dx_, z: dz_ + 1.3, r: 1.6, label: () => ['写张明信片', '书桌'], act: () => say('写了张明信片', '「寄自世茂海峡大厦 45 层」')});}}
     {const mx = cx + 7, mz = cz + 5.2; bx(mx - .6, mx + .6, y, y + .9, mz - .3, mz + .3, woodM); bx(mx - .62, mx + .62, y + .9, y + .94, mz - .32, mz + .32, marbleM); for (let k = 0; k < 4; k++) cy(mx - .4 + k * .26, mz, .035, .03, y + .94, y + 1.16, [redM, greenM, whiteM, brassM][k], 8); blk(f, mx - .7, mx + .7, mz - .4, mz + .4);
-      IA.push({f, x: mx, z: mz + 1.2, r: 1.5, label: () => ['开迷你吧', '¥20 · 体力 +10'], act: () => {const r = use({n: '迷你吧椰子水', p: 20, st: 10, kind: 'food', id: 'hotel_minibar', d: '45F 套房迷你吧里的冰椰子水'}); if (!r.ok) return; say('拿了瓶椰子水', `¥20 · 体力 +${r.gain}`);}});}
+      IA.push({f, x: mx, z: mz + 1.2, r: 1.5, label: () => ['开迷你吧', '¥20 · 体力 +10'], act: () => {ctx.tablePlay.eat({where:'康莱德',cd:0,n: '迷你吧椰子水', p: 20, st: 10, kind: 'food', id: 'hotel_minibar', d: '45F 套房迷你吧里的冰椰子水'})}});}
   }
 
   await yieldT();
@@ -280,7 +294,7 @@ async function buildTower(ctx, o) {
     pl(8, 1.6, cx, y + 4.78, c3 + .13, 0, 1, signM('云上厦门', '55F · 238 米', '#0e2a4a', '#ffffff', 512, 128));   // 康莱德精修查招牌：原来 y+4.6 下沿压住电梯楼层牌上沿 5 厘米，抬高
     const kx=cx+9,kz=cz+1;
     blk(f,kx-2.5,kx+2.5,kz-.6,kz+1.9);staff(f,kx+.339,kz+.9,PI,{shirt:'#347776',pants:'#392f38',hair:'#412322'});
-    IA.push({f, x: kx, z: kz - 1.6, r: 2.2, label: () => ['买杯咖啡', '55 层咖啡座 · ¥32 · 体力 +10'], act: () => {const r = use({n: '云上拿铁', p: 32, st: 10, kind: 'food', id: 'hotel_coffee', d: '55F 云上厦门咖啡座的拿铁，坐在 238 米高的地方喝', where: '云上厦门'}); if (!r.ok) return; say('一杯拿铁', `坐在 238 米高的地方喝 · ¥32 · 体力 +${r.gain}`);}});
+    IA.push({f, x: kx, z: kz - 1.6, r: 2.2, label: () => ['买杯咖啡', '55 层咖啡座 · ¥32 · 体力 +10'], act: () => {ctx.tablePlay.eat({cd:0,n: '云上拿铁', p: 32, st: 10, kind: 'food', id: 'hotel_coffee', d: '55F 云上厦门咖啡座的拿铁，坐在 238 米高的地方喝', where: '云上厦门'})}});
     for (const [tx, tz] of [[kx - 3, kz - 4.5], [kx + 1, kz - 5], [kx + 4.5, kz - 3.5]]) if (inPoly(f.walk, tx, tz)) {cy(tx, tz, .45, .45, y + .72, y + .75, marbleM, 24); cy(tx, tz, .05, .07, y, y + .72, steelM, 8); for (const a of [0, PI]) {const [ax, az] = [tx + Math.cos(a) * .75, tz + Math.sin(a) * .75]; cy(ax, az, .2, .2, y + .44, y + .48, camelM, 14); cy(ax, az, .02, .02, y, y + .44, steelM, 6);} blk(f, tx - .55, tx + .55, tz - .55, tz + .55);}
     const gx=cx-9,gz=cz+1;blk(f,gx-2.5,gx+2.5,gz-.6,gz+1.6);
     IA.push({f, x: gx, z: gz - 1.6, r: 2.2, label: () => ['买个纪念品', '云上厦门 · 伴手礼 · ¥40'], act: () => {const nm = pick(['双子塔造型冰箱贴', '鼓浪屿钢琴音乐盒', '白鹭明信片一套', '一盒馅饼']), r = use({n: nm, p: 40, kind: 'bag', id: nm === '一盒馅饼' ? 'xb' : nm, d: '云上厦门 55F 纪念品店', where: '云上厦门'}); if (!r.ok) return; say('买了一个', `${nm} · ¥40 · 放进背包了`);}});
@@ -443,7 +457,10 @@ async function buildTower(ctx, o) {
     trolley.position.set(x, f.y, z); trolley.rotation.y = TH; trolley.visible = false; scene.add(trolley);
     const px = f.c[0] - 5.2, pz = f.core[3] + .5; bx(px - .25, px + .25, f.y + 1.0, f.y + 1.3, pz - .1, pz + .1, darkM);
     IA.push({f, x: px, z: pz + 1.2, r: 1.4, label: () => [rsT >= 0 ? '餐在路上了' : '打电话叫客房送餐', rsT >= 0 ? `大约还要 ${Math.ceil(rsT)} 秒` : '7 × 24 小时 · ¥68 · 体力 +40'], act: () => {if (rsT >= 0 || rsReady) return; const dish = pick(['沙茶面', '海蛎煎', '姜母鸭', '土笋冻配花生汤', '牛排配红酒汁']); if (!use({n: `客房送餐（${dish}）`, p: 68, key: 'hotel_roomsvc_order'}).ok) return; rsDish = dish; rsT = 40; blip(660); say('电话点了一份' + rsDish, '¥68 · 大约 40 秒后送到门口');}});
-    IA.push({f, x: lx, z: lz - 1.2, r: 1.6, label: () => rsReady ? ['掀开餐盖吃饭', rsDish] : ['餐车', '还没送到'], act: () => {if (!rsReady) return; rsReady = false; lid.visible = false; const r = use({n: '客房送餐', st: 40, kind: 'food', id: 'hotel_roomsvc', d: '45F 套房打电话叫的客房送餐：沙茶面、海蛎煎、姜母鸭……'}); say('开饭！' + rsDish, `热乎的 · 体力 +${r.gain || 0}`); setTimeout(() => {trolley.visible = false; lid.visible = true;}, 6000);}});}
+    IA.push({f, x: lx, z: lz - 1.2, r: 1.6, label: () => rsReady ? ['掀开餐盖吃饭', rsDish] : ['餐车', '还没送到'], act: () => {if (!rsReady) return; lid.visible=false;
+      const ok=ctx.tablePlay.eat({n:'客房送餐',where:'康莱德',st:40,cd:0,id:'hotel_roomsvc',d:'45F 套房客房送餐'},
+        {names:[rsDish],prepaid:true,cancel:()=>{lid.visible=true},after:()=>{rsReady=false;trolley.visible=false;lid.visible=true}});
+      if(!ok)lid.visible=true;}});}
   // 每帧：裂纹、证书、照片、送餐倒计时
   (ctx.onFrame = ctx.onFrame || []).push(dt => {const P = P_(); if (!P) return; const f = F('obs');
     const [lx, lz] = W2L(P.x, P.z), inG = Math.abs(P.y - f.y) < 1 && lx > GF.x0 && lx < GF.x1 && lz > GF.z0 && lz < GF.z1;
@@ -482,7 +499,7 @@ async function buildTower(ctx, o) {
     {const [lx, lz] = place(f, f.core[1] + 6, f.bx[2] + 9, 1.8); if (lx !== null) {obox(lx, lz, 0, 2.2, .1, 1, y + .62, woodM); obox(lx, lz, 0, 1.9, .62, .8, y, M({color: '#4a2e1c', roughness: .5})); obox(lx, lz, 0, .9, .03, .55, y + .72, darkM);
       cy(lx - .15, lz, .07, .08, y + .75, y + .87, whiteM, 14); for (let k = 0; k < 4; k++) cy(lx + .15 + (k % 2) * .12, lz - .1 + Math.floor(k / 2) * .2, .03, .025, y + .75, y + .8, whiteM, 10);
       for (const [a, b] of [[-.6, -.9], [.6, -.9], [-.6, .9], [.6, .9]]) cy(lx + a, lz + b, .22, .24, y, y + .45, woodM, 14); blk(f, lx - 1.2, lx + 1.2, lz - 1.1, lz + 1.1);
-      IA.push({f, x: lx, z: lz - 1.6, r: 1.8, label: () => ['喝一泡功夫茶', '安溪铁观音 · 体力 +10'], act: () => {const r = use({n: '功夫茶', st: 10, cd: 60}); if (!r.ok) return; say('烫杯、高冲、低斟', `一泡铁观音，回甘 · 体力 +${r.gain}`);}});}}
+      IA.push({f, x: lx, z: lz - 1.6, r: 1.8, label: () => ['喝一泡功夫茶', '安溪铁观音 · 体力 +10'], act: () => {ctx.tablePlay.eat({where:'康莱德',n: '功夫茶', st: 10, cd: 60})}});}}
     // 白鹭雕塑
     {const [lx, lz] = place(f, f.core[0] - 4, f.core[3] + 5, 1); if (lx !== null) {cy(lx, lz, .4, .45, y, y + 1.0, marbleM, 24); cy(lx, lz, .47, .47, y + 1.0, y + 1.05, brassM, 24); sp(lx, y + 1.55, lz, .28, whiteM, 1, .7, 1.6); sp(lx, y + 2.3, lz - .3, .09, whiteM, 1, .85, 1.4);
       const [x, z] = L2W(lx, lz); add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0, 1.65, .35), new THREE.Vector3(0, 1.98, .5), new THREE.Vector3(0, 2.22, .32), new THREE.Vector3(0, 2.3, -.28)].map(v => v.applyAxisAngle(new THREE.Vector3(0, 1, 0), TH).add(new THREE.Vector3(x, y, z)))), 16, .05, 8), whiteM);
@@ -500,7 +517,9 @@ async function buildTower(ctx, o) {
       for (const [ox, oz, a] of [[-.75, -.85, 0], [0, -.85, 0], [.75, -.85, 0], [-.75, .85, PI], [0, .85, PI], [.75, .85, PI]]) chair(f, lx + ox, lz + oz, a);
       for (let k = 0; k < 6; k++) cy(lx - .75 + (k % 3) * .75, lz + (k < 3 ? -.35 : .35), .14, .14, y + .77, y + .78, whiteM, 16); chandelier(lx, lz, y + 3.2, .7); blk(f, lx - 1.4, lx + 1.4, lz - 1.3, lz + 1.3);
         }
-      IA.push({f, x: lx, z: lz - 1.9, r: 1.8, label: () => ['坐下吃顿饭', '套房餐厅 · 含在房费里 · 每天 2 次'], act: () => {const r = use({n: '套房闽南菜', st: 15, daily: 2, kind: 'food', id: 'hotel_suite_meal', d: '45F 套房餐厅的一桌闽南菜：海蛎煎、沙茶面、土笋冻'}); if (!r.ok) return; say('点了一桌闽南菜', `海蛎煎、沙茶面、土笋冻 · 体力 +${r.gain}`);}});}}
+      IA.push({f, x: lx, z: lz - 1.9, r: 1.8, label: () => ['坐下吃顿饭', '套房餐厅 · 含在房费里 · 每天 2 次'], act: () => {const [x,z]=L2W(lx,lz-(signature?1.229:.85));
+        ctx.tablePlay.eat({where:'康莱德',cd:0,n: '套房闽南菜', st: 15, daily: 2, kind: 'food', id: 'hotel_suite_meal', d: '45F 套房餐厅的一桌闽南菜：海蛎煎、沙茶面、土笋冻'},
+          {names:['海蛎煎','沙茶面','土笋冻'],prepaid:true,seat:{x,z,y:f.y+(signature?.58:.52),a:TH,top:signature?.43:.295,reach:signature?.735:.524}});}});}}
     {const [lx, lz] = place(f, cx - 12, f.core[3] + 5, 2); if (lx !== null) {obox(lx, lz, 0, .95, .76, .95, y, woodM); obox(lx, lz, 0, .9, .02, .9, y + .76, M({color: '#1f6f4a', roughness: 1}));
       for (let k = 0; k < 16; k++) {const s_ = Math.floor(k / 4), i = k % 4, a = s_ * PI / 2; obox(lx, lz, a, .05, .07, .035, y + .78, M({color: '#f4efe0', roughness: .4}), -.12 + i * .08, -.33);}
       for (let k = 0; k < 4; k++) {const a = k * PI / 2; chair(f, lx + Math.sin(a) * .85, lz + Math.cos(a) * .85, a + PI, camelM);} blk(f, lx - 1.2, lx + 1.2, lz - 1.2, lz + 1.2);
@@ -625,7 +644,7 @@ async function buildTower(ctx, o) {
 
     // ---- 每层电梯厅：浅石门套、楼层显示、召梯按钮、两侧暖光云石灯箱 + 铜线框、落地绿植、悬浮吊顶带灯槽和吊灯、门前石材拼花、楼层指引牌 ----
     const dirT = ctexC(cvs(256, 320, q => {q.fillStyle = '#1c1d20'; q.fillRect(0, 0, 256, 320); q.strokeStyle = '#c9a35a'; q.lineWidth = 4; q.strokeRect(8, 8, 240, 304); q.fillStyle = '#e3c27a'; q.textAlign = 'center'; q.font = 'bold 30px "Microsoft YaHei",sans-serif'; q.fillText('楼层指引', 128, 52);
-      q.textAlign = 'left'; [['58F', '户外空中步道'], ['55F', '云上厦门观光厅'], ['45F', '康莱德 · '+suiteTitle], ['37F', '康莱德 · 空中大堂'], ['1F', '世茂 Emall 商场']].forEach(([a, b], i) => {const yy = 104 + i * 46; q.fillStyle = '#e3c27a'; q.font = 'bold 24px Arial,sans-serif'; q.fillText(a, 20, yy); q.fillStyle = '#f3ead8'; q.font = '19px "Microsoft YaHei",sans-serif'; q.fillText(b, 80, yy);});}));
+      q.textAlign = 'left'; [['58F', '户外空中步道'], ['55F', '云上厦门观光厅'], ['45F', '康莱德 · '+suiteTitle], ['41F', '行政层 · 调饮工坊'], ['37F', '康莱德 · 空中大堂'], ['1F', '世茂 Emall 商场']].forEach(([a, b], i) => {const yy = 91 + i * 39; q.fillStyle = '#e3c27a'; q.font = 'bold 24px Arial,sans-serif'; q.fillText(a, 20, yy); q.fillStyle = '#f3ead8'; q.font = '19px "Microsoft YaHei",sans-serif'; q.fillText(b, 80, yy);});}));
     const dirM = M({map: dirT, emissive: '#ffffff', emissiveMap: dirT, emissiveIntensity: .45}, false);
     for (const f of FL) {if (f.k === 'mall') continue; const y = f.y, H = f.H, [c0, c1, , c3] = f.core, cx = f.c[0];
       for (const dx of [-2.2, 2.2]) {const ex = cx + dx; bx(ex - 1.32, ex - 1.1, y, y + 3.12, c3, c3 + .2, stoneM); bx(ex + 1.1, ex + 1.32, y, y + 3.12, c3, c3 + .2, stoneM); bx(ex - 1.32, ex + 1.32, y + 3.0, y + 3.12, c3, c3 + .2, stoneM);
@@ -862,6 +881,8 @@ async function buildTower(ctx, o) {
   // 门里紧贴着商场 1F 的书店（商场的店铺和行走面不归这里），所以「大堂电梯厅」画在门玻璃后面一块发光景深板上：看得见、走不进去；按 F 照旧直接开 A 塔电梯菜单
   // 门外：门童（酒红制服）、礼宾台 + 礼宾员、行李员 + 黄铜行李车、红地毯、两边落地花缸
   {const [lx0, lz0] = W2L(-692.0, 534.0), gy = (ctx.ground ? ctx.ground(-692.0, 534.0) : 1.5) + .15, gf = {y: gy};   // 落客人行道比路面高 15 厘米
+    conradGate(ctx,TH,gy);
+    IA.push({walkLift:true,seaDoor:true,f:FL[0],x:lx0,z:lz0,r:2.48,label:()=>['康莱德酒店','空中大堂 · 海景套房'],act:()=>openMenu(FL[0])});
     for (const s_ of [-1, 1]) kit(gf, 'urn', lx0 + s_ * 3.8, lz0 + .5, 0);
     kit(gf, 'cart', lx0 + 2.6, lz0 + .75, 0);
     kit(gf, 'podium', lx0 - 2.72, lz0 + .5, 0, .7); staff(gf, lx0 - 2.72, lz0 + .1, 0, {shirt: '#3a2a1e'});   // 门外礼宾台（缩到七成，雨棚下人行道只有 1.6 米）+ 礼宾员站台后
@@ -951,9 +972,9 @@ async function buildTower(ctx, o) {
     put(new THREE.BoxGeometry(6, 3.4, .2).translate(0, mY + 1.7, 0), brassM); put(new THREE.BoxGeometry(2.3, 2.9, .06).translate(-1.4, mY + 1.45, .12), steelM); put(new THREE.BoxGeometry(2.3, 2.9, .06).translate(1.4, mY + 1.45, .12), steelM);
     put(new THREE.PlaneGeometry(5.6, .9).translate(0, mY + 3.9, .11), signM('A 塔电梯', '康莱德酒店 37F · 云上厦门 55F · 空中步道 58F', '#1c1d20', '#e3c27a', 512, 96));
     for (const [geo, m] of g) {const me = new THREE.Mesh(geo, m); me.castShadow = true; scene.add(me);}}
-  IA.push({f: FL[0], x: LF.x + LF.nx * .9, z: LF.z + LF.nz * .9, r: 2.4, label: () => ['坐 A 塔电梯', '康莱德酒店 · 云上厦门观光厅 · 空中步道'], act: () => openMenu(FL[0])});
+  IA.push({walkLift:true,f: FL[0], x: LF.x + LF.nx * .9, z: LF.z + LF.nz * .9, r: 2.4, label: () => ['坐 A 塔电梯', '康莱德酒店 · 云上厦门观光厅 · 空中步道'], act: () => openMenu(FL[0])});
   const vestibule=landing(0,3.25);
-  IA.push({f:FL[0],x:vestibule[0],z:vestibule[1],r:2.26,label:()=>['坐海景观光梯','云上厦门 · 海天漫步'],act:()=>openMenu(FL[0])});
+  IA.push({walkLift:true,f:FL[0],x:vestibule[0],z:vestibule[1],r:2.26,label:()=>['坐海景观光梯','云上厦门 · 海天漫步'],act:()=>openMenu(FL[0])});
   for (const f of FL) if (f.k !== 'mall') IA.push({f, x: f.lift[0], z: f.lift[1], r: 2.4, label: () => ['坐电梯', '选楼层'], act: () => openMenu(f)});
 
   // =================== 交互：提示、选楼层、过场、坐下、速降 ===================
@@ -969,16 +990,17 @@ async function buildTower(ctx, o) {
   document.body.appendChild(ov);
   function cutMid(html, dur, mid, end, bg) {fx = {t: 0, dur, mid, end, done: false}; ov.innerHTML = html; ov.style.background = bg || 'radial-gradient(#1a2233,#05070c)'; ov.style.display = 'flex';}
   const lift = skyLifts(ctx);
-  let returnToGlass=false;
+  let returnToGlass=false,returnToSea=false;
   function ride(from,to) {
     if(from.k==='mall'){
       const [px,pz]=W2L(P_().x,P_().z);
+      returnToSea=Math.hypot(P_().x+692,P_().z-534)<3;
       returnToGlass=Math.hypot(px-vestibule[0],pz-vestibule[1])<3;
     }
     const stop = f => ({y:f.y, n:f.n, f:f.k==='mall'?1:parseInt(f.n)});
     lift.ride({name:'世茂 A 塔观光梯',at:L2W(well.x,well.z),theta:TH+well.angle,door:MALL.wellDoor,from:stop(from),to:stop(to),done:() => {
-      const [x,z] = to.k==='mall' ? (returnToGlass?L2W(...vestibule):L2W(LF.x+LF.nx*1.4,LF.z+LF.nz*1.4)) : L2W(to.lift[0],to.lift[1]+.6);
-      Object.assign(P_(),{x,z,y:to.y,yaw:to.k==='mall'?(returnToGlass?TH+well.angle:yawL(LF.nx,LF.nz)):TH,pitch:0,air:false,vy:0,jT:0});
+      const [x,z] = to.k==='mall' ? (returnToSea?[-693.15,535.15]:returnToGlass?L2W(...vestibule):L2W(LF.x+LF.nx*1.4,LF.z+LF.nz*1.4)) : L2W(to.lift[0],to.lift[1]+.6);
+      Object.assign(P_(),{x,z,y:to.y,yaw:to.k==='mall'?(returnToSea?-.7854:returnToGlass?TH+well.angle:yawL(LF.nx,LF.nz)):TH,pitch:0,air:false,vy:0,jT:0});
       // 升降最后一帧就切回目标层，避免撤掉轿厢后还有一帧悬在井内。
       const p=P_(),cam=ctx.camera;
       cam.position.set(x,p.y+1.62,z);cam.rotation.set(0,p.yaw+PI,0,'YXZ');
@@ -988,13 +1010,13 @@ async function buildTower(ctx, o) {
   const mEl = document.createElement('div'); mEl.className = 'panel xmenu';                      // 样式在 ui.css
   mEl.addEventListener('click', e => {const r = e.target.closest('[data-i]'); if (r && menu) choose(+r.dataset.i);});
   document.body.appendChild(mEl);
-  function openMenu(f) {menu = f; mEl.innerHTML = '<div class="mhd">观光电梯 · 选楼层</div>' + FL.map((q, i) => `<div class="mi ${q === f ? 'cur' : ''} ${q.k === 'room' && !key ? 'lock' : ''}" data-i="${i}"><b>${i + 1}</b><span>${q.n}<small>${q === f ? '你在这一层' : q.sub}</small></span><i>›</i></div>`).join('') + `<div class="mft">${FL.map((_, i) => `<kbd>${i + 1}</kbd>`).join('')} 按数字键或点击选择 · <kbd>Esc</kbd> 取消</div>`; mEl.style.display = 'block';}
-  function choose(i) {const to = FL[i], from = menu; menu = null; mEl.style.display = 'none'; if (!to || to === from) return; if (to.k === 'room' && !key) {say('需要房卡', '先到 37F 康莱德前台办入住'); return;} ride(from, to);}
+  function openMenu(f) {menu = f; mEl.innerHTML = '<div class="mhd">观光电梯 · 选楼层</div>' + FL.map((q, i) => `<div class="mi ${q === f ? 'cur' : ''} ${q.k === 'room' && !key ? 'lock' : ''}" data-i="${i}"><b>${i + 1}</b><span>${q.n}<small>${q === f ? '你在这一层' : q.sub}</small></span><i>›</i></div>`).join('') + `<div class="mi" data-i="${FL.length}"><b>${FL.length+1}</b><span>41F 行政层 · 康莱德<small>饮品工坊、城市礼物、海景套房</small></span><i>›</i></div><div class="mi" data-i="${FL.length+1}"><b>${FL.length+2}</b><span>38F 38 号码头<small>海鲜、汤面与烘焙甜品</small></span><i>›</i></div><div class="mi" data-i="${FL.length+2}"><b>${FL.length+3}</b><span>高空海景泳池<small>池畔休息与训练</small></span><i>›</i></div><div class="mft">${FL.map((_, i) => `<kbd>${i + 1}</kbd>`).join('')}<kbd>${FL.length+1}</kbd><kbd>${FL.length+2}</kbd><kbd>${FL.length+3}</kbd> 按数字键或点击选择 · <kbd>Esc</kbd> 取消</div>`; mEl.style.display = 'block';}
+  function choose(i) {const to = FL[i], from = menu; menu = null; mEl.style.display = 'none'; if(i===FL.length+1||i===FL.length+2)return ctx.hotelVenues.visit('conrad',i===FL.length+1?'buffet':'pool'); if(i===FL.length)return ctx.hotelFloors.visit('conrad'); if (!to || to === from) return; if (to.k === 'room' && !key) {say('需要房卡', '先到 37F 康莱德前台办入住'); return;} ride(from, to);}
   const pr = document.createElement('div'); pr.className = 'panel xprompt';                    // 样式在 ui.css
   pr.innerHTML = '<kbd>F</kbd><div><span></span><small></small></div>';
   document.body.appendChild(pr); let prK = '';
   const show = (a, b = '') => {const k = a ? a + b : ''; if (k === prK) return; prK = k; if (!a) {pr.style.display = 'none'; return;} pr.style.display = 'flex'; pr.querySelector('span').textContent = a; pr.querySelector('small').textContent = b;};
-  let cur = null;
+  let cur = null, liftLatched = null;
   pr.style.cssText='pointer-events:auto;cursor:pointer;max-width:92vw';
   pr.addEventListener('pointerdown',e=>e.stopPropagation());
   pr.addEventListener('click',e=>{
@@ -1016,13 +1038,25 @@ async function buildTower(ctx, o) {
     cur = null;
     if (lift.busy) {show(); return;}
     if (!P || !(ctx.getMode && ctx.getMode() === 'walk')) {if (sitK) getUp(); if (menu) {menu = null; mEl.style.display = 'none';} show(); return;}
-    if (menu) {show(); return;}
+    if (menu) {if(menu===FL[0]&&liftLatched){const [lx,lz]=L2W(liftLatched.x,liftLatched.z);if(Math.hypot(P.x-lx,P.z-lz)>3.2)choose(-1);}show(); return;}
     if (sitK) {show(sitK.kind === 'scope' ? '放下望远镜' : '起身', ''); return;}
     const fxv = Math.sin(P.yaw), fzv = Math.cos(P.yaw); let bd = 1e9;
     for (const o_ of IA) {if (Math.abs(P.y - o_.f.y) > 2.2) continue; const [x, z] = L2W(o_.x, o_.z), dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz); if (d > o_.r) continue; const dot = (dx * fxv + dz * fzv) / (d || 1); if (d > 1 && dot < .25) continue; const sc = d - dot * .6; if (sc < bd) {bd = sc; cur = o_;}}
+    // 只在跨入电梯候梯区时弹一次。离开候梯区后才允许再次触发。
+    if(liftLatched){
+      const [lx,lz]=L2W(liftLatched.x,liftLatched.z);
+      if(Math.hypot(lx-P.x,lz-P.z)>2.65)liftLatched=null;
+    }
+    if(cur?.walkLift&&!ctx.cutscene&&!ctx.garage?.open){
+      const [lx,lz]=L2W(cur.x,cur.z);
+      if(liftLatched!==cur&&Math.hypot(lx-P.x,lz-P.z)<(cur.seaDoor?1.74:1.48)){
+        liftLatched=cur;show();cur.act();return;
+      }
+      if(!liftLatched){show();return;}
+    }
     if (cur) {const [a, b] = cur.label(); show(a, b);} else show();});
   // 夜里塔顶航空障碍灯一闪一闪
   {const top = LY[LY.length - 1], m = M({color: '#ff2a1a', emissive: '#ff2a1a', emissiveIntensity: 2}, false), lamps = []; for (const p of hull(levels.get(top)).filter((_, i, a) => i % Math.max(1, Math.floor(a.length / 4)) === 0)) {const [x, z] = L2W(...p), me = new THREE.Mesh(new THREE.IcosahedronGeometry(.45, 1), m); me.position.set(x, top + .6, z); scene.add(me); lamps.push(me);}
     let T = 0; ctx.onFrame.push(dt => {T += dt; m.emissiveIntensity = (T % 1.6) < .5 ? 2.4 : .15;});}
-  return {FL, IA, L2W, W2L, state: () => ({key, harness, sit: !!sitK, menu: !!menu, fx: !!fx || lift.name==='世茂 A 塔观光梯', drop: jump.running, jumpMenu: jump.busy&&!jump.running}), openMenu, choose, SKY};
+  return {FL, IA, L2W, W2L, landmark:mesh, state: () => ({key, harness, sit: !!sitK, menu: !!menu, fx: !!fx || lift.name==='世茂 A 塔观光梯', drop: jump.running, jumpMenu: jump.busy&&!jump.running}), openMenu, choose, SKY};
 }

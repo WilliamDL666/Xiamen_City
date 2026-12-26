@@ -9,9 +9,10 @@
 // 第二批（12-11）：狗（7 个品种，dog_<品种>.glb）——狗粮、狗碗、狗窝分开；带出门：狗牵绳、猫装猫包，跟在身后 1.5～3 米，
 //   离开 25 米或卡住就瞬移到身后；开车坐副驾、骑电动车蹲踏板；一次只带一只（S.out，不存档：读档时都在家）。
 // 对外：ctx.pets = {list, at(home), add(o), canAdd(home), pickHome(), kibble(kind), eatKibble(kind), body(id), out(), HOMES, MAX}
-import {makeCat} from './cat.js?v=994';
-import {BREED, dressCat, rollTraits, traitTags, CAT_NAMES, DOG_NAMES, dogUrl, breedImg, itemImgUrl} from './pet_breeds.js?v=994';
-import {SLOTS} from './decor_data.js?v=994';
+import {petLook} from './pet_dresser.js?v=1012';
+import {makeCat} from './cat.js?v=1012';
+import {BREED, dressCat, rollTraits, traitTags, CAT_NAMES, DOG_NAMES, dogUrl, breedImg, itemImgUrl} from './pet_breeds.js?v=1012';
+import {SLOTS} from './decor_data.js?v=1012';
 
 export const PET_HOMES = ['dijing', 'conrad', 'bnb', 'lianban', 'shangcheng', 'hupan', 'taiwan', 'jinshang'];
 
@@ -208,7 +209,7 @@ export function makePets(ctx) {
   async function loadCat(E, p) {
     const b = BREED[p.breed] || BREED.orange, dog = isDog(p), bed = dog ? E.sp.dbed : E.sp.bed;
     const F = E.g.main || [], q = F.length ? F[Math.floor(Math.random() * F.length)] : null, at0 = q ? E.g.at(q[0], q[1]) : null;
-    const c = await makeCat(ctx, {home: E.g, at: at0 ? {x: at0.x, y: E.g.y, z: at0.z, yaw: Math.random() * 6.28} : undefined, speed: dog ? 1.5 : 1, scale: grow(p), url: dog ? dogUrl(p.breed) : undefined, dress: dog ? null : m => dressCat(m, b, T), getPlayer: () => ctx.__P, furniture: () => {
+    const c = await makeCat(ctx, {look:petLook(S,p),home: E.g, at: at0 ? {x: at0.x, y: E.g.y, z: at0.z, yaw: Math.random() * 6.28} : undefined, speed: dog ? 1.5 : 1, scale: grow(p), url: dog ? dogUrl(p.breed) : undefined, dress: dog ? null : m => dressCat(m, b, T), getPlayer: () => ctx.__P, furniture: () => {
       let L = []; if (!dog) try {L = ctx.life && ctx.life.state ? ctx.life.state().own.filter(u => u.placed && u.home === E.g.id) : [];} catch (e) {} const gr = gear(p.home);
       if (gr[dog ? 'dog_bed' : 'cat_bed']) L.push({kind: 'cat_bed', x: bed.x, z: bed.z, y: E.sp.y, yaw: 0}); if (!dog && gr.cat_tree) L.push({kind: 'pet_tree', x: E.sp.play.x, z: E.sp.play.z, y: E.sp.y, yaw: E.sp.play.yaw});
       return L;}});   // 狗不上沙发、猫爬架，只认自己的窝（买了才有）
@@ -301,6 +302,9 @@ export function makePets(ctx) {
       (outNow ? '' : `<small style="color:#8a6a50">家里：${(dog ? ['dog_bed', 'toys'] : ['cat_bed', 'cat_tree', 'litter', 'toys']).map(g => GEARN[g][0] + (gear(p.home)[g] ? ' ✓' : ' ✗')).join(' · ')}${(dog ? ['dog_bed'] : ['cat_bed', 'cat_tree', 'litter']).some(g => !gear(p.home)[g]) ? ' · 手机「网购」→ 宠物' : ''}</small><br>`) +
       (outNow ? `<kbd>3</kbd> 摸摸　<kbd>5</kbd> 改名　<kbd>6</kbd> ${k6}` :
       `<kbd>1</kbd> 添${F.n}${bowl >= 3 ? '（碗满了）' : kibble(p.kind) ? '' : `（没${F.n}了）`}　<kbd>2</kbd> ${dog ? '扔球' : '逗猫'}${!dog && !wand ? '（要逗猫棒）' : dog && !has('dog_ball') ? '（要网球）' : pl ? `（玩累了，${hm(pl)}后）` : ''}　<kbd>3</kbd> 摸摸　<kbd>4</kbd> 梳毛${has('pet_comb') ? '' : '（要宠物梳）'}　<kbd>5</kbd> 改名　<kbd>6</kbd> ${k6}`) + '<br><small>Esc 走开</small>';
+    const wardrobe=document.createElement('button');wardrobe.textContent='宠物衣橱 · 试戴装饰';
+    wardrobe.style.cssText='display:block;margin:9px auto 2px;padding:7px 16px;border-radius:15px;color:#fff;border:none;background:#086863;font:inherit;cursor:pointer;pointer-events:auto';
+    wardrobe.onclick=()=>{closeMenu();ctx.summer?.pets(p.id)};menu.append(wardrobe);
     menu.style.display = 'block'; menuC = c; menuE = E; if (window.xmUI && xmUI.hold) xmUI.hold('pets');}
   function closeMenu() {menu.style.display = 'none'; menuC = null; if (window.xmUI && xmUI.release) xmUI.release('pets');}
   function doAct(k) {const c = menuC, E = menuE; closeMenu(); if (!c) return; const p = c.pet, now = clock(), dog = isDog(p), F = FOOD[p.kind] || FOOD.cat, outNow = p.id === S.out;
@@ -425,7 +429,7 @@ export function makePets(ctx) {
     if (!has(gk.it)) {toast(`要${dog ? '一根' : '一个'}${gk.n}`, gk.where); return;}
     S.out = p.id; OUT.p = p; c.tok = (c.tok || 0) + 1; c.dispose(); delete E.cats[p.id];
     const b = BREED[p.breed] || BREED.orange;
-    const body = await makeCat(ctx, {auto: false, scale: dog ? grow(p) : .7, speed: 1, url: dog ? dogUrl(p.breed) : undefined, dress: dog ? null : m => dressCat(m, b, T), at: {x: P.x + .8, y: P.y, z: P.z + .8, yaw: 0}});
+    const body = await makeCat(ctx, {look:petLook(S,p),auto: false, scale: dog ? grow(p) : .7, speed: 1, url: dog ? dogUrl(p.breed) : undefined, dress: dog ? null : m => dressCat(m, b, T), at: {x: P.x + .8, y: P.y, z: P.z + .8, yaw: 0}});
     if (S.out !== p.id) {body.dispose(); return;}
     body.root.userData.noFarCull = true; body.root.name = 'pet_out_' + p.id; body.pet = p; OUT.c = body; OUT.left = false; OUT.inHome = 0; OUT.stuck = 0; OUT.dist = 0; OUT.tick = 0; OUT.px = P.x; OUT.pz = P.z; OUT.last = '';
     if (!dog) {OUT.bag = OUT.bag || makeBag(); OUT.bag.visible = true; body.play('lie');} else body.play('idle');

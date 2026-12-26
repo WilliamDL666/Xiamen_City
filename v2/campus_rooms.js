@@ -1,5 +1,7 @@
-import {carve} from './campus_cut.js?v=994';
-import {fitout} from './arcade_kit.js?v=994';
+import {crafted} from './finish_carve.js?v=1012';
+import {classFurnish} from './finish_academy.js?v=1012';
+import {carve} from './campus_cut.js?v=1012';
+import {fitout} from './arcade_kit.js?v=1012';
 
 // 正向轴朝楼外，入口中心为 0。走廊、地面、座位和交互用同一套楼栋坐标。
 export function campusRooms(ctx,B,rooms,study){
@@ -23,8 +25,21 @@ export function campusRooms(ctx,B,rooms,study){
     const slope=depth>.3&&Math.abs(rise)>.08,n=slope?Math.max(1,Math.ceil(Math.abs(rise)/.18)):1;
     const floor=t=>start+rise*Math.min(n,Math.max(0,Math.ceil((t-.13)*n/Math.max(.2,depth-.74))))/n;
     if(building){
-      carve(T,building.root,mat,[[-width*.5-.03-(R.lightWell||0),Y-.12,-depth-deep-.01,width*.5+.03,Y+R.H+.03,-depth+.04],
-        [-h0,Math.min(start,Y)-.15,-depth-.32,h0,top+2.83,1.2]]);
+      const voids=[[-width*.5-.03-(R.lightWell||0),Y-.12,-depth-deep-.01,width*.5+.03,Y+R.H+.03,-depth+.04],
+        [-h0,Math.min(start,Y)-.15,-depth-.32,h0,top+2.83,1.2]];
+      if(lecture&&crafted){
+        // 教室的完成面位于 -0.2、18.2 和 20.2，洞口到内墙背面止，不留红瓦剖面。
+        voids[0]=[-width/2-.267,Y-.145,-depth-deep-.318,width/2+.267,Y+R.H+.122,-depth+.309];
+      }
+      carve(T,building.root,mat,voids);
+      // 颂恩楼模型包含跨楼连廊。两间不同朝向的阶梯教室分别裁切相交的片面。
+      if(crafted&&lecture){
+        const volume=new T.Box3(new T.Vector3(...voids[0].slice(0,3)),new T.Vector3(...voids[0].slice(3))).applyMatrix4(mat);
+        for(const [key,b] of Object.entries(B)){
+          if(!key.startsWith('jg_')||b===building||!b.root)continue;
+          if(new T.Box3().setFromObject(b.root).intersectsBox(volume))carve(T,b.root,mat,[voids[0]]);
+        }
+      }
     }
     function construct(){
       const q=fitout(T,ctx.scene,title+' · 门厅',mat);
@@ -68,6 +83,7 @@ export function campusRooms(ctx,B,rooms,study){
           m.material=new T.MeshBasicMaterial({color,map,vertexColors,side,toneMapped:false});
         });
         for(const l of drop)l.removeFromParent();
+        classFurnish(proto,R.id);
         R.prototype=proto;
         g.add(proto);
       }else g.add(R.prototype.clone(true));

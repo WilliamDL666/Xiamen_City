@@ -1,5 +1,6 @@
 import * as T from 'three';
-import { studio, lounge } from './room_studio.js?v=994';
+import {hangPrint} from './stay_prints.js?v=1012';
+import { studio, lounge } from './room_studio.js?v=1012';
 
 const gold = '#c79e67',
   pearl = '#f4e7d1',
@@ -88,6 +89,7 @@ function estuary() {
   return new T.MeshBasicMaterial({ map, toneMapped: false });
 }
 
+import {presidentialFinish} from './finish_tower.js?v=1012';
 export function presidential(ctx, f, L2W, angle, blk, mirrorSources) {
   const [cx, cz] = f.c,
     [x, z] = L2W(cx, cz);
@@ -100,6 +102,7 @@ export function presidential(ctx, f, L2W, angle, blk, mirrorSources) {
       c = Math.cos(a);
     b(x, y, z, w + 0.16, h + 0.16, 0.085, walnut, 0.028, a);
     b(x + 0.05 * s, y, z + 0.05 * c, w + 0.08, h + 0.08, 0.045, gold, 0, a);
+    if(a===-pi/2)return hangPrint(T,root,'conrad',x+.078*s,y,z+.078*c,w,h,a);
     const pic = new T.Mesh(new T.PlaneGeometry(w, h), paint);
     pic.rotation.y = a;
     pic.position.set(x + 0.078 * s, y, z + 0.078 * c);
@@ -187,10 +190,30 @@ export function presidential(ctx, f, L2W, angle, blk, mirrorSources) {
     if (Math.abs(j) > 6) b(-11.454, 1.81, -6.45 + j * 0.28, 0.035, 3.61, 0.027, gold);
   }
   for (const y of [0.23, 3.5]) b(-11.45, y, -6.45, 0.054, 0.034, 7, glow);
-  art(-11.5, 2.41, -6.45, 3.32, 1.19, -pi / 2);
+  // 床头双弧勾边，床前以半透木格界出靠海的休息角。
+  for(const side of [-1,1]){
+    for(let j=0;j<10;j++){
+      const u=side*(2.45+.08*j);
+      b(-11.54,1.78,-6.45+u,.29,.48+2.94*Math.cos(j*.172),.053,j%3?walnut:gold,.017);
+    }
+    for(let j=0;j<4;j++)b(-11.55,2.17+j*.112,-6.45+side*1.98,.16,.032,.61,glow);
+  }
+  art(-11.5, 2.345, -6.45, 3.4, 1.49, -pi / 2);
+  for(let i=0;i<12;i++){
+    const u=-11.4-i*.18;
+    b(u,1.878,-9.83,.068,3.736,.158,i%4?wood:gold);
+    b(u,3.642,-6.47,.068,.073,6.75,i%4?wood:gold);
+  }
+  obstacle(-12.39,-9.83,2.14,.18);
+  const loungeSeat=lounge(root,-14.85,.035,-3.64,pi,2.056,.83,'#e0c8a0','#9e593d');
+  mirrorSources.push(...loungeSeat.children);
+  obstacle(-14.85,-3.64,2.074,.826);
+  contact(-14.85,-3.64,2.992,1.416,.062);
+  vase(-16.395,.056,-3.64,.47);
   art(-11.08, 1.8, -6.45, 4.12, 1.64, pi / 2);
   b(-14, 0.008, -6.45, 5.42, 0.021, 6.72, '#c5ab80');
-  b(-14, 0.022, -6.45, 5.24, 0.013, 6.48, '#3c6268');
+  b(-14, 0.022, -6.45, 5.24, 0.013, 6.48, '#8b7764');
+  for(let i=0;i<76;i++)b(-16.536+i*.066,.032,-6.45,.017,.005,6.08,i%2?'#b39a7d':'#d7c39d');
   for (const s of [-1, 1]) {
     for (let i = 0; i < 3; i++) {
       b(-14 + s * (2.52 - i * 0.084), 0.032, -6.45, 0.023, 0.008, 6.21, linen);
@@ -369,6 +392,7 @@ export function presidential(ctx, f, L2W, angle, blk, mirrorSources) {
     gap = (gap - len + 54.7) % 5.47;
   }
   finish();
+  presidentialFinish(root, f);
   mirrorSources.push(...root.children.filter((o) => o.isMesh && !o.material.transparent));
   return root;
 }

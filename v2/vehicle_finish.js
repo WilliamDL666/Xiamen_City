@@ -1,5 +1,5 @@
 // 车漆沿车身法线采样风格化的天光带。仅作用在现有车身与灯具，不向全城添加光源或额外绘制。
-import {illustrated,ink} from './vehicle_ink.js?v=994';
+import {illustrated,ink} from './vehicle_ink.js?v=1012';
 const classic = new URLSearchParams(location.search).has('oldcarlook');
 const profiles = new Map([
   ['c_body',1], ['c_body2',1], ['c_roof',1], ['c_chrome',2], ['c_rim',2],
@@ -36,6 +36,7 @@ function bodyCoordinates(T,root,o){
   for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i).applyMatrix4(mat);a.setXYZ(i,v.x,v.y,v.z)}
   g.setAttribute('aCoach',a);
 }
+const touring=!new URLSearchParams(location.search).has('oldtouring');
 const COAT=`
   vec3 cEye=normalize(vViewPosition);
   vec3 cSky=inverseTransformDirection(reflect(-cEye,normal),viewMatrix);
@@ -236,6 +237,21 @@ export function vehicleFinish(ctx) {
           }
           if(uCarPart==3.){
             if(gl_FrontFacing && opacity>.18){outgoingLight=colour;diffuseColor.a=max(.67,diffuseColor.a);}
+${touring?`
+            // 局部坐标生成固定在车窗上的雨珠，车外看得到透光点，驾驶时降低强度。
+            if(uCarWet>.04){
+              vec2 uv=vec2(vCoach.x+vCoach.z,vCoach.y*1.24)*55.;
+              vec2 cell=floor(uv);
+              float r=fract(sin(dot(cell,vec2(127.1,311.7)))*43758.5453);
+              vec2 delta=fract(uv)-.24-.53*vec2(r,fract(r*93.7));
+              float sphere=length(delta);
+              float radius=.08+.13*r;
+              float rain=(1.-smoothstep(radius*.4,radius,sphere))*step(.61,r)
+                *(1.-smoothstep(.18,.72,length(fwidth(uv))))*uCarWet;
+              outgoingLight+=vec3(.43,.56,.63)*rain*(.5+.4*sign(delta.y));
+              diffuseColor.a+=rain*(opacity>.18?.25:.045);
+            }
+`:''}
           }else if(uCarPart==1. && (uFinish.x>.5||uFinish.y>.5 || (uRoof>.5&&uFinish.w>.5))) outgoingLight=mix(outgoingLight,colour,.34);
           else outgoingLight=colour;
           #include <opaque_fragment>`);

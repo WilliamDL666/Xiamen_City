@@ -1,5 +1,5 @@
 // 城市活动均使用原街区、公共步道和场内相机。只在进入活动时搭临时道具。
-import {daysScene} from './days_scene.js';
+import {daysScene} from './days_scene.js?v=1012';
 const a=.802, S=Math.sin(a),C=Math.cos(a);
 const beach=[7460-32*C+70*S,-832+32*S+70*C,a];
 const catalog=[

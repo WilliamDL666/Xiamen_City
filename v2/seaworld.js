@@ -4,10 +4,12 @@
 // 场地外观在 seaworld_quay，转盘与球舱在 ferris_tides。
 // 对外：ctx.places.seaworld = {center, entrance, ferris: {hub, axis, R, n, platform, ticket, queue, exit}, fountain, marina: {pier, berths}, shops, benches, spots}
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=994';
+import {makeFolk} from './toyfolk.js?v=1012';
 
-import {promenade} from './seaworld_quay.js?v=994';
-import {classicBay} from './bay_fittings.js?v=994';
+import {seasideTables,snackList} from './snack_windows.js?v=1012';
+import {crafted} from './finish_carve.js?v=1012';
+import {promenade} from './seaworld_quay.js?v=1012';
+import {classicBay} from './bay_fittings.js?v=1012';
 const O = [-1990, -5240], SD = [.16, -.987];
 const FERRIS = {s: -42, t: -2, H: 45, R: 40, n: classicBay?36:32};
 
@@ -40,6 +42,14 @@ export async function makeSeaWorld(ctx) {
   const poly = [...CS.map(c => P(c.s, c.tc)), ...CS.slice().reverse().map(c => P(c.s, c.te))];
   const PB = poly.reduce((b, [x, z]) => [Math.min(b[0], x), Math.min(b[1], z), Math.max(b[2], x), Math.max(b[3], z)], [1e9, 1e9, -1e9, -1e9]);
   const inSite = (x, z) => x > PB[0] && x < PB[2] && z > PB[1] && z < PB[3] && pip(poly, x, z);   // 地编 12-11：先看外框（ctx.noTree 每棵树都问一遍，原来每次都跑 260 个点的多边形，传送时一次几百毫秒）
+  // 餐台、露台和市集都在广场砖面上，背景地块原有的草丛不应穿过铺装。
+  ctx.seasidePaving=(x,z)=>{
+    if(x<PB[0]||x>PB[2]||z<PB[1]||z>PB[3])return false;
+    const [s,t]=L(x,z);
+    if(s<S0||s>S1)return false;
+    const i=Math.min(CS.length-2,Math.floor((s-S0)*.5)),a=CS[i],b=CS[i+1],k=(s-a.s)*.5;
+    return t>=a.tc+(b.tc-a.tc)*k&&t<=a.te+(b.te-a.te)*k
+  };
   // 场地里原有的小楼藏掉（楼的任一角落在场地里，或场地上每 6 米一个点落在楼里）
   const GRIDPTS = []; for (const c of CS) for (let t = c.tc + 2; t < c.te; t += 6) GRIDPTS.push(P(c.s, t));
   if (ctx.city && ctx.city.hideAt) for (const b of BLD) if (!b.big && (b.p.some(([x, z]) => pip(poly, x, z)) || GRIDPTS.some(([x, z]) => pip(b.p, x, z)))) {const cx = b.p.reduce((a, q) => a + q[0], 0) / b.p.length, cz = b.p.reduce((a, q) => a + q[1], 0) / b.p.length; ctx.city.hideAt(cx, cz, 3);}
@@ -173,20 +183,31 @@ export async function makeSeaWorld(ctx) {
   const okHere = (s_, t_) => !(s_ > -62 && s_ < -18 && t_ < 24) && !(s_ > 46 && s_ < 78 && t_ < cAt(s_).tc + 20) && !(s_ > 93 && s_ < 107);
   // 小吃推车：车身 + 两个轮子 + 条纹篷 + 品类牌（朝海那边的栈道）
   for (const [s_, dt, nm, c] of [[-10, 11.5, '烤肠', '#d9534f'], [8, 11.5, '冰淇淋', '#f08cb3'], [40, 11.5, '鱼丸串', '#e8a33d'], [84, 11.5, '椰子水', '#4caf6d']]) {const t_ = cAt(s_).tc + dt; if (!okHere(s_, t_)) continue;
-    box(s_, t_, 1.2, 2.2, y0 + .35, .9, c); box(s_, t_, 1.25, 2.25, y0 + 1.25, .06, '#f4f1ea'); for (const e of [-.7, .7]) {const g = new THREE.CylinderGeometry(.3, .3, .12, 14); g.rotateX(PI / 2); g.rotateY(RY + PI / 2); const [x, z] = P(s_ + e, t_ + .6); g.translate(x, y0 + .3, z); add(g, '#3d4246');}
-    for (const e of [-1, 1]) for (const f of [-1, 1]) box(s_ + e * 1, t_ + f * .5, .05, .05, y0 + 1.3, 1.1, '#c9ced3');
+    box(s_, t_, 1.2, 2.2, y0 + .35, .631, c); box(s_, t_, 1.25, 2.25, y0 + .981, .06, '#f4f1ea'); for (const e of [-.7, .7]) {const g = new THREE.CylinderGeometry(.3, .3, .12, 14); g.rotateX(PI / 2); g.rotateY(RY + PI / 2); const [x, z] = P(s_ + e, t_ + .6); g.translate(x, y0 + .3, z); add(g, '#3d4246');}
+    for (const e of [-1, 1]) for (const f of [-1, 1]) box(s_ + e * 1, t_ + f * .5, .05, .05, y0 + 1.04, 1.36, '#c9ced3');
     for (let k = 0; k < 5; k++) box(s_ - .9 + k * .45, t_, 1.5, .45, y0 + 2.4, .08, k % 2 ? '#ffffff' : c);
-    SIGNS.push({s: s_, t: t_ - .63, y: y0 + .55, w: 1.8, txt: nm, bg: c}); solid(s_ - 1.2, s_ + 1.2, t_ - .7, t_ + .7, y0 + 1.3);
+    SIGNS.push({s: s_, t: t_ - .63, y: y0 + .55, w: 1.8, txt: nm, bg: c}); solid(s_ - 1.2, s_ + 1.2, t_ - .7, t_ + .7, y0 + 1.04);
     const [x, z] = P(s_, t_ - 1.6); VEND.push({n: nm + '推车', kind: 'cart', x, z, y: y0, yaw: Math.atan2(tx, tz), seller: P(s_, t_ + 1.1)});}
   // 饮料亭：小方亭 + 招牌
   for (const [s_, t_, nm, c] of [[-14, 21, '饮料', '#2f8fb8'], [16, 30, '奶茶', '#b5651d']]) {if (!okHere(s_, t_)) continue;
-    box(s_, t_, 2.6, 3, y0, 2.6, '#f6f2ea'); box(s_, t_, 3.2, 3.6, y0 + 2.6, .3, c); box(s_, t_ - 1.32, .08, 2.2, y0 + 1, 1.1, '#9ccbe3', 'glass'); box(s_, t_ - 1.6, .5, 2.6, y0 + .95, .08, '#e8e2d6');
+    // 开口售卖亭。保留柜台与实体边墙，留出店员站立空间。
+    box(s_, t_+.96, .64, 3, y0, 2.6, '#f6f2ea');
+    for (const side of [-1,1]){
+      box(s_+1.362*side, t_, 2.6,.278,y0,2.6,'#f6f2ea');
+      box(s_+1.362*side,t_-1.32,.064,.268,y0+.37,1.738,c);
+    }
+    box(s_,t_-1.067,.455,2.816,y0,.979,'#f6f2ea');
+    box(s_,t_-1.321,.066,2.516,y0+.114,.721,c);
+    box(s_,t_-1.342,.044,2.47,y0+.75,.021,'#ffe2aa');
+    box(s_,t_-1.2,.45,3,y0+2.04,.56,'#f6f2ea');
+    box(s_, t_, 3.2, 3.6, y0 + 2.6, .3, c);
+    box(s_, t_ - 1.386, .951, 2.735, y0 + .95, .08, '#fff3d9');
     SIGNS.push({s: s_, t: t_ - 1.82, y: y0 + 2.62, w: 3, txt: nm, bg: c}); solid(s_ - 1.6, s_ + 1.6, t_ - 1.4, t_ + 1.4, y0 + 2.9);
     const [x, z] = P(s_, t_ - 2.6); VEND.push({n: nm + '亭', kind: 'kiosk', x, z, y: y0, yaw: Math.atan2(tx, tz), seller: P(s_, t_)});}
   // 遮阳伞桌椅：商场门前一排 + 码头边两套
   const UC = ['#d9534f', '#2f8fb8', '#f0b429', '#4caf6d'];
   for (const [s_, t_] of [[10, 27], [22, 27], [34, 27], [46, 26], [86, cAt(86).tc + 19], [114, cAt(114).tc + 19], [-96, cAt(-96).tc + 20], [-82, cAt(-82).tc + 20]]) {if (!okHere(s_, t_)) continue;
-    cyl(s_, t_, .55, .55, y0 + .72, .05, '#f4f1ea'); cyl(s_, t_, .05, .08, y0, .72, '#8f969c'); cyl(s_, t_, .04, .04, y0, 2.5, '#c9ced3');
+    cyl(s_, t_, .78, .78, y0 + .72, .05, '#f4f1ea'); cyl(s_, t_, .05, .08, y0, .72, '#8f969c'); cyl(s_, t_, .04, .04, y0, 2.5, '#c9ced3');
     {const g = new THREE.ConeGeometry(1.7, .55, 8, 1, true); const [x, z] = P(s_, t_); g.translate(x, y0 + 2.45, z); add(g, UC[UMB.length % 4]);}
     const seats = []; for (let k = 0; k < 4; k++) {const a = k / 4 * PI * 2 + .4, ss = s_ + Math.cos(a) * 1.05, tt = t_ + Math.sin(a) * 1.05; box(ss, tt, .42, .42, y0 + .42, .05, '#e8e2d6'); box(ss + Math.cos(a) * .2, tt + Math.sin(a) * .2, .42, .06, y0 + .45, .45, '#e8e2d6', 'fix', a); seats.push({s: ss, t: tt, a});}
     solid(s_ - .6, s_ + .6, t_ - .6, t_ + .6, y0 + .75); UMB.push({s: s_, t: t_, seats});}
@@ -211,7 +232,7 @@ export async function makeSeaWorld(ctx) {
     {const g = new THREE.ConeGeometry(2.15, .95, 4, 1, true); g.rotateY(PI / 4 + RY); const [x, z] = P(s_, t_); g.translate(x, y0 + 2.4 + .47, z); add(g, '#fbfbf8');}
     for (const f of [-1.45, 1.45]) box(s_, t_ + f, .04, 2.9, y0 + 2.12, .3, c); for (const e of [-1.45, 1.45]) box(s_ + e, t_, 2.9, .04, y0 + 2.12, .3, c);   // 帐篷檐口一圈彩边
     box(s_, t_ + fd * 1.05, .7, 2.6, y0, .9, '#f4efe6'); box(s_, t_ + fd * 1.05, .78, 2.7, y0 + .9, .05, c);                                       // 柜台
-    for (let j = 0; j < 5; j++) box(s_ - 1 + j * .5, t_ + fd * 1.05, .34, .34, y0 + .95, .16 + (j % 3) * .07, GOODS[(j + k) % 8]);                 // 货
+    if(!crafted||!snackList(NM[k]).length)for (let j = 0; j < 5; j++) box(s_ - 1 + j * .5, t_ + fd * 1.05, .34, .34, y0 + .95, .16 + (j % 3) * .07, GOODS[(j + k) % 8]);                 // 货
     box(s_, t_ - fd * 1.2, .5, 2.4, y0, 1.2, '#d6cdbd');                                                                                        // 后面货架
     box(s_, t_ + fd * 1.53, .05, 2.8, y0 + 2.36, .92, '#ffffff'); SIGNS.push({s: s_, t: t_ + fd * 1.57, y: y0 + 2.4, w: 2.66, h: .84, txt: NM[k], bg: c, face: fd > 0 ? 1 : -1, fit: true});   // 帐篷前沿竖一块大招牌，远处也看得清
     solid(s_ - 1.45, s_ + 1.45, Math.min(t_ - fd * 1.45, t_ + fd * 1.4), Math.max(t_ - fd * 1.45, t_ + fd * 1.4), y0 + 1);
@@ -226,7 +247,7 @@ export async function makeSeaWorld(ctx) {
     SIGNS.push({s: s_ + .12, t: t_, y: y0 + 3.22, w: 5.6, h: .46, txt: '海上世界 · 文创小吃市集', bg: '#b5651d', face: -1, ss: 1});}
   // 美食区：市集北头外面 6 套遮阳伞桌椅（伞下的人跟着上面那套一起生成）
   for (const [s_, t_] of [[-50, 58.5], [-42, 58.5], [-34, 58.5], [-26, 58.5], [-18, 58.5], [-10, 58.5]]) {if (t_ > cAt(s_).te - 4) continue;
-    cyl(s_, t_, .55, .55, y0 + .72, .05, '#f4f1ea'); cyl(s_, t_, .05, .08, y0, .72, '#8f969c'); cyl(s_, t_, .04, .04, y0, 2.5, '#c9ced3');
+    cyl(s_, t_, .78, .78, y0 + .72, .05, '#f4f1ea'); cyl(s_, t_, .05, .08, y0, .72, '#8f969c'); cyl(s_, t_, .04, .04, y0, 2.5, '#c9ced3');
     {const g = new THREE.ConeGeometry(1.7, .55, 8, 1, true); const [x, z] = P(s_, t_); g.translate(x, y0 + 2.45, z); add(g, UC[UMB.length % 4]);}
     const seats = []; for (let k = 0; k < 4; k++) {const a = k / 4 * PI * 2 + .4, ss = s_ + Math.cos(a) * 1.05, tt = t_ + Math.sin(a) * 1.05; box(ss, tt, .42, .42, y0 + .42, .05, '#e8e2d6'); box(ss + Math.cos(a) * .2, tt + Math.sin(a) * .2, .42, .06, y0 + .45, .45, '#e8e2d6', 'fix', a); seats.push({s: ss, t: tt, a});}
     solid(s_ - .6, s_ + .6, t_ - .6, t_ + .6, y0 + .75); UMB.push({s: s_, t: t_, seats});}
@@ -310,7 +331,7 @@ export async function makeSeaWorld(ctx) {
   const PWC = FK.crowd(scene, PW.map((w, i) => ({x: 0, y: -50, z: 0, ry: 0, v: 820 + i * 3})), 'stand');
   // 市集的人（地编 12-10）：摊主、两边看摊的、过道里来回逛的；广场上三三两两站着聊天的
   const mSell = STALL.map((q, i) => {const [x, z] = P(q.s, q.t - q.fd * .35); return {x, y: y0, z, ry: Math.atan2(tx * q.fd, tz * q.fd), v: 900 + i};});
-  const mBrowse = []; STALL.forEach((q, i) => {if (i % 4 === 3) return; const [x, z] = P(q.s + (hash(i + 60) - .5) * 1.4, q.t + q.fd * 2.25); mBrowse.push({x, y: y0, z, ry: Math.atan2(-tx * q.fd, -tz * q.fd), v: 920 + i});});
+  const mBrowse = []; STALL.forEach((q, i) => {if (i % 4 === 3) return; const [x, z] = P(q.s + (i%2?1:-1)*(1.02+hash(i+60)*.14), q.t + q.fd * 2.25); mBrowse.push({x, y: y0, z, ry: Math.atan2(-tx * q.fd, -tz * q.fd), v: 920 + i});});
   const chat = []; for (let g = 0; g < 4; g++) {const cs = [-2, 4, 58, 72][g], ct = [32, 40, 34, 44][g]; const n = g % 2 ? 3 : 2; for (let k = 0; k < n; k++) {const a = k / n * PI * 2 + g, [x, z] = P(cs + Math.cos(a) * .7, ct + Math.sin(a) * .7), [cx_, cz_] = P(cs, ct); chat.push({x, y: y0, z, ry: Math.atan2(cx_ - x, cz_ - z), v: 940 + g * 3 + k});}}
   const MSELL = FK.crowd(scene, mSell, 'stand'), MBRW = FK.crowd(scene, mBrowse, 'stand'), CHAT = FK.crowd(scene, chat, 'stand');
   const MW = []; for (let i = 0; i < 12; i++) MW.push({s: AISLE.s0 + hash(i + 70) * (AISLE.s1 - AISLE.s0), dt: (hash(i + 71) - .5) * 2.4, dir: hash(i + 72) < .5 ? 1 : -1, sp: .6 + hash(i + 73) * .4, bob: hash(i + 74) * 6, w: hash(i + 75)});
@@ -340,6 +361,7 @@ export async function makeSeaWorld(ctx) {
     vendors: VEND.map(({seller, ...v}) => v), umbrellas: UMB.map(u => ({x: P(u.s, u.t)[0], z: P(u.s, u.t)[1], y: y0, seats: u.seats.length})), busk: BUSK, photo: PHOTO, market: {stalls: STALL.map(q => ({n: q.n, ...pt(q.s, q.t + q.fd * 2.2, y0, 0, -q.fd)})), aisle: pt(AISLE.s0, AISLE.t, y0, 1, 0)},
   };
   if(!classicBay)promenade(ctx,out.frame,fronts,cAt);
+  seasideTables(ctx,out,UMB,STALL,P);
   ctx.places = Object.assign(ctx.places || {}, {seaworld: out});
   if (ctx.spots && !ctx.spots.some(s => s.name === '海上世界')) ctx.spots.push({name: '海上世界', sub: '摩天轮 · 海边步道 · 游艇码头', x: out.entrance.x, z: out.entrance.z, yaw: out.entrance.yaw});
   console.log(`海上世界：商场 3 栋（店面 ${SHOPS.length}）、摩天轮底座 + 站台 + 售票处、喷泉广场、游艇泊位 ${BERTHS.length}、长椅 ${BENCH.length}${ghost ? '、转盘占位' : ''}`);

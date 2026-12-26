@@ -10,14 +10,16 @@
 //           过场布景放在吕厝站正上方 1800 米高的地方（四周的城市都被室内模式藏起来，看不见），列车真的在桥上跑，人跟着车走
 //   性能：列车只在玩家所在车站附近、或者玩家在车上时才画（最多 3 列，每列 8 次绘制调用）；车上时接 indoor.js 的 metro 模式（四面封死，城市全藏）
 // 对外：ctx.metroRide = {state(), eta(st), fare(a, b), R, dbg}
-import {bayFinish} from './metro_bay.js?v=994';
-import {finishSaloon,tunnelLining} from './metro_saloon.js?v=994';
+import {bayFinish} from './metro_bay.js?v=1012';
+import {crafted} from './finish_carve.js?v=1012';
+import {carriage} from './finish_carriage.js?v=1012';
+import {finishSaloon,tunnelLining} from './metro_saloon.js?v=1012';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {drawMetroLed} from './metroui.js?v=994';
-import {METRO_AD} from './ui_art.js?v=994';   // UI设计：车厢广告生图（有 4 张就换成横幅广告）
-import {makeFolk} from './toyfolk.js?v=994';   // 站台候车的 Q 版小人   // UI设计：门上到站屏画法
+import {drawMetroLed} from './metroui.js?v=1012';
+import {METRO_AD} from './ui_art.js?v=1012';   // UI设计：车厢广告生图（有 4 张就换成横幅广告）
+import {makeFolk} from './toyfolk.js?v=1012';   // 站台候车的 Q 版小人   // UI设计：门上到站屏画法
 
-import {itineraries, stationLabel} from './metro_network.js?v=994';
+import {itineraries, stationLabel} from './metro_network.js?v=1012';
 export function makeMetroRide(ctx) {
   const MT = ctx.metro; if (!MT) return null;
   const {THREE, scene, cv, ctex} = ctx;
@@ -115,8 +117,8 @@ export function makeMetroRide(ctx) {
   // 第 id 列车现在的状态
   const _a = {}, _b = {}, _c = {};
   const segPos = (sg, ph) => {let s = sg.s0; if (sg.k === 'run') s = sg.s0 + profS(sg.pr, ph - sg.t0)[0]; const o = at(sg.path, s, _c); return [o.x, o.z];};
-  function trainAt(id, out) {
-    const ph = ((T + id * HD) % TT + TT) % TT, sg = segAt(ph), tau = ph - sg.t0;
+  function trainAt(id, out, atTime=T) {
+    const ph = ((atTime + id * HD) % TT + TT) % TT, sg = segAt(ph), tau = ph - sg.t0;
     out.id = id; out.seg = sg; out.tau = tau; out.hidden = sg.k === 'hide'; if (out.hidden) return out;
     let s = sg.s0, v = 0; if (sg.k === 'run') {const [d, vv] = profS(sg.pr, tau); s = sg.s0 + d; v = vv;}
     out.s = s; out.v = v; out.flip = sg.dir === 'S'; out.door = doorF(sg, tau); out.path = sg.path;
@@ -246,9 +248,9 @@ export function makeMetroRide(ctx) {
   // 降绘制（玩法设计 2026-11-30）：车模 54 个部件都是纯色材质，按「部件类 × 材质大类（实色 / 发光 / 玻璃）」合并成一个几何、颜色烘进顶点色：一列车 54 → 10 次绘制
   const MERGED = {O: litV({side: THREE.DoubleSide, roughness: .5}), G: null};
   MERGED.L = toy(new THREE.MeshStandardMaterial({vertexColors: true, roughness: .3, side: THREE.DoubleSide})); MERGED.L.onBeforeCompile = sh => {sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * 1.1;');};
-  ctx.GL && ctx.GL.loadAsync('../assets/bld/metro_car.glb?v=994').then(gl => {
+  ctx.GL && ctx.GL.loadAsync('../assets/bld/metro_car.glb?v=1012').then(gl => {
     const bins = new Map(); gl.scene.updateMatrixWorld(true);
-    gl.scene.traverse(o => {if (!o.isMesh) return; let p = o; while (p && !GLB_KIND[p.name]) p = p.parent; if (!p) return;
+    gl.scene.traverse(o => {if (!o.isMesh) return; let p = o; while (p && !GLB_KIND[p.name]) p = p.parent; if (!p||crafted&&p.name==='door_leaf') return;
       const mt = glbPrep(o.material), cls = mt.userData.glass ? 'G' : mt.userData.lit ? 'L' : 'O', key = GLB_KIND[p.name] + '|' + cls;
       let geo = o.geometry.clone(); geo.applyMatrix4(o.matrixWorld); if (geo.index) geo = geo.toNonIndexed(); for (const k of Object.keys(geo.attributes)) if (k !== 'position' && k !== 'normal') geo.deleteAttribute(k);
       const n = geo.attributes.position.count, col = new Float32Array(n * 3), cc = mt.color; for (let i = 0; i < n; i++) {col[i * 3] = cc.r; col[i * 3 + 1] = cc.g; col[i * 3 + 2] = cc.b;} geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -257,8 +259,8 @@ export function makeMetroRide(ctx) {
     // 原车模把圆头人直接做进了 passengers 节点。改为和站台共用一套坐姿、站姿，每节车仍是一个实例。
     if (bayFinish) finishSaloon(ctx,parts,GB,SPANS,DOOR_Z,HB);
     const folk=makeFolk(THREE);
-    const riders=passengers.map(([sx,z,i])=>folk.sit[i].clone().rotateY(-sx*Math.PI/2).translate(1.048*sx,0,z));
-    for(const [x,z,n,a] of (bayFinish?[[.63,-2.84,8,-.72],[-.62,1.89,14,1.31]]:[[.54,-1.14,8,-.57],[-.58,3.52,14,.92]]))
+    const riders=crafted?carriage(parts,folk,passengers,DOOR_Z):passengers.map(([sx,z,i])=>folk.sit[i].clone().rotateY(-sx*Math.PI/2).translate(1.048*sx,0,z));
+    if(!crafted)for(const [x,z,n,a] of (bayFinish?[[.63,-2.84,8,-.72],[-.62,1.89,14,1.31]]:[[.54,-1.14,8,-.57],[-.58,3.52,14,.92]]))
       riders.push(folk.stand[n].clone().rotateY(a).translate(x,0,z));
     const pax=mergeGeometries(riders);
     for(const g of riders)g.dispose();
@@ -456,7 +458,9 @@ export function makeMetroRide(ctx) {
   let stepped = false, ffOn = false;
   const keyDown = {};
   addEventListener('keydown', e => {keyDown[e.code] = true;}); addEventListener('keyup', e => {keyDown[e.code] = false;});
+  let coastMode=false;
   function step(dt) {
+    if(coastMode)return;
     const P = ctx.__P, walk = ctx.getMode ? ctx.getMode() === 'walk' : true;
     if (R.aboard && (!walk || !P)) alight(null, true);
     ffOn = !!(R.aboard && (keyDown.ShiftLeft || keyDown.ShiftRight));
@@ -659,7 +663,28 @@ export function makeMetroRide(ctx) {
   }, true);
 
   // =================== 调试 / 测试 ===================
-  const api = {POOL,R,tables,get line(){return active},get KT(){return KT},get HD(){return HD},get TT(){return TT},get SEG(){return SEG},get KM(){return KM},get KM_JM(){return KM_JM},fare:(a,b)=>fare(a,b),eta:(i,d)=>eta(i,d), leave: () => {if (R.aboard) alight(null, true);},   // 玩法设计 12-06：去玩传送时当提前下车（票进闸时已经扣了）
+  // 观景专列复用真实车体、跨海舞台和时刻表几何，游玩时不修改普通班次与车票。
+  function coast(){
+    if(coastMode||R.aboard||R.trip)throw Error('请先完成当前地铁行程');
+    const line=tables[0],seg=line.SEG.find(q=>q.stage&&q.dir==='N'&&q.k==='run');
+    if(!seg)throw Error('跨海段未就绪');
+    const train={};
+    stageOn(true);coastMode=true;
+    POOL.forEach(m=>m.g.visible=false);
+    return {
+      sky:STAGE.sky,
+      locate(u){
+        const t=line.trainAt(0,train,seg.t0+seg.dur*(.052+.845*u));
+        return t.cars[2];
+      },
+      draw(){
+        STAGE.sky.position.copy(ctx.camera.position);
+        drawTrain(POOL[0],train,1,null);
+      },
+      leave(){coastMode=false;POOL[0].g.visible=false;stageOn(false);}
+    };
+  }
+  const api = {coast,POOL,R,tables,get line(){return active},get KT(){return KT},get HD(){return HD},get TT(){return TT},get SEG(){return SEG},get KM(){return KM},get KM_JM(){return KM_JM},fare:(a,b)=>fare(a,b),eta:(i,d)=>eta(i,d), leave: () => {if (R.aboard) alight(null, true);},   // 玩法设计 12-06：去玩传送时当提前下车（票进闸时已经扣了）
     get T() {return T;}, set T(v) {T = v;}, trainAt: id => trainAt(id, {}), ride,
     state: () => ({line:active,aboard: !!R.aboard, train: R.aboard && R.aboard.id, seg: R.aboard ? {k: ride.seg.k, dir: ride.seg.dir, st: ride.seg.st, to: ride.seg.to, stage: !!ride.seg.stage} : null, seat: !!R.seat, trip: R.trip, menu: !!menu, ff: ffOn, drawn: drawn.length, sea: ls('metroSea', 0)}),
     // 测试：让第 id 列车在 sec 秒后到 i 站（dir 'N' / 'S'）

@@ -9,6 +9,7 @@
 // 闪电：雷雨时 6～16 秒一次，曝光和天空连闪两下（scenery.setFlash）。
 // 第 ④ 步：路人打伞（一组实例的伞面 + 一组伞柄，跟着 ctx.peds 走，只给镜头 90 米内的人打，最多 160 把）；
 //   车内驾驶座视角（drive.js 的 ctx.inCabin）下雨时挡风玻璃下沿两根雨刷来回刮（小雨慢、带停顿，暴雨快）。
+import {makeTireWake} from './tire_wake.js?v=1012';
 export function makeWeatherFX(ctx, W, scenery) {
   const {THREE} = ctx;
   const classic=new URLSearchParams(location.search).has('oldrain');
@@ -31,17 +32,26 @@ export function makeWeatherFX(ctx, W, scenery) {
     return false;
   }
   // 后轮两侧的细雾共用一个点批次，纯视觉表现，不参与车体碰撞。
+  const wake=makeTireWake(ctx,sheltered);
   const nMist=104,particles=new THREE.BufferGeometry(),drops=new THREE.BufferAttribute(new Float32Array(nMist*3),3);
   particles.setAttribute('position',drops);
-  const spray=new THREE.Points(particles,new THREE.PointsMaterial({size:.067,color:0xb9d9eb,opacity:.47,transparent:true,depthWrite:false}));
+  // 车轮后缘的薄雾用软边小水滴，避免轮胎近景放大成方格。
+  const mistMat=new THREE.PointsMaterial({size:.053,color:0xc0dfed,opacity:.36,transparent:true,depthWrite:false});
+  mistMat.onBeforeCompile=sh=>{
+    sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      vec2 d=gl_PointCoord-.5;
+      diffuseColor.a*=1.-smoothstep(.035,.48,length(d*vec2(1.16,.98)));
+    `);
+  };
+  const spray=new THREE.Points(particles,mistMat);
   spray.frustumCulled=false;spray.visible=false;spray.name='轮胎水雾';ctx.scene.add(spray);
   function wheelMist(rn,t) {
     const s=ctx.drive?.S;
-    spray.visible=!!(s&&rn>.11&&ctx.getMode()==='drive'&&Math.abs(s.v)>2.2&&!s.air&&!ctx.cutscene);
+    spray.visible=!!(s&&rn>.11&&ctx.drive.vehicle!=='bike'&&ctx.getMode()==='drive'&&Math.abs(s.v)>2.2&&!s.air&&!ctx.cutscene);
     if(!spray.visible)return;
     spray.position.set(s.x,s.y+.09,s.z);spray.rotation.y=s.yaw;
     const speed=Math.min(Math.abs(s.v)/17,1.25);
-    spray.material.opacity=Math.min(.57,rn*speed*.74);
+    spray.material.opacity=Math.min(.41,rn*speed*.53);
     for(let i=0;i<nMist;i++){
       const phase=(t*2.6+i*.618)%1;
       const side=i%2?1:-1;
@@ -168,7 +178,9 @@ void main(){
   function tick(dt) {
     dt = Math.min(dt, .25);
     const p = W.rawParams(), rn = p.rain, cam = ctx.camera, ug = under(), ind = indoorNow()||ctx.dijingHall?.inside(cam.position.x,cam.position.z,cam.position.y);
-    wheelMist(ug||ind||classic||W.sand()?0:rn,RU.uT.value);
+    const exposed=!(ug||ind||classic||W.sand());
+    wake.tick(dt,exposed);
+    wheelMist(exposed?rn*.46:0,RU.uT.value);
     inK += ((ind ? 1 : 0) - inK) * Math.min(1, dt * 3);
     // 雨丝
     rain.visible = rn > .01 && !ug && !W.sand();

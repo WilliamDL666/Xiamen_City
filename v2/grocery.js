@@ -178,5 +178,11 @@ export function makeGrocery(ctx) {
   // 第八市场进落脚点（导览、以后每日委托找）
   setTimeout(() => {if (!ctx.spots) return; const s = stalls()[0]; if (s && !ctx.spots.some(o => o.name === '第八市场 · 买菜')) ctx.spots.push({name: '第八市场 · 买菜', sub: '八市 · 走到摊前按 F 买菜', x: s.x, z: s.z + 2.5, yaw: PI});}, 3000);
 
-  return ctx.grocery = {GOODS, buy, items: () => S.items.map(i => Object.assign({}, i)), basket, fridgeItems, fridge, have, take, hint, open: s => show({type: 'stall', stall: s || stalls()[0]}), close};
+  function takeForMeal(k,home){
+    tick();
+    const row=S.items.filter(x=>x.k===k&&(!x.home||x.home===home)).sort((a,b)=>(a.life??1e9)-(b.life??1e9))[0];
+    if(!row)return null;
+    S.items.splice(S.items.indexOf(row),1);if(!row.home)G()?.useItem(bagId(byK(k)));save();emit('grocery');return row;
+  }
+  return ctx.grocery = {takeForMeal,GOODS, buy, items: () => S.items.map(i => Object.assign({}, i)), basket, fridgeItems, fridge, have, take, hint, open: s => show({type: 'stall', stall: s || stalls()[0]}), close};
 }

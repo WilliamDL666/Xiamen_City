@@ -1,35 +1,67 @@
-import {linkChunk} from './road_links.js?v=994';
-import {zhongClear} from './zhongpark_plan.js?v=994';
-import {clearXidi} from './xidi_plan.js?v=994';
-import {clearShuzhuang} from './shuzhuang.js?v=994';
-import {northClear} from './northview_plan.js?v=994';
-import {legacyQuay,recessBank} from './harbour_plan.js?v=994';
-import {tideHeight,tidalSand,rampSand} from './tide_plan.js?v=994';
-import {oldGround} from './yanwu_plan.js?v=994';
-import {clearPearl} from './pearl_plan.js?v=994';
-import {newSportsGround,plazaTree} from './xmu_grounds.js?v=994';
-import {classicHarbour,neighbourhood,quietHours,roadLight} from './harbour_lights.js?v=994';
-import {islandLot,recede,blockTint,cornice,roofCourt} from './island_blocks.js?v=994';
-import {profile,roofline} from './roof_profiles.js?v=994';
-import {makeTypeShells} from './type_shells.js?v=994';
-import {installFlowerStreets,crownForks} from './island_bloom.js?v=994';
-import {districtCharacter} from './district_character.js?v=994';
-import {islandCanopy} from './island_canopy.js?v=994';
-import {keepRoadClear} from './curb_clear.js?v=994';
-import {streetDetail} from './street_detail.js?v=994';
-import {pix, freeArray, freePix} from './freepix.js?v=994';
-import {jianyeLot,addJianye} from './jianyelu.js?v=994';
-import {paintSurface, paintLevel} from './anime.js?v=994';
+import {linkChunk} from './road_links.js?v=1012';
+import {zhongClear} from './zhongpark_plan.js?v=1012';
+import {clearXidi} from './xidi_plan.js?v=1012';
+import {clearShuzhuang} from './shuzhuang.js?v=1012';
+import {northClear} from './northview_plan.js?v=1012';
+import {legacyQuay,recessBank} from './harbour_plan.js?v=1012';
+import {tideHeight,tidalSand,rampSand} from './tide_plan.js?v=1012';
+import {oldGround} from './yanwu_plan.js?v=1012';
+import {clearPearl} from './pearl_plan.js?v=1012';
+import {newSportsGround,plazaTree} from './xmu_grounds.js?v=1012';
+import {classicHarbour,neighbourhood,quietHours,roadLight} from './harbour_lights.js?v=1012';
+import {islandLot,recede,blockTint,cornice,roofCourt} from './island_blocks.js?v=1012';
+import {profile,roofline} from './roof_profiles.js?v=1012';
+import {makeTypeShells} from './type_shells.js?v=1012';
+import {installFlowerStreets,crownForks} from './island_bloom.js?v=1012';
+import {districtCharacter} from './district_character.js?v=1012';
+import {islandCanopy} from './island_canopy.js?v=1012';
+import {keepRoadClear} from './curb_clear.js?v=1012';
+import {HOTEL_SITES} from './kempinski_sites.js?v=1012';
+import {reserveWorkPlazas} from './work_lounges.js?v=1012';
+import {streetDetail} from './street_detail.js?v=1012';
+import {pix, freeArray, freePix} from './freepix.js?v=1012';
+import {jianyeLot,addJianye} from './jianyelu.js?v=1012';
+import {paintSurface, paintLevel} from './anime.js?v=1012';
 // 城市：按 256 米一块读数据，造地形（路面/人行道/绿地画进地块贴图）、楼（自动立面）、标线、斑马线、树、路灯
-import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=994';
+import {refinedStreet, archFrond, palmTexture, leafShade, treeBatch, lampBatch, lampMaterial, farWalls} from './street_finish.js?v=1012';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeResBld} from './resbld.js?v=994';
-import {roadPaint} from './road_paint.js?v=994';
-import {fixBld, extraBld} from './city_hfix.js?v=994';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
-import {gpuOnly} from './perf.js?v=994';
+import {makeResBld} from './resbld.js?v=1012';
+import {roadPaint} from './road_paint.js?v=1012';
+import {fixBld, extraBld} from './city_hfix.js?v=1012';   // 地编 12-11：老小区猜高了的楼按片区改回 6～7 层
+import {gpuOnly} from './perf.js?v=1012';
 
 export async function makeCity(ctx) {
   const {THREE, scene, W, ground, cv, ctex, img, rnd, rr, pick, U, GL, TL, MAXANI} = ctx;
+  reserveWorkPlazas(ctx);
+  // 酒店门廊到人行道之间的铺地应早于地块的树、草簇和碰撞登记。
+  // 鹭江宾馆紧挨原人行道，不跨越前方车行道重新铺设。
+  // A 塔海侧人行道紧邻车道。仅清掉挡门的三棵树及其碰撞，不改行车道铺装。
+  const forecourts=[{X:-692,Z:534,c:Math.SQRT1_2,s:-Math.SQRT1_2,width:10.2,depth:9.18}];
+  for(const {id,door:[X,Z],a} of HOTEL_SITES){
+    const [width,depth]={kempinski:[30,18],westin:[23,23],panji:[22,15],sheraton:[11,13]}[id]||[];
+    if(!width)continue;
+    const c=Math.cos(a),s=Math.sin(a);
+    // 凯宾斯基左端人行道斜向回收，避免覆盖湖滨中路车道边缘。
+    const left=id==='kempinski'?16.42:depth;
+    const ring=[[-width,-1],[width,-1],[width,depth],[0,depth],[-width,left]].map(([x,z])=>[X+x*c+z*s,Z-x*s+z*c]);
+    const xs=ring.map(v=>v[0]),zs=ring.map(v=>v[1]);
+    ctx.plazas.push({rings:[ring],ch:'foot',clear:true,bb:[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)]});
+    forecourts.push({X,Z,c,s,width,depth});
+  }
+  // 海侧门外的两条滨海步道共用一条落客车道。只在门前阻止沿步道刷出灌木。
+  ctx.conradDrive=(x,z)=>{
+    const dx=x+692,dz=z-534,v=(dz-dx)*Math.SQRT1_2;
+    return v>-.24&&v<9.14&&Math.abs((dx+dz)*Math.SQRT1_2)<11.62;
+  };
+  const prevNoTree=ctx.noTree;
+  ctx.noTree=(x,z,r)=>{
+    for(const {X,Z,c,s,width,depth} of forecourts){
+      if(Math.abs(x-X)+Math.abs(z-Z)>55)continue;
+      const u=(x-X)*c-(z-Z)*s,v=(x-X)*s+(z-Z)*c;
+      if(v> -2&&v<depth+1.6&&Math.abs(u)<width+1.2)return true;
+    }
+    return !!prevNoTree?.(x,z,r);
+  };
   // 地形挖洞（地编 地铁）：地铁出入口楼梯口这些旋转矩形里，地形片元直接丢掉，露出下面的楼梯；metro.js 往里填（中心 x,z + 朝向 sin,cos；半宽、半长）
   // 全城登记所有洞口。每个地块仅传入相交的洞，整片海面及站前广场只检查相机附近。
   const TH = ctx.terrainHoles = {A: {value: Array.from({length: 128}, () => new THREE.Vector4())}, B: {value: Array.from({length: 128}, () => new THREE.Vector4())}, n: {value: 0}};
@@ -569,7 +601,8 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       poly(g2, d.foot, '#ff0000');
       if (d.green.sand) poly(g2, d.green.sand, '#00ff00');
       // 演武运动场独立绘制蓝色跑道，不让旧红色场地在弯道外露角。
-      const tracks=newSportsGround?d.green.track?.filter(r=>!oldGround(r)):d.green.track;
+      const tracks=d.green.track?.filter(r=>!(newSportsGround&&oldGround(r)) &&
+        !(!/oldxc/.test(location.search)&&r[0]?.length&&r[0].every(([x,z])=>x>185&&x<370&&z>691&&z<827)));
       if (tracks?.length) {
         if(!ctx.alignRidge)poly(g2,tracks,'#0000ff');
         else{
@@ -686,12 +719,12 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       // 已分类楼在远块和未匹配模型时共用同款立面。地标、手工楼和旧开关沿用原路。
       const shell = bd.__kind && !original && !bd.hl && !bd.rb && !bd.pr && (!bd.r || st==='villa') && st!=='xmu' && st!=='temple'
         && !jianyeLot(bd) && !(st==='villa' && nearLT(bd.p[0][0],bd.p[0][1])) ? shellOf(bd) : null;
-      const vsel = st === 'villa' ? (nearLT(bd.p[0][0], bd.p[0][1]) ? 3 + Math.floor(ki * 997) % 3 : Math.floor(ki * 997) % vs.length) : Math.floor(ki * 997) % vs.length;
+      const vsel = st === 'villa' ? (nearLT(bd.p[0][0], bd.p[0][1]) ? 3 + Math.floor(ki * 997) % 3 : Math.floor(ki * 997) % vs.length) : Math.floor((bd.__row??ki) * 997) % vs.length;
       const mat = shell ? shell.mat : far && classicHarbour ? (st === 'office' ? MATS.office[0] : st === 'villa' ? MATS.villa[nearLT(bd.p[0][0], bd.p[0][1]) ? 3 : 0] : st === 'xmu' ? MATS[st][0] : MATS.mid[0]) : bd.rb ? MATS.mn[ki * 13 % 1 < .5 ? 0 : 1] : vs[vsel];
       const F = shell || mat.userData.F;
       if (shell) tmpC.set(shell.color);
       else {
-        const pal = mat.userData.pal; tmpC.set(pal[Math.floor(ki * 7919) % pal.length]);
+        const pal = mat.userData.pal; tmpC.set(pal[Math.floor((bd.__row??ki) * 7919) % pal.length]);
         // 地编（2026-12-02）：不再给墙色提饱和度（原来 ×1.3 做糖果色）；用户要写实楼色
         //   老城一片（中山路、思明南北路、大同路，约 x −2350~−900、z −2450~−950）：不管楼型，普通楼一半改用老城灰泥 / 红砖色（远看那批也一样）
         if (st !== 'office' && st !== 'villa' && st !== 'xmu' && st !== 'temple' && !bd.rb) {const [bx, bz] = bd.p[0]; if (bx > -2350 && bx < -900 && bz > -2450 && bz < -950 && hsh(ki, 5.7) < .6) tmpC.set(PAL.old[Math.floor(hsh(ki, 8.3) * PAL.old.length)]);}
@@ -1265,6 +1298,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   if(refinedStreet){
     sandify(nearPalm,'.25,.48,.18',.5);
     for(const m of [leafMat,farLeafMat,palmLeaf,nearPalm]){
+      m.userData.liveLeaf=true;
       const before=m.onBeforeCompile;
       m.onBeforeCompile=(sh,r)=>{before.call(m,sh,r);sh.uniforms.uCanopyNight=U.uNight;
         sh.fragmentShader='uniform float uCanopyNight;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>',
@@ -1328,6 +1362,10 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       const lm = ty === 3 ? (near?nearPalm:palmLeaf) : near ? leafMat : farLeafMat;
       const im1 = V.combined ? null : new THREE.InstancedMesh(V.bark, barkMat, arr.length);
       const im2 = new THREE.InstancedMesh(V.combined || V.leaf, lm, arr.length);
+      if(near){
+        const crowns=ctx.treeCrowns??=new Set();crowns.add(im2);
+        im2.addEventListener('removed',()=>crowns.delete(im2));
+      }
       for (let k = 0; k < arr.length; k++) {const t = arr[k];
         if ((++nY & 255) === 0) yield;
         tmpO.position.set(t[0], ground(t[0], t[1]) - .1, t[1]); tmpO.rotation.set(0, hsh(t[1], t[0]) * 6.28, 0); const s = t[3] * ((batchFar ? treeKind(t) : ty) === 0 ? 1.1 : 1); tmpO.scale.set(s, s, s); tmpO.updateMatrix();
@@ -1356,7 +1394,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   // 湖：比海暗一点、偏绿，浪小，岸边按水深变浅
   const lakeMat = ctx.waterMat ? ctx.waterMat({lake: true, deep: [.02, .075, .085], shallow: [.07, .16, .13], amp: .12, foam: 0, graze: .5})   /* 生图建模 风景第 3 步：湖水从发暗的灰绿调成亮一些的蓝绿，平视倒影 0.28 → 0.5 */ : new THREE.MeshStandardMaterial({color: '#2c4f52', roughness: .05});
   // 同步海堤与桥口的裁切线，等三条栈桥定位后再铺压顶。
-  ctx.finishLakeEdge=()=>import('./lake_edge.js?v=994').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
+  ctx.finishLakeEdge=()=>import('./lake_edge.js?v=1012').then(m => m.makeLakeEdge(ctx, lakeMat)).catch(e => console.error('湖岸', e));   // 地编 12-13：湖岸石砌护岸、压顶、步道、栏杆、贴岸水线（?oldlake 关）
   function buildWater(d) {
     const geos = [];
     for (const [lvl, r] of d.water || []) {
@@ -1386,7 +1424,9 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
   }
   WETT.at = wetAt;
   // 地编 12-18 新路铺全城：压着盲道的旧树、旧杂物挪到设施带（tools/v2/qa_tactile.mjs --fix 算的，v2/data/refine/moves.json 按地块分）；?oldpath 不挪
-  const MOVES = /[?&]oldpath\b/.test(location.search) ? Promise.resolve(null) : fetch('data/refine/moves.json?v=994').then(r => r.ok ? r.json() : null).catch(() => null);
+  // 同一组平行楼共享外立面，保留真实轮廓、每栋灯光和地图原有的门面。
+  const groups=fetch('data/frontage.json?v=1012').then(r=>r.json()).catch(()=>({}));
+  const MOVES = /[?&]oldpath\b/.test(location.search) ? Promise.resolve(null) : fetch('data/refine/moves.json?v=1012').then(r => r.ok ? r.json() : null).catch(() => null);
   const moveIn = (arr, l) => {if (!arr || !l) return 0; let n = 0; for (const [x0, z0, x1, z1] of l) for (const t of arr) if (Math.abs(t[0] - x0) < .06 && Math.abs(t[1] - z0) < .06) {t[0] = x1; t[1] = z1; n++; break;} return n;};
   let inflight = 0;
   async function fetchChunk(c) {
@@ -1396,11 +1436,20 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     c.loading = (async () => {
       const d = await (await fetch(`data/c/${c.i}_${c.j}.json`, {cache: "no-cache"})).json();
       await RB.classify(c, d);
+      const street=(await groups)[c.i+'_'+c.j];
+      if(street)for(const b of d.b){
+        const pair=street[b.p[0].join(',')];
+        if(!pair||b.n)continue;
+        if(pair[0]>=0&&!b.f?.length&&pair[0]<b.p.length)b.__front=pair[0];
+        if(pair[1]!=null)b.__row=pair[1];
+      }
       {const q = ctx.gnd && await ctx.gnd.load(c.i, c.j); if (q) {d.lawn = q.g; d.t = (d.t || []).concat(q.t); ctx.gnd.plant(c.i, c.j, d);}}   // 空地里该铺草的（ground_fill.js）
       ctx.alignRidge?.(d,c.i,c.j);
       if (!WETTREE_OFF && d.t && d.t.length) {const n0 = d.t.length; d.t = d.t.filter(t => !wetAt(t[0], t[1], d)); const k = n0 - d.t.length; if (k) {WETT.n += k; WETT.list.push([c.i, c.j, k]);}}   // 地编 12-18：根落在水里的树不种
       {const mv = (await MOVES)?.[c.i + '_' + c.j]; if (mv) {moveIn(d.t, mv.t); moveIn(d.fu, mv.fu);}}
       keepRoadClear(d);
+      // 从街区源数据中移除压上看台、东西两片场地的树，同时取消树干碰撞。
+      if((c.i===0||c.i===1)&&(c.j===2||c.j===3)&&!/[?&]oldxc\b/.test(location.search))d.t=d.t.filter(([x,z])=>!(x>162&&x<429&&z>708&&z<803));
       c.d = d;
       d.b.forEach((b, k) => fixBld(b, c.i + '_' + c.j, k));   // 地编 12-11：楼高纠正（city_hfix.js），要在碰撞、体块之前
       if (d.b.some(b => b._del)) d.b = d.b.filter(b => !b._del);
@@ -1460,7 +1509,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
         const FH = {sign: 3.0, bin: 1.1, bench: .95, bollard: .95, hydrant: .8};
         for (const t of d.t || []) if (!plazaTree(t[0],t[1]) && !(ctx.noTree && ctx.noTree(t[0], t[1], t[3] * (t[2] === 0 ? 1.1 : 1)))) ctx.addObs(t[0], t[1], (t[2] === 3 ? .28 : .34) * Math.min(1.6, t[3] || 1), 6 * (t[3] || 1));
         for (const [x, z] of d.l || []) if (!(ctx.deckOver && ctx.deckOver(x, z)) && !(ctx.noProp && ctx.noProp(x, z))) ctx.addObs(x, z, .24, 9.5);
-        for (const f of d.fu || []) if (!ctx.refine?.ours(f[0], f[1]) && !(ctx.deckOver && ctx.deckOver(f[0], f[1])) && !(ctx.noProp && ctx.noProp(f[0], f[1]))) ctx.addObs(f[0], f[1], .45, FH[f[2]] ?? 1.1);
+        for (const f of d.fu || []) if (!ctx.nearStopPole?.(f[0],f[1],f[2]) && !ctx.refine?.ours(f[0], f[1]) && !(ctx.deckOver && ctx.deckOver(f[0], f[1])) && !(ctx.noProp && ctx.noProp(f[0], f[1]))) ctx.addObs(f[0], f[1], .45, FH[f[2]] ?? 1.1);
       }
       c.water = buildWater(d); if (c.water) scene.add(c.water);
       inflight--;
@@ -1476,7 +1525,12 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
     b.__hdN = HIDE.length; b.__hd = ctx.firstSchool?.overlaps?.(b) || HIDE.some(h => Math.hypot(cx - h.x, cz - h.z) < h.r); if (b.__hd) b.__rb = null; return b.__hd;};
   ctx.cityHidden = hiddenB;   // 生图建模 12-10：被 cityHide 藏掉的楼也不算碰撞（main.js blocked / camBlocked 认 o.src），不然地标门口会被看不见的旧楼块挡住
   function hideAt(x, z, r = 8) {HIDE.push({x, z, r});
-    for (const c of chunks) if (c.bld && c.d && Math.abs(c.cx - x) < W.chunk + r && Math.abs(c.cz - z) < W.chunk + r && c.d.b.some(hiddenB)) {const l = c.bldLod, m = c.mdl; c.bldLod = -1; setBld(c, l, m);}}
+    for (const c of chunks) if (c.d && Math.abs(c.cx - x) < W.chunk + r && Math.abs(c.cz - z) < W.chunk + r && c.d.b.some(hiddenB)) {
+      if(c.bld){const l = c.bldLod, m = c.mdl; c.bldLod = -1; setBld(c, l, m);}
+      // 已合批的楼也会随镜头移动重新进近景，清除受替换地块影响的旧签名。
+      const b=blocks.get(Math.floor(c.i/BLK)+','+Math.floor(c.j/BLK));
+      if(b&&b.sig){b.sig='';BG++;}
+    }}
   function setBld(c, lod, mdl = false) {          // 0 无，1 简模，2 细模；mdl：套居民楼模型的楼不再拉体块（resbld.js 实例化画）
     mdl = !!(mdl && lod === 2 && RB.ready);
     if ((c.bldLod === lod && !!c.mdl === mdl) || !c.d) return;
@@ -1647,7 +1701,7 @@ vec3 T(sampler2D t,vec2 p){return texture2D(t,p).rgb;}`)
       b.sig = sig;
       const [bi, bj] = k.split(',').map(Number), x0 = bi * BLK * CH, z0 = bj * BLK * CH, SZ = BLK * CH;
       // 楼
-      const list = cs.flatMap(c => c.d.b);
+      const list = cs.flatMap(c => HIDE.length ? c.d.b.filter(b=>!hiddenB(b)) : c.d.b);
       if (list.length) for (const m of buildBuildings(list, true)) {m.castShadow = false; scene.add(m); b.meshes.push(m);}
       // 地形：只铺这些块（旁边的近处块自己有地形）
       b.tex = drawSplatArea(cs.map(c => c.d), 256, x0, z0, SZ);

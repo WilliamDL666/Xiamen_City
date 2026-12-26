@@ -1,16 +1,16 @@
-import {audioOut} from './sound_desk.js?v=994';
+import {audioOut} from './sound_desk.js?v=1012';
 // ---------- 厦门国际邮轮中心（东渡，OSM 160424437「东渡码头」+ 1498777417 登船廊道）----------
 // 新航站楼：临街落客、白色横带和蓝绿玻璃体块，贴合游戏原占地。
-import {makeTerminalSkin} from './cruise_terminal.js?v=994';
-import {bounce} from './arcade_kit.js?v=994';
+import {makeTerminalSkin} from './cruise_terminal.js?v=1012';
+import {bounce} from './arcade_kit.js?v=1012';
 //   · 候船厅：白色格栅吊顶、方灯，一排排蓝色候船椅，值机柜台、安检；南头接二层玻璃登船廊道，廊桥搭到邮轮上
 // 游戏玩法：进门 → 值机（拿登船牌）→ 安检 → 南头登船口按 F 上邮轮顶层甲板；甲板上能拉汽笛、躺躺椅、下船。
 // 坐标：x 东、z 南；航站楼自己的坐标 s 沿长边（朝南为正）、t 横向（朝海为正）。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makeFolk} from './toyfolk.js?v=994';
-import {CRUISE_ART} from './ui_art.js?v=994';
-import {ROUTES as LOCAL_ROUTES, hhmm} from './cruise_routes.js?v=994';
+import {makeFolk} from './toyfolk.js?v=1012';
+import {CRUISE_ART} from './ui_art.js?v=1012';
+import {ROUTES as LOCAL_ROUTES, hhmm} from './cruise_routes.js?v=1012';
 
 export function makeCruiseTerminal(ctx, S, ship) {
   const {THREE, scene} = ctx;
@@ -188,7 +188,7 @@ export function makeCruiseTerminal(ctx, S, ship) {
   // ---- 自动售货机两台 ----
   {const [s, t] = placeC(smid + 44, at(smid + 44, 44), 1.4); if (s !== null) for (let k = 0; k < 2; k++) {const ss = s + k * 1.2; bxL(ss - .5, ss + .5, t - .4, t + .4, 0, 1.9, k ? redM : M({color: '#2f6fc0', roughness: .4})); bxL(ss - .4, ss + .2, t - .42, t - .4, .5, 1.75, M({color: '#e8f6ff', emissive: '#9fe0ff', emissiveIntensity: .6}, false));
       for (let r = 0; r < 4; r++) for (let j = 0; j < 4; j++) cyL(ss - .33 + j * .15, t - .45, .03, .03, .58 + r * .3, .7 + r * .3, [redM, M({color: '#3f8f45'}), M({color: '#e8a33d'}), whiteM][(r + j) % 4], 8); blk(ss - .6, ss + .6, t - .5, t + .5);
-      MOREIA.push({s: ss, t: t - 1.4, r: 1.3, label: () => ['买瓶饮料', '自动售货机 · ¥5 · 体力 +8'], act: () => {const r = use({n: '售货机饮料', p: 5, st: 8, kind: 'food', id: 'cruise_vend', d: '候船厅自动售货机里的冰饮', where: '邮轮中心'}); if (!r.ok) {no(r); return;} beep(700); setTimeout(() => beep(400), 200); toast('「咚」一声掉下来一瓶', pick(['冰镇椰子水', '无糖乌龙茶', '橙汁', '矿泉水']) + ' · ¥5 · ' + stTxt(r));}});}}
+      MOREIA.push({s: ss, t: t - 1.4, r: 1.3, label: () => ['买瓶饮料', '自动售货机 · ¥5 · 体力 +8'], act: () => {ctx.tablePlay.eat({cd:0,n: '售货机饮料', p: 5, st: 8, kind: 'food', id: 'cruise_vend', d: '候船厅自动售货机里的冰饮', where: '邮轮中心'},{names:[pick(['冰镇椰子水','无糖乌龙茶','橙汁','矿泉水'])]})}});}}
   // ---- 儿童游乐区：软垫、滑梯、波波池 ----
   {const [s, t] = placeC(smid - 62, at(smid - 62, 40), 3.2); if (s !== null) {bxL(s - 3, s + 3, t - 3, t + 3, 0, .04, M({color: '#7fd0c0', roughness: 1}, false)); for (const [a, b] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) cyL(s + a, t + b, .06, .06, 0, .7, M({color: '#f2c218'}), 8);
     bxL(s - 2.6, s - 1.4, t - 2.6, t - 1.4, 0, 1.6, M({color: '#e8a33d', roughness: .5})); {const [x, z] = toW(s - 2, t - 1.4); add(new THREE.BoxGeometry(.7, .08, 2.6).applyMatrix4(ROT).applyMatrix4(new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(u[0], 0, u[1]), -.55)).translate(x, g + .85, z + 0), M({color: '#c0392b', roughness: .4}));}
@@ -215,7 +215,7 @@ export function makeCruiseTerminal(ctx, S, ship) {
   {const t = at(CFS, 6); bxL(CFS + 3.3, CFS + 4.6, t - 1.2, t - .2, 0, 1.0, whiteM); bxL(CFS + 3.32, CFS + 4.58, t - 1.18, t - .22, 1.0, 1.35, glassM); for (let k = 0; k < 8; k++) cyL(CFS + 3.5 + (k % 4) * .3, t - .9 + Math.floor(k / 4) * .4, .08, .08, 1.02, 1.08, [M({color: '#e8a33d'}), M({color: '#6b4a31'}), M({color: '#f4ead2'}), M({color: '#d86f97'})][k % 4], 12);
     plL(2.4, 1.2, CFS, t + 1.24, 2.2, 0, 1, M({map: tex(cvs(256, 128, q => {q.fillStyle = '#2b2a28'; q.fillRect(0, 0, 256, 128); q.fillStyle = '#f6e7c8'; q.font = '16px "Microsoft YaHei",sans-serif'; ['美式  18', '拿铁  22', '海盐芝士  26', '冰滴  28', '蛋挞  8', '馅饼  6'].forEach((l, i) => q.fillText(l, 16 + (i % 2) * 124, 30 + Math.floor(i / 2) * 34));})), emissive: '#ffffff', emissiveIntensity: .3}, false));
     blk(CFS + 3.2, CFS + 4.7, t - 1.3, t - .1); for (const d of [-9, -7]) {const [ps, pt] = placeC(CFS + d, t - 4, .8); if (ps === null) continue; cyL(ps, pt, .45, .45, .72, .76, whiteM, 16); cyL(ps, pt, .05, .05, 0, .72, greyM, 6); for (const a of [0, PI]) {const [cs_, ct_] = [ps + Math.cos(a) * .7, pt + Math.sin(a) * .7]; cyL(cs_, ct_, .2, .2, .44, .48, M({color: '#b88f5f'}), 14); cyL(cs_, ct_, .02, .02, 0, .44, greyM, 6);} blk(ps - .6, ps + .6, pt - .6, pt + .6);}
-    MOREIA.push({s: CFS + 4, t: t - 2, r: 1.6, label: () => ['买个蛋挞', '甜品柜 · ¥8 · 体力 +6'], act: () => {const r = use({n: '葡式蛋挞', p: 8, st: 6, kind: 'food', id: 'cruise_tart', d: '咖啡吧甜品柜的葡式蛋挞，还是热的', where: '邮轮中心'}); if (!r.ok) {no(r); return;} toast('买了一个葡式蛋挞', '还是热的 · ¥8 · ' + stTxt(r));}});}
+    MOREIA.push({s: CFS + 4, t: t - 2, r: 1.6, label: () => ['买个蛋挞', '甜品柜 · ¥8 · 体力 +6'], act: () => {ctx.tablePlay.eat({cd:0,n: '葡式蛋挞', p: 8, st: 6, kind: 'food', id: 'cruise_tart', d: '咖啡吧甜品柜的葡式蛋挞，还是热的', where: '邮轮中心'})}});}
   // ---- 问询台广播：「叮咚——」----
   MOREIA.push({s: smid + 2.4, t: at(smid, 6.2), r: 1.4, label: () => ['听一段广播', '问询台的广播话筒旁边'], act: () => {beep(784); setTimeout(() => beep(659), 300); setTimeout(() => beep(523), 600); toast('「叮咚——」', pick(['前往冲绳的旅客请注意，现在开始登船，请到南头一号登船口', '请携带好随身物品，过安检时笔记本电脑需单独放置', '寻人启事：张先生，您的家人在问询台等您']));}});
   let TTc = 0;
@@ -245,8 +245,8 @@ export function makeCruiseTerminal(ctx, S, ship) {
   // 生图建模 12-03：换成 Blender 建的「鼓浪屿号」（cruise_ship.js：船身、10 层上层建筑、丽都甲板 44 米和这里 DECK 同高、能走的甲板和楼梯）；
   //   下面这层旧的程序甲板（玻璃栏杆、躺椅、泳池、汽笛台）只在网址带 ?oldship 时才建；登船 toDeck、下船、汽笛、泳池、躺椅这些交互（DIA）照旧
   const OLDSHIP = /oldship/.test(location.search);
-  if (ship && !OLDSHIP) import('./cruise_ship.js?v=994').then(m => {ctx.cruiseShip = m.makeCruiseShip(ctx, ship);}).catch(e => console.error('邮轮（新）', e));
-  if (ship && !OLDSHIP && !/nocruiseride/.test(location.search)) import('./cruise_ride.js?v=994').then(m => m.makeCruiseRide(ctx)).catch(e => console.error('坐邮轮', e));   // 玩法设计 12-03：买票、开船环鼓浪屿 / 鹭江夜游、广播、船上玩的（cruise_ride.js）
+  if (ship && !OLDSHIP) import('./cruise_ship.js?v=1012').then(m => {ctx.cruiseShip = m.makeCruiseShip(ctx, ship);}).catch(e => console.error('邮轮（新）', e));
+  if (ship && !OLDSHIP && !/nocruiseride/.test(location.search)) import('./cruise_ride.js?v=1012').then(m => m.makeCruiseRide(ctx)).catch(e => console.error('坐邮轮', e));   // 玩法设计 12-03：买票、开船环鼓浪屿 / 鹭江夜游、广播、船上玩的（cruise_ride.js）
   if (ship && OLDSHIP) {
     ctx.surfaces.push((x, z, yNow) => {if (yNow < DECK - 6) return null; const [a, b] = toShip(x, z); return a > dA0 && a < dA1 && Math.abs(b) < dB ? DECK : null;});
     (ctx.freeZones = ctx.freeZones || []).push((x, z, y) => {if (y < DECK - 6) return false; const [a, b] = toShip(x, z); return a > dA0 - 2 && a < dA1 + 2 && Math.abs(b) < dB + 2;});
@@ -326,7 +326,7 @@ export function makeCruiseTerminal(ctx, S, ship) {
     ...SCS.map(s => ({s: s - 2.8, t: at(s, 29), r: 2.4, label: () => [cleared ? '已经过了安检' : '过安检', 'X 光机 + 安检门'], act: () => {if (!pass) {toast('先去值机', '值机柜台在前面那排 A~D'); return;} if (cleared) return; cleared = true; beep(1200); toast('安检通过', '行李过机、人过安检门 · 去南头登船口');}})),
     {s: GS - 3.2, t: GT, r: 3, label: () => ['登船', pass ? (cleared ? '从廊道上船' : '先过安检') : '先值机、过安检'], act: () => {if (!pass) {toast('还没有登船牌', '先去值机柜台办理'); return;} if (!cleared) {toast('还没过安检', '安检在候船厅中间'); return;} toDeck();}},
     {s: DFS, t: at(DFS, 1.5), r: 3, label: () => {const [n, p] = dutyNext(DUTY_SHOP); return ['逛免税店', `挑点伴手礼 · 这回拿：${n} ¥${p}（每按一次买一样）`];}, act: () => dutyBuy(DUTY_SHOP, '买了伴手礼')},
-    {s: CFS, t: at(CFS, 4.2), r: 2.4, label: () => ['买杯咖啡', '拿铁 ¥22 · 体力 +10'], act: () => {const r = use({n: '拿铁', p: 22, st: 10, kind: 'food', id: 'cruise_coffee', d: '候船厅咖啡吧的一杯拿铁', where: '邮轮中心'}); if (!r.ok) {no(r); return;} toast('买了一杯拿铁', '¥22 · ' + stTxt(r));}},
+    {s: CFS, t: at(CFS, 4.2), r: 2.4, label: () => ['买杯咖啡', '拿铁 ¥22 · 体力 +10'], act: () => {ctx.tablePlay.eat({cd:0,n: '拿铁', p: 22, st: 10, kind: 'food', id: 'cruise_coffee', d: '候船厅咖啡吧的一杯拿铁', where: '邮轮中心'})}},
     {s: smid, t: at(smid, -CAN - 10), r: 4, label: () => ['在招牌前拍张照', '「厦门国际邮轮中心」'], act: () => {beep(1500); toast('咔嚓！', '在「厦门国际邮轮中心」招牌前拍了张照');}},
     ...[0, 1, 2, 3].map(row => ({s: smid - 27, t: at(smid - 27, 33 + row * 3.2), r: 1.6, label: () => ['坐下候船', '蓝色候船椅'], act: () => {const s = smid - 27, t = at(s, 34 + row * 3.2), [x, z] = toW(s, t); const [ox, oz] = toW(s, t - 1.2); seat(x, z, g - .5, yawL(0, -1), [ox, oz, g]); toast('坐下候船', 'F 起身');}})),
   ];

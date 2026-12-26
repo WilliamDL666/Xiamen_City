@@ -4,6 +4,7 @@
 // 12-10 第三轮（总策划：按真实位置摆）：三栋都按 OSM 真实轮廓摆好了（SM_REAL，配置表就是这几个数），天桥顺着 world.json 第 407 号步道（真实 SM 天桥）跨嘉禾路；
 //   smLayout(一期, 二期) 只按两期各自的摆法算两头门洞和天桥外壳的摆法，不再写死间距和朝向。两头门洞相距 96.4 米时正好对上天桥外壳（净跨 72.4 + 两座塔 24）
 // 接口：makeSmBridgeIn(ctx, {a: {x, z, y}, b: {x, z, y}, yb}) —— a、b：两期外墙门洞中心（世界坐标，y = 那一期的 L2 地面），yb：天桥外壳的地面高度
+import {finishWalkway} from './finish_link.js?v=1012';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const SM1_DOOR = [68, 42.2];                       // 一期外壳本地（新 sm1.glb）：门洞中心（= sm_in.js 的 SM1_BRIDGE.door + (0, SM1_OZ)），正面 +z
@@ -59,6 +60,7 @@ export function makeSmBridgeIn(ctx, o) {
   sign(TOWER - .3, -1, '→ SM新生活广场（二期）', '万达影城 · 红楼美食街'); sign(L - TOWER + .3, 1, '→ SM城市广场（一期）', '沃尔玛 · 地铁乌石浦站');
   const inner = new T.Group(); inner.name = 'sm_bridge_in'; scene.add(inner); let tris = 0;
   for (const [m, arr] of BK) {const g = mergeGeometries(arr); g.computeBoundingSphere(); const mesh = new T.Mesh(g, m); inner.add(mesh); tris += g.attributes.position.count / 3;}
+  finishWalkway(inner,P,L,yAt,Math.atan2(-nz,nx),TOWER);
   // 走路：桥上 / 塔里能站的高度；两边墙挡
   const near = (x, z) => {const [s, t] = sOf(x, z); return s > -.5 && s < L + .5 && Math.abs(t) < HW + 1.2 ? [s, t] : null;};
   (ctx.surfaces = ctx.surfaces || []).push((x, z, y) => {const st = near(x, z); if (!st || Math.abs(st[1]) > HW) return null; const h = yAt(st[0]); return h <= y + .7 ? h : null;});
@@ -75,7 +77,7 @@ export function makeSmBridgeIn(ctx, o) {
     if ('roughness' in m) {m.roughness = .05; m.metalness = .3; m.envMapIntensity = 1.6;} m.needsUpdate = true; o.renderOrder = 3; clr++;}});};
   (ctx.onFrame = ctx.onFrame || []).push(dt => {if (clr < 2 && (cT -= dt || 0) <= 0) {cT = 2; clearGlass();}});
   // 两期周边（铺装、绿化、行道树、立牌、落客区……；占地里藏掉城市树和路灯）
-  import('./sm_site.js?v=994').then(m => m.makeSmSite(ctx)).catch(e => console.error('SM 周边', e));
+  import('./sm_site.js?v=1012').then(m => m.makeSmSite(ctx)).catch(e => console.error('SM 周边', e));
   console.log(`SM 天桥里面：全长 ${L.toFixed(1)} 米，桥面 ${yd.toFixed(2)}，两头 L2 ${A.y.toFixed(2)} / ${B.y.toFixed(2)}，约 ${Math.round(tris)} 面`);
   return {inner, L, yAt, sOf, tris};
 }

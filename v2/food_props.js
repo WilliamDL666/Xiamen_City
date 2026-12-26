@@ -1,11 +1,12 @@
+import {stockPic} from './life_catalog.js?v=1012';
 // 生图建模 v790：五家餐厅的精度返修（总策划 12-12，用户实玩反馈「冷柜里是彩色扁条、菜单只有色块」）
 //   dishOf      一样菜做成立体的一盘（白瓷盘 / 不锈钢方盒 / 冰槽 / 小碟），火锅、烤肉、烤串、沙茶面的料都在这里
 //   fridge      风幕冷柜：玻璃门、门框把手、层板灯带、冷气雾，一格一种菜、两排两列摆满，层板前沿贴价签
 //   sauceBar    调料台：一排不锈钢调料格（麻酱、蒜泥、香菜、葱花、小米辣、香油、蚝油、醋），配小勺，碗碟架
 //   tableSet    桌面：碗碟筷子、纸巾盒、扫码点菜牌、饮料瓶
-//   photoMenu   带菜品图位的菜单墙；图在 ../assets/food/<店>/<菜>.jpg，清单在 ../assets/food/manifest.json；没图先用菜品模型现拍的小图
+//   photoMenu   菜单墙与点餐弹窗共用独立商品图，加载期间显示模型缩略图。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {cookMat, puffs} from './mall_food.js?v=994';
+import {cookMat, puffs} from './mall_food.js?v=1012';
 const PI = Math.PI;
 const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 
@@ -163,6 +164,8 @@ function tag(T, KT, cvs, H, o) {const L = lib(T, KT, cvs); return L.once('tag' +
 
 // ---------- 风幕冷柜（替换原来的 cabinet：同样的位置和挡人） ----------
 //   kindOf(o) → 装法；冷柜开口朝 -u（走道那边），一层 4 格，每格同一样菜两列两排
+import {crafted} from './finish_carve.js?v=1012';
+import {coldTrim} from './finish_street.js?v=1012';
 export function fridge(ctx, H, KT, F, k, CU, CV0, CV1, items, label, kindOf) {
   const T = H.THREE, {M, texM} = KT, cvs = H.cvs, L = lib(T, KT, cvs), VM = (CV0 + CV1) / 2, LEN = CV1 - CV0;
   const body = M('#eceff1', {roughness: .3, emissiveIntensity: .12}), inner = M('#f4fbff', {emissive: '#eaf6ff', emissiveIntensity: .5}), shelfM = M('#e9eef1', {roughness: .35, emissive: '#ffffff', emissiveIntensity: .25});
@@ -185,9 +188,9 @@ export function fridge(ctx, H, KT, F, k, CU, CV0, CV1, items, label, kindOf) {
     for (let c = 0; c < COLS; c++) {const o = items[(r * COLS + c) % items.length], v = CV0 + .1 + (c + .5) * cw, kd = kindOf(o);
       const t = tpl[o.id] || (tpl[o.id] = dishOf(T, KT, cvs, o, kd));
       for (const du of [-.13, .13]) for (const dv of [-.3, 0, .3]) {const d = t.clone(); d.scale.setScalar(1.3); d.position.set(du, y + .02, dv); d.userData.u = CU + du; d.userData.v = v + dv; grp.add(d);}
-      F.pl(CU - .322, v, .12, .06, y - .002, tag(T, KT, cvs, H, o), -PI / 2);}});
+      if(!crafted) F.pl(CU - .322, v, .12, .06, y - .002, tag(T, KT, cvs, H, o), -PI / 2);}});
   // 摆好的盘子按材质并成几块，挂在冷柜坐标系里
-  const G = F.grp(0, 0, 0, 0); for (const d of grp.children) {d.position.x = d.userData.u; d.position.z = d.userData.v;}
+  const G = F.grp(0, 0, 0, 0); coldTrim(G,CU,CV0,LEN,cw,SH,items); for (const d of grp.children) {d.position.x = d.userData.u; d.position.z = d.userData.v;}
   const baked = bake(T, grp); for (const me of [...baked.children]) G.add(me);
   H.blk(k, ...F.p(CU, VM), .9, LEN + .1, F.r);
   // 冷气雾：玻璃门下沿慢慢往外、往下飘
@@ -257,17 +260,18 @@ export function tableSet(H, KT, F, u, v, y, o = {}) {
 }
 
 // ---------- 带图位的菜单墙（替换 menuWall：同位置同大小） ----------
-//   正式菜品图（总策划 12-12 定）：assets/ui/menu/<店前缀>_<菜>.png，透明底 256；清单见 docs/给GPT_一周任务_1208-1214.md 第 A 批第 1 条
-//   代码里的菜 id 和图名不一样，按下面对照；没列的菜一直用现拍的模型小图
+// 每类的键与选料动作一致，值为 stock9 的独立商品图编号。菜单墙与面板共用。
 export const MENU_IMG = {
-  yakiniku: ['yaki', {pork: 'pork_belly', beef: 'short_rib', tongue: 'tongue', wing: 'wing', shrimp: 'prawn', mush: 'shiitake', corn: 'corn', cake: 'ricecake'}],
-  hotpot: ['hotpot', {yy: 'yuanyang', red: 'hongyou', clear: 'qingtang', feiniu: 'feiniu', yangrou: 'yangrou', maodu: 'maodu', xiahua: 'xiahua', yaxue: 'yaxue', doufu: 'doufu', tudou: 'tudou', wawacai: 'wawacai', jinzhen: 'jinzhengu', yuwan: 'yuwan'}],
-  // 带 / 的是仓库里现成的小游戏插画（v792 总策划：不用等 GPT），直接取
-  chuanr: ['kebab', {yang: 'yangrou', niu: 'niurou', man: 'mantou', chang: 'kaochang', zhen: 'jinzhengu', chi: 'ui/minigame/bbq/sk_wing.webp', you: 'ui/minigame/bbq/sk_squid.webp', jiu: 'ui/minigame/bbq/chive.webp'}],
-  teadiy: ['tea', {m:'ui/minigame/milktea/cup_m.webp',l:'ui/minigame/milktea/cup_l.webp',hongcha: 'hongcha', moli: 'molv', yefeng: 'ui/minigame/milktea/done_milk.webp', wulong: 'ui/minigame/milktea/done_oolong.webp', zhenzhu: 'ui/minigame/milktea/top_pearl.webp', yuyuan: 'ui/minigame/milktea/top_taro.webp'}],
-  shacha: ['shacha', {jian:'ui/minigame/cook/noodle_oil.webp',mifen:'ui/minigame/cook/noodle_rice.webp',mianxian:'ui/minigame/cook/noodle_thin.webp',haili: 'haili', mian: 'ui/minigame/cook/bowl_full.webp', dachang: 'ui/minigame/cook/ing_intestine.webp', youyu: 'ui/minigame/cook/ing_squid.webp', zhugan: 'ui/minigame/cook/ing_liver.webp',
-    yaxue: 'ui/minigame/cook/ing_blood.webp', dougan: 'ui/minigame/cook/ing_tofu.webp', xiaren: 'ui/minigame/cook/ing_shrimp.webp', shourou: 'ui/minigame/cook/ing_pork.webp', yuwan: 'ui/minigame/cook/ing_fishball.webp'}]};
-export const menuUrl = (shop, id) => {const e = MENU_IMG[shop], f = e && e[1][id]; return !f ? null : f.includes('/') ? `../assets/${f}` : `../assets/ui/menu/${e[0]}_${f}.png`;};
+  yakiniku: ['yaki', {pork:'wuhua', beef:'short_rib', tongue:'tongue', wing:'p19_12', shrimp:'p19_13', mush:'p19_14', corn:'p19_15', cake:'p19_16'}],
+  hotpot: ['hotpot', {yy:'p18_3', red:'p19_17', clear:'p19_18', feiniu:'beef_roll', yangrou:'lamb_roll', maodu:'p18_4', xiahua:'prawnpaste', yaxue:'p18_7', doufu:'doufu', tudou:'p19_19', wawacai:'cabbage', jinzhen:'enoki', yuwan:'yuwan'}],
+  chuanr: ['kebab', {yang:'p19_21', niu:'p19_20', man:'p19_22', chang:'p19_23', zhen:'p19_24', chi:'p20_0', you:'p20_1', jiu:'p20_2'}],
+  teadiy: ['tea', {m:'p20_3', l:'p20_4', hongcha:'p20_5', moli:'green_tea', yefeng:'p20_6', wulong:'p20_7', zhenzhu:'p20_8', yuyuan:'p20_9'}],
+  shacha: ['shacha', {jian:'p20_10', mifen:'p20_11', mianxian:'p20_12', haili:'oyster', mian:'p17_0', dachang:'p20_13', youyu:'p20_14', zhugan:'p20_15', yaxue:'p18_7', dougan:'p20_16', xiaren:'p20_17', shourou:'p20_18', yuwan:'yuwan'}],
+};
+export const menuUrl = (shop, id) => {
+  const items=MENU_IMG[shop]?.[1];
+  return items && Object.hasOwn(items,id) ? stockPic(items[id]) : null;
+};
 const loadImg = url => new Promise(ok => {const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = url;});
 // 先探几张，有了再取其余的：图到了不用改代码自动换
 export function probeLoad(urls, onEach) {const L = urls.filter(Boolean); if (!L.length) return;
@@ -294,8 +298,7 @@ export function photoMenu(H, KT, F, hw, D, title, items, foot, shop, thumbs = {}
   F.b(0, D - .03, Math.min(6.6, 2 * hw - 1.0), 2.0, .04, 1.25, M(look.board || '#3a2418', {emissiveIntensity: .1}));
   const byUrl = new Map(slots.map(s => [menuUrl(shop, s.o.id), s]));
   const put = (u, im) => {contain(byUrl.get(u), im); tex.needsUpdate = true;}, urls = [...byUrl.keys()].filter(Boolean);
-  for (const u of urls.filter(u => u.includes('/minigame/'))) loadImg(u).then(im => im && put(u, im));   // 现成插画：直接取
-  probeLoad(urls.filter(u => !u.includes('/minigame/')), put);                                             // GPT 的图：探到了才取
+  for (const u of urls) loadImg(u).then(im=>im&&put(u,im));
   return {slots, urls: [...byUrl.keys()].filter(Boolean)};
 }
 

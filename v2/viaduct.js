@@ -4,27 +4,34 @@
 // 材质：桥面和地面马路同一套路面（city.js 地形着色器车行道那层：同一张沥青贴图、世界坐标 1/6 平铺、大块明暗、夜里吃城市灯光图），全城高架就这一个材质；
 //   顶面法线一律朝上（原来按三角形算，坡上、弯上的块和平的块亮度不一样，叠着的两块深浅不一）
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {paintLevel} from './anime.js?v=994';
-import {refinedStreet} from './street_finish.js?v=994';
-import {promenade} from './seaside_walk.js?v=994';
-import {viaductCore,makeWalkCut} from './viaduct_core.js?v=994';
-import {deckLights} from './deck_lights.js?v=994';
-import {tapers, walls, grade} from './deck_ends.js?v=994';
-import {dropBikeway} from './bikeway_gone.js?v=994';
-import {leafMat, shrubGeo} from './path_kit.js?v=994';
-import {gpuOnly} from './perf.js?v=994';
+import {paintLevel} from './anime.js?v=1012';
+import {refinedStreet} from './street_finish.js?v=1012';
+import {splitGuardrails,brtProfile,platformElevation} from './stop_rules.js?v=1012';
+import {detailSupports} from './finish_support.js?v=1012';
+import {fitSupports} from './pier_clearance.js?v=1012';
+import {makePlatforms} from './finish_platform.js?v=1012';
+import {promenade} from './seaside_walk.js?v=1012';
+import {viaductCore,makeWalkCut} from './viaduct_core.js?v=1012';
+import {deckLights} from './deck_lights.js?v=1012';
+import {tapers, walls, grade} from './deck_ends.js?v=1012';
+import {dropBikeway} from './bikeway_gone.js?v=1012';
+import {leafMat, shrubGeo} from './path_kit.js?v=1012';
+import {gpuOnly} from './perf.js?v=1012';
 
 export async function buildViaducts(ctx, {farTiles, updaters}) {
   const {THREE, scene, W, ground, img, U} = ctx, Q = location.search;
   const G0 = (x, z) => Math.max(ground(x, z), 0);
-  const META = await fetch('data/deck_meta.json?v=994').then(r => r.json()).catch(() => []);
+  const META = await fetch('data/deck_meta.json?v=1012').then(r => r.json()).catch(() => []);
   dropBikeway(W, META, Q);
   const DESIGN = /olddesign/.test(Q) ? new Map() : new Map(((await fetch('data/viaduct_design.json', {cache: 'no-cache'}).then(r => r.json()).catch(() => ({}))).roads || []).map(r => [r.id, r]));
-  const NOISE = await fetch('data/deck_noise.json?v=994').then(r => r.json()).catch(() => ({}));
-  const SMOOTH = /oldsmooth/.test(Q) ? null : await fetch('data/deck_smooth.json?v=994').then(r => r.ok ? r.json() : null).catch(() => null);   // 路面竖曲线（离线算好的高度），?oldsmooth 看原来的
+  const NOISE = await fetch('data/deck_noise.json?v=1012').then(r => r.json()).catch(() => ({}));
+  const SMOOTH = /oldsmooth/.test(Q) ? null : await fetch('data/deck_smooth.json?v=1012').then(r => r.ok ? r.json() : null).catch(() => null);   // 路面竖曲线（离线算好的高度），?oldsmooth 看原来的
   const t0 = performance.now();
   const R = viaductCore({W, META, DESIGN, NOISE, ground, Q, SMOOTH});
   const {ways, segs} = R;
+  const bayData=await ctx.stopLayout;
+  const profiles=bayData && await brtProfile().catch(()=>null);
+  const bayLayout=profiles?bayData:null;
   // 第一码头回转区为两条独立的单行匝道。进入匝道后车身回到路中，避免擦外侧防撞墙。
   const single=ways.filter(w=>w.busDeck&&w.stdOne).flatMap(w=>w.pts);
   if(single.length){
@@ -101,6 +108,24 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
     // 地编 12-12 空气墙返修：匝道快落地那段（桥面离地 < 1.6 米）的护栏要是横过地面车道（车道中心线离护栏线 < 0.5 米），整段不建 —— 原来护栏末端伸进路口转弯车道，车一拐就撞
     const SD = /[?&]oldrampbar\b/.test(location.search) ? null : await (ctx.streetData || Promise.resolve(null)).catch(() => null), LG = new Map();
     if (SD && SD.lanes) for (const l of SD.lanes) {const p = l.p; for (let k = 0; k + 1 < p.length; k++) {const key = Math.floor((p[k][0] + p[k + 1][0]) / 2 / 8) + ',' + Math.floor((p[k][1] + p[k + 1][1]) / 2 / 8); if (!LG.has(key)) LG.set(key, []); LG.get(key).push([p[k][0], p[k][1], p[k + 1][0], p[k + 1][1]]);}}
+    if(!/[?&]oldboarding\b/.test(Q)&&LG.size){
+      // 先对齐地面行车线，同时保留下层匝道的净空。LG 随原有的建模阶段释放。
+      const along=(p,s)=>{
+        const n=Math.hypot(p.nx,p.nz)||1;
+        const x=p.x+s*p.nz/n,z=p.z-s*p.nx/n;
+        let next=null;
+        R.surfAt(x,z,p.y1+1.4,1.1,null,0,(it,r)=>{
+          const dx=it.bx-it.ax,dz=it.bz-it.az,length=Math.hypot(dx,dz);
+          if(!length||r.d>1.1||Math.abs(r.hw-p.hw)>1.4||Math.abs((dx*p.nx+dz*p.nz)/(length*n))>.24)return false;
+          next={...p,x:it.ax+r.t*dx,z:it.az+r.t*dz,nx:dz/length,nz:-dx/length,y1:r.y-1.4,hw:r.hw};
+          return true;
+        });
+        return next;
+      };
+      const fitted=fitSupports(R.piers,LG,ground,(x,z,g,top)=>R.surfAt(x,z,(top+g)*.5,(top-g)*.5+.4,null,-1.36),along);
+      R.piers=fitted.rows;
+      ctx._via.supports=fitted.stats;
+    }
     const segX = (a, b, c, d) => {const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return o(c, d, a) * o(c, d, b) < 0 && o(a, b, c) * o(a, b, d) < 0;};
     const ptSeg = (p, s) => {const dx = s[2] - s[0], dz = s[3] - s[1], t = Math.max(0, Math.min(1, ((p[0] - s[0]) * dx + (p[1] - s[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(s[0] + dx * t - p[0], s[1] + dz * t - p[1]);};
     let nRampCut = 0, kept = [];
@@ -113,6 +138,10 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
       return false;};
     for (const c of R.BC) if (rampCut(c)) nRampCut++; else kept.push(c);
     if (SMOOTH) {const e = tapers(kept, ground, (x, z, y, wi) => R.surfAt(x, z, y, 1.2, ways[wi])); ctx._deckEnds = {ends: e.ends, left: e.left.length};}   // 地编 12-18：护栏线头斜坡收头（deck_ends.js）
+    if(bayLayout){
+      for(const b of bayLayout.values())if(b.rapid)b.edge=+(3.03-(ctx.brtOffset?.(b.qx,b.qz)??1.3)).toFixed(3);
+      kept=splitGuardrails(kept,ways,bayLayout);
+    }
     for (const c of kept) {const ka = c.ka ?? 1, kb = c.kb ?? 1, kh = (h, k) => h > .12 ? Math.max(.12, h * k) : h, cell = cellOf((c.p0[0] + c.p1[0]) / 2, (c.p0[1] + c.p1[1]) / 2), P = cell.p, C = cell.c;
       const ia = [-c.a.nx, -c.a.nz], ib = [-c.b.nx, -c.b.nz];
       let tx = c.p1[0] - c.p0[0], tz = c.p1[1] - c.p0[1]; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
@@ -178,13 +207,18 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
   R.top = R.ftop = R.goreTop = R.side = R.fside = R.fpar = R.frail = R.hatch = null; R.marks.clear();   // 地编 12-11：网格建好了，原始顶点数组不再用
   // ---------- 桥墩（柱子 + 盖梁）、分流鼻防撞桶 ----------
   if (R.piers.length) {const cols = [], caps = [];
-    for (const p of R.piers) {for (const o of p.cols) cols.push([p.x + p.nx * o, p.z + p.nz * o, p.y0, p.y1, p.cols.length > 1 ? .9 : 1.1]); caps.push([p.x, p.z, p.y1, Math.max(3, p.hw * 1.6), Math.atan2(p.nx, p.nz)]);}
+    for(const p of R.piers){
+      for(const d of p.cols)cols.push([p.x+p.nx*d,p.z+p.nz*d,p.y0,p.y1,p.cols.length>1?.9:1.1]);
+      const o=p.offset||0;
+      caps.push([p.x+p.nx*o,p.z+p.nz*o,p.y1,p.width??Math.max(3,p.hw*1.6),Math.atan2(p.nx,p.nz)]);
+    }
+    if(ctx._via.supports)detailSupports(ctx,cols,farTiles);
     const pg = new THREE.CylinderGeometry(1, 1.15, 1, 12); pg.translate(0, .5, 0);
     const cg = new THREE.BoxGeometry(1, 1, 1.8); cg.translate(0, -.5, 0);
     const im = new THREE.InstancedMesh(pg, concrete, cols.length), ic = new THREE.InstancedMesh(cg, concrete, caps.length), o = new THREE.Object3D();
     cols.forEach(([x, z, y0, y1, r], k) => {o.position.set(x, y0, z); o.rotation.set(0, 0, 0); o.scale.set(r, Math.max(.5, y1 - 1 - y0), r); o.updateMatrix(); im.setMatrixAt(k, o.matrix);});
     caps.forEach(([x, z, y, w, r], k) => {o.position.set(x, y, z); o.rotation.set(0, r + Math.PI / 2, 0); o.scale.set(w, 1, 1); o.updateMatrix(); ic.setMatrixAt(k, o.matrix);});
-    im.castShadow = ic.castShadow = true; scene.add(im, ic); farTiles(im, 2500); farTiles(ic, 2500);}
+    im.name='高架 · 墩柱';ic.name='高架 · 盖梁';im.castShadow = ic.castShadow = true; scene.add(im, ic); farTiles(im, 2500); farTiles(ic, 2500);}
   if (R.barrels.length) {const bg = new THREE.CylinderGeometry(.42, .42, .9, 12); bg.translate(0, .45, 0); const bm = new THREE.MeshStandardMaterial({color: '#f2a623', roughness: .6}); bm.userData.toy = true;
     const im = new THREE.InstancedMesh(bg, bm, R.barrels.length), o = new THREE.Object3D(); R.barrels.forEach(([x, y, z], k) => {o.position.set(x, y, z); o.updateMatrix(); im.setMatrixAt(k, o.matrix);}); im.castShadow = true; scene.add(im); farTiles(im, 700);}
 
@@ -272,6 +306,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(do
   // 数据里的桥面高度 → 求解之后的高度（夜景灯带 night_lights.js、BRT 公交 street_cars.js 按 world.json 原始高度生成的，用这个对回来）
   ctx.deckYAt = (x, z, yRaw) => {let best = null, bd = 1e9; for (const s of SG.get(Math.floor(x / 20) + ',' + Math.floor(z / 20)) || []) {if (s.fill || s.gore || s.ar == null) continue; const t = tOf(s, x, z); if (dOf(s, x, z, t) > s.hw + 1) continue;
     const d = Math.abs(s.ar + (s.br - s.ar) * t - yRaw); if (d < bd) {bd = d; best = s.ay + (s.by - s.ay) * t;}} return best == null || bd > 3 ? yRaw : best;};
+  if(bayLayout)ctx.brtPlatforms=makePlatforms(ctx,bayLayout,platformElevation(ctx,profiles));
   // 走在 / 开在桥面上：脚下 0.7 米以内最高的那层
   ctx.surfaces.push((x, z, yNow) => {const l = SG.get(Math.floor(x / 20) + ',' + Math.floor(z / 20)); if (!l) return null; let best = null;
     let deck=null,nearest=Infinity;

@@ -3,7 +3,7 @@
 // 字段：
 //   id      唯一编号（英文）
 //   name    中文名（门头招牌、提示、地图标注都用这个）
-//   kind    'door'  地面上的大门（商场、站房走进去；A 塔 3号入口、帝景苑是在门口按 F 坐电梯）
+//   kind    'door'  地面上的大门（商场、站房走进去；A 塔 3号入口走近选层，帝景苑在门口按 F 坐电梯）
 //           'lift'  按 F 坐电梯 / 选楼层（在另一个室内里面，via 指明在哪个门后面）
 //           'board' 按 F 买票 / 上船上缆车（不是室内，是交通工具的上车点；r 为可按 F 的半径）
 //   scene   进去后对应的场景 / 模块：mall（mall.js + mall_more.js）、towerA（tower.js）、penthouse（penthouse.js + penthouse_up.js）、
@@ -23,10 +23,10 @@ export const ENTRANCES = [
     hint: '直接走进商场一楼门厅；三层走廊、中庭、扶梯，A 塔电梯在西核心筒朝中庭那面',
     basis: '商场模型门厅（mall.js door：本地 x -3~13、z -56~-40），door 取外立面那条线（本地 z=-55.2）；正门朝东北、对着大学路方向；2026-11-30 核：OSM 没有商场入口点，高德/百度在内置浏览器打不开，找不到正门实景照片，保持推定', check: false},
   {id: 'towerA_lift', name: '双子塔 A 塔电梯', kind: 'lift', scene: 'towerA', via: 'mall_main', door: [-654.7, 511.8], stand: [-654.0, 513.0], yaw: -2.669, width: 6,
-    hint: '按 F 选楼层：37F 康莱德酒店大堂 · 45F 海景套房（要房卡）· 55F 云上厦门观光厅 · 58F 户外空中步道',
+    hint: '走近电梯选楼层：37F 康莱德酒店大堂 · 45F 海景套房（要房卡）· 55F 云上厦门观光厅 · 58F 户外空中步道',
     basis: '商场一楼西核心筒朝中庭那面的电梯厅（mall.js MALL.LIFT，tower.js 按它摆电梯门）', check: false},
   {id: 'towerA_ground', name: '双子塔 A 塔 · 3号入口（康莱德酒店 / 写字楼）', kind: 'door', scene: 'towerA', door: [-692.0, 534.0], stand: [-693.0, 535.0], yaw: 2.356, width: 4.4,
-    hint: 'A 塔朝海那面的地面落客入口（外环路边），门口按 F 坐 A 塔电梯：37F 康莱德空中大堂 · 55F 云上厦门 · 58F 空中步道',
+    hint: 'A 塔朝海那面的地面落客入口（外环路边），走近电梯选择楼层：37F 康莱德空中大堂 · 55F 云上厦门 · 58F 空中步道',
     basis: '高德地图（2026-11-30）：世茂双子塔 A 座朝海那面标「3号入口」，紧挨商场外环路；位置按地图标注估的（误差约 10 米）；落脚点在外环路和外墙之间 1.6 米的落客人行道上', check: true},
   {id: 'dijing_lobby', name: '帝景苑 · 大堂', kind: 'door', scene: 'penthouse', door: [-1443.9, -2979.7], stand: [-1447.0, -2978.9], yaw: 1.836, width: 4,
     hint: '大堂门口按 F 坐电梯，上最高那栋顶层整层大平层（两层，屋里很多东西能按 F 互动）',
@@ -125,12 +125,19 @@ export const ENTRANCES = [
     hint: '景点大门（不能进室内，传送落在门前 3 米）', basis: '游戏里这个景点的传送点原来就照实景放在正立面前、朝着楼（xmmarks.js / landmarks.js 的 spotSet）；从传送点朝楼打水平射线，碰到的外墙当大门（地编 2026-12-03）', check: false},
   {id: 'gate_zsl', name: '中山路步行街 · 主入口', kind: 'gate', scene: 'spot', door: [-1778.7, -1470.7], stand: [-1778.7, -1470.7], yaw: 1.713, width: null,
     hint: '景点主入口（开放场所，落脚点就在这里）', basis: '开放场所，没有大门：定一个主入口落脚点（原来的传送点；没有传送点的取离景点最近的人行步道 street.json peds）', check: false},
-  {id: 'gate_zhonghua', name: '中华城 · 大门', kind: 'gate', scene: 'spot', door: [-1236.1, -1325.1], stand: [-1238.1, -1322.9], yaw: 2.398, width: null,
-    hint: '景点大门（不能进室内，传送落在门前 3 米）', basis: '游戏里这个景点的传送点原来就照实景放在正立面前、朝着楼（xmmarks.js / landmarks.js 的 spotSet）；从传送点朝楼打水平射线，碰到的外墙当大门（地编 2026-12-03）', check: false},
+  {id: 'gate_zhonghua', name: '中华城 · 大门', kind: 'gate', scene: 'spot', door: [-1236.2, -1325.2], stand: [-1244.7, -1319.9], yaw: 2.136, width: null,
+    hint: '正门在骑楼里面，自动门，走过去就能进商场', basis: '游戏里这个景点的传送点原来就照实景放在正立面前、朝着楼（xmmarks.js / landmarks.js 的 spotSet）；从传送点朝楼打水平射线，碰到的外墙当大门（地编 2026-12-03）', check: false},
+  // 地编 12-23 第四轮（总策划：地图、导航、打车加上三座新商场）：门口坐标照 v2/data/mall_park.json 的 door，落脚点在门外 4～7 米（万达北门的玻璃门厅凸出 4.6 米，落在门厅外）
+  {id: 'gate_paji', name: '磐基中心 · 正门', kind: 'gate', scene: 'spot', door: [2578.0, -4626.3], stand: [2577.3, -4622.4], yaw: 2.967, width: null,
+    hint: '磐基名品中心正门（进门到 B1 下沉花园）', basis: 'tools/v2/mall_parking.py 的门口坐标；落脚点沿楼心→门口方向外推 4 米（地编 2026-12-23）', check: false},
+  {id: 'gate_powerlong', name: '宝龙一城 · 南门', kind: 'gate', scene: 'spot', door: [7960.1, -4989.3], stand: [7960.7, -4985.3], yaw: -2.984, width: null,
+    hint: '宝龙一城南门，门外是水幕广场', basis: 'tools/v2/mall_parking.py 的门口坐标；落脚点沿楼心→门口方向外推 4 米（地编 2026-12-23）', check: false},
+  {id: 'gate_wanda', name: '湖里万达广场 · 北门', kind: 'gate', scene: 'spot', door: [8326.8, -7232.7], stand: [8318.1, -7254.8], yaw: 0.374, width: null,
+    hint: '湖里万达广场北正门（仙岳路一侧），门前是广场', basis: 'tools/v2/mall_parking.py 的门口坐标；落脚点在门前广场上、离门 23 米（门口玻璃门厅凸出 4.6 米，近了满眼只看见玻璃；外壳脚本 Blender 坐标 (-5.7, -146)，地编 2026-12-23）', check: false},
   {id: 'gate_lujiangdao', name: '鹭江道 · 主入口', kind: 'gate', scene: 'spot', door: [-2283.7, -1904.8], stand: [-2283.7, -1904.8], yaw: 0.138, width: null,
     hint: '景点主入口（开放场所，落脚点就在这里）', basis: '开放场所，没有大门：定一个主入口落脚点（原来的传送点；没有传送点的取离景点最近的人行步道 street.json peds）', check: false},
-  {id: 'gate_lujianghotel', name: '鹭江宾馆 · 大门', kind: 'gate', scene: 'spot', door: [-2080.0, -1456.4], stand: [-2082.5, -1454.7], yaw: 2.179, width: null,
-    hint: '景点大门（不能进室内，传送落在门前 3 米）', basis: '游戏里这个景点的传送点原来就照实景放在正立面前、朝着楼（xmmarks.js / landmarks.js 的 spotSet）；从传送点朝楼打水平射线，碰到的外墙当大门（地编 2026-12-03）', check: false},
+  {id: 'gate_lujianghotel', name: '鹭江宾馆 · 大门', kind: 'gate', scene: 'spot', door: [-2076.8410,-1458.6310], stand: [-2084.2277, -1453.4893], yaw: 2.1789, width: 4,
+    hint: '穿过海边门廊，前台可入住，茶座供应闽南茶点。', basis: '酒店大堂入口 · kempinski_sites', check: false},
   {id: 'gate_customs', name: '厦门海关大楼 · 大门', kind: 'gate', scene: 'spot', door: [-2114.9, -1570.4], stand: [-2117.8, -1569.7], yaw: 1.822, width: null,
     hint: '景点大门（不能进室内，传送落在门前 3 米）', basis: '游戏里这个景点的传送点原来就照实景放在正立面前、朝着楼（xmmarks.js / landmarks.js 的 spotSet）；从传送点朝楼打水平射线，碰到的外墙当大门（地编 2026-12-03）', check: false},
   {id: 'gate_shapowei', name: '沙坡尾 · 主入口', kind: 'gate', scene: 'spot', door: [-703.2, 254.0], stand: [-703.2, 254.0], yaw: 3.142, width: null,
@@ -171,10 +178,10 @@ export const ENTRANCES = [
     hint: '沿白色石阶往下，正对湖中的白鹭女神。', basis: '白鹭洲中公园，西侧环湖石阶，离雕像中心约 45.4 米。', check: false},
   {id: 'gate_shuyuan', name: '筼筜书院 · 大门', kind: 'gate', scene: 'spot', door: [228.5, -4221.8], stand: [225.7, -4220.7], yaw: 1.953, width: null,
     hint: '景点大门（不能进室内，传送落在门前 3 米）', basis: '游戏里这个景点的传送点原来就照实景放在正立面前、朝着楼（xmmarks.js / landmarks.js 的 spotSet）；从传送点朝楼打水平射线，碰到的外墙当大门（地编 2026-12-03）', check: false},
-  {id: 'gate_kempinski', name: '凯宾斯基大酒店 · 大门', kind: 'gate', scene: 'spot', door: [549.3, -3545.5], stand: [539.0, -3539.3], yaw: 2.118, width: 6.7,
-    hint: '沿红毯步入大堂，前台可办理入住，客梯可去二楼自助餐厅和泳池。', basis: '由游戏内湖滨中路酒店的主门廊坐标换算', check: false},
-  {id: 'gate_westin', name: '佰翔澜悦酒店 · 大门', kind: 'gate', scene: 'spot', door: [1751.1, -5697.3], stand: [1754.0, -5698.2], yaw: -1.280, width: null,
-    hint: '景点大门（不能进室内，传送落在门前 3 米）', basis: '游戏里这个景点的传送点原来就照实景放在正立面前、朝着楼（xmmarks.js / landmarks.js 的 spotSet）；从传送点朝楼打水平射线，碰到的外墙当大门（地编 2026-12-03）', check: false},
+  {id: 'gate_kempinski', name: '凯宾斯基大酒店 · 大门', kind: 'gate', scene: 'spot', door: [549.2788,-3545.4937], stand: [539.0304, -3539.2512], yaw: 2.1179, width: 6.7,
+    hint: '步入大堂，前台办理入住。客梯可去自助餐厅、泳池和湖景套房。', basis: '酒店大堂入口 · kempinski_sites', check: false},
+  {id: 'gate_westin', name: '佰翔澜悦酒店 · 大门', kind: 'gate', scene: 'spot', door: [1752.1002,-5697.5824], stand: [1757.8486, -5699.3016], yaw: -1.2802, width: 4,
+    hint: '沿折纸雨棚走入大堂，提供下午茶和云端客房。', basis: '酒店大堂入口 · kempinski_sites', check: false},
   {id: 'gate_botanic', name: '园林植物园 · 大门', kind: 'gate', scene: 'spot', door: [-92.0, -1493.3], stand: [-95.0, -1492.8], yaw: 1.738, width: null,
     hint: '景点大门（不能进室内，传送落在门前 3 米）', basis: '门楼照维基共享资源实景照片做了模型（xmmarks.js），大门 = 门楼正面（模型中心往外 3 米；传送点在门楼正前方，往里量到中心的距离照 xmmarks.js 的 r.P(0, d)）', check: true},
   {id: 'gate_fountain', name: '白鹭洲音乐喷泉 · 主入口', kind: 'gate', scene: 'spot', door: [-404.1, -3599.4], stand: [-404.1, -3599.4], yaw: -1.497, width: null,

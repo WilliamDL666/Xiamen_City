@@ -1,6 +1,6 @@
-import {events,track,timeText,mapPath} from './race_routes.js?v=994';
-import {raceModel} from './race_physics.js?v=994';
-import {stats} from './vehicle_tune.js?v=994';
+import {events,track,timeText,mapPath} from './race_routes.js?v=1012';
+import {raceModel} from './race_physics.js?v=1012';
+import {stats} from './vehicle_tune.js?v=1012';
 const KEY='xm.cityRace.1';
 const styles=`
 :host{position:fixed;inset:0;z-index:32560;color:#fff8e7;font:600 15px "Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
@@ -50,6 +50,7 @@ export function cityRace(ctx,api){
     addEventListener('keydown',key,true);addEventListener('keyup',key,true);addEventListener('blur',blur);
     root.addEventListener('click',e=>{
       const b=e.target.closest('button');if(!b||waiting)return;
+      if(b.dataset.act==='shop'){close();g.toggle(false);ctx.carmodUI?.open(id);return}
       if(b.dataset.event)start(b.dataset.event);
       else if(b.dataset.act==='retry')start(selected.event.id);
       else if(b.dataset.act==='menu'){restore();menu()}
@@ -60,7 +61,7 @@ export function cityRace(ctx,api){
       mode='menu';
       cache??=events.map(e=>{try{return track(ctx,e)}catch(e){console.warn(e);return null}});
       const why=c.bike||c.moto||c.st?.moto||['police','taxi'].includes(id)?'请先在车库选一台私人汽车':g.hasPassenger()||ctx.work?.cur?.()||['trip','pickup'].includes(api.ride?.R?.st)?'请先完成当前订单':'';
-      root.innerHTML=`<style>${styles}</style><div class="sheet"><article><div class="line"><h1>鹭岛城市赛车</h1><button class="back">返回车库</button></div>
+      root.innerHTML=`<style>${styles}</style><div class="sheet"><article><div class="line"><h1>鹭岛城市赛车</h1><button data-act="shop">车坊改装</button><button class="back">返回车库</button></div>
         <p>${c.n}　·　${Math.round((ctx.carmodUI?.stats(id)||c.st).MAX*3.6)||0} km/h　·　${ctx.carService?.state.desc||'原厂状态'}</p>
         <div class="grid">${events.map((e,i)=>{
           const t=cache[i],points=t?mapPath(t):'',r=book[e.id];
@@ -109,7 +110,7 @@ export function cityRace(ctx,api){
     const note=$('.note');if(note)note.textContent='正在布置封闭赛道…';
     try{
       if(ctx.cutscene||ctx.vehicleEnergy?.busy()||ctx.carService?.held)throw Error('请先完成当前交互');
-      const {raceView}=await import('./race_view.js?v=994');
+      const {raceView}=await import('./race_view.js?v=1012');
       const m=raceModel(selected,ctx.carmodUI?.stats(c.id)||stats(c),book[id]);
       const vehicle=await g.model(c.id);
       const fx=await raceView(ctx,selected,m,vehicle);
@@ -150,10 +151,12 @@ export function cityRace(ctx,api){
     drive.racePose(paused?0:dt,!!m.brake);
     fx.draw(paused?0:dt);
     const remain=selected.gates[m.gate]-m.s;
+    const best=book[selected.event.id]?.splits?.[m.gate-1],delta=m.t&&best!=null?m.splits[m.gate-1]-best:null;
+    const split=delta==null?'':Math.abs(delta)<.005?'　·　与最佳持平':('　·　'+(delta>0?'慢 ':'快 ')+Math.abs(delta).toFixed(2)+' 秒');
     $('.center').textContent=paused?'P · 继续':run.warm>0?run.warm>3?'':Math.ceil(run.warm):run.warm>-.76?'出发':'';
     $('.message').textContent=m.ttl>0?m.call:'';
     $('.rank').textContent=selected.event.solo?'计时赛':two(m.place)+' / 06';
-    $('.gate').textContent='检查点 '+two(m.gate)+' / '+two(selected.gates.length);
+    $('.gate').textContent='检查点 '+two(m.gate)+' / '+two(selected.gates.length)+split;
     $('.clock').textContent=timeText(m.t);
     $('.track b').style.width=100*m.s/selected.length+'%';
     $('.track p').textContent=(m.s/1000).toFixed(2)+' / '+(selected.length/1000).toFixed(2)+' km　·　下一门 '+Math.max(0,Math.ceil(remain||0))+' m';
@@ -165,15 +168,15 @@ export function cityRace(ctx,api){
     const {m}=run,id=selected.event.id,prev=book[id],record=!prev||prev.time>m.t;
     const reward=prev?0:80;
     if(record){
-      book[id]={time:m.t,drift:Math.floor(m.drift),trace:m.record};
+      book[id]={time:m.t,splits:m.splits.slice(),drift:Math.floor(m.drift),trace:m.record};
       try{localStorage.setItem(KEY,JSON.stringify(book[id]))}catch{}
     }
     if(reward)ctx.wallet?.add(reward,'城市赛车 · '+selected.event.name+'首次完赛');
-    ctx.emit?.('city_race',{id,time:m.t,place:m.place,drift:m.drift});
+    ctx.bay?.race(id,m);ctx.emit?.('city_race',{id,time:m.t,place:m.place,drift:m.drift});
     restore();
     root.innerHTML=`<style>${styles}</style><div class="sheet"><article class="result">
     <h2>${selected.event.name}</h2><strong>${timeText(m.t)}</strong>
-    <p>${selected.event.solo?'完成计时':'第 '+m.place+' 名 / 6 辆'} · ${m.gate} 个检查点 · 漂移 ${Math.floor(m.drift)} 分</p>
+    <p>${selected.event.solo?'完成计时':'第 '+m.place+' 名 / 6 辆'} · 最佳分段 ${(Math.min(...m.splits.map((v,i)=>v-(m.splits[i-1]||0)))).toFixed(2)} 秒 · 漂移 ${Math.floor(m.drift)} 分</p>
     <p>${record?'个人最佳 · 已保存幽灵车':'历史最佳 '+timeText(prev.time)}${reward?' · 首次完赛 +¥80':''}</p>
     <p>${ctx.carService?.state.count?'爱车有车损，停稳后按 U 检修':'临时管制已解除'}</p>
     <div class="line"><button class="back">退出</button><button class="back" data-act="menu">换赛道</button><button data-act="retry">再跑一场</button></div></article></div>`;

@@ -6,9 +6,11 @@
 // 地形：build_world 把两块池子当湖挖过（湖底 = 水位 − 1 米）：大池那块底在 3.4 米左右，训练池那块 0.6 米左右；
 //   城市块里那两片湖水面已经去掉（data/c/-1_-7、0_-7），这里自己做池岸台子、池壁、池底、水面
 // 局部坐标：frame(o, s 方向)，t = s 顺时针 90°（同 sportscenter.js）
+import {natatoriumTrim} from './finish_natatorium.js?v=1012';
+import {crafted} from './finish_carve.js?v=1012';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {loadProp, placeProp} from './sportprops.js?v=994';
-import {makeFolk} from './toyfolk.js?v=994';
+import {loadProp, placeProp} from './sportprops.js?v=1012';
+import {makeFolk} from './toyfolk.js?v=1012';
 
 // 大池：s 沿长边（朝南偏东），t 朝西偏南
 const OA = [-99.19, -1680.0], UA = [.3094, .9510];
@@ -135,7 +137,7 @@ export async function makeSwimHall(ctx) {
     else for (let k = 0; k < 8; k++) {const t = POOL.t0 + 2.5 + 2.5 * (k + .5); fbox(FA, POOL.s0 - .4, t, .55, .7, DA, .7, '#f4f4f2'); fbox(FA, POOL.s0 - .4, t, .58, .73, DA + .7, .08, k % 2 ? '#2f6fb8' : '#d63b2f');}
     // 跳台塔（跳水池南头）：3 / 5 / 7.5 / 10 米台；北头 1 米、3 米跳板
     {fbox(FA, TOWER.s, TOWER.t, 2 * TOWER.ht, 2 * TOWER.hs, DA, TOWER.h, '#e8e5de');
-      for (const [h, dt, len] of [[3, -2.5, 4], [5, 2.5, 5], [7.5, -1.5, 5.5], [10, 1.5, 6]]) {fbox(FA, TOWER.s - 2 - len / 2, TOWER.t + dt, 2.2, len, DA + h - .3, .3, '#f1eee8'); fbox(FA, TOWER.s - 2 - len + .05, TOWER.t + dt, 2.2, .1, DA + h, 1, '#cfd3d6');}
+      for (const [h, dt, len] of [[3, -2.5, 4], [5, 2.5, 5], [7.5, -1.5, 5.5], [10, 1.5, 6]]) {fbox(FA, TOWER.s - 2 - len / 2, TOWER.t + dt, 2.2, len, DA + h - .3, .3, '#f1eee8'); if(!crafted)fbox(FA, TOWER.s - 2 - len + .05, TOWER.t + dt, 2.2, .1, DA + h, 1, '#cfd3d6');}
       for (const [h, t] of [[1, -18], [3, -13]]) {fbox(FA, DIVE.s0 - 1.5, t, .6, 1.2, DA, h, '#d8d8d4'); fbox(FA, DIVE.s0 + 1.8, t, .5, 4.8, DA + h, .08, '#2f6fb8');}}
     // 北头入口台阶 + 门牌
     for (let k = 0; k < GATE.n; k++) {const h = DA - (k + 1) * rise; fbox(FA, -30.5 - k - .5, (GATE.t0 + GATE.t1) / 2, GATE.t1 - GATE.t0, 1, h - 3, 3, '#d9d2c4');}
@@ -172,6 +174,7 @@ export async function makeSwimHall(ctx) {
     // ===================== 3. 合并 =====================
     const m = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .85, side: THREE.DoubleSide}); m.userData.noToy = true;
     const me = new THREE.Mesh(mergeGeometries(G), m); me.name = 'xmsy'; me.receiveShadow = me.castShadow = true; scene.add(me); out.mesh = me;
+  natatoriumTrim(me,FA,FB,DA,DB,TOWER)
     {const pos = GN.map(g => {g = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); return g;});
       const lm = new THREE.MeshStandardMaterial({color: '#f6f3ea', emissive: '#fff4d6', emissiveIntensity: 0}); lm.userData.noToy = true; const lp = new THREE.Mesh(mergeGeometries(pos), lm); lp.name = 'xmsy_lamps'; scene.add(lp);
       (ctx.onTod = ctx.onTod || []).push(tt => {lm.emissiveIntensity = 1.6 * (tt.night || 0);});}

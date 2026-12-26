@@ -1,3 +1,4 @@
+import {iconURL} from './ui_icons.js?v=1012';
 // 成就系统（外包任务书 5 · 2026-12-03）
 //   数据只从游戏已有事件来：用 ctx.on(事件名, 回调) 监听，不改别的文件的游戏逻辑。
 //   进度存 localStorage 的 xm.achv；解锁时弹提示、发奖励、发 ctx.emit('achv', id)，每个成就只解锁一次。
@@ -5,82 +6,23 @@
 //   count：'times' 按次数数；'unique' 按不同参数去重
 //     （eat / buy / stamp 用 id 或名字，photo 用拍照地点，metro_ride 用线路，pcscore 用游戏 id）
 //   可选字段：arg（只认这个参数）、fn（额外判断，比如鼓浪屿的章、夜里拍照）、hid（隐藏成就，解锁前只显示「？？？」）
-// 同一个表情的成就共用徽章。新增成就暂未配图时仍可显示原有图标。
-const BADGES = {
-  '🍜': 'eat_first',
-  '🥢': 'eat_10kind',
-  '🍲': 'eat_20kind',
-  '🦪': 'eat_hlj8',
-  '🥡': 'eat_30',
-  '📍': 'st_first',
-  '📮': 'st_5',
-  '🧭': 'st_10',
-  '🗺️': 'st_20',
-  '⛴️': 'st_gly5',
-  '🎹': 'st_gly_all',
-  '🚕': 'taxi_1',
-  '🏅': 'taxi_30',
-  '🚖': 'taxi_100',
-  '🛵': 'food_1',
-  '🍱': 'food_30',
-  '🌊': 'ferry_10',
-  '🚡': 'cable_1',
-  '🚇': 'metro_3',
-  '🌉': 'metro_sea3',
-  '🛳️': 'cruise_1',
-  '🌃': 'cruise_night',
-  '💣': 'favor_xu',
-  '💼': 'job_first',
-  '🧋': 'job_milktea100',
-  '🍽️': 'job_waiter5',
-  '🚩': 'job_tour',
-  '🍢': 'job_stall50',
-  '🏃': 'sport_run10',
-  '🏀': 'sport_three',
-  '🏊': 'sport_swim100',
-  '💃': 'sport_dance90',
-  '🎡': 'ferris_ride',
-  '✈️': 'flight_tour',
-  '🌙': 'flight_night',
-  '🔧': 'carmod_first',
-  '🏎️': 'carmod_full',
-  '🐱': 'cat_adopt',
-  '🪶': 'cat_play10',
-  '💛': 'cat_love100',
-  '🛥️': 'sea_first',
-  '⛵': 'sea_all',
-  '🎆': 'show_fireworks',
-  '✨': 'show_drones',
-  '⚓': 'boat_buy',
-  '⚽': 'sport_pk5',
-  '📦': 'job_courier100',
-  '🧸': 'shelf_6',
-  '🤝': 'favor_all',
-  '🛍️': 'buy_1',
-  '🎁': 'buy_10',
-  '🚗': 'car_1',
-  '🏠': 'home_1',
-  '😴': 'sleep_1',
-  '🎤': 'ktv_1',
-  '🎶': 'ktv_10',
-  '🎲': 'bobing_1',
-  '🏆': 'bobing_10',
-  '🐠': 'fish_1',
-  '🎬': 'movie_1',
-  '🍿': 'movie_3',
-  '🖥️': 'pc_1',
-  '🎮': 'pc_10',
-  '🎣': 'angling_first',
-  '🐟': 'angling_5kinds',
-  '📏': 'angling_big',
-  '📷': 'photo_1',
-  '📸': 'photo_20',
-  '🚶': 'photo_5spot',
-  '🌆': 'photo_12spot',
-  '🌟': 'photo_100',
-  '🌅': 'hid_ferry',
+// 与入口使用同一枚图标，按成就编号分配。隐藏成就由列表在解锁前盖上问号。
+const BADGES={
+ eat_first:'food',eat_10kind:'chopsticks',eat_20kind:'hotpot',eat_scm5:'food',eat_scm20:'food',eat_hlj8:'oyster',eat_30:'takeout',
+ st_first:'pin',st_5:'mailbox',st_10:'compass',st_20:'map',st_gly5:'ferry',st_gly_all:'piano',
+ taxi_1:'job',taxi_10:'wheel',taxi_30:'achv',taxi_100:'xp:call',food_1:'scooter',food_30:'courier',
+ ferry_1:'ferry',ferry_10:'wave',cable_1:'cable',metro_3:'metro',metro_sea3:'bridge',cruise_1:'cruise',cruise_night:'skyline',
+ favor_xu:'links',favor_all:'links',job_first:'work',job_milktea100:'milktea',job_cook100:'cook',job_waiter5:'waiter',
+ job_tour:'tour',job_tour_full:'xmu_tour',job_stall50:'stall',job_courier100:'courier',
+ sport_run10:'run',sport_three:'hoop',sport_swim100:'swim',sport_dance90:'dance',sport_pk5:'pk',
+ ferris_ride:'ferris',ferris_night:'ferris',flight_tour:'flight',flight_night:'nightFlight',carmod_first:'tune',carmod_full:'wheel',
+ cat_adopt:'cat',cat_play10:'feather',cat_love100:'catHeart',sea_first:'yacht',sea_all:'sailboat',show_fireworks:'fireworks',show_drones:'drones',
+ boat_buy:'sailboat',shelf_6:'teddy',cruise_photog:'camera',buy_1:'eshop',buy_10:'cart',car_1:'car',car_3:'garage',home_1:'homes',sleep_1:'hotel',
+ ktv_1:'ktv',ktv_10:'music',bobing_1:'bobing',bobing_10:'cup',claw_1:'claw',fish_1:'fish',movie_1:'cinema',movie_3:'popcorn',pc_1:'net',pc_10:'controller',
+ angling_first:'rod',angling_5kinds:'reef',angling_rare:'fish',angling_big:'fish',angling_3spots:'rod',
+ photo_1:'camera',photo_20:'photos',photo_5spot:'walk',photo_12spot:'lenses',photo_100:'star',hid_night:'night',hid_ferry:'dawn',hid_supper:'nightmarket'
 };
-const badge = a => BADGES[a.ic] ? '../assets/ui/achv/a_' + BADGES[a.ic] + '.webp' : '';
+const badge=a=>iconURL(BADGES[a.id]||'achv');
 
 const ACHV = [
   // ---------------- 美食 ----------------
@@ -252,7 +194,7 @@ export function makeAchv(ctx) {
         const icon = new Image(40, 40);
         icon.alt = '';
         icon.src = art;
-        icon.style.cssText = 'vertical-align:middle;margin-right:8px;object-fit:contain';
+        icon.style.cssText = 'vertical-align:middle;margin-right:8px;object-fit:contain;border-radius:24%';
         title.prepend(icon);
       }
     } catch (e) { console.warn("成就提示显示失败", e); }};

@@ -1,3 +1,4 @@
+import {appIcon,activityIcon} from './ui_icons.js?v=1012';
 // ---------- 「去玩」：一张清单，点「带我去」直接传送到能玩的那个点（玩法设计 2026-12-04，总策划插队）----------
 // 用户原话：「我的邮轮要在哪里上，我还是找不到，然后烤串游戏在哪我也不知道，这些能不能做好一点，或者我直接点小游戏按钮就能到那边玩」
 // 入口：底栏「去玩」按钮（快捷键 Y）、手机主屏「去玩」App。清单按「出游 / 小游戏 / 打工 / 运动」分组，每行：图标、名字、一句说明、在哪、现在开没开、「带我去」。
@@ -8,12 +9,15 @@
 //   · 时间不对（夜市烤串 17:00 才开、邮轮下一班还早）：「等到开门（时间快进）」「先过去看看」；
 //   · 开车、坐地铁、打工、正在玩别的时：先提示「先结束当前的事」。
 // 界面先用简单样式（UI设计 待命），和打工 App 一个风格。对外：ctx.play = {open(), close(), list(), go(id)}。
-// 设计依据：现有电脑版原生DOM菜单，暖色卡纸、现有图标和橙色操作钮；不改玩法、角色或声音。
-import {makePlayHistory, recommendPlay, playBestText} from './play_history.js?v=994';
-import {makeHeliTour} from './heli_tour.js?v=994';
+// 设计依据：现有电脑版原生DOM菜单，暖色卡纸、现有图标和橙色操作钮；沿用原场地、角色和声音；小游戏练习计分由mini_games补齐。
+import {makePlayHistory, recommendPlay, playBestText} from './play_history.js?v=1012';
+import {makeMiniGames} from './mini_games.js?v=1012';
+import {MINI_RULES} from './mini_results.js?v=1012';
+import {makeHeliTour} from './heli_tour.js?v=1012';
 export function makePlay(ctx) {
   makeHeliTour(ctx,()=>busy());
   const history = makePlayHistory(ctx);
+  makeMiniGames(ctx);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const PI = Math.PI;
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
@@ -38,10 +42,7 @@ export function makePlay(ctx) {
   const jobState = id => () => {const W = ctx.work, o = W && W.jobs && W.jobs().find(j => j.id === id); if (!o) return {open: false, txt: '还没开张'}; return o.open ? {open: true, txt: `营业中 · ${hm(o.hours[0])}–${hm(o.hours[1])}`} : {open: false, txt: `${hm(o.hours[0])} 开门`, wake: o.hours[0]};};
   const jobSpot = id => () => {const W = ctx.work, j = W && W.JOBS && W.JOBS.find(q => q.id === id); if (!j) return null; const s = (ctx.spots || []).find(q => q.name === j.shop + ' · ' + j.title); if (!s) return null;
     const at = (W.state().pos || {})[id] || j.st0; return {x: s.x, z: s.z, y: at && at.y != null ? at.y : undefined, yaw: s.yaw};};
-  // 总策划 12-07：去玩菜单图标换成生图（外包任务书 41 第 1 节），三个钓鱼点共用一张；没图的照旧显示表情
-  const PLAY_ART = new Set(['heli','nightmarket','xmu_tour','xmu_jiannan','xmu_lecture','xmu_furong','cruise', 'ferry', 'cable', 'cat_find', 'cat', 'sea', 'fish', 'flight', 'ferris', 'metro', 'fountain', 'obs', 'drop', 'tea', 'shuffle', 'ktv', 'bobing', 'claw', 'hoop', 'cinema', 'piano', 'run', 'hoop60', 'pk', 'swim', 'dance', 'fireworks', 'drones']);
-  const icHTML = a => {const k = a.id === 'xmu_furong_lake' ? 'xmu_furong' : /^fish_/.test(a.id) ? 'fish' : String(a.id).replace(/^show_/, ''); if (PLAY_ART.has(k)) return `<img src="../assets/ui/play/play_${k}.webp" alt="">`; const w = WORK_ART[String(a.id).replace(/^job_/, '')]; return w ? `<img src="../assets/ui/work/${w}.webp" alt="">` : a.ic;};
-  const WORK_ART = {milktea: 'work_milktea', cook: 'work_noodle', waiter: 'work_waiter', courier: 'work_courier', tour: 'work_guide', stall: 'work_skewer'};   // 打工入口用岗位图标
+  const icHTML=a=>activityIcon(a.id,a.ic);
   const ACTS = [
     // 出游
     {cat:'出游',id:'heli',ic:'直升机',n:'直升机环岛游',d:'¥680 · 约2分半 · 鼓浪屿、双子塔、演武大桥、环岛路',where:'会展海岸 · 游戏观光停机坪',resolve:()=>ctx.heliTour?.entry(),state:()=>{const h=ctx.heliTour,m=mday();return {open:!!h?.ready()&&m>=480&&m<1200,txt:h?.ready()?'08:00–20:00 · 到票牌前按 F':'停机坪准备中',wake:480};}},
@@ -93,6 +94,9 @@ export function makePlay(ctx) {
       d: (() => {const W = ctx.work, o = W && W.jobs && W.jobs().find(j => j.id === id); return o ? `${o.shop} · 底薪 ¥${o.pay.base}${o.pay.per ? ` + 每${o.pay.unit} ¥${o.pay.per}` : ''}` : '';}),
       where: () => {const W = ctx.work, o = W && W.jobs && W.jobs().find(j => j.id === id); return o ? `${o.where} · 员工位黄圈` : '';}, resolve: jobSpot(id), state: jobState(id)})),
     // 运动
+    {cat:'运动',id:'basketballCity',ic:'🏀',n:'篮球约战',d:'在场内按 F，打半场、单挑或练三分。按 M 可选其他球场。',where:'厦大演武篮球场',resolve:()=>ctx.courts?.find('xmu_yw_0s')},
+    {cat:'运动',id:'shuttleCity',ic:'🏸',n:'羽毛球',d:'在球网两侧按 F，选择单打、双打或多球训练。按 M 可选其他球场。',where:'湖滨南路羽毛球场',resolve:()=>ctx.courts?.find('hubin-s')},
+    {cat:'运动',id:'football',ic:'⚽',n:'11 人足球赛',d:'中圈按 F 开赛，上下半场各 150 秒。获胜奖金 ¥80 起。',where:'厦门体育中心 · 足球场中圈',resolve:SPOT(/体育中心足球赛/)},
     {cat: '运动', id: 'run', ic: '🏃', n: '跑圈计时', d: '400 / 800 米，Shift 冲刺扣体力', where: '厦大上弦场 · 起跑线', resolve: SPOT(/跑道起跑线/)},
     {cat: '运动', id: 'hoop60', ic: '🏀', n: '60 秒投篮', d: '罚球线每球 2 分、三分线每球 3 分', where: '厦门体育中心 · 体育馆', resolve: () => {const H = (ctx.sports && ctx.sports.hoops) || [], h = H.find(q => q.indoor) || H[0]; if (!h || !h.ft) return null;
       return {x: h.ft.x, z: h.ft.z, y: h.indoor ? h.y - 3.05 : undefined, yaw: Math.atan2(h.x - h.ft.x, h.z - h.ft.z)};}},
@@ -101,6 +105,7 @@ export function makePlay(ctx) {
     {cat: '运动', id: 'dance', ic: '💃', n: '广场舞', d: '跟阿姨们跳一支，按箭头方向键', where: '厦门体育中心广场', resolve: SPOT(/广场 · 广场舞/),
       state: () => {const m = Math.floor(mday()); return m >= 1140 && m < 1260 ? {open: true, txt: '阿姨们在跳 · 21:00 散场'} : {open: false, txt: '19:00 – 21:00 才有人跳', wake: 1140};}},
   ];
+  for (const item of ACTS) if (MINI_RULES[item.id]) item.d = MINI_RULES[item.id][1] + " · " + MINI_RULES[item.id][2];
   // 厦大已建成的校园导览：沿用同一套忙碌检查与起身规则。
   const campusPoint = id => ctx.xmuTour?.stops.find(s => s.id === id);
   ACTS.push(
@@ -266,7 +271,7 @@ export function makePlay(ctx) {
   function listHTML(phone = false) {
     if (deckOnly && !phone) return deckHTML();
     const items = ACTS.filter(a => !a.hide?.());
-    let h = recommendations(items) + (onShip() ? deckHTML() : '');
+    let h = (ctx.bay ? '<button type="button" data-bay-hub style="display:flex;align-items:center;justify-content:space-between;width:100%;border:0;background:linear-gradient(108deg,#093f60,#008782);padding:14px 16px;color:white;box-shadow:inset 0 -3px #0002;border-radius:14px;font:bold 16px system-ui;cursor:pointer">鹭岛八景　<span style="font-size:13px">限定体验　'+ctx.bay.count()+'/8　›</span></button>' : '') + recommendations(items) + (onShip() ? deckHTML() : '');
     for (const cat of ['出游', '小游戏', '打工', '运动']) {const rows = items.filter(a => a.cat === cat); h += `<details class="xpl-group" data-play-cat="${cat}"${folded[cat] ? '' : ' open'}><summary>${cat}<small>${rows.length}项 · 展开／收起</small></summary>${rows.map(a => rowHTML(a)).join('')}</details>`;}
     return h;
   }
@@ -274,6 +279,10 @@ export function makePlay(ctx) {
   function draw() {panel.innerHTML = `<h3>${deckOnly ? (liftOnly ? '↕️ 邮轮电梯 · 选择楼层' : '🛳️ 甲板与船内导览 · 点一项直接过去') : '🎡 去玩 · 点「带我去」直接到能玩的地方'}</h3><div class="list">${listHTML()}</div><div class="ft"><button data-play-x="1">关上（Y / Esc）</button></div>`;}
   panel.addEventListener('click', e => {const b = e.target.closest('[data-play-go],[data-play-x],[data-deck-go]'); if (!b) return; e.stopPropagation();
     if (b.dataset.deckGo) {close(); ctx.cruiseRide && ctx.cruiseRide.deckGo(b.dataset.deckGo);} else if (b.dataset.playGo) go(b.dataset.playGo); else close();});
+  document.addEventListener('click',e=>{
+    if(!e.target.closest?.('[data-bay-hub]'))return;
+    e.stopPropagation();close();if(ctx.phoneUI?.open)ctx.phoneUI.close();ctx.bay.open();
+  },true);
   let isOpen = false;
   function open(o = {}) {deckOnly = !!o.deck; liftOnly = !!o.lift; if (isOpen) {draw(); return;} isOpen = true; draw(); panel.style.display = 'flex'; if (document.pointerLockElement) document.exitPointerLock(); if (window.xmUI && xmUI.hold) xmUI.hold('play');}
   function close() {if (!isOpen) return; isOpen = false; panel.style.display = 'none'; askEl.style.display = 'none'; if (window.xmUI && xmUI.release) xmUI.release('play');}
@@ -291,7 +300,7 @@ export function makePlay(ctx) {
     e.preventDefault(); isOpen ? close() : open();}, true);
   // 底栏按钮：放在「导览」后面
   (function addBtn(n = 0) {const bar = document.querySelector('#bar .grp [data-go]'); if (!bar) {if (n < 60) setTimeout(() => addBtn(n + 1), 500); return;}
-    const b = document.createElement('button'); b.dataset.play = '1'; b.innerHTML = '<img src="../assets/ui/icons/star.png" alt="">去玩<kbd>Y</kbd>'; bar.after(b);
+    const b = document.createElement('button'); b.dataset.play = '1'; b.innerHTML = appIcon('play')+'去玩<kbd>Y</kbd>'; bar.after(b);
     b.addEventListener('click', e => {e.stopPropagation(); isOpen ? close() : open();});})();
   // 手机「去玩」App（主屏图标在 phone_ui.js 的 APPS 里）
   ctx.phonePages = Object.assign(ctx.phonePages || {}, {play: {title: '去玩', html: () => `<div class="xplay-ph">${listHTML(true)}</div>`}});

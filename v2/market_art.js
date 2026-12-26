@@ -25,8 +25,10 @@ group(
   'home_fridge',
   'home_coco',
   'mall_drink_coco',
-  'cruise_drink',
 );
+group('menu/local/coconut.webp','cruise_drink');
+group('food_hd/hxz.webp','cruise_zhou');
+group('food_hd/zwx.webp','cruise_wuxiang');
 group('food_hd/hotel_suite_meal.webp', 'hotel_suite_meal', 'cruise_buffet');
 group('food_hd/hotel_roomsvc.webp', 'hotel_roomsvc');
 group('food_hd/home_wine.webp', 'home_wine');

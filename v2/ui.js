@@ -1,9 +1,9 @@
-import {invincible,setInvincible} from './protection.js?v=994';
-import './bus_system.js?v=994';   // 线路公交：站台、乘车和查询
-import {ENTRANCES} from './entrances.js?v=994';
-import './mediaui.js?v=994';   // 影城选片 / KTV 点歌 / 歌词 / 播放控制条（xmUI.mediaPicker、karaoke、lyrics、playbar）
-import './metroui.js?v=994';   // 地铁界面（线路图、到站屏、闸机选站、报站条、跨海横幅、手机地铁 App：xmUI.metro）
-import './phone_ui.js?v=994';   // 手机界面（机身外壳、新主屏、任务 App、设置、追踪卡下一步 / 折叠）
+import {invincible,setInvincible} from './protection.js?v=1012';
+import './bus_system.js?v=1012';   // 线路公交：站台、乘车和查询
+import {ENTRANCES} from './entrances.js?v=1012';
+import './mediaui.js?v=1012';   // 影城选片 / KTV 点歌 / 歌词 / 播放控制条（xmUI.mediaPicker、karaoke、lyrics、playbar）
+import './metroui.js?v=1012';   // 地铁界面（线路图、到站屏、闸机选站、报站条、跨海横幅、手机地铁 App：xmUI.metro）
+import './phone_ui.js?v=1012';   // 手机界面（机身外壳、新主屏、任务 App、设置、追踪卡下一步 / 折叠）
 // 界面公共层（UI设计会话）：样式在 ui.css。
 // 1) 右侧一列 HUD（小地图、钱包时间、体力、任务卡、接单卡）放进 #hudR，自动往下排，窗口矮了也不叠。
 // 2) 各模块的 <style> 是运行时才插进 <head> 的，会排在 ui.css 后面把它盖掉，所以模块加载完后把 ui.css 挪到最后。
@@ -38,19 +38,19 @@ setInterval(() => {
 //    别的会话用 window.__v2 调试（walk、snap……）时自动收起，免得挡截图。
 (function title() {
   let ss = null; try {ss = sessionStorage.getItem('xm.titled');} catch (e) {}
-  if (ss || /[?&]notitle\b/.test(location.search)) return;
-  const saved = (() => {try {return localStorage.getItem('xm.money') !== null;} catch (e) {return false;}})();
+  if (ss || /[?&]notitle\b/.test(location.search) || new URLSearchParams(location.search).get('bay')) return;
+  const saved = (() => {try {return localStorage.getItem('xm.money') !== null || !!localStorage.getItem('xm.avatar');} catch (e) {return false;}})();
   const el = document.createElement('div'); el.id = 'xtitle';
   // 夜里进游戏用夜景开始界面：有存档看存档里的游戏时钟（xm.clock，分钟），没存档看电脑本地时间；19 点到 5 点算夜里（和 game.js isNight 一样）
   const night = (() => {let m = null; try {m = JSON.parse(localStorage.getItem('xm.clock'));} catch (e) {} const h = typeof m === 'number' ? ((m % 1440) + 1440) % 1440 / 60 : new Date().getHours(); return h >= 19 || h < 5;})();
   if (night) el.classList.add('night');
   // 背景是去掉了旧 Logo / 按钮的插画（tools/ui/clean_title_bg.py），Logo、按钮按窗口大小缩放
-  el.innerHTML = `<img class="bg" src="../assets/ui/img/${night ? 'bg_title_night' : 'bg_title_clean'}.jpg" alt=""><div class="side"><img class="logo" src="../assets/ui/img/logo.png" alt="厦门 · 1:1 玩具城市">
+  el.innerHTML = `<img class="bg" src="../assets/ui/img/${night ? 'bg_title_night' : 'bg_title_clean'}.jpg" alt=""><div class="side"><img class="logo" src="../assets/ui/img/xmonline.webp" alt="厦门 Online">
 <div class="btns"><button class="go"><i>▶</i>${saved ? '继续游戏' : '开始游戏'}</button><button class="hp"><i>?</i>操作说明</button><button class="st"><i>⚙</i>设置</button></div></div>
 <div class="dim"></div><div class="pop" hidden></div>`;
   const pop = el.querySelector('.pop');
   let gone = false;
-  const close = () => {if (gone) return; gone = true; try {sessionStorage.setItem('xm.titled', '1');} catch (e) {} el.classList.add('out'); setTimeout(() => el.remove(), 500);};
+  const close = () => {if (gone) return; gone = true; window.xmStartChoice?.(); try {sessionStorage.setItem('xm.titled', '1');} catch (e) {} el.classList.add('out'); setTimeout(() => el.remove(), 500);};
   // 弹窗（操作说明 / 设置）：居中盖在按钮上面，按钮列淡出让开（.popon），Esc / 回车 / 「好的」关掉
   const hidePop = () => {pop.hidden = true; el.classList.remove('popon');};
   const show = (html, cls = '') => {pop.className = 'pop ' + cls; pop.innerHTML = html + '<button class="ok">好的</button>'; pop.hidden = false; el.classList.add('popon'); pop.querySelector('.ok').onclick = hidePop;};
@@ -67,13 +67,13 @@ setInterval(() => {
   el.querySelector('.hp').onclick = () => show(`<h3>操作说明</h3><div class="hgrid">${HELP.map(([t, rows]) => `<div class="hg"><b>${t}</b>${rows.map(([k, d]) => `<div class="hr"><span class="k">${k}</span><span>${d}</span></div>`).join('')}</div>`).join('')}</div>
 <p class="note">体力：跑步、跳跃会扣体力，站着歇、吃东西能回。「设置」里可以打开<b>无限体力</b>，体力条旁边的 ∞ 也能直接点。</p>`, 'wide');
   el.querySelector('.st').onclick = () => {
-    const sb = document.getElementById('snd'), on = () => sb && sb.classList.contains('on');
+    const sb = document.getElementById('snd'), on = () => window.xmStartChoice ? localStorage.getItem('xm.citySound')!=='0' : sb && sb.classList.contains('on');
     // 无限体力（玩法设计 2026-11-30，用户要求）：默认开，存 xm.infStamina；game.js 听 xm-infstamina 事件
     const infOn = () => {try {return localStorage.getItem('xm.infStamina') !== 'false';} catch (e) {return true;}};
     const swH = v => `<i></i><em>${v ? '开' : '关'}</em>`, swSet = (b, v) => {b.classList.toggle('on', !!v); b.innerHTML = swH(v);};
     show(`<h3>设置</h3><div class="row"><span><b>声音</b><small>街道、脚步、车厢、海浪与雨声</small></span><button class="sw sw-snd"></button></div><div class="row"><span><b>无敌模式</b><small>免受摔伤、车祸和感冒影响，仍可救助行人</small></span><button class="sw sw-safe" aria-label="无敌模式"></button></div><div class="row"><span><b>无限体力</b><small>跑步、跳跃、接单都不扣体力；体力条旁的 ∞ 也能切换</small></span><button class="sw sw-inf"></button></div><div class="row"><span><b>无限金钱</b><small>买东西、买车、坐车都不扣钱（测试用）</small></span><button class="sw sw-money"></button></div>`);
     const bs = pop.querySelector('.sw-snd'), bi = pop.querySelector('.sw-inf'); swSet(bs, on()); swSet(bi, infOn());
-    bs.onclick = () => {if (sb) sb.click(); swSet(bs, on());};
+    bs.onclick = () => {if(window.xmStartChoice) localStorage.setItem('xm.citySound',on()?'0':'1'); else if (sb) sb.click(); swSet(bs, on());};
     const safe=pop.querySelector('.sw-safe');
     swSet(safe,invincible());
     safe.onclick=()=>{setInvincible(!invincible());swSet(safe,invincible());};
@@ -84,6 +84,11 @@ setInterval(() => {
   addEventListener('keydown', e => {if (gone || !document.body.contains(el)) return;
     if (!pop.hidden) {if (e.code === 'Escape' || e.code === 'Enter' || e.code === 'Space') {hidePop(); e.preventDefault();} return;}   // 弹窗开着时回车 / 空格只关弹窗，不直接开始游戏
     if (e.code === 'Enter' || e.code === 'Space') {close(); e.preventDefault();}}, true);
+  if(window.xmStartChoice){
+    el.style.zIndex='200';
+    document.body.appendChild(el);
+    return;
+  }
   // 等加载画面淡出再出现
   const wait = setInterval(() => {
     if (document.getElementById('load')) return;
@@ -296,6 +301,8 @@ xmUI.setWeather = function (w) {const r = document.documentElement; if (w) r.dat
     if (!was && cur && !cur.pass) {const c = cur; clearTimeout(timer); cur = null; try {c.hide && c.hide();} catch (e) {} if (c.el) {c.el.style.pointerEvents = ''; c.el.removeEventListener('pointerdown', c.skip); c.el.classList.remove('xskip');} Q.unshift(c); timer = 0;}};
   xmUI.release = (key = 'x') => {H.delete(key); if (H.size) return; document.body.classList.remove('xhold'); if (!cur && !timer) timer = setTimeout(next, 450);};
   xmUI.held = () => H.size > 0;
+  // 网约车等候条只压住其它提示，不接管步行的镜头和人物。
+  xmUI.heldExcept = key => H.size > (H.has(key) ? 1 : 0);
   xmUI.popupSkip = () => done();
 }
 

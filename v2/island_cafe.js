@@ -1,5 +1,7 @@
 // 椰风寨海景咖啡。+z 朝海。平台和咖啡屋沿同一条标高，避免坐下起身时陷入地板。
-import {kitchen} from './retail_food.js?v=994';
+import {crafted} from './finish_carve.js?v=1012';
+import {tideCoffee} from './finish_fair.js?v=1012';
+import {kitchen} from './retail_food.js?v=1012';
 
 export function makeIslandCafe(T){
   const root=new T.Group(), blocks=[];
@@ -115,19 +117,19 @@ export function makeIslandCafe(T){
   for(let j=0;j<3;j++){
     const y=1.136+j*.247;
     box(-1.613,y,1.25,1.61,.022,.74,walnut);
-    for(let i=0;i<4;i++)pastry(-2.202+.393*i,y+.022,1.36,(i+j)%2===0);
+    if(!crafted)for(let i=0;i<4;i++)pastry(-2.202+.393*i,y+.022,1.36,(i+j)%2===0);
   }
   for(const s of [-1,1])for(const z of [.9,1.598])box(-1.612+s*.781,1.136,z,.035,.761,.035,brass);
   box(-1.61,1.887,1.25,1.61,.038,.74,cream);
-  latte(-.415,1.136,1.29);latte(-.16,1.136,1.29);
-  for(let i=0;i<3;i++)tea(.149+.192*i,1.136,1.41,i);
+  if(!crafted){latte(-.415,1.136,1.29);latte(-.16,1.136,1.29);
+  for(let i=0;i<3;i++)tea(.149+.192*i,1.136,1.41,i);}
   // 海边木平台，条纹伞、小圆桌、藤椅。伞座留在圆桌内。
   for(const s of [-1,1]){
     const x=s*3.969,z=6.231;
     tube(x,.12,z,.39,.087,ink);tube(x,.204,z,.056,2.49,wood);
     turn(x,.857,z,[[.711,0,walnut],[.711,.052,brass],[.673,.063,milk],[.054,.063,cream]],28);
     block(x,z,1.36,1.36);
-    latte(x-.32,.92,z+.16);pastry(x+.332,.92,z,true);
+    if(!crafted){latte(x-.32,.92,z+.16);pastry(x+.332,.92,z,true);}
     for(let i=0;i<2;i++){
       const v=z+(i?.995:-.995);
       for(const a of [-1,1])for(const b of [-1,1])box(x+a*.263,.12,v+.244*b,.043,.48,.046,walnut);
@@ -165,6 +167,7 @@ export function makeIslandCafe(T){
     block(x,7.24,1.106,.65);
   }
   root.userData.blocks=blocks;root.userData.seats=seats;
+  tideCoffee(root);
   root.add(kit.mesh());
   return root;
 }

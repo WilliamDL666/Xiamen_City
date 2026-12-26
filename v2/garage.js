@@ -1,19 +1,23 @@
-import {walkActor} from './shop_walk.js?v=994';
+import {newBoarding,projectVehicle} from './vehicle_projection.js?v=1012';
+import {transferMotion,revealShot,handoff} from './vehicle_boarding.js?v=1012';
+import {walkActor} from './shop_walk.js?v=1012';
 // 车库：车型目录（出租车、轿车、SUV、厢式货车、跑车、警车、电动车）、买车 / 选车、叫车到路边、上下车动画
 // 模型：优先用 assets/vehicles/*.glb（Kenney Car Kit，CC0）；没有就用玩具风程序模型顶上
 // 价格、性能都是游戏内示意数值
-import {makeToy} from './toy.js?v=994';
-import {MORE_CARS, energyProfile} from './vehicle_catalog.js?v=994';
-import {makeNewCar, addElectricBadge} from './vehicle_models.js?v=994';
-import {detailVehicleDoors} from './vehicle_doors.js?v=994';
-import {ensureVehiclePlates} from './vehicle_plates.js?v=994';
-import {makeVehicleAudio} from './vehicle_audio.js?v=994';
+import {makeToy} from './toy.js?v=1012';
+import {MORE_CARS, energyProfile} from './vehicle_catalog.js?v=1012';
+import {makeNewCar, addElectricBadge} from './vehicle_models.js?v=1012';
+import {detailVehicleDoors} from './vehicle_doors.js?v=1012';
+import {ensureVehiclePlates} from './vehicle_plates.js?v=1012';
+import {makeVehicleAudio} from './vehicle_audio.js?v=1012';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-import {cityRace} from './city_race.js?v=994';
-import {coachwork} from './vehicle_coachwork.js?v=994';
-import {finishBody} from './car_bodykit.js?v=994';
+import {cityRace} from './city_race.js?v=1012';
+import {coachwork} from './vehicle_coachwork.js?v=1012';
+import {cabinViewer} from './cabin_atelier.js?v=1012';
+import {fitSaloon} from './vehicle_saloon.js?v=1012';
+import {finishBody} from './car_bodykit.js?v=1012';
 export function makeGarage(ctx, api) {
   const {THREE, scene, ground} = ctx, drive = api.drive, W = ctx.wallet;
   const TOY = makeToy(THREE), M = TOY.M;
@@ -27,7 +31,7 @@ export function makeGarage(ctx, api) {
     {id: 'sedan', n: '家用轿车', sub: '跑得快一点，坐着舒服', color: '#e2503c', price: 1200, len: 4.7, glb: 'car_sedan', glbV: 22, files: ['sedan'], st: {MAX: 30, ACC: 8.5, BRK: 17, steer: 1}},
     {id: 'suv', n: '越野 SUV', sub: '皮实：撞车扣分减半', color: '#3f9a5a', price: 1800, len: 4.5, glb: 'car_suv', glbV: 22, files: ['suv', 'suv-luxury'], perk: 'tough', st: {MAX: 28, ACC: 7.2, BRK: 15, steer: .9}},
     {id: 'van', n: '厢式货车', sub: '慢，但能装：外卖单报酬 +25%', color: '#4d5fb8', price: 1500, len: 4.8, glb: 'car_van', glbV: 22, files: ['van', 'delivery'], perk: 'cargo', st: {MAX: 22, ACC: 5.6, BRK: 13, steer: .8}},
-    {id: 'sport', n: '红色跑车', sub: '最快的车：极速 140 km/h', color: '#e8433a', price: 3000, len: 4.4, glb: 'car_sport', glbV: 22, files: ['sedan-sports', 'race', 'hatchback-sports'], st: {MAX: 39, ACC: 12.5, BRK: 21, steer: 1.15}},
+    {id: 'sport', n: '银湾 GT 跑车', sub: '长车头双门跑车 · 冷银金属漆 · 极速 140 km/h', color: '#bfc9d9', price: 3000, len: 4.60, glb: 'car_gulf_gt', glbV: 25, files: ['sedan-sports', 'race', 'hatchback-sports'], st: {MAX: 39, ACC: 12.5, BRK: 21, steer: 1.15}},
     // 玩法设计（2026-11-30）：12 款新车按价格排，定价 / 性能 / 特殊能力 fx 见《玩法设计方案》5.1 车库车型表；fx：fare 网约车车费倍数、food 外卖倍数、hail 招手人数上限、crash 撞车扣分倍数、stamp 打卡奖励倍数、sturdy 压过矮街具、breeze 海边兜风回体力
     {id: 'moto_scooter', n: '复古踏板摩托', sub: '奶油黄踏板车：外卖报酬 +15%，车身窄，车流和窄巷里好钻', color: '#efe0a8', price: 700, len: 1.7, glb: 'moto_scooter', glbV: 23, moto: true, files: [], fx: {food: 1.15}, st: {MAX: 22, ACC: 8, BRK: 14, steer: 1.25, moto: true, lean: .045}},
     {id: 'retro', n: '复古小圆车', sub: '天蓝白顶两门小车：景点打卡奖励翻倍（¥10 → ¥20）', color: '#9fcbe6', price: 1000, len: 3.7, glb: 'car_retro', glbV: 22, files: ['hatchback-sports'], fx: {stamp: 2}, st: {MAX: 25, ACC: 7.2, BRK: 16, steer: 1.1}},
@@ -49,6 +53,7 @@ export function makeGarage(ctx, api) {
     {id: 'police', n: '警车', sub: '主线通关奖励，不卖', color: '#2f3138', price: -1, len: 4.7, glb: 'car_police', glbV: 23, files: ['police'], unlock: 'main', st: {MAX: 34, ACC: 10, BRK: 19, steer: 1.05}},
     {id: 'bike', n: '外卖电动车', sub: '送外卖用，窄路也能钻', color: '#f28a2e', price: 0, bike: true, st: {}}];
   const byId = id => CAT.find(c => c.id === id);
+  if (/[?&](?:oldgt|oldcars)\b/.test(location.search)) Object.assign(byId('sport'),{glb:'car_sport',glbV:22,n:'红色跑车',color:'#e8433a',len:4.4,sub:'双门跑车 · 极速 140 km/h'});
   const plates=ensureVehiclePlates(ctx);for(const c of CAT)plates.player(c.id);if(drive.bike)plates.bindBike(drive,byId('bike'));makeVehicleAudio(ctx,drive);
   const G = store.get('garage', {owned: ['mint', 'bike'], cur: 'mint'});
   if (!G.owned.includes('mint')) G.owned.push('mint'); if (!G.owned.includes('bike')) G.owned.push('bike');
@@ -130,7 +135,8 @@ export function makeGarage(ctx, api) {
       else if (/^door_(fl|fr|rl|rr)$/.test(o.name)) doors[o.name.slice(5)] = o;          // 独立车门：原点在铰链，绕本地 Y 开
       if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true;
       const mm = o.material; if (!mm) return; if (mm.userData.glass) o.renderOrder = 2; if (mm.userData._prep) return; mm.userData._prep = true; mm.userData.toy = true;
-      if (mm.userData.glass) {mm.transparent = true; mm.opacity = .5; mm.depthWrite = false; mm.side = THREE.DoubleSide; mm.roughness = .08; mm.metalness = .15; mm.envMapIntensity = .8; glass.push(mm);}
+      if (mm.userData.glass) {mm.transparent = true; mm.opacity = c.glb==='car_gulf_gt' ? .72 : .5; mm.depthWrite = false; mm.side = THREE.DoubleSide; mm.roughness = .08; mm.metalness = .15; mm.envMapIntensity = .8; glass.push(mm);}
+      else if (c.glb==='car_gulf_gt' && mm.name==='c_body') {mm.metalness=.49; mm.roughness=.235; mm.clearcoat=1; mm.clearcoatRoughness=.115;}
       else if (!old && (c.glbV || 0) >= 20 && /^c_(body|roof)$/.test(mm.name)) {mm.metalness = .3; mm.roughness = .34;}   // 生图建模 12-13：第①批精修车金属漆
       else if (mm.userData.lit) {mm.emissive = mm.color.clone();
         if (mm.name === 'c_siren_r') {red = mm; mm.emissiveIntensity = 0;} else if (mm.name === 'c_siren_b') {blue = mm; mm.emissiveIntensity = 0;}
@@ -169,16 +175,21 @@ export function makeGarage(ctx, api) {
     m.hl = sz.z / 2 - .1; m.hw = sz.x / 2 - .06; m.wb = m.axleSpan || sz.z * .6; m.h = sz.y;
     m.siren = (() => {let s = null; m.group.traverse(o => {if (o.userData.siren) s = o.userData.siren;}); return s;})();
     m.vehicleId = c.id;
-    finishBody(m,c);return isolated?m:(cache[id] = m);
+    fitSaloon(m,c);finishBody(m,c);return isolated?m:(cache[id] = m);
   }
 
   // ---------------- 选车：装到 drive 上 ----------------
   async function equip(id, quiet) {
     const c = byId(id); if (!c || !G.owned.includes(id)) return false;
     if (ctx.vehicleEnergy?.busy()) return false;
+    if(newBoarding && cut)return false;
+    const request=++requestId;
+    const m=c.bike?null:await model(id);
+    if(request!==requestId)return false;
+    freeScan?.dispose();freeScan=null;
+    if (c.bike)drive.setVehicle('bike');
+    else {drive.setCarModel(m, c.st);drive.setVehicle('car')}
     G.cur = id; save();
-    if (c.bike) {drive.setVehicle('bike');}
-    else {const m = await model(id); drive.setCarModel(m, c.st); drive.setVehicle('car');}
     if (!quiet) ctx.toast && ctx.toast(c.n, c.sub);
     ctx.emit && ctx.emit('vehicle_use', id);
     return true;
@@ -201,7 +212,7 @@ export function makeGarage(ctx, api) {
   function unlock(id) {if (!G.owned.includes(id)) {G.owned.push(id); save(); return true;} return false;}
 
   // ---------------- 上下车动画：小人走到驾驶座那侧 → 开门坐进去 → 车身一沉、车灯一闪、排气冒两口烟；下车反着来 ----------------
-  const av = TOY.chibi({shirt: '#ff8a5c', pants: '#3a5a9a', hair: '#3a2a20'}); av.traverse(o => {if (o.isMesh) o.castShadow = true;}); av.visible = false; scene.add(av);
+  const av = TOY.chibi({shirt: '#ff8a5c', pants: '#3a5a9a', hair: '#3a2a20'}); av.traverse(o => {if (o.isMesh) o.castShadow = true;}); av.visible = false; av.userData.noFarCull=true; scene.add(av);
   {const shirts = []; av.traverse(o => {if (o.isMesh && o.material && o.material.color && o.material.color.getHexString() === 'ff8a5c') {o.material = o.material.clone(); shirts.push(o.material);}});   // 出场小人穿玩家换上的衣服（商场为系试衣间：ctx.outfit = {n, c}，换的时候发 'outfit'）
     const dress = () => {if (ctx.wear) {TOY.setLook(av, ctx.wear.look()); av.traverse(o => {if (o.isMesh) o.castShadow = true;}); return;}   // 玩法设计 12-04：帝景苑衣帽间换的那一身（wear.js）
       for (const m of shirts) m.color.set((ctx.outfit && ctx.outfit.c) || '#ff8a5c');};
@@ -235,7 +246,7 @@ export function makeGarage(ctx, api) {
     // 门开着的时候把内饰显示出来（不然从门洞看进去没有座椅；生图建模 12-03 提的），关上以后还原（车内视角时 drive.js 自己会打开）
     const int0 = realDoor && md.interior ? md.interior.visible : null;
     const setDoor = (op, S_) => {op = Math.max(0, Math.min(1, op));
-      if (realDoor) {realDoor.quaternion.copy(realDoor.userData.q0).multiply(_qd.setFromAxisAngle(realDoor.userData.openAxis || _Yd, realDoor.userData.openSign * DOOR_OPEN * op)); if (int0 !== null) md.interior.visible = op > .01 ? true : int0;}
+      if (realDoor) {realDoor.quaternion.copy(realDoor.userData.q0).multiply(_qd.setFromAxisAngle(realDoor.userData.openAxis || _Yd, realDoor.userData.openSign * DOOR_OPEN * op)); if (int0 !== null) {md.interior.visible = op > .01 ? true : int0;md.saloon?.setInside(md.interior.visible);if(md.exteriorSeats)md.exteriorSeats.visible=!md.interior.visible;}}
       };
     const closeDoor = (op, S_) => {setDoor(op, S_); if (op <= 0 && !slammed) {slammed = true; slam();}};   // 关上那一下「砰」
     let t = 0;
@@ -292,7 +303,107 @@ export function makeGarage(ctx, api) {
     const bx = S.x - Math.sin(S.yaw) * ((cache[G.cur]?.hl || 1.7) + .2), bz = S.z - Math.cos(S.yaw) * ((cache[G.cur]?.hl || 1.7) + .2);
     puffs.forEach((p, k) => {const w = u * 1.4 - k * .12; if (w <= 0 || w > 1) {p.visible = false; return;} p.visible = true; p.position.set(bx - Math.sin(S.yaw) * w * 1.2 + (k % 2 - .5) * .3, S.y + .3 + w * .6, bz - Math.cos(S.yaw) * w * 1.2); p.scale.setScalar(.6 + w * 1.6); p.material.opacity = .7 * (1 - w);});
   }
-  const busy = () => !!cut;
+  let pending=false, requestId=0, queued=false, showing=false, freeScan=null;
+  const busy=()=>!!cut||pending;
+  const current=()=>drive.vehicle==='bike'?byId('bike'):byId(drive.carModelId)||byId(G.cur);
+  function presentActor(cycle=false){
+    const o=ctx.wear?.look()||ctx.avatar?.get()||av.userData.look;
+    TOY.setLook(av,{...o,av:1,sit:false,...(cycle?{helmet:'#f5c518',hat:null}:{})});
+    av.traverse(o=>{if(o.isMesh)o.castShadow=true});
+  }
+  function replaceScene(step){
+    ctx.clearLifeKeys?.();ctx.transferView=null;
+    api.lock(true);cut=step;ctx.cutscene=step;
+  }
+  function release(){
+    if(ctx.cutscene===cut)ctx.cutscene=null;
+    ctx.clearLifeKeys?.();av.visible=false;api.lock(false);cut=null;
+  }
+  function board(exit){
+    const cycle=drive.vehicle==='bike'||!!drive.activeModel?._rider;
+    const root=drive.vehicle==='bike'?drive.bike:drive.car;
+    const rider=drive.occupant;
+    drive.transfer(true);
+    presentActor(cycle);
+    const motion=transferMotion(ctx,root,av,{
+      exit,cycle,rider,model:drive.activeModel,start:api.P,cam:api.camera,
+      done(stand,view){
+        release();
+        drive.transfer(false);
+        if(exit){
+          handoff(ctx,view,'walk',root,drive.activeModel);api.exitDrive(stand);
+        }else{
+          api.enterDrive();
+          if(drive.camMode==='follow'){
+            handoff(ctx,view,'drive',root,drive.activeModel);
+            ctx.transferView(api.camera,0);
+          }
+        }
+      }
+    });
+    replaceScene(motion);
+    // 换演员在本帧完成，不能让车边的人消失一帧。
+    if(!exit)motion(0);
+  }
+  function scan(){
+    const cycle=drive.vehicle==='bike',root=cycle?drive.bike:drive.car;
+    const fx=projectVehicle(ctx,root,drive.activeModel||{hl:.97,hw:.39,h:1.27});
+    if(!fx)return;
+    if(api.getMode()!=='walk'||ctx.cutscene){freeScan=fx;return}
+    presentActor();
+    const cameraShot=revealShot(ctx,api,av);
+    showing=true;
+    function advance(dt){
+      const done=fx.step(dt);
+      cameraShot(fx.progress,dt);
+      if(!done)return;
+      const view={p:api.camera.position.clone(),q:api.camera.quaternion.clone(),f:api.camera.fov};
+      showing=false;release();
+      if(queued){queued=false;enter()}
+      else{handoff(ctx,view,'walk',root,drive.activeModel);api.refreshWalk()}
+    }
+    advance.cancel=()=>{fx.dispose(drive.parked);queued=showing=false};
+    replaceScene(advance);
+  }
+  function pressVehicle(id){
+    if(api.getMode()!=='walk')return false;
+    if(busy()){
+      if(showing)queued=true;
+      return true;
+    }
+    if(ctx.cutscene||ctx.taxi?.riding||ctx.vehicleEnergy?.busy())return true;
+    const c=byId(id);if(!c)return false;
+    const far=!drive.parked||current()?.id!==id||Math.abs(drive.S.y-api.P.y)>2.5||
+      Math.hypot(drive.S.x-api.P.x,drive.S.z-api.P.z)>9;
+    if(far&&ctx.trade?.stopCar(id))return true;
+    const run=()=>{
+      if(api.getMode()!=='walk'||ctx.cutscene)return;
+      ctx.sharedBike?.release();
+      if(far&&callCar()===false)return;
+      enter();
+    };
+    if(current()?.id===id&&G.cur===id&&(c.bike||drive.activeModel))run();
+    else{
+      pending=true;
+      equip(id,true).then(ok=>{pending=false;if(ok)run()}).catch(err=>{
+        pending=false;console.error('准备车辆',err);ctx.toast?.('车辆暂不可用','请重新选择车型');
+      });
+    }
+    return true;
+  }
+  function pressMode(m){
+    if(!newBoarding)return false;
+    if(busy()){
+      if(showing&&(m==='drive'||m==='bike'))queued=true;
+      return true;
+    }
+    if(ctx.cutscene)return false;
+    if(api.getMode()==='walk'&&(m==='drive'||m==='bike'))return pressVehicle(m==='bike'?'bike':G.cur==='bike'?'mint':G.cur);
+    if(m==='walk'&&api.getMode()==='drive'&&!ctx.cityRace?.active){
+      exit();return true;
+    }
+    return false;
+  }
 
   // ---------------- 车库面板（C 键 / 手机 / 底栏） ----------------
   const css = document.createElement('style');
@@ -342,6 +453,7 @@ export function makeGarage(ctx, api) {
     tr.render(sc, cam); thumbs[id] = tr.domElement.toDataURL('image/png'); return thumbs[id];
   }
   const bar = (v, mx) => `<i><b style="width:${Math.round(Math.min(1, v / mx) * 100)}%"></b></i>`;
+  const cabin=cabinViewer(model,byId,()=>tr);
   let gOpen = false, msg = '';
   async function render(center = false) {
     const previousScroll=box.querySelector('.grid')?.scrollLeft||0;
@@ -351,7 +463,7 @@ export function makeGarage(ctx, api) {
     const card = c => {
       const own = G.owned.includes(c.id), cur = (sky ? ctx.skyGarage.selected : G.cur) === c.id, st = ctx.carmodUI?.stats(c.id)||c.st;
       const btn = cur ? `<button class="b g" disabled>使用中</button>` : own ? `<button class="b" data-use="${c.id}">选用</button>` : c.price < 0 ? `<button class="b g" disabled>${c.unlock === 'main' ? '主线解锁' : '未解锁'}</button>` : `<button class="b" data-buy="${c.id}">买下</button>`;
-      return `<div class="cv ${cur ? 'cur' : ''}" data-id="${c.id}" data-plate="${plates.player(c.id)}"><img data-th="${c.id}" alt=""><div class="nm">${c.n}</div><div class="sb">${c.sub}</div><div class="sb energy-type">${energyProfile(c).type === 'electric' ? '纯电 · 充电' : '燃油 · 加油'} · ${energyProfile(c).capacity}${energyProfile(c).unit}</div><div class="plate-label">${plates.player(c.id)}</div>
+      return `<div class="cv ${cur ? 'cur' : ''}" data-id="${c.id}" data-plate="${plates.player(c.id)}"><div style="position:relative"><img data-th="${c.id}" alt="">${c.bike||c.moto||c.st?.moto?'':`<button data-inspect="${c.id}" style="position:absolute;right:3px;bottom:0;padding:4px 10px;border:1px solid #fff9;border-radius:20px;background:#213955e8;color:white;font:700 12px Microsoft YaHei;cursor:pointer">看内饰</button>`}</div><div class="nm">${c.n}</div><div class="sb">${c.sub}</div><div class="sb energy-type">${energyProfile(c).type === 'electric' ? '纯电 · 充电' : '燃油 · 加油'} · ${energyProfile(c).capacity}${energyProfile(c).unit}</div><div class="plate-label">${plates.player(c.id)}</div>
 ${c.bike ? '<div class="stat"><span>速度</span>' + bar(8.6, 40) + '</div><div class="stat"><span>灵活</span>' + bar(1.4, 1.4) + '</div>' : `<div class="stat"><span>速度</span>${bar(st.MAX, 40)}</div><div class="stat"><span>加速</span>${bar(st.ACC, 13)}</div><div class="stat"><span>操控</span>${bar(st.steer, 1.2)}</div>`}
 <div class="ft"><span class="pr">${own ? '已拥有' : c.price < 0 ? '—' : '¥' + c.price}</span>${btn}</div></div>`;
     };
@@ -363,6 +475,7 @@ ${c.bike ? '<div class="stat"><span>速度</span>' + bar(8.6, 40) + '</div><div 
   box.addEventListener('click', async e => {
     if (e.target === box) {toggle(false); return;}
     const b = e.target.closest('button'); if (!b) return;
+    if(b.dataset.inspect){cabin.open(b.dataset.inspect);return;}
     if(b.dataset.tune){ctx.carmodUI?.open(G.cur);return;}
     if(b.dataset.race){ctx.cityRace?.open();return;}
     if (b.dataset.page) {const list = box.querySelector('.grid'); list.scrollBy({left: Number(b.dataset.page) * list.clientWidth * .85, behavior: 'smooth'}); return;}
@@ -370,7 +483,7 @@ ${c.bike ? '<div class="stat"><span>速度</span>' + bar(8.6, 40) + '</div><div 
     if (b.dataset.buy) {const r = buy(b.dataset.buy), c = byId(b.dataset.buy); msg = r === 'ok' ? `买下了 ${c.n}！点「选用」开走` : r === 'money' ? `钱不够：${c.n} 要 ¥${c.price}，钱包 ¥${W.money}。开网约车、送外卖、做任务能挣钱` : ''; render();}
     if (b.dataset.use) {await use(b.dataset.use); msg = ''; toggle(false);}
   });
-  function toggle(v) {if ((v === undefined ? !gOpen : v) && ctx.vehicleEnergy?.busy()) return; gOpen = v === undefined ? !gOpen : v; box.style.display = gOpen ? 'flex' : 'none'; if (gOpen) {try {document.exitPointerLock && document.exitPointerLock();} catch (e) {} render(true);}}
+  function toggle(v) {if(busy()&&!gOpen)return; if ((v === undefined ? !gOpen : v) && ctx.vehicleEnergy?.busy()) return; gOpen = v === undefined ? !gOpen : v; if(!gOpen)cabin.close(); box.style.display = gOpen ? 'flex' : 'none'; if (gOpen) {try {document.exitPointerLock && document.exitPointerLock();} catch (e) {} render(true);}}
 
   // 选用：开车中就原地换（冒一团烟）；步行就把车叫到身边的路上
   async function use(id) {
@@ -378,21 +491,26 @@ ${c.bike ? '<div class="stat"><span>速度</span>' + bar(8.6, 40) + '</div><div 
     const mode = api.getMode();
     if (ctx.trade?.stopCar(id)) return;   // 交易行：车上有货不能换车、叫车
     if (mode === 'drive') {await equip(id); puffAll(); return;}
-    await equip(id, true);
-    callCar(); ctx.toast && ctx.toast(byId(id).n + ' 到了', '车停在旁边的路上 · 走过去按 F 上车');
+    if(!await equip(id,true))return;
+    if(callCar()===false)return;ctx.toast && ctx.toast(byId(id).n + (showing?' · 正在投影':' 到了'), '车停在旁边的路上 · 按 F 上车');
   }
   function puffAll() {const S = drive.S; let u = 0; const id = setInterval(() => {u += .06; puffStep(u, S); if (u > 1.2) {clearInterval(id); puffs.forEach(p => p.visible = false);}}, 30);}
   // 车停到人旁边最近的车道上
   function callCar() {
     if (ctx.trade?.stopCar(null)) return false;
-    const P = api.P; drive.placeOnRoad(P.x, P.z);
-    if (Math.hypot(drive.S.x - P.x, drive.S.z - P.z) > 60) drive.placeOnRoad(P.x + 1, P.z + 1);
+    if(newBoarding&&busy())return false;
+    freeScan?.dispose();freeScan=null;
+    const P = api.P; drive.placeOnRoad(P.x, P.z,P.y,newBoarding);
+    if (Math.hypot(drive.S.x - P.x, drive.S.z - P.z) > 60) drive.placeOnRoad(P.x + 1, P.z + 1,P.y,newBoarding);
     drive.park(true);
+    if(newBoarding)scan();
   }
   // ---------------- 上车 / 下车 ----------------
   function nearCar() {const P = api.P, S = drive.S; return drive.parked && Math.abs(S.y-P.y)<2.5 && Math.hypot(S.x - P.x, S.z - P.z) < 4.2;}
   function enter() {
+    if(showing){queued=true;return}
     if (busy()) return;
+    if(newBoarding){if(drive.parked&&api.getMode()==='walk'&&!ctx.cutscene)board(false);return}
     api.lock(true);
     animate('in', () => {api.lock(false); api.enterDrive();});
   }
@@ -400,20 +518,25 @@ ${c.bike ? '<div class="stat"><span>速度</span>' + bar(8.6, 40) + '</div><div 
     if (busy()) return;
     const S = drive.S; if (Math.abs(S.v) > 1.2) {ctx.toast && ctx.toast('先停车', '车速降到 0 再下车'); return;}
     const R = api.ride && api.ride.R; if (R && (R.st === 'trip' || (R.st === 'pickup' && R.boarded))) {ctx.toast && ctx.toast('车上有乘客', '先把乘客送到再下车'); return;}
-    api.lock(true); S.v = 0;
+    S.v = 0;
     parkFee(S);
+    if(newBoarding){board(true);return}
+    api.lock(true);
     animate('out', p => {api.lock(false); api.exitDrive(p);});
   }
   // 地库停车费（玩法设计 12-03，总策划拍板 A）：开车到世茂商场 / 双子塔一带（双子塔中心 180 米内）下车，收 ¥10；背包里有「停车 2 小时」券就用券抵；钱不够保安也放行
   function parkFee(S) {
-    const T = ctx.W && ctx.W.towers; if (!T || Math.hypot(S.x - T.x, S.z - T.z) > 180 || byId(G.cur).bike) return;
+    // 地编 12-23：按区域列表收（ctx.parkZones：{x, z, r, n, fee}，四座新商场由 mall_park.js 加），双子塔照旧
+    const T = ctx.W && ctx.W.towers, Z = (T ? [{x: T.x, z: T.z, r: 180, n: '世茂地库', fee: 10}] : []).concat(ctx.parkZones || []);
+    const q = Z.find(q => Math.hypot(S.x - q.x, S.z - q.z) <= q.r); if (!q || byId(G.cur).bike) return;
     const g = ctx.game, CPN = '停车 2 小时';
-    if (g && g.countItem && g.countItem(CPN) > 0 && g.useItem(CPN)) {ctx.toast && ctx.toast('世茂地库 · 用了一张停车券', `「停车 2 小时」抵掉 ¥10 停车费 · 还剩 ${g.countItem(CPN)} 张`); return;}
-    if (W && W.spend(10, '世茂地库 · 停车费')) ctx.toast && ctx.toast('世茂地库 · 停车费 ¥10', '商场大转盘转到「停车 2 小时」券可以抵');
+    if (g && g.countItem && g.countItem(CPN) > 0 && g.useItem(CPN)) {ctx.toast && ctx.toast(`${q.n} · 用了一张停车券`, `「停车 2 小时」抵掉 ¥${q.fee} 停车费 · 还剩 ${g.countItem(CPN)} 张`); return;}
+    if (W && W.spend(q.fee, `${q.n} · 停车费`)) ctx.toast && ctx.toast(`${q.n} · 停车费 ¥${q.fee}`, '商场大转盘转到「停车 2 小时」券可以抵');
     else ctx.toast && ctx.toast('停车费 ¥10 付不起', '保安挥挥手让你先停着');
   }
   // 3 键：步行时叫车 + 走过去上车；俯瞰时直接上车（老办法）
   function pressDrive() {
+    if(newBoarding)return pressMode('drive');
     const mode = api.getMode();
     if (mode === 'walk') {
       const far = !drive.parked || Math.hypot(drive.S.x - api.P.x, drive.S.z - api.P.z) > 22;
@@ -426,21 +549,26 @@ ${c.bike ? '<div class="stat"><span>速度</span>' + bar(8.6, 40) + '</div><div 
   }
   addEventListener('keydown', e => {
     if (/^(INPUT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) return;   // 玩法设计 12-06：在输入框里打字（地图搜索、改店名）别开车库
-    if (ctx.skyLifts?.busy||ctx.cityRace?.active||ctx.carmodUI?.visible) return;
+    if (ctx.taxi?.riding||ctx.taxi?.visible||ctx.skyLifts?.busy||ctx.cityRace?.active||ctx.carmodUI?.visible||ctx.sports?.match||ctx.sports?.court||ctx.parks?.game) return;
     if (e.code === 'KeyC' && !e.ctrlKey && !e.metaKey) {toggle(); return;}
     if (e.code === 'Escape' && gOpen) {toggle(false); return;}
-    if (gOpen || busy()) return;
+    if(showing && e.code==='KeyF'&&!e.repeat){queued=true;e.stopImmediatePropagation();return}
+    if (gOpen || busy() || (newBoarding&&ctx.cutscene)) return;
     if (e.code === 'KeyF') {
       const mode = api.getMode();
       if (mode === 'walk' && nearCar() && !(ctx.fTake || []).some(f => {try {return f();} catch (er) {return false;}})) {enter(); e.stopImmediatePropagation();}   // ctx.fTake：别的互动（栈桥口买票……）说这一下 F 归它，就不上车（玩法设计 12-05）
-      else if (mode === 'drive' && Math.abs(drive.S.v) < 1.2) {const R = api.ride && api.ride.R; if (!(R && (R.canF || R.hailF))) {exit(); e.stopImmediatePropagation();}}
+      else if (mode === 'drive' && Math.abs(drive.S.v) < 1.2 && !(ctx.fTake || []).some(f => {try {return f();} catch (er) {return false;}})) {/* 地编 12-23：地库口「停进地库」也用 F */const R = api.ride && api.ride.R; if (!(R && (R.canF || R.hailF))) {exit(); e.stopImmediatePropagation();}}
     }
   }, true);
   // 提示：走到自己车旁边
   let sirenT = 0;
   (ctx.onFrame = ctx.onFrame || []).push(dt => {
+    if(newBoarding&&cut&&ctx.cutscene!==cut){
+      cut.cancel?.();drive.transfer(false);release();
+    }
+    if(freeScan&&freeScan.step(dt))freeScan=null;
     const mode = api.getMode(), show = mode === 'walk' && !busy() && nearCar();
-    vp.style.display = show ? 'flex' : 'none'; if (show) vp.querySelector('span').textContent = '上车 · ' + byId(G.cur).n;
+    vp.style.display = show ? 'flex' : 'none'; if (show) vp.querySelector('span').textContent = '上车 · ' + current().n;
     const m = cache[G.cur]; if (m && m.siren && (drive.S.on || drive.parked)) {sirenT += dt; const a = Math.floor(sirenT * 4) % 2; m.siren[0].emissiveIntensity = a ? 2.5 : 0; m.siren[1].emissiveIntensity = a ? 0 : 2.5;}
   });
   equip(G.cur, true);
@@ -469,5 +597,5 @@ ${c.bike ? '<div class="stat"><span>速度</span>' + bar(8.6, 40) + '</div><div 
     Object.assign(S,{pitch:0,roll:0,vy:0,steer:0,v:0});
     api.enterDrive();
   }
-  return {refresh:()=>{if(gOpen)render()},hasPassenger, arriveByLift, departByLift, CAT, G, byId, equip, buy, unlock, toggle, use, callCar, enter, exit, pressDrive, busy, model, get open() {return gOpen;}};
+  return {refresh:()=>{if(gOpen)render()},hasPassenger, parkFee, arriveByLift, departByLift, CAT, G, byId, equip, buy, unlock, toggle, use, callCar, enter, exit, pressDrive, pressMode, busy, model, get open() {return gOpen;}};
 }

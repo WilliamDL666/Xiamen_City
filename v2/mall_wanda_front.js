@@ -71,6 +71,18 @@ const post = (FR, u, v, tall = 4.1) => {FR.at(u, v, k => {k.shade(0, .01, 0, .5,
   FR.block(u, v, .6, .6, 3); for (const s of [-1, 1]) FR.lan(u + s * .74, v, tall - .16, 1.05); FR.glow(u, v, 6.2, .9);};
 
 export function wandaFront(ctx) {
+  const open = !/[?&]oldmalls4\b/.test(location.search);
+  if (open) {
+    let done = false, wait = 0;
+    ctx.onFrame.push(dt => {
+      if (done || (wait -= dt) > 0) return;
+      wait = .7;
+      const lod = ctx.scene.getObjectByName('tripo:wanda');
+      if (!lod) return;
+      done = true;
+      import('./mall_wanda_mount.js?v=1012').then(m=>m.mountWanda(ctx,lod)).then(q=>{ctx.wanda=q}).catch(e=>console.error('万达室内',e));
+    });
+  }
   const N0 = [-54.6, -124.9], N1 = [43.6, -119.6], W0 = [75.4, -72.6], W1 = [53.4, 92.0], out = {};
   // ---- 北广场 ----：门口直路 u -6～6 留空；v 1.7～10.7 是贴楼消防车道；右手 u < -21 是城里那栋 136 米塔楼
   {const FR = out.north = makeFront(ctx, {id: 'wanda', ...wall(N0, N1, 49), center: [6, 20]}), ST = [25, 23.5], R = 5.2;
@@ -91,7 +103,7 @@ export function wandaFront(ctx) {
     // 橱窗：北面八间（外壳按 31 米、31.3 米各分四间）
     const G2 = FR.GOODS; G2.game = (k, w) => {for (let i = 0; i < 4; i++) {const x = (i - 1.5) * w * .23, c = [RED, '#2f7fa8', OR, GREEN][i]; k.shade(x, .012, 0, .75, .6, .3); k.box(c, x, .42, 0, 1.12, .84, .9, .06); k.box(GOLD, x, .86, 0, 1.16, .05, .94, .04); k.box('#bfe6ef', x, 1.3, .42, 1.06, .84, .02, .01); for (const s of [-1, 1]) for (const q of [-1, 1]) k.box(CREAM, x + s * .53, 1.3, q * .42, .06, .86, .06, .01); k.box(c, x, 1.88, 0, 1.12, .3, .9, .05); k.box(YE, x, 1.88, -.46, .86, .16, .03, .02, 0, .5); k.box(INK, x, .46, -.46, .42, .3, .03, .01); k.ball(RED, x + .32, .96, -.46, .05, .05, .05, 8); for (let q = 0; q < 3; q++) plush(k, x + (q - 1) * .3, .88, .1 - .24 * (q % 2), .62, [YE, '#f7a7b8', '#8fd0cf', CREAM][(q + i) % 4], PI); k.line(GOLD, [[x, 1.72, -.05], [x, 1.55, -.05]], .02, 4); for (let q = 0; q < 3; q++) k.line(GOLD, [[x, 1.55, -.05], [x + .09 * cos(q * 2.1), 1.48, -.05 + .09 * sin(q * 2.1)], [x + .05 * cos(q * 2.1), 1.42, -.05 + .05 * sin(q * 2.1)]], .012, 3);}};
     G2.bag = (k, w) => {for (let i = 0; i < 6; i++) {const x = (i - 2.5) * w * .155, h = [.4, .75, 1.05, .55, .9, .4][i]; FR.stand(k, x, i % 2 ? .12 : -.14, .62, h, [RED, CREAM, OR, GREEN][i % 4]); if (i % 3 === 1) for (const s of [-1, 1]) {k.ball([RED, '#2f7fa8'][i % 2], x + s * .1, h + .1, i % 2 ? .1 : -.16, .07, .07, .16, 8); k.box(CREAM, x + s * .1, h + .055, i % 2 ? .1 : -.16, .15, .035, .33, .02);} else saleBag(k, x, h + .04, i % 2 ? .12 : -.14, [YE, RED, '#2f7fa8', '#c9536c'][i % 4], 1.35, PI, '');}};
-    const bays = []; ['game', 'wear', 'cake', 'jewel'].forEach((c, i) => bays.push([49 - (i + .5) * 7.75, 6.6, c])); ['drink', 'bag', 'market', 'book'].forEach((c, i) => bays.push([49 - 67 - (i + .5) * 7.836, 6.6, c])); FR.windows(bays, 1.56, 3.75, .36); for (const [u] of bays) FR.glow(u, 3.4, 5.6, .9);   // 橱窗的光落在门前地上
+    const bays = []; ['game', 'wear', 'cake', 'jewel'].forEach((c, i) => bays.push([49 - (i + .5) * 7.75, 6.6, c])); ['drink', 'bag', 'market', 'book'].forEach((c, i) => bays.push([49 - 67 - (i + .5) * 7.836, 6.6, c])); FR.windows(open ? bays.filter((_,i)=>i<2 || i>=6) : bays, 1.56, 3.75, .36); for (const [u] of bays) FR.glow(u, 3.4, 5.6, .9);   // 橱窗的光落在门前地上
     FR.finish();}
   // ---- 西门 ----
   {const FR = out.west = makeFront(ctx, {id: 'wanda', ...wall(W0, W1, 22), center: [0, 9], see: 260});

@@ -1,9 +1,11 @@
-import {lounges,wings} from './airport_wings.js?v=994';
-import {departures,deck,boardY as H,returnRamp} from './airport_departures.js?v=994';
+import {terminalShop,terminalCounters} from './finish_transit.js?v=1012';
+import {crafted} from './finish_carve.js?v=1012';
+import {lounges,wings} from './airport_wings.js?v=1012';
+import {departures,deck,boardY as H,returnRamp} from './airport_departures.js?v=1012';
 // 高崎机场。二楼值机、安检、候机并登机，回程从机位旁的到达梯下一层取行李。
 // T3 西指廊参考 2024 新候机区的老机身展陈和古厝，T4 用海洋蓝与波浪顶。
 // https://www.investxiamen.org.cn/detail/9856.html  https://xiamenairport.com.cn/lkzn/hjldt.aspx
-import {fitout} from './arcade_kit.js?v=994';
+import {fitout} from './arcade_kit.js?v=1012';
 
 const ink='#192f4a',blue='#1e6099',sea='#157d8b',ivory='#fcf5e8',brass='#efb853',silver='#a0b5c4',
   steel='#557488',light='#fff1c2',wood='#b67b52',brick='#a7513c',night='#183244',glass='#92ccdc',
@@ -91,6 +93,12 @@ export function buildGaoqi(ctx,A,{AR,y0,GATES,FK}){
     const blk=(x,z,w,l,y=0,h=2)=>walls.push([x-w/2-.23,x+w/2+.23,z-l/2-.23,z+l/2+.23,y-.6,y+h]);
     const service=(key,x,z,h,action,detail='',radius=1.9,extra={})=>{
       const s={key,hub:id,...pos(x,z,h),action,detail,radius,...extra};points.push(s);return s;
+    };
+    // 两侧圆凳各自登记，柜台、上层候机桌和指廊餐桌使用同一个航站区坐标系。
+    const diningSeat=(r,n,h,a,level,top,reach,side,prepare)=>{
+      const point=pos(r,n,h);
+      const seat={x:point.x,z:point.z,y:point.y+.065+level,a:root.rotation.y+a,top:top-level,reach,side,prepare};
+      service('dining',r,n,h,'候机餐桌 · 入座点餐','厦门小吃和咖啡茶饮',1.94,{seat})
     };
     d.shuttle=service('shuttle',c+18,345.6,0,'免费摆渡车 → '+(west?'T4':'T3'),'换乘另一座航站楼',2.9);
     const person=(x,z,h=0,a=0,seated=false)=>{
@@ -181,7 +189,7 @@ export function buildGaoqi(ctx,A,{AR,y0,GATES,FK}){
     // 补出值机楼后至机坪的完整进深。两侧长窗、肋拱、导视与朝向机坪的候机廊。
     const length=302-airside,zc=302-length/2;
     b(mid,-.206,zc,span,.206,length,'#e5e1d7');
-    lounges({T,d,q,clear,person,bag,shop,service,blk,plaque,tree,soffit});
+    lounges({T,d,q,clear,person,bag,shop,service,blk,plaque,tree,soffit,diningSeat});
     departures({T,d,q,clear,person,bag,shop,service,blk,plaque,tree,soffit,standAt,pos});
     clear.flush();const glazing=clear.root.children[0].material;
     glazing.opacity=.125;glazing.transparent=true;glazing.depthWrite=false;glazing.forceSinglePass=true;
@@ -428,6 +436,7 @@ export function buildGaoqi(ctx,A,{AR,y0,GATES,FK}){
     }
     // 候机廊、出发层商旅服务，复用游戏里商店的实物道具、用餐和钱包。
     function shop(x,z,h,title,kind,face=1,k=q){
+      terminalShop(k.root,x,h,z,kind,face);
       const col=kind==='scm'?brick:kind==='tea'?sea:'#7e5034',a=face>0?0:PI;
       b(x,h,z,9.63,4.32,.3,col);blk(x,z,9.66,.33,h,4);
       plaque(x,h+3.04,z+face*2.34,9.88,1.06,title,kind==='scm'?'MINNAN  KITCHEN':kind==='tea'?'TEA   /   COFFEE':'XIAMEN   GIFTS',a,col);
@@ -453,6 +462,7 @@ export function buildGaoqi(ctx,A,{AR,y0,GATES,FK}){
       b(x,h,z+face*2,8.44,1.03,1.06,wood);b(x,h+1.03,z+face*2,8.52,.08,1.15,ivory);blk(x,z+face*2,8.54,1.09,h);
       for(let j=0;j<6;j++){
         const u=x-3.35+j*1.23;
+        if(crafted&&kind!=='gift')continue;
         if(kind==='scm')k.noodles(u,h+1.11,z+face*2);
         else if(kind==='tea')j%2?k.tea(u,h+1.11,z+face*2,j):k.latte(u,h+1.11,z+face*2);
         else b(u,h+1.125,z+face*2,.67,.51,.53,[sea,ivory,brass][j%3]);
@@ -472,7 +482,11 @@ export function buildGaoqi(ctx,A,{AR,y0,GATES,FK}){
         shop(x,319.45,H,title,key);
         for(const z of [328,334])for(const u of [x-2.1,x+2.1]){
           t(u,H,z,.11,.78,steel);t(u,H+.78,z,.83,.085,wood,12);
-          q.latte(u,H+.865,z);for(const side of [-1,1])t(u+side*1.06,H,z,.33,.46,tint,8);
+          const prepare=q.setting(()=>q.latte(u,H+.865,z));
+          for(const side of [-1,1]){
+            t(u+side*1.06,H,z,.33,.46,tint,8);
+            diningSeat(u+side*1.06,z,H,-side*PI/2,.46,.883,.596,side,prepare)
+          }
           blk(u,z,1.49,1.49,H);
         }
         tree(x-5,335,H,1.42);
@@ -542,7 +556,7 @@ export function buildGaoqi(ctx,A,{AR,y0,GATES,FK}){
         }
       });
     }
-    q.flush();q.root.userData.noFarCull=true;
+    q.flush();terminalCounters(q.root,d,H);q.root.userData.noFarCull=true;
     // 航拍或从另一座楼眺望时用外轮廓，避免同时绘制两座候机楼的内装。
     const far=fitout(T,ctx.scene,id+' · 远景幕墙');
     far.root.position.copy(root.position);far.root.rotation.copy(root.rotation);

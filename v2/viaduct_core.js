@@ -14,7 +14,7 @@
 //   ⑤ 标线一个函数画：落在主线（锁成同高时的「主」那条）路面里的不画；外面接着别的桥面的那条边线画成虚线
 //   ⑥ 碰撞（能开的面、护栏）用同一套桥面带
 // 这个文件不用 three.js，只出数据（顶点数组、护栏线、碰撞段），v2/viaduct.js 负责建网格；tools/v2/via_node.mjs 能在 node 里直接跑这一段调参
-import {rampProfiles} from './ramp_profiles.js?v=994';
+import {rampProfiles} from './ramp_profiles.js?v=1012';
 
 // 地面车行道边线离边界半米。桥上还要给防撞墙留半米，单车道匝道另有应急带。
 // 在生成桥面、外轮廓和碰撞之前统一渐变截面。桥与桥的公共节点、BRT 和步行桥不动。

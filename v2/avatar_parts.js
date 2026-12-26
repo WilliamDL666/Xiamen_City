@@ -1,5 +1,5 @@
-import {signature} from './island_cast.js?v=994';
-import {collection} from './tailor.js?v=994';
+import {signature} from './island_cast.js?v=1012';
+import {collection} from './tailor.js?v=1012';
 // ---------- 玩家自己的小人：捏脸 + 换装的部件目录和拼装（单机一期「捏脸换装」） ----------
 // 和 toy.js 的 Q 版小人同一套尺寸和做法（大头半径 0.3、短身子、圆角体块；小部件用 1 段圆角 RBp），朝 +z。
 // toy.js 的 chibi(look) 碰到 look.av 就转到这里的 build(look)：骑手（wear.js 套到电动车 / 摩托上）、上下车动画的小人、海上项目、运动场里的你，都会是捏好的这一个。
@@ -8,11 +8,11 @@ import {collection} from './tailor.js?v=994';
 //   捏脸  face 脸型 / eyes 眼睛 / brows 眉毛 / mouth 嘴 / blush 腮红 / freckles 雀斑 / hairStyle 发型 / hairColor 发色 / skin 肤色 / k 身高 / w 胖瘦
 //   换装  top / bottom / shoe / hat / glasses / bag / acc 七个部位，各自配 xxxColor
 // 对外：FACE、HAIR_COLORS10、SKINS6、WEAR、AV_DEFAULT、normLook(look)、randomLook()、makeAvatarParts(THREE).build(look)、makeStage(THREE, opts)、countTris(obj)
-import {bindFigure, oldAvatar} from './avatar_rig.js?v=994';
+import {bindFigure, oldAvatar} from './avatar_rig.js?v=1012';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 // ---------------- 目录 ----------------
-import {faceNames} from './figure_profiles.js?v=994';
+import {faceNames} from './figure_profiles.js?v=1012';
 export const FACE = {
   face: faceNames,
   eyes: {dot: '豆豆眼', big: '大眼睛', round: '圆眼睛', smile: '笑眼', sleepy: '眯眯眼', lash: '睫毛眼', cat: '上挑眼', droop: '下垂眼'},
@@ -56,7 +56,7 @@ Object.assign(WEAR.bottom,{cargo:{n:'工装裤',c:['#617561','#887151','#3c4b63'
 export const SLOT_COLOR = {top: 'topColor', bottom: 'bottomColor', shoe: 'shoeColor', hat: 'hatColor', glasses: 'glassesColor', bag: 'bagColor', acc: 'accColor'};
 // 默认形象：和原来开局的橙色 T 恤小人一样
 export const AV_DEFAULT = {av: 1, face: 'round', eyes: 'dot', brows: 'short', mouth: 'smile', blush: true, freckles: false, hairStyle: 'short', hairColor: '#3a2a20', skin: '#f6d2b8', k: 1, w: 1,
-  jewel:null,stubble:false,lining:null,top: 'tee', topColor: '#ff8a5c', bottom: 'pants', bottomColor: '#3a5a9a', shoe: 'sneaker', shoeColor: '#f4f4f2', hat: null, hatColor: null, glasses: null, glassesColor: null, bag: null, bagColor: null, acc: null, accColor: null};
+  jaw:0,chin:0,eyeGap:0,eyeSize:0,eyeTilt:0,browY:0,smile:0,iris:null,watch:false,chain:false,phones:false,jewel:null,stubble:false,lining:null,top: 'tee', topColor: '#ff8a5c', bottom: 'pants', bottomColor: '#3a5a9a', shoe: 'sneaker', shoeColor: '#f4f4f2', hat: null, hatColor: null, glasses: null, glassesColor: null, bag: null, bagColor: null, acc: null, accColor: null};
 const KEYS = Object.keys(AV_DEFAULT);
 // 补齐字段、认老存档（xm.look 的 hairStyle: 'cap'、'none'、hair / shirt 这些老名字）
 export function normLook(o) {
@@ -67,6 +67,8 @@ export function normLook(o) {
   for (const s of ['hat', 'glasses', 'bag', 'acc']) if (o[s] === 'none' || o[s] === false) o[s] = null;
   if (o.glasses === true) o.glasses = 'gold';
   o.k = Math.max(.9, Math.min(1.1, +o.k || 1)); o.w = Math.max(.88, Math.min(1.15, +o.w || 1));
+  for (const key of ['jaw','chin','eyeGap','eyeSize','eyeTilt','browY','smile'])o[key]=Math.max(-1,Math.min(1,Number(o[key])||0));
+  if(!/^#[a-f0-9]{6}$/i.test(o.iris))o.iris=null;
   o.av = 1; const r = {}; for (const k of KEYS) r[k] = o[k];
   return r;
 }
@@ -119,7 +121,7 @@ export function makeAvatarParts(THREE) {
     const sit = !!o.sit, top = o.top || 'tee', bot = o.bottom || 'pants', shoe = o.shoe || 'sneaker';
     const hatK = o.helmet ? null : o.hat || null, hatC = o.hatColor || (WEAR.hat[hatK] && WEAR.hat[hatK].c ? WEAR.hat[hatK].c[0] : hatK === 'swimcap' ? '#f2f2ee' : '#2b3a55');
     const covered = !!o.helmet || ['cap', 'bucket', 'straw', 'beanie', 'beret', 'swimcap','hardhat'].includes(hatK);   // 罩住头顶的帽子：刘海、丸子、刺刺收起来
-    const accK = o.acc || null, accM = M(o.accColor || (WEAR.acc[accK] && WEAR.acc[accK].c ? WEAR.acc[accK].c[0] : '#c9a24a'), {roughness: .45});
+    const accK = !oldAvatar&&['headphones','watch','necklace'].includes(o.acc)?null:o.acc||null, accM = M(o.accColor || (WEAR.acc[accK] && WEAR.acc[accK].c ? WEAR.acc[accK].c[0] : '#c9a24a'), {roughness: .45});
     const bagK = o.bag || null, bagM = M(o.bagColor || (WEAR.bag[bagK] && WEAR.bag[bagK].c ? WEAR.bag[bagK].c[0] : '#3a4a6a'), {roughness: .75});
 
     // ---- 腿 + 鞋（每条腿一组，原点在胯；走路时整组绕胯摆） ----
@@ -190,6 +192,7 @@ export function makeAvatarParts(THREE) {
     }
 
     // ---- 包（背在身上的） ----
+    const packStart=g.children.length;
     if (bagK === 'backpack') {put(g, RBp(.36, .38, .16, .06), bagM, 0, .82, -.23); put(g, RBp(.26, .12, .06, .03), bagM, 0, .7, -.32); for (const sd of [-1, 1]) put(g, RBp(.05, .4, .03, .015), bagM, sd * .12, .83, .155);}
     else if (bagK === 'tote') {put(g, RBp(.06, .3, .26, .02), bagM, -.3, .5, .02); put(g, RBp(.02, .5, .03, .01), bagM, -.22, .85, .05, 0, 0, -.35);}
     else if (bagK === 'crossbody') {put(g, RBp(.035, .515, .02, .01), bagM, -.014, .82, .182, 0, 0, -.765); put(g, RBp(.17, .13, .06, .03), bagM, -.24, .56, .11); put(g, RBp(.17, .05, .065, .02), M(shade(o.bagColor || '#9a6a4a', .8)), -.24, .61, .112);}
@@ -197,6 +200,7 @@ export function makeAvatarParts(THREE) {
     else if (bagK === 'waist') {put(g, To(.25, .014, 4, 20), bagM, 0, .6, 0, PI / 2, 0, 0).scale.set(1, .66, 1); put(g, RBp(.2, .1, .07, .035), bagM, 0, .6, .17);}
     else if (bagK === 'drawstring') {put(g, RBp(.32, .36, .05, .02), bagM, 0, .82, -.18); for (const sd of [-1, 1]) put(g, Cy(.008, .008, .42, 4), dark, sd * .12, .82, .155);}
 
+    if(bagK==='backpack')parts.pack=g.children.slice(packStart);
     // ---- 配饰（脖子上的） ----
     if (accK === 'scarf') {put(g, To(.15, .055, 8, 16), accM, 0, 1.03, 0, PI / 2, 0, 0).scale.set(1, .85, 1); put(g, RBp(.09, .22, .04, .02), accM, .08, .88, .16, 0, 0, .1);}
     else if (accK === 'necklace') {put(g, To(.14, .009, 4, 18), accM, 0, .99, .03, 1.2, 0, 0); put(g, S(.025, 8, 6), accM, 0, .925, .158);}

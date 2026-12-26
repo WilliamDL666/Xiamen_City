@@ -1,4 +1,4 @@
-import {figureMaterial} from './street_twin.js?v=994';
+import {figureMaterial} from './street_twin.js?v=1012';
 // ---------- 玩家自己的小人 + 步行第三人称镜头（单机一期：捏脸换装、第三人称） ----------
 // · 小人用 toy.js 的 Q 版小人（look.av → avatar_parts.js 拼），走、跑、跳、站各有简单动作，和街上行人一个风格
 // · 外观存档 xm.avatar（avatar_parts.js 的 look）；名字存 xm.profile.name；镜头存 xm.walkCam = {mode: 'third' | 'first', dist}
@@ -10,9 +10,9 @@ import {figureMaterial} from './street_twin.js?v=994';
 // 对外 ctx.avatar = {get(), set(look), mesh, snapshot(opts), profile(), setName(n), third(), setThird(on), hint(), tris(), walkCam(P, dt)}
 //   snapshot({w = 300, h = 380, bg = '#d6ebf7', frame = 'bust', look, type}) → 正脸半身照 dataURL（身份证用；frame: 'bust' 半身 / 'face' 脸 / 'full' 全身；bg: null 透明底）
 //   ctx.openCharCreate({first}) 打开捏脸换装界面（charcreate.js）；保存后发 ctx.emit('avatar', look)，改名发 ctx.emit('profile', profile)
-import {makeToy} from './toy.js?v=994';
-import {makeActorMoves} from './actor_moves.js?v=994';
-import {AV_DEFAULT, normLook, makeStage, countTris} from './avatar_parts.js?v=994';
+import {makeToy} from './toy.js?v=1012';
+import {makeActorMoves} from './actor_moves.js?v=1012';
+import {AV_DEFAULT, normLook, makeStage, countTris} from './avatar_parts.js?v=1012';
 
 export function makeAvatar(ctx) {
   const {THREE, scene, camera, renderer} = ctx, TOY = makeToy(THREE), PI = Math.PI;
@@ -103,14 +103,14 @@ export function makeAvatar(ctx) {
   // ---------------- 什么时候不用第三人称 ----------------
   // 坐着、菜单、小游戏、开船、坐飞机、运动、上下车动画、捏脸界面：这些地方原来的镜头由各自模块摆好，第三人称让开
   function busy() {
-    if (ctx.cutscene || ctx._cable?.ride) return true;
+    if (ctx.cutscene || ctx._cable?.ride || ctx.photo?.handheld) return true;
     const ph = st(ctx.penthouse), mm = st(ctx.mallMore), tw = st(ctx.towerA), cr = st(ctx.cruiseTerm);
     if (ph && ph.st) return true;
     if (mm && (mm.sit || mm.menu || mm.game || (mm.film !== null && mm.film !== undefined))) return true;
     if ((tw && (tw.sit || tw.menu || tw.fx)) || (cr && (cr.sit || cr.fx))) return true;
     if (bz(ctx.myboat) || bz(ctx.sea) || bz(ctx.flight) || bz(ctx.sport)) return true;
     const b = document.body.classList; if (b.contains('xscene') || b.contains('xsea') || b.contains('xwear')) return true;
-    if (window.xmUI && xmUI.held && xmUI.held()) return true;
+    if (window.xmUI && (xmUI.heldExcept?.('taxi') ?? xmUI.held?.())) return true;
     if (document.getElementById('xcc')) return true;
     return false;
   }
@@ -143,7 +143,7 @@ export function makeAvatar(ctx) {
     if (v > .3 && v < 25) faceT = Math.atan2(dx, dz);
     face = lerpA(face, faceT, Math.min(1, dt * 12));
     holder.position.set(P.x, P.y, P.z); holder.rotation.y = face;
-    const water=ctx.seaSwim;
+    const water=ctx.hotelSwim?.active?ctx.hotelSwim:ctx.seaSwim;
     const inWater=!!water?.active;
     if(inWater!==swimming||(inWater&&body===baseBody)){
       // 临时换运动上衣、泳镜和泳裤，上岸恢复原装扮，不写人物存档。
@@ -156,6 +156,29 @@ export function makeAvatar(ctx) {
     if(inWater&&water.pose(body,holder,P))return;
     const U = body.userData, L = U.legs, A = U.arms; if (!L || !A) return;
     if (ctx.sharedBike?.active) {ctx.sharedBike.pose(body, holder, P); return;}
+    const watch=ctx.jiannanHall?.seated;
+    if(watch&&U.pose&&U.rig){
+      // 坐垫面高 45 厘米，视线仍能独立转向舞台两侧。
+      const r=U.rig,look=P.yaw-watch.yaw;
+      moves.stop();spd=0;idleT+=dt;
+      if(soleShadow)soleShadow.visible=false;
+      holder.rotation.y=face=faceT=watch.yaw;
+      U.pose('sit',idleT);
+      r.head.rotation.y=THREE.MathUtils.clamp(Math.atan2(Math.sin(look),Math.cos(look)),-.86,.86)*.71;
+      r.head.rotation.x=-.063-Math.min(.2,Math.max(-.184,P.pitch*.55))+.011*Math.sin(idleT*1.47);
+      r.spine.rotation.x=-.042+.016*Math.sin(idleT*1.794);
+      const dip=THREE.MathUtils.clamp((.524-.106)/body.scale.y-.309,.039,.203);
+      const angle=Math.acos(dip/.321);
+      body.position.y=.524-body.scale.y*r.hips.position.y;
+      for(let i=0;i<2;i++){
+        r.legs[i].rotation.x=-angle;
+        r.knees[i].rotation.x=angle-.056;
+        r.feet[i].rotation.x=.056;
+        r.arms[i].rotation.x=-.24;
+        r.elbows[i].rotation.x=-1.108;
+      }
+      return;
+    }
     const run = spd > 4, moving = spd > .25, amp = moving ? Math.min(1, spd / 2.2) * (run ? .95 : .62) : 0;
     const gait=groundWalk&&U.rig?(run?.381:.194):0;
     if(moving)ph+=dt*(gait?v/(gait*body.scale.z):(run?13:8.5));
@@ -213,7 +236,8 @@ export function makeAvatar(ctx) {
     const X = dx * cf - dz * sf, Y = -(dx * sf + dz * cf); if (X < -140 || X > 140 || Math.abs(Y) > 22) return false;
     try {return !S.heights(X, Y).some(h => h > P.y + 1.9 && h < P.y + 12);} catch (e) {return false;}
   }
-  const mode = () => inside ? (inMode || 'first') : WC.mode;
+  const mode = () => inside ? (inMode || (ctx.hotelSwim?.active?'third':'first')) : WC.mode;
+  let wasPool=false;
   function checkInside(P, dt) {
     if ((inT += dt) < .3) return; inT = 0;
     const now = isInside(P); if (now === inside) return;
@@ -251,15 +275,19 @@ export function makeAvatar(ctx) {
   function walkCam(P, dt) {
     const walking = !ctx.getMode || ctx.getMode() === 'walk';
     if (walking) checkInside(P, dt);
+    const watch=walking&&ctx.jiannanHall?.seated;
+    if(watch&&mode()==='first'&&!ctx.cutscene)camera.position.y=P.y+1.39;
+    const pool=ctx.hotelSwim?.active;
+    if(!!pool!==wasPool){wasPool=!!pool;tInit=false;drawBtn()}
     if ((mode() !== 'third' && !moves.active()) || busy() || !walking) {used = false; tInit = false; lastX = null; glow.intensity = 0; return;}
     animate(P, dt);
     const ind = st(ctx.indoor), indoor = inside || !!(ind && ind.on);
-    const ocean=ctx.seaSwim?.active&&ctx.seaSwim.state;
-    const k = cur.k || 1, ty = P.y + (ocean?1.23:(indoor ? 1.12 : 1.25) * k);   // 屋里镜头低一点
+    const ocean=pool?ctx.hotelSwim.state:ctx.seaSwim?.active&&ctx.seaSwim.state;
+    const k = cur.k || 1, ty = P.y + (watch?1.488:ocean?1.23:(indoor ? 1.12 : 1.25) * k);   // 屋里镜头低一点
     if (!tInit || Math.hypot(P.x - tgt.x, P.z - tgt.z) > 6 || Math.abs(ty - tgt.y) > 3) {tgt.set(P.x, ty, P.z); tInit = true; curD = WC.dist;}
     else {const a = 1 - Math.exp(-dt * 18), b = 1 - Math.exp(-dt * 9); tgt.x += (P.x - tgt.x) * a; tgt.z += (P.z - tgt.z) * a; tgt.y += (ty - tgt.y) * b;}
-    const want = indoor ? 1.8 : ocean ? Math.min(WC.dist,3.14) : WC.dist;
-    const pit = ocean ? Math.max(-.89,Math.min(ocean.depth>.8?.48:-.13,P.pitch-.19)) : Math.max(-1.1, Math.min(.85, P.pitch)) - (indoor ? .1 : .2);
+    const want = watch ? 1.642 : pool ? Math.min(3.32,Math.max(2.64,WC.dist)) : indoor ? 1.8 : ocean ? Math.min(WC.dist,3.14) : WC.dist;
+    const pit = watch ? Math.max(-.58,Math.min(.126,P.pitch-.173)) : pool ? Math.max(-.85,Math.min(-.17,P.pitch-.324)) : ocean ? Math.max(-.89,Math.min(ocean.depth>.8?.48:-.13,P.pitch-.19)) : Math.max(-1.1, Math.min(.85, P.pitch)) - (indoor ? .1 : .2);
     f.set(Math.sin(P.yaw) * Math.cos(pit), Math.sin(pit), Math.cos(P.yaw) * Math.cos(pit));
     let hit = want;
     for (let s = .35; s <= want + .001; s += .2) {
@@ -283,6 +311,7 @@ export function makeAvatar(ctx) {
     camera.position.set(tgt.x - f.x * curD, tgt.y - f.y * curD, tgt.z - f.z * curD);
     if(ocean)camera.position.y=Math.max(camera.position.y,ctx.ground(camera.position.x,camera.position.z)+.34);
     camera.rotation.set(pit, P.yaw + PI, 0, 'YXZ');
+    ctx.transferView?.(camera,dt);
     camSet.copy(camera.position); used = true; tickAt = tickN;
   }
   // 画之前决定小人显不显示：这一帧走了第三人称、镜头没被别的模块接管（拍照、过场）、镜头没贴脸
@@ -338,7 +367,7 @@ export function makeAvatar(ctx) {
   }
 
   // ---------------- 捏脸界面入口 ----------------
-  ctx.openCharCreate = (opts = {}) => import('./charcreate.js?v=994').then(m => m.openCharCreate(ctx, opts)).catch(e => console.error('捏脸界面', e));
+  ctx.openCharCreate = (opts = {}) => import('./charcreate.js?v=1012').then(m => m.openCharCreate(ctx, opts)).catch(e => console.error('捏脸界面', e));
   const titleGone = () => !document.getElementById('load') && !document.getElementById('xtitle');
   {const iv = setInterval(() => {
     if (!titleGone()) return; clearInterval(iv);
@@ -347,6 +376,7 @@ export function makeAvatar(ctx) {
   }, 400);}
 
   return ctx.avatar = {
+    passenger:()=>buildBody(), releasePassenger:disposeBody,
     poseForMirror, wave, moves, get: () => Object.assign({}, LOOK), set, mesh: holder, snapshot, profile, setName, walkCam, busy,
     third: () => mode() === 'third', setThird, toggle, inside: () => inside, glow, hint: () => !!rd('xm.avatarHint'), tris: () => body ? countTris(body) : 0, isNew,
   };

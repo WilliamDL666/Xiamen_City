@@ -1,7 +1,7 @@
 // 南普陀 · 桃红墙、青绿瓦、燕尾脊与两进回廊。局部坐标 x 为殿堂右手，-z 指向五老峰。
-import {nanHalls} from './nan_halls.js?v=994';
-import {fitout} from './arcade_kit.js?v=994';
-import {kitchen} from './retail_food.js?v=994';
+import {nanHalls} from './nan_halls.js?v=1012';
+import {fitout} from './arcade_kit.js?v=1012';
+import {kitchen} from './retail_food.js?v=1012';
 
 const {sin,cos,PI,abs,max,min}=Math;
 const clamp=x=>max(0,min(1,x));

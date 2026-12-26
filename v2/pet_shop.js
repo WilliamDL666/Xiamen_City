@@ -4,8 +4,10 @@
 // 玩法：走到笼子前按 F → 看品种、价钱、这只的性格 → 1 买下（送到你的家：pets.pickHome，一套家最多 3 只）；买走以后这格空着，第二天补货。
 //   收银台按 F：1 猫粮三斤装 ¥88（10 顿）、2 羽毛逗猫棒 ¥32（跟「网购」同一样东西，进背包）。
 // 碰撞：四面墙（门洞空着）进 ctx.blockers；地板进 ctx.surfaces。传送点 ctx.spots「猫三狗四宠物店」。
-import {makeCat} from './cat.js?v=994';
-import {CAT_BREEDS, DOG_BREEDS, BREED, dressCat, rollTraits, traitTags, dogUrl, breedImg, itemImg} from './pet_breeds.js?v=994';
+import {crafted} from './finish_carve.js?v=1012';
+import {petFittings} from './finish_bazaar.js?v=1012';
+import {makeCat} from './cat.js?v=1012';
+import {CAT_BREEDS, DOG_BREEDS, BREED, dressCat, rollTraits, traitTags, dogUrl, breedImg, itemImg} from './pet_breeds.js?v=1012';
 
 const ROAD = [[2469, -3122], [2523, -3061], [2649, -2963], [2819, -2801]];   // 东坪山路（world.json 那条线）
 const AT = [2586, -2998];   // 店门口中点（北侧草地，离人行道 4 米多）
@@ -97,7 +99,7 @@ export function makePetShop(ctx) {
   // 左墙货架：猫粮袋、罐头
   for (let k = 0; k < 3; k++) {const z0 = -4.9 + k * 1.3; box(-W / 2 + .2, -W / 2 + .26, 0, 2.0, z0, z0 + 1.2, '#d9b88c'); box(-W / 2 + .2, -W / 2 + .64, 0, 2.0, z0 - .03, z0, '#d9b88c'); box(-W / 2 + .2, -W / 2 + .64, 0, 2.0, z0 + 1.2, z0 + 1.23, '#d9b88c');
     for (let s = 0; s < 4; s++) {const yy = .1 + s * .48; box(-W / 2 + .2, -W / 2 + .62, yy, yy + .03, z0, z0 + 1.2, '#cdb595');
-      for (let n = 0; n < 4; n++) box(-W / 2 + .26, -W / 2 + .56, yy + .03, yy + .36 - (n % 2) * .08, z0 + .05 + n * .29, z0 + .28 + n * .29, ['#f08a3c', '#6aa7d8', '#8cc06a', '#e8c04a', '#e48f9a'][(k + s + n) % 5]);}}
+      if(!crafted)for (let n = 0; n < 4; n++) box(-W / 2 + .26, -W / 2 + .56, yy + .03, yy + .36 - (n % 2) * .08, z0 + .05 + n * .29, z0 + .28 + n * .29, ['#f08a3c', '#6aa7d8', '#8cc06a', '#e8c04a', '#e48f9a'][(k + s + n) % 5]);}}
   // 右边收银台 + 收银机 + 一只店猫招牌（橘猫趴台面上）
   box(2.0, 3.6, 0, 1.0, -2.6, -1.8, '#d98a52'); box(1.95, 3.65, 1.0, 1.05, -2.65, -1.75, '#f6efe2'); box(3.0, 3.4, 1.05, 1.3, -2.45, -2.1, '#3d3a38'); box(3.05, 3.35, 1.3, 1.42, -2.42, -2.3, '#5aa0d0');
   const counter = {stand: [2.8, -1.1]};
@@ -105,6 +107,7 @@ export function makePetShop(ctx) {
   box(-3.2, -2.4, 0, .04, -2.2, -1.4, '#b98c62'); box(-2.9, -2.75, .04, 1.4, -1.9, -1.75, '#cdb48a'); box(-3.15, -2.45, 1.4, 1.45, -2.15, -1.45, '#e9dcc6');
 
   // 门脸、屋顶和窗户始终独立于室内陈列。远处看不清笼架时省下逐件绘制。
+  petFittings(g);
   const fittings=new T.Group();fittings.name='宠物店 · 室内陈列';
   fittings.add(...g.children.slice(firstFitting));g.add(fittings);
   // ---- 碰撞、地板 ----

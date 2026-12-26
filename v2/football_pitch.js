@@ -1,5 +1,5 @@
-import {newKit,standGeometry} from './football_kit.js?v=994';
-import {speedTrail} from './court_motion.js?v=994';
+import {newKit,standGeometry} from './football_kit.js?v=1012';
+import {speedTrail} from './court_motion.js?v=1012';
 
 // 沿球门后网织一张动态网格，冲击波从落点向外扩散，边缘固定。
 // 使用进球快照，回弹和落地只作用于转播，不干扰下一轮的判定坐标。
@@ -50,7 +50,7 @@ function goalImpact(T,root){
 }
 
 // 比赛层与体育中心的草坪、球门、弯道看台同坐标。场外时不保留纹理和实例。
-export function venue(T,root) {
+export function venue(T,root,stands=true) {
   let seed=802;
   const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
   function board(w,h,paint){
@@ -63,6 +63,13 @@ export function venue(T,root) {
       const x=w*n/16;
       q.fillStyle=n%2?'#57a853':'#4c994e';q.fillRect(x,0,w/16+1,h);
     }
+    // 割草纹沿边线交错，保留球路和白线的可读性。
+    for(let j=0;j<10;j++){
+      q.fillStyle=j%2?'#152f501f':'#fffbe406';q.fillRect(0,j*h/10,w,h/10+.7);
+    }
+    const edge=q.createRadialGradient(w*.5,h*.45,w*.12,w*.5,h*.48,w*.59);
+    edge.addColorStop(0,'#9bdf6912');edge.addColorStop(1,'#06423451');
+    q.fillStyle=edge;q.fillRect(0,0,w,h);
     for(let n=0;n<165000;n++){
       q.fillStyle=rand()<.6?'#10492714':'#fdf59724';
       q.fillRect(rand()*w,rand()*h,1.4,rand()*6+.6);
@@ -108,13 +115,36 @@ export function venue(T,root) {
     tmp.position.set(i*11.87,.51,-36);tmp.updateMatrix();strips.setMatrixAt(n++,tmp.matrix);
   }
   strips.count=n;root.add(strips);
+  // 远边线两队的遮棚、替补椅、补给箱。球员机位靠近时也能看清结构。
+  const pieces=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.64}),168);
+  let used=0;
+  const tile=(x,y,z,w,h,d,c,rx=0)=>{
+    tmp.position.set(x,y,z);tmp.rotation.set(rx,0,0);tmp.scale.set(w,h,d);tmp.updateMatrix();
+    pieces.setMatrixAt(used,tmp.matrix);pieces.setColorAt(used++,new T.Color(c));
+  };
+  for(const s of [-1,1]){
+    const mid=13*s,tint=s<0?0xe84f20:0x077aaa;
+    tile(mid,2.58,-37.93,10.26,.14,2.85,0x163246,-.088);
+    tile(mid,2.66,-36.51,10.29,.24,.081,tint);
+    tile(mid,1.16,-39.11,10.15,2.3,.088,0x304c63);
+    for(let k=-5;k<6;k+=2)tile(mid+k,1.26,-39.03,.083,2.56,.094,0xf3be70);
+    for(let k=-6;k<=6;k++){
+      const x=mid+.713*k;
+      tile(x,.47,-37.8,.614,.135,.62,tint);tile(x,.232,-37.91,.17,.47,.17,0x163246);
+      tile(x,.91,-38.09,.588,.84,.15,tint,-.12);tile(x,1.31,-38.138,.585,.045,.144,0xffeccc);
+    }
+    tile(mid-s*5.6,.29,-37.49,.95,.57,.61,tint);tile(mid-s*5.6,.6,-37.49,.97,.102,.65,0xf1eaca);
+  }
+  tmp.rotation.set(0,0,0);tmp.scale.set(1,1,1);
+  pieces.count=used;root.add(pieces);
   // 利用看台的实际下沿、台阶间距与高差批绘观众。
+  const clock={value:0},cheer={value:0},color=new T.Color();
+  if(stands){
   const mat=new T.MeshStandardMaterial({roughness:.93,vertexColors:newKit});
   const crowd=new T.InstancedMesh(newKit?standGeometry(T,false):new T.IcosahedronGeometry(.3,0),mat,newKit?8000:18000);
   const heads=newKit?new T.InstancedMesh(standGeometry(T,true),mat,8000):crowd;
   let headCount=0;
   const palette=['#ff8843','#fff1d1','#3a5991','#f4cb4a','#de4a28','#f0f8ef','#185773'];
-  const color=new T.Color();
   n=0;
   for(let i=0;i<32;i++)for(let along=-109;along<=109;along+=.91){
     const radius=48.76+(.5+i)*.9;
@@ -140,7 +170,6 @@ export function venue(T,root) {
   }
   crowd.count=n;root.add(crowd);
   if(newKit){heads.count=headCount;root.add(heads);tmp.rotation.y=0;}
-  const clock={value:0},cheer={value:0};
   crowd.material.onBeforeCompile=s=>{
     Object.assign(s.uniforms,{gameTime:clock,cheering:cheer});
     s.vertexShader='uniform float gameTime,cheering;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -148,6 +177,7 @@ export function venue(T,root) {
       float hop=max(0.,sin(row+gameTime*6.));
       transformed.y+=(.036*sin(row+gameTime*2.)+.38*hop*cheering)/max(.1,instanceMatrix[1].y);`);
   };
+  }
   // 四角旗面从杆顶往外传递波纹。
   const poles=new T.InstancedMesh(new T.CylinderGeometry(.027,.031,1.65,7),new T.MeshStandardMaterial({color:'#fbf3db'}),4);
   const pennants=[];

@@ -1,4 +1,4 @@
-import {swell,cabinKey,walkCabin} from './sea_fleet.js?v=994';
+import {swell,cabinKey,walkCabin} from './sea_fleet.js?v=1012';
 // ---------- 租船、买船、自己开船（玩法设计 2026-12-06，用户反馈，总策划派 ③）----------
 // 入口：海上世界游艇码头栈桥口按 F → 海上体验菜单按 5（seafun.js）→ 这里的码头小菜单：
 //   1～4 选船（游艇、夜游小艇、帆船、海上摩托）→ R 租（先付第一个钟头，以后每开满一个游戏小时自动续一小时，钱不够就提醒并让你开回来）
@@ -61,7 +61,7 @@ export function makeMyBoat(ctx) {
     R = {wind: b0.yaw + PI * .6, kind, rent, boat, x: sx, z: sz, yaw: b0.yaw, v: 0, view: 'seat', zoom: 1, offY: 0, offP: 0, lastY: null, lastP: null, paidTo: clock() + 60, t: 0, hitT: 0};
     (ctx.onWalk = ctx.onWalk || []).push(hold); addEventListener('keydown', key, true); addEventListener('keyup', keyUp, true); addEventListener('wheel', wheel, {capture: true, passive: false});
     document.body.classList.add('xsea');
-    toast(`${BOATS[kind].n} · ${rent ? '租的' : '自己的船'}`, 'W/S 油门 · A/D 转向 · V 船里船外 · 滚轮远近 · 靠码头按 F 下船');}
+    toast(`${BOATS[kind].n} · ${rent ? '租的' : S.owned[kind]?'自己的船':'工作艇'}`, 'W/S 油门 · A/D 转向 · V 船里船外 · 滚轮远近 · 靠码头按 F 下船');}
   const key = e => {if (!R||cabinKey(e,R,keys)) return;
     if (e.code === 'KeyV') {R.view = R.view === 'seat' ? 'out' : 'seat'; R.offY = R.offP = 0; R.lastY = null;}
     else if (e.code === 'KeyF') {dock();}
@@ -125,6 +125,7 @@ export function makeMyBoat(ctx) {
     const P = ctx.__P; if (P) {let x = d.x, z = d.z, y = d.y, yaw = d.yaw || 0;
       if (!d.home) {const L = landing(d, r); if (L) {x = L.x; z = L.z; y = L.y; yaw = L.yaw;}}
       P.x = x; P.z = z; P.y = y; P.yaw = yaw; P.pitch = 0;}
+    if(r.charter){emit('shift_dock',{home:!!d.home,towed:!!force});return;}
     toast(`靠岸 · ${d.n}`, r.rent ? `${BOATS[r.kind].n}还给码头了` : '船交给海上世界游艇码头代管，下次在那儿取');}
 
   // ---- 每帧 ----
@@ -164,5 +165,11 @@ export function makeMyBoat(ctx) {
         + (own.length ? `<div class="grid">${own.map(k => `<div class="cv"><div class="nm">${bic(k)} ${BOATS[k].n}</div><div class="sb">最快 ${Math.round(BOATS[k].vmax * 3.6)} km/h</div><div class="ft"><button class="b" data-cm="boatgo:${k}">去码头取船</button></div></div>`).join('')}</div>`
           : '<div class="tip">还没有船 · 海上世界游艇码头栈桥口按 F，再按 5 租船 / 买船</div>');})();
     CM.click = async (act, id) => {if (/^boatgo:/.test(act)) {const A = MA(), P = ctx.__P; if (ctx.garage) ctx.garage.toggle(false); if (A && P) {if (ctx.getMode && ctx.getMode() !== 'walk' && window.__v2) window.__v2.setMode('walk'); P.x = A.pier.x; P.z = A.pier.z; P.y = A.pier.y; P.yaw = A.pier.yaw;} return '到码头了：按 F → 5 → 选船 → F 开走';} return c0(act, id);};})();
-  return ctx.myboat = {open, busy: () => !!R, state: () => ({owned: {...S.owned}, driving: R && R.kind, rent: R && R.rent}), dbg: () => R};   // dbg：测试时挪船用
+  function charter(){
+    if(R||menuOn||ctx.work?.cur()!=='skipper')return false;
+    drive('yacht',false);
+    if(!R)return false;
+    R.charter=true;return true;
+  }
+  return ctx.myboat = {open,charter,endCharter:()=>{if(R?.charter)tow();}, busy: () => !!R, state: () => ({owned: {...S.owned}, driving: R && R.kind, rent: R && R.rent}), dbg: () => R};   // dbg：测试时挪船用
 }

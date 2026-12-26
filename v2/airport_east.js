@@ -1,7 +1,7 @@
 // 高崎站区按游戏 r/n 比例扩建。两条步行连廊分别接既有候机区和出发大厅。
 // T4 共享观光航班状态、安检和 T3 廊桥。行李体验不影响原航班。
-import {fitout} from './arcade_kit.js?v=994';
-import {makeFolk} from './toyfolk.js?v=994';
+import {fitout} from './arcade_kit.js?v=1012';
+import {makeFolk} from './toyfolk.js?v=1012';
 export function eastTerminal(ctx,A,P,L,pt,y,solid,staff){
   const T=ctx.THREE,q=fitout(T,ctx.scene,'高崎机场 · T4 与转机廊'),{box:b,sign,tube:t,beam,plant}=q;
   const ink='#112f4e',navy='#175890',ice='#f9f6ef',gold='#f6bd55',steel='#98b1ba',wood='#b7804a',mint='#277c7e';
@@ -32,8 +32,16 @@ export function eastTerminal(ctx,A,P,L,pt,y,solid,staff){
   b(0,7,340.36,67,4,.49,navy);
   sign(0,7.31,340.64,65,3.52,'厦门高崎国际机场    T3',navy,ice,0,'XIAMEN GAOQI INTERNATIONAL AIRPORT');
   for(const r of [-65,-61,-55,-51])for(const n of [329.32,333.55]){
-    q.noodles(r,.963,n);q.dim(r,.84,n+.41);
-    for(const sd of [-1,1])q.tea(r-.35,.844,n+sd*.31,sd+1);
+    const prepare=q.setting(()=>{
+      q.noodles(r,.963,n);q.dim(r,.84,n+.41);
+      for(const sd of [-1,1])q.tea(r-.35,.844,n+sd*.31,sd+1);
+    });
+    for(const sd of [-1,1]){
+      const u=r+sd*1.18,[x,z]=P(u,n);
+      action(u,n,'闽南面馆 · 入座点餐',()=>ctx.tablePlay.menu('高崎 T3 · 闽南面馆',
+        [['沙茶面',25,35],['虾饺烧卖',18,21],['奶茶',15,12]],
+        {seat:{x,z,y:y+.468,a:q.root.rotation.y-sd*Math.PI/2,top:.382,reach:.639,side:sd,prepare}}),1.86)
+    }
   }
   for(let j=0;j<6;j++){q.latte(56.9+j,1.12,306.74);q.pastry(57.28+j,1.12,306.86,j%2);}
   for(let j=0;j<10;j++)q.noodles(-64.7+j*1.4,1.13,324.07);
@@ -138,15 +146,18 @@ export function eastTerminal(ctx,A,P,L,pt,y,solid,staff){
   desk(152,323,11,.93,1.02,wood);board(152,323,'闽南小馆　·　茶点','NOODLES    /    COFFEE');
   staff(153,322,4);
   for(let i=0;i<6;i++){q.noodles(148+i*1.42,1.09,323);q.tea(148.48+i*1.42,1.09,323);}
-  action(152,324.61,'候机餐厅  ·  选餐',()=>ctx.atlas.menu('候机餐厅','高崎 T4 · 闽南小馆',
-    [['沙茶面',25,35],['花生汤',8,14],['手冲咖啡',16,10]].map(([n,p,st],i)=>[n+'  ¥'+p,()=>{
-      const r=ctx.game.consume({n,p,st,id:'gaoqi4_'+i,kind:'food',where:'高崎 T4',mins:10});
-      ctx.toast(n,r.ok?'用餐完成':r.msg);
-    }])));
+  const terminalMenu=(seat)=>ctx.tablePlay.menu('候机餐厅',
+    [['沙茶面',25,35],['花生汤',8,14],['手冲咖啡',16,10]].map(([n,p,st],i)=>({n,p,st,id:'gaoqi4_'+i,kind:'food',where:'高崎 T4',mins:10,cd:0})),
+    {seat,desc:'高崎 T4 · 闽南小馆'});
+  for(const r of [148,152,156])action(r,324.61,'候机餐厅 · 柜台选餐',()=>terminalMenu(),2.58);
   for(let j=0;j<3;j++){
-    const r=148+j*4;t(r,0,329,.13,.78,steel);t(r,.77,329,1,.09,wood,16);q.noodles(r,.86,329);
-    q.latte(r+.48,.86,329);q.pastry(r-.43,.86,329);shelter(r,329,2,2);
-    for(const sd of [-1,1])q.bench(r,0,329+sd*1.33,1.5);
+    const r=148+j*4;t(r,0,329,.13,.78,steel);t(r,.77,329,1,.09,wood,16);const prepare=q.setting(()=>{q.noodles(r,.86,329);
+    q.latte(r+.48,.86,329);q.pastry(r-.43,.86,329)});shelter(r,329,2,2);
+    for(const sd of [-1,1]){
+      const n=329+sd*1.33,[x,z]=P(r,n),yaw=sd>0?Math.PI:0;
+      q.bench(r,0,n,1.5,yaw);
+      action(r,n,'候机餐厅 · 入座用餐',()=>terminalMenu({x,z,a:q.root.rotation.y+yaw,y:q.root.position.y+.469,top:.405,reach:.634,prepare}),1.97)
+    }
   }
   for(const r of [178,186]){
     board(r,327,'行李提取  '+(r===178?'01':'02'),'BAGGAGE CLAIM',0,3.37,6.1);

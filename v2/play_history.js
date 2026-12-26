@@ -1,4 +1,5 @@
 // 去玩记录只来自实际互动/完成事件；传送和打开菜单不计次数。纯规则可独立验收。
+import {loadMiniScores} from './mini_results.js?v=872';
 const KEY = 'xm.playHistory';
 const number = v => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 export function cleanHistory(raw) {
@@ -6,7 +7,7 @@ export function cleanHistory(raw) {
   for (const [id, value] of Object.entries(raw && typeof raw === 'object' ? raw : {})) {
     if (!/^[a-z][a-z0-9_]*$/.test(id) || !value || typeof value !== 'object') continue;
     const best = {};
-    for (const [key, score] of Object.entries(value.best || {})) if (/^[a-z0-9_]+$/.test(key) && number(score)) best[key] = score;
+    for (const [key, score] of Object.entries(value.best || {})) if (/^[a-z0-9_]+$/.test(key) && (number(score) || (id === 'shuffle' && Number.isFinite(score) && score >= -120))) best[key] = score;
     out[id] = {count: number(value.count) ? Math.floor(value.count) : 0, best};
   }
   return out;
@@ -15,7 +16,7 @@ export function recordPlay(history, id, result = {}) {
   if (!/^[a-z][a-z0-9_]*$/.test(id || '')) return false;
   const row = history[id] || (history[id] = {count: 0, best: {}});
   if (result.count !== false) row.count++;
-  if (number(result.score)) {
+  if (number(result.score) || (id === 'shuffle' && Number.isFinite(result.score) && result.score >= -120)) {
     const key = result.key || 'score', old = row.best[key];
     row.best[key] = old == null ? result.score : result.lower ? Math.min(old, result.score) : Math.max(old, result.score);
   }
@@ -41,9 +42,10 @@ export function makePlayHistory(ctx) {
   listen('metro_ride', r => {if (r?.sea) add('metro');});
   listen('fish_catch', r => {if (['lujiang', 'yanwu', 'seaworld'].includes(r?.spot)) add('fish_' + r.spot);});
   listen('cat_feed', () => add(ctx.pet?.adopted() ? 'cat' : 'cat_find'));
-  listen('home', id => {if (['piano', 'bobing', 'ktv'].includes(id)) add(id);});
+  listen('home', id => {if (['piano', 'bobing0', 'ktv'].includes(id)) add(id === 'bobing0' ? 'bobing' : id);});
+  listen('mini_replay', r => {if (r?.id === 'piano') add('piano');});
   listen('job_shift', r => {if (['milktea', 'cook', 'waiter', 'courier', 'tour', 'stall'].includes(r?.id)) add('job_' + r.id, {score: r.stars});});
-  listen('play_result', r => {if (['tea', 'shuffle', 'ktv'].includes(r?.id) && !r.quit) add(r.id, {score: r.score, count: r.id !== 'ktv'});});
+  listen('play_result', r => {if (['tea', 'shuffle', 'ktv', 'piano', 'bobing'].includes(r?.id) && !r.quit) add(r.id, {score: r.score, count: !['ktv', 'piano', 'bobing'].includes(r.id)});});
   listen('sport', r => {
     if (!r) return;
     if (r.id === 'run' || r.id === 'swim') {if ((r.id === 'run' ? [400, 800] : [50, 100]).includes(r.dist) && number(r.time)) add(r.id, {score: r.time, key: String(r.dist), lower: true});}
@@ -74,6 +76,7 @@ export function makePlayHistory(ctx) {
     if (sport && keys) {count = Math.max(count, keys.reduce((n, k) => n + (sport.cnt[k] || 0), 0)); for (const k of keys) {const v = sport.best[k]; if (number(v)) best[id === 'run' || id === 'swim' ? k.replace(id, '') : 'score'] = v;}}
     if (id.startsWith('job_')) {const job = ctx.work?.jobs().find(j => j.id === id.slice(4)); if (job) {count = Math.max(count, job.shifts || 0); if (job.shifts) best.score = job.best;}}
     if (id === 'hoop') {const scores = (ctx.mallMore?.HOOP || []).map(h => h.best).filter(number); if (scores.length) best.score = Math.max(best.score || 0, ...scores);}
+    const mini = loadMiniScores()[id]; if (mini != null) best.score = Math.max(best.score ?? mini, mini);
     return {count, best};
   }
   return {get, snapshot: () => Object.fromEntries(Object.keys(history).map(id => [id, get(id)]))};
@@ -81,6 +84,6 @@ export function makePlayHistory(ctx) {
 export function playBestText(id, row) {
   const b = row.best;
   if (id === 'run' || id === 'swim') return Object.entries(b).map(([dist, time]) => `${dist}米 ${time.toFixed(1)}秒`).join(' · ');
-  if (b.score == null) return ['tea', 'shuffle', 'ktv', 'hoop', 'hoop60', 'pk', 'dance'].includes(id) ? '最好成绩：暂无' : '';
+  if (b.score == null) return ['tea', 'shuffle', 'ktv', 'piano', 'bobing', 'claw', 'hoop', 'hoop60', 'pk', 'dance'].includes(id) ? '最好成绩：暂无' : '';
   return `最好 ${b.score}${id.startsWith('job_') ? ' 星' : id === 'pk' ? ' 球' : ' 分'}`;
 }

@@ -3,12 +3,12 @@
 // 人物只有一份：位置、长相、头像都问 ctx.story（阿财伯是交易行掌柜、林阿姨和阿琴在 gifts.js，阿敏、周姐、老陈、海生伯、沈先生由 story.js 摆出来）
 // 开车、坐船、玩别的、看剧情时不响铃，先进消息，空下来提示一次
 // 对外：ctx.contacts = {core, offer(id), accept(id), drop(id), state()}；消息 contact_done {id, who, money, credit}、trade_contract {id}（主线「谈一份供货」认它）
-import {makeContacts, CR, left} from './contacts_core.js?v=994';
+import {makeContacts, CR, left} from './contacts_core.js?v=1012';
 const KEY = 'xm.contacts', NEAR = 4;
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c])), yen = v => '¥' + Math.round(v).toLocaleString('en-US');
 
 export async function startContacts(ctx) {
-  let D; try {D = await (await fetch('./data/content/contacts.json?v=994', {cache: 'no-cache'})).json();} catch (e) {console.error('联系人没读到', e); return null;}
+  let D; try {D = await (await fetch('./data/content/contacts.json?v=1012', {cache: 'no-cache'})).json();} catch (e) {console.error('联系人没读到', e); return null;}
   for (let n = 0; n < 200 && !(ctx.game?.clock && ctx.wallet && ctx.on && ctx.taskpoints?.ext && ctx.story && ctx.phonePages?.links && ctx.trade?.core); n++) await new Promise(r => setTimeout(r, 400));
   const G = ctx.game, TP = ctx.taskpoints?.ext, ST = ctx.story; if (!G?.clock || !TP || !ST) return null;
   let raw = null; try {raw = JSON.parse(localStorage.getItem(KEY) || 'null');} catch (e) {}
@@ -87,6 +87,7 @@ body.xphone #ctCall,body.st-scene #ctCall{display:none!important}body:has(#ctCal
     if (S.offers.length) h += '<h4>等你回话</h4>' + S.offers.map(f => {const j = C.by.get(f.id); return `<div class="it"><div class="rw">${av(j.who)}<div><b>${esc(PEO[j.who].n)} · ${esc(j.t)}</b><br>${esc(j.say)}<br><small>${pay(j)}</small></div></div><div class="bs">${b('接下', () => accept(j.id), 'm')}${b('这次不做', () => {C.refuse(j.id); if (call?.id === j.id) hideCall(); save(); redraw();})}</div></div>`;}).join('');
     h += `<h4>手上的活 ${S.hand.length} / ${CR.hand}</h4>`; if (!S.hand.length) h += '<div class="it"><small>现在没有活。认识的人每天会打一两个电话来。</small></div>';
     for (const q of S.hand) {const j = C.by.get(q.id), on = trk === 'tp:' + ID(j.id); h += `<div class="it${on ? ' on' : ''}"><span class="pay">${yen(j.r.money)}</span><b>${esc(j.t)}</b><br><small>${esc(PEO[j.who].n)} · ${left(q.due, now())}</small><br>${esc(TP.text(ID(j.id)))}<div class="bs">${b(on ? '正在带路' : '带路', () => {ctx.quests?.setTrack?.('tp:' + ID(j.id)); ctx.phoneUI?.toggle(false);}, 'm')}${b('退掉', () => drop(j.id))}</div></div>`;}
+    if(ctx.egret)h += '<div class="bs"><button class="m" data-eg-list>小鹭 · 给街坊发消息</button></div>';
     h += `<h4>联系人 · 信用分 ${cr}</h4>`;
     for (const w of C.WHO) {const p = PEO[w], n = S.step[w] || 0, why = C.why(w, d, cr), j = C.plan(w, S, d); if (!C.met(w)) {if (open()) h += `<div class="it"><div class="rw">${av(w)}<div><b>${esc(p.n)}</b><br><small>还没认识 · ${esc(p.where)}${p.hours ? ` · ${p.hours[0]}:00～${p.hours[1]}:00` : ''}</small></div></div><div class="bs">${b('去打个招呼', () => lead(w))}</div></div>`; continue;}
       const t = C.offer(w) ? '等你回话' : why === 'hand' ? '有活在你手上' : why === 'credit' ? `下一件${j.contract ? '是供货合同' : '要信用分'}，信用分到 ${j.need} 才给` : why === 'wait' ? `${S.next[w] - d} 天后再找你` : '想找活，去当面问一声';
@@ -155,5 +156,11 @@ body.xphone #ctCall,body.st-scene #ctCall{display:none!important}body:has(#ctCal
     if (near) {const o = C.offer(near) || !C.why(near, day(), credit(), true) && (S.asked[near] !== day() || C.plan(near, S, day(), true)?.perk); show(!C.met(near) ? `和${PEO[near].n}打个招呼` : o ? `${PEO[near].n}有事找你` : `和${PEO[near].n}聊两句`, PEO[near].role);} else show();
   });
   console.log(`会找你的人：${C.WHO.length} 位，认识 ${C.WHO.filter(C.met).length} 位，手上 ${S.hand.length} 件`);
-  return ctx.contacts = {core: C, offer: showCall, accept, drop, open: () => {if (!ctx.phoneUI) return; ctx.phoneUI.toggle(true); ctx.phoneUI.page = 'links'; ctx.phoneUI.render();}, state: () => JSON.parse(JSON.stringify(S))};
+  return ctx.contacts = {core: C, offer: showCall, accept, drop, lead,
+    askJob(w,id) {
+      if (!C.WHO.includes(w)||!C.met(w)||C.mine(w)) return false;
+      if (!C.offer(w) && C.plan(w,S,day(),true)?.id===id) {C.bump(w,now(),credit());save();}
+      return C.offer(w)?.id===id && accept(id);
+    },
+    open: () => {if (!ctx.phoneUI) return; ctx.phoneUI.toggle(true); ctx.phoneUI.page = 'links'; ctx.phoneUI.render();}, state: () => JSON.parse(JSON.stringify(S))};
 }

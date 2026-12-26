@@ -1,11 +1,11 @@
-import {itemArt} from './item_art.js?v=994';
+import {bindCityMenu} from './food_dialog.js?v=1012';
 // 城市步行节点。地面和门口始终可查询，造型在首次靠近时批量生成。
-import {waterside} from './waterside.js?v=994';
-import {school} from './school.js?v=994';
-import {heritage} from './heritage.js?v=994';
-import {districts,seaside} from './district.js?v=994';
-import {kitchen} from './retail_food.js?v=994';
-import {mountain,installTrails} from './mountain.js?v=994';
+import {waterside} from './waterside.js?v=1012';
+import {school} from './school.js?v=1012';
+import {heritage} from './heritage.js?v=1012';
+import {districts,seaside} from './district.js?v=1012';
+import {kitchen} from './retail_food.js?v=1012';
+import {mountain,installTrails} from './mountain.js?v=1012';
 
 export function cityWalk(ctx){
   const T=ctx.THREE,sites=[...mountain,...districts,...seaside,...heritage,...school,...waterside],near=[],cells=new Map(),prev=ctx.noTree;
@@ -63,32 +63,13 @@ export function cityWalk(ctx){
   });
   const prompt=document.createElement('button'),panel=document.createElement('dialog');
   prompt.className='panel xprompt';prompt.style.cssText='display:none;pointer-events:auto;cursor:pointer;max-width:90vw';
-  panel.style.cssText='width:min(362px,85vw);box-sizing:border-box;border-radius:22px;border:2px solid #f3cd98;padding:19px;color:#363545;background:#fffaf1;box-shadow:0 15px 64px #11274266;font:600 15px/1.55 system-ui;max-height:78dvh;overflow:auto';
+  panel.style.cssText='margin:auto;inset:0;width:min(362px,85vw);box-sizing:border-box;border-radius:22px;border:2px solid #f3cd98;padding:19px;color:#363545;background:#fffaf1;box-shadow:0 15px 64px #11274266;font:600 15px/1.55 system-ui;max-height:78dvh;overflow:auto';
   document.body.append(prompt,panel);
-  const close=()=>{if(panel.open)panel.close();};
-  function menu(title,desc,opts=[]){
-    if(document.pointerLockElement)document.exitPointerLock();
-    const h=document.createElement('strong'),p=document.createElement('p');
-    h.textContent=title;h.style='font-size:21px;color:#794025';
-    p.textContent=desc;p.style='font-weight:500;white-space:pre-line;margin:8px 0 15px';
-    panel.replaceChildren(h,p);
-    for(const [label,cb] of [...opts,['继续逛逛',close]]){
-      const b=document.createElement('button');b.type='button';b.textContent=label;
-      b.style='display:block;cursor:pointer;width:100%;margin-top:7px;padding:10px 9px;border:1px solid #edc397;border-radius:13px;font:inherit;'+(cb===close?'background:#fff7ec;color:#73554b':'background:#ffe0ad;color:#653514');
-      const name=String(label).split(/\s+¥/)[0],src=name!==String(label)&&itemArt(name,name);
-      if(src){
-        const img=new Image();img.src=src;img.alt='';
-        img.style.cssText='width:59px;height:59px;object-fit:contain;background:#fff7e5;border-radius:12px;flex:none';
-        b.style.cssText+=';display:flex;align-items:center;gap:12px;padding:6px 9px;text-align:left';
-        b.prepend(img);
-      }
-      b.onclick=e=>{e.stopPropagation();close();cb();};panel.append(b);
-    }
-    if(!panel.open)panel.showModal();
-  }
+  const close=()=>{panel.keepOpen=null;if(panel.open)panel.close();};
+  const menu=bindCityMenu(panel,close);
   const go=id=>{const s=sites.find(o=>o.id===id);if(!s)return;const {x,z,yaw}=s.land;close();ctx.teleport(x,z,yaw);ctx.toast?.(s.title,s.desc);};
   const target=()=>{
-    if(ctx.parks?.modal())return;
+    if(ctx.parks?.modal()||ctx.work?.claimsF?.())return;
     const p=ctx.__P;
     if(!p||ctx.getMode?.()!=='walk')return;
     const local=data.local?.()||ctx.trail?.target(p);if(local)return local;
@@ -106,8 +87,11 @@ export function cityWalk(ctx){
   prompt.onclick=use;
   (ctx.fTake??=[]).push(()=>panel.open||!!target());
   window.addEventListener('keydown',e=>{
+    if(ctx.dining)return;
     if(panel.open){
       e.stopImmediatePropagation();
+      const digit=e.code.match(/^(?:Digit|Numpad)([1-9])$/)?.[1];
+      if(digit&&!e.repeat){const button=panel.querySelector('[data-food-choice="'+digit+'"]');if(button){e.preventDefault();button.click();return;}}
       if(e.code==='Escape'||e.code==='KeyF'){e.preventDefault();if(!e.repeat)close();}
       return;
     }
@@ -222,8 +206,8 @@ export function cityWalk(ctx){
       }
       if(dist<100**2){near.push(s);for(const f of s.update)f(dt,elapsed,night);}
     }
-    const a=target();if(panel.open&&!a&&!data.keep?.())close();
-    const label=!panel.open&&!ctx.parks?.modal()&&a?a.label:'';
+    const a=target();if(panel.open&&(panel.keepOpen?!panel.keepOpen():!a&&!data.keep?.()))close();
+    const label=!panel.open&&!ctx.parks?.modal()&&a?(a.f?.dishHint?.()||a.label):'';
     if(last!==label){last=label;prompt.style.display=label?'flex':'none';prompt.textContent='F　'+label;}
   });
 }

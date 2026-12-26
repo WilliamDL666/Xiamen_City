@@ -1,5 +1,6 @@
-import {cityGroves} from './anime_foliage.js?v=994';
-import {dressArcades} from './anime_arcades.js?v=994';
+import {summerFestival} from './summer_festival.js?v=1012';
+import {cityGroves} from './anime_foliage.js?v=1012';
+import {dressArcades} from './anime_arcades.js?v=1012';
 
 // 在树本身的坐标中采样叶簇。两层叶片共用一张瓦片，无逐叶物体，镜头旋转时纹理跟随树冠。
 function leafStamps(ctx) {
@@ -37,8 +38,8 @@ function leafStamps(ctx) {
 
 // 晴空动画。建筑共享材质在这里登记一次，沿用城市原有的分块、实例和阴影。
 // 只有第一次启用时才改编译钩子、请求贴图。切回 hd/像素/沙盘后权重归零。
-import {setJianye} from './jianyelu.js?v=994';
-import {moonSky,afterDark} from './anime_night.js?v=994';
+import {setJianye} from './jianyelu.js?v=1012';
+import {moonSky,afterDark} from './anime_night.js?v=1012';
 const legacyNight=new URLSearchParams(location.search).has('oldnight');
 const painters = new WeakMap();
 function painter(scene) {
@@ -83,6 +84,7 @@ vec3 paintSky(vec3 d, float h) {
 }`;
 
 // 保留乌云、低空雾带、闪电、星空和夜里的大屏。晴朗时跳过旧天空的多层噪声。
+import {summerTrails} from './summer_ink.js?v=1012';
 const clearSky = `
     // 远处积云随风移动，高层的卷云有独立速度，越接近地平线越细。
     vec3 psky=paintSky(d,h);
@@ -100,6 +102,7 @@ const clearSky = `
     psky=mix(psky,psky*vec3(1.38,.70,.56)+vec3(.17,.025,0.),uFire*.48);
     psky+=uSunC*(.15*pow(sd,20.)+.39*pow(sd,260.)+3.18*smoothstep(.99946-gold*.0005,.99977-gold*.00047,sd)*smoothstep(-.003,.002,h))*uHalo;
     psky=mix(uFogC,psky,smoothstep(-.032,.007,h));
+    ${summerTrails}
     c=mix(c,psky,uInk.y);
 `;
 
@@ -118,7 +121,12 @@ const lightBands = `
     vec3 paint=base*mix(cool,warm*(.84+.24*high),direct);
     paint+=vec3(.008,.013,.031)*(1.-direct)+totalEmissiveRadiance;
     paint+=base*max(0.,N.y)*vec3(.21,.19,.17);
-    vec3 ink=mix(outgoingLight,paint,.57);
+    if(uSummerStyle>.5){
+      // 手绘玻璃与墙的阴影保留固有色，朝阳墙面留一条淡金色轮廓光。
+      paint+=vec3(.015,.031,.088)*(1.-direct)+base*vec3(.047,.039,.045);
+      paint+=vec3(.30,.227,.104)*pow(1.-clamp(dot(N,V),0.,1.),5.)*direct;
+    }
+    vec3 ink=mix(outgoingLight,paint,uSummerStyle>.5?.695:.57);
     // 海面一侧的冷反光与斜向暖光，保留相邻立面之间的明暗差。
     float az=smoothstep(-.18,.68,dot(N.xz,vec2(-.41,-.912)));
     vec3 wash=mix(vec3(.57,.65,.92),vec3(1.21,1.17,1.16),az);
@@ -253,6 +261,13 @@ const paintKinds = {
     jade=mix(jade,vec3(.307,.542,.074),smoothstep(.373,.574,light+.05*N.y));
     jade*=.33+.93*stipple;
     jade+=vec3(.282,.321,.05)*smoothstep(.71,.96,stamp.g)*smoothstep(.26,.66,light);
+    if(uSummerStyle>.5){
+      vec3 lapis=mix(vec3(.012,.105,.129),vec3(.017,.316,.163),stepLeaf);
+      lapis=mix(lapis,vec3(.38,.638,.103),smoothstep(.355,.446,light+.056*N.y));
+      float tip=smoothstep(.672,.91,stamp.g)*smoothstep(.218,.57,light);
+      lapis=lapis*(.56+.87*stipple)+vec3(.53,.479,.099)*tip;
+      jade=mix(jade,lapis,.81);
+    }
     #ifdef ISLAND_BLOSSOMS
       jade=inBloom(jade,stamp,smoothstep(-.33,.76,light),0.);
     #endif
@@ -281,6 +296,15 @@ const paintKinds = {
     float glitter=(1.-smoothstep(.016,.082,ridge))*(1.-smoothstep(.1,.43,abs(local.x)))*sparkle;
     blue+=glitter*vec3(1.04,1.32,1.34)*(1.-smoothstep(1420.,3500.,span));
     vec3 ink=mix(outgoingLight,blue,(1.-wFoam)*(1.-wLand)*(1.-uLake)*(.932-.672*uInk.z));
+    if(uSummerStyle>.5){
+      // 海与湖保持不同水色，十字光点只出现在波纹上。
+      vec3 wash=mix(vec3(.006,.23,.39),vec3(.006,.61,.554),.18+.62*band+.2*shallow);
+      wash=mix(wash,vec3(1.6,.823,.33),.58*uInk.z);
+      ink=mix(ink,wash,(1.-wFoam)*(1.-wLand)*(.092+.32*uLake));
+      vec2 star=abs(local*vec2(2.63,1.));
+      float light=1.-smoothstep(.057,.113,sqrt(star.x)+sqrt(star.y)*.75-.143);
+      ink+=vec3(2.34,2.02,1.23)*light*smoothstep(.54,.89,sparkle)*(1.-wLand)*(1.-smoothstep(448.,880.,span));
+    }
   `,
 };
 
@@ -308,7 +332,7 @@ function extend(material, kind, u) {
         }
       `+s.fragmentShader;
     }
-    s.fragmentShader = (kind==='sky'?'#define IS_SKY_DOME\n':'') + 'uniform vec4 uInk;\n' + (sky ? skySample + '\n' : '') + s.fragmentShader;
+    s.fragmentShader = (kind==='sky'?'#define IS_SKY_DOME\n':'') + 'uniform vec4 uInk;uniform float uSummerStyle;\n' + (sky ? skySample + '\n' : '') + s.fragmentShader;
     if (kind === 'terrace') {
       // 顶点色在同一栋楼的平屋面上相同，随机值不会随着相机移动。
       s.vertexShader='varying float vTerra;\n'+s.vertexShader.replace('#include <begin_vertex>', `
@@ -373,7 +397,7 @@ function extend(material, kind, u) {
 export function setupPaint(ctx,sky) {
   const {THREE:T,scene,U}=ctx;
   const p=painter(scene), tex=[];
-  const u=p.uniforms={uRainLeaves:ctx.scenery?.uni?.uRainSky||{value:0},uInk:paintLevel(ctx),uPaintTime:{value:0},tPaintSky:{value:null},tDawn:{value:null}};
+  const u=p.uniforms={uSummerStyle:{value:0},uRainLeaves:ctx.scenery?.uni?.uRainSky||{value:0},uInk:paintLevel(ctx),uPaintTime:{value:0},tPaintSky:{value:null},tDawn:{value:null}};
   const hidden=new T.Vector3(0,-9999,0);
   u.uPedestrian={value:hidden};
   u.uCompanion={value:hidden};
@@ -403,7 +427,7 @@ export function setupPaint(ctx,sky) {
       p.started=true;
       const loader=new T.TextureLoader();
       for (const [index,name] of ['summer','sunset'].entries()) {
-        loader.load('../assets/textures/anime/'+name+'.webp?v=994', t=>{
+        loader.load('../assets/textures/anime/'+name+'.webp?v=1012', t=>{
           t.colorSpace=T.SRGBColorSpace;
           t.wrapS=T.MirroredRepeatWrapping;
           tex[index]=t;
@@ -422,6 +446,7 @@ export function setupPaint(ctx,sky) {
     u.uPaintTime.value=motion?.wind??U.uTime.value;
     const cloud=Math.max(sky.uCover.value,sky.uGrey.value);
     const active=p.enabled && !U.uSand.value ? 1 : 0;
+    u.uSummerStyle.value=active&&ctx.summer?.active?1:0;
     const day=active && night<1 && t ? Math.min(1,Math.max(0,(.81-cloud)/.65)) : 0;
     const player=ctx.avatar?.mesh, pet=ctx.pets?._OUT?.c?.root;
     u.uPedestrian.value=player?.visible ? player.position : hidden;
@@ -430,6 +455,8 @@ export function setupPaint(ctx,sky) {
     setJianye(ctx,ctx._jianyeOn);
     p.groves?.(!!active,day);
     p.arcades?.(!!active,night);
+    if(u.uSummerStyle.value&&!p.bells)p.bells=summerFestival(ctx);
+    p.bells?.(u.uSummerStyle.value,night);
     const warmth=motion?.gold??(warm?Math.min(1,night/.45):0);
     u.uInk.value.set(active,day*(1-twilight),warmth*(1-twilight),
       active && !legacyNight && t ? twilight*(1-.28*cloud) : 0);

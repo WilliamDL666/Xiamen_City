@@ -1,9 +1,13 @@
+import {finishStalls} from './finish_bazaar.js?v=1012';
+import {dine,diningOn} from './dining.js?v=1012';
+import {itemArt} from './item_art.js?v=1012';
 // 曾厝垵 · 巷口餐车。参考 docs/外包/夜市导游实景 和 https://you.ctrip.com/sight/xiamen21/109999.html
-import {fitout} from './arcade_kit.js?v=994';
-import {serveDish,brothPot,steam} from './dining_dishes.js?v=994';
+import {mealStats} from './living_core.js?v=1012';
+import {fitout} from './arcade_kit.js?v=1012';
+import {serveDish,brothPot,steam} from './dining_dishes.js?v=1012';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 const gold='#f2b554',wood='#87442b',paper='#fff3ce',ink='#282433',red='#bc3527',teal='#185357',iron='#8098a4',steel='#cad9dc';
-const list=[
+export const nightOffers=[
   ['沙茶面','noodle',18,'海鲜浇头',red],['海蛎煎','oyster',15,'现煎土鸡蛋',teal],
   ['炭火肉串','skewer',12,'沙茶里脊',ink],['土笋冻','ice',12,'冰镇鲜食','#2d626f'],
   ['四果汤','fruit',9,'蜜豆芋圆','#953455'],['花生汤','peanut',8,'慢火熬煮',wood],
@@ -17,7 +21,7 @@ export function marketCarts(ctx,G,stalls){
   const T=ctx.THREE,signs=fitout(T,G,'曾厝垵 · 灯箱'),base=new T.Group(),groups=[],mist=[];
   let pending=[],geos=[];
   for(const [i,st] of stalls.entries()){
-    const [food,id,price,sub,col]=list[i%list.length];
+    const [food,id,price,sub,col]=nightOffers[i%nightOffers.length];
     Object.assign(st,{food,id,price});
     const k=fitout(T,base,'临时餐车'),{box:b,tube:t,oval:o,beam,turn}=k;
     const {x,y,z,yaw}=st,S=Math.sin(yaw),C=Math.cos(yaw);
@@ -141,6 +145,7 @@ export function marketCarts(ctx,G,stalls){
     }
   }
   const labels=signs.flush();labels.children[0].visible=false;
+  finishStalls(G,stalls);
   const rise=steam(T,G,mist);
   let elapsed=0;
   ctx.onFrame.push(dt=>{
@@ -173,14 +178,57 @@ export function streetOrders(ctx,stalls,open){
         if(d<limit&&Math.abs(p.y-st.y)<1.8){hit=st;limit=d;}
       }
       if(!hit)return;
-      const {food,price,id}=hit;
-      return {label:food+' · ¥'+price,f:()=>A.menu('曾厝垵 · '+food,'现场制作，热食可选辣度，冷饮可选甜度。',(
-        ['tea','juice','jelly','peanut','fruit'].includes(id)?['正常糖','半糖']:['ice','pancake'].includes(id)?['原味']:['原味','微辣']).map(flavor=>[flavor+'  ·  现做   ¥'+price,()=>{
-          const result=ctx.game.consume({n:food,p:price,kind:'food',id:'zeng_'+id,where:'曾厝垵',st:price>16?16:10,mins:5});
-          ctx.toast?.(food,result.ok?flavor+' · 已享用，体力 +'+result.gain:result.msg);
-        }]))};
+      return {label:hit.food+' · ¥'+hit.price,f:()=>nightMenu(ctx,hit)};
     }
     A.local=()=>nearby()||prev?.();
   }
   attach();if(!hooked)ctx.onFrame.push(()=>{if(!hooked)attach()});
+}
+
+// 每次打开菜单产生一张独立订单。打包时只扣款并入包，体力与心情留到实际食用时计算。
+export function nightMenu(ctx,{food,price,id}){
+  const row=nightOffers.find(r=>r[1]===id);
+  if(!row||row[0]!==food||row[2]!==price)return;
+  const [st,full,mood]=mealStats({n:food,st:price>16?16:10,where:'曾厝垵夜市'});
+  const flavors=['tea','juice','jelly','peanut','fruit'].includes(id)?['正常糖','半糖']:['ice','pancake'].includes(id)?['原味']:['原味','微辣'];
+  const code='zeng_'+id;
+  let ordered=false;
+  const once=cb=>()=>{if(!ordered){ordered=true;cb();}};
+  const options=flavors.map(flavor=>[flavor+'　·　现做堂食',once(()=>{
+    const item={n:food,p:price,kind:'food',id:code,where:'曾厝垵夜市',st,mins:5,d:flavor+' · '+row[3]};
+    const pay=()=>ctx.game.consume(item);
+    if(diningOn){
+      if((ctx.wallet?.money??Infinity)<price){ctx.toast?.('余额不足','需要 ¥'+price);return;}
+      if(!dine(ctx,{name:'曾厝垵 · '+flavor},'cart',item,pay))ctx.toast?.('请稍候','当前互动结束后再来');
+      return;
+    }
+    const r=pay();
+    ctx.toast?.(food,r.ok?flavor+' · 已享用，体力 +'+r.gain:r.msg);
+  })]);
+  if(ctx.living?.pack)options.push(['打包带走　·　¥'+price,once(()=>{
+    const W=ctx.wallet;
+    if(!W?.spend(price,'曾厝垵 · 打包'+food)){ctx.toast?.('余额不足','打包'+food+'需要 ¥'+price);return;}
+    let packed;
+    try{packed=ctx.living.pack({name:food,price,pic:itemArt(code,food),stamina:st});}
+    catch(error){console.warn('打包失败',error);packed=false;}
+    if(packed!==true&&!packed?.ok){
+      if(!W.infinite)W.add(price,'曾厝垵 · 打包退款');
+      ctx.toast?.('未能打包',packed?.msg||'已取消本次交易');return;
+    }
+    ctx.game.advance?.(5);
+    ctx.toast?.(food+' · 已打包','已放入背包，想吃时再打开。');
+  })]);
+  const item={n:food,st,mins:5,id:code,where:'曾厝垵夜市'};
+  if(ctx.living?.outing?.()){
+    const treat={...item,kind:'food',treat:true,p:price*2};
+    options.push(['请客 · 一人一份　¥'+treat.p+'　'+ctx.living.mealHint(treat),once(()=>{
+      if(!ctx.living.outing())return ctx.toast?.('同行已结束','没有扣款');
+      if(diningOn&&ctx.tablePlay)return ctx.tablePlay.eat(treat,{valid:()=>!!ctx.living.outing()});
+      const r=ctx.game.consume(treat);
+      ctx.toast?.(food,r.ok?'一人一份 · 体力 +'+r.gain:r.msg);
+    })]);
+  }
+  const hint=ctx.living?.mealHint?.(item)||'基础体力 +'+st+'　饱腹 +'+full+'　心情 +'+mood;
+  const desc=row[3]+'　·　约 5 分钟\n'+hint;
+  ctx.atlas.menu('曾厝垵 · '+food,desc,options,{id:code,n:food,p:price});
 }

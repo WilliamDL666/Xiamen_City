@@ -79,7 +79,7 @@ export function makeTypeShells(THREE, materials, shops) {
     const options=variants[bd.__kind];
     if(!options)return null;
     // 同为厂房，单层大跨和楼层式研发楼采用不同的窗带密度。
-    const i=Math.floor(bd.k*997);
+    const i=Math.floor((bd.__row??bd.k)*997);
     if(bd.__kind==='factory')return options[(bd.h>=14?2:0)+i%2];
     return options[i%options.length];
   };

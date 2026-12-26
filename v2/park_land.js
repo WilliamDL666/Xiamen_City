@@ -1,23 +1,19 @@
-import {avenue,portal} from './park_avenue.js?v=994';
-import {fairOpen,streetFood,shadeLine} from './park_fair.js?v=994';
-import {attraction} from './park_rides.js?v=994';
-import {spire,pagoda} from './park.js?v=994';
-import {fitout} from './arcade_kit.js?v=994';
-import {groundsPlan,landscape,highStreet,installBanks} from './park_garden.js?v=994';
+import {avenue,portal} from './park_avenue.js?v=1012';
+import {fairOpen,streetFood,shadeLine} from './park_fair.js?v=1012';
+import {attraction} from './park_rides.js?v=1012';
+import {spire,pagoda} from './park.js?v=1012';
+import {fitout} from './arcade_kit.js?v=1012';
+import {groundsPlan,landscape,highStreet,installBanks,walks} from './park_garden.js?v=1012';
+import {enchantedPark} from './wonder_parks.js?v=1012';
 const pi=Math.PI,TAU=pi*2,{sin,cos}=Math;
 const ink='#254258',ivory='#fff6dc',gold='#ffb837',red='#d44640',aqua='#1eafc2';
 const colors=[red,'#278aca',gold,'#913d75','#29826e','#ee7237'];
 function promenade(q,n,plan){
-  const {box:b,person,stop}=q,{D}=plan;
+  const {person}=q,{D}=plan;
   landscape(q,n,plan);
   highStreet(q,n,plan);
   streetFood(q,n,plan);avenue(q,n,plan);
   lakeLandmark(q,n);
-  for(let i=-7;i<=7;i++){
-    if(!i)continue;
-    const x=i*1.03; b(x,.07,D-13,.35,1.04,1.6,ink);b(x,1.11,D-13,.37,.05,1.6,i%2?gold:aqua);
-    stop(x,D-13,.33,1.6);
-  }
   for(let j=0;j<10;j++){
     const x=(j%2?1:-1)*(3+j*1.26);
     person(x,D-19-j%3*3.87,j+1,j*.9);
@@ -25,32 +21,14 @@ function promenade(q,n,plan){
 }
 // 从环路就能认出园心方向。小岛只占水面，不切过步道。
 function lakeLandmark(q,n){
-  const {tube:t,oval:o,box:b}=q;
+  const {tube:t,oval:o}=q;
   const [x,z]=[[-38,-11],[28,-14],[-50,29]][n];
   t(x,.063,z,14.2,.68,'#ae8568',24,.81);
   t(x,.743,z,13.84,.15,'#6ba843',24,.81);
   for(let j=0;j<34;j++){
     const a=j*TAU/34,u=x+sin(a)*14,v=z+cos(a)*11;
     o(u,.77,v,1.7,.77,1.62,j%3?'#38734a':'#75a048',6);
-    if(j%3)o(u,1.46,v,.98,.49,.76,j%2?'#f78771':'#f6cd6c',6);
-    if(j%5===0)q.tree(u,v,4+j%4);
-  }
-  if(n===0){
-    b(x,0,z,18,12,10,'#ecb982');
-    for(let i=0;i<6;i++)b(x,12+i*.71,z,18.5-i*.75,.72,11-i*1.8,red);
-    for(const s of [-1,1]){
-      for(const u of [-1,1])spire(q,x+s*8,z+u*4,14+2*s,2.72,ivory,u>0?red:'#38719a');
-      for(let i=-2;i<=2;i++){
-        b(x+i*2,5,z+5*s,.97,4,.19,ink);
-        b(x+i*2,5,z+5.13*s,.14,4,.11,gold);
-      }
-    }
-    spire(q,x,z,23,3.84,ivory,red);
-  }else if(n===1){
-    pagoda(q,x,z,8,8.9);
-  }else{
-    q.turn(x,0,z,[[5,0,ivory],[4,5,ivory],[3.5,6,red],[3.2,11,red],[3,11.1,ivory],[2.7,16,ivory],[2.67,16.1,red],[2.3,20,red],[3.7,20.3,ivory],[3.7,21,ink],[2.33,21,ink],[2.33,24,gold],[3.18,24,red],[0,27,red]],16);
-    for(let j=0;j<8;j++)t(x+sin(j*pi/4)*2.36,21,z+cos(j*pi/4)*2.36,.1,3,ink,6);
+    if(j%5===0&&cos(a)<-.3)q.tree(u,v,4+j%4);
   }
 }
 function garden(q,d){
@@ -171,6 +149,8 @@ function venue(q,d,n,decor){
     if(i%2)tree(sd*17.3,-13,8.11);
     q.lamp(...toSite(sd*9.9,18));
     kit.bench(sd*13.4,.12,18.6,3.25);
+    const [rx,rz]=toSite(sd*13.4,18.6);
+    q.s.restSpots.push({x:rx,z:rz,a,h:.58*s,title:name+' · 候乘椅'});
   }
       b(x,3.02,z+17,9,1.54,.66,c);
       if(n===0&&i===18)for(const sd of [-1,1])for(let a=0;a<3;a++){
@@ -198,6 +178,12 @@ export function parkLand(ctx,n,entries,decor){
   const list=p.catalog[n];
   const site=G.site('ft'+n,name,2760,-6510,W,D,q=>{
     const {box:b,sign,stop,act}=q;
+    const bench=q.bench;
+    q.s.restSpots=[];
+    q.bench=(x,h,z,w,a=0,...args)=>{
+      bench(x,h,z,w,a,...args);
+      q.s.restSpots.push({x,z,h:h+.462,a,title:'园路长椅'})
+    };
     const color=[red,'#743344',aqua][n];
     b(0,0,0,W*2,.04,D*2,n===2?'#f9dea4':'#9fc775');
     promenade(q,n,plan);
@@ -210,6 +196,7 @@ export function parkLand(ctx,n,entries,decor){
     sign(0,5.54,D-7.15,17,2.33,'方特'+name,color,ivory,pi);
     act(0,D-10,'回三园广场',()=>p.go(-1),4.6);
     for(const d of list)venue(q,d,n,decor);
+    enchantedPark(q,n,plan,walks);
     let j=0;
     q.tick((dt,time,night)=>{
       for(const d of list){
@@ -236,6 +223,7 @@ export function parkLand(ctx,n,entries,decor){
     const visited=list.filter(d=>A.state[d.key+'_played']).length;
     A.menu(name+'　'+visited+' / '+list.length,'点选项目到入口，按 F 或点屏幕提示开始。',[
       ['回三园广场',()=>p.go(-1)],
+      ['童话巡游 · 热气球与烟花'+(n===0?'、南瓜马车':''),()=>ctx.fairRide.guide(n)],
       ...(site.foodStops||[]).slice(0,2).map(f=>['餐饮 · '+f.name,()=>site.goto(...f.entry)]),
       ...list.map(d=>[(A.state[d.key+'_played']?'✓ ':'')+d.name+(A.state[d.key]?'　最佳 '+A.state[d.key]:''),
       ()=>site.goto(...d.entry)])]);

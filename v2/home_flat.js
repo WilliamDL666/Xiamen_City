@@ -1,8 +1,8 @@
-import {fitted, fit, seal} from './interior_fit.js?v=994';
-import {renewed,bedroom,lounge} from './room_studio.js?v=994';
-import {crafted,finish,partKind,chairTrim,drawers,teaTrim,salon} from './home_craft.js?v=994';
-import {refinedHome, leafBlade, coast, rugPattern, stone} from './residence_finish.js?v=994';
-import {homeMirror} from './home_mirror.js?v=994';
+import {fitted, fit, seal} from './interior_fit.js?v=1012';
+import {renewed,bedroom,lounge} from './room_studio.js?v=1012';
+import {crafted,finish,partKind,chairTrim,drawers,teaTrim,salon} from './home_craft.js?v=1012';
+import {refinedHome, leafBlade, coast, rugPattern, stone} from './residence_finish.js?v=1012';
+import {homeMirror} from './home_mirror.js?v=1012';
 // ---------- 通用公寓室内（生图建模 · 房地产一期，2026-12-10）----------
 // 一套房 = 一份数据：房间矩形、墙（带门洞、窗洞）、家具、交互点。莲坂两房、上城三房、湖畔四房都用它。
 // 户型坐标 (u, v)：u 往右、v 往里（米），地板 y = 0。世界坐标：x = O.x + u·cos a − v·sin a，z = O.z − u·sin a − v·cos a
@@ -11,9 +11,11 @@ import {homeMirror} from './home_mirror.js?v=994';
 // 家具全用「按材质合批」的盒子、圆柱（InstancedMesh），一套房几十次绘制
 // 交互（按 F）：床睡觉、灶台做饭（煮面 / 家常菜小游戏 homecook.js）、电视（media.js）、洗澡、冰箱（grocery.js）、泡茶、洗衣机……
 //   没买的是样板间：能参观、开电视，睡觉做饭洗澡这些提示「买下后可用」
-import {sharedUI} from './mall_act.js?v=994';
-import {makeWarp, OLDHOME} from './home_plans.js?v=994';
-import {makePlayer, filmList} from './media.js?v=994';
+import {sharedUI} from './mall_act.js?v=1012';
+import {crafted as fine1010} from './finish_carve.js?v=1012';
+import {styledItem} from './finish_home.js?v=1012';
+import {makeWarp, OLDHOME} from './home_plans.js?v=1012';
+import {makePlayer, filmList} from './media.js?v=1012';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
@@ -446,7 +448,8 @@ export function makeFlat(ctx, S) {
   };
   let hold = null;
   async function homeCook(dish, at) {
-    try {const m = await import('./homecook.js?v=994'); const P = ctx.__P; hold = P ? {x: P.x, y: P.y, z: P.z} : null; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
+    if(ctx.living)return ctx.living.open('cook');
+    try {const m = await import('./homecook.js?v=1012'); const P = ctx.__P; hold = P ? {x: P.x, y: P.y, z: P.z} : null; try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
       if (ctx.panelMode) ctx.panelMode('homecook', true); if (window.xmUI && xmUI.hold) xmUI.hold('homecook');
       const done = () => {hold = null; if (ctx.panelMode) ctx.panelMode('homecook', false); if (window.xmUI && xmUI.release) xmUI.release('homecook');};
       m.openHomeCook({dish, scene: false, allowAgain: false, toast, finishText: '吃掉', onClose: done, onEnd: r => {done(); if (!r || r.quit) return;
@@ -703,10 +706,13 @@ export const FURN = {
       f.B(-w/2+.06,w/2-.12,.149,.175,.11,d-.06,'#eee1cd');
     }
     f.B(-w / 2, w / 2, .36, .42, 0, d, c); f.B(-w / 2 + .03, w / 2 - .03, .1, .12, .03, d - .03, c); for (const [x, z] of [[-w / 2 + .05, .05], [w / 2 - .05, .05], [-w / 2 + .05, d - .05], [w / 2 - .05, d - .05]]) f.B(x - .03, x + .03, 0, .36, z - .03, z + .03, c);
+    if(fine1010 && f.furnishing) f.furnishing(styledItem,'tea1010',{w,d,tray,remote,fruit});
+    else {
     if (tray) {if(crafted)teaTrim(f,d); f.B(-.25, .2, .42, .46, d / 2 - .15, d / 2 + .15, '#3a2a1e'); f.C(-.12, d / 2, .05, .46, .52, '#7a3e26', 12); f.S(-.12, .53, d / 2, .035, '#7a3e26', .6); f.B(-.07, -.03, .49, .5, d / 2 - .005, d / 2 + .005, '#7a3e26');
       for (const [x, z] of [[.02, d / 2 + .07], [.09, d / 2 + .07], [.02, d / 2 - .06], [.09, d / 2 - .06]]) f.C(x, z, .022, .46, .49, '#f2ead8', 8); f.C(.3, d / 2 - .1, .07, .42, .58, '#c0c4c4', 12); f.B(.36, .38, .5, .56, d / 2 - .12, d / 2 - .08, '#2a2a2a');}
     if (remote) {f.B(-.38, -.33, .42, .44, .06, .24, '#26282a'); f.B(-.37, -.34, .44, .442, .08, .12, '#c23b2e');}
     if (fruit) {f.C(.3, d - .14, .1, .42, .44, '#e8e2d4', 14); for (const [x, z, col] of [[.27, d - .16, '#e8892e'], [.33, d - .12, '#e8892e'], [.3, d - .18, '#d8c040']]) f.S(x, .48, z, .04, col);}
+    }
     f.solid(-w / 2, w / 2, 0, d, .45);},
   // 电视柜：两格抽屉 + 柜上杂物（热水瓶、纸巾盒、相框、小盆栽、影碟机）
   tvStand(f, {w = 1.4, c = '#7a4a2c', h = .5, clutter = true} = {}) {f.B(-w / 2, w / 2, .04, h, 0, .42, c); f.B(-w / 2 + .02, w / 2 - .02, 0, .04, .02, .4, '#4a2e1c'); f.B(-w / 2 + .05, w / 2 - .05, .08, h - .08, .42, .425, '#5a3a24');
@@ -719,7 +725,8 @@ export const FURN = {
   tvBox(f, {w = .8, h = .48, y = .55, frame = '#202022'} = {}) {f.B(-w / 2 - .03, w / 2 + .03, y + .05, y + h + .08, .12, .17, frame); f.B(-.14, .14, y, y + .05, .05, .25, frame); f.B(-.03, .03, y + .02, y + .1, .14, .16, frame); f.B(-w / 2, -w / 2 + .1, y + .055, y + .07, .17, .172, '#c8c8c8');},
   // 冰箱：上下两门、把手、门上冰箱贴、顶上盖一块蕾丝罩布、放个饼干罐
   fridge(f, {w = .62, h = 1.65, c = '#e8ebe8', top = true} = {}) {f.B(-w / 2, w / 2, 0, h, 0, .62, c); f.B(-w / 2 + .01, w / 2 - .01, h * .62, h * .625, .62, .625, '#b8bcb8'); f.B(w / 2 - .1, w / 2 - .07, h * .66, h * .9, .62, .66, '#9aa0a0'); f.B(w / 2 - .1, w / 2 - .07, h * .3, h * .56, .62, .66, '#9aa0a0');
-    for (const [x, y, col] of [[-.18, h * .85, '#d8402e'], [-.06, h * .8, '#3a8ad8'], [-.15, h * .72, '#e8c040'], [-.2, h * .5, '#f2f2f2']]) f.B(x - .035, x + .035, y - .03, y + .03, .625, .632, col);
+    if(!fine1010 || !f.furnishing)for (const [x, y, col] of [[-.18, h * .85, '#d8402e'], [-.06, h * .8, '#3a8ad8'], [-.15, h * .72, '#e8c040'], [-.2, h * .5, '#f2f2f2']]) f.B(x - .035, x + .035, y - .03, y + .03, .625, .632, col);
+    if(fine1010 && f.furnishing) f.furnishing(styledItem,'fridge1010',{w,h,top});
     if (top) {f.B(-w / 2 - .01, w / 2 + .01, h, h + .006, -.01, .63, '#f6f2ea'); f.B(-w / 2 - .01, w / 2 + .01, h - .1, h, .625, .63, '#f6f2ea'); f.C(-.1, .3, .1, h, h + .16, '#c8402e', 14); f.C(.15, .3, .08, h, h + .1, '#e8d8a0', 12);}
     f.solid(-w / 2, w / 2, 0, .62);},
   table(f, {w = .8, d = .8, h = .75, c = '#8a5a3a', top = null, cloth = null} = {}) {

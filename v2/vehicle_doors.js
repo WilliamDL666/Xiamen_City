@@ -1,6 +1,6 @@
 // 真车门共用细节：基于原曲面与玻璃边界，内把手/扶手/储物袋/喇叭/锁扣都跟门移动。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {surfaceBoundary, polygonTriangles} from './door_geometry.js?v=994';
+import {surfaceBoundary, polygonTriangles} from './door_geometry.js?v=1012';
 export function doorMesh(T,triangles,mat,parent,name='door_surface') {
   if(!triangles.length)return null;const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(triangles.flat(2),3));g.computeVertexNormals();const o=new T.Mesh(g,mat);o.name=name;o.castShadow=o.receiveShadow=true;parent.add(o);return o;
 }
@@ -42,14 +42,24 @@ export function detailVehicleDoors(T,model,car) {
     const mid=(front+back)/2,arm=bottom+height*.67;
     box(trim,arm,mid,.075,.065,length*.42,.075);box(black,arm+.04,mid+length*.12,.035,.012,.10,.09);
     box(black,bottom+height*.2,mid,.035,height*.20,length*.45,.059);box(trim,bottom+height*.14,mid,.065,.035,length*.48,.075);
-    box(black,belt-.12,back+length*.24,.025,.065,.20,-.015);box(metal,belt-.115,back+length*.24,.045,.025,.145,-.033);
+    if(car.glb!=='car_gulf_gt'){
+      box(black,belt-.12,back+length*.24,.025,.065,.20,-.015);box(metal,belt-.115,back+length*.24,.045,.025,.145,-.033);
+    }
     box(metal,arm+.10,mid+length*.22,.055,.022,.11,.085);box(metal,bottom+height*.48,back+.035,.04,.09,.035,.027);
-    for(const y of [bottom+.10,belt-.075]){const g=new T.CylinderGeometry(.025,.025,.075,8);g.translate(xAt(y,front)-side*.025,y,front-.025);(bins.get(metal)||bins.set(metal,[]).get(metal)).push(g);}
+    for(const y of [bottom+.10,belt-.075]){const g=new T.CylinderGeometry(.025,.025,.075,8);g.translate(xAt(y,front)-side*(car.glb==='car_gulf_gt'?.068:.025),y,front-.025);(bins.get(metal)||bins.set(metal,[]).get(metal)).push(g);}
     const sy=bottom+height*.30,sz=front-length*.22,speaker=new T.CylinderGeometry(Math.min(.065,height*.16),Math.min(.065,height*.16),.012,12);speaker.rotateZ(Math.PI/2);speaker.translate(xAt(sy,sz)-side*.09,sy,sz);(bins.get(black)||bins.set(black,[]).get(black)).push(speaker);
     for(const[m,gs]of bins){const o=new T.Mesh(mergeGeometries(gs),m);for(const g of gs)g.dispose();o.name='door_inner_details';o.userData.doorDetail=true;o.castShadow=true;door.add(o);}
     // 实际窗片边界上的橡胶压条，不另放一块假玻璃。
     if(windows.length)doorFrame(T,surfaceBoundary(windows),black,door,.008);
     compactDoor(T,door);
+    // 交给上下车动作的锚点。坐标与上面的金属拉手、窗台和门衬共用门铰链局部空间。
+    const zy=back+length*.24,gy=belt-(car.glb==='car_gulf_gt'?.046:.115),tailZ=back+.07;
+    door.userData.handhold={
+      outside:[xAt(gy,zy)+side*.047,gy,zy],
+      rim:[xAt(belt-.054,tailZ)-side*.016,belt-.033,tailZ],
+      pull:[xAt(arm,mid)-side*.097,arm+.044,mid],
+      end:back
+    };
     door.userData.trueDoor={curve:true,inner:true,window:windows.length>0,handle:true,sample:[xAt(bottom+height*.5,mid),bottom+height*.5,mid]};
   }
 }

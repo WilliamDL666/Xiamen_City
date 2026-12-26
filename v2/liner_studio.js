@@ -1,5 +1,6 @@
 import * as T from 'three';
-import { studio, bedroom } from './room_studio.js?v=994';
+import { studio, bedroom } from './room_studio.js?v=1012';
+import {crafted} from './finish_carve.js?v=1012';
 export const retrofit = !new URLSearchParams(location.search).has('oldrooms');
 const gold = '#d7a76b',
   ivory = '#f7ebd6',
@@ -227,7 +228,7 @@ function dining(k) {
     for (let u of [-1, 1]) k.cyl(28, 0.99 + 0.469, z + u * 1.06, 0.039, 0.957, gold);
     b(27.955, 0.513, z, 0.13, 0.832, 2.362, oak);
     for (let j = 0; j < 8; j++) b(27.86, 0.524, z - 0.985 + 0.282 * j, 0.068, 0.78, 0.067, gold);
-    for (let j = 0; j < 12; j++)
+    if (!crafted) for (let j = 0; j < 12; j++)
       k.orb(
         28.61 + 0.31 * (j % 3),
         1.288,

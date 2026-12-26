@@ -1,6 +1,6 @@
 // 仅在既有步行线铺设园路、老城巷道。不切车道、不削坡，不改变寻路与碰撞。
 // 中线和取舍依据在 tools/v2/refine_lanes.mjs。材质、夜间灯光、远近剔除沿用全城铺装池。
-import {line, nearest, sweep, paveGeo, paveMat, tuftGeo, tuftMat} from './path_kit.js?v=994';
+import {line, nearest, sweep, paveGeo, paveMat, tuftGeo, tuftMat} from './path_kit.js?v=1012';
 
 const W=1.35,H=.054;
 export function prep(D){

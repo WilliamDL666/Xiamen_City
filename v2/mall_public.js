@@ -1,4 +1,5 @@
-import {mallDetail, evergreen, parcel, leaves} from './mall_refine.js?v=994';
+import {mallLounge,mallDirectory} from './finish_gallery.js?v=1012';
+import {mallDetail, evergreen, parcel, leaves} from './mall_refine.js?v=1012';
 // ---------- 商场公共区（地编 2026-12-12，总策划：商场第 ④ 批，万象城 / SM 一期 / SM 二期一起做）----------
 // 由 mall_finish.js 在找到商场后调一次：makeMallPublic(ctx, I, cfg)。不改各商场自己的文件。
 // 先在每层按 2 米网格探出「能站、不挡人、四周空」的走廊点（商场自己的 surface / blocker），能进去的店里（WALK）不算；然后：
@@ -7,8 +8,8 @@ import {mallDetail, evergreen, parcel, leaves} from './mall_refine.js?v=994';
 //   · 中庭：悬挂装置（几十颗暖光球挂在细线上，螺旋排开）；没有中庭的 SM 一期在横街放一组节日堆头（礼盒 + 小树）
 //   · 逛街的人：toyfolk 实例化，每层 20～40 人，提着购物袋在走廊点之间慢慢走（只在商场离镜头近时才动）
 // ?oldpublic 关
-import {currentCrowd,paperBag} from './shop_walk.js?v=994';
-import {makeFolk} from './toyfolk.js?v=994';
+import {currentCrowd,paperBag} from './shop_walk.js?v=1012';
+import {makeFolk} from './toyfolk.js?v=1012';
 
 export function makeMallPublic(ctx, I, cfg) {
   const T = ctx.THREE;
@@ -50,10 +51,12 @@ export function makeMallPublic(ctx, I, cfg) {
   const placed = [];
   const spaced = (p, k, d) => !placed.some(q => q.k === k && Math.hypot(q.x - p.x, q.z - p.z) < d);
   // ---- 座椅 + 绿植池 ----
+  const lounge=mallLounge(host,cfg.name);
   let nSeat = 0;
   for (let k = 0; k < NL; k++) {const y = Y0 + LV[k], cand = PTS[k].filter((p, i) => i % 3 === 0 && clear(p.x, p.z, y, 2.4)); let n = 0;
     for (const p of cand.sort(() => rnd() - .5)) {if (n >= (cfg.seats ?? 8) || !spaced(p, k, 14)) continue; placed.push({x: p.x, z: p.z, k}); n++; nSeat++;
       const ry = AX + (rnd() < .5 ? 0 : Math.PI / 2), cs = Math.cos(ry), sn = Math.sin(ry), at = (u, v) => [p.x + u * cs + v * sn, p.z - u * sn + v * cs];
+      lounge?.rest(p.x,y,p.z,ry,nSeat);
       for (const s of [-1, 1]) {const [bx, bz] = at(s * 1.25, 0); box(M.vc, bx, y, bz, 1.6, .06, .5, ry, '#8a6446'); box(M.vc, bx, y + .42, bz, 1.6, .06, .5, ry, '#8a6446');   // 两张长椅夹一个绿植池
         for (const t of [-.65, .65]) {const [lx, lz] = at(s * 1.25 + t, 0); box(M.steel, lx, y, lz, .05, .42, .44, ry);} const [kx, kz] = at(s * 1.25, s * .22); box(M.vc, kx, y + .48, kz, 1.6, .38, .05, ry, '#8a6446');}
       box(M.vc, p.x, y, p.z, .8, .5, .8, ry, '#d8d0c2'); box(M.steel, p.x, y + .5, p.z, .84, .03, .84, ry);
@@ -73,11 +76,11 @@ export function makeMallPublic(ctx, I, cfg) {
       BLK.push([p.x, p.z, 2.1, y - .5, y + 1.5]);}}
   // ---- 导视牌 ----
   const floorText = cfg.floors || LV.map((_, k) => [`${cfg.names ? cfg.names[k] : 'L' + (k + 1)}`, (I.WALK || []).filter(w => w.k === k).map(w => w.spec && w.spec.name).filter(Boolean).slice(0, 4).join(' · ') || '购物 · 餐饮']);
-  const dirT = cvs(256, 512, (g, w, h) => {g.fillStyle = cfg.signBg || '#1d2a33'; g.fillRect(0, 0, w, h); g.fillStyle = cfg.signFg || '#e8c97a'; g.font = 'bold 30px "Microsoft YaHei",sans-serif'; g.textAlign = 'center'; g.fillText(cfg.title || '楼层索引', w / 2, 46);
+  const dirT = lounge ? cvs(512,1024,(g,w,h)=>mallDirectory(g,w,h,cfg,LV,I.act?.spots,floorText)) : cvs(256, 512, (g, w, h) => {g.fillStyle = cfg.signBg || '#1d2a33'; g.fillRect(0, 0, w, h); g.fillStyle = cfg.signFg || '#e8c97a'; g.font = 'bold 30px "Microsoft YaHei",sans-serif'; g.textAlign = 'center'; g.fillText(cfg.title || '楼层索引', w / 2, 46);
     g.fillRect(30, 62, w - 60, 2); const n = floorText.length; floorText.slice().reverse().forEach(([f, t], i) => {const y = 100 + i * (h - 130) / n; g.fillStyle = cfg.signFg || '#e8c97a'; g.font = 'bold 36px sans-serif'; g.textAlign = 'left'; g.fillText(f, 22, y + 10);
       g.fillStyle = '#ffffff'; g.font = '17px "Microsoft YaHei",sans-serif'; const words = t.split(' · '); words.forEach((wd, j) => g.fillText(wd, 92, y - 6 + j * 22));});});
   const signM = new T.MeshBasicMaterial({map: dirT, toneMapped: false}); signM.userData.noFinish = true;
-  const signAt = (x, z, k, ry) => {const y = Y0 + LV[k]; box(M.vc, x, y, z, .76, 2.3, .22, ry, '#2a2d31'); box(M.steel, x, y + 2.3, z, .8, .04, .26, ry);
+  const signAt = (x, z, k, ry) => {const y = Y0 + LV[k]; lounge?.kiosk(x,y,z,ry,k); box(M.vc, x, y, z, .76, 2.3, .22, ry, '#2a2d31'); box(M.steel, x, y + 2.3, z, .8, .04, .26, ry);
     for (const s of [-1, 1]) {const g = new T.PlaneGeometry(.66, 1.32); if (s < 0) g.rotateY(Math.PI); g.translate(0, 1.4, s * .115); g.rotateY(ry); g.translate(x, y, z); push(signM, g);}
     BLK.push([x, z, .55, y - .5, y + 2.4]);};
   let nSign = 0;

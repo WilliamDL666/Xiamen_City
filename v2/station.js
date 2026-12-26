@@ -1,6 +1,10 @@
-import {freePix} from './freepix.js?v=994';
-import {traveler} from './train_guest.js?v=994';
-import {railDetail} from './rail_detail.js?v=994';
+import {stationDining} from './snack_windows.js?v=1012';
+import {stationFlow,coachBody} from './finish_travelers.js?v=1012';
+import {crafted} from './finish_carve.js?v=1012';
+import {makeFolk} from './toyfolk.js?v=1012';
+import {freePix} from './freepix.js?v=1012';
+import {traveler} from './train_guest.js?v=1012';
+import {railDetail} from './rail_detail.js?v=1012';
 // 厦门站：照实景复刻的站房（Blender 模型 assets/xmmarks/station.glb）+ 能走进去的内部：
 //   南、北立面正中是大门 → 进站楼门厅 → 两侧坡道上到二层高架候车厅（座椅、立柱、检票口牌子）
 //   → 候车厅里每个站台正上方开一个楼梯口，走楼梯下到站台 → 站台上白色弧形长雨棚，股道上停着动车。
@@ -20,7 +24,7 @@ export async function makeStation(ctx) {
   root.updateMatrixWorld(true);
 
   // ---- 站房模型 ----
-  const gl = await GL.loadAsync('../assets/xmmarks/station.glb?v=994');
+  const gl = await GL.loadAsync('../assets/xmmarks/station.glb?v=1012');
   const glMats = [];
   gl.scene.traverse(o => {if (o.isMesh) {o.castShadow = o.receiveShadow = true; o.material.roughness = .55; o.material.emissive = new THREE.Color('#ffffff'); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = 0; glMats.push(o.material);}});
   root.add(gl.scene);
@@ -252,7 +256,7 @@ export async function makeStation(ctx) {
           const xe = Math.min(x + 7.6, xb);
           for (const [zs, dir] of [[z, -1], [z + .9, 1]]) {
             box(M.seat, x, xe, DECK + .42, DECK + .48, zs - .26, zs + .26);
-            box(M.seat, x, xe, DECK + .48, DECK + 1.0, zs + dir * .24 - .03, zs + dir * .24 + .03);
+            box(M.seat, x, xe, DECK + .48, DECK + 1.0, zs + (crafted ? -dir : dir) * .24 - .03, zs + (crafted ? -dir : dir) * .24 + .03);
           }
           box(M.grey, x + .2, xe - .2, DECK, DECK + .42, z + .4, z + .5);
         }
@@ -283,6 +287,7 @@ export async function makeStation(ctx) {
     }
   }
   // 两侧夹层：下面一排商铺（只写品类，不编店名），上面白色挑台 + 蓝色电子屏
+  const counters=[];
   const SHOPS = ['便利店', '餐饮', '特产', '书报', '饮品', '母婴室', '餐饮', '便利店', '特产', '饮品'];
   for (const s of [-1, 1]) {
     const xf = s * XI;
@@ -292,11 +297,14 @@ export async function makeStation(ctx) {
     for (let z = za + 2; z < zb - 8; z += 12) {
       box(M.shopg, xf - s * .2 - .05, xf - s * .2 + .05, DECK, DECK + 3.6, z + .4, z + 11.6);                      // 店面玻璃（亮）
       box(M.white, xf - .2, xf + .2, DECK, DECK + 5.2, z - .3, z + .3);                                            // 隔柱
-      shopSign(xf - s * .35, DECK + 4.3, z + 6, s, SHOPS[k++ % SHOPS.length]);
+      const name=SHOPS[k++ % SHOPS.length];
+      shopSign(xf - s * .35, DECK + 4.3, z + 6, s, name);
+      if(name==='餐饮'||name==='饮品')counters.push({x:xf-s*.68,y:DECK,z:z+6,s,n:name});
       box(M.led, xf - s * .25 - .05, xf - s * .25 + .05, DECK + 6.0, DECK + 6.9, z + 3, z + 9);                    // 挑台上的蓝色电子屏
     }
     rect(Math.min(xf, s * WD / 2), Math.max(xf, s * WD / 2), za, zb, DECK - .5, DECK + 5);
   }
+  stationDining(ctx,root,counters,L2W,gy+DECK,f,rect);
   // 检票闸机：每个楼梯口前一排
   const LANES = [], GX = -SX - 3.2, flapM = new THREE.MeshStandardMaterial({color: '#bcd6da', roughness: .1, metalness: .1, transparent: true, opacity: .55, side: THREE.DoubleSide});
   for (const h of holes) {
@@ -424,17 +432,18 @@ export async function makeStation(ctx) {
         const bx0 = c === 0 ? xa + nose : xa, bx1 = c === CARS - 1 ? xb - nose : xb;
         {const sh = new THREE.Shape(), hw = 1.65, r = .75;                                 // 车身：圆角断面挤出
           sh.moveTo(-hw, 0); sh.lineTo(hw, 0); sh.lineTo(hw, 3.6 - r); sh.quadraticCurveTo(hw, 3.6, hw - r, 3.6); sh.lineTo(-hw + r, 3.6); sh.quadraticCurveTo(-hw, 3.6, -hw, 3.6 - r); sh.closePath();
-          const g = new THREE.ExtrudeGeometry(sh, {depth: bx1 - bx0, bevelEnabled: false, curveSegments: 4}); g.deleteAttribute('uv'); g.rotateY(Math.PI / 2); g.translate(bx0, yb, zt); T.tw.push(g);}
-        for (let x = bx0 + 2.6; x < bx1 - 2.4; x += 2.1) for (const sd of [-1, 1]) bx('tdark', x, x + 1.4, yb + 1.95, yb + 2.7, zt + sd * 1.66 - .02, zt + sd * 1.66 + .02);   // 车窗
+          if(crafted&&doorsOut)coachBody(THREE,T,sh,bx0,bx1,yb,zt,[xa+.9,xb-1.9]);
+      else {const g = new THREE.ExtrudeGeometry(sh, {depth: bx1 - bx0, bevelEnabled: false, curveSegments: 4}); g.deleteAttribute('uv'); g.rotateY(Math.PI / 2); g.translate(bx0, yb, zt); T.tw.push(g);}}
+        for (let x = bx0 + 2.6; x < bx1 - (crafted&&doorsOut?3.37:2.4); x += 2.1) for (const sd of [-1, 1]) bx('tdark', x, x + 1.4, yb + 1.95, yb + 2.7, zt + sd * 1.66 - .02, zt + sd * 1.66 + .02);   // 车窗
         for (const xd of [xa + .9, xb - 1.9]) for (const sd of [-1, 1]) {
-          if (doorsOut) {bx('tdark', xd, xd + 1.0, yb + .3, yb + 2.55, zt + sd * 1.645 - .01, zt + sd * 1.645 + .01); doorsOut.push({x: xd + .5, sd, y: yb + 1.425, dirS: xd < (xa + xb) / 2 ? 1 : -1});}
+          if (doorsOut) {if(!crafted)bx('tdark', xd, xd + 1.0, yb + .3, yb + 2.55, zt + sd * 1.645 - .01, zt + sd * 1.645 + .01); doorsOut.push({x: xd + .5, sd, y: yb + 1.425, dirS: xd < (xa + xb) / 2 ? 1 : -1});}
           else bx('grey', xd, xd + 1.0, yb + .3, yb + 2.55, zt + sd * 1.66 - .025, zt + sd * 1.66 + .025);      // 车门
         }
         if (c === 2 || c === 5) {                                                         // 受电弓
           for (const t of [-1, 1]) T.grey.push(new THREE.BoxGeometry(2.2, .06, .06).rotateZ(t * .5).translate((xa + xb) / 2 + t * .9, ytop + .55, zt));
           bx('grey', (xa + xb) / 2 - .9, (xa + xb) / 2 + .9, ytop + 1.05, ytop + 1.1, zt - .6, zt + .6); bx('dark', (xa + xb) / 2 - 1.2, (xa + xb) / 2 + 1.2, ytop, ytop + .15, zt - .4, zt + .4);
         }
-        bx(stripe, bx0, bx1, yb + 1.2, yb + 1.45, zt - 1.67, zt + 1.67);
+        if(!crafted||!doorsOut)bx(stripe, bx0, bx1, yb + 1.2, yb + 1.45, zt - 1.67, zt + 1.67);
         if (ti === 1) bx('tg', bx0, bx1, yb + 1.5, yb + 1.58, zt - 1.67, zt + 1.67);
         bx('dark', xa + 2, xb - 2, yr, yb, zt - 1.3, zt + 1.3);                           // 转向架、车底
         if (head) {                                                                       // 流线型车头
@@ -467,7 +476,7 @@ export async function makeStation(ctx) {
       root.add(grp);
       TRAIN.g = grp; TRAIN.zt = zt;
       const dg = new THREE.BoxGeometry(1.0, 2.25, .05);
-      for (const d of TD) {d.m = new THREE.Mesh(dg, M.grey.m); d.m.position.set(d.x, d.y, zt + d.sd * 1.66); d.m.castShadow = true; grp.add(d.m);}
+      for (const d of TD) {d.m = new THREE.Mesh(dg, M.grey.m); d.m.position.set(d.x, d.y, zt + d.sd * 1.66); if(crafted&&Math.abs(d.x)>97)d.m.scale.setScalar(.001);d.m.castShadow = true; grp.add(d.m);}
       // 这列车靠哪个站台、在哪一侧
       let best = null; for (const q of PL) {const e = Math.abs(Math.abs(zt - q.zc) - q.hw - 1.9); if (e < 3 && (!best || e < best.e)) best = {q, e};}
       TRAIN.doors = TD; TRAIN.PM = best && best.q; TRAIN.psd = best ? Math.sign(best.q.zc - zt) : 1;
@@ -499,7 +508,8 @@ export async function makeStation(ctx) {
   // ---- 停站时上下车的旅客：先下后上（实例化的小人，每次进站重新排）----
   const PAX = [], NP = 48;
   let paxB = null, paxR = null;
-  {
+  const flow=stationFlow(THREE,root,TRAIN,NP);
+  if(!flow){
     const {body,rest} = traveler(THREE,mergeGeometries);
     paxB = new THREE.InstancedMesh(body, new THREE.MeshStandardMaterial({roughness: .8}), NP);
     paxR = new THREE.InstancedMesh(rest, new THREE.MeshStandardMaterial({vertexColors: true, roughness: .8}), NP);
@@ -518,13 +528,15 @@ export async function makeStation(ctx) {
     for (const d of TRAIN.doors) {
       if (d.sd !== sd || d.x < q.x0 + 3 || d.x > q.x1 - 3) continue;
       const nA = Math.floor(R2() * 3), nB = 1 + Math.floor(R2() * 3);
-      for (let i = 0; i < nA && PAX.length < NP; i++) PAX.push({k: 0, a: [d.x + (R2() - .5) * .4, zin], b: [d.x + (R2() - .5) * 10, edge + sd * (3 + R2() * Math.max(1, 2 * q.hw - 5))], t0: IN + 4.5 + i * 1.4 + R2() * .5, sp: 1.1 + R2() * .3});
-      for (let i = 0; i < nB && PAX.length < NP; i++) {const side = i % 2 ? 1 : -1; PAX.push({k: 1, a: [d.x + side * (1.1 + R2() * 1.6), edge + sd * (1.5 + R2() * 1.4)], b: [d.x + (R2() - .5) * .3, zin], t0: IN + 9.5 + i * 1.5 + R2() * 1.5, sp: 1.0 + R2() * .3});}
+      for (let i = 0; i < nA && PAX.length < NP; i++) PAX.push({k: 0, door:d.x, rank:i, a: [d.x + (R2() - .5) * .4, zin], b: [d.x + (R2() - .5) * 10, edge + sd * (3 + R2() * Math.max(1, 2 * q.hw - 5))], t0: IN + 4.5 + i * 1.4 + R2() * .5, sp: 1.1 + R2() * .3});
+      for (let i = 0; i < nB && PAX.length < NP; i++) {const side = i % 2 ? 1 : -1; PAX.push({k: 1, door:d.x, rank:i>>1, side, a: [d.x + side * (1.1 + R2() * 1.6), edge + sd * (1.5 + R2() * 1.4)], b: [d.x + (R2() - .5) * .3, zin], t0: IN + 9.5 + i * 1.5 + R2() * 1.5, sp: 1.0 + R2() * .3});}
     }
   }
   const _pm = new THREE.Matrix4(), _pq = new THREE.Quaternion(), _pv = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1), _up = new THREE.Vector3(0, 1, 0);
   function paxUpdate(t) {
-    const q = TRAIN.PM; if (!q || !paxB) return;
+    const q = TRAIN.PM; if (!q) return;
+    if(flow)return flow.update(t,PAX);
+    if(!paxB)return;
     for (let i = 0; i < NP; i++) {
       const o = PAX[i];
       let vis = false, x = 0, z = 0, yaw = 0, bob = 0;
@@ -621,13 +633,18 @@ export async function makeStation(ctx) {
     for (const x of [-(XI - 1.5), XI - 1.5]) path([[x, za + 3, DECK], [x, zb - 3, DECK]], 1.0, 2);
     for (const h of holes) {const zc = (h.z0 + h.zm) / 2; path([[-16, zc, DECK], [-SX, zc, DECK], [SX, zc, h.p.top], [SX + 25, zc, h.p.top]], .6, 1);}
     for (const p of PL) path([[p.x0 + 6, p.zc, p.top], [p.x1 - 6, p.zc, p.top]], Math.max(.4, Math.min(1.4,p.hw - 2.1)), 2);
-    // 坐着、站着排队的人：方块小人（和街上行人一个风格），顶点色合并成一个网格
+    // 两侧相背就坐，预留小腿、行李和过道。相同造型按原来区域合批。
+    const travelers=[];
     const pos = [], col = [], C3 = new THREE.Color();
     const SHIRT = ['#c0392b', '#2e86c1', '#f4f6f6', '#27ae60', '#f1c40f', '#8e44ad', '#34495e', '#e67e22', '#d5d8dc', '#1abc9c'], PANT = ['#1b2631', '#2c3e50', '#566573', '#7d6608', '#17202a'], SKIN = ['#e0b896', '#d1a17a', '#c68e64'];
     const bxc = (x0, x1, y0, y1, z0, z1, c) => {const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2).toNonIndexed(); const a = g.attributes.position.array; for (let i = 0; i < a.length; i++) pos.push(a[i]); C3.set(c); for (let i = 0; i < a.length / 3; i++) col.push(C3.r, C3.g, C3.b);};
     let sd = 7; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647, pk = a => a[Math.floor(R() * a.length)];
     const seated = (x, zs, fz) => {                     // fz：脸朝 +z 还是 -z
       const y = DECK + .48, sh = pk(SHIRT), pa = pk(PANT), sk = pk(SKIN);
+      if (crafted) {
+        const v=Math.abs(Math.round(x*31+zs*127))%16;
+        travelers.push({x,y:DECK+.024,z:zs,ry:fz<0?Math.PI:0,s:.93+(v%4)*.023,v});return;
+      }
       bxc(x - .2, x + .2, y, y + .14, zs - .05 * fz, zs + .4 * fz, pa);        // 大腿
       bxc(x - .19, x + .19, DECK, y, zs + .34 * fz, zs + .46 * fz, pa);        // 小腿
       bxc(x - .21, x + .21, y + .1, y + .66, zs - .12, zs + .12, sh);          // 上身
@@ -635,11 +652,14 @@ export async function makeStation(ctx) {
       bxc(x - .11, x + .11, y + .86, y + .95, zs - .11, zs + .11, '#1c1c1c');  // 头发
     };
     // 检票队沿闸机两侧排开，中间给玩家留出通道。
-    const qb = new THREE.InstancedMesh(paxB.geometry,paxB.material,holes.length*14);
-    const qr = new THREE.InstancedMesh(paxR.geometry,paxR.material,holes.length*14);
+    const queue=[];
+    const qb = crafted?null:new THREE.InstancedMesh(paxB.geometry,paxB.material,holes.length*14);
+    const qr = crafted?null:new THREE.InstancedMesh(paxR.geometry,paxR.material,holes.length*14);
     let waiting=0;
     const standing=(x,z)=>{
-      const m=new THREE.Matrix4().makeRotationY(Math.PI*.5+.16*(R()-.5));
+      const ry=Math.PI*.5+.16*(R()-.5);
+      if(crafted){queue.push({x,y:DECK+.015,z,ry,s:.9+.091*R(),v:(queue.length*7+Math.floor(R()*5))%16});return;}
+      const m=new THREE.Matrix4().makeRotationY(ry);
       const s=.9+.13*R();m.scale(new THREE.Vector3(s,s,s));m.setPosition(x,DECK,z);
       qb.setMatrixAt(waiting,m);qr.setMatrixAt(waiting,m);
       qb.setColorAt(waiting++,new THREE.Color(pk(SHIRT)));
@@ -647,10 +667,15 @@ export async function makeStation(ctx) {
     for (const [z0, z1] of bands) for (let z = z0 + 1.2; z < z1 - 1.4; z += 3.6)
       for (const [xa, xb] of [[-XI + 3, -12], [12, XI - 3]]) for (let x = xa; x < xb - 2; x += 8.4) {
         const xe = Math.min(x + 7.6, xb);
-        for (const [zs, dir] of [[z, -1], [z + .9, 1]]) for (let q = x + .35; q < xe - .3; q += .62) if (R() < .16) seated(q, zs, -dir);
+        for (const [zs, dir] of [[z, -1], [z + .9, 1]]) for (let q = x + .35; q < xe - .3; q += .62) if (R() < .16) {
+          const nearBag=dir<0&&q<x+.92&&Math.abs(Math.round(x*4+z))%3===0;
+          if (!crafted||!nearBag) seated(q,zs,crafted?dir:-dir);
+        }
       }
     for (const h of holes) for (let k = 0; k < 7; k++) for (const dz of [-.42, .82]) if (R() < .8) standing(-SX - 4.6 - k * .75, (h.z0 + h.z1) / 2 + dz);   // 检票口前排队
-    qb.count=qr.count=waiting;root.add(qb,qr);
+    if(travelers.length)makeFolk(THREE).crowd(root,travelers,'sit');
+    if(queue.length)makeFolk(THREE).crowd(root,queue,'stand');
+    if(qb){qb.count=qr.count=waiting;root.add(qb,qr);}
     if (pos.length) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
       const pm = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .8});

@@ -37,7 +37,7 @@ export function solarCycle(ctx,sky,sea,look,weather){
   const shade=(dst,a,b,c)=>dst.copy(a).lerp(b,q.gold).lerp(c,q.moon);
   // 同一组 uniform 驱动天空、窗户反射、海面、近处车漆和原有平行光。
   ctx.onFrame.push(dt=>{
-    const key=ctx.getTod(),m=ctx.cityRace?.lightMinutes??ctx.game?.clock?.();
+    const key=ctx.getTod(),m=ctx.bay?.lightMinutes??ctx.cityRace?.lightMinutes??ctx.game?.clock?.();
     if(!hours[key]||!Number.isFinite(m))return;
     const w=weather(),cover=sky.uCover.value,fire=sky.uFire.value,clear=1-fade(.29,.86,cover);
     skyAt(m,key,q);

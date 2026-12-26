@@ -1,6 +1,9 @@
 // 四座新商场的样板店内装（任务书 12-23 风格统一）：墙地顶、家具、陈列全部用 SM / 万象城现成的做法——
 // finish_carve.js（圆角截面、招牌）、finish_objects.js（画框、花毯、瓶罐）、finish_boutique.js（软包椅、购物袋）、retail_food.js（护墙板、梁、彩色吊灯、茶点）、retail_wear.js（人台、衣服）
 // STYLES[类型](O, T)：O 和 mall_kit2.js 的 SHOP2 一样（u 沿门头、v 往店里），回传 {group, verts, free}，并填好 O.staff / guest / queue / room / blk
+import {shopLight} from './mall_showcase_atrium.js?v=1012';
+export {installAtrium} from './mall_showcase_atrium.js?v=1012';
+import {dressShowcase} from './mall_showcase.js?v=1012';
 import {carve} from './finish_carve.js?v=1012';
 import {gold, shell, blue, jade, red, amber, oak, tea, pearl, carpet, bottle, readingLamp} from './finish_objects.js?v=1012';
 import {paddedSeat, saleBag} from './finish_boutique.js?v=1012';
@@ -27,14 +30,14 @@ export function room(O, T, name, draw, lift = 0) {
         const m = new T.Mesh(new T.PlaneGeometry(wu, h), new T.MeshBasicMaterial({map: t, toneMapped: false, transparent: true, depthWrite: false})); m.position.set(f * u, y, -v); glows.push(m);},
       mesh: m => extra.push(m)};                                                                                     // 餐饮、服装件（x = u、z = v）挂进来
     draw(R);
+    dressShowcase(R,O,T);
   }, {x: w.mx, z: w.mz, y: O.y0, yaw: Math.atan2(w.nx, w.nz)});
   if (!root) return null;
-  // 明度：样板对照要求不低于九成。室内没有直射光，受光材质整体加一点自发光（顶点属性 lamp，不改 finish_carve.js）
-  root.traverse(o => {const a = o.isMesh && o.geometry.attributes.lamp; if (a) for (let i = 0; i < a.count; i++) a.array[i] += LIFT + lift;});
+  shopLight(root,.67+.77*(LIFT+lift));
   for (const m of glows) root.add(m);
   for (const m of extra) if (m) {m.scale.set(f, 1, -1); root.add(m);}
   let verts = 0; parent.traverse(o => {if (o.isMesh) {verts += o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count; o.geometry.computeBoundingSphere();}});
-  const free = () => parent.traverse(o => {if (!o.isMesh) return; o.geometry.dispose(); const m = o.material; if (m && !m.userData.noFinish) {if (m.map) m.map.dispose(); m.dispose();}});
+  const free = () => parent.traverse(o => {if (!o.isMesh) return; if(o.isInstancedMesh)o.dispose(); o.geometry.dispose(); const m = o.material; if (m && !m.userData.noFinish) {if (m.map) m.map.dispose(); m.dispose();}});
   return {group: parent, verts, free};
 }
 

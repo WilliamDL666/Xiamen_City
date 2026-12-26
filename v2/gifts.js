@@ -1,4 +1,4 @@
-import {itemPic} from './item_art.js?v=994';
+import {itemPic} from './item_art.js?v=1012';
 // ---------- 送手信给熟人（玩法设计 2026-12-03，《玩法设计-背包物品用途方案》第二节，总策划拍板）----------
 // 城里四个有固定地点的熟人：林阿姨（轮渡码头售票口）、小周（钟鼓索道下站）、老许（胡里山炮台门口）、阿琴（鼓浪屿龙头路口）。
 // 走近按 F「送手信」→ 从背包里挑一样手信送出：
@@ -8,7 +8,7 @@ import {itemPic} from './item_art.js?v=994';
 // 能送的：街边手信六样（馅饼、鱼皮花生、铁观音、明信片、牛轧糖、凤梨酥）、博饼博到的饼。
 // 事件：gift {npc, id}（每日委托「带一份手信给某人」）、favor_max 人物 id（成就）。存档 xm.favor。
 // 对外：ctx.gifts = {NPC, favor(id), ticketDeal(o), state(), give(npc, itemId)}；game.js 的售票窗口调 ticketDeal
-import {makeToy} from './toy.js?v=994';
+import {makeToy} from './toy.js?v=1012';
 
 const NPC = [
   {id: 'lin', n: '林阿姨', role: '轮渡售票员', key: 'ferry', spot: '轮渡码头 · 林阿姨', fav: 'xb', favN: '馅饼', shirt: '#3f7faf', pants: '#2b3a55', hair: '#2a2220',
@@ -35,9 +35,9 @@ export async function makeGifts(ctx) {
   const pick = a => a && a.length ? a[Math.floor(Math.random() * a.length)] : '';
   // 能送的东西：手信六样按原价；博饼的饼按 ¥20 算
   const PRICE = {}; for (const g of G.GIFT || []) PRICE[g.id] = g.p;
-  // 实付价：背包里同一种手信按平均价记；没记过的（别处拿来的、老存档）按原价
-  const backOf = k => Math.floor((S.paid && S.paid[k] >= 0 ? S.paid[k] : PRICE[k] || 20) / 2);
-  const paid = (k, p, had) => {S.paid = S.paid || {}; const o = S.paid[k] >= 0 ? S.paid[k] : PRICE[k] || p; S.paid[k] = +((o * had + p) / (had + 1)).toFixed(2); save();};
+  // 回礼以实付为准。赠品、博饼奖品和没有付款记录的旧物只增加好感。
+  const backOf = k => Math.floor((S.paid?.[k]||0)/2);
+  const paid = (k, p, had) => {S.paid = S.paid || {}; const o = S.paid[k] || 0; S.paid[k] = +((o * had + p) / (had + 1)).toFixed(2); save();};
   const giftable = () => Object.keys(G.S.bag).filter(k => G.S.bag[k] > 0 && (PRICE[k] || (G.cakeSt && G.cakeSt(k)))).map(k => ({k, n: G.itemName(k), c: G.S.bag[k], p: PRICE[k] || 20}));
 
   // ---- 摆人：落脚点往前 3 米、偏 1.6 米，找一块能站的地；人朝着落脚点（玩家过来的方向）----

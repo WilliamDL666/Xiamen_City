@@ -1,3 +1,4 @@
+import {activityIcon} from './ui_icons.js?v=1012';
 // 体育运动界面（UI设计 · 2026-12-04，总策划《体育运动设计》）：跑步 HUD、倒计时、点球方向和蓄力、投篮角度、成绩弹窗、手机「运动」App。
 // 游泳、广场舞的节奏条是外包任务书 29 的 v2/rhythm.js，不在这里。
 // 只管界面和按键判定，玩法、计时、成绩存档在玩法设计那边。样式在 ui.css「运动」一节；用法见「UI设计-组件用法.md」第 10 节。
@@ -66,6 +67,7 @@ xmUI.dirPick = function ({cols = 3, rows = 2, onPick, hint = '方向键选位置
   const paint = () => el.querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.i === cur));
   const pick = i => {if (done) return; done = true; cur = i; paint(); el.classList.add('locked'); setTimeout(() => api.close(), 260); try {onPick && onPick(i);} catch (e) {console.error('点球 onPick', e);}};
   const key = e => {
+    if (done) return; // 方向已锁定、退场动画还没结束时，让按键交给新出现的蓄力条。
     const c = cur % cols, r = Math.floor(cur / cols); let hit = true;
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') cur = r * cols + Math.max(0, c - 1);
     else if (e.code === 'ArrowRight' || e.code === 'KeyD') cur = r * cols + Math.min(cols - 1, c + 1);
@@ -138,11 +140,7 @@ ${r.line ? `<p class="line">${esc(r.line)}</p>` : ''}
 
 // ================= 手机「运动」App =================
 let sel = null;
-function sportIcon(o) {
-  const k = o.id.replace(/^(run|swim)\d+$/, '$1');
-  if (!['run','pk','hoop60','swim','dance'].includes(k)) return esc(o.icon);
-  return '<img src="../assets/ui/play/play_'+k+'.webp" width="42" height="42" style="object-fit:contain;max-width:100%;max-height:100%" alt="">';
-}
+const sportIcon=o=>activityIcon(o.id,o.icon);
 export function sportsHTML() {
   const c = window.__v2 && window.__v2.ctx, S = c && c.sports && c.sports.stats; if (!S) return '<div class="card tip">运动记录还没准备好</div>';
   let L = []; try {L = c.sports.stats() || [];} catch (e) {console.error('运动 stats()', e);}
@@ -153,7 +151,7 @@ export function sportsHTML() {
 <div class="card"><div class="lb">排行榜 · 厦大同学</div><ol class="xsp-board">${(o.board || []).map((b, i) => `<li class="${b.me ? 'me' : ''}"><i>${i + 1}</i><span>${esc(b.n)}</span><b>${esc(b.v)}</b></li>`).join('')}</ol></div>
 ${o.tip ? `<div class="card tip">${esc(o.tip)}</div>` : ''}`;}
   const tot = L.reduce((s, o) => s + (o.times || 0), 0);
-  return `<div class="xsp-top"><span class="ic">🏟️</span><div><small>上弦场 · 厦门体育中心</small><b>${tot ? `一共运动了 ${tot} 次` : '去运动一下吧'}</b><span>破纪录有奖金 · 运动完神清气爽，体力上限 +10</span></div></div>
+  return `<div class="xsp-top"><span class="ic"><img src="../assets/ui/wave7/d12.jpg?v=1012" alt="" width="42" height="42" style="border-radius:12px"></span><div><small>上弦场 · 厦门体育中心</small><b>${tot ? `一共运动了 ${tot} 次` : '去运动一下吧'}</b><span>破纪录有奖金 · 运动完神清气爽，体力上限 +10</span></div></div>
 ${L.map(o => `<button class="xsp-it" data-xsp="open:${esc(o.id)}"><span class="ic">${sportIcon(o)}</span><div><b>${esc(o.n)}</b><small>${esc(o.place || '')}</small></div><div class="bs"><b>${esc(o.best || '—')}</b><small>${o.times ? `${o.times} 次` : '还没玩过'}${o.rank ? ` · 第 ${o.rank} 名` : ''}</small></div><i>›</i></button>`).join('')}`;
 }
 export function sportsClick(a) {

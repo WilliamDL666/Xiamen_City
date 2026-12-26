@@ -1,19 +1,20 @@
-import {invincible,setInvincible} from './protection.js?v=994';
+import {appIcon,appHeader} from './wave_art.js?v=1012';
+import {installEgret,egretApp} from './egret_phone.js?v=1012-lu1';
+import {invincible,setInvincible} from './protection.js?v=1012';
 // 手机界面（UI设计 · 2026-12-03，用户：「打开手机就是手机的界面，然后委托就是有任务系统啥的」）
 // 手机的开关、钱包 / 接单 / 印章这些页面的内容仍然在 game.js；任务数据和规则在 quest.js（玩法设计）。这里只管「长得像一部手机」：
 //   · 机身外壳：挖孔摄像头、状态栏（游戏时间、信号、5G、电量）、底部横条（点了回主屏）、打开滑入 / 收起滑出、背后变暗虚化（不暂停游戏）
-//   · 新主屏（ctx.phonePages.home）：时间小组件 + 当前追踪任务 + 12 个 App 图标
+//   · 新主屏（ctx.phonePages.home）：时间小组件、追踪任务和应用图标
 //   · 任务 App（ctx.phonePages.task）：主线 / 支线 / 每日委托 / 已完成 四个页签；每条任务有发布人、描述、步骤打勾、奖励、地点距离、「追踪」「前往」
 //   · 设置 App（ctx.phonePages.settings）：声音、无限体力、无限金钱、昼夜
 //   · 右侧追踪卡的「下一步」（xmUI.questNext）和折叠
 // 样式在 ui.css「手机」一节。
-import {NPC_ART, PHONE_ART, JOB_ART} from './ui_art.js?v=994';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
-import {workHTML, workClick, workReset} from './workui.js?v=994';   // 打工 App、上班提示、记分牌、下班结算（xmUI.workIn / workHud / workResult）
-import {sportsHTML, sportsClick, sportsReset} from './sportsui.js?v=994';
-import {LIFE_PAGES, lifeClick, lifeReset} from './lifeui.js?v=994';   // 第三期：网购、家居（摆放模式）、我的店（xmUI.placeMode），规则接 ctx.life   // 运动：计时牌、点球、投篮、节奏条、成绩弹窗（xmUI.sport*），手机「运动」App
+import {NPC_ART} from './ui_art.js?v=1012';   // 发布人头像（assets/ui/npc/<key>.webp），没有的照旧用色块字
+import {workHTML, workClick, workReset} from './workui.js?v=1012';   // 打工 App、上班提示、记分牌、下班结算（xmUI.workIn / workHud / workResult）
+import {sportsHTML, sportsClick, sportsReset} from './sportsui.js?v=1012';
+import {LIFE_PAGES, lifeClick, lifeReset} from './lifeui.js?v=1012';   // 第三期：网购、家居（摆放模式）、我的店（xmUI.placeMode），规则接 ctx.life   // 运动：计时牌、点球、投篮、节奏条、成绩弹窗（xmUI.sport*），手机「运动」App
 const xmUI = window.xmUI = window.xmUI || {};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const IC = n => /^[a-z0-9_]+$/i.test(n) ? `<img src="../assets/ui/icons/${n}.png" alt="">` : `<span class="xp-em">${n}</span>`;   // 外包任务书 2：图标名是英文就用 png，传 emoji 就直接显示
 const V = () => window.__v2, C = () => V() && V().ctx;
 const hhmm = m => {m = ((m % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(Math.floor(m % 60)).padStart(2, '0');};
 const clock = () => {const v = V(); return v && v.ride && v.ride.G ? v.ride.G.min : 480;};
@@ -115,14 +116,14 @@ function taskHTML() {
   const list = A[tab];
   if (!list.length) h += `<div class="card tip">${tab === 'done' ? '还没有完成的任务，先去追踪一条吧' : tab === 'daily' ? '今天的委托都做完了，明天再来' : '这里的任务都做完了'}</div>`;
   for (const o of list) {
-    if (o.locked) {h += `<div class="xq lock">${avatar(o.npc)}<div class="xq-b"><span class="xq-h">${esc(o.head)} · 未解锁</span><b>${esc(o.t)}</b></div><span class="xq-lk">🔒</span></div>`; continue;}
+    if (o.locked) {h += `<div class="xq lock">${avatar(o.npc)}<div class="xq-b"><span class="xq-h">${esc(o.head)} · 未解锁</span><b>${esc(o.t)}</b></div><span class="xq-lk">${appIcon('lock')}</span></div>`; continue;}
     const on = o.key === trk && !o.done, pct = Math.round(Math.min(1, o.c / o.n) * 100);
     h += `<div class="xq${on ? ' on' : ''}${o.done ? ' fin' : ''}">
 <div class="xq-top">${avatar(o.npc)}<div class="xq-p"><b>${esc(o.npc.n)}</b><small>${esc(o.npc.r)}</small></div>${on ? '<span class="xq-tag">追踪中</span>' : o.done ? '<span class="xq-tag ok">已完成</span>' : `<span class="xq-tag k">${esc(o.head)}</span>`}</div>
 <div class="xq-t">${esc(o.t)}</div>${(() => {const C = window.xmContent, L = C && C.npcLine ? C.npcLine(o.npc.n, o.npc.r, o.done, (o.t || '').length) : ''; return L ? `<div class="xq-d">「${esc(L)}」</div>` : '';})()}${o.d ? `<div class="xq-d">${esc(o.d)}</div>` : ''}
 <ul class="xq-s">${o.steps.map(s => `<li class="${s.ok ? 'ok' : ''}"><i></i>${esc(s.t)}</li>`).join('')}</ul>
 <div class="xq-pg"><i><b style="width:${pct}%"></b></i><span>${Math.min(o.c, o.n)} / ${o.n}</span></div>
-<div class="xq-f"><span class="xq-r">💰 ¥${o.r}${o.extra ? ` · ${esc(o.extra)}` : ''}</span>${o.at ? `<span class="xq-at">📍 ${esc(o.at.n || '')}${o.dist != null ? ' · ' + fmtD(o.dist) : ''}</span>` : ''}</div>
+<div class="xq-f"><span class="xq-r">${appIcon('coin')} ¥${o.r}${o.extra ? ` · ${esc(o.extra)}` : ''}</span>${o.at ? `<span class="xq-at">${appIcon('pin')} ${esc(o.at.n || '')}${o.dist != null ? ' · ' + fmtD(o.dist) : ''}</span>` : ''}</div>
 ${o.done ? `<div class="xq-btn"><span class="xq-paid">✓ 奖励已到账 +¥${o.r}</span></div>` : `<div class="xq-btn">${on ? '<button class="b2" disabled>正在追踪</button>' : `<button class="b2" data-xp="track:${o.key}">追踪</button>`}${o.at ? `<button class="b1" data-xp="go:${o.key}">前往 ›</button>` : ''}</div>`}
 </div>`;
   }
@@ -132,25 +133,25 @@ ${o.done ? `<div class="xq-btn"><span class="xq-paid">✓ 奖励已到账 +¥${o
 
 // ================= 新主屏 =================
 // 总策划 12-07：成就分类徽章（外包任务书 41 第 4 节），每类成就标题前一枚
-const ACHV_BADGE = {'生活': 'life', '娱乐': 'fun', '交通': 'traffic', '出游': 'trip', '逛': 'shop', '美食': 'food', '收集': 'collect', '接单': 'order'};
-const APPS = [['job', 'car', '接单'], ['work', 'app_job', '打工'], ['sport', 'app_sport', '运动'], ['play', 'app_play', '去玩'], ['clock', 'app_clock', '时间'], ['task', 'task', '任务'], ['wallet', 'wallet', '钱包'], ['map', 'map', '地图'],
-  ['stamp', 'stamp', '印章'], ['food', 'food', '美食'], ['bag', 'bag', '背包'], ['garage', 'garage', '车库'], ['xp:avatar', 'app_avatar', '形象'], ['xp:idcard', 'app_idcard', '证件'],
-  ['metro', 'metro', '地铁'], ['xp:guide', 'compass', '导览'], ['homes', 'home', '房产'], ['eshop', 'app_shop', '网购'], ['decor', 'app_home', '家居'], ['biz', 'app_biz', '我的店'], ['trade', 'app_trade', '行情'], ['links', 'star', '街坊'], ['news', 'app_news', '早报'], ['photos', 'app_photos', '相册'], ['achv', 'app_achv', '成就'], ['settings', 'gear', '设置']];   // 「说明」挪进设置页底部；「相册」是外包任务书 2 加的；「成就」是外包任务书 5 加的
+const ACHV_BADGE = {'生活':'xp:living','娱乐':'play','交通':'car','出游':'xp:guide','逛':'eshop','美食':'food','收集':'collect','接单':'job'};
+const APPS = [['xp:living','生活'],['homes','房产'],['decor','家居'],['xp:market','大商超'],['xp:call','打车'],['xp:parcel','收快递'],['job','接单'], ['work','鹭岛兼职'], ['action','风浪乐园'], ['lenses','城市机位'], ['sport','运动'], ['play','去玩'], ['clock','时间'], ['task','任务'], ['wallet','钱包'], ['map','地图'],
+  ['stamp','印章'], ['food','美食'], ['bag','背包'], ['garage','车库'], ['xp:avatar','形象'], ['xp:idcard','证件'],
+  ['metro','地铁'], ['bus','公交'], ['xp:guide','导览'], ['eshop','网购'], ['biz','我的店'], ['trade','行情'], ['links','街坊'], ['news','早报'], ['photos','相册'], ['achv','成就'], ['settings','设置']];
 // 地编 天气第 ④ 步：主屏天气预报卡（今天、明天，早 / 午 / 晚三段，火烧云也报）
 const wxCard = c => {const X = c && c.weather; if (!X || !X.forecast) return ''; let F; try {F = X.forecast();} catch (e) {return '';}
-  return `<div class="xp-wx" style="margin:8px 0 2px;padding:8px 12px;border-radius:14px;background:rgba(255,255,255,.62);font-size:12.5px;line-height:1.75"><b style="font-size:13px">天气预报</b>${F.map(f => `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span style="min-width:2.6em;font-weight:600">${f.label}</span>${f.segs.map((g, i) => `<span title="${g.seg} ${g.name}">${'早午晚'[i]} ${g.img || g.icon}</span>`).join('')}${f.fire.dawn ? '<span style="color:#d0552a">🌅 日出火烧云</span>' : ''}${f.fire.dusk ? '<span style="color:#d0552a">🌇 傍晚火烧云</span>' : ''}</div>`).join('')}</div>`;};
+  return `<div class="xp-wx" style="margin:8px 0 2px;padding:8px 12px;border-radius:14px;background:rgba(255,255,255,.62);font-size:12.5px;line-height:1.75"><b style="font-size:13px">天气预报</b>${F.map(f => `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span style="min-width:2.6em;font-weight:600">${f.label}</span>${f.segs.map((g, i) => `<span title="${g.seg} ${g.name}">${'早午晚'[i]} ${g.img || g.icon}</span>`).join('')}${f.fire.dawn ? '<span style="color:#d0552a">'+appIcon('dawn')+' 日出火烧云</span>' : ''}${f.fire.dusk ? '<span style="color:#d0552a">'+appIcon('dusk')+' 傍晚火烧云</span>' : ''}</div>`).join('')}</div>`;};
 function homeHTML() {
   const c = C(), m = clock(), d = Math.floor(m / 1440) + 1, A = itemsAll(), t = A && A.tracked, W = c && c.wallet, G = c && c.game;
-  const tod = document.documentElement.dataset.tod || 'day', w = c && c.weather ? (g => (g.kind === 'sunny' && tod === 'night' ? '🌙' : (g.img || g.icon)) + ' ' + g.name)(c.weather.get()) : {day: '☀️ 晴', dusk: '🌇 傍晚', night: '🌙 夜'}[tod] || '☀️ 晴';   // 地编 天气：主屏显示当前天气
+  const tod = document.documentElement.dataset.tod || 'day', w = c && c.weather ? (g => (g.kind === 'sunny' && tod === 'night' ? appIcon('night') : (g.img || g.icon)) + ' ' + g.name)(c.weather.get()) : appIcon(tod)+' '+({day:'晴',dusk:'傍晚',night:'夜'}[tod]||'晴');   // 地编 天气：主屏显示当前天气
   const nSt = G && G.S ? Object.keys(G.S.stamps || {}).length : 0, gd = V() && V().guide, nAll = (gd && gd.items ? gd.items.filter(o => !o.nostamp).length : 0) || 43;
   const daily = A ? A.daily.length : 0;
   const trkO = A && t ? [...A.main, ...A.side, ...A.daily].find(o => o.key === t.key) : null, trkNpc = trkO && trkO.npc;   // 主屏追踪卡的发布人头像
   return `<div class="xp-home">
 <div class="xp-wid"><div class="xp-clock">${hhmm(m)}</div><div class="xp-date">第 ${d} 天 · 厦门 · ${w}</div>
-<div class="xp-mini"><span>💰 ${W && W.infinite ? '∞' : '¥ ' + (W ? W.money.toLocaleString('zh-CN') : 0)}</span><span>🏷️ 印章 ${nSt} / ${nAll}</span><span>📋 委托 ${daily}</span></div></div>
+<div class="xp-mini"><span>${appIcon('wallet')} ${W && W.infinite ? '∞' : '¥ ' + (W ? W.money.toLocaleString('zh-CN') : 0)}</span><span>${appIcon('stamp')} 印章 ${nSt} / ${nAll}</span><span>${appIcon('task')} 委托 ${daily}</span></div></div>
 ${wxCard(c)}
 ${t ? `<button class="xp-trk${trkNpc ? ' hasav' : ''}" data-go="task">${trkNpc ? avatar(trkNpc) : ''}<span class="k">${esc(t.lb)}</span><b>${esc(t.t)}</b><small>下一步：${esc(xmUI.questNext(t) || t.d || '')}</small><i>›</i></button>` : ''}
-<div class="xp-apps">${APPS.map(([go, ic, nm]) => `<button class="xp-app" ${go.startsWith('xp:') ? `data-xp="${go.slice(3)}"` : `data-go="${go}"`}>${IC(ic)}<span>${nm}</span>${go === 'task' && daily ? `<em>${daily}</em>` : ''}${go === 'xp:avatar' && c && c.avatar && c.avatar.hint() ? '<em>!</em>' : ''}</button>`).join('')}</div>
+<div class="xp-apps">${egretApp(c)}${APPS.map(([go,nm]) => `<button class="xp-app" ${go.startsWith('xp:') ? `data-xp="${go.slice(3)}"` : `data-go="${go}"`}>${appIcon(go)}<span>${nm}</span>${go === 'task' && daily ? `<em>${daily}</em>` : ''}${go === 'xp:avatar' && c && c.avatar && c.avatar.hint() ? '<em>!</em>' : ''}</button>`).join('')}</div>
 </div>`;
 }
 
@@ -162,27 +163,28 @@ function settingsHTML() {
   const inf = c && c.infStamina ? c.infStamina.on() : true, W = c && c.wallet, mon = W ? W.infinite : false, tod = document.documentElement.dataset.tod || 'day';
   const sw = (k, on, t, s) => `<div class="xs-row"><span><b>${t}</b><small>${s}</small></span><button class="xs-sw${on ? ' on' : ''}" data-xp="set:${k}"><i></i><em>${on ? '开' : '关'}</em></button></div>`;
   return `<div class="card">${sw('snd', sOn, '声音', '街道、脚步、车厢、海浪与雨声')}${sw('shield', invincible(), '无敌模式', '免摔伤、车祸伤和感冒，仍可救助路人')}${sw('inf', inf, '无限体力', '跑步、跳跃、接单都不扣体力')}${sw('money', mon, '无限金钱', '测试用：花钱不扣，挣的钱照常记')}</div>
+<div class="wave">${c?.action?.quality?.()||''}</div>
 <div class="card"><div class="xs-h">时间和天色</div><div class="xs-tod">${[['day', '白天'], ['dusk', '黄昏'], ['night', '夜晚']].map(([k, n]) => `<button data-xp="tod:${k}" class="${tod === k ? 'on' : ''}">${n}</button>`).join('')}</div>${wxRow(c)}</div>
-<button class="xs-link" data-go="help">📖 操作说明<i>›</i></button>
+<button class="xs-link" data-go="help">${appIcon('book')} 操作说明<i>›</i></button>
 <div class="card tip">Tab 打开 / 收起手机 · Esc 关闭 · 点底部横条回主屏</div>`;
 }
 
 // ================= 房产 App（玩法设计 homes.js 的 ctx.homes，v=553）：三档住处，参观、购买、设为家、回家；H 键打开 =================
 // 效果图：assets/ui/home/home_<id>.jpg（缺图清单第 6 类），没有图时用渐变占位
-const HOME_LOOK = {bnb: ['#f2c27a', '#d9824a', '🏮'], conrad: ['#7cc4f2', '#2f6db5', '🌊'], dijing: ['#c9a6f2', '#6a4fc8', '🏙️'], lianban: ['#d8cdb8', '#8a7a62', '🏘️'], shangcheng: ['#c8d0d8', '#5a6a7a', '🏢'], hupan: ['#cfe0e4', '#4a7a86', '🌅']};
+const HOME_LOOK = {bnb: ['#f2c27a', '#d9824a', 'lantern'], conrad: ['#7cc4f2', '#2f6db5', 'wave'], dijing: ['#c9a6f2', '#6a4fc8', 'skyline'], lianban: ['#d8cdb8', '#8a7a62', 'block'], shangcheng: ['#c8d0d8', '#5a6a7a', 'apartment'], hupan: ['#cfe0e4', '#4a7a86', 'dawn']};
 let homeMsg = null;   // {id, t, bad}：买房没成之类的提示，显示在那张卡片上
 function homesHTML() {
   const c = C(), H = c && c.homes; if (!H) return '<div class="card tip">房产系统还没准备好</div>';
   const st = H.state(), cur = st.cur && H.byId ? H.byId(st.cur) : null, W = c.wallet, money = W ? (W.infinite ? '∞' : '¥ ' + W.money.toLocaleString('zh-CN')) : '';
-  let h = `<div class="xh-top"><div><small>我的家</small><b>${cur ? esc(cur.n) : '还没有家'}</b><span>${cur ? esc(cur.where) : '买下一套房，就能设为家：开局在家门口，按 H 随时回家'}</span></div>${cur ? '<button class="b1" data-xp="home:go">🏠 回家</button>' : ''}</div>
+  let h = `<div class="xh-top"><div><small>我的家</small><b>${cur ? esc(cur.n) : '还没有家'}</b><span>${cur ? esc(cur.where) : '买下一套房，就能设为家：开局在家门口，按 H 随时回家'}</span></div>${cur ? '<button class="b1" data-xp="home:go">'+appIcon('homes')+' 回家</button>' : ''}</div>
 <div class="xh-money">余额 <b>${money}</b><small>价格是游戏内示意价</small></div>`;
   for (const o of H.HOMES) {
-    const own = st.owned.includes(o.id), isCur = st.cur === o.id, [c1, c2, ic] = HOME_LOOK[o.id] || ['#ffb35c', '#e8612d', '🏠'];
+    const own = st.owned.includes(o.id), isCur = st.cur === o.id, [c1, c2, ic] = HOME_LOOK[o.id] || ['#ffb35c', '#e8612d', 'homes'];
     const poor = !own && W && !W.infinite && W.money < o.price, msg = homeMsg && homeMsg.id === o.id ? homeMsg : null;
     h += `<div class="xhm${isCur ? ' cur' : own ? ' own' : ''}">
-<div class="xhm-pic" style="--c1:${c1};--c2:${c2}"><span class="ph">${ic}</span><img src="../assets/ui/home/home_${o.id}.jpg" alt="" onerror="this.remove()"><i class="tier">${'★'.repeat(o.tier)}</i>${isCur ? '<em class="tg cur">当前的家</em>' : own ? '<em class="tg own">已拥有</em>' : o.id === 'dijing' ? '<em class="tg show">样板间可参观</em>' : ''}</div>
+<div class="xhm-pic" style="--c1:${c1};--c2:${c2}"><span class="ph">${appIcon(ic)}</span><img src="../assets/ui/home/home_${o.id}.jpg" alt="" onerror="this.remove()"><i class="tier">${'★'.repeat(o.tier)}</i>${isCur ? '<em class="tg cur">当前的家</em>' : own ? '<em class="tg own">已拥有</em>' : o.id === 'dijing' ? '<em class="tg show">样板间可参观</em>' : ''}</div>
 <div class="xhm-b"><div class="xhm-n"><b>${esc(o.n)}</b><span class="pr${own ? ' ok' : ''}">${own ? '已购' : '¥ ' + o.price.toLocaleString('zh-CN')}</span></div>
-<div class="xhm-w">📍 ${esc(o.where)}</div><p>${esc(o.desc)}</p>${(() => {const pl = H.plan && H.plan(o.id); return pl ? `<div class="xhm-plan" style="margin:6px 0;border-radius:10px;overflow:hidden;background:#ffffff">${[pl.url, ...(pl.more || [])].map(u => `<img src="${u}" alt="户型图" title="点一下放大" style="display:block;border-bottom:1px solid #eee;width:100%;height:auto;cursor:zoom-in" onclick="(s=>{const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;cursor:zoom-out';const i=new Image();i.src=s;i.style.cssText='max-width:94vw;max-height:94vh;border-radius:8px;background:#fff';d.appendChild(i);d.onclick=e=>{e.stopPropagation();d.remove();};document.body.appendChild(d);})(this.src)">`).join('')}<div style="font-size:11px;opacity:.75;padding:3px 8px">户型图 · ${esc(pl.real)} · ${esc(pl.area)} · ${esc(pl.sub)}</div></div>` : '';})()}
+<div class="xhm-w">${appIcon('pin')} ${esc(o.where)}</div><p>${esc(o.desc)}</p>${(() => {const pl = H.plan && H.plan(o.id); return pl ? `<div class="xhm-plan" style="margin:6px 0;border-radius:10px;overflow:hidden;background:#ffffff">${[pl.url, ...(pl.more || [])].map(u => `<img src="${u}" alt="户型图" title="点一下放大" style="display:block;border-bottom:1px solid #eee;width:100%;height:auto;cursor:zoom-in" onclick="(s=>{const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;cursor:zoom-out';const i=new Image();i.src=s;i.style.cssText='max-width:94vw;max-height:94vh;border-radius:8px;background:#fff';d.appendChild(i);d.onclick=e=>{e.stopPropagation();d.remove();};document.body.appendChild(d);})(this.src)">`).join('')}<div style="font-size:11px;opacity:.75;padding:3px 8px">户型图 · ${esc(pl.real)} · ${esc(pl.area)} · ${esc(pl.sub)}</div></div>` : '';})()}
 <ul>${(o.perks || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
 ${msg ? `<div class="xhm-msg${msg.bad ? ' bad' : ''}">${esc(msg.t)}</div>` : ''}
 <div class="xhm-btn"><button class="b2" data-xp="home:visit:${o.id}">${own ? '去看看' : o.id === 'dijing' || o.flat ? '参观样板间' : '去看看'}</button>${!own ? `<button class="b1${poor ? ' poor' : ''}" data-xp="home:buy:${o.id}">买下 ¥${o.price.toLocaleString('zh-CN')}</button>` : isCur ? '<button class="b1" data-xp="home:go">回家</button>' : `<button class="b1" data-xp="home:set:${o.id}">设为家</button>`}</div></div></div>`;
@@ -227,7 +229,7 @@ function photosBodyHTML() {
 <div class="xphv-b"><a class="b1${big ? '' : ' off'}" download="${esc(phFN(info))}" href="${big ? big.data : '#'}">下载</a><button class="b2${armed ? ' arm' : ''}" data-xp="photo:del:${phId}">${armed ? '再点一次删除' : '删除'}</button><button class="b2" data-xp="photo:back">返回</button></div></div>`;
   }
   if (phBusy) return '<div class="card tip">照片读取中…</div>';
-  if (!phList.length) return '<div class="xph-none"><span>📷</span><b>还没有照片</b><small>出门按 K 拍一张吧</small></div>';
+  if (!phList.length) return '<div class="xph-none"><span style="display:flex;width:58px;height:58px;opacity:1">'+appIcon('photos')+'</span><b>还没有照片</b><small>出门按 K 拍一张吧</small></div>';
   return `<div class="card tip">共 ${phList.length} 张 · 在外面按 K 拍照${phList.length >= PH.MAX ? ' · 满了会自动删最旧的' : ''}</div>
 <div class="xph-grid">${phList.map(o => `<button class="xph-i" data-xp="photo:open:${o.id}">${o.data ? `<img src="${o.data}" alt="">` : '<span class="xph-wait">补图中…</span>'}<i>${esc(fname(o.filter))}</i></button>`).join('')}</div>`;
 }
@@ -238,17 +240,17 @@ function achvHTML() {
   const c = C(), A = c && c.achv;
   if (!A) return '<div class="card tip">成就系统还没准备好</div>';
   const L = A.list(), st = A.stats();
-  let h = `<div class="xa-hd"><span class="xa-medal"><img src="../assets/ui/icons/app_achv.png" alt="" style="width:100%;height:100%;object-fit:contain"></span><div class="xa-hb"><b>已解锁 ${st.done} / ${st.total}</b><small>逛吃逛吃，把厦门收进成就里</small></div><i class="xa-pct">${st.pct}<em>%</em></i></div>
+  let h = `<div class="xa-hd"><span class="xa-medal">${appIcon('achv')}</span><div class="xa-hb"><b>已解锁 ${st.done} / ${st.total}</b><small>逛吃逛吃，把厦门收进成就里</small></div><i class="xa-pct">${st.pct}<em>%</em></i></div>
 <div class="xa-bar"><i style="width:${st.pct}%"></i></div>`;
   for (const cat of ACHV_CATS) {
     const arr = L.filter(a => a.cat === cat); if (!arr.length) continue;
     const dn = arr.filter(a => a.done).length;
-    h += `<div class="xa-cat">${ACHV_BADGE[cat] ? `<img src="../assets/ui/achv/achv_${ACHV_BADGE[cat]}.webp" alt="" style="width:26px;height:26px;vertical-align:-7px;margin-right:6px">` : ''}<b>${cat}</b><span>${dn} / ${arr.length}</span></div>`;
+    h += `<div class="xa-cat">${appIcon(ACHV_BADGE[cat])}<b>${cat}</b><span>${dn} / ${arr.length}</span></div>`;
     for (const a of arr) {
       const hl = a.hid && !a.done, pct = Math.round(a.c / a.goal * 100);
       h += `<div class="xa${a.done ? ' ok' : ''}${hl ? ' hid' : ''}">
-<span class="xa-ic">${hl ? '❓' : a.art ? `<img src="${a.art}" alt="" style="width:100%;height:100%;object-fit:contain">` : a.ic}</span>
-<div class="xa-bd"><div class="xa-t"><b>${hl ? '？？？' : esc(a.n)}</b>${a.done ? '<i class="xa-ck">✓</i>' : `<span class="xa-rw">💰 ${hl ? '？' : a.r}</span>`}</div>
+<span class="xa-ic">${hl ? appIcon('help') : a.art ? `<img src="${a.art}" alt="" style="width:100%;height:100%;object-fit:contain">` : a.ic}</span>
+<div class="xa-bd"><div class="xa-t"><b>${hl ? '？？？' : esc(a.n)}</b>${a.done ? '<i class="xa-ck">✓</i>' : `<span class="xa-rw">${appIcon('coin')} ${hl ? '？' : a.r}</span>`}</div>
 <small>${hl ? '隐藏成就 · 解锁后揭晓' : esc(a.d)}</small>
 <div class="xa-pg"><i><b style="width:${hl ? 0 : pct}%"></b></i><span>${hl ? '秘密' : Math.min(a.c, a.goal) + ' / ' + a.goal}</span></div></div></div>`;
     }
@@ -267,10 +269,11 @@ function helpHTML() {
 function install() {
   const c = C(), ph = document.getElementById('gphone'); if (!c || !c.phoneUI || !ph) return false;
   // 打工页：从别的页进来先回到岗位列表（prevPg 由下面盯 .bd 的观察器记）
-  c.phonePages = Object.assign(c.phonePages || {}, {work: {title: '打工', html: () => {if (prevPg !== 'work') workReset(); return workHTML();}}, sport: {title: '运动', html: () => {if (prevPg !== 'sport') sportsReset(); return sportsHTML();}}});
+  c.phonePages = Object.assign(c.phonePages || {}, {work: {title: '鹭岛兼职', html: () => {if (prevPg !== 'work') workReset(); return workHTML();}}, sport: {title: '运动', html: () => {if (prevPg !== 'sport') sportsReset(); return sportsHTML();}}});
   for (const k in LIFE_PAGES) c.phonePages = Object.assign(c.phonePages || {}, {[k]: {title: LIFE_PAGES[k].title, html: () => {if (prevPg !== k) lifeReset(k); return LIFE_PAGES[k].html();}}});
   c.phonePages = Object.assign(c.phonePages || {}, {home: {title: '', html: homeHTML}, task: {title: '任务', html: taskHTML}, settings: {title: '设置', html: settingsHTML}, help: {title: '操作说明', html: helpHTML}, homes: {title: '房产', html: homesHTML}, photos: {title: '相册', html: photosHTML}, achv: {title: '成就', html: achvHTML}});
   // 房产：状态变了（买房、设为家）就刷新；H 键由 homes.js 调 ctx.homes.openApp 打开这里
+  try { installEgret(c,ph); } catch (e) { console.error('小鹭暂时离线', e); }
   if (c.on) c.on('homes', () => {if (c.phoneUI.open && c.phoneUI.page === 'homes') c.phoneUI.render();});
   // 成就：解锁时发 ctx.emit('achv', id)（achv.js），正开着「成就」页就重画一下
   // 打工：ctx.emit('work')（上下班、升级、整点营业状态变了），开着打工页就重画
@@ -285,10 +288,13 @@ function install() {
   const hb = document.createElement('button'); hb.className = 'xp-hb'; hb.title = '回主屏'; hb.innerHTML = '<i></i>'; ph.appendChild(hb);
   hb.addEventListener('click', () => {c.phoneUI.page = 'home'; c.phoneUI.render();});
   const tick = () => {sb.querySelector('.t').textContent = hhmm(clock());}; tick(); setInterval(tick, 1000);
-  // App 页头插画（assets/ui/phone/hd_*.webp）：页面画好后插到最上面；接单、印章、地铁页是 game.js 画的，所以盯着 .bd 换内容
-  const HD = {task: 'hd_task', job: 'hd_job', metro: 'hd_metro', homes: 'hd_home', stamp: 'hd_stamp'}, bd = ph.querySelector('.bd');
-  if (bd) new MutationObserver(() => {prevPg = c.phoneUI.page; const k = HD[c.phoneUI.page]; if (!k || !PHONE_ART.has(k) || (bd.firstElementChild && bd.firstElementChild.classList.contains('xp-hd'))) return;
-    const d = document.createElement('div'); d.className = 'xp-hd'; d.style.backgroundImage = `url(../assets/ui/phone/${k}.webp)`; bd.insertBefore(d, bd.firstChild);}).observe(bd, {childList: true});
+  // 各应用独立渲染，仅在切页时插入一次封面。
+  const bd=ph.querySelector('.bd');
+  if (bd) new MutationObserver(() => {prevPg = c.phoneUI.page; const hero=appHeader(prevPg);
+    if (!hero || bd.firstElementChild?.classList.contains('xp-hd')) return;
+    if(c.phoneUI.page==='photos'&&!bd.querySelector('.xph-none'))return;
+    if(c.phoneUI.page==='decor'&&!bd.querySelector('.xl-empty'))return;
+    const d = document.createElement('div'); d.className = 'xp-hd'; d.style.backgroundImage = `url("${hero}")`; bd.insertBefore(d, bd.firstChild);}).observe(bd, {childList: true});
   // 背后变暗虚化（点空白处收起手机）
   const bg = document.createElement('div'); bg.id = 'xphbg'; document.body.appendChild(bg);
   bg.addEventListener('click', () => c.phoneUI.toggle(false));
@@ -310,6 +316,12 @@ function install() {
     const xl = e.target.closest('[data-xl]'); if (xl) {e.stopPropagation(); lifeClick(xl.dataset.xl); return;}
     const b = e.target.closest('[data-xp]'); if (!b) return; e.stopPropagation();
     const [k, a] = b.dataset.xp.split(/:(.*)/), q = c.quests, v = V();
+    if(['living','market','call','parcel','pantry'].includes(k)){
+      c.phoneUI.toggle(false);
+      if(k==='call')return c.taxi?.open()??(c.taxi?undefined:c.toast?.('车辆调度准备中'));
+      if(k==='market'&&c.hypermarket)return c.hypermarket.open();
+      return c.living?.open(({parcel:'orders',market:'shop',pantry:'bag'})[k]||'today');
+    }
     if (k === 'tab') {tab = a; c.phoneUI.render(); ph.querySelector('.bd').scrollTop = 0;}
     else if (k === 'track') {q.setTrack(a); flash(b, '已接取 · 开始追踪'); c.phoneUI.render();}
     else if (k === 'go') {   // 前往：先切到追踪这一条，再传送到目的地大门正前方（借导览的落点规则 ctx.doorFront），收起手机
@@ -337,7 +349,7 @@ function install() {
       const H = c.homes; if (!H) return; const [act, id] = a.split(':'); homeMsg = null; const rc = b.getBoundingClientRect();   // 先记下按钮位置：买房会触发 'homes' 事件马上重绘，按钮就不在了
       if (act === 'go') {c.phoneUI.toggle(false); H.goHome();}
       else if (act === 'visit') {c.phoneUI.toggle(false); H.visit(id);}
-      else if (act === 'buy') {const r = H.buy(id); homeMsg = {id, t: r.ok ? '买下了！' : r.msg, bad: !r.ok}; if (r.ok) flash(rc, '🏠 买下了'); c.phoneUI.render();}
+      else if (act === 'buy') {const r = H.buy(id); homeMsg = {id, t: r.ok ? '买下了！' : r.msg, bad: !r.ok}; if (r.ok) flash(rc, '已买下房子'); c.phoneUI.render();}
       else if (act === 'set') {const r = H.setHome(id); if (r.ok) flash(rc, '已设为家'); else homeMsg = {id, t: r.msg, bad: true}; c.phoneUI.render();}
     }
     else if (k === 'photo') {   // 相册：photo:open:id / photo:back / photo:del:id（第一次点进入待确认，再点才删）

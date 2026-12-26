@@ -1,10 +1,11 @@
-import {taskBag} from './scene_icons.js?v=994';
+import {appIcon,iconURL} from './ui_icons.js?v=1012';
+import {taskBag} from './scene_icons.js?v=1012';
 // 游戏系统（照设计稿）：手机（接单 / 钱包 / 打卡 / 美食 / 委托 / 背包 / 地图）、钱包收支、体力、小店、景点印章、每日委托
 // 价格、奖励都是游戏内示意数值，可调
-import {itemPic} from './item_art.js?v=994';
-import {makeDaily} from './daily.js?v=994';
-import {nearDoorOf} from './places.js?v=994';
-import {FOOD_HD, STAMP_ART, SHOP_ART} from './ui_art.js?v=994';   // UI设计 12-03：用户生成的高清美食图、印章图（tools/v2/ui_art_export.py 导出）   // 打卡：站在景点大门口也算到了（G8）
+import {itemPic,itemArt} from './item_art.js?v=1012';
+import {makeDaily} from './daily.js?v=1012';
+import {nearDoorOf} from './places.js?v=1012';
+import {FOOD_HD, STAMP_ART, SHOP_ART} from './ui_art.js?v=1012';   // UI设计 12-03：用户生成的高清美食图、印章图（tools/v2/ui_art_export.py 导出）   // 打卡：站在景点大门口也算到了（G8）
 export function makeGame(ctx, api) {
   const {ground} = ctx;
   const ride = api.ride, guide = api.guide;
@@ -20,15 +21,22 @@ export function makeGame(ctx, api) {
   const L = {};
   ctx.on = (ev, f) => {(L[ev] = L[ev] || []).push(f);};
   ctx.emit = (ev, d) => {for (const f of L[ev] || []) f(d);};
-  W.note = (amt, text) => {S.log.unshift({t: hhmm(clock()), d: day(), amt, text}); if (S.log.length > 60) S.log.length = 60; save(); if (phone.open) render();};
+  W.note = (amt, text) => {
+    const waived=amt<0&&W.infinite?-amt:0;
+    if(waived){text+=' · 免单 ¥'+waived;amt=0;}
+    ctx.living?.ledger(amt,text,waived);
+    S.log.unshift({t:hhmm(clock()),d:day(),amt,text});
+    if(S.log.length>60)S.log.length=60;
+    save();if(phone.open)render();
+  };
   const spend0 = W.spend.bind(W), add0 = W.add.bind(W);
   W.spend = (n, text) => {const ok = spend0(n); if (ok && text) W.note(-n, text); return ok;};
   W.add = (n, text) => {add0(n); if (text) W.note(n, text);};
 
   // ---------------- 界面：样式都在 ui.css（照 参考图/UI 的效果图） ----------------
-  const UI = '../assets/ui/', IMG = n => `<img src="${UI}icons/${n}.png" alt="">`, ART = n => `${UI}img/${n}.png`;
+  const UI = '../assets/ui/', IMG = appIcon, ART = n => `${UI}img/${n}.png`;
   // 生图建模 12-03：美食 3D 图标（tools/v2/bld/food/food_all.py 渲染，256×256 透明底），点单、美食图鉴都用这个
-  const FOODPIC = /^(scm|hst|tsd|hlj|ywt|rz|xb|yp|tea|water|tea2|ice|bun|mxh|jmy|bb|jch|yb|sgt|zwx|mc|nzt|fls|mjg|hxz|yrz)$/, FOODART = id => FOOD_HD.has(id) ? `${UI}food_hd/${id}.webp` : `${UI}food/${id}.png`;   // 有高清插画用插画，没有用 3D 小图标
+  const FOODPIC = /^(scm|hst|tsd|hlj|ywt|rz|xb|yp|tea|water|tea2|ice|bun|mxh|jmy|bb|jch|yb|sgt|zwx|mc|nzt|fls|mjg|hxz|yrz)$/, FOODART = id => itemArt(id) || (FOOD_HD.has(id) ? `${UI}food_hd/${id}.webp` : `${UI}food/${id}.png`);   // 有高清插画用插画，没有用 3D 小图标
   const money = n => n.toLocaleString('zh-CN');
   const pbar = (c, n, cls = '') => `<div class="pbar ${cls}"><i style="width:${Math.round(Math.min(1, n ? c / n : 0) * 100)}%"></i><span>${Math.min(c, n)} / ${n}</span></div>`;
   const el = h => {const d = document.createElement('div'); d.innerHTML = h.trim(); const n = d.firstChild; document.body.appendChild(n); return n;};
@@ -69,7 +77,7 @@ export function makeGame(ctx, api) {
       const P = ctx.__P, cr = ctx.metroRide ? ctx.metroRide.R.carry : [0, 0], v = lastP ? Math.hypot(P.x - lastP[0] - cr[0], P.z - lastP[1] - cr[1]) / Math.max(dt, 1e-3) : 0; lastP = [P.x, P.z]; cr[0] = cr[1] = 0;   // 坐地铁时被车带着走的那段不算人在走（metro_ride.js 记的 carry）
       // 站着歇：停下满 2 秒后开始回，每秒 +0.6 回到 100；跑步扣、慢走微扣；在空中（跳跃）不算停下
       const still = v <= .5 && !P.air && !P.jT; stillT = still ? stillT + dt : 0;
-      if (v > 4) S.st -= 2.6 * dt; else if (v > .5) S.st -= .06 * dt; else if (stillT >= STAND_WAIT && S.st < STAND_CAP) S.st = Math.min(STAND_CAP, S.st + STAND_RATE * dt);
+      if (v > 4) S.st -= 2.6 * dt; else if (v > .5) S.st -= .06 * dt; else if (stillT >= STAND_WAIT && S.st < STAND_CAP) S.st = Math.min(STAND_CAP, S.st + STAND_RATE * dt * (ctx.living?.S.hungry?.5:1));
       stEl.classList.toggle('regen', stillT >= STAND_WAIT && S.st < stCap());
     } else {lastP = null; stillT = 0; if (mode !== 'fly') S.st += .05 * dt;
       // 敞篷车海边兜风（玩法设计 2026-11-30）：离海 150 米内、车速 30 km/h 以上，每秒 +0.4，回到 90 为止；离海判断每秒算一次（周围 8 个点有没有海）
@@ -100,7 +108,7 @@ export function makeGame(ctx, api) {
   function stampStep(dt) {
     if (stampShow > 0) {stampShow -= dt; if (stampShow <= 0) stampEl.style.opacity = 0;}
     if (dayShow > 0) {dayShow -= dt; if (dayShow <= 0) dayEl.classList.remove('on');}
-    stampT -= dt; if (stampT > 0) return; stampT = 1;
+    stampT -= dt; if (stampT > 0) return; stampT = 1; if(ctx.taxi?.riding)return;
     const mode = ctx.getMode ? ctx.getMode() : 'fly'; if (mode === 'fly') return;
     const p = mode === 'drive' ? ctx.drive.S : ctx.__P; if (!p) return;
     for (const o of ITEMS) {
@@ -182,7 +190,7 @@ export function makeGame(ctx, api) {
   }
   function shopStep(dt) {
     const mode = ctx.getMode ? ctx.getMode() : 'fly';
-    if (mode !== 'walk' || !ctx.__P) {shopNear = null; if (!shopOpen) promptEl.style.display = 'none'; return;}
+    if (mode !== 'walk' || !ctx.__P || ctx.dining) {shopNear = null; if (!shopOpen) promptEl.style.display = 'none'; return;}
     shopT -= dt; if (shopT < 0) {shopT = .25; shopNear = findShop(ctx.__P);}
     if (shopOpen) {if (!shopNear || shopNear.key !== shopOpen.key) closeShop(); promptEl.style.display = 'none'; return;}
     if (shopNear) {const K = SHOPK[shopNear.kind]; promptEl.style.display = 'flex'; promptEl.querySelector('span').textContent = shopNear.name ? '点单：' + shopNear.name : '进店：' + K.n; promptEl.querySelector('small').textContent = K.items.slice(0, 3).map(i => i.n).join('、') + '……';}
@@ -191,22 +199,53 @@ export function makeGame(ctx, api) {
   function openShop() {
     if (!shopNear) return; shopOpen = shopNear; const K = SHOPK[shopNear.kind];
     try {document.exitPointerLock && document.exitPointerLock();} catch (e) {}
-    const pic = i => FOODPIC.test(i.id) || FOOD_HD.has(i.id) ? `<img class="pic" src="${FOODART(i.id)}" alt="">` : `<span class="ic" style="background:${i.c}">${i.m}</span>`;
+    const pic = i => {const src = FOODPIC.test(i.id) || FOOD_HD.has(i.id) ? FOODART(i.id) : itemArt(i.id, i.n);return src ? `<img class="pic" src="${src}" alt="">` : `<span class="ic" style="background:${i.c}">${i.m}</span>`;};
     const SB = ['shop_snack', 'shop_gift', 'shop_conv'][shopNear.kind], hasB = SHOP_ART.has(SB); shopEl.classList.toggle('bn', hasB);   // UI设计：小吃店 / 手信店 / 便利店门头横幅（assets/ui/shop/），没有就用条纹遮阳篷
     shopEl.innerHTML = `<button class="back">‹ 返回</button><div class="aw${hasB ? ' img' : ''}"${hasB ? ` style="background-image:url(../assets/ui/shop/${SB}.webp)"` : ''}></div><div class="hd"><h2>${shopNear.name || K.n + ' · ' + (shopNear.where || '街边')}</h2></div><div class="mn">¥ ${money(W.money)}</div>
 <div class="grid">${K.items.map(i => `<div class="it">${i.st && !S.food[i.id] ? '<span class="new">新</span>' : ''}${pic(i)}<div class="tx"><div class="nm">${i.n}</div><div class="ds">${i.d}</div><span class="ef ${i.st ? '' : 'bag'}">${i.st ? '体力 +' + i.st : '放进背包'}</span></div><div class="by"><span class="pr">¥ ${costOf(i)}</span><button class="bb" data-id="${i.id}">买</button></div></div>`).join('')}</div>
 <div class="ft"><span class="msg"></span><span>${shopNear.kind === 1 ? '带点什么回去' : '来点什么'} · 价格是游戏内示意价 · <kbd>Esc</kbd> 离开</span></div>`;
     shopEl.querySelector('.back').addEventListener('click', closeShop);
     shopEl.style.display = 'flex';
-    shopEl.querySelectorAll('.bb').forEach(b => b.addEventListener('click', () => buy(K.items.find(i => i.id === b.dataset.id), K.n)));
+    const hints=()=>{
+      if(!ctx.living)return;
+      shopEl.querySelectorAll('.it').forEach((el,i)=>{
+        if(K.items[i].st)el.querySelector('.ef').textContent=ctx.living.mealHint(K.items[i]);
+      });
+    };
+    hints();
+    shopEl.querySelectorAll('.bb').forEach(b=>{
+      const it=K.items.find(i=>i.id===b.dataset.id);
+      if(it.st&&ctx.living){
+        const take=b.cloneNode(false);
+        take.textContent='打包';b.textContent='堂食';
+        b.parentNode.style.cssText='grid-column:1/-1;flex-wrap:wrap';
+        b.style.padding=take.style.padding='0 14px';
+        b.before(take);take.onclick=()=>buy(it,K.n,true);
+      }
+      b.onclick=()=>{buy(it,K.n);hints()};
+    });
   }
   function closeShop() {shopOpen = null; shopEl.style.display = 'none';}
-  function buy(it, shopName) {
+  function buy(it, shopName, pack=false) {
     const msg = shopEl.querySelector('.msg');
-    const p = costOf(it); if (!W.spend(p, shopName + ' · ' + it.n)) {msg.className = 'msg bad'; msg.textContent = `钱不够：要 ¥${p}，手里 ¥${W.money}`; return;}
-    if (!it.st) ctx.gifts?.paid?.(it.id, p, S.bag[it.id] || 0);
+    const p = costOf(it);
+    if(!pack&&it.st&&ctx.tablePlay){
+      const dish={...it,p,kind:'food',where:shopName,place:shopOpen?.key||shopName,cd:0};
+      const test=canConsume(dish);
+      if(!test.ok){msg.className='msg bad';msg.textContent=test.msg;return}
+      if(ctx.tablePlay.eat(dish))closeShop();
+      return
+    }
+    if (!W.spend(p, shopName + (pack?' · 打包':' · ') + it.n)) {msg.className = 'msg bad'; msg.textContent = `钱不够：要 ¥${p}，手里 ¥${W.money}`; return;}
+    const place=shopOpen?.key||shopName;
+    if (!it.st) ctx.gifts?.paid?.(it.id, W.infinite?0:p, S.bag[it.id] || 0);
     msg.className = 'msg ok';
-    if (it.st) {const first = !S.food[it.id]; S.food[it.id] = (S.food[it.id] || 0) + 1; S.st = Math.min(stCap(), S.st + it.st); msg.textContent = `${it.n}，好吃！体力 +${it.st}` + (first ? ' · 记进美食图鉴' : ''); ctx.emit('eat', it.id);}
+    if(pack){
+      const r=ctx.living.pack({id:it.id,name:it.n,stamina:it.st,pic:FOODART(it.id),price:p,where:shopName,place});
+      if(!r.ok&&!W.infinite)W.add(p,shopName+' · 打包退款');
+      msg.textContent=r.msg;
+    }
+    else if (it.st) {const first = !S.food[it.id]; S.food[it.id] = (S.food[it.id] || 0) + 1; const pre=S.st; S.st = Math.min(stCap(), S.st + (ctx.living?.meal({...it,where:shopName,place})??it.st)); msg.textContent = `${it.n}，好吃！体力 +${Math.round(S.st-pre)}` + (first ? ' · 记进美食图鉴' : ''); ctx.emit('eat', it.id);}
     else {S.bag[it.id] = (S.bag[it.id] || 0) + 1; msg.textContent = `${it.n} 放进背包了（共 ${S.bag[it.id]} 份）`; ctx.emit('buy', it.id);}
     shopEl.querySelector('.mn').textContent = '¥ ' + money(W.money); save();
   }
@@ -232,6 +271,11 @@ export function makeGame(ctx, api) {
     if (o.cd && LIM.t[k] !== undefined && clock() - LIM.t[k] < o.cd) {const left = Math.ceil(o.cd - (clock() - LIM.t[k])); return {ok: false, why: 'cd', msg: o.cdMsg || `「${o.n}」歇一会儿再来（还要 ${left} 分钟）`};}
     return {ok: true, k};
   }
+  function canConsume(o) {
+    const c=limCheck(o);
+    if(c.ok&&(o.p||0)>W.money)return {ok:false,why:'money',msg:'余额不足 · 需要 ¥'+o.p+'，余额 ¥'+W.money};
+    return c
+  }
   function consume(o) {
     const c = limCheck(o); if (!c.ok) return c;
     const p = o.p || 0;
@@ -239,7 +283,7 @@ export function makeGame(ctx, api) {
     LIM.n[c.k] = (LIM.n[c.k] || 0) + 1; LIM.t[c.k] = clock(); limSave();
     if (o.mins) advance(o.mins);
     let gain = 0;
-    if (o.st) {const cap = o.cap || stCap(), b = S.st; S.st = o.st > 0 ? Math.max(b, Math.min(cap, b + o.st)) : Math.max(0, b + o.st); gain = S.st - b;}
+    if (o.st||o.kind==='food') {const cap = o.cap || stCap(), b = S.st, st=o.kind==='food'?(ctx.living?.meal(o)??o.st??0):o.st; S.st = st > 0 ? Math.max(b, Math.min(cap, b + st)) : Math.max(0, b + st); gain = S.st - b;}
     let count = 0;
     if (o.id && (o.kind === 'food' || o.kind === 'bag') && !ITEM[o.id] && !ITEMX[o.id]) {ITEMX[o.id] = {n: o.n, d: o.d || '', st: o.st || 0}; store.set('itemx', ITEMX);}
     if (o.kind === 'food' && o.id) {count = S.food[o.id] = (S.food[o.id] || 0) + 1; ctx.emit('eat', o.id);}
@@ -261,7 +305,7 @@ export function makeGame(ctx, api) {
     if (gate && gate.pay && !W.spend(gate.pay, gate.text)) return {ok: false, why: 'money', msg: `住一晚要 ¥${gate.pay}，手里只有 ¥${W.money}`};
     const night = isNight(), m = ((clock() % 1440) + 1440) % 1440;
     const to = night ? (m >= 300 ? 1440 - m + 450 : 450 - m) : (m < 1110 ? 1110 - m : 180);   // 夜里 → 次日 07:30；白天 → 18:30（太晚就睡 3 小时）
-    advance(to); LIM.sleep = clock(); limSave();
+    advance(to); ctx.living?.slept(); LIM.sleep = clock(); limSave();
     S.st = stCap(); save();
     // 画面昼夜跟着换；o.lateTod = true 时不马上换，交给场景在过场黑屏中间调用返回的 applyTod()
     const cur = ctx.getTod && ctx.getTod(), next = night ? 'day' : (m < 1110 ? 'dusk' : 'night');
@@ -278,17 +322,19 @@ export function makeGame(ctx, api) {
   // ---------------- 手机 ----------------
   const phone = {open: false, page: 'home'};
   const TITLE = {home: '', job: '接单', wallet: '我的钱包', stamp: '打卡', food: '美食图鉴', task: '任务', bag: '背包', metro: '地铁 1 号线'};
-  const TK_IC = {taxi: 'car', food: 'scooter', stamp: 'stamp', eat: 'food', cable: 'cable', ferry: 'ferry', buy: 'bag'};
-  const recIcon = t => /^网约车/.test(t) ? 'car' : /^外卖/.test(t) ? 'scooter' : /打卡|集齐/.test(t) ? 'stamp' : /轮渡/.test(t) ? 'ferry' : /索道/.test(t) ? 'cable' : /委托|任务|主线|支线/.test(t) ? 'task' : /小吃|便利|吃|面|汤|茶|咖啡|餐/.test(t) ? 'food' : /手信|背包/.test(t) ? 'bag' : /车库|买车/.test(t) ? 'garage' : 'wallet';
+  const TK_IC = {taxi: 'job', food: 'courier', stamp: 'stamp', eat: 'food', cable: 'cable', ferry: 'ferry', buy: 'bag'};
+  const recIcon = t => /^网约车/.test(t) ? 'job' : /^外卖/.test(t) ? 'courier' : /打卡|集齐/.test(t) ? 'stamp' : /轮渡/.test(t) ? 'ferry' : /索道/.test(t) ? 'cable' : /委托|任务|主线|支线/.test(t) ? 'task' : /小吃|便利|吃|面|汤|茶|咖啡|餐/.test(t) ? 'food' : /手信|背包/.test(t) ? 'bag' : /车库|买车/.test(t) ? 'garage' : 'wallet';
   const sec = (ic, t, right = '') => `<div class="sec"><i>${IMG(ic)}</i><b>${t}</b>${right ? `<span class="pill">${right}</span>` : ''}</div>`;
+  const earnedOn=d=>ctx.living?.S.ledger.find(x=>x.day===d)?.earn ??
+    S.log.filter(l=>l.d===d&&l.amt>0&&!/退款|退回|退票/.test(l.text)).reduce((s,l)=>s+l.amt,0);
   function home() {
     const nSt = Object.keys(S.stamps).length, tl = S.tasks ? S.tasks.list : [], todo = tl.find(t => !t.done);
-    const earnToday = S.log.filter(l => l.d === day() && l.amt > 0).reduce((s, l) => s + l.amt, 0);
+    const earnToday = earnedOn(day());
     const q = ctx.quests && ctx.quests.tracked();
     return `<div class="hero"><img src="${ART('banner')}" alt=""><div class="ht"><b>厦门</b><span>海风 · 城市 · 生活 · 收集</span></div></div>
 <div class="two"><div class="card mini" data-go="wallet"><i class="coin">¥</i><div><span class="lb">钱包</span><span class="big">¥ ${money(W.money)}</span><span class="chip gr">今天 +¥${earnToday}</span></div></div>
-<div class="card mini" data-go="stamp"><img class="stp" src="${ART('stamp')}" alt=""><div><span class="lb">印章</span><span class="big">${nSt} / ${ITEMS.length}</span><span class="chip">体力 ${Math.round(S.st)}</span></div></div></div>
-<div class="apps">${[['job', 'car', '接单'], ['task', 'task', '任务'], ['garage', 'garage', '车库'], ['wallet', 'wallet', '钱包'], ['stamp', 'stamp', '打卡'], ['food', 'food', '美食'], ['bag', 'bag', '背包'], ['map', 'map', '地图'], ['metro', 'metro', '地铁']].map(([pg, ic, nm]) => `<button class="app" data-go="${pg}">${IMG(ic)}<span>${nm}</span></button>`).join('')}</div>
+<div class="card mini" data-go="stamp"><img class="stp" src="${iconURL('stamp')}" alt=""><div><span class="lb">印章</span><span class="big">${nSt} / ${ITEMS.length}</span><span class="chip">体力 ${Math.round(S.st)}</span></div></div></div>
+<div class="apps">${[['job', 'job', '接单'], ['task', 'task', '任务'], ['garage', 'garage', '车库'], ['wallet', 'wallet', '钱包'], ['stamp', 'stamp', '打卡'], ['food', 'food', '美食'], ['bag', 'bag', '背包'], ['map', 'map', '地图'], ['metro', 'metro', '地铁']].map(([pg, ic, nm]) => `<button class="app" data-go="${pg}">${IMG(ic)}<span>${nm}</span></button>`).join('')}</div>
 ${q ? `<div class="card qc" data-go="task"><span class="qi">${IMG('task')}</span><div class="qb"><span class="tag">${q.lb}</span><b>${q.t}</b>${pbar(q.c, q.n)}${q.r ? `<span class="lb">奖励 ¥${q.r}</span>` : ''}</div></div>` : ''}
 ${todo ? `<div class="card qc" data-go="task"><span class="qi">${IMG(TK_IC[todo.k] || 'task')}</span><div class="qb"><span class="tag">今天的委托 · ${tl.filter(t => t.done).length} / ${tl.length}</span><b>${todo.t}</b>${pbar(todo.c, todo.n)}<span class="lb">完成奖励 ¥${todo.r}</span></div></div>` : `<div class="card tip">今天的委托都做完了</div>`}`;
   }
@@ -297,18 +343,18 @@ ${todo ? `<div class="card qc" data-go="task"><span class="qi">${IMG(TK_IC[todo.
     const inCar = mode === 'drive' && veh === 'car', onBike = mode === 'drive' && veh === 'bike';
     const app = onBike ? '外卖 · 骑手' : '鹭约车 · 司机';
     const taxiN = S.log.filter(l => l.d === day() && /^网约车/.test(l.text)).length, foodN = S.log.filter(l => l.d === day() && /^外卖/.test(l.text)).length;
-    let body = `<div class="two"><div class="card mini"><span class="qi">${IMG('car')}</span><div><span class="lb">今天载客</span><span class="big">${taxiN} 单</span></div></div><div class="card mini"><span class="qi">${IMG('scooter')}</span><div><span class="lb">今天送餐</span><span class="big">${foodN} 单</span></div></div></div>`;
+    let body = `<div class="two"><div class="card mini"><span class="qi">${IMG('job')}</span><div><span class="lb">今天载客</span><span class="big">${taxiN} 单</span></div></div><div class="card mini"><span class="qi">${IMG('scooter')}</span><div><span class="lb">今天送餐</span><span class="big">${foodN} 单</span></div></div></div>`;
     if (inCar || onBike) body += `<div class="card">${sec(onBike ? 'scooter' : 'car', app, on ? '在线' : '')}<p>${on ? (onBike ? '在线中，附近店里出餐会推单，按 E 抢单。' : '在线中，附近有人叫车会推单，按 E 接单；路边招手的人停车按 F 也能接。') : (onBike ? '上线接外卖单：到店取餐，限时送到，摔车会洒餐。' : '上线接网约车单。不上线也能接路边招手的乘客。')}</p></div><button class="act ${on ? 'off' : ''}" data-do="online">${on ? '下线' : '上线接单'}</button>`;
     else body += `<div class="card tip">接单得在车上。开小车载客，骑电动车送外卖。</div><button class="act" data-do="car">${IMG('car')}开车接网约车（3）</button><button class="act" data-do="bike">${IMG('scooter')}骑车送外卖（4）</button>`;
     return body;
   }
   function wallet() {
-    const d0 = day(), inc = [...Array(7)].map((_, k) => {const d = d0 - 6 + k; return {d, v: S.log.filter(l => l.d === d && l.amt > 0).reduce((s, l) => s + l.amt, 0)};});
+    const d0 = day(), inc = [...Array(7)].map((_, k) => {const d = d0 - 6 + k; return {d, v: earnedOn(d)};});
     const mx = Math.max(50, ...inc.map(x => x.v)), sum = inc.reduce((s, x) => s + x.v, 0);
     const dl = d => d === d0 ? '今天' : d === d0 - 1 ? '昨天' : '第 ' + (d + 1) + ' 天';
-    return `<div class="card wal"><img src="${ART('purse')}" alt=""><div><span class="tag">钱包余额</span><span class="huge">¥ ${money(W.money)}</span></div></div>
+    return `<div class="card wal"><img src="${iconURL('wallet')}" alt=""><div><span class="tag">钱包余额</span><span class="huge">¥ ${money(W.money)}</span></div></div>
 <div class="card">${sec('day', '近 7 天收入', '¥ ' + money(sum))}<div class="chart">${inc.map(x => `<div class="col ${x.d === d0 ? 'now' : ''}"><small>${x.v ? '¥' + x.v : ''}</small><i style="height:${Math.round(x.v / mx * 100)}%"></i><span>${x.d < 0 ? '—' : x.d === d0 ? '今天' : '第' + (x.d + 1) + '天'}</span></div>`).join('')}</div></div>
-<div class="card">${sec('task', '交易记录', '最近 30 笔')}${S.log.length ? S.log.slice(0, 30).map(l => `<div class="rec"><span class="ri">${IMG(recIcon(l.text))}</span><span class="rt"><b>${l.text}</b><small>${dl(l.d)} ${l.t}</small></span><span class="amt ${l.amt > 0 ? 'gr' : 'rd'}">${l.amt > 0 ? '+' : '−'}¥${Math.abs(l.amt)}</span></div>`).join('') : '<p>还没有收支</p>'}</div>`;
+<div class="card">${sec('task', '交易记录', '最近 30 笔')}${S.log.length ? S.log.slice(0, 30).map(l => `<div class="rec"><span class="ri">${IMG(recIcon(l.text))}</span><span class="rt"><b>${l.text}</b><small>${dl(l.d)} ${l.t}</small></span><span class="amt ${l.amt > 0 ? 'gr' : l.amt<0?'rd':''}">${l.amt > 0 ? '+' : l.amt<0?'−':''}¥${Math.abs(l.amt)}</span></div>`).join('') : '<p>还没有收支</p>'}</div>`;
   }
   function stampPg() {
     return `<div class="hero sm"><img src="${ART('banner')}" alt=""><div class="ht"><span class="tag">厦门城市景点印章收集册</span></div></div>` + CATS.map(c => {
@@ -341,7 +387,7 @@ ${todo ? `<div class="card qc" data-go="task"><span class="qi">${IMG(TK_IC[todo.
     const questItems=taskBag(ctx);
     if(questItems&&!ks.length)return questItems;
     return ks.length ? questItems+`<div class="fgrid">` + ks.map(k => {const g = ITEM[k] || ITEMX[k] || {n: k, d: ''}, h = useHint(k), st = cakeSt(k);
-      return `<div class="card fd"><span class="qi">${itemPic(k) || IMG('bag')}</span><b>${g.n}</b><span class="chip">× ${S.bag[k]}</span><small>${g.d}</small>${h ? `<small style="color:#2f7a55">${h}</small>` : ''}${st ? `<button class="act" data-do="eat" data-id="${k}" style="margin-top:4px;padding:4px 10px">吃掉 · 体力 +${st}</button>` : ''}</div>`;}).join('') + '</div>' : `<div class="card tip">背包是空的。手信店里能买馅饼、鱼皮花生、铁观音、明信片。</div>`;
+      return `<div class="card fd"><span class="qi">${itemPic(k,0,g.n) || IMG('bag')}</span><b>${g.n}</b><span class="chip">× ${S.bag[k]}</span><small>${g.d}</small>${h ? `<small style="color:#2f7a55">${h}</small>` : ''}${st ? `<button class="act" data-do="eat" data-id="${k}" style="margin-top:4px;padding:4px 10px">吃掉 · 体力 +${st}</button>` : ''}</div>`;}).join('') + '</div>' : `<div class="card tip">背包是空的。手信店里能买馅饼、鱼皮花生、铁观音、明信片。</div>`;
   }
   function render() {
     if (!phone.open) return;
@@ -349,7 +395,10 @@ ${todo ? `<div class="card qc" data-go="task"><span class="qi">${IMG(TK_IC[todo.
     phoneEl.querySelector('.tt').textContent = (EXT[phone.page] && EXT[phone.page].title) || TITLE[phone.page] || ''; phoneEl.querySelector('.bk').style.visibility = phone.page === 'home' ? 'hidden' : 'visible';
     phoneEl.querySelector('.tm').textContent = '第 ' + (day() + 1) + ' 天 ' + hhmm(clock());
     const f = EXT[phone.page] ? EXT[phone.page].html : {home, job, wallet, stamp: stampPg, food: foodPg, task: taskPg, bag: bagPg, metro: () => window.xmUI && window.xmUI.metro ? window.xmUI.metro.phoneHTML() : ''}[phone.page] || home;   // 地铁 App：UI设计 metroui.js
-    phoneEl.querySelector('.bd').innerHTML = f();
+    // 聊天页自己更新消息。不能在时钟跳秒或任务变化时打断拼音、重建输入框。
+    const pane = phoneEl.querySelector('.bd');
+    if (phoneEl.dataset.page === phone.page && EXT[phone.page]?.live && pane.childElementCount) return;
+    pane.innerHTML = f();
     phoneEl.querySelectorAll('.nav button').forEach(b => b.classList.toggle('on', b.dataset.go === phone.page));
     phoneEl.dataset.page = phone.page;
   }
@@ -362,8 +411,8 @@ ${todo ? `<div class="card qc" data-go="task"><span class="qi">${IMG(TK_IC[todo.
     if (b.dataset.go) {phone.page = b.dataset.go; render(); return;}
     if (b.dataset.do === 'online') {ride.setOnline(!ride.G.online); render();}
     if (b.dataset.do === 'car') {api.setMode('drive'); render();}
-    if (b.dataset.do === 'bike') {api.setMode('bike'); render();}
-    if (b.dataset.do === 'eat' && b.dataset.id) {const k = b.dataset.id, st = cakeSt(k); if (st && useItem(k)) {const b0 = S.st; S.st = Math.min(stCap(), S.st + st); save(); toast('吃掉了' + itemName(k), `体力 +${Math.round(S.st - b0)}`); ctx.emit('eat', /^家常菜·清蒸/.test(k) ? 'home_fish' : 'bobing_cake'); render();}}
+    if (b.dataset.do === 'bike') {if(!ctx.garage?.pressMode('bike'))api.setMode('bike'); render();}
+    if (b.dataset.do === 'eat' && b.dataset.id) {const k = b.dataset.id, st = cakeSt(k); if (st && useItem(k)) {const b0 = S.st; S.st = Math.min(stCap(), S.st + (ctx.living?.meal({n:itemName(k),st,id:k})??st)); save(); toast('吃掉了' + itemName(k), `体力 +${Math.round(S.st - b0)}`); ctx.emit('eat', /^家常菜·清蒸/.test(k) ? 'home_fish' : 'bobing_cake'); render();}}
   });
   function toggle(v) {
     phone.open = v === undefined ? !phone.open : v; phoneEl.style.display = phone.open ? 'flex' : 'none';
@@ -413,12 +462,12 @@ ${todo ? `<div class="card qc" data-go="task"><span class="qi">${IMG(TK_IC[todo.
     renderT -= dt; if (phone.open && renderT < 0) {renderT = 1; render();}
   });
   ctx.phoneUI = phone;
-  import('./teleport_fix.js?v=994').then(m => m.makeTeleportFix(ctx)).catch(e => console.error('传送修补', e));   // 地编 12-11：页面重开（崩了、刷新）后回到刚才的位置，不再被开局回家拉回家
-  import('./homes.js?v=994').then(m => m.makeHomes(ctx)).catch(e => console.error('住处', e));   // 玩法设计 12-03：住处成长线（买房、设为家、回家、在家睡觉）
-  import('./stalls.js?v=994').then(m => m.makeStalls(ctx)).catch(e => console.error('小吃摊', e));   // 玩法设计 12-03：中山路沙茶面摊（主线「吃一碗沙茶面」的交互点）
-  import('./content.js?v=994').then(m => m.makeContent(ctx)).catch(e => console.error('外包文案', e));   // 外包文案：邮轮广播、美食小故事、人物台词、每日委托
-  import('./photo.js?v=994').then(m => m.makePhoto(ctx)).catch(e => console.error('拍照', e));   // 外包任务书 2：拍照模式（K 进入、1-4 滤镜、空格拍照、存 IndexedDB；手机「相册」读它）
-  import('./achv.js?v=994').then(m => m.makeAchv(ctx)).catch(e => console.error('成就', e));   // 外包任务书 5：成就系统（手机「成就」App 看进度）
+  import('./teleport_fix.js?v=1012').then(m => m.makeTeleportFix(ctx)).catch(e => console.error('传送修补', e));   // 地编 12-11：页面重开（崩了、刷新）后回到刚才的位置，不再被开局回家拉回家
+  import('./homes.js?v=1012').then(m => m.makeHomes(ctx)).catch(e => console.error('住处', e));   // 玩法设计 12-03：住处成长线（买房、设为家、回家、在家睡觉）
+  import('./stalls.js?v=1012').then(m => m.makeStalls(ctx)).catch(e => console.error('小吃摊', e));   // 玩法设计 12-03：中山路沙茶面摊（主线「吃一碗沙茶面」的交互点）
+  import('./content.js?v=1012').then(m => m.makeContent(ctx)).catch(e => console.error('外包文案', e));   // 外包文案：邮轮广播、美食小故事、人物台词、每日委托
+  import('./photo.js?v=1012').then(m => m.makePhoto(ctx)).catch(e => console.error('拍照', e));   // 外包任务书 2：拍照模式（K 进入、1-4 滤镜、空格拍照、存 IndexedDB；手机「相册」读它）
+  import('./achv.js?v=1012').then(m => m.makeAchv(ctx)).catch(e => console.error('成就', e));   // 外包任务书 5：成就系统（手机「成就」App 看进度）
   // clock()：游戏时钟（分钟，从第 1 天 0 点算，1 秒 = 1 分钟）；advance(分钟)：往前拨并存档；hhmm(分钟) → 'HH:MM'（玩法设计 12-03，邮轮开船时刻 / Shift 快进用）
-  return {S, save, fresh, stCap, stampAt, phone, openShop, closeShop, findShop, progress, newTasks, FOOD, GIFT, SNACK, consume, rest, sleep, isNight, itemName, REST_CAP, STAND_CAP, clock, advance, hhmm, day, countItem, useItem, addItem, cakeSt};
+  return {S, save, fresh, stCap, stampAt, phone, openShop, closeShop, findShop, progress, newTasks, FOOD, GIFT, SNACK, canConsume, consume, rest, sleep, isNight, itemName, REST_CAP, STAND_CAP, clock, advance, hhmm, day, countItem, useItem, addItem, cakeSt};
 }

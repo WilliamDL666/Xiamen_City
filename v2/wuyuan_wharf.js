@@ -1,7 +1,7 @@
 // 东岸公共空间。局部 +z 朝浮桥，x 沿岸向南。码头、商街和步行地图同用这组控制点。
-import {fitout} from './arcade_kit.js?v=994';
-import {makeFolk} from './toyfolk.js?v=994';
-import {shell,sails,glazing} from './wuyuan_facade.js?v=994';
+import {fitout} from './arcade_kit.js?v=1012';
+import {makeFolk} from './toyfolk.js?v=1012';
+import {shell,sails,glazing} from './wuyuan_facade.js?v=1012';
 const tau=Math.PI*2,ivory='#fff8e5',blue='#153956',brass='#d3a05e',wood='#a86642';
 const X=8765.61,Z=-10005.97,A=-Math.atan2(156.58,55.38),C=Math.cos(A),S=Math.sin(A);
 const world=(x,z)=>[X+C*x+S*z,Z-S*x+C*z];
@@ -283,9 +283,8 @@ function arcade(e,x,z,i,s){
 }
 function cafe(ctx,q){
   const order=(id,n,p,st)=>[n+' · ¥'+p+'   体力 +'+st,()=>{
-    const r=ctx.game.consume({n,p,st,id:'marina_'+id,kind:'food',mins:8,cd:10,where:q.n});
-    ctx.toast(n,r.ok?'海风吹过露台，体力 +'+r.gain:r.msg);
-  }];
+    ctx.tablePlay.eat({n,p,st,id:'marina_'+id,kind:'food',mins:8,cd:10,where:q.n});
+  },{n,id:'marina_'+id}];
   const specials=[
     [['latte','海盐拿铁',18,11],['mocha','榛子摩卡',22,13],['tart','蓝莓果挞',24,17]],
     [['tea','桂花冷萃茶',15,9],['oolong','炭焙铁观音',26,13],['pie','绿豆馅饼',9,7]],

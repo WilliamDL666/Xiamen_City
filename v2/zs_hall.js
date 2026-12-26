@@ -1,9 +1,10 @@
 // 中山医院新门急诊综合楼。开放窗、智慧终端和综合服务中心参考
 // https://xm.fjsen.com/2025-02/19/content_31844746.htm 及院方就医指南。
 // 门诊层将多个楼层的诊间和采血压缩进同层，尺寸、分区供游戏步行，不作线下导览。
-import {makeToy} from './toy.js?v=994';
-import {compactFigure} from './street_twin.js?v=994';
-import {bounce} from './arcade_kit.js?v=994';
+import {slidingDoor} from './zs_site.js?v=1012';
+import {makeToy} from './toy.js?v=1012';
+import {compactFigure} from './street_twin.js?v=1012';
+import {bounce} from './arcade_kit.js?v=1012';
 
 export function buildHall(ctx, I, room) {
   const clinic=room==='clinic',T=ctx.THREE,points=[],pi=Math.PI;
@@ -103,22 +104,6 @@ export function buildHall(ctx, I, room) {
   const staffJobs=[[],[],[]];
   function staff(x,z,v=0,yaw=0){
     staffJobs[v].push([x,z,yaw]);shadow(x,z,.78,.52);
-  }
-  function staffModels(){
-    const toy=makeToy(T,{lo:true});
-    const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.79});bounce(mat,.86);
-    staffJobs.forEach((list,i)=>{
-      if(!list.length)return;
-      const a=toy.chibi({av:1,face:['heart','oval','long'][i],eyes:i===2?'calm':'lash',
-        hairStyle:['bun','bob','side'][i],hairColor:['#36232a','#51332f','#272229'][i],
-        skin:'#f6d5c0',glasses:i===2?'gold':null,top:i===2?'blazer':'shirt',topColor:['#8fdadc','#f2f8f9','#ffffff'][i],
-        bottom:'pants',bottomColor:['#cde6ed','#48778e','#324556'][i],shoeColor:'#fbfbfb'});
-      a.userData.pose('idle',0);a.updateMatrixWorld(true);
-      const geo=compactFigure(T,a.userData.inner,true);
-      const m=new T.InstancedMesh(geo,mat,list.length),o=new T.Object3D();I.root.add(m);
-      list.forEach(([x,z,yaw],j)=>{o.position.set(x,.01,z);o.rotation.y=yaw;o.updateMatrix();m.setMatrixAt(j,o.matrix);});
-      a.userData.disposeRig?.();
-    });
   }
   function seats(x,z,n,people=[],a=-1){
     const W=n*.645;
@@ -343,6 +328,8 @@ export function buildHall(ctx, I, room) {
     escalator();
   }
   function front(){
+    const slide=slidingDoor(T,I.root,0,14.49,1.57,cyan,true);
+    I.tick(dt=>{const p=ctx.__P;slide(p.x-I.s.X,p.z-I.s.Z,p.y-I.s.Y,dt);});
     // 通高门头、双扇自动门、安全贴、侧窗遮阳格栅。
     for(let i=-9;i<=9;i++){
       const x=i*2.05;
@@ -352,12 +339,16 @@ export function buildHall(ctx, I, room) {
       b(x,.36,14.79,.027,3.55,.052,stone);
     }
     for(const s of [-1,1]){
-      b(s*1.55,0,14.54,3.1,2.86,.113,coal);
-      b(s*1.55,.068,14.47,2.998,2.71,.041,'#d9eced');
-      b(s*1.55,.87,14.423,3.05,.148,.034,cyan);
-      sign(s*1.55,.88,14.4,1.28,.127,'自动门   请留意',cyan,light,pi);
+      b(s*2.348,0,14.69,1.57,2.86,.113,coal);
+      b(s*2.348,.068,14.6,1.49,2.71,.041,'#d9eced');
+      b(s*2.348,1.17,14.55,1.53,.18,.034,cyan);
+      sign(s*2.348,1.18,14.524,1.28,.16,'自动门   请留意',cyan,light,pi);
+      b(s*1.621,0,14.64,.052,2.84,.148,steel);
+      b(s*1.175,.021,13.6,.062,.009,2.31,aqua);
+      b(s*.181,.023,13.72,.48,.009,.094,light,s*.61);
       pots(s*3.86,13.94,1.28);
     }
+    b(0,2.78,14.66,6.36,.73,.35,teal);
     sign(0,2.88,14.451,6.3,.566,'出 口    ↑    湖滨南路',teal,light,pi,'EXIT    HUBIN SOUTH ROAD');
     flat(0,.014,13.65,6.31,2.5,'#6f8c95');
     point('exit',0,13.63,'返回街道',2.04);
@@ -384,6 +375,22 @@ export function buildHall(ctx, I, room) {
       sign(s*4.65,3.075,4.12,3.53,.528,s<0?'↖  挂号 · 收费':'取药 · 扶梯  ↗',blue,light,0,s<0?'REGISTRATION & PAYMENT':'PHARMACY & ESCALATOR');
       for(const v of [-1,1]) t(s*4.65+v*1.352,3.603,4.12,.016,5.24,steel);
     }
+    // 玻璃咨询台、导诊手册和自助分诊屏，导向带连接入口与柜台。
+    for(const s of [-1,1]){
+      for(let j=0;j<3;j++)flat(s*(1.03+j*.082),.015,8.068,.037,8.56,amber);
+      for(let j=0;j<=5;j++)for(let k=0;k<=3;k++)t(s*(.948+j*.08),.015,3.82+k*.08,.023,.014,amber,7);
+      b(s*1.583,1.01,z+.51,.59,.48,.04,'#95c9d7');
+      for(let j=0;j<3;j++){
+        const x=s*(1.388+.188*j);
+        b(x,.981,z+.727,.158,.206+.048*j,.035,[cyan,blue,teal][j]);
+        b(x,1.058,z+.754,.128,.051,.011,cream);
+      }
+      b(s*1.58,.98,z+.793,.596,.074,.06,steel);
+      b(s*1.58,1.039,z+.807,.596,.043,.037,light);
+    }
+    b(0,.984,z+.624,.23,.122,.19,steel);
+    b(0,1.062,z+.668,.592,.373,.06,ink);
+    sign(0,1.098,z+.702,.548,.303,'门诊导览',blue,light,0,'DIRECTORY');
     point('help',0,3.72,'询问导诊台',1.65);
   }
   function hall(){
@@ -476,7 +483,7 @@ export function buildHall(ctx, I, room) {
     for(const s of [-1,1])t(s*2,3.25,-6.19,.023,.392,steel);
     sign(.07,2.972,-6.104,5.277,.32,'诊间动态     OUTPATIENT',cyan,light);
     for(let i=0;i<3;i++){
-      sign(.071,2.067+i*.298,-6.101,5.281,.29,['采血中心       C025      C026','内科  02        A018      A019','全科  01        A023      A024'][i],i%2?ink:blue,light);
+      sign(.071,2.067+i*.298,-6.101,5.281,.29,['采血中心       C025      C026','内科  02        A018      A019','骨科  01        A023      A024'][i],i%2?ink:blue,light);
     }
     mural(0,1.955,-11.977,7.652,2.487);
     for(const s of [-1,1]){
@@ -500,6 +507,24 @@ export function buildHall(ctx, I, room) {
     }
   }
   if(clinic)diagnostics();else hall();
-  staffModels();
+  medicalStaff(T,I.root,staffJobs);
   return {spawn:[0,clinic?8:10,pi],bounds:[-w+.5,-d+.5,w-.5,d-.5],points};
+}
+
+// 分院共用医护造型，不复用候诊乘客的随机外套。
+export function medicalStaff(T,root,staffJobs){
+  const toy=makeToy(T,{lo:true});
+  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.79});bounce(mat,.86);
+  staffJobs.forEach((list,i)=>{
+    if(!list.length)return;
+    const a=toy.chibi({av:1,face:['heart','oval','long'][i],eyes:i===2?'calm':'lash',
+      hairStyle:['bun','bob','side'][i],hairColor:['#36232a','#51332f','#272229'][i],
+      skin:'#f6d5c0',glasses:i===2?'gold':null,top:i===2?'blazer':'shirt',topColor:['#8fdadc','#f2f8f9','#ffffff'][i],
+      bottom:'pants',bottomColor:['#cde6ed','#48778e','#324556'][i],shoeColor:'#fbfbfb'});
+    a.userData.pose('idle',0);a.updateMatrixWorld(true);
+    const geo=compactFigure(T,a.userData.inner,true);
+    const m=new T.InstancedMesh(geo,mat,list.length),o=new T.Object3D();root.add(m);
+    list.forEach(([x,z,yaw],j)=>{o.position.set(x,.01,z);o.rotation.y=yaw;o.updateMatrix();m.setMatrixAt(j,o.matrix);});
+    a.userData.disposeRig?.();
+  });
 }

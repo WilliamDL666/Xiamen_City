@@ -149,7 +149,7 @@ body{font-family:var(--ui-font)}
 /* 任务卡 */
 #qtrack{padding:12px 14px 12px!important;gap:7px!important}
 #qtrack .lb{display:flex;align-items:center;gap:8px;font-size:15px!important;font-weight:900!important;letter-spacing:.02em!important;color:var(--ui-ink)!important;padding-bottom:8px;border-bottom:2px dashed var(--ui-rim)}
-#qtrack .lb::before{content:'';flex:none;width:28px;height:28px;background:no-repeat center/contain url("../assets/ui/icons/task.png")}
+#qtrack .lb::before{content:'';flex:none;width:28px;height:28px;background:no-repeat center/contain url("../assets/ui/studio8/h3.jpg?v=1008")}
 #qtrack .tt{font-size:18px!important;font-weight:900!important}
 #qtrack .dd{font-size:12px!important;color:var(--ui-dim)!important}
 #qtrack .pg{font-size:13px!important;font-weight:900;color:var(--ui-ink)!important}
@@ -189,7 +189,7 @@ body{font-family:var(--ui-font)}
 #load::after{content:'';position:absolute;left:0;right:0;top:min(calc(100vw * 610 / 1672),64vh);bottom:0;background:linear-gradient(180deg,rgba(244,220,203,0) 0,#f3dccb 40px,#efd3bf);pointer-events:none}
 #load .lw{position:absolute;left:50%;bottom:6vh;transform:translateX(-50%);z-index:1;width:min(760px,calc(100vw - 40px));display:flex;flex-direction:column;align-items:center;gap:16px}
 #load .tip{display:flex;align-items:center;gap:10px;padding:10px 26px 10px 12px;border-radius:999px;background:linear-gradient(180deg,#fffdf8,var(--ui-cream));border:3px solid var(--ui-rim);box-shadow:var(--ui-shadow);font-size:17px;font-weight:800;max-width:100%}
-#load .tip i{flex:none;width:34px;height:34px;background:no-repeat center/contain url("../assets/ui/icons/sound.png")}
+#load .tip i{flex:none;width:34px;height:34px;background:no-repeat center/contain url("../assets/ui/studio8/i11.jpg?v=1008")}
 #load .tip span{color:var(--ui-ink)}
 #load .p{position:relative;width:100%;height:46px;border-radius:999px;background:#fffaf1;border:4px solid #fff;box-shadow:0 0 0 3px var(--ui-rim),var(--ui-shadow);overflow:hidden}
 #load .p i{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(180deg,#ffa863,var(--ui-orange) 70%);box-shadow:inset 0 3px 0 rgba(255,255,255,.35);transition:width .25s}
@@ -490,7 +490,7 @@ body:has(#gstamp[style*="opacity: 1"]) #qdone{top:58%!important}   /* 和「盖�
 #ggar .box{position:relative;overflow:visible!important;margin-top:40px;padding:56px 24px 20px!important;border:3px solid var(--ui-rim);border-radius:34px!important;background:linear-gradient(180deg,var(--ui-hi),var(--ui-cream) 60%,var(--ui-cream2))!important;box-shadow:var(--ui-shadow),inset 0 2px 0 var(--ui-hl)!important}
 #ggar .hd{position:absolute;left:0;right:0;top:-30px;display:flex;justify-content:center;align-items:center}
 #ggar .hd>div{display:flex;align-items:center;gap:10px;padding:8px 34px 8px 12px;border-radius:999px;background:linear-gradient(180deg,var(--ui-hi),var(--ui-paper2));border:3px solid var(--ui-rim);box-shadow:0 5px 0 var(--ui-rim2),0 10px 20px color-mix(in srgb,var(--ui-shc) 20%,transparent)}
-#ggar .hd>div::before{content:'';width:46px;height:46px;background:no-repeat center/contain url("../assets/ui/icons/garage.png")}
+#ggar .hd>div::before{content:'';width:46px;height:46px;background:no-repeat center/contain url("../assets/ui/studio8/h8.jpg?v=1008")}
 #ggar .hd small{display:none}#ggar .hd h2{margin:0!important;font-size:28px!important;font-weight:900}
 #ggar .money{position:absolute;right:22px;top:8px;font-size:17px!important;background:linear-gradient(180deg,var(--ui-hi),var(--ui-cream))!important;border:2.5px solid var(--ui-rim);box-shadow:var(--ui-shadow-s)}
 #ggar .box{max-height:calc(100vh - 70px)!important;display:flex!important;flex-direction:column}
@@ -517,7 +517,7 @@ body:has(#rnav[style*="flex"]) #qarrow{top:86px!important}
 body:has(#rcard[style*="flex"]) #hudR #qtrack{display:none!important}   /* 有订单时任务卡让位（顶部指路胶囊还在） */
 #rcard .h{display:flex;align-items:center;gap:8px;padding-bottom:8px;border-bottom:2px dashed var(--ui-rim);font-size:12px;color:var(--ui-dim)}
 #rcard .h b{flex:1;font-size:15px;font-weight:900;color:var(--ui-ink)!important;display:flex;align-items:center;gap:6px}
-#rcard .h b::before{content:'';width:28px;height:28px;flex:none;background:no-repeat center/contain url("../assets/ui/icons/car.png")}
+#rcard .h b::before{content:'';width:28px;height:28px;flex:none;background:no-repeat center/contain url("../assets/ui/studio8/i3.jpg?v=1008")}
 #rcard .tt{font-size:16px!important;font-weight:900}
 #rcard .big{font-size:20px!important;font-weight:900;color:var(--ui-ink)!important;background:var(--ui-tag);border-radius:12px;padding:2px 10px}
 #rcard .bar{height:10px!important;border-radius:999px!important}#rcard .bar i{background:linear-gradient(180deg,var(--ui-mint2),var(--ui-mint))!important;border-radius:999px}
@@ -1315,6 +1315,12 @@ body.xsport #hudR,body.xsport #bar,body.xsport #qarrow,body.xsport #where,body.x
 .xl-ic img{width:86%;height:86%;object-fit:contain;filter:drop-shadow(0 3px 4px rgba(60,40,20,.2))}.xl-ic em{font-style:normal;font-size:44px;filter:drop-shadow(0 3px 3px rgba(60,40,20,.18))}
 .xl-ic .sw{position:absolute;right:9px;bottom:9px;width:22px;height:22px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 4px rgba(0,0,0,.2)}
 .xl-ic.s{width:48px;aspect-ratio:1;flex:none;border-radius:12px}.xl-ic.s em{font-size:24px}.xl-ic.s .sw{width:12px;height:12px;right:4px;bottom:4px;border-width:2px}
+/* 同一张商品图用于货架、购物车、预览及背包。 */
+.xl-ic:has(>img[src*="/stock9/"]){aspect-ratio:1;border-radius:20%;box-shadow:0 2px 4px #67330d1c;isolation:isolate}
+.xl-ic>img[src*="/stock9/"]{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;filter:none}
+.xl-ic:has(>img[src*="/stock9/"])::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;box-shadow:inset 0 2px 1px #ffffff6b,inset 0 -2px 2px #76460a1f}
+img[src*="/stock9/"]{border-radius:19%}
+
 .xl-msg{padding:8px 12px;border-radius:14px;background:#e6f8ef;color:#17855d;font-size:12.5px;font-weight:800;border:2px solid #bfe9d5}.xl-msg.bad{background:#fff0ec;color:#c8452f;border-color:#ffd0c4}
 .xl-cart{gap:9px}.xl-cl{display:flex;align-items:center;gap:9px}.xl-cl .n{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.xl-cl .n b{font-size:13.5px}.xl-cl .n small{font-size:10.5px;color:var(--ui-dim);line-height:1.35}
 .xl-cl .q{display:flex;align-items:center;gap:5px}.xl-cl .q button{width:26px;height:26px;border-radius:9px;border:2px solid var(--ui-rim);background:#fff;color:var(--ui-ink);font:900 14px/1 var(--ui-font);cursor:pointer}.xl-cl .q span{min-width:16px;text-align:center;font-weight:900}
@@ -1403,3 +1409,47 @@ body.xplace #gphone,body.xplace #xphbg{display:none!important}
 @media (max-height:515px) {
   .xmgate .mp{display:none}
 }
+
+/* 鹭岛 UI 图集。尺寸由组件定义，同一入口总是显示同一枚图标。 */
+.isle-icon{border-radius:24%;object-fit:cover;vertical-align:middle;pointer-events:none}
+#bar button>img.isle-icon,#bar button:is([data-view],[data-moves],[data-summer])::before{
+ width:clamp(26px,2.21vw,36px)!important;height:clamp(26px,2.21vw,36px)!important;
+ border-radius:24%;box-shadow:0 2px 3px #56390833,inset 0 1px 1px #fff8;flex:none;filter:none!important
+}
+#bar button>img.isle-icon{margin:2px auto 3px}
+#qarrow .ar{display:block}
+#qarrow .ar img{display:block;width:100%;height:100%;border-radius:50%;transform:rotate(-45deg)}
+#qtrack .lb::before,#rcard .h b::before,#ggar .hd>div::before,#load .tip i{border-radius:24%}
+#guide .cat .isle-icon{width:34px;height:34px}
+#guide .guide-mini,#gcard .pic,#bigmap .fieldRows img,#bigmap .card img,#bigmap .res img{outline:1px solid #75431b19;outline-offset:-1px}
+:is(#guide,#gcard,#bigmap) img[src$="#line1"]{--lineScenery:url("../assets/ui/studio8/t8.jpg?v=1008")}
+:is(#guide,#gcard,#bigmap) img[src$="#line2"]{--lineScenery:url("../assets/ui/studio8/t9.jpg?v=1008")}
+:is(#guide,#gcard,#bigmap) img[src$="#line3"]{--lineScenery:url("../assets/ui/studio8/t10.jpg?v=1008")}
+:is(#guide,#gcard,#bigmap) img[src^="data:image/"][src*="#line"]{
+ background:var(--lineScenery) center/cover!important;object-fit:contain!important;object-position:center bottom!important
+}
+#bigmap .res .illustrated img.categoryGlyph{width:32px;height:32px;margin:0 4px;padding:0;border-radius:24%}
+#gphone .xp-apps{gap:14px 5px;padding:12px 3px 14px;border-radius:23px;
+ background:linear-gradient(150deg,#10345342,#122d5066);backdrop-filter:blur(12px);border:1px solid #fff5}
+#gphone .xp-app img{width:clamp(46px,14.5vw,56px);height:auto;aspect-ratio:1;box-shadow:0 2px 4px #112a5336;filter:none}
+#gphone .xp-app span{text-shadow:0 1px 3px #10274a9e;font-weight:800}
+#gphone .xp-mini span{padding:3px 7px}
+#gphone .xp-wx .isle-icon,#gphone .xp-date .isle-icon,#gphone .xp-mini .isle-icon,
+#gphone :is(.xq-r,.xq-at,.xa-rw,.xhm-w,.xs-link,.xh-top) .isle-icon{width:1.24em;height:1.24em;vertical-align:-.25em}
+#gphone .xq-lk img,#gphone .xl-cartb img,#gphone .xa-cat img{width:25px;height:25px}
+#gphone .xa-cat img{margin-right:5px}
+#gphone .xl-tabs button{padding:0 7px}
+#gphone .xl-tabs i .isle-icon{width:22px;height:22px;display:block}
+#gphone .xl-em img{width:42px;height:42px}
+#gphone .xhm-pic .ph img{position:static;width:52px;height:52px}
+#gphone :is(.xsp-it,.xsp-top) .ic img,#gphone :is(.xa-ic,.xa-medal,.xph-none) img.isle-icon{width:100%;height:100%}
+#gphone .xa-ic img{border-radius:24%}
+#gphone .bd>div:has([data-tc]) .isle-icon{width:20px;height:20px;vertical-align:-5px}
+#gphone .xp-hd+.hero.sm{display:none}
+#gphone.xp .xp-hd{height:clamp(82px,12vh,108px);background-position:50% 53%}
+#gphone :is(.wv-lens,.wave,.sh-spot,.xl-shop) img{border-radius:13px}
+@media(max-height:660px){#gphone.xp .xp-hd{height:72px}#gphone .xp-apps{gap:9px 4px}}
+#qtrack .lb:has([data-pier-open]){font-size:13px!important;gap:4px;letter-spacing:0!important}
+#qtrack .lb:has([data-pier-open])::before{width:22px;height:22px}
+#qtrack .lb button[data-pier-open]{flex:none;white-space:nowrap;margin-right:0;padding:3px 6px}
+@media(max-width:700px){#qtrack .lb:has([data-pier-open])::before{display:none}}

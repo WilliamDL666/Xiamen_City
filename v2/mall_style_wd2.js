@@ -1,6 +1,7 @@
 // ---------- 万达二层（亲子 · 家电）专门店样式（生图建模 12-24）----------
 // wdelec 国美：电视墙、冰箱排、洗衣机排、挂机空调、手机电脑台、小家电台；wdkids 儿童城：童车、儿童自行车、婴儿床、玩具架、公仔、滑梯角
 // wdhair 儿童理发：小汽车理发椅、镜子、洗头盆、等候区。数据里写 plus: 'mall_style_wd2'（本文件把一层的样式一起带上）
+import {props} from './mall_showcase_props.js?v=1012';
 import {room, blocker, stand, item} from './mall_style.js?v=1012';
 import {gold, shell} from './finish_objects.js?v=1012';
 import {studio} from './retail_wear.js?v=1012';
@@ -34,14 +35,17 @@ function* wdElec(O, T) {
     for (let j = 0; j < 3; j++) for (let i = 0; i < 6; i++) {const u = -hw + 1.7 + i * (2 * hw - 3.4) / 5, y = .38 + j * .8, w = Math.min(2.2, (2 * hw - 3.4) / 5 - .3), c = SCR[(i + j * 2) % 5];
       B('#101216', u, y, D - .16, w + .08, .72, .05); B(c[0], u, y + .3, D - .19, w, .38, .012, 0, .9); B(c[1], u, y + .04, D - .19, w, .26, .012, 0, .7); vdisk(R, u + w * .2, y + .5, D - .2, .09, c[2], 'v', .012); B(SILVER, u, y - .05, D - .2, .34, .03, .1);}
     B(WOOD, 0, .02, D - .5, 2 * hw - 2.6, .3, .55, .02); blk(0, D - .4, 2 * hw - 2.4, .8);
+    const model=props(R,T);
     // 左墙：冰箱排
     {const u = -hw + .48; for (let v = 1.3, i = 0; v < D - 1.6; v += .98, i++) {const c = [WHITE, SILVER, RED, '#3a3d44', WHITE][i % 5];
+        if(model('fridge',u,.037,v,PI/2,1,['#ffffff','#c0dbef','#ffe1bf','#b5c5df','#fff4dd'][i%5]))continue;
         B(c, u, .06, v, .68, 1.82, .86, .05); B(INK, u + .345, 1.22, v, .006, .012, .84); if (i % 2) B(INK, u + .345, .08, v, .006, 1.14, .012);
         for (const [y, dv] of i % 2 ? [[.5, -.08], [.5, .08], [1.38, -.08], [1.38, .08]] : [[.6, -.3], [1.34, -.3]]) B(c === SILVER ? INK : SILVER, u + .37, y, v + dv, .035, .42, .03, .01);
         if (i % 2 === 0) B(BLUE, u + .35, 1.5, v + .18, .008, .14, .2, 0, .9);}
       blk(u, (1.3 + D - 1.6) / 2, .75, D - 2.3);}
     // 右墙：洗衣机排，上面一层烘干机柜和挂机空调
     {const u = hw - .48; for (let v = 1.3, i = 0; v < D - 1.6; v += .86, i++) {const c = i % 3 === 2 ? SILVER : WHITE;
+        if(model('washer',u,.037,v,-PI/2,1.05,['#ffffff','#dbe9ff','#ffefe0'][i%3]))continue;
         B(c, u, .06, v, .66, .9, .76, .04); B(SILVER, u - .335, .76, v, .012, .16, .72); B(BLUE, u - .344, .81, v + .14, .006, .07, .18, 0, 1); vdisk(R, u - .35, .84, v - .2, .045, INK);
         vdisk(R, u - .338, .41, v, .27, '#8a929c'); vdisk(R, u - .35, .41, v, .2, '#2a3a50'); vdisk(R, u - .358, .46, v - .05, .07, '#9ac8e8', 'u', .008);}
       blk(u, (1.3 + D - 1.6) / 2, .72, D - 2.3);}
@@ -111,16 +115,17 @@ function* wdKids(O, T) {
       const a = 6.3, b = D - 1.3; B(gold, u - .1, 1.34, (a + b) / 2, .03, .03, b - a); for (const v of [a, b]) B(gold, u - .1, .02, v, .035, 1.34, .035);
       for (let v = a + .25, i = 0; v < b - .15; v += .38, i++) {B(gold, u - .1, 1.24, v, .012, .1, .012); S.local(u - .1, .2, v, -PI / 2, .72, () => S.shirt(TOY[i % 6], i % 3 ? 0 : 1));}
       blk(u - .1, (a + b) / 2, .6, b - a); R.sign(hw - .1, 2.52, (a + b) / 2, 2.0, .44, '童 装', 'KIDS WEAR', PINK, WHITE, -f * PI / 2);}
+    const model=props(R,T);
     // 中间：童车一排、儿童自行车一排、两张婴儿床
-    B(RED, -3.4, .012, 3.3, 5.4, .03, 1.5, .02); for (let i = 0; i < 5; i++) pram(R, -5.6 + i * 1.1, 3.3, [RED, '#3a6ab0', '#3a3d44', OR, '#5a9a6a'][i]); blk(-3.4, 3.3, 5.5, 1.3); hang(R, -3.4, 3.3, '童 车', 'STROLLERS');
-    B(BLUE, 3.4, .012, 3.3, 5.0, .03, 1.5, .02); for (let i = 0; i < 4; i++) bike(R, 1.7 + i * 1.15, 3.3, [RED, BLUE, AM, GREEN][i]); blk(3.4, 3.3, 5.0, 1.2); hang(R, 3.4, 3.3, '儿 童 车', 'BIKES', OR);
+    B(RED, -3.4, .012, 3.3, 5.4, .03, 1.5, .02); for (let i = 0; i < 5; i++) if(!model('stroller',-5.6+i*1.1,.044,3.3,-.43,1,['#ffedd6','#cfecff','#fcbbd6','#ffe6af','#c8ffe2'][i]))pram(R, -5.6 + i * 1.1, 3.3, [RED, '#3a6ab0', '#3a3d44', OR, '#5a9a6a'][i]); blk(-3.4, 3.3, 5.5, 1.3); hang(R, -3.4, 3.3, '童 车', 'STROLLERS');
+    B(BLUE, 3.4, .012, 3.3, 5.0, .03, 1.5, .02); for (let i = 0; i < 4; i++) if(!model('bike',1.7+i*1.15,.044,3.3,.55,1,['#ffffff','#b1e5ff','#ffe97d','#aaf7d4'][i]))bike(R, 1.7 + i * 1.15, 3.3, [RED, BLUE, AM, GREEN][i]); blk(3.4, 3.3, 5.0, 1.2); hang(R, 3.4, 3.3, '儿 童 车', 'BIKES', OR);
     for (const u of [2.3, 4.6]) {crib(R, u, 6.4); blk(u, 6.4, 1.3, .8);} hang(R, 3.4, 6.4, '婴 儿 床', 'CRIBS', BLUE);
     // 左后：游戏角（地垫、滑梯、球池）和一只大熊
     for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) B(TOY[(i + j * 2) % 6], -5.9 + i * .6, .03, 6.3 + j * .6, .58, .02, .58);
     B(RED, -5.3, .03, 7.6, .9, .9, .5, .06); for (let i = 0; i < 6; i++) B(AM, -5.3, .86 - i * .15, 7.32 - i * .2, .6, .07, .24, .02); for (const e of [-.34, .34]) for (let i = 0; i < 6; i++) B(OR, -5.3 + e, .86 - i * .15, 7.32 - i * .2, .07, .18, .24, .02);
     B(BLUE, -3.5, .03, 7.2, 1.5, .34, 1.4, .1); for (let i = 0; i < 36; i++) R.ball(TOY[i % 6], -4.1 + (i % 6) * .23, .38 + (i % 2) * .04, 6.65 + Math.floor(i / 6) * .22, .11);
     blk(-4.3, 7.2, 3.4, 2.1);
-    bear(R, 0, .03, 10.4, 2.4); B(RED, 0, .72, 10.06, .5, .1, .12, .03); blk(0, 10.4, 1.2, 1.0);
+    if(!model('bear',0,.035,10.4,0,1.12))bear(R, 0, .03, 10.4, 2.4); blk(0, 10.4, 1.2, 1.0);
     // 门口：小火车展台
     B(WOODL, 0, .03, 1.35, 2.2, .5, .8, .05); B(GREEN, 0, .53, 1.35, 2.14, .02, .74); for (const b of [-.17, .17]) B(INK, 0, .555, 1.35 + b, 1.9, .012, .025);
     for (const [i, c] of [RED, BLUE, AM].entries()) {const x = -.6 + i * .6; B(c, x, .6, 1.35, .48, .2, .3, .04); if (!i) {B(c, x - .1, .8, 1.35, .2, .16, .26, .03); R.pot(INK, x + .12, .8, 1.35, [[0, .05], [.14, .06]], 8);} for (const e of [-.15, .15]) for (const b of [-.17, .17]) wheel(R, x + e, .61, 1.35 + b, .05, INK, 'v');}

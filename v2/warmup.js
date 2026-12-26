@@ -25,7 +25,7 @@ export function makeWarm(ctx, {target = () => null} = {}) {
   // 周围还没进过画面的东西：镜头一转、一上车挪到路边，它们会一起头一回露面
   const sph = new T.Sphere(); function scanNear(d) {const P = camera.position; (function w(o) {if (!o.visible || o === G) return;
     if (o.isMesh && o.geometry && o.material && o.layers.test(camera.layers) && !known(o)) {const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); sph.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
-      if (o.isInstancedMesh || sph.distanceToPoint(P) < d) {mark(o); if (!inGpu(o)) Q.push(o);}}
+      if ((!o.isInstancedMesh && sph.distanceToPoint(P)<d)||(o.isInstancedMesh && o.boundingSphere && sph.copy(o.boundingSphere).applyMatrix4(o.matrixWorld).distanceToPoint(P)<d)) {mark(o); if (!inGpu(o)) Q.push(o);}}
     for (const c of o.children) w(c);})(scene);}
   // 大贴图（12 万像素以上）：看得见的东西身上、还没传进显卡的，近的排前面
   function scanTex(d) {const P = camera.position, L = [];
@@ -70,21 +70,32 @@ export function makeWarm(ctx, {target = () => null} = {}) {
   const add = (name, get, when = () => true, once = false) => {src.push({name, get, when, once, got: new Set()});}, addNear = (name, near) => {src.push({name, near, when: () => true});};
   let t = 3, gap = 0;
   (ctx.onFrame = ctx.onFrame || []).push(dt => {dt = Math.min(dt || 0, .1); if (G.children.length) G.clear();
-    if ((t -= dt) <= 0) {t = 3; for (const s of src) if (s.when()) scan(s); if (!OLDTEX && !BT.length) scanTex(1500);}
+    if ((t -= dt) <= 0) {t = 3; for (const s of src) if (s.when()) scan(s); if (!OLDTEX && !BT.length) scanTex(250);}
     if (!OLDTEX && (btT -= dt) <= 0 && dt < 1 / 40) {btT = .1; let t; while ((t = BT.shift()) && (upd(t) || !t.image)); if (t) {R.initTexture(t); st.先传大图 = (st.先传大图 || 0) + 1;}}
     if ((gap -= dt) > 0) return; gap = .05; {const l = ctx.terrainTex, i = l ? l.findIndex(t => t.image?.width && !upd(t)) : -1; if (i >= 0) {R.initTexture(l[i]); return;}} if (wait) poll(); if (D.length) show(4); else if (E.length) tail(); else if (!wait && Q.length) send(10);});
   const pause = () => new Promise(r => {const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0);});
   // 第一张画面（连同身后、四周，免得一转头又卡）要用的着色器先一起交给后台编：新电脑没有缓存，近两百个一个个当场编要二十多秒；这一步本来就省不掉，一起编快得多，有缓存时一下就过
   async function first(draw) {const t0 = performance.now(), L = [], got = new Set();
-    (function w(o) {if (!o.visible) return; if (o.material && (o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.layers.test(camera.layers)) {let k = kind(o); for (const m of mats(o)) k += m.uuid; if (!got.has(k)) {got.add(k); L.push(stand(o));}} for (const c of o.children) w(c);})(scene);
-    compile(L); while (!ready(L) && performance.now() - t0 < 60000) await pause(); st.第一张编 = [L.length, Math.round(performance.now() - t0)]; const a = performance.now(), used = new Set(), rb = R.renderBufferDirect; R.renderBufferDirect = function (c, sc, g, m, o, gr) {used.add(m); return rb.call(this, c, sc, g, m, o, gr);}; try {draw();} finally {R.renderBufferDirect = rb;}
+    camera.updateMatrixWorld();
+    const eye = new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    const nearVisible=o=>!o.frustumCulled || o.isSprite || eye.intersectsObject(o);
+    scene.updateMatrixWorld();
+    (function w(o){
+      if(!o.visible)return;
+      if(o.material && (o.isMesh||o.isLine||o.isSprite||o.isPoints) && o.layers.test(camera.layers)){
+        const key=kind(o)+mats(o).map(m=>m.uuid).join();
+        if(!got.has(key)&&nearVisible(o)){got.add(key); L.push(stand(o))}
+      }
+      for(const c of o.children)w(c)
+    })(scene);
+    compile(L); while (!ready(L) && performance.now() - t0 < 60000) await new Promise(r=>setTimeout(r,12)); st.第一张编 = [L.length, Math.round(performance.now() - t0)]; const a = performance.now(), used = new Set(), rb = R.renderBufferDirect; R.renderBufferDirect = function (c, sc, g, m, o, gr) {used.add(m); return rb.call(this, c, sc, g, m, o, gr);}; try {draw();} finally {R.renderBufferDirect = rb;}
     // 编好以后头一回用还要几十到一百多毫秒：这一张用到的算备好；身后那些排进 E，进游戏后一次用一个，没轮到就先进了视野的归「编好再露面」管
     const by = new Map(), done = new Set(); for (const m of used) done.add(R.properties.get(m).currentProgram); for (const p of L) {const q = R.properties.get(mats(p)[0]).currentProgram; (by.get(q) || by.set(q, []).get(q)).push(p);}
     for (const [q, A] of by) if (done.has(q)) A.forEach(p => mats(p).forEach(m => pass(m, bit(p)))); else E.push(A);
     on = !/[?&]nolate\b/.test(location.search); st.第一张画 = Math.round(performance.now() - a); st.身后 = E.length;}
   // 加载画面里先备一批，最多用 ms 毫秒；没编完的带进游戏里接着等
-  async function front(draw, ms = 800) {await first(draw); const t0 = performance.now(), el = () => performance.now() - t0; for (const s of src) if (s.when()) scan(s); send(40);
-    while (el() < ms && (wait || D.length || Q.length)) {poll(); if (D.length) {show(6); draw(); G.clear();} else if (!wait && Q.length) send(40); await pause();}
+  async function front(draw, ms = 800) {await first(draw); const t0 = performance.now(), el = () => performance.now() - t0; for (const s of src) if (s.when()) scan(s); send(8);
+    while (el() < ms && (wait || D.length || Q.length)) {poll(); if (D.length) {show(6); draw(); G.clear();} else if (!wait && Q.length) send(8); await pause();}
     st.加载里用了 = Math.round(el()); return st;}
   return ctx.warm = {add, addNear, front, Q, D, st, get left() {return Q.length + D.length + E.length + (wait ? wait.L.length : 0);}};
 }

@@ -1,6 +1,6 @@
-import { courtMotion, setBase, speedTrail } from './court_motion.js?v=994';
-import { stage } from './court_stage.js?v=994';
-import { badminton } from './court_shuttle_rules.js?v=994';
+import { courtMotion, setBase, speedTrail } from './court_motion.js?v=1012';
+import { stage } from './court_stage.js?v=1012';
+import { badminton } from './court_shuttle_rules.js?v=1012';
 const { PI, cos, sin, min, max, abs } = Math;
 function court(q, w, h) {
   q.scale(w / 10, h / 16);
@@ -50,10 +50,12 @@ function court(q, w, h) {
     q.restore();
   }
 }
+import {courtside} from './bay_sport.js?v=1012';
 export function makeShuttle(ctx, h, mode) {
   const m = badminton(mode),
     s = stage(ctx, h, m, true),
     T = ctx.THREE;
+  const bench=courtside(T,s,m,true);
   const floor = s.panel(10, 16, 0, 0, 0, s.texture(960, 1536, court));
   floor.rotation.x = -PI / 2;
   floor.material.transparent = false;
@@ -75,6 +77,7 @@ export function makeShuttle(ctx, h, mode) {
     0,
     1.15,
   );
+  if(h.net)h.net.visible=false;
   const grid = screen.geometry.attributes.position;
   const kickNet = () => {
     const hit = m.netHit,
@@ -113,7 +116,12 @@ export function makeShuttle(ctx, h, mode) {
   const bird = new T.Group();
   s.root.add(bird);
   s.mesh(new T.SphereGeometry(0.058, 12, 9), 0xffe767, 0, -0.03, 0, bird);
-  s.mesh(new T.CylinderGeometry(0.11, 0.043, 0.16, 12), 0xfffbea, 0, 0.063, 0, bird);
+  const feather=new T.SphereGeometry(.5,6,5),white=s.material({color:0xfff9e8});
+  for(let i=0;i<14;i++){
+    const u=i*PI/7,b=s.mesh(feather,white,.075*sin(u),.077,.075*cos(u),bird);
+    b.scale.set(.046,.178,.018);b.rotation.set(.38,u,.095,'YXZ');
+  }
+  s.mesh(new T.TorusGeometry(.071,.005,5,16),0xe8dcaf,0,.06,0,bird).rotation.x=PI/2;
   s.mesh(new T.CylinderGeometry(0.054, 0.054, 0.028, 12), 0xdc520b, 0, -0.004, 0, bird);
   const dot = s.shade(0.38),
     target = s.mesh(new T.RingGeometry(0.305, 0.345, 48).rotateX(-PI / 2), 0xffdd49, 0, 0.02);
@@ -230,6 +238,9 @@ export function makeShuttle(ctx, h, mode) {
       bird.rotation.set(0, 0, 0);
       target.visible = false;
     }
+    bench.update(dt,f&&f.t<.19?f:null,bird.position);
+    target.material.color.set(!m.cue||m.cue.includes('黄圈')?0xffdd49:0x68ffdf);
+    if(f)bird.rotateY(m.elapsed*15);
     trail.update(dt, bird.position, !m.waiting && f?.type === 'smash' ? f : null);
     dot.position.set(bird.position.x, 0.014, bird.position.z);
     for (let i = 0; i < ribbon.length; i++) {
@@ -279,14 +290,14 @@ export function makeShuttle(ctx, h, mode) {
         mode === 'double' ? '换人' : '',
       ],
       summary:
-        '回击 ' + m.returns + ' 次　跳杀 ' + m.smashes + ' 次' + (training ? '' : '　最长 ' + m.longest + ' 拍'),
+        '抢点重杀 '+m.flash+' 次　回击 ' + m.returns + ' 次　跳杀 ' + m.smashes + ' 次' + (training ? '' : '　最长 ' + m.longest + ' 拍'),
     };
   }
   return {
     m,
     draw,
     close() {
-      trail.close();
+      bench.close();trail.close();
       s.close();
     },
     stats,

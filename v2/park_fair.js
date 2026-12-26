@@ -1,6 +1,10 @@
 // 方特餐饮与休息街。参考梦幻王国汉堡餐厅、东方神画水巷小吃，按游戏步行尺度重新排布。
 // https://xiamen.fangte.com/dreamland/Catering  https://xiamen.fangte.com/oriental/RoutesService
-import {fitout} from './arcade_kit.js?v=994';
+import {dishTargets,pointToOrder} from './sample_aim.js?v=1012';
+import {welcomingHosts} from './finish_hosts.js?v=1012';
+import {fairDining} from './finish_fair.js?v=1012';
+import {crafted} from './finish_carve.js?v=1012';
+import {fitout} from './arcade_kit.js?v=1012';
 
 export const fairOpen=typeof location==='undefined'||!new URLSearchParams(location.search).has('oldpark917');
 const {PI:pi,sin,cos,hypot}=Math;
@@ -34,14 +38,10 @@ export function fairLots(plan,free){
   }
   return lots;
 }
-function order(q,menu){
-  const [where,,...items]=menu;
+function order(q,menu,options={}){
   q.ctx.parks.keep();
-  q.menu(where,'在这里歇一会儿。点单后直接享用。',items.map(([n,p,st],i)=>[
-    n+'　¥'+p+'　体力 +'+st,()=>{
-      const r=q.ctx.game.consume({id:'ft_meal_'+where+'_'+i,n,p,st,kind:'food',cd:2,where:'方特 · '+where});
-      q.ctx.toast(r.ok?n+' · ¥'+p:'暂未购买',r.ok?'体力 +'+r.gain:r.msg);
-    }]));
+  const [name,,...items]=menu;
+  q.ctx.tablePlay.menu('方特 · '+name,items,{id:'ft_meal_'+name,keep:()=>q.s.active,...options})
 }
 
 // 将局部几何合到同一个陈设批次。入口对着人行道，旋转后仍复用园区的人物、消费和交互。
@@ -60,7 +60,11 @@ function kiosk(q,n,lot,index){
       const u=x-X,v=z-Z;
       return Math.abs(u*c-v*s)<1.82&&Math.abs(u*s+v*c)<.99;
     });
-    person(.65,.04,index+1);
+    if(crafted){
+      const [px,pz]=at(.34,.042);
+      q.person(px,pz,index+1,a,false,.137);
+      q.s.walkers.at(-1).s=1.073;
+    }else person(.65,.04,index+1);
     person(-1.17,1.55,index+6,pi-.29);
     if(index>1){
       k.bench(3.28,.07,-.28,2.63);
@@ -69,16 +73,52 @@ function kiosk(q,n,lot,index){
     }
   }else{
     restaurant(k,n,person,block);
+    if(crafted)welcomingHosts(q,12+n,menu[1],false,k);
   }
   const [x,z]=at(...spot),yaw=pi+a;
-  q.act(x,z,menu[0]+' · 点单',()=>order(q,menu),index?2.15:2.68);
-  q.s.actions.at(-1).yaw=yaw;
+  const action=(x,z,label,f,r)=>{f.fairAction=true;q.act(x,z,label,f,r);q.s.actions.at(-1).yaw=yaw};
+  const station=()=>order(q,menu,{angle:yaw,aim:station.aim?.()});
+  if(crafted){
+    const spots=[];
+    if(index){
+      for(const side of [-1,1])for(let j=-1;j<=1;j++)
+        spots.push([side*.626+j*.344,1.345,.637,side<0?0:1,.188],[side*.626+j*.293,1.035,.897,side<0?0:1,.179])
+    }else{
+      for(let j=0;j<3;j++){
+        const dx=(j-1)*3.42*.96;
+        spots.push([dx,1.236,-1.323,j,.29],[dx-.278,1.338,-1.742,j,.286],[dx+.278,1.338,-1.742,j,.286])
+      }
+    }
+    pointToOrder(q.ctx,station,menu.slice(2),dishTargets(q.s.X+X,q.s.Y,q.s.Z+Z,a,spots))
+  }
+  action(x,z,menu[0]+' · 点单',station,index?2.42:2.16);
+  if(index>1){
+    const [x,z]=at(2.645,-.28);
+    action(x,z,'餐车长椅 · 入座点单',()=>order(q,menu,{seat:{
+      x:q.s.X+x,y:q.s.Y+.53,z:q.s.Z+z,a,top:.21,reach:.406
+    }}),1.6);
+  }
+  if(!index){
+    for(const side of [-1,1]){
+      const [cx,cz]=at(side*3.33,-.33);
+      action(cx,cz,menu[side<0?2:4][0]+' · 柜台点单',station,1.82);
+      for(let j=0;j<2;j++){
+        const u=side*(j?3.1:3.86),v=j?5.72:1.07,dir=j?-side:side;
+        const [tx,tz]=at(u,v),[sx,sz]=at(u+dir*1.094,v);
+        const seat={x:q.s.X+sx,y:q.s.Y+.605,z:q.s.Z+sz,a:a-dir*pi/2,top:.304,reach:.642,side:j?side:-side};
+        const seated=()=>order(q,menu,{seat});
+        action(tx,tz,menu[0]+' · 餐桌点菜',seated,1.995);
+        action(sx,sz,'空座 · 坐下用餐',seated,1.573)
+      }
+    }
+  }
   (q.s.foodStops??=[]).push({name:menu[0],entry:[x,z,yaw]});
-  k.flush();
+  const cabinet=k.flush().children.find(o=>o.isMesh&&o.material?.color);
+  fairDining(k.root,n,menu,index,flavor);
   q.tick((dt,t,night)=>{
     const p=q.ctx.__P;
     k.root.visible=hypot(p.x-X-q.s.X,p.z-Z-q.s.Z)<(index?106:175);
-    if(k.root.visible)k.root.children[0].material.color.setRGB(1-night*.24,1-night*.27,1-night*.28);
+    if(k.root.visible)cabinet.material.color.setRGB(1-night*.24,1-night*.27,1-night*.28);
   });
 }
 
@@ -123,6 +163,7 @@ function cart(k,i,col,n){
     b(x,2.42,0,.338,.25,1.89,C);b(x,2.27,.875,.337,.2,.1,C);
     if(n===1)b(x,2.67,0,.336,.235,1.12,C);
     if(j%2)t(x,2.15,.82,.065,.14,'#ffe388',6);
+    if(crafted)continue;
     if(i===0){
       k.turn(x*.61,1.17,.56,[[.049,0,wood],[.079,.19,gold]],7);
       o(x*.61,1.365,.56,.089,.094,.089,[cream,'#ef927a','#96bd62'][(j+5)%3],6);
@@ -174,9 +215,9 @@ function restaurant(k,n,person,block){
       }
       block(u,v,2.83,1.58);
       person(u+(j?s:-s)*1.094,v,4+j+(s+1)*2,(j?-s:s)*pi/2,true);
-      cup(k,u+.26,.885,v+.29,col);
+      if(!crafted){cup(k,u+.26,.885,v+.29,col);
       b(u-.28,.887,v,.46,.022,.41,'#cb7941');
-      if(n===0)k.burger(u-.28,.912,v);else if(n===1)k.dim(u-.28,.912,v);else k.noodles(u-.28,.912,v,true);
+      if(n===0)k.burger(u-.28,.912,v);else if(n===1)k.dim(u-.28,.912,v);else k.noodles(u-.28,.912,v,true);}
     }
     for(let j=0;j<3;j++){
       const u=s*(.84+j*1.7);
@@ -195,14 +236,14 @@ function restaurant(k,n,person,block){
     b(x,2.27,-4.04,3.35,1.13,.29,wood);
     sign(x,2.36,-3.879,3.15,.964,menu[i][0],ink,cream,0,'¥ '+menu[i][1]);
     const u=x*.96;
-    b(u,1.157,-1.78,.98,.055,.55,wood);
+    if(!crafted){b(u,1.157,-1.78,.98,.055,.55,wood);
     for(const v of [-.22,.22]){
       if(n===0)k.burger(u+v,1.215,-1.76);
       if(n===1)k.dim(u+v,1.215,-1.76);
       if(n===2)k.noodles(u+v,1.215,-1.76,i!==1);
     }
-    cup(k,u+.66,1.156,-1.72,col);
-    person(x+.27,-2.87,i+n);
+    cup(k,u+.66,1.156,-1.72,col);}
+    if(!crafted)person(x+.27,-2.87,i+n);
     for(let j=0;j<5;j++)t(x+j*.21-1.31,1.314,-3.58,.071,.45,j%2?gold:mint,8);
   }
   b(-1.4,1.155,-1.65,.45,.188,.21,ink);
@@ -268,10 +309,10 @@ export function streetFood(q,n,plan){
   }
   // 水巷挂灯，海边用帆旗。主入口的净空贯穿至园心。
   for(const row of [18,32]){
-    const z=D-row;
-    for(const x of [-9,9]){q.tube(x,.07,z,.073,6.3,ink,6);q.stop(x,z,.12,.12);}
+    const z=D-row,lift=row===18?1.91:0;
+    for(const x of [-9,9]){q.tube(x,.07,z,.073,6.3+lift,ink,6);q.stop(x,z,.12,.12);}
     for(let i=0;i<18;i++){
-      const x=-9+i,h=4.78+.017*x*x,H=4.78+.017*(x+1)**2;
+      const x=-9+i,h=4.78+lift+.017*x*x,H=4.78+lift+.017*(x+1)**2;
       q.beam(x,h,z,x+1,H,z,.018,ink,4);
       if(n===1&&i%2===0){
         q.oval(x,h-.28,z,.247,.34,.235,red,7);

@@ -67,7 +67,7 @@ export async function makeLakeLife(ctx) {
 
   const boats = [];
   try {
-    const {loadVeh} = await import('./tripo_veh.js?v=994');
+    const {loadVeh} = await import('./tripo_veh.js?v=1012');
     for (const [li, s0, dir] of [[0, 0, 1], [0, .5, 1], [1, .2, -1]]) {
       const lp = loops[li]; if (!lp) continue;
       const g = await loadVeh(ctx, 'veh_nightboat'); g.traverse(o => {if (o.isMesh) o.castShadow = false;});

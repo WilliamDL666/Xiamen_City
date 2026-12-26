@@ -1,6 +1,7 @@
 // 厦门源昌凯宾斯基。保留湖滨中路原址与朝向，裙楼正面朝本地 +z。
 // 公开资料 https://www.kempinski.com/cn/hotel-xiamen/overview/hotel-information/our-hotel
-import {fitout} from './arcade_kit.js?v=994';
+import {luggage} from './kempinski_decor.js?v=1012';
+import {fitout} from './arcade_kit.js?v=1012';
 
 const tau=Math.PI*2, bone='#f9e5bb',stone='#d3ac7b',gold='#c38a3c',blue='#17364b',glass='#527d90',dark='#523121';
 export function hotelShell(T,root){
@@ -104,6 +105,19 @@ export function hotelShell(T,root){
   for(let i=-9;i<=9;i++){
     detail.box(i*1.11,5.047,34.55,.12,.1,8.74,gold);
     for(let j=0;j<6;j++)lights.tube(i*1.11,4.99,31.44+j*1.31,.083,.093,'#ffeba2',7);
+  }
+  // 行李寄存和迎宾台设在红毯两侧，留出正中走道。
+  luggage(detail,-6.22,35.32);luggage(detail,-7.98,35.43,'#904339');
+  detail.box(6.74,.04,35.43,2.07,1.11,.77,dark);
+  detail.box(6.74,1.15,35.43,2.23,.094,.88,bone);
+  detail.box(6.74,.18,35.819,1.93,.84,.031,gold);
+  detail.sign(6.74,.35,35.847,1.72,.53,'礼宾服务',blue,bone,0,'CONCIERGE');
+  for(let i=0;i<3;i++)detail.box(6.26,1.249+i*.05,35.39,.479,.047,.32,i%2?blue:gold);
+  detail.tube(7.35,1.26,35.27,.17,.26,blue);
+  for(let i=0;i<7;i++){
+    const x=7.35+.21*Math.sin(2*i),z=35.27+.19*Math.cos(2*i);
+    detail.beam(7.35,1.42,35.27,x,1.86+.06*(i%3),z,.014,'#4f6345');
+    detail.oval(x,1.86+.06*(i%3),z,.112,.116,.11,i%2?'#e5704f':'#fff1da');
   }
   detail.box(0,.014,35,5.92,.049,10.34,'#99383b');
   for(const x of [-2.81,2.81])detail.box(x,.065,35,.067,.006,10.34,'#ffc265');

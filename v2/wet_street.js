@@ -25,6 +25,15 @@ export const stormSky = `
 
 export const wetHeader=`
 uniform float uRainGauge;
+// 相同的整数格哈希在车轮物理里也使用，车轮只会在确有积水处溅起大水花。
+float rainHash(vec2 key){
+  vec2 q=mod(key,127.);float s=mod(dot(q,vec2(37.,73.))+q.x*q.y*3.,251.);
+  return mod(s*(s+17.),251.)/251.;
+}
+float rainField(vec2 p){
+  vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);
+  return mix(mix(rainHash(i),rainHash(i+vec2(1.,0.)),u.x),mix(rainHash(i+vec2(0.,1.)),rainHash(i+vec2(1.)),u.x),u.y);
+}
 float wetStone=1.;
 float wetLens=0.;
 float wetPool=0.;

@@ -1,10 +1,13 @@
-import {showFoodMenu} from './food_cards.js?v=994';
+import {chair,nearestSeat,seatAt} from './meal_seats.js?v=1012';
+import {crafted} from './finish_carve.js?v=1012';
+import {mealStats} from './living_core.js?v=1012';
+import {showFoodMenu} from './food_cards.js?v=1012';
 // 房间布置与互动。入口、台阶、室内碰撞见 campus_rooms.js。
-import {campusRooms} from './campus_rooms.js?v=994';
+import {campusRooms} from './campus_rooms.js?v=1012';
 
-import {addStudy,campusEdge,secondaryStudy} from './academy.js?v=994';
+import {addStudy,campusEdge,secondaryStudy} from './academy.js?v=1012';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=994';
+import {makeFolk} from './toyfolk.js?v=1012';
 
 const FONT = '"PingFang SC","Microsoft YaHei",sans-serif';
 const QUIZ = [
@@ -94,7 +97,8 @@ export function makeXmuRooms(ctx, B) {
         const u0 = b.u0, u1 = u0 + .95, v0 = b.v0, v1 = v0 + 2.0, ai = u0 < 1 ? u1 : u0;           // ai：靠走道那一边
         for (const [u, v] of [[u0 + .03, v0 + .03], [u1 - .03, v0 + .03], [u0 + .03, v1 - .03], [u1 - .03, v1 - .03]]) K.box(METAL, u - .03, 0, v - .03, u + .03, 1.95, v + .03);
         K.box(WOOD, u0, 1.62, v0, u1, 1.68, v1); K.box('#f4f1ea', u0 + .04, 1.68, v0 + .04, u1 - .04, 1.8, v1 - .04);    // 床板、床垫
-        K.box(b.c, u0 + .05, 1.8, v0 + .5, u1 - .05, 1.86, v1 - .05); K.box('#ffffff', u0 + .15, 1.8, v0 + .08, u1 - .15, 1.9, v0 + .42);   // 被子、枕头
+        if(!crafted){        K.box(b.c, u0 + .05, 1.8, v0 + .5, u1 - .05, 1.86, v1 - .05); K.box('#ffffff', u0 + .15, 1.8, v0 + .08, u1 - .15, 1.9, v0 + .42);   // 被子、枕头
+        }
         K.box(METAL, ai - .02, 1.85, v0 + .55, ai + .02, 1.95, v1); K.box(METAL, ai - .02, 1.95, v0 + .55, ai + .02, 1.98, v1);          // 护栏
         const lv = v0 + .1;                                                                                    // 梯子（床头那一端）
         for (const du of [-.02, .3]) K.box(METAL, ai + (u0 < 1 ? 0 : -.3) + du, 0, lv - .02, ai + (u0 < 1 ? 0 : -.3) + du + .03, 1.65, lv + .02);
@@ -104,12 +108,14 @@ export function makeXmuRooms(ctx, B) {
         K.box(WOOD, du0, 1.2, v0 + .45, du1 - .3, 1.23, v1 - .05);
         for (let k = 0; k < 7; k++) K.box(['#c0392b', '#2e86c1', '#f5b041', '#27ae60', '#8e44ad'][(k + i) % 5], du0 + .02, 1.23, v0 + .6 + k * .09, du0 + .24, 1.23 + .22 + (k % 3) * .03, v0 + .67 + k * .09);
         const cu = u0 < 1 ? .3 : 3.3;                                                                          // 笔记本电脑、台灯、杯子
+        if(!crafted){
         K.box('#2b2f36', cu - .17, .76, v0 + 1.1, cu + .17, .78, v0 + 1.35); K.box('#2b2f36', u0 < 1 ? cu + .15 : cu - .17, .78, v0 + 1.1, u0 < 1 ? cu + .17 : cu - .15, 1.0, v0 + 1.35);
         K.cyl('#f2f2f2', cu, .76, v0 + .7, .06, .02, 8); K.box('#f2f2f2', cu - .01, .78, v0 + .69, cu + .01, 1.1, v0 + .71); K.box('#fff4c2', cu - .08, 1.08, v0 + .62, cu + .08, 1.12, v0 + .8);
         K.cyl(['#e74c3c', '#3498db', '#f1c40f', '#1abc9c'][i], cu, .76, v0 + 1.6, .04, .1, 8);
+        }
         const ch = u0 < 1 ? .85 : 2.75; K.box('#3d4652', ch - .2, .45, v0 + .95, ch + .2, .5, v0 + 1.35); K.box('#3d4652', u0 < 1 ? ch + .17 : ch - .2, .5, v0 + .95, u0 < 1 ? ch + .2 : ch - .17, .95, v0 + 1.35);   // 椅子
         for (const [u, v] of [[ch - .17, v0 + .98], [ch + .17, v0 + .98], [ch - .17, v0 + 1.32], [ch + .17, v0 + 1.32]]) K.box('#8d949c', u - .015, 0, v - .015, u + .015, .45, v + .015);
-        if (b.cur) {const cm = {k: 'cur' + i, m: new T.MeshStandardMaterial({color: b.cur, roughness: 1, transparent: true, opacity: .88, side: T.DoubleSide})};   // 床帘
+        if (!crafted&&b.cur) {const cm = {k: 'cur' + i, m: new T.MeshStandardMaterial({color: b.cur, roughness: 1, transparent: true, opacity: .88, side: T.DoubleSide})};   // 床帘
           K.box(cm, ai - .01, 1.98, v0, ai + .01, 2.75, v1); K.box(cm, u0, 1.98, v1 - .01, u1, 2.75, v1 + .01); K.box(cm, u0, 2.73, v0, u1, 2.75, v1);}
       });
       // 衣柜、海报、日光灯、篮球
@@ -192,7 +198,7 @@ export function makeXmuRooms(ctx, B) {
         q.fillText('嘉庚风格：西式屋身 + 闽南屋顶（「穿西装、戴斗笠」）', 70, 190); q.fillText('材料：花岗岩、红砖、橙红瓦 —— 就地取材', 70, 260);
         q.fillStyle = '#f5d76e'; q.fillText('课堂小测：5 题，答对 4 题平时分 +5', 70, 340);});
       K.plane(texMat(board), 9, 2.4, -.18, 12, 3, 0); K.box('#5b4632', 2.9, .85, -.2, 15.1, .95, -.05);
-      K.plane(texMat(cvTex(64, 64, (q) => {q.fillStyle = '#f4f4f4'; q.fillRect(0, 0, 64, 64);}), true), 16.4, 4.6, -.17, 2.6, 2.0, 0);
+      if(!crafted)K.plane(texMat(cvTex(64, 64, (q) => {q.fillStyle = '#f4f4f4'; q.fillRect(0, 0, 64, 64);}), true), 16.4, 4.6, -.17, 2.6, 2.0, 0);
       K.box(WOOD, 7.8, .3, .8, 10.2, 1.45, 1.3); K.box('#2b2f36', 8.6, 1.45, .9, 9.0, 1.47, 1.2);
       // 座位：每排两块，每块 10 个翻板椅 + 一条长桌板
       for (let i = 0; i < NR; i++) {const y = (i + 1) * RH, v0 = ROW0 + i * RP;
@@ -245,13 +251,25 @@ export function makeXmuRooms(ctx, B) {
     });
     modal={...handlers,close:()=>panel.remove()};
     document.body.appendChild(panel);
-    showFoodMenu(panel,title,MENU.map(d=>({...d,sub:'¥'+d.p+' · 体力 +'+d.st})),'选一份用餐 · 按 Esc 离开',closeModal);
+    showFoodMenu(panel,title,MENU.map(d=>({...d,sub:'¥'+d.p+' · 基础体力 +'+mealStats(d)[0]})),'选一份用餐 · 按 Esc 离开',closeModal);
+  }
+  // 与 academy.studyDesk 一致，避开已放餐的座位。
+  function canteenSeat(R){
+    if(!R?.inside||!R.toL)return null;
+    const [x,z]=R.toL(ctx.__P.x,ctx.__P.z),free=[];
+    for(let j=0;j<3;j++)for(const side of [-1,1]){
+      const idx=j+(side>0?3:0);
+      for(const u of [-1,1])for(const v of [-1,1]){
+        if((idx+u+v)%3===0)free.push(chair(7+3.66*side+.64*u,3.35+j*2.53+v*.77,v>0?Math.PI:0,.49,.817,.526,-u*v))
+      }
+    }
+    return seatAt(nearestSeat(free,x,z),R.toW,R.Y0,R.yaw)
   }
   function openMenu() {
     canteen('南光餐厅 · 今日窗口', {fClose: true, pick: k => {
       const d = MENU[k]; if (!d) return; closeModal();
-      const r = ctx.game?.consume ? ctx.game.consume({n: d.n, p: d.p, st: d.st, kind: 'food', id: d.id, d: d.d, where: '南光餐厅', mins: 20, key: 'xmu_canteen', cd: 20}) : {ok: true, gain: d.st};
-      toast(r.ok ? `吃了一份${d.n}` : '南光餐厅', r.ok ? `${d.d} · ${r.gain === 0 ? '体力本来就是满的' : '体力 +' + (r.gain ?? d.st)}` : (r.msg || '刚吃过，等会儿再来'));}});
+      ctx.tablePlay.eat({n:d.n,p:d.p,st:d.st,kind:'food',id:d.id,d:d.d,where:'南光餐厅',mins:20,key:'xmu_canteen',cd:20},{seat:canteenSeat(meal)});}});
+
   }
 
   // ================= 门口：进出 =================
@@ -274,8 +292,7 @@ export function makeXmuRooms(ctx, B) {
     if(i===1){
       canteen('一中食堂',{fClose:true,pick:j=>{
         const d=MENU[j];if(!d)return;closeModal();
-        const r=ctx.game?.consume?.({n:d.n,p:d.p,st:d.st,kind:'food',id:d.id,where:'一中食堂',mins:20,key:'yz_lunch',cd:20})||{ok:true};
-        toast('一中食堂',r.ok?'吃了一份'+d.n:r.msg||'稍后再来');
+      ctx.tablePlay.eat({n:d.n,p:d.p,st:d.st,kind:'food',id:d.id,where:'一中食堂',mins:20,key:'yz_lunch',cd:20},{seat:canteenSeat(school.lunch)});
       }});return;
     }
     const n=i===2?'图书室自习':'公寓午休',r=ctx.game?.consume?.({n,where:'厦门一中',mins:i===2?60:30,st:i===2?0:16,key:'yz_'+i,cd:60})||{ok:true};
@@ -301,7 +318,7 @@ export function makeXmuRooms(ctx, B) {
     if (dorm.inside && fan) fan.rotation.y += dt * 6;
     if (lec.seat) {const s = SEATS[lec.seat.i]; [P.x,P.z] = lec.toW(s.u,s.v); P.y = lec.Y0 + s.y; P.vy = 0;}
     uiT -= dt; if (uiT > 0) return; uiT = .12;
-    cur = null; if (!walkMode() || modal) {show(''); return;}
+    cur = null; if (!walkMode() || modal || ctx.cutscene) {show(''); return;}
     if (lec.seat) {cur = null; show('起身', quiz ? '' : '回到走道'); return;}
     for (const R of rooms) if (R.inside) {const [u, v] = R.toL(P.x, P.z);
       for (const a of R.acts || []) if (u > a.u[0] && u < a.u[1] && v > a.v[0] && v < a.v[1]) {cur = a; show(a.t, a.s); return;}

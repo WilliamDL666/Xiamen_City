@@ -1,10 +1,12 @@
+import {guideGroup} from './ui_icons.js?v=1012';
+import {guideArt,spotPic} from './wave_art.js?v=1012';
 // 景点导览（参考「城市沙盘」那种做法）：左边分片区的景点列表 + 搜索，点一个镜头飞过去，右边出景点卡片；
 // 俯瞰时地标上方浮着带编号的白色标签，点标签也能打开卡片。
 // 坐标都来自 OSM（地图数据里的地名点）或游戏里已有的落脚点；简介只写公开的常识性事实，不放照片。
-import {makeCityDays} from './city_days.js';
-import {matches,shortcuts} from './outings.js?v=994';
-import {ENTRANCES} from './entrances.js?v=994';
-import {SPOT_ART} from './ui_art.js?v=994';   // UI设计 12-03：用户生成的景点卡图（assets/ui/spot/<缩写>.jpg）
+import {makeCityDays} from './city_days.js?v=1012';
+import {matches,shortcuts} from './outings.js?v=1012';
+import {ENTRANCES} from './entrances.js?v=1012';
+import {SPOT_ART} from './ui_art.js?v=1012';   // UI设计 12-03：用户生成的景点卡图（assets/ui/spot/<缩写>.jpg）
 export function makeGuide(ctx, api) {
   const {THREE, W, ground} = ctx;
   const spot = n => (ctx.spots || []).find(s => s.name === n);
@@ -91,7 +93,7 @@ export function makeGuide(ctx, api) {
   const IT = RAW.map(([n, cat, x, z, d, sp, dist], k) => ({k, no: String(k + 1).padStart(2, '0'), n, cat, x, z, d, sp, dist}));
   // 地铁 1 号线（玩法设计 · 地铁第二部分）：8 个站做导航目的地（不算印章 nostamp，「带我去大门」只找这一站的出入口）；跨海段到集美学村是一个要坐车才盖的印章（manual）
   if (ctx.metro) {const MS = ctx.metro.stations, add = o => IT.push(Object.assign({k: IT.length, no: String(IT.length + 1).padStart(2, '0'), cat: '地铁 1 号线', sp: null, dist: 320}, o));
-    ctx.metro.publicStations.forEach(st => add({cat:'地铁 '+st.no+' 号线',n: st.name.endsWith('站')?st.name:st.name + '站', x: st.x, z: st.z, nostamp: true, doorPre: 'metro_' + st.id + '_',
+    ctx.metro.publicStations.forEach(st => add({station:st,cat:'地铁 '+st.no+' 号线',n: st.name.endsWith('站')?st.name:st.name + '站', x: st.x, z: st.z, nostamp: true, doorPre: 'metro_' + st.id + '_',
       d: `厦门地铁 ${st.connections.join(" / ")} 号线（${st.en}），${st.ENTS.length} 个出入口（${st.ENTS.map(e => e.ref).join('、')} 号口）。顺着楼梯下到站厅，闸机前按 F 刷码进站，再下到站台等车。`}));
     const L = MS.find(st=>st.name==="火炬园")||MS[7]; add({n: '地铁跨海 · 集美学村', x: L.x, z: L.z, manual: true, doorPre: 'metro_' + L.id + '_', d: '乘 1 号线往岩内，经高崎后驶上跨海桥。到达集美学村可以下车，也可以继续前往厦门北站。'});
     for(const l of ctx.metro.lines){const name='地铁 '+l.no+' 号线'; CATS.push(name); CC[name]=l.color;}}
@@ -104,7 +106,12 @@ export function makeGuide(ctx, api) {
     CATS.push('海上'); CC['海上'] = '#1f6fb2';}
 
   // 定位点只用于导览，不改变已有城区集章总数。
+  IT.push({k:IT.length,no:'浪',n:'风浪冒险乐园',cat:'城区',x:6309,z:-7908,dist:214,nostamp:true,landing:spot('风浪冒险乐园'),d:'枋湖的彩虹双塔和飞艇，入夜有烟花。到各区门架按 F 参加真人 CS、水上闯关、跑酷、攀岩和飞行计时赛。手机里还可以试驾。'});
   if(!/[?&](oldcivic|notyzx)\b/.test(location.search)) IT.push({k:IT.length,no:'体',n:'厦门市体育中心',cat:'城区',x:1380.6,z:-5082.7,dist:366,nostamp:true,landing:{x:1414,z:-4969,yaw:-2.854},d:'从南侧马拉松门进入田径场，穿过跑道到足球场。东边是综合健身馆，西侧广场晚上可以跳舞。'});
+  // 地编 12-23 第四轮：三座新商场（中华城上面已有）。landing = v2/entrances.js 的 gate_* 落脚点
+  IT.push({k:IT.length,no:'磐',n:'磐基中心',cat:'城区',x:2585,z:-4666,dist:260,nostamp:true,landing:{x:2577.3,z:-4622.4,yaw:2.967},d:'莲岳路边的名品商场，楼上是磐基希尔顿酒店。正门进去到 B1 下沉花园，地库口在楼西侧。'});
+  IT.push({k:IT.length,no:'宝',n:'宝龙一城',cat:'城区',x:7953,z:-5034,dist:320,nostamp:true,landing:{x:7960.7,z:-4985.3,yaw:-2.984},d:'金山路和吕岭路口的商场，地铁岭兜站就在旁边，裙楼上立着两座玻璃塔楼。南门外是水幕广场，晚上水幕和喷泉亮灯。'});
+  IT.push({k:IT.length,no:'万',n:'湖里万达广场',cat:'城区',x:8370.7,z:-7099.1,dist:340,nostamp:true,landing:{x:8318.1,z:-7254.8,yaw:0.374},d:'仙岳路边的万达广场：北门前是广场和大屏，西门对着万达西站，南门出去是金街和闽南石牌坊。'});
   if(ctx.civic) IT.push({k:IT.length,no:'文',n:'厦门文化艺术中心',cat:'城区',x:1422,z:-5496,dist:490,nostamp:true,landing:{x:1552,z:-5533,yaw:-1.294},d:'体育路 95 号，沿东西向白色连廊散步，看看图书馆、博物馆、文化馆与科技馆。馆内暂未开放。'});
   if(!new URLSearchParams(location.search).has('oldbeach'))IT.push({k:IT.length,no:'椰',n:'椰风寨',cat:'海边 · 环岛路',x:7503,z:-796,dist:225,nostamp:true,landing:{x:7503,z:-796,yaw:.802-Math.PI},d:'沿海滩散步，在潮汐咖啡点一份椰香拿铁。在咖啡厅旁借电动车或沙滩摩托，沿木栈桥走到尽头按 F 登艇。'});
   for(const [no,n,x,z,d] of [
@@ -134,6 +141,12 @@ export function makeGuide(ctx, api) {
   CATS.splice(1,0,'城市活动'); CC['城市活动']='#087768';
   for(const s of days.sites)IT.push({k:IT.length,no:s.no,n:s.title,cat:'城市活动',x:s.x,z:s.z,
     d:s.tip+' 到达后按 F 开始，Esc 退出。',dist:120,nostamp:true,landing:s.landing,daySite:s});
+  const cardFor=o=>{
+    const tile=o.outing?.art||SPOT_ART[o.n];
+    return guideArt(o)||(tile&&spotPic(tile))||ART(SIMG[o.n]||CIMG[o.cat]||'newday')
+  };
+  const lookup=new Map(IT.map(o=>[o.n,o]));
+  ctx.guidePic=n=>{const o=lookup.get(n)||lookup.get(n+'站');return o?cardFor(o):null};
   // ---------------- 样式 ----------------
   const st = document.createElement('style');
   st.textContent = `
@@ -148,6 +161,10 @@ export function makeGuide(ctx, api) {
 #guide .cat{font-size:11px;color:#8a857a;letter-spacing:.12em;margin:12px 8px 4px;display:flex;align-items:center;gap:6px}
 #guide .cat i{width:7px;height:7px;border-radius:50%;display:inline-block}
 #guide .it{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:14px}
+#guide .ls .it{gap:6px!important;line-height:1.26;padding:5px 7px!important}
+#guide .ls .it b,#guide .ls .ar{flex:none}
+#guide .guide-mini{width:40px;height:31px;object-fit:cover;border-radius:7px;flex:none;background:var(--ui-paper2)}
+#guide .guide-mini+span{font-size:13px;min-width:0}
 #guide .it:hover{background:rgba(0,0,0,.05)}
 #guide .it.on{background:#e7efe9;color:#1f5a3e;font-weight:600}
 #guide .it b{font-size:11px;color:#a29c8f;font-weight:600;width:18px}
@@ -189,9 +206,9 @@ export function makeGuide(ctx, api) {
     for (const c of CATS) {
       const its = IT.filter(o => o.cat === c && (!q || o.n.includes(q) || o.d.includes(q) || o.outing && matches(o.outing,q)));
       if (!its.length) continue;
-      const h = document.createElement('div'); h.className = 'cat'; const all = IT.filter(o => o.cat === c && !o.nostamp); const cs = {'海边 · 环岛路': '世茂海峡大厦', '城区': '筼筜湖'}[c], ci = cs && SPOT_ART[cs] ? '../assets/ui/spot/' + SPOT_ART[cs] + '.jpg' : ART(CIMG[c] || 'cat_lc'); h.innerHTML = `<img src="${ci}" alt=""><span>${c}</span><em>${all.filter(o => stp[o.n]).length} / ${all.length}</em>`; if(c==='城市活动')h.querySelector('em').textContent=its.length+' 项';ls.appendChild(h);
+      const h = document.createElement('div'); h.className = 'cat'; const all = IT.filter(o => o.cat === c && !o.nostamp); h.innerHTML = `${guideGroup(c)}<span>${c}</span><em>${all.filter(o => stp[o.n]).length} / ${all.length}</em>`; if(!all.length)h.querySelector('em').textContent=its.length+(c.startsWith('地铁')?' 站':' 项');ls.appendChild(h);
       for (const o of its) {
-        const r = document.createElement('div'); r.className = 'it' + (cur === o ? ' on' : '') + (stp[o.n] ? ' got' : ''); r.innerHTML = `<b>${o.no}</b><span></span><span class="ar"></span>`; r.querySelector('span').textContent = o.n;
+        const r = document.createElement('div'); r.className = 'it' + (cur === o ? ' on' : '') + (stp[o.n] ? ' got' : ''); r.innerHTML = `<b>${o.no}</b><img loading="lazy" class="guide-mini" alt="" src="${cardFor(o)}"><span></span><span class="ar"></span>`; r.querySelector('span').textContent = o.n;
         r.addEventListener('click', () => select(o)); ls.appendChild(r); rows.push([o, r]);
       }
     }
@@ -254,7 +271,7 @@ export function makeGuide(ctx, api) {
     card.classList.toggle('trip',!!o.outing);
     card.querySelector('[data-a="walk"]').textContent=o.outing?ctx.outings.action(o.outing):o.daySite?'前往体验':'步行进入';
     card.querySelector('[data-a="drive"]').textContent=o.outing?.id==='park'?'开车去车站':'开车前往';
-    card.querySelector('.pic').src = o.outing ? '../assets/ui/spot/'+o.outing.art+'.jpg' : SPOT_ART[o.daySite?.where||o.n] ? '../assets/ui/spot/' + SPOT_ART[o.daySite?.where||o.n] + '.jpg' : ART(SIMG[o.n] || CIMG[o.cat] || 'cat_lc');   // UI设计：有景点图用景点图
+    card.querySelector('.pic').src = cardFor(o);
     const de = doorOf(o), db = card.querySelector('[data-a="door"]'); db.style.display = de && !(o.outing && (ctx.firstSchool?.active||ctx.parks?.active())) ? '' : 'none'; db.title = de ? de.name : '';
     db.textContent=o.outing?'导航到'+o.outing.via:'带我去大门';
     card.style.display = 'block';

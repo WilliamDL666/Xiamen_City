@@ -1,11 +1,13 @@
+import {trimFigures,daypack,outfitter,hairInk,roadHelmet} from './figure_atelier.js?v=1012';
+import {followMotion,accessories} from './figure_breeze.js?v=1012';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {wander, plume} from './isle.js?v=994';
-import {boots} from './isle_boots.js?v=994';
-import {craft,roleFit} from './island_cast.js?v=994';
-import {tailor} from './tailor.js?v=994';
-import {faceProfile} from './figure_profiles.js?v=994';
-import { collectible, portrait } from './figure_portrait.js?v=994';
-import { softFigure, bodyHeight, stretch, shoulder, locks, mitten } from './figure_finish.js?v=994';
+import {wander, plume} from './isle.js?v=1012';
+import {boots} from './isle_boots.js?v=1012';
+import {craft,roleFit} from './island_cast.js?v=1012';
+import {tailor} from './tailor.js?v=1012';
+import {faceProfile} from './figure_profiles.js?v=1012';
+import { collectible, portrait } from './figure_portrait.js?v=1012';
+import { softFigure, bodyHeight, stretch, shoulder, locks, mitten } from './figure_finish.js?v=1012';
 // 玩家手办，单位米，朝 +Z。服饰仍从捏脸目录取款式和颜色，不更改存档格式。
 const materials = new WeakMap();
 const PI = Math.PI,
@@ -59,7 +61,10 @@ export function bindFigure(T, source, parts, look) {
   const lift=traveler?.022:.004;
   const eyelids=expressive?joint(head,'blink',0,(.184*headH+lift)/stretch):null;
   const fringe=expressive?joint(head,'fringe',0,.29,.018):null;
-  const sways=look.hairStyle==='long'||look.hairStyle==='isle';
+  const sways=['long','isle','bob','ponytail','twinbun'].includes(look.hairStyle);
+  const fabric=expressive?joint(hips,'fabric',0,.15,0):null;
+  const smileJoint=expressive?joint(head,'smile',0,(.111*headH+lift)/stretch):null;
+  let lipPart=false;
   const tail=fringe&&sways?joint(head,'locks',0,.135,-.106):null;
   // 弯曲超过直角时，两端直接混合会把肘膝压扁。中间环改跟随半角，保持截面。
   const supports = new Map(), chest=roleFit(look.top);
@@ -74,6 +79,10 @@ export function bindFigure(T, source, parts, look) {
     };
     supports.set(pivot,bones.indexOf(bend));
   }
+  const enriched=trimFigures&&expressive;
+  // 仅头盔骑手增加指节，四指环抱橡胶握把。其余路人继续沿用原骨骼数量。
+  const fingers=look.helmet&&softFigure?hands.map((h,i)=>joint(h,'grip.'+(i?'R':'L'),0,-.076)):null;
+  const pack=enriched&&!traveler&&look.bag==='backpack'?joint(spine,'daypack',0,.14,-.15):null;
   let eyePart=false, hairPart=false;
   // 一次绘制，关节附近的顶点在上下两根骨骼间渐变。所有位置为绑定姿势下的模型坐标。
   const pos = [],
@@ -89,7 +98,7 @@ export function bindFigure(T, source, parts, look) {
     const a = geo.attributes,
       offset = pos.length / 3,
       rgb = new T.Color(c),
-      bi = bones.indexOf(eyePart && eyelids ? eyelids : hairPart && fringe ? fringe : b);
+      bi = bones.indexOf(lipPart&&smileJoint?smileJoint:eyePart && eyelids ? eyelids : hairPart && fringe ? fringe : b);
     const mat = new T.Matrix4().compose(
       new T.Vector3(x, y, z),
       new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz)),
@@ -135,6 +144,22 @@ export function bindFigure(T, source, parts, look) {
       normal.push(n.x, n.y, n.z);
       if (collectible && a.color) color.push(a.color.getX(i), a.color.getY(i), a.color.getZ(i));
       else color.push(rgb.r, rgb.g, rgb.b);
+      if(enriched&&hairPart){
+        const a=Math.atan2(v.x,v.z),shade=color.length-3;
+        const h=v.y-1.397, glint=h-.105-.044*Math.cos(a*2.5)-.013*Math.sin(a*13);
+        const band=Math.exp(-((glint/.034)**2))*(.43+.41*Math.cos(a*31+h*11)**2);
+        const rolloff=(.88+.21*Math.sin(a*21+v.y*9)+.24*Math.max(0,n.y))*(1+.48*band);
+        color[shade]=color[shade]*rolloff+.081*band;
+        color[shade+1]=color[shade+1]*rolloff+.052*band;
+        color[shade+2]=color[shade+2]*rolloff+.041*band+.008*(1-Math.max(0,n.y));
+      }
+      if(enriched&&geo.type==='LatheGeometry'&&c!==skin){
+        const idx=color.length-3;
+        const u=v.y,q=Math.atan2(v.x-x,v.z);
+        const k=(.946+.084*Math.max(0,n.y)+.038*Math.sin(q*6+u*22))*
+          (1-.18*Math.exp(-(((u-.786-.018*Math.sin(3*q))/.034)**2))-.13*Math.exp(-(((u-.184)/.028)**2)));
+        color[idx]*=k;color[idx+1]*=k;color[idx+2]*=k;
+      }
       let second = bi,
         t = 0;
       if(!traveler && ['suit','blazer','site','block'].includes(look.top) && (b===hips||b===spine)&&v.y<.738 && v.z>.02 && Math.abs(v.x)>.002){
@@ -147,14 +172,22 @@ export function bindFigure(T, source, parts, look) {
         second = bones.indexOf(blend[0]);
         t = T.MathUtils.smoothstep(blend[1] - v.y, -blend[2], blend[2]);
       }
+      if(fingers&&(b===hands[0]||b===hands[1])&&v.y<.652){
+        second=bones.indexOf(fingers[b===hands[0]?0:1]);
+        t=1-T.MathUtils.smoothstep(v.y,.606,.652);
+      }
       if(tail&&hairPart&&v.z<.018&&v.y<1.52){
         second=bones.indexOf(tail);
         t=T.MathUtils.smoothstep(1.52-v.y,0,.36);
       }
       const mid=blend && supports.get(blend[0]);
       const overlap=mid ? Math.min(1-t,t)*1.68 : 0;
-      joints.push(bi,second,mid||0,0);
-      weights.push(1-t-overlap*.5,t-overlap*.5,overlap,0);
+      let cloth=0;
+      if(fabric&&look.top!=='bare'&&(b===spine||b===hips)&&v.y<.86&&v.y>.44&&c!==skin&&(geo.userData.cloth||v.y>=.665)){
+        cloth=(1-T.MathUtils.smoothstep(v.y,.665,.86))*(geo.userData.cloth?.44:.6);
+      }
+      joints.push(bi,second,mid||0,cloth?bones.indexOf(fabric):0);
+      weights.push((1-t-overlap*.5)*(1-cloth),(t-overlap*.5)*(1-cloth),overlap*(1-cloth),cloth);
     }
     const idx = geo.index?.array;
     for (let i = 0; i < (idx?.length ?? a.position.count); i++) index.push(offset + (idx ? idx[i] : i));
@@ -216,7 +249,7 @@ export function bindFigure(T, source, parts, look) {
         const y = p.getY(i),
           a = Math.atan2(p.getX(i), p.getZ(i));
         const fold =
-          (b === spine ? 0.0028 : 0.0017) * Math.sin(3 * a + 9 * y) * Math.sin(37 * y + Math.sin(a) * 1.2);
+          (b === spine ? .0034+.0041*Math.exp(-(((y-.78)/.14)**2)) : 0.0026) * Math.sin(3 * a + 9 * y) * Math.sin(37 * y + Math.sin(a) * 1.2);
         p.setX(i, p.getX(i) + Math.sin(a) * fold);
         p.setZ(i, p.getZ(i) + Math.cos(a) * fold);
       }
@@ -282,9 +315,11 @@ export function bindFigure(T, source, parts, look) {
         ? [
             [0.727, 0.173, 0.122],
             [0.744, 0.174, 0.121],
+            [0.751, 0.17, 0.123],
           ]
         : []),
       [0.76, 0.166, 0.119],
+      [0.775,.168,.121],[.794,.167,.12],[.817,.164,.118],
       [0.84, collectible ? 0.164 : 0.159, 0.119],
       [0.98, 0.168, 0.126],
       [1.06, softFigure ? 0.191 : 0.176, 0.116],
@@ -557,7 +592,11 @@ export function bindFigure(T, source, parts, look) {
   }
   if (expressive) craft({T,look,head,spine,arms,elbows,hips,base,form,oval,tube,tint,add,cy:1.397});
   if (expressive) tailor({T,look,skin,base,hips,spine,legs,arms,feet,elbows,form,oval,tube,tint,add});
+  if(enriched)outfitter(T,look,spine,arms,feet,legs,add,tint);
+  if(pack)daypack(T,look,pack,add,tint);
   for (const m of inner.children) {
+    if(pack&&parts.pack?.includes(m))continue;
+    if(enriched&&look.top==='hoodie'&&m.position.y===.93&&m.position.z===.155)continue;
     if(expressive && ['jersey','tank','swim'].includes(look.top)&&parts.front.includes(m))continue;
     if(expressive && look.bag==='backpack' && m.position.z===.155 && Math.abs(m.position.x)===.12)continue;
     if (expressive && ['pleated','skirt','longskirt'].includes(look.bottom) && m.geometry?.type==='CylinderGeometry' && m.position.y<=.52 && m.position.z===0) continue;
@@ -595,7 +634,7 @@ export function bindFigure(T, source, parts, look) {
   const cy = 1.397,
     face = look.face,
     fw = faceProfile(face).width;
-  if (collectible) portrait(T, head, look, skin, hair, cy, fw, add, oval, tube, tint, inside => {eyePart=inside;});
+  if (collectible) portrait(T, head, look, skin, hair, cy, fw, add, oval, tube, tint, inside => {eyePart=inside;},inside=>{lipPart=inside;});
   else {
     const chin = face === 'heart' ? 0.068 : face === 'square' ? 0.121 : 0.092;
     form(
@@ -780,7 +819,9 @@ export function bindFigure(T, source, parts, look) {
   dome.computeVertexNormals();
   add(dome, hair, head, 0, cy, 0);
   hairPart=true;
-  if (softFigure) {if(hs==='isle'&&!cap)plume(T,head,hair,cy,add,oval,tube,tint);else locks(T, head, hs, hair, cy, cap, add, oval, tint);hairPart=false;}
+  if (softFigure) {if(hs==='isle'&&!cap)plume(T,head,hair,cy,add,oval,tube,tint);else locks(T, head, enriched&&look.helmet?'buzz':hs, hair, cy, cap, add, oval, tint);
+    if(enriched&&!cap)hairInk(T,look,head,cy,add,tint);
+    hairPart=false;}
   else {
     for (const s of side) {
       if (bob) {
@@ -839,7 +880,10 @@ export function bindFigure(T, source, parts, look) {
       0.004,
     );
   }
+  if(expressive)accessories(T,look,head,spine,elbows[0],cy,add,oval,tube);
+  if(enriched&&look.helmet)roadHelmet(T,look,head,cy,add,tint);
   for (const m of parts.headwear) {
+    if(enriched&&look.helmet&&!parts.glasses.includes(m))continue;
     if (softFigure && look.hat === 'cap' && !look.helmet && parts.capPieces?.includes(m)) continue;
     const p = m.position,
       isGlasses = parts.glasses.includes(m),
@@ -890,7 +934,7 @@ export function bindFigure(T, source, parts, look) {
   phone.position.set(-0.03, -0.092, -0.047);
   phone.rotation.x = 2.49;
   hands[1].add(phone);
-  const rig = { style:look.top, eyelids, fringe, tail, hips, spine, head, arms, legs, elbows, knees, hands, feet, phone };
+  const rig = { style:look.top, pack, eyelids, fringe, tail, hips, spine, head, arms, legs, elbows, knees, hands, fingers, feet, phone };
   g.userData = {
     av: true, rig,
     look,
@@ -921,18 +965,14 @@ export function pose(r, name, t = 0, s = 0, gait = 0) {
   const wave = name === 'wave',
     phone = name === 'phone',
     jump = name === 'jump';
+  if(r.pack)r.pack.scale.setScalar(sit?.01:1);
   r.phone.visible = phone;
   if (r.eyelids) {
     const clock = (globalThis.performance?.now() || 0)*.001 + r.eyelids.id*.725;
     const blink = Math.min(clock % 4.37, Math.abs(clock % 10.2 - 7.4));
     r.eyelids.scale.y = 1 - .94 * Math.max(0,1-Math.abs(blink-.082)/.082);
-    r.fringe.rotation.x = moving ? .036*sin(t*2) : .009*sin(clock*2);
-    r.fringe.rotation.z = .012*sin(clock*1.7);
     if (r.tail===undefined) r.tail=r.head.getObjectByName('locks')||null;
-    if (r.tail) {
-      const sway=run?.115:moving?.06:.026;
-      r.tail.rotation.set((moving?.04:0)+sway*sin(t*2-.78),sway*.6*sin(t-.32),sway*sin(t-.64));
-    }
+    followMotion(r,clock,t,moving,run,jump,sit,wave);
   }
   r.hips.position.y = sit ? 0.55 : bodyHeight(0.665) + (moving ? Math.abs(sin(t)) * (run ? 0.044 : 0.022) : 0);
   r.spine.rotation.set(
@@ -1020,6 +1060,10 @@ export function pose(r, name, t = 0, s = 0, gait = 0) {
       r.elbows[i].rotation.set(-.10,0,side*.035);
       r.legs[i].rotation.z=side*.067;
       r.head.rotation.set(.023,.052*sin(t*1.5),.029);
+    }
+    if(r.fingers){
+      r.fingers[i].rotation.z=0;
+      r.hands[i].quaternion.identity();
     }
     r.hands[i].rotation.z = wave && i ? 0.19 * sin(t * 8) : 0;
   }

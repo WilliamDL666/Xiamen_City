@@ -2,8 +2,8 @@
 // 形制参考厦门史志网 https://xm.fjdsfzw.org.cn/2023-09-02/content_139384.html
 // 天王殿五开间和大悲殿八角三檐参照 https://you.ctrip.com/sight/xiamen21/2344.html
 // 匾额、窗花、梁枋和瓦垄均在本地绘制，无外部图片。
-import {fitout} from './arcade_kit.js?v=994';
-import {kitchen} from './retail_food.js?v=994';
+import {fitout} from './arcade_kit.js?v=1012';
+import {kitchen} from './retail_food.js?v=1012';
 const {PI,sin,cos,abs,min,max,hypot,atan2}=Math;
 const gold='#ffcd71',brass='#be783d',red='#c93926',dark='#54261c',walnut='#902716',
       ivory='#fff0cb',teal='#207077',navy='#174151',jade='#4d9882',stone='#c6beaf';

@@ -277,6 +277,14 @@
       "color": "#b9a37c"
     },
     {
+      "id": "paint_platinum",
+      "n": "云铂银车漆",
+      "d": "冷银底漆衬出车身曲线与天光，搭配深色玻璃",
+      "p": 580,
+      "slot": "paint",
+      "color": "#aebdce"
+    },
+    {
       "id": "wheel_silver",
       "n": "银色多辐轮毂",
       "d": "细辐条，跑起来像风车",

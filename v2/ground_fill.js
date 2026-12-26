@@ -2,8 +2,8 @@
 // 原来路、人行道、步道、绿地、水、楼都没盖到的地方画一层默认灰。现在离线分好类（tools/v2/ground_class.py）：
 //   草：data/g/块.json 里的多边形，画进地块贴图的绿地通道，一直铺到路缘脚下；没存的就是铺装：浅色石板，错缝
 // 不加网格、不加绘制次数，多读一个小文件。算过的地块才换，没算的照旧。?oldground 看原来的
-import {tuftGeo, tuftMat, shrubGeo, leafMat} from './path_kit.js?v=994';
-import {onXianchang} from './curb_clear.js?v=994';
+import {tuftGeo, tuftMat, shrubGeo, leafMat} from './path_kit.js?v=1012';
+import {onXianchang} from './curb_clear.js?v=1012';
 const BLK = 4, CH = 256;
 export async function groundFill(ctx) {
   if (/[?&]oldground\b/.test(location.search)) return null;
@@ -31,7 +31,7 @@ export async function groundFill(ctx) {
 // 分区小贴图（地编 12-18，用户定铺全图）：tools/v2/ground_zones.py 出的 data/g_zones.json。r = 0 普通铺装，0.5 城中村和老城的浅色水泥地，1 港口厂区工地军事铁路鼓浪屿不铺（保持原样）
 //   只给碰到分区的地块网格画一张（每 256 米 128 像素，最大 512，单通道），其余不绑；最多留 160 张，实测约 5 MB
 async function zones(ctx) {
-  const Z = await fetch('data/g_zones.json?v=994', {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null); if (!Z) return null;
+  const Z = await fetch('data/g_zones.json?v=1012', {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null); if (!Z) return null;
   const {THREE} = ctx, L = [], cache = new Map();
   for (const [k, col] of [['c', '#808080'], ['x', '#ffffff']]) for (const p of Z[k] || []) {
     const r = p[0]; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
@@ -137,7 +137,22 @@ function scatter(ctx, P) {
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {const k = i + '_' + j; if (!P.has(k)) continue; if (!SYNC && !cache.has(k)) {S.dirty = true; continue;} const v = pts(k);
       for (let q = 0; q < v.length; q += 4) {const x = v[q], z = v[q + 1], t = v[q + 3], d2 = (x - c.x) ** 2 + (z - c.z) ** 2;
         if (d2 > (t === 2 ? RS * RS : RT * RT) || n[t] >= N[t]) continue;
-        if(onXianchang(x,z)||ctx.egretFloor?.(x,z)!=null||ctx.onFrontPath?.(x,z)||ctx.hospital?.clearGround(x,z)||ctx.sportsCenter?.clearGrass?.(x,z)||ctx.templeClearGrass?.(x,z))continue;
+        if((x>2720&&x<3520&&z>-7100&&z< -6140&&
+          (ctx.sm2In?.inShell(...ctx.sm2In.toL(x,z))||ctx.smIn?.inShell(...ctx.smIn.toL(x,z))))||
+          (x>1250&&x<1820&&z>-3950&&z< -3300&&ctx.mixcIn?.insideFootprint?.(x,z)))continue;
+        const hall=ctx.dijingHall;
+        if(hall&&Math.abs(x-hall.exit[0])<21&&Math.abs(z-hall.exit[1])<21){
+          const [a,b]=hall.local(x,z);
+          if(Math.abs(a)<(b> -2.5?3.67:9.62)&&b<.82&&b> -12.94)continue;
+        }
+        const pets=ctx.petShop;
+        if(pets&&Math.abs(x-pets.X)<9&&Math.abs(z-pets.Z)<9){
+          const [u,v]=pets.W2L(x,z);
+          if(Math.abs(u)<4.39&&v>=-6.11&&v<1.81)continue;
+        }
+        const school=ctx.firstSchool;
+        if(school&&Math.abs(x-school.X)<340&&Math.abs(z-school.Z)<278&&school.contains(x,z))continue;
+        if((x>-170&&x<700&&z>20&&z<860&&ctx.keepCampusClear?.(x,z))||onXianchang(x,z)||ctx.egretFloor?.(x,z)!=null||ctx.onFrontPath?.(x,z)||ctx.hospital?.clearGround(x,z)||ctx.sportsCenter?.clearGrass?.(x,z)||ctx.templeClearGrass?.(x,z)||ctx.seasidePaving?.(x,z)||ctx.mall4Clear?.(x,z))continue;   // 四座商场外壳占地、下沉花园里不长草丛灌木
         if(ctx.kempinski&&Math.abs(x-575)<85&&Math.abs(z+3561)<85){
           const [u,v]=ctx.kempinski.local(x,z);
           if(Math.abs(u)<65&&Math.abs(v)<35)continue;

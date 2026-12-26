@@ -2,8 +2,8 @@
 // https://www.hxnews.com/news/fj/mn/xm/202408/29/2173558.shtml
 // https://www.thepaper.cn/newsDetail_forward_31552793
 // https://www.xiamenairport.com.cn/lkzn/fwss-hjs.aspx
-import {deck} from './airport_departures.js?v=994';
-import {fitout} from './arcade_kit.js?v=994';
+import {deck} from './airport_departures.js?v=1012';
+import {fitout} from './arcade_kit.js?v=1012';
 export const wings={
   T3:[[-408,-114,234,259,11],[70,406,233,259,11]],
   T4:[[-36,84,232,340,16],[196,362,228,340,16],[-22,33,-91,232,13]]
@@ -61,7 +61,7 @@ function stone(T,root,d){
   mat.userData.noToy=true;const m=new T.Mesh(geo,mat);m.name=id+' · 磨光花岗岩';root.add(m);
 }
 
-export function lounges({T,d,q,clear,person,bag,shop,service,blk,plaque,tree,soffit}){
+export function lounges({T,d,q,clear,person,bag,shop,service,blk,plaque,tree,soffit,diningSeat}){
   const {id,min,max,airside}=d,west=id==='T3',accent=west?brick:sea;
   const {box:b,tube:t}=q;
   stone(T,q.root,d);
@@ -306,8 +306,11 @@ export function lounges({T,d,q,clear,person,bag,shop,service,blk,plaque,tree,sof
           travel(u,z,s,i+(s>0?2:0));
           for(const v of [u-7.77,u+7.77]){
             k.tube(v,.01,z,.15,.77,steel,8);k.tube(v,.78,z,1,.1,teak,12);
-            k.latte(v,.88,z);blk(v,z,2.09,2.09);
-            for(const j of [-1,1])k.tube(v,0,z+j*1.29,.39,.48,shade,8);
+            const prepare=k.setting(()=>k.latte(v,.88,z));blk(v,z,2.09,2.09);
+            for(const j of [-1,1]){
+              k.tube(v,0,z+j*1.29,.39,.48,shade,8);
+              diningSeat(v,z+j*1.29,0,j>0?Math.PI:0,.48,.898,.65,j,prepare)
+            }
           }
         }
       }

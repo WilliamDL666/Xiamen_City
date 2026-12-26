@@ -1,13 +1,15 @@
-import {serviceBay} from './car_service.js?v=994';
-import {restoreCar,syncTint} from './car_dents.js?v=994';
-import {makeDisplay} from './car_display.js?v=994';
-import {driverCluster} from './driver_cluster.js?v=994';
+import {fitTwoWheeler,ride} from './cycle_fit.js?v=1012';
+import {callSite} from './vehicle_approach.js?v=1012';
+import {serviceBay} from './car_service.js?v=1012';
+import {restoreCar,syncTint} from './car_dents.js?v=1012';
+import {makeDisplay} from './car_display.js?v=1012';
+import {driverCluster} from './driver_cluster.js?v=1012';
 // 开车：一辆车（Kenney 轿车，缩放到 4.5 米），WASD/方向键开，空格手刹，R 回到最近的路上
 // 路面高度跟着地形 + 桥面/高架（ctx.surfaces），只有真实的楼会撞；开不进海
-import {illustrated,chassisShade} from './vehicle_ink.js?v=994';
-import {vehicleFinish} from './vehicle_finish.js?v=994';
-import {oldAvatar} from './avatar_rig.js?v=994';
-import {makeToy} from './toy.js?v=994';
+import {illustrated,chassisShade} from './vehicle_ink.js?v=1012';
+import {vehicleFinish} from './vehicle_finish.js?v=1012';
+import {oldAvatar} from './avatar_rig.js?v=1012';
+import {makeToy} from './toy.js?v=1012';
 
 export async function makeDrive(ctx) {
   const {THREE, scene, ground} = ctx;
@@ -23,10 +25,16 @@ export async function makeDrive(ctx) {
   // 新车模（生图建模 汽车第一批，garage.js 读进来）：interior 内饰组、steer 方向盘、eye 驾驶员眼睛、glass 车窗材质。驾驶座视角时打开内饰、车窗调得更透，方向盘跟着打方向转
   let mdl = null, steerQ0 = null, inOn = false; ctx.inCabin = () => inOn;   // 地编 天气：车内驾驶座视角时雨刷才出来（weather_fx.js）
   const _eye = new THREE.Vector3(), _qz = new THREE.Quaternion(), _Z = new THREE.Vector3(0, 0, 1), STEER_K = 3;   // 方向盘转角 = 前轮转角 × 3（往左打 = 从驾驶座看逆时针；方向盘本地 Z 朝驾驶员，所以取负）（前轮最多约 0.55 弧度 → 方向盘约 95°）
-  function inside(on) {if(!on)display?.hide();if (on === inOn) return; inOn = on; if (!mdl) return; if (mdl.interior) mdl.interior.visible = on; if(mdl.exteriorSeats)mdl.exteriorSeats.visible=!on; for (const g of mdl.glass || []) g.opacity = on ? .073 : .5; syncTint(mdl,on); cabinLight(on);}
+  function inside(on) {if(!on)display?.hide();if (on === inOn) return; inOn = on; if (!mdl) return; if (mdl.interior) mdl.interior.visible = on; if(mdl.exteriorSeats)mdl.exteriorSeats.visible=!on; mdl.saloon?.setInside(on); for (const g of mdl.glass || []) g.opacity = on ? .073 : mdl.src==='cars:car_gulf_gt' ? .72 : .5; syncTint(mdl,on); cabinLight(on);}
   // 车内补光（玩法设计 12-03，总策划：车顶挡了天光，S 级米色座椅、木纹门板在车内视角里全是黑的）：
   //   只给内饰材质（生图建模约定 i_ 开头，加车顶内衬 c_liner；车灯 / 仪表 / 氛围灯这些 lit 的不动）一点「自发光 = 自己的颜色」，
   //   白天 0.5、夜里 0.1 并带一点氛围灯的暖色（夜里车内要暗，氛围灯才显得出来）；挡风玻璃外面的画面不受影响。切回车外还原。不加灯，免得所有材质重新编译
+  let cabinShade=0;
+  addEventListener('keydown',e=>{
+    if(e.code!=='KeyL'||e.repeat||!inOn||!mdl?.saloon||ctx.getMode?.()!=='drive'||ctx.cutscene||ctx.phoneUI?.open||/INPUT|TEXTAREA/.test(e.target?.tagName))return;
+    cabinShade=(cabinShade+1)%mdl.saloon.tones.length;mdl.saloon.light(cabinShade);
+    ctx.toast?.('氛围灯 · '+['原车','冰蓝','紫藤','珊瑚','暖金'][cabinShade],'L 切换氛围灯');
+  });
   let cabNight = 0; const CAB = new Map(), AMB = new THREE.Color('#ffb171');   // 夜里补光带一点氛围灯的暖橙色
   (ctx.onTod = ctx.onTod || []).push(t => {cabNight = Math.min(1, t.night || 0); if (inOn) cabinLight(true);});
   function cabinLight(on) {
@@ -42,31 +50,48 @@ export async function makeDrive(ctx) {
   const beamG = new THREE.Group(); beamG.name = 'carBeam'; beamG.userData.metroKeep = true; beamG.add(beam, beam.target); scene.add(beamG); let beamI = 0;
   (ctx.onFrame = ctx.onFrame || []).push(() => {const on = car.visible && car.parent === scene; beam.intensity = on ? beamI : 0; if (on) {beamG.position.copy(car.position); beamG.quaternion.copy(car.quaternion);}});
   ctx.onTod.push(t => {ctx._night = t.night; beamI = t.night * 60; tailM.color.set(t.night > .3 ? '#ff2a1a' : '#c01810');});
-  car.visible = false; scene.add(car);
+  car.userData.noFarCull=true; car.visible = false; scene.add(car);
   // ---- 电动车（送外卖）：两个轮子、踏板车身、车把、后座一个保温箱，上面骑着人（戴头盔）----
   const SC = TOY.scooter(), bike = SC.group; bike.userData.wheels = SC.wheels;
   bike.traverse(o => {if (o.isMesh) o.castShadow = true;});
-  bike.visible = false; scene.add(bike);
+  bike.userData.noFarCull=true; bike.visible = false; scene.add(bike);
   // 换成生图建模的新电动车 assets/cars/bike_delivery.glb（读不到就继续用上面的玩具车）；骑手还是原来那个戴黄头盔的小人。节点：wheel-front-left / wheel-back-left（绕本地 X 转）、steer（整个车把，绕本地 Z 转）、eye（骑手眼睛）
   let bikeSteer = null, bikeQ0 = null, bikeEye = null;
-  (async () => {try {const {GLTFLoader} = await import('three/addons/loaders/GLTFLoader.js'); const sc = (await new GLTFLoader().loadAsync('../assets/cars/bike_delivery.glb?v=994')).scene, ws = [];
+  (async () => {try {const {GLTFLoader} = await import('three/addons/loaders/GLTFLoader.js'); const sc = (await new GLTFLoader().loadAsync('../assets/cars/bike_delivery.glb?v=1012')).scene, ws = [];
     sc.traverse(o => {if (/^wheel-(front|back)-(left|right)$/.test(o.name)) ws.push(o); else if (o.name === 'steer') bikeSteer = o; else if (o.name === 'eye') bikeEye = o; if (o.isMesh) {o.castShadow = true; if (o.material && o.material.userData) o.material.userData.toy = true;}});
     if (!ws.length) return; for (const ch of [...bike.children]) if (ch !== SC.rider) bike.remove(ch);
-    bike.add(sc); bike.userData.wheels = ws; bikeQ0 = bikeSteer ? bikeSteer.quaternion.clone() : null; SC.rider.position.set(0, .40, -.33);   // 新车坐垫面高 0.92、中心在 z -0.32
+    bike.add(sc); bike.userData.wheels = ws; bikeQ0 = bikeSteer ? bikeSteer.quaternion.clone() : null; SC.rider.position.set(0,.4,-.33);
+    if(!oldAvatar)fitTwoWheeler(SC.rider,bikeSteer,'bike');
   } catch (e) {console.warn('电动车新模型没读到，继续用玩具车', e);}})();
   // 车型参数：car 小汽车；bike 电动车（限速 30 km/h 左右，车身窄，镜头近）
   const VT = {car: {MAX: 25, ACC: 7.5, BRK: 16, hl: 1.7, hw: .84, wb: 2.2, back: 7.6, up: 2.9, lean: .012, steer: 1}, bike: {MAX: 8.6, ACC: 4.2, BRK: 9, hl: .85, hw: .32, wb: 1.25, back: 4.6, up: 2.1, lean: .06, steer: 1}};
   let veh = 'car', V = VT.car, parked = false;
-  const vis = () => {const on = S.on || parked; car.visible = on && veh === 'car'; bike.visible = on && veh === 'bike'; if (!S.on) {inside(false);ctx.streetImpacts?.leave?.();} if(driver)driver.visible=S.on&&!inOn;};
+  // 同一时刻只归一个乘员所有。停放、骑手视角和上下车动作期间都要让出座位。
+  let inTransfer=false;
+  function showOccupants(cockpit=inOn) {
+    const occupied=S.on && !inTransfer && !cockpit;
+    SC.rider.visible=occupied&&veh==='bike';
+    if(mdl?._rider)mdl._rider.visible=occupied&&veh==='car';
+    if(driver)driver.visible=occupied&&veh==='car';
+  }
+  const vis = () => {const on = S.on || parked; car.visible = on && veh === 'car'; bike.visible = on && veh === 'bike'; if (!S.on) {inside(false);ctx.streetImpacts?.leave?.();} showOccupants();};
   function setVehicle(t) {veh = VT[t] ? t : 'car'; V = VT[veh]; vis();}
   // 换车型（车库）：换掉车身模型、轮子，按模型尺寸和车型性能改参数
   let driver = null;
   const seat = new V3();
+  function pedalPose(actor) {
+    const rig=actor?.userData.rig;
+    if(!illustrated||!rig)return;
+    for(const thigh of rig.legs)thigh.rotation.x=-1.84;
+    for(const calf of rig.knees)calf.rotation.x=.81;
+    for(const foot of rig.feet)foot.rotation.x=.67;
+  }
   function dressDriver(look) {
     if (!driver || !look) return;
     TOY.setLook(driver,{...look,av:1,sit:true});
     driver.userData._wearRider=false;
     driver.userData.pose?.('drive');
+    pedalPose(driver);
     if(mdl.eye) {mdl.eye.getWorldPosition(seat);car.worldToLocal(seat);}
     else seat.set(-.35,1.19,-.12);
     // 按踏板至眼点的净高控制坐姿，矮跑车保留膝盖弯曲的余量。
@@ -74,7 +99,11 @@ export async function makeDrive(ctx) {
     const scale=(look.k||1)*.94*fit;
     driver.scale.set((look.w||1)*.94*fit,scale,(look.w||1)*.94*fit);
     driver.position.copy(seat);driver.position.y-=1.26*scale;driver.position.z-=.105;
-    driver.visible=S.on&&!inOn;
+    if(mdl.src==='cars:car_gulf_gt'){
+      // 低趴座舱留出发顶和肘部净空，方向盘和镜头仍按原始节点定位。
+      driver.scale.x*=.9;driver.scale.y*=.943;driver.position.y-=.016;
+    }
+    showOccupants();
   }
   // makeGame 在 makeDrive 之后才建立事件系统。由 avatar.js 收到换装事件时同步驾驶员。
   function setCarModel(m, st) {
@@ -90,12 +119,13 @@ export async function makeDrive(ctx) {
     Object.assign(VT.car, {MAX: 25, ACC: 7.5, BRK: 16, steer: 1, lean: .012}, st || {}, {hl: m.hl || 1.7, hw: m.hw || .84, wb: m.wb || 2.2, back: 6.4 + (m.hl || 1.7) * .75, up: 2.2 + (m.h || 1.5) * .5});
     // 两轮摩托（玩法设计 2026-11-30）：车身窄（碰撞宽度跟模型走）、过弯往里压车（lean 大）、车上坐一个骑手小人（驾驶视角藏起来）
     if (st && st.moto && !m._rider) {m._rider = TOY.chibi({...SC.rider.userData.look,sit:true,helmet:'#f5c518'}); m._rider.position.set(0, .34, -.3); m.group.add(m._rider);}
+    if(!oldAvatar && m._rider)fitTwoWheeler(m._rider,m.steer,m.vehicleId||'moto_scooter');
     if (!oldAvatar && !st?.moto && !m._rider) {
       driver=new THREE.Group();driver.name='playerDriver';driver.visible=false;car.add(driver);
       dressDriver(ctx.avatar?.get() || ctx.wear?.look() || {});
     }
     if (veh === 'car') V = VT.car;
-    service.bind(st?.moto?null:m);
+    service.bind(st?.moto?null:m);showOccupants();
   }
   // 上车动画里车灯闪一下
   function flashLights(on) {finish.flash(on); beamI = on ? 80 : (ctx._night || 0) * 60; body.traverse(o => {if (o.isMesh && o.material && o.material.emissive && /fffbe8|fff6dc/.test('#' + o.material.color.getHexString())) o.material.emissiveIntensity = on ? 2 : .25;});}
@@ -112,15 +142,28 @@ export async function makeDrive(ctx) {
     return best;
   }
   // 找最近的车道放车
-  function placeOnRoad(x, z, height) {
+  function placeOnRoad(x, z, height, summon=false) {
     const underground=ctx.zhonggu?.floor(x,z,height)!=null;
     const L = ctx.street?.ST?.lanes || [];
     let bd = 1e18, bp = [x, z], ba = 0;
     for (const l of L) if(!!l.tunnel===underground) for (let k = 0; k < l.p.length - 1; k += 1) {const [px, pz] = l.p[k], d = (px - x) ** 2 + (pz - z) ** 2; if (d < bd) {bd = d; bp = [px, pz]; const q = l.p[k + 1]; ba = Math.atan2(q[0] - px, q[1] - pz);}}
+    if(summon){
+      const clear=(px,pz,yaw)=>{
+        const base=underground?ctx.zhonggu?.floor(px,pz,height):ground(px,pz);
+        return Number.isFinite(base)&&!hit(px,pz,yaw,base,true,true);
+      };
+      const slot=callSite(L,x,z,V.hw,V.hl,underground,clear);
+      if(slot){bp=[slot.x,slot.z];ba=slot.yaw}
+      S.roll=0;S.pitch=0;
+    }
     S.x = bp[0]; S.z = bp[1]; S.yaw = ba; S.v = 0; S.steer = 0; S.vy = 0;
     if(underground){S.y=ctx.zhonggu.locate(S.x,S.z)?.y??height;return;}
     let y = -1e9; for (const f of ctx.surfaces) {const h = f(S.x, S.z, ground(S.x, S.z) + 2); if (h !== null && h !== undefined && h > y) y = h;}
     S.y = Math.max(y, ground(S.x, S.z));
+    if(summon&&Number.isFinite(height)){
+      const road=floor(S.x,S.z,height);
+      if(road>-.25 && Math.abs(road-height)<Math.abs(S.y-height))S.y=road;
+    }
   }
   const corners = (x, z, yaw, L = V.hl, Wd = V.hw) => {const s = Math.sin(yaw), c = Math.cos(yaw); return [[L, Wd], [L, -Wd], [-L, Wd], [-L, -Wd]].map(([f, r]) => [x + s * f + c * r, z + c * f - s * r]);};
   // 车身是个矩形：楼（沿车身一圈 12 个点 + 楼角插进车身）、护栏、树干 / 路灯 / 街具 / 公交站、路上的车、行人，都不许穿过去
@@ -266,19 +309,6 @@ export async function makeDrive(ctx) {
     pose(dt);
   }
   function pose(dt){
-    if (!oldAvatar && S.on) {
-      const cyclist = veh==='bike'?SC.rider:mdl?._rider;
-      const actor=cyclist||driver;
-      if(actor?.visible && actor.userData.pose) {
-        actor.userData.pose(cyclist?'bike':'drive',0,S.steer);
-        // 略抬大腿，脚尖向前伸到踏板。
-        if(illustrated&&!cyclist&&actor.userData.rig){
-          for(const thigh of actor.userData.rig.legs)thigh.rotation.x=-1.84;
-          for(const calf of actor.userData.rig.knees)calf.rotation.x=.81;
-        }
-        actor.userData.grip(veh==='bike'?bikeSteer:mdl?.steer,!!cyclist,S.steer*(cyclist?1:STEER_K));
-      }
-    }
     if (veh === 'bike') {bike.position.set(S.x, S.y, S.z); bike.rotation.set(S.pitch * .5, S.yaw, Math.max(-.45, Math.min(.45, S.roll)), 'YXZ'); for (const w of bike.userData.wheels) w.rotation.x += S.v * dt / .3; if (bikeSteer && bikeQ0) bikeSteer.quaternion.copy(bikeQ0).multiply(_qz.setFromAxisAngle(_Z, S.steer));}
     else {car.position.set(S.x, S.y, S.z); const j=service.spring;
       // 只动模型，碰撞和驾驶相机仍然取路面坡度。以车轴为支点保持轮胎着地。
@@ -296,7 +326,17 @@ export async function makeDrive(ctx) {
       }
       car.rotation.set(S.pitch+j*service.pitch+pitchLoad,S.yaw,S.roll+j*service.roll,'YXZ');
       for (const w of wheels) {w.rotation.x += S.v * dt / .34; if (w.userData.front) w.rotation.y = S.steer;}
-      if (mdl && mdl.steer && steerQ0) mdl.steer.quaternion.copy(steerQ0).multiply(_qz.setFromAxisAngle(_Z, -S.steer * STEER_K));}
+      if (mdl && mdl.steer && steerQ0) mdl.steer.quaternion.copy(steerQ0).multiply(_qz.setFromAxisAngle(mdl.handwheelAxis||_Z, -S.steer * STEER_K));}
+    if (!oldAvatar && S.on) {
+      const cyclist = veh==='bike'?SC.rider:mdl?._rider;
+      const actor=cyclist||driver;
+      if((actor?.visible||cyclist) && actor.userData.pose) {
+        actor.userData.pose(cyclist?'bike':'drive',0,S.steer);
+        // 略抬大腿，脚尖向前伸到踏板。
+        if(!cyclist)pedalPose(actor);
+        if(!cyclist||!ride(cyclist,S.steer))actor.userData.grip(veh==='bike'?bikeSteer:mdl?.steer,!!cyclist,S.steer*(cyclist?1:STEER_K));
+      }
+    }
   }
   // 跟车镜头
   const camPos = new V3(), look = new V3(); let camK = 1;
@@ -306,7 +346,7 @@ export async function makeDrive(ctx) {
   let camMode = 0; try {const s = localStorage.getItem('xm.camMode'); camMode = Math.max(0,CAMS.indexOf(s));} catch (e) {}
   let zoomK = 1, zoomKT = 1, lookOff = 0, lookT = 0, dragX = null, camT = 0, camJump = false;
   function cycleCam() {camMode = (camMode + 1) % CAMS.length; try {localStorage.setItem('xm.camMode', CAMS[camMode]);} catch (e) {} camJump = true; lookOff = lookT = 0;
-    if (ctx.toast) ctx.toast('视角：' + CAMN[CAMS[camMode]], ['滚轮调远近 · V 切到驾驶座','按住左键左右看 · V 切到车头看路','V 回到跟车视角'][camMode]);}
+    if (ctx.toast) ctx.toast('视角：' + CAMN[CAMS[camMode]], ['滚轮调远近 · V 切到驾驶座','左键左右看 · L 换氛围灯 · V 切车头','V 回到跟车视角'][camMode]);}
   addEventListener('keydown', e => {if (e.code === 'KeyV' && !e.repeat && ctx.getMode && ctx.getMode() === 'drive' && !ctx.cutscene) cycleCam();});  // 第一人称：按住鼠标左右拖看两边（最多约 50°），松开慢慢回正
   addEventListener('pointerdown', e => {if (e.button === 0 && CAMS[camMode] === 'cockpit' && ctx.getMode && ctx.getMode() === 'drive' && e.target && e.target.tagName === 'CANVAS') dragX = e.clientX;});
   addEventListener('pointermove', e => {if (dragX !== null) lookT = Math.max(-1.4, Math.min(1.4, -(e.clientX - dragX) * .005));});   // 最多约 80°，看得到侧窗外
@@ -317,10 +357,9 @@ export async function makeDrive(ctx) {
     camT += dt; const sp = Math.min(1, Math.abs(S.v) / 12), bob = Math.sin(camT * (6 + sp * 6)) * .012 * sp;
     lookOff += (lookT - lookOff) * Math.min(1, dt * (dragX !== null ? 10 : 3));
     let ex = S.x + s * m.f + c * m.r, ez = S.z + c * m.f - s * m.r, ey = S.y + m.h + bob;
-    const seatCar = kind === 'car' && CAMS[camMode] === 'cockpit' && mdl && mdl.eye; inside(!!seatCar); if(driver)driver.visible=S.on&&!seatCar;
-    const seatBike = kind === 'bike' && CAMS[camMode] === 'cockpit' && bikeEye; SC.rider.visible = !seatBike;   // 骑手视角把小人藏起来，不然镜头在他脑袋里
+    const seatCar = kind === 'car' && CAMS[camMode] === 'cockpit' && mdl && mdl.eye; inside(!!seatCar); 
+    const seatBike = kind === 'bike' && CAMS[camMode] === 'cockpit' && bikeEye; showOccupants(!!seatCar || kind==='bike' && CAMS[camMode]==='cockpit');   // 骑手视角把小人藏起来，不然镜头在他脑袋里
     if (seatBike) {bike.updateMatrixWorld(true); bikeEye.getWorldPosition(_eye); ex = _eye.x; ey = _eye.y + bob; ez = _eye.z;}
-    if (mdl && mdl._rider) mdl._rider.visible = !seatCar;
     const roadView = CAMS[camMode]==='hood'||(kind==='car'&&!seatCar);
     if (roadView) {
       // 以当前车辆包围盒定位，避免大面包车、摩托或带装饰的车挡住前方。
@@ -330,19 +369,19 @@ export async function makeDrive(ctx) {
     } else if (seatCar) {
       car.updateMatrixWorld(true); mdl.eye.getWorldPosition(_eye);
       const fast=mdl.h<1.35, truck=mdl.vehicleId==='van', moto=!!mdl._rider;
-      gauges.draw(S.v,dt);
-      const lift=moto?0:truck?-.01:mdl.vehicleId==='hothatch'?.046:mdl.vehicleId==='retro'?.028:fast?.081:.105;
-      const shift=moto?0:truck?.06:fast?.053:mdl.vehicleId==='hothatch'?.114:mdl.vehicleId==='retro'?.15:.024;
+      if(!mdl.saloon)gauges.draw(S.v,dt);
+      const lift=mdl.src==='cars:car_gulf_gt'?.036:moto?0:truck?-.01:mdl.vehicleId==='hothatch'?.046:mdl.vehicleId==='retro'?.028:fast?.081:.105;
+      const shift=mdl.src==='cars:car_gulf_gt'?.115:moto?0:truck?.06:fast?.053:mdl.vehicleId==='hothatch'?.114:mdl.vehicleId==='retro'?.15:.024;
       display?.update(mdl,S,dt,lift,shift);
       ex=_eye.x+s*shift; ey=_eye.y+lift+bob*.53; ez=_eye.z+c*shift;
     }
     const ya = S.yaw + lookOff, ls = Math.sin(ya), lc = Math.cos(ya);
-    cam.position.set(ex, ey, ez); camPos.copy(cam.position); cam.lookAt(ex + ls * 10, ey - (roadView?1.48:.74) - S.pitch * 8.2, ez + lc * 10);
+    cam.position.set(ex, ey, ez); camPos.copy(cam.position); cam.lookAt(ex + ls * 10, ey - (roadView?1.48:seatCar && mdl?.saloon ? .48 : .74) - S.pitch * 8.2, ez + lc * 10);
   }
   function camera(cam, dt, first) {
     if (camJump) {first = true; camJump = false;}
     if (CAMS[camMode] === 'cockpit' || CAMS[camMode] === 'hood') return camInside(cam, dt, first);
-    inside(false); if(driver)driver.visible=S.on; SC.rider.visible = true; if (mdl && mdl._rider) mdl._rider.visible = true;
+    inside(false); showOccupants(false);
     zoomK +=(zoomKT - zoomK) * Math.min(1, dt * 6 || 1);
     const far = veh==='car'?1.04:1;
     const s = Math.sin(S.yaw), c = Math.cos(S.yaw), back = (V.back + Math.abs(S.v) * .12) * far * zoomK, upH = (V.up + Math.abs(S.v) * .04) * (veh==='car'?1.21:1) * zoomK;
@@ -363,6 +402,22 @@ export async function makeDrive(ctx) {
   }
   return {
     racePose(dt,brake){inside(false);if(driver)driver.visible=true;service.step(dt,true);finish.update(dt,brake,S.steer);pose(dt)},
+    get occupant(){return veh==='bike'?SC.rider:mdl?._rider||driver},
+    get activeModel(){return veh==='bike'?null:mdl},
+    transfer(value){
+      inTransfer=value;
+      if(value){
+        inside(false);
+        const cyclist=veh==='bike'?SC.rider:mdl?._rider;
+        const actor=cyclist||driver;
+        if(actor?.userData.pose){
+          actor.userData.pose(cyclist?'bike':'drive',0,S.steer);
+          if(!cyclist)pedalPose(actor);
+          if(!cyclist||!ride(cyclist,S.steer))actor.userData.grip?.(veh==='bike'?bikeSteer:mdl?.steer,!!cyclist,S.steer*(cyclist?1:STEER_K));
+        }
+      }
+      showOccupants();
+    },
     S, car, bike, dressDriver, update, camera, zoom, cycleCam, unstick, get carModelId() {return mdl?.vehicleId || 'mint';}, get camMode() {return CAMS[camMode];}, placeOnRoad, setVehicle, setCarModel, flashLights, hit, get lastHit() {return lastHit;}, get vehicle() {return veh;}, get parked() {return parked;},
     start(x, z, height) {placeOnRoad(x, z, height); S.on = true; parked = false; vis(); update(0, {}); },
     resume() {S.on = true; parked = false; S.v = 0; vis(); update(0, {});},             // 停在路边的车直接开走（上车动画之后）

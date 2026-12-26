@@ -1,4 +1,5 @@
-import {refinePet} from './pet_fine.js?v=994';
+import {petWear} from './pet_wear.js?v=1012';
+import {refinePet} from './pet_fine.js?v=1012';
 // ---------- 家里的猫：橘白猫（生图建模 2026-12-05，总策划第三期「宠物猫」）----------
 // 模型：assets/bld/cat.glb（tools/v2/bld/b_cat.py）：带骨骼，动作 idle 站 · walk 走 · run 跑 · sit 坐 · lie 趴 · sleep 睡（蜷成一团）· eat 吃 · play 玩 · rub 蹭腿 · jump 跳
 //   猫头朝 +Z，原点在身子正下方地面；身长约 0.42 米（玩具比例）；jump 是原地动作（0.33～0.62 秒在空中），位移这里做
@@ -16,11 +17,12 @@ const kindOf = id => /^sofa/.test(id) ? 'sofa' : id === 'cat_tree' ? 'cat_tree' 
 export async function makeCat(ctx, opt = {}) {
   const {THREE, scene} = ctx;
   const GL = ctx.GL || new (await import('three/addons/loaders/GLTFLoader.js')).GLTFLoader();
-  const gl = await GL.loadAsync(opt.url || '../assets/bld/cat.glb?v=994');
+  const gl = await GL.loadAsync(opt.url || '../assets/bld/cat.glb?v=1012');
   const root = new THREE.Group(); root.name = 'cat'; const model = gl.scene; model.scale.setScalar(opt.scale || 1); root.add(model);
   if (opt.dress) opt.dress(model);   // 宠物品种换毛色、长相（pet_breeds.js dressCat）
   const disposeDetails = refinePet(THREE,model,opt.url);
   model.traverse(o => {if (o.isMesh) {o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; if (o.material) o.material.userData.toy = true;}});
+  const dress=petWear(THREE,model);dress.put(opt.look);
   (opt.parent || scene).add(root);
   // ---- 动作：交叉淡入；jump 只放一次 ----
   const mixer = new THREE.AnimationMixer(model), ACT = {};
@@ -158,11 +160,11 @@ export async function makeCat(ctx, opt = {}) {
   async function walkTo(x, z, o = {}) {if (auto) setAuto(false); else stop(); if (S.on && G) await jumpDown(tok); S.on = null; return go(x, z, !!o.run);}
   function setNight(on) {const was = S.night; S.night = !!on; if (auto && S.night && !was && Math.random() < .6) {stop(); brain(tok);}}
   const onTod = t => setNight((t.night || 0) > .5); (ctx.onTod = ctx.onTod || []).push(onTod);
-  function dispose() {disposeDetails?.();stop(); auto = false; mixer.stopAllAction(); root.parent && root.parent.remove(root); const i = ctx.onTod.indexOf(onTod); if (i >= 0) ctx.onTod.splice(i, 1);
+  function dispose() {dress.dispose();disposeDetails?.();stop(); auto = false; mixer.stopAllAction(); root.parent && root.parent.remove(root); const i = ctx.onTod.indexOf(onTod); if (i >= 0) ctx.onTod.splice(i, 1);
     model.traverse(o => {if (o.isMesh) o.geometry.dispose();});}
   const state = () => ({mode: S.mode, act: curName, on: S.on ? S.on.kind : null, auto, night: S.night, x: S.x, y: S.y, z: S.z});
   update(0); if (auto) brain(tok); else anim('idle');
   const lookAt = (x, z) => {S.yaw = Math.atan2(x - S.x, z - S.z);};   // 地编 12-11：宠物吃饭、玩的时候转过去对着碗 / 猫爬架
   const place = (x, y, z, yaw) => {S.x = x; S.y = y; S.z = z; if (yaw != null) S.yaw = yaw; S.on = null;};   // 跟着出门：位置由 pets_out.js 每帧给
-  return {root, play, walkTo, update, auto: setAuto, setNight, state, pos, dispose, lookAt, place, actions: Object.keys(ACT)};
+  return {root, wear:dress.put, play, walkTo, update, auto: setAuto, setNight, state, pos, dispose, lookAt, place, actions: Object.keys(ACT)};
 }

@@ -1,9 +1,11 @@
-import {createCollections, trim} from './decor_collections.js?v=994';
-import {fitted} from './interior_fit.js?v=994';
-import {renewed,bedroom} from './room_studio.js?v=994';
-import {crafted,finish} from './home_craft.js?v=994';
+import {carve,crafted as fine1010} from './finish_carve.js?v=1012';
+import {settingMeal} from './finish_home.js?v=1012';
+import {createCollections, trim} from './decor_collections.js?v=1012';
+import {fitted} from './interior_fit.js?v=1012';
+import {renewed,bedroom} from './room_studio.js?v=1012';
+import {crafted,finish} from './home_craft.js?v=1012';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {refinedHome, stone, oak, coast, linen} from './residence_finish.js?v=994';
+import {refinedHome, stone, oak, coast, linen} from './residence_finish.js?v=1012';
 // ---------- 装修家具造型（生图建模 · 装修玩法第二批，2026-12-11）----------
 // 四种风格不是换颜色，是四套造型：
 //   现代：白灰黑、直线、细黑金属腿、悬空柜、平板吸顶灯
@@ -14,7 +16,7 @@ import {refinedHome, stone, oak, coast, linen} from './residence_finish.js?v=994
 // 坐标：家具自己的 x 往旁边、z 从靠墙那面往外（0 = 墙）、y 往上；at(u, v, [fu, fv]) 把家具背面中点放在户型坐标 (u, v)，正面朝 (fu, fv)
 // 同一户的家具合成几张网格（按材质分：哑光、布、木纹、亮面、金属、大理石、丝绒、发光、玻璃），颜色放在顶点色里
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {STYLES} from './decor_data.js?v=994';
+import {STYLES} from './decor_data.js?v=1012';
 
 export function makeDecorKit(ctx, {lampM}) {
   const T = ctx.THREE;
@@ -75,7 +77,17 @@ export function makeDecorKit(ctx, {lampM}) {
     const loc = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => L.compose(pv.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), sv.set(sx, sy, sz));
     const K = {
       form(geo,x,y,z,c,m='m',rx=0,ry=0,rz=0){loc(x,y,z,rx,ry,rz);put(geo,c,m);},
-      bedding:(options)=>{const o=bedroom(new T.Group(),0,0,0,0,options);o.applyMatrix4(F);extra.push(...o.children.slice().map(m=>{m.applyMatrix4(o.matrix);return m;}));},
+      // 预览和摆放复用同一个变换，返回可直接释放几何体的平坦网格列表。
+      appendObject(o){
+        o.updateMatrixWorld(true);
+        const items=[];
+        o.traverse(m=>{if(m.isMesh)items.push([m,m.matrixWorld.clone().premultiply(F)])});
+        for(const [m,matrix]of items){
+          m.removeFromParent();matrix.decompose(m.position,m.quaternion,m.scale);extra.push(m);
+        }
+      },
+      bedding(options){K.appendObject(bedroom(new T.Group(),0,0,0,0,options))},
+      fine(paint){if(fine1010){const root=new T.Group();carve(root,'装配家具 · 生活细节',paint);K.appendObject(root)}},
       at(u, v, [fu, fv], y = 0) {F.makeBasis(sv.set(-fv, 0, -fu), new T.Vector3(0, 1, 0), new T.Vector3(fu, 0, -fv)); F.setPosition(u, y, -v); return K;},
       box(x0, x1, y0, y1, z0, z1, c, m = 'm') {loc((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); const w=Math.abs(x1-x0),h=Math.abs(y1-y0),d=Math.abs(z1-z0),r=Math.min(w,h,d);
         const soft=refinedHome && (m==='v'||m==='f') && r>.055 && h<1.1;
@@ -139,6 +151,12 @@ export const FURN = {
     else {K.box(-hw, hw, 0, .06, .03, d - .03, p.metal, 'k'); K.box(-hw, hw, .06, H, 0, d, p.wood, 'g'); for (let i = 0; i < n; i++) {const a = -hw + i * w / n + .04, b = -hw + (i + 1) * w / n - .04; for (const [x0, x1, y0, y1] of [[a, b, .16, .175], [a, b, H - .12, H - .105], [a, a + .015, .16, H - .105], [b - .015, b, .16, H - .105]]) K.box(x0, x1, y0, y1, d, d + .006, p.metal, 'k');
         const x = i % 2 ? a + .06 : b - .06; K.box(x - .01, x + .01, .8, 1.6, d + .006, d + .03, p.metal, 'k');}}},
   sofa(K, st, w, d) {const p = P(st), hw = w / 2;
+    if(fine1010 && st!=='chinese')K.fine?.(k=>{
+      const y=st==='wood'?.46:st==='luxe'?.5:.51;
+      k.drape(st==='luxe'?'#b56d48':st==='wood'?'#8a4835':'#407d80','#eddabd',w*.093,.381,
+        [[y,d*.47],[y,d*.68],[y,d*.91],[y-.013,d+.018],[y-.13,d+.033],[y-.18,d+.034],[y-.205,d+.035],[y-.26,d+.036]],16);
+      if(st==='luxe'&&refinedHome)for(let s of [-1,1])k.pillow(s<0?'#aa6248':'#ddc6aa',s*(hw-.43),.692,.378,.441,.46,.248,'#f3dda9',-.263,-s*.23);
+    });
     if(refinedHome && st==='luxe'){
       K.box(-hw+.04,hw-.04,.025,.106,.034,d-.05,p.metal,'k');
       K.box(-hw,hw,.104,.34,0,d,'#285358','f');
@@ -152,8 +170,8 @@ export const FURN = {
       for(const sign of [-1,1]){
         const x=sign*(hw-.09),u=sign*(hw-.41);
         K.box(x-.09,x+.09,.31,.665,0,d,'#285358','f');
-        K.box(u-.19,u+.19,.505,.88,.255,.41,sign>0?'#d9c8b3':'#af744b','f');
-        for(let i=0;i<3;i++)K.box(u-.15,u+.15,.57+i*.024,.578+i*.024,.407,.413,'#f3dfb7','f');
+        if(!fine1010)K.box(u-.19,u+.19,.505,.88,.255,.41,sign>0?'#d9c8b3':'#af744b','f');
+        if(!fine1010)for(let i=0;i<3;i++)K.box(u-.15,u+.15,.57+i*.024,.578+i*.024,.407,.413,'#f3dfb7','f');
       }
       return;
     }
@@ -197,6 +215,7 @@ export const FURN = {
     else {legs(K, st, corners(-hw, hw, 0, d), .12); K.box(-hw, hw, .12, .5, 0, d, p.wood, 'g'); for (let x = -hw + .04; x < hw - .03; x += .05) K.box(x, x + .03, .14, .48, d, d + .015, '#4a4f58', 'g'); K.box(-hw - .01, hw + .01, .5, .54, -.01, d + .01, '#fff', 'mb'); K.box(-hw, hw, .115, .125, d, d + .02, p.metal, 'k');
       K.ell(hw - .25, .66, d / 2, .07, .12, .07, p.metal, 'k');}},
   dining(K, st, w, d) {const p = P(st), hw = w / 2, xs = w >= 1.2 ? [-w / 4, w / 4] : [0];
+    if(fitted) K.fine?.(k=>{for(const x of xs)for(const side of [-1,1])settingMeal(k,x,st==='chinese'?.84:.798,d*.5+side*(d*.5-.174),.886,side+1+(x>0?1:0))});
     if(fitted)for(const x of xs)for(const side of [-1,1]){
       const z=d*.5+side*(d*.5-.174),y=st==='chinese'?.79:.75;
       K.cyl(x,z,.106,y+.003,y+.019,'#bd935b','k',20,.126);

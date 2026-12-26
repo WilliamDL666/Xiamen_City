@@ -1,8 +1,8 @@
 // 城市近景的单元门、公共设施和服务入口。沿原外墙生长，不新增地块或改变路网。
 // 楼型来自已有用途、层高及所在片区。未标注的门牌和配套是风格化设计。
-import {entryViews} from './entry_views.js?v=994';
-import {frontGarden} from './front_garden.js?v=994';
-import {islandLot} from './island_blocks.js?v=994';
+import {entryViews} from './entry_views.js?v=1012';
+import {frontGarden} from './front_garden.js?v=1012';
+import {islandLot} from './island_blocks.js?v=1012';
 
 const names=['老街坊','住宅','高档住宅','海景平层','别墅','写字楼','商业','超市'];
 function typeOf(b,a){

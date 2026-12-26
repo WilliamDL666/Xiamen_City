@@ -1,6 +1,6 @@
 // 在实际场地上加比赛层。几何、画布、球员和篮网仅在比赛期间存在。
-import { makeToy } from './toy.js?v=994';
-import { figureMaterial } from './street_twin.js?v=994';
+import { makeToy } from './toy.js?v=1012';
+import { figureMaterial } from './street_twin.js?v=1012';
 const { PI, sin, cos, hypot, min, max } = Math;
 export function stage(ctx, h, game, badminton = false) {
   const { THREE: T, camera, scene } = ctx,
@@ -9,7 +9,7 @@ export function stage(ctx, h, game, badminton = false) {
     pivot = new T.Vector3(),
     target = new T.Vector3();
   const ny = h.yaw,
-    dz = badminton ? 12.425 : 0;
+    dz = badminton && !h.netCenter ? 12.425 : 0;
   root.name = '鹭岛运动场';
   root.position.set(h.x + sin(ny) * dz, h.y - 3.05 + 0.088, h.z + cos(ny) * dz);
   root.rotation.y = ny;
@@ -249,6 +249,7 @@ export function stage(ctx, h, game, badminton = false) {
     camera.lookAt(target);
   }
   function close() {
+    if(h.net)h.net.visible=true;
     root.removeFromParent();
     for (const p of players) p.u.disposeRig?.();
     for (const o of [...geometries, ...materials, ...textures]) o.dispose();

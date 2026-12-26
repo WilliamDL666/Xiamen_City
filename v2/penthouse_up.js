@@ -4,13 +4,13 @@
 //   南侧（朝海）：台球 + 中秋博饼（厦门的博饼规则）、客房、健身房（跑步机、沙袋）
 //   中间：旋转楼梯、电梯厅、空中酒吧
 // 坐标同 penthouse.js：x 横向，z 朝海为正；y 从一楼地板算起，二楼地板在 U0。
-import {skyHome, stations, chairsAt} from './dijing_living.js?v=994';
-import {homeMirror} from './home_mirror.js?v=994';
+import {skyHome, stations, chairsAt} from './dijing_living.js?v=1012';
+import {homeMirror} from './home_mirror.js?v=1012';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {makePCs} from './pcdesk.js?v=994';
-import {makePlayer, MEDIA} from './media.js?v=994';   // KTV 伴奏（玩法设计）   // 电竞房四台电脑：游戏桌面 + 四个小游戏（玩法设计）
+import {makePCs} from './pcdesk.js?v=1012';
+import {makePlayer, MEDIA} from './media.js?v=1012';   // KTV 伴奏（玩法设计）   // 电竞房四台电脑：游戏桌面 + 四个小游戏（玩法设计）
 
-import {itemArt} from './item_art.js?v=994';
+import {itemArt} from './item_art.js?v=1012';
 function showMooncake(name) {
   const src=itemArt(name);
   if(!src)return;
@@ -150,7 +150,7 @@ export function buildUpper(K) {
   const seats = stations(hs);
   // 四台电脑各一块屏（各自的游戏桌面）；墙上大屏同步正在玩 / 最近玩的那台（pcI）
   const ARC = makePCs(ZS.length, 640, 360), PCS = ARC.pcs, racer = ARC.games[0];
-  ARC.onScore = (id, sc) => {ctx.emit && ctx.emit('pcscore', {id, sc});};   // 打完一局报分：电竞房每日委托（game.js）听这个
+  ARC.onScore = (id, sc, goal) => {ctx.emit && ctx.emit('pcscore', {id, sc, goal});};   // 打完一局报分：电竞房每日委托（game.js）听这个
   const pcTex = PCS.map(p => {const t = new THREE.CanvasTexture(p.canvas); t.colorSpace = THREE.SRGBColorSpace; return t;});
   const pcMat = pcTex.map(t => M({color: '#000000', emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 1, roughness: .3}, false));
   const wallCv = document.createElement('canvas'); wallCv.width = 640; wallCv.height = 360; const wallG = wallCv.getContext('2d'), racerT = new THREE.CanvasTexture(wallCv); racerT.colorSpace = THREE.SRGBColorSpace;
@@ -461,7 +461,15 @@ export function buildUpper(K) {
 
   // =================== KTV：简谱跳球 + 伴奏 ===================
   const JAS = () => K.audio.jasmine();
-  let ktv = null, ktvIdle = 0, ktvMsg = '';
+  let ktv = null, ktvIdle = 0, ktvMsg = '', ktvJudge = null;
+  function ktvLesson(sg, time) {
+    ktvJudge?.close();
+    ktvJudge = ctx.miniGames?.ktvStart(sg, time, score => {
+      ctx.emit?.('play_result', {id: 'ktv', score});
+      ktvJudge = null; ktvStop(); if (kpan) {kpan.ended(); kpan.close();}
+      K.toast(`《${sg.title}》 · ${score}分`, '节奏练习完成 · 本局获得¥0');
+    }) || null;
+  }
   function drawKTV(t, idx, frac) {
     const q = kq, w = 512, h = 288, gr = q.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#2b0f4a'); gr.addColorStop(1, '#0b1a3a'); q.fillStyle = gr; q.fillRect(0, 0, w, h);
     for (let i = 0; i < 14; i++) {const x = (i * 73 + t * 18 * (i % 3 + 1)) % (w + 80) - 40, y = 40 + (i * 53) % 210; q.fillStyle = `hsla(${(i * 40 + t * 30) % 360},80%,65%,.16)`; q.beginPath(); q.arc(x, y, 18 + (i % 4) * 8, 0, 7); q.fill();}
@@ -484,7 +492,7 @@ export function buildUpper(K) {
       J.forEach(([d, l], i) => {snd(NO[d - 1], s0 + times[i][0], Math.max(.5, l * BE * 1.6), .2, 'triangle', kG); snd(NO[d - 1] * 2, s0 + times[i][0], l * BE, .04, 'sine', kG);});
       for (let tb = 0, k = 0; tb < t - .05; tb += BE * 2, k++) {const root = [130.81, 110, 87.31, 98][Math.floor(k / 2) % 4]; snd(root, s0 + tb, BE * 2, .1, 'sine', kG); snd(root * 1.5, s0 + tb + BE, BE, .04, 'sine', kG);}}
     return {times, end: t, t0: TT + .8};}
-  function ktvStop() {if (kG) {try {kG.gain.setValueAtTime(0, AC().currentTime); kG.disconnect();} catch (e) {} kG = null;} if (ktv && ktv.real) kp.stop(true); ktv = null;}
+  function ktvStop() {ktvJudge?.close(); ktvJudge = null; if (kG) {try {kG.gain.setValueAtTime(0, AC().currentTime); kG.disconnect();} catch (e) {} kG = null;} if (ktv && ktv.real) kp.stop(true); ktv = null;}
   // ---- 开放授权伴奏 + 原创歌词（mediadata.js）：每次坐下点下一首；最后一首是原来的《茉莉花》简谱 ----
   const KS = [...MEDIA.songs, {id: 'jasmine', title: '茉莉花', synth: true}];
   let ksI = -1; const ksNext = () => KS[(ksI + 1) % KS.length];
@@ -524,17 +532,17 @@ export function buildUpper(K) {
     if (kpan) {kpan.open(); return true;}
     kpan = U.karaoke(MEDIA.songs, {
       onPlay: sg => {ktv = {real: true, song: sg}; ly.set(sg); ktvScreen(true); ktvBar(sg);
-        kp.play(sg, (it, early) => {if (early) return; const sc = 86 + Math.floor(rn() * 14); ctx.emit?.('play_result', {id: 'ktv', score: sc}); K.toast(`《${sg.title}》唱完了 · ${sc} 分`, sc > 95 ? '麦霸！' : '唱得不错'); if (kpan) kpan.ended();}); K.emit('ktv');},
+        kp.play(sg, (it, early) => {if (!early) ktvJudge?.finish();}); ktvLesson(sg, () => kp.time); kpan.close(); K.emit('ktv');},
       onPause: () => {kp.pause(); if (kBar) kBar.setPaused(true);}, onResume: () => {kp.resume(); if (kBar) kBar.setPaused(false);},
-      onStop: () => {kp.stop(true); if (ly) ly.clear(); ktv = null; if (kBar) {kBar.close(); kBar = null;}},
+      onStop: () => {ktvJudge?.close(); ktvJudge = null; kp.stop(true); if (ly) ly.clear(); ktv = null; if (kBar) {kBar.close(); kBar = null;}},
     });
     return true;
   }
   function ktvLeave() {if (kpan) {kpan.stop(); kpan.close();} if (kBar) {kBar.close(); kBar = null;} if (ly) ly.clear(); ktvScreen(false);}
   function ktvSing() {                  // 坐下：点下一首（没有 UI 组件时的退路）
     ksI = (ksI + 1) % KS.length; const sg = KS[ksI];
-    if (sg.synth) {ktv = ktvStart(); return sg;}
-    ktv = {real: true, song: sg}; kp.play(sg, (it, early) => {if (early || !ktv || !ktv.real) return; const sc = 86 + Math.floor(rn() * 14); ktvMsg = `《${sg.title}》唱完了！得分 ${sc} 分 · 起身再坐下点下一首`; K.toast(`得分 ${sc}`, sc > 95 ? '麦霸！' : '唱得不错'); ktv = null; drawKTV(TT, -1, 0);});
+    if (sg.synth) {ktv = ktvStart(); ktvLesson(sg, () => Math.max(0, TT - (ktv?.t0 ?? TT))); return sg;}
+    ktv = {real: true, song: sg}; kp.play(sg, (it, early) => {if (!early) ktvJudge?.finish();}); ktvLesson(sg, () => kp.time);
     return sg;
   }
   drawKTV(0, -1, 0);
@@ -615,13 +623,14 @@ export function buildUpper(K) {
   diceDraw(1);
   function roll() {if (bobT >= 0) return; for (let i = 0; i < 6; i++) {DV6[i] = 1 + Math.floor(rn() * 6); const a = i / 6 * TAU + rn() * .5, r = .05 + rn() * .08; DP[i] = {x: Math.cos(a) * r, z: Math.sin(a) * r, yaw: rn() * TAU};} bobT = 0; clack(6);}
   function bobDone() {const r = bobRank(DV6), face = DV6.join(' ');
-    if (!r) {K.toast('骰子：' + face, '什么都没中，再博一次！'); return;}
+    if (!r) {K.toast('骰子：' + face, '本局0分，可以再博一次'); ctx.emit?.('play_result', {id:'bobing', score:0, detail:'骰子：' + face + ' · 本次没有饼 · 现金¥0'}); return;}
     if (!bobBest || r[1] > bobBest[1]) bobBest = r;
     // 奖的饼真的进背包：每种饼每天领一块，领过了照常判名次
     const gm = ctx.game, got = gm && gm.consume ? gm.consume({n: r[2], kind: 'bag', id: r[2], daily: 1, where: '帝景苑', key: '帝景苑·博饼·' + r[2], d: '中秋博饼博到「' + r[0] + '」奖的饼'}) : {ok: false, why: 'none'};
     showMooncake(r[2]);
     const cakeTxt = got.ok ? `奖一块${r[2]}（放进背包了）` : got.why === 'daily' ? `今天的${r[2]}已经领过了` : `奖一块${r[2]}`;
     K.toast(`博到「${r[0]}」！`, `骰子：${face} · ${cakeTxt}${r[1] >= 8 ? ' · 中状元了！' : ''}`); if (r[1] >= 8) {const a = AC(); if (a) for (let k = 0; k < 6; k++) snd([523, 659, 784, 1046, 784, 1046][k], a.currentTime + k * .12, .3, .15, 'triangle');}
+    ctx.emit?.('play_result', {id:'bobing', score:r[1], detail:`${r[0]} · 骰子：${face} · ${cakeTxt} · 现金¥0`});
     K.emit('bobing');}
 
   // =================== 互动 ===================
@@ -1152,7 +1161,7 @@ export function buildUpper(K) {
     if (lyT && ktvM.emissiveMap === lyT) {if (ktv && ktv.real) kp.update(dt, 2, true); if (ly.update(kp.time)) lyT.needsUpdate = true;}
     else if (ktv && ktv.real) {kp.update(dt, 2, true); drawLyrics(ktv.song, kp.time);}
     else if (ktv) {const now = TT - ktv.t0, tm = ktv.times; let i = -1; for (let k = 0; k < tm.length; k++) if (now >= tm[k][0]) i = k;
-      if (now > ktv.end + .6) {const sc = 86 + Math.floor(rn() * 14); ktvMsg = `唱完了！得分 ${sc} 分 · 起身再坐下可以再唱`; K.toast(`得分 ${sc}`, sc > 95 ? '麦霸！' : '唱得不错'); ktvStop(); drawKTV(TT, -1, 0);}
+      if (now > ktv.end + .6) {ktvJudge?.finish(); ktvStop(); drawKTV(TT, -1, 0);}
       else drawKTV(TT, i, i >= 0 ? (now - tm[i][0]) / tm[i][1] : 0);}
     else if (up && lz < -5 && Math.abs(lx) < 8 && (ktvIdle -= dt) < 0) {ktvIdle = .2; drawKTV(TT, -1, 0);}
     const pk = !!ktv || party; disco.rotation.y += dt * (pk ? 1.4 : .25); beams.visible = pk; if (pk) beams.rotation.y -= dt * .7;

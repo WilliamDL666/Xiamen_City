@@ -10,13 +10,13 @@
 // 对玩法设计：ctx.sports.tracks / pitches 照 sports.js 的格式登记（加载时就登记，sports.js 读到的就是这里的跑道和球门）。
 // 人：看台上零星坐着学生（白天多、半夜没人）；跑道上跑步的人早 6–8 点、晚 18–21 点多，白天少，半夜一两个。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeFolk} from './toyfolk.js?v=994';
-import {loadProp, placeProp} from './sportprops.js?v=994';
+import {makeFolk} from './toyfolk.js?v=1012';
+import {loadProp, placeProp} from './sportprops.js?v=1012';
 
 const C0 = [276.4, 756.7], ANG = 5 * Math.PI / 180, LS = 84.39, RIN = 36.5, LW = 1.22, NL = 6, ROUT = RIN + NL * LW;
 // 看台顶边（挨着北边的路）、底边（挨着跑道 / 小球场 / 沙地），从西头到东南头
 const TOP = [[158, 703], [200, 693], [250, 691], [300, 699], [340, 705], [380, 712], [410, 724], [430, 742], [440, 760], [444, 780], [440, 795], [432, 802]];
-const BOT = [[163, 724], [200, 712], [250, 710], [300, 716], [340, 727], [370, 736], [395, 746], [408, 757], [416, 773], [418, 788], [412, 798], [405, 803]];
+const BOT = [[163, 724], [200, 712], [250, 710], [300, 716], [340, 721], [369, 728], [395, 731], [410, 735], [415, 756], [414, 783], [410, 798], [405, 803]];
 const AISLES = [[276, 703], [400, 737]];
 const NROW = 14, RISE = .32, F_APRON = 1.2, F_TOP = 2.6;
 
@@ -99,10 +99,10 @@ export async function makeXianchang(ctx) {
   (ctx.blockers = ctx.blockers || []).push((x, z, y) => {if (x < sbb[0] - 6 || x > sbb[2] + 6 || z < sbb[1] - 6 || z > sbb[3] + 6) return false; if (stairAt(x, z) != null) return false; const h = standAt(x, z); return h != null && h > y + .75;});
 
   // 跑道、球场、看台上不长树（城市地块里的行道树 / 绿地树）
-  const SMALL = {a: 107.6, b: 1.4, L: 58, W: 38};                             // 七人制：长边南北（沿 v）
+  const SMALL = {a: 107.6, b: 1.6, L: 58, W: 38};                             // 七人制：长边南北（沿 v）
   const inSite = (x, z) => {if (x < sbb[0] - 10 || x > sbb[2] + 10 || z < sbb[1] - 10 || z > C0[1] + 60) return false; const [a, b] = AB(x, z);
     if (rOf(a, b) < ROUT + 3) return true; if (Math.abs(a - SMALL.a) < 24 && Math.abs(b - SMALL.b) < 34) return true; if (a < -40 && a > -120 && b > -30 && b < 20) return true; const q = bandAt(x, z); return !!q && q[1] > -.05 && q[1] < 1.02;};
-  {const prev = ctx.noTree; ctx.noTree = (x, z, sc) => inSite(x, z) || !!(prev && prev(x, z, sc));}
+  {const prev = ctx.noTree; ctx.noTree = (x, z, sc) => (x>161&&x<429&&z>712&&z<799)||inSite(x, z) || !!(prev && prev(x, z, sc));}
   const out = {C: C0, ang: ANG, track: {L: LS, R: RIN, lanes: NL, laneW: LW}, field: {a: FA, L: FL, W: FW}, stand: {rows: NROW, rise: RISE, T, B, aisles: aisleI}, standAt, stairAt, stairs: STAIRS};
   ctx.xianchang = out;
   build().catch(e => console.error('上弦场', e));
@@ -141,14 +141,14 @@ export async function makeXianchang(ctx) {
     // 200 米起点（南直道西头）也画一道
     {const [x0_, z0_] = P(LS / 2, RIN), [x1_, z1_] = P(LS / 2, ROUT); strip([[x0_, z0_], [x1_, z1_]], .08, y0 + .064, '#f4f1ea', false);}
     // 西头弯道里两块草三角（卫星图）
-    {const g = '#4a8a3e'; flat([[222, 726], [223.5, 743], [208.5, 742.5]], y0 + .058, g); flat([[208.5, 756.5], [223.5, 757], [222, 773]], y0 + .058, g);}
+    for(const side of [-1,1])flat([P(-56.3,side*5.1),P(-56.3,side*25.3),P(-69.5,side*5.1)],y0+.076,'#4a8a3e');
 
     // ===== 3. 草皮：贴图画修剪条纹和场地线 =====
-    const grassTex = (Lm, Wm, field, art) => {const k = 10, [c, q] = ctx.cv ? ctx.cv(Lm * k, Wm * k) : (() => {const c = document.createElement('canvas'); c.width = Lm * k; c.height = Wm * k; return [c, c.getContext('2d')];})();
+    const grassTex = (Lm, Wm, field, art) => {const k = 19, [c, q] = ctx.cv ? ctx.cv(Lm * k, Wm * k) : (() => {const c = document.createElement('canvas'); c.width = Lm * k; c.height = Wm * k; return [c, c.getContext('2d')];})();
       const ns = art ? 1 : 14; for (let i = 0; i < ns; i++) {q.fillStyle = art ? '#3c7a3c' : (i % 2 ? '#4a8a3e' : '#427f37'); q.fillRect(i * Lm * k / ns, 0, Lm * k / ns + 1, Wm * k);}
       for (let i = 0; i < 2500; i++) {q.fillStyle = `rgba(${Math.random() < .5 ? '20,50,15' : '120,170,90'},.08)`; q.fillRect(Math.random() * Lm * k, Math.random() * Wm * k, 3, 3);}
       const [fl, fw] = field, ox = (Lm - fl) / 2 * k, oy = (Wm - fw) / 2 * k, X = m => ox + m * k, Yy = m => oy + m * k;
-      q.strokeStyle = '#f6f6f0'; q.lineWidth = 2.2;
+      q.strokeStyle = '#f6f6f0'; q.lineWidth = 3.15;
       q.strokeRect(X(0), Yy(0), fl * k, fw * k); q.beginPath(); q.moveTo(X(fl / 2), Yy(0)); q.lineTo(X(fl / 2), Yy(fw)); q.stroke();
       const cr = art ? 6 : 9.15; q.beginPath(); q.arc(X(fl / 2), Yy(fw / 2), cr * k, 0, PI * 2); q.stroke();
       q.fillStyle = '#f6f6f0'; q.beginPath(); q.arc(X(fl / 2), Yy(fw / 2), 3, 0, PI * 2); q.fill();
@@ -160,9 +160,9 @@ export async function makeXianchang(ctx) {
       for (const [cx_, cy_, a0] of [[0, 0, 0], [fl, 0, PI / 2], [fl, fw, PI], [0, fw, PI * 1.5]]) {q.beginPath(); q.arc(X(cx_), Yy(cy_), 1 * k, a0, a0 + PI / 2); q.stroke();}
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;};
     const grassPlane = (Lm, Wm, field, art, a, b, rotLong) => {const m = new THREE.MeshStandardMaterial({map: grassTex(Lm, Wm, field, art), roughness: .95}); m.userData.noToy = true;
-      const g = new THREE.PlaneGeometry(Lm, Wm); g.rotateX(-PI / 2); const me = new THREE.Mesh(g, m); const [x, z] = P(a, b); me.position.set(x, y0 + .07, z); me.rotation.y = -ANG + (rotLong ? -PI / 2 : 0); me.receiveShadow = true; scene.add(me); return me;};
+      const g = new THREE.PlaneGeometry(Lm, Wm); g.rotateX(-PI / 2); const me = new THREE.Mesh(g, m); const [x, z] = P(a, b); me.name = art ? "上弦场 · 七人制" : "上弦场 · 十一人制"; me.position.set(x, y0 + .075, z); me.rotation.y = -ANG + (rotLong ? -PI / 2 : 0); me.receiveShadow = true; scene.add(me); return me;};
     grassPlane(103, 67, [FL, FW], false, FA, 0, false);
-    flat([P(SMALL.a - 20, -30.5), P(SMALL.a + 20, -30.5), P(SMALL.a + 20, 30.5), P(SMALL.a - 20, 30.5)], y0 + .055, '#3c7a3c');
+    flat([[-20,-31],[20,-31],[20,31],[-20,31]].map(([a,b])=>P(SMALL.a+a,SMALL.b+b)), y0 + .055, '#3c7a3c');
     grassPlane(61, 40, [SMALL.L, SMALL.W], true, SMALL.a, SMALL.b, true);
 
     // ===== 4. 球门：白门柱 + 后撑 + 网 =====

@@ -1,4 +1,4 @@
-import {classicHarbour,harbourWall} from './harbour_lights.js?v=994';
+import {classicHarbour,harbourWall} from './harbour_lights.js?v=1012';
 // 夜色单独混合。白天的分色依赖太阳直射，夜里改用窗户遮罩、檐线和原路灯图。
 // 原有天空仍负责雾、雨、闪电和流星，晴朗时才绘制月光云层。
 export const moonSky = `
@@ -134,7 +134,10 @@ const night={
     float glint=abs(fract(cell.y)-.5+(noise-.5)*.62);
     float shine=(1.-smoothstep(.014,.15,glint))*(1.-smoothstep(.06,.49,abs(fract(cell.x)-.5)));
     shine*=smoothstep(.47,.79,lamp)*smoothstep(.45,.93,noise)*(.75+.23*sin(noise*150.+uTime*1.55));
-    shine*=1.-smoothstep(800.,2160.,distance(vW,cameraPosition));
+    // 屏内反射接管近岸。远处灯带由短波打散，掠视时不出现整齐的方形光砖。
+    float reach=distance(vW,cameraPosition);
+    float crest=wSmp(q,5.1,vec2(.014,.031),1.04).z;
+    shine*=smoothstep(80.,240.,reach)*(1.-smoothstep(775.,1820.,reach))*(.045+.36*smoothstep(.46,.68,crest));
     vec3 ink=mix(vec3(.001,.008,.051),vec3(.003,.022,.118),wave);
     ink+=mix(vec3(.34,.734,1.7),vec3(2.,.797,.188),step(.88,lamp))*shine;
     ink=mix(outgoingLight,ink+outgoingLight*.32,(1.-wLand)*(1.-wFoam)*.81);

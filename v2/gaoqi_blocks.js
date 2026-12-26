@@ -1,18 +1,18 @@
 // 厦门岛北部。真实楼基及高度见 tools/v2/gaoqi_blocks.py。
 // 主墙复用全城窗图集、楼顶、夜灯与沙盘着色。工业房、近景构件及植被在靠近后按块合并。
-import {kitchen} from './retail_food.js?v=994';
-import {northCourts} from './north_courts.js?v=994';
-import {northPaths} from './gaoqi_paths.js?v=994';
-import {yardKit} from './gaoqi_yards.js?v=994';
-import {streetKit} from './gaoqi_blocks_street.js?v=994';
+import {kitchen} from './retail_food.js?v=1012';
+import {northCourts} from './north_courts.js?v=1012';
+import {northPaths} from './gaoqi_paths.js?v=1012';
+import {yardKit} from './gaoqi_yards.js?v=1012';
+import {streetKit} from './gaoqi_blocks_street.js?v=1012';
 const size=672, tau=Math.PI*2;
 const seed=(x,z)=>{const a=Math.sin(x*97.12+z*8.93)*41278.37;return a-Math.floor(a);};
 
 export async function makeGaoqiBlocks(ctx){
-  const res=await fetch('data/gaoqi_blocks.json?v=994');
+  const res=await fetch('data/gaoqi_blocks.json?v=1012');
   if(!res.ok)throw new Error('岛北楼基读取失败 '+res.status);
   const {b,t:source,cranes,cargo,street:props=[]}=await res.json();
-  const [plots]=await Promise.all([fetch('data/gaoqi_paths.json?v=994').then(r=>r.ok?r.json():null).catch(()=>null),ctx.streetData]);
+  const [plots]=await Promise.all([fetch('data/gaoqi_paths.json?v=1012').then(r=>r.ok?r.json():null).catch(()=>null),ctx.streetData]);
   const {t,street,counts}=northCourts(ctx.gaoqiRoads.roads,plots?.entries||[],source,props);
   ctx.northClearance=counts;
   const T=ctx.THREE,scene=ctx.scene;

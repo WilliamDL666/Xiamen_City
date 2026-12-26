@@ -43,7 +43,12 @@ export function badminton(mode, rand = Math.random) {
     message: '',
     rally: 0,
     longest: 0,
-    smashes: 0,
+    smashes: 0,flash:0,
+    get cue(){
+      if(!flight||flight.a.team===0||ready>0)return '';
+      if(!reachable(selected))return '移动到黄圈';
+      return flight.y>=1.48&&selected.stamina>.12?'高点跳杀 K':'低位接球 J / L';
+    },
     returns: 0,
     feeds: 0,
     step,
@@ -143,6 +148,8 @@ export function badminton(mode, rand = Math.random) {
       tz =
         -side * clamp((drop ? 1.1 : smash ? 3.2 : flat ? 4.3 : 5.8) - z * 0.56 + (rand() - 0.5) * wobble, 0.7, 7.1);
     }
+    const timed=!ai&&smash&&from.y>1.91&&hypot(from.x-a.x,from.z-a.z)<1.04;
+    if(timed)m.flash++;
     const length = hypot(tx - from.x, tz - from.z);
     const amp = feed ? 2.85 : serve ? 1.68 : smash ? 0.33 : drop ? 1.04 : flat ? 0.65 : 2.91;
     const duration = feed
@@ -150,7 +157,7 @@ export function badminton(mode, rand = Math.random) {
       : serve
         ? 1.32
         : smash
-          ? 0.39 + length * 0.034
+          ? (0.39 + length * 0.034)*(timed?.84:1)
           : flat
             ? 0.48 + length * 0.046
             : drop
@@ -168,7 +175,7 @@ export function badminton(mode, rand = Math.random) {
       tz,
       a,
       type,
-      duration,
+      duration,timed,
       lift,
       t: 0,
       serve: serve && !feed,
@@ -189,7 +196,7 @@ export function badminton(mode, rand = Math.random) {
       if (!a.team) {
         m.returns++;
         if (smash) m.smashes++;
-        say(label[type] + ' · ' + m.rally + ' 拍', 0.62);
+        say((timed?'抢点重杀':label[type]) + ' · ' + m.rally + ' 拍', 0.62);
       }
     }
     pending = null;

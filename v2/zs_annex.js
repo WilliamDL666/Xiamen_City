@@ -1,5 +1,44 @@
 // 湖滨南路总院附楼，游戏分区适配 30×22 米。展览年份据医院简介及院史。
 // https://www.xmuzsh.cn/yygk/zsjj.htm   https://www.xmuzsh.cn/yygk/yyls/yyls.htm
+import {chair as diningChair,nearestSeat,seatAt} from './meal_seats.js?v=1012';
+import {dishTargets,pointToOrder} from './sample_aim.js?v=1012';
+
+// 桌面、座垫位置取自下方餐桌模型，保留两位原有食客及他们的餐盘。
+export const serviceLunch=[['香菇鸡肉饭',12,22],['青菜瘦肉粥',8,16],['海鲜面线',10,18]];
+export function lunchSeats(x,z){
+ const seats=[];
+ for(const u of [-1,1])for(const side of [-1,1]){
+   if(z<1&&u<0&&side>0)continue;
+   seats.push(diningChair(x+u*.58,z+side*.94,side===1?Math.PI:0,.506,.827,.692,side*u))
+ }
+ return seats
+}
+function lunchRoom(ctx,I,points,seats){
+ const {X,Y,Z}=I.s;
+ const options=serviceLunch.map(([n,p,st])=>({n,p,st,id:n,kind:'food',key:'zsMeal',cd:90}));
+ const world=(x,z)=>[x+X,z+Z];
+ const menu=(seat,aim)=>ctx.tablePlay.menu('中山食坊',options,{seat:seatAt(seat,world,Y),aim});
+ const samples=[];
+ for(const i of [0,1,2]){
+   const x=9.42+(i-1)*2.78;
+   for(const dx of [-.8,0,.8])samples.push([x+dx,2.04,-6.27,i,.56]);
+   samples.push([x,1.684,-5.557,i,.369])
+ }
+ for(let j=0;j<10;j++)samples.push([5.42+j*.89,1.201,-6.15,j<3?0:j<7?1:2,.585]);
+ const target=dishTargets(X,Y,Z,0,samples);
+ for(const i of [0,1,2]){
+   const x=9.42+(i-1)*2.78;
+   const take=()=>{
+     const seat=nearestSeat(seats,ctx.__P.x-X,ctx.__P.z-Z);
+     const pick=take.aim();
+     menu(seat,pick<0?i:pick)
+   };
+   pointToOrder(ctx,take,options,target);
+   points.push({id:'food',x,z:-4.47,r:2.22,label:options[i].n+' · 选餐入座',take})
+ }
+ for(const seat of seats)I.act(seat.x,seat.z,'中山食坊 · 坐下点餐',()=>menu(seat,-1),1.415)
+}
+
 export function buildAnnex(ctx,I,room){
   const history=room==='history',P=Math.PI,H=history?4.7:4.26,points=[];
   const {box:b,tube:t,turn,oval:o,beam,panel,sign,stop,plant,person}=I;
@@ -183,7 +222,7 @@ export function buildAnnex(ctx,I,room){
     canteen();
   }
   function canteen(){
-    const u=9.42;
+    const u=9.42,seats=[];
     b(u,.045,-9.77,9.18,2.17,.96,steel);b(u,1.13,-9.12,9,.142,.52,white);
     for(let j=0;j<9;j++){
       b(5.47+j,.17,-9.16,.912,.831,.24,milk);
@@ -193,10 +232,11 @@ export function buildAnnex(ctx,I,room){
     b(u,3.22,-7.18,10,1.02,2.49,walnut);
     b(u,3.17,-5.955,10,.089,.162,gold);
     sign(u,3.279,-5.887,8.6,.914,'中山食坊  ·  便民餐厅',walnut,milk,0,'CAFETERIA');
-    for(const [i,item]of ['家常套餐','清粥小菜','汤面馄饨'].entries()){
+    for(const [i,[item,price]] of serviceLunch.entries()){
       const x=u+(i-1)*2.78;
       b(x,2.021,-6.37,2.64,.83,.142,deep);
       sign(x,2.046,-6.285,2.56,.79,item,deep,ivory,0,['SET MEAL','CONGEE','NOODLES'][i]);
+      sign(x,1.674,-5.575,1.13,.217,item+'   ¥'+price,trim,milk);
       t(x,2.85,-6.37,.043,.42,steel,8);
     }
     b(u,.026,-6.18,9.37,.96,1.131,oak);b(u,.965,-6.18,9.59,.096,1.28,milk);
@@ -228,10 +268,12 @@ export function buildAnnex(ctx,I,room){
       }
     }
     stop(u,-6.2,9.55,1.29,1.73);stop(u,-9.74,9.2,1.5,2.1);
-    visitor(8.01,-7.47,1);visitor(11.82,-7.37,7);point('food',9.36,-4.45,'便民餐厅 · 就餐',2.4);
+    visitor(8.01,-7.47,1);visitor(11.82,-7.37,7);
     for(const x of [6.89,11.37])for(const z of [.31,4.53,8.22]){
+      seats.push(...lunchSeats(x,z));
       cafeTable(x,z);if(z<1)visitor(x-.58,z+.94,x<9?3:11,P,true);
     }
+    lunchRoom(ctx,I,points,seats);
     board(u,-1.73,3.7,'↑   取餐窗口','MEAL COUNTER',walnut);
   }
   function cafeTable(x,z){
@@ -243,8 +285,8 @@ export function buildAnnex(ctx,I,room){
       for(const i of [-1,1])chair(x+a*.58,z+i*.94,i===1?P:0,history?pine:'#427d83');
     }
     b(x,.828,z,.204,.133,.153,ivory);b(x,.961,z,.15,.05,.019,milk);
-    if(!history){
-      I.bowl(x-.57,.832,z+.14,.193,trim);t(x+.59,.83,z-.24,.084,.18,trim,10);t(x+.59,1.012,z-.24,.09,.013,ivory,10);
+    if(!history&&z<1){
+      I.bowl(x-.57,.832,z+.14,.193,trim);t(x-.935,.83,z+.18,.084,.18,trim,10);t(x-.935,1.012,z+.18,.09,.013,ivory,10);
       for(const i of [-1,1])b(x-.25+i*.027,.844,z+.14,.012,.014,.37,walnut);
     }
   }

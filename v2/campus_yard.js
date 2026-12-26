@@ -66,19 +66,7 @@ export function campusDetails(q,name){
     q.act(x,z+.41,'芙蓉湖  ·  观鸟角',()=>q.menu('湖边观察','沿湖岸散步，靠近天鹅时可以投喂。把今天的观察记在手账里。',[
       ['盖黑天鹅印章',()=>{q.save('swanDiary');q.ctx.toast('观察手账','芙蓉湖 · 黑天鹅');}]]),3.35);
   }
-  if(name==='上弦场'){
-    for(const a of [221,233,246,261,278,297,318]){
-      const x=a-X,z=728+(a-260)*.074-Z,H=y(x,z);
-      for(let i=-3;i<=3;i++){
-        b(x+i*1.2,H,z,1.16,.37,.93,'#c76b4a');
-        b(x+i*1.2,H+.37,z-.3,1.12,.39,.19,i%2?red:chalk);
-        if(i%3===0)q.person(x+i*1.2,z,(i+Math.floor(a))%16,0,true,H);
-      }
-      b(x,H+3.28,z,8.72,.22,3.09,ink);b(x,H+3.49,z,8.83,.09,3.16,'#bd4d36');
-      for(const d of [-1,1])t(x+3.88*d,H-.23,z,.096,3.61,ink,7);
-      stop(x,z,8.18,1);
-    }
-  }
+  // 上弦场使用场馆自身的弧形看台。重复布置的直排坐席会落进北侧跑道和禁区。
 }
 export function schoolYard(q){
   const {box:b,oval:o,sign,stop,tube:t,bench,person}=q;

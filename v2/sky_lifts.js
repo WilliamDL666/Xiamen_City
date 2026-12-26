@@ -1,6 +1,7 @@
 // 两栋楼共用轿厢与镜头。轿厢沿临海外墙上升，窗外就是主场景，不复制城市或创建第二个渲染器。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
+import {liftCabin,deckStudio} from './finish_lift.js?v=1012';
 function build(ctx, name) {
   const T = ctx.THREE, root = new T.Group(), batches = new Map();
   root.name = name;
@@ -70,7 +71,9 @@ function cabin(ctx, motor) {
       for (let i = -6; i <= 6; i++) box(s*2.35, .012, i*.78, .93, .02, .036, '#50616a');
     }
   }
-  return finish();
+  const cab=finish();
+  liftCabin(cab,motor,w,h,d);
+  return cab;
 }
 
 export function skyLifts(ctx) {
@@ -138,6 +141,7 @@ export function skyLifts(ctx) {
         pendingFocus = true; S.x = x; S.y = y; S.z = z;
       }
       indicator.textContent = (to.y > from.y ? '▲ ' : '▼ ') + Math.round(from.f + (to.f - from.f)*s) + 'F';
+      cage.userData.setLevel?.(indicator.textContent);
       if (motor) {
         motor.position.set(x, y + .02, z);
         motor.rotation.set(0, theta + Math.PI, 0);
@@ -216,6 +220,7 @@ function collectionRoom(ctx, floor) {
   const map = new T.CanvasTexture(art); map.colorSpace = T.SRGBColorSpace;
   const panel = new T.Mesh(new T.PlaneGeometry(19.14,3.18),new T.MeshBasicMaterial({map,toneMapped:false}));
   panel.position.set(0,1.96,7.4); panel.rotation.y = Math.PI; room.add(panel);
+  deckStudio(room);
   return room;
 }
 
@@ -251,7 +256,7 @@ export function makeSkyGarage(ctx, {L2W, W2L, theta, stand, at, home, lobby, ent
   ctx.blockers.push((x,z,y) => {
     if (!zone(x,z,y)) return false;
     const [a,b] = W2L(x,z);
-    return Math.abs(a)>9.77 || Math.abs(b)>7.15 || shown.some((o,i) => o && Math.hypot(a-[0,-6.7,6.7][i], b-1.45) < 2.77);
+    return Math.abs(a)>9.77 || Math.abs(b)>7.15 || (b< -6.704 && Math.abs(a)>3.29) || shown.some((o,i) => o && Math.hypot(a-[0,-6.7,6.7][i], b-1.45) < 2.77);
   });
 
   const ids = () => ctx.garage.CAT.filter(c => ctx.garage.G.owned.includes(c.id) && !c.bike && !c.moto && !c.st?.moto).map(c => c.id);

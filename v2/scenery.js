@@ -21,10 +21,11 @@
 //   · 去掉画布 CSS 滤镜（原来 saturate 1.3 + contrast：颜色发荧光、塑料感，还把截图、拍照一起染色）。
 //   · 天空不走色调映射：天空着色器里自己补一点饱和度，免得去掉 CSS 后天发灰。草地颜色往自然的黄绿拉一点（city.js，?oldlook 不变）。
 export const XM_SAT = 1.38, XM_CON = .36;   // 第 4 项一起微调：v730 偏灰偏暗 → 饱和、对比各加一点（白天曝光另 ×1.1）
-import {solarCycle} from './sky_cycle.js?v=994';
-import {setupPaint} from './anime.js?v=994';
-import {stormSky,wetHeader,wetReflection} from './wet_street.js?v=994';
-import {makeWeather} from './weather.js?v=994';
+import {coastalHead,coastalBody,coastalLight,luminescence} from './tide_coast.js?v=1012';
+import {solarCycle} from './sky_cycle.js?v=1012';
+import {setupPaint} from './anime.js?v=1012';
+import {stormSky,wetHeader,wetReflection} from './wet_street.js?v=1012';
+import {makeWeather} from './weather.js?v=1012';
 export function lookChunks(THREE, renderer) {
   if (/[?&]oldlook/.test(location.search)) return;
   {const C = THREE.ShaderChunk, a = 'vec3 AgXToneMapping( vec3 color ) {';
@@ -46,7 +47,7 @@ export function makeScenery(ctx) {
   if (/[?&]oldlook/.test(location.search)) return null;
   const {THREE, U, onTod} = ctx, L = ctx.look;
   if (!L || !L.toySky) return null;
-  const SG = {uSunD: {value: L.sunDir}, uGlint: {value: 0}, uGlintC: {value: new THREE.Color('#ffb27a')}, uWSat: {value: 1}, uSRef: {value: 1}, uWGrey: {value: 0}, uWAmp: {value: 1}, uWFire: {value: 0}};   // 海面夕阳反光带的参数（第 4 项）
+  const SG = {...luminescence(ctx),uSunD: {value: L.sunDir}, uGlint: {value: 0}, uGlintC: {value: new THREE.Color('#ffb27a')}, uWSat: {value: 1}, uSRef: {value: 1}, uWGrey: {value: 0}, uWAmp: {value: 1}, uWFire: {value: 0}};   // 海面夕阳反光带的参数（第 4 项）
 
   // ---- 云贴图：可平铺的值噪声分形。R = 成团的云，G = 横向拉长的卷云，B = 另一份团云（做细节和明暗）----
   function cloudTex(N = 256) {
@@ -89,7 +90,7 @@ void main(){
  c=skyNight(d,c);
  c=mix(c,c*vec3(1.2,.62,.5)+vec3(.16,.03,0.)*(1.-hp),uFire*.6);                               /* 火烧云：整片天往暖红偏，低处更暖 */
  if(h>0.){vec2 p=d.xz/(h+.1);float f=smoothstep(0.,.2,h);
-  float a=texture2D(tCl,p*.2+uT*vec2(.0011,.0005)).r,a2=texture2D(tCl,p*.66+uT*vec2(.0019,.0008)).b;   /* 中层团云：大形 + 细节，两张一起飘 */
+  float a=texture2D(tCl,p*.2+uT*vec2(.0023,.00083)).r,a2=texture2D(tCl,p*.66+uT*vec2(.0042,.00167)).b;   /* 中层团云：大形 + 细节，两张一起飘 */
   float cv=max(uCover,uFire*.64),ca=smoothstep(mix(.53,.12,cv),mix(.78,.5,cv),a*.78+a2*.32)*f*max(uCloud,uFire);   /* 天气：云量越大，门槛越低、云越满 */
   float lit=clamp(.5+(a2-.45)*.9+pow(sd,3.)*.5,0.,1.25);                                     /* 假明暗：细节噪声当厚薄，向着太阳那边亮 */
   lit=mix(lit,.45+(a2-.45)*.6,uCover*.8);vec3 cc=mix(mix(c,uCloudC,.55)*.8,uCloudC,lit);
@@ -243,7 +244,7 @@ void main(){
 if(uWet>.001){float cov=0.;if(uRoofOn>.5){vec2 ru=vec2((${P}.x-uRoofC.x)/uRoofS+.5,(uRoofC.y-${P}.z)/uRoofS+.5);if(ru.x>0.&&ru.x<1.&&ru.y>0.&&ru.y<1.&&texture2D(uRoof,ru).r>${P}.y+1.)cov=1.;}   /* 头顶有遮挡：少湿、不积水 */
  float wup=${UP},wk=uWet*(1.-${SAND})*(1.-.6*cov)*wup,pd=smoothstep(.5,.66,${N2}(${P}.xz/6.))*smoothstep(.45,1.,uWet)*(1.-${SAND})*(1.-cov)*wup;   /* 天气：雨天地面压暗、变滑反光，低洼处一摊摊积水 */
  ${classicRain?'':`
-  float low=${N2}(${P}.xz/3.9)*.72+${N2}(${P}.xz*1.18)*.28;
+  float low=rainField(${P}.xz/3.9)*.72+rainField(${P}.xz*1.18)*.28;
   pd=smoothstep(.505,.658,low)*smoothstep(.23,.85,uWet)*(1.-${SAND})*(1.-cov)*wup*wetStone;
   wetLens=uWet*wetStone*(1.-cov)*(1.-${SAND})*wup;
   wetPool=pd;
@@ -264,7 +265,7 @@ if(wRip>.001){float rf=wRip*(1.-smoothstep(10.,32.,length(${P}-cameraPosition)))
     m.onBeforeCompile = (s, r) => {ob && ob(s, r); Object.assign(s.uniforms, wetU());
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + WET_HEAD)
         .replace('gGlow=c*uNight', 'wetStone=clamp(1.-gr-sa-sp-hill,0.,1.);wetLight=LM(vW);gGlow=c*uNight')
-        .replace('#include <opaque_fragment>', wetReflection('vW')+'\n#include <opaque_fragment>')
+        .replace('#include <opaque_fragment>', wetReflection('vW')+'\n#include <opaque_fragment>\nif(wetLens>.045)gl_FragColor.a=.964-.17*wetLens-.397*wetPool;')
         .replace('roughnessFactor=gRough;', 'roughnessFactor=gRough;' + wetRough('vW', 'n2', 'uSand', '1.'))
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + wetNormal('vW'))
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + WET_EMIT);};
@@ -283,7 +284,7 @@ if(wRip>.001){float rf=wRip*(1.-smoothstep(10.,32.,length(${P}-cameraPosition)))
       Object.assign(s.uniforms, wetU());
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWW;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWW=(modelMatrix*vec4(transformed,1.)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWW;' + WET_HEAD + 'float wn2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(dot(i,vec2(127.1,311.7)))*43758.5),b=fract(sin(dot(i+vec2(1,0),vec2(127.1,311.7)))*43758.5),c=fract(sin(dot(i+vec2(0,1),vec2(127.1,311.7)))*43758.5),d=fract(sin(dot(i+vec2(1,1),vec2(127.1,311.7)))*43758.5);return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}')
-        .replace('#include <opaque_fragment>', wetReflection('vWW')+'\n#include <opaque_fragment>')
+        .replace('#include <opaque_fragment>', wetReflection('vWW')+'\n#include <opaque_fragment>\nif(wetLens>.045)gl_FragColor.a=.964-.17*wetLens-.397*wetPool;')
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + wetRough('vWW', 'wn2', '0.', 'smoothstep(.6,.85,(vec4(normalize(vNormal),0.)*viewMatrix).y)'))
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + wetNormal('vWW'))
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + WET_EMIT);};
@@ -305,6 +306,7 @@ if(wRip>.001){float rf=wRip*(1.-smoothstep(10.,32.,length(${P}-cameraPosition)))
     const ob = L.seaMat.onBeforeCompile;
     Object.assign(SG, {uSkyH: uni.hor, uSkyM: uni.mid});
     L.seaMat.onBeforeCompile = (s, r) => {ob(s, r); Object.assign(s.uniforms, SG);
+      s.fragmentShader=coastalHead+s.fragmentShader.replace('#include <opaque_fragment>','#include <opaque_fragment>\nif(uLake<.5 && wLand<.45 && wFoam<.69)gl_FragColor.a=.164;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSunD,uGlintC,uSkyH,uSkyM;uniform float uGlint,uWSat,uSRef,uWGrey,uWAmp,uWFire;\nfloat wHs(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5);}float wVN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(wHs(i),wHs(i+vec2(1,0)),f.x),mix(wHs(i+vec2(0,1)),wHs(i+vec2(1,1)),f.x),f.y);}');
       const R = (a, b) => {if (s.fragmentShader.includes(a)) s.fragmentShader = s.fragmentShader.replace(a, b); else console.warn('scenery: sea patch miss', a.slice(0, 40));};
       R('float wFoam,wFd;', 'float wFoam,wFd,wLand;');
@@ -341,6 +343,7 @@ if(wRip>.001){float rf=wRip*(1.-smoothstep(10.,32.,length(${P}-cameraPosition)))
     wFoam=mix(wFoam,froth,sandCove);
     wLand*=1.-sandCove;
   }
+  ${coastalBody}
  }
  wFoam*=1.-smoothstep(-1.3,-1.,gh)*(1.-uLake);   /* 岸线图把高于 -1 米的都算陆地（离岸 0 米 → 满浪花）：会展中心旁 -0.8 米的浅湖原来整片画成白浪；这些地方不起浪 */
  diffuseColor.rgb=mix(mix(diffuseColor.rgb,wc,(1.-uLake)),vec3(.95,.97,.98),wFoam*(1.-uLake));
@@ -354,6 +357,7 @@ if(uGlint>.01){vec3 rv=reflect(-normalize(vViewPosition),normalize(normal)),sv=n
 if(uLake<.5){vec3 vv=normalize(vViewPosition),nn=normalize(normal);float fr=pow(1.-clamp(dot(nn,vv),0.,1.),5.);   /* 第 5 项：海面映天色——越平视越多（菲涅尔），被波纹打碎 */
  vec3 rw=(vec4(reflect(-vv,nn),0.)*viewMatrix).xyz;vec3 sk=mix(uSkyH,uSkyM,smoothstep(0.,.35,rw.y));sk=mix(sk,vec3(dot(sk,vec3(.2126,.7152,.0722)))*.85,uWGrey);
  sk=mix(sk,vec3(1.1,.32,.14),uWFire*.85);   /* 火烧云：海面倒映橙红的天 */
+ ${coastalLight}
  totalEmissiveRadiance+=sk*fr*(.55+.9*uWFire)*uSRef*(1.-wLand)*(1.-wFoam);}`);
     };
     L.seaMat.needsUpdate = true;
@@ -366,8 +370,8 @@ if(uLake<.5){vec3 vv=normalize(vViewPosition),nn=normalize(normal);float fr=pow(
   };
   ctx.scenery = {uni, apply, LOOK, setWeather, setFlash, setFire, roofU: RF, fire: () => FIRE, isSand: () => !!B.sand};
   try {makeWeather(ctx, ctx.scenery);} catch (e) {console.warn('weather', e);}
-  setTimeout(() => import('./scenery_life.js?v=994').then(m => m.makeSceneryLife(ctx)).catch(e => console.warn('景色第 6 项', e)), 8000);   // 帆船、渔船补点、筼筜湖白鹭、树随风摇
-  import('./mall_finish.js?v=994').then(m => {ctx.mallFinish = m.makeMallFinish(ctx);}).catch(e => console.warn('商场质感', e));   // 地编 12-12：SM、万象城室内质感（环境反射、抛光地面筒灯倒影、玻璃反光、金属），?oldfinish 关
+  setTimeout(() => import('./scenery_life.js?v=1012').then(m => m.makeSceneryLife(ctx)).catch(e => console.warn('景色第 6 项', e)), 8000);   // 帆船、渔船补点、筼筜湖白鹭、树随风摇
+  import('./mall_finish.js?v=1012').then(m => {ctx.mallFinish = m.makeMallFinish(ctx);}).catch(e => console.warn('商场质感', e));   // 地编 12-12：SM、万象城室内质感（环境反射、抛光地面筒灯倒影、玻璃反光、金属），?oldfinish 关
   solarCycle(ctx,uni,SG,LOOK,()=>W);
   return ctx.scenery;
 }

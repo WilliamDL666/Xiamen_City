@@ -1,0 +1,75 @@
+/* 屏幕边缘留出地图与操作空间，面板使用旧船票的纸白和海军蓝。 */
+.xmSummer body{--sumi:#263d5d;--sea:#137883;--stamp:#c14a37;--paper:#fffdf2;--s-edge:#24446036}
+.xmSummer body.xnight,.xmSummer body.night{--sumi:#fffbe6;--sea:#99f3ea;--stamp:#ffbd8b;--paper:#182f4d;--s-edge:#cef7ff40}
+.xmSummer body #bar.panel:not(.compact){background:var(--paper)!important;border:1px solid var(--s-edge)!important;border-radius:22px 13px 21px 14px!important;box-shadow:0 4px 0 #19496653,0 8px 27px #09244132!important;backdrop-filter:none!important;padding:6px 10px!important;color:var(--sumi)}
+.xmSummer body:not(.xdrive) #bar .grp{gap:2px}
+.xmSummer body:not(.xdrive) #bar button[data-print],#bar button[data-summer]{color:var(--sumi,#233d55)!important;min-width:0!important;width:clamp(43px,4.36vw,61px)!important;box-shadow:none!important;flex:none;position:relative;align-items:center;justify-content:center;font-size:12px!important;font-weight:750;letter-spacing:.02em;background:transparent!important;border:0!important;border-radius:13px!important;text-shadow:none!important;line-height:1.22!important;padding:2px 0!important;gap:0!important}
+.xmSummer body:not(.xdrive) #bar button[data-print] img{display:none!important}
+.xmSummer body:not(.xdrive) #bar button[data-print]::before,#bar button[data-summer]::before{display:block!important;position:relative!important;content:""!important;inset:auto!important;width:30px!important;height:29px!important;background:var(--summer-icon) no-repeat center/contain!important;filter:none;opacity:1!important;transition:transform .2s ease}
+.xmSummer body #bar button[data-print] kbd{font-weight:650!important;opacity:.75!important;font-size:10px!important;color:inherit!important;text-shadow:none!important}
+.xmSummer body #bar button[data-print]:is(:hover,:focus-visible){background:#ffdd934d!important;color:var(--stamp)!important}
+.xmSummer body #bar button[data-print]:is(:hover,:focus-visible):before{transform:translateY(-2px) rotate(-6deg)}
+.xmSummer body:not(.xdrive) #bar button[data-print].on{background:#d5f2ec!important;color:#17555c!important;box-shadow:inset 0 -3px #27808e6b!important}
+.xmSummer body:not(.xdrive) #bar button[data-summer=pet],.xmSummer body:not(.xdrive) #bar button[data-summer=car]{background:#fff0d0!important;color:#974232!important}
+.xmSummer body #bar .sep{background:none!important;border-left:1.5px dashed var(--s-edge);height:40px!important;margin:0 3px!important;width:1px!important}
+.xmSummer body #where.panel,.xmSummer body #hudR #hudw .panel,.xmSummer body #hudR :is(#gst,#qtrack).panel,.xmSummer body #mini,.xmSummer body #bar+.panel,.xmSummer body .panel.xprompt,.xmSummer body #qarrow{
+ background-color:var(--paper)!important;background-image:none!important;color:var(--sumi)!important;border:1.5px solid var(--s-edge)!important;box-shadow:0 3px 0 #234b6d38,0 5px 18px #142b5024!important;backdrop-filter:none!important}
+.xmSummer body #where.panel{border-radius:4px 17px 17px 4px!important;border-left:6px solid var(--stamp)!important;font-weight:800;letter-spacing:.06em}
+.xmSummer body #hudR #qtrack.panel{border-radius:6px 16px 8px 14px!important;border-top:4px solid var(--sea)!important}
+.xmSummer body #mini{border:4px solid var(--paper)!important;outline:1px solid var(--s-edge);border-radius:16px 7px 16px 9px!important}
+.xmSummer body #hudR #hudw .panel.w{border-radius:8px 17px 8px 16px!important}
+.xmSummer body #hudR #hudw .panel.w span,.xmSummer body #hudR #qtrack.panel>div{color:var(--sumi)}
+.xmSummer body #hudR #hudw .panel.w .m{color:var(--stamp)!important}
+.xmSummer body #hudR #hudw .panel.w .t b{color:var(--sumi)!important}
+.xmSummer body #hudR #gst.panel i{background:linear-gradient(90deg,#43bda4,#8cdbb0)!important}
+.xmSummer body #bar button[data-print]:focus-visible{outline:2px solid var(--sea)}
+@media(max-width:1180px){.xmSummer body:not(.xdrive) #bar{max-width:96vw;overflow-x:auto!important;scrollbar-width:thin}.xmSummer body:not(.xdrive) #bar button[data-print]{width:clamp(37px,4.33vw,49px)!important;font-size:11px!important}.xmSummer body:not(.xdrive) #bar button[data-print]::before{height:24px!important}.xmSummer body:not(.xdrive) #bar .grp{flex:none!important}}
+@media(max-width:680px){.xmSummer body:not(.xdrive) #bar button[data-print]{width:45px!important}}
+@media(prefers-reduced-motion:reduce){.xmSummer #bar *{transition:none!important}}
+
+/* 海边夜行保留琥珀色功能键，海蓝底降低暗场亮度反差。 */
+.xmSummer.islandMoon body{--sumi:#fffbe6;--sea:#a4e8df;--stamp:#ffbd8b;--paper:#18334e;--s-edge:#c2ecff72}
+.xmSummer.islandMoon body #bar button[data-print]:not(.on):not([data-summer=car]):not([data-summer=pet]):before{filter:brightness(0) invert(91%) sepia(12%) saturate(670%) hue-rotate(159deg)!important}
+.xmSummer.islandMoon body #hudR #qtrack.panel :is(b,div,span,small),.xmSummer.islandMoon body #where.panel,.xmSummer.islandMoon body #qarrow,.xmSummer.islandMoon body #hudR #hudw .panel.w :is(span,b){color:var(--sumi)!important}
+.xmSummer #bar button[data-print] .icon,.xmSummer #bar button[data-print] .ico{display:none!important}
+.xmSummer body #bar button[data-print] kbd{display:block;line-height:1.2;min-height:11px;padding:0!important;margin:1px 0 0!important}
+.xmSummer body #bar button[data-summer]:not([data-summer=look]){padding-bottom:10px!important}
+html:not(.xmSummer) #bar button[data-summer]{background-color:#fff8e9!important;color:#233d55!important}
+
+/* 旅行手账的纸张与印章配色也用于图鉴、手机、地点卡和通用弹窗。 */
+:root.xmSummer{
+ --ui-r:16px;--ui-r-s:10px;
+ --ui-shadow:0 3px 0 color-mix(in srgb,var(--ui-shc) 22%,transparent),0 10px 26px color-mix(in srgb,var(--ui-shc) 15%,transparent);
+ --ui-shadow-s:0 2px 0 color-mix(in srgb,var(--ui-shc) 18%,transparent),0 5px 14px color-mix(in srgb,var(--ui-shc) 12%,transparent)
+}
+:root.xmSummer:not([data-tod=night]):not([data-tod=dusk]){
+ --ui-cream:#fffdf2;--ui-cream2:#f9f5e5;--ui-paper:#fffdf2;--ui-paper2:#f9f5e5;--ui-chip:#f0f0df;
+ --ui-rim:#d3dfd5;--ui-rim2:#a7c4c2;--ui-ink:#203a55;--ui-dim:#53697a;--ui-shc:#173952;
+ --ui-orange:#e76146;--ui-orange2:#f5805f;--ui-orange-d:#b74134;--ui-orange-t:#bc4130;
+ --ui-mint:#138577;--ui-mint2:#30aa9a;--ui-mint-d:#0b655d;--ui-sel:#ffefc8;--ui-sel-b:#ebb359;--ui-hover:#e2f3e9;
+ --ui-track:#dfe4d6;--ui-stamp:#cc463c;--ui-key:#fdfbf1;--ui-key-b:#bfd4d2;--ui-key-s:#9bbab9
+}
+:root.xmSummer[data-tod=dusk]{--ui-cream:#fff1de;--ui-paper:#fff4e5;--ui-ink:#483755;--ui-rim:#e9c1ae;--ui-mint:#257d80;--ui-orange:#de5443}
+:root.xmSummer[data-tod=dusk] body{--paper:#fff1de;--stamp:#bd4938;--sea:#1e7375}
+:root.xmSummer[data-tod=night]{--ui-cream:#19354ef2;--ui-cream2:#102a44;--ui-chip:#2c485d;--ui-paper:#18344b;--ui-paper2:#1d3954;--ui-dim:#c5d8db;--ui-rim:#426576;--ui-mint:#198780;--ui-orange:#d35f47;--ui-key:#2e455d}
+
+/* 外观配色可切换，两个主题均沿用手机图标。 */
+html body #bar button[data-summer=car]{--wave-img:url("../assets/ui/wave7/g0.jpg?v=1008")}
+html body #bar button[data-summer=pet]{--wave-img:url("../assets/ui/wave7/g1.jpg?v=1008")}
+html body #bar button[data-summer=look]{--wave-img:url("../assets/ui/wave7/g2.jpg?v=1008")}
+html body #bar button[data-moves]{--wave-img:url("../assets/ui/wave7/g3.jpg?v=1008")}
+html body #bar button[data-view]{--wave-img:url("../assets/ui/wave7/g4.jpg?v=1008")}
+html body #bar button[data-view][title*="现在是第三人称"]{--wave-img:url("../assets/ui/wave7/g5.jpg?v=1008")}
+html body #bar :is([data-moves],[data-view]) svg{display:none!important}
+html body #bar button:is([data-moves],[data-view],[data-summer])::before{
+ content:""!important;display:block!important;position:relative!important;inset:auto!important;
+ width:clamp(26px,2.21vw,36px)!important;height:clamp(26px,2.21vw,36px)!important;
+ border-radius:24%;background:var(--wave-img) 50% 50%/cover!important;
+ box-shadow:0 2px 3px #56390833,inset 0 1px 1px #fff8;flex:none
+}
+html.xmSummer body:not(.xdrive) #bar button[data-print]:has(>img.isle-icon)::before{display:none!important}
+html.xmSummer body:not(.xdrive) #bar button[data-print]>img.isle-icon{display:block!important}
+html.xmSummer body:not(.xdrive) #bar button[data-print]:is([data-moves],[data-view],[data-summer])::before{
+ background:var(--wave-img) center/cover!important;filter:none!important
+}
+html:not(.xmSummer) #bar button[data-summer]:not([data-summer=look]){padding-bottom:12px!important}

@@ -1,7 +1,7 @@
 // 主城分块里同一座球场常被截成两块。拼好原始 OSM 边界后再按场地朝向放线，避免接缝。
 // 颜色、白线、草皮合并为一张小图集。四角的地形差太大时沿用本身草地。
-import {fitout} from './arcade_kit.js?v=994';
-import {stadium,basketballArea} from './yanwu_plan.js?v=994';
+import {fitout} from './arcade_kit.js?v=1012';
+import {stadium,basketballArea} from './yanwu_plan.js?v=1012';
 const kinds=['soccer','basketball','tennis','badminton','volleyball'];
 function sportsAtlas(T){
   const cv=document.createElement('canvas');
@@ -49,12 +49,27 @@ function sportsAtlas(T){
   return tex;
 }
 
-export async function fieldLines(ctx){
-  if(/oldfields/.test(location.search))return;
-  const {fields}=await fetch('data/field_lines.json?v=994').then(r=>r.json());
+import {resolveFields,protectCourts} from './court_places.js?v=1012';
+import {railMeeting} from './bay_meeting.js?v=1012';
+import {installFields} from './court_build.js?v=1012';
+export async function prepareFields(){
+  if(/oldfields/.test(location.search))return null;
+  const {fields}=await fetch('data/field_lines.json?v=1012').then(r=>r.json());
+  const rows=resolveFields(fields);
+  return {fields,rows,protect:ctx=>protectCourts(ctx,rows)};
+}
+export async function fieldLines(ctx,data){
+  if(!data)return;
+  const {fields,rows}=data;
+  installFields(ctx,rows);
+  railMeeting(ctx);
+  const dedicated=new Set(rows.map(a=>a.cx+'|'+a.cz));
+
   const T=ctx.THREE,mat=new T.MeshLambertMaterial({map:sportsAtlas(T),side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-3});
   const batches=new Map(),views=[];
   for(const [type,x,z,A,l,w]of fields){
+    if(!/oldxc/.test(location.search)&&type==='soccer'&&Math.hypot(x-276.4,z-756.7)<18)continue; // 上弦场的球门、草皮、分区线属于 xianchang.js
+    if(dedicated.has(x+'|'+z))continue;
     // 跳过已单独建模的演武、体育中心专用场地。球场围栏与交互碰撞继续由原场馆控制。
     if(stadium(x,z)||basketballArea(x,z)||Math.hypot(x-1381,z+5083)<285||ctx.hospital?.clearGround(x,z))continue;
     const a=kinds.indexOf(type),c=Math.cos(A),s=Math.sin(A);

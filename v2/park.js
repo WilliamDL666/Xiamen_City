@@ -1,5 +1,7 @@
 // 方特是一条虚构的游戏接驳线，不修改运营线网、票价表、换乘寻路与任务的站号。
-import {fitout} from './arcade_kit.js?v=994';
+import {fitout} from './arcade_kit.js?v=1012';
+import {wishRides} from './wonder_rides.js?v=1012';
+import {fairSquare} from './wonder_square.js?v=1012';
 
 const gold='#ffcd69',brick='#ba4636',aqua='#258e9a',ivory='#fff1d2',ink='#234055',blue='#2565ac';
 const TAU=Math.PI*2;
@@ -91,13 +93,14 @@ export function resort(ctx){
         b(x,3.96,z+5.26,13.8,1.34,.23,ink);
         sign(x,4.04,z+5.4,13.4,1.16,storefront[i],ink);stop(x,z,15.31,10);
       }
-      for(const k of [-1,1]){
-        const x=sd*(k<0?34:85),z=24;
+      {
+        stop(sd*85,24,16.74,16.74);
+        const x=sd*34,z=24;
         t(x,.07,z,9.4,.46,'#dfa962',28);t(x,.52,z,9.1,.39,'#337a53',28);stop(x,z,14,14);
         for(let i=0;i<22;i++){
           const a=i*TAU/22,u=x+Math.sin(a)*7.75,v=z+Math.cos(a)*7.75;
           o(u,1.16,v,1.52,.89,1.39,i%2?'#e54a69':'#ffa558',7);
-          if(i%5===2)tree(x+.57*(u-x),z+.57*(v-z),6.6);
+          if(i%5===2&&v<21)tree(x+.78*(u-x),z+.78*(v-z),4.6);
         }
       }
       for(let i=0;i<7;i++){
@@ -141,7 +144,8 @@ export function resort(ctx){
     for(const sd of [-1,1]){
       for(let k=0;k<12;k++){
         const x=sd*(21+k*8);
-        tree(x,48,6.9,k%4===2);q.bench(x,0,44,3);lamp(x+2.3,45,4.5);
+        if(k%3!==0)tree(x,48,6.9,k%4===2);
+        q.bench(x,0,44,3);lamp(x+2.3,45,4.5);
       }
       for(let k=0;k<10;k++)tree(sd*119,-67+k*14,9);
       for(let k=0;k<5;k++)t(sd*8,0,76+k*6,.35,5,ink);
@@ -149,16 +153,9 @@ export function resort(ctx){
     b(0,4.65,89,19,.66,32,ivory);b(0,5.3,89,20,.46,32.7,'#d25435');
     sign(0,3.26,73.8,13,1.5,'M   方特站    ·    返回厦门',ink,ivory,Math.PI);
     act(0,75,'乘直达地铁回城',()=>depart(true),7);
-    t(0,.08,0,14,.46,stone(),32);t(0,.55,0,13.5,.055,'#2cbfd1',32);
+    t(0,.08,0,14,.46,'#f9e3b9',32);t(0,.55,0,13.5,.055,'#2cbfd1',32);
     stop(0,0,25,25);
-    for(let i=0;i<22;i++){
-      const x=Math.sin(i*TAU/22)*9,z=Math.cos(i*TAU/22)*9;
-      q.beam(x,.64,z,x*.54,6,z*.54,.105,'#a7fbff');
-      q.beam(x*.54,6,z*.54,x*.28,5.65,z*.28,.095,'#91efff');
-    }
-    o(0,7,0,4.98,4.98,4.98,'#329fd7',20);
-    for(let i=0;i<7;i++)t(0,4+i,0,Math.sqrt(25-(i-3)**2)+.025,.079,gold,36);
-    function stone(){return '#f9e3b9';}
+    fairSquare(q);
     sign(0,5.6,5.1,9,2.9,'厦门方特',blue,ivory,0,'中 洲 岛   ·   三 园 度 假 区');
     act(0,23,'查看三园导览',directory,9);
   },444);
@@ -191,10 +188,11 @@ export function resort(ctx){
     const i=sites.findIndex(s=>s.active);
     if(i>=0)return sites[i].directory();
     A.menu('方特 · 三园导览','三座园区可步行到门口，也可选园区直接入园。',[
+      ['童话巡游 · 热气球、木马、南瓜马车',()=>ctx.fairRide.guide(3)],
       ...names.map((n,j)=>[n+'　'+catalog[j].length+' 项',()=>go(j)]),['返回'+origin,()=>depart(true)]]);
   }
   function active(){return plaza.active||sites.some(s=>s.active);}
-  function modal(){return !!ride||!!api.game;}
+  function modal(){return !!ride||!!api.game||!!ctx.fairRide?.active||!!ctx.tablePlay?.active;}
   A.keep=()=>active()&&keep;
   hud.onclick=()=>{if(ride)arrive();else {keep=true;directory();}};
   ctx.onFrame.push(dt=>{
@@ -211,11 +209,12 @@ export function resort(ctx){
         cam.updateMatrixWorld();if(u>=1)arrive();
       }
     }
-    hud.style.display=active()&&!api.game&&!A.panel.open?'block':'none';
+    hud.style.display=active()&&!api.game&&!ctx.fairRide?.active&&!ctx.tablePlay?.active&&!A.panel.open?'block':'none';
     const text=ride?'直达地铁  ·  跳过行程':'三园导览　·　项目与返程';
     if(hud.textContent!==text)hud.textContent=text;
   });
   const api={plaza,sites,names,catalog,go,active,depart,arrive,directory,modal,
     keep:()=>{keep=true;},get riding(){return !!ride;},game:null};
   ctx.parks=api;
+  wishRides(ctx);
 }

@@ -1,12 +1,12 @@
-import {fieldLines} from './field_lines.js?v=994';
-import {nanGrade} from './nanputuo.js?v=994';
-import {zhongGrade,zhongBridges} from './zhongpark_plan.js?v=994';
-import {guardGL} from './gl_guard.js?v=994';
-import {pix} from './freepix.js?v=994';
-import {northGrade} from './northview_plan.js?v=994';
-import {dryAlley} from './harbour_plan.js?v=994';
-import {makeExpress} from './express.js?v=994';
-import {travelHud,compact} from './travel_hud.js?v=994';
+import {fieldLines,prepareFields} from './field_lines.js?v=1012';
+import {nanGrade} from './nanputuo.js?v=1012';
+import {zhongGrade,zhongBridges} from './zhongpark_plan.js?v=1012';
+import {guardGL} from './gl_guard.js?v=1012';
+import {pix} from './freepix.js?v=1012';
+import {northGrade} from './northview_plan.js?v=1012';
+import {dryAlley} from './harbour_plan.js?v=1012';
+import {makeExpress} from './express.js?v=1012';
+import {travelHud,compact} from './travel_hud.js?v=1012';
 // 厦门 1:1 样板区 —— 引擎主体：渲染、天空和时间、地形和海、分块管理、俯瞰/步行
 import * as THREE from 'three';
 import {MapControls} from 'three/addons/controls/MapControls.js';
@@ -19,50 +19,59 @@ import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {HorizontalTiltShiftShader} from 'three/addons/shaders/HorizontalTiltShiftShader.js';
 import {VerticalTiltShiftShader} from 'three/addons/shaders/VerticalTiltShiftShader.js';
-import {waterPark} from './park_water.js?v=994';
-import {oriental} from './park_east.js?v=994';
-import {dreamland} from './park_rides.js?v=994';
-import {resort} from './park.js?v=994';
-import {firstSchool} from './first_school.js?v=994';
-import {openZhongshan} from './zs_hospital.js?v=994';
-import {grounds} from './grounds.js?v=994';
-import {university} from './university.js?v=994';
-import {cityWalk} from './atlas.js?v=994';
-import {makeCity} from './city.js?v=994';
-import {makeStyle} from './style.js?v=994';
-import {makeLandmarks} from './landmarks.js?v=994';
-import {makeStreet} from './street.js?v=994';
-import {outings} from './outings.js?v=994';
-import {here as visitArea} from './venue_map.js?v=994';
-import {makeMinimap} from './minimap.js?v=994';
-import {makeDrive} from './drive.js?v=994';
-import {makeVehicleEnergy} from './vehicle_energy.js?v=994';
-import {makeRide} from './ride.js?v=994';
-import {airportRoads} from './airport_road.js?v=994';
-import {northernCoast,shoreGrid,drawNorth} from './gaoqi_land.js?v=994';
-import {makeGaoqiRoads} from './gaoqi_roads.js?v=994';
-import {makeGaoqiBlocks} from './gaoqi_blocks.js?v=994';
-import {makeGame} from './game.js?v=994';
-import {makeDockEntry} from './dock_entry.js?v=994';
-import {makeGarage} from './garage.js?v=994';
-import {makeQuests} from './quest.js?v=994';
-import {makeTutorial} from './tutorial.js?v=994';
-import {makeToyfy} from './toyfy.js?v=994';
-import {makeLandmarks2} from './landmarks2.js?v=994';
-import {makeGuide} from './guide.js?v=994';
-import {installFieldAudio} from './vehicle_audio.js?v=994';
-import {makeStation} from './station.js?v=994';
-import {splitBig, makeAutoRes, makeFarCull, makeLazyMatrix, makeRenderSkip} from './perf.js?v=994';
-import {makeXmMarks} from './xmmarks.js?v=994';
-import {makeIndoor} from './indoor.js?v=994';
-import {makeScenery, lookChunks} from './scenery.js?v=994';   // 地编 景色七项（?oldlook 不生效 = 老画面）   // 室内模式：进帝景苑 / 双子塔 / 商场后少画看不清的户外小件、阴影降频（生图建模）
+import {waterPark} from './park_water.js?v=1012';
+import {oriental} from './park_east.js?v=1012';
+import {dreamland} from './park_rides.js?v=1012';
+import {resort} from './park.js?v=1012';
+import {firstSchool} from './first_school.js?v=1012';
+import {openZhongshan} from './zs_hospital.js?v=1012';
+import {tablePlay} from './table_play.js?v=1012';
+import {grounds} from './grounds.js?v=1012';
+import {university} from './university.js?v=1012';
+import {cityWalk} from './atlas.js?v=1012';
+import {makeCity} from './city.js?v=1012';
+import {summer} from './summer.js?v=1012';
+import {makeStyle} from './style.js?v=1012';
+import {makeLandmarks} from './landmarks.js?v=1012';
+import {routeData,routeBays,enabled as hasStops,protectPoles} from './stop_rules.js?v=1012';
+import {clearShelters} from './finish_curbs.js?v=1012';
+import {makeStreet} from './street.js?v=1012';
+import {outings} from './outings.js?v=1012';
+import {here as visitArea} from './venue_map.js?v=1012';
+import {makeMinimap} from './minimap.js?v=1012';
+import {makeDrive} from './drive.js?v=1012';
+import {makeVehicleEnergy} from './vehicle_energy.js?v=1012';
+import {makeRide} from './ride.js?v=1012';
+import {airportRoads} from './airport_road.js?v=1012';
+import {northernCoast,shoreGrid,drawNorth} from './gaoqi_land.js?v=1012';
+import {makeGaoqiRoads} from './gaoqi_roads.js?v=1012';
+import {makeGaoqiBlocks} from './gaoqi_blocks.js?v=1012';
+import {makeGame} from './game.js?v=1012';
+import {makeDockEntry} from './dock_entry.js?v=1012';
+import {makeGarage} from './garage.js?v=1012';
+import {makeQuests} from './quest.js?v=1012';
+import {makeTutorial} from './tutorial.js?v=1012';
+import {makeToyfy} from './toyfy.js?v=1012';
+import {makeLandmarks2} from './landmarks2.js?v=1012';
+import {makeGuide} from './guide.js?v=1012';
+import {reserveCoast, makeCoast} from './island_action.js?v=1012';
+import {installFieldAudio} from './vehicle_audio.js?v=1012';
+import {makeStation} from './station.js?v=1012';
+import {splitBig, makeAutoRes, makeFarCull, makeLazyMatrix, makeRenderSkip} from './perf.js?v=1012';
+import {makeXmMarks} from './xmmarks.js?v=1012';
+import {makeIndoor} from './indoor.js?v=1012';
+import {makeScenery, lookChunks} from './scenery.js?v=1012';   // 地编 景色七项（?oldlook 不生效 = 老画面）   // 室内模式：进帝景苑 / 双子塔 / 商场后少画看不清的户外小件、阴影降频（生图建模）
 
 const $ = s => document.querySelector(s);
-const prog = (f, t) => {$('#load .p i').style.width = (f * 100).toFixed(1) + '%'; if (t) $('#load .t').textContent = t;};
+const timings=new URLSearchParams(location.search).has('timings');
+const stamp=s=>{if(timings)console.info('[xm]',Math.round(performance.now()),s,Math.round((performance.memory?.usedJSHeapSize||0)/1048576))};
+const lean=!!window.xmBudget?.safe, ceiling=()=>window.xmBudget?.ratio()||1;
+let peak=0;
+const prog = (f, t) => {if(t&&!t.startsWith('地块'))stamp(t);peak=Math.max(f,peak); f=peak;$('#load .p i').style.width = (f * 100).toFixed(1) + '%'; if (t) $('#load .t').textContent = t;};
 
 // ---------- 渲染器、相机 ----------
-const renderer = new THREE.WebGLRenderer({antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+const renderer = new THREE.WebGLRenderer({antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false});
+renderer.setPixelRatio(Math.min(devicePixelRatio, ceiling()));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = .95;
@@ -70,12 +79,13 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 lookChunks(THREE, renderer);   // 地编 景色：雾曲线等着色器片段，要在任何材质编译前换
 $('#app').appendChild(renderer.domElement);
-const glGuard = window.__glGuard = guardGL(renderer, {save: () => {ctx.teleportFix?.remember(); ctx.game?.save?.(); ctx.game?.advance?.(0);}});   // 地编 12-17：显卡掉线后存档、重新打开（gl_guard.js，?noglguard 关）；advance(0) 只把游戏时钟存下来
+const glGuard = window.__glGuard = guardGL(renderer, {save: () => {window.xmArchives?.flush();}});   // 地编 12-17：显卡掉线后存档、重新打开（gl_guard.js，?noglguard 关）；advance(0) 只把游戏时钟存下来
 const scene = new THREE.Scene();
+stamp('renderer');
 if (/[?&]tagsrc/.test(location.search)) {const add0 = scene.add.bind(scene); scene.add = (...os) => {const f = (new Error().stack.split(/\n/).slice(2).map(l => (l.match(/\/v2\/([\w-]+)\.js/) || [])[1]).find(Boolean)) || '?'; for (const o of os) if (o && !o.userData.src) o.userData.src = f; return add0(...os);};}   // 地编：?tagsrc 调试——记下每个顶层对象是哪个文件加的（tools/v2/check_drawcalls.js 按它分模块数绘制）
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, .25, 16000);
 addEventListener('resize', () => {camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);});
-const MAXANI = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+const MAXANI = Math.min(lean?2:4, renderer.capabilities.getMaxAnisotropy());
 
 // ---------- 小工具 ----------
 const TL = new THREE.TextureLoader();
@@ -99,7 +109,7 @@ const U = {uSand: {value: 0}, uNight: {value: 0}, uTime: {value: 0}, tLight: {va
 // ---------- 数据 ----------
 prog(.02, '读取地图数据');
 const northData=northernCoast();
-import {surfacePlatforms} from './curb_clear.js?v=994';
+import {surfacePlatforms} from './curb_clear.js?v=1012';
 const W = await (await fetch('data/world.json', {cache: 'no-cache'})).json();
 W.platforms=surfacePlatforms(W);
 const POI = await (await fetch('data/poi.json', {cache: 'no-cache'})).json();
@@ -122,7 +132,8 @@ function groundRaw(x, z) {
 // 地形网格 10 米一格，陆地 2 米、海里 −5 米、湖底 0.7 米，中间是插值：海岸、湖岸靠陆地那几米跟着陷下去，海水从岸里露出来、湖面像一块板浮在陷下去的岸上
 // 修正：海岸线（W.coast，海堤那一圈）靠陆地一侧 12 米内、城区湖（data/shore.json）外 12 米内的地 ≥ 2 米；湖里的地 ≤ 水位 − 0.8 米。地形网格面、走路、摆东西都用这个 ground()
 const SHORE = await (await fetch('data/shore.json', {cache: 'no-cache'})).json().catch(() => ({lakes: []}));
-import {applyRidge} from './ridge.js?v=994';
+import {applyRidge} from './ridge.js?v=1012';
+import {mallGrade} from './mall_ground.js?v=1012';mallGrade(G,GH);   // 湖里万达北广场的土坡削平（地编 2026-12-23）
 const alignRidge=await applyRidge(W,G,GH,SHORE).catch(e=>{console.warn('山地增量不可用',e);return null});
 const SHC = new Map(), SHR = 12, SHB = SHORE.base || 2;
 {
@@ -165,7 +176,7 @@ scene.add(sky);
 const SKY = sky.material.uniforms;
 const sun = new THREE.DirectionalLight('#fff4e0', 3);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(lean?1024:2048, lean?1024:2048);
 const SR = 260;
 Object.assign(sun.shadow.camera, {left: -SR, right: SR, top: SR, bottom: -SR, near: 10, far: 2400});
 sun.shadow.bias = -.0004;
@@ -400,7 +411,7 @@ roughnessFactor=mix(.045,.16,wFd);roughnessFactor=mix(roughnessFactor,.75,wFoam)
   };
   return m;
 }
-import {makeOceanSwim, surfaceShader} from './ocean_swim.js?v=994';
+import {makeOceanSwim, surfaceShader} from './ocean_swim.js?v=1012';
 const seaMat = waterMat({deep: [.01, .069, .152], shallow: [.029, .266, .246],   /* 风景第 3 步：近岸浅绿蓝、远处亮一点的深蓝 */ amp: .13, foam: 1});   // 玩具风：碧蓝绿的海（生图建模 2026-11-30：深浅水色压暗一档，原来近岸太亮像冰）
 seaMat.userData.dbg = 0;
 // 观海舱的船壳遮住船内海面，船外仍沿用同一片动态海水。
@@ -427,13 +438,26 @@ scene.add(sea);
 
 // ---------- 共享的上下文：城市和地标模块都从这里拿东西 ----------
 for (const o of [sky, toySky, nightSky, clouds]) o.userData.metroKeep = true;   // 地编：天空、星空、云不让地铁站 / 室内模式藏起来（站厅里隔着出口看得到天，不再是黑的）
+// 旅行内按键在通用车库、背包等热键之前处理。
+addEventListener('keydown',event=>{
+  if(ctx.fairRide?.key(event)||ctx.tablePlay?.key(event))return;
+  if(ctx.islandStudio){
+    ctx.islandStudio.key(event);event.stopImmediatePropagation();
+    return
+  }
+  if(ctx.action?.key(event))return;
+  ctx.work?.press?.(event);
+  if(!event.defaultPrevented)ctx.bay?.keyPress(event)
+},true);
 const ctx = {THREE, scene, renderer, camera, W, POI, ground, cv, ctex, img, rnd, rr, pick, U, GL, TL, onTod, MAXANI, waterMat,
   colliders: [], surfaces: [], plazas: [], labels: [], spots: [], prog};
 installFieldAudio(ctx);
+reserveCoast(ctx);
+stamp('coast');
 makeDockEntry(ctx);   // 东渡门外F选船，优先于门口人物任务；不改其它模块的接线。
 ctx.alignRidge=alignRidge;
 cityWalk(ctx);
-if(ctx.atlas){grounds(ctx);university(ctx);firstSchool(ctx);resort(ctx);dreamland(ctx);oriental(ctx);waterPark(ctx);
+if(ctx.atlas){grounds(ctx);tablePlay(ctx);university(ctx);firstSchool(ctx);resort(ctx);dreamland(ctx);oriental(ctx);waterPark(ctx);
   if(!new URLSearchParams(location.search).has('oldhospital')) openZhongshan(ctx);
 }
 ctx.shore = SHORE;   // 城区湖轮廓（data/shore.json）：city.js 画岸边铺装用
@@ -442,37 +466,43 @@ drawNorth(ctx,north);
 ctx.airportRoad=airportRoads();
 const northRoads=makeGaoqiRoads(ctx);
 // 全部车道维持原顺序，新增段放在末尾，导航和街道只解析一次数据。
-ctx.streetData=Promise.all([fetch('data/street.json',{cache:'no-cache'}).then(r=>r.json()),northRoads]).then(([d,n])=>{
+ctx.stopLayout=hasStops(ctx)?routeData().then(data=>{const bays=routeBays(data);protectPoles(ctx,bays);return bays}).catch(e=>{console.warn('公交站位',e);return null}):null;
+ctx.streetData=Promise.all([fetch('data/street.json',{cache:'no-cache'}).then(r=>r.json()),northRoads,ctx.stopLayout]).then(([d,n])=>{
+  clearShelters(ctx,d.bus);
   ctx.gaoqiRoads=n;d.lanes.push(...n.lanes);d.peds.push(...n.peds);
   for(const [,,,,p,name] of n.roads)if(name)W.names.push([name,p]);
   return d;
 });
-try {const {install} = await import('./path_refine.js?v=994'); await install(ctx, GF);} catch (e) {console.error('道路精修', e);}   // 地编：两段样板路（思明南路、沙坡尾外海堤），?oldpath 看原来的
+try {const {install} = await import('./path_refine.js?v=1012'); await install(ctx, GF);} catch (e) {console.error('道路精修', e);}   // 地编：两段样板路（思明南路、沙坡尾外海堤），?oldpath 看原来的
 prog(.05, '准备材质');
-const city = await makeCity(ctx);
+const [city,fieldData] = await Promise.all([makeCity(ctx),prepareFields().catch(error=>{console.warn('社区球场数据读取失败',error);return null})]);
+fieldData?.protect(ctx);
 ctx.city = city;
 const northBlocks=makeGaoqiBlocks(ctx);
+const birth=window.xmArchives?.startingPoint?.()||W.towers;
+ctx.startingPoint=birth;
 prog(.1, '读取起点附近的地块');
-await city.loadAround(W.towers.x, W.towers.z, 1600, (f, n, t) => prog(.1 + f * .6, `地块 ${n}/${t}（全图 ${W.chunks.length} 块，边走边读）`));
-prog(.72, '地标：双子塔、演武大桥、骑楼……');
-const marks = await makeLandmarks(ctx, f => prog(.72 + f * .25));
-prog(.88, '厦大、鼓浪屿');
+await city.loadAround(birth.x, birth.z, lean?530:720, (f, n, t) => prog(.1 + f * .22, `地块 ${n}/${t}（全图 ${W.chunks.length} 块，边走边读）`));
+prog(.33, '地标：双子塔、演武大桥、骑楼……');
+const marks = await makeLandmarks(ctx, f => prog(.33 + f * .2));
+prog(.54, '厦大、鼓浪屿');
 await makeLandmarks2(ctx);
-prog(.89, '厦门站');
+prog(.58, '厦门站');
 const station = ctx.railStation = await makeStation(ctx);
-prog(.892, '地铁 1 号线');
-try {const {makeMetro} = await import('./metro.js?v=994'); await makeMetro(ctx);} catch (e) {console.error('地铁', e);}   // 地编：1 号线岛内段 8 个地下站（metro.js、data/metro.json）
-try {const {makeSeaStage} = await import('./crosssea.js?v=994'); ctx.seaStage = makeSeaStage(ctx);} catch (e) {console.error('跨海布景', e);}   // 地编：地铁跨海段正式布景（照 OSM + 3D-GloBFP 1:1），crosssea.js
-try {const {makeMetroRide} = await import('./metro_ride.js?v=994'); makeMetroRide(ctx);} catch (e) {console.error('坐地铁', e);}   // 玩法设计：坐地铁（闸机刷码、列车时刻、上下车、报站、跨海过场），metro_ride.js
-try {const {makeMetroDeco} = await import('./metro_deco.js?v=994'); makeMetroDeco(ctx);} catch (e) {console.error('地铁站内精修', e);}   // 生图建模：站内精修（闽南筑韵：人字梁吊顶、工字砖墙、五行山墙站名墙、闸机 / 售票机 / 屏蔽门门头屏、广告灯箱、盲道），metro_deco.js
-prog(.895, '南普陀、胡里山、华侨博物院……');
+prog(.61, '地铁 1 号线');
+try {const {makeMetro} = await import('./metro.js?v=1012'); await makeMetro(ctx);} catch (e) {console.error('地铁', e);}   // 地编：1 号线岛内段 8 个地下站（metro.js、data/metro.json）
+try {const {makeSeaStage} = await import('./crosssea.js?v=1012'); ctx.seaStage = makeSeaStage(ctx);} catch (e) {console.error('跨海布景', e);}   // 地编：地铁跨海段正式布景（照 OSM + 3D-GloBFP 1:1），crosssea.js
+try {const {makeMetroRide} = await import('./metro_ride.js?v=1012'); makeMetroRide(ctx);} catch (e) {console.error('坐地铁', e);}   // 玩法设计：坐地铁（闸机刷码、列车时刻、上下车、报站、跨海过场），metro_ride.js
+try {const {makeMetroDeco} = await import('./metro_deco.js?v=1012'); makeMetroDeco(ctx);} catch (e) {console.error('地铁站内精修', e);}   // 生图建模：站内精修（闽南筑韵：人字梁吊顶、工字砖墙、五行山墙站名墙、闸机 / 售票机 / 屏蔽门门头屏、广告灯箱、盲道），metro_deco.js
+prog(.64, '南普陀、胡里山、华侨博物院……');
 await makeXmMarks(ctx);
-try {const {makeTripoLm} = await import('./tripo_lm.js?v=994'); makeTripoLm(ctx).catch(e => console.error('Tripo 地标', e));} catch (e) {console.error('Tripo 地标', e);}   // 生图建模：用户用 Tripo 做的地标（assets/tripo/out/，tools/v2/tripo_import.py 整理），有就替换同位置的旧简化模型，没有就什么都不做；?notripo 关掉
-try {const {makeHaicangBridge} = await import('./haicang_bridge.js?v=994'); makeHaicangBridge(ctx);} catch (e) {console.error('海沧大桥', e);}   // 生图建模：海沧大桥悬索部分（门式桥塔、主缆、吊索、锚碇、夜里灯带），只读地编的桥面、不动它；?nohaicang 关掉
-try {const {makeFountain} = await import('./fountain.js?v=994'); makeFountain(ctx);} catch (e) {console.error('音乐喷泉', e);}   // 地编：白鹭洲公园音乐喷泉（照卫星图钥匙孔水池、110 个喷头、每晚 20:00 开演、跟着音乐节拍跳），fountain.js
-prog(.9, '街道：车流、行人、街具');
-await Promise.all([northBlocks,fieldLines(ctx).catch(error=>console.warn('社区球场加载失败',error))]);
+try {const {makeTripoLm} = await import('./tripo_lm.js?v=1012'); makeTripoLm(ctx).catch(e => console.error('Tripo 地标', e));} catch (e) {console.error('Tripo 地标', e);}   // 生图建模：用户用 Tripo 做的地标（assets/tripo/out/，tools/v2/tripo_import.py 整理），有就替换同位置的旧简化模型，没有就什么都不做；?notripo 关掉
+try {const {makeHaicangBridge} = await import('./haicang_bridge.js?v=1012'); makeHaicangBridge(ctx);} catch (e) {console.error('海沧大桥', e);}   // 生图建模：海沧大桥悬索部分（门式桥塔、主缆、吊索、锚碇、夜里灯带），只读地编的桥面、不动它；?nohaicang 关掉
+try {const {makeFountain} = await import('./fountain.js?v=1012'); makeFountain(ctx);} catch (e) {console.error('音乐喷泉', e);}   // 地编：白鹭洲公园音乐喷泉（照卫星图钥匙孔水池、110 个喷头、每晚 20:00 开演、跟着音乐节拍跳），fountain.js
+prog(.73, '街道：车流、行人、街具');
+await Promise.all([northBlocks,fieldLines(ctx,fieldData).catch(error=>console.warn('社区球场加载失败',error))]);
 const street = await makeStreet(ctx);
+stamp('街道完成');
 ctx.street = street;
 ctx.pedFloor=floorAt;
 ctx.blocked = (x, z, y) => blocked(x, z, y);
@@ -483,16 +513,20 @@ ctx.outings=outings(ctx,(x,z,yaw)=>{
   if(mode!=='walk')setMode('walk');
   walkAt(x,z,yaw);
 });
+stamp('小地图');
 const mini = await makeMinimap(ctx);
 ctx.refine?.ready();
+stamp('铺面');
 city.refreshPlazas();
 city.buildLightmap(street.ST);
+stamp('分块');
 if (!/noperf/.test(location.search)) {const sp = splitBig(THREE, scene); console.log('切块', sp);}          // 横跨全城的大网格切成 400 米一块，看不见的整块跳过
+stamp('远景剔除');
 if (!/noperf|nofarcull/.test(location.search)) {const fc = ctx.farCull = makeFarCull(THREE, scene, camera); (ctx.onFrame = ctx.onFrame || []).push(dt => fc.update(dt));}   // 生图建模（性能）：远处只剩几个像素的小物件整组不画（perf.js makeFarCull，用图层藏）
 if (!/noperf|oldskip/.test(location.search)) {ctx.renderSkip = makeRenderSkip(scene, camera, renderer); if (ctx.farCull) ctx.renderSkip.add(() => ctx.farCull.pure);
-  import('./mall_outside.js?v=994').then(m => m.makeMallOutside(ctx)).catch(e => console.warn('商场外面', e)); import('./far_merge.js?v=994').then(m => m.makeFarMerges(ctx)).catch(e => console.warn('远处合并', e));}   // 地编（性能）：太远已经藏起来的整组、站在商场外看不见的室内，渲染时直接跳过，?oldskip 退回
+  import('./mall_outside.js?v=1012').then(m => m.makeMallOutside(ctx)).catch(e => console.warn('商场外面', e)); import('./far_merge.js?v=1012').then(m => m.makeFarMerges(ctx)).catch(e => console.warn('远处合并', e));}   // 地编（性能）：太远已经藏起来的整组、站在商场外看不见的室内，渲染时直接跳过，?oldskip 退回
 if (!/noperf|oldmat/.test(location.search)) ctx.lazyMatrix = makeLazyMatrix(THREE, scene);   // 地编（性能）：藏着的物件不每帧算位置，?oldmat 退回
-prog(.98, '开灯');
+prog(.85, '开灯');
 
 // ---------- 俯瞰 ----------
 const controls = new MapControls(camera, renderer.domElement);
@@ -553,7 +587,7 @@ if(!new URLSearchParams(location.search).has('oldbeach')){
     if(Math.hypot(camera.position.x-7460,camera.position.z+832)>640&&
       (!p||ctx.getMode?.()!=='walk'||Math.hypot(p.x-7460,p.z+832)>520))return;
     pending=true;
-    import('./island_beach.js?v=994').then(m=>m.makeIslandBeach(ctx)).catch(err=>{
+    import('./island_beach.js?v=1012').then(m=>m.makeIslandBeach(ctx)).catch(err=>{
       console.warn('椰风寨活动加载失败',err);pending=false;retryAt=performance.now()+12000;
     });
   };
@@ -608,7 +642,7 @@ ctx.obsIn = (x0, z0, x1, z1, f) => {for (let a = Math.floor(x0 / 8); a <= Math.f
 ctx.collIn = (x0, z0, x1, z1, f) => {const seen = new Set(); for (let a = Math.floor(x0 / 32); a <= Math.floor(x1 / 32); a++) for (let b = Math.floor(z0 / 32); b <= Math.floor(z1 / 32); b++) for (const o of CB.get(a + ',' + b) || []) {if (seen.has(o)) continue; seen.add(o); if (o.bb[2] < x0 || o.bb[0] > x1 || o.bb[3] < z0 || o.bb[1] > z1) continue; if (f(o)) return true;} return false;};
 ctx.blockedB = (x, z, y) => blocked(x, z, y, true);
 // 镜头防穿墙只看楼（不看护栏、路灯、树这些矮东西，不然开车时镜头一会儿拉近一会儿弹回去）
-ctx.camBlocked = (x, z, y) => {for (const f of ctx.freeZones || []) if (f(x, z, y)) return false; const l = CB.get(Math.floor(x / 32) + ',' + Math.floor(z / 32)); if (!l) return false;
+ctx.camBlocked = (x, z, y) => {if(ctx.supportAt?.(x,z,y))return true;for (const f of ctx.freeZones || []) if (f(x, z, y)) return false; const l = CB.get(Math.floor(x / 32) + ',' + Math.floor(z / 32)); if (!l) return false;
   for (const o of l) {if (x < o.bb[0] || x > o.bb[2] || z < o.bb[1] || z > o.bb[3]) continue; if (o.src && ctx.cityHidden && ctx.cityHidden(o.src)) continue; if (o.y0 !== undefined && (y > o.y1 || y < o.y0)) continue; if (pip(o.p, x, z) && !(o.hl && o.hl.some(h => pip(h, x, z)))) return true;} return false;};
 function blocked(x, z, y, noObs) {
   for (const f of ctx.blockers || []) if (f(x, z, y)) return true;
@@ -637,12 +671,12 @@ function floorAt(x, z, yNow) {
   if (g > .45 && g <= yNow + .7 && g > best && !inHole(x, z)) best = g;
   return best;
 }
-function walkAt(x, z, yaw = 0) {
+function walkAt(x, z, yaw = 0, streetLevel = false) {
   if (ctx.trade?.stop(x, z)) return;   // 交易行：带着货不能传送（trade.js）
-  ctx.seaSwim?.reset();
+  ctx.hotelSwim?.reset();ctx.seaSwim?.reset();
   ctx.sharedBike?.release();
   // 落在楼里就往外找最近的空地
-  if (blocked(x, z, ctx.atlas?.landingY(x,z) ?? ground(x, z))) {
+  if (blocked(x, z, streetLevel ? ground(x, z) : ctx.atlas?.landingY(x,z) ?? ground(x, z))) {
     let found = false;
     for (let r = 2; r <= 60 && !found; r += 2) for (let a = 0; a < 24; a++) {const nx = x + Math.cos(a / 24 * 6.283) * r, nz = z + Math.sin(a / 24 * 6.283) * r; if (!blocked(nx, nz, ground(nx, nz)) && ground(nx, nz) > .45) {x = nx; z = nz; found = true; break;}}
   }
@@ -650,19 +684,21 @@ function walkAt(x, z, yaw = 0) {
   // 落在最低的那层（商场一楼、桥面）；没有就站地上
   const g = ground(x, z); let y = 1e9;
   for (const s of ctx.surfaces) {const h = s(x, z, g + 2); if (h !== null && h !== undefined && h < y && h > g - .6) y = h;}
-  if (y > 1e8) for (const s of ctx.surfaces) {const h = s(x, z, 1e4); if (h !== null && h !== undefined && h < y) y = h;}
+  // 网约车的候车位和下客点在地面。上方高架或天桥不可当作街边落脚点。
+  if (y > 1e8 && !streetLevel) for (const s of ctx.surfaces) {const h = s(x, z, 1e4); if (h !== null && h !== undefined && h < y) y = h;}
   P.y = y < 1e8 ? Math.max(y, g > .45 ? -1e9 : y) : g;
   if (y < 1e8 && g > .45 && y < g) P.y = g;
   if(y>1e8&&g<=.45)ctx.seaSwim?.splash(P);
 }
 function setMode(m) {
+  if(ctx.action?.active)ctx.action.exit();
   if (m!=='walk' && ctx.hospital?.inside()) ctx.hospital.leave();
   if (ctx.trade?.stopMode(m, mode)) return;   // 交易行：带着货不能凭空叫车
   ctx.sharedBike?.release();
   // 骑车 = 开车模式换成电动车
   let veh = null; if (m === 'bike' || m === 'drive') {veh = m === 'bike' ? 'bike' : 'car'; m = 'drive';}
   const prev = mode;
-  if(m!=='walk')ctx.seaSwim?.reset();
+  if(m!=='walk'){ctx.hotelSwim?.reset();ctx.seaSwim?.reset();}
   mode = m;
   document.querySelectorAll('#bar [data-m]').forEach(b => b.classList.toggle('on', b.dataset.m === (veh === 'bike' ? 'bike' : m)));
   if (veh && prev === 'drive' && drive.vehicle !== veh) {   // 已经在路上：原地换车
@@ -736,11 +772,13 @@ addEventListener('mousemove', e => {
   P.yaw -= mx * .0022; P.pitch = Math.max(-1.3, Math.min(1.3, P.pitch - my * .0022));
 });
 addEventListener('keydown', e => {
+  if(ctx.living?.visible||ctx.taxi?.visible)return;
+  if(ctx.garage?.busy()||e.repeat&&/^Digit[1-4]$/.test(e.code))return;
   keys[e.code] = true;
   if (e.code === 'Digit1') setMode('fly');
-  else if (e.code === 'Digit2') setMode('walk');
+  else if (e.code === 'Digit2') {if(!garage.pressMode('walk'))setMode('walk');}
   else if (e.code === 'Digit3') {if (!(garage && garage.pressDrive())) setMode('drive');}   // 步行时：叫车到路边 + 走过去上车
-  else if (e.code === 'Digit4') setMode('bike');
+  else if (e.code === 'Digit4') {if(!garage.pressMode('bike'))setMode('bike');}
   else if (e.code === 'KeyR' && mode === 'drive') {drive.placeOnRoad(drive.S.x, drive.S.z,drive.S.y); drive.unstick && drive.unstick(true); drive.camera(camera, 0, true); toast('回到最近的车道', '车停稳了，接着开');}   // 玩法设计 12-03：放到车道上要是正好压着车 / 护栏，再挪到旁边空的地方
   else if (e.code === 'KeyJ' && ctx.phoneUI) {ctx.phoneUI.toggle(true); ctx.phoneUI.page = 'task'; ctx.phoneUI.render();}   // 任务列表
   else if (e.code === 'KeyT') guide.next();
@@ -764,6 +802,7 @@ function jumpBusy() {
 }
 function thump(){ctx.fieldAudio?.shot('step2',.48,.9)}
 function tryJump() {
+  if(ctx.hotelSwim?.active)return ctx.hotelSwim.climb(P);
   if(ctx.seaSwim?.active)return false;
   if (ctx.sharedBike?.active || P.air || P.jT > 0 || jumpBusy()) return false;
   const gS = ctx.game && ctx.game.S; if (gS && gS.st < 8) {toast('太累了，跳不动', '吃点东西或歇一会儿'); return false;}
@@ -774,7 +813,7 @@ function tryJump() {
 ctx.jump = tryJump;
 addEventListener('keyup', e => {keys[e.code] = false;});
 document.querySelectorAll('#bar button').forEach(b => b.addEventListener('click', () => {
-  if (b.dataset.m) setMode(b.dataset.m);
+  if (b.dataset.m&&!garage.pressMode(b.dataset.m)) setMode(b.dataset.m);
   if (b.dataset.t) setTod(b.dataset.t);
   if (b.dataset.go) guide.toggle();
   if (b.dataset.ph) {if (ctx.phoneUI) ctx.phoneUI.toggle(); else ride.togglePhone();}
@@ -783,6 +822,7 @@ document.querySelectorAll('#bar button').forEach(b => b.addEventListener('click'
   if (b.dataset.map) mini.open();
 }));
 function walkUpdate(dt) {
+  if(ctx.living?.visible)dt=0;
   let sp = ((keys.ShiftLeft || keys.ShiftRight) && (!ctx.canRun || ctx.canRun()) ? 6.5 : 2.2) * dt;   // 体力太低跑不动
   let fx = 0, fz = 0;
   if (keys.KeyW || keys.ArrowUp) fz += 1; if (keys.KeyS || keys.ArrowDown) fz -= 1;
@@ -791,9 +831,11 @@ function walkUpdate(dt) {
   const cycling = !!ctx.sharedBike?.active;
   if (cycling) {sp = ctx.sharedBike.motion(P, dt, keys); fx = 0; fz = sp > 0 ? 1 : 0;}
   const passenger = ctx._ferry?.ride;
-  const swim=ctx.seaSwim;
-  swim?.detect(P);
-  if(swim?.active)swim.update(P,dt,fx,fz);
+  const swim=ctx.seaSwim,pool=ctx.hotelSwim;
+  pool?.detect(P);
+  if(!pool?.active)swim?.detect(P);
+  if(pool?.active)pool.update(P,dt,fx,fz);
+  else if(swim?.active)swim.update(P,dt,fx,fz);
   else if (fx || fz) {
     if (!cycling && ctx.hospital?.hurt && sp > 3 * dt) sp = 3.65 * dt;
     const l = Math.hypot(fx, fz), s = Math.sin(P.yaw), c = Math.cos(P.yaw);
@@ -803,7 +845,7 @@ function walkUpdate(dt) {
       for (const [ox, oz] of [[.28, 0], [-.28, 0], [0, .28], [0, -.28]]) if (blocked(nx + ox, nz + oz, P.y, true) && !blocked(P.x + ox, P.z + oz, P.y, true)) return false;   // 身体边缘碰墙（原来就贴着的不算，免得卡住）
       if (P.air) {if (floorAt(nx, nz, P.y - .7) < -1e8 && !swim?.canEnter(P,nx,nz)) return false; P.x = nx; P.z = nz; return true;}   // 空中：只挪水平位置，高度交给下面的重力
       const f = floorAt(nx, nz, P.y);
-      if(swim?.detect(P,nx,nz,f))return true;
+      if(pool?.detect(P,nx,nz)||swim?.detect(P,nx,nz,f))return true;
       if(f < -1e8 && swim?.canEnter(P,nx,nz)){swim.enter(P,nx,nz);return true;}
       if (f < -1e8 || (cycling && (Math.abs(f - P.y) > .35 || inHole(nx, nz)))) return false;
       if (f < P.y - 2.5) return false;   // 别从高处直接掉下去（桥边、台阶外）
@@ -824,7 +866,7 @@ function walkUpdate(dt) {
     if(P.vy<=0 && f < -1e8 && ny<=.09 && swim?.canEnter(P,P.x,P.z))swim.splash(P);
     else if (P.vy <= 0 && f > -1e8 && ny <= f) {
       if (P.vy < -13 && !ctx.cutscene) ctx.hospital?.injure();
-      P.y = f; P.air = false; P.vy = 0; P.land = .18; thump();
+      P.y = f; P.air = false; P.vy = 0; P.land = .18; if(!pool?.detect(P))thump();
     }
     else P.y = ny;
     if (P.y < -50) {P.air = false; P.vy = 0;}
@@ -837,13 +879,21 @@ function walkUpdate(dt) {
   const bob = (P.jT > 0 ? -.14 : 0) - (P.land > 0 ? Math.sin(P.land / .18 * Math.PI) * .1 : 0);   // 起跳前蹲一下、落地压一下
   camera.position.set(P.x, camY + 1.62 + bob, P.z);
   camera.rotation.set(P.pitch, P.yaw + Math.PI, 0, 'YXZ');
-  if (ctx.avatar) ctx.avatar.walkCam(P, dt);   // 单机一期：V 切第三人称时由 avatar.js 把镜头挪到身后、摆小人动作
+  if (ctx.avatar) ctx.avatar.walkCam(P, dt);
+  if(!ctx.avatar?.third())ctx.transferView?.(camera,dt);   // 单机一期：V 切第三人称时由 avatar.js 把镜头挪到身后、摆小人动作
 }
 
 // ---------- 提示、你在哪 ----------
 let toastT = 0;
 function toast(a, b = '') {$('#toast .a').textContent = a; $('#toast .b').textContent = b; $('#toast').style.opacity = 1; toastT = 3.2;}
 function whereAmI(x, z) {
+  const work=ctx.workLounges?.active;
+  if(work&&Math.hypot(x-work.X,z-work.Z)<36)return work.name;
+  const visitor={x,z,y:P.y};
+  if(ctx.hotelVenues?.inside(visitor))return ctx.hotelVenues.name;
+  if(ctx.hotelFloors?.inside(visitor))return ctx.hotelFloors.name;
+  if(ctx.hotelClub?.inside(visitor))return ctx.hotelClub.name;
+  if(ctx.kempinski?.inside(visitor))return ctx.kempinski.inns.all.find(a=>a.inside(visitor))?.name||'凯宾斯基大酒店';
   const hospitalRoom = ctx.hospital?.inside();
   if (hospitalRoom && Math.hypot(x-hospitalRoom.X,z-hospitalRoom.Z)<40) return hospitalRoom.title;
   const site = visitArea(ctx);
@@ -862,12 +912,14 @@ function whereAmI(x, z) {
 }
 
 // ---------- 玩具风：地标、街具这些写实材质统一成哑光糖果色（新加载进来的每 2 秒补一次） ----------
+stamp('toon');
 const TF = makeToyfy(THREE); TF.apply(scene); let tfT = 2;
 ctx.onFrame = ctx.onFrame || []; ctx.onFrame.push(dt => {tfT -= dt; if (tfT < 0) {tfT = 2; TF.tick(scene, 2);}});   // 地编 12-18：只处理新加的（toyfy.js）
 
 // ---------- 网约车、钱包、时间 ----------
 ctx.drive = drive; ctx.getMode = () => mode; ctx.toast = toast; ctx.whereAmI = whereAmI;
 ctx.indoor = makeIndoor(ctx);
+stamp('交通');
 const ride = makeRide(ctx);
 
 // ---------- 导览 ----------
@@ -882,12 +934,13 @@ const lakeAt=(x,z)=>{
 ctx.seaSwim=makeOceanSwim(ctx,{SHORE,SHC,floorAt,inHole,blocked,lakeAt,keys,sea,stroke,surfCenter});
 ctx.bikeFloor = floorAt; ctx.bikeHole = inHole; ctx.bikeBusy = jumpBusy;
   makeExpress(ctx, station, keys);
-import('./nearby_shops.js?v=994').then(m => m.makeNearbyShops(ctx)).catch(e => console.error('附近店铺', e));   // 插队2：只读现有店铺与门位，步行到商圈才显示
+import('./nearby_shops.js?v=1012').then(m => m.makeNearbyShops(ctx)).catch(e => console.error('附近店铺', e));   // 插队2：只读现有店铺与门位，步行到商圈才显示
+stamp('玩法');
 const game = makeGame(ctx, {ride, guide, setMode: m => setMode(m), openMap: () => mini.open()});
-import('./food3d.js?v=994').then(m => m.makeFood3D(ctx)).catch(e => console.error('美食 3D', e));   // 生图建模：厦门美食 3D（吃的时候摆在手边/桌上、商场美食广场桌上、中山路小吃桌），food3d.js；?nofood3d 关掉
-import('./zsl_refine.js?v=994').then(m => m.makeZslRefine(ctx, ctx.W)).catch(e => console.error('中山路精修', e));   // 玩法设计 12-03：中山路—中华城片区照实景精修（zsl_refine.js），?nozslrefine 看改前
-import('./avatar.js?v=994').then(m => m.makeAvatar(ctx)).catch(e => console.error('玩家小人', e));   // 单机一期：玩家自己的小人、第三人称（V）、捏脸换装（avatar.js、charcreate.js）
-import('./idcard.js?v=994').then(m => m.makeIdCard(ctx)).catch(e => console.error('鹭岛居民证', e));   // 单机一期：鹭岛居民证（发证、手机「证件」App、ctx.idcard.present 出示证件）
+import('./food3d.js?v=1012').then(m => m.makeFood3D(ctx)).catch(e => console.error('美食 3D', e));   // 生图建模：厦门美食 3D（吃的时候摆在手边/桌上、商场美食广场桌上、中山路小吃桌），food3d.js；?nofood3d 关掉
+import('./zsl_refine.js?v=1012').then(m => m.makeZslRefine(ctx, ctx.W)).catch(e => console.error('中山路精修', e));   // 玩法设计 12-03：中山路—中华城片区照实景精修（zsl_refine.js），?nozslrefine 看改前
+import('./avatar.js?v=1012').then(m => m.makeAvatar(ctx)).catch(e => console.error('玩家小人', e));   // 单机一期：玩家自己的小人、第三人称（V）、捏脸换装（avatar.js、charcreate.js）
+import('./idcard.js?v=1012').then(m => m.makeIdCard(ctx)).catch(e => console.error('鹭岛居民证', e));   // 单机一期：鹭岛居民证（发证、手机「证件」App、ctx.idcard.present 出示证件）
 ctx.game = game; ctx.setTod = k => setTod(k); ctx.getTod = () => tod;   // 大平层里睡一觉换白天黑夜、喝东西回体力
 // ---------- 车库（选车、买车、上下车动画）、任务（主线 / 支线 / 每日） ----------
 let locked = false;
@@ -896,20 +949,33 @@ function enterDrive() {           // 上车动画放完：停在路边的车直�
   document.querySelectorAll('#bar [data-m]').forEach(b => b.classList.toggle('on', b.dataset.m === (veh === 'bike' ? 'bike' : 'drive')));
   controls.enabled = false; $('#cross').style.display = 'none'; $('#speed').style.display = 'block';
   camera.fov = 62; document.exitPointerLock?.(); drive.resume(); drive.camera(camera, 0, true); camera.updateProjectionMatrix();
-  if (!compact) toast(garage.byId(garage.G.cur).n, veh === 'bike' ? 'WASD 骑 · V 切换视角 · Tab 手机接外卖单 · 停下按 F 下车' : 'WASD 开 · 空格手刹 · V 切换视角 · Tab 上线接单 · 停稳按 F 下车 · 卡住按 R');
+  if (!compact) toast(garage.byId(veh==='bike'?'bike':drive.carModelId).n, veh === 'bike' ? 'WASD 骑 · V 切换视角 · Tab 手机接外卖单 · 停下按 F 下车' : 'WASD 开 · 空格手刹 · V 切换视角 · Tab 上线接单 · 停稳按 F 下车 · 卡住按 R');
 }
 function exitDrive(p) {           // 下车动画放完：车停在原地，人站在驾驶座那侧
   drive.stop(true); mode = 'walk';
   document.querySelectorAll('#bar [data-m]').forEach(b => b.classList.toggle('on', b.dataset.m === 'walk'));
   controls.enabled = false; $('#cross').style.display = 'block'; $('#speed').style.display = 'none';
-  camera.fov = 70; camera.updateProjectionMatrix(); walkAt(p[0], p[1], p[2]); walkUpdate(0);
+  camera.fov = 70; camera.updateProjectionMatrix(); walkAt(p[0], p[1], p[2]);
+  if(Number.isFinite(p[3])&&Math.abs(P.y-p[3])>1)P.y=p[3];
+  if(Number.isFinite(p[4]))P.pitch=p[4];
+  walkUpdate(0);
 }
-const garage = makeGarage(ctx, {drive, ride, camera, P, getMode: () => mode, lock: v => {locked = v;}, enterDrive, exitDrive});
+const garage = makeGarage(ctx, {drive, ride, camera, P, getMode: () => mode, lock: v => {locked = v;}, enterDrive, exitDrive, refreshWalk:()=>walkUpdate(0)});
 ctx.garage = garage;
-import('./trade.js?v=994').then(m => m.makeTrade(ctx)).catch(e => console.error('交易行', e));   // 地编 12-17：五个买卖点、货舱、行情
-import('./play_links.js?v=994').then(m => m.makePlayLinks(ctx)).catch(e => console.error('小游戏串联', e));   // 地编 12-17：小游戏串起来
-import('./news.js?v=994').then(m => m.startNews(ctx)).catch(e => console.error('早报', e));   // 地编 12-17：鹭岛早报和现场任务
+ctx.clearLifeKeys=()=>{for(const k of Object.keys(keys))keys[k]=false};
+import('./living.js?v=1012').then(({makeLiving})=>{
+  makeLiving(ctx);
+  import('./work_lounges.js?v=1012').then(m=>m.installWorkLounges(ctx)).catch(e=>console.error('网吧办公楼',e));
+  return import('./hypermarket.js?v=1012').then(m=>m.installHypermarkets(ctx));
+}).catch(e=>console.error('鹭岛生活启动失败',e));
+import('./taxi.js?v=1012').then(m=>m.makePassengerTaxi(ctx,{ride,guide,camera,P,mini,blocked,walkAt})).catch(e=>console.error('乘车平台启动失败',e));
+import('./trade.js?v=1012').then(m => m.makeTrade(ctx)).catch(e => console.error('交易行', e));   // 地编 12-17：五个买卖点、货舱、行情
+import('./mall_park.js?v=1012').then(m => m.makeMallPark(ctx)).catch(e => console.error('商场停车场', e));   // 地编 12-23：四座新商场露天停车场、地库口（停进地库 / 取车）
+import('./play_links.js?v=1012').then(m => m.makePlayLinks(ctx)).catch(e => console.error('小游戏串联', e));   // 地编 12-17：小游戏串起来
+import('./news.js?v=1012').then(m => m.startNews(ctx)).catch(e => console.error('早报', e));   // 地编 12-17：鹭岛早报和现场任务
 travelHud(ctx,mini);
+import('./bay.js?v=1012').then(m=>m.installBay(ctx)).catch(e=>console.error('鹭岛八景',e));
+stamp('任务');
 const quests = makeQuests(ctx, {game, garage, guide, drive, camera, P, controls, getMode: () => mode});
 const tutorial = makeTutorial(ctx, {city, ride, setMode: m => setMode(m), walkAt, guide});   // 新手教学 + 开局（G6，tutorial.js）
 
@@ -917,14 +983,17 @@ const tutorial = makeTutorial(ctx, {city, ride, setMode: m => setMode(m), walkAt
 setTod('day');
 ctx.look = {toySky, clouds, nightSky, sunDir, TOD, sun, hemi, sea, seaMat};   // 地编 景色七项：交给 scenery.js；?oldlook 不加载 = 老画面
 try {makeScenery(ctx);} catch (e) {console.warn('scenery', e);}
-import('./night_lights.js?v=994').then(m => {m.addLampHalos(ctx, street.ST, ground); m.addZslLanterns(ctx, W, ground); return m.makeNightLights(ctx);}).then(() => {const T = W.towers; if (T) {(ctx.lights = ctx.lights || []).push([T.x, T.z, 150, '150,110,255', .55], [T.x, T.z, 90, '90,190,255', .45]); city.buildLightmap(street.ST);}})   /* 双子塔灯光秀（紫、蓝）登记进灯光图，水面映得出来 */.catch(e => console.warn('夜景轮廓灯带', e));   // 生图建模 夜景第二轮：高楼、高架桥轮廓灯带（夜里才显示）
+import('./night_lights.js?v=1012').then(m => {m.addLampHalos(ctx, street.ST, ground); m.addZslLanterns(ctx, W, ground); return m.makeNightLights(ctx);}).then(() => {const T = W.towers; if (T) {(ctx.lights = ctx.lights || []).push([T.x, T.z, 150, '150,110,255', .55], [T.x, T.z, 90, '90,190,255', .45]); city.buildLightmap(street.ST);}})   /* 双子塔灯光秀（紫、蓝）登记进灯光图，水面映得出来 */.catch(e => console.warn('夜景轮廓灯带', e));   // 生图建模 夜景第二轮：高楼、高架桥轮廓灯带（夜里才显示）
 const clock = new THREE.Clock();
 let whereT = 0, frames = 0, fpsT = 0, fps = 0;
 const autoRes = makeAutoRes(renderer, pr => {composer.setPixelRatio(pr); nightFX.setPixelRatio(pr);});
-ctx.fx = {composer, nightFX, autoRes};   // 玩法设计 12-06：拍高清宣传图时临时把几个画面通道的分辨率一起调高
+ctx.fx = {composer, nightFX, autoRes};
+makeCoast(ctx,{setMode,walkAt});   // 玩法设计 12-06：拍高清宣传图时临时把几个画面通道的分辨率一起调高
 const focus = new THREE.Vector3();
 let shT = 0, shX = 0, shZ = 0;
+const FRAME_ERR = new WeakMap();   // 每帧回调的出错记账（见 tick 里的 onFrame 循环）
 function tick(dt) {
+  if(ctx.cutscene?.reefOnly){ctx.cutscene(dt);return}
   U.uTime.value += dt;
   if (mode === 'fly') {
     if (fly) {flyStep(dt); zoomT = null;} else {
@@ -940,7 +1009,7 @@ function tick(dt) {
     if (sceneTick.focusCamera) focus.copy(camera.position);
     else focus.set(drive.S.x, drive.S.y, drive.S.z);
   } else if (mode === 'drive') {
-    drive.update(dt, keys); drive.camera(camera, dt);
+    drive.update(dt, keys); drive.camera(camera, dt); ctx.transferView?.(camera,dt);
     focus.set(drive.S.x, drive.S.y, drive.S.z);
     $('#speed .v').textContent = Math.round(Math.abs(drive.S.v) * 3.6); {const gs = $('#speed .g'); if (gs) gs.style.setProperty('--p', Math.min(1, Math.abs(drive.S.v) / (drive.vehicle === 'bike' ? 9 : 40)));}
   } else {
@@ -957,7 +1026,7 @@ function tick(dt) {
   sky.position.copy(camera.position);
   clouds.position.set(camera.position.x, 0, camera.position.z); toySky.position.copy(camera.position); nightSky.position.copy(camera.position);
   // 近裁剪面跟着高度走（去掉了对数深度，靠这个保精度）
-  const nr = mode === 'walk' || mode === 'drive' ? .3 : Math.min(30, Math.max(.5, hgt * .02));
+  const nr = mode === 'walk' || mode === 'drive' ? ((mode==='drive'&&ctx.inCabin?.())||ctx.taxi?.riding ? .07 : .3) : Math.min(30, Math.max(.5, hgt * .02));
   if (Math.abs(camera.near - nr) / nr > .15) {camera.near = nr; camera.updateProjectionMatrix();}
   // 阴影：高空时不用每帧重画，挪动了或隔 0.5 秒再画
   if (hgt < 60) sun.shadow.autoUpdate = true;
@@ -968,39 +1037,77 @@ function tick(dt) {
   {const hd = mode === 'walk' ? P.yaw : mode === 'drive' ? drive.S.yaw : Math.atan2(controls.target.x - camera.position.x, controls.target.z - camera.position.z);
     mini.update(dt, focus.x, focus.z, hd, mode, mode === 'drive' ? Math.abs(drive.S.v) : 0, hgt);}
   guide.update(dt, mode, hgt);
-  for (const f of ctx.onFrame || []) f(dt);
+  // 地编 12-23（总策划）：每帧回调各自兜住——原来一个模块报错，异常冲出 tick()，requestAnimationFrame 不再续，整个游戏冻住（mall_folk.js 那次）。
+  //   现在单个出错只在控制台记一次，连续出错 30 帧就停掉它（标记 dead），别的照常跑；出错后又好了，计数清零
+  for (const f of ctx.onFrame || []) {const E = FRAME_ERR.get(f); if (E && E.dead) continue;
+    try {f(dt); if (E) E.n = 0;}
+    catch (e) {const R = E || {n: 0, dead: false, logged: false}; if (!E) FRAME_ERR.set(f, R); R.n++;
+      if (!R.logged) {R.logged = true; console.error('每帧回调出错（同一个只记这一次）：', (f.name || String(f).slice(0, 90)), e);}
+      if (R.n >= 30) {R.dead = true; console.error('每帧回调连续出错 30 帧，已停掉：', (f.name || String(f).slice(0, 90)));}}}
   if (station) station.update(dt, mode === 'walk' ? {x: P.x, y: P.y, z: P.z} : mode === 'drive' ? {x: drive.S.x, y: drive.S.y, z: drive.S.z} : null);
   if (toastT > 0) {toastT -= dt; if (toastT <= 0) $('#toast').style.opacity = 0;}
   whereT -= dt;
   if (whereT < 0) {whereT = .5; $('#where').textContent = whereAmI(focus.x, focus.z); $('#where').title = fps ? fps + ' 帧' : '';}   // 帧数只在鼠标悬停地名时显示（UI设计）
   frames++; fpsT += dt; if (fpsT > 1) {fps = Math.round(frames / fpsT); frames = 0; fpsT = 0; autoRes.feed(fps);}
 }
-const STY = makeStyle(THREE, renderer, scene, camera);   // 画风试验（?style=pixel / toon）
-function draw() {if(ctx.cutscene?.diningView){ctx.cutscene.diningView(renderer);return} if (ctx.express?.draw()) return; if (STY.render()) return; if (U.uSand.value > .5 && mode === 'fly') composer.render(); else if (useBloom()) nightFX.render(); else renderer.render(scene, camera);}
+stamp('主循环');
+summer(ctx);
+const STY = makeStyle(THREE, renderer, scene, camera, ctx);   // 画风试验（?style=pixel / toon）
+function draw(){drawWorld();ctx.bay?.afterDraw()}
+function drawWorld() {if(ctx.cutscene?.diningView){ctx.cutscene.diningView(renderer,drawCity);return} drawCity()}
+function drawCity(){if (ctx.express?.draw()) return; if (STY.render()) return; if (U.uSand.value > .5 && mode === 'fly') composer.render(); else if (useBloom()) nightFX.render(); else renderer.render(scene, camera);}
 function frame() {
-  tick(Math.min(.05, clock.getDelta()));
-  draw();
+  if(glGuard && (glGuard.state!=='ok'||renderer.getContext().isContextLost()))return;
+  if(document.hidden||window.xmArchives?.paused){clock.getDelta();requestAnimationFrame(frame);return}
+  if(ctx.islandStudio){clock.getDelta();requestAnimationFrame(frame);return}
+  try {
+    tick(Math.min(.05, clock.getDelta()));
+    if(glGuard && renderer.getContext().isContextLost())return;
+    draw();
+  }catch(e){
+    if(glGuard && renderer.getContext().isContextLost())return;
+    throw e
+  }
   requestAnimationFrame(frame);
 }
-if (tutorial.active) await tutorial.prepare((f, n, t) => prog(.9 + f * .1, '新手出生点：轮渡码头'));   // 新开局：先读码头一带，步行站到码头前
+stamp('轮渡');
+if (tutorial.active) await tutorial.prepare((f, n, t) => prog(.89 + f * .05, '新手出生点：轮渡码头'));   // 新开局：先读码头一带，步行站到码头前
 // 加载提速（生图建模）：室内场景（A 塔、帝景苑）登记在 ctx.deferBuild。玩家开局就在附近（读档在里面）的先建好再开场；其余开场后一个个在后台建，中间让出几帧给画面
+if (window.xmArchives?.resume && !tutorial.active && mode!=='walk')setMode('walk');
 {const DB = ctx.deferBuild || [], me = mode === 'walk' ? P : controls.target;
   for (const d of DB) if (Math.hypot(me.x - d.x, me.z - d.z) < d.r) {d.done = true; await d.run();}
-  const rest = DB.filter(d => !d.done); let k = 0; ctx.deferLeft = rest.length;
-  const next = () => {const d = rest[k++]; if (!d) return; setTimeout(async () => {const t0 = performance.now(); await d.run(); d.done = true; ctx.deferLeft--; console.log('后台建好', d.name, Math.round(performance.now() - t0) + 'ms'); next();}, 350);};
-  setTimeout(next, 700);
-  // 万一后台还没轮到就已经走到跟前（传送过去），立刻把它建了
-  (ctx.onFrame = ctx.onFrame || []).push(() => {if (!ctx.deferLeft) return; const q = mode === 'walk' ? P : controls.target; for (const d of rest) if (!d.done && !d.busy && Math.hypot(q.x - d.x, q.z - d.z) < d.r * .5) {d.busy = true; Promise.resolve(d.run()).then(() => {d.done = true; ctx.deferLeft--;});}});}
-// 地编 2026-12-17（流畅度第 3 样）：第一次上车、第一次走到 SM 门口要用的东西提前备好；加载画面里只占一小会儿，剩下的进游戏后趁空闲一次一两件地做（warmup.js，?nowarm 关）
-try {const {makeLightPool} = await import('./light_pool.js?v=994'); makeLightPool(ctx);} catch (e) {console.warn('固定灯位', e);}
-try {const {makeWarm} = await import('./warmup.js?v=994'), warmRT = new THREE.WebGLRenderTarget(4, 4, {type: THREE.HalfFloatType, samples: 4}), w = makeWarm(ctx, {target: () => STY.mode === 'none' ? null : warmRT}); if (w) {
+  const rest = DB.filter(d => !d.done); ctx.deferLeft = rest.length;
+  let nextScan=0;
+  (ctx.onFrame ||= []).push(() => {
+    if(!ctx.deferLeft||performance.now()<nextScan)return;
+    nextScan=performance.now()+300;
+    const q=mode==='walk'?P:mode==='drive'?drive.S:controls.target;
+    for(const d of rest) if(!d.done&&!d.busy&&Math.hypot(q.x-d.x,q.z-d.z)<Math.max(d.r,470)){
+      d.busy=true;Promise.resolve().then(()=>d.run()).then(()=>{d.done=true;ctx.deferLeft--}).catch(err=>{console.warn('室内加载重试',err);setTimeout(()=>d.busy=false,8000)});break;
+    }
+  });}
+prog(.95,'准备码头周边的光影');
+stamp('固定灯');
+try {const {makeLightPool} = await import('./light_pool.js?v=1012'); makeLightPool(ctx);} catch (e) {console.warn('固定灯位', e);}
+try {const {makeWarm} = await import('./warmup.js?v=1012'), warmRT = new THREE.WebGLRenderTarget(4, 4, {type: THREE.HalfFloatType, samples: 4}), w = !lean && makeWarm(ctx, {target: () => STY.mode === 'none' ? null : warmRT}); if (w && !lean) {
   const nearSM = () => [ctx.smIn, ctx.sm2In].some(m => {if (!m) return false; const [x, z] = m.toW(0, 0); return Math.hypot(camera.position.x - x, camera.position.z - z) < 1200;});
   w.add('车', () => [drive.car, drive.bike]); w.add('公交和单车', () => scene.children.filter(o => o.name === '线路公交' || o.name === '共享单车 · 骑行中'), () => true, true); w.add('SM', () => [ctx.smIn, ctx.sm2In].flatMap(m => m ? [m.inner, ...(m.lifts || []).map(l => l.root)] : []), nearSM);
-  w.addNear('周围', 400); await w.front(draw, 800);}} catch (e) {console.warn('预热', e);}
+  w.addNear('周围', 165); await w.front(draw, 40);}} catch (e) {console.warn('预热', e);}
+stamp('入岛');
 prog(1, '');
 $('#load').style.opacity = 0;
 setTimeout(() => $('#load').remove(), 700); glGuard?.ready(); ctx.pix = pix;
-ctx.loadMs = [Math.round(performance.now())]; requestAnimationFrame(() => {frame(); renderer.getContext().finish(); ctx.loadMs.push(Math.round(performance.now()));});   // [加载完, 第一张画面出来]，量加载多等了多久用
+window.xmArchives?.ready(ctx);
+try {
+ if(localStorage.getItem('xm.arrivalCard')==='1'){
+  const issue=()=>{if(!ctx.idcard||!ctx.avatar||document.getElementById('load'))return setTimeout(issue,250);
+    if(!ctx.idcard.issued())ctx.emit('avatar',ctx.avatar.get());
+    if(ctx.idcard.issued())localStorage.removeItem('xm.arrivalCard');
+  };
+  setTimeout(issue,800)
+ }
+}catch{}
+ctx.loadMs = [Math.round(performance.now())]; requestAnimationFrame(() => {frame(); stamp('首帧'); ctx.loadMs.push(Math.round(performance.now()));});   // [加载完, 第一张画面出来]，量加载多等了多久用
 
 // ---------- 测试接口 ----------
 // 大地图上点一下传送

@@ -19,6 +19,12 @@ function setup(list, opts = {}) {
   const daily = makeDaily(ctx, {S, save: () => saved = JSON.stringify(S), clock: () => now, ITEMS: [{n: '日光岩'}], FOOD: [{id: 'scm', n: '沙茶面'}, {id: 'hlj', n: '海蛎煎'}]});
   return {ctx, S, daily, adds, calls, emit: ctx.emit, setClock: n => now = n, saved: () => saved, money: () => wallet, renders: () => render};
 }
+check('中途离岗与练习都不能交整班委托', () => {
+  const q=setup([task('job',{target:'milktea'}),task('job3'),task('ferry')]);
+  const done={id:'milktea',stars:3,served:2};
+  for(const k of ['quit','practice','training'])q.emit('job_shift',{...done,[k]:true});
+  assert.equal(q.money(),0);q.emit('job_shift',done);assert.equal(q.money(),50);
+});
 check('旧存档当天三条和进度保留', () => {const list = [task('taxi', {c: 1, n: 3}), task('eat', {done: true, c: 1}), task('ferry')], q = setup(list); assert.deepEqual(q.daily.state().list, list); assert.equal(q.money(), 0);});
 check('旧版已全完成仅补发一次额外奖励', () => {const q = setup([task('taxi', {done: true}), task('eat', {done: true}), task('ferry', {done: true})]); q.daily.tick(); q.daily.tick(); assert.equal(q.money(), 60); const r = setup(null, {saved: q.saved()}); r.daily.tick(); assert.equal(r.money(), 0);});
 check('部分进度、错误事件、首次结算和重复事件', () => {const q = setup([task('taxi', {n: 2}), task('food'), task('ferry')]); q.emit('work'); q.emit('taxi_done'); assert.equal(q.daily.state().list[0].c, 1); assert.equal(q.money(), 0); q.emit('taxi_done'); q.emit('taxi_done'); assert.equal(q.money(), 25); assert.equal(q.daily.state().list[0].c, 2);});

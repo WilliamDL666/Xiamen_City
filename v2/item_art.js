@@ -1,5 +1,7 @@
-import {marketArt} from './market_art.js?v=994';
-import { FOOD_HD } from './ui_art.js?v=994';
+import {menuPicture} from './product_cards.js?v=1012';
+import {productArt} from './life_catalog.js?v=1012';
+import {marketArt} from './market_art.js?v=1012';
+import { FOOD_HD } from './ui_art.js?v=1012';
 // 只使用磁盘上确有对应文件的 ID。未知旧存档条目保留背包图标。
 const life = new Set([
   'mall_toothbrush',
@@ -138,8 +140,6 @@ const foodNames = {
   海蛎煎: 'hlj',
   鱼丸汤: 'ywt',
   肉粽: 'rz',
-  花生冰淇淋: 'ice',
-  冰淇淋: 'ice',
   矿泉水: 'water',
   薄饼: 'bb',
   明信片: 'card',
@@ -197,7 +197,10 @@ export const dishes = {
   牛奶: 'market_milk.png',
 };
 // 同一菜名跨店使用同一插图。自助冷柜里成串、成盘的原料由 food_props 按店区分。
+const counterPlates={蒜蓉烤生蚝:'baygrill',蛋挞:'baytart',海盐可颂:'baycroissant',芒果冰:'baymango'};
 const localPlates={
+  香菇鸡肉饭:'baymushroom',青菜瘦肉粥:'baycongee',海鲜面线:'bayvermicelli',
+  脆皮烤肠:'baysausage',白桃乌龙:'baypeach',海豚糖画:'baydolphin',红糖冰粉:'bayjelly',茉莉花茶:'bayjasmine',麻糍:'baymochi',鱼丸串:'bayballs',
   海盐拿铁:'seasalt',海风椰青:'coconut',桂花冷萃:'cold',拌面:'peanutnoodle',椰子酥:'coco',
   茉莉鲜奶:'jasmine',青柠冷泡:'lime',芋圆烧仙草:'herb',芋泥冰沙:'taro',杏仁茶:'almond',
   黄油曲奇:'cookies',乳酪卷:'roll',奶油卷:'creamroll',海鲜面:'seafood',虾面:'prawn',鱼丸面:'ballnoodle',
@@ -207,7 +210,37 @@ const localPlates={
   金汤海鲜面:'seafood',西瓜汁:'melon',鸡肉串:'chicken',牛乳甜筒:'cone',草莓双球:'pinkice',
   薯条可乐餐:'friescola',招牌双层汉堡:'doubleburger',白毫银针:'white',大红袍:'black',茶点礼盒:'gift'
 };
+// 菜名与口味分开。摊位、手中餐盒和图鉴都用同一份出餐图。
+const street = {
+  zeng_noodle:'food_hd/scm.webp', zeng_oyster:'food_hd/hlj.webp', zeng_skewer:'minigame/bbq/sk_pork_done.webp',
+  zeng_ice:'food_hd/tsd.webp', zeng_fruit:'food_hd/sgt.webp', zeng_peanut:'food_hd/hst.webp',
+  zeng_tea:'minigame/milktea/done_milk.webp', zeng_soup:'food_hd/ywt.webp', zeng_roll:'food_hd/zwx.webp',
+  zeng_sea:'minigame/bbq/oyster_done.webp', zeng_juice:'goods/mango_ice.webp', zeng_duck:'food_hd/jmy.webp',
+  zeng_jelly:'menu/local/herb.webp', zeng_pancake:'food_hd/mjg.webp'
+};
 const specialty={
+  焗龙虾:'goods/lobster.webp',
+  香煎三文鱼:'goods/dish_salmon.webp',
+  窑烤披萨:'goods/dish_pizza.webp',
+  烤牛排:'goods/dish_roast.webp',
+  海鲜冷盘:'goods/dish_seafood.webp',
+  三文鱼刺身:'goods/dish_sashimi.webp',
+  黑森林蛋糕:'goods/dish_blackforest.webp',
+  莓果芝士塔:'goods/dish_berry.webp',
+  鲜榨柳橙汁:'goods/dish_orange.webp',
+  双层下午茶:'goods/dish_tea.webp',
+  咖啡蛋糕套餐:'goods/dish_cake_set.webp',
+  船长帽:'goods/dish_hat.webp',
+  手作点心:'goods/dish_dumpling.webp',
+  海鲜沙茶面:'food_hd/scm.webp',手打鱼丸汤:'food_hd/ywt.webp',香煎牛排:'menu/seat/steak.webp',
+  田园沙拉:'goods/salad.webp',鲜切水果:'food_hd/home_fruit.webp',拿铁咖啡:'menu/cafe_latte.png',
+  花生冰淇淋:'food_hd/mall_icecream_peanut.webp',冰淇淋:'menu/local/cone.webp',冰棍:'food_hd/ice.webp',
+  海鲜粥:'food_hd/hxz.webp',椰子水:'menu/local/coconut.webp',二楼自助餐:'food_hd/hotel_suite_meal.webp',
+  厦门馅饼:'food_hd/xb.webp',闽南茶礼:'menu/local/gift.webp',
+  花砖磁贴:'life/items/magnet.webp',海风明信片:'life/items/post_island.webp',骑楼手账:'life/items/sm_notebook.webp',
+  厦门手绘地图:'life/items/sm_book_map.webp',岛屿诗集:'life/items/book_arcade.webp',口袋笔记本:'life/items/sm_book_cat.webp',
+  五香卷:street.zeng_roll,手摇奶茶:street.zeng_tea,炭火肉串:street.zeng_skewer,满煎糕:street.zeng_pancake,
+  蒜蓉烤生蚝:street.zeng_sea,芒果冰:street.zeng_juice,炸五香:street.zeng_roll,
   牛角包:'menu/cafe_croissant.png',海盐可颂:'menu/cafe_croissant.png',手冲咖啡:'menu/cafe_americano.png',
   草莓千层蛋糕:'menu/seat/cake.webp',炙烧三文鱼寿司:'menu/seat/sushi.webp',厚切牛排:'menu/seat/steak.webp',
   蛋挞:'food_hd/home_tart.webp',酥脆鸡腿堡:'menu/burger_chicken.png',清蒸鱼:'minigame/home/dish_fish.webp',
@@ -232,6 +265,10 @@ const plush = [
 ];
 const aliases = { sm_j_pearl: 'cft_pearl', sm_mug: 'cup_porcelain', mall_umbrella: 'umbrella_fold' };
 export function itemArt(id, name) {
+  if(id?.startsWith?.('seaside_')&&Object.hasOwn(counterPlates,name))return base+'menu/local/'+counterPlates[name]+'.webp';
+  const card = menuPicture(id,name);
+  if(card)return card;
+  if(Object.hasOwn(street,id))return base+street[id];
   if (Object.hasOwn(localPlates,name)) return base+'menu/local/'+localPlates[name]+'.webp';
   if (Object.hasOwn(specialty,name)) return base+specialty[name];
   const extra = marketArt(id);
@@ -254,7 +291,7 @@ export function itemArt(id, name) {
     const k = raw[id.slice(2)];
     return base + 'minigame/home/' + k + (k.includes('.') ? '' : '.webp');
   }
-  return '';
+  return productArt(id) || productArt(name);
 }
 export function itemPic(id, size = 0, name) {
   const src = itemArt(id, name);

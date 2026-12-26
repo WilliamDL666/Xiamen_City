@@ -1,8 +1,9 @@
-import {refreshed,poolSheet} from './park_tide.js?v=994';
+import {refreshed,poolSheet} from './park_tide.js?v=1012';
+import {gardenLots} from './wonder_parks.js?v=1012';
 // 三园游线按方特公开导览中的主题组合缩尺编排，项目 id 与既有存档保持一致。
 // 每个项目独立指定场地位置、体量，入口朝向从最近的主游线推导。
 // https://xiamen.fangte.com/dreamland/ParkMap  https://xiamen.fangte.com/oriental/RoutesService
-import {fairOpen,fairLots} from './park_fair.js?v=994';
+import {fairOpen,fairLots} from './park_fair.js?v=1012';
 const layouts=[
   {
     W:250,D:209,
@@ -75,7 +76,7 @@ export function groundsPlan(T,n){
 
 const ink='#254258',wood='#9b5938',pearl='#fff0c9',gold='#ffba49',red='#cb4932';
 const pool=(water,x,z,pad=0)=>water.some(([u,v,w,d])=>((x-u)/(w+pad))**2+((z-v)/(d+pad))**2<1);
-function walks(plan,x,z,pad){
+export function walks(plan,x,z,pad){
   for(const {points,w} of plan.lanes){
     const radius=w*.5+pad;
     for(let i=1;i<points.length;i++){
@@ -158,7 +159,7 @@ export function landscape(q,n,plan){
     Math.abs(x)<W-r&&Math.abs(z)<D-r&&z<D-29&&!pool(water,x,z,r)&&
     !points.some(p=>hypot(x-p.x,z-p.z)<p.s*24+r)&&!walks(plan,x,z,r);
   plan.lots=fairOpen?fairLots(plan,free):[];
-  const clear=(x,z,r)=>free(x,z,r)&&!plan.lots.some(([a,b,,R])=>hypot(a-x,b-z)<R+r);
+  const clear=gardenLots(plan,(x,z,r)=>free(x,z,r)&&!plan.lots.some(([a,b,,R])=>hypot(a-x,b-z)<R+r));
   for(let i=0;i<ring.length-1;i++){
     const [x,z]=ring[i],[u,v]=ring[i+1],a=Math.atan2(z-v,u-x),s=i%2?1:-1;
     const [X,Z]=at(x,z,a,0,s*(7.87+1.3*cos(i*4)));
@@ -183,11 +184,15 @@ export function landscape(q,n,plan){
     const x=(W-3)*sin(i*16.79),z=(D-3)*cos(i*3.069);
     if(!clear(x,z,1.6))continue;
     if(i%4===0&&hypot(x,z)>68)tree(x,z,7.1+i%9,i%7===4);
-    else if(i%5===0){
-      o(x,2.74,z,5.4,3.44,4.9,'#328059',6);
-      o(x+1.2,4.66,z,3.74,2.43,4.32,'#77a755',6);
+    else if(i%5===0&&clear(x,z,4.4)){
+      o(x,1.61,z,3.933,2.001,3.472,'#248562',9);
+      o(x+.94,2.797,z-.7,2.769,1.54,2.883,'#64af64',9);
+      o(x-2.134,1.78,z+.685,1.869,1.487,1.837,'#93c967',8);
+    }else{
+      const R=clear(x,z,3.1)?2.263:1.176;
+      o(x,.54,z,R,.76+(i%5)*.211,R*.912,i%2?'#368755':'#68a851',8);
+      o(x+R*.639,.426,z-.421,R*.747,.83,R*.624,i%3?'#83c167':'#409969',7);
     }
-    else o(x,1.04,z,2.4+i%3,1.6+(i%5)*.34,2.7+i%2,i%2?'#3c834d':'#65a052',7);
   }
   for(const [j,name] of plan.labels.entries()){
     const k=Math.floor((j+.43)*ring.length/4);

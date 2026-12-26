@@ -1,6 +1,6 @@
 // 环岛沙滩。小物按真实地形三角面摆放，一批网格循环使用。记录本局找到的品种。
-import {kitchen} from './retail_food.js?v=994';
-import {coastPoint,sandLevel} from './tide_plan.js?v=994';
+import {kitchen} from './retail_food.js?v=1012';
+import {coastPoint,sandLevel} from './tide_plan.js?v=1012';
 const {sin,cos,abs,PI,hypot}=Math;
 function collectible(T,kind){
   const k=kitchen(T), star=kind===2;
@@ -100,7 +100,7 @@ export function beachLife(ctx,root){
   addEventListener('keydown',e=>{
     if(!chosen||e.repeat||e.code!=='KeyF'||ctx.getMode?.()!=='walk'||ctx.avatar?.busy()||ctx.phoneUI?.open||e.target.closest?.('input,textarea,[contenteditable]'))return;
     e.preventDefault();e.stopImmediatePropagation();
-    const {item}=chosen;collection.add(item.kind);if(item.kind===2)item.rest=item.time+5;else item.until=item.time+120;
+    const {item}=chosen;collection.add(item.kind);ctx.emit?.('beach_pick',{id:item.kind});if(item.kind===2)item.rest=item.time+5;else item.until=item.time+120;
     if(item.crab)item.crab.release=item.time+9;
     ctx.toast?.(names[item.kind]+' · '+collection.size+' / 4',['拾到一枚扇贝壳','收下一枚花纹海螺','观察完海星，留在浅滩','沙蟹在掌心动了动，你把它放回潮沟'][item.kind]);
     chosen=null;hint.style.display='none';

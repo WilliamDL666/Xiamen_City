@@ -31,7 +31,7 @@ export function typedBlocks(T,models) {
   if(new URLSearchParams(location.search).has('oldbldtype'))return null;
   let table,meta;
   const state={enabled:false,bytes:0,unmatched:0,variants:0};
-  const mapping=Promise.all([fetchJSON('data/bld_types.json?v=994'),fetchJSON('data/typed/catalog.json?v=994')])
+  const mapping=Promise.all([fetchJSON('data/bld_types.json?v=1012'),fetchJSON('data/typed/catalog.json?v=1012')])
     .then(([{b,types,stats},info])=>{table={b,types};meta=info;meta.stats=stats;})
     .catch(e=>console.warn('楼型分类不可用，保留原楼',e));
   function bind(key,buildings){
@@ -44,7 +44,7 @@ export function typedBlocks(T,models) {
     await mapping;
     if(!meta)return;
     try {
-      const packs=await Promise.all(['data/typed/hi.bin?v=994','data/typed/lo.bin?v=994','data/typed/far.bin?v=994'].map(u=>unpack(T,u)));
+      const packs=await Promise.all(['data/typed/hi.bin?v=1012','data/typed/lo.bin?v=1012','data/typed/far.bin?v=1012'].map(u=>unpack(T,u)));
       const built={};
       for(const {v,dim,eave} of Object.values(meta.catalog).flat()){
         const [hi,lo,far]=packs.map(p=>p.models[v]);
@@ -89,9 +89,9 @@ export function chooseType(meta,b,R,nx,nz,fw,dp) {
       let x=flip?-nz:nx,z=flip?nx:nz;
       const dot=sea?sea[0]*x+sea[1]*z:0;
       if(dot<0){x=-x;z=-z;}
-      const tie=Math.sin((R.cx*4.71+R.cz*1.713+v.charCodeAt(v.length-1))*18.37)*.107;
+      const tie=Math.sin(((b.__row==null?R.cx*4.71+R.cz*1.713:b.__row*700)+v.charCodeAt(v.length-1))*18.37)*.107;
       const score=Math.abs(Math.log(sx))+Math.abs(Math.log(sz))+1.5*Math.abs(Math.log(sy))+
-        .34*Math.abs(Math.log(sx/sz))+tie+(sea?1.6*(1-Math.abs(dot)):flip*(b.f?.length ? .45 : .15));
+        .34*Math.abs(Math.log(sx/sz))+tie+(sea?1.6*(1-Math.abs(dot)):flip*(b.f?.length||b.__front!=null ? .45 : .15));
       if(!best||score<best.score)best={v,sx,sy,sz,nx:x,nz:z,score};
     }
   }

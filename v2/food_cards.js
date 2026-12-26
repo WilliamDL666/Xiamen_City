@@ -1,4 +1,4 @@
-import {itemArt} from './item_art.js?v=994';
+import {itemArt} from './item_art.js?v=1012';
 // 世茂和校园食堂共用菜单，复用各自的 data-i 事件、快捷键和结算。
 const theme=`
 .xmenu.meal-card{width:min(670px,95vw);padding:14px 16px!important;border-radius:24px!important;
@@ -17,6 +17,7 @@ body:has(.meal-card) .skillLesson{visibility:hidden}
 .meal-card section button{display:flex;align-items:center;gap:10px;padding:7px 8px;text-align:left;position:relative;min-width:0}
 .meal-card button img{width:clamp(66px,10.5vw,89px);height:clamp(66px,10.5vw,89px);object-fit:contain;
  border-radius:12px;background:radial-gradient(#fff 40%,#ffedd3);padding:3px;box-sizing:border-box}
+.meal-card button img[src*="/stock9/"]{background:none;padding:0;border-radius:20%;box-shadow:0 2px 5px #60372022}
 .meal-card button span{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0;overflow-wrap:anywhere}
 .meal-card button b{font-size:17px;line-height:1.35;padding-right:18px}
 .meal-card button small{font:700 13px/1.42 var(--ui-font);color:var(--ui-dim);font-variant-numeric:tabular-nums}
@@ -55,7 +56,7 @@ export function showFoodMenu(el,title,items,foot,close){
   head.append(node('strong',title),exit);
   items.forEach((o,i)=>{
     const card=node('button'),img=node('img'),label=node('span'),price=node('small');
-    card.dataset.i=i;card.type='button';img.alt='';img.src=o.art||itemArt(o.id||o.n,o.n);if(o.n==='中杯')img.style.padding='10px';
+    card.dataset.i=i;card.type='button';img.alt=o.n;const src=o.art||itemArt(o.id||o.n,o.n);if(src)img.src=src;else img.hidden=true;
     const [cash,...rest]=(o.sub||'').split(/(¥[\d.]+)/).slice(1);
     if(cash)price.append((o.sub||'').split(cash)[0],node('em',cash),rest.join(''));else price.textContent=o.sub||'';
     label.append(node('b',o.n),price);card.append(img,label);

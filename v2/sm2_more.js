@@ -1,4 +1,4 @@
-import {ruby} from './ruby_hall.js?v=994';
+import {ruby} from './ruby_hall.js?v=1012';
 // ---------- SM 新生活广场（二期）：能走进去的店、蓝楼影城 / 电玩城、红楼美食街、天桥通道（生图建模 2026-12-10，总策划）----------
 // 用户：「二期的店也接着做，一二期用之前做的廊桥连在一起，要有烤肉店、火锅店、特色菜店、电玩城、电影院，按真实店铺」
 // 店名照 docs/会话笔记/SM店铺清单.md（网上公开资料，多为 2016～2019 年旧文）。真实楼层在游戏里对不上的写在清单里。
@@ -11,9 +11,9 @@ import {ruby} from './ruby_hall.js?v=994';
 // 12-10 第三轮：按 OSM 真实轮廓重摆——圆楼本地 +x = 东轴（顺嘉禾路）、−w = 北轴，正门朝南；蓝楼在北边（L2 天桥从蓝楼东墙进来，穿蓝楼 L2、玻璃连廊走进圆楼扶梯湾），
 //   L3 从扶梯湾后墙走连廊进影城大堂；红楼在西边（L3 从圆楼 210° 出去拐向西，进红楼美食街）
 
-import {retailAccents} from './retail_accents.js?v=994';
-import {wearStore} from './retail_wear.js?v=994';
-import {SHOPKIT} from './sm_shopkit.js?v=994';   // 地编 12-12 第 ③ 批：二期主力店的店内摆法（书店 / 数码 / 童装，和一期同一套）
+import {retailAccents} from './retail_accents.js?v=1012';
+import {wearStore} from './retail_wear.js?v=1012';
+import {SHOPKIT} from './sm_shopkit.js?v=1012';   // 地编 12-12 第 ③ 批：二期主力店的店内摆法（书店 / 数码 / 童装，和一期同一套）
 
 // 能走进去的店
 export const SM2_SHOPS = [
@@ -34,7 +34,7 @@ export const SM2_SHOPS = [
   {id: 's2_digital', name: '蓝湾数码', en: 'DIGITAL · 手机 电脑', kind: 'digital', col: ['#0f2a4a', '#7fd3ff'], seg: [3, 150]},
 ];
 // 圆楼各层门面（只做门面，[店名, 店内图格子]）；红楼美食街门面
-import {toyRoom} from './sm_wings.js?v=994';
+import {toyRoom} from './sm_wings.js?v=1012';
 const RING = [
   [['POLO RALPH LAUREN', 7], ['TOMMY HILFIGER', 7], ['PANDORA', 8], ['SEPHORA 丝芙兰', 13], ['Apple', 12], ['星巴克', 6], ['纪梵希', 13]],
   [['ZARA', 7], ['Bershka', 7], ['Stradivarius', 7], ['ZARA HOME', 9], ['MUJI 无印良品', 9], ['玩具反斗城', 0], ['香港传奇', 2]],
@@ -139,7 +139,7 @@ export function buildSm2More(H) {
   // ---- 桌椅小件 ----
   const table = (F, u, v, y, o = {}) => {const w = o.w || 1.3, d = o.d || .8, c = o.c || '#5a3c28';
     if (o.round) {fcyl(F, vcM, u, y, v, .08, .2, .72, 8, '#3a3a3a'); fcyl(F, vcM, u, y + .72, v, o.round, o.round, .05, 20, c);}
-    else {fbox(F, vcM, u, y, v, .12, .72, .12, '#3a3a3a'); fbox(F, vcM, u, y + .72, v, w, .05, d, c);}
+    else {fbox(F, vcM, u, y, v, .12, .72, .12, '#3a3a3a'); fbox(F, vcM, u, y + .72, v, w + (o.rim || 0), .05, d, c);}
     const sx = o.round ? o.round + .35 : w / 2 - .3, n = o.round ? 4 : 2;
     if (o.round) for (let i = 0; i < 4; i++) {const a = i * Math.PI / 2 + .4; fbox(F, vcM, u + Math.cos(a) * (o.round + .3), y, v + Math.sin(a) * (o.round + .3), .42, .45, .42, o.cc || '#6b4a32');}
     else for (const s of [-1, 1]) for (let j = 0; j < n; j++) fbox(F, vcM, u - sx + j * 2 * sx / Math.max(1, n - 1) * (n > 1 ? 1 : 0), y, v + s * (d / 2 + .3), .42, .45, .42, o.cc || '#6b4a32');
@@ -167,13 +167,13 @@ export function buildSm2More(H) {
     zone(F, -hw + .3, hw - .3, .2, D - .3, y0); zone(F, -dw + .2, dw - .2, -.6, .6, y0);
     const k = S.kind;
     if (k === 'bbq') {   // 宫绣：桌上嵌烤盘、头顶排烟管；后面收银台 + 菜单
-      for (const u of [-hw / 2, hw / 2]) for (let v = 2.6; v < D - 2.2; v += 2.6) {table(F, u, v, y0, {w: 1.2, d: .9, c: '#2b2b2b', cc: '#8a6a48'});
+      for (const u of [-hw / 2, hw / 2]) for (let v = 2.6; v < D - 2.2; v += 2.6) {table(F, u, v, y0, {w: 2, d: 1.07, rim: .16, c: '#2b2b2b', cc: '#8a6a48'});
         fcyl(F, vcM, u, y0 + .775, v, .3, .3, .02, 20, '#55575a'); fcyl(F, vcM, u, y0 + .79, v, .24, .24, .015, 20, '#1a1a1a'); for (let i = -2; i <= 2; i++) fbox(F, steelM, u + i * .09, y0 + .8, v, .02, .01, .44); fxP('grill', F, u, v, y0 + .81);
         fcyl(F, steelM, u, y0 + 1.75, v, .32, .12, .22, 16); fcyl(F, steelM, u, y0 + 1.97, v, .12, .12, yc - y0 - 1.97, 12);}   // 排烟罩 + 排烟管
       fbox(F, vcM, 0, y0, D - .9, 3, 1.05, .7, '#3a2a1e'); fbox(F, vcM, 0, y0 + 1.05, D - .9, 3.1, .05, .8, '#c9a46a'); obs(F, -1.7, 1.7, D - 1.4, D, y0);
       fquad(F, glowM, [[-1.6, y0 + 1.9, D - .03], [1.6, y0 + 1.9, D - .03], [1.6, y0 + 2.7, D - .03], [-1.6, y0 + 2.7, D - .03]], undefined, '#f4d9a0');}
     else if (k === 'hotpot') {   // 火锅：桌上锅（红汤白汤）、旁边调料台、红灯笼
-      for (const u of [-hw / 2 + .3, hw / 2 + .3]) for (let v = 2.4; v < D - 1.6; v += 2.5) {table(F, u, v, y0, {w: 1.3, d: .9, c: '#e9e4dc', cc: '#7a2a20'});
+      for (const u of [-hw / 2 + .3, hw / 2 + .3]) for (let v = 2.4; v < D - 1.6; v += 2.5) {table(F, u, v, y0, {w: 2, d: 1.07, rim: .16, c: '#e9e4dc', cc: '#7a2a20'});
         fcyl(F, steelM, u, y0 + .77, v, .3, .27, .16, 20); fcyl(F, vcM, u - .1, y0 + .93, v, .2, .2, .005, 16, '#c3301c'); fcyl(F, vcM, u + .13, y0 + .931, v, .12, .12, .005, 12, '#f2ead8'); fxP('pot', F, u, v, y0 + .93);
         fico(F, vcM, u, y0 + 2.4, v, .22, '#d6281e', 1); fcyl(F, vcM, u, y0 + 2.6, v, .01, .01, yc - y0 - 2.6, 3, '#222');}
       const su = -hw + .45; fbox(F, vcM, su, y0, D / 2, .7, .9, D - 3, '#ece7df'); obs(F, -hw, su + .5, 1.5, D - 1.5, y0);   // 调料台（靠一边墙）

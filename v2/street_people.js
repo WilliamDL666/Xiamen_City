@@ -1,13 +1,13 @@
-import {DUTY, RIG_GAIT} from './street_walk.js?v=994';
-import {streetDuet} from './street_duet.js?v=994';
-import {cast} from './island_cast.js?v=994';
+import {DUTY, RIG_GAIT} from './street_walk.js?v=1012';
+import {streetDuet} from './street_duet.js?v=1012';
+import {cast} from './island_cast.js?v=1012';
 // 路人沿用原来的行走路径与远景实例。近景独立骨骼，衣服、脸型和头发取自玩家捏脸目录。
 import {beginContact,impactPose,landContact} from './street_impacts.js';
-import {figureMaterial,sharedFaces,streetTwin} from './street_twin.js?v=994';
-import {makeAvatarParts,randomLook} from './avatar_parts.js?v=994';
-import {pose,oldAvatar} from './avatar_rig.js?v=994';
-import {handProp,placeProp,holdUmbrella,textTarget,button,installPanelStyles,unlocked} from './people_props.js?v=994';
-import {outdoorShopEntries} from './nearby_shops.js?v=994';
+import {figureMaterial,sharedFaces,streetTwin} from './street_twin.js?v=1012';
+import {makeAvatarParts,randomLook} from './avatar_parts.js?v=1012';
+import {pose,oldAvatar} from './avatar_rig.js?v=1012';
+import {handProp,placeProp,holdUmbrella,textTarget,button,installPanelStyles,unlocked} from './people_props.js?v=1012';
+import {outdoorShopEntries} from './nearby_shops.js?v=1012';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const STORE='xm.streetFriends.1';
@@ -19,12 +19,21 @@ function hash(x) {
   x=Math.imul(x^(x>>>15),0x846ca68b);
   return (x^(x>>>16))>>>0;
 }
+// 风格固定在这位街坊的编号上，近远景切换与重新进街都保持一致。
+const moods=[
+  ['爽朗',1.09,.25,.072,'走呀，前面有场球赛，一起去加油？'],
+  ['沉稳',1.02,-.09,.017,'我喜欢沿着老街散步，听骑楼下的人聊家常。'],
+  ['好奇',.95,.09,.19,'刚才那个路口有家新店，你也发现了吗？'],
+  ['悠闲',.88,-.17,.098,'慢慢走吧，等会儿海边的光会很好看。'],
+  ['利落',1.16,.29,.032,'我正赶去码头，来得及一起坐下一班船！']
+];
+function manner(p){return moods[(p.person>>>5)%moods.length]}
 function profile(p,look) {
   const n=p.person, id=look.age==='kid'?11:n%(jobs.length-1);
   const family='陈林黄张王李吴蔡郑杨洪许苏周郭曾叶钟庄彭方江赵沈';
   const given=['颂','小雨','知秋','明旭','阿青','海风','辰宇','安琪','嘉乐','一凡','小溪','云帆','宜宁','子扬','晓岚','小海','佳琪','可心','文静','语晴','念南','清和','又安','清源','梓涵'];
   const name=family[hash(n)%family.length]+(look.age==='elder'?'师傅':given[hash(n+2)%given.length]);
-  return {name,job:look.role||(look.age==='elder'?'退休':'')+jobs[id],story:look.role?('我是'+look.role+'，'+stories[id]):stories[id]};
+  return {name,temper:manner(p)[0],job:look.role||(look.age==='elder'?'退休':'')+jobs[id],story:look.role?('我是'+look.role+'，'+stories[id]):stories[id]};
 }
 
 // 共享每款衣服的顶点与材质；每次只克隆一副关节。离开近景即归还池中。
@@ -154,6 +163,16 @@ function actors(ctx,looks,batches) {
       // 实例从脚跟落地开始计步，骨骼从支撑脚位于胯部正下方开始。
       const phase=Number.isFinite(p.ph)?p.ph-Math.PI*DUTY:p.s*p.dir*(gait?1/(gait*root.scale.z):6.2);
       pose(rig,p.action,onFoot?phase:time,0,gait);
+      if(p.action==='walk'&&!p.raining){
+        const [, ,swing,gaze]=manner(p),bias=Math.sin(phase);
+        rig.head.rotation.y+=gaze*Math.sin(time*1.07+p.person%9);
+        rig.spine.rotation.x+=swing*.19;
+        rig.spine.rotation.z+=gaze*.25*bias;
+        for(let j=0;j<2;j++){
+          rig.arms[j].rotation.x+=(j?-1:1)*swing*bias;
+          rig.elbows[j].rotation.x-=Math.max(0,swing)*.7;
+        }
+      }
       if(p.st>0){   // 样子（street_crowd.js）：老人驼背，看手机
         if(p.sty===1){rig.spine.rotation.x+=.3*p.st;rig.head.rotation.x-=.22*p.st;for(const arm of rig.arms)arm.rotation.x-=.26*p.st;}
         if(p.sty===3&&p.action==='walk'&&!p.raining){rig.phone.visible=true;rig.arms[1].rotation.set(-.62,-.16,.03);rig.elbows[1].rotation.set(-1.75,0,0);rig.head.rotation.x=.34;}
@@ -177,7 +196,7 @@ const anecdotes={
   客轮船长:'航线天天走，海上的晚霞却没有两天一样。',园艺师:stories[6],篮球教练:'突破前先看对手的重心。想去体育中心跟我过两招吗？',文创店员:'新到了一批手绘明信片，我们一起去逛逛吧。',赛车手:'海风很大，今天绕岛兜风一定很舒服。',咖啡师:stories[1],摄影师:stories[2],运动教练:'运动前先活动手腕和肩膀，今天想挑战哪一项？'
 };
 const actionLines={
-  shake:['握手','很高兴认识你，常来这条街走走。'],five:['击掌','配合得真好！'],hug:['拥抱','谢谢你，今天的心情好多啦。'],
+  hold:['牵手散步','风很舒服，下次再一起走走。'],shake:['握手','很高兴认识你，常来这条街走走。'],five:['击掌','配合得真好！'],hug:['拥抱','谢谢你，今天的心情好多啦。'],
   dance:['一起跳舞','再练两次，咱们就能一起上台了！'],photo:['合影','这张合影有风吹过的感觉。'],gift:['送礼','谢谢你的馅饼！下回我带花生汤来。'],
   coffee:['喝咖啡','海风配咖啡，这一刻真舒服。'],shop:['一起逛街','这里好多有趣的小玩意儿。']
 };
@@ -225,7 +244,7 @@ function dialogue(ctx,looks) {
   function paint(){
     const heart=document.createElement('i'),full=document.createElement('b');
     full.textContent='♥'.repeat(liked());heart.append(full,'♥'.repeat(5-liked()));
-    score.replaceChildren(info.job,' · ',['初识','街坊','熟人','朋友','好友','挚友'][liked()],heart);
+    score.replaceChildren(info.job,' · '+info.temper+' · ',['初识','街坊','熟人','朋友','好友','挚友'][liked()],heart);
   }
   function close(){
     cancel?.();
@@ -273,7 +292,7 @@ function dialogue(ctx,looks) {
       ctx.avatar?.wave?.();talk.wave=now+1.9;
     }
     function chatter(){
-      options.append(button('打个招呼',greet,true),button('聊聊天',()=>tell(anecdotes[info.job]||info.story)),
+      options.append(button('打个招呼',greet,true),button('聊聊天',()=>tell((talk.chats=(talk.chats||0)+1)%2?manner(talk)[4]:(anecdotes[info.job]||info.story))),
         button('问个路',()=>tell(targets.length?directions(targets[route++%targets.length]):'手机地图里可以查到最近的景点。')),
         button('附近美食',()=>tell(places.length?directions(places[meal++%places.length]):'去八市逛一圈吧，记得尝尝沙茶面！')));
       const stop=targets.find(q=>distance(q,p)>32&&distance(q,p)<650);
@@ -318,7 +337,7 @@ function dialogue(ctx,looks) {
       });
     }
     function acts(){
-      for(const action of ['shake','five','hug','dance','photo'])options.append(button(actionLines[action][0],()=>together(action),action==='five'));
+      for(const action of ['shake','five','hug','hold','dance','photo'])options.append(button(actionLines[action][0],()=>together(action),action==='five'));
       const b=button(record.gift===day()?'今日已送礼':'送馅饼 ¥12',()=>together('gift'));b.disabled=record.gift===day();options.append(b);
     }
     function dates(){
@@ -475,11 +494,11 @@ export function streetPeople(ctx,looks,peds,posAt,batches){
     if(!active.has(p)){
       // 简化行人恢复正常步速，同步清掉近景躲雨的跑步姿态。
       if(p.hurry||p.foundCover){p.hurry=p.foundCover=false;p.weatherNext=0;}
-      return 1;
+      return manner(p)[1];
     }
     if(p===chat.talking) return 0;
     if(clock<(p.pauseUntil||0))return 0;
-    return p.hurry?1.75:1;
+    return p.hurry?1.75:manner(p)[1];
   }
   function draw(p,y,bearing) {
     p.y=y;

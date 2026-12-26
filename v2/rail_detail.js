@@ -1,5 +1,6 @@
-import { finishKit } from './finish_kit.js?v=994';
+import { finishKit } from './finish_kit.js?v=1012';
 export const renovated = !new URLSearchParams(location.search).has('oldconcourse');
+import {railWait} from './finish_transit.js?v=1012';
 export function railDetail(ctx, root, holes, bands, roof, rect, train) {
   if (!renovated) return null;
   const T = ctx.THREE,
@@ -249,6 +250,7 @@ export function railDetail(ctx, root, holes, bands, roof, rect, train) {
     }
   }
   let stat = kit.finish();
+  railWait(root,bands);
   // 为移动编组加连续深色窗带、窗孔、裙边和车门框。所有附件随列车位移。
   if (train.g) {
     let rail = finishKit(T, train.g, '动车车窗'),

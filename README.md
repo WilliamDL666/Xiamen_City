@@ -1,4 +1,8 @@
-# 厦门 · 1:1 玩具城市
+# 厦门 Online
+
+[换电脑继续开发](docs/开发接手.md) · [网页试玩](https://williamdl666.github.io/Xiamen_City/)
+
+开发使用 `main` 分支，网页发行文件保存在 `gh-pages`。本地预览无需配置在线服务或 API 密钥。
 
 three.js 网页 3D 游戏，1:1 还原厦门岛，画风是哑光玩具风。
 

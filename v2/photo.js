@@ -1,6 +1,6 @@
-import {audioOut} from './sound_desk.js?v=994';
-import {makeDrone} from './drone.js?v=994';
-import {makePostcards} from './postcards.js?v=994';
+import {audioOut} from './sound_desk.js?v=1012';
+import {makeDrone} from './drone.js?v=1012';
+import {makePostcards} from './postcards.js?v=1012';
 // 拍照模式（外包任务书 2 · 2026-12-03；任务书 9 收尾：连弹窗一起藏、相册缩略图、G 九宫格）
 //   按 K 进/退出；1–4 切滤镜；G 九宫格；滚轮远近；空格拍照
 //   照片存 IndexedDB（库 xm_photos，最多 60 张，超了删最旧的）；手机「相册」App 读同一份库
@@ -209,6 +209,8 @@ export function makePhoto(ctx) {
     build();
     cv = document.querySelector('canvas'); if (!cv) return;
     P.on = true;
+    // 旅拍保留玩家脚下的位置和视线，避免俯瞰相机在海面上自动校正高度。
+    P.handheld=!!(ctx.action?.cameraSite||ctx.work?.framing?.());
     cvFilter0 = cv.style.filter || '';
     // 藏 HUD（记原值）；body 再加 .xphoto：拍照期间新冒出来的弹窗（待会盖的章、任务完成）也一直藏住
     document.body.classList.add('xphoto');
@@ -216,7 +218,9 @@ export function makePhoto(ctx) {
     for (const sel of HUD) {const el = document.querySelector(sel); if (!el) continue; hudSaved.push([el, el.style.visibility, el.style.display]); el.style.visibility = 'hidden';}
     frameEl.style.display = 'block';
     setGrid();
-    fi = 0; setFl(); applyFilter(); camOn();
+    fi = 0; setFl(); applyFilter();
+    frameEl.querySelector('.ft').style.display=P.handheld?'none':'';
+    if(!P.handheld)camOn();
   }
   function close() {
     if (!P.on) return;
@@ -228,7 +232,9 @@ export function makePhoto(ctx) {
     if (frameEl) frameEl.style.display = 'none';
     if (thumbEl) thumbEl.classList.remove('on');
     if (cv) cv.style.filter = cvFilter0;
-    camOff();
+    if(!P.handheld)camOff();
+    P.handheld=false;
+    if(ctx.action?.cameraSite)ctx.action.exit();
     document.exitPointerLock && document.exitPointerLock();
   }
   function busy() {
@@ -236,7 +242,7 @@ export function makePhoto(ctx) {
     if (m === 'drive' || m === 'bike') return true;              // 开车 / 骑车
     if (ctx.phoneUI && ctx.phoneUI.open) return true;            // 手机开着
     if (ctx.metroRide && ctx.metroRide.R && ctx.metroRide.R.aboard) return true;   // 坐地铁
-    if (ctx.cutscene) return true;                               // 过场
+    if (ctx.cutscene&&!ctx.action?.cameraSite) return true;                               // 过场
     return false;
   }
 
@@ -244,18 +250,19 @@ export function makePhoto(ctx) {
   async function shoot() {if (shooting) return; shooting = true; try {await shoot0();} finally {shooting = false;}}
   async function shoot0() {
     if (!P.on || !cv) return;
+    const accepted=P.handheld&&!ctx.action?.cameraSite?ctx.work?.shotOK?.():undefined;
     try {window.__v2?.draw?.();} catch (e) {console.warn('拍照重绘', e);}
     // 拍的就是画布当前画面；万一尺寸对不上先同步一下（照 __v2.snap 的做法）
     const f = FILTERS[fi];
     const sw = cv.width, sh = cv.height; if (!sw || !sh) return;
-    const w = 1280, h = Math.max(1, Math.round(sh / sw * 1280));
+    const w = Math.min(sw,2560), h = Math.max(1, Math.round(sh / sw * w));
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const g = c.getContext('2d');
     const filt = [baseFilter(), f.css].filter(Boolean).join(' ');
     if (filt) g.filter = filt;
     try {g.drawImage(cv, 0, 0, w, h);} catch (e) {return;}
     let data = '';
-    try {data = c.toDataURL('image/jpeg', .85);} catch (e) {return;}
+    try {data = c.toDataURL('image/jpeg', .94);} catch (e) {return;}
     if (!data || data.length < 200) return;
     let site = null; try {site = postcards.capture(ctx.camera || window.__v2?.camera);} catch (e) {console.warn('明信片取景暂不可用', e);}   // 和图像同一帧固定取景，存库期间转头不会改变结果。
     const tdata = thumbMake(c, w, h);   // 缩略图直接从这张画布缩，不用再解一遍 JPEG
@@ -271,6 +278,7 @@ export function makePhoto(ctx) {
     const now = Date.now();
     let gameTime = '';
     try {const G = ctx.game && ctx.game.S; if (G && G.day != null) gameTime = '第 ' + (G.day + 1) + ' 天';} catch (e) {}
+    where=ctx.action?.cameraSite||where;
     const rec = {time: now, gameTime, where, filter: f.k, data};
     const day = Math.floor((ctx.game?.clock?.() || 0) / 1440);
     let photoId;
@@ -281,7 +289,7 @@ export function makePhoto(ctx) {
     } catch (e) {console.error('照片存库', e); toast('照片没有保存成功', '请检查浏览器存储空间后重拍'); return;}
     // 右下角小缩略图，约 2 秒（用缩略图显示，省内存）
     if (thumbEl) {thumbEl.innerHTML = '<img src="' + (tdata || data) + '" alt="">'; thumbEl.classList.add('on'); clearTimeout(thumbEl._t); thumbEl._t = setTimeout(() => thumbEl.classList.remove('on'), 2000);}
-    try {ctx.emit && ctx.emit('photo', {where, filter: f.k, id: photoId});} catch (e) {}
+    try {ctx.emit && ctx.emit('photo', {where, filter: f.k, id: photoId, accepted});} catch (e) {}
     try {await postcards.collect(site, {...rec, id: photoId, day, thumb: tdata});} catch (e) {console.error('明信片存库', e);toast('明信片未保存', '原照片已在相册，请稍后重拍');}
   }
 
@@ -302,6 +310,7 @@ export function makePhoto(ctx) {
   // ---------- 键盘 / 滚轮 / 点击锁鼠标 ----------
   addEventListener('keydown', e => {
     if (P.drone?.input(e)) return;
+    if(P.handheld&&['KeyO','KeyV','KeyF'].includes(e.code)){e.preventDefault();e.stopImmediatePropagation();return;}
     if (e.code === 'KeyO' && !(e.ctrlKey || e.altKey || e.metaKey || e.target?.isContentEditable || /^(INPUT|TEXTAREA)$/.test(e.target?.tagName))) {
       if (P.on || !busy()) {e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) toggleDrone();}
       return;

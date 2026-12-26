@@ -61,7 +61,9 @@ export function basketball(mode, random = Math.random) {
     shots: 0,
     made: 0,
     threes: 0,
-    dunks: 0,
+    dunks: 0, perfect:0, streak:0, bestChain:0,
+    get window(){return tolerance(selected);},
+    get line(){return outside(selected)?'三分线外':range(selected)<2.95?'篮下':'两分区';},
     boards: 0,
     steals: 0,
     blocks: 0,
@@ -153,6 +155,10 @@ export function basketball(mode, random = Math.random) {
       }
     return result;
   }
+  function tolerance(a){
+    const mark=nearest(a,1-a.team),pressure=mark?clamp(1-dist(a,mark)/1.65,0,1):0;
+    return (0.112-pressure*.066)*(1-.3*(1-a.stamina));
+  }
   function best(a) {
     return clamp(0.5 + range(a) * 0.036 + (1 - a.stamina) * 0.13, 0.52, 0.89);
   }
@@ -197,7 +203,7 @@ export function basketball(mode, random = Math.random) {
     const blocked = d < 1.12 && jumping && mark.jump / mark.jumpTime > 0.16;
     const canScore = close
       ? !blocked && pressure < (dunk ? 0.8 : 0.66)
-      : error < (0.112 - pressure * 0.066) * (1 - 0.3 * (1 - a.stamina)) && !blocked;
+      : error < tolerance(a) && !blocked;
     const pts = outside(a) ? 3 : 2,
       dur = dunk ? 0.55 : close ? 0.77 : 0.81 + r * 0.053;
     a.yaw = atan2(-a.x, -a.z);
@@ -217,7 +223,7 @@ export function basketball(mode, random = Math.random) {
       time: 0,
       duration: dur,
       pts,
-      canScore,
+      canScore,perfect:!a.team&&!close&&canScore&&error<tolerance(a)*.32,
       blocked,
       angle: random() * PI * 2,
       release: dunk ? 0.52 : 0.26,
@@ -439,11 +445,13 @@ export function basketball(mode, random = Math.random) {
         score[a.team] += f.pts;
         if (!a.team) {
           game.made++;
+          game.bestChain=max(game.bestChain,++game.streak);
+          if(f.perfect)game.perfect++;
           game.threes += +(f.pts === 3);
           game.dunks += +dunk;
         }
         say(
-          (a.team ? '对方 · ' : '') +
+          (a.team ? '对方 · ' : f.perfect?'完美出手 · ':'') +
             (dunk ? '扣篮！' : f.pts === 3 ? '三分命中！' : f.kind === 'layup' ? '上篮得分' : '空心入网') +
             ' +' +
             f.pts,
@@ -452,6 +460,7 @@ export function basketball(mode, random = Math.random) {
       f.y = 2.97 - (f.time - f.duration) * 4.85;
       if (f.time - f.duration > 0.4) next(1 - a.team);
     } else {
+      if (!a.team)game.streak=0;
       if (f.blocked && a.team) game.blocks++;
       say(f.blocked ? '封盖！' : count ? '抢篮板！' : '打铁', 0.7);
       if (!count || endAfter) {

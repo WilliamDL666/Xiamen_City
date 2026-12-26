@@ -1,7 +1,7 @@
-import {scoreFlash} from './score_flash.js?v=994';
+import {scoreFlash} from './score_flash.js?v=1012';
 // 两种运动共享键盘、摇杆、休息与结算。球场按需构建，结束即释放，不改城市存档中的外观。
-import { makeBasket } from './court_basket.js?v=994';
-import { makeShuttle } from './court_shuttle.js?v=994';
+import { makeBasket } from './court_basket.js?v=1012';
+import { makeShuttle } from './court_shuttle.js?v=1012';
 const entries = [
   ['three', '半场 3 对 3', '传切配合，先得 21 分或打满 3 分钟'],
   ['duel', '一对一', '变向突破，攻防转换先出三分线'],
@@ -80,7 +80,7 @@ kbd{font:800 13px Arial;display:inline-grid;place-items:center;min-width:24px;he
 </style>
 <div class="backdrop"><section class="card"></section></div>
 <section class="live" hidden><div class="bar"><b></b><strong></strong><time></time><span></span></div>
-<div class="status">体力<i><em></em></i></div><button class="btn close">暂停</button>
+<div class="status"><span>体力</span><i><em></em></i></div><button class="btn close">暂停</button>
 <div class="help"></div><div class="notice" aria-live="polite"></div>
 <div class="meter" hidden><div><i></i><em></em></div></div>
 <div class="pad"><i></i></div><div class="actions"></div></section>`;
@@ -149,7 +149,7 @@ export function openCourt(ctx, h, finish, record) {
     if (ctx.cutscene === frame) ctx.cutscene = null;
     finish(classic);
   }
-  let shuttles = false;
+  let shuttles = !!h.shuttleMenu;
   function menu() {
     clear();
     phase = 'menu';
@@ -158,6 +158,7 @@ export function openCourt(ctx, h, finish, record) {
     card.innerHTML =
       '<header><h2>球场约战</h2><button class="btn" data-back>离开</button></header><p></p><div class="switch"><button class="btn">篮球</button><button class="btn">羽毛球</button></div><div class="list"></div>';
     put('p', h.n);
+    if(h.kind!=null)find('.switch').remove();
     find('[data-back]').onclick = () => leave();
     [...root.querySelectorAll('.switch button')].forEach((button, i) => {
       button.setAttribute('aria-pressed', String(shuttles === !!i));
@@ -258,7 +259,7 @@ export function openCourt(ctx, h, finish, record) {
       else leave();
     } else if (phase === 'menu' && on) {
       const row = entries[e.code === 'Enter' ? (shuttles ? 5 : 0) : Number(e.key) - 1];
-      if (row) start(row[0]);
+      if (row && (h.kind==null || (entries.indexOf(row)>=5)===shuttles)) start(row[0]);
     } else if (on && e.code === 'Enter' && phase === 'result') start(mode);
     else press(e.code === 'Space' ? 'KeyK' : e.code, on);
   }
@@ -308,13 +309,17 @@ export function openCourt(ctx, h, finish, record) {
     const meter = find('.meter');
     meter.hidden = m.charge == null;
     if (!meter.hidden) {
-      find('.meter i').style.left = (m.sweet - 0.095) * 100 + '%';
+      const range=m.window||.095;
+      find('.meter i').style.left=(m.sweet-range)*100+'%';
+      find('.meter i').style.width=range*200+'%';
       find('.meter em').style.left = Math.min(0.985, m.charge) * 100 + '%';
     }
     if (m.elapsed - last < 0.09) return;
     last = m.elapsed;
     const s = session.stats(),
       t = Math.ceil(m.left);
+    const form=shuttles?(m.cue||('抢点重杀 '+m.flash)):(m.line+'　连中 '+m.streak+'　完美 '+m.perfect);
+    put('.status span',form+'　·　体力 '+Math.round(s.stamina*100));
     put('.bar b', s.text);
     put('.bar strong', s.away == null ? s.home + ' 分' : s.home + ' ∶ ' + s.away);
     put('time', Number.isFinite(t) ? Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0') : '');

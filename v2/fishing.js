@@ -1,5 +1,5 @@
-import {BAITS, RODS, makeFishGear} from './fishgear.js?v=994';
-import {makeFishCook} from './fishcook.js?v=994';
+import {BAITS, RODS, makeFishGear} from './fishgear.js?v=1012';
+import {makeFishCook} from './fishcook.js?v=1012';
 // ---------- P1 海边钓鱼（任务书 40 · P1）----------
 // 三个钓点（照厦门实景）：鹭江道轮渡码头旁护栏边、演武大桥观景平台、海上世界码头。
 // 玩法：站在钓点 3 米内按 F → 按住鼠标蓄力、松开抛竿 → 浮漂下沉时点一下钩住 → 收线张力条（按住增张力、松开减，鱼会左右窜）
@@ -258,7 +258,7 @@ ${BAITS.map(b => `<div class="bait"><div><b>${b.n} ${gear.have(b.id) ? '×' + ge
   // ===== F 交互（抢在其它系统前面）=====
   (ctx.fTake = ctx.fTake || []).push(() => !!nearSpot && !busy());
   addEventListener('keydown', e => {
-    if (e.code !== 'KeyF' || e.repeat || busy() || !nearSpot || !walkMode()) return;
+    if (e.code !== 'KeyF' || e.repeat || ctx.work?.claimsF?.() || busy() || !nearSpot || !walkMode()) return;
     e.stopImmediatePropagation(); e.preventDefault(); open(nearSpot.id);
   }, true);
 
@@ -359,7 +359,9 @@ ${BAITS.map(b => `<div class="bait"><div><b>${b.n} ${gear.have(b.id) ? '×' + ge
 <div><button class="sell">卖钱 ¥${Math.round(c.price)}</button><button class="take">带走做饭</button><button class="keep g">放生</button></div>`;
       for (const [selector, mode, title] of [['.sell', 'sell', `卖了 ¥${Math.round(c.price)}`], ['.take', 'take', '放进背包了'], ['.keep', 'release', '放生了']]) rsEl.querySelector(selector).onclick = () => {
         if (!gear.settle(c, mode)) return;
-        toast(title, mode === 'take' ? c.n + ' · 回帝景苑厨房做清蒸鱼' : c.n); again();
+        toast(title, mode === 'take' ? c.n + ' · 回帝景苑厨房做清蒸鱼' : c.n);
+        if(mode==='sell')emit('shift_fish',{spot:R.spot?.id,rare:c.f.rar});
+        if(busy())again();
       };
     } else {
       rsEl.innerHTML = `${c.img ? `<img class="pic" src="${PIC(c.img)}" alt="">` : ''}<b>${c.n || '什么也没钓到'}</b><div class="sz">${c.img ? '钓上来一堆垃圾，顺手带走扔掉' : '换个时机再来试试'}</div><div><button class="keep">好的</button></div>`;
@@ -396,7 +398,7 @@ ${BAITS.map(b => `<div class="bait"><div><b>${b.n} ${gear.have(b.id) ? '×' + ge
     pr.querySelector('small').textContent = t;
   }
   (ctx.onFrame = ctx.onFrame || []).push(() => {
-    if (busy()) { showPrompt(''); return; }
+    if (busy()||ctx.work?.claimsF?.()) { showPrompt(''); return; }
     if (nearSpot) showPrompt(`${nearSpot.n} · 按 F 开钓`);
     else if (R.dexHold) return;
   });

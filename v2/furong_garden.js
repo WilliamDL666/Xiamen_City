@@ -1,7 +1,7 @@
 // 依据厦大建筑学院的船形湖心岛与后勤集团的风铃木补植资料设计，保留原湖岸和桥头。
 // https://archt.xmu.edu.cn/info/1161/11813.htm  https://hqjt.xmu.edu.cn/info/3171/278212.htm
-import {masonry} from './coast_batch.js?v=994';
-import {newFurong} from './xmu_grounds.js?v=994';
+import {masonry} from './coast_batch.js?v=1012';
+import {newFurong} from './xmu_grounds.js?v=1012';
 
 const {PI,cos,sin,hypot}=Math;
 function polygonAt(x,z,ring){

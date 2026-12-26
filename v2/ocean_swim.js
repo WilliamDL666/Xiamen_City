@@ -1,6 +1,6 @@
-import {inlandSurface,lakeRipples} from './lake_swim.js?v=994';
-import {swimDocks,coastPad} from './ocean_docks.js?v=994';
-import {tidalLife} from './ocean_life.js?v=994';
+import {inlandSurface,lakeRipples} from './lake_swim.js?v=1012';
+import {swimDocks,coastPad} from './ocean_docks.js?v=1012';
+import {tidalLife} from './ocean_life.js?v=1012';
 const {sin,cos,hypot,max,min,PI}=Math;
 const clamp=(v,a,b)=>max(a,min(b,v));
 const angle=a=>Math.atan2(sin(a),cos(a));
@@ -259,15 +259,15 @@ export function makeOceanSwim(ctx,{floorAt,inHole,blocked,lakeAt,keys,sea,stroke
     p.y=state.inland?state.wl-1.16+.024*sin(2.22*age):max(ground(p.x,p.z),surface-1.16-state.depth);
     panelAt(p,game?.st??100,dock);
   }
-  function pose(body,holder,p){
-    if(state.wade){body.rotation.set(0,0,0);body.position.set(0,0,0);return false}
-    const u=body.userData,r=u.rig,t=state.phase;
-    const swim=state.stroke, dive=state.depth>.4;
-    holder.rotation.y=state.heading;
-    const pitch=.22+swim*1.10+(dive?.18:0);
+  function pose(body,holder,p,liquid=state){
+    if(liquid.wade){body.rotation.set(0,0,0);body.position.set(0,0,0);return false}
+    const u=body.userData,r=u.rig,t=liquid.phase;
+    const swim=liquid.stroke, dive=liquid.depth>.4;
+    holder.rotation.y=liquid.heading;
+    const pitch=.22+swim*(liquid.pool?1.205:1.10)+(dive?.18:0);
     body.rotation.set(pitch,0,.21*sin(t)*swim,'ZXY');
     const h=1.28*body.scale.y;
-    body.position.set(0,(dive?1.125:1.244)-h*cos(pitch)+.035*sin(t),-h*sin(pitch)*.72);
+    body.position.set(0,(liquid.pool?1.16-.021*swim:dive?1.125:1.244)-h*cos(pitch)+.035*sin(t),-h*sin(pitch)*.72);
     if(!r)return true;
     u.pose('idle',t);
     r.head.rotation.x=-min(1.06,pitch*(dive?.55:.83));
@@ -277,8 +277,8 @@ export function makeOceanSwim(ctx,{floorAt,inHole,blocked,lakeAt,keys,sea,stroke
       const d=i?1:-1,a=t+PI*i;
       r.arms[i].rotation.set(swim*angle(-a)+(.5-swim)*.5-.4,d*.23*cos(a),d*(.78-.24*swim+.24*sin(a)));
       r.elbows[i].rotation.x=-.46-.83*max(0,cos(a));
-      r.legs[i].rotation.x=-.14+d*.32*sin(2*t);
-      r.knees[i].rotation.x=.24+.45*max(0,d*cos(2*t));
+      r.legs[i].rotation.x=liquid.pool?-.17+d*.212*sin(2*t):-.14+d*.32*sin(2*t);
+      r.knees[i].rotation.x=liquid.pool?.135+.296*max(0,d*cos(2*t)):.24+.45*max(0,d*cos(2*t));
       r.feet[i].rotation.x=.63;
     }
     return true;

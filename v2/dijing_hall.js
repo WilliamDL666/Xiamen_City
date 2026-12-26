@@ -1,6 +1,6 @@
 // 帝景苑首层。入口沿用原地图门点，局部负 z 通往电梯，正 z 返回小区。
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {makeToy} from './toy.js?v=994';
+import {makeToy} from './toy.js?v=1012';
 
 // 裙房原有玻璃和发光内衬分别在门后 1.6 米和 3.2 米。只在这一栋塔的门厅范围开口。
 function openWall(ctx,anchor,angle) {
@@ -71,6 +71,8 @@ function lobbyArt(ctx,floor){
   const t=ctx.ctex(canvas,false);t.anisotropy=4;return t;
 }
 
+import {concierge} from './finish_tower.js?v=1012';
+import {crafted} from './finish_carve.js?v=1012';
 export function makeDijingHall(ctx,{L2W,W2L,dX,dZ,gy,TH,NF}){
   const {THREE:T,scene}=ctx,group=new T.Group();
   const [x0,z0]=L2W(dX,dZ);
@@ -192,12 +194,12 @@ export function makeDijingHall(ctx,{L2W,W2L,dX,dZ,gy,TH,NF}){
     for(let i=-1;i<=1;i++) {
       box(x,.542,-7.18+i*1.22,1.22,.26,1.18,sand);
       box(x+s*.57,.89,-7.18+i*1.22,.27,.89,1.18,stone);
-      if(i)solid(new T.BoxGeometry(.39,.61,.59).rotateZ(s*.22).translate(x+s*.22,.94,-7.18+i*1.42),velvet);
+      if(i&&!crafted)solid(new T.BoxGeometry(.39,.61,.59).rotateZ(s*.22).translate(x+s*.22,.94,-7.18+i*1.42),velvet);
     }
     for(const z of [-5.26,-9.17])box(x,.66,z,1.29,.68,.31,sand);
     round(x-s*1.59,.38,-7.18,.36,.45,bronze);round(x-s*1.59,.64,-7.18,.73,.095,pearl);
-    round(x-s*1.59,.87,-7.18,.141,.41,velvet,.23);
-    for(let j=0;j<7;j++)solid(new T.IcosahedronGeometry(.104,1).translate(x-s*1.59+.14*Math.cos(j),1.16+.05*Math.cos(j*2),-7.18+.14*Math.sin(j)),j%2?'#e37874':gold);
+    if(!crafted)round(x-s*1.59,.87,-7.18,.141,.41,velvet,.23);
+    if(!crafted)for(let j=0;j<7;j++)solid(new T.IcosahedronGeometry(.104,1).translate(x-s*1.59+.14*Math.cos(j),1.16+.05*Math.cos(j*2),-7.18+.14*Math.sin(j)),j%2?'#e37874':gold);
   }
   const staff=makeToy(T).chibi({av:1,face:'oval',hairStyle:'bob',top:'shirt',bottom:'pants',topColor:'#324559',bottomColor:'#152135',hairColor:'#352328'});
   staff.position.set(0,.1,-10.82);group.add(staff);
@@ -207,6 +209,7 @@ export function makeDijingHall(ctx,{L2W,W2L,dX,dZ,gy,TH,NF}){
     for(const g of geos)g.dispose();
   }
   batches.clear();
+  concierge(group);
   let open=0,clock=0;
   const local=(x,z)=>{
     const [a,b]=W2L(x,z);return [a-dX,b-dZ];

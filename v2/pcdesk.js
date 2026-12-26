@@ -3,11 +3,11 @@
 // · 坐下：先进桌面，方向键 / 数字键选游戏，回车开始；游戏里按退格回桌面（F / Esc 离开电脑由 penthouse.js 处理）
 // · 四个游戏的实例四台电脑共用（同一时间只有一个人在玩）；某个游戏正被人玩时，别的电脑只显示画面、不重复推进
 // 选游戏桌面、结算卡是玩具风（UI设计 v=362），画法小件在 pccommon.js（toyCard / toyPill / keycap / keyRow）
-import {makeRacer} from './pcgame.js?v=994';
-import {makePiano} from './pcpiano.js?v=994';
-import {makeRider} from './pcrider.js?v=994';
-import {makeEgret} from './pcegret.js?v=994';
-import {FONT, blip, rrect, toyCard, toyPill, keycap, keyRow} from './pccommon.js?v=994';
+import {makeRacer} from './pcgame.js?v=1012';
+import {makePiano} from './pcpiano.js?v=1012';
+import {makeRider} from './pcrider.js?v=1012';
+import {makeEgret} from './pcegret.js?v=1012';
+import {FONT, blip, rrect, toyCard, toyPill, keycap, keyRow} from './pccommon.js?v=1012';
 
 export function makePCs(n = 4, W = 640, H = 360) {
   const games = [makeRacer(W, H), makePiano(W, H), makeRider(W, H), makeEgret(W, H)];
@@ -25,7 +25,7 @@ export function makePCs(n = 4, W = 640, H = 360) {
   }
   selectDifficulty(level);
   const used = new Set();                 // 正在被人玩的游戏
-  // 一局结束（时间到 / 撞光 / 中途回桌面或离开）报分：ARC.onScore = (游戏 id, 分数) => …（电竞房每日委托用）
+  // 完整一局结束才报分，主动离开不发奖金：ARC.onScore = (游戏 id, 分数) => …（电竞房每日委托用）
   const wasOver = {}; let onScore = null;
   const scoreOf = gm => {
     const s=gm.S;
@@ -35,13 +35,14 @@ export function makePCs(n = 4, W = 640, H = 360) {
     return Math.round(s.score||0);
   };
   function report(gm){
+    if(!gm.S.over)return;
     const i=games.indexOf(gm),score=scoreOf(gm);
     if(gm.S.over && score>=goals[i][level] && badges[i]<level+1){
       badges[i]=level+1;gm.S.medal=badges[i];
       try{localStorage.setItem('xm.pc.'+gm.id+'.badge',String(badges[i]));}catch{}
       blip(1350,.28,'sine',.07);
     }
-    try{onScore?.(gm.id,score);}catch(e){console.error('电竞房报分',e);}
+    try{onScore?.(gm.id,score,goals[i][level]);}catch(e){console.error('电竞房报分',e);}
   }
   const DUMMY = {v: 0, boost: 0, crash: 0, playing: false};
 
@@ -99,7 +100,7 @@ export function makePCs(n = 4, W = 640, H = 360) {
       g.fillStyle=ok?'#ffce54':'#68e6ce';g.fillRect(x+10,y+23,(w-20)*Math.min(1,score/goal),4);
     }
     function launch(i) {P.cur = games[i]; wasOver[P.cur.id]=false; P.mode = 'game'; used.add(P.cur.id); P.cur.start(); blip(980, .1, 'sine', .05);}
-    function toDesk() {if (P.cur) {const was = P.cur.S.playing; P.cur.stop();P.cur.preview=0;P.cur.S.over=false; used.delete(P.cur.id); if (was) report(P.cur);} P.cur = null; P.mode = 'desk';}
+    function toDesk() {if (P.cur) {if(P.cur.S.over&&!wasOver[P.cur.id])report(P.cur); P.cur.stop();P.cur.preview=0;P.cur.S.over=false; used.delete(P.cur.id);} P.cur = null; P.mode = 'desk';}
     // 用 defineProperties 保留 getter（Object.assign 会把 get game / S / help 当场求值成死值）
     Object.defineProperties(P, Object.getOwnPropertyDescriptors({
       canvas: cv,

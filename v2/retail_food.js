@@ -7,6 +7,21 @@ const milk='#fff4d7', ice='#e2eef1', clay='#a34528', ink='#283747', brass='#dc94
 const menu = ['sm_wangjie','sm_mcd','mx_cafe','mx_food','s2_gongxiu','s2_buniam','s2_erye','s2_taotaoju','s2_xibei','s2_xintaoxiang','heytea','minnan','teadiy','shacha','yakiniku','hotpot','chuanr'];
 export function kitchen(T){
   const pts=[], colors=[], idx=[], swatches = new Map();
+  // 与每次 flush 对齐。入座时只撤下本席餐具这一段三角形，离席时精确还原。
+  const pending=[],samples=[];
+  function setting(build){
+    const slot={start:idx.length,index:null};
+    build();slot.end=idx.length;pending.push(slot);
+    return ()=>{
+      const {index,start,end}=slot;
+      if(!index||start===end)return;
+      const saved=index.array.slice(start,end);
+      index.array.fill(0,start,end);
+      index.needsUpdate=true;
+      return ()=>{index.array.set(saved,start);index.needsUpdate=true}
+    }
+  }
+  const sample=(x,z,build)=>samples.push({x,z,prepare:setting(build)});
   function vertex(x,y,z,c,k=1) {
     if(!swatches.has(c))swatches.set(c,new T.Color(c));
     const t=swatches.get(c);
@@ -17,6 +32,7 @@ export function kitchen(T){
     g.setAttribute('position',new T.Float32BufferAttribute(pts,3));
     g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
     g.setIndex(idx);g.computeBoundingSphere();
+    for(const slot of pending.splice(0))slot.index=g.index;
     if(release){pts.length=0;colors.length=0;idx.length=0;swatches.clear();}
     const mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,toneMapped:false});
     mat.userData.noToy=true;
@@ -303,12 +319,16 @@ export function kitchen(T){
       }
       for(const x of [-6.5,-2.2,2.2,6.5])for(const z of [2.6,5.6]){
         box(x,.75,z,1.1,.009,.56,'#975737');
-        noodles(x-.27,.76,z);if(z===2.6)dim(x+.22,.76,z);else skewers(x+.22,.76,z);
-        set(x-.1,.76,z-.154);tea(x+.66,.75,z+.23,x>0?1:2);
+        sample(x,z,()=>{
+          noodles(x-.27,.76,z);if(z===2.6)dim(x+.22,.76,z);else skewers(x+.22,.76,z);
+          set(x-.1,.76,z-.154);tea(x+.66,.75,z+.23,x>0?1:2);
+        });
       }
     }else if(id==='sm_mcd'){
       for(const [x,z] of [[-5,2.4],[-1.7,2.4],[1.7,2.4],[5,2.4],[-5,5.2],[5,5.2]]){
-        tray(x,.75,z);box(x,.75,z+.286,.22,.088,.108,ink);box(x,.832,z+.29,.13,.031,.02,milk);
+        sample(x,z,()=>{
+          tray(x,.75,z);box(x,.75,z+.286,.22,.088,.108,ink);box(x,.832,z+.29,.13,.031,.02,milk);
+        });
       }
       for(let j=-1;j<=1;j++){
         const x=j*2.84,z=D-2;
@@ -320,7 +340,9 @@ export function kitchen(T){
     }else if(id==='mx_cafe'){
       let j=0;
       for(const [x,z] of [[-2.2,2.4],[2.2,2.4],[1.9,5.6],[-2.2,5.6],[0,4],[2,7]]){
-        pastry(x-.141,.76,z,!!(j%2));latte(x+(j<3?.16:.08),.76,z);j++;
+        sample(x,z,()=>{
+          pastry(x-.141,.76,z,!!(j%2));latte(x+(j<3?.16:.08),.76,z);j++;
+        });
       }
       const z=D-2.2;
       for(let i=0;i<3;i++)for(let j=0;j<2;j++){
@@ -336,8 +358,10 @@ export function kitchen(T){
     }else if(id==='mx_food'){
       for(const x of [-1.8,1.8])for(const z of [2.6,5.6,Math.min(7.4,D-2.9)]){
         const y=z>5.6?.8:.79;
-        if(z===2.6)seafood(x,y,z);else if(z===5.6)noodles(x,y,z);else dim(x,y,z);
-        for(const s of [-1,1]){set(x-.04,y,z+s*.302);bowl(x+s*.323,y,z,.074,'#eee4b3');}
+        sample(x,z,()=>{
+          if(z===2.6)seafood(x,y,z);else if(z===5.6)noodles(x,y,z);else dim(x,y,z);
+          for(const s of [-1,1]){set(x-.04,y,z+s*.302);bowl(x+s*.323,y,z,.074,'#eee4b3');}
+        });
       }
       counter(0,1.1,D-1.6,5.35);
       for(let j=-2;j<=1;j++)dim(.57*j,1.1,D-1.7);
@@ -347,10 +371,12 @@ export function kitchen(T){
         if(id==='s2_erye'||id==='s2_xintaoxiang'){
           const u=x+.3;
           for(let z=2.4;z<D-1.6;z+=2.5){
-            soup(u,.77,z,.3,id==='s2_xintaoxiang');
-            meat(u-.45,.77,z-.202);set(u+.427,.77,z-.25);
-            for(let j=0;j<4;j++)oval(u+.458+(j%2)*.053,.825,z+.204+.071*Math.floor(j/2),.052,.064,.058,j%2?leaf:'#c4d960');
-            plate(u+.478,.77,z+.239,.136);
+            sample(u,z,()=>{
+              soup(u,.77,z,.3,id==='s2_xintaoxiang');
+              meat(u-.45,.77,z-.202);set(u+.427,.77,z-.25);
+              for(let j=0;j<4;j++)oval(u+.458+(j%2)*.053,.825,z+.204+.071*Math.floor(j/2),.052,.064,.058,j%2?leaf:'#c4d960');
+              plate(u+.478,.77,z+.239,.136);
+            });
           }
           if(side<0){
             const su=-hw+.45;box(su,.901,D/2,.64,.147,D-3.11,steel);
@@ -361,17 +387,21 @@ export function kitchen(T){
           }
         }else if(id==='s2_gongxiu'){
           for(let z=2.6;z<D-2.2;z+=2.6){
-            meat(x-.421,.77,z-.156);dim(x+.414,.77,z+.174,.105);set(x+.394,.77,z-.25);
-            for(let k=0;k<3;k++)bowl(x-.444+k*.139,.77,z+.302,.06,[coral,leaf,brass][k]);
+            sample(x,z,()=>{
+              meat(x-.421,.77,z-.156);dim(x+.414,.77,z+.174,.105);set(x+.394,.77,z-.25);
+              for(let k=0;k<3;k++)bowl(x-.444+k*.139,.77,z+.302,.06,[coral,leaf,brass][k]);
+            });
             for(let j=0;j<5;j++)tube(x,1.978+j*.071,z,.13,.018,j%2?steel:brass,14);
           }
           if(side<0){service(0,1.1,D-.9);machine(.819,1.1,D-.9);}
         }else if(id==='s2_buniam'||id==='s2_taotaoju'){
           const fish=id==='s2_buniam';
           for(let z=fish?2.6:2.5;z<D-(fish?2.4:1.8);z+=fish?3:2.9){
-            if(fish){seafood(x,.77,z);noodles(x,.77,z-.356);dim(x,.77,z+.352);}
-            else{dim(x-.1,.86,z);dim(x+.15,.88,z);pastry(x,.77,z-.338,true);latte(x,.77,z+.338);}
-            for(const s of [-1,1])set(x+.432*s,.77,z);
+            sample(x,z,()=>{
+              if(fish){seafood(x,.77,z);noodles(x,.77,z-.356);dim(x,.77,z+.352);}
+              else{dim(x-.1,.86,z);dim(x+.15,.88,z);pastry(x,.77,z-.338,true);latte(x,.77,z+.338);}
+              for(const s of [-1,1])set(x+.432*s,.77,z);
+            });
           }
           if(!fish&&side<0)for(let j=0;j<3;j++)dim((j-1)*.2,1+.02*j,D-1.6,.098);
         }else if(id==='s2_xibei'){
@@ -379,18 +409,20 @@ export function kitchen(T){
             const u=x-side*.2;
             for(let i=-5;i<=5;i++)box(u+i*.133,.779,z,.013,.001,.6,'#bc2925');
             for(let i=-2;i<=2;i++)box(u,.78,z+i*.133,1.5,.001,.013,'#bc2925');
-            skewers(u,.782,z);dim(u+.38,.782,z);noodles(u-.38,.782,z);
-            for(const s of [-1,1])set(u+s*.648,.778,z);
+            sample(x,z,()=>{
+              skewers(u,.782,z);dim(u+.38,.782,z);noodles(u-.38,.782,z);
+              for(const s of [-1,1])set(u+s*.648,.778,z);
+            });
           }
           if(side<0){counter(0,1,D-.9,hw*2-1.54);for(let j=-2;j<=1;j++)skewers(j*.6,1,D-1.02);}
         }
       }
     }else if(id==='heytea'){
-      for(const s of [-1,1]){const x=s*(hw-1.1);tea(x-.112,1.06,1.6,s+2);pastry(x+.124,1.06,1.6,true);}
+      for(const s of [-1,1]){const x=s*(hw-1.1);sample(x,1.6,()=>{tea(x-.112,1.06,1.6,s+2);pastry(x+.124,1.06,1.6,true)});}
       for(let i=0;i<6;i++)tea(.2+i*.36,1.1,D-1.2,i);
       machine(-.57,1.1,D-1.031);
     }else if(id==='minnan'){
-      for(const s of [-1,1]){dim(s*1.9,.76,2.4);tea(s*1.9+.17,.76,2.55,s+1);}
+      for(const s of [-1,1]){sample(s*1.9,2.4,()=>{dim(s*1.9,.76,2.4);tea(s*1.9+.17,.76,2.55,s+1)});}
     }else if(id==='teadiy'){
       for(const [x,z] of [[1,5.3],[2.7,6.3],[-1.7,6.4]]){tea(x+.1,.75,z-.05,Math.round(z+x));pastry(x-.055,.75,z+.109);}
     }else if(id==='shacha'){
@@ -415,9 +447,9 @@ export function kitchen(T){
   function panel(points,c,l=1){
     const s=pts.length/3;
     for(const p of points) vertex(...p,c,l);
-    idx.push(s,s+1,s+2,s,s+2,s+3);
+    for(let j=2;j<points.length;j++)idx.push(s,s+j-1,s+j);
   }
-  return {bowl,dim,seafood,skewers,burger,panel,mesh,dress,order,noodles,tea,latte,pastry,machine,box,tube,oval,turn};
+  return {setting,samples,bowl,dim,seafood,skewers,burger,panel,mesh,dress,order,noodles,tea,latte,pastry,machine,box,tube,oval,turn};
 }
 export function plated(T,kind,name=''){
   if(classic)return null;
@@ -431,7 +463,7 @@ function install(ctx,id,at,hw,D,host){
   const k=kitchen(T);k.dress(id,hw,D);
   const mesh=k.mesh(); mesh.name='店内餐饮 · '+id;
   mesh.matrixAutoUpdate=false;mesh.matrix.set(a-x,0,c-x,x, 0,1,0,y, b-z,0,d-z,z, 0,0,0,1);
-  info.triangles=mesh.geometry.index.count/3;
+  info.triangles=mesh.geometry.index.count/3;info.samples=k.samples;
   host.add(mesh);
   const [cx,,cz]=at(0,D*.5);
   const toggle=()=>{const p=ctx.camera.position;mesh.visible=Math.abs(p.y-y)<6&&(p.x-cx)**2+(p.z-cz)**2<48**2;};

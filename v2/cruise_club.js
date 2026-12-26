@@ -59,7 +59,7 @@ export function openClub({onClose,onResult}={}){
         get('aside strong').textContent=text;
         get('aside b').textContent=(record?'新纪录　':'本局　')+api.score+' 分　·　最佳 '+best;
         end.hidden=false;blip(760,.25,'sine',.054);
-        onResult?.({id:m.id,score:api.score});
+        onResult?.({id:m.id,score:api.score,win:!/惜败|球已用完|杆数用完/.test(text)});
       }};
     game=m.make(api);
   }

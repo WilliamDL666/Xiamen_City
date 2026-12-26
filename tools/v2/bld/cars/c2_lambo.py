@@ -5,7 +5,7 @@
 # 不贴官方车标
 import os, sys, math
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.path.insert(0, os.path.dirname(HERE))
-import bpy
+import bpy, bmesh
 from mathutils import Vector
 import lib
 from lib import mat, box, cyl, bar
@@ -98,8 +98,14 @@ def det(S_, q, M, sign=False, police=False):
         if len(P_) > 1: K.ribbon(P_, N_, .045, M['black'], out=.006)
     # 固定尾翼：两根立柱 + 一片翼面 + 两块端板
     xs = 4.42; zt = q.top_z(xs, .5); zw = zt + .15
+    # box 的 z 是底面标高。支柱四角分别向车壳内插入 18 mm，顶端埋入厚 30 mm 的翼面约 14 mm。
+    post_top = round(zw + .014, 3)
     for lat in (-.5, .5):
-        box(lat, Y(xs), (zt + zw) / 2, .04, .1, zw - zt + .02, M['black'])
+        for vertex in bmesh.ops.create_cube(lib.bm_of(M['black']), size=1)['verts']:
+            dx, dy, dz = vertex.co
+            u, station = lat + .04 * dx, xs + .1 * dy
+            height = post_top if dz > 0 else q.top_z(station, u) - .018
+            vertex.co = (u, Y(station), height)
     box(0, Y(xs + .02), zw, 1.78, .28, .03, M['black'])
     for lat in (-.9, .9):
         box(lat, Y(xs + .02), zw - .02, .02, .3, .09, M['black'])

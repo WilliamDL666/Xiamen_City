@@ -1,6 +1,6 @@
 // 街头互动只在近景短时使用两副独立骨骼，不改街道实例和玩家的捏脸数据。
-import { makeAvatarParts } from './avatar_parts.js?v=994';
-import { figureMaterial } from './street_twin.js?v=994';
+import { makeAvatarParts } from './avatar_parts.js?v=1012';
+import { figureMaterial } from './street_twin.js?v=1012';
 const { PI, sin, cos, min, max } = Math;
 
 async function saveTogether(ctx, where) {
@@ -75,9 +75,9 @@ export function streetDuet(ctx, npc, friend, kind, done) {
     coffee = kind === 'coffee',
     shop = kind === 'shop',
     gift = kind === 'gift',
-    hug = kind === 'hug',
+    hold=kind==='hold', hug = kind === 'hug',
     five = kind === 'five';
-  const duration = dance || coffee || shop ? 4.6 : selfie ? 3.3 : 2.45;
+  const duration = hold?5.6:dance || coffee || shop ? 4.6 : selfie ? 3.3 : 2.45;
   const previous = { pos: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov };
   const maker = makeAvatarParts(T),
     root = new T.Group(),
@@ -198,13 +198,14 @@ export function streetDuet(ctx, npc, friend, kind, done) {
       const { actor, u, object, shadow, lift } = pair[i],
         r = u.rig,
         s = i ? 1 : -1;
-      u.pose(shop ? 'walk' : 'idle', shop ? t * 7.8 : t);
-      const x = selfie
+      r.cheer=true;
+      u.pose(shop || hold ? 'walk' : 'idle', hold?t*5.52+i*.22:shop ? t * 7.8 : t);
+      const x = hold?.363-.041*f:selfie
         ? 0.32
         : dance
           ? 0.59
           : hug
-            ? 0.5 - 0.245 * f
+            ? 0.5 - 0.306 * f
             : coffee
               ? 0.49
               : shop
@@ -212,12 +213,17 @@ export function streetDuet(ctx, npc, friend, kind, done) {
                 : five
                   ? 0.42 - 0.087 * f
                   : 0.42 - 0.035 * f;
-      const z = shop ? 0.9 * (t / duration - 0.5) : selfie || dance || hug || coffee ? 0 : -s * 0.148;
+      const z = hold?.98*(t/duration-.5):hug?s*.091*f:shop ? 0.9 * (t / duration - 0.5) : selfie || dance || hug || coffee ? 0 : -s * 0.148;
       actor.position.set(x * s, lift, z);
       shadow.position.set(x * s, lift + 0.021, z);
-      actor.rotation.y = -s * (shop ? 0.04 : selfie ? 0.24 : dance ? 0.21 : coffee ? 0.79 : 1.42);
+      actor.rotation.y = -s * (hold?.063:shop ? 0.04 : selfie ? 0.24 : dance ? 0.21 : coffee ? 0.79 : 1.42);
       r.head.rotation.set(0, s * (selfie ? 0.24 : dance ? 0.16 : 0.06), 0.035 * sway);
-      if (selfie) {
+      if(hold){
+        const raise=Math.max(...pair.map(q=>q.lift+q.actor.scale.y*.86));
+        r.head.rotation.y=-s*(.07+.34*Math.max(0,Math.sin(t*1.8)))*f;
+        r.head.rotation.z=s*.06*f;
+        reach(T,root,r,1-i,s*.008,raise+.035*Math.cos(t*5.52),z+.12+.066*Math.sin(t*5.52),f);
+      }else if (selfie) {
         r.head.rotation.z = s * 0.13 * f;
         r.arms[i].rotation.set(-1.04 * f, 0, s * 0.84 * f);
         r.elbows[i].rotation.set(-1.68 * f, 0, 0.27 * s * f);
@@ -237,8 +243,8 @@ export function streetDuet(ctx, npc, friend, kind, done) {
         }
       } else if (hug) {
         for (let k = 0; k < 2; k++)
-          reach(T, root, r, k, -s * 0.14, mid * (k ? 1.09 : 0.99), s * (k ? 1 : -1) * 0.232, f);
-        r.head.rotation.z = 0.1 * s * f;
+          reach(T, root, r, k, -s * 0.14, mid * (k ? 1.09 : 0.99), s * (k ? 1 : -1) * 0.227 - s*.077, f);
+        r.head.rotation.y = -.46*s*f;r.head.rotation.z = 0.1 * s * f;
       } else if (shop || coffee) {
         if (coffee) {
           reach(T, root, r, 1 - i, s * (0.26 - 0.105 * f), mid * (1.01 + 0.09 * f + 0.05 * sway), 0.22, f);

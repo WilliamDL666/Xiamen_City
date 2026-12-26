@@ -1,7 +1,7 @@
 // 近处保留阳台、窗台、生活物件和门牌；远景只留楼体、窗带和楼顶。所有邻居楼仅做外立面。
-import {fitout} from './arcade_kit.js?v=994';
-import {makeFolk} from './toyfolk.js?v=994';
-import {estates} from './neighbourhood_plan.js?v=994';
+import {fitout} from './arcade_kit.js?v=1012';
+import {makeFolk} from './toyfolk.js?v=1012';
+import {estates} from './neighbourhood_plan.js?v=1012';
 
 const {PI:pi,sin,cos}=Math,ivory='#fbecd4',ink='#253e52',gold='#dba25d',wood='#9a5e3b',green='#286452',roof='#4c575c';
 const offset=(x,z,a,u,v)=>[x+u*cos(a)+v*sin(a),z-u*sin(a)+v*cos(a)];
@@ -285,19 +285,15 @@ function garden(ctx,s,q,lights){
     q.bench(x,.06,z,l);b(x,.57,z-.29,l,.32,.11,wood);block(x,z,l,.73,.9);
   }
   if(s.id==='conrad'){
-    // 酒店入口与环路之间只有约 1.6 米宽。保持车道及无障碍落客线净空。
+    // 立面、雨棚、檐灯已迁入 conrad_gate.js。街坊与碰撞保持在门前人行道两侧。
     for(const side of [-1,1]){
-      const x=side*6.1;
-      b(x,0,.29,.36,3.85,.46,'#6e5340');
-      b(x,1.19,.55,.19,1.88,.15,honey);lights.box(x,1.2,.64,.16,1.86,.04,honey);
-      for(let i=0;i<3;i++)q.plant(side*(4.29+i*.59),.01,.31,.64);
-      block(side*4.89,.31,1.72,.48,.91);
-      block(x,.29,.36,.46,3.85);
+      block(side*5.68,.392,3.92,.686,5.88);
+      block(side*8.946,.63,2.63,.82,1.19);
+      q.box(side*6.84,.16,.93,.545,.059,.386,wood);
+      q.box(side*6.84,.226,.93,.523,.051,.36,theme);
+      lights.box(side*6.84,.263,.94,.479,.073,.321,honey);
     }
-    b(0,3.64,.95,13.26,.29,2.18,theme);b(0,3.73,2.06,13.24,.15,.1,gold);
-    b(0,3.82,1.83,9.33,1.1,.28,ink);sign(0,3.87,1.99,9.2,.97,'康莱德　·　空中大堂',ink,honey);
-    for(let i=-4;i<=4;i++)t(i*1.15,3.58,1.36,.12,.08,honey,8);
-    resident(-3.85,1.14,2,.78);resident(3.54,1.08,6,-.6);
+    resident(-5.41,1.34,2,.78);resident(5.41,1.34,6,-.6);
     return;
   }
   if(s.id==='bnb'){

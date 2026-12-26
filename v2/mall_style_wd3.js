@@ -38,7 +38,8 @@ export const backOf = kind => BACK[kind] || 3.6;
 function plate(R, u, y, v, food, r = .1) {R.disk(WHITE, u, y, v, r, .012, 10); R.disk(food, u, y + .012, v, r * .66, .03, 8);}
 function teapot(R, u, y, v, col = DEEP) {R.pot(col, u, y, v, [[0, .045], [.05, .075], [.1, .055], [.12, .02], [.14, .022]], 8); R.B(col, u + .09, y + .05, v, .07, .02, .02);}
 function fish(R, u, y, v, col = '#d8702a', s = 1) {R.B(col, u, y, v, .2 * s, .05 * s, .09 * s, .025 * s); R.B(col, u + .13 * s, y, v, .06 * s, .045 * s, .13 * s, .01); R.ball(INK, u - .07 * s, y + .05 * s, v - .02 * s, .012 * s);}
-export function crabModel(R, u, y, v, s = 1, col = '#d9602a') {R.B(col, u, y, v, .2 * s, .07 * s, .14 * s, .04 * s); for (const e of [-1, 1]) {R.B(col, u + e * .12 * s, y + .02, v - .08 * s, .07 * s, .05 * s, .09 * s, .02 * s); for (const k of [-.02, .03, .08]) R.B(col, u + e * .14 * s, y, v + k * s, .09 * s, .018 * s, .02 * s);} for (const e of [-.04, .04]) R.ball(INK, u + e * s, y + .09 * s, v - .06 * s, .012 * s);}
+import {clawBox,crabModel,hoopNet} from './mall_showcase.js?v=1012';
+export {crabModel};
 function lantern(R, u, v, col = RED, y = 2.55, r = .24) {R.B(INK, u, y + r, v, .01, R.H - y - r, .01); R.ball(col, u, y, v, r, .7); for (const e of [-r, r]) R.disk(gold, u, y + e - .03, v, r * .5, .05, 8); R.B(AM, u, y - r - .2, v, .03, .18, .03);}
 // 后墙菜牌和店名
 function backWall(R, title, en, col, items = []) {const {B, H, D, hw, f} = R; B(col, 0, 0, D - .07, 2 * hw - .12, H - .02, .06); B(DEEP, 0, H - 1.02, D - .13, 5.2, .9, .05); R.sign(0, H - .98, D - .18, 4.8, .8, title, en, DEEP, LIGHT);
@@ -176,7 +177,7 @@ function* wdCrab(O, T) {
     const w = Math.min(2 * hw - 3.6, 5); B('#7a3a24', -.8, .03, cv, w, .9, .72, .03); B(shell, -.8, .93, cv, w + .1, .05, .82);
     for (const e of [-w / 4, w / 4]) {const u = -.8 + e; R.disk(INK, u, .98, cv, .42, .08, 18); R.disk('#5a4a3a', u, 1.062, cv, .37, .008, 18);
       for (let q = 0; q < 4; q++) {const a = q * 1.57 + .5; crabModel(R, u + Math.cos(a) * .18, 1.07, cv + Math.sin(a) * .18, .8);} for (let q = 0; q < 7; q++) B(AM, u + Math.cos(q * 2.4) * .26, 1.07, cv + Math.sin(q * 2.4) * .26, .05, .015, .025);}
-    B(GLASSC, -.8, 1.0, cv - .42, w, .34, .012, 0, .3); B(SILVER, -.8, 2.2, cv + .15, w, .24, .6, .04); B(LIGHT, -.8, 2.19, cv + .15, w - .2, .012, .34, 0, 1.3); B(SILVER, -.8, 2.44, cv + .3, .5, H - 2.54, .25);
+    B(SILVER, -.8, 2.2, cv + .15, w, .24, .6, .04); B(LIGHT, -.8, 2.19, cv + .15, w - .2, .012, .34, 0, 1.3); B(SILVER, -.8, 2.44, cv + .3, .5, H - 2.54, .25);
     stand(R, O, -.8, cv + .72, .3); blk(-.8, cv + .25, w + .1, 1.35);
     // 右后活蟹水箱（两层）
     const tu = hw - 1.15; for (const [j, y] of [.55, 1.25].entries()) {B(BLUE, tu, y - .08, D - 1.6, 1.7, .08, .9, .02); B(AQUA, tu, y, D - 1.6, 1.6, .52, .82, 0, .35); for (let q = 0; q < 3; q++) crabModel(R, tu - .5 + q * .5, y + .05 + ((q + j) % 2) * .18, D - 2.03, 1.0, j ? '#5a7a5a' : '#6a8a6a');}
@@ -216,15 +217,9 @@ function* wdHakka(O, T) {
 }
 
 // ================= 大玩家：抓娃娃机、投篮机、节奏鼓、兑奖柜台 =================
-function clawBox(R, u, v, yaw, col, i) {const {B} = R, C = ['#ffffff', '#f4c27a', '#6fbf73', '#f3b0c3', '#e0a050', '#8ac0f0'];
-  B(col, u, .03, v, .9, .82, .84, .05); B(INK, u - .2 * yaw, .4, v - .43, .2, .18, .012); B(AM, u + .2, .7, v - .43, .09, .05, .02, .01, 1.2);
-  for (const a of [-.43, .43]) for (const b of [-.4, .4]) B(col, u + a, .85, v + b, .045, 1.0, .045); B(col, u, 1.85, v, .94, .24, .88, .05); B(LIGHT, u, 1.84, v, .7, .012, .6, 0, 1.4);
-  for (let k = 0; k < 6; k++) R.ball(C[(k + i) % 6], u - .26 + (k % 3) * .26, .98 + (k % 2) * .06, v - .14 + Math.floor(k / 3) * .3, .13);
-  B(SILVER, u + .08, 1.5, v, .012, .34, .012); for (const e of [-.07, .07]) B(gold, u + .08 + e, 1.38, v, .025, .12, .025); B(gold, u + .08, 1.48, v, .1, .05, .1);
-  R.sign(u, 1.87, v - .45, .84, .2, '抓娃娃', '¥10 一次', RED, LIGHT);}
 function hoopBox(R, u, v) {const {B} = R;
   for (const e of [-.55, .55]) {B(DEEP, u + e, .03, v, .08, 1.0, 1.7, .02); B(DEEP, u + e, 1.0, v + .7, .08, 1.3, .08);} B(OR, u, .62, v - .3, 1.02, .07, .9); B(OR, u, .82, v + .35, 1.02, .07, .5);
-  B(WHITE, u, 1.55, v + .72, 1.1, .72, .05); B(RED, u, 1.66, v + .69, .42, .3, .012); R.ring(OR, u, 1.66, v + .48, .17, .018); for (let k = 0; k < 5; k++) B(WHITE, u - .14 + k * .07, 1.48, v + .48, .008, .17, .008);
+  B(WHITE, u, 1.55, v + .72, 1.1, .72, .05); B(RED, u, 1.66, v + .69, .42, .3, .012); R.ring(OR, u, 1.66, v + .48, .17, .018); hoopNet(R,u,v);
   B(INK, u, 2.3, v + .72, 1.2, .26, .1, .02); R.sign(u, 2.32, v + .65, 1.0, .22, '投篮机', '¥5 一局', INK, AM);
   for (const [du, dv] of [[-.25, -.55], [.1, -.4], [.3, -.6]]) R.ball('#e8702a', u + du, .82, v + dv, .12);}
 function cabinet(R, u, v, col, scr) {const {B} = R; B(col, u, .03, v, .72, .86, .6, .05); B(INK, u, .89, v - .12, .7, .08, .42, .03); R.ball(RED, u - .18, 1.02, v - .2, .035); for (let k = 0; k < 3; k++) B([AM, AQUA, PINK][k], u + .02 + k * .09, .97, v - .2, .05, .025, .05);

@@ -1,8 +1,8 @@
 // 湖滨南路总院。以路口为局部原点，+x 沿街向东，-z 朝筼筜湖。
 // 轮廓对照 map.json 原建筑足迹、2025 年门急诊项目公开资料，按游戏车行尺度留出落客带。
-import {fitout} from './arcade_kit.js?v=994';
-import {makeFolk} from './toyfolk.js?v=994';
-import {kitchen} from './retail_food.js?v=994';
+import {fitout} from './arcade_kit.js?v=1012';
+import {makeFolk} from './toyfolk.js?v=1012';
+import {kitchen} from './retail_food.js?v=1012';
 const X=237,Z=-3355,A=.283,C=Math.cos(A),S=Math.sin(A),P=Math.PI;
 const at=(x,z)=>[X+x*C+z*S,Z+z*C-x*S];
 const door=(x,z,yaw=P)=>[...at(x,z),yaw+A];
@@ -22,7 +22,7 @@ export function buildHospitalSite(ctx){
   root.name='厦门大学附属中山医院 · 湖滨南路总院';
   root.position.set(X,Y,Z);root.rotation.y=A;ctx.scene.add(root);
   const q=fitout(T,root,'总院楼群'), D=fitout(T,root,'近景 · 分流区'), glow=kitchen(T);
-  const b=q.box,t=D.box;
+  const b=q.box,t=D.box,portals=[];
   const navy='#19405b',teal='#008684',white='#fffcf1',ice='#d7e2e7',steel='#8399a8',red='#c53d49';
   const stop=(x,z,w,d,h=3,map=false,y=-.2)=>{
     const p=[[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]].map(([a,c])=>at(a,c));
@@ -110,7 +110,10 @@ export function buildHospitalSite(ctx){
     t(x,0,z+.65,8.5,3.55,1.21,navy);
     t(x,3.38,z+1.7,11,.42,4.3,ice);
     D.sign(x,3.34,z+3.88,9,.52,name,navy);
-    for(let i=-2;i<=2;i++)t(x+i*1.47,.08,z+1.29,1.29,2.98,.1,'#689aa5');
+    for(const dx of [-3,-2.05,2.05,3])t(x+dx,.08,z+1.29,.87,2.98,.1,'#689aa5');
+    t(x,.1,z+1.3,3.32,2.95,.1,'#25455a');
+    t(x,3.06,z+1.37,3.32,.22,.18,teal);
+    portals.push([x,z+1.47,1.55,teal]);
     stop(x,z+.6,8.5,1.63,3.8);
   }
   // 多层医技连廊跨越相邻内街，底层净空让救护车通过。
@@ -155,13 +158,8 @@ export function buildHospitalSite(ctx){
     for(const dx of [-4,0,4]){
       const u=x+dx;
       t(u,0,z+.63,4.02,3.45,.8,navy);
-      t(u,.28,z+1.043,2.03,2.39,.035,'#b18362');
-      t(u,.28,z+1.08,1.76,2.39,.052,'#dfbb88');
-      t(u,1.2,z+1.12,1.19,.69,.035,'#498899');
-      t(u,.32,z+1.1,1.67,.74,.065,'#6f4c44');
-      t(u,1.03,z+1.15,1.74,.074,.13,white);
-      t(u,.09,z+1.14,1.97,.25,.21,'#d4c9ba');
-      t(u,2.24,z+1.09,1.97,.035,.05,'#af8960');
+      t(u,.05,z+1.08,2.2,2.65,.044,'#264158');
+      portals.push([u,z+1.37,1.03,tint]);
       for(const v of [-.72,-.36,.36,.72])glow.box(u+v,2.4,z+1.17,.12,.065,.06,'#fffabc');
       for(const s of [-1,1]){
         const a=u+1.52*s;
@@ -206,7 +204,15 @@ export function buildHospitalSite(ctx){
   post(-19,-5,'←  急 诊','EMERGENCY',red);
   plaza(D,glow,stop);
   ambulance(D,glow,stop,-45,-14);
+  for(const [x,z,r,tint] of portals){
+    t(x,.066,z+1.68,2*r,.023,2.9,'#526776');
+    for(const s of [-1,1])for(let i=0;i<2;i++){
+      const v=z+.9+i*.84;
+      glow.box(x+.19*s,.092,v,.55,.009,.082,white,-s*.65);
+    }
+  }
   skin.flush();q.flush();D.flush();
+  const slide=portals.map(([x,z,r,c])=>slidingDoor(T,D.root,x,z,r,c));
   const bright=glow.mesh(true);D.root.add(bright);
   // 外场人流与室内共用角色和步幅。换乘道、三道门及救护车泊位留空。
   const crowd=new T.Group();root.add(crowd);
@@ -232,6 +238,10 @@ export function buildHospitalSite(ctx){
     root.visible=d2<2800**2;D.root.visible=d2<380**2;
     if(!root.visible)return;
     visitors(dt,d2<245**2);
+    if(d2<380**2&&ctx.__P){
+      const p=ctx.__P,x=p.x-X,z=p.z-Z;
+      for(const f of slide)f(x*C-z*S,x*S+z*C,p.y-Y,dt);
+    }
     const n=ctx.U?.uNight?.value??0;
     for(const m of [q.root.children[0],D.root.children[0]])m.material.color.setRGB(1-.75*n,1-.688*n,1-.51*n);
   };
@@ -240,7 +250,7 @@ export function buildHospitalSite(ctx){
 }
 
 // 同一面玻璃仅一个四边形；白昼天空、入夜室内两张共用程序窗带用同一套坐标。
-function curtain(T,root,night){
+export function curtain(T,root,night){
   const xyz=[],uv=[],index=[];
   function row(x,y,z,w,h,a,n,m){
     const ca=Math.cos(a),sa=Math.sin(a),start=xyz.length/3;
@@ -403,4 +413,32 @@ function ambulance(q,g,stop,x,z){
     g.box(x+.76,2.68,z+a*.56,.51,.13,.49,'#59c9ff');
   }
   stop(x,z,5.93,2.46,2.81);
+}
+
+// 移门扇、窄铝框和防撞条做在同一网格上。门后的碰撞由实际建筑负责。
+export function slidingDoor(T,parent,x,z,r,color,clear=false){
+  const k=kitchen(T),b=k.box,al='#b7d3d8';
+  for(const y of [.09,2.7])b(0,y,0,r,.084,.093,al);
+  for(const side of [-1,1]){
+    b(side*(r/2-.023),.1,0,.045,2.6,.084,al);
+    b(side*(r/2-.086),.25,0,.035,2.34,.048,'#f9ffff');
+  }
+  if(!clear)b(0,.14,0,r-.05,2.56,.035,'#5393a8');
+  b(0,1.16,0,r,.195,.092,color);
+  for(let j=-2;j<=2;j++)b(j*r*.164,1.226,0,.065,.065,.099,'#ffffff');
+  const leaf=k.mesh(true),other=leaf.clone();
+  if(clear){
+    const pane=new T.Mesh(new T.BoxGeometry(r-.05,2.53,.036),new T.MeshBasicMaterial({color:'#80ceeb',opacity:.21,transparent:true,depthWrite:false}));
+    pane.position.y=1.4;leaf.add(pane);other.add(pane.clone());
+  }
+  parent.add(leaf,other);
+  let f=0;
+  const move=()=>{leaf.position.set(x-f-r*.5,0,z);other.position.set(x+f+r*.5,0,z);};
+  move();
+  return (u,v,y,dt)=>{
+    const goal=Math.abs(y)<3&&Math.abs(u-x)<r+1.32&&Math.abs(v-z)<4.2?r:0;
+    if(f===goal)return;
+    const max=(dt||.016)*7;
+    f=Math.max(f-max,Math.min(f+max,goal));move();
+  };
 }

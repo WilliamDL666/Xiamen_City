@@ -1,5 +1,6 @@
 // Local retail fixtures. Dimensions are in metres, positive z points into the shop.
 // Bake shade, trim and labels into one static indexed mesh per store.
+import {crafted} from './finish_carve.js?v=1012';
 const kits=new WeakMap();
 function kit(T){
   if(!kits.has(T)){
@@ -53,8 +54,8 @@ export function retailAccents(o){
         const y=(cvs?.165:.2)+j*(cvs?.44:ole?.40:.42);
         for(const s of [-1,1]){
           const u=x+s*(cvs?.456:.519);
-          b(u,y,front+len/2,.038,.053,len,ole?0x255645:ink);
-          for(let i=0;i<5;i++)b(u+s*.023,y,front+len*(i+.5)/5,.014,.043,.144,i%3?iv:gold);
+          if(!(crafted&&cvs)){b(u,y,front+len/2,.038,.053,len,ole?0x255645:ink);
+          for(let i=0;i<5;i++)b(u+s*.023,y,front+len*(i+.5)/5,.014,.043,.144,i%3?iv:gold);}
         }
         b(x,y,front-.091,.87,.035,.235,ole?0x805938:iv);
         edge(x,y+.032,front-.21,.87);
@@ -80,9 +81,9 @@ export function retailAccents(o){
     edge(0,.87,2.795,1.98);
     for(let i=0;i<7;i++){
       const x=(i-3)*.25,z=3.15,c=colors[i%6];
-      b(x,.985,z-.101,.155,.185,.006,iv);
+      if(!crafted||!F){b(x,.985,z-.101,.155,.185,.006,iv);
       round(x,1.009,z-.111,.133,.116,.018,c);
-      b(x,.925,z-.106,.085,.012,.007,ink);
+      b(x,.925,z-.106,.085,.012,.007,ink);}
       if(i%2)continue;
       label(x,.806,2.759);
       round(x,1.21,z,.187,.206,.155,c);

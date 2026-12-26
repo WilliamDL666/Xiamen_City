@@ -1,6 +1,8 @@
 // ---------- 宝龙一城样板店型（生图建模 12-24）：两头开门的甜品店（街上、室内中庭回廊）----------
 // 坐标：u 沿门头、v 从街面（0）到室内门（D）。中间直通不放任何东西；左墙卡座配三张小桌，右墙中段点单台，高柜只贴右墙两头。
 // 数据里写 plus: 'mall_style_bl'，店的样式写 {t: 'taro', ...} 就生效。
+import {STYLED as catalog,STYLES as shops} from './mall_style_b1.js?v=1012';
+import {DEF} from './mall_powerlong.js?v=1012';
 import {room, blocker, stand} from './mall_style.js?v=1012';
 import {gold, shell} from './finish_objects.js?v=1012';
 
@@ -20,7 +22,7 @@ function tin(R, i, u, y, v, col) {
 const pendant = (R, u, v, col) => {R.B(INK, u, 2.42, v, .012, R.H - 2.42 - .03, .012);
   R.pot(col, u, 2.16, v, [[0, .2], [.08, .18], [.2, .09], [.26, .03]], 10, .7); R.disk(LIGHT, u, 2.16, v, .14, .012, 10, 1.4);};
 
-export const STYLES = {
+export const STYLES = {...shops,
   *taro(O, T) {
     const {hw, D} = O, cfg = O.cfg, W = 2 * hw, Z = blocker(O), lift = .05 + (cfg.lift || 0), mid = D / 2;
     const a = 1.15, b = D - 1.15, L = b - a, gap = 1.1, tables = [2.0, mid, D - 2.0];
@@ -72,3 +74,11 @@ export const STYLES = {
     return res;},
 };
 export const STYLED = {};
+// 取同一套商品模型和店铺行为，按分区调整主墙、地毯和陈列，避免两家商场使用相同的配色。
+const bayColors=[['#256677','#b06745'],['#8e5141','#1b625b'],['#3a6581','#675234'],
+                 ['#885372','#6d3c54'],['#21546c','#234739'],['#955523','#81352f'],['#47766c','#204963']];
+Object.entries(DEF.own).forEach(([lk,[name]],i)=>{
+  const style=catalog[name];if(!style)return;
+  const [c,c2]=bayColors[(i+Number(lk[1])*2)%bayColors.length];
+  STYLED[name]={...style,c,c2,branch:true,b:style.b===0?1:0};
+});

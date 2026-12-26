@@ -1,9 +1,10 @@
-import {newKit} from './football_kit.js?v=994';
-import {scoreFlash} from './score_flash.js?v=994';
-import {matchAudio} from './football_audio.js?v=994';
-import {squads} from './football_players.js?v=994';
-import {venue} from './football_pitch.js?v=994';
-import { match } from './football_rules.js?v=994';
+import {contacts} from './bay_sport.js?v=1012';
+import {newKit} from './football_kit.js?v=1012';
+import {scoreFlash} from './score_flash.js?v=1012';
+import {matchAudio} from './football_audio.js?v=1012';
+import {squads} from './football_players.js?v=1012';
+import {venue} from './football_pitch.js?v=1012';
+import { match,footballResult } from './football_rules.js?v=1012';
 // 城市里的比赛只在开赛时建模，退出时销毁整组资源。
 function teamView(ctx, t, m) {
   const T = ctx.THREE,
@@ -12,8 +13,9 @@ function teamView(ctx, t, m) {
     color = new T.Color();
   root.position.set(t.cx, t.y + 0.09, t.cz);
   root.rotation.y = -Math.atan2(t.az, t.ax);
+  if(t.length&&t.width)root.scale.set(t.length/105,1,t.width/68);
   ctx.scene.add(root);
-  const teams=squads(ctx,root,m),disposePitch=venue(T,root);
+  const teams=squads(ctx,root,m),disposePitch=venue(T,root,t.id==='tyzx');
   function batch(g, n, mat) {
     const o = new T.InstancedMesh(g, mat, n);
     o.frustumCulled = false;
@@ -21,6 +23,7 @@ function teamView(ctx, t, m) {
     o.count = 0;
     return o;
   }
+  const click=contacts(T,root);
   const dashes=batch(new T.PlaneGeometry(.12,.54).rotateX(-Math.PI/2),72,new T.MeshBasicMaterial());
   const dark = '#18253b',
     white = '#fffff3',
@@ -36,21 +39,41 @@ function teamView(ctx, t, m) {
     new T.MeshStandardMaterial({color:white,roughness:.48,emissive:'#25252d'}):new T.MeshBasicMaterial({color:white}));
   if(newKit)ball.scale.setScalar(.69);
   root.add(ball);
-  const patch = new T.InstancedMesh(new T.CircleGeometry(0.07, 5), new T.MeshBasicMaterial({ color: dark }), 12);
-  const points = new T.IcosahedronGeometry(0.221, 0),
-    used = new Set();
-  patch.count = 0;
-  for (let i = 0; i < points.attributes.position.count; i++) {
-    const v = new T.Vector3().fromBufferAttribute(points.attributes.position, i);
-    if (used.has(v.toArray().join())) continue;
-    used.add(v.toArray().join());
-    tmp.position.copy(v);
-    tmp.lookAt(v.multiplyScalar(2));
-    tmp.updateMatrix();
-    patch.setMatrixAt(patch.count++, tmp.matrix);
+  // 以二十面体的顶点为中心生成十二片五边形，三等分棱连接六角白片。
+  const ico=new T.IcosahedronGeometry(1,0),verts=[],edges=new Map();
+  const edge=(a,b)=>{
+    const key=a+'_'+b;
+    if(!edges.has(key))edges.set(key,verts[a].clone().lerp(verts[b],1/3).normalize());
+    return edges.get(key);
+  };
+  const outline=[],patches=[],inks=[],darkInk=new T.Color(dark),blueInk=new T.Color(0x08647a);
+  const line=(a,b)=>{
+    for(let j=0;j<=3;j++)for(let k=0;k<=1;k++)outline.push(...a.clone().lerp(b,(j+k)/4).setLength(.223).toArray());
+  };
+  for(let i=0;i<60;i+=3){
+    const ids=[0,1,2].map(k=>{
+      const v=new T.Vector3().fromBufferAttribute(ico.attributes.position,i+k);
+      const j=verts.findIndex(a=>a.distanceToSquared(v)<.0001);
+      return j>=0?j:verts.push(v)-1;
+    });
+    for(let k=0;k<3;k++){
+      const a=ids[k],b=ids[(k+1)%3],c=ids[(k+2)%3],x=edge(a,b),y=edge(a,c);
+      if(a<b)line(x,edge(b,a));
+      line(x,y);
+      const mid=x.clone().add(y).normalize();
+      for(const pt of [x,y])for(const n of [verts[a],pt,mid]){
+        patches.push(...n.clone().multiplyScalar(n===verts[a]?.232:.224).toArray());
+        inks.push(...(a%3?darkInk:blueInk).toArray());
+      }
+    }
   }
-  points.dispose();
-  ball.add(patch);
+  ico.dispose();
+  const panels=new T.BufferGeometry(),thread=new T.BufferGeometry();
+  panels.setAttribute('position',new T.Float32BufferAttribute(patches,3));
+  panels.setAttribute('color',new T.Float32BufferAttribute(inks,3));
+  thread.setAttribute('position',new T.Float32BufferAttribute(outline,3));
+  ball.add(new T.Mesh(panels,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})),
+    new T.LineSegments(thread,new T.LineBasicMaterial({color:0x173956,transparent:true,opacity:.54})));
   function part(o, c, x, y, z, w, h, l, yaw = 0, swing = 0) {
     tmp.position.set(x, y, z);
     tmp.scale.set(w, h, l);
@@ -69,7 +92,7 @@ function teamView(ctx, t, m) {
     const scene=m.celebration, list=scene?.players||m.players, b=scene?.ball||m.ball;
     const hero=scene?.players[scene.index];
     const tight=camera.aspect<1;
-    const scale=tight?1.48:wide?1.84:1;
+    const scale=(tight?1.48:1)*(wide===2?1.84:1);
     const follow=1-Math.exp(-dt*8.1);
     const focusX=hero?.x??Math.max(-51,Math.min(51,b.x+b.vx*.18));
     const focusZ=hero?.z??Math.max(-32,Math.min(32,b.z+b.vz*.12));
@@ -80,6 +103,13 @@ function teamView(ctx, t, m) {
     const sign=m.half===1?1:-1;
     eye.set(cx-(hero?1:5)*sign*zoom,(hero?5.8:7.1)*zoom,cz+12.5*zoom);
     target.set(cx+(hero?0:1.5)*sign,hero?1:.86,cz-(hero?0:2.1));
+    if(wide===1&&!scene){
+      // 贴近持球者的底线机位。快速传射时后拉，镜头保持朝向进攻端。
+      const pace=Math.min(1,Math.hypot(b.vx||0,b.vz||0)/22);
+      const pull=(tight?1.48:1)*(1+pace*.66);
+      eye.set(cx-5.65*sign*pull,2.34*pull+.75,cz+.81*sign);
+      target.set(cx+4.75*sign,.94,cz);
+    }
     m.charge=charge==null?0:Math.min(1,.2+(m.time-charge)*1.3);
     // 先跟进扑救与网面回弹，再切到进球队员，避免进球瞬间丢掉足球。
     if(scene && m.time-scene.start<.54){
@@ -92,13 +122,16 @@ function teamView(ctx, t, m) {
     root.localToWorld(eye);
     root.localToWorld(target);
     camera.position.copy(eye);camera.lookAt(target);
-    const desired=tight?68:53;
+    const desired=tight?68:wide===1&&!scene?59:53;
     if(camera.fov!==desired){camera.fov=desired;camera.updateProjectionMatrix()}
 
     if(!scene&&m.restart?.kind==='界外球')ball.position.set(m.owner.x,2.11,m.owner.z);
     else ball.position.set(b.x,b.h+(newKit?.155:.225),b.z);
     ball.rotation.x+=(b.vz||m.owner?.vz||0)*dt*4;
     ball.rotation.z-=(b.vx||m.owner?.vx||0)*dt*4;
+    const ct=m.contact;
+    click.update(dt,ct&&m.time-ct.t<.31?ct:null,ct?.x,ct?.y,ct?.z,ct?.spin?0x53e8f4:0xffbf53);
+    ball.rotation.y+=(b.spin||0)*dt;
     part(flat,dark,b.x,.015,b.z,newKit?.16:.22,1,newKit?.16:.22);
     for(const p of list){
       if(p.red)continue;
@@ -114,9 +147,11 @@ function teamView(ctx, t, m) {
         {x:52.5*sign,z:input.z?Math.sign(input.z)*2.92:Math.sin(m.time*4)*2.55}:
         m.passAim(input.x,input.z);
       const dx=aim.x-b.x,dz=aim.z-b.z,dist=Math.hypot(dx,dz),yaw=Math.atan2(dx,dz);
-      const tint=shooting?'#ff872a':'#ffe48a';
+      const curve=shooting&&m.restart?.kind!=='点球'?-m.bend*5*(.6+m.charge*.4)*Math.min(1.05,dist/(19+m.charge*15))**2:0;
+      const tint=curve?'#21edff':shooting?'#ff872a':'#ffe48a';
       for(let k=1;k<Math.min(56,dist-.72);k+=.86){
-        part(dashes,tint,b.x+k*dx/dist,.045,b.z+k*dz/dist,1,1,1,yaw);
+        const f=k/dist;
+        part(dashes,tint,b.x+f*dx,.045,b.z+f*dz+curve*f*(1-f),1,1,1,curve?Math.atan2(dx,dz+curve*(1-2*f)):yaw);
       }
       part(ring,tint,aim.x,.034,aim.z,.87,1,.87);
     }
@@ -129,7 +164,7 @@ function teamView(ctx, t, m) {
     draw,
     close() {
       camera.fov=fov;camera.updateProjectionMatrix();
-      teams.close();disposePitch();
+      click.close();teams.close();disposePitch();
       ctx.scene.remove(root);
       root.traverse((o) => {
         o.geometry?.dispose();
@@ -196,13 +231,16 @@ strong{background:#122840;font-size:21px;letter-spacing:1px}
 @media(min-width:921px){canvas{bottom:4%;left:50%;transform:translateX(-50%)}.help{bottom:4%;right:3%;left:auto;transform:none}}
 @media(max-width:920px){.bar{height:37px;font-size:11px;padding-right:7px}.bar b{padding-inline:7px}.bar strong{font-size:15px}.call{top:22%}.camera{right:calc(3% + 67px);padding-inline:9px;font-size:13px}}
 @media(max-width:560px){.camera{right:3%;top:calc(3% + 122px)}.exit{padding-inline:6px}}
-</style><div class="bar"><b class="home">鹭岛</b><strong></strong><b class="away">海风</b><span></span></div>
-<button class="camera btn">全景 V</button><button class="exit btn">退出</button>
+.swerve{position:absolute;right:3%;top:calc(3% + 53px);font-size:14px;--c:#75e9dc;--cd:#3bb6a9}
+@media(max-width:560px){.swerve{right:3%;top:calc(3% + 171px);font-size:11px;padding:6px}}
+@media(min-width:551px){:host(.shoulder) canvas{left:3%;right:auto;bottom:auto;top:calc(3% + 68px);transform:none}}
+</style><button class="btn swerve">直射 C</button><div class="bar"><b class="home">鹭岛</b><strong></strong><b class="away">海风</b><span></span></div>
+<button class="camera btn">球员 V</button><button class="exit btn">退出</button>
 <div class="call"></div><div class="stat"><span></span><i></i></div>
-<div class="help">WASD 移动　Shift 冲刺　J 传球 / 抢断　K 蓄力射门<br>I 直塞　Q 切人　K 逼抢　Z 换人</div>
+<div class="help">WASD 移动　Shift 冲刺　J 传球 / 抢断　K 蓄力射门<br>C 切换弧线　I 直塞　Q 切人　K 逼抢　Z 换人</div>
 <canvas width="154" height="100"></canvas><div class="pad"><div></div></div>
 <div class="actions"><button class="btn" data-k="KeyQ">切人</button><button class="btn" data-k="ShiftLeft">冲刺</button><button class="btn" data-k="KeyJ">传球</button><button class="btn" data-k="KeyK">射门</button><button class="btn" data-k="KeyI">直塞</button><button class="btn" data-k="KeyZ">换人</button></div><div hidden class="result"></div>`;
-export function football(ctx, pitch, done) {
+export function football(ctx, pitch, done, onResult) {
   const sound=matchAudio(ctx),m = match(),
     view = teamView(ctx, pitch, m),
     host = document.createElement('div'),
@@ -221,9 +259,8 @@ export function football(ctx, pitch, done) {
   const input = { x: 0, z: 0 },
     stick = { x: 0, z: 0 };
   let charge = null,
-    wide = false,
+    wide = 0,
     closed = false,
-    prev = performance.now(),
     hudAt = -1;
   function read() {
     input.x =
@@ -234,6 +271,10 @@ export function football(ctx, pitch, done) {
       stick.z +
       Number(keys.has('KeyS') || keys.has('ArrowDown')) -
       Number(keys.has('KeyW') || keys.has('ArrowUp'));
+    if(wide===1){
+      const sign=m.half===1?1:-1,across=input.x;
+      input.x=-input.z*sign;input.z=across*sign;
+    }
     input.press = keys.has('KeyK');
     input.sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
   }
@@ -246,7 +287,11 @@ export function football(ctx, pitch, done) {
     if (on) keys.add(k);
     else keys.delete(k);
     read();
-    if(k==='KeyV'&&on){wide=!wide;find('.camera').textContent=wide?'跟随 V':'全景 V'}
+    if(k==='KeyC'&&on){
+      m.bend=m.bend===0?-1:m.bend===-1?1:0;
+      find('.swerve').textContent=(m.bend<0?'内旋 ↶':m.bend?'外旋 ↷':'直射')+' C';
+    }
+    if(k==='KeyV'&&on){wide=(wide+1)%3;host.classList.toggle('shoulder',wide===1);read();find('.camera').textContent=['球员 V','全景 V','跟随 V'][wide]}
     if (k === 'KeyZ' && on) m.requestSub();
     if (k === 'KeyQ' && on) m.switchPlayer();
     if (k === 'KeyK') {
@@ -325,6 +370,7 @@ export function football(ctx, pitch, done) {
     done(m);
   }
   find('.exit').onclick = exit;
+  find('.swerve').onclick=()=>{press('KeyC',true);press('KeyC',false)};
   find('.camera').onclick=()=>{press('KeyV',true);press('KeyV',false)};
   function update() {
     const player = m.selected,
@@ -341,7 +387,7 @@ export function football(ctx, pitch, done) {
     find('.help').hidden=m.time>8||!!m.celebration;
     label(
       '.bar span',
-      (m.half === 1 ? '上半场 → ' : '下半场 ← ') +
+      (wide===1?(m.half===1?'上半场 ↑ ':'下半场 ↑ '):(m.half === 1 ? '上半场 → ' : '下半场 ← ')) +
         Math.floor(secs / 60) +
         ':' +
         String(secs % 60).padStart(2, '0'),
@@ -352,7 +398,8 @@ export function football(ctx, pitch, done) {
     );
     find('i').style.width =
       100 * (charge != null ? Math.min(1, 0.2 + (m.time - charge) * 1.3) : player.energy) + '%';
-    label('.call', m.until > m.time ? m.notice : '');
+    const shot=m.contact,showShot=shot?.shoot&&m.time-shot.t<1.1&&!m.celebration&&!m.restart;
+    label('.call',showShot?(shot.spin?'弧线球':'射门')+'　'+shot.speed+' km/h':m.until>m.time?m.notice:'');
     label('[data-k=KeyJ]', attack ? '传球' : '抢断');
     label('[data-k=KeyK]', attack ? '射门' : '逼抢');
     radar.clearRect(0, 0, 154, 100);
@@ -371,16 +418,12 @@ export function football(ctx, pitch, done) {
   }
   document.exitPointerLock?.();
   ctx.sports.match = m;
-  ctx.cutscene = () => {
+  ctx.cutscene = delta => {
     if (m.end) return;
-    const now = performance.now(),
-      delta = (now - prev) / 1000;
-    prev = now;
-    let dt = Math.min(delta, 0.5);
-    if (delta > 0.5) m.time += delta - 0.5;
+    let dt = Math.min(delta, .1);
     while (dt > 0 && !m.end) {
       const h = Math.min(dt, 1 / 60);
-      m.step(h, input);
+      const half=m.half;m.step(h, input);if(half!==m.half)read();
       dt -= h;
     }
     if(m.owner?.team!==0||m.celebration)charge=null;
@@ -397,7 +440,7 @@ export function football(ctx, pitch, done) {
       panel.innerHTML =
         '<b>全场结束</b><br>鹭岛　' +
         m.goals.join(' : ') +
-        '　海风<br>射门　' +
+        '　海风<br>最快射门 '+m.fastest+' km/h　弧线球 '+m.benders+' 次<br>射门　' +
         m.shots.join(' / ') +
         '　　黄牌　' +
         m.cards.join(' / ') +
@@ -405,6 +448,8 @@ export function football(ctx, pitch, done) {
         m.reds.join(' / ') +
         '<br><button class="btn">返回球场</button>';
       find('.result button').onclick = exit;
+      // 终场哨响即结算。退出只做清理，中途离场不报分。
+      onResult?.(footballResult(m,pitch.id));
     }
   };
   ctx.cutscene.focusCamera=true;

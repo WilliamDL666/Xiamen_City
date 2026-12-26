@@ -6,7 +6,7 @@ export function driverCluster(T){
   const material=new T.MeshBasicMaterial({map,side:T.DoubleSide,toneMapped:false});
   const seen=new WeakSet();
   function fit(model){
-    if(!model?.interior||seen.has(model))return;
+    if(!model?.interior||model.saloon||seen.has(model))return;
     seen.add(model);
     model.interior.traverse(o=>{
       if(!o.isMesh||o.material?.name!=='i_gauge')return;

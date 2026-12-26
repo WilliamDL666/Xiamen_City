@@ -215,7 +215,7 @@ function paint(a){
   pane.innerHTML='<canvas width="760" height="570"></canvas><div class="palette"></div>';
   a.ui.appendChild(pane);
   const cv=pane.querySelector('canvas'),g=cv.getContext('2d'),palette=pane.querySelector('.palette');
-  let drawing=false,color,stack=[],strokes=0;
+  let drawing=false,color,stack=[],strokes=0,awarded=false,painted=false;
   a.anchor(3);a.view(0,1.82,3,-1.11,1.8,-3);
   const choose=(title,fn)=>{
     const b=document.createElement('button');b.type='button';b.textContent=title;b.onclick=fn;
@@ -237,7 +237,7 @@ function paint(a){
       const snapshot=cv.toDataURL('image/png');
       localStorage.setItem('xm.days.art',snapshot);
       a.note('已保存在本机，下次可继续画');
-      a.ctx.emit?.('city_activity',{id:'paint',score:strokes});
+      if(painted&&!awarded){awarded=true;a.ctx.emit?.('city_activity',{id:'paint',score:strokes});}
     }catch{a.note('本机存储空间不足');}
   });
   choose('摄影',()=>{a.close();a.ctx.photo?.open();});
@@ -259,7 +259,7 @@ function paint(a){
     if(start){g.beginPath();g.moveTo(x-.01,y);}
     g.lineWidth=color==='#fff9e8'?36:8;g.strokeStyle=color;g.lineTo(x,y);g.stroke();g.beginPath();g.moveTo(x,y);
   }
-  cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);remember();drawing=true;strokes++;draw(e,true);};
+  cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);remember();drawing=true;painted=true;strokes++;draw(e,true);};
   cv.onpointermove=e=>{if(drawing)draw(e);};
   cv.onpointercancel=cv.onpointerup=()=>{drawing=false;};
   a.info('沙坡尾 · 海边写生');a.help('选颜色，按住画笔拖动。白色是橡皮，摄影会打开手机相机');

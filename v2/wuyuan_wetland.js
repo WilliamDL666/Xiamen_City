@@ -1,7 +1,7 @@
 // 五缘湾湿地公园。岸线、园路与水上迷宫共用原始折线，避免小地图、树、人物脚下三套位置。
-import {swanLake,lilyPond,paths} from './wuyuan_wetland_data.js?v=994';
-import {fitout} from './arcade_kit.js?v=994';
-import {kitchen} from './retail_food.js?v=994';
+import {swanLake,lilyPond,paths} from './wuyuan_wetland_data.js?v=1012';
+import {fitout} from './arcade_kit.js?v=1012';
+import {kitchen} from './retail_food.js?v=1012';
 
 const TAU=2*Math.PI, deck=2.1, lakeY=.25;
 const {sin,cos,hypot}=Math;

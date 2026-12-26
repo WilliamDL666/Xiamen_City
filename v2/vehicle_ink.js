@@ -3,6 +3,7 @@
 export const illustrated=!/(?:^|[?&])(?:oldfleet|oldcarlook)\b/.test(globalThis.location?.search||'');
 
 // light = 刹车强度，转向流水灯的有符号相位，车漆变化量，公交车标记。
+const touring=!new URLSearchParams(globalThis.location?.search||'').has('oldtouring');
 export const ink=`
 vec3 seasideCoat(vec3 base, vec3 paint, vec3 n, vec3 eye, vec3 coach, float part, float night, vec4 light) {
   vec3 ray=inverseTransformDirection(reflect(-eye,n),viewMatrix);
@@ -45,6 +46,22 @@ vec3 seasideCoat(vec3 base, vec3 paint, vec3 n, vec3 eye, vec3 coach, float part
     outCol=mix(outCol,outCol*vec3(.39,.48,.66),low*.88);
     outCol*=.85+.15*smoothstep(.0,.07,waist);
     outCol+=crease*(coat*.11+ice*.063);
+${touring?`
+    // 连续的大面高光与细窄白边，反射角随车身和镜头共同变化。
+    float arc=h+.13*ray.z-.09*ray.x;
+    float ribbonTop=smoothstep(.16,.48,arc)*(1.-smoothstep(.48,.75,arc));
+    float silk=1.-smoothstep(.01,.056,abs(arc-.47));
+    float broad=smoothstep(.12,.70,up);
+    float belt=1.-smoothstep(.013,.069,abs(arc+.078));
+    vec3 pearl=vec3(.84,.92,1.)*(.68+.32*skyline);
+    float falloff=1.-.55*dusk;
+    outCol*=.9+.075*broad+.055*skyline;
+    outCol+=pearl*(ribbonTop*.143+silk*.13+rim*.065+belt*.066)*falloff;
+    outCol+=ice*smoothstep(.64,.98,broad)*(.04+.10*rim)*falloff;
+    // 转弯或经过沿街橱窗时，漆面映出长短不一的暖灯带。
+    float faceLights=(1.-smoothstep(.013,.072,abs(h-.09)))*step(.54,fract(cell*.287));
+    outCol+=peach*(.14*faceLights+.04*edge)*dusk;
+`:''}
     // 厦门公交两侧用海浪带连接前后门。门所在的局部坐标不绘制。
     if(light.w>.5 && abs(coach.x)>1.09 && coach.y<1.20){
       float w=coach.y-.80-.09*sin(coach.z*1.17)-.038*sin(coach.z*2.);

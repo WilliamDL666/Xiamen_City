@@ -1,4 +1,7 @@
 // 前四间沿用现有招牌，后八间是游戏街坊。所有落点从对应那栋骑楼的本地矩阵取。
+import {welcomingHosts} from './finish_hosts.js?v=1012';
+import {shopHouse} from './finish_arcade.js?v=1012';
+import {crafted} from './finish_carve.js?v=1012';
 export const streetStores=[
   ['黄则和花生汤','花生汤','韭菜盒','海蛎煎',0],['叶氏麻糍','芝麻麻糍','花生麻糍','乌龙茶',1],
   ['赵小姐的店','凤梨酥','红茶馅饼','茶点礼盒',2],['傅陈月华沙茶面','沙茶面','海鲜面','鱼丸汤',3],
@@ -54,15 +57,17 @@ export function connectStore(ctx,S,mat,u){
   const [X,Z]=at(2.11);
   const s=ctx.grounds.site('zs'+ix,name,X,Z,6.1,8.4,q=>{
     const {box:b,act,sign,stop,person,tube:t,plant}=q;
-    const order=()=>ctx.atlas.menu(name,retail?'挑一件带回家，收在背包里。':'选好后在店里吃，价格用游戏币结算。',
+    const order=(seat=null)=>ctx.atlas.menu(name,retail?'挑一件带回家，收在背包里。':'选好后在店里吃，价格用游戏币结算。',
       streetStores[ix].slice(1,4).map((n,j)=>{
         const p=[6,12,18][j];
         return [n+'　¥'+p,()=>{
-          const res=ctx.game?.consume({id:'zs_'+ix+'_'+j,n,p,st:retail?0:8+4*j,kind:retail?'bag':'food',where:name,mins:retail?3:10});
-          ctx.toast(res?.ok?n:'暂时无法购买',res?.ok?(retail?'已放入背包':'用餐完成'):res?.msg||'请稍后再来');
-        }];
+        const item={id:'zs_'+ix+'_'+j,n,p,st:retail?0:8+4*j,kind:retail?'bag':'food',where:name,mins:retail?3:10,cd:0};
+        if(!retail)return ctx.tablePlay.eat(item,{seat});
+        const res=ctx.game?.consume(item);
+        ctx.toast(res?.ok?n:'暂时无法购买',res?.ok?'已放入背包':res?.msg||'请稍后再来');
+      },{n,id:'zs_'+ix+'_'+j}];
       }));
-    s.order=order;
+    s.order=()=>order();
     for(let j=0;j<17;j++){
       b(0,.01,j-8,12.31,.04,.99,j%2?'#eacfb1':'#f6dcba');
       for(let d of [-1,1])b(d*1.14,.05,j-8,.39,.01,.4,j%2?theme:'#d09354',Math.PI/4);
@@ -74,7 +79,7 @@ export function connectStore(ctx,S,mat,u){
         b(0,4.24,j*2.36,12.1,.35,.22,dark);
         b(d*5.83,0,j*2.36,.28,4.58,.26,wood);
         b(d*5.88,.08,j*2.36+1.16,.12,1.23,2.13,theme);
-        sign(d*5.76,1.63,j*2.36+1.12,1.78,1.52,[a,streetStores[ix][2],c][(j+3)%3],j%2?theme:dark,cream,-d*Math.PI/2,name);
+        if(!crafted||k===4||k===5||Math.abs(j)%2===1||Math.abs(j)===3)sign(d*5.76,1.63,j*2.36+1.12,1.78,1.52,[a,streetStores[ix][2],c][(j+3)%3],j%2?theme:dark,cream,-d*Math.PI/2,name);
       }
       for(const z of [-5.7,-1.21,3.62,6.79]){
         t(d*2.8,3.51,z,.026,1.06,dark,6);
@@ -93,14 +98,15 @@ export function connectStore(ctx,S,mat,u){
       sign(x,2.19,-8.13,3.27,.78,streetStores[ix][i+1]+'　¥'+[6,12,18][i],cream,theme);
       b(x,0,-7.7,3.36,1,.92,wood);
       b(x,1,-7.7,3.44,.1,1.02,cream);
-      for(let j=0;j<6;j++){
+      if(!crafted||retail||k===4||k===5||x>0)for(let j=0;j<6;j++){
         t(x-1.28+j*.46,1.1,-7.59,.154,.62,j%2?theme:gold);
         t(x-1.28+j*.46,1.71,-7.59,.163,.08,dark);
       }
     }
     b(0,0,-5.42,8.92,1.03,.92,wood);b(0,1,-5.42,9.08,.12,1.02,cream);stop(0,-5.42,9,.95);
     sign(0,.31,-4.93,3.9,.53,retail?'收银  ·  手信':'自助点餐   ·   取餐',theme);
-    for(let i=0;i<10;i++)item(q,k,-3.9+i*.82,1.12,-5.33,ix===0?0:i%3);
+    shopHouse(q,streetStores[ix],theme);
+    if(!crafted)for(let i=0;i<10;i++)item(q,k,-3.9+i*.82,1.12,-5.33,ix===0?0:i%3);
     q.machine(3.86,1.12,-5.53);
     if(!retail&&k!==4&&k!==5)for(let j=0;j<4;j++){
       const x=-3.55+j*1.01;
@@ -126,15 +132,16 @@ export function connectStore(ctx,S,mat,u){
         t(sd*4.03,2.47,z,.071,.21,gold);
       }
     }
-    person(.42,-6.43,4);person(-2.73,-6.36,1);
-    act(0,-4,'点单或选购  ·  '+name,order,3.09);
+    if(crafted)welcomingHosts(q,ix,theme,retail);
+    else{person(.42,-6.43,4);person(-2.73,-6.36,1)}
+    act(0,-4,'点单或选购  ·  '+name,()=>order(),3.09);
     for(const sd of [-1,1])for(let j=0;j<3;j++){
       const x=sd*3.02,z=-2.49+j*3.42;
       if(retail){
         b(x,0,z,1.8,.13,1.12,wood);b(x,.12,z,.21,1.64,.17,theme);
         for(let l=0;l<3;l++){
           b(x,.31+l*.59,z,2.07,.081,1.3,wood);
-          for(let u=-2;u<=2;u++)item(q,k,x+u*.36,.391+l*.59,z+.37,j);
+          if(!crafted)for(let u=-2;u<=2;u++)item(q,k,x+u*.36,.391+l*.59,z+.37,j);
           for(let u=0;u<5;u++){
             b(x+u*.37-.74,.391+l*.59,z-.27,.31,.4,.39,palette[(u+l+j)%9]);
             b(x+u*.37-.74,.55+l*.59,z-.07,.28,.09,.015,gold);
@@ -150,10 +157,13 @@ export function connectStore(ctx,S,mat,u){
           q.bench(x,.05,z+d*.93,1.81,0,theme);
           b(x,.47,z+d*1.23,1.81,.47,.086,dark);stop(x,z+d*.97,1.84,.61);
           if(j!==1||d<0)person(x-.31,z+d*.97,(ix+3*j+d+16)%16,d>0?Math.PI:0,true,.06);
-          item(q,k,x+.37*d,.81,z+d*.21,ix===0?0:j);q.tea(x+.68*d,.81,z+.28*d,j);
-          for(const a of [0,.027])b(x+.11*d+a,.818,z+.19*d,.013,.014,.39,dark,.19);
+          if(!crafted){item(q,k,x+.37*d,.81,z+d*.21,ix===0?0:j);q.tea(x+.68*d,.81,z+.28*d,j);}
+          if(!crafted)for(const a of [0,.027])b(x+.11*d+a,.818,z+.19*d,.013,.014,.39,dark,.19);
         }
-        act(x-sd*1.39,z,'桌边点餐  ·  '+name,order,1.37);
+        act(x-sd*1.39,z,'桌边点餐  ·  '+name,()=>{
+          const d=ctx.__P.z-s.Z>z?1:-1;
+          order({x:s.X+x+.408,z:s.Z+z+d*.93,y:s.Y+.518,a:d>0?Math.PI:0,top:.327,reach:.564,side:sd*d})
+        },1.75);
       }
     }
   },925);

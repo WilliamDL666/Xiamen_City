@@ -1,7 +1,8 @@
-import {readingHall} from './xmu_reading.js?v=994';
-import {kitchen} from './retail_food.js?v=994';
-import {makeFolk} from './toyfolk.js?v=994';
-import {boundary} from './xmu_edge.js?v=994';
+import {crafted} from './finish_carve.js?v=1012';
+import {readingHall} from './xmu_reading.js?v=1012';
+import {kitchen} from './retail_food.js?v=1012';
+import {makeFolk} from './toyfolk.js?v=1012';
+import {boundary} from './xmu_edge.js?v=1012';
 
 const brick='#a85844',cream='#fff1d1',ink='#263e49',wood='#b8794b',jade='#1f7664';
 const books=['#5b89a2','#d49c35',jade,brick,'#4f5073','#efd2a3'];
@@ -50,6 +51,13 @@ function label(ctx,g,str,x,y,z,w,h,col=jade){
   const T=ctx.THREE,map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;
   const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,toneMapped:false}));
   m.position.set(x,y,z);g.add(m);
+}
+function tableOrders(order){
+ const points=[];
+ for(const x of [3.34,10.66])for(const z of [3.35,5.88,8.41]){
+   points.push({u:[x-2.62,x+2.62],v:[z-1.265,z+1.265],t:'餐桌 · 坐下点餐',s:'选择相邻空位',go:order})
+ }
+ return points
 }
 function studyDesk(k,x,z,food,idx){
   const {box:b,tube:t}=k;
@@ -118,7 +126,7 @@ function furnish(ctx,g,food,title){
       for(let i=0;i<4;i++){
         const u=x-.92+i*.59;
         b(u,1.085,1.49,.53,.072,.494,'#98a9ad');b(u,1.154,1.49,.47,.025,.436,'#624934');
-        for(let l=0;l<14;l++)o(u+Math.sin(l*2.1)*.17,1.193,1.49+Math.cos(l*1.4)*.15,.067,.06,.071,['#cf6030','#66ae41','#ea9639','#f6ce73'][i],5);
+        if(!crafted)for(let l=0;l<14;l++)o(u+Math.sin(l*2.1)*.17,1.193,1.49+Math.cos(l*1.4)*.15,.067,.06,.071,['#cf6030','#66ae41','#ea9639','#f6ce73'][i],5);
       }
     }
     makeFolk(ctx.THREE).crowd(g,[3.3,6.11,8.3,11.07].map((x,i)=>({x,y:.01,z:.66,v:i+1})));
@@ -145,7 +153,7 @@ export function addStudy(ctx,pocket,openMenu){
   for(const x of [3.34,10.66])for(const z of [3.35,5.88,8.41])solids.push([x-1.38,z-1.12,x+1.38,z+1.12]);
   const meal=pocket({id:'meal',W:14,D:10,H:4,pad:.3,
     floor:()=>0,spawn:[7,8.92,Math.PI],solids,build:g=>furnish(ctx,g,true,'南光餐厅')});
-  meal.acts=[{u:[.15,13.85],v:[.93,3.24],t:'窗口打饭',s:'四个窗口 · 查看今日菜单',go:openMenu}];
+  meal.acts=[{u:[.15,13.85],v:[.93,3.24],t:'窗口打饭',s:'四个窗口 · 查看今日菜单',go:openMenu},...tableOrders(openMenu)];
   const read=readingHall(ctx,pocket,()=>{
     const r=ctx.game?.consume?.({n:'图书馆自习',where:'厦大图书馆',mins:60,cd:30})||{ok:true};
     ctx.toast?.(r.ok?'完成一小时自习':'阅览室',r.ok?'读完了一章闽南建筑史。':r.msg||'刚自习过，休息一下。');
@@ -205,7 +213,7 @@ export function secondaryStudy(ctx,pocket,choose){
           for(const a of [-1,1])for(const d of [-1,1])b(x+a*.6,0,z+d, .057,2.26,.057,ink);
           for(const h of [.48,1.77]){
             b(x,h,z,1.23,.11,2.03,wood);b(x,h+.11,z,1.18,.13,1.97,cream);
-            b(x,h+.24,z+.21,1.11,.11,1.45,books[j+1]);b(x,h+.24,z-.71,.85,.14,.35,'#fffef7');
+            if(!crafted){b(x,h+.24,z+.21,1.11,.11,1.45,books[j+1]);b(x,h+.24,z-.71,.85,.14,.35,'#fffef7');}
             for(const a of [-1,1])b(x+a*.59,h+.44,z,.042,.055,1.96,ink);
           }
           for(let r=0;r<6;r++)b(x,.21+.278*r,z+1.027,1.19,.058,.051,ink);
@@ -221,7 +229,7 @@ export function secondaryStudy(ctx,pocket,choose){
       g.add(k.mesh());
     }});
     R.acts=[
-      {u:[.2,13.8],v:[1,food?3.21:8.51],t:['课堂答题','窗口点餐','自习一小时','午休半小时'][i],s:title,go:()=>choose(i)}];
+      {u:[.2,13.8],v:[1,food?3.21:8.51],t:['课堂答题','窗口点餐','自习一小时','午休半小时'][i],s:title,go:()=>choose(i)},...(food?tableOrders(()=>choose(i)):[])];
   }
   return rooms;
 }

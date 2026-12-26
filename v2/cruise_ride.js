@@ -1,5 +1,6 @@
-import {audioOut} from './sound_desk.js?v=994';
-import {deckArt} from './scene_icons.js?v=994';
+import {makeShipDining} from './cruise_dining.js?v=1012';
+import {audioOut} from './sound_desk.js?v=1012';
+import {deckArt} from './scene_icons.js?v=1012';
 // ---------- 坐邮轮「鼓浪屿号」（玩法设计 2026-12-03）----------
 // 方案：docs/会话笔记/玩法设计-邮轮玩法方案.md（总策划定：票价 ¥128 / ¥168、航程约 30 分钟可 Shift 快进、沙狐球做——沙狐球外包，见外包任务书 3）
 // 船：生图建模的 cruise_ship.js（甲板能走、41 个互动点 ia_*）。这里只管玩法：
@@ -13,8 +14,8 @@ import {deckArt} from './scene_icons.js?v=994';
 // 对外：ctx.cruiseRide = {buy, ckLabel, passText, boardPos, onBoard, sailing, state, R, dbg}
 // 网址带 ?nocruiseride 关掉（cruise.js 那边判断），回到原来「值机 → 登船 → 甲板」的流程
 
-import {ROUTES, prepareRoutes, posAt, hhmm, nextDeparture, validTicket, dayText} from './cruise_routes.js?v=994';
-import {makeCruiseBooking} from './cruise_booking.js?v=994';
+import {ROUTES, prepareRoutes, posAt, hhmm, nextDeparture, validTicket, dayText} from './cruise_routes.js?v=1012';
+import {makeCruiseBooking} from './cruise_booking.js?v=1012';
 const VMAX = 9, ACC = .25, STOP_S = 40, FF = 6, SEA = 1 / 60, SLOW_M = 25;   // 航速 9 米 / 秒，加减速 0.25 米 / 秒²，景点停 40 秒，Shift 快进 ×6
 const FALLBACK = {haicang: '海沧大桥', gly_west: '鼓浪屿西 · 日光岩', shuzhuang: '菽庄花园', zcg: '皓月园 · 郑成功像', lujiang: '鹭江', skyline: '鹭江道天际线', twin: '双子塔灯光秀', gly_night: '鼓浪屿夜景', yanwu: '演武大桥 · 沙坡尾', hulishan: '胡里山近海', jinxia: '金厦方向海面'};
 
@@ -254,9 +255,8 @@ export async function makeCruiseRide(ctx) {
     R.scope = {k, t: 8, cam, fov0: cam.fov}; R.seat = {X: D.ia[k][0], Y: D.ia[k][1], Z: D.ia[k][2], k, kind: 'scope'};
     const nm = best ? (spotText(R.route || 'A', best[0])[0] || FALLBACK[best[0]]) : '海面'; toast('望远镜', `镜头拉近：${nm} · 鼠标转一转 · F 放下`); snap(k, nm + '（望远镜）');};
   const endScope = () => {if (!R.scope) return; R.scope.cam.fov = R.scope.fov0; R.scope.cam.updateProjectionMatrix(); R.scope = null;};
-  const DISH = [['海鲜粥', 'zhou'], ['沙茶面', 'scm'], ['炸五香', 'wuxiang'], ['四果汤', 'siguo']];
-  let dishI = 0, shopI = 0;
-  const SHOP = [['邮轮模型', 88, '一艘「鼓浪屿号」邮轮模型'], ['船长帽', 60, '一顶白色船长帽'], ['白鹭冰箱贴', 25, '一个白鹭冰箱贴']];
+  const dining=makeShipDining({ctx,R,canDrink:tk=>!!ROUTES[tk.r]?.drink,
+    onDeck:()=>!!onShip(P_())&&!cut,use,no,save,beep,toast,stTxt});
   let shuffleOpen = null,club=null;
   function leaveClub(){
     club=null;
@@ -285,12 +285,8 @@ export async function makeCruiseRide(ctx) {
     {k: 'ia_lift_prom', r: 2, label: () => [LIFE ? '乘电梯 · 选择楼层' : '坐电梯 · 上顶层甲板', '泳池、自助餐、沙狐球都在顶层'], act: () => LIFE ? openLift() : liftTo(true)},
     {k: 'ia_guide', r: 2.2, label: () => ['甲板导览', '船上能玩的都在这，点一项直接过去'], act: () => {if (ctx.play && ctx.play.open) ctx.play.open({deck: true}); else toast('甲板导览', DECK.map(o => o[2]).join('、'));}},
     {k: 'ia_horn', r: 2.6, label: () => ['拉汽笛', '呜——'], act: () => {horn(); toast('呜——', R.st === 'dock' ? '汽笛声传遍了整个东渡港' : '汽笛声在海面上传得老远');}},
-    {k: 'ia_buffet', r: 2.6, label: () => R.tk && !R.tk.buffet ? ['吃自助餐', '船票含一次 · 海鲜粥、沙茶面、炸五香、四果汤挑两样 · 体力 +40'] : ['加一道菜', `${DISH[dishI % DISH.length][0]} ¥30 · 体力 +15（每按一次换一样）`],
-      act: () => {if (R.tk && !R.tk.buffet) {const a = DISH[Math.floor(Math.random() * DISH.length)], b = DISH[(DISH.indexOf(a) + 1 + Math.floor(Math.random() * (DISH.length - 1))) % DISH.length]; const r = use({n: '邮轮自助餐', st: 40, kind: 'food', id: 'cruise_buffet', d: '鼓浪屿号海景自助餐', mins: 20});
-        if (!r.ok) {no(r); return;} R.tk.buffet = true; save(); beep(1200); toast('吃了自助餐', `${a[0]} + ${b[0]} · 船票含的 · ${stTxt(r)}`); return;}
-        const [n, id] = DISH[dishI++ % DISH.length]; const r = use({n, p: 30, st: 15, kind: 'food', id: 'cruise_' + id, d: '鼓浪屿号自助餐加的一道' + n}); if (!r.ok) {no(r); return;} beep(1200); toast('加了一道' + n, `¥30 · ${stTxt(r)}`);}},
-    {k: 'ia_bar', r: 2.6, label: () => R.tk && ROUTES[R.tk.r].drink && !R.tk.drink ? ['来一杯饮料', '夜游船票含一杯 · 椰子水'] : ['来一杯饮料', '椰子水 ¥35 · 体力 +10'],
-      act: () => {const free = R.tk && ROUTES[R.tk.r].drink && !R.tk.drink; const r = use({n: '椰子水', p: free ? 0 : 35, st: 10, kind: 'food', id: 'cruise_drink', d: '鼓浪屿号吧台的一杯冰椰子水'}); if (!r.ok) {no(r); return;} if (free) {R.tk.drink = true; save();} beep(1200); toast('冰椰子水', (free ? '船票含的 · ' : '¥35 · ') + stTxt(r));}},
+    {k:'ia_buffet',r:2.6,label:()=>R.tk&&!R.tk.buffet?['吃自助餐','船票含一次 · 四道菜任选两样']:['加一道菜','看图点单 · 每道 ¥30'],act:dining.buffet},
+    {k:'ia_bar',r:2.6,label:()=>['来杯冰椰子水',R.tk&&ROUTES[R.tk.r]?.drink&&!R.tk.drink?'夜游船票含一杯':'¥35 · 体力 +10'],act:dining.bar},
     {k: 'ia_pool', r: 2.6, label: () => hr() >= 7 && hr() < 19 ? ['下水游一会儿', '泳池 · 体力 +25（每天 3 次）'] : ['泳池关了', '泳池 07:00 – 19:00 开放'],
       act: () => {if (!(hr() >= 7 && hr() < 19)) {toast('泳池关了', '夜里不开 · 明天 07:00 再来'); return;} const r = use({n: '邮轮泳池', st: 25, mins: 20, daily: 3, cap: 80}); if (!r.ok) {no(r); return;} doCut('<div>游泳</div><small>在丽都甲板泳池里游了 20 分钟</small>', 2.4, null, () => toast('游完了', '海风吹着很舒服 · ' + stTxt(r)));}},
     ...['ia_hottub_1', 'ia_hottub_2'].map(k => ({k, r: 2.2, label: () => ['泡按摩池', '体力 +15（每天 3 次）'], act: () => {const r = use({n: '邮轮按摩池', st: 15, mins: 15, daily: 3, cap: 80}); if (!r.ok) {no(r); return;} doCut('<div>泡按摩池</div><small>热水冒着泡泡 · 泡了 15 分钟</small>', 2.2, null, () => toast('泡完了', stTxt(r)));}})),
@@ -300,20 +296,32 @@ export async function makeCruiseRide(ctx) {
     ...Object.keys(D.ia).filter(k => /^ia_lounge_/.test(k)).map(k => ({k, r: 1.8, label: () => ['坐沙发', '观景台 · 慢慢回体力（不能过夜）'], act: () => sit(k, 'sit', '坐在观景台沙发上')})),
     ...['ia_scope_l', 'ia_scope_r'].map(k => ({k, r: 2, label: () => ['看望远镜', k === 'ia_scope_l' ? '左舷' : '右舷'], act: () => scope(k)})),
     ...['ia_photo_bow', 'ia_photo_name', 'ia_photo_ring'].map(k => ({k, r: 2.4, label: () => ['拍张照', PHOTO[k] + (R.photos[k] ? ' · 拍过了' : '')], act: () => snap(k, PHOTO[k])})),
-    {k: 'ia_shop', r: 2.6, label: () => {const [n, p] = SHOP[shopI % SHOP.length]; return ['逛纪念品亭', `这回拿：${n} ¥${p}（每按一次买一样）`];},
-      act: () => {const [n, p, d] = SHOP[shopI++ % SHOP.length]; const r = use({n, p, kind: 'bag', id: n, d}); if (!r.ok) {no(r); return;} beep(1300); toast('买了' + n, `¥${p} · 放进背包（现在有 ${r.count} 件）`);}},
+    {k:'ia_shop',r:2.6,label:()=>['逛纪念品亭','邮轮模型、船长帽、白鹭冰箱贴'],act:dining.shop},
     {k:'ia_club',r:3.15,label:()=>['海风娱乐厅','台球 · 飞镖 · 乒乓 · 高尔夫 · 街机 · 派对'],act:playClub},
     {k: 'ia_shuffle', r: 2.6, label: () => ['玩沙狐球', '¥10 一局 · 和电脑比三回合'], act: () => {
       if (shuffleOpen||club) return;
-      import('./shuffle.js?v=994').then(m => {if (!m.openShuffle) throw 0; if (!W() || !W().spend(10, '鼓浪屿号 · 沙狐球')) {no({msg: '钱不够：一局 ¥10'}); return;}
+      import('./shuffle.js?v=1012').then(m => {if (!m.openShuffle) throw 0; if (!W() || !W().spend(10, '鼓浪屿号 · 沙狐球')) {no({msg: '钱不够：一局 ¥10'}); return;}
         // 再来一局也收 ¥10，钱不够就不开新局（shuffle.js 的 onAgain 钩子）
         // C 模式（玩法设计 12-03）：站到发球线、镜头顺着球道看，面板不盖黑遮罩、球道靠右；面板关掉（离开 / Esc）就放人
         {const a = D.ia.ia_shuffle; R.seat = {X: a[0], Y: a[1], Z: a[2], k: 'ia_shuffle', kind: 'game'}; if (window.xmUI && xmUI.hold) xmUI.hold('shuffle'); if (ctx.panelMode) ctx.panelMode('shuffle', true); const w = iaW('ia_shuffle'), P = P_(); P.yaw = w[3]; P.pitch = -.25;}
-        shuffleOpen = m.openShuffle({scene: true, toast, onAgain: () => {if (W() && W().spend(10, '鼓浪屿号 · 沙狐球')) return true; beep(220); toast('钱不够', `再来一局要 ¥10，手里只有 ¥${W() ? W().money : 0}`); return false;}, onEnd: r => {shuffleOpen = null; if (r && !r.quit) {ctx.emit?.('play_result', {id: 'shuffle', score: r.me}); toast(r.win ? '沙狐球赢了！' : '沙狐球输了', `你 ${r.me} : ${r.ai} 电脑`); ctx.emit && ctx.emit('cruise', 'shuffle');}}}) || {};})
+        shuffleOpen = m.openShuffle({scene: true, toast, onAgain: () => {if (W() && W().spend(10, '鼓浪屿号 · 沙狐球')) return true; beep(220); toast('钱不够', `再来一局要 ¥10，手里只有 ¥${W() ? W().money : 0}`); return false;}, onEnd: r => {shuffleOpen = null; if (r && !r.quit) {ctx.emit?.('play_result', {id: 'shuffle', score: r.me, win: !!r.win}); toast(r.win ? '沙狐球赢了！' : '沙狐球输了', `你 ${r.me} : ${r.ai} 电脑`); ctx.emit && ctx.emit('cruise', 'shuffle');}}}) || {};})
         .catch(() => toast('沙狐球台在保养', '球盘还没摆出来（小游戏在做）· 过两天再来'));}},
   ].filter(o => D.ia[o.k]);
 
   if (LIFE) {
+    // 九层餐台两面、取盘点和每桌靠过道的一把空椅子。停泊与航行共用船体坐标。
+    for(const x of [-7,5,17,43])for(const side of [-1,1]){
+      const y=7.5*side;
+      const place=()=>{
+        const sign=x===17&&onShip(P_())?.[1]*side>7.5?side:-side;
+        const [sx,sz]=CS.S2W(x,y+sign*2.1);
+        return {x:sx,z:sz,a:ship.face+(sign>0?0:Math.PI),y:26.65,top:.31,reach:.844,side:sign}
+      };
+      IA.push({where:()=>locW(x,y,26.08),r:3.375,label:()=>['入座用餐','海景自助餐 · 九层'],act:()=>dining.buffet(place)})
+    }
+    for(const x of [27.81,32.21])for(let i=0;i<8;i++)IA.push({where:()=>locW(x,-8.6+i*2.45,26.08),r:2.174,
+      label:()=>['自助餐台 · 选餐','走到餐桌旁也可以入座'],act:()=>dining.buffet()});
+    IA.push({where:()=>locW(25.7,-10.68,26.08),r:1.84,label:()=>['取餐盘','海景自助餐'],act:()=>dining.buffet()});
     const buffet = IA.find(o => o.k === 'ia_buffet'); IA.push({k: 'ia_dining', r: 3, label: buffet.label, act: buffet.act});
     IA.push({k: 'ia_cabin_bed', r: 2.4, label: () => ['在自己的705海景房睡觉', '使用原有睡眠规则 · 跳过时间、恢复体力'], act: () => {const r = ctx.game?.sleep({lateTod: true}); if (!r?.ok) {no(r || {msg: '现在睡不了'}); return;} R.seat = {X: 18, Y: -8.3, Z: 20.08, k: 'ia_cabin_bed', kind: 'bed'}; doCut('<div>海上好眠</div><small>705海景房 · 睡了约' + r.hours + '小时</small>', 2.8, r.applyTod, () => {getUp(); toast('睡醒了', '体力已恢复 · 舷窗外就是海');});}});
     IA.push({k: 'ia_reception', r: 2.6, label: () => ['服务前台 · 船内导览', '我的房间705 · 各层可用楼梯或电梯到达'], act: () => ctx.play?.open({deck: true})});
@@ -356,7 +364,7 @@ export async function makeCruiseRide(ctx) {
 
   // ---- F 键、每帧 ----
   let cur = null; const EARLY = {act: dockEarly, label: () => ['提前靠岸', '双子塔看过了，直接回东渡码头']};
-  addEventListener('keydown', e => {if (club||shuffleOpen||booking.busy() || e.code !== 'KeyF' || cut || !(ctx.getMode && ctx.getMode() === 'walk')) return;
+  addEventListener('keydown', e => {if (ctx.atlas?.panel?.open||club||shuffleOpen||booking.busy() || e.code !== 'KeyF' || cut || !(ctx.getMode && ctx.getMode() === 'walk')) return;
     if (R.seat) {if (R.scope) endScope(); getUp(); e.stopImmediatePropagation(); return;}
     if (cur) {cur.act(); e.stopImmediatePropagation();}}, true);
   let stepped = false;
@@ -378,10 +386,10 @@ export async function makeCruiseRide(ctx) {
     if (R.seat && R.seat.kind === 'game' && !document.querySelector('[id^="shfl"]')) {R.seat = null; shuffleOpen = null; if (window.xmUI && xmUI.release) xmUI.release('shuffle'); if (ctx.panelMode) ctx.panelMode('shuffle', false);}   // 沙狐球面板关了：放人
     if (R.seat && R.seat.kind!=='club' && R.seat.kind !== 'scope' && R.seat.kind !== 'game' && ctx.game && ctx.game.rest) ctx.game.rest(dt, 1.5);
     const here = onShip(P);
-    const hideFloors = !!club || !newEntry || !ctx.play || !here || ctx.getMode?.() !== 'walk' || !!cut || booking.busy() || !!R.scope || R.seat?.kind==='game';
+    const hideFloors = !!ctx.dining || !!ctx.atlas?.panel?.open || !!club || !newEntry || !ctx.play || !here || ctx.getMode?.() !== 'walk' || !!cut || booking.busy() || !!R.scope || R.seat?.kind==='game';
     if (floorsBtn.hidden !== hideFloors) floorsBtn.hidden = hideFloors;
     // 顶部航次条
-    if (here && (R.tk || R.st !== 'dock')) {
+    if (!ctx.dining && here && (R.tk || R.st !== 'dock')) {
       let l2 = '';
       if (R.st === 'dock') {const m = Math.ceil(R.tk.at - now()); l2 = m > 0 ? `${dayText(R.tk.at, now())} ${hhmm(R.tk.at)} 开船 · 还有 ${m} 游戏分钟 · Y 导览可跳到开船 / Shift 快进` : '马上开船';}
       else if (R.st === 'sail' && R.route) {const r = ROUTES[R.route]; if (R.hold > 0) l2 = `正在 ${spotText(R.route, r.stops[R.si][1])[0]} · 停 ${Math.ceil(R.hold)} 秒`;
@@ -391,10 +399,10 @@ export async function makeCruiseRide(ctx) {
     } else bar.style.display = 'none';
     // F 提示
     cur = null;
-    if (club || !P || cut || booking.busy() || !here || !(ctx.getMode && ctx.getMode() === 'walk')) {show(); return;}
+    if (ctx.dining || ctx.atlas?.panel?.open || club || !P || cut || booking.busy() || !here || !(ctx.getMode && ctx.getMode() === 'walk')) {show(); return;}
     if (R.seat) {show(R.scope ? '放下望远镜' : '起身', ''); return;}
     const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); let bd = 1e9;
-    for (const o of IA) {const w = CS.ia[o.k] || iaW(o.k); if (!w || Math.abs(w[1] - P.y) > 1.6) continue; const dx = w[0] - P.x, dz = w[2] - P.z, d = Math.hypot(dx, dz); if (d > o.r) continue; const dot = (dx * fx + dz * fz) / (d || 1); if (d > 1 && dot < .2) continue; const sc = d - dot * .6; if (sc < bd) {bd = sc; cur = o;}}
+    for (const o of IA) {const w = o.where?.() || CS.ia[o.k] || iaW(o.k); if (!w || Math.abs(w[1] - P.y) > 1.6) continue; const dx = w[0] - P.x, dz = w[2] - P.z, d = Math.hypot(dx, dz); if (d > o.r) continue; const dot = (dx * fx + dz * fz) / (d || 1); if (d > 1 && dot < .2) continue; const sc = d - dot * .6; if (sc < bd) {bd = sc; cur = o;}}
     if (!cur && canEarly()) cur = EARLY;
     if (cur) {const [a, b] = cur.label(); show(a, b);} else show();
   });

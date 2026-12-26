@@ -15,6 +15,7 @@
 //   scene: true 可选（玩法设计 12-03，C 模式）：不盖黑遮罩，球道靠屏幕右边，左边看真实的邮轮甲板。
 // 本文件只用浏览器自带的 Canvas 2D，界面文字全部是简体中文。
 // ===================== 纯逻辑：力度、计分、物理（不碰 DOM，方便单独验证） =====================
+import {miniResult, miniBill} from './mini_results.js?v=1012';
 const LANE_W = 100, LANE_L = 300;                                  // 球道世界坐标：宽 100、长 300（约 1:3）
 const DISC_R = 5.2;                                                // 圆盘半径（直径约球道宽的 1/10）
 const START_Y = 12;                                                // 发球时盘心的位置（离近端）
@@ -22,7 +23,7 @@ const AIM_X = LANE_W / 2 - DISC_R - 1.5;                           // 起点左�
 const FRICTION = 120;                                              // 摩擦减速度（世界单位 / 秒²）
 const MAX_TRAVEL = 330;                                            // 满力度能滑的距离（比球道长，所以会冲出远端）
 const MAX_V = Math.sqrt(2 * FRICTION * MAX_TRAVEL);                // 满力度初速度
-const CHARGE_SPEED = 72;                                           // 力度条 0→100 的速度（每秒）
+const CHARGE_SPEED = 56;                                           // 力度条 0→100 的速度（每秒）
 const STEP = 1 / 240;                                              // 物理固定步长
 const KIT_Y0 = 174, KIT_Y1 = 196;                                  // −10 横条（近端 / 远端）
 const TRI_Y0 = 196, TRI_Y1 = 284, TRI_HALF = 44;                   // 三角形：底边在近端、尖朝远端
@@ -345,7 +346,7 @@ export function openShuffle(opts = {}) {
     u.res.textContent = win ? '你赢了！' : '再接再厉';
     u.subt.textContent = win ? '鼓浪屿号的甲板上，这一局是你的。' : tie ? '打平了，再来一局分个胜负。' : '电脑今天手感不错，再来一局。';
     u.scoreMe.textContent = num(S.total.me); u.scoreAi.textContent = num(S.total.ai);
-    u.rounds.innerHTML = S.history.map(h => `<div><span>第 ${h.r} 回合</span><b>${fmt(h.me)}</b><span>:</span><b>${fmt(h.ai)}</b></div>`).join('');
+    u.rounds.innerHTML = S.history.map(h => `<div><span>第 ${h.r} 回合</span><b>${fmt(h.me)}</b><span>:</span><b>${fmt(h.ai)}</b></div>`).join('') + `<div>${miniBill(miniResult('shuffle', S.total.me))}</div><div>票价 ¥10 · 获胜奖金最高 ¥40</div>`;
     if (win) {const cols = ['#ffd23f', '#ff9f43', '#5ab9ea', '#fff4dc', '#ff7a6b'];
       for (let i = 0; i < 42; i++) CON.push({x: Math.random() * LAY.cw, y: Math.random() * LAY.ch * .45, vx: (Math.random() - .5) * 50,
         vy: 70 + Math.random() * 100, r: 2 + Math.random() * 4, a: Math.random() * 6, va: (Math.random() - .5) * 7, c: cols[i % 5]});}

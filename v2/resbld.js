@@ -1,6 +1,6 @@
-import {typedBlocks} from './typed_blocks.js?v=994';
-import {classicHarbour,quietHours} from './harbour_lights.js?v=994';
-import {paintSurface} from './anime.js?v=994';
+import {typedBlocks} from './typed_blocks.js?v=1012';
+import {classicHarbour,quietHours} from './harbour_lights.js?v=1012';
+import {paintSurface} from './anime.js?v=1012';
 // ---------- 普通居民楼换成 Blender 模型（assets/bld/res_*.glb，tools/v2/bld/b_res_rXX.py 生成；规矩见 tools/v2/bld/README_居民楼.md）----------
 // 城里的普通楼原来是 city.js 按 OSM 占地拉出来的体块。这里给近处的楼挑一种居民楼模型套上去：
 //   · 按楼型（low / mid / res / old / villa）、占地长宽、高度挑最合适的模型和变体，缩放到占地大小（缩放超出范围的不套，还用原来的体块）
@@ -128,7 +128,7 @@ export function makeResBld(ctx, {STY, ground, skip}) {
     for (const k of ['O', 'G', 'L']) out[k] = parts[k].length ? mergeGeometries(parts[k]) : null;
     return out;
   };
-  const load = n => GL.loadAsync(`../assets/bld/${n}.glb?v=994`).then(g => g.scene);
+  const load = n => GL.loadAsync(`../assets/bld/${n}.glb?v=1012`).then(g => g.scene);
   (async () => {
     const loading = typed?.load();
     await Promise.all(V.map(async v => {
@@ -167,7 +167,7 @@ export function makeResBld(ctx, {STY, ground, skip}) {
     let gHi = -1e9, gMn = 1e9; for (const [x, z] of bd.p) {const q = ground(x, z); gHi = Math.max(gHi, q); gMn = Math.min(gMn, q);}
     if (gHi - gMn > 1.6) {bd.__why = 'slope'; return null;}                                   // 坡太陡：还是体块（体块会往下砌墙）
     // 正面：临街那条边（bd.f），没有就取最长边；模型 X 沿正面，+Z 朝外
-    let fe = (bd.f && bd.f.length) ? bd.f[0] : -1;
+    let fe = (bd.f && bd.f.length) ? bd.f[0] : (bd.__front??-1);
     if (fe < 0) {let Lm = 0; for (let i = 0; i < bd.p.length; i++) {const [ax, az] = bd.p[i], [bx, bz] = bd.p[(i + 1) % bd.p.length], l = Math.hypot(bx - ax, bz - az); if (l > Lm) {Lm = l; fe = i;}}}
     const [ax, az] = bd.p[fe], [bx, bz] = bd.p[(fe + 1) % bd.p.length], el = Math.hypot(bx - ax, bz - az) || 1, ex = (bx - ax) / el, ez = (bz - az) / el;
     const alongU = Math.abs(ex * R.ux + ez * R.uz) > .7071;
@@ -193,7 +193,7 @@ export function makeResBld(ctx, {STY, ground, skip}) {
       opts.push({v, sx, sy, sz, sc}); if (!best || sc < best.sc) best = opts[opts.length - 1];
     }
     if (!best) {bd.__why = 'size'; return null;}
-    const ok = opts.filter(o => o.sc < best.sc + .3), o = ok[Math.floor(hsh(bd.k * 97, 3.3) * ok.length) % ok.length];
+    const ok = opts.filter(o => o.sc < best.sc + .3), o = ok[Math.floor(hsh((bd.__row??bd.k) * 97, 3.3) * ok.length) % ok.length];
     const g = bd.g + Math.min(12, Math.max(0, gHi - bd.g - .05)), th = Math.atan2(nx, nz), m = M[o.v];
     // 模型包围盒中心对到占地中心
     const c = Math.cos(th), s = Math.sin(th), ox = m.cx * o.sx, oz = m.cz * o.sz;

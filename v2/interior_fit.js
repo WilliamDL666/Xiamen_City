@@ -1,5 +1,6 @@
+import {styledItem,finishHome} from './finish_home.js?v=1012';
 import * as T from 'three';
-import { studio } from './room_studio.js?v=994';
+import { studio } from './room_studio.js?v=1012';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 export const fitted = !new URLSearchParams(location.search).has('oldinteriors');
 const ink = '#26252a',
@@ -15,6 +16,7 @@ const ink = '#26252a',
 const work = new WeakMap();
 // 所有零件落在原家具局部坐标系，不动原来的门、碰撞与互动点。按父级合并静态几何体。
 export function seal(g) {
+  finishHome(g);
   const a = work.get(g);
   if (!a) return;
   const m = new T.Mesh(mergeGeometries(a.parts), a.mat);
@@ -23,6 +25,7 @@ export function seal(g) {
   work.delete(g);
 }
 export function fit(g, x, y, z, ry, what, o = {}) {
+  styledItem(g,x,y,z,ry,what,o);
   const { root, box: b, cyl: c, orb, put, finish } = studio(g, x, y, z, ry);
   const { w = 1, d = 0.6, h = 0.85 } = o;
   function pipe(pts, r = 0.016, tone = bronze) {

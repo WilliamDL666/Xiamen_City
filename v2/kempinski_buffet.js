@@ -1,9 +1,12 @@
+import {chair,nearestSeat} from './meal_seats.js?v=1012';
 // 厦门凯宾斯基二楼咖啡厅。开放式厨房、闽南热档、黑森林蛋糕和粉彩甜品架参考酒店公开资料。
 // https://www.kempinski.com/en/hotel-xiamen/restaurants-bars/kaffee-on-2
 // 各餐台的可用范围与台面、软阴影共用一张表。烹调时间使用游戏时钟。
-import {plate,serveDish,brothPot,steam} from './dining_dishes.js?v=994';
-import {kitchen} from './retail_food.js?v=994';
+import {lakeMise} from './finish_stay.js?v=1012';
+import {plate,serveDish,brothPot,steam} from './dining_dishes.js?v=1012';
+import {kitchen} from './retail_food.js?v=1012';
 const cream='#ffefd0',gold='#dfa552',coal='#242433',teal='#175056',steel='#aac2c9',ruby='#9d3b38',oak='#8b462b',mint='#9fc3aa',rose='#df929a',white='#fff8e5',tau=Math.PI*2;
+const seatingByRoom=new WeakMap();
 export const bars=[
   [-13.5,.2,7.4,'闽南汤档','NOODLES  /  SOUPS',teal,4,[['海鲜沙茶面',19,'noodle'],['手打鱼丸汤',13,'soup']]],
   [-5.48,1.2,6.4,'铁板烧','TEPPANYAKI',coal,5,[['香煎牛排',23,'steak'],['香煎三文鱼',17,'salmon']]],
@@ -170,22 +173,28 @@ export function buffetRoom({T,room,k,bright,glass,stand,seated,walkers,wall,tabl
     for(let j=0;j<12;j++)t(x-1.61+j*.291,.06,16.56,.035,2.15+Math.sin(j*.51)*.38,gold,6);
     for(const z of [4.5,10.97,18.28,24,28.48]){plant(s*18.46,.042,z,1.39);wall(s*18.46,z,1.11,1.11);}
   }
+  const tables=[];seatingByRoom.set(room,tables);
   for(const [i,[x,z,n]]of seats.entries()){
+    const free=[];tables.push({x,z,free});
     const r=n>2?1.073:.756;
     if(n>2)rug(x,z,4.58,4.62,i?teal:ruby);
     table(x,z,r,.82);shade(x,2.65,z,n>2?.52:.35);flowers(x,.858,z,.54);
     for(let j=0;j<n;j++){
       const a=j*tau/n,s=Math.cos(a),c=Math.sin(a),u=x+s*(r+.445),v=z+c*(r+.445);
-      seat(u,v,-a-Math.PI/2,1.095,i%3===0?ruby:i%3===1?teal:'#ba6f45');
+      seat(u,v,-a-Math.PI/2,1.095,i%3===0?'#703621':i%3===1?'#776044':'#995c37');
       const X=x+s*(r-.25),Z=z+c*(r-.25);
-      if(j===0&&i%3){
-        seated.push({x:u,z:v,y:.103,ry:-a-Math.PI/2,v:i%8});
-        dish(i%2?'salmon':'steak',X,.856,Z);
-      }else plate(k,X,.856,Z);
-      for(const d of [-1,1])b(X+c*d*.229,.861,Z-s*d*.229,.289,.014,.021,gold,-a);
-      t(X+c*.318,.859,Z-s*.318,.069,.143,teal,8);
+      const prepare=k.setting(()=>{
+        if(j===0&&i%3){
+          seated.push({x:u,z:v,y:.103,ry:-a-Math.PI/2,v:i%8});
+          dish(i%2?'salmon':'steak',X,.856,Z);
+        }else plate(k,X,.856,Z);
+        for(const d of [-1,1])b(X+c*d*.229,.861,Z-s*d*.229,.289,.014,.021,gold,-a);
+        t(X+c*.318,.859,Z-s*.318,.069,.143,teal,8);
+      });
+      if(j!==0||!(i%3))free.push({...chair(u,v,-a-Math.PI/2,.504,.901,.714,j%2?-1:1),prepare});
     }
   }
+  lakeMise(room,bars,seats);
   // 服务带直通客梯，沿线不布置障碍。
   walkers.push({x:-.87,z:5,v:5},{x:1.11,z:9,v:3});
   stand.push({x:10.1,z:6.11,y:.04,v:2},{x:-11.83,z:10.37,y:.04,v:3},{x:11.7,z:17.15,y:.04,v:6});
@@ -196,6 +205,7 @@ export function buffetRoom({T,room,k,bright,glass,stand,seated,walkers,wall,tabl
 export function buffetService(ctx,room,menu,serve,toast){
   const A=ctx.atlas,G=()=>ctx.game,now=()=>G().clock(),valid=()=>A.state.kempMeal>now();
   const meal=()=>valid()?A.state.kempTray||[]:[];
+  const tables=seatingByRoom.get(room)||[];
   let tray=null,prev=null;
   function tick(active){
     if(!active||!A||!valid()){if(tray)tray.visible=false;return;}
@@ -223,30 +233,34 @@ export function buffetService(ctx,room,menu,serve,toast){
         ['取餐盘   ¥118',()=>{
           if(!serve('二楼自助餐',118,0,0,0))return;
           A.save('kempMeal',now()+120);A.save('kempTray',[]);A.save('kempQueue',{});order(bar);
-        }]]);return;
+        },{n:'二楼自助餐'}]]);return;
     }
     const data=meal(),pending=A.state.kempQueue||{},opts=[];
     if(bar){
       const name=bar[3],delay=bar[6],ticket=pending[name];
       if(data.length<4){
         if(ticket){
-          if(ticket.finish<=now())opts.push(['领取  '+ticket.food[0],()=>{pick(ticket.food);delete pending[name];A.save('kempQueue',pending); }]);
-          else opts.push(['等候出锅  ·  '+Math.ceil(ticket.finish-now())+' 分钟',()=>{G().advance(Math.max(0,Math.ceil(ticket.finish-now())));order(bar);}]);
+          if(ticket.finish<=now())opts.push(['领取  '+ticket.food[0],()=>{pick(ticket.food);delete pending[name];A.save('kempQueue',pending); },{n:ticket.food[0]}]);
+          else opts.push([ticket.food[0]+'  ·  等候 '+Math.ceil(ticket.finish-now())+' 分钟',()=>{G().advance(Math.max(0,Math.ceil(ticket.finish-now())));order(bar);},{n:ticket.food[0]}]);
         }else for(const f of bar[7])opts.push([(delay?'请厨师制作  ':'自取  ')+f[0],()=>{
           if(!delay)return pick(f);
           A.save('kempQueue',{...pending,[name]:{finish:now()+delay,food:f}});
           toast('已下单',f[0]+' · 可先去其他档口');order(bar);
-        }]);
+        },{n:f[0],note:delay?'现点现做，约 '+delay+' 分钟':'可直接放入餐盘'}]);
       }
     }
-    data.forEach((f,i)=>opts.push(['放回  '+f[0],()=>A.save('kempTray',data.filter((_,j)=>i!==j))]));
+    data.forEach((f,i)=>opts.push(['放回  '+f[0],()=>A.save('kempTray',data.filter((_,j)=>i!==j)),{n:f[0]}]));
     menu(bar?.[3]||'取餐盘', '剩余 '+Math.ceil(A.state.kempMeal-now())+' 分钟　 ·　餐盘 '+data.length+' / 4\n'+(data.map(v=>v[0]).join('、')||'现煮与铁板在客梯两侧，海鲜和甜品在中央。')+'\n'+(data.length===4?'餐盘已满，请到餐桌享用。':'可多次取餐。'),opts);
   }
   function local(x,z,eat){
     const hit=(label,f)=>({label,f});
     if(Math.abs(Math.abs(x)-4.24)<2.75&&Math.abs(z-13.92)<1.82)return hit('自助餐 · 取餐盘',()=>order());
     for(const a of bars)if(Math.abs(a[0]-x)<a[2]/2+.86&&Math.abs(z-a[1])<2.64)return hit(a[3]+' · '+(valid()?'取餐':'自助餐'),()=>order(a));
-    if(seats.some(([u,v])=>Math.hypot(x-u,z-v)<2.62))return hit('餐位 · 用餐',eat);
+    const table=nearestSeat(tables,x,z,2.97);
+    if(table)return hit(meal().length?'餐位 · 入座用餐':'餐位 · 选档口',()=>{
+      if(meal().length)return eat(nearestSeat(table.free,x,z));
+      menu('自助餐厅 · 桌边服务','也可直接走到餐台取餐，现做菜稍后凭号领取。',bars.map(b=>[b[3],()=>order(b),{n:b[7][0][0],note:b[7].map(f=>f[0]).join(' · ')}]))
+    });
   }
   return {tick,local};
 }

@@ -1,10 +1,12 @@
 // 保留双子塔原有动线、标高和交互点。局部造型按玻璃观光厅和爱情天台的公开资料风格化。
 import * as T from 'three';
-import {studio} from './room_studio.js?v=994';
-import {prints} from './local_prints.js?v=994';
+import {studio} from './room_studio.js?v=1012';
+import {prints} from './local_prints.js?v=1012';
 const pi=Math.PI,sky='#9de8f0',sea='#1b6879',blue='#133752',oak='#a9633d',coffee='#522f2c',wood='#dda068',
   cream='#fff2d4',red='#c64f37',pink='#ff8790',gold='#d7a76b',light='#ffe0a1',black='#232539',steel='#8da8b3';
 
+import {summit} from './finish_tower.js?v=1012';
+import {crafted} from './finish_carve.js?v=1012';
 export function upperStudio(ctx,f,world,theta){
   const [x,z]=world(...f.c), obs=f.k==='obs';
   const kit=studio(ctx.scene,x,f.y,z,theta), {root,box:b,put,cyl,orb}=kit;
@@ -94,7 +96,7 @@ export function upperStudio(ctx,f,world,theta){
     // 玻璃冷柜、双层小挞和莓果蛋糕。
     for(let k=0;k<2;k++){
       b(10.43,1.088+k*.256,.91,1.49,.028,.684,steel,.009);
-      for(let j=0;j<5;j++)sweets(9.86+j*.285,1.105+k*.256,.822,j+k);
+      if(!crafted)for(let j=0;j<5;j++)sweets(9.86+j*.285,1.105+k*.256,.822,j+k);
     }
     for(let dx of [-.743,.743])for(let dz of [-.342,.342])b(10.43+dx,1.34,.91+dz,.023,.56,.023,gold);
     b(10.43,1.63,.91,1.54,.051,.721,blue,.012);b(10.43,1.598,.569,1.48,.018,.039,light);
@@ -324,7 +326,7 @@ export function upperStudio(ctx,f,world,theta){
   railings();
   if(obs){coffeeShop();giftShop();market();}
   else{lockerRoom();terrace();equipment();}
-  art.finish();kit.finish();
+  art.finish();kit.finish();summit(root,f);
   const update=()=>{
     const a=ctx.camera.position;
     root.visible=Math.abs(a.y-f.y)<11&&Math.abs(a.x-x)<60&&Math.abs(a.z-z)<60;

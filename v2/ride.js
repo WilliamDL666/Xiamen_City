@@ -1,7 +1,7 @@
 // 网约车「鹭约车」：开车时上线接单 → 开去接乘客 → 按导航送到 → 结算（车费 + 小费，看乘车体验）
 // 另外管着：钱包（存在本机浏览器里）、游戏时间（现实 1 秒 = 游戏 1 分钟）
 // 路线在车道网上算（和车流用的同一张网：车道首尾 9 米内相接，不掉头），A* 按长度
-import {makeToy} from './toy.js?v=994';
+import {makeToy} from './toy.js?v=1012';
 export function makeRide(ctx) {
   const {THREE, scene, ground} = ctx;
   const ST = ctx.street.ST, drive = ctx.drive;
@@ -57,7 +57,7 @@ export function makeRide(ctx) {
   const phone = el(`<div id="rphone" class="panel"><div class="hd"><i></i>鹭约车 · 司机</div><div class="st"><div>今天接单<b class="n">0</b></div><div>今天收入<b class="e">¥0</b></div></div><p class="tip"></p><button class="go"></button><div class="x">Tab 收起手机</div></div>`);
   phone.querySelector('.go').addEventListener('click', () => setOnline(!G.online));
 
-  const {LN,findRoute,nearestLane}=rideGraph(ctx,ST,drive);
+  const {LN,findRoute,nearestLane,streetStops}=rideGraph(ctx,ST,drive);
 
   // ---------------- 3D：路面上的导航带、光柱、乘客 ----------------
   const ribbonM = new THREE.MeshBasicMaterial({color: '#ff9a2e', transparent: true, opacity: .55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4});
@@ -333,7 +333,7 @@ export function makeRide(ctx) {
   let cardT = 0, lastHtml = '';
   function update(dt) {
     // 时间
-    {const k = ctx.timeScale ? ctx.timeScale() : 1, m = G.min + dt * (isFinite(k) ? k : 1); if (isFinite(m)) {G.min = m; G.lastGood = m;} else G.min = isFinite(G.lastGood) ? G.lastGood : 8 * 60;}   // 时钟坏了就退回上一个好的值，不让 NaN 存进档
+    {const k = ctx.timeScale ? ctx.timeScale() : 1, m = G.min + dt * (ctx.taxi?.busy && k !== 0 ? 1 / 60 : isFinite(k) ? k : 1); if (isFinite(m)) {G.min = m; G.lastGood = m;} else G.min = isFinite(G.lastGood) ? G.lastGood : 8 * 60;}   // 时钟坏了就退回上一个好的值，不让 NaN 存进档
     G.clockSave = (G.clockSave || 0) + dt; if (G.clockSave > 10) {G.clockSave = 0; store.set('clock', G.min);}
     hudT -= dt; if (hudT < 0) {hudT = .5; renderHud();}
     const mode = ctx.getMode ? ctx.getMode() : 'fly', S = drive.S, driving = mode === 'drive' && S.on;
@@ -415,7 +415,7 @@ export function makeRide(ctx) {
   function togglePhone() {const on = phone.style.display !== 'flex'; phone.style.display = on ? 'flex' : 'none'; if (on) renderPhone();}
   renderHud(); renderPhone();
   ctx.roadGuide={findRoute,LN};
-  return {G, R, hails, takeHail, foodGen, setOnline, togglePhone, nearestLane, LN, accept, decline, findRoute, makeOffer, phone};
+  return {G, R, hails, takeHail, foodGen, setOnline, togglePhone, nearestLane, streetStops, LN, accept, decline, findRoute, makeOffer, phone};
 }
 
 export function rideGraph(ctx,ST,drive){
@@ -442,25 +442,49 @@ export function rideGraph(ctx,ST,drive){
     return best;
   }
   const G_ = new Float32Array(NN), FR = new Int32Array(NN), CL = new Uint8Array(NN), TR = new Array(NN);
-  function findRoute(fx, fz, fyaw, tx, tz) {
+  function findRoute(fx, fz, fyaw, tx, tz, stops) {
+    // 只有乘客路线在整车扫掠失败后才按这组临时禁行点重算，不改变玩家自己的导航网。
+    const obstacles=stops?.obstacles;
+    const crosses=(u,v)=>{
+      const x=PX[u],z=PZ[u];
+      for(const o of obstacles){
+        if(Math.abs(o.x-x)>23||Math.abs(o.z-z)>23)continue;
+        const dx=PX[v]-x,dz=PZ[v]-z;
+        const t=Math.min(1,Math.max(0,((o.x-x)*dx+(o.z-z)*dz)/(dx*dx+dz*dz||1)));
+        if((o.x-x-t*dx)**2+(o.z-z-t*dz)**2>4.4**2)continue;
+        const lane=LN[LI[u]],h=lane.deck?.[u-OFF[LI[u]]]??ctx.ground(x,z);
+        if(!lane.tunnel&&Math.abs(o.y-h)<3.8)return true;
+      }
+      return false;
+    };
     const inTube=drive.S.on&&Math.hypot(fx-drive.S.x,fz-drive.S.z)<4&&ctx.zhonggu?.floor(fx,fz,drive.S.y)!=null;
-    const A = nearestNode(fx, fz, fyaw, 40,inTube), B = nearestNode(tx, tz, undefined, 250);
+    const A = stops?.from[0]?.id ?? nearestNode(fx, fz, fyaw, 40,inTube);
+    let B = stops?.to[0]?.id ?? nearestNode(tx, tz, undefined, 250);
     if (A < 0 || B < 0) return null;
     const bx = PX[B], bz = PZ[B];
     G_.fill(Infinity); FR.fill(-1); CL.fill(0);
     const H = [], push = (f, v) => {H.push([f, v]); let i = H.length - 1; while (i > 0) {const p = (i - 1) >> 1; if (H[p][0] <= H[i][0]) break; [H[p], H[i]] = [H[i], H[p]]; i = p;}};
     const pop = () => {const top = H[0], last = H.pop(); if (H.length) {H[0] = last; let i = 0; for (;;) {const l = 2 * i + 1, r = l + 1; let m = i; if (l < H.length && H[l][0] < H[m][0]) m = l; if (r < H.length && H[r][0] < H[m][0]) m = r; if (m === i) break; [H[m], H[i]] = [H[i], H[m]]; i = m;}} return top;};
     // 进出岛北的长途订单会走过密集匝道。略提高朝目标前进的优先级，仍沿用原搜索上限。
-    const weight=Math.min(fz,tz)<-7960 ? 1.25 : 1;
+    const weight=stops?1.32:Math.min(fz,tz)<-7960 ? 1.25 : 1;
     const relax = (u, v, c) => {const g = G_[u] + c; if (g < G_[v]) {G_[v] = g; FR[v] = u; push(g + weight*Math.hypot(bx - PX[v], bz - PZ[v]), v);}};
-    G_[A] = 0; push(Math.hypot(bx - PX[A], bz - PZ[A]), A);
-    let n = 0, ok = false;
-    const cap = 30000 + Math.hypot(bx - PX[A], bz - PZ[A]) * 25;          // 走不通的单子别一直找
+    // 乘客允许走到下一条路。多源多终点一次搜索，不为孤立的单行道入口反复寻路。
+    let targets;
+    if (stops) {
+      targets = new Map(stops.to.map(o=>[o.id,o.d*4]));
+      for(const o of stops.from){G_[o.id]=o.d*5;push(G_[o.id]+weight*Math.hypot(bx-PX[o.id],bz-PZ[o.id]),o.id);}
+    } else {G_[A] = 0; push(Math.hypot(bx - PX[A], bz - PZ[A]), A);}
+    let n = 0, ok = false,best=Infinity;
+    const cap = stops?650000:30000 + Math.hypot(bx - PX[A], bz - PZ[A]) * 25;          // 走不通的单子别一直找
     while (H.length && n++ < cap) {
       const [, u] = pop(); if (CL[u]) continue; CL[u] = 1;
-      if (u === B) {ok = true; break;}
-      if (!LAST[u]) relax(u, u + 1, Math.hypot(PX[u + 1] - PX[u], PZ[u + 1] - PZ[u]));
+      if (targets) {
+        if(targets.has(u)&&G_[u]+targets.get(u)<best){best=G_[u]+targets.get(u);B=u;ok=true;}
+        if(ok&&H.length&&H[0][0]>best+60)break;
+      } else if (u === B) {ok = true; break;}
+      if (!LAST[u]&&(!obstacles||!crosses(u,u+1))) relax(u, u + 1, Math.hypot(PX[u + 1] - PX[u], PZ[u + 1] - PZ[u]));
       // 换车道：10 米内（车道末端 18 米内）别的车道，方向不是对着来的；每个点只算一次，缓存起来
+      if(stops&&FR[u]===-1)continue; // 起步沿当前车道驶出，避免横跳到隔壁路口
       let tr = TR[u];
       if (!tr) {
         const a0 = [];
@@ -481,7 +505,50 @@ export function rideGraph(ctx,ST,drive){
         }
         tr = TR[u] = new Float64Array(a0);
       }
-      for (let q = 0; q < tr.length; q += 2) {const v = tr[q]; if (!CL[v]) relax(u, v, tr[q + 1]);}
+      for (let q = 0; q < tr.length; q += 2) {
+        const v=tr[q];if(CL[v])continue;
+        if(!stops){relax(u,v,tr[q+1]);continue}
+        if(G_[u]+tr[q+1]>=G_[v])continue;
+        // 乘客叫车时校验连接线两端的行驶方向。仅车道相邻不足以说明可以横穿护栏。
+        const d=tr[q+1]-4,dx=PX[v]-PX[u],dz=PZ[v]-PZ[u];
+        const a=dx*DX[u]+dz*DZ[u],b=dx*DX[v]+dz*DZ[v];
+        const ahead=Math.min(a,b),align=DX[u]*DX[v]+DZ[u]*DZ[v];
+        if((d>1.35&&ahead<-.08*d)||(a<-.45&&b<-.45))continue;
+        const kink=1-Math.min(1,ahead/Math.max(.1,d));
+        const angle=1-align;
+        // 近路口优先直行一段再汇入同向车道，给上下客和驶离路肩留足空间。
+        const penalty=(d>1.35?20*kink*kink:1)+angle*6+
+          (FR[FR[u]]<0||targets.has(v)?21*(kink+angle):0);
+        const cost=tr[q+1]+penalty;
+        if(G_[u]+cost>=G_[v]||(obstacles&&crosses(u,v)))continue;
+        if(d>.68&&ctx.railNear){
+          const lane=LN[LI[u]],other=LN[LI[v]];
+          const h=lane.deck?.[u-OFF[LI[u]]],h2=other.deck?.[v-OFF[LI[v]]];
+          if(h!=null||h2!=null){
+            if(Math.abs((h??ctx.ground(PX[u],PZ[u]))-(h2??ctx.ground(PX[v],PZ[v])))>1.25+d*.14)continue;
+          }
+          if(!lane.tunnel&&!other.tunnel){
+            const n=Math.ceil(d/1.48),y=(h??ctx.ground(PX[u],PZ[u]))+.3;
+            let blocked=false;
+            for(let j=0;j<n;j++){
+              const t=(j+.5)/n;
+              if(ctx.railNear(PX[u]+dx*t,PZ[u]+dz*t,y,1.105)){blocked=true;break}
+            }
+            if(!blocked&&d>=6&&ctx.deckBarBox){
+              const endY=(h2??ctx.ground(PX[v],PZ[v]))+.3;
+              const sideX=-dz*.9/d,sideZ=dx*.9/d;
+              for(let j=1;j<n;j+=2){
+                const t=j/n,x=PX[u]+dx*t,z=PZ[u]+dz*t;
+                const a=1.38*dx/n,b=1.38*dz/n;
+                const cs=[[x-a+sideX,z-b+sideZ],[x-a-sideX,z-b-sideZ],[x+a-sideX,z+b-sideZ],[x+a+sideX,z+b+sideZ]];
+                if(ctx.deckBarBox(cs,y+(endY-y)*t)){blocked=true;break}
+              }
+            }
+            if(blocked)continue;
+          }
+        }
+        relax(u,v,cost);
+      }
     }
     if (!ok) return null;
     const ids = []; for (let c = B; c !== -1; c = FR[c]) ids.push(c); ids.reverse();
@@ -496,8 +563,21 @@ export function rideGraph(ctx,ST,drive){
     }
     if (pts.length < 2) pts.push([bx + .1, bz]);
     let len = 0; for (let k = 1; k < pts.length; k++) len += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
-    return {pts, len, end: [bx, bz], dir: [DX[B], DZ[B]]};
+    return {pts, len, end: [PX[B], PZ[B]], dir: [DX[B], DZ[B]], ...(stops?{startId:ids[0]}:{})};
   }
   function nearestLane(x, z, yaw, R) {const id = nearestNode(x, z, yaw, R); return id < 0 ? null : {i: LI[id], k: id - OFF[LI[id]], id};}
-  return {LN,findRoute,nearestLane};
+  function streetStops(x,z,R=260){
+    const lanes=new Map(), r=Math.ceil(R/8), cx=Math.floor(x/8),cz=Math.floor(z/8);
+    for(let a=-r;a<=r;a++)for(let b=-r;b<=r;b++){
+      const list=CG.get((cx+a)*100003+cz+b);if(!list)continue;
+      for(const id of list){
+        const i=LI[id],l=LN[i];if(l.tunnel||l.deck)continue;
+        const d=Math.hypot(x-PX[id],z-PZ[id]);if(d>R)continue;
+        const k=id-OFF[i],rank=d+(k===0?15:0)+(LAST[id]?7:0);
+        if(!lanes.has(i)||lanes.get(i).rank>rank)lanes.set(i,{id,d,i,k,l,rank,p:l.p[k],yaw:Math.atan2(DX[id],DZ[id])});
+      }
+    }
+    return [...lanes.values()].sort((a,b)=>a.rank-b.rank);
+  }
+  return {LN,findRoute,nearestLane,streetStops};
 }

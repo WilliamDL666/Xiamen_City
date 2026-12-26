@@ -1,5 +1,5 @@
 // 厦门 · 车机。地图和网约车共用车道图。私人导航独立存放，订单始终优先。
-import {illustrated} from './vehicle_ink.js?v=994';
+import {illustrated} from './vehicle_ink.js?v=1012';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 export function makeDisplay(ctx) {
@@ -68,7 +68,7 @@ export function makeDisplay(ctx) {
     trim(0,-.018,0,.356,.003,.018,glow);
     for(let i=-11;i<11;i++)trim(i*.015,-.007,-.009,.009,.0015,.001,metal);
     shelf.add(new T.Mesh(mergeGeometries(parts),finish));parts.forEach(b=>b.dispose());
-    const unit=new T.Group();unit.add(g,shelf);m.group.add(unit);
+    const unit=new T.Group();unit.name="实时车载导航";unit.add(g,shelf);m.group.add(unit);
     m.interior.traverse(o=>{if(o.material?.name==='i_screen')o.visible=false;});
     rigs.set(m,unit);return unit;
   }
@@ -140,6 +140,7 @@ export function makeDisplay(ctx) {
     if(active!==unit){hide();active=unit;unit.visible=true;time=0;}
     time-=dt;refresh-=dt;
     if(time>0)return;time=.18;
+    m.saloon?.speed(S.v);
     const [pts,title]=navigate(S),key=[Math.round(S.x),Math.round(S.z),Math.round(S.yaw*65),illustrated&&Math.round(S.v*3.6),illustrated&&ctx.U.uNight.value>.45,title].join('-');
     if(cache===key&&pts===oldLine)return;
     cache=key;oldLine=pts;paint(S,pts,title);

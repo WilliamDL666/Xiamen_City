@@ -61,13 +61,27 @@ export function splitBig(THREE, scene, {tile = 900, minExt = 1500, minTris = 400
 
 // 自适应分辨率：帧率掉下来就先降渲染分辨率（画面略糊一点，但不卡），帧率富余了再慢慢升回去
 export function makeAutoRes(renderer, onChange) {
-  const top = Math.min(devicePixelRatio || 1, 1.5), low = Math.min(top, .6);
+  const cap=()=>window.xmBudget?.ratio()||1.25;
+  let top=cap(),low=Math.min(top,.8);
+  let quality='auto';
+  try{quality=localStorage.getItem('xm.render')||'auto'}catch{}
+  if(!['auto','hd','ultra'].includes(quality))quality='auto';
+  const target=()=>window.xmBudget?.safe?cap():Math.min(Math.sqrt(3200000/Math.max(1,innerWidth*innerHeight)),quality==='hd'?1.35:1.8,Math.max(1,Math.sqrt(6500000/(innerWidth*innerHeight))));
   let pr = Math.min(top, 1.25), good = 0, bad = 0, calm = 0, drops = 0;
-  renderer.setPixelRatio(pr);
+  if(quality!=='auto')pr=target();
+  renderer.setPixelRatio(pr);onChange?.(pr);
+  const setQuality=k=>{
+    if(!['auto','hd','ultra'].includes(k))return;
+    quality=k;try{localStorage.setItem('xm.render',k)}catch{}
+    calm=good=bad=drops=0;pr=k==='auto'?Math.min(top,1.25):target();
+    renderer.setPixelRatio(pr);onChange?.(pr);
+  };
+  addEventListener('resize',()=>{top=cap();low=Math.min(.8,top);setQuality(quality)});
   return {
+    get quality(){return quality},setQuality,
     get pr() {return pr;},
     feed(fps) {                         // 每秒喂一次帧率
-      if (document.hidden) return;
+      if (quality!=='auto'||document.hidden) return;
       // 来回调分辨率画面会跳一下：降要连着 3 秒卡才降；升要连着 12 秒很流畅才升，降过两次以后就不再往上试了；每次调完至少隔 15 秒
       calm++;
       if (fps < 40) {bad++; good = 0;} else if (fps > 58) {good++; bad = 0;} else {good = 0; bad = 0;}
@@ -127,6 +141,11 @@ export function makeFarCull(THREE, scene, camera, {ratio = .03, minD = 800, ever
   return {
     update(dt) {
       if (!OLDFC) {const P = camera.position, ch = scene.children;
+        // 跨区切换机位时优先恢复目标附近的桥面和建筑。仅检查先前已经隐藏的物体。
+        if(hid.size && P.distanceToSquared(lastP)>240*240){
+          for(const o of hid)if(o.parent===scene)one(o,P);
+          ci=-1;t=0;
+        }
         if (ci < 0) {t -= dt; if (t > 0) return; t = every; since += every; if (P.distanceToSquared(lastP) < 4 && since < 3) return; lastP.copy(P); since = 0; ci = 0; per = Math.ceil(ch.length / 8);}
         for (let k = 0; k < refresh / 8 && ch.length; k++) {const o = ch[rr++ % ch.length]; if (!skip(o)) calc(o);}
         const end = Math.min(ch.length, ci + per); for (; ci < end; ci++) one(ch[ci], P);

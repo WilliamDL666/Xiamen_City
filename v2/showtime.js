@@ -9,13 +9,13 @@
 // ③ 到点就放：在哪都会放（远处也看得到）；开场前 60 分钟（游戏时间，真 1 分钟）手机提醒一次。观赏点开场前 60 分钟到散场后 20 分钟有一群路人坐台阶、站岸边，头顶偶尔冒一句 crowd 里的话。
 // ④ 到观赏点按 F 坐下：坐到最近的空台阶，镜头切到观赏点的 cam（鼠标可以转头），Esc 站起来。去玩里「看烟花 / 看无人机秀」直达台阶。
 // 事件：show_watch {kind: 'fireworks' | 'drones', id}（在现场看完一场）→ achv.js。对外 ctx.showtime = {next(kind), calendar, playing(), sky}
-import {makeSkyShow} from './skyshow.js?v=994';
-import {nightExtras} from './sky_petals.js?v=994';
-import {makeFolk} from './toyfolk.js?v=994';
+import {makeSkyShow} from './skyshow.js?v=1012';
+import {nightExtras} from './sky_petals.js?v=1012';
+import {makeFolk} from './toyfolk.js?v=1012';
 
 export async function makeShowTime(ctx) {
   const {THREE, scene} = ctx, PI = Math.PI;
-  const DATA = await fetch('./data/content/shows.json?v=994').then(r => r.json()).catch(() => null) || {};
+  const DATA = await fetch('./data/content/shows.json?v=1012').then(r => r.json()).catch(() => null) || {};
   const toast = (a, b = '') => ctx.toast && ctx.toast(a, b);
   const emit = (e, v) => {try {ctx.emit && ctx.emit(e, v);} catch (err) {}};
   const clock = () => ctx.game && ctx.game.clock ? ctx.game.clock() : 0, mday = () => ((clock() % 1440) + 1440) % 1440, dayN = () => Math.floor(clock() / 1440);
@@ -26,7 +26,7 @@ export async function makeShowTime(ctx) {
   const phase = m => m >= 330 && m < 420 && !/[?&]oldlook/.test(location.search) ? 'dawn' : m >= 330 && m < 1020 ? 'day' : m >= 1020 && m < 1140 ? 'dusk' : 'night';   // 地编 景色第 4 项：05:30–07:00 日出
   let lastPh = null;
   // 时钟坏了（NaN）不动天色；只在跨过分界那一刻换一次，中间手动换的不去改
-  function syncTod(force) {if (!isFinite(clock())) return; const ph = phase(mday()); if (ph === lastPh && !force) return; lastPh = ph;
+  function syncTod(force) {if(ctx.bay?.lightMinutes!=null)return;if (!isFinite(clock())) return; const ph = phase(mday()); if (ph === lastPh && !force) return; lastPh = ph;
     const cur = ctx.getTod && ctx.getTod(); if (!ctx.setTod || cur === 'sand' || cur === ph) return;
     const CR = ctx.cruiseRide; try {if (CR && CR.state && CR.state().onboard) return;} catch (e) {}   // 邮轮上它自己管天色
     ctx.setTod(ph);}
@@ -57,7 +57,19 @@ export async function makeShowTime(ctx) {
     const o=dateOf(d),main=PROGS.map(s=>({...s,d,start:s.at(o)})).filter(s=>s.start!=null).sort((a,b)=>a.start-b.start);
     // 春节烟花与无人机原节目单同刻，后场在前场结束后接续。
     for(let i=1;i<main.length;i++)main[i].start=Math.max(main[i].start,main[i-1].start+(main[i-1].p.mins||5)+1);
-    const all=classic?main:main.concat(nightExtras(d,main)).sort((a,b)=>a.start-b.start);
+    const extra=classic?[]:nightExtras(d,main);
+    // 插播由当天种子选择，给两处海岸都留出无人机节目，避开已排定的节庆长场。
+    const flights=DATA.drones||[];
+    if(flights.length&&extra.length>=2){
+      const ix=((Math.imul(d+11,1103515245)>>>0)%extra.length);
+      for(const j of [ix,...(extra.length>=4?[(ix+1)%extra.length]:[])]){
+        const slot=extra[j],program=flights[(ix+j+Math.abs(d))%flights.length],shapes=program.shapes;
+        if(!shapes?.length)continue;
+        slot.kind='drones';
+        slot.p={...slot.p,n:program.n+' · 海岸短场',id:'coast_drone_'+j,count:880,shapes:[0,1,2].map(k=>({...shapes[(ix+k+j)%shapes.length],secs:9}))};
+      }
+    }
+    const all=classic?main:main.concat(extra).sort((a,b)=>a.start-b.start);
     if(daily.size>32)daily.delete(daily.keys().next().value);
     daily.set(d,all);return all;
   }

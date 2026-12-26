@@ -1,6 +1,6 @@
-import {raceWake} from './race_wake.js?v=994';
+import {raceWake} from './race_wake.js?v=1012';
 import * as T from 'three';
-import {clamp,angle} from './race_routes.js?v=994';
+import {clamp,angle} from './race_routes.js?v=1012';
 
 // 复用游戏中的车库模型；对手每辆车烘成一批，忽略内饰、牌照和玩家个性装饰。
 function bake(model,tint,ghost=false){
@@ -38,7 +38,49 @@ function bloom(color){
     q.fillStyle=g;q.fillRect(0,0,96,96);
   });
 }
+// 比赛铺面直接沿行驶轨迹和高程铺设，独立于普通交通的桥面分块及其显隐。
+function racingSurface(root,t){
+  const width=t.event.width+.39;
+  const asphalt=canvasMap(768,1024,q=>{
+    let seed=1399;
+    const random=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);
+    const gradient=q.createLinearGradient(0,0,768,0);
+    for(const [n,col] of [[0,'#283953'],[.15,'#41526a'],[.25,'#364761'],[.37,'#435776'],[.5,'#3a4d67'],[.63,'#435776'],[.75,'#364761'],[.85,'#41526a'],[1,'#283953']])gradient.addColorStop(n,col);
+    q.fillStyle=gradient;q.fillRect(0,0,768,1024);
+    for(let i=0;i<89000;i++){
+      q.fillStyle=i%2?'#faffff0f':'#0616351d';q.fillRect(random()*768,random()*1024,1+random()*2,1+random()*2.5);
+    }
+    for(let side of [0,1]){
+      q.save();if(side){q.translate(768,0);q.scale(-1,1)}
+      for(let i=0;i<8;i++){
+        q.fillStyle=i%2?'#f19042':'#faefdb';q.fillRect(0,i*128,36,128);
+        q.fillStyle='#11213939';q.fillRect(0,i*128+123,36,5);
+      }
+      q.fillStyle='#85f7f6';q.fillRect(42,0,7,1024);
+      q.fillStyle='#f9fdff';q.fillRect(52,0,3,1024);
+      q.restore();
+    }
+    q.fillStyle='#edeadaad';q.fillRect(380,84,8,247);q.fillRect(380,596,8,247);
+  });
+  asphalt.wrapT=T.RepeatWrapping;
+  const coord=[],uv=[],indices=[];
+  for(const [i,p] of t.data.entries()){
+    for(const d of [-1,1]){
+      coord.push(p.x+d*width*Math.cos(p.yaw),p.y+.041,p.z-d*width*Math.sin(p.yaw));
+      uv.push((d+1)*.5,p.s/15.5);
+    }
+    if(i){const k=i*2;indices.push(k-2,k,k-1,k-1,k,k+1)}
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(coord,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  g.setIndex(indices);g.computeVertexNormals();
+  const mat=new T.MeshStandardMaterial({map:asphalt,roughness:.81,side:T.DoubleSide,emissive:0x121e35,emissiveIntensity:.47,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+  mat.userData.noToy=true;
+  const mesh=new T.Mesh(g,mat);mesh.receiveShadow=true;
+  mesh.name='赛事专用铺面';root.add(mesh);
+}
 function roadProps(root,t){
+  racingSurface(root,t);
   const width=t.event.width+.25;
   const turn=canvasMap(256,100,q=>{
     q.fillStyle='#351e1d';q.fillRect(0,0,256,100);
@@ -197,7 +239,11 @@ export async function raceView(ctx,t,m,car){
     }
     if(m.ghost){
       const p=t.at(m.ghost.s,m.ghost.side);
-      ghost.visible=Math.abs(m.s-m.ghost.s)<175&&Math.abs(m.s-m.ghost.s)>2.15;
+      const gap=m.ghost.s-m.s;
+      // 个人最佳车在尾随相机与车身之间时渐隐，不遮挡当前车身。
+      const fade=Math.min(1,(gap>0?gap-3.9:-gap-10.5)/5);
+      ghost.visible=Math.abs(gap)<175&&fade>0;
+      ghost.material.opacity=.17*Math.max(0,fade);
       ghost.position.set(p.x,p.y+.035,p.z);ghost.rotation.set(p.pitch,p.yaw,0,'YXZ');
     }
     posts(m);lights(S,m,dt,ctx.weather?.wet||0);wake(S,m,dt);

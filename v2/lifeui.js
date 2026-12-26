@@ -1,4 +1,5 @@
-import {mini} from './scene_icons.js?v=994';
+import {appIcon} from './ui_icons.js?v=1012';
+import {mini} from './scene_icons.js?v=1012';
 // 生活类手机 App（UI设计 · 2026-12-05，总策划第三期第 2 批）：「网购」「家居」（含摆放模式）「我的店」。
 // 只做界面：买东西、摆家具、盘店升级都只调回调，钱和规则由玩法设计接（ctx.life）。商品数据读 data/content/shop_items.json。
 // 样式在 ui.css「生活 App」一节；用法见「UI设计-组件用法.md」第 11 节。
@@ -12,9 +13,9 @@ import {mini} from './scene_icons.js?v=994';
 //   onBizBuy(id) / onBizUpgrade(id) / onBizHire(id, k)    盘店、升下一档、雇第 k 种员工
 // 状态变了请 ctx.emit('life')，开着的页面会重画。
 // 摆放模式也能单独调：xmUI.placeMode({home, item, onPlace(spot), onCancel()}) → {close()}
-import {LIFE_ART} from './ui_art.js?v=994';
-import {parts} from './vehicle_tune.js?v=994';
-import {renoHTML, renoClick, renoReset} from './decor_shop.js?v=994';   // 生图建模 12-11：「装修」「家电」页签（金尚小区）
+import {productArt} from './life_catalog.js?v=1012';
+import {parts} from './vehicle_tune.js?v=1012';
+import {renoHTML, renoClick, renoReset} from './decor_shop.js?v=1012';   // 生图建模 12-11：「装修」「家电」页签（金尚小区）
 const xmUI = window.xmUI = window.xmUI || {};
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const C = () => window.__v2 && window.__v2.ctx;
@@ -24,22 +25,16 @@ const call = (fn, ...a) => {try {return fn(...a);} catch (e) {console.error('生
 
 // ---------- 商品数据 ----------
 let DATA = null;
-fetch(new URL('./data/content/shop_items.json?v=994', import.meta.url)).then(r => r.json()).then(d => {DATA = d; rerender();}).catch(e => console.error('商品数据', e));
+fetch(new URL('./data/content/shop_items.json?v=1012', import.meta.url)).then(r => r.json()).then(d => {DATA = d; rerender();}).catch(e => console.error('商品数据', e));
 const ITEMS = () => {const A = []; if (DATA) for (const k of ['online', 'furniture', 'cat', 'car', 'sea']) for (const o of DATA[k] || []) A.push(Object.assign({kind: k}, o)); return A;};
 const byId = id => ITEMS().find(o => o.id === id);
 // 页签：网购的 5 类 + 家具、猫用品、改车、海上体验
 const TABS = [['snack', '零食', '🍪'], ['collect', '收藏', '🎁'], ['music', '唱片', '💿'], ['plant', '盆栽', '🪴'], ['daily', '生活用品', '🧴'],
   ['reno', '装修', '🔨'], ['appl', '家电', '📺'], ['furniture', '家具', '🛋️'], ['cat', '猫用品', '🐱'], ['pet', '宠物', '🐾'], ['car', '改车', '🚗'], ['sea', '海上体验', '🛥️']];
 const tabOf = o => o.kind === 'online' ? o.cat : o.kind;
-// 占位图：每类一个底色 + emoji（GPT 的商品图到了就换：assets/ui/life/items/<id>.webp）
-const PH = {snack: ['#ffd9a8', '🍪'], collect: ['#ffd1dc', '🎁'], music: ['#d6d0ff', '💿'], plant: ['#c9f0d4', '🪴'], daily: ['#cfe9ff', '🧴'],
-  sofa: ['#f5dcc0', '🛋️'], lamp: ['#fff0b8', '💡'], deco: ['#ffd8c4', '🖼️'], table: ['#ead7c0', '🪑'], bed: ['#dfe3ff', '🛏️'], rug: ['#f8d0c8', '🟫'], aquarium: ['#c8ecff', '🐠'],
-  food: ['#ffe2b8', '🥣'], toy: ['#ffd1e8', '🧶'], home: ['#f2e0cc', '🐾'], paint: ['#e8e8ee', '🎨'], wheel: ['#d8dde4', '🛞'], sticker: ['#ffe6a8', '⭐'], spoiler: ['#d8e4ee', '🏎️'], sea: ['#c4ecff', '🌊']};
-const ITEM_ART = new Set((LIFE_ART && LIFE_ART.items) || []);
 function icon(o, cls = 'xl-ic') {
-  const k = o.kind === 'car' ? o.slot : o.kind === 'sea' ? 'sea' : o.cat, [bg, em] = PH[k] || ['#eee', '📦'];
-  const sw = o.kind === 'car' && o.slot === 'paint' && o.color ? `<i class="sw" style="background:${esc(o.color)}"></i>` : '';
-  return `<span class="${cls}" style="--bg:${bg}">${ITEM_ART.has(o.id) ? `<img src="../assets/ui/life/items/${esc(o.id)}.webp" alt="">` : `<em>${em}</em>${sw}`}</span>`;
+  const src = productArt(o.id);
+  return `<span class="${cls}" style="--bg:#fff0df">${src ? `<img src="${esc(src)}" alt="${esc(o.n)}">` : '<em>📦</em>'}</span>`;
 }
 const money = () => {const W = C() && C().wallet; return W ? (W.infinite ? '∞' : yuan(W.money)) : '—';};
 function note(t, bad) {msg = {t, bad, at: performance.now()}; rerender();}
@@ -54,24 +49,24 @@ const cartN = () => cart.reduce((s, x) => s + x.qty, 0), cartSum = () => cart.re
 const WHERE = {online: '30～60 分钟送到家门口，按 F 拆箱', furniture: '送到家里，去「家居」摆放', cat: '30～60 分钟送到家门口', car: '送到车库，开车库换上', sea: '到海上世界码头出示订单'};
 export function shopHTML() {
   if (!DATA) return '<div class="card tip">商品还在上架……</div>';
-  const top = `<div class="xl-top"><div><small>鹭岛优选 · 网购</small><b>余额 ${money()}</b></div><button class="xl-cartb${cartN() ? ' has' : ''}" data-xl="cart">🛒<span>购物车</span>${cartN() ? `<em>${cartN()}</em>` : ''}</button></div>`;
+  const top = `<button class="xs-link" data-xp="parcel">查看物流 · 签收拆箱<i>›</i></button><div class="xl-top"><div><small>鹭岛优选 · 网购</small><b>余额 ${money()}</b></div><button class="xl-cartb${cartN() ? ' has' : ''}" data-xl="cart">${appIcon('cart')}<span>购物车</span>${cartN() ? `<em>${cartN()}</em>` : ''}</button></div>`;
   if (showCart) {
     if (!cart.length) return top + `<button class="xs-link" data-xl="cart"><span>‹ 继续逛</span><i></i></button><div class="card tip">购物车是空的</div>${msgHTML()}`;
     return top + `<button class="xs-link" data-xl="cart"><span>‹ 继续逛</span><i></i></button>
 <div class="card xl-cart">${cart.map(x => {const o = byId(x.id); if (!o) return ''; return `<div class="xl-cl">${icon(o, 'xl-ic s')}<div class="n"><b>${esc(o.n)}</b><small>${yuan(o.p)} · ${esc(WHERE[o.kind] || '')}</small></div>
 <div class="q"><button data-xl="qty:${o.id}:-1">−</button><span>${x.qty}</span><button data-xl="qty:${o.id}:1">＋</button></div></div>`;}).join('')}</div>
 <div class="xl-sum"><span>共 ${cartN()} 件</span><b>${yuan(cartSum())}</b></div>${msgHTML()}
-<button class="xl-buy" data-xl="order">下单</button><div class="card tip">零食、收藏、猫用品过 30～60 分钟由快递小哥送到家门口；家具送进家里，改车配件送到车库。</div>`;
+<button class="xl-buy" data-xl="order">下单</button><div class="card tip">下一步选择收货地点和配送时段，签收后拆箱。体验券直接到账。</div>`;
   }
-  if (tab === 'reno' || tab === 'appl' || tab === 'pet') return top + `<div class="xl-tabs">${TABS.map(([k, n, e]) => `<button data-xl="tab:${k}" class="${tab === k ? 'on' : ''}"><i>${mini('../assets/ui/life/tab_'+k+'.png',23)}</i>${n}</button>`).join('')}</div>${msgHTML()}` + renoHTML(tab);
+  if (tab === 'reno' || tab === 'appl' || tab === 'pet') return top + `<div class="xl-tabs">${TABS.map(([k, n, e]) => `<button data-xl="tab:${k}" class="${tab === k ? 'on' : ''}"><i>${appIcon(k)}</i>${n}</button>`).join('')}</div>${msgHTML()}` + renoHTML(tab);
   const list = ITEMS().filter(o => tabOf(o) === tab);
   const cm=C()?.carmodUI,car=C()?.garage?.byId(C()?.garage?.G.cur);
-  return top + `<div class="xl-tabs">${TABS.map(([k, n, e]) => `<button data-xl="tab:${k}" class="${tab === k ? 'on' : ''}"><i>${mini('../assets/ui/life/tab_'+k+'.png',23)}</i>${n}</button>`).join('')}</div>${msgHTML()}
+  return top + `<div class="xl-tabs">${TABS.map(([k, n, e]) => `<button data-xl="tab:${k}" class="${tab === k ? 'on' : ''}"><i>${appIcon(k)}</i>${n}</button>`).join('')}</div>${msgHTML()}
 ${tab==='car'&&car?'<button class="xl-buy" style="margin:0 0 12px" data-xl="trycar">配件商城 · 3D 试装 · '+esc(car.n)+'</button>':''}
 <div class="xl-grid">${list.map(o => {const reason=o.kind==='car'&&cm?.can(car?.id,o.id);const inC = cart.find(x => x.id === o.id);
     const meta = o.size ? `${o.size[0]}×${o.size[1]} 格` : o.mins ? `${o.mins} 分钟` : o.kind === 'car' ? parts.find(a=>a[0]===o.slot)?.[1] || '' : '';
     return `<div class="xl-it">${icon(o)}<b>${esc(o.n)}</b><small>${esc(o.d)}</small><div class="pf"><span class="pr">${yuan(o.p)}</span>${meta ? `<span class="mt">${esc(meta)}</span>` : ''}</div>
-${o.kind==='car'?'<button class="add" style="margin-bottom:4px;background:#212e43;color:white" data-xl="trycar:'+o.id+'">'+(reason?'查看适用车型':'上车试装')+'</button>':''}
+${o.kind==='car'?'<button class="add" style="margin-bottom:4px" data-xl="inspect:'+o.id+'">旋转近看</button><button class="add" style="margin-bottom:4px;background:#212e43;color:white" data-xl="trycar:'+o.id+'">'+(reason?'查看适用车型':'上车试装')+'</button>':''}
 <button ${reason?'disabled title="'+esc(reason)+'"':''} class="add${inC ? ' in' : ''}" data-xl="add:${o.id}">${reason?'当前车型不适用':inC ? `已加 ${inC.qty} · 再加` : '加入购物车'}</button></div>`;}).join('') || '<div class="card tip">这一类还没上架</div>'}</div>`;
 }
 function shopClick(k, a, b) {
@@ -81,6 +76,12 @@ function shopClick(k, a, b) {
   if (k === 'qty') {const x = cart.find(y => y.id === a); if (!x) return; x.qty += +b; if (x.qty <= 0) cart = cart.filter(y => y !== x); rerender(); return;}
   if (k === 'order') {
     const l = L(); if (!l || !l.onBuy) {note('网购还没接上（玩法设计接 ctx.life.onBuy）', true); return;}
+    if(C()?.living && cart.length){
+      const lines=cart.map(x=>({...byId(x.id),qty:x.qty}));
+      C().phoneUI.toggle(false);
+      C().living.review(lines,()=>{cart=[];showCart=false;msg=null;});
+      return;
+    }
     const ok = [], bad = [];
     for (const x of cart.slice()) {const o = byId(x.id); if (!o) continue; const r = call(l.onBuy, Object.assign({}, o, {qty: x.qty}));
       if (r === false || typeof r === 'string') bad.push(typeof r === 'string' ? r : `${o.n} 没买成`); else {ok.push(o.n); cart = cart.filter(y => y !== x);}}
@@ -94,7 +95,7 @@ const FURN_DEMO = () => [];   // 玩法没接上时：没有已买家具
 export function decorHTML() {
   const c = C(), l = L(), H = c && c.homes, st = H && H.state ? H.state() : null, cur = st && st.cur && H.byId ? H.byId(st.cur) : null;
   const own = l && l.owned ? (call(l.owned) || []) : FURN_DEMO(), grid = cur && c.homeGrid ? c.homeGrid[cur.id] : null;
-  let h = `<div class="xl-top home"><div><small>我的家</small><b>${cur ? esc(cur.n) : '还没有家'}</b><span>${grid ? `能摆家具的地方 ${grid.free} 格` : cur ? '这里的格子还没准备好' : '先在「房产」里买一套、设为家'}</span></div><span class="xl-em">🏠</span></div>${msgHTML()}`;
+  let h = `<div class="xl-top home"><div><small>我的家</small><b>${cur ? esc(cur.n) : '还没有家'}</b><span>${grid ? `能摆家具的地方 ${grid.free} 格` : cur ? '这里的格子还没准备好' : '先在「房产」里买一套、设为家'}</span></div><span class="xl-em"><img src="../assets/ui/wave7/d11.jpg?v=1012" alt="" width="44" height="44" style="border-radius:13px"></span></div>${msgHTML()}`;
   if (!own.length) return h + `<div class="card xl-empty"><b>还没有家具</b><span>在「网购」的家具页挑几件，送到后回这里摆</span><button class="xl-buy s" data-xl="goshop">去网购家具 ›</button></div>
 <div class="card tip">摆放：选一件家具 → 跟着鼠标走，绿色能放、红色不能放 → R 旋转、左键放下、Esc 取消。</div>`;
   const placed = own.filter(x => x.placed).length;
@@ -210,7 +211,7 @@ xmUI.placeMode = function ({home, item, onPlace, onCancel}) {
 // ================= 我的店 =================
 const BIZ = {cart: {n: '四果汤小摊', e: '🍧', c1: '#ffe3ea', c2: '#e0708c', job: ''}, milktea: {n: '奶茶店', e: '🧋', c1: '#ffd6a8', c2: '#f08a4b', job: '奶茶店打工'}, bbq: {n: '烤串摊', e: '🍢', c1: '#ffcf9e', c2: '#d9542c', job: '烤串摊打工'}, noodle: {n: '沙茶面店', e: '🍜', c1: '#ffe0a0', c2: '#c97a1c', job: '沙茶面后厨打工'}};
 function businessIcon(id,m) {
-  if (id === 'cart') return '<img src="../assets/ui/food_hd/sgt.webp" width="46" height="46" style="object-fit:contain;max-width:100%;max-height:100%" alt="">';
+  if (id === 'cart') return '<img src="'+productArt('sweetsoup')+'" width="46" height="46" style="object-fit:contain;max-width:100%;max-height:100%" alt="">';
   const k = {milktea:'milktea',bbq:'skewer',noodle:'noodle'}[id];
   return k ? '<img src="../assets/ui/work/work_'+k+'.webp" width="46" height="46" style="object-fit:contain;max-width:100%;max-height:100%" alt="">' : m.e;
 }
@@ -221,7 +222,7 @@ export function bizHTML() {
   const B = DATA.biz;
   if (bizSel && B[bizSel]) return bizDetail(bizSel, B[bizSel], bizSt(bizSel));
   let tot = 0, nOwn = 0; for (const id in B) {const s = bizSt(id); if (s.owned) {nOwn++; tot += s.today && s.today.income != null ? s.today.income : s.income || 0;}}
-  let h = `<div class="xl-top biz"><div><small>我的店 · 当老板</small><b>${nOwn ? `今天营业额 ${yuan(tot)}` : '还没有自己的店'}</b><span>${nOwn ? `${nOwn} 家店在营业 · 每天早上到账` : '先摆个小摊，打工到 Lv3 再盘大店'}</span></div><span class="xl-em">🏪</span></div>${msgHTML()}`;
+  let h = `<div class="xl-top biz"><div><small>我的店 · 当老板</small><b>${nOwn ? `今天营业额 ${yuan(tot)}` : '还没有自己的店'}</b><span>${nOwn ? `${nOwn} 家店在营业 · 每天早上到账` : '先摆个小摊，打工到 Lv3 再盘大店'}</span></div><span class="xl-em">${appIcon("biz")}</span></div>${msgHTML()}`;
   for (const id in B) {const b = B[id], s = bizSt(id), m = BIZ[id] || {n: id, e: '🏪', c1: '#eee', c2: '#999'};
     h += `<button class="xl-shop${s.owned ? ' own' : ''}" data-xl="bsel:${id}" style="--c1:${m.c1};--c2:${m.c2}"><span class="pic">${businessIcon(id,m)}</span><div class="n"><b>${m.n}</b>
 <small>${s.owned ? b.levels.length ? `第 ${s.level || 0} / ${b.levels.length} 档装修 · 员工 ${(s.staff || []).length} 人` : '中山路 · 有人帮你看摊' : `盘店 ${yuan(b.buy)}${s.aid ? `，老沈垫 ${yuan(s.aid)}` : ''}${s.need && !s.canBuy ? ' · ' + esc(s.need) : s.canBuy === false ? '' : ''}`}</small></div>
@@ -265,6 +266,7 @@ function bizClick(k, a, b) {
 export const LIFE_PAGES = {eshop: {title: '网购', html: shopHTML}, decor: {title: '家居', html: decorHTML}, biz: {title: '我的店', html: bizHTML}};
 export function lifeClick(s) {
   const [k, a, b] = s.split(':');
+  if(k==='inspect'){import('./living_viewer.js?v=1012').then(m=>m.openViewer(C(),a));return;}
   if(k==='trycar'){C()?.carmodUI?.open(C().garage.G.cur,a);return;}
   if (k.startsWith('dk')) renoClick(k, a, b);
   else if (['tab', 'cart', 'add', 'qty', 'order'].includes(k)) shopClick(k, a, b);

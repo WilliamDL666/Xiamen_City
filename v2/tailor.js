@@ -1,3 +1,4 @@
+import {trimFigures} from './figure_atelier.js?v=1012';
 // 海边球社 / 骑楼咖啡馆。所有部件在绑定时并入人物，运动过程中不再重建几何体。
 export const collection={
   varsity:{n:'海风棒球服',c:['#ee642c','#294369','#8f3346','#126358']},
@@ -51,7 +52,7 @@ export function tailor({T,look:L,skin,base,hips,spine,legs,arms,feet,elbows,form
       tube(spine,base,[[.069,1.051,.152],[.091,1.034,.144],[.115,1.053,.133]],.006);
     }
   }
-  if(L.bag==='backpack'){
+  if(L.bag==='backpack'&&!trimFigures){
     for(const s of [-1,1]){
       const curve=[[s*.135,.82,-.12],[s*.17,1.112,-.079],[s*.152,1.136,.052],[s*.143,1.013,.115],[s*.136,.847,.106],[s*.173,.762,.045],[s*.162,.74,-.115]];
       tube(spine,tint(L.bagColor,.68),curve,.02);

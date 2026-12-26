@@ -7,9 +7,10 @@
 // 奖励：个人最好（存 xm.sports）；每项第一次打破自己的纪录给 ¥20；玩完一次「神清气爽」：接下来 2 小时（游戏时间）体力上限 +10（game.js 的 fresh）。
 // 12-05 加了 60 秒投篮、游泳（体育中心游泳馆）、广场舞（体育中心广场 19–21 点），节奏条用外包 rhythm.js。
 // 事件：sport {id: 'run' | 'pk' | 'hoop' | 'swim' | 'dance', ...}（每日委托）、sport_run（跑完一次）、sport_pk5（点球 5 罚全中）、sports（成绩变了，「运动」App 刷新）。
-import {newKit,drillPlayer,guardPose} from './football_kit.js?v=994';
-import {makeToy} from './toy.js?v=994';
-import {openRhythm} from './rhythm.js?v=994';
+import {inShuttle,playHint} from './court_places.js?v=1012';
+import {newKit,drillPlayer,guardPose} from './football_kit.js?v=1012';
+import {makeToy} from './toy.js?v=1012';
+import {openRhythm} from './rhythm.js?v=1012';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 export function makeSports(ctx) {
@@ -276,7 +277,7 @@ export function makeSports(ctx) {
   // =================== 游泳、广场舞（玩法设计 12-05；节奏条是外包的 rhythm.js，台词和对手 v2/data/content/sports.json）===================
   // 两项都是第三人称：场景里摆一个你（ctx.wear 的那身；游泳换成泳衣），镜头站在它身后上方，屏幕下方是 rhythm.js 的节奏条。
   // rhythm.js：Esc 第一下是提前结束（onEnd 里 quit = true，这里马上 close、不记成绩）；正常结束也在 onEnd 里 close，然后弹 sportResult。
-  let TX = null; fetch('./data/content/sports.json?v=994').then(r => r.json()).then(j => {TX = j; emit('sports');}).catch(() => {});
+  let TX = null; fetch('./data/content/sports.json?v=1012').then(r => r.json()).then(j => {TX = j; emit('sports');}).catch(() => {});
   const line = (a, b) => {const L = TX && TX[a] && TX[a][b]; return L && L.length ? L[Math.floor(Math.random() * L.length)] : '';};
   const freshL = () => {const L = TX && TX.fresh; return L && L.length ? L[Math.floor(Math.random() * L.length)] + ' · ' : '';};
   const clockM = () => {const G = ctx.game; return G && G.clock ? ((G.clock() % 1440) + 1440) % 1440 : 720;};
@@ -383,14 +384,16 @@ export function makeSports(ctx) {
 
   // ---- 走近起跑线 / 点球点按 F ----
   let fixture=null;
-  const pitchCenter=()=>ctx.sports?.tracks?.find(t=>t.id==='tyzx');
+  const courts=()=>ctx.courts?.list()||[];
+  const pitchCenter=()=>courts().find(a=>a.id==='tyzx')||ctx.sports?.tracks?.find(t=>t.id==='tyzx');
   // 地编 12-17：对抗赛带上双方比分和输赢（win：true 赢、false 输、null 平），给 play_links.js 用
   const versus=s=>Array.isArray(s)&&s.length>1?{scores:[s[0],s[1]],win:s[0]===s[1]?null:s[0]>s[1]}:{};
   async function startFixture(t){
     if(busy||ctx.cutscene)return;
     busy='football';show();UI().sportMode?.(true);
-    const finish=m=>{busy=null;UI().sportMode?.(false);if(m?.end)emit('sport',{id:'football',where:t.id,score:m.goals,...versus(m.goals)});};
-    try{const {football}=await import('./football.js?v=994');football(ctx,t,finish);}
+    const finish=()=>{busy=null;UI().sportMode?.(false)};
+    const result=r=>{if(r)emit('sport',r)};
+    try{const {football}=await import('./football.js?v=1012');football(ctx,t,finish,result);}
     catch(e){finish();toast('球场加载失败');console.error(e);}
   }
   async function startCourt({h,k}){
@@ -413,7 +416,7 @@ export function makeSports(ctx) {
       emit('sport',{id:'hoop',makes:m.made,score,kind:m.mode,where:h.id,...(/^(three|duel)$/.test(m.mode)?versus(m.score):{})});
       if(m.threes)emit('sport_three',h.id);
     }
-    try{const {openCourt}=await import('./court_session.js?v=994');openCourt(ctx,h,finish,result);}
+    try{const {openCourt}=await import('./court_session.js?v=1012');openCourt(ctx,h,finish,result);}
     catch(e){finish(false);toast('球场加载失败');console.error(e);}
   }
   pr.addEventListener('click',()=>{if(fixture)startFixture(fixture);else if(nearH)startCourt(nearH);});
@@ -446,13 +449,21 @@ export function makeSports(ctx) {
     const PL = ctx.sports && ctx.sports.pool, DA = ctx.sports && ctx.sports.dance;
     if (!nearT && !nearP && !nearH && PL && PL.lanes && Math.abs(P.y - PL.deck) < 1.2) PL.lanes.some((l, i) => {if (Math.hypot(P.x - l.x1, P.z - l.z1) < 1.6) {nearS = i; return true;} return false;});
     if (!nearT && !nearP && !nearH && nearS == null && DA && Math.hypot(P.x - DA.x, P.z - DA.z) < (DA.r || 9) + 4 && Math.abs(P.y - DA.y) < 2) {const m = clockM(); nearD = m >= DA.hours[0] && m < DA.hours[1];}
-    const field=pitchCenter();
-    if(field&&Math.hypot(P.x-field.cx,P.z-field.cz)<9.2&&Math.abs(P.y-field.y)<3&&!ctx.cutscene)fixture=field;
+    const sites=courts();
+    if(!ctx.cutscene)fixture=sites.find(t=>t.kind===1&&Math.abs(P.y-t.y)<2&&Math.hypot(P.x-t.cx,P.z-t.cz)<9.2);
+    if(!sites.length){
+      const t=pitchCenter();
+      if(t&&!ctx.cutscene&&Math.hypot(P.x-t.cx,P.z-t.cz)<9.2&&Math.abs(P.y-t.y)<2)fixture=t;
+    }
+    const shuttle=ctx.courts?.grounds.find(t=>inShuttle(t,P));
+    if(shuttle)nearH={h:shuttle.h,k:'shuttle'};
+    if(nearH&&nearH.h.kind==null&&sites.length)nearH.h={...nearH.h,kind:0};
     pr.style.pointerEvents=fixture||nearH?'auto':'';
-    if(fixture)show('体育中心 · 11 对 11','中圈开赛 · 上下半场各 150 秒');
+    if(fixture)show(fixture.n+' · 11 对 11','中圈开赛 · 上下半场各 150 秒');
     else if (nearT?.t.id==='tyzx_outer') show('体育中心外环 · 跑圈计时', '南门起跑 · 一圈约 '+Math.round(nearT.k.P)+' 米');
     else if (nearT) show(`跑圈计时 · ${nearT.t.n}`, `站在起跑线上 · 400 米 / 800 米${S.best.run400 ? ' · 最好 ' + fmt(S.best.run400) : ''}`);
     else if (nearP) show(`点球大战 · ${nearP.n}`, `5 个点球${S.best.pk != null ? ' · 最好进 ' + S.best.pk + ' 个' : ''}`);
+    else if (nearH?.h.kind!=null)show(nearH.h.n,playHint(nearH.h));
     else if (nearH) show('篮球 / 羽毛球 · '+nearH.h.n,'半场 3 对 3 · 单挑 · 三分 · 羽球单打 / 双打');
     else if (nearS != null) show(`游泳 · ${PL.n} · 第 ${nearS + 1} 道`, `50 米 / 100 米${S.best.swim50 != null ? ' · 50 米最好 ' + fmt(S.best.swim50) : ''}`);
     else if (nearD) show(`跳广场舞 · ${DA.n}`, `阿姨们 19:00 – 21:00 在这儿跳${S.best.dance != null ? ' · 最好 ' + S.best.dance + ' 分' : ''}`);
@@ -464,9 +475,7 @@ export function makeSports(ctx) {
     if(field&&!ctx.spots.some(s=>s.name==='体育中心足球赛'))ctx.spots.push({name:'体育中心足球赛',sub:'中圈按 F · 11 对 11',x:field.cx,z:field.cz,y:field.y,yaw:Math.atan2(field.ax,field.az)});
     for(const [id,name] of [['tyzx_inN','体育中心篮球赛'],['xmu_yw_0s','厦大演武篮球赛']]){
       const h=ctx.sports?.hoops?.find(a=>a.id===id);
-      if(h&&!ctx.spots.some(s=>s.name===name))ctx.spots.push({name,sub:'按 F · 篮球 / 羽毛球',...h.tp,y:h.y-3.05,yaw:h.yaw+Math.PI});
-      const doubles=name.replace('篮球赛','羽毛球');
-      if(h&&!ctx.spots.some(s=>s.name===doubles))ctx.spots.push({name:doubles,sub:'按 F · 切到羽毛球',...h.ft,y:h.y-3.05,yaw:h.yaw+Math.PI});
+      if(h&&!ctx.spots.some(s=>s.name===name))ctx.spots.push({name,sub:'按 F · 半场篮球',...h.tp,y:h.y-3.05,yaw:h.yaw+Math.PI});
     }
     for (const t of D.tracks || []) {const k = trackOf(t), [x, z] = k.at(0, .6), [x2, z2] = k.at(4, .6), n = t.n + ' · 跑道起跑线'; if (!ctx.spots.some(s => s.name === n)) ctx.spots.push({name: n, sub: '运动 · 站上起跑线按 F 跑圈计时', x: x - (x2 - x) * .5, z: z - (z2 - z) * .5, yaw: Math.atan2(x2 - x, z2 - z)});}
     for (const h of (ctx.sports && ctx.sports.hoops) || []) if (h.indoor && h.ft) {const n = h.n + ' · 罚球线'; if (!ctx.spots.some(s => s.name === n)) ctx.spots.push({name: n, sub: '运动 · 站到罚球线按 F 60 秒投篮', x: h.ft.x, z: h.ft.z, yaw: Math.atan2(h.x - h.ft.x, h.z - h.ft.z)});}
@@ -490,9 +499,9 @@ export function makeSports(ctx) {
       row('basket_three','篮球 3 对 3','🏀','体育中心 · 厦大演武运动场',false,v=>v+' 分','交换球权后先出三分线，14 秒内出手'),
       row('basket_duel','篮球单挑','🏀','体育中心 · 厦大演武运动场',false,v=>v+' 分','先变向摆脱防守，再到篮下起跳'),
       row('basket_arc','五点三分','🏀','体育中心 · 厦大演武运动场',false,v=>v+' 分','五个投篮点轮换，60 秒挑战个人纪录'),
-      row('shuttle_single','羽毛球单打','🏸','体育中心 · 厦大演武运动场',false,v=>v+' 分','前场吊球，后场高远，抢高点击球'),
-      row('shuttle_double','羽毛球双打','🏸','体育中心 · 厦大演武运动场',false,v=>v+' 分','双打时可换人补位'),
-      row('shuttle_feed','多球练习','🏸','体育中心 · 厦大演武运动场',false,v=>v+' 球','接住 15 次喂球，提前观察落点'),
+      row('shuttle_single','羽毛球单打','🏸','M 地图 · 羽毛球场',false,v=>v+' 分','前场吊球，后场高远，抢高点击球'),
+      row('shuttle_double','羽毛球双打','🏸','M 地图 · 羽毛球场',false,v=>v+' 分','双打时可换人补位'),
+      row('shuttle_feed','多球练习','🏸','M 地图 · 羽毛球场',false,v=>v+' 球','接住 15 次喂球，提前观察落点'),
       row('pk', '点球大战', '⚽', '上弦场足球场', false, v => v + ' 个', '上排两个角最难扑，力度在绿区松开'),
       row('swim50', '50 米游泳', '🏊', '体育中心游泳馆', true, fmt, '← → 轮流按，踩准拍点越游越快，失误一下掉速很多'),
       row('swim100', '100 米游泳', '🏊', '体育中心游泳馆', true, fmt, '游到头折返；连击断了别慌，下一拍接上'),
@@ -508,5 +517,31 @@ export function makeSports(ctx) {
     startCourt({h:{...h,friend},k:'tp'});
     return true;
   }
-  return ctx.sport = {state: () => JSON.parse(JSON.stringify(S)), best: id => S.best[id], busy: () => busy, data: SP, trackOf, stats, invite};
+  function arrive(a){
+    if(!a||busy||ctx.cutscene||ctx.work?.cur?.()||ctx.parks?.active()||ctx.firstSchool?.active||ctx.metroRide?.R.trip||ctx.taxi?.riding||ctx.trade?.busy?.()||ctx.sharedBike?.riding||ctx.bay?.current||ctx.vehicleEnergy?.busy?.()||ctx.garage?.hasPassenger?.())return false;
+    if(ctx.getMode()!=='walk')ctx.setMode('walk');
+    if(ctx.getMode()!=='walk')return false;
+    if(courts().some(s=>s.n===ctx.quests?.nav?.n))ctx.quests.navTo(null);
+    ctx.teleport(a.x,a.z,a.yaw);
+    look=0;
+    const p=ctx.__P;
+    return !!p&&Math.hypot(p.x-a.x,p.z-a.z)<2&&Math.abs(p.y-a.y)<1.6;
+  }
+  async function quick(kind,id){
+    const a=id?ctx.courts?.find(id):courts().find(o=>o.kind===kind);
+    if(!a||kind!==a.kind||!arrive(a))return false;
+    // 从地图跨片区开赛时，先让球场旁的建筑就位。网络慢时仍可直接开打。
+    if(ctx.city?.loadAround){
+      busy='opening';show();
+      try{
+        await Promise.race([ctx.city.loadAround(a.x,a.z,600),new Promise(done=>setTimeout(done,1400))]);
+      }catch(e){console.warn('球场周边将随城市分块加载',e)}
+      finally{busy=null}
+      if(ctx.getMode()!=='walk'||ctx.cutscene||ctx.work?.cur?.()||Math.hypot(ctx.__P.x-a.x,ctx.__P.z-a.z)>3)return false;
+    }
+    if(kind===1)await startFixture(a);
+    else await startCourt({h:a.h,k:kind===2?'shuttle':'tp'});
+    return !!busy;
+  }
+  return ctx.sport = {quick,arrive,state: () => JSON.parse(JSON.stringify(S)), best: id => S.best[id], busy: () => busy, data: SP, trackOf, stats, invite};
 }

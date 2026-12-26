@@ -1,3 +1,4 @@
+import {appIcon} from './ui_icons.js?v=1012';
 // 复用车辆的下车、镜头、地图和声音操作，不模拟键盘事件。
 export const compact = !new URLSearchParams(location.search).has('oldtravel');
 export function travelHud(ctx, mini) {
@@ -43,13 +44,13 @@ export function travelHud(ctx, mini) {
   const group = document.querySelector('#bar .grp');
   for (const [key, label, icon, k, act] of [
     ['out', '下车', 'walk', 'F', () => ctx.garage.exit()],
-    ['view', '视角', 'car', 'V', () => ctx.drive.cycleCam()],
-    ['nav', '导航', 'map', 'M', () => mini.open()],
+    ['view', '视角', 'firstPerson', 'V', () => ctx.drive.cycleCam()],
+    ['nav', '导航', 'direction', 'M', () => mini.open()],
   ]) {
     const b = document.createElement('button');
     b.className = 'driveAction';
     b.dataset.car = key;
-    b.innerHTML = '<img alt="" src="../assets/ui/icons/' + icon + '.png">' + label + '<kbd>' + k + '</kbd>';
+    b.innerHTML = appIcon(icon) + label + '<kbd>' + k + '</kbd>';
     b.onclick = act;
     group.appendChild(b);
   }

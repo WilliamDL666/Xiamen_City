@@ -1,6 +1,6 @@
 import * as T from 'three';
-import { studio } from './room_studio.js?v=994';
-import { cutClearance } from './metro_clearance.js?v=994';
+import { studio } from './room_studio.js?v=1012';
+import { cutClearance } from './metro_clearance.js?v=1012';
 const ink = '#203141',
   brass = '#e1b373',
   steel = '#9baeb7',
@@ -125,8 +125,10 @@ export function embellishEntrance(ctx, a, { HW: w, cant }) {
   };
   return tree;
 }
+import {metroFurniture} from './finish_transit.js?v=1012';
 export function embellishStation(ctx, st, color) {
   const { box: b, root, finish } = studio(st.grp);
+  metroFurniture(st);
   const wood = st.no === 1 ? '#b6754c' : st.no === 2 ? '#6faaa3' : '#6b9dba';
   const shade = st.no === 1 ? '#753824' : st.no === 2 ? '#296465' : '#245574';
   // 人字梁、波浪吊顶与翼状肋条。按实际楼梯净空裁切。
